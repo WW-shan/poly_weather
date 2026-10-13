@@ -1,3 +1,7 @@
 __pycache__/
 *.pyc
 .DS_Store
+
+# regenerable bulk caches
+data/raw/books_*.json
+data/raw/[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]*.json
