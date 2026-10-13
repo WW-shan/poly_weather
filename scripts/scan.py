@@ -1,26 +1,32 @@
 #!/usr/bin/env python3
-"""Weather-market edge scanner.
+"""Weather-market edge scanner (order-book version).
 
-Pulls every active Polymarket weather event and measures, per temperature bucket:
-  * two-sided spread          -> the maker merge edge (post Yes bid + No bid, merge -> $1)
-  * taker merge cost          -> always negative (5% taker fee + spread)
-  * neg-risk whole-event arb  -> buy 1 Yes of every bucket @ask, merge -> $1
+For every active Polymarket weather event, pull the full CLOB book for both
+legs of every temperature bucket and measure the executable edge:
 
-Saves a timestamped snapshot so the edge can be tracked over time.
+  maker merge edge  = 1 - (best_bid(Yes) + best_bid(No))
+                    = the profit locked by posting a bid on each leg and
+                      MERGEing the complete set for $1.
+  depth             = shares available at the touch on each leg (bottleneck
+                      of the two decides the size you can actually pair).
+  taker merge cost  = best_ask(Yes) + best_ask(No) - 1  (always > 0; takers
+                      additionally pay the 5% weather fee).
+
+Saves a timestamped snapshot under data/snapshots/.
 """
 import sys, os, json, time, statistics as st
-from collections import Counter, defaultdict
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from pmlib import fetch
 
 GAMMA = "https://gamma-api.polymarket.com/events"
-MAX_SPREAD = 0.20          # buckets wider than this have no real two-sided quote
+CLOB  = "https://clob.polymarket.com"
+BATCH = 100
 
 def get_events(tag='weather', pages=6):
     out, seen = [], set()
     for off in range(0, pages*100, 100):
-        url = f"{GAMMA}?tag_slug={tag}&closed=false&limit=100&offset={off}&order=volume24hr&ascending=false"
-        d = fetch(url)
+        d = fetch(f"{GAMMA}?tag_slug={tag}&closed=false&limit=100&offset={off}"
+                  f"&order=volume24hr&ascending=false")
         if not d: break
         for e in d:
             if e['slug'] not in seen:
@@ -28,74 +34,82 @@ def get_events(tag='weather', pages=6):
         if len(d) < 100: break
     return out
 
+def books(token_ids):
+    res = {}
+    for i in range(0, len(token_ids), BATCH):
+        chunk = token_ids[i:i+BATCH]
+        d = fetch(f"{CLOB}/books", post=json.dumps([{'token_id': t} for t in chunk]),
+                  out=f"data/raw/books_{int(time.time())}_{i}.json")
+        if d: res.update({b['asset_id']: b for b in d})
+    return res
+
+def best(levels, side):
+    """levels = [{'price','size'}]; side='bid' -> highest price, 'ask' -> lowest."""
+    if not levels: return (None, 0.0)
+    lv = sorted(levels, key=lambda x: float(x['price']), reverse=(side == 'bid'))
+    return float(lv[0]['price']), float(lv[0]['size'])
+
 def scan():
     evs = get_events()
-    ts = int(time.time())
-    buckets, events, skipped = [], [], 0
+    todo = []            # (event, market, yes_token, no_token)
     for e in evs:
-        ms = [m for m in e.get('markets', []) if m.get('active') and not m.get('closed')]
-        if len(ms) < 2: continue
-        good = []
-        for m in ms:
-            ba, bb = m.get('bestAsk'), m.get('bestBid')
-            if not ba or not bb or ba <= bb or (ba - bb) > MAX_SPREAD: continue
-            good.append((m, ba, bb))
-        if len(good) < 2:
-            skipped += 1; continue
-        for m, ba, bb in good:
-            buckets.append(dict(
-                ts=ts, event=e['slug'], bucket=m.get('groupItemTitle') or m['slug'],
-                slug=m['slug'], conditionId=m.get('conditionId'),
-                yes_bid=bb, yes_ask=ba, spread=round(ba-bb, 6),
-                maker_edge=round(ba-bb, 6),                 # post both bids, merge -> $1
-                taker_edge=round(-(ba-bb), 6),              # hit both asks, merge -> $1 (negative)
-                liq=round(m.get('liquidityNum') or 0, 2),
-                vol24=round(m.get('volume24hr') or 0, 2),
-                min_size=m.get('orderMinSize'), tick=m.get('orderPriceMinTickSize'),
-                rwd_min=m.get('rewardsMinSize'), rwd_spread=m.get('rewardsMaxSpread'),
-                end=m.get('endDate'),
-            ))
-        events.append(dict(ts=ts, slug=e['slug'], n_buckets=len(ms), n_quoted=len(good),
-                           vol24=e.get('volume24hr') or 0,
-                           sum_yes_ask=round(sum(x[1] for x in good), 6),
-                           negrisk_yes_arb=round(1 - sum(x[1] for x in good), 6),
-                           median_spread=round(st.median([x[1]-x[2] for x in good]), 6)))
-    snap = dict(ts=ts, events=events, buckets=buckets)
+        for m in e.get('markets', []):
+            if not m.get('active') or m.get('closed'): continue
+            tids = m.get('clobTokenIds')
+            if not tids: continue
+            try: tids = json.loads(tids) if isinstance(tids, str) else tids
+            except Exception: continue
+            if len(tids) != 2: continue
+            todo.append((e, m, tids[0], tids[1]))
+    toks = [t for _,_,a,b in todo for t in (a,b)]
+    bk = books(toks)
+    ts = int(time.time())
+    rows = []
+    for e, m, ty, tn in todo:
+        by, bn = bk.get(ty), bk.get(tn)
+        if not by or not bn: continue
+        yb, ybz = best(by['bids'], 'bid');  ya, yaz = best(by['asks'], 'ask')
+        nb, nbz = best(bn['bids'], 'bid');  na, naz = best(bn['asks'], 'ask')
+        if None in (yb, ya, nb, na): continue
+        rows.append(dict(
+            ts=ts, event=e['slug'], bucket=m.get('groupItemTitle') or m['slug'],
+            slug=m['slug'], conditionId=m.get('conditionId'),
+            yes_bid=yb, yes_ask=ya, no_bid=nb, no_ask=na,
+            yes_bid_sz=ybz, no_bid_sz=nbz, yes_ask_sz=yaz, no_ask_sz=naz,
+            spread=round(ya-yb, 6),
+            maker_edge=round(1-(yb+nb), 6),
+            taker_cost=round((ya+na)-1, 6),
+            pair_size=min(ybz, nbz),
+            liq=round(m.get('liquidityNum') or 0, 2),
+            vol24=round(m.get('volume24hr') or 0, 2),
+            min_size=m.get('orderMinSize'), tick=m.get('orderPriceMinTickSize'),
+            rwd_min=m.get('rewardsMinSize'), rwd_spread=m.get('rewardsMaxSpread'),
+            end=m.get('endDate'),
+        ))
+    snap = dict(ts=ts, buckets=rows)
     os.makedirs('data/snapshots', exist_ok=True)
     path = f"data/snapshots/snap_{ts}.json"
     json.dump(snap, open(path, 'w'))
-    return snap, path, len(evs), skipped
+    return snap, path, len(evs), len(todo), len(bk)
 
-def report(snap, path, n_ev, skipped):
-    b = snap['buckets']; e = snap['events']
-    sp = [x['spread'] for x in b]
+def report(snap, path, n_ev, n_mkt, n_book):
+    b = snap['buckets']
+    me = [x['maker_edge'] for x in b]
     q = lambda a, f: sorted(a)[min(len(a)-1, int(len(a)*f))]
-    print(f"events fetched      : {n_ev}")
-    print(f"events with quotes  : {len(e)}   (skipped {skipped})")
-    print(f"quoted buckets      : {len(b)}")
-    print()
-    print("== maker merge edge (= two-sided spread) ==")
-    print(f"  median {st.median(sp)*100:5.2f}%   mean {st.mean(sp)*100:5.2f}%   "
-          f"p25 {q(sp,.25)*100:5.2f}%   p75 {q(sp,.75)*100:5.2f}%   p90 {q(sp,.90)*100:5.2f}%")
-    print(f"  buckets with edge >= 2%: {sum(1 for x in sp if x>=0.02)}"
-          f"   >= 5%: {sum(1 for x in sp if x>=0.05)}   >=10%: {sum(1 for x in sp if x>=0.10)}")
-    print()
-    print("== top 15 buckets by maker edge ==")
-    print(f"  {'edge':>6} {'yes_bid':>8} {'yes_ask':>8} {'liq$':>9} {'vol24$':>9}  bucket")
-    for x in sorted(b, key=lambda z: -z['spread'])[:15]:
-        print(f"  {x['spread']*100:5.2f}% {x['yes_bid']:8.3f} {x['yes_ask']:8.3f} "
-              f"{x['liq']:9,.0f} {x['vol24']:9,.0f}  {x['bucket'][:28]:<30} {x['event'][:34]}")
-    print()
-    print("== top 8 events by 24h volume ==")
-    for x in sorted(e, key=lambda z: -z['vol24'])[:8]:
-        print(f"  ${x['vol24']:>9,.0f}  buckets {x['n_quoted']:>2}/{x['n_buckets']:<2} "
-              f"medspread {x['median_spread']*100:5.2f}%  sumYesAsk {x['sum_yes_ask']:.3f}  {x['slug'][:46]}")
-    print()
-    print("== neg-risk whole-event arb (buy 1 Yes of every bucket @ask -> merge $1) ==")
-    ya = [x['negrisk_yes_arb'] for x in e]
-    print(f"  median {st.median(ya)*100:+.2f}%   share>0: {100*sum(1 for x in ya if x>0)/len(ya):.1f}%   best {max(ya)*100:+.2f}%")
+    print(f"events {n_ev}   markets {n_mkt}   books {n_book}   usable buckets {len(b)}")
+    print(f"\n== maker merge edge  1-(yes_bid+no_bid) ==")
+    print(f"  median {st.median(me)*100:5.2f}%  mean {st.mean(me)*100:5.2f}%  "
+          f"p25 {q(me,.25)*100:5.2f}%  p75 {q(me,.75)*100:5.2f}%  p90 {q(me,.90)*100:5.2f}%")
+    print(f"  >0: {sum(1 for x in me if x>0)}   >=2%: {sum(1 for x in me if x>=.02)}"
+          f"   >=5%: {sum(1 for x in me if x>=.05)}   >=10%: {sum(1 for x in me if x>=.10)}")
+    print(f"  taker cost median {st.median([x['taker_cost'] for x in b])*100:+.2f}%  (must be >0)")
+    print(f"\n== top 12 by maker edge (pair_size = min depth at touch) ==")
+    print(f"  {'edge':>7} {'pair_sz':>8} {'yes_bid':>8} {'no_bid':>7} {'liq$':>9} {'vol24$':>9}  bucket")
+    for x in sorted(b, key=lambda z: -z['maker_edge'])[:12]:
+        print(f"  {x['maker_edge']*100:6.2f}% {x['pair_size']:8.0f} {x['yes_bid']:8.3f} {x['no_bid']:7.3f} "
+              f"{x['liq']:9,.0f} {x['vol24']:9,.0f}  {x['bucket'][:22]:<24}{x['event'][:34]}")
     print(f"\nsnapshot -> {path}")
 
 if __name__ == '__main__':
-    snap, path, n_ev, skipped = scan()
-    report(snap, path, n_ev, skipped)
+    snap, path, a, b, c = scan()
+    report(snap, path, a, b, c)
