@@ -58,26 +58,31 @@ def snap_books(uni, fh):
     fh.flush()
     return n
 
-def poll_trades(uni, fh, state, max_pages=8):
-    """Page the global tape (newest-first) back to the last timestamp we saw."""
+def poll_trades(uni, fh, state, max_pages=8, window=1800):
+    """Record every trade in our markets from the newest pages of the global tape.
+
+    The feed is newest-first but NOT strictly ordered and lags a few minutes,
+    so we do not use a cursor: we re-scan a time window and de-duplicate.
+    """
     mkt = {r['conditionId']: r for r in uni}
-    last = state.get('_last', 0)
+    seen = state.setdefault('seen', set())
+    now = int(time.time())
     added = 0
-    newest = last
     for page in range(max_pages):
         d = fetch(f"{DATA}/trades?limit=500&offset={page*500}", force=True)
         if not d: break
-        newest = max(newest, d[0]['timestamp'])
         for t in d:
-            if t['timestamp'] <= last: continue
+            if now - t['timestamp'] > window: continue
             cid = t.get('conditionId')
-            if cid in mkt:
-                fh.write(json.dumps(dict(ts=t['timestamp'], cond=cid, price=t['price'],
-                    size=t['size'], side=t['side'], asset=t['asset'],
-                    wallet=t['proxyWallet'], bucket=mkt[cid]['bucket'])) + '\n')
-                added += 1
-        if len(d) < 500 or d[-1]['timestamp'] <= last: break
-    state['_last'] = newest
+            if cid not in mkt: continue
+            k = (t['timestamp'], cid, t.get('asset'), t['price'], t['size'], t['side'])
+            if k in seen: continue
+            seen.add(k)
+            fh.write(json.dumps(dict(ts=t['timestamp'], cond=cid, price=t['price'],
+                size=t['size'], side=t['side'], asset=t['asset'],
+                wallet=t['proxyWallet'], bucket=mkt[cid]['bucket'])) + chr(10))
+            added += 1
+        if len(d) < 500: break
     fh.flush()
     return added
 
@@ -92,7 +97,7 @@ def main():
     print(f"universe: {len(uni)} buckets", flush=True)
     bf = open('data/tape/books.jsonl', 'a')
     tf = open('data/tape/trades.jsonl', 'a')
-    state = {}
+    state = {'seen': set()}
     t_end = time.time() + a.minutes*60
     last_book = 0.0; last_trade = 0.0
     while time.time() < t_end and not STOP:

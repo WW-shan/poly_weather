@@ -27,8 +27,17 @@ def build_asset_map(universe='data/tape/universe.json'):
         m[r['no']]  = (r['conditionId'], 'no')
     return m
 
+def dedup(tr):
+    seen = set(); out = []
+    for t in tr:
+        k = (t['ts'], t['cond'], t.get('asset'), t['price'], t['size'], t['side'])
+        if k in seen: continue
+        seen.add(k); out.append(t)
+    return out
+
+
 def run(pair_window=3600):
-    tr = load('data/tape/trades.jsonl'); bk = load('data/tape/books.jsonl')
+    tr = dedup(load('data/tape/trades.jsonl')); bk = load('data/tape/books.jsonl')
     if not tr or len(bk) < 2: return None
     amap = build_asset_map()
 
