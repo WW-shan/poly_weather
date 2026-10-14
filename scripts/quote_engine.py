@@ -25,7 +25,7 @@ import sys, os, json, math
 def tick_for(price, default=0.001):
     return default
 
-def quote_bucket(b, cfg, inv=None, p_yes=None):
+def quote_bucket(b, cfg, inv=None, p_yes=None, p_alt=None):
     """Return (yes_order, no_order, edge) or (None, None, 0).
 
     b    : dict with yes_bid/yes_ask/no_bid/no_ask and *_sz
@@ -46,9 +46,12 @@ def quote_bucket(b, cfg, inv=None, p_yes=None):
     # "edge" is an artefact and the only fills we would get are the worthless
     # leg (adverse selection).  Reject those.
     p = 0.5 if p_yes is None else p_yes
+    q = p if p_alt is None else p_alt          # second opinion (e.g. market mid)
     min_p = cfg.get('min_p_side', 0.02)
-    allow_yes = p >= min_p
-    allow_no  = p <= 1 - min_p
+    # conservative gating: only quote a leg both opinions agree can win.
+    # (buying a leg that is actually dead is the loss-making error)
+    allow_yes = min(p, q) >= min_p
+    allow_no  = max(p, q) <= 1 - min_p
     if not allow_yes and not allow_no: return (None, None, 0)
 
     ymid, nmid = (yb + ya) / 2, (nb + na) / 2

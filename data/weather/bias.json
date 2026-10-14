@@ -1,0 +1,197 @@
+{
+ "shanghai": {
+  "bias": 0.95,
+  "sigma": 0.8,
+  "n": 12
+ },
+ "chengdu": {
+  "bias": 1.033,
+  "sigma": 1.067,
+  "n": 12
+ },
+ "lucknow": {
+  "bias": 0.508,
+  "sigma": 0.8,
+  "n": 12
+ },
+ "london": {
+  "bias": 0.15,
+  "sigma": 0.8,
+  "n": 12
+ },
+ "helsinki": {
+  "bias": -1.6,
+  "sigma": 1.559,
+  "n": 12
+ },
+ "busan": {
+  "bias": 0.308,
+  "sigma": 2.49,
+  "n": 12
+ },
+ "guangzhou": {
+  "bias": 0.65,
+  "sigma": 0.8,
+  "n": 12
+ },
+ "seoul": {
+  "bias": 0.975,
+  "sigma": 1.132,
+  "n": 12
+ },
+ "tokyo": {
+  "bias": 1.6,
+  "sigma": 1.95,
+  "n": 12
+ },
+ "paris": {
+  "bias": -0.558,
+  "sigma": 1.087,
+  "n": 12
+ },
+ "madrid": {
+  "bias": -0.383,
+  "sigma": 0.881,
+  "n": 12
+ },
+ "munich": {
+  "bias": -1.142,
+  "sigma": 2.186,
+  "n": 12
+ },
+ "cape-town": {
+  "bias": 0.2,
+  "sigma": 0.997,
+  "n": 12
+ },
+ "wuhan": {
+  "bias": -0.558,
+  "sigma": 1.46,
+  "n": 12
+ },
+ "shenzhen": {
+  "bias": 1.392,
+  "sigma": 1.621,
+  "n": 12
+ },
+ "amsterdam": {
+  "bias": -0.433,
+  "sigma": 0.965,
+  "n": 12
+ },
+ "chongqing": {
+  "bias": -0.2,
+  "sigma": 0.989,
+  "n": 12
+ },
+ "tel-aviv": {
+  "bias": 0.708,
+  "sigma": 0.891,
+  "n": 12
+ },
+ "milan": {
+  "bias": -1.233,
+  "sigma": 1.89,
+  "n": 12
+ },
+ "karachi": {
+  "bias": 1.225,
+  "sigma": 0.853,
+  "n": 12
+ },
+ "warsaw": {
+  "bias": -1.208,
+  "sigma": 0.888,
+  "n": 12
+ },
+ "taipei": {
+  "bias": 1.575,
+  "sigma": 0.8,
+  "n": 12
+ },
+ "moscow": {
+  "bias": -0.633,
+  "sigma": 0.8,
+  "n": 12
+ },
+ "jeddah": {
+  "bias": 0.975,
+  "sigma": 0.8,
+  "n": 12
+ },
+ "wellington": {
+  "bias": 0.05,
+  "sigma": 1.152,
+  "n": 12
+ },
+ "istanbul": {
+  "bias": -0.25,
+  "sigma": 1.39,
+  "n": 12
+ },
+ "mexico-city": {
+  "bias": 0.75,
+  "sigma": 1.027,
+  "n": 12
+ },
+ "sao-paulo": {
+  "bias": 1.0,
+  "sigma": 1.046,
+  "n": 12
+ },
+ "toronto": {
+  "bias": 0.092,
+  "sigma": 0.8,
+  "n": 12
+ },
+ "beijing": {
+  "bias": -1.745,
+  "sigma": 1.812,
+  "n": 11
+ },
+ "buenos-aires": {
+  "bias": -0.591,
+  "sigma": 0.802,
+  "n": 11
+ },
+ "hong-kong": {
+  "bias": 0.28,
+  "sigma": 0.8,
+  "n": 10
+ },
+ "qingdao": {
+  "bias": -0.3,
+  "sigma": 2.432,
+  "n": 9
+ },
+ "ankara": {
+  "bias": -0.738,
+  "sigma": 0.919,
+  "n": 8
+ },
+ "singapore": {
+  "bias": 0.433,
+  "sigma": 0.929,
+  "n": 6
+ },
+ "manila": {
+  "bias": -0.383,
+  "sigma": 1.399,
+  "n": 6
+ },
+ "kuala-lumpur": {
+  "bias": -0.55,
+  "sigma": 0.8,
+  "n": 6
+ },
+ "panama-city": {
+  "bias": 1.017,
+  "sigma": 0.8,
+  "n": 6
+ },
+ "_default": {
+  "bias": 0.2,
+  "sigma": 1.532,
+  "n": 421
+ }
+}

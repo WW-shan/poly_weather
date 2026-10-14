@@ -219,7 +219,8 @@ def make_quotes(books, tok, vol, pys, st):
                    yes_bid=b['yes_bid'], yes_ask=b['yes_ask'], no_bid=b['no_bid'], no_ask=b['no_ask'],
                    yes_bid_sz=b.get('yes_bid_sz', 0), no_bid_sz=b.get('no_bid_sz', 0),
                    vol24=vol.get(cond, 0), p_yes=pys[cond])
-        yo, no, edge = quote_bucket(row, CFG, inv.get(cond), pys[cond])
+        mid = (row['yes_bid'] + row['yes_ask']) / 2
+        yo, no, edge = quote_bucket(row, CFG, inv.get(cond), pys[cond], p_alt=mid)
         if not yo and not no: continue
         # rank by edge * flow weight: capital should sit where takers actually trade
         import math as _m

@@ -1,0 +1,114 @@
+#!/usr/bin/env python3
+"""Calibrate the weather layer against RESOLVED markets.
+
+For every already-resolved temperature event we know the winning bucket; the
+Open-Meteo historical daily extreme gives our grid estimate.  The difference
+(winner bucket centre - grid value) is the station-vs-grid bias, which varies
+by city and is systematic (e.g. Asian stations run ~+1C warmer than the grid).
+
+Outputs data/weather/bias.json  {city: {bias, sigma, n}}  used by weather.p_yes.
+"""
+import sys, os, json, re, math, time
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from pmlib import fetch
+from weather import city_table, http_json, bucket_bounds, MONTHS
+
+def closed_events(pages=6):
+    out, seen = [], set()
+    for off in range(0, pages*100, 100):
+        d = fetch(f"https://gamma-api.polymarket.com/events?tag_slug=weather&closed=true"
+                  f"&limit=100&offset={off}&order=volume24hr&ascending=false", force=True)
+        if not d: break
+        for e in d:
+            if e['slug'] not in seen: seen.add(e['slug']); out.append(e)
+        if len(d) < 100: break
+    return out
+
+def winner_bucket(ev):
+    got = []
+    for m in ev.get('markets', []):
+        if not m.get('closed'): continue
+        try: pr = json.loads(m.get('outcomePrices') or '[]')
+        except Exception: pr = []
+        try: p = float(pr[0])
+        except Exception: continue
+        if p > 0.99: got.append(m.get('groupItemTitle') or m['slug'])
+    return got[0] if got else None
+
+def bucket_center(label):
+    """Point estimate of the resolving value implied by the winning bucket."""
+    b = bucket_bounds(label)
+    if not b: return None
+    lo, hi = b
+    if hi >= 90:  return lo + 0.5      # 'X or higher'  -> X
+    if lo <= -90: return hi - 0.5      # 'X or below'   -> X
+    return (lo + hi) / 2
+
+def city_history(city):
+    """One fetch per city: 92 past days of daily extremes."""
+    out = os.path.join('data/weather', f"hist_{city['city']}.json")
+    url = (f"https://api.open-meteo.com/v1/forecast?latitude={city['lat']}&longitude={city['lon']}"
+           f"&daily=temperature_2m_max,temperature_2m_min&timezone=auto&past_days=92&forecast_days=1")
+    d = http_json(url, out, force=not os.path.exists(out))
+    if not d: return {}
+    dd = d.get('daily', {})
+    return {t: (dd['temperature_2m_max'][i], dd['temperature_2m_min'][i])
+            for i, t in enumerate(dd.get('time') or [])}
+
+def main(days=14):
+    cities = city_table()
+    evs = closed_events()
+    pat = re.compile(r'^(highest|lowest)-temperature-in-(.+?)-on-([a-z]+)-(\d+)-(\d{4})$')
+    import datetime
+    cutoff = (datetime.date.today() - datetime.timedelta(days=days)).isoformat()
+    rows, seen = [], set()
+    hist_cache = {}
+    for e in evs:
+        m = pat.match(e['slug'])
+        if not m: continue
+        kind, city_slug, mon, dd, yyyy = m.groups()
+        date = f"{yyyy}-{MONTHS[mon]:02d}-{int(dd):02d}"
+        if date < cutoff: continue
+        c = cities.get(city_slug)
+        if not c or e['slug'] in seen: continue
+        wb = winner_bucket(e)
+        if not wb: continue
+        if city_slug not in hist_cache: hist_cache[city_slug] = city_history(c)
+        h = hist_cache[city_slug].get(date)
+        if not h: continue
+        v = h[0] if kind == 'highest' else h[1]
+        if v is None: continue
+        center = bucket_center(wb)
+        if center is None: continue
+        seen.add(e['slug'])
+        rows.append(dict(slug=e['slug'], kind=kind, city=city_slug, date=date, grid=v,
+                         winner=wb, center=center, delta=round(center - v, 2)))
+    json.dump(rows, open('data/weather/calib.jsonl', 'w'), indent=0)
+    print(f"samples: {len(rows)}  (last {days} days, closed events)")
+    if not rows: return
+    # unit-normalise Fahrenheit markets into C for the delta (bucket centre is already in C for F-labelled? no)
+    ds = [r['delta'] for r in rows if '°C' in r['winner'] and 'or ' not in r['winner']]
+    import statistics as st
+    if ds:
+        print(f"\nCelsius markets n={len(ds)}  delta median {st.median(ds):+.2f}  mean {st.mean(ds):+.2f}  sd {st.pstdev(ds):.2f}")
+    per = {}
+    for r in rows:
+        if '°C' not in r['winner'] or 'or ' in r['winner']: continue
+        per.setdefault(r['city'], []).append(r['delta'])
+    print(f"\n{'city':<16}{'n':>3}{'bias':>8}{'sd':>7}")
+    out = {}
+    for c, v in sorted(per.items(), key=lambda kv: -len(kv[1])):
+        bias = st.mean(v); sd = st.pstdev(v) if len(v) > 1 else 0.0
+        out[c] = dict(bias=round(bias, 3), sigma=round(max(sd, 0.8), 3), n=len(v))
+        print(f"{c:<16}{len(v):>3}{bias:>8.2f}{sd:>7.2f}")
+    allc = [r['delta'] for r in rows if '°C' in r['winner'] and 'or ' not in r['winner']]
+    out['_default'] = dict(bias=round(st.median(allc), 3) if allc else 0.0,
+                           sigma=round(max(st.pstdev(allc), 1.0), 3) if len(allc) > 1 else 1.5,
+                           n=len(allc))
+    json.dump(out, open('data/weather/bias.json', 'w'), indent=1)
+    print(f"\nbias table -> data/weather/bias.json  (default {out['_default']})")
+
+if __name__ == '__main__':
+    import argparse
+    ap = argparse.ArgumentParser(); ap.add_argument('--days', type=int, default=14)
+    main(ap.parse_args().days)

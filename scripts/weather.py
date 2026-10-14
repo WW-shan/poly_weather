@@ -18,8 +18,8 @@ Outputs:
   data/weather/fc_<city>_<yyyymmddHH>.json   raw forecast cache (hourly)
   data/weather/probs_<ts>.json      universe annotation (p_yes per bucket)
 """
-import sys, os, json, math, time, re, subprocess, hashlib
-from datetime import datetime, timezone
+import sys, os, json, math, time, re, subprocess, hashlib, glob
+from datetime import datetime, timezone, timedelta
 
 WDIR = 'data/weather'
 os.makedirs(WDIR, exist_ok=True)
@@ -86,19 +86,17 @@ def day_view(fc, date_str):
     if date_str not in (d.get('time') or []): return None
     i = d['time'].index(date_str)
     tmax, tmin = d['temperature_2m_max'][i], d['temperature_2m_min'][i]
-    now_local = datetime.now()   # host tz; only used for the "today" running extreme
+    # hours already observed, judged in the CITY's local time (Open-Meteo returns
+    # hourly times in the requested timezone and the offset in the payload)
+    off = fc.get('utc_offset_seconds') or 0
+    now_local = datetime.now(timezone.utc) + timedelta(seconds=off)
     run_max = run_min = None
     times, temps = h.get('time') or [], h.get('temperature_2m') or []
     if times:
-        day = [t for t, v in zip(times, temps) if t.startswith(date_str) and v is not None]
-        vals = [v for t, v in zip(times, temps) if t.startswith(date_str) and v is not None]
-        if day:
-            # hours already observed = strictly before the current local hour
-            last_obs_h = datetime.now().hour  # city-local not known here; use all past hours via comparing ts to now roughly
-            obs = [v for t, v in zip(times, temps)
-                   if t.startswith(date_str) and v is not None and _parse_ts(t).hour <= last_obs_h]
-            run_max = max(obs) if obs else None
-            run_min = min(obs) if obs else None
+        obs = [v for t, v in zip(times, temps)
+               if t.startswith(date_str) and v is not None and _parse_ts(t) <= now_local.replace(tzinfo=None)]
+        run_max = max(obs) if obs else None
+        run_min = min(obs) if obs else None
     return dict(tmax=tmax, tmin=tmin, run_max=run_max, run_min=run_min)
 
 # ---------------------------------------------------------------- buckets
@@ -115,20 +113,26 @@ def bucket_bounds(label, is_high=True):
 def norm_cdf(x, mu, sigma):
     return 0.5 * (1 + math.erf((x - mu) / (sigma * math.sqrt(2))))
 
-def p_yes(label, dv, is_high=True, sigma=1.2):
+def p_yes(label, dv, is_high=True, sigma=1.5, bias=0.0):
     b = bucket_bounds(label)
     if not b or not dv: return None
     mu = dv['tmax'] if is_high else dv['tmin']
     if mu is None: return None
+    mu = mu + bias
     lo, hi = b
     p = norm_cdf(hi, mu, sigma) - norm_cdf(lo, mu, sigma)
-    # deterministic override from the running extreme (today only)
+    # deterministic override from the running extreme (today only):
+    #   for HIGH markets the final V >= run_max; for LOW markets V <= run_min.
     run = dv['run_max'] if is_high else dv['run_min']
     if run is not None:
-        if is_high and run >= hi:   p = 0.0
-        elif is_high and run <= lo: p = max(p, 1.0) if hi > 90 else p
-        elif not is_high and run <= lo: p = 0.0
-        elif not is_high and run >= hi: p = max(p, 1.0) if lo < -90 else p
+        open_top = hi >= 90.0
+        open_bot = lo <= -90.0
+        if is_high:
+            if open_top and run >= lo: p = 1.0        # already >= the open-top edge
+            elif run >= hi:            p = 0.0        # already above a bounded bucket
+        else:
+            if open_bot and run <= hi: p = 1.0        # already <= the open-bottom edge
+            elif run <= lo:            p = 0.0        # already below a bounded bucket
     return p
 
 MONTHS = {m: i+1 for i, m in enumerate(
@@ -140,9 +144,16 @@ def event_date(slug):
     if not m: return None, None
     return m.group(1), f"{m.group(5)}-{MONTHS[m.group(3)]:02d}-{int(m.group(4)):02d}"
 
-def annotate(sigma=1.2):
+def load_bias():
+    p = os.path.join(WDIR, 'bias.json')
+    if not os.path.exists(p): return {}
+    try: return json.load(open(p))
+    except Exception: return {}
+
+def annotate(sigma=None):
     uni = json.load(open('data/tape/universe.json'))
     cities = city_table()
+    bias_tab = load_bias()
     fc_cache = {}
     rows = []
     for r in uni:
@@ -154,13 +165,19 @@ def annotate(sigma=1.2):
         if city_slug not in fc_cache:
             fc_cache[city_slug] = fetch_forecast(c)
         dv = day_view(fc_cache[city_slug], date)
-        p = p_yes(r['bucket'], dv, is_high=(kind == 'highest'), sigma=sigma)
+        btab = bias_tab.get(city_slug) or bias_tab.get('_default') or dict(bias=0.0, sigma=1.5)
+        sg = sigma if sigma is not None else btab.get('sigma', 1.5)
+        p = p_yes(r['bucket'], dv, is_high=(kind == 'highest'), sigma=sg, bias=btab.get('bias', 0.0))
         if p is None: continue
         rows.append(dict(cond=r['conditionId'], event=r['event'], bucket=r['bucket'],
-                         slug=r['slug'], p_yes=round(p, 4), dv=dv))
+                         slug=r['slug'], p_yes=round(p, 4), bias=btab.get('bias', 0.0),
+                         sigma=sg, dv=dv))
     ts = int(time.time())
     json.dump(dict(ts=ts, sigma=sigma, rows=rows),
               open(os.path.join(WDIR, f"probs_{ts}.json"), 'w'))
+    for f in sorted(glob.glob(os.path.join(WDIR, 'probs_*.json')))[:-3]:
+        try: os.remove(f)
+        except OSError: pass
     return rows, ts
 
 if __name__ == '__main__':
