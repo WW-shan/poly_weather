@@ -47,6 +47,7 @@ def universe(min_vol=50.0, max_spread=0.20, force=False):
             rows.append(dict(event=e['slug'], bucket=m.get('groupItemTitle') or m['slug'],
                              slug=m['slug'], conditionId=m.get('conditionId'),
                              yes=tids[0], no=tids[1],
+                             tick=m.get('orderPriceMinTickSize') or 0.001,
                              vol24=m.get('volume24hr') or 0, end=m.get('endDate')))
     return rows
 

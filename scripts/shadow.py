@@ -87,6 +87,7 @@ def load_universe():
     for r in uni:
         tok[r['conditionId']] = (r['yes'], r['no'])
         vol[r['conditionId']] = r.get('vol24', 0)
+        if 'tick' not in r: r['tick'] = 0.001
         if 'end' in r: tok.setdefault('_end', {}).setdefault(r['conditionId'], r['end'])
     return uni, tok, vol
 
@@ -207,13 +208,16 @@ def settle(st, events_fh, universe_end):
 
 # ---------------------------------------------------------------- quotes
 def make_quotes(books, tok, vol, pys, st):
-    inv = {c: (p['yes'], p['no']) for c, p in st['positions'].items()
-           if p['yes'] or p['no']}
+    inv = {c: (p['yes'], p['no'],
+               (p['yes_cost'] / p['yes'] if p['yes'] else 0.0),
+               (p['no_cost'] / p['no'] if p['no'] else 0.0))
+           for c, p in st['positions'].items() if p['yes'] or p['no']}
     out = []
     for cond, b in books.items():
         t = tok.get(cond)
         if not t or cond not in pys: continue
         row = dict(conditionId=cond, bucket=b.get('slug', '')[-24:], yes_token=t[0], no_token=t[1],
+                   tick=b.get('tick') or 0.001,
                    yes_bid=b['yes_bid'], yes_ask=b['yes_ask'], no_bid=b['no_bid'], no_ask=b['no_ask'],
                    yes_bid_sz=b.get('yes_bid_sz', 0), no_bid_sz=b.get('no_bid_sz', 0),
                    vol24=vol.get(cond, 0), p_yes=pys[cond])
@@ -226,11 +230,13 @@ def make_quotes(books, tok, vol, pys, st):
         out.append((score, cond, yo, no))
     out.sort(key=lambda z: -z[0])
     out = out[:CFG['max_quotes']]
-    # notional cap: keep the highest-edge quotes that fit the exposure budget
+    # notional cap over TOTAL exposure = existing inventory cost + new quotes
+    inv_cost = sum(p['yes_cost'] + p['no_cost'] for p in st['positions'].values())
+    budget = max(0.0, CFG['max_exposure'] - inv_cost)
     kept, used = [], 0.0
     for edge, cond, yo, no in out:
         cost = sum(o['price'] * o['size'] for o in (yo, no) if o)
-        if used + cost > CFG['max_exposure']: continue
+        if used + cost > budget: continue
         used += cost; kept.append((edge, cond, yo, no))
     return kept
 

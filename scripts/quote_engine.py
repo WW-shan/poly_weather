@@ -25,6 +25,10 @@ import sys, os, json, math
 def tick_for(price, default=0.001):
     return default
 
+def market_tick(b, cfg):
+    t = b.get('tick') or cfg.get('tick') or 0.001
+    return float(t)
+
 def quote_bucket(b, cfg, inv=None, p_yes=None, p_alt=None):
     """Return (yes_order, no_order, edge) or (None, None, 0).
 
@@ -39,7 +43,7 @@ def quote_bucket(b, cfg, inv=None, p_yes=None, p_alt=None):
              no  leg allowed if p_yes   <= 1 - min_p_side
     """
     yb, ya, nb, na = b['yes_bid'], b['yes_ask'], b['no_bid'], b['no_ask']
-    tick = tick_for(yb, cfg.get('tick', 0.001))
+    tick = market_tick(b, cfg)
 
     # --- sanity: the two books must describe the same market -------------
     # yes_mid + no_mid must be ~1.  If both legs only carry lowball bids the
@@ -52,7 +56,6 @@ def quote_bucket(b, cfg, inv=None, p_yes=None, p_alt=None):
     # (buying a leg that is actually dead is the loss-making error)
     allow_yes = min(p, q) >= min_p
     allow_no  = max(p, q) <= 1 - min_p
-    if not allow_yes and not allow_no: return (None, None, 0)
 
     ymid, nmid = (yb + ya) / 2, (nb + na) / 2
     if abs(ymid + nmid - 1) > cfg.get('mid_tol', 0.02):
@@ -67,8 +70,10 @@ def quote_bucket(b, cfg, inv=None, p_yes=None, p_alt=None):
     max_sz = cfg.get('size', 20)
     min_edge = cfg.get('min_edge', 0.01)
 
-    inv = inv or (0.0, 0.0)
-    iy, inn = inv
+    inv = inv or (0.0, 0.0, 0.0, 0.0)
+    iy, inn = inv[0], inv[1]
+    iy_avg = inv[2] if len(inv) > 2 else 0.0
+    inn_avg = inv[3] if len(inv) > 3 else 0.0
     # skew: if long Yes, push No harder and pull Yes back
     skew = max(-2, min(2, (inn - iy) / max(max_sz, 1)))
     y_improve = tick if (skew >= 0 and cfg.get('improve', 1)) else 0
@@ -84,12 +89,24 @@ def quote_bucket(b, cfg, inv=None, p_yes=None, p_alt=None):
     edge = 1 - (qy + qn)
     if edge < min_edge: return (None, None, 0)
 
+    # pair-completion exception: when we already hold one leg, buying the other
+    # below (1 - average cost) locks a risk-free merge profit even if the
+    # probability gate blocks that side.  Size it to the inventory we hold.
+    pair_yes = pair_no = 0.0
+    if not allow_yes and inn > 0 and (inn_avg + qy) <= 1 - min_edge:
+        allow_yes = True; pair_yes = inn
+    if not allow_no and iy > 0 and (iy_avg + qn) <= 1 - min_edge:
+        allow_no = True; pair_no = iy
+    if not allow_yes and not allow_no: return (None, None, 0)
+
     # depth available at our price is at least the touch size
     y_sz = min(max_sz, max(min_sz, b.get('yes_bid_sz', 0)))
     n_sz = min(max_sz, max(min_sz, b.get('no_bid_sz', 0)))
     # rebalance: shrink the leg we are already long
     if iy > inn: y_sz = max(0, int(y_sz * 0.5))
     if inn > iy: n_sz = max(0, int(n_sz * 0.5))
+    if pair_yes: y_sz = max(0, min(y_sz, int(pair_yes)))
+    if pair_no:  n_sz = max(0, min(n_sz, int(pair_no)))
 
     yo = dict(side='BUY', token=b['yes_token'], price=qy, size=y_sz) if (y_sz >= min_sz and allow_yes) else None
     no = dict(side='BUY', token=b['no_token'], price=qn, size=n_sz) if (n_sz >= min_sz and allow_no) else None

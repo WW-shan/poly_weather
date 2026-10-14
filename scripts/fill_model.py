@@ -73,6 +73,7 @@ def quotable(yb, ya, nb, na, cfg):
 CFG = dict(mid_tol=0.02, min_mid=0.03, max_mid=0.97, max_spread=0.15)
 
 def run(ticks=0, pair_window=3600, max_book_age=600, cfg=CFG, prints=None, books=None, amap=None, since=None):
+    ticks_ = ticks
     prints = prints if prints is not None else load_prints('data/tape/gt.jsonl','data/tape/trades.jsonl')
     books  = books  if books  is not None else load_books()
     amap   = amap   if amap   is not None else asset_map()
@@ -86,6 +87,7 @@ def run(ticks=0, pair_window=3600, max_book_age=600, cfg=CFG, prints=None, books
     rows_by_cond = defaultdict(list)              # cond -> [book rows] (time-sorted)
     for b in bk:
         rows_by_cond[b['cond']].append(b)
+    ticks = {c: (v[0].get('tick') or TICK) for c, v in rows_by_cond.items()}
     cts = {c: [r['ts'] for r in v] for c, v in rows_by_cond.items()}
 
     def last_row(cond, t):
@@ -109,13 +111,13 @@ def run(ticks=0, pair_window=3600, max_book_age=600, cfg=CFG, prints=None, books
         if t['side'] == 'SELL':
             # direct: our bid on the print's own token
             bid = b['yes_bid'] if leg == 'yes' else b['no_bid']
-            y = round(bid + ticks*TICK, 4)
+            y = round(bid + ticks_ * (ticks.get(cond) or TICK), 4)
             if t['price'] <= y + 1e-9:
                 fills[key].append((t['ts'], y, t['size']))
         else:
             # complement: our bid on the OTHER token, effective ask 1-y
             bid = b['no_bid'] if leg == 'yes' else b['yes_bid']   # bid on `other`
-            y = round(bid + ticks*TICK, 4)
+            y = round(bid + ticks_ * (ticks.get(cond) or TICK), 4)
             if t['price'] >= (1 - y) - 1e-9:
                 fills[(cond, other)].append((t['ts'], y, t['size']))
 
