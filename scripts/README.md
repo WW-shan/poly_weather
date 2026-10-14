@@ -1,17 +1,38 @@
 # scripts
 
+## 采集层 (常驻, 后台存活)
 | 脚本 | 作用 |
 |---|---|
-| `pmlib.py` | 数据访问层：经 SOCKS5 代理(默认 `127.0.0.1:10808`)访问 gamma / clob / data-api，带缓存与容错 JSON |
-| `scan.py` | 扫描全部活跃天气市场，用**真实 CLOB 盘口**算 maker 套利 edge，存快照到 `data/snapshots/` |
-| `analyze_edge.py` | 基于 gamma 快照的静态 edge 分析 |
-| `analyze_regimes.py` | edge 按「距结算时间 / 价格区间 / 流动性」切片 |
-| `quote_engine.py` | **报价引擎**：把盘口转成双边挂单，含逆向选择过滤 + 库存偏斜 + 名义上限 |
-| `recorder.py` | 实盘磁带采集：定时抓全量盘口 + 全局成交流(过滤到目标市场)，写入 `data/tape/` |
-| `fill_model.py` | 从磁带反推**做市成交率 r**（策略盈亏平衡点 r=1/3） |
-| `simulate.py` | P&L 模型与敏感性分析 |
-| `collect_events.py` | 拉取全部活跃天气事件 |
-| `load_all.py` | 汇总已抓取的目标钱包历史 |
-| `watch.py` | 定时调用 scan 攒 edge 时间序列 |
+| `recorder.py` | 盘口快照(默认 120s) + 全局成交流头(实时层)。30min 滚动刷新 universe, 写入 `data/tape/books.jsonl` / `trades.jsonl` |
+| `sweeper.py` | **权威成交层**: 逐市场拉完整历史(`?market=`), 并集即完整磁带 → `data/tape/gt.jsonl` |
+| `pmlib.py` | 数据访问层: 经 SOCKS5 代理访问 gamma/clob/data-api, 带缓存与容错 JSON |
 
-环境变量：`PM_PROXY` 覆盖默认代理地址。
+## 分析层
+| 脚本 | 作用 |
+|---|---|
+| `scan.py` | 扫描活跃天气市场, 用真实 CLOB 盘口算 maker edge, 存快照 |
+| `fill_model.py` | **双渠道填充模型**(直接砸买价 + 互补铸币) → 成交率 r (盈亏平衡 1/3) |
+| `weather.py` | 天气层: 49 城坐标/预报/档位 p_yes (含逐城市偏差校正) |
+| `calibrate_weather.py` | 用已结算市场回归站点-网格偏差与 σ → `data/weather/bias.json` |
+| `simulate.py` | P&L 模型与敏感性分析 |
+| `analyze_edge.py` / `analyze_regimes.py` | 静态 edge 与切片分析 |
+| `load_all.py` | 汇总已抓取的目标钱包历史 |
+
+## 执行层
+| 脚本 | 作用 |
+|---|---|
+| `quote_engine.py` | 报价引擎: edge 过滤 + 天气门控(只挂胜方腿) + 配对补全 + 库存偏斜 + 敞口上限 |
+| `shadow.py` | **影子纸面做市**: 真实盘口+真实成交回放, 输出 fills/merges/realized/MTM |
+| `audit_fills.py` | 逐笔审计影子盘成交(对照真实成交流与报价区间) |
+| `live.py` | 实盘执行层: 默认 dry-run; `--live --confirm-live` + 私钥才真实下单 |
+| `status.py` | 一条命令看全局(进程/磁带/天气/影子盘/r) |
+
+## 工具
+| 脚本 | 作用 |
+|---|---|
+| `collect_events.py` | 拉取全部活跃天气事件 |
+| `watch.py` | 定时调用 scan 攒 edge 时间序列 |
+| `verify_capture.py` | 全局成交流 vs 逐市场真值, 测捕获率(实测 49%) |
+
+环境变量: `PM_PROXY` 覆盖默认代理 (默认 `socks5h://127.0.0.1:10808`);
+实盘另需 `PRIVATE_KEY` / `POLY_FUNDER` / 可选 `POLY_SIG_TYPE`。

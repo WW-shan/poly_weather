@@ -54,14 +54,17 @@ def main():
     print(f"universe: {len(uni)} buckets", flush=True)
     fh = open('data/tape/gt.jsonl', 'a')
     seen = set()
-    # seed dedup with what we already have
+    # seed dedup with prints inside the pull window only (bounded memory);
+    # we never re-pull older prints, so keys outside the window can't recur.
+    seed_cut = time.time() - a.hours * 3600
     if os.path.exists('data/tape/gt.jsonl'):
         for l in open('data/tape/gt.jsonl'):
             try:
                 t = json.loads(l)
+                if t['ts'] < seed_cut: continue
                 seen.add((t['ts'], t['cond'], t.get('asset'), t['price'], t['size'], t['side']))
             except Exception: pass
-    print(f"seeded {len(seen)} existing prints", flush=True)
+    print(f"seeded {len(seen)} prints within the last {a.hours}h", flush=True)
 
     t_end = time.time() + a.minutes * 60
     cycle = 0
@@ -106,8 +109,8 @@ def main():
             dt = time.time() - t0
             print(f"[{time.strftime('%H:%M:%S')}] cycle {cycle}: {done} markets in {dt:.0f}s, "
                   f"+{added} new prints, errs {errs}, seen {len(seen)}", flush=True)
-            if len(seen) > 2000000:
-                keep = time.time() - a.hours * 3600 * 2
+            keep = time.time() - a.hours * 3600 * 1.5
+            if len(seen) > 100000:
                 seen = {k for k in seen if k[0] >= keep}
     fh.close()
     print("done", flush=True)
