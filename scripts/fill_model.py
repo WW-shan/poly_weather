@@ -122,7 +122,7 @@ def run(ticks=0, pair_window=3600, max_book_age=600, cfg=CFG, prints=None, books
     # coverage = seconds during which we actually had a live book for a bucket
     cov = 0.0
     for c, rows in rows_by_cond.items():
-        ts = sorted(r['ts'] for r in rows)
+        ts = sorted({r['ts'] for r in rows})
         for a2, b2 in zip(ts, ts[1:]):
             if b2 - a2 <= max_book_age: cov += b2 - a2
     span_h = max(cov / 3600.0, 1e-9)   # covered bucket-hours denominator

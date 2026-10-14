@@ -165,10 +165,14 @@ def do_merges(st, events_fh, min_pair=0.0):
     return n
 
 def settle(st, events_fh, universe_end):
-    """Redeem positions in markets whose endDate has passed (uses gamma prices)."""
-    import urllib.request
-    due = []
+    """Redeem positions in markets whose endDate has passed.
+
+    Resolution source: CLOB /markets/<conditionId> -> tokens[].winner
+    (gamma's condition filter is unreliable: `condition_id` is ignored).
+    """
+    from pmlib import fetch as pmfetch
     now = time.time()
+    due = []
     for cond, pos in list(st['positions'].items()):
         if pos['yes'] <= 0 and pos['no'] <= 0: continue
         end_iso = universe_end.get(cond)
@@ -177,34 +181,28 @@ def settle(st, events_fh, universe_end):
             end_ts = time.mktime(time.strptime(end_iso, '%Y-%m-%dT%H:%M:%SZ')) - time.timezone
         except Exception: continue
         if now > end_ts + 3600: due.append(cond)
-    if not due: return 0
     got = 0
-    for i in range(0, len(due), 20):
-        batch = due[i:i+20]
-        url = ('https://gamma-api.polymarket.com/markets?condition_ids='
-               + ','.join(batch))
+    for cond in due[:40]:
+        pos = st['positions'][cond]
         try:
-            r = urllib.request.urlopen(url, timeout=20)
-            data = json.loads(r.read())
+            d = pmfetch(f"https://clob.polymarket.com/markets/{cond}", force=True)
         except Exception:
             continue
-        for m in data:
-            cond = m.get('conditionId')
-            pos = st['positions'].get(cond)
-            if not pos or not m.get('closed'): continue
-            try: prices = json.loads(m.get('outcomePrices') or '[]')
-            except Exception: prices = []
-            if len(prices) != 2: continue
-            py, pn = float(prices[0]), float(prices[1])
-            payout = pos['yes']*py + pos['no']*pn
-            cost = pos['yes_cost'] + pos['no_cost']
-            st['cash'] += payout
-            st['realized'] += payout - cost
-            events_fh.write(json.dumps(dict(ev='settle', ts=int(time.time()), cond=cond,
-                yes=pos['yes'], no=pos['no'], payout=round(payout, 4),
-                pnl=round(payout-cost, 4))) + '\n')
-            pos['yes'] = pos['no'] = pos['yes_cost'] = pos['no_cost'] = 0.0
-            got += 1
+        if not isinstance(d, dict) or not d.get('closed'): continue
+        win = {}
+        for t in (d.get('tokens') or []):
+            if 'winner' in t: win[str(t.get('outcome', '')).lower()] = bool(t['winner'])
+        if 'yes' not in win or 'no' not in win: continue
+        py, pn = (1.0 if win['yes'] else 0.0), (1.0 if win['no'] else 0.0)
+        payout = pos['yes']*py + pos['no']*pn
+        cost = pos['yes_cost'] + pos['no_cost']
+        st['cash'] += payout
+        st['realized'] += payout - cost
+        events_fh.write(json.dumps(dict(ev='settle', ts=int(time.time()), cond=cond,
+            yes=pos['yes'], no=pos['no'], payout=round(payout, 4),
+            pnl=round(payout - cost, 4))) + '\n')
+        pos['yes'] = pos['no'] = pos['yes_cost'] = pos['no_cost'] = 0.0
+        got += 1
     return got
 
 # ---------------------------------------------------------------- quotes
