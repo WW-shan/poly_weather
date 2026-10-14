@@ -116,7 +116,11 @@ PLAN.md                    本文件
       已核对坐标表(data/weather/cities.json)。"当日已观测极值"会把档位钉死为 0/1。
 - [x] **4d 库存风控 (v1)**: quote_engine 增加 `min_p_side` 门控 —— 只挂**胜方腿**,
       不接必输腿的垃圾单; 原有库存 skew 保留。
-- [ ] **4e 执行层**: 需要 Polymarket 账号 + 代理钱包 + USDC + 海外直连(硬前置不变)。
+- [x] **4e 执行层 (代码就绪, 待资金)**: `scripts/live.py` — py-clob-client 经 SOCKS5 代理
+      连通性已验证(get_ok/server_time/tick_size); 默认 dry-run 打印下单意图;
+      `--live --confirm-live` + PRIVATE_KEY/POLY_FUNDER 才会真实下单;
+      MERGE 走 CTF `mergePositions`(已实现, 未在链上实测)。
+      仍需: 非受限地区账户 + USDC 充值 + 小额实测。
 - [ ] **4f 影子交易 (进行中)**: `scripts/shadow.py` 用真实盘口+真实成交做纸面做市,
       实时输出 fills/merges/realized P&L, 为实盘提供无风险验证。
 

@@ -31,6 +31,9 @@ python3 scripts/weather.py            # 49 城预报 + 档位 p_yes
 python3 scripts/scan.py               # 扫描当前 edge, 存快照
 python3 scripts/fill_model.py         # 双渠道填充模型 → r
 python3 scripts/shadow.py --minutes 1440 --cycle 90   # 影子纸面做市
+python3 scripts/audit_fills.py        # 逐笔审计影子盘成交
+python3 scripts/live.py --check       # 实盘连通性检查(只读)
+python3 scripts/live.py               # 实盘 dry-run(打印将要下的单)
 python3 scripts/simulate.py           # P&L 模型 + 敏感性分析
 ```
 
@@ -52,6 +55,9 @@ python3 scripts/simulate.py           # P&L 模型 + 敏感性分析
 | `scripts/quote_engine.py` | 报价引擎(edge 过滤 + 天气门控) |
 | `scripts/shadow.py` | 影子纸面做市 |
 | `scripts/status.py` | 全局状态面板 |
+| `scripts/audit_fills.py` | 影子盘成交逐笔审计 |
+| `scripts/live.py` | 实盘执行层(dry-run 默认, 需显式确认) |
+| `scripts/calibrate_weather.py` | 天气模型对已结算市场校准 |
 | `data/tape/` | 盘口/成交/universe 磁带 |
 | `data/weather/` | 城市表/预报/档位概率 |
 | `data/shadow/` | 影子盘状态与事件 |
