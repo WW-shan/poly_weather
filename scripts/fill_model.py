@@ -165,4 +165,10 @@ if __name__ == '__main__':
         r = run(ticks=tk, prints=prints, books=books, amap=amap, since=since)
         print(f"{nm:<10}{r['fills']:>7}{r['fph']:>13.3f}{r['sph']:>11.2f}{r['med_size']:>10.1f}"
               f"{r['both']:>6}{r['one']:>6}{r['r']:>8.3f}")
-    print("\nbreak-even r = 0.333")
+    print("\n== r vs pairing window (improve1) ==")
+    print(f"{'window':>8}{'both':>7}{'one':>7}{'r':>8}")
+    for w in (300, 900, 1800, 3600, 7200):
+        rr = run(ticks=1, pair_window=w, prints=prints, books=books, amap=amap, since=since)
+        print(f"{w/60:>7.0f}m{rr['both']:>7}{rr['one']:>7}{rr['r']:>8.3f}")
+    print("\nbreak-even r = 0.333   (r saturates at the observation window length;")
+    print(" the target desk's 0.46 is measured over 19h of quoting)")
