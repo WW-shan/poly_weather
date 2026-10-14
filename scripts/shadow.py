@@ -221,7 +221,10 @@ def make_quotes(books, tok, vol, pys, st):
                    vol24=vol.get(cond, 0), p_yes=pys[cond])
         yo, no, edge = quote_bucket(row, CFG, inv.get(cond), pys[cond])
         if not yo and not no: continue
-        out.append((edge, cond, yo, no))
+        # rank by edge * flow weight: capital should sit where takers actually trade
+        import math as _m
+        score = edge * _m.sqrt((vol.get(cond, 0) or 0) + 100.0)
+        out.append((score, cond, yo, no))
     out.sort(key=lambda z: -z[0])
     out = out[:CFG['max_quotes']]
     # notional cap: keep the highest-edge quotes that fit the exposure budget
@@ -288,10 +291,20 @@ def main():
 
         inv_cost = sum(p['yes_cost'] + p['no_cost'] for p in st['positions'].values())
         inv_sz = sum(p['yes'] + p['no'] for p in st['positions'].values())
+        # mark-to-model: value open inventory at market mid and at weather p_yes
+        eq_mkt = eq_wx = st['cash']
+        for cond, pos in st['positions'].items():
+            if pos['yes'] <= 0 and pos['no'] <= 0: continue
+            b = books.get(cond)
+            pm = ((b['yes_bid'] + b['yes_ask']) / 2) if b else 0.5
+            pw = pys.get(cond, 0.5)
+            eq_mkt += pos['yes'] * pm + pos['no'] * (1 - pm)
+            eq_wx  += pos['yes'] * pw + pos['no'] * (1 - pw)
+        st['eq_mkt'] = round(eq_mkt, 2); st['eq_wx'] = round(eq_wx, 2)
         line = (f"[{time.strftime('%H:%M:%S')}] cycle {st['cycle']}: prints {len(prints)} "
                 f"fills {len(fills)} merged {merged:.1f}sets quotes {nq} "
                 f"cash {st['cash']:.2f} realized {st['realized']:.2f} inv_sz {inv_sz:.1f} "
-                f"({time.time()-t0:.1f}s)")
+                f"eq_mkt {eq_mkt:.2f} eq_wx {eq_wx:.2f} ({time.time()-t0:.1f}s)")
         print(line, flush=True)
         open(os.path.join(SHADOW, 'heartbeat.txt'), 'w').write(line + '\n')
         ev.flush()
