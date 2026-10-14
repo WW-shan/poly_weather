@@ -86,26 +86,39 @@ EV = s · spread · ( r − (1−r)/2 )      盈亏平衡点 r = 1/3
 ## 目录
 
 ```
-scripts/pmlib.py       抓取层(经 smart-search 代理 + 容错 JSON + 缓存)
-scripts/collect_events.py  拉取全部活跃天气事件
-scripts/analyze_edge.py    静态 edge 分析
-scripts/scan.py            可复用扫描器 + 快照
-scripts/watch.py           定时快照循环
+scripts/pmlib.py       抓取层(经 SOCKS5 代理 + 容错 JSON + 缓存)
+scripts/scan.py            盘口扫描 / 事件拉取(所有模块复用)
+scripts/recorder.py        常驻盘口采集 + 全局成交流头(实时层)
+scripts/sweeper.py         逐市场权威成交采集(完整层, 写入 gt.jsonl)
+scripts/fill_model.py      双渠道填充模型 → r 测量
+scripts/weather.py         天气层: 城市/预报/档位概率
+scripts/quote_engine.py    报价引擎(edge 过滤 + 天气门控 + 库存 skew)
+scripts/shadow.py          影子纸面做市(实盘口径 P&L)
+scripts/status.py          一条命令看全局状态
 scripts/simulate.py        P&L 模型 + 敏感性
 scripts/load_all.py        加载已抓取的钱包历史
-data/                      抓取到的原始数据
-data/snapshots/            edge 时间序列
-ANALYSIS.md                目标钱包行为分析
+data/tape/                 盘口/成交/universe 磁带
+data/shadow/               影子盘状态与事件
+data/weather/              城市表/预报缓存/档位概率
+ANALYSIS.md               目标钱包行为分析
+FINDINGS.md               阶段性结论(含本轮修正)
 PLAN.md                    本文件
 ```
 
 ## 下一步 (Step 4+)
 
-- [ ] **4a 建时间序列**: 跑 `watch.py` 收集 ≥3 天快照, 量化 edge 的持续性和衰减
-- [ ] **4b 成交率实测**: 这是最大未知数(r)。用小额真实挂单测, 或用 CLOB 逐笔数据反推
-- [ ] **4c 气象数据源**: 接 NOAA / Open-Meteo 做 bucket 风控(判断哪档已基本锁定)
-- [ ] **4d 库存风控**: 单边库存上限、按 bucket 概率加权、临近结算减仓
-- [ ] **4e 执行层**: 需要 Polymarket 账号 + 代理钱包 + 直连 CLOB(必须解决网络)
+- [x] **4a 建时间序列**: 已改成常驻采集(recorder.py 盘口每 ~2.5min + sweeper.py 逐市场权威成交),
+      后台存活于 `nohup`/`start_new_session`。注意: 全局成交流头部轮询实测**只有 49% 覆盖率**,
+      权威口径必须用 sweeper 的 per-market 全量拉取(data/tape/gt.jsonl)。
+- [ ] **4b 成交率实测 (进行中)**: 双渠道填充模型已就位(见 FINDINGS §9)。初步 r≈0.10@55min 覆盖,
+      样本还小; 需要数小时干净数据收敛。目标账户口径 r≈0.6~0.7。
+- [x] **4c 气象数据源**: `scripts/weather.py` — Open-Meteo 直连, 49 城, 每档 p_yes;
+      已核对坐标表(data/weather/cities.json)。"当日已观测极值"会把档位钉死为 0/1。
+- [x] **4d 库存风控 (v1)**: quote_engine 增加 `min_p_side` 门控 —— 只挂**胜方腿**,
+      不接必输腿的垃圾单; 原有库存 skew 保留。
+- [ ] **4e 执行层**: 需要 Polymarket 账号 + 代理钱包 + USDC + 海外直连(硬前置不变)。
+- [ ] **4f 影子交易 (进行中)**: `scripts/shadow.py` 用真实盘口+真实成交做纸面做市,
+      实时输出 fills/merges/realized P&L, 为实盘提供无风险验证。
 
 ## 硬性前置条件
 

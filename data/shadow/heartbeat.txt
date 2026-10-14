@@ -1,0 +1,1 @@
+[09:09:38] cycle 5: prints 64 fills 2 merged 0.0sets quotes 283 cash -14.56 realized 0.00 inv_sz 32.0 (0.0s)

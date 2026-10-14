@@ -1,0 +1,492 @@
+{
+ "amsterdam": {
+  "city": "amsterdam",
+  "name": "Amsterdam",
+  "lat": 52.37403,
+  "lon": 4.88969,
+  "tz": "Europe/Amsterdam",
+  "cc": "NL",
+  "pop": 741636,
+  "admin": "North Holland"
+ },
+ "ankara": {
+  "city": "ankara",
+  "name": "Ankara",
+  "lat": 39.91987,
+  "lon": 32.85427,
+  "tz": "Europe/Istanbul",
+  "cc": "TR",
+  "pop": 3517182,
+  "admin": "Ankara"
+ },
+ "atlanta": {
+  "city": "atlanta",
+  "name": "Atlanta",
+  "lat": 33.749,
+  "lon": -84.38798,
+  "tz": "America/New_York",
+  "cc": "US",
+  "pop": 510823,
+  "admin": "Georgia"
+ },
+ "austin": {
+  "city": "austin",
+  "name": "Austin",
+  "lat": 30.26715,
+  "lon": -97.74306,
+  "tz": "America/Chicago",
+  "cc": "US",
+  "pop": 974447,
+  "admin": "Texas"
+ },
+ "beijing": {
+  "city": "beijing",
+  "name": "Beijing",
+  "lat": 39.9075,
+  "lon": 116.39723,
+  "tz": "Asia/Shanghai",
+  "cc": "CN",
+  "pop": 18960744,
+  "admin": "Beijing Municipality"
+ },
+ "buenos-aires": {
+  "city": "buenos-aires",
+  "name": "Buenos Aires",
+  "lat": -34.61315,
+  "lon": -58.37723,
+  "tz": "America/Argentina/Buenos_Aires",
+  "cc": "AR",
+  "pop": 2891082,
+  "admin": "Buenos Aires F.D."
+ },
+ "busan": {
+  "city": "busan",
+  "name": "Busan",
+  "lat": 35.10168,
+  "lon": 129.03004,
+  "tz": "Asia/Seoul",
+  "cc": "KR",
+  "pop": 3285147,
+  "admin": "Busan"
+ },
+ "cape-town": {
+  "city": "cape-town",
+  "name": "Cape Town",
+  "lat": -33.92584,
+  "lon": 18.42322,
+  "tz": "Africa/Johannesburg",
+  "cc": "ZA",
+  "pop": 4772846,
+  "admin": "Western Cape"
+ },
+ "chengdu": {
+  "city": "chengdu",
+  "name": "Chengdu",
+  "lat": 30.66667,
+  "lon": 104.06667,
+  "tz": "Asia/Shanghai",
+  "cc": "CN",
+  "pop": 13568357,
+  "admin": "Sichuan"
+ },
+ "chicago": {
+  "city": "chicago",
+  "name": "Chicago",
+  "lat": 41.85003,
+  "lon": -87.65005,
+  "tz": "America/Chicago",
+  "cc": "US",
+  "pop": 2664452,
+  "admin": "Illinois"
+ },
+ "chongqing": {
+  "city": "chongqing",
+  "name": "Chongqing",
+  "lat": 29.56026,
+  "lon": 106.55771,
+  "tz": "Asia/Shanghai",
+  "cc": "CN",
+  "pop": 7457599,
+  "admin": "Chongqing Municipality"
+ },
+ "dallas": {
+  "city": "dallas",
+  "name": "Dallas",
+  "lat": 32.78306,
+  "lon": -96.80667,
+  "tz": "America/Chicago",
+  "cc": "US",
+  "pop": 1326087,
+  "admin": "Texas"
+ },
+ "denver": {
+  "city": "denver",
+  "name": "Denver",
+  "lat": 39.73915,
+  "lon": -104.9847,
+  "tz": "America/Denver",
+  "cc": "US",
+  "pop": 729019,
+  "admin": "Colorado"
+ },
+ "guangzhou": {
+  "city": "guangzhou",
+  "name": "Guangzhou",
+  "lat": 23.11667,
+  "lon": 113.25,
+  "tz": "Asia/Shanghai",
+  "cc": "CN",
+  "pop": 16096724,
+  "admin": "Guangdong"
+ },
+ "helsinki": {
+  "city": "helsinki",
+  "name": "Helsinki",
+  "lat": 60.16952,
+  "lon": 24.93545,
+  "tz": "Europe/Helsinki",
+  "cc": "FI",
+  "pop": 658864,
+  "admin": "Uusimaa"
+ },
+ "hong-kong": {
+  "city": "hong-kong",
+  "name": "Hong Kong",
+  "lat": 22.27832,
+  "lon": 114.17469,
+  "tz": "Asia/Hong_Kong",
+  "cc": "HK",
+  "pop": 7396076,
+  "admin": ""
+ },
+ "houston": {
+  "city": "houston",
+  "name": "Houston",
+  "lat": 29.76328,
+  "lon": -95.36327,
+  "tz": "America/Chicago",
+  "cc": "US",
+  "pop": 2314157,
+  "admin": "Texas"
+ },
+ "istanbul": {
+  "city": "istanbul",
+  "name": "Istanbul",
+  "lat": 41.01384,
+  "lon": 28.94966,
+  "tz": "Europe/Istanbul",
+  "cc": "TR",
+  "pop": 15701602,
+  "admin": "Istanbul"
+ },
+ "jeddah": {
+  "city": "jeddah",
+  "name": "Jeddah",
+  "lat": 21.49012,
+  "lon": 39.18624,
+  "tz": "Asia/Riyadh",
+  "cc": "SA",
+  "pop": 4697000,
+  "admin": "Mecca Region"
+ },
+ "karachi": {
+  "city": "karachi",
+  "name": "Karachi",
+  "lat": 24.8608,
+  "lon": 67.0104,
+  "tz": "Asia/Karachi",
+  "cc": "PK",
+  "pop": 11624219,
+  "admin": "Sindh"
+ },
+ "kuala-lumpur": {
+  "city": "kuala-lumpur",
+  "name": "Kuala Lumpur",
+  "lat": 3.1412,
+  "lon": 101.68653,
+  "tz": "Asia/Kuala_Lumpur",
+  "cc": "MY",
+  "pop": 1453975,
+  "admin": "Kuala Lumpur"
+ },
+ "london": {
+  "city": "london",
+  "name": "London",
+  "lat": 51.50853,
+  "lon": -0.12574,
+  "tz": "Europe/London",
+  "cc": "GB",
+  "pop": 8961989,
+  "admin": "England"
+ },
+ "los-angeles": {
+  "city": "los-angeles",
+  "name": "Los Angeles",
+  "lat": 34.05223,
+  "lon": -118.24368,
+  "tz": "America/Los_Angeles",
+  "cc": "US",
+  "pop": 3820914,
+  "admin": "California"
+ },
+ "lucknow": {
+  "city": "lucknow",
+  "name": "Lucknow",
+  "lat": 26.83928,
+  "lon": 80.92313,
+  "tz": "Asia/Kolkata",
+  "cc": "IN",
+  "pop": 2472011,
+  "admin": "Uttar Pradesh"
+ },
+ "madrid": {
+  "city": "madrid",
+  "name": "Madrid",
+  "lat": 40.4165,
+  "lon": -3.70256,
+  "tz": "Europe/Madrid",
+  "cc": "ES",
+  "pop": 3255944,
+  "admin": "Madrid"
+ },
+ "manila": {
+  "city": "manila",
+  "name": "Manila",
+  "lat": 14.6042,
+  "lon": 120.9822,
+  "tz": "Asia/Manila",
+  "cc": "PH",
+  "pop": 1600000,
+  "admin": "National Capital Region"
+ },
+ "mexico-city": {
+  "city": "mexico-city",
+  "name": "Mexico City",
+  "lat": 19.42847,
+  "lon": -99.12766,
+  "tz": "America/Mexico_City",
+  "cc": "MX",
+  "pop": 12294193,
+  "admin": "Mexico City"
+ },
+ "miami": {
+  "city": "miami",
+  "name": "Miami",
+  "lat": 25.77427,
+  "lon": -80.19366,
+  "tz": "America/New_York",
+  "cc": "US",
+  "pop": 487014,
+  "admin": "Florida"
+ },
+ "milan": {
+  "city": "milan",
+  "name": "Milan",
+  "lat": 45.46427,
+  "lon": 9.18951,
+  "tz": "Europe/Rome",
+  "cc": "IT",
+  "pop": 1371498,
+  "admin": "Lombardy"
+ },
+ "moscow": {
+  "city": "moscow",
+  "name": "Moscow",
+  "lat": 55.75204,
+  "lon": 37.61781,
+  "tz": "Europe/Moscow",
+  "cc": "RU",
+  "pop": 10381222,
+  "admin": "Moscow"
+ },
+ "munich": {
+  "city": "munich",
+  "name": "Munich",
+  "lat": 48.13743,
+  "lon": 11.57549,
+  "tz": "Europe/Berlin",
+  "cc": "DE",
+  "pop": 1260391,
+  "admin": "Bavaria"
+ },
+ "nyc": {
+  "city": "nyc",
+  "name": "New York",
+  "lat": 40.71427,
+  "lon": -74.00597,
+  "tz": "America/New_York",
+  "cc": "US",
+  "pop": 8804190,
+  "admin": "New York"
+ },
+ "panama-city": {
+  "city": "panama-city",
+  "name": "Panama City",
+  "lat": 8.9936,
+  "lon": -79.51973,
+  "tz": "America/Panama",
+  "cc": "PA",
+  "pop": 408168,
+  "admin": "Provincia de Panam\u00e1"
+ },
+ "paris": {
+  "city": "paris",
+  "name": "Paris",
+  "lat": 48.85341,
+  "lon": 2.3488,
+  "tz": "Europe/Paris",
+  "cc": "FR",
+  "pop": 2138551,
+  "admin": "\u00cele-de-France Region"
+ },
+ "qingdao": {
+  "city": "qingdao",
+  "name": "Qingdao",
+  "lat": 36.06488,
+  "lon": 120.38042,
+  "tz": "Asia/Shanghai",
+  "cc": "CN",
+  "pop": 7172451,
+  "admin": "Shandong"
+ },
+ "san-francisco": {
+  "city": "san-francisco",
+  "name": "San Francisco",
+  "lat": 37.77493,
+  "lon": -122.41942,
+  "tz": "America/Los_Angeles",
+  "cc": "US",
+  "pop": 827526,
+  "admin": "California"
+ },
+ "sao-paulo": {
+  "city": "sao-paulo",
+  "name": "S\u00e3o Paulo",
+  "lat": -23.5475,
+  "lon": -46.63611,
+  "tz": "America/Sao_Paulo",
+  "cc": "BR",
+  "pop": 12400232,
+  "admin": "S\u00e3o Paulo"
+ },
+ "seattle": {
+  "city": "seattle",
+  "name": "Seattle",
+  "lat": 47.60621,
+  "lon": -122.33207,
+  "tz": "America/Los_Angeles",
+  "cc": "US",
+  "pop": 780995,
+  "admin": "Washington"
+ },
+ "seoul": {
+  "city": "seoul",
+  "name": "Seoul",
+  "lat": 37.566,
+  "lon": 126.9784,
+  "tz": "Asia/Seoul",
+  "cc": "KR",
+  "pop": 10349312,
+  "admin": "Seoul"
+ },
+ "singapore": {
+  "city": "singapore",
+  "name": "Singapore",
+  "lat": 1.28967,
+  "lon": 103.85007,
+  "tz": "Asia/Singapore",
+  "cc": "SG",
+  "pop": 5638700,
+  "admin": ""
+ },
+ "taipei": {
+  "city": "taipei",
+  "name": "Taipei",
+  "lat": 25.05306,
+  "lon": 121.52639,
+  "tz": "Asia/Taipei",
+  "cc": "TW",
+  "pop": 7871900,
+  "admin": "Taiwan"
+ },
+ "tokyo": {
+  "city": "tokyo",
+  "name": "Tokyo",
+  "lat": 35.6895,
+  "lon": 139.69171,
+  "tz": "Asia/Tokyo",
+  "cc": "JP",
+  "pop": 9733276,
+  "admin": "Tokyo"
+ },
+ "toronto": {
+  "city": "toronto",
+  "name": "Toronto",
+  "lat": 43.70643,
+  "lon": -79.39864,
+  "tz": "America/Toronto",
+  "cc": "CA",
+  "pop": 2794356,
+  "admin": "Ontario"
+ },
+ "warsaw": {
+  "city": "warsaw",
+  "name": "Warsaw",
+  "lat": 52.22977,
+  "lon": 21.01178,
+  "tz": "Europe/Warsaw",
+  "cc": "PL",
+  "pop": 1702139,
+  "admin": "Mazovia"
+ },
+ "wuhan": {
+  "city": "wuhan",
+  "name": "Wuhan",
+  "lat": 30.58333,
+  "lon": 114.26667,
+  "tz": "Asia/Shanghai",
+  "cc": "CN",
+  "pop": 10392693,
+  "admin": "Hubei"
+ },
+ "shanghai": {
+  "city": "shanghai",
+  "name": "Shanghai",
+  "lat": 31.22222,
+  "lon": 121.45806,
+  "tz": "Asia/Shanghai",
+  "cc": "CN",
+  "pop": 24874500,
+  "admin": "Shanghai Municipality"
+ },
+ "shenzhen": {
+  "city": "shenzhen",
+  "name": "Shenzhen",
+  "lat": 22.54554,
+  "lon": 114.0683,
+  "tz": "Asia/Shanghai",
+  "cc": "CN",
+  "pop": 17494398,
+  "admin": "Guangdong"
+ },
+ "tel-aviv": {
+  "city": "tel-aviv",
+  "name": "Tel Aviv",
+  "lat": 32.08088,
+  "lon": 34.78057,
+  "tz": "Asia/Jerusalem",
+  "cc": "IL",
+  "pop": 432892,
+  "admin": "Tel Aviv"
+ },
+ "wellington": {
+  "city": "wellington",
+  "name": "Wellington",
+  "lat": -41.28664,
+  "lon": 174.77557,
+  "tz": "Pacific/Auckland",
+  "cc": "NZ",
+  "pop": 381900,
+  "admin": "Wellington Region"
+ }
+}

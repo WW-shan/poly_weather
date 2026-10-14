@@ -22,11 +22,11 @@ GAMMA = "https://gamma-api.polymarket.com/events"
 CLOB  = "https://clob.polymarket.com"
 BATCH = 100
 
-def get_events(tag='weather', pages=6):
+def get_events(tag='weather', pages=6, force=False):
     out, seen = [], set()
     for off in range(0, pages*100, 100):
         d = fetch(f"{GAMMA}?tag_slug={tag}&closed=false&limit=100&offset={off}"
-                  f"&order=volume24hr&ascending=false")
+                  f"&order=volume24hr&ascending=false", force=force)
         if not d: break
         for e in d:
             if e['slug'] not in seen:
@@ -39,7 +39,7 @@ def books(token_ids):
     for i in range(0, len(token_ids), BATCH):
         chunk = token_ids[i:i+BATCH]
         d = fetch(f"{CLOB}/books", post=json.dumps([{'token_id': t} for t in chunk]),
-                  out=f"data/raw/books_{int(time.time())}_{i}.json")
+                  out=f"/tmp/pm_books_{os.getpid()}_{i}.json", force=True)
         if d: res.update({b['asset_id']: b for b in d})
     return res
 

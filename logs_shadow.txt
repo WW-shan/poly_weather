@@ -1,0 +1,4 @@
+shadow desk starting; cycle 90s, state cycle 2
+[09:06:38] cycle 3: prints 5 fills 0 merged 0.0sets quotes 0 cash 0.00 realized 0.00 inv_sz 0.0 (0.0s)
+[09:08:08] cycle 4: prints 70 fills 1 merged 0.0sets quotes 283 cash -13.62 realized 0.00 inv_sz 20.0 (0.0s)
+[09:09:38] cycle 5: prints 64 fills 2 merged 0.0sets quotes 283 cash -14.56 realized 0.00 inv_sz 32.0 (0.0s)

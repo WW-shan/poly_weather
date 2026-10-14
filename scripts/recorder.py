@@ -15,6 +15,7 @@ parameter the P&L model is most sensitive to.
 """
 import sys, os, json, time, argparse, signal
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import datetime
 from pmlib import fetch
 from scan import get_events, books, best
 
@@ -23,12 +24,20 @@ DATA = "https://data-api.polymarket.com"
 STOP = False
 signal.signal(signal.SIGINT, lambda *a: globals().__setitem__('STOP', True))
 
-def universe(min_vol=50.0, max_spread=0.20):
-    evs = get_events()
+def parse_end(s):
+    try:
+        return datetime.datetime.strptime(s, '%Y-%m-%dT%H:%M:%SZ').timestamp()
+    except Exception:
+        return 0.0
+
+def universe(min_vol=50.0, max_spread=0.20, force=False):
+    evs = get_events(force=force)
     rows = []
+    now = time.time()
     for e in evs:
         for m in e.get('markets', []):
             if not m.get('active') or m.get('closed'): continue
+            if parse_end(m.get('endDate') or '') < now: continue
             if (m.get('volume24hr') or 0) < min_vol: continue
             tids = m.get('clobTokenIds')
             if not tids: continue
@@ -58,15 +67,20 @@ def snap_books(uni, fh):
     fh.flush()
     return n
 
-def poll_trades(uni, fh, state, max_pages=8, window=1800):
-    """Record every trade in our markets from the newest pages of the global tape.
+def poll_trades(uni, fh, state, max_pages=2, window=1800):
+    """Capture the global tape.
 
-    The feed is newest-first but NOT strictly ordered and lags a few minutes,
-    so we do not use a cursor: we re-scan a time window and de-duplicate.
+    The public /trades feed is NOT globally time-ordered across offsets (offset
+    1000 can return trades newer than offset 0), so paging is unreliable.  We
+    therefore hammer the head of the feed every few seconds and de-duplicate;
+    `verify_capture.py` measures the resulting capture rate against per-market
+    ground truth.
     """
     mkt = {r['conditionId']: r for r in uni}
     seen = state.setdefault('seen', set())
     now = int(time.time())
+    if len(seen) > 200000:
+        state['seen'] = seen = {k for k in seen if now - k[0] < 7200}
     added = 0
     for page in range(max_pages):
         d = fetch(f"{DATA}/trades?limit=500&offset={page*500}", force=True)
@@ -90,10 +104,14 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--minutes', type=float, default=30)
     ap.add_argument('--book-every', type=int, default=60)
-    ap.add_argument('--trade-every', type=int, default=15)
+    ap.add_argument('--trade-every', type=int, default=4)
+    ap.add_argument('--refresh-every', type=int, default=1800)
     a = ap.parse_args()
-    uni = universe()
+    uni = universe(force=True)
     json.dump(uni, open('data/tape/universe.json', 'w'))
+    with open('data/tape/universe_hist.jsonl', 'a') as fh:
+        fh.write(json.dumps(dict(ts=int(time.time()), rows=uni)) + chr(10))
+    uni_ts = time.time()
     print(f"universe: {len(uni)} buckets", flush=True)
     bf = open('data/tape/books.jsonl', 'a')
     tf = open('data/tape/trades.jsonl', 'a')
@@ -102,6 +120,17 @@ def main():
     last_book = 0.0; last_trade = 0.0
     while time.time() < t_end and not STOP:
         now = time.time()
+        if now - uni_ts >= a.refresh_every:
+            try:
+                nu = universe(force=True)
+                if nu:
+                    uni = nu; uni_ts = time.time()
+                    json.dump(uni, open('data/tape/universe.json', 'w'))
+                    with open('data/tape/universe_hist.jsonl', 'a') as fh:
+                        fh.write(json.dumps(dict(ts=int(time.time()), rows=uni)) + chr(10))
+                    print(f"[{time.strftime('%H:%M:%S')}] universe refreshed: {len(uni)} buckets", flush=True)
+            except Exception as e:
+                print("universe err", e, flush=True)
         if now - last_trade >= a.trade_every:
             try:
                 n = poll_trades(uni, tf, state)
@@ -114,7 +143,7 @@ def main():
                 print(f"[{time.strftime('%H:%M:%S')}] books {n} buckets", flush=True)
             except Exception as e: print("book err", e, flush=True)
             last_book = time.time()
-        time.sleep(2)
+        time.sleep(1)
     bf.close(); tf.close()
     print("done", flush=True)
 
