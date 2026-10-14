@@ -1,3 +1,0 @@
-{"ev": "fill", "ts": 1791940088, "print_ts": 1791939966, "cond": "0x9bf71d57fb865e311e4cc8b7d156b2192fba871d4a3ca780dec8a23423235c18", "leg": "no", "price": 0.681, "size": 20, "cause": "mint"}
-{"ev": "fill", "ts": 1791940178, "print_ts": 1791939963, "cond": "0xa1ab39de986879ff90fb1a41576090eb17d1d0b8de84f4372ba1cd3928e63085", "leg": "yes", "price": 0.026, "size": 10, "cause": "mint"}
-{"ev": "fill", "ts": 1791940178, "print_ts": 1791940104, "cond": "0x4e71061b0140af0c9286298fe49e983003d13678c6d87773a4058158618f4e7f", "leg": "no", "price": 0.341, "size": 2, "cause": "mint"}

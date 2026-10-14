@@ -5,3 +5,22 @@ __pycache__/
 # regenerable bulk caches
 data/raw/books_*.json
 data/raw/[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]*.json
+
+# live tapes (grow continuously; regenerable)
+data/tape/books.jsonl
+data/tape/gt.jsonl
+data/tape/trades*.jsonl
+data/tape/universe_hist.jsonl
+data/tape/universe.json
+
+# weather caches & generated probs (cities.json stays tracked)
+data/weather/fc_*.json
+data/weather/geo_*.json
+data/weather/probs_*.json
+
+# shadow desk runtime state
+data/shadow/
+
+# runtime logs
+logs_*.txt
+.pids
