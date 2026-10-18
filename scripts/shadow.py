@@ -69,11 +69,12 @@ def load_state():
         except Exception: pass
     return dict(cash=0.0, realized=0.0, positions={}, intervals=[],
                 offsets={'gt.jsonl': 0, 'trades.jsonl': 0, 'books.jsonl': 0},
-                recent_keys=[], merged_sets=0.0, fills_count=0, cycle=0,
+                recent_keys=[], processed_prints=[], merged_sets=0.0, fills_count=0, cycle=0,
                 started=time.time())
 
 def save_state(st):
     st['recent_keys'] = st['recent_keys'][-4000:]
+    st['processed_prints'] = st.get('processed_prints', [])[-20000:]
     tmp = os.path.join(SHADOW, 'state.json.tmp')
     # persist _books_last too: otherwise a restart loses the last book per market
     # and the desk quotes almost nothing for ~2 min until books refresh.
@@ -83,6 +84,31 @@ def save_state(st):
 
 def events_path():
     return os.path.join(SHADOW, 'events.jsonl')
+
+
+def seed_processed_prints(st, limit=20000):
+    """Backfill the replay guard from the recent event log on first start.
+
+    A state written by the old 4k-key code has no processed_prints; without
+    this, the first cycle after restart can replay prints still present in the
+    tape.  The guard is keyed by (print_ts, cond), so a print that legitimately
+    sweeps several price levels is still processed once per pass.
+    """
+    if st.get('processed_prints'):
+        return 0
+    path = events_path()
+    if not os.path.exists(path):
+        return 0
+    keys = []
+    for line in open(path):
+        try:
+            e = json.loads(line)
+        except Exception:
+            continue
+        if e.get('ev') == 'fill' and e.get('print_ts') is not None and e.get('cond'):
+            keys.append((e['print_ts'], e['cond']))
+    st['processed_prints'] = [list(k) for k in dict.fromkeys(keys[-limit:])]
+    return len(st['processed_prints'])
 
 def reconcile_events_file(st):
     """WAL reconcile: the event log must never contain lines beyond what the
@@ -202,6 +228,7 @@ def process_prints(prints, st, events_fh, now):
     global max_exposure cap is enforced at fill time too: late prints can fill
     intervals quoted before other fills consumed the remaining budget.
     """
+    prints = [p for p in prints if p['ts'] >= now - 7200]
     active = [iv for iv in st['intervals'] if iv['t1'] is None or iv['t1'] >= min(p['ts'] for p in prints)] \
              if prints else []
     by_cond_leg = {}
@@ -226,11 +253,16 @@ def process_prints(prints, st, events_fh, now):
                 return False
         return True
     fills = []
+    done = set(tuple(k) for k in st.get('processed_prints', []))
     for p in sorted(prints, key=lambda x: x['ts']):
         side, asset, px, sz, ts = p['side'], p['asset'], p['price'], p['size'], p['ts']
         cond_leg = st['_amap'].get(asset)
         if not cond_leg: continue
         cond, leg = cond_leg
+        pkey = (ts, cond)
+        if pkey in done:
+            continue
+        done.add(pkey)
         other = 'no' if leg == 'yes' else 'yes'
         r = inv_of(cond)
         if side == 'SELL':
@@ -263,6 +295,7 @@ def process_prints(prints, st, events_fh, now):
                 cause='sell' if side == 'SELL' else 'mint',
                 q_bid=iv.get('q_bid'), q_bid_sz=iv.get('q_bid_sz'), q_pyes=iv.get('q_pyes'),
                 t0=iv.get('t0'))) + '\n')
+    st['processed_prints'] = list(done)[-20000:]
     for f in fills:
         pos = st['positions'].setdefault(f['cond'], dict(yes=0.0, no=0.0, yes_cost=0.0, no_cost=0.0))
         # freeze the market's end date now: the universe refresh drops closed
@@ -480,6 +513,9 @@ def main():
     kind, n = reconcile_events_file(st)
     if kind != 'ok':
         print(f"events WAL reconcile: {kind} ({n} bytes)", flush=True)
+    seeded = seed_processed_prints(st)
+    if seeded:
+        print(f"processed_prints seeded: {seeded}", flush=True)
 
     ev = open(events_path(), 'a')
     print(f"shadow desk starting; cycle {a.cycle}s, state cycle {st['cycle']}", flush=True)

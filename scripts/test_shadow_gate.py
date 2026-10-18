@@ -131,6 +131,21 @@ def main():
     assert abs(st['positions']['c2']['yes_cost'] - 100.0) < 1e-9
     sh.CFG.clear(); sh.CFG.update(saved_cfg)
     print("max_exposure enforced on late fills        : OK")
+
+    sh.CFG['max_exposure'] = 1e9
+    st = dict(cash=0.0, fills_count=0, positions={},
+              intervals=[dict(cond='c1', leg='yes', price=0.5, size=10.0,
+                              remaining=10.0, t0=0, t1=None)],
+              _amap={'y1': ('c1', 'yes')}, processed_prints=[])
+    p = dict(ts=1, side='SELL', asset='y1', price=0.5, size=10.0)
+    f1 = sh.process_prints([p], st, io.StringIO(), now=2)
+    f2 = sh.process_prints([p], st, io.StringIO(), now=3)
+    assert len(f1) == 1 and len(f2) == 0, (f1, f2)
+    print("processed_prints: same print once only     : OK")
+    old = dict(p, ts=0)
+    f3 = sh.process_prints([old], st, io.StringIO(), now=10000)
+    assert f3 == [], f3
+    print("old-print age gate                         : OK")
     print("ALL SHADOW_GATE TESTS PASSED")
 
 

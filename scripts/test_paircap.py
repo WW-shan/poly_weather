@@ -24,7 +24,7 @@ def iv(leg, price, size, t0, t1):
 
 def run(ivs, prints):
     st = mk_st(ivs)
-    fills = process_prints(prints, st, io.StringIO(), now=10**9)
+    fills = process_prints(prints, st, io.StringIO(), now=500)
     return [(f['leg'], f['price']) for f in fills], st
 
 def main():

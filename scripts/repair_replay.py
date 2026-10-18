@@ -1,0 +1,138 @@
+#!/usr/bin/env python3
+"""Replay an arm's event ledger with per-print size caps.
+
+The shadow desk can re-process an old print after a restart (recent_keys is
+only 4k entries).  This tool rebuilds a corrected historical ledger:
+  * fills on the same (print_ts, cond) are capped at the print's total size;
+  * merges are capped at available inventory and their gain is recomputed;
+  * settles are replayed from the event's payout (winner inferred).
+
+It is an analysis/recovery tool, not a live state writer.  Output is JSON with
+realized/cash/cohort P&L and the dropped fill shares.
+"""
+import argparse
+import collections
+import json
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+
+def print_sizes(paths):
+    out = collections.defaultdict(float)
+    seen = set()
+    for p in paths:
+        if not os.path.exists(p):
+            continue
+        for line in open(p):
+            try:
+                t = json.loads(line)
+            except Exception:
+                continue
+            k = (t.get('ts'), t.get('cond'), t.get('asset'), t.get('price'),
+                 t.get('size'), t.get('side'), t.get('wallet'))
+            if k in seen:
+                continue
+            seen.add(k)
+            out[(t.get('ts'), t.get('cond'))] += float(t.get('size') or 0)
+    return out
+
+
+def replay(events, sizes, since=0, ends=None):
+    sizes = dict(sizes)
+    cash = realized = 0.0
+    pos = {}
+    cohort = collections.defaultdict(float)
+    dropped = 0.0
+    for e in events:
+        if e.get('ts', 0) < since:
+            continue
+        c = e.get('cond')
+        if not c:
+            continue
+        if e.get('ev') == 'fill':
+            key = (e.get('print_ts'), c)
+            allow = sizes.get(key)
+            take = float(e.get('size') or 0)
+            if allow is not None:
+                take = min(take, max(0.0, allow))
+                sizes[key] = allow - take
+            if take <= 1e-9:
+                dropped += float(e.get('size') or 0)
+                continue
+            p = pos.setdefault(c, dict(yes=0.0, no=0.0, yes_cost=0.0, no_cost=0.0))
+            leg = e['leg']
+            px = float(e.get('price') or 0)
+            p[leg] += take
+            p[leg + '_cost'] += take * px
+            cash -= take * px
+        elif e.get('ev') == 'merge':
+            p = pos.get(c)
+            if not p:
+                continue
+            m = min(float(e.get('size') or 0), p['yes'], p['no'])
+            if m <= 1e-9:
+                continue
+            ya = p['yes_cost'] / p['yes'] if p['yes'] else 0.0
+            na = p['no_cost'] / p['no'] if p['no'] else 0.0
+            gain = m * (1.0 - ya - na)
+            p['yes'] -= m; p['no'] -= m
+            p['yes_cost'] -= ya * m; p['no_cost'] -= na * m
+            cash += m; realized += gain
+            if ends:
+                cohort[ends.get(c, '?')] += gain
+        elif e.get('ev') == 'settle':
+            p = pos.get(c)
+            if not p:
+                continue
+            y, n = float(e.get('yes') or 0), float(e.get('no') or 0)
+            payout = float(e.get('payout') or 0)
+            tol = max(1e-3, 0.01 * max(y, n, 1.0))
+            if payout <= 1e-9:
+                # A zero payout means the held leg lost.  With both legs held
+                # a binary market must pay one side, so this is the one-leg
+                # case; infer the winner from which leg the event held.
+                py = 0.0 if y > 1e-9 and n <= 1e-9 else 1.0
+            elif y > 1e-9 and abs(payout - y) <= tol:
+                py = 1.0
+            elif n > 1e-9 and abs(payout - n) <= tol:
+                py = 0.0
+            else:
+                py = None
+            if py is None:
+                continue
+            payout = p['yes'] * py + p['no'] * (1.0 - py)
+            cost = p['yes_cost'] + p['no_cost']
+            cash += payout; realized += payout - cost
+            if ends:
+                cohort[ends.get(c, '?')] += payout - cost
+            p['yes'] = p['no'] = p['yes_cost'] = p['no_cost'] = 0.0
+    return dict(cash=round(cash, 6), realized=round(realized, 6),
+                dropped_shares=round(dropped, 6), positions=pos,
+                cohort={k: round(v, 6) for k, v in cohort.items()})
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--state', required=True)
+    ap.add_argument('--events', required=True)
+    ap.add_argument('--prints', nargs='+',
+                    default=['data/tape/gt.jsonl', 'data/tape/trades.jsonl'])
+    ap.add_argument('--json', default=None)
+    a = ap.parse_args()
+    st = json.load(open(a.state))
+    ev = [json.loads(l) for l in open(a.events) if l.strip()]
+    from cohort_preview import cond_end_map
+    ends = cond_end_map()[0]
+    out = replay(ev, print_sizes(a.prints), since=int(st.get('started', 0)), ends=ends)
+    print(f"realized {out['realized']:+.2f}  cash {out['cash']:+.2f}  "
+          f"dropped {out['dropped_shares']:.2f} shares")
+    for k, v in sorted(out['cohort'].items()):
+        print(f"  {k}: {v:+.2f}")
+    if a.json:
+        json.dump(out, open(a.json, 'w'), indent=1)
+
+
+if __name__ == '__main__':
+    main()

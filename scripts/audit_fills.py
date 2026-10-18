@@ -21,10 +21,24 @@ def load_prints(paths=('data/tape/gt.jsonl','data/tape/trades.jsonl')):
         for l in open(p):
             if not l.strip(): continue
             t = json.loads(l)
-            k = (t['ts'], t['cond'], t.get('asset'), t['price'], t['size'], t['side'])
+            k = (t['ts'], t['cond'], t.get('asset'), t['price'], t['size'],
+                 t['side'], t.get('wallet'))
             if k in seen: continue
             seen.add(k); out.append(t)
     return out
+
+
+def size_violations(fills, prints, tol=1e-3):
+    """(print_ts, cond) groups whose booked size exceeds the print size."""
+    from collections import defaultdict
+    ps = defaultdict(float)
+    for p in prints:
+        ps[(p['ts'], p['cond'])] += float(p.get('size') or 0)
+    fs = defaultdict(float)
+    for f in fills:
+        fs[(f['print_ts'], f['cond'])] += float(f.get('size') or 0)
+    return [(k, fs[k], ps[k]) for k in fs
+            if k in ps and fs[k] > ps[k] + tol]
 
 def main():
     ap = argparse.ArgumentParser()
@@ -102,6 +116,10 @@ def main():
           f"{pruned} unverifiable (interval record pruned, print_ok=True), "
           f"{stale_cond} stale-condition (token map dropped)")
     print(f"merged sets: {len(merges)}  pair-cap violations: {pair_bad}")
+    oversize = size_violations(fills, prints)
+    print(f"fill-size violations: {len(oversize)}")
+    for k, got, cap in oversize[:10]:
+        print(f"OVERSIZE print_ts={k[0]} cond={k[1][:14]} filled={got:.4f} print={cap:.4f}")
     print(f"total fills in log: {len(fills)}  merged sets: {st.get('merged_sets', 0):.1f}  "
           f"realized ${st.get('realized', 0):+.2f}")
 
