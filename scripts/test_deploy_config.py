@@ -37,6 +37,10 @@ def main():
     assert 'sudo -u polyweather bash deploy/preflight.sh' in readme
     assert 're-running as polyweather' in preflight
     assert 'env not readable by' in preflight
+    assert 'sudo useradd --create-home --shell /bin/bash polyweather' in readme
+    assert readme.index('install -d -o polyweather -g polyweather /opt/poly_weather') < \
+        readme.index('git clone <你的仓库地址> /opt/poly_weather')
+    assert 'chown -R polyweather:polyweather /opt/poly_weather' in readme
     print('deploy config: venv + guarded live service : OK')
 
 

@@ -15,6 +15,8 @@
 ```bash
 sudo apt update
 sudo apt install -y python3.11 python3.11-venv python3-pip git rsync
+id polyweather >/dev/null 2>&1 || sudo useradd --create-home --shell /bin/bash polyweather
+sudo install -d -o polyweather -g polyweather /opt/poly_weather /var/log/poly-weather
 ```
 
 ## 2. 代码与 Python 环境
@@ -25,6 +27,7 @@ sudo apt install -y python3.11 python3.11-venv python3-pip git rsync
 sudo -u polyweather git clone <你的仓库地址> /opt/poly_weather
 # 或者从本机同步:
 # sudo rsync -a --delete ./ /opt/poly_weather/
+sudo chown -R polyweather:polyweather /opt/poly_weather
 
 cd /opt/poly_weather
 sudo -u polyweather python3 -m venv .venv
@@ -39,7 +42,6 @@ Python 的 site-packages。
 ## 3. 配置
 
 ```bash
-sudo install -d -o polyweather -g polyweather /opt/poly_weather /var/log/poly-weather
 sudo install -d -m 700 /etc/poly-weather
 sudo install -o polyweather -g polyweather -m 600 /dev/null /etc/poly-weather.env
 ```
@@ -84,7 +86,7 @@ sudo systemctl status poly-weather-watchdog.service --no-pager
 同时确认:磁盘 >20GB、NTP 正常、`books.jsonl` 在 5 分钟内更新、
 `logs_watchdog.txt` 无反复重启、外部告警能收到。
 
-可先运行只读的一键检查(需要 sudo 读取 0600 env):
+可先运行只读的一键检查(以 polyweather 用户读取 0600 env):
 
 ```bash
 sudo -u polyweather bash deploy/preflight.sh /opt/poly_weather
