@@ -428,6 +428,8 @@ def make_quotes(books, tok, vol, pys, st, tick=None, gate=None):
     for cond, b in books.items():
         t = tok.get(cond)
         if not t: continue
+        if CFG.get('reward_size_only') and cond not in (CFG.get('size_map') or {}):
+            continue
         if gate and cond not in pys: continue
         if CFG.get('exclude_cities'):
             m = _city_re.search(b.get('slug', '') or '')
@@ -516,6 +518,7 @@ def main():
     if a.reward_size:
         CFG['size_map'] = build_size_map(a.reward_size_max)
         CFG['reward_size_max'] = a.reward_size_max
+        CFG['reward_size_only'] = True
         print(f"reward_size ON: {len(CFG['size_map'])} markets get size=rewardsMinSize")
 
     st = load_state()

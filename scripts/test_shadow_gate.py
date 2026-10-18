@@ -79,6 +79,20 @@ def main():
     sh.CFG.pop('value_gate', None)
     print("size_map survives rebalance                : OK")
 
+    # reward-size mode must not quote markets outside the active size_map:
+    # a newly-listed reward pool can otherwise be quoted at the default size
+    # until the hourly map refresh.
+    sh.CFG['size_map'] = {COND: 100}
+    sh.CFG['reward_size_only'] = True
+    out = sh.make_quotes(mk_books('x'), tok, vol, {COND: 0.5}, st, gate=True)
+    assert len(out) == 1, out
+    sh.CFG['size_map'] = {'other': 100}
+    out = sh.make_quotes(mk_books('x'), tok, vol, {COND: 0.5}, st, gate=True)
+    assert out == [], out
+    sh.CFG.pop('size_map', None)
+    sh.CFG.pop('reward_size_only', None)
+    print("reward-size only quotes active pools       : OK")
+
     # C6 knobs: contested band filters on p_yes; min_edge tightens the quote rule
     sh.CFG.clear(); sh.CFG.update(saved)
     sh.CFG['contested_band'] = (0.15, 0.85)

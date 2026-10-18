@@ -474,6 +474,7 @@ PLAN.md                    本文件
       `test_deploy_config.py` 静态回归和临时 venv 实跑均通过。
 - [x] **奖励尺寸完整性(10-19 00:21)**:固定奖励尺寸模式禁用配对补全,
       防止报价被缩到 `rewardsMinSize` 以下;`arms_readout` 只审计活跃奖励池。
+      10-19 03:18 再收紧为**只报价 size_map 内市场**,消除名单刷新窗口;
       `shadow_rs`/`shadow_c1k` 已重启,当前 8 盘 integrity 全 OK。
 - [x] **监督链单例锁(10-19 00:04)**:watchdog 持有 `.watchdog.lock`;
       tag_scan_daily 的 keepalive 改用同一把锁,避免 pgrep 假阴性导致

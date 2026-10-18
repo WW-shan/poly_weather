@@ -3821,3 +3821,16 @@ journalctl 排障步骤;新增只读 `deploy/preflight.sh`(venv/依赖/env 权�
 "empty (direct)" 与 "unset (default local proxy)"。
 实际演练还发现依赖探测模块名应为 `polymarket`(官方包名是
 `polymarket-client`),已修正并用临时 venv/0600 env 跑通完整 preflight。
+
+## 109. reward-size 变体只报价活跃奖励池(2026-10-19 03:18)
+
+**现象**:`shadow_rs` 在两次 `size_map` 刷新之间出现 2/12 个活跃奖励池
+报价低于 `rewardsMinSize`。
+
+**根因**:奖励池名单每小时刷新;新出现的奖励市场在刷新前不在
+`CFG['size_map']`,于是按普通默认尺寸报价。不是配对补全,而是名单漂移窗口。
+
+**修复**:`--reward-size` 同时启用 `reward_size_only`,只报价当前
+`size_map` 中的市场;名单外市场跳过,等下一次刷新后再进入。新增
+`test_shadow_gate` 用例。重启后 `shadow_rs` 当前 11 个活跃奖励 interval,
+低于门槛 **0 个**,8 盘 integrity 全 OK。
