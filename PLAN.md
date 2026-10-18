@@ -469,7 +469,8 @@ PLAN.md                    本文件
 ### D. 工程质量(低优先,空闲时做)
 - [x] **VPS venv 部署修正(10-19 02:15)**:systemd watchdog/live 改用
       `/opt/poly_weather/.venv/bin/python3`,部署文档补齐 venv/pip/预检;
-      新增只读 `deploy/preflight.sh`;`test_deploy_config.py` 静态回归通过。
+      新增只读 `deploy/preflight.sh`;Linux 跳过 macOS `caffeinate`;
+      `test_deploy_config.py` 静态回归通过。
 - [x] **奖励尺寸完整性(10-19 00:21)**:固定奖励尺寸模式禁用配对补全,
       防止报价被缩到 `rewardsMinSize` 以下;`arms_readout` 只审计活跃奖励池。
       `shadow_rs`/`shadow_c1k` 已重启,当前 8 盘 integrity 全 OK。

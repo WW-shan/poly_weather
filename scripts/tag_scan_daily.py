@@ -30,6 +30,10 @@ def watchdog_alive(path=LOCK_PATH):
 def caffeinate_keepalive():
     """Keep at least one caffeinate window alive (re-arm 72h when none left)."""
     import subprocess
+    if sys.platform != 'darwin':
+        print(f"[{time.strftime('%m-%d %H:%M:%S')}] caffeinate skipped "
+              f"(non-macOS: {sys.platform})", flush=True)
+        return
     try:
         out = subprocess.run(['pgrep', '-x', 'caffeinate'], capture_output=True, text=True)
         n = len([x for x in out.stdout.split() if x.strip().isdigit()])

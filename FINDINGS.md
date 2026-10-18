@@ -3814,3 +3814,5 @@ watchdog 的 duplicate 逻辑又反复重启 `tag_scan_daily`,使问题自放大
 `python3 -m venv .venv`、`pip install -r requirements.txt`、venv 预检和
 journalctl 排障步骤;新增只读 `deploy/preflight.sh`(venv/依赖/env 权限/
 磁盘/CLOB/ALLOW_LIVE/账户)和 `test_deploy_config.py` 静态回归。
+同时修正 `tag_scan_daily` 的 macOS `caffeinate` 调用:Linux VPS 直接跳过,
+不再每天打印无害的 keepalive 失败日志。

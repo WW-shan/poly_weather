@@ -249,6 +249,25 @@ def test_status_filter_ignores_pgrep_self():
     print("status ignores pgrep self       : OK")
 
 
+def test_caffeinate_skips_non_macos():
+    """Linux VPS has no caffeinate; the daily keepalive must skip cleanly."""
+    orig_platform = tag_scan_daily.sys.platform
+    orig_run = tag_scan_daily.subprocess.run
+    orig_popen = tag_scan_daily.subprocess.Popen
+    called = []
+    try:
+        tag_scan_daily.sys.platform = 'linux'
+        tag_scan_daily.subprocess.run = lambda *a, **k: called.append(('run', a))
+        tag_scan_daily.subprocess.Popen = lambda *a, **k: called.append(('popen', a))
+        tag_scan_daily.caffeinate_keepalive()
+        assert called == [], called
+    finally:
+        tag_scan_daily.sys.platform = orig_platform
+        tag_scan_daily.subprocess.run = orig_run
+        tag_scan_daily.subprocess.Popen = orig_popen
+    print("caffeinate skipped on Linux     : OK")
+
+
 def main():
     test_restart_when_missing()
     test_pids_track_reality()
@@ -263,6 +282,7 @@ def main():
     test_keepalive_sees_singleton_lock()
     test_tape_health_snapshot_written()
     test_status_filter_ignores_pgrep_self()
+    test_caffeinate_skips_non_macos()
     print("\nALL WATCHDOG TESTS PASSED")
 
 
