@@ -49,3 +49,7 @@ data/contracts/
 data/ledger_audit.json
 data/equity_curve.csv
 data/equity_curve.json
+
+# large intermediate readouts (summaries live in FINDINGS/CONCLUSION)
+data/snapshots/queue_survival_*.json
+data/queue_replay.jsonl
