@@ -12,15 +12,40 @@ data/tape/gt.jsonl
 data/tape/trades*.jsonl
 data/tape/universe_hist.jsonl
 data/tape/universe.json
+data/tape/universe.json.bak*
+data/tape/nonweather_*.jsonl
+data/tape/nonweather_universe.json
 
 # weather caches & generated probs (cities.json stays tracked)
 data/weather/fc_*.json
 data/weather/geo_*.json
 data/weather/probs_*.json
+# weather station caches (regenerable)
+data/weather/hist_*.json
+data/weather/metar_*.json
+data/weather/pr_*.json
+data/weather/fc_sigma.json
 
 # shadow desk runtime state
 data/shadow/
+data/shadow_*/
 
 # runtime logs
 logs_*.txt
 .pids
+
+# append-only prediction ledger (runtime)
+data/weather/pyes_ledger.jsonl
+# A/B shadow runtime + live exec state
+data/shadow_vg/
+data/live_state.json
+# closed-market resolution cache (regenerable)
+data/settled_cache.json
+data/clob_history/
+data/clob_now.json
+data/contracts/
+
+# generated audit/equity artifacts (reports stay under data/snapshots)
+data/ledger_audit.json
+data/equity_curve.csv
+data/equity_curve.json
