@@ -105,6 +105,8 @@ export POLY_FUNDER=0x...        # 代理钱包地址(持仓在它上面)
 # 只有资金在别的钱包上时才必须显式设置。
 # 如本机 DNS 污染 *.polymarket.com 才需要:
 # export ALL_PROXY=socks5h://127.0.0.1:10808 HTTPS_PROXY=$ALL_PROXY
+# VPS 直连时显式设为空值(删除变量仍会使用默认本地 SOCKS5):
+# export PM_PROXY=
 ```
 
 ---

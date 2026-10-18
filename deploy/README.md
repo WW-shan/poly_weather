@@ -48,12 +48,16 @@ sudo install -m 600 /dev/null /etc/poly-weather.env
 
 ```bash
 PM_PROXY=socks5h://127.0.0.1:10808
+# VPS 直连时使用空值,不要直接删除这一行:
+# PM_PROXY=
 # 实盘才需要;研究/影子盘不要填
 # PRIVATE_KEY=0x...
 # POLY_FUNDER=0x...
 ```
 
-如果 VPS 直连 Polymarket 正常,可以去掉 `PM_PROXY`;先用 `live.py --check` 验证。
+如果 VPS 直连 Polymarket 正常,把 `PM_PROXY` 设为**空值**(`PM_PROXY=`);
+直接删除变量时代码仍会默认走本机 `127.0.0.1:10808` SOCKS5。先用
+`.venv/bin/python3 scripts/live.py --check` 验证。
 
 ## 4. systemd
 

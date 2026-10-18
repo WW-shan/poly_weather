@@ -37,7 +37,15 @@ if [ -f "$ENV_FILE" ]; then
   # shellcheck disable=SC1090
   . "$ENV_FILE"
   set +a
-  [ -n "${PM_PROXY:-}" ] && ok "PM_PROXY set" || warn "PM_PROXY unset (direct connection)"
+  if [ "${PM_PROXY+x}" = x ]; then
+    if [ -n "${PM_PROXY}" ]; then
+      ok "PM_PROXY set"
+    else
+      ok "PM_PROXY empty (direct)"
+    fi
+  else
+    warn "PM_PROXY unset; code defaults to local SOCKS5 127.0.0.1:10808"
+  fi
 else
   warn "missing $ENV_FILE (research mode only)"
 fi

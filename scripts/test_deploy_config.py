@@ -28,6 +28,9 @@ def main():
     assert 'live.py --preflight' in preflight
     assert 'ALLOW_LIVE' in preflight
     assert 'sudo bash deploy/preflight.sh' in readme
+    assert 'PM_PROXY=' in readme
+    assert 'PM_PROXY empty (direct)' in preflight
+    assert 'PM_PROXY unset; code defaults to local SOCKS5' in preflight
     print('deploy config: venv + guarded live service : OK')
 
 
