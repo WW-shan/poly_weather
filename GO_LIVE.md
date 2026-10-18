@@ -2,7 +2,9 @@
 
 > 目标:复现/超越已验证盈利账户 `0x496f76BD5Cf4c2819C710aE90Ed1C84B2dc6FA5D`
 > (+$38.2K / $4M 量)的天气市场做市策略。
-> **代码侧与本地证据链已全部就绪;剩下的只能由你的账户 + 资金完成。**
+> **代码侧与本地证据链已基本就绪,但研究结论尚未 FINAL。** 10-16/10-17 仍在等
+> 香港市场兜底结算,10-18/10-19 报告未落地,10-20/21 干净批次未跑。
+> **在 `CONCLUSION.md` 标题改为 FINAL 之前,不要上真实资金。**
 
 ---
 
@@ -74,6 +76,25 @@ AC 下已挂 `caffeinate`(仅防空闲休眠),跨夜/结算窗口请勿合盖。
 3. **pUSD 余额**:在 polymarket.com 用 USDC 经 ramp 兑换(**用户无 WRAPPER_ROLE**,
    不能自己 wrap)。
 4. 资金建议 **≥ $10k**(低于此固定成本占比过高;策略 `max_exposure` 上限 $2000)。
+
+### 1.1 运行主机:必须用常开 VPS,不要用笔记本
+
+本地笔记本只用于回测和研究。实盘必须部署到 24/7 常开主机,因为本机已实测过
+合盖休眠冻结守护进程、代理楔死、`books.jsonl` 停写 469min 级断档;这些在回测里
+是污染,在实盘里就是漏报价/漏成交/库存失控。
+
+最低要求:
+
+- Polymarket 允许的地区;先实测到 `clob.polymarket.com` 的延迟和丢包,再选机房。
+- 2 vCPU / 4GB RAM / ≥100GB SSD(磁带和日志增长快),有线网络,禁止休眠。
+- `systemd` 托管 `watchdog`(它再托管 recorder/sweeper/shadow/post_settle/
+  finalize/adjudicate),`Restart=always`;live 单独一个 service。
+- NTP 时间同步、磁盘水位告警、进程/心跳告警、日志轮转;至少一个外部监控探针。
+- 私钥只放 `/etc/poly-weather.env`(`chmod 600`),不进 git、不进 shell history。
+- 实盘钱包与研究盘隔离;同一私钥不要同时在笔记本和 VPS 跑。
+
+模板在 `deploy/README.md` 和 `deploy/systemd/`;`live.service` 默认受
+`/etc/poly-weather/ALLOW_LIVE` 标记文件保护,未完成 FINAL 前不要创建该文件。
 
 环境变量:
 
