@@ -1,0 +1,888 @@
+{
+ "data/shadow": {
+  "jeddah": {
+   "conds": 11,
+   "merge": 8.5017,
+   "settle": -8.953,
+   "realized": -0.4512999999999998,
+   "fills": 45,
+   "notional": 105.227827,
+   "cost_open": 4.358333590000001
+  },
+  "seoul": {
+   "conds": 31,
+   "merge": 92.08139999999999,
+   "settle": -115.69260000000001,
+   "realized": -23.611200000000018,
+   "fills": 429,
+   "notional": 1305.5286697999993,
+   "cost_open": 60.62014847233334
+  },
+  "istanbul": {
+   "conds": 8,
+   "merge": 2.2183,
+   "settle": -42.628099999999996,
+   "realized": -40.4098,
+   "fills": 53,
+   "notional": 109.30817880000001,
+   "cost_open": 21.37324171581769
+  },
+  "guangzhou": {
+   "conds": 14,
+   "merge": 12.606699999999998,
+   "settle": -18.9875,
+   "realized": -6.380800000000001,
+   "fills": 129,
+   "notional": 313.6714908,
+   "cost_open": 32.06911865316624
+  },
+  "beijing": {
+   "conds": 22,
+   "merge": 71.9898,
+   "settle": -23.201999999999998,
+   "realized": 48.787800000000004,
+   "fills": 343,
+   "notional": 1043.0927034000001,
+   "cost_open": 61.805231728658754
+  },
+  "helsinki": {
+   "conds": 11,
+   "merge": 26.305500000000002,
+   "settle": 42.8957,
+   "realized": 69.2012,
+   "fills": 166,
+   "notional": 528.918416,
+   "cost_open": 54.1881472385927
+  },
+  "tokyo": {
+   "conds": 21,
+   "merge": 42.4781,
+   "settle": 221.75260000000003,
+   "realized": 264.2307,
+   "fills": 295,
+   "notional": 1091.772282,
+   "cost_open": 33.47068139521542
+  },
+  "manila": {
+   "conds": 14,
+   "merge": 26.048299999999998,
+   "settle": 24.359199999999998,
+   "realized": 50.4075,
+   "fills": 124,
+   "notional": 529.1091394,
+   "cost_open": 69.75972440553838
+  },
+  "toronto": {
+   "conds": 9,
+   "merge": 3.3663,
+   "settle": 11.185399999999998,
+   "realized": 14.5517,
+   "fills": 28,
+   "notional": 87.2258042,
+   "cost_open": 1.38493097
+  },
+  "singapore": {
+   "conds": 16,
+   "merge": 13.524700000000001,
+   "settle": -93.26530000000001,
+   "realized": -79.7406,
+   "fills": 174,
+   "notional": 470.1002379,
+   "cost_open": 108.69572898379724
+  },
+  "hong-kong": {
+   "conds": 24,
+   "merge": 67.87260000000002,
+   "settle": -31.945499999999996,
+   "realized": 35.9271,
+   "fills": 403,
+   "notional": 1236.0852876999998,
+   "cost_open": 196.6083692146284
+  },
+  "ankara": {
+   "conds": 8,
+   "merge": 4.197299999999999,
+   "settle": -31.1567,
+   "realized": -26.959399999999995,
+   "fills": 54,
+   "notional": 85.81861609999999,
+   "cost_open": 5.978
+  },
+  "chengdu": {
+   "conds": 16,
+   "merge": 17.4499,
+   "settle": -34.2165,
+   "realized": -16.7666,
+   "fills": 150,
+   "notional": 381.9271640000001,
+   "cost_open": 42.8275621036469
+  },
+  "amsterdam": {
+   "conds": 13,
+   "merge": 19.977,
+   "settle": 0.30760000000000254,
+   "realized": 20.2846,
+   "fills": 96,
+   "notional": 320.58033200000006,
+   "cost_open": 40.451507843646525
+  },
+  "buenos-aires": {
+   "conds": 6,
+   "merge": 3.3200000000000003,
+   "settle": 16.2422,
+   "realized": 19.5622,
+   "fills": 17,
+   "notional": 112.27293949999999,
+   "cost_open": 18.4311
+  },
+  "cape-town": {
+   "conds": 11,
+   "merge": 11.3368,
+   "settle": 13.0193,
+   "realized": 24.3561,
+   "fills": 58,
+   "notional": 230.7205595,
+   "cost_open": 62.20334194888889
+  },
+  "taipei": {
+   "conds": 14,
+   "merge": 13.719499999999998,
+   "settle": 50.741800000000005,
+   "realized": 64.4613,
+   "fills": 94,
+   "notional": 344.0694878,
+   "cost_open": 21.262051460000002
+  },
+  "paris": {
+   "conds": 16,
+   "merge": 5.4441999999999995,
+   "settle": 13.819499999999998,
+   "realized": 19.263700000000004,
+   "fills": 65,
+   "notional": 281.8327803,
+   "cost_open": 9.6028
+  },
+  "shanghai": {
+   "conds": 23,
+   "merge": 33.0086,
+   "settle": -155.1102,
+   "realized": -122.10159999999999,
+   "fills": 352,
+   "notional": 921.5191876000001,
+   "cost_open": 70.3392431783823
+  },
+  "kuala-lumpur": {
+   "conds": 14,
+   "merge": 5.4678,
+   "settle": -34.799,
+   "realized": -29.3312,
+   "fills": 65,
+   "notional": 152.147006,
+   "cost_open": 18.29654745455067
+  },
+  "lucknow": {
+   "conds": 14,
+   "merge": 10.350999999999999,
+   "settle": -103.1054,
+   "realized": -92.7544,
+   "fills": 107,
+   "notional": 379.7657125999999,
+   "cost_open": 75.05951417023638
+  },
+  "chongqing": {
+   "conds": 17,
+   "merge": 3.6893000000000002,
+   "settle": -9.1638,
+   "realized": -5.474499999999996,
+   "fills": 93,
+   "notional": 252.72096599999998,
+   "cost_open": 33.44369544496877
+  },
+  "busan": {
+   "conds": 15,
+   "merge": 31.569499999999998,
+   "settle": -29.963199999999997,
+   "realized": 1.6063,
+   "fills": 163,
+   "notional": 475.11379079999995,
+   "cost_open": 11.733535453795016
+  },
+  "madrid": {
+   "conds": 10,
+   "merge": 7.089700000000001,
+   "settle": 42.8605,
+   "realized": 49.9502,
+   "fills": 59,
+   "notional": 245.94895000000002,
+   "cost_open": 7.42740886
+  },
+  "milan": {
+   "conds": 9,
+   "merge": 5.7372000000000005,
+   "settle": -11.073699999999999,
+   "realized": -5.336500000000004,
+   "fills": 52,
+   "notional": 146.221227,
+   "cost_open": 18.104032568055896
+  },
+  "shenzhen": {
+   "conds": 15,
+   "merge": 44.373,
+   "settle": -134.3628,
+   "realized": -89.9898,
+   "fills": 200,
+   "notional": 573.866725,
+   "cost_open": 33.02094247445722
+  },
+  "qingdao": {
+   "conds": 12,
+   "merge": 3.3529,
+   "settle": 18.7837,
+   "realized": 22.1366,
+   "fills": 50,
+   "notional": 110.13518289999999,
+   "cost_open": 13.598789461092915
+  },
+  "wellington": {
+   "conds": 14,
+   "merge": 90.92479999999999,
+   "settle": -18.658600000000003,
+   "realized": 72.26620000000001,
+   "fills": 321,
+   "notional": 810.6828726000001,
+   "cost_open": 49.00368462799969
+  },
+  "wuhan": {
+   "conds": 18,
+   "merge": 23.691200000000002,
+   "settle": -23.288600000000002,
+   "realized": 0.40260000000000273,
+   "fills": 155,
+   "notional": 452.7210033,
+   "cost_open": 20.19965768
+  },
+  "munich": {
+   "conds": 17,
+   "merge": 12.3377,
+   "settle": -47.09440000000001,
+   "realized": -34.7567,
+   "fills": 123,
+   "notional": 422.80485749999997,
+   "cost_open": 68.30246940310701
+  },
+  "london": {
+   "conds": 17,
+   "merge": 7.711,
+   "settle": -81.39670000000001,
+   "realized": -73.6857,
+   "fills": 97,
+   "notional": 289.289932,
+   "cost_open": 36.62022460000001
+  },
+  "mexico-city": {
+   "conds": 7,
+   "merge": 2.388,
+   "settle": 11.312,
+   "realized": 13.700000000000001,
+   "fills": 24,
+   "notional": 84.086373,
+   "cost_open": 44.651394035221074
+  },
+  "warsaw": {
+   "conds": 14,
+   "merge": 8.440000000000001,
+   "settle": -1.9187000000000007,
+   "realized": 6.521299999999999,
+   "fills": 61,
+   "notional": 203.3021685,
+   "cost_open": 21.898508812999996
+  },
+  "sao-paulo": {
+   "conds": 8,
+   "merge": 2.614,
+   "settle": -2.0681,
+   "realized": 0.5459,
+   "fills": 21,
+   "notional": 55.9969836,
+   "cost_open": 0.261547328
+  },
+  "panama-city": {
+   "conds": 4,
+   "merge": 0.0,
+   "settle": -7.418200000000001,
+   "realized": -7.418200000000001,
+   "fills": 6,
+   "notional": 19.906371999999998,
+   "cost_open": 3.65
+  },
+  "nyc": {
+   "conds": 15,
+   "merge": 34.7628,
+   "settle": 25.560100000000002,
+   "realized": 60.3229,
+   "fills": 206,
+   "notional": 654.1636926,
+   "cost_open": 105.08900021962448
+  },
+  "tel-aviv": {
+   "conds": 15,
+   "merge": 19.463199999999997,
+   "settle": 54.8729,
+   "realized": 74.33609999999999,
+   "fills": 106,
+   "notional": 308.42304849999994,
+   "cost_open": 27.339278379999996
+  },
+  "miami": {
+   "conds": 8,
+   "merge": 2.5383999999999998,
+   "settle": 41.0385,
+   "realized": 43.5769,
+   "fills": 43,
+   "notional": 132.66317,
+   "cost_open": 4.9648905
+  },
+  "denver": {
+   "conds": 10,
+   "merge": 1.2149999999999999,
+   "settle": -0.16060000000000008,
+   "realized": 1.0544000000000002,
+   "fills": 21,
+   "notional": 72.69633800000001,
+   "cost_open": 10.190000000000001
+  },
+  "atlanta": {
+   "conds": 14,
+   "merge": 2.4064,
+   "settle": -4.969799999999988,
+   "realized": -2.5634000000000063,
+   "fills": 66,
+   "notional": 237.73517340000004,
+   "cost_open": 23.601366666666667
+  },
+  "san-francisco": {
+   "conds": 5,
+   "merge": 2.4596,
+   "settle": 0.0,
+   "realized": 2.4596,
+   "fills": 14,
+   "notional": 61.683782,
+   "cost_open": 10.158797705544933
+  },
+  "dallas": {
+   "conds": 10,
+   "merge": 14.849900000000003,
+   "settle": 9.401299999999999,
+   "realized": 24.251199999999994,
+   "fills": 114,
+   "notional": 383.3227182,
+   "cost_open": 104.57634894842857
+  },
+  "chicago": {
+   "conds": 15,
+   "merge": 31.256100000000004,
+   "settle": 19.4106,
+   "realized": 50.666700000000006,
+   "fills": 135,
+   "notional": 373.93338900000003,
+   "cost_open": 65.41375838
+  },
+  "moscow": {
+   "conds": 12,
+   "merge": 4.1335,
+   "settle": -13.709200000000001,
+   "realized": -9.5757,
+   "fills": 49,
+   "notional": 88.67371320000001,
+   "cost_open": 5.3847499999999995
+  },
+  "karachi": {
+   "conds": 10,
+   "merge": 2.7356,
+   "settle": -11.8889,
+   "realized": -9.153300000000002,
+   "fills": 37,
+   "notional": 129.006434,
+   "cost_open": 16.372708634728646
+  },
+  "houston": {
+   "conds": 10,
+   "merge": 6.2304,
+   "settle": 4.195,
+   "realized": 10.425400000000003,
+   "fills": 54,
+   "notional": 191.92329420000002,
+   "cost_open": 49.243615730134636
+  },
+  "austin": {
+   "conds": 11,
+   "merge": 14.6521,
+   "settle": -2.0344,
+   "realized": 12.6177,
+   "fills": 77,
+   "notional": 234.10643770000007,
+   "cost_open": 99.75742141644308
+  },
+  "seattle": {
+   "conds": 6,
+   "merge": 0.29560000000000003,
+   "settle": -5.26,
+   "realized": -4.964399999999999,
+   "fills": 19,
+   "notional": 41.5192,
+   "cost_open": 12.7748
+  },
+  "los-angeles": {
+   "conds": 6,
+   "merge": 3.1648000000000005,
+   "settle": 2.6,
+   "realized": 5.7648,
+   "fills": 36,
+   "notional": 141.2633794,
+   "cost_open": 41.419385151134236
+  }
+ },
+ "data/shadow_vg": {
+  "guangzhou": {
+   "conds": 15,
+   "merge": 18.034000000000002,
+   "settle": -28.7002,
+   "realized": -10.666199999999998,
+   "fills": 103,
+   "notional": 178.7823346,
+   "cost_open": 26.02793198087558
+  },
+  "hong-kong": {
+   "conds": 24,
+   "merge": 50.409,
+   "settle": 38.3458,
+   "realized": 88.75479999999999,
+   "fills": 350,
+   "notional": 989.5506826,
+   "cost_open": 188.4713166911936
+  },
+  "wellington": {
+   "conds": 15,
+   "merge": 49.694500000000005,
+   "settle": -41.0394,
+   "realized": 8.655099999999985,
+   "fills": 273,
+   "notional": 656.0096682999999,
+   "cost_open": 49.15769358950942
+  },
+  "nyc": {
+   "conds": 19,
+   "merge": 35.3352,
+   "settle": -7.097000000000002,
+   "realized": 28.2382,
+   "fills": 188,
+   "notional": 530.0565946,
+   "cost_open": 79.6501089007112
+  },
+  "singapore": {
+   "conds": 17,
+   "merge": 37.608200000000004,
+   "settle": -13.8366,
+   "realized": 23.7716,
+   "fills": 189,
+   "notional": 566.9807592999998,
+   "cost_open": 79.38883426373538
+  },
+  "moscow": {
+   "conds": 13,
+   "merge": 3.1142999999999996,
+   "settle": -25.7834,
+   "realized": -22.669099999999997,
+   "fills": 55,
+   "notional": 89.10612909999999,
+   "cost_open": 2.3636729297022425
+  },
+  "tokyo": {
+   "conds": 20,
+   "merge": 65.7601,
+   "settle": 135.2178,
+   "realized": 200.9779,
+   "fills": 243,
+   "notional": 721.2115996000001,
+   "cost_open": 45.15041959258125
+  },
+  "chicago": {
+   "conds": 13,
+   "merge": 26.252200000000006,
+   "settle": 4.369399999999999,
+   "realized": 30.621600000000004,
+   "fills": 149,
+   "notional": 331.102457,
+   "cost_open": 42.09390518619063
+  },
+  "helsinki": {
+   "conds": 12,
+   "merge": 19.82,
+   "settle": 40.402300000000004,
+   "realized": 60.22230000000001,
+   "fills": 142,
+   "notional": 472.68779530000006,
+   "cost_open": 44.49218192162294
+  },
+  "shanghai": {
+   "conds": 23,
+   "merge": 21.523999999999997,
+   "settle": -147.69140000000002,
+   "realized": -126.1674,
+   "fills": 284,
+   "notional": 628.8725552,
+   "cost_open": 55.35004177025438
+  },
+  "wuhan": {
+   "conds": 21,
+   "merge": 19.4478,
+   "settle": -46.001900000000006,
+   "realized": -26.554099999999995,
+   "fills": 150,
+   "notional": 354.13489099999987,
+   "cost_open": 48.5052478970374
+  },
+  "beijing": {
+   "conds": 21,
+   "merge": 73.0141,
+   "settle": -37.6714,
+   "realized": 35.3427,
+   "fills": 325,
+   "notional": 1009.5313444000003,
+   "cost_open": 54.496374576321045
+  },
+  "london": {
+   "conds": 24,
+   "merge": 5.575,
+   "settle": -68.90180000000001,
+   "realized": -63.326800000000006,
+   "fills": 126,
+   "notional": 310.1962984,
+   "cost_open": 36.415664525821384
+  },
+  "karachi": {
+   "conds": 11,
+   "merge": 3.7337999999999996,
+   "settle": -24.895899999999997,
+   "realized": -21.162099999999995,
+   "fills": 50,
+   "notional": 165.576452,
+   "cost_open": 17.323611900932775
+  },
+  "busan": {
+   "conds": 16,
+   "merge": 31.7896,
+   "settle": -41.0442,
+   "realized": -9.254599999999996,
+   "fills": 147,
+   "notional": 390.3199059,
+   "cost_open": 18.110123530000006
+  },
+  "lucknow": {
+   "conds": 15,
+   "merge": 17.687399999999997,
+   "settle": -89.9952,
+   "realized": -72.3078,
+   "fills": 114,
+   "notional": 364.09501529999994,
+   "cost_open": 34.02341509443938
+  },
+  "chengdu": {
+   "conds": 17,
+   "merge": 68.7788,
+   "settle": -14.0119,
+   "realized": 54.76690000000001,
+   "fills": 165,
+   "notional": 510.7127694000001,
+   "cost_open": 47.741797238715826
+  },
+  "ankara": {
+   "conds": 12,
+   "merge": 0.7043,
+   "settle": -58.9147,
+   "realized": -58.2104,
+   "fills": 65,
+   "notional": 88.6271076,
+   "cost_open": 8.242839649999999
+  },
+  "seoul": {
+   "conds": 31,
+   "merge": 72.37230000000001,
+   "settle": -131.0141,
+   "realized": -58.641799999999996,
+   "fills": 400,
+   "notional": 1169.9731421,
+   "cost_open": 54.0844374605481
+  },
+  "toronto": {
+   "conds": 10,
+   "merge": 0.5081,
+   "settle": 19.095999999999997,
+   "realized": 19.6041,
+   "fills": 27,
+   "notional": 98.71509359999999,
+   "cost_open": 16.32918859
+  },
+  "chongqing": {
+   "conds": 16,
+   "merge": 5.6307,
+   "settle": -12.343500000000004,
+   "realized": -6.7128000000000085,
+   "fills": 77,
+   "notional": 227.2949851,
+   "cost_open": 11.967717432951257
+  },
+  "atlanta": {
+   "conds": 13,
+   "merge": 5.2464,
+   "settle": -22.5713,
+   "realized": -17.324900000000007,
+   "fills": 70,
+   "notional": 203.5691548,
+   "cost_open": 45.244275599999995
+  },
+  "tel-aviv": {
+   "conds": 15,
+   "merge": 17.897799999999997,
+   "settle": 38.957300000000004,
+   "realized": 56.85510000000002,
+   "fills": 113,
+   "notional": 336.697356,
+   "cost_open": 18.6771155
+  },
+  "manila": {
+   "conds": 13,
+   "merge": 24.3622,
+   "settle": -4.4144000000000005,
+   "realized": 19.9478,
+   "fills": 96,
+   "notional": 280.1903069,
+   "cost_open": 29.486472832
+  },
+  "buenos-aires": {
+   "conds": 6,
+   "merge": 3.775,
+   "settle": -9.6765,
+   "realized": -5.901500000000001,
+   "fills": 13,
+   "notional": 72.65316969999999,
+   "cost_open": 6.7517000000000005
+  },
+  "qingdao": {
+   "conds": 13,
+   "merge": 3.3312,
+   "settle": -1.370900000000002,
+   "realized": 1.9602999999999988,
+   "fills": 50,
+   "notional": 95.6021756,
+   "cost_open": 16.490926078
+  },
+  "munich": {
+   "conds": 20,
+   "merge": 22.039,
+   "settle": -69.99449999999999,
+   "realized": -47.955500000000015,
+   "fills": 149,
+   "notional": 483.89420419999993,
+   "cost_open": 81.47570275269874
+  },
+  "denver": {
+   "conds": 9,
+   "merge": 1.285,
+   "settle": -10.491999999999999,
+   "realized": -9.206999999999999,
+   "fills": 20,
+   "notional": 73.01780000000001,
+   "cost_open": 15.8108
+  },
+  "jeddah": {
+   "conds": 7,
+   "merge": 12.5457,
+   "settle": -41.4446,
+   "realized": -28.898899999999998,
+   "fills": 44,
+   "notional": 89.87275400000001,
+   "cost_open": 0.46698856
+  },
+  "warsaw": {
+   "conds": 14,
+   "merge": 7.5332,
+   "settle": -30.463199999999997,
+   "realized": -22.929999999999996,
+   "fills": 68,
+   "notional": 193.81512999999998,
+   "cost_open": 5.130076731
+  },
+  "shenzhen": {
+   "conds": 16,
+   "merge": 17.2697,
+   "settle": -94.19629999999998,
+   "realized": -76.9266,
+   "fills": 155,
+   "notional": 385.78262849999993,
+   "cost_open": 31.6945301
+  },
+  "miami": {
+   "conds": 11,
+   "merge": 1.2645,
+   "settle": 22.729400000000002,
+   "realized": 23.993900000000004,
+   "fills": 46,
+   "notional": 111.20904300000001,
+   "cost_open": 14.650217979999999
+  },
+  "taipei": {
+   "conds": 15,
+   "merge": 15.626599999999998,
+   "settle": 38.04900000000001,
+   "realized": 53.6756,
+   "fills": 85,
+   "notional": 242.42804300000003,
+   "cost_open": 28.367525203384616
+  },
+  "seattle": {
+   "conds": 8,
+   "merge": 1.2946,
+   "settle": -2.0161,
+   "realized": -0.7215000000000005,
+   "fills": 27,
+   "notional": 73.68382720000001,
+   "cost_open": 43.40676576000001
+  },
+  "madrid": {
+   "conds": 11,
+   "merge": 9.800999999999998,
+   "settle": 10.4644,
+   "realized": 20.2654,
+   "fills": 57,
+   "notional": 197.42553599999997,
+   "cost_open": 12.920947928284958
+  },
+  "kuala-lumpur": {
+   "conds": 12,
+   "merge": 11.1613,
+   "settle": -68.62160000000002,
+   "realized": -57.46030000000001,
+   "fills": 56,
+   "notional": 147.13289500000002,
+   "cost_open": 11.77492745455067
+  },
+  "houston": {
+   "conds": 12,
+   "merge": 8.1808,
+   "settle": -13.094799999999998,
+   "realized": -4.913999999999998,
+   "fills": 54,
+   "notional": 190.39987200000002,
+   "cost_open": 51.48891954087033
+  },
+  "milan": {
+   "conds": 11,
+   "merge": 14.24,
+   "settle": 35.8968,
+   "realized": 50.1368,
+   "fills": 81,
+   "notional": 296.094751,
+   "cost_open": 36.86690366425246
+  },
+  "paris": {
+   "conds": 16,
+   "merge": 4.785299999999999,
+   "settle": -5.586600000000001,
+   "realized": -0.8012999999999977,
+   "fills": 69,
+   "notional": 265.1471658000001,
+   "cost_open": 24.00524
+  },
+  "amsterdam": {
+   "conds": 11,
+   "merge": 24.867700000000003,
+   "settle": 19.438799999999997,
+   "realized": 44.30649999999999,
+   "fills": 90,
+   "notional": 285.04605100000003,
+   "cost_open": 11.486533413557336
+  },
+  "sao-paulo": {
+   "conds": 13,
+   "merge": 1.189,
+   "settle": 0.7340999999999989,
+   "realized": 1.9231000000000007,
+   "fills": 25,
+   "notional": 60.29194839999999,
+   "cost_open": 18.896093658
+  },
+  "dallas": {
+   "conds": 8,
+   "merge": 21.7913,
+   "settle": 35.0171,
+   "realized": 56.808400000000006,
+   "fills": 136,
+   "notional": 395.3137642,
+   "cost_open": 47.31762885917913
+  },
+  "san-francisco": {
+   "conds": 6,
+   "merge": 1.8133000000000001,
+   "settle": -1.26,
+   "realized": 0.5533,
+   "fills": 18,
+   "notional": 60.0162,
+   "cost_open": 14.569468961121732
+  },
+  "istanbul": {
+   "conds": 9,
+   "merge": 1.9152,
+   "settle": -51.0742,
+   "realized": -49.159000000000006,
+   "fills": 54,
+   "notional": 113.88976199999999,
+   "cost_open": 0.350824
+  },
+  "austin": {
+   "conds": 12,
+   "merge": 12.827100000000002,
+   "settle": -43.64679999999999,
+   "realized": -30.819699999999994,
+   "fills": 95,
+   "notional": 296.2608299,
+   "cost_open": 82.0311
+  },
+  "los-angeles": {
+   "conds": 13,
+   "merge": 4.8784,
+   "settle": 0.6581999999999997,
+   "realized": 5.5366,
+   "fills": 54,
+   "notional": 230.9685556,
+   "cost_open": 86.0114058002323
+  },
+  "mexico-city": {
+   "conds": 7,
+   "merge": 2.258,
+   "settle": 10.751999999999999,
+   "realized": 13.01,
+   "fills": 17,
+   "notional": 54.531214000000006,
+   "cost_open": 11.9912137
+  },
+  "cape-town": {
+   "conds": 10,
+   "merge": 10.511999999999999,
+   "settle": 23.6366,
+   "realized": 34.1486,
+   "fills": 52,
+   "notional": 239.85865,
+   "cost_open": 70.68926582682346
+  },
+  "panama-city": {
+   "conds": 2,
+   "merge": 0.0,
+   "settle": 13.8,
+   "realized": 13.8,
+   "fills": 2,
+   "notional": 26.200000000000003,
+   "cost_open": 0.0
+  }
+ }
+}

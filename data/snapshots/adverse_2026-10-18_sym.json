@@ -1,0 +1,296 @@
+{
+ "hong-kong": {
+  "n": 381,
+  "mean_drift": 0.027437007874015748,
+  "median_drift": 0.0015000000000000013,
+  "pickoff_frac": 0.4356955380577428
+ },
+ "london": {
+  "n": 89,
+  "mean_drift": -0.0076179775280899,
+  "median_drift": 0.0050000000000000044,
+  "pickoff_frac": 0.3146067415730337
+ },
+ "paris": {
+  "n": 73,
+  "mean_drift": 0.0035890410958904087,
+  "median_drift": 0.0050000000000000044,
+  "pickoff_frac": 0.2876712328767123
+ },
+ "chicago": {
+  "n": 132,
+  "mean_drift": 0.013575757575757573,
+  "median_drift": 0.008500000000000008,
+  "pickoff_frac": 0.3787878787878788
+ },
+ "wuhan": {
+  "n": 182,
+  "mean_drift": 0.027236263736263734,
+  "median_drift": 0.0,
+  "pickoff_frac": 0.37362637362637363
+ },
+ "manila": {
+  "n": 104,
+  "mean_drift": 0.037980769230769235,
+  "median_drift": -5.377642775528102e-17,
+  "pickoff_frac": 0.4519230769230769
+ },
+ "taipei": {
+  "n": 71,
+  "mean_drift": -0.01766197183098592,
+  "median_drift": -0.0125,
+  "pickoff_frac": 0.5070422535211268
+ },
+ "shanghai": {
+  "n": 265,
+  "mean_drift": -0.016403773584905655,
+  "median_drift": -0.010000000000000009,
+  "pickoff_frac": 0.5056603773584906
+ },
+ "chongqing": {
+  "n": 103,
+  "mean_drift": -0.009194174757281548,
+  "median_drift": -0.014999999999999986,
+  "pickoff_frac": 0.5533980582524272
+ },
+ "tel-aviv": {
+  "n": 125,
+  "mean_drift": 0.017723999999999997,
+  "median_drift": 5.551115123125783e-17,
+  "pickoff_frac": 0.472
+ },
+ "qingdao": {
+  "n": 47,
+  "mean_drift": -0.0032446808510638338,
+  "median_drift": -0.025500000000000002,
+  "pickoff_frac": 0.6170212765957447
+ },
+ "seoul": {
+  "n": 332,
+  "mean_drift": -0.015688253012048195,
+  "median_drift": -0.012500000000000002,
+  "pickoff_frac": 0.5150602409638554
+ },
+ "lucknow": {
+  "n": 127,
+  "mean_drift": -0.009661417322834643,
+  "median_drift": -0.015000000000000013,
+  "pickoff_frac": 0.5118110236220472
+ },
+ "ankara": {
+  "n": 70,
+  "mean_drift": 0.0011214285714285733,
+  "median_drift": 0.012499999999999997,
+  "pickoff_frac": 0.4
+ },
+ "wellington": {
+  "n": 317,
+  "mean_drift": -0.013563091482649845,
+  "median_drift": -0.0175,
+  "pickoff_frac": 0.5678233438485805
+ },
+ "tokyo": {
+  "n": 233,
+  "mean_drift": -0.01937982832618025,
+  "median_drift": 0.0,
+  "pickoff_frac": 0.463519313304721
+ },
+ "denver": {
+  "n": 25,
+  "mean_drift": -0.0017799999999999969,
+  "median_drift": -0.005999999999999998,
+  "pickoff_frac": 0.28
+ },
+ "guangzhou": {
+  "n": 105,
+  "mean_drift": -0.01687619047619047,
+  "median_drift": -0.010000000000000009,
+  "pickoff_frac": 0.5047619047619047
+ },
+ "singapore": {
+  "n": 188,
+  "mean_drift": -0.013066489361702122,
+  "median_drift": -0.0195,
+  "pickoff_frac": 0.5531914893617021
+ },
+ "beijing": {
+  "n": 341,
+  "mean_drift": -0.0027155425219941337,
+  "median_drift": -1.1102230246251565e-16,
+  "pickoff_frac": 0.41642228739002934
+ },
+ "busan": {
+  "n": 135,
+  "mean_drift": -0.04689259259259259,
+  "median_drift": -0.040000000000000036,
+  "pickoff_frac": 0.674074074074074
+ },
+ "sao-paulo": {
+  "n": 20,
+  "mean_drift": 0.028200000000000006,
+  "median_drift": 0.035,
+  "pickoff_frac": 0.3
+ },
+ "kuala-lumpur": {
+  "n": 76,
+  "mean_drift": -0.04111842105263158,
+  "median_drift": -0.02999999999999997,
+  "pickoff_frac": 0.631578947368421
+ },
+ "buenos-aires": {
+  "n": 13,
+  "mean_drift": 0.005730769230769238,
+  "median_drift": 0.004999999999999977,
+  "pickoff_frac": 0.46153846153846156
+ },
+ "jeddah": {
+  "n": 63,
+  "mean_drift": -0.034253968253968266,
+  "median_drift": -0.025000000000000022,
+  "pickoff_frac": 0.5396825396825397
+ },
+ "helsinki": {
+  "n": 196,
+  "mean_drift": 0.02115561224489796,
+  "median_drift": 0.010000000000000009,
+  "pickoff_frac": 0.3469387755102041
+ },
+ "moscow": {
+  "n": 56,
+  "mean_drift": 0.019812500000000004,
+  "median_drift": 0.010000000000000009,
+  "pickoff_frac": 0.25
+ },
+ "shenzhen": {
+  "n": 182,
+  "mean_drift": -0.04427197802197803,
+  "median_drift": -0.035,
+  "pickoff_frac": 0.6263736263736264
+ },
+ "madrid": {
+  "n": 65,
+  "mean_drift": 0.00890769230769231,
+  "median_drift": 0.010000000000000009,
+  "pickoff_frac": 0.26153846153846155
+ },
+ "miami": {
+  "n": 47,
+  "mean_drift": 0.014627659574468085,
+  "median_drift": 0.010000000000000064,
+  "pickoff_frac": 0.14893617021276595
+ },
+ "nyc": {
+  "n": 161,
+  "mean_drift": -0.0061118012422360255,
+  "median_drift": 1.3877787807814457e-17,
+  "pickoff_frac": 0.42857142857142855
+ },
+ "houston": {
+  "n": 54,
+  "mean_drift": 0.002231481481481485,
+  "median_drift": 0.0050000000000000044,
+  "pickoff_frac": 0.2777777777777778
+ },
+ "amsterdam": {
+  "n": 107,
+  "mean_drift": 0.02677570093457944,
+  "median_drift": 0.015000000000000013,
+  "pickoff_frac": 0.34579439252336447
+ },
+ "atlanta": {
+  "n": 67,
+  "mean_drift": 0.004052238805970154,
+  "median_drift": 0.0050000000000000044,
+  "pickoff_frac": 0.3283582089552239
+ },
+ "toronto": {
+  "n": 22,
+  "mean_drift": 0.007068181818181825,
+  "median_drift": 0.007500000000000007,
+  "pickoff_frac": 0.36363636363636365
+ },
+ "milan": {
+  "n": 69,
+  "mean_drift": -0.008260869565217389,
+  "median_drift": -0.0049999999999999906,
+  "pickoff_frac": 0.4782608695652174
+ },
+ "dallas": {
+  "n": 107,
+  "mean_drift": -0.009177570093457932,
+  "median_drift": -0.010000000000000009,
+  "pickoff_frac": 0.514018691588785
+ },
+ "karachi": {
+  "n": 53,
+  "mean_drift": -0.014613207547169818,
+  "median_drift": -0.0165,
+  "pickoff_frac": 0.5283018867924528
+ },
+ "istanbul": {
+  "n": 57,
+  "mean_drift": -0.010350877192982456,
+  "median_drift": -0.0050000000000000044,
+  "pickoff_frac": 0.49122807017543857
+ },
+ "munich": {
+  "n": 155,
+  "mean_drift": -0.013306451612903229,
+  "median_drift": -0.0050000000000000044,
+  "pickoff_frac": 0.43870967741935485
+ },
+ "austin": {
+  "n": 68,
+  "mean_drift": -0.03283823529411766,
+  "median_drift": 0.0,
+  "pickoff_frac": 0.4117647058823529
+ },
+ "cape-town": {
+  "n": 62,
+  "mean_drift": 0.021330645161290317,
+  "median_drift": 0.014999999999999958,
+  "pickoff_frac": 0.2903225806451613
+ },
+ "mexico-city": {
+  "n": 21,
+  "mean_drift": 0.009761904761904763,
+  "median_drift": 0.0,
+  "pickoff_frac": 0.3333333333333333
+ },
+ "warsaw": {
+  "n": 74,
+  "mean_drift": -0.017493243243243237,
+  "median_drift": 0.0,
+  "pickoff_frac": 0.40540540540540543
+ },
+ "seattle": {
+  "n": 20,
+  "mean_drift": -0.012049999999999986,
+  "median_drift": -0.013000000000000012,
+  "pickoff_frac": 0.7
+ },
+ "panama-city": {
+  "n": 9,
+  "mean_drift": -0.065,
+  "median_drift": -0.10999999999999999,
+  "pickoff_frac": 0.6666666666666666
+ },
+ "chengdu": {
+  "n": 156,
+  "mean_drift": -0.012878205128205124,
+  "median_drift": -0.018250000000000002,
+  "pickoff_frac": 0.532051282051282
+ },
+ "los-angeles": {
+  "n": 39,
+  "mean_drift": 0.015179487179487168,
+  "median_drift": 0.010000000000000009,
+  "pickoff_frac": 0.20512820512820512
+ },
+ "san-francisco": {
+  "n": 18,
+  "mean_drift": 0.01569444444444442,
+  "median_drift": 0.01900000000000001,
+  "pickoff_frac": 0.2777777777777778
+ }
+}

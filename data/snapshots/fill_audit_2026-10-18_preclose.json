@@ -1,0 +1,54 @@
+{
+ "ts": 1792324006,
+ "window": 7200.0,
+ "arms": {
+  "data/shadow": {
+   "expected": 336,
+   "booked": 198,
+   "ratio": 0.589,
+   "flag": null
+  },
+  "data/shadow_vg": {
+   "expected": 419,
+   "booked": 266,
+   "ratio": 0.635,
+   "flag": null
+  },
+  "data/shadow_nc": {
+   "expected": 427,
+   "booked": 241,
+   "ratio": 0.564,
+   "flag": null
+  },
+  "data/shadow_rs": {
+   "expected": 0,
+   "booked": 2,
+   "ratio": null,
+   "flag": null
+  },
+  "data/shadow_ct": {
+   "expected": 408,
+   "booked": 247,
+   "ratio": 0.605,
+   "flag": null
+  },
+  "data/shadow_e2": {
+   "expected": 259,
+   "booked": 153,
+   "ratio": 0.591,
+   "flag": null
+  },
+  "data/shadow_c1k": {
+   "expected": 26,
+   "booked": 13,
+   "ratio": 0.5,
+   "flag": null
+  },
+  "data/shadow_nw": {
+   "expected": 13,
+   "booked": 10,
+   "ratio": 0.769,
+   "flag": null
+  }
+ }
+}

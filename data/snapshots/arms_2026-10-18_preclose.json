@@ -1,0 +1,104 @@
+{
+ "arms": {
+  "data/shadow": {
+   "note": "symmetric (primary)",
+   "realized": 572.82,
+   "merge_realized": 1407.15,
+   "metric": "state.realized (merges+settled)",
+   "fills": 7856,
+   "pair_conv": 0.523,
+   "inv": 1940.96,
+   "open": 14,
+   "issues": []
+  },
+  "data/shadow_vg": {
+   "note": "value gate",
+   "realized": 430.97,
+   "merge_realized": 1502.8,
+   "metric": "state.realized (merges+settled)",
+   "fills": 8004,
+   "pair_conv": 0.504,
+   "inv": 1885.03,
+   "open": 33,
+   "issues": []
+  },
+  "data/shadow_nc": {
+   "note": "exclude-12-cities",
+   "realized": 331.62,
+   "merge_realized": 582.59,
+   "metric": "state.realized (merges+settled)",
+   "fills": 3682,
+   "pair_conv": 0.524,
+   "inv": 1830.62,
+   "open": 50,
+   "issues": []
+  },
+  "data/shadow_rs": {
+   "note": "reward-size",
+   "realized": 296.04,
+   "merge_realized": 509.27,
+   "metric": "state.realized (merges+settled)",
+   "fills": 1825,
+   "pair_conv": 0.401,
+   "inv": 2006.0,
+   "open": 0,
+   "issues": []
+  },
+  "data/shadow_ct": {
+   "note": "contested 0.15-0.85",
+   "realized": 231.43,
+   "merge_realized": 565.7,
+   "metric": "state.realized (merges+settled)",
+   "fills": 3353,
+   "pair_conv": 0.519,
+   "inv": 1871.2,
+   "open": 36,
+   "issues": []
+  },
+  "data/shadow_e2": {
+   "note": "min_edge 2%",
+   "realized": 907.71,
+   "merge_realized": 870.19,
+   "metric": "state.realized (merges+settled)",
+   "fills": 3883,
+   "pair_conv": 0.518,
+   "inv": 1920.72,
+   "open": 20,
+   "issues": []
+  },
+  "data/shadow_c1k": {
+   "note": "cap $1000",
+   "realized": 154.53,
+   "merge_realized": 287.36,
+   "metric": "state.realized (merges+settled)",
+   "fills": 1842,
+   "pair_conv": 0.469,
+   "inv": 1002.19,
+   "open": 0,
+   "issues": [
+    "cap: 1002+0 > 1000"
+   ]
+  },
+  "data/shadow_nw": {
+   "note": "non-weather (C1)",
+   "realized": 27.48,
+   "merge_realized": 26.51,
+   "metric": "state.realized (merges+settled)",
+   "fills": 454,
+   "pair_conv": 0.501,
+   "inv": 680.12,
+   "open": 36,
+   "issues": []
+  }
+ },
+ "queue_ledger": {
+  "data/shadow": {
+   "base": 0.0,
+   "shift": 0.0
+  },
+  "data/shadow_vg": {
+   "base": 0.0,
+   "shift": 0.0
+  }
+ }
+}
