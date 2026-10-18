@@ -471,6 +471,7 @@ PLAN.md                    本文件
       `/opt/poly_weather/.venv/bin/python3`,部署文档补齐 venv/pip/预检;
       新增只读 `deploy/preflight.sh`;Linux 跳过 macOS `caffeinate`;
       直连必须显式 `PM_PROXY=` 空值;preflight 依赖探测修正为 `polymarket`;
+      preflight 以 polyweather 用户运行,避免 root-owned 缓存;
       `test_deploy_config.py` 静态回归和临时 venv 实跑均通过。
 - [x] **奖励尺寸完整性(10-19 00:21)**:固定奖励尺寸模式禁用配对补全,
       防止报价被缩到 `rewardsMinSize` 以下;`arms_readout` 只审计活跃奖励池。

@@ -3821,6 +3821,8 @@ journalctl 排障步骤;新增只读 `deploy/preflight.sh`(venv/依赖/env 权�
 "empty (direct)" 与 "unset (default local proxy)"。
 实际演练还发现依赖探测模块名应为 `polymarket`(官方包名是
 `polymarket-client`),已修正并用临时 venv/0600 env 跑通完整 preflight。
+preflight 也改为以 `polyweather` 用户运行,env 文件归该用户所有,
+避免 root 运行 `live.py --check` 生成 root-owned 缓存文件。
 
 ## 109. reward-size 变体只报价活跃奖励池(2026-10-19 03:18)
 

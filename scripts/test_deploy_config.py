@@ -27,12 +27,16 @@ def main():
     assert 'live.py --check' in preflight
     assert 'live.py --preflight' in preflight
     assert 'ALLOW_LIVE' in preflight
-    assert 'sudo bash deploy/preflight.sh' in readme
+    assert 'sudo -u polyweather bash deploy/preflight.sh' in readme
     assert 'PM_PROXY=' in readme
     assert 'PM_PROXY empty (direct)' in preflight
     assert 'PM_PROXY unset; code defaults to local SOCKS5' in preflight
     assert 'import polymarket, eth_account' in preflight
     assert 'polymarket_client' not in preflight
+    assert 'install -o polyweather -g polyweather -m 600' in readme
+    assert 'sudo -u polyweather bash deploy/preflight.sh' in readme
+    assert 're-running as polyweather' in preflight
+    assert 'env not readable by' in preflight
     print('deploy config: venv + guarded live service : OK')
 
 

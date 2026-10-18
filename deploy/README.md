@@ -41,7 +41,7 @@ Python 的 site-packages。
 ```bash
 sudo install -d -o polyweather -g polyweather /opt/poly_weather /var/log/poly-weather
 sudo install -d -m 700 /etc/poly-weather
-sudo install -m 600 /dev/null /etc/poly-weather.env
+sudo install -o polyweather -g polyweather -m 600 /dev/null /etc/poly-weather.env
 ```
 
 `/etc/poly-weather.env` 至少包含:
@@ -87,11 +87,11 @@ sudo systemctl status poly-weather-watchdog.service --no-pager
 可先运行只读的一键检查(需要 sudo 读取 0600 env):
 
 ```bash
-sudo bash deploy/preflight.sh /opt/poly_weather
+sudo -u polyweather bash deploy/preflight.sh /opt/poly_weather
 ```
 
 它检查 venv/依赖/脚本编译、env 权限、磁盘、CLOB 连通和实盘账户；
-不会下单或改配置。
+不会下单或改配置。脚本会拒绝以 root 运行,避免生成 root-owned 缓存文件。
 
 排障入口:
 

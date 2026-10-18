@@ -11,6 +11,18 @@ ok()   { printf '  [ok]   %s\n' "$*"; }
 warn() { printf '  [warn] %s\n' "$*"; }
 bad()  { printf '  [FAIL] %s\n' "$*"; FAIL=1; }
 
+# Avoid creating root-owned cache/state files. The service runs as
+# polyweather, and the env file is owned by that user in the deployment guide.
+if [ "$(id -u)" -eq 0 ]; then
+  if id polyweather >/dev/null 2>&1 && command -v sudo >/dev/null 2>&1; then
+    echo "re-running as polyweather (avoid root-owned cache files)"
+    SCRIPT="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
+    exec sudo -u polyweather bash "$SCRIPT" "$@"
+  fi
+  bad "run as polyweather, not root"
+  exit 1
+fi
+
 echo "== paths =="
 [ -d "$ROOT" ] && ok "root $ROOT" || bad "missing root $ROOT"
 [ -x "$PY" ] && ok "venv python $PY" || bad "missing venv python $PY"
@@ -33,18 +45,22 @@ echo "== env =="
 if [ -f "$ENV_FILE" ]; then
   mode="$(stat -c '%a' "$ENV_FILE" 2>/dev/null || stat -f '%Lp' "$ENV_FILE")"
   [ "$mode" = "600" ] && ok "env permissions 600" || warn "env permissions $mode (expected 600)"
-  set -a
-  # shellcheck disable=SC1090
-  . "$ENV_FILE"
-  set +a
-  if [ "${PM_PROXY+x}" = x ]; then
-    if [ -n "${PM_PROXY}" ]; then
-      ok "PM_PROXY set"
-    else
-      ok "PM_PROXY empty (direct)"
-    fi
+  if [ ! -r "$ENV_FILE" ]; then
+    bad "env not readable by $(id -un); chown polyweather $ENV_FILE"
   else
-    warn "PM_PROXY unset; code defaults to local SOCKS5 127.0.0.1:10808"
+    set -a
+    # shellcheck disable=SC1090
+    . "$ENV_FILE"
+    set +a
+    if [ "${PM_PROXY+x}" = x ]; then
+      if [ -n "${PM_PROXY}" ]; then
+        ok "PM_PROXY set"
+      else
+        ok "PM_PROXY empty (direct)"
+      fi
+    else
+      warn "PM_PROXY unset; code defaults to local SOCKS5 127.0.0.1:10808"
+    fi
   fi
 else
   warn "missing $ENV_FILE (research mode only)"
