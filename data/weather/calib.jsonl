@@ -4,10 +4,10 @@
 "kind": "highest",
 "city": "shanghai",
 "date": "2026-10-13",
-"grid": 27.1,
+"grid": 27.3,
 "winner": "29\u00b0C",
 "center": 29.0,
-"delta": 1.9
+"delta": 1.7
 },
 {
 "slug": "highest-temperature-in-chengdu-on-october-13-2026",
@@ -24,10 +24,10 @@
 "kind": "highest",
 "city": "lucknow",
 "date": "2026-10-13",
-"grid": 31.5,
+"grid": 31.3,
 "winner": "32\u00b0C",
 "center": 32.0,
-"delta": 0.5
+"delta": 0.7
 },
 {
 "slug": "highest-temperature-in-london-on-october-13-2026",
@@ -44,90 +44,80 @@
 "kind": "highest",
 "city": "beijing",
 "date": "2026-10-13",
-"grid": 21.9,
+"grid": 20.8,
 "winner": "23\u00b0C",
 "center": 23.0,
-"delta": 1.1
+"delta": 2.2
 },
 {
 "slug": "highest-temperature-in-helsinki-on-october-13-2026",
 "kind": "highest",
 "city": "helsinki",
 "date": "2026-10-13",
-"grid": 9.0,
+"grid": 8.2,
 "winner": "8\u00b0C",
 "center": 8.0,
-"delta": -1.0
+"delta": -0.2
 },
 {
 "slug": "highest-temperature-in-busan-on-october-13-2026",
 "kind": "highest",
 "city": "busan",
 "date": "2026-10-13",
-"grid": 25.7,
+"grid": 25.6,
 "winner": "26\u00b0C",
 "center": 26.0,
-"delta": 0.3
+"delta": 0.4
 },
 {
 "slug": "highest-temperature-in-guangzhou-on-october-13-2026",
 "kind": "highest",
 "city": "guangzhou",
 "date": "2026-10-13",
-"grid": 33.9,
+"grid": 34.4,
 "winner": "34\u00b0C",
 "center": 34.0,
-"delta": 0.1
-},
-{
-"slug": "highest-temperature-in-seoul-on-october-13-2026",
-"kind": "highest",
-"city": "seoul",
-"date": "2026-10-13",
-"grid": 19.6,
-"winner": "21\u00b0C",
-"center": 21.0,
-"delta": 1.4
+"delta": -0.4
 },
 {
 "slug": "highest-temperature-in-tokyo-on-october-13-2026",
 "kind": "highest",
 "city": "tokyo",
 "date": "2026-10-13",
-"grid": 23.0,
+"grid": 22.9,
 "winner": "23\u00b0C",
 "center": 23.0,
-"delta": 0.0
+"delta": 0.1
 },
 {
 "slug": "highest-temperature-in-paris-on-october-13-2026",
 "kind": "highest",
 "city": "paris",
 "date": "2026-10-13",
-"grid": 23.8,
+"grid": 23.2,
 "winner": "24\u00b0C",
 "center": 24.0,
-"delta": 0.2
+"delta": 0.8
 },
 {
 "slug": "highest-temperature-in-madrid-on-october-13-2026",
 "kind": "highest",
 "city": "madrid",
 "date": "2026-10-13",
-"grid": 28.4,
+"grid": 28.3,
 "winner": "29\u00b0C",
 "center": 29.0,
-"delta": 0.6
+"delta": 0.7
 },
 {
-"slug": "highest-temperature-in-singapore-on-october-13-2026",
+"slug": "highest-temperature-in-seoul-on-october-13-2026",
 "kind": "highest",
-"city": "singapore",
+"city": "seoul",
 "date": "2026-10-13",
-"grid": 31.0,
-"winner": "33\u00b0C",
-"center": 33.0,
-"delta": 2.0
+"grid": 21.6,
+"winner": "21\u00b0C",
+"center": 21.0,
+"delta": -0.6
 },
 {
 "slug": "highest-temperature-in-munich-on-october-13-2026",
@@ -140,124 +130,134 @@
 "delta": 0.2
 },
 {
+"slug": "highest-temperature-in-singapore-on-october-13-2026",
+"kind": "highest",
+"city": "singapore",
+"date": "2026-10-13",
+"grid": 31.3,
+"winner": "33\u00b0C",
+"center": 33.0,
+"delta": 1.7
+},
+{
 "slug": "highest-temperature-in-cape-town-on-october-13-2026",
 "kind": "highest",
 "city": "cape-town",
 "date": "2026-10-13",
-"grid": 19.8,
+"grid": 22.1,
 "winner": "21\u00b0C",
 "center": 21.0,
-"delta": 1.2
+"delta": -1.1
 },
 {
 "slug": "highest-temperature-in-wuhan-on-october-13-2026",
 "kind": "highest",
 "city": "wuhan",
 "date": "2026-10-13",
-"grid": 27.3,
+"grid": 26.2,
 "winner": "27\u00b0C",
 "center": 27.0,
-"delta": -0.3
+"delta": 0.8
 },
 {
 "slug": "highest-temperature-in-shenzhen-on-october-13-2026",
 "kind": "highest",
 "city": "shenzhen",
 "date": "2026-10-13",
-"grid": 33.4,
+"grid": 34.3,
 "winner": "32\u00b0C",
 "center": 32.0,
-"delta": -1.4
+"delta": -2.3
 },
 {
 "slug": "highest-temperature-in-amsterdam-on-october-13-2026",
 "kind": "highest",
 "city": "amsterdam",
 "date": "2026-10-13",
-"grid": 18.4,
+"grid": 18.5,
 "winner": "20\u00b0C",
 "center": 20.0,
-"delta": 1.6
+"delta": 1.5
 },
 {
 "slug": "highest-temperature-in-chongqing-on-october-13-2026",
 "kind": "highest",
 "city": "chongqing",
 "date": "2026-10-13",
-"grid": 25.7,
+"grid": 25.4,
 "winner": "26\u00b0C",
 "center": 26.0,
-"delta": 0.3
+"delta": 0.6
 },
 {
 "slug": "highest-temperature-in-ankara-on-october-13-2026",
 "kind": "highest",
 "city": "ankara",
 "date": "2026-10-13",
-"grid": 21.7,
+"grid": 19.9,
 "winner": "21\u00b0C",
 "center": 21.0,
-"delta": -0.7
+"delta": 1.1
 },
 {
 "slug": "highest-temperature-in-tel-aviv-on-october-13-2026",
 "kind": "highest",
 "city": "tel-aviv",
 "date": "2026-10-13",
-"grid": 29.0,
+"grid": 30.2,
 "winner": "30\u00b0C",
 "center": 30.0,
-"delta": 1.0
+"delta": -0.2
 },
 {
 "slug": "highest-temperature-in-milan-on-october-13-2026",
 "kind": "highest",
 "city": "milan",
 "date": "2026-10-13",
-"grid": 21.1,
+"grid": 20.4,
 "winner": "21\u00b0C",
 "center": 21.0,
-"delta": -0.1
+"delta": 0.6
 },
 {
 "slug": "highest-temperature-in-karachi-on-october-13-2026",
 "kind": "highest",
 "city": "karachi",
 "date": "2026-10-13",
-"grid": 36.4,
+"grid": 38.7,
 "winner": "38\u00b0C",
 "center": 38.0,
-"delta": 1.6
+"delta": -0.7
 },
 {
 "slug": "highest-temperature-in-qingdao-on-october-13-2026",
 "kind": "highest",
 "city": "qingdao",
 "date": "2026-10-13",
-"grid": 23.0,
+"grid": 23.9,
 "winner": "22\u00b0C",
 "center": 22.0,
-"delta": -1.0
+"delta": -1.9
 },
 {
 "slug": "highest-temperature-in-manila-on-october-13-2026",
 "kind": "highest",
 "city": "manila",
 "date": "2026-10-13",
-"grid": 32.3,
+"grid": 30.7,
 "winner": "32\u00b0C",
 "center": 32.0,
-"delta": -0.3
+"delta": 1.3
 },
 {
 "slug": "highest-temperature-in-warsaw-on-october-13-2026",
 "kind": "highest",
 "city": "warsaw",
 "date": "2026-10-13",
-"grid": 12.8,
+"grid": 13.4,
 "winner": "11\u00b0C",
 "center": 11.0,
-"delta": -1.8
+"delta": -2.4
 },
 {
 "slug": "highest-temperature-in-taipei-on-october-13-2026",
@@ -274,70 +274,210 @@
 "kind": "highest",
 "city": "moscow",
 "date": "2026-10-13",
-"grid": 11.7,
+"grid": 11.0,
 "winner": "11\u00b0C",
 "center": 11.0,
-"delta": -0.7
+"delta": 0.0
 },
 {
 "slug": "highest-temperature-in-kuala-lumpur-on-october-13-2026",
 "kind": "highest",
 "city": "kuala-lumpur",
 "date": "2026-10-13",
-"grid": 33.6,
+"grid": 32.7,
 "winner": "33\u00b0C",
 "center": 33.0,
-"delta": -0.6
+"delta": 0.3
 },
 {
 "slug": "highest-temperature-in-jeddah-on-october-13-2026",
 "kind": "highest",
 "city": "jeddah",
 "date": "2026-10-13",
-"grid": 34.7,
+"grid": 36.4,
 "winner": "35\u00b0C",
 "center": 35.0,
-"delta": 0.3
-},
-{
-"slug": "highest-temperature-in-wellington-on-october-13-2026",
-"kind": "highest",
-"city": "wellington",
-"date": "2026-10-13",
-"grid": 18.3,
-"winner": "19\u00b0C",
-"center": 19.0,
-"delta": 0.7
+"delta": -1.4
 },
 {
 "slug": "highest-temperature-in-istanbul-on-october-13-2026",
 "kind": "highest",
 "city": "istanbul",
 "date": "2026-10-13",
-"grid": 18.8,
+"grid": 17.0,
 "winner": "19\u00b0C",
 "center": 19.0,
-"delta": 0.2
+"delta": 2.0
+},
+{
+"slug": "highest-temperature-in-wellington-on-october-13-2026",
+"kind": "highest",
+"city": "wellington",
+"date": "2026-10-13",
+"grid": 18.4,
+"winner": "19\u00b0C",
+"center": 19.0,
+"delta": 0.6
 },
 {
 "slug": "lowest-temperature-in-wellington-on-october-13-2026",
 "kind": "lowest",
 "city": "wellington",
 "date": "2026-10-13",
-"grid": 13.9,
+"grid": 14.0,
 "winner": "13\u00b0C",
 "center": 13.0,
-"delta": -0.9
+"delta": -1.0
 },
 {
 "slug": "highest-temperature-in-hong-kong-on-october-12-2026",
 "kind": "highest",
 "city": "hong-kong",
 "date": "2026-10-12",
-"grid": 31.1,
+"grid": 30.5,
 "winner": "31\u00b0C",
 "center": 31.0,
-"delta": -0.1
+"delta": 0.5
+},
+{
+"slug": "highest-temperature-in-los-angeles-on-october-12-2026",
+"kind": "highest",
+"city": "los-angeles",
+"date": "2026-10-12",
+"grid": 19.7,
+"winner": "68-69\u00b0F",
+"center": 20.27777777777778,
+"delta": 0.58
+},
+{
+"slug": "lowest-temperature-in-denver-on-october-12-2026",
+"kind": "lowest",
+"city": "denver",
+"date": "2026-10-12",
+"grid": 11.8,
+"winner": "54-55\u00b0F",
+"center": 12.5,
+"delta": 0.7
+},
+{
+"slug": "lowest-temperature-in-dallas-on-october-12-2026",
+"kind": "lowest",
+"city": "dallas",
+"date": "2026-10-12",
+"grid": 21.5,
+"winner": "72-73\u00b0F",
+"center": 22.5,
+"delta": 1.0
+},
+{
+"slug": "lowest-temperature-in-tokyo-on-october-13-2026",
+"kind": "lowest",
+"city": "tokyo",
+"date": "2026-10-13",
+"grid": 17.5,
+"winner": "20\u00b0C",
+"center": 20.0,
+"delta": 2.5
+},
+{
+"slug": "highest-temperature-in-sao-paulo-on-october-12-2026",
+"kind": "highest",
+"city": "sao-paulo",
+"date": "2026-10-12",
+"grid": 25.8,
+"winner": "25\u00b0C",
+"center": 25.0,
+"delta": -0.8
+},
+{
+"slug": "lowest-temperature-in-shanghai-on-october-13-2026",
+"kind": "lowest",
+"city": "shanghai",
+"date": "2026-10-13",
+"grid": 20.9,
+"winner": "21\u00b0C",
+"center": 21.0,
+"delta": 0.1
+},
+{
+"slug": "highest-temperature-in-buenos-aires-on-october-12-2026",
+"kind": "highest",
+"city": "buenos-aires",
+"date": "2026-10-12",
+"grid": 15.5,
+"winner": "16\u00b0C",
+"center": 16.0,
+"delta": 0.5
+},
+{
+"slug": "lowest-temperature-in-london-on-october-13-2026",
+"kind": "lowest",
+"city": "london",
+"date": "2026-10-13",
+"grid": 14.5,
+"winner": "14\u00b0C",
+"center": 14.0,
+"delta": -0.5
+},
+{
+"slug": "lowest-temperature-in-paris-on-october-13-2026",
+"kind": "lowest",
+"city": "paris",
+"date": "2026-10-13",
+"grid": 13.2,
+"winner": "15\u00b0C",
+"center": 15.0,
+"delta": 1.8
+},
+{
+"slug": "lowest-temperature-in-jeddah-on-october-13-2026",
+"kind": "lowest",
+"city": "jeddah",
+"date": "2026-10-13",
+"grid": 26.6,
+"winner": "29\u00b0C",
+"center": 29.0,
+"delta": 2.4
+},
+{
+"slug": "highest-temperature-in-atlanta-on-october-12-2026",
+"kind": "highest",
+"city": "atlanta",
+"date": "2026-10-12",
+"grid": 29.5,
+"winner": "82-83\u00b0F",
+"center": 28.055555555555557,
+"delta": -1.44
+},
+{
+"slug": "lowest-temperature-in-ankara-on-october-13-2026",
+"kind": "lowest",
+"city": "ankara",
+"date": "2026-10-13",
+"grid": 10.1,
+"winner": "11\u00b0C",
+"center": 11.0,
+"delta": 0.9
+},
+{
+"slug": "lowest-temperature-in-madrid-on-october-13-2026",
+"kind": "lowest",
+"city": "madrid",
+"date": "2026-10-13",
+"grid": 12.9,
+"winner": "13\u00b0C",
+"center": 13.0,
+"delta": 0.1
+},
+{
+"slug": "highest-temperature-in-seattle-on-october-12-2026",
+"kind": "highest",
+"city": "seattle",
+"date": "2026-10-12",
+"grid": 15.8,
+"winner": "60-61\u00b0F",
+"center": 15.833333333333334,
+"delta": 0.03
 },
 {
 "slug": "highest-temperature-in-mexico-city-on-october-12-2026",
@@ -350,224 +490,224 @@
 "delta": 1.2
 },
 {
-"slug": "lowest-temperature-in-tokyo-on-october-13-2026",
-"kind": "lowest",
-"city": "tokyo",
-"date": "2026-10-13",
-"grid": 16.3,
-"winner": "20\u00b0C",
-"center": 20.0,
-"delta": 3.7
-},
-{
-"slug": "lowest-temperature-in-shanghai-on-october-13-2026",
-"kind": "lowest",
-"city": "shanghai",
-"date": "2026-10-13",
-"grid": 20.0,
-"winner": "21\u00b0C",
-"center": 21.0,
-"delta": 1.0
-},
-{
-"slug": "highest-temperature-in-sao-paulo-on-october-12-2026",
-"kind": "highest",
-"city": "sao-paulo",
-"date": "2026-10-12",
-"grid": 24.8,
-"winner": "25\u00b0C",
-"center": 25.0,
-"delta": 0.2
-},
-{
-"slug": "highest-temperature-in-buenos-aires-on-october-12-2026",
-"kind": "highest",
-"city": "buenos-aires",
-"date": "2026-10-12",
-"grid": 15.6,
-"winner": "16\u00b0C",
-"center": 16.0,
-"delta": 0.4
-},
-{
-"slug": "lowest-temperature-in-london-on-october-13-2026",
-"kind": "lowest",
-"city": "london",
-"date": "2026-10-13",
-"grid": 14.2,
-"winner": "14\u00b0C",
-"center": 14.0,
-"delta": -0.2
-},
-{
-"slug": "lowest-temperature-in-paris-on-october-13-2026",
-"kind": "lowest",
-"city": "paris",
-"date": "2026-10-13",
-"grid": 15.2,
-"winner": "15\u00b0C",
-"center": 15.0,
-"delta": -0.2
-},
-{
-"slug": "lowest-temperature-in-jeddah-on-october-13-2026",
-"kind": "lowest",
-"city": "jeddah",
-"date": "2026-10-13",
-"grid": 28.1,
-"winner": "29\u00b0C",
-"center": 29.0,
-"delta": 0.9
-},
-{
-"slug": "lowest-temperature-in-ankara-on-october-13-2026",
-"kind": "lowest",
-"city": "ankara",
-"date": "2026-10-13",
-"grid": 12.1,
-"winner": "11\u00b0C",
-"center": 11.0,
-"delta": -1.1
-},
-{
-"slug": "lowest-temperature-in-madrid-on-october-13-2026",
-"kind": "lowest",
-"city": "madrid",
-"date": "2026-10-13",
-"grid": 13.3,
-"winner": "13\u00b0C",
-"center": 13.0,
-"delta": -0.3
-},
-{
 "slug": "lowest-temperature-in-seoul-on-october-13-2026",
 "kind": "lowest",
 "city": "seoul",
 "date": "2026-10-13",
-"grid": 14.2,
+"grid": 17.0,
 "winner": "15\u00b0C",
 "center": 15.0,
-"delta": 0.8
+"delta": -2.0
 },
 {
 "slug": "lowest-temperature-in-moscow-on-october-13-2026",
 "kind": "lowest",
 "city": "moscow",
 "date": "2026-10-13",
-"grid": 8.8,
+"grid": 8.3,
 "winner": "8\u00b0C",
 "center": 8.0,
-"delta": -0.8
+"delta": -0.3
 },
 {
 "slug": "lowest-temperature-in-munich-on-october-13-2026",
 "kind": "lowest",
 "city": "munich",
 "date": "2026-10-13",
-"grid": 2.5,
+"grid": -2.7,
 "winner": "-2\u00b0C",
 "center": -2.0,
-"delta": -4.5
+"delta": 0.7
+},
+{
+"slug": "highest-temperature-in-san-francisco-on-october-12-2026",
+"kind": "highest",
+"city": "san-francisco",
+"date": "2026-10-12",
+"grid": 20.5,
+"winner": "68-69\u00b0F",
+"center": 20.27777777777778,
+"delta": -0.22
 },
 {
 "slug": "lowest-temperature-in-tel-aviv-on-october-13-2026",
 "kind": "lowest",
 "city": "tel-aviv",
 "date": "2026-10-13",
-"grid": 20.0,
+"grid": 21.1,
 "winner": "22\u00b0C",
 "center": 22.0,
-"delta": 2.0
+"delta": 0.9
 },
 {
 "slug": "lowest-temperature-in-karachi-on-october-13-2026",
 "kind": "lowest",
 "city": "karachi",
 "date": "2026-10-13",
-"grid": 25.6,
+"grid": 25.3,
 "winner": "27\u00b0C",
 "center": 27.0,
-"delta": 1.4
+"delta": 1.7
+},
+{
+"slug": "highest-temperature-in-houston-on-october-12-2026",
+"kind": "highest",
+"city": "houston",
+"date": "2026-10-12",
+"grid": 31.1,
+"winner": "88-89\u00b0F",
+"center": 31.388888888888886,
+"delta": 0.29
 },
 {
 "slug": "lowest-temperature-in-busan-on-october-13-2026",
 "kind": "lowest",
 "city": "busan",
 "date": "2026-10-13",
-"grid": 17.6,
+"grid": 16.8,
 "winner": "18\u00b0C",
 "center": 18.0,
-"delta": 0.4
+"delta": 1.2
 },
 {
 "slug": "lowest-temperature-in-warsaw-on-october-13-2026",
 "kind": "lowest",
 "city": "warsaw",
 "date": "2026-10-13",
-"grid": 7.9,
+"grid": 7.4,
 "winner": "8\u00b0C",
 "center": 8.0,
-"delta": 0.1
+"delta": 0.6
+},
+{
+"slug": "highest-temperature-in-denver-on-october-12-2026",
+"kind": "highest",
+"city": "denver",
+"date": "2026-10-12",
+"grid": 27.0,
+"winner": "82-83\u00b0F",
+"center": 28.055555555555557,
+"delta": 1.06
+},
+{
+"slug": "lowest-temperature-in-miami-on-october-12-2026",
+"kind": "lowest",
+"city": "miami",
+"date": "2026-10-12",
+"grid": 25.9,
+"winner": "80-81\u00b0F",
+"center": 26.944444444444443,
+"delta": 1.04
 },
 {
 "slug": "lowest-temperature-in-helsinki-on-october-13-2026",
 "kind": "lowest",
 "city": "helsinki",
 "date": "2026-10-13",
-"grid": 5.3,
+"grid": 4.1,
 "winner": "4\u00b0C",
 "center": 4.0,
-"delta": -1.3
+"delta": -0.1
+},
+{
+"slug": "highest-temperature-in-chicago-on-october-12-2026",
+"kind": "highest",
+"city": "chicago",
+"date": "2026-10-12",
+"grid": 31.1,
+"winner": "86-87\u00b0F",
+"center": 30.27777777777778,
+"delta": -0.82
+},
+{
+"slug": "highest-temperature-in-austin-on-october-12-2026",
+"kind": "highest",
+"city": "austin",
+"date": "2026-10-12",
+"grid": 32.4,
+"winner": "90-91\u00b0F",
+"center": 32.5,
+"delta": 0.1
+},
+{
+"slug": "highest-temperature-in-nyc-on-october-12-2026",
+"kind": "highest",
+"city": "nyc",
+"date": "2026-10-12",
+"grid": 22.4,
+"winner": "70-71\u00b0F",
+"center": 21.388888888888886,
+"delta": -1.01
 },
 {
 "slug": "lowest-temperature-in-cape-town-on-october-13-2026",
 "kind": "lowest",
 "city": "cape-town",
 "date": "2026-10-13",
-"grid": 11.2,
+"grid": 11.4,
 "winner": "10\u00b0C",
 "center": 10.0,
-"delta": -1.2
+"delta": -1.4
 },
 {
 "slug": "lowest-temperature-in-beijing-on-october-13-2026",
 "kind": "lowest",
 "city": "beijing",
 "date": "2026-10-13",
-"grid": 14.3,
+"grid": 8.7,
 "winner": "6\u00b0C or below",
 "center": 6.0,
-"delta": -8.3
+"delta": -2.7
 },
 {
 "slug": "lowest-temperature-in-sao-paulo-on-october-12-2026",
 "kind": "lowest",
 "city": "sao-paulo",
 "date": "2026-10-12",
-"grid": 17.2,
+"grid": 17.4,
 "winner": "18\u00b0C",
 "center": 18.0,
-"delta": 0.8
+"delta": 0.6
 },
 {
 "slug": "lowest-temperature-in-milan-on-october-13-2026",
 "kind": "lowest",
 "city": "milan",
 "date": "2026-10-13",
-"grid": 13.6,
+"grid": 11.5,
 "winner": "11\u00b0C",
 "center": 11.0,
-"delta": -2.6
+"delta": -0.5
+},
+{
+"slug": "highest-temperature-in-dallas-on-october-12-2026",
+"kind": "highest",
+"city": "dallas",
+"date": "2026-10-12",
+"grid": 32.3,
+"winner": "88-89\u00b0F",
+"center": 31.388888888888886,
+"delta": -0.91
+},
+{
+"slug": "lowest-temperature-in-san-francisco-on-october-12-2026",
+"kind": "lowest",
+"city": "san-francisco",
+"date": "2026-10-12",
+"grid": 8.7,
+"winner": "50-51\u00b0F",
+"center": 10.277777777777779,
+"delta": 1.58
 },
 {
 "slug": "highest-temperature-in-panama-city-on-october-12-2026",
 "kind": "highest",
 "city": "panama-city",
 "date": "2026-10-12",
-"grid": 29.1,
+"grid": 28.8,
 "winner": "30\u00b0C",
 "center": 30.0,
-"delta": 0.9
+"delta": 1.2
 },
 {
 "slug": "lowest-temperature-in-taipei-on-october-13-2026",
@@ -584,70 +724,70 @@
 "kind": "lowest",
 "city": "amsterdam",
 "date": "2026-10-13",
-"grid": 12.8,
+"grid": 12.9,
 "winner": "13\u00b0C",
 "center": 13.0,
-"delta": 0.2
+"delta": 0.1
 },
 {
 "slug": "lowest-temperature-in-lucknow-on-october-13-2026",
 "kind": "lowest",
 "city": "lucknow",
 "date": "2026-10-13",
-"grid": 22.9,
+"grid": 22.7,
 "winner": "23\u00b0C",
 "center": 23.0,
-"delta": 0.1
+"delta": 0.3
 },
 {
 "slug": "lowest-temperature-in-qingdao-on-october-13-2026",
 "kind": "lowest",
 "city": "qingdao",
 "date": "2026-10-13",
-"grid": 14.7,
+"grid": 12.5,
 "winner": "11\u00b0C",
 "center": 11.0,
-"delta": -3.7
-},
-{
-"slug": "lowest-temperature-in-guangzhou-on-october-13-2026",
-"kind": "lowest",
-"city": "guangzhou",
-"date": "2026-10-13",
-"grid": 24.8,
-"winner": "25\u00b0C",
-"center": 25.0,
-"delta": 0.2
+"delta": -1.5
 },
 {
 "slug": "highest-temperature-in-toronto-on-october-12-2026",
 "kind": "highest",
 "city": "toronto",
 "date": "2026-10-12",
-"grid": 21.1,
+"grid": 21.5,
 "winner": "22\u00b0C",
 "center": 22.0,
-"delta": 0.9
+"delta": 0.5
+},
+{
+"slug": "lowest-temperature-in-guangzhou-on-october-13-2026",
+"kind": "lowest",
+"city": "guangzhou",
+"date": "2026-10-13",
+"grid": 24.9,
+"winner": "25\u00b0C",
+"center": 25.0,
+"delta": 0.1
 },
 {
 "slug": "lowest-temperature-in-istanbul-on-october-13-2026",
 "kind": "lowest",
 "city": "istanbul",
 "date": "2026-10-13",
-"grid": 16.5,
+"grid": 15.5,
 "winner": "15\u00b0C",
 "center": 15.0,
-"delta": -1.5
+"delta": -0.5
 },
 {
 "slug": "lowest-temperature-in-wuhan-on-october-13-2026",
 "kind": "lowest",
 "city": "wuhan",
 "date": "2026-10-13",
-"grid": 20.3,
+"grid": 18.7,
 "winner": "18\u00b0C",
 "center": 18.0,
-"delta": -2.3
+"delta": -0.7
 },
 {
 "slug": "lowest-temperature-in-mexico-city-on-october-12-2026",
@@ -660,394 +800,474 @@
 "delta": 0.2
 },
 {
+"slug": "lowest-temperature-in-los-angeles-on-october-12-2026",
+"kind": "lowest",
+"city": "los-angeles",
+"date": "2026-10-12",
+"grid": 14.2,
+"winner": "58-59\u00b0F",
+"center": 14.722222222222221,
+"delta": 0.52
+},
+{
 "slug": "lowest-temperature-in-shenzhen-on-october-13-2026",
 "kind": "lowest",
 "city": "shenzhen",
 "date": "2026-10-13",
-"grid": 22.8,
+"grid": 23.8,
 "winner": "26\u00b0C",
 "center": 26.0,
-"delta": 3.2
+"delta": 2.2
 },
 {
 "slug": "lowest-temperature-in-chengdu-on-october-13-2026",
 "kind": "lowest",
 "city": "chengdu",
 "date": "2026-10-13",
-"grid": 17.6,
+"grid": 16.6,
 "winner": "18\u00b0C",
 "center": 18.0,
-"delta": 0.4
+"delta": 1.4
 },
 {
 "slug": "lowest-temperature-in-toronto-on-october-12-2026",
 "kind": "lowest",
 "city": "toronto",
 "date": "2026-10-12",
-"grid": 13.7,
+"grid": 13.8,
 "winner": "14\u00b0C",
 "center": 14.0,
-"delta": 0.3
+"delta": 0.2
+},
+{
+"slug": "lowest-temperature-in-nyc-on-october-12-2026",
+"kind": "lowest",
+"city": "nyc",
+"date": "2026-10-12",
+"grid": 12.3,
+"winner": "54-55\u00b0F",
+"center": 12.5,
+"delta": 0.2
+},
+{
+"slug": "highest-temperature-in-miami-on-october-12-2026",
+"kind": "highest",
+"city": "miami",
+"date": "2026-10-12",
+"grid": 33.2,
+"winner": "88-89\u00b0F",
+"center": 31.388888888888886,
+"delta": -1.81
 },
 {
 "slug": "highest-temperature-in-london-on-october-12-2026",
 "kind": "highest",
 "city": "london",
 "date": "2026-10-12",
-"grid": 17.4,
+"grid": 17.5,
 "winner": "18\u00b0C",
 "center": 18.0,
-"delta": 0.6
+"delta": 0.5
+},
+{
+"slug": "lowest-temperature-in-seattle-on-october-12-2026",
+"kind": "lowest",
+"city": "seattle",
+"date": "2026-10-12",
+"grid": 3.8,
+"winner": "42-43\u00b0F",
+"center": 5.833333333333334,
+"delta": 2.03
 },
 {
 "slug": "lowest-temperature-in-chongqing-on-october-13-2026",
 "kind": "lowest",
 "city": "chongqing",
 "date": "2026-10-13",
-"grid": 19.4,
+"grid": 19.0,
 "winner": "20\u00b0C",
 "center": 20.0,
-"delta": 0.6
+"delta": 1.0
+},
+{
+"slug": "lowest-temperature-in-houston-on-october-12-2026",
+"kind": "lowest",
+"city": "houston",
+"date": "2026-10-12",
+"grid": 23.8,
+"winner": "74-75\u00b0F",
+"center": 23.611111111111114,
+"delta": -0.19
 },
 {
 "slug": "lowest-temperature-in-buenos-aires-on-october-12-2026",
 "kind": "lowest",
 "city": "buenos-aires",
 "date": "2026-10-12",
-"grid": 10.4,
+"grid": 8.8,
 "winner": "9\u00b0C",
 "center": 9.0,
-"delta": -1.4
+"delta": 0.2
+},
+{
+"slug": "lowest-temperature-in-austin-on-october-12-2026",
+"kind": "lowest",
+"city": "austin",
+"date": "2026-10-12",
+"grid": 22.5,
+"winner": "70-71\u00b0F",
+"center": 21.388888888888886,
+"delta": -1.11
+},
+{
+"slug": "lowest-temperature-in-chicago-on-october-12-2026",
+"kind": "lowest",
+"city": "chicago",
+"date": "2026-10-12",
+"grid": 17.5,
+"winner": "64-65\u00b0F",
+"center": 18.055555555555557,
+"delta": 0.56
+},
+{
+"slug": "lowest-temperature-in-atlanta-on-october-12-2026",
+"kind": "lowest",
+"city": "atlanta",
+"date": "2026-10-12",
+"grid": 14.6,
+"winner": "58-59\u00b0F",
+"center": 14.722222222222221,
+"delta": 0.12
 },
 {
 "slug": "lowest-temperature-in-karachi-on-october-12-2026",
 "kind": "lowest",
 "city": "karachi",
 "date": "2026-10-12",
-"grid": 25.6,
+"grid": 25.1,
 "winner": "26\u00b0C",
 "center": 26.0,
-"delta": 0.4
+"delta": 0.9
 },
 {
 "slug": "lowest-temperature-in-cape-town-on-october-12-2026",
 "kind": "lowest",
 "city": "cape-town",
 "date": "2026-10-12",
-"grid": 13.3,
+"grid": 13.2,
 "winner": "13\u00b0C",
 "center": 13.0,
-"delta": -0.3
+"delta": -0.2
 },
 {
 "slug": "lowest-temperature-in-jeddah-on-october-12-2026",
 "kind": "lowest",
 "city": "jeddah",
 "date": "2026-10-12",
-"grid": 27.6,
+"grid": 26.5,
 "winner": "28\u00b0C",
 "center": 28.0,
-"delta": 0.4
+"delta": 1.5
 },
 {
 "slug": "lowest-temperature-in-helsinki-on-october-12-2026",
 "kind": "lowest",
 "city": "helsinki",
 "date": "2026-10-12",
-"grid": 6.4,
+"grid": 5.8,
 "winner": "5\u00b0C",
 "center": 5.0,
-"delta": -1.4
+"delta": -0.8
 },
 {
 "slug": "lowest-temperature-in-amsterdam-on-october-12-2026",
 "kind": "lowest",
 "city": "amsterdam",
 "date": "2026-10-12",
-"grid": 7.8,
+"grid": 8.6,
 "winner": "6\u00b0C",
 "center": 6.0,
-"delta": -1.8
+"delta": -2.6
 },
 {
 "slug": "lowest-temperature-in-istanbul-on-october-12-2026",
 "kind": "lowest",
 "city": "istanbul",
 "date": "2026-10-12",
-"grid": 17.6,
+"grid": 14.3,
 "winner": "16\u00b0C",
 "center": 16.0,
-"delta": -1.6
+"delta": 1.7
 },
 {
 "slug": "lowest-temperature-in-moscow-on-october-12-2026",
 "kind": "lowest",
 "city": "moscow",
 "date": "2026-10-12",
-"grid": 11.1,
+"grid": 10.5,
 "winner": "12\u00b0C",
 "center": 12.0,
-"delta": 0.9
+"delta": 1.5
 },
 {
 "slug": "lowest-temperature-in-warsaw-on-october-12-2026",
 "kind": "lowest",
 "city": "warsaw",
 "date": "2026-10-12",
-"grid": 7.2,
+"grid": 6.2,
 "winner": "5\u00b0C",
 "center": 5.0,
-"delta": -2.2
+"delta": -1.2
 },
 {
 "slug": "lowest-temperature-in-madrid-on-october-12-2026",
 "kind": "lowest",
 "city": "madrid",
 "date": "2026-10-12",
-"grid": 11.7,
+"grid": 11.2,
 "winner": "11\u00b0C",
 "center": 11.0,
-"delta": -0.7
+"delta": -0.2
 },
 {
 "slug": "lowest-temperature-in-milan-on-october-12-2026",
 "kind": "lowest",
 "city": "milan",
 "date": "2026-10-12",
-"grid": 14.1,
+"grid": 10.6,
 "winner": "10\u00b0C",
 "center": 10.0,
-"delta": -4.1
+"delta": -0.6
 },
 {
 "slug": "lowest-temperature-in-tel-aviv-on-october-12-2026",
 "kind": "lowest",
 "city": "tel-aviv",
 "date": "2026-10-12",
-"grid": 24.1,
+"grid": 23.8,
 "winner": "24\u00b0C",
 "center": 24.0,
-"delta": -0.1
+"delta": 0.2
 },
 {
 "slug": "lowest-temperature-in-munich-on-october-12-2026",
 "kind": "lowest",
 "city": "munich",
 "date": "2026-10-12",
-"grid": 6.1,
+"grid": 1.9,
 "winner": "1\u00b0C",
 "center": 1.0,
-"delta": -5.1
+"delta": -0.9
 },
 {
 "slug": "lowest-temperature-in-lucknow-on-october-12-2026",
 "kind": "lowest",
 "city": "lucknow",
 "date": "2026-10-12",
-"grid": 22.3,
+"grid": 22.0,
 "winner": "23\u00b0C",
 "center": 23.0,
-"delta": 0.7
+"delta": 1.0
 },
 {
 "slug": "lowest-temperature-in-ankara-on-october-12-2026",
 "kind": "lowest",
 "city": "ankara",
 "date": "2026-10-12",
-"grid": 11.4,
+"grid": 8.5,
 "winner": "8\u00b0C or below",
 "center": 8.0,
-"delta": -3.4
+"delta": -0.5
 },
 {
 "slug": "lowest-temperature-in-paris-on-october-12-2026",
 "kind": "lowest",
 "city": "paris",
 "date": "2026-10-12",
-"grid": 8.4,
+"grid": 6.6,
 "winner": "6\u00b0C",
 "center": 6.0,
-"delta": -2.4
+"delta": -0.6
 },
 {
 "slug": "lowest-temperature-in-london-on-october-12-2026",
 "kind": "lowest",
 "city": "london",
 "date": "2026-10-12",
-"grid": 12.9,
+"grid": 12.2,
 "winner": "12\u00b0C",
 "center": 12.0,
-"delta": -0.9
+"delta": -0.2
 },
 {
 "slug": "highest-temperature-in-manila-on-october-12-2026",
 "kind": "highest",
 "city": "manila",
 "date": "2026-10-12",
-"grid": 29.8,
+"grid": 29.3,
 "winner": "31\u00b0C",
 "center": 31.0,
-"delta": 1.2
+"delta": 1.7
 },
 {
 "slug": "highest-temperature-in-karachi-on-october-12-2026",
 "kind": "highest",
 "city": "karachi",
 "date": "2026-10-12",
-"grid": 32.2,
+"grid": 35.3,
 "winner": "35\u00b0C",
 "center": 35.0,
-"delta": 2.8
+"delta": -0.3
 },
 {
 "slug": "highest-temperature-in-qingdao-on-october-12-2026",
 "kind": "highest",
 "city": "qingdao",
 "date": "2026-10-12",
-"grid": 24.0,
+"grid": 27.9,
 "winner": "26\u00b0C",
 "center": 26.0,
-"delta": 2.0
+"delta": -1.9
 },
 {
 "slug": "highest-temperature-in-guangzhou-on-october-12-2026",
 "kind": "highest",
 "city": "guangzhou",
 "date": "2026-10-12",
-"grid": 32.8,
+"grid": 33.8,
 "winner": "34\u00b0C",
 "center": 34.0,
-"delta": 1.2
+"delta": 0.2
 },
 {
 "slug": "highest-temperature-in-cape-town-on-october-12-2026",
 "kind": "highest",
 "city": "cape-town",
 "date": "2026-10-12",
-"grid": 18.4,
+"grid": 20.7,
 "winner": "18\u00b0C",
 "center": 18.0,
-"delta": -0.4
+"delta": -2.7
 },
 {
 "slug": "highest-temperature-in-jeddah-on-october-12-2026",
 "kind": "highest",
 "city": "jeddah",
 "date": "2026-10-12",
-"grid": 35.0,
+"grid": 36.3,
 "winner": "36\u00b0C",
 "center": 36.0,
-"delta": 1.0
+"delta": -0.3
 },
 {
 "slug": "highest-temperature-in-kuala-lumpur-on-october-12-2026",
 "kind": "highest",
 "city": "kuala-lumpur",
 "date": "2026-10-12",
-"grid": 31.2,
+"grid": 31.6,
 "winner": "30\u00b0C",
 "center": 30.0,
-"delta": -1.2
+"delta": -1.6
 },
 {
 "slug": "highest-temperature-in-helsinki-on-october-12-2026",
 "kind": "highest",
 "city": "helsinki",
 "date": "2026-10-12",
-"grid": 7.3,
+"grid": 6.4,
 "winner": "6\u00b0C",
 "center": 6.0,
-"delta": -1.3
+"delta": -0.4
 },
 {
 "slug": "highest-temperature-in-amsterdam-on-october-12-2026",
 "kind": "highest",
 "city": "amsterdam",
 "date": "2026-10-12",
-"grid": 16.1,
+"grid": 17.4,
 "winner": "16\u00b0C",
 "center": 16.0,
-"delta": -0.1
+"delta": -1.4
 },
 {
 "slug": "highest-temperature-in-busan-on-october-12-2026",
 "kind": "highest",
 "city": "busan",
 "date": "2026-10-12",
-"grid": 24.2,
+"grid": 24.9,
 "winner": "28\u00b0C",
 "center": 28.0,
-"delta": 3.8
+"delta": 3.1
 },
 {
 "slug": "highest-temperature-in-istanbul-on-october-12-2026",
 "kind": "highest",
 "city": "istanbul",
 "date": "2026-10-12",
-"grid": 25.2,
+"grid": 23.0,
 "winner": "23\u00b0C",
 "center": 23.0,
-"delta": -2.2
+"delta": 0.0
 },
 {
 "slug": "highest-temperature-in-moscow-on-october-12-2026",
 "kind": "highest",
 "city": "moscow",
 "date": "2026-10-12",
-"grid": 15.5,
+"grid": 15.2,
 "winner": "15\u00b0C",
 "center": 15.0,
-"delta": -0.5
+"delta": -0.2
 },
 {
 "slug": "highest-temperature-in-shenzhen-on-october-12-2026",
 "kind": "highest",
 "city": "shenzhen",
 "date": "2026-10-12",
-"grid": 30.4,
+"grid": 32.2,
 "winner": "31\u00b0C",
 "center": 31.0,
-"delta": 0.6
+"delta": -1.2
 },
 {
 "slug": "highest-temperature-in-chengdu-on-october-12-2026",
 "kind": "highest",
 "city": "chengdu",
 "date": "2026-10-12",
-"grid": 24.2,
+"grid": 23.9,
 "winner": "26\u00b0C",
 "center": 26.0,
-"delta": 1.8
+"delta": 2.1
 },
 {
 "slug": "highest-temperature-in-wuhan-on-october-12-2026",
 "kind": "highest",
 "city": "wuhan",
 "date": "2026-10-12",
-"grid": 29.9,
+"grid": 28.7,
 "winner": "30\u00b0C",
 "center": 30.0,
-"delta": 0.1
+"delta": 1.3
 },
 {
 "slug": "highest-temperature-in-beijing-on-october-12-2026",
 "kind": "highest",
 "city": "beijing",
 "date": "2026-10-12",
-"grid": 22.5,
+"grid": 22.3,
 "winner": "21\u00b0C",
 "center": 21.0,
-"delta": -1.5
+"delta": -1.3
 },
 {
 "slug": "highest-temperature-in-chongqing-on-october-12-2026",
 "kind": "highest",
 "city": "chongqing",
 "date": "2026-10-12",
-"grid": 23.5,
+"grid": 23.1,
 "winner": "24\u00b0C",
 "center": 24.0,
-"delta": 0.5
+"delta": 0.9
 },
 {
 "slug": "highest-temperature-in-taipei-on-october-12-2026",
@@ -1064,20 +1284,20 @@
 "kind": "highest",
 "city": "warsaw",
 "date": "2026-10-12",
-"grid": 11.8,
+"grid": 12.0,
 "winner": "11\u00b0C",
 "center": 11.0,
-"delta": -0.8
+"delta": -1.0
 },
 {
 "slug": "highest-temperature-in-madrid-on-october-12-2026",
 "kind": "highest",
 "city": "madrid",
 "date": "2026-10-12",
-"grid": 26.7,
+"grid": 26.9,
 "winner": "27\u00b0C",
 "center": 27.0,
-"delta": 0.3
+"delta": 0.1
 },
 {
 "slug": "highest-temperature-in-milan-on-october-12-2026",
@@ -1094,10 +1314,10 @@
 "kind": "highest",
 "city": "singapore",
 "date": "2026-10-12",
-"grid": 32.6,
+"grid": 32.2,
 "winner": "33\u00b0C",
 "center": 33.0,
-"delta": 0.4
+"delta": 0.8
 },
 {
 "slug": "highest-temperature-in-shanghai-on-october-12-2026",
@@ -1124,150 +1344,150 @@
 "kind": "highest",
 "city": "tel-aviv",
 "date": "2026-10-12",
-"grid": 28.0,
+"grid": 28.5,
 "winner": "29\u00b0C",
 "center": 29.0,
-"delta": 1.0
+"delta": 0.5
 },
 {
 "slug": "highest-temperature-in-munich-on-october-12-2026",
 "kind": "highest",
 "city": "munich",
 "date": "2026-10-12",
-"grid": 14.0,
+"grid": 13.9,
 "winner": "15\u00b0C",
 "center": 15.0,
-"delta": 1.0
+"delta": 1.1
 },
 {
 "slug": "highest-temperature-in-lucknow-on-october-12-2026",
 "kind": "highest",
 "city": "lucknow",
 "date": "2026-10-12",
-"grid": 30.9,
+"grid": 30.4,
 "winner": "32\u00b0C",
 "center": 32.0,
-"delta": 1.1
+"delta": 1.6
 },
 {
 "slug": "highest-temperature-in-wellington-on-october-12-2026",
 "kind": "highest",
 "city": "wellington",
 "date": "2026-10-12",
-"grid": 17.2,
+"grid": 17.4,
 "winner": "19\u00b0C",
 "center": 19.0,
-"delta": 1.8
+"delta": 1.6
 },
 {
 "slug": "highest-temperature-in-ankara-on-october-12-2026",
 "kind": "highest",
 "city": "ankara",
 "date": "2026-10-12",
-"grid": 24.6,
+"grid": 23.8,
 "winner": "23\u00b0C",
 "center": 23.0,
-"delta": -1.6
+"delta": -0.8
 },
 {
 "slug": "highest-temperature-in-seoul-on-october-12-2026",
 "kind": "highest",
 "city": "seoul",
 "date": "2026-10-12",
-"grid": 25.2,
+"grid": 22.0,
 "winner": "28\u00b0C",
 "center": 28.0,
-"delta": 2.8
+"delta": 6.0
 },
 {
 "slug": "highest-temperature-in-paris-on-october-12-2026",
 "kind": "highest",
 "city": "paris",
 "date": "2026-10-12",
-"grid": 20.6,
+"grid": 20.0,
 "winner": "20\u00b0C",
 "center": 20.0,
-"delta": -0.6
+"delta": 0.0
 },
 {
 "slug": "lowest-temperature-in-qingdao-on-october-12-2026",
 "kind": "lowest",
 "city": "qingdao",
 "date": "2026-10-12",
-"grid": 16.7,
+"grid": 14.3,
 "winner": "13\u00b0C",
 "center": 13.0,
-"delta": -3.7
+"delta": -1.3
 },
 {
 "slug": "lowest-temperature-in-guangzhou-on-october-12-2026",
 "kind": "lowest",
 "city": "guangzhou",
 "date": "2026-10-12",
-"grid": 24.1,
+"grid": 23.9,
 "winner": "24\u00b0C",
 "center": 24.0,
-"delta": -0.1
+"delta": 0.1
 },
 {
 "slug": "lowest-temperature-in-busan-on-october-12-2026",
 "kind": "lowest",
 "city": "busan",
 "date": "2026-10-12",
-"grid": 20.5,
+"grid": 20.2,
 "winner": "21\u00b0C",
 "center": 21.0,
-"delta": 0.5
+"delta": 0.8
 },
 {
 "slug": "lowest-temperature-in-shenzhen-on-october-12-2026",
 "kind": "lowest",
 "city": "shenzhen",
 "date": "2026-10-12",
-"grid": 23.2,
+"grid": 24.4,
 "winner": "26\u00b0C",
 "center": 26.0,
-"delta": 2.8
+"delta": 1.6
 },
 {
 "slug": "lowest-temperature-in-chengdu-on-october-12-2026",
 "kind": "lowest",
 "city": "chengdu",
 "date": "2026-10-12",
-"grid": 16.9,
+"grid": 16.7,
 "winner": "18\u00b0C",
 "center": 18.0,
-"delta": 1.1
+"delta": 1.3
 },
 {
 "slug": "lowest-temperature-in-wuhan-on-october-12-2026",
 "kind": "lowest",
 "city": "wuhan",
 "date": "2026-10-12",
-"grid": 20.5,
+"grid": 19.4,
 "winner": "19\u00b0C",
 "center": 19.0,
-"delta": -1.5
+"delta": -0.4
 },
 {
 "slug": "lowest-temperature-in-beijing-on-october-12-2026",
 "kind": "lowest",
 "city": "beijing",
 "date": "2026-10-12",
-"grid": 15.9,
+"grid": 13.0,
 "winner": "13\u00b0C",
 "center": 13.0,
-"delta": -2.9
+"delta": 0.0
 },
 {
 "slug": "lowest-temperature-in-chongqing-on-october-12-2026",
 "kind": "lowest",
 "city": "chongqing",
 "date": "2026-10-12",
-"grid": 20.2,
+"grid": 18.5,
 "winner": "20\u00b0C",
 "center": 20.0,
-"delta": -0.2
+"delta": 1.5
 },
 {
 "slug": "lowest-temperature-in-taipei-on-october-12-2026",
@@ -1284,60 +1504,60 @@
 "kind": "lowest",
 "city": "shanghai",
 "date": "2026-10-12",
-"grid": 17.1,
+"grid": 18.6,
 "winner": "19\u00b0C",
 "center": 19.0,
-"delta": 1.9
+"delta": 0.4
 },
 {
 "slug": "lowest-temperature-in-hong-kong-on-october-12-2026",
 "kind": "lowest",
 "city": "hong-kong",
 "date": "2026-10-12",
-"grid": 25.5,
+"grid": 24.9,
 "winner": "26\u00b0C",
 "center": 26.0,
-"delta": 0.5
+"delta": 1.1
 },
 {
 "slug": "lowest-temperature-in-tokyo-on-october-12-2026",
 "kind": "lowest",
 "city": "tokyo",
 "date": "2026-10-12",
-"grid": 16.2,
+"grid": 17.7,
 "winner": "20\u00b0C",
 "center": 20.0,
-"delta": 3.8
+"delta": 2.3
 },
 {
 "slug": "lowest-temperature-in-wellington-on-october-12-2026",
 "kind": "lowest",
 "city": "wellington",
 "date": "2026-10-12",
-"grid": 13.1,
+"grid": 13.3,
 "winner": "13\u00b0C",
 "center": 13.0,
-"delta": -0.1
+"delta": -0.3
 },
 {
 "slug": "lowest-temperature-in-seoul-on-october-12-2026",
 "kind": "lowest",
 "city": "seoul",
 "date": "2026-10-12",
-"grid": 17.1,
+"grid": 19.9,
 "winner": "19\u00b0C",
 "center": 19.0,
-"delta": 1.9
+"delta": -0.9
 },
 {
 "slug": "highest-temperature-in-panama-city-on-october-11-2026",
 "kind": "highest",
 "city": "panama-city",
 "date": "2026-10-11",
-"grid": 30.0,
+"grid": 29.5,
 "winner": "31\u00b0C",
 "center": 31.0,
-"delta": 1.0
+"delta": 1.5
 },
 {
 "slug": "highest-temperature-in-mexico-city-on-october-11-2026",
@@ -1354,30 +1574,30 @@
 "kind": "highest",
 "city": "toronto",
 "date": "2026-10-11",
-"grid": 16.6,
+"grid": 17.5,
 "winner": "17\u00b0C",
 "center": 17.0,
-"delta": 0.4
+"delta": -0.5
 },
 {
 "slug": "highest-temperature-in-buenos-aires-on-october-11-2026",
 "kind": "highest",
 "city": "buenos-aires",
 "date": "2026-10-11",
-"grid": 16.1,
+"grid": 15.3,
 "winner": "15\u00b0C",
 "center": 15.0,
-"delta": -1.1
+"delta": -0.3
 },
 {
 "slug": "highest-temperature-in-sao-paulo-on-october-11-2026",
 "kind": "highest",
 "city": "sao-paulo",
 "date": "2026-10-11",
-"grid": 26.0,
+"grid": 26.1,
 "winner": "25\u00b0C",
 "center": 25.0,
-"delta": -1.0
+"delta": -1.1
 },
 {
 "slug": "lowest-temperature-in-mexico-city-on-october-11-2026",
@@ -1394,230 +1614,450 @@
 "kind": "lowest",
 "city": "toronto",
 "date": "2026-10-11",
-"grid": 10.2,
+"grid": 8.9,
 "winner": "9\u00b0C",
 "center": 9.0,
-"delta": -1.2
+"delta": 0.1
 },
 {
 "slug": "lowest-temperature-in-buenos-aires-on-october-11-2026",
 "kind": "lowest",
 "city": "buenos-aires",
 "date": "2026-10-11",
-"grid": 9.3,
+"grid": 8.4,
 "winner": "10\u00b0C",
 "center": 10.0,
-"delta": 0.7
+"delta": 1.6
 },
 {
 "slug": "lowest-temperature-in-sao-paulo-on-october-11-2026",
 "kind": "lowest",
 "city": "sao-paulo",
 "date": "2026-10-11",
-"grid": 17.1,
+"grid": 17.3,
 "winner": "18\u00b0C",
 "center": 18.0,
-"delta": 0.9
+"delta": 0.7
+},
+{
+"slug": "highest-temperature-in-san-francisco-on-october-11-2026",
+"kind": "highest",
+"city": "san-francisco",
+"date": "2026-10-11",
+"grid": 18.3,
+"winner": "64-65\u00b0F",
+"center": 18.055555555555557,
+"delta": -0.24
+},
+{
+"slug": "highest-temperature-in-los-angeles-on-october-11-2026",
+"kind": "highest",
+"city": "los-angeles",
+"date": "2026-10-11",
+"grid": 21.9,
+"winner": "72-73\u00b0F",
+"center": 22.5,
+"delta": 0.6
+},
+{
+"slug": "highest-temperature-in-seattle-on-october-11-2026",
+"kind": "highest",
+"city": "seattle",
+"date": "2026-10-11",
+"grid": 14.8,
+"winner": "58-59\u00b0F",
+"center": 14.722222222222221,
+"delta": -0.08
+},
+{
+"slug": "lowest-temperature-in-san-francisco-on-october-11-2026",
+"kind": "lowest",
+"city": "san-francisco",
+"date": "2026-10-11",
+"grid": 9.0,
+"winner": "52-53\u00b0F",
+"center": 11.38888888888889,
+"delta": 2.39
+},
+{
+"slug": "lowest-temperature-in-los-angeles-on-october-11-2026",
+"kind": "lowest",
+"city": "los-angeles",
+"date": "2026-10-11",
+"grid": 17.0,
+"winner": "62-63\u00b0F",
+"center": 16.944444444444443,
+"delta": -0.06
+},
+{
+"slug": "lowest-temperature-in-seattle-on-october-11-2026",
+"kind": "lowest",
+"city": "seattle",
+"date": "2026-10-11",
+"grid": 4.7,
+"winner": "44-45\u00b0F",
+"center": 6.944444444444445,
+"delta": 2.24
+},
+{
+"slug": "highest-temperature-in-denver-on-october-11-2026",
+"kind": "highest",
+"city": "denver",
+"date": "2026-10-11",
+"grid": 28.8,
+"winner": "84-85\u00b0F",
+"center": 29.166666666666664,
+"delta": 0.37
+},
+{
+"slug": "highest-temperature-in-austin-on-october-11-2026",
+"kind": "highest",
+"city": "austin",
+"date": "2026-10-11",
+"grid": 33.4,
+"winner": "92-93\u00b0F",
+"center": 33.611111111111114,
+"delta": 0.21
+},
+{
+"slug": "highest-temperature-in-chicago-on-october-11-2026",
+"kind": "highest",
+"city": "chicago",
+"date": "2026-10-11",
+"grid": 26.2,
+"winner": "78-79\u00b0F",
+"center": 25.833333333333336,
+"delta": -0.37
+},
+{
+"slug": "highest-temperature-in-miami-on-october-11-2026",
+"kind": "highest",
+"city": "miami",
+"date": "2026-10-11",
+"grid": 32.0,
+"winner": "90-91\u00b0F",
+"center": 32.5,
+"delta": 0.5
+},
+{
+"slug": "highest-temperature-in-nyc-on-october-11-2026",
+"kind": "highest",
+"city": "nyc",
+"date": "2026-10-11",
+"grid": 15.9,
+"winner": "60-61\u00b0F",
+"center": 15.833333333333334,
+"delta": -0.07
+},
+{
+"slug": "lowest-temperature-in-houston-on-october-11-2026",
+"kind": "lowest",
+"city": "houston",
+"date": "2026-10-11",
+"grid": 19.7,
+"winner": "68-69\u00b0F",
+"center": 20.27777777777778,
+"delta": 0.58
+},
+{
+"slug": "lowest-temperature-in-denver-on-october-11-2026",
+"kind": "lowest",
+"city": "denver",
+"date": "2026-10-11",
+"grid": 15.7,
+"winner": "60-61\u00b0F",
+"center": 15.833333333333334,
+"delta": 0.13
+},
+{
+"slug": "lowest-temperature-in-austin-on-october-11-2026",
+"kind": "lowest",
+"city": "austin",
+"date": "2026-10-11",
+"grid": 20.3,
+"winner": "66-67\u00b0F",
+"center": 19.166666666666664,
+"delta": -1.13
+},
+{
+"slug": "lowest-temperature-in-chicago-on-october-11-2026",
+"kind": "lowest",
+"city": "chicago",
+"date": "2026-10-11",
+"grid": 12.9,
+"winner": "56-57\u00b0F",
+"center": 13.61111111111111,
+"delta": 0.71
+},
+{
+"slug": "lowest-temperature-in-miami-on-october-11-2026",
+"kind": "lowest",
+"city": "miami",
+"date": "2026-10-11",
+"grid": 26.2,
+"winner": "76-77\u00b0F",
+"center": 24.72222222222222,
+"delta": -1.48
+},
+{
+"slug": "lowest-temperature-in-atlanta-on-october-11-2026",
+"kind": "lowest",
+"city": "atlanta",
+"date": "2026-10-11",
+"grid": 15.7,
+"winner": "60-61\u00b0F",
+"center": 15.833333333333334,
+"delta": 0.13
+},
+{
+"slug": "lowest-temperature-in-dallas-on-october-11-2026",
+"kind": "lowest",
+"city": "dallas",
+"date": "2026-10-11",
+"grid": 20.7,
+"winner": "70-71\u00b0F",
+"center": 21.388888888888886,
+"delta": 0.69
+},
+{
+"slug": "lowest-temperature-in-nyc-on-october-11-2026",
+"kind": "lowest",
+"city": "nyc",
+"date": "2026-10-11",
+"grid": 12.5,
+"winner": "54-55\u00b0F",
+"center": 12.5,
+"delta": 0.0
+},
+{
+"slug": "highest-temperature-in-houston-on-october-11-2026",
+"kind": "highest",
+"city": "houston",
+"date": "2026-10-11",
+"grid": 32.6,
+"winner": "88-89\u00b0F",
+"center": 31.388888888888886,
+"delta": -1.21
+},
+{
+"slug": "highest-temperature-in-atlanta-on-october-11-2026",
+"kind": "highest",
+"city": "atlanta",
+"date": "2026-10-11",
+"grid": 20.4,
+"winner": "68-69\u00b0F",
+"center": 20.27777777777778,
+"delta": -0.12
+},
+{
+"slug": "highest-temperature-in-dallas-on-october-11-2026",
+"kind": "highest",
+"city": "dallas",
+"date": "2026-10-11",
+"grid": 32.9,
+"winner": "90-91\u00b0F",
+"center": 32.5,
+"delta": -0.4
 },
 {
 "slug": "lowest-temperature-in-karachi-on-october-11-2026",
 "kind": "lowest",
 "city": "karachi",
 "date": "2026-10-11",
-"grid": 26.2,
+"grid": 25.7,
 "winner": "27\u00b0C",
 "center": 27.0,
-"delta": 0.8
+"delta": 1.3
 },
 {
 "slug": "lowest-temperature-in-cape-town-on-october-11-2026",
 "kind": "lowest",
 "city": "cape-town",
 "date": "2026-10-11",
-"grid": 12.1,
+"grid": 12.7,
 "winner": "13\u00b0C",
 "center": 13.0,
-"delta": 0.9
+"delta": 0.3
 },
 {
 "slug": "lowest-temperature-in-lucknow-on-october-11-2026",
 "kind": "lowest",
 "city": "lucknow",
 "date": "2026-10-11",
-"grid": 22.7,
+"grid": 22.3,
 "winner": "23\u00b0C",
 "center": 23.0,
-"delta": 0.3
+"delta": 0.7
 },
 {
 "slug": "highest-temperature-in-manila-on-october-11-2026",
 "kind": "highest",
 "city": "manila",
 "date": "2026-10-11",
-"grid": 30.6,
+"grid": 30.0,
 "winner": "30\u00b0C",
 "center": 30.0,
-"delta": -0.6
+"delta": 0.0
 },
 {
 "slug": "highest-temperature-in-karachi-on-october-11-2026",
 "kind": "highest",
 "city": "karachi",
 "date": "2026-10-11",
-"grid": 31.4,
+"grid": 33.2,
 "winner": "33\u00b0C",
 "center": 33.0,
-"delta": 1.6
+"delta": -0.2
 },
 {
 "slug": "highest-temperature-in-qingdao-on-october-11-2026",
 "kind": "highest",
 "city": "qingdao",
 "date": "2026-10-11",
-"grid": 24.3,
+"grid": 27.1,
 "winner": "26\u00b0C",
 "center": 26.0,
-"delta": 1.7
+"delta": -1.1
 },
 {
 "slug": "highest-temperature-in-guangzhou-on-october-11-2026",
 "kind": "highest",
 "city": "guangzhou",
 "date": "2026-10-11",
-"grid": 32.5,
+"grid": 33.4,
 "winner": "34\u00b0C",
 "center": 34.0,
-"delta": 1.5
+"delta": 0.6
 },
 {
 "slug": "highest-temperature-in-cape-town-on-october-11-2026",
 "kind": "highest",
 "city": "cape-town",
 "date": "2026-10-11",
-"grid": 23.6,
+"grid": 29.2,
 "winner": "25\u00b0C",
 "center": 25.0,
-"delta": 1.4
+"delta": -4.2
 },
 {
 "slug": "highest-temperature-in-jeddah-on-october-11-2026",
 "kind": "highest",
 "city": "jeddah",
 "date": "2026-10-11",
-"grid": 34.6,
+"grid": 36.6,
 "winner": "37\u00b0C",
 "center": 37.0,
-"delta": 2.4
+"delta": 0.4
 },
 {
 "slug": "highest-temperature-in-kuala-lumpur-on-october-11-2026",
 "kind": "highest",
 "city": "kuala-lumpur",
 "date": "2026-10-11",
-"grid": 33.3,
+"grid": 31.7,
 "winner": "33\u00b0C",
 "center": 33.0,
-"delta": -0.3
+"delta": 1.3
 },
 {
 "slug": "highest-temperature-in-helsinki-on-october-11-2026",
 "kind": "highest",
 "city": "helsinki",
 "date": "2026-10-11",
-"grid": 8.5,
+"grid": 7.1,
 "winner": "7\u00b0C",
 "center": 7.0,
-"delta": -1.5
+"delta": -0.1
 },
 {
 "slug": "highest-temperature-in-amsterdam-on-october-11-2026",
 "kind": "highest",
 "city": "amsterdam",
 "date": "2026-10-11",
-"grid": 14.4,
+"grid": 14.5,
 "winner": "14\u00b0C",
 "center": 14.0,
-"delta": -0.4
+"delta": -0.5
 },
 {
 "slug": "highest-temperature-in-busan-on-october-11-2026",
 "kind": "highest",
 "city": "busan",
 "date": "2026-10-11",
-"grid": 25.1,
+"grid": 26.2,
 "winner": "28\u00b0C",
 "center": 28.0,
-"delta": 2.9
+"delta": 1.8
 },
 {
 "slug": "highest-temperature-in-istanbul-on-october-11-2026",
 "kind": "highest",
 "city": "istanbul",
 "date": "2026-10-11",
-"grid": 25.1,
+"grid": 26.4,
 "winner": "27\u00b0C",
 "center": 27.0,
-"delta": 1.9
+"delta": 0.6
 },
 {
 "slug": "highest-temperature-in-moscow-on-october-11-2026",
 "kind": "highest",
 "city": "moscow",
 "date": "2026-10-11",
-"grid": 14.7,
+"grid": 14.4,
 "winner": "15\u00b0C",
 "center": 15.0,
-"delta": 0.3
+"delta": 0.6
 },
 {
 "slug": "highest-temperature-in-shenzhen-on-october-11-2026",
 "kind": "highest",
 "city": "shenzhen",
 "date": "2026-10-11",
-"grid": 31.6,
+"grid": 33.8,
 "winner": "31\u00b0C",
 "center": 31.0,
-"delta": -0.6
+"delta": -2.8
 },
 {
 "slug": "highest-temperature-in-chengdu-on-october-11-2026",
 "kind": "highest",
 "city": "chengdu",
 "date": "2026-10-11",
-"grid": 22.7,
+"grid": 23.2,
 "winner": "23\u00b0C",
 "center": 23.0,
-"delta": 0.3
+"delta": -0.2
 },
 {
 "slug": "highest-temperature-in-wuhan-on-october-11-2026",
 "kind": "highest",
 "city": "wuhan",
 "date": "2026-10-11",
-"grid": 29.8,
+"grid": 28.8,
 "winner": "30\u00b0C",
 "center": 30.0,
-"delta": 0.2
+"delta": 1.2
 },
 {
 "slug": "highest-temperature-in-beijing-on-october-11-2026",
 "kind": "highest",
 "city": "beijing",
 "date": "2026-10-11",
-"grid": 26.3,
+"grid": 25.8,
 "winner": "26\u00b0C",
 "center": 26.0,
-"delta": -0.3
+"delta": 0.2
 },
 {
 "slug": "highest-temperature-in-chongqing-on-october-11-2026",
 "kind": "highest",
 "city": "chongqing",
 "date": "2026-10-11",
-"grid": 26.7,
+"grid": 25.8,
 "winner": "25\u00b0C",
 "center": 25.0,
-"delta": -1.7
+"delta": -0.8
 },
 {
 "slug": "highest-temperature-in-taipei-on-october-11-2026",
@@ -1634,80 +2074,80 @@
 "kind": "highest",
 "city": "warsaw",
 "date": "2026-10-11",
-"grid": 14.8,
+"grid": 15.4,
 "winner": "14\u00b0C",
 "center": 14.0,
-"delta": -0.8
+"delta": -1.4
 },
 {
 "slug": "highest-temperature-in-madrid-on-october-11-2026",
 "kind": "highest",
 "city": "madrid",
 "date": "2026-10-11",
-"grid": 24.8,
+"grid": 24.5,
 "winner": "25\u00b0C",
 "center": 25.0,
-"delta": 0.2
+"delta": 0.5
 },
 {
 "slug": "highest-temperature-in-milan-on-october-11-2026",
 "kind": "highest",
 "city": "milan",
 "date": "2026-10-11",
-"grid": 21.1,
+"grid": 21.0,
 "winner": "21\u00b0C",
 "center": 21.0,
-"delta": -0.1
+"delta": 0.0
 },
 {
 "slug": "highest-temperature-in-singapore-on-october-11-2026",
 "kind": "highest",
 "city": "singapore",
 "date": "2026-10-11",
-"grid": 31.7,
+"grid": 32.2,
 "winner": "33\u00b0C",
 "center": 33.0,
-"delta": 1.3
+"delta": 0.8
 },
 {
 "slug": "highest-temperature-in-shanghai-on-october-11-2026",
 "kind": "highest",
 "city": "shanghai",
 "date": "2026-10-11",
-"grid": 25.7,
+"grid": 26.5,
 "winner": "26\u00b0C",
 "center": 26.0,
-"delta": 0.3
+"delta": -0.5
 },
 {
 "slug": "highest-temperature-in-hong-kong-on-october-11-2026",
 "kind": "highest",
 "city": "hong-kong",
 "date": "2026-10-11",
-"grid": 31.2,
+"grid": 30.6,
 "winner": "31\u00b0C",
 "center": 31.0,
-"delta": -0.2
+"delta": 0.4
 },
 {
 "slug": "highest-temperature-in-tokyo-on-october-11-2026",
 "kind": "highest",
 "city": "tokyo",
 "date": "2026-10-11",
-"grid": 25.8,
+"grid": 25.6,
 "winner": "26\u00b0C",
 "center": 26.0,
-"delta": 0.2
+"delta": 0.4
 },
 {
 "slug": "highest-temperature-in-tel-aviv-on-october-11-2026",
 "kind": "highest",
 "city": "tel-aviv",
 "date": "2026-10-11",
-"grid": 29.2,
+"grid": 30.2,
 "winner": "30\u00b0C",
 "center": 30.0,
-"delta": 0.8
+"delta": -0.2
 },
 {
 "slug": "highest-temperature-in-munich-on-october-11-2026",
@@ -1724,100 +2164,100 @@
 "kind": "highest",
 "city": "lucknow",
 "date": "2026-10-11",
-"grid": 30.5,
+"grid": 30.4,
 "winner": "31\u00b0C",
 "center": 31.0,
-"delta": 0.5
+"delta": 0.6
 },
 {
 "slug": "highest-temperature-in-wellington-on-october-11-2026",
 "kind": "highest",
 "city": "wellington",
 "date": "2026-10-11",
-"grid": 17.0,
+"grid": 17.1,
 "winner": "17\u00b0C",
 "center": 17.0,
-"delta": 0.0
+"delta": -0.1
 },
 {
 "slug": "highest-temperature-in-ankara-on-october-11-2026",
 "kind": "highest",
 "city": "ankara",
 "date": "2026-10-11",
-"grid": 26.1,
+"grid": 25.5,
 "winner": "25\u00b0C",
 "center": 25.0,
-"delta": -1.1
+"delta": -0.5
 },
 {
 "slug": "highest-temperature-in-seoul-on-october-11-2026",
 "kind": "highest",
 "city": "seoul",
 "date": "2026-10-11",
-"grid": 25.6,
+"grid": 22.3,
 "winner": "26\u00b0C",
 "center": 26.0,
-"delta": 0.4
+"delta": 3.7
 },
 {
 "slug": "highest-temperature-in-paris-on-october-11-2026",
 "kind": "highest",
 "city": "paris",
 "date": "2026-10-11",
-"grid": 17.2,
+"grid": 16.8,
 "winner": "17\u00b0C",
 "center": 17.0,
-"delta": -0.2
+"delta": 0.2
 },
 {
 "slug": "highest-temperature-in-london-on-october-11-2026",
 "kind": "highest",
 "city": "london",
 "date": "2026-10-11",
-"grid": 15.7,
+"grid": 15.6,
 "winner": "17\u00b0C",
 "center": 17.0,
-"delta": 1.3
+"delta": 1.4
 },
 {
 "slug": "lowest-temperature-in-qingdao-on-october-11-2026",
 "kind": "lowest",
 "city": "qingdao",
 "date": "2026-10-11",
-"grid": 16.0,
+"grid": 12.9,
 "winner": "13\u00b0C",
 "center": 13.0,
-"delta": -3.0
+"delta": 0.1
 },
 {
 "slug": "lowest-temperature-in-guangzhou-on-october-11-2026",
 "kind": "lowest",
 "city": "guangzhou",
 "date": "2026-10-11",
-"grid": 22.4,
+"grid": 22.9,
 "winner": "23\u00b0C",
 "center": 23.0,
-"delta": 0.6
+"delta": 0.1
 },
 {
 "slug": "lowest-temperature-in-jeddah-on-october-11-2026",
 "kind": "lowest",
 "city": "jeddah",
 "date": "2026-10-11",
-"grid": 28.3,
+"grid": 26.9,
 "winner": "28\u00b0C",
 "center": 28.0,
-"delta": -0.3
+"delta": 1.1
 },
 {
 "slug": "lowest-temperature-in-helsinki-on-october-11-2026",
 "kind": "lowest",
 "city": "helsinki",
 "date": "2026-10-11",
-"grid": 4.9,
+"grid": 4.1,
 "winner": "4\u00b0C",
 "center": 4.0,
-"delta": -0.9
+"delta": -0.1
 },
 {
 "slug": "lowest-temperature-in-amsterdam-on-october-11-2026",
@@ -1834,30 +2274,30 @@
 "kind": "lowest",
 "city": "busan",
 "date": "2026-10-11",
-"grid": 20.0,
+"grid": 18.4,
 "winner": "18\u00b0C",
 "center": 18.0,
-"delta": -2.0
+"delta": -0.4
 },
 {
 "slug": "lowest-temperature-in-istanbul-on-october-11-2026",
 "kind": "lowest",
 "city": "istanbul",
 "date": "2026-10-11",
-"grid": 15.1,
+"grid": 12.2,
 "winner": "13\u00b0C",
 "center": 13.0,
-"delta": -2.1
+"delta": 0.8
 },
 {
 "slug": "lowest-temperature-in-moscow-on-october-11-2026",
 "kind": "lowest",
 "city": "moscow",
 "date": "2026-10-11",
-"grid": 6.7,
+"grid": 5.9,
 "winner": "6\u00b0C",
 "center": 6.0,
-"delta": -0.7
+"delta": 0.1
 },
 {
 "slug": "lowest-temperature-in-shenzhen-on-october-11-2026",
@@ -1874,40 +2314,40 @@
 "kind": "lowest",
 "city": "chengdu",
 "date": "2026-10-11",
-"grid": 17.1,
+"grid": 16.1,
 "winner": "17\u00b0C",
 "center": 17.0,
-"delta": -0.1
+"delta": 0.9
 },
 {
 "slug": "lowest-temperature-in-wuhan-on-october-11-2026",
 "kind": "lowest",
 "city": "wuhan",
 "date": "2026-10-11",
-"grid": 18.5,
+"grid": 16.7,
 "winner": "17\u00b0C",
 "center": 17.0,
-"delta": -1.5
+"delta": 0.3
 },
 {
 "slug": "lowest-temperature-in-beijing-on-october-11-2026",
 "kind": "lowest",
 "city": "beijing",
 "date": "2026-10-11",
-"grid": 15.2,
+"grid": 12.0,
 "winner": "11\u00b0C",
 "center": 11.0,
-"delta": -4.2
+"delta": -1.0
 },
 {
 "slug": "lowest-temperature-in-chongqing-on-october-11-2026",
 "kind": "lowest",
 "city": "chongqing",
 "date": "2026-10-11",
-"grid": 20.0,
+"grid": 19.2,
 "winner": "19\u00b0C",
 "center": 19.0,
-"delta": -1.0
+"delta": -0.2
 },
 {
 "slug": "lowest-temperature-in-taipei-on-october-11-2026",
@@ -1924,140 +2364,140 @@
 "kind": "lowest",
 "city": "warsaw",
 "date": "2026-10-11",
-"grid": 9.2,
+"grid": 8.4,
 "winner": "7\u00b0C",
 "center": 7.0,
-"delta": -2.2
+"delta": -1.4
 },
 {
 "slug": "lowest-temperature-in-madrid-on-october-11-2026",
 "kind": "lowest",
 "city": "madrid",
 "date": "2026-10-11",
-"grid": 13.9,
+"grid": 10.7,
 "winner": "11\u00b0C",
 "center": 11.0,
-"delta": -2.9
+"delta": 0.3
 },
 {
 "slug": "lowest-temperature-in-milan-on-october-11-2026",
 "kind": "lowest",
 "city": "milan",
 "date": "2026-10-11",
-"grid": 12.8,
+"grid": 9.3,
 "winner": "8\u00b0C",
 "center": 8.0,
-"delta": -4.8
+"delta": -1.3
 },
 {
 "slug": "lowest-temperature-in-shanghai-on-october-11-2026",
 "kind": "lowest",
 "city": "shanghai",
 "date": "2026-10-11",
-"grid": 18.9,
+"grid": 19.8,
 "winner": "20\u00b0C",
 "center": 20.0,
-"delta": 1.1
+"delta": 0.2
 },
 {
 "slug": "lowest-temperature-in-hong-kong-on-october-11-2026",
 "kind": "lowest",
 "city": "hong-kong",
 "date": "2026-10-11",
-"grid": 24.4,
+"grid": 23.8,
 "winner": "26\u00b0C",
 "center": 26.0,
-"delta": 1.6
+"delta": 2.2
 },
 {
 "slug": "lowest-temperature-in-tokyo-on-october-11-2026",
 "kind": "lowest",
 "city": "tokyo",
 "date": "2026-10-11",
-"grid": 15.4,
+"grid": 17.4,
 "winner": "19\u00b0C",
 "center": 19.0,
-"delta": 3.6
+"delta": 1.6
 },
 {
 "slug": "lowest-temperature-in-tel-aviv-on-october-11-2026",
 "kind": "lowest",
 "city": "tel-aviv",
 "date": "2026-10-11",
-"grid": 23.0,
+"grid": 23.4,
 "winner": "23\u00b0C",
 "center": 23.0,
-"delta": 0.0
+"delta": -0.4
 },
 {
 "slug": "lowest-temperature-in-munich-on-october-11-2026",
 "kind": "lowest",
 "city": "munich",
 "date": "2026-10-11",
-"grid": 9.5,
+"grid": 7.3,
 "winner": "7\u00b0C",
 "center": 7.0,
-"delta": -2.5
+"delta": -0.3
 },
 {
 "slug": "lowest-temperature-in-wellington-on-october-11-2026",
 "kind": "lowest",
 "city": "wellington",
 "date": "2026-10-11",
-"grid": 13.1,
+"grid": 13.3,
 "winner": "14\u00b0C",
 "center": 14.0,
-"delta": 0.9
+"delta": 0.7
 },
 {
 "slug": "lowest-temperature-in-ankara-on-october-11-2026",
 "kind": "lowest",
 "city": "ankara",
 "date": "2026-10-11",
-"grid": 7.8,
+"grid": 3.3,
 "winner": "5\u00b0C or below",
 "center": 5.0,
-"delta": -2.8
+"delta": 1.7
 },
 {
 "slug": "lowest-temperature-in-seoul-on-october-11-2026",
 "kind": "lowest",
 "city": "seoul",
 "date": "2026-10-11",
-"grid": 14.1,
+"grid": 17.4,
 "winner": "16\u00b0C",
 "center": 16.0,
-"delta": 1.9
+"delta": -1.4
 },
 {
 "slug": "lowest-temperature-in-paris-on-october-11-2026",
 "kind": "lowest",
 "city": "paris",
 "date": "2026-10-11",
-"grid": 11.7,
+"grid": 11.0,
 "winner": "11\u00b0C",
 "center": 11.0,
-"delta": -0.7
+"delta": 0.0
 },
 {
 "slug": "lowest-temperature-in-london-on-october-11-2026",
 "kind": "lowest",
 "city": "london",
 "date": "2026-10-11",
-"grid": 9.4,
+"grid": 9.6,
 "winner": "9\u00b0C",
 "center": 9.0,
-"delta": -0.4
+"delta": -0.6
 },
 {
 "slug": "highest-temperature-in-panama-city-on-october-10-2026",
 "kind": "highest",
 "city": "panama-city",
 "date": "2026-10-10",
-"grid": 31.8,
+"grid": 31.6,
 "winner": "33\u00b0C",
 "center": 33.0,
-"delta": 1.2
+"delta": 1.4
 },
 {
 "slug": "highest-temperature-in-mexico-city-on-october-10-2026",
@@ -2074,30 +2514,30 @@
 "kind": "highest",
 "city": "toronto",
 "date": "2026-10-10",
-"grid": 14.9,
+"grid": 15.8,
 "winner": "16\u00b0C",
 "center": 16.0,
-"delta": 1.1
+"delta": 0.2
 },
 {
 "slug": "highest-temperature-in-buenos-aires-on-october-10-2026",
 "kind": "highest",
 "city": "buenos-aires",
 "date": "2026-10-10",
-"grid": 16.7,
+"grid": 14.9,
 "winner": "16\u00b0C",
 "center": 16.0,
-"delta": -0.7
+"delta": 1.1
 },
 {
 "slug": "highest-temperature-in-sao-paulo-on-october-10-2026",
 "kind": "highest",
 "city": "sao-paulo",
 "date": "2026-10-10",
-"grid": 29.0,
+"grid": 29.2,
 "winner": "31\u00b0C",
 "center": 31.0,
-"delta": 2.0
+"delta": 1.8
 },
 {
 "slug": "lowest-temperature-in-mexico-city-on-october-10-2026",
@@ -2124,180 +2564,400 @@
 "kind": "lowest",
 "city": "buenos-aires",
 "date": "2026-10-10",
-"grid": 11.0,
+"grid": 10.1,
 "winner": "11\u00b0C",
 "center": 11.0,
-"delta": 0.0
+"delta": 0.9
 },
 {
 "slug": "lowest-temperature-in-sao-paulo-on-october-10-2026",
 "kind": "lowest",
 "city": "sao-paulo",
 "date": "2026-10-10",
-"grid": 18.8,
+"grid": 18.4,
 "winner": "19\u00b0C",
 "center": 19.0,
-"delta": 0.2
+"delta": 0.6
+},
+{
+"slug": "highest-temperature-in-san-francisco-on-october-10-2026",
+"kind": "highest",
+"city": "san-francisco",
+"date": "2026-10-10",
+"grid": 18.1,
+"winner": "64-65\u00b0F",
+"center": 18.055555555555557,
+"delta": -0.04
+},
+{
+"slug": "highest-temperature-in-los-angeles-on-october-10-2026",
+"kind": "highest",
+"city": "los-angeles",
+"date": "2026-10-10",
+"grid": 24.9,
+"winner": "76-77\u00b0F",
+"center": 24.72222222222222,
+"delta": -0.18
+},
+{
+"slug": "highest-temperature-in-seattle-on-october-10-2026",
+"kind": "highest",
+"city": "seattle",
+"date": "2026-10-10",
+"grid": 13.3,
+"winner": "56-57\u00b0F",
+"center": 13.61111111111111,
+"delta": 0.31
+},
+{
+"slug": "lowest-temperature-in-san-francisco-on-october-10-2026",
+"kind": "lowest",
+"city": "san-francisco",
+"date": "2026-10-10",
+"grid": 11.2,
+"winner": "56-57\u00b0F",
+"center": 13.61111111111111,
+"delta": 2.41
+},
+{
+"slug": "lowest-temperature-in-los-angeles-on-october-10-2026",
+"kind": "lowest",
+"city": "los-angeles",
+"date": "2026-10-10",
+"grid": 17.6,
+"winner": "68-69\u00b0F",
+"center": 20.27777777777778,
+"delta": 2.68
+},
+{
+"slug": "lowest-temperature-in-seattle-on-october-10-2026",
+"kind": "lowest",
+"city": "seattle",
+"date": "2026-10-10",
+"grid": 7.0,
+"winner": "48-49\u00b0F",
+"center": 9.166666666666666,
+"delta": 2.17
+},
+{
+"slug": "highest-temperature-in-denver-on-october-10-2026",
+"kind": "highest",
+"city": "denver",
+"date": "2026-10-10",
+"grid": 28.0,
+"winner": "82-83\u00b0F",
+"center": 28.055555555555557,
+"delta": 0.06
+},
+{
+"slug": "highest-temperature-in-austin-on-october-10-2026",
+"kind": "highest",
+"city": "austin",
+"date": "2026-10-10",
+"grid": 33.8,
+"winner": "92-93\u00b0F",
+"center": 33.611111111111114,
+"delta": -0.19
+},
+{
+"slug": "highest-temperature-in-atlanta-on-october-10-2026",
+"kind": "highest",
+"city": "atlanta",
+"date": "2026-10-10",
+"grid": 20.2,
+"winner": "68-69\u00b0F",
+"center": 20.27777777777778,
+"delta": 0.08
+},
+{
+"slug": "highest-temperature-in-dallas-on-october-10-2026",
+"kind": "highest",
+"city": "dallas",
+"date": "2026-10-10",
+"grid": 32.7,
+"winner": "88-89\u00b0F",
+"center": 31.388888888888886,
+"delta": -1.31
+},
+{
+"slug": "lowest-temperature-in-houston-on-october-10-2026",
+"kind": "lowest",
+"city": "houston",
+"date": "2026-10-10",
+"grid": 20.3,
+"winner": "68-69\u00b0F",
+"center": 20.27777777777778,
+"delta": -0.02
+},
+{
+"slug": "lowest-temperature-in-denver-on-october-10-2026",
+"kind": "lowest",
+"city": "denver",
+"date": "2026-10-10",
+"grid": 14.0,
+"winner": "52-53\u00b0F",
+"center": 11.38888888888889,
+"delta": -2.61
+},
+{
+"slug": "lowest-temperature-in-austin-on-october-10-2026",
+"kind": "lowest",
+"city": "austin",
+"date": "2026-10-10",
+"grid": 14.8,
+"winner": "58-59\u00b0F",
+"center": 14.722222222222221,
+"delta": -0.08
+},
+{
+"slug": "lowest-temperature-in-chicago-on-october-10-2026",
+"kind": "lowest",
+"city": "chicago",
+"date": "2026-10-10",
+"grid": 16.8,
+"winner": "62-63\u00b0F",
+"center": 16.944444444444443,
+"delta": 0.14
+},
+{
+"slug": "lowest-temperature-in-miami-on-october-10-2026",
+"kind": "lowest",
+"city": "miami",
+"date": "2026-10-10",
+"grid": 26.9,
+"winner": "82-83\u00b0F",
+"center": 28.055555555555557,
+"delta": 1.16
+},
+{
+"slug": "lowest-temperature-in-atlanta-on-october-10-2026",
+"kind": "lowest",
+"city": "atlanta",
+"date": "2026-10-10",
+"grid": 15.2,
+"winner": "58-59\u00b0F",
+"center": 14.722222222222221,
+"delta": -0.48
+},
+{
+"slug": "lowest-temperature-in-dallas-on-october-10-2026",
+"kind": "lowest",
+"city": "dallas",
+"date": "2026-10-10",
+"grid": 18.0,
+"winner": "66-67\u00b0F",
+"center": 19.166666666666664,
+"delta": 1.17
+},
+{
+"slug": "lowest-temperature-in-nyc-on-october-10-2026",
+"kind": "lowest",
+"city": "nyc",
+"date": "2026-10-10",
+"grid": 10.8,
+"winner": "58-59\u00b0F",
+"center": 14.722222222222221,
+"delta": 3.92
+},
+{
+"slug": "highest-temperature-in-houston-on-october-10-2026",
+"kind": "highest",
+"city": "houston",
+"date": "2026-10-10",
+"grid": 31.1,
+"winner": "86-87\u00b0F",
+"center": 30.27777777777778,
+"delta": -0.82
+},
+{
+"slug": "highest-temperature-in-chicago-on-october-10-2026",
+"kind": "highest",
+"city": "chicago",
+"date": "2026-10-10",
+"grid": 27.9,
+"winner": "80-81\u00b0F",
+"center": 26.944444444444443,
+"delta": -0.96
+},
+{
+"slug": "highest-temperature-in-miami-on-october-10-2026",
+"kind": "highest",
+"city": "miami",
+"date": "2026-10-10",
+"grid": 32.2,
+"winner": "90-91\u00b0F",
+"center": 32.5,
+"delta": 0.3
+},
+{
+"slug": "highest-temperature-in-nyc-on-october-10-2026",
+"kind": "highest",
+"city": "nyc",
+"date": "2026-10-10",
+"grid": 21.2,
+"winner": "68-69\u00b0F",
+"center": 20.27777777777778,
+"delta": -0.92
 },
 {
 "slug": "lowest-temperature-in-karachi-on-october-10-2026",
 "kind": "lowest",
 "city": "karachi",
 "date": "2026-10-10",
-"grid": 26.7,
+"grid": 25.9,
 "winner": "27\u00b0C",
 "center": 27.0,
-"delta": 0.3
+"delta": 1.1
 },
 {
 "slug": "lowest-temperature-in-cape-town-on-october-10-2026",
 "kind": "lowest",
 "city": "cape-town",
 "date": "2026-10-10",
-"grid": 12.4,
+"grid": 11.4,
 "winner": "12\u00b0C",
 "center": 12.0,
-"delta": -0.4
+"delta": 0.6
 },
 {
 "slug": "lowest-temperature-in-lucknow-on-october-10-2026",
 "kind": "lowest",
 "city": "lucknow",
 "date": "2026-10-10",
-"grid": 22.5,
+"grid": 22.4,
 "winner": "23\u00b0C",
 "center": 23.0,
-"delta": 0.5
+"delta": 0.6
 },
 {
 "slug": "highest-temperature-in-manila-on-october-10-2026",
 "kind": "highest",
 "city": "manila",
 "date": "2026-10-10",
-"grid": 33.8,
+"grid": 32.1,
 "winner": "31\u00b0C",
 "center": 31.0,
-"delta": -2.8
+"delta": -1.1
 },
 {
 "slug": "highest-temperature-in-karachi-on-october-10-2026",
 "kind": "highest",
 "city": "karachi",
 "date": "2026-10-10",
-"grid": 31.5,
+"grid": 33.0,
 "winner": "33\u00b0C",
 "center": 33.0,
-"delta": 1.5
+"delta": 0.0
 },
 {
 "slug": "highest-temperature-in-qingdao-on-october-10-2026",
 "kind": "highest",
 "city": "qingdao",
 "date": "2026-10-10",
-"grid": 24.0,
+"grid": 26.5,
 "winner": "26\u00b0C",
 "center": 26.0,
-"delta": 2.0
+"delta": -0.5
 },
 {
 "slug": "highest-temperature-in-guangzhou-on-october-10-2026",
 "kind": "highest",
 "city": "guangzhou",
 "date": "2026-10-10",
-"grid": 31.3,
+"grid": 32.1,
 "winner": "32\u00b0C",
 "center": 32.0,
-"delta": 0.7
+"delta": -0.1
 },
 {
 "slug": "highest-temperature-in-cape-town-on-october-10-2026",
 "kind": "highest",
 "city": "cape-town",
 "date": "2026-10-10",
-"grid": 26.3,
+"grid": 27.9,
 "winner": "25\u00b0C",
 "center": 25.0,
-"delta": -1.3
+"delta": -2.9
 },
 {
 "slug": "highest-temperature-in-jeddah-on-october-10-2026",
 "kind": "highest",
 "city": "jeddah",
 "date": "2026-10-10",
-"grid": 34.1,
+"grid": 35.3,
 "winner": "35\u00b0C",
 "center": 35.0,
-"delta": 0.9
+"delta": -0.3
 },
 {
 "slug": "highest-temperature-in-kuala-lumpur-on-october-10-2026",
 "kind": "highest",
 "city": "kuala-lumpur",
 "date": "2026-10-10",
-"grid": 32.8,
+"grid": 30.7,
 "winner": "33\u00b0C",
 "center": 33.0,
-"delta": 0.2
+"delta": 2.3
 },
 {
 "slug": "highest-temperature-in-helsinki-on-october-10-2026",
 "kind": "highest",
 "city": "helsinki",
 "date": "2026-10-10",
-"grid": 9.9,
+"grid": 9.0,
 "winner": "9\u00b0C",
 "center": 9.0,
-"delta": -0.9
+"delta": 0.0
 },
 {
 "slug": "highest-temperature-in-amsterdam-on-october-10-2026",
 "kind": "highest",
 "city": "amsterdam",
 "date": "2026-10-10",
-"grid": 15.1,
+"grid": 14.8,
 "winner": "14\u00b0C",
 "center": 14.0,
-"delta": -1.1
+"delta": -0.8
 },
 {
 "slug": "highest-temperature-in-busan-on-october-10-2026",
 "kind": "highest",
 "city": "busan",
 "date": "2026-10-10",
-"grid": 25.5,
+"grid": 26.8,
 "winner": "28\u00b0C",
 "center": 28.0,
-"delta": 2.5
+"delta": 1.2
 },
 {
 "slug": "highest-temperature-in-istanbul-on-october-10-2026",
 "kind": "highest",
 "city": "istanbul",
 "date": "2026-10-10",
-"grid": 25.5,
+"grid": 26.1,
 "winner": "27\u00b0C",
 "center": 27.0,
-"delta": 1.5
+"delta": 0.9
 },
 {
 "slug": "highest-temperature-in-moscow-on-october-10-2026",
 "kind": "highest",
 "city": "moscow",
 "date": "2026-10-10",
-"grid": 11.3,
+"grid": 11.0,
 "winner": "10\u00b0C",
 "center": 10.0,
-"delta": -1.3
+"delta": -1.0
 },
 {
 "slug": "highest-temperature-in-shenzhen-on-october-10-2026",
 "kind": "highest",
 "city": "shenzhen",
 "date": "2026-10-10",
-"grid": 31.3,
+"grid": 32.9,
 "winner": "32\u00b0C",
 "center": 32.0,
-"delta": 0.7
+"delta": -0.9
 },
 {
 "slug": "highest-temperature-in-chengdu-on-october-10-2026",
@@ -2314,20 +2974,20 @@
 "kind": "highest",
 "city": "wuhan",
 "date": "2026-10-10",
-"grid": 28.7,
+"grid": 28.4,
 "winner": "29\u00b0C",
 "center": 29.0,
-"delta": 0.3
+"delta": 0.6
 },
 {
 "slug": "highest-temperature-in-beijing-on-october-10-2026",
 "kind": "highest",
 "city": "beijing",
 "date": "2026-10-10",
-"grid": 27.0,
+"grid": 25.9,
 "winner": "27\u00b0C",
 "center": 27.0,
-"delta": 0.0
+"delta": 1.1
 },
 {
 "slug": "highest-temperature-in-chongqing-on-october-10-2026",
@@ -2354,40 +3014,40 @@
 "kind": "highest",
 "city": "warsaw",
 "date": "2026-10-10",
-"grid": 13.0,
+"grid": 12.9,
 "winner": "13\u00b0C",
 "center": 13.0,
-"delta": 0.0
+"delta": 0.1
 },
 {
 "slug": "highest-temperature-in-madrid-on-october-10-2026",
 "kind": "highest",
 "city": "madrid",
 "date": "2026-10-10",
-"grid": 24.5,
+"grid": 24.6,
 "winner": "25\u00b0C",
 "center": 25.0,
-"delta": 0.5
+"delta": 0.4
 },
 {
 "slug": "highest-temperature-in-milan-on-october-10-2026",
 "kind": "highest",
 "city": "milan",
 "date": "2026-10-10",
-"grid": 20.0,
+"grid": 20.2,
 "winner": "21\u00b0C",
 "center": 21.0,
-"delta": 1.0
+"delta": 0.8
 },
 {
 "slug": "highest-temperature-in-singapore-on-october-10-2026",
 "kind": "highest",
 "city": "singapore",
 "date": "2026-10-10",
-"grid": 33.2,
+"grid": 32.5,
 "winner": "33\u00b0C",
 "center": 33.0,
-"delta": -0.2
+"delta": 0.5
 },
 {
 "slug": "highest-temperature-in-shanghai-on-october-10-2026",
@@ -2404,40 +3064,40 @@
 "kind": "highest",
 "city": "hong-kong",
 "date": "2026-10-10",
-"grid": 30.7,
+"grid": 30.1,
 "winner": "31\u00b0C",
 "center": 31.0,
-"delta": 0.3
+"delta": 0.9
 },
 {
 "slug": "highest-temperature-in-tokyo-on-october-10-2026",
 "kind": "highest",
 "city": "tokyo",
 "date": "2026-10-10",
-"grid": 24.6,
+"grid": 24.4,
 "winner": "24\u00b0C",
 "center": 24.0,
-"delta": -0.6
+"delta": -0.4
 },
 {
 "slug": "highest-temperature-in-tel-aviv-on-october-10-2026",
 "kind": "highest",
 "city": "tel-aviv",
 "date": "2026-10-10",
-"grid": 28.8,
+"grid": 29.9,
 "winner": "29\u00b0C",
 "center": 29.0,
-"delta": 0.2
+"delta": -0.9
 },
 {
 "slug": "highest-temperature-in-munich-on-october-10-2026",
 "kind": "highest",
 "city": "munich",
 "date": "2026-10-10",
-"grid": 13.0,
+"grid": 13.1,
 "winner": "13\u00b0C",
 "center": 13.0,
-"delta": 0.0
+"delta": -0.1
 },
 {
 "slug": "highest-temperature-in-lucknow-on-october-10-2026",
@@ -2454,180 +3114,180 @@
 "kind": "highest",
 "city": "wellington",
 "date": "2026-10-10",
-"grid": 19.1,
+"grid": 19.3,
 "winner": "20\u00b0C",
 "center": 20.0,
-"delta": 0.9
+"delta": 0.7
 },
 {
 "slug": "highest-temperature-in-ankara-on-october-10-2026",
 "kind": "highest",
 "city": "ankara",
 "date": "2026-10-10",
-"grid": 24.4,
+"grid": 24.1,
 "winner": "24\u00b0C",
 "center": 24.0,
-"delta": -0.4
+"delta": -0.1
 },
 {
 "slug": "highest-temperature-in-seoul-on-october-10-2026",
 "kind": "highest",
 "city": "seoul",
 "date": "2026-10-10",
-"grid": 24.6,
+"grid": 21.2,
 "winner": "24\u00b0C",
 "center": 24.0,
-"delta": -0.6
+"delta": 2.8
 },
 {
 "slug": "highest-temperature-in-paris-on-october-10-2026",
 "kind": "highest",
 "city": "paris",
 "date": "2026-10-10",
-"grid": 17.6,
+"grid": 17.3,
 "winner": "18\u00b0C",
 "center": 18.0,
-"delta": 0.4
+"delta": 0.7
 },
 {
 "slug": "highest-temperature-in-london-on-october-10-2026",
 "kind": "highest",
 "city": "london",
 "date": "2026-10-10",
-"grid": 15.5,
+"grid": 15.6,
 "winner": "16\u00b0C",
 "center": 16.0,
-"delta": 0.5
+"delta": 0.4
 },
 {
 "slug": "lowest-temperature-in-qingdao-on-october-10-2026",
 "kind": "lowest",
 "city": "qingdao",
 "date": "2026-10-10",
-"grid": 16.5,
+"grid": 13.0,
 "winner": "12\u00b0C or below",
 "center": 12.0,
-"delta": -4.5
+"delta": -1.0
 },
 {
 "slug": "lowest-temperature-in-guangzhou-on-october-10-2026",
 "kind": "lowest",
 "city": "guangzhou",
 "date": "2026-10-10",
-"grid": 22.2,
+"grid": 22.8,
 "winner": "23\u00b0C",
 "center": 23.0,
-"delta": 0.8
+"delta": 0.2
 },
 {
 "slug": "lowest-temperature-in-jeddah-on-october-10-2026",
 "kind": "lowest",
 "city": "jeddah",
 "date": "2026-10-10",
-"grid": 28.1,
+"grid": 26.8,
 "winner": "29\u00b0C",
 "center": 29.0,
-"delta": 0.9
+"delta": 2.2
 },
 {
 "slug": "lowest-temperature-in-helsinki-on-october-10-2026",
 "kind": "lowest",
 "city": "helsinki",
 "date": "2026-10-10",
-"grid": 5.2,
+"grid": 4.3,
 "winner": "4\u00b0C",
 "center": 4.0,
-"delta": -1.2
+"delta": -0.3
 },
 {
 "slug": "lowest-temperature-in-amsterdam-on-october-10-2026",
 "kind": "lowest",
 "city": "amsterdam",
 "date": "2026-10-10",
-"grid": 11.1,
+"grid": 11.4,
 "winner": "11\u00b0C",
 "center": 11.0,
-"delta": -0.1
+"delta": -0.4
 },
 {
 "slug": "lowest-temperature-in-busan-on-october-10-2026",
 "kind": "lowest",
 "city": "busan",
 "date": "2026-10-10",
-"grid": 19.9,
+"grid": 18.8,
 "winner": "18\u00b0C",
 "center": 18.0,
-"delta": -1.9
+"delta": -0.8
 },
 {
 "slug": "lowest-temperature-in-istanbul-on-october-10-2026",
 "kind": "lowest",
 "city": "istanbul",
 "date": "2026-10-10",
-"grid": 16.6,
+"grid": 14.6,
 "winner": "16\u00b0C",
 "center": 16.0,
-"delta": -0.6
+"delta": 1.4
 },
 {
 "slug": "lowest-temperature-in-moscow-on-october-10-2026",
 "kind": "lowest",
 "city": "moscow",
 "date": "2026-10-10",
-"grid": 6.8,
+"grid": 6.0,
 "winner": "6\u00b0C",
 "center": 6.0,
-"delta": -0.8
+"delta": 0.0
 },
 {
 "slug": "lowest-temperature-in-shenzhen-on-october-10-2026",
 "kind": "lowest",
 "city": "shenzhen",
 "date": "2026-10-10",
-"grid": 22.0,
+"grid": 22.7,
 "winner": "25\u00b0C",
 "center": 25.0,
-"delta": 3.0
+"delta": 2.3
 },
 {
 "slug": "lowest-temperature-in-chengdu-on-october-10-2026",
 "kind": "lowest",
 "city": "chengdu",
 "date": "2026-10-10",
-"grid": 17.5,
+"grid": 17.1,
 "winner": "18\u00b0C",
 "center": 18.0,
-"delta": 0.5
+"delta": 0.9
 },
 {
 "slug": "lowest-temperature-in-wuhan-on-october-10-2026",
 "kind": "lowest",
 "city": "wuhan",
 "date": "2026-10-10",
-"grid": 17.9,
+"grid": 16.8,
 "winner": "17\u00b0C",
 "center": 17.0,
-"delta": -0.9
+"delta": 0.2
 },
 {
 "slug": "lowest-temperature-in-beijing-on-october-10-2026",
 "kind": "lowest",
 "city": "beijing",
 "date": "2026-10-10",
-"grid": 15.3,
+"grid": 13.2,
 "winner": "12\u00b0C",
 "center": 12.0,
-"delta": -3.3
+"delta": -1.2
 },
 {
 "slug": "lowest-temperature-in-chongqing-on-october-10-2026",
 "kind": "lowest",
 "city": "chongqing",
 "date": "2026-10-10",
-"grid": 20.3,
+"grid": 19.1,
 "winner": "20\u00b0C",
 "center": 20.0,
-"delta": -0.3
+"delta": 0.9
 },
 {
 "slug": "lowest-temperature-in-taipei-on-october-10-2026",
@@ -2644,140 +3304,140 @@
 "kind": "lowest",
 "city": "warsaw",
 "date": "2026-10-10",
-"grid": 11.2,
+"grid": 11.0,
 "winner": "10\u00b0C",
 "center": 10.0,
-"delta": -1.2
+"delta": -1.0
 },
 {
 "slug": "lowest-temperature-in-madrid-on-october-10-2026",
 "kind": "lowest",
 "city": "madrid",
 "date": "2026-10-10",
-"grid": 8.9,
+"grid": 8.3,
 "winner": "8\u00b0C",
 "center": 8.0,
-"delta": -0.9
+"delta": -0.3
 },
 {
 "slug": "lowest-temperature-in-milan-on-october-10-2026",
 "kind": "lowest",
 "city": "milan",
 "date": "2026-10-10",
-"grid": 14.1,
+"grid": 11.8,
 "winner": "12\u00b0C",
 "center": 12.0,
-"delta": -2.1
+"delta": 0.2
 },
 {
 "slug": "lowest-temperature-in-shanghai-on-october-10-2026",
 "kind": "lowest",
 "city": "shanghai",
 "date": "2026-10-10",
-"grid": 18.0,
+"grid": 20.3,
 "winner": "19\u00b0C",
 "center": 19.0,
-"delta": 1.0
+"delta": -1.3
 },
 {
 "slug": "lowest-temperature-in-hong-kong-on-october-10-2026",
 "kind": "lowest",
 "city": "hong-kong",
 "date": "2026-10-10",
-"grid": 24.3,
+"grid": 23.7,
 "winner": "25\u00b0C",
 "center": 25.0,
-"delta": 0.7
+"delta": 1.3
 },
 {
 "slug": "lowest-temperature-in-tokyo-on-october-10-2026",
 "kind": "lowest",
 "city": "tokyo",
 "date": "2026-10-10",
-"grid": 15.0,
+"grid": 16.7,
 "winner": "19\u00b0C",
 "center": 19.0,
-"delta": 4.0
+"delta": 2.3
 },
 {
 "slug": "lowest-temperature-in-tel-aviv-on-october-10-2026",
 "kind": "lowest",
 "city": "tel-aviv",
 "date": "2026-10-10",
-"grid": 20.8,
+"grid": 21.5,
 "winner": "21\u00b0C",
 "center": 21.0,
-"delta": 0.2
+"delta": -0.5
 },
 {
 "slug": "lowest-temperature-in-munich-on-october-10-2026",
 "kind": "lowest",
 "city": "munich",
 "date": "2026-10-10",
-"grid": 10.5,
+"grid": 8.3,
 "winner": "8\u00b0C",
 "center": 8.0,
-"delta": -2.5
+"delta": -0.3
 },
 {
 "slug": "lowest-temperature-in-wellington-on-october-10-2026",
 "kind": "lowest",
 "city": "wellington",
 "date": "2026-10-10",
-"grid": 11.9,
+"grid": 12.1,
 "winner": "10\u00b0C",
 "center": 10.0,
-"delta": -1.9
+"delta": -2.1
 },
 {
 "slug": "lowest-temperature-in-ankara-on-october-10-2026",
 "kind": "lowest",
 "city": "ankara",
 "date": "2026-10-10",
-"grid": 7.9,
+"grid": 3.3,
 "winner": "4\u00b0C or below",
 "center": 4.0,
-"delta": -3.9
+"delta": 0.7
 },
 {
 "slug": "lowest-temperature-in-seoul-on-october-10-2026",
 "kind": "lowest",
 "city": "seoul",
 "date": "2026-10-10",
-"grid": 13.1,
+"grid": 16.2,
 "winner": "14\u00b0C",
 "center": 14.0,
-"delta": 0.9
+"delta": -2.2
 },
 {
 "slug": "lowest-temperature-in-paris-on-october-10-2026",
 "kind": "lowest",
 "city": "paris",
 "date": "2026-10-10",
-"grid": 11.7,
+"grid": 11.6,
 "winner": "11\u00b0C",
 "center": 11.0,
-"delta": -0.7
+"delta": -0.6
 },
 {
 "slug": "lowest-temperature-in-london-on-october-10-2026",
 "kind": "lowest",
 "city": "london",
 "date": "2026-10-10",
-"grid": 9.7,
+"grid": 10.0,
 "winner": "10\u00b0C",
 "center": 10.0,
-"delta": 0.3
+"delta": 0.0
 },
 {
 "slug": "highest-temperature-in-panama-city-on-october-9-2026",
 "kind": "highest",
 "city": "panama-city",
 "date": "2026-10-09",
-"grid": 31.5,
+"grid": 31.2,
 "winner": "32\u00b0C",
 "center": 32.0,
-"delta": 0.5
+"delta": 0.8
 },
 {
 "slug": "highest-temperature-in-mexico-city-on-october-9-2026",
@@ -2794,30 +3454,30 @@
 "kind": "highest",
 "city": "toronto",
 "date": "2026-10-09",
-"grid": 20.0,
+"grid": 19.9,
 "winner": "20\u00b0C",
 "center": 20.0,
-"delta": 0.0
+"delta": 0.1
 },
 {
 "slug": "highest-temperature-in-buenos-aires-on-october-9-2026",
 "kind": "highest",
 "city": "buenos-aires",
 "date": "2026-10-09",
-"grid": 16.4,
+"grid": 16.2,
 "winner": "16\u00b0C",
 "center": 16.0,
-"delta": -0.4
+"delta": -0.2
 },
 {
 "slug": "highest-temperature-in-sao-paulo-on-october-9-2026",
 "kind": "highest",
 "city": "sao-paulo",
 "date": "2026-10-09",
-"grid": 31.8,
+"grid": 32.4,
 "winner": "34\u00b0C",
 "center": 34.0,
-"delta": 2.2
+"delta": 1.6
 },
 {
 "slug": "lowest-temperature-in-mexico-city-on-october-9-2026",
@@ -2834,30 +3494,250 @@
 "kind": "lowest",
 "city": "toronto",
 "date": "2026-10-09",
-"grid": 7.7,
+"grid": 6.6,
 "winner": "7\u00b0C",
 "center": 7.0,
-"delta": -0.7
+"delta": 0.4
 },
 {
 "slug": "lowest-temperature-in-buenos-aires-on-october-9-2026",
 "kind": "lowest",
 "city": "buenos-aires",
 "date": "2026-10-09",
-"grid": 11.5,
+"grid": 11.1,
 "winner": "10\u00b0C",
 "center": 10.0,
-"delta": -1.5
+"delta": -1.1
 },
 {
 "slug": "lowest-temperature-in-sao-paulo-on-october-9-2026",
 "kind": "lowest",
 "city": "sao-paulo",
 "date": "2026-10-09",
-"grid": 18.9,
+"grid": 18.8,
 "winner": "19\u00b0C",
 "center": 19.0,
-"delta": 0.1
+"delta": 0.2
+},
+{
+"slug": "highest-temperature-in-san-francisco-on-october-9-2026",
+"kind": "highest",
+"city": "san-francisco",
+"date": "2026-10-09",
+"grid": 21.8,
+"winner": "70-71\u00b0F",
+"center": 21.388888888888886,
+"delta": -0.41
+},
+{
+"slug": "highest-temperature-in-los-angeles-on-october-9-2026",
+"kind": "highest",
+"city": "los-angeles",
+"date": "2026-10-09",
+"grid": 24.6,
+"winner": "76-77\u00b0F",
+"center": 24.72222222222222,
+"delta": 0.12
+},
+{
+"slug": "highest-temperature-in-seattle-on-october-9-2026",
+"kind": "highest",
+"city": "seattle",
+"date": "2026-10-09",
+"grid": 14.3,
+"winner": "58-59\u00b0F",
+"center": 14.722222222222221,
+"delta": 0.42
+},
+{
+"slug": "lowest-temperature-in-san-francisco-on-october-9-2026",
+"kind": "lowest",
+"city": "san-francisco",
+"date": "2026-10-09",
+"grid": 12.0,
+"winner": "56-57\u00b0F",
+"center": 13.61111111111111,
+"delta": 1.61
+},
+{
+"slug": "lowest-temperature-in-los-angeles-on-october-9-2026",
+"kind": "lowest",
+"city": "los-angeles",
+"date": "2026-10-09",
+"grid": 18.3,
+"winner": "68-69\u00b0F",
+"center": 20.27777777777778,
+"delta": 1.98
+},
+{
+"slug": "lowest-temperature-in-seattle-on-october-9-2026",
+"kind": "lowest",
+"city": "seattle",
+"date": "2026-10-09",
+"grid": 9.1,
+"winner": "50-51\u00b0F",
+"center": 10.277777777777779,
+"delta": 1.18
+},
+{
+"slug": "highest-temperature-in-denver-on-october-9-2026",
+"kind": "highest",
+"city": "denver",
+"date": "2026-10-09",
+"grid": 29.8,
+"winner": "86-87\u00b0F",
+"center": 30.27777777777778,
+"delta": 0.48
+},
+{
+"slug": "highest-temperature-in-austin-on-october-9-2026",
+"kind": "highest",
+"city": "austin",
+"date": "2026-10-09",
+"grid": 33.4,
+"winner": "90-91\u00b0F",
+"center": 32.5,
+"delta": -0.9
+},
+{
+"slug": "highest-temperature-in-chicago-on-october-9-2026",
+"kind": "highest",
+"city": "chicago",
+"date": "2026-10-09",
+"grid": 22.3,
+"winner": "70-71\u00b0F",
+"center": 21.388888888888886,
+"delta": -0.91
+},
+{
+"slug": "highest-temperature-in-atlanta-on-october-9-2026",
+"kind": "highest",
+"city": "atlanta",
+"date": "2026-10-09",
+"grid": 23.7,
+"winner": "72-73\u00b0F",
+"center": 22.5,
+"delta": -1.2
+},
+{
+"slug": "highest-temperature-in-dallas-on-october-9-2026",
+"kind": "highest",
+"city": "dallas",
+"date": "2026-10-09",
+"grid": 33.4,
+"winner": "90-91\u00b0F",
+"center": 32.5,
+"delta": -0.9
+},
+{
+"slug": "highest-temperature-in-nyc-on-october-9-2026",
+"kind": "highest",
+"city": "nyc",
+"date": "2026-10-09",
+"grid": 23.2,
+"winner": "72-73\u00b0F",
+"center": 22.5,
+"delta": -0.7
+},
+{
+"slug": "lowest-temperature-in-houston-on-october-9-2026",
+"kind": "lowest",
+"city": "houston",
+"date": "2026-10-09",
+"grid": 20.0,
+"winner": "66-67\u00b0F",
+"center": 19.166666666666664,
+"delta": -0.83
+},
+{
+"slug": "lowest-temperature-in-denver-on-october-9-2026",
+"kind": "lowest",
+"city": "denver",
+"date": "2026-10-09",
+"grid": 11.3,
+"winner": "54-55\u00b0F",
+"center": 12.5,
+"delta": 1.2
+},
+{
+"slug": "lowest-temperature-in-austin-on-october-9-2026",
+"kind": "lowest",
+"city": "austin",
+"date": "2026-10-09",
+"grid": 18.7,
+"winner": "62-63\u00b0F",
+"center": 16.944444444444443,
+"delta": -1.76
+},
+{
+"slug": "lowest-temperature-in-chicago-on-october-9-2026",
+"kind": "lowest",
+"city": "chicago",
+"date": "2026-10-09",
+"grid": 12.3,
+"winner": "56-57\u00b0F",
+"center": 13.61111111111111,
+"delta": 1.31
+},
+{
+"slug": "lowest-temperature-in-miami-on-october-9-2026",
+"kind": "lowest",
+"city": "miami",
+"date": "2026-10-09",
+"grid": 26.5,
+"winner": "80-81\u00b0F",
+"center": 26.944444444444443,
+"delta": 0.44
+},
+{
+"slug": "lowest-temperature-in-atlanta-on-october-9-2026",
+"kind": "lowest",
+"city": "atlanta",
+"date": "2026-10-09",
+"grid": 16.0,
+"winner": "62-63\u00b0F",
+"center": 16.944444444444443,
+"delta": 0.94
+},
+{
+"slug": "lowest-temperature-in-dallas-on-october-9-2026",
+"kind": "lowest",
+"city": "dallas",
+"date": "2026-10-09",
+"grid": 18.1,
+"winner": "66-67\u00b0F",
+"center": 19.166666666666664,
+"delta": 1.07
+},
+{
+"slug": "lowest-temperature-in-nyc-on-october-9-2026",
+"kind": "lowest",
+"city": "nyc",
+"date": "2026-10-09",
+"grid": 10.2,
+"winner": "58-59\u00b0F",
+"center": 14.722222222222221,
+"delta": 4.52
+},
+{
+"slug": "highest-temperature-in-houston-on-october-9-2026",
+"kind": "highest",
+"city": "houston",
+"date": "2026-10-09",
+"grid": 33.2,
+"winner": "90-91\u00b0F",
+"center": 32.5,
+"delta": -0.7
+},
+{
+"slug": "highest-temperature-in-miami-on-october-9-2026",
+"kind": "highest",
+"city": "miami",
+"date": "2026-10-09",
+"grid": 31.7,
+"winner": "88-89\u00b0F",
+"center": 31.388888888888886,
+"delta": -0.31
 },
 {
 "slug": "highest-temperature-in-manila-on-october-9-2026",
@@ -2874,105 +3754,75 @@
 "kind": "highest",
 "city": "karachi",
 "date": "2026-10-09",
-"grid": 30.7,
+"grid": 32.0,
 "winner": "31\u00b0C",
 "center": 31.0,
-"delta": 0.3
+"delta": -1.0
 },
 {
 "slug": "highest-temperature-in-qingdao-on-october-9-2026",
 "kind": "highest",
 "city": "qingdao",
 "date": "2026-10-09",
-"grid": 24.3,
+"grid": 25.9,
 "winner": "25\u00b0C",
 "center": 25.0,
-"delta": 0.7
+"delta": -0.9
 },
 {
 "slug": "highest-temperature-in-guangzhou-on-october-9-2026",
 "kind": "highest",
 "city": "guangzhou",
 "date": "2026-10-09",
-"grid": 29.7,
+"grid": 30.8,
 "winner": "32\u00b0C",
 "center": 32.0,
-"delta": 2.3
+"delta": 1.2
 },
 {
 "slug": "highest-temperature-in-cape-town-on-october-9-2026",
 "kind": "highest",
 "city": "cape-town",
 "date": "2026-10-09",
-"grid": 19.4,
+"grid": 21.8,
 "winner": "21\u00b0C",
 "center": 21.0,
-"delta": 1.6
+"delta": -0.8
 },
 {
 "slug": "highest-temperature-in-jeddah-on-october-9-2026",
 "kind": "highest",
 "city": "jeddah",
 "date": "2026-10-09",
-"grid": 34.0,
+"grid": 35.9,
 "winner": "35\u00b0C",
 "center": 35.0,
-"delta": 1.0
+"delta": -0.9
 },
 {
 "slug": "highest-temperature-in-kuala-lumpur-on-october-9-2026",
 "kind": "highest",
 "city": "kuala-lumpur",
 "date": "2026-10-09",
-"grid": 34.2,
+"grid": 32.3,
 "winner": "33\u00b0C",
 "center": 33.0,
-"delta": -1.2
+"delta": 0.7
 },
 {
 "slug": "highest-temperature-in-helsinki-on-october-9-2026",
 "kind": "highest",
 "city": "helsinki",
 "date": "2026-10-09",
-"grid": 13.2,
+"grid": 12.7,
 "winner": "13\u00b0C",
 "center": 13.0,
-"delta": -0.2
+"delta": 0.3
 },
 {
 "slug": "highest-temperature-in-amsterdam-on-october-9-2026",
 "kind": "highest",
 "city": "amsterdam",
-"date": "2026-10-09",
-"grid": 17.7,
-"winner": "18\u00b0C",
-"center": 18.0,
-"delta": 0.3
-},
-{
-"slug": "highest-temperature-in-busan-on-october-9-2026",
-"kind": "highest",
-"city": "busan",
-"date": "2026-10-09",
-"grid": 23.5,
-"winner": "26\u00b0C",
-"center": 26.0,
-"delta": 2.5
-},
-{
-"slug": "highest-temperature-in-istanbul-on-october-9-2026",
-"kind": "highest",
-"city": "istanbul",
-"date": "2026-10-09",
-"grid": 23.4,
-"winner": "24\u00b0C",
-"center": 24.0,
-"delta": 0.6
-},
-{
-"slug": "highest-temperature-in-moscow-on-october-9-2026",
-"kind": "highest",
-"city": "moscow",
 "date": "2026-10-09",
 "grid": 17.8,
 "winner": "18\u00b0C",
@@ -2980,54 +3830,84 @@
 "delta": 0.2
 },
 {
+"slug": "highest-temperature-in-busan-on-october-9-2026",
+"kind": "highest",
+"city": "busan",
+"date": "2026-10-09",
+"grid": 25.0,
+"winner": "26\u00b0C",
+"center": 26.0,
+"delta": 1.0
+},
+{
+"slug": "highest-temperature-in-istanbul-on-october-9-2026",
+"kind": "highest",
+"city": "istanbul",
+"date": "2026-10-09",
+"grid": 23.7,
+"winner": "24\u00b0C",
+"center": 24.0,
+"delta": 0.3
+},
+{
+"slug": "highest-temperature-in-moscow-on-october-9-2026",
+"kind": "highest",
+"city": "moscow",
+"date": "2026-10-09",
+"grid": 17.7,
+"winner": "18\u00b0C",
+"center": 18.0,
+"delta": 0.3
+},
+{
 "slug": "highest-temperature-in-shenzhen-on-october-9-2026",
 "kind": "highest",
 "city": "shenzhen",
 "date": "2026-10-09",
-"grid": 30.8,
+"grid": 32.2,
 "winner": "30\u00b0C",
 "center": 30.0,
-"delta": -0.8
+"delta": -2.2
 },
 {
 "slug": "highest-temperature-in-chengdu-on-october-9-2026",
 "kind": "highest",
 "city": "chengdu",
 "date": "2026-10-09",
-"grid": 22.3,
+"grid": 21.9,
 "winner": "23\u00b0C",
 "center": 23.0,
-"delta": 0.7
+"delta": 1.1
 },
 {
 "slug": "highest-temperature-in-wuhan-on-october-9-2026",
 "kind": "highest",
 "city": "wuhan",
 "date": "2026-10-09",
-"grid": 26.8,
+"grid": 27.0,
 "winner": "28\u00b0C",
 "center": 28.0,
-"delta": 1.2
+"delta": 1.0
 },
 {
 "slug": "highest-temperature-in-beijing-on-october-9-2026",
 "kind": "highest",
 "city": "beijing",
 "date": "2026-10-09",
-"grid": 26.5,
+"grid": 25.8,
 "winner": "26\u00b0C",
 "center": 26.0,
-"delta": -0.5
+"delta": 0.2
 },
 {
 "slug": "highest-temperature-in-chongqing-on-october-9-2026",
 "kind": "highest",
 "city": "chongqing",
 "date": "2026-10-09",
-"grid": 26.7,
+"grid": 25.9,
 "winner": "26\u00b0C",
 "center": 26.0,
-"delta": -0.7
+"delta": 0.1
 },
 {
 "slug": "highest-temperature-in-taipei-on-october-9-2026",
@@ -3044,140 +3924,140 @@
 "kind": "highest",
 "city": "warsaw",
 "date": "2026-10-09",
-"grid": 18.4,
+"grid": 18.1,
 "winner": "17\u00b0C",
 "center": 17.0,
-"delta": -1.4
+"delta": -1.1
 },
 {
 "slug": "highest-temperature-in-madrid-on-october-9-2026",
 "kind": "highest",
 "city": "madrid",
 "date": "2026-10-09",
-"grid": 21.4,
+"grid": 21.3,
 "winner": "21\u00b0C",
 "center": 21.0,
-"delta": -0.4
+"delta": -0.3
 },
 {
 "slug": "highest-temperature-in-milan-on-october-9-2026",
 "kind": "highest",
 "city": "milan",
 "date": "2026-10-09",
-"grid": 22.0,
+"grid": 21.8,
 "winner": "23\u00b0C",
 "center": 23.0,
-"delta": 1.0
+"delta": 1.2
 },
 {
 "slug": "highest-temperature-in-singapore-on-october-9-2026",
 "kind": "highest",
 "city": "singapore",
 "date": "2026-10-09",
-"grid": 33.4,
+"grid": 32.3,
 "winner": "33\u00b0C",
 "center": 33.0,
-"delta": -0.4
+"delta": 0.7
 },
 {
 "slug": "highest-temperature-in-shanghai-on-october-9-2026",
 "kind": "highest",
 "city": "shanghai",
 "date": "2026-10-09",
-"grid": 25.8,
+"grid": 26.1,
 "winner": "26\u00b0C",
 "center": 26.0,
-"delta": 0.2
+"delta": -0.1
 },
 {
 "slug": "highest-temperature-in-hong-kong-on-october-9-2026",
 "kind": "highest",
 "city": "hong-kong",
 "date": "2026-10-09",
-"grid": 30.7,
+"grid": 30.1,
 "winner": "30\u00b0C",
 "center": 30.0,
-"delta": -0.7
+"delta": -0.1
 },
 {
 "slug": "highest-temperature-in-tokyo-on-october-9-2026",
 "kind": "highest",
 "city": "tokyo",
 "date": "2026-10-09",
-"grid": 24.5,
+"grid": 24.1,
 "winner": "24\u00b0C",
 "center": 24.0,
-"delta": -0.5
+"delta": -0.1
 },
 {
 "slug": "highest-temperature-in-tel-aviv-on-october-9-2026",
 "kind": "highest",
 "city": "tel-aviv",
 "date": "2026-10-09",
-"grid": 28.9,
+"grid": 29.8,
 "winner": "29\u00b0C",
 "center": 29.0,
-"delta": 0.1
+"delta": -0.8
 },
 {
 "slug": "highest-temperature-in-munich-on-october-9-2026",
 "kind": "highest",
 "city": "munich",
 "date": "2026-10-09",
-"grid": 15.4,
+"grid": 15.8,
 "winner": "16\u00b0C",
 "center": 16.0,
-"delta": 0.6
+"delta": 0.2
 },
 {
 "slug": "highest-temperature-in-lucknow-on-october-9-2026",
 "kind": "highest",
 "city": "lucknow",
 "date": "2026-10-09",
-"grid": 29.3,
+"grid": 29.0,
 "winner": "30\u00b0C",
 "center": 30.0,
-"delta": 0.7
+"delta": 1.0
 },
 {
 "slug": "highest-temperature-in-wellington-on-october-9-2026",
 "kind": "highest",
 "city": "wellington",
 "date": "2026-10-09",
-"grid": 18.3,
+"grid": 18.4,
 "winner": "19\u00b0C",
 "center": 19.0,
-"delta": 0.7
+"delta": 0.6
 },
 {
 "slug": "highest-temperature-in-ankara-on-october-9-2026",
 "kind": "highest",
 "city": "ankara",
 "date": "2026-10-09",
-"grid": 23.2,
+"grid": 22.6,
 "winner": "23\u00b0C",
 "center": 23.0,
-"delta": -0.2
+"delta": 0.4
 },
 {
 "slug": "highest-temperature-in-seoul-on-october-9-2026",
 "kind": "highest",
 "city": "seoul",
 "date": "2026-10-09",
-"grid": 23.6,
+"grid": 20.9,
 "winner": "23\u00b0C",
 "center": 23.0,
-"delta": -0.6
+"delta": 2.1
 },
 {
 "slug": "highest-temperature-in-paris-on-october-9-2026",
 "kind": "highest",
 "city": "paris",
 "date": "2026-10-09",
-"grid": 16.8,
+"grid": 16.6,
 "winner": "17\u00b0C",
 "center": 17.0,
-"delta": 0.2
+"delta": 0.4
 },
 {
 "slug": "highest-temperature-in-london-on-october-9-2026",
@@ -3194,60 +4074,60 @@
 "kind": "lowest",
 "city": "karachi",
 "date": "2026-10-09",
-"grid": 26.5,
+"grid": 25.8,
 "winner": "27\u00b0C",
 "center": 27.0,
-"delta": 0.5
+"delta": 1.2
 },
 {
 "slug": "lowest-temperature-in-qingdao-on-october-9-2026",
 "kind": "lowest",
 "city": "qingdao",
 "date": "2026-10-09",
-"grid": 19.5,
+"grid": 13.5,
 "winner": "15\u00b0C or below",
 "center": 15.0,
-"delta": -4.5
+"delta": 1.5
 },
 {
 "slug": "lowest-temperature-in-guangzhou-on-october-9-2026",
 "kind": "lowest",
 "city": "guangzhou",
 "date": "2026-10-09",
-"grid": 22.0,
+"grid": 20.9,
 "winner": "22\u00b0C",
 "center": 22.0,
-"delta": 0.0
+"delta": 1.1
 },
 {
 "slug": "lowest-temperature-in-cape-town-on-october-9-2026",
 "kind": "lowest",
 "city": "cape-town",
 "date": "2026-10-09",
-"grid": 12.2,
+"grid": 11.7,
 "winner": "13\u00b0C",
 "center": 13.0,
-"delta": 0.8
+"delta": 1.3
 },
 {
 "slug": "lowest-temperature-in-jeddah-on-october-9-2026",
 "kind": "lowest",
 "city": "jeddah",
 "date": "2026-10-09",
-"grid": 28.4,
+"grid": 26.8,
 "winner": "30\u00b0C",
 "center": 30.0,
-"delta": 1.6
+"delta": 3.2
 },
 {
 "slug": "lowest-temperature-in-helsinki-on-october-9-2026",
 "kind": "lowest",
 "city": "helsinki",
 "date": "2026-10-09",
-"grid": 9.9,
+"grid": 9.0,
 "winner": "7\u00b0C",
 "center": 7.0,
-"delta": -2.9
+"delta": -2.0
 },
 {
 "slug": "lowest-temperature-in-amsterdam-on-october-9-2026",
@@ -3264,40 +4144,40 @@
 "kind": "lowest",
 "city": "busan",
 "date": "2026-10-09",
-"grid": 16.3,
+"grid": 14.8,
 "winner": "13\u00b0C",
 "center": 13.0,
-"delta": -3.3
+"delta": -1.8
 },
 {
 "slug": "lowest-temperature-in-istanbul-on-october-9-2026",
 "kind": "lowest",
 "city": "istanbul",
 "date": "2026-10-09",
-"grid": 15.1,
+"grid": 14.6,
 "winner": "14\u00b0C",
 "center": 14.0,
-"delta": -1.1
+"delta": -0.6
 },
 {
 "slug": "lowest-temperature-in-moscow-on-october-9-2026",
 "kind": "lowest",
 "city": "moscow",
 "date": "2026-10-09",
-"grid": 7.1,
+"grid": 6.1,
 "winner": "6\u00b0C",
 "center": 6.0,
-"delta": -1.1
+"delta": -0.1
 },
 {
 "slug": "lowest-temperature-in-shenzhen-on-october-9-2026",
 "kind": "lowest",
 "city": "shenzhen",
 "date": "2026-10-09",
-"grid": 22.5,
+"grid": 22.9,
 "winner": "25\u00b0C",
 "center": 25.0,
-"delta": 2.5
+"delta": 2.1
 },
 {
 "slug": "lowest-temperature-in-chengdu-on-october-9-2026",
@@ -3314,30 +4194,30 @@
 "kind": "lowest",
 "city": "wuhan",
 "date": "2026-10-09",
-"grid": 17.1,
+"grid": 15.1,
 "winner": "14\u00b0C",
 "center": 14.0,
-"delta": -3.1
+"delta": -1.1
 },
 {
 "slug": "lowest-temperature-in-beijing-on-october-9-2026",
 "kind": "lowest",
 "city": "beijing",
 "date": "2026-10-09",
-"grid": 13.8,
+"grid": 10.9,
 "winner": "10\u00b0C",
 "center": 10.0,
-"delta": -3.8
+"delta": -0.9
 },
 {
 "slug": "lowest-temperature-in-chongqing-on-october-9-2026",
 "kind": "lowest",
 "city": "chongqing",
 "date": "2026-10-09",
-"grid": 19.7,
+"grid": 18.3,
 "winner": "20\u00b0C",
 "center": 20.0,
-"delta": 0.3
+"delta": 1.7
 },
 {
 "slug": "lowest-temperature-in-taipei-on-october-9-2026",
@@ -3354,150 +4234,150 @@
 "kind": "lowest",
 "city": "warsaw",
 "date": "2026-10-09",
-"grid": 9.9,
+"grid": 9.6,
 "winner": "9\u00b0C",
 "center": 9.0,
-"delta": -0.9
+"delta": -0.6
 },
 {
 "slug": "lowest-temperature-in-madrid-on-october-9-2026",
 "kind": "lowest",
 "city": "madrid",
 "date": "2026-10-09",
-"grid": 6.5,
+"grid": 5.5,
 "winner": "6\u00b0C",
 "center": 6.0,
-"delta": -0.5
+"delta": 0.5
 },
 {
 "slug": "lowest-temperature-in-milan-on-october-9-2026",
 "kind": "lowest",
 "city": "milan",
 "date": "2026-10-09",
-"grid": 15.8,
+"grid": 14.5,
 "winner": "13\u00b0C",
 "center": 13.0,
-"delta": -2.8
+"delta": -1.5
 },
 {
 "slug": "lowest-temperature-in-shanghai-on-october-9-2026",
 "kind": "lowest",
 "city": "shanghai",
 "date": "2026-10-09",
-"grid": 16.1,
+"grid": 18.5,
 "winner": "17\u00b0C",
 "center": 17.0,
-"delta": 0.9
+"delta": -1.5
 },
 {
 "slug": "lowest-temperature-in-hong-kong-on-october-9-2026",
 "kind": "lowest",
 "city": "hong-kong",
 "date": "2026-10-09",
-"grid": 24.7,
+"grid": 24.2,
 "winner": "25\u00b0C",
 "center": 25.0,
-"delta": 0.3
+"delta": 0.8
 },
 {
 "slug": "lowest-temperature-in-tokyo-on-october-9-2026",
 "kind": "lowest",
 "city": "tokyo",
 "date": "2026-10-09",
-"grid": 15.1,
+"grid": 16.5,
 "winner": "19\u00b0C",
 "center": 19.0,
-"delta": 3.9
+"delta": 2.5
 },
 {
 "slug": "lowest-temperature-in-tel-aviv-on-october-9-2026",
 "kind": "lowest",
 "city": "tel-aviv",
 "date": "2026-10-09",
-"grid": 19.2,
+"grid": 20.9,
 "winner": "22\u00b0C",
 "center": 22.0,
-"delta": 2.8
+"delta": 1.1
 },
 {
 "slug": "lowest-temperature-in-munich-on-october-9-2026",
 "kind": "lowest",
 "city": "munich",
 "date": "2026-10-09",
-"grid": 8.2,
+"grid": 4.8,
 "winner": "5\u00b0C",
 "center": 5.0,
-"delta": -3.2
+"delta": 0.2
 },
 {
 "slug": "lowest-temperature-in-lucknow-on-october-9-2026",
 "kind": "lowest",
 "city": "lucknow",
 "date": "2026-10-09",
-"grid": 22.4,
+"grid": 22.3,
 "winner": "23\u00b0C",
 "center": 23.0,
-"delta": 0.6
+"delta": 0.7
 },
 {
 "slug": "lowest-temperature-in-wellington-on-october-9-2026",
 "kind": "lowest",
 "city": "wellington",
 "date": "2026-10-09",
-"grid": 11.4,
+"grid": 11.5,
 "winner": "12\u00b0C",
 "center": 12.0,
-"delta": 0.6
+"delta": 0.5
 },
 {
 "slug": "lowest-temperature-in-ankara-on-october-9-2026",
 "kind": "lowest",
 "city": "ankara",
 "date": "2026-10-09",
-"grid": 9.0,
+"grid": 5.7,
 "winner": "7\u00b0C",
 "center": 7.0,
-"delta": -2.0
+"delta": 1.3
 },
 {
 "slug": "lowest-temperature-in-seoul-on-october-9-2026",
 "kind": "lowest",
 "city": "seoul",
 "date": "2026-10-09",
-"grid": 12.6,
+"grid": 17.5,
 "winner": "14\u00b0C",
 "center": 14.0,
-"delta": 1.4
+"delta": -3.5
 },
 {
 "slug": "lowest-temperature-in-paris-on-october-9-2026",
 "kind": "lowest",
 "city": "paris",
 "date": "2026-10-09",
-"grid": 9.8,
+"grid": 8.2,
 "winner": "7\u00b0C",
 "center": 7.0,
-"delta": -2.8
+"delta": -1.2
 },
 {
 "slug": "lowest-temperature-in-london-on-october-9-2026",
 "kind": "lowest",
 "city": "london",
 "date": "2026-10-09",
-"grid": 11.0,
+"grid": 11.6,
 "winner": "12\u00b0C",
 "center": 12.0,
-"delta": 1.0
+"delta": 0.4
 },
 {
 "slug": "highest-temperature-in-panama-city-on-october-8-2026",
 "kind": "highest",
 "city": "panama-city",
 "date": "2026-10-08",
-"grid": 31.7,
+"grid": 31.0,
 "winner": "32\u00b0C",
 "center": 32.0,
-"delta": 0.3
+"delta": 1.0
 },
 {
 "slug": "highest-temperature-in-mexico-city-on-october-8-2026",
@@ -3514,30 +4394,30 @@
 "kind": "highest",
 "city": "toronto",
 "date": "2026-10-08",
-"grid": 19.0,
+"grid": 18.5,
 "winner": "19\u00b0C",
 "center": 19.0,
-"delta": 0.0
+"delta": 0.5
 },
 {
 "slug": "highest-temperature-in-buenos-aires-on-october-8-2026",
 "kind": "highest",
 "city": "buenos-aires",
 "date": "2026-10-08",
-"grid": 18.7,
+"grid": 17.9,
 "winner": "17\u00b0C",
 "center": 17.0,
-"delta": -1.7
+"delta": -0.9
 },
 {
 "slug": "highest-temperature-in-sao-paulo-on-october-8-2026",
 "kind": "highest",
 "city": "sao-paulo",
 "date": "2026-10-08",
-"grid": 30.0,
+"grid": 30.1,
 "winner": "33\u00b0C",
 "center": 33.0,
-"delta": 3.0
+"delta": 2.9
 },
 {
 "slug": "lowest-temperature-in-mexico-city-on-october-8-2026",
@@ -3554,165 +4434,345 @@
 "kind": "lowest",
 "city": "toronto",
 "date": "2026-10-08",
-"grid": 9.5,
+"grid": 9.4,
 "winner": "9\u00b0C",
 "center": 9.0,
-"delta": -0.5
+"delta": -0.4
 },
 {
 "slug": "lowest-temperature-in-buenos-aires-on-october-8-2026",
 "kind": "lowest",
 "city": "buenos-aires",
 "date": "2026-10-08",
-"grid": 12.0,
+"grid": 11.5,
 "winner": "11\u00b0C or below",
 "center": 11.0,
-"delta": -1.0
+"delta": -0.5
 },
 {
 "slug": "lowest-temperature-in-sao-paulo-on-october-8-2026",
 "kind": "lowest",
 "city": "sao-paulo",
 "date": "2026-10-08",
-"grid": 15.9,
+"grid": 15.7,
 "winner": "17\u00b0C",
 "center": 17.0,
-"delta": 1.1
+"delta": 1.3
+},
+{
+"slug": "highest-temperature-in-san-francisco-on-october-8-2026",
+"kind": "highest",
+"city": "san-francisco",
+"date": "2026-10-08",
+"grid": 26.0,
+"winner": "72-73\u00b0F",
+"center": 22.5,
+"delta": -3.5
+},
+{
+"slug": "highest-temperature-in-los-angeles-on-october-8-2026",
+"kind": "highest",
+"city": "los-angeles",
+"date": "2026-10-08",
+"grid": 26.1,
+"winner": "80-81\u00b0F",
+"center": 26.944444444444443,
+"delta": 0.84
+},
+{
+"slug": "highest-temperature-in-seattle-on-october-8-2026",
+"kind": "highest",
+"city": "seattle",
+"date": "2026-10-08",
+"grid": 19.5,
+"winner": "66-67\u00b0F",
+"center": 19.166666666666664,
+"delta": -0.33
+},
+{
+"slug": "lowest-temperature-in-san-francisco-on-october-8-2026",
+"kind": "lowest",
+"city": "san-francisco",
+"date": "2026-10-08",
+"grid": 12.4,
+"winner": "54-55\u00b0F",
+"center": 12.5,
+"delta": 0.1
+},
+{
+"slug": "lowest-temperature-in-los-angeles-on-october-8-2026",
+"kind": "lowest",
+"city": "los-angeles",
+"date": "2026-10-08",
+"grid": 18.9,
+"winner": "70-71\u00b0F",
+"center": 21.388888888888886,
+"delta": 2.49
+},
+{
+"slug": "lowest-temperature-in-seattle-on-october-8-2026",
+"kind": "lowest",
+"city": "seattle",
+"date": "2026-10-08",
+"grid": 10.0,
+"winner": "52-53\u00b0F",
+"center": 11.38888888888889,
+"delta": 1.39
+},
+{
+"slug": "highest-temperature-in-houston-on-october-8-2026",
+"kind": "highest",
+"city": "houston",
+"date": "2026-10-08",
+"grid": 33.6,
+"winner": "90-91\u00b0F",
+"center": 32.5,
+"delta": -1.1
+},
+{
+"slug": "highest-temperature-in-chicago-on-october-8-2026",
+"kind": "highest",
+"city": "chicago",
+"date": "2026-10-08",
+"grid": 22.4,
+"winner": "72-73\u00b0F",
+"center": 22.5,
+"delta": 0.1
+},
+{
+"slug": "lowest-temperature-in-houston-on-october-8-2026",
+"kind": "lowest",
+"city": "houston",
+"date": "2026-10-08",
+"grid": 23.1,
+"winner": "74-75\u00b0F",
+"center": 23.611111111111114,
+"delta": 0.51
+},
+{
+"slug": "lowest-temperature-in-denver-on-october-8-2026",
+"kind": "lowest",
+"city": "denver",
+"date": "2026-10-08",
+"grid": 11.8,
+"winner": "54-55\u00b0F",
+"center": 12.5,
+"delta": 0.7
+},
+{
+"slug": "lowest-temperature-in-austin-on-october-8-2026",
+"kind": "lowest",
+"city": "austin",
+"date": "2026-10-08",
+"grid": 17.3,
+"winner": "60-61\u00b0F",
+"center": 15.833333333333334,
+"delta": -1.47
+},
+{
+"slug": "lowest-temperature-in-chicago-on-october-8-2026",
+"kind": "lowest",
+"city": "chicago",
+"date": "2026-10-08",
+"grid": 10.6,
+"winner": "52-53\u00b0F",
+"center": 11.38888888888889,
+"delta": 0.79
+},
+{
+"slug": "lowest-temperature-in-miami-on-october-8-2026",
+"kind": "lowest",
+"city": "miami",
+"date": "2026-10-08",
+"grid": 25.4,
+"winner": "76-77\u00b0F",
+"center": 24.72222222222222,
+"delta": -0.68
+},
+{
+"slug": "lowest-temperature-in-atlanta-on-october-8-2026",
+"kind": "lowest",
+"city": "atlanta",
+"date": "2026-10-08",
+"grid": 13.7,
+"winner": "58-59\u00b0F",
+"center": 14.722222222222221,
+"delta": 1.02
+},
+{
+"slug": "lowest-temperature-in-dallas-on-october-8-2026",
+"kind": "lowest",
+"city": "dallas",
+"date": "2026-10-08",
+"grid": 17.0,
+"winner": "64-65\u00b0F",
+"center": 18.055555555555557,
+"delta": 1.06
+},
+{
+"slug": "lowest-temperature-in-nyc-on-october-8-2026",
+"kind": "lowest",
+"city": "nyc",
+"date": "2026-10-08",
+"grid": 12.8,
+"winner": "58-59\u00b0F",
+"center": 14.722222222222221,
+"delta": 1.92
+},
+{
+"slug": "highest-temperature-in-denver-on-october-8-2026",
+"kind": "highest",
+"city": "denver",
+"date": "2026-10-08",
+"grid": 28.4,
+"winner": "84-85\u00b0F",
+"center": 29.166666666666664,
+"delta": 0.77
+},
+{
+"slug": "highest-temperature-in-austin-on-october-8-2026",
+"kind": "highest",
+"city": "austin",
+"date": "2026-10-08",
+"grid": 33.0,
+"winner": "90-91\u00b0F",
+"center": 32.5,
+"delta": -0.5
+},
+{
+"slug": "highest-temperature-in-miami-on-october-8-2026",
+"kind": "highest",
+"city": "miami",
+"date": "2026-10-08",
+"grid": 30.9,
+"winner": "88-89\u00b0F",
+"center": 31.388888888888886,
+"delta": 0.49
+},
+{
+"slug": "highest-temperature-in-atlanta-on-october-8-2026",
+"kind": "highest",
+"city": "atlanta",
+"date": "2026-10-08",
+"grid": 29.8,
+"winner": "84-85\u00b0F",
+"center": 29.166666666666664,
+"delta": -0.63
+},
+{
+"slug": "highest-temperature-in-dallas-on-october-8-2026",
+"kind": "highest",
+"city": "dallas",
+"date": "2026-10-08",
+"grid": 33.1,
+"winner": "90-91\u00b0F",
+"center": 32.5,
+"delta": -0.6
+},
+{
+"slug": "highest-temperature-in-nyc-on-october-8-2026",
+"kind": "highest",
+"city": "nyc",
+"date": "2026-10-08",
+"grid": 24.5,
+"winner": "76-77\u00b0F",
+"center": 24.72222222222222,
+"delta": 0.22
 },
 {
 "slug": "highest-temperature-in-manila-on-october-8-2026",
 "kind": "highest",
 "city": "manila",
 "date": "2026-10-08",
-"grid": 29.7,
+"grid": 30.6,
 "winner": "31\u00b0C",
 "center": 31.0,
-"delta": 1.3
+"delta": 0.4
 },
 {
 "slug": "highest-temperature-in-karachi-on-october-8-2026",
 "kind": "highest",
 "city": "karachi",
 "date": "2026-10-08",
-"grid": 31.2,
+"grid": 33.4,
 "winner": "34\u00b0C",
 "center": 34.0,
-"delta": 2.8
+"delta": 0.6
 },
 {
 "slug": "highest-temperature-in-qingdao-on-october-8-2026",
 "kind": "highest",
 "city": "qingdao",
 "date": "2026-10-08",
-"grid": 23.7,
+"grid": 26.9,
 "winner": "26\u00b0C",
 "center": 26.0,
-"delta": 2.3
+"delta": -0.9
 },
 {
 "slug": "highest-temperature-in-guangzhou-on-october-8-2026",
 "kind": "highest",
 "city": "guangzhou",
 "date": "2026-10-08",
-"grid": 30.1,
+"grid": 29.9,
 "winner": "31\u00b0C",
 "center": 31.0,
-"delta": 0.9
+"delta": 1.1
 },
 {
 "slug": "highest-temperature-in-cape-town-on-october-8-2026",
 "kind": "highest",
 "city": "cape-town",
 "date": "2026-10-08",
-"grid": 18.1,
+"grid": 19.9,
 "winner": "19\u00b0C",
 "center": 19.0,
-"delta": 0.9
+"delta": -0.9
 },
 {
 "slug": "highest-temperature-in-jeddah-on-october-8-2026",
 "kind": "highest",
 "city": "jeddah",
 "date": "2026-10-08",
-"grid": 34.5,
+"grid": 36.5,
 "winner": "36\u00b0C",
 "center": 36.0,
-"delta": 1.5
+"delta": -0.5
 },
 {
 "slug": "highest-temperature-in-kuala-lumpur-on-october-8-2026",
 "kind": "highest",
 "city": "kuala-lumpur",
 "date": "2026-10-08",
-"grid": 33.2,
+"grid": 33.1,
 "winner": "33\u00b0C",
 "center": 33.0,
-"delta": -0.2
+"delta": -0.1
 },
 {
 "slug": "highest-temperature-in-helsinki-on-october-8-2026",
 "kind": "highest",
 "city": "helsinki",
 "date": "2026-10-08",
-"grid": 13.3,
+"grid": 12.6,
 "winner": "13\u00b0C",
 "center": 13.0,
-"delta": -0.3
+"delta": 0.4
 },
 {
 "slug": "highest-temperature-in-amsterdam-on-october-8-2026",
 "kind": "highest",
 "city": "amsterdam",
 "date": "2026-10-08",
-"grid": 15.9,
+"grid": 16.0,
 "winner": "15\u00b0C",
 "center": 15.0,
-"delta": -0.9
+"delta": -1.0
 },
 {
 "slug": "highest-temperature-in-busan-on-october-8-2026",
 "kind": "highest",
 "city": "busan",
-"date": "2026-10-08",
-"grid": 22.9,
-"winner": "25\u00b0C",
-"center": 25.0,
-"delta": 2.1
-},
-{
-"slug": "highest-temperature-in-istanbul-on-october-8-2026",
-"kind": "highest",
-"city": "istanbul",
-"date": "2026-10-08",
-"grid": 20.7,
-"winner": "22\u00b0C",
-"center": 22.0,
-"delta": 1.3
-},
-{
-"slug": "highest-temperature-in-moscow-on-october-8-2026",
-"kind": "highest",
-"city": "moscow",
-"date": "2026-10-08",
-"grid": 14.1,
-"winner": "13\u00b0C",
-"center": 13.0,
-"delta": -1.1
-},
-{
-"slug": "highest-temperature-in-shenzhen-on-october-8-2026",
-"kind": "highest",
-"city": "shenzhen",
-"date": "2026-10-08",
-"grid": 29.0,
-"winner": "30\u00b0C",
-"center": 30.0,
-"delta": 1.0
-},
-{
-"slug": "highest-temperature-in-chengdu-on-october-8-2026",
-"kind": "highest",
-"city": "chengdu",
 "date": "2026-10-08",
 "grid": 24.1,
 "winner": "25\u00b0C",
@@ -3720,34 +4780,74 @@
 "delta": 0.9
 },
 {
+"slug": "highest-temperature-in-istanbul-on-october-8-2026",
+"kind": "highest",
+"city": "istanbul",
+"date": "2026-10-08",
+"grid": 21.9,
+"winner": "22\u00b0C",
+"center": 22.0,
+"delta": 0.1
+},
+{
+"slug": "highest-temperature-in-moscow-on-october-8-2026",
+"kind": "highest",
+"city": "moscow",
+"date": "2026-10-08",
+"grid": 13.7,
+"winner": "13\u00b0C",
+"center": 13.0,
+"delta": -0.7
+},
+{
+"slug": "highest-temperature-in-shenzhen-on-october-8-2026",
+"kind": "highest",
+"city": "shenzhen",
+"date": "2026-10-08",
+"grid": 32.5,
+"winner": "30\u00b0C",
+"center": 30.0,
+"delta": -2.5
+},
+{
+"slug": "highest-temperature-in-chengdu-on-october-8-2026",
+"kind": "highest",
+"city": "chengdu",
+"date": "2026-10-08",
+"grid": 23.7,
+"winner": "25\u00b0C",
+"center": 25.0,
+"delta": 1.3
+},
+{
 "slug": "highest-temperature-in-wuhan-on-october-8-2026",
 "kind": "highest",
 "city": "wuhan",
 "date": "2026-10-08",
-"grid": 25.6,
+"grid": 25.7,
 "winner": "28\u00b0C",
 "center": 28.0,
-"delta": 2.4
+"delta": 2.3
 },
 {
 "slug": "highest-temperature-in-beijing-on-october-8-2026",
 "kind": "highest",
 "city": "beijing",
 "date": "2026-10-08",
-"grid": 26.0,
+"grid": 25.1,
 "winner": "26\u00b0C",
 "center": 26.0,
-"delta": 0.0
+"delta": 0.9
 },
 {
 "slug": "highest-temperature-in-chongqing-on-october-8-2026",
 "kind": "highest",
 "city": "chongqing",
 "date": "2026-10-08",
-"grid": 26.8,
+"grid": 25.8,
 "winner": "28\u00b0C",
 "center": 28.0,
-"delta": 1.2
+"delta": 2.2
 },
 {
 "slug": "highest-temperature-in-taipei-on-october-8-2026",
@@ -3764,90 +4864,90 @@
 "kind": "highest",
 "city": "warsaw",
 "date": "2026-10-08",
-"grid": 20.4,
+"grid": 21.7,
 "winner": "20\u00b0C",
 "center": 20.0,
-"delta": -0.4
+"delta": -1.7
 },
 {
 "slug": "highest-temperature-in-madrid-on-october-8-2026",
 "kind": "highest",
 "city": "madrid",
 "date": "2026-10-08",
-"grid": 20.3,
+"grid": 20.0,
 "winner": "20\u00b0C",
 "center": 20.0,
-"delta": -0.3
+"delta": 0.0
 },
 {
 "slug": "highest-temperature-in-milan-on-october-8-2026",
 "kind": "highest",
 "city": "milan",
 "date": "2026-10-08",
-"grid": 20.1,
+"grid": 19.4,
 "winner": "20\u00b0C",
 "center": 20.0,
-"delta": -0.1
+"delta": 0.6
 },
 {
 "slug": "highest-temperature-in-singapore-on-october-8-2026",
 "kind": "highest",
 "city": "singapore",
 "date": "2026-10-08",
-"grid": 32.5,
+"grid": 31.8,
 "winner": "32\u00b0C",
 "center": 32.0,
-"delta": -0.5
+"delta": 0.2
 },
 {
 "slug": "highest-temperature-in-shanghai-on-october-8-2026",
 "kind": "highest",
 "city": "shanghai",
 "date": "2026-10-08",
-"grid": 24.9,
+"grid": 25.8,
 "winner": "26\u00b0C",
 "center": 26.0,
-"delta": 1.1
+"delta": 0.2
 },
 {
 "slug": "highest-temperature-in-hong-kong-on-october-8-2026",
 "kind": "highest",
 "city": "hong-kong",
 "date": "2026-10-08",
-"grid": 29.1,
+"grid": 28.6,
 "winner": "29\u00b0C",
 "center": 29.0,
-"delta": -0.1
+"delta": 0.4
 },
 {
 "slug": "highest-temperature-in-tokyo-on-october-8-2026",
 "kind": "highest",
 "city": "tokyo",
 "date": "2026-10-08",
-"grid": 23.7,
+"grid": 23.4,
 "winner": "23\u00b0C",
 "center": 23.0,
-"delta": -0.7
+"delta": -0.4
 },
 {
 "slug": "highest-temperature-in-tel-aviv-on-october-8-2026",
 "kind": "highest",
 "city": "tel-aviv",
 "date": "2026-10-08",
-"grid": 29.4,
+"grid": 30.2,
 "winner": "29\u00b0C",
 "center": 29.0,
-"delta": -0.4
+"delta": -1.2
 },
 {
 "slug": "highest-temperature-in-munich-on-october-8-2026",
 "kind": "highest",
 "city": "munich",
 "date": "2026-10-08",
-"grid": 18.5,
+"grid": 19.5,
 "winner": "20\u00b0C",
 "center": 20.0,
-"delta": 1.5
+"delta": 0.5
 },
 {
 "slug": "highest-temperature-in-lucknow-on-october-8-2026",
@@ -3864,150 +4964,150 @@
 "kind": "highest",
 "city": "wellington",
 "date": "2026-10-08",
-"grid": 13.8,
+"grid": 14.0,
 "winner": "14\u00b0C",
 "center": 14.0,
-"delta": 0.2
+"delta": 0.0
 },
 {
 "slug": "highest-temperature-in-ankara-on-october-8-2026",
 "kind": "highest",
 "city": "ankara",
 "date": "2026-10-08",
-"grid": 21.8,
+"grid": 21.3,
 "winner": "23\u00b0C",
 "center": 23.0,
-"delta": 1.2
+"delta": 1.7
 },
 {
 "slug": "highest-temperature-in-seoul-on-october-8-2026",
 "kind": "highest",
 "city": "seoul",
 "date": "2026-10-08",
-"grid": 22.8,
+"grid": 20.7,
 "winner": "22\u00b0C",
 "center": 22.0,
-"delta": -0.8
+"delta": 1.3
 },
 {
 "slug": "highest-temperature-in-paris-on-october-8-2026",
 "kind": "highest",
 "city": "paris",
 "date": "2026-10-08",
-"grid": 15.8,
+"grid": 15.6,
 "winner": "17\u00b0C",
 "center": 17.0,
-"delta": 1.2
+"delta": 1.4
 },
 {
 "slug": "highest-temperature-in-london-on-october-8-2026",
 "kind": "highest",
 "city": "london",
 "date": "2026-10-08",
-"grid": 15.1,
+"grid": 15.0,
 "winner": "15\u00b0C",
 "center": 15.0,
-"delta": -0.1
+"delta": 0.0
 },
 {
 "slug": "lowest-temperature-in-karachi-on-october-8-2026",
 "kind": "lowest",
 "city": "karachi",
 "date": "2026-10-08",
-"grid": 25.3,
+"grid": 24.9,
 "winner": "26\u00b0C",
 "center": 26.0,
-"delta": 0.7
+"delta": 1.1
 },
 {
 "slug": "lowest-temperature-in-qingdao-on-october-8-2026",
 "kind": "lowest",
 "city": "qingdao",
 "date": "2026-10-08",
-"grid": 20.3,
+"grid": 13.2,
 "winner": "15\u00b0C or below",
 "center": 15.0,
-"delta": -5.3
+"delta": 1.8
 },
 {
 "slug": "lowest-temperature-in-guangzhou-on-october-8-2026",
 "kind": "lowest",
 "city": "guangzhou",
 "date": "2026-10-08",
-"grid": 20.4,
+"grid": 20.1,
 "winner": "20\u00b0C",
 "center": 20.0,
-"delta": -0.4
+"delta": -0.1
 },
 {
 "slug": "lowest-temperature-in-cape-town-on-october-8-2026",
 "kind": "lowest",
 "city": "cape-town",
 "date": "2026-10-08",
-"grid": 9.8,
+"grid": 7.7,
 "winner": "9\u00b0C",
 "center": 9.0,
-"delta": -0.8
+"delta": 1.3
 },
 {
 "slug": "lowest-temperature-in-jeddah-on-october-8-2026",
 "kind": "lowest",
 "city": "jeddah",
 "date": "2026-10-08",
-"grid": 28.9,
+"grid": 27.6,
 "winner": "30\u00b0C",
 "center": 30.0,
-"delta": 1.1
+"delta": 2.4
 },
 {
 "slug": "lowest-temperature-in-helsinki-on-october-8-2026",
 "kind": "lowest",
 "city": "helsinki",
 "date": "2026-10-08",
-"grid": 6.3,
+"grid": 3.9,
 "winner": "0\u00b0C",
 "center": 0.0,
-"delta": -6.3
+"delta": -3.9
 },
 {
 "slug": "lowest-temperature-in-amsterdam-on-october-8-2026",
 "kind": "lowest",
 "city": "amsterdam",
 "date": "2026-10-08",
-"grid": 12.8,
+"grid": 12.7,
 "winner": "11\u00b0C",
 "center": 11.0,
-"delta": -1.8
+"delta": -1.7
 },
 {
 "slug": "lowest-temperature-in-busan-on-october-8-2026",
 "kind": "lowest",
 "city": "busan",
 "date": "2026-10-08",
-"grid": 16.1,
+"grid": 13.7,
 "winner": "12\u00b0C",
 "center": 12.0,
-"delta": -4.1
+"delta": -1.7
 },
 {
 "slug": "lowest-temperature-in-istanbul-on-october-8-2026",
 "kind": "lowest",
 "city": "istanbul",
 "date": "2026-10-08",
-"grid": 11.4,
+"grid": 10.5,
 "winner": "12\u00b0C",
 "center": 12.0,
-"delta": 0.6
+"delta": 1.5
 },
 {
 "slug": "lowest-temperature-in-moscow-on-october-8-2026",
 "kind": "lowest",
 "city": "moscow",
 "date": "2026-10-08",
-"grid": 5.0,
+"grid": 2.7,
 "winner": "3\u00b0C",
 "center": 3.0,
-"delta": -2.0
+"delta": 0.3
 },
 {
 "slug": "lowest-temperature-in-shenzhen-on-october-8-2026",
@@ -4024,40 +5124,40 @@
 "kind": "lowest",
 "city": "chengdu",
 "date": "2026-10-08",
-"grid": 18.1,
+"grid": 18.4,
 "winner": "20\u00b0C",
 "center": 20.0,
-"delta": 1.9
+"delta": 1.6
 },
 {
 "slug": "lowest-temperature-in-wuhan-on-october-8-2026",
 "kind": "lowest",
 "city": "wuhan",
 "date": "2026-10-08",
-"grid": 16.3,
+"grid": 14.9,
 "winner": "15\u00b0C",
 "center": 15.0,
-"delta": -1.3
+"delta": 0.1
 },
 {
 "slug": "lowest-temperature-in-beijing-on-october-8-2026",
 "kind": "lowest",
 "city": "beijing",
 "date": "2026-10-08",
-"grid": 12.8,
+"grid": 10.0,
 "winner": "9\u00b0C",
 "center": 9.0,
-"delta": -3.8
+"delta": -1.0
 },
 {
 "slug": "lowest-temperature-in-chongqing-on-october-8-2026",
 "kind": "lowest",
 "city": "chongqing",
 "date": "2026-10-08",
-"grid": 19.2,
+"grid": 18.6,
 "winner": "20\u00b0C",
 "center": 20.0,
-"delta": 0.8
+"delta": 1.4
 },
 {
 "slug": "lowest-temperature-in-taipei-on-october-8-2026",
@@ -4074,150 +5174,150 @@
 "kind": "lowest",
 "city": "warsaw",
 "date": "2026-10-08",
-"grid": 10.9,
+"grid": 11.3,
 "winner": "8\u00b0C",
 "center": 8.0,
-"delta": -2.9
+"delta": -3.3
 },
 {
 "slug": "lowest-temperature-in-madrid-on-october-8-2026",
 "kind": "lowest",
 "city": "madrid",
 "date": "2026-10-08",
-"grid": 12.2,
+"grid": 11.6,
 "winner": "12\u00b0C",
 "center": 12.0,
-"delta": -0.2
+"delta": 0.4
 },
 {
 "slug": "lowest-temperature-in-milan-on-october-8-2026",
 "kind": "lowest",
 "city": "milan",
 "date": "2026-10-08",
-"grid": 15.4,
+"grid": 15.2,
 "winner": "15\u00b0C",
 "center": 15.0,
-"delta": -0.4
+"delta": -0.2
 },
 {
 "slug": "lowest-temperature-in-shanghai-on-october-8-2026",
 "kind": "lowest",
 "city": "shanghai",
 "date": "2026-10-08",
-"grid": 14.8,
+"grid": 15.2,
 "winner": "16\u00b0C",
 "center": 16.0,
-"delta": 1.2
+"delta": 0.8
 },
 {
 "slug": "lowest-temperature-in-hong-kong-on-october-8-2026",
 "kind": "lowest",
 "city": "hong-kong",
 "date": "2026-10-08",
-"grid": 24.5,
+"grid": 23.9,
 "winner": "25\u00b0C",
 "center": 25.0,
-"delta": 0.5
+"delta": 1.1
 },
 {
 "slug": "lowest-temperature-in-tokyo-on-october-8-2026",
 "kind": "lowest",
 "city": "tokyo",
 "date": "2026-10-08",
-"grid": 15.3,
+"grid": 17.0,
 "winner": "17\u00b0C",
 "center": 17.0,
-"delta": 1.7
+"delta": 0.0
 },
 {
 "slug": "lowest-temperature-in-tel-aviv-on-october-8-2026",
 "kind": "lowest",
 "city": "tel-aviv",
 "date": "2026-10-08",
-"grid": 18.1,
+"grid": 18.4,
 "winner": "19\u00b0C",
 "center": 19.0,
-"delta": 0.9
+"delta": 0.6
 },
 {
 "slug": "lowest-temperature-in-munich-on-october-8-2026",
 "kind": "lowest",
 "city": "munich",
 "date": "2026-10-08",
-"grid": 10.7,
+"grid": 10.4,
 "winner": "11\u00b0C",
 "center": 11.0,
-"delta": 0.3
+"delta": 0.6
 },
 {
 "slug": "lowest-temperature-in-lucknow-on-october-8-2026",
 "kind": "lowest",
 "city": "lucknow",
 "date": "2026-10-08",
-"grid": 21.6,
+"grid": 21.5,
 "winner": "22\u00b0C",
 "center": 22.0,
-"delta": 0.4
+"delta": 0.5
 },
 {
 "slug": "lowest-temperature-in-wellington-on-october-8-2026",
 "kind": "lowest",
 "city": "wellington",
 "date": "2026-10-08",
-"grid": 10.3,
+"grid": 10.4,
 "winner": "8\u00b0C",
 "center": 8.0,
-"delta": -2.3
+"delta": -2.4
 },
 {
 "slug": "lowest-temperature-in-ankara-on-october-8-2026",
 "kind": "lowest",
 "city": "ankara",
 "date": "2026-10-08",
-"grid": 8.4,
+"grid": 5.6,
 "winner": "5\u00b0C or below",
 "center": 5.0,
-"delta": -3.4
+"delta": -0.6
 },
 {
 "slug": "lowest-temperature-in-seoul-on-october-8-2026",
 "kind": "lowest",
 "city": "seoul",
 "date": "2026-10-08",
-"grid": 10.8,
+"grid": 16.7,
 "winner": "13\u00b0C",
 "center": 13.0,
-"delta": 2.2
+"delta": -3.7
 },
 {
 "slug": "lowest-temperature-in-paris-on-october-8-2026",
 "kind": "lowest",
 "city": "paris",
 "date": "2026-10-08",
-"grid": 10.1,
+"grid": 8.9,
 "winner": "9\u00b0C",
 "center": 9.0,
-"delta": -1.1
+"delta": 0.1
 },
 {
 "slug": "lowest-temperature-in-london-on-october-8-2026",
 "kind": "lowest",
 "city": "london",
 "date": "2026-10-08",
-"grid": 7.9,
+"grid": 8.0,
 "winner": "8\u00b0C",
 "center": 8.0,
-"delta": 0.1
+"delta": 0.0
 },
 {
 "slug": "highest-temperature-in-panama-city-on-october-7-2026",
 "kind": "highest",
 "city": "panama-city",
 "date": "2026-10-07",
-"grid": 29.8,
+"grid": 30.5,
 "winner": "32\u00b0C",
 "center": 32.0,
-"delta": 2.2
+"delta": 1.5
 },
 {
 "slug": "highest-temperature-in-mexico-city-on-october-7-2026",
@@ -4234,30 +5334,30 @@
 "kind": "highest",
 "city": "toronto",
 "date": "2026-10-07",
-"grid": 23.1,
+"grid": 23.6,
 "winner": "23\u00b0C",
 "center": 23.0,
-"delta": -0.1
+"delta": -0.6
 },
 {
 "slug": "highest-temperature-in-buenos-aires-on-october-7-2026",
 "kind": "highest",
 "city": "buenos-aires",
 "date": "2026-10-07",
-"grid": 19.1,
+"grid": 19.8,
 "winner": "18\u00b0C",
 "center": 18.0,
-"delta": -1.1
+"delta": -1.8
 },
 {
 "slug": "highest-temperature-in-sao-paulo-on-october-7-2026",
 "kind": "highest",
 "city": "sao-paulo",
 "date": "2026-10-07",
-"grid": 25.2,
+"grid": 25.1,
 "winner": "26\u00b0C",
 "center": 26.0,
-"delta": 0.8
+"delta": 0.9
 },
 {
 "slug": "lowest-temperature-in-mexico-city-on-october-7-2026",
@@ -4274,29 +5374,209 @@
 "kind": "lowest",
 "city": "toronto",
 "date": "2026-10-07",
-"grid": 10.7,
+"grid": 10.1,
 "winner": "11\u00b0C",
 "center": 11.0,
-"delta": 0.3
+"delta": 0.9
 },
 {
 "slug": "lowest-temperature-in-buenos-aires-on-october-7-2026",
 "kind": "lowest",
 "city": "buenos-aires",
 "date": "2026-10-07",
-"grid": 15.7,
+"grid": 15.0,
 "winner": "16\u00b0C",
 "center": 16.0,
-"delta": 0.3
+"delta": 1.0
 },
 {
 "slug": "lowest-temperature-in-sao-paulo-on-october-7-2026",
 "kind": "lowest",
 "city": "sao-paulo",
 "date": "2026-10-07",
-"grid": 16.3,
+"grid": 16.1,
 "winner": "18\u00b0C",
 "center": 18.0,
-"delta": 1.7
+"delta": 1.9
+},
+{
+"slug": "highest-temperature-in-san-francisco-on-october-7-2026",
+"kind": "highest",
+"city": "san-francisco",
+"date": "2026-10-07",
+"grid": 28.1,
+"winner": "74-75\u00b0F",
+"center": 23.611111111111114,
+"delta": -4.49
+},
+{
+"slug": "highest-temperature-in-los-angeles-on-october-7-2026",
+"kind": "highest",
+"city": "los-angeles",
+"date": "2026-10-07",
+"grid": 29.4,
+"winner": "84-85\u00b0F",
+"center": 29.166666666666664,
+"delta": -0.23
+},
+{
+"slug": "highest-temperature-in-seattle-on-october-7-2026",
+"kind": "highest",
+"city": "seattle",
+"date": "2026-10-07",
+"grid": 18.7,
+"winner": "66-67\u00b0F",
+"center": 19.166666666666664,
+"delta": 0.47
+},
+{
+"slug": "lowest-temperature-in-san-francisco-on-october-7-2026",
+"kind": "lowest",
+"city": "san-francisco",
+"date": "2026-10-07",
+"grid": 12.4,
+"winner": "56-57\u00b0F",
+"center": 13.61111111111111,
+"delta": 1.21
+},
+{
+"slug": "lowest-temperature-in-los-angeles-on-october-7-2026",
+"kind": "lowest",
+"city": "los-angeles",
+"date": "2026-10-07",
+"grid": 19.5,
+"winner": "70-71\u00b0F",
+"center": 21.388888888888886,
+"delta": 1.89
+},
+{
+"slug": "lowest-temperature-in-seattle-on-october-7-2026",
+"kind": "lowest",
+"city": "seattle",
+"date": "2026-10-07",
+"grid": 11.3,
+"winner": "52-53\u00b0F",
+"center": 11.38888888888889,
+"delta": 0.09
+},
+{
+"slug": "highest-temperature-in-houston-on-october-7-2026",
+"kind": "highest",
+"city": "houston",
+"date": "2026-10-07",
+"grid": 32.7,
+"winner": "90-91\u00b0F",
+"center": 32.5,
+"delta": -0.2
+},
+{
+"slug": "highest-temperature-in-chicago-on-october-7-2026",
+"kind": "highest",
+"city": "chicago",
+"date": "2026-10-07",
+"grid": 26.3,
+"winner": "78-79\u00b0F",
+"center": 25.833333333333336,
+"delta": -0.47
+},
+{
+"slug": "highest-temperature-in-atlanta-on-october-7-2026",
+"kind": "highest",
+"city": "atlanta",
+"date": "2026-10-07",
+"grid": 27.3,
+"winner": "78-79\u00b0F",
+"center": 25.833333333333336,
+"delta": -1.47
+},
+{
+"slug": "highest-temperature-in-nyc-on-october-7-2026",
+"kind": "highest",
+"city": "nyc",
+"date": "2026-10-07",
+"grid": 19.6,
+"winner": "66-67\u00b0F",
+"center": 19.166666666666664,
+"delta": -0.43
+},
+{
+"slug": "lowest-temperature-in-houston-on-october-7-2026",
+"kind": "lowest",
+"city": "houston",
+"date": "2026-10-07",
+"grid": 23.0,
+"winner": "74-75\u00b0F",
+"center": 23.611111111111114,
+"delta": 0.61
+},
+{
+"slug": "lowest-temperature-in-denver-on-october-7-2026",
+"kind": "lowest",
+"city": "denver",
+"date": "2026-10-07",
+"grid": 11.5,
+"winner": "54-55\u00b0F",
+"center": 12.5,
+"delta": 1.0
+},
+{
+"slug": "lowest-temperature-in-austin-on-october-7-2026",
+"kind": "lowest",
+"city": "austin",
+"date": "2026-10-07",
+"grid": 16.6,
+"winner": "58-59\u00b0F",
+"center": 14.722222222222221,
+"delta": -1.88
+},
+{
+"slug": "lowest-temperature-in-chicago-on-october-7-2026",
+"kind": "lowest",
+"city": "chicago",
+"date": "2026-10-07",
+"grid": 14.3,
+"winner": "56-57\u00b0F",
+"center": 13.61111111111111,
+"delta": -0.69
+},
+{
+"slug": "lowest-temperature-in-miami-on-october-7-2026",
+"kind": "lowest",
+"city": "miami",
+"date": "2026-10-07",
+"grid": 26.1,
+"winner": "76-77\u00b0F",
+"center": 24.72222222222222,
+"delta": -1.38
+},
+{
+"slug": "lowest-temperature-in-atlanta-on-october-7-2026",
+"kind": "lowest",
+"city": "atlanta",
+"date": "2026-10-07",
+"grid": 13.4,
+"winner": "58-59\u00b0F",
+"center": 14.722222222222221,
+"delta": 1.32
+},
+{
+"slug": "lowest-temperature-in-dallas-on-october-7-2026",
+"kind": "lowest",
+"city": "dallas",
+"date": "2026-10-07",
+"grid": 16.5,
+"winner": "62-63\u00b0F",
+"center": 16.944444444444443,
+"delta": 0.44
+},
+{
+"slug": "lowest-temperature-in-nyc-on-october-7-2026",
+"kind": "lowest",
+"city": "nyc",
+"date": "2026-10-07",
+"grid": 7.5,
+"winner": "52-53\u00b0F",
+"center": 11.38888888888889,
+"delta": 3.89
 }
 ]

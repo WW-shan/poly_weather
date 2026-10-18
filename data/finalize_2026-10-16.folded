@@ -1,0 +1,10 @@
+{
+ "tag": "2026-10-16",
+ "folded_at": "2026-10-17 14:38:43",
+ "where": [
+  "CONCLUSION \u00a71/\u00a72/\u00a76",
+  "FINDINGS \u00a798"
+ ],
+ "batch": "3/4",
+ "verdict": "SYMMETRIC WINS; ACCEPTED 6/6; criterion1 MARKET BETTER t=+2.78"
+}

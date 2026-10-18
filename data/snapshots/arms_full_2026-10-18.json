@@ -1,0 +1,120 @@
+{
+ "arms": {
+  "data/shadow": {
+   "note": "symmetric (primary)",
+   "realized": 576.5,
+   "cohort_from": "2026-10-18T12:00:00Z",
+   "cohort_pnl": 378.82,
+   "merge_realized": 1410.83,
+   "metric": "state.realized (merges+settled)",
+   "fills": 7884,
+   "pair_conv": 0.523,
+   "inv": 1959.19,
+   "open": 8,
+   "issues": []
+  },
+  "data/shadow_vg": {
+   "note": "value gate",
+   "realized": 439.21,
+   "cohort_from": "2026-10-18T12:00:00Z",
+   "cohort_pnl": 376.37,
+   "merge_realized": 1511.05,
+   "metric": "state.realized (merges+settled)",
+   "fills": 8056,
+   "pair_conv": 0.505,
+   "inv": 1878.24,
+   "open": 27,
+   "issues": []
+  },
+  "data/shadow_nc": {
+   "note": "exclude-12-cities",
+   "realized": 335.06,
+   "cohort_from": "2026-10-18T12:00:00Z",
+   "cohort_pnl": 348.03,
+   "merge_realized": 585.57,
+   "metric": "state.realized (merges+settled)",
+   "fills": 3731,
+   "pair_conv": 0.52,
+   "inv": 1880.07,
+   "open": 29,
+   "issues": []
+  },
+  "data/shadow_rs": {
+   "note": "reward-size",
+   "realized": 296.04,
+   "cohort_from": "2026-10-18T12:00:00Z",
+   "cohort_pnl": 251.71,
+   "merge_realized": 509.27,
+   "metric": "state.realized (merges+settled)",
+   "fills": 1825,
+   "pair_conv": 0.401,
+   "inv": 2006.0,
+   "open": 0,
+   "issues": []
+  },
+  "data/shadow_ct": {
+   "note": "contested 0.15-0.85",
+   "realized": 238.6,
+   "cohort_from": "2026-10-18T12:00:00Z",
+   "cohort_pnl": 361.79,
+   "merge_realized": 572.51,
+   "metric": "state.realized (merges+settled)",
+   "fills": 3405,
+   "pair_conv": 0.517,
+   "inv": 1905.32,
+   "open": 20,
+   "issues": []
+  },
+  "data/shadow_e2": {
+   "note": "min_edge 2%",
+   "realized": 924.34,
+   "cohort_from": "2026-10-18T12:00:00Z",
+   "cohort_pnl": 430.38,
+   "merge_realized": 886.49,
+   "metric": "state.realized (merges+settled)",
+   "fills": 3926,
+   "pair_conv": 0.519,
+   "inv": 1908.78,
+   "open": 17,
+   "issues": []
+  },
+  "data/shadow_c1k": {
+   "note": "cap $1000",
+   "realized": 154.53,
+   "cohort_from": "2026-10-18T12:00:00Z",
+   "cohort_pnl": 205.7,
+   "merge_realized": 287.36,
+   "metric": "state.realized (merges+settled)",
+   "fills": 1842,
+   "pair_conv": 0.469,
+   "inv": 1002.19,
+   "open": 0,
+   "issues": [
+    "cap: 1002+0 > 1000"
+   ]
+  },
+  "data/shadow_nw": {
+   "note": "non-weather (C1)",
+   "realized": 27.48,
+   "cohort_from": "2026-10-18T12:00:00Z",
+   "cohort_pnl": 0.0,
+   "merge_realized": 26.51,
+   "metric": "state.realized (merges+settled)",
+   "fills": 460,
+   "pair_conv": 0.495,
+   "inv": 705.03,
+   "open": 33,
+   "issues": []
+  }
+ },
+ "queue_ledger": {
+  "data/shadow": {
+   "base": 0.0,
+   "shift": 0.0
+  },
+  "data/shadow_vg": {
+   "base": 0.0,
+   "shift": 0.0
+  }
+ }
+}

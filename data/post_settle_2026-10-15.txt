@@ -1,0 +1,532 @@
+POST-SETTLEMENT VERDICT  cohort end 2026-10-15T12:00:00Z
+generated 2026-10-16 14:51:55
+================================================================
+
+$ python3 scripts/ledger_audit.py --json data/ledger_audit.json
+=== data/shadow: events since 10-14 10:49:13 (state cycle 1680, ev_size 1091913)
+    real mismatches: 0   stale-replay conds: 0   rounding-only: 159   dup fill groups: 70
+    dup x3 print_ts=1792010158 0x9ea1ebb43d yes px=0.061 sz=1 written ['04:37:52', '06:19:31', '06:25:31']
+    dup x3 print_ts=1792012005 0x9ea1ebb43d yes px=0.095 sz=1 written ['05:12:45', '06:19:31', '06:25:31']
+    dup x3 print_ts=1792026535 0xc2643a2725 no px=0.68 sz=6 written ['09:09:15', '09:35:08', '11:00:00']
+    dup x3 print_ts=1792028488 0xd2d59052a4 yes px=0.39 sz=2 written ['09:47:20', '09:51:50', '10:31:30']
+    dup x2 print_ts=1791946612 0x8a8fce7754 yes px=0.05 sz=10 written ['11:04:20', '11:18:50']
+    dup x2 print_ts=1791947698 0x93fe5c0d29 yes px=0.21 sz=10 written ['11:23:20', '11:23:20']
+    dup x2 print_ts=1791948605 0x41d3822940 yes px=0.04 sz=5 written ['11:41:20', '11:41:20']
+    dup x2 print_ts=1791949214 0x28d14fb9af no px=0.73 sz=5 written ['11:47:20', '12:37:15']
+    dup x2 print_ts=1791950434 0xe37da868a6 no px=0.8 sz=5 written ['12:02:20', '12:02:20']
+    dup x2 print_ts=1791951008 0xe91fb2a045 yes px=0.29 sz=5 written ['12:19:15', '12:58:15']
+    dup x2 print_ts=1791953275 0xe91fb2a045 yes px=0.29 sz=4 written ['12:49:15', '12:58:15']
+    dup x2 print_ts=1791965713 0xdc4bfd8bac yes px=0.15 sz=5 written ['16:21:14', '16:21:14']
+    dup x2 print_ts=1791968905 0x042763954c no px=0.88 sz=5 written ['17:14:26', '17:14:26']
+    dup x2 print_ts=1792010802 0xb45092578e yes px=0.04 sz=2.0833 written ['04:56:02', '06:40:31']
+    dup x2 print_ts=1792011759 0xba50d1706b yes px=0.24 sz=6.49 written ['05:08:08', '06:18:01']
+    dup x2 print_ts=1792011970 0x617b6465aa yes px=0.12 sz=5 written ['05:15:52', '06:24:01']
+    dup x2 print_ts=1792015414 0x025e972250 yes px=0.017 sz=1.0163 written ['06:05:03', '07:00:01']
+    dup x2 print_ts=1792015570 0x1844c3d89b yes px=0.12 sz=1.3371 written ['06:12:01', '07:33:01']
+    dup x2 print_ts=1792015375 0x2e41741d25 no px=0.4 sz=10 written ['06:13:31', '06:31:31']
+    dup x2 print_ts=1792016551 0x3ea0dcc425 no px=0.03 sz=10 written ['06:28:31', '06:28:31']
+    dup x2 print_ts=1792018707 0xba50d1706b no px=0.66 sz=1.33 written ['07:00:01', '08:45:15']
+    dup x2 print_ts=1792019212 0xfd27b17fe1 no px=0.76 sz=9 written ['07:13:31', '08:45:15']
+    dup x2 print_ts=1792019344 0x5349f1c855 yes px=0.071 sz=1.4624 written ['07:18:01', '08:37:45']
+    dup x2 print_ts=1792020999 0xa41ea3dff6 yes px=0.35 sz=3.0303 written ['07:41:45', '09:04:45']
+    dup x2 print_ts=1792021029 0xfd27b17fe1 no px=0.76 sz=5 written ['07:46:15', '08:45:15']
+    dup x2 print_ts=1792022473 0xe91fb2a045 yes px=0.06 sz=2.63 written ['08:02:45', '08:25:15']
+    dup x2 print_ts=1792022443 0xfd27b17fe1 yes px=0.23 sz=5 written ['08:07:15', '08:45:15']
+    dup x2 print_ts=1792022766 0xab6a306402 no px=0.61 sz=1.51 written ['08:08:45', '09:10:45']
+    dup x2 print_ts=1792024421 0xc690c699f1 yes px=0.22 sz=1.8101 written ['08:34:45', '09:47:20']
+    dup x2 print_ts=1792024399 0x50b8dc28d8 yes px=0.105 sz=2.846 written ['08:36:15', '10:06:00']
+    dup x2 print_ts=1792024409 0x50b8dc28d8 yes px=0.105 sz=2.2272 written ['08:36:15', '10:06:00']
+    dup x2 print_ts=1792025665 0x8e3a140087 yes px=0.23 sz=10 written ['09:00:15', '09:00:15']
+    dup x2 print_ts=1792025803 0xc690c699f1 no px=0.75 sz=5 written ['09:00:15', '09:44:08']
+    dup x2 print_ts=1792026379 0x8e3a140087 yes px=0.21 sz=5 written ['09:09:15', '09:18:37']
+    dup x2 print_ts=1792026428 0x4cf37ceb48 yes px=0.2 sz=5 written ['09:13:45', '10:34:30']
+    dup x2 print_ts=1792027060 0x4cf37ceb48 yes px=0.27 sz=5 written ['09:21:37', '10:34:30']
+    dup x2 print_ts=1792027190 0xfdeb7afbe4 no px=0.71 sz=5 written ['09:21:37', '09:59:20']
+    dup x2 print_ts=1792027495 0xfdb0c5eb70 yes px=0.27 sz=1.3514 written ['09:30:38', '11:25:30']
+    dup x2 print_ts=1792027543 0xfdb0c5eb70 no px=0.7 sz=9.6875 written ['09:30:38', '11:25:30']
+    dup x2 print_ts=1792027576 0x7159b80d16 yes px=0.16 sz=10 written ['09:30:38', '11:22:30']
+    dup x2 print_ts=1792027522 0xc9886bc541 yes px=0.052 sz=5.14 written ['09:32:07', '10:40:30']
+    dup x2 print_ts=1792030973 0xe6ea07399f no px=0.65 sz=5 written ['10:25:30', '11:24:00']
+    dup x2 print_ts=1792033145 0x641380fdab yes px=0.06 sz=5 written ['11:07:30', '11:07:30']
+    dup x2 print_ts=1792033667 0xedd8fe539e yes px=0.005 sz=3.5174 written ['11:13:30', '11:42:39']
+    dup x2 print_ts=1792034185 0xb3c258aa57 yes px=0.2 sz=1.2346 written ['11:19:30', '11:37:31']
+    dup x2 print_ts=1792033946 0x097a2d49c5 yes px=0.49 sz=5 written ['11:21:00', '11:21:00']
+    dup x2 print_ts=1792037387 0x1844c3d89b yes px=0.26 sz=5 written ['12:15:39', '12:15:39']
+    dup x2 print_ts=1792064481 0x0045fa507c no px=0.56 sz=5 written ['20:26:27', '20:26:27']
+    dup x2 print_ts=1792069937 0x24b3c40b9e yes px=0.06 sz=4.42 written ['21:16:17', '22:13:29']
+    dup x2 print_ts=1792069991 0x24b3c40b9e no px=0.92 sz=4.95 written ['21:16:17', '22:13:29']
+    dup x2 print_ts=1792077109 0x4c0346b4d3 yes px=0.24 sz=5 written ['23:21:04', '23:21:04']
+    dup x2 print_ts=1792082630 0xa1fd4764c3 no px=0.79 sz=9.0909 written ['00:44:47', '02:09:08']
+    dup x2 print_ts=1792084955 0xbe01dfb3dc yes px=0.66 sz=10 written ['01:25:35', '01:25:35']
+    dup x2 print_ts=1792094570 0x0045fa507c no px=0.62 sz=5 written ['04:12:15', '04:12:15']
+    dup x2 print_ts=1792099530 0xa00bdbf6f8 yes px=0.014 sz=4.9949 written ['05:36:21', '07:09:45']
+    dup x2 print_ts=1792099590 0xa00bdbf6f8 yes px=0.014 sz=5.005 written ['05:36:21', '07:09:45']
+    dup x2 print_ts=1792102341 0x5827f2c401 no px=0.61 sz=5 written ['06:16:51', '07:58:39']
+    dup x2 print_ts=1792105773 0x4d57b636b3 no px=0.82 sz=5.27 written ['07:11:15', '08:03:09']
+    dup x2 print_ts=1792106145 0x5967b4ea98 no px=0.38 sz=10 written ['07:18:46', '07:18:46']
+    dup x2 print_ts=1792108825 0xa9dc306831 yes px=0.14 sz=4.86 written ['08:12:09', '09:51:13']
+    dup x2 print_ts=1792109512 0x1e6539590a no px=0.72 sz=5 written ['08:21:13', '08:21:13']
+    dup x2 print_ts=1792110118 0x6c266900f1 no px=0.58 sz=5 written ['08:31:43', '08:31:43']
+    dup x2 print_ts=1792110631 0xe593349efb no px=0.6 sz=2.439 written ['08:36:13', '09:15:13']
+    dup x2 print_ts=1792112092 0xa9dc306831 yes px=0.16 sz=2.3809 written ['09:03:13', '09:51:13']
+    dup x2 print_ts=1792112440 0x8a6483208d yes px=0.42 sz=5 written ['09:10:43', '10:13:43']
+    dup x2 print_ts=1792115923 0x97e41e36bf no px=0.64 sz=7 written ['10:10:43', '10:10:43']
+    dup x2 print_ts=1792119973 0x343746546d yes px=0.04 sz=5.7 written ['11:12:14', '11:12:14']
+    dup x2 print_ts=1792120150 0x8a6483208d no px=0.57 sz=5 written ['11:12:14', '11:18:14']
+    dup x2 print_ts=1792123396 0x7610b129c5 yes px=0.2 sz=5.0 written ['12:06:17', '12:06:17']
+    dup x2 print_ts=1792130646 0xdc007561b7 yes px=0.12 sz=10 written ['14:08:19', '14:08:19']
+=== data/shadow_vg: events since 10-14 11:01:55 (state cycle 1667, ev_size 1027689)
+    real mismatches: 0   stale-replay conds: 0   rounding-only: 176   dup fill groups: 74
+    dup x3 print_ts=1791980249 0x4550f4b040 yes px=0.39 sz=1.6129 written ['20:24:53', '20:24:53', '20:24:53']
+    dup x3 print_ts=1792010158 0x9ea1ebb43d yes px=0.061 sz=1 written ['04:37:50', '06:19:38', '06:25:38']
+    dup x3 print_ts=1792115922 0xd3c5eca789 no px=0.75 sz=4.01 written ['10:05:31', '10:05:31', '11:43:46']
+    dup x2 print_ts=1791948605 0x41d3822940 yes px=0.04 sz=5 written ['11:41:20', '11:41:20']
+    dup x2 print_ts=1791951008 0xe91fb2a045 yes px=0.29 sz=5 written ['12:19:15', '12:58:15']
+    dup x2 print_ts=1791953275 0xe91fb2a045 yes px=0.29 sz=4 written ['12:49:15', '12:58:15']
+    dup x2 print_ts=1791954604 0xcda9153628 no px=0.76 sz=5 written ['13:20:45', '13:20:45']
+    dup x2 print_ts=1791973519 0x00a4df7f0c yes px=0.066 sz=5 written ['18:35:17', '18:35:17']
+    dup x2 print_ts=1791978799 0xece8b27b78 no px=0.7 sz=5 written ['19:54:49', '19:54:49']
+    dup x2 print_ts=1792012566 0x8db58781d0 yes px=0.17 sz=1.4167 written ['05:18:33', '07:06:08']
+    dup x2 print_ts=1792015039 0x1844c3d89b no px=0.84 sz=5.8824 written ['05:59:59', '07:33:09']
+    dup x2 print_ts=1792015414 0x025e972250 yes px=0.016 sz=1.0163 written ['06:04:59', '07:00:08']
+    dup x2 print_ts=1792015549 0x5f6177a243 no px=0.26 sz=1.3514 written ['06:07:38', '07:55:22']
+    dup x2 print_ts=1792015681 0x1844c3d89b yes px=0.13 sz=1.33 written ['06:10:38', '07:33:09']
+    dup x2 print_ts=1792015570 0x1844c3d89b yes px=0.13 sz=1.3371 written ['06:12:08', '07:33:09']
+    dup x2 print_ts=1792015570 0x1844c3d89b yes px=0.13 sz=6.81 written ['06:12:08', '07:33:09']
+    dup x2 print_ts=1792018707 0xba50d1706b no px=0.66 sz=1.33 written ['07:00:08', '08:45:34']
+    dup x2 print_ts=1792018897 0x029bf5b997 yes px=0.08 sz=5.3763 written ['07:06:08', '08:13:22']
+    dup x2 print_ts=1792019103 0x8f20542d8d yes px=0.37 sz=1.5625 written ['07:07:38', '08:02:52']
+    dup x2 print_ts=1792019212 0xfd27b17fe1 no px=0.76 sz=9 written ['07:13:39', '08:45:34']
+    dup x2 print_ts=1792021029 0xfd27b17fe1 no px=0.76 sz=5 written ['07:46:22', '08:45:34']
+    dup x2 print_ts=1792021407 0xe5542a361d yes px=0.18 sz=7 written ['07:46:22', '08:42:34']
+    dup x2 print_ts=1792022473 0xe91fb2a045 yes px=0.06 sz=2.63 written ['08:02:52', '08:25:22']
+    dup x2 print_ts=1792022443 0xfd27b17fe1 yes px=0.23 sz=5 written ['08:07:22', '08:45:34']
+    dup x2 print_ts=1792022909 0xba50d1706b yes px=0.32 sz=1.8261 written ['08:10:22', '08:45:34']
+    dup x2 print_ts=1792023959 0xab6a306402 no px=0.62 sz=2.5641 written ['08:30:34', '09:11:04']
+    dup x2 print_ts=1792024421 0xc690c699f1 yes px=0.22 sz=1.8101 written ['08:35:04', '09:45:39']
+    dup x2 print_ts=1792024409 0x50b8dc28d8 yes px=0.104 sz=2.2272 written ['08:36:34', '10:05:59']
+    dup x2 print_ts=1792025665 0x8e3a140087 yes px=0.25 sz=10 written ['09:00:34', '09:00:34']
+    dup x2 print_ts=1792026428 0x4cf37ceb48 yes px=0.2 sz=5 written ['09:12:34', '10:34:29']
+    dup x2 print_ts=1792027060 0x4cf37ceb48 yes px=0.27 sz=5 written ['09:21:39', '10:34:29']
+    dup x2 print_ts=1792027190 0xfdeb7afbe4 no px=0.71 sz=5 written ['09:21:39', '09:59:09']
+    dup x2 print_ts=1792027495 0xfdb0c5eb70 yes px=0.27 sz=1.3514 written ['09:30:39', '11:25:49']
+    dup x2 print_ts=1792027319 0x50b8dc28d8 yes px=0.08 sz=2.04 written ['09:32:09', '10:05:59']
+    dup x2 print_ts=1792027528 0xc690c699f1 yes px=0.26 sz=1.3514 written ['09:32:09', '09:44:09']
+    dup x2 print_ts=1792028279 0xcda9153628 yes px=0.2 sz=8 written ['09:39:39', '09:39:39']
+    dup x2 print_ts=1792028266 0xe6ea07399f no px=0.64 sz=4 written ['09:45:39', '09:47:09']
+    dup x2 print_ts=1792028338 0xe6ea07399f no px=0.64 sz=5 written ['09:45:39', '09:47:09']
+    dup x2 print_ts=1792029970 0x4cf37ceb48 yes px=0.24 sz=6.4935 written ['10:10:29', '10:34:29']
+    dup x2 print_ts=1792030973 0xe6ea07399f no px=0.65 sz=5 written ['10:25:29', '11:24:19']
+    dup x2 print_ts=1792032299 0xea9d255782 yes px=0.16 sz=5 written ['10:47:59', '10:47:59']
+    dup x2 print_ts=1792032307 0xab6a306402 yes px=0.36 sz=5 written ['10:49:29', '10:49:29']
+    dup x2 print_ts=1792033946 0x097a2d49c5 yes px=0.49 sz=5 written ['11:21:19', '11:21:19']
+    dup x2 print_ts=1792034929 0xab6a306402 yes px=0.04 sz=5 written ['11:33:19', '11:33:19']
+    dup x2 print_ts=1792064481 0x0045fa507c no px=0.56 sz=5 written ['20:26:16', '20:26:16']
+    dup x2 print_ts=1792067774 0x81dd6768f1 no px=0.61 sz=7.5 written ['20:38:58', '20:46:28']
+    dup x2 print_ts=1792069937 0x24b3c40b9e yes px=0.06 sz=4.42 written ['21:16:18', '22:13:28']
+    dup x2 print_ts=1792081264 0xa1fd4764c3 yes px=0.2 sz=6.25 written ['00:29:53', '02:07:55']
+    dup x2 print_ts=1792085732 0xa1fd4764c3 no px=0.69 sz=7.55 written ['01:43:36', '02:07:55']
+    dup x2 print_ts=1792094426 0x81dd6768f1 no px=0.47 sz=20 written ['04:07:56', '04:07:56']
+    dup x2 print_ts=1792094570 0x0045fa507c no px=0.62 sz=5 written ['04:12:26', '04:12:26']
+    dup x2 print_ts=1792099530 0xa00bdbf6f8 yes px=0.014 sz=4.9949 written ['05:36:20', '07:09:45']
+    dup x2 print_ts=1792099590 0xa00bdbf6f8 yes px=0.014 sz=5.005 written ['05:36:20', '07:09:45']
+    dup x2 print_ts=1792100643 0xfafe069cde no px=0.71 sz=2.31 written ['05:45:20', '07:24:46']
+    dup x2 print_ts=1792105773 0x4d57b636b3 no px=0.82 sz=5.27 written ['07:11:15', '08:03:04']
+    dup x2 print_ts=1792106145 0x5967b4ea98 no px=0.38 sz=10 written ['07:18:46', '07:18:46']
+    dup x2 print_ts=1792107040 0xe593349efb yes px=0.3 sz=5 written ['07:39:03', '09:14:31']
+    dup x2 print_ts=1792108930 0x0c6c3e4336 yes px=0.1 sz=5 written ['08:07:34', '08:07:34']
+    dup x2 print_ts=1792108825 0xa9dc306831 yes px=0.14 sz=4.86 written ['08:12:04', '09:52:01']
+    dup x2 print_ts=1792109284 0x5827f2c401 yes px=0.33 sz=2.9412 written ['08:18:04', '08:18:04']
+    dup x2 print_ts=1792109512 0x1e6539590a no px=0.72 sz=5 written ['08:21:26', '08:21:26']
+    dup x2 print_ts=1792110118 0x6c266900f1 no px=0.58 sz=5 written ['08:30:26', '08:30:26']
+    dup x2 print_ts=1792110631 0xe593349efb no px=0.6 sz=2.439 written ['08:36:26', '09:14:31']
+    dup x2 print_ts=1792110786 0x8f20542d8d yes px=0.47 sz=2.037 written ['08:43:57', '09:46:01']
+    dup x2 print_ts=1792112092 0xa9dc306831 yes px=0.16 sz=2.3809 written ['09:03:27', '09:52:01']
+    dup x2 print_ts=1792120606 0x101527298b no px=0.64 sz=5.03 written ['11:19:40', '12:27:37']
+    dup x2 print_ts=1792120606 0x101527298b no px=0.64 sz=2.27 written ['11:19:40', '12:27:37']
+    dup x2 print_ts=1792121656 0x101527298b yes px=0.24 sz=2 written ['11:37:46', '12:27:37']
+    dup x2 print_ts=1792121686 0xa3107d781a yes px=0.54 sz=5 written ['11:37:46', '11:37:46']
+    dup x2 print_ts=1792122070 0x101527298b no px=0.58 sz=10 written ['11:45:16', '11:45:16']
+    dup x2 print_ts=1792124154 0x101527298b yes px=0.08 sz=1.087 written ['12:21:37', '12:27:37']
+    dup x2 print_ts=1792128997 0xc6369c33a6 yes px=0.69 sz=20 written ['13:47:07', '13:47:07']
+    dup x2 print_ts=1792130646 0xdc007561b7 yes px=0.12 sz=10 written ['14:08:07', '14:08:07']
+    dup x2 print_ts=1792131607 0x1e6539590a yes px=0.28 sz=20 written ['14:36:38', '14:36:38']
+ledger audit: OK
+
+$ python3 scripts/reconcile_settle.py --state data/shadow/state.json
+state: data/shadow/state.json   cycle 1680   cash -1427.86 realized 361.47   eq_wx 1468.89
+open positions: 181
+
+closed positions: 0   cost $0.00 -> pay $0.00  settlement pnl +0.00
+still open: 181 positions   cost $1789.32   6037.7 shares
+
+shadow eq_wx 1468.89  - cash -1427.86  = predicted open value $2896.75
+
+$ python3 scripts/reconcile_settle.py --state data/shadow_vg/state.json
+state: data/shadow_vg/state.json   cycle 1668   cash -1618.89 realized 149.88   eq_wx 1651.51
+open positions: 216
+  0x1ef42d513a  winner=NO   yes    0.00@0.000 no   91.35@0.615  cost   56.21 -> pay   91.35  pnl  +35.15
+  0xa27a044950  winner=YES  yes    0.00@0.000 no   22.04@0.518  cost   11.42 -> pay    0.00  pnl  -11.42
+  0x12f2ab4f9a  winner=YES  yes    0.00@0.000 no   21.94@0.502  cost   11.02 -> pay    0.00  pnl  -11.02
+  0x8ffa2dbf86  winner=NO   yes   25.00@0.244 no    0.00@0.000  cost    6.10 -> pay    0.00  pnl   -6.10
+  0xe6b21b13a3  winner=NO   yes    7.56@0.310 no    0.00@0.000  cost    2.34 -> pay    0.00  pnl   -2.34
+  0x2e07075a23  winner=NO   yes   13.88@0.050 no    0.00@0.000  cost    0.69 -> pay    0.00  pnl   -0.69
+
+closed positions: 6   cost $87.79 -> pay $91.35  settlement pnl +3.57
+still open: 210 positions   cost $1680.98   6537.4 shares
+
+shadow eq_wx 1651.51  - cash -1618.89  = predicted open value $3270.40
+realised on closed book: $91.35  (vs predicted share of open value)
+
+$ python3 scripts/preregister_settle.py --verify data/prereg/prereg_2026-10-14_data_shadow.json
+pre-registration data/prereg/prereg_2026-10-14_data_shadow.json
+  frozen 2026-10-14 15:34:49  state sha1 dba38cab3c66  cycle 188
+  resolved 181/186 positions (186 conditions)
+  end 2026-10-14T12:00:00Z   n  92  cost $ 769.88  model $   0.00  market $ 697.32  ACTUAL $ 763.06   (pnl   -6.82)
+  end 2026-10-15T12:00:00Z   n  89  cost $ 692.98  model $ 763.57  market $ 669.73  ACTUAL $ 529.12   (pnl -163.86)
+  Brier on our positions' conditions: 0.2119  (n=89)
+  paired Brier (same resolved rows): model 0.2119 vs market 0.1551  n=89  diff(model-market) +0.0568  t=+2.89  -> MARKET BETTER
+
+$ python3 scripts/preregister_settle.py --verify data/prereg/prereg_2026-10-14_data_shadow_vg.json
+pre-registration data/prereg/prereg_2026-10-14_data_shadow_vg.json
+  frozen 2026-10-14 15:34:49  state sha1 a25db5eaf0bb  cycle 180
+  resolved 184/194 positions (194 conditions)
+  end 2026-10-14T12:00:00Z   n  87  cost $ 680.64  model $   0.00  market $ 638.23  ACTUAL $ 691.72   (pnl  +11.08)
+  end 2026-10-15T12:00:00Z   n  97  cost $ 805.58  model $1105.60  market $ 777.60  ACTUAL $ 592.11   (pnl -213.47)
+  Brier on our positions' conditions: 0.2254  (n=97)
+  paired Brier (same resolved rows): model 0.2254 vs market 0.1622  n=97  diff(model-market) +0.0632  t=+3.19  -> MARKET BETTER
+
+$ python3 scripts/preregister_settle.py --verify data/prereg/prereg_2026-10-14_t1630_data_shadow.json
+pre-registration data/prereg/prereg_2026-10-14_t1630_data_shadow.json
+  frozen 2026-10-14 16:24:59  state sha1 182ecd75cabd  cycle 220
+  resolved 186/193 positions (193 conditions)
+  end 2026-10-14T12:00:00Z   n  92  cost $ 769.88  model $   0.00  market $ 697.32  ACTUAL $ 763.06   (pnl   -6.82)
+  end 2026-10-15T12:00:00Z   n  94  cost $ 802.58  model $ 897.35  market $ 762.02  ACTUAL $ 614.33   (pnl -188.25)
+  Brier on our positions' conditions: 0.2022  (n=94)
+  paired Brier (same resolved rows): model 0.2022 vs market 0.1446  n=94  diff(model-market) +0.0576  t=+3.01  -> MARKET BETTER
+
+$ python3 scripts/preregister_settle.py --verify data/prereg/prereg_2026-10-14_t1630_data_shadow_vg.json
+pre-registration data/prereg/prereg_2026-10-14_t1630_data_shadow_vg.json
+  frozen 2026-10-14 16:25:01  state sha1 5bfbfc41e1fc  cycle 212
+  resolved 189/201 positions (201 conditions)
+  end 2026-10-14T12:00:00Z   n  87  cost $ 680.64  model $   0.00  market $ 638.23  ACTUAL $ 691.72   (pnl  +11.08)
+  end 2026-10-15T12:00:00Z   n 102  cost $ 873.27  model $1189.18  market $ 834.42  ACTUAL $ 620.72   (pnl -252.54)
+  Brier on our positions' conditions: 0.2145  (n=102)
+  paired Brier (same resolved rows): model 0.2145 vs market 0.1520  n=102  diff(model-market) +0.0625  t=+3.23  -> MARKET BETTER
+
+$ python3 scripts/preregister_settle.py --verify data/prereg/prereg_2026-10-15_data_shadow.json
+pre-registration data/prereg/prereg_2026-10-15_data_shadow.json
+  frozen 2026-10-15 22:12:35  state sha1 4bfd21b7681a  cycle 1021
+  post-close rows excluded: 157 (cohort had already ended when this file was frozen)
+  resolved 0/46 positions (46 conditions)
+
+$ python3 scripts/preregister_settle.py --verify data/prereg/prereg_2026-10-15_data_shadow_vg.json
+pre-registration data/prereg/prereg_2026-10-15_data_shadow_vg.json
+  frozen 2026-10-15 22:12:38  state sha1 f5d43e261788  cycle 1009
+  post-close rows excluded: 178 (cohort had already ended when this file was frozen)
+  resolved 0/48 positions (48 conditions)
+
+$ python3 scripts/criterion1.py --cohort 2026-10-15T12:00:00Z
+criterion 1: frozen model vs market, paired  cohort 2026-10-15T12:00:00Z
+  pre-close registration file(s): 4
+  freeze 10-14 15:34 (lead 28.4h)  n=112  model 0.2182  market 0.1603  diff(model-market) +0.0579  t=+3.32  -> MARKET BETTER
+  freeze 10-14 16:24 (lead 27.6h)  n=116  model 0.2107  market 0.1517  diff(model-market) +0.0590  t=+3.42  -> MARKET BETTER
+  pooled  n=228  model 0.2144  market 0.1559  diff(model-market) +0.0585  t=+4.77  -> MARKET BETTER
+
+$ python3 scripts/cohort_mark.py --end 2026-10-15T12:00:00Z
+== data/shadow/state.json  end=2026-10-15T12:00:00Z
+  data/shadow n= 11  cost $   77.31  current mark $   65.08  (pnl   -12.24, -15.8%)
+      dead<2c    n=  6  cost $  55.85  mark $  50.01  (  -5.84)
+      locked>98c n=  4  cost $  21.46  mark $  14.83  (  -6.63)
+      contested  n=  1  cost $   0.01  mark $   0.24  (  +0.23)
+== data/shadow_vg/state.json  end=2026-10-15T12:00:00Z
+  data/shadow_vg n= 21  cost $  164.43  current mark $  159.33  (pnl    -5.10, -3.1%)
+      dead<2c    n= 16  cost $ 121.66  mark $ 151.07  ( +29.41)
+      locked>98c n=  4  cost $  42.76  mark $   8.01  ( -34.74)
+      contested  n=  1  cost $   0.01  mark $   0.24  (  +0.23)
+== union (unique conditions)
+  union      n= 25  cost $  185.58  current mark $  180.79  (pnl    -4.79, -2.6%)
+      dead<2c    n= 18  cost $ 141.67  mark $ 165.72  ( +24.05)
+      locked>98c n=  6  cost $  43.90  mark $  14.83  ( -29.08)
+      contested  n=  1  cost $   0.01  mark $   0.24  (  +0.23)
+
+$ python3 scripts/cohort_mark.py --end 2026-10-15T12:00:00Z
+== data/shadow/state.json  end=2026-10-15T12:00:00Z
+  data/shadow n= 11  cost $   77.31  current mark $   65.08  (pnl   -12.24, -15.8%)
+      dead<2c    n=  6  cost $  55.85  mark $  50.01  (  -5.84)
+      locked>98c n=  4  cost $  21.46  mark $  14.83  (  -6.63)
+      contested  n=  1  cost $   0.01  mark $   0.24  (  +0.23)
+== data/shadow_vg/state.json  end=2026-10-15T12:00:00Z
+  data/shadow_vg n= 21  cost $  164.43  current mark $  159.33  (pnl    -5.10, -3.1%)
+      dead<2c    n= 16  cost $ 121.66  mark $ 151.07  ( +29.41)
+      locked>98c n=  4  cost $  42.76  mark $   8.01  ( -34.74)
+      contested  n=  1  cost $   0.01  mark $   0.24  (  +0.23)
+== union (unique conditions)
+  union      n= 25  cost $  185.58  current mark $  180.79  (pnl    -4.79, -2.6%)
+      dead<2c    n= 18  cost $ 141.67  mark $ 165.72  ( +24.05)
+      locked>98c n=  6  cost $  43.90  mark $  14.83  ( -29.08)
+      contested  n=  1  cost $   0.01  mark $   0.24  (  +0.23)
+
+$ python3 scripts/adjudicate.py --equity-live
+================================================================
+ADJUDICATION  2026-10-16 14:53:39
+================================================================
+
+### data/shadow
+  cycles 1681  fills 3387  mint 83%
+  merges 749  sets 7123.1  merge gain $+557.63  (avg/set 7.83%)
+  settled past runs $-196.16  (259 events)
+  NEWLY settled positions 0: cost $0.00 -> pay $0.00  pnl $+0.00
+  open inventory 6067 sh  cost $1790.70  (181 buckets)
+  ---> REALIZED TOTAL (merges+settled) $+361.47   vs eq_wx $+1477.49 (CIRCULAR, ignore for A/B)
+  capital: avg inventory $2590  realized/avg-inv +14.15%  turnover 4.66x  holding 11.7h
+  queue replay (2h): shadow model $+67.43 / FIFO $+55.11   fills 208/335   (desk booked $+132.56; replay self-check 95% of 342 recorded)
+  equity (market marks): mid $-85.62 (vs realized $-447.09)  flat(0.5) $+333.66  stale 24%  maxDD $352.87
+  equity (CLOB hist) $+1136.41   (live book $-65.66 / bid $-182.84)
+
+### data/shadow_vg
+  cycles 1669  fills 3423  mint 84%
+  merges 702  sets 6694.0  merge gain $+499.57  (avg/set 7.46%)
+  settled past runs $-349.11  (264 events)
+  NEWLY settled positions 6: cost $87.79 -> pay $91.35  pnl $+3.57
+  open inventory 6557 sh  cost $1681.54  (210 buckets)
+  ---> REALIZED TOTAL (merges+settled) $+154.03   vs eq_wx $+1659.67 (CIRCULAR, ignore for A/B)
+  capital: avg inventory $1703  realized/avg-inv +8.84%  turnover 5.97x  holding 9.4h
+  queue replay (2h): shadow model $+111.28 / FIFO $+97.82   fills 261/378   (desk booked $+154.61; replay self-check 94% of 396 recorded)
+  equity (market marks): mid $-289.23 (vs realized $-439.69)  flat(0.5) $+138.20  stale 30%  maxDD $413.23
+  equity (CLOB hist) $+923.22   (live book $-260.97 / bid $-378.39)
+  worst settled legs:
+    0xa27a044950 cost  11.42 pay   0.00 pnl -11.42
+    0x12f2ab4f9a cost  11.02 pay   0.00 pnl -11.02
+    0x8ffa2dbf86 cost   6.10 pay   0.00 pnl  -6.10
+    0xe6b21b13a3 cost   2.34 pay   0.00 pnl  -2.34
+    0x2e07075a23 cost   0.69 pay   0.00 pnl  -0.69
+
+--- verdict (realized+settled, NOT eq_wx) ---
+  data/shadow          realized $+361.47   merge $+557.63  settled $+0.00  (0 settled)  FIFO(2h) $+55.11/shadow $+67.43
+  data/shadow_vg       realized $+154.03   merge $+499.57  settled $+3.57  (6 settled)  FIFO(2h) $+97.82/shadow $+111.28
+  capital view (overlap window, from 10-14 11:04): +13.49% vs +8.84%  -> SYMMETRIC WINS ON CAPITAL
+  market marks (equity_curve, §67):
+    data/shadow          mid $  -85.62  flat $ +333.66  hist $+1136.41  book $  -65.66   stale 24%
+    data/shadow_vg       mid $ -289.23  flat $ +138.20  hist $ +923.22  book $ -260.97   stale 30%
+  value-gate minus symmetric: $-207.44  -> SYMMETRIC WINS
+
+$ python3 scripts/gate_scorecard.py --days 14
+resolved buckets: 4631   winners: 421   markets: 421  (last 14 days)
+Brier 0.0623   (uniform-prior baseline 0.0826)   lower is better
+
+ min_p  dead_n  dead_won  locked_n  locked_lost  contested
+  0.02    2509         4         0            0       2122
+  0.05    2851        13         1            0       1779
+  0.10    3216        35         1            0       1414
+  0.15    3481        71         2            0       1148
+
+         bin      n   mean_p  win_rate
+ 0.00-0.01    2309    0.001     0.001
+ 0.01-0.02     200    0.014     0.005
+ 0.02-0.05     342    0.033     0.026
+ 0.05-0.10     365    0.073     0.060
+ 0.10-0.20     497    0.147     0.155
+ 0.20-0.35     552    0.271     0.237
+ 0.35-0.50     356    0.416     0.486
+ 0.50-0.65       6    0.517     0.167
+ 0.65-0.80       2    0.785     1.000
+ 0.80-0.90       1    0.869     1.000
+ 0.95-1.01       1    0.978     1.000
+
+catastrophic cases (dead bucket that WON / locked bucket that LOST):
+  p=0.001 DEAD-but-WON   amsterdam      9°C
+  p=0.007 DEAD-but-WON   milan          9°C
+  p=0.008 DEAD-but-WON   denver         52-53°F
+  p=0.018 DEAD-but-WON   seoul          28°C
+  p=0.022 DEAD-but-WON   chongqing      22°C
+  p=0.025 DEAD-but-WON   beijing        6°C or below
+  p=0.026 DEAD-but-WON   hong-kong      26°C
+  p=0.033 DEAD-but-WON   cape-town      25°C
+  p=0.035 DEAD-but-WON   hong-kong      26°C
+  p=0.039 DEAD-but-WON   warsaw         13°C
+  p=0.041 DEAD-but-WON   chengdu        29°C
+  p=0.045 DEAD-but-WON   beijing        23°C
+  p=0.049 DEAD-but-WON   busan          28°C
+
+worst miscalibrations (|p - win| largest, contested only):
+  p=0.022 win=1  chongqing      22°C
+  p=0.025 win=1  beijing        6°C or below
+  p=0.026 win=1  hong-kong      26°C
+  p=0.033 win=1  cape-town      25°C
+  p=0.035 win=1  hong-kong      26°C
+  p=0.039 win=1  warsaw         13°C
+  p=0.041 win=1  chengdu        29°C
+  p=0.045 win=1  beijing        23°C
+  p=0.049 win=1  busan          28°C
+  p=0.052 win=1  amsterdam      20°C
+  p=0.059 win=1  beijing        4°C
+  p=0.061 win=1  los-angeles    56-57°F
+
+$ python3 scripts/equity_curve.py --grid 300 --clob --clob-history --csv data/equity_curve.csv
+
+=== data/shadow
+  window 10-14 10:49 -> 10-16 14:54  (52.09h, 1881 samples)
+  cash  -1429.89   inventory mid  1344.26   bid  1146.74   (181 conds)
+  equity mid    -85.62   bid   -283.15   (start +0.00, peak +197.49, min -214.58)
+  max drawdown $352.87   time-underwater 99%   realized +361.47
+  arm self-mark: eq_mkt 296.82 (recon diff vs flat +36.84)   eq_wx 1482.19
+  equity flat (stale parts at 0.50, arm convention)   +333.66
+  equity CLOB-book   -65.66 (bid  -182.84)  [live order books t=14:54; 181 conds, tape fallback 0, one-sided 15]
+  equity hist      +1136.41  (CLOB last-trade history; start +0.00, peak +1136.41, min -204.90, maxDD $208.92, covers 100%)
+  STALE marks: $316.63 of $1344.26 inventory (24%), 48/181 conds, worst age 20.8h
+  hourly equity (mid | hist):
+    10-14 10:49  mid     0.00   hist     0.00   inv     0.00   stale  54%
+    10-14 11:01  mid    -0.29   hist    -0.29   inv   146.35   stale   0%
+    10-14 12:00  mid   -26.53   hist   -26.53   inv   710.68   stale   1%
+    10-14 13:01  mid   -40.18   hist   -40.18   inv  1020.32   stale  69%
+    10-14 14:03  mid   -42.73   hist   -42.65   inv  1186.21   stale  59%
+    10-14 15:01  mid   -47.14   hist   -47.14   inv  1366.49   stale  51%
+    10-14 16:03  mid   -50.44   hist   -50.44   inv  1446.92   stale  49%
+    10-14 17:03  mid   -62.85   hist   -63.14   inv  1533.92   stale  46%
+    10-14 18:00  mid   -93.85   hist   -93.47   inv  1585.31   stale  30%
+    10-14 19:01  mid  -100.83   hist  -100.48   inv  1641.78   stale  34%
+    10-14 20:00  mid   -90.61   hist   -89.10   inv  1690.80   stale  33%
+    10-14 21:03  mid  -105.32   hist  -103.95   inv  1723.33   stale  49%
+    10-14 22:01  mid  -105.62   hist  -102.56   inv  1776.22   stale  47%
+    10-14 23:04  mid  -128.01   hist  -118.52   inv  1755.65   stale  48%
+    10-15 00:03  mid  -155.56   hist  -146.76   inv  1745.71   stale  48%
+    10-15 01:04  mid  -158.61   hist  -150.04   inv  1742.51   stale 100%
+    10-15 02:04  mid  -174.14   hist  -166.15   inv  1726.98   stale  51%
+    10-15 03:04  mid  -177.80   hist  -168.53   inv  1689.37   stale  50%
+    10-15 04:02  mid  -133.31   hist  -123.24   inv  1452.03   stale  42%
+    10-15 05:00  mid  -122.84   hist  -109.06   inv  1478.20   stale  39%
+    10-15 06:00  mid   -95.82   hist   -82.40   inv  1506.05   stale  33%
+    10-15 07:00  mid     5.93   hist    20.12   inv  1428.81   stale  29%
+    10-15 08:01  mid    56.32   hist    76.86   inv  1406.38   stale  22%
+    10-15 09:00  mid    58.77   hist    81.11   inv  1400.22   stale  20%
+    10-15 10:00  mid   101.87   hist   121.57   inv  1553.40   stale  18%
+    10-15 11:00  mid   103.25   hist   123.44   inv  1471.80   stale  18%
+    10-15 12:00  mid   136.88   hist   156.52   inv  1473.07   stale  17%
+    10-15 13:04  mid    40.15   hist    65.35   inv  1409.80   stale 100%
+    10-15 14:04  mid    40.15   hist    65.35   inv  1409.80   stale 100%
+    10-15 15:04  mid    40.15   hist    65.35   inv  1409.80   stale 100%
+    10-15 16:04  mid    40.27   hist    65.47   inv  1412.86   stale 100%
+    10-15 17:04  mid    40.27   hist    65.47   inv  1412.86   stale 100%
+    10-15 18:04  mid    65.87   hist    90.63   inv  1444.26   stale  40%
+    10-15 19:04  mid    72.12   hist    98.60   inv  1441.92   stale 100%
+    10-15 20:04  mid    72.12   hist    98.60   inv  1441.92   stale 100%
+    10-15 21:02  mid    61.35   hist    89.41   inv  1356.97   stale  87%
+    10-15 22:01  mid    64.56   hist    91.00   inv  1430.49   stale  83%
+    10-15 23:04  mid    65.46   hist    95.02   inv  1501.63   stale  79%
+    10-16 00:01  mid   115.89   hist   143.27   inv  1486.68   stale  76%
+    10-16 01:04  mid   129.58   hist   148.07   inv  1617.79   stale  68%
+    10-16 02:03  mid   136.83   hist   147.50   inv  1559.79   stale  64%
+    10-16 03:01  mid   181.72   hist   206.27   inv  1448.87   stale  58%
+    10-16 04:00  mid   144.66   hist   182.75   inv  1463.58   stale  54%
+    10-16 05:00  mid   117.78   hist   188.44   inv  1571.46   stale  48%
+    10-16 06:00  mid   133.76   hist   210.91   inv  1625.30   stale  45%
+    10-16 07:00  mid    84.58   hist   198.07   inv  1599.21   stale  42%
+    10-16 08:00  mid   124.48   hist   207.71   inv  1588.49   stale  44%
+    10-16 09:00  mid   157.25   hist   328.28   inv  1504.32   stale  40%
+    10-16 10:01  mid   154.69   hist   382.91   inv  1662.53   stale  35%
+    10-16 11:00  mid   138.00   hist   423.42   inv  1772.20   stale  32%
+    10-16 12:01  mid    57.86   hist   537.44   inv  1667.51   stale  34%
+    10-16 13:00  mid   120.76   hist   680.31   inv  1652.66   stale  34%
+    10-16 14:00  mid   -36.99   hist   842.62   inv  1385.12   stale  27%
+
+=== data/shadow_vg
+  window 10-14 11:01 -> 10-16 14:54  (51.87h, 1905 samples)
+  cash  -1618.87   inventory mid  1329.64   bid  1149.33   (216 conds)
+  equity mid   -289.23   bid   -469.53   (start +0.00, peak +106.45, min -306.78)
+  max drawdown $413.23   time-underwater 99%   realized +150.46
+  arm self-mark: eq_mkt 63.65 (recon diff vs flat +74.55)   eq_wx 1659.67
+  equity flat (stale parts at 0.50, arm convention)   +138.20
+  equity CLOB-book  -260.97 (bid  -378.39)  [live order books t=14:54; 210 conds, tape fallback 6, one-sided 15]
+  equity hist       +923.22  (CLOB last-trade history; start +0.00, peak +923.22, min -163.55, maxDD $212.28, covers 100%)
+  STALE marks: $392.57 of $1329.64 inventory (30%), 59/216 conds, worst age 20.8h
+  hourly equity (mid | hist):
+    10-14 11:01  mid     0.00   hist     0.00   inv     0.00   stale  60%
+    10-14 12:00  mid   -48.98   hist   -49.02   inv   674.20   stale   0%
+    10-14 13:01  mid   -40.63   hist   -40.63   inv   909.32   stale  70%
+    10-14 14:01  mid   -52.08   hist   -52.18   inv  1253.61   stale  51%
+    10-14 15:01  mid   -52.62   hist   -52.60   inv  1419.29   stale  45%
+    10-14 16:01  mid   -63.41   hist   -62.82   inv  1510.62   stale  42%
+    10-14 17:01  mid   -48.69   hist   -52.75   inv  1554.53   stale  43%
+    10-14 18:00  mid   -41.92   hist   -43.56   inv  1585.80   stale  26%
+    10-14 19:00  mid   -50.27   hist   -53.48   inv  1685.51   stale  29%
+    10-14 20:00  mid   -57.06   hist   -57.41   inv  1723.72   stale  29%
+    10-14 21:01  mid   -76.94   hist   -78.43   inv  1756.73   stale  47%
+    10-14 22:01  mid   -65.84   hist   -66.32   inv  1822.14   stale  45%
+    10-14 23:01  mid   -86.44   hist   -79.30   inv  1809.42   stale  46%
+    10-15 00:01  mid  -108.34   hist  -104.00   inv  1803.42   stale  46%
+    10-15 01:01  mid  -139.81   hist  -135.48   inv  1773.39   stale 100%
+    10-15 02:01  mid  -142.16   hist  -137.62   inv  1771.04   stale 100%
+    10-15 03:01  mid  -148.06   hist  -142.26   inv  1684.37   stale  45%
+    10-15 04:01  mid  -125.71   hist  -120.60   inv  1569.11   stale  40%
+    10-15 05:00  mid  -124.91   hist  -117.12   inv  1568.16   stale  39%
+    10-15 06:01  mid   -46.64   hist   -40.54   inv  1499.16   stale  33%
+    10-15 07:00  mid   -44.20   hist   -37.85   inv  1444.91   stale  33%
+    10-15 08:01  mid    36.89   hist    57.60   inv  1420.75   stale  25%
+    10-15 09:00  mid    38.97   hist    69.92   inv  1464.58   stale  27%
+    10-15 10:00  mid    61.41   hist    90.01   inv  1552.82   stale  24%
+    10-15 11:01  mid    28.13   hist    54.63   inv  1488.21   stale  25%
+    10-15 12:00  mid    -5.46   hist    19.20   inv  1582.28   stale  24%
+    10-15 13:01  mid  -108.60   hist   -75.39   inv  1484.35   stale 100%
+    10-15 14:01  mid  -108.60   hist   -75.39   inv  1484.35   stale 100%
+    10-15 15:01  mid  -108.60   hist   -75.39   inv  1484.35   stale 100%
+    10-15 16:01  mid  -108.55   hist   -75.34   inv  1481.90   stale 100%
+    10-15 17:01  mid  -108.55   hist   -75.34   inv  1481.90   stale 100%
+    10-15 18:01  mid   -54.29   hist   -28.73   inv  1517.33   stale  45%
+    10-15 19:01  mid   -48.88   hist   -20.86   inv  1514.71   stale 100%
+    10-15 20:01  mid   -48.88   hist   -20.71   inv  1514.71   stale 100%
+    10-15 21:00  mid   -59.92   hist   -27.08   inv  1501.96   stale  90%
+    10-15 22:01  mid   -53.61   hist   -23.15   inv  1396.92   stale  87%
+    10-15 23:01  mid   -57.51   hist   -29.31   inv  1473.08   stale  82%
+    10-16 00:01  mid   -54.29   hist   -24.19   inv  1499.89   stale  80%
+    10-16 01:01  mid   -50.43   hist   -23.23   inv  1564.60   stale  76%
+    10-16 02:00  mid   -40.42   hist   -19.51   inv  1450.10   stale  74%
+    10-16 03:01  mid    10.31   hist    39.30   inv  1422.63   stale  70%
+    10-16 04:00  mid    -5.88   hist    40.31   inv  1434.91   stale  63%
+    10-16 05:00  mid   -75.02   hist    -1.70   inv  1506.94   stale  56%
+    10-16 06:00  mid   -86.11   hist    17.67   inv  1590.22   stale  53%
+    10-16 07:00  mid  -117.99   hist     7.03   inv  1635.79   stale  49%
+    10-16 08:00  mid   -90.27   hist    50.07   inv  1566.71   stale  51%
+    10-16 09:00  mid   -77.94   hist   146.69   inv  1520.85   stale  47%
+    10-16 10:01  mid  -108.68   hist   179.07   inv  1539.86   stale  40%
+    10-16 11:00  mid  -100.89   hist   217.49   inv  1737.19   stale  36%
+    10-16 12:01  mid  -158.18   hist   329.43   inv  1544.08   stale  37%
+    10-16 13:00  mid  -132.43   hist   478.88   inv  1651.90   stale  34%
+    10-16 14:00  mid  -199.07   hist   683.84   inv  1481.42   stale  29%
+
+-- overlap window (both arms) --
+  data/shadow        TWA equity $    14.08 over 51.87h   end    -85.62   maxDD $352.87
+  data/shadow_vg     TWA equity $   -75.47 over 51.87h   end   -289.23   maxDD $413.23
+
+-- equity verdict --
+  data/shadow        equity    -85.62 (bid   -283.15)   realized +361.47   maxDD $352.87   underwater  99%
+  data/shadow_vg     equity   -289.23 (bid   -469.53)   realized +150.46   maxDD $413.23   underwater  99%
+  equity winner (tape-mid): SYMMETRIC  ($-85.62 vs $-289.23)
+  equity winner (CLOB hist): SYMMETRIC  ($1136.41 vs $923.22)
+  CLOB-now winner: SYMMETRIC  ($-65.66 vs $-260.97)
+  NOTE: tape-mid freezes at universe dropout (see the stale line); CLOB hist/book are the honest 'now' marks.
+
+wrote data/equity_curve.csv
+
+$ python3 scripts/verdict_check.py --in-chain --cohort 2026-10-15T12:00:00Z --report data/post_settle_2026-10-15.txt
+verdict check  cohort=2026-10-15T12:00:00Z  report=data/post_settle_2026-10-15.txt  2026-10-16 14:54:25
+  [ok  ] 1 done & tail     skipped in-chain (the .done marker is written after this report)
+  [ok  ] 2 ledger audit    data/shadow: real=0 stale=0; data/shadow_vg: real=0 stale=0
+  [ok  ] 3 prereg verify   6 file(s); scored n=382 (model $3956 vs market $3044 vs ACTUAL $2356); Brier n=382; post-close excluded in 2
+  [ok  ] 4 adjudicate      symmetric $+361.47 vs value-gate $+154.03 -> SYMMETRIC; capital 13.49% vs 8.84% (SYMMETRIC WINS ON CAPITAL)
+  [ok  ] 5 gate scorecard  Brier 0.0623; min_p 0.02: dead 4/2509 WON, locked-lost 0; 13 catastrophic row(s) listed
+  [ok  ] 6 equity curve    mid/hist/book marks both arms; winners -> tape-mid: SYMMETRIC, CLOB hist: SYMMETRIC
+  --- criterion 1 raw table (manual conclusion into FINDINGS) ---
+    prereg_2026-10-14_data_shadow.json           lead  28.4h  n  89  cost $ 692.98  model $ 763.57  market $ 669.73  ACTUAL $ 529.12  pnl $-163.86  Brier 0.2119 (n=89)  paired: model 0.2119 vs market 0.1551 (n=89, diff +0.0568)
+    prereg_2026-10-14_data_shadow_vg.json        lead  28.4h  n  97  cost $ 805.58  model $1105.60  market $ 777.60  ACTUAL $ 592.11  pnl $-213.47  Brier 0.2254 (n=97)  paired: model 0.2254 vs market 0.1622 (n=97, diff +0.0632)
+    prereg_2026-10-14_t1630_data_shadow.json     lead  27.6h  n  94  cost $ 802.58  model $ 897.35  market $ 762.02  ACTUAL $ 614.33  pnl $-188.25  Brier 0.2022 (n=94)  paired: model 0.2022 vs market 0.1446 (n=94, diff +0.0576)
+    prereg_2026-10-14_t1630_data_shadow_vg.json  lead  27.6h  n 102  cost $ 873.27  model $1189.18  market $ 834.42  ACTUAL $ 620.72  pnl $-252.54  Brier 0.2145 (n=102)  paired: model 0.2145 vs market 0.1520 (n=102, diff +0.0625)
+(in-chain self-check: node 1 runs post-hoc on the .done marker)
+  --- criterion 1 pooled (model vs market, paired) ---
+  freeze 10-14 15:34 (lead 28.4h)  n=112  model 0.2182  market 0.1603  diff(model-market) +0.0579  t=+3.32  -> MARKET BETTER
+  freeze 10-14 16:24 (lead 27.6h)  n=116  model 0.2107  market 0.1517  diff(model-market) +0.0590  t=+3.42  -> MARKET BETTER
+  pooled  n=228  model 0.2144  market 0.1559  diff(model-market) +0.0585  t=+4.77  -> MARKET BETTER
+ACCEPTED (6/6 acceptance nodes)
+
+================================================================
+end of report

@@ -1,0 +1,10 @@
+{
+ "tag": "2026-10-17",
+ "folded_at": "2026-10-18 14:29:51",
+ "where": [
+  "CONCLUSION \u00a71/\u00a72b/\u00a76",
+  "FINDINGS \u00a7101(+\u9644\u6ce8)"
+ ],
+ "batch": "4/4",
+ "verdict": "cumulative sym +494.95 vs vg +293.27; BATCH cohort sym +197.55 vs vg +389.25 -> VALUE GATE WINS +191.70; criterion1 MARKET better insignificant t=+0.08; capital VG +0.89pp -> review path, add 10-18/10-19"
+}

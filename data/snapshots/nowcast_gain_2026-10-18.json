@@ -1,0 +1,27 @@
+{
+ "units": 64516,
+ "strata": {
+  "lead 0-1": {
+   "n": 64516,
+   "brier_p": 0.0653,
+   "brier_p_n": 64516,
+   "brier_p_grid": 0.0749,
+   "brier_p_grid_n": 64516,
+   "brier_p_none": 0.0741,
+   "brier_p_none_n": 64516,
+   "pair_pure": {
+    "diff": -0.0088,
+    "t": -40.24,
+    "n": 64516
+   },
+   "pair_grid": {
+    "diff": -0.0096,
+    "t": -36.07,
+    "n": 64516
+   }
+  }
+ },
+ "metar_moved": 10820,
+ "comparable": 64516,
+ "ts": 1792304783
+}
