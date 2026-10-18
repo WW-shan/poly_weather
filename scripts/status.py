@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """One-screen pipeline status: processes, tape freshness, shadow P&L."""
 import os, json, time, glob, subprocess, sys
+import watchdog
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.chdir(ROOT)
 
@@ -18,10 +19,10 @@ print("== processes ==")
 out = subprocess.run(['pgrep','-fl',
                       'recorder.py|sweeper.py|shadow.py|post_settle.py|adjudicate.py|prereg_watch.py|watchdog.py'],
                      capture_output=True, text=True)
-plines = [l.strip() for l in (out.stdout or '').splitlines()]
+plines = watchdog.visible_daemon_lines(out.stdout or '')
 for l in sorted(plines, key=lambda s: s.split()[1] if len(s.split()) > 1 else s):
     print("  " + l[:120])
-if not out.stdout.strip(): print("  (none running)")
+if not plines: print("  (none running)")
 else:
     # one line per expected daemon: the supervisor counts on exactly these
     import collections

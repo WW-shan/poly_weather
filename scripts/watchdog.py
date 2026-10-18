@@ -37,6 +37,16 @@ def acquire_lock(path=LOCK_PATH):
     fh.flush()
     return fh
 
+
+def visible_daemon_lines(text):
+    """Return real daemon lines, excluding pgrep's own command line.
+
+    `pgrep -fl <alternation>` matches itself because the pattern is in its
+    argv, which made status.py report a phantom duplicate recorder.
+    """
+    return [line.strip() for line in (text or '').splitlines()
+            if 'scripts/' in line]
+
 # name -> (log file, argv, pgrep pattern).  Patterns must be DISTINCT so that a
 # live A/B process never masks a dead one (e.g. the value-gate shadow vs main).
 PROCS = {

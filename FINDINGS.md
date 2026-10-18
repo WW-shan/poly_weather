@@ -3768,10 +3768,13 @@ watchdog 的 duplicate 逻辑又反复重启 `tag_scan_daily`,使问题自放大
 - `tag_scan_daily.watchdog_keepalive()` 改为检查同一把锁,不再依赖 pgrep。
 - 修复每日 `tape_health_*.json` 写入缺少 `json` 导入导致的 `NameError`,
   并抽出可回归测试的 `write_tape_health()`。
+- 修复 `status.py` 把 `pgrep -fl` 自身命令误计为 recorder 的假重复
+  (面板曾显示 recorder x2);进程列表只保留含 `scripts/` 的真实命令行。
 - `.watchdog.lock` 加入 `.gitignore`。
 
 **验证(00:04-00:06 CST)**:
 - 全量回归 **46/46 PASS**;
 - 手动再启动一个 watchdog 得到 `watchdog already running; exiting`;
 - 现场收敛为 1 个 watchdog、1 个 tag_scan_daily,无递归新实例;
+- `status.py` 进程计数恢复为 recorder x1、sweeper x1、shadow x8;
 - 每日链完整跑完,`tape_health_2026-10-19.json` 正常落盘。

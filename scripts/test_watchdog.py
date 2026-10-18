@@ -234,6 +234,21 @@ def test_tape_health_snapshot_written():
     print("tape-health snapshot writes     : OK")
 
 
+def test_status_filter_ignores_pgrep_self():
+    """status.py must not count its own `pgrep -fl` command as a daemon."""
+    text = (
+        '6085 pgrep -fl recorder.py|sweeper.py|shadow.py\n'
+        '2131 /usr/bin/python3 scripts/recorder.py --minutes 1440\n'
+        '2133 /usr/bin/python3 scripts/sweeper.py --minutes 1440\n'
+    )
+    got = watchdog.visible_daemon_lines(text)
+    assert got == [
+        '2131 /usr/bin/python3 scripts/recorder.py --minutes 1440',
+        '2133 /usr/bin/python3 scripts/sweeper.py --minutes 1440',
+    ], got
+    print("status ignores pgrep self       : OK")
+
+
 def main():
     test_restart_when_missing()
     test_pids_track_reality()
@@ -247,6 +262,7 @@ def main():
     test_watchdog_singleton_lock()
     test_keepalive_sees_singleton_lock()
     test_tape_health_snapshot_written()
+    test_status_filter_ignores_pgrep_self()
     print("\nALL WATCHDOG TESTS PASSED")
 
 

@@ -470,7 +470,8 @@ PLAN.md                    本文件
 - [x] **监督链单例锁(10-19 00:04)**:watchdog 持有 `.watchdog.lock`;
       tag_scan_daily 的 keepalive 改用同一把锁,避免 pgrep 假阴性导致
       watchdog/scan_tags 递归派生。修复 tape-health JSON 写入缺 `json`
-      导入;全量回归 46/46,现场收敛为单 watchdog。
+      导入,以及 status.py 把 pgrep 自身计成重复 recorder 的假阳性;
+      全量回归 46/46,现场收敛为单 watchdog。
 - [x] **磁带快照停摆修复(10-18 23:30)**:zombie/启动宽限 + smart-search timeout +
   books 30s/4 并发 + trades/extra-trades 预算 + shadow settle 8s 预算;一轮 books
   覆盖 60→791 bucket,影子盘恢复报价。回归 `test_watchdog.py`、`test_tape_watch.py`、
