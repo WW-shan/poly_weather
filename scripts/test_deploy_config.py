@@ -23,6 +23,11 @@ def main():
     assert 'python3 -m venv .venv' in readme
     assert '.venv/bin/pip install -r requirements.txt' in readme
     assert '/opt/poly_weather/.venv/bin/python3' in readme
+    preflight = read('deploy/preflight.sh')
+    assert 'live.py --check' in preflight
+    assert 'live.py --preflight' in preflight
+    assert 'ALLOW_LIVE' in preflight
+    assert 'sudo bash deploy/preflight.sh' in readme
     print('deploy config: venv + guarded live service : OK')
 
 

@@ -80,6 +80,15 @@ sudo systemctl status poly-weather-watchdog.service --no-pager
 同时确认:磁盘 >20GB、NTP 正常、`books.jsonl` 在 5 分钟内更新、
 `logs_watchdog.txt` 无反复重启、外部告警能收到。
 
+可先运行只读的一键检查(需要 sudo 读取 0600 env):
+
+```bash
+sudo bash deploy/preflight.sh /opt/poly_weather
+```
+
+它检查 venv/依赖/脚本编译、env 权限、磁盘、CLOB 连通和实盘账户；
+不会下单或改配置。
+
 排障入口:
 
 ```bash

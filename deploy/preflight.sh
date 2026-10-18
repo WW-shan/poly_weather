@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+# Read-only VPS preflight. Run with sudo so it can inspect the 0600 env file.
+set -euo pipefail
+
+ROOT="${1:-/opt/poly_weather}"
+ENV_FILE="${POLY_ENV_FILE:-/etc/poly-weather.env}"
+PY="$ROOT/.venv/bin/python3"
+FAIL=0
+
+ok()   { printf '  [ok]   %s\n' "$*"; }
+warn() { printf '  [warn] %s\n' "$*"; }
+bad()  { printf '  [FAIL] %s\n' "$*"; FAIL=1; }
+
+echo "== paths =="
+[ -d "$ROOT" ] && ok "root $ROOT" || bad "missing root $ROOT"
+[ -x "$PY" ] && ok "venv python $PY" || bad "missing venv python $PY"
+
+echo "== python deps =="
+if [ -x "$PY" ]; then
+  if "$PY" -c 'import polymarket_client, eth_account' 2>/dev/null; then
+    ok "polymarket_client + eth_account"
+  else
+    bad "runtime dependencies missing; run .venv/bin/pip install -r requirements.txt"
+  fi
+  if "$PY" -m py_compile "$ROOT"/scripts/*.py 2>/dev/null; then
+    ok "scripts compile"
+  else
+    bad "scripts failed py_compile"
+  fi
+fi
+
+echo "== env =="
+if [ -f "$ENV_FILE" ]; then
+  mode="$(stat -c '%a' "$ENV_FILE" 2>/dev/null || stat -f '%Lp' "$ENV_FILE")"
+  [ "$mode" = "600" ] && ok "env permissions 600" || warn "env permissions $mode (expected 600)"
+  set -a
+  # shellcheck disable=SC1090
+  . "$ENV_FILE"
+  set +a
+  [ -n "${PM_PROXY:-}" ] && ok "PM_PROXY set" || warn "PM_PROXY unset (direct connection)"
+else
+  warn "missing $ENV_FILE (research mode only)"
+fi
+
+echo "== disk =="
+free_gb="$(df -Pk "$ROOT" | awk 'NR==2 {printf "%d", $4/1024/1024}')"
+if [ "${free_gb:-0}" -ge 20 ]; then ok "${free_gb}GB free"; else bad "${free_gb}GB free (<20GB)"; fi
+
+echo "== protocol =="
+if [ -x "$PY" ] && (cd "$ROOT" && "$PY" scripts/live.py --check); then
+  ok "CLOB protocol constants reachable"
+else
+  bad "live.py --check failed"
+fi
+
+echo "== live guard =="
+if [ -e /etc/poly-weather/ALLOW_LIVE ]; then
+  warn "ALLOW_LIVE is present; real orders are enabled"
+else
+  ok "ALLOW_LIVE absent (live service disabled)"
+fi
+
+echo "== account =="
+if [ -n "${PRIVATE_KEY:-}" ]; then
+  if (cd "$ROOT" && "$PY" scripts/live.py --preflight); then
+    ok "live account preflight"
+  else
+    bad "live account preflight failed"
+  fi
+else
+  warn "PRIVATE_KEY unset; account preflight skipped (research mode)"
+fi
+
+echo
+if [ "$FAIL" -eq 0 ]; then
+  echo "PREFLIGHT: OK"
+else
+  echo "PREFLIGHT: FAILED"
+fi
+exit "$FAIL"

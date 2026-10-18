@@ -3812,4 +3812,5 @@ watchdog 的 duplicate 逻辑又反复重启 `tag_scan_daily`,使问题自放大
 **修复**:watchdog/live 单元统一改为
 `/opt/poly_weather/.venv/bin/python3`;`deploy/README.md` 增加
 `python3 -m venv .venv`、`pip install -r requirements.txt`、venv 预检和
-journalctl 排障步骤。新增 `test_deploy_config.py` 静态回归。
+journalctl 排障步骤;新增只读 `deploy/preflight.sh`(venv/依赖/env 权限/
+磁盘/CLOB/ALLOW_LIVE/账户)和 `test_deploy_config.py` 静态回归。
