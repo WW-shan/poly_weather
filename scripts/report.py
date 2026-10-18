@@ -8,12 +8,14 @@ def ago(ts):
     return f"{d/60:.0f}m" if d < 5400 else f"{d/3600:.1f}h"
 
 st = json.load(open('data/shadow/state.json'))
+run0 = st.get('started', 0)          # only this run's events (events.jsonl is append-only across restarts)
 ev = [json.loads(l) for l in open('data/shadow/events.jsonl') if l.strip()]
+ev = [e for e in ev if e.get('ts', 0) >= run0]
 fills = [e for e in ev if e['ev'] == 'fill']
 merges = [e for e in ev if e['ev'] == 'merge']
 settles = [e for e in ev if e['ev'] == 'settle']
-t0 = min((f['print_ts'] for f in fills), default=time.time())
-hours = max((time.time() - t0) / 3600, 1e-6)
+hours = max((time.time() - run0) / 3600, 1e-6) if run0 else \
+        max((time.time() - min((f['print_ts'] for f in fills), default=time.time())) / 3600, 1e-6)
 
 print("=" * 62)
 print(f"SHADOW DESK REPORT   cycles {st['cycle']}   running {hours:.1f}h")

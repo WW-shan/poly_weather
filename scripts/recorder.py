@@ -16,17 +16,28 @@ parameter the P&L model is most sensitive to.
 import sys, os, json, time, argparse, signal
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import datetime
-from pmlib import fetch
+from pmlib import fetch, atomic_write_json
 from scan import get_events, books, best
 
 CLOB = "https://clob.polymarket.com"
 DATA = "https://data-api.polymarket.com"
+# C1 step 2: non-weather tracked markets live in their own files so nothing in
+# the weather pipeline (cohort discovery, shadow desks, verdicts) can see them.
+EXTRA_UNI = 'data/tape/nonweather_universe.json'
+EXTRA_BOOKS = 'data/tape/nonweather_books.jsonl'
+EXTRA_TRADES = 'data/tape/nonweather_trades.jsonl'
 STOP = False
 signal.signal(signal.SIGINT, lambda *a: globals().__setitem__('STOP', True))
 
 def parse_end(s):
     try:
-        return datetime.datetime.strptime(s, '%Y-%m-%dT%H:%M:%SZ').timestamp()
+        # NB: strptime() yields a NAIVE datetime and .timestamp() would read it as
+        # LOCAL time, silently subtracting the UTC offset.  In CST that expelled
+        # every market ending 12:00Z at 12:00 local -- 8h early.  Snapshot proof:
+        # 11:38:46 1224 rows (615 with end 12:00Z) -> 12:02:19 615 rows / 0 such
+        # rows; the 609 evicted buckets were live until 20:00 CST.  Same idiom as
+        # pmlib/shadow/edge_ledger: mktime(naive) then subtract the local offset.
+        return time.mktime(time.strptime(s, '%Y-%m-%dT%H:%M:%SZ')) - time.timezone
     except Exception:
         return 0.0
 
@@ -51,6 +62,60 @@ def universe(min_vol=50.0, max_spread=0.20, force=False):
                              vol24=m.get('volume24hr') or 0, end=m.get('endDate')))
     return rows
 
+def load_disk_universe(path='data/tape/universe.json'):
+    """Last committed universe ([] if missing/corrupt).  Best-effort on purpose:
+    a torn file must never stop the writer -- merge_universe() treats [] as
+    'no prior membership'."""
+    try:
+        d = json.load(open(path))
+        return d if isinstance(d, list) else []
+    except Exception:
+        return []
+
+def merge_universe(old, new, now=None):
+    """Union of tracked buckets, end-bounded: keep every not-yet-expired old
+    member and let fresh rows win on conflict.
+
+    Gamma's event paging is unreliable -- a refresh can return a strict subset
+    of the live universe (observed 728 -> 348 buckets at 17:13 CST with 17:02
+    still at 728; single-page fetches returned 100/100/100/58/0 rows).  Blindly
+    accepting a partial set silently EVICTS live markets: the recorder stops
+    writing their books, the desk marks held inventory stale (66% stale / flat
+    mark inflated), and the sweeper stops pulling their prints.  Since
+    membership is already bounded by `end` (rows are dropped the moment their
+    endDate passes), the safe direction is monotone union: membership only
+    shrinks through expiry, never through an unlucky fetch.
+    """
+    now = time.time() if now is None else now
+    fresh = {r.get('conditionId'): r for r in (new or []) if r.get('conditionId')}
+    out, seen = [], set()
+    for r in old or []:
+        key = r.get('conditionId')
+        if not key or key in seen: continue
+        r = fresh.get(key, r)                      # fresh fields win
+        if parse_end(r.get('end') or '') < now: continue
+        seen.add(key); out.append(r)
+    for r in new or []:
+        key = r.get('conditionId')
+        if not key or key in seen: continue
+        if parse_end(r.get('end') or '') < now: continue
+        seen.add(key); out.append(r)
+    return out
+
+def load_extra(path=EXTRA_UNI):
+    """Non-weather tracked markets (written by nonweather_universe.py).  Best
+    effort: a missing/corrupt file just means 'no extras this cycle'."""
+    try:
+        rows = json.load(open(path))
+    except Exception:
+        return []
+    if not isinstance(rows, list):
+        return []
+    now = time.time()
+    return [r for r in rows if r.get('conditionId') and r.get('yes') and r.get('no')
+            and parse_end(r.get('end') or '') > now]
+
+
 def snap_books(uni, fh):
     toks = [t for r in uni for t in (r['yes'], r['no'])]
     bk = books(toks)
@@ -62,13 +127,48 @@ def snap_books(uni, fh):
         nb, nbz = best(bn['bids'], 'bid'); na, naz = best(bn['asks'], 'ask')
         if None in (yb, ya, nb, na): continue
         fh.write(json.dumps(dict(ts=ts, cond=r['conditionId'], slug=r['slug'],
+            tick=r.get('tick') or 0.001,
             yes_bid=yb, yes_ask=ya, no_bid=nb, no_ask=na,
             yes_bid_sz=ybz, no_bid_sz=nbz, yes_ask_sz=yaz, no_ask_sz=naz)) + '\n')
         n += 1
     fh.flush()
     return n
 
-def poll_trades(uni, fh, state, max_pages=2, window=1800):
+def poll_extra_trades(extra, fh, state, limit=500, window=86400):
+    """Per-market trades for the non-weather universe.
+
+    The global feed window is ~30s of site-wide trades (measured 2026-10-17:
+    500 rows = 15s), so routing extras through poll_trades captured only ~11%
+    of their trades (scripts/capture_audit.py).  /trades?market=<cond> is
+    market-filtered, so each poll sees a deep window; one request per market
+    every --extra-trade-every seconds gives ~full coverage.
+    """
+    seen = state.setdefault('seen_extra', set())
+    now = int(time.time())
+    if len(seen) > 200000:
+        state['seen_extra'] = seen = {k for k in seen if now - k[0] < window}
+    added = 0
+    for r in extra:
+        d = fetch(f"{DATA}/trades?market={r['conditionId']}&limit={limit}",
+                  force=True, timeout=30)
+        for t in d or []:
+            ts = int(t.get('timestamp') or 0)
+            if not ts or ts < now - window:
+                continue
+            k = (ts, t.get('asset'), float(t.get('price') or 0),
+                 float(t.get('size') or 0), t.get('side'))
+            if k in seen:
+                continue
+            seen.add(k)
+            fh.write(json.dumps(dict(ts=ts, cond=r['conditionId'], price=t['price'],
+                size=t['size'], side=t['side'], asset=t['asset'],
+                wallet=t.get('proxyWallet'), bucket=r.get('bucket') or '')) + chr(10))
+            added += 1
+    fh.flush()
+    return added
+
+
+def poll_trades(uni, fh, state, max_pages=2, window=1800, extra=None, extra_fh=None):
     """Capture the global tape.
 
     The public /trades feed is NOT globally time-ordered across offsets (offset
@@ -77,7 +177,9 @@ def poll_trades(uni, fh, state, max_pages=2, window=1800):
     `verify_capture.py` measures the resulting capture rate against per-market
     ground truth.
     """
-    mkt = {r['conditionId']: r for r in uni}
+    mkt = {r['conditionId']: (fh, r) for r in uni}
+    for r in (extra or []):
+        mkt.setdefault(r['conditionId'], (extra_fh, r))
     seen = state.setdefault('seen', set())
     now = int(time.time())
     if len(seen) > 200000:
@@ -89,16 +191,21 @@ def poll_trades(uni, fh, state, max_pages=2, window=1800):
         for t in d:
             if now - t['timestamp'] > window: continue
             cid = t.get('conditionId')
-            if cid not in mkt: continue
+            ent = mkt.get(cid)
+            if not ent: continue
+            target, row = ent
+            if target is None: continue
             k = (t['timestamp'], cid, t.get('asset'), t['price'], t['size'], t['side'])
             if k in seen: continue
             seen.add(k)
-            fh.write(json.dumps(dict(ts=t['timestamp'], cond=cid, price=t['price'],
+            target.write(json.dumps(dict(ts=t['timestamp'], cond=cid, price=t['price'],
                 size=t['size'], side=t['side'], asset=t['asset'],
-                wallet=t['proxyWallet'], bucket=mkt[cid]['bucket'])) + chr(10))
+                wallet=t['proxyWallet'], bucket=row.get('bucket') or '')) + chr(10))
             added += 1
         if len(d) < 500: break
     fh.flush()
+    if extra_fh is not None:
+        extra_fh.flush()
     return added
 
 def main():
@@ -107,45 +214,81 @@ def main():
     ap.add_argument('--book-every', type=int, default=60)
     ap.add_argument('--trade-every', type=int, default=4)
     ap.add_argument('--refresh-every', type=int, default=1800)
+    ap.add_argument('--extra-trade-every', type=int, default=60,
+                    help='per-market trades poll for the non-weather universe')
     a = ap.parse_args()
-    uni = universe(force=True)
-    json.dump(uni, open('data/tape/universe.json', 'w'))
+    fresh = universe(force=True)
+    uni = merge_universe(load_disk_universe(), fresh)
+    atomic_write_json('data/tape/universe.json', uni)
     with open('data/tape/universe_hist.jsonl', 'a') as fh:
-        fh.write(json.dumps(dict(ts=int(time.time()), rows=uni)) + chr(10))
+        fh.write(json.dumps(dict(ts=int(time.time()), rows=uni, fresh=len(fresh))) + chr(10))
     uni_ts = time.time()
-    print(f"universe: {len(uni)} buckets", flush=True)
+    print(f"universe: {len(uni)} buckets ({len(fresh)} fresh)", flush=True)
     bf = open('data/tape/books.jsonl', 'a')
     tf = open('data/tape/trades.jsonl', 'a')
+    extra = load_extra()
+    ef = open(EXTRA_BOOKS, 'a') if extra else None
+    et = open(EXTRA_TRADES, 'a') if extra else None
+    if extra:
+        print(f"non-weather tracking: {len(extra)} markets -> {EXTRA_BOOKS}", flush=True)
     state = {'seen': set()}
     t_end = time.time() + a.minutes*60
-    last_book = 0.0; last_trade = 0.0
+    last_book = 0.0; last_trade = 0.0; last_xtrade = 0.0
     while time.time() < t_end and not STOP:
         now = time.time()
         if now - uni_ts >= a.refresh_every:
             try:
-                nu = universe(force=True)
+                fresh = universe(force=True)
+                nu = merge_universe(uni, fresh)
                 if nu:
                     uni = nu; uni_ts = time.time()
-                    json.dump(uni, open('data/tape/universe.json', 'w'))
+                    atomic_write_json('data/tape/universe.json', uni)
                     with open('data/tape/universe_hist.jsonl', 'a') as fh:
-                        fh.write(json.dumps(dict(ts=int(time.time()), rows=uni)) + chr(10))
-                    print(f"[{time.strftime('%H:%M:%S')}] universe refreshed: {len(uni)} buckets", flush=True)
+                        fh.write(json.dumps(dict(ts=int(time.time()), rows=uni, fresh=len(fresh))) + chr(10))
+                    print(f"[{time.strftime('%H:%M:%S')}] universe refreshed: {len(uni)} buckets "
+                          f"({len(fresh)} fresh)", flush=True)
             except Exception as e:
                 print("universe err", e, flush=True)
+            old_n = len(extra)
+            extra = load_extra()
+            if extra and old_n and len(extra) != old_n:
+                print(f"[{time.strftime('%H:%M:%S')}] non-weather list reloaded: "
+                      f"{old_n} -> {len(extra)} markets", flush=True)
+            if extra and ef is None:
+                ef = open(EXTRA_BOOKS, 'a'); et = open(EXTRA_TRADES, 'a')
+                print(f"[{time.strftime('%H:%M:%S')}] non-weather tracking ON: "
+                      f"{len(extra)} markets", flush=True)
+            elif not extra and ef is not None:
+                ef.close(); et.close(); ef = et = None
+                print(f"[{time.strftime('%H:%M:%S')}] non-weather tracking OFF", flush=True)
         if now - last_trade >= a.trade_every:
             try:
                 n = poll_trades(uni, tf, state)
                 print(f"[{time.strftime('%H:%M:%S')}] trades +{n}", flush=True)
             except Exception as e: print("trade err", e, flush=True)
             last_trade = now
+        if extra and et is not None and now - last_xtrade >= a.extra_trade_every:
+            try:
+                n2 = poll_extra_trades(extra, et, state)
+                print(f"[{time.strftime('%H:%M:%S')}] non-weather trades +{n2}", flush=True)
+            except Exception as e:
+                print("extra trade err", e, flush=True)
+            last_xtrade = now
         if now - last_book >= a.book_every:
             try:
                 n = snap_books(uni, bf)
-                print(f"[{time.strftime('%H:%M:%S')}] books {n} buckets", flush=True)
+                if extra and ef is not None:
+                    ne = snap_books(extra, ef)
+                    print(f"[{time.strftime('%H:%M:%S')}] books {n} buckets (+{ne} non-weather)",
+                          flush=True)
+                else:
+                    print(f"[{time.strftime('%H:%M:%S')}] books {n} buckets", flush=True)
             except Exception as e: print("book err", e, flush=True)
             last_book = time.time()
         time.sleep(1)
     bf.close(); tf.close()
+    if ef is not None: ef.close()
+    if et is not None: et.close()
     print("done", flush=True)
 
 if __name__ == '__main__':

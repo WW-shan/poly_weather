@@ -1,0 +1,46 @@
+#!/usr/bin/env python3
+"""Offline regression for fill_audit (expected-vs-booked matching).
+
+Run: python3 scripts/test_fill_audit.py
+"""
+import os, sys
+import json, tempfile
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import fill_audit as fa
+
+
+def main():
+    iv = [dict(cond='c1', leg='yes', price=0.30, t0=100, t1=200),
+          dict(cond='c1', leg='no', price=0.68, t0=100, t1=200)]
+    amap = {'y1': ('c1', 'yes'), 'n1': ('c1', 'no')}
+    prints = [
+        dict(ts=150, asset='y1', side='SELL', price=0.29),   # direct fill of yes bid
+        dict(ts=150, asset='y1', side='SELL', price=0.31),   # above bid -> no
+        dict(ts=250, asset='y1', side='SELL', price=0.20),   # outside interval -> no
+        dict(ts=150, asset='y1', side='BUY',  price=0.28),   # buy YES -> fills no bid if 0.68 >= 0.72? no
+        dict(ts=150, asset='y1', side='BUY',  price=0.33),   # 1-0.33=0.67 <= 0.68 -> fill no bid
+        dict(ts=150, asset='zz', side='SELL', price=0.10),   # unknown asset -> no
+    ]
+    assert fa.count_expected(iv, prints, amap) == 2, fa.count_expected(iv, prints, amap)
+    print("count_expected: direct + complement rule   : OK")
+
+    # complementary side uses the OTHER leg's interval
+    iv2 = [dict(cond='c1', leg='no', price=0.50, t0=0, t1=999)]
+    # BUY YES @0.51 == SELL NO @0.49 -> reaches our NO bid at 0.50
+    assert fa.count_expected(iv2, [dict(ts=10, asset='y1', side='BUY', price=0.51)], amap) == 1
+    assert fa.count_expected(iv2, [dict(ts=10, asset='y1', side='BUY', price=0.49)], amap) == 0
+    print("count_expected: BUY-complement boundary    : OK")
+
+    d = tempfile.mkdtemp()
+    with open(os.path.join(d, 'events.jsonl'), 'w') as fh:
+        fh.write(json.dumps(dict(ev='fill', ts=1000, print_ts=500)) + '\n')
+        fh.write(json.dumps(dict(ev='fill', ts=1000, print_ts=950)) + '\n')
+        fh.write(json.dumps(dict(ev='merge', ts=1000, print_ts=950)) + '\n')
+    assert fa.booked_fills(d, 900) == 1, fa.booked_fills(d, 900)
+    print("booked_fills: print_ts clock                : OK")
+    print("ALL FILL_AUDIT TESTS PASSED")
+
+
+if __name__ == '__main__':
+    main()

@@ -1,169 +1,990 @@
 #!/usr/bin/env python3
-"""Live execution layer (real orders on Polymarket CLOB).
+"""Live execution layer (real orders on Polymarket CLOB) -- CTF Exchange v2.
 
 SAFETY
 ------
 * Default mode is `--dry-run`: it builds the exact order intents and prints
   them; it never signs or sends anything.
-* `--live` additionally requires `--confirm-live` AND the env vars
-  PRIVATE_KEY + POLY_FUNDER (+ optional POLY_SIG_TYPE, default 1 = proxy
-  wallet).  Without all of them it refuses to run.
-* All traffic goes through the SOCKS5 proxy (ALL_PROXY env), because this host
-  blackholes *.polymarket.com.
+* `--live` additionally requires `--confirm-live` AND the env var PRIVATE_KEY
+  (+ optional POLY_FUNDER for a proxy/deposit wallet).  Without them it refuses.
+* Orders are posted `post_only=True`: never cross the spread, so we always earn
+  the maker side (takers pay 5% on these markets; makers pay 0).
+
+WHY THE OFFICIAL SDK
+--------------------
+Weather markets are neg-risk and now settle on the **CTF Exchange v2**
+(`0xe2222d27...`, EIP-712 domain version "2", collateral **pUSD**).  The old
+`py-clob-client` is ARCHIVED upstream ("no longer functional"), still signs for
+the DEAD v1 exchange (`0xC5d563A3...`) with the old 13-field Order, and so
+cannot place a single order on these markets (see FINDINGS §51).
+
+This module therefore uses the official `polymarket-client` SDK
+(Polymarket/py-sdk) for signing / posting / merging / redeeming.
+`scripts/exchange_v2.py` is kept as an independent, on-chain-verified reference
+for the v2 order format and is used by `--sign-check` to cross-validate the SDK.
 
 What it does per cycle (same quoting logic as shadow.py):
   1. read the latest recorded books, weather p_yes, universe
-  2. compute target quotes (quote_engine, weather gating, pair completion)
-  3. cancel open orders that are no longer wanted
-  4. place the wanted quotes as GTC limit buys (maker)
-  5. (optional) merge complete sets back to USDC
+  2. build inventory from the account's REAL positions
+  3. DETECT NEW FILLS and, for each one, cancel the opposite leg's resting
+     quotes for that condition -- the live half of the §36 pair-cap invariant:
+     a leg that fills must never let a stale opposite quote complete a pair > $1
+  4. compute target quotes (quote_engine, weather gating, pair completion)
+  5. cancel open orders that are no longer wanted
+  6. place the wanted quotes as GTC limit buys (maker, post_only)
+  7. (optional) merge complete sets back to USDC, and redeem resolved markets
 
-The merge step needs the CTF contract call `mergePositions`; it is implemented
-but UNTESTED on mainnet (no funded account available here).  Use it first with
-a tiny size on one bucket.
-
-NOTE for going live: this file reuses the SHADOW desk's virtual inventory as
-the risk input.  In real trading, replace it with the account's actual
-positions (data-api /positions?user=<funder>) before sizing any order.
+All traffic goes through the SOCKS5 proxy (ALL_PROXY env), because this host
+blackholes *.polymarket.com.
 """
-import os, sys, json, time, argparse, glob
+import os, sys, json, time, argparse
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ctf                 # CTF/NegRiskAdapter constants + wcol position ids
+import exchange_v2 as x2   # independent on-chain-verified v2 order reference
+import pmlib               # unique-tmp atomic JSON writes
 
 HOST = "https://clob.polymarket.com"
+DATA_API = "https://data-api.polymarket.com"
 PROXY = os.environ.get('PM_PROXY', 'socks5h://127.0.0.1:10808')
-for k in ('ALL_PROXY', 'all_proxy', 'HTTPS_PROXY', 'https_proxy'):
-    os.environ.setdefault(k, PROXY)
+for _k in ('ALL_PROXY', 'all_proxy', 'HTTPS_PROXY', 'https_proxy'):
+    os.environ.setdefault(_k, PROXY)
 
 CFG = dict(size=20, min_size=5, min_edge=0.01, tick=0.001, improve=1,
            min_vol24=25, max_spread=0.15, mid_tol=0.02, min_p_side=0.02,
            max_quotes=250, max_exposure=2000.0)
 
-def build_client(live):
-    from py_clob_client.client import ClobClient
-    key = os.environ.get('PRIVATE_KEY')
-    funder = os.environ.get('POLY_FUNDER')
-    sig = int(os.environ.get('POLY_SIG_TYPE', '1'))
-    if not live:
-        return ClobClient(HOST, chain_id=137)          # level 0: read only
-    if not key or not funder:
-        raise SystemExit("refusing to go live: set PRIVATE_KEY and POLY_FUNDER")
-    c = ClobClient(HOST, chain_id=137, key=key, signature_type=sig, funder=funder)
-    c.set_api_creds(c.create_or_derive_api_creds())
-    return c
+STATE_PATH = os.environ.get('PM_LIVE_STATE', 'data/live_state.json')
 
-def target_quotes():
-    """Same quote generation as the shadow desk, from the recorded tape."""
+
+# ---------------------------------------------------------------- client
+def build_client(live):
+    """PublicClient for read-only; SecureClient (official SDK) for trading."""
+    from polymarket import PublicClient, SecureClient
+    if not live:
+        return PublicClient()
+    key = os.environ.get('PRIVATE_KEY')
+    if not key:
+        raise SystemExit("refusing to go live: set PRIVATE_KEY")
+    wallet = os.environ.get('POLY_FUNDER') or None
+    if not wallet:
+        # SDK default = the signer's DEPOSIT wallet, which triggers a
+        # deployment (`_ensure_wallet_ready`) needing a Builder/Relayer key -- the
+        # standard Polymarket web account is a POLY_PROXY wallet instead.  Derive
+        # that (same path `--sign-check` exercises) and say so loudly.
+        try:
+            from eth_account import Account
+            from polymarket._internal.wallet import derive_proxy_wallet_address
+            from polymarket._internal.environment import get_environment_config
+            from polymarket.environments import PRODUCTION
+            wallet = derive_proxy_wallet_address(
+                Account.from_key(key).address,
+                get_environment_config(PRODUCTION).wallet_derivation)
+            print(f"POLY_FUNDER not set -> using derived POLY_PROXY wallet {wallet}")
+            print("  (set POLY_FUNDER explicitly if your funds live on another wallet)")
+        except Exception as e:
+            print("POLY_FUNDER not set and proxy derivation failed:",
+                  type(e).__name__, str(e)[:120])
+    return SecureClient.create(private_key=key, wallet=wallet)
+
+
+def _funder(client):
+    """The wallet whose positions/fills we trade.
+
+    Prefer an explicit POLY_FUNDER (the proxy/deposit wallet), else the wallet
+    the client authenticated as (`client.wallet`), else the raw signer EOA.
+    Using the signer EOA would be WRONG for a deposit/proxy wallet: positions
+    live on the wallet, not on the EOA that controls it.
+    """
+    return (os.environ.get('POLY_FUNDER')
+            or getattr(client, 'wallet', None)
+            or getattr(client, 'signer', None))
+
+
+# ---------------------------------------------------------------- inventory
+def sdk_items(res):
+    """Iterate an SDK list endpoint down to its ITEMS.
+
+    The official SDK returns `Paginator` objects whose `__iter__` yields `Page`
+    objects -- NOT items (`Page.items` holds them).  Plain lists/tuples (tests,
+    fakes, older clients) keep working, and an already-iterated list of Pages is
+    flattened too.
+    """
+    if res is None:
+        return []
+    iter_items = getattr(res, 'iter_items', None)
+    if callable(iter_items):
+        return list(iter_items())
+    out = []
+    for r in res:
+        if hasattr(r, 'has_more') and hasattr(r, 'items'):
+            out.extend(r.items)          # a Page
+        else:
+            out.append(r)
+    return out
+
+
+def fetch_positions(client, user=None, page_size=100):
+    """All open positions for `user` (SDK paginator -> items)."""
+    return sdk_items(client.list_positions(user=user, page_size=page_size))
+
+
+def _g(row, *names, default=None):
+    """Field access that works for both SDK models and plain dicts."""
+    for n in names:
+        if isinstance(row, dict):
+            if n in row:
+                return row[n]
+        elif hasattr(row, n):
+            return getattr(row, n)
+    return default
+
+
+def cancel_result(res):
+    """(n_canceled, failures) from a CancelOrdersResponse / dict / None.
+
+    The CLOB reports per-order cancel failures in `not_canceled` instead of
+    raising -- ignoring that field would make a *failed* protective cancel look
+    successful (§36 would be silently unprotected).
+    """
+    if res is None:
+        return 0, {}
+    canceled = _g(res, 'canceled', default=()) or ()
+    not_canceled = _g(res, 'not_canceled', 'notCanceled', default={}) or {}
+    try:
+        n = len(canceled)
+    except TypeError:
+        n = 0
+    fails = dict(not_canceled) if hasattr(not_canceled, 'items') else {}
+    return n, fails
+
+
+def inventory_from_positions(rows):
+    """Position rows -> {cond: dict(yes,no,yes_cost,no_cost)} for quote_engine.
+
+    Accepts SDK Position models or plain dicts (condition_id/conditionId,
+    current_size/size, avg_price/avgPrice).
+    """
+    inv = {}
+    for r in rows:
+        cond = _g(r, 'condition_id', 'conditionId')
+        oc = str(_g(r, 'outcome', default='') or '').lower()
+        try:
+            sz = float(_g(r, 'current_size', 'size', default=0) or 0)
+            avg = float(_g(r, 'avg_price', 'avgPrice', default=0) or 0)
+        except Exception:
+            continue
+        if not cond or oc not in ('yes', 'no') or sz <= 0:
+            continue
+        p = inv.setdefault(cond, dict(yes=0.0, no=0.0, yes_cost=0.0, no_cost=0.0))
+        p[oc] += sz
+        p[oc + '_cost'] += sz * avg
+    return inv
+
+
+# ---------------------------------------------------------------- quotes
+def load_ctx():
     import shadow
-    st = shadow.load_state()
     books_new, _ = shadow.tail_jsonl('data/tape/books.jsonl', 0)
     books = shadow.latest_books(books_new, {'_books_last': {}}, 900)
-    uni, tok, vol = shadow.load_universe()
+    uni, tok, vol, tick = shadow.load_universe()
     pys, _ = shadow.load_pyes()
-    inv = {c: (p['yes'], p['no'],
-               (p['yes_cost'] / p['yes'] if p['yes'] else 0.0),
-               (p['no_cost'] / p['no'] if p['no'] else 0.0))
-           for c, p in st['positions'].items() if p['yes'] or p['no']}
-    return shadow.make_quotes(books, tok, vol, pys, st), st
+    return books, tok, vol, tick, pys
+
+
+def asset_map(tok):
+    m = {}
+    for cond, t in tok.items():
+        if cond == '_end' or not t:
+            continue
+        m[str(t[0])] = (cond, 'yes')
+        m[str(t[1])] = (cond, 'no')
+    return m
+
+
+def target_quotes(inv_positions, ctx=None):
+    import shadow
+    books, tok, vol, tick, pys = ctx or load_ctx()
+    st = {'positions': inv_positions}
+    return shadow.make_quotes(books, tok, vol, pys, st, tick), tok
+
+
+def intents_from(quotes, tick=None):
+    tick = tick or {}
+    out = []
+    for score, cond, yo, no in quotes:
+        for leg, o in (('yes', yo), ('no', no)):
+            if o:
+                out.append(dict(cond=cond, leg=leg, token=o['token'],
+                                price=o['price'], size=o['size'],
+                                tick=tick.get(cond) or CFG['tick']))
+    return out
+
+
+# ---------------------------------------------------------------- live bits
+def load_state():
+    if os.path.exists(STATE_PATH):
+        try:
+            with open(STATE_PATH) as fh:
+                return json.load(fh)
+        except Exception as e:
+            # Never start silently "fresh": the persisted token/opposite map is
+            # what keeps stale orders cancellable.  Keep the evidence, say it.
+            bad = "%s.corrupt-%d" % (STATE_PATH, int(time.time()))
+            try:
+                os.replace(STATE_PATH, bad)
+            except Exception:
+                bad = STATE_PATH
+            print(f"WARN: live state unreadable ({type(e).__name__}: {str(e)[:80]})"
+                  f" -> moved to {bad}; starting with an empty state")
+    return dict(last_trade_ts=0)
+
+
+def save_state(st):
+    d = os.path.dirname(STATE_PATH)
+    if d:
+        os.makedirs(d, exist_ok=True)
+    pmlib.atomic_write_json(STATE_PATH, st)
+
+
+def _ts(x):
+    """Best-effort epoch seconds from an SDK timestamp (int/str/datetime)."""
+    if x is None:
+        return 0
+    if isinstance(x, (int, float)):
+        return int(x)
+    try:
+        import datetime as _dt
+        if isinstance(x, _dt.datetime):
+            return int(x.timestamp())
+        s = str(x).replace('Z', '+00:00')
+        return int(_dt.datetime.fromisoformat(s).timestamp())
+    except Exception:
+        return 0
+
+
+def detect_new_fills(client, st, advance=True):
+    """New maker fills since the last cycle, via the SDK account-trades feed.
+
+    `advance=False` leaves the cursor untouched so the caller can move it only
+    AFTER every protective cancel succeeded -- advancing first would silently
+    drop the §36 cancel if the process died mid-cycle.
+    """
+    since = st.get('last_trade_ts', 0)
+    out, newest = [], since
+    try:
+        # SDK returns a Paginator whose __iter__ yields Page objects -- unwrap
+        # to items, else NO fill is ever seen and §36 (cancel the opposite leg)
+        # silently never fires.
+        trades = sdk_items(client.list_account_trades())
+    except Exception as e:
+        print("  list_account_trades error:", type(e).__name__, str(e)[:120])
+        return []
+    for t in trades:
+        mt = _ts(_g(t, 'matched_at', 'match_time', 'created_at'))
+        newest = max(newest, mt)
+        if mt > since:
+            out.append(t)
+    if advance:
+        st['last_trade_ts'] = newest
+    else:
+        st['_pending_ts'] = newest
+    return out
+
+
+def cancel_opposite(client, tok, fill, pmap=None):
+    """On a fill for one leg, cancel every resting order on the OTHER leg of the
+    same condition -- so a stale opposite quote can never complete a pair > $1
+    (the live half of the §36 invariant).
+
+    Resolution order:
+      1. `pmap` / universe pair map  -> cancel by that exact token id;
+      2. fallback: the CLOB gives every order AND trade a `condition_id`, so we
+         can still find the market's other leg even when it dropped out of the
+         universe (the §60.6 hazard, now on the fill side).
+    Returns 1 = protected, 0 = nothing to protect, -1 = NOT protected.
+    """
+    asset = str(_g(fill, 'asset_id', 'asset', default='') or '')
+    other = None
+    pairs = dict(pmap or {})
+    for cond, t in (tok or {}).items():
+        if cond == '_end' or not t:
+            continue
+        pairs.setdefault(str(t[0]), str(t[1]))
+        pairs.setdefault(str(t[1]), str(t[0]))
+    other = pairs.get(asset)
+
+    if other:
+        try:
+            n, fails = cancel_result(client.cancel_market_orders(token_id=other))
+            if fails:
+                print(f"  fill {asset[:12]} -> opposite-leg cancel REFUSED for "
+                      f"{len(fails)} order(s): {list(fails.values())[:2]}")
+                return -1
+            print(f"  fill {asset[:12]} -> cancelled {n} resting opposite order(s) "
+                  f"on {other[:10]}")
+            return 1
+        except Exception as e:
+            print("  cancel_opposite error:", type(e).__name__, str(e)[:120])
+            return -1
+
+    # unknown token: fall back to the trade's own condition id
+    cond = _g(fill, 'condition_id', 'conditionId', 'market')
+    if not cond:
+        print(f"  fill {asset[:12]} -> UNKNOWN pair and no condition id; nothing to cancel")
+        return 0
+    try:
+        orders = [o for o in sdk_items(client.list_open_orders())
+                  if str(_g(o, 'condition_id', 'conditionId', default='')) == str(cond)]
+    except Exception as e:
+        print("  cancel_opposite: list_open_orders failed:", type(e).__name__, str(e)[:120])
+        return -1
+    if not orders:
+        return 0
+    try:
+        n, fails = cancel_result(client.cancel_orders(
+            order_ids=[str(_g(o, 'id', 'order_id')) for o in orders]))
+        if fails:
+            print(f"  fill {asset[:12]} -> condition cancel REFUSED for {len(fails)} "
+                  f"order(s): {list(fails.values())[:2]}")
+            return -1
+        print(f"  fill {asset[:12]} -> cancelled {n} order(s) on the same condition")
+        return 1
+    except Exception as e:
+        print("  cancel_opposite error:", type(e).__name__, str(e)[:120])
+        return -1
+
+
+def reconcile(client, intents, live, managed=None):
+    """Cancel unwanted resting orders, place the wanted ones (post_only).
+
+    `managed` is the set of token ids this strategy owns.  When given, ONLY stale
+    orders on managed tokens are cancelled -- orders the account holds in other
+    markets (manual trades, other strategies) are left untouched.  Stale orders
+    on managed tokens are always cancelled, even if that token dropped out of
+    today's intents (e.g. gating turned it off), so nothing lingers.
+    """
+    open_orders = []
+    if live:
+        try:
+            open_orders = sdk_items(client.list_open_orders())
+        except Exception as e:
+            print("  list_open_orders error:", str(e)[:120])
+    want = {(str(i['token']), round(i['price'], 4)) for i in intents}
+    stale = [o for o in open_orders
+             if (managed is None or str(o.asset_id) in managed)
+             and (str(o.asset_id), round(float(o.price or 0), 4)) not in want]
+    if stale and live:
+        try:
+            n, fails = cancel_result(client.cancel_orders(order_ids=[o.id for o in stale]))
+            note = f"; {len(fails)} REFUSED ({list(fails.values())[:2]})" if fails else ""
+            print(f"  cancelled {n}/{len(stale)} stale orders{note}")
+        except Exception as e:
+            print("  cancel error:", str(e)[:120])
+    if not live:
+        return len(intents)
+    have = {(str(o.asset_id), round(float(o.price or 0), 4))
+            for o in (sdk_items(client.list_open_orders()) if live else [])}
+    placed = 0
+    for it in intents:
+        if (str(it['token']), round(it['price'], 4)) in have:
+            continue
+        try:
+            r = client.place_limit_order(asset_id=str(it['token']), price=it['price'],
+                                         size=it['size'], side='BUY', post_only=True)
+            if not getattr(r, 'ok', False):
+                code = getattr(r, 'code', '?')
+                msg = str(getattr(r, 'message', '') or '')[:90]
+                print(f"  REJECTED {str(it['token'])[:12]} @{it['price']}: {code} {msg}")
+                continue
+            placed += 1
+        except Exception as e:
+            print("  order error:", type(e).__name__, str(e)[:140])
+    return placed
+
+
+def run_cycle(client, live, st, do_merge=False, do_redeem=False):
+    ctx = load_ctx()                       # books, tok, vol, tick, pys (once)
+    if live:
+        fills = detect_new_fills(client, st, advance=False)
+        protected = True
+        for t in fills:
+            try:
+                if cancel_opposite(client, ctx[1], t, st.get('tok_pairs')) == -1:
+                    protected = False      # keep the cursor -> retry next cycle
+            except Exception as e:
+                protected = False
+                print("  cancel_opposite raised:", type(e).__name__, str(e)[:120])
+        if protected:
+            st['last_trade_ts'] = st.pop('_pending_ts', st.get('last_trade_ts', 0))
+        else:
+            st.pop('_pending_ts', None)
+    if live:
+        inv = inventory_from_positions(fetch_positions(client, user=_funder(client)))
+    else:
+        import shadow
+        inv = shadow.load_state()['positions']
+    quotes, tok = target_quotes(inv, ctx)
+    intents = intents_from(quotes, ctx[3])
+    managed = set()
+    for _cond, _t in (tok or {}).items():
+        if _cond == '_end' or not _t:
+            continue
+        managed.add(str(_t[0])); managed.add(str(_t[1]))
+    # Also keep managing any token we quoted recently.  A market can drop out of
+    # our universe on a volume/spread filter while STILL being tradeable, and its
+    # resting orders must not be orphaned (they could fill on a book we no longer
+    # track).  Persisted, bounded to the last few cycles' worth of tokens.
+    managed |= {str(t) for t in (st.get('quoted_tokens') or [])}
+    st['quoted_tokens'] = list(dict.fromkeys(managed))[-4000:]
+    # Persist token -> opposite-token for everything we manage: a fill on a
+    # market that has since dropped out of the universe must still be able to
+    # find (and cancel) its opposite leg.
+    pmap = dict(st.get('tok_pairs') or {})
+    for _cond, _t in (tok or {}).items():
+        if _cond == '_end' or not _t:
+            continue
+        a, b = str(_t[0]), str(_t[1])
+        if a in managed and b in managed:
+            pmap.setdefault(a, b)
+            pmap.setdefault(b, a)
+    st['tok_pairs'] = {k: v for k, v in pmap.items()
+                       if k in managed or v in managed}
+    st['tok_pairs'] = dict(list(st['tok_pairs'].items())[-4000:])
+    inv_cost = sum(p['yes_cost'] + p['no_cost'] for p in inv.values())
+    print(f"[{time.strftime('%H:%M:%S')}] intents {len(intents)} over {len(quotes)} buckets "
+          f"(inventory cost ${inv_cost:.0f})")
+    if not live and intents:
+        # Dry runs used to print only a count, which hid the two things that
+        # actually get an order rejected: an off-tick price and a sub-minimum
+        # size.  Show a sample and count the violations.
+        bad = [i for i in intents
+               if i['price'] <= 0 or i['price'] >= 1
+               or i['size'] < CFG.get('min_size', 5)
+               or abs(round(i['price'] / i['tick']) * i['tick'] - i['price']) > 1e-6]
+        print(f"  dry intents: yes {sum(1 for i in intents if i['leg'] == 'yes')}"
+              f" / no {sum(1 for i in intents if i['leg'] == 'no')}"
+              f"   off-grid|undersized|out-of-range: {len(bad)}")
+        for i in intents[:5]:
+            print(f"    {i['cond'][:10]}… {i['leg']:<3} px {i['price']:.3f} sz {i['size']:g}"
+                  f" tick {i['tick']:g} token {str(i['token'])[:12]}…")
+    placed = reconcile(client, intents, live, managed=managed)
+    if do_merge:
+        if live:
+            merge_complete_sets(client, inv)
+        else:
+            try:
+                wconds = mergeable_conditions(client)
+            except Exception:
+                wconds = None
+            print_merge_plan(inv, conds=wconds)
+    if do_redeem:
+        redeem_resolved(client, dry=not live)
+    return intents
+
+
+# ---------------------------------------------------------------- on-chain ops
+def mergeable_conditions(client, user=None):
+    """Conditions with live complementary pairs, per the exchange's own view.
+
+    `status='MERGEABLE'` is the SDK/data-api filter for "live complementary
+    pairs the wallet can merge back to collateral" -- i.e. exactly the set a
+    merge should target, without us having to trust local float inventory.
+    """
+    user = user or _funder(client)
+    conds = []
+    for p in sdk_items(client.list_positions(user=user, status='MERGEABLE',
+                                             page_size=100)):
+        c = _g(p, 'condition_id', 'conditionId')
+        if c:
+            conds.append(str(c))
+    return list(dict.fromkeys(conds))
+
+
+def merge_complete_sets(client, inv=None):
+    """Merge complementary pairs (1 Yes + 1 No -> collateral) via the SDK.
+
+    The SDK resolves the right path per market (weather markets are neg-risk, so
+    positions are wcol-collateralised and must go through the NegRiskAdapter).
+    Payout is USDC -- to keep trading you must ramp USDC back to pUSD.
+
+    Two live-only hazards this avoids:
+      * amounts are `"max"`, resolved by the SDK from ON-CHAIN ERC-1155 balances.
+        A stale local inventory can therefore never produce the
+        "Requested merge amount ... exceeds the maximum mergeable amount" error.
+      * one call per condition, so a single reverting condition cannot sink the
+        whole batch (the batch API builds ONE relayer tx from all calls).
+    """
+    cands = []
+    try:
+        cands = mergeable_conditions(client)
+    except Exception as e:
+        print("merge: MERGEABLE listing failed:", type(e).__name__, str(e)[:120])
+    for cond, pos in (inv or {}).items():
+        if not str(cond).startswith('0x'):
+            continue
+        try:
+            m = min(float(pos.get('yes') or 0), float(pos.get('no') or 0))
+        except (TypeError, ValueError):
+            m = 0.0
+        if m >= 0.5 and str(cond) not in cands:
+            cands.append(str(cond))
+    if not cands:
+        print("merge: nothing to merge")
+        return 0
+    n = 0
+    for cond in cands:
+        try:
+            h = client.merge_multiple_positions(
+                positions=[{"condition_id": cond, "amount": "max"}])
+            print(f"merge {cond[:14]} -> tx {getattr(h, 'transaction_hash', h)}")
+            wait = getattr(h, 'wait', None)
+            if wait:
+                wait()
+            n += 1
+        except Exception as e:
+            print(f"merge error {cond[:14]}:", type(e).__name__, str(e)[:160])
+    return n
+
+
+def print_merge_plan(inv, conds=None):
+    """Dry-run: show which conditions WOULD be merged (sends nothing).
+
+    `conds` = the exchange's MERGEABLE listing for the real wallet, when a
+    funder is known; otherwise fall back to local (shadow) inventory so the
+    rehearsal still prints something meaningful offline.
+    """
+    if conds is not None:
+        if not conds:
+            print("merge plan (dry): wallet view says nothing mergeable")
+            return
+        print(f"merge plan (dry): {len(conds)} wallet conditions would merge "
+              f"(amount='max', chain-resolved)")
+        for cond in conds[:8]:
+            print(f"  {cond[:14]}")
+        return
+    plan = []
+    for cond, pos in (inv or {}).items():
+        if not str(cond).startswith('0x'):
+            continue
+        try:
+            m = min(float(pos.get('yes') or 0), float(pos.get('no') or 0))
+        except (TypeError, ValueError):
+            continue
+        if m >= 0.5:
+            plan.append((cond, m))
+    if not plan:
+        print("merge plan (dry): nothing mergeable in local inventory")
+        return
+    tot = sum(m for _, m in plan)
+    print(f"merge plan (dry): {len(plan)} conditions, {tot:.2f} sets -> "
+          f"~${tot:.2f} collateral (amount would be 'max', chain-resolved)")
+    for cond, m in plan[:8]:
+        print(f"  {cond[:14]}  {m:.2f} sets")
+
+
+def redeem_resolved(client, user=None, dry=False):
+    """Redeem resolved (winning) positions.  data-api marks them `redeemable`;
+    the SDK routes neg-risk redemptions through the adapter.
+
+    `dry=True` only PRINTS the plan (works with a read-only PublicClient).
+    """
+    user = user or _funder(client)
+    if not user:
+        print("redeem plan (dry): set POLY_FUNDER to rehearse against your wallet"
+              if dry else "redeem: no wallet known (set POLY_FUNDER)")
+        return 0
+    due = []
+    try:
+        rows = sdk_items(client.list_positions(user=user, status='REDEEMABLE',
+                                               page_size=100))
+    except Exception as e:
+        print("redeem: listing failed:", type(e).__name__, str(e)[:140])
+        return 0
+    for p in rows:
+        try:
+            v = float(getattr(p, 'current_value', 0) or 0)
+        except Exception:
+            v = 0.0
+        cond = _g(p, 'condition_id', 'conditionId')
+        if v > 0.05 and cond:
+            due.append((str(cond), v))
+    due = list(dict.fromkeys(due))
+    if not due:
+        print("redeem: nothing redeemable")
+        return 0
+    if dry:
+        tot = sum(v for _, v in due)
+        print(f"redeem plan (dry): {len(due)} resolved positions, ~${tot:.2f} value")
+        for cond, v in due[:8]:
+            print(f"  {cond[:14]}  ${v:.2f}")
+        return 0
+    n = 0
+    for cond, _v in due:
+        try:
+            h = client.redeem_positions(condition_id=cond)
+            print(f"redeem {cond[:14]} -> tx {getattr(h, 'transaction_hash', h)}")
+            wait = getattr(h, 'wait', None)
+            if wait:
+                wait()
+            n += 1
+        except Exception as e:
+            print(f"redeem error {cond[:14]}:", type(e).__name__, str(e)[:160])
+    return n
+
+
+# ---------------------------------------------------------------- CLI
+def cmd_check(client, live=False):
+    print("clob host     :", HOST)
+    print("exchange      :", x2.EXCHANGE_V2, "(Polymarket CTF Exchange v2)")
+    print("  domain      : name=%r version=%r chain=137"
+          % (x2.DOMAIN_NAME, x2.DOMAIN_VERSION))
+    print("  collateral  : pUSD", x2.COLLATERAL)
+    print("ctf           :", ctf.CTF_ADDR)
+    print("ctf collateral: wcol", ctf.WCOL_ADDR, "(neg-risk positions)")
+    print("adapter       :", ctf.NEG_RISK_ADAPTER)
+    print("  (verify with: python3 scripts/verify_merge_path.py --cond <id>)")
+    print("  verify fmt  : python3 scripts/exchange_v2.py --verify")
+    uni = json.load(open('data/tape/universe.json'))
+    tok = str(uni[0]['yes'])
+    try:
+        ob = client.get_order_book(asset_id=tok)
+        print("sample book   :", tok[:14], "bids", len(ob.bids), "asks", len(ob.asks),
+              "tick", ob.tick_size, "neg_risk", ob.neg_risk)
+    except Exception as e:
+        print("sample book   : ERROR", type(e).__name__, str(e)[:120])
+    if live:
+        print("signer        :", getattr(client, 'signer', None))
+        print("wallet type   :", getattr(client, 'wallet_type', None))
+        for label, fn in (
+                ("gasless ready ", lambda: client.is_gasless_ready()),
+                ("approvals     ", lambda: client.get_trading_approvals_state()),
+                ("collateral bal", lambda: client.get_balance_allowance(asset_type='COLLATERAL'))):
+            try:
+                print(f"  {label}:", fn())
+            except Exception as e:
+                print(f"  {label}: ERROR", type(e).__name__, str(e)[:120])
+
+
+def cmd_probe_order(client, live):
+    """Smallest possible end-to-end test of the v2 order body against /order.
+
+    Picks one real weather token, computes a price FAR below the best bid (so a
+    post-only BUY can never cross/fill), places a minimum-size order, confirms
+    the CLOB ACCEPTED it, then cancels it.  This is the one link that cannot be
+    proven offline: that the live /order endpoint accepts our CTF-Exchange-v2
+    signed order.  Risk ~ 0 (never crosses, immediately cancelled).
+    """
+    import math
+    books, tok, vol, tick, pys = load_ctx()
+    cand = None
+    for cond, b in books.items():
+        t = tok.get(cond)
+        if not t:
+            continue
+        yb, ya = b.get('yes_bid'), b.get('yes_ask')
+        if yb and ya and ya > yb:
+            cand = (cond, b, t)
+            break
+    if not cand:
+        print("probe-order: no two-sided weather book found")
+        return False
+    cond, b, t = cand
+    asset = str(t[0])
+    tickv = float(b.get('tick') or (tick or {}).get(cond) or CFG['tick'])
+    price = math.floor((float(b['yes_bid']) - 3 * tickv) / tickv) * tickv
+    price = round(price, 6)
+    if price < tickv:
+        price = tickv
+    size = 5
+    try:
+        ob = client.get_order_book(asset_id=asset)
+        minsz = float(getattr(ob, 'min_order_size', 0) or 0)
+        if minsz > size:
+            size = minsz
+    except Exception as e:
+        print("  (get_order_book skipped:", type(e).__name__, ")")
+    print(f"probe order: cond {cond[:14]}  YES {asset[:14]}")
+    print(f"  best bid/ask {b['yes_bid']}/{b['yes_ask']}  tick {tickv}")
+    print(f"  placing BUY {size:g} @ {price} (post_only, {3} ticks below bid -> cannot cross)")
+    if not live:
+        print("  DRY RUN: not sent (add --live --confirm-live)")
+        return True
+    try:
+        r = client.place_limit_order(asset_id=asset, price=str(price), size=str(size),
+                                     side='BUY', post_only=True)
+    except Exception as e:
+        print("  PROBE FAILED: place_limit_order raised", type(e).__name__, str(e)[:200])
+        return False
+    ok = bool(getattr(r, 'ok', False)) or type(r).__name__.startswith('Accepted')
+    oid = getattr(r, 'order_id', None)
+    print(f"  response: {type(r).__name__} ok={getattr(r,'ok',None)} order_id={oid}")
+    if not ok:
+        print("  PROBE FAILED: CLOB rejected the v2 order ->", r)
+        return False
+    print("  CLOB ACCEPTED the CTF-Exchange-v2 order  <-- key result")
+    try:
+        found = any(str(getattr(o, 'id', '')) == str(oid)
+                    for o in sdk_items(client.list_open_orders()))
+        print("  order visible in open orders:", found)
+    except Exception as e:
+        print("  (list_open_orders:", type(e).__name__, ")")
+    try:
+        if oid:
+            client.cancel_order(order_id=str(oid))
+            print("  cancelled probe order", oid)
+    except Exception as e:
+        print("  WARN: could not cancel probe order:", type(e).__name__, str(e)[:120])
+    return True
+
+
+def cmd_preflight(client):
+    """Read-only GO / NO-GO readiness report before trading (places NO orders).
+
+    Checks, in the order they bite in practice:
+      1. signer EOA / trading wallet / wallet type (deposit/proxy/EOA)
+      2. gasless relayer readiness
+      3. trading approvals (ERC-20 collateral + ERC-1155 CTF) -- the #1 blocker
+      4. collateral (pUSD) balance
+      5. a sample weather token's conditional balance
+      6. current open orders + positions on the trading wallet
+    """
+    print("=== LIVE PREFLIGHT (read-only; no orders are placed) ===")
+    ok = True
+
+    def row(label, val, good=None):
+        nonlocal ok
+        mark = ""
+        if good is True:
+            mark = "  OK"
+        elif good is False:
+            mark = "  <-- ACTION NEEDED"
+            ok = False
+        print(f"  {label:<18}: {val}{mark}")
+
+    row("signer (EOA)", getattr(client, 'signer', None))
+    row("trading wallet", getattr(client, 'wallet', None))
+    row("wallet type", getattr(client, 'wallet_type', None))
+
+    try:
+        row("gasless ready", client.is_gasless_ready(),
+            bool(client.is_gasless_ready()))
+    except Exception as e:
+        row("gasless ready", f"ERROR {type(e).__name__}: {str(e)[:80]}", False)
+
+    # --- approvals: on-chain ground truth (the SDK view includes the *perps*
+    # deposit contract, which is irrelevant to weather trading and would
+    # otherwise false-negative a perfectly trade-ready wallet) ---
+    wallet = _funder(client)
+    try:
+        appr = ctf.weather_approvals(wallet)
+        for label, good in appr.items():
+            row(label, "ok" if good else ("RPC ?" if good is None else "MISSING"),
+                None if good is None else good)
+    except Exception as e:
+        row("on-chain approvals", f"ERROR {type(e).__name__}: {str(e)[:80]}", False)
+    try:
+        stt = client.get_trading_approvals_state()
+        extra = []
+        miss = getattr(stt, 'missing', None)
+        for a in (getattr(miss, 'erc20', ()) or ()):
+            extra.append("erc20 " + str(_g(a, 'token_address', 'token', default='?'))[:12]
+                         + "->" + str(_g(a, 'spender_address', 'spender', default='?'))[:12])
+        for a in (getattr(miss, 'erc1155', ()) or ()):
+            extra.append("erc1155 " + str(_g(a, 'token_address', 'token', default='?'))[:12]
+                         + "->" + str(_g(a, 'operator_address', 'operator', default='?'))[:12])
+        note = "fully approved" if getattr(stt, 'is_fully_approved', False) \
+            else ("also-missing: " + ", ".join(extra) if extra else "partial")
+        print(f"  {'SDK approvals':<18}: {note}  (perps-deposit items are IRRELEVANT here)")
+        if extra:
+            print("        -> fix: python3 -c \"from polymarket import SecureClient;"
+                  " import os; SecureClient.create(private_key=os.environ['PRIVATE_KEY']).setup_trading_approvals()\"")
+    except Exception as e:
+        print("  SDK approvals     : ERROR", type(e).__name__, str(e)[:80])
+
+    try:
+        ba = client.get_balance_allowance(asset_type='COLLATERAL')
+        raw = float(_g(ba, 'balance', default=0) or 0)
+        row("collateral (pUSD)", f"{raw/1e6:,.2f}  (raw {raw:g})", raw > 0)
+        if raw <= 0:
+            print("        -> fix: ramp USDC -> pUSD on polymarket.com (pUSD cannot be")
+            print("           wrapped by users; the WRAPPER_ROLE is Polymarket's).")
+    except Exception as e:
+        row("collateral (pUSD)", f"ERROR {type(e).__name__}: {str(e)[:80]}", False)
+
+    try:
+        tok = str(json.load(open('data/tape/universe.json'))[0]['yes'])
+        ba = client.get_balance_allowance(asset_type='CONDITIONAL', token_id=tok)
+        raw = float(_g(ba, 'balance', default=0) or 0)
+        print(f"  {'sample cond bal':<18}: {raw/1e6:,.4f} sh  ({tok[:14]})")
+    except Exception as e:
+        print("  sample cond bal   : ERROR", type(e).__name__, str(e)[:80])
+
+    try:
+        print(f"  {'open orders':<18}: {len(sdk_items(client.list_open_orders()))}")
+    except Exception as e:
+        print("  open orders       : ERROR", type(e).__name__, str(e)[:80])
+    try:
+        print(f"  {'positions':<18}: {len(sdk_items(client.list_positions(user=_funder(client))))}")
+    except Exception as e:
+        print("  positions         : ERROR", type(e).__name__, str(e)[:80])
+
+    # settlement side: what this wallet could reclaim right now (read-only)
+    for label, status in (("mergeable pairs", 'MERGEABLE'), ("redeemable", 'REDEEMABLE')):
+        try:
+            rows = sdk_items(client.list_positions(user=_funder(client), status=status,
+                                                   page_size=100))
+            tot = 0.0
+            for r in rows:
+                try:
+                    tot += float(getattr(r, 'current_value', 0) or 0)
+                except Exception:
+                    pass
+            print(f"  {label:<18}: {len(rows)} rows, ~${tot:,.2f} reclaimable")
+        except Exception as e:
+            print(f"  {label:<18}: ERROR", type(e).__name__, str(e)[:80])
+
+    print("=== VERDICT:",
+          "READY to place post-only maker orders" if ok
+          else "NOT READY -- resolve the ACTION NEEDED items above", "===")
+    return ok
+
+
+def cmd_sign_check(client):
+    """Sign one real weather order with the SDK and cross-check it against the
+    independent, on-chain-verified reference in scripts/exchange_v2.py."""
+    key = os.environ.get('PRIVATE_KEY')
+    if not key:
+        print("--sign-check needs PRIVATE_KEY (any throwaway key; nothing is sent)")
+        return
+    from eth_account import Account
+    from polymarket import SecureClient
+    acct = Account.from_key(key)
+    funder = os.environ.get('POLY_FUNDER')
+    if not funder:
+        # No funder given: use the POLY_PROXY wallet derived from THIS signer so
+        # the check exercises the exact path a live account uses (POLY_PROXY /
+        # signatureType 1).  Passing an unrelated address would instead fall into
+        # the SDK's DEPOSIT_WALLET+SESSION_KEY fallback, whose signature is a
+        # *wrapped* variant -- a different format than live trading emits.
+        from polymarket._internal.wallet import derive_proxy_wallet_address
+        from polymarket._internal.environment import get_environment_config
+        from polymarket.environments import PRODUCTION
+        funder = derive_proxy_wallet_address(
+            acct.address, get_environment_config(PRODUCTION).wallet_derivation)
+        print("(no POLY_FUNDER: using derived POLY_PROXY wallet", funder,
+              "-- local sign-only check)")
+    # --sign-check sends nothing and must not need an on-chain wallet or a
+    # Builder/Relayer API key: skip the deploy/exists gate entirely.
+    SecureClient._ensure_wallet_ready = lambda self: self
+    sc = SecureClient.create(private_key=key, wallet=funder)
+    tok = str(json.load(open('data/tape/universe.json'))[0]['yes'])
+    so = sc.create_limit_order(asset_id=tok, price='0.05', size='5',
+                               side='BUY', post_only=True)
+    o = dict(salt=int(so.salt), maker=so.maker, signer=so.signer,
+             tokenId=str(so.token_id), makerAmount=str(so.maker_amount),
+             takerAmount=str(so.taker_amount), side=0,
+             signatureType=int(so.signature_type), timestamp=int(so.timestamp),
+             metadata=bytes.fromhex(so.metadata.replace('0x', '')),
+             builder=bytes.fromhex(so.builder.replace('0x', '')))
+    sig = so.signature.replace('0x', '')
+    trailer = sig[130:] if int(so.signature_type) == x2.SIG_POLY_1271 else None
+    print("token          :", tok)
+    print("signatureType  :", so.signature_type, " maker:", so.maker)
+    # Cross-check the SDK's signed order against the independent reference:
+    if int(so.signature_type) in (x2.SIG_EOA, x2.SIG_POLY_PROXY):
+        # plain ECDSA over orderHash: recovery must reproduce the order's signer,
+        # which proves the SDK signed the same structHash our reference computes.
+        rec = Account._recover_hash(x2.order_hash(o), signature=so.signature)
+        print("SDK sig ↔ ref  : ECDSA recovers", rec,
+              "  match signer:", rec.lower() == o['signer'].lower())
+    elif trailer is not None:
+        # ERC-1271 wallet (sigType 3): the ECDSA part is validated on-chain by the
+        # wallet's isValidSignature, so local recovery does not apply.  The 1271
+        # trailer must still reproduce our domain + structHash + type string + len.
+        same = trailer == x2.poly1271_trailer(o)
+        print("SDK sig ↔ ref  : 1271 trailer == domain+structHash+type+len:", same)
+        if not same:
+            print("                 (session-signature wrapping; only session-key "
+                  "wallets emit this)")
+    else:
+        print("SDK sig ↔ ref  : (unrecognised signature type", so.signature_type, ")")
+    # a plain-EOA order is fully verifiable against the exchange on-chain
+    eo = x2.build_order(token_id=tok, side=x2.SIDE_BUY, size=5, price=0.05,
+                        maker=acct.address, signer=acct.address, private_key=key,
+                        signature_type=x2.SIG_EOA)
+    print("EOA order hash : 0x" + x2.order_hash(eo).hex())
+    print("on-chain hash  :", x2.hash_order_onchain(eo))
+    print("exchange accepts the EOA signature:", x2.validate_order_onchain(eo))
+
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--check', action='store_true', help='connectivity + market reads only')
+    ap.add_argument('--sign-check', action='store_true',
+                    help='sign one real weather order and cross-check the format (sends nothing)')
+    ap.add_argument('--preflight', action='store_true',
+                    help='read-only GO/NO-GO readiness check (approvals/gasless/balance); places nothing')
+    ap.add_argument('--probe-order', action='store_true',
+                    help='place ONE tiny far-from-mid post-only order, confirm /order accepts it, cancel it')
     ap.add_argument('--live', action='store_true')
     ap.add_argument('--confirm-live', action='store_true')
     ap.add_argument('--merge', action='store_true', help='also merge complete sets')
+    ap.add_argument('--redeem', action='store_true', help='also redeem resolved (winning) positions')
+    ap.add_argument('--loop', action='store_true', help='run continuously')
+    ap.add_argument('--interval', type=int, default=90)
+    ap.add_argument('--minutes', type=float, default=1440)
     a = ap.parse_args()
 
     live = a.live and a.confirm_live
+    if a.sign_check:
+        cmd_sign_check(None)
+        return
+    if a.probe_order:
+        c = build_client(live)
+        print(f"client mode: {'LIVE' if live else 'read-only'}")
+        cmd_probe_order(c, live)
+        return
+    if a.preflight:
+        key = os.environ.get('PRIVATE_KEY')
+        if not key:
+            print("--preflight needs PRIVATE_KEY (it checks YOUR account; nothing is sent)")
+            return
+        try:
+            c = build_client(True)
+        except SystemExit as e:
+            print("preflight:", e)
+            return
+        except Exception as e:
+            print("preflight: client creation FAILED:", type(e).__name__, str(e)[:200])
+            return
+        cmd_preflight(c)
+        return
     c = build_client(live)
     print(f"client mode: {'LIVE' if live else 'read-only'}   host={HOST}")
 
     if a.check:
-        print("get_ok        :", c.get_ok())
-        print("server time   :", c.get_server_time())
-        u = json.load(open('data/tape/universe.json'))
-        tok = u[0]['yes']
-        print("tick size     :", c.get_tick_size(tok), "  (sample token)")
-        print("neg risk      :", c.get_neg_risk(tok))
-        if live:
-            print("address       :", c.get_address())
-            print("balance       :", c.get_balance_allowance())
+        cmd_check(c, live)
         return
 
-    quotes, st = target_quotes()
-    intents = []
-    for score, cond, yo, no in quotes:
-        for leg, o in (('yes', yo), ('no', no)):
-            if o: intents.append(dict(cond=cond, leg=leg, token=o['token'],
-                                      price=o['price'], size=o['size']))
-    print(f"target quotes: {len(intents)} legs over {len(quotes)} buckets "
-          f"(inventory cost ${sum(p['yes_cost']+p['no_cost'] for p in st['positions'].values()):.0f})")
-    for it in intents[:12]:
-        print(f"  BUY {it['leg']:<3} {it['price']:.3f} x {it['size']:<4} {it['cond'][:16]}")
-    if len(intents) > 12: print(f"  ... +{len(intents)-12} more")
-
-    if not live:
-        print("\nDRY RUN: nothing signed or sent.  Add --live --confirm-live to trade.")
+    if not a.loop:
+        run_cycle(c, live, load_state(), do_merge=a.merge, do_redeem=a.redeem)
+        if not live:
+            print("\nDRY RUN: nothing signed or sent.  Add --live --confirm-live to trade.")
         return
 
-    from py_clob_client.clob_types import OrderArgs, OrderType
-    from py_clob_client.order_builder.constants import BUY
-    # cancel orders we no longer want
-    open_orders = c.get_orders() or []
-    want = {(i['token'], round(i['price'], 4)) for i in intents}
-    stale = [o for o in open_orders
-             if (o.get('asset_id'), round(float(o.get('price', 0)), 4)) not in want]
-    if stale:
-        ids = [o['id'] for o in stale]
-        print(f"cancelling {len(ids)} stale orders")
-        c.cancel_orders(ids)
-    have = {(o.get('asset_id'), round(float(o.get('price', 0)), 4)) for o in (c.get_orders() or [])}
-    placed = 0
-    for it in intents:
-        if (it['token'], round(it['price'], 4)) in have: continue
+    st = load_state()
+    t_end = time.time() + a.minutes * 60
+    while time.time() < t_end:
+        t0 = time.time()
         try:
-            order = c.create_order(OrderArgs(token_id=it['token'], price=it['price'],
-                                             size=it['size'], side=BUY))
-            r = c.post_order(order, OrderType.GTC)
-            placed += 1
-            print("placed", r.get('orderID'), it['cond'][:14], it['leg'], it['price'], it['size'])
+            run_cycle(c, live, st, do_merge=a.merge, do_redeem=a.redeem)
         except Exception as e:
-            print("order error:", type(e).__name__, str(e)[:160])
-    print(f"placed {placed} orders")
-    if a.merge:
-        merge_complete_sets(c, st)
+            print("cycle error:", type(e).__name__, str(e)[:160])
+        save_state(st)
+        dt = time.time() - t0
+        if dt < a.interval:
+            time.sleep(a.interval - dt)
 
-def merge_complete_sets(client, st):
-    """Merge 1 Yes + 1 No back into $1 USDC via the CTF contract.
-
-    UNTESTED here (no funded wallet).  Requires web3 + the conditional tokens
-    ABI; partition [1, 2] = binary outcome slots.
-    """
-    from web3 import Web3
-    rpc = os.environ.get('POLYGON_RPC', 'https://polygon-rpc.com')
-    w3 = Web3(Web3.HTTPProvider(rpc, request_kwargs=dict(proxies=dict(https=PROXY, http=PROXY))))
-    ct = w3.to_checksum_address("0x4D97DCd97eC945f40cF65F87097ACe5EA0476045")
-    usdc = w3.to_checksum_address("0x2791Bca1f2de4661ED88A30C99A7a9449Aa84174")
-    zero32 = b'\x00' * 32
-    abi = [dict(name='mergePositions', type='function', stateMutability='nonpayable',
-                inputs=[dict(name='collateralToken', type='address'),
-                        dict(name='parentCollectionId', type='bytes32'),
-                        dict(name='conditionId', type='bytes32'),
-                        dict(name='partition', type='uint256[]'),
-                        dict(name='amount', type='uint256')],
-                outputs=[])]
-    c = w3.eth.contract(address=ct, abi=abi)
-    acct = w3.eth.account.from_key(os.environ['PRIVATE_KEY'])
-    for cond, pos in st['positions'].items():
-        m = min(pos['yes'], pos['no'])
-        if m < 1: continue
-        amt = int(m * 10**6)   # USDC has 6 decimals
-        tx = c.functions.mergePositions(usdc, zero32, bytes.fromhex(cond[2:]), [1, 2], amt) \
-              .build_transaction(dict(from_=acct.address, nonce=w3.eth.get_transaction_count(acct.address),
-                                      gas=300000, maxFeePerGas=w3.to_wei(60, 'gwei'),
-                                      maxPriorityFeePerGas=w3.to_wei(30, 'gwei')))
-        signed = acct.sign_transaction(tx)
-        h = w3.eth.send_raw_transaction(signed.raw_transaction)
-        print("merge", cond[:14], amt/1e6, "->", h.hex())
 
 if __name__ == '__main__':
     main()

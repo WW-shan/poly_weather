@@ -18,12 +18,24 @@ Run:  python3 scripts/sweeper.py --minutes 1440 --workers 4
 import sys, os, json, time, random, argparse, signal
 from concurrent.futures import ThreadPoolExecutor, as_completed
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from pmlib import fetch
-from recorder import universe
+from pmlib import fetch, atomic_write_json
+from recorder import universe, merge_universe, load_disk_universe
 
 DATA = 'https://data-api.polymarket.com'
 STOP = False
 signal.signal(signal.SIGINT, lambda *a: globals().__setitem__('STOP', True))
+
+def _pkey(t):
+    """Dedup key for a print.
+
+    MUST include the wallet: ~1% of API rows collide on
+    (ts, cond, asset, price, size, side) and ~0.4% are two DISTINCT trades from
+    different wallets (measured on 12 busy markets, 3632 rows) -- keying without
+    the wallet silently drops those prints from the authoritative tape.
+    """
+    return (t['ts'], t['cond'], t.get('asset'), t['price'], t['size'], t['side'],
+            t.get('wallet'))
+
 
 def sweep_market(row, wid, cutoff):
     """Pull one market's full trade history, return (row, [trades])."""
@@ -38,6 +50,34 @@ def sweep_market(row, wid, cutoff):
                         wallet=t['proxyWallet'], bucket=row['bucket'], event=row['event']))
     return row, out
 
+def run_cycle(ex, uni, fh, seen, a):
+    """One full sweep of the universe. Returns (added, done, errs, seconds)."""
+    cutoff = time.time() - a.hours * 3600
+    order = list(range(len(uni)))
+    random.shuffle(order)
+    t0 = time.time(); added = 0; done = 0; errs = 0
+    futs = {}
+    for i in order:
+        futs[ex.submit(sweep_market, uni[i], i % a.workers, cutoff)] = i
+    for fu in as_completed(futs):
+        if STOP: break
+        try:
+            row, trades = fu.result()
+        except Exception:
+            errs += 1; continue
+        done += 1
+        for t in trades:
+            k = _pkey(t)
+            if k in seen: continue
+            seen.add(k)
+            fh.write(json.dumps(t) + chr(10))
+            added += 1
+        if done % 200 == 0:
+            fh.flush()
+            print(f"  {done}/{len(uni)} markets  +{added} new  ({time.time()-t0:.0f}s)", flush=True)
+    fh.flush()
+    return added, done, errs, time.time() - t0
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--minutes', type=float, default=1440)
@@ -46,12 +86,13 @@ def main():
     ap.add_argument('--refresh-every', type=int, default=1800)
     a = ap.parse_args()
 
-    uni = universe(force=True)
+    fresh = universe(force=True)
+    uni = merge_universe(load_disk_universe(), fresh)
     uni_ts = time.time()
-    json.dump(uni, open('data/tape/universe.json', 'w'))
-    with open('data/tape/universe_hist.jsonl', 'a') as fh:
-        fh.write(json.dumps(dict(ts=int(time.time()), rows=uni)) + chr(10))
-    print(f"universe: {len(uni)} buckets", flush=True)
+    atomic_write_json('data/tape/universe.json', uni)
+    with open('data/tape/universe_hist.jsonl', 'a') as ufh:
+        ufh.write(json.dumps(dict(ts=int(time.time()), rows=uni, fresh=len(fresh))) + chr(10))
+    print(f"universe: {len(uni)} buckets ({len(fresh)} fresh)", flush=True)
     fh = open('data/tape/gt.jsonl', 'a')
     seen = set()
     # seed dedup with prints inside the pull window only (bounded memory);
@@ -62,7 +103,7 @@ def main():
             try:
                 t = json.loads(l)
                 if t['ts'] < seed_cut: continue
-                seen.add((t['ts'], t['cond'], t.get('asset'), t['price'], t['size'], t['side']))
+                seen.add(_pkey(t))
             except Exception: pass
     print(f"seeded {len(seen)} prints within the last {a.hours}h", flush=True)
 
@@ -73,40 +114,26 @@ def main():
             cycle += 1
             if time.time() - uni_ts >= a.refresh_every:
                 try:
-                    nu = universe(force=True)
+                    fresh = universe(force=True)
+                    nu = merge_universe(uni, fresh)
                     if nu:
                         uni = nu; uni_ts = time.time()
-                        json.dump(uni, open('data/tape/universe.json', 'w'))
-                        with open('data/tape/universe_hist.jsonl', 'a') as fh:
-                            fh.write(json.dumps(dict(ts=int(time.time()), rows=nu)) + chr(10))
-                        print(f"[{time.strftime('%H:%M:%S')}] universe refreshed: {len(uni)} buckets", flush=True)
+                        atomic_write_json('data/tape/universe.json', uni)
+                        # NB: separate handle name — reusing `fh` here would close
+                        # the gt.jsonl tape file and crash the next write.
+                        with open('data/tape/universe_hist.jsonl', 'a') as ufh:
+                            ufh.write(json.dumps(dict(ts=int(time.time()), rows=nu, fresh=len(fresh))) + chr(10))
+                        print(f"[{time.strftime('%H:%M:%S')}] universe refreshed: {len(uni)} buckets "
+                              f"({len(fresh)} fresh)", flush=True)
                 except Exception as e:
                     print("universe err", e, flush=True)
-            cutoff = time.time() - a.hours * 3600
-            order = list(range(len(uni)))
-            random.shuffle(order)
-            t0 = time.time(); added = 0; done = 0; errs = 0
-            futs = {}
-            for i in order:
-                futs[ex.submit(sweep_market, uni[i], i % a.workers, cutoff)] = i
-            for fu in as_completed(futs):
-                if STOP: break
-                try:
-                    row, trades = fu.result()
-                except Exception:
-                    errs += 1; continue
-                done += 1
-                for t in trades:
-                    k = (t['ts'], t['cond'], t.get('asset'), t['price'], t['size'], t['side'])
-                    if k in seen: continue
-                    seen.add(k)
-                    fh.write(json.dumps(t) + '\n')
-                    added += 1
-                if done % 200 == 0:
-                    fh.flush()
-                    print(f"  {done}/{len(uni)} markets  +{added} new  ({time.time()-t0:.0f}s)", flush=True)
-            fh.flush()
-            dt = time.time() - t0
+            try:
+                added, done, errs, dt = run_cycle(ex, uni, fh, seen, a)
+            except Exception as e:
+                print(f"[{time.strftime('%H:%M:%S')}] cycle error: {type(e).__name__} {e}", flush=True)
+                if fh.closed:                      # never let one bad cycle kill the daemon
+                    fh = open('data/tape/gt.jsonl', 'a')
+                continue
             print(f"[{time.strftime('%H:%M:%S')}] cycle {cycle}: {done} markets in {dt:.0f}s, "
                   f"+{added} new prints, errs {errs}, seen {len(seen)}", flush=True)
             keep = time.time() - a.hours * 3600 * 1.5

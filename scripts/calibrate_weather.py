@@ -13,15 +13,35 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from pmlib import fetch
 from weather import city_table, http_json, bucket_bounds, MONTHS
 
-def closed_events(pages=6):
+PAGE = 100         # events per request; offsets are PAGE-aligned
+PAGE_TIMEOUT = 90  # gamma latency varies wildly (limit=100 measured 3.7s at
+                   # 00:15 and 38s at 14:00 on 2026-10-16).  With the old 30s
+                   # timeout a slow minute silently returned ZERO events --
+                   # edge_ledger saw "no matched triples" and test_settle hit
+                   # its SKIP path.  Slow gamma must degrade LOUDLY, and the
+                   # page size must NOT shrink: the 14-day scorecard needs the
+                   # deep pages (25/page measured 66 buckets vs 737 at 100).
+
+
+def closed_events(pages=6, page=PAGE, timeout=PAGE_TIMEOUT, ttl=1800):
+    """Recent CLOSED weather events from gamma (newest by 24h volume first).
+
+    `pages` counts requests of `page` events each.  A failed page is retried
+    once, then reported on stdout and the scan stops with what it has -- a
+    partial list is still useful, but it must never look complete."""
     out, seen = [], set()
-    for off in range(0, pages*100, 100):
+    for off in range(0, pages*page, page):
         d = fetch(f"https://gamma-api.polymarket.com/events?tag_slug=weather&closed=true"
-                  f"&limit=100&offset={off}&order=volume24hr&ascending=false", force=True)
-        if not d: break
+                  f"&limit={page}&offset={off}&order=volume24hr&ascending=false",
+                  force=True, timeout=timeout, ttl=ttl)
+        if not d:
+            print(f"closed_events: page offset={off} failed (gamma slow/down); "
+                  f"returning {len(out)} event(s) -- coverage may be SHORT",
+                  flush=True)
+            break
         for e in d:
             if e['slug'] not in seen: seen.add(e['slug']); out.append(e)
-        if len(d) < 100: break
+        if len(d) < page: break
     return out
 
 def winner_bucket(ev):
@@ -46,7 +66,7 @@ def bucket_center(label):
 
 def city_history(city):
     """One fetch per city: 92 past days of daily extremes."""
-    out = os.path.join('data/weather', f"hist_{city['city']}.json")
+    out = os.path.join('data/weather', f"hist_{city['city']}_{city['lat']:.3f}_{city['lon']:.3f}.json")
     url = (f"https://api.open-meteo.com/v1/forecast?latitude={city['lat']}&longitude={city['lon']}"
            f"&daily=temperature_2m_max,temperature_2m_min&timezone=auto&past_days=92&forecast_days=1")
     d = http_json(url, out, force=not os.path.exists(out))
@@ -87,13 +107,13 @@ def main(days=14):
     print(f"samples: {len(rows)}  (last {days} days, closed events)")
     if not rows: return
     # unit-normalise Fahrenheit markets into C for the delta (bucket centre is already in C for F-labelled? no)
-    ds = [r['delta'] for r in rows if '°C' in r['winner'] and 'or ' not in r['winner']]
+    ds = [r['delta'] for r in rows if 'or ' not in r['winner']]
     import statistics as st
     if ds:
         print(f"\nCelsius markets n={len(ds)}  delta median {st.median(ds):+.2f}  mean {st.mean(ds):+.2f}  sd {st.pstdev(ds):.2f}")
     per = {}
     for r in rows:
-        if '°C' not in r['winner'] or 'or ' in r['winner']: continue
+        if 'or ' in r['winner']: continue
         per.setdefault(r['city'], []).append(r['delta'])
     print(f"\n{'city':<16}{'n':>3}{'bias':>8}{'sd':>7}")
     out = {}
@@ -101,7 +121,7 @@ def main(days=14):
         bias = st.mean(v); sd = st.pstdev(v) if len(v) > 1 else 0.0
         out[c] = dict(bias=round(bias, 3), sigma=round(max(sd, 0.8), 3), n=len(v))
         print(f"{c:<16}{len(v):>3}{bias:>8.2f}{sd:>7.2f}")
-    allc = [r['delta'] for r in rows if '°C' in r['winner'] and 'or ' not in r['winner']]
+    allc = [r['delta'] for r in rows if 'or ' not in r['winner']]
     out['_default'] = dict(bias=round(st.median(allc), 3) if allc else 0.0,
                            sigma=round(max(st.pstdev(allc), 1.0), 3) if len(allc) > 1 else 1.5,
                            n=len(allc))

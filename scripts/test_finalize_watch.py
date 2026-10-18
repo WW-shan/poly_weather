@@ -1,0 +1,72 @@
+#!/usr/bin/env python3
+"""Offline regression for finalize_watch (post-verdict draft composer).
+
+Pins the pre-registered branch mechanics:
+  * 'SYMMETRIC WINS' delta verdict -> 对称胜 branch; 'VALUE GATE' -> 门控胜;
+  * missing delta_verdict falls back to the audited numbers, and a missing
+    delta altogether yields the explicit 未定 marker (never a silent guess);
+  * the composed draft carries the audited numbers verbatim and refuses to
+    print ACCEPTED when the report says otherwise.
+
+Run: python3 scripts/test_finalize_watch.py
+"""
+import os, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import finalize_watch as fw
+
+
+def main():
+    r = dict(sym_realized=100.0, vg_realized=80.0, delta=20.0,
+             delta_verdict='SYMMETRIC WINS (audit口径)',
+             cap_sym_pct=12.0, cap_vg_pct=9.0, cap_verdict='SYMMETRIC WINS ON CAPITAL',
+             c1_n=93, c1_model=0.21, c1_market=0.15, c1_diff=0.06, c1_t=2.5,
+             c1_verdict='MARKET BETTER', accept='6/6', brier=0.06,
+             dead_won_002=1, dead_n_002=100, locked_lost_002=0)
+    key, text = fw.choose_branch(r)
+    assert key == 'sym' and '对称胜分支' in text, (key, text[:50])
+    print("choose_branch sym : OK")
+
+    r2 = dict(r, delta_verdict='VALUE GATE WINS (audit口径)')
+    key, text = fw.choose_branch(r2)
+    assert key == 'vg' and '不翻案' in text, (key, text[:50])
+    print("choose_branch vg  : OK")
+
+    r3 = dict(r, sym_realized=5.0, vg_realized=9.0)
+    r3.pop('delta_verdict')
+    key, _ = fw.choose_branch(r3)  # numeric fallback: vg >= sym -> vg
+    assert key == 'vg', key
+    r4 = {k: v for k, v in r3.items() if k not in ('sym_realized', 'vg_realized')}
+    key, text = fw.choose_branch(r4)
+    assert key == 'unknown' and '人工判读' in text
+    print("choose_branch fallback/unknown : OK")
+
+    draft = fw.compose_draft('2026-10-16', 'data/post_settle_2026-10-16.txt', r,
+                             dict(cohort='2026-10-16T12:00:00Z', n_resolved=180, n_open=23),
+                             'CONCLUSION-READY: no -- batches 3/4', 'ACCEPTED (6/6 acceptance nodes)',
+                             'cohort preview ...', '10-17 10:30:00')
+    for needle in ('sym $100.0', 'vg $80.0', 'n=93', 'ACCEPTED (6/6', '对称胜分支',
+                   '定论', 'CONCLUSION §2', 'FINAL 需 100%'):
+        assert needle in draft, needle
+    assert '+$20.0' in draft or '$20.0' in draft
+    print("compose_draft numbers/branch : OK")
+
+    r5 = dict(r, accept='5/6')
+    d5 = fw.compose_draft('2026-10-16', 'x.txt', r5, {}, '', '', '', 'now')
+    assert '**5/6**' in d5 and 'ACCEPTED (6/6' not in d5.split('## 1')[1].split('## 2')[0]
+    print("compose_draft refuses fake ACCEPTED : OK")
+
+    st = fw.compose_status('10-17 04:30:00',
+                           'completed batches: 2\nCONCLUSION-READY: no -- batches 2/4',
+                           {'2026-10-16T12:00:00Z': dict(res=87, tot=203, pct=43, done=False),
+                            '2026-10-15T12:00:00Z': dict(res=203, tot=203, pct=100, done=True)},
+                           ['finalize_2026-10-15.md'], False, 'batches 2/4')
+    for needle in ('CONCLUSION-READY: no', 'finalize_2026-10-15.md', '87/203 (43%)',
+                   '[.done', '10-20', '资金/实盘'):
+        assert needle in st, needle
+    print("compose_status aggregate + calendar : OK")
+    print("all finalize_watch tests green")
+
+
+if __name__ == '__main__':
+    main()

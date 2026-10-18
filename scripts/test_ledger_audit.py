@@ -1,0 +1,85 @@
+#!/usr/bin/env python3
+"""Regression test for scripts/ledger_audit.py (events.jsonl vs state.json).
+
+Synthetic ledgers in a temp dir (never touches production files):
+  A) crash-duplicate class: 3 identical fill events (same print_ts, different
+     write times), state booked ONE -> real mismatch, classified DUP-EXPLAINED,
+     and --prune-dups must repair it to 0 mismatches while keeping 1 copy.
+  B) self-consistent duplicate class: the state booked BOTH copies (tape
+     re-emission) -> no mismatch, and the prune must NOT touch it.
+  C) merge/settle replay correctness and float noise (rounding bucket).
+Run: python3 scripts/test_ledger_audit.py
+"""
+import json, os, sys, tempfile
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import ledger_audit as la
+
+def write_dir(d, state, events):
+    os.makedirs(d, exist_ok=True)
+    json.dump(state, open(os.path.join(d, 'state.json'), 'w'))
+    with open(os.path.join(d, 'events.jsonl'), 'w') as fh:
+        for e in events:
+            fh.write(json.dumps(e) + '\n')
+
+def fill(ts, cond, leg, px, sz, pts, cause='mint'):
+    return dict(ev='fill', ts=ts, print_ts=pts, cond=cond, leg=leg, price=px,
+                size=sz, cause=cause)
+
+def main():
+    with tempfile.TemporaryDirectory() as tmp:
+        A, B, C = '0x' + 'a' * 62, '0x' + 'b' * 62, '0x' + 'c' * 62
+        base = 1000  # anchor
+        state = dict(started=base - 10, cycle=5, ev_size=None, positions={
+            A: dict(yes=5.0, no=0.0, yes_cost=0.2, no_cost=0.0),          # booked once
+            B: dict(yes=6.0, no=0.0, yes_cost=1.74, no_cost=0.0),         # booked twice
+            C: dict(yes=5.000000001, no=0.0, yes_cost=0.25, no_cost=0.0),  # float noise
+        })
+        events = [
+            fill(1001, A, 'yes', 0.04, 5.0, 900),                          # original
+            fill(1002, A, 'yes', 0.04, 5.0, 900),                          # dup copy 1
+            fill(1003, A, 'yes', 0.04, 5.0, 900),                          # dup copy 2
+            fill(1001, B, 'yes', 0.29, 3.0, 901), fill(1002, B, 'yes', 0.29, 3.0, 901),
+            fill(1001, C, 'yes', 0.05, 5.0, 902),
+            dict(ev='merge', ts=1004, cond=B, size=0.0, yes_avg=0, no_avg=0, gain=0),
+        ]
+        d = os.path.join(tmp, 'shadow')
+        write_dir(d, state, events)
+
+        res = la.audit_dir(d, verbose=False)
+        real = {(r['cond'], 'yes'): r for r in res['real']}
+        assert (A, 'yes') in real, [r['cond'] for r in res['real']]
+        assert abs(real[(A, 'yes')]['d_yes'] - 10.0) < 1e-9, real[(A, 'yes')]
+        assert real[(A, 'yes')]['dup_explained'] is True
+        assert not any(r['cond'] == B for r in res['real']), "B is self-consistent; must not be flagged"
+        assert not any(r['cond'] == C for r in res['real']), "C is float noise; must be rounding only"
+        assert len(res['rounding']) == 1, res['rounding']
+        print("A/B/C detection  OK")
+
+        fails = la.prune_dups(res)
+        assert fails == 0, f"prune should reconcile, got {fails}"
+        after = la.audit_dir(d, verbose=False)
+        assert not after['real'] and not after['stale'], after
+        n = sum(1 for l in open(os.path.join(d, 'events.jsonl')) if l.strip())
+        assert n == len(events) - 2, f"expected 2 copies dropped, {len(events)} -> {n}"
+        keep = [json.loads(l) for l in open(os.path.join(d, 'events.jsonl'))]
+        assert any(e.get('cond') == B for e in keep), "B's events must be untouched"
+        backups = [f for f in os.listdir(d) if f.startswith('events.jsonl.bak_')]
+        assert backups, "a backup must exist after the prune"
+        print("prune + verify + backup  OK")
+
+        # pruning a ledger with nothing to fix must be a no-op
+        write_dir(d, state, events)
+        res2 = la.audit_dir(d, verbose=False)
+        n0 = sum(1 for l in open(os.path.join(d, 'events.jsonl')) if l.strip())
+        la.prune_dups(res2)
+        assert sum(1 for l in open(os.path.join(d, 'events.jsonl')) if l.strip()) == n0 - 2
+        res3 = la.audit_dir(d, verbose=False)
+        assert not res3['real']
+        assert la.prune_dups(res3) == 0
+        assert sum(1 for l in open(os.path.join(d, 'events.jsonl')) if l.strip()) == n0 - 2, "second prune must not touch anything"
+        print("idempotent second prune  OK")
+    print("test_ledger_audit: all checks passed")
+
+if __name__ == '__main__':
+    main()

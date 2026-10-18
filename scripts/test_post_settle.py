@@ -1,0 +1,190 @@
+#!/usr/bin/env python3
+"""Offline regression for the post-settlement watch (FINDINGS §69 / PLAN 4g).
+
+The watcher must (a) count a cohort's DISTINCT conditions across both arms,
+(b) only fire once the resolved fraction crosses the threshold, and (c) run the
+frozen verdict sequence in order.  All three are pinned here with stubs -- the
+real run happens automatically on settlement night.
+
+Run: python3 scripts/test_post_settle.py
+"""
+import os, sys, json, tempfile, shutil
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import post_settle as ps
+
+END = '2026-10-14T12:00:00Z'
+
+
+def mkstate(path, positions):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    json.dump(dict(positions=positions), open(path, 'w'))
+
+
+def main():
+    d = tempfile.mkdtemp(prefix='post_settle_test_')
+    try:
+        a1 = os.path.join(d, 'arm1')
+        a2 = os.path.join(d, 'arm2')
+        mkstate(os.path.join(a1, 'state.json'), {
+            '0xc1': dict(yes=5.0, no=0.0, end=END),
+            '0xc2': dict(yes=0.0, no=3.0, end=END),
+            '0xc3': dict(yes=1.0, no=0.0, end='2026-10-15T12:00:00Z'),  # other cohort
+            '0xc4': dict(yes=0.0, no=0.0, end=END),                     # closed: ignored
+        })
+        mkstate(os.path.join(a2, 'state.json'), {
+            '0xc1': dict(yes=2.0, no=0.0, end=END),     # same cond as arm1
+            '0xc5': dict(yes=0.0, no=1.0, end=END),
+        })
+        winners = {'0xc1': {'yes': True, 'no': False}}
+        real = ps.resolved_winner
+        ps.resolved_winner = lambda c, mem=None: winners.get(c)
+        try:
+            n_open, n_res, rows = ps.cohort_status([a1, a2], END)
+        finally:
+            ps.resolved_winner = real
+        # distinct conds: c1, c2, c5 -> 3 open, 1 resolved; rows: 4 (per arm)
+        assert (n_open, n_res, len(rows)) == (3, 1, 4), (n_open, n_res, len(rows))
+        print("cohort counting (distinct conds)     : OK")
+
+        # a condition settled OUT of the book (zero size + `settled` marker)
+        # must stay in the cohort and count as resolved -- otherwise each
+        # resolution leaves the denominator and 80% is unreachable.
+        mkstate(os.path.join(a1, 'state.json'), {
+            '0xc1': dict(yes=5.0, no=0.0, end=END),
+            '0xc2': dict(yes=0.0, no=3.0, end=END),
+            '0xc3': dict(yes=1.0, no=0.0, end='2026-10-15T12:00:00Z'),  # other cohort
+            '0xc4': dict(yes=0.0, no=0.0, end=END),                     # merged away
+            '0xd1': dict(yes=0.0, no=0.0, end=END,
+                         settled=dict(yes=False, ts=1)),               # settled: NO
+            '0xd2': dict(yes=0.0, no=0.0, end=END,
+                         settled=dict(yes=True, ts=1)),                # settled: YES
+        })
+        ps.resolved_winner = lambda c, mem=None: winners.get(c)
+        try:
+            n_open, n_res, _ = ps.cohort_status([a1], END)
+        finally:
+            ps.resolved_winner = real
+        # distinct held conds: c1, c2 (open) + d1, d2 (settled) = 4; resolved: c1, d1, d2
+        assert (n_open, n_res) == (4, 3), (n_open, n_res)
+        assert abs(n_res / n_open - 0.75) < 1e-9
+        print("settled-out conditions stay in cohort: OK")
+
+        # auto-discovery: cohorts come from the books (open positions OR settled
+        # markers); a fully-merged condition set contributes nothing.
+        found = ps.discover_cohorts([a1, a2])
+        assert found == ['2026-10-14T12:00:00Z', '2026-10-15T12:00:00Z'], found
+        print("cohorts auto-discovered from book  : OK")
+
+        # pipeline order with stubbed subprocess: the frozen 4g sequence
+        calls = []
+        class R:
+            returncode = 0; stdout = 'ok\n'; stderr = ''
+        real_run = ps.subprocess.run
+        ps.subprocess.run = lambda cmd, **kw: (calls.append(cmd), R())[1]
+        out = os.path.join(d, 'report.txt')
+        pre = os.path.join(d, 'prereg.json')
+        open(pre, 'w').write('{}')
+        try:
+            _p, fails = ps.run_pipeline(END, [a1, a2], out, prereg=pre)
+        finally:
+            ps.subprocess.run = real_run
+        assert fails == [], fails
+        script_seq = [c[1] for c in calls]
+        assert script_seq == [
+            'scripts/ledger_audit.py',                      # node 0: ledger must reconcile (§71)
+            'scripts/reconcile_settle.py', 'scripts/reconcile_settle.py',
+            'scripts/preregister_settle.py',
+            'scripts/criterion1.py',                        # 64.3 criterion 1, pooled (§84)
+            'scripts/cohort_mark.py', 'scripts/cohort_mark.py',
+            'scripts/adjudicate.py',
+            'scripts/gate_scorecard.py',                    # 64.3 fifth command (gate tail errors)
+            'scripts/equity_curve.py',
+            'scripts/verdict_check.py'], script_seq           # in-report acceptance self-check (§83)
+        assert '--in-chain' in calls[-1] and '--report' in calls[-1], calls[-1]
+        assert '--json' in calls[0], calls
+        assert '--verify' in calls[3] and '--equity-live' in calls[7], calls
+        assert '--days' in calls[8], calls
+        assert '--clob-history' in calls[9], calls
+        body = open(out).read()
+        assert 'POST-SETTLEMENT VERDICT' in body and END in body
+        assert body.count('$ python3') == len(calls), body[:400]
+        assert 'end of report' in body and 'INCOMPLETE' not in body
+        # a failing step must surface as INCOMPLETE (no .done written by main)
+        class RF:
+            returncode = 3; stdout = 'boom\n'; stderr = 'traceback'
+        ps.subprocess.run = lambda cmd, **kw: RF()
+        try:
+            _p2, fails2 = ps.run_pipeline(END, [a1, a2], out, prereg=pre)
+        finally:
+            ps.subprocess.run = real_run
+        # the self-check is evidence, not a gate: every failing HARD step is
+        # listed, the soft step's rc is recorded but not fatal
+        assert len(fails2) == len(calls) - 1, fails2
+        assert 'verdict_check' not in fails2, fails2
+        body2 = open(out).read()
+        assert 'INCOMPLETE' in body2 and 'end of report' not in body2
+        assert '[soft step: rc=3' in body2, body2[-800:]
+        print("pipeline order + report file         : OK")
+        print("failing step -> INCOMPLETE, retry    : OK")
+
+        # post-marker acceptance line: the daemon log must carry the six-node
+        # result, and a failing check must print loudly (not just a bare rc)
+        class RA:
+            returncode = 0
+            stdout = 'verdict check  cohort=X\n  [ok  ] 1 done & tail  n_open=1\nACCEPTED (6/6 acceptance nodes)\n'
+        ps.subprocess.run = lambda cmd, **kw: RA()
+        try:
+            rc, line, full = ps.acceptance_check(END)
+        finally:
+            ps.subprocess.run = real_run
+        assert rc == 0 and line == 'ACCEPTED (6/6 acceptance nodes)', (rc, line)
+
+        class RB:
+            returncode = 1
+            stdout = 'verdict check  cohort=X\n  [FAIL] 3 prereg verify  model column is empty\nNOT ACCEPTED (1 failing node(s))\n'
+        ps.subprocess.run = lambda cmd, **kw: RB()
+        try:
+            rc, line, full = ps.acceptance_check(END)
+        finally:
+            ps.subprocess.run = real_run
+        assert rc == 1 and line.startswith('NOT ACCEPTED'), (rc, line)
+        assert any('FAIL' in l for l in full)
+        print("post-marker acceptance line          : OK")
+
+        # default prereg selection must be CONTENT-based: a registration frozen
+        # on an earlier date (name `..._2026-10-13_...`) can price this cohort
+        # and must be picked up; an unrelated cohort's file must be skipped.
+        # A filename glob silently dropped the former -> the frozen
+        # model-vs-market check (64.3 criterion 1) vanished from the report.
+        pdf = os.path.join(d, 'prereg_dir')
+        os.makedirs(pdf, exist_ok=True)
+        json.dump(dict(rows=[dict(end=END)]),
+                  open(os.path.join(pdf, 'prereg_2026-10-13_t1630_shadow.json'), 'w'))
+        json.dump(dict(rows=[dict(end='2026-09-01T12:00:00Z')]),
+                  open(os.path.join(pdf, 'prereg_2026-09-01_shadow.json'), 'w'))
+        calls2 = []
+
+        class R2:
+            returncode = 0; stdout = 'ok\n'; stderr = ''
+        real_run2 = ps.subprocess.run
+        ps.subprocess.run = lambda cmd, **kw: (calls2.append(cmd), R2())[1]
+        real_predir = ps.PREREG_DIR
+        ps.PREREG_DIR = pdf
+        try:
+            _p3, fails3 = ps.run_pipeline(END, [a1], os.path.join(d, 'report2.txt'))
+        finally:
+            ps.subprocess.run = real_run2
+            ps.PREREG_DIR = real_predir
+        assert fails3 == [], fails3
+        vcalls = [c for c in calls2 if 'preregister_settle.py' in c[1]]
+        assert len(vcalls) == 1, vcalls
+        assert 'prereg_2026-10-13_t1630_shadow.json' in vcalls[0][-1], vcalls
+        print("prereg picked by row content         : OK")
+    finally:
+        shutil.rmtree(d)
+    print("\nALL POST-SETTLE TESTS PASSED")
+
+
+if __name__ == '__main__':
+    main()

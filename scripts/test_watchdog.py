@@ -1,0 +1,175 @@
+#!/usr/bin/env python3
+"""Regression tests for the watchdog's supervision logic (no real processes).
+
+Covers the three failure modes that matter for an unattended desk:
+  * a dead daemon must be restarted with its canonical argv, appended to the
+    SAME log file;
+  * `.pids` must track the REAL pid (it drifts after every restart, and a stale
+    entry is how a dead supervisor stays invisible);
+  * DUPLICATES must be collapsed -- two shadow desks share one state file and
+    silently overwrite each other's fills/P&L.
+Run: python3 scripts/test_watchdog.py
+"""
+import os, sys, tempfile
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import watchdog
+
+
+class FakeProc:
+    _next = 9000
+    def __init__(self, argv, **kw):
+        self.argv = argv
+        FakeProc._next += 1
+        self.pid = FakeProc._next
+
+
+PY_EXE = '/usr/local/bin/Python3'
+
+
+def test_identity_check():
+    """A stranger whose command line merely MENTIONS the script must never be
+    treated as (or killed like) a daemon."""
+    argv = ['python3', 'scripts/shadow.py', '--minutes', '1440']
+    cases = {
+        f'{PY_EXE} scripts/shadow.py --minutes 1440': True,          # the real thing
+        'sleep 600 scripts/shadow.py --minutes 1440': False,          # decoy
+        'zsh -c grep scripts/shadow.py --minutes 1440': False,        # shell/grep
+        '/usr/local/bin/python3 scripts/shadow.py --minutes 999': False,  # other flags
+        '/usr/local/bin/python3 scripts/sweeper.py --minutes 1440': False,  # other script
+        '': False,
+    }
+    orig = watchdog.cmdline
+    try:
+        for cl, want in cases.items():
+            watchdog.cmdline = lambda pid, _cl=cl: _cl
+            got = watchdog.is_daemon(1, argv)
+            assert got is want, (cl, got, want)
+    finally:
+        watchdog.cmdline = orig
+    print("strict daemon identity check    : OK")
+
+
+def run(procs, pids=None, table=None):
+    """Run one tick with faked pgrep/terminate/Popen; return (pids, starts, kills).
+
+    save_pids/load_pids are redirected to a throw-away directory: a test must
+    NEVER touch the repository's real `.pids` (that file is the only record of
+    which daemons are running).
+    """
+    starts, kills = [], []
+    tmpdir = tempfile.mkdtemp()
+    orig = (watchdog.PROCS, watchdog.pgrep_pids, watchdog.terminate,
+            watchdog.subprocess.Popen, watchdog.save_pids, watchdog.is_daemon,
+            watchdog.same_script)
+    watchdog.save_pids = lambda d_: open(os.path.join(tmpdir, 'pids'), 'w').write(
+        "\n".join(f"{k} {v}" for k, v in d_.items()) + "\n")
+    watchdog.PROCS = table or {'main': ('/tmp/t.log', ['x'], 'pat-main'),
+                               'vg': ('/tmp/t.log', ['y'], 'pat-vg')}
+    watchdog.pgrep_pids = lambda pat: list(procs.get(pat, []))
+    watchdog.is_daemon = lambda pid, argv: pid in (procs.get('__real__') or [])
+    watchdog.same_script = lambda pid, argv: pid in (procs.get('__script__') or [])
+    watchdog.terminate = lambda pid, grace=8.0: kills.append(pid)
+    class P(FakeProc):
+        def __init__(self, argv, **kw):
+            super().__init__(argv, **kw)
+            starts.append(self.pid)
+    watchdog.subprocess.Popen = P
+    try:
+        watchdog.tick(pids if pids is not None else {})
+        return pids, starts, kills
+    finally:
+        (watchdog.PROCS, watchdog.pgrep_pids, watchdog.terminate,
+         watchdog.subprocess.Popen, watchdog.save_pids, watchdog.is_daemon,
+         watchdog.same_script) = orig
+
+
+def test_restart_when_missing():
+    pids = {}
+    _, starts, kills = run({}, pids)
+    assert len(starts) == 2 and not kills, (starts, kills)
+    assert pids['main'] == str(starts[0]) and pids['vg'] == str(starts[1]), pids
+    print("missing daemon -> restarted      : OK", pids)
+
+
+def test_pids_track_reality():
+    pids = {'main': '111', 'vg': '222'}          # stale after an external restart
+    _, starts, kills = run({'pat-main': [555], 'pat-vg': [666],
+                            '__script__': [555, 666]}, pids)
+    assert not starts and not kills, (starts, kills)
+    assert pids == {'main': '555', 'vg': '666'}, pids
+    print(".pids follows the real pids     : OK", pids)
+
+
+def test_duplicate_is_collapsed():
+    # the pid we recorded is still alive -> keep it, stop the intruder
+    pids = {'main': '555'}
+    _, starts, kills = run({'pat-main': [555, 777], 'pat-vg': [900],
+                            '__real__': [555, 777, 900],
+                            '__script__': [555, 777, 900]}, pids)
+    assert kills == [777], kills
+    assert pids['main'] == '555' and pids['vg'] == '900', pids
+    print("duplicate -> keep recorded pid   : OK", kills)
+    # recorded pid is gone -> keep the oldest instance
+    pids2 = {'main': 'none'}
+    _, _, kills2 = run({'pat-main': [900, 700], 'pat-vg': [],
+                        '__real__': [900, 700], '__script__': [900, 700]}, pids2)
+    assert kills2 == [900], kills2
+    assert pids2['main'] == '700', pids2
+    print("duplicate -> keep oldest pid     : OK", kills2)
+
+
+def test_stranger_is_left_alone():
+    """A shell/grep/decoy whose command line merely MENTIONS the pattern is
+    neither killed nor treated as an instance -- and, unlike a same-script
+    process, it must NOT block a restart (observed live: a dead sweeper stayed
+    down because the watchdog kept seeing an operator's `pgrep -f` command
+    line that contained its pattern)."""
+    pids = {'main': '1'}
+    _, starts, kills = run({'pat-main': [4242], 'pat-vg': [],
+                            '__real__': [], '__script__': []}, pids)
+    assert kills == [], kills
+    assert len(starts) == 2, starts          # both main and vg restarted
+    assert pids['main'] == str(starts[0]), pids
+    print("stranger does not block restart : OK")
+
+
+def test_same_script_blocks_restart():
+    """A python process running the SAME script with different flags may be a
+    stateful desk (custom A/B run): never double-start it, never kill it."""
+    pids = {'main': '1'}
+    _, starts, kills = run({'pat-main': [4242], 'pat-vg': [],
+                            '__real__': [], '__script__': [4242]}, pids)
+    assert kills == [], kills
+    assert len(starts) == 1, starts          # only the genuinely missing 'vg'
+    assert pids['main'] == '4242', pids
+    print("same-script instance blocks start: OK")
+
+
+def test_main_records_own_pid():
+    seen = {}
+    orig_save = watchdog.save_pids
+    watchdog.save_pids = lambda d_: seen.update(d_)
+    try:
+        pids = watchdog.load_pids()
+        pids['watchdog'] = 'self'
+        watchdog.save_pids(pids)
+        assert seen.get('watchdog') == 'self'
+        print("watchdog pid written to .pids   : OK")
+    finally:
+        watchdog.save_pids = orig_save
+
+
+def main():
+    test_restart_when_missing()
+    test_pids_track_reality()
+    test_identity_check()
+    test_duplicate_is_collapsed()
+    test_stranger_is_left_alone()
+    test_same_script_blocks_restart()
+    test_main_records_own_pid()
+    print("\nALL WATCHDOG TESTS PASSED")
+
+
+if __name__ == '__main__':
+    main()

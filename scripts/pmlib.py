@@ -6,12 +6,17 @@ Falls back to the `smart-search` proxy fetcher when the SOCKS proxy is down.
 
 Responses are cached under data/raw/ keyed by a hash of the URL.
 """
-import hashlib, json, os, re, subprocess, time
+import hashlib, json, os, re, subprocess, time, secrets
 
 PROXY = os.environ.get('PM_PROXY', 'socks5h://127.0.0.1:10808')
 CACHE = 'data/raw'
 os.makedirs(CACHE, exist_ok=True)
 INVALID = re.compile(r'(?<!\\)\\(?![\\/"bfnrtu])')
+
+# breaker state (per process): consecutive failed fetches -> cool-down window
+_BREAK_AFTER = 3
+_BREAK_SECONDS = 120
+_BREAKER = {'fails': 0, 'until': 0.0}
 
 
 def _loads(raw):
@@ -39,30 +44,158 @@ def _curl(url, out, post=None, timeout=30):
 
 
 def _via_smartsearch(url, out):
-    subprocess.run(['smart-search', 'fetch', url, '--format', 'content', '--output', out],
-                   capture_output=True, text=True)
+    # The proxy fetcher is OPTIONAL (this host may not have it installed at
+    # all).  A missing binary must degrade to "fetch failed", never raise:
+    # an uncaught FileNotFoundError here killed post_settle mid-watch and the
+    # watchdog could only restart it into the same crash (FINDINGS 74).
+    try:
+        subprocess.run(['smart-search', 'fetch', url, '--format', 'content', '--output', out],
+                       capture_output=True, text=True)
+    except OSError:
+        return False
     return os.path.exists(out) and os.path.getsize(out) > 2
 
 
-def fetch(url, out=None, post=None, tries=3, pause=1.0, force=False, timeout=30):
-    """Return parsed JSON for `url`, cached. `post` = JSON body for POST."""
+def fetch(url, out=None, post=None, tries=3, pause=1.0, force=False, timeout=30,
+          ttl=None):
+    """Return parsed JSON for `url`, cached. `post` = JSON body for POST.
+
+    `ttl` (seconds): a cached copy younger than that is good enough even when
+    `force=True`.  Some gamma pages are 5-6 MB; refetching them for every
+    consumer (scorecard, edge_ledger, forecast_error, tests, the verdict
+    chain) costs minutes on a slow link, while the content changes on the
+    hour scale.  Freshness-sensitive callers simply leave `ttl` unset."""
     if out is None:
         key = hashlib.sha1((url + (post or '')).encode()).hexdigest()[:16]
         out = os.path.join(CACHE, key + '.json')
-    if os.path.exists(out) and os.path.getsize(out) > 2 and not force:
+    fresh = (ttl is not None and os.path.exists(out)
+             and time.time() - os.path.getmtime(out) < ttl)
+    if os.path.exists(out) and os.path.getsize(out) > 2 and (not force or fresh):
         try:
             return _loads(open(out, encoding='utf-8').read())
         except Exception:
             pass
+    # Circuit breaker: while the network/proxy is wedged, a fetch pass that
+    # makes hundreds of calls would grind through 30s timeouts for hours and
+    # freeze the whole daemon (observed 2026-10-15: a post-wake wedge stalled
+    # cycles for 2681s/9418s, FINDINGS §76).  After a few consecutive failed
+    # calls, short-circuit for a cool-down, then probe again -- callers already
+    # treat None as "fetch failed" and retry, so this only changes timing.
+    if time.time() < _BREAKER['until']:
+        return None
     for i in range(tries):
         if os.path.exists(out):
             try: os.remove(out)
             except OSError: pass
-        ok = _curl(url, out, post=post, timeout=timeout) or _via_smartsearch(url, out)
+        try:
+            ok = _curl(url, out, post=post, timeout=timeout) or _via_smartsearch(url, out)
+        except Exception:
+            ok = False    # a broken fallback path must never kill a daemon
         if ok:
             try:
+                _BREAKER['fails'] = 0
                 return _loads(open(out, encoding='utf-8').read())
             except Exception:
                 pass
         time.sleep(pause * (i + 1))
+    _BREAKER['fails'] += 1
+    if _BREAKER['fails'] >= _BREAK_AFTER:
+        _BREAKER['fails'] = 0
+        _BREAKER['until'] = time.time() + _BREAK_SECONDS
+        print(f"pmlib.fetch: {_BREAK_AFTER} consecutive failed fetches -> "
+              f"short-circuiting for {_BREAK_SECONDS}s (network/proxy down?)",
+              flush=True)
     return None
+
+
+def breaker_cooldown():
+    """Seconds until the fetch circuit breaker probes again (0 = closed).
+
+    Read-only diagnostics: a caller that wants to RETRY a failed pass (rather
+    than lose it) can wait exactly this long instead of guessing -- inside one
+    process the breaker (FINDINGS §79) would otherwise fast-fail every retry
+    for the whole cool-down."""
+    return max(0.0, _BREAKER['until'] - time.time())
+
+
+# ---------------------------------------------------------------- resolution cache
+# A closed market's winner never changes, so cache it forever; an OPEN market is
+# never cached (it may close later).  This makes post-settlement analysis
+# (reconcile_settle.py / adjudicate.py) fast and idempotent.
+_RESOLVED_CACHE = os.path.join(os.path.dirname(CACHE), 'settled_cache.json')
+
+
+def _load_resolved():
+    try:
+        return _loads(open(_RESOLVED_CACHE, encoding='utf-8').read())
+    except Exception:
+        return {}
+
+
+def resolved_winner(cond, mem=None):
+    """Winner dict {'yes':bool,'no':bool} for a CLOSED market, else None.
+
+    `mem` is an optional per-run dict (avoids re-reading the file / re-fetching
+    open markets within one run).
+    """
+    if mem is not None and cond in mem:
+        return mem[cond]
+    cache = _load_resolved()
+    if cond in cache:
+        w = cache[cond]
+        if mem is not None:
+            mem[cond] = w
+        return w
+    d = fetch(f"https://clob.polymarket.com/markets/{cond}", force=True)
+    w = None
+    if isinstance(d, dict) and d.get('closed'):
+        win = {}
+        for t in (d.get('tokens') or []):
+            if 'winner' in t:
+                win[str(t.get('outcome', '')).lower()] = bool(t['winner'])
+        # exactly one side must win: closed-but-unresolved (and split payouts)
+        # report winner=false on BOTH tokens, and that must never be cached as
+        # a resolution (the cache is permanent).
+        if 'yes' in win and 'no' in win and win['yes'] != win['no']:
+            w = win
+            cache[cond] = w
+            try:
+                atomic_write_json(_RESOLVED_CACHE, cache)
+            except OSError:
+                pass
+    if mem is not None:
+        mem[cond] = w
+    return w
+
+
+def market_due(end_iso, now=None, grace=3600):
+    """True if a market with this endDate could ALREADY be resolved.
+
+    A market cannot resolve before its endDate, so callers can skip the CLOB
+    fetch (and its latency/rate-limit cost) for markets still in the future.
+    Unknown/unparseable end dates return True (fail open: always check).
+    """
+    if not end_iso:
+        return True
+    try:
+        end_ts = time.mktime(time.strptime(end_iso, '%Y-%m-%dT%H:%M:%SZ')) - time.timezone
+    except Exception:
+        return True
+    return (now or time.time()) > end_ts + grace
+
+
+def atomic_write_json(path, obj):
+    """Write JSON to `path` atomically (tmp + os.replace).
+
+    A reader that opens `path` mid-write sees either the old or the new file,
+    never a truncated one -- important because the recorder/sweeper rewrite
+    universe.json while the shadow desk reads it every cycle.
+
+    The temp name is unique per writer: recorder and sweeper both rewrite
+    universe.json (and two shadow desks both rewrite probs_*.json), so a shared
+    `path + '.tmp'` would let one writer rename a file another is still filling.
+    """
+    tmp = "%s.%d.%s.tmp" % (path, os.getpid(), secrets.token_hex(4))
+    with open(tmp, 'w', encoding='utf-8') as fh:
+        json.dump(obj, fh)
+    os.replace(tmp, path)

@@ -1,0 +1,335 @@
+#!/usr/bin/env python3
+"""E-milestone readout: one table across every COMPLETED verdict batch.
+
+Parses data/post_settle_*.txt (only those with a sibling .done marker) into
+the numbers that decide the final conclusion:
+  * realized+settled for BOTH arms and the delta (audit口径, not eq_wx)
+  * the capital-efficiency overlap view
+  * criterion 1 pooled (model vs market, paired t)
+  * the 6/6 acceptance result and the gate-scorecard Brier / catastrophic rows
+
+Also prints a CONCLUSION-READY check: >=4 accepted batches where criterion 1
+says MARKET BETTER every time and the symmetric/gated direction is consistent.
+
+Run: python3 scripts/batch_summary.py [--json out.json]
+"""
+import os, sys, json, glob, re, argparse
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+RE_ARM = r"data/{arm}\s+realized \$([+-][\d.]+)\s+merge \$([+-][\d.]+)\s+settled \$([+-][\d.]+)"
+RE_DELTA = r"value-gate minus symmetric: \$([+-][\d.]+)\s+-> (.+)"
+RE_CAP = r"capital view \(overlap window, from ([\d\- :]+)\): ([+-][\d.]+)% vs ([+-][\d.]+)%\s+-> (.+)"
+RE_POOL = r"pooled\s+n=\s*(\d+)\s+model ([\d.]+)\s+market ([\d.]+)\s+diff\(model-market\) ([+-][\d.]+)\s+t=\s*([+-][\d.]+)\s+-> (.+)"
+RE_ACC = r"ACCEPTED \((\d)/6 acceptance nodes\)"
+RE_BRIER = r"Brier ([\d.]+)\s+\(uniform-prior baseline"
+RE_MARK = r"data/shadow\s+mid \$ *([+-][\d.]+)"
+
+
+def parse_report(text):
+    out = {}
+    m = re.search(RE_ARM.format(arm='shadow'), text)
+    if m:
+        out['sym_realized'] = float(m.group(1))
+        out['sym_merge'] = float(m.group(2))
+        out['sym_settled'] = float(m.group(3))
+    m = re.search(RE_ARM.format(arm='shadow_vg'), text)
+    if m:
+        out['vg_realized'] = float(m.group(1))
+        out['vg_merge'] = float(m.group(2))
+        out['vg_settled'] = float(m.group(3))
+    if 'sym_realized' in out and 'vg_realized' in out:
+        out['delta'] = round(out['sym_realized'] - out['vg_realized'], 2)
+    m = re.search(RE_DELTA, text)
+    if m:
+        out['delta_line'] = float(m.group(1))
+        out['delta_verdict'] = m.group(2).strip()
+    m = re.search(RE_CAP, text)
+    if m:
+        out['cap_sym_pct'] = float(m.group(2))
+        out['cap_vg_pct'] = float(m.group(3))
+        out['cap_verdict'] = m.group(4).strip()
+    m = re.search(RE_POOL, text)
+    if m:
+        out['c1_n'] = int(m.group(1))
+        out['c1_model'] = float(m.group(2))
+        out['c1_market'] = float(m.group(3))
+        out['c1_diff'] = float(m.group(4))
+        out['c1_t'] = float(m.group(5))
+        out['c1_verdict'] = m.group(6).strip()
+    m = re.search(RE_ACC, text)
+    out['accept'] = f"{m.group(1)}/6" if m else 'no'
+    m = re.search(RE_BRIER, text)
+    if m:
+        out['brier'] = float(m.group(1))
+    m = re.search(r"min_p 0\.02:\s*dead (\d+)/(\d+) WON, locked-lost (\d+)", text)
+    if m:
+        out['dead_won_002'] = int(m.group(1))
+        out['dead_n_002'] = int(m.group(2))
+        out['locked_lost_002'] = int(m.group(3))
+    return out
+
+
+def load_batches():
+    out = []
+    for txt in sorted(glob.glob('data/post_settle_*.txt')):
+        base = txt[:-4]
+        if not os.path.exists(base + '.done'):
+            continue
+        meta = {}
+        if os.path.exists(base + '.done.json'):
+            try:
+                meta = json.load(open(base + '.done.json'))
+            except Exception:
+                pass
+        r = parse_report(open(txt).read())
+        r['report'] = txt
+        r['cohort'] = meta.get('cohort') or os.path.basename(base).replace('post_settle_', '')
+        r['n_resolved'] = meta.get('n_resolved')
+        out.append(r)
+    return out
+
+
+def cohort_batch_pnl(cohort):
+    """(sym, vg) P&L attributed to this cohort's conditions (merge+settle).
+
+    The report's "realized" is ERA-CUMULATIVE; its Δ is the cumulative gap, not
+    the batch's result.  On 2026-10-17 the cumulative line said SYMMETRIC
+    +$201.68 while the batch itself was VALUE GATE +$191.70 — never quote the
+    cumulative number as a per-batch outcome."""
+    import cohort_preview as cp
+    if not hasattr(cohort_batch_pnl, '_c'):
+        ends, slugs = cp.cond_end_map()
+        evs, anchors = {}, {}
+        for arm in ('data/shadow', 'data/shadow_vg'):
+            ev = []
+            p = os.path.join(arm, 'events.jsonl')
+            if os.path.exists(p):
+                for line in open(p):
+                    try:
+                        ev.append(json.loads(line))
+                    except Exception:
+                        pass
+            evs[arm] = ev
+            sp = os.path.join(arm, 'state.json')
+            try:
+                anchors[arm] = int(json.load(open(sp)).get('started', 0) or 0)
+            except Exception:
+                anchors[arm] = 0
+        cohort_batch_pnl._c = (ends, slugs, evs, anchors)
+    ends, slugs, evs, anchors = cohort_batch_pnl._c
+    sy = cp.summarize(evs['data/shadow'], ends, cohort, slugs,
+                      since=anchors['data/shadow'])['realized']
+    vg = cp.summarize(evs['data/shadow_vg'], ends, cohort, slugs,
+                      since=anchors['data/shadow_vg'])['realized']
+    return round(sy, 2), round(vg, 2)
+
+
+def cohort_coverage(cohort):
+    """Distinct conditions with an open or settled position in this cohort."""
+    by_cond = {}
+    for arm in ('data/shadow', 'data/shadow_vg'):
+        p = os.path.join(arm, 'state.json')
+        if not os.path.exists(p):
+            continue
+        try:
+            st = json.load(open(p))
+        except Exception:
+            continue
+        for c, pos in st.get('positions', {}).items():
+            if pos.get('end') != cohort:
+                continue
+            r = by_cond.setdefault(c, dict(open=False, settled=False))
+            if pos.get('yes', 0) > 0 or pos.get('no', 0) > 0:
+                r['open'] = True
+            if pos.get('settled'):
+                r['settled'] = True
+    total = sum(1 for r in by_cond.values() if r['open'] or r['settled'])
+    resolved = sum(1 for r in by_cond.values() if r['settled'] and not r['open'])
+    return resolved, total
+
+
+def live_cumulative(cohort, arm):
+    """Current merge+settle P&L for cohorts up to `cohort`, state-anchored."""
+    import cohort_preview as cp
+    if not hasattr(live_cumulative, '_c'):
+        ends, slugs = cp.cond_end_map()
+        evs, anchors = {}, {}
+        for a in ('data/shadow', 'data/shadow_vg'):
+            p = os.path.join(a, 'events.jsonl')
+            rows = []
+            if os.path.exists(p):
+                for line in open(p):
+                    try:
+                        rows.append(json.loads(line))
+                    except Exception:
+                        pass
+            evs[a] = rows
+            sp = os.path.join(a, 'state.json')
+            try:
+                anchors[a] = int(json.load(open(sp)).get('started', 0) or 0)
+            except Exception:
+                anchors[a] = 0
+        live_cumulative._c = (ends, evs, anchors)
+    ends, evs, anchors = live_cumulative._c
+    total = 0.0
+    for e in evs[arm]:
+        if e.get('ts', 0) < anchors[arm]:
+            continue
+        end = ends.get(e.get('cond'))
+        if not end or end > cohort:
+            continue
+        if e.get('ev') == 'merge':
+            total += float(e.get('gain') or 0)
+        elif e.get('ev') == 'settle':
+            total += float(e.get('pnl') or 0)
+    return round(total, 2)
+
+
+def conclusion_ready(rows):
+    """Evidence-faithful E-milestone gate.
+
+    The 10-14 report predates the in-chain criterion-1 table and the 6/6
+    acceptance block, so fields are checked over the batches that CARRY them,
+    while still requiring at least 3 batches of criterion-1 evidence and >=4
+    completed batches overall."""
+    if len(rows) < 4:
+        return False, f"batches {len(rows)}/4"
+    incomplete = [r['cohort'] for r in rows
+                  if r.get('coverage_pct') is not None and r['coverage_pct'] < 100.0]
+    if incomplete:
+        return False, f"settlement coverage <100% ({incomplete})"
+    with_c1 = [r for r in rows if 'c1_verdict' in r]
+    if len(with_c1) < 3:
+        return False, f"criterion1 evidence only in {len(with_c1)}/4 batches"
+    if not all('MARKET BETTER' in r['c1_verdict'] for r in with_c1):
+        bad = [r['cohort'] for r in with_c1 if 'MARKET BETTER' not in r['c1_verdict']]
+        return False, f"criterion 1 direction not consistent ({bad})"
+    acc = [r for r in rows if r.get('accept') not in (None, 'no')]
+    if acc and not all(r['accept'] == '6/6' for r in acc):
+        return False, "acceptance not 6/6 in all judged batches"
+    d = [r for r in rows if 'delta_verdict' in r]
+    if d and not all('SYMMETRIC' in r['delta_verdict'] for r in d):
+        return False, "symmetric does not win the audit delta everywhere"
+    return True, (f"{len(rows)}/{len(rows)} batches completed; criterion 1 MARKET BETTER in "
+                  f"{len(with_c1)}; acceptance 6/6 in {len(acc)}; symmetric wins audit delta "
+                  f"in {len(d)}")
+
+
+def final_gate(rows):
+    """Apply CONCLUSION §0-A2 mechanically once all six batches exist."""
+    if len(rows) < 6:
+        return False, f"batches {len(rows)}/6"
+    incomplete = [r['cohort'] for r in rows
+                  if r.get('coverage_pct') is not None and r['coverage_pct'] < 100.0]
+    if incomplete:
+        return False, f"settlement coverage <100% ({incomplete})"
+    bad_acc = [r['cohort'] for r in rows
+               if r.get('accept') not in (None, 'no') and r['accept'] != '6/6']
+    if bad_acc:
+        return False, f"acceptance not 6/6 ({bad_acc})"
+    c1 = [r for r in rows if 'c1_verdict' in r]
+    flip = [r['cohort'] for r in c1
+            if 'MODEL BETTER' in r.get('c1_verdict', '') and abs(r.get('c1_t', 0)) >= 2]
+    if flip:
+        return False, f"criterion 1 MODEL BETTER with |t|>=2 ({flip}); recheck required"
+    primary = rows[:6]
+    extra = rows[6:]
+    deltas = []
+    for r in primary:
+        d = r.get('batch_delta')
+        if d is None:
+            return False, f"missing cohort delta ({r['cohort']})"
+        deltas.append((r['cohort'], d))
+    sym_n = sum(1 for _, d in deltas if d > 0)
+    vg_n = sum(1 for _, d in deltas if d < 0)
+    both_vg = all(d < 0 for _, d in deltas[-2:])
+    if both_vg and sym_n == vg_n:
+        verdict = "门控可能有优势(3:3);实盘前再追加批次或双轨小额"
+    elif both_vg:
+        verdict = f"追加两批均门控胜,但总比例 {sym_n}:{vg_n};人工复核"
+    elif sym_n >= 4:
+        verdict = "门控无稳定优势;默认对称"
+    else:
+        verdict = "方差主导,无法区分;默认对称"
+    if extra:
+        ed = []
+        for r in extra:
+            d = r.get('batch_delta')
+            if d is None:
+                return False, f"missing cohort delta ({r['cohort']})"
+            ed.append(d)
+        extra_vg = all(d < 0 for d in ed)
+        extra_sym = all(d > 0 for d in ed)
+        if extra_vg and '无稳定优势' in verdict:
+            verdict = "方差主导,无法区分;干净批次与主 6 批冲突"
+        elif extra_sym and '门控可能有优势' in verdict:
+            verdict = "方差主导,无法区分;干净批次与主 6 批冲突"
+        elif not extra_vg and not extra_sym:
+            verdict = "方差主导,无法区分;干净批次自身方向不一致(冲突)"
+        else:
+            verdict += ";10-20/21 干净批次同向"
+    return True, (f"6/6 batches; cohort sym {sym_n} / vg {vg_n}; "
+                  f"criterion1 {len(c1)} batches; {verdict}")
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--json', default=None)
+    a = ap.parse_args()
+    rows = load_batches()
+    print(f"completed batches: {len(rows)}\n")
+    hdr = (f"{'cohort':<22}{'symL$':>9}{'vgL$':>9}{'ΔL':>9}{'Δbatch':>9}{'cov':>8}"
+           f"{'cap%':>13}{'crit1 pooled (n, model, market, t)':>40}{'acc':>6}")
+    print(hdr)
+    print("(symL$/vgL$/ΔL/Δbatch = live at one read, state-anchored, cohorts <= row; "
+          "cov = settled/total.  Report-time realized is kept in --json only.)")
+    for r in rows:
+        cap = (f"{r.get('cap_sym_pct')}v{r.get('cap_vg_pct')}"
+               if 'cap_sym_pct' in r else '-')
+        c1 = (f"n={r.get('c1_n')} {r.get('c1_model')}v{r.get('c1_market')} t={r.get('c1_t')}"
+              if 'c1_n' in r else '-')
+        try:
+            sy, vg = cohort_batch_pnl(r['cohort'])
+            r['sym_cohort'], r['vg_cohort'] = sy, vg
+            r['batch_delta'] = round(sy - vg, 2)
+            bd = f"{r['batch_delta']:+.2f}"
+        except Exception:
+            bd = '-'
+        try:
+            syL = live_cumulative(r['cohort'], 'data/shadow')
+            vgL = live_cumulative(r['cohort'], 'data/shadow_vg')
+            dL = round(syL - vgL, 2)
+            res, tot = cohort_coverage(r['cohort'])
+            r['sym_live'], r['vg_live'], r['delta_live'] = syL, vgL, dL
+            r['coverage_resolved'], r['coverage_total'] = res, tot
+            r['coverage_pct'] = round(100.0 * res / tot, 1) if tot else None
+            live = f"{syL:>+9.2f} {vgL:>+9.2f} {dL:>+9.2f}"
+            cov = f"{res}/{tot}" if tot else '-'
+        except Exception:
+            live, cov = f"{'-':>9} {'-':>9} {'-':>9}", '-'
+        print(f"{r['cohort']:<22}{live}{bd:>9} {cov:>8} {cap:>13}{c1:>40}"
+              f"{r.get('accept', '-'):>6}")
+    for r in rows:
+        extra = []
+        if 'brier' in r:
+            extra.append(f"Brier {r['brier']}")
+        if 'dead_won_002' in r:
+            extra.append(f"dead-won@0.02 {r['dead_won_002']}/{r['dead_n_002']} "
+                         f"locked-lost {r['locked_lost_002']}")
+        if r.get('cap_verdict'):
+            extra.append(r['cap_verdict'])
+        if extra:
+            print(f"  {r['cohort']}: " + "; ".join(extra))
+    ok, why = conclusion_ready(rows)
+    print(f"\nCONCLUSION-READY: {'YES' if ok else 'no'} -- {why}")
+    fok, fwhy = final_gate(rows)
+    print(f"FINAL-GATE: {'READY' if fok else 'no'} -- {fwhy}")
+    if a.json:
+        json.dump(dict(batches=rows, conclusion_ready=ok, reason=why),
+                  open(a.json, 'w'), indent=1)
+        print(f"-> {a.json}")
+
+
+if __name__ == '__main__':
+    main()

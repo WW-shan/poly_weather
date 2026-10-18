@@ -20,6 +20,7 @@ Outputs:
 """
 import sys, os, json, math, time, re, subprocess, hashlib, glob
 from datetime import datetime, timezone, timedelta
+from pmlib import atomic_write_json
 
 WDIR = 'data/weather'
 os.makedirs(WDIR, exist_ok=True)
@@ -51,29 +52,88 @@ def geocode(city_slug):
                 tz=top.get('timezone'), cc=top.get('country_code'), pop=top.get('population') or 0,
                 admin=top.get('admin1') or '')
 
+def station_table():
+    """city slug -> {station, lat, lon}.  Polymarket temperature markets resolve
+    on a specific AIRPORT / observatory station (NOAA, HKO, ...), NOT the city
+    grid point, so we forecast at the station's coordinates."""
+    p = os.path.join(WDIR, 'stations.json')
+    if not os.path.exists(p): return {}
+    try: return json.load(open(p))
+    except Exception: return {}
+
 def city_table():
     path = os.path.join(WDIR, 'cities.json')
-    if os.path.exists(path): return json.load(open(path))
-    uni = json.load(open('data/tape/universe.json'))
-    pat = re.compile(r'^(highest|lowest)-temperature-in-(.+?)-on-([a-z]+-\d+-\d{4})$')
-    slugs = sorted({m.group(2) for e in {r['event'] for r in uni} if (m := pat.match(e))})
-    tab = {}
-    for s in slugs:
-        g = geocode(s)
-        if g: tab[s] = g
-        else: print("  !! geocode failed:", s, flush=True)
-    json.dump(tab, open(path,'w'), indent=1)
+    if os.path.exists(path):
+        tab = json.load(open(path))
+    else:
+        uni = json.load(open('data/tape/universe.json'))
+        pat = re.compile(r'^(highest|lowest)-temperature-in-(.+?)-on-([a-z]+-\d+-\d{4})$')
+        slugs = sorted({m.group(2) for e in {r['event'] for r in uni} if (m := pat.match(e))})
+        tab = {}
+        for s in slugs:
+            g = geocode(s)
+            if g: tab[s] = g
+            else: print("  !! geocode failed:", s, flush=True)
+        atomic_write_json(path, tab)
+    # override with the actual resolution-station coordinates
+    for c, v in station_table().items():
+        if c in tab:
+            tab[c] = dict(tab[c], lat=v['lat'], lon=v['lon'],
+                          station=v.get('station'), icao=v.get('icao'))
     return tab
 
 # ---------------------------------------------------------------- forecasts
 def fetch_forecast(city):
     """Hourly refresh; returns the raw Open-Meteo payload."""
     hour = datetime.now(timezone.utc).strftime('%Y%m%d%H')
-    out = os.path.join(WDIR, f"fc_{city['city']}_{hour}.json")
+    out = os.path.join(WDIR, f"fc_{city['city']}_{city['lat']:.3f}_{city['lon']:.3f}_{hour}.json")
     url = (f"{FC}?latitude={city['lat']}&longitude={city['lon']}"
            f"&hourly=temperature_2m&daily=temperature_2m_max,temperature_2m_min"
            f"&timezone=auto&forecast_days=3&past_days=1")
     return http_json(url, out)
+
+METAR_API = 'https://aviationweather.gov/api/data/metar'
+
+def fetch_metar(icao, hours=26, max_age=1200):
+    """NOAA METAR observations for the exact station the market resolves on.
+    These ARE the resolution source, so they beat any grid reanalysis."""
+    if not icao: return []
+    out = os.path.join(WDIR, f"metar_{icao}.json")
+    if os.path.exists(out) and (time.time() - os.path.getmtime(out)) < max_age:
+        try: return json.load(open(out))
+        except Exception: pass
+    r = subprocess.run(['curl','-s','--max-time','25',
+                        f"{METAR_API}?ids={icao}&hours={hours}&format=json"],
+                       capture_output=True)
+    try:
+        rows = json.loads(r.stdout)
+    except Exception:
+        return []
+    if isinstance(rows, list):
+        try: json.dump(rows, open(out,'w'))
+        except Exception: pass
+        return rows
+    return []
+
+def metar_extremes(rows, tz, date_str):
+    """Station-local observed max/min (Celsius) for the given local date."""
+    if not rows: return None, None
+    try:
+        from zoneinfo import ZoneInfo
+        z = ZoneInfo(tz)
+    except Exception:
+        z = timezone.utc
+    vals = []
+    for o in rows:
+        t, temp = o.get('obsTime'), o.get('temp')
+        if t is None or temp is None: continue
+        try:
+            lt = datetime.fromtimestamp(int(t), z)
+        except Exception: continue
+        if lt.strftime('%Y-%m-%d') == date_str:
+            vals.append(float(temp))
+    if not vals: return None, None
+    return max(vals), min(vals)
 
 def _parse_ts(s):
     # Open-Meteo returns local ISO times (no tz suffix) when timezone=auto
@@ -101,29 +161,75 @@ def day_view(fc, date_str):
 
 # ---------------------------------------------------------------- buckets
 BUCKET_RE = re.compile(r'^(-?\d+)°C( or below| or higher)?$')
+BUCKET_RE_F = re.compile(r'^(-?\d+)(?:-(-?\d+))?°F( or below| or higher)?$')
+
+def _f_to_c(x):
+    return (x - 32.0) * 5.0 / 9.0
+
 def bucket_bounds(label, is_high=True):
-    """Return (lo, hi) continuous interval credited to the bucket (round-to-nearest)."""
+    """Return (lo, hi) interval credited to the bucket, ALWAYS in Celsius.
+
+    International markets are 1-degree Celsius buckets ('17°C', 'X or below').
+    US markets are 2-degree Fahrenheit buckets ('44-45°F'); we convert their
+    bounds to Celsius so the whole model stays in one unit.
+    """
     m = BUCKET_RE.match(label.replace('°', '°'))
-    if not m: return None
-    v = int(m.group(1)); tail = m.group(2) or ''
-    if tail == ' or below':  return (-99.0, v + 0.5)
-    if tail == ' or higher': return (v - 0.5,  99.0)
-    return (v - 0.5, v + 0.5)
+    if m:
+        v = int(m.group(1)); tail = m.group(2) or ''
+        if tail == ' or below':  return (-99.0, v + 0.5)
+        if tail == ' or higher': return (v - 0.5,  99.0)
+        return (v - 0.5, v + 0.5)
+    m = BUCKET_RE_F.match(label)
+    if m:
+        lo = int(m.group(1)); hi = int(m.group(2)) if m.group(2) is not None else lo
+        tail = m.group(3) or ''
+        if tail == ' or below':   flo, fhi = -999.0, lo + 0.5
+        elif tail == ' or higher': flo, fhi = lo - 0.5, 999.0
+        else:                      flo, fhi = lo - 0.5, hi + 0.5
+        return (_f_to_c(flo), _f_to_c(fhi))
+    return None
+
+# ---------------------------------------------------------------- forecast error
+# Real day-ahead FORECAST error of the daily extreme, measured with Open-Meteo's
+# Previous-Runs API (scripts/forecast_error.py):  the error of the daily max
+# forecast issued N days before the day, vs what the model later settled on.
+#   lead 1: sd 1.09 (high) / 0.93 (low)      lead 2: 1.45 / 1.79
+#   lead 3: 1.60 / 1.93
+# The station-vs-grid sigma in bias.json does NOT contain this term, so p_yes
+# must add it in quadrature or the gate is over-confident -- badly so for
+# TOMORROW's markets, which are ~44% of the quoted universe.
+FC_SIGMA = {'high': {0: 1.09, 1: 1.09, 2: 1.45, 3: 1.60},
+            'low':  {0: 0.93, 1: 0.93, 2: 1.79, 3: 1.93}}
+
+def fc_lead_sigma(lead_days, is_high=True):
+    """Forecast-error sd (°C) for a market `lead_days` ahead of the local day."""
+    tab = FC_SIGMA['high' if is_high else 'low']
+    if lead_days is None: return tab[1]
+    if lead_days <= 0: return tab[0]
+    return tab.get(int(lead_days), tab[3])
 
 def norm_cdf(x, mu, sigma):
     return 0.5 * (1 + math.erf((x - mu) / (sigma * math.sqrt(2))))
 
-def p_yes(label, dv, is_high=True, sigma=1.5, bias=0.0):
+def p_yes(label, dv, is_high=True, sigma=1.5, bias=0.0, frac_left=None, fc_sigma=0.0):
     b = bucket_bounds(label)
     if not b or not dv: return None
     mu = dv['tmax'] if is_high else dv['tmin']
     if mu is None: return None
     mu = mu + bias
+    run = dv['run_max'] if is_high else dv['run_min']
+    # the day's extreme can only move one way from what is already observed
+    if run is not None:
+        mu = max(mu, run) if is_high else min(mu, run)
+    # total sd = station-vs-grid (sigma) + day-ahead forecast error, in quadrature
+    sg = math.sqrt(sigma * sigma + (fc_sigma or 0.0) ** 2)
+    # uncertainty about the final extreme shrinks as the local day elapses
+    if run is not None and frac_left is not None:
+        sg = sg * max(0.20, math.sqrt(max(frac_left, 0.0)))
     lo, hi = b
-    p = norm_cdf(hi, mu, sigma) - norm_cdf(lo, mu, sigma)
+    p = norm_cdf(hi, mu, sg) - norm_cdf(lo, mu, sg)
     # deterministic override from the running extreme (today only):
     #   for HIGH markets the final V >= run_max; for LOW markets V <= run_min.
-    run = dv['run_max'] if is_high else dv['run_min']
     if run is not None:
         open_top = hi >= 90.0
         open_bot = lo <= -90.0
@@ -150,11 +256,25 @@ def load_bias():
     try: return json.load(open(p))
     except Exception: return {}
 
+def day_frac_left(tz, date_str):
+    """Fraction of the station-local calendar day still ahead (0..1)."""
+    try:
+        from zoneinfo import ZoneInfo
+        z = ZoneInfo(tz)
+    except Exception:
+        return None
+    now = datetime.now(z)
+    today = now.strftime('%Y-%m-%d')
+    if today < date_str: return 1.0
+    if today > date_str: return 0.0
+    end = datetime(now.year, now.month, now.day, 23, 59, 59, tzinfo=z)
+    return max(0.0, (end - now).total_seconds() / 86400.0)
+
 def annotate(sigma=None):
     uni = json.load(open('data/tape/universe.json'))
     cities = city_table()
     bias_tab = load_bias()
-    fc_cache = {}
+    fc_cache, mt_cache = {}, {}
     rows = []
     for r in uni:
         kind, date = event_date(r['event'])
@@ -164,17 +284,61 @@ def annotate(sigma=None):
         if not c: continue
         if city_slug not in fc_cache:
             fc_cache[city_slug] = fetch_forecast(c)
+            mt_cache[city_slug] = fetch_metar(c.get('icao'))
         dv = day_view(fc_cache[city_slug], date)
+        dv_grid = dict(dv) if dv else None       # C4: grid nowcast, pre-METAR
+        if dv:
+            # the resolution station's OWN observations beat the grid reanalysis
+            mx, mn = metar_extremes(mt_cache.get(city_slug), c.get('tz'), date)
+            if mx is not None: dv['run_max'] = mx
+            if mn is not None: dv['run_min'] = mn
         btab = bias_tab.get(city_slug) or bias_tab.get('_default') or dict(bias=0.0, sigma=1.5)
         sg = sigma if sigma is not None else btab.get('sigma', 1.5)
-        p = p_yes(r['bucket'], dv, is_high=(kind == 'highest'), sigma=sg, bias=btab.get('bias', 0.0))
+        fl = day_frac_left(c.get('tz'), date)
+        try:
+            from zoneinfo import ZoneInfo
+            local_today = datetime.now(ZoneInfo(c['tz'])).date()
+        except Exception:
+            local_today = datetime.now(timezone.utc).date()
+        lead_days = (datetime.strptime(date, '%Y-%m-%d').date() - local_today).days
+        fc_sig = fc_lead_sigma(lead_days, is_high=(kind == 'highest'))
+        p = p_yes(r['bucket'], dv, is_high=(kind == 'highest'), sigma=sg,
+                  bias=btab.get('bias', 0.0), frac_left=fl, fc_sigma=fc_sig)
         if p is None: continue
+        # C4 counterfactuals, computed from the SAME sigma/bias/frac_left so the
+        # only moving part is which nowcast fed into mu/run:
+        #   p_grid = grid reanalysis run-extreme (no METAR override)
+        #   p_none = pure forecast, no running extreme and no shrinking sigma
+        p_grid = p_none = None
+        if dv_grid is not None:
+            try:
+                p_grid = p_yes(r['bucket'], dv_grid, is_high=(kind == 'highest'),
+                               sigma=sg, bias=btab.get('bias', 0.0), frac_left=fl,
+                               fc_sigma=fc_sig)
+                p_none = p_yes(r['bucket'], dict(dv_grid, run_max=None, run_min=None),
+                               is_high=(kind == 'highest'), sigma=sg,
+                               bias=btab.get('bias', 0.0), frac_left=None,
+                               fc_sigma=fc_sig)
+            except Exception:
+                pass
         rows.append(dict(cond=r['conditionId'], event=r['event'], bucket=r['bucket'],
                          slug=r['slug'], p_yes=round(p, 4), bias=btab.get('bias', 0.0),
-                         sigma=sg, dv=dv))
+                         sigma=sg, fc_sigma=round(fc_sig, 3), lead=lead_days, dv=dv,
+                         p_grid=(None if p_grid is None else round(p_grid, 4)),
+                         p_none=(None if p_none is None else round(p_none, 4))))
     ts = int(time.time())
-    json.dump(dict(ts=ts, sigma=sigma, rows=rows),
-              open(os.path.join(WDIR, f"probs_{ts}.json"), 'w'))
+    # atomic: shadow (symmetric) and shadow_vg both call annotate() and read the
+    # newest probs_*.json; a torn write here would crash the desk mid-cycle.
+    atomic_write_json(os.path.join(WDIR, f"probs_{ts}.json"),
+                      dict(ts=ts, sigma=sigma, rows=rows))
+    # append-only prediction ledger: probs_*.json only keeps the last 3 snapshots,
+    # but we need the FULL history of our live (forecast-based) p_yes to later score
+    # it against the market price and the eventual outcome at matched times.
+    with open(os.path.join(WDIR, 'pyes_ledger.jsonl'), 'a') as lf:
+        for r in rows:
+            lf.write(json.dumps(dict(ts=ts, cond=r['cond'], p=r['p_yes'],
+                                     p_grid=r.get('p_grid'), p_none=r.get('p_none'),
+                                     lead=r.get('lead'))) + chr(10))
     for f in sorted(glob.glob(os.path.join(WDIR, 'probs_*.json')))[:-3]:
         try: os.remove(f)
         except OSError: pass

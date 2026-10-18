@@ -1,0 +1,279 @@
+#!/usr/bin/env python3
+"""Post-settlement watch: run the whole 4g verdict pipeline automatically.
+
+The decisive verdict of the shadow experiment can only be computed AFTER the
+cohort's markets resolve, which happens hours (sometimes past midnight) after
+they stop trading -- exactly when nobody is watching.  This daemon polls the
+CLOB through pmlib's permanent resolution cache and, the moment (almost) the
+whole cohort is resolved, runs the frozen sequence from PLAN/§64.3:
+
+    ledger_audit.py          -> events.jsonl must reconcile with state.json
+    reconcile_settle.py      -> what the open inventory actually redeems for
+    preregister_settle --verify -> ACTUAL vs the frozen model/market prediction
+    cohort_mark.py           -> the pre-settlement mark vs what really happened
+    adjudicate.py --equity-live -> final A/B verdict + capital + market marks
+    equity_curve.py --clob --clob-history -> the day's book, all four marks
+
+Everything is teed to data/post_settle_<cohort>.txt plus a small JSON summary,
+and a .done marker prevents repeat runs (the watchdog only restarts DEAD
+daemons, so afterwards this process idles instead of exiting).
+
+  python3 scripts/post_settle.py --watch \
+      --cohort 2026-10-14T12:00:00Z 2026-10-15T12:00:00Z
+"""
+import os, sys, json, time, argparse, subprocess
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from pmlib import resolved_winner, market_due
+
+DEFAULT_DIRS = ['data/shadow', 'data/shadow_vg']
+PREREG_DIR = 'data/prereg'
+
+
+def cohort_status(arm_dirs, end, mem=None):
+    """(n_total, n_resolved, rows) for the DISTINCT conditions of this cohort.
+
+    Conditions are deduped across arms (the two desks hold the same markets);
+    n_total counts every condition the desks HELD in this cohort: still-open
+    positions plus ones already settled out (settle() zeroes the size but leaves
+    a `settled` marker).  Counting only live positions would let the watcher
+    starve: each resolution is settled within minutes and then silently leaves
+    the cohort, so the fraction never climbs toward the threshold.
+    `rows` keeps the per-arm detail for the report."""
+    rows, n_res, n_open = [], 0, 0
+    seen = set()
+    for d in arm_dirs:
+        sp = os.path.join(d, 'state.json')
+        if not os.path.exists(sp):
+            continue
+        try:
+            st = json.load(open(sp))
+        except Exception:
+            continue
+        for c, p in st.get('positions', {}).items():
+            if (p.get('end') or '') != end:
+                continue
+            if not (p.get('yes', 0) > 0 or p.get('no', 0) > 0) and not p.get('settled'):
+                continue
+            rows.append((d, c, p))
+            if c in seen:
+                continue
+            seen.add(c)
+            n_open += 1
+            if p.get('settled') or resolved_winner(c, mem) is not None:
+                n_res += 1
+    return n_open, n_res, rows
+
+
+def discover_cohorts(arm_dirs):
+    """Cohort end dates present in the arms' books: positions still open or
+    already settled (marker).  Sorted.  Used when --cohort is omitted so the
+    watcher picks up tomorrow's cohort without a config edit."""
+    ends = set()
+    for d in arm_dirs:
+        sp = os.path.join(d, 'state.json')
+        if not os.path.exists(sp):
+            continue
+        try:
+            st = json.load(open(sp))
+        except Exception:
+            continue
+        for p in st.get('positions', {}).values():
+            if p.get('yes', 0) > 0 or p.get('no', 0) > 0 or p.get('settled'):
+                e = p.get('end')
+                if e:
+                    ends.add(e)
+    return sorted(ends)
+
+
+def run(cmd, sink):
+    """Run one pipeline step; return its exit code (0 = ok)."""
+    sink.write(f"\n$ {' '.join(cmd)}\n")
+    sink.flush()          # a step that reads the report (the self-check) must
+                          # see every section written before it
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=1800)
+        sink.write(r.stdout)
+        if r.returncode != 0:
+            sink.write(f"[exit {r.returncode}]\n{r.stderr[-2000:]}\n")
+        return r.returncode
+    except Exception as e:
+        sink.write(f"[failed: {type(e).__name__}: {e}]\n")
+        return -1
+
+
+def run_soft(cmd, sink):
+    """Run an evidence-only step: a non-zero exit is recorded, not fatal.
+
+    Used for the in-report acceptance self-check: a bug in the checker must
+    never keep a real verdict from being written (the post-hoc
+    `verdict_check.py` run, which also checks the .done marker, is blocking)."""
+    rc = run(cmd, sink)
+    if rc:
+        sink.write(f"[soft step: rc={rc}; recorded but does NOT block the verdict]\n")
+    return rc
+
+
+def run_pipeline(cohort, arm_dirs, out_path, prereg=None, python='python3'):
+    """Run the frozen sequence, tee to out_path.
+
+    Returns (report path, n_failed): a non-zero step must NOT be treated as a
+    finished verdict (the caller retries next tick instead of writing .done)."""
+    fails = []
+    with open(out_path, 'w') as sink:
+        sink.write(f"POST-SETTLEMENT VERDICT  cohort end {cohort}\n"
+                   f"generated {time.strftime('%Y-%m-%d %H:%M:%S')}\n" + "=" * 64 + "\n")
+        # node 1: the ledger must be self-consistent before any accounting runs
+        if run([python, 'scripts/ledger_audit.py', '--json', 'data/ledger_audit.json'], sink):
+            fails.append('ledger_audit')
+        for d in arm_dirs:
+            sp = os.path.join(d, 'state.json')
+            if run([python, 'scripts/reconcile_settle.py', '--state', sp], sink):
+                fails.append('reconcile_settle ' + d)
+        files = []
+        if prereg:
+            if prereg.endswith('*'):
+                import glob as _g
+                files = sorted(_g.glob(prereg))
+            else:
+                files = [prereg]
+        else:
+            # Select by CONTENT (rows covering this cohort), not by filename:
+            # a registration frozen on 10-14 (e.g. prereg_2026-10-14_t1630_*)
+            # also prices the NEXT day's cohort, and a filename glob would
+            # silently skip it -- dropping the frozen model-vs-market test
+            # (FINDINGS 64.3 criterion 1) from the 10-15 verdict.
+            import glob as _g
+            for f in sorted(_g.glob(os.path.join(PREREG_DIR, '*.json'))):
+                try:
+                    pre = json.load(open(f))
+                except Exception:
+                    continue
+                if any((r.get('end') or '') == cohort for r in pre.get('rows', [])):
+                    files.append(f)
+        for f in files:
+            if os.path.exists(f):
+                if run([python, 'scripts/preregister_settle.py', '--verify', f], sink):
+                    fails.append('preregister ' + os.path.basename(f))
+        # 64.3 criterion 1 in pooled batch form: per-instant + pooled paired
+        # Brier (model vs market) over the pre-close registrations, deduped
+        # across the arms (the per-file `--verify` lines above stay as audit).
+        if run([python, 'scripts/criterion1.py', '--cohort', cohort], sink):
+            fails.append('criterion1')
+        for d in arm_dirs:
+            if run([python, 'scripts/cohort_mark.py', '--end', cohort], sink):
+                fails.append('cohort_mark ' + d)
+        if run([python, 'scripts/adjudicate.py', '--equity-live'], sink):
+            fails.append('adjudicate')
+        # 64.3's fifth frozen command: the gate's tail-error scorecard on the
+        # rolling 14-day window (dead-bucket-WON / locked-bucket-LOST rates +
+        # calibration table).  It was missing from the automatic chain.
+        if run([python, 'scripts/gate_scorecard.py', '--days', '14'], sink):
+            fails.append('gate_scorecard')
+        if run([python, 'scripts/equity_curve.py', '--grid', '300', '--clob',
+                '--clob-history', '--csv', 'data/equity_curve.csv'], sink):
+            fails.append('equity_curve')
+        # 7th step (evidence, not a gate): the acceptance checklist's nodes 2-6
+        # run against this very report and leave their verdict inside it, so a
+        # reviewer sees per-node PASS/FAIL without re-deriving it by hand.
+        # Node 1 (.done) is skipped in-chain -- the marker is written by main()
+        # only after this report is complete.
+        run_soft([python, 'scripts/verdict_check.py', '--in-chain',
+                  '--cohort', cohort, '--report', out_path], sink)
+        sink.write("\n" + "=" * 64 + "\n")
+        if fails:
+            sink.write("INCOMPLETE: failed steps -> " + ', '.join(fails) +
+                       "\n(the .done marker was NOT written; the next tick retries)\n")
+        else:
+            sink.write("end of report\n")
+    return out_path, fails
+
+
+def acceptance_check(cohort, python='python3'):
+    """Post-marker acceptance: the BLOCKING six-node check, run as soon as the
+    .done lands so this daemon's log alone records whether the verdict passed.
+    Returns (rc, last_line, all_lines)."""
+    r = subprocess.run([python, 'scripts/verdict_check.py', '--cohort', cohort],
+                       capture_output=True, text=True, timeout=900)
+    lines = (r.stdout or '').strip().splitlines()
+    return r.returncode, (lines[-1] if lines else '(no output)'), lines
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--cohort', nargs='+', default=None,
+                    help='cohort endDate(s), e.g. 2026-10-14T12:00:00Z '
+                         '2026-10-15T12:00:00Z; default: auto-discover from the '
+                         'arms\' books (open or settled conditions)')
+    ap.add_argument('--dirs', nargs='+', default=DEFAULT_DIRS)
+    ap.add_argument('--prereg', default=None, help='prereg file (or glob); default: by date')
+    ap.add_argument('--watch', action='store_true')
+    ap.add_argument('--interval', type=int, default=1800)
+    ap.add_argument('--minutes', type=float, default=10080)
+    ap.add_argument('--threshold', type=float, default=0.8,
+                    help='fraction of resolved positions that triggers the verdict')
+    ap.add_argument('--force', action='store_true', help='run the pipeline now')
+    a = ap.parse_args()
+    try:
+        sys.stdout.reconfigure(line_buffering=True)
+    except Exception:
+        pass
+    t_end = time.time() + a.minutes * 60
+    last_cohorts = None
+    while True:
+        cohorts = a.cohort or discover_cohorts(a.dirs)
+        if not cohorts:
+            print(f"[{time.strftime('%m-%d %H:%M:%S')}] WARNING: no cohorts "
+                  f"discovered (state read race?); retry in 60s", flush=True)
+            time.sleep(min(60, a.interval))
+            continue
+        if cohorts != last_cohorts:
+            print(f"cohorts under watch: {', '.join(cohorts) or '(none)'}", flush=True)
+            last_cohorts = cohorts
+        for cohort in cohorts:
+            tag = cohort[:10]
+            out_path = f'data/post_settle_{tag}.txt'
+            done_path = f'data/post_settle_{tag}.done'
+            if os.path.exists(done_path) and not a.force:
+                continue
+            mem = {}
+            n_open, n_res, _ = cohort_status(a.dirs, cohort, mem)
+            frac = (n_res / n_open) if n_open else 0.0
+            print(f"[{time.strftime('%m-%d %H:%M:%S')}] cohort {cohort}: "
+                  f"{n_res}/{n_open} resolved ({100*frac:.0f}%)", flush=True)
+            if (n_open and frac >= a.threshold) or a.force:
+                print(f"  -> decided; running the verdict pipeline into {out_path}",
+                      flush=True)
+                path, fails = run_pipeline(cohort, a.dirs, out_path, prereg=a.prereg)
+                if fails:
+                    print(f"  -> INCOMPLETE ({len(fails)} failed step(s): "
+                          f"{', '.join(fails)}); NOT marking done, retrying in "
+                          f"{a.interval}s", flush=True)
+                    continue
+                json.dump(dict(cohort=cohort, time=int(time.time()),
+                               n_open=n_open, n_resolved=n_res, report=out_path),
+                          open(done_path + '.json', 'w'), indent=1)
+                open(done_path, 'w').write(time.strftime('%Y-%m-%d %H:%M:%S') + '\n')
+                print(f"  -> verdict written: {out_path}", flush=True)
+                rc, line, full = acceptance_check(cohort)
+                print("  -> acceptance: " + line, flush=True)
+                if rc:
+                    print("  -> ACCEPTANCE FAILED; verdict_check said:\n    " +
+                          "\n    ".join(full), flush=True)
+            else:
+                print(f"  waiting (threshold {100*a.threshold:.0f}%); "
+                      f"re-check in {a.interval}s", flush=True)
+            if not a.watch:
+                break
+        if a.force and not a.watch:
+            break
+        if not a.watch:
+            break
+        if time.time() >= t_end:
+            print("post_settle: window ended", flush=True)
+            break
+        time.sleep(a.interval)
+
+
+if __name__ == '__main__':
+    main()

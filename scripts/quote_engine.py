@@ -89,6 +89,26 @@ def quote_bucket(b, cfg, inv=None, p_yes=None, p_alt=None):
     edge = 1 - (qy + qn)
     if edge < min_edge: return (None, None, 0)
 
+    # NEVER complete a pair at a combined cost above $1.  We may already hold
+    # one leg at a price that has since moved; bidding the other leg now can
+    # lock a GUARANTEED loss (e.g. Yes@0.66 + No@0.60 = 1.26 -> -0.26/set).
+    # The held leg's average cost therefore caps the opposite leg's bid.
+    if iy > 0 and (iy_avg + qn) > 1 - min_edge:
+        allow_no = False
+    if inn > 0 and (inn_avg + qy) > 1 - min_edge:
+        allow_yes = False
+
+    # value gate (optional): never bid a leg ABOVE the weather model's fair
+    # value.  Buying Yes for qy <= p_yes is +EV, qy > p_yes is -EV; same for No
+    # vs (1 - p_yes).  In an efficient book the touch sits half a spread below
+    # fair, so both legs still pass; only a genuinely overpriced leg is blocked.
+    # Off by default: it bets the weather model has edge over the market.
+    if cfg.get('value_gate') and p_yes is not None:
+        if qy > p_yes:
+            allow_yes = False
+        if qn > (1 - p_yes):
+            allow_no = False
+
     # pair-completion exception: when we already hold one leg, buying the other
     # below (1 - average cost) locks a risk-free merge profit even if the
     # probability gate blocks that side.  Size it to the inventory we hold.
@@ -102,9 +122,17 @@ def quote_bucket(b, cfg, inv=None, p_yes=None, p_alt=None):
     # depth available at our price is at least the touch size
     y_sz = min(max_sz, max(min_sz, b.get('yes_bid_sz', 0)))
     n_sz = min(max_sz, max(min_sz, b.get('no_bid_sz', 0)))
-    # rebalance: shrink the leg we are already long
-    if iy > inn: y_sz = max(0, int(y_sz * 0.5))
-    if inn > iy: n_sz = max(0, int(n_sz * 0.5))
+    fixed = (cfg.get('size_map') or {}).get(b['conditionId'])
+    if fixed:
+        # C6 variant (reward-eligibility sizing): the touch itself may be
+        # thinner than rewardsMinSize, so ignore the depth cap on purpose.
+        y_sz = n_sz = int(fixed)
+    # rebalance: shrink the leg we are already long.  NOT in fixed (reward-
+    # eligibility) mode: halving a rewardsMinSize-sized quote silently makes it
+    # score zero, which would corrupt the C6 reward-size experiment (§95).
+    if not fixed:
+        if iy > inn: y_sz = max(0, int(y_sz * 0.5))
+        if inn > iy: n_sz = max(0, int(n_sz * 0.5))
     if pair_yes: y_sz = max(0, min(y_sz, int(pair_yes)))
     if pair_no:  n_sz = max(0, min(n_sz, int(pair_no)))
 

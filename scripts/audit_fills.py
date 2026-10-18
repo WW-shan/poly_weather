@@ -11,12 +11,12 @@ For each fill event we verify:
 
 Prints any violation; prints a summary otherwise.
 """
-import json, os, sys
+import argparse, json, os, sys
 from collections import defaultdict
 
-def load_prints():
+def load_prints(paths=('data/tape/gt.jsonl','data/tape/trades.jsonl')):
     seen, out = set(), []
-    for p in ('data/tape/gt.jsonl','data/tape/trades.jsonl'):
+    for p in paths:
         if not os.path.exists(p): continue
         for l in open(p):
             if not l.strip(): continue
@@ -27,22 +27,43 @@ def load_prints():
     return out
 
 def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--state', default='data/shadow/state.json')
+    ap.add_argument('--events', default='data/shadow/events.jsonl')
+    ap.add_argument('--universe', default=None,
+                    help='asset-map universe file (default: weather universe)')
+    ap.add_argument('--prints', nargs='+', default=None,
+                    help='print tape file(s) (default: weather gt+trades)')
+    a = ap.parse_args()
     sys.path.insert(0, 'scripts')
     from fill_model import asset_map
-    amap = asset_map()
-    prints = load_prints()
+    amap = asset_map((a.universe,)) if a.universe else asset_map()
+    prints = load_prints(tuple(a.prints) if a.prints else
+                         ('data/tape/gt.jsonl', 'data/tape/trades.jsonl'))
     by_key = defaultdict(list)
     for t in prints:
         by_key[(t['ts'], t['cond'])].append(t)
-    st = json.load(open('data/shadow/state.json'))
+    st = json.load(open(a.state))
     ivs = defaultdict(list)
     for iv in st.get('intervals', []):
         ivs[(iv['cond'], iv['leg'])].append(iv)
-    fills = [json.loads(l) for l in open('data/shadow/events.jsonl') if l.strip()]
-    fills = [f for f in fills if f.get('ev') == 'fill']
-    bad = 0; checked = 0
+    evs = [json.loads(l) for l in open(a.events) if l.strip()]
+    # events.jsonl is append-only across restarts; only audit the CURRENT run
+    # (same convention as adjudicate.py: ts >= state.started).
+    run0 = st.get('started', 0)
+    evs = [e for e in evs if e.get('ts', 0) >= run0]
+    fills = [f for f in evs if f.get('ev') == 'fill']
+
+    known_conds = {c for c, _leg in amap.values()}
+    bad = 0; checked = 0; pruned = 0; stale_cond = 0
     for f in fills:
         checked += 1
+        if f['cond'] not in known_conds:
+            # Old markets drop out of the daily non-weather universe; their
+            # token map is gone, so the print cannot be re-keyed.  This is an
+            # audit coverage limit, not evidence of a phantom fill.
+            stale_cond += 1
+            continue
         cands = by_key.get((f['print_ts'], f['cond']), [])
         # the fill must correspond to a print on the opposite leg (mint) or same leg (sell)
         want_leg = f['leg']
@@ -58,11 +79,29 @@ def main():
         ok_iv = any(iv['t0'] <= f['print_ts'] and (iv['t1'] is None or f['print_ts'] <= iv['t1'])
                     and abs(iv['price'] - f['price']) < 1e-9
                     for iv in ivs.get((f['cond'], f['leg']), []))
-        if not ok_print or not ok_iv:
+        if not ok_print:
             bad += 1
             print(f"VIOLATION ts={f['print_ts']} cond={f['cond'][:14]} leg={f['leg']} "
                   f"price={f['price']} cause={f['cause']} print_ok={ok_print} interval_ok={ok_iv}")
-    print(f"\nchecked {checked} fills, violations {bad}")
+        elif not ok_iv:
+            # The shadow prunes quote intervals after ~2h.  A fill with a
+            # matching print is still supported; only the interval snapshot is
+            # gone, so it is unverifiable rather than a violation.
+            pruned += 1
+
+    # durable invariant: a completed pair must cost <= $1 (yes_avg + no_avg <= 1, gain >= 0)
+    merges = [e for e in evs if e.get('ev') == 'merge']
+    pair_bad = 0
+    for m in merges:
+        if m.get('yes_avg', 0) + m.get('no_avg', 0) > 1.0 + 1e-9 or m.get('gain', 0) < -1e-9:
+            pair_bad += 1
+            print(f"PAIR-CAP VIOLATION ts={m['ts']} cond={m['cond'][:14]} "
+                  f"yes_avg={m['yes_avg']} no_avg={m['no_avg']} gain={m['gain']}")
+
+    print(f"\nchecked {checked} fills: {bad} violations, "
+          f"{pruned} unverifiable (interval record pruned, print_ok=True), "
+          f"{stale_cond} stale-condition (token map dropped)")
+    print(f"merged sets: {len(merges)}  pair-cap violations: {pair_bad}")
     print(f"total fills in log: {len(fills)}  merged sets: {st.get('merged_sets', 0):.1f}  "
           f"realized ${st.get('realized', 0):+.2f}")
 

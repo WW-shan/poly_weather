@@ -1,0 +1,89 @@
+#!/usr/bin/env python3
+"""Regression for shadow-state robustness fixes (no network).
+
+Locks two failure modes that would otherwise crash or silently freeze the desk:
+  1. load_universe(): universe.json is rewritten by recorder/sweeper while the
+     shadow desk reads it every cycle -> a torn/partial file must retry, then
+     fall back to the last good copy; a cold start on a corrupt file must SKIP
+     the cycle rather than crash (a crash-restart loop duplicated fill events
+     on 2026-10-14 13:35; see FINDINGS.md "events WAL").
+  2. freeze_ends(): recorder.universe() drops a market at its endDate, so a
+     position that never recorded 'end' could never be redeemed by settle().
+Run: python3 scripts/test_shadow_state.py
+"""
+import sys, os, json, tempfile
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import shadow
+from pmlib import atomic_write_json
+
+GOOD = [dict(conditionId='0xaaa', yes='t1', no='t2', vol24=1.0, tick=0.001,
+             end='2026-10-15T12:00:00Z')]
+
+
+def _with_tmp_universe():
+    """chdir into a scratch tree so load_universe()'s relative path is isolated."""
+    d = tempfile.mkdtemp()
+    os.makedirs(os.path.join(d, 'data', 'tape'))
+    return d
+
+
+def test_load_universe_fallback():
+    real = os.getcwd()
+    d = _with_tmp_universe()
+    try:
+        os.chdir(d)
+        shadow._UNI_LAST['uni'] = None
+        atomic_write_json('data/tape/universe.json', GOOD)
+        uni, tok, vol, tick = shadow.load_universe()
+        assert len(uni) == 1 and tok['0xaaa'] == ('t1', 't2'), (uni, tok)
+        open('data/tape/universe.json', 'w').write('{torn')     # simulate a torn write
+        uni2, *_ = shadow.load_universe()                       # must fall back, not raise
+        assert uni2 == uni, "fallback did not return the last good copy"
+        # cold start on a corrupt file must SKIP the cycle, not crash the desk
+        shadow._UNI_LAST['uni'] = None
+        uni3, tok3, vol3, tick3 = shadow.load_universe()
+        assert uni3 == [] and tok3 == {} and vol3 == {} and tick3 == {}, (uni3, tok3)
+        assert shadow._UNI_LAST['uni'] is None, "corrupt data must not be cached"
+    finally:
+        os.chdir(real)
+        shadow._UNI_LAST['uni'] = None
+    print("load_universe: torn write -> last good copy; cold-corrupt skips cycle : OK")
+
+
+def test_freeze_ends():
+    st = dict(positions={
+        '0xaaa': dict(yes=5.0, no=0.0, yes_cost=1.0, no_cost=0.0),          # no end yet
+        '0xbbb': dict(yes=1.0, no=0.0, yes_cost=0.2, no_cost=0.0, end='E1'),  # frozen
+        '0xccc': dict(yes=2.0, no=0.0, yes_cost=0.4, no_cost=0.0),          # unknown market
+    })
+    end_map = {'0xaaa': 'E_A', '0xbbb': 'E_NEW'}
+    n = shadow.freeze_ends(st, end_map)
+    assert n == 1, n
+    assert st['positions']['0xaaa']['end'] == 'E_A'
+    assert st['positions']['0xbbb']['end'] == 'E1'      # never overwritten
+    assert 'end' not in st['positions']['0xccc']        # unknown stays unknown
+    assert shadow.freeze_ends(st, end_map) == 0         # idempotent
+    # and settle() must now be able to see a due date for 0xaaa
+    print("freeze_ends: backfills missing, never overwrites, idempotent : OK")
+
+
+def test_atomic_write():
+    d = tempfile.mkdtemp()
+    p = os.path.join(d, 'x.json')
+    atomic_write_json(p, {'a': 1})
+    assert json.load(open(p)) == {'a': 1}
+    atomic_write_json(p, {'b': 2})
+    assert json.load(open(p)) == {'b': 2}
+    assert not [f for f in os.listdir(d) if f.endswith('.tmp')], "leftover tmp file"
+    print("atomic_write_json: replace works, no leftover tmp : OK")
+
+
+def main():
+    test_load_universe_fallback()
+    test_freeze_ends()
+    test_atomic_write()
+    print("\nALL SHADOW-STATE TESTS PASSED")
+
+
+if __name__ == '__main__':
+    main()

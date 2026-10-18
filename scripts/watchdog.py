@@ -1,0 +1,340 @@
+#!/usr/bin/env python3
+"""Keep the tape/desk daemons (and the settlement adjudicator) alive.
+
+A silent daemon death (e.g. the sweeper once crashed on a closed file handle)
+stops the authoritative tape without any visible error.  This watchdog checks
+every `--interval` seconds that recorder / sweeper / shadow are running and
+restarts any that are missing, using the same start_new_session flags so they
+survive the parent shell.
+
+  python3 scripts/watchdog.py --interval 60 --minutes 1440
+"""
+import os, sys, time, subprocess, argparse, signal
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+os.chdir(ROOT)
+STOP = False
+signal.signal(signal.SIGINT, lambda *a: globals().__setitem__('STOP', True))
+
+# name -> (log file, argv, pgrep pattern).  Patterns must be DISTINCT so that a
+# live A/B process never masks a dead one (e.g. the value-gate shadow vs main).
+PROCS = {
+    'recorder': ('logs_recorder.txt',
+                 ['python3', 'scripts/recorder.py', '--minutes', '1440',
+                  '--book-every', '120', '--trade-every', '4', '--refresh-every', '1800'],
+                 'scripts/recorder.py'),
+    'sweeper':  ('logs_sweeper.txt',
+                 ['python3', 'scripts/sweeper.py', '--minutes', '1440', '--workers', '4',
+                  '--hours', '6', '--refresh-every', '1800'],
+                 'scripts/sweeper.py'),
+    'shadow':   ('logs_shadow.txt',
+                 ['python3', 'scripts/shadow.py', '--minutes', '1440', '--cycle', '90'],
+                 'scripts/shadow.py --minutes'),
+    'shadow_vg': ('logs_shadow_vg.txt',
+                 ['python3', 'scripts/shadow.py', '--value-gate', '--state-dir', 'data/shadow_vg',
+                  '--minutes', '1440', '--cycle', '90'],
+                 'scripts/shadow.py --value-gate'),
+    # C6 A/B: skip the 12 persistent-negative cities (FINDINGS §89)
+    'shadow_nc': ('logs_shadow_nc.txt',
+                  ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_nc',
+                   '--exclude-cities', 'atlanta,shenzhen,munich,chongqing,ankara,london,'
+                   'kuala-lumpur,milan,moscow,karachi,istanbul,seattle',
+                   '--minutes', '1440', '--cycle', '90'],
+                  'scripts/shadow.py --state-dir data/shadow_nc'),
+    # C6 A/B: reward-eligibility sizing (size = rewardsMinSize where a pool is live)
+    'shadow_rs': ('logs_shadow_rs.txt',
+                  ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_rs',
+                   '--reward-size', '--minutes', '1440', '--cycle', '90'],
+                  'scripts/shadow.py --state-dir data/shadow_rs'),
+    # post-settlement verdict: runs the frozen 4g pipeline the moment each
+    # cohort's markets resolve (idles after writing its .done marker)
+    'post_settle': ('logs_post_settle.txt',
+                    ['python3', 'scripts/post_settle.py', '--watch',
+                     '--interval', '1800'],
+                    'scripts/post_settle.py'),
+    # post-verdict finalizer: when a report lands, draft the CONCLUSION
+    # fold-in (batch_summary + blocking acceptance + pre-registered branch)
+    'finalize_watch': ('logs_finalize.txt',
+                       ['python3', 'scripts/finalize_watch.py', '--watch',
+                        '--interval', '1200', '--minutes', '1440'],
+                       'scripts/finalize_watch.py'),
+    # settlement adjudicator: logs the main-vs-value-gate verdict once markets settle
+    'adjudicate': ('logs_adjudicate.txt',
+                   ['python3', 'scripts/adjudicate.py', '--watch', '--interval', '3600',
+                    '--equity-live'],
+                   'scripts/adjudicate.py'),
+    # C6 variants (FINDINGS §95): contested-only / min_edge 2% / half capital
+    'shadow_ct': ('logs_shadow_ct.txt',
+                  ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_ct',
+                   '--contested-band', '0.15,0.85', '--minutes', '1440', '--cycle', '90'],
+                  'scripts/shadow.py --state-dir data/shadow_ct'),
+    'shadow_e2': ('logs_shadow_e2.txt',
+                  ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_e2',
+                   '--min-edge', '0.02', '--minutes', '1440', '--cycle', '90'],
+                  'scripts/shadow.py --state-dir data/shadow_e2'),
+    'shadow_c1k': ('logs_shadow_c1k.txt',
+                   ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_c1k',
+                    '--max-exposure', '1000', '--minutes', '1440', '--cycle', '90'],
+                   'scripts/shadow.py --state-dir data/shadow_c1k'),
+    # C1 step 2: non-weather (crypto threshold-ladder + friends) read-only
+    # shadow desk on its own tape (FINDINGS §94)
+    'shadow_nw': ('logs_shadow_nw.txt',
+                  ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_nw',
+                   '--universe-file', 'data/tape/nonweather_universe.json',
+                   '--books-file', 'data/tape/nonweather_books.jsonl',
+                   '--prints-files', 'data/tape/nonweather_trades.jsonl',
+                   '--no-weather-gate', '--minutes', '1440', '--cycle', '90'],
+                  'scripts/shadow.py --state-dir data/shadow_nw'),
+    # C1 step 2: daily cross-category tag scan (persistence watch, FINDINGS §88/§93)
+    'scan_tags': ('logs_scan_tags.txt',
+                  ['python3', 'scripts/tag_scan_daily.py'],
+                  'scripts/tag_scan_daily.py'),
+    # daily pre-registration freeze: write-once per UTC date, so a restart or
+    # a rerun is harmless; without it future cohorts lose the model-vs-market
+    # sample (FINDINGS §78)
+    'prereg': ('logs_prereg.txt',
+               ['python3', 'scripts/prereg_watch.py', '--minutes', '1440'],
+               'scripts/prereg_watch.py'),
+}
+
+# Tape freshness watch: a WEDGED daemon (proxy died) keeps its pid but stops
+# writing; process liveness alone cannot see that (2026-10-15: recorder alive
+# through a 2.5h proxy wedge, tape frozen).  Ordering here is lenient -- the
+# recorder writes books every 120s, the sweeper at least every few minutes --
+# so these thresholds only fire on a genuine stall.
+TAPE_WATCH = {
+    'data/tape/books.jsonl': ('recorder', 1200),
+    'data/tape/gt.jsonl': ('sweeper', 1800),
+}
+STALE_COOLDOWN = 1800
+
+
+def stale_tape(path, max_age, now=None):
+    """True iff the file exists and has not been written for max_age seconds.
+    A missing file is NOT stale: on a fresh boot the missing-daemon path is
+    what should handle it."""
+    now = time.time() if now is None else now
+    try:
+        return now - os.path.getmtime(path) > max_age
+    except OSError:
+        return False
+
+
+def check_tape_freshness(pids, stamp, cooldowns, now=None):
+    """Restart any daemon that is alive but whose tape has gone stale.
+    Cooldowns prevent a restart loop while the upstream is still down."""
+    now = time.time() if now is None else now
+    acted = False
+    for path, (name, max_age) in TAPE_WATCH.items():
+        if not stale_tape(path, max_age, now):
+            continue
+        if now - cooldowns.get(name, -1e18) < STALE_COOLDOWN:
+            continue
+        spec = PROCS.get(name)
+        if not spec:
+            continue
+        _log, argv, pattern = spec
+        real = [p for p in pgrep_pids(pattern) if p != os.getpid() and is_daemon(p, argv)]
+        if not real:
+            continue                      # the missing-daemon path handles it
+        age_min = int((now - os.path.getmtime(path)) / 60)
+        for pid in real:
+            print(f"[{stamp}] STALE {path} ({age_min}min) with {name} pid {pid} "
+                  f"alive -> restarting", flush=True)
+            terminate(pid)
+        cooldowns[name] = now
+        acted = True
+    return acted
+
+
+def pgrep_pids(pattern):
+    """PIDs whose command line matches `pattern` (empty when none).
+
+    NB: `pgrep -f` matches ANY process whose command line merely contains the
+    pattern -- an editor, a `grep`, a shell one-liner.  Never act on this list
+    directly (see `is_daemon`); it is only used to decide "is anything of ours
+    possibly running".
+    """
+    out = subprocess.run(['pgrep', '-f', pattern], capture_output=True, text=True)
+    return [int(x) for x in out.stdout.split() if x.strip().isdigit()]
+
+
+def cmdline(pid):
+    out = subprocess.run(['ps', '-o', 'args=', '-p', str(pid)],
+                         capture_output=True, text=True)
+    return out.stdout.strip()
+
+
+def is_daemon(pid, argv):
+    """True only if `pid` really IS this daemon.
+
+    Requires argv[0] to be a python interpreter, the script to be the canonical
+    one, and the flags to match EXACTLY.  A `sleep 600 scripts/shadow.py ...`
+    decoy, a `grep scripts/shadow.py` or a shell command mentioning the script
+    must never be mistaken for a live desk -- duplicate handling TERMINATES
+    processes and a false positive would kill an unrelated one.
+    """
+    cl = cmdline(pid)
+    if not cl:
+        return False
+    toks = cl.split()
+    if len(toks) < 2:
+        return False
+    exe = os.path.basename(toks[0]).lower()
+    if not exe.startswith('python'):
+        return False
+    if os.path.basename(toks[1]) != os.path.basename(argv[1]):
+        return False
+    return toks[2:] == list(argv[2:])
+
+
+def same_script(pid, argv):
+    """True if `pid` is a python process running the SAME script file.
+
+    Looser than is_daemon (flags ignored) but still far stricter than a raw
+    pgrep match.  Used for the restart decision: a same-script instance with
+    unexpected flags might be a stateful desk and must not be double-started,
+    but a shell/grep/editor whose command line merely MENTIONS the pattern
+    (e.g. an operator running `pgrep -f scripts/sweeper.py`) must not block a
+    restart for as long as it lives -- observed live: a dead sweeper stayed
+    down because the watchdog kept seeing a shell command line that contained
+    its pattern.
+    """
+    cl = cmdline(pid)
+    if not cl:
+        return False
+    toks = cl.split()
+    if len(toks) < 2:
+        return False
+    if not os.path.basename(toks[0]).lower().startswith('python'):
+        return False
+    return os.path.basename(toks[1]) == os.path.basename(argv[1])
+
+
+def alive(pattern):
+    return bool(pgrep_pids(pattern))
+
+
+def terminate(pid, grace=8.0):
+    """Stop one process: SIGINT first (the daemons stop gracefully and save
+    state), SIGTERM only if it lingers."""
+    try:
+        os.kill(pid, signal.SIGINT)
+    except (ProcessLookupError, PermissionError):
+        return
+    t0 = time.time()
+    while time.time() - t0 < grace:
+        time.sleep(0.2)
+        try:
+            os.kill(pid, 0)
+        except (ProcessLookupError, PermissionError):
+            return
+    try:
+        os.kill(pid, signal.SIGTERM)
+    except (ProcessLookupError, PermissionError):
+        pass
+
+
+def kept_pid(recorded, found):
+    """Which instance survives a duplicate: the recorded one if it is alive,
+    else the oldest (lowest pid)."""
+    try:
+        rec = int(recorded)
+    except (TypeError, ValueError):
+        rec = None
+    if rec in found:
+        return rec
+    return min(found)
+
+
+def load_pids():
+    d = {}
+    if os.path.exists('.pids'):
+        for l in open('.pids'):
+            parts = l.split()
+            if len(parts) == 2:
+                d[parts[0]] = parts[1]
+    return d
+
+def save_pids(d):
+    tmp = '.pids.tmp'
+    with open(tmp, 'w') as fh:
+        fh.write("\n".join(f"{k} {v}" for k, v in d.items()) + "\n")
+    os.replace(tmp, '.pids')
+
+
+def tick(pids, stamp=None):
+    """One supervision pass over PROCS.  Returns True if .pids changed.
+
+    * missing  -> (re)start with the canonical argv, append to the same log
+    * alive    -> keep .pids pointed at the REAL pid (it drifts after restarts)
+    * DUPLICATE-> keep one instance and stop the others: two shadow desks share
+                  one state file and would silently overwrite each other.
+    """
+    stamp = stamp or time.strftime('%H:%M:%S')
+    changed = False
+    me = os.getpid()
+    for name, (log, argv, pattern) in PROCS.items():
+        found = pgrep_pids(pattern)               # loose: is anything running?
+        me_and_real = [p for p in found if p != me and is_daemon(p, argv)]
+        candidates = [p for p in found if p != me and same_script(p, argv)]
+        if len(me_and_real) > 1:
+            keep = kept_pid(pids.get(name), me_and_real)
+            for pid in me_and_real:
+                if pid == keep:
+                    continue
+                print(f"[{stamp}] DUPLICATE {name} pid {pid} -> stopping "
+                      f"(keeping {keep})", flush=True)
+                terminate(pid)
+            me_and_real = [keep]
+            changed = True
+        if candidates:
+            # never restart while a same-script process is alive (a false
+            # negative would double-start a stateful desk); shells and greps
+            # that merely mention the pattern do NOT block the restart.
+            live = me_and_real[0] if me_and_real else candidates[0]
+            if pids.get(name) != str(live):
+                pids[name] = str(live)
+                changed = True
+            continue
+        fh = open(log, 'a')
+        p = subprocess.Popen(argv, stdout=fh, stderr=subprocess.STDOUT,
+                             start_new_session=True)
+        pids[name] = str(p.pid)
+        save_pids(pids)
+        print(f"[{stamp}] restarted {name} pid {p.pid}", flush=True)
+    if changed:
+        save_pids(pids)
+    return changed
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--interval', type=int, default=60)
+    ap.add_argument('--minutes', type=float, default=1440)
+    a = ap.parse_args()
+    pids = load_pids()
+    # record OUR pid too: a stale 'watchdog' entry in .pids is how a dead
+    # supervisor stays invisible.
+    pids['watchdog'] = str(os.getpid())
+    save_pids(pids)
+    t_end = time.time() + a.minutes * 60
+    print(f"watchdog up; interval {a.interval}s (pid {os.getpid()})", flush=True)
+    cooldowns = {}
+    while time.time() < t_end and not STOP:
+        try:
+            tick(pids)
+        except Exception as e:
+            # the supervisor must survive a bad tick: 2026-10-18 it exited on
+            # its 24h deadline and nothing was left to restart adjudicate
+            print(f"[{time.strftime('%H:%M:%S')}] tick error: "
+                  f"{type(e).__name__}: {e}", flush=True)
+        try:
+            check_tape_freshness(pids, time.strftime('%H:%M:%S'), cooldowns)
+        except Exception as e:
+            print('tape watch err', e, flush=True)
+        time.sleep(a.interval)
+    print("watchdog stopped", flush=True)
+
+if __name__ == '__main__':
+    main()

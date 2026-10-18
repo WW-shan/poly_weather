@@ -1,0 +1,455 @@
+#!/usr/bin/env python3
+"""Regression tests for the live layer's pure logic (no network, no auth).
+
+Covers:
+  * the §36 invariant on the LIVE side: when one leg fills, the opposite leg's
+    resting quotes for that condition must be cancelled, so a stale opposite
+    quote can never complete a pair above $1;
+  * inventory aggregation (SDK models OR plain dicts) into the shape
+    quote_engine expects;
+  * merge requests are built per condition with the right sizes;
+  * `reconcile` cancels stale orders and places wanted ones (post_only).
+Run: python3 scripts/test_live_logic.py
+"""
+import sys, os
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import live
+
+# ---------------------------------------------------------------------------
+# The official SDK's list endpoints return `Paginator` objects whose __iter__
+# yields `Page` objects -- NOT items.  These fakes MIRROR that shape exactly, so
+# any code that forgets to unwrap pages fails here instead of in production.
+class Page:
+    def __init__(self, items, has_more=False, next_cursor=None):
+        self.items = tuple(items)
+        self.has_more = has_more
+        self.next_cursor = next_cursor
+
+
+class Paginator:
+    def __init__(self, *pages):
+        self._pages = list(pages)
+    def __iter__(self):
+        return iter(self._pages)
+    def iter_items(self):
+        for pg in self._pages:
+            yield from pg.items
+
+
+def pag(*items, has_more=False):
+    return Paginator(Page(items, has_more=has_more))
+
+
+class FakeClient:
+    def __init__(self, open_orders=None):
+        self.calls = []
+        self.open_orders = open_orders or []
+        self.placed = []
+        # CLOB reports per-order cancel failures in `not_canceled`
+        self.cancel_response = {'canceled': (), 'not_canceled': {}}
+        self.reject_next = None
+    def cancel_market_orders(self, **kw):
+        self.calls.append(('cancel_market_orders', kw))
+        return self.cancel_response
+    def list_open_orders(self, **kw):
+        return pag(*self.open_orders)
+    def cancel_orders(self, *, order_ids):
+        self.calls.append(('cancel_orders', list(order_ids)))
+        return {'canceled': tuple(order_ids), 'not_canceled': {}}
+    def place_limit_order(self, **kw):
+        if self.reject_next is not None:
+            code, self.reject_next = self.reject_next, None
+            return type('RejectedOrder', (), {'ok': False, 'code': code,
+                                             'message': 'test'})()
+        self.placed.append(kw)
+        return type('AcceptedOrder', (), {'ok': True, 'order_id': 'x'})()
+    def merge_multiple_positions(self, *, positions):
+        self.calls.append(('merge', positions)); return 'Handle'
+    def list_account_trades(self):
+        return []
+
+class _Pos:
+    def __init__(self, cond):
+        self.condition_id = cond
+
+class Order:
+    def __init__(self, asset_id, price, id='o1'):
+        self.asset_id = asset_id; self.price = price; self.id = id
+
+def test_cancel_opposite():
+    tok = {'0xcondA': ('T_A_yes', 'T_A_no'), '0xcondB': ('T_B_yes', 'T_B_no')}
+    c = FakeClient()
+    assert live.cancel_opposite(c, tok, {'asset_id': 'T_A_yes'}) == 1
+    assert c.calls[-1] == ('cancel_market_orders', {'token_id': 'T_A_no'}), c.calls
+    print("fill YES -> cancel opposite NO :", c.calls[-1][1])
+    assert live.cancel_opposite(c, tok, {'asset_id': 'T_B_no'}) == 1
+    assert c.calls[-1] == ('cancel_market_orders', {'token_id': 'T_B_yes'}), c.calls
+    print("fill NO  -> cancel opposite YES:", c.calls[-1][1])
+    assert live.cancel_opposite(c, tok, {'asset_id': 'T_UNKNOWN'}) == 0
+    print("unknown asset -> no-op         : OK")
+
+def test_inventory():
+    rows = [dict(conditionId='0xC', outcome='Yes', size=10, avgPrice=0.4),
+            dict(conditionId='0xC', outcome='No',  size=6,  avgPrice=0.55),
+            dict(conditionId='0xC', outcome='Yes', size=5,  avgPrice=0.5)]
+    p = live.inventory_from_positions(rows)['0xC']
+    assert abs(p['yes'] - 15) < 1e-9 and abs(p['no'] - 6) < 1e-9
+    assert abs(p['yes_cost'] - (10*0.4 + 5*0.5)) < 1e-9 and abs(p['no_cost'] - 6*0.55) < 1e-9
+    print("inventory aggregation (dicts)  : OK ->", {k: round(v, 3) for k, v in p.items()})
+
+    class P:
+        condition_id = '0xD'; outcome = 'Yes'; current_size = 7; avg_price = 0.3
+    p2 = live.inventory_from_positions([P()])['0xD']
+    assert abs(p2['yes'] - 7) < 1e-9 and abs(p2['yes_cost'] - 2.1) < 1e-9
+    print("inventory aggregation (models) : OK ->", {k: round(v, 3) for k, v in p2.items()})
+
+def test_sdk_items():
+    """sdk_items must unwrap SDK Paginators (and tolerate plain lists)."""
+    o1, o2 = Order('T1', 0.1, id='a'), Order('T2', 0.2, id='b')
+    assert [o.id for o in live.sdk_items(pag(o1, o2))] == ['a', 'b']
+    assert [o.id for o in live.sdk_items([o1, o2])] == ['a', 'b']      # plain list
+    assert live.sdk_items([]) == [] and live.sdk_items(None) == []
+    # multi-page, and an already-iterated list of Pages
+    multi = Paginator(Page((o1,), has_more=True, next_cursor='c'), Page((o2,)))
+    assert [o.id for o in live.sdk_items(multi)] == ['a', 'b']
+    assert [o.id for o in live.sdk_items(list(multi))] == ['a', 'b']
+    print("sdk_items unwraps SDK pagination : OK")
+
+def test_merge():
+    c = FakeClient()
+    inv = {'0xaa': dict(yes=10.0, no=4.0, yes_cost=4.0, no_cost=2.0),
+           '0xbb': dict(yes=0.5, no=9.0, yes_cost=0.2, no_cost=5.0)}
+    # wallet view (MERGEABLE listing) is the primary source; amount is 'max' so
+    # the SDK resolves the size from ON-CHAIN balances.  Local pairs >= 0.5 act
+    # as a union/fallback so a lagging listing cannot hide a mergeable pair.
+    c.list_positions = lambda **kw: pag(_Pos('0xaa'))
+    n = live.merge_complete_sets(c, inv)
+    assert n == 2, n
+    kind, reqs = c.calls[-1]
+    assert kind == 'merge' and reqs[0] == {'condition_id': '0xbb', 'amount': 'max'}, reqs
+    got = {r[1][0]['condition_id'] for r in c.calls}
+    assert got == {'0xaa', '0xbb'}, got
+    print("merge request built (amount=max) : OK ->", reqs)
+
+    # listing-only condition (not in local inventory) is still merged
+    c1 = FakeClient()
+    c1.list_positions = lambda **kw: pag(_Pos('0xcc'))
+    assert live.merge_complete_sets(c1, {}) == 1, c1.calls
+    print("merge follows the wallet view    : OK")
+
+    # the listing failing must fall back to local inventory, not silently no-op
+    class Bad(FakeClient):
+        def list_positions(self, **kw):
+            raise RuntimeError('boom')
+    c2 = Bad()
+    n2 = live.merge_complete_sets(c2, inv)
+    assert n2 == 2 and c2.calls[-1][1] == [{'condition_id': '0xbb', 'amount': 'max'}], c2.calls
+    print("merge falls back to local inv    : OK")
+
+    # a reverting condition must not stop the others (one call per condition)
+    class Flaky(FakeClient):
+        def merge_multiple_positions(self, *, positions):
+            self.calls.append(('merge', positions))
+            if positions[0]['condition_id'] == '0xaa':
+                raise RuntimeError('revert')
+            return 'Handle'
+    c3 = Flaky()
+    c3.list_positions = lambda **kw: pag(_Pos('0xaa'), _Pos('0xbb'))
+    assert live.merge_complete_sets(c3, {'0xaa': inv['0xaa'], '0xbb': inv['0xbb']}) == 1, c3.calls
+    print("merge isolates a reverting cond  : OK")
+
+def test_reconcile():
+    # dry-run: nothing cancelled/placed, returns intent count
+    c = FakeClient()
+    intents = [dict(token='T1', price=0.05, size=5), dict(token='T2', price=0.07, size=5)]
+    assert live.reconcile(c, intents, live=False) == 2
+    assert c.placed == [] and c.calls == []
+    print("reconcile dry-run              : OK")
+
+    # live: a stale order is cancelled, wanted ones placed post_only
+    c = FakeClient(open_orders=[Order('T9', 0.99, id='stale')])
+    live.reconcile(c, intents, live=True)
+    assert ('cancel_orders', ['stale']) in c.calls, c.calls
+    assert len(c.placed) == 2 and all(p['post_only'] and p['side'] == 'BUY' for p in c.placed)
+    print("reconcile live: cancel stale + place wanted post_only : OK")
+
+    # managed guard: orders OUTSIDE the managed token set are left untouched
+    c = FakeClient(open_orders=[Order('T9', 0.99, id='stale'),
+                                Order('OTHERMKT', 0.5, id='manual')])
+    live.reconcile(c, intents, live=True, managed={'T1', 'T2', 'T9'})
+    cancelled = [ids for k, ids in c.calls if k == 'cancel_orders']
+    assert cancelled == [['stale']], cancelled
+    print("reconcile managed guard: keep other-market orders  : OK")
+
+def test_fill_detection():
+    class T:
+        def __init__(self, mt, asset): self.matched_at = mt; self.asset_id = asset
+    class C(FakeClient):
+        def list_account_trades(self): return pag(T(100, 'A'), T(200, 'B'), T(50, 'C'))
+    st = {'last_trade_ts': 60}
+    got = live.detect_new_fills(C(), st)
+    assert [t.asset_id for t in got] == ['A', 'B'], got
+    assert st['last_trade_ts'] == 200, st
+    print("new-fill detection + cursor    : OK")
+
+def test_funder():
+    """_funder must prefer the authenticated wallet over the raw signer EOA."""
+    class C1: wallet = '0xWALLET'; signer = '0xSIGNER'
+    class C2: signer = '0xSIGNER'
+    prev = os.environ.pop('POLY_FUNDER', None)
+    try:
+        assert live._funder(C1()) == '0xWALLET'
+        assert live._funder(C2()) == '0xSIGNER'
+        os.environ['POLY_FUNDER'] = '0xFUND'
+        assert live._funder(C1()) == '0xFUND'
+    finally:
+        os.environ.pop('POLY_FUNDER', None)
+        if prev is not None:
+            os.environ['POLY_FUNDER'] = prev
+    print("funder resolution (wallet>signer): OK")
+
+
+def test_preflight():
+    """cmd_preflight returns a GO/NO-GO bool without placing anything."""
+    import ctf
+    orig = ctf.weather_approvals
+
+    class Good: is_fully_approved = True; missing = None
+    class Bad: is_fully_approved = False; missing = type('M', (), {'erc20': (), 'erc1155': ()})()
+
+    class C:
+        signer = '0xS'; wallet = '0xW'; wallet_type = 'DEPOSIT_WALLET'
+        def __init__(self, approved=True, bal='5000000'):
+            self._ap = approved; self._bal = bal
+        def is_gasless_ready(self): return True
+        def get_trading_approvals_state(self): return Good() if self._ap else Bad()
+        def get_balance_allowance(self, *, asset_type, token_id=None):
+            return type('B', (), {'balance': self._bal})()
+        def list_open_orders(self): return pag()
+        def list_positions(self, **kw): return pag()
+
+    try:
+        ctf.weather_approvals = lambda w: {'pUSD -> neg-risk exchange v2': True,
+                                           'CTF -> neg-risk adapter': True}
+        assert live.cmd_preflight(C()) is True
+        assert live.cmd_preflight(C(bal='0')) is False           # no pUSD
+        # on-chain approvals missing -> NOT READY even if the SDK says otherwise
+        ctf.weather_approvals = lambda w: {'pUSD -> neg-risk exchange v2': False}
+        assert live.cmd_preflight(C()) is False
+    finally:
+        ctf.weather_approvals = orig
+    print("preflight GO/NO-GO logic       : OK")
+
+
+def test_run_cycle():
+    """Integration: run_cycle detects fills BEFORE quoting, cancels the opposite
+    leg, places post-only quotes, and (when asked) merges + redeems."""
+    import shadow
+    cond = '0xcondA'
+    ctx = ({cond: dict(slug='x', tick=0.01, yes_bid=0.30, yes_ask=0.34,
+                       no_bid=0.66, no_ask=0.70, yes_bid_sz=100, no_bid_sz=100)},
+           {cond: ('TY', 'TN'), '_end': {}},
+           {cond: 1000.0}, {cond: 0.01}, {cond: 0.32})
+    orig_ctx, orig_state = live.load_ctx, shadow.load_state
+    live.load_ctx = lambda: ctx
+    shadow.load_state = lambda: dict(positions={})
+
+    class Fill:
+        # deliberately wrapped in an SDK-shaped Paginator: a fill that is not
+        # unwrapped means the opposite leg is never cancelled.
+        matched_at = 1000
+        asset_id = 'TY'
+
+    class C(FakeClient):
+        wallet = '0xW'          # REDEEMABLE/MERGEABLE listings require a wallet
+        def list_account_trades(self):
+            return pag(Fill())
+        def list_positions(self, *, user=None, status=None, page_size=100, **kw):
+            if status == 'REDEEMABLE':
+                return pag(type('P', (), {'current_value': 1.0,
+                                          'condition_id': '0xredeem'})())
+            if status == 'MERGEABLE':
+                return pag(type('P', (), {'condition_id': '0xmerge'})())
+            return pag(dict(condition_id=cond, outcome='Yes', current_size=10, avg_price=0.30),
+                       dict(condition_id=cond, outcome='No', current_size=10, avg_price=0.66))
+        def redeem_positions(self, *, condition_id=None, **kw):
+            self.calls.append(('redeem', condition_id)); return 'Handle'
+
+    try:
+        c = C()
+        st = {'last_trade_ts': 0}
+        intents = live.run_cycle(c, True, st, do_merge=True, do_redeem=True)
+        assert ('cancel_market_orders', {'token_id': 'TN'}) in c.calls, c.calls
+        assert st['last_trade_ts'] == 1000, st
+        assert intents and all(i['token'] in ('TY', 'TN') for i in intents), intents
+        assert c.placed and all(o['post_only'] and o['side'] == 'BUY' for o in c.placed)
+        assert any(k == 'merge' for k, *_ in c.calls), c.calls
+        assert ('redeem', '0xredeem') in c.calls, c.calls
+        # quoted tokens are remembered so a later cycle still manages them
+        assert set(st['quoted_tokens']) == {'TY', 'TN'}, st
+        print("run_cycle live (fills->cancel->quote->merge->redeem): OK")
+        # a market that DROPS OUT of the universe must still be managed: a stale
+        # order on its token has to be cancelled, not orphaned.
+        live.load_ctx = lambda: ({}, {}, {}, {}, {})      # empty universe
+        c3 = C(open_orders=[Order('TY', 0.31)])
+        live.run_cycle(c3, True, st)
+        cancelled = [k for k, *_ in c3.calls if k == 'cancel_orders']
+        assert cancelled, f"stale order on dropped-out token not cancelled: {c3.calls}"
+        print("run_cycle keeps managing tokens that left the universe : OK")
+        # dry-run path must not touch the account
+        c2 = C()
+        live.run_cycle(c2, False, {'last_trade_ts': 0})
+        assert c2.calls == [] and c2.placed == [], (c2.calls, c2.placed)
+        print("run_cycle dry-run (no account calls)              : OK")
+    finally:
+        live.load_ctx, shadow.load_state = orig_ctx, orig_state
+
+
+def test_state_persistence():
+    """Live state: atomic write (no torn reads / leftover tmp) and a corrupt
+    file must be QUARANTINED (loudly), not silently replaced by an empty dict."""
+    import glob, json, tempfile
+    d = tempfile.mkdtemp()
+    keep, live.STATE_PATH = live.STATE_PATH, os.path.join(d, 'live_state.json')
+    try:
+        live.save_state({'last_trade_ts': 5, 'quoted_tokens': ['a'],
+                         'tok_pairs': {'a': 'b'}})
+        assert json.load(open(live.STATE_PATH))['last_trade_ts'] == 5
+        assert not glob.glob(live.STATE_PATH + '.*.tmp'), "leftover tmp file"
+        open(live.STATE_PATH, 'w').write('{ truncated')
+        assert live.load_state() == {'last_trade_ts': 0}
+        assert glob.glob(live.STATE_PATH + '.corrupt-*'), "corrupt copy kept"
+        print("live state atomic + quarantine  : OK")
+    finally:
+        live.STATE_PATH = keep
+
+
+def test_cancel_opposite_fallbacks():
+    """A fill on a market that LEFT the universe must still be protected.
+
+    Token map first; else fall back to the trade's condition_id against the
+    live open-order book; else report -1 (unprotected) rather than pretending.
+    """
+    tok = {'0xcondA': ('T_A_yes', 'T_A_no')}
+
+    # 1) explicit persisted pair map wins (universe may be empty)
+    c = FakeClient()
+    assert live.cancel_opposite(c, {}, {'asset_id': 'X_yes'}, {'X_yes': 'X_no'}) == 1
+    assert ('cancel_market_orders', {'token_id': 'X_no'}) in c.calls, c.calls
+    print("cancel via persisted pair map : OK")
+
+    # 2) unknown token, but the trade carries condition_id -> condition sweep
+    c2 = FakeClient(open_orders=[Order('OTHER', 0.5, id='o9')])
+    Order.__init__(c2.open_orders[0], 'OTHER', 0.5, 'o9')
+    c2.open_orders[0].condition_id = '0xC9'
+    n = live.cancel_opposite(c2, tok, {'asset_id': 'Z_yes', 'condition_id': '0xC9'})
+    assert n == 1 and ('cancel_orders', ['o9']) in c2.calls, c2.calls
+    print("cancel via condition fallback: OK")
+
+    # 2b) unknown token, condition known but no open orders -> nothing to do
+    c3 = FakeClient()
+    assert live.cancel_opposite(c3, tok, {'asset_id': 'Z_yes', 'condition_id': '0xC9'}) == 0
+    print("unknown pair, no resting orders: OK")
+
+    # 3) listing failure must report UNPROTECTED (-1), not success
+    class Bad(FakeClient):
+        def list_open_orders(self, **kw): raise RuntimeError('net')
+    assert live.cancel_opposite(Bad(), tok, {'asset_id': 'Z_yes', 'condition_id': '0xC9'}) == -1
+    print("listing failure -> unprotected : OK")
+
+    # 4) universe map still used when pmap is empty
+    c4 = FakeClient()
+    assert live.cancel_opposite(c4, tok, {'asset_id': 'T_A_no'}) == 1
+    assert ('cancel_market_orders', {'token_id': 'T_A_yes'}) in c4.calls, c4.calls
+    print("cancel via universe map       : OK")
+
+
+def test_cancel_failure_detection():
+    """Not_canceled must be treated as failure (§36 must not believe a lie)."""
+    n, fails = live.cancel_result({'canceled': ('a',), 'not_canceled': {'b': 'not found'}})
+    assert n == 1 and list(fails) == ['b'], (n, fails)
+    assert live.cancel_result(None) == (0, {})
+    assert live.cancel_result(type('R', (), {'canceled': ('a',), 'not_canceled': {}})()) == (1, {})
+
+    tok = {'0xcondA': ('T_A_yes', 'T_A_no')}
+    c = FakeClient()
+    c.cancel_response = {'canceled': (), 'not_canceled': {'ord1': 'ERROR'}}
+    assert live.cancel_opposite(c, tok, {'asset_id': 'T_A_yes'}) == -1, "must report failure"
+    c2 = FakeClient()
+    c2.cancel_response = {'canceled': ('ord1',), 'not_canceled': {}}
+    assert live.cancel_opposite(c2, tok, {'asset_id': 'T_A_yes'}) == 1
+    print("not_canceled == failure         : OK")
+
+
+def test_reconcile_rejects():
+    """A post-only/balance rejection must not be counted as placed."""
+    c = FakeClient()
+    intents = [dict(token='T1', price=0.05, size=5), dict(token='T2', price=0.07, size=5)]
+    c.reject_next = 'not_enough_balance'
+    assert live.reconcile(c, intents, live=True) == 1, c.placed
+    assert len(c.placed) == 1 and c.placed[0]['asset_id'] == 'T2', c.placed
+    print("rejected order not counted      : OK")
+
+
+def test_fill_cursor_protection():
+    """§36 hardening: the fill cursor may only advance once the protective
+    cancel succeeded, otherwise a transient cancel failure would permanently
+    drop the "cancel the opposite leg" action."""
+    import shadow
+    cond = '0xcondA'
+    ctx = ({}, {cond: ('TY', 'TN'), '_end': {}}, {cond: 1000.0}, {cond: 0.01},
+           {cond: 0.32})
+    orig_ctx, orig_state = live.load_ctx, shadow.load_state
+    live.load_ctx = lambda: ctx
+    shadow.load_state = lambda: dict(positions={})
+
+    class T:
+        matched_at = 1000
+        asset_id = 'TY'
+
+    class C(FakeClient):
+        wallet = '0xW'
+        fail = True
+        def list_account_trades(self):
+            return pag(T())
+        def list_positions(self, **kw):
+            return pag()
+        def cancel_market_orders(self, **kw):
+            if self.fail:
+                raise RuntimeError('network')
+            self.calls.append(('cancel_market_orders', kw)); return {}
+
+    try:
+        st = {'last_trade_ts': 0}
+        live.run_cycle(C(), True, st)
+        assert st.get('last_trade_ts', 0) == 0, st      # NOT advanced
+        assert '_pending_ts' not in st, st
+        c2 = C(); c2.fail = False
+        live.run_cycle(c2, True, st)
+        assert st['last_trade_ts'] == 1000, st          # advanced after success
+        assert ('cancel_market_orders', {'token_id': 'TN'}) in c2.calls, c2.calls
+        print("fill cursor only after cancel ok: OK")
+    finally:
+        live.load_ctx, shadow.load_state = orig_ctx, orig_state
+
+
+def main():
+    test_cancel_opposite()
+    test_inventory()
+    test_sdk_items()
+    test_merge()
+    test_reconcile()
+    test_fill_detection()
+    test_funder()
+    test_preflight()
+    test_state_persistence()
+    test_cancel_opposite_fallbacks()
+    test_cancel_failure_detection()
+    test_reconcile_rejects()
+    test_fill_cursor_protection()
+    test_run_cycle()
+    print("\nALL LIVE-LOGIC TESTS PASSED")
+
+if __name__ == '__main__':
+    main()

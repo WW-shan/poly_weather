@@ -87,7 +87,14 @@ def run(ticks=0, pair_window=3600, max_book_age=600, cfg=CFG, prints=None, books
     rows_by_cond = defaultdict(list)              # cond -> [book rows] (time-sorted)
     for b in bk:
         rows_by_cond[b['cond']].append(b)
-    ticks = {c: (v[0].get('tick') or TICK) for c, v in rows_by_cond.items()}
+    # tick size: prefer the row, then the universe table (old rows lack 'tick')
+    uni_tick = {}
+    for up in ('data/tape/universe.json',):
+        try:
+            for r in json.load(open(up)):
+                uni_tick[r['conditionId']] = r.get('tick') or TICK
+        except Exception: pass
+    ticks = {c: (v[0].get('tick') or uni_tick.get(c) or TICK) for c, v in rows_by_cond.items()}
     cts = {c: [r['ts'] for r in v] for c, v in rows_by_cond.items()}
 
     def last_row(cond, t):
@@ -132,15 +139,24 @@ def run(ticks=0, pair_window=3600, max_book_age=600, cfg=CFG, prints=None, books
     n_buckets = len(buckets)
     n_fills = sum(len(v) for v in fills.values())
     shares  = sum(s for v in fills.values() for _, _, s in v)
+    tmax = max(valid_ts) if valid_ts else 0.0
     both = one = 0
+    both_m = one_m = 0                 # "mature" = first fill >= pair_window before tape end
     for cond in buckets:
         y = fills.get((cond,'yes'), []); n = fills.get((cond,'no'), [])
         if not y and not n: continue
-        if y and n and any(abs(a[0]-b[0]) <= pair_window for a in y for b in n): both += 1
+        paired = bool(y and n and any(abs(a[0]-b[0]) <= pair_window for a in y for b in n))
+        if paired: both += 1
         else: one += 1
+        t_first = min(v[0] for v in (y + n))
+        if tmax - t_first >= pair_window:          # bucket observed for a full window
+            if paired: both_m += 1
+            else: one_m += 1
     return dict(span_h=span_h, buckets=n_buckets, fills=n_fills, shares=shares,
-                fph=n_fills/span_h, sph=shares/span_h,
+                fph=n_fills/span_h, sph=shares/span_h, tmax=tmax,
                 both=both, one=one, r=both/(both+one) if (both+one) else 0.0,
+                both_m=both_m, one_m=one_m,
+                r_m=both_m/(both_m+one_m) if (both_m+one_m) else 0.0,
                 med_size=st.median([s for v in fills.values() for _,_,s in v]) if fills else 0)
 
 if __name__ == '__main__':
@@ -166,9 +182,12 @@ if __name__ == '__main__':
         print(f"{nm:<10}{r['fills']:>7}{r['fph']:>13.3f}{r['sph']:>11.2f}{r['med_size']:>10.1f}"
               f"{r['both']:>6}{r['one']:>6}{r['r']:>8.3f}")
     print("\n== r vs pairing window (improve1) ==")
-    print(f"{'window':>8}{'both':>7}{'one':>7}{'r':>8}")
+    print("  (r_all = every bucket with >=1 fill; r_mat = only buckets whose FIRST fill")
+    print("   happened a full window before the tape ends, i.e. right-censoring removed)")
+    print(f"{'window':>8}{'both':>7}{'one':>7}{'r_all':>8}{'both_m':>8}{'one_m':>7}{'r_mat':>8}")
     for w in (300, 900, 1800, 3600, 7200):
         rr = run(ticks=1, pair_window=w, prints=prints, books=books, amap=amap, since=since)
-        print(f"{w/60:>7.0f}m{rr['both']:>7}{rr['one']:>7}{rr['r']:>8.3f}")
+        print(f"{w/60:>7.0f}m{rr['both']:>7}{rr['one']:>7}{rr['r']:>8.3f}"
+              f"{rr['both_m']:>8}{rr['one_m']:>7}{rr['r_m']:>8.3f}")
     print("\nbreak-even r = 0.333   (r saturates at the observation window length;")
     print(" the target desk's 0.46 is measured over 19h of quoting)")
