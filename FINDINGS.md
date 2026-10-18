@@ -3686,6 +3686,18 @@ unverifiable/stale,只有**无 tape print** 才判 violation。结论:影子成�
 10-20/21 的干净批次再上实盘。快照:
 `data/snapshots/tape_coverage_2026-10-19_prebaseline.json`。
 
+**10-19 关市前复核(22:27)**:28 个持仓条件、638.6 cond-h,books 静默
+**26.84%**,最大断档仍为 469.4min;20:23 之后没有新增 4h 断网。10-19 仍带
+凌晨停摆污染,但污染幅度没有继续扩大。快照:
+`data/snapshots/tape_coverage_2026-10-19_preclose_2226.json`。
+
+**香港未结算条件(22:2x)**:10-16/10-17 剩余各 7 个条件全部是 Hong Kong
+温度市场。CLOB 显示 `closed=false / active=true / accepting_orders=true`,
+Gamma 描述写明:若 HKO 数据在观察日后第 7 天 23:59 ET 前仍未发布,市场按
+最低档兜底结算。对应 10-16 批次约 10-24、10-17 批次约 10-25(CST)。因此
+当前 96%/97% 覆盖不是漏结算,而是合约等待期;方向已由 2^7 枚举钉死,
+100% 只影响精确幅度。
+
 **10-18 持仓结构预览(20:35,tape/model mark,非结算)**:sym 158 个开放条件、
 vg 177 个。两盘最大 mark 亏损高度重叠:hong-kong(sym −$76/vg −$78)、
 tel-aviv(−$85/−$65)、shenzhen(−$59/−$57)、jeddah(−$57/−$53)、
