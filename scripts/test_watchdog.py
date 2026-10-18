@@ -10,10 +10,11 @@ Covers the three failure modes that matter for an unattended desk:
     silently overwrite each other's fills/P&L.
 Run: python3 scripts/test_watchdog.py
 """
-import os, sys, tempfile
+import json, os, sys, tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import watchdog
+import tag_scan_daily
 
 
 class FakeProc:
@@ -187,6 +188,52 @@ def test_main_records_own_pid():
         watchdog.save_pids = orig_save
 
 
+def test_watchdog_singleton_lock():
+    """Only one watchdog may hold the singleton lock at a time."""
+    tmpdir = tempfile.mkdtemp()
+    lock_path = os.path.join(tmpdir, 'watchdog.lock')
+    first = watchdog.acquire_lock(lock_path)
+    assert first is not None
+    try:
+        second = watchdog.acquire_lock(lock_path)
+        assert second is None, 'second watchdog acquired the singleton lock'
+    finally:
+        first.close()
+    third = watchdog.acquire_lock(lock_path)
+    assert third is not None, 'lock was not released when the owner closed it'
+    third.close()
+    print("watchdog singleton lock         : OK")
+
+
+def test_keepalive_sees_singleton_lock():
+    """tag_scan_daily must not re-arm a watchdog while the lock is held."""
+    tmpdir = tempfile.mkdtemp()
+    lock_path = os.path.join(tmpdir, 'watchdog.lock')
+    first = watchdog.acquire_lock(lock_path)
+    assert first is not None
+    try:
+        assert tag_scan_daily.watchdog_alive(lock_path) is True
+    finally:
+        first.close()
+    assert tag_scan_daily.watchdog_alive(lock_path) is False
+    print("keepalive sees watchdog lock    : OK")
+
+
+def test_tape_health_snapshot_written():
+    """The daily health snapshot must serialize instead of failing on a
+    missing json import (observed live: name 'json' is not defined)."""
+    tmpdir = tempfile.mkdtemp()
+    path = os.path.join(tmpdir, 'tape_health.json')
+    tag_scan_daily.write_tape_health(
+        '2026-10-19', True, 12.5, {'books': 12.5}, path=path)
+    got = json.load(open(path))
+    assert got['ok'] is True
+    assert got['worst_age_s'] == 12.5
+    assert got['ages'] == {'books': 12.5}
+    assert got['ts']
+    print("tape-health snapshot writes     : OK")
+
+
 def main():
     test_restart_when_missing()
     test_pids_track_reality()
@@ -197,6 +244,9 @@ def main():
     test_stranger_is_left_alone()
     test_same_script_blocks_restart()
     test_main_records_own_pid()
+    test_watchdog_singleton_lock()
+    test_keepalive_sees_singleton_lock()
+    test_tape_health_snapshot_written()
     print("\nALL WATCHDOG TESTS PASSED")
 
 

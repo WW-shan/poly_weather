@@ -8,10 +8,24 @@ the crypto threshold-ladder candidates (and the others) survive.
 
 Run: python3 scripts/tag_scan_daily.py
 """
-import os, sys, time, subprocess
+import os, sys, time, subprocess, fcntl, json
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.chdir(ROOT)
+LOCK_PATH = os.path.join(ROOT, '.watchdog.lock')
+
+
+def watchdog_alive(path=LOCK_PATH):
+    """Return True when another process holds the watchdog singleton lock."""
+    fh = open(path, 'a+')
+    try:
+        fcntl.flock(fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        fh.close()
+        return True
+    fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
+    fh.close()
+    return False
 
 def caffeinate_keepalive():
     """Keep at least one caffeinate window alive (re-arm 72h when none left)."""
@@ -38,11 +52,8 @@ def watchdog_keepalive():
     down for ~4.5h.  Launch it with a long horizon; the pgrep guard makes a
     daily re-check harmless."""
     try:
-        out = subprocess.run(['pgrep', '-f', 'scripts/watchdog.py'],
-                             capture_output=True, text=True)
-        pids = [x for x in out.stdout.split() if x.strip().isdigit()]
-        if pids:
-            print(f"[{time.strftime('%m-%d %H:%M:%S')}] watchdog alive: {pids}",
+        if watchdog_alive():
+            print(f"[{time.strftime('%m-%d %H:%M:%S')}] watchdog alive (lock held)",
                   flush=True)
             return
         log = open('logs_watchdog.txt', 'a')
@@ -80,6 +91,19 @@ def disk_check():
               f"data/ {data_gb:.2f}GB -> {tag}", flush=True)
     except Exception as e:
         print(f"disk check failed: {e}", flush=True)
+
+
+def write_tape_health(day, tape_ok, worst, ages, path=None):
+    """Write the daily tape-health snapshot and return its path."""
+    path = path or f'data/snapshots/tape_health_{day}.json'
+    parent = os.path.dirname(path)
+    if parent:
+        os.makedirs(parent, exist_ok=True)
+    payload = dict(ok=tape_ok, worst_age_s=worst, ages=ages,
+                   ts=time.strftime('%Y-%m-%d %H:%M:%S'))
+    with open(path, 'w') as fh:
+        json.dump(payload, fh, indent=1)
+    return path
 
 
 def tape_age_s(path):
@@ -149,9 +173,7 @@ def run_once():
     tape_ok, worst, ages = tape_health()
     day = time.strftime('%Y-%m-%d')
     try:
-        json.dump(dict(ok=tape_ok, worst_age_s=worst, ages=ages,
-                       ts=time.strftime('%Y-%m-%d %H:%M:%S')),
-                  open(f'data/snapshots/tape_health_{day}.json', 'w'), indent=1)
+        write_tape_health(day, tape_ok, worst, ages)
     except Exception as e:
         print(f"tape health write failed: {e}", flush=True)
     if not tape_ok:

@@ -33,6 +33,7 @@ data/shadow_*/
 # runtime logs
 logs_*.txt
 .pids
+.watchdog.lock
 
 # append-only prediction ledger (runtime)
 data/weather/pyes_ledger.jsonl

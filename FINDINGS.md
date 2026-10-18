@@ -3751,3 +3751,27 @@ chengdu(−$9.9)。含义:10-18 的 A/B 若翻向,机制是**同一批市场的�
 恢复报价(主盘 8 / vg 31 / nc 12 / ct 15 / e2 15);23:12 后新成交 0 超量、
 0 缺 tape 依据。10-18/10-19 的这 58min 缺口仍计入污染率,最终结论继续按
 10-20/21 干净批次确认。
+
+## 106. 监督链单例锁修复(2026-10-19 00:04)
+
+**现象**:`tag_scan_daily` 的每日 `watchdog_keepalive` 在已有 watchdog 时
+仍报告 re-armed,随后出现多个 `watchdog.py --minutes 100000` 与多个
+`tag_scan_daily` 实例;每个新 watchdog 又拉起 scan_tags,形成递归派生。
+
+**根因**:keepalive 用 `pgrep -f scripts/watchdog.py` 作为唯一判据,现场出现
+假阴性;而 watchdog 自身没有单例互斥,于是新实例可以和旧实例并存。多个
+watchdog 的 duplicate 逻辑又反复重启 `tag_scan_daily`,使问题自放大。
+
+**修复**:
+- `watchdog.py` 启动时持有 `.watchdog.lock` 的 `flock(LOCK_EX|LOCK_NB)`;
+  第二个实例直接打印 `watchdog already running` 并退出。
+- `tag_scan_daily.watchdog_keepalive()` 改为检查同一把锁,不再依赖 pgrep。
+- 修复每日 `tape_health_*.json` 写入缺少 `json` 导入导致的 `NameError`,
+  并抽出可回归测试的 `write_tape_health()`。
+- `.watchdog.lock` 加入 `.gitignore`。
+
+**验证(00:04-00:06 CST)**:
+- 全量回归 **46/46 PASS**;
+- 手动再启动一个 watchdog 得到 `watchdog already running; exiting`;
+- 现场收敛为 1 个 watchdog、1 个 tag_scan_daily,无递归新实例;
+- 每日链完整跑完,`tape_health_2026-10-19.json` 正常落盘。

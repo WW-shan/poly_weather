@@ -9,12 +9,33 @@ survive the parent shell.
 
   python3 scripts/watchdog.py --interval 60 --minutes 1440
 """
-import os, sys, time, subprocess, argparse, signal
+import os, sys, time, subprocess, argparse, signal, fcntl
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.chdir(ROOT)
+LOCK_PATH = os.path.join(ROOT, '.watchdog.lock')
 STOP = False
 signal.signal(signal.SIGINT, lambda *a: globals().__setitem__('STOP', True))
+
+
+def acquire_lock(path=LOCK_PATH):
+    """Return an exclusive lock handle, or None if another watchdog owns it.
+
+    Process-name checks are not enough on macOS: `pgrep` can briefly miss a
+    live process and two supervisors then start stateful daemons twice.  The
+    lock is the authoritative singleton guard.
+    """
+    fh = open(path, 'a+')
+    try:
+        fcntl.flock(fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        fh.close()
+        return None
+    fh.seek(0)
+    fh.truncate()
+    fh.write(str(os.getpid()))
+    fh.flush()
+    return fh
 
 # name -> (log file, argv, pgrep pattern).  Patterns must be DISTINCT so that a
 # live A/B process never masks a dead one (e.g. the value-gate shadow vs main).
@@ -358,6 +379,10 @@ def main():
     ap.add_argument('--interval', type=int, default=60)
     ap.add_argument('--minutes', type=float, default=1440)
     a = ap.parse_args()
+    lock = acquire_lock()
+    if lock is None:
+        print(f"watchdog already running; exiting (lock {LOCK_PATH})", flush=True)
+        return
     pids = load_pids()
     # record OUR pid too: a stale 'watchdog' entry in .pids is how a dead
     # supervisor stays invisible.
