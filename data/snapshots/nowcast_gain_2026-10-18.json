@@ -1,27 +1,27 @@
 {
- "units": 64516,
+ "units": 89985,
  "strata": {
   "lead 0-1": {
-   "n": 64516,
-   "brier_p": 0.0653,
-   "brier_p_n": 64516,
-   "brier_p_grid": 0.0749,
-   "brier_p_grid_n": 64516,
-   "brier_p_none": 0.0741,
-   "brier_p_none_n": 64516,
+   "n": 89985,
+   "brier_p": 0.0673,
+   "brier_p_n": 89985,
+   "brier_p_grid": 0.075,
+   "brier_p_grid_n": 89985,
+   "brier_p_none": 0.074,
+   "brier_p_none_n": 89985,
    "pair_pure": {
-    "diff": -0.0088,
-    "t": -40.24,
-    "n": 64516
+    "diff": -0.0067,
+    "t": -39.84,
+    "n": 89985
    },
    "pair_grid": {
-    "diff": -0.0096,
-    "t": -36.07,
-    "n": 64516
+    "diff": -0.0077,
+    "t": -37.76,
+    "n": 89985
    }
   }
  },
- "metar_moved": 10820,
- "comparable": 64516,
- "ts": 1792304783
+ "metar_moved": 11484,
+ "comparable": 89985,
+ "ts": 1792339206
 }
