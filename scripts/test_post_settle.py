@@ -47,6 +47,26 @@ def main():
         assert (n_open, n_res, len(rows)) == (3, 1, 4), (n_open, n_res, len(rows))
         print("cohort counting (distinct conds)     : OK")
 
+        # Future cohorts must not trigger CLOB fetches: market_due() is false
+        # until the endDate (+1h grace), so a watch tick stays fast.
+        future = '2027-01-01T12:00:00Z'
+        mkstate(os.path.join(a1, 'state.json'), {
+            '0xf1': dict(yes=1.0, no=0.0, end=future),
+        })
+        calls = []
+        real_winner = ps.resolved_winner
+        real_due = ps.market_due
+        ps.resolved_winner = lambda c, mem=None: calls.append(c)
+        ps.market_due = lambda end, now=None: False
+        try:
+            n_open, n_res, _ = ps.cohort_status([a1], future)
+        finally:
+            ps.resolved_winner = real_winner
+            ps.market_due = real_due
+        assert (n_open, n_res) == (1, 0), (n_open, n_res)
+        assert calls == [], calls
+        print("future cohort skips resolution fetch: OK")
+
         # a condition settled OUT of the book (zero size + `settled` marker)
         # must stay in the cohort and count as resolved -- otherwise each
         # resolution leaves the denominator and 80% is unreachable.

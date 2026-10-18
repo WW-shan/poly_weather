@@ -60,7 +60,12 @@ def cohort_status(arm_dirs, end, mem=None):
                 continue
             seen.add(c)
             n_open += 1
-            if p.get('settled') or resolved_winner(c, mem) is not None:
+            if p.get('settled'):
+                n_res += 1
+            elif market_due(end) and resolved_winner(c, mem) is not None:
+                # A market cannot resolve before its endDate (+grace).  Skipping
+                # the CLOB fetch for future cohorts keeps one watch tick from
+                # spending tens of minutes on markets that are not due yet.
                 n_res += 1
     return n_open, n_res, rows
 
