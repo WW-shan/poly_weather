@@ -3655,6 +3655,18 @@ hong-kong、helsinki。**含义**:坏城市高度随结算波轮换,固定名单
 | shadow_c1k | 1,842 | **0** | **0** | 全部按 print 核 |
 | shadow_nw | 460 | **0** | **0** | 66 笔属已掉出 universe 的旧条件,标记 stale 不判坏账 |
 
+**旧 print 重放修正(10-18 21:5x)**:上面的逐笔审计只验证了“每笔成交都有 tape
+print 支撑”,没有验证同一 print 是否被重复消费。全量 size-cap 检查发现重启后
+`recent_keys` 淘汰导致旧 print 再次成交:主盘 **159 组 / 645.87 股**、vg
+**152 组 / 616.18 股**。`repair_replay.py` 按 `(print_ts, cond)` 的 print 总量封顶后
+重建账本:主盘 realized **+$576.50 → +$564.29**,vg **+$441.38 → +$437.00**
+(当前时点;vg 旧快照 +$439.21 后又新增成交);四批 cohort Δ 为
+**+$37.40 / +$146.33 / +$130.51 / −$185.91**,**3:1 方向不变**。修复为
+`processed_prints` 持久化(20k 条)+ 2h 旧 print 年龄门 + 启动回填 events;
+重启后 8 盘共 22 笔新成交,size-cap 超量 **0**。live state 不中途改写,保留作
+运行记录;结论/批次表引用修正重放。回归:`test_repair_replay.py`、
+`test_audit_fills.py`、`test_shadow_gate.py`。
+
 工具修正:`fill_audit` 统一用 `print_ts` 统计 booked(否则迟到打印会造成
 ratio>1 的假象);`audit_fills` 把 interval 缺失/旧条件映射缺失分别记为
 unverifiable/stale,只有**无 tape print** 才判 violation。结论:影子成交
