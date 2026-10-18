@@ -231,6 +231,10 @@ pooled n=20, model 0.2248 vs market 0.1136, t=+2.11 → MARKET BETTER(与 §0-B
 universe,不适用该列。最终读数统一用 `arms_readout.py --json` + `city_pnl.py`
 + `capital_need.py`,并同时看 `fill_audit`/`queue_survival`。
 
+> **rs 口径变更(10-19 03:18)**:`shadow_rs` 从"奖励池按门槛尺寸、非奖励池
+> 默认尺寸"收紧为**只报价活跃奖励池**,以消除奖励名单刷新窗口内的低门槛
+> 报价。03:18 前后的 rs 读数不可直接合并比较;主盘/vg 的 4g A/B 不受影响。
+
 ---
 
 ## 4. 残余不确定性与未做项(诚实清单,写结论时必须带着)

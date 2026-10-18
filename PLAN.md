@@ -451,6 +451,8 @@ PLAN.md                    本文件
       karachi/istanbul/seattle),与全量盘并行 2 周后比较;若优势稳定再考虑合并。
       **新增(§90)**:"奖励型尺寸"变体——报价 size 抬到 max(cfg_size, rewardsMinSize)
       (资本允许时),影子验证对 merge/库存的影响(奖励收入影子测不到,留实盘测)。
+      **10-19 03:18 收紧**:`shadow_rs` 只报价活跃奖励池,避免名单刷新窗口
+      产生低于 `rewardsMinSize` 的报价;变更前后读数分段比较。
       **已开(§95)**:`shadow_ct`(contested 0.15~0.85)、`shadow_e2`(min_edge 2%)、
       `shadow_c1k`($1k 上限,半资金曲线);连同 nc/rs 共 5 个 C6 盘并行。
       **完整性审计**:`arms_readout.py`(+test)逐盘核对策略不变量;首跑抓出并修复了
