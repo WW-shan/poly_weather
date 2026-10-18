@@ -31,6 +31,8 @@ def main():
     assert 'PM_PROXY=' in readme
     assert 'PM_PROXY empty (direct)' in preflight
     assert 'PM_PROXY unset; code defaults to local SOCKS5' in preflight
+    assert 'import polymarket, eth_account' in preflight
+    assert 'polymarket_client' not in preflight
     print('deploy config: venv + guarded live service : OK')
 
 

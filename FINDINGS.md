@@ -3819,3 +3819,5 @@ journalctl 排障步骤;新增只读 `deploy/preflight.sh`(venv/依赖/env 权�
 另外明确直连语义:代码在 `PM_PROXY` 未设置时默认走本机 SOCKS5,所以 VPS
 直连必须显式写 `PM_PROXY=` 空值,不能删除变量;preflight 已按此区分
 "empty (direct)" 与 "unset (default local proxy)"。
+实际演练还发现依赖探测模块名应为 `polymarket`(官方包名是
+`polymarket-client`),已修正并用临时 venv/0600 env 跑通完整 preflight。

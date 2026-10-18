@@ -17,8 +17,8 @@ echo "== paths =="
 
 echo "== python deps =="
 if [ -x "$PY" ]; then
-  if "$PY" -c 'import polymarket_client, eth_account' 2>/dev/null; then
-    ok "polymarket_client + eth_account"
+  if "$PY" -c 'import polymarket, eth_account' 2>/dev/null; then
+    ok "polymarket + eth_account"
   else
     bad "runtime dependencies missing; run .venv/bin/pip install -r requirements.txt"
   fi
