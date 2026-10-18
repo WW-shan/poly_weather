@@ -43,15 +43,15 @@ def _curl(url, out, post=None, timeout=30):
     return True
 
 
-def _via_smartsearch(url, out):
+def _via_smartsearch(url, out, timeout=30):
     # The proxy fetcher is OPTIONAL (this host may not have it installed at
     # all).  A missing binary must degrade to "fetch failed", never raise:
     # an uncaught FileNotFoundError here killed post_settle mid-watch and the
     # watchdog could only restart it into the same crash (FINDINGS 74).
     try:
         subprocess.run(['smart-search', 'fetch', url, '--format', 'content', '--output', out],
-                       capture_output=True, text=True)
-    except OSError:
+                       capture_output=True, text=True, timeout=timeout)
+    except (OSError, subprocess.TimeoutExpired):
         return False
     return os.path.exists(out) and os.path.getsize(out) > 2
 
@@ -88,7 +88,8 @@ def fetch(url, out=None, post=None, tries=3, pause=1.0, force=False, timeout=30,
             try: os.remove(out)
             except OSError: pass
         try:
-            ok = _curl(url, out, post=post, timeout=timeout) or _via_smartsearch(url, out)
+            ok = (_curl(url, out, post=post, timeout=timeout) or
+                  _via_smartsearch(url, out, timeout=timeout))
         except Exception:
             ok = False    # a broken fallback path must never kill a daemon
         if ok:

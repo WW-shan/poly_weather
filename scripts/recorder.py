@@ -13,7 +13,7 @@ Output:
 This is the raw material for measuring the maker fill rate `r`, the one
 parameter the P&L model is most sensitive to.
 """
-import sys, os, json, time, argparse, signal
+import sys, os, json, time, argparse, signal, random
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import datetime
 from pmlib import fetch, atomic_write_json
@@ -116,9 +116,9 @@ def load_extra(path=EXTRA_UNI):
             and parse_end(r.get('end') or '') > now]
 
 
-def snap_books(uni, fh):
+def snap_books(uni, fh, budget=None, workers=1):
     toks = [t for r in uni for t in (r['yes'], r['no'])]
-    bk = books(toks)
+    bk = books(toks, budget=budget, workers=workers)
     ts = int(time.time()); n = 0
     for r in uni:
         by, bn = bk.get(r['yes']), bk.get(r['no'])
@@ -134,7 +134,7 @@ def snap_books(uni, fh):
     fh.flush()
     return n
 
-def poll_extra_trades(extra, fh, state, limit=500, window=86400):
+def poll_extra_trades(extra, fh, state, limit=500, window=86400, budget=None):
     """Per-market trades for the non-weather universe.
 
     The global feed window is ~30s of site-wide trades (measured 2026-10-17:
@@ -148,9 +148,17 @@ def poll_extra_trades(extra, fh, state, limit=500, window=86400):
     if len(seen) > 200000:
         state['seen_extra'] = seen = {k for k in seen if now - k[0] < window}
     added = 0
-    for r in extra:
+    rows = list(extra)
+    if budget is not None:
+        random.shuffle(rows)
+    t0 = time.monotonic()
+    for r in rows:
+        left = (budget - (time.monotonic() - t0)) if budget is not None else 30
+        if budget is not None and left <= 0:
+            break
         d = fetch(f"{DATA}/trades?market={r['conditionId']}&limit={limit}",
-                  force=True, timeout=30)
+                  force=True, timeout=max(1, min(30, left)),
+                  tries=1 if budget is not None else 3)
         for t in d or []:
             ts = int(t.get('timestamp') or 0)
             if not ts or ts < now - window:
@@ -168,7 +176,8 @@ def poll_extra_trades(extra, fh, state, limit=500, window=86400):
     return added
 
 
-def poll_trades(uni, fh, state, max_pages=2, window=1800, extra=None, extra_fh=None):
+def poll_trades(uni, fh, state, max_pages=2, window=1800, extra=None,
+                extra_fh=None, budget=None):
     """Capture the global tape.
 
     The public /trades feed is NOT globally time-ordered across offsets (offset
@@ -185,8 +194,14 @@ def poll_trades(uni, fh, state, max_pages=2, window=1800, extra=None, extra_fh=N
     if len(seen) > 200000:
         state['seen'] = seen = {k for k in seen if now - k[0] < 7200}
     added = 0
+    t0 = time.monotonic()
     for page in range(max_pages):
-        d = fetch(f"{DATA}/trades?limit=500&offset={page*500}", force=True)
+        left = (budget - (time.monotonic() - t0)) if budget is not None else 30
+        if budget is not None and left <= 0:
+            break
+        d = fetch(f"{DATA}/trades?limit=500&offset={page*500}", force=True,
+                  timeout=max(1, min(30, left)),
+                  tries=1 if budget is not None else 3)
         if not d: break
         for t in d:
             if now - t['timestamp'] > window: continue
@@ -217,11 +232,19 @@ def main():
     ap.add_argument('--extra-trade-every', type=int, default=60,
                     help='per-market trades poll for the non-weather universe')
     a = ap.parse_args()
-    fresh = universe(force=True)
-    uni = merge_universe(load_disk_universe(), fresh)
-    atomic_write_json('data/tape/universe.json', uni)
-    with open('data/tape/universe_hist.jsonl', 'a') as fh:
-        fh.write(json.dumps(dict(ts=int(time.time()), rows=uni, fresh=len(fresh))) + chr(10))
+    # Start from the on-disk universe: a gamma refresh can take minutes on a
+    # slow proxy and used to delay the FIRST books snapshot (and trip the
+    # watchdog's stale-tape check).  Only fetch at startup when there is no
+    # disk universe at all; the periodic refresh still updates it while running.
+    uni = load_disk_universe()
+    fresh = []
+    if not uni:
+        fresh = universe(force=False)
+        uni = merge_universe(uni, fresh)
+        atomic_write_json('data/tape/universe.json', uni)
+        with open('data/tape/universe_hist.jsonl', 'a') as fh:
+            fh.write(json.dumps(dict(ts=int(time.time()), rows=uni,
+                                     fresh=len(fresh))) + chr(10))
     uni_ts = time.time()
     print(f"universe: {len(uni)} buckets ({len(fresh)} fresh)", flush=True)
     bf = open('data/tape/books.jsonl', 'a')
@@ -263,22 +286,22 @@ def main():
                 print(f"[{time.strftime('%H:%M:%S')}] non-weather tracking OFF", flush=True)
         if now - last_trade >= a.trade_every:
             try:
-                n = poll_trades(uni, tf, state)
+                n = poll_trades(uni, tf, state, budget=10)
                 print(f"[{time.strftime('%H:%M:%S')}] trades +{n}", flush=True)
             except Exception as e: print("trade err", e, flush=True)
             last_trade = now
         if extra and et is not None and now - last_xtrade >= a.extra_trade_every:
             try:
-                n2 = poll_extra_trades(extra, et, state)
+                n2 = poll_extra_trades(extra, et, state, budget=10)
                 print(f"[{time.strftime('%H:%M:%S')}] non-weather trades +{n2}", flush=True)
             except Exception as e:
                 print("extra trade err", e, flush=True)
             last_xtrade = now
         if now - last_book >= a.book_every:
             try:
-                n = snap_books(uni, bf)
+                n = snap_books(uni, bf, budget=30, workers=4)
                 if extra and ef is not None:
-                    ne = snap_books(extra, ef)
+                    ne = snap_books(extra, ef, budget=10, workers=2)
                     print(f"[{time.strftime('%H:%M:%S')}] books {n} buckets (+{ne} non-weather)",
                           flush=True)
                 else:

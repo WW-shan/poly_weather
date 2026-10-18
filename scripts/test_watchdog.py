@@ -50,6 +50,33 @@ def test_identity_check():
     print("strict daemon identity check    : OK")
 
 
+def test_zombie_is_not_alive():
+    """A defunct recorder must not block the missing-daemon restart."""
+    orig = watchdog.cmdline
+    try:
+        watchdog.cmdline = lambda pid: '<defunct>'
+        argv = ['python3', 'scripts/recorder.py', '--minutes', '1440']
+        assert watchdog.is_daemon(1, argv) is False
+        assert watchdog.same_script(1, argv) is False
+    finally:
+        watchdog.cmdline = orig
+    print("zombie is not a live daemon     : OK")
+
+
+def test_startup_grace():
+    """A daemon restarted seconds ago must not be killed by the stale-tape
+    fallback before it can write its first books snapshot."""
+    old = watchdog.STARTED_AT
+    try:
+        watchdog.STARTED_AT = {'recorder': 1000.0}
+        assert watchdog.in_startup_grace('recorder', 1100.0) is True
+        assert watchdog.in_startup_grace('recorder', 1400.0) is False
+        assert watchdog.in_startup_grace('sweeper', 1100.0) is False
+    finally:
+        watchdog.STARTED_AT = old
+    print("startup grace prevents kill       : OK")
+
+
 def run(procs, pids=None, table=None):
     """Run one tick with faked pgrep/terminate/Popen; return (pids, starts, kills).
 
@@ -164,6 +191,8 @@ def main():
     test_restart_when_missing()
     test_pids_track_reality()
     test_identity_check()
+    test_zombie_is_not_alive()
+    test_startup_grace()
     test_duplicate_is_collapsed()
     test_stranger_is_left_alone()
     test_same_script_blocks_restart()

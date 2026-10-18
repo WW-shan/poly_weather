@@ -467,6 +467,10 @@ PLAN.md                    本文件
       (保 4g 可比性),资金问题交给 c1k 与实盘阶段回答。
 
 ### D. 工程质量(低优先,空闲时做)
+- [x] **磁带快照停摆修复(10-18 23:30)**:zombie/启动宽限 + smart-search timeout +
+  books 30s/4 并发 + trades/extra-trades 预算 + shadow settle 8s 预算;一轮 books
+  覆盖 60→791 bucket,影子盘恢复报价。回归 `test_watchdog.py`、`test_tape_watch.py`、
+  `test_pmlib_fetch.py`、`test_scan_budget.py`、`test_shadow_gate.py`。
 - [~] gamma 慢页缓解:**暂缓,原因已复核**——瓶颈是代理带宽(5-6MB/页 × 顺序下载),
       并行取页共用同一条管子,收益存疑;`end_date_min` 过滤会改动判定链的输入口径
       (§86 覆盖率依赖完整窗口),在 10-16/10-17 判定季不冒这个险。10-19 后再评估。

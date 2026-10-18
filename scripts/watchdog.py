@@ -107,6 +107,14 @@ TAPE_WATCH = {
     'data/tape/gt.jsonl': ('sweeper', 1800),
 }
 STALE_COOLDOWN = 1800
+STARTUP_GRACE = 300
+STARTED_AT = {}
+
+
+def in_startup_grace(name, now=None):
+    """A just-restarted daemon must get a chance to write its first cycle."""
+    now = time.time() if now is None else now
+    return now - STARTED_AT.get(name, 0) < STARTUP_GRACE
 
 
 def stale_tape(path, max_age, now=None):
@@ -129,6 +137,8 @@ def check_tape_freshness(pids, stamp, cooldowns, now=None):
         if not stale_tape(path, max_age, now):
             continue
         if now - cooldowns.get(name, -1e18) < STALE_COOLDOWN:
+            continue
+        if in_startup_grace(name, now):
             continue
         spec = PROCS.get(name)
         if not spec:
@@ -162,7 +172,20 @@ def pgrep_pids(pattern):
 def cmdline(pid):
     out = subprocess.run(['ps', '-o', 'args=', '-p', str(pid)],
                          capture_output=True, text=True)
-    return out.stdout.strip()
+    text = out.stdout.strip()
+    # A zombie keeps its pid (and sometimes its old argv) in `ps`; it is NOT
+    # a live daemon.  Treating it as alive made a dead recorder mask a 27min
+    # tape stall until the stale-tape fallback happened to fire.
+    if not text or '<defunct>' in text:
+        return ''
+    return text
+
+
+def is_zombie(pid):
+    """True for a defunct process (pid still visible, but it cannot work)."""
+    out = subprocess.run(['ps', '-o', 'stat=', '-p', str(pid)],
+                         capture_output=True, text=True)
+    return out.stdout.strip().startswith('Z')
 
 
 def is_daemon(pid, argv):
@@ -218,6 +241,13 @@ def alive(pattern):
 def terminate(pid, grace=8.0):
     """Stop one process: SIGINT first (the daemons stop gracefully and save
     state), SIGTERM only if it lingers."""
+    if is_zombie(pid):
+        # Reap our own child so the pid cannot keep masking a restart.
+        try:
+            os.waitpid(pid, os.WNOHANG)
+        except (ChildProcessError, ProcessLookupError):
+            pass
+        return
     try:
         os.kill(pid, signal.SIGINT)
     except (ProcessLookupError, PermissionError):
@@ -231,6 +261,20 @@ def terminate(pid, grace=8.0):
             return
     try:
         os.kill(pid, signal.SIGTERM)
+    except (ProcessLookupError, PermissionError):
+        return
+    # A process blocked inside a C-level network wait may not service SIGTERM
+    # promptly.  Escalate after a short grace so the stale-tape path cannot
+    # leave the desk wedged indefinitely.
+    t0 = time.time()
+    while time.time() - t0 < 3.0:
+        time.sleep(0.2)
+        try:
+            os.kill(pid, 0)
+        except (ProcessLookupError, PermissionError):
+            return
+    try:
+        os.kill(pid, signal.SIGKILL)
     except (ProcessLookupError, PermissionError):
         pass
 
@@ -301,6 +345,7 @@ def tick(pids, stamp=None):
         p = subprocess.Popen(argv, stdout=fh, stderr=subprocess.STDOUT,
                              start_new_session=True)
         pids[name] = str(p.pid)
+        STARTED_AT[name] = time.time()
         save_pids(pids)
         print(f"[{stamp}] restarted {name} pid {p.pid}", flush=True)
     if changed:

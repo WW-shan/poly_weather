@@ -61,6 +61,14 @@ CFG = dict(size=20, min_size=5, min_edge=0.01, tick=0.001, improve=1,
            min_vol24=25, max_spread=0.15, mid_tol=0.02,
            min_p_side=0.02, max_quotes=250, max_exposure=2000.0)
 
+# Settlement checks must never monopolise the quote loop.  A slow proxy can
+# make each CLOB /markets call take tens of seconds; 40 serial calls then put
+# the desk to sleep for >20min (observed 22:31-23:00).  Cap both the per-call
+# timeout and the whole settlement pass; the due list rotates, so every market
+# is still retried over subsequent cycles.
+SETTLE_BUDGET = 8.0
+SETTLE_FETCH_TIMEOUT = 8
+
 # ---------------------------------------------------------------- helpers
 def load_state():
     p = os.path.join(SHADOW, 'state.json')
@@ -371,10 +379,14 @@ def settle(st, events_fh, universe_end):
         # starve (observed on settlement night: 137 due, cluster at the head).
         # Rotate instead -- every due position is attempted within a few cycles.
         random.shuffle(due)
+    t_settle = time.monotonic()
     for cond in due[:40]:
+        if time.monotonic() - t_settle > SETTLE_BUDGET:
+            break
         pos = st['positions'][cond]
         try:
-            d = pmfetch(f"https://clob.polymarket.com/markets/{cond}", force=True)
+            d = pmfetch(f"https://clob.polymarket.com/markets/{cond}", force=True,
+                        timeout=SETTLE_FETCH_TIMEOUT)
         except Exception:
             continue
         if not isinstance(d, dict) or not d.get('closed'): continue

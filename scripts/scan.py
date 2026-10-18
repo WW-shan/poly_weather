@@ -14,7 +14,8 @@ legs of every temperature bucket and measure the executable edge:
 
 Saves a timestamped snapshot under data/snapshots/.
 """
-import sys, os, json, time, statistics as st
+import sys, os, json, time, random, statistics as st
+from concurrent.futures import ThreadPoolExecutor, as_completed
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from pmlib import fetch
 
@@ -34,12 +35,47 @@ def get_events(tag='weather', pages=6, force=False):
         if len(d) < 100: break
     return out
 
-def books(token_ids):
+def books(token_ids, budget=None, workers=1):
+    """Fetch books in chunks.
+
+    ``budget`` (seconds) bounds the whole pass: a wedged proxy must not turn a
+    recorder snapshot into a 20-30min stall.  Chunks are shuffled when a budget
+    is set so repeated partial snapshots still cover the universe over time.
+    """
     res = {}
-    for i in range(0, len(token_ids), BATCH):
-        chunk = token_ids[i:i+BATCH]
-        d = fetch(f"{CLOB}/books", post=json.dumps([{'token_id': t} for t in chunk]),
-                  out=f"/tmp/pm_books_{os.getpid()}_{i}.json", force=True)
+    chunks = [token_ids[i:i+BATCH] for i in range(0, len(token_ids), BATCH)]
+    if budget is not None:
+        random.shuffle(chunks)
+    t0 = time.monotonic()
+
+    def one(i, chunk):
+        left = (budget - (time.monotonic() - t0)) if budget is not None else 30
+        if budget is not None and left <= 0:
+            return None
+        return fetch(f"{CLOB}/books", post=json.dumps([{'token_id': t} for t in chunk]),
+                     out=f"/tmp/pm_books_{os.getpid()}_{i}.json", force=True,
+                     timeout=max(1, min(10, left)),
+                     tries=1 if budget is not None else 3)
+
+    if workers > 1 and budget is not None:
+        with ThreadPoolExecutor(max_workers=workers) as ex:
+            futs = [ex.submit(one, i, chunk) for i, chunk in enumerate(chunks)]
+            for fut in as_completed(futs):
+                if time.monotonic() - t0 > budget:
+                    break
+                d = fut.result()
+                if d:
+                    res.update({b['asset_id']: b for b in d})
+        return res
+
+    for i, chunk in enumerate(chunks):
+        if budget is not None:
+            left = budget - (time.monotonic() - t0)
+            if left <= 0:
+                break
+        else:
+            left = 30
+        d = one(i, chunk)
         if d: res.update({b['asset_id']: b for b in d})
     return res
 

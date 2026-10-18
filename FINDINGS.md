@@ -3721,3 +3721,33 @@ chengdu(−$9.9)。含义:10-18 的 A/B 若翻向,机制是**同一批市场的�
   总区间 **[−$242.17, −$150.52]**,**门控胜在所有结果下都成立**。
 含义:96% 覆盖下**方向已稳健**,100% 结算只影响精确幅度,不会改变 10-16/17 的
 胜负方向。这是 §0-A3 要求 100% 冻结的有力补充,但不替代精确终值。
+
+## 105. 监督链停摆修复(2026-10-18 22:30-23:30)
+
+**现象**:22:30 后 `books.jsonl` 停写 58min,天气影子盘日志停在 22:31,但进程
+仍显示存活;watchdog 直到 22:57 才报 stale。根因不是单点,而是几条串行慢路径叠加:
+
+1. recorder 的 `/books` 快照对 1077 个 bucket 串行发 18 个 chunk;代理慢时每
+   chunk 可等 30s,一轮 >20min。
+2. `pmlib._via_smartsearch()` 的兜底子进程没有 timeout,可能无限挂住。
+3. recorder 启动时 `universe(force=True)` 先拉 gamma 慢页,首个快照被推迟。
+4. 非天气 trades 每轮 40 个市场、每个最多 30s,排在 books 前面。
+5. 影子盘 `settle()` 每轮最多串行查 40 个未结算市场,每个 30s,导致报价循环
+   20-30min 不写 heartbeat。
+6. recorder 一度变成 zombie,watchdog 的 `ps args` 身份检查仍把它当活进程。
+
+**修复**:
+
+- watchdog:zombie/`<defunct>` 识别 + `SIGTERM` 后 3s 升级 `SIGKILL`;新进程
+  300s 启动宽限,避免刚重启就被旧 tape 检查误杀(`test_watchdog.py`)。
+- pmlib:smart-search 兜底加 timeout(`test_pmlib_fetch.py`)。
+- scan/recorder:book 快照加 30s 总预算、10s 单请求、4 并发、chunk 轮换;
+  recorder 启动直接用磁盘 universe;trades/extra-trades 各加 10s 预算并轮换市场
+  (`test_scan_budget.py`)。
+- shadow:settle 加 8s 总预算 + 8s 单请求,保证每 90s 报价循环能返回
+  (离线 settle 回归仍通过)。
+
+**结果(23:30)**:一轮 books 写入 **791** 个 bucket(此前 60),天气影子盘
+恢复报价(主盘 8 / vg 31 / nc 12 / ct 15 / e2 15);23:12 后新成交 0 超量、
+0 缺 tape 依据。10-18/10-19 的这 58min 缺口仍计入污染率,最终结论继续按
+10-20/21 干净批次确认。

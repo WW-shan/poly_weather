@@ -31,6 +31,15 @@ def main():
         sp.run = real_run
     print("via_smartsearch missing binary       : OK (False, no raise)")
 
+    # 1b) a hanging fallback must time out, not block the daemon forever
+    sp.run = lambda *a, **k: (_ for _ in ()).throw(
+        sp.TimeoutExpired(cmd='smart-search', timeout=1))
+    try:
+        assert pmlib._via_smartsearch('http://x', out, timeout=1) is False
+    finally:
+        sp.run = real_run
+    print("via_smartsearch timeout              : OK (False, no raise)")
+
     # 2) both fetch paths failing -> fetch() returns None after `tries` attempts
     calls = []
     real_curl, real_ss = pmlib._curl, pmlib._via_smartsearch
