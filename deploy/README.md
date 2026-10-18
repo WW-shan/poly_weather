@@ -10,7 +10,33 @@
 - 创建非 root 用户 `polyweather`,代码放 `/opt/poly_weather`。
 - 开启 NTP、防火墙(只放 SSH)、SSH key 登录,禁用密码登录。
 
-## 2. 配置
+安装系统依赖:
+
+```bash
+sudo apt update
+sudo apt install -y python3.11 python3.11-venv python3-pip git rsync
+```
+
+## 2. 代码与 Python 环境
+
+把仓库放到 `/opt/poly_weather`,然后创建独立 venv:
+
+```bash
+sudo -u polyweather git clone <你的仓库地址> /opt/poly_weather
+# 或者从本机同步:
+# sudo rsync -a --delete ./ /opt/poly_weather/
+
+cd /opt/poly_weather
+sudo -u polyweather python3 -m venv .venv
+sudo -u polyweather .venv/bin/pip install --upgrade pip
+sudo -u polyweather .venv/bin/pip install -r requirements.txt
+sudo -u polyweather .venv/bin/python3 scripts/live.py --check
+```
+
+systemd 单元固定使用 `/opt/poly_weather/.venv/bin/python3`;不要依赖系统
+Python 的 site-packages。
+
+## 3. 配置
 
 ```bash
 sudo install -d -o polyweather -g polyweather /opt/poly_weather /var/log/poly-weather
@@ -29,26 +55,35 @@ PM_PROXY=socks5h://127.0.0.1:10808
 
 如果 VPS 直连 Polymarket 正常,可以去掉 `PM_PROXY`;先用 `live.py --check` 验证。
 
-## 3. systemd
+## 4. systemd
 
 ```bash
 sudo cp deploy/systemd/poly-weather-watchdog.service /etc/systemd/system/
 sudo cp deploy/systemd/poly-weather-live.service /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now poly-weather-watchdog.service
+sudo systemctl status poly-weather-watchdog.service --no-pager
 ```
 
 `poly-weather-live.service` 默认不会启动:它要求
 `/etc/poly-weather/ALLOW_LIVE` 存在。**只有在 CONCLUSION 已 FINAL、4h 小资金
 实盘步骤全部通过后**,才创建该文件并 `systemctl enable --now`。
 
-## 4. 上线前检查
+## 5. 上线前检查
 
 ```bash
-python3 scripts/verdict_preflight.py
-python3 scripts/live.py --preflight
-python3 scripts/status.py
+.venv/bin/python3 scripts/verdict_preflight.py
+.venv/bin/python3 scripts/live.py --preflight
+.venv/bin/python3 scripts/status.py
 ```
 
 同时确认:磁盘 >20GB、NTP 正常、`books.jsonl` 在 5 分钟内更新、
 `logs_watchdog.txt` 无反复重启、外部告警能收到。
+
+排障入口:
+
+```bash
+sudo journalctl -u poly-weather-watchdog.service -f
+sudo journalctl -u poly-weather-live.service -f
+tail -f logs_watchdog.txt logs_post_settle.txt
+```

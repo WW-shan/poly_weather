@@ -1,0 +1,30 @@
+#!/usr/bin/env python3
+"""Static checks for the VPS deployment units and instructions."""
+import os
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def read(path):
+    return open(os.path.join(ROOT, path)).read()
+
+
+def main():
+    watchdog = read('deploy/systemd/poly-weather-watchdog.service')
+    live = read('deploy/systemd/poly-weather-live.service')
+    readme = read('deploy/README.md')
+
+    for name, unit in [('watchdog', watchdog), ('live', live)]:
+        assert 'ExecStart=/opt/poly_weather/.venv/bin/python3' in unit, name
+        assert 'Restart=always' in unit, name
+        assert 'WorkingDirectory=/opt/poly_weather' in unit, name
+
+    assert 'ConditionPathExists=/etc/poly-weather/ALLOW_LIVE' in live
+    assert 'python3 -m venv .venv' in readme
+    assert '.venv/bin/pip install -r requirements.txt' in readme
+    assert '/opt/poly_weather/.venv/bin/python3' in readme
+    print('deploy config: venv + guarded live service : OK')
+
+
+if __name__ == '__main__':
+    main()

@@ -10,7 +10,8 @@ User=polyweather
 Group=polyweather
 WorkingDirectory=/opt/poly_weather
 EnvironmentFile=/etc/poly-weather.env
-ExecStart=/usr/bin/python3 scripts/live.py --loop --interval 90 --live --confirm-live --merge --redeem
+ExecStart=/opt/poly_weather/.venv/bin/python3 scripts/live.py --loop --interval 90 --live --confirm-live --merge --redeem
+Environment=PYTHONUNBUFFERED=1
 Restart=always
 RestartSec=10
 TimeoutStopSec=30

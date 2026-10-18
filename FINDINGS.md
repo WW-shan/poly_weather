@@ -3802,3 +3802,14 @@ watchdog 的 duplicate 逻辑又反复重启 `tag_scan_daily`,使问题自放大
 
 **验证**:`test_shadow_gate.py`、`test_arms_readout.py` 及全量回归均通过;
 `arms_readout` 当前显示 rs 2 个开放条件、c1k 0 个开放条件,全部 OK。
+
+## 108. VPS systemd 使用 venv(2026-10-19 02:15)
+
+**问题**:两个 systemd 单元原先直接调用 `/usr/bin/python3`,但部署依赖
+(`polymarket-client`、`eth-account`)应装在项目 venv 中;Ubuntu 24.04 的
+系统 Python 受 PEP 668 管理,直接依赖系统 site-packages 会部署失败。
+
+**修复**:watchdog/live 单元统一改为
+`/opt/poly_weather/.venv/bin/python3`;`deploy/README.md` 增加
+`python3 -m venv .venv`、`pip install -r requirements.txt`、venv 预检和
+journalctl 排障步骤。新增 `test_deploy_config.py` 静态回归。
