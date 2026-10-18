@@ -57,6 +57,21 @@ def check_city(intervals, slug_of, excluded):
     return bad
 
 
+def check_reward_size(intervals, meta, max_rew=200.0):
+    """Count below-min quotes on live reward pools inside the size_map range."""
+    miss = tot = 0
+    for iv in intervals:
+        m = meta.get(iv['cond'])
+        if not m or not m.get('active') or m.get('daily', 0) <= 0:
+            continue
+        if not (5 <= float(m.get('rew_min', 0)) <= max_rew):
+            continue
+        tot += 1
+        if iv['size'] < m['rew_min']:
+            miss += 1
+    return miss, tot
+
+
 LEDGER = 'data/snapshots/queue_replay_ledger.jsonl'
 
 
@@ -167,14 +182,7 @@ def main():
             if bad:
                 issues.append(f"city: {len(bad)} excluded-city intervals")
         if pol.get('size'):
-            miss = 0; tot = 0
-            for iv in open_iv:
-                m = meta.get(iv['cond'])
-                if not m:
-                    continue
-                tot += 1
-                if iv['size'] < m['rew_min']:
-                    miss += 1
+            miss, tot = check_reward_size(open_iv, meta)
             if tot and miss / tot > 0.05:
                 issues.append(f"size: {miss}/{tot} below rewardsMinSize")
         # realized = state.realized (merges + settled pnl), the verdict口径.

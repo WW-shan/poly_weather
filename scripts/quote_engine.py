@@ -112,17 +112,21 @@ def quote_bucket(b, cfg, inv=None, p_yes=None, p_alt=None):
     # pair-completion exception: when we already hold one leg, buying the other
     # below (1 - average cost) locks a risk-free merge profit even if the
     # probability gate blocks that side.  Size it to the inventory we hold.
+    fixed = (cfg.get('size_map') or {}).get(b['conditionId'])
     pair_yes = pair_no = 0.0
-    if not allow_yes and inn > 0 and (inn_avg + qy) <= 1 - min_edge:
-        allow_yes = True; pair_yes = inn
-    if not allow_no and iy > 0 and (iy_avg + qn) <= 1 - min_edge:
-        allow_no = True; pair_no = iy
+    # In reward-size mode a pair-completion quote would be capped to the held
+    # inventory, silently dropping it below rewardsMinSize and corrupting the
+    # C6 experiment.  Keep the reward invariant; the unmatched leg waits.
+    if not fixed:
+        if not allow_yes and inn > 0 and (inn_avg + qy) <= 1 - min_edge:
+            allow_yes = True; pair_yes = inn
+        if not allow_no and iy > 0 and (iy_avg + qn) <= 1 - min_edge:
+            allow_no = True; pair_no = iy
     if not allow_yes and not allow_no: return (None, None, 0)
 
     # depth available at our price is at least the touch size
     y_sz = min(max_sz, max(min_sz, b.get('yes_bid_sz', 0)))
     n_sz = min(max_sz, max(min_sz, b.get('no_bid_sz', 0)))
-    fixed = (cfg.get('size_map') or {}).get(b['conditionId'])
     if fixed:
         # C6 variant (reward-eligibility sizing): the touch itself may be
         # thinner than rewardsMinSize, so ignore the depth cap on purpose.

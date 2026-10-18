@@ -3778,3 +3778,27 @@ watchdog 的 duplicate 逻辑又反复重启 `tag_scan_daily`,使问题自放大
 - 现场收敛为 1 个 watchdog、1 个 tag_scan_daily,无递归新实例;
 - `status.py` 进程计数恢复为 recorder x1、sweeper x1、shadow x8;
 - 每日链完整跑完,`tape_health_2026-10-19.json` 正常落盘。
+
+## 107. 奖励尺寸变体与审计口径修复(2026-10-19 00:21)
+
+**现象**:`arms_readout` 报告 `shadow_rs` 有 4/7 个开放条件低于
+`rewardsMinSize`;其中一部分是已不在活跃奖励池的普通市场,另一部分确由
+固定奖励尺寸模式下的配对补全造成。
+
+**根因**:
+- `quote_engine` 的配对补全把报价压到持仓量,即使 `size_map` 已指定
+  `rewardsMinSize`,因此会把 100 股报价缩成 5 股。
+- `arms_readout` 的 size 检查只看了 meta 是否存在,没有过滤
+  `active=False/daily=0` 或超出 `--reward-size-max` 的市场,产生假阳性。
+
+**修复**:
+- 固定奖励尺寸模式下禁用配对补全;未被门控允许的腿宁可不挂,也不生成
+  低于奖励门槛的报价。普通对称盘行为不变。
+- `check_reward_size()` 只统计活跃、日奖励 >0、且 `rew_min` 在
+  `[5, max_rew]` 范围内的池;新增回归用例。
+- 重启 `shadow_rs` 与 `shadow_c1k` 加载最新代码。`shadow_c1k` 的历史
+  0.2% 越界随结算/重启回落到 **$988.15/$1000**,当前 8 盘 integrity
+  全部 **OK**。
+
+**验证**:`test_shadow_gate.py`、`test_arms_readout.py` 及全量回归均通过;
+`arms_readout` 当前显示 rs 2 个开放条件、c1k 0 个开放条件,全部 OK。

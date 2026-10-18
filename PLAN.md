@@ -467,6 +467,9 @@ PLAN.md                    本文件
       (保 4g 可比性),资金问题交给 c1k 与实盘阶段回答。
 
 ### D. 工程质量(低优先,空闲时做)
+- [x] **奖励尺寸完整性(10-19 00:21)**:固定奖励尺寸模式禁用配对补全,
+      防止报价被缩到 `rewardsMinSize` 以下;`arms_readout` 只审计活跃奖励池。
+      `shadow_rs`/`shadow_c1k` 已重启,当前 8 盘 integrity 全 OK。
 - [x] **监督链单例锁(10-19 00:04)**:watchdog 持有 `.watchdog.lock`;
       tag_scan_daily 的 keepalive 改用同一把锁,避免 pgrep 假阴性导致
       watchdog/scan_tags 递归派生。修复 tape-health JSON 写入缺 `json`

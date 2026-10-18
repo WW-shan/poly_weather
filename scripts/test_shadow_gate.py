@@ -64,7 +64,19 @@ def main():
     _s, _c, yo, no = out[0]
     assert yo is None or yo['size'] == 100, "fixed size must not halve on the long leg"
     assert no is None or no['size'] == 100, "fixed size must not halve on the rebalanced leg"
+    # Pair-completion must not shrink a reward-size quote below rew_min.
+    # p=0.01 blocks the Yes leg by the value gate; holding a small No leg
+    # would otherwise trigger pair completion and size Yes to 5 shares.
+    sh.CFG['value_gate'] = True
+    st3 = dict(positions={COND: dict(yes=0.0, no=5.0, yes_cost=0.0, no_cost=2.5,
+                                     end='2026-10-19T12:00:00Z')})
+    out = sh.make_quotes(mk_books('x'), tok, vol, {COND: 0.01}, st3, gate=True)
+    assert len(out) == 1, out
+    _s, _c, yo, no = out[0]
+    assert yo is None or yo['size'] == 100, "pair completion shrank fixed Yes size"
+    assert no is None or no['size'] == 100, "pair completion shrank fixed No size"
     sh.CFG.pop('size_map', None)
+    sh.CFG.pop('value_gate', None)
     print("size_map survives rebalance                : OK")
 
     # C6 knobs: contested band filters on p_yes; min_edge tightens the quote rule

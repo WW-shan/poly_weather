@@ -27,6 +27,18 @@ def main():
     assert [b['cond'] for b in bad] == ['y'], bad
     print("cap/band/edge/city checks                  : OK")
 
+    meta = {
+        'active_bad': dict(active=True, daily=5, rew_min=20),
+        'active_ok': dict(active=True, daily=5, rew_min=20),
+        'inactive': dict(active=False, daily=0, rew_min=20),
+        'too_large': dict(active=True, daily=5, rew_min=500),
+    }
+    ivs = [dict(cond='active_bad', size=5), dict(cond='active_ok', size=20),
+           dict(cond='inactive', size=5), dict(cond='too_large', size=5)]
+    miss, tot = ar.check_reward_size(ivs, meta, max_rew=200)
+    assert (miss, tot) == (1, 2), (miss, tot)
+    print("reward-size check: live pools only         : OK")
+
     import json, tempfile
     led = tempfile.NamedTemporaryFile('w', suffix='.jsonl', delete=False).name
     with open(led, 'w') as fh:
