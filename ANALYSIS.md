@@ -86,8 +86,21 @@
 - **尾部风险**: 库存单边化 + 结算价争议可能吃掉数月利润。
 - 需要稳定的**真实气象数据源**做风控(判断某 bucket 是否已"基本锁定")。
 
-## 6. 待确认项
+## 6. 已确认(2026-10-14 链上解码, 详见 FINDINGS §51/§52/§54)
 
-- 他究竟是 **maker(挂单)** 还是 **taker(吃单)**: data-api 无法区分。价格(0.966/0.967/0.974 这类非整价)更像挂单成交, 待进一步验证。
-- `CONVERSION` 的精确结算公式(neg-risk 多结果转换)需用 Polymarket 文档确认。
-- 完整历史盈亏曲线(user-pnl-api 目前抓取受限)。
+- **他是 maker(挂单), 不是 taker**。真实成交 tx
+  `0x3d87beac…`(广州 35°C)里, 他的订单在 `makerOrders[]` 内:
+  `maker=0x496f76bd…`(他的代理钱包)、`signer=0x11d7f472…`(控制 EOA)、
+  `signatureType=1`(POLY_PROXY); taker 是另一个地址。且他涉及的
+  `matchOrders` 里 `makerFeeAmounts` **全为 0**、`takerFeeAmount>0`(§52)
+  —— 与 maker 身份一致。→ 我们的策略 100% 走 maker 是对的方向。
+- **MERGE 路径**(v2 迁移后): `neg_risk_collateral_adapter(0xadA20056…)`
+  `.mergePositions(pUSD, 0x0, conditionId, [1,2], amount)`;`CONVERSION` 同理走该
+  adapter 的 `convertPositions(bytes32,uint256,uint256)`(§54, 120+ 笔实测)。
+  仓位仍是 **wcol** 抵押(CTF ERC-1155 id 用 wcol 派生, §50)。
+- **手续费**: maker 0 / taker 收费(§52, 迁移后不变)。
+
+## 7. 仍未确认
+
+- 完整历史盈亏曲线(user-pnl-api 抓取受限)。
+- 他是否也偶尔吃单(样本里只见 maker 侧; 但 data-api 100% BUY 不排除少量 taker)。

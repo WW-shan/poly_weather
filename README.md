@@ -11,12 +11,25 @@ Polymarket 天气预测市场的量化研究。目标是复现/超越一个已�
 - 成交有**两个渠道**, 且互补撮合是主渠道: taker 砸买价(11%) +
   taker 买对侧触发铸币配对(67%, 我们挂的 Yes 单被"买 No 的 taker"吃掉)。
 - 天气市场**只对 taker 收 5% 手续费**, maker 免费且有 25% 返佣 —— 所以必须做 maker。
-- 实测双边价差中位数 **2.00%**; 盈亏平衡要求双腿同时成交概率 **r > 1/3**,
-  反推该账户 r ≈ 0.67。
+- 实测双边价差中位数 **2.00%**; 盈亏平衡要求双腿同时成交概率 **r > 1/3**。
+  直接测量: 目标账户 realized r ≈ **0.50**(去右删失); 我们的影子盘在**相同观测窗口**
+  下 r 与它持平或更高(`scripts/target_r.py`), tape 口径 r ≈ **0.39~0.43**。
 - 以 $30k 资金计, 模型给出约 **$200/天** 净利, 与目标账户的 ~$180/天吻合。
+- **4g 首判(10-14 批次, 2026-10-15 夜)**: A/B 终判(事前写死口径)对称盘胜
+  (realized+settled $301.40 vs $243.37, 三个市场口径同向; 门控盘只赢资金效率);
+  但**天气模型没有预测优势**——同刻配对 Brier 市场显著更好(n=232~389, t≈+5),
+  `eq_wx` 类期望会虚高。策略价值在做市/配对本身。详见 GO_LIVE.md §0.1、
+  FINDINGS.md §74-§80、报告 `data/post_settle_2026-10-14.txt`。
+- **4g 复判(10-15 批次, 2026-10-16 13:38 自动落地/14:54 修复重发, §86/§87)**:
+  全链自动触发+验收 6/6; **判据 1 市场显著更好**(池化 n=228, model 0.2144 vs
+  market 0.1559, t=+4.77; 27~28h 远月口径, 与 1~6h 历史版同向); **判据 2 对称盘
+  再胜**(realized+settled $361.47 vs $154.03, −$207.44; 资本效率 +13.49% vs
+  +8.84% 也翻转为对称盘); 门控阈值体检(全量 4631 桶)稳健: min_p 0.02
+  dead-but-WON 4/2509、locked-lost 0。报告 `data/post_settle_2026-10-15.txt`。
+  **上线含义: 不做价值门控。**
 
-详见 [ANALYSIS.md](ANALYSIS.md)(对手方行为拆解)、[FINDINGS.md](FINDINGS.md)(阶段结论)
-和 [PLAN.md](PLAN.md)(路线图)。
+详见 [ANALYSIS.md](ANALYSIS.md)(对手方行为拆解)、[FINDINGS.md](FINDINGS.md)(阶段结论)、
+[CONCLUSION.md](CONCLUSION.md)(最终结论工作稿,含预注册判定规则)和 [PLAN.md](PLAN.md)(路线图)。
 
 ## 快速开始
 
@@ -29,19 +42,157 @@ python3 scripts/sweeper.py  --minutes 1440 --workers 4        # 权威成交(逐
 
 python3 scripts/weather.py            # 49 城预报 + 档位 p_yes
 python3 scripts/scan.py               # 扫描当前 edge, 存快照
+python3 scripts/scan_tags.py          # 跨类别四条件扫描(9 tags, 修掉 /markets 忽略 tag_slug 等坑; §88)
+python3 scripts/tag_scan_daily.py     # 每日重扫(常驻, 24h 循环; C1 秒持续观察)
+python3 scripts/nonweather_universe.py # C1: 非天气跟踪名单(四条件筛+旧名单合并; §94)
+python3 scripts/tag_persistence.py    # 候选跨扫描存活率(过筛/采样两列; 10-20 决策读数)
+python3 scripts/city_pnl.py           # 两盘按城市聚合 realized(城市×盈亏×成交; §89)
+python3 scripts/rewards_yield.py      # 做市奖励金化: 官方公式 S/Q_min + 池子 $/天(§90)
+python3 scripts/reward_share.py       # 触价竞争折算份额估计(§93)
+python3 scripts/capital_need.py       # 库存成本时间序列 -> 资金需求/被卡时间占比(§95)
+python3 scripts/capture_audit.py      # 非天气成交抓取率审计(?market= 地面真值; §94)
+python3 scripts/adverse_selection.py  # 成交后中值漂移(逆向选择)按城市聚合(§96)
+python3 scripts/fill_audit.py         # 应成交 vs 实成交审计(0 成交 bug 的回归网; §94)
+python3 scripts/arms_readout.py       # 8 盘实验完整性(cap/band/edge/city/size)+统一读数(§95)
 python3 scripts/fill_model.py         # 双渠道填充模型 → r
+python3 scripts/queue_check.py        # 影子成交的队列位置分类 + 「只算队首」悲观下界(§62)
+python3 scripts/queue_survival.py     # B_ 占比时序 + taker 大小校准的存活率(§91)
+                                      # 每日任务另追加 queue_replay 反事实账本(join vs improve)
+python3 scripts/queue_replay.py       # FIFO 队列模型重放我们自己的报价(§63; --validate 自检,
+                                      #    --no-seed 纯流量视图, --shift-joins 报价位置上移 1 tick 的反事实)
+python3 scripts/queue_ab.py           # 同窗口交叉核对 §62 硬过滤 vs §63 FIFO + 双向 A/B 裁决(§63.6)
+python3 scripts/capital_efficiency.py # 资金效率:库存-时间曲线 → ROI/周转/持有时间 + A/B 重叠窗口对比(§65)
+python3 scripts/cohort_mark.py --end 2026-10-14T12:00:00Z   # 结算前的「市场定论」标记(§66)
+python3 scripts/equity_curve.py --clob --clob-history        # 市价计价的诚实权益曲线:tape/flat/CLOB历史/实时订单簿四口径 + 陈旧度(§67)
+python3 scripts/post_settle.py --watch
+                                      # 结算守望:批次自动发现(两盘 book 里有仓/有结算标记的 end),
+                                      #   决议≥80% 自动跑完整 4g 判定链并落盘(§69/§74/§77);
+                                      #   链含 ledger_audit/reconcile/prereg --verify/cohort_mark/
+                                      #   adjudicate/gate_scorecard/equity_curve/verdict_check(自检, §83)
+python3 scripts/prereg_watch.py       # 每日事前登记冻结(写一次幂等; 21 时后、日切后不久, §78)
+python3 scripts/verdict_preflight.py  # 判定前就绪检查: 监管/台账/tape新鲜度/登记覆盖/.done/CLOB/磁盘 (§78.1)
+python3 scripts/verdict_check.py      # 报告落地后的 6 节点验收 + 判据1原表(PLAN 4g 清单, 只读不写; §83)
+python3 scripts/criterion1.py --cohort 2026-10-15T12:00:00Z
+                                      # 判据1批次版: 同刻配对 Brier(模型 vs 市场), 两臂去重 + 池化 t(§84)
+python3 scripts/preregister_settle.py # 结算事前登记:冻结「模型/市场价」对现持仓的兑现预测(§64; --clob 带当前 CLOB 价)
+python3 scripts/preregister_settle.py --verify data/prereg/prereg_2026-10-14_data_shadow.json
+                                      # 结算后用同一份冻结文件对账(实际 vs 模型 vs 市场)
 python3 scripts/shadow.py --minutes 1440 --cycle 90   # 影子纸面做市
 python3 scripts/audit_fills.py        # 逐笔审计影子盘成交
 python3 scripts/report.py             # 影子盘 P&L / 风险报告
-python3 scripts/live.py --check       # 实盘连通性检查(只读)
+python3 scripts/live.py --check       # 实盘连通性检查(只读; 打印 v2 交易所/pUSD)
+python3 scripts/live.py --sign-check  # 用官方 SDK 签一单并与链上 v2 格式交叉校验(不发单; 仅需 PRIVATE_KEY, 无 POLY_FUNDER 时自动派生代理钱包=实盘路径)
+python3 scripts/live.py --preflight  # 实盘就绪检查(只读): 签名/钱包/approvals/gasless/pUSD 余额 -> GO/NO-GO
+python3 scripts/live.py --probe-order --live --confirm-live  # 下一张远离中间价的极小 post-only 单, 确认 CLOB 接受 v2 订单体后立即撤单(风险≈0)
+python3 scripts/exchange_v2.py --verify  # 链上验证 CTF Exchange v2 订单签名格式
+python3 scripts/verify_merge_path.py --sdk  # 本地构造 SDK 的 merge 调用并核对路由(不发交易; §60.7)
+python3 scripts/test_exchange_v2.py   # 离线回归: v2 订单格式锚定真实链上成交
 python3 scripts/live.py               # 实盘 dry-run(打印将要下的单)
+python3 scripts/live.py --loop        # 实盘循环(dry-run; --live --confirm-live 才真下单)
+python3 scripts/live.py --merge --redeem            # dry-run 排练结算动作; 设 POLY_FUNDER 后按真钱包的
+                                                    # MERGEABLE/REDEEMABLE 视图打印计划(只读, 不发交易)
+python3 scripts/verify_merge_path.py  # 链上验证: 市场用哪种抵押物(决定 MERGE 走哪个合约)
+python3 scripts/verify_merge_path.py --tx 0x...  # 解码真实 merge 交易(relay->proxy->collateral adapter)
 python3 scripts/simulate.py           # P&L 模型 + 敏感性分析
+
+python3 scripts/gate_scorecard.py     # 天气门控对已结算市场的裁决记分卡(Brier/尾部错误)
+python3 scripts/forecast_error.py     # 真实预报误差(Previous-Runs API)+ lead-aware 门控记分卡
+python3 scripts/nowcast_gain.py       # C4: METAR nowcast vs 纯预报 的分层 Brier/配对 t(§92)
+python3 scripts/batch_summary.py      # E: 跨批次判定汇总表 + CONCLUSION-READY 门槛(§86/§94)
+python3 scripts/cohort_preview.py --cohort 2026-10-16T12:00:00Z
+                                      # 批次中期预览:merge/settle/城市亏损(正式报告前的跟踪)
+python3 scripts/reconcile_settle.py   # 影子盘持仓 vs 真实结算对账(检验 eq_wx 兑现)
+python3 scripts/adjudicate.py         # 最终裁决: 主盘 vs 价值门控盘(realized+settled, 非 eq_wx)
+python3 scripts/edge_ledger.py        # 裁决: 我们的模型 vs 市场价(需台账积累数天)
+
+# A/B: 主盘(对称做市) vs 价值门控盘(只买 <= 模型公允值的腿), 同 tape 并行
+python3 scripts/shadow.py --state-dir data/shadow_vg --value-gate --cycle 90
+python3 scripts/shadow.py --state-dir data/shadow_nc --exclude-cities <12城> --cycle 90
+                                            # C6: 排除两盘双亏城市(§89)
+python3 scripts/shadow.py --state-dir data/shadow_rs --reward-size --cycle 90
+                                            # C6: 报价 size=max(cfg, rewardsMinSize)(§90)
+python3 scripts/shadow.py --state-dir data/shadow_nw --no-weather-gate \
+    --universe-file data/tape/nonweather_universe.json \
+    --books-file data/tape/nonweather_books.jsonl \
+    --prints-files data/tape/nonweather_trades.jsonl --cycle 90
+                                            # C1 步骤2: 非天气只读影子盘(§94)
+python3 scripts/watchdog.py --interval 60   # 守护全部 15 个: recorder/sweeper/shadow×8(主/vg/nc/
+                                            #   rs/nw/ct/e2/c1k)/post_settle/adjudicate/prereg/scan_tags + 自身
+                                            #   + 磁带陈旧自愈(books>20min / gt>30min 且进程活着 -> 重启; §95)
+
+python3 scripts/test_paircap.py       # 回归: 影子盘绝不完成 >$1 的配对
+python3 scripts/test_live_logic.py    # 回归: 实盘"成交即撤对侧腿" + 库存聚合 + SDK 分页解包
+                                      #       (假客户端镜像真实 SDK 的 Paginator/Page 语义, §61)
+python3 scripts/test_settle.py        # 集成: 结算路径端到端(用已结算市场); 离线部分: 未决不清零 / 结算标记 / rotate 防饿死(§73)
+python3 scripts/test_exchange_v2.py   # 回归: v2 订单格式锚定真实链上成交
+python3 scripts/test_adjudicate.py    # 回归: 最终裁决记账(realized+settled, 非 eq_wx)
+python3 scripts/test_shadow_state.py  # 回归: 影子盘状态健壮性(universe 撕裂→重试/回退, 冷启动跳过周期 / end 冻结 / 原子写)
+python3 scripts/test_watchdog.py      # 回归: 守护逻辑(重启/pid 对齐/重复实例收敛/严格身份校验; 不碰真实 .pids)
+python3 scripts/test_queue_check.py   # 回归: 队列位置分类(quote-time/快照回退) + 只算队首的重放(§62)
+python3 scripts/test_queue_survival.py # 回归: B_ 存活率(> ahead)+ 两界插值(§91)
+python3 scripts/test_scan_tags.py      # 回归: asks 最优在最后/宽盘有效/交叉盘病态(§88)
+python3 scripts/test_city_pnl.py       # 回归: 城市归属/未映射计数/merge+settle 求和(§89)
+python3 scripts/test_rewards_yield.py  # 回归: 官方计分公式/单位/生效期/单边/3(§90)
+python3 scripts/test_reward_share.py   # 回归: 触价竞争 Q_min 与份额(§93)
+python3 scripts/test_tag_persistence.py # 回归: 五条件筛选 + 采样/过筛区分
+python3 scripts/test_nonweather_universe.py # 回归: 非天气名单(筛/排除天气/合并/过期/截断; §94)
+python3 scripts/test_batch_summary.py # 回归: 判定报告解析 + E 门槛矩阵(§94)
+python3 scripts/test_cohort_preview.py # 回归: cohort 过滤 + 聚合(§86 附注)
+python3 scripts/test_shadow_gate.py   # 回归: 影子盘门控开关(weather-only/非门控/城市排除/资产映射; §94)
+python3 scripts/test_capital_need.py  # 回归: 库存成本重放 + 时间加权分位/被卡占比(§95)
+python3 scripts/test_capture_audit.py # 回归: 成交去重键 + 已抓集合解析(§94)
+python3 scripts/test_adverse_selection.py # 回归: 中值漂移查找/聚合(§96)
+python3 scripts/test_fill_audit.py    # 回归: 应成交匹配规则(直接+互补; §94)
+python3 scripts/test_arms_readout.py  # 回归: 变体盘策略不变量(cap/band/edge/city; §95)
+python3 scripts/test_tape_watch.py    # 回归: 磁带陈旧判定 + 重启/冷却(§95)
+python3 scripts/test_nowcast_gain.py   # 回归: 分层 Brier/配对 t/收盘后剔除(§92)
+python3 scripts/test_queue_replay.py  # 回归: FIFO 重放(REBUILD 语义/队首与 join/种子库存反推/配对记账, §63)
+python3 scripts/test_preregister.py   # 回归: 结算事前登记(聚合口径/拒绝覆盖/对已结算市场的 `--verify`, §64)
+python3 scripts/test_capital_efficiency.py  # 回归: 资金效率重建(库存序列/子窗口起点/持有时间, §65)
+python3 scripts/test_cohort_mark.py    # 回归: 结算前批次的当前 CLOB 标记(赔付数学/分组/无价仓位/未决≠0, §66/§68)
+python3 scripts/test_equity_curve.py   # 回归: 诚实权益曲线(反向退账/四种 mark/陈旧计量/回撤, §67)
+python3 scripts/test_edge_ledger.py    # 回归: 模型-vs-市场打分(未决过滤/三要素匹配/Brier, §68)
+python3 scripts/test_post_settle.py    # 回归: 结算守望(去重计数/已结算出队仍计数/阈值门控/流水线顺序, §69/§73)
+python3 scripts/test_settle_rehearsal.py  # 结算彩排: 真实账本副本上跑通整条 4g 链,五路对账(§70)
+python3 scripts/ledger_audit.py        # 台账一致性: events.jsonl 重放 vs state 持仓(锚点=state.started, §71)
+                                      #   --prune-dups: 修剪崩溃重复事件(备份+重审验证, 不通过自动回滚)
+python3 scripts/test_ledger_audit.py   # 回归: 台账审计(崩溃重复→可修剪 / 自洽重复不误报 / 浮点噪声; §71)
+python3 scripts/test_shadow_wal.py     # 回归: events WAL(migrated/truncated/ok/short/missing 五态; §71)
+python3 scripts/rebuild_universe.py    # 修盘: 12h hist 快照并集修复被部分页削过的 universe.json(默认干跑, --apply 写回; §72)
+python3 scripts/test_universe_merge.py # 回归: universe 并集保底/到期收缩/parse_end UTC 锚定/rebuild(§72)
+python3 scripts/test_pmlib_fetch.py    # 回归: fetch 健壮性(可选回退缺失不崩/失败降级/网络熔断器, §74.3/§79)
+python3 scripts/test_prereg_watch.py   # 回归: 每日登记冻结(时点前不冻/缺文件只冻一次/绝不重冻, §78)
+python3 scripts/test_verdict_check.py  # 回归: 判定验收脚本(合成报告 + 7 处变异逐一命中, §83)
+python3 scripts/test_criterion1.py     # 回归: 判据1池化(两臂去重/秒级冻结合并/关市后排除, §84)
 ```
 
 ## 环境说明
 
 本机所有 `*.polymarket.com` 直连均超时(DNS 污染), 全部 API 调用经
-`scripts/pmlib.py` 走 `smart-search` 代理抓取并本地缓存。
+`scripts/pmlib.py` 走 SOCKS5 代理(`127.0.0.1:10808`)抓取并本地缓存。
+Open-Meteo 与 NOAA 的接口可直连。
+
+**结算源很关键**: 每个温度市场按特定**机场/气象台**观测结算(NOAA METAR、
+香港天文台等), 不是城市网格。天气层因此:
+1. 用 `data/weather/stations.json` 的**站点坐标**做预报(不是城市中心);
+2. 用 `aviationweather.gov` 的 **METAR 实测**(就是结算源本身)锚定当日极值;
+3. 支持美国市场的**华氏度 2°F 档位**(换算成摄氏度统一处理);
+4. **天气市场是 neg-risk**：CTF 仓位由适配器的 **WrappedCollateral** 抵押, 所以
+   MERGE 必须调 `NegRiskAdapter.mergePositions(conditionId, amount)`
+   (`0xd91E80cF2E7be2e162c6513ceD06f1dD0dA35296`), 不能用 USDC 直调 CTF(会 revert)。
+   目标钱包实测 1125 次 MERGE + 255 次 neg-risk CONVERSION。
+5. sigma 含**真实预报误差**(`scripts/forecast_error.py` 用 Open-Meteo Previous-Runs
+   API 测得 day-ahead sd≈1.1°C), 并按市场 lead(今天/明天)在平方和上合成 ——
+   明天的市场(占宇宙 44%)不再被高估置信度。
+6. **协议已迁移到 CTF Exchange v2 + pUSD**(§51)。天气(neg-risk)市场现在结算在
+   `0xe2222d279d744050d28e00520010520000310f59`(旧 neg-risk 交易所 `0xC5d563A3…`
+   已死), 抵押物是 **pUSD**(`0xc011a7e1…`), 订单是新的 EIP-712 v2 格式
+   (domain version "2", 11 字段 Order)。
+   **`py-clob-client` 已被官方归档、对新协议完全失效**;实盘层改用官方新 SDK
+   **`polymarket-client`**(`Polymarket/py-sdk`, `pip install polymarket-client`),
+   它同时提供代理/存款钱包的 gasless 执行路径。`scripts/exchange_v2.py` 保留为
+   独立、经链上逐字节验证的 v2 订单格式参考,并用 `live.py --sign-check` 与 SDK 交叉校验。
+   注意:merge/redeem 付出的是 USDC,要再交易需经 Polymarket 把 USDC 换成 pUSD。
 
 ## 目录
 
@@ -52,13 +203,36 @@ python3 scripts/simulate.py           # P&L 模型 + 敏感性分析
 | `scripts/recorder.py` | 常驻盘口 + 实时成交流采集 |
 | `scripts/sweeper.py` | 逐市场权威成交采集(完整层) |
 | `scripts/fill_model.py` | 双渠道填充模型 → r |
-| `scripts/weather.py` | 天气层(49 城预报 → 档位概率) |
+| `scripts/weather.py` | 天气层(站点坐标 + METAR 实测 → 档位概率, 支持 °C/°F) |
+| `scripts/target_r.py` | 同口径 r 对照(我们的影子盘 vs 目标账户) |
+| `data/weather/stations.json` | 各市场结算站点坐标 + ICAO |
+| `data/contracts/` | 已验证合约快照(CTF Exchange v2 / pUSD ABI+源码; §51 证据) |
 | `scripts/quote_engine.py` | 报价引擎(edge 过滤 + 天气门控) |
 | `scripts/shadow.py` | 影子纸面做市 |
-| `scripts/status.py` | 全局状态面板 |
+| `scripts/status.py` | 全局状态面板(含每盘 `ledger:` 一致性一行, §71) |
 | `scripts/audit_fills.py` | 影子盘成交逐笔审计 |
-| `scripts/live.py` | 实盘执行层(dry-run 默认, 需显式确认) |
-| `scripts/calibrate_weather.py` | 天气模型对已结算市场校准 |
+| `scripts/live.py` | 实盘执行层(基于官方 `polymarket-client` SDK; 循环式; 真实持仓风控 + 成交即撤对侧腿 + MERGE/赎回; dry-run 默认) |
+| `scripts/exchange_v2.py` | **CTF Exchange v2** 订单格式独立参考 + 链上 `hashOrder`/`validateOrderSignature` 自检 |
+| `scripts/test_exchange_v2.py` | 离线回归: v2 domain/typehash/结构体锚定真实成交 tx |
+| `scripts/ctf.py` | CTF/NegRiskAdapter 常量 + wcol positionId 计算(共享) |
+| `scripts/verify_merge_path.py` | 链上验证市场的抵押物/正确 MERGE 调用 |
+| `scripts/calibrate_weather.py` | 天气模型对已结算市场校准(bias/sigma) |
+| `scripts/gate_scorecard.py` | 天气门控对已结算市场的裁决记分卡 |
+| `scripts/forecast_error.py` | 真实预报误差测量(Previous-Runs API)+ 诚实门控记分卡 |
+| `scripts/reconcile_settle.py` | 影子盘持仓 vs 真实结算对账 |
+| `scripts/adjudicate.py` | 最终裁决: 对称盘 vs 价值门控盘(realized+settled) |
+| `scripts/watchdog.py` | 守护 recorder/sweeper/shadow/shadow_vg/adjudicate 五个常驻进程; 每轮对齐 `.pids`、收敛重复实例、严格身份校验后才杀进程 |
+| `scripts/edge_ledger.py` | 裁决我们的模型 vs 市场价(用 pyes_ledger + books + 结算) |
+| `data/weather/pyes_ledger.jsonl` | 我们 live p_yes 的追加台账(供 edge 裁决) |
+| `scripts/test_paircap.py` | 回归: 配对成本封顶(§36) |
+| `scripts/test_adjudicate.py` | 回归: 最终裁决记账(已结算/未结算两态; §43/§46) |
+| `scripts/test_shadow_state.py` | 回归: 影子盘状态健壮性(universe 撕裂→重试/回退, 冷启动跳过周期 / `freeze_ends` / 原子写; §60.1/§71) |
+| `scripts/ledger_audit.py` | 台账一致性审计: events 重放 vs state(`--prune-dups` 修剪崩溃重复事件, 备份+重审+自动回滚; §71) |
+| `scripts/test_ledger_audit.py` | 回归: 台账审计三态 + 修剪验证 + 幂等(§71) |
+| `scripts/test_shadow_wal.py` | 回归: events 日志 WAL 截断/迁移五态(§71) |
+| `scripts/rebuild_universe.py` | 修盘: 12h hist 快照并集修复被部分页削过的 universe.json(默认干跑; §72) |
+| `scripts/test_universe_merge.py` | 回归: universe 并集保底(部分页/空 fetch/到期收缩) + parse_end UTC 锚定(§72) |
+| `scripts/test_live_logic.py` | 回归: 实盘撤对侧腿 + 库存聚合 |
 | `data/tape/` | 盘口/成交/universe 磁带 |
 | `data/weather/` | 城市表/预报/档位概率 |
 | `data/shadow/` | 影子盘状态与事件 |

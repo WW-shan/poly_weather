@@ -254,3 +254,3446 @@ equity(market mid) -$0.22      equity(weather model) +$90.52
 - 默认 dry-run(打印下单意图); 真实下单需要 `--live --confirm-live` + `PRIVATE_KEY` / `POLY_FUNDER`;
 - MERGE 通过 CTF `mergePositions`(已实现, 未在链上实测);
 - 尚缺: 非受限地区账户 + USDC 充值 + 小额真机验证 + 用真实持仓替换纸面库存作为风控输入。
+
+---
+
+# 第四轮 (2026-10-14 09:45) —— 「r < 1/3」警报解除：那是右删失偏差
+
+## 22. 决定性对照：同口径下我们与目标账户轨迹一致
+
+之前 `fill_model.py` 测出的 r≈0.25（对照盈亏平衡 1/3）看起来是致命信号。**这是测量偏差，不是策略问题。**
+
+原因：r = P(双腿成交 | 至少一腿成交)。**配对需要数小时**。我们只观测了 1~2 小时，
+那些「刚刚才成交第一腿」的档位被算成「单腿」，把 r 系统性拉低。目标账户的 0.46/0.52
+之所以高，只是因为它的观测窗口是 13.7~19 小时。
+
+**把同一个估计量同时套到两个账户的 realized 成交上**（`scripts/target_r.py`）：
+
+目标账户（已验证 +$38.2K，4061 笔，13.7h）的 realized r 随观测窗口：
+
+| 窗口 | 0.2h | 0.5h | 1h | 2h | 4h | 8h | 20h |
+|---|---|---|---|---|---|---|---|
+| 目标 r | 0.000 | 0.039 | 0.140 | 0.200 | 0.295 | 0.428 | **0.519** |
+
+去掉右删失（只看「首腿成交已满 W 秒」的档位）：目标 r ≈ **0.47~0.51** —— 这才是真实配对率。
+
+我们的影子盘（realized，同估计量）：
+
+| 窗口 | 0.2h | 0.5h | 1h |
+|---|---|---|---|
+| 目标 r | 0.000 | 0.039 | 0.140 |
+| **我们 r** | **0.062** | **0.132** | **0.213** |
+
+**在相同观测窗口下，我们的 realized r 始终 ≥ 目标账户**。所以：
+- 「r < 1/3 ⇒ 策略亏钱」的结论**撤销**；
+- 真实 r ≈ 0.5（目标口径），远高于盈亏平衡 0.333；
+- 我们的短窗口数字会随采集时长自然抬升，不需要改策略。
+
+`scripts/status.py` 已内置这条同口径对照，`scripts/target_r.py` 可单独重跑。
+`fill_model.py` 也新增了去删失的 `r_mat` 口径（60m 窗口样本仍小，待数据积累）。
+
+## 23. 当前账本 (09:45, 运行 ~40 分钟)
+
+```
+fills 140   merged 165 sets   realized +$3.94
+open inventory 991 sh ($433 cost)
+equity(market mid) -$11.69     equity(weather model) +$106.22
+```
+
+下一步仍是**结算裁决**：等今晚温度市场出结果，看 eq_wx 是否兑现（见 §20）。
+
+---
+
+# 第五轮 (2026-10-14 10:05) —— 天气层三处结构性修正
+
+## 24. 结算源不是城市，是「机场气象站」
+
+逐市场读 `description` 后发现：**几乎每个温度市场都按特定机场/气象台的观测结算**，
+不是城市中心网格。例：
+
+| 市场 | 结算源 | 站点 |
+|---|---|---|
+| Seoul | NOAA | **Incheon Intl Airport** (rksi) |
+| Wellington | NOAA | **Wellington Intl Airport** (nzwn) |
+| Tokyo | NOAA | **Tokyo Haneda Airport** (rjtt) |
+| Hong Kong | HKO | 香港天文台 |
+| US 城市 | NOAA | 各机场 (LaGuardia / O'Hare / ...) |
+
+而我们的天气层用的是**城市中心**坐标。首尔市区网格当日最低 9.2°C，仁川机场实测 14°C
+—— 差 4.8°C，直接把档位判断打反。
+
+**修正**：新增 `data/weather/stations.json`(49 城 → 站点坐标 + ICAO)，
+`city_table()` 用站点坐标覆盖城市中心。用站点坐标重跑校准(`--days 21`, 558 样本)：
+
+| 城市 | 城市中心偏差 | 站点偏差 |
+|---|---|---|
+| 全局 sd | **1.65** | **1.26** |
+| 上海 | +0.95 | **+0.07** |
+| 深圳 | +1.39 | **+0.17** |
+| 首尔 | +0.98 | **+0.13** |
+| 慕尼黑 | −1.14 | **+0.20** |
+| 米兰 | −1.23 | **−0.03** |
+| 赫尔辛基 | −1.60 | **−0.60** |
+
+系统性偏差大面积塌缩 → **站点坐标确认正确**。
+
+## 25. 美国市场是华氏度、2°F 宽档位
+
+US 市场档位形如 `44-45°F`、`62°F or higher`，此前 `BUCKET_RE` 只认 `°C`，
+导致 **219 个(18%) 美国档位完全没有 p_yes，被影子盘整段跳过**。
+现已支持：`bucket_bounds()` 把 °F 档位换算成 °C 边界，全模型统一用摄氏度。
+修正后标注档位数 835 → **1043**，影子盘报价 222 → 294。
+
+## 26. 直接用 NOAA METAR 实测(就是结算源本身)
+
+`https://aviationweather.gov/api/data/metar?ids=<ICAO>&hours=26&format=json`
+返回**结算站点自己的逐时实测**(NOAA)。Wellington 站点实测 = **17°C**，
+而 Open-Meteo 网格给 16.4°C —— 市场(17°C 档 90.5%)是对的，我们错了。
+
+三处改进：
+1. `run_max/run_min` 改用 METAR 站点实测(缺失时回退 Open-Meteo 逐时)；
+2. **锚定**：终值只能单向移动 —— 最高温市场 `mu = max(forecast, run_max)`，最低温反之；
+3. **sigma 随白昼收缩**：`sigma_eff = sigma · sqrt(当日剩余比例)`，临近收盘不确定性自然变小。
+
+效果：Wellington 17°C 档 0.30 → 0.42；Tokyo 26°C 档 0.15 → 0.24；当日档位
+|模型−市场| 中位数降到 **0.036**。
+
+## 27. 干净重启
+
+旧影子盘库存是用**错模型**(城市中心 + 无 METAR)建的，已归档到
+`data/shadow/state_prestationfix_*.json` 并清零重开。新影子盘(10:03 起)使用修正后的
+天气层，报价 294 档(含美国 °F 市场)。r 的历史仍保留在 `events.jsonl`(append-only)。
+
+## 28. 待办更新
+
+- 结算裁决仍是关键节点，但现在检验的是**修正后**的模型。
+- 残余分歧(如 Austin 峰值档位差 ~2°C)说明网格↔站点仍有日级误差；后续可考虑
+  把 METAR 实测直接并入 sigma 估计，或对高分歧城市单独放宽。
+
+## 29. tick 尺寸修正(第二处)
+
+盘口磁带的行**不含 `tick` 字段**，而 `quote_engine` 对缺失 tick 一律回退 0.001 ——
+但 **441/1224 个市场的真实 tick 是 0.01**。后果：
+
+1. 影子盘对这些市场按 0.001 网格报价(比真实更精细)，成交假设偏乐观；
+2. `fill_model` 的 improve 也用错 tick；
+3. **实盘会直接被拒**：`py_clob_client.create_order` 里有 `price_valid(price, tick_size)`
+   校验，非网格价报错。
+
+修正：`load_universe()` 现在返回 tick 表，`make_quotes()` 用它；`recorder.snap_books`
+开始把 tick 写进每行；`fill_model` 也按 universe tick 计算。修正后 counterfactual
+**r = 0.384**(improve1)，远高于盈亏平衡 0.333。
+
+## 30. 实盘执行层核对
+
+读 `py-clob-client 0.34.6` 源码确认：
+- `post_order(order, orderType, post_only=False)` —— **必须传 `post_only=True`** 才能
+  保证 maker 成交(否则可能吃单，付 5% taker 费)；
+- `create_order` 自动解析 tick 并校验价格网格(见 §29)；
+- `get_orders` 需要翻页(默认只取第一页)；
+- 真实持仓要用 data-api `/positions?user=`(SDK 无 `get_positions`)。
+这些已记入 `scripts/live.py` 的待改清单。
+
+## 31. 杜绝「亏损配对」(第二处真实亏损源)
+
+审计 `events.jsonl` 的 35 次 MERGE：**12 次是亏的**，最差一笔
+`yes_avg 0.661 + no_avg 0.609 = 1.27` → 每组亏 0.27。
+
+根因：报价引擎的**正常路径**只约束「当前盘口下 qy+qn < 1」，**没有约束「已持腿的
+平均成本 + 新腿报价」**。当某一档的盘口在两次成交之间大幅移动(例如 Yes 从 0.65 跌到
+0.39)，我们会先买到 Yes@0.66，再"补"一个 No@0.61，合计 1.27 —— 必亏配对。
+
+修正(`quote_engine.py`)：
+```
+if iy > 0 and (iy_avg + qn) > 1 - min_edge: allow_no  = False
+if inn> 0 and (inn_avg + qy) > 1 - min_edge: allow_yes = False
+```
+即：**已持腿的均价给对侧报价设上限**，绝不在 >$1 的成本上完成配对。
+单测验证：持有 Yes@0.66 时 No 报价被拦(0.66+0.331=0.991>0.99)；
+持有 Yes@0.20 时 No 仍可报。
+
+## 32. 当前干净基线 (10:21 起)
+
+前两版影子盘状态已归档(`state_prestationfix_*` / `state_v1_preclean_*`)，现以
+**全部修正**(站点坐标 + METAR + °F + tick + 无亏损配对)重开，272 档报价。
+`events.jsonl` 保留全部历史(用于 r 分析)。
+
+## 33. 本轮修正清单汇总
+
+| # | 问题 | 影响 | 修正 |
+|---|---|---|---|
+| 24 | 用城市中心而非**机场站点**坐标 | 系统性温度偏差(sd 1.65) | `stations.json` 站点坐标 → sd 1.26 |
+| 25 | 美国市场是 **°F/2°F 档**，解析不到 | 219 档(18%)完全没报价 | `bucket_bounds` 支持 °F |
+| 26 | 没有站点**实测**，仅网格 | 当日极值判断错(Wellington 差 0.7°C) | 接 NOAA METAR 实测 + 锚定 + sigma 收缩 |
+| 29 | 盘口无 tick 字段 → 全按 0.001 | 影子偏乐观 / 实盘被拒 | universe tick 贯通; r 0.35→0.384 |
+| 31 | 正常路径不约束**已持腿成本** | 12/35 次 MERGE 亏损 | 对侧报价受已持腿均价封顶 |
+| — | 实盘未用 `post_only` | 可能吃单付 5% 费 | `post_order(..., post_only=True)` |
+
+## 34. 采集器静默崩溃 + 看门狗
+
+**sweeper 于 10:16 崩溃**：`universe_hist.jsonl` 的刷新块用了
+`with open(...) as fh:` —— **复用了 gt.jsonl 的句柄名**，with 退出时把权威磁带文件
+关掉了，下一次 `fh.write` 直接抛 `ValueError: I/O operation on closed file`。
+权威成交层因此静默停了 11 分钟(只有 recorder 的实时头feed 还在补)。
+
+修正：刷新块改用独立句柄名 `ufh`；`run_cycle()` 抽成函数；主循环加 try/except，
+**任何单轮异常都不再杀死守护进程**(若句柄被关则自动重开)。
+
+另新增 `scripts/watchdog.py`：每 60s 检查 recorder/sweeper/shadow 是否存活，
+缺失即重启(同 `start_new_session`)。三进程 + 看门狗现在常驻。
+
+## 35. 运行态
+
+```
+recorder 32545   shadow 35263   sweeper 36264   watchdog 36265
+```
+
+## 36. 幽灵亏损配对(第三处真实亏损源 + 影子盘保真度修正)
+
+修掉 §31 后，基线(10:21 起)的 8 次 MERGE 里**仍有 3 次亏损**，合计 −$0.57，
+把同一窗口 +$0.03 的利润全部吃光：
+
+| cond | yes_avg | no_avg | 合计 | gain |
+|---|---|---|---|---|
+| 0x9fffc7… | 0.400 | 0.6642 | 1.0642 | −0.321 |
+| 0xe027ba… | 0.940 | 0.0765 | 1.0165 | −0.149 |
+| 0xd7512b… | 0.150 | 0.8700 | 1.0200 | −0.100 |
+
+**根因：跨 cycle 的陈旧报价。** 两腿是在**不同 cycle**(盘口已移动)挂出的；
+而 sweeper 逐市场轮询使成交流水**迟到**(本例约 15 分钟)，成交被回溯匹配到
+「当时」的 interval。挂单那一刻库存是 0，所以 §31 的「已持腿封顶」**根本
+没被触发**——直到很久以后成交才被认领。
+
+机制复现(cond 0x9fffc7…)：cycle 1 盘口 yes_bid≈0.399 → 挂 Yes@0.40；
+cycle 3 盘口 no_bid≈0.659 → 挂 No@0.67。两个 interval 各自合法(单 cycle 内
+qy+qn≤0.99)，但它们的成交在不同时刻到达，合起来 1.07 → 必亏。
+
+**修正(`shadow.process_prints`)**：回放时维护**运行中库存**，按 print 时间
+顺序施加与报价引擎**同款**的封顶——已持对侧腿均价 + 本腿成交价 > `1 − min_edge`
+即拒绝该成交。等价于「实盘一旦某腿成交，立刻撤/改对侧报价」，从而不再产生
+幽灵亏损配对。回归测试 `scripts/test_paircap.py`(3 例：陈旧腿被拦、盈利配对放行、
+反序同样被拦)。
+
+**实盘含义(必须做)**：`live.py` 的挂单循环要在**每次成交回报后立即撤/改对侧腿
+报价**；否则实盘会真实产生这类亏损配对。影子盘已以修复代码重开(10:42 起)，
+旧状态归档为 `state_phantomloss_*`。
+
+## 37. 运行态(第二版)
+
+```
+recorder 32545   shadow 39305(修复后干净重开)   sweeper 36264   watchdog 36265
+```
+
+## 38. 天气门控裁决记分卡(用结算数据)
+
+新增 `scripts/gate_scorecard.py`：用最近 14 天**已结算**的温度事件(6138 档 / 558 市场)
+重算模型 p_yes(站点网格极值 + 校准 bias/sigma)，与真实胜者比对：
+
+- **Brier 0.0619** vs 均匀先验 0.0826。
+- **可靠性表逐箱吻合**(模型校准良好)：
+
+  | p 区间 | n | 预测均值 | 实际胜率 |
+  |---|---|---|---|
+  | 0.02-0.05 | 445 | 0.033 | 0.022 |
+  | 0.05-0.10 | 471 | 0.072 | 0.062 |
+  | 0.10-0.20 | 671 | 0.147 | 0.148 |
+  | 0.20-0.35 | 743 | 0.271 | 0.252 |
+  | 0.35-0.50 | 460 | 0.415 | 0.480 |
+
+- **门控尾部错误**(被判「死」p<min_p_side 却实际赢)：`min_p_side=0.02` 时
+  **3/3332 (0.09%)**；0.05→13；0.10→42；0.15→90。→ 当前 `min_p_side=0.02`
+  **有证据支持，不应调高**。
+- 局限：用**事后网格极值**当 mu，**低估**了实盘预报误差(Open-Meteo 的
+  historical-forecast API 返回的是再分析、非当时发布的预报，无法还原真实预报误差)。
+  真实尾部错误会高于此表，故 0.02 仍需保留安全边际。
+
+## 39. 结算路径两处加固
+
+- **新增 `scripts/reconcile_settle.py`**：把影子盘持仓与**真实结算**对账，直接检验
+  `eq_wx` 是否兑现。当前 51 个持仓 **0 个已结算**(都是 10/14 当日市场，待今晚)。
+- **end-date 固化(潜在 bug)**：`settle()` 原先依赖**当前** universe 的 endDate，但市场
+  结算后会从 universe 掉出(每 30min 刷新)，届时该持仓 **永远无法结算**(静默)。
+  修正：建仓时把 endDate 存进持仓记录(`pos['end']`)，`settle()` 优先用它。
+- 影子盘以两处修正重开(10:49 起)。
+
+## 40. 运行态(第三版)
+
+```
+recorder 32545   shadow 41073   sweeper 36264   watchdog 36265
+```
+
+## 41. 实盘执行层升级(落实 §36 的实盘半边)
+
+`scripts/live.py` 从**一次性**脚本改成**循环式执行器**：
+
+- **真实持仓做风控输入**：`fetch_positions`(data-api `/positions`，分页已核验
+  5000 条无重复) → `inventory_from_positions` → quote_engine。**不再依赖影子盘
+  虚拟库存**。
+- **成交即撤对侧腿(§36 的实盘半边)**：`detect_new_fills`(CLOB `/trades?after=ts`)
+  → `cancel_opposite`(`cancel_market_orders(market=cond, asset_id=对侧腿)`)。这样
+  某腿成交后，对侧的陈旧挂单**立即撤掉**，绝不可能完成 >$1 的配对。
+- `--loop --interval` 常驻，单轮异常不杀进程；dry-run 默认，`--live --confirm-live`
+  + `PRIVATE_KEY`/`POLY_FUNDER` 才真实下单(全部 `post_only=True`)。
+- 回归测试 `scripts/test_live_logic.py`(撤单方向、库存聚合)。
+- **仍需用户**：非受限地区账户 + USDC 充值 + 小额真机验证(先极小 size 测一个 bucket
+  的挂单+merge)。
+
+## 42. 结算路径端到端验证(不等今晚)
+
+用**已结算**市场(上海 10/13)构造合成持仓，直接调用 `shadow.settle()`：
+
+- 赢腿桶(`29°C`) 持 Yes 10 股 → payout **$10.0**, pnl +1.0
+- 输腿桶(`20°C or below`) 持 Yes 10 股 → payout **$0.0**, pnl −2.0
+- `cash` 正确 +$10.00。
+
+→ 结算路径(读 CLOB `tokens[].winner` → 记账 → 清零持仓)**端到端正确**。
+测试 `scripts/test_settle.py`。**#1 节点的机制风险已提前排除**，剩下的只是
+「模型预测的 eq_wx 是否兑现」，需等今晚市场结算。
+
+## 43. 逆向选择观察 + 价值门控 A/B(关键战略节点)
+
+**观察**：开放库存(6 个持仓)中 5 个被天气模型标记为**低于成本**；`eq_wx` −$14.31
+vs `eq_mkt` −$3.01。典型案例 HK 29°C(cond `0x00aa8a2b`)：模型 p=0.42(Yes 公允 0.42)，
+成交时市场 Yes≈0.18，我们却以 **0.80 买入 No**(模型公允 0.58)——买在了模型认为
+**贵**的一侧；随后市场 Yes 升到 0.36(朝我们模型靠拢)，我们浮亏。
+
+**但**：全部 345 笔成交平均 edge = **+0.045**(57% 低于公允值)。配对成功的是好腿，
+**未配对(被留下)的才是逆选择腿**——所以「开放库存偏负」在机制上属**预期内**。
+
+**核心问题**：我们的模型是否**比市场更准**？
+- 若更准 → 应只买便宜腿(价值门控)，会显著提升 per-fill EV；
+- 若只是噪声 → 价值门控会砍掉约一半成交量(有害)。
+
+**决定**：**不改主策略**(证据不足)，改为**用数据裁决**：
+- 新增**预测台账** `data/weather/pyes_ledger.jsonl`(每次刷新记录 ts/cond/我们的 p)，
+  待市场结算后即可**公平**对比「我们的 p vs 市场价 vs 结果」。
+- 新增**价值门控** `quote_engine.value_gate`(**默认关**)：只买价格 ≤ 模型公允值的腿。
+  单测：HK 案例拦住 No@0.81、保留 Yes@0.18；有效市场(Yes 0.41/0.43, p=0.42)两腿都放行。
+- 新增 `shadow.py --state-dir/--value-gate`，跑 **A/B 对照盘**(`data/shadow_vg`)，
+  与主盘同 tape 并行，数小时后对比 `eq_wx`/realized 即可裁决。
+
+## 44. 配对成本封顶生效确认(§36 效果实测)
+
+主盘(10:49 起、含 §36 修复)到 11:09 的运行：
+
+- 106 fills → **11 merges / 145.2 sets**
+- **0 次亏损配对**(修复前基线 3/8 次亏损)
+- realized **+$4.12**；per-set gain 均值 **2.34%** / 中位 **2.00%**(= 报价价差)
+- 11 次 merge 全部 gain ≥ 1.0%(min +1.00% = min_edge, max +5.94%)
+
+→ §36 的「已持腿均价给对侧报价封顶」**完全消除了亏损配对**，且未伤害正常配对。
+
+## 45. 运行态(第四版: 含 A/B 对照盘)
+
+```
+recorder 32545   sweeper 36264   watchdog 45148
+shadow(主, 对称做市)      41073
+shadow_vg(价值门控 A/B)   44553   -> data/shadow_vg/
+```
+
+## 46. A/B 评估的重要 caveat(必须用 realized, 不能用 eq_wx)
+
+`eq_wx` 是按**我们的天气模型**标记库存的；而价值门控恰恰是「只买 ≤ 模型公允值的腿」。
+所以门控盘的 `eq_wx` 在构造上必然好看——**用它比较是循环论证**。
+A/B 的**真正裁决**必须用 **realized(merge) + settled(结算)**：
+- 主盘(对称): 靠 merge 赚价差, 但持有更多逆选择库存;
+- 门控盘: merge 少(更常只挂一腿), 但每腿买入价 ≤ 模型公允值 → 靠**结算**兑现。
+两者都要等**今晚市场结算**才能分出高下。
+另一条独立证据线是 `edge_ledger.py`(我们的 live p vs 市场价 vs 结果)——同样需数天积累。
+
+## 47. 真实预报误差测量 + 门控 sigma 修正(关闭 §38 的核心局限)
+
+§38 的记分卡用**事后网格极值**当 mu，**低估**了实盘误差。本轮用 Open-Meteo
+**Previous-Runs API**(`temperature_2m_previous_day1/2/3` = N 天前那次运行发布的
+预报)直接测出**真实预报误差**，并据此修正模型。
+
+新增 `scripts/forecast_error.py`：49 城 × 14 天 × lead 1/2/3，比较
+「N 天前的预报日极值」与「模型最终落定的日极值」：
+
+| lead | 日最高 sd | 日最低 sd | p95\|e\| |
+|---|---|---|---|
+| 1 天 | **1.09°C** | 0.93°C | 2.30 |
+| 2 天 | 1.45°C | 1.79°C | 3.10 |
+| 3 天 | 1.60°C | 1.93°C | 3.30 |
+
+**关键缺陷**：`bias.json` 的 sigma(中位 0.91、默认 1.26)只含**站点 vs 网格**偏差，
+**不含预报误差**；而宇宙里 **44%(472/1080)的桶是明天的市场(lead=1)**。于是
+明天的市场被系统性**高估置信度**——例：桶在预报值 3°C 之外时，旧 p=0.006
+(判死→只挂 No)，加上预报误差后 p=0.037(contested→双腿)。
+
+**修正 `weather.py`**：新增 `FC_SIGMA` 表 + `fc_lead_sigma(lead,is_high)`，
+`p_yes` 新增 `fc_sigma` 参数，总 sigma = `sqrt(站点sigma² + 预报误差sigma²)`，
+再按 `frac_left` 收缩；`annotate()` 按市场 lead 传入并记录 `fc_sigma/lead`。
+
+**效果(当前宇宙)**：dead 桶 **593→460**、contested **487→620**(133 个桶从
+「只挂 No」回到「双腿」)。即旧模型在明天的市场上**过度自信**，在真实有
+2~5% 胜率的桶上单边累积 No。
+
+**重算门控记分卡(诚实的 day-ahead 预报 + lead-aware sigma)**：
+
+| min_p | dead_n | dead_won | 尾部错误率 |
+|---|---|---|---|
+| 0.02 | 2517 | **13** | **0.52%** |
+| 0.05 | 3168 | 36 | 1.14% |
+| 0.10 | 3838 | 84 | 2.19% |
+| 0.15 | 4416 | 148 | 3.35% |
+
+Brier **0.0719**(vs §38 的 0.0619、均匀先验 0.0826)——仍显著优于先验，但
+**安全边际比 §38 以为的薄 ~5 倍**(0.09%→0.52%)。
+
+**结论**：
+- `min_p_side=0.02` **仍然正确**：阈值越高，被判「死」的桶越多、其中真赢的也越多
+  (错误率单调上升 0.52%→3.35%)，即**调高 min_p_side 反而增加单边 No 风险**。
+- 经济性仍然为正：No-only 买入价 qn≈0.951(市场 Yes≈0.05) < 公允 1−p，EV≈
+  p_model − p_true + spread/2 > 0；尾部错误只增加**方差**，不翻转符号。
+- 这是**模型修正**(补上被漏掉的误差项)，主盘与门控盘用同一模型，A/B 仍可比。
+
+## 48. 开放问题：日内 sigma 收缩过慢(待结算验证)
+
+修 §47 后重看开放库存：按**市场中间价**标记 **−1.3%**(成本 $509)，按**我们的模型**
+标记 **+20.1%**。差距集中在约 10 个仓位上，典型是「市场已近结算、我们仍分歧」：
+
+| 例子 | 市场 mid | 我们 p | 持仓 | 成本 |
+|---|---|---|---|---|
+| Wellington 17°C | Yes 0.978 | **0.426** | No 37.4 股 | $1.47 |
+| (另一档) | Yes 0.019 | 0.241 | Yes 80 股 | $3.20 |
+
+Wellington 案例：METAR 已观测到 **17.0°C**、桶 [16.5,17.5)、当地 16:28。
+`mu=max(16.5+bias,17.0)=17.0`，但 `sigma_eff = sqrt(1.142²+1.09²)·sqrt(0.31)=0.88`
+→ p=0.43。市场给 0.978——**日峰值已过、最高温基本锁定**，而我们的 `sqrt(frac_left)`
+收缩把不确定性留得太大。
+
+**含义**：`sqrt(frac_left)` 把不确定性当作在整天里均匀衰减，忽略了**日变化循环**
+(最高温通常在午后 14–16 时定型)。更合理的模型是用**小时预报序列**定位当日峰值
+小时、峰值过后大幅收缩 sigma；或直接用 `剩余小时预报的 max` 作为 `R` 的均值，
+`final = max(run_max, R)`。
+
+**为何暂不改**：(a) 无法在今晚结算前验证；(b) 方向性风险——把 sigma 压得
+更小会让 p_yes 更极端，**加剧**门控的单边行为(与 §47 想缓解的相反)；(c) 涉及
+金额很小(该仓仅 $1.47)。**留待结算后**用 `edge_ledger.py` + 已结算数据判定
+「模型 vs 市场」谁更准，再决定是否引入日内修正。
+
+**自动裁决已就位**：`scripts/adjudicate.py --watch --interval 3600`
+(后台 `logs_adjudicate.txt`)——今晚 21:00 CST(12:00Z+1h)结算后自动记录
+主盘 vs 门控盘的 realized+settled 裁决。
+
+## 49. 实盘致命缺陷修正：天气市场是 **neg-risk**，MERGE 必须走 NegRiskAdapter
+
+**发现(链上验证)**：天气市场全部是 **neg-risk**(`GET /neg-risk?token_id=` 返回
+`{"neg_risk": true}`)。目标钱包的真实活动也证实了这点：
+
+| 活动类型 | 次数 |
+|---|---|
+| TRADE | 4075 |
+| **MERGE** | **1125** |
+| **CONVERSION** | **255**(neg-risk 专有) |
+| REDEEM | 43 |
+
+**缺陷**：`live.py` 的 `merge_complete_sets` 原来直接调
+`CTF.mergePositions(USDC, 0x0, conditionId, [1,2], amount)`。但 neg-risk 市场的
+CTF 仓位是**用适配器的 WrappedCollateral 抵押**的，不是 USDC：
+
+- `NegRiskAdapter.mergePositions(bytes32,uint256)` 源码：
+  `ctf.mergePositions(address(wcol), bytes32(0), _conditionId, partition, _amount)`
+  —— 抵押物是 **wcol**。
+- 链上读取(0xd91E80cF…)：`col()` = **USDC**、`wcol()` = **0x3a3bd7bb…**。
+- CTF 的 positionId = `keccak(collateralToken, collectionId)`，**依赖抵押物地址**。
+  用 USDC 算出的 positionId 我们**根本不曾持有** → 调用必然 revert。
+
+→ **MERGE 永远失败，资金卡死在未配对的两腿上**(策略靠 merge 回收资金周转)。
+
+**修正 `scripts/live.py`**：
+- 新增 `merge_kind(client, cond, tok)`：`neg-risk` → 走适配器；否则走 CTF；
+  拿不到信息时**默认 neg-risk**(对本策略宇宙是安全方向)。
+- `merge_complete_sets` 改为 `NegRiskAdapter.mergePositions(conditionId, amt)`，
+  并先做一次 `CTF.setApprovalForAll(NEG_RISK_ADAPTER, true)`。
+- 合约常量固化：CTF `0x4D97DCd9…`、USDC `0x2791Bca1…`、
+  NegRiskAdapter `0xd91E80cF2E7be2e162c6513ceD06f1dD0dA35296`。
+- 回归测试 `scripts/test_live_logic.py` 增加 `merge_kind` 用例(含 API 失败时
+  的安全默认)。
+- 注：调用方必须是**持有仓位**的地址。用 Polymarket 代理钱包时仓位在代理里，
+  必须经代理(signature_type=1 relayer)执行，不能直接用裸 EOA。
+
+**顺带发现**：neg-risk 还有 `convertPositions(marketId,indexSet,amount)`——
+把 k 个桶的 No 换成其余桶的 Yes + (k−1) USDC(恒等式
+`Σ No(i) = Σ_{j≠i} Yes(j) + 1`，本身无套利，是**调仓工具**)。目标用了 255 次，
+我们暂不建模。
+
+## 50. §49 的链上决定性证明 + 赎回路径补全
+
+**证明(可复现)**：新增 `scripts/verify_merge_path.py`。CTF 的 ERC-1155 positionId 是
+`keccak256(collateralToken ++ collectionId)`, **抵押物地址被烧进 id**, 所以只要比对
+「真实烧掉的 id」和「用不同抵押物算出的 id」就能定案：
+
+1. 目标钱包某次 MERGE 交易(`0x92d16ac2…`, São Paulo 24°C)里 CTF 烧掉的 id:
+   `0x1218b55e…`(Yes) / `0x30300b76…`(No)。
+2. 用三种抵押物重算该 condition 的 positionId:
+
+| 抵押物 | Yes id 前缀 | 匹配? |
+|---|---|---|
+| **wcol** `0x3a3bd7bb…` | `0x1218b55e…` | ✅ |
+| pUSD `0xc011a7e1…` | `0xc3fa2bf8…` | ❌ |
+| USDC `0x2791bca1…` | `0xc46d8c37…` | ❌ |
+
+3. 直接读**目标钱包当前持仓**:Zhengzhou 某档 Yes **358.33 股**在 wcol id 上,
+   pUSD/USDC id 上均为 **0**。
+
+→ 定案：neg-risk 天气市场的仓位是 **wcol 抵押**。`CTF.mergePositions(USDC, …)`
+必然 revert;正确调用是 `NegRiskAdapter.mergePositions(conditionId, amount)`。
+
+**新增 `scripts/ctf.py`**(共享):`collection_id` / `position_id` / `position_ids` /
+`balance_of` + 合约常量(CTF / USDC / NegRiskAdapter / wcol)。`live.py` 与
+`verify_merge_path.py` 共用。
+
+**`live.py` 补全赎回**：`redeem_resolved()` —— 用 data-api 的 `redeemable` 标记 +
+`currentValue > $0.05` 过滤(输腿赎回 $0, 不值得烧 gas), 读**链上 wcol 余额**(不用
+API 的取整 size), 调 `NegRiskAdapter.redeemPositions(conditionId, [yesAmt,noAmt])`
+→ 赎回 + unwrap → USDC。CLI 加 `--redeem`。`--check` 现在会打印 neg-risk/抵押物/适配器。
+
+**执行路径(仍未解决, 需用户侧设定)**：`msg.sender` 必须是**持有仓位**的地址。
+Polymarket 代理钱包是 **EIP-1167 最小代理**(实测目标 0x496f76… → 实现
+0x44e999d5…, 45 字节 runtime), 仓位在代理里, 裸 EOA 交易会失败 —— 必须
+经代理 / Polymarket relayer 执行, 或直接用 **signature_type=0**(EOA 自持)交易,
+使 holder == signer。已在 `live.py` 与文档中写明。
+
+## 51. 抵押物迁移:天气市场已迁到 **CTF Exchange v2 + pUSD**(实盘签名必须重写)
+
+**背景**:§49-50 定案「neg-risk 仓位由 wcol 抵押、MERGE 走 NegRiskAdapter」。
+本轮继续追查「目标钱包持有 8798 pUSD、0 USDC」这条线索,结论是**协议整体迁移**:
+旧 neg-risk 交易所已停用,天气市场现在跑在一个新交易所上,抵押物从 USDC 换成了
+**pUSD(Polymarket USD)**。这直接决定了实盘能不能下单。
+
+### 51.1 链上事实(2026-10-14 实测)
+
+| 交易所 | 地址 | 近 9000 区块(~5h)日志 | collateral |
+|---|---|---|---|
+| **新**(live) | `0xe2222d279d744050d28e00520010520000310f59` | **163,286** | **pUSD** |
+| 旧 neg-risk | `0xC5d563A36AE78145C45a50134d48A1215220f80a` | **0(已死)** | USDC |
+| 旧 binary | `0x4bFb41d5B3570DeFd03C39a9A4D8dE6Bd8B8982E` | 960(残余) | USDC |
+
+- 目标钱包最近 24 笔 TRADE 的 `tx.to` **全部**是 `0xe2222d27`。
+- 新交易所 `getCollateral()` = `0xc011a7e12a19f7b1f670d46f03b03f3342e82dfb` = **pUSD**;
+  `getCtfCollateral()` = wcol `0x3a3bd7bb…`;`getCtf()` = CTF;
+  `getFeeReceiver()` = `0x115f48dc…`(实盘成交里的收费地址);
+  `getProxyImplementation()` = `0x44e999d5c2f66ef0861317f9a4805ac2e90aeb4f`
+  ——**与目标代理钱包 `0x496f76bd…` 的实现地址一致**,确认目标就在这个交易所交易。
+- CLOB 的 token_id 仍是 **wcol 派生**(`scripts/ctf.py` 复算 = API token_id,§50 结论不变)。
+- pUSD = `CollateralToken`(Sourcify 已验证,impl `0xCe84E053…`):`wrap/unwrap` 需要
+  `WRAPPER_ROLE`,即**用户不能自己包装**,只能经 Polymarket 的 ramp 把 USDC 存成 pUSD。
+- `NegRiskAdapter.col()` 仍是 **USDC** → `adapter.mergePositions` 赎回/合并**付 USDC**。
+  所以资金回路是:`USDC --ramp--> pUSD --下单--> 仓位 --merge/redeem--> USDC`。
+
+### 51.2 新交易所的订单格式(**EIP-712 v2,已逐字节验证**)
+
+用 Sourcify 的已验证源码(`src/exchange/libraries/Structs.sol`、`mixins/Hashing.sol`):
+
+```
+domain:  name="Polymarket CTF Exchange", version="2", chainId=137,
+         verifyingContract=0xe2222d27…        (EIP-712 domainSeparator 0x9b858f53…)
+struct Order {
+    uint256 salt; address maker; address signer; uint256 tokenId;
+    uint256 makerAmount; uint256 takerAmount; uint8 side;
+    uint8 signatureType; uint256 timestamp; bytes32 metadata;
+    bytes32 builder; bytes signature;
+}
+ORDER_TYPEHASH = 0xbb86318a2138f5fa8ae32fbe8e659f8fcf13cc6ae4014a707893055433818589
+```
+
+相对旧版:**去掉了 `taker` 字段**、`expiration`→`timestamp`(毫秒)、
+`nonce`/`feeRateBps` → `metadata`/`builder`(bytes32),字段顺序也变了。
+`signatureType`:0=EOA、1=POLY_PROXY、2=POLY_GNOSIS_SAFE、3=POLY_1271。
+
+**验证方式(可复现)**:
+1. 取真实成交 tx `0x3d87beac…`(广州 35°C 天气盘,`matchOrders` 选择器 `0x3c2b4399`);
+2. 本地按上式算 taker/maker 订单的 EIP-712 digest,
+   **与链上 `exchange.hashOrder(order)` 逐字节相同**;
+3. 用 `eth_account._recover_hash` 恢复 maker 订单签名 → `0x11d7f472d31556106089a140a1929f3ab0d526db`
+   = 订单 `signer` 字段(= 目标代理 `0x496f76bd…` 的控制 EOA);
+4. `exchange.validateOrderSignature(orderHash, order)` 返回成功。
+   以上固化在 `scripts/test_exchange_v2.py`(纯离线回归测试)。
+
+### 51.3 影响:`py-clob-client` 直接**不可用**
+
+- PyPI 最新 `py-clob-client` 0.34.6 / `py_order_utils` 0.3.2 仍把 neg-risk 交易所硬编码为
+  **旧地址 `0xC5d563A3…`**、domain 版本写死 **"1"**、订单结构体是**旧的 13 字段**。
+  → 它签出来的订单:验证合约错 + typehash 错,**必被拒绝**;而且旧交易所已死,链上也落不了。
+- 修正:新增 **`scripts/exchange_v2.py`** —— 用 v2 domain/typehash/结构体构造并签名订单,
+  附带 `hashOrder`/`validateOrderSignature` 链上自检。`live.py` 改为:
+  - 下单用 `exchange_v2.build_order(...)` + `exchange_v2.ApiOrder`(复用 py-clob-client 的
+    L2 鉴权/HTTP 层,只替换订单体);
+  - `--check` 打印 v2 交易所/pUSD/域名,并明确警告 SDK 仍指向死交易所;
+  - 新增 `--sign-check`:用真实天气 token 签一单并**链上校验**(不发钱、不下单)。
+- MERGE/REDEEM **不变**(仍走 NegRiskAdapter,§49-50);注意 merge 付的是 USDC,
+  要再交易需经 Polymarket 把 USDC 换成 pUSD。
+
+**仍未验证**:CLOB `/order` 接口对 v2 订单 JSON 的接受度(需要真实 API 凭证;
+本地只能用 `validateOrderSignature` 证明**链上**会认)。实盘小额首单时必须先确认这一点。
+
+### 51.4 官方 SDK 迁移(决定性证据)+ 实盘层重写
+
+追查 `py-clob-client` 上游发现它**已被官方归档**:
+
+- GitHub README 顶部:「This repository has been archived and is no longer
+  maintained. The client is no longer functional... Please migrate to our new
+  unified SDK: https://github.com/Polymarket/py-sdk」(归档提交 2026-05-11);
+  最后一个 release 是 v0.34.6(2026-02-19),之后的提交都是归档说明。
+- 新官方 SDK = **`polymarket-client`**(PyPI,当前 0.13.0,要求 Python ≥3.11),
+  仓库 `Polymarket/py-sdk`。
+
+新 SDK 的 `environments.py`(production 配置)**直接印证**了本轮全部链上结论:
+
+| 字段 | 值 |
+|---|---|
+| `neg_risk_exchange` | **`0xe2222d279d744050d28e00520010520000310F59`** |
+| `collateral_token` | **`0xC011a7E12a19f7B1f670d46F03B03f3342E82DFB`**(pUSD) |
+| `conditional_tokens` | `0x4D97DCd9…`(CTF) |
+| `neg_risk_adapter` | `0xd91E80cF…` |
+| `proxy_factory` / `proxy_implementation` | `0xaB45c5A4…` / `0x44e999d5…` |
+| `standard_exchange` / `exchange_v3` | `0xE1111800…` / `0xe3333700…` |
+| `clob_url` | `https://clob.polymarket.com`(**不变**) |
+
+它的 `typed_data.py` 里 ORDER 类型串、domain(name="Polymarket CTF Exchange",
+version="2")、字段顺序与 `scripts/exchange_v2.py` **完全一致**;POLY_1271
+(sigType=3)的签名尾缀(domainSep+contentsHash+typeString+长度)**逐字节相同**。
+交叉验证:用官方 SDK 的 `create_limit_order` 签一单,与我们的
+`struct_hash`/`domain_separator`/`poly1271_trailer` 全部匹配(`live.py --sign-check`)。
+
+官方 SDK 还提供了**代理/存款钱包 + gasless relayer** 执行路径
+(`SecureClient.create(private_key=…, wallet=<funder>)`、`setup_gasless_wallet`、
+`is_gasless_ready`),这正是 §49 遗留的「msg.sender 必须是持仓地址」难题的官方解法。
+
+已验证合约快照存于 `data/contracts/`(Sourcify 抓取的 ABI+源码,见该目录 README)。
+
+**`scripts/live.py` 已重写**为基于官方 SDK(替代已死的 py-clob-client):
+- 读:`PublicClient`;交易:`SecureClient`(EOA 或 `POLY_FUNDER` 代理钱包);
+- 下单 `place_limit_order(..., post_only=True)`、撤单 `cancel_market_orders`/
+  `cancel_orders`、持仓 `list_positions`、成交 `list_account_trades`、
+  合并 `merge_multiple_positions`、赎回 `redeem_positions`(SDK 内部按市场
+  自动选 neg-risk 路径);
+- 保留原策略层(报价引擎 / 库存 skew / 成交即撤对侧腿 / 总敞口上限);
+- `--sign-check` 用 SDK 签单并与 `exchange_v2.py` 交叉校验;
+- 旧的手写 web3 MERGE/赎回(`_chain`/`merge_kind`)删除 —— 由 SDK 接管。
+
+回归测试:`scripts/test_live_logic.py` 已更新(撤对侧腿用 `token_id=`、
+库存聚合兼容 SDK 模型与 dict、merge 请求构造、reconcile 撤旧挂新 post_only、
+成交流游标);`test_exchange_v2.py` 锚定链上真实成交。全部通过。
+
+## 52. 迁移后手续费结构复核:**maker 仍然免费**(策略经济性不变)
+
+§51 的迁移会不会顺带改手续费?这决定整个策略是否还成立,所以逐笔核了链上。
+
+**新交易所的收费逻辑**(已验证源码 `src/exchange/mixins/Fees.sol`):
+- 手续费**不再写进订单**(v2 Order 去掉了 `feeRateBps`),改由 operator 在
+  `matchOrders` 里逐笔传入 `takerFeeAmount` / `makerFeeAmounts[]`;
+- 链上只做上限校验:`fee ≤ cashValue × maxFeeRateBps/10000`,
+  `maxFeeRateBps` 默认 **500(5%)**,`getMaxFeeRate()` 可读。
+
+**实测(目标钱包最近 12 笔真实 `matchOrders`)**:`makerFeeAmounts` **全部为 0**,
+`takerFeeAmount` > 0(合计 2.641 pUSD)。
+
+| 交易 | takerFee | makerFees | 撮合名义 |
+|---|---|---|---|
+| `0x3d87beac…` | 0.054630 | `[0,0]` | 3.4469 |
+| `0xa584d9ac…` | 0.111470 | `[0,0,0]` | 7.3503 |
+| `0xa226847ac4…` | 1.217700 | `[0,0,0,0]` | 44.2800 |
+| `0x7e36617319…` | 0.365400 | `[0,0,0]` | 17.4000 |
+
+→ **maker 免费、taker 收费** 这一核心性质在迁移后**保持不变**;我们的策略
+100% 走 maker(`post_only=True`),所以「盈亏平衡 r=1/3」与全部 P&L 模型无需修改。
+做市奖励参数也仍为 `min_size=20, max_spread=4.5¢`,且奖励仍以 **USDC** 计价
+(gamma 市场对象的 `rewards.rates[].asset_address = USDC`)。
+
+注:taker 费率因价格而异(实测 ~1.1%–2.8% 的名义占比),我们不碰 taker,故不建模。
+
+## 53. 实盘就绪检查(`--preflight`)+ 一处钱包归属修正
+
+协议迁移(§51)后,实盘能否一次成功取决于几个账户侧前置条件,而它们过去散落在
+`--check --live`(要求 `--confirm-live`)里,不方便单跑。本轮补上:
+
+### 53.1 `scripts/live.py --preflight`(只读 GO/NO-GO)
+
+用真实 `SecureClient`(与下单同一条路径)做只读检查,**不下任何单**:
+
+1. `signer`(签名 EOA)/ `wallet`(交易钱包)/ `wallet_type`(EOA / POLY_PROXY / DEPOSIT_WALLET);
+2. `is_gasless_ready()` —— 代理钱包的 gasless relayer 是否可用;
+3. `get_trading_approvals_state()` —— ERC-20 抵押物 + ERC-1155 CTF 授权是否齐全
+   (**实盘最常见的失败点**);缺失时打印缺哪几个并给出 `setup_trading_approvals()` 修复命令;
+4. `get_balance_allowance(asset_type='COLLATERAL')` —— **pUSD** 余额
+   (pUSD 只能由 Polymarket 的 ramp 把 USDC 换成,用户无 `WRAPPER_ROLE`,见 §51.1);
+5. 一个真实天气 token 的 conditional 余额;当前挂单数 / 持仓数;
+6. 末尾给出 `READY` / `NOT READY` 结论。
+
+任一硬项(gasless / approvals / pUSD)不过 → `NOT READY`。
+`--preflight` 只需 `PRIVATE_KEY`(不必 `--live --confirm-live`)。
+
+### 53.2 `_funder()` 修正:交易钱包优先于签名 EOA
+
+原实现 `_funder = POLY_FUNDER or client.signer`。`client.signer` 是**签名 EOA**,
+而持仓/成交属于 `client.wallet`(deposit/proxy 钱包)。当钱包类型不是 EOA 时,
+用签名 EOA 去 `list_positions(user=...)` 会**查错账户**(空仓)。
+修正为 `POLY_FUNDER or client.wallet or client.signer`,与官方 SDK 语义一致。
+已加离线回归 `test_live_logic.py::test_funder` 与 `test_preflight`(FakeClient,无网络)。
+
+**回归**:`test_paircap` / `test_live_logic` / `test_settle` / `test_exchange_v2` 全通过;
+`live.py --check` 正常(打印 v2 交易所 / pUSD / 示例盘口 `neg_risk=True`)。
+
+### 53.3 授权检查必须用**链上真值**(SDK 的 `is_fully_approved` 会误报)
+
+`SecureClient.get_trading_approvals_state()` 的"必需授权集合"**包含永续合约
+(perps) 存款合约 `0xDCa4af75…`**(= 环境配置里的 `perps_deposit_contract`),
+它跟天气现货做市**毫无关系**。实测目标钱包(在正常成交中):
+
+- SDK: `is_fully_approved = **False**`,唯一缺失项 = pUSD → `0xDCa4af75…`(perps 存款);
+- 链上直读(ERC-20 `allowance` / ERC-1155 `isApprovedForAll`):
+
+| 授权 | 目标钱包 |
+|---|---|
+| pUSD → neg-risk exchange v2 `0xe2222d27…` | **MAX** |
+| pUSD → neg-risk adapter `0xd91E80cF…` | **MAX** |
+| pUSD → collateral adapter `0xAdA100Db…` | **MAX** |
+| pUSD → nr collateral adapter `0xadA20056…` | **MAX** |
+| CTF → neg-risk exchange v2 | **1** |
+| CTF → neg-risk adapter | **1** |
+| pUSD → perps_deposit `0xDCa4af75…` | 0(无关) |
+| pUSD → auto_redeem_operator | 0(无关) |
+
+→ 只信 `is_fully_approved` 会把**完全可交易的账户误判为 NOT READY**。
+`--preflight` 因此改用 `ctf.weather_approvals(wallet)`(直接 RPC 读
+`allowance`/`isApprovedForAll`)作为**判定依据**;SDK 视图仅作提示,并显式标注
+"perps-deposit items are IRRELEVANT here"。新增 `ctf.py` 助手:
+`allowance()` / `is_approved_for_all()` / `weather_approvals()`。
+
+**真机冒烟(一次性密钥,已把 `_ensure_wallet_ready` 置为 no-op 以免发交易)**:
+`SecureClient.create` 经代理 bootstrap 凭证成功;`cmd_preflight` 端到端跑通
+(6 项链上授权 + SDK 视图 + pUSD 余额 + 示例 conditional 余额 + 挂单/持仓),
+一次性账户正确判为 NOT READY(0 pUSD)。
+
+## 54. MERGE 路由再修正:当前协议走 **NegRiskCollateralAdapter + pUSD**(§49-50 已过时)
+
+§49-50 的结论是「MERGE 走 `NegRiskAdapter(0xd91E80cF).mergePositions(conditionId, amount)`」。
+那是 **v2 迁移之前**的形态。本轮用**目标钱包近期真实 merge 交易**逐笔解码后修正。
+
+### 54.1 解码方法(可复现:`verify_merge_path.py --tx <hash>`)
+
+目标钱包是 **POLY_PROXY**(EIP-1167 最小代理),交易经 gasless relayer 发出,结构为
+
+```
+tx.to = RelayHub(0xd216153c…)   selector 0x405cec67 = relayCall(address,address,bytes,…)
+   └─ relayCall.to = ProxyFactory(0xab45c5a4…)  selector 0x34ee9791 = proxy((uint8,address,uint256,bytes)[])
+        └─ sub-call → 真正的合约调用
+```
+
+`verify_merge_path.py --tx <hash>` 现在会**递归展开**这层嵌套并打印真实目标合约/selector/参数。
+
+### 54.2 结果:40 笔近期 merge 交易,100% 走 collateral adapter
+
+抽样(近 ~12000 区块内、目标钱包的 40 笔 `TransferBatch` 交易):
+
+| 目标合约 | selector | 次数 |
+|---|---|---|
+| `0xada20056…` = **`neg_risk_collateral_adapter`** | `0x9e7212ad` = `mergePositions(address,bytes32,bytes32,uint256[],uint256)` | 22 |
+| `0xada20056…` | `0xc64748c4` = `convertPositions(bytes32,uint256,uint256)` | 14 |
+| 旧 `NegRiskAdapter 0xd91E80cF…` | — | **0** |
+
+一笔真实 MERGE(惠灵顿 17°C,`0xd5266771…`)逐字段:
+
+```
+neg_risk_collateral_adapter.mergePositions(
+    collateral = pUSD 0xc011a7e1…,
+    parentCollectionId = 0x0,
+    conditionId = 0x4eed3907…,
+    indexSets = [1, 2],
+    amount = 5.0 shares)
+```
+
+### 54.3 与 SDK / 我们的实盘层的关系(关键)
+
+- 官方 `polymarket-client` 的 `merge_multiple_positions(condition_id=…)` 经
+  `normalize_market_position_context` 判定 `neg_risk=True` 后,正是构造
+  `target=neg_risk_collateral_adapter, collateral=pUSD` 的 `mergePositions(...)`
+  —— **与实盘逐字节一致**。所以 `live.py` 用 SDK 的 merge 路径是**正确的**,无需手写。
+- 仓位**仍**是 wcol 抵押(§50 不变):Wellington 该档 `no=21.14` 股在 wcol 派生 id 上,
+  pUSD/USDC 派生 id 上为 0。adapter 的 `mergePositions` 收 pUSD、内部处理 wcol 解包。
+- **旧结论的风险已消除**:若照 §49-50 手写 `NegRiskAdapter.mergePositions(conditionId, amount)`,
+  在当前协议下会打到错误合约。`live.py` 早已改用 SDK,不受影响。
+
+### 54.4 文档/工具修正
+
+- `verify_merge_path.py`:docstring + verdict 改为「走 NegRiskCollateralAdapter + pUSD」;
+  新增 `--tx` 的内层调用解码(relay→proxy→merge),结论可一键复现。
+- `ctf.py` 增常量 `NEG_RISK_COLLATERAL_ADAPTER`。
+- `--preflight` 的授权检查也已覆盖该 adapter 的 pUSD allowance(§53.3)。
+
+## 55. 实盘 go-live 运行手册(代码侧全部就绪,最后一步需用户)
+
+§51-54 之后,协议/签名/抵押物/授权/路由**全部有链上或真机证据**。唯一还需用户
+(真实账户 + 资金)执行的是「CLOB 是否接受 v2 订单体」这一步。为此新增
+`live.py --probe-order`:下**一张**远离中间价的**极小 post-only** 单(3 tick 低于最优买价
+→ 物理上不可能成交),确认 `/order` **接受**后**立即撤单**。风险≈0,却能在**花钱做市之前**
+证明整条签名/下单链在真实账户上可用。
+
+### 上线顺序(逐节点)
+
+```bash
+# 0. 只读连通性 + 协议常量
+python3 scripts/live.py --check
+
+# 1. 就绪检查(需 PRIVATE_KEY;只读,不下单)
+python3 scripts/live.py --preflight
+#    -> 必须全绿: wallet_type / gasless / 链上 approvals / pUSD 余额 > 0
+#    pUSD 需经 Polymarket ramp 用 USDC 兑换(用户无 WRAPPER_ROLE, §51.1)
+
+# 2. 签名格式交叉校验(不发单)
+python3 scripts/live.py --sign-check
+
+# 3. 【关键】CLOB 接受 v2 订单体(下 1 张极小单 -> 确认 -> 撤)
+python3 scripts/live.py --probe-order --live --confirm-live
+
+# 4. 小额真机:先 dry-run 看意图,再 --live 起循环
+python3 scripts/live.py --loop --interval 90          # dry-run
+PRIVATE_KEY=... POLY_FUNDER=... python3 scripts/live.py --loop --interval 90 --live --confirm-live --merge --redeem
+
+# 5. 运行监控
+python3 scripts/status.py
+python3 scripts/reconcile_settle.py                   # 结算对账
+```
+
+### 关键不变量(上线后每次成交都必须成立)
+
+- **成交即撤对侧腿**:`run_cycle` 每轮先 `detect_new_fills` 再 `cancel_opposite`(§36 实盘半边)。
+- **配对成本封顶 ≤ $0.99**:`make_quotes` 的 `budget = max_exposure − inv_cost`(§31/§36)。
+- **总敞口 ≤ `CFG['max_exposure']`**($2000)。
+- **MERGE/REDEEM 全走官方 SDK**(自动选 `neg_risk_collateral_adapter` + pUSD,§54);
+  回收的是 **USDC**,要再交易需经 ramp 换回 pUSD。
+- **只挂 maker**(`post_only=True`);taker 收 5% 手续费,maker 0(§52)。
+
+### 仍未验证(需用户)
+
+- `/order` 对 v2 订单体的真实接受度 → 由 `--probe-order` 在用户账户上一次证明;
+- 代理钱包 gasless 路径的端到端成交;
+- 结算后自动 redeem 的链上落地。
+
+以上三步都是**用户账户侧**动作,代码与本地证据链已就绪。
+
+## 56. 影子盘数据不变量审计(诚实化)+ 分辨率缓存
+
+### 56.1 `audit_fills.py` 之前把「超出保留窗口」误报为 VIOLATION
+
+审计对每笔 fill 检查两件事:① 在 tape(`gt.jsonl`/`trades.jsonl`)里存在对应的真实打印
+且价格关系正确(`print_ok`);② `state.json` 的报价区间历史里当时有活跃区间(`interval_ok`)。
+但 `shadow.py` 只保留最近 ~2h 的区间(`t1 > now_book - 7200`),所以**老成交必然
+`interval_ok=False`**——旧输出报出 448/829「VIOLATION」,其实**全部 `print_ok=True`**,
+是保留窗口造成的假阳性。
+
+**修正**:
+- 用最老保留区间的 `t0` 作 horizon;`print_ts < horizon` 且 `print_ok=True` 的 fill 记为
+  **unverifiable(区间记录已裁剪)**,不再算违规;只有 `print_ok=False`(或窗口内
+  `interval_ok=False`)才算 VIOLATION。
+- `events.jsonl` 是**跨重启追加**的;审计现在像 `adjudicate.py` 一样只审**当前 run**
+  (`ts >= state.started`)。修前那 15 笔「配对成本 >$1」全是 **pre-run 历史事件**
+  (§36 修复之前的),当前 run 内为 0。
+
+**当前 run 实测(13:05 CST)**:
+
+| 指标 | data/shadow |
+|---|---|
+| fills 审计 | 501 笔,**0 违规**,129 笔 unverifiable(pruned,`print_ok=True`) |
+| merge 配对成本 ≤$1 | 68 笔,**0 违规**(`yes_avg+no_avg ≤ 1` ⇔ `gain ≥ 0`) |
+
+→ §36 的「配对成本封顶」不变量在真实累计数据上**成立**。
+
+### 56.2 `pmlib.resolved_winner()`:只缓存**已关闭**市场
+
+`reconcile_settle.py` / `adjudicate.py` 对每个持仓市场调
+`clob.polymarket.com/markets/<cond>`(`force=True`),142 个仓位一次要 ~4.5 分钟。
+新增 `pmlib.resolved_winner(cond, mem=None)`:已关闭市场的 winner **不可变**,故落盘
+`data/settled_cache.json` 永久缓存;**未关闭市场从不缓存**(可能稍后结算)。这样结算后
+分析可**快速重复运行**,且 `adjudicate --watch` 每小时一遍也不再重复拉取已结算市场。
+
+**注**:试过用 gamma `markets?condition_ids=[...]` 批量取分辨率以加速首跑,但 gamma
+**默认过滤掉已关闭市场**(返回 0),而 `closed=True` 时 SDK 的 `Market` 模型又未暴露
+winner 字段;逐市场走 CLOB `tokens[].winner` 是**全项目已验证**的正确路径,故不改。
+
+## 57. 实盘循环加固:集成测试 + 撤单作用域收窄
+
+### 57.1 `run_cycle` 集成测试(核心编排此前无覆盖)
+
+`run_cycle` 是实盘循环的骨架(成交检测→撤对侧腿→报价→撤旧挂新→merge→redeem),
+此前只被拆成单元测试。新增 `test_live_logic.py::test_run_cycle`:用合成 ctx
+(1 个双边盘口)+ FakeClient 跑通整条链路,断言
+
+- 新成交(Yes 腿)→ **先**撤对侧腿(No);游标 `last_trade_ts` 推进;
+- 下 2 张 `post_only` 的 BUY 报价;
+- `merge_multiple_positions` 与 `redeem_positions` 被调用;
+- **dry-run 路径不碰账户**(0 次撤单/下单)。
+
+### 57.2 `reconcile` 撤单作用域:只撤「本策略管理的 token」
+
+原 `reconcile` 把**所有**不在本周期意图里的挂单都撤掉——若账户里还有别的市场
+(手动单/其它策略)也会被误撤。现在 `reconcile(..., managed=<token set>)`:
+**只撤 managed 集合内的陈旧单**,集合外的挂单原样保留。`run_cycle` 用天气宇宙的
+全部 token(而非仅当日意图)作为 managed,所以某档因门控被关闭时,它的陈旧单
+**仍会被撤**(不会残留)。回归:`test_reconcile` 新增「保留其它市场挂单」用例。
+
+**回归**:`test_paircap` / `test_live_logic` / `test_settle` / `test_exchange_v2` 全通过;
+`live.py` dry-run 正常(126 intents / 78 buckets,与 shadow 一致)。
+
+## 58. 最终裁决记账的回归测试(`test_adjudicate.py`)
+
+§43/§46 的 A/B 结论只认 **realized(merges+settled)**,不认 eq_wx(对价值门控盘是循环论证)。
+新增 `test_adjudicate.py` 锁定 `arm_report` 的记账,覆盖影子盘被裁决时的两种状态:
+
+- **(A) 市场仍开着** → 裁决时自行用 winner 结算:cost/pay/pnl 归入
+  `settled_new` 并计入 `total_realized`;未结算仓位留在 `open_cost`。
+- **(B) 已被 `shadow.settle` 结算** → 仓位清零、pnl 已在 `realized` 里:
+  `n_settled=0`、`settled_new=0`,且 `realized − merge_gain = 已结算部分`,**不重复计**。
+
+两态都通过。这样今晚 21:00 CST 结算后,无论影子进程是否已自动结算,`adjudicate`
+给出的「对称盘 vs 门控盘」终判都**不会重复计或漏计**。
+
+## 59. 目标账户身份确认(maker / signatureType=1)+ SDK 签名类型映射
+
+`ANALYSIS.md` §6 的旧「待确认项」(他是 maker 还是 taker)现已有链上定论:
+
+- 真实成交 `0x3d87beac…`(广州 35°C)里,他的订单在 **`makerOrders[]`** 内:
+  `maker=0x496f76bd…`(代理)、`signer=0x11d7f472…`(控制 EOA)、
+  **`signatureType=1`(POLY_PROXY)**;taker 是另一个地址 `0x19bbf4fd…`。
+- 与 §52 一致:他涉及的 `matchOrders` 里 `makerFeeAmounts` 全 0、`takerFeeAmount>0`。
+
+**SDK 签名类型映射(真机验证)**:`SecureClient.create(...).create_limit_order(...)`
+
+| 钱包类型 | `wallet_type` | `signatureType` |
+|---|---|---|
+| 代理钱包(POLY_FUNDER 传代理地址) | `POLY_PROXY` | **1** |
+| 默认存款钱包(wallet=None) | `DEPOSIT_WALLET` | 3(POLY_1271) |
+
+→ 若用**代理钱包**(与目标同构)跑实盘,SDK 会签出 **type=1**,与链上已验证的格式一致。
+`test_exchange_v2.py` 已把这两条钉死:`MAKER0` 的 `maker`/`signatureType=1` 断言 +
+从真实签名恢复 signer(type-1 路径),以及 taker 的 type-3 POLY_1271 trailer。
+`exchange_v2.py` 的 `SIG_POLY_PROXY=1` 常量与 SDK 一致。
+
+## 60. 数据持久化加固 + 校验工具诚实化(第 11 轮)
+
+本轮逐节点复核了「上一轮刚改、尚未验证」的几处,并修掉三个真实缺陷。
+
+### 60.1 `universe.json` / `probs_*.json` 原子写 + 读取回退
+
+- `recorder.py`/`sweeper.py` 每 ~30min 重写 `data/tape/universe.json`,而 `shadow.py`
+  每 90s 读它;原来用 `json.dump(open(...,'w'))` **非原子**——写方被杀在写一半,文件
+  永久损坏,shadow 会**无限崩溃循环**(watchdog 每 60s 拉起又崩)。
+  改用 `pmlib.atomic_write_json`(tmp + `os.replace`),并给 `shadow.load_universe()`
+  加**最近一份好副本回退**(冷启动遇损坏仍 fail-loud,不静默返回空宇宙)。
+- 同类隐患:`weather.py` 的 `probs_<ts>.json`(两个 shadow 进程都会写/读)与 `cities.json`
+  (读取无 try/except)也改为原子写。
+- **本轮实测踩中该故障**:一次测试脚本误把 `{corrupt` 写进 `universe.json` 且未恢复,
+  旧 shadow 立即崩溃循环,watchdog 在 13:36/13:37 连续重启——恰好证明了这个回退的必要性。
+  已从 `universe_hist.jsonl` 最后一行恢复(647 桶)。**教训:测试不得直接改生产数据文件。**
+
+### 60.2 `test_settle.py` 不稳定的根因:gamma 与 CLOB 的 `closed` 不同步
+
+`test_settle` 一度报「winner position not zeroed」。根因**不是** `settle` 的 bug:
+
+- `winner_bucket()` 用 **gamma** 的 `outcomePrices`(Yes≈1.0)判胜者;而 `settle()` 以
+  **CLOB** 逐市场 `closed` 为准。gamma 在数学上决出的**瞬间**就把 Yes 价打到 1.0,
+  CLOB 的 `closed` 要**滞后数小时**才翻。实测 25 个已判胜市场:24 个 CLOB 已关,唯一
+  未关的是最新一场(nyc oct-13)。
+- 因此 `settle()` 会正确跳过尚未 `closed` 的获胜市场,**下轮自愈**(不丢钱,只是晚结)。
+- 修法:测试改为**以 CLOB 真值**挑「已确认的胜/负市场对」(`clob_state()`),不再依赖
+  gamma;找不到就 `exit(2)`(环境异常,不静默跳过)。修后 2 仓位、`cash=10.00` 通过。
+
+### 60.3 `--sign-check` 重做:自包含 + 类型感知
+
+- 原 `--sign-check` 需要 `POLY_FUNDER`;给一次性密钥会走 SDK 的 `_ensure_wallet_ready`
+  →`_deploy_default_deposit_wallet`,而部署需 Builder/Relayer key → 报错。
+- 深挖 SDK `try_classify_wallet_type`:只有 `wallet == derive_proxy_wallet_address(signer)`
+  才判 `POLY_PROXY`;不匹配则**回退** `DEPOSIT_WALLET`+`SESSION_KEY`(其签名是**包裹式**,
+  与实盘格式不同)。三种真机输出:
+
+  | 账户 | `wallet_type`/`signer_type` | `signatureType` | 签名长度 | 交叉校验 |
+  |---|---|---|---|---|
+  | 派生代理钱包 | POLY_PROXY/OWNER | **1** | 65B | 用我们的 `order_hash` 恢复 signer ✓ |
+  | 派生存款钱包 | DEPOSIT_WALLET/OWNER | 3 | 317B | trailer 逐字节一致 ✓ |
+  | 任意地址(不匹配) | DEPOSIT_WALLET/SESSION_KEY | 3 | 415B | 包裹式,参考不建模 |
+
+- 改后:`--sign-check` 无 `POLY_FUNDER` 时**自动派生代理钱包**(即实盘路径)、跳过部署门控
+  (纯签名、不发钱)、并**类型感知**地交叉校验——type-1 用我们的 `order_hash` 恢复 signer,
+  type-3 校验 1271 trailer(domain+structHash+typeString+len)。两种情形实测均通过,
+  且 EOA 订单链上 `hashOrder` 一致、`validateOrderSignature` 通过。
+- 结论不变且更强:用户用**代理钱包**跑实盘时,SDK 签出的 type-1 订单与我们独立参考
+  **逐字节一致**;`live.py` 的下单走 SDK `place_limit_order`,`exchange_v2.py` 仅作校验参考。
+
+### 60.4 Polygon RPC 重试(`exchange_v2._eth_call` / `ctf.rpc`)
+
+公共 RPC 限流时偶发 `{"result":null,"error":null}`,无重试会让 `--sign-check` 出现
+**假失败**(`hashOrder=None`/`validateOrderSignature=False`)、`--preflight` 出现**假
+Unknown**(approvals=None)。两处 `_eth_call` 均改为**带退避重试**(4 次,0.8/1.6/2.4s),
+并**区分**限流与真 revert(真 revert 立即返回,不重试)。实测连续 6 次 `hashOrder`+`validate`
+全绿;目标钱包 `weather_approvals` 全部 True。
+
+### 本轮验证矩阵
+
+| 项 | 结果 |
+|---|---|
+| `test_paircap` / `test_live_logic`(8) / `test_settle` / `test_exchange_v2`(16) / `test_adjudicate`(2) | 全 PASS |
+| `live.py --check` / `--sign-check`(type-1 & type-3) | OK |
+| 4 守护进程(recorder/sweeper/shadow/shadow_vg)以新代码重启 | 各 1 进程,cycle 正常 |
+| `universe.json`/`probs_*.json` 原子写、无残留 `.tmp` | OK |
+
+### 60.5 `freeze_ends`:`end` 缺失的持仓会被永久漏结(真实漏洞)
+
+- `recorder.universe()` 对 `endDate` 已过的市场**立即剔除**;而 `shadow.settle()` 依赖
+  `pos['end']`(建仓固化,§39),回退才用当前宇宙的 `_end`。若某持仓**从未**记到 `end`
+  (旧 state,或 `process_prints` 在 `st['_end']` 刷新之前跑),市场一过期就从宇宙消失,
+  该持仓**永远无法被 settle 赎回**——成本进不了 realized,`eq_wx` 虚高。
+- 实测命中:`data/shadow_vg/state.json` 有 **2 个持仓缺 `end`**(香港/安卡拉 10-15,成本合计 $4.36)。
+- 修法:抽出 `shadow.freeze_ends(st, end_map)`,主循环每轮从当前宇宙**回填**缺失的 `end`
+  (幂等、不覆盖已有值)。重启后两盘 `missing_end=0`。
+- 新增离线回归 **`scripts/test_shadow_state.py`**:`load_universe` 撕裂回退 + 冷启动损坏
+  fail-loud、`freeze_ends` 回填/不覆盖/幂等、`atomic_write_json` 无残留 tmp。
+- 另:`atomic_write_json` 的临时名改为**含 pid+随机**——recorder 与 sweeper 会同时重写
+  `universe.json`(两个 shadow 同时重写 `probs_*.json`),固定 `path+'.tmp'` 会让一个写方
+  重命名另一个仍在写的数据;4 写 3 读的压力测试:0 撕裂读、0 残留。
+
+### 60.6 实盘挂单作用域加固 + 裁决工具提速
+
+- **`run_cycle` 的 `managed` 收窄有个盲点**:它只含**当前宇宙**的 token。市场若因
+  `volume24hr`/价差被 `universe()` 筛掉(**但仍在交易**),它的挂单既不再被报价、也
+  **不会**被撤——会变成孤儿单,可能在已不跟踪的盘口上成交。修法:`managed` 并入
+  **持久化的「近期报过价」token 集**(`st['quoted_tokens']`,有界 4000),掉出宇宙的
+  市场其陈旧单仍会被撤。`test_live_logic.test_run_cycle` 新增断言(空宇宙下仍撤 TY)。
+- **`adjudicate` / `reconcile_settle` 提速**:原来对**每个**开放持仓都抓一次 CLOB
+  `resolved_winner`(342 个条件 ≈ 6 分钟)。新增 `pmlib.market_due(end)`:市场
+  **不可能在其 endDate 之前结算**,故 endDate 未到直接跳过抓取。`adjudicate` 从
+  ~6min 降到 **0.05s**(所有市场都在未来时)。裁决守护进程已重启加载新代码。
+- **影子盘成交模型的诚实边界**:`process_prints` 对「成交价 ≤ 我们的买价」(SELL print)
+  即判成交,不建**队列位置**模型。缓解:报价引擎 `improve=1` 在最优买价上**加 1 tick**,
+  在该价位通常是**唯一**挂单 → 队列优先,故该乐观假设被大幅削弱。但影子盘仍**不**建模
+  自成交、限频、以及「同价位多个做市商」的竞争;因此影子 realized 应视为**上界**,
+  实盘打折看待。§55 的 `--probe-order`/小额实测正是为闭合这一差距。
+
+### 60.7 MERGE / REDEEM 路由闭环验证(本地构造,不发交易)
+
+§54 的结论(走 `NegRiskCollateralAdapter.mergePositions(pUSD,0x0,cond,[1,2],amt)`)原先只有
+**链上解码**一侧的证据。本轮补上另一侧:`verify_merge_path.py --sdk` 用官方 SDK
+**本地构造**(绝不发送)一笔 merge 调用并逐项核对——
+
+```
+SDK context: protocol=ctf  neg_risk=True  adapter=0xadA2005600Dec949baf300f4C6120000bDB6eAab
+             position ERC1155=0xd91E80cF2E7be2e162c6513ceD06f1dD0dA35296
+built call -> to=0xadA2005600Dec949baf300f4C6120000bDB6eAab selector=0x9e7212ad
+   collateral=pUSD  parentCollectionId=0x0  indexSets=[1,2]  conditionId=匹配
+```
+
+**REDEEM 同样核对**(赢了的仓位若赎不回,钱就卡住):
+
+```
+redeem call -> to=0xadA2005600Dec949baf300f4C6120000bDB6eAab selector=0x01b7037c
+   collateral=pUSD  parentCollectionId=0x0  indexSets=[1,2]
+```
+
+selector `0x01b7037c` = `keccak("redeemPositions(address,bytes32,bytes32,uint256[])")[:4]`,
+目标同为 **NegRiskCollateralAdapter**;且该合约的 **Sourcify 已验证源码**
+(`data/contracts/neg_risk_collateral_adapter_sources.json`)里
+`CtfCollateralAdapter.redeemPositions(address,bytes32,bytes32,uint256[])` 确实存在。
+
+全部 OK。即:SDK 按市场的 `neg_risk` 标志把 `adapter_address` 解析为
+**NegRiskCollateralAdapter**、`position_erc1155_address` 解析为 **NegRiskAdapter**,
+并编码出与目标钱包真实成交**逐字段一致**的调用。→ `live.py` 的
+`merge_multiple_positions(condition_id=...)` / `redeem_positions(condition_id=...)`
+**无需任何手写调用**,MERGE 与 REDEEM 两条路由均已被两侧证据夹死。
+
+---
+
+## §61 实盘层 SDK 语义缺陷(第 12 轮:三处只在真机上才会爆的 bug)
+
+本轮对 `scripts/live.py` 做**逐 SDK 调用**核查(把 13 个用到的 SDK 方法全部打印返回类型),
+抓出三个"dry-run 与单测永远看不见、一旦上真机就致命"的缺陷。三处**全部在真实 SDK +
+真实数据上验证过修复**。
+
+### 61.1 致命:SDK 的 `Paginator` 迭代产出的是 `Page`,不是条目
+
+`polymarket.pagination.Paginator.__iter__` **yield `Page` 对象**(条目在 `page.items` 里),
+取条目要用 `.iter_items()`。而我们三处列表调用都写成了 `for x in client.list_xxx(...)`:
+
+| 调用 | 返回类型 | 我们曾经的后果(实盘) |
+|---|---|---|
+| `list_positions` | `Paginator[Position]` | 库存恒为空 → 报价不认已有仓、配对逻辑失效、敞口统计为 0 |
+| `list_open_orders` | `Paginator[OpenOrder]` | `Page` 没有 `.asset_id` → `reconcile` 抛 `AttributeError` → 循环只打印 cycle error,**一张单都挂不出** |
+| `list_account_trades` | `Paginator[ClobTrade]` | **新成交恒检测不到** → §36「成交即撤对侧腿」**静默永不触发** |
+
+第三行是最险的:它不报错、不崩溃,只是**保护性撤单永远不发生**,而陈旧对侧腿正是把
+配对成本推过 $1 的唯一路径。
+
+修复:新增 `live.sdk_items()`(优先 `.iter_items()`,兼容裸 list 与已迭代的 `Page` 列表),
+所有 9 个调用点统一走它。
+
+**真机验证**(只读 `PublicClient` + 目标钱包 `0x496f76BD…`):
+
+```
+修复前: merge plan (dry): wallet view says nothing mergeable
+        redeem: nothing redeemable
+修复后: merge plan (dry): 17 wallet conditions would merge (amount='max', chain-resolved)
+        redeem plan (dry): 11 resolved positions, ~$5.76 value
+```
+
+同一个钱包、同一时刻、同一个 SDK,只差"有没有解包 Page"。反向证明该 bug 真实存在且
+影响面就是这个数量级。
+
+### 61.2 MERGE 金额语义:必须让**链上余额**决定,且逐条件隔离
+
+读 SDK 源码(`clients/secure.py::merge_multiple_positions` →
+`resolve_merge_amount_from_balances`):`amount` 是**原始单位(1e6)**,且 SDK 会先
+`eth_call` 读 ERC-1155 双余额,`amount > min(yes,no)` 时直接抛
+`UserInputError("Requested merge amount ... exceeds the maximum mergeable amount")`。
+我们原先用本地库存算 `int(m*1e6)`(数据源是 data-api,天然滞后于链上)——
+一旦滞后就会**报错并被吞成一行 print**。
+
+修复后的语义:
+* 候选集 = **SDK 的 `status='MERGEABLE'` 列表**(交易所自己的"可配对"口径)∪ 本地配对 ≥0.5;
+* 金额一律 `"max"`,由 SDK 用**链上余额**解析 → 本地陈旧永不致死;
+* **每个 condition 一次调用**:失败只影响它自己(批量 API 会把所有调用打包进一笔 relayer 交易,
+  一笔 revert 全批归零);
+* `mergeable_conditions()` 抛错时回退本地库存而不是静默跳过。
+
+### 61.3 §36 的顺序不变量:成交游标必须在保护动作**之后**推进
+
+`detect_new_fills()` 原先在解析完成交的**同时**推进 `st['last_trade_ts']`。
+若随后 `cancel_market_orders` 因网络抖动失败:异常被 `cancel_opposite` 吞掉、
+游标已经前进 → 这笔成交的"撤对侧腿"**永远不会重试**。
+现在:`cancel_opposite` 失败返回 `-1`(而不是 0),`detect_new_fills(advance=False)`
+把新值放进 `_pending_ts`,**只有全部保护动作成功**才落地游标;否则下轮重来(撤单幂等)。
+新增回归 `test_fill_cursor_protection`。
+
+### 61.4 测试假客户端升级为**真实 SDK 分页语义**
+
+`test_live_logic.py` 原先的 fake 返回裸 list —— 这正是 61.1 能藏这么久的根因:
+**测试比真实 SDK 更宽松**。现在 fake 一律返回 `Paginator(Page(...))`
+(`__iter__` 出 Page、`iter_items()` 出条目),并新增:
+
+* `test_sdk_items`(单页/多页/裸 list/已迭代 Page 列表/None);
+* `test_merge` 改为断言 `amount='max'`、钱包视图优先、回退本地、单条件失败隔离;
+* `test_fill_cursor_protection`(撤单失败→游标不动;成功→前进);
+* `run_cycle` 集成测试的成交/持仓/挂单全部走 Paginator fake。
+
+> 教训(写给下一轮):**凡是 SDK 的列表方法,先看返回注解**。
+> 本仓库用到的 13 个 SDK 方法里恰好 3 个是分页的,已全部核对完毕。
+### 61.5 撤单"部分失败"不抛异常 + 拒单被当成成功
+
+`CancelOrdersResponse` 的字段是 `canceled: tuple[OrderId,...]` **和**
+`not_canceled: dict[OrderId, str]`。也就是说:**撤单失败不抛异常**,只写在 `not_canceled` 里。
+老代码 `client.cancel_market_orders(...)` 之后直接 `return 1`(认为保护成功)——
+CLOB 只要回一个 `not_canceled`,§36 就被静默绕过。
+
+同理 `place_limit_order` 返回 `AcceptedOrder.ok=True` / `RejectedOrder.ok=False`
+(`code ∈ {not_enough_balance, post_only_would_cross, ...}`, `message`),
+老代码用 `type(r).__name__.startswith('Rejected')` 判断且**先 `placed += 1` 再判断**,
+拒单也被计成"已挂上"。
+
+修复:
+* 新增 `cancel_result(res)` → `(n_canceled, failures)`;
+* `cancel_opposite`: 有 `not_canceled` → 返回 **-1**(未保护,游标不前进,下轮重试);
+* `reconcile`: 打印 `cancelled n/m` + REFUSED 明细;挂单按 `ok` 判断,
+  拒单打印 `code + message` 且**不计入** placed。
+
+§36 的完整保护链因此变成:
+`成交 → 撤对侧腿 → 断言 not_canceled 为空 → 才推进游标`。
+
+### 61.6 成交发生在"已掉出宇宙"的市场时,仍要能撤对侧腿
+
+`cancel_opposite` 原先只查当日 universe 的 token→对侧 token 映射。市场若已掉出宇宙
+(§60.6 已修过挂单侧),成交侧又会漏保护。
+
+现在三级解析:
+1. `st['tok_pairs']`(**持久化**的 token↔对侧 token,随 managed 集合有界保存);
+2. 当日 universe 映射;
+3. 兜底:`ClobTrade.condition_id` ← → `OpenOrder.condition_id`(CLOB 每张挂单和每笔成交
+   都自带 conditionId)→ 撤掉同 condition 的所有挂单。
+
+三者都拿不到 → 返回 `-1`(未保护),绝不假装成功。
+
+### 61.7 `--live` 未设 `POLY_FUNDER` 时的默认钱包
+
+SDK `SecureClient.create(wallet=None)` 的默认是**签名者的 deposit wallet**,会触发
+`_ensure_wallet_ready()` **部署**流程(需要 Builder/Relayer API key,裸 EOA 直接报错);
+而 Polymarket 网页标准账户是 **POLY_PROXY** 钱包(§60.3 已证 signatureType=1)。
+现在 `build_client(live=True)` 在未设 `POLY_FUNDER` 时**自动派生代理钱包**并打印提醒,
+与 `--sign-check` 走同一条路径;资金在别处时显式设 `POLY_FUNDER` 覆盖。
+### 61.8 实盘状态文件:原子写 + 损坏隔离
+
+`save_state` 改用 `pmlib.atomic_write_json`(唯一 tmp 名,避免与其它写者互踩),
+`load_state` 不再**静默**回退空状态:损坏文件改名 `*.corrupt-<ts>` 并打印 WARN。
+理由:state 里存着 `tok_pairs`(token↔对侧)与 `quoted_tokens`,静默清空等于丢掉
+"哪些挂单归我们管"的记忆 → 孤儿单无人撤。回归测试 `test_state_persistence`。
+
+### 61.9 本轮回归面(全绿)
+
+```
+test_paircap / test_shadow_state / test_exchange_v2(16) / test_adjudicate /
+test_live_logic(新增 5 项: sdk_items / 撤单失败检测 / 拒单不计 / §36 游标顺序 /
+                 状态持久化 + 对侧腿三级兜底) / test_settle(网络)
+```
+真机只读复核:`--check`、`--probe-order`(dry)、`--merge --redeem`(真钱包 17 可合并 / 11 可赎回)、
+`--loop`(dry,2 轮)、`--sign-check`。
+### 61.10 权威磁带:去重键漏了 `wallet`(0.4% 真实成交被吞)
+
+`sweeper.py` 的打印去重键是 `(ts, cond, asset, price, size, side)`。抽样 12 个最活跃市场
+(3632 行 API 数据)实测:**0.96% 的行在该键上碰撞,其中 15 行是不同钱包的两笔真实成交**
+——它们被当成重复行丢弃。`shadow.py` 的跨文件(gt+trades)去重键同样漏了钱包。
+
+修复:两处键都加入 `wallet`(新增 `sweeper._pkey()`)。重启后第一个 sweep 周期
+**新增 +119 笔**此前被吞的打印(从 6h 窗口里回捞),方向与预期一致。
+
+> 影响面:轻微**低估**成交密度 → 影子盘成交略偏保守;修后更贴近真实成交流。
+
+同时量清了 sweeper 的「500 行上限」是否安全:最活跃市场在任意 5 分钟窗口内最多
+**40 笔**(一次 pull 上限 500,扫描周期 ~4 分钟,692 个市场)→ 12× 余量,权威口径成立。
+
+### 61.11 守护进程 watchog:陈旧 `.pids` + 重复实例 + 误杀风险
+
+三个问题,全部实测复现并修好:
+
+1. **`.pids` 会陈旧**:`.pids` 里的 `watchdog` 条目是一次早已退出的实例(45148),
+   而真实守护进程是 51284。watchdog 从不写自己的 pid,也不刷新已存活进程的 pid
+   (只有重启时才写)→ 现在每轮 tick 都对齐**真实 pid**,启动时写入自身 pid。
+2. **重复实例无人管**:两个 shadow 共用一个 state 文件会互相覆盖。现在检测到重复时,
+   保留 `.pids` 里记录的那个(若还活着),否则保留最老的,其余先 `SIGINT`(优雅退出,
+   保存状态)再 `SIGTERM`。
+3. **`pgrep -f` 会匹配任何命令行里含该文本的进程**(编辑器、grep、shell 一行命令)。
+   实测:第一版去重逻辑**误杀了发起测试的 shell**(exit 143)——
+   因为它的命令行里正好含有被匹配的脚本文本。
+   现在「杀重复」前必须通过**严格身份校验** `is_daemon()`:argv[0] 必须是 python 解释器、
+   脚本名一致、且后续 flag **完全相同**;不通过者只算「有东西在跑」(不重启),**绝不动手**。
+
+端到端验证:用一个命令行含 `scripts/shadow.py --value-gate` 但非 python 的诱饵进程
+(`sh -c while true... scripts/shadow.py --value-gate --minutes 1440`) →
+watchdog 连续两轮未杀它、未重启、真身与 shell 均无恙。
+新增回归 `scripts/test_watchdog.py`(重启/pid 对齐/去重两种情形/严格身份校验/陌生进程不杀),
+且**测试不触碰仓库真实 `.pids`**(用临时目录)。
+---
+
+## §62 影子的队列位置假设:从「定性边界」变成**可测量、可给上下界**
+
+影子成交模型是「有成交打到我们的价 → 我们成交」。真实价档是 **FIFO**:同价上排在前面的
+maker 先被吃。此前这条只写成一句"影子 realized 是上界"。本轮把它变成测量,并给出
+**悲观下界**。
+
+### 62.1 方法(`scripts/queue_check.py`)
+
+用 recorder 的盘口快照(**最优买价 + 该价位挂量**,每 ~2 分钟一张)+ 影子事件日志里
+每笔成交的(我们的报价价、成交量、成交渠道、`print_ts`),把每笔影子成交分类:
+
+| 类 | 判定(打印时刻) | 含义 |
+|---|---|---|
+| A | 我们价 **>** 真实最优买价 | 该价位只有我们 → **确定队首** |
+| B | 我们价 = 最优价, 打印量 > 该价位挂量 | 该档被吃穿 → 我们吃到剩余 → 可辩护 |
+| B_ | 我们价 = 最优价, 打印量 ≤ 挂量 | 前面的 maker 能把量全吃掉 → **可能轮不到我们** |
+| C | 我们价 < 最优价 | 我们排在更优价后面 |
+| ? | 快照缺失/过期(>5min) | 无法判定 |
+
+再做一次**只保留 A+B 成交**的事件重放(合并规则与 `shadow.do_merges` 相同)→ 得到
+「完美队列下界」。为避免跨 state 重置混用两个纪元,默认按 `state.json` 的
+`fills_count` 对齐事件尾部(`--no-align` 关闭)。
+
+### 62.2 实测(对齐纪元:对称盘 665 笔 / 门控盘 553 笔)
+
+```
+对称盘 data/shadow             门控盘 data/shadow_vg
+A  队首        58.6% (60%量)    A  队首        52.1% (56%量)
+B_ 可能轮不到   38.6% (30%量)    B_ 可能轮不到   44.5% (35%量)
+C  更优价在前    1.4%             C  更优价在前    1.6%
+?  不可判        1.2%             ?  不可判        1.4%
+
+realized 按记账        $38.07          $14.17   (state: $39.93 / $14.04 ← 复算吻合)
+realized 只算队首      $14.32          $ 9.02   ← 悲观下界
+依赖同价成交的比例      62.4%            36.4%
+```
+
+结论(决策级):
+
+1. **两个盘在悲观下界下仍为正** → 策略的 realized 不是纯粹的队列幻觉。
+2. 但**对称盘有 62% 的 realized 依赖"同价有人排在我们前面"的成交**,门控盘只有 36%
+   → 门控盘(只在腿价 ≤ 模型公允值时挂)**对队列假设更鲁棒**。
+3. A/B 差距从 +$25 收窄到 **+$5.3**(仍是对称盘胜,但薄)。
+
+### 62.3 已知歧义 + 已加的仪器化
+
+> **勘误(§63.6)**:62.2 的结论 2「门控盘对队列假设更鲁棒」是**样本错配**(门控盘
+> 只有 11Z 之后的数据 + epoch 汇总把 A 类占比随小时的漂移混在一起)。放到同一窗口
+> 用三个仪器对照,答案相反:对称盘更耐队列。详见 §63.6。
+
+
+类 B_ 的判定依赖「打印时另有 maker 与同价」——**谁先到这个价位无法回溯**(我们的报价
+是虚构的,不在真实盘口里)。
+
+因此给 `shadow.py` 加了**报价时刻仪器化**:建 interval 时记录该腿当时的真实最优买价与
+挂量(`q_bid`/`q_bid_sz`),成交事件里一并落盘。未来的成交可**决定性**分类:
+
+* `q_bid < 我们价` → 我们**开了一个此前不存在的价位** → 后来者都在我们后面 → 队首;
+* `q_bid == 我们价` → 我们**加入已有价位**,`q_bid_sz` 就是排在我们前面的量;
+* `q_bid > 我们价` → 我们挂在更优价后面。
+
+`queue_check.py` 已优先用这套字段(旧成交自动回退到快照法,并把两个 cohort 分开报数)。
+影子盘已重启加载该逻辑。
+**仪器化已实测生效**:重启后新建的 interval 立即带上真实盘口(样例:
+`price 0.09 / q_bid 0.09 / q_bid_sz 30.0`,即我们**加入**了一个 30 股在前面的价位;
+另一例 `price 0.10 / q_bid 0.09` 即我们**开出新价位**)。老 interval(重启前建)遗留
+`q_bid=null` 会自动回退快照法,并在 cohort 计数里单列,不会污染结论。
+
+`status.py` 新增一行常驻显示:`booked $X / queue-head-only $Y (head fills Z%)`,
+两个盘各一行 —— 上实盘前的"诚实下界"随时可见。
+
+回归:`scripts/test_queue_check.py`(quote-time 四类判定与优先级、快照回退与过期→`?`、
+重放只保留指定成交、state 纪元对齐)。
+---
+
+## §63 队列重放:把「队列位置」直接做进 P&L(§62 的严格版)
+
+§62 是**事后分类**:先接受影子的全部成交,再按快照把每笔标成 A/B/B_/C/?,最后只留 A+B 求下界。
+它有个结构性乐观:类 B(打印量 > 该档挂量)被当作「我们吃到**全部**」,而真正的 FIFO 下
+即使该档被吃穿,我们也只拿到**剩余量**。§62 的 `B_` 又依赖「打印时同价上有多少量」这个
+只能间接推断的量。§63 不再分类,而是**用显式队列模型把报价重放一遍**,
+让队列位置直接进入成交/P&L 计算。
+
+### 63.1 方法(`scripts/queue_replay.py`)
+
+输入:`<state-dir>/state.json` 的 **interval**(我们真实的报价:价、量、起止时刻、报价时刻的
+真实最优买价/挂量 `q_bid`/`q_bid_sz`)+ `data/tape/gt.jsonl`(权威打印)。
+
+队列模型(每笔打印先喂给排在我们前面的人,剩下的才轮到我们):
+
+| 报价时刻我们的价 vs 真实最优买价 | `ahead`(排在我们前面的量) |
+|---|---|
+| 我们价 **>** 最优买价 | 0 —— 这个价位是我们**开**的,后来者都在我们后面 |
+| 我们价 **=** 最优买价 | `q_bid_sz` —— 我们**加入**已有队列 |
+| 我们价 **<** 最优买价 | `q_bid_sz` —— 我们排在更优价后面(下界:更深的档未建模) |
+| 缺 `q_bid`(§62.3 仪器化之前建的 interval) | 用报价时刻的盘口快照回退;连快照都没有 → 0 并**计数上报** |
+
+渠道语义与影子完全一致(direct:同腿 SELL 且 px ≤ 我们价;mint:对腿 BUY 且 1-px ≤ 我们价);
+`pair-cost cap` 也在成交时逐笔执行(与 `shadow.process_prints` 同构)。
+
+两种模式:
+* `--mode queue` FIFO 模型(默认,要看的数);
+* `--mode optimistic` `ahead := 0`,复现影子的成交模型 —— 用它做**自检**(`--validate`)。
+
+两种视图:
+* **seeded**(默认):从**事件日志反推**窗口起点的库存再重放(见 63.2);
+* `--no-seed` **flow**:零库存,只统计「双腿都在窗口内成交」的配对 —— 更保守的纯流量视图。
+
+### 63.2 两个必须修的坑(都是先错后对的实测)
+
+1. **REBUILD:绝不能从 `state.remaining` 起步。** `remaining` 已经被影子把窗口内那些打印
+   扣过一次;重放又把同一批打印从头喂一遍 → **双重扣减**。首测 coverage 只有
+   **37%(46/126)**。改成每个 interval 从**原始 `size`** 重建后 → **96%(120/128)**。
+   重放必须整体理解为「这 2h 这些报价能挣多少」,而不是对 `state.realized` 的增量。
+2. **种子库存要从事件日志反推,不能从 positions 倒扣。** 窗口起点若为零库存,
+   「一条腿在窗口前买入、另一条腿在窗口内买入」的收益全部看不见:实测 realized 只有
+   **$1.46**,而影子同一窗口账面是 **$4.47**。正确做法是把整个 epoch 的 fill 按
+   `print_ts`、settle 按 `ts` 重放(边界自洽:结算前的 merge 只可能吃掉 `print_ts` 更早的
+   fill),反推出窗口起点的库存/成本再开跑 → 复现 **$3.68–4.14 vs 账面 $4.06**。
+3. **`ahead` 语义 bug(本轮自查发现)**:旧实现只要 `q_bid` 存在就扣 `q_bid_sz`,
+   连「我们开出新价位」(价格高于当时最优买价)也扣 —— 与文档模型自相矛盾。
+   修正为 `price > bid → 0`,并把 `head/join/behind/?` 分类与 `ahead` 统一到同一个
+   `levels` 视图上。
+
+### 63.3 实测(滚动 2h 窗口,2026-10-14 15:25 CST,窗口 13:17–15:25)
+
+| | 对称盘 `data/shadow` | 门控盘 `data/shadow_vg` |
+|---|---|---|
+| 窗口内 interval | 8454(head 63% / join 37%) | 9197(head 56% / join 44%) |
+| 队列吸收的量 | 2058 / 7500 触及我们价位的打印量 | 2704 / 9483 |
+| 影子模型(seeded 视图) | 125 笔 → realized **$3.68** | 155 笔 → **$3.61** |
+| **FIFO(seeded 视图)** | 78 笔 → **$3.27**(−11%) | 93 笔 → **$2.48**(−31%) |
+| 影子模型(flow 视图) | $1.16 | $1.09 |
+| **FIFO(flow 视图)** | **$0.97**(−16%) | **$0.26**(−76%) |
+| 影子同窗口账面 | $4.06 | $3.83 |
+| 自检 coverage(optimistic) | 94%(120/128) | 96%(150/157) |
+
+结论:
+
+1. **FIFO 下两个盘仍为正** → 策略的 realized 不是队列幻觉(与 §62 一致)。
+2. 但队列惩罚**不对称**,而且比 §62 读出来的更重:对称盘只掉 11~16%,
+   门控盘掉 31%(seeded)/ 76%(flow)。**§62「门控盘对队列更鲁棒」的初读被推翻** ——
+   那正是类 B「全量成交」假设的系统性偏差:门控盘 join 已有价位的比例更高(44% vs 37%),
+   每次 join 都被 §62 高估,被 §63 正确折价。
+3. flow 视图(零库存、只算窗口内双腿闭合)里门控盘几乎归零($0.26):
+   它的配对更依赖「每一笔都能拿到」,也就更依赖队列位置。
+4. 因此上实盘的「诚实下界」应引用 **§63 FIFO(seeded)**;`--no-seed`(flow)是更保守的另一口径。
+   §62 的「只算队首」(硬过滤)是**另一种**、更粗暴的悲观口径,不能直接与本节数字比大小
+   —— 两者的差别在 63.6 里做了同窗口对照。
+
+### 63.4 已知边界(写在前面,避免过度解读)
+
+* **2h 滚动窗口**:state 只保留最近 2h 的 interval,所以这是「稳态最近 2h」的口径,
+  不是全 epoch;seeded 视图含「窗口开始前就持有的库存」的兑现收益(对做市商是真实稳态口径),
+  flow 视图则完全不含。
+* **窗口按 `print_ts` 划分**:被影子在窗口内记账、但打印时间在窗口前的成交(每窗口约 19 笔)
+  归上一个窗口,不重复计。
+* 快照回退的 `ahead` 是近似(用最优档的挂量代表我们价位前面的量);
+  未知 → 0 且计数(当前 0 个未知)。
+* 合并时机:重放是「成交即合并」,影子是每周期(90s)合并一次 —— 对 2h 总量无影响。
+* 自检 coverage 96% 而非 100%:影子同时吃 `trades.jsonl`(窗口内只有 8 条不在 gt.jsonl)、
+  pair-cap 的候选重定向差异、以及窗口边界。
+
+### 63.5 常驻化
+
+* `status.py` 新增一节:`shadow model $X / FIFO $Y (n/m fills, desk booked $Z)` 两行;
+* `adjudicate.py`(每小时常驻)每次同时打印该行,并把结果**追加**到
+  `data/queue_replay.jsonl`(滚动证据,裁决时可直接看趋势);
+* 回归:`scripts/test_queue_replay.py` —— REBUILD 语义、FIFO head/join、未知 ahead 计数、
+  pair-cap + $1 合并记账、窗口闭合、coverage 口径、事件日志反推种子库存与窗口账面。
+
+### 63.6 同窗口交叉核对:与 §62 的口径分歧从哪来
+
+§62 的 epoch 口径说「门控盘对队列更鲁棒」($14.59/$38.43=38% vs $9.18/$14.82=62%),
+§63 的 FIFO 说相反。把两个仪器放到**同一个窗口、同一批成交**上,分歧就消失了
+(2026-10-14 13:28 起,对称盘 116 笔 / 门控盘 146 笔窗口内成交):
+
+| 同窗口口径 | 对称盘 | 门控盘 |
+|---|---|---|
+| §62 硬过滤(只留 A 类,零库存) | $1.04 / $1.30 = **80%** | $0.27 / $0.54 = **50%** |
+| §63 FIFO(flow,零库存) | $1.10 / $1.22 = **90%** | $0.16 / $1.11 = **15%** |
+| §63 FIFO(seeded) | $3.21 / $3.44 = **93%** | $3.13 / $4.31 = **73%** |
+| 影子模型同窗口账面 | $3.88 | $4.53 |
+
+三个仪器**同向**:当前行情段里对称盘比门控盘更耐队列。分歧的真因是 **A 类占比随
+行情/时间漂移**,epoch 汇总把不同时代混在一起了(§62 的 epoch 数还叠加了
+「早期账单决定后期库存链」的蝴蝶效应):
+
+```
+逐小时 A(队首)占比        09Z    10Z    11Z    12Z    13Z    14Z    15Z
+对称盘                    84%    77%    60%    52%    57%    47%    52%
+门控盘                     -      -     58%    47%    53%    38%    50%
+```
+
+所以 **§62.2 的结论 2「门控盘对队列假设更鲁棒得多」应视为被本节推翻**:那是
+「门控盘只有 11Z 之后的数据 + epoch 汇总」造成的样本错配;在**可比的窗口**上,
+两个仪器都给出相反且一致的答案。§62 仍然有效的是它的分类学(A/B/B_/C 占比、
+"B ≡ 全量成交"这个乐观假设的存在性)和对「不是队列幻觉」的佐证。
+
+**决策影响**:目前 A/B 的累计 realized(对称 $40.30 / 门控 $14.68)与队列鲁棒性
+(§63)两项都指向对称盘;门控盘唯一的原始卖点(队列更鲁棒)在严格仪器下不成立。
+最终裁决仍以明日结算后的 `adjudicate.py` 为准(见 §64 待写)。
+---
+
+## §64 结算事前登记:把「模型 vs 市场 vs 实际」在结算前写死
+
+结算是这套系统唯一无法回滚的检验,也是最容易被事后解释的一步(「这个桶本来就不该
+买」)。所以本轮加了一个**事前登记**节点:在结算发生之前,把每个持仓的两种兑现预测
+冻结到磁盘。
+
+工具:`scripts/preregister_settle.py` → `data/prereg/prereg_<UTC date>_<arm>.json`
+(记录 state 文件 sha1、逐仓位的 `p_yes` / 市场中间价 / 预期兑现额;**拒绝覆盖**已有文件,
+保证不可篡改)。回归:`scripts/test_preregister.py`(聚合口径 / 不覆盖 / 对已结算市场
+的 `--verify` 记账)。
+
+### 64.1 冻结记录(2026-10-14 15:34 CST)
+
+| arm | 结算批次(`end`) | 仓位 | 成本 | **模型预期兑现** | **市场价隐含兑现** |
+|---|---|---|---|---|---|
+| 对称盘 | 10-14T12:00Z | 92 | $769.88 | *(无模型,见 64.2)* | $697.32 |
+| 对称盘 | 10-15T12:00Z | 93 | $710.38 | $781.42 | $687.91 |
+| 门控盘 | 10-14T12:00Z | 87 | $680.64 | *(无模型)* | $638.23 |
+| 门控盘 | 10-15T12:00Z | 106 | $841.49 | $1,148.82 | $812.86 |
+
+两个读法(都由明天实际结算裁决):
+
+1. **市场价把我们现在的库存估得低于成本**(10-15 批次:市场隐含 $687.91 < 成本 $710.38)
+   —— 即按当前盘口平仓会亏。这是做市库存的正常形态(我们吃的就是 taker 不想要的腿),
+   但它把风险也说清楚了:兑现完全取决于**天气层是否比市场更准**。
+2. **模型认为库存是赚的**(10-15 批次 $781.42 > 成本 $710.38),门控盘尤其激进
+   ($1,148.82 vs 市场 $812.86)。`eq_wx` 与市场价的裂口就在这里;明天实际结算会
+   直接告诉我们谁对。
+
+### 64.2 10-14T12Z 批次的模型登记缺口(诚实记录)
+
+天气层在事件的**当地观测日**开始之后就不再给该事件定价(否则会把「已观测极值」
+当成预测 —— 档位被钉成 0/1)。所以 10-14 的桶在今天 14:33 CST 之后的 probs 文件里
+已经不存在(现存 3 个 probs 文件只含 10-15/10-16)。因此:
+
+* 10-14 批次现在只有**市场隐含**的事前登记,**没有模型登记**;
+* 明天对该批次能做的检验:市场隐含 vs 实际(以及不依赖模型的 realized+settled A/B 对比)。
+
+**前向修复(已完成)**:影子的 interval 现在同时记录报价时刻的模型 p_yes(`q_pyes`),
+成交事件一并落盘 —— 此后每个仓位天然带着「成交时刻的模型看法」,任何 cohort 都能
+等价于自动事前登记。两个影子盘已重启验证字段生效(样例
+`price 0.55 / q_bid 0.55 / q_pyes 0.2318`)。
+
+### 64.3 结算后的固定流程(判定标准先写在结算前)
+
+```bash
+python3 scripts/reconcile_settle.py                  # 持仓 vs 实际结算
+python3 scripts/preregister_settle.py --verify data/prereg/prereg_2026-10-14_data_shadow.json
+python3 scripts/preregister_settle.py --verify data/prereg/prereg_2026-10-14_data_shadow_vg.json
+python3 scripts/adjudicate.py                        # realized+settled(含 §63 FIFO 行)
+python3 scripts/gate_scorecard.py --days 14          # 门控 vs 已结算结果
+```
+
+判定标准(事前写死):
+
+1. 10-14 批次 **ACTUAL ≈ 市场隐含** → 天气层在尾部没有优势,`eq_wx` 是虚的;
+   **ACTUAL ≈ 模型预期** → `eq_wx` 可信(该批次无模型登记,以 10-15 批次的 model 列替代检验)。
+2. A/B 终判只用 **realized+settled**(绝不引用 `eq_wx`);
+   若两盘打平,则以 §63 的 FIFO 口径为第二判据。
+3. `--verify` 的 Brier 只对「有模型登记」的已结算仓位计算,样本量随批次累积。
+---
+
+### 63.7 报价位置的反事实实验(`--shift-joins`)
+
+队列重放还能回答一个策略问题:**如果我们永远站在队首,会不会更赚?**
+`queue_replay.py --shift-joins` 把每个 JOIN 型报价上移 1 tick(变成 HEAD,`ahead=0`),
+并拒绝会上穿 ask 的(那会变成 taker,post-only 拒单),然后用**同一批打印**重放。
+
+实测(冻结 2026-10-14 15:41 CST,滚动 2h):
+
+| | 对称盘 | 门控盘 |
+|---|---|---|
+| JOIN 占比 | 37% | 45% |
+| 拒绝上移(会穿 ask) | 275 | 526 |
+| FIFO fills 基线 → 上移 | 54 → **100**(+85%) | 62 → **120**(+94%) |
+| FIFO realized(seeded)基线 → 上移 | $3.07 → **$2.99**(−3%) | $3.29 → **$3.32**(+1%) |
+| FIFO realized(flow)基线 → 上移 | $0.96 → **$1.03**(+7%) | $0.06 → **$0.23**(4×,绝对值极小) |
+
+结论:
+
+1. **队列位置的成本就是 1 tick**:上移能拿回 +85~94% 的成交量,但每笔少赚 1 tick,
+   seeded 口径下 realized 基本持平 → 「排队 vs 抢价」在已观测的成交上**近乎等价**。
+2. flow(冷启动)口径下上移略好(+7% / +$0.17),说明**没有存量库存时**更激进的挂价
+   有点优势,但没有量级差异。
+3. 因此队列位置**不是** P&L 的主要杠杆(与 §63.3 一致:队列惩罚 11~31%,而主动上移
+   并不能改善)。现行规则(模型价允许时 improve 1 tick,否则 join 收下那一 tick 的边际)
+   被这个实验验证是合理的。
+4. **限制**:重放假设打印外生(无需求弹性)。真实盘口里挂到队首会改变 taker 的选择
+   (可能吃到更多,也可能吃到更毒的流),模型无法表达 —— 本实验只能说明
+   「在已观测到的打印上,上移不划算」,不能说明真实世界里上移无益。
+
+---
+
+## §65 资金效率:A/B 的第二判据
+
+§62-63 的 A/B 都用**绝对美元**,但真正上实盘时约束是**有限资金**。用事件日志重建
+每时每刻的库存成本(成交扣现金进库存,merge/settle 把现金还回来),得到:
+
+* `avg inventory`(时间加权平均库存成本)= 这条策略实际占用的资金;
+* `turnover` = 累计成交名义额 / 平均库存;
+* `realized / avg inventory` = 单位占用资金的收益(epoch 口径);
+* `holding` = Little 定律 L/λ(平均库存股数 ÷ 成交速率),即一条腿平均压多久。
+
+**公平窗口**:两个盘不是同时启动的(门控盘 11:04 才有数据),所以按**重叠窗口**
+(2026-10-14 11:04 起 4.63h)对比:
+
+| | 对称盘 | 门控盘 |
+|---|---|---|
+| 窗口内成交名义额 / 股数 | $2,233.9 / 5,307.5 sh | $1,999.6 / 5,001.4 sh |
+| 平均库存 | $2,075.27 | $1,048.08 |
+| realized | $+38.63 | $+15.38 |
+| **realized / 平均库存** | **+1.86%** | **+1.47%** |
+| turnover | 1.08x | 1.91x |
+| holding(L/λ) | 4.38h | 2.58h |
+
+结论:
+
+1. **资本维度上对称盘仍然赢,但优势小得多**:绝对 realized 是 2.5:1,单位资金收益只有
+   1.26:1。门控盘用**一半的库存**挣到了 40% 的钱。
+2. 门控盘的真实短板是**资金利用率不足**(同样的窗口,它只敢投 $1.0k 库存、拿到的
+   绝对收益低),而不是「单位资金不赚钱」—— 它只是没那么激进地吃单。
+3. 样本只有 4.6h,任何「日化/年化」外推都不可靠;这里的数字只用于**两盘相对比较**。
+4. `adjudicate.py` 的裁决输出已加入该口径(默认打印重叠窗口的 capital 行),
+   `scripts/capital_efficiency.py` 可单独复跑;回归 `scripts/test_capital_efficiency.py`
+   (库存序列、子窗口起点、Little 定律口径)。
+
+**当前三轮判据汇总(都指向同一侧)**:
+
+| 判据 | 对称盘 | 门控盘 | 胜者 |
+|---|---|---|---|
+| 累计 realized(epoch) | $40.49 | $15.38 | 对称 |
+| 队列鲁棒性(§63.6 同窗口三仪器) | 90~93% | 15~73% | 对称 |
+| 单位资金收益(§65 重叠窗口) | +1.86% | +1.47% | 对称 |
+| 资金利用率(turnover) | 1.08x | 1.91x | 门控 |
+
+门控盘唯一赢在周转率;若未来要重新评估它,应当测的是「提高门控盘的挂单量/覆盖面」,
+而不是继续论证它的队列位置优势(§62.2 的旧读法已被 §63.6 推翻)。
+---
+
+## §66 结算前的「市场定论」标记:`cohort_mark.py`(以及对 §64.1 的一处修正)
+
+### 66.1 方法
+
+温度市场在**观测日结束之后、正式结算之前**通常已经收敛:死桶报 0.001,活桶报 0.999。
+所以用**当前 CLOB 价**给每个持仓打标,就是结算的一个近乎无偏的预估 —— 而且它比结算早
+若干小时,可以拿来检验 `eq_wx`(我们自己的模型标记)。
+
+`scripts/cohort_mark.py --end <endDate>`:逐条件取 `clob.polymarket.com/markets/<cond>`
+的 YES 价(pmlib 缓存),算 `yes*py + no*(1-py)`,并按
+`dead(<2c) / locked(>98c) / contested` 分组。
+
+### 66.2 实测(2026-10-14 约 15:50 CST,`10-14T12:00Z` 批次)
+
+| | 对称盘 `data/shadow` | 门控盘 `data/shadow_vg` |
+|---|---|---|
+| 仓位 n | 92 | 87 |
+| 成本 | $769.88 | $680.64 |
+| **当前 CLOB 标记** | **$781.79(+$11.90,+1.5%)** | **$716.66(+$36.02,+5.3%)** |
+| dead<2c 组 | n=27,$256.64 → $282.06(+25.43) | n=26,$260.88 → $310.67(+49.79) |
+| locked>98c 组 | n=4,$4.05 → $0.43(−3.62) | n=4,$6.06 → $11.21(+5.15) |
+| contested 组 | n=61,$509.20 → $499.30(−9.90) | n=57,$413.70 → $394.78(−18.91) |
+| **两盘合并(去重条件)** | 109 个条件:$878.80 → **$888.10(+$9.31,+1.1%)** |
+
+读法:两个盘的 10-14 批次在结算前都是**小幅为正**,利润全部来自「死市场里的 NO 腿」
+(我们在市场判定之前买到的赢方腿),未定盘口部分是负的(买入后中间价对我们不利,
+是库存的常态)。门控盘在这一批更赚,因为它只买 ≤ 模型公允值的腿 —— 也就是更常买到
+这些后来变成赢家的便宜腿。
+
+### 66.3 修正 §64.1 的「市场价隐含兑现」
+
+§64.1 那一列用的是 `_books_last`(我们记录的盘口快照),算出 10-14 批次 −$73/−$42。
+**但市场一旦掉出宇宙,recorder 就不再刷新它的盘口**:10-14 批次的市场几小时前就已
+掉出(`universe()` 按 gamma 的 `active/closed` + `endDate` 过滤,而 CLOB 此时仍在
+`accepting_orders: True` 地交易它们)。所以那一列是**陈旧快照**,不是市场共识。
+
+用当前 CLOB 价重算后符号翻转:
+
+| 口径 | 对称盘 10-14 | 门控盘 10-14 |
+|---|---|---|
+| §64.1 快照口径(陈旧) | $697.32(−$72.57) | $638.23(−$42.41) |
+| §66 当前 CLOB 口径 | $781.79(+$11.90) | $716.66(+$36.02) |
+
+**结论修正**:市场并没有认为这批库存必亏;「市场比我们悲观」这个说法在 10-14 批次上
+不成立。`preregister_settle.py` 已新增 `--clob`(当前 CLOB 价列,带缓存),
+今后的登记同时冻结「模型 / 快照 / 当前 CLOB」三个口径。
+
+同时这解释了 §64.2 的另一个假象:我们以为天气层「停止定价」了 10-14 事件,其实
+`annotate()` 并不按日期过滤 —— 是**宇宙**先把这些市场剔除了(见 `universe()` 的
+`active/closed` 过滤),`annotate()` 只覆盖宇宙内的市场。天气层对这些桶的最后一次
+定价写在 `data/weather/pyes_ledger.jsonl`(append-only 台账)里,可用它做真正的
+事后评分。
+
+### 66.4 明日核对
+
+结算后 `cohort_mark.py` 的 mark 与 `preregister_settle.py --verify` 的 ACTUAL 应当
+接近一致(差值 = 「提前一天用市场价预估结算」的误差),这本身是一次有意义的校验;
+若差得远,说明收敛价在结算前并不可信,以后的事前登记就得以 CLOB 口径为主。
+
+回归:`scripts/test_cohort_mark.py`(赔付数学、dead/locked/contested 分组、无价仓位
+计入成本但不计入标记 —— 绝不悄悄按 0 估值)。
+
+## §67 诚实权益曲线:realized / 自评 / 市价三个口径差多远
+
+影子盘此前只有两个数字面:事件日志的 `realized`(只认已配对/已结算)与 state.json 的
+`eq_mkt`/`eq_wx`(瞬时自评)。谁都回答不了「账面随时间怎么走、走路时市场认不认这个价」。
+本节把它做成一个可复跑的工具 `scripts/equity_curve.py`。
+
+### 67.1 方法
+
+```
+equity(t) = cash(t) + Σ_cond [ yes(t)·mark_yes(t) + no(t)·mark_no(t) ]
+```
+
+- 重建是 **state-anchored 反向退账**:state.json 在右端精确,事件日志( fill/merge/settle)
+  往回退 —— 起点 = 当前持仓 − 全部事件,再正向走路。影子盘每次重启前的旧世代
+  事件默认不采样(采样从 `state.started` 起),避免把数次状态手术混进同一条线。
+- `realized(t)` 同法退账(merge gain / settle pnl),`cash(t)` 同法退账。
+- **四个 mark 口径全部显式列出,不允许偷偷挑一个**:
+
+| 口径 | 来源 | 性质 |
+|---|---|---|
+| tape | 我们录的最后一笔盘口中间价 | 市场掉出宇宙后会冻结 → 打 stale 标 |
+| flat 0.5 | 影子盘自己的约定(book >15min 未更新按 0.5 计) | 与 `state.eq_mkt` 对账,差 <$3 |
+| hist | CLOB `prices-history` 最后一笔成交价(10min 粒度、逐 token、本地缓存) | 掉出宇宙后仍然有效 |
+| book | CLOB 实时订单簿 bid/ask(force 抓取,落盘时间戳) | "现在"的最强证据 |
+
+### 67.2 实测(2026-10-14 16:09 CST,5min 网格,216-217 个样本)
+
+| 终值口径 | 对称盘 | 门控盘 |
+|---|---|---|
+| tape mid(49%/42% 库存陈旧) | −$63.05 | −$63.32 |
+| tape bid(悲观清理价) | −$149.37 | −$153.09 |
+| flat 0.5(= 盘子自评 eq_mkt) | +$257.20 | +$254.81 |
+| **CLOB hist(最后一笔成交)** | **+$7.39** | **+$20.76** |
+| **CLOB book mid(实时盘口)** | **−$17.82** | **+$6.53** |
+| CLOB book bid | −$61.84 | −$42.49 |
+| 同期 realized | +$41.09 | +$15.58 |
+| 同期 eq_wx(模型自评) | +$402.34 | +$624.05 |
+
+**四个口径横跨 −$63 到 +$624**,这就是「账面权益」在结算前的真实不确定度。
+tape 与 flat 两口径的两个理由都在别的节点找到过(§64.1 / §66.3):
+tape 在掉出宇宙后冻结,flat 把「最后一笔是 0.002 的死市场」按 0.5 计。两个 CLOB 口径
+覆盖 99-100% 库存价值,彼此差 $14-25(最后一笔 vs 现盘口),是当前唯一可信的"账面"。
+
+### 67.3 三个修正 / 发现
+
+1. **`markets/<cond>` 文档的 `price` 字段不可信。** `pmlib.fetch` 是永久缓存,文档可能
+   是几天前抓的。实测:某市场 doc 说 Yes 0.07,实时订单簿是 **0.99/0.996**;另一个 doc
+   说 0.5/0.5,实际 NO 侧 bid 0.999、YES 侧只有 ask 0.001。`--clob` 因此改为直接抓
+   `/book?token_id=`,token id 取自 doc(不可变),价格用 force 抓并落盘时间戳
+   (`data/clob_now.json`)。这个坑是 §66 那次「CLOB 翻转」的同源兄弟:凡是 `price` 字段
+   都要问一句"这个缓存多老了"。
+2. **tape 曲线在宇宙掉出之后系统性偏低**(不是噪声):49%/42% 的库存价值躺在 >10min
+   陈旧的快照上,而 CLOB 历史显示这些市场后来几乎全部朝「更像我方赢」的方向收敛
+   (与 §66 的 +$85 翻转同源)。所以"账面一路阴跌到 −$63"里有一半是标记残缺。
+3. **自评 `eq_wx` 不能当账面**(+$402/+$624 vs 市价 ±$20):它是天气层 p_yes 的自评,
+   结算前没有市场背书;但它也是模型相对市场的"分歧仓位"清单,今晚结算就是它的判卷。
+
+### 67.4 曲线形状(hist 口径,每小时)
+
+| 时刻 | 对称盘 mid | 对称盘 hist | 门控盘 mid | 门控盘 hist | 库存(对称/门控) |
+|---|---|---|---|---|---|
+| 11:0x | +0.12 | +2.28 | +12.69 | +12.69 | $146 / $0 |
+| 12:00 | −26.63 | −22.34 | −36.29 | −34.44 | $710 / $674 |
+| 13:0x | −40.38 | −8.70 | −27.94 | +45.40 | $1020 / $909 |
+| 14:0x | −42.74 | +45.45 | −52.08 | +25.43 | $1186 / $1254 |
+| 15:0x | −47.14 | +44.52 | −52.62 | +19.14 | $1366 / $1419 |
+| 16:0x | −50.44 | +7.39 | −63.41 | +12.57 | $1447 / $1511 |
+
+真实回撤集中在中午(对称盘 hist 谷 −$55.15,门控盘 −$41.10),下午随死市场收敛回升
+(对称盘峰 +$51.42,门控盘 +$61.24)。也就是说当日 P&L 的形状是「上午逆风、下午收敛」,
+而不是 tape 口径画的「一路阴跌」。这个形状和 §65 的持有时间(4.4h/2.6h)互相吻合:
+利润不是来自持续持有,而是来自「耐心等到市场朝我方收敛」。
+
+### 67.5 A/B 第四判据:市价口径下两边是平的(赢家取决于用哪个口径)
+
+| 判据 | 赢家 | 幅度 |
+|---|---|---|
+| realized | 对称盘 | +$41.1 vs +$15.6 |
+| 队列鲁棒(§63) | 对称盘 | A-only 80% vs 50%;flow 90% vs 15% |
+| 资金效率(§65) | 对称盘 | +1.86% vs +1.47% |
+| **市价权益(本节)** | **门控盘**(两个 CLOB 口径都是) | hist +$13.4;book +$24.4 |
+| 模型自评 eq_wx | 门控盘 | +$222 |
+
+对称盘的 realized 领先是用**未实现浮亏**换的:live 口径下它的开仓账面 −$17.8
+(相对 realized 是 −$58.9 的浮亏),门控盘 +$6.5(浮亏仅 −$9.1)。两边差额($30-47)
+小于单一标记方法内的口径噪声($14-25),所以「谁更优」在这一层**不下结论** —— 今晚
+21:00 CST 的结算(§64.3 的既定流程)才是这一层的终判。判定标准已写死:若 live 口径的
+浮亏差在结算后消失(即对称盘的 deep-stale 库存按 CLOB 收敛价兑现),对称盘的
+realized 领先就是真的;若浮亏成真,则门控盘在权益口径反超,需要重估对称盘的
+「无门控」是否在死市场里接了太多下跌中的刀。
+
+### 67.6 用法 + 回归
+
+```bash
+python3 scripts/equity_curve.py                      # tape/flat 两口径(离线,秒级)
+python3 scripts/equity_curve.py --clob               # + 实时订单簿(--json/--csv 输出)
+python3 scripts/equity_curve.py --clob --clob-history # + CLOB 历史价全曲线(首次约 2.5min,
+                                                      #   缓存在 data/clob_history/<token>.json)
+```
+
+回归:`scripts/test_equity_curve.py`(state 反向退账、买在中间价权益不动、merge 现金流、
+future-book/no-book 的陈旧标记、flat 口径、子窗口、回撤/水下占比/TWA、CSV 导出)。
+产物:`data/equity_curve.csv`(长表,含 stale_frac/hist_cov)、`logs_equity_curve.txt`。
+
+### 67.7 常驻化与可见性
+
+- `adjudicate.py --watch` 现在带 `--equity-live`(watchdog 表已更新):每小时裁决行里
+  多一行四种口径的市价权益 + 一行 CLOB hist/live-book,同时打印 `stale%`。
+  `market marks: mid $-65.04 (vs realized $-106.24)  flat $+255.20  stale 47%  maxDD $70.24`
+  / `equity (CLOB hist) $+7.90   (live book $-19.31 / bid $-65.34)`。
+  实测一轮 7.4s(缓存命中;首轮含抓取约 2-3 分钟),不阻塞主流程。
+- `status.py` 的每个影子段新增一行 `market marks: equity(mid) ... flat ... stale ... maxDD`。
+- 守护周期从 24h 提到 **7 天**(`--minutes 10080`),覆盖 10-14T12Z(今晚)与 10-15T12Z
+  (明晚)两个结算窗口,避免裁决/采集在结算前一刻自然到期。
+- `data/clob_history/` 落盘逐 token 的 CLOB 成交价历史(每天 `interval=1d`,滚动),
+  `data/clob_now.json` 落盘实时盘口快照(带抓取时间戳,`--max-age` 900s)。
+
+## §68 结算守卫:closed 但未决的市场绝不能被"结算"
+
+写 §67 的 CLOB 取价时顺手审计了结算路径,发现一个**会永久毁库存**的隐患。
+
+### 68.1 问题
+
+`shadow.settle()` 与 `pmlib.resolved_winner()` 的判定是:
+
+```python
+if d.get('closed'):                       # 市场已关闭
+    win = {outcome: bool(winner) for ...} # 收集两个 token 的 winner 标志
+    if 'yes' in win and 'no' in win:      # ← 只要两个键都在就接受!
+        ...结算...
+```
+
+但实测里存在(且很容易出现)**`closed=True` 而两个 token 的 `winner` 都是 false**
+的中间态:市场停止交易 ≠ UMA 已定出赢家。此时:
+
+- `shadow.settle()` 会写一条 `payout=0` 的 settle 事件并把仓位清零 → **库存被销毁**、
+  账面记一笔全损,而且**不可逆**(state 只保存零仓位后的结果);
+- `pmlib.resolved_winner()` 会把这个 `{'yes': False, 'no': False}` 写进
+  `data/settled_cache.json` —— 那个缓存是**永久**的,后续 `adjudicate.py` /
+  `reconcile_settle.py` / `gate_scorecard.py` / `edge_ledger.py` 全都会读到这个
+  假决议,一路错到底。
+
+证据:我们对持仓市场逐个查过 CLOB——已定赢的市场是 `closed=True` 且恰好一个
+`winner=True`(抽查 6 个 10-13 桶全部如此);而未定的市场(如 `0x00aa8a2b`,
+end 10-14T00:00Z 已过 8 小时)是 `closed=False`、`winner` 双双 false、价格
+0.001/0.999 仍在 `accepting_orders`。也就是说 `closed=True`+双 false 的窗口即使
+罕见也完全可能出现在"停止交易、等待 UMA"的几小时里 —— 而这个窗口正好是
+我们每 60 分钟轮询 settle() 的时刻。我们的 92 个 10-14 仓位今晚 20:00Z 关市,
+21:00 起 settle() 就会开始对着这个状态轮询。
+
+### 68.2 修复(四处 + 回归)
+
+审计沿着"谁读 winner/决议"全链路走了一遍,共四处:
+
+1. `shadow.settle()`:`if win['yes'] == win['no']: continue`(未决就等下一轮;
+   真·split 结算在这种表示下也无法用 winner 标志区分,同样应当等);
+2. `pmlib.resolved_winner()`:只有**恰好一方为 True**才接受,并写永久缓存;
+3. `cohort_mark.clob_yes_price()` 的 winner 兜底:双 false 时返回
+   `(None, True, 'unresolved')` 而不是 0 —— 否则它会同时宣称"Yes 必死、No 必兑现",
+   把未决市场按已定结算打进 mark;
+4. `edge_ledger.winners()`(gamma `outcomePrices` 口径):只有 `p>0.99` 或 `p<0.01`
+   才算定局,`~[0.5,0.5]` 的关闭未决市场直接跳过,避免污染"模型 vs 市场"台账。
+
+回归:
+- `test_settle.py` 新增**离线**打桩段:`closed=True`+双 false → 不结算、仓位原样保留、
+  不写缓存;同一轮里正常市场照常结算;`closed=False` 跳过。网络段(真实已结算市场)照旧通过。
+- `test_cohort_mark.py` 新增 `clob_yes_price` 打桩:未决 → `unresolved`(mark=None),
+  已决 → 用 winner 标志。
+- 新增 `test_edge_ledger.py`(离线):gamma 定局过滤(0.5/0.5 跳过)、三要素匹配的
+  Brier 数字逐位核对(our 0.0250 vs market 0.3250)、无数据必须显式说 "no matched" ——
+  这是 4g 之后"模型 vs 市场谁更准"那一步的预演。
+
+修复后重启了两个影子进程(watchdog 60s 内自动拉起新代码),赶在今晚结算窗口之前生效。
+
+## §69 结算后判定自动化:守望器
+
+整个 4g 判定链(reconcile → prereg --verify → cohort_mark → adjudicate + 权益曲线)
+此前需要人肉在结算后逐个跑;而结算发生在批次关市后 **数小时到过夜**(实测未决市场
+关市 8 小时仍未定局,§68.1),很容易错过或在错误的时间点跑。`scripts/post_settle.py`
+把它变成一个常驻守望器:
+
+- 每 `--interval`(默认 30min)对每个 cohort 的**去重条件**做一次决议检查
+  (`pmlib.resolved_winner`,永久缓存;未决的每轮重抓一次);
+- 当该 cohort 的已决议比例 ≥ `--threshold`(默认 80%)时,按**冻结顺序**跑完
+  4g 全链,输出 tee 到 `data/post_settle_<日期>.txt`,并写 `.done` + `.json` 摘要;
+- 跑完后**不退出**(继续 idle),这样 watchdog 视其为存活守护项、
+  不会重复触发;`--force` 用于人工提前重跑。
+- watchdog 表里已带两个批次:`2026-10-14T12:00:00Z` 与 `2026-10-15T12:00:00Z`
+  (10-14 批次:179 个条件、0 已决议,守望已就位)。
+
+回归:`scripts/test_post_settle.py`(跨盘去重计数、阈值门控、冻结流水线顺序与
+报告落盘;全部打桩、离线)。
+
+## §70 结算彩排:五条独立路径必须收敛到同一个数
+
+`post_settle.py` 会在今晚批次决议后自动跑完整 4g 链,但那条链此前从未在**真实规模**
+的数据上端到端跑过(单测都是合成小样本)。`scripts/test_settle_rehearsal.py` 把它
+在真实账本的**临时副本**上完整走一遍:时钟前移到批次 end+grace 之后、CLOB 打桩按
+"最后一笔盘口"宣布赢家(mid ≥ 0.5 → Yes),不碰任何生产文件。
+
+实测(10-14 批次,92 个条件,成本 $769.88):
+
+| 路径 | 结果 |
+|---|---|
+| 1. `shadow.settle()`(打桩决议) | 92 笔结算,pay **$666.76**,pnl −$103.12;cash/realized/仓位清零逐项核对 |
+| 2. `reconcile_settle.py`(结算前账本) | closed 92,pay **$666.76**,pnl −$103.12 |
+| 3. `preregister_settle.py --verify`(冻结文件) | ACTUAL **$666.76**(frozen: model $0.00 / market $697.32) |
+| 4. `cohort_mark.py`(独立取价路径) | mark $667.48(与 1-3 差 = 0.999/0.001 报价面额,<$1) |
+| 5. `adjudicate` + `equity_curve`(结算后副本) | realized −$60.34 = 42.78 − 103.12(state 一致),剩 103 个条件(10-15 批次)未动 |
+
+**彩排抓到一个真 bug**:`reconcile_settle.py` 的 `main()` 用了 `time.time()` 但
+import 里没有 `time` —— 也就是今晚自动链的**第一步**必然 NameError 崩溃(它此前只被
+单测/间接调用过,从未以脚本形态跑过)。已修并实测(现可正常打印 "closed positions: 0")。
+
+另一个口径教训记在这里:同一批 92 个条件、同一成本 $769.88,三个口径给出三个答案 ——
+**最后一笔盘口按"谁赢"二值化 −$103**(彩排用)、**冻结快照按概率期望 −$72.6**(§64.1)、
+**当前 CLOB −$103+$115=+$11.9**(§66)。前两者的差 = 二值化 vs 概率期望,后者 = 快照陈旧。
+今晚 ACTUAL 落地时会三选一,这正是 §64.3 事前写死的判据要检验的东西。
+
+回归:彩排本身即回归(离线、1.5s、全打桩;`test_settle_rehearsal.py`)。
+
+## §71 事件台账 vs state 一致性审计:三处幻影事件的完整归因 + events WAL
+
+**起因**:capital_efficiency / queue_replay / 各类审计消费 `events.jsonl`,而
+settle 与权益只认 `state.json`;两者若漂移,所有"事件口径"的数字都是错的。
+新增 `scripts/ledger_audit.py`(逐条件重放 fill/merge/settle → 与 state 持仓逐腿对账,
+并列出重复 fill 组),本轮把它作为常驻检查项。
+
+### 71.1 审计锚点必须是 state 的谱系起点(否则 120 个伪差异)
+
+盘在上午被多次"重开"(§32/§36/§39:10:03 / 10:21 / 10:41 三次以修正后代码+新 state 重开,
+快照分别归档为 `state_prestationfix/v1_preclean/pre_paircap/phantomloss/pre_endfix`),
+而 `events.jsonl` 是**跨重开累加**的:里面 09:08-10:49 的事件属于已归档的旧账本。
+拿全量事件重放 → shadow 出现 **120 处"差异"**(多为 state 已被手动清零/重建的条件)。
+
+修正:`ledger_audit` 默认用 state 自己的 `started`(= 当前账本诞生时刻;
+shadow 10:49:13 / vg 11:01:55)做重放锚点。结果立刻干净:
+
+| 盘 | 真实差异 | 纯浮点舍入(<1e-3) | 重复 fill 组 |
+|---|---|---|---|
+| shadow | **1** | 56 | 9 |
+| shadow_vg | **2** | 55 | 6 |
+
+### 71.2 三处真实差异:13:35-13:37 的崩溃-重启链(已完全归因)
+
+| 盘 | cond | 腿 | events 重放 | state | 差 |
+|---|---|---|---|---|---|
+| shadow | `0x2e07075a…` | yes | 34.27 | 24.01 | +10.26 = 2×5.13 |
+| shadow_vg | `0x025e9722…` | yes | 50.76 | 16.92 | +33.84 = 2×16.92 |
+| shadow_vg | `0x12f2ab4f…` | no | 35.0 | 15.0 | +20 = 2×10 |
+
+三处都是**同一个 print 被写成 3 条 fill 事件,而 state 只入账 1 次**,
+写入时刻 13:35:45 / 13:36:04 / 13:37:04 与 watchdog 的两条重启记录一一对应。
+完整链条(证据齐全):
+
+1. 13:34:15 cycle 111 正常提交。之后 `data/tape/universe.json` 在盘上被读到坏文件
+   (`{` 开头即断——旧版 recorder/sweeper 是**就地截断写** `open(...,'w')`,
+   被杀在写一半时留下半截文件;当时运行的 shadow 还没有 fallback,行号 88 可证),
+   cycle 112 在 `load_universe()` 抛 `JSONDecodeError`。
+2. 崩溃发生在 `process_prints` **之后**、`save_state` **之前**:fill 事件已写进
+   (进程退出时文件对象 GC flush 落盘),但 positions/offsets/`recent_keys`/
+   `interval.remaining` 全部回滚到 cycle 111。
+3. watchdog 13:36:04 重启 → 从 cycle 111 恢复:同一段 tape 重读、同一 print 键不在
+   recent_keys、interval 的 remaining 也复原 → **再匹配一次**,再写一条事件。13:36:04
+   的那次运行同样崩在 load_universe;13:37:04 第三次运行成功提交。
+4. 净效果:state(真账,缺 state 的"第三次"提交)= 1 份;events = 3 份。
+
+**影响**:settle/权益用 state,不受影响;受污染的是 events 口径 ——
+capital_efficiency 的部署资金、queue_replay 的成交序列各多算 10.26/20/33.84 股。
+
+### 71.3 另一类重复(x2 组)不修,但要计量
+
+8/4 组 x2(同 print_ts、同腿/价/量,写入时刻相同或相隔数分钟)与上述**不同**:
+state 与 events **完全自洽**(state 自己也记了两份),所以不出现在 71.1 的真实差异里。
+来源有三种:(a) tape 层面同一笔成交出现两条不同钱包的记录 —— sweeper 的 `_pkey`
+**故意**带 wallet(实测 ~1% 的经济字段碰撞是真两笔),无法从盘面区分"幻影 vs 第二笔";
+(b) 上午热更新期间 state 被从旧快照恢复过一次,重放窗口内的成交被合法重记;
+(c) 同一笔大 print 在**同一周期**吃穿我们两个同价 interval(17:14:26 实测:
+一笔 sz=60 的 print 一次成交两块 5 股 @0.88;匹配循环本来就是 `left=sz` 逐 interval 消耗,
+两腿各自独立入账)——这条其实是模型对"重挂单仍享队首"的乐观假设,与 §62 的
+queue-head-only 口径配对使用即可。
+两者都保留(成本量级 <$10/盘),但从此**可测**:`ledger_audit` 每次都会列出重复组。
+
+### 71.4 修复三层(已上线)
+
+1. **events WAL**(`shadow.py`):提交顺序固定为
+   `ev.flush()` → `st['ev_size']=文件大小` → `save_state()`;启动时
+   `reconcile_events_file()`:文件大于已提交 → **截断未提交尾部**(这次崩溃正是尾部),
+   小于 → 记 `short` 并重锚,旧 state 无 `ev_size` → `migrated`(采纳当前大小)。
+   语义:事件要么与 state 同批提交、要么被丢弃后由 tape 重放**幂等重建** → exactly-once。
+2. **`load_universe()` 加固**:读失败重试 3 次(1s),仍坏则用上一份好副本;
+   冷启动(无副本)时**跳过该周期**而不是崩溃 —— crash-restart 循环正是幻影事件的温床。
+3. **`ledger_audit.py --prune-dups`**:对 replay>state 的腿,保留重复组中**最后写入**
+   (即其 state 效果被提交)的那份、删多余的;先备份,删后自动重审,**不通过自动回滚**。
+
+**实测验证**(端到端):杀掉 shadow → 注入一条假事件(999 股,122 字节)→
+watchdog 重启 → 日志 `events WAL reconcile: truncated (122 bytes)`,state 的
+`ev_size` 与文件严格相等,`ledger_audit` OK。
+
+### 71.5 历史修剪 + 常驻化
+
+- 修剪:shadow 删 2 条、vg 删 4 条(备份 `events.jsonl.bak_1791968458`),重审
+  **real=0 / stale=0**(rounding 56/55 保留,重复组只读展示);state 未动。
+- `post_settle.py` 的 4g 链新增**第 0 步** `ledger_audit --json data/ledger_audit.json`
+  (不通过 → INCOMPLETE,下轮重试);`status.py` 增加 `ledger:` 一行。
+
+**回归**:`test_ledger_audit.py`(A 崩溃重复→DUP-EXPLAINED→prune 修复;B 自洽重复
+不得误报/误删;C 浮点噪声只进 rounding;幂等)、`test_shadow_wal.py`
+(migrated/truncated/ok/short/missing 五态)、`test_shadow_state.py`(冷启动改判为跳过周期)。
+
+### 71.6 顺带修掉的一个显示缺陷(equity_curve)
+
+不带 `--clob-history` 跑 `equity_curve.py` 时,`inv_hist` 恒为 0,于是
+`equity_hist = cash` 被打印成一个像模像样的数字(实测 vg 显示 −1603.22 = 现金);
+这会在对照时误导读者。现在无历史数据时输出 `hist n/a` + 明确提示,CSV 对应列写空
+(带 `--clob --clob-history` 的正式口径不受影响,17:15 实测 vg:hist +26.59、
+CLOB 实时簿 +17.58、flat +267.81 与盘子自评 eq_mkt **差值 0.00**)。
+
+### 71.7 当前运行态与验收(修复上线后)
+
+```
+recorder 81760  sweeper 3749  shadow 35178  shadow_vg 34896
+watchdog 26917  adjudicate 22308  post_settle 30051        (.pids 一致)
+```
+
+- 两盘 WAL 提交严格对齐:`ev_size == events.jsonl 大小`(cycle 253/245 抽查);
+  注入式崩溃演练通过(`truncated (122 bytes)`)。
+- `ledger_audit`:real=0 / stale=0(shadow 56 rounding + 8 重复组;vg 55 + 4)。
+- 18/18 回归全绿;`post_settle` 链第 0 步已挂 `ledger_audit`。
+
+## §72 universe 双 bug:东八区误读(提前 8h 过期) + 部分页覆写(已修 + 已修盘)
+
+**起因**:上一轮把 17:13 的 728→348 归因为 gamma 分页抖动,准备只做「并集保底」。
+落地 `merge_universe()` 时先按 12h 窗口把历史快照并起来做一次修复演练,结果暴露出
+**第二个独立 bug**:12:02 的快照从 1224 行掉到 615 行,且 615 行里 `end=12:00Z`
+的市场**一个都没有** —— 它们是被我们自己的过滤器提前 8 小时踢掉的。
+
+### 72.1 Bug A:`parse_end` 把 Zulu 时间当本地时间(提前 8h 过期)
+
+`recorder.parse_end()` 原为 `strptime(s,'%Y-%m-%dT%H:%M:%SZ').timestamp()`:
+strptime 产出 **naive** datetime,`.timestamp()` 按**本地时区**解释 ⇒ CST 下每个
+`12:00Z` 都被读成 `04:00Z`,市场在本地 12:00 就被判"已过期"(真实关市 20:00 CST)。
+
+快照证据(`universe_hist.jsonl`,列 `end=12:00Z` 的行数):
+
+| 本地时刻 | 行数 | 其中 12Z 行 |
+|---|---|---|
+| 11:38:46 | 1224 | 615 |
+| **12:02:19** | **615** | **0** |
+| 17:02:58 | 728 | 0 |
+
+12:00 本地一到,609 个**仍在交易**(还有 8 小时)的 10-14 批次市场被从 universe 全员除名。
+后果:recorder 不再抓它们的盘口、sweeper 不再抓它们的成交、两盘影子在它们上的
+**138/143 个持仓条件**全部失去 book ⇒ 权益自评的 flat(0.5)口径被抬到 +$375/+$336、
+stale 66%。反证:CLOB 文档 `active=True, closed=False, acceptingOrders=True,
+endDate=2026-10-14T12:00:00Z`,gamma 也照常列出 —— 纯粹是我们自己读错。
+
+**修复**:改用与 pmlib/shadow/edge_ledger 相同的 UTC 惯用法
+`time.mktime(time.strptime(s, fmt)) - time.timezone`(CST 无 DST,该式精确;不解析的串仍返回 0.0)。
+
+### 72.2 Bug B:部分页覆写(728→348)
+
+gamma 事件分页不可靠:单页实测 offset 0/100/200/300/400/500 = 100/100/100/58/0/0 行,
+顺序请求亦然(`get_events` 拉 6 页,遇空页提前 break)。旧逻辑拿「本次 fetch 的行集」
+**直接覆写** universe.json:17:13 那次只拿到 348 行,380 个活跃市场被除名。
+`universe_hist` 里同类骤降多次:10:38 930 vs 一拍前 1232、14:07 377 vs 一拍后 667。
+
+**修复**:`merge_universe(old, new)` —— **并集保底、只经到期收缩**:新行覆盖同
+conditionId 的旧行(vol24/tick 取新值),旧行存活到自己的 endDate。fetch 空/部分不再
+造成除名。recorder 与 sweeper 的启动及每 30min 刷新走同一函数;hist 行新增 `fresh`
+字段(本次 fetch 的原始行数),事后可区分「真收缩」与「部分页」。
+
+### 72.3 修盘 + 上线实测
+
+- 一次性修盘 `scripts/rebuild_universe.py`:12h 窗口内全部 hist 快照 + 当前文件并集、
+  到期过滤后原子写回(默认干跑)。修盘 756(已被 17:13 部分页削过) → **1481**,
+  两盘持仓条件缺口 138/143 → **0**;备份 `universe.json.bak_before_rebuild_*`。
+- 重启 recorder/sweeper(带两处修复)启动日志:`universe: 1529 buckets (1390 fresh)`,
+  其中 12Z 行 **697**(此前 0)。
+- 回归 `scripts/test_universe_merge.py`:部分页并集(fresh 覆盖/顺序稳定)、空 fetch 不动、
+  双边到期过滤、去重、**parse_end UTC 锚定 + "12Z 必须活过本地正午"**、rebuild 窗口并集
+  (含坏行容忍)。全套 **19/19** 绿。
+
+### 72.4 插曲:watchdog 被"冒名者"延迟一拍(设计如此,记录在案)
+
+杀掉 recorder/sweeper 后,watchdog 用宽松的 `pgrep -f "scripts/recorder.py"` 判"是否还活着"
+(防双开);当时排查用的监控 shell 命令行里恰好含这两个字符串 ⇒ 被当成存活候选,重启
+推迟到下一个 tick(≤60s)。`is_daemon()` 的严格校验只用于"杀重复",不用于"是否启动";
+这是「宁晚一拍,不双开有状态进程」的有意取舍。事后 `.pids` 显示 43159/43161 正常接管。
+
+### 72.5 残余 stale 的构成(修完后实测,属设计边界不属 bug)
+
+修盘后 stale 从 66% 降到 21-30%;剩下的部分用 live CLOB 逐仓比对(`equity_curve --clob`:
+"204 conds, one-sided 19")定性为两类,均与 universe 无关:
+
+1. **单边盘口的临期死市场**:如上海 23°C(`0xd9b69fd0`),YES 只有 asks(0.001)、NO 只有
+   bids(0.999)——真盘口就是单边。`snap_books` 要求四价齐全才落盘(quote_engine 用
+   yes_bid/yes_ask/no_bid/no_ask 做配对定价),这类市场天然无行可写 ⇒ 该仓位置为 stale,
+   flat(0.5)口径对它天然高估(真值 ≈0)。这是**口径约定**问题,不是采集缺陷。
+2. **快照窗口内的覆盖抖动**:recorder 单轮 books 全量 1529 桶约 2.5-3 分钟,期权的
+   `--max-stale 600`/桌面 `--book-keep 900` 都大于该周期,正常情况不 stale;单轮内
+   临时变成单边的市场会跳过一拍。
+
+**结论**:stale 剩余部分不可通过 universe 修复消除;若未来要压到 <10%,需要给
+`snap_books` 增加"部分盘口行"(缺失边记 null)+ quote_engine 单边模式——属功能变更,
+排在结算夜之后评估,不在窗口期动刀。
+
+## §73 结算夜实战抓到并修掉的三个闸门缺陷(rotation / cohort 计数 / 彩排容差)
+
+关市后(20:00 CST,12Z 批次)按"一层一层"推进,在真数据上连抓到三个只在结算夜才
+显形的问题。三者都不是"新功能",而是让今晚的自动链能真正跑起来的前提。
+
+### 73.1 `settle()` 的 `due[:40]` 固定窗口会饿死队尾(已修)
+
+12Z 批次关市 1h 后同时进入 due 的仓位有 **137 个**,而 `shadow.settle()` 每轮只取
+`due[:40]`,且 `due` 的构造顺序固定(字典序=建仓顺序)。若队首聚着一批"CLOB 尚未
+`closed`"的市场(12Z 决议是分批落地的),队尾的已决议仓位会被**无限重试的头 40 个饿死**。
+实测影子盘(其字典顺序恰好把头名包含在内)当晚 21:0x 就结掉了 `0x33ff3e62`(NO 赢,
+影盘持 80 YES → 归零,realized 从 79.02 调到 78.59),而 vg 盘同一条件迟迟不动——
+正是这个偏序在起作用。
+
+**修复**:当 `len(due) > 40` 时先 `random.shuffle(due)` 再切片。语义不变(每轮仍是
+≤40 次 CLOB 查询),但任何 due 仓位都会在几轮内被尝试一次。
+**回归**:`test_settle.py` 新增 `test_settle_no_starvation` —— 60 个 due(50 个
+"closed 未决"堵头 + 10 个已决议),断言 10 个已决议在数轮内全部结清、50 个未决
+仓位从未被清零。离线秒级。
+
+### 73.2 `post_settle` 的阈值分母会被"结算"掏空(已修,这才是**拦路虎**)
+
+守望器判据是 `n_res/n_open ≥ 80%`,而 `cohort_status` 只统计**仍有持仓量**的仓位:
+`settle()` 结掉一个仓位后 `yes=no=0`,下一轮扫描它就**离开分母**。也就是说
+"决议→影盘 1h 内结算→离开队列"的比赛里,分子的增长总被自己的结算抹掉 ——
+若按原样运行,今晚最可能的结局是:**所有市场都结算完了,守望器仍打印 0/N,
+自动链永远不触发**(而仓位全空时 `n_open=0`,判据直接短路)。
+
+**修复(两层)**:
+1. `shadow.settle()` 在清零处**留下永久标记** `pos['settled']={'yes':…,'ts':…}`
+   (顺带成为逐仓审计线索);
+2. `post_settle.cohort_status()` 把"已结算出队"的条件继续计入分母与分子
+   (仅当 `settled` 标记存在;历史遗留的既无标记又无持仓量条目仍按"合并消化"忽略)。
+
+**回归**:`test_post_settle.py` 新增 settled-out 用例(零持仓量+标记 → 计入
+总数与已决数,75% 分数正确);`test_settle.py` 断言标记被写入/未决仓位不带标记。
+已随三个进程重启上线(21:25/21:26),新口径首个输出 `0/136`(唯一一枚在修复前
+结算的 0x33ff 无标记、不计数,占 137 分母的 0.7%,不影响 80% 判定)。
+
+### 73.3 彩排容差随账本增长而失效(测试基建,已修)
+
+`test_settle_rehearsal.py` 有一条 `abs(marked - pay_tot) < 1.0` 的硬编码容差:
+cohort_mark 按 0.999/0.001 计价、settle 按 1/0 赔付,差额=0.1¢×总股数。今日
+书变大到 **1,130 股**后该差额 1.13 美元,断言首次变红(19/19 → 18/19)。这说明
+"彩排"确实会随生产数据漂移而失效——是好探针,但容差必须成比例:
+改为 `0.001 × 总股数 + 0.01`。复跑后五路再次收敛。
+
+### 73.4 结算分批落地的节奏确认(vg 盘现场复核,无需修改)
+
+vg 盘重启后首轮 settle(cycle 960)结掉 25 个 10-14 仓位中的 12 个,次轮
+(cycle 1000)再结 5 个,余 8 个。现场复核余下 8 个:稍后逐一查询**全部返回
+干净胜负**(closed=True 且恰好一个 winner);同路径突发 24 次 fetch 也 24/24
+成功。结论:不是 fetch 瞬时失败、更不是卡死,而是 **CLOB 的决议按批落地**,
+桌面每轮结掉"此刻已终局"的部分,余量按 40-cycle(~1h)重试自然收敛。
+40-cycle 的 settle 重试节奏被确认是恰当的,无需改动 `shadow.settle()`。
+
+---
+
+## §74 4g 判定链真数据首跑(完成)+ 复核中抓到的四个新缺陷
+
+### 74.1 主机重启打崩全队 → 恢复,判定链自动触发并全节点通过
+
+18:08 主机重启(非进程崩溃;kern.boottime 证实),7 个守护进程全灭。当日另有
+12:36→17:56 合盖休眠停摆(取证与影响见 §76;10-14 批次交易日在前一天、
+当日 tape 无大缺口,判定不受影响)。20:21 恢复后 `post_settle` 首轮 tick 即命中 10-14T12Z 桶
+**136/136(100%,阈值 80%)**,自动跑完整条链,20:23 写入
+`data/post_settle_2026-10-14.txt` + `.done`。逐节点复核(报告全文含各步输出):
+
+| 节点 | 结果 |
+|---|---|
+| ledger_audit | real=0 / stale=0(shadow 99 rounding + 47 重复组;vg 97 + 43) |
+| reconcile_settle ×2 | 结清 22 仓 cost $164.97→pay $148.85(−16.12);25 仓 $236.89→$241.60(+4.71) |
+| prereg --verify ×4 | 10-14 登记行 ACTUAL $763.06/$691.72 vs 冻结市场 $697.32/$638.23(model 列 $0.00,见 74.6) |
+| cohort_mark ×2 | settle 口径与逐仓赔付一致(与彩排同款五路收敛) |
+| adjudicate --equity-live | realized+settled:对称 **$301.40** vs 门控 **$243.37**;资本口径 +11.96% vs +14.14% |
+| equity_curve --clob --clob-history | CLOB hist $606.93 vs $510.95;live book $60.51 vs −$93.28;tape-mid $80.20 vs −$41.98 |
+
+审计说明:该报告由当晚的链版本生成,**不含**其后新增的两处——(a) `gate_scorecard`
+一节(§75.1 补入,加法步骤)与 (b) §77.1 的"关市后冻结行不计分"过滤(10-14/10-15
+四个登记文件均为关市前冻结,过滤对它们零行生效)。两处对 10-14 报告的既有数字
+**零影响**(已分别验证:文件集合相同、过滤打印为空);10-15 及以后的报告两者都在。
+
+**§64.3 判据 2(A/B 只用 realized+settled)已决:对称盘(主盘)胜**
+(${301.40} vs ${243.37},差 $58.03;三个市场口径同向,资本口径是门控盘唯一赢的维度)。
+判据 1(模型 vs 市场)与判据 3(Brier)的样本在 10-15 批次——登记行的 `p_yes`
+只覆盖 10-15 事件,明日 12:00Z 结算后由守望器自动跑同一链(已挂跑,1800s 轮询)。
+
+### 74.2 `post_settle` 登记文件按**文件名**选 → 10-15 判定会静默漏掉判据 1(已修)
+
+默认选择原本是 `prereg_*<cohort日期>*_shadow*.json`。但覆盖 10-15 批次定价的
+两个二次登记文件名叫 `prereg_2026-10-14_t1630_*`(10-14 冻结、行覆盖 10-15),
+glob 一条都匹配不到 → 明日 10-15 链会**跳过全部 --verify**、照写 `.done`
+(失败静默)。修复:按**内容**选择(rows 里存在该 cohort 的 `end` 才入选);
+实测两批次均选到全部 4 个文件(10-14 与旧行为一致,已跑报告不变)。
+回归:`test_post_settle.py` 新增 "prereg picked by row content" 用例。
+
+### 74.3 `pmlib` 可选回退 fetcher 缺失 → post_settle 崩溃循环(已修)
+
+20:24/20:25 watchdog 连续重启 post_settle 两次:一次 SOCKS curl 失败转
+`_via_smartsearch`(本机没有 `smart-search` 二进制)→ 未捕获 FileNotFoundError
+直接打死进程;watchdog 只能重启进同一崩溃。修复:(a) 回退缺二进制/OSError 返回
+False;(b) `fetch()` 包住回退链,任何回退异常按"本次失败"进入重试。回归:
+`test_pmlib_fetch.py`(缺二进制→False;双路失败→None 且重试 N 次;成功短路)。
+
+### 74.4 彩排的固定 +6h 假时钟随真实时间漂移而失效(测试基建,已修)
+
+`test_settle_rehearsal.py` 原用固定 +6h 位移。真实时间越过 12:40Z 后,该位移把
+10-15 批次也推入"逾期",`settle()` 面对 >40 个 due 走 shuffle 采样,而循环在
+`got==0` 即 break → 目标批次可能一轮都没被抽到(实测连跑两次得 0/22、19/22)。
+修复:偏移按目标 `end + 1h` 计算 + 循环到全部结清(与墙钟无关,确定性)。
+
+### 74.5 重复组的第三类成因已定位(recent_keys 窗口 < interval 保留期)
+
+审计里 6 组 x3(同一 print 相隔 5min~2h 被成交 2~3 次)。证据链:
+(a) 盘的去重集 `recent_keys` 每次 save 截到 **4000 键**(按实测 ~100 打印/90s
+≈ **1 小时**),而 `intervals` 保留 **2 小时**(`t1 > now-7200`),且撮合允许
+`t0 ≤ print_ts ≤ t1` 的旧 print 成交 → 落在 1~2h 间被**重复投递**的 print
+必然二次成交;(b) 重复投递有实源:`trades.jsonl` 里存在 **90 条逐字节完全相同**
+的重复行(recorder 重启后 30min 窗口重放;两条一组的行号偏移恒定 11),
+且 6 组 x3 中 3 组的 print **同时存在于 gt.jsonl 与 trades.jsonl**。
+代价量级:6 组 x3 多计约 10~20 股/盘(<$10),两盘对称、逐组可审计(§71.3 已定
+保留+计量),因此**不修**;登记为已知类别,修法备选=窗口覆盖保本期或按
+print 年龄闸门。今日 x3 全部出现在 11:00 前,之后只剩同刻 x2(已知合法类)。
+
+### 74.6 判定链其余复核记录
+
+- 10-14 批次 `model $0.00` 是**预期**:登记行 `p_yes` 仅覆盖 10-15 事件
+  (`n_no_model=92`,与 §64.3 "以 10-15 批次的 model 列替代检验"一致);
+  `preregister_settle.verify()` 只对有模型登记的已结仓位求和与算 Brier。
+- `adjudicate` 的 `eq_wx $769/$1089.87` 行是 CIRCULAR(用模型价自我标价),
+  判定链按 §64.3 只引用 realized+settled 与市场口径,未被引用入判。
+- equity_curve 的 "tape-mid 在 universe 撤市后冻结" 已在输出内注明
+  (`stale 100%` 行),CLOB hist/book 为诚实的 "now" 口径,二者与 realized
+  同向给出同一赢家。
+
+### 74.7 watchdog 假阳性阻塞重启(已修)+ 运行态
+
+实测:sweeper 被 SIGINT 后在 `ThreadPoolExecutor` 收尾处 drain 未完成任务
+(>13min 不退出);SIGKILL 后新 sweeper **迟迟不拉起**——因为 watchdog 用
+`pgrep -f` 的**宽松命中**做"是否存活"判断,操作员 shell 里含
+`scripts/sweeper.py` 字样的命令行被当成"活着",永不重启。修复:新增
+`same_script()`(python 进程且 argv[1] 为同一脚本,忽略 flags)作为重启判据,
+shell/grep/decoy 不再阻塞;同脚本异 flags(可能是自定义 A/B 盘)仍不双启、不误杀。
+回归:`test_watchdog.py` 两用例("stranger 不阻塞" + "同脚本仍阻塞")。
+watchdog 以 `--minutes 2880`(48h)重启覆盖明日结算窗口;重启后正确识别全部 6 个
+在跑进程(无重复启动),`sweeper` 重新 seed(13185 prints/6h)、universe 979 桶
+(10-15 批次关市后自然收缩),post_settle 已在 10-15 桶等待(2/186)。
+
+**运行态**(20:39,全部 `start_new_session` 分离,watchdog pid 16718):
+recorder 15348 / sweeper 16344 / shadow 15352 / shadow_vg 15355 /
+post_settle 15357 / adjudicate 15359。回归 **20/20 全绿**
+(新增 test_pmlib_fetch.py;watchdog/post_settle/rehearsal 三处更新;
+彩排默认批次改为"最早未决批次",当前即 10-15)。
+
+---
+
+## §75 模型 vs 市场:首次产出决定性结论(市场显著更好,`eq_wx` 虚高被独立印证)
+
+§64.3 判据 1 的批次版(冻结登记行 vs 实际)要等 10-15 批次;但历史版检验
+`edge_ledger.py` 今天样本已足(此前一直报空):对**已确定结算**的天气市场,取
+我们 p_yes 快照与市场 yes mid 在**同一时刻**配对(±1h 盘口容差,快照须落在
+关市前 `lead±3h` 内),算配对 Brier 差:
+
+| lead | 配对数(独立 cond) | Brier 我们 | Brier 市场 | 配对差(我们−市场) | t | 我们更准的比例 |
+|---|---|---|---|---|---|---|
+| 1h | 232 | 0.1488 | **0.0718** | +0.0769 ± 0.0133 | **+5.8** | 88/232 (38%) |
+| 3h | 230 | 0.1498 | **0.0726** | +0.0772 ± 0.0130 | **+5.9** | 75/230 (33%) |
+| 6h | 389 | 0.1110 | **0.0772** | +0.0338 ± 0.0074 | **+4.6** | 151/389 (39%) |
+| 12h/24h | 8 | — | — | — | — | 样本过小,不作结论 |
+
+**结论:在 1~6h 尾部,**市场价隐含概率显著优于我们的天气模型**(条件级配对数
+232~389,全部 p<1e-4 量级);这与 4g 的 A/B 观感完全一致——`eq_wx`(用同一套
+p_yes 标价,$769/$1089.87)相对已实现($301/$243)系统性虚高。
+
+证据链闭合性:写入 `data/weather/pyes_ledger.jsonl` 的 p 与桌面 `eq_wx`/价值门控
+读取的 `probs_*.json` 出自**同一次** `weather.annotate()` 调用(`weather.py:311-319`),
+即被评分的模型就是定价用的模型,不存在口径分叉。
+
+限制与后续:(a) 这测的是"我们的 p vs 市场 mid 的校准",不等于做市策略本身亏钱
+(对称盘 realized 为正;价值门控只在"用模型当过滤器"的意义上受影响);
+(b) 近 24h 子样本仅 3~8 条,不能用来声称"修正后模型已翻盘"——明日 10-15 批次的
+冻结登记行(92 条有 p_yes 的已结仓位,Brier 判据 3)给批次级样本;
+(c) 若明日批次版仍一致,4g 的两个"模型面"判据即双双落锤:eq_wx 标记不可信、
+模型在尾部无优势,策略价值回到"做市+库存管理"本身(§62/§65 的口径)。
+
+### 75.1 门控尾部记分卡(§64.3 的第五条命令,今日补进自动链)
+
+`gate_scorecard.py --days 14`(5830 个已结 bucket / 530 个市场):
+
+* 总体 Brier 0.0625(均匀先验基线 0.0826);低尾校准极好:
+  `p 0.001→win 0.001`、`0.014→0.004`、`0.033→0.025`、`0.073→0.056`、
+  `0.147→0.161`、`0.271→0.243`(0.5 以上样本 n≤8,不作结论)。
+* 尾部灾难率(min_p=当前 0.02):**dead-but-WON 4/3158(0.13%)**、locked-lost 0;
+  抬到 0.05/0.10/0.15 → 15/3593、40/4036、91/4377 —— 现行 0.02 阈值是这组
+  数据里的最优取舍(与 CFG.min_p_side=0.02 一致)。
+* 与 §75 合并解读:**模型"平均校准好"但"锐度不如市场"**(两支尺度不同:
+  这里是绝对校准,edge_ledger 是同刻配对)。对价值门控的含义:门控筛掉的
+  垃圾腿确实多半是垃圾(0.13% 灾难率),但"用模型判贵贱"不会给出 alpha。
+
+**流程修复**:`post_settle.run_pipeline` 缺这条 §64.3 命令,已补(adjudicate 后、
+equity_curve 前,与冻结清单一一致);`test_post_settle.py` 顺序断言同步更新,
+重跑通过。10-15 批次的自动报告将含全部 5 条冻结命令。
+
+---
+
+## §76 今日停摆取证:合盖休眠 5h20m + 重启 2h,及其对 10-15 批次的成交模拟影响
+
+### 76.1 事实链(逐条证据,修正 §74.1 的粗略口径)
+
+精确时间线(每个数字都有现场证据):
+
+| 时段(CST) | 事件 | 证据 |
+|---|---|---|
+| 12:36:43 前 | 正常,但 cycle 943 已 `quotes 0`、eq_mkt 卡 1204(books 已陈旧) | desk 日志 |
+| ~12:38→15:20 | **整机挂起(合盖休眠)~2h42m** | cycle 943→944 墙钟跳 320min,而 944 自身耗时字段仅 **9418.3s**(=17:56:56−9418s ⇒ 944 实际 15:19:58 才启动) ⇒ 中间 ~2h42m 进程未被调度 |
+| 15:20→17:50 | **唤醒后网络楔死 ~2.5h**:所有网络型 cycle 全部阻塞 | books.jsonl 此行段**零行**(book 快照无法回补);sweeper cycle 308 耗时 13318s(内嵌 "200/1394 … 11980s");desk cycle 944 耗时 **9418s** |
+| 17:50→18:02 | 网络恢复:books 复写(1789/2980 行),sweeper 收尾,gt 一次性补 17278 条 | books/gt/sweeper 日志 |
+| 18:07:26→18:08:11 | 重启(kern.boottime 18:08:11),全队再灭 | 进程记录 |
+| 18:08→20:26 | 重启停机 | cycle 942(vg)耗时 259.3s、墙钟跳 139min |
+
+另注:当日 00:42→02:04 还有一次同类的"网络楔死"实例——两个盘同刻各出现一个
+耗时 **2681s/2685s** 的 cycle(共享依赖阻塞),非休眠。合计桌面无报价窗口
+**≈12:38→20:26(约 7h48m,含少量 quotes=0 的过渡 cycle)**;gt 权威带在
+18:02 与 20:08 两次 sweeper 重扫后**已全部愈合**(12:30–19:00 每 30min 均有数据),
+books 的 15:20–17:50 缺口**不可回补**。此前 §74.1 只记了重启窗口。
+
+### 76.2 对成交模拟的实际影响(关键限定)
+
+唤醒后的追补批次:cycle 945 "prints 2337, fills 0"、946 "prints 4344, fills 0"
+(正常 cycle 是 fills 1~11/90s)。原因:fill 模拟要求打印落进某个**仍被保留**的
+quote interval(`t0≤print_ts≤t1`,且 `t1 > now-7200`);休眠/停机窗口内的 interval
+从未存在或早已过期 ⇒ **追补回来的 6.6k+ 条打印几乎全部无法回放成交**(实测 0~1 笔)。
+
+结论(写作纪律:这是事实,不是估算):10-15 批次最后一天的影子成交量缺口
+≈7h20m 的实时报价时段,两盘同时缺失;这些窗口若在实时环境本会有正常成交。
+因此:
+1. **A/B 相对比较仍有效**(两盘损失同一时间窗,判定口径 realized+settled 不受系统性偏置);
+2. **绝对数字不可与完整交易日横比**,明日 10-15 报告需带此限定;
+3. 该缺口**无法回补**(interval 状态已不存在),只能防复发:机器休眠即停摆,
+   跨夜/结算窗口应避免合盖或改用不休眠主机(已写入 PLAN 前置条件)。
+
+---
+
+## §77 后续批次自动化:登记合法性与批次发现(为明日之后铺轨)
+
+### 77.1 登记的"关市后行"不再计分(preregister_settle.verify,已修)
+
+今晚 22:12 需要为 10-16/10-17 冻结登记(否则其批次没有 model 样本),但此刻
+10-15 已关市 2h——若照旧冻结,新文件里 157~170 条 10-15 行会带着"能看见天气"
+的预测进入明日的判据 1/3,虚增模型名气。
+
+修复:`verify()` 按原则过滤——**冻结时刻该批次已关市的行不计分**(文件保留全量
+快照供审计,只影响计分),并打印排除条数。对既有四个文件**零影响**(它们全部
+在各自批次关市前冻结:10-14 行 07:34Z/08:24Z 冻结 vs 12:00Z 关市);粗验:
+`prereg_2026-10-14_data_shadow.json` 的 10-14 行仍为 n=92 / cost $769.88 /
+ACTUAL $763.06,与 20:23 报告逐字一致。回归:`test_preregister.py` 新增
+"post-close rows not scored" 用例(并修正原用例的冻结时钟前提)。
+
+### 77.2 今日冻结 10-16/10-17 登记(两步)
+
+`preregister_settle.py --clob` → `prereg_2026-10-15_{data_shadow,data_shadow_vg}.json`:
+shadow 有效行 43(10-16)+3(10-17),vg 44+4;10-15/10-14 行(157/170/8)按 77.1
+自动排除。10-16 批次的判据 1/3 样本(模型列:p_yes 来自 `probs_*.json`)就此锁定。
+
+**明日 10-15 样本预核**(22:40):关市前冻结的两个文件覆盖 shadow 93+99 行
+(全部有 model/market;并集 99 个条件)、vg 106+112 行(并集 112 个条件);
+两盘当前 10-15 持仓 158/170 个条件,冻结样本覆盖 99/112(60~66%)——未覆盖的是
+冻结之后才建仓的部分,属设计语义(登记只能定价冻结时刻已存在的仓位)。
+判据 1/3 的批次级样本量 n≈192/218 行,足以落锤。
+
+### 77.3 `post_settle` 批次表改为**自动发现**(不再写死)
+
+原 argv 写死 `--cohort 10-14 10-15`,10-15 判定跑完后不会自动接管 10-16。
+现在 `--cohort` 缺省时每轮从两盘 state 发现批次(持仓量>0 或带 `settled` 标记),
+批次集合变化时打印一行;watchdog 的 argv 同步去掉写死列表。实测输出:
+`cohorts under watch: 10-14, 10-15, 10-16, 10-17`(.done 批次自动跳过)。
+回归:`test_post_settle.py` 新增 discovery 用例。
+
+**运行态**(22:15):watchdog 43530(新代码,48h 窗口)+ post_settle 43792
+(`--watch --interval 1800`,自动批次);全量回归 **20/20 全绿**。
+
+---
+
+## §78 每日事前登记自动化:`prereg_watch.py`(补上最后一环无人值守)
+
+§77 把"登记合法性"和"批次发现"自动化后,剩下的唯一人工环节是**每天冻结一次
+登记**(今晚 22:12 的文件是手动补的)。新增 `scripts/prereg_watch.py`:
+
+* 每 `--interval`(默认 900s)检查 `data/prereg/prereg_<UTC日期>_<arm>.json`
+  是否存在;缺则在本地 `--at`(默认 21 时,即 12:00Z 日切后不久、次日批次
+  开始建仓时)调用 `preregister_settle.py --clob` 冻结一次;
+* 写一次即幂等:文件存在就不再调用(writer 本身也拒绝覆盖);
+* 迟跑无害:若机器休眠导致当天很晚才跑,关市后冻结的行在计分时被 §77.1 排除,
+  提前关市之前冻结的行照常有效;
+* 状态变化才打一行日志(`prereg <day>: present|waiting|frozen`),便于远观。
+
+watchdog `PROCS` 增加 `prereg` 条目(日志 `logs_prereg.txt`)。回归:
+`test_prereg_watch.py`(触发时点前不冻、缺文件只冻一次、已存在绝不重冻、
+arm 标签与 writer 命名一致);全量 **21/21 全绿**。
+
+**实测**:watchdog 45148 拉起 `prereg_watch` 45174,首轮即输出
+`prereg 2026-10-15: present`(今日文件已在,零重复写入)。当前守护进程 8 个:
+recorder/sweeper/shadow/shadow_vg/post_settle/adjudicate/prereg + watchdog。
+
+### 78.1 判定前就绪检查:一条命令(`verdict_preflight.py`)
+
+把散落的核查固化为 `scripts/verdict_preflight.py`:监管(逐个 PROCS 的精确身份
+校验,各恰 1 个)→ 台账(两盘 real/stale=0)→ tape 新鲜度(books<15min、gt<45min)
+→ 目标批次的关市前登记(模型/市场列 ≥30 行;post-close 文件按 §77.1 跳过)→
+`.done` 标记(旧批次 done、目标批次 pending)→ CLOB `/markets` 实弹可达 → 磁盘
+余量。退出码非 0 即有 FAIL,方便脚本化巡检。
+
+**首跑(22:36,目标 10-15)全绿**:`READY` —— 4 个登记文件/410 行(模型 410、
+市场 410)、台账两盘 real=0、tape 1 分钟新鲜、CLOB 可达、磁盘 339GB。
+
+---
+
+## §80 全链干跑(10-16 批次,与自动运行同一代码路径)
+
+直接调用 `post_settle.run_pipeline('2026-10-16T12:00:00Z', 两盘, /tmp/...)`
+跑到临时路径(不触碰任何 `.done`),验证今晚改动后的完整链条在真实数据上零失败:
+
+* **命令序列 12 步全绿**:ledger_audit → reconcile×2 → prereg --verify×6(4 个
+  关市前 + 今晚 2 个新文件,均由 §77.3 的内容式选择纳入)→ cohort_mark×2 →
+  adjudicate --equity-live → **gate_scorecard(§75.1 新增)** → equity_curve;
+  `failed steps: none`,报告以 `end of report` 收尾。
+* 新文件的 verify 行为符合设计:打印 `post-close rows excluded: 157/178`,
+  只保留 46/48 条有效行。
+* gate_scorecard 实时数据(14d 5731 桶):Brier 0.0624,min_p=0.02 时
+  dead-but-WON 4/3103、locked-lost 0 —— 与 §75.1 结论一致,门控阈值稳健。
+* 干跑不写 `.done`(`data/post_settle_2026-10-16.*` 均不存在),明日的自动
+  触发不受影响。
+
+---
+
+## §81 跨源结算一致性:CLOB 与 gamma 在 223 个已结仓位上零分歧
+
+判定报告内部混用两个独立结算源:**CLOB** `/markets/<id>` 的 `tokens[].winner`
+(驱动 `settle()` / `reconcile_settle` / `cohort_mark` / `prereg --verify`)与
+**gamma** `closed_events` 的 `outcomePrices`(驱动 `gate_scorecard` /
+`edge_ledger`)。若两者对同一市场给出不同胜负,报告会自相矛盾。
+
+现场核对:取两盘 state 里全部 `settled` 标记(盘结算时记录的方向)与 gamma 的
+确定结算(`outcomePrices` 收敛到 0/1)逐一比对——
+
+| 盘 | 标记数 | 可比对 | 分歧 |
+|---|---|---|---|
+| data/shadow | 113 | 113 | **0** |
+| data/shadow_vg | 110 | 110 | **0** |
+
+223/223 完全一致(且 0 个"gamma 尚未终局")。复现:
+
+```python
+import sys, json; sys.path.insert(0,'scripts')
+import edge_ledger as el
+gwin = el.winners()                      # gamma: cond -> (1/0, end_ts)
+for arm in ('data/shadow','data/shadow_vg'):
+    st = json.load(open(arm + '/state.json'))
+    for c,p in st['positions'].items():
+        s = p.get('settled')
+        if s and c in gwin: assert bool(s['yes']) == bool(gwin[c][0]), c
+print('cross-source outcomes agree')
+```
+
+含义:两处结论(判据 2 的 realized+settled 与判据 1/3 的 Brier)建立在**同一套
+胜负**上,不会因数据源差异产生内部矛盾。
+
+---
+
+## §82 实盘路径干跑复验(当前数据,无凭据)
+
+4h 的代码侧在今晚数据上重新验一遍 `scripts/live.py`(默认单轮 dry-run,
+不签名不下单):
+
+* `[23:14:12] intents 48 over 29 buckets (inventory cost $1720)` —— 报价覆盖当日
+  开放批次(10-16/10-17)的 29 个市场;
+* **`off-grid|undersized|out-of-range: 0`**(上线第 ⑤ 步的硬门槛);买卖腿对称
+  (yes 24 / no 24),样例两条腿合计 $0.94 < $1(符合配对封顶);
+* 结尾明确 `DRY RUN: nothing signed or sent.`
+
+库存来源澄清(复核时确认):无钱包配置时 dry-run 的库存取**影子盘 state 的当前
+持仓**(`shadow.load_state()['positions']`,每 90s 新鲜),`data/live_state.json`
+只存报价记账(`quoted_tokens`/`last_trade_ts`),不是库存快照——所以 "inventory
+cost $1720" 是当刻的真实影子账本,干跑结论有效。
+
+配合已通过的 `--check`(协议常量/交易所地址/样例盘口)与按预期停在缺
+`PRIVATE_KEY` 的 `--preflight`,4h 的**非凭据部分全部就绪**;真机三小步
+(preflight → `--probe-order --live` → 小额循环)见 `GO_LIVE.md` §2。
+
+---
+
+## §79 `pmlib.fetch` 熔断器:网络楔死时不再把守护进程拖成数小时
+
+§76 的现场证据:唤醒后代理楔死,所有网络型循环把**上百个 curl 30s 超时**串成
+长队——桌面 cycle 9418s/2681s、sweeper cycle 13318s。这类"活着但冻结"的
+失败模式,watchdog 的存活检查天然看不见,但每多一个引用方就把代价放大一倍。
+
+修复:在 `fetch()` 内加**进程级熔断器**——
+* 连续 **3 次** fetch 调用失败(每次内含 3 tries)→ 置 120s 冷却;
+* 冷却期内 fetch **立即返回 None**(不发起 curl),调用方语义不变(它们本就
+  把 None 当"本次失败,稍后重试");缓存命中路径在熔断判断之前,不受影响;
+* 冷却到期后放**一次探测**;任一成功即清零计数。
+* 触发时打印一行(`pmlib.fetch: 3 consecutive failed fetches -> short-circuiting
+  for 120s`),日志里直接可辨。
+
+效果:楔死期间,一个"标注全量 1000+ 桶"的 pass 从 ~2.5h 缩到**几分钟内走完**
+(后续调用全部瞬时失败),守护进程保持心跳与重试节奏;网络恢复后自动放行。
+回归:`test_pmlib_fetch.py` 新增两用例(熔断后不再发起尝试、成功清零计数)。
+全量 **21/21 全绿**;7 个网络型守护进程已全部重启载入(recorder 47540 /
+shadow 47550 / shadow_vg 47554 / post_settle 47558 / adjudicate 47562 /
+prereg_watch 47566 + sweeper 由 watchdog 换代)。
+
+---
+
+## §83 判定前夜:10-15 全链彩排(14 步零失败)+ 验收清单脚本化(`verdict_check.py`)
+
+PLAN 的 4g 等待项把"报告落地后的验收"列为 7 条人工清单。明日报告预计在
+10-16 12:00~18:00 CST 由 `post_settle` 自动产出;为把"逐节点核对"变成**一条
+命令、可复跑、留证据**,新增 `scripts/verdict_check.py`(只读报告文本,不联网、
+不写盘):
+
+1. `.done`/`.done.json` 齐 + 报告尾行必须是 `end of report`(非 `INCOMPLETE`);
+2. `ledger_audit` 两盘 real=0/stale=0 + `ledger audit: OK`;
+3. `prereg --verify` 每个文件:cohort 行含 cost/model/market/ACTUAL,Brier(n>0),
+   **关市后冻结的文件必须打印排除行**(§77.1 口径);
+4. `adjudicate`:两条 REALIZED TOTAL + capital view + value-gate minus + FIFO×2;
+5. `gate_scorecard`:Brier/校准表/dead-but-WON 段;
+6. `equity_curve`:mid/hist/book 三口径 × 两盘 + 两个 winner 行;
+7. 判据 1 原表:每个登记文件的 lead(h)、n、cost/model/market/ACTUAL/pnl、Brier
+   ——数据留给人/模型落结论(不自动判分)。
+
+前 6 条 rc → `ACCEPTED (6/6 acceptance nodes)` / `NOT ACCEPTED`,节点 7 打印原表。
+
+**接线**:该脚本同时是 `post_settle` 全链的**第 7 步(软步骤)**——`--in-chain` 跳过
+节点 1(`.done` 在报告写完后才落),把节点 2~6 的 PASS/FAIL 与判据 1 原表**写进
+报告本身**;软步骤的 rc 只记录(`[soft step: rc=N; ... does NOT block the verdict]`)
+不阻塞 `.done`——检查器自身的 bug 绝不能吞掉一个真判定,而事后(带节点 1 的)
+手动跑是阻塞口径。为让子进程看到已写内容,`run()` 在起子进程前 `sink.flush()`。
+
+**自测**:`scripts/test_verdict_check.py` 用合成报告 + 7 处变异(尾标
+INCOMPLETE、real=3、model 列空、缺排除行、缺 A/B 行、删 scorecard 段、删 winner
+行)逐一命中;全量回归 **22/22 全绿**(新增 1 个测试文件)。
+
+**真实产物交叉验证**(避免"自测只证明自洽"):
+* 对 `data/post_settle_2026-10-14.txt`(旧链)运行:节点 1/2/4/6 ok——节点 4 解出
+  `symmetric $+301.40 vs value-gate $+243.37`、`capital 11.96% vs 14.14%`,与
+  §64.3 结论逐字一致;节点 3 FAIL(model 列为空——10-14 行无 probs 快照,当时判据 1
+  走的是 edge_ledger 历史版)、节点 5 FAIL(scorecard 彼时未接入链)。旧报告被
+  正确拒绝,新链要求被正确定义。
+* 对 10-15 彩排报告 `/tmp/rehearse_10-15.txt`(同一代码路径):除 marker 外
+  5/5 全 ok——ledger 两盘 real=0/stale=0;prereg 6 文件(n=23 已决议部分、
+  model $264 vs market $194 vs ACTUAL $139、Brier n=23、post-close 排除 2 文件);
+  adjudicate symmetric $+291.72 vs $+223.94、capital 10.58% vs 14.92%;
+  scorecard Brier 0.0624、min_p 0.02 dead 4/3103 WON、locked-lost 0;
+  equity 双 winner=symmetric。
+
+**10-15 彩排(23:20~23:39,§80 同代码路径)**:14 步命令(ledger_audit →
+reconcile ×2 → prereg --verify ×6 → cohort_mark ×2 → adjudicate → gate_scorecard
+→ equity_curve)零失败,1116s,不写 `.done`。新冻结文件(`prereg_2026-10-15_*`)
+各自打印 `post-close rows excluded: 157/178`(其 10-15 行已过期),10-16/10-17 行
+(43+3 / 44+4)有效。判据 1 的样本确认来自 10-14 冻结的 4 个文件:shadow 93+99、
+vg 106+112,逐行 p_yes/model/market 三列齐全(源 `probs_*.json`)——明日判据 1
+可直接落锤。
+
+**链内自检实测(00:03,第二条彩排 `/tmp/rehearse2_10-15.txt` 1065s 零失败)**:
+报告倒数第二段即验收自检,6 个节点在该时点(38 行已决议)全 `[ok]`,并以
+`ACCEPTED (6/6 acceptance nodes)` 收尾——明日报告落地时这一段会直接给出判定证据;
+`--in-chain` 的节点 1 打印 `skipped in-chain`(marker 由 main 在本步骤之后写),
+另加 `acceptance_check()`:`.done` 一落就带**阻塞口径**跑一次全 6 节点验收,把
+`-> acceptance: ACCEPTED (6/6 ...)` 或 `-> ACCEPTANCE FAILED ...` 写进
+`logs_post_settle.txt`——只读日志即可判断是否通过。守护进程已换代
+(SIGINT 47558 → watchdog 00:03 起 pid 79105,载入含自检的新链)。
+
+**又一个被会话回收的进程(23:17~23:37)**:用 `nohup ... &` 起的 72h `caffeinate`
+在 exec 会话结束时被杀(只剩 22:34 的 30h 那份);已用
+`Popen(start_new_session=True)` 重挂(pid 73629,至 10-18 ~23:35,跨 10-15/16/17
+三个决议窗口)。教训与 §74 同源:**凡需跨会话存活的进程,必须新会话/脱离终端**。
+
+**运行态(00:04)**:8 个守护进程全在(`post_settle` 已换代 pid 79105);两窗口
+`caffeinate`(30h + 72h)生效;`verdict_preflight.py` 复检 **READY**(登记 4 文件/
+410 行、model/market 各 410);10-15 覆盖进度 14/186(8%,23:39),按先例应于
+10-16 12:00~18:00 触及 80%,届时报告自带 6/6 验收结论 + 判据 1 原表(410 行)。
+
+---
+
+## §84 判据 1 的批次版落地:同刻配对 Brier(model vs market)+ 池化 t(`criterion1.py`)
+
+§64.3 判据 1 要的是"模型 vs 市场在**同一行**上的对比"。此前报告里 `--verify` 只给
+我方 Brier(n 行)与三列期望值求和,市场基准它自己注明 "would need its own frozen
+mid";而冻结行其实**每行都带 mid**(§64 快照时一并写入),所以配对根本不需要 tape
+匹配。本轮补齐两层:
+
+* `preregister_settle.py --verify` 在每条 cohort 行后新增:
+  `paired Brier (same resolved rows): model X vs market Y  n=N  diff(model-market)
+  ±D  t=±T  -> 结论`;符号约定 **diff = model − market(正=市场更好)**,|t|<2 记
+  insignificant,n<2 不给 t。
+* 新脚本 `scripts/criterion1.py --cohort ...` 做**池化版**:只取关市前冻结的文件;
+  按(冻结时刻, 条件)去重两臂——两盘同一 cond 的 p/mid 应当逐位相同,脚本核验并在
+  不一致时打 `NOTE arms disagree`;同一条件在不同冻结时刻算**两个独立单元**;输出
+  逐时刻分解 + 池化配对 Brier/t。回归 `scripts/test_criterion1.py`(两臂去重 /
+  相隔 2s 合并 / 跨桶边界 1s 差也合并 / 关市后冻结排除 / 未决跳过 / t 数值)。
+* 进 `post_settle` 链(prereg `--verify` 之后、cohort_mark 之前,硬步骤);链内自检
+  的 node 3 同时要求 per-file 配对行与池化块。
+
+**真实数据首读(00:20,10-15 批次 n=21/410 已决议)**:15:34Z 冻结 n=10:model 0.0848 /
+market 0.0666(diff +0.0182,t=+0.40);16:24Z 冻结 n=11:model 0.0797 / market 0.0871
+(−0.0074,t=−0.24);**池化 n=21:0.0821 vs 0.0774(+0.0048,t=+0.18)→ 方向偏市场,
+不显著**。与 §75 的历史版(1~6h lead、n=232~389,市场显著更好)不矛盾:本批是
+**27~28h lead** 的远月快照,双方都未定价充分,且 n 远未积累;明日全量(池化
+n≈192~218)才是判据 1 的裁决样本。
+
+**最终彩排(00:38,`/tmp/rehearse4_10-15.txt`,1088s,15 步零失败)**:链已含
+criterion1(硬步骤)与链内自检;报告自带 `ACCEPTED (6/6 acceptance nodes)`,其
+criterion 1 段:冻结 15:34 n=25(model 0.0589 / market 0.0840,t=−1.00)、冻结 16:24
+n=26(0.0577 / 0.0936,t=−1.66)、**池化 n=51:0.0583 vs 0.0888(diff −0.0305,
+t=−1.87,方向偏模型但不显著)**。判定以报告落地时的池化行为准(届时 n≈192~218);
+守护进程已换代(pid 90597,00:39 载入最终链)。
+
+**边界发现(实测,已修)**:两盘冻结相隔 1~2 秒(16:24:59 vs 16:25:01),固定宽度分桶
+会把它们放进相邻桶→同一信息集被重复计数(池化 n 虚大 30→21);改为**邻近聚类**
+(300s 容差,链式)后正确合并,回归钉了"跨桶边界 1s 差"用例。
+
+---
+
+## §85 登记指纹清单 + 覆盖轨迹(判定前的防篡改与时间预测)
+
+**指纹(防篡改)**:`data/prereg/SHA256SUMS.txt` 记录 6 个登记文件的 sha256
+(10-14×4 + 10-15×2),`shasum -a 256 -c` 复验全 OK。`prereg_watch.py` 新增
+`fingerprint()`:每日冻结成功后把新文件哈希**只追加**进同一清单(已列出的文件绝不
+重写/重复追加;写失败静默降级不阻塞冻结)——这样明日判定时可以用一条命令证明
+"模型/市场那几列确实是关市前写死的"。回归:`test_prereg_watch.py`(清单两条、
+哈希与文件一致、重跑不重复)。
+
+**覆盖轨迹(10-15 批次,关市 20:00 CST = 12:00Z)**:
+
+| 时刻(CST) | 距关市 | 决议 | 占比 |
+|---|---|---|---|
+| 23:04 | 3.1h | 4/186 | 2% |
+| 23:39 | 3.6h | 14/186 | 8% |
+| 00:06 | 4.1h | 17/186 | 9% |
+| 00:41 | 4.7h | **50/186** | **27%** |
+
+快于 10-14 的先例(4.5h 11%)——若节奏延续,80% 阈值**可能早于 12:00 CST 触发**;
+daemon 每 30 分钟自查,无论几点触发都会自动出报告(含 6/6 自检)。
+
+**状态**:回归 23/23;preflight READY;`post_settle` pid 90597(最终链);
+两窗口 caffeinate(至 10-17 04:34 / 10-18 ~23:35);无 `.done` 提前落地。
+
+**判据 1 的跨源对拍(00:52)**:独立实现(读冻结文件直算,不改用 criterion1 的代码)
++ 独立结算源(gamma `closed_events`,不走 pmlib 缓存)重算——
+
+* 与 pmlib 的交集 10 个条件上,**胜负零分歧**;
+* 同一子集池化:`n=10 model 0.1377 market 0.0873 diff +0.0504 t=+1.05`——两套
+  实现、两套结算源**逐位一致**(CROSS-SOURCE AGREE)。
+
+注:gamma 的 `closed_events` 分页窗口只覆盖 10-15 批次的一小部分条件(交集 10 vs
+pmlib 已决 57),所以批判决以 pmlib(逐条件 CLOB,永久缓存)为准;§81 已证明
+CLOB↔gamma 在 223 个已结仓位上零分歧,本行是判据 1 的第二次同向验证。
+
+**未决尾部的构成(10:10 采样,10-15 批次 125/186)**:按城市聚合后发现尾部**不是随机
+卡死,而是时区门控**——未决集中在 `hong-kong 8`、US 各城 34(chicago 5 / nyc 5 /
+atlanta 4 / denver 4 / houston 3 / miami 3 / LA 3 / dallas 2 / austin 2 / seattle 2 /
+SF 1)、`sao-paulo 5`、`milan 4`、`mexico-city 3` 等;已决的则以亚洲/欧洲/大洋洲为主
+(seoul 10 / tokyo 7 / wuhan 7 / singapore 6 …)。即:**当地观测日尚未结束的市场
+(尤其美西,10-16 15:00 CST 才日终)无法提前结算**,与 10-14 先例一致(那批也是
+20:00 CST 前后补齐)。80% 阈值预期在**美西日终之后的结算潮**中触发(15:00~17:00 CST),
+不是失速;阈值与判定协议保持事前写死不变。
+
+**判定前的中间态(10:40,10-15 已决 67%,仅记录不作结论)**:daemon 每小时
+`adjudicate --equity-live` 的实时读数:
+
+| 口径 | 对称盘 | 门控盘 |
+|---|---|---|
+| REALIZED TOTAL(merges+settled,累计) | **+$202.15** | **−$59.75** |
+
+`value-gate minus symmetric: $-261.89 -> SYMMETRIC WINS`(与 10-14 的同向且更大)。
+原因线索:本批已结算的部位里多笔 `pay $0.00`(门控盘重仓"模型说低估"的尾部桶);
+但剩余 61 个条件(美西/香港等)未决,**最终以报告落地时为准**。若方向保持,这将
+是"价值门控在远月尾部桶上被市场反杀"的第二个独立样本(第一个是 10-14 的
+−$58.03),对 §65 的资金效率结论有直接影响。
+
+---
+
+## §86 **4g 判定落地(10-15 批次)**:判据 1 市场显著更好;判据 2 对称盘胜;验收 6/6
+
+**触发与产物**:10-16 13:29:42 覆盖达 **154/186(83%)** ≥80% → `post_settle` 自动
+跑完整链;13:38:44 首次落盘。**14:54 重发**(修掉 §87 的 scorecard 静默截断后重跑,
+真实代码路径 `--force`):`data/post_settle_2026-10-15.txt`(532 行, n_open=186,
+n_resolved=**167/186 = 90%**),`.done/.done.json` 同步刷新,落盘后阻塞验收再次
+`ACCEPTED (6/6)`。两版数字差异已在下面标注为"13:38 首版 → 14:54 终版"。**触发时点 = 关市后 13.5h**(10-15 20:00 CST → 10-16
+13:29 CST),快于 10-14 先例(16.3h 时 79%);残余 32 个条件未决(美西/香港等尾部),
+符合"当地观测日未结束"的时区门控判断(§85)。链内自检与落盘后的阻塞验收**两次
+均 `ACCEPTED (6/6 acceptance nodes)`**(daemon 日志第 547 行 `-> acceptance:`)。
+
+**判据 1(模型 vs 市场,同刻配对 Brier)**:池化 **n=204**,两冻结时刻分解:
+
+| 冻结(lead) | n | model | market | diff(model−market) | t | 结论 |
+|---|---|---|---|---|---|---|
+| 10-14 15:34(28.4h) | 112 | 0.2182 | 0.1603 | +0.0579 | +3.32 | MARKET BETTER |
+| 10-14 16:24(27.6h) | 116 | 0.2107 | 0.1517 | +0.0590 | +3.42 | MARKET BETTER |
+| **池化** | **228** | **0.2144** | **0.1559** | **+0.0585** | **+4.77** | **MARKET BETTER(显著)** |
+
+(13:38 首版:池化 n=204,0.2198 vs 0.1594,+0.0605,t=+4.60——同向同量级。)
+
+独立复算(另写实现、同一数据、报告后 2 条件新决):n=206 → model 0.2178 /
+market 0.1578 / diff +0.0600 / t=+4.61,同一结论。与 §75 的历史版(**1~6h lead**,
+n=232~389,t=+4.6~+5.9,市场更好)在**两个不同时间尺度上独立同向**——天气层的
+`p_yes` 在远月(27~28h)与近月(1~6h)都不优于市场。三列记账形式(同一报告)同向:
+如 t1630 对称盘 `cost $695.54 / model $764.48 / market $656.38 / ACTUAL $478.90`
+——模型与市场都高估,模型高估更多。
+
+**判据 2(A/B 终判,realized+settled,绝不引用 eq_wx)**:
+
+| 盘 | realized+settled | 其中 merge / settled | FIFO(2h) | 资本效率 |
+|---|---|---|---|---|
+| 对称盘 | **+$361.47** | +556.38 / +33.02 | $+62.26(desk $69.24) | **+13.49%** |
+| 门控盘 | **+$154.03** | +498.51 / +3.57 | $+89.61(desk $107.90) | +8.84% |
+
+`value-gate minus symmetric: $-207.44 -> SYMMETRIC WINS`;资本效率也翻转为对称盘胜
+(10-14 是门控盘 +14.14% vs +11.96%)。FIFO(2h) 第二判据本版略偏向门控盘
+(89.61 vs 62.26 的模型口径;desk 口径 107.90 vs 69.24),与主判据相反——按事前
+约定**主判据 realized+settled 优先**,FIFO 仅在两盘打平时启用(§64.3 判据 2),故不改
+结论;此处如实记录供复核。(13:38 首版:A/B −$228.35,资本 9.86% vs 4.51%。)
+**两批合并**:10-14 −$58.03 + 10-15 −$207.44 → 价值门控在两个独立批次上按
+realized+settled 都输;与判据 1 的"市场更好"自洽(门控按模型买"低估"腿,模型错→
+门控受伤更重)。
+
+**判据 3(门控阈值体检,`gate_scorecard --days 14`,全量版)**:4631 buckets/421 winners,
+Brier 0.0623;`min_p 0.02: dead-but-WON 4/2509 = 0.16%, locked-lost 0/0`;0.05/0.10/0.15
+档 dead-but-WON 13/2851、35/3216、71/3481(0.45%/1.1%/2.0%),locked-lost 0/0/2 → 阈值
+越松尾部错误越多、越紧样本越少,0.02 仍是最优点。(13:38 首版只有 737 桶,是
+gamma 慢导致的静默截断,见 §87;结论未变但证据更足。)
+
+**权益口径(§67,14:54 终版)**:tape-mid 对称 −$85.62 vs 门控 −$289.23;CLOB hist
++$1136.41 vs +$923.22;两个 winner 均 SYMMETRIC;stale 31%/30%(账本新鲜,与 10-14
+的 100% 陈旧形成对照——那次是 §76 停摆的后果)。
+
+**结论(4g)**:① 判据 1 → **市场显著更好,模型无外生优势**(两个时间尺度、两套独立
+实现);② 判据 2 → **对称盘胜**(realized+settled 与资本效率双输面);③ 判据 3 →
+现行门控阈值稳健,但门控策略本身证据不利;④ 验收链、自检、跨源对拍全部通过。
+**上线含义**:4h 实盘若要继续,不采用价值门控(或至少先对尾部/远月桶重估);
+下一步可跑的加强验证是 10-16 批次(自动接管,判定窗口约 10-17 午间)。
+
+**收尾归因(13:58,§86 附带)**:判定落地后跑全量回归时 `test_settle.py` 出现一次
+非零退出。定位:**不是逻辑回归**——该测试用 `force=True` 现场问 CLOB 确认"赢/输
+桶对",当时端点高延迟(markets 6.2s / book 2.2s,均可达但慢),叠加判定链自身的
+6 个 `--verify`(每个要问上百个条件)与我的独立复算,并发把 `pmlib` 熔断器打到
+fast-fail,扫描落空 → 测试按设计 `SKIP (rc=2)`。修法:把扫描改成**有界重试**
+(4 次、退避 3/6/9s、每次新缓存),并把 SKIP 的成因打印出来;单跑复验通过。
+教训:对 `clob.polymarket.com/markets` 的 `force=True` 调用是有速率代价的,
+大批量复算应与判定链错峰。守护进程不受影响(books 13:55 / gt 13:58 仍新鲜)。
+
+---
+
+## §87 scorecard 在判定中是"静默截断"的:gamma 变慢 + 硬编码 30s 超时 → 修 TTL 缓存并重发报告
+
+**发现(14:35~14:50)**:判定落地后复核时,`gate_scorecard --days 14` 全量跑出
+**4631 桶**,而 13:38 报告里只有 **737 桶**;同时 `test_settle.py` 出现 SKIP、
+`closed_events(pages=2)` 返回 **0 事件**。逐步定位:
+
+1. gamma `/events` 的响应随 page 增大而**巨慢**:limit=5 → 1.5s,limit=25 → 9.6s,
+   limit=100 → 38s(**当天早些时候仅 3.7s**);缓存文件显示每页 **5~6 MB**(近期
+   天气事件单场含 452~964 个市场),是代理带宽(~40-200 KB/s)在拖。
+2. `closed_events()` 用 `fetch(force=True)` 默认 **timeout=30**;一旦某页超时,
+   旧代码 `if not d: break` **静默**截断事件列表 → scorecard 少算(737 vs 4631)、
+   edge_ledger 空、test_settle 走 SKIP。**没有一行告警**,这是最危险的部分。
+3. 另有一条隐性交互:**熔断器(§79)在单进程内会吞掉重试**——3 次失败后 120s 内
+   所有 fetch 直接返回 None,所以"多试几次"在原地无效。
+
+**修复**:
+* `closed_events(pages, page=100, timeout=90, ttl=1800)`:超时 90s;某页失败**打印
+  告警**并说明覆盖可能不足(不再静默);**不改页大小**——实测 25/页会把 14 天窗口
+  砍到 66 桶(0.6 万→0.06 万),深度必须保住。
+* `pmlib.fetch(..., ttl=N)`:强制刷新时,若缓存副本比 ttl 新则直接复用。gamma 页面
+  按时序排列、内容变化以小时计,30 分钟 TTL 让 scorecard/edge_ledger/forecast_error/
+  测试/判定链**共用同一次 30MB 抓取**;回归钉了"新鲜复用/过期重取"两态。
+* 新增 `pmlib.breaker_cooldown()` 诊断:调用方要重试可精确等过冷却,而不是空转;
+  `test_settle.py` 的扫描改为**有界重试 + 冷却等待**,并打印 SKIP 成因。
+
+**重发**:`post_settle --force --cohort 2026-10-15T12:00:00Z`(14:51~14:54,全部
+走真实代码路径)重写报告与 `.done`;落盘后阻塞验收 `ACCEPTED (6/6)`。首版报告
+保留在 `/tmp/report10-15_1340_backup.txt` 作为审计对照;§86 的数字已按终版更新,
+两版差异(略)不影响任何结论方向。
+
+**教训(写给未来的自己)**:任何"外部列表 + 分页 + 失败即 break"的取数路径,
+失败必须是**可见**的;而带 TTL 的缓存对"又大又慢、变化缓慢"的上游(这里是 5-6MB/页
+的 gamma)是必需品,不是优化。
+
+---
+
+## §88 C1 非天气市场扫描(步骤 1):四条件并非天气独有——**crypto 阈值阶梯**与部分 tech/商业盘也过关
+
+**动机**:天气的 edge 不是"天气",而是四条件(maker 免费 / 两腿合计 <$1 的空间 /
+有 taker 流量 / 结算快)。§4-§5 只量过天气,本轮用同一公式跨 tag 量一遍:
+`space = 1 − (yes_bid + no_bid)`、`postable = space − 2·tick`(两腿各改善 1 tick)、
+深度=两腿最优价挂量取小、流量=vol24(新工具 `scripts/scan_tags.py`,快照落
+`data/snapshots/tags_scan_*.json`)。
+
+**过程中修掉两个取数 bug(都会给出错误结论,记录以备将来)**
+1. **gamma `/markets` 忽略 `tag_slug`**——9 个 tag 返回**同一批**全局头部市场(表现:
+   每个 tag 的统计逐位相同)。`tag_slug` 只在 `/events` 上生效;已改为拉事件再摊平市场。
+2. **CLOB `/books` 的 `asks` 数组是"最优在最后"**(bids 也是),与直觉相反。用
+   `asks[0]` 会取到**最差卖价**,使 ask 和 ≈ 1.98(荒谬值);已用 tape 逐桶对拍确认
+   (tape `yes_ask` = `asks[-1]`)。**bids 取 `[-1]` 是对的,所以 space/depth 数字未受影响。**
+
+**另一处判据修正**:初版用 `|mid_yes + mid_no − 1| ≤ 0.05` 当"账面一致"过滤,把
+**宽价差市场**(mid 天然分散)全部误杀——business 的 22 个候选被砍到 0。正确的
+病态判据是"交叉盘(ask<bid)"与"极宽(买卖差 >25¢)";已改。
+
+**修正后的结果(9 tag × 前 60 市场,337 个双腿市场)**:通过
+postable≥1% + 深度≥20 + 未交叉 + vol24≥$500 + maker 免费 的候选 **44 个**:
+
+| 类别 | 代表候选(space / 深度 / vol24) |
+|---|---|
+| **crypto(阈值阶梯!)** | `bitcoin-above-82k-oct-21` 2.0% / **250 股** / $26.8k;`bitcoin-dip-80k-oct-16` / $45k;`btc-above-80k-oct-18` 1.1% / 112 / $13.4k;`papertrade-fdv` 16% / 27 / $10.4k |
+| tech | `anthropic 第二佳代码竞技场` 2% / 90 / $4.1k;`astra 模型发布` 1% / **272** / $3.2k;`fable 5.2` 1% / 103 / $6.7k;`hayden 热搜` 10% / 40 / $5.4k |
+| business | `苹果市值第一` 3.9% / 53 / $10.3k;`十年期美债<4%` 1.6% / **239** / $2.6k;`alphabet 第三` 8% / 31 / $1.9k |
+| geopolitics/politics | `以色列对叙利亚行动` 3% / 51 / $36.1k;`法国大选 Glucksmann` 1.1% / 20 / **$199k** |
+| **weather(对照)** | `chicago 最高温` 9.1% / 72 / $13.1k(与前几轮的天气扫描一致) |
+
+**真实性核对(防僵尸盘口)**:对前 10 个候选拉 CLOB `prices-history`(近 24h、30 分钟
+粒度):**全部有 24~43 个成交点,末价都落在当前买卖带内或刚触过带边**——不是没人
+交易的死盘。对照:tag 层面 crypto 的 `vol/depth` 周转 196、weather 482、politics 42、
+sports 19;而"只有空间没流量"的典型是 economics(vol24 中位 $40)。
+
+**结论(步骤 1)**:四条件**并非天气独有**。最接近天气同构的是
+**crypto 价格阈值市场**(多行权价 × 多日期、每日/每周结算、maker 免费、薄档位有真实
+流量)——可迁移性最高;tech/business/geopolitics 里也有零散候选,但每个市场是
+"一次性事件",没有天气那种每天复购的流水线结构。
+**下一步(步骤 2)**:对 crypto 阈值阶梯起一个**只读影子观察盘**(无资金,复用
+`quote_engine` 的对称口径,不做模型门控——A/B 已证对称更稳),跑 1~2 周后比较
+realized/成交率与天气盘;同时把每 24h 的 tag 扫描落盘,观察候选的**持续性**。
+
+---
+
+## §89 C2 按城市 P&L 排名:少数城市扛大梁,**atlanta/shenzhen/munich 两盘双亏**(候选剔除,但先影测)
+
+**工具**:`scripts/city_pnl.py`(新,含 `scripts/test_city_pnl.py` 回归,25/25 绿)。
+把 `events.jsonl` 的 merge gain 与 settle pnl 按 condition 汇总,城市从市场 slug
+(`temperature-in-<city>-on-`)还原——映射来源 `universe_hist.jsonl`+`universe.json`
+并集(市场退市后仍可归属),**未映射条件 0**。快照:`data/snapshots/city_pnl_2026-10-17.json`。
+
+**口径警告**:这是**事件日志全量累计**(含更早纪元、无时间过滤),与 4g 报告的
+`realized+settled` 窗口不同;绝对值($456.8/$331.9)对不上报告数字是正常的,
+本表用于**城市间相对排名**,不用于核对总账。
+
+**结果(两盘 realized = merge + settle,49 城)**
+
+| 城市 | 对称盘 | 门控盘 | 备注 |
+|---|---|---|---|
+| helsinki | +76.4 | +65.4 | **两盘前三** |
+| taipei | +57.2 | +51.0 | **两盘前三**,成交仅 65/54 笔——单笔质量高 |
+| chicago | +50.7 | +43.0 | **两盘前三** |
+| hong-kong | +18.6 | +74.9 | 流量王(303/253 成交),两盘皆正 |
+| wellington | +72.3 | +12.4 | 流量高(261/217) |
+| tokyo / madrid / amsterdam / beijing / cape-town | 均正 | 均正 | 稳定正贡献 |
+| chengdu / dallas | +8.2 / +24.0 | +62.6 / +55.7 | 门控盘更强 |
+| **atlanta** | **−70.3** | **−50.9** | 两盘双亏 |
+| **shenzhen** | **−75.8** | **−30.4** | 两盘双亏,成交 126/119 不算少 |
+| **munich** | **−41.0** | **−41.7** | 两盘双亏,成交 99/115 |
+| chongqing / ankara / london / kuala-lumpur | 负 | 负 | 两盘同向为负 |
+| singapore / shanghai / warsaw / austin 等 10 城 | 正↔负 | 符号翻转 | 噪声大,单盘结论不可信 |
+
+**统计**:两盘城市级相关 **0.724**;两盘皆正 27 城、皆负 12 城、翻转 10 城。
+对称盘 35 城正(+802.3)对 14 城负(−345.5);门控盘 29 城正(+723.2)对 20 城负(−391.3)。
+**若剔除两盘皆负的 12 城**:对称 +327.9、门控 +290.0(回吐变贡献)。
+最差城市都有可观成交量(atlanta 54 笔、munich 99 笔),不是"没成交所以没成本",
+更像**持续被逆向选择**(报价挂在被知情流量打的档位上)。
+
+**决策(谨慎)**:post-hoc 按城市剔除有过拟合风险(10 个翻转城就是证据),
+不直接改实盘配置。**加为 C6 影子变体**:起一个"排除 persistent-negative 城市
+名单"的对照盘,与全量盘并行 2 周比 realized/成交率;若优势稳定再合并。
+同时把"两盘皆正 27 城"作为 §13"集中到高流量档位"的城市级证据(两盘三项
+Top-3 一致:helsinki/taipei/chicago,不是偶然)。
+
+---
+
+## §90 C3 做市奖励金化:官方公式对拍后——天气奖励池 **$12.1k/天**,我们的尺寸政策把大头让在桌上
+
+**动机**:§4 起我们把"maker 免费"当四条件之一,但 `rewardsMinSize`/`rewardsMaxSpread`/
+`clobRewards` 从未金化。本轮把官方文档(经 SOCKS 代理拉 `docs.polymarket.com/programs/
+liquidity-rewards.md` + `market-data/market-details.md`)逐条对拍,写了
+`scripts/rewards_yield.py`(+`test_rewards_yield.py`,26/26 绿),纯计算,无资金。
+
+**官方计分(照抄,docs 2026-10-17)**
+- `S(v,s) = ((v−s)/v)² · b`,`v`=rewardsMaxSpread(cents),`s`=距**尺寸裁剪后中点**的
+  距离(cents);`rewardsMinSize`(股)以下**记 0 分**。
+- `Q_one` = m 上买单 + m′(互补腿)上卖单的 ΣS·size;`Q_two` = 镜像。
+  **我们的结构(YES bid + NO bid)恰好落在 Q_one/Q_two 两侧 → 官方鼓励的双边形态。**
+- `Q_min = max(min(Q_one,Q_two), max(Q_one,Q_two)/3)`(mid∈[0.10,0.90]);
+  区间外单边=0,必须双边。每分钟随机采样、每天 ≤1440 采;按 `Q_epoch` 份额分池,
+  **UTC 0 点日结,pUSD,< $1 不付**。
+- 单位:`rewardsMinSize` 股 / `rewardsMaxSpread` 分 / `rewardsDailyRate` $/天(生效期字段)。
+
+**读数(快照 `data/snapshots/rewards_2026-10-17.json`,2026-10-17 00:4x)**
+- 全宇宙:**443 个活跃奖励市场、Σ $12,101/天**;其中 380 个是 **10-16 才开**的
+  (新补贴,竞争大概率还在爬坡,此读数偏早)。
+- 可报价子集(有 probs + 新鲜盘口 + 过 quote_engine 过滤):**294 市场、Σ $8,560/天**。
+- 按现政策(size≤20)满足门槛的市场 161 个、池 **$4,705/天**;把 min 以下短腿按
+  `rewardsMinSize` 加码(触价深度允许时)可覆盖 199 市场、**$7,253/天**;
+  **净让掉 $3,855/天**,大头是 `min=100 股` 的肥池——我们 size=20 在数学上进不去。
+- 最肥单市场:`shanghai 28°C $215/天`(min 100)、`27°C $170`、`qingdao 23°C $116`、
+  `tokyo 24°C $113`、singapore/taipei/guangzhou/KL `33°C ≈$110`。
+- 效率最高的(每 $ 需名义资金):`min=20` 的 **$56~58/天**池(istanbul/atlanta/austin/
+  paris/tel-aviv/beijing/helsinki…),双腿各 20 股 ≈ **$20 名义资金**;我们现报价在这些
+  市场已达标(Q_min 4~16),89 个这类市场池子合计 **$2,514/天**。
+- 城市池(可报价子集):shanghai 534,tokyo/wellington/shenzhen/guangzhou/busan/beijing
+  各 300,singapore 285($/天)。
+- 当前实际挂单瞬间:对称盘 12 单中 1 单达标、门控盘 9 单中 2 单——瞬时低,但这是挂单
+  节奏问题(每 cycle 重挂),政策层面见上。
+
+**结论与边界**:若文档兑现,奖励量级与 merge 收入同量级(甚至更大),**但这是"独占池"的上限**:
+(1) 实际收入 = Q我们/ΣQ全体,竞争份额本地不可观测;(2) 奖励只在**真实挂单**上产生,
+影子盘永远测不出这一项 → 只能实盘小额首日实测;(3) "尺寸裁剪后中点"用 touch 中值近似;
+(4) 奖励**不改变逆向选择风险**,不得为奖励去接 dead bucket 的单腿——`min_p_side` 门控保留。
+
+**行动(不改实盘结论)**:
+- C6 增一个**奖励型尺寸政策**变体:`报价 size = max(5, min(20, depth))` → 改为
+  `max(cfg_size, rewardsMinSize)`(资本允许时),影子只能验证它对 merge/库存的影响,
+  奖励收入列为实盘阶段独立测量项(首日先验 $1 起付)。
+- 追一个 `C3b`:用 tape 触价深度粗估竞争的 `ΣQ_min`(下界),缩小"上限"与实际的距离。
+
+---
+
+## §91 C5 队列保真度:B_ 占比 **44%→55.6% 上升**,taker 大小校准后 ~24% 才能到达我们
+
+**工具**:`scripts/queue_survival.py`(+`test_queue_survival.py`,27/27 绿),快照
+`data/snapshots/queue_survival_2026-10-18_preclose.json`。把 §62 的填充分类(A 新档位/B 穿过
+我们/B_ 前面的人可吸收/C 在更优价后面)做成**按 UTC 日时序**,并用同市场 tape
+taker 打印大小估计每个 B_ 的存活率 `P(print_size > 前方挂量)`。
+
+**读数(当前 state 纪元内)**
+
+| 盘 | 10-14 | 10-15 | 10-16 | 10-17 | 10-18 | B_ 存活均值 |
+|---|---|---|---|---|---|---|
+| 对称 `data/shadow` | 44.4% | 49.4% | 54.5% | 55.1% | **55.6%** | 0.24(4135 个 B_) |
+| 门控 `data/shadow_vg` | 45.4% | 49.8% | 53.6% | 54.3% | **55.2%** | 0.24(4205 个 B_) |
+
+- **B_ 占比单调上升**;且 10-16 跳升的时点与 §90 奖励池 10-16 上线吻合——假设:
+  奖励把 maker 吸引到同价位,我们从"创造新档位"(A)越来越多变成"加入已有档位"(B_)。
+- taker 大小校准:平均只有 **~24%** 的 B_ 打印大于我们前方的挂量(即真正能轮到我)。
+- 两界与校准(本工具的 era 重放,**不是队列窗口口径**,不与 §86 报告数字对比):
+  对称 raw $1381.30 / strict(全丢 B_) $618.40 / **calibrated $798.00**;
+  门控 raw $1508.12 / strict $606.87 / calibrated $819.52。
+
+**结论**:影子 raw 数字随竞争上升而**越来越乐观**;规划用 strict 下界($607-618 口径),
+"最可能值"用 calibrated;两者都应在实盘首周用真实成交复核(那时 B_ 假设直接消失)。
+工具已可随时重跑观察 B_ 占比是否继续爬——若爬,说明影子的成交率需要更大幅折减。
+
+**方法边界**:calibrated 是按存活率的线性插值(成交→merge 归因非线性);taker 分布
+按 (cond, token) 池化,少数市场样本 <8 时回退全局分布;这些都是明示的近似。
+
+---
+
+## §92 C4(上)模型增量的诚实测试:记账已上线 + 即刻背景——lead-1 预报误差 sd≈1.09°C,稳健性差于 §86 的事后口径
+
+**背景读数**(`forecast_error.py`,previous-runs API,2058 样本/49 城/14 天):
+- 日最高温预报误差:lead1 **sd 1.09°C**(p90 1.8),lead2 1.45,lead3 1.60;
+  日最低温:0.93 / 1.79 / 1.93。→ 我们生产用的 `fc_lead_sigma(lead)` 有实测依据。
+- 用**真实预报误差**重跑 §86 的门控体检:3685 桶、Brier 0.0725;
+  **dead-but-won 9 个 @min_p=0.02**(事后口径 §86 是 4/2509),0.15 档 26 个;
+  **locked-but-lost 仍为 0**(所有档位)。→ 结论不翻转,但"dead"侧阈值在真实误差下
+  更脆弱(0.25%→0.6%@0.02 → 1.4%@0.15);"locked"侧继续稳健。
+
+**记账上线(为 lead 分层增量测试)**:`weather.annotate()` 现在把每个快照的三种预测
+写进 `pyes_ledger.jsonl`:
+- `p`=live(METAR 站点实况优先)、`p_grid`=网格 reanalysis nowcast(无 METAR)、
+  `p_none`=纯数值预报(无 running extreme、无 sigma 收缩),另记 `lead`。
+  三者共用同一 sigma/bias/frac_left,唯一变动是 nowcast 来源。
+
+**评分工具**:`scripts/nowcast_gain.py`(+`test_nowcast_gain.py`,28/28 绿):
+把快照与 `closed_events` 的结算结果按 (ts, cond) 配对(收盘后快照剔除),
+按 lead 0-1 / 2+ 分层输出 Brier(三种变体)与配对 t(live vs grid / live vs none)。
+当前 ledger 里的历史行没有对照字段 → **读数需等 1~3 天新快照积累**。
+目的不是找 alpha(§75/§86 已否证),而是界定 nowcast 在 lead≤1 的风控价值、
+决定 `min_p_side` 是否需要按 lead 分档。
+
+**实证(01:07)**:影子盘重启加载新代码后,首三个快照(probs_1792170259/264/268)
+769/769 行均带 `p_grid`/`p_none`,`pyes_ledger` +3105 行——记账链路已工作,
+结算对拍数据从今天开始积累。
+
+---
+
+## §93 C3b 竞争份额估计:触价深度折算后 ~$1.4k/天(仍偏乐观的下探值)
+
+**方法**:`scripts/reward_share.py`(+`test_reward_share.py`):对 §90 中我们已达标
+(`Q_min>0`)的 153 个市场,把**可见触价挂量**当作全部竞争(以触价距离计 S),算
+`share ≈ Q我们/(Q我们+Q竞争)`。快照 `data/snapshots/reward_share_2026-10-17.json`。
+
+**读数**:solo 上限 $4,982/天 → 触价缩水后 **$1,424/天**(上限的 28.6%)。
+份额分布大多在 **38%~65%**,个别市场触价不达标 → 100%(竞争为 0 的低估)。
+
+**边界(必须记住)**:这是**偏乐观**的下探,不是期望值——(1) 带内更深的挂单不可见,
+真实 ΣQ_min 只会更大;(2) 比触价更近中点的挂单 S 更高;(3) 奖励 10-16 才上线,
+maker 正在涌入(B_ 占比 §91 同日跳升是旁证),份额会随时间衰减。
+
+**与 §90 合并的结论**:奖励维度量级真实存在(即使打对折也有 ~$0.7k/天),但在实盘
+首日实测前,一切数字按"上限/参考"对待;报价尺寸不够 `rewardsMinSize` 的市场(§90
+的 $3,855/天让出部分)才是最确定的"可修复漏损"。
+
+**§88 附注(2026-10-17 01:00)**:已上线 `scripts/tag_persistence.py`(每日一扫描由
+`tag_scan_daily.py` 常驻,watchdog 托管)作为 10-20 决策读数。首个 27 分钟窗口的 7 次
+扫描显示:候选集**帧间轮换很大**(0 个市场 7/7 过筛;≥4/7 的 19 个以 weather/tech/
+business 为主,crypto 0 个)。判读纪律:每 tag 只取前 60 市场,"未过筛"≠退市——
+表内同时给"过筛/采样"两列;真正的判定用 **3 天 × 每日扫描** 的 ≥2/3 过筛率。
+
+---
+
+## §94 C1 步骤 2 提前开跑:非天气**只读影子盘 `shadow_nw` 已上线**(不等 10-20)
+
+**决策调整**:原计划"等 3 天 tag 持续性再决定是否开盘"。只读影子盘无资金、无风险、
+成本≈0,提前开跑只是把数据起点前移 3 天;10-20 的持续性读数改为**续/扩/杀**的判据。
+
+**工程(全部离线可得,天气管线零改动)**
+1. `scripts/nonweather_universe.py`(+`test_nonweather_universe.py`):从最新 tag 扫描
+   快照按 §88 四条件筛非天气市场,合并旧名单(防中途掉出)、按 end 过期淘汰、
+   score=postable×min(depth,200)×√vol24 截断。首版 **26 个市场**(BTC 阶梯、tech、
+   business、geopolitics),落 `data/tape/nonweather_universe.json`。
+2. `recorder.py` 增非天气通道:**独立文件** `data/tape/nonweather_books.jsonl` /
+   `nonweather_trades.jsonl`(天气的 books/trades/universe 一秒都不受影响——
+   post_settle 的批次发现、criterion1、city_pnl 等都看不到这些行)。刷新时自动
+   重读名单文件,名单更新即生效。
+3. `shadow.py` 增 `--books-file/--prints-files/--universe-file/--no-weather-gate`
+   (默认值=旧行为,天气盘不受影响);非门控时对 universe 里所有市场对称报价,
+   asset 映射含本盘 universe。
+4. watchdog 增 `shadow_nw` 条目(现守护 **12 个**进程)。
+
+**首日现场**:开盘即 22 个市场 44 条报价(双腿、$414 名义),例:BTC-above-82k
+yes 0.38/0.40 盘口;未门控报价出现极端档(0.956/0.034)属预期,由结算数据裁决。
+读数口径:与天气两盘同源(merge+settle),每 2 周与 §89/§86 的结果对比;若 crypto
+候选 10-20 持续性差,本条线直接关停,成本已沉没为零。
+
+**边界**:非天气市场是"一次性事件"合集,没有天气的每日复购结构;本盘验证的是
+"四条件(免费 maker/空间/流量/快结算)是否在非天气域也能产生正 realized",
+不是复制天气的规模。
+
+**踩坑记录(写给未来)**:①附加通道的 flush——`poll_trades` 原来只 flush 天气句柄,
+非天气行压在 8KB 缓冲区里,重启进程会把它们全部丢掉(表现为"抓到了但文件是空的");
+已修(`extra_fh.flush()`)。②全局 /trades 窗口很浅:1000~2000 行常只覆盖 1~3 分钟
+的全站成交,4s 轮询在夜间安静时够用,白天高峰期可能漏抓——非天气盘没有 sweeper
+地面真值兜底,这是该盘 realized 的已知下界来源(方向性偏差:漏抓≈少成交,不虚增)。
+
+---
+
+## §95 C6 变体盘扩编 + 资金需求实测:$2k 上限把主盘**卡住 21~23% 的时间**
+
+**新开 3 个零成本 C6 变体盘**(watchdog 托管,与主盘/门控盘同 tape 并行):
+- `shadow_ct`:只做 contested 桶(`--contested-band 0.15,0.85`,按 p_yes 过滤);
+- `shadow_e2`:`--min-edge 0.02`(更肥的报价才挂;顺带验证"报价退回触点不改善"的取舍);
+- `shadow_c1k`:`--max-exposure 1000`(**半资金**盘——直接量化"钱少一半会损失多少")。
+新开关皆有回归(`test_shadow_gate.py` 扩 3 例);开盘首轮:ct 270 腿 / e2 278 / c1k 151。
+
+**发现:两个主力盘早已被资金上限打满**。开盘时主盘 `inv_cost $1927/$2000`、
+门控盘 `$1942/$2000` → 每周新增报价预算只剩 ~$60~73(17/14 腿),而新盘同一时刻
+能挂 270 腿。**过去两天的 realized 是在被卡状态下取得的**。
+
+**资金需求实测**(`scripts/capital_need.py`,+`test_capital_need.py`,台账重放):
+
+| 盘 | 窗口 | 库存成本 p50 / p95 / max | ≥cap−100 时间占比 | 净库存积累 |
+|---|---|---|---|---|
+| data/shadow | 64.1h | $1704 / **$1975** / $1988 | **22.9%** | **+$721/天** |
+| data/shadow_vg | 62.3h | $1802 / $1980 / $1997 | 20.3% | +$744/天 |
+
+- 要 95%/99% 时间不被卡,上限需要 **≥$1,975/$1,978**——即 $2k 上限从"安全垫"
+  变成了"硬墙";库存以 ~$720/天净积累,不加钱就只能靠限流。
+- 交叉参考 §65:overlap 窗口 ROI +16.25%(对称)/+18.45%(门控)是按**平均库存**
+  ($2.7k/$1.7k 成本口径)算的;被卡状态下这个 ROI 含"限流保护"成分。
+- 对"多大资金"的直接含义:按现强度,**每车(quote cohort)需要 ~$2k 且持续补水**;
+  半资金曲线由 `shadow_c1k` 定量,2 周后与主盘对比可得"资本边际收益"的第一手数据。
+  GO_LIVE 的 ≥$10k 建议维持(还含 gas/结算缓冲/多日周转)。
+
+**读表纪律**:这 5 个新盘(ct/e2/c1k/nc/rs)+ nw 都是对照实验,**不进入 4g 判定链**
+(判定只读 `data/shadow` 与 `data/shadow_vg`);两周后统一用 `capital_need.py` +
+`city_pnl.py` + `queue_survival.py` 三件套读差异。
+
+**§95 附注(01:35,资金锁定的解剖)**:主盘 $1927 库存 = **$1709(165 个仓)是
+10-16 批次"已关市、等结算"的仓位** + $218 活跃批次 + $0 已结算残仓。也就是说
+"被卡"不是 bug,是**结算时滞锁资**:10-15 批次的 settle 波从收盘后 +1.9h 到 +30.5h、
+中位 **+12.1h**;10-16 批次收盘才 5.5h,刚落了 12 笔(最早 +3.4h)。
+封锁时段(成本≥$1900)明细:白天是 0.1~0.6h 的碎片(填满→merge 回血),**大块是
+10-16 19:06 → 10-17 01:26 的 6.3h+**(收盘批次压库存+新批次无处报价);全窗口
+14.7h/64.1h=22.9%。**推论:天气盘要 24h 不被限流,上限 ≈ 两个 cohort 的库存 ≈ $4k**;
+$2k 只够一个 cohort,每天夜间必然停摆 ~6h。实盘 ≥$10k 的建议不变(加 gas/结算缓冲)。
+
+**§94 附注(01:45,非天气成交抓取率修复)**。实测全局 `/trades` 窗口极浅:500 行只覆盖
+**~15 秒**全站成交(≈2000 笔/分钟),route 进全局 feed 的旧通道对非天气市场实测
+**只抓到 11%**(1/9 笔,漏 $430 名义)。修复:
+- 新审计工具 `scripts/capture_audit.py`(+test):用 `?market=<cond>` 逐市场拉取做
+  地面真值,对比 `nonweather_trades.jsonl` 算覆盖率/漏单名义额。
+- recorder 非天气通道改为**逐市场轮询**(26 市场 × 60s,limit 500);重启即回填 24h
+  **1203 笔**。复测(since 01:00):**27/29 = 93.1%,漏 $3.01**(此前 11%/漏 $430)。
+- 残余边界:极活跃市场(如 Glucksmann,$199k vol)单轮可能超 500 笔;漏抓方向保守
+  (少算成交,不虚增 realized)。天气盘不受影响(sweeper 有地面真值)。
+
+**§95 附注(02:0x,实验完整性审计 + 一个策略冲突修复)**。新工具 `scripts/arms_readout.py`
+(+test)对 8 个盘子逐条核对声明的策略不变量(资金上限/contested 带/edge 下限/排除城市/
+奖励尺寸),并打印统一读数表。首跑抓到 **`shadow_rs` 违约**:38/95 个奖励池市场挂单
+**恰好是 rewardsMinSize 的一半**——系 quote_engine 的库存再平衡逻辑
+(`iy>inn → y_sz=int(y_sz*0.5)`)把固定尺寸腰斩,导致这些腿奖励得 0 分,破坏实验。
+**修复**:`size_map`(固定尺寸)模式下跳过再平衡减半(风险控制交给 pair/edge 约束);
+回归钉住(病态库存下固定尺寸不被腰斩)。重启后复测 **8/8 盘全部 OK**。
+教训:凡"策略开关"都要有**独立的不变量审计**,否则实验跑两周可能测的是别的东西。
+
+---
+
+## §96 逆向选择度量(新):成交后 +1h 中值价平均逆向 **1.1¢**、46% 被"打穿"——§89 双亏城市的机制
+
+**工具**:`scripts/adverse_selection.py`(+`test_adverse_selection.py`)。对每笔(era 对齐的)
+成交:取成交时点前 ≤600s 的盘口中值 与 +10min/+1h 的首个盘口中值,
+`drift = mid(t+H) − 成交价`;我们是买入方,**负漂移=被逆向选择(picked off)**。城市走
+`city_pnl.cond_city_map`。快照 `data/snapshots/adverse_selection_{shadow,shadow_vg}.json`。
+
+**读数(对称盘,n=3048 @+1h,3048/3830 可测)**
+
+| 口径 | 均值 | 中值 | pickoff(<-1¢) |
+|---|---|---|---|
+| +10min | −0.65¢ | +0.50¢ | 35.9% |
+| +1h | **−1.08¢** | −0.50¢ | **45.9%** |
+
+门控盘同量级(−1.18¢ / 46.6%)——**门控不解决逆向选择**(它选"买哪条腿",不选"报价是否过时")。
+
+**城市分化(±1h 漂移)**:最差 jeddah −9.9¢(n=34)、busan −5.5¢、chongqing −4.7¢、
+austin −4.5¢、**tokyo −4.1¢**、kuala-lumpur −4.0¢、**shenzhen −3.8¢**、istanbul −3.6¢、
+shanghai −3.6¢;最好 **cape-town +5.9¢**、taipei +3.1¢、helsinki +2.2¢、moscow +2.0¢。
+
+**与 §89 互证**:shenzhen/chongqing/kuala-lumpur/istanbul 是"坏 P&L + 坏漂移"双料;
+helsinki/taipei/cape-town 是"好 P&L + 好漂移"双料——**机制证据支持 nc 变体的城市过滤**,
+不必等两周 realized。反例 **tokyo**:P&L 正(靠 merge)但漂移差(剩仓毒性),说明
+merge 收入与 leftover 毒性是两个独立通道,城市评分需要双指标。
+
+**量级含义**:平均 1.1¢ 漂移 vs 名义 edge 1~3¢/对 → 逆向漂移吃掉名义 edge 的
+1/3~100% 不等,是影子 realized 相对"edge×成交"算术的主要漏损机制,与 §91 队列
+折减、§95 库存锁定共同构成"诚实下界"三件套。
+
+**行动**:jeddah/busan 样本小(n≈35)且 Jeddah 是极端离群,暂不剔除;把
+jeddah/busan/austin/tel-aviv 列入**城市观察名单**,与 nc 变体/§89 名单在 10-20 一并评估。
+
+**§94 附注(02:30,C1 影子盘"永远不成交"bug——实盘级验证抓出)**。深检"nw 盘 0 成交"时发现:
+过去 1 小时有 **16 笔满足条件的 SELL 打印**落在开放区间内、价格 ≤ 我们的买价,
+但账面 0 笔成交。根因:`shadow.py` 的**周期性 `_amap` 重建**(每 10 个 cycle)
+调用了 `asset_map()` 的**默认路径(仅天气 universe)**,把非天气 token 从
+asset→(cond,leg) 映射里**静默抹掉**——nw 盘从第 11 个周期起永远无法把打印
+映射到区间,即"挂着单但永不成交"。修复:`amap_paths()` 统一携带本盘 universe
+(boot 与周期刷新共用),回归钉住。**实盘验证**:重启后 4 分钟内成交 3 笔
+(cash -$27.10, 库存 44.2 股),对照修复前 80+ 分钟 0 成交。
+影响窗口 01:20~02:27(约 1h)的 nw 成交永久丢失(保守方向);C1 实验的
+realized 纪元自 02:27 起算。教训:凡"映射/名单"类状态,必须审计**周期刷新路径**
+是否与 boot 路径一致——这个 bug 差一点让两周的 C1 读数得出"非天气无 edge"的假结论。
+
+**§86 附注(03:16,10-16 批次中期观察,非结论;以正式报告为准)**。结算波进行到
+40%(82/203)时的 cohort 维度实时汇总:
+- 对称:merge +$379.61 + settle **−$124.48** = +$255.13;
+- 门控:merge +$461.24 + settle **−$45.44** = +$415.80 —— **门控暂领先 $161**,
+  与 10-15(对称领先 $207)方向相反。
+**按城市拆解 settle 亏损(发现机制)**:两盘亏损集中在**同样几个城市**
+(seoul/shanghai/KL/singapore/guangzhou),但对称的亏损是门控的 3~6 倍
+(shanghai −67 vs −10、seoul −39 vs −22、KL −27 vs ~0)。
+含义:两臂 quote 同一条 tape,A/B 差异**由"哪些剩仓堆积"决定,而非 merge 流量**——
+门控通过"只买 ≤ 公允值的腿"在同样的城市少接了几笔最终变垃圾的腿。
+这再次印证剩仓/regret 风险是主战场(§96),且左尾高度城市化(§89)。
+(中期数会随剩余 60% 结算显著变化;正式 `post_settle` 报告落地后本节以上述
+报告数字为准,本节仅存档观察。)
+
+## §97 收尾自动化:批次报告 -> 结论草稿的最后一公里(10-17 04:0x)
+
+问题:`post_settle` 链在报告落地时产出 `.done` + 链内 6/6 验收,但"把报告折叠进
+CONCLUSION/FINDINGS"仍靠人工;10-16/10-17 判定窗口跨夜,无人值守时报告会悬置。
+
+做法:新增 `scripts/finalize_watch.py`(+`test_finalize_watch.py`,41/41 全绿),
+watchdog 托管、20min 轮询。任一 `data/post_settle_<tag>.done` 出现且尚无对应
+`data/finalize_<tag>.md` 时自动:
+1. 刷新 `batch_summary.py`(--json 快照,批数/判据1/验收/结论就绪状态);
+2. 复跑 blocking 六节点验收(`verdict_check.py --cohort`);
+3. 复跑 `cohort_preview.py`(merge/settle 终值);
+4. 写 `data/finalize_<tag>.md`:CONCLUSION §2 骨架自动填充 + **预注册分支
+   机械选择**(对称胜/门控胜,取自审计 Δ,两分支文本照录 §0-A 与 §2 解读)
+   + fold-in 前人工复核清单 + 三段原始输出(验收/批汇总/预览)。
+
+纪律:草稿**不自动改 CONCLUSION/FINDINGS**——折叠前必须人工过 §3 清单
+(覆盖率/样本、验收、判据方向),保证"报告 -> 定论"始终有人签字。
+部署验证:watchdog 重生链路 OK(被杀 70s 内自动拉起);用 10-15 报告端到端
+干跑(伪装 tag 10-99)产出 draft 后清理,四节齐全、无残留。
+生效范围:`--since 2026-10-16`(10-16、10-17,及若门控胜需追加的 10-18/10-19)。
+
+**§97 附注(04:22)**:同一守护进程同时维护 `data/finalize_STATUS.md`(每 20min
+刷新:批次表 + 各 cohort 结算进度 + 待办读数日程 + 草稿状态)与
+`data/CONCLUSION_READY.json`(机器就绪标记,供"是否可以谈资金"的判定引用)。
+判据 1 的样本量口径校正:以 `criterion1` 单元(instant×cond)为准——10-16 批
+冻结 **60 单元**、10-17 批 **43 单元**(此前"93/55~61"是行数口径,已改);
+10-16 在 43% 结算子集上的判定前观察:n=20 时已 MARKET BETTER(t=+2.11,非结论)。
+
+## §98 10-16 批判定(3/4):对称盘再胜——中期"门控领先"未兑现,剩仓方差主导
+
+**结果(2026-10-17 14:35 自动链;ACCEPTED 6/6;14:36 阻塞复跑一致)**
+- realized(纪元累计口径):sym **$+392.67** / vg **$+102.31** → Δ **+$290.36**,SYMMETRIC WINS
+  (较 10-15 报告的 +207.44 继续扩大;本批**增量差** +$82.92)。
+- 本批 cohort 事件账本(与累计口径互补):sym merge +$379.61(416 sets)+ settle
+  **−$264.48**(134 笔)= **+$115.14**;vg merge +$461.24(477)+ settle **−$416.84**
+  (164 笔)= **+$44.40** → 本批对称 **+$70.74**。
+- 资本效率(报告 overlap 口径):14.44% vs 6.32% → SYMMETRIC WINS ON CAPITAL。
+- 判据 1 池化:n=48,model 0.2098 vs market 0.1205,diff +0.0893,**t=+2.78 → MARKET BETTER**
+  (第三次 MARKET BETTER;60 个冻结单元中 48 个参与池化,177/203=87% 结算触发)。
+- Brier 0.0627;dead-won@0.02 3/2099,locked-lost 0;12 条灾难行。
+- 触发时点:关市(10-16 20:00 CST)后 **18.6h** 出报告——与 10-15 批的 18.9h 几乎一致,
+  说明"次日 14:30-15:30 落地"是可复用的运行规律。
+
+**中期信号为何反转(机制,预注册要求记录)**:03:52 在 43% 结算时门控领先 +$174
+(§86 附注);终值反转。- 中期 settle 仅覆盖亚/欧部分城市,且亏损高度集中
+(seoul/shanghai/KL/singapore);- 终值 merge 两盘接近(+379.61 vs +461.24,差 $81.6),
+而 settle 终值 vg 深得多(−264.48 vs −416.84,差 $152.4)→ **A/B 差异由剩仓/结算主导**,
+方向要等剩余 57%(尤其美区)结算完才定形;- 预注册写明中期读数不作判定,本次严格执行。
+含义:后续批次的**日间中期预览一律只作运维信号,不得用于判读或调参**。
+
+**工程(自动化抓到的真 bug)**:`batch_summary.py` 的判据 1 正则不兼容 criterion1
+新输出格式("pooled  n= 48" 等号后有空格)→ 10-16 的池化行会被漏读,若到 4/4 时
+仍未修,CONCLUSION-READY 会因"crit1 仅覆盖 2 批"永远判不过。已修复(容错 `n=\s*`、
+`t=\s*`)并加回归用例(test_batch_summary 新旧两种格式),41/41 全绿。
+这正是 `finalize_watch` 草稿流程的价值:机器先跑一遍解析,人工折叠前看到"判据1 缺失"
+的异常信号。
+
+**下一判据**:10-17 批(今晚 20:00 CST 关市,预计 10-18 14:30-15:30 落地)。
+若同为对称胜 + 6/6 + 判据 1 MARKET BETTER → §0-A 三条件在两批全部成立 → 4/4 →
+CONCLUSION 改 FINAL(模型无市场外优势 + 门控无优势,写定论;实盘只走对称盘路径)。
+
+## §99 C4 首读的诚实结论:现在还测不了(0 个可比单元)+ 城市表 10-16 后刷新
+
+**C4(下)首读(10-17 14:4x)**:运行 `nowcast_gain.py --pages 4` 得到
+"settled conditions 4361, 78,496 units"——但检查发现这 78k 全部是**没有对照字段**
+的 C4 前旧行(p_grid/lead 均为 None),METAR 对照行(94,282 条)的 cond 全部属于
+**尚未结算**的 10-17/10-18 批次。即当前可比集是 **0**,之前的 "0/78496 moved"
+是**假阴性**(把没有对照字段的行算进分母)。
+- 修复:`build_units(require_cf=True)` 只保留带对照字段的行;空集时明确输出
+  "NOT a measured zero"(并写进 summary),不再打印误导性的 0/N。
+- 回归:test_nowcast_gain 增补"旧行剔除/空集显式"用例,全绿。
+- **真读数时间**:标注始于 10-17 凌晨,第一个带标注且已结算的 cohort 是 10-17
+  (10-18 结算后才可评)。C4 的判定(min_p_side 是否按 lead 分档)推迟到 10-18+。
+- 机制备忘(§92 已记录):此实现里 mu=预报最大值,run-extreme 很少 binding;
+  若 10-18 后仍无 METAR 改动样本,结论就是"该 nowcast 在本框架下无可测增量",
+  同样是有价值的否证结果,不硬凑。
+
+**城市 P&L 刷新(10-16 完整结算波后,§89 口径)**:两盘双亏城 **12→16**;
+原 12 个排除城中 11 个仍双亏(仅 milan 掉出),新进双亏:**shanghai(−122/−126)、
+lucknow(−93/−72)、seoul(−24/−59)、jeddah(−0.5/−29)、guangzhou(−6/−11)**。
+两盘双正 Top:tokyo(+264/+201)、tel-aviv(+74/+57)、helsinki(+69/+60)、
+hong-kong(+36/+89)、taipei(+65/+54)。**含义**:坏城市集合会随结算波轮换
+(shanghai/lucknow 本波最重),nc 变体的固定排除名单**不能直接合并进主盘**;
+10-20 读数时按"固定名单 vs 动态最差城"两种口径一起评估,避免事后挑城。
+快照:`data/snapshots/city_pnl_2026-10-17_post1016.json`。
+
+## §100 数据完整性审计(10-18 故障窗口)：哪些数据可用、哪些作废、修了什么
+
+**事故时间线(10-18)**
+- ~00:43-03:45 CST:磁带停写(03:45 检测 gt.jsonl 陈旧 182min)——代理楔死,
+  recorder/sweeper 进程存活但不出数;watchdog 按磁带陈旧自愈于 03:46 重启 sweeper。
+- 03:46-03:57 `adjudicate` 每分钟崩溃一次:代码在 queue_replay 返回 `None` 时执行
+  `qre[1]['realized']` → TypeError;watchdog 陷入重启循环。
+- 03:57 watchdog 到达 `--minutes 1440` 期限退出("watchdog stopped"),无人再拉起
+  adjudicate → 直到 08:36 手工修复并重启。
+- 23:37-08:18 post_settle 的 10-17 覆盖率冻结在 18/191(9%):不是市场没结算,而是
+  代理间歇失败触发 pmlib 熔断,`resolved_winner` 拿不到新结果(本地缓存只保留旧值)。
+  直接抽样 15 个"未结算"条件:**13 个 CLOB 已 closed、0 次 fetch 失败**;08:49 tick
+  恢复为 **131/191(69%)**。该 9% 读数是**假停滞**,不可引用。
+
+**数据可用性判定**
+- 台账:`ledger_audit` = OK(重复组为已知的重复打印,非坏账);`state.realized` 与
+  adjudicate 重算一致。
+- **10-16 判定(10-17 14:35 生成)不受影响**,其窗口无故障。
+- **10-17 批次窗口含 ~3h 停摆**:两臂对称受影响 → realized 绝对水平偏低、A/B 差额
+  噪声变大;判据 1(盘前冻结)不受影响。解读时必须带此 caveat,不得只凭本批
+  realized 差额下结论。
+- **作废快照**:`fill_audit_2026-10-18.json`(expected=0,窗口内含停摆)→ 已用健康
+  1h 窗口重跑:`fill_audit_2026-10-18_rerun.json`,8 盘 ratio 0.53-0.75、无 FLAG。
+- `queue_survival_2026-10-18.json`:只含完整日 10-14..10-17,未受污染。
+- **口径 bug(重要)**:`arms_readout.py` 原用 `queue_check.replay` 只算 fills+merges,
+  **漏掉结算亏损**——同一主盘读出 1095 vs state 493。若直接用于 10-20 变体对照,
+  C6 排序会失真(如 ct 盘 merge-only +285,实际 realized −31)。已改为
+  `state.realized`(merges+settled,裁决口径),merge-only 仅存 `--json` 的
+  `merge_realized` 诊断列;重跑快照,7/8 盘与 state 完全一致(ct 差 0.15 为读取瞬间
+  的实时更新)。
+
+**修复(已部署)**
+1. `adjudicate._qre_realized`:queue_replay 任一臂为 None 时返回 None,不再杀死裁决;
+   回归已加。
+2. watchdog:改为 `--minutes 100000`(不再 24h 自杀);tick 异常包裹(单次坏 tick
+   不再拖垮监督者);`tag_scan_daily` 每日 keepalive 兜底。
+3. `tag_scan_daily`:新增磁带健康门(>30min 停写即跳过 print 派生快照),并写
+   `data/snapshots/tape_health_<day>.json`;10-18 起生效。
+4. 全量回归 41 文件绿(含新增 adjudicate/nowcast 用例)。
+
+**纪律**:10-17 判定落地后,报告 realized 差额将标注"含停摆窗口";核心结论仍以
+判据 1(模型 vs 市场,盘前冻结)与 4 批方向一致性为准,不拿受影响窗口的单一
+数字凑结论。
+
+**§100 附注:各批窗口的磁带覆盖率(10-18 09:30 实测)**
+
+| 批次 | 窗口 | gt 静默 | books 静默 | books 最大断档 |
+|---|---|---|---|---|
+| 10-14 | 24.4h | 0min(0%) | **660min(45.1%)** | 338min |
+| 10-15 | 18.9h | 0min(0%) | 35min(3.1%) | 23min |
+| 10-16 | 18.6h | 0min(0%) | 79min(7.0%) | 18min |
+| 10-17 | 13.4h(进行中) | 109min(13.5%) | **532min(66.0%)** | 469min |
+| 10-18 | 24h | —(未单独统计) | **19.7%**(186 持仓条件、7191 cond-h) | 1032min |
+
+口径与含义:
+- **gt 静默会被 sweeper 重启后的回补掩盖**(回补打印保留原始成交时间,但影子盘
+  的报价区间已过期,不会成交)——所以 gt 看起来连续不代表没停摆;真正诚实的
+  停摆信号是 **books**(快照只能实时生成,不可回补)。
+- 健康窗口的 books 最大断档 ≈18min(recorder 全量快照周期),故 >30min 即故障。
+- 10-14 与 10-17 的作价窗口分别有 ~45%/66% 的 books 停摆;两臂同时停摆,
+  A/B 方向不受系统性偏置,但 **realized 水平显著低估、差额噪声放大**。
+  10-15/10-16 基本干净。
+- 该表进入最终结论的"数据质量"段:**任何跨批 realized 幅度比较必须带此 caveat**;
+  判据 1(盘前冻结)与验收链不受影响。也再次说明实盘必须用常开 VPS。
+
+## §101 10-17 判定(4/4):对称 realized 再胜 +$201.68;判据1 方向一致但不显著;按预注册追加两批确认
+
+**结果(2026-10-18 14:20 自动;ACCEPTED 6/6;14:23 阻塞复跑一致)**
+- 累计水平(报告口径):sym **$+494.95** / vg **$+293.27** → 累计差 **+$201.68**
+  (对称仍领先;这是 10-14 以来累计,不是本批结果)。
+- **本批 cohort 账本(10-18 14:4x 校正)**:sym merge +416.87 + settle −219.32 =
+  **+$197.55**;vg +477.70 −88.46 = **+$389.25** → **VALUE GATE WINS 本批 +$191.70**;
+  累计差因此收窄 −$88.68。
+- 资本效率(overlap 累计):**18.88% vs 19.77% → VALUE GATE WINS ON CAPITAL(+0.89pp)**。
+- 判据 1 池化:**n=36**,model 0.1772 vs market 0.1748,diff **+0.0023**,**t=+0.08
+  → MARKET better but insignificant**。分瞬间:10-15 22:12(lead 45.8h) n=4
+  model 0.2198 vs market 0.2789(MODEL better,不显著);10-16 21:12(lead 22.8h) n=32
+  model 0.1718 vs market 0.1618(MARKET better,不显著)。冻结 43 单元中 36 个参与池化。
+- Brier 0.0644;dead-won@0.02 3/1652,locked-lost 0;11 条灾难行。
+- 覆盖:155/191(81%)触发;关市后 **18.3h** 出报告(与 10-15 的 18.9h、10-16 的 18.6h 一致)。
+
+**预注册判定(§0-A)**:条件 1(6/6)✓;条件 2 方向一致但不显著 → 按 §0-A1 记
+"方向一致(样本小)"、降级措辞(不因 p 值单独加批);条件 3 的资本效率**未满足**
+(门控 +0.89pp)→ **触发复核路径:不翻案,追加 10-18/10-19 两批再结。**
+**数据质量**:本批窗口 books 停摆 66%(00:40-08:30,469min),影子盘 01:00-08:00
+零成交;两臂对称,realized 水平低估、资本效率分母含大量闲置库存,0.89pp 在噪声内。
+判据 1 的盘前冻结不受影响。**不做例外**——用两批干净窗口确认(§100 附注)。
+
+**四批合成(截至 10-18)**
+- 模型 alpha:判据 1 方向 **4/4 MARKET**(t=+4.77/+2.78/+0.08;10-14 无该表),
+  3 次显著、1 次不显著 → "模型无市场外优势"证据稳固但非 4/4 全显著。
+- 价值门控:按 **cohort 单批归属**(10-18 19:5x live)3 批对称胜(10-14 +36.90 /
+  10-15 +157.96 / 10-16 +116.91,后两批仍 96% 覆盖)、**1 批门控胜(10-17 −176.93)**;
+  资本效率 **2/2 分裂**(10-14 VG、10-15/16 SYM、10-17 VG),不提供单向证据。
+  **"门控无优势"未被证实**,不能说 4/4;FINAL 还要等 100% 覆盖 + 10-18/10-19。
+- 下一步:10-18 批今晚关市(10-19 报告)、10-19 批(10-20 报告);两批 6/6 且
+  realized 不翻向、判据 1 方向不翻向 → 写 FINAL(标题改 FINAL,补齐 §3/§5/§6)。
+
+## §102 C4 首个真实读数(10-18):METAR nowcast **有效**——但这是"我们更准",不是"比市场更准"
+
+**样本**:64,516 个(标注快照 × 已结算条件),覆盖 **485 个条件**;lead 0 占 56,091、
+lead 1 占 8,187、lead −1 占 238。首个带标注且已结算的 cohort = 10-17。
+**正确统计口径**:快照高度自相关(同一条件几十个快照),按**条件**取均值后再做配对 t;
+快照级 t=−40 是虚高,不得引用。
+- 全样本(485 条件):live Brier **−0.0103** vs pure forecast(t=**−4.47**);
+  live **−0.0120** vs grid nowcast(t=**−4.22**);**78%** 条件 live 更优。
+- METAR 实际改动 p 的子集(266 条件,10,820 快照):live **−0.0243** vs pure
+  (t=**−4.50**);live **−0.0324** vs grid(t=**−4.81**);**79%** 条件更优。
+- 机制:同日内 running-extreme 一旦 binding,概率明显修正;grid(再分析)反而
+  不如纯预报,METAR 的增量是真实来源。
+**判定**:
+1. **nowcast 保留**(p 使用 METAR 是对的);`min_p_side` 无需按 lead 改档——
+   门控尾部误差已极小(dead-won@0.02 3/1652、locked-lost 0),没有可修的空间。
+2. 与"模型无市场外 alpha"(§75/§84/§98/§101)不矛盾:**我们比自己的纯预报更准,
+   但市场仍比我们准**。C4 修的是"内部精度",不是"相对市场的 edge"。
+3. 数据质量:首读的 "0/78496" 假阴性已修(§99);本次是修复后的首个有效读数。
+
+**§101 附注:累计口径 vs 单批归属(10-18 14:45,重要方法学修正)**
+`post_settle` 报告的 "realized / value-gate minus symmetric" 是**纪元累计水平**
+(从 10-14 起),其 Δ 的变化 = 本批窗口对累计差的贡献,但**不能把累计 Δ 当作本批
+P&L**。单批归属用 `cohort_preview.py`(按条件所属 cohort 汇总 merge+settle):
+
+> 下表是 10-18 14:45 的历史快照;10-18 19:5x 的锚点/覆盖率校正见 §104。
+
+| 批次 | sym cohort P&L | vg cohort P&L | 本批 Δ |
+|---|---|---|---|
+| 10-14 | +$117.84 | +$75.65 | **+$42.19** |
+| 10-15 | −$69.76 | −$227.52 | **+$157.76** |
+| 10-16 | +$115.14 | +$44.40 | **+$70.74** |
+| 10-17 | +$197.55 | +$389.25 | **−$191.70** |
+
+- 结论:**3 批对称 / 1 批门控**;累计水平 +$201.68 对称是前三批优势的残留。
+  10-17 的累计差变化 −$88.68 与 cohort 口径同向(幅度差异来自结算归属时点)。
+- 10-17 的机制:merge 两盘接近(vg 略高 +60.83),但 settle 亏损 sym −219.32 vs
+  vg −88.46 → 门控本批剩仓更干净(与 §86 附注机制一致,方向可反转)。
+- 纪律:此后所有批次结论一律以 **cohort 单批 Δ** 表述;累计水平只作背景。
+  这也是 §0-A 条件 3 在 10-17 明确不成立、必须追加 10-18/10-19 的依据。
+
+**§101 附注 2**:cohort 单批 P&L 是**活数**——迟到结算会继续归入该 cohort
+(10-16 的 Δbatch 从报告时的 +70.74 变为 10-18 14:45 的 +116.91;10-17 当前
+155/191 已结算,仍有 36 个未结算)。因此跨批比较必须**同一读取时点**;最终结论
+引用时标注读取时间与已结算比例。`batch_summary.py` 已新增 `Δbatch` 列
+(累计与单批并列),防止再混淆。
+
+## §103 10-18 中期刷新(城市/逆向选择):坏城市集合继续漂移——固定排除名单的风险再确认
+
+**城市 P&L(截至 10-18 14:4x,含 10-17 结算波)**:49 城;两盘双亏 **14 城**
+(10-17 快照是 16 城,再之前 12 城)。当前双亏最重:shanghai(−184/−173)、
+shenzhen(−100/−112)、london(−100/−67)、seoul(−81/−94)、lucknow(−81/−73)、
+austin(−31/−75)。nc 固定排除的 12 城中仍有 **7 个**双亏(atlanta/shenzhen/munich/
+chongqing/london/KL/karachi),但 **moscow 已转为双正**,ankara/istanbul/milan/seattle
+也不再双亏。两盘双正 Top:beijing(+278/+235)、tel-aviv(+256/+169)、tokyo(+245/+165)、
+hong-kong、helsinki。**含义**:坏城市高度随结算波轮换,固定名单会漏掉新雷
+(shanghai/lucknow/austin)并误伤已恢复城;**10-20 必须按"固定名单 vs 动态最差城"
+两种口径评估 nc,不能只看固定名单**。
+
+**逆向选择(成交后 +1h)**:
+- sym:mean drift −0.91¢、median +0.15¢、pickoff(<−1¢) 38.0%(n=6814,+10min);
+  +1h 口径与 §96 一致量级。最差:busan/shenzhen/KL/jeddah/austin/tokyo/taipei;
+  最好:amsterdam/wuhan/hong-kong/sao-paulo/manila。
+- vg:mean −0.60¢、median −0.50¢、pickoff 46.7%(n=5703);最差:panama-city(小样本)、
+  jeddah/KL/taipei/busan。**门控不消除逆向选择**(与 §96 一致)。
+- 注:城市级逆向排名噪声大(单城 n 可小到 7),只作机制参考,不作剔除依据;
+  剔除决策仍以 cohort P&L + nc 实盘影子的 10-20 读数为准。
+
+## §104 批次 P&L 口径校正(10-18 19:5x):旧账本锚点、结算覆盖率、未来批次 merge
+
+**触发**:10-18 19:4x 复核 `batch_summary.py` 时发现三处会让回测数字失真的口径问题。
+它们不影响判据 1/验收方向,但影响 realized 幅度,必须在 FINAL 前修掉。
+
+1. **旧重开账本混入 10-14**:`cohort_preview.py` 原来直接汇总整个
+   `events.jsonl`;10-14 盘在 09:08-10:49 有过多次重开,旧事件仍在文件里。
+   按 `state.started` 锚定后,10-14 sym cohort 由 **+$117.84 修正为 +$112.55**
+   (vg 不变),本批 Δ 由 **+$42.19 修正为 +$36.90**。`batch_summary.py` 与
+   `cohort_preview.py` 已统一锚定,回归 `test_cohort_preview.py` 钉住。
+2. **80% 报告值不是终值**:10-16/10-17 报告在 87%/81% 结算时生成;到 10-18
+   19:5x 已到 **196/203(96.6%)/184/191(96.3%)**,cohort P&L 随之变化:
+   - 10-16:sym **+$28.39** / vg **−$88.52** → Δ **+$116.91**(报告时 +$70.74);
+   - 10-17:sym **+$126.30** / vg **+$303.23** → Δ **−$176.93**(报告时 −$191.70)。
+   方向均未翻。**FINAL 必须等 100% 结算**;未结算仓单列成本/上下界。
+3. **报告 era-cumulative 含未来批次 merge**:10-15 报告写 realized +$361.47,
+   但 10-14+10-15 cohort 到 10-18 19:5x 只有 +$112.55−$69.56=**+$42.99**;
+   差额来自 10-16/10-17 尚未结算仓已经 merge 的收益。它不是"截至 10-15 的累计",
+   不能拿来做跨批累计或单批结论。`batch_summary.py` 主表已改为同一时点
+   `symL$/vgL$/ΔL/Δbatch`(只汇总到本行 cohort),报告值仅留 `--json` 审计。
+
+**同一时点 live 快照(10-18 19:5x,`data/snapshots/batch_summary_2026-10-18_live.json`)**:
+
+| 批次 | symL | vgL | ΔL | Δbatch | 覆盖 |
+|---|---|---|---|---|---|
+| 10-14 | +$112.55 | +$75.65 | +$36.90 | +$36.90 | 136/136 |
+| 10-15 | +$42.99 | −$151.88 | +$194.87 | +$157.96 | 186/186 |
+| 10-16 | +$71.38 | −$240.39 | +$311.77 | +$116.91 | 196/203 |
+| 10-17 | +$197.68 | +$62.84 | +$134.84 | −$176.93 | 184/191 |
+
+**方向结论不变**:4 批中 **3 批对称胜 / 1 批门控胜**;10-17 的 realized 与资本效率
+仍是门控胜,判据 1 仍是 MARKET better(t=+0.08,不显著)。但 FINAL 暂缓:
+10-16/10-17 未到 100% 覆盖,且 10-18/10-19 两批确认尚未落地。
+
+**附带修复**:`shadow.process_prints` 现在在迟到成交入账时也执行
+`max_exposure` 上限;此前 `shadow_c1k` 曾到 $1002/$1000(0.2% 越界),
+`test_shadow_gate.py` 已加回归。历史越界保留并标注,不中途改主盘参数。
+
+**成交真实性审计(10-18 20:2x)**:`audit_fills.py` 对主盘当前 run 的
+**7,879 笔**影子成交逐笔核对 tape 打印与报价区间:
+- **0 笔无 tape 支撑**(每笔都有同 `print_ts` 的 SELL/mint 打印);
+- 7,739 笔的报价区间已被 2h 保留窗修剪,只能验证 print,不能验证 interval;
+- **0 笔 pair-cap 违规**(yes_avg+no_avg>1 或 merge gain<0)。
+`ledger_audit` 同期 real=0/stale=0。结论:影子成交不是凭空造的,但
+"报价当时是否真的排在队首"仍需 §91 的队列折减,不能把 raw P&L 当实盘。
+
+**全盘成交审计(10-18 20:4x)**:扩展到所有影子盘后,结果:
+| 盘 | fills | violations | pair-cap | 备注 |
+|---|---:|---:|---:|---|
+| shadow | 7,885 | **0** | **0** | 7,815 笔 interval 已修剪,print 全部可核 |
+| shadow_vg | 8,057 | **0** | **0** | 7,910 笔 interval 已修剪 |
+| shadow_nc | 3,735 | **0** | **0** | 3,609 笔已修剪 |
+| shadow_rs | 1,825 | **0** | **0** | 当前无 interval 留存,全部按 print 核 |
+| shadow_ct | 3,407 | **0** | **0** | 3,278 笔已修剪 |
+| shadow_e2 | 3,930 | **0** | **0** | 3,848 笔已修剪 |
+| shadow_c1k | 1,842 | **0** | **0** | 全部按 print 核 |
+| shadow_nw | 460 | **0** | **0** | 66 笔属已掉出 universe 的旧条件,标记 stale 不判坏账 |
+
+工具修正:`fill_audit` 统一用 `print_ts` 统计 booked(否则迟到打印会造成
+ratio>1 的假象);`audit_fills` 把 interval 缺失/旧条件映射缺失分别记为
+unverifiable/stale,只有**无 tape print** 才判 violation。结论:影子成交
+没有凭空造单,配对上限也没有被破坏。
+
+**10-18 关市后磁带审计(20:01)**:186 个持仓条件全部有 books;合计
+7,211.7 cond-h,>30min 断档合计 **85,045 cond-min = 19.65%**,最大单条件断档
+**1,032min**;已知 00:43-08:30 的 ~469min 停摆仍在窗口内。两臂同时受影响,
+因此 10-18 的 A/B 方向可用,但**绝对 realized/资本效率必须带停摆 caveat**,
+不能当作干净窗口与 10-15/10-16 直接比幅度。工具:`scripts/tape_coverage.py`
+(+test);快照:`data/snapshots/tape_coverage_2026-10-18_held.json`。
+
+**10-19 断网前基线(20:23)**:25 个持仓条件、541.2 cond-h,books 静默
+**27.46%**,最大断档 **469.4min**——10-19 市场在 10-18 凌晨停摆期间已有交易,
+所以它**在新增 4h 断网之前就不是干净窗口**。若 20:xx-24:xx 再断,10-19 只能
+作方向/机制参考,不能宣称"干净确认批";若 10-18/19 结果接近 3:3,应追加
+10-20/21 的干净批次再上实盘。快照:
+`data/snapshots/tape_coverage_2026-10-19_prebaseline.json`。
+
+**10-18 持仓结构预览(20:35,tape/model mark,非结算)**:sym 158 个开放条件、
+vg 177 个。两盘最大 mark 亏损高度重叠:hong-kong(sym −$76/vg −$78)、
+tel-aviv(−$85/−$65)、shenzhen(−$59/−$57)、jeddah(−$57/−$53)、
+seoul/chongqing/guangzhou 也在负端。sym 的 merge 领先只有 +$5,而 vg 多持
+19 个条件(含 moscow/wellington 的负 mark)→ **结算后方向可能翻**;这正是
+10-18 必须等 post_settle、不能拿关市前 merge 预览当结论的原因。
+
+**10-18 差异归因(20:36)**:逐条件拆开后,两盘共享 149 个条件,sym-only 9 个、
+vg-only 28 个。vg-only 的 mark 亏损都很小(最大 shenzhen −$4.21),**不足以解释**
+两盘差异;真正的大头在共享条件上的仓位差:wellington(vg−sym **−$40.7**)、
+moscow(**−$22.3**)、warsaw(**−$19.8**)、seoul(**−$17.8**)、wuhan(−$11.0)、
+chengdu(−$9.9)。含义:10-18 的 A/B 若翻向,机制是**同一批市场的库存/剩仓
+规模不同**,不是门控选到了不同的市场。这与 §86/§101"剩仓/结算方差主导"一致。
+
+**10-16/10-17 未结算条件的稳健性边界(20:36)**:两批各剩 7 个未结算条件;
+对每个条件枚举 yes/no 两种结果(2^7=128 种组合),得到未结算部分对 Δbatch 的
+贡献区间:
+- 10-16:当前 Δbatch **+$116.91**,未结算贡献 **[−$39.56, +$8.51]** →
+  总区间 **[+$77.35, +$125.42]**,**对称胜在所有结果下都成立**。
+- 10-17:当前 Δbatch **−$176.93**,未结算贡献 **[−$56.23, +$35.42]** →
+  总区间 **[−$233.16, −$141.51]**,**门控胜在所有结果下都成立**。
+含义:96% 覆盖下**方向已稳健**,100% 结算只影响精确幅度,不会改变 10-16/17 的
+胜负方向。这是 §0-A3 要求 100% 冻结的有力补充,但不替代精确终值。

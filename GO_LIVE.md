@@ -1,0 +1,199 @@
+# 实盘上线清单(GO-LIVE)
+
+> 目标:复现/超越已验证盈利账户 `0x496f76BD5Cf4c2819C710aE90Ed1C84B2dc6FA5D`
+> (+$38.2K / $4M 量)的天气市场做市策略。
+> **代码侧与本地证据链已全部就绪;剩下的只能由你的账户 + 资金完成。**
+
+---
+
+## 0. 已经证明过的东西(不用再怀疑)
+
+| 节点 | 证据 |
+|---|---|
+| 协议迁移 | 旧 neg-risk 交易所已死;新 = **CTF Exchange v2** `0xe2222d27…`(链上 160k+ 日志) |
+| 订单格式 | EIP-712 domain v2 + 11 字段 Order;`hashOrder` 链上复现;真实成交签名可恢复 signer |
+| 签名类型 | 代理钱包 → **signatureType=1 (POLY_PROXY)**;SDK 签出的摘要与独立参考**逐字节一致** |
+| 抵押物 | 天气仓位是 **wcol** 抵押(CTF id 用 wcol 派生);交换用 **pUSD** |
+| MERGE | 走 `NegRiskCollateralAdapter(0xadA20056…)`;SDK 构造的调用**逐字段等于**目标钱包真实成交 |
+| REDEEM | 同一 adapter,`redeemPositions(pUSD,0x0,cond,[1,2])`(selector `0x01b7037c`) |
+| 授权 | 目标钱包对全部现货/neg-risk 合约 pUSD allowance = MAX、CTF `isApprovedForAll=1` |
+| 手续费 | **maker 0**,taker 5%;目标账户在成交里是 maker(`makerFeeAmounts` 全 0) |
+| 策略经济性 | 盈亏平衡配对率 **r = 1/3**;我们影子盘 r ≈ 0.44,目标 ≈ 0.50 |
+| 模型校准 | Brier 0.062(基线 0.083);`locked_lost = 0` —— **注意**:绝对校准好 ≠ 有预测优势,见下节 |
+
+复现这些结论:
+
+```bash
+python3 scripts/live.py --check                       # 协议常量
+python3 scripts/exchange_v2.py --verify               # 链上 hashOrder 自检
+PRIVATE_KEY=0x<任意一次性密钥> python3 scripts/live.py --sign-check   # 签名交叉校验(不发单)
+python3 scripts/verify_merge_path.py --sdk            # MERGE/REDEEM 路由(不发交易)
+python3 scripts/gate_scorecard.py                     # 天气模型校准
+python3 scripts/target_r.py                           # 我们 vs 目标的配对率
+```
+
+---
+
+## 0.1 4g 判定结果(2026-10-15 夜)与对上线决策的含义
+
+**A/B(判定标准事前写死,§64.3 判据 2:只用 realized+settled)**:
+对称盘胜——`$301.40` vs 门控盘 `$243.37`(报告:`data/post_settle_2026-10-14.txt`);
+三个独立市场口径(tape-mid / CLOB hist / live book)与 realized 同向。
+门控盘唯一赢的维度是**资金效率**(+14.14% vs +11.96%,因它占用更少库存),
+配平率 r ≈ 0.44/0.50 均高于盈亏平衡线 1/3。
+
+**模型 vs 市场(判据 1 历史版,`edge_ledger.py`,同刻配对 Brier)**:
+1~6h 尾部,市场显著优于我们的天气模型(n=232~389 个独立条件,
+配对差 +0.034~+0.077,t=+4.6~+5.9,我们更准的比例仅 33~39%)。
+含义:
+
+1. **不要指望天气模型的预测 alpha**——`eq_wx` 类标记会系统性虚高
+   (影子盘 eq_wx $769/$1090 vs 已实现 $301/$243 即为实证);
+2. 价值门控的价值在**尾部风控**而非选股:dead-but-WON 仅 0.13%
+   (min_p=0.02,14 天 3103 次判定)、locked-lost 0(`gate_scorecard`);
+3. 策略的经济性回到**做市本身**(队列/库存/merge,§62/§63/§65);
+   上线后监控指标应以 realized+配对率 r 为主,而不是模型期望值。
+
+批次级判据 1/3(10-15 批次冻结登记 410 行,**关市前冻结**、含 model+market 列)
+由 `post_settle` 自动跑(明晚决议落地后,阈值 80%);判完自动接管 10-16/10-17。
+
+**运维前置(实证)**:笔记本合盖休眠会冻结全部守护进程(2026-10-15 实测停摆
+2h42m + 唤醒后代理楔死 ~2.5h,追补打印因 interval 过期无法回放成交);
+AC 下已挂 `caffeinate`(仅防空闲休眠),跨夜/结算窗口请勿合盖。
+就绪检查:`python3 scripts/verdict_preflight.py`(一条命令出 READY)。
+
+---
+
+## 1. 硬性前置(只有你能做)
+
+1. **非受限地区**的 Polymarket 账户(需能通过 KYC + 能访问 clob.polymarket.com)。
+2. 持有**代理钱包**(Polymarket 网页端标准账户)及其**控制私钥**。
+   - 不要用全新的裸 EOA:那会触发 SDK 的 deposit-wallet 部署流程,需要
+     Builder/Relayer API key。
+   - 判断方式:`--sign-check` 输出 `signatureType: 1` 即正确。
+3. **pUSD 余额**:在 polymarket.com 用 USDC 经 ramp 兑换(**用户无 WRAPPER_ROLE**,
+   不能自己 wrap)。
+4. 资金建议 **≥ $10k**(低于此固定成本占比过高;策略 `max_exposure` 上限 $2000)。
+
+环境变量:
+
+```bash
+export PRIVATE_KEY=0x...        # 控制代理钱包的私钥
+export POLY_FUNDER=0x...        # 代理钱包地址(持仓在它上面)
+# 不设 POLY_FUNDER 时代码会自动派生 POLY_PROXY 钱包并打印(§61.7);
+# 只有资金在别的钱包上时才必须显式设置。
+# 如本机 DNS 污染 *.polymarket.com 才需要:
+# export ALL_PROXY=socks5h://127.0.0.1:10808 HTTPS_PROXY=$ALL_PROXY
+```
+
+---
+
+## 2. 逐节点上线(每步都有明确的「通过标准」)
+
+```bash
+# ① 只读连通性 + 协议常量
+python3 scripts/live.py --check
+#    通过: 打印 exchange=0xe2222d27… / collateral=pUSD / sample book OK
+
+# ② 就绪检查(只读,绝不下单)
+python3 scripts/live.py --preflight
+#    通过: VERDICT: READY
+#    必须全绿: signer/wallet/wallet_type、gasless、链上 approvals、
+#              pUSD 余额 > 0、无异常挂单
+#    另有两行结算信息(只读): mergeable pairs / redeemable —— 账户现在能回收多少
+#    ACTION NEEDED 项要先解决(典型:pUSD 余额为 0 -> 去 ramp)
+
+# ②b 结算动作排练(只读,不发交易)
+POLY_FUNDER=0x<你的代理钱包> python3 scripts/live.py --merge --redeem
+#    打印: "N wallet conditions would merge (amount='max', chain-resolved)"
+#          "M resolved positions, ~$X value"
+#    这一步同时是 SDK 列表语义的自检:若两行都是 0 而账户明明有配对/已结算仓位,
+#    说明 Paginator 解包坏了(见 FINDINGS §61.1)
+
+# ③ 签名格式交叉校验(不发单;无 POLY_FUNDER 时自动派生代理钱包=实盘路径)
+python3 scripts/live.py --sign-check
+#    通过: signatureType=1 + "ECDSA recovers … match signer: True"
+#          + on-chain hash 一致 + "exchange accepts the EOA signature: True"
+
+# ④ 【关键一步】证明 CLOB 接受 v2 订单体
+python3 scripts/live.py --probe-order --live --confirm-live
+#    做的是: 下 1 张「比最优买价低 3 tick」的极小 post-only 单(物理上不会成交),
+#            确认 /order 接受后立即撤单。风险≈0。
+#    通过: 订单被 ACCEPTED(不是 Rejected)，且撤单成功
+
+# ⑤ 小额真机循环
+python3 scripts/live.py --loop --interval 90 --merge --redeem         # 先 dry-run 看意图
+#    dry-run 会打印意图样本 + `off-grid|undersized|out-of-range` 计数,该计数必须为 0
+#    (离 tick 网格 / 低于最小量 / 价格出界 都会被 CLOB 拒单)
+python3 scripts/live.py --loop --interval 90 --live --confirm-live --merge --redeem
+#    通过: 出现真实成交 -> 对侧腿被自动撤 -> 配对后 MERGE -> 结算后 REDEEM
+
+# ⑥ 运行监控(另开终端)
+python3 scripts/status.py
+python3 scripts/reconcile_settle.py
+python3 scripts/adjudicate.py
+```
+
+---
+
+## 3. 上线后每次成交都必须成立的不变量
+
+- **成交即撤对侧腿**:每轮先 `detect_new_fills` 再 `cancel_opposite`——陈旧对侧腿
+  绝不允许把配对成本推过 $1;成交游标**只在撤单成功后**才推进(§61.3)。
+- **MERGE 金额用 `"max"`**:由 SDK 读**链上余额**解析,本地陈旧库存永不致死;
+  每个 condition 独立调用,一个失败不影响其它(§61.2)。
+- **SDK 列表必须解包 `Paginator`**:`list_positions` / `list_open_orders` /
+  `list_account_trades` 返回的是 `Paginator`,直接迭代只拿到 `Page`(§61.1)。
+- **配对成本 ≤ $0.99**:报价引擎在 `1 − min_edge` 处截断。
+- **总敞口 ≤ `max_exposure`**($2000):含已有库存成本。
+- **只挂 maker**(`post_only=True`);吃单要付 5% 手续费。
+- **撤单作用域**:只撤「我们报过价的天气 token」;账户里手动单/其它策略单**不动**。
+- **MERGE/REDEEM 全走官方 SDK**(自动选对 adapter + pUSD);
+  **回收的是 USDC**,要再交易需经 ramp 换回 pUSD。
+
+关键参数(`scripts/live.py` 顶部 `CFG`,与影子盘**完全一致**):
+
+```python
+size=20, min_edge=0.01, tick=0.001, improve=1,
+min_vol24=25, max_spread=0.15, mid_tol=0.02, min_p_side=0.02,
+max_quotes=250, max_exposure=2000.0
+```
+
+---
+
+## 4. 常见问题
+
+| 现象 | 原因 / 处理 |
+|---|---|
+| `--sign-check` 输出 `signatureType: 3` | `POLY_FUNDER` 与控制私钥**不匹配**(SDK 回退到 deposit-wallet/session 路径)。检查两者是否成对。 |
+| `Gasless transactions require a Builder API Key or Relayer API Key` | 用裸 EOA 触发了 deposit-wallet 部署。用**已部署的代理钱包**当 `POLY_FUNDER`。 |
+| 订单被 Rejected | 看打印的 `code`:`not_enough_balance`=pUSD 不足;`post_only_would_cross`=价格穿价;再检查 price 是否在 tick 网格。 |
+| 撤单显示 `cancelled n/m ... REFUSED` | CLOB 用 `not_canceled` 报部分失败(不抛异常);策略会**保留成交游标**并在下轮重试撤单。 |
+| `merge` 报错 | 天气市场是 neg-risk + wcol;必须走 SDK(自动 `0xadA20056…`)。手写 `CTF.mergePositions(USDC,…)` 必 revert。 |
+| 仓位赎回不了 | 市场未 `closed`(gamma 判胜 ≠ CLOB 已关闭,通常滞后数小时);`--redeem` 会每日重试。 |
+
+---
+
+## 5. 上线前的最后自检
+
+```bash
+python3 scripts/test_paircap.py
+python3 scripts/test_shadow_state.py
+python3 scripts/test_live_logic.py
+python3 scripts/test_settle.py
+python3 scripts/test_exchange_v2.py
+python3 scripts/test_adjudicate.py
+python3 scripts/test_watchdog.py
+python3 scripts/test_queue_check.py
+python3 scripts/test_queue_replay.py
+python3 scripts/test_preregister.py
+python3 scripts/test_capital_efficiency.py
+python3 scripts/test_cohort_mark.py
+```
+
+十二项全 PASS 即可按 §2 顺序上线。
+
+**诚实下界(§63)**:上实盘前先看 `python3 scripts/queue_replay.py --state-dir data/shadow`
+与 `... data/shadow_vg` —— FIFO 队列模型下的 realized 才是可以拿去和成本比对的数
+(§62 的「只算队首」偏乐观;§63 把队首/join 的量直接做进成交计算)。
+`status.py` / `adjudicate.py` 已有常驻行,滚动证据写在 `data/queue_replay.jsonl`。
