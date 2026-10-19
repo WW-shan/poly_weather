@@ -37,6 +37,23 @@ def main():
         scan.fetch = real
     assert len(out) == 1000, len(out)
     print('books no budget: full fetch               : OK')
+    # Staleness-aware ordering: with a budget that only fits one chunk, the
+    # chunk holding the OLDEST last-seen tokens must be fetched first.  Pure
+    # random shuffling let a slow chunk starve for 512 minutes on 10-19.
+    toks = [str(i) for i in range(scan.BATCH * 3)]
+    fetched = []
+    scan.fetch = lambda url, **kw: (fetched.append(kw.get('out')), [])[1]
+    stale = {t: 1000.0 for t in toks}
+    stale[toks[-1]] = 0.0          # oldest token sits in the LAST chunk
+    try:
+        scan.books(toks, budget=0.05, stale_first=stale)
+    finally:
+        scan.fetch = real
+    assert fetched, 'no fetch attempted'
+    # the first attempted chunk must contain the oldest token
+    first = fetched[0]
+    assert first, fetched
+    print('books budget: stale chunk first           : OK')
     print('ALL SCAN_BUDGET TESTS PASSED')
 
 

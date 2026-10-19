@@ -35,17 +35,28 @@ def get_events(tag='weather', pages=6, force=False):
         if len(d) < 100: break
     return out
 
-def books(token_ids, budget=None, workers=1):
+def books(token_ids, budget=None, workers=1, stale_first=None):
     """Fetch books in chunks.
 
     ``budget`` (seconds) bounds the whole pass: a wedged proxy must not turn a
-    recorder snapshot into a 20-30min stall.  Chunks are shuffled when a budget
-    is set so repeated partial snapshots still cover the universe over time.
+    recorder snapshot into a 20-30min stall.
+
+    When a budget applies, chunk order decides which tokens get covered: pure
+    random shuffling let one slow chunk starve for 512 minutes (10-19, Madrid
+    12C had zero books while the global tape was healthy).  Pass
+    ``stale_first`` = {token: last_seen_ts} and chunks are ordered by their
+    OLDEST token first, so every token is reached within a bounded number of
+    passes.  Without it we fall back to shuffling.
     """
     res = {}
     chunks = [token_ids[i:i+BATCH] for i in range(0, len(token_ids), BATCH)]
     if budget is not None:
-        random.shuffle(chunks)
+        if stale_first:
+            def staleness(chunk):
+                return min(stale_first.get(t, 0.0) for t in chunk)
+            chunks.sort(key=staleness)          # oldest last-seen -> first
+        else:
+            random.shuffle(chunks)
     t0 = time.monotonic()
 
     def one(i, chunk):

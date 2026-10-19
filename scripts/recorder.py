@@ -116,9 +116,23 @@ def load_extra(path=EXTRA_UNI):
             and parse_end(r.get('end') or '') > now]
 
 
-def snap_books(uni, fh, budget=None, workers=1):
+def snap_books(uni, fh, budget=None, workers=1, state=None):
+    """One book snapshot pass.
+
+    When ``state`` is given, per-token last-seen timestamps are kept and passed
+    to books() as ``stale_first`` so a budgeted pass always starts with the
+    least recently covered chunk (10-19: a slow chunk starved 512 minutes).
+    """
     toks = [t for r in uni for t in (r['yes'], r['no'])]
-    bk = books(toks, budget=budget, workers=workers)
+    seen = None
+    if state is not None:
+        seen = state.setdefault('book_seen', {})
+        now0 = time.time()
+        # bound memory: drop entries not in the current universe
+        if len(seen) > 4 * len(toks):
+            keep = set(toks)
+            state['book_seen'] = seen = {k: v for k, v in seen.items() if k in keep}
+    bk = books(toks, budget=budget, workers=workers, stale_first=seen)
     ts = int(time.time()); n = 0
     for r in uni:
         by, bn = bk.get(r['yes']), bk.get(r['no'])
@@ -130,6 +144,9 @@ def snap_books(uni, fh, budget=None, workers=1):
             tick=r.get('tick') or 0.001,
             yes_bid=yb, yes_ask=ya, no_bid=nb, no_ask=na,
             yes_bid_sz=ybz, no_bid_sz=nbz, yes_ask_sz=yaz, no_ask_sz=naz)) + '\n')
+        if seen is not None:
+            seen[r['yes']] = ts
+            seen[r['no']] = ts
         n += 1
     fh.flush()
     return n
@@ -299,7 +316,7 @@ def main():
             last_xtrade = now
         if now - last_book >= a.book_every:
             try:
-                n = snap_books(uni, bf, budget=30, workers=4)
+                n = snap_books(uni, bf, budget=30, workers=4, state=state)
                 if extra and ef is not None:
                     ne = snap_books(extra, ef, budget=10, workers=2)
                     print(f"[{time.strftime('%H:%M:%S')}] books {n} buckets (+{ne} non-weather)",
