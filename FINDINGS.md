@@ -4074,3 +4074,20 @@ disk_check 只监控 `data/` 与总剩余,不会阻止单个日志文件无限�
 **验证**:新增真实行为测试(6 个未富化行 → `final_gate` 自行算出 3:3);
 真实数据下 `final_gate(load_batches())` 正确输出
 "batches 5/6" 且五行 Δbatch/覆盖齐全。全量回归 **47/47 PASS**。
+
+## 121. 实盘代码级双重锁(2026-10-19 16:0x)
+
+**问题**:`GO_LIVE.md` 声称实盘受 `/etc/poly-weather/ALLOW_LIVE` 保护,但该
+检查只在 systemd 单元的 `ConditionPathExists` 里;**手动执行
+`python3 scripts/live.py --probe-order --live --confirm-live` 可完全绕过**,
+直接签名发单。
+
+**修复**:`live.py` 新增 `live_unlocked()` / `require_live_unlocked()`,
+在任何 `--live --confirm-live` 路径(probe-order、loop、merge/redeem)之前
+强制检查:标记文件存在,或 `POLY_ALLOW_LIVE=1`。默认锁定,拒绝时 exit 2,
+不创建 client、不签名、不发单。systemd 的 Condition 保留(第二道锁)。
+
+**验证**:真实 CLI `--probe-order --live --confirm-live` 输出
+"REFUSED: real orders are locked" 且 exit 2;`--check` 等只读路径不受影响;
+新增离线回归(marker/env 四种组合)。GO_LIVE 文档补充解锁步骤与警告。
+全量回归 **47/47 PASS**。

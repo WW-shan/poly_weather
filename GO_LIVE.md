@@ -96,8 +96,11 @@ AC 下已挂 `caffeinate`(仅防空闲休眠),跨夜/结算窗口请勿合盖。
 - 私钥只放 `/etc/poly-weather.env`(`chmod 600`),不进 git、不进 shell history。
 - 实盘钱包与研究盘隔离;同一私钥不要同时在笔记本和 VPS 跑。
 
-模板在 `deploy/README.md` 和 `deploy/systemd/`;`live.service` 默认受
-`/etc/poly-weather/ALLOW_LIVE` 标记文件保护,未完成 FINAL 前不要创建该文件。
+模板在 `deploy/README.md` 和 `deploy/systemd/`;实盘路径有**双重锁**:
+`live.service` 的 `ConditionPathExists` 与 `live.py` 自身的
+`require_live_unlocked()` 都要求 `/etc/poly-weather/ALLOW_LIVE`(或手动运行时
+`POLY_ALLOW_LIVE=1`)。未完成 FINAL 前不要创建该文件/设置该变量——手动执行
+`--live --confirm-live` 也会被拒绝(exit 2,不签名不发单)。
 
 环境变量:
 
@@ -142,6 +145,9 @@ python3 scripts/live.py --sign-check
 #          + on-chain hash 一致 + "exchange accepts the EOA signature: True"
 
 # ④ 【关键一步】证明 CLOB 接受 v2 订单体
+#    先解锁(仅在 FINAL + preflight READY 之后):
+sudo install -m 600 -o polyweather -g polyweather /dev/null /etc/poly-weather/ALLOW_LIVE
+#    或临时手动运行: export POLY_ALLOW_LIVE=1
 python3 scripts/live.py --probe-order --live --confirm-live
 #    做的是: 下 1 张「比最优买价低 3 tick」的极小 post-only 单(物理上不会成交),
 #            确认 /order 接受后立即撤单。风险≈0。

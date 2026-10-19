@@ -434,6 +434,24 @@ def test_fill_cursor_protection():
         live.load_ctx, shadow.load_state = orig_ctx, orig_state
 
 
+def test_live_guard():
+    """OFFLINE: --live --confirm-live must not be able to place real orders
+    unless the operator explicitly unlocked the live path.  The systemd unit
+    checks ALLOW_LIVE, but a manual invocation bypassed that check entirely."""
+    import tempfile
+    with tempfile.TemporaryDirectory() as td:
+        marker = os.path.join(td, 'ALLOW_LIVE')
+        # no marker, no env -> refused
+        assert live.live_unlocked(marker=marker, env={}) is False
+        # env override
+        assert live.live_unlocked(marker=marker, env={'POLY_ALLOW_LIVE': '1'}) is True
+        assert live.live_unlocked(marker=marker, env={'POLY_ALLOW_LIVE': '0'}) is False
+        # marker file
+        open(marker, 'w').close()
+        assert live.live_unlocked(marker=marker, env={}) is True
+    print("live guard: marker/env required          : OK")
+
+
 def main():
     test_cancel_opposite()
     test_inventory()
@@ -449,6 +467,7 @@ def main():
     test_reconcile_rejects()
     test_fill_cursor_protection()
     test_run_cycle()
+    test_live_guard()
     print("\nALL LIVE-LOGIC TESTS PASSED")
 
 if __name__ == '__main__':

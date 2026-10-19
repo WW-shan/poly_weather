@@ -917,6 +917,39 @@ def cmd_sign_check(client):
     print("exchange accepts the EOA signature:", x2.validate_order_onchain(eo))
 
 
+ALLOW_LIVE_MARKER = '/etc/poly-weather/ALLOW_LIVE'
+
+
+def live_unlocked(marker=ALLOW_LIVE_MARKER, env=None):
+    """True only when the operator explicitly unlocked real-money trading.
+
+    Two independent switches, either one suffices:
+      * marker file (systemd unit also requires it), or
+      * POLY_ALLOW_LIVE=1 in the environment (manual runs on a dev box).
+
+    Default is locked.  Without this check, `--live --confirm-live` bypassed
+    the systemd-only guard and could place real orders by accident.
+    """
+    env = os.environ if env is None else env
+    if str(env.get('POLY_ALLOW_LIVE', '')).strip().lower() in ('1', 'true', 'yes'):
+        return True
+    try:
+        return os.path.exists(marker)
+    except OSError:
+        return False
+
+
+def require_live_unlocked(marker=ALLOW_LIVE_MARKER, env=None):
+    """Exit(2) with a clear message unless live trading is unlocked."""
+    if live_unlocked(marker=marker, env=env):
+        return
+    print("REFUSED: real orders are locked.\n"
+          f"  Create {marker} (systemd also checks it) or set POLY_ALLOW_LIVE=1\n"
+          "  Only do this after CONCLUSION.md is FINAL and preflight says READY.",
+          flush=True)
+    raise SystemExit(2)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--check', action='store_true', help='connectivity + market reads only')
@@ -936,6 +969,8 @@ def main():
     a = ap.parse_args()
 
     live = a.live and a.confirm_live
+    if live:
+        require_live_unlocked()
     if a.sign_check:
         cmd_sign_check(None)
         return
