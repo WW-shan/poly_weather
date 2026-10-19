@@ -361,7 +361,7 @@ def settle(st, events_fh, universe_end):
     Resolution source: CLOB /markets/<conditionId> -> tokens[].winner
     (gamma's condition filter is unreliable: `condition_id` is ignored).
     """
-    from pmlib import fetch as pmfetch
+    from pmlib import fetch as pmfetch, resolved_cache, remember_resolution
     now = time.time()
     due = []
     for cond, pos in list(st['positions'].items()):
@@ -372,6 +372,7 @@ def settle(st, events_fh, universe_end):
             end_ts = time.mktime(time.strptime(end_iso, '%Y-%m-%dT%H:%M:%SZ')) - time.timezone
         except Exception: continue
         if now > end_ts + 3600: due.append(cond)
+    cache = resolved_cache()
     got = 0
     if len(due) > 40:
         # A fixed due[:40] window re-tries the SAME head every cycle: positions
@@ -384,21 +385,30 @@ def settle(st, events_fh, universe_end):
         if time.monotonic() - t_settle > SETTLE_BUDGET:
             break
         pos = st['positions'][cond]
-        try:
-            d = pmfetch(f"https://clob.polymarket.com/markets/{cond}", force=True,
-                        timeout=SETTLE_FETCH_TIMEOUT)
-        except Exception:
-            continue
-        if not isinstance(d, dict) or not d.get('closed'): continue
-        win = {}
-        for t in (d.get('tokens') or []):
-            if 'winner' in t: win[str(t.get('outcome', '')).lower()] = bool(t['winner'])
-        if 'yes' not in win or 'no' not in win: continue
-        if win['yes'] == win['no']:
-            # closed but not resolved yet (or a split payout): 'winner' is false
-            # on BOTH tokens.  Settling here would zero the position for $0 --
-            # wait until the CLOB names exactly one winner.
-            continue
+        # The permanent cache first: a resolution never changes, and the
+        # post_settle watcher / other consumers have usually fetched it long
+        # before this desk's next rotation reaches the condition.  Re-fetching
+        # every due condition each pass is what left the desk at 52/159 of a
+        # cohort whose resolutions were already known (2026-10-19).
+        win = cache.get(cond)
+        if win is None:
+            try:
+                d = pmfetch(f"https://clob.polymarket.com/markets/{cond}", force=True,
+                            timeout=SETTLE_FETCH_TIMEOUT)
+            except Exception:
+                continue
+            if not isinstance(d, dict) or not d.get('closed'): continue
+            win = {}
+            for t in (d.get('tokens') or []):
+                if 'winner' in t: win[str(t.get('outcome', '')).lower()] = bool(t['winner'])
+            if 'yes' not in win or 'no' not in win: continue
+            if win['yes'] == win['no']:
+                # closed but not resolved yet (or a split payout): 'winner' is
+                # false on BOTH tokens.  Settling here would zero the position
+                # for $0 -- wait until the CLOB names exactly one winner.
+                continue
+            remember_resolution(cond, win)
+            cache[cond] = win
         py, pn = (1.0 if win['yes'] else 0.0), (1.0 if win['no'] else 0.0)
         payout = pos['yes']*py + pos['no']*pn
         cost = pos['yes_cost'] + pos['no_cost']

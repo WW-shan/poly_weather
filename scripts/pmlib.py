@@ -133,6 +133,51 @@ def _load_resolved():
         return {}
 
 
+def resolved_cache():
+    """Snapshot of the permanent resolution cache (cond -> winner dict).
+
+    Exposed as a seam so callers/tests can read the cache without triggering a
+    fetch, and so a caller that discovered a resolution on its own (shadow's
+    settle loop) can share it back via remember_resolution()."""
+    return _load_resolved()
+
+
+def cached_winner(cond, mem=None):
+    """Winner dict from the PERMANENT cache only; never fetches.
+
+    Returns None for anything not cached -- including closed-but-unresolved
+    markets, which are deliberately never cached.  `mem` is an optional
+    per-run dict so a pass over many conditions reads the file once.
+    """
+    if mem is not None and cond in mem:
+        return mem[cond]
+    w = resolved_cache().get(cond)
+    if mem is not None:
+        mem[cond] = w
+    return w
+
+
+def remember_resolution(cond, win):
+    """Persist a definite winner discovered outside resolved_winner().
+
+    shadow.settle() fetches CLOB directly (short timeout, own budget); without
+    this, every other consumer re-fetched the same market because the shared
+    cache never learned the answer (2026-10-19: desk settled 52/159 of the
+    10-18 cohort while the cache held 151/186)."""
+    if not isinstance(win, dict):
+        return
+    if win.get('yes') == win.get('no'):
+        return          # closed-but-unresolved / split payout: never cache
+    cache = resolved_cache()
+    if cond in cache:
+        return
+    cache[cond] = win
+    try:
+        atomic_write_json(_RESOLVED_CACHE, cache)
+    except OSError:
+        pass
+
+
 def resolved_winner(cond, mem=None):
     """Winner dict {'yes':bool,'no':bool} for a CLOSED market, else None.
 
@@ -141,7 +186,7 @@ def resolved_winner(cond, mem=None):
     """
     if mem is not None and cond in mem:
         return mem[cond]
-    cache = _load_resolved()
+    cache = resolved_cache()
     if cond in cache:
         w = cache[cond]
         if mem is not None:

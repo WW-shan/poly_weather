@@ -88,6 +88,37 @@ def test_unresolved_not_settled():
     print("settle: closed-but-unresolved (both winners false) skipped : OK")
 
 
+def test_settle_uses_permanent_cache():
+    """OFFLINE: a condition already in pmlib's permanent resolution cache must
+    settle WITHOUT any network fetch.  Regression for the 2026-10-19 lag: the
+    desk re-fetched every due condition each pass and had settled only 52/159
+    of the 10-18 cohort while the shared cache already held 151/186."""
+    import pmlib
+    real_fetch = pmlib.fetch
+    real_cache = getattr(pmlib, 'resolved_cache', None)
+    calls = []
+    pmlib.fetch = lambda url, **kw: calls.append(url) or None
+    pmlib.resolved_cache = lambda: {'0xcached': {'yes': True, 'no': False}}
+    try:
+        end = '2026-01-01T00:00:00Z'
+        st = dict(cash=0.0, realized=0.0, positions={
+            '0xcached': dict(yes=4.0, no=0.0, yes_cost=1.0, no_cost=0.0, end=end),
+        })
+        fh = io.StringIO()
+        got = shadow.settle(st, fh, universe_end={})
+        assert got == 1, got
+        assert calls == [], f"cache hit must not fetch: {calls}"
+        assert abs(st['cash'] - 4.0) < 1e-9, st['cash']
+        assert st['positions']['0xcached']['settled']['yes'] is True
+    finally:
+        pmlib.fetch = real_fetch
+        if real_cache is not None:
+            pmlib.resolved_cache = real_cache
+        else:
+            del pmlib.resolved_cache
+    print("settle: permanent-cache hit settles without network : OK")
+
+
 def test_settle_no_starvation():
     """OFFLINE: a fixed due[:40] head-window must not starve positions behind a
     cluster of markets that stay unresolved (settlement night: 137 due at once).
@@ -159,6 +190,7 @@ def find_pair(evs, cache):
 
 def main():
     test_unresolved_not_settled()
+    test_settle_uses_permanent_cache()
     test_settle_no_starvation()
     # retry the scan: a single CLOB miss used to end this test in a SKIP (rc=2),
     # silently dropping settlement coverage for that run

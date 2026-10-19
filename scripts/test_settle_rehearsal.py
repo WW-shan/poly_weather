@@ -117,6 +117,14 @@ def main():
 
         # ---- 1. shadow.settle() on the copy --------------------------------
         real_time, real_fetch = shadow.time, pmlib.fetch
+        # Hermetic cache: settle() now consults the PERMANENT resolution cache
+        # before fetching.  This rehearsal defines its own synthetic winners,
+        # so the real cache must be stubbed out or a condition whose real
+        # resolution differs from the last-book mark would be settled with the
+        # wrong payout (observed: pay 496.85 vs expected 488.32).
+        real_cache, real_remember = pmlib.resolved_cache, pmlib.remember_resolution
+        pmlib.resolved_cache = lambda: {}
+        pmlib.remember_resolution = lambda cond, win: None
         # Clock just past end + 1h grace.  The offset is computed FROM the
         # cohort end, not a fixed +6h: a fixed shift that overshoots the NEXT
         # cohort's end makes settle() see >40 due positions, shuffle, and only
@@ -143,6 +151,8 @@ def main():
                     break
         finally:
             shadow.time, pmlib.fetch = real_time, real_fetch
+            pmlib.resolved_cache = real_cache
+            pmlib.remember_resolution = real_remember
         evs = [json.loads(l) for l in fh.getvalue().splitlines() if l.strip()]
         pay = sum(e['payout'] for e in evs)
         pnl = sum(e['pnl'] for e in evs)
