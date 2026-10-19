@@ -77,8 +77,10 @@ def main():
     ok, why = bs.final_gate(rows)
     add('verdict rule', ok, why)
 
-    # 7. prereg hashes
+    # 7. prereg hashes (shasum on macOS, sha256sum on Linux/VPS)
     rc, out = run(['shasum', '-a', '256', '-c', 'data/prereg/SHA256SUMS.txt'])
+    if rc != 0 and 'No such file or directory' in out:
+        rc, out = run(['sha256sum', '-c', 'data/prereg/SHA256SUMS.txt'])
     add('prereg hashes', rc == 0, "all OK" if rc == 0 else out.strip()[-200:])
 
     # 8. ledger
