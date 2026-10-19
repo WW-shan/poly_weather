@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Offline regression: a bounded book snapshot must return partial data, not
 block for the whole universe when the proxy is slow."""
+import json
 import os
 import sys
 import time
@@ -54,6 +55,56 @@ def main():
     first = fetched[0]
     assert first, fetched
     print('books budget: stale chunk first           : OK')
+
+    # A failed chunk must not monopolize the front of the queue.  The first
+    # pass attempts chunk 0 and fails; the second pass must attempt a
+    # different chunk rather than retrying chunk 0 forever.
+    old_batch = scan.BATCH
+    scan.BATCH = 10
+    toks = [str(i) for i in range(30)]
+    calls = []
+
+    def flaky(url, **kw):
+        calls.append(json.loads(kw['post'])[0]['token_id'])
+        time.sleep(0.02)
+        return []
+
+    scan.fetch = flaky
+    stale = {t: 0.0 for t in toks}
+    try:
+        scan.books(toks, budget=0.015, stale_first=stale, touch_stale=True)
+        scan.books(toks, budget=0.015, stale_first=stale, touch_stale=True)
+    finally:
+        scan.fetch = real
+        scan.BATCH = old_batch
+    assert calls == ['0', '10'], calls
+    print('books budget: failed chunk rotates out      : OK')
+
+    # A successfully-fetched bucket whose book has no bid on one side must
+    # still update book_seen.  Otherwise stale_first keeps treating it as the
+    # oldest chunk forever and starves healthy buckets.
+    import io
+    import recorder
+    uni = [
+        dict(conditionId='c1', yes='y1', no='n1', slug='complete', tick=0.01),
+        dict(conditionId='c2', yes='y2', no='n2', slug='no-bid', tick=0.01),
+    ]
+    books = {
+        'y1': dict(bids=[{'price': '0.4', 'size': '5'}], asks=[{'price': '0.5', 'size': '5'}]),
+        'n1': dict(bids=[{'price': '0.4', 'size': '5'}], asks=[{'price': '0.5', 'size': '5'}]),
+        'y2': dict(bids=[], asks=[{'price': '0.5', 'size': '5'}]),
+        'n2': dict(bids=[{'price': '0.5', 'size': '5'}], asks=[]),
+    }
+    real_books = recorder.books
+    recorder.books = lambda toks, **kw: books
+    state = {}
+    try:
+        n = recorder.snap_books(uni, io.StringIO(), budget=1, workers=1, state=state)
+    finally:
+        recorder.books = real_books
+    assert n == 1, n
+    assert state['book_seen']['y2'] and state['book_seen']['n2'], state
+    print('books budget: incomplete book still seen    : OK')
     print('ALL SCAN_BUDGET TESTS PASSED')
 
 

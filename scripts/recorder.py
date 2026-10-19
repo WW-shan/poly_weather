@@ -132,11 +132,19 @@ def snap_books(uni, fh, budget=None, workers=1, state=None):
         if len(seen) > 4 * len(toks):
             keep = set(toks)
             state['book_seen'] = seen = {k: v for k, v in seen.items() if k in keep}
-    bk = books(toks, budget=budget, workers=workers, stale_first=seen)
+    bk = books(toks, budget=budget, workers=workers, stale_first=seen,
+               touch_stale=True)
     ts = int(time.time()); n = 0
     for r in uni:
         by, bn = bk.get(r['yes']), bk.get(r['no'])
         if not by or not bn: continue
+        # Mark the tokens as fetched even when one side has no bids/asks: such
+        # a bucket is not quotable, but leaving it permanently "oldest" made
+        # stale_first spend every budget retrying it and starve healthy chunks
+        # (10-20: 199 conditions stayed >30min stale while the tape was alive).
+        if seen is not None:
+            seen[r['yes']] = ts
+            seen[r['no']] = ts
         yb, ybz = best(by['bids'], 'bid'); ya, yaz = best(by['asks'], 'ask')
         nb, nbz = best(bn['bids'], 'bid'); na, naz = best(bn['asks'], 'ask')
         if None in (yb, ya, nb, na): continue
@@ -144,9 +152,6 @@ def snap_books(uni, fh, budget=None, workers=1, state=None):
             tick=r.get('tick') or 0.001,
             yes_bid=yb, yes_ask=ya, no_bid=nb, no_ask=na,
             yes_bid_sz=ybz, no_bid_sz=nbz, yes_ask_sz=yaz, no_ask_sz=naz)) + '\n')
-        if seen is not None:
-            seen[r['yes']] = ts
-            seen[r['no']] = ts
         n += 1
     fh.flush()
     return n

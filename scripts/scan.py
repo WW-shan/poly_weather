@@ -35,7 +35,7 @@ def get_events(tag='weather', pages=6, force=False):
         if len(d) < 100: break
     return out
 
-def books(token_ids, budget=None, workers=1, stale_first=None):
+def books(token_ids, budget=None, workers=1, stale_first=None, touch_stale=False):
     """Fetch books in chunks.
 
     ``budget`` (seconds) bounds the whole pass: a wedged proxy must not turn a
@@ -63,10 +63,19 @@ def books(token_ids, budget=None, workers=1, stale_first=None):
         left = (budget - (time.monotonic() - t0)) if budget is not None else 30
         if budget is not None and left <= 0:
             return None
-        return fetch(f"{CLOB}/books", post=json.dumps([{'token_id': t} for t in chunk]),
-                     out=f"/tmp/pm_books_{os.getpid()}_{i}.json", force=True,
-                     timeout=max(1, min(10, left)),
-                     tries=1 if budget is not None else 3)
+        d = fetch(f"{CLOB}/books", post=json.dumps([{'token_id': t} for t in chunk]),
+                  out=f"/tmp/pm_books_{os.getpid()}_{i}.json", force=True,
+                  timeout=max(1, min(10, left)),
+                  tries=1 if budget is not None else 3)
+        # A failed chunk must not monopolize the stale-first queue forever:
+        # record the attempt so the next pass rotates it behind chunks that
+        # have not been tried since.  Successful rows are still timestamped
+        # by the caller from the actual response.
+        if touch_stale and stale_first is not None:
+            now = time.time()
+            for t in chunk:
+                stale_first[t] = now
+        return d
 
     if workers > 1 and budget is not None:
         with ThreadPoolExecutor(max_workers=workers) as ex:
