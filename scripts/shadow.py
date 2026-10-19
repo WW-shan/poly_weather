@@ -355,11 +355,15 @@ def freeze_ends(st, end_map):
     return n
 
 
-def settle(st, events_fh, universe_end):
+def settle(st, events_fh, universe_end, fetch=True):
     """Redeem positions in markets whose endDate has passed.
 
     Resolution source: CLOB /markets/<conditionId> -> tokens[].winner
     (gamma's condition filter is unreliable: `condition_id` is ignored).
+
+    `fetch=False` drains the permanent cache only (zero network cost) -- the
+    desk calls it every cycle so a settled cohort converges in minutes; the
+    network pass stays on its slower 40-cycle rotation.
     """
     from pmlib import fetch as pmfetch, resolved_cache, remember_resolution
     now = time.time()
@@ -386,6 +390,8 @@ def settle(st, events_fh, universe_end):
             got += _book_settle(st, events_fh, cond, win)
         else:
             uncached.append(cond)
+    if not fetch:
+        return got
     if len(uncached) > 40:
         # A fixed due[:40] window re-tries the SAME head every cycle: positions
         # behind a cluster of markets that have not been marked closed yet would
@@ -621,9 +627,12 @@ def main():
                                             q_pyes=(None if pys.get(cond) is None
                                                     else round(float(pys[cond]), 4))))
                 nq += 1
-        settled = 0
+        # Cache-only drain every cycle (free), network pass on the slower
+        # rotation.  Without this the desk lagged hours behind resolutions
+        # that the shared cache already knew (2026-10-19).
+        settled = settle(st, ev, tok.get('_end', {}), fetch=False)
         if st['cycle'] % 40 == 0:
-            settled = settle(st, ev, tok.get('_end', {}))
+            settled += settle(st, ev, tok.get('_end', {}))
 
         inv_cost = sum(p['yes_cost'] + p['no_cost'] for p in st['positions'].values())
         inv_sz = sum(p['yes'] + p['no'] for p in st['positions'].values())

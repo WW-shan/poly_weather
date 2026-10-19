@@ -149,6 +149,32 @@ def test_settle_cache_hits_not_capped():
     print(f"settle: one pass drains {n} cache hits (no 40-cap) : OK")
 
 
+def test_settle_cache_drain_without_fetch_flag():
+    """OFFLINE: settle(fetch=False) must still drain cache hits (zero cost)
+    but must NOT touch the network -- the desk calls it every cycle so a
+    settled cohort converges in minutes, while the paid fetch pass stays on
+    its slower rotation."""
+    import pmlib
+    real_cache, real_fetch = pmlib.resolved_cache, pmlib.fetch
+    pmlib.resolved_cache = lambda: {'0xhit': {'yes': True, 'no': False}}
+    calls = []
+    pmlib.fetch = lambda url, **kw: calls.append(url) or None
+    try:
+        end = '2026-01-01T00:00:00Z'
+        st = dict(cash=0.0, realized=0.0, positions={
+            '0xhit': dict(yes=2.0, no=0.0, yes_cost=0.4, no_cost=0.0, end=end),
+            '0xmiss': dict(yes=2.0, no=0.0, yes_cost=0.4, no_cost=0.0, end=end),
+        })
+        fh = io.StringIO()
+        got = shadow.settle(st, fh, universe_end={}, fetch=False)
+        assert got == 1, got
+        assert calls == [], f"fetch=False must not fetch: {calls}"
+        assert st['positions']['0xmiss']['yes'] == 2.0, "uncached must stay open"
+    finally:
+        pmlib.resolved_cache, pmlib.fetch = real_cache, real_fetch
+    print("settle: fetch=False drains cache but never fetches : OK")
+
+
 def test_settle_no_starvation():
     """OFFLINE: a fixed due[:40] head-window must not starve positions behind a
     cluster of markets that stay unresolved (settlement night: 137 due at once).
@@ -222,6 +248,7 @@ def main():
     test_unresolved_not_settled()
     test_settle_uses_permanent_cache()
     test_settle_cache_hits_not_capped()
+    test_settle_cache_drain_without_fetch_flag()
     test_settle_no_starvation()
     # retry the scan: a single CLOB miss used to end this test in a SKIP (rc=2),
     # silently dropping settlement coverage for that run
