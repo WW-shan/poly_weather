@@ -4091,3 +4091,20 @@ disk_check 只监控 `data/` 与总剩余,不会阻止单个日志文件无限�
 "REFUSED: real orders are locked" 且 exit 2;`--check` 等只读路径不受影响;
 新增离线回归(marker/env 四种组合)。GO_LIVE 文档补充解锁步骤与警告。
 全量回归 **47/47 PASS**。
+
+## 122. reward size_map 刷新窗口复现与修复(2026-10-19 16:2x)
+
+**现象**:16:15 的 `arms_readout` 报 `shadow_rs` **2/17 报价低于
+rewardsMinSize**——§109 的"只报价活跃奖励池"修复后本不该出现。
+
+**根因**:奖励池的 `rewardsMinSize` 会**盘中变化**(实测 Milan 20C 从 20 涨到
+100),而 `size_map` 只在 `cycle % 40 == 1` 时重建(约 60 分钟)。刷新窗口内
+旧报价(按旧门槛 size=20)仍挂在盘上,新元数据一到就被审计标为低于门槛。
+这是**元数据漂移窗口**,不是报价逻辑错误。
+
+**修复**:刷新周期收紧到 `cycle % 10 == 1`(约 15 分钟);`build_size_map`
+本身耗时约 2.7s(遍历 raw cache),15 分钟一次可忽略。新增回归:断言刷新
+周期 ≤10 周期,防止以后被调回慢周期。
+
+**验证**:重启 `shadow_rs`(pid 70686)后,开放 interval 的 below-min 从
+2/17 降到 **0/15**,`arms_readout` 两次复查均 `OK`。全量回归 **47/47 PASS**。
