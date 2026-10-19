@@ -3850,11 +3850,12 @@ root-owned 文件失败。
 - vg:merge +$371.74 + settle −$206.38 = **+$165.36**
 - → **VALUE GATE WINS 本批 +$236.66**(资本效率 9.44% vs 18.41%,门控 +8.97pp)
 
-**判据 1(盘前冻结,同刻配对 Brier)**:pooled n=40, model 0.1272 vs
-market 0.1357, diff −0.0086, **t=−0.37 → MODEL better but insignificant**。
-这是六批中**首次方向翻转**(此前 4 批全 MARKET,其中 3 批显著)。
-样本仍随结算增长(冻结单元 177 行、去重后 ~40 已结算),100% 时复算;
-按 §A2 降级需"翻转且 |t|≥2",当前未达,记录为边界情形。
+**判据 1(盘前冻结,同刻配对 Brier)**:报告时点 pooled n=40,
+model 0.1272 vs market 0.1357, diff −0.0086, t=−0.37(MODEL better,不显著)。
+**结算增长后复算(15:3x,n=57)**:model 0.1729 vs market 0.1503,
+diff **+0.0226, t=+0.94 → MARKET better(不显著)**——**方向在 40→57 之间
+翻回**,说明报告时点的"MODEL better"是小样本噪声,不构成方向翻转证据。
+按 §A2 降级触发(翻转且 |t|≥2)两次都没达到;100% 结算后终算。
 
 **口径陷阱(再次确认)**:报告 adjudicate 行的
 "value-gate minus symmetric: $-24.95 → SYMMETRIC WINS" 是**纪元累计**
