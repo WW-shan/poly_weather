@@ -3875,3 +3875,28 @@ chongqing −$36.2、chengdu −$32.9。即本批方向由**剩仓分布**决定
 - 10-19 门控胜 → 六批 3:3 → 写"门控可能有优势",实盘前追加批次或双轨;
 - 10-19 对称胜 → 六批对称胜 4 批 → 写"门控无稳定优势"。
 FINAL 仍需:六批 100% 结算 + 10-20/21 干净批次同向 + FINAL-GATE 通过。
+
+## 111. 影子盘结算走永久缓存(2026-10-19 14:10)
+
+**现象**:10-18 批次在 CLOB 侧已判定 151/186(81%,报告节点 1),但影子盘
+state 侧只结算了 52/159(sym)/50/179(vg);`batch_summary` 覆盖列显示 28/186,
+`cohort_bounds` 因此报"unresolved 158、方向可翻"——与报告口径严重脱节。
+
+**根因**:`shadow.settle()` 绕过 `pmlib` 的永久结算缓存
+(`data/settled_cache.json`),对每个 due 条件重新联网抓取(8s 超时、8s 预算、
+每 40 周期一轮、每轮上限 40 个)。而 post_settle 等消费者早已把答案写进缓存,
+desk 却不知道,于是同一批条件被反复抓取,吞吐被网络预算卡死。
+
+**修复**:
+- `pmlib` 新增 `resolved_cache()`(只读快照)、`cached_winner()`(只查缓存、
+  绝不联网)、`remember_resolution()`(把外部发现的确定结果写回共享缓存;
+  closed-but-unresolved 的 both-false 永不写)。
+- `shadow.settle()` 每轮读一次缓存快照,命中即结算;未命中才联网,抓到确定
+  结果后 `remember_resolution()` 回写,其他消费者直接受益。
+- 回归:`test_settle.py` 新增 `test_settle_uses_permanent_cache`(缓存命中必须
+  零网络调用);`test_settle_rehearsal.py` 改为封闭缓存(合成 winners 不与真实
+  缓存混用)。全量 **47/47 PASS**。
+
+**验证(14:10)**:8 盘重启加载新代码;主盘 10-18 结算数一轮内 **52 → 90**
+(+38),vg 待其下一 settle 轮(每 40 周期)。state 侧覆盖将逐步追平 CLOB 侧,
+`batch_summary`/`cohort_bounds` 的 FINAL 口径不再被 desk 结算滞后拖累。
