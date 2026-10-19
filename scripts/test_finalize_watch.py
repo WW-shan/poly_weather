@@ -23,6 +23,14 @@ def main():
              c1_n=93, c1_model=0.21, c1_market=0.15, c1_diff=0.06, c1_t=2.5,
              c1_verdict='MARKET BETTER', accept='6/6', brier=0.06,
              dead_won_002=1, dead_n_002=100, locked_lost_002=0)
+    # The report's adjudicate line is ERA-CUMULATIVE; the batch's own outcome
+    # must come from the state-anchored cohort delta.  Regression: 10-18 had
+    # delta_verdict='SYMMETRIC WINS' (cumulative) while the batch was VALUE
+    # GATE +$189.85 -- the draft must follow the batch, not the cumulative line.
+    key, text = fw.choose_branch(dict(r, batch_sym=-439.73, batch_vg=-384.73))
+    assert key == 'vg', key
+    print("choose_branch prefers batch delta over cumulative verdict : OK")
+
     key, text = fw.choose_branch(r)
     assert key == 'sym' and '对称胜分支' in text, (key, text[:50])
     print("choose_branch sym : OK")

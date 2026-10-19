@@ -60,7 +60,18 @@ def run(cmd, timeout=1200):
 
 
 def choose_branch(r):
-    """Mechanical branch pick from the audited delta; falls back to numbers."""
+    """Mechanical branch pick from the BATCH's own delta.
+
+    The report's adjudicate line is ERA-CUMULATIVE (it includes merge P&L from
+    cohorts that have not settled yet), so it can disagree with the batch --
+    10-18 read "SYMMETRIC WINS" cumulatively while the batch itself was VALUE
+    GATE +$189.85 (CONCLUSION §2 / §110).  Prefer the state-anchored batch
+    numbers when the caller supplies them; fall back to the parsed report
+    numbers only when it does not.
+    """
+    sym, vg = r.get('batch_sym'), r.get('batch_vg')
+    if sym is not None and vg is not None:
+        return ('sym', BRANCH_SYM) if sym >= vg else ('vg', BRANCH_VG)
     v = (r.get('delta_verdict') or '')
     if 'SYMMETRIC' in v:
         return 'sym', BRANCH_SYM
@@ -73,9 +84,16 @@ def choose_branch(r):
 
 
 def compose_draft(tag, txt, r, meta, bs_out, acc_out, prev_out, now):
+    cohort = meta.get('cohort') or '?'
+    # State-anchored batch delta first (see choose_branch): the report's own
+    # realized line is era-cumulative and must not drive the branch.
+    try:
+        batch_sym, batch_vg = bs.cohort_batch_pnl(cohort)
+        r = dict(r, batch_sym=batch_sym, batch_vg=batch_vg)
+    except Exception:
+        pass
     br_key, br_text = choose_branch(r)
     acc = r.get('accept', 'no')
-    cohort = meta.get('cohort') or '?'
     try:
         res, tot = bs.cohort_coverage(cohort)
         cov = f"{res}/{tot} ({100.0 * res / tot:.1f}%)" if tot else '(no positions)'
@@ -103,8 +121,12 @@ def compose_draft(tag, txt, r, meta, bs_out, acc_out, prev_out, now):
     A("## 1. CONCLUSION §2 骨架(自动填充值,逐项对照报告原文)")
     A(f"- [x] verdict_check: {acc}  (下方原始输出为准)")
     A(f"- [x] 判据1 池化: {c1}")
-    A(f"- [x] realized: sym ${r.get('sym_realized')} / vg ${r.get('vg_realized')} / "
-      f"Δ ${r.get('delta')}  ({r.get('delta_verdict', '-')})")
+    if 'batch_sym' in r:
+        A(f"- [x] 本批 cohort Δbatch: sym ${r['batch_sym']} / vg ${r['batch_vg']} / "
+          f"Δ ${round(r['batch_sym'] - r['batch_vg'], 2)}  "
+          f"(**本批归属;分支以此为准**)")
+    A(f"- [x] 报告累计 realized(纪元口径,仅背景): sym ${r.get('sym_realized')} / "
+      f"vg ${r.get('vg_realized')} / Δ ${r.get('delta')}  ({r.get('delta_verdict', '-')})")
     A(f"- [x] 资本效率: {cap}")
     A(f"- [x] Brier {r.get('brier', '-')}; dead-won@0.02 "
       f"{r.get('dead_won_002', '-')}/{r.get('dead_n_002', '-')} locked-lost "
