@@ -1,0 +1,121 @@
+#!/usr/bin/env python3
+"""Read-only FINAL audit: every hard requirement in one PASS/FAIL list.
+
+Run this immediately before changing CONCLUSION.md's title to FINAL.  It does
+not modify anything; it re-derives each requirement from the current state:
+
+  1. batches        >= 8 reports with .done (6 main + 10-20/21 clean)
+  2. coverage       100% settled for every batch
+  3. acceptance     6/6 on every modern batch
+  4. criterion 1    no MODEL BETTER with |t| >= 2 (would force a recheck)
+  5. batch deltas   computed from the print-size-capped corrected ledger
+  6. verdict        the §0-A2 mechanical rule produces a definite verdict
+  7. prereg hashes  SHA256SUMS.txt verifies
+  8. ledger         events replay to state with zero real mismatches
+  9. fills          no arm flagged by the expected-vs-booked audit
+ 10. arms           all 8 shadow arms pass integrity checks
+ 11. supervision    every watchdog-managed daemon is alive
+
+Exit 0 only when every item PASSes.  Usage: python3 scripts/final_audit.py
+"""
+import os, sys, subprocess, hashlib, json
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+os.chdir(ROOT)
+sys.path.insert(0, os.path.join(ROOT, 'scripts'))
+import batch_summary as bs  # noqa: E402
+
+RESULTS = []
+
+
+def add(name, ok, detail):
+    RESULTS.append((name, bool(ok), detail))
+    print(f"  [{'PASS' if ok else 'FAIL'}] {name:<16} {detail}", flush=True)
+
+
+def run(cmd, timeout=600):
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+        return r.returncode, (r.stdout or '') + (r.stderr or '')
+    except Exception as e:
+        return 1, f"{type(e).__name__}: {e}"
+
+
+def main():
+    print("FINAL AUDIT (read-only)")
+    print("=" * 70)
+    rows = bs.load_batches()
+    bs.enrich_rows(rows)
+
+    # 1. batches
+    n = len(rows)
+    add('batches', n >= 8, f"{n} reports with .done (need >=8)")
+
+    # 2. coverage
+    inc = [(r['cohort'][:10], r.get('coverage_pct')) for r in rows
+           if r.get('coverage_pct') is None or r['coverage_pct'] < 100.0]
+    add('coverage', not inc, "all 100%" if not inc else f"incomplete: {inc}")
+
+    # 3. acceptance
+    bad_acc = [r['cohort'][:10] for r in rows
+               if r.get('accept') not in (None, 'no') and r['accept'] != '6/6']
+    add('acceptance', not bad_acc, "all 6/6" if not bad_acc else f"bad: {bad_acc}")
+
+    # 4. criterion 1
+    flips = [r['cohort'][:10] for r in rows
+             if 'MODEL BETTER' in r.get('c1_verdict', '')
+             and abs(r.get('c1_t') or 0) >= 2]
+    add('criterion 1', not flips, "no significant MODEL-better" if not flips
+        else f"recheck required: {flips}")
+
+    # 5. batch deltas
+    missing = [r['cohort'][:10] for r in rows if r.get('batch_delta') is None]
+    add('batch deltas', not missing, "all computed" if not missing
+        else f"missing: {missing}")
+
+    # 6. mechanical verdict
+    ok, why = bs.final_gate(rows)
+    add('verdict rule', ok, why)
+
+    # 7. prereg hashes
+    rc, out = run(['shasum', '-a', '256', '-c', 'data/prereg/SHA256SUMS.txt'])
+    add('prereg hashes', rc == 0, "all OK" if rc == 0 else out.strip()[-200:])
+
+    # 8. ledger
+    rc, out = run(['python3', 'scripts/ledger_audit.py'])
+    add('ledger', rc == 0 and 'ledger audit: OK' in out,
+        'OK' if 'ledger audit: OK' in out else out.strip()[-200:])
+
+    # 9. fills
+    rc, out = run(['python3', 'scripts/fill_audit.py', '--window', '7200'])
+    flagged = 'flagged: none' in out
+    add('fills', rc == 0 and flagged, 'no flags' if flagged else out.strip()[-200:])
+
+    # 10. arms
+    rc, out = run(['python3', 'scripts/arms_readout.py'])
+    bad_arms = [l for l in out.splitlines()
+                if l.startswith('data/shadow') and ' OK' not in l]
+    add('arms', rc == 0 and not bad_arms,
+        'all 8 OK' if not bad_arms else f"{len(bad_arms)} arm(s) not OK")
+
+    # 11. supervision
+    rc, out = run(['python3', 'scripts/verdict_preflight.py'])
+    ready = 'READY' in out and 'FAIL' not in out
+    add('supervision', ready, 'preflight READY' if ready else out.strip()[-200:])
+
+    print("=" * 70)
+    return summarize(RESULTS)
+
+
+def summarize(results):
+    """Exit code + final line from a list of (name, ok, detail)."""
+    failed = [n for n, ok, _ in results if not ok]
+    if failed:
+        print(f"FINAL AUDIT: NOT READY ({len(failed)} failing: {', '.join(failed)})")
+        return 1
+    print("FINAL AUDIT: ALL CHECKS PASSED — safe to write FINAL")
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

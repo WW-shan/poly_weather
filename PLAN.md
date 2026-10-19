@@ -383,6 +383,10 @@ PLAN.md                    本文件
       然后重跑 `verdict_check.py`(6 节点)、`batch_summary.py`、`cohort_bounds.py`
       确认方向与终值;`batch_summary` 的 `cov` 列已实时计算,但报告文本与
       `symL$/vgL$` 需要重跑才会更新。
+- [x] **FINAL 全量审计脚本(10-19 22:1x)**:`scripts/final_audit.py` 一条命令
+      只读核对 11 项硬性条件(批次数≥8、覆盖 100%、验收 6/6、判据 1 无显著翻转、
+      Δbatch 齐全、§A2 机械裁决、预注册哈希、ledger、fill audit、8 盘 integrity、
+      进程监督),全部 PASS 才输出 "safe to write FINAL"。写 FINAL 前必须先跑。
 - [ ] **10-20 / 10-21 干净稳健性批次(预注册)**:因 10-18/19 均带 books 污染,
       FINAL 前无条件补这两批;与主 6 批并列报告,不替换。若方向冲突 → 写
       "方差主导,无法区分,不上门控";同向才写方向结论。
