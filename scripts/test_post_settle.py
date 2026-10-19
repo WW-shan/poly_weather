@@ -130,6 +130,23 @@ def main():
         assert 'POST-SETTLEMENT VERDICT' in body and END in body
         assert body.count('$ python3') == len(calls), body[:400]
         assert 'end of report' in body and 'INCOMPLETE' not in body
+
+        # A re-run (--force) must not destroy the PREVIOUS report when a step
+        # fails: the 100% FINAL re-run is exactly such a re-run, and losing the
+        # last good report there would be unrecoverable.
+        with open(out, 'w') as fh:
+            fh.write('OLD REPORT\n')
+        class RF:
+            returncode = 1; stdout = ''; stderr = 'boom'
+        fcalls = []
+        ps.subprocess.run = lambda cmd, **kw: (fcalls.append(cmd), RF())[1]
+        try:
+            _p, fails2 = ps.run_pipeline(END, [a1, a2], out, prereg=pre)
+        finally:
+            ps.subprocess.run = real_run
+        assert fails2, 'failing pipeline must report failures'
+        assert open(out).read() == 'OLD REPORT\n', 'failed re-run must keep the old report'
+        print("failed re-run preserves previous report: OK")
         # a failing step must surface as INCOMPLETE (no .done written by main)
         class RF:
             returncode = 3; stdout = 'boom\n'; stderr = 'traceback'
@@ -142,7 +159,7 @@ def main():
         # listed, the soft step's rc is recorded but not fatal
         assert len(fails2) == len(calls) - 1, fails2
         assert 'verdict_check' not in fails2, fails2
-        body2 = open(out).read()
+        body2 = open(out + '.tmp').read()
         assert 'INCOMPLETE' in body2 and 'end of report' not in body2
         assert '[soft step: rc=3' in body2, body2[-800:]
         print("pipeline order + report file         : OK")

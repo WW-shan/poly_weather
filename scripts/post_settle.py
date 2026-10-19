@@ -125,7 +125,11 @@ def run_pipeline(cohort, arm_dirs, out_path, prereg=None, python='python3'):
     Returns (report path, n_failed): a non-zero step must NOT be treated as a
     finished verdict (the caller retries next tick instead of writing .done)."""
     fails = []
-    with open(out_path, 'w') as sink:
+    # Write to a sibling temp file and only replace the previous report once
+    # the whole chain succeeded.  A --force re-run (the FINAL 100% re-run is
+    # one) must never destroy the last good report when a step fails midway.
+    tmp_path = out_path + '.tmp'
+    with open(tmp_path, 'w') as sink:
         sink.write(f"POST-SETTLEMENT VERDICT  cohort end {cohort}\n"
                    f"generated {time.strftime('%Y-%m-%d %H:%M:%S')}\n" + "=" * 64 + "\n")
         # node 1: the ledger must be self-consistent before any accounting runs
@@ -191,6 +195,12 @@ def run_pipeline(cohort, arm_dirs, out_path, prereg=None, python='python3'):
                        "\n(the .done marker was NOT written; the next tick retries)\n")
         else:
             sink.write("end of report\n")
+    if fails:
+        # keep the previous good report; leave the partial run for inspection
+        print(f"  -> incomplete run kept at {tmp_path} (previous report untouched)",
+              flush=True)
+    else:
+        os.replace(tmp_path, out_path)
     return out_path, fails
 
 
