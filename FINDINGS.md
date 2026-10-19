@@ -4177,3 +4177,19 @@ recorder 持久化 `state['book_seen']`(每 token 最后成功时间,自动裁�
 
 这是对 §106 单例锁 + keepalive 链路的又一次现场验证:supervisor 自身
 到期不会造成预注册断档。
+
+## 128. reward size_map 改为每轮刷新(2026-10-20 01:00)
+
+**复现**:§122 把刷新周期从 40 收紧到 10 周期(~15min)后,10-20 00:55 再次出现
+`shadow_rs` **4/40 低于 rewardsMinSize**。查因:新 gamma 载荷在 **00:51** 把
+Singapore 33C / Wuhan 17C 的 `rewardsMinSize` 更新为 100,而 size_map 上次刷新
+在 00:36——仍是元数据漂移窗口。
+
+**修复**:奖励臂改为**每轮刷新** size_map(`load_reward_meta` 实测 2.75s,
+周期 90s,约 3% 开销);日志仍每 10 轮打印一次避免刷屏。回归改为断言
+"刷新是无条件的"(不再允许任何 modulo 条件)。
+
+**验证**:重启 `shadow_rs`(pid 90706)后开放 interval **0/18 违规**,
+周期耗时 2-3s。全量回归 **48/48 PASS**。
+
+**说明**:这是研究变体盘的奖励门槛保真;主盘/门控盘的 4g A/B 不受影响。
