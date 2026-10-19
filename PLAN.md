@@ -383,6 +383,28 @@ PLAN.md                    本文件
       然后重跑 `verdict_check.py`(6 节点)、`batch_summary.py`、`cohort_bounds.py`
       确认方向与终值;`batch_summary` 的 `cov` 列已实时计算,但报告文本与
       `symL$/vgL$` 需要重跑才会更新。
+### FINAL 日操作手册(10-19 22:3x 写定)
+
+按顺序执行,任一步失败即停:
+
+1. **等全部 8 批 100%**:10-14..10-19(主 6 批)+ 10-20/21(干净批次)。
+   香港兜底最晚 10-26 中午 CST;若某批仍 <100%,用 `cohort_bounds.py` 记录
+   剩余条件与上下界,不得提前写 FINAL。
+2. **逐批重跑报告**(`.done` 会让 watch 跳过,必须 `--force`):
+   ```bash
+   python3 scripts/post_settle.py --cohort <cohort> --force
+   ```
+   对 10-16/17/18 以及任何报告时点 <100% 的批次各跑一次;原子写保证失败不丢旧报告。
+3. **刷新批次汇总**:`python3 scripts/batch_summary.py`
+4. **刷新草稿**(可选,便于对照):`python3 scripts/finalize_watch.py --once --force --since 2026-10-16`
+5. **全量审计**:`python3 scripts/final_audit.py` — 必须输出
+   "ALL CHECKS PASSED — safe to write FINAL";任何 FAIL 都不得写 FINAL。
+6. **全量回归**:`for t in scripts/test_*.py; do python3 "$t" || break; done`
+7. **人工折叠**:把 10-19/20/21 的结果写入 CONCLUSION §1/§2、FINDINGS、
+   PLAN;核对 §A2 机械措辞;把 CONCLUSION 标题改为 **FINAL**。
+8. **实盘前**:`verdict_preflight.py` READY → 通知用户准备账户/资金/VPS →
+   `GO_LIVE.md` 第 1/2 节三步走(先 dry-run,再极小 probe,再 4h 小额)。
+
 - [x] **香港兜底结算期限核实(10-19 22:2x)**:市场规则原文——"若观察日后第 7 天
       23:59 ET 仍无数据,按最低档结算"。对应 CST 期限:10-16 → 10-24 中午、
       10-17 → 10-25 中午、10-18 → **10-26 中午**。因此 FINAL 的 100% 覆盖
