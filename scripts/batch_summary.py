@@ -110,13 +110,18 @@ def cohort_batch_pnl(cohort, arms=('data/shadow', 'data/shadow_vg'),
     """
     import cohort_preview as cp
     import repair_replay as rr
+    custom = (ends is not None or prints != DEFAULT_PRINTS
+              or arms != ('data/shadow', 'data/shadow_vg'))
     if ends is None:
         if not hasattr(cohort_batch_pnl, '_ends'):
             cohort_batch_pnl._ends = cp.cond_end_map()[0]
         ends = cohort_batch_pnl._ends
-    if not hasattr(cohort_batch_pnl, '_sizes'):
-        cohort_batch_pnl._sizes = rr.print_sizes(prints)
-    sizes = cohort_batch_pnl._sizes
+    if custom:
+        sizes = rr.print_sizes(prints)
+    else:
+        if not hasattr(cohort_batch_pnl, '_sizes'):
+            cohort_batch_pnl._sizes = rr.print_sizes(prints)
+        sizes = cohort_batch_pnl._sizes
     out = []
     for arm in arms:
         ev = []
@@ -198,6 +203,35 @@ def live_cumulative(cohort, arm):
     return round(total, 2)
 
 
+def enrich_rows(rows):
+    """Fill batch_delta + coverage_pct on rows from load_batches().
+
+    load_batches() only parses the report text; the state-anchored batch delta
+    and the live settlement coverage need the event logs.  Gates call this
+    themselves so a direct `final_gate(load_batches())` cannot silently see
+    None and report a misleading "batches N/6".
+    """
+    for r in rows:
+        if r.get('batch_delta') is None:
+            try:
+                sy, vg = cohort_batch_pnl(r['cohort'])
+                # No events at all -> leave None so legacy rows fall back to
+                # the report verdict instead of being "enriched" to a fake 0.
+                if abs(sy) + abs(vg) > 1e-9:
+                    r['batch_delta'] = round(sy - vg, 2)
+            except Exception:
+                pass
+        if r.get('coverage_pct') is None:
+            try:
+                res, tot = cohort_coverage(r['cohort'])
+                if tot:
+                    r['coverage_pct'] = round(100.0 * res / tot, 1)
+                    r['coverage_resolved'], r['coverage_total'] = res, tot
+            except Exception:
+                pass
+    return rows
+
+
 def conclusion_ready(rows):
     """Evidence-faithful E-milestone gate.
 
@@ -205,6 +239,7 @@ def conclusion_ready(rows):
     acceptance block, so fields are checked over the batches that CARRY them,
     while still requiring at least 3 batches of criterion-1 evidence and >=4
     completed batches overall."""
+    enrich_rows(rows)
     if len(rows) < 4:
         return False, f"batches {len(rows)}/4"
     incomplete = [r['cohort'] for r in rows
@@ -241,6 +276,7 @@ def conclusion_ready(rows):
 
 def final_gate(rows):
     """Apply CONCLUSION §0-A2 mechanically once all six batches exist."""
+    enrich_rows(rows)
     if len(rows) < 6:
         return False, f"batches {len(rows)}/6"
     incomplete = [r['cohort'] for r in rows

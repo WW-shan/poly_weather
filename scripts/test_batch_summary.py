@@ -136,6 +136,21 @@ def main():
     eight[-1]['batch_delta'] = -12
     ok, why = bs.final_gate(eight)
     assert ok and '冲突' in why, why
+    # final_gate must be self-sufficient: callers pass load_batches() output,
+    # which has no batch_delta/coverage_pct until enriched.  Silently returning
+    # "batches N/6" for a full set would block FINAL with a misleading reason.
+    plain = [dict(cohort=f'p{i}', accept='6/6', c1_verdict='MARKET BETTER')
+             for i in range(6)]
+    deltas = {f'p{i}': d for i, d in enumerate([10, 20, 30, -5, -7, -9])}
+    real_pnl, real_cov = bs.cohort_batch_pnl, bs.cohort_coverage
+    bs.cohort_batch_pnl = lambda c, **kw: (deltas[c], 0.0) if deltas[c] > 0 else (0.0, -deltas[c])
+    bs.cohort_coverage = lambda c: (1, 1)
+    try:
+        ok, why = bs.final_gate(plain)
+    finally:
+        bs.cohort_batch_pnl, bs.cohort_coverage = real_pnl, real_cov
+    assert ok and '3:3' in why, (ok, why)
+    print("final_gate: self-enriches rows            : OK")
     print("final_gate: 3:3 / 4:2 / coverage          : OK")
     print("ALL BATCH_SUMMARY TESTS PASSED")
 

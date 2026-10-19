@@ -4056,3 +4056,21 @@ disk_check 只监控 `data/` 与总剩余,不会阻止单个日志文件无限�
 **现场处理**:手动跑一次 `rotate_logs()`,730MB 的 sweeper 日志归档为
 `.1` 并截断;验证 sweeper 继续正常写入(下一轮进度行已出现)。
 全量回归 **47/47 PASS**。
+
+## 120. final_gate/conclusion_ready 自富化(2026-10-19 15:5x)
+
+**问题**:`load_batches()` 只解析报告文本,`batch_delta` 与 `coverage_pct`
+是在 `main()` 的打印循环里才补上的。任何直接调用
+`final_gate(load_batches())` / `conclusion_ready(load_batches())` 的路径
+都会看到 `None`,前者静默返回 "batches N/6"——FINAL 判定的核心函数给出
+误导性原因。当前只有 `main()` 调用,但这是写 FINAL 时最容易踩的坑。
+
+**修复**:新增 `enrich_rows(rows)`,两个 gate 入口先自行富化(Δbatch 用
+§113 的 print-size-capped 修正账本,覆盖用 live state);无任何事件的行
+保持 `None` 以回退到报告 verdict(legacy 批次语义不变)。
+另修 `cohort_batch_pnl` 的缓存污染:仅在默认 arms/prints/ends 下复用
+模块级缓存,自定义参数(测试注入)每次重算。
+
+**验证**:新增真实行为测试(6 个未富化行 → `final_gate` 自行算出 3:3);
+真实数据下 `final_gate(load_batches())` 正确输出
+"batches 5/6" 且五行 Δbatch/覆盖齐全。全量回归 **47/47 PASS**。
