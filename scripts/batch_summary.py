@@ -90,39 +90,51 @@ def load_batches():
     return out
 
 
-def cohort_batch_pnl(cohort):
+DEFAULT_PRINTS = ('data/tape/gt.jsonl', 'data/tape/trades.jsonl')
+
+
+def cohort_batch_pnl(cohort, arms=('data/shadow', 'data/shadow_vg'),
+                     prints=DEFAULT_PRINTS, ends=None):
     """(sym, vg) P&L attributed to this cohort's conditions (merge+settle).
 
-    The report's "realized" is ERA-CUMULATIVE; its Δ is the cumulative gap, not
-    the batch's result.  On 2026-10-17 the cumulative line said SYMMETRIC
-    +$201.68 while the batch itself was VALUE GATE +$191.70 — never quote the
-    cumulative number as a per-batch outcome."""
+    Two corrections this function must carry (both learned the hard way):
+
+    1. The report's "realized" is ERA-CUMULATIVE; its Δ is the cumulative gap,
+       not the batch's result.  On 2026-10-17 the cumulative line said
+       SYMMETRIC +$201.68 while the batch itself was VALUE GATE +$191.70.
+    2. The desk's live events.jsonl still carries replayed-print duplicates
+       (found 2026-10-18: 159 groups / 645.87 shares on the main arm), so the
+       batch number must come from the print-size-capped replay -- the same
+       ledger the conclusions quote (CONCLUSION §1 note).  Live events are
+       only the input; repair_replay caps each fill at its print's size.
+    """
     import cohort_preview as cp
-    if not hasattr(cohort_batch_pnl, '_c'):
-        ends, slugs = cp.cond_end_map()
-        evs, anchors = {}, {}
-        for arm in ('data/shadow', 'data/shadow_vg'):
-            ev = []
-            p = os.path.join(arm, 'events.jsonl')
-            if os.path.exists(p):
-                for line in open(p):
-                    try:
-                        ev.append(json.loads(line))
-                    except Exception:
-                        pass
-            evs[arm] = ev
-            sp = os.path.join(arm, 'state.json')
-            try:
-                anchors[arm] = int(json.load(open(sp)).get('started', 0) or 0)
-            except Exception:
-                anchors[arm] = 0
-        cohort_batch_pnl._c = (ends, slugs, evs, anchors)
-    ends, slugs, evs, anchors = cohort_batch_pnl._c
-    sy = cp.summarize(evs['data/shadow'], ends, cohort, slugs,
-                      since=anchors['data/shadow'])['realized']
-    vg = cp.summarize(evs['data/shadow_vg'], ends, cohort, slugs,
-                      since=anchors['data/shadow_vg'])['realized']
-    return round(sy, 2), round(vg, 2)
+    import repair_replay as rr
+    if ends is None:
+        if not hasattr(cohort_batch_pnl, '_ends'):
+            cohort_batch_pnl._ends = cp.cond_end_map()[0]
+        ends = cohort_batch_pnl._ends
+    if not hasattr(cohort_batch_pnl, '_sizes'):
+        cohort_batch_pnl._sizes = rr.print_sizes(prints)
+    sizes = cohort_batch_pnl._sizes
+    out = []
+    for arm in arms:
+        ev = []
+        p = os.path.join(arm, 'events.jsonl')
+        if os.path.exists(p):
+            for line in open(p):
+                try:
+                    ev.append(json.loads(line))
+                except Exception:
+                    pass
+        sp = os.path.join(arm, 'state.json')
+        try:
+            since = int(json.load(open(sp)).get('started', 0) or 0)
+        except Exception:
+            since = 0
+        rep = rr.replay(ev, sizes, since=since, ends=ends)
+        out.append(round(rep['cohort'].get(cohort, 0.0), 2))
+    return out[0], out[1]
 
 
 def cohort_coverage(cohort):

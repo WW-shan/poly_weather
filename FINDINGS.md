@@ -3931,3 +3931,21 @@ desk 却不知道,于是同一批条件被反复抓取,吞吐被网络预算卡�
 **验证(14:29)**:主盘 10-18 **158/158 全结算**;vg 追到 173/177(剩 4 个
 CLOB 仍未 closed,外部等待)。`cohort_bounds` 复核:剩余 4 个条件枚举区间
 **[−$213.67, −$167.68] → 门控胜在所有结果下成立**。全量回归 **47/47 PASS**。
+
+## 113. Δbatch 统一到修正账本口径(2026-10-19 14:5x)
+
+**问题**:CONCLUSION §1 的纪律写明"Δbatch 已改用按 print 上限重放的修正账本;
+单批只认它",但 `batch_summary.cohort_batch_pnl()` 实际仍读 live
+`events.jsonl`(含 10-18 发现的重放重复成交)。两个工具给出不同数字:
+`batch_summary` 10-18 Δbatch = −$189.85,`cohort_bounds`(修正账本) = −$179.94。
+FINAL-GATE 的 3:3 / 4:2 机械判定正是用 Δbatch,口径不统一会在写 FINAL 时
+直接改变结论。
+
+**修复**:`cohort_batch_pnl()` 改为 `repair_replay.replay()`(print-size-capped)
+计算本批归属,与 `cohort_bounds` 完全同源;支持 `arms`/`prints`/`ends` 注入
+以便离线回归。`test_batch_summary.py` 新增合成用例:同一 print 被重复成交两次
+时,只有按 print 上限的份额计入。
+
+**验证**:五批修正账本 Δbatch = **+$37.40 / +$146.33 / +$130.51 / −$185.91 /
+−$179.93**(与 CONCLUSION §1 表逐行一致);10-18 由 −$189.85 校正为 −$179.93,
+方向不变(门控胜)。全量回归 **47/47 PASS**。

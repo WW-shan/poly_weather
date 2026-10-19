@@ -84,6 +84,33 @@ def main():
     ok, why = bs.conclusion_ready([row('a'), row('b'), row('c'), vgbatch])
     assert not ok and 'delta' in why, why
     print("conclusion_ready: batch delta beats cumulative verdict : OK")
+    # Δbatch must come from the print-size-capped replay (the ledger the
+    # conclusions quote), not from live events.jsonl which still carries the
+    # replayed-print duplicates found on 10-18 (CONCLUSION §1 note).
+    import tempfile, json as _json
+    with tempfile.TemporaryDirectory() as td:
+        for arm, evs in (('a', [
+                dict(ev='fill', ts=10, print_ts=100, cond='0x1', leg='yes', size=5.0, price=0.5),
+                dict(ev='fill', ts=11, print_ts=100, cond='0x1', leg='yes', size=5.0, price=0.5),
+                dict(ev='settle', ts=20, cond='0x1', yes=10.0, no=0.0, payout=10.0)]),
+                ('b', [
+                dict(ev='fill', ts=12, print_ts=200, cond='0x2', leg='yes', size=1.0, price=0.4),
+                dict(ev='settle', ts=21, cond='0x2', yes=1.0, no=0.0, payout=0.0)])):
+            d = os.path.join(td, arm); os.makedirs(d)
+            _json.dump(dict(started=0), open(os.path.join(d, 'state.json'), 'w'))
+            with open(os.path.join(d, 'events.jsonl'), 'w') as fh:
+                for e in evs:
+                    fh.write(_json.dumps(e) + '\n')
+        pf = os.path.join(td, 'prints.jsonl')
+        with open(pf, 'w') as fh:
+            fh.write(_json.dumps(dict(ts=100, cond='0x1', asset='t1', price=0.5, size=1.0, side='SELL')) + '\n')
+            fh.write(_json.dumps(dict(ts=200, cond='0x2', asset='t2', price=0.4, size=1.0, side='SELL')) + '\n')
+        sy, vg = bs.cohort_batch_pnl('COH', arms=(os.path.join(td, 'a'), os.path.join(td, 'b')),
+                                     prints=(pf,), ends={'0x1': 'COH', '0x2': 'COH'})
+        # capped: sym +0.5 (1 share @0.5 pays 1) ; vg -0.4 ; delta +0.9
+        assert abs(sy - 0.5) < 1e-6 and abs(vg + 0.4) < 1e-6, (sy, vg)
+        assert abs((sy - vg) - 0.9) < 1e-6, (sy, vg)
+    print("cohort_batch_pnl: print-size-capped replay    : OK")
     print("conclusion_ready: gate matrix                  : OK")
 
     def frow(cohort, bd, cov=100.0):
