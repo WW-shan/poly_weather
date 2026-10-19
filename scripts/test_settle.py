@@ -119,6 +119,36 @@ def test_settle_uses_permanent_cache():
     print("settle: permanent-cache hit settles without network : OK")
 
 
+def test_settle_cache_hits_not_capped():
+    """OFFLINE: the 40-per-pass cap exists to bound NETWORK fetches.  Cache
+    hits cost nothing, so a pass must be able to drain every cached resolution
+    -- otherwise a mature cohort (150+ resolved conditions) needs hours of
+    60-minute rotations to reach 100% coverage."""
+    import pmlib
+    real_cache, real_remember, real_fetch = (pmlib.resolved_cache,
+                                             pmlib.remember_resolution,
+                                             pmlib.fetch)
+    n = 60
+    pmlib.resolved_cache = lambda: {f'0xc{i}': {'yes': True, 'no': False}
+                                    for i in range(n)}
+    pmlib.remember_resolution = lambda cond, win: None
+    calls = []
+    pmlib.fetch = lambda url, **kw: calls.append(url) or None
+    try:
+        end = '2026-01-01T00:00:00Z'
+        st = dict(cash=0.0, realized=0.0, positions={
+            f'0xc{i}': dict(yes=1.0, no=0.0, yes_cost=0.2, no_cost=0.0, end=end)
+            for i in range(n)})
+        fh = io.StringIO()
+        got = shadow.settle(st, fh, universe_end={})
+        assert got == n, f"one pass must drain all {n} cache hits, got {got}"
+        assert calls == [], f"no fetch expected: {calls}"
+    finally:
+        pmlib.resolved_cache, pmlib.remember_resolution, pmlib.fetch = (
+            real_cache, real_remember, real_fetch)
+    print(f"settle: one pass drains {n} cache hits (no 40-cap) : OK")
+
+
 def test_settle_no_starvation():
     """OFFLINE: a fixed due[:40] head-window must not starve positions behind a
     cluster of markets that stay unresolved (settlement night: 137 due at once).
@@ -191,6 +221,7 @@ def find_pair(evs, cache):
 def main():
     test_unresolved_not_settled()
     test_settle_uses_permanent_cache()
+    test_settle_cache_hits_not_capped()
     test_settle_no_starvation()
     # retry the scan: a single CLOB miss used to end this test in a SKIP (rc=2),
     # silently dropping settlement coverage for that run

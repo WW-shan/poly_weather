@@ -374,57 +374,74 @@ def settle(st, events_fh, universe_end):
         if now > end_ts + 3600: due.append(cond)
     cache = resolved_cache()
     got = 0
-    if len(due) > 40:
+    # Pass 1: cache hits.  A resolution never changes, so these need no
+    # network and must NOT be capped by the fetch budget -- a mature cohort
+    # (150+ resolved conditions) otherwise needs hours of 60-minute rotations
+    # to reach 100% coverage (2026-10-19: desk at 52/159 while the shared
+    # cache already held 151/186).
+    uncached = []
+    for cond in due:
+        win = cache.get(cond)
+        if win is not None:
+            got += _book_settle(st, events_fh, cond, win)
+        else:
+            uncached.append(cond)
+    if len(uncached) > 40:
         # A fixed due[:40] window re-tries the SAME head every cycle: positions
         # behind a cluster of markets that have not been marked closed yet would
         # starve (observed on settlement night: 137 due, cluster at the head).
         # Rotate instead -- every due position is attempted within a few cycles.
-        random.shuffle(due)
+        random.shuffle(uncached)
     t_settle = time.monotonic()
-    for cond in due[:40]:
+    for cond in uncached[:40]:
         if time.monotonic() - t_settle > SETTLE_BUDGET:
             break
-        pos = st['positions'][cond]
-        # The permanent cache first: a resolution never changes, and the
-        # post_settle watcher / other consumers have usually fetched it long
-        # before this desk's next rotation reaches the condition.  Re-fetching
-        # every due condition each pass is what left the desk at 52/159 of a
-        # cohort whose resolutions were already known (2026-10-19).
-        win = cache.get(cond)
-        if win is None:
-            try:
-                d = pmfetch(f"https://clob.polymarket.com/markets/{cond}", force=True,
-                            timeout=SETTLE_FETCH_TIMEOUT)
-            except Exception:
-                continue
-            if not isinstance(d, dict) or not d.get('closed'): continue
-            win = {}
-            for t in (d.get('tokens') or []):
-                if 'winner' in t: win[str(t.get('outcome', '')).lower()] = bool(t['winner'])
-            if 'yes' not in win or 'no' not in win: continue
-            if win['yes'] == win['no']:
-                # closed but not resolved yet (or a split payout): 'winner' is
-                # false on BOTH tokens.  Settling here would zero the position
-                # for $0 -- wait until the CLOB names exactly one winner.
-                continue
-            remember_resolution(cond, win)
-            cache[cond] = win
-        py, pn = (1.0 if win['yes'] else 0.0), (1.0 if win['no'] else 0.0)
-        payout = pos['yes']*py + pos['no']*pn
-        cost = pos['yes_cost'] + pos['no_cost']
-        st['cash'] += payout
-        st['realized'] += payout - cost
-        events_fh.write(json.dumps(dict(ev='settle', ts=int(time.time()), cond=cond,
-            yes=pos['yes'], no=pos['no'], payout=round(payout, 4),
-            pnl=round(payout - cost, 4))) + '\n')
-        pos['yes'] = pos['no'] = pos['yes_cost'] = pos['no_cost'] = 0.0
-        # Mark the condition as resolved-and-settled HERE.  A zeroed position
-        # otherwise disappears from every position scan -- including
-        # post_settle's threshold, which would then never reach its 80% because
-        # resolutions keep leaving the cohort the moment they land (settle).
-        pos['settled'] = {'yes': bool(win['yes']), 'ts': int(time.time())}
-        got += 1
+        try:
+            d = pmfetch(f"https://clob.polymarket.com/markets/{cond}", force=True,
+                        timeout=SETTLE_FETCH_TIMEOUT)
+        except Exception:
+            continue
+        if not isinstance(d, dict) or not d.get('closed'): continue
+        win = {}
+        for t in (d.get('tokens') or []):
+            if 'winner' in t: win[str(t.get('outcome', '')).lower()] = bool(t['winner'])
+        if 'yes' not in win or 'no' not in win: continue
+        if win['yes'] == win['no']:
+            # closed but not resolved yet (or a split payout): 'winner' is
+            # false on BOTH tokens.  Settling here would zero the position
+            # for $0 -- wait until the CLOB names exactly one winner.
+            continue
+        remember_resolution(cond, win)
+        cache[cond] = win
+        got += _book_settle(st, events_fh, cond, win)
     return got
+
+
+def _book_settle(st, events_fh, cond, win):
+    """Book one resolved condition: cash, realized, event, zeroed position.
+
+    Shared by the cache-hit and fetched paths so both leave identical state
+    (including the permanent `settled` marker post_settle's threshold needs).
+    """
+    pos = st['positions'][cond]
+    if pos['yes'] <= 0 and pos['no'] <= 0:
+        return 0
+    py, pn = (1.0 if win['yes'] else 0.0), (1.0 if win['no'] else 0.0)
+    payout = pos['yes']*py + pos['no']*pn
+    cost = pos['yes_cost'] + pos['no_cost']
+    st['cash'] += payout
+    st['realized'] += payout - cost
+    events_fh.write(json.dumps(dict(ev='settle', ts=int(time.time()), cond=cond,
+        yes=pos['yes'], no=pos['no'], payout=round(payout, 4),
+        pnl=round(payout - cost, 4))) + '\n')
+    pos['yes'] = pos['no'] = pos['yes_cost'] = pos['no_cost'] = 0.0
+    # Mark the condition as resolved-and-settled HERE.  A zeroed position
+    # otherwise disappears from every position scan -- including
+    # post_settle's threshold, which would then never reach its 80% because
+    # resolutions keep leaving the cohort the moment they land (settle).
+    pos['settled'] = {'yes': bool(win['yes']), 'ts': int(time.time())}
+    return 1
+
 
 # ---------------------------------------------------------------- quotes
 def make_quotes(books, tok, vol, pys, st, tick=None, gate=None):
