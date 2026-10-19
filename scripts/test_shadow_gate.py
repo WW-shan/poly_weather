@@ -121,6 +121,17 @@ def main():
     ry.load_reward_meta = saved_meta
     print("build_size_map: range + active filter    : OK")
 
+    # The reward arm's size_map must refresh on a short cadence: rewardsMinSize
+    # changes intraday (2026-10-19: Milan 20C went 20 -> 100 and the 40-cycle /
+    # ~60min refresh left size-20 quotes below the new cutoff).  Pin the
+    # cadence at <= 10 cycles (~15min) so a drift window cannot reopen silently.
+    import re as _re, inspect as _inspect
+    src = _inspect.getsource(sh.main)
+    m = _re.search(r"cycle'?\]? % (\d+) == 1:\s*\n\s*CFG\['size_map'\]", src)
+    assert m, "size_map refresh cadence not found"
+    assert int(m.group(1)) <= 10, f"size_map refresh every {m.group(1)} cycles is too slow"
+    print("reward size_map refresh cadence <= 10     : OK")
+
     saved_uni = sh.UNI_FILE
     sh.UNI_FILE = 'data/tape/nonweather_universe.json'
     assert sh.amap_paths()[0] == 'data/tape/nonweather_universe.json', sh.amap_paths()

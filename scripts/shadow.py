@@ -600,7 +600,10 @@ def main():
         freeze_ends(st, st['_end'])
         if st['cycle'] % 10 == 1:
             st['_amap'] = asset_map(amap_paths())
-        if CFG.get('reward_size_max') and st['cycle'] % 40 == 1:
+        # Refresh every 10 cycles (~15min), not 40 (~60min): rewardsMinSize
+        # changes intraday and a slow refresh leaves resting quotes below the
+        # new cutoff (2026-10-19: Milan 20C 20 -> 100, size-20 quotes flagged).
+        if CFG.get('reward_size_max') and st['cycle'] % 10 == 1:
             CFG['size_map'] = build_size_map(CFG['reward_size_max'])
             print(f"[cycle {st['cycle']}] reward size_map refreshed: "
                   f"{len(CFG['size_map'])} markets", flush=True)
