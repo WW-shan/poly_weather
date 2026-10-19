@@ -1,0 +1,113 @@
+{
+ "conditions": 14,
+ "conditions_with_books": 14,
+ "book_rows": 2048392,
+ "span_hours": 71.37,
+ "silence_minutes": 0.0,
+ "silence_pct": 0.0,
+ "max_gap_minutes": 0.0,
+ "per_condition": [
+  {
+   "cond": "0x8b6eb3cd2254a7c55f952c32fd1d16a5327c0f51302ccb86d5cabe1f8d831067",
+   "n": 174,
+   "span_min": 471.6,
+   "silence_min": 0.0,
+   "max_gap_min": 0.0
+  },
+  {
+   "cond": "0xde036ca473e78fc7afbd5214c051e6fe8d8e4786d5d6b2dcd9a0e4227c5e76cd",
+   "n": 158,
+   "span_min": 438.4,
+   "silence_min": 0.0,
+   "max_gap_min": 0.0
+  },
+  {
+   "cond": "0x890a250311c52757655085e156c4a35e4003e2e11c700cbfe93fced8fda890c6",
+   "n": 129,
+   "span_min": 347.9,
+   "silence_min": 0.0,
+   "max_gap_min": 0.0
+  },
+  {
+   "cond": "0xb957b51b192a9a7a8b0e1865427e85eccd0d3e491611ae8dc1fc7cf360d29f5a",
+   "n": 129,
+   "span_min": 347.9,
+   "silence_min": 0.0,
+   "max_gap_min": 0.0
+  },
+  {
+   "cond": "0xa01561d06785c64b2bc3a672696ef638c537883f04bc0a5744b5b7e5c3832809",
+   "n": 129,
+   "span_min": 347.9,
+   "silence_min": 0.0,
+   "max_gap_min": 0.0
+  },
+  {
+   "cond": "0x56aea8b47db911e6981330e68b87eaf9ed7d7d4e38a5b03cc7097f2ad3fa824c",
+   "n": 116,
+   "span_min": 321.2,
+   "silence_min": 0.0,
+   "max_gap_min": 0.0
+  },
+  {
+   "cond": "0x63aed0ba03b7bfb6aad86ea9f6b6bcd95ab0d42d783cc4d9dfc670e24bf70e11",
+   "n": 116,
+   "span_min": 321.2,
+   "silence_min": 0.0,
+   "max_gap_min": 0.0
+  },
+  {
+   "cond": "0x090740695556832907aca843be4c7b82dbdd872dfc572a3182542c0282891d6b",
+   "n": 116,
+   "span_min": 321.2,
+   "silence_min": 0.0,
+   "max_gap_min": 0.0
+  },
+  {
+   "cond": "0x0f7beca460a3604613ae9c22a0d04e117d6ea2355f93cb8b40cdb267ef4c9918",
+   "n": 92,
+   "span_min": 257.6,
+   "silence_min": 0.0,
+   "max_gap_min": 0.0
+  },
+  {
+   "cond": "0x287a6fede54f051fd9443360a74d6bd6c1e5437249b87366e1eabb9a296ca1ba",
+   "n": 92,
+   "span_min": 257.6,
+   "silence_min": 0.0,
+   "max_gap_min": 0.0
+  },
+  {
+   "cond": "0x618c6ee4f91d12e6f3140c4b36fee2efdb031ece2fdaf67a0136b3e80f8cc887",
+   "n": 92,
+   "span_min": 257.6,
+   "silence_min": 0.0,
+   "max_gap_min": 0.0
+  },
+  {
+   "cond": "0x307e71a87adfffec9b9f86684475cb47bfa01b13465505a84d406ee7b5277310",
+   "n": 82,
+   "span_min": 225.9,
+   "silence_min": 0.0,
+   "max_gap_min": 0.0
+  },
+  {
+   "cond": "0xe852281e2f88f411bca353a2cd3efe39d6d2fc444be7513eca730dd399ceccee",
+   "n": 76,
+   "span_min": 198.0,
+   "silence_min": 0.0,
+   "max_gap_min": 0.0
+  },
+  {
+   "cond": "0xcd7adc9094d02e59472f3f82a4184c729917a4ca3ab0cf79528193553f307dd2",
+   "n": 66,
+   "span_min": 168.1,
+   "silence_min": 0.0,
+   "max_gap_min": 0.0
+  }
+ ],
+ "cohort": "2026-10-21T12:00:00Z",
+ "generated": "2026-10-19 21:30:43",
+ "books": "data/tape/books.jsonl",
+ "max_gap_seconds": 1800
+}
