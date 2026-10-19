@@ -600,13 +600,16 @@ def main():
         freeze_ends(st, st['_end'])
         if st['cycle'] % 10 == 1:
             st['_amap'] = asset_map(amap_paths())
-        # Refresh every 10 cycles (~15min), not 40 (~60min): rewardsMinSize
-        # changes intraday and a slow refresh leaves resting quotes below the
-        # new cutoff (2026-10-19: Milan 20C 20 -> 100, size-20 quotes flagged).
-        if CFG.get('reward_size_max') and st['cycle'] % 10 == 1:
+        # Refresh EVERY cycle for the reward arm: a new gamma payload can
+        # change rewardsMinSize at any moment, and even a 10-cycle (~15min)
+        # window left size-20 quotes below a raised cutoff (2026-10-19 Milan;
+        # 2026-10-20 Singapore/Wuhan).  load_reward_meta costs ~2.8s against a
+        # 90s cycle (~3%), which is acceptable for this research arm.
+        if CFG.get('reward_size_max'):
             CFG['size_map'] = build_size_map(CFG['reward_size_max'])
-            print(f"[cycle {st['cycle']}] reward size_map refreshed: "
-                  f"{len(CFG['size_map'])} markets", flush=True)
+            if st['cycle'] % 10 == 1:
+                print(f"[cycle {st['cycle']}] reward size_map refreshed: "
+                      f"{len(CFG['size_map'])} markets", flush=True)
         pys, praw = (load_pyes() if GATE else ({}, {}))
         nq = 0
         for edge, cond, yo, no in make_quotes(books, tok, vol, pys, st, tick):

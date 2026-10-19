@@ -125,12 +125,14 @@ def main():
     # changes intraday (2026-10-19: Milan 20C went 20 -> 100 and the 40-cycle /
     # ~60min refresh left size-20 quotes below the new cutoff).  Pin the
     # cadence at <= 10 cycles (~15min) so a drift window cannot reopen silently.
-    import re as _re, inspect as _inspect
+    import inspect as _inspect
     src = _inspect.getsource(sh.main)
-    m = _re.search(r"cycle'?\]? % (\d+) == 1:\s*\n\s*CFG\['size_map'\]", src)
-    assert m, "size_map refresh cadence not found"
-    assert int(m.group(1)) <= 10, f"size_map refresh every {m.group(1)} cycles is too slow"
-    print("reward size_map refresh cadence <= 10     : OK")
+    # The refresh must be unconditional (every cycle): a new gamma payload can
+    # change rewardsMinSize at any time, and even a 10-cycle window left size-20
+    # quotes below a raised cutoff (2026-10-20 00:51, Singapore/Wuhan).
+    assert "if CFG.get('reward_size_max'):" in src, src
+    assert "if CFG.get('reward_size_max') and st['cycle'] %" not in src, src
+    print("reward size_map refreshed every cycle    : OK")
 
     saved_uni = sh.UNI_FILE
     sh.UNI_FILE = 'data/tape/nonweather_universe.json'
