@@ -119,8 +119,26 @@ def check_clob(rows):
 
 
 def check_disk():
+    """Free space plus a log-rotation sanity check.
+
+    A daemon log above 2x the rotation threshold means rotation is not running
+    (watchdog stopped, or the threshold was raised without updating this), which
+    is how a 100GB VPS fills up silently.  Reported as WARN, not FAIL: it does
+    not invalidate a verdict.
+    """
     free_gb = shutil.disk_usage('.').free / 2**30
-    return free_gb > 5, f"{free_gb:.0f} GB free"
+    big = []
+    for p in glob.glob('logs_*.txt'):
+        try:
+            mb = os.path.getsize(p) / 2**20
+        except OSError:
+            continue
+        if mb > 2 * watchdog.LOG_MAX_BYTES / 2**20:
+            big.append(f"{os.path.basename(p)} {mb:.0f}MB")
+    msg = f"{free_gb:.0f} GB free"
+    if big:
+        msg += "; WARN logs not rotating: " + ", ".join(big[:3])
+    return free_gb > 5, msg
 
 
 def main():
