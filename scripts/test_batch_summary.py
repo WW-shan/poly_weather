@@ -74,6 +74,16 @@ def main():
     cov['coverage_pct'] = 100.0
     ok, why = bs.conclusion_ready([row('a'), row('b'), row('c'), cov])
     assert ok, why
+    # The report's delta_verdict is ERA-CUMULATIVE; the batch's own outcome is
+    # batch_delta.  Regression: a batch can read "VALUE GATE WINS" cumulatively
+    # while symmetric won the batch itself (10-18 precedent, CONCLUSION §2).
+    mixed = row('h'); mixed['delta_verdict'] = 'VALUE GATE WINS'; mixed['batch_delta'] = 12.0
+    ok, why = bs.conclusion_ready([row('a'), row('b'), row('c'), mixed])
+    assert ok, why
+    vgbatch = row('i'); vgbatch['delta_verdict'] = 'SYMMETRIC WINS'; vgbatch['batch_delta'] = -12.0
+    ok, why = bs.conclusion_ready([row('a'), row('b'), row('c'), vgbatch])
+    assert not ok and 'delta' in why, why
+    print("conclusion_ready: batch delta beats cumulative verdict : OK")
     print("conclusion_ready: gate matrix                  : OK")
 
     def frow(cohort, bd, cov=100.0):

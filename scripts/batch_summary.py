@@ -208,6 +208,17 @@ def conclusion_ready(rows):
     acc = [r for r in rows if r.get('accept') not in (None, 'no')]
     if acc and not all(r['accept'] == '6/6' for r in acc):
         return False, "acceptance not 6/6 in all judged batches"
+    # Prefer the state-anchored BATCH delta; the report's delta_verdict is
+    # era-cumulative and can disagree with the batch (10-18: cumulative said
+    # SYMMETRIC WINS while the batch was VALUE GATE +$189.85).
+    d = [r for r in rows if r.get('batch_delta') is not None]
+    if d:
+        bad = [r['cohort'] for r in d if r['batch_delta'] <= 0]
+        if bad:
+            return False, f"symmetric does not win the batch delta ({bad})"
+        return True, (f"{len(rows)}/{len(rows)} batches completed; criterion 1 MARKET BETTER in "
+                      f"{len(with_c1)}; acceptance 6/6 in {len(acc)}; symmetric wins batch delta "
+                      f"in {len(d)}")
     d = [r for r in rows if 'delta_verdict' in r]
     if d and not all('SYMMETRIC' in r['delta_verdict'] for r in d):
         return False, "symmetric does not win the audit delta everywhere"
