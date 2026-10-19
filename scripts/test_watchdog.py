@@ -268,6 +268,33 @@ def test_caffeinate_skips_non_macos():
     print("caffeinate skipped on Linux     : OK")
 
 
+def test_log_rotation():
+    """OFFLINE: a daemon log that grows past the cap must be rotated with
+    copytruncate (the writer holds the fd open in append mode, so rename-only
+    rotation would leave the new file empty until the next restart)."""
+    import tempfile
+    with tempfile.TemporaryDirectory() as td:
+        log = os.path.join(td, 'x.txt')
+        with open(log, 'w') as fh:
+            fh.write('A' * 1000)
+        # under the cap: untouched
+        assert watchdog.rotate_log(log, max_bytes=2000) is False
+        assert open(log).read() == 'A' * 1000
+        # over the cap: rotated to .1, original truncated
+        assert watchdog.rotate_log(log, max_bytes=500) is True
+        assert open(log).read() == ''
+        assert open(log + '.1').read() == 'A' * 1000
+        # a second rotation shifts .1 -> .2 (keep=2)
+        with open(log, 'w') as fh:
+            fh.write('B' * 1000)
+        assert watchdog.rotate_log(log, max_bytes=500, keep=2) is True
+        assert open(log + '.1').read() == 'B' * 1000
+        assert open(log + '.2').read() == 'A' * 1000
+        # missing file: no-op
+        assert watchdog.rotate_log(os.path.join(td, 'nope.txt'), max_bytes=1) is False
+    print("log rotation (copytruncate + shift)  : OK")
+
+
 def main():
     test_restart_when_missing()
     test_pids_track_reality()
@@ -283,6 +310,7 @@ def main():
     test_tape_health_snapshot_written()
     test_status_filter_ignores_pgrep_self()
     test_caffeinate_skips_non_macos()
+    test_log_rotation()
     print("\nALL WATCHDOG TESTS PASSED")
 
 

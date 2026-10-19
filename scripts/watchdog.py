@@ -9,7 +9,7 @@ survive the parent shell.
 
   python3 scripts/watchdog.py --interval 60 --minutes 1440
 """
-import os, sys, time, subprocess, argparse, signal, fcntl
+import os, sys, time, subprocess, argparse, signal, fcntl, shutil
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.chdir(ROOT)
@@ -384,6 +384,48 @@ def tick(pids, stamp=None):
     return changed
 
 
+LOG_MAX_BYTES = 64 * 1024 * 1024      # 64MB per daemon log
+LOG_KEEP = 2                          # keep .1 and .2
+
+
+def rotate_log(path, max_bytes=LOG_MAX_BYTES, keep=LOG_KEEP):
+    """Rotate one daemon log with copytruncate semantics.
+
+    The daemon holds its log fd open in append mode (Popen stdout), so a
+    rename-only rotation would leave the new file empty until the next
+    restart.  Instead: shift .N-1 -> .N, copy the live file to .1, then
+    truncate it in place -- the writer keeps appending to the same inode.
+    Long-running daemons (the sweeper writes ~730MB in a week) would otherwise
+    fill a 100GB VPS disk.  Returns True iff a rotation happened.
+    """
+    try:
+        if not os.path.exists(path) or os.path.getsize(path) < max_bytes:
+            return False
+    except OSError:
+        return False
+    try:
+        for i in range(keep, 1, -1):
+            src, dst = f"{path}.{i-1}", f"{path}.{i}"
+            if os.path.exists(src):
+                os.replace(src, dst)
+        if keep >= 1:
+            shutil.copyfile(path, path + '.1')
+        with open(path, 'r+') as fh:
+            fh.truncate(0)
+        return True
+    except OSError:
+        return False
+
+
+def rotate_logs():
+    """Rotate every daemon log once per watchdog pass (cheap stat calls)."""
+    n = 0
+    for name, (log, _argv, _pat) in PROCS.items():
+        if rotate_log(log):
+            n += 1
+    return n
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--interval', type=int, default=60)
@@ -413,6 +455,13 @@ def main():
             check_tape_freshness(pids, time.strftime('%H:%M:%S'), cooldowns)
         except Exception as e:
             print('tape watch err', e, flush=True)
+        try:
+            n = rotate_logs()
+            if n:
+                print(f"[{time.strftime('%H:%M:%S')}] rotated {n} daemon log(s)",
+                      flush=True)
+        except Exception as e:
+            print('log rotate err', e, flush=True)
         time.sleep(a.interval)
     print("watchdog stopped", flush=True)
 
