@@ -4038,3 +4038,21 @@ MARKET better——小样本下方向不稳定,**报告时点的判据 1 不能�
 
 **当前方向汇总(复算口径)**:5 批全部 MARKET better(10-16 显著,其余不显著),
 无"模型更好"证据。
+
+## 119. 守护日志轮转(2026-10-19 15:4x)
+
+**问题**:所有守护进程的 stdout 直接 append 到 `logs_*.txt`,**没有任何轮转**。
+`logs_sweeper.txt` 一周内长到 **730MB**(sweeper 每轮打印逐市场进度);
+VPS 目标规格只有 100GB SSD,长期运行会撑爆磁盘。`tag_scan_daily` 的
+disk_check 只监控 `data/` 与总剩余,不会阻止单个日志文件无限增长。
+
+**修复**:`watchdog.rotate_log()`(copytruncate 语义)——守护进程以 append
+模式持有 fd,rename-only 轮转会让新文件在下次重启前一直为空;正确做法是
+把 `.N-1` 移位到 `.N`、把当前文件复制为 `.1`、再**原地截断**(写者继续
+追加到同一 inode)。阈值 64MB,保留 2 份。watchdog 每轮 tick 后调用
+`rotate_logs()`(纯 stat,开销可忽略)。新增回归用例(未超阈值不动、
+超阈值轮转、二次轮转移位、文件缺失 no-op)。
+
+**现场处理**:手动跑一次 `rotate_logs()`,730MB 的 sweeper 日志归档为
+`.1` 并截断;验证 sweeper 继续正常写入(下一轮进度行已出现)。
+全量回归 **47/47 PASS**。
