@@ -86,6 +86,11 @@ sudo systemctl status poly-weather-watchdog.service --no-pager
 同时确认:磁盘 >20GB、NTP 正常、`books.jsonl` 在 5 分钟内更新、
 `logs_watchdog.txt` 无反复重启、外部告警能收到。
 
+日志轮转:watchdog 每轮 tick 会检查 `logs_*.txt`,超过 64MB 自动
+copytruncate 到 `.1`/`.2`(保留 2 份;守护进程以 append 模式持 fd,rename-only
+轮转会让新文件一直为空,所以必须 copytruncate)。若用 journald 托管,也可改用
+systemd 的 `LogRateLimit`/`journalctl --vacuum-size`。
+
 可先运行只读的一键检查(以 polyweather 用户读取 0600 env):
 
 ```bash
