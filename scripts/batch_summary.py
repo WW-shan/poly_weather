@@ -274,9 +274,29 @@ def conclusion_ready(rows):
                   f"in {len(d)}")
 
 
+# The pre-registered decision set is FIXED: six main batches (10-14..10-19)
+# plus two clean robustness batches (10-20/21).  Cohorts after 10-21 must never
+# enter the mechanical verdict -- a single stray condition on 10-22 would
+# otherwise be read as a "clean batch" and could flip the conclusion to
+# "conflict".  Synthetic (non-ISO) cohorts keep the legacy positional behavior
+# used by unit tests.
+DESIGNATED_COHORTS = [f'2026-10-{d}T12:00:00Z' for d in range(14, 22)]
+
+
+def _iso_cohorts(rows):
+    return bool(rows) and all(str(r.get('cohort', ''))[:2] == '20' for r in rows)
+
+
 def final_gate(rows):
-    """Apply CONCLUSION §0-A2 mechanically once all six batches exist."""
+    """Apply CONCLUSION §0-A2 mechanically once all eight batches exist."""
     enrich_rows(rows)
+    if _iso_cohorts(rows):
+        by = {r['cohort']: r for r in rows}
+        missing = [c for c in DESIGNATED_COHORTS if c not in by]
+        if missing:
+            return False, (f"batches {len(DESIGNATED_COHORTS)-len(missing)}/8 "
+                           f"(missing {[c[:10] for c in missing]})")
+        rows = [by[c] for c in DESIGNATED_COHORTS]
     if len(rows) < 6:
         return False, f"batches {len(rows)}/6"
     incomplete = [r['cohort'] for r in rows

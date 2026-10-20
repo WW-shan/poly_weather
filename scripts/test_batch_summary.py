@@ -150,6 +150,19 @@ def main():
     finally:
         bs.cohort_batch_pnl, bs.cohort_coverage = real_pnl, real_cov
     assert ok and '3:3' in why, (ok, why)
+    # Only the pre-registered 8 cohorts (10-14..10-21) may decide FINAL.
+    # A later cohort (e.g. 10-22) appearing in load_batches() must be ignored,
+    # otherwise its direction could be misread as a "clean batch conflict".
+    iso = [frow(f'2026-10-{d}T12:00:00Z', bd) for d, bd in
+           zip(range(14, 22), [10, 20, 30, -5, 7, -9, 11, 12])]
+    iso.append(frow('2026-10-22T12:00:00Z', -50))
+    ok, why = bs.final_gate(iso)
+    assert ok and '同向' in why, why
+    assert '10-22' not in why, why
+    missing = [r for r in iso if r['cohort'] != '2026-10-21T12:00:00Z']
+    ok, why = bs.final_gate(missing)
+    assert not ok and '8' in why, why
+    print("final_gate: designated 8 cohorts only     : OK")
     print("final_gate: self-enriches rows            : OK")
     print("final_gate: 3:3 / 4:2 / coverage          : OK")
     print("ALL BATCH_SUMMARY TESTS PASSED")
