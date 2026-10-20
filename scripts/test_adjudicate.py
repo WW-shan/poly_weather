@@ -34,6 +34,7 @@ def test_settled_by_shadow():
     assert abs(r['realized'] - 10.0) < 1e-9, r        # 8 merge + 2 settled
     assert abs(r['merge_gain'] - 8.0) < 1e-9, r
     assert r['n_settled'] == 0 and abs(r['settled_new']) < 1e-9, r
+    assert r['n_settle_events'] == 1, r
     print("adjudicate: shadow-settled book -> realized $+10.00  : OK")
 
 
@@ -55,6 +56,23 @@ def test_open_positions_use_winner():
     print("adjudicate: open book -> winner settles, open stays open: OK")
 
 
+def test_no_settlement_notice():
+    """The 'no settled positions yet' notice must be truthful.
+
+    In a FINAL 100% re-run nothing is *newly* settled (all positions were
+    zeroed by earlier runs), but hundreds of settle events exist in realized.
+    The old check keyed only on n_settled==0 and printed a misleading
+    'no settled positions yet -- markets close at 12:00Z; re-run after'.
+    """
+    assert adjudicate._no_settlement_notice(
+        dict(n_settled=0, n_settle_events=0), dict(n_settled=0, n_settle_events=0)) is True
+    assert adjudicate._no_settlement_notice(
+        dict(n_settled=0, n_settle_events=858), dict(n_settled=0, n_settle_events=944)) is False
+    assert adjudicate._no_settlement_notice(
+        dict(n_settled=2, n_settle_events=0), dict(n_settled=0, n_settle_events=0)) is False
+    print("adjudicate: settlement notice truthful      : OK")
+
+
 def test_queue_replay_none_guard():
     """A None side of the replay pair must yield None, not a TypeError."""
     assert adjudicate._qre_realized(None, 1) is None
@@ -65,6 +83,7 @@ def test_queue_replay_none_guard():
 
 
 def main():
+    test_no_settlement_notice()
     test_queue_replay_none_guard()
     test_settled_by_shadow()
     test_open_positions_use_winner()

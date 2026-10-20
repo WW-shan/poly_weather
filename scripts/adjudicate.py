@@ -170,7 +170,20 @@ def arm_report(d, cache, live_marks=False):
                 queue_fifo=_qre_realized(qre, 1),
                 queue_shadow=_qre_realized(qre, 0),
                 settled_new=settled_now_pay - settled_now_cost, n_settled=len(closed_rows),
+                n_settle_events=len(settles),
                 open_cost=open_cost, eq_wx=st.get('eq_wx', 0.0), fills=len(fills))
+
+
+def _no_settlement_notice(r0, r1):
+    """True only when NEITHER arm has ever settled anything.
+
+    `n_settled` counts positions settled in THIS run.  A FINAL 100% re-run has
+    n_settled=0 on both arms even though hundreds of settle events are already
+    in realized; keying the notice on n_settled alone printed a false
+    "no settled positions yet -- markets close at 12:00Z; re-run after".
+    """
+    return (r0.get('n_settled', 0) + r1.get('n_settled', 0) == 0
+            and r0.get('n_settle_events', 0) + r1.get('n_settle_events', 0) == 0)
 
 def main():
     ap = argparse.ArgumentParser()
@@ -228,7 +241,7 @@ def main():
             d = r1['realized'] - r0['realized']
             print(f"  value-gate minus symmetric: ${d:+.2f}  "
                   f"-> {'VALUE GATE WINS' if d > 0 else 'SYMMETRIC WINS' if d < 0 else 'tie'}")
-            if r0['n_settled'] + r1['n_settled'] == 0:
+            if _no_settlement_notice(r0, r1):
                 print("  (no settled positions yet -- markets close at 12:00Z; re-run after)")
         if not a.watch: break
         time.sleep(a.interval)

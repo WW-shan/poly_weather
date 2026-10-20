@@ -4468,3 +4468,24 @@ adjudicate “capital view (overlap window, from 10-14 11:04)” 分别为:
 **文档修正**:CONCLUSION §1 表的资本列改为终版报告口径并加 `*` 脚注(era 累计、
 不可跨行比较);§2 的 10-17/10-18 资本条目同步改为对称胜并注明旧值是短窗口
 时点值。**判定依据统一为 Δbatch,资本只作辅助。**
+
+## 140. adjudicate 的“no settled positions yet”误报修复(2026-10-20 23:3x)
+
+**现象**:10-16 的 100% 终版报告里仍打印
+`(no settled positions yet -- markets close at 12:00Z; re-run after)`,
+但同一段已显示 “settled past runs $-2536.25 (858 events)”。人工折叠时极易误读。
+
+**根因**:该提示的条件是 `r0['n_settled'] + r1['n_settled'] == 0`,而
+`n_settled` 只统计**本次运行新结算**的仓位。FINAL 的 100% 重跑时所有仓位早已
+在历史轮次结算为零,`n_settled` 必然为 0,于是提示被误触发。
+
+**修复**:
+- `arm_report` 增加 `n_settle_events=len(settles)`(历史 settle 事件数);
+- 新增 `_no_settlement_notice(r0,r1)`:只有两臂 **既无本次新结算、也无任何历史
+  settle 事件**时才返回 True;
+- `main` 改用该 helper。
+- 新增回归:历史 858/944 事件但新结算 0 → 不打印;真正全空 → 打印;
+  有本次新结算 → 不打印。
+
+**验证**:`test_adjudicate.py` 先红后绿;全量回归 **48/48 PASS**;
+真实账本两臂 settle 事件为 **865 / 958**,因此新逻辑下该提示不会出现。
