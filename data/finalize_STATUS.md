@@ -1,6 +1,6 @@
 # PROJECT STATUS — 自动聚合(报告 -> 结论草稿的机器状态)
 
-- generated: 10-20 16:12:46
+- generated: 10-20 17:05:13
 - CONCLUSION-READY: no — criterion 1 direction not consistent (['2026-10-17T12:00:00Z', '2026-10-18T12:00:00Z'])
 - 已有 fold-in 草稿: finalize_2026-10-16.folded, finalize_2026-10-16.md, finalize_2026-10-17.folded, finalize_2026-10-17.md, finalize_2026-10-18.folded, finalize_2026-10-18.md
 
@@ -12,14 +12,14 @@ cohort                    symL$     vgL$       ΔL   Δbatch     cov         cap
 (symL$/vgL$/ΔL/Δbatch = live at one read, state-anchored, cohorts <= row; cov = settled/total.  Report-time realized is kept in --json only.)
 2026-10-14T12:00:00Z    +112.55    +75.65    +36.90   +37.40  136/136   11.96v14.14                                       -    no
 2026-10-15T12:00:00Z     +42.99   -151.88   +194.87  +146.33  186/186    13.49v8.84              n=228 0.2144v0.1559 t=4.77   6/6
-2026-10-16T12:00:00Z     -19.73   -320.08   +300.35  +119.02  203/203    14.44v6.32               n=48 0.2098v0.1205 t=2.78   6/6
-2026-10-17T12:00:00Z    +165.26    +37.79   +127.47  -181.89  191/191   18.88v19.77               n=36 0.1772v0.1748 t=0.08   6/6
-2026-10-18T12:00:00Z    -472.16   -405.82    -66.34  -183.89  186/186    9.44v18.41              n=40 0.1272v0.1357 t=-0.37   6/6
+2026-10-16T12:00:00Z     -19.73   -320.08   +300.35  +119.02  203/203 -15.58v-18.65               n=60 0.2156v0.1283 t=3.25   6/6
+2026-10-17T12:00:00Z    +165.26    +37.79   +127.47  -181.89  191/191  -15.5v-18.48               n=43 0.2126v0.1644 t=1.42   6/6
+2026-10-18T12:00:00Z    -472.16   -405.82    -66.34  -183.89  186/186  -15.5v-18.48               n=59 0.1688v0.1461 t=0.98   6/6
   2026-10-14T12:00:00Z: VALUE GATE WINS ON CAPITAL
   2026-10-15T12:00:00Z: Brier 0.0623; dead-won@0.02 4/2509 locked-lost 0; SYMMETRIC WINS ON CAPITAL
-  2026-10-16T12:00:00Z: Brier 0.0627; dead-won@0.02 3/2099 locked-lost 0; SYMMETRIC WINS ON CAPITAL
-  2026-10-17T12:00:00Z: Brier 0.0644; dead-won@0.02 3/1652 locked-lost 0; VALUE GATE WINS ON CAPITAL
-  2026-10-18T12:00:00Z: Brier 0.0655; dead-won@0.02 2/1134 locked-lost 0; VALUE GATE WINS ON CAPITAL
+  2026-10-16T12:00:00Z: Brier 0.0665; dead-won@0.02 2/609 locked-lost 0; SYMMETRIC WINS ON CAPITAL
+  2026-10-17T12:00:00Z: Brier 0.0665; dead-won@0.02 2/609 locked-lost 0; SYMMETRIC WINS ON CAPITAL
+  2026-10-18T12:00:00Z: Brier 0.0665; dead-won@0.02 2/609 locked-lost 0; SYMMETRIC WINS ON CAPITAL
 
 CONCLUSION-READY: no -- criterion 1 direction not consistent (['2026-10-17T12:00:00Z', '2026-10-18T12:00:00Z'])
 FINAL-GATE: no -- batches 5/6
@@ -31,8 +31,8 @@ FINAL-GATE: no -- batches 5/6
 - 2026-10-16T12:00:00Z: 203/203 (100%)  [.done ✓;已折叠进结论]
 - 2026-10-17T12:00:00Z: 191/191 (100%)  [.done ✓;已折叠进结论]
 - 2026-10-18T12:00:00Z: 186/186 (100%)  [.done ✓;已折叠进结论]
-- 2026-10-19T12:00:00Z: 121/178 (68%)
-- 2026-10-20T12:00:00Z: 0/180 (0%)
+- 2026-10-19T12:00:00Z: 124/178 (70%)
+- 2026-10-20T12:00:00Z: 0/185 (0%)
 - 2026-10-21T12:00:00Z: 0/36 (0%)
 
 ## 待办读数日程

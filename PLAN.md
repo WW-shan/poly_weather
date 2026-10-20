@@ -380,13 +380,16 @@ PLAN.md                    本文件
       203/203、191/191、186/186;`cohort_bounds` 剩余均为 0;修正账本方向仍为
       10-16 对称、10-17 门控、10-18 门控。**报告文本仍是 80% 时点**,FINAL 前
       仍需逐批 `--force` 重跑。
-- [ ] **FINAL 前的 100% 重跑(操作步骤,10-19 14:5x 补)**:`post_settle --watch` 对已有
-      `.done` 的批次会跳过,所以 10-16/17/18 即使状态侧已到 100%,也必须**手动**
-      逐批重跑:
-      `python3 scripts/post_settle.py --cohort <cohort> --force`(每批一次),
-      然后重跑 `verdict_check.py`(6 节点)、`batch_summary.py`、`cohort_bounds.py`
-      确认方向与终值;`batch_summary` 的 `cov` 列已实时计算,但报告文本与
-      `symL$/vgL$` 需要重跑才会更新。
+- [x] **10-16/17/18 100% 终版报告重跑(10-20 16:51-17:00)**:三批均用
+      `post_settle.py --force` 重跑,`verdict_check` 全部 **ACCEPTED 6/6**;
+      报告内嵌自检也读取当前临时报告(修复了旧 `out_path` 自检假绿)。终版
+      criterion 1:10-16 n=60 t=+3.25;10-17 n=43 t=+1.42;10-18 n=59 t=+0.98
+      (后两批 MARKET better,不显著)。
+- [ ] **FINAL 前的剩余 100% 重跑**:10-19/20/21 报告落地并到 100% 后,仍需用
+      `python3 scripts/post_settle.py --cohort <cohort> --force` 生成终版;
+      之后重跑 `verdict_check.py`、`batch_summary.py`、`cohort_bounds.py`。
+      10-14 是唯一 legacy 报告(旧 prereg 无 model 列、旧报告无 scorecard),
+      不伪造 6/6;`final_audit` 只对 10-14 显式豁免。
 ### FINAL 日操作手册(10-19 22:3x 写定)
 
 按顺序执行,任一步失败即停:
@@ -398,7 +401,8 @@ PLAN.md                    本文件
    ```bash
    python3 scripts/post_settle.py --cohort <cohort> --force
    ```
-   对 10-16/17/18 以及任何报告时点 <100% 的批次各跑一次;原子写保证失败不丢旧报告。
+   10-16/17/18 已于 10-20 完成;对 10-19/20/21 以及任何报告时点 <100% 的
+   批次各跑一次;原子写保证失败不丢旧报告。
 3. **刷新批次汇总**:`python3 scripts/batch_summary.py`
 4. **刷新草稿**(可选,便于对照):`python3 scripts/finalize_watch.py --once --force --since 2026-10-16`
 5. **全量审计**:`python3 scripts/final_audit.py` — 必须输出

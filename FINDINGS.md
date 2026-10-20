@@ -4293,3 +4293,48 @@ PID 43436 正常存活，下一次自动检查 16:30 左右。10-20/10-21 cohort
 **审计状态**：`verdict_preflight` 为 **READY**(监督/台账/磁带/预注册/CLOB/
 磁盘均 ok)；`final_audit` 仍为 **NOT READY**，仅因批次数 5/8 与 verdict rule
 未满足，coverage 检查已通过。**仍不能进入 FINAL，更不能上真实资金。**
+
+## 133. 100% 终版报告验收修复；前五批终算(2026-10-20 17:0x)
+
+**触发**:对 10-16 执行 FINAL 手册中的 `post_settle --force` 后，报告显示
+`acceptance: NOT ACCEPTED (1 failing node(s))`，节点 4 报
+`A/B verdict line missing`；但报告内嵌的 in-chain 自检却仍显示 6/6。两个现象
+同时出现，说明验收链自身有两处缺陷。
+
+**根因 1(检查器)**:`adjudicate.py` 在 value-gate 领先时输出带正号的金额
+`$+97.93`，`verdict_check.check_adjudicate` 的正则只接受 `-?[\d.]+`，因此
+合法行被判缺失。旧批次的该行恰好为负数，所以长期未暴露。
+
+**根因 2(自检路径)**:`post_settle.run_pipeline` 原子写入 `out_path.tmp`，但
+in-chain 自检把旧的 `out_path` 作为 `--report` 传入。自检因此读上一版报告，
+可能显示旧的 6/6；真正落盘后的阻塞验收才会暴露错误。这是**假绿**，比单纯的
+正则 bug 更危险。
+
+**修复与验证**:
+- `verdict_check` 接受 `[+-]?` 金额；新增正号 A/B 行回归。
+- in-chain 自检改读 `tmp_path`；新增路径回归，断言自检不能读旧报告。
+- 两个新测试先红后绿；全量回归 **48/48 PASS**。
+- 10-16 重跑后 **ACCEPTED 6/6**，`.done.json` 为 203/203。
+
+**前五批终版报告**:
+- 10-16: sym −$43.26 / vg −$162.28 → **Δbatch +$119.02(对称)**；
+  criterion 1 final n=60, model 0.2156 vs market 0.1283, t=+3.25。
+- 10-17: sym +$179.27 / vg +$361.16 → **Δbatch −$181.89(门控)**；
+  criterion 1 final n=43, model 0.2126 vs market 0.1644, t=+1.42(不显著)。
+- 10-18: sym −$629.83 / vg −$445.94 → **Δbatch −$183.89(门控)**；
+  criterion 1 final n=59, model 0.1688 vs market 0.1461, t=+0.98(不显著)。
+- 10-16/17/18 三份 100% 终版报告均已 `--force` 重跑并通过 **6/6**。
+
+**口径修正**:10-18 不再是“方向不稳定(40→57 翻转)”。100% 终算 n=59 为
+**MARKET better(不显著)**；10-17 同向但不显著。按 §A1 记为“方向一致
+(样本小)”，不因 p 值追加批次。10-16 仍显著 MARKET better。
+
+**legacy 例外**:10-14 的旧 prereg 文件没有 pre-close `model_expected` 列，
+旧报告也没有 `gate_scorecard` 段，因此它无法满足当前 6/6 节点。该批保留旧
+报告，不伪造验收；`final_audit` 只对 10-14 做显式 legacy 豁免，其他任何批次
+缺 6/6 都会 FAIL。`final_audit` 摘要已改为“all N modern 6/6; legacy exempt:
+2026-10-14”，并新增回归。
+
+**10-19 进度**:17:02 tick 为 **124/178(70%)**，距 80% 触发线还差 19 个条件；
+Atlanta 已关闭市场已补入永久缓存并由 vg 结算，其余抽样仍为 OPEN。当前仍不
+能写 FINAL。
