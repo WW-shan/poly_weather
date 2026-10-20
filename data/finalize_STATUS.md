@@ -1,6 +1,6 @@
 # PROJECT STATUS — 自动聚合(报告 -> 结论草稿的机器状态)
 
-- generated: 10-20 21:16:09
+- generated: 10-20 23:19:38
 - CONCLUSION-READY: no — criterion 1 direction not consistent (['2026-10-17T12:00:00Z', '2026-10-18T12:00:00Z'])
 - 已有 fold-in 草稿: finalize_2026-10-16.folded, finalize_2026-10-16.md, finalize_2026-10-17.folded, finalize_2026-10-17.md, finalize_2026-10-18.folded, finalize_2026-10-18.md
 
@@ -22,7 +22,7 @@ cohort                    symL$     vgL$       ΔL   Δbatch     cov         cap
   2026-10-18T12:00:00Z: Brier 0.0665; dead-won@0.02 2/609 locked-lost 0; SYMMETRIC WINS ON CAPITAL
 
 CONCLUSION-READY: no -- criterion 1 direction not consistent (['2026-10-17T12:00:00Z', '2026-10-18T12:00:00Z'])
-FINAL-GATE: no -- batches 5/6
+FINAL-GATE: no -- batches 5/8 (missing ['2026-10-19', '2026-10-20', '2026-10-21'])
 ```
 
 ## 当前本地结算覆盖(state settled;post_settle 触发线见日志)
@@ -33,7 +33,8 @@ FINAL-GATE: no -- batches 5/6
 - 2026-10-18T12:00:00Z: 186/186 (100%)  [.done ✓;已折叠进结论]
 - 2026-10-19T12:00:00Z: 136/178 (76%)
 - 2026-10-20T12:00:00Z: 0/195 (0%)
-- 2026-10-21T12:00:00Z: 0/42 (0%)
+- 2026-10-21T12:00:00Z: 0/47 (0%)
+- 2026-10-22T12:00:00Z: 0/3 (0%)
 
 ## 待办读数日程
 - 10-16 报告(自动,80% 结算触发)→ finalize 草稿 → 人工折叠 CONCLUSION §1/§2 + FINDINGS
