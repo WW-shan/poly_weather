@@ -400,7 +400,9 @@ PLAN.md                    本文件
 1. **等全部 8 批 100%**:10-14..10-19(主 6 批)+ 10-20/21(干净批次)。
    香港兜底最晚 10-26 中午 CST;若某批仍 <100%,用 `cohort_bounds.py` 记录
    剩余条件与上下界,不得提前写 FINAL。
-2. **逐批重跑报告**(`.done` 会让 watch 跳过,必须 `--force`):
+2. **逐批重跑报告**(`.done` 会让 watch 跳过,必须 `--force`;必须使用
+   `7c8f6a8` 之后的代码,旧 10-16/17/18 报告里的
+   "no settled positions yet" 是修复前的误报,统一重跑后会消失):
    ```bash
    python3 scripts/post_settle.py --cohort <cohort> --force
    ```
