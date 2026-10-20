@@ -188,7 +188,7 @@ def run_pipeline(cohort, arm_dirs, out_path, prereg=None, python='python3'):
         # Node 1 (.done) is skipped in-chain -- the marker is written by main()
         # only after this report is complete.
         run_soft([python, 'scripts/verdict_check.py', '--in-chain',
-                  '--cohort', cohort, '--report', out_path], sink)
+                  '--cohort', cohort, '--report', tmp_path], sink)
         sink.write("\n" + "=" * 64 + "\n")
         if fails:
             sink.write("INCOMPLETE: failed steps -> " + ', '.join(fails) +

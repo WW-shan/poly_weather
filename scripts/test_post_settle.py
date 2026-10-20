@@ -122,6 +122,8 @@ def main():
             'scripts/equity_curve.py',
             'scripts/verdict_check.py'], script_seq           # in-report acceptance self-check (§83)
         assert '--in-chain' in calls[-1] and '--report' in calls[-1], calls[-1]
+        assert calls[-1][calls[-1].index('--report') + 1] == out + '.tmp', \
+            'in-chain self-check must read the report being generated, not the old one'
         assert '--json' in calls[0], calls
         assert '--verify' in calls[3] and '--equity-live' in calls[7], calls
         assert '--days' in calls[8], calls

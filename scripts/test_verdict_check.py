@@ -226,6 +226,13 @@ def main():
         bad = GOOD.replace('  value-gate minus symmetric: $-45.03  -> SYMMETRIC WINS\n', '')
         _, ok, detail = mutate(bad)[3]
         assert not ok and 'A/B verdict' in detail, detail
+        # node 4: a positive signed delta is valid (adjudicate prints $+N)
+        positive = GOOD.replace(
+            '  value-gate minus symmetric: $-45.03  -> SYMMETRIC WINS',
+            '  value-gate minus symmetric: $+45.03  -> VALUE GATE WINS')
+        _, ok, detail = mutate(positive)[3]
+        assert ok, detail
+        assert 'VALUE GATE' in detail, detail
 
         # node 5: scorecard section removed
         start = GOOD.index('$ python3 scripts/gate_scorecard.py')

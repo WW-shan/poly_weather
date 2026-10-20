@@ -200,7 +200,7 @@ def check_adjudicate(secs):
         return False, f"only {len(totals)} REALIZED TOTAL line(s)"
     if '--- verdict (realized+settled, NOT eq_wx) ---' not in body:
         return False, "verdict block missing"
-    mm = re.search(r'value-gate minus symmetric:\s*\$(-?[\d.]+)\s+->\s+([A-Z ]+) WINS', body)
+    mm = re.search(r'value-gate minus symmetric:\s*\$([+-]?[\d.]+)\s+->\s+([A-Z ]+) WINS', body)
     if not mm:
         return False, "A/B verdict line missing"
     cap = re.search(r'capital view \(overlap window[^)]*\):\s*'
