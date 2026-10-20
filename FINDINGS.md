@@ -4338,3 +4338,28 @@ in-chain 自检把旧的 `out_path` 作为 `--report` 传入。自检因此读�
 **10-19 进度**:17:02 tick 为 **124/178(70%)**，距 80% 触发线还差 19 个条件；
 Atlanta 已关闭市场已补入永久缓存并由 vg 结算，其余抽样仍为 OPEN。当前仍不
 能写 FINAL。
+
+## 134. 10-20 预注册冻结与干净批次覆盖率(2026-10-20 21:2x)
+
+**10-20 预注册已自动冻结**:`prereg_watch` 于 **21:14:22** 写入两臂文件并更新
+`SHA256SUMS.txt`:
+- `prereg_2026-10-20_data_shadow.json`(231 行;cohort 163 行,model/market 各 163)
+- `prereg_2026-10-20_data_shadow_vg.json`(252 行;cohort 183 行,model/market 各 183)
+- `shasum -a 256 -c data/prereg/SHA256SUMS.txt` → 全部 **OK**。
+
+**10-20 磁带覆盖(held-only,21:0x)**:
+- **195/195 个持仓条件有 books**;
+- 静默 **3.42%**(17,906.5 cond-min / 8,727.0 cond-h);
+- 最大断档 **1062.7min**,仍是 Singapore 29C 这个 yes 侧无 bid 的单边锁定市场,
+  按 §131 的“可报价口径”不计入可报价覆盖缺口。
+- 对比 10-19 held-only:静默 **15.71%**、最大断档 511.9min——10-19 确实比
+  10-20 脏,§A4/A5 把 10-19 当污染批、10-20 当干净批的口径有数据支撑。
+
+**10-19 结算仍等外部 oracle**:21:14 tick 为 **136/178(76%)**;21:2x 全量探测
+剩余 **42 个条件,CLOB 全部 `OPEN`**(0 closed,0 fetch fail)。分布:
+paris 6 / madrid 6 / london 5 / cape-town 4 / amsterdam 4 / warsaw 4 /
+toronto 3 / sao-paulo 3 / milan 3 / munich 3 / mexico-city 1。**不是本地管线
+卡住**,不能人工猜结果;继续等下一 tick。
+
+**当前仍不能写 FINAL**:10-19 未到 80% 触发线;10-20/21 尚未结算;8 批终版
+报告与 `final_audit` 都未齐。
