@@ -4421,3 +4421,28 @@ toronto 3 / sao-paulo 3 / milan 3 / munich 3 / mexico-city 1。**不是本地管
 **验证**:`test_batch_summary.py` 先红后绿;全量回归 **48/48 PASS**;
 `final_audit` 的 verdict 行现在正确显示
 `batches 5/8 (missing ['2026-10-19','2026-10-20','2026-10-21'])`。
+
+## 138. 天气市场结算截止规则与 FINAL 时间线(2026-10-20 23:2x)
+
+抽查 10-19 巴黎 15C 市场的完整 CLOB `description`,规则原文关键句:
+
+> “This market will resolve once the first data point for the following date
+> has been published on the resolution source, or by **11:59 PM ET on the day
+> following the observation date**, whichever comes first.”
+
+另有兜底:若次日 23:59 ET 仍无 NOAA 数据 → 改用 Weather Underground 日观测表;
+仍无数据 → 按最低档结算。另有“源数据明显错误时最多保留 7 天等更正”的条款,
+但那是异常路径,不是常规结算路径。
+
+**换算到 CST(ET+13h,夏令时)**:
+- 观察日 10-19 → 最迟 **10-21 11:59 CST**(约中午)关闭;
+- 观察日 10-20 → 最迟 **10-22 11:59 CST**;
+- 观察日 10-21 → 最迟 **10-23 11:59 CST**。
+
+**对 FINAL 的含义**:
+- 10-19 的 80% 触发与报告,合理预期在 **10-21 上午**前完成(可能更早);
+- 10-20 报告在 **10-22 午后**,10-21 报告在 **10-23 午后**;
+- 因此 8 批全部 100% 的合理最早时点是 **10-23 午后**;
+  若遇异常更正路径,则可能顺延,但不需要等到 10-26(HK 兜底只影响
+  10-16/17/18,而它们已在 10-20 达到 100%)。
+- 结论:FINAL 时间线可收敛到 **10-23 前后**,不需要无限期等待。
