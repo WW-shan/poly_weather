@@ -4384,3 +4384,21 @@ toronto 3 / sao-paulo 3 / milan 3 / munich 3 / mexico-city 1。**不是本地管
 - lead 2h+(n=24,944):三者均为 0.0904,无差异(符合“实况只影响临近窗口”)。
 - 31,279/393,512 快照中 METAR 实际改变了 p。结论:**nowcast 的内部精度增益
   在大样本上确认**,但不改变“市场比模型更准”的判据 1 结论。
+
+## 136. 10-19 剩余市场为何停在 136/178(2026-10-20 22:1x)
+
+10-19 从 20:13 起一直停在 **136/178(76%)**。22:0x 全量探测剩余 42 个条件:
+**42/42 在 CLOB 仍为 `OPEN`,0 closed、0 fetch fail**。抽查
+`highest-temperature-in-paris-on-october-19-2026-15c` 的 CLOB 元数据:
+- `closed=False`,`active=True`,`accepting_orders=True`,`archived=False`;
+- `end_date_iso=2026-10-19T00:00:00Z`(注意是观察日**开始**,不是结束);
+- 规则:按 NOAA 在 Paris-Le Bourget 站当日 “Temp” 列最高读数,落在对应档位结算。
+
+即 Polymarket 天气市场**不会在 endDate 自动关闭**,而是等 oracle/UMA 提案后
+才 `closed=True` 并给出 winner。所以 10-19 卡在 76% 是**外部 oracle 时点**,
+不是 post_settle/recorder 的故障;不能人工猜结果,也不能提前触发判定。
+处理:继续按 1800s tick 轮询;每次轮询顺带探测剩余条件,若出现 `CLOSED`
+立即 `remember_resolution()` 写入永久缓存,影子盘下一轮即可结算。
+
+**覆盖影响**:10-19 的 80% 报告时点会晚于原估的“10-20 午后”;10-20/21 的
+判定与 FINAL 时间线相应后移。这不改变预注册规则,只是等待外部状态。
