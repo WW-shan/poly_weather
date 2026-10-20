@@ -4489,3 +4489,29 @@ adjudicate “capital view (overlap window, from 10-14 11:04)” 分别为:
 
 **验证**:`test_adjudicate.py` 先红后绿;全量回归 **48/48 PASS**;
 真实账本两臂 settle 事件为 **865 / 958**,因此新逻辑下该提示不会出现。
+
+## 141. 10-19 剩余市场 14 个处于 UMA 争议(2026-10-21 01:3x)
+
+01:00 tick 时 10-19 仍 **136/178(76%)**;同一时刻 10-20 已开始结算(4/195)。
+为解释差异,用 gamma API 逐个查 10-19 剩余 42 个条件的
+`umaResolutionStatus`:
+
+| 状态 | 数量 | 说明 |
+|---|---:|---|
+| `None`(open) | 26 | 尚未提案/待 oracle 处理 |
+| `disputed` | **14** | 已提案但被争议,进入 UMA DVM 流程 |
+| fetch fail | 2 | 临时网络失败 |
+
+disputed 城市分布:paris 6、warsaw 4、milan 3、sao-paulo 1。
+抽查巴黎 15C:gamma `closed=False, active=True, acceptingOrders=True,
+umaResolutionStatus='disputed'`;CLOB 同样 `closed=False`。
+
+**含义**:
+- 10-19 的 **80% 触发**(143/178,还差 7 个)**仍可能今天发生**——只要 26 个
+  `None` 市场里有 7 个先结算;
+- 但 **100% 覆盖**取决于 14 个 disputed 市场的 UMA/DVM 结果,可能顺延数天,
+  不能保证 10-21 中午完成;
+- 这是**外部争议流程**,不是本地故障,也不能人工猜结果。继续按 tick 轮询,
+  每次顺带探测 `CLOSED` 并写永久缓存。
+- FINAL 时间线因此从“10-23 午后”改为“**10-23 之后,取决于 UMA 争议**”;
+  不设假的硬期限。
