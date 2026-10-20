@@ -26,6 +26,24 @@ sys.path.insert(0, os.path.join(ROOT, 'scripts'))
 import batch_summary as bs  # noqa: E402
 
 RESULTS = []
+LEGACY_ACCEPTANCE = {'2026-10-14T12:00:00Z'}
+
+
+def acceptance_verdict(rows):
+    """Return (ok, detail) for the modern-batch 6/6 gate.
+
+    10-14 predates pre-close model snapshots and the scorecard section, so its
+    report has no 6/6 acceptance block.  That ONE known cohort is exempt; every
+    later cohort must carry a literal 6/6 or the final gate must fail.
+    """
+    modern = [r for r in rows if r.get('cohort') not in LEGACY_ACCEPTANCE]
+    legacy = [r for r in rows if r.get('cohort') in LEGACY_ACCEPTANCE]
+    bad = [r['cohort'][:10] for r in modern if r.get('accept') != '6/6']
+    legacy_txt = (f"; legacy exempt: {', '.join(r['cohort'][:10] for r in legacy)}"
+                  if legacy else '')
+    if bad:
+        return False, f"modern acceptance not 6/6: {bad}{legacy_txt}"
+    return True, f"all {len(modern)} modern 6/6{legacy_txt}"
 
 
 def add(name, ok, detail):
@@ -56,10 +74,9 @@ def main():
            if r.get('coverage_pct') is None or r['coverage_pct'] < 100.0]
     add('coverage', not inc, "all 100%" if not inc else f"incomplete: {inc}")
 
-    # 3. acceptance
-    bad_acc = [r['cohort'][:10] for r in rows
-               if r.get('accept') not in (None, 'no') and r['accept'] != '6/6']
-    add('acceptance', not bad_acc, "all 6/6" if not bad_acc else f"bad: {bad_acc}")
+    # 3. acceptance (10-14 is the one documented legacy exception)
+    ok_acc, acc_detail = acceptance_verdict(rows)
+    add('acceptance', ok_acc, acc_detail)
 
     # 4. criterion 1
     flips = [r['cohort'][:10] for r in rows

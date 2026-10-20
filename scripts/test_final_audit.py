@@ -15,6 +15,15 @@ def main():
     assert fa.summarize([('a', True, ''), ('b', False, 'x')]) == 1
     assert fa.summarize([]) == 0
     print("final_audit: all-pass -> 0, any-fail -> 1 : OK")
+
+    rows = [dict(cohort='2026-10-14T12:00:00Z', accept='no'),
+            dict(cohort='2026-10-15T12:00:00Z', accept='6/6')]
+    ok, detail = fa.acceptance_verdict(rows)
+    assert ok and 'legacy' in detail and '10-14' in detail, detail
+    rows.append(dict(cohort='2026-10-19T12:00:00Z', accept='no'))
+    ok, detail = fa.acceptance_verdict(rows)
+    assert not ok and '10-19' in detail, detail
+    print("final_audit: legacy acceptance exempt, modern must be 6/6 : OK")
     print("ALL FINAL_AUDIT TESTS PASSED")
 
 
