@@ -77,6 +77,17 @@ else
   bad "live.py --check failed"
 fi
 
+echo "== quote profile =="
+if [ -x "$PY" ]; then
+  prof="$(cd "$ROOT" && "$PY" scripts/live.py --show-config --highest-only --max-exposure 8000 --size 5 2>&1 || true)"
+  echo "$prof" | tail -3
+  if echo "$prof" | grep -q "highest_only=True" && echo "$prof" | grep -q "off_grid_or_undersized=0"; then
+    ok "winning profile generates valid intents (highest-only/$8k/5sh)"
+  else
+    bad "live quote profile check failed: expected highest_only=True and off_grid_or_undersized=0"
+  fi
+fi
+
 echo "== live guard =="
 if [ -e /etc/poly-weather/ALLOW_LIVE ]; then
   warn "ALLOW_LIVE is present; real orders are enabled"

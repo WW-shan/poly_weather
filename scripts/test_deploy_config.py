@@ -29,6 +29,7 @@ def main():
     preflight = read('deploy/preflight.sh')
     assert 'live.py --check' in preflight
     assert 'live.py --preflight' in preflight
+    assert '--show-config' in preflight and 'off_grid_or_undersized=0' in preflight
     assert 'ALLOW_LIVE' in preflight
     assert 'sudo -u polyweather bash deploy/preflight.sh' in readme
     assert 'PM_PROXY=' in readme
