@@ -20,7 +20,7 @@
 > **上线硬门(全部满足才通知用户上 VPS)**:①`final_audit --symmetric-only` →
 > **ALL CHECKS PASSED**;②`CONCLUSION.md` 改为 **FINAL**;③`verdict_preflight.py` →
 > **READY**(现已 READY);④`forward_gate.py --min-age 120` 有候选 **PASS**
-> (h8s5 需跑到 ~10-26);⑤h8s5 **首次真实 settle**(10-22 12Z cohort)净为正。
+> (h8s5 需跑到 ~10-26);⑤h8s5 **首次真实 settle**(10-21 cohort 先结,约 10-22~23)净为正。
 > **预计时间线**:10-20 到 100% 约 **10-25~29**(157 个未结里有 **16 个真正未定**的
 > 最低温市场:Seoul/London/Istanbul/Tel Aviv,若进 UMA 争议最长可拖 7 天),
 > 10-21 随后再延 1–2 天;forward gate ~10-26。**不会早于 10-26,更可能 10-28 之后。**

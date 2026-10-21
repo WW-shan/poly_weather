@@ -82,7 +82,8 @@ def gate5():
     n = len(settles)
     pnl = sum(float(e.get('pnl') or 0) for e in settles)
     if n == 0:
-        return False, '0 settled conditions yet (first real settle after 2026-10-22 12Z)'
+        return False, ('0 settled conditions yet (first real settle when the '
+                             '2026-10-21 cohort resolves; h8s5 also holds 10-22/10-23)')
     return pnl > 0, f'{n} settled conditions, net ${pnl:+.2f}'
 
 
