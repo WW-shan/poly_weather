@@ -1070,6 +1070,7 @@ def apply_config(a):
              ('fav_improve_frac', getattr(a, 'fav_improve_frac', None)),
              ('fav_size', getattr(a, 'fav_size', None)),
              ('fav_size_min', getattr(a, 'fav_size_min', None)),
+             ('improve', getattr(a, 'improve', None)),
              ('min_p_side', getattr(a, 'min_p_side', None)),
              ('max_mid', getattr(a, 'max_yes_mid', None)),
              ('min_yes_mid', getattr(a, 'min_yes_mid', None))]
@@ -1092,7 +1093,7 @@ def show_config():
     quotes, _ = target_quotes({}, ctx)
     keys = ('size', 'min_size', 'min_edge', 'max_spread', 'mid_tol',
             'min_p_side', 'min_yes_mid', 'max_mid', 'fav_size', 'fav_size_min',
-            'max_quotes', 'max_exposure', 'fav_improve_frac')
+            'max_quotes', 'max_exposure', 'fav_improve_frac', 'improve')
     print("effective shadow.CFG:", {k: shadow.CFG.get(k) for k in keys})
     intents = intents_from(quotes, tick)
     bad = [i for i in intents
@@ -1142,6 +1143,8 @@ def main():
     ap.add_argument('--fav-size-min', type=float, default=None,
                     help='C16: price floor for fav-size (default 0.90; 0.70 also '
                          'sizes up the profitable 0.7-0.9 NO insurance leg)')
+    ap.add_argument('--improve', type=int, default=None,
+                    help='C17: ticks to improve the touch (default 1); 0=join')
     ap.add_argument('--max-yes-mid', type=float, default=None,
                     help='C12: never quote buckets with YES mid above this (e.g. 0.7)')
     ap.add_argument('--min-yes-mid', type=float, default=None,

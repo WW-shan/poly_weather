@@ -590,6 +590,9 @@ def main():
     ap.add_argument('--fav-size', type=float, default=None,
                     help='C10: quote size for the leg priced >= fav-size-min '
                          '(default 0.90; target desk uses median 8 there vs 5)')
+    ap.add_argument('--improve', type=int, default=None,
+                    help='C17: ticks to improve the touch (default 1). 0=join the '
+                         'best bid; target entry edge suggests it may be joining.')
     ap.add_argument('--fav-size-min', type=float, default=None,
                     help='C16: price floor for fav-size (default 0.90; use 0.70 '
                          'to also size up the profitable 0.7-0.9 NO insurance leg)')
@@ -631,6 +634,9 @@ def main():
     if a.fav_size_min is not None:
         CFG['fav_size_min'] = a.fav_size_min
         print(f"fav_size_min = {a.fav_size_min}", flush=True)
+    if a.improve is not None:
+        CFG['improve'] = a.improve
+        print(f"improve = {a.improve}", flush=True)
     if a.min_p_side is not None:
         CFG['min_p_side'] = a.min_p_side
         print(f"min_p_side = {a.min_p_side}", flush=True)
