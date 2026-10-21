@@ -240,3 +240,39 @@ python3 scripts/test_cohort_mark.py
 与 `... data/shadow_vg` —— FIFO 队列模型下的 realized 才是可以拿去和成本比对的数
 (§62 的「只算队首」偏乐观;§63 把队首/join 的量直接做进成交计算)。
 `status.py` / `adjudicate.py` 已有常驻行,滚动证据写在 `data/queue_replay.jsonl`。
+
+---
+
+## 6. 向前门槛(2026-10-21 新增):什么叫"全部测试通过"
+
+机器门禁(`final_audit.py --symmetric-only` ALL PASS + `CONCLUSION.md` FINAL +
+`verdict_preflight.py` READY)只证明**历史判定链**完整。上真钱前还必须过
+**向前实盘配置门槛**,因为影子盘 realized 才是策略能不能赚钱的直接证据。
+
+### 6.1 候选配置(全部在跑)
+
+| arm | 配置 | 作用 |
+|---|---|---|
+| `shadow_h8s5` | 仅最高温 / $8k / 5 股 | 目标画像 |
+| `shadow_h8f50` | 上者 + 贵腿报价向 mid 0.5 | C7 增量 |
+| `shadow_tight` | 全温度 / 仅 spread≤5¢ | 判定"紧价差"是否可替代"最高温" |
+| `shadow_c5k` | 全温度 / $5k | 全温度对照 |
+| `shadow_c8k` | 全温度 / $8k | 资金对照 |
+
+### 6.2 选择标准(同一 ≥5 天窗口,全部满足才算赢家)
+
+1. `realized > 0`(verdict 口径,merge+settle)
+2. 最大回撤 `< 25%` 资金
+3. 配对率 `r ≥ 40%`
+4. `+10min pickoff ≤ 35%`
+5. 成交密度 `≥ 3 笔/分钟`
+
+达到后,赢家成为实盘配置;否则继续迭代,**不上真钱**。
+
+### 6.3 上真钱的顺序(不可跳步)
+
+1. 机器门禁全绿 + 向前门槛达标
+2. VPS `deploy/preflight.sh` READY(账户/授权/余额/CLOB 连通)
+3. `--probe-order` 一笔极小远价 post-only,确认 `/order` 接受并撤单
+4. **4 小时小资金演练**($500–1000,只跑赢家配置),核对真实成交率/滑点/奖励
+5. 演练无异常后才把资金升到 $8k;`ALLOW_LIVE` 只在这一步创建
