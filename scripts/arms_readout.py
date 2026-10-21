@@ -154,7 +154,7 @@ def main():
     meta = {c: m for c, m in load_reward_meta().items()
             if m.get('active') and m.get('daily', 0) > 0 and 5 <= m['rew_min'] <= 200}
     out = {}
-    print(f"{'arm':<16}{'policy':<20}{'realized':>9}{'c18+$':>9}{'fills':>7}{'paired':>7}{'inv$':>8}{'open':>6}  integrity")
+    print(f"{'arm':<16}{'policy':<20}{'realized':>9}{'c18+$':>9}{'fills':>7}{'f/min':>7}{'paired':>7}{'inv$':>8}{'open':>6}  integrity")
     for arm, note, pol in ARMS:
         d = os.path.join(arm, 'state.json')
         if not os.path.exists(d):
@@ -197,6 +197,7 @@ def main():
         merge_real = None
         fills, events = 0, []
         pair_conv = None
+        fill_rate = None
         try:
             import queue_check as qc
             fl, events = qc.load_fills(arm)
@@ -211,18 +212,23 @@ def main():
             merge_sets = sum(float(e.get('size') or 0) for e in events if e.get('ev') == 'merge')
             if fill_size > 0:
                 pair_conv = min(1.0, 2 * merge_sets / fill_size)
+            ts = [float(e.get('ts') or 0) for e in fl if e.get('ts')]
+            if len(ts) >= 2 and max(ts) > min(ts):
+                fill_rate = fills / ((max(ts) - min(ts)) / 60.0)
         except Exception as e:
             pass
         tag = 'OK' if not issues else '; '.join(issues)
         pc = '' if pair_conv is None else f"{pair_conv:>6.0%}"
-        print(f"{arm:<16}{note:<20}{real:>+9.2f}{c18:>+9.2f}{fills:>7}{pc:>7}{inv:>8.0f}{len(open_iv):>6}  {tag}")
+        fr = '' if fill_rate is None else f"{fill_rate:>7.2f}"
+        print(f"{arm:<16}{note:<20}{real:>+9.2f}{c18:>+9.2f}{fills:>7}{fr}{pc:>7}{inv:>8.0f}{len(open_iv):>6}  {tag}")
         out[arm] = dict(note=note, realized=round(real, 2),
                         cohort_from=a.cohort_from, cohort_pnl=c18,
                         merge_realized=(None if merge_real is None else round(merge_real, 2)),
                         metric='state.realized (merges+settled)', fills=fills,
+                        fill_rate=(None if fill_rate is None else round(fill_rate, 2)),
                         pair_conv=(None if pair_conv is None else round(pair_conv, 3)),
                         inv=round(inv, 2), open=len(open_iv), issues=issues)
-    print("\nrealized = state.realized (merges + settled; verdict口径); "
+    print("\nrealized = state.realized (merges + settled; verdict口径); f/min = fills / observed span; "
           f"c18+$ = cohort end >= {a.cohort_from} (common window for C6); "
           "merge-only replay is in --json as merge_realized")
     print("c18+$ is weather-only; shadow_nw uses its own non-weather universe.")
