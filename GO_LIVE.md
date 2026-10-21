@@ -15,6 +15,8 @@
 > 为研究对照,不上真机。对称-only 上线门禁用
 > `python3 scripts/final_audit.py --symmetric-only`;它仍要求 8 批 100%、每批 6/6、
 > ledger/fills/arms/preflight 全绿,只跳过 A/B 分支选择。
+> **一键判定**:`python3 scripts/readiness.py` 把下面五道硬门聚合成一个 GO/NO-GO
+> (并打印 10-20/10-21 的外部 UMA 结算进度),退出码 0 = 可上小资金实盘。
 > **上线硬门(全部满足才通知用户上 VPS)**:①`final_audit --symmetric-only` →
 > **ALL CHECKS PASSED**;②`CONCLUSION.md` 改为 **FINAL**;③`verdict_preflight.py` →
 > **READY**(现已 READY);④`forward_gate.py --min-age 120` 有候选 **PASS**

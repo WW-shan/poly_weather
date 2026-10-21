@@ -5389,3 +5389,17 @@ fills/condition 的主因。watchdog 已接管(18 arms)。
 - `shadow_h8dg`(新):highest+$8k+5股+**min_p_side 0.08** —— 窄口径"死腿过滤",
   只跳过模型判定近乎必死的腿(不是价值门控)。首 cycle 报价 349(对照 h8s5 约 385),
   说明确实滤掉了约 9% 的腿。第一次真实 settle 同样在 10-22 12Z 后。
+
+## 169. 一键上线判定 + 重挂深度实验的早期读数(2026-10-21 22:5x)
+
+**新增 `scripts/readiness.py`**:把 GO_LIVE 的五道硬门聚合成一个 GO/NO-GO:
+G1 `final_audit --symmetric-only`、G2 `CONCLUSION=FINAL`、G3 `verdict_preflight`、
+G4 `forward_gate --min-age 120`、G5 h8s5 真实 settle 净正;并打印外部 UMA 结算进度。
+当前 = **NO-GO**(G1 batches 6/8、G2 工作稿、G4 未到 120h、G5 0 settle;G3 READY)。
+
+**C9(cycle 30s)早期读数**(1.0h,剔除启动后 0.45h,样本少,仅方向性):
+- h8c30 同 condition 间隔 **p25 ≈ 22s**,已接近目标的 19s;h8s5 是 124s。
+- 说明"缩短 cycle → 成交后更快重挂"这条机制**确实生效**;是否能转成更高 fills/$
+  还要等 2–3h 稳态(现在 f/cond 仍只有 1,窗口太短)。
+
+**C10/C11**:h8fs(贵腿 10)、h8dg(死腿过滤)均 <1h,暂不下结论。
