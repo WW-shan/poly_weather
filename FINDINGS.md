@@ -4583,3 +4583,44 @@ watchers(`post_settle`/`finalize_watch`/`prereg`/watchdog)继续运行,
 **要点**:Warsaw 是绝对 P&L 的最大摆幅(正确 9°C 时两臂各 +$93/+$96;错误
 10°C 时各 −$25/−$41);Paris 是**方向差**的最大摆幅(Δ −$17.55)。这些只是
 ASOS 情景,不是结算结果,继续等 `.done`。
+
+## 144. 10-19 剩余 7 档的实时诊断 + 两个"纯等"缺陷修复(2026-10-21 14:2x)
+
+### 剩余档位与真实摆幅(14:19 CST)
+
+- 覆盖 **171/178 (96%)**;corrected Δbatch **+15.83**。
+- 未结算 7 档贡献 **[−20.49, +8.25]**,总区间 **[−4.66, +24.08]** →
+  **方向仍可翻**,不能提前写 §A2 分支。
+- 按最后成交价隐含概率加权,期望终值 **+21.25**(情景估计,非判定)。
+- 7 档中:**3 档已 dispute 后重新 proposed**(Paris low 2/3、Sao Paulo 22),
+  **4 档 Gamma 尚未索引到 UMA 提案**(Toronto 18/20/21、Mexico City 24)。
+- 尾部风险:Mexico City 24°C YES(p=0.003)单独 **−$9.02**;
+  Paris low 2°C YES(p=0.244)**−$4.89**。这就是还要等最后 7 档的量化理由。
+
+诊断工具:
+
+```
+python3 scripts/dispute_watch.py --cohort 2026-10-19T12:00:00Z
+```
+
+### 缺陷 1:并发写同一 .tmp
+
+手动 `--force` 与常驻 watcher 同时跑同一 cohort:两者共用
+`data/post_settle_<tag>.txt.tmp`,一个 `os.replace()` 消费另一个的文件后,
+另一个 fd 继续写已发布的 inode,报告尾部出现重复 equity 段。
+修复:`fcntl.flock(out_path + '.lock')`,第二个 writer 立即返回 `['busy']`,
+不执行任何 pipeline 步骤;锁保持到 `os.replace()` 完成。
+
+### 缺陷 2:100% 永不自动冻结
+
+`.done` 在 80% 触发时就写;watcher 见到 `.done` 直接 `continue`,所以即使
+之后到 100% 也不会重跑,终值冻结只能靠人半夜手动 `--force`。
+修复:`.done.json` 增 `final` 标志;`final=false` 且覆盖 100% 时自动重跑一次
+并冻结;legacy marker(无 `final`)不重跑历史批次,避免 restart 后逐个重放
+10-14..10-18。
+
+### 验证
+
+- 10-19 报告重跑:1 个 header / 1 个 `end of report` / 1 个 equity verdict;
+  `verdict_check` **ACCEPTED 6/6**。
+- 全量 `scripts/test_*.py`(49 个测试脚本)通过,含并发锁与 100% 自动冻结用例。

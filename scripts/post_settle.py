@@ -227,6 +227,31 @@ def _run_pipeline_body(cohort, arm_dirs, out_path, prereg=None, python='python3'
     return out_path, fails
 
 
+def needs_run(n_open, n_res, threshold, force=False, done=None):
+    """Whether one watch tick should run the pipeline for this cohort.
+
+    A .done written at the 80% trigger is NOT final: once every condition has
+    settled, rerun exactly once to freeze the terminal numbers, then stop.
+    `done` is the parsed .done.json (None when the marker is absent).
+    """
+    if force:
+        return True, 'force'
+    if n_open <= 0:
+        return False, 'no positions'
+    if done is not None:
+        # Only markers written by the new code carry an explicit `final` flag.
+        # Legacy markers (no key) belong to historical batches that were
+        # already finalized; never re-run them just because the book is at
+        # 100% today.  A marker written at the 80% trigger has final=false,
+        # and that is the only case that promotes itself at 100% coverage.
+        if n_res >= n_open and done.get('final') is False:
+            return True, '100% final freeze'
+        return False, 'done'
+    if n_res / n_open >= threshold:
+        return True, f'{threshold:.0%} trigger'
+    return False, 'waiting'
+
+
 def acceptance_check(cohort, python='python3'):
     """Post-marker acceptance: the BLOCKING six-node check, run as soon as the
     .done lands so this daemon's log alone records whether the verdict passed.
@@ -272,16 +297,27 @@ def main():
             tag = cohort[:10]
             out_path = f'data/post_settle_{tag}.txt'
             done_path = f'data/post_settle_{tag}.done'
-            if os.path.exists(done_path) and not a.force:
-                continue
+            done = None
+            if os.path.exists(done_path):
+                try:
+                    done = json.load(open(done_path + '.json'))
+                except Exception:
+                    done = {}          # unreadable marker: never assume final
             mem = {}
             n_open, n_res, _ = cohort_status(a.dirs, cohort, mem)
             frac = (n_res / n_open) if n_open else 0.0
+            run, why = needs_run(n_open, n_res, a.threshold, a.force, done)
+            if why == 'done':
+                continue
             print(f"[{time.strftime('%m-%d %H:%M:%S')}] cohort {cohort}: "
                   f"{n_res}/{n_open} resolved ({100*frac:.0f}%)", flush=True)
-            if (n_open and frac >= a.threshold) or a.force:
-                print(f"  -> decided; running the verdict pipeline into {out_path}",
-                      flush=True)
+            if run:
+                if why == '100% final freeze':
+                    print("  -> 100% coverage; freezing the terminal verdict",
+                          flush=True)
+                else:
+                    print(f"  -> decided ({why}); running the verdict pipeline "
+                          f"into {out_path}", flush=True)
                 path, fails = run_pipeline(cohort, a.dirs, out_path, prereg=a.prereg)
                 if fails:
                     print(f"  -> INCOMPLETE ({len(fails)} failed step(s): "
@@ -289,7 +325,8 @@ def main():
                           f"{a.interval}s", flush=True)
                     continue
                 json.dump(dict(cohort=cohort, time=int(time.time()),
-                               n_open=n_open, n_resolved=n_res, report=out_path),
+                               n_open=n_open, n_resolved=n_res,
+                               final=(n_res >= n_open), report=out_path),
                           open(done_path + '.json', 'w'), indent=1)
                 open(done_path, 'w').write(time.strftime('%Y-%m-%d %H:%M:%S') + '\n')
                 print(f"  -> verdict written: {out_path}", flush=True)

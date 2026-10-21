@@ -1,12 +1,12 @@
 # PROJECT STATUS — 自动聚合(报告 -> 结论草稿的机器状态)
 
-- generated: 10-20 23:19:38
-- CONCLUSION-READY: no — criterion 1 direction not consistent (['2026-10-17T12:00:00Z', '2026-10-18T12:00:00Z'])
-- 已有 fold-in 草稿: finalize_2026-10-16.folded, finalize_2026-10-16.md, finalize_2026-10-17.folded, finalize_2026-10-17.md, finalize_2026-10-18.folded, finalize_2026-10-18.md
+- generated: 10-21 14:21:33
+- CONCLUSION-READY: no — settlement coverage <100% (['2026-10-19T12:00:00Z'])
+- 已有 fold-in 草稿: finalize_2026-10-16.folded, finalize_2026-10-16.md, finalize_2026-10-17.folded, finalize_2026-10-17.md, finalize_2026-10-18.folded, finalize_2026-10-18.md, finalize_2026-10-19.md
 
 ## 批次表(batch_summary 原始输出)
 ```
-completed batches: 5
+completed batches: 6
 
 cohort                    symL$     vgL$       ΔL   Δbatch     cov         cap%      crit1 pooled (n, model, market, t)   acc
 (symL$/vgL$/ΔL/Δbatch = live at one read, state-anchored, cohorts <= row; cov = settled/total.  Report-time realized is kept in --json only.)
@@ -15,14 +15,16 @@ cohort                    symL$     vgL$       ΔL   Δbatch     cov         cap
 2026-10-16T12:00:00Z     -19.73   -320.08   +300.35  +119.02  203/203 -15.58v-18.65               n=60 0.2156v0.1283 t=3.25   6/6
 2026-10-17T12:00:00Z    +165.26    +37.79   +127.47  -181.89  191/191  -15.5v-18.48               n=43 0.2126v0.1644 t=1.42   6/6
 2026-10-18T12:00:00Z    -472.16   -405.82    -66.34  -183.89  186/186  -15.5v-18.48               n=59 0.1688v0.1461 t=0.98   6/6
+2026-10-19T12:00:00Z    -930.80   -879.71    -51.09   +15.83  171/178 -16.63v-15.01              n=31 0.1361v0.1378 t=-0.05   6/6
   2026-10-14T12:00:00Z: VALUE GATE WINS ON CAPITAL
   2026-10-15T12:00:00Z: Brier 0.0623; dead-won@0.02 4/2509 locked-lost 0; SYMMETRIC WINS ON CAPITAL
   2026-10-16T12:00:00Z: Brier 0.0665; dead-won@0.02 2/609 locked-lost 0; SYMMETRIC WINS ON CAPITAL
   2026-10-17T12:00:00Z: Brier 0.0665; dead-won@0.02 2/609 locked-lost 0; SYMMETRIC WINS ON CAPITAL
   2026-10-18T12:00:00Z: Brier 0.0665; dead-won@0.02 2/609 locked-lost 0; SYMMETRIC WINS ON CAPITAL
+  2026-10-19T12:00:00Z: Brier 0.0686; dead-won@0.02 2/402 locked-lost 0; VALUE GATE WINS ON CAPITAL
 
-CONCLUSION-READY: no -- criterion 1 direction not consistent (['2026-10-17T12:00:00Z', '2026-10-18T12:00:00Z'])
-FINAL-GATE: no -- batches 5/8 (missing ['2026-10-19', '2026-10-20', '2026-10-21'])
+CONCLUSION-READY: no -- settlement coverage <100% (['2026-10-19T12:00:00Z'])
+FINAL-GATE: no -- batches 6/8 (missing ['2026-10-20', '2026-10-21'])
 ```
 
 ## 当前本地结算覆盖(state settled;post_settle 触发线见日志)
@@ -31,10 +33,10 @@ FINAL-GATE: no -- batches 5/8 (missing ['2026-10-19', '2026-10-20', '2026-10-21'
 - 2026-10-16T12:00:00Z: 203/203 (100%)  [.done ✓;已折叠进结论]
 - 2026-10-17T12:00:00Z: 191/191 (100%)  [.done ✓;已折叠进结论]
 - 2026-10-18T12:00:00Z: 186/186 (100%)  [.done ✓;已折叠进结论]
-- 2026-10-19T12:00:00Z: 136/178 (76%)
-- 2026-10-20T12:00:00Z: 0/195 (0%)
-- 2026-10-21T12:00:00Z: 0/47 (0%)
-- 2026-10-22T12:00:00Z: 0/3 (0%)
+- 2026-10-19T12:00:00Z: 171/178 (96%)  [.done ✓;草稿待人工折叠]
+- 2026-10-20T12:00:00Z: 16/195 (8%)
+- 2026-10-21T12:00:00Z: 0/95 (0%)
+- 2026-10-22T12:00:00Z: 0/7 (0%)
 
 ## 待办读数日程
 - 10-16 报告(自动,80% 结算触发)→ finalize 草稿 → 人工折叠 CONCLUSION §1/§2 + FINDINGS

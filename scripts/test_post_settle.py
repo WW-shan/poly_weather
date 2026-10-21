@@ -188,6 +188,27 @@ def main():
         assert open(out).read() == 'OLD REPORT\n'
         print("concurrent pipeline is locked out        : OK")
 
+        # 80% report is not final: at 100% coverage the watcher must rerun
+        # once to freeze terminal values -- and then stop.  Before this, a
+        # .done written at the trigger made the daemon skip the cohort forever,
+        # so the FINAL freeze depended on someone remembering a manual --force.
+        assert ps.needs_run(100, 79, 0.8) == (False, 'waiting')
+        run, why = ps.needs_run(178, 143, 0.8)
+        assert run and why == '80% trigger', (run, why)
+        early = {'n_open': 178, 'n_resolved': 151, 'final': False}
+        assert ps.needs_run(178, 165, 0.8, done=early) == (False, 'done')
+        run, why = ps.needs_run(178, 178, 0.8, done=early)
+        assert run and why == '100% final freeze', (run, why)
+        assert ps.needs_run(178, 178, 0.8,
+                            done={'n_open': 178, 'n_resolved': 178, 'final': True}) == \
+            (False, 'done')
+        # legacy markers have no `final` key: never re-run a historical batch
+        assert ps.needs_run(178, 178, 0.8,
+                            done={'n_open': 178, 'n_resolved': 151}) == (False, 'done')
+        assert ps.needs_run(0, 0, 0.8) == (False, 'no positions')
+        assert ps.needs_run(178, 10, 0.8, force=True) == (True, 'force')
+        print("100% final freeze is automatic       : OK")
+
         # post-marker acceptance line: the daemon log must carry the six-node
         # result, and a failing check must print loudly (not just a bare rc)
         class RA:
