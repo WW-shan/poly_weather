@@ -39,6 +39,14 @@ def main():
         fh.write(json.dumps(dict(ev='merge', ts=1000, print_ts=950)) + '\n')
     assert fa.booked_fills(d, 900) == 1, fa.booked_fills(d, 900)
     print("booked_fills: print_ts clock                : OK")
+
+    # an arm pinned at its cap rests no quotes: closed intervals must not be
+    # reported as a fill bug.  A genuinely resting arm with zero fills still is.
+    assert fa.classify(5, 0, 0.05, True) == 'FLAG: zero fills despite qualifying prints'
+    assert fa.classify(5, 0, 0.05, False) == ''
+    assert fa.classify(100, 1, 0.05, True).startswith('low ratio')
+    assert fa.classify(0, 0, 0.05, False) == ''
+    print("classify: idle arm (no live quotes) skipped  : OK")
     print("ALL FILL_AUDIT TESTS PASSED")
 
 

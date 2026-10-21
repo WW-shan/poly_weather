@@ -90,6 +90,20 @@ def count_expected(intervals, prints, amap):
     return n
 
 
+def classify(exp, got, min_ratio, has_open):
+    """Flag string for one arm.  An arm that is not currently resting any
+    quotes (e.g. pinned at its exposure cap) cannot fill by design: its old,
+    closed intervals must not be reported as a fill bug.  Real crashes are
+    caught by the supervision check, not here."""
+    if exp > 0 and got == 0:
+        if not has_open:
+            return ''
+        return 'FLAG: zero fills despite qualifying prints'
+    if exp and (got / exp) < min_ratio:
+        return f'low ratio (<{min_ratio:.0%})'
+    return ''
+
+
 def booked_fills(arm, since):
     n = 0
     p = os.path.join(arm, 'events.jsonl')
@@ -138,14 +152,12 @@ def main():
         exp = count_expected(intervals, prints, build_amap(arm))
         got = booked_fills(arm, since)
         ratio = (got / exp) if exp else float('nan')
-        flag = ''
-        if exp > 0 and got == 0:
-            flag = 'FLAG: zero fills despite qualifying prints'
-        elif exp and ratio < a.min_ratio:
-            flag = f'low ratio (<{a.min_ratio:.0%})'
+        has_open = any(iv.get('t1') is None for iv in st.get('intervals', []))
+        flag = classify(exp, got, a.min_ratio, has_open)
         if flag:
             bad.append(arm)
-        print(f"{arm:<16}{exp:>9}{got:>8}{(f'{ratio:.2f}' if exp else '-'):>12}  {flag or 'ok'}")
+        note = flag or ('ok' if has_open or got else 'idle')
+        print(f"{arm:<16}{exp:>9}{got:>8}{(f'{ratio:.2f}' if exp else '-'):>12}  {note}")
         out[arm] = dict(expected=exp, booked=got,
                         ratio=(None if not exp else round(ratio, 3)), flag=flag or None)
     print(f"\nwindow {a.window/3600:.1f}h; flagged: {bad if bad else 'none'}")

@@ -249,8 +249,13 @@ def conclusion_ready(rows):
     with_c1 = [r for r in rows if 'c1_verdict' in r]
     if len(with_c1) < 3:
         return False, f"criterion1 evidence only in {len(with_c1)}/4 batches"
-    if not all('MARKET BETTER' in r['c1_verdict'] for r in with_c1):
-        bad = [r['cohort'] for r in with_c1 if 'MARKET BETTER' not in r['c1_verdict']]
+    # The post_settle report writes "MARKET BETTER" when |t|>=2 but
+    # "MARKET better but insignificant (|t|<2)" otherwise.  Direction is the
+    # same; compare case-insensitively so an insignificant-but-consistent
+    # batch is not misread as a contradiction.
+    if not all('MARKET BETTER' in (r['c1_verdict'] or '').upper() for r in with_c1):
+        bad = [r['cohort'] for r in with_c1
+               if 'MARKET BETTER' not in (r['c1_verdict'] or '').upper()]
         return False, f"criterion 1 direction not consistent ({bad})"
     acc = [r for r in rows if r.get('accept') not in (None, 'no')]
     if acc and not all(r['accept'] == '6/6' for r in acc):

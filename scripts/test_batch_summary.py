@@ -65,6 +65,11 @@ def main():
     bad = row('e'); bad['c1_verdict'] = 'MODEL BETTER'
     ok, why = bs.conclusion_ready([legacy, row('b'), row('c'), bad])
     assert not ok and 'direction' in why, why
+    # report writes lowercase "MARKET better but insignificant" when |t|<2;
+    # same direction, must not be read as a contradiction (10-17/18/19).
+    lower = row('l'); lower['c1_verdict'] = 'MARKET better but insignificant (|t|<2)'
+    ok, why = bs.conclusion_ready([row('a'), row('b'), row('c'), lower])
+    assert ok, why
     bad2 = row('f'); bad2['accept'] = '5/6'
     ok, why = bs.conclusion_ready([legacy, row('b'), row('c'), bad2])
     assert not ok and 'acceptance' in why, why

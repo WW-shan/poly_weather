@@ -72,7 +72,7 @@ def quotable(yb, ya, nb, na, cfg):
 
 CFG = dict(mid_tol=0.02, min_mid=0.03, max_mid=0.97, max_spread=0.15)
 
-def run(ticks=0, pair_window=3600, max_book_age=600, cfg=CFG, prints=None, books=None, amap=None, since=None):
+def run(ticks=0, pair_window=3600, max_book_age=600, cfg=CFG, prints=None, books=None, amap=None, since=None, fav_frac=0.0):
     ticks_ = ticks
     prints = prints if prints is not None else load_prints('data/tape/gt.jsonl','data/tape/trades.jsonl')
     books  = books  if books  is not None else load_books()
@@ -97,6 +97,19 @@ def run(ticks=0, pair_window=3600, max_book_age=600, cfg=CFG, prints=None, books
     ticks = {c: (v[0].get('tick') or uni_tick.get(c) or TICK) for c, v in rows_by_cond.items()}
     cts = {c: [r['ts'] for r in v] for c, v in rows_by_cond.items()}
 
+    def quote_price(b, which, tick):
+        """Our resting bid on leg `which` (yes/no).  fav_frac>0 bids the
+        favourite (bid>=0.5) leg a fraction of the way to its mid, matching
+        shadow's --fav-improve-frac; the other leg stays at touch+ticks."""
+        bid, ask = b[f'{which}_bid'], b[f'{which}_ask']
+        if fav_frac > 0 and bid >= 0.5:
+            mid = (bid + ask) / 2.0
+            y = bid + fav_frac * max(0.0, mid - bid)
+            y = min(y, ask - tick)
+        else:
+            y = bid + ticks_ * tick
+        return round(max(bid, y), 4)
+
     def last_row(cond, t):
         v = rows_by_cond.get(cond); ts = cts.get(cond)
         if not v: return None
@@ -115,16 +128,15 @@ def run(ticks=0, pair_window=3600, max_book_age=600, cfg=CFG, prints=None, books
         if not b: continue
         if not quotable(b['yes_bid'], b['yes_ask'], b['no_bid'], b['no_ask'], cfg): continue
         valid_ts.append(t['ts'])
+        tk = ticks.get(cond) or TICK
         if t['side'] == 'SELL':
             # direct: our bid on the print's own token
-            bid = b['yes_bid'] if leg == 'yes' else b['no_bid']
-            y = round(bid + ticks_ * (ticks.get(cond) or TICK), 4)
+            y = quote_price(b, leg, tk)
             if t['price'] <= y + 1e-9:
                 fills[key].append((t['ts'], y, t['size']))
         else:
             # complement: our bid on the OTHER token, effective ask 1-y
-            bid = b['no_bid'] if leg == 'yes' else b['yes_bid']   # bid on `other`
-            y = round(bid + ticks_ * (ticks.get(cond) or TICK), 4)
+            y = quote_price(b, other, tk)
             if t['price'] >= (1 - y) - 1e-9:
                 fills[(cond, other)].append((t['ts'], y, t['size']))
 
