@@ -434,6 +434,19 @@ def test_fill_cursor_protection():
         live.load_ctx, shadow.load_state = orig_ctx, orig_state
 
 
+def test_price_snapping():
+    """Off-grid book prices must be floored onto the market tick before an
+    order is sent; otherwise the exchange rejects the post-only order."""
+    assert live.snap_price(0.037, 0.01) == 0.03
+    assert live.snap_price(0.952, 0.01) == 0.95
+    assert abs(live.snap_price(0.28, 0.001) - 0.28) < 1e-9
+    quotes = [(0, 'c', dict(token='y', price=0.037, size=5),
+               dict(token='n', price=0.952, size=5))]
+    ints = live.intents_from(quotes, {'c': 0.01})
+    assert [i['price'] for i in ints] == [0.03, 0.95], ints
+    print("price snapping: off-grid BUY floored   : OK")
+
+
 def test_config_plumbing():
     """The live desk must be able to run the paper-proven profile.  Quote
     generation lives in shadow.make_quotes (which reads shadow.CFG), so an
@@ -493,6 +506,7 @@ def main():
     test_reconcile_rejects()
     test_fill_cursor_protection()
     test_run_cycle()
+    test_price_snapping()
     test_config_plumbing()
     test_live_guard()
     print("\nALL LIVE-LOGIC TESTS PASSED")

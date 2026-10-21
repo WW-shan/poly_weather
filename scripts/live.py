@@ -213,15 +213,34 @@ def target_quotes(inv_positions, ctx=None):
     return shadow.make_quotes(books, tok, vol, pys, st, tick), tok
 
 
+def snap_price(px, tick):
+    """Floor a BUY price onto the market's tick grid (never overpay).
+
+    Book snapshots occasionally carry a bid that is off the market tick (e.g.
+    yes_bid=0.016 on a 0.01-tick market); the quote engine then emits an
+    off-grid price the exchange rejects.  Flooring keeps the order valid and
+    can only lower what we pay.
+    """
+    t = float(tick or 0)
+    if t <= 0:
+        return round(float(px), 6)
+    n = int(float(px) / t + 1e-9)
+    return round(n * t, 6)
+
+
 def intents_from(quotes, tick=None):
     tick = tick or {}
     out = []
     for score, cond, yo, no in quotes:
+        t = tick.get(cond) or CFG['tick']
         for leg, o in (('yes', yo), ('no', no)):
-            if o:
-                out.append(dict(cond=cond, leg=leg, token=o['token'],
-                                price=o['price'], size=o['size'],
-                                tick=tick.get(cond) or CFG['tick']))
+            if not o:
+                continue
+            px = snap_price(o['price'], t)
+            if px <= 0 or px >= 1:
+                continue
+            out.append(dict(cond=cond, leg=leg, token=o['token'],
+                            price=px, size=o['size'], tick=t))
     return out
 
 
@@ -989,8 +1008,16 @@ def show_config():
     keys = ('size', 'min_size', 'min_edge', 'max_spread', 'mid_tol',
             'min_p_side', 'max_quotes', 'max_exposure', 'fav_improve_frac')
     print("effective shadow.CFG:", {k: shadow.CFG.get(k) for k in keys})
+    intents = intents_from(quotes, tick)
+    bad = [i for i in intents
+           if i['price'] <= 0 or i['price'] >= 1
+           or i['size'] < CFG.get('min_size', 5)
+           or abs(round(i['price'] / i['tick']) * i['tick'] - i['price']) > 1e-6]
     print(f"highest_only={HIGHEST_ONLY}  universe_conditions={len(tok)}  "
-          f"books={len(books)}  quotes={len(quotes)}")
+          f"books={len(books)}  quotes={len(quotes)}  intents={len(intents)}  "
+          f"off_grid_or_undersized={len(bad)}")
+    for i in intents[:5]:
+        print(f"  {i['leg']:<3} {i['price']:.3f} x {i['size']:g}  {i['cond'][:12]}")
 
 
 def main():
