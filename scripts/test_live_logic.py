@@ -185,20 +185,29 @@ def test_reconcile():
     print("reconcile managed guard: keep other-market orders  : OK")
 
 def test_reconcile_tops_up_partial_fill():
-    """A partially filled resting order must be topped back up to full size.
+    """A partially filled resting order must be restored to full size.
 
-    Regression: reconcile used to key only on (token, price), so a 5-share
-    order with 3 shares already matched was treated as "quote present" and left
-    at 2 shares.  Every fill would then shrink the live quote while the shadow
-    desk kept assuming full size -> live depth drifts below backtest.
+    Regression: reconcile keyed only on (token, price), so a 5-share order with
+    3 shares matched was treated as "quote present" and left at 2 shares.
     """
+    # 5-share quote, 3 matched -> 2 left.  Deficit 3 < min_size(5), so the
+    # remainder is cancelled and a fresh 5-share order is placed.
     intents = [dict(token='T1', price=0.05, size=5)]
     c = FakeClient(open_orders=[Order('T1', 0.05, id='part', size=5, matched=3)])
     n = live.reconcile(c, intents, live=True)
     assert n == 1, n
-    assert c.placed and abs(c.placed[0]['size'] - 3.0) < 1e-9, c.placed
-    assert c.calls == [], c.calls            # unchanged price -> no cancel
-    print("reconcile: top up partial fill to full size : OK")
+    assert c.placed and abs(c.placed[0]['size'] - 5.0) < 1e-9, c.placed
+    assert ('cancel_orders', ['part']) in c.calls, c.calls
+    print("reconcile: shrink<min -> cancel remainder, re-place full : OK")
+
+    # 10-share quote, 8 matched -> 2 left.  Deficit 8 >= min_size, so place an
+    # 8-share increment and keep the 2-share remainder's queue position.
+    intents10 = [dict(token='T2', price=0.05, size=10)]
+    c = FakeClient(open_orders=[Order('T2', 0.05, id='big', size=10, matched=8)])
+    n = live.reconcile(c, intents10, live=True)
+    assert n == 1 and abs(c.placed[0]['size'] - 8.0) < 1e-9, c.placed
+    assert c.calls == [], c.calls            # no cancel -> keeps queue
+    print("reconcile: deficit>=min -> incremental top-up, keep queue : OK")
 
     # Fully resting order -> nothing placed.
     c = FakeClient(open_orders=[Order('T1', 0.05, id='full', size=5, matched=0)])

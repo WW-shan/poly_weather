@@ -424,11 +424,18 @@ def reconcile(client, intents, live, managed=None):
     orders on managed tokens are cancelled -- orders the account holds in other
     markets (manual trades, other strategies) are left untouched.
 
-    Idempotent by (token, price): an unchanged quote is NOT cancelled/replaced
-    (that would forfeit queue priority every cycle).  But size IS enforced: if a
-    resting order has been partially filled, place an incremental order for the
-    deficit so the total resting size returns to the intended size.  Without
-    this the desk bleeds quote size after every fill.
+    Idempotent by (token, price): an unchanged full-size quote is NOT
+    cancelled/replaced (that would forfeit queue priority every cycle).  But size
+    IS enforced.  After a partial fill the resting remainder is smaller than the
+    intended size; we must restore it or the live desk quotes less and less while
+    the shadow desk (which re-creates full-size intervals each cycle) assumes
+    full size.
+
+    The exchange enforces a minimum order size (5 shares on these markets), so:
+      * deficit >= min_size  -> place an incremental order for the deficit;
+      * deficit <  min_size  -> cancel the small remainder and place a fresh
+                                full-size order (a <min_size top-up would be
+                                rejected outright).
     """
     if not live:
         return len(intents)
@@ -438,39 +445,62 @@ def reconcile(client, intents, live, managed=None):
         print("  list_open_orders error:", str(e)[:120])
         open_orders = []
     want = {_order_key(i): float(i['size']) for i in intents}
+    min_size = float(CFG.get('min_size', 5) or 5)
+
     stale = [o for o in open_orders
              if (managed is None or str(o.asset_id) in managed)
              and _order_key(o) not in want]
-    if stale:
-        try:
-            n, fails = cancel_result(client.cancel_orders(order_ids=[o.id for o in stale]))
-            note = f"; {len(fails)} REFUSED ({list(fails.values())[:2]})" if fails else ""
-            print(f"  cancelled {n}/{len(stale)} stale orders{note}")
-        except Exception as e:
-            print("  cancel error:", str(e)[:120])
-    # Remaining size per wanted quote (stale orders are excluded -- they are
-    # being cancelled, so they must not count toward the desired size).
-    have = {}
+    # Remaining size per wanted quote (stale orders are being cancelled, so they
+    # must not count toward the desired size).
+    have, by_key = {}, {}
     for o in open_orders:
         k = _order_key(o)
         if k in want:
             have[k] = have.get(k, 0.0) + _remaining(o)
-    placed = 0
+            by_key.setdefault(k, []).append(o)
+
+    to_cancel = list(stale)
+    to_place = []                      # (intent, size)
     for it in intents:
         k = _order_key(it)
-        need = float(it['size']) - have.get(k, 0.0)
-        if need <= 1e-9:
+        desired = float(it['size'])
+        rem = have.get(k, 0.0)
+        if rem >= desired - 1e-9:
             continue
+        deficit = desired - rem
+        if deficit >= min_size - 1e-9:
+            to_place.append((it, deficit))
+        else:
+            # Too small to top up; replace the shrunken remainder with a full
+            # size order.  (Rare: only after a partial fill.)
+            to_cancel.extend(by_key.get(k, []))
+            to_place.append((it, desired))
+
+    # De-duplicate cancellations by order id.
+    seen_ids, cancel_ids = set(), []
+    for o in to_cancel:
+        oid = getattr(o, 'id', None)
+        if oid is not None and oid not in seen_ids:
+            seen_ids.add(oid); cancel_ids.append(oid)
+    if cancel_ids:
+        try:
+            n, fails = cancel_result(client.cancel_orders(order_ids=cancel_ids))
+            note = f"; {len(fails)} REFUSED ({list(fails.values())[:2]})" if fails else ""
+            print(f"  cancelled {n}/{len(cancel_ids)} orders{note}")
+        except Exception as e:
+            print("  cancel error:", str(e)[:120])
+
+    placed = 0
+    for it, size in to_place:
         try:
             r = client.place_limit_order(asset_id=str(it['token']), price=it['price'],
-                                         size=need, side='BUY', post_only=True)
+                                         size=size, side='BUY', post_only=True)
             if not getattr(r, 'ok', False):
                 code = getattr(r, 'code', '?')
                 msg = str(getattr(r, 'message', '') or '')[:90]
                 print(f"  REJECTED {str(it['token'])[:12]} @{it['price']}: {code} {msg}")
                 continue
             placed += 1
-            have[k] = have.get(k, 0.0) + need
         except Exception as e:
             print("  order error:", type(e).__name__, str(e)[:140])
     return placed
