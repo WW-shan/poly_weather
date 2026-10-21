@@ -137,6 +137,14 @@ PROCS = {
                      '--highest-only', '--max-exposure', '8000', '--size', '5',
                      '--minutes', '1440', '--cycle', '90'],
                     'scripts/shadow.py --state-dir data/shadow_h8s5'),
+    # C7 applied to the best execution profile: highest-only + $8k + 5 shares
+    # + favourite-leg bid halfway to mid.  Isolates C7 against shadow_h8s5.
+    'shadow_h8f50': ('logs_shadow_h8f50.txt',
+                     ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h8f50',
+                      '--highest-only', '--max-exposure', '8000', '--size', '5',
+                      '--fav-improve-frac', '0.5',
+                      '--minutes', '1440', '--cycle', '90'],
+                     'scripts/shadow.py --state-dir data/shadow_h8f50'),
     # C7: favourite-leg aggressiveness.  Primary desk fills 25% of its orders
     # below 0.10 but only 2% above 0.90; the target desk is 11% / 14.7%.  Bid
     # the >0.5 leg halfway from touch to mid, everything else identical.
