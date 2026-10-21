@@ -277,6 +277,28 @@ PROCS = {
                        '--max-yes-mid', '0.7', '--min-leg-price', '0.70',
                        '--cycle', '30', '--minutes', '1440'],
                       'scripts/shadow.py --state-dir data/shadow_h8fav7'),
+    'shadow_h8fav6j': ('logs_shadow_h8fav6j.txt',
+                       ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h8fav6j',
+                        '--highest-only', '--max-exposure', '8000', '--size', '5',
+                        '--max-yes-mid', '0.7', '--min-leg-price', '0.60',
+                        '--improve', '0', '--cycle', '30', '--minutes', '1440'],
+                       'scripts/shadow.py --state-dir data/shadow_h8fav6j'),
+    # C19w: favourite-only with no high-YES cap.  At YES 0.7-1.0 the cheap NO
+    # leg is blocked, so the high-YES bucket is no longer toxic; test whether
+    # those favourite YES legs add positive carry.
+    'shadow_h8fav6w': ('logs_shadow_h8fav6w.txt',
+                       ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h8fav6w',
+                        '--highest-only', '--max-exposure', '8000', '--size', '5',
+                        '--min-leg-price', '0.60', '--cycle', '30', '--minutes', '1440'],
+                       'scripts/shadow.py --state-dir data/shadow_h8fav6w'),
+    # C19g: favourite-only, size up only the >=0.80 (lowest-variance) legs.
+    'shadow_h8fav6g': ('logs_shadow_h8fav6g.txt',
+                       ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h8fav6g',
+                        '--highest-only', '--max-exposure', '8000', '--size', '5',
+                        '--max-yes-mid', '0.7', '--min-leg-price', '0.60',
+                        '--fav-size', '10', '--fav-size-min', '0.80',
+                        '--cycle', '30', '--minutes', '1440'],
+                       'scripts/shadow.py --state-dir data/shadow_h8fav6g'),
     'shadow_h8y3': ('logs_shadow_h8y3.txt',
                     ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h8y3',
                      '--highest-only', '--max-exposure', '8000', '--size', '5',

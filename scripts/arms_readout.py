@@ -55,6 +55,9 @@ ARMS = [
     ('data/shadow_h8fav6', 'fav-only leg>=0.60', dict(cap=8000.0)),
     ('data/shadow_h8fav6f', 'fav-only leg>=0.60+fav10', dict(cap=8000.0)),
     ('data/shadow_h8fav7', 'fav-only leg>=0.70', dict(cap=8000.0)),
+    ('data/shadow_h8fav6j', 'fav-only leg>=0.60+join', dict(cap=8000.0)),
+    ('data/shadow_h8fav6w', 'fav-only leg>=0.60 no YES cap', dict(cap=8000.0)),
+    ('data/shadow_h8fav6g', 'fav-only leg>=0.60+fav10@0.80', dict(cap=8000.0)),
     ('data/shadow_tight', 'spread<=5c', dict()),
     ('data/shadow_nw', 'non-weather (C1)', dict()),
 ]
