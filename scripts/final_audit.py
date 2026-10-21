@@ -13,7 +13,7 @@ not modify anything; it re-derives each requirement from the current state:
   7. prereg hashes  SHA256SUMS.txt verifies
   8. ledger         events replay to state with zero real mismatches
   9. fills          no arm flagged by the expected-vs-booked audit
- 10. arms           all 8 shadow arms pass integrity checks
+ 10. arms           every shadow arm passes integrity checks
  11. supervision    every watchdog-managed daemon is alive
 
 Exit 0 only when every item PASSes.  Usage: python3 scripts/final_audit.py
@@ -129,10 +129,11 @@ def main():
 
     # 10. arms
     rc, out = run(['python3', 'scripts/arms_readout.py'])
-    bad_arms = [l for l in out.splitlines()
-                if l.startswith('data/shadow') and ' OK' not in l]
+    arm_lines = [l for l in out.splitlines() if l.startswith('data/shadow')]
+    bad_arms = [l for l in arm_lines if ' OK' not in l]
     add('arms', rc == 0 and not bad_arms,
-        'all 8 OK' if not bad_arms else f"{len(bad_arms)} arm(s) not OK")
+        f"all {len(arm_lines)} OK" if not bad_arms
+        else f"{len(bad_arms)} arm(s) not OK")
 
     # 11. supervision
     rc, out = run(['python3', 'scripts/verdict_preflight.py'])
