@@ -88,7 +88,8 @@ AC 下已挂 `caffeinate`(仅防空闲休眠),跨夜/结算窗口请勿合盖。
    - 判断方式:`--sign-check` 输出 `signatureType: 1` 即正确。
 3. **pUSD 余额**:在 polymarket.com 用 USDC 经 ramp 兑换(**用户无 WRAPPER_ROLE**,
    不能自己 wrap)。
-4. 资金建议 **≥ $10k**(低于此固定成本占比过高;策略 `max_exposure` 上限 $2000)。
+4. 用户计划资金 **$8,000**;对应测试 arm `shadow_c8k`(`max_exposure=8000`)。
+   低于原先建议的 $10k,固定成本占比更高,因此先做极小 probe,不要一次打满。
 
 ### 1.1 运行主机:必须用常开 VPS,不要用笔记本
 

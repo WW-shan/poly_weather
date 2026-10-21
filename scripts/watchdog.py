@@ -119,6 +119,11 @@ PROCS = {
                     '--highest-only', '--max-exposure', '5000',
                     '--minutes', '1440', '--cycle', '90'],
                    'scripts/shadow.py --state-dir data/shadow_h5k'),
+    # User-approved live capital target: $8,000.
+    'shadow_c8k': ('logs_shadow_c8k.txt',
+                   ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_c8k',
+                    '--max-exposure', '8000', '--minutes', '1440', '--cycle', '90'],
+                   'scripts/shadow.py --state-dir data/shadow_c8k'),
     # Symmetric-only scaling test: the primary desk is pinned at its $2k cap
     # (inventory ~= $1.9k), so fills are budget-limited.  $5k isolates whether
     # more capital raises fill density / pair completion without changing the
