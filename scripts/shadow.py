@@ -87,7 +87,8 @@ def save_state(st):
     # persist _books_last too: otherwise a restart loses the last book per market
     # and the desk quotes almost nothing for ~2 min until books refresh.
     json.dump({k: v for k, v in st.items()
-               if not k.startswith('_') or k == '_books_last'}, open(tmp, 'w'))
+               if not k.startswith('_') or k in ('_books_last', '_end')},
+              open(tmp, 'w'))
     os.replace(tmp, os.path.join(SHADOW, 'state.json'))
 
 def events_path():
@@ -336,6 +337,51 @@ def do_merges(st, events_fh, min_pair=0.0):
                                         yes_avg=round(yes_avg, 4), no_avg=round(no_avg, 4),
                                         gain=round(gain, 4))) + '\n')
     return n
+
+HIST_END_FILES = ('data/tape/universe.json', 'data/tape/universe_hist.jsonl')
+
+
+def historical_ends(conds, paths=None):
+    """conditionId -> endDate for the requested conditions, from tape history.
+
+    recorder.universe() drops a market once its endDate passes, so a position
+    created from a late print can lack `end` forever.  universe.json is checked
+    first (small); universe_hist.jsonl is a 367MB append-only file, streamed
+    only for the few missing condition ids and stopping as soon as all are
+    found.  Never read the full history into memory.
+    """
+    want = set(conds or ())
+    ends = {}
+    if not want:
+        return ends
+    for path in (paths or HIST_END_FILES):
+        if not os.path.exists(path):
+            continue
+        with open(path) as fh:
+            for line in fh:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    d = json.loads(line)
+                except Exception:
+                    continue
+                rows = d.get('rows') if isinstance(d, dict) else d
+                for r in rows or []:
+                    if not isinstance(r, dict):
+                        continue
+                    c = r.get('conditionId')
+                    if c in want and r.get('end'):
+                        ends[c] = r['end']
+        if want <= set(ends):
+            break
+    return ends
+
+
+def merge_ends(old, new):
+    """Sticky merge: an endDate once learned is never dropped."""
+    return {**(old or {}), **(new or {})}
+
 
 def freeze_ends(st, end_map):
     """Permanently record each open position's market end date.
@@ -596,7 +642,13 @@ def main():
             if iv['t1'] is None: iv['t1'] = int(now_book)
         st['intervals'] = [iv for iv in st['intervals'] if iv['t1'] > now_book - 7200]
         uni, tok, vol, tick = load_universe()
-        st['_end'] = tok.get('_end', {})
+        # _end must be sticky AND persisted: a market disappears from the
+        # universe at its endDate, exactly when settle() still needs its date.
+        st['_end'] = merge_ends(st.get('_end'), tok.get('_end'))
+        missing = [c for c, p in st['positions'].items()
+                   if 'end' not in p and (p.get('yes', 0) > 1e-9 or p.get('no', 0) > 1e-9)]
+        if missing:
+            st['_end'] = merge_ends(st['_end'], historical_ends(missing))
         freeze_ends(st, st['_end'])
         if st['cycle'] % 10 == 1:
             st['_amap'] = asset_map(amap_paths())
@@ -636,9 +688,9 @@ def main():
         # Cache-only drain every cycle (free), network pass on the slower
         # rotation.  Without this the desk lagged hours behind resolutions
         # that the shared cache already knew (2026-10-19).
-        settled = settle(st, ev, tok.get('_end', {}), fetch=False)
+        settled = settle(st, ev, st['_end'], fetch=False)
         if st['cycle'] % 40 == 0:
-            settled += settle(st, ev, tok.get('_end', {}))
+            settled += settle(st, ev, st['_end'])
 
         inv_cost = sum(p['yes_cost'] + p['no_cost'] for p in st['positions'].values())
         inv_sz = sum(p['yes'] + p['no'] for p in st['positions'].values())

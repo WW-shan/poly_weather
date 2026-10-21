@@ -67,6 +67,43 @@ def test_freeze_ends():
     print("freeze_ends: backfills missing, never overwrites, idempotent : OK")
 
 
+def test_end_map_persisted_and_history_backfill():
+    # _end is state, not scratch: it must survive a restart.  Before this,
+    # save_state() dropped every '_'-prefixed key, so a position whose market
+    # had already left the universe could never be settled.
+    d = tempfile.mkdtemp()
+    real = shadow.SHADOW
+    shadow.SHADOW = d
+    try:
+        st = shadow.load_state()
+        st['_end'] = {'0xaaa': 'E_A'}
+        shadow.save_state(st)
+        assert shadow.load_state()['_end'] == {'0xaaa': 'E_A'}, \
+            'end map was dropped by save_state'
+    finally:
+        shadow.SHADOW = real
+    assert shadow.merge_ends({'a': '1'}, {'b': '2'}) == {'a': '1', 'b': '2'}
+    assert shadow.merge_ends({'a': '1'}, {'a': '2'}) == {'a': '2'}
+
+    # Legacy state: the market is gone from universe.json but still present in
+    # the append-only tape history.  Only the requested ids are kept.
+    realcwd = os.getcwd()
+    d2 = tempfile.mkdtemp()
+    try:
+        os.chdir(d2)
+        os.makedirs('data/tape')
+        with open('data/tape/universe_hist.jsonl', 'w') as fh:
+            fh.write(json.dumps(dict(rows=[dict(conditionId='0xaaa', end='E_A')])) + '\n')
+            fh.write('{torn\n')
+            fh.write(json.dumps(dict(rows=[dict(conditionId='0xbbb', end='E_B')])) + '\n')
+        got = shadow.historical_ends(['0xaaa', '0xzzz'])
+        assert got == {'0xaaa': 'E_A'}, got
+        assert shadow.historical_ends([]) == {}
+    finally:
+        os.chdir(realcwd)
+    print("end map persists; history backfills missing ids   : OK")
+
+
 def test_atomic_write():
     d = tempfile.mkdtemp()
     p = os.path.join(d, 'x.json')
@@ -81,6 +118,7 @@ def test_atomic_write():
 def main():
     test_load_universe_fallback()
     test_freeze_ends()
+    test_end_map_persisted_and_history_backfill()
     test_atomic_write()
     print("\nALL SHADOW-STATE TESTS PASSED")
 

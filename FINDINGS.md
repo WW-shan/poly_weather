@@ -4656,3 +4656,31 @@ ASOS 核对(5-min tmpf 换算 °C):
 ——**DVM 裁决后的重新提案又被 dispute 了一次**,事件重新进 DVM。Paris low
 2/3°C 仍是 `proposed`(历史 6 项),说明重提后还在 liveness/索引阶段。
 这解释了为什么“已经 dispute 过一轮”仍可能再拖数天:争议可以重复发起。
+
+## 146. 到期市场离开 universe 导致仓位永不 settle(2026-10-21 14:37)
+
+**现象**:`data/shadow` 与 `data/shadow_e2` 各有一笔 Toronto 21°C
+(`0x4872f787…`)活仓缺少 `end` 字段。cohort replay 仍能按 tape 历史把它算进
+bounds,但 `shadow.settle()` 永远跳过它,所以 live book 永远不会兑现。
+
+**根因链**:
+
+1. `save_state()` 丢弃所有 `_` 前缀字段,包括 `_end`;
+2. 每轮 `st['_end'] = tok.get('_end', {})` 又被当前 universe 覆盖;
+3. recorder.universe() 在 endDate 后立即删除市场,晚到的 print 建仓时
+   `_end` 已没有该 condition,`pos['end']` 永远为空;
+4. `settle()` 只认 `pos['end']` 或当前 universe,于是永远 continue。
+
+**修复**:
+
+- `save_state()` 持久化 `_end`;
+- `merge_ends()` 做 sticky merge,旧条目不再被覆盖;
+- `historical_ends(conds)` 从 `universe.json` / `universe_hist.jsonl` 流式回填
+  缺失 id(367MB 历史文件只扫一次、找到即停,实测 0.7s);
+- `settle()` 改用 `st['_end']` 而不是易失的 `tok['_end']`;
+- 重启 `shadow` / `shadow_vg` / `shadow_e2` 后,三臂的 Toronto 21 都已回填
+  `end=2026-10-19T12:00:00Z`。
+
+**影响**:cohort bounds 一直用 tape replay,该仓已在 `−0.72/+0.86` 的
+Toronto 21 行里,所以已发布的 Δbatch 没有被污染;但 live state/equity 会漏掉
+兑现,属于必须修的真实缺陷。全量 49 个测试脚本通过。
