@@ -5189,3 +5189,25 @@ h8s5/h8f50 才算真正跑通;在那之前一切 merge 收益都偏乐观。
 - 再次印证:不该靠放大 size/资金去堆绝对量,应该做"最高温 + 5 股"的干净残余
 
 **最终仍需 10-22 12Z 实测结算确认;但方向已经很清楚:h8s5 > c8k。**
+
+## 164. 10-20 结算瓶颈诊断:卡在 UMA 正式关市,不是市场没结论(2026-10-21 22:1x)
+
+shadow 里 10-20 仍有 **135 个未结算** condition。抽样 8 个查 gamma:
+
+| condition | closed | active | uma | outcomePrices |
+|---|---|---|---|---|
+| 0x35fd4c36ec | False | True | None | **0.39 / 0.61(真的未定)** |
+| 0xe01e4d4c9a | False | True | None | 0.0025 / 0.9975 |
+| 0xbce4b06bd1 | False | True | None | 0.0115 / 0.9885 |
+| 0xbef3f22fca | False | True | None | 0.0075 / 0.9925 |
+| 0x809b8f9ab5 | False | True | None | 0.0005 / 0.9995 |
+| 0xc3c3cd88d3 | False | True | None | 0.006 / 0.994 |
+| 0x2450ff8f39 | False | True | None | 0.98 / 0.02 |
+| 0xeb03410333 | False | True | None | 0.005 / 0.995 |
+
+**7/8 的价格已经在 0/1 附近(市场早已有结论),但 `closed=False`、`umaResolutionStatus=None`
+——卡在 UMA 正式提案/确认,不是市场还在犹豫。** 只有 1 个(0x35fd4c36ec)真的未定。
+
+所以 `batches 6/8` 的延迟**纯粹是 UMA 关市延迟**,代码/判定链没有问题。
+`resolved_winner` 要求 `closed=True` 且两腿 winner 互斥才结算,这是对的——不能按
+价格提前结算(会有尾部风险)。只能等。
