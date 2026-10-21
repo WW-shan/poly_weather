@@ -54,6 +54,9 @@ CFG = dict(size=20, min_size=5, min_edge=0.01, tick=0.001, improve=1,
            max_quotes=250, max_exposure=2000.0)
 
 STATE_PATH = os.environ.get('PM_LIVE_STATE', 'data/live_state.json')
+# Set by --highest-only.  Quote generation lives in shadow.make_quotes, which
+# reads shadow.CFG; apply_config() mirrors every override into that module.
+HIGHEST_ONLY = False
 
 
 # ---------------------------------------------------------------- client
@@ -187,6 +190,8 @@ def load_ctx():
     books_new, _ = shadow.tail_jsonl('data/tape/books.jsonl', 0)
     books = shadow.latest_books(books_new, {'_books_last': {}}, 900)
     uni, tok, vol, tick = shadow.load_universe()
+    if HIGHEST_ONLY:
+        tok, vol, tick = shadow.highest_only_filter(uni, tok, vol, tick)
     pys, _ = shadow.load_pyes()
     return books, tok, vol, tick, pys
 
@@ -950,6 +955,44 @@ def require_live_unlocked(marker=ALLOW_LIVE_MARKER, env=None):
     raise SystemExit(2)
 
 
+def apply_config(a):
+    """Mirror CLI overrides into BOTH live.CFG and shadow.CFG.
+
+    shadow.make_quotes() reads shadow.CFG, so setting only live.CFG would
+    silently leave the live desk on the default (all-temperature, $2k, size 20)
+    profile -- the exact config the paper desk showed loses money.
+    """
+    global HIGHEST_ONLY
+    import shadow
+    pairs = [('max_exposure', getattr(a, 'max_exposure', None)),
+             ('size', getattr(a, 'size', None)),
+             ('max_spread', getattr(a, 'max_spread', None)),
+             ('min_edge', getattr(a, 'min_edge', None)),
+             ('fav_improve_frac', getattr(a, 'fav_improve_frac', None))]
+    for k, v in pairs:
+        if v is None:
+            continue
+        if k != 'fav_improve_frac':
+            CFG[k] = v
+        shadow.CFG[k] = v
+    HIGHEST_ONLY = bool(getattr(a, 'highest_only', False))
+    if HIGHEST_ONLY:
+        print("highest_only = True", flush=True)
+
+
+def show_config():
+    """Offline, read-only: print the effective quote config + universe size."""
+    import shadow
+    ctx = load_ctx()
+    books, tok, vol, tick, pys = ctx
+    quotes, _ = target_quotes({}, ctx)
+    keys = ('size', 'min_size', 'min_edge', 'max_spread', 'mid_tol',
+            'min_p_side', 'max_quotes', 'max_exposure', 'fav_improve_frac')
+    print("effective shadow.CFG:", {k: shadow.CFG.get(k) for k in keys})
+    print(f"highest_only={HIGHEST_ONLY}  universe_conditions={len(tok)}  "
+          f"books={len(books)}  quotes={len(quotes)}")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--check', action='store_true', help='connectivity + market reads only')
@@ -966,7 +1009,25 @@ def main():
     ap.add_argument('--loop', action='store_true', help='run continuously')
     ap.add_argument('--interval', type=int, default=90)
     ap.add_argument('--minutes', type=float, default=1440)
+    ap.add_argument('--highest-only', action='store_true',
+                    help='quote only highest-temperature markets (live profile)')
+    ap.add_argument('--max-exposure', type=float, default=None,
+                    help='override global notional cap (e.g. 8000)')
+    ap.add_argument('--size', type=float, default=None,
+                    help='override max quote size in shares (e.g. 5)')
+    ap.add_argument('--max-spread', type=float, default=None,
+                    help='only quote buckets with bid-ask spread <= this')
+    ap.add_argument('--min-edge', type=float, default=None,
+                    help='override minimum locked pair edge')
+    ap.add_argument('--fav-improve-frac', type=float, default=None,
+                    help='bid the >0.5 leg this fraction of the way to mid')
+    ap.add_argument('--show-config', action='store_true',
+                    help='print the effective quote config and exit (offline)')
     a = ap.parse_args()
+    apply_config(a)
+    if a.show_config:
+        show_config()
+        return
 
     live = a.live and a.confirm_live
     if live:

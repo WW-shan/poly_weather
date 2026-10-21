@@ -276,3 +276,29 @@ python3 scripts/test_cohort_mark.py
 3. `--probe-order` 一笔极小远价 post-only,确认 `/order` 接受并撤单
 4. **4 小时小资金演练**($500–1000,只跑赢家配置),核对真实成交率/滑点/奖励
 5. 演练无异常后才把资金升到 $8k;`ALLOW_LIVE` 只在这一步创建
+
+### 6.4 实盘启动命令(赢家配置)
+
+`live.py` 现在支持与 shadow arm **完全相同的配置参数**(`--highest-only /
+--max-exposure / --size / --max-spread / --min-edge / --fav-improve-frac`)。
+先离线确认生效配置:
+
+```bash
+.venv/bin/python3 scripts/live.py --show-config \
+  --highest-only --max-exposure 8000 --size 5
+# 应打印 highest_only=True、size=5、max_exposure=8000，并给出 universe/quotes 数量
+```
+
+正式启动(需先有 `/etc/poly-weather/ALLOW_LIVE`):
+
+```bash
+.venv/bin/python3 scripts/live.py \
+  --highest-only --max-exposure 8000 --size 5 \
+  --merge --redeem \
+  --loop --interval 90 --minutes 10080 \
+  --live --confirm-live
+```
+
+注意:`shadow.make_quotes()` 读的是 `shadow.CFG`,所以 `live.apply_config()`
+会把每个覆盖同时写进 `live.CFG` 和 `shadow.CFG`;只设前者会让实盘悄悄跑回
+"全温度 / $2k / size 20"的亏损默认档(已有回归测试 `test_config_plumbing`)。

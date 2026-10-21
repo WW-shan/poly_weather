@@ -434,6 +434,32 @@ def test_fill_cursor_protection():
         live.load_ctx, shadow.load_state = orig_ctx, orig_state
 
 
+def test_config_plumbing():
+    """The live desk must be able to run the paper-proven profile.  Quote
+    generation lives in shadow.make_quotes (which reads shadow.CFG), so an
+    override that only touched live.CFG would silently run the losing default
+    (all-temperature, $2k, size 20)."""
+    import types, shadow
+    orig = dict(shadow.CFG)
+    try:
+        a = types.SimpleNamespace(max_exposure=8000.0, size=5.0, max_spread=None,
+                                  min_edge=None, fav_improve_frac=None,
+                                  highest_only=True)
+        live.apply_config(a)
+        assert shadow.CFG['max_exposure'] == 8000.0 and shadow.CFG['size'] == 5.0, shadow.CFG
+        assert live.HIGHEST_ONLY is True
+        a2 = types.SimpleNamespace(max_exposure=None, size=None, max_spread=0.05,
+                                   min_edge=None, fav_improve_frac=0.5,
+                                   highest_only=False)
+        live.apply_config(a2)
+        assert shadow.CFG['max_spread'] == 0.05 and shadow.CFG['fav_improve_frac'] == 0.5
+        assert live.HIGHEST_ONLY is False
+    finally:
+        shadow.CFG.clear(); shadow.CFG.update(orig)
+        live.HIGHEST_ONLY = False
+    print("config plumbing: overrides reach shadow.CFG : OK")
+
+
 def test_live_guard():
     """OFFLINE: --live --confirm-live must not be able to place real orders
     unless the operator explicitly unlocked the live path.  The systemd unit
@@ -467,6 +493,7 @@ def main():
     test_reconcile_rejects()
     test_fill_cursor_protection()
     test_run_cycle()
+    test_config_plumbing()
     test_live_guard()
     print("\nALL LIVE-LOGIC TESTS PASSED")
 
