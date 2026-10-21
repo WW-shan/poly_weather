@@ -603,6 +603,9 @@ def main():
     ap.add_argument('--min-yes-mid', type=float, default=None,
                     help='C14: never INITIATE the YES leg below this YES mid '
                          '(e.g. 0.10); pair completion is still allowed.')
+    ap.add_argument('--min-leg-price', type=float, default=None,
+                    help='C19: never INITIATE a leg below this price (e.g. 0.60); '
+                         'clean settlement data says <0.6 legs are negative EV.')
     ap.add_argument('--min-p-side', type=float, default=None,
                     help='C11: dead-leg filter.  Do not quote a leg unless the '
                          'model (and market mid) put it at least this far from 0. '
@@ -646,6 +649,9 @@ def main():
     if a.min_yes_mid is not None:
         CFG['min_yes_mid'] = a.min_yes_mid
         print(f"min_yes_mid = {a.min_yes_mid}", flush=True)
+    if a.min_leg_price is not None:
+        CFG['min_leg_price'] = a.min_leg_price
+        print(f"min_leg_price = {a.min_leg_price}", flush=True)
     if a.max_spread is not None:
         CFG['max_spread'] = a.max_spread
         print(f"max_spread = {a.max_spread}", flush=True)

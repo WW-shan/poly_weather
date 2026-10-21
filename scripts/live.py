@@ -1073,7 +1073,8 @@ def apply_config(a):
              ('improve', getattr(a, 'improve', None)),
              ('min_p_side', getattr(a, 'min_p_side', None)),
              ('max_mid', getattr(a, 'max_yes_mid', None)),
-             ('min_yes_mid', getattr(a, 'min_yes_mid', None))]
+             ('min_yes_mid', getattr(a, 'min_yes_mid', None)),
+             ('min_leg_price', getattr(a, 'min_leg_price', None))]
     for k, v in pairs:
         if v is None:
             continue
@@ -1092,7 +1093,7 @@ def show_config():
     books, tok, vol, tick, pys = ctx
     quotes, _ = target_quotes({}, ctx)
     keys = ('size', 'min_size', 'min_edge', 'max_spread', 'mid_tol',
-            'min_p_side', 'min_yes_mid', 'max_mid', 'fav_size', 'fav_size_min',
+            'min_p_side', 'min_yes_mid', 'min_leg_price', 'max_mid', 'fav_size', 'fav_size_min',
             'max_quotes', 'max_exposure', 'fav_improve_frac', 'improve')
     print("effective shadow.CFG:", {k: shadow.CFG.get(k) for k in keys})
     intents = intents_from(quotes, tick)
@@ -1149,6 +1150,9 @@ def main():
                     help='C12: never quote buckets with YES mid above this (e.g. 0.7)')
     ap.add_argument('--min-yes-mid', type=float, default=None,
                     help='C14: never initiate YES below this YES mid (e.g. 0.10); '
+                         'pair completion is still allowed')
+    ap.add_argument('--min-leg-price', type=float, default=None,
+                    help='C19: never initiate a leg below this price (e.g. 0.60); '
                          'pair completion is still allowed')
     ap.add_argument('--show-config', action='store_true',
                     help='print the effective quote config and exit (offline)')

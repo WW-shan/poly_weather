@@ -121,6 +121,18 @@ def quote_bucket(b, cfg, inv=None, p_yes=None, p_alt=None):
     edge = 1 - (qy + qn)
     if edge < min_edge: return (None, None, 0)
 
+    # C19: favourite-only floor.  Clean settlement data (settle_rates.py,
+    # 902/933 exact replays) shows only legs priced >=0.60 have positive
+    # per-share settlement P&L; 0.4-0.6 is the worst zone.  Do not initiate a
+    # cheap leg; pair completion below can still re-enable it when we already
+    # hold the other leg and qy + no_avg <= 1 - min_edge.
+    min_leg = float(cfg.get('min_leg_price') or 0.0)
+    if min_leg > 0:
+        if qy < min_leg:
+            allow_yes = False
+        if qn < min_leg:
+            allow_no = False
+
     # NEVER complete a pair at a combined cost above $1.  We may already hold
     # one leg at a price that has since moved; bidding the other leg now can
     # lock a GUARANTEED loss (e.g. Yes@0.66 + No@0.60 = 1.26 -> -0.26/set).

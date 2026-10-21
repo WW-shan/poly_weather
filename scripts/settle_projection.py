@@ -14,27 +14,15 @@ os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 
 def settle_rate_by_bucket(arm='data/shadow'):
-    fills = defaultdict(lambda: dict(y=[0.0, 0.0], n=[0.0, 0.0]))
-    settles = {}
-    for l in open(os.path.join(arm, 'events.jsonl')):
-        e = json.loads(l)
-        if e.get('ev') == 'fill':
-            d = fills[e['cond']]; k = 'y' if e['leg'] == 'yes' else 'n'
-            d[k][0] += float(e['size']); d[k][1] += float(e['size']) * float(e['price'])
-        elif e.get('ev') == 'settle':
-            settles[e['cond']] = e
-    buckets = defaultdict(lambda: [0.0, 0.0])  # bucket -> [shares, pnl]
-    for c, e in settles.items():
-        d = fills.get(c)
-        if not d:
-            continue
-        ys, yc = d['y']; ns, nc = d['n']
-        held = 'yes' if float(e.get('yes') or 0) > 0 else 'no'
-        sh = float(e.get('yes') or 0) if held == 'yes' else float(e.get('no') or 0)
-        px = (yc / ys if ys else 0) if held == 'yes' else (nc / ns if ns else 0)
-        b = int(px * 10) / 10
-        buckets[b][0] += sh; buckets[b][1] += float(e.get('pnl') or 0)
-    return {b: (p / s if s else 0.0, s) for b, (s, p) in buckets.items()}
+    """Clean per-leg settlement P&L per share, by leg entry price.
+
+    Delegates to settle_rates.rate_table(), which replays the ledger with
+    per-print size caps and removes replay duplicates before booking each
+    leg at settlement.  Raw fill totals are NOT safe: the main arm has ~580
+    duplicate shares, enough to flip several bucket signs.
+    """
+    from settle_rates import rate_table
+    return rate_table(arm)
 
 
 def residual_by_bucket(arm):

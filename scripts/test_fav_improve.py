@@ -75,6 +75,18 @@ def main():
     assert yo5 is not None and yo5['size'] <= 5, (yo5, no5)
     print("min_yes_mid: pair completion still allowed when holding NO: OK")
 
+    # C19: favourite-only floor blocks both cheap legs; pair completion can
+    # re-enable the cheap leg when the expensive leg is already held.
+    b6 = bucket(0.08, 0.10, 0.90, 0.92)   # Yes 0.09 cheap, No 0.91 favourite
+    yo6, no6, _ = run(b6, size=5, min_leg_price=0.60)
+    assert yo6 is None and no6 is not None, (yo6, no6)
+    print("min_leg_price: cheap YES blocked, favourite NO quoted: OK")
+    cfg7 = dict(CFG); cfg7.update(size=5, min_leg_price=0.60)
+    yo7, no7, _ = quote_bucket(b6, cfg7, inv=(0.0, 5.0, 0.0, 0.90),
+                               p_yes=0.09, p_alt=(b6['yes_bid'] + b6['yes_ask']) / 2)
+    assert yo7 is not None, (yo7, no7)
+    print("min_leg_price: pair completion re-enables cheap YES: OK")
+
     print("\nALL FAV-IMPROVE TESTS PASSED")
 
 

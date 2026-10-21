@@ -1,7 +1,7 @@
 # 策略研究结论与优化方案(2026-10-22 01:00 CST)
 
 > 参考地址 `0x496f76BD5Cf4c2819C710aE90Ed1C84B2dc6FA5D`。
-> **最重要的更正：它不是盈利基准。** 之前的 +$38.2K 是 realized-only；
+> **最重要的更正：它不是盈利基准。** 资料页的 +$39.65K 是 realized-only（tooltip 明确排除未平仓浮亏）；
 > 把 10,500 个仍开着的仓位按 `realizedPnl + cashPnl` 计入后，真实净盈亏是
 > **−$57.1K**（初始成本 $122.2K，当前价值 $2.75K）。详见 FINDINGS §195。
 
@@ -49,41 +49,53 @@
    `Σ NO(i) = Σ_{j≠i} YES(j) + 1` 说明它是**公平价值的中性调仓**，
    不产生利润，只回收资金。资本不紧时不必优先做。详见 FINDINGS §196。
 
-## 2. 我们当前的问题（真实结算口径）
+## 2. 我们当前的问题（干净回放口径，FINDINGS §199）
 
-- `h8s5`：merge 约 +3.6% 换手，但 `<0.1` 残余 **362 YES vs 52 NO**，
-  按历史结算率投影 −9.6% → 净略微为负。它复制了目标的错误尾巴。
-- `h8fs`（fav_size 10）：`<0.1` 翻成 **100 YES vs 221 NO（保险主导）**，
-  投影 −2.1%；merge 利润率 1.9%–4.4%（样本噪声）→ 小幅正。
-- `h8c30`（只改 cycle30）：`<0.1` 仍是 YES 主导，证明**换手速度不解决尾巴**。
-- `h8dg`（min_p_side 0.08）：尾巴小，但其它桶残余仍拖累，投影 −5.7%。
+> 直接汇总 events 的 fill 会被 replay 重复污染（约 580 股）；
+> 以 `scripts/settle_rates.py` 的 per-print-cap 回放为准。
 
-## 3. 新上的优化 arm（C14/C15/C16）
+- **只有腿价 >=0.60 有正结算 EV**；0.4–0.6 是最差区（−18¢/股），<0.4 也负。
+- `h8s5`：merge +3.4%，残余投影 −11.2% → 合计约 −0.9%。
+- `h8fs`：merge +1.7%，残余投影 −3.9% → 合计约 −1.0%。
+- `h8f20`：merge +0.7%，残余投影 −1.4% → 合计约 −0.9%。
+- 结论：`fav_size` 只是把尾巴从 <0.1 挪到 0.4–0.6，**没有解决“负 EV 腿”**；
+  真正的杠杆是**只主动开 >=0.60 的 favorite 腿**。
+
+## 3. 新上的优化 arm（C14–C19）
 
 | arm | 配置 | 假设 |
 |---|---|---|
-| `h8clean` | max_yes 0.7 + **min_yes 0.10** + fav10 + c30 | 禁止裸买 <0.1 的 YES 彩票，只做 NO 保险 |
+| `h8clean` | max_yes 0.7 + min_yes 0.10 + fav10 + c30 | 禁止裸买 <0.1 的 YES 彩票 |
 | `h8clean2` | 同上，min_yes 0.20 | 更激进的尾巴过滤剂量 |
-| `h8sweet` | **0.10 ≤ YES ≤ 0.30** + c30 | 只做目标唯一赚钱的甜区 |
-| `h8sweetf` | 甜区 + **fav10 @ 0.70** | 在 0.7–0.9 的 NO 保险腿也加码 |
-| `h8fs7` | max0.7 + min_yes0.10 + **fav10 @ 0.70** + c30 | 全 0.1–0.7 区间 + 保险加码 |
+| `h8sweet` | 0.10 ≤ YES ≤ 0.30 + c30 | 只做目标唯一赚钱的甜区 |
+| `h8sweetf` | 甜区 + fav10 @ 0.70 | 0.7–0.9 的 NO 保险加码 |
+| `h8fs7` | max0.7 + min_yes0.10 + fav10 @ 0.70 + c30 | 全 0.1–0.7 + 保险加码 |
+| **`h8fav6`** | **min_leg_price 0.60** + max_yes0.7 + c30 | 只主动开 >=0.6 的 favorite |
+| **`h8fav6f`** | fav6 + fav10 @ 0.60 | favorite 腿再加码 |
+| **`h8fav7`** | min_leg_price 0.70 + max_yes0.7 + c30 | 更极端的 favorite-only |
 
-`min_yes_mid` 的关键设计：**只禁止“主动开 YES 彩票腿”**；
-如果已经持有 NO，仍允许买 YES 完成 `qy + no_avg ≤ 1 − min_edge` 的无风险 merge。
-因此不会破坏配对，只砍掉裸彩票仓。
+`min_leg_price` 的关键设计：**只禁止“主动开 cheap 腿”**；
+如果已经持有 favorite 腿，仍允许买 cheap 腿完成 `qy + no_avg ≤ 1 − min_edge`
+的无风险 merge。因此不会破坏配对，只砍掉裸的负 EV 腿。
 
 ## 4. 候选配置（待 ≥4h 稳态确认）
 
-- **ROI 优先**：highest-only + `min_yes_mid=0.10` + `max_yes_mid=0.30`
-  + size 5 + cycle30；若成交太少再加 `fav_size=10, fav_size_min=0.70`。
-- **成交量优先**：highest-only + `min_yes_mid=0.10` + `max_yes_mid=0.70`
-  + `fav_size=10, fav_size_min=0.70` + size 5 + cycle30。
+- **favorite-only（当前最优先）**：highest-only + `min_leg_price=0.60`
+  + `max_yes_mid=0.70` + size 5 + cycle30；`h8fav6` 是基准，
+  `h8fav6f` 把 favorite 腿放大到 10 股，`h8fav7` 是 0.70 的更严剂量。
+- **甜区补充**：`0.10 ≤ YES ≤ 0.30` 的 `h8sweet/h8sweetf`，用于验证
+  目标唯一净正区间是否能在我们这里复现。
 - **不再追求目标那种 10,500 仓的铺量**：那是负 EV 的尾巴。
+- **size 上限**：目标自己的 edge 在 10–20 股降到 −0.17¢（FINDINGS §198），
+  所以 size 5 是基准，size 10 是下一档，size 20 必须先被真实成交证明。
 
 ## 5. 经济性与上线
 
 - 我们的 merge 层是正 EV；真实净收益 = merge 收益 + 残余结算。
-  只有残余不再偏 YES 彩票，净收益才稳定为正。
+  只有残余不再含负 EV 腿（<0.60），净收益才稳定为正。
+- **size 不能盲目放大**：目标自己的入场 edge 在 5–10 股为 +1.85¢，
+  10–20 股降到 −0.17¢（FINDINGS §198）。所以 `size 5` 是基准，
+  `size 10` 是下一档；`size 20` 必须先被真实成交证明仍保持 edge。
 - 目标“$384/天”不成立（今日 −$492）；不要再拿它当绝对收益目标。
 - 实盘阶梯不变：preflight → probe-order → size 5 小资金 4h →
   size 10/20 逐级 → 真实 settle 确认后再上 $8K。
