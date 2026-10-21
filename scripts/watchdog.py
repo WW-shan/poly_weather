@@ -113,6 +113,12 @@ PROCS = {
                  ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h',
                   '--highest-only', '--minutes', '1440', '--cycle', '90'],
                  'scripts/shadow.py --state-dir data/shadow_h'),
+    # 2x2 completion: highest-only + $5k separates market type from capital.
+    'shadow_h5k': ('logs_shadow_h5k.txt',
+                   ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h5k',
+                    '--highest-only', '--max-exposure', '5000',
+                    '--minutes', '1440', '--cycle', '90'],
+                   'scripts/shadow.py --state-dir data/shadow_h5k'),
     # Symmetric-only scaling test: the primary desk is pinned at its $2k cap
     # (inventory ~= $1.9k), so fills are budget-limited.  $5k isolates whether
     # more capital raises fill density / pair completion without changing the
