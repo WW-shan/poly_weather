@@ -4650,3 +4650,9 @@ ASOS 核对(5-min tmpf 换算 °C):
 **旁证**:Toronto 被争议的是 13°C/14°C 两个底部档(价格仅 0.001),而规则里
 有“NOAA 数据缺失则按最低档”的兜底条款——落败档持有者有动机 dispute 底部
 档,把事件拖进 DVM 赌兜底解释。这是情景假设,不是已证实的动机。
+
+**14:37 CST 复核**:Sao Paulo 16°C 的状态历史已变成
+`proposed, proposed, disputed, disputed, proposed, proposed, disputed, disputed`
+——**DVM 裁决后的重新提案又被 dispute 了一次**,事件重新进 DVM。Paris low
+2/3°C 仍是 `proposed`(历史 6 项),说明重提后还在 liveness/索引阶段。
+这解释了为什么“已经 dispute 过一轮”仍可能再拖数天:争议可以重复发起。
