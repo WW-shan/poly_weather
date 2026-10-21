@@ -1,0 +1,158 @@
+#!/usr/bin/env python3
+"""One-shot GO/NO-GO for taking the symmetric arm live (read-only).
+
+Aggregates the five hard gates written in GO_LIVE.md:
+
+  G1  final_audit --symmetric-only   -> "ALL CHECKS PASSED"
+  G2  CONCLUSION.md                  -> status FINAL (not 工作稿/进行中)
+  G3  verdict_preflight.py           -> READY
+  G4  forward_gate.py --min-age 120  -> a candidate PASS
+  G5  h8s5 real settlement           -> >=1 settled cohort and net > 0
+
+It also prints the external UMA settlement progress parsed from
+logs_post_settle.txt, because that is the usual long pole.
+
+Exit 0 only when all five gates pass.  Nothing here places orders.
+"""
+import os, sys, re, json, subprocess, time
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+os.chdir(ROOT)
+
+
+def run(cmd, timeout=600):
+    try:
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+        return (p.stdout or '') + (p.stderr or ''), p.returncode
+    except subprocess.TimeoutExpired as e:
+        return f"TIMEOUT after {timeout}s: {e}", 124
+
+
+def last_line(out):
+    for ln in reversed([x for x in out.splitlines() if x.strip()]):
+        return ln.strip()
+    return ''
+
+
+def gate1():
+    out, rc = run([sys.executable, 'scripts/final_audit.py', '--symmetric-only'], 900)
+    ok = rc == 0 and 'ALL CHECKS PASSED' in out
+    return ok, last_line(out)
+
+
+def gate2():
+    p = 'CONCLUSION.md'
+    if not os.path.exists(p):
+        return False, 'CONCLUSION.md missing'
+    txt = open(p, encoding='utf-8', errors='replace').read()
+    head = txt[:1200]
+    is_final = ('FINAL' in head) and ('工作稿' not in head) and ('进行中' not in head)
+    first = next((l.strip() for l in txt.splitlines() if l.strip()), '')
+    return is_final, first[:120]
+
+
+def gate3():
+    out, rc = run([sys.executable, 'scripts/verdict_preflight.py'], 300)
+    ok = rc == 0 and re.search(r'^READY\s*$', out, re.M) is not None
+    return ok, last_line(out)
+
+
+def gate4():
+    out, rc = run([sys.executable, 'scripts/forward_gate.py', '--min-age', '120'], 900)
+    ok = 'PASS (a candidate' in out
+    hit = next((l.strip() for l in out.splitlines() if 'PASS' in l and 'FORWARD GATE' not in l), '')
+    return ok, (hit or last_line(out))
+
+
+def gate5():
+    p = 'data/shadow_h8s5/events.jsonl'
+    if not os.path.exists(p):
+        return False, 'h8s5 events missing'
+    settles = []
+    for line in open(p):
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            e = json.loads(line)
+        except Exception:
+            continue
+        if e.get('ev') == 'settle':
+            settles.append(e)
+    n = len(settles)
+    pnl = sum(float(e.get('pnl') or 0) for e in settles)
+    if n == 0:
+        return False, '0 settled conditions yet (first real settle after 2026-10-22 12Z)'
+    return pnl > 0, f'{n} settled conditions, net ${pnl:+.2f}'
+
+
+def settlement_progress():
+    """Latest (resolved, open, done) per cohort.
+
+    In-flight cohorts come from the newest `resolved a/b` line in the log
+    (always take the last match).  A cohort with a frozen `.done` marker is
+    shown as complete: the log stops logging once it crosses the 80% threshold,
+    so it would otherwise look stuck at e.g. 90% after the report reached 100%.
+    """
+    import glob
+    done_dates = set()
+    for f in glob.glob('data/post_settle_*.done'):
+        if f.endswith('.json'):
+            continue
+        done_dates.add(os.path.basename(f)[len('post_settle_'):-len('.done')])
+    latest = {}
+    p = 'logs_post_settle.txt'
+    pat = re.compile(r'cohort (\S+): (\d+)/(\d+) resolved')
+    if os.path.exists(p):
+        for line in open(p, errors='replace'):
+            m = pat.search(line)
+            if m:
+                latest[m.group(1)] = (int(m.group(2)), int(m.group(3)))
+    out = []
+    for cohort in sorted(latest):
+        a, b = latest[cohort]
+        done = cohort[:10] in done_dates
+        if done:
+            a = b
+        out.append((cohort, a, b, done))
+    return out
+
+
+def main():
+    gates = [
+        ('G1 final_audit(symmetric)', gate1),
+        ('G2 CONCLUSION=FINAL', gate2),
+        ('G3 verdict_preflight', gate3),
+        ('G4 forward_gate 120h', gate4),
+        ('G5 h8s5 real settle', gate5),
+    ]
+    print('=' * 78)
+    print(f'LIVE READINESS   {time.strftime("%Y-%m-%d %H:%M:%S")}')
+    print('=' * 78)
+    results = []
+    for name, fn in gates:
+        ok, detail = fn()
+        results.append((name, ok))
+        print(f"  [{'PASS' if ok else 'FAIL'}] {name:<26} {detail}")
+
+    prog = settlement_progress()
+    if prog:
+        print('\n  external settlement (UMA) progress:')
+        for cohort, a, b, done in prog:
+            pct = (100.0 * a / b) if b else 0.0
+            tag = '  DONE' if done else ''
+            print(f'    {cohort}  {a}/{b}  ({pct:.0f}%){tag}')
+
+    all_ok = all(ok for _, ok in results)
+    print('\n' + '=' * 78)
+    if all_ok:
+        print('GO: all five hard gates pass — symmetric arm is clear for a small live test.')
+    else:
+        fails = [n for n, ok in results if not ok]
+        print(f'NO-GO: {len(fails)} gate(s) failing -> {", ".join(fails)}')
+    print('=' * 78)
+    return 0 if all_ok else 1
+
+
+if __name__ == '__main__':
+    sys.exit(main())
