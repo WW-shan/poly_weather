@@ -178,6 +178,16 @@ PROCS = {
                      'scripts/shadow.py --state-dir data/shadow_h8f20'),
     # C12b: the only profitable entry band in real settlement was YES 0.1-0.3;
     # 0.7-0.9 was -33% ROI.  Restrict quoting to YES mid <= 0.3.
+    # C14: composite optimised candidate.  Combine the individually-validated
+    # levers: max-YES 0.7 (nearly free, kills toxic cheap-NO tail), fav-size 10
+    # (better merge margin), 30s cycle (more turnover).  This is the candidate
+    # to compare against h8s5 once it has >=4h steady-state.
+    'shadow_h8best': ('logs_shadow_h8best.txt',
+                      ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h8best',
+                       '--highest-only', '--max-exposure', '8000', '--size', '5',
+                       '--max-yes-mid', '0.7', '--fav-size', '10',
+                       '--cycle', '30', '--minutes', '1440'],
+                      'scripts/shadow.py --state-dir data/shadow_h8best'),
     'shadow_h8y3': ('logs_shadow_h8y3.txt',
                     ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h8y3',
                      '--highest-only', '--max-exposure', '8000', '--size', '5',
