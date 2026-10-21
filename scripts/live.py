@@ -987,7 +987,8 @@ def apply_config(a):
              ('size', getattr(a, 'size', None)),
              ('max_spread', getattr(a, 'max_spread', None)),
              ('min_edge', getattr(a, 'min_edge', None)),
-             ('fav_improve_frac', getattr(a, 'fav_improve_frac', None))]
+             ('fav_improve_frac', getattr(a, 'fav_improve_frac', None)),
+             ('min_p_side', getattr(a, 'min_p_side', None))]
     for k, v in pairs:
         if v is None:
             continue
@@ -1048,6 +1049,9 @@ def main():
                     help='override minimum locked pair edge')
     ap.add_argument('--fav-improve-frac', type=float, default=None,
                     help='bid the >0.5 leg this fraction of the way to mid')
+    ap.add_argument('--min-p-side', type=float, default=None,
+                    help='C11 dead-leg filter: skip legs the model puts within '
+                         'this distance of 0/1 (e.g. 0.08)')
     ap.add_argument('--show-config', action='store_true',
                     help='print the effective quote config and exit (offline)')
     a = ap.parse_args()

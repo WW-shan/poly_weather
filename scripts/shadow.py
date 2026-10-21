@@ -590,6 +590,11 @@ def main():
     ap.add_argument('--fav-size', type=float, default=None,
                     help='C10: quote size for the leg priced >=0.90 (target '
                          'desk uses median 8 there vs 5 elsewhere)')
+    ap.add_argument('--min-p-side', type=float, default=None,
+                    help='C11: dead-leg filter.  Do not quote a leg unless the '
+                         'model (and market mid) put it at least this far from 0. '
+                         'e.g. 0.08 skips near-certain losers without value-gating '
+                         'the whole book.')
     ap.add_argument('--fav-improve-frac', type=float, default=None,
                     help='C7: bid the leg priced >0.5 this fraction of the way '
                          'from touch to mid (0=off; e.g. 0.5).  Fixes the '
@@ -613,6 +618,9 @@ def main():
     if a.fav_size is not None:
         CFG['fav_size'] = a.fav_size
         print(f"fav_size = {a.fav_size}", flush=True)
+    if a.min_p_side is not None:
+        CFG['min_p_side'] = a.min_p_side
+        print(f"min_p_side = {a.min_p_side}", flush=True)
     if a.max_spread is not None:
         CFG['max_spread'] = a.max_spread
         print(f"max_spread = {a.max_spread}", flush=True)

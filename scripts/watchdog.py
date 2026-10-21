@@ -161,6 +161,15 @@ PROCS = {
                      '--highest-only', '--max-exposure', '8000', '--size', '5',
                      '--fav-size', '10', '--minutes', '1440', '--cycle', '90'],
                     'scripts/shadow.py --state-dir data/shadow_h8fs'),
+    # C11: dead-leg filter.  Our <0.3 cheap legs lose -5..-13c/share in every
+    # cohort; skip legs the model puts within 0.08 of 0/1.  This is a narrow
+    # risk overlay, NOT a full value gate: it only removes near-certain losers
+    # and keeps the symmetric market-making book otherwise intact.
+    'shadow_h8dg': ('logs_shadow_h8dg.txt',
+                    ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h8dg',
+                     '--highest-only', '--max-exposure', '8000', '--size', '5',
+                     '--min-p-side', '0.08', '--minutes', '1440', '--cycle', '90'],
+                    'scripts/shadow.py --state-dir data/shadow_h8dg'),
     # C8: tight-book test.  All-temperature books have pair sum ~0.91 (fake
     # edge); highest-only books are ~0.99.  Isolate whether TIGHTNESS (not the
     # highest-temp label) is the causal filter, which would unlock more volume.

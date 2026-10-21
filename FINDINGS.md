@@ -5381,3 +5381,11 @@ fills/condition 的主因。watchdog 已接管(18 arms)。
 
 **下一步(不靠加钱):** ①h8c30/h8fs 出稳态读数;②把"守住流动性好的 condition"
 做成单变量 arm;③10-22 结算后看 h8s5 的真实 merge+settle;④再决定是否补 conversion。
+
+### 168.7 已上线的对照 arm(2026-10-21 22:2x)
+
+- `shadow_h8c30`:highest+$8k+5股+**cycle 30s** —— 测"重挂速度"。
+- `shadow_h8fs`:highest+$8k+5股+**贵腿 size 10** —— 测"极端档加码"。
+- `shadow_h8dg`(新):highest+$8k+5股+**min_p_side 0.08** —— 窄口径"死腿过滤",
+  只跳过模型判定近乎必死的腿(不是价值门控)。首 cycle 报价 349(对照 h8s5 约 385),
+  说明确实滤掉了约 9% 的腿。第一次真实 settle 同样在 10-22 12Z 后。
