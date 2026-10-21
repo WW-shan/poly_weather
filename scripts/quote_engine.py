@@ -62,6 +62,14 @@ def quote_bucket(b, cfg, inv=None, p_yes=None, p_alt=None):
         return (None, None, 0)
     if not (cfg.get('min_mid', 0.03) <= ymid <= cfg.get('max_mid', 0.97)):
         return (None, None, 0)
+    # C14: hard floor on the YES mid.  In a low-YES bucket the YES leg is a
+    # lottery ticket: it usually expires worthless, and the target desk's
+    # open-position tail is exactly this failure mode (9,305 YES positions at
+    # <0.1 cost $94.4k, now worth $1.8k).  Do not initiate YES below the floor.
+    # Pair completion can still re-enable it below when we already hold NO and
+    # qy + no_avg <= 1 - min_edge (a risk-free merge), which is handled later.
+    if ymid < float(cfg.get('min_yes_mid') or 0.0):
+        allow_yes = False
     if (ya - yb) > cfg.get('max_spread', 0.15):
         return (None, None, 0)
     if (b.get('vol24', 0) or 0) < cfg.get('min_vol24', 25):
@@ -167,9 +175,10 @@ def quote_bucket(b, cfg, inv=None, p_yes=None, p_alt=None):
     # 0.9-1.0 have median size 8 vs 5 elsewhere; a bigger favourite quote raises
     # pair completion without adding cheap-leg risk.
     fav_sz = cfg.get('fav_size')
+    fav_min = float(cfg.get('fav_size_min') or 0.90)
     if fav_sz:
-        if qy >= 0.90: y_sz = max(y_sz, int(fav_sz))
-        if qn >= 0.90: n_sz = max(n_sz, int(fav_sz))
+        if qy >= fav_min: y_sz = max(y_sz, int(fav_sz))
+        if qn >= fav_min: n_sz = max(n_sz, int(fav_sz))
 
     yo = dict(side='BUY', token=b['yes_token'], price=qy, size=y_sz) if (y_sz >= min_sz and allow_yes) else None
     no = dict(side='BUY', token=b['no_token'], price=qn, size=n_sz) if (n_sz >= min_sz and allow_no) else None

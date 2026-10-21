@@ -1068,8 +1068,11 @@ def apply_config(a):
              ('max_spread', getattr(a, 'max_spread', None)),
              ('min_edge', getattr(a, 'min_edge', None)),
              ('fav_improve_frac', getattr(a, 'fav_improve_frac', None)),
+             ('fav_size', getattr(a, 'fav_size', None)),
+             ('fav_size_min', getattr(a, 'fav_size_min', None)),
              ('min_p_side', getattr(a, 'min_p_side', None)),
-             ('max_mid', getattr(a, 'max_yes_mid', None))]
+             ('max_mid', getattr(a, 'max_yes_mid', None)),
+             ('min_yes_mid', getattr(a, 'min_yes_mid', None))]
     for k, v in pairs:
         if v is None:
             continue
@@ -1088,7 +1091,8 @@ def show_config():
     books, tok, vol, tick, pys = ctx
     quotes, _ = target_quotes({}, ctx)
     keys = ('size', 'min_size', 'min_edge', 'max_spread', 'mid_tol',
-            'min_p_side', 'max_quotes', 'max_exposure', 'fav_improve_frac')
+            'min_p_side', 'min_yes_mid', 'max_mid', 'fav_size', 'fav_size_min',
+            'max_quotes', 'max_exposure', 'fav_improve_frac')
     print("effective shadow.CFG:", {k: shadow.CFG.get(k) for k in keys})
     intents = intents_from(quotes, tick)
     bad = [i for i in intents
@@ -1133,8 +1137,16 @@ def main():
     ap.add_argument('--min-p-side', type=float, default=None,
                     help='C11 dead-leg filter: skip legs the model puts within '
                          'this distance of 0/1 (e.g. 0.08)')
+    ap.add_argument('--fav-size', type=float, default=None,
+                    help='C10: quote size for the leg priced >= fav-size-min (e.g. 10)')
+    ap.add_argument('--fav-size-min', type=float, default=None,
+                    help='C16: price floor for fav-size (default 0.90; 0.70 also '
+                         'sizes up the profitable 0.7-0.9 NO insurance leg)')
     ap.add_argument('--max-yes-mid', type=float, default=None,
                     help='C12: never quote buckets with YES mid above this (e.g. 0.7)')
+    ap.add_argument('--min-yes-mid', type=float, default=None,
+                    help='C14: never initiate YES below this YES mid (e.g. 0.10); '
+                         'pair completion is still allowed')
     ap.add_argument('--show-config', action='store_true',
                     help='print the effective quote config and exit (offline)')
     a = ap.parse_args()

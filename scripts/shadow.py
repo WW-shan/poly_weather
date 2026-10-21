@@ -588,12 +588,18 @@ def main():
                     help='C8: only quote buckets whose yes bid-ask spread <= this '
                          '(tight-book test; default CFG 0.15)')
     ap.add_argument('--fav-size', type=float, default=None,
-                    help='C10: quote size for the leg priced >=0.90 (target '
-                         'desk uses median 8 there vs 5 elsewhere)')
+                    help='C10: quote size for the leg priced >= fav-size-min '
+                         '(default 0.90; target desk uses median 8 there vs 5)')
+    ap.add_argument('--fav-size-min', type=float, default=None,
+                    help='C16: price floor for fav-size (default 0.90; use 0.70 '
+                         'to also size up the profitable 0.7-0.9 NO insurance leg)')
     ap.add_argument('--max-yes-mid', type=float, default=None,
                     help='C12: never quote a bucket whose YES mid is above this '
                          '(the target desk trades 0%% of shares above YES 0.7; '
                          'quoting high-YES buckets leaves toxic cheap-NO residual).')
+    ap.add_argument('--min-yes-mid', type=float, default=None,
+                    help='C14: never INITIATE the YES leg below this YES mid '
+                         '(e.g. 0.10); pair completion is still allowed.')
     ap.add_argument('--min-p-side', type=float, default=None,
                     help='C11: dead-leg filter.  Do not quote a leg unless the '
                          'model (and market mid) put it at least this far from 0. '
@@ -622,12 +628,18 @@ def main():
     if a.fav_size is not None:
         CFG['fav_size'] = a.fav_size
         print(f"fav_size = {a.fav_size}", flush=True)
+    if a.fav_size_min is not None:
+        CFG['fav_size_min'] = a.fav_size_min
+        print(f"fav_size_min = {a.fav_size_min}", flush=True)
     if a.min_p_side is not None:
         CFG['min_p_side'] = a.min_p_side
         print(f"min_p_side = {a.min_p_side}", flush=True)
     if a.max_yes_mid is not None:
         CFG['max_mid'] = a.max_yes_mid
         print(f"max_yes_mid = {a.max_yes_mid}", flush=True)
+    if a.min_yes_mid is not None:
+        CFG['min_yes_mid'] = a.min_yes_mid
+        print(f"min_yes_mid = {a.min_yes_mid}", flush=True)
     if a.max_spread is not None:
         CFG['max_spread'] = a.max_spread
         print(f"max_spread = {a.max_spread}", flush=True)

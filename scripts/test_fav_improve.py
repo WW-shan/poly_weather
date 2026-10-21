@@ -55,6 +55,26 @@ def main():
     assert yo3 and yo3['size'] == 5, yo3
     print("fav_size: >=0.90 leg sized up to 10, cheap stays 5: OK")
 
+    # C16: configurable floor can also size up the 0.7-0.9 NO insurance leg.
+    b3b = bucket(0.15, 0.20, 0.80, 0.85)   # No at 0.80, Yes at 0.15
+    yo3b, no3b, _ = run(b3b, size=5, fav_size=10, fav_size_min=0.70)
+    assert no3b and no3b['size'] == 10, no3b
+    assert yo3b and yo3b['size'] == 5, yo3b
+    print("fav_size_min=0.70: 0.80 NO sized up to 10, YES stays 5: OK")
+
+    # C14: min_yes_mid blocks INITIATING the lottery YES leg, but a held NO
+    # leg can still re-enable YES for a risk-free pair completion.
+    b4 = bucket(0.05, 0.07, 0.93, 0.95)   # YES mid 0.06 < floor 0.10
+    yo4, no4, _ = run(b4, size=5, min_yes_mid=0.10)
+    assert yo4 is None and no4 is not None, (yo4, no4)
+    print("min_yes_mid: no naked YES below 0.10, NO still quoted: OK")
+
+    cfg5 = dict(CFG); cfg5.update(size=5, min_yes_mid=0.10)
+    yo5, no5, _ = quote_bucket(b4, cfg5, inv=(0.0, 5.0, 0.0, 0.93),
+                               p_yes=0.05, p_alt=(b4['yes_bid'] + b4['yes_ask']) / 2)
+    assert yo5 is not None and yo5['size'] <= 5, (yo5, no5)
+    print("min_yes_mid: pair completion still allowed when holding NO: OK")
+
     print("\nALL FAV-IMPROVE TESTS PASSED")
 
 
