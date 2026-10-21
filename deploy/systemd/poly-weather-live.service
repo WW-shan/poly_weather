@@ -10,7 +10,11 @@ User=polyweather
 Group=polyweather
 WorkingDirectory=/opt/poly_weather
 EnvironmentFile=/etc/poly-weather.env
-ExecStart=/opt/poly_weather/.venv/bin/python3 scripts/live.py --loop --interval 90 --live --confirm-live --merge --redeem
+# Quote profile MUST match the paper-proven arm (shadow_h8s5):
+# highest-temperature only, $8k cap, 5-share quotes.  live.py mirrors these
+# into shadow.CFG (see live.apply_config) -- without them the service would
+# silently run the default all-temperature / $2k / size-20 profile.
+ExecStart=/opt/poly_weather/.venv/bin/python3 scripts/live.py --highest-only --max-exposure 8000 --size 5 --loop --interval 90 --live --confirm-live --merge --redeem
 Environment=PYTHONUNBUFFERED=1
 Restart=always
 RestartSec=10
