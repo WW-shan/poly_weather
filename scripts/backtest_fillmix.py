@@ -66,6 +66,9 @@ def main():
         ('highest wide .15', dict(mid_tol=0.02, min_mid=0.03, max_mid=0.97, max_spread=0.15), highest, 1),
         ('highest tight .05', dict(mid_tol=0.02, min_mid=0.03, max_mid=0.97, max_spread=0.05), highest, 1),
         ('highest wide imp5', dict(mid_tol=0.02, min_mid=0.03, max_mid=0.97, max_spread=0.15), highest, 5),
+        ('highest y<=0.7', dict(mid_tol=0.02, min_mid=0.03, max_mid=0.70, max_spread=0.15), highest, 1),
+        ('highest y<=0.5', dict(mid_tol=0.02, min_mid=0.03, max_mid=0.50, max_spread=0.15), highest, 1),
+        ('highest y<=0.3', dict(mid_tol=0.02, min_mid=0.03, max_mid=0.30, max_spread=0.15), highest, 1),
     ]
     cache = {}
     print(f"\n{'config':20s}{'buckets':>8}{'fills':>8}{'f/bkt/h':>9}{'fills/h':>9}{'r_all':>7}{'r_mat':>7}{'n_mat':>7}")
