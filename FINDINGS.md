@@ -4515,3 +4515,22 @@ umaResolutionStatus='disputed'`;CLOB 同样 `closed=False`。
   每次顺带探测 `CLOSED` 并写永久缓存。
 - FINAL 时间线因此从“10-23 午后”改为“**10-23 之后,取决于 UMA 争议**”;
   不设假的硬期限。
+
+## 142. 10-19 已过规则截止时点仍未结算(2026-10-21 12:0x)
+
+市场规则写明“观察日次日 11:59 PM ET(10-21 11:59 CST)或首个次日数据点,
+先到者结算”。**12:06 CST 已过该时点**,但 10-19 仍为 **136/178(76%)**;
+剩余 42 个在 gamma/CLOB 侧:
+- `umaResolutionStatus=None`(未提案) **25**
+- `umaResolutionStatus='disputed'` **14**
+- 临时 fetch fail **3**
+- CLOB `closed=True` **0 / 42** —— 全部仍 OPEN。
+
+这说明 Polymarket 的实际结算流程**没有在规则文本的次日截止时点完成**;
+14 个争议市场需要 UMA DVM,25 个未提案市场也没有自动兜底关闭。80% 触发线
+(143/178)**尚未达到**,按预注册不能人工猜结果或提前判定。
+
+**状态判定**:本地工程侧已无可推进项(回归 48/48、10-15..10-18 均 6/6、
+实盘双锁复验通过);FINAL 的唯一阻塞是 **Polymarket/UMA 外部结算**。
+watchers(`post_settle`/`finalize_watch`/`prereg`/watchdog)继续运行,
+一旦 `.done` 落地会自动生成报告与草稿。
