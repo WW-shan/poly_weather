@@ -274,6 +274,9 @@ python3 scripts/test_cohort_mark.py
 | `shadow_tight` | 全温度 / 仅 spread≤5¢ | 判定"紧价差"是否可替代"最高温" |
 | `shadow_c5k` | 全温度 / $5k | 全温度对照 |
 | `shadow_c8k` | 全温度 / $8k | 资金对照 |
+| `shadow_h8c30` | h8s5 + cycle 30s | C9 重挂深度(早期 +28% 成交率) |
+| `shadow_h8fs` | h8s5 + 贵腿 size 10 | C10 贵腿加码(早期 merge 利润率 6.3%) |
+| `shadow_h8dg` | h8s5 + min_p_side 0.08 | C11 死腿过滤(早期库存毒尾 11%→4%) |
 
 ### 6.2 选择标准(同一 ≥5 天窗口,全部满足才算赢家)
 
@@ -296,7 +299,9 @@ python3 scripts/test_cohort_mark.py
 ### 6.4 实盘启动命令(赢家配置)
 
 `live.py` 现在支持与 shadow arm **完全相同的配置参数**(`--highest-only /
---max-exposure / --size / --max-spread / --min-edge / --fav-improve-frac`)。
+--max-exposure / --size / --max-spread / --min-edge / --fav-improve-frac /
+--fav-size / --min-p-side`)。**赢家配置待 10-22 12Z 首次真实 settle 后确定**;
+在那之前 systemd 仍用 h8s5 画像(`--highest-only --max-exposure 8000 --size 5`)。
 先离线确认生效配置:
 
 ```bash
