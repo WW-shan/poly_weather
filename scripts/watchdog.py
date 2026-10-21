@@ -130,6 +130,13 @@ PROCS = {
                      '--max-exposure', '8000', '--size', '5',
                      '--minutes', '1440', '--cycle', '90'],
                     'scripts/shadow.py --state-dir data/shadow_c8s5'),
+    # Exact target-address replication: 100% highest-temperature + $8k cap +
+    # 5-share quotes (target mean fill 5.18 shares, 4.6 fills/min).
+    'shadow_h8s5': ('logs_shadow_h8s5.txt',
+                    ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h8s5',
+                     '--highest-only', '--max-exposure', '8000', '--size', '5',
+                     '--minutes', '1440', '--cycle', '90'],
+                    'scripts/shadow.py --state-dir data/shadow_h8s5'),
     # Symmetric-only scaling test: the primary desk is pinned at its $2k cap
     # (inventory ~= $1.9k), so fills are budget-limited.  $5k isolates whether
     # more capital raises fill density / pair completion without changing the
