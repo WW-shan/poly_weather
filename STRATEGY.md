@@ -65,6 +65,10 @@
 **结论：只有腿价 >=0.60 的总 edge 为正。** 正确做法是只主动开 favorite 腿，
 cheap 腿只用于无风险 pair-completion。
 
+> 反事实：把同一张表套到目标自己 7.7h 的成交上，全部腿 −$132；
+> 只保留 >=0.60 的腿变成 **+$288**（FINDINGS §201）。0.7 以上反而降到 +$212，
+> 所以门槛是 **0.60 附近最优**，不是越高越好。
+
 
 > 直接汇总 events 的 fill 会被 replay 重复污染（约 580 股）；
 > 以 `scripts/settle_rates.py` 的 per-print-cap 回放为准。
