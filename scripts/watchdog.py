@@ -153,6 +153,14 @@ PROCS = {
                       '--highest-only', '--max-exposure', '8000', '--size', '5',
                       '--cycle', '30', '--minutes', '1440'],
                      'scripts/shadow.py --state-dir data/shadow_h8c30'),
+    # C10: favourite-leg sizing.  Target fills at 0.9-1.0 have median size 8
+    # vs 5 elsewhere; size up the near-certain leg to raise pair completion
+    # without adding cheap-leg risk.
+    'shadow_h8fs': ('logs_shadow_h8fs.txt',
+                    ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h8fs',
+                     '--highest-only', '--max-exposure', '8000', '--size', '5',
+                     '--fav-size', '10', '--minutes', '1440', '--cycle', '90'],
+                    'scripts/shadow.py --state-dir data/shadow_h8fs'),
     # C8: tight-book test.  All-temperature books have pair sum ~0.91 (fake
     # edge); highest-only books are ~0.99.  Isolate whether TIGHTNESS (not the
     # highest-temp label) is the causal filter, which would unlock more volume.

@@ -163,6 +163,13 @@ def quote_bucket(b, cfg, inv=None, p_yes=None, p_alt=None):
         if inn > iy: n_sz = max(0, int(n_sz * 0.5))
     if pair_yes: y_sz = max(0, min(y_sz, int(pair_yes)))
     if pair_no:  n_sz = max(0, min(n_sz, int(pair_no)))
+    # C10: size up the near-certain (>=0.90) leg.  The target desk's fills at
+    # 0.9-1.0 have median size 8 vs 5 elsewhere; a bigger favourite quote raises
+    # pair completion without adding cheap-leg risk.
+    fav_sz = cfg.get('fav_size')
+    if fav_sz:
+        if qy >= 0.90: y_sz = max(y_sz, int(fav_sz))
+        if qn >= 0.90: n_sz = max(n_sz, int(fav_sz))
 
     yo = dict(side='BUY', token=b['yes_token'], price=qy, size=y_sz) if (y_sz >= min_sz and allow_yes) else None
     no = dict(side='BUY', token=b['no_token'], price=qn, size=n_sz) if (n_sz >= min_sz and allow_no) else None

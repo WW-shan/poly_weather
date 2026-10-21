@@ -48,6 +48,13 @@ def main():
     assert yo2['price'] + no2['price'] <= 1 - 0.01 + 1e-9
     print("yes-favourite case also improves Yes (%.3f): OK" % yo2['price'])
 
+    # C10: the >=0.90 leg is sized up, the cheap leg stays at base size
+    b3 = bucket(0.05, 0.10, 0.90, 0.95)   # No is the favourite (>=0.90)
+    yo3, no3, _ = run(b3, size=5, fav_size=10)
+    assert no3 and no3['size'] == 10, no3
+    assert yo3 and yo3['size'] == 5, yo3
+    print("fav_size: >=0.90 leg sized up to 10, cheap stays 5: OK")
+
     print("\nALL FAV-IMPROVE TESTS PASSED")
 
 
