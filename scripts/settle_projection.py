@@ -58,7 +58,8 @@ def main():
         r, n = rate[b]
         print(f"  {b:.1f}-{b+0.1:.1f}: {r*100:+6.2f}c/sh  (n={n:,.0f} sh)")
     for arm in ('data/shadow_h8s5', 'data/shadow_c8k', 'data/shadow_h8c30',
-                'data/shadow_h8fs', 'data/shadow_h8dg'):
+                'data/shadow_h8fs', 'data/shadow_h8f20', 'data/shadow_h8dg',
+                'data/shadow_h8y7', 'data/shadow_h8y3', 'data/shadow_h8best'):
         res = residual_by_bucket(arm)
         est = 0.0; tot_cost = 0.0
         print(f"\n{arm}:")
