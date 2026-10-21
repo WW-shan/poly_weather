@@ -584,6 +584,10 @@ def main():
     ap.add_argument('--highest-only', action='store_true',
                     help='quote only highest-temperature markets (the target '
                          'account sample is 100%% highest-temperature)')
+    ap.add_argument('--fav-improve-frac', type=float, default=None,
+                    help='C7: bid the leg priced >0.5 this fraction of the way '
+                         'from touch to mid (0=off; e.g. 0.5).  Fixes the '
+                         'cheap-leg-only fill mix vs the target desk.')
     a = ap.parse_args()
     SHADOW = a.state_dir
     BOOKS_FILE = a.books_file
@@ -597,6 +601,9 @@ def main():
     if a.min_edge is not None:
         CFG['min_edge'] = a.min_edge
         print(f"min_edge = {a.min_edge}", flush=True)
+    if a.fav_improve_frac is not None:
+        CFG['fav_improve_frac'] = a.fav_improve_frac
+        print(f"fav_improve_frac = {a.fav_improve_frac}", flush=True)
     if a.contested_band:
         lo, hi = (float(x) for x in a.contested_band.split(','))
         CFG['contested_band'] = (lo, hi)

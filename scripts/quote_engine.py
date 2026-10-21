@@ -81,11 +81,35 @@ def quote_bucket(b, cfg, inv=None, p_yes=None, p_alt=None):
 
     qy = round(yb + y_improve, 4)
     qn = round(nb + n_improve, 4)
+    # favourite-leg aggressiveness (C7).  A 1-tick improve is invisible on a
+    # thin book: the leg priced near 1 rarely trades at the touch, so we only
+    # ever fill the cheap (toxic) leg.  Bid the >0.5 leg a fraction of the way
+    # toward its mid, capped at (ask - tick) so we stay a maker.  The other
+    # leg is left at the touch; the pair cap below gives the cheap leg back
+    # first, so the improvement is not silently undone.
+    fav_frac = float(cfg.get('fav_improve_frac') or 0.0)
+    fav_is_yes = None
+    if fav_frac > 0:
+        if qy >= qn:
+            tgt = yb + fav_frac * max(0.0, ymid - yb)
+            qy = round(max(yb, min(tgt, ya - tick)), 4)
+            fav_is_yes = True
+        else:
+            tgt = nb + fav_frac * max(0.0, nmid - nb)
+            qn = round(max(nb, min(tgt, na - tick)), 4)
+            fav_is_yes = False
     # never pay more than the edge allows
     while qy + qn > 1 - min_edge and qy + qn > 1e-9:
-        if qy - yb >= qn - nb and qy > yb: qy = round(qy - tick, 4)
-        elif qn > nb: qn = round(qn - tick, 4)
-        else: break
+        if fav_is_yes is True and qn > nb:
+            qn = round(qn - tick, 4)
+        elif fav_is_yes is False and qy > yb:
+            qy = round(qy - tick, 4)
+        elif qy - yb >= qn - nb and qy > yb:
+            qy = round(qy - tick, 4)
+        elif qn > nb:
+            qn = round(qn - tick, 4)
+        else:
+            break
     edge = 1 - (qy + qn)
     if edge < min_edge: return (None, None, 0)
 

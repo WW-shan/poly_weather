@@ -137,6 +137,13 @@ PROCS = {
                      '--highest-only', '--max-exposure', '8000', '--size', '5',
                      '--minutes', '1440', '--cycle', '90'],
                     'scripts/shadow.py --state-dir data/shadow_h8s5'),
+    # C7: favourite-leg aggressiveness.  Primary desk fills 25% of its orders
+    # below 0.10 but only 2% above 0.90; the target desk is 11% / 14.7%.  Bid
+    # the >0.5 leg halfway from touch to mid, everything else identical.
+    'shadow_f50': ('logs_shadow_f50.txt',
+                   ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_f50',
+                    '--fav-improve-frac', '0.5', '--minutes', '1440', '--cycle', '90'],
+                   'scripts/shadow.py --state-dir data/shadow_f50'),
     # Symmetric-only scaling test: the primary desk is pinned at its $2k cap
     # (inventory ~= $1.9k), so fills are budget-limited.  $5k isolates whether
     # more capital raises fill density / pair completion without changing the
