@@ -167,6 +167,27 @@ def main():
         print("pipeline order + report file         : OK")
         print("failing step -> INCOMPLETE, retry    : OK")
 
+        # Two pipelines for the SAME cohort must never share a tmp path: a
+        # manual --force while the watcher fires used to make one of them
+        # crash at os.replace (tmp already consumed) and could leave the other
+        # report's embedded self-check truncated.
+        import fcntl
+        open(out, 'w').write('OLD REPORT\n')
+        lock = open(out + '.lock', 'w')
+        fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        busy_calls = []
+        ps.subprocess.run = lambda cmd, **kw: (busy_calls.append(cmd), R())[1]
+        try:
+            _pb, busy = ps.run_pipeline(END, [a1, a2], out, prereg=pre)
+        finally:
+            fcntl.flock(lock.fileno(), fcntl.LOCK_UN)
+            lock.close()
+            ps.subprocess.run = real_run
+        assert busy == ['busy'], busy
+        assert busy_calls == [], busy_calls
+        assert open(out).read() == 'OLD REPORT\n'
+        print("concurrent pipeline is locked out        : OK")
+
         # post-marker acceptance line: the daemon log must carry the six-node
         # result, and a failing check must print loudly (not just a bare rc)
         class RA:

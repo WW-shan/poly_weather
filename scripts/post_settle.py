@@ -21,7 +21,7 @@ daemons, so afterwards this process idles instead of exiting).
   python3 scripts/post_settle.py --watch \
       --cohort 2026-10-14T12:00:00Z 2026-10-15T12:00:00Z
 """
-import os, sys, json, time, argparse, subprocess
+import os, sys, json, time, argparse, subprocess, fcntl
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from pmlib import resolved_winner, market_due
@@ -120,6 +120,29 @@ def run_soft(cmd, sink):
 
 
 def run_pipeline(cohort, arm_dirs, out_path, prereg=None, python='python3'):
+    """Serialize writers per report, then run the frozen pipeline.
+
+    A manual --force can fire while the daemon is mid-chain for the same
+    cohort.  Both writers use the same .tmp path, so one os.replace() could
+    consume the other's file (FileNotFoundError) and the embedded self-check
+    could read a half-written report.  Hold an advisory lock from before the
+    first byte of the tmp report until the finished report is published; a
+    second writer backs off immediately with ['busy'] and changes nothing."""
+    lock_path = out_path + '.lock'
+    lock_fh = open(lock_path, 'a')
+    try:
+        try:
+            fcntl.flock(lock_fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            return out_path, ['busy']
+        return _run_pipeline_body(cohort, arm_dirs, out_path, prereg, python)
+    finally:
+        # Closing the descriptor releases the flock, but only after the body
+        # has fully written and replaced the report (or left it untouched).
+        lock_fh.close()
+
+
+def _run_pipeline_body(cohort, arm_dirs, out_path, prereg=None, python='python3'):
     """Run the frozen sequence, tee to out_path.
 
     Returns (report path, n_failed): a non-zero step must NOT be treated as a

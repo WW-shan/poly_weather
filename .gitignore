@@ -55,3 +55,7 @@ data/equity_curve.json
 # large intermediate readouts (summaries live in FINDINGS/CONCLUSION)
 data/snapshots/queue_survival_*.json
 data/queue_replay.jsonl
+
+# post_settle in-flight report + advisory writer lock
+data/post_settle_*.txt.tmp
+data/post_settle_*.txt.lock
