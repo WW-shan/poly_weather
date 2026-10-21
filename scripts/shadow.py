@@ -579,6 +579,8 @@ def main():
                     help="C6: only quote buckets with lo<=p_yes<=hi, e.g. 0.15,0.85")
     ap.add_argument('--max-exposure', type=float, default=None,
                     help='override CFG max_exposure (C6 half-capital variant)')
+    ap.add_argument('--size', type=float, default=None,
+                    help='override CFG max quote size (target-address size test)')
     ap.add_argument('--highest-only', action='store_true',
                     help='quote only highest-temperature markets (the target '
                          'account sample is 100%% highest-temperature)')
@@ -602,6 +604,9 @@ def main():
     if a.max_exposure is not None:
         CFG['max_exposure'] = a.max_exposure
         print(f"max_exposure = ${a.max_exposure}", flush=True)
+    if a.size is not None:
+        CFG['size'] = a.size
+        print(f"quote size = {a.size:.1f} shares", flush=True)
     if a.value_gate:
         CFG['value_gate'] = True
         print("value_gate ON: only bid a leg priced <= weather fair value")

@@ -55,6 +55,15 @@ def main():
     out = sh.make_quotes(books2, tok, vol, {COND: 0.5}, st, gate=True)
     assert out == [], "excluded city must not be quoted"
     print("exclude_cities filter                      : OK")
+    # target-address size test: CFG['size'] caps both legs at 5 shares
+    sh.CFG['size'] = 5
+    out = sh.make_quotes(books, tok, vol, {COND: 0.5}, st, gate=True)
+    assert len(out) == 1, out
+    _s, _c, yo, no = out[0]
+    assert yo['size'] == 5 and no['size'] == 5, (yo['size'], no['size'])
+    sh.CFG['size'] = saved['size']
+    print("size=5 caps both legs                      : OK")
+
     # size_map (reward-size): fixed size survives the inventory rebalance
     sh.CFG['size_map'] = {COND: 100}
     st2 = dict(positions={COND: dict(yes=500.0, no=0.0, yes_cost=150.0, no_cost=0.0,
