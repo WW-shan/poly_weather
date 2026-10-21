@@ -50,6 +50,8 @@ ARMS = [
     ('data/shadow_h8fs7', 'y.7+minyes.10+fav10@.70+c30', dict(cap=8000.0)),
     ('data/shadow_h8join', 'highest+$8k+5sh+join+c30', dict(cap=8000.0)),
     ('data/shadow_h8join7', 'join+y.7+minyes.10+fav10@.70', dict(cap=8000.0)),
+    ('data/shadow_h8fs10', 'y.7+minyes.10+size10+fav20@.70', dict(cap=8000.0)),
+    ('data/shadow_h8fs20', 'y.7+minyes.10+size20+fav40@.70', dict(cap=8000.0)),
     ('data/shadow_tight', 'spread<=5c', dict()),
     ('data/shadow_nw', 'non-weather (C1)', dict()),
 ]
