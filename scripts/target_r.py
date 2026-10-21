@@ -21,7 +21,7 @@ Two views:
   trailing W   conditions with a fill in [t_end-W, t_end]   (right-censored)
   uncensored   conditions whose FIRST fill is >= W before t_end (full time to pair)
 """
-import json, glob, re, sys, os, time
+import json, glob, re, sys, os, time, argparse
 
 def load_target():
     rows = []
@@ -40,8 +40,7 @@ def load_target():
         out.append((r['conditionId'], r.get('outcome', ''), r['timestamp']))
     return out
 
-def load_ours():
-    p = 'data/shadow/events.jsonl'
+def load_ours(p='data/shadow/events.jsonl'):
     if not os.path.exists(p): return []
     out = []
     for l in open(p):
@@ -91,22 +90,35 @@ def line(name, rows):
         print(f"  {W/3600:>7.1f}h{n:>8}{b:>7}{o:>7}{(b/n if n else 0):>8.3f}")
 
 def main():
-    tgt = load_target(); ours = load_ours()
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--dirs', nargs='+', default=['data/shadow'],
+                    help='shadow state dirs to compare against the target')
+    a = ap.parse_args()
+    tgt = load_target()
     print("=" * 62)
     print("REALIZED pairing rate r  (both legs | >=1 leg), break-even = 0.333")
     print("=" * 62)
     line("TARGET desk (benchmark, +$38.2K)", tgt)
-    line("OUR shadow desk", ours)
+    arms = {}
+    for d in a.dirs:
+        rows = load_ours(os.path.join(d, 'events.jsonl'))
+        arms[d] = rows
+        line(f"OUR {d}", rows)
     # side-by-side at matched short windows
-    if tgt and ours:
-        te, to = max(t for _, _, t in tgt), max(t for _, _, t in ours)
-        print("\n== matched trailing windows: target vs ours ==")
-        print(f"  {'window':>8}{'target r':>10}{'n':>6}{'ours r':>9}{'n':>6}")
-        for W in (900, 1800, 3600, 7200):
-            bt, ot = r_trailing(tgt, W, te); bo, oo = r_trailing(ours, W, to)
-            nt, no = bt + ot, bo + oo
-            print(f"  {W/3600:>7.1f}h{(bt/nt if nt else 0):>10.3f}{nt:>6}"
-                  f"{(bo/no if no else 0):>9.3f}{no:>6}")
+    if tgt:
+        te = max(t for _, _, t in tgt)
+        for d, ours in arms.items():
+            if not ours:
+                continue
+            to = max(t for _, _, t in ours)
+            print(f"\n== matched trailing windows: target vs {d} ==")
+            print(f"  {'window':>8}{'target r':>10}{'n':>6}{'ours r':>9}{'n':>6}")
+            for W in (900, 1800, 3600, 7200):
+                bt, ot = r_trailing(tgt, W, te)
+                bo, oo = r_trailing(ours, W, to)
+                nt, no = bt + ot, bo + oo
+                print(f"  {W/3600:>7.1f}h{(bt/nt if nt else 0):>10.3f}{nt:>6}"
+                      f"{(bo/no if no else 0):>9.3f}{no:>6}")
 
 if __name__ == '__main__':
     main()
