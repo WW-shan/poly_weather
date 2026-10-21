@@ -2,15 +2,29 @@
 
 > 目标:复现/超越已验证盈利账户 `0x496f76BD5Cf4c2819C710aE90Ed1C84B2dc6FA5D`
 > (+$38.2K / $4M 量)的天气市场做市策略。
-> **代码侧与本地证据链已就绪,但研究结论尚未 FINAL(截至 2026-10-21 21:15 CST)。**
-> 进度:`final_audit --symmetric-only` **只剩 `batches 6/8` 一项 FAIL**(coverage/
-> acceptance/criterion1/fills/arms/preflight 全 PASS);10-14..10-19 六批已 **100% 结算**,
-> 10-15/16/17/18/19 均 **ACCEPTED 6/6**(10-14 legacy 例外);10-19 终值 Δbatch
-> **+$22.50**(对称胜);10-20 **37/195(19%)**、10-21 **0/125** 等待 UMA 结算。
+> **代码侧与本地证据链已就绪,但研究结论尚未 FINAL(截至 2026-10-21 22:35 CST)。**
+> `final_audit --symmetric-only` = **10/11 PASS,只剩 `batches 6/8`**
+> (coverage/acceptance/criterion1/batch-deltas/verdict/prereg/ledger/fills/arms(20)/
+> preflight 全 PASS)。10-14..10-19 六批 **100% 结算**,10-15..10-19 **ACCEPTED 6/6**,
+> 10-19 Δbatch **+$22.50**(对称胜)。
+> **唯一阻塞是外部 UMA 结算(不是代码)**:10-20 仍 **37/195**,其中 157/158 未结条件
+> 报 **"no UMA proposal indexed"**;抽查市场 `endDate=2026-10-20T12:00:00Z`、
+> CLOB `closed=false`——预言机还没提案,无法也不应提前按价格结算。10-21 0/125、
+> 10-22 0/12。
 > **策略决定(2026-10-21 15:05)**:用户明确**实盘只做对称做市**,价值门控仅保留
 > 为研究对照,不上真机。对称-only 上线门禁用
 > `python3 scripts/final_audit.py --symmetric-only`;它仍要求 8 批 100%、每批 6/6、
 > ledger/fills/arms/preflight 全绿,只跳过 A/B 分支选择。
+> **上线硬门(全部满足才通知用户上 VPS)**:①`final_audit --symmetric-only` →
+> **ALL CHECKS PASSED**;②`CONCLUSION.md` 改为 **FINAL**;③`verdict_preflight.py` →
+> **READY**(现已 READY);④`forward_gate.py --min-age 120` 有候选 **PASS**
+> (h8s5 需跑到 ~10-26);⑤h8s5 **首次真实 settle**(10-22 12Z cohort)净为正。
+> **预计时间线**:10-20 到 100% 约 **10-25~27**(10-19 用 53.6h,10-20 同年龄慢约 4x),
+> 10-21 随后 **10-27~28**;forward gate ~10-26。**不会早于 10-26 全部通过。**
+> **实盘配置**:h8s5(highest-only / 5 股 / 不加 C7)。$8k 为用户指定上限,但 h8s5
+> 实际库存仅 ~$850(10.5%),$2–3k 已足够;$8k 不会缩小收益差距,只作 headroom。
+> 并行研究 arm(不参与主判据):`shadow_h8c30`(cycle 30s 测重挂深度)、
+> `shadow_h8fs`(贵腿 size 10)、`shadow_h8dg`(min_p_side 0.08 死腿过滤)。
 > **在该命令输出 ALL CHECKS PASSED、`CONCLUSION.md` 改为 FINAL、且
 > `verdict_preflight.py` 报 READY 之前,不要上真实资金。**
 >
