@@ -88,6 +88,35 @@ def test_unresolved_not_settled():
     print("settle: closed-but-unresolved (both winners false) skipped : OK")
 
 
+def test_missing_end_is_backfilled_then_settles():
+    """OFFLINE regression for the 2026-10-19 Toronto 21 position: a fill from
+    a late print can create a position after the market left the universe, so
+    it has no `end`.  settle() must skip it until freeze_ends() backfills the
+    date from tape history, then redeem it normally."""
+    import pmlib
+    real_cache, real_fetch = pmlib.resolved_cache, pmlib.fetch
+    pmlib.resolved_cache = lambda: {'0xlate': {'yes': False, 'no': True}}
+    pmlib.fetch = lambda url, **kw: None
+    try:
+        end = '2026-10-19T12:00:00Z'
+        st = dict(cash=0.0, realized=0.0, positions={
+            '0xlate': dict(yes=6.0, no=0.0, yes_cost=4.0, no_cost=0.0),
+        })
+        fh = io.StringIO()
+        assert shadow.settle(st, fh, universe_end={}) == 0
+        assert st['positions']['0xlate']['yes'] == 6.0
+        shadow.freeze_ends(st, {'0xlate': end})
+        assert st['positions']['0xlate']['end'] == end
+        fh = io.StringIO()
+        assert shadow.settle(st, fh, universe_end={}) == 1
+        assert st['positions']['0xlate']['settled']['yes'] is False
+        assert abs(st['cash']) < 1e-9, st['cash']      # held YES, NO won
+    finally:
+        pmlib.resolved_cache = real_cache
+        pmlib.fetch = real_fetch
+    print("settle: missing end -> backfill -> redeem : OK")
+
+
 def test_settle_uses_permanent_cache():
     """OFFLINE: a condition already in pmlib's permanent resolution cache must
     settle WITHOUT any network fetch.  Regression for the 2026-10-19 lag: the
@@ -246,6 +275,7 @@ def find_pair(evs, cache):
 
 def main():
     test_unresolved_not_settled()
+    test_missing_end_is_backfilled_then_settles()
     test_settle_uses_permanent_cache()
     test_settle_cache_hits_not_capped()
     test_settle_cache_drain_without_fetch_flag()
