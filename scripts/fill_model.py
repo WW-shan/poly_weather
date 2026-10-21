@@ -72,7 +72,7 @@ def quotable(yb, ya, nb, na, cfg):
 
 CFG = dict(mid_tol=0.02, min_mid=0.03, max_mid=0.97, max_spread=0.15)
 
-def run(ticks=0, pair_window=3600, max_book_age=600, cfg=CFG, prints=None, books=None, amap=None, since=None, fav_frac=0.0):
+def run(ticks=0, pair_window=3600, max_book_age=600, cfg=CFG, prints=None, books=None, amap=None, since=None, fav_frac=0.0, return_fills=False):
     ticks_ = ticks
     prints = prints if prints is not None else load_prints('data/tape/gt.jsonl','data/tape/trades.jsonl')
     books  = books  if books  is not None else load_books()
@@ -164,12 +164,15 @@ def run(ticks=0, pair_window=3600, max_book_age=600, cfg=CFG, prints=None, books
         if tmax - t_first >= pair_window:          # bucket observed for a full window
             if paired: both_m += 1
             else: one_m += 1
-    return dict(span_h=span_h, buckets=n_buckets, fills=n_fills, shares=shares,
-                fph=n_fills/span_h, sph=shares/span_h, tmax=tmax,
-                both=both, one=one, r=both/(both+one) if (both+one) else 0.0,
-                both_m=both_m, one_m=one_m,
-                r_m=both_m/(both_m+one_m) if (both_m+one_m) else 0.0,
-                med_size=st.median([s for v in fills.values() for _,_,s in v]) if fills else 0)
+    res = dict(span_h=span_h, buckets=n_buckets, fills=n_fills, shares=shares,
+               fph=n_fills/span_h, sph=shares/span_h, tmax=tmax,
+               both=both, one=one, r=both/(both+one) if (both+one) else 0.0,
+               both_m=both_m, one_m=one_m,
+               r_m=both_m/(both_m+one_m) if (both_m+one_m) else 0.0,
+               med_size=st.median([s for v in fills.values() for _,_,s in v]) if fills else 0)
+    if return_fills:
+        res['fills_by_leg'] = fills
+    return res
 
 if __name__ == '__main__':
     import argparse
