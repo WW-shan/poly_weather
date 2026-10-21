@@ -4534,3 +4534,52 @@ umaResolutionStatus='disputed'`;CLOB 同样 `closed=False`。
 实盘双锁复验通过);FINAL 的唯一阻塞是 **Polymarket/UMA 外部结算**。
 watchers(`post_settle`/`finalize_watch`/`prereg`/watchdog)继续运行,
 一旦 `.done` 落地会自动生成报告与草稿。
+
+## 143. 10-19 不结算的真实机制：逐档位 UMA 提案 + 争议(2026-10-21 13:0x)
+
+用户质疑“为什么只是等”。这次查到根因，不是本地故障，而是 **Polymarket 的
+逐档位 UMA 提案/争议机制**：
+
+**机制**
+- 每个城市-日期事件是 neg-risk 事件,但**每个温度档位有独立的 UMA 请求**
+  (`questionID` 每档不同,`negRiskRequestID` 为事件级)。
+- resolver 对每档提议 YES(1e18)或 NO(0),liveness 只有 **900 秒**
+  (`customLiveness=900`,`umaBond=250`)。
+- 任何一方 dispute 后,该档进入 UMA DVM(代币投票),**可能数天**。
+- 我们抽到的状态历史:`umaResolutionStatuses =
+  ["proposed","proposed","disputed","disputed"]` —— 已经历两轮提案+争议。
+
+**现场证据:resolver 提案 vs ASOS 实际最高温**
+
+| 事件 | ASOS 实际 | resolver 提议 YES | 争议档位 |
+|---|---|---|---|
+| Paris high | **13.0°C** | 13°C(正确) | 7/11 |
+| Warsaw | **9.0°C** | **10°C(错误)** | 11/11 |
+| Milan | 20.0°C | 20°C(正确) | 7/11 |
+| Sao Paulo | 22.0°C | 22°C(正确) | 7/11 |
+| Paris low | 3.0°C | 3°C(正确) | 10/11 |
+
+数据源:Iowa State ASOS(LFPB/EPWA/LIMC/SBGR)当日 tmpf 换算 °C;
+提案值来自 Polymarket 页面内嵌的 `/api/market/resolutionData`。
+
+**结论**
+1. **Warsaw 是错误提案**:实际 9°C,resolver 却提 10°C YES,所以 11 个档位全被争议。
+2. 其他城市提案与 ASOS 一致,但仍被争议——说明**落败档位持有者有经济动机去
+   dispute**(拖延/赌 DVM 改判),争议本身不等于提案错误。
+3. 未争议的档位正常 resolved;争议档位保持 OPEN,所以出现“部分结算”。
+4. 何时结束取决于 UMA DVM,不由我们控制;人工猜结果违反预注册。
+
+**我们的暴露(仅情景估计,非判定)**:按城市内所有持仓重算,
+
+| 情景 | sym | vg | Δ(sym-vg) |
+|---|---:|---:|---:|
+| Paris high 13°C(提议=实际) | −$13.10 | +$4.44 | **−$17.55** |
+| Warsaw 9°C(实际) | **+$92.61** | **+$95.67** | −$3.06 |
+| Warsaw 10°C(错误提议) | −$24.53 | −$40.93 | +$16.41 |
+| Milan 20°C | −$22.93 | −$11.77 | −$11.16 |
+| Sao Paulo 22°C | +$0.68 | −$0.04 | +$0.72 |
+| Paris low 3°C | −$1.21 | −$1.32 | +$0.11 |
+
+**要点**:Warsaw 是绝对 P&L 的最大摆幅(正确 9°C 时两臂各 +$93/+$96;错误
+10°C 时各 −$25/−$41);Paris 是**方向差**的最大摆幅(Δ −$17.55)。这些只是
+ASOS 情景,不是结算结果,继续等 `.done`。
