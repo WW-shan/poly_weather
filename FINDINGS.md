@@ -4624,3 +4624,29 @@ python3 scripts/dispute_watch.py --cohort 2026-10-19T12:00:00Z
 - 10-19 报告重跑:1 个 header / 1 个 `end of report` / 1 个 equity verdict;
   `verdict_check` **ACCEPTED 6/6**。
 - 全量 `scripts/test_*.py`(49 个测试脚本)通过,含并发锁与 100% 自动冻结用例。
+
+## 145. 10-19 剩余 7 档的事件级真相(2026-10-21 14:35)
+
+逐事件抓 Gamma 全量档位后,7 个未结算不是 7 个独立争议:
+
+| 事件 | 事件内状态 | 我们持有的未结算档 | 机制 |
+|---|---|---|---|
+| Toronto high | 13°C/14°C `disputed`;其余 9 档 `hist=[]` | 18/20/21 | 事件被底部两档的 DVM 卡住 |
+| Paris low | 7 档 `resolved`;2/3°C `proposed`(dispute 后重提) | 2/3 | 只剩这两档,过 liveness 应结算 |
+| Sao Paulo high | 16°C `disputed`;22°C `proposed`;其余 `resolved` | 22 | 22 被 16°C 的 DVM 卡住 |
+| Mexico City high | **11 档全部 `hist=[]`** | 24 | resolver 尚未对任何档提案 |
+
+ASOS 核对(5-min tmpf 换算 °C):
+
+- Toronto CYYZ 10-19 最高 **21.0°C**(19:00 UTC)→ 21°C 档 YES;
+  市场定价 0.9805,一致。
+- Mexico City MMMX 10-19 最高 **23.0°C**(21:40 UTC)→ 24°C 档 NO;
+  市场定价 NO 0.9975,一致。
+
+所以不是“数据不明”,而是 **resolver 的提案队列 + 事件级锁**:同一 neg-risk
+事件里只要有一档进了 DVM,其余档可能全部保持 OPEN;Mexico City 则是整个
+事件还没开始提案。这两种都不由我们控制,也不应靠猜结果绕过预注册。
+
+**旁证**:Toronto 被争议的是 13°C/14°C 两个底部档(价格仅 0.001),而规则里
+有“NOAA 数据缺失则按最低档”的兜底条款——落败档持有者有动机 dispute 底部
+档,把事件拖进 DVM 赌兜底解释。这是情景假设,不是已证实的动机。
