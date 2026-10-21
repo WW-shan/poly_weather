@@ -67,6 +67,22 @@ def test_freeze_ends():
     print("freeze_ends: backfills missing, never overwrites, idempotent : OK")
 
 
+def test_highest_only_filter():
+    uni = [
+        dict(conditionId='0xh', slug='highest-temperature-in-tokyo-on-october-19-2026-21c'),
+        dict(conditionId='0xl', slug='lowest-temperature-in-tokyo-on-october-19-2026-5c'),
+    ]
+    tok = {'0xh': ('hy', 'hn'), '0xl': ('ly', 'ln'),
+           '_end': {'0xh': 'E_H', '0xl': 'E_L'}}
+    vol = {'0xh': 100, '0xl': 200}
+    tick = {'0xh': 0.01, '0xl': 0.001}
+    t2, v2, k2 = shadow.highest_only_filter(uni, tok, vol, tick)
+    assert set(t2) == {'0xh', '_end'}, t2
+    assert t2['_end'] == {'0xh': 'E_H', '0xl': 'E_L'}   # metadata preserved
+    assert v2 == {'0xh': 100} and k2 == {'0xh': 0.01}, (v2, k2)
+    print("highest-temp-only filter                  : OK")
+
+
 def test_end_map_persisted_and_history_backfill():
     # _end is state, not scratch: it must survive a restart.  Before this,
     # save_state() dropped every '_'-prefixed key, so a position whose market
@@ -118,6 +134,7 @@ def test_atomic_write():
 def main():
     test_load_universe_fallback()
     test_freeze_ends()
+    test_highest_only_filter()
     test_end_map_persisted_and_history_backfill()
     test_atomic_write()
     print("\nALL SHADOW-STATE TESTS PASSED")

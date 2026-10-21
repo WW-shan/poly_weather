@@ -107,6 +107,12 @@ PROCS = {
                    ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_c1k',
                     '--max-exposure', '1000', '--minutes', '1440', '--cycle', '90'],
                    'scripts/shadow.py --state-dir data/shadow_c1k'),
+    # Target-address market-type match: its activity sample is 100% highest-
+    # temperature; our 3% lowest-temperature slice realized -$90.7.
+    'shadow_h': ('logs_shadow_h.txt',
+                 ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h',
+                  '--highest-only', '--minutes', '1440', '--cycle', '90'],
+                 'scripts/shadow.py --state-dir data/shadow_h'),
     # Symmetric-only scaling test: the primary desk is pinned at its $2k cap
     # (inventory ~= $1.9k), so fills are budget-limited.  $5k isolates whether
     # more capital raises fill density / pair completion without changing the

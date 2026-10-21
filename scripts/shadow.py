@@ -496,6 +496,17 @@ def _book_settle(st, events_fh, cond, win):
 
 
 # ---------------------------------------------------------------- quotes
+def highest_only_filter(uni, tok, vol, tick):
+    """Keep only highest-temperature markets; preserve tok['_end'] metadata."""
+    keep = {r['conditionId'] for r in uni
+            if 'highest-temperature' in (r.get('slug') or '')}
+    out_tok = {c: v for c, v in tok.items() if c in keep}
+    if '_end' in tok:
+        out_tok['_end'] = tok['_end']
+    return (out_tok, {c: v for c, v in vol.items() if c in keep},
+            {c: v for c, v in tick.items() if c in keep})
+
+
 def make_quotes(books, tok, vol, pys, st, tick=None, gate=None):
     gate = GATE if gate is None else gate
     inv = {c: (p['yes'], p['no'],
@@ -568,6 +579,9 @@ def main():
                     help="C6: only quote buckets with lo<=p_yes<=hi, e.g. 0.15,0.85")
     ap.add_argument('--max-exposure', type=float, default=None,
                     help='override CFG max_exposure (C6 half-capital variant)')
+    ap.add_argument('--highest-only', action='store_true',
+                    help='quote only highest-temperature markets (the target '
+                         'account sample is 100%% highest-temperature)')
     a = ap.parse_args()
     SHADOW = a.state_dir
     BOOKS_FILE = a.books_file
@@ -642,6 +656,8 @@ def main():
             if iv['t1'] is None: iv['t1'] = int(now_book)
         st['intervals'] = [iv for iv in st['intervals'] if iv['t1'] > now_book - 7200]
         uni, tok, vol, tick = load_universe()
+        if a.highest_only:
+            tok, vol, tick = highest_only_filter(uni, tok, vol, tick)
         # _end must be sticky AND persisted: a market disappears from the
         # universe at its endDate, exactly when settle() still needs its date.
         st['_end'] = merge_ends(st.get('_end'), tok.get('_end'))

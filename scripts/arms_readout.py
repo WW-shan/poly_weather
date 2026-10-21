@@ -29,6 +29,7 @@ ARMS = [
     ('data/shadow_e2', 'min_edge 2%', dict(edge=0.02)),
     ('data/shadow_c1k', 'cap $1000', dict(cap=1000.0)),
     ('data/shadow_c5k', 'cap $5000', dict(cap=5000.0)),
+    ('data/shadow_h', 'highest-temp only', dict()),
     ('data/shadow_nw', 'non-weather (C1)', dict()),
 ]
 CITY_RE = re.compile(r'temperature-in-([a-z0-9-]+?)-on-')
