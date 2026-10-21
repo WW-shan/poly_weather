@@ -43,11 +43,17 @@ def target():
                 conds=len({r['conditionId'] for r in tr}), resid=5232.0)
 
 
-def arm(a):
+def arm(a, warmup_min=0.0):
     ev = [json.loads(l) for l in open(a + '/events.jsonl') if l.strip()]
-    f = [e for e in ev if e.get('ev') == 'fill']
     s = json.load(open(a + '/state.json'))
-    span = (time.time() - s.get('started', time.time())) / 3600
+    started = s.get('started', time.time())
+    cut = started + warmup_min * 60
+    # exclude the startup replay burst: on a fresh state the first cycle books
+    # fills against the last ~2h of tape, so print_ts is far before `started`.
+    f = [e for e in ev if e.get('ev') == 'fill'
+         and (e.get('print_ts') or e.get('ts', 0)) >= cut]
+    ev = [e for e in ev if e.get('ts', 0) >= cut]
+    span = (time.time() - started) / 3600 - warmup_min / 60
     px = [float(e['price']) for e in f]
     sz = [float(e['size']) for e in f]
     buy = sum(float(e['price']) * float(e['size']) for e in f)
@@ -69,8 +75,13 @@ def arm(a):
 
 def main():
     t = target()
-    arms = [arm(a) for a in ['data/shadow', 'data/shadow_c1k', 'data/shadow_c5k',
-                             'data/shadow_c8k', 'data/shadow_h8s5', 'data/shadow_h8f50']]
+    import argparse
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--warmup-min', type=float, default=0.0)
+    args = ap.parse_args()
+    arms = [arm(a, args.warmup_min) for a in
+            ['data/shadow', 'data/shadow_c1k', 'data/shadow_c5k',
+             'data/shadow_c8k', 'data/shadow_h8s5', 'data/shadow_h8f50']]
     print(f"TARGET window {t['span']:.1f}h; arms are their own age\n")
     hdr = (f"{'':18s}{'age_h':>6}{'f/min':>6}{'size':>6}{'price':>6}"
            f"{'<0.1':>6}{'>=0.9':>6}{'buy$/day':>9}{'inv$':>7}"
