@@ -17,6 +17,12 @@
 | `simulate.py` | P&L 模型与敏感性分析 |
 | `analyze_edge.py` / `analyze_regimes.py` | 静态 edge 与切片分析 |
 | `load_all.py` | 汇总已抓取的目标钱包历史 |
+| `target_pnl.py` | 参考地址**真实**总账: `Σ realizedPnl + Σ cashPnl`（资料页 headlinePnl 是 realized-only） |
+| `target_conversions.py` | 解码目标 373 笔 neg-risk CONVERSION 的 indexSet/amount，证明是公平价值中性调仓 |
+| `target_ops.py` / `compare_target.py` | 目标 vs 我们的成交节奏、size、pair/merge 延迟对比 |
+| `settle_rates.py` | **干净回放**的逐腿结算率（per-print cap 去重）；只有 >=0.60 的腿正 EV |
+| `settle_projection.py` | 用 `settle_rates` 的干净费率投影各 arm 残余结算 |
+| `arm_econ.py` | 单表: merge + 结算投影 + net/vol + net/day + 彩票尾巴/保险仓 |
 
 ## 执行层
 | 脚本 | 作用 |
