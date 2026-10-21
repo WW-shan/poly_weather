@@ -1068,7 +1068,8 @@ def apply_config(a):
              ('max_spread', getattr(a, 'max_spread', None)),
              ('min_edge', getattr(a, 'min_edge', None)),
              ('fav_improve_frac', getattr(a, 'fav_improve_frac', None)),
-             ('min_p_side', getattr(a, 'min_p_side', None))]
+             ('min_p_side', getattr(a, 'min_p_side', None)),
+             ('max_mid', getattr(a, 'max_yes_mid', None))]
     for k, v in pairs:
         if v is None:
             continue
@@ -1132,6 +1133,8 @@ def main():
     ap.add_argument('--min-p-side', type=float, default=None,
                     help='C11 dead-leg filter: skip legs the model puts within '
                          'this distance of 0/1 (e.g. 0.08)')
+    ap.add_argument('--max-yes-mid', type=float, default=None,
+                    help='C12: never quote buckets with YES mid above this (e.g. 0.7)')
     ap.add_argument('--show-config', action='store_true',
                     help='print the effective quote config and exit (offline)')
     a = ap.parse_args()

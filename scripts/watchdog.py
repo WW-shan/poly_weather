@@ -165,6 +165,14 @@ PROCS = {
     # cohort; skip legs the model puts within 0.08 of 0/1.  This is a narrow
     # risk overlay, NOT a full value gate: it only removes near-certain losers
     # and keeps the symmetric market-making book otherwise intact.
+    # C12: match the target desk's hard ceiling -- it trades 0% of shares in
+    # buckets whose YES mid is above 0.7.  Quoting high-YES buckets leaves
+    # cheap-NO residual (loses whenever the likely bucket wins).
+    'shadow_h8y7': ('logs_shadow_h8y7.txt',
+                    ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h8y7',
+                     '--highest-only', '--max-exposure', '8000', '--size', '5',
+                     '--max-yes-mid', '0.7', '--minutes', '1440', '--cycle', '90'],
+                    'scripts/shadow.py --state-dir data/shadow_h8y7'),
     'shadow_h8dg': ('logs_shadow_h8dg.txt',
                     ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h8dg',
                      '--highest-only', '--max-exposure', '8000', '--size', '5',
