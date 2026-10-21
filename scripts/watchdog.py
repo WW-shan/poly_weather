@@ -145,6 +145,14 @@ PROCS = {
                       '--fav-improve-frac', '0.5',
                       '--minutes', '1440', '--cycle', '90'],
                      'scripts/shadow.py --state-dir data/shadow_h8f50'),
+    # C9: re-quote speed.  Target does 7 fills/condition (median) vs our 2 and
+    # merges in 176s vs our 418s.  A 30s cycle tracks the touch and re-fills
+    # the same market far more often than the 90s default.
+    'shadow_h8c30': ('logs_shadow_h8c30.txt',
+                     ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h8c30',
+                      '--highest-only', '--max-exposure', '8000', '--size', '5',
+                      '--cycle', '30', '--minutes', '1440'],
+                     'scripts/shadow.py --state-dir data/shadow_h8c30'),
     # C8: tight-book test.  All-temperature books have pair sum ~0.91 (fake
     # edge); highest-only books are ~0.99.  Isolate whether TIGHTNESS (not the
     # highest-temp label) is the causal filter, which would unlock more volume.
