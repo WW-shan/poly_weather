@@ -107,6 +107,14 @@ PROCS = {
                    ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_c1k',
                     '--max-exposure', '1000', '--minutes', '1440', '--cycle', '90'],
                    'scripts/shadow.py --state-dir data/shadow_c1k'),
+    # Symmetric-only scaling test: the primary desk is pinned at its $2k cap
+    # (inventory ~= $1.9k), so fills are budget-limited.  $5k isolates whether
+    # more capital raises fill density / pair completion without changing the
+    # signal or the value gate.
+    'shadow_c5k': ('logs_shadow_c5k.txt',
+                   ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_c5k',
+                    '--max-exposure', '5000', '--minutes', '1440', '--cycle', '90'],
+                   'scripts/shadow.py --state-dir data/shadow_c5k'),
     # C1 step 2: non-weather (crypto threshold-ladder + friends) read-only
     # shadow desk on its own tape (FINDINGS §94)
     'shadow_nw': ('logs_shadow_nw.txt',
