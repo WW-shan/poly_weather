@@ -39,6 +39,8 @@ ARMS = [
     ('data/shadow_h8c30', 'highest+$8k+5sh+cycle30', dict(cap=8000.0)),
     ('data/shadow_h8fs', 'highest+$8k+5sh+favsize10', dict(cap=8000.0)),
     ('data/shadow_h8dg', 'highest+$8k+5sh+dead-leg0.08', dict(cap=8000.0)),
+    ('data/shadow_h8y7', 'highest+$8k+5sh+yes<=0.7', dict(cap=8000.0)),
+    ('data/shadow_h8f20', 'highest+$8k+5sh+favsize20', dict(cap=8000.0)),
     ('data/shadow_tight', 'spread<=5c', dict()),
     ('data/shadow_nw', 'non-weather (C1)', dict()),
 ]

@@ -168,6 +168,14 @@ PROCS = {
     # C12: match the target desk's hard ceiling -- it trades 0% of shares in
     # buckets whose YES mid is above 0.7.  Quoting high-YES buckets leaves
     # cheap-NO residual (loses whenever the likely bucket wins).
+    # C13: dose-response on the insurance leg.  Target's cheap-leg p90 is ~20
+    # shares; h8fs uses 10, base uses 5.  Does sizing the >=0.90 leg to 20 lift
+    # merge recovery / residual quality toward the target?
+    'shadow_h8f20': ('logs_shadow_h8f20.txt',
+                     ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h8f20',
+                      '--highest-only', '--max-exposure', '8000', '--size', '5',
+                      '--fav-size', '20', '--minutes', '1440', '--cycle', '90'],
+                     'scripts/shadow.py --state-dir data/shadow_h8f20'),
     'shadow_h8y7': ('logs_shadow_h8y7.txt',
                     ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h8y7',
                      '--highest-only', '--max-exposure', '8000', '--size', '5',
