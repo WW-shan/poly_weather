@@ -176,6 +176,13 @@ PROCS = {
                       '--highest-only', '--max-exposure', '8000', '--size', '5',
                       '--fav-size', '20', '--minutes', '1440', '--cycle', '90'],
                      'scripts/shadow.py --state-dir data/shadow_h8f20'),
+    # C12b: the only profitable entry band in real settlement was YES 0.1-0.3;
+    # 0.7-0.9 was -33% ROI.  Restrict quoting to YES mid <= 0.3.
+    'shadow_h8y3': ('logs_shadow_h8y3.txt',
+                    ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h8y3',
+                     '--highest-only', '--max-exposure', '8000', '--size', '5',
+                     '--max-yes-mid', '0.3', '--minutes', '1440', '--cycle', '90'],
+                    'scripts/shadow.py --state-dir data/shadow_h8y3'),
     'shadow_h8y7': ('logs_shadow_h8y7.txt',
                     ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h8y7',
                      '--highest-only', '--max-exposure', '8000', '--size', '5',
