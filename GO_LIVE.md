@@ -1,7 +1,7 @@
 # 实盘上线清单(GO-LIVE)
 
 > 目标:复现参考账户 `0x496f76BD5Cf4c2819C710aE90Ed1C84B2dc6FA5D` 的天气做市执行骨架，
-> 但**不复制它的负 EV 尾巴**。早先的 +$38.2K 是 realized-only；全量仓位
+> 但**不复制它的负 EV 尾巴**。资料页的 +$39.65K 是 realized-only；全量仓位
 > `realizedPnl + cashPnl = −$57.1K`（FINDINGS §195）。实盘目标是正 EV，不是成交量。
 > **代码侧与本地证据链已就绪,但研究结论尚未 FINAL(截至 2026-10-21 22:35 CST)。**
 > `final_audit --symmetric-only` = **10/11 PASS,只剩 `batches 6/8`**

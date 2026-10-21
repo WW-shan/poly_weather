@@ -3,7 +3,7 @@
 Polymarket 天气预测市场的量化研究。参考账户
 `0x496f76BD5Cf4c2819C710aE90Ed1C84B2dc6FA5D`。
 
-> **2026-10-22 重要更正：该账户不是盈利基准。** 早先的 +$38.2K 是 realized-only；
+> **2026-10-22 重要更正：该账户不是盈利基准。** 资料页的 +$39.65K 是 realized-only（页面 tooltip 明确排除未平仓浮亏）；
 > 把 10,500 个未平仓 YES 尾巴按 `realizedPnl + cashPnl` 计入后，真实净盈亏是
 > **−$57.1K**（见 FINDINGS §195、`scripts/target_pnl.py`）。它唯一净正的是
 > YES 0.1–0.3 桶；`<0.1` 的 YES 彩票尾巴亏 −$66K。本项目要学的是它的执行骨架，

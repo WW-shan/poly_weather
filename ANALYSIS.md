@@ -1,6 +1,6 @@
 # Polymarket 天气市场交易者分析
 
-> **2026-10-22 更正：本文的 +$38.2K 是 realized-only，不能当真实盈利。**
+> **2026-10-22 更正：资料页的 +$39.65K 是 realized-only，不能当真实盈利。**
 > 全量未平仓仓位（10,500 个，API 上限）显示 `Σ realizedPnl + Σ cashPnl = −$57.1K`；
 > 其中 `<0.1` YES 尾巴净亏 −$66.2K。当前 leaderboard 今日 PnL 也是 −$492。
 > 以 FINDINGS §195 和 `scripts/target_pnl.py` 为准。
