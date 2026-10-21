@@ -209,6 +209,49 @@ def main():
         assert ps.needs_run(178, 10, 0.8, force=True) == (True, 'force')
         print("100% final freeze is automatic       : OK")
 
+        # End-to-end main() wiring: a .done written at <100% must be promoted
+        # by the NEXT tick at 100% coverage, and the rewritten marker must say
+        # final=true.  This catches wiring bugs that a needs_run() unit test
+        # would miss (marker read, run_pipeline call, marker write).
+        tag = '2099-12-31'
+        cohort = tag + 'T12:00:00Z'
+        mout = os.path.join('data', f'post_settle_{tag}.txt')
+        mdone = os.path.join('data', f'post_settle_{tag}.done')
+        mjson = mdone + '.json'
+        for p_ in (mout, mdone, mjson, mout + '.lock'):
+            try:
+                os.unlink(p_)
+            except FileNotFoundError:
+                pass
+        open(mdone, 'w').write('old\n')
+        json.dump(dict(cohort=cohort, n_open=10, n_resolved=8, final=False),
+                  open(mjson, 'w'))
+        main_calls = []
+        real_status = ps.cohort_status
+        real_pipeline = ps.run_pipeline
+        real_accept = ps.acceptance_check
+        real_argv = sys.argv
+        ps.cohort_status = lambda dirs, end, mem=None: (10, 10, [])
+        ps.run_pipeline = lambda *a, **k: (main_calls.append(a), (mout, []))[1]
+        ps.acceptance_check = lambda *a, **k: (0, 'ACCEPTED (6/6 acceptance nodes)', [])
+        sys.argv = ['post_settle.py', '--cohort', cohort]
+        try:
+            ps.main()
+            marker = json.load(open(mjson))
+            assert marker['final'] is True and marker['n_resolved'] == 10, marker
+            assert len(main_calls) == 1, main_calls
+        finally:
+            sys.argv = real_argv
+            ps.cohort_status = real_status
+            ps.run_pipeline = real_pipeline
+            ps.acceptance_check = real_accept
+            for p_ in (mout, mdone, mjson, mout + '.lock'):
+                try:
+                    os.unlink(p_)
+                except FileNotFoundError:
+                    pass
+        print("main() promotes an 80% marker at 100%   : OK")
+
         # post-marker acceptance line: the daemon log must carry the six-node
         # result, and a failing check must print loudly (not just a bare rc)
         class RA:

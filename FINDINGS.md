@@ -4625,7 +4625,7 @@ python3 scripts/dispute_watch.py --cohort 2026-10-19T12:00:00Z
   `verdict_check` **ACCEPTED 6/6**。
 - 全量 `scripts/test_*.py`(49 个测试脚本)通过,含并发锁与 100% 自动冻结用例。
 
-## 145. 10-19 剩余 7 档的事件级真相(2026-10-21 14:35)
+## 145. 10-19 剩余 7 档的事件级真相(2026-10-21 14:2x)
 
 逐事件抓 Gamma 全量档位后,7 个未结算不是 7 个独立争议:
 
@@ -4651,7 +4651,7 @@ ASOS 核对(5-min tmpf 换算 °C):
 有“NOAA 数据缺失则按最低档”的兜底条款——落败档持有者有动机 dispute 底部
 档,把事件拖进 DVM 赌兜底解释。这是情景假设,不是已证实的动机。
 
-**14:37 CST 复核**:Sao Paulo 16°C 的状态历史已变成
+**14:28 CST 复核**:Sao Paulo 16°C 的状态历史已变成
 `proposed, proposed, disputed, disputed, proposed, proposed, disputed, disputed`
 ——**DVM 裁决后的重新提案又被 dispute 了一次**,事件重新进 DVM。Paris low
 2/3°C 仍是 `proposed`(历史 6 项),说明重提后还在 liveness/索引阶段。
