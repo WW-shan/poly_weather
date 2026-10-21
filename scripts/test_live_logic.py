@@ -74,8 +74,10 @@ class _Pos:
         self.condition_id = cond
 
 class Order:
-    def __init__(self, asset_id, price, id='o1'):
+    def __init__(self, asset_id, price, id='o1', size=5.0, matched=0.0):
         self.asset_id = asset_id; self.price = price; self.id = id
+        # Mirror the SDK OpenOrder: remaining = original_size - size_matched.
+        self.original_size = size; self.size_matched = matched
 
 def test_cancel_opposite():
     tok = {'0xcondA': ('T_A_yes', 'T_A_no'), '0xcondB': ('T_B_yes', 'T_B_no')}
@@ -181,6 +183,29 @@ def test_reconcile():
     cancelled = [ids for k, ids in c.calls if k == 'cancel_orders']
     assert cancelled == [['stale']], cancelled
     print("reconcile managed guard: keep other-market orders  : OK")
+
+def test_reconcile_tops_up_partial_fill():
+    """A partially filled resting order must be topped back up to full size.
+
+    Regression: reconcile used to key only on (token, price), so a 5-share
+    order with 3 shares already matched was treated as "quote present" and left
+    at 2 shares.  Every fill would then shrink the live quote while the shadow
+    desk kept assuming full size -> live depth drifts below backtest.
+    """
+    intents = [dict(token='T1', price=0.05, size=5)]
+    c = FakeClient(open_orders=[Order('T1', 0.05, id='part', size=5, matched=3)])
+    n = live.reconcile(c, intents, live=True)
+    assert n == 1, n
+    assert c.placed and abs(c.placed[0]['size'] - 3.0) < 1e-9, c.placed
+    assert c.calls == [], c.calls            # unchanged price -> no cancel
+    print("reconcile: top up partial fill to full size : OK")
+
+    # Fully resting order -> nothing placed.
+    c = FakeClient(open_orders=[Order('T1', 0.05, id='full', size=5, matched=0)])
+    n = live.reconcile(c, intents, live=True)
+    assert n == 0 and c.placed == [], (n, c.placed)
+    print("reconcile: fully resting order left alone   : OK")
+
 
 def test_fill_detection():
     class T:
@@ -497,6 +522,7 @@ def main():
     test_sdk_items()
     test_merge()
     test_reconcile()
+    test_reconcile_tops_up_partial_fill()
     test_fill_detection()
     test_funder()
     test_preflight()

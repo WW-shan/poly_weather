@@ -378,49 +378,99 @@ def cancel_opposite(client, tok, fill, pmap=None):
         return -1
 
 
+def _order_key(o):
+    """(token, price) key for both an SDK order object and a plain intent dict."""
+    if isinstance(o, dict):
+        tok = o.get('token', o.get('asset_id', ''))
+        px = o.get('price', 0)
+    else:
+        tok = getattr(o, 'asset_id', '')
+        px = getattr(o, 'price', 0)
+    return (str(tok), round(float(px or 0), 4))
+
+
+def _remaining(o):
+    """Shares still resting on an open order.
+
+    The SDK's OpenOrder carries ``original_size`` and ``size_matched``; a
+    partial fill leaves ``remaining = original - matched``.  Older fakes may
+    carry ``remaining_size`` or ``size`` directly.  Treating a partially filled
+    order as "already have the quote" would silently shrink our resting size
+    every time a fill lands -- the live desk would then quote less and less
+    while the shadow desk (which re-creates full-size intervals each cycle)
+    assumes it is topped back up.
+    """
+    for name in ('remaining_size', 'size'):
+        v = getattr(o, name, None)
+        if v is not None:
+            try:
+                return max(0.0, float(v))
+            except (TypeError, ValueError):
+                pass
+    orig = getattr(o, 'original_size', None)
+    matched = getattr(o, 'size_matched', None)
+    if orig is not None:
+        try:
+            return max(0.0, float(orig) - float(matched or 0))
+        except (TypeError, ValueError):
+            pass
+    return 0.0
+
+
 def reconcile(client, intents, live, managed=None):
-    """Cancel unwanted resting orders, place the wanted ones (post_only).
+    """Cancel unwanted resting orders and keep wanted quotes at full size.
 
     `managed` is the set of token ids this strategy owns.  When given, ONLY stale
     orders on managed tokens are cancelled -- orders the account holds in other
-    markets (manual trades, other strategies) are left untouched.  Stale orders
-    on managed tokens are always cancelled, even if that token dropped out of
-    today's intents (e.g. gating turned it off), so nothing lingers.
+    markets (manual trades, other strategies) are left untouched.
+
+    Idempotent by (token, price): an unchanged quote is NOT cancelled/replaced
+    (that would forfeit queue priority every cycle).  But size IS enforced: if a
+    resting order has been partially filled, place an incremental order for the
+    deficit so the total resting size returns to the intended size.  Without
+    this the desk bleeds quote size after every fill.
     """
-    open_orders = []
-    if live:
-        try:
-            open_orders = sdk_items(client.list_open_orders())
-        except Exception as e:
-            print("  list_open_orders error:", str(e)[:120])
-    want = {(str(i['token']), round(i['price'], 4)) for i in intents}
+    if not live:
+        return len(intents)
+    try:
+        open_orders = sdk_items(client.list_open_orders())
+    except Exception as e:
+        print("  list_open_orders error:", str(e)[:120])
+        open_orders = []
+    want = {_order_key(i): float(i['size']) for i in intents}
     stale = [o for o in open_orders
              if (managed is None or str(o.asset_id) in managed)
-             and (str(o.asset_id), round(float(o.price or 0), 4)) not in want]
-    if stale and live:
+             and _order_key(o) not in want]
+    if stale:
         try:
             n, fails = cancel_result(client.cancel_orders(order_ids=[o.id for o in stale]))
             note = f"; {len(fails)} REFUSED ({list(fails.values())[:2]})" if fails else ""
             print(f"  cancelled {n}/{len(stale)} stale orders{note}")
         except Exception as e:
             print("  cancel error:", str(e)[:120])
-    if not live:
-        return len(intents)
-    have = {(str(o.asset_id), round(float(o.price or 0), 4))
-            for o in (sdk_items(client.list_open_orders()) if live else [])}
+    # Remaining size per wanted quote (stale orders are excluded -- they are
+    # being cancelled, so they must not count toward the desired size).
+    have = {}
+    for o in open_orders:
+        k = _order_key(o)
+        if k in want:
+            have[k] = have.get(k, 0.0) + _remaining(o)
     placed = 0
     for it in intents:
-        if (str(it['token']), round(it['price'], 4)) in have:
+        k = _order_key(it)
+        need = float(it['size']) - have.get(k, 0.0)
+        if need <= 1e-9:
             continue
         try:
             r = client.place_limit_order(asset_id=str(it['token']), price=it['price'],
-                                         size=it['size'], side='BUY', post_only=True)
+                                         size=need, side='BUY', post_only=True)
             if not getattr(r, 'ok', False):
                 code = getattr(r, 'code', '?')
                 msg = str(getattr(r, 'message', '') or '')[:90]
                 print(f"  REJECTED {str(it['token'])[:12]} @{it['price']}: {code} {msg}")
                 continue
             placed += 1
+            have[k] = have.get(k, 0.0) + need
         except Exception as e:
             print("  order error:", type(e).__name__, str(e)[:140])
     return placed
