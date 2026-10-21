@@ -145,6 +145,13 @@ PROCS = {
                       '--fav-improve-frac', '0.5',
                       '--minutes', '1440', '--cycle', '90'],
                      'scripts/shadow.py --state-dir data/shadow_h8f50'),
+    # C8: tight-book test.  All-temperature books have pair sum ~0.91 (fake
+    # edge); highest-only books are ~0.99.  Isolate whether TIGHTNESS (not the
+    # highest-temp label) is the causal filter, which would unlock more volume.
+    'shadow_tight': ('logs_shadow_tight.txt',
+                     ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_tight',
+                      '--max-spread', '0.05', '--minutes', '1440', '--cycle', '90'],
+                     'scripts/shadow.py --state-dir data/shadow_tight'),
     # C7: favourite-leg aggressiveness.  Primary desk fills 25% of its orders
     # below 0.10 but only 2% above 0.90; the target desk is 11% / 14.7%.  Bid
     # the >0.5 leg halfway from touch to mid, everything else identical.

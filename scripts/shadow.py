@@ -584,6 +584,9 @@ def main():
     ap.add_argument('--highest-only', action='store_true',
                     help='quote only highest-temperature markets (the target '
                          'account sample is 100%% highest-temperature)')
+    ap.add_argument('--max-spread', type=float, default=None,
+                    help='C8: only quote buckets whose yes bid-ask spread <= this '
+                         '(tight-book test; default CFG 0.15)')
     ap.add_argument('--fav-improve-frac', type=float, default=None,
                     help='C7: bid the leg priced >0.5 this fraction of the way '
                          'from touch to mid (0=off; e.g. 0.5).  Fixes the '
@@ -604,6 +607,9 @@ def main():
     if a.fav_improve_frac is not None:
         CFG['fav_improve_frac'] = a.fav_improve_frac
         print(f"fav_improve_frac = {a.fav_improve_frac}", flush=True)
+    if a.max_spread is not None:
+        CFG['max_spread'] = a.max_spread
+        print(f"max_spread = {a.max_spread}", flush=True)
     if a.contested_band:
         lo, hi = (float(x) for x in a.contested_band.split(','))
         CFG['contested_band'] = (lo, hi)
