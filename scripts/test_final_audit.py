@@ -24,6 +24,16 @@ def main():
     ok, detail = fa.acceptance_verdict(rows)
     assert not ok and '10-19' in detail, detail
     print("final_audit: legacy acceptance exempt, modern must be 6/6 : OK")
+
+    real_gate = fa.bs.final_gate
+    fa.bs.final_gate = lambda rows: (False, 'A/B unresolved')
+    try:
+        assert fa.verdict_check(rows) == (False, 'A/B unresolved')
+        ok, why = fa.verdict_check(rows, symmetric_only=True)
+        assert ok and 'symmetric-only' in why, (ok, why)
+    finally:
+        fa.bs.final_gate = real_gate
+    print("final_audit: symmetric-only skips only the A/B branch : OK")
     print("ALL FINAL_AUDIT TESTS PASSED")
 
 

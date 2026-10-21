@@ -18,7 +18,7 @@ not modify anything; it re-derives each requirement from the current state:
 
 Exit 0 only when every item PASSes.  Usage: python3 scripts/final_audit.py
 """
-import os, sys, subprocess, hashlib, json
+import os, sys, subprocess, hashlib, json, argparse
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.chdir(ROOT)
@@ -46,6 +46,18 @@ def acceptance_verdict(rows):
     return True, f"all {len(modern)} modern 6/6{legacy_txt}"
 
 
+def verdict_check(rows, symmetric_only=False):
+    """A/B branch rule, or the explicit symmetric-only deployment decision.
+
+    --symmetric-only does NOT relax coverage/acceptance/ledger/fill/arm gates;
+    it only removes the gate-vs-symmetric selection rule because the operator
+    has chosen the symmetric arm.  The historical A/B record stays intact.
+    """
+    if symmetric_only:
+        return True, 'symmetric-only selected; A/B branch is not a live blocker'
+    return bs.final_gate(rows)
+
+
 def add(name, ok, detail):
     RESULTS.append((name, bool(ok), detail))
     print(f"  [{'PASS' if ok else 'FAIL'}] {name:<16} {detail}", flush=True)
@@ -60,6 +72,11 @@ def run(cmd, timeout=600):
 
 
 def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--symmetric-only', action='store_true',
+                    help='operator chose symmetric market making; skip only the '
+                         'A/B branch rule, keep all settlement/quality gates')
+    a = ap.parse_args()
     print("FINAL AUDIT (read-only)")
     print("=" * 70)
     rows = bs.load_batches()
@@ -90,8 +107,8 @@ def main():
     add('batch deltas', not missing, "all computed" if not missing
         else f"missing: {missing}")
 
-    # 6. mechanical verdict
-    ok, why = bs.final_gate(rows)
+    # 6. mechanical verdict (or explicit symmetric-only decision)
+    ok, why = verdict_check(rows, a.symmetric_only)
     add('verdict rule', ok, why)
 
     # 7. prereg hashes (shasum on macOS, sha256sum on Linux/VPS)
@@ -123,16 +140,20 @@ def main():
     add('supervision', ready, 'preflight READY' if ready else out.strip()[-200:])
 
     print("=" * 70)
-    return summarize(RESULTS)
+    return summarize(RESULTS, symmetric_only=a.symmetric_only)
 
 
-def summarize(results):
+def summarize(results, symmetric_only=False):
     """Exit code + final line from a list of (name, ok, detail)."""
     failed = [n for n, ok, _ in results if not ok]
     if failed:
         print(f"FINAL AUDIT: NOT READY ({len(failed)} failing: {', '.join(failed)})")
         return 1
-    print("FINAL AUDIT: ALL CHECKS PASSED — safe to write FINAL")
+    if symmetric_only:
+        print("SYMMETRIC-LIVE AUDIT: ALL CHECKS PASSED — safe to deploy "
+              "the symmetric arm (A/B branch not evaluated)")
+    else:
+        print("FINAL AUDIT: ALL CHECKS PASSED — safe to write FINAL")
     return 0
 
 

@@ -4,11 +4,15 @@
 > (+$38.2K / $4M 量)的天气市场做市策略。
 > **代码侧与本地证据链已就绪,但研究结论尚未 FINAL(截至 2026-10-21 14:55 CST)。**
 > 进度:6/8 批有 `.done`;10-14..10-18 已 **100% 结算**,10-15/16/17/18 均
-> **ACCEPTED 6/6**(10-14 为旧格式 legacy 例外);10-19 **171/178(96%)**,
-> 剩余 7 档卡在 UMA 提案/争议(§A2 分支决定点);10-20 **27/195(14%)**;
+> **ACCEPTED 6/6**(10-14 为旧格式 legacy 例外);10-19 **173/178(97%)**,
+> 剩余 5 档卡在 UMA 提案/争议(§A2 分支方向已锁对称);10-20 **27/195(14%)**;
 > 10-21 仍在交易(20:00 CST 结束),尚无结算。
-> **在 `final_audit.py` 输出 ALL CHECKS PASSED、`CONCLUSION.md` 改为 FINAL、
-> 且 `verdict_preflight.py` 报 READY 之前,不要上真实资金。**
+> **策略决定(2026-10-21 15:05)**:用户明确**实盘只做对称做市**,价值门控仅保留
+> 为研究对照,不上真机。对称-only 上线门禁用
+> `python3 scripts/final_audit.py --symmetric-only`;它仍要求 8 批 100%、每批 6/6、
+> ledger/fills/arms/preflight 全绿,只跳过 A/B 分支选择。
+> **在该命令输出 ALL CHECKS PASSED、`CONCLUSION.md` 改为 FINAL、且
+> `verdict_preflight.py` 报 READY 之前,不要上真实资金。**
 >
 > **实盘双重锁复验(2026-10-20)**:`live.py` 默认锁定;
 > `--probe-order --live --confirm-live` 实测输出 `REFUSED: real orders are locked`

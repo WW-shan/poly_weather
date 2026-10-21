@@ -202,15 +202,15 @@
    "report": "data/post_settle_2026-10-19.txt",
    "cohort": "2026-10-19T12:00:00Z",
    "n_resolved": 167,
-   "sym_cohort": -454.77,
-   "vg_cohort": -470.6,
-   "batch_delta": 15.83,
-   "sym_live": -930.8,
-   "vg_live": -879.71,
-   "delta_live": -51.09,
-   "coverage_resolved": 171,
+   "sym_cohort": -455.98,
+   "vg_cohort": -471.91,
+   "batch_delta": 15.93,
+   "sym_live": -932.01,
+   "vg_live": -881.03,
+   "delta_live": -50.98,
+   "coverage_resolved": 173,
    "coverage_total": 178,
-   "coverage_pct": 96.1
+   "coverage_pct": 97.2
   }
  ],
  "conclusion_ready": false,
