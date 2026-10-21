@@ -196,7 +196,7 @@ def main():
         run, why = ps.needs_run(178, 143, 0.8)
         assert run and why == '80% trigger', (run, why)
         early = {'n_open': 178, 'n_resolved': 151, 'final': False}
-        assert ps.needs_run(178, 165, 0.8, done=early) == (False, 'done')
+        assert ps.needs_run(178, 165, 0.8, done=early) == (False, 'awaiting final')
         run, why = ps.needs_run(178, 178, 0.8, done=early)
         assert run and why == '100% final freeze', (run, why)
         assert ps.needs_run(178, 178, 0.8,

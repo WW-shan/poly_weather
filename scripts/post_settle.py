@@ -246,6 +246,8 @@ def needs_run(n_open, n_res, threshold, force=False, done=None):
         # and that is the only case that promotes itself at 100% coverage.
         if n_res >= n_open and done.get('final') is False:
             return True, '100% final freeze'
+        if done.get('final') is False:
+            return False, 'awaiting final'
         return False, 'done'
     if n_res / n_open >= threshold:
         return True, f'{threshold:.0%} trigger'
@@ -335,6 +337,9 @@ def main():
                 if rc:
                     print("  -> ACCEPTANCE FAILED; verdict_check said:\n    " +
                           "\n    ".join(full), flush=True)
+            elif why == 'awaiting final':
+                print(f"  awaiting 100% final ({n_res}/{n_open}); "
+                      f"re-check in {a.interval}s", flush=True)
             else:
                 print(f"  waiting (threshold {100*a.threshold:.0f}%); "
                       f"re-check in {a.interval}s", flush=True)
