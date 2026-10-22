@@ -812,6 +812,9 @@ def main():
     ap.add_argument('--stable-3h', type=float, default=None,
                     help='C37: only INITIATE when |NO mid now - NO mid 3h ago| <= this '
                          '(e.g. 0.01).  Requires 3h of _mid_hist warm-up.')
+    ap.add_argument('--prewarm-mid', action='store_true',
+                    help='load data/state/prewarm_mid_hist.json at startup so '
+                         'stable-3h can quote immediately after a restart')
     ap.add_argument('--max-no-spread', type=float, default=None,
                     help='C37: skip buckets whose NO bid-ask spread exceeds this '
                          '(e.g. 0.02)')
@@ -954,6 +957,18 @@ def main():
         print(f"reward_size ON: {len(CFG['size_map'])} markets get size=rewardsMinSize")
 
     st = load_state()
+    if a.prewarm_mid:
+        p = 'data/state/prewarm_mid_hist.json'
+        if os.path.exists(p):
+            d = json.load(open(p))
+            now = time.time()
+            if now - float(d.get('built_at', 0)) <= 6 * 3600:
+                st['_mid_hist'] = d.get('hist') or {}
+                print(f"prewarm_mid: {len(st['_mid_hist'])} conditions loaded", flush=True)
+            else:
+                print('prewarm_mid: file is stale; ignoring', flush=True)
+        else:
+            print('prewarm_mid: file missing; waiting for live history', flush=True)
     from fill_model import asset_map
     st['_amap'] = asset_map(amap_paths())
 

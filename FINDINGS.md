@@ -8200,3 +8200,13 @@ carry** 上，只在已持 NO 且 pair cost<1 时补 YES；这正是 `h8fav8595m
   不应继续放宽 NO 下限。
 - 当前唯一缺口是 m3 的前向成交/队列/结算；3h warm-up 后必须用 24h `eq_mkt` 和首批 settle
   验证，不预设赢家。
+
+## 243. m3 3h warm-up 已用历史 books 预热绕过：立即报价 18/18/18/6/17 条（2026-10-23 04:1x）
+
+- 新增 `scripts/build_mid_hist.py`：从最近 4h books 重建 NO mid 序列，写入
+  `data/state/prewarm_mid_hist.json`（1,028 条件、18,062 点、0.42MB；834 个条件在目标
+  3h 采样点 ±900s 内）。
+- `shadow.py --prewarm-mid` 启动时加载该序列；`h8fav8595m3t15/30/45`、`s3t30`、`nt15`
+  重启后立即获得约 18/18/18/6/17 条报价，不再空等 3h。策略的 stable/nontoxic 逻辑未改。
+- 这只是把“过去 3h 历史”补上，不是放宽过滤器；后续仍需 24h 前向 `eq_mkt`、FIFO coverage
+  和首批真实 settle。若 prewarm 文件超过 6h 未更新，shadow 会拒绝加载并回到正常 warm-up。
