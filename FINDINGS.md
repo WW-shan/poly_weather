@@ -7089,3 +7089,19 @@ h8parb(flatten all)首个真实 flatten(17:06)平掉的是 **NO@0.88(avg0.89)、
   所以 +10min 口径更相关。**merge edge ~5-6c 扣掉 ~0.7c 逆向选择,净仍 ~5c** → 影子盘收益可信,
   不是“假设必成交”的幻觉。两臂 pickoff 均 <35% 门槛。
 - 注意:+1h pickoff 升到 42%,说明“配对越慢、被砸越多”——进一步支持**尽快 merge / 平便宜腿**。
+
+## 153. favorite 家族稳健:10-22 每股 merge edge 普遍 6–7c;h8fav6f 绝对最高、h8fav6jf 每股最高(2026-10-22 17:4x)
+
+同 cohort(10-22,结算前 merge)对比全部 favorite 家族:
+| 臂 | merge$ | 股数 | c/股 | fills |
+|---|---:|---:|---:|---:|
+| h8fav6jf(join+size10) | 177.6 | 2,591 | **6.85** | 2,217 |
+| h8fav6n(NO-only) | 161.2 | 2,449 | 6.58 | 1,896 |
+| **h8fav6f** | **227.6** | 3,649 | 6.24 | 2,726 |
+| h8fav6c10(cycle10) | 186.2 | 3,003 | 6.20 | 2,432 |
+| h8fav6f_e5(min_edge 0.5c) | 192.1 | 3,277 | 5.86 | 2,508 |
+| h8fav6g / fav7 / fav6w / fav6 | 39–117 | — | 3.6–4.1 | — |
+
+- 结论:favorite-only 的 merge edge **跨配置稳定在 6–7c/股**(非单臂侥幸);`h8fav6f` 绝对收益最高
+  ($227.6, fills 最多),`h8fav6jf`(join touch)每股最高但成交略少。**参数已较好,无明显更优配置**。
+- 最终候选仍以“merge edge 高 + 裸腿 favorite 结算 ~flat”综合,由 10-22 真实结算定 h8fav6f vs h8fav6jf。
