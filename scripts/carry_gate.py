@@ -143,6 +143,7 @@ def audit(state_dir, now=None, cap=None):
     fills = [e for e in ev if e.get('ev') == 'fill']
     buy = sum(float(e.get('size') or 0) * float(e.get('price') or 0)
               for e in fills)
+    buy_sh = sum(float(e.get('size') or 0) for e in fills)
     age = (dt.datetime.now(dt.timezone.utc).timestamp() -
            float(st.get('started') or dt.datetime.now(dt.timezone.utc).timestamp())) / 3600.0
     tag = os.path.basename(state_dir)
@@ -162,8 +163,9 @@ def audit(state_dir, now=None, cap=None):
                     float(p.get('no_cost') or 0)
                     for p in positions.values())
     return dict(name=os.path.basename(state_dir), age=age, fills=len(fills),
-                buy=buy, realized=realized,
+                buy=buy, buy_sh=buy_sh, realized=realized,
                 edge_pct=(realized / buy * 100.0 if buy > 1e-9 else 0.0),
+                unit_c=(realized / buy_sh * 100.0 if buy_sh > 1e-9 else 0.0),
                 equity=float(st.get('eq_mkt') or 0),
                 open_cost=open_cost,
                 max_inv=max(inventory_curve_from_log(lines), default=0.0),
@@ -180,7 +182,7 @@ def main():
     now = dt.datetime.now(dt.timezone.utc).timestamp()
     print(f"CARRY GATE min_age={a.min_age:.0f}h "
           f"settle_cov>=95% eq>0 realized>0 maxDD<25%")
-    print(f"{'arm':24s}{'age_h':>6}{'fills':>7}{'buy$':>9}{'edge%':>7}"
+    print(f"{'arm':24s}{'age_h':>6}{'fills':>7}{'buy$':>9}{'edge%':>7}{'c/sh':>7}"
           f"{'realized':>9}{'eq_mkt':>9}{'maxinv':>8}{'maxDD':>8}"
           f"{'open$':>8} {'cov':>6}  verdict")
     for d in a.dirs:
@@ -190,7 +192,7 @@ def main():
             continue
         v = carry_verdict(s, min_age=a.min_age)
         print(f"{s['name'][:24]:24s}{s['age']:>6.1f}{s['fills']:>7d}"
-              f"{s['buy']:>9,.0f}{s['edge_pct']:>7.2f}{s['realized']:>9.2f}"
+              f"{s['buy']:>9,.0f}{s['edge_pct']:>7.2f}{s['unit_c']:>7.2f}{s['realized']:>9.2f}"
               f"{s['equity']:>9.2f}{s['max_inv']:>8,.0f}{s['maxdd']:>8.2f}"
               f"{s['open_cost']:>8,.0f} {s['coverage']:>6.1%}  {v}")
 
