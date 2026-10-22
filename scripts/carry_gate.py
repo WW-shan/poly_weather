@@ -121,10 +121,14 @@ def max_drawdown_curve(values):
 
 
 def carry_verdict(d, min_age=120.0, maxdd_frac=0.25, min_cov=0.95,
-                  min_unit_c=0.0):
+                  min_unit_c=0.0, min_fills=0, min_buy=0.0):
     if d['age'] < min_age:
         return f"WAIT ({d['age']:.1f}h)"
     failed = []
+    if d.get('fills', 0) < min_fills:
+        failed.append('fills')
+    if d.get('buy', 0.0) < min_buy:
+        failed.append('buy')
     if d['realized'] <= 0:
         failed.append('real')
     if d['equity'] <= 0:
@@ -185,9 +189,16 @@ def main():
     ap.add_argument('--min-unit-c', type=float, default=0.0,
                     help='minimum realized cents per bought share (target long-run '
                          'benchmark is 3.22c; use 4.0 for a stretch/surpass claim)')
+    ap.add_argument('--min-fills', type=int, default=0,
+                    help='minimum number of forward fills before a verdict (default 0; '
+                         'use e.g. 200 for a 120h live gate)')
+    ap.add_argument('--min-buy', type=float, default=0.0,
+                    help='minimum forward buy notional before a verdict (default 0; '
+                         'use e.g. 2000 for a 120h live gate)')
     a = ap.parse_args()
     now = dt.datetime.now(dt.timezone.utc).timestamp()
     print(f"CARRY GATE min_age={a.min_age:.0f}h min_unit={a.min_unit_c:.2f}c "
+          f"min_fills={a.min_fills} min_buy=${a.min_buy:,.0f} "
           f"settle_cov>=95% eq>0 realized>0 maxDD<25%")
     print(f"{'arm':24s}{'age_h':>6}{'fills':>7}{'buy$':>9}{'edge%':>7}{'c/sh':>7}"
           f"{'realized':>9}{'eq_mkt':>9}{'maxinv':>8}{'maxDD':>8}"
@@ -198,7 +209,8 @@ def main():
             print(f"{d:22s}  no state")
             continue
         v = carry_verdict(s, min_age=a.min_age,
-                          min_unit_c=a.min_unit_c)
+                          min_unit_c=a.min_unit_c,
+                          min_fills=a.min_fills, min_buy=a.min_buy)
         print(f"{s['name'][:24]:24s}{s['age']:>6.1f}{s['fills']:>7d}"
               f"{s['buy']:>9,.0f}{s['edge_pct']:>7.2f}{s['unit_c']:>7.2f}{s['realized']:>9.2f}"
               f"{s['equity']:>9.2f}{s['max_inv']:>8,.0f}{s['maxdd']:>8.2f}"

@@ -491,6 +491,6 @@ python3 scripts/live.py \
 ```
 
 分层臂的进入演练线使用更严格的 **unit ≥3.83c/股**（目标 6 个月 3:1 加权先验）：
-`python3 scripts/carry_gate.py data/shadow_h8tier_8090_9095 --min-age 120 --min-unit-c 3.83`。
+`python3 scripts/carry_gate.py data/shadow_h8tier_8090_9095 --min-age 120 --min-unit-c 3.83 --min-fills 200 --min-buy 2000`。
 旧 size100/50 对照仍用 3.22c。已有预注册的“稳定超越”线仍是 **4.0c 以上并持续
 30 天/两个月**；达到目标核心 0.80–0.90 的 **4.33c** 才可讨论长期核心持平。
