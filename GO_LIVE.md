@@ -339,36 +339,37 @@ python3 scripts/test_cohort_mark.py
 `live.py` 现在支持与 shadow arm **完全相同的配置参数**(`--highest-only /
 --max-exposure / --size / --max-spread / --min-edge / --fav-improve-frac /
 --fav-size / --fav-size-min / --min-p-side / --min-yes-mid / --min-leg-price /
---max-yes-mid / --improve`)。**当前 frontrunner 是 h8fav6f;若 G6 选 h8fav6g 则切换
-systemd**;在那之前 systemd 仍用 h8s5 画像，避免把未结算的投影当成真钱。
-下面以 h8fav6g 为例(h8fav6f 把 `--fav-size-min 0.80` 改为 `0.60`)。
+--max-leg-price / --max-yes-mid / --improve`)。**当前首选是 NO 0.80–0.95 带
+(`h8fav8095` 总量优先、`h8fav8595` 每股优先);`h8fav6f` 只作高成交量对照。**
+在那之前 systemd 仍用 h8s5 画像，避免把未结算的投影当成真钱。
 先离线确认候选生效配置：
 
 ```bash
-.venv/bin/python3 scripts/live.py --show-config \
-  --highest-only --max-exposure 8000 --size 5 \
-  --min-leg-price 0.60 --max-yes-mid 0.70 \
+python3 scripts/live.py --show-config \
+  --highest-only --max-exposure 8000 --size 10 \
+  --min-leg-price 0.80 --max-leg-price 0.95 --max-yes-mid 0.70 \
   --fav-size 10 --fav-size-min 0.80
-# 应打印 highest_only=True、size=5、min_leg_price=0.6、fav_size=10
+# 应打印 min_leg_price=0.8、max_leg_price=0.95、size=10、fav_size=10
 ```
 
 正式启动(需先有 `/etc/poly-weather/ALLOW_LIVE`)。**必须带齐所选候选的全部门槛
 flag,否则会退回亏损的对称默认档**;`--interval 30` 与 systemd 单元一致:
 
 ```bash
-.venv/bin/python3 scripts/live.py \
-  --highest-only --max-exposure 8000 --size 5 \
-  --min-leg-price 0.60 --max-yes-mid 0.70 \
+python3 scripts/live.py \
+  --highest-only --max-exposure 8000 --size 10 \
+  --min-leg-price 0.80 --max-leg-price 0.95 --max-yes-mid 0.70 \
   --fav-size 10 --fav-size-min 0.80 \
   --merge --redeem \
   --loop --interval 30 --minutes 10080 \
   --live --confirm-live
 ```
 
-> 校验(2026-10-22 10:46):`--show-config` 正确解析为 min_leg_price=0.6 /
-> max_mid=0.7 / fav_size=10 / fav_size_min=0.8 / size=5 / max_exposure=8000,
-> 并从实时盘口生成 208 条报价、0 条 off-grid/undersized。systemd
-> `poly-weather-live.service` 的 ExecStart 与本命令一致(interval 30)。
+> 校验(2026-10-23 02:0x):`--show-config` 正确解析为 min_leg_price=0.8 /
+> max_leg_price=0.95 / max_mid=0.7 / fav_size=10 / fav_size_min=0.8 / size=10 /
+> max_exposure=8000，并从实时盘口生成 **102 条报价、0 条 off-grid/undersized**。
+> `h8fav8595` 只需把 `--min-leg-price` 改成 0.85、`--fav-size-min` 改成 0.85。
+> systemd `poly-weather-live.service` 的 ExecStart 在实盘演练通过后再同步。
 
 注意:`shadow.make_quotes()` 读的是 `shadow.CFG`,所以 `live.apply_config()`
 会把每个覆盖同时写进 `live.CFG` 和 `shadow.CFG`;只设前者会让实盘悄悄跑回
