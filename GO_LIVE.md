@@ -16,17 +16,23 @@
 > 为研究对照,不上真机。对称-only 上线门禁用
 > `python3 scripts/final_audit.py --symmetric-only`;它仍要求 8 批 100%、每批 6/6、
 > ledger/fills/arms/preflight 全绿,只跳过 A/B 分支选择。
-> **一键判定**:`python3 scripts/readiness.py` 把下面五道硬门聚合成一个 GO/NO-GO
+> **一键判定**:`python3 scripts/readiness.py` 把下面六道硬门聚合成一个 GO/NO-GO
 > (并打印 10-20/10-21 的外部 UMA 结算进度),退出码 0 = 可上小资金实盘。
 > **上线硬门(全部满足才通知用户上 VPS)**:①`final_audit --symmetric-only` →
 > **ALL CHECKS PASSED**;②`CONCLUSION.md` 改为 **FINAL**;③`verdict_preflight.py` →
 > **READY**(现已 READY);④`forward_gate.py --min-age 120` 有候选 **PASS**
-> (h8s5 需跑到 ~10-26);⑤h8s5 **首次真实 settle**(10-21 cohort 先结,约 10-22~23)净为正。
+> (h8s5 需跑到 ~10-26);⑤h8s5 **首次真实 settle**(10-21 cohort 先结,约 10-22~23)净为正;
+> ⑥**实盘候选 `h8fav6g` 首次真实 settle 净为正**(10-22/10-23 cohort)。
 > **预计时间线**:10-20 到 100% 约 **10-25~29**(157 个未结里有 **16 个真正未定**的
 > 最低温市场:Seoul/London/Istanbul/Tel Aviv,若进 UMA 争议最长可拖 7 天),
 > 10-21 随后再延 1–2 天;forward gate ~10-26。**不会早于 10-26,更可能 10-28 之后。**
-> **实盘配置**:h8s5(highest-only / 5 股 / 不加 C7)。$8k 为用户指定上限,但 h8s5
-> 实际库存仅 ~$850(10.5%),$2–3k 已足够;$8k 不会缩小收益差距,只作 headroom。
+> **实盘候选(2026-10-22 09:xx 证据)**:从 h8s5 切换到 **favorite-only**：
+> `h8fav6g` = highest-only + `min_leg_price 0.60` + max_yes 0.70 + size 5，
+> 0.8+ 腿 fav_size 10。7.7h 投影 net/vol **+4.27%**、net/day **$415**、残余 $2.4k；
+> `h8fav6f`（0.6+ 全 size 10）绝对收益更高(+5.04% / $715/day)但 pickoff 更大、
+> 残余 $3.8k。首选 h8fav6g，真实 settle 后再决定是否切 h8fav6f。
+> 三条独立证据（目标自身反事实 +$288/7.7h、两天 tape +4.04¢/股、forward arm）
+> 都指向 `min_leg_price=0.60`。
 > 并行研究 arm(不参与主判据):`shadow_h8c30`(cycle 30s 测重挂深度)、
 > `shadow_h8fs`(贵腿 size 10)、`shadow_h8dg`(min_p_side 0.08 死腿过滤)。
 > **在该命令输出 ALL CHECKS PASSED、`CONCLUSION.md` 改为 FINAL、且
@@ -279,6 +285,9 @@ python3 scripts/test_cohort_mark.py
 | `shadow_h8c30` | h8s5 + cycle 30s | C9 重挂深度(早期 +28% 成交率) |
 | `shadow_h8fs` | h8s5 + 贵腿 size 10 | C10 贵腿加码(早期 merge 利润率 6.3%) |
 | `shadow_h8dg` | h8s5 + min_p_side 0.08 | C11 死腿过滤(早期库存毒尾 11%→4%) |
+| **`shadow_h8fav6g`** | **min_leg 0.60 + max_yes 0.70 + fav10@0.80** | **当前实盘候选；7.7h +4.27% net/vol** |
+| `shadow_h8fav6f` | min_leg 0.60 + max_yes 0.70 + fav10@0.60 | 绝对收益更高、pickoff/资本更高 |
+| `shadow_h8fav6` | min_leg 0.60 + max_yes 0.70 + size 5 | 最低资本/最保守剂量 |
 
 ### 6.2 选择标准(同一 ≥5 天窗口,全部满足才算赢家)
 
@@ -302,14 +311,17 @@ python3 scripts/test_cohort_mark.py
 
 `live.py` 现在支持与 shadow arm **完全相同的配置参数**(`--highest-only /
 --max-exposure / --size / --max-spread / --min-edge / --fav-improve-frac /
---fav-size / --min-p-side`)。**赢家配置待 10-22 12Z 首次真实 settle 后确定**;
-在那之前 systemd 仍用 h8s5 画像(`--highest-only --max-exposure 8000 --size 5`)。
-先离线确认生效配置:
+--fav-size / --fav-size-min / --min-p-side / --min-yes-mid / --min-leg-price /
+--max-yes-mid / --improve`)。**候选 h8fav6g 待 G6 真实 settle 通过后才切换 systemd**;
+在那之前 systemd 仍用 h8s5 画像，避免把未结算的投影当成真钱。
+先离线确认候选生效配置：
 
 ```bash
 .venv/bin/python3 scripts/live.py --show-config \
-  --highest-only --max-exposure 8000 --size 5
-# 应打印 highest_only=True、size=5、max_exposure=8000，并给出 universe/quotes 数量
+  --highest-only --max-exposure 8000 --size 5 \
+  --min-leg-price 0.60 --max-yes-mid 0.70 \
+  --fav-size 10 --fav-size-min 0.80
+# 应打印 highest_only=True、size=5、min_leg_price=0.6、fav_size=10
 ```
 
 正式启动(需先有 `/etc/poly-weather/ALLOW_LIVE`):

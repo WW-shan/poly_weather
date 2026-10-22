@@ -31,7 +31,7 @@ def test_settlement_progress_shape():
 
 
 def test_gate_fns_exist():
-    for name in ('gate1', 'gate2', 'gate3', 'gate4', 'gate5'):
+    for name in ('gate1', 'gate2', 'gate3', 'gate4', 'gate5', 'gate6'):
         assert callable(getattr(readiness, name))
 
 

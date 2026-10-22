@@ -1,18 +1,19 @@
 #!/usr/bin/env python3
 """One-shot GO/NO-GO for taking the symmetric arm live (read-only).
 
-Aggregates the five hard gates written in GO_LIVE.md:
+Aggregates the six hard gates written in GO_LIVE.md:
 
   G1  final_audit --symmetric-only   -> "ALL CHECKS PASSED"
   G2  CONCLUSION.md                  -> status FINAL (not 工作稿/进行中)
   G3  verdict_preflight.py           -> READY
   G4  forward_gate.py --min-age 120  -> a candidate PASS
-  G5  h8s5 real settlement           -> >=1 settled cohort and net > 0
+  G5  h8s5 real settlement           -> model validation, >=1 cohort net > 0
+  G6  h8fav6g real settlement        -> LIVE CANDIDATE, >=1 cohort net > 0
 
 It also prints the external UMA settlement progress parsed from
 logs_post_settle.txt, because that is the usual long pole.
 
-Exit 0 only when all five gates pass.  Nothing here places orders.
+Exit 0 only when all six gates pass.  Nothing here places orders.
 """
 import os, sys, re, json, subprocess, time
 
@@ -87,6 +88,29 @@ def gate5():
     return pnl > 0, f'{n} settled conditions, net ${pnl:+.2f}'
 
 
+def gate6():
+    """The actual live candidate must have a positive real-settled cohort."""
+    p = 'data/shadow_h8fav6g/events.jsonl'
+    if not os.path.exists(p):
+        return False, 'h8fav6g events missing'
+    settles = []
+    for line in open(p):
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            e = json.loads(line)
+        except Exception:
+            continue
+        if e.get('ev') == 'settle':
+            settles.append(e)
+    n = len(settles)
+    pnl = sum(float(e.get('pnl') or 0) for e in settles)
+    if n == 0:
+        return False, '0 settled conditions yet (candidate holds 10-22/10-23 cohorts)'
+    return pnl > 0, f'{n} settled conditions, net ${pnl:+.2f}'
+
+
 def settlement_progress():
     """Latest (resolved, open, done) per cohort.
 
@@ -125,7 +149,8 @@ def main():
         ('G2 CONCLUSION=FINAL', gate2),
         ('G3 verdict_preflight', gate3),
         ('G4 forward_gate 120h', gate4),
-        ('G5 h8s5 real settle', gate5),
+        ('G5 h8s5 model settle', gate5),
+        ('G6 h8fav6g live settle', gate6),
     ]
     print('=' * 78)
     print(f'LIVE READINESS   {time.strftime("%Y-%m-%d %H:%M:%S")}')
@@ -147,7 +172,7 @@ def main():
     all_ok = all(ok for _, ok in results)
     print('\n' + '=' * 78)
     if all_ok:
-        print('GO: all five hard gates pass — symmetric arm is clear for a small live test.')
+        print('GO: all six hard gates pass — favorite-only candidate is clear for a small live test.')
     else:
         fails = [n for n, ok in results if not ok]
         print(f'NO-GO: {len(fails)} gate(s) failing -> {", ".join(fails)}')

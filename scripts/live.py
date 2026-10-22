@@ -1074,7 +1074,8 @@ def apply_config(a):
              ('min_p_side', getattr(a, 'min_p_side', None)),
              ('max_mid', getattr(a, 'max_yes_mid', None)),
              ('min_yes_mid', getattr(a, 'min_yes_mid', None)),
-             ('min_leg_price', getattr(a, 'min_leg_price', None))]
+             ('min_leg_price', getattr(a, 'min_leg_price', None)),
+             ('max_quotes', getattr(a, 'max_quotes', None))]
     for k, v in pairs:
         if v is None:
             continue
@@ -1148,6 +1149,8 @@ def main():
                     help='C17: ticks to improve the touch (default 1); 0=join')
     ap.add_argument('--max-yes-mid', type=float, default=None,
                     help='C12: never quote buckets with YES mid above this (e.g. 0.7)')
+    ap.add_argument('--max-quotes', type=int, default=None,
+                    help='C20: max buckets quoted per cycle (default 250)')
     ap.add_argument('--min-yes-mid', type=float, default=None,
                     help='C14: never initiate YES below this YES mid (e.g. 0.10); '
                          'pair completion is still allowed')
