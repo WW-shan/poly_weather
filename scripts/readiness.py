@@ -88,8 +88,29 @@ def gate5():
     return pnl > 0, f'{n} settled conditions, net ${pnl:+.2f}'
 
 
+def _cohort_state(arm, end_prefix):
+    """(#could-settle, #settled, set_of_conds) for one arm's cohort by end date."""
+    p = f'data/shadow_{arm}/state.json'
+    if not os.path.exists(p):
+        return None
+    st = json.load(open(p))
+    pos = st.get('positions', {})
+    could = set()
+    settled = set()
+    for c, pp in pos.items():
+        if not str(pp.get('end', '')).startswith(end_prefix):
+            continue
+        if pp.get('settled') or pp.get('yes', 0) > 0 or pp.get('no', 0) > 0:
+            could.add(c)
+        if pp.get('settled'):
+            settled.add(c)
+    return could, settled
+
+
 def gate6():
-    """Every favorite-only live candidate must have a positive real settle."""
+    """favorite-only live candidates: the 10-22 cohort must be >=80% settled AND
+    its own real settle P&L > 0 (CONCLUSION §117/§118 pre-registration).
+    A single lucky condition settling must NOT flip the gate."""
     out = []
     ok_all = True
     for arm in ('h8fav6f', 'h8fav6g'):
@@ -98,7 +119,11 @@ def gate6():
             out.append(f'{arm}: missing')
             ok_all = False
             continue
-        settles = []
+        cs = _cohort_state(arm, '2026-10-22')
+        could, settled = cs if cs else (set(), set())
+        frac = len(settled) / len(could) if could else 0.0
+        pnl = 0.0
+        n = 0
         for line in open(p):
             line = line.strip()
             if not line:
@@ -107,17 +132,17 @@ def gate6():
                 e = json.loads(line)
             except Exception:
                 continue
-            if e.get('ev') == 'settle':
-                settles.append(e)
-        n = len(settles)
-        pnl = sum(float(e.get('pnl') or 0) for e in settles)
-        if n == 0:
-            out.append(f'{arm}: 0 settled')
+            if e.get('ev') == 'settle' and e.get('cond') in could:
+                n += 1
+                pnl += float(e.get('pnl') or 0)
+        tag = f'{arm}: 10-22 {len(settled)}/{len(could)} ({frac*100:.0f}%) settled, cohort P&L ${pnl:+.2f}'
+        if frac < 0.80:
+            out.append(tag + ' -- <80%, hold')
             ok_all = False
         else:
-            out.append(f'{arm}: {n} settled ${pnl:+.2f}')
+            out.append(tag)
             ok_all = ok_all and pnl > 0
-    return ok_all, '; '.join(out) + ' (candidates hold 10-22/10-23 cohorts)'
+    return ok_all, '; '.join(out)
 
 
 def settlement_progress():

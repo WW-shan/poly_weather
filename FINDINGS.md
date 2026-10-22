@@ -6709,3 +6709,12 @@ pair-completion 残仓)。`h8fav6g`:130/144 ≥0.60,2,345 股。
   模拟抬到 25 → 上限 **$1,355–1,358/天**(173 市场,与 §90/§93 的 ~$1.4k 一致)。
 - 用途:实盘 4h 演练时,若按 size≥20 报价,用它记账估计奖励 accrual(与价差/结算 P&L
   分开);当前 favorite-only 尺寸拿不到奖励,印证 §115。`test_reward_watch.py` 锁定行为。
+
+## 130. 加固 readiness G6:10-22 cohort 必须 ≥80% 结算且该 cohort P&L>0(2026-10-22 11:2x)
+
+原 G6 只查"有 settle 事件且累计 pnl>0"——**1 个条件结算 +$0.5 就会误触 GO**,与预注册
+"10-22 cohort ≥80% 结算才读"不符,存在实盘误判风险。已改 `readiness.py` gate6:
+- 对 h8fav6f/g,取 state 里 end=2026-10-22 的 cohort(可结算=open+settled);
+- 只统计**该 cohort 条件**的 settle P&L;要求 `settled/could >= 80%` **且** cohort pnl>0。
+- 现状:h8fav6f 0/146(0%)、h8fav6g 0/148(0%) → hold(G6 FAIL,符合预期)。
+`test_readiness` 通过。
