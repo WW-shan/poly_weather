@@ -100,7 +100,7 @@ def load_pyes(start, end, keep):
     return out
 
 
-def merge_pairs(st, cond, merge_pnl, pc_list):
+def merge_pairs(st, cond, merge_pnl, pc_list, pc_bins):
     p = st['positions'][cond]
     while p['yes'] > 1e-9 and p['no'] > 1e-9:
         m = min(p['yes'], p['no'])
@@ -113,6 +113,10 @@ def merge_pairs(st, cond, merge_pnl, pc_list):
         st['realized'] += m - cost
         merge_pnl.append(m - cost)
         pc_list.append(ya + na)
+        pc = ya + na
+        b = '<.95' if pc < .95 else '.95-.98' if pc < .98 else '.98-1' if pc < 1 else '>=1'
+        row = pc_bins[b]
+        row[0] += 1; row[1] += m; row[2] += m - cost
         st['merged_sets'] = st.get('merged_sets', 0.0) + m
 
 
@@ -131,6 +135,7 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
     side_sh = collections.Counter()
     merge_pnl = []
     pc_list = []
+    pc_bins = collections.defaultdict(lambda: [0, 0.0, 0.0])
     quotes_n = 0
     fill_n = 0
     max_inv_cost = 0.0
@@ -208,7 +213,7 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                 buy_cost += qty * px; buy_sh += qty
                 side_usd[qleg] += qty * px; side_sh[qleg] += qty
                 fill_n += 1
-                merge_pairs(st, cond, merge_pnl, pc_list)
+                merge_pairs(st, cond, merge_pnl, pc_list, pc_bins)
                 inv_cost = sum(p2['yes_cost'] + p2['no_cost']
                                for p2 in st['positions'].values())
                 max_inv_cost = max(max_inv_cost, inv_cost)
@@ -219,19 +224,27 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                  if all(k in b for k in ('yes_bid', 'yes_ask', 'no_bid', 'no_ask'))}
         mark_pnl = 0.0
         residual_sh = residual_cost = 0.0
+        resid_yes_sh = resid_no_sh = resid_yes_cost = resid_no_cost = 0.0
+        mark_yes_pnl = mark_no_pnl = settle_yes_pnl = settle_no_pnl = 0.0
         for c, p in st['positions'].items():
             qy, qn = p['yes'], p['no']
             if qy <= 1e-9 and qn <= 1e-9:
                 continue
             cost = p['yes_cost'] + p['no_cost']
             residual_sh += qy + qn; residual_cost += cost
+            resid_yes_sh += qy; resid_no_sh += qn
+            resid_yes_cost += p['yes_cost']; resid_no_cost += p['no_cost']
             s = settled.get(c)
             if s is not None and ends.get(c, end + 1) <= end:
                 payout = qy if s.get('yes') else qn
                 settle_pnl += payout - cost
+                settle_yes_pnl += (qy if s.get('yes') else 0.0) - p['yes_cost']
+                settle_no_pnl += (qn if not s.get('yes') else 0.0) - p['no_cost']
             elif c in marks:
                 ym, nm = marks[c]
                 mark_pnl += qy * ym + qn * nm - cost
+                mark_yes_pnl += qy * ym - p['yes_cost']
+                mark_no_pnl += qn * nm - p['no_cost']
             else:
                 mark_pnl -= cost
         both = sum(1 for p in st['positions'].values()
@@ -245,7 +258,12 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                 settle_pnl=settle_pnl, mark_pnl=mark_pnl,
                 total=sum(merge_pnl) + settle_pnl + mark_pnl,
                 pc_med=statistics.median(pc_list) if pc_list else 0.0,
+                pc_bins=dict(pc_bins),
                 residual_sh=residual_sh, residual_cost=residual_cost,
+                resid_yes_sh=resid_yes_sh, resid_no_sh=resid_no_sh,
+                resid_yes_cost=resid_yes_cost, resid_no_cost=resid_no_cost,
+                mark_yes_pnl=mark_yes_pnl, mark_no_pnl=mark_no_pnl,
+                settle_yes_pnl=settle_yes_pnl, settle_no_pnl=settle_no_pnl,
                 max_inv=max_inv_cost, both=both, positions=len(st['positions']))
 
 
@@ -288,6 +306,13 @@ def main():
               f'per_buy={s["total"]/buy*100 if buy else 0:+.2f}% '
               f'resid={s["residual_sh"]:,.0f}sh/${s["residual_cost"]:,.0f} '
               f'maxinv=${s["max_inv"]:,.0f} pos={s["positions"]}')
+        print(f'  residual YES={s["resid_yes_sh"]:,.0f}sh/${s["resid_yes_cost"]:,.0f} '
+              f'NO={s["resid_no_sh"]:,.0f}sh/${s["resid_no_cost"]:,.0f}; '
+              f'mark YES=${s["mark_yes_pnl"]:,.0f} NO=${s["mark_no_pnl"]:,.0f}; '
+              f'settle YES=${s["settle_yes_pnl"]:,.0f} NO=${s["settle_no_pnl"]:,.0f}')
+        print('  pc bins: ' + ' '.join(
+            f'{b}:n={v[0]},sh={v[1]:.0f},lock=${v[2]:.0f}'
+            for b, v in sorted(s['pc_bins'].items())))
 
 
 if __name__ == '__main__':
