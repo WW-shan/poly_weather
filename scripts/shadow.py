@@ -603,6 +603,8 @@ def main():
                          'quoting high-YES buckets leaves toxic cheap-NO residual).')
     ap.add_argument('--max-quotes', type=int, default=None,
                     help='C20: max buckets quoted per cycle (default 250).')
+    ap.add_argument('--min-mid', type=float, default=None,
+                    help='C27: skip buckets whose YES mid is below this (whole-bucket floor)')
     ap.add_argument('--min-yes-mid', type=float, default=None,
                     help='C14: never INITIATE the YES leg below this YES mid '
                          '(e.g. 0.10); pair completion is still allowed.')
@@ -658,6 +660,9 @@ def main():
         print(f"max_quotes = {a.max_quotes}", flush=True)
     if a.min_yes_mid is not None:
         CFG['min_yes_mid'] = a.min_yes_mid
+    if getattr(a, 'min_mid', None) is not None:
+        CFG['min_mid'] = a.min_mid
+        print(f"min_mid = {a.min_mid}", flush=True)
         print(f"min_yes_mid = {a.min_yes_mid}", flush=True)
     if a.min_leg_price is not None:
         CFG['min_leg_price'] = a.min_leg_price

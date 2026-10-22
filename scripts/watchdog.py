@@ -302,6 +302,16 @@ PROCS = {
                         '--fav-size', '10', '--fav-size-min', '0.60',
                         '--cycle', '30', '--minutes', '1440'],
                        'scripts/shadow.py --state-dir data/shadow_h8fav6n'),
+    # C27: MID-BAND engine.  Target's net-by-bucket attribution (FINDINGS §136)
+    # shows the real long-term profit is buying YES 0.1-0.6 (market underprices
+    # moderate-probability temperature buckets); deep cheap YES (<0.1) and NO
+    # 0.9-1.0 LOSE.  Quote both sides only on buckets whose YES mid is 0.1-0.6.
+    'shadow_h8mid': ('logs_shadow_h8mid.txt',
+                     ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h8mid',
+                      '--highest-only', '--max-exposure', '8000', '--size', '5',
+                      '--min-mid', '0.10', '--max-yes-mid', '0.60',
+                      '--cycle', '30', '--minutes', '1440'],
+                     'scripts/shadow.py --state-dir data/shadow_h8mid'),
     # C19g: favourite-only, size up only the >=0.80 (lowest-variance) legs.
     'shadow_h8fav6g': ('logs_shadow_h8fav6g.txt',
                        ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h8fav6g',
