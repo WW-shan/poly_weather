@@ -83,7 +83,7 @@ def end_epoch(iso):
     return e
 
 
-def update_mid_hist(st, books, now=None, step=300, keep=4 * 3600, maxlen=60):
+def update_mid_hist(st, books, now=None, step=600, keep=4 * 3600, maxlen=24):
     """Maintain a small NO-mid history per condition for the 3h stability gate.
 
     Sampled every `step` seconds (default 5 min) and pruned to `keep` seconds /
@@ -131,7 +131,7 @@ def save_state(st):
     # persist _books_last too: otherwise a restart loses the last book per market
     # and the desk quotes almost nothing for ~2 min until books refresh.
     json.dump({k: v for k, v in st.items()
-               if not k.startswith('_') or k in ('_books_last', '_end', '_mid_hist')},
+               if not k.startswith('_') or k in ('_books_last', '_end')},
               open(tmp, 'w'))
     os.replace(tmp, os.path.join(SHADOW, 'state.json'))
 

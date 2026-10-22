@@ -270,7 +270,11 @@ def save_state(st):
     d = os.path.dirname(STATE_PATH)
     if d:
         os.makedirs(d, exist_ok=True)
-    pmlib.atomic_write_json(STATE_PATH, st)
+    # _mid_hist is a 3h warm-up cache (hundreds of conds); persisting it every
+    # cycle would write tens of MB/min.  Keep it in memory; a restart simply
+    # re-warms for 3h before the stability gate lets quotes through.
+    pmlib.atomic_write_json(STATE_PATH, {k: v for k, v in st.items()
+                                         if k != '_mid_hist'})
 
 
 def _ts(x):

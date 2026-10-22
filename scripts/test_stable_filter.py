@@ -51,9 +51,9 @@ def main():
     shadow.update_mid_hist(st, {'c': book()}, now=1000)
     shadow.update_mid_hist(st, {'c': book()}, now=1100)
     assert len(st['_mid_hist']['c']) == 1
-    shadow.update_mid_hist(st, {'c': book()}, now=1400)
+    shadow.update_mid_hist(st, {'c': book()}, now=1600)
     assert len(st['_mid_hist']['c']) == 2
-    print('mid history sampling (5 min) works: OK')
+    print('mid history sampling (10 min) works: OK')
 
 
 if __name__ == '__main__':
