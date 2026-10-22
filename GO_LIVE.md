@@ -364,17 +364,19 @@ python3 scripts/test_cohort_mark.py
 `live.py` 现在支持与 shadow arm **完全相同的配置参数**(`--highest-only /
 --max-exposure / --size / --max-spread / --min-edge / --fav-improve-frac /
 --fav-size / --fav-size-min / --min-p-side / --min-yes-mid / --min-leg-price /
---max-leg-price / --max-yes-mid / --improve`)。**当前首选是 NO 0.80–0.95 带
-(`h8fav8095` 总量优先、`h8fav8595` 每股优先);`h8fav6f` 只作高成交量对照。**
-在那之前 systemd 仍用 h8s5 画像，避免把未结算的投影当成真钱。
+--max-leg-price / --max-yes-mid / --improve`)。**当前首选是 `h8fav8595m3t15`：
+NO 0.85–0.95、|3h 动量|≤3c、NO spread<2c、size15；需要 3h warm-up。**
+备选 `h8fav8595s3t30`（size30，最稳）和 `h8fav8595nt15`（nontoxic，容量对照）。
 先离线确认候选生效配置：
 
 ```bash
 python3 scripts/live.py --show-config \
-  --highest-only --max-exposure 8000 --size 10 \
-  --min-leg-price 0.80 --max-leg-price 0.95 --max-yes-mid 0.70 \
-  --fav-size 10 --fav-size-min 0.80
-# 应打印 min_leg_price=0.8、max_leg_price=0.95、size=10、fav_size=10
+  --highest-only --max-exposure 8000 --size 15 \
+  --min-leg-price 0.85 --max-leg-price 0.95 --max-yes-mid 0.70 \
+  --stable-3h 0.03 --max-no-spread 0.02 \
+  --fav-size 15 --fav-size-min 0.85
+# 应打印 min_leg_price=0.85、max_leg_price=0.95、stable_3h=0.03、
+# max_no_spread=0.02、size=15；稳定过滤器在离线计数时会临时关闭（需3h历史）
 ```
 
 正式启动(需先有 `/etc/poly-weather/ALLOW_LIVE`)。**必须带齐所选候选的全部门槛
@@ -382,9 +384,10 @@ flag,否则会退回亏损的对称默认档**;`--interval 30` 与 systemd 单�
 
 ```bash
 python3 scripts/live.py \
-  --highest-only --max-exposure 8000 --size 10 \
-  --min-leg-price 0.80 --max-leg-price 0.95 --max-yes-mid 0.70 \
-  --fav-size 10 --fav-size-min 0.80 \
+  --highest-only --max-exposure 8000 --size 15 \
+  --min-leg-price 0.85 --max-leg-price 0.95 --max-yes-mid 0.70 \
+  --stable-3h 0.03 --max-no-spread 0.02 \
+  --fav-size 15 --fav-size-min 0.85 \
   --merge --redeem \
   --loop --interval 30 --minutes 10080 \
   --live --confirm-live
