@@ -457,6 +457,21 @@ PROCS = {
                          '--flatten-max-entry', '0.5', '--flatten-max-loss-frac', '0.25',
                          '--cycle', '30', '--minutes', '1440'],
                         'scripts/shadow.py --state-dir data/shadow_h8parb_c'),
+    # C29: complete-or-flatten.  Same clean profile; each cycle first try to
+    # COMPLETE a one-sided leg into a risk-free pair by taking the opposite at
+    # its ask (when held_avg+ask <= 1-min_edge -> lock merge profit), then
+    # flatten whatever is still un-completable after the grace period.  This is
+    # the theoretically dominant policy vs pure hold/flatten (FINDINGS 148).
+    'shadow_h8comp': ('logs_shadow_h8comp.txt',
+                      ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h8comp',
+                       '--highest-only', '--max-exposure', '8000', '--size', '5',
+                       '--max-yes-mid', '0.7', '--min-yes-mid', '0.10',
+                       '--fav-size', '10', '--fav-size-min', '0.70',
+                       '--complete-naked',
+                       '--flatten-naked', '--flatten-min', '1', '--flatten-grace', '900',
+                       '--flatten-max-loss-frac', '0.25',
+                       '--cycle', '30', '--minutes', '1440'],
+                      'scripts/shadow.py --state-dir data/shadow_h8comp'),
 }
 
 # Tape freshness watch: a WEDGED daemon (proxy died) keeps its pid but stops

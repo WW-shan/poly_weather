@@ -62,7 +62,8 @@ CFG = dict(size=20, min_size=5, min_edge=0.01, tick=0.001, improve=1,
            min_p_side=0.02, max_quotes=250, max_exposure=2000.0,
            pair_complete_at_cap=False,
            flatten_naked=False, flatten_min=1.0, flatten_max_loss_frac=None,
-           flatten_grace=900, flatten_max_entry=None)
+           flatten_grace=900, flatten_max_entry=None,
+           complete_naked=False, complete_min_edge=None)
 
 # Settlement checks must never monopolise the quote loop.  A slow proxy can
 # make each CLOB /markets call take tens of seconds; 40 serial calls then put
@@ -340,6 +341,49 @@ def do_merges(st, events_fh, min_pair=0.0):
                                         yes_avg=round(yes_avg, 4), no_avg=round(no_avg, 4),
                                         gain=round(gain, 4))) + '\n')
     return n
+
+
+def complete_naked(st, events_fh, books, cfg, now=None):
+    """Complete a one-sided position into a risk-free pair by TAKING the opposite
+    leg at its ask, when held_avg + opp_ask <= 1 - min_edge.
+
+    This is strictly better than flattening: instead of realising a spread loss
+    on the naked leg, we lock a merge profit (buy missing leg cheap, merge $1).
+    Runs BEFORE flatten_naked so only truly un-completable legs get flattened.
+    """
+    if not cfg.get('complete_naked'):
+        return 0.0
+    min_edge = float(cfg.get('complete_min_edge') or cfg.get('min_edge', 0.01))
+    done = 0.0
+    for cond, pos in st['positions'].items():
+        y, n = pos.get('yes', 0.0), pos.get('no', 0.0)
+        if abs(y - n) <= 1e-9:
+            continue
+        leg = 'yes' if y > n else 'no'          # the side we already hold
+        opp = 'no' if leg == 'yes' else 'yes'
+        qty = abs(y - n)
+        b = books.get(cond)
+        if not b:
+            continue
+        opp_ask = b.get('no_ask') if opp == 'no' else b.get('yes_ask')
+        try:
+            opp_ask = float(opp_ask)
+        except Exception:
+            continue
+        if opp_ask <= 0 or opp_ask >= 1:
+            continue
+        held_avg = (pos.get(leg + '_cost', 0.0) / pos.get(leg)) if pos.get(leg) else 0.0
+        if held_avg + opp_ask > 1 - min_edge:
+            continue
+        cost = qty * opp_ask
+        st['cash'] -= cost
+        pos[opp] = pos.get(opp, 0.0) + qty
+        pos[opp + '_cost'] = pos.get(opp + '_cost', 0.0) + cost
+        done += qty
+        events_fh.write(json.dumps(dict(ev='complete', ts=int(time.time()), cond=cond,
+            leg=opp, price=round(opp_ask, 4), size=round(qty, 4), held_avg=round(held_avg, 4),
+            lock=round(1 - held_avg - opp_ask, 4))) + '\n')
+    return done
 
 
 def flatten_naked(st, events_fh, books, cfg, now=None):
@@ -701,6 +745,9 @@ def main():
     ap.add_argument('--flatten-max-entry', type=float, default=None,
                     help='only flatten legs whose avg entry price <= this (e.g. 0.5); '
                          'hold expensive favourites that likely redeem at $1')
+    ap.add_argument('--complete-naked', action='store_true',
+                    help='before flattening, complete one-sided positions into a pair '
+                         'by taking the opposite leg at its ask when it locks min_edge')
     ap.add_argument('--min-p-side', type=float, default=None,
                     help='C11: dead-leg filter.  Do not quote a leg unless the '
                          'model (and market mid) put it at least this far from 0. '
@@ -764,6 +811,9 @@ def main():
         CFG['flatten_max_entry'] = a.flatten_max_entry
         print(f"flatten_naked ON (min={a.flatten_min}, grace={a.flatten_grace}s, "
               f"max_entry={a.flatten_max_entry}, max_loss_frac={a.flatten_max_loss_frac})", flush=True)
+    if getattr(a, 'complete_naked', False):
+        CFG['complete_naked'] = True
+        print("complete_naked ON (complete pairs via taker before flattening)", flush=True)
     if a.max_spread is not None:
         CFG['max_spread'] = a.max_spread
         print(f"max_spread = {a.max_spread}", flush=True)
@@ -826,6 +876,9 @@ def main():
 
         fills = process_prints(prints, st, ev, now_book)
         merged = do_merges(st, ev)
+        completed = complete_naked(st, ev, books, CFG, now_book)
+        if completed:
+            merged += do_merges(st, ev)
         flattened = flatten_naked(st, ev, books, CFG, now_book)
         # close previous intervals, open new ones
         for iv in st['intervals']:
@@ -902,7 +955,7 @@ def main():
         st['ev_size'] = os.path.getsize(events_path())
         save_state(st)                      # save AFTER marks so state matches the heartbeat
         line = (f"[{time.strftime('%H:%M:%S')}] cycle {st['cycle']}: prints {len(prints)} "
-                f"fills {len(fills)} merged {merged:.1f}sets flattened {flattened:.1f}sh quotes {nq} "
+                f"fills {len(fills)} merged {merged:.1f}sets completed {completed:.1f}sh flattened {flattened:.1f}sh quotes {nq} "
                 f"cash {st['cash']:.2f} realized {st['realized']:.2f} inv_sz {inv_sz:.1f} "
                 f"eq_mkt {eq_mkt:.2f} eq_wx {eq_wx:.2f} ({time.time()-t0:.1f}s)")
         print(line, flush=True)

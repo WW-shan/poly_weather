@@ -92,7 +92,28 @@ def main():
     assert len(evs) == 1 and evs[0]['cond'] == 'c2'
     assert approx(st['positions']['c1']['no'], 10.0)   # expensive NO held
 
-    print("test_flatten: all 8 cases passed")
+    # 9) complete_naked: held YES avg 0.30, NO ask 0.65 -> buy 5 NO (lock 5c/sh)
+    st = dict(cash=100.0, realized=0.0, merged_sets=0.0,
+              positions={'c1': dict(yes=5.0, no=0.0, yes_cost=1.5, no_cost=0.0)})
+    fh = io.StringIO()
+    n = shadow.complete_naked(st, fh, {'c1': dict(yes_bid=0.28, yes_ask=0.32, no_bid=0.63, no_ask=0.65)},
+                              {'complete_naked': True}, 1000.0)
+    assert approx(n, 5.0)
+    assert approx(st['positions']['c1']['no'], 5.0) and approx(st['positions']['c1']['no_cost'], 3.25)
+    assert approx(st['cash'], 96.75)
+    evs = [json.loads(l) for l in fh.getvalue().splitlines() if l.strip()]
+    assert evs and evs[0]['ev'] == 'complete' and approx(evs[0]['lock'], 0.05)
+
+    # 10) complete_naked: not profitable (0.30+0.72>0.99) -> skip; flag off -> skip
+    st = dict(cash=100.0, realized=0.0, merged_sets=0.0,
+              positions={'c1': dict(yes=5.0, no=0.0, yes_cost=1.5, no_cost=0.0)})
+    fh = io.StringIO()
+    assert shadow.complete_naked(st, fh, {'c1': dict(yes_bid=0.28, yes_ask=0.32, no_bid=0.70, no_ask=0.72)},
+                                 {'complete_naked': True}, 1000.0) == 0.0
+    assert shadow.complete_naked(st, fh, {'c1': dict(yes_bid=0.28, yes_ask=0.32, no_bid=0.63, no_ask=0.65)},
+                                 {}, 1000.0) == 0.0
+
+    print("test_flatten: all 10 cases passed")
 
 
 if __name__ == '__main__':

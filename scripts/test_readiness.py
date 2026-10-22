@@ -22,12 +22,16 @@ def test_settlement_progress_shape():
         if d:
             assert a == b, (c, a, b)
             assert b > 0
-    # 10-20 must be present and incomplete (open > resolved)
+    # 10-20 is now fully settled (was in-flight when this test was written);
+    # a later in-flight cohort (10-21) must still look incomplete.
     c20 = '2026-10-20T12:00:00Z'
     if c20 in by:
         a, b, d = by[c20]
-        assert not d
-        assert 0 <= a <= b
+        assert d and a == b, (a, b, d)
+    c21 = '2026-10-21T12:00:00Z'
+    if c21 in by:
+        a, b, d = by[c21]
+        assert not d and 0 <= a <= b, (a, b, d)
 
 
 def test_gate_fns_exist():
