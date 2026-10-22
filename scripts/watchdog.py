@@ -495,6 +495,17 @@ PROCS = {
                          '--max-hours-to-end', '6',
                          '--cycle', '30', '--minutes', '1440'],
                         'scripts/shadow.py --state-dir data/shadow_h8fav6h6'),
+    # C32: clean closed single-leg data says NO 0.85-0.95 is the sweet spot
+    # (+6..+8.9c/sh settlement edge) while 0.60-0.70 is negative.  This arm
+    # quotes only >=0.85 favourites (NO side, because max_yes_mid 0.7 blocks
+    # high-YES buckets) to test whether a higher floor beats h8fav6f.
+    'shadow_h8fav85': ('logs_shadow_h8fav85.txt',
+                       ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h8fav85',
+                        '--highest-only', '--max-exposure', '8000', '--size', '5',
+                        '--max-yes-mid', '0.7', '--min-leg-price', '0.85',
+                        '--fav-size', '10', '--fav-size-min', '0.85',
+                        '--cycle', '30', '--minutes', '1440'],
+                       'scripts/shadow.py --state-dir data/shadow_h8fav85'),
 }
 
 # Tape freshness watch: a WEDGED daemon (proxy died) keeps its pid but stops
