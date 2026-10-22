@@ -300,7 +300,10 @@ python3 scripts/test_cohort_mark.py
 | `shadow_h8dg` | h8s5 + min_p_side 0.08 | C11 死腿过滤(早期库存毒尾 11%→4%) |
 | **`shadow_h8fav6f`** | **min_leg 0.60 + max_yes 0.70 + fav10@0.60** | **当前 frontrunner；realized +$284 / MARKED +$200** |
 | `shadow_h8fav6g` | min_leg 0.60 + max_yes 0.70 + fav10@0.80 | challenger；realized +$175 / MARKED +$34 |
-| `shadow_h8fav6h6` | 同 h8fav6f，但只做关市前 6h | 时间门 A/B（刚启动） |
+| `shadow_h8fav6h6` | 同 h8fav6f，但只做关市前 6h | 时间门 A/B（14:00–20:00 CST 窗口） |
+| `shadow_h8fav85` | NO ≥0.85，size10 | 甜点区上沿 A/B |
+| `shadow_h8fav8595` | NO 0.85–0.95，size10 | 干净数据甜点区（+6~+9c/sh），刚启动 |
+| `shadow_h8fav8095` | NO 0.80–0.95，size10 | 独立 tape 确认的宽甜点区（+5~+11c/sh），刚启动 |
 | `shadow_h8fav6` | min_leg 0.60 + max_yes 0.70 + size 5 | 最低资本/最保守剂量 |
 
 ### 6.2 选择标准(同一 ≥5 天窗口)
