@@ -6671,3 +6671,11 @@ pair-completion 残仓)。`h8fav6g`:130/144 ≥0.60,2,345 股。
 `nohup ... &` 会随 shell 退出被回收,导致整夜无人看护风险。已建
 `deploy/com.polyweather.watchdog.plist` → `~/Library/LaunchAgents/`,`RunAtLoad+KeepAlive`,
 `launchctl load` 后 watchdog(pid 44953,ppid=1,`launchctl list` 可见)持久化,登录/重启自动拉起。
+
+## 126. 目标地址实时监控快照(2026-10-22 11:10 CST / 03:10 UTC)(2026-10-22 11:1x)
+
+最新拉取 200 条(02:55–03:10 UTC):**TRADE 168 全 BUY、零 SELL**;MERGE 31、CONVERSION 1。
+最新成交 = 03:10:05 UTC(Hong Kong Oct22 YES BUY@0.51,5 股)——**此刻仍在实时双边买入**。
+近 15 分钟 ~11 笔/分(高于 10-21~22 窗口的 4.08/min),说明它近期进一步提速;
+"只买不卖"的核心特征在新窗口继续保持。纳入常规监控:若哪天出现 SELL,才说明它开始
+止损/换手,需重新评估其操作范式。
