@@ -1085,6 +1085,7 @@ def apply_config(a):
              ('max_leg_price', getattr(a, 'max_leg_price', None)),
              ('stable_3h_tol', getattr(a, 'stable_3h', None)),
              ('max_no_spread', getattr(a, 'max_no_spread', None)),
+             ('nontoxic', bool(getattr(a, 'nontoxic', False))),
              ('pair_complete_at_cap', getattr(a, 'pair_complete_at_cap', None)),
              ('max_quotes', getattr(a, 'max_quotes', None))]
     for k, v in pairs:
@@ -1113,7 +1114,7 @@ def show_config():
               "(live needs 3h warm-up); count below is pre-filter")
     keys = ('size', 'min_size', 'min_edge', 'max_spread', 'mid_tol',
             'min_p_side', 'min_yes_mid', 'min_leg_price', 'max_leg_price', 'max_mid',
-            'stable_3h_tol', 'max_no_spread', 'fav_size', 'fav_size_min',
+            'stable_3h_tol', 'max_no_spread', 'nontoxic', 'fav_size', 'fav_size_min',
             'max_quotes', 'max_exposure', 'fav_improve_frac', 'improve',
             'pair_complete_at_cap')
     print("effective shadow.CFG:", {k: shadow.CFG.get(k) for k in keys})
@@ -1186,6 +1187,9 @@ def main():
     ap.add_argument('--max-no-spread', type=float, default=None,
                     help='C37: skip buckets whose NO bid-ask spread exceeds this '
                          '(e.g. 0.02)')
+    ap.add_argument('--nontoxic', action='store_true',
+                    help='C38: skip favorites whose NO mid rose >2c in 1h, rose >5c '
+                         'in 3h, or fell >5c in 3h (needs 3h warm-up)')
     ap.add_argument('--pair-complete-at-cap', action='store_true',
                     help='C24: price a held-leg completion at the highest maker '
                          'price that still locks min_edge')

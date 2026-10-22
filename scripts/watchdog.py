@@ -574,6 +574,18 @@ PROCS = {
                                '--fav-size', '30', '--fav-size-min', '0.85',
                                '--cycle', '30', '--minutes', '1440'],
                               'scripts/shadow.py --state-dir data/shadow_h8fav8595s3t30'),
+    # C39: nontoxic+tight has ~4x the fills of stable3+tight.  At size 15 the
+    # capped capacity is ~$183/day vs stable3 size30 ~$121/day.  Lower per-share
+    # edge (~4.8c vs 6.3c) but much higher capacity; 0.85-0.95 band.
+    'shadow_h8fav8595nt15': ('logs_shadow_h8fav8595nt15.txt',
+                             ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h8fav8595nt15',
+                              '--highest-only', '--max-exposure', '8000', '--size', '15',
+                              '--max-yes-mid', '0.7', '--min-leg-price', '0.85',
+                              '--max-leg-price', '0.95',
+                              '--nontoxic', '--max-no-spread', '0.02',
+                              '--fav-size', '15', '--fav-size-min', '0.85',
+                              '--cycle', '30', '--minutes', '1440'],
+                             'scripts/shadow.py --state-dir data/shadow_h8fav8595nt15'),
 }
 
 # Tape freshness watch: a WEDGED daemon (proxy died) keeps its pid but stops

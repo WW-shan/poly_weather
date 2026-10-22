@@ -12,7 +12,7 @@ def book(nb=0.92, na=0.93):
                 yes_ask_sz=100, no_ask_sz=100, tick=0.001, vol24=1000)
 
 
-def run(books, hist, tol=0.01, max_no_spread=0.02):
+def run(books, hist, tol=0.01, max_no_spread=0.02, nontoxic=False):
     saved = dict(shadow.CFG)
     try:
         shadow.CFG.update(dict(size=5, min_size=5, min_edge=0.01, tick=0.001,
@@ -21,7 +21,7 @@ def run(books, hist, tol=0.01, max_no_spread=0.02):
                                max_exposure=8000.0, min_leg_price=0.90,
                                max_leg_price=0.95, fav_size=10, fav_size_min=0.90,
                                max_mid=0.70, stable_3h_tol=tol,
-                               max_no_spread=max_no_spread))
+                               max_no_spread=max_no_spread, nontoxic=nontoxic))
         tok = {c: (c + 'y', c + 'n') for c in books}
         vol = {c: 1000 for c in books}
         tick = {c: 0.001 for c in books}
@@ -46,6 +46,14 @@ def main():
     got = run({'nohist': book()}, {})
     assert got == set(), got
     print('missing 3h history blocked (warm-up): OK')
+    # nontoxic: 1h >+2c, 3h >+5c, 3h <-5c are blocked
+    h = {'ok': [[now - 3 * 3600, 0.925], [now - 3600, 0.925]],
+         'rose1': [[now - 3 * 3600, 0.925], [now - 3600, 0.90]],
+         'rose3': [[now - 3 * 3600, 0.86], [now - 3600, 0.925]],
+         'fell3': [[now - 3 * 3600, 0.99], [now - 3600, 0.925]]}
+    got = run({k: book() for k in h}, h, tol=None, nontoxic=True)
+    assert got == {'ok'}, got
+    print('nontoxic: ok kept, rose1/rose3/fell3 blocked: OK')
     # update_mid_hist samples at most every 300s and prunes
     st = {}
     shadow.update_mid_hist(st, {'c': book()}, now=1000)

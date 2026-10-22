@@ -80,12 +80,13 @@ def main():
     print(f'band {a.lo:.2f}-{a.hi:.2f} filter={a.filter}: '
           f'{len(rows)} fills, {len({x[0] for x in rows})} conds, '
           f'{sum(x[3] for x in rows):,.0f} print shares')
-    print(f"{'size':>5} {'shares':>9} {'sh/day':>8} {'$/day':>8} {'cost/day':>10}")
+    print(f"{'size':>5} {'shares':>9} {'sh/day':>8} {'$/day':>8} {'cost/day':>10} {'win':>8}")
     for S in (5, 10, 15, 20, 30, 45):
         sh = sum(min(x[3], S) for x in rows)
         pnl = sum(min(x[3], S) * (x[4] - x[2]) for x in rows)
         cost = sum(min(x[3], S) * x[2] for x in rows)
-        print(f'{S:5d} {sh:9,.0f} {sh/n_days:8,.0f} {pnl/n_days:8,.1f} {cost/n_days:10,.0f}')
+        pay = sum(min(x[3], S) * x[4] for x in rows)
+        print(f'{S:5d} {sh:9,.0f} {sh/n_days:8,.0f} {pnl/n_days:8,.1f} {cost/n_days:10,.0f} {pay/sh:8.2%}')
 
 
 if __name__ == '__main__':

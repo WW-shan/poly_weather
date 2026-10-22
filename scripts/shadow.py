@@ -63,6 +63,7 @@ CFG = dict(size=20, min_size=5, min_edge=0.01, tick=0.001, improve=1,
            min_hours_to_end=None, max_hours_to_end=None,
            min_leg_price=None, max_leg_price=None,
            stable_3h_tol=None, max_no_spread=None,
+           nontoxic=False,
            pair_complete_at_cap=False,
            flatten_naked=False, flatten_min=1.0, flatten_max_loss_frac=None,
            flatten_grace=900, flatten_max_entry=None,
@@ -695,6 +696,24 @@ def make_quotes(books, tok, vol, pys, st, tick=None, gate=None):
             except Exception:
                 continue
             if abs(cur - float(best[1])) > float(tol): continue
+        if CFG.get('nontoxic'):
+            hist = (st.get('_mid_hist') or {}).get(cond) or []
+            if not hist: continue
+            now = time.time()
+
+            def _sample(h):
+                target = now - h
+                best = min(hist, key=lambda x: abs(x[0] - target))
+                return best[1] if abs(best[0] - target) <= 900 else None
+
+            m1, m3 = _sample(3600), _sample(3 * 3600)
+            if m1 is None or m3 is None: continue
+            try:
+                cur = (float(b['no_bid']) + float(b['no_ask'])) / 2.0
+            except Exception:
+                continue
+            mom1, mom3 = cur - m1, cur - m3
+            if mom1 > 0.02 or mom3 > 0.05 or mom3 < -0.05: continue
         if CFG.get('reward_size_only') and cond not in (CFG.get('size_map') or {}):
             continue
         if gate and cond not in pys: continue
@@ -796,6 +815,9 @@ def main():
     ap.add_argument('--max-no-spread', type=float, default=None,
                     help='C37: skip buckets whose NO bid-ask spread exceeds this '
                          '(e.g. 0.02)')
+    ap.add_argument('--nontoxic', action='store_true',
+                    help='C38: skip favorites whose NO mid rose >2c in 1h, rose >5c '
+                         'in 3h, or fell >5c in 3h (needs 3h warm-up)')
     ap.add_argument('--min-hours-to-end', type=float, default=None,
                     help='C31: only quote markets at least this many hours before close.')
     ap.add_argument('--max-hours-to-end', type=float, default=None,
@@ -883,6 +905,9 @@ def main():
     if a.max_no_spread is not None:
         CFG['max_no_spread'] = a.max_no_spread
         print(f"max_no_spread = {a.max_no_spread}", flush=True)
+    if a.nontoxic:
+        CFG['nontoxic'] = True
+        print("nontoxic ON (1h >+2c / 3h >+5c / 3h <-5c skipped)", flush=True)
     if a.min_hours_to_end is not None:
         CFG['min_hours_to_end'] = a.min_hours_to_end
         print(f"min_hours_to_end = {a.min_hours_to_end}", flush=True)
