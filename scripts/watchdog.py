@@ -764,6 +764,34 @@ PROCS = {
                            '--stable-3h', '0.03', '--max-no-spread', '0.02', '--prewarm-mid',
                            '--ladder', '3', '--cycle', '30', '--minutes', '1440'],
                           'scripts/shadow.py --state-dir data/shadow_h8l3n_7595'),
+    # C48: capacity dose-response, aligned with the historical replay.  Five
+    # fully settled windows, NO 0.80-0.95, stable<=3c, spread<2c, ladder3:
+    # fav-size 50  normal +$1,395 / 2x queue +$1,087 / maxinv ~$5.0K
+    # fav-size 100 normal +$1,843 / 2x queue +$1,498 / 3x queue +$1,201
+    #              and 3x maxinv $5.39K -> balanced capacity candidate.
+    # fav-size 200 normal +$2,149 / 2x queue +$1,988 but maxinv $6.9-7.5K.
+    # These arms test whether the dose survives real forward fills.
+    # Risk-managed variants: cap inventory below the $8K account so live cash
+    # never goes to zero.  $6.0K size50: +$1,373 / 5d, maxinv $5.72K.
+    # $6.5K size100: +$1,764 / 5d, maxinv $6.44K, 5/5 positive.
+    'shadow_h8l3f50_8095': ('logs_shadow_h8l3f50_8095.txt',
+                            ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h8l3f50_8095',
+                             '--highest-only', '--max-exposure', '6000', '--size', '200',
+                             '--max-yes-mid', '0.7', '--min-leg-price', '0.80',
+                             '--max-leg-price', '0.95',
+                             '--stable-3h', '0.03', '--max-no-spread', '0.02', '--prewarm-mid',
+                             '--fav-size', '50', '--fav-size-min', '0.80',
+                             '--ladder', '3', '--cycle', '30', '--minutes', '1440'],
+                            'scripts/shadow.py --state-dir data/shadow_h8l3f50_8095'),
+    'shadow_h8l3f100_8095': ('logs_shadow_h8l3f100_8095.txt',
+                             ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h8l3f100_8095',
+                              '--highest-only', '--max-exposure', '6500', '--size', '200',
+                              '--max-yes-mid', '0.7', '--min-leg-price', '0.80',
+                              '--max-leg-price', '0.95',
+                              '--stable-3h', '0.03', '--max-no-spread', '0.02', '--prewarm-mid',
+                              '--fav-size', '100', '--fav-size-min', '0.80',
+                              '--ladder', '3', '--cycle', '30', '--minutes', '1440'],
+                             'scripts/shadow.py --state-dir data/shadow_h8l3f100_8095'),
     # C46: five fully-settled windows, NO 0.75-0.95, stable3<=3c,
     # spread<2c, size200, five extra/deeper levels, no time-to-end gate:
     # +$741 / $16.87K buys / 4.39% / max inventory $3.98K.  This is the
