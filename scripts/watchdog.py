@@ -586,6 +586,18 @@ PROCS = {
                               '--fav-size', '15', '--fav-size-min', '0.85',
                               '--cycle', '30', '--minutes', '1440'],
                              'scripts/shadow.py --state-dir data/shadow_h8fav8595nt15'),
+    # C40: threshold scan: |3h mom|<=3c is better than <=1c (more fills, higher
+    # edge).  1,307 fills, +6.69c, A +6.02/B +7.38, 98.5% win, 8/8 days
+    # positive.  Size 15 => ~$194/day, ~$6.3K/day cost (fits 8K).
+    'shadow_h8fav8595m3t15': ('logs_shadow_h8fav8595m3t15.txt',
+                              ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h8fav8595m3t15',
+                               '--highest-only', '--max-exposure', '8000', '--size', '15',
+                               '--max-yes-mid', '0.7', '--min-leg-price', '0.85',
+                               '--max-leg-price', '0.95',
+                               '--stable-3h', '0.03', '--max-no-spread', '0.02',
+                               '--fav-size', '15', '--fav-size-min', '0.85',
+                               '--cycle', '30', '--minutes', '1440'],
+                              'scripts/shadow.py --state-dir data/shadow_h8fav8595m3t15'),
 }
 
 # Tape freshness watch: a WEDGED daemon (proxy died) keeps its pid but stops
