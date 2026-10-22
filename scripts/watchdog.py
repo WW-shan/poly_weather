@@ -149,6 +149,14 @@ PROCS = {
                         '--highest-only', '--max-exposure', '8000', '--size', '5',
                         '--min-yes-mid', '0.10', '--minutes', '1440', '--cycle', '90'],
                        'scripts/shadow.py --state-dir data/shadow_h8s5y10'),
+    # C42: isolate JOIN vs IMPROVE1 on h8s5.  Historical 24h quote-engine replay
+    # (10/20) had join slightly better and more volume: h8s5_i1 -$31 vs
+    # h8s5_i0 +$1.  The forward A/B must use the same 90s cycle and no filters.
+    'shadow_h8s5j': ('logs_shadow_h8s5j.txt',
+                     ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h8s5j',
+                      '--highest-only', '--max-exposure', '8000', '--size', '5',
+                      '--improve', '0', '--minutes', '1440', '--cycle', '90'],
+                     'scripts/shadow.py --state-dir data/shadow_h8s5j'),
     # C7 applied to the best execution profile: highest-only + $8k + 5 shares
     # + favourite-leg bid halfway to mid.  Isolates C7 against shadow_h8s5.
     'shadow_h8f50': ('logs_shadow_h8f50.txt',

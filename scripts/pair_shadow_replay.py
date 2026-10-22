@@ -1,0 +1,256 @@
+#!/usr/bin/env python3
+"""Event-driven historical replay of the pair-making quote engine.
+
+Unlike fill_model, this calls the REAL shadow.make_quotes every 30 seconds,
+carries inventory/cost, enforces the pair cap and $8K exposure, and merges
+complete pairs.  It still assumes every print that reaches our bid fills
+(no queue) and has no historical weather p_yes gate, so it is a middle bound
+between fill_model and the forward shadow desk.
+
+Run: python3 scripts/pair_shadow_replay.py --start 2026-10-19T12:00:00Z \
+       --end 2026-10-20T12:00:00Z
+"""
+import argparse
+import collections
+import datetime as dt
+import json
+import os
+import statistics
+import sys
+import time
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import fill_model as fm
+import shadow
+
+
+def epoch(s):
+    return int(dt.datetime.strptime(s, '%Y-%m-%dT%H:%M:%SZ').replace(
+        tzinfo=dt.timezone.utc).timestamp())
+
+
+def load_meta():
+    tok, vol, tick, end, slug = {}, {}, {}, {}, {}
+    for line in open('data/tape/universe_hist.jsonl'):
+        try:
+            d = json.loads(line)
+        except Exception:
+            continue
+        for r in d.get('rows', []):
+            c = r.get('conditionId')
+            if not c or not r.get('yes') or not r.get('no'):
+                continue
+            tok[c] = (str(r['yes']), str(r['no']))
+            vol[c] = r.get('vol24', 0)
+            tick[c] = r.get('tick') or 0.001
+            slug[c] = r.get('slug', '')
+            if r.get('end'):
+                try:
+                    end[c] = epoch(r['end'])
+                except Exception:
+                    pass
+    keep = {c for c, s in slug.items() if 'highest-temperature' in s}
+    return tok, vol, tick, end, keep
+
+
+def load_books(start, end, keep):
+    out = []
+    for line in open('data/tape/books.jsonl'):
+        try:
+            b = json.loads(line)
+        except Exception:
+            continue
+        if b.get('ts', 0) < start - 1800 or b.get('ts', 0) > end:
+            continue
+        if b.get('cond') in keep:
+            out.append(b)
+    out.sort(key=lambda b: b['ts'])
+    return out
+
+
+def load_prints(start, end, keep, amap):
+    out = []
+    for p in fm.load_prints('data/tape/gt.jsonl', 'data/tape/trades.jsonl'):
+        if p.get('ts', 0) < start or p.get('ts', 0) >= end:
+            continue
+        x = amap.get(p.get('asset'))
+        if x and x[0] in keep:
+            out.append(p)
+    out.sort(key=lambda p: p['ts'])
+    return out
+
+
+def merge_pairs(st, cond, merge_pnl, pc_list):
+    p = st['positions'][cond]
+    while p['yes'] > 1e-9 and p['no'] > 1e-9:
+        m = min(p['yes'], p['no'])
+        ya = p['yes_cost'] / p['yes']
+        na = p['no_cost'] / p['no']
+        cost = m * (ya + na)
+        p['yes'] -= m; p['no'] -= m
+        p['yes_cost'] -= m * ya; p['no_cost'] -= m * na
+        st['cash'] += m
+        st['realized'] += m - cost
+        merge_pnl.append(m - cost)
+        pc_list.append(ya + na)
+        st['merged_sets'] = st.get('merged_sets', 0.0) + m
+
+
+def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
+             size=5.0, exposure=8000.0, pair_cap=0.99, improve=1):
+    saved_cfg = dict(shadow.CFG)
+    real_time = shadow.time.time
+    st = dict(cash=0.0, realized=0.0, positions={}, merged_sets=0.0,
+              _mid_hist={}, _end=ends)
+    bi = pi = 0
+    latest = {}
+    settle_pnl = 0.0
+    buy_cost = buy_sh = 0.0
+    side_usd = collections.Counter()
+    side_sh = collections.Counter()
+    merge_pnl = []
+    pc_list = []
+    quotes_n = 0
+    fill_n = 0
+    max_inv_cost = 0.0
+    try:
+        shadow.CFG.clear()
+        shadow.CFG.update(saved_cfg)
+        shadow.CFG.update(dict(size=size, min_size=5, min_edge=0.01,
+                               tick=0.001, improve=improve, min_vol24=0,
+                               max_spread=0.15, mid_tol=0.02, min_p_side=0.02,
+                               max_quotes=250, max_exposure=exposure,
+                               min_yes_mid=min_yes_mid, max_mid=0.97,
+                               min_leg_price=None, max_leg_price=None,
+                               stable_3h_tol=None, max_no_spread=None,
+                               nontoxic=False, fav_size=None))
+        for t in range(start, end, 30):
+            while bi < len(books) and books[bi]['ts'] <= t:
+                b = books[bi]; latest[b['cond']] = b; bi += 1
+            recent = {c: b for c, b in latest.items() if t - b['ts'] <= 900}
+            shadow.time.time = lambda t=t: t
+            out = shadow.make_quotes(recent, tok, vol, {}, st, tick, gate=False)
+            quotes_n += len(out)
+            qmap = collections.defaultdict(list)
+            for _, cond, yo, no in out:
+                for leg, o in (('yes', yo), ('no', no)):
+                    if o:
+                        qmap[(cond, leg)].append([float(o['price']), float(o['size'])])
+            while pi < len(prints) and prints[pi]['ts'] < t + 30:
+                p = prints[pi]; pi += 1
+                x = amap.get(p.get('asset'))
+                if not x:
+                    continue
+                cond, leg = x
+                other = 'no' if leg == 'yes' else 'yes'
+                qleg = leg if p['side'] == 'SELL' else other
+                arr = qmap.get((cond, qleg))
+                if not arr:
+                    continue
+                px, rem = arr[0]
+                if p['side'] == 'SELL':
+                    hit = float(p['price']) <= px + 1e-9
+                else:
+                    hit = float(p['price']) >= 1 - px - 1e-9
+                if not hit:
+                    continue
+                qty = min(float(p['size']), rem, size)
+                if qty <= 0:
+                    continue
+                pos = st['positions'].setdefault(cond, dict(
+                    yes=0.0, no=0.0, yes_cost=0.0, no_cost=0.0))
+                opp = 'no' if qleg == 'yes' else 'yes'
+                if pos[opp] > 1e-9:
+                    opp_avg = pos[opp + '_cost'] / pos[opp]
+                    if opp_avg + px > pair_cap + 1e-12:
+                        continue
+                inv_cost = sum(p2['yes_cost'] + p2['no_cost']
+                               for p2 in st['positions'].values())
+                if inv_cost + qty * px > exposure + 1e-9:
+                    continue
+                pos[qleg] += qty
+                pos[qleg + '_cost'] += qty * px
+                arr[0][1] -= qty
+                if arr[0][1] <= 1e-9:
+                    del arr[0]
+                buy_cost += qty * px; buy_sh += qty
+                side_usd[qleg] += qty * px; side_sh[qleg] += qty
+                fill_n += 1
+                merge_pairs(st, cond, merge_pnl, pc_list)
+                inv_cost = sum(p2['yes_cost'] + p2['no_cost']
+                               for p2 in st['positions'].values())
+                max_inv_cost = max(max_inv_cost, inv_cost)
+        settled = json.load(open('data/settled_cache.json'))
+        marks = {c: ((float(b['yes_bid']) + float(b['yes_ask'])) / 2.0,
+                     (float(b['no_bid']) + float(b['no_ask'])) / 2.0)
+                 for c, b in latest.items()
+                 if all(k in b for k in ('yes_bid', 'yes_ask', 'no_bid', 'no_ask'))}
+        mark_pnl = 0.0
+        residual_sh = residual_cost = 0.0
+        for c, p in st['positions'].items():
+            qy, qn = p['yes'], p['no']
+            if qy <= 1e-9 and qn <= 1e-9:
+                continue
+            cost = p['yes_cost'] + p['no_cost']
+            residual_sh += qy + qn; residual_cost += cost
+            s = settled.get(c)
+            if s is not None and ends.get(c, end + 1) <= end:
+                payout = qy if s.get('yes') else qn
+                settle_pnl += payout - cost
+            elif c in marks:
+                ym, nm = marks[c]
+                mark_pnl += qy * ym + qn * nm - cost
+            else:
+                mark_pnl -= cost
+        both = sum(1 for p in st['positions'].values()
+                   if p['yes'] > 1e-9 and p['no'] > 1e-9)
+    finally:
+        shadow.time.time = real_time
+        shadow.CFG.clear(); shadow.CFG.update(saved_cfg)
+    return dict(fills=fill_n, quotes=quotes_n, buy_cost=buy_cost, buy_sh=buy_sh,
+                no_usd=side_usd['no'], yes_usd=side_usd['yes'],
+                merged=st['merged_sets'], merge_pnl=sum(merge_pnl),
+                settle_pnl=settle_pnl, mark_pnl=mark_pnl,
+                total=sum(merge_pnl) + settle_pnl + mark_pnl,
+                pc_med=statistics.median(pc_list) if pc_list else 0.0,
+                residual_sh=residual_sh, residual_cost=residual_cost,
+                max_inv=max_inv_cost, both=both, positions=len(st['positions']))
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--start', default='2026-10-19T12:00:00Z')
+    ap.add_argument('--end', default='2026-10-20T12:00:00Z')
+    ap.add_argument('--size', type=float, default=5.0)
+    ap.add_argument('--exposure', type=float, default=8000.0)
+    a = ap.parse_args()
+    start, end = epoch(a.start), epoch(a.end)
+    tok, vol, tick, ends, keep = load_meta()
+    books = load_books(start, end, keep)
+    amap = fm.asset_map()
+    prints = load_prints(start, end, keep, amap)
+    print(f'window {a.start} .. {a.end}: {len(books):,} books, {len(prints):,} prints, '
+          f'{len(keep):,} highest conds')
+    if not books or not prints:
+        print('no tape coverage for this window (books/prints are only available '
+              'for the recent recorder period); nothing replayed')
+        return
+    for name, floor, improve in (('h8s5_i1', 0.0, 1), ('h8s5_i0', 0.0, 0),
+                                 ('h8s5y10_i1', 0.10, 1), ('h8s5y10_i0', 0.10, 0)):
+        s = simulate(tok, vol, tick, ends, prints, books, amap, start, end, floor,
+                     size=a.size, exposure=a.exposure, improve=improve)
+        buy = s['buy_cost']
+        print(f'\n{name}: fills={s["fills"]:,} buy=${buy:,.0f} sh={s["buy_sh"]:,.0f} '
+              f'NO$={s["no_usd"]/buy if buy else 0:.1%} merged={s["merged"]:,.0f} '
+              f'merge/buy={s["merged"]/s["buy_sh"] if s["buy_sh"] else 0:.1%} '
+              f'pc={s["pc_med"]:.4f}')
+        print(f'  merge=${s["merge_pnl"]:,.0f} settle=${s["settle_pnl"]:,.0f} '
+              f'mark=${s["mark_pnl"]:,.0f} total=${s["total"]:,.0f} '
+              f'per_buy={s["total"]/buy*100 if buy else 0:+.2f}% '
+              f'resid={s["residual_sh"]:,.0f}sh/${s["residual_cost"]:,.0f} '
+              f'maxinv=${s["max_inv"]:,.0f} pos={s["positions"]}')
+
+
+if __name__ == '__main__':
+    main()
