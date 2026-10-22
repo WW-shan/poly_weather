@@ -576,9 +576,16 @@ PLAN.md                    本文件
       打 WARN;当前 361GB free / data 1.03GB -> ok)。归档仍未做(余量充足,不急)。
 
 ### E. 里程碑判据(何时可以说"定论")
-- [ ] **favorite-only 真 settle gate**:`h8fav6f`/`h8fav6g` 目前只有 8h 投影
-      (+5.10%/+4.53% net/vol)和独立 tape 回测;必须等 **10-22/10-23 cohort
-      真实结算**为正,才允许进入 `GO_LIVE.md` 的 4h 真机三步。否则保持 NO-GO。
+- [ ] **favorite-only 真 settle gate**:`h8fav6f`/`h8fav6g` 目前只有投影
+      (10-22 10:2x:`h8fav6f` 残余 $4,662→结算 +$243/+5.2%;`h8fav6g` $2,858→+$130/+4.5%)
+      和独立 tape 回测。**真样本时间线**:两臂各持 145/144 个 10-22 cohort 条件,
+      10-22 20:00 CST 关市后 UMA 陆续结算 → 今晚/明晨出首批真实 settle;10-23 cohort
+      94/90 个次日结算。**必须等 10-22 cohort 真实结算为正**,才允许进入
+      `GO_LIVE.md` 的 4h 真机三步。否则保持 NO-GO。
+- [ ] **forward gate 判据修订(§0-A6,10-22 10:2x)**:fpm≥3 降为加分项/非否决
+      (10s 周期可复现目标节奏但 pickoff 30-34%→68%,即毒流);硬约束改为
+      realized>0 / maxDD<25% / pair≥40% / pickoff≤35%,在此四项内按 strict 净 EV 取优。
+      `scripts/forward_gate.py` 已同步(显示 fpm 但不作为 FAIL 项)。
 - [ ] **10-16 与 10-17 两批**判定 6/6 且判据 1/2 方向一致 → 模型无市场外优势、
       价值门控不利的结论从 2 批扩到 **4 批**,可写"定论"并据此关闭门控分支。
       检查工具已就绪:`python3 scripts/batch_summary.py`(自动评 CONCLUSION-READY);
