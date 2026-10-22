@@ -60,7 +60,8 @@ signal.signal(signal.SIGINT, lambda *a: globals().__setitem__('STOP', True))
 CFG = dict(size=20, min_size=5, min_edge=0.01, tick=0.001, improve=1,
            min_vol24=25, max_spread=0.15, mid_tol=0.02,
            min_p_side=0.02, max_quotes=250, max_exposure=2000.0,
-           pair_complete_at_cap=False)
+           pair_complete_at_cap=False,
+           flatten_naked=False, flatten_min=1.0, flatten_max_loss_frac=None)
 
 # Settlement checks must never monopolise the quote loop.  A slow proxy can
 # make each CLOB /markets call take tens of seconds; 40 serial calls then put
@@ -339,6 +340,60 @@ def do_merges(st, events_fh, min_pair=0.0):
                                         gain=round(gain, 4))) + '\n')
     return n
 
+
+def flatten_naked(st, events_fh, books, cfg):
+    """Sell residual naked shares at the current bid instead of holding them to
+    settlement.
+
+    The reference desk's failure mode is exactly this: its paired merges earn a
+    thin edge, but the unpaired legs it carries to expiry bleed it all back
+    (naked YES -$39K, naked NO -$83K, open tail -$14K).  This step converts that
+    uncertain settlement loss into a small, known spread cost: after merges, any
+    excess of one leg over the other is sold at the touch bid and booked as
+    realized P&L.  Off by default so existing arms are unchanged.
+
+    Caveats (documented): fills at the recorded best bid assume external depth
+    there; if our own quote is the touch this is optimistic.
+    """
+    if not cfg.get('flatten_naked'):
+        return 0.0
+    min_qty = float(cfg.get('flatten_min') or 0.0)
+    max_loss_frac = cfg.get('flatten_max_loss_frac')
+    sold = 0.0
+    for cond, pos in st['positions'].items():
+        y, n = pos.get('yes', 0.0), pos.get('no', 0.0)
+        if abs(y - n) <= 1e-9:
+            continue
+        leg = 'yes' if y > n else 'no'
+        qty = abs(y - n)
+        if qty < max(min_qty, 1e-9):
+            continue
+        b = books.get(cond)
+        if not b:
+            continue
+        bid = b.get('yes_bid') if leg == 'yes' else b.get('no_bid')
+        try:
+            bid = float(bid)
+        except Exception:
+            continue
+        if bid <= 0:
+            continue
+        avg = (pos.get(leg + '_cost', 0.0) / pos.get(leg)) if pos.get(leg) else 0.0
+        if max_loss_frac is not None and avg > 0 and (avg - bid) / avg > max_loss_frac:
+            continue
+        proceeds = qty * bid
+        cost = avg * qty
+        pnl = proceeds - cost
+        st['cash'] += proceeds
+        st['realized'] += pnl
+        pos[leg] -= qty
+        pos[leg + '_cost'] -= cost
+        sold += qty
+        events_fh.write(json.dumps(dict(ev='flatten', ts=int(time.time()), cond=cond,
+            leg=leg, price=round(bid, 4), size=round(qty, 4), avg=round(avg, 4),
+            pnl=round(pnl, 4))) + '\n')
+    return sold
+
 HIST_END_FILES = ('data/tape/universe.json', 'data/tape/universe_hist.jsonl')
 
 
@@ -615,6 +670,14 @@ def main():
                     help='C24: lift a held-leg completion quote to the highest '
                          'maker price that still locks min_edge, instead of '
                          'leaving it at the far-away touch.')
+    ap.add_argument('--flatten-naked', action='store_true',
+                    help='sell residual naked shares at the touch bid each cycle '
+                         'instead of holding them to settlement (target failure mode)')
+    ap.add_argument('--flatten-min', type=float, default=1.0,
+                    help='minimum naked shares to flatten (default 1)')
+    ap.add_argument('--flatten-max-loss-frac', type=float, default=None,
+                    help='skip flattening if (avg-bid)/avg exceeds this fraction '
+                         '(avoid dumping only the worst marks)')
     ap.add_argument('--min-p-side', type=float, default=None,
                     help='C11: dead-leg filter.  Do not quote a leg unless the '
                          'model (and market mid) put it at least this far from 0. '
@@ -670,6 +733,11 @@ def main():
     if a.pair_complete_at_cap:
         CFG['pair_complete_at_cap'] = True
         print("pair_complete_at_cap = True", flush=True)
+    if getattr(a, 'flatten_naked', False):
+        CFG['flatten_naked'] = True
+        CFG['flatten_min'] = a.flatten_min
+        CFG['flatten_max_loss_frac'] = a.flatten_max_loss_frac
+        print(f"flatten_naked ON (min={a.flatten_min}, max_loss_frac={a.flatten_max_loss_frac})", flush=True)
     if a.max_spread is not None:
         CFG['max_spread'] = a.max_spread
         print(f"max_spread = {a.max_spread}", flush=True)
@@ -732,6 +800,7 @@ def main():
 
         fills = process_prints(prints, st, ev, now_book)
         merged = do_merges(st, ev)
+        flattened = flatten_naked(st, ev, books, CFG)
         # close previous intervals, open new ones
         for iv in st['intervals']:
             if iv['t1'] is None: iv['t1'] = int(now_book)
@@ -807,7 +876,7 @@ def main():
         st['ev_size'] = os.path.getsize(events_path())
         save_state(st)                      # save AFTER marks so state matches the heartbeat
         line = (f"[{time.strftime('%H:%M:%S')}] cycle {st['cycle']}: prints {len(prints)} "
-                f"fills {len(fills)} merged {merged:.1f}sets quotes {nq} "
+                f"fills {len(fills)} merged {merged:.1f}sets flattened {flattened:.1f}sh quotes {nq} "
                 f"cash {st['cash']:.2f} realized {st['realized']:.2f} inv_sz {inv_sz:.1f} "
                 f"eq_mkt {eq_mkt:.2f} eq_wx {eq_wx:.2f} ({time.time()-t0:.1f}s)")
         print(line, flush=True)

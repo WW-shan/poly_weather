@@ -429,6 +429,19 @@ PROCS = {
     'prereg': ('logs_prereg.txt',
                ['python3', 'scripts/prereg_watch.py', '--minutes', '1440'],
                'scripts/prereg_watch.py'),
+    # C28: pair-arb with naked-leg flatten.  Identical to shadow_h8fs7 (the
+    # clean pair-making profile) EXCEPT it sells residual naked shares at the
+    # touch each cycle instead of holding them to settlement.  This isolates the
+    # target desk's dominant failure mode (FINDINGS §139: paired merge +$168K
+    # but naked legs -$136K) -- the A/B is h8fs7 (hold) vs h8parb (flatten).
+    'shadow_h8parb': ('logs_shadow_h8parb.txt',
+                      ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h8parb',
+                       '--highest-only', '--max-exposure', '8000', '--size', '5',
+                       '--max-yes-mid', '0.7', '--min-yes-mid', '0.10',
+                       '--fav-size', '10', '--fav-size-min', '0.70',
+                       '--flatten-naked', '--flatten-min', '1', '--flatten-max-loss-frac', '0.25',
+                       '--cycle', '30', '--minutes', '1440'],
+                      'scripts/shadow.py --state-dir data/shadow_h8parb'),
 }
 
 # Tape freshness watch: a WEDGED daemon (proxy died) keeps its pid but stops
