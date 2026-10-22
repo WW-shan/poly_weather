@@ -6340,3 +6340,14 @@ cheap 腿只在已持有 favorite 时用于 pair-completion。** 已上线
 10-20/21);coverage/acceptance/criterion1/prereg hashes/ledger/fills/arms/
 supervision 全部 PASS。
 
+## 108. C4 nowcast 10-22 全量复读(2026-10-22 09:5x)
+
+`nowcast_gain.py` 最新读数:可结算单元 **494,669**(10-20 为 393,512):
+
+- lead 0-1h:n=452,643;live(METAR) Brier **0.0766** vs pure **0.0798**,
+  diff **−0.0032,t=−52.74**;vs grid nowcast 0.0815(diff −0.0049,t=−70.45)。
+- lead 2h+:n=42,026,三列全为 0.0882,无差异。
+- METAR 实际改变 p 的快照 33,680 个(10-20 为 31,279)。
+- 结论不变:**nowcast 保留**(内部精度增益显著),`min_p_side` 无需按 lead 分档;
+  这不改变"市场比我们更准"的判据 1。
+
