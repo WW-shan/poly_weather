@@ -59,7 +59,7 @@ def load_arm(name, warmup_min):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--warmup-min', type=float, default=30)
-    ap.add_argument('--arms', default='h8s5,h8c30,h8fs,h8f20,h8dg,h8y7,h8y3,h8best,h8clean,h8clean2,h8sweet,h8sweetf,h8fs7,h8join,h8join7')
+    ap.add_argument('--arms', default='h8fav6,h8fav6f,h8fav6g,h8fav6j,h8fav6w,h8fav7,h8s5,h8c30,h8fs,h8f20,h8dg,h8y7,h8y3,h8best,h8clean,h8clean2,h8sweet,h8sweetf,h8fs7,h8join,h8join7')
     a = ap.parse_args()
     rate = settle_rate_by_bucket('data/shadow')
     names = [x.strip() for x in a.arms.split(',') if x.strip()]
