@@ -60,10 +60,25 @@ signal.signal(signal.SIGINT, lambda *a: globals().__setitem__('STOP', True))
 CFG = dict(size=20, min_size=5, min_edge=0.01, tick=0.001, improve=1,
            min_vol24=25, max_spread=0.15, mid_tol=0.02,
            min_p_side=0.02, max_quotes=250, max_exposure=2000.0,
+           min_hours_to_end=None, max_hours_to_end=None,
            pair_complete_at_cap=False,
            flatten_naked=False, flatten_min=1.0, flatten_max_loss_frac=None,
            flatten_grace=900, flatten_max_entry=None,
            complete_naked=False, complete_min_edge=None)
+
+_END_EPOCH = {}
+
+
+def end_epoch(iso):
+    """ISO endDate -> epoch, cached (called for every bucket every cycle)."""
+    e = _END_EPOCH.get(iso)
+    if e is None:
+        try:
+            e = time.mktime(time.strptime(iso, '%Y-%m-%dT%H:%M:%SZ')) - time.timezone
+        except Exception:
+            e = 0.0
+        _END_EPOCH[iso] = e
+    return e
 
 # Settlement checks must never monopolise the quote loop.  A slow proxy can
 # make each CLOB /markets call take tens of seconds; 40 serial calls then put
@@ -635,6 +650,14 @@ def make_quotes(books, tok, vol, pys, st, tick=None, gate=None):
     for cond, b in books.items():
         t = tok.get(cond)
         if not t: continue
+        maxh = CFG.get('max_hours_to_end')
+        minh = CFG.get('min_hours_to_end')
+        if maxh is not None or minh is not None:
+            e = (st.get('_end') or {}).get(cond)
+            if not e: continue
+            h = (end_epoch(e) - time.time()) / 3600.0
+            if maxh is not None and h > maxh: continue
+            if minh is not None and h < minh: continue
         if CFG.get('reward_size_only') and cond not in (CFG.get('size_map') or {}):
             continue
         if gate and cond not in pys: continue
@@ -727,6 +750,11 @@ def main():
     ap.add_argument('--min-leg-price', type=float, default=None,
                     help='C19: never INITIATE a leg below this price (e.g. 0.60); '
                          'clean settlement data says <0.6 legs are negative EV.')
+    ap.add_argument('--min-hours-to-end', type=float, default=None,
+                    help='C31: only quote markets at least this many hours before close.')
+    ap.add_argument('--max-hours-to-end', type=float, default=None,
+                    help='C31: only quote markets within this many hours of close '
+                         '(tape: favourites bought at 6h/3h beat 24h/12h).')
     ap.add_argument('--pair-complete-at-cap', action='store_true',
                     help='C24: lift a held-leg completion quote to the highest '
                          'maker price that still locks min_edge, instead of '
@@ -800,6 +828,12 @@ def main():
     if a.min_leg_price is not None:
         CFG['min_leg_price'] = a.min_leg_price
         print(f"min_leg_price = {a.min_leg_price}", flush=True)
+    if a.min_hours_to_end is not None:
+        CFG['min_hours_to_end'] = a.min_hours_to_end
+        print(f"min_hours_to_end = {a.min_hours_to_end}", flush=True)
+    if a.max_hours_to_end is not None:
+        CFG['max_hours_to_end'] = a.max_hours_to_end
+        print(f"max_hours_to_end = {a.max_hours_to_end}", flush=True)
     if a.pair_complete_at_cap:
         CFG['pair_complete_at_cap'] = True
         print("pair_complete_at_cap = True", flush=True)

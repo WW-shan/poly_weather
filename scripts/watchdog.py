@@ -483,6 +483,18 @@ PROCS = {
                           '--fav-size', '20', '--fav-size-min', '0.60',
                           '--cycle', '30', '--minutes', '1440'],
                          'scripts/shadow.py --state-dir data/shadow_h8fav6f20'),
+    # C31: the same favourite-only book, but only in the last 6h before close.
+    # Tape hold-to-settlement: favourite 0.7-0.8 bought at ask is -1.6c at 12h
+    # but +6.4c at 6h (and +6.7c at 3h); maker-at-bid is positive at every
+    # horizon.  One-variable A/B against h8fav6f (all-day quoting).
+    'shadow_h8fav6h6': ('logs_shadow_h8fav6h6.txt',
+                        ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h8fav6h6',
+                         '--highest-only', '--max-exposure', '8000', '--size', '5',
+                         '--max-yes-mid', '0.7', '--min-leg-price', '0.60',
+                         '--fav-size', '10', '--fav-size-min', '0.60',
+                         '--max-hours-to-end', '6',
+                         '--cycle', '30', '--minutes', '1440'],
+                        'scripts/shadow.py --state-dir data/shadow_h8fav6h6'),
 }
 
 # Tape freshness watch: a WEDGED daemon (proxy died) keeps its pid but stops
