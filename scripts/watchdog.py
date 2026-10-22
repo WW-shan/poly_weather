@@ -562,6 +562,18 @@ PROCS = {
                              '--fav-size', '10', '--fav-size-min', '0.90',
                              '--cycle', '30', '--minutes', '1440'],
                             'scripts/shadow.py --state-dir data/shadow_h8fav9095s3t'),
+    # C38: print-size study: <10sh edge only +1.87c, 10-20 +6.02c, 20-50
+    # +7.13c, 50-100 +7.55c.  Size 10 misses the high-edge large prints.
+    # 0.85-0.95 stable+tight at size 30 => ~$121/day, size 45 => ~$151/day.
+    'shadow_h8fav8595s3t30': ('logs_shadow_h8fav8595s3t30.txt',
+                              ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h8fav8595s3t30',
+                               '--highest-only', '--max-exposure', '8000', '--size', '30',
+                               '--max-yes-mid', '0.7', '--min-leg-price', '0.85',
+                               '--max-leg-price', '0.95',
+                               '--stable-3h', '0.01', '--max-no-spread', '0.02',
+                               '--fav-size', '30', '--fav-size-min', '0.85',
+                               '--cycle', '30', '--minutes', '1440'],
+                              'scripts/shadow.py --state-dir data/shadow_h8fav8595s3t30'),
 }
 
 # Tape freshness watch: a WEDGED daemon (proxy died) keeps its pid but stops
