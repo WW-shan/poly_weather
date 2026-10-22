@@ -598,6 +598,12 @@ PLAN.md                    本文件
 - [ ] **C1 步骤 1 表**产出 → 决策"是否开非天气影子盘";若开,2 周数据后再判。
 - [ ] **4h 真机**三小步通过 → 4h 小额实盘 → 与影子盘对比(滑点/成交率/r)。
 
+## 守护进程持久化(2026-10-22 11:0x)
+
+watchdog 现由 LaunchAgent `com.polyweather.watchdog`(`deploy/com.polyweather.watchdog.plist`,
+RunAtLoad+KeepAlive)托管,跨登录/重启自动拉起;`nohup ... &` 在本机随 shell 退出会被回收,
+不要再那样起守护进程。重载:`launchctl unload/load ~/Library/LaunchAgents/com.polyweather.watchdog.plist`。
+
 ## 硬性前置条件
 
 1. **网络**: 当前机器所有 `*.polymarket.com` 直连均超时/DNS 污染, 必须部署海外 VPS 或稳定代理。

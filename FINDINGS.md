@@ -6644,3 +6644,30 @@ pair-completion 残仓)。`h8fav6g`:130/144 ≥0.60,2,345 股。
 - **判定**:目标**不是可复制盈利策略**,而是"只买不卖+持有输腿"的亏损累加器;其唯一正 EV
   元素(favorite 腿+merge 回收+不持 cheap YES)已被我方 favorite-only 吸收。据此提出的
   时间窗/城市剔除/追密度三项优化均经样本外检验**被否定**(噪声/毒流),不采纳。
+
+## 124. 结算按"方向×价格"拆解:稳健核心是 **NO 侧 ≥0.60**;新开 NO-only 臂 h8fav6n(2026-10-22 11:0x)
+
+把主盘已结算腿按 (方向, 价格带) 拆开,并分 early/late 两半做样本外:
+
+| 组 | early c/sh | late c/sh | 稳健? |
+|---|---:|---:|---|
+| **NO ≥0.60** | **+5.25** (1,981 sh) | **+4.34** (1,204 sh) | **两半都正,稳健** |
+| YES ≥0.60 | +10.33 (44 sh) | −26.83 (125 sh) | 符号翻转,噪声 |
+| NO <0.60 | −1.78 | −15.31 | 都负 |
+| YES <0.60 | −6.88 | −9.37 | 都负 |
+
+- **结论:稳健正 EV 只在 "NO 侧、价格≥0.60"**(买"会输的桶"的 NO)。YES 腿(即便 0.6–0.7)
+  与 NO<0.6 都不稳或为负。§200 的 0.6–0.7 "+7.8c" 实际全部由 NO 腿贡献(+11.79c),
+  YES 0.6–0.7 是 −24c(但 133 股、两半翻转,属噪声)。
+- 我方 favorite-only book 在 ≥0.60 已是 **95% NO / 5% YES**,方向已基本正确;YES 那 5%
+  是唯一可进一步剔除的噪声成分。
+- **据此新开 `shadow_h8fav6n`(NO-only)**:`--min-leg-price 0.60 --min-yes-mid 0.99`
+  (关掉所有 YES 主动腿,pair-completion YES 仍可补对)。已确认 243 条活跃报价 **全 NO、
+  全 ≥0.60、零 YES**。与 `h8fav6f` 是一变量 A/B,验证"去掉 YES 噪声是否提升净 EV"。
+
+## 125. 工程:watchdog 改为 LaunchAgent 托管(防宕机/重启失管)(2026-10-22 11:0x)
+
+发现原 watchdog 只是 nohup 孤儿(ppid=1 但无 launchd job);一旦被杀/重启,本环境里
+`nohup ... &` 会随 shell 退出被回收,导致整夜无人看护风险。已建
+`deploy/com.polyweather.watchdog.plist` → `~/Library/LaunchAgents/`,`RunAtLoad+KeepAlive`,
+`launchctl load` 后 watchdog(pid 44953,ppid=1,`launchctl list` 可见)持久化,登录/重启自动拉起。

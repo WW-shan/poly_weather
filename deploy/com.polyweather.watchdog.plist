@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>com.polyweather.watchdog</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/opt/homebrew/Cellar/python@3.11/3.11.17/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python</string>
+    <string>/Users/ww/Project/poly_weather/scripts/watchdog.py</string>
+    <string>--interval</string><string>60</string>
+    <string>--minutes</string><string>100000</string>
+  </array>
+  <key>WorkingDirectory</key><string>/Users/ww/Project/poly_weather</string>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>StandardOutPath</key><string>/Users/ww/Project/poly_weather/logs_watchdog.txt</string>
+  <key>StandardErrorPath</key><string>/Users/ww/Project/poly_weather/logs_watchdog.txt</string>
+</dict>
+</plist>
