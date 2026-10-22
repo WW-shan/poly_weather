@@ -331,15 +331,23 @@ python3 scripts/test_cohort_mark.py
 # 应打印 highest_only=True、size=5、min_leg_price=0.6、fav_size=10
 ```
 
-正式启动(需先有 `/etc/poly-weather/ALLOW_LIVE`):
+正式启动(需先有 `/etc/poly-weather/ALLOW_LIVE`)。**必须带齐 h8fav6g 的全部门槛
+flag,否则会退回亏损的对称默认档**;`--interval 30` 与 systemd 单元一致:
 
 ```bash
 .venv/bin/python3 scripts/live.py \
   --highest-only --max-exposure 8000 --size 5 \
+  --min-leg-price 0.60 --max-yes-mid 0.70 \
+  --fav-size 10 --fav-size-min 0.80 \
   --merge --redeem \
-  --loop --interval 90 --minutes 10080 \
+  --loop --interval 30 --minutes 10080 \
   --live --confirm-live
 ```
+
+> 校验(2026-10-22 10:46):`--show-config` 正确解析为 min_leg_price=0.6 /
+> max_mid=0.7 / fav_size=10 / fav_size_min=0.8 / size=5 / max_exposure=8000,
+> 并从实时盘口生成 208 条报价、0 条 off-grid/undersized。systemd
+> `poly-weather-live.service` 的 ExecStart 与本命令一致(interval 30)。
 
 注意:`shadow.make_quotes()` 读的是 `shadow.CFG`,所以 `live.apply_config()`
 会把每个覆盖同时写进 `live.CFG` 和 `shadow.CFG`;只设前者会让实盘悄悄跑回
