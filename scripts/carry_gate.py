@@ -119,7 +119,8 @@ def max_drawdown_curve(values):
     return dd
 
 
-def carry_verdict(d, min_age=120.0, maxdd_frac=0.25, min_cov=0.95):
+def carry_verdict(d, min_age=120.0, maxdd_frac=0.25, min_cov=0.95,
+                  min_unit_c=0.0):
     if d['age'] < min_age:
         return f"WAIT ({d['age']:.1f}h)"
     failed = []
@@ -131,6 +132,8 @@ def carry_verdict(d, min_age=120.0, maxdd_frac=0.25, min_cov=0.95):
         failed.append('dd')
     if d['coverage'] < min_cov:
         failed.append('cov')
+    if float(d.get('unit_c') or 0.0) < min_unit_c:
+        failed.append('unit')
     return 'PASS' if not failed else 'FAIL:' + ''.join(failed)
 
 
@@ -178,9 +181,12 @@ def main():
     ap.add_argument('--min-age', type=float, default=120.0)
     ap.add_argument('--cap', type=float, default=None,
                     help='override risk cap; default reads max_exposure from each arm log')
+    ap.add_argument('--min-unit-c', type=float, default=0.0,
+                    help='minimum realized cents per bought share (target long-run '
+                         'benchmark is 3.22c; use 4.0 for a stretch/surpass claim)')
     a = ap.parse_args()
     now = dt.datetime.now(dt.timezone.utc).timestamp()
-    print(f"CARRY GATE min_age={a.min_age:.0f}h "
+    print(f"CARRY GATE min_age={a.min_age:.0f}h min_unit={a.min_unit_c:.2f}c "
           f"settle_cov>=95% eq>0 realized>0 maxDD<25%")
     print(f"{'arm':24s}{'age_h':>6}{'fills':>7}{'buy$':>9}{'edge%':>7}{'c/sh':>7}"
           f"{'realized':>9}{'eq_mkt':>9}{'maxinv':>8}{'maxDD':>8}"
@@ -190,7 +196,8 @@ def main():
         if not s:
             print(f"{d:22s}  no state")
             continue
-        v = carry_verdict(s, min_age=a.min_age)
+        v = carry_verdict(s, min_age=a.min_age,
+                          min_unit_c=a.min_unit_c)
         print(f"{s['name'][:24]:24s}{s['age']:>6.1f}{s['fills']:>7d}"
               f"{s['buy']:>9,.0f}{s['edge_pct']:>7.2f}{s['unit_c']:>7.2f}{s['realized']:>9.2f}"
               f"{s['equity']:>9.2f}{s['max_inv']:>8,.0f}{s['maxdd']:>8.2f}"

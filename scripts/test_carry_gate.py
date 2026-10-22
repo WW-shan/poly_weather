@@ -57,10 +57,12 @@ def test_settle_coverage_treats_missing_end_as_due():
 
 def test_carry_verdict_requires_equity_and_settlement_coverage():
     good = dict(age=121.0, realized=100.0, equity=120.0, maxdd=100.0,
-                cap=8000.0, coverage=0.96)
+                cap=8000.0, coverage=0.96, unit_c=4.0)
     assert cg.carry_verdict(good) == 'PASS', cg.carry_verdict(good)
     bad_eq = dict(good, equity=-10.0)
     assert 'eq' in cg.carry_verdict(bad_eq), cg.carry_verdict(bad_eq)
     bad_cov = dict(good, coverage=0.80)
     assert 'cov' in cg.carry_verdict(bad_cov), cg.carry_verdict(bad_cov)
+    bad_unit = dict(good, unit_c=2.0)
+    assert 'unit' in cg.carry_verdict(bad_unit, min_unit_c=3.22)
     assert cg.carry_verdict(dict(good, age=24.0)).startswith('WAIT')

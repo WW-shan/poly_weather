@@ -17,6 +17,9 @@
 > 已于 06:13 启动；旧 forced-size 臂只作剂量上限对照。
 > **120h carry gate（realized、eq_mkt、maxDD、≥95% settle coverage）全部 WAIT**。
 > 仍是 5 天历史，不能上真钱。详见 `CONCLUSION.md` 顶部与 `FINDINGS.md` §253–256。
+> **预注册判定**：进入 $8K 实盘演练还要求 **unit edge ≥3.22c/股**；
+> 宣称稳定超越目标要求 **≥4.0c/股且持续至少 30 天/两个月**。命令：
+> `python3 scripts/carry_gate.py --min-age 120 --min-unit-c 3.22`。
 
 > 目标:复现参考账户 `0x496f76BD5Cf4c2819C710aE90Ed1C84B2dc6FA5D` 的天气做市执行骨架，
 > 但**不复制它的负 EV 尾巴**。刷新后的完整数据(57,892 closed + 21,000 open)在 2026-05→10 的

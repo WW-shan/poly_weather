@@ -8802,3 +8802,10 @@ $6.4K，但分散在几十个独立事件上；当前不需要再加事件级硬
 `carry_gate.py` 也同步增强：自动从每条臂的日志读取真实 `max_exposure` 和峰值 `inv_sz`，
 输出 realized/buy 单位 edge、maxinv、maxDD、open、settle coverage。这样 120h 判定不会
 把“realized 正但库存打满/单位 edge 为 0”的臂误判为通过。
+
+**预注册阈值**（在看到 120h 结果前固定）：
+- 进入 $8K 实盘演练：age≥120h、realized>0、eq_mkt>0、settle coverage≥95%、
+  maxDD<25% cap、**unit edge ≥3.22c/股**（目标 6 个月已实现水平）。
+- 宣称“稳定超越目标”：unit edge **≥4.0c/股**，且至少 30 天/两个月保持；120h 只够
+  作为进入演练的门，不够作为超越证明。
+- 运行命令：`python3 scripts/carry_gate.py --min-age 120 --min-unit-c 3.22`。
