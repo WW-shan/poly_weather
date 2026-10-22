@@ -80,7 +80,9 @@ def main():
         day = datetime.datetime.utcfromtimestamp(ts).strftime('%m-%d')
         half = 'A' if day <= '10-17' else 'B'
         if not toxic and spread < 0.02: add(('half', half + ' nontoxic+tight'))
-        if stable3 and spread < 0.02: add(('half', half + ' stable3+tight'))
+        if stable3 and spread < 0.02:
+            add(('half', half + ' stable3+tight'))
+            add(('day', day + ' stable3+tight'))
         if stable1 and spread < 0.02: add(('half', half + ' stable1+tight'))
 
     for feat, order in (('all', ['all']),
@@ -91,7 +93,8 @@ def main():
                                    'stable3', 'stable1+tight', 'stable3+tight']),
                         ('half', ['A nontoxic+tight', 'B nontoxic+tight',
                                   'A stable3+tight', 'B stable3+tight',
-                                  'A stable1+tight', 'B stable1+tight'])):
+                                  'A stable1+tight', 'B stable1+tight']),
+                        ('day', sorted(k[1] for k in agg if k[0] == 'day'))):
         print(f'\n== {feat} ==')
         for b in order:
             a = agg.get((feat, b))
