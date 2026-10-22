@@ -6362,3 +6362,14 @@ supervision 全部 PASS。
 - B_ 占比仍高、存活率仍约 24%;实盘规划继续使用 **strict 下界**,
   不用 raw/eq_wx 作为收益承诺。
 
+## 110. favorite-only 逆向选择复核(2026-10-22 10:0x)
+
+`adverse_selection.py --dir data/shadow_h8fav6f/g`:
+
+- `h8fav6f`:1,153 笔有 book 基准;+10min mean −0.53c、pickoff **34.0%**;
+  +1h mean −0.82c、pickoff 40.7%。
+- `h8fav6g`:794 笔;+10min mean −0.44c、pickoff **30.5%**;
+  +1h mean −1.00c、pickoff 37.2%。
+- 两者 +10min pickoff 均低于 35% 门槛,但 +1h 仍有负漂移;实盘按 strict
+  队列下界和首周真实成交率复核,不能把 raw 投影当承诺。
+
