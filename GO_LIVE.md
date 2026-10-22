@@ -20,9 +20,10 @@
 > (并打印 10-20/10-21 的外部 UMA 结算进度),退出码 0 = 可上小资金实盘。
 > **上线硬门(全部满足才通知用户上 VPS)**:①`CONCLUSION.md` 改为 **FINAL**;
 > ②`verdict_preflight.py` → **READY**;③`forward_gate.py --min-age 120` 有候选 **PASS**;
-> ④**favorite-only 候选 `h8fav6f`/`h8fav6g` 真实 settle 净为正**(10-22/10-23 cohort);
-> ⑤`h8fav6f20` 在 size20 的 merge/裸腿实测(realized +$48 / manual mark +$4,仍很薄);⑥`h8fav6h6` 时间门 A/B
-> 不劣于 h8fav6f(若更优则切换)。对称盘不再作为实盘门禁。
+> ④**band 候选 `h8fav8095`/`h8fav8595` 影子 ≥24h realized/marked 为正**;
+> ⑤**band 候选真实 settle 净为正**(10-23/10-24 cohort,受 UMA 延迟影响);
+> ⑥**4h 小额实盘演练通过**(mid-fill ≥1c、无裸腿失控、奖励记账正常)。
+> `h8fav6f`/`h8fav6g`/`h8fav6f20`/`h8fav6h6` 只作对照,不再作为实盘门禁。
 > **预计时间线**:10-20 到 100% 约 **10-25~29**(157 个未结里有 **16 个真正未定**的
 > 最低温市场:Seoul/London/Istanbul/Tel Aviv,若进 UMA 争议最长可拖 7 天),
 > 10-21 随后再延 1–2 天;forward gate ~10-26。**不会早于 10-26,更可能 10-28 之后。**
