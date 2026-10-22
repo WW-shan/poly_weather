@@ -62,8 +62,10 @@ def main():
                          win=1.0 if settled[c].get('no') else 0.0,
                          spread=cur[2], mom3=cur[1] - m3[1],
                          mom1=(cur[1] - m1[1]) if m1 else None))
-    print(f'base fills {len(recs)} print shares {sum(x["sz"] for x in recs):,.0f}')
-    print(f"{'rule':>18} {'n':>5} {'sh':>8} {'edge':>7} {'win':>6} {'A':>7} {'B':>7} {'sh/d':>7} {'$/d15':>8} {'$/d30':>8}")
+    span_days = max(1.0 / 24.0, (max(x['ts'] for x in recs) - min(x['ts'] for x in recs)) / 86400.0)
+    print(f'base fills {len(recs)} print shares {sum(x["sz"] for x in recs):,.0f} over {span_days:.2f}d')
+    print(f"{'rule':>18} {'n':>5} {'print_sh':>9} {'edge':>7} {'win':>6} {'A':>7} {'B':>7} "
+          f"{'sh/d15':>7} {'cost/d15':>9} {'$/d15':>7} {'$/d30':>7}")
     rules = [(f'|mom3|<={t:.3f}', lambda x, t=t: abs(x['mom3']) <= t) for t in (0.01, 0.015, 0.02, 0.03, 0.05)]
     rules += [(f'mom1<={t:.3f}', lambda x, t=t: x['mom1'] is not None and x['mom1'] <= t) for t in (0.005, 0.01, 0.02)]
     for name, fn in rules:
@@ -77,10 +79,15 @@ def main():
             s = sum(x['sz'] for x in rs)
             return (sum(x['sz'] * (x['win'] - x['px']) for x in rs) / s * 100) if s else 0
         def cap(S):
-            return sum(min(x['sz'], S) * (x['win'] - x['px']) for x in rows) / 5
+            return sum(min(x['sz'], S) * (x['win'] - x['px']) for x in rows) / span_days
+        def cap_sh(S):
+            return sum(min(x['sz'], S) for x in rows) / span_days
+        def cap_cost(S):
+            return sum(min(x['sz'], S) * x['px'] for x in rows) / span_days
         print(f'{name:>18} {len(rows):5d} {sh:8,.0f} {pnl/sh*100:+7.2f}c '
               f'{sum(x["sz"]*x["win"] for x in rows)/sh:6.1%} '
-              f'{edge(ah):+7.2f} {edge(bh):+7.2f} {sh/5:7,.0f} {cap(15):8.0f} {cap(30):8.0f}')
+              f'{edge(ah):+7.2f} {edge(bh):+7.2f} {cap_sh(15):7,.0f} '
+              f'{cap_cost(15):9,.0f} {cap(15):7.0f} {cap(30):7.0f}')
 
 if __name__ == '__main__':
     main()

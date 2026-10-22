@@ -76,11 +76,13 @@ def main():
                 spread >= 0.02):
                 continue
         rows.append((c, ts, px, sz, 1.0 if settled[c].get('no') else 0.0))
-    n_days = 5.0  # settled tape window
+    # Use the actual fill span.  The old hard-coded 5.0 came from a shorter
+    # tape window and overstated daily capacity by ~45%.
+    n_days = max(1.0 / 24.0, (max(x[1] for x in rows) - min(x[1] for x in rows)) / 86400.0)
     print(f'band {a.lo:.2f}-{a.hi:.2f} filter={a.filter}: '
           f'{len(rows)} fills, {len({x[0] for x in rows})} conds, '
-          f'{sum(x[3] for x in rows):,.0f} print shares')
-    print(f"{'size':>5} {'shares':>9} {'sh/day':>8} {'$/day':>8} {'cost/day':>10} {'win':>8}")
+          f'{sum(x[3] for x in rows):,.0f} print shares over {n_days:.2f}d')
+    print(f"{'size':>5} {'cap_sh':>9} {'sh/day':>8} {'$/day':>8} {'cost/day':>10} {'win':>8}")
     for S in (5, 10, 15, 20, 30, 45):
         sh = sum(min(x[3], S) for x in rows)
         pnl = sum(min(x[3], S) * (x[4] - x[2]) for x in rows)

@@ -137,6 +137,18 @@ PROCS = {
                      '--highest-only', '--max-exposure', '8000', '--size', '5',
                      '--minutes', '1440', '--cycle', '90'],
                     'scripts/shadow.py --state-dir data/shadow_h8s5'),
+    # Long-horizon target match.  The reference desk's Aug-Oct regime is
+    # size~5, 200+ conditions, buys both legs, then MERGE/CONVERSION.  h8s5 is
+    # the closest shadow arm and was the only pair-making arm with a positive
+    # mark after 33h (+$326).  This variant removes only the YES<0.10 deep
+    # tail (6% of target YES notional, but 18% of h8s5 YES fills) while keeping
+    # size/breadth/cycle unchanged.  Evaluate on 24h marked net + settled
+    # cohort; do not treat the 33h h8s5 sample as proof.
+    'shadow_h8s5y10': ('logs_shadow_h8s5y10.txt',
+                       ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h8s5y10',
+                        '--highest-only', '--max-exposure', '8000', '--size', '5',
+                        '--min-yes-mid', '0.10', '--minutes', '1440', '--cycle', '90'],
+                       'scripts/shadow.py --state-dir data/shadow_h8s5y10'),
     # C7 applied to the best execution profile: highest-only + $8k + 5 shares
     # + favourite-leg bid halfway to mid.  Isolates C7 against shadow_h8s5.
     'shadow_h8f50': ('logs_shadow_h8f50.txt',
@@ -588,7 +600,8 @@ PROCS = {
                              'scripts/shadow.py --state-dir data/shadow_h8fav8595nt15'),
     # C40: threshold scan: |3h mom|<=3c is better than <=1c (more fills, higher
     # edge).  1,307 fills, +6.69c, A +6.02/B +7.38, 98.5% win, 8/8 days
-    # positive.  Size 15 => ~$194/day, ~$6.3K/day cost (fits 8K).
+    # positive.  Corrected capacity (actual 7.9d span, capped quote size):
+    # size15 ~$123/day, size30 ~$191/day; the old $194/day used /5 days.
     'shadow_h8fav8595m3t15': ('logs_shadow_h8fav8595m3t15.txt',
                               ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h8fav8595m3t15',
                                '--highest-only', '--max-exposure', '8000', '--size', '15',
@@ -598,9 +611,9 @@ PROCS = {
                                '--fav-size', '15', '--fav-size-min', '0.85',
                                '--cycle', '30', '--minutes', '1440'],
                               'scripts/shadow.py --state-dir data/shadow_h8fav8595m3t15'),
-    # C41: same +/-3c filter at size 30.  Upper bound is ~$302/day but full
-    # coverage would cost ~$9.9K/day; max_exposure 8000 caps it.  Tests whether
-    # larger size compensates for the ~18-simultaneous-quote coverage limit.
+    # C41: same +/-3c filter at size 30.  Signal-time coverage is 97.9%
+    # (m3_coverage), so the old 18-quote coverage caveat was wrong; the binding
+    # constraint is print size / queue, not quote-slot count.
     'shadow_h8fav8595m3t30': ('logs_shadow_h8fav8595m3t30.txt',
                               ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h8fav8595m3t30',
                                '--highest-only', '--max-exposure', '8000', '--size', '30',
@@ -610,6 +623,19 @@ PROCS = {
                                '--fav-size', '30', '--fav-size-min', '0.85',
                                '--cycle', '30', '--minutes', '1440'],
                               'scripts/shadow.py --state-dir data/shadow_h8fav8595m3t30'),
+    # C41b: size 45 upper-capacity probe.  m3_coverage caps each print at the
+    # real quote size: size45 = 3,776 sh/d, $3.45K cost/d, +6.96c upper-bound
+    # (full-fill) vs size30 3,117 sh/d.  This is an execution probe, not a
+    # promise of $263/day: queue loss and adverse selection are not modeled.
+    'shadow_h8fav8595m3t45': ('logs_shadow_h8fav8595m3t45.txt',
+                              ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h8fav8595m3t45',
+                               '--highest-only', '--max-exposure', '8000', '--size', '45',
+                               '--max-yes-mid', '0.7', '--min-leg-price', '0.85',
+                               '--max-leg-price', '0.95',
+                               '--stable-3h', '0.03', '--max-no-spread', '0.02',
+                               '--fav-size', '45', '--fav-size-min', '0.85',
+                               '--cycle', '30', '--minutes', '1440'],
+                              'scripts/shadow.py --state-dir data/shadow_h8fav8595m3t45'),
 }
 
 # Tape freshness watch: a WEDGED daemon (proxy died) keeps its pid but stops
