@@ -36,6 +36,17 @@ def test_equity_curve_parses_cycle_lines_and_maxdd():
     assert cg.max_drawdown_curve(curve) == 25.0
 
 
+def test_inventory_curve_and_configured_cap_parse_log():
+    lines = [
+        'max_exposure = $6500.0\n',
+        '[04:00:00] cycle 1: inv_sz 120.5 eq_mkt -10.0\n',
+        '[04:00:30] cycle 2: inv_sz 3500.0 eq_mkt 5.0\n',
+        '[04:01:00] cycle 3: inv_sz 6400.0 eq_mkt -20.0\n',
+    ]
+    assert cg.inventory_curve_from_log(lines) == [120.5, 3500.0, 6400.0]
+    assert cg.configured_cap_from_log(lines) == 6500.0
+
+
 def test_settle_coverage_treats_missing_end_as_due():
     positions = {'unknown': dict(yes=0.0, no=10.0, yes_cost=0.0, no_cost=30.0)}
     events = [dict(ev='settle', payout=90.0, pnl=-10.0)]

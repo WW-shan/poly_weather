@@ -94,6 +94,23 @@ def equity_curve_from_log(lines):
     return out
 
 
+def inventory_curve_from_log(lines):
+    out = []
+    for line in lines:
+        m = re.search(r'\binv_sz\s+(-?\d+(?:\.\d+)?)', line)
+        if m:
+            out.append(float(m.group(1)))
+    return out
+
+
+def configured_cap_from_log(lines):
+    for line in lines:
+        m = re.search(r'max_exposure\s*=\s*\$?(-?\d+(?:\.\d+)?)', line)
+        if m:
+            return float(m.group(1))
+    return None
+
+
 def max_drawdown_curve(values):
     peak, dd = -float('inf'), 0.0
     for v in values:
@@ -117,7 +134,7 @@ def carry_verdict(d, min_age=120.0, maxdd_frac=0.25, min_cov=0.95):
     return 'PASS' if not failed else 'FAIL:' + ''.join(failed)
 
 
-def audit(state_dir, now=None, cap=8000.0):
+def audit(state_dir, now=None, cap=None):
     state_path = os.path.join(state_dir, 'state.json')
     if not os.path.exists(state_path):
         return None
@@ -132,41 +149,50 @@ def audit(state_dir, now=None, cap=8000.0):
     if tag.startswith('shadow_'):
         tag = tag[len('shadow_'):]
     log_path = 'logs_shadow_' + tag + '.txt'
-    curve = []
+    lines, curve = [], []
     if os.path.exists(log_path):
-        curve = equity_curve_from_log(open(log_path, errors='ignore'))
+        lines = open(log_path, errors='ignore').readlines()
+        curve = equity_curve_from_log(lines)
+    log_cap = configured_cap_from_log(lines)
+    effective_cap = float(cap if cap is not None else (log_cap or 8000.0))
     positions = st.get('positions') or {}
     cov = settle_coverage(positions, ev, now=now)
+    realized = float(st.get('realized') or 0)
+    open_cost = sum(float(p.get('yes_cost') or 0) +
+                    float(p.get('no_cost') or 0)
+                    for p in positions.values())
     return dict(name=os.path.basename(state_dir), age=age, fills=len(fills),
-                buy=buy, realized=float(st.get('realized') or 0),
+                buy=buy, realized=realized,
+                edge_pct=(realized / buy * 100.0 if buy > 1e-9 else 0.0),
                 equity=float(st.get('eq_mkt') or 0),
-                open_cost=sum(float(p.get('yes_cost') or 0) +
-                              float(p.get('no_cost') or 0)
-                              for p in positions.values()),
-                maxdd=max_drawdown_curve(curve), cap=cap, **cov)
+                open_cost=open_cost,
+                max_inv=max(inventory_curve_from_log(lines), default=0.0),
+                maxdd=max_drawdown_curve(curve), cap=effective_cap, **cov)
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('dirs', nargs='*', default=DEFAULT_DIRS)
     ap.add_argument('--min-age', type=float, default=120.0)
-    ap.add_argument('--cap', type=float, default=8000.0)
+    ap.add_argument('--cap', type=float, default=None,
+                    help='override risk cap; default reads max_exposure from each arm log')
     a = ap.parse_args()
     now = dt.datetime.now(dt.timezone.utc).timestamp()
-    print(f"CARRY GATE min_age={a.min_age:.0f}h cap=${a.cap:,.0f} "
+    print(f"CARRY GATE min_age={a.min_age:.0f}h "
           f"settle_cov>=95% eq>0 realized>0 maxDD<25%")
-    print(f"{'arm':22s}{'age_h':>6}{'fills':>7}{'buy$':>9}{'realized':>9}"
-          f"{'eq_mkt':>9}{'maxDD':>8}{'open$':>8}{'due$':>7}{'cov':>7}  verdict")
+    print(f"{'arm':24s}{'age_h':>6}{'fills':>7}{'buy$':>9}{'edge%':>7}"
+          f"{'realized':>9}{'eq_mkt':>9}{'maxinv':>8}{'maxDD':>8}"
+          f"{'open$':>8} {'cov':>6}  verdict")
     for d in a.dirs:
         s = audit(d, now=now, cap=a.cap)
         if not s:
             print(f"{d:22s}  no state")
             continue
         v = carry_verdict(s, min_age=a.min_age)
-        print(f"{s['name'][:22]:22s}{s['age']:>6.1f}{s['fills']:>7d}"
-              f"{s['buy']:>9,.0f}{s['realized']:>9.2f}{s['equity']:>9.2f}"
-              f"{s['maxdd']:>8.2f}{s['open_cost']:>8,.0f}"
-              f"{s['due_open_cost']:>7,.0f}{s['coverage']:>6.1%}  {v}")
+        print(f"{s['name'][:24]:24s}{s['age']:>6.1f}{s['fills']:>7d}"
+              f"{s['buy']:>9,.0f}{s['edge_pct']:>7.2f}{s['realized']:>9.2f}"
+              f"{s['equity']:>9.2f}{s['max_inv']:>8,.0f}{s['maxdd']:>8.2f}"
+              f"{s['open_cost']:>8,.0f} {s['coverage']:>6.1%}  {v}")
 
 
 if __name__ == '__main__':
