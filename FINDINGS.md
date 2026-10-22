@@ -6890,3 +6890,21 @@ max_loss_frac 门控)。全量 77 测试通过。
   (干净 A/B:h8fs7 持有 vs h8parb 平仓)。已由 watchdog 拉起(pid 21058,报价 424 桶,flatten ON)。
 - 评估:用 `arm_net.py` 逐臂看 merge/flatten/settle/MARKED;决定性指标是**未来 cohort 的真实
   settle + flatten 合计净值**,而非日内 merge 账面。等 10-22 cohort(今晚 20:00 CST 关市)结算后对比。
+
+## 141. 目标成对完成极快(中位 1.2min):flatten 宽限期 900s 不会误伤配对;h8parb 评估规则(2026-10-22 17:0x)
+
+从目标活动(10-09→10-13 与 10-21→10-22,共解析约 9,873 事件/866 个买入条件)统计
+“首次 BUY → 首次 MERGE”的时延:
+- 中位 **1.2 min**、p25 0.7、p75 2.5、p90 6.9;**86% 在 5min 内、95% 在 15min 内、96% 在 30min 内**完成配对。
+- 含义:目标的成对是**秒级/分钟级**完成的;我方 `--flatten-grace 900`(15min)足够让
+  95% 的可配对腿先完成,只把约 5% 的“慢配”裸腿平仓——不会误杀 merge edge。若后续想更
+  快降敞口,可再开 grace=300 的臂做敏感性对照。
+
+**h8parb(flatten)vs h8fs7(hold)预注册评估规则(写于数据之前)**:
+- 只用**真实结算 + flatten 记账**,不用日内 merge 账面;评估窗口为 h8parb 启动后新产生的
+  cohort(10-22 及以后)。
+- 判据:① 同一 cohort 内 `MARKED = merge + flatten + settle + (裸腿MTM−成本)` 逐日对比;
+  ② h8parb 的 **flatten+settle 合计**应优于 h8fs7 的 settle 合计(即平仓确实省下亏损);
+  ③ 若 h8parb 的裸腿敞口(未平仓成本)显著低于 h8fs7 且 net 不劣 → flatten 有效;
+  ④ 若 flatten 成本(小价差)反而超过持有到结算的亏损 → 关掉 flatten,回退持有。
+- 只有当一个**完全结算的 cohort** 在 h8parb 上 net>0,才把它列为实盘候选;否则继续优化。
