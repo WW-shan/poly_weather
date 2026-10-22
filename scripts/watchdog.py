@@ -677,6 +677,30 @@ PROCS = {
                                 '--fav-size', '45', '--fav-size-min', '0.85',
                                 '--cycle', '30', '--minutes', '1440'],
                                'scripts/shadow.py --state-dir data/shadow_h8fav8595m3t45j'),
+    # C41d: queue-aware capacity probe.  In the nine-day FIFO replay size100
+    # improve1 beats size45 (10-19: +$141 vs +$89) while peak inventory stays
+    # ~$4.3K, so 100 shares per print is the next live fill-rate test.
+    'shadow_h8fav8595m3t100': ('logs_shadow_h8fav8595m3t100.txt',
+                               ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h8fav8595m3t100',
+                                '--highest-only', '--max-exposure', '8000', '--size', '100',
+                                '--max-yes-mid', '0.7', '--min-leg-price', '0.85',
+                                '--max-leg-price', '0.95',
+                                '--stable-3h', '0.03', '--max-no-spread', '0.02', '--prewarm-mid',
+                                '--fav-size', '100', '--fav-size-min', '0.85',
+                                '--cycle', '30', '--minutes', '1440'],
+                               'scripts/shadow.py --state-dir data/shadow_h8fav8595m3t100'),
+    # C41e: queue-aware band/coverage sweep.  0.80-0.95 adds lower-NO
+    # conditions that are still positive in the target residual profile;
+    # size200 was the capacity maximum before FIFO returns plateaued.
+    'shadow_h8fav8095m3t200': ('logs_shadow_h8fav8095m3t200.txt',
+                               ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h8fav8095m3t200',
+                                '--highest-only', '--max-exposure', '8000', '--size', '200',
+                                '--max-yes-mid', '0.7', '--min-leg-price', '0.80',
+                                '--max-leg-price', '0.95',
+                                '--stable-3h', '0.03', '--max-no-spread', '0.02', '--prewarm-mid',
+                                '--fav-size', '200', '--fav-size-min', '0.80',
+                                '--cycle', '30', '--minutes', '1440'],
+                               'scripts/shadow.py --state-dir data/shadow_h8fav8095m3t200'),
 }
 
 # Tape freshness watch: a WEDGED daemon (proxy died) keeps its pid but stops

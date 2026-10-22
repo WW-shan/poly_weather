@@ -125,7 +125,8 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
              pyes=None, gate=False, fav_frac=0.0, pair_at_cap=False,
              min_leg=None, max_leg=None, max_yes_mid=0.97, fav_size=None,
              max_no_spread=None, stable_3h=None, complete_naked=False,
-             nontoxic=False):
+             nontoxic=False, ladder=0, complete_max_cost=0.99,
+             queue=False, sticky=False):
     saved_cfg = dict(shadow.CFG)
     real_time = shadow.time.time
     st = dict(cash=0.0, realized=0.0, positions={}, merged_sets=0.0,
@@ -144,6 +145,7 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
     quotes_n = 0
     fill_n = 0
     max_inv_cost = 0.0
+    persistent = {}
     try:
         shadow.CFG.clear()
         shadow.CFG.update(saved_cfg)
@@ -180,7 +182,7 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                     ask = float(b[opp + '_ask'])
                 except Exception:
                     continue
-                if ask <= 0 or held_avg + ask > 1 - CFG_MIN_EDGE + 1e-12:
+                if ask <= 0 or held_avg + ask > complete_max_cost + 1e-12:
                     continue
                 ask_sz = float(b.get(opp + '_ask_sz') or qty)
                 qty = min(qty, size, ask_sz)
@@ -202,7 +204,6 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                                for p2 in st['positions'].values())
                 max_inv_cost = max(max_inv_cost, inv_cost)
 
-        CFG_MIN_EDGE = float(shadow.CFG.get('min_edge', 0.01))
         for t in range(start, end, 30):
             while bi < len(books) and books[bi]['ts'] <= t:
                 b = books[bi]; latest[b['cond']] = b; bi += 1
@@ -231,10 +232,37 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
             out = shadow.make_quotes(recent, tok, vol, pys, st, tick, gate=gate)
             quotes_n += len(out)
             qmap = collections.defaultdict(list)
+            new_persistent = {}
             for _, cond, yo, no in out:
                 for leg, o in (('yes', yo), ('no', no)):
                     if o:
-                        qmap[(cond, leg)].append([float(o['price']), float(o['size'])])
+                        base = float(o['price'])
+                        sz = float(o['size'])
+                        tk = float((tick or {}).get(cond) or 0.001)
+                        seen_px = set()
+                        b = recent.get(cond) or {}
+                        try:
+                            bid = float(b[leg + '_bid'])
+                            bid_sz = float(b.get(leg + '_bid_sz') or 0.0)
+                        except Exception:
+                            bid, bid_sz = None, 0.0
+                        for level in range(max(0, ladder) + 1):
+                            px = round(max(tk, base - level * tk), 4)
+                            if px in seen_px:
+                                continue
+                            seen_px.add(px)
+                            key = (cond, leg, px)
+                            if sticky and key in persistent:
+                                order = persistent[key]
+                            else:
+                                ahead = bid_sz if queue and bid is not None and px <= bid + 1e-9 else 0.0
+                                order = [px, sz, ahead, key]
+                            new_persistent[key] = order
+                            qmap[(cond, leg)].append(order)
+            for key in list(qmap):
+                qmap[key].sort(key=lambda z: -z[0])
+            if sticky:
+                persistent = new_persistent
             while pi < len(prints) and prints[pi]['ts'] < t + 30:
                 p = prints[pi]; pi += 1
                 x = amap.get(p.get('asset'))
@@ -246,39 +274,55 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                 arr = qmap.get((cond, qleg))
                 if not arr:
                     continue
-                px, rem = arr[0]
-                if p['side'] == 'SELL':
-                    hit = float(p['price']) <= px + 1e-9
-                else:
-                    hit = float(p['price']) >= 1 - px - 1e-9
-                if not hit:
-                    continue
-                qty = min(float(p['size']), rem, size)
-                if qty <= 0:
-                    continue
-                pos = st['positions'].setdefault(cond, dict(
-                    yes=0.0, no=0.0, yes_cost=0.0, no_cost=0.0))
-                opp = 'no' if qleg == 'yes' else 'yes'
-                if pos[opp] > 1e-9:
-                    opp_avg = pos[opp + '_cost'] / pos[opp]
-                    if opp_avg + px > pair_cap + 1e-12:
+                left = float(p['size'])
+                for order in list(arr):
+                    if left <= 0:
+                        break
+                    px, rem, ahead, order_key = order
+                    if p['side'] == 'SELL':
+                        hit = float(p['price']) <= px + 1e-9
+                    else:
+                        hit = float(p['price']) >= 1 - px - 1e-9
+                    if not hit:
+                        break
+                    if ahead > 1e-9:
+                        eaten = min(left, ahead)
+                        order[2] -= eaten
+                        left -= eaten
+                        if left <= 0:
+                            break
+                    qty = min(left, rem, size)
+                    if qty <= 0:
                         continue
-                inv_cost = sum(p2['yes_cost'] + p2['no_cost']
-                               for p2 in st['positions'].values())
-                if inv_cost + qty * px > exposure + 1e-9:
-                    continue
-                pos[qleg] += qty
-                pos[qleg + '_cost'] += qty * px
-                arr[0][1] -= qty
-                if arr[0][1] <= 1e-9:
-                    del arr[0]
-                buy_cost += qty * px; buy_sh += qty
-                side_usd[qleg] += qty * px; side_sh[qleg] += qty
-                fill_n += 1
-                merge_pairs(st, cond, merge_pnl, pc_list, pc_bins)
-                inv_cost = sum(p2['yes_cost'] + p2['no_cost']
-                               for p2 in st['positions'].values())
-                max_inv_cost = max(max_inv_cost, inv_cost)
+                    pos = st['positions'].setdefault(cond, dict(
+                        yes=0.0, no=0.0, yes_cost=0.0, no_cost=0.0))
+                    opp = 'no' if qleg == 'yes' else 'yes'
+                    if pos[opp] > 1e-9:
+                        opp_avg = pos[opp + '_cost'] / pos[opp]
+                        if opp_avg + px > pair_cap + 1e-12:
+                            continue
+                    inv_cost = sum(p2['yes_cost'] + p2['no_cost']
+                                   for p2 in st['positions'].values())
+                    if inv_cost + qty * px > exposure + 1e-9:
+                        continue
+                    pos[qleg] += qty
+                    pos[qleg + '_cost'] += qty * px
+                    order[1] -= qty
+                    left -= qty
+                    if order[1] <= 1e-9:
+                        arr.remove(order)
+                    buy_cost += qty * px; buy_sh += qty
+                    side_usd[qleg] += qty * px; side_sh[qleg] += qty
+                    fill_n += 1
+                    merge_pairs(st, cond, merge_pnl, pc_list, pc_bins)
+                    inv_cost = sum(p2['yes_cost'] + p2['no_cost']
+                                   for p2 in st['positions'].values())
+                    max_inv_cost = max(max_inv_cost, inv_cost)
+            if sticky:
+                for orders in qmap.values():
+                    for order in orders:
+                        if order[1] <= 1e-9:
+                            persistent.pop(order[3], None)
             if complete_naked:
                 take_completions()
         settled = json.load(open('data/settled_cache.json'))
@@ -349,8 +393,20 @@ def main():
     ap.add_argument('--complete-naked', action='store_true',
                     help='take the opposite ask to complete a pair when it still '
                          'locks min_edge (target-style taker completion)')
+    ap.add_argument('--complete-max-cost', type=float, default=0.99,
+                    help='maximum combined pair cost accepted by --complete-naked; '
+                         'values just above 1.00 allow a small controlled loss')
     ap.add_argument('--nontoxic', action='store_true',
                     help='skip buckets with adverse 1h/3h NO drift (same rule as shadow)')
+    ap.add_argument('--ladder', type=int, default=0,
+                    help='number of extra deeper price levels per quote (each '
+                         'level keeps the same share size; 0=off)')
+    ap.add_argument('--queue', action='store_true',
+                    help='FIFO model: a print must first consume the touch depth '
+                         'recorded at quote time before it can fill us')
+    ap.add_argument('--sticky', action='store_true',
+                    help='keep an unchanged price-level order across cycles so its '
+                         'FIFO queue position is not reset every 30s')
     ap.add_argument('--improve', type=int,
                     help='quote this many ticks relative to the touch; negative '
                          'tests a deeper resting bid (default: replay 1 and 0)')
@@ -382,7 +438,9 @@ def main():
                      max_leg=a.max_leg, max_yes_mid=a.max_yes_mid,
                      fav_size=a.fav_size, max_no_spread=a.max_no_spread,
                      stable_3h=a.stable_3h, complete_naked=a.complete_naked,
-                     nontoxic=a.nontoxic)
+                     nontoxic=a.nontoxic, ladder=a.ladder,
+                     complete_max_cost=a.complete_max_cost, queue=a.queue,
+                     sticky=a.sticky)
         buy = s['buy_cost']
         print(f'\n{name}: fills={s["fills"]:,} buy=${buy:,.0f} sh={s["buy_sh"]:,.0f} '
               f'NO$={s["no_usd"]/buy if buy else 0:.1%} merged={s["merged"]:,.0f} '
