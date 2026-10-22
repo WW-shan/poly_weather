@@ -54,10 +54,17 @@ def backtest(cfg, ticks, label):
 
 
 if __name__ == '__main__':
-    fav = dict(mid_tol=0.02, min_mid=0.03, max_mid=0.70, max_spread=0.15, min_leg_price=0.60)
-    fav7 = dict(mid_tol=0.02, min_mid=0.03, max_mid=0.70, max_spread=0.15, min_leg_price=0.70)
+    base = dict(mid_tol=0.02, min_mid=0.03, max_mid=0.70, max_spread=0.15)
+    fav = dict(base, min_leg_price=0.60)
+    fav7 = dict(base, min_leg_price=0.70)
+    b8095 = dict(base, min_leg_price=0.80, max_leg_price=0.95)
+    b8595 = dict(base, min_leg_price=0.85, max_leg_price=0.95)
+    b95 = dict(base, min_leg_price=0.95)
     sym = dict(mid_tol=0.02, min_mid=0.03, max_mid=0.97, max_spread=0.15)
     print(f"tape: {len(prints)} prints, {len(books)} books, {len(settled)} settled conds")
     backtest(fav, 1, 'favorite-only (leg>=0.60, yes_mid<=0.70, improve1)')
     backtest(fav7, 1, 'favorite-only (leg>=0.70, improve1)')
+    backtest(b8095, 1, 'band NO 0.80-0.95 (naked carry, improve1)')
+    backtest(b8595, 1, 'band NO 0.85-0.95 (naked carry, improve1)')
+    backtest(b95, 1, 'band NO 0.95-1.00 (naked carry, improve1)')
     backtest(sym, 1, 'symmetric (all, improve1)')
