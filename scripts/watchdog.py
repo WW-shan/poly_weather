@@ -550,6 +550,18 @@ PROCS = {
                             '--fav-size', '10', '--fav-size-min', '0.90',
                             '--cycle', '30', '--minutes', '1440'],
                            'scripts/shadow.py --state-dir data/shadow_h8fav9095h6'),
+    # C37: feature study on 5-day tape: 0.90-0.95 + 3h NO-mid stable within
+    # +/-1c + NO spread <2c = +6.32c/sh in both halves (A +6.31c, B +6.33c),
+    # 99.75% win, 18,299 shares.  Needs a 3h warm-up before it quotes.
+    'shadow_h8fav9095s3t': ('logs_shadow_h8fav9095s3t.txt',
+                            ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h8fav9095s3t',
+                             '--highest-only', '--max-exposure', '8000', '--size', '5',
+                             '--max-yes-mid', '0.7', '--min-leg-price', '0.90',
+                             '--max-leg-price', '0.95',
+                             '--stable-3h', '0.01', '--max-no-spread', '0.02',
+                             '--fav-size', '10', '--fav-size-min', '0.90',
+                             '--cycle', '30', '--minutes', '1440'],
+                            'scripts/shadow.py --state-dir data/shadow_h8fav9095s3t'),
 }
 
 # Tape freshness watch: a WEDGED daemon (proxy died) keeps its pid but stops

@@ -80,6 +80,9 @@ def quote_bucket(b, cfg, inv=None, p_yes=None, p_alt=None):
         allow_yes = False
     if (ya - yb) > cfg.get('max_spread', 0.15):
         return (None, None, 0)
+    max_no_spread = cfg.get('max_no_spread')
+    if max_no_spread is not None and (na - nb) > float(max_no_spread):
+        return (None, None, 0)
     if (b.get('vol24', 0) or 0) < cfg.get('min_vol24', 25):
         return (None, None, 0)
     min_sz = cfg.get('min_size', 5)

@@ -62,6 +62,7 @@ CFG = dict(size=20, min_size=5, min_edge=0.01, tick=0.001, improve=1,
            min_p_side=0.02, max_quotes=250, max_exposure=2000.0,
            min_hours_to_end=None, max_hours_to_end=None,
            min_leg_price=None, max_leg_price=None,
+           stable_3h_tol=None, max_no_spread=None,
            pair_complete_at_cap=False,
            flatten_naked=False, flatten_min=1.0, flatten_max_loss_frac=None,
            flatten_grace=900, flatten_max_entry=None,
@@ -80,6 +81,29 @@ def end_epoch(iso):
             e = 0.0
         _END_EPOCH[iso] = e
     return e
+
+
+def update_mid_hist(st, books, now=None, step=300, keep=4 * 3600, maxlen=60):
+    """Maintain a small NO-mid history per condition for the 3h stability gate.
+
+    Sampled every `step` seconds (default 5 min) and pruned to `keep` seconds /
+    `maxlen` points.  Only the NO side is needed: the band strategy is NO-only.
+    """
+    now = time.time() if now is None else now
+    hist = st.setdefault('_mid_hist', {})
+    cutoff = now - keep
+    for cond, b in books.items():
+        try:
+            mid = (float(b['no_bid']) + float(b['no_ask'])) / 2.0
+        except Exception:
+            continue
+        arr = hist.setdefault(cond, [])
+        if not arr or now - arr[-1][0] >= step:
+            arr.append([int(now), round(mid, 4)])
+        if len(arr) > maxlen:
+            del arr[:-maxlen]
+        if arr and arr[0][0] < cutoff:
+            hist[cond] = [x for x in arr if x[0] >= cutoff]
 
 # Settlement checks must never monopolise the quote loop.  A slow proxy can
 # make each CLOB /markets call take tens of seconds; 40 serial calls then put
@@ -107,7 +131,7 @@ def save_state(st):
     # persist _books_last too: otherwise a restart loses the last book per market
     # and the desk quotes almost nothing for ~2 min until books refresh.
     json.dump({k: v for k, v in st.items()
-               if not k.startswith('_') or k in ('_books_last', '_end')},
+               if not k.startswith('_') or k in ('_books_last', '_end', '_mid_hist')},
               open(tmp, 'w'))
     os.replace(tmp, os.path.join(SHADOW, 'state.json'))
 
@@ -659,6 +683,18 @@ def make_quotes(books, tok, vol, pys, st, tick=None, gate=None):
             h = (end_epoch(e) - time.time()) / 3600.0
             if maxh is not None and h > maxh: continue
             if minh is not None and h < minh: continue
+        tol = CFG.get('stable_3h_tol')
+        if tol is not None:
+            hist = (st.get('_mid_hist') or {}).get(cond) or []
+            if not hist: continue
+            target = time.time() - 3 * 3600
+            best = min(hist, key=lambda x: abs(x[0] - target))
+            if abs(best[0] - target) > 900: continue
+            try:
+                cur = (float(b['no_bid']) + float(b['no_ask'])) / 2.0
+            except Exception:
+                continue
+            if abs(cur - float(best[1])) > float(tol): continue
         if CFG.get('reward_size_only') and cond not in (CFG.get('size_map') or {}):
             continue
         if gate and cond not in pys: continue
@@ -754,6 +790,12 @@ def main():
     ap.add_argument('--max-leg-price', type=float, default=None,
                     help='C33: never INITIATE a leg above this price (e.g. 0.95); '
                          '0.95-1.00 only earns +2.67c/sh vs +6.10c at 0.90-0.95.')
+    ap.add_argument('--stable-3h', type=float, default=None,
+                    help='C37: only INITIATE when |NO mid now - NO mid 3h ago| <= this '
+                         '(e.g. 0.01).  Requires 3h of _mid_hist warm-up.')
+    ap.add_argument('--max-no-spread', type=float, default=None,
+                    help='C37: skip buckets whose NO bid-ask spread exceeds this '
+                         '(e.g. 0.02)')
     ap.add_argument('--min-hours-to-end', type=float, default=None,
                     help='C31: only quote markets at least this many hours before close.')
     ap.add_argument('--max-hours-to-end', type=float, default=None,
@@ -835,6 +877,12 @@ def main():
     if a.max_leg_price is not None:
         CFG['max_leg_price'] = a.max_leg_price
         print(f"max_leg_price = {a.max_leg_price}", flush=True)
+    if a.stable_3h is not None:
+        CFG['stable_3h_tol'] = a.stable_3h
+        print(f"stable_3h_tol = {a.stable_3h}", flush=True)
+    if a.max_no_spread is not None:
+        CFG['max_no_spread'] = a.max_no_spread
+        print(f"max_no_spread = {a.max_no_spread}", flush=True)
     if a.min_hours_to_end is not None:
         CFG['min_hours_to_end'] = a.min_hours_to_end
         print(f"min_hours_to_end = {a.min_hours_to_end}", flush=True)
@@ -914,6 +962,7 @@ def main():
             prints.append(p)
         now_book = time.time()
         books = latest_books(books_new, st, a.book_keep)
+        update_mid_hist(st, books, now_book)
 
         fills = process_prints(prints, st, ev, now_book)
         merged = do_merges(st, ev)

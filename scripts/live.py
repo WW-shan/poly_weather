@@ -206,11 +206,14 @@ def asset_map(tok):
     return m
 
 
-def target_quotes(inv_positions, ctx=None):
+def target_quotes(inv_positions, ctx=None, st=None):
     import shadow
     books, tok, vol, tick, pys = ctx or load_ctx()
-    st = {'positions': inv_positions}
-    return shadow.make_quotes(books, tok, vol, pys, st, tick), tok
+    state = st if st is not None else {}
+    state['positions'] = inv_positions
+    if st is not None:
+        shadow.update_mid_hist(st, books)
+    return shadow.make_quotes(books, tok, vol, pys, state, tick), tok
 
 
 def snap_price(px, tick):
@@ -527,7 +530,7 @@ def run_cycle(client, live, st, do_merge=False, do_redeem=False):
     else:
         import shadow
         inv = shadow.load_state()['positions']
-    quotes, tok = target_quotes(inv, ctx)
+    quotes, tok = target_quotes(inv, ctx, st)
     intents = intents_from(quotes, ctx[3])
     managed = set()
     for _cond, _t in (tok or {}).items():
@@ -1076,6 +1079,8 @@ def apply_config(a):
              ('min_yes_mid', getattr(a, 'min_yes_mid', None)),
              ('min_leg_price', getattr(a, 'min_leg_price', None)),
              ('max_leg_price', getattr(a, 'max_leg_price', None)),
+             ('stable_3h_tol', getattr(a, 'stable_3h', None)),
+             ('max_no_spread', getattr(a, 'max_no_spread', None)),
              ('pair_complete_at_cap', getattr(a, 'pair_complete_at_cap', None)),
              ('max_quotes', getattr(a, 'max_quotes', None))]
     for k, v in pairs:
@@ -1094,10 +1099,17 @@ def show_config():
     import shadow
     ctx = load_ctx()
     books, tok, vol, tick, pys = ctx
+    saved_stable = shadow.CFG.get('stable_3h_tol')
+    if saved_stable is not None:
+        shadow.CFG['stable_3h_tol'] = None
     quotes, _ = target_quotes({}, ctx)
+    if saved_stable is not None:
+        shadow.CFG['stable_3h_tol'] = saved_stable
+        print("note: stable_3h disabled for this offline quote count "
+              "(live needs 3h warm-up); count below is pre-filter")
     keys = ('size', 'min_size', 'min_edge', 'max_spread', 'mid_tol',
             'min_p_side', 'min_yes_mid', 'min_leg_price', 'max_leg_price', 'max_mid',
-            'fav_size', 'fav_size_min',
+            'stable_3h_tol', 'max_no_spread', 'fav_size', 'fav_size_min',
             'max_quotes', 'max_exposure', 'fav_improve_frac', 'improve',
             'pair_complete_at_cap')
     print("effective shadow.CFG:", {k: shadow.CFG.get(k) for k in keys})
@@ -1164,6 +1176,12 @@ def main():
     ap.add_argument('--max-leg-price', type=float, default=None,
                     help='C33: never initiate a leg above this price (e.g. 0.95); '
                          '0.95-1.00 only earns +2.67c/sh vs +6.10c at 0.90-0.95')
+    ap.add_argument('--stable-3h', type=float, default=None,
+                    help='C37: only initiate when |NO mid now - NO mid 3h ago| <= this '
+                         '(e.g. 0.01); requires 3h warm-up')
+    ap.add_argument('--max-no-spread', type=float, default=None,
+                    help='C37: skip buckets whose NO bid-ask spread exceeds this '
+                         '(e.g. 0.02)')
     ap.add_argument('--pair-complete-at-cap', action='store_true',
                     help='C24: price a held-leg completion at the highest maker '
                          'price that still locks min_edge')
