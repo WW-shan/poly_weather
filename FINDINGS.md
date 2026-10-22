@@ -6724,3 +6724,14 @@ pair-completion 残仓)。`h8fav6g`:130/144 ≥0.60,2,345 股。
 G5 原也是"任一 settle 即判 pnl 正负"。已改为:在 h8s5 的 10-21/22/23 cohort 中,找
 第一个 `settled/could>=80%` 的 cohort,只统计该 cohort 的 settle P&L 要求 >0;否则 hold。
 现状:10-21 0/121、10-22 0/211、10-23 0/145 → 正确 hold。`test_readiness` 通过。
+
+## 132. 10-20 停滞根因:个别温度桶市场在 CLOB 仍 open(非 UMA 争议)(2026-10-22 12:0x)
+
+抽 8 个 10-20 未解析条件查 CLOB:全部 `closed=False, active=True, accepting_orders=True`。
+例:"Will the highest temperature in Munich be 13°C on October 20?"(end 10-20T00:00Z)至今
+仍未关市。即 **10-20 卡在 19% 是因为个别桶市场 Polymarket 迟迟不 close,不是 UMA 争议**。
+- 含义①:FINAL(G1 需 10-20 到 100%)可能被这些卡死桶长期拖住 → 必须用 cohort_bounds
+  记录剩余上下界,或按"已解析主体 + 剩余有界"写 FINAL。
+- 含义②:这正说明 **G6 用"cohort ≥80% 结算"而非 100% 是对的**——容忍个别卡死桶,
+  只要主体 80% 结算即可读真实 P&L。G5/G6 已按 80% 加固(§130/131)。
+- 不影响 favorite-only 上线判定主逻辑(10-22/10-23 cohort 主体会正常关市结算)。
