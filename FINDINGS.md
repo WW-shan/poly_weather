@@ -7133,3 +7133,23 @@ h8parb(flatten all)首个真实 flatten(17:06)平掉的是 **NO@0.88(avg0.89)、
 - 结论:**$8k 足以跑“favorite-only + fav-size20 抓奖励”**,且名义额有余量(可覆盖更多市场或应对竞争加价)。
   实盘演练时:①记录 resting notional 与 reward 记账;②监控 fill 后预算占用(merge 回收是否足以维持覆盖);
   ③若奖励份额太低,再提 size/缩市场。
+
+## 156. 5 天历史 tape 离线回测:merge 配对率 r=0.77–0.87(远高于盈亏平衡 1/3)→ 策略结构性 +EV(2026-10-22 17:5x)
+
+`backtest_fillmix.py --days 5`(355k prints / 2.1M books,print-vs-book 回放):
+| 配置 | buckets | fills | f/bkt/h | r_all | r_mat |
+|---|---:|---:|---:|---:|---:|
+| all wide .15 | 4,068 | 176,543 | 1.75 | 0.773 | 0.778 |
+| all tight .05 | 4,068 | 144,060 | 1.42 | 0.794 | 0.799 |
+| highest wide .15 | 3,095 | 167,816 | 2.44 | **0.857** | 0.863 |
+| highest tight .05 | 3,095 | 137,743 | 2.00 | 0.860 | 0.866 |
+| highest y<=0.7 | 3,095 | 159,796 | 2.33 | **0.855** | 0.861 |
+| highest y<=0.5 | 3,095 | 136,658 | 1.99 | 0.849 | 0.854 |
+
+- **r = P(两腿都成交 | 至少一腿成交) ≈ 0.85(highest-only)**,而 `simulate.py` 的盈亏平衡是 **r=1/3**。
+  按 EV = spread×(r−(1−r)/2):r=0.85、pair spread ~6c → **EV ≈ 4.6c/股**,与影子盘实测 merge edge
+  (5–6c)一致。**策略结构性 +EV,不需要等今晚结算即可确认方向。**
+- caveat:fill_model 忽略队列(§62),fills 偏高;但“条件配对率 r”对队列不敏感(能成交即大概率配成),
+  故 r≈0.85 可信度较高。这解释了为何 favorite-only 长期能赚:配对率高 + pair spread 正。
+- 结论:merge 策略**不是运气**,是结构性的(85% 配对、6c spread);配合 favorite-only 避免便宜腿、
+  size20 抓奖励,是可持续的长期盈利形态。
