@@ -491,9 +491,11 @@ def test_config_plumbing():
     try:
         a = types.SimpleNamespace(max_exposure=8000.0, size=5.0, max_spread=None,
                                   min_edge=None, fav_improve_frac=None,
-                                  highest_only=True)
+                                  highest_only=True, pair_complete_at_cap=True)
         live.apply_config(a)
         assert shadow.CFG['max_exposure'] == 8000.0 and shadow.CFG['size'] == 5.0, shadow.CFG
+        assert shadow.CFG['pair_complete_at_cap'] is True, shadow.CFG
+        assert live.CFG['pair_complete_at_cap'] is True, live.CFG
         assert live.HIGHEST_ONLY is True
         a2 = types.SimpleNamespace(max_exposure=None, size=None, max_spread=0.05,
                                    min_edge=None, fav_improve_frac=0.5,

@@ -87,6 +87,20 @@ def main():
     assert yo7 is not None, (yo7, no7)
     print("min_leg_price: pair completion re-enables cheap YES: OK")
 
+    # Pair completion should use the whole risk-free budget, not sit at the
+    # far-away touch.  Holding NO@0.80 leaves room to bid YES up to 0.19 while
+    # still locking the 1c merge edge; the YES ask is 0.15, so a maker can bid
+    # 0.14 and is much more likely to complete than at 0.051.
+    b8 = bucket(0.05, 0.15, 0.85, 0.95)   # NO mid 0.90, held avg 0.80
+    cfg8 = dict(CFG); cfg8.update(size=5, min_leg_price=0.60,
+                                  pair_complete_at_cap=True)
+    yo8, no8, _ = quote_bucket(b8, cfg8, inv=(0.0, 5.0, 0.0, 0.80),
+                               p_yes=0.10, p_alt=(b8['yes_bid'] + b8['yes_ask']) / 2)
+    assert yo8 is not None, (yo8, no8)
+    assert abs(yo8['price'] - 0.14) < 1e-9, yo8['price']
+    assert yo8['price'] <= 1 - 0.80 - 0.01 + 1e-9
+    print("pair_complete_at_cap: cheap YES moves 0.051 -> %.3f: OK" % yo8['price'])
+
     print("\nALL FAV-IMPROVE TESTS PASSED")
 
 

@@ -59,7 +59,8 @@ signal.signal(signal.SIGINT, lambda *a: globals().__setitem__('STOP', True))
 
 CFG = dict(size=20, min_size=5, min_edge=0.01, tick=0.001, improve=1,
            min_vol24=25, max_spread=0.15, mid_tol=0.02,
-           min_p_side=0.02, max_quotes=250, max_exposure=2000.0)
+           min_p_side=0.02, max_quotes=250, max_exposure=2000.0,
+           pair_complete_at_cap=False)
 
 # Settlement checks must never monopolise the quote loop.  A slow proxy can
 # make each CLOB /markets call take tens of seconds; 40 serial calls then put
@@ -608,6 +609,10 @@ def main():
     ap.add_argument('--min-leg-price', type=float, default=None,
                     help='C19: never INITIATE a leg below this price (e.g. 0.60); '
                          'clean settlement data says <0.6 legs are negative EV.')
+    ap.add_argument('--pair-complete-at-cap', action='store_true',
+                    help='C24: lift a held-leg completion quote to the highest '
+                         'maker price that still locks min_edge, instead of '
+                         'leaving it at the far-away touch.')
     ap.add_argument('--min-p-side', type=float, default=None,
                     help='C11: dead-leg filter.  Do not quote a leg unless the '
                          'model (and market mid) put it at least this far from 0. '
@@ -657,6 +662,9 @@ def main():
     if a.min_leg_price is not None:
         CFG['min_leg_price'] = a.min_leg_price
         print(f"min_leg_price = {a.min_leg_price}", flush=True)
+    if a.pair_complete_at_cap:
+        CFG['pair_complete_at_cap'] = True
+        print("pair_complete_at_cap = True", flush=True)
     if a.max_spread is not None:
         CFG['max_spread'] = a.max_spread
         print(f"max_spread = {a.max_spread}", flush=True)

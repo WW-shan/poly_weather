@@ -29,6 +29,14 @@ def market_tick(b, cfg):
     t = b.get('tick') or cfg.get('tick') or 0.001
     return float(t)
 
+
+def floor_tick(price, tick):
+    """Largest valid tick price at or below ``price``."""
+    if tick <= 1e-12:
+        return round(price, 6)
+    return round(math.floor(price / tick + 1e-9) * tick, 6)
+
+
 def quote_bucket(b, cfg, inv=None, p_yes=None, p_alt=None):
     """Return (yes_order, no_order, edge) or (None, None, 0).
 
@@ -166,6 +174,26 @@ def quote_bucket(b, cfg, inv=None, p_yes=None, p_alt=None):
             allow_yes = True; pair_yes = inn
         if not allow_no and iy > 0 and (iy_avg + qn) <= 1 - min_edge:
             allow_no = True; pair_no = iy
+    # Pair completion is only useful if it actually reaches the market.  When
+    # enabled, lift the completing leg to the highest maker price that still
+    # locks min_edge against the held leg (and against any other live quote).
+    # The default stays off so existing arms remain a clean A/B baseline.
+    if cfg.get('pair_complete_at_cap'):
+        if pair_yes:
+            cap = 1 - min_edge - inn_avg
+            if allow_no:
+                cap = min(cap, 1 - min_edge - qn)
+            cap = min(cap, ya - tick)
+            if cap > qy:
+                qy = floor_tick(cap, tick)
+        if pair_no:
+            cap = 1 - min_edge - iy_avg
+            if allow_yes:
+                cap = min(cap, 1 - min_edge - qy)
+            cap = min(cap, na - tick)
+            if cap > qn:
+                qn = floor_tick(cap, tick)
+        edge = 1 - (qy + qn)
     if not allow_yes and not allow_no: return (None, None, 0)
 
     # depth available at our price is at least the touch size

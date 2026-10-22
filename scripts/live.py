@@ -51,7 +51,7 @@ for _k in ('ALL_PROXY', 'all_proxy', 'HTTPS_PROXY', 'https_proxy'):
 
 CFG = dict(size=20, min_size=5, min_edge=0.01, tick=0.001, improve=1,
            min_vol24=25, max_spread=0.15, mid_tol=0.02, min_p_side=0.02,
-           max_quotes=250, max_exposure=2000.0)
+           max_quotes=250, max_exposure=2000.0, pair_complete_at_cap=False)
 
 STATE_PATH = os.environ.get('PM_LIVE_STATE', 'data/live_state.json')
 # Set by --highest-only.  Quote generation lives in shadow.make_quotes, which
@@ -1075,6 +1075,7 @@ def apply_config(a):
              ('max_mid', getattr(a, 'max_yes_mid', None)),
              ('min_yes_mid', getattr(a, 'min_yes_mid', None)),
              ('min_leg_price', getattr(a, 'min_leg_price', None)),
+             ('pair_complete_at_cap', getattr(a, 'pair_complete_at_cap', None)),
              ('max_quotes', getattr(a, 'max_quotes', None))]
     for k, v in pairs:
         if v is None:
@@ -1095,7 +1096,8 @@ def show_config():
     quotes, _ = target_quotes({}, ctx)
     keys = ('size', 'min_size', 'min_edge', 'max_spread', 'mid_tol',
             'min_p_side', 'min_yes_mid', 'min_leg_price', 'max_mid', 'fav_size', 'fav_size_min',
-            'max_quotes', 'max_exposure', 'fav_improve_frac', 'improve')
+            'max_quotes', 'max_exposure', 'fav_improve_frac', 'improve',
+            'pair_complete_at_cap')
     print("effective shadow.CFG:", {k: shadow.CFG.get(k) for k in keys})
     intents = intents_from(quotes, tick)
     bad = [i for i in intents
@@ -1157,6 +1159,9 @@ def main():
     ap.add_argument('--min-leg-price', type=float, default=None,
                     help='C19: never initiate a leg below this price (e.g. 0.60); '
                          'pair completion is still allowed')
+    ap.add_argument('--pair-complete-at-cap', action='store_true',
+                    help='C24: price a held-leg completion at the highest maker '
+                         'price that still locks min_edge')
     ap.add_argument('--show-config', action='store_true',
                     help='print the effective quote config and exit (offline)')
     a = ap.parse_args()

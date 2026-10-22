@@ -317,6 +317,41 @@ PROCS = {
                            '--fav-size', '10', '--fav-size-min', '0.60',
                            '--min-edge', '0.005', '--cycle', '30', '--minutes', '1440'],
                           'scripts/shadow.py --state-dir data/shadow_h8fav6f_e5'),
+    # C23: join the touch + size 10 favourites.  h8fav6j already showed
+    # +1.50c entry edge vs +0.91c for improve=1; this tests the combined arm.
+    'shadow_h8fav6jf': ('logs_shadow_h8fav6jf.txt',
+                        ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h8fav6jf',
+                         '--highest-only', '--max-exposure', '8000', '--size', '5',
+                         '--max-yes-mid', '0.7', '--min-leg-price', '0.60',
+                         '--fav-size', '10', '--fav-size-min', '0.60',
+                         '--improve', '0', '--cycle', '30', '--minutes', '1440'],
+                        'scripts/shadow.py --state-dir data/shadow_h8fav6jf'),
+    # C24: pair completion currently sits at the far-away touch.  Lift the
+    # cheap completing leg to the highest maker price that still locks 1c
+    # against the held favourite.  One-variable A/B against h8fav6f/g.
+    'shadow_h8fav6p': ('logs_shadow_h8fav6p.txt',
+                       ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h8fav6p',
+                        '--highest-only', '--max-exposure', '8000', '--size', '5',
+                        '--max-yes-mid', '0.7', '--min-leg-price', '0.60',
+                        '--fav-size', '10', '--fav-size-min', '0.60',
+                        '--pair-complete-at-cap', '--cycle', '30', '--minutes', '1440'],
+                       'scripts/shadow.py --state-dir data/shadow_h8fav6p'),
+    'shadow_h8fav6gp': ('logs_shadow_h8fav6gp.txt',
+                        ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h8fav6gp',
+                         '--highest-only', '--max-exposure', '8000', '--size', '5',
+                         '--max-yes-mid', '0.7', '--min-leg-price', '0.60',
+                         '--fav-size', '10', '--fav-size-min', '0.80',
+                         '--pair-complete-at-cap', '--cycle', '30', '--minutes', '1440'],
+                        'scripts/shadow.py --state-dir data/shadow_h8fav6gp'),
+    # C25: target's same-condition p25 refill gap is ~19s.  Test whether a
+    # 10s cycle captures the fast refill without changing any quote rule.
+    'shadow_h8fav6c10': ('logs_shadow_h8fav6c10.txt',
+                         ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h8fav6c10',
+                          '--highest-only', '--max-exposure', '8000', '--size', '5',
+                          '--max-yes-mid', '0.7', '--min-leg-price', '0.60',
+                          '--fav-size', '10', '--fav-size-min', '0.60',
+                          '--cycle', '10', '--minutes', '1440'],
+                         'scripts/shadow.py --state-dir data/shadow_h8fav6c10'),
     'shadow_h8y3': ('logs_shadow_h8y3.txt',
                     ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h8y3',
                      '--highest-only', '--max-exposure', '8000', '--size', '5',
