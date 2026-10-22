@@ -11,6 +11,7 @@ Run: python3 scripts/pair_shadow_replay.py --start 2026-10-19T12:00:00Z \
        --end 2026-10-20T12:00:00Z
 """
 import argparse
+import bisect
 import collections
 import datetime as dt
 import json
@@ -81,6 +82,24 @@ def load_prints(start, end, keep, amap):
     return out
 
 
+def load_pyes(start, end, keep):
+    out = collections.defaultdict(list)
+    path = 'data/weather/pyes_ledger.jsonl'
+    if not os.path.exists(path):
+        return out
+    for line in open(path):
+        try:
+            d = json.loads(line)
+        except Exception:
+            continue
+        c, ts, p = d.get('cond'), d.get('ts'), d.get('p')
+        if c in keep and ts is not None and p is not None and start - 3600 <= ts <= end:
+            out[c].append((int(ts), float(p)))
+    for v in out.values():
+        v.sort()
+    return out
+
+
 def merge_pairs(st, cond, merge_pnl, pc_list):
     p = st['positions'][cond]
     while p['yes'] > 1e-9 and p['no'] > 1e-9:
@@ -98,7 +117,8 @@ def merge_pairs(st, cond, merge_pnl, pc_list):
 
 
 def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
-             size=5.0, exposure=8000.0, pair_cap=0.99, improve=1):
+             size=5.0, exposure=8000.0, pair_cap=0.99, improve=1,
+             pyes=None, gate=False):
     saved_cfg = dict(shadow.CFG)
     real_time = shadow.time.time
     st = dict(cash=0.0, realized=0.0, positions={}, merged_sets=0.0,
@@ -129,8 +149,17 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
             while bi < len(books) and books[bi]['ts'] <= t:
                 b = books[bi]; latest[b['cond']] = b; bi += 1
             recent = {c: b for c, b in latest.items() if t - b['ts'] <= 900}
+            pys = {}
+            if gate and pyes:
+                for c in recent:
+                    arr = pyes.get(c)
+                    if not arr:
+                        continue
+                    i = bisect.bisect_right(arr, (t, 2.0)) - 1
+                    if i >= 0:
+                        pys[c] = arr[i][1]
             shadow.time.time = lambda t=t: t
-            out = shadow.make_quotes(recent, tok, vol, {}, st, tick, gate=False)
+            out = shadow.make_quotes(recent, tok, vol, pys, st, tick, gate=gate)
             quotes_n += len(out)
             qmap = collections.defaultdict(list)
             for _, cond, yo, no in out:
@@ -224,12 +253,14 @@ def main():
     ap.add_argument('--end', default='2026-10-20T12:00:00Z')
     ap.add_argument('--size', type=float, default=5.0)
     ap.add_argument('--exposure', type=float, default=8000.0)
+    ap.add_argument('--gate', action='store_true')
     a = ap.parse_args()
     start, end = epoch(a.start), epoch(a.end)
     tok, vol, tick, ends, keep = load_meta()
     books = load_books(start, end, keep)
     amap = fm.asset_map()
     prints = load_prints(start, end, keep, amap)
+    pyes = load_pyes(start, end, keep) if a.gate else None
     print(f'window {a.start} .. {a.end}: {len(books):,} books, {len(prints):,} prints, '
           f'{len(keep):,} highest conds')
     if not books or not prints:
@@ -239,7 +270,8 @@ def main():
     for name, floor, improve in (('h8s5_i1', 0.0, 1), ('h8s5_i0', 0.0, 0),
                                  ('h8s5y10_i1', 0.10, 1), ('h8s5y10_i0', 0.10, 0)):
         s = simulate(tok, vol, tick, ends, prints, books, amap, start, end, floor,
-                     size=a.size, exposure=a.exposure, improve=improve)
+                     size=a.size, exposure=a.exposure, improve=improve,
+                     pyes=pyes, gate=a.gate)
         buy = s['buy_cost']
         print(f'\n{name}: fills={s["fills"]:,} buy=${buy:,.0f} sh={s["buy_sh"]:,.0f} '
               f'NO$={s["no_usd"]/buy if buy else 0:.1%} merged={s["merged"]:,.0f} '

@@ -157,6 +157,16 @@ PROCS = {
                       '--highest-only', '--max-exposure', '8000', '--size', '5',
                       '--improve', '0', '--minutes', '1440', '--cycle', '90'],
                      'scripts/shadow.py --state-dir data/shadow_h8s5j'),
+    # C43: historical 10/20 quote-engine replay found size10 + join + min YES
+    # 0.10 at target-level volume: buy $18.8K, fills 7.5K, merge/buy 34.4%,
+    # pair cost 0.9649, max inventory $5.3K, total +$156 (one day, no queue).
+    # size20 degraded (max inventory $7.3K, merge/buy 32%, total +$46).
+    'shadow_h8s10y10j': ('logs_shadow_h8s10y10j.txt',
+                         ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h8s10y10j',
+                          '--highest-only', '--max-exposure', '8000', '--size', '10',
+                          '--min-yes-mid', '0.10', '--improve', '0',
+                          '--minutes', '1440', '--cycle', '90'],
+                         'scripts/shadow.py --state-dir data/shadow_h8s10y10j'),
     # C7 applied to the best execution profile: highest-only + $8k + 5 shares
     # + favourite-leg bid halfway to mid.  Isolates C7 against shadow_h8s5.
     'shadow_h8f50': ('logs_shadow_h8f50.txt',
