@@ -2,6 +2,7 @@
 """Unit test for the historical FIFO queue model."""
 import os
 import sys
+import collections
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import pair_shadow_replay as pr
@@ -12,6 +13,15 @@ def test_event_key_strips_bucket_suffix():
             == 'highest-temperature-in-hong-kong-on-october-13-2026')
     assert (pr.event_key('highest-temperature-in-chicago-on-september-20-2026-59forbelow')
             == 'highest-temperature-in-chicago-on-september-20-2026')
+
+
+def test_merge_pair_attributes_realized_pnl_to_event():
+    st = dict(positions={'c': dict(yes=10.0, no=10.0,
+                                   yes_cost=8.0, no_cost=9.0)},
+              cash=0.0, realized=0.0, _event_of={'c': 'city-date'})
+    bins = collections.defaultdict(lambda: [0, 0.0, 0.0])
+    pr.merge_pairs(st, 'c', [], [], bins)
+    assert st['_event_realized'] == {'city-date': -7.0}, st
 
 
 def run(queue, monkeypatch, ladder=0, print_price=0.40):
@@ -118,11 +128,13 @@ def test_settlement_after_replay_end_is_realized_not_marked():
     positions = {'c': dict(yes=10.0, no=0.0, yes_cost=8.0, no_cost=0.0)}
     out = pr.account_residuals(
         positions, {'c': 2000}, {'c': {'yes': True, 'no': False}},
-        {'c': (0.90, 0.10)}, settle_cutoff=3000)
+        {'c': (0.90, 0.10)}, settle_cutoff=3000,
+        event_of={'c': 'city-2026-10-20'})
     assert out['settled_cost'] == 8.0, out
     assert out['settle_pnl'] == 2.0, out
     assert out['mark_cost'] == 0.0, out
     assert out['unresolved_cost'] == 0.0, out
+    assert out['settle_event'] == {'city-2026-10-20': 2.0}, out
 
 
 def test_unsettled_position_is_not_counted_as_a_mark_loss():

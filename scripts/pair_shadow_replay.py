@@ -141,6 +141,10 @@ def merge_pairs(st, cond, merge_pnl, pc_list, pc_bins):
         st['cash'] += m
         st['realized'] += m - cost
         st['merged_cost'] = st.get('merged_cost', 0.0) + cost
+        if st.get('_event_of'):
+            ev = st['_event_of'].get(cond, cond)
+            events = st.setdefault('_event_realized', {})
+            events[ev] = events.get(ev, 0.0) + (m - cost)
         merge_pnl.append(m - cost)
         pc_list.append(ya + na)
         pc = ya + na
@@ -154,7 +158,8 @@ def end_iso_map(ends):
             for c, e in ends.items() if e}
 
 
-def account_residuals(positions, ends, settled, marks, settle_cutoff):
+def account_residuals(positions, ends, settled, marks, settle_cutoff,
+                      event_of=None):
     """Split remaining inventory into realized settlement, mark, and unknown.
 
     A position is realized when its market end is at or before ``settle_cutoff``
@@ -169,6 +174,7 @@ def account_residuals(positions, ends, settled, marks, settle_cutoff):
                resid_yes_cost=0.0, resid_no_cost=0.0,
                settle_yes_pnl=0.0, settle_no_pnl=0.0,
                mark_yes_pnl=0.0, mark_no_pnl=0.0, settle_payout=0.0)
+    settle_event = collections.defaultdict(float)
     for c, p in positions.items():
         qy, qn = p['yes'], p['no']
         if qy <= 1e-9 and qn <= 1e-9:
@@ -189,6 +195,8 @@ def account_residuals(positions, ends, settled, marks, settle_cutoff):
             out['settle_payout'] += payout
             out['settle_yes_pnl'] += (qy if s.get('yes') else 0.0) - p['yes_cost']
             out['settle_no_pnl'] += (qn if not s.get('yes') else 0.0) - p['no_cost']
+            if event_of is not None:
+                settle_event[event_of.get(c, c)] += payout - cost
         elif c in marks:
             ym, nm = marks[c]
             out['mark_cost'] += cost
@@ -200,6 +208,7 @@ def account_residuals(positions, ends, settled, marks, settle_cutoff):
             # zero payout or a mark-to-zero loss.
             out['unknown_cost'] += cost
     out['unresolved_cost'] = out['residual_cost'] - out['settled_cost']
+    out['settle_event'] = dict(settle_event)
     return out
 
 
@@ -237,6 +246,7 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
     min_cash = initial_cash
     persistent = {}
     event_of = {b['cond']: event_key(b.get('slug', '')) for b in books}
+    st['_event_of'] = event_of
 
     def refresh_event_peak():
         nonlocal max_event_inv
@@ -452,7 +462,7 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                  for c, b in latest.items()
                  if all(k in b for k in ('yes_bid', 'yes_ask', 'no_bid', 'no_ask'))}
         acc = account_residuals(st['positions'], ends, settled, marks,
-                                settle_cutoff)
+                                settle_cutoff, event_of=event_of)
         settle_pnl = acc['settle_pnl']
         mark_pnl = acc['mark_pnl']
         settled_cost = acc['settled_cost']
@@ -478,6 +488,9 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
     merge_cost = st.get('merged_cost', 0.0)
     closed_cost = merge_cost + settled_cost
     event_count = len(refresh_event_peak())
+    event_pnl = dict(st.get('_event_realized') or {})
+    for ev, pnl in (acc.get('settle_event') or {}).items():
+        event_pnl[ev] = event_pnl.get(ev, 0.0) + pnl
     return dict(fills=fill_n, quotes=quotes_n, buy_cost=buy_cost, buy_sh=buy_sh,
                 quoted_conditions=quoted_conditions,
                 no_usd=side_usd['no'], yes_usd=side_usd['yes'],
@@ -500,7 +513,7 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                 settle_yes_pnl=settle_yes_pnl, settle_no_pnl=settle_no_pnl,
                 max_inv=max_inv_cost, both=both, positions=len(st['positions']),
                 max_event_inv=max_event_inv,
-                event_count=event_count)
+                event_count=event_count, event_pnl=event_pnl)
 
 
 def main():
@@ -617,6 +630,14 @@ def main():
               f'maxinv=${s["max_inv"]:,.0f} maxevent=${s["max_event_inv"]:,.0f} '
               f'events={s["event_count"]} cash=${s["cash"]:,.0f} '
               f'mincash=${s["min_cash"]:,.0f} pos={s["positions"]}')
+        ev = s.get('event_pnl') or {}
+        if ev:
+            vals = sorted(ev.values(), reverse=True)
+            ev_total = sum(vals)
+            topn = max(1, (len(vals) + 99) // 100)
+            print(f'  event_net=${ev_total:,.0f} top1%={sum(vals[:topn]):,.0f} '
+                  f'max=${vals[0]:,.0f} min=${vals[-1]:,.0f} '
+                  f'neg={sum(x < 0 for x in vals)}/{len(vals)}')
         print(f'  residual YES={s["resid_yes_sh"]:,.0f}sh/${s["resid_yes_cost"]:,.0f} '
               f'NO={s["resid_no_sh"]:,.0f}sh/${s["resid_no_cost"]:,.0f}; '
               f'settle_cov={s["settled_cost"]/s["residual_cost"] if s["residual_cost"] else 0:.1%} '
