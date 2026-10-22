@@ -291,6 +291,17 @@ PROCS = {
                         '--highest-only', '--max-exposure', '8000', '--size', '5',
                         '--min-leg-price', '0.60', '--cycle', '30', '--minutes', '1440'],
                        'scripts/shadow.py --state-dir data/shadow_h8fav6w'),
+    # C26: NO-only favourite.  Out-of-sample settle split shows NO legs >=0.60
+    # are robustly +EV (early +5.25c / late +4.34c) while YES legs are noise/
+    # negative; min-yes-mid 0.99 blocks all YES initiation (pair-completion YES
+    # to merge a held NO is still re-enabled).  One-variable A/B vs h8fav6f.
+    'shadow_h8fav6n': ('logs_shadow_h8fav6n.txt',
+                       ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h8fav6n',
+                        '--highest-only', '--max-exposure', '8000', '--size', '5',
+                        '--min-leg-price', '0.60', '--min-yes-mid', '0.99',
+                        '--fav-size', '10', '--fav-size-min', '0.60',
+                        '--cycle', '30', '--minutes', '1440'],
+                       'scripts/shadow.py --state-dir data/shadow_h8fav6n'),
     # C19g: favourite-only, size up only the >=0.80 (lowest-variance) legs.
     'shadow_h8fav6g': ('logs_shadow_h8fav6g.txt',
                        ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h8fav6g',
