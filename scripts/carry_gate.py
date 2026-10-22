@@ -71,7 +71,7 @@ def settle_coverage(positions, events, now=None, grace=3600):
             continue
         cost = float(p.get('yes_cost') or 0) + float(p.get('no_cost') or 0)
         end = epoch_iso(p.get('end'))
-        if end is not None and end + grace <= now:
+        if end is None or end + grace <= now:
             due_open += cost
         else:
             future_open += cost

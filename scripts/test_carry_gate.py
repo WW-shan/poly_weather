@@ -36,6 +36,14 @@ def test_equity_curve_parses_cycle_lines_and_maxdd():
     assert cg.max_drawdown_curve(curve) == 25.0
 
 
+def test_settle_coverage_treats_missing_end_as_due():
+    positions = {'unknown': dict(yes=0.0, no=10.0, yes_cost=0.0, no_cost=30.0)}
+    events = [dict(ev='settle', payout=90.0, pnl=-10.0)]
+    out = cg.settle_coverage(positions, events, now=ep('2026-10-23T12:00:00Z'))
+    assert out['due_open_cost'] == 30.0, out
+    assert abs(out['coverage'] - 100.0 / 130.0) < 1e-9, out
+
+
 def test_carry_verdict_requires_equity_and_settlement_coverage():
     good = dict(age=121.0, realized=100.0, equity=120.0, maxdd=100.0,
                 cap=8000.0, coverage=0.96)
