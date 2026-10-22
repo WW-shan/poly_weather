@@ -8,7 +8,7 @@ merge-minus-naked structure (FINDINGS §139/§140).
 
 Usage: python3 scripts/arm_net.py [arm ...]
 """
-import json, os, sys, glob, collections
+import json, os, sys, glob, collections, argparse
 
 def f(x):
     try: return float(x or 0)
@@ -35,13 +35,14 @@ def mid(b, leg):
     except Exception:
         return None
 
-def arm_stats(d, books):
+def arm_stats(d, books, since=0):
     ev_p = os.path.join(d, 'events.jsonl'); st_p = os.path.join(d, 'state.json')
     if not os.path.exists(ev_p): return None
     merge = flat = settle = 0.0; nm = nf = ns = 0
     for l in open(ev_p):
         try: e = json.loads(l)
         except Exception: continue
+        if since and f(e.get('ts')) < since: continue
         if e.get('ev') == 'merge': merge += f(e.get('gain')); nm += 1
         elif e.get('ev') == 'flatten': flat += f(e.get('pnl')); nf += 1
         elif e.get('ev') == 'settle': settle += f(e.get('pnl', e.get('gain'))); ns += 1
@@ -62,13 +63,17 @@ def arm_stats(d, books):
                 marked=realized + (naked_mtm - naked_cost))
 
 def main():
-    arms = sys.argv[1:] or ['data/shadow_h8fs7', 'data/shadow_h8parb', 'data/shadow_h8fs10',
-                            'data/shadow_h8fav6f', 'data/shadow_h8mid']
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--since', type=float, default=0, help='only events with ts >= this epoch')
+    ap.add_argument('arms', nargs='*')
+    a = ap.parse_args()
+    arms = a.arms or ['data/shadow_h8fs7', 'data/shadow_h8parb', 'data/shadow_h8parb_c',
+                      'data/shadow_h8fs10', 'data/shadow_h8fav6f', 'data/shadow_h8mid']
     books = latest_books()
     print(f"{'arm':22}{'merge$':>9}{'flat$':>8}{'settle$':>9}{'realized$':>10}"
           f"{'naked_cost':>11}{'naked_mtm':>10}{'MARKED$':>9}")
     for d in arms:
-        s = arm_stats(d, books)
+        s = arm_stats(d, books, a.since)
         if not s: print(f"{d:22} (no data)"); continue
         print(f"{d.replace('data/',''):22}{s['merge']:9.1f}{s['flat']:8.1f}{s['settle']:9.1f}"
               f"{s['realized']:10.1f}{s['naked_cost']:11.0f}{s['naked_mtm']:10.0f}{s['marked']:9.1f}")
