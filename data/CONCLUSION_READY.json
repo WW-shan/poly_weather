@@ -1,5 +1,5 @@
 {
  "ready": false,
- "reason": "symmetric does not win the batch delta (['2026-10-17T12:00:00Z', '2026-10-18T12:00:00Z'])",
- "ts": "2026-10-22 09:54:29"
+ "reason": "settlement coverage <100% (['2026-10-20T12:00:00Z'])",
+ "ts": "2026-10-22 17:51:02"
 }
