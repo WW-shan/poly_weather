@@ -1,10 +1,10 @@
 {
  "ok": true,
- "worst_age_s": 247.5688760280609,
+ "worst_age_s": 51.08631992340088,
  "ages": {
-  "data/tape/gt.jsonl": 18.670286893844604,
-  "data/tape/books.jsonl": 247.5688760280609,
-  "data/tape/nonweather_trades.jsonl": 82.0376570224762
+  "data/tape/gt.jsonl": 16.275588750839233,
+  "data/tape/books.jsonl": 34.04738473892212,
+  "data/tape/nonweather_trades.jsonl": 51.08631992340088
  },
- "ts": "2026-10-22 00:19:49"
+ "ts": "2026-10-22 09:51:35"
 }

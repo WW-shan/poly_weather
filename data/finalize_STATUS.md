@@ -1,8 +1,8 @@
 # PROJECT STATUS — 自动聚合(报告 -> 结论草稿的机器状态)
 
-- generated: 10-21 21:17:10
+- generated: 10-22 09:54:25
 - CONCLUSION-READY: no — symmetric does not win the batch delta (['2026-10-17T12:00:00Z', '2026-10-18T12:00:00Z'])
-- 已有 fold-in 草稿: finalize_2026-10-16.folded, finalize_2026-10-16.md, finalize_2026-10-17.folded, finalize_2026-10-17.md, finalize_2026-10-18.folded, finalize_2026-10-18.md, finalize_2026-10-19.md
+- 已有 fold-in 草稿: finalize_2026-10-16.folded, finalize_2026-10-16.md, finalize_2026-10-17.folded, finalize_2026-10-17.md, finalize_2026-10-18.folded, finalize_2026-10-18.md, finalize_2026-10-19.folded, finalize_2026-10-19.md
 
 ## 批次表(batch_summary 原始输出)
 ```
@@ -33,10 +33,11 @@ FINAL-GATE: no -- batches 6/8 (missing ['2026-10-20', '2026-10-21'])
 - 2026-10-16T12:00:00Z: 203/203 (100%)  [.done ✓;已折叠进结论]
 - 2026-10-17T12:00:00Z: 191/191 (100%)  [.done ✓;已折叠进结论]
 - 2026-10-18T12:00:00Z: 186/186 (100%)  [.done ✓;已折叠进结论]
-- 2026-10-19T12:00:00Z: 178/178 (100%)  [.done ✓;草稿待人工折叠]
-- 2026-10-20T12:00:00Z: 37/195 (19%)
-- 2026-10-21T12:00:00Z: 0/125 (0%)
-- 2026-10-22T12:00:00Z: 0/12 (0%)
+- 2026-10-19T12:00:00Z: 178/178 (100%)  [.done ✓;已折叠进结论]
+- 2026-10-20T12:00:00Z: 38/195 (19%)
+- 2026-10-21T12:00:00Z: 3/125 (2%)
+- 2026-10-22T12:00:00Z: 0/28 (0%)
+- 2026-10-23T12:00:00Z: 0/1 (0%)
 
 ## 待办读数日程
 - 10-16 报告(自动,80% 结算触发)→ finalize 草稿 → 人工折叠 CONCLUSION §1/§2 + FINDINGS

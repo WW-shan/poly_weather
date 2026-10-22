@@ -1,53 +1,53 @@
 {
- "ts": 1792599612,
+ "ts": 1792633921,
  "window": 86400.0,
  "arms": {
   "data/shadow": {
-   "expected": 30,
-   "booked": 641,
-   "ratio": 21.367,
+   "expected": 0,
+   "booked": 622,
+   "ratio": null,
    "flag": null
   },
   "data/shadow_vg": {
-   "expected": 11,
-   "booked": 756,
-   "ratio": 68.727,
+   "expected": 0,
+   "booked": 663,
+   "ratio": null,
    "flag": null
   },
   "data/shadow_nc": {
-   "expected": 74,
-   "booked": 915,
-   "ratio": 12.365,
+   "expected": 11,
+   "booked": 832,
+   "ratio": 75.636,
    "flag": null
   },
   "data/shadow_rs": {
    "expected": 0,
-   "booked": 131,
+   "booked": 129,
    "ratio": null,
    "flag": null
   },
   "data/shadow_ct": {
-   "expected": 64,
-   "booked": 936,
-   "ratio": 14.625,
+   "expected": 0,
+   "booked": 863,
+   "ratio": null,
    "flag": null
   },
   "data/shadow_e2": {
    "expected": 0,
-   "booked": 525,
+   "booked": 502,
    "ratio": null,
    "flag": null
   },
   "data/shadow_c1k": {
    "expected": 0,
-   "booked": 279,
+   "booked": 264,
    "ratio": null,
    "flag": null
   },
   "data/shadow_nw": {
-   "expected": 8,
-   "booked": 432,
-   "ratio": 54.0,
+   "expected": 45,
+   "booked": 458,
+   "ratio": 10.178,
    "flag": null
   }
  }
