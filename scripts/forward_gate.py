@@ -29,7 +29,10 @@ CANDIDATES = [
     ('data/shadow_h8fav6c10', 'fav-only 10s cycle', 8000.0),
     ('data/shadow_h8fav6f_e5', 'fav-only 0.5c edge', 8000.0),
 ]
-TH = dict(realized=0.0, maxdd_frac=0.25, pair=0.40, pickoff=0.35, fpm=3.0)
+# CONCLUSION §0-A6: fpm is a bonus, NOT a veto.  High fpm via fast requote
+# degrades pickoff (30-34% -> 50-68%); target's 4.5 fills/min is a losing
+# structure.  Hard constraints are realized/maxDD/pair/pickoff only.
+TH = dict(realized=0.0, maxdd_frac=0.25, pair=0.40, pickoff=0.35, fpm_bonus=3.0)
 
 
 def load_events(a):
@@ -110,6 +113,7 @@ def main():
             data[arm]['pick_n'] = len(ds)
 
     print(f"FORWARD GATE  min_age={a.min_age:.0f}h  thresholds={TH}")
+    print("  (fpm is a bonus per CONCLUSION §0-A6, not a veto; hard = real/dd/pair/pick)")
     print(f"{'arm':18s}{'age_h':>6}{'realized':>9}{'maxDD':>8}{'f/min':>7}{'pair':>7}{'pickoff':>8}  verdict")
     any_pass = False
     for arm, d in data.items():
@@ -122,11 +126,12 @@ def main():
                 d['maxdd'] < TH['maxdd_frac'] * d['cap'],
                 (d['pair'] or 0) >= TH['pair'],
                 d['pickoff'] is not None and d['pickoff'] <= TH['pickoff'],
-                d['fpm'] >= TH['fpm'],
             ]
-            verdict = 'PASS' if all(checks) else 'FAIL:' + ''.join(
-                n for n, ok in zip(('real', 'dd', 'pair', 'pick', 'fpm'), checks) if not ok)
-            any_pass |= all(checks)
+            ok = all(checks)
+            bonus = '' if d['fpm'] < TH['fpm_bonus'] else ' +fpm'
+            verdict = ('PASS' if ok else 'FAIL:' + ''.join(
+                n for n, ok2 in zip(('real', 'dd', 'pair', 'pick'), checks) if not ok2)) + bonus
+            any_pass |= ok
         pk = d.get('pickoff')
         print(f"{arm.replace('data/',''):18s}{d['age']:>6.1f}{d['realized']:>9.2f}{d['maxdd']:>8.2f}"
               f"{d['fpm']:>7.2f}{(d['pair']*100 if d['pair'] is not None else -1):>6.0f}%"
