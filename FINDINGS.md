@@ -6699,3 +6699,13 @@ pair-completion 残仓)。`h8fav6g`:130/144 ≥0.60,2,345 股。
 - 含义:两批 A/B 方向在剩余仓位落定前不可判,**不能用 bounds 提前锁 FINAL**;G1
   必须等 UMA 把 10-20/21 解析到 100%。这只影响 FINAL 文档,不影响 favorite-only
   上线判定(G5/G6 走 10-21/10-22 真实 settle + 120h forward)。
+
+## 129. 新增奖励 accrual 实测工具 reward_watch.py(补影子盲点)(2026-10-22 11:2x)
+
+影子 P&L 不建模流动性奖励。新增 `scripts/reward_watch.py`:读取某臂**实际挂单 intervals**,
+按官方公式(复用 rewards_yield 的 order_score/q_min)对每个奖励市场算我们的 Q_min、
+与可见触价竞争份额,给出**每日奖励上限** `daily_rate * ourQ/(ourQ+compQ)`。
+- 验证:当前 favorite-only 臂 size 5/10 < rewardsMinSize(20) → **$0**(正确);把 size
+  模拟抬到 25 → 上限 **$1,355–1,358/天**(173 市场,与 §90/§93 的 ~$1.4k 一致)。
+- 用途:实盘 4h 演练时,若按 size≥20 报价,用它记账估计奖励 accrual(与价差/结算 P&L
+  分开);当前 favorite-only 尺寸拿不到奖励,印证 §115。`test_reward_watch.py` 锁定行为。

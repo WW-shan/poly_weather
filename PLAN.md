@@ -586,6 +586,8 @@ PLAN.md                    本文件
       (10s 周期可复现目标节奏但 pickoff 30-34%→68%,即毒流);硬约束改为
       realized>0 / maxDD<25% / pair≥40% / pickoff≤35%,在此四项内按 strict 净 EV 取优。
       `scripts/forward_gate.py` 已同步(显示 fpm 但不作为 FAIL 项)。
+- [x] 奖励 accrual 工具:`scripts/reward_watch.py`(+test)已建,从实际挂单估上限;
+      实盘演练用它记账。
 - [ ] **奖励捕获(实盘测量项,影子无法验证)**:`rewards_yield.py` 今日可报价池
       **$7,301/天**(上限),§93 竞争份额 ~$1.4k/天;`rewardsMinSize≈20` 股,
       目标 size 5 拿不到。`shadow_rs` −$1,376 仅价差/结算、不含奖励,故不否决。
