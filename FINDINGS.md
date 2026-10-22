@@ -6718,3 +6718,9 @@ pair-completion 残仓)。`h8fav6g`:130/144 ≥0.60,2,345 股。
 - 只统计**该 cohort 条件**的 settle P&L;要求 `settled/could >= 80%` **且** cohort pnl>0。
 - 现状:h8fav6f 0/146(0%)、h8fav6g 0/148(0%) → hold(G6 FAIL,符合预期)。
 `test_readiness` 通过。
+
+## 131. 同步加固 readiness G5(h8s5 模型盘)同上口径(2026-10-22 11:2x)
+
+G5 原也是"任一 settle 即判 pnl 正负"。已改为:在 h8s5 的 10-21/22/23 cohort 中,找
+第一个 `settled/could>=80%` 的 cohort,只统计该 cohort 的 settle P&L 要求 >0;否则 hold。
+现状:10-21 0/121、10-22 0/211、10-23 0/145 → 正确 hold。`test_readiness` 通过。

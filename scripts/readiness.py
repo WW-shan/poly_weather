@@ -66,6 +66,8 @@ def gate4():
 
 
 def gate5():
+    """h8s5 model-settle sanity: judge a cohort only once it is >=80% settled,
+    using that cohort's own settle P&L (not a single lucky condition)."""
     p = 'data/shadow_h8s5/events.jsonl'
     if not os.path.exists(p):
         return False, 'h8s5 events missing'
@@ -80,12 +82,22 @@ def gate5():
             continue
         if e.get('ev') == 'settle':
             settles.append(e)
-    n = len(settles)
-    pnl = sum(float(e.get('pnl') or 0) for e in settles)
-    if n == 0:
-        return False, ('0 settled conditions yet (first real settle when the '
-                             '2026-10-21 cohort resolves; h8s5 also holds 10-22/10-23)')
-    return pnl > 0, f'{n} settled conditions, net ${pnl:+.2f}'
+    prog = []
+    chosen = None
+    for pref in ('2026-10-21', '2026-10-22', '2026-10-23'):
+        cs = _cohort_state('h8s5', pref)
+        if not cs:
+            continue
+        could, settled = cs
+        frac = len(settled) / len(could) if could else 0.0
+        prog.append(f'{pref[5:]}:{len(settled)}/{len(could)}')
+        if chosen is None and frac >= 0.80:
+            chosen = (pref, could, settled)
+    if chosen is None:
+        return False, 'no h8s5 cohort >=80% settled yet (' + ' '.join(prog) + ')'
+    pref, could, settled = chosen
+    pnl = sum(float(e.get('pnl') or 0) for e in settles if e.get('cond') in could)
+    return pnl > 0, f'{pref} {len(settled)}/{len(could)} settled, net ${pnl:+.2f}'
 
 
 def _cohort_state(arm, end_prefix):
