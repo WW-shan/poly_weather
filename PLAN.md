@@ -574,6 +574,9 @@ PLAN.md                    本文件
       打 WARN;当前 361GB free / data 1.03GB -> ok)。归档仍未做(余量充足,不急)。
 
 ### E. 里程碑判据(何时可以说"定论")
+- [ ] **favorite-only 真 settle gate**:`h8fav6f`/`h8fav6g` 目前只有 8h 投影
+      (+5.10%/+4.53% net/vol)和独立 tape 回测;必须等 **10-22/10-23 cohort
+      真实结算**为正,才允许进入 `GO_LIVE.md` 的 4h 真机三步。否则保持 NO-GO。
 - [ ] **10-16 与 10-17 两批**判定 6/6 且判据 1/2 方向一致 → 模型无市场外优势、
       价值门控不利的结论从 2 批扩到 **4 批**,可写"定论"并据此关闭门控分支。
       检查工具已就绪:`python3 scripts/batch_summary.py`(自动评 CONCLUSION-READY);
