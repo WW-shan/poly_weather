@@ -79,12 +79,12 @@ fi
 
 echo "== quote profile =="
 if [ -x "$PY" ]; then
-  prof="$(cd "$ROOT" && "$PY" scripts/live.py --show-config --highest-only --max-exposure 8000 --size 5 2>&1 || true)"
+  prof="$(cd "$ROOT" && "$PY" scripts/live.py --show-config --highest-only --max-exposure 8000 --size 5 --min-leg-price 0.60 --max-yes-mid 0.70 --fav-size 10 --fav-size-min 0.80 2>&1 || true)"
   echo "$prof" | tail -3
-  if echo "$prof" | grep -q "highest_only=True" && echo "$prof" | grep -q "off_grid_or_undersized=0"; then
-    ok "winning profile generates valid intents (highest-only/$8k/5sh)"
+  if echo "$prof" | grep -q "highest_only=True" && echo "$prof" | grep -q "off_grid_or_undersized=0" && echo "$prof" | grep -q "min_leg_price.*0.6"; then
+    ok "h8fav6g profile generates valid intents (favorite-only >=0.60)"
   else
-    bad "live quote profile check failed: expected highest_only=True and off_grid_or_undersized=0"
+    bad "live quote profile check failed: expected highest_only=True, min_leg_price=0.6, off_grid_or_undersized=0"
   fi
 fi
 
