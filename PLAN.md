@@ -586,6 +586,11 @@ PLAN.md                    本文件
       (10s 周期可复现目标节奏但 pickoff 30-34%→68%,即毒流);硬约束改为
       realized>0 / maxDD<25% / pair≥40% / pickoff≤35%,在此四项内按 strict 净 EV 取优。
       `scripts/forward_gate.py` 已同步(显示 fpm 但不作为 FAIL 项)。
+- [ ] **奖励捕获(实盘测量项,影子无法验证)**:`rewards_yield.py` 今日可报价池
+      **$7,301/天**(上限),§93 竞争份额 ~$1.4k/天;`rewardsMinSize≈20` 股,
+      目标 size 5 拿不到。`shadow_rs` −$1,376 仅价差/结算、不含奖励,故不否决。
+      实盘 4h 演练需把报价 size 提到 ≥20 于奖励池市场,**单独记账奖励 accrual**
+      (按日 epoch),与价差/结算 P&L 分开;实测到真实奖励前不当收入。
 - [ ] **10-16 与 10-17 两批**判定 6/6 且判据 1/2 方向一致 → 模型无市场外优势、
       价值门控不利的结论从 2 批扩到 **4 批**,可写"定论"并据此关闭门控分支。
       检查工具已就绪:`python3 scripts/batch_summary.py`(自动评 CONCLUSION-READY);
