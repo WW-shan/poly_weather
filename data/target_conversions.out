@@ -1,0 +1,96 @@
+CONVERSION rows 373  events 90  span 2026-10-12 16:36:47 -> 2026-10-13 11:31:20 UTC
+event metadata cached: 90/90
+tx inputs fetched: 373/373
+decoded 373/373
+
+== popcount / true cash ==
+  popcount 2: n= 354  amount=  2630.52  true cash=  2630.52  api usdc=  2630.52
+  popcount 3: n=  18  amount=    45.14  true cash=    90.28  api usdc=    90.28
+  popcount 4: n=   1  amount=     0.74  true cash=     2.22  api usdc=     2.22
+  TOTAL true cash $2,723.02  api usdc $2,723.02  understated $-0.00
+
+== converted bucket positions (how often each question index is in indexSet) ==
+  index  7:  147 conversions   e.g. ('29°C',)
+  index  5:  144 conversions   e.g. ('19°C',)
+  index  6:  135 conversions   e.g. ('88-89°F',)
+  index  4:  128 conversions   e.g. ('15°C',)
+  index  3:   76 conversions   e.g. ('20°C',)
+  index  8:   53 conversions   e.g. ('21°C',)
+  index  9:   28 conversions   e.g. ('37°C',)
+  index  2:   21 conversions   e.g. ('21°C',)
+  index 10:   17 conversions   e.g. ('38°C or higher',)
+  index  0:   14 conversions   e.g. ('11°C or below',)
+  index  1:    3 conversions   e.g. ('17°C',)
+
+== indexSet shapes ==
+  (5, 7): 55
+  (4, 6): 39
+  (5, 6): 37
+  (4, 7): 25
+  (3, 5): 21
+  (3, 4): 18
+  (6, 7): 17
+  (6, 8): 16
+  (4, 5): 16
+  (2, 4): 14
+  (3, 7): 12
+  (7, 8): 11
+  (9, 10): 10
+  (3, 6): 7
+  (5, 8): 6
+  (7, 9): 6
+  (0, 3): 6
+  (8, 9): 6
+  (5, 6, 7): 5
+  (4, 8): 5
+
+== top events by true conversion cash ==
+    113.64  n=11 amt= 113.64  highest-temperature-in-beijing-on-october-13-2026  idx={3: 11, 5: 6, 7: 5}
+     81.81  n=11 amt=  81.81  highest-temperature-in-qingdao-on-october-13-2026  idx={2: 11, 4: 10, 3: 1}
+     81.72  n=12 amt=  70.63  highest-temperature-in-paris-on-october-14-2026  idx={4: 1, 5: 12, 6: 5, 7: 10}
+     77.60  n=10 amt=  77.60  highest-temperature-in-denver-on-october-14-2026  idx={3: 10, 6: 3, 5: 7}
+     76.62  n= 5 amt=  76.62  highest-temperature-in-chongqing-on-october-14-2026  idx={5: 2, 7: 5, 4: 3}
+     61.22  n= 7 amt=  61.22  highest-temperature-in-amsterdam-on-october-13-2026  idx={6: 3, 8: 7, 9: 4}
+     60.01  n= 5 amt=  60.01  highest-temperature-in-chicago-on-october-14-2026  idx={3: 5, 7: 1, 4: 1, 5: 3}
+     60.00  n=11 amt=  60.00  highest-temperature-in-wellington-on-october-14-2026  idx={3: 11, 4: 11}
+     59.00  n= 6 amt=  59.00  highest-temperature-in-wuhan-on-october-14-2026  idx={4: 6, 7: 6}
+     55.96  n= 5 amt=  55.96  highest-temperature-in-chengdu-on-october-13-2026  idx={4: 5, 7: 5}
+     54.89  n= 6 amt=  54.89  highest-temperature-in-milan-on-october-13-2026  idx={6: 6, 8: 6}
+     54.00  n= 5 amt=  54.00  highest-temperature-in-dallas-on-october-14-2026  idx={5: 5, 6: 1, 7: 4}
+     53.96  n= 6 amt=  53.96  highest-temperature-in-karachi-on-october-13-2026  idx={5: 6, 7: 5, 8: 1}
+     53.13  n= 7 amt=  53.13  highest-temperature-in-paris-on-october-13-2026  idx={7: 7, 8: 1, 10: 3, 9: 3}
+     51.82  n= 6 amt=  51.82  highest-temperature-in-denver-on-october-13-2026  idx={0: 6, 3: 6}
+     50.62  n= 6 amt=  49.98  highest-temperature-in-jeddah-on-october-14-2026  idx={9: 6, 10: 5, 7: 2}
+     49.89  n= 6 amt=  49.89  highest-temperature-in-karachi-on-october-14-2026  idx={4: 6, 6: 4, 5: 1, 7: 1}
+     49.79  n= 5 amt=  41.99  highest-temperature-in-tokyo-on-october-14-2026  idx={4: 4, 5: 3, 7: 4}
+     49.36  n= 6 amt=  49.36  highest-temperature-in-hong-kong-on-october-13-2026  idx={5: 5, 7: 6, 6: 1}
+     49.26  n= 7 amt=  49.26  highest-temperature-in-milan-on-october-14-2026  idx={5: 7, 6: 4, 7: 3}
+
+== per-conversion detail (first 25) ==
+  10-12 16:36  $  8.96 amt=  8.96 k=2 bits=[5, 7] labels=['22°C', '24°C']  highest-temperature-in-chongqing-on-october-14-2026
+  10-12 16:51  $  2.34 amt=  2.34 k=2 bits=[5, 6] labels=['20°C', '21°C']  highest-temperature-in-milan-on-october-14-2026
+  10-12 16:55  $ 13.00 amt= 13.00 k=2 bits=[7, 8] labels=['21°C', '22°C']  highest-temperature-in-cape-town-on-october-13-2026
+  10-12 16:59  $  8.36 amt=  8.36 k=2 bits=[9, 10] labels=['37°C', '38°C or higher']  highest-temperature-in-jeddah-on-october-14-2026
+  10-12 16:59  $  5.00 amt=  5.00 k=2 bits=[3, 7] labels=['70-71°F', '78-79°F']  lowest-temperature-in-miami-on-october-13-2026
+  10-12 17:03  $ 14.40 amt= 14.40 k=2 bits=[4, 7] labels=['26°C', '29°C']  highest-temperature-in-wuhan-on-october-14-2026
+  10-12 17:09  $  5.00 amt=  5.00 k=2 bits=[5, 6] labels=['86-87°F', '88-89°F']  highest-temperature-in-miami-on-october-14-2026
+  10-12 17:11  $  4.77 amt=  4.77 k=2 bits=[1, 3] labels=['17°C', '19°C']  highest-temperature-in-ankara-on-october-14-2026
+  10-12 17:12  $  8.00 amt=  8.00 k=2 bits=[1, 3] labels=['17°C', '19°C']  highest-temperature-in-ankara-on-october-14-2026
+  10-12 17:12  $  8.00 amt=  8.00 k=2 bits=[4, 6] labels=['35°C', '37°C']  highest-temperature-in-karachi-on-october-14-2026
+  10-12 17:15  $  2.78 amt=  2.78 k=2 bits=[5, 7] labels=['92-93°F', '96-97°F']  highest-temperature-in-dallas-on-october-13-2026
+  10-12 17:15  $  2.45 amt=  2.45 k=2 bits=[5, 8] labels=['19°C', '22°C']  highest-temperature-in-cape-town-on-october-13-2026
+  10-12 17:18  $  8.00 amt=  8.00 k=2 bits=[2, 4] labels=['24°C', '26°C']  highest-temperature-in-madrid-on-october-14-2026
+  10-12 17:25  $  2.65 amt=  2.65 k=2 bits=[5, 8] labels=['6°C', '9°C']  highest-temperature-in-helsinki-on-october-13-2026
+  10-12 17:28  $  5.00 amt=  5.00 k=2 bits=[6, 7] labels=['21°C', '22°C']  highest-temperature-in-cape-town-on-october-14-2026
+  10-12 17:34  $ 12.64 amt= 12.64 k=2 bits=[7, 9] labels=['23°C', '25°C']  highest-temperature-in-mexico-city-on-october-13-2026
+  10-12 17:43  $  1.00 amt=  1.00 k=2 bits=[2, 4] labels=['21°C', '23°C']  highest-temperature-in-qingdao-on-october-13-2026
+  10-12 17:48  $ 16.00 amt= 16.00 k=2 bits=[5, 7] labels=['92-93°F', '96-97°F']  highest-temperature-in-dallas-on-october-13-2026
+  10-12 17:49  $  4.55 amt=  4.55 k=2 bits=[5, 7] labels=['92-93°F', '96-97°F']  highest-temperature-in-dallas-on-october-13-2026
+  10-12 17:52  $  5.00 amt=  5.00 k=2 bits=[6, 7] labels=['35°C', '36°C']  highest-temperature-in-jeddah-on-october-13-2026
+  10-12 17:59  $ 10.00 amt= 10.00 k=2 bits=[5, 7] labels=['36°C', '38°C']  highest-temperature-in-karachi-on-october-13-2026
+  10-12 18:16  $  2.56 amt=  2.56 k=2 bits=[4, 6] labels=['19°C', '21°C']  highest-temperature-in-cape-town-on-october-14-2026
+  10-12 18:20  $ 10.00 amt= 10.00 k=2 bits=[5, 7] labels=['36°C', '38°C']  highest-temperature-in-karachi-on-october-13-2026
+  10-12 18:23  $  5.00 amt=  5.00 k=2 bits=[3, 7] labels=['19°C', '23°C']  highest-temperature-in-ankara-on-october-13-2026
+  10-12 18:26  $ 14.98 amt= 14.98 k=2 bits=[5, 7] labels=['92-93°F', '96-97°F']  highest-temperature-in-dallas-on-october-13-2026
+
+wrote data/target_conversions.json

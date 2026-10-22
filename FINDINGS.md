@@ -6373,3 +6373,44 @@ supervision 全部 PASS。
 - 两者 +10min pickoff 均低于 35% 门槛,但 +1h 仍有负漂移;实盘按 strict
   队列下界和首周真实成交率复核,不能把 raw 投影当承诺。
 
+
+## 111. 目标地址 CONVERSION 解码：**354/373 是相邻两桶 NO-NO 转换**(2026-10-22 10:1x)
+
+`target_conversions.py` 全量解码(373 笔 CONVERSION,90 个事件,10-12 16:36 →
+10-13 11:31 UTC),按链上 `convertPositions(marketId,indexSet,amount)` 还原真实
+现金流:
+
+- popcount 2:**354 笔**,amount/true cash 均为 $2,630.52(相邻两桶)。
+- popcount 3:18 笔,true cash $90.28;popcount 4:1 笔,$2.22。
+- 合计 true cash **$2,723.02**,与 API usdcSize **完全一致**(本样本无低估;
+  早前"popcount>2 会低估"的风险在本窗口未触发)。
+- 最高频 indexSet 形状: `(5,7)` 55 次、`(4,6)` 39、`(5,6)` 37、`(4,7)` 25 ——
+  清一色**相邻温度桶的 NO-NO 转换**,把两个相邻 NO 烧成 1×amount 现金 +
+  其余所有桶的 YES。这是目标**低价铺 YES 阶梯**的核心手法,不是 YES+NO merge。
+- 含义:目标的高成交/高转换密度来自"买相邻 NO → 转换 → 得到整条 YES 尾巴",
+  其 YES<0.1 彩票尾巴正是净亏 −$66K 的来源。**不能照搬**;但 popcount=2 的
+  相邻桶转换在 min_leg>=0.60 的 favorite 语境下是否可用于更便宜地补齐 YES 腿,
+  值得作为受控实验(不引入 cheap YES 尾巴)。
+
+## 112. favorite-only 密度杠杆早读：10s 周期/0.5c edge 把 fpm 抬到 2.7–3.6(2026-10-22 10:1x)
+
+新一批密度 arm 今晨 ~09:40 起,样本仅 0.4–0.9h,仅作方向参考:
+
+| arm | age_h | fills | fpm | realized | cash |
+|---|---:|---:|---:|---:|---:|
+| h8fav6c10 (10s cycle) | 0.4 | 92 | 3.60 | 5.81 | −366 |
+| h8fav6f_e5 (0.5c edge) | 0.9 | 170 | 3.32 | 6.88 | −753 |
+| h8fav6p (pair@cap) | 0.4 | 72 | 2.82 | 3.88 | −340 |
+| h8fav6s8 (size 8) | 0.9 | 140 | 2.71 | 3.95 | −439 |
+| h8fav6jf (join touch) | 0.8 | 123 | 2.69 | 4.73 | −573 |
+| h8fav6gp (pair@cap,g) | 0.4 | 65 | 2.54 | 2.26 | −262 |
+| h8fav6f (baseline) | 9.0 | 1187 | 2.21 | 40.82 | −4501 |
+| h8fav6g (baseline) | 8.8 | 813 | 1.55 | 27.28 | −2774 |
+
+- 方向:加快重挂(30s→10s)和降低 min_edge(1c→0.5c)确实提高成交密度,
+  且仍只做 >=0.60 腿,未引入 cheap 尾巴。
+- 但 0.4–0.9h 样本不足,不能据此改判;需满 120h forward 窗口再评估
+  realized/pair/pickoff/fpm 四项。
+- forward gate 现状:核心候选 h8fav6f fpm 2.21、pair 38%、pickoff 35%;
+  h8fav6g fpm 1.55、pair 32%、pickoff 31%。**fpm>=3 与 pair>=40% 两条未过**,
+  仍 NO-GO;密度杠杆是唯一有希望同时满足 fpm 与正 EV 的路径。

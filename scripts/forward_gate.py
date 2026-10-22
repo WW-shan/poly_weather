@@ -19,6 +19,15 @@ CANDIDATES = [
     ('data/shadow_tight', 'spread<=5c', 2000.0),
     ('data/shadow_c5k', 'all-temp $5k', 5000.0),
     ('data/shadow_c8k', 'all-temp $8k', 8000.0),
+    # favourite-only candidates (leg price >= 0.60 only) -- the positive-EV
+    # strategy class.  fpm/pair are the binding criteria here; they are NOT
+    # relaxed, the arms must earn them on their own forward data.
+    ('data/shadow_h8fav6f', 'fav-only >=0.60 size5', 8000.0),
+    ('data/shadow_h8fav6g', 'fav-only >=0.60 size5 g', 8000.0),
+    # density challengers: same favourite-only rules, faster re-quote /
+    # lower edge, to try to lift fills/min without adding cheap lottery legs.
+    ('data/shadow_h8fav6c10', 'fav-only 10s cycle', 8000.0),
+    ('data/shadow_h8fav6f_e5', 'fav-only 0.5c edge', 8000.0),
 ]
 TH = dict(realized=0.0, maxdd_frac=0.25, pair=0.40, pickoff=0.35, fpm=3.0)
 
