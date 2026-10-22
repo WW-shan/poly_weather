@@ -7061,3 +7061,21 @@ h8parb(flatten all)首个真实 flatten(17:06)平掉的是 **NO@0.88(avg0.89)、
 - 结论:**平 <0.5(甚至 <0.6 更稳)、留 ≥0.6 favorite**。h8parb_c(阈值 0.5)方向正确;
   若要更稳可把阈值提到 0.6(0.5–0.6 档仍 −4.4c)。全平(h8parb)会把 ~fair 的 favorite 也付价差;
   全持有(h8fs7)会把便宜腿持有到 −10c。**h8parb_c 确为最优设计**,等 10-22 结算确认。
+
+## 151. 候选排名(结算前):旧 favorite-only `h8fav6f` 仍是最优——10-22 每股 merge +6.24c、全时 MARKED +$36(唯一为正);flatten 臂是挑战者(2026-10-22 17:4x)
+
+同 cohort 对比(10-22,结算前仅 merge,settle=0):
+| 臂 | merge$ | 股数 | c/股 | 说明 |
+|---|---:|---:|---:|---|
+| **h8fav6f**(favorite-only) | +227.4 | 3,644 | **+6.24** | 只开 ≥0.6 腿+机会性配对;裸腿是 favorite |
+| h8fav6g(0.8 加权) | +116.4 | 2,847 | +4.09 | |
+| h8fs7(0.1–0.7 全开) | +168.9 | 3,717 | +4.54 | 加了便宜腿,每股 merge 被稀释 |
+| h8parb_c(平便宜留 favorite) | +2.6 | 131 | +0.94 | 刚起,样本小 |
+
+全时 MARKED(merge + 裸腿MTM−成本):**h8fav6f +$36(唯一正)**;h8fav6g −$202;h8parb_c −$0.7。
+- h8fav6f 裸腿构成:几乎全是高价 favorite(天然不持便宜腿),按 §150 favorite 结算 ~flat,故其 merge 利润
+  基本能留下 → **favorite-only(只开 favorite + 机会性配对)是当前最优,且不需要 flatten**(因为它根本不
+  initiate 便宜腿)。
+- 含义:**最简最优 = favorite-only;flatten 是“若坚持 quote 便宜/中段腿”时的补救**。若 favorite-only
+  的 10-22 真实结算为正,它就是最终形态,无需引入 flatten 复杂度。
+- 待 10-22 结算确认:h8fav6f vs h8parb_c vs h8fs7 的真实每股价净额。
