@@ -443,6 +443,20 @@ PROCS = {
                        '--flatten-max-loss-frac', '0.25',
                        '--cycle', '30', '--minutes', '1440'],
                       'scripts/shadow.py --state-dir data/shadow_h8parb'),
+    # C28b: same as h8parb but only flatten CHEAP legs (avg entry <=0.5); HOLD
+    # expensive favourites that likely redeem at $1.  Live h8parb flattens NO
+    # 0.88/0.94 and forfeits ~$1.13 of likely payout for a $0.06 spread saving,
+    # so the entry gate should strictly dominate.  3-way A/B:
+    # h8fs7 (hold all) vs h8parb (flatten all) vs h8parb_c (flatten cheap only).
+    'shadow_h8parb_c': ('logs_shadow_h8parb_c.txt',
+                        ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h8parb_c',
+                         '--highest-only', '--max-exposure', '8000', '--size', '5',
+                         '--max-yes-mid', '0.7', '--min-yes-mid', '0.10',
+                         '--fav-size', '10', '--fav-size-min', '0.70',
+                         '--flatten-naked', '--flatten-min', '1', '--flatten-grace', '900',
+                         '--flatten-max-entry', '0.5', '--flatten-max-loss-frac', '0.25',
+                         '--cycle', '30', '--minutes', '1440'],
+                        'scripts/shadow.py --state-dir data/shadow_h8parb_c'),
 }
 
 # Tape freshness watch: a WEDGED daemon (proxy died) keeps its pid but stops

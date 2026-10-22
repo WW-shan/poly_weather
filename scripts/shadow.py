@@ -62,7 +62,7 @@ CFG = dict(size=20, min_size=5, min_edge=0.01, tick=0.001, improve=1,
            min_p_side=0.02, max_quotes=250, max_exposure=2000.0,
            pair_complete_at_cap=False,
            flatten_naked=False, flatten_min=1.0, flatten_max_loss_frac=None,
-           flatten_grace=900)
+           flatten_grace=900, flatten_max_entry=None)
 
 # Settlement checks must never monopolise the quote loop.  A slow proxy can
 # make each CLOB /markets call take tens of seconds; 40 serial calls then put
@@ -388,6 +388,12 @@ def flatten_naked(st, events_fh, books, cfg, now=None):
         if bid <= 0:
             continue
         avg = (pos.get(leg + '_cost', 0.0) / pos.get(leg)) if pos.get(leg) else 0.0
+        # Only flatten CHEAP legs (likely losers held to zero); hold expensive
+        # favourites that will likely redeem at $1 (flattening them forfeits the
+        # payout for a tiny spread saving -- observed live on NO 0.88/0.94).
+        max_entry = cfg.get('flatten_max_entry')
+        if max_entry is not None and avg > float(max_entry):
+            continue
         if max_loss_frac is not None and avg > 0 and (avg - bid) / avg > max_loss_frac:
             continue
         proceeds = qty * bid
@@ -692,6 +698,9 @@ def main():
     ap.add_argument('--flatten-grace', type=float, default=900,
                     help='seconds a bucket must stay one-sided before flattening '
                          '(lets pairs complete across cycles; default 900)')
+    ap.add_argument('--flatten-max-entry', type=float, default=None,
+                    help='only flatten legs whose avg entry price <= this (e.g. 0.5); '
+                         'hold expensive favourites that likely redeem at $1')
     ap.add_argument('--min-p-side', type=float, default=None,
                     help='C11: dead-leg filter.  Do not quote a leg unless the '
                          'model (and market mid) put it at least this far from 0. '
@@ -752,7 +761,9 @@ def main():
         CFG['flatten_min'] = a.flatten_min
         CFG['flatten_max_loss_frac'] = a.flatten_max_loss_frac
         CFG['flatten_grace'] = a.flatten_grace
-        print(f"flatten_naked ON (min={a.flatten_min}, grace={a.flatten_grace}s, max_loss_frac={a.flatten_max_loss_frac})", flush=True)
+        CFG['flatten_max_entry'] = a.flatten_max_entry
+        print(f"flatten_naked ON (min={a.flatten_min}, grace={a.flatten_grace}s, "
+              f"max_entry={a.flatten_max_entry}, max_loss_frac={a.flatten_max_loss_frac})", flush=True)
     if a.max_spread is not None:
         CFG['max_spread'] = a.max_spread
         print(f"max_spread = {a.max_spread}", flush=True)

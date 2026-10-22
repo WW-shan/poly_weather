@@ -81,7 +81,18 @@ def main():
     assert shadow.flatten_naked(st, fh, {'c1': dict(yes_bid=0.48, no_bid=0.5)}, cfg, 1100.0) == 0.0  # <300s
     assert approx(shadow.flatten_naked(st, fh, {'c1': dict(yes_bid=0.48, no_bid=0.5)}, cfg, 1400.0), 10.0)  # >=300s
 
-    print("test_flatten: all 7 cases passed")
+    # 8) flatten_max_entry: hold expensive favourites, flatten cheap legs
+    #    NO avg 0.80 (favourite) -> skipped; YES avg 0.20 (cheap) -> sold
+    st, sold, evs = run_case({'flatten_naked': True, 'flatten_max_entry': 0.5},
+                             {'c1': dict(yes=0.0, no=10.0, yes_cost=0.0, no_cost=8.0),
+                              'c2': dict(yes=10.0, no=0.0, yes_cost=2.0, no_cost=0.0)},
+                             {'c1': dict(yes_bid=0.19, no_bid=0.79),
+                              'c2': dict(yes_bid=0.19, no_bid=0.79)})
+    assert approx(sold, 10.0), sold
+    assert len(evs) == 1 and evs[0]['cond'] == 'c2'
+    assert approx(st['positions']['c1']['no'], 10.0)   # expensive NO held
+
+    print("test_flatten: all 8 cases passed")
 
 
 if __name__ == '__main__':
