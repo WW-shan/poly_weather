@@ -37,6 +37,11 @@
 > 奖励(§115)；新增 `shadow_h8fav6f20`(favorite 腿放大到 rewardsMinSize=20)测 merge 在 size20 是否
 > 存活,并为“merge+奖励”双收益铺路——奖励需实盘首日单独记账验证。③最终候选仍以 G6(h8fav6f
 > 10-22 真实 settle>0)+ h8fav6f20 尺寸存活为准,未过不得上真钱。
+>
+> **奖励杠杆(§154)**:`reward_watch` 估 favorite 腿放大到 rewardsMinSize=20(`h8fav6f20`)奖励上限
+> ≈ **$1,284/天**(164 市场,compQ≈0 的上限;真实份额按竞争折算,可能 10–30%)。size5/10 为 $0。
+> 这是目标完全拿不到的额外收益,是**超越目标的主路径**;但奖励不在影子 P&L 内,**必须实盘首日单独记账验证**。
+> 因此实盘建议:先 favorite-only(size5/10)验证 merge+settle(G6),随后叠加 fav-size20 抓奖励。
 > 三条独立证据（目标自身反事实 +$288/7.7h、两天 tape +4.04¢/股、forward arm）
 > 都指向 `min_leg_price=0.60`。
 > 并行研究 arm(不参与主判据):`shadow_h8c30`(cycle 30s 测重挂深度)、

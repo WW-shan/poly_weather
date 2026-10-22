@@ -7105,3 +7105,21 @@ h8parb(flatten all)首个真实 flatten(17:06)平掉的是 **NO@0.88(avg0.89)、
 - 结论:favorite-only 的 merge edge **跨配置稳定在 6–7c/股**(非单臂侥幸);`h8fav6f` 绝对收益最高
   ($227.6, fills 最多),`h8fav6jf`(join touch)每股最高但成交略少。**参数已较好,无明显更优配置**。
 - 最终候选仍以“merge edge 高 + 裸腿 favorite 结算 ~flat”综合,由 10-22 真实结算定 h8fav6f vs h8fav6jf。
+
+## 154. 【超越目标的杠杆】favorite 腿放大到 rewardsMinSize=20:奖励上限 ~$1,284/天(164 市场);size 5/10 为 $0(2026-10-22 17:5x)
+
+`reward_watch.py`(按臂实际挂单估算奖励 run-rate 上限 = daily_rate × ourQmin/(ourQmin+可见touch竞争)):
+- **`h8fav6f20`(favorite 腿 size 20):估计奖励上限 ≈ $1,283.56/天,覆盖 164 个市场**(compQ 多为 0)。
+- `h8fav6f`(size 5/10,<rewardsMinSize 20):**$0/天**(完全不达标,拿不到)。
+- 这正是 §115 说的“目标 size5 拿不到奖励”;favorite-only 放大到 20 就能**在 merge edge(~$250/天)
+  之外再叠加奖励**——是超越目标(+$32K/7mo ≈ $150/天)最现实的路径。
+
+**重要 caveat**:
+1. $1,284/天是**上限**(假设 compQ=0、无更深的竞争);真实份额 = ourQmin/(ourQmin+全部竞争),
+   实际可能只有 10–30% → 仍 ~$130–390/天,与目标同量级或更高,且是额外收益。
+2. 奖励**不在影子盘 P&L 里**(shadow 不建模奖励),所以 h8fav6f20 的 shadow 净值不体现这块;
+   **必须实盘首日单独记账验证**(Polymarket 按日 epoch 发放)。
+3. size 20 放大 naked 风险:单个 favorite 若爆冷,亏 20×0.85≈$17;但 favorite 爆冷概率低,
+   且 $8k 敞口内可控。需实盘观察。
+4. 结论:**实盘候选 = favorite-only + favorite 腿 size=rewardsMinSize(20)**,目标 = merge edge
+   + 奖励双收;奖励上限 $1.28k/天,实盘实测份额。这比“只追 merge edge”更可能超越目标。
