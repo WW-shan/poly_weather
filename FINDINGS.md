@@ -7983,3 +7983,22 @@ quote engine、按实际 quote size 截断：
   （h8s5 +$0.52、h8fs7 +$1.39）。
 - 2h 样本太短、且 queue replay 不估值裸腿库存；不能据此说策略已过队列关。
   下一轮应看 24–48h 的 `eq_mkt`、FIFO coverage、以及完全结算 cohort 三者同时为正。
+
+## 233. 7 天历史配对压力回测：min YES 0.10 改善约 0.9% of buys；但 fill_model 绝对值不能当预测（2026-10-23 02:2x）
+
+`scripts/pair_maker_backtest.py` 在 7 天 tape（381K prints / 2.04M books / 4,048 个最高温
+条件）上，用 size5、$8K exposure、按 endDate 释放资金、残腿按最新 mid marker：
+
+| 规则 | 严格 pair cap(0.99) | 放任 pair<1.01 | 结论 |
+|---|---:|---:|---|
+| h8s5（min YES 0） | −$1,267 / 买入 $43.7K = −2.90% | −$1,679 / $55.9K = −3.00% | cap 略优 |
+| h8s5y10（min YES 0.10） | −$759 / $38.6K = **−1.97%** | −$771 / $46.2K = −1.67% | 同口径改善约 0.9% of buys |
+
+- **单边方向**：剔除 YES<0.10 深尾在压力模型里稳定改善；严格 pair cap 至少不劣化。
+  这与 §231“拒绝负 pair”的假设方向一致。
+- **绝对值不可用**：fill_model 对每个到达 bid 的 print 都成交，不模拟 quote_engine 的
+  inventory skew、weather gate、min_p_side、队列和主动撤单；7 天里它很快把 $8K 暴露
+  用满、留下 15K–23K 股残腿，负值主要是乐观单边成交的产物。不能用它判断 h8s5 影子
+  +$326 是真是假；真假仍由 queue replay + 真实 settle 决定。
+- 该结果也说明：**只靠“多成交”没有用；必须同时提高配对质量/减少单边腿**。下一轮
+  以 h8s5y10 的 24h `eq_mkt`、merge/buy 与 FIFO coverage 三项为准。

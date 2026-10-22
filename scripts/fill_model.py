@@ -133,11 +133,21 @@ def run(ticks=0, pair_window=3600, max_book_age=600, cfg=CFG, prints=None, books
         max_leg = float(cfg.get('max_leg_price') or 1.0)
         if t['side'] == 'SELL':
             # direct: our bid on the print's own token
+            ymid = (float(b['yes_bid']) + float(b['yes_ask'])) / 2.0
+            if leg == 'yes' and not (
+                    float(cfg.get('min_yes_mid') or 0.0) <= ymid <=
+                    float(cfg.get('max_yes_mid') or 1.0)):
+                continue
             y = quote_price(b, leg, tk)
             if min_leg <= y <= max_leg and t['price'] <= y + 1e-9:
                 fills[key].append((t['ts'], y, t['size']))
         else:
             # complement: our bid on the OTHER token, effective ask 1-y
+            ymid = (float(b['yes_bid']) + float(b['yes_ask'])) / 2.0
+            if other == 'yes' and not (
+                    float(cfg.get('min_yes_mid') or 0.0) <= ymid <=
+                    float(cfg.get('max_yes_mid') or 1.0)):
+                continue
             y = quote_price(b, other, tk)
             if min_leg <= y <= max_leg and t['price'] >= (1 - y) - 1e-9:
                 fills[(cond, other)].append((t['ts'], y, t['size']))
