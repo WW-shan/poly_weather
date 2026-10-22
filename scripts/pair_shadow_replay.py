@@ -118,7 +118,7 @@ def merge_pairs(st, cond, merge_pnl, pc_list):
 
 def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
              size=5.0, exposure=8000.0, pair_cap=0.99, improve=1,
-             pyes=None, gate=False):
+             pyes=None, gate=False, fav_frac=0.0):
     saved_cfg = dict(shadow.CFG)
     real_time = shadow.time.time
     st = dict(cash=0.0, realized=0.0, positions={}, merged_sets=0.0,
@@ -144,7 +144,8 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                                min_yes_mid=min_yes_mid, max_mid=0.97,
                                min_leg_price=None, max_leg_price=None,
                                stable_3h_tol=None, max_no_spread=None,
-                               nontoxic=False, fav_size=None))
+                               nontoxic=False, fav_size=None,
+                               fav_improve_frac=fav_frac))
         for t in range(start, end, 30):
             while bi < len(books) and books[bi]['ts'] <= t:
                 b = books[bi]; latest[b['cond']] = b; bi += 1
@@ -254,6 +255,7 @@ def main():
     ap.add_argument('--size', type=float, default=5.0)
     ap.add_argument('--exposure', type=float, default=8000.0)
     ap.add_argument('--gate', action='store_true')
+    ap.add_argument('--fav-frac', type=float, default=0.0)
     a = ap.parse_args()
     start, end = epoch(a.start), epoch(a.end)
     tok, vol, tick, ends, keep = load_meta()
@@ -267,11 +269,12 @@ def main():
         print('no tape coverage for this window (books/prints are only available '
               'for the recent recorder period); nothing replayed')
         return
-    for name, floor, improve in (('h8s5_i1', 0.0, 1), ('h8s5_i0', 0.0, 0),
-                                 ('h8s5y10_i1', 0.10, 1), ('h8s5y10_i0', 0.10, 0)):
+    sfx = f'_f{a.fav_frac:g}' if a.fav_frac else ''
+    for name, floor, improve in ((f'h8s5_i1{sfx}', 0.0, 1), (f'h8s5_i0{sfx}', 0.0, 0),
+                                 (f'h8s5y10_i1{sfx}', 0.10, 1), (f'h8s5y10_i0{sfx}', 0.10, 0)):
         s = simulate(tok, vol, tick, ends, prints, books, amap, start, end, floor,
                      size=a.size, exposure=a.exposure, improve=improve,
-                     pyes=pyes, gate=a.gate)
+                     pyes=pyes, gate=a.gate, fav_frac=a.fav_frac)
         buy = s['buy_cost']
         print(f'\n{name}: fills={s["fills"]:,} buy=${buy:,.0f} sh={s["buy_sh"]:,.0f} '
               f'NO$={s["no_usd"]/buy if buy else 0:.1%} merged={s["merged"]:,.0f} '

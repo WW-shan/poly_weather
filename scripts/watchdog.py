@@ -167,6 +167,17 @@ PROCS = {
                           '--min-yes-mid', '0.10', '--improve', '0',
                           '--minutes', '1440', '--cycle', '90'],
                          'scripts/shadow.py --state-dir data/shadow_h8s10y10j'),
+    # C44: NO-first target match.  min_yes_mid=1.0 blocks YES initiation, but
+    # quote_engine's pair-completion exception still buys YES when we already
+    # hold NO and the pair is < $1.  Historical 10/20-10/22 replay: NO$ 85.2%-
+    # 85.6% (target 83%-86%), buy $14.5K-$18.1K, merge/buy 32.8%-34.0%,
+    # merge +$471-$719, but marks made total +$58/-$103/-$396.  Forward A/B only.
+    'shadow_h8s10n0j': ('logs_shadow_h8s10n0j.txt',
+                        ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h8s10n0j',
+                         '--highest-only', '--max-exposure', '8000', '--size', '10',
+                         '--min-yes-mid', '1.0', '--improve', '0',
+                         '--minutes', '1440', '--cycle', '90'],
+                        'scripts/shadow.py --state-dir data/shadow_h8s10n0j'),
     # C7 applied to the best execution profile: highest-only + $8k + 5 shares
     # + favourite-leg bid halfway to mid.  Isolates C7 against shadow_h8s5.
     'shadow_h8f50': ('logs_shadow_h8f50.txt',
