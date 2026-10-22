@@ -56,7 +56,8 @@ def main():
     arms = sys.argv[1:] or ['data/shadow_h8fs7', 'data/shadow_h8parb',
                             'data/shadow_h8parb_c', 'data/shadow_h8comp',
                             'data/shadow_h8fav6f', 'data/shadow_h8fav6h6',
-                            'data/shadow_h8fav85', 'data/shadow_h8fav8595']
+                            'data/shadow_h8fav85', 'data/shadow_h8fav8595',
+                            'data/shadow_h8fav8095']
     cmap = cond_end_map()
     data = {a: arm_cohorts(a, cmap) for a in arms}
     cohorts = sorted({c for a in arms if data[a] for c in data[a]})

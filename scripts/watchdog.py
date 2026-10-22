@@ -517,6 +517,17 @@ PROCS = {
                           '--fav-size', '10', '--fav-size-min', '0.85',
                           '--cycle', '30', '--minutes', '1440'],
                          'scripts/shadow.py --state-dir data/shadow_h8fav8595'),
+    # C34: tape band scan says 0.80-0.95 is the broad sweet spot (12h bid
+    # +5.1c/+9.7c/+4.8c across 0.80-0.85/0.85-0.90/0.90-0.95) while 0.95+
+    # is +0.5c.  Compare against h8fav85 (0.85+) and h8fav8595 (0.85-0.95).
+    'shadow_h8fav8095': ('logs_shadow_h8fav8095.txt',
+                         ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h8fav8095',
+                          '--highest-only', '--max-exposure', '8000', '--size', '5',
+                          '--max-yes-mid', '0.7', '--min-leg-price', '0.80',
+                          '--max-leg-price', '0.95',
+                          '--fav-size', '10', '--fav-size-min', '0.80',
+                          '--cycle', '30', '--minutes', '1440'],
+                         'scripts/shadow.py --state-dir data/shadow_h8fav8095'),
 }
 
 # Tape freshness watch: a WEDGED daemon (proxy died) keeps its pid but stops
