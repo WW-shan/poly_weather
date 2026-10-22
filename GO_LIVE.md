@@ -383,6 +383,10 @@ python3 scripts/live.py \
   --live --confirm-live
 ```
 
+> **stable3+tight 变体(2026-10-23 03:2x)**:若影子 `h8fav9095s3t` 通过,实盘命令追加
+> `--stable-3h 0.01 --max-no-spread 0.02`;它需要 **3h warm-up**(启动后前 3h 不报价)。
+> 5 天 tape: +6.32c/股、99.76% 胜率、约 3,660 股/天、$231/天,占用约 $3.4K/天。
+>
 > 校验(2026-10-23 02:0x):`--show-config` 正确解析为 min_leg_price=0.8 /
 > max_leg_price=0.95 / max_mid=0.7 / fav_size=10 / fav_size_min=0.8 / size=10 /
 > max_exposure=8000，并从实时盘口生成 **102 条报价、0 条 off-grid/undersized**。
