@@ -598,6 +598,18 @@ PROCS = {
                                '--fav-size', '15', '--fav-size-min', '0.85',
                                '--cycle', '30', '--minutes', '1440'],
                               'scripts/shadow.py --state-dir data/shadow_h8fav8595m3t15'),
+    # C41: same +/-3c filter at size 30.  Upper bound is ~$302/day but full
+    # coverage would cost ~$9.9K/day; max_exposure 8000 caps it.  Tests whether
+    # larger size compensates for the ~18-simultaneous-quote coverage limit.
+    'shadow_h8fav8595m3t30': ('logs_shadow_h8fav8595m3t30.txt',
+                              ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h8fav8595m3t30',
+                               '--highest-only', '--max-exposure', '8000', '--size', '30',
+                               '--max-yes-mid', '0.7', '--min-leg-price', '0.85',
+                               '--max-leg-price', '0.95',
+                               '--stable-3h', '0.03', '--max-no-spread', '0.02',
+                               '--fav-size', '30', '--fav-size-min', '0.85',
+                               '--cycle', '30', '--minutes', '1440'],
+                              'scripts/shadow.py --state-dir data/shadow_h8fav8595m3t30'),
 }
 
 # Tape freshness watch: a WEDGED daemon (proxy died) keeps its pid but stops

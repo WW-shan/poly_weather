@@ -60,7 +60,7 @@ def main():
                             'data/shadow_h8fav8095', 'data/shadow_h8fav9095',
                             'data/shadow_h8fav9095h6', 'data/shadow_h8fav9095s3t',
                             'data/shadow_h8fav8595s3t30', 'data/shadow_h8fav8595nt15',
-                            'data/shadow_h8fav8595m3t15']
+                            'data/shadow_h8fav8595m3t15', 'data/shadow_h8fav8595m3t30']
     cmap = cond_end_map()
     data = {a: arm_cohorts(a, cmap) for a in arms}
     cohorts = sorted({c for a in arms if data[a] for c in data[a]})
