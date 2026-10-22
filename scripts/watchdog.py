@@ -539,6 +539,17 @@ PROCS = {
                           '--fav-size', '10', '--fav-size-min', '0.90',
                           '--cycle', '30', '--minutes', '1440'],
                          'scripts/shadow.py --state-dir data/shadow_h8fav9095'),
+    # C36: best band + later entry.  0.90-0.95 already has the best conservative
+    # settlement edge and lowest drift; 6h entry lifts turnover from 0.74 to
+    # ~0.91 turns/day.  Only quotes 14:00-20:00 CST.
+    'shadow_h8fav9095h6': ('logs_shadow_h8fav9095h6.txt',
+                           ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h8fav9095h6',
+                            '--highest-only', '--max-exposure', '8000', '--size', '5',
+                            '--max-yes-mid', '0.7', '--min-leg-price', '0.90',
+                            '--max-leg-price', '0.95', '--max-hours-to-end', '6',
+                            '--fav-size', '10', '--fav-size-min', '0.90',
+                            '--cycle', '30', '--minutes', '1440'],
+                           'scripts/shadow.py --state-dir data/shadow_h8fav9095h6'),
 }
 
 # Tape freshness watch: a WEDGED daemon (proxy died) keeps its pid but stops
