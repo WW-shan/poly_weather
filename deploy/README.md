@@ -75,13 +75,16 @@ sudo systemctl status poly-weather-watchdog.service --no-pager
 `/etc/poly-weather/ALLOW_LIVE` 存在。**只有在 CONCLUSION 已 FINAL、4h 小资金
 实盘步骤全部通过后**,才创建该文件并 `systemctl enable --now`。
 
-该 unit 的 `ExecStart` 已写死赢家画像 `--highest-only --max-exposure 8000
---size 5`(与 paper arm `shadow_h8s5` 一致)。**不要删掉这三个参数**——删掉后
-`live.py` 会回落到默认的"全温度 / $2k / size 20"亏损档。上线前先离线核对:
+该 unit 的 `ExecStart` 已写死 **2026-10-22 的 favorite-only 候选 h8fav6g**：
+`--highest-only --max-exposure 8000 --size 5 --min-leg-price 0.60
+--max-yes-mid 0.70 --fav-size 10 --fav-size-min 0.80`。**不要删掉这些参数**——
+删掉后 `live.py` 会回落到默认的"全温度 / $2k / size 20"亏损档。
+但**目前 readiness 仍是 NO-GO**：G5/G6 真实 settle 未过。只有
+`python3 scripts/readiness.py` 输出 GO 后，才创建 ALLOW_LIVE。上线前先离线核对:
 
 ```bash
-.venv/bin/python3 scripts/live.py --show-config --highest-only --max-exposure 8000 --size 5
-# 期望: highest_only=True  size=5.0  max_exposure=8000.0
+.venv/bin/python3 scripts/live.py --show-config   --highest-only --max-exposure 8000 --size 5   --min-leg-price 0.60 --max-yes-mid 0.70   --fav-size 10 --fav-size-min 0.80
+# 期望: highest_only=True、size=5、min_leg_price=0.6、fav_size=10
 ```
 
 ## 5. 上线前检查
