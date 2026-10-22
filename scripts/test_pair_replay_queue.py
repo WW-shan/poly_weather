@@ -7,6 +7,13 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import pair_shadow_replay as pr
 
 
+def test_event_key_strips_bucket_suffix():
+    assert (pr.event_key('highest-temperature-in-hong-kong-on-october-13-2026-31c')
+            == 'highest-temperature-in-hong-kong-on-october-13-2026')
+    assert (pr.event_key('highest-temperature-in-chicago-on-september-20-2026-59forbelow')
+            == 'highest-temperature-in-chicago-on-september-20-2026')
+
+
 def run(queue, monkeypatch, ladder=0, print_price=0.40):
     cond, yes, no = 'c', 'Y', 'N'
     quote = dict(side='BUY', token=yes, price=0.40, size=200)

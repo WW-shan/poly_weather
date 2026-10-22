@@ -16,6 +16,7 @@ import collections
 import datetime as dt
 import json
 import os
+import re
 import statistics
 import sys
 import time
@@ -24,6 +25,15 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import fill_model as fm
 import shadow
+
+
+EVENT_RE = re.compile(r'^(.*?-on-[a-z]+-\d+-\d{4})')
+
+
+def event_key(slug):
+    """City-date event key, dropping the final bucket label."""
+    m = EVENT_RE.match(slug or '')
+    return m.group(1) if m else (slug or '?')
 
 
 def epoch(s):
@@ -223,8 +233,19 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
     quoted_conditions = set()
     fill_n = 0
     max_inv_cost = 0.0
+    max_event_inv = 0.0
     min_cash = initial_cash
     persistent = {}
+    event_of = {b['cond']: event_key(b.get('slug', '')) for b in books}
+
+    def refresh_event_peak():
+        nonlocal max_event_inv
+        by_event = collections.defaultdict(float)
+        for cond, p in st['positions'].items():
+            by_event[event_of.get(cond, cond)] += p['yes_cost'] + p['no_cost']
+        if by_event:
+            max_event_inv = max(max_event_inv, max(by_event.values()))
+        return by_event
     try:
         shadow.CFG.clear()
         shadow.CFG.update(saved_cfg)
@@ -414,6 +435,7 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                     inv_cost = sum(p2['yes_cost'] + p2['no_cost']
                                    for p2 in st['positions'].values())
                     max_inv_cost = max(max_inv_cost, inv_cost)
+                    refresh_event_peak()
             if sticky:
                 for orders in qmap.values():
                     for order in orders:
@@ -421,6 +443,7 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                             persistent.pop(order[3], None)
             if complete_naked:
                 take_completions()
+            refresh_event_peak()
         settled = json.load(open('data/settled_cache.json'))
         marks = {c: ((float(b['yes_bid']) + float(b['yes_ask'])) / 2.0,
                      (float(b['no_bid']) + float(b['no_ask'])) / 2.0)
@@ -452,6 +475,7 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
     realized_total = sum(merge_pnl) + settle_pnl
     merge_cost = st.get('merged_cost', 0.0)
     closed_cost = merge_cost + settled_cost
+    event_count = len(refresh_event_peak())
     return dict(fills=fill_n, quotes=quotes_n, buy_cost=buy_cost, buy_sh=buy_sh,
                 quoted_conditions=quoted_conditions,
                 no_usd=side_usd['no'], yes_usd=side_usd['yes'],
@@ -472,7 +496,9 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                 unknown_cost=unknown_cost,
                 mark_yes_pnl=mark_yes_pnl, mark_no_pnl=mark_no_pnl,
                 settle_yes_pnl=settle_yes_pnl, settle_no_pnl=settle_no_pnl,
-                max_inv=max_inv_cost, both=both, positions=len(st['positions']))
+                max_inv=max_inv_cost, both=both, positions=len(st['positions']),
+                max_event_inv=max_event_inv,
+                event_count=event_count)
 
 
 def main():
@@ -579,7 +605,8 @@ def main():
         print(f'  mark=${s["mark_pnl"]:,.0f} mark_total=${s["total"]:,.0f} '
               f'mark_per_buy={s["mark_pnl"]/buy*100 if buy else 0:+.2f}% '
               f'resid={s["residual_sh"]:,.0f}sh/${s["residual_cost"]:,.0f} '
-              f'maxinv=${s["max_inv"]:,.0f} cash=${s["cash"]:,.0f} '
+              f'maxinv=${s["max_inv"]:,.0f} maxevent=${s["max_event_inv"]:,.0f} '
+              f'events={s["event_count"]} cash=${s["cash"]:,.0f} '
               f'mincash=${s["min_cash"]:,.0f} pos={s["positions"]}')
         print(f'  residual YES={s["resid_yes_sh"]:,.0f}sh/${s["resid_yes_cost"]:,.0f} '
               f'NO={s["resid_no_sh"]:,.0f}sh/${s["resid_no_cost"]:,.0f}; '
