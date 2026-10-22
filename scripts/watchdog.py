@@ -299,6 +299,24 @@ PROCS = {
                         '--fav-size', '10', '--fav-size-min', '0.80',
                         '--cycle', '30', '--minutes', '1440'],
                        'scripts/shadow.py --state-dir data/shadow_h8fav6g'),
+    # C21: size 8 favourite-only.  Target edge by size is strongest 5-10 and
+    # turns negative at 10-20; size 8 should capture most absolute size while
+    # staying inside the good bucket.
+    'shadow_h8fav6s8': ('logs_shadow_h8fav6s8.txt',
+                        ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h8fav6s8',
+                         '--highest-only', '--max-exposure', '8000', '--size', '8',
+                         '--max-yes-mid', '0.7', '--min-leg-price', '0.60',
+                         '--cycle', '30', '--minutes', '1440'],
+                        'scripts/shadow.py --state-dir data/shadow_h8fav6s8'),
+    # C22: target's actual matched-pair spread is ~0.40c; our 1.0c min_edge
+    # may be skipping profitable pair completions.  Test 0.5c on h8fav6f.
+    'shadow_h8fav6f_e5': ('logs_shadow_h8fav6f_e5.txt',
+                          ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h8fav6f_e5',
+                           '--highest-only', '--max-exposure', '8000', '--size', '5',
+                           '--max-yes-mid', '0.7', '--min-leg-price', '0.60',
+                           '--fav-size', '10', '--fav-size-min', '0.60',
+                           '--min-edge', '0.005', '--cycle', '30', '--minutes', '1440'],
+                          'scripts/shadow.py --state-dir data/shadow_h8fav6f_e5'),
     'shadow_h8y3': ('logs_shadow_h8y3.txt',
                     ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h8y3',
                      '--highest-only', '--max-exposure', '8000', '--size', '5',
