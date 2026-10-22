@@ -1,10 +1,11 @@
 # 实盘上线清单(GO-LIVE)
 
 > 目标:复现参考账户 `0x496f76BD5Cf4c2819C710aE90Ed1C84B2dc6FA5D` 的天气做市执行骨架，
-> 但**不复制它的负 EV 尾巴**。资料页的 +$39.65K 是 realized-only；全量仓位
-> `realizedPnl + cashPnl = −$57.1K`（FINDINGS §195）。实盘目标是正 EV，不是成交量。
+> 但**不复制它的负 EV 尾巴**。完整数据(57,681 closed + 20,804 open)7 个月净 **+$31,767**、
+> 每月为正,但仅占 $2.19M 毛买入的 **1.45%**(FINDINGS §204)。旧的 −$57.1K 是截断数据,已作废。
+> 实盘目标是正 EV,不是成交量。
 > **代码侧与本地证据链已就绪,但研究结论尚未 FINAL(截至 2026-10-21 22:35 CST)。**
-> `final_audit --symmetric-only` = **10/11 PASS,只剩 `batches 6/8`**
+> `final_audit --symmetric-only` = **10/11 PASS,只剩 `batches 6/8`**(历史对称门禁,非当前策略)
 > (coverage/acceptance/criterion1/batch-deltas/verdict/prereg/ledger/fills/arms(20)/
 > preflight 全 PASS)。10-14..10-19 六批 **100% 结算**,10-15..10-19 **ACCEPTED 6/6**,
 > 10-19 Δbatch **+$22.50**(对称胜)。
@@ -12,25 +13,24 @@
 > 报 **"no UMA proposal indexed"**;抽查市场 `endDate=2026-10-20T12:00:00Z`、
 > CLOB `closed=false`——预言机还没提案,无法也不应提前按价格结算。10-21 0/125、
 > 10-22 0/12。
-> **策略决定(2026-10-21 15:05)**:用户明确**实盘只做对称做市**,价值门控仅保留
-> 为研究对照,不上真机。对称-only 上线门禁用
-> `python3 scripts/final_audit.py --symmetric-only`;它仍要求 8 批 100%、每批 6/6、
-> ledger/fills/arms/preflight 全绿,只跳过 A/B 分支选择。
+> **策略决定(2026-10-22 23:xx 修正)**:对称策略已被保守回测判死(−2.43c/股,§160),
+> **实盘候选改为 favorite-only**(`h8fav6f`/`h8fav6g`,见下)。`final_audit --symmetric-only`
+> 是历史门禁,不再代表实盘策略;当前实盘门禁以 favorite-only 的真实 settle 为准。
 > **一键判定**:`python3 scripts/readiness.py` 把下面六道硬门聚合成一个 GO/NO-GO
 > (并打印 10-20/10-21 的外部 UMA 结算进度),退出码 0 = 可上小资金实盘。
-> **上线硬门(全部满足才通知用户上 VPS)**:①`final_audit --symmetric-only` →
-> **ALL CHECKS PASSED**;②`CONCLUSION.md` 改为 **FINAL**;③`verdict_preflight.py` →
-> **READY**(现已 READY);④`forward_gate.py --min-age 120` 有候选 **PASS**
-> (h8s5 需跑到 ~10-26);⑤h8s5 **首次真实 settle**(10-21 cohort 先结,约 10-22~23)净为正;
-> ⑥**favorite-only 候选 `h8fav6f`/`h8fav6g` 首次真实 settle 均为正**(10-22/10-23 cohort)。
+> **上线硬门(全部满足才通知用户上 VPS)**:①`CONCLUSION.md` 改为 **FINAL**;
+> ②`verdict_preflight.py` → **READY**;③`forward_gate.py --min-age 120` 有候选 **PASS**;
+> ④**favorite-only 候选 `h8fav6f`/`h8fav6g` 真实 settle 净为正**(10-22/10-23 cohort);
+> ⑤`h8fav6f20` 在 size20 的 merge/裸腿实测为正(奖励另记账);⑥`h8fav6h6` 时间门 A/B
+> 不劣于 h8fav6f(若更优则切换)。对称盘不再作为实盘门禁。
 > **预计时间线**:10-20 到 100% 约 **10-25~29**(157 个未结里有 **16 个真正未定**的
 > 最低温市场:Seoul/London/Istanbul/Tel Aviv,若进 UMA 争议最长可拖 7 天),
 > 10-21 随后再延 1–2 天;forward gate ~10-26。**不会早于 10-26,更可能 10-28 之后。**
-> **实盘候选(2026-10-22 09:xx 证据)**:从 h8s5 切换到 **favorite-only**：
-> `h8fav6g` = highest-only + `min_leg_price 0.60` + max_yes 0.70 + size 5，
-> 0.8+ 腿 fav_size 10。7.7h 投影 net/vol **+4.27%**、net/day **$415**、残余 $2.4k；
-> `h8fav6f`（0.6+ 全 size 10）绝对收益更高(+5.04% / $715/day)但 pickoff 更大、
-> 残余 $3.8k。首选 h8fav6g，真实 settle 后再决定是否切 h8fav6f。
+> **实盘候选(2026-10-22 23:xx 最新)**:`h8fav6f` 影子 realized **+$284** / MARKED **+$200**;
+> `h8fav6jf`(join+size10) +$281 / +$193;`h8fav6g` +$175 / +$34;`h8fav6f20`(size20)
+> realized +$48 / MARKED −$49(裸腿风险已出现,需继续观察)。当前 frontrunner 仍是
+> `h8fav6f`;`h8fav6h6`(只做关市前 6h)刚启动,尚无报价(窗口未到)。最终以真实 settle
+> + 6h A/B 决定,不预设 h8fav6g。
 >
 > **2026-10-22 17:4x 更新**：①逆向选择核查——h8fav6f +10min pickoff 34.8%、均值漂移 −0.68c，
 > merge edge(~5-6c)扣后仍正，影子收益可信(§152)。②超越目标的杠杆：目标 size5 拿不到流动性
@@ -280,8 +280,9 @@ python3 scripts/test_cohort_mark.py
 
 ## 6. 向前门槛(2026-10-21 新增):什么叫"全部测试通过"
 
-机器门禁(`final_audit.py --symmetric-only` ALL PASS + `CONCLUSION.md` FINAL +
-`verdict_preflight.py` READY)只证明**历史判定链**完整。上真钱前还必须过
+历史机器门禁(`final_audit.py --symmetric-only` ALL PASS + `CONCLUSION.md` FINAL +
+`verdict_preflight.py` READY)只证明**历史判定链**完整;对称策略已被判死(§160)。
+当前实盘策略是 **favorite-only**,上真钱前必须过
 **向前实盘配置门槛**,因为影子盘 realized 才是策略能不能赚钱的直接证据。
 
 ### 6.1 候选配置(全部在跑)
@@ -296,8 +297,9 @@ python3 scripts/test_cohort_mark.py
 | `shadow_h8c30` | h8s5 + cycle 30s | C9 重挂深度(早期 +28% 成交率) |
 | `shadow_h8fs` | h8s5 + 贵腿 size 10 | C10 贵腿加码(早期 merge 利润率 6.3%) |
 | `shadow_h8dg` | h8s5 + min_p_side 0.08 | C11 死腿过滤(早期库存毒尾 11%→4%) |
-| **`shadow_h8fav6g`** | **min_leg 0.60 + max_yes 0.70 + fav10@0.80** | **当前实盘候选；7.7h +4.27% net/vol** |
-| `shadow_h8fav6f` | min_leg 0.60 + max_yes 0.70 + fav10@0.60 | 绝对收益更高、pickoff/资本更高 |
+| **`shadow_h8fav6f`** | **min_leg 0.60 + max_yes 0.70 + fav10@0.60** | **当前 frontrunner；realized +$284 / MARKED +$200** |
+| `shadow_h8fav6g` | min_leg 0.60 + max_yes 0.70 + fav10@0.80 | challenger；realized +$175 / MARKED +$34 |
+| `shadow_h8fav6h6` | 同 h8fav6f，但只做关市前 6h | 时间门 A/B（刚启动） |
 | `shadow_h8fav6` | min_leg 0.60 + max_yes 0.70 + size 5 | 最低资本/最保守剂量 |
 
 ### 6.2 选择标准(同一 ≥5 天窗口)
@@ -330,8 +332,9 @@ python3 scripts/test_cohort_mark.py
 `live.py` 现在支持与 shadow arm **完全相同的配置参数**(`--highest-only /
 --max-exposure / --size / --max-spread / --min-edge / --fav-improve-frac /
 --fav-size / --fav-size-min / --min-p-side / --min-yes-mid / --min-leg-price /
---max-yes-mid / --improve`)。**候选 h8fav6g 待 G6 真实 settle 通过后才切换 systemd**;
-在那之前 systemd 仍用 h8s5 画像，避免把未结算的投影当成真钱。
+--max-yes-mid / --improve`)。**当前 frontrunner 是 h8fav6f;若 G6 选 h8fav6g 则切换
+systemd**;在那之前 systemd 仍用 h8s5 画像，避免把未结算的投影当成真钱。
+下面以 h8fav6g 为例(h8fav6f 把 `--fav-size-min 0.80` 改为 `0.60`)。
 先离线确认候选生效配置：
 
 ```bash
@@ -342,7 +345,7 @@ python3 scripts/test_cohort_mark.py
 # 应打印 highest_only=True、size=5、min_leg_price=0.6、fav_size=10
 ```
 
-正式启动(需先有 `/etc/poly-weather/ALLOW_LIVE`)。**必须带齐 h8fav6g 的全部门槛
+正式启动(需先有 `/etc/poly-weather/ALLOW_LIVE`)。**必须带齐所选候选的全部门槛
 flag,否则会退回亏损的对称默认档**;`--interval 30` 与 systemd 单元一致:
 
 ```bash
