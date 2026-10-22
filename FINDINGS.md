@@ -8972,3 +8972,22 @@ no-horizon、`improve=1`、FIFO sticky queue、上限 $6.5K。`premium_size` 是
   连续 5 天的总和、活跃小时的成交率、以及真实 settle。
 - 10-17 的 23Z 回放没有 book，说明 tape 仍有局部缺口；这条时间切片不能作为
   “低成交”证据。后续所有小时切片先检查 books/prints 覆盖，再解读 P&L。
+
+## 261. 分层 size 的潜在奖励 upside：当前估算上限约 +$56/天，但不计入回测/门槛（2026-10-23 07:xx）
+
+目标地址中位 5 股，低于 rewardsMinSize，长期几乎拿不到流动性奖励；我们的 300/100
+分层可能刚好跨过奖励门槛。用 `scripts/reward_watch.py` 对当前真实挂单和可见 touch
+competition 估算：
+
+| 臂 | 估算奖励上限 | 计分市场 | quote sizes |
+|---|---:|---:|---|
+| `h8tier_8090_9095` | **$56.40/day** | 4 | 100 / 300 |
+| `h8l3f100_8095` | $44.95/day | 4 | 100 / 117 / 187 |
+| `h8l3f50_8095` | $38.94/day | 4 | 50 / 85 / 117 / 187 |
+
+- 这是 `daily_rate * ourQmin/(ourQmin+visible competition)` 的**上限**：只看见 touch
+  竞争，忽略更深层竞争、奖励资格变化和分配延迟；不能当作已实现收入。
+- 回测、state P&L、120h gate 都**不包含**奖励。若实盘奖励为零，基础策略仍需独立成立；
+  若每月能拿到接近这个上限，它会是额外的长期 upside，而不是主策略的前提。
+- 这也是 size300/100 相对 target size5 的一个执行优势，但必须用实盘/真实 reward
+  accrual 验证；在没有现金到账前不改 gate。
