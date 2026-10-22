@@ -701,6 +701,56 @@ PROCS = {
                                 '--fav-size', '200', '--fav-size-min', '0.80',
                                 '--cycle', '30', '--minutes', '1440'],
                                'scripts/shadow.py --state-dir data/shadow_h8fav8095m3t200'),
+    # C45: FIFO ladder sweep on five fully-settled days.  NO 0.75-0.95,
+    # stable3h<=3c, NO spread<2c, size200, 3 extra deeper levels:
+    # +$718 / $15.67K buys / 4.58% / max inventory $3.70K.  Target execution
+    # audit says 29.5% of its buys print below the touch, so this is the first
+    # arm that tests the missing execution mechanism directly.
+    'shadow_h8l3_7595': ('logs_shadow_h8l3_7595.txt',
+                         ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h8l3_7595',
+                          '--highest-only', '--max-exposure', '8000', '--size', '200',
+                          '--max-yes-mid', '0.7', '--min-leg-price', '0.75',
+                          '--max-leg-price', '0.95',
+                          '--stable-3h', '0.03', '--max-no-spread', '0.02', '--prewarm-mid',
+                          '--fav-size', '200', '--fav-size-min', '0.75', '--ladder', '3',
+                          '--cycle', '30', '--minutes', '1440'],
+                         'scripts/shadow.py --state-dir data/shadow_h8l3_7595'),
+    # Same candidate with the target-like 6-48h entry window.  History was
+    # +$666 vs +$718 all-hours; keep both to see whether the extra all-hours
+    # fills are repeatable or a late-tail artifact.
+    'shadow_h8l3_7595h': ('logs_shadow_h8l3_7595h.txt',
+                          ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h8l3_7595h',
+                           '--highest-only', '--max-exposure', '8000', '--size', '200',
+                           '--max-yes-mid', '0.7', '--min-leg-price', '0.75',
+                           '--max-leg-price', '0.95', '--min-hours-to-end', '6',
+                           '--max-hours-to-end', '48',
+                           '--stable-3h', '0.03', '--max-no-spread', '0.02', '--prewarm-mid',
+                           '--fav-size', '200', '--fav-size-min', '0.75', '--ladder', '3',
+                           '--cycle', '30', '--minutes', '1440'],
+                          'scripts/shadow.py --state-dir data/shadow_h8l3_7595h'),
+    # Band control: drop the 0.75-0.80 slice.  History +$606 vs +$718.
+    'shadow_h8l3_8095': ('logs_shadow_h8l3_8095.txt',
+                         ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h8l3_8095',
+                          '--highest-only', '--max-exposure', '8000', '--size', '200',
+                          '--max-yes-mid', '0.7', '--min-leg-price', '0.80',
+                          '--max-leg-price', '0.95',
+                          '--stable-3h', '0.03', '--max-no-spread', '0.02', '--prewarm-mid',
+                          '--fav-size', '200', '--fav-size-min', '0.80', '--ladder', '3',
+                          '--cycle', '30', '--minutes', '1440'],
+                         'scripts/shadow.py --state-dir data/shadow_h8l3_8095'),
+    # C46: five fully-settled windows, NO 0.75-0.95, stable3<=3c,
+    # spread<2c, size200, five extra/deeper levels, no time-to-end gate:
+    # +$741 / $16.87K buys / 4.39% / max inventory $3.98K.  This is the
+    # historical absolute-return maximum; ladder3 (+$718) is the control.
+    'shadow_h8l5_7595': ('logs_shadow_h8l5_7595.txt',
+                         ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h8l5_7595',
+                          '--highest-only', '--max-exposure', '8000', '--size', '200',
+                          '--max-yes-mid', '0.7', '--min-leg-price', '0.75',
+                          '--max-leg-price', '0.95',
+                          '--stable-3h', '0.03', '--max-no-spread', '0.02', '--prewarm-mid',
+                          '--fav-size', '200', '--fav-size-min', '0.75', '--ladder', '5',
+                          '--cycle', '30', '--minutes', '1440'],
+                         'scripts/shadow.py --state-dir data/shadow_h8l5_7595'),
 }
 
 # Tape freshness watch: a WEDGED daemon (proxy died) keeps its pid but stops

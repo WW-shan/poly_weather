@@ -15,6 +15,7 @@ data/tape/universe.json
 data/tape/universe.json.bak*
 data/tape/nonweather_*.jsonl
 data/tape/nonweather_universe.json
+data/tape/asset_index.sqlite*
 
 # weather caches & generated probs (cities.json stays tracked)
 data/weather/fc_*.json

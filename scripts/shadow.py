@@ -60,6 +60,7 @@ signal.signal(signal.SIGINT, lambda *a: globals().__setitem__('STOP', True))
 CFG = dict(size=20, min_size=5, min_edge=0.01, tick=0.001, improve=1,
            min_vol24=25, max_spread=0.15, mid_tol=0.02,
            min_p_side=0.02, max_quotes=250, max_exposure=2000.0,
+           ladder=0,
            min_hours_to_end=None, max_hours_to_end=None,
            min_leg_price=None, max_leg_price=None,
            stable_3h_tol=None, max_no_spread=None,
@@ -82,6 +83,18 @@ def end_epoch(iso):
             e = 0.0
         _END_EPOCH[iso] = e
     return e
+
+
+def price_ladder(base, tick, levels):
+    """Quote prices from touch down to N extra levels, respecting tick floor."""
+    out, seen = [], set()
+    for level in range(max(0, int(levels)) + 1):
+        px = round(max(float(tick), float(base) - level * float(tick)), 4)
+        if px in seen:
+            continue
+        seen.add(px)
+        out.append(px)
+    return out
 
 
 def update_mid_hist(st, books, now=None, step=600, keep=4 * 3600, maxlen=24):
@@ -115,13 +128,19 @@ SETTLE_BUDGET = 8.0
 SETTLE_FETCH_TIMEOUT = 8
 
 # ---------------------------------------------------------------- helpers
+def end_offsets(paths):
+    """New arms start at EOF; replaying the full historical tape is not useful."""
+    return {os.path.basename(p): (os.path.getsize(p) if os.path.exists(p) else 0)
+            for p in paths}
+
+
 def load_state():
     p = os.path.join(SHADOW, 'state.json')
     if os.path.exists(p):
         try: return json.load(open(p))
         except Exception: pass
     return dict(cash=0.0, realized=0.0, positions={}, intervals=[],
-                offsets={'gt.jsonl': 0, 'trades.jsonl': 0, 'books.jsonl': 0},
+                offsets=end_offsets([BOOKS_FILE] + list(PRINTS_FILES)),
                 recent_keys=[], processed_prints=[], merged_sets=0.0, fills_count=0, cycle=0,
                 started=time.time())
 
@@ -777,6 +796,8 @@ def main():
                     help='override CFG max_exposure (C6 half-capital variant)')
     ap.add_argument('--size', type=float, default=None,
                     help='override CFG max quote size (target-address size test)')
+    ap.add_argument('--ladder', type=int, default=0,
+                    help='extra deeper price levels per quote (0=one level)')
     ap.add_argument('--highest-only', action='store_true',
                     help='quote only highest-temperature markets (the target '
                          'account sample is 100%% highest-temperature)')
@@ -944,6 +965,9 @@ def main():
     if a.size is not None:
         CFG['size'] = a.size
         print(f"quote size = {a.size:.1f} shares", flush=True)
+    if a.ladder:
+        CFG['ladder'] = max(0, int(a.ladder))
+        print(f"ladder levels = {CFG['ladder']}", flush=True)
     if a.value_gate:
         CFG['value_gate'] = True
         print("value_gate ON: only bid a leg priced <= weather fair value")
@@ -969,8 +993,8 @@ def main():
                 print('prewarm_mid: file is stale; ignoring', flush=True)
         else:
             print('prewarm_mid: file missing; waiting for live history', flush=True)
-    from fill_model import asset_map
-    st['_amap'] = asset_map(amap_paths())
+    from asset_index import open_index
+    st['_amap'] = open_index()
 
     kind, n = reconcile_events_file(st)
     if kind != 'ok':
@@ -1026,7 +1050,7 @@ def main():
             st['_end'] = merge_ends(st['_end'], historical_ends(missing))
         freeze_ends(st, st['_end'])
         if st['cycle'] % 10 == 1:
-            st['_amap'] = asset_map(amap_paths())
+            st['_amap'].update_rows(uni)
         # Refresh EVERY cycle for the reward arm: a new gamma payload can
         # change rewardsMinSize at any moment, and even a 10-cycle (~15min)
         # window left size-20 quotes below a raised cutoff (2026-10-19 Milan;
@@ -1042,11 +1066,6 @@ def main():
         for edge, cond, yo, no in make_quotes(books, tok, vol, pys, st, tick):
             for leg, o in (('yes', yo), ('no', no)):
                 if not o: continue
-                # Queue instrumentation (§62): record the REAL best bid/size for
-                # this leg at the instant we quoted.  A later fill is then
-                # decidable: if q_bid < our price we created a level nobody else
-                # was on (FIFO head); if q_bid == our price we JOINED an existing
-                # level and the size recorded here is ahead of us.
                 _b = books.get(cond) or {}
                 if leg == 'yes':
                     _qbid, _qsz = _b.get('yes_bid'), _b.get('yes_bid_sz')
@@ -1054,12 +1073,18 @@ def main():
                 else:
                     _qbid, _qsz = _b.get('no_bid'), _b.get('no_bid_sz')
                     _qask = _b.get('no_ask')
-                st['intervals'].append(dict(cond=cond, leg=leg, price=o['price'], size=o['size'],
-                                            remaining=o['size'], t0=int(now_book), t1=None,
-                                            q_bid=_qbid, q_bid_sz=_qsz, q_ask=_qask,
-                                            q_pyes=(None if pys.get(cond) is None
-                                                    else round(float(pys[cond]), 4))))
-                nq += 1
+                tk = float(_b.get('tick') or (tick or {}).get(cond) or 0.001)
+                for px in price_ladder(o['price'], tk, CFG.get('ladder', 0)):
+                    # Queue instrumentation (§62): record the REAL best bid/size
+                    # at quote time.  If q_bid == px we joined an existing level;
+                    # if px is below it, we created our own deeper level.
+                    st['intervals'].append(dict(
+                        cond=cond, leg=leg, price=px, size=o['size'],
+                        remaining=o['size'], t0=int(now_book), t1=None,
+                        q_bid=_qbid, q_bid_sz=_qsz, q_ask=_qask,
+                        q_pyes=(None if pys.get(cond) is None
+                                else round(float(pys[cond]), 4))))
+                    nq += 1
         # Cache-only drain every cycle (free), network pass on the slower
         # rotation.  Without this the desk lagged hours behind resolutions
         # that the shared cache already knew (2026-10-19).

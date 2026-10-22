@@ -200,7 +200,7 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
              max_no_spread=None, stable_3h=None, complete_naked=False,
              nontoxic=False, ladder=0, complete_max_cost=0.99,
              queue=False, sticky=False, settle_cutoff=None,
-             min_hours_to_end=None, max_hours_to_end=None):
+             min_hours_to_end=None, max_hours_to_end=None, exclude=None):
     saved_cfg = dict(shadow.CFG)
     real_time = shadow.time.time
     settle_cutoff = end if settle_cutoff is None else settle_cutoff
@@ -219,6 +219,7 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
     pc_list = []
     pc_bins = collections.defaultdict(lambda: [0, 0.0, 0.0])
     quotes_n = 0
+    quoted_conditions = set()
     fill_n = 0
     max_inv_cost = 0.0
     min_cash = initial_cash
@@ -311,6 +312,9 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
             shadow.time.time = lambda t=t: t
             st['_mid_hist'] = mid_hist
             out = shadow.make_quotes(recent, tok, vol, pys, st, tick, gate=gate)
+            if exclude:
+                out = [x for x in out if x[1] not in exclude]
+            quoted_conditions.update(x[1] for x in out)
             quotes_n += len(out)
             qmap = collections.defaultdict(list)
             new_persistent = {}
@@ -441,6 +445,7 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
     merge_cost = st.get('merged_cost', 0.0)
     closed_cost = merge_cost + settled_cost
     return dict(fills=fill_n, quotes=quotes_n, buy_cost=buy_cost, buy_sh=buy_sh,
+                quoted_conditions=quoted_conditions,
                 no_usd=side_usd['no'], yes_usd=side_usd['yes'],
                 merged=st['merged_sets'], merge_pnl=sum(merge_pnl),
                 settle_pnl=settle_pnl, mark_pnl=mark_pnl,

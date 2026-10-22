@@ -122,5 +122,39 @@ def test_simulate_gives_quote_engine_parseable_end_dates(monkeypatch):
     assert pr.shadow.end_epoch(seen['end']) == 2000, seen
 
 
+def test_exclude_conditions_skips_quotes_and_reports_quoted_set(monkeypatch):
+    c1, c2 = 'c1', 'c2'
+    y1, n1, y2, n2 = 'Y1', 'N1', 'Y2', 'N2'
+
+    def fake_make_quotes(books, tok, vol, pys, st, tick=None, gate=None):
+        return [
+            (1.0, c1, dict(side='BUY', token=y1, price=0.80, size=100), None),
+            (1.0, c2, dict(side='BUY', token=y2, price=0.80, size=100), None),
+        ]
+
+    monkeypatch.setattr(pr.shadow, 'make_quotes', fake_make_quotes)
+    books = [
+        dict(ts=1000, cond=c1, slug='x', yes_bid=0.20, yes_ask=0.22,
+             no_bid=0.78, no_ask=0.80, yes_bid_sz=0, no_bid_sz=0,
+             yes_ask_sz=100, no_ask_sz=100),
+        dict(ts=1000, cond=c2, slug='x', yes_bid=0.20, yes_ask=0.22,
+             no_bid=0.78, no_ask=0.80, yes_bid_sz=0, no_bid_sz=0,
+             yes_ask_sz=100, no_ask_sz=100),
+    ]
+    prints = [
+        dict(ts=1001, cond=c1, asset=y1, side='SELL', price=0.80, size=100),
+        dict(ts=1002, cond=c2, asset=y2, side='SELL', price=0.80, size=100),
+    ]
+    out = pr.simulate(
+        {c1: (y1, n1), c2: (y2, n2)}, {c1: 1000, c2: 1000},
+        {c1: 0.01, c2: 0.01}, {c1: 3000, c2: 3000}, prints, books,
+        {y1: (c1, 'yes'), n1: (c1, 'no'), y2: (c2, 'yes'), n2: (c2, 'no')},
+        1000, 1060, 0.0, size=100.0, improve=0,
+        min_leg=0.0, max_leg=1.0, max_yes_mid=1.0,
+        exclude={c1}, settle_cutoff=3000)
+    assert out['buy_sh'] == 100.0, out
+    assert out['quoted_conditions'] == {c2}, out['quoted_conditions']
+
+
 if __name__ == '__main__':
     raise SystemExit('run with pytest')
