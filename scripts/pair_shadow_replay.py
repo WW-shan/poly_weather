@@ -122,7 +122,9 @@ def merge_pairs(st, cond, merge_pnl, pc_list, pc_bins):
 
 def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
              size=5.0, exposure=8000.0, pair_cap=0.99, improve=1,
-             pyes=None, gate=False, fav_frac=0.0, pair_at_cap=False):
+             pyes=None, gate=False, fav_frac=0.0, pair_at_cap=False,
+             min_leg=None, max_leg=None, max_yes_mid=0.97, fav_size=None,
+             max_no_spread=None):
     saved_cfg = dict(shadow.CFG)
     real_time = shadow.time.time
     st = dict(cash=0.0, realized=0.0, positions={}, merged_sets=0.0,
@@ -146,10 +148,11 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                                tick=0.001, improve=improve, min_vol24=0,
                                max_spread=0.15, mid_tol=0.02, min_p_side=0.02,
                                max_quotes=250, max_exposure=exposure,
-                               min_yes_mid=min_yes_mid, max_mid=0.97,
-                               min_leg_price=None, max_leg_price=None,
-                               stable_3h_tol=None, max_no_spread=None,
-                               nontoxic=False, fav_size=None,
+                               min_yes_mid=min_yes_mid, max_mid=max_yes_mid,
+                               min_leg_price=min_leg, max_leg_price=max_leg,
+                               stable_3h_tol=None, max_no_spread=max_no_spread,
+                               nontoxic=False, fav_size=fav_size,
+                               fav_size_min=0.85,
                                fav_improve_frac=fav_frac,
                                pair_complete_at_cap=pair_at_cap))
         for t in range(start, end, 30):
@@ -276,6 +279,11 @@ def main():
     ap.add_argument('--gate', action='store_true')
     ap.add_argument('--fav-frac', type=float, default=0.0)
     ap.add_argument('--pair-at-cap', action='store_true')
+    ap.add_argument('--min-leg', type=float)
+    ap.add_argument('--max-leg', type=float)
+    ap.add_argument('--max-yes-mid', type=float, default=0.97)
+    ap.add_argument('--fav-size', type=float)
+    ap.add_argument('--max-no-spread', type=float)
     a = ap.parse_args()
     start, end = epoch(a.start), epoch(a.end)
     tok, vol, tick, ends, keep = load_meta()
@@ -295,7 +303,9 @@ def main():
         s = simulate(tok, vol, tick, ends, prints, books, amap, start, end, floor,
                      size=a.size, exposure=a.exposure, improve=improve,
                      pyes=pyes, gate=a.gate, fav_frac=a.fav_frac,
-                     pair_at_cap=a.pair_at_cap)
+                     pair_at_cap=a.pair_at_cap, min_leg=a.min_leg,
+                     max_leg=a.max_leg, max_yes_mid=a.max_yes_mid,
+                     fav_size=a.fav_size, max_no_spread=a.max_no_spread)
         buy = s['buy_cost']
         print(f'\n{name}: fills={s["fills"]:,} buy=${buy:,.0f} sh={s["buy_sh"]:,.0f} '
               f'NO$={s["no_usd"]/buy if buy else 0:.1%} merged={s["merged"]:,.0f} '

@@ -8133,3 +8133,29 @@ carry** 上，只在已持 NO 且 pair cost<1 时补 YES；这正是 `h8fav8595m
 （3h warm-up）。它的方向同时满足：
 ① 长期 NO 甜点区（8/8 天正、49 城多数正）；② 严格 pair cap；③ 不用便宜 YES 主动开腿。
 如果 m3 前向的 merge/buy、eq_mkt、FIFO coverage 和 settle 都为正，它比广覆盖 pair 臂更可解释。
+
+## 240. NO 0.85–0.95 carry 历史 24h 回放：+$44、NO$98%、merge/buy 22.8%；稳定但容量远低于 fill_model（2026-10-23 03:4x）
+
+同一 quote-engine replay，配置 NO 0.85–0.95、size15、join、maxYES .70、NO spread<2c
+（没有 3h stable 过滤，因为历史 `_mid_hist` 未回放）：
+
+| 指标 | 10-20 结果 |
+|---|---:|
+| 买入额 | $5,268 |
+| fills | 707 |
+| NO 金额占比 | **98.2%** |
+| MERGE/买入 | 22.8% |
+| 配对成本 | 0.9810 |
+| MERGE | +$36 |
+| 残腿 NO | 3,988sh / $3,627 |
+| settle | +$50 |
+| mark | −$42 |
+| **total** | **+$44（+0.84% of buys）** |
+
+- **方向正确但量级小**：NO carry 在历史日确实为正，且残腿全是 NO、无裸 YES；但买入额
+  只有 $5.3K/天，远低于目标 $19K–$29K，也低于 fill_model 的 size15 $123/天上限。
+- 这一差异说明：fill_model 的“print 到 bid 就成交”高估了 carry 的真实成交/配对；
+  m3 的 3h stable 过滤可能提高 per-share edge，但也会进一步降低成交量。必须等前向 m3。
+- 当前两条腿的互补性很清楚：carry 稳、量小、无 YES 裸腿；pair engine MERGE 强、量大、
+  但残腿 mark 风险大。下一阶段应做 **carry + pair 的资本分配/组合 A/B**，而不是继续
+  单独放大任一侧。
