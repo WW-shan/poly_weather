@@ -6325,3 +6325,18 @@ cheap 腿只在已持有 favorite 时用于 pair-completion。** 已上线
 
 **当前选择：** 实盘先 `h8fav6g`（保守），G6 通过后可直接切 `h8fav6f`（更高绝对收益）。
 
+## 107. 10-20/21 干净窗口基线(2026-10-22 09:5x)
+
+`tape_coverage.py --held-only` 对两批全持仓条件的审计:
+
+- **10-20**:195/195 条件有 books,8,727 cond-h,静默 **3.42%**;最大单条件断档
+  1,062.7min(个别条件早期未开),总体仍干净。
+- **10-21**:125/125 条件有 books,5,648 cond-h,静默 **4.52%**,最大断档 197.5min。
+- 两批都明显优于 10-18(19.61%)/10-19(15.71%),可作为 §A5 的干净稳健性批次。
+  快照:`data/snapshots/tape_coverage_2026-10-20_clean.json`、
+  `data/snapshots/tape_coverage_2026-10-21_clean.json`。
+
+`final_audit.py` 当前只剩两个预期失败:`batches 6/8` 和 `verdict rule`(缺
+10-20/21);coverage/acceptance/criterion1/prereg hashes/ledger/fills/arms/
+supervision 全部 PASS。
+
