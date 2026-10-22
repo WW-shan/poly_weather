@@ -59,6 +59,15 @@ def main():
     pay = sum(a[2] for a in sp.values())
     print(f'\nsettled fills: shares={n:,.0f} cost=${cost:,.0f} payout=${pay:,.0f} '
           f'pnl=${pay-cost:,.0f} edge={(pay-cost)/n*100 if n else 0:+.2f}c')
+    print('settled by entry band:')
+    for lo, hi in ((0.80, 0.85), (0.85, 0.90), (0.90, 0.95)):
+        ss = [f for f in fills if lo <= f['price'] < hi and f['cond'] in settled]
+        sh = sum(f['size'] for f in ss)
+        if not sh: continue
+        c = sum(f['size'] * f['price'] for f in ss)
+        p = sum(f['size'] * (1.0 if (settled[f['cond']].get('no')) else 0.0) for f in ss)
+        print(f' {lo:.2f}-{hi:.2f} shares={sh:,.0f} cost=${c:,.0f} pnl=${p-c:,.0f} '
+              f'edge={(p-c)/sh*100:+.2f}c')
 
 
 if __name__ == '__main__':

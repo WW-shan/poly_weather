@@ -528,6 +528,17 @@ PROCS = {
                           '--fav-size', '10', '--fav-size-min', '0.80',
                           '--cycle', '30', '--minutes', '1440'],
                          'scripts/shadow.py --state-dir data/shadow_h8fav8095'),
+    # C35: conservative fill_model settlement edge rises with price inside the
+    # band: 0.80-0.85 +1.03c, 0.85-0.90 +1.81c, 0.90-0.95 +2.26c.  Isolate
+    # the 0.90-0.95 slice; 0.95+ is separately known to collapse to +0.2c.
+    'shadow_h8fav9095': ('logs_shadow_h8fav9095.txt',
+                         ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h8fav9095',
+                          '--highest-only', '--max-exposure', '8000', '--size', '5',
+                          '--max-yes-mid', '0.7', '--min-leg-price', '0.90',
+                          '--max-leg-price', '0.95',
+                          '--fav-size', '10', '--fav-size-min', '0.90',
+                          '--cycle', '30', '--minutes', '1440'],
+                         'scripts/shadow.py --state-dir data/shadow_h8fav9095'),
 }
 
 # Tape freshness watch: a WEDGED daemon (proxy died) keeps its pid but stops
