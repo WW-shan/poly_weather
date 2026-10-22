@@ -792,6 +792,24 @@ PROCS = {
                               '--fav-size', '100', '--fav-size-min', '0.80',
                               '--ladder', '3', '--cycle', '30', '--minutes', '1440'],
                              'scripts/shadow.py --state-dir data/shadow_h8l3f100_8095'),
+    # C49: long-horizon band tiering.  Target's six-month clean NO sample has
+    # +4.33c/sh realized in 0.80-0.90 but only +1.46c/sh in 0.90-0.95.  Quote
+    # 300 shares in the high-edge band and cap the 0.90-0.95 tail at 100.
+    # Five settled windows, FIFO: q1 +$2,113 / 5.83c, q2 +$1,675 / 5.01c,
+    # q3 +$1,580, q4 +$1,612, max inventory ~$6.2K, 5/5 positive at q1/q2.
+    'shadow_h8tier_8090_9095': ('logs_shadow_h8tier_8090_9095.txt',
+                                ['python3', 'scripts/shadow.py',
+                                 '--state-dir', 'data/shadow_h8tier_8090_9095',
+                                 '--highest-only', '--max-exposure', '6500',
+                                 '--size', '300', '--max-yes-mid', '0.7',
+                                 '--min-yes-mid', '1.0',
+                                 '--min-leg-price', '0.80', '--max-leg-price', '0.95',
+                                 '--stable-3h', '0.03', '--max-no-spread', '0.02',
+                                 '--prewarm-mid', '--fav-size', '300',
+                                 '--fav-size-min', '0.80', '--premium-size', '100',
+                                 '--premium-size-min', '0.90', '--ladder', '3',
+                                 '--cycle', '30', '--minutes', '1440'],
+                                'scripts/shadow.py --state-dir data/shadow_h8tier_8090_9095'),
     # C46: five fully-settled windows, NO 0.75-0.95, stable3<=3c,
     # spread<2c, size200, five extra/deeper levels, no time-to-end gate:
     # +$741 / $16.87K buys / 4.39% / max inventory $3.98K.  This is the

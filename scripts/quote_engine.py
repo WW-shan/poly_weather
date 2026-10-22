@@ -237,6 +237,18 @@ def quote_bucket(b, cfg, inv=None, p_yes=None, p_alt=None):
         if qy >= fav_min: y_sz = max(y_sz, int(fav_sz))
         if qn >= fav_min: n_sz = max(n_sz, int(fav_sz))
 
+    # Long-horizon target data shows a large edge step between NO 0.80-0.90
+    # (+4.33c/sh realized) and 0.90-0.95 (+1.46c/sh).  Keep the high-edge band
+    # at the larger size while capping the expensive tail; pair-completion
+    # quotes are exempt because they reduce, rather than add, naked inventory.
+    premium_sz = cfg.get('premium_size')
+    if premium_sz:
+        premium_min = float(cfg.get('premium_size_min') or 0.90)
+        if not pair_yes and qy >= premium_min:
+            y_sz = min(y_sz, int(premium_sz))
+        if not pair_no and qn >= premium_min:
+            n_sz = min(n_sz, int(premium_sz))
+
     yo = dict(side='BUY', token=b['yes_token'], price=qy, size=y_sz) if (y_sz >= min_sz and allow_yes) else None
     no = dict(side='BUY', token=b['no_token'], price=qn, size=n_sz) if (n_sz >= min_sz and allow_no) else None
     return yo, no, edge

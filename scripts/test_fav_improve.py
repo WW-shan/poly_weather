@@ -62,6 +62,21 @@ def main():
     assert yo3b and yo3b['size'] == 5, yo3b
     print("fav_size_min=0.70: 0.80 NO sized up to 10, YES stays 5: OK")
 
+    # Long-horizon tiering: up-size 0.80-0.90, cap the lower-edge 0.90-0.95
+    # tail back to a smaller size.  The cap must not reduce the base size for
+    # legs below the premium floor.
+    b3c = bucket(0.14, 0.16, 0.84, 0.86)   # NO quote 0.841, below premium
+    yo3c, no3c, _ = run(b3c, size=300, fav_size=300, fav_size_min=0.80,
+                        premium_size=100, premium_size_min=0.90,
+                        min_leg_price=0.80, max_leg_price=0.95)
+    assert yo3c is None and no3c and no3c['size'] == 300, (yo3c, no3c)
+    b3d = bucket(0.09, 0.11, 0.90, 0.92)   # NO quote 0.901, premium tail
+    yo3d, no3d, _ = run(b3d, size=300, fav_size=300, fav_size_min=0.80,
+                        premium_size=100, premium_size_min=0.90,
+                        min_leg_price=0.80, max_leg_price=0.95)
+    assert yo3d is None and no3d and no3d['size'] == 100, (yo3d, no3d)
+    print("premium_size: NO 0.841 -> 300, NO 0.901 -> 100: OK")
+
     # C14: min_yes_mid blocks INITIATING the lottery YES leg, but a held NO
     # leg can still re-enable YES for a risk-free pair completion.
     b4 = bucket(0.05, 0.07, 0.93, 0.95)   # YES mid 0.06 < floor 0.10

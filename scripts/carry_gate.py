@@ -24,6 +24,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.chdir(ROOT)
 
 DEFAULT_DIRS = [
+    'data/shadow_h8tier_8090_9095',
     'data/shadow_h8l3f100_8095',
     'data/shadow_h8l3f50_8095',
     'data/shadow_h8l3n_8095',

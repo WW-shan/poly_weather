@@ -409,8 +409,10 @@ python3 scripts/test_cohort_mark.py
 `live.py` 现在支持与 shadow arm **完全相同的配置参数**(`--highest-only /
 --max-exposure / --size / --max-spread / --min-edge / --fav-improve-frac /
 --fav-size / --fav-size-min / --min-p-side / --min-yes-mid / --min-leg-price /
---max-leg-price / --max-yes-mid / --improve`)。**当前首选是 `h8fav8595m3t15`：
+--max-leg-price / --max-yes-mid / --improve / --premium-size / --premium-size-min`)。
+**历史首选（保留作回退）是 `h8fav8595m3t15`：
 NO 0.85–0.95、|3h 动量|≤3c、NO spread<2c、size15；需要 3h warm-up。**
+长期研究主候选已改为 §6.5 的 `h8tier_8090_9095`，仍在 120h 前向验证中。
 备选 `h8fav8595s3t30`（size30，最稳）和 `h8fav8595nt15`（nontoxic，容量对照）。
 先离线确认候选生效配置：
 
@@ -451,3 +453,42 @@ python3 scripts/live.py \
 注意:`shadow.make_quotes()` 读的是 `shadow.CFG`,所以 `live.apply_config()`
 会把每个覆盖同时写进 `live.CFG` 和 `shadow.CFG`;只设前者会让实盘悄悄跑回
 "全温度 / $2k / size 20"的亏损默认档(已有回归测试 `test_config_plumbing`)。
+
+### 6.5 长期分层候选（研究主候选，尚未获准实盘）
+
+目标 6 个月干净单腿 NO 的长期数据不支持把 0.80–0.95 当同一价格带：
+0.80–0.90 已实现 **+4.33c/股**，0.90–0.95 只有 **+1.46c/股**。因此新的研究主候选
+`h8tier_8090_9095` 在 0.80–0.90 报 300 股，在 0.90–0.95 把 INITIATION 压到 100 股
+（补腿不受限），库存上限 $6.5K。五窗 FIFO q1–q4 为
+**+$2,113 / +$1,675 / +$1,580 / +$1,612**，maxinv $5.35–6.20K；14h 样本外 +$163。
+但它仍处于 **120h 前向验证初期（10-23 07:06 启动）**，不得据此解锁实盘。
+
+离线校验配置：
+
+```bash
+python3 scripts/live.py --show-config \
+  --highest-only --max-exposure 6500 --size 300 \
+  --min-yes-mid 1.0 --min-leg-price 0.80 --max-leg-price 0.95 \
+  --max-yes-mid 0.70 --stable-3h 0.03 --max-no-spread 0.02 \
+  --fav-size 300 --fav-size-min 0.80 \
+  --premium-size 100 --premium-size-min 0.90
+# 应打印 size=300、fav_size=300、premium_size=100、premium_size_min=0.90、
+# max_exposure=6500；stable3h 在离线计数时临时关闭（实盘需要 3h warm-up）
+```
+
+通过 120h gate 后的正式命令模板（**现在不要运行**；仍需 `ALLOW_LIVE` 和 4h 小额演练）：
+
+```bash
+python3 scripts/live.py \
+  --highest-only --max-exposure 6500 --size 300 \
+  --min-yes-mid 1.0 --min-leg-price 0.80 --max-leg-price 0.95 \
+  --max-yes-mid 0.70 --stable-3h 0.03 --max-no-spread 0.02 \
+  --fav-size 300 --fav-size-min 0.80 \
+  --premium-size 100 --premium-size-min 0.90 \
+  --merge --redeem \
+  --loop --interval 30 --minutes 10080 \
+  --live --confirm-live
+```
+
+`carry_gate.py` 对该臂仍用 `--min-unit-c 3.22` 作为进入演练线；超过目标 0.80–0.90 的
+**4.33c** 才可讨论长期持平，**4.0c 以上并持续 30 天/两个月**才可讨论稳定超越。

@@ -207,7 +207,7 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
              size=5.0, exposure=8000.0, pair_cap=0.99, improve=1,
              pyes=None, gate=False, fav_frac=0.0, pair_at_cap=False,
              min_leg=None, max_leg=None, max_yes_mid=0.97, fav_size=None,
-             fav_size_min=None,
+             fav_size_min=None, premium_size=None, premium_size_min=None,
              max_no_spread=None, stable_3h=None, complete_naked=False,
              nontoxic=False, ladder=0, complete_max_cost=0.99,
              queue=False, queue_mult=1.0, sticky=False, settle_cutoff=None,
@@ -259,6 +259,8 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                                nontoxic=nontoxic, fav_size=fav_size,
                                fav_size_min=(0.85 if fav_size_min is None
                                              else fav_size_min),
+                               premium_size=premium_size,
+                               premium_size_min=premium_size_min,
                                fav_improve_frac=fav_frac,
                                pair_complete_at_cap=pair_at_cap,
                                complete_naked=complete_naked,
@@ -519,6 +521,11 @@ def main():
     ap.add_argument('--fav-size-min', type=float, default=None,
                     help='price floor for --fav-size (default 0.85; shadow arms '
                          'use 0.75/0.80, so pass the same value for an exact replay)')
+    ap.add_argument('--premium-size', type=float, default=None,
+                    help='cap quote size at/above --premium-size-min; used to '
+                         'down-size NO 0.90-0.95 after sizing up the 0.80-0.90 band')
+    ap.add_argument('--premium-size-min', type=float, default=0.90,
+                    help='price floor for --premium-size (default 0.90)')
     ap.add_argument('--max-no-spread', type=float)
     ap.add_argument('--stable-3h', type=float)
     ap.add_argument('--complete-naked', action='store_true',
@@ -584,6 +591,8 @@ def main():
                      pair_at_cap=a.pair_at_cap, min_leg=a.min_leg,
                      max_leg=a.max_leg, max_yes_mid=a.max_yes_mid,
                      fav_size=a.fav_size, fav_size_min=a.fav_size_min,
+                     premium_size=a.premium_size,
+                     premium_size_min=a.premium_size_min,
                      max_no_spread=a.max_no_spread,
                      stable_3h=a.stable_3h, complete_naked=a.complete_naked,
                      nontoxic=a.nontoxic, ladder=a.ladder,

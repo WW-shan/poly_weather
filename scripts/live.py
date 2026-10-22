@@ -1077,6 +1077,8 @@ def apply_config(a):
              ('fav_improve_frac', getattr(a, 'fav_improve_frac', None)),
              ('fav_size', getattr(a, 'fav_size', None)),
              ('fav_size_min', getattr(a, 'fav_size_min', None)),
+             ('premium_size', getattr(a, 'premium_size', None)),
+             ('premium_size_min', getattr(a, 'premium_size_min', None)),
              ('improve', getattr(a, 'improve', None)),
              ('min_p_side', getattr(a, 'min_p_side', None)),
              ('max_mid', getattr(a, 'max_yes_mid', None)),
@@ -1115,6 +1117,7 @@ def show_config():
     keys = ('size', 'min_size', 'min_edge', 'max_spread', 'mid_tol',
             'min_p_side', 'min_yes_mid', 'min_leg_price', 'max_leg_price', 'max_mid',
             'stable_3h_tol', 'max_no_spread', 'nontoxic', 'fav_size', 'fav_size_min',
+            'premium_size', 'premium_size_min',
             'max_quotes', 'max_exposure', 'fav_improve_frac', 'improve',
             'pair_complete_at_cap')
     print("effective shadow.CFG:", {k: shadow.CFG.get(k) for k in keys})
@@ -1166,6 +1169,11 @@ def main():
     ap.add_argument('--fav-size-min', type=float, default=None,
                     help='C16: price floor for fav-size (default 0.90; 0.70 also '
                          'sizes up the profitable 0.7-0.9 NO insurance leg)')
+    ap.add_argument('--premium-size', type=float, default=None,
+                    help='cap INITIATION size at/above --premium-size-min; '
+                         'long-horizon data supports 0.80-0.90 > 0.90-0.95')
+    ap.add_argument('--premium-size-min', type=float, default=None,
+                    help='price floor for --premium-size (default 0.90)')
     ap.add_argument('--improve', type=int, default=None,
                     help='C17: ticks to improve the touch (default 1); 0=join')
     ap.add_argument('--max-yes-mid', type=float, default=None,

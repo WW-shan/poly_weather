@@ -267,6 +267,39 @@ def longterm_no_robustness(closed, opened):
     print('   The long-horizon robust lower bound is 0.80, not 0.75.')
 
 
+def band_durability(records):
+    """Show why 0.80-0.90 is the long-horizon core, not just a 5-day fit."""
+    print('\n== clean NO band durability: 0.80-0.90 vs 0.80-0.95 ==')
+    print('band        months  pos  events  shares  realized_c  top1%_share  '
+          'ex-top1_c  cities>=500sh  positive')
+    city_re = re.compile(r'temperature-in-([a-z0-9-]+?)-on-')
+    for lo, hi in ((0.80, 0.90), (0.80, 0.95)):
+        rs = [x for x in records if lo <= x['avg'] < hi]
+        clusters = cluster_totals(rs)
+        sh = sum(x[0] for x in clusters.values())
+        realized = sum(x[2] for x in clusters.values())
+        top, share = top_share([x[2] for x in clusters.values()], 0.01)
+        months = collections.defaultdict(lambda: [0.0, 0.0])
+        cities = collections.defaultdict(lambda: [0.0, 0.0])
+        for x in rs:
+            months[x['end'][:7]][0] += x['shares']
+            months[x['end'][:7]][1] += x['realized']
+            m = city_re.search((x.get('event') or '') + '-on-')
+            city = m.group(1) if m else '?'
+            cities[city][0] += x['shares']
+            cities[city][1] += x['realized']
+        pos_months = sum(v[1] > 0 for v in months.values())
+        city_rows = [v for v in cities.values() if v[0] >= 500]
+        print(f'{lo:.2f}-{hi:.2f} {len(months):7d} {pos_months:3d} '
+              f'{len(clusters):7d} {sh:8,.0f} {realized / sh * 100:+11.2f} '
+              f'{share:10.1%} {(realized - top) / sh * 100:+10.2f} '
+              f'{len(city_rows):13d} '
+              f'{sum(v[1] > 0 for v in city_rows):8d}/{len(city_rows):<2d}')
+        for month in sorted(months):
+            msh, mpnl = months[month]
+            print(f'  {month} shares={msh:7,.0f} realized={mpnl / msh * 100:+6.2f}c')
+
+
 def pair_cap_stability(rows):
     print('\n== paired conditions: reject pair cost > $1 in every month ==')
     print('month     side          n       pnl      cost     roi   positive')
@@ -324,6 +357,7 @@ def main():
     monthly_naked_no(closed)
     city_stability(closed)
     longterm_no_robustness(closed, opened)
+    band_durability(clean_single_leg_no(closed, opened))
     pair_cap_stability(rows)
     activity_samples()
 

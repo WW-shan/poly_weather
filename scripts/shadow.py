@@ -813,6 +813,11 @@ def main():
     ap.add_argument('--fav-size-min', type=float, default=None,
                     help='C16: price floor for fav-size (default 0.90; use 0.70 '
                          'to also size up the profitable 0.7-0.9 NO insurance leg)')
+    ap.add_argument('--premium-size', type=float, default=None,
+                    help='cap INITIATION size at/above --premium-size-min; '
+                         'long-horizon data supports 0.80-0.90 > 0.90-0.95')
+    ap.add_argument('--premium-size-min', type=float, default=None,
+                    help='price floor for --premium-size (default 0.90)')
     ap.add_argument('--max-yes-mid', type=float, default=None,
                     help='C12: never quote a bucket whose YES mid is above this '
                          '(the target desk trades 0%% of shares above YES 0.7; '
@@ -899,6 +904,12 @@ def main():
     if a.fav_size_min is not None:
         CFG['fav_size_min'] = a.fav_size_min
         print(f"fav_size_min = {a.fav_size_min}", flush=True)
+    if a.premium_size is not None:
+        CFG['premium_size'] = a.premium_size
+        print(f"premium_size = {a.premium_size}", flush=True)
+    if a.premium_size_min is not None:
+        CFG['premium_size_min'] = a.premium_size_min
+        print(f"premium_size_min = {a.premium_size_min}", flush=True)
     if a.improve is not None:
         CFG['improve'] = a.improve
         print(f"improve = {a.improve}", flush=True)
