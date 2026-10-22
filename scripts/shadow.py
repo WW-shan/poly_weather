@@ -61,6 +61,7 @@ CFG = dict(size=20, min_size=5, min_edge=0.01, tick=0.001, improve=1,
            min_vol24=25, max_spread=0.15, mid_tol=0.02,
            min_p_side=0.02, max_quotes=250, max_exposure=2000.0,
            min_hours_to_end=None, max_hours_to_end=None,
+           min_leg_price=None, max_leg_price=None,
            pair_complete_at_cap=False,
            flatten_naked=False, flatten_min=1.0, flatten_max_loss_frac=None,
            flatten_grace=900, flatten_max_entry=None,
@@ -750,6 +751,9 @@ def main():
     ap.add_argument('--min-leg-price', type=float, default=None,
                     help='C19: never INITIATE a leg below this price (e.g. 0.60); '
                          'clean settlement data says <0.6 legs are negative EV.')
+    ap.add_argument('--max-leg-price', type=float, default=None,
+                    help='C33: never INITIATE a leg above this price (e.g. 0.95); '
+                         '0.95-1.00 only earns +2.67c/sh vs +6.10c at 0.90-0.95.')
     ap.add_argument('--min-hours-to-end', type=float, default=None,
                     help='C31: only quote markets at least this many hours before close.')
     ap.add_argument('--max-hours-to-end', type=float, default=None,
@@ -828,6 +832,9 @@ def main():
     if a.min_leg_price is not None:
         CFG['min_leg_price'] = a.min_leg_price
         print(f"min_leg_price = {a.min_leg_price}", flush=True)
+    if a.max_leg_price is not None:
+        CFG['max_leg_price'] = a.max_leg_price
+        print(f"max_leg_price = {a.max_leg_price}", flush=True)
     if a.min_hours_to_end is not None:
         CFG['min_hours_to_end'] = a.min_hours_to_end
         print(f"min_hours_to_end = {a.min_hours_to_end}", flush=True)

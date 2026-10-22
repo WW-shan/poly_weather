@@ -141,6 +141,16 @@ def quote_bucket(b, cfg, inv=None, p_yes=None, p_alt=None):
         if qn < min_leg:
             allow_no = False
 
+    # C33: optional ceiling for INITIATION.  Clean single-leg data says
+    # NO 0.95-1.00 earns only +2.67c/sh vs +6.10c at 0.90-0.95; cap the
+    # expensive tail without blocking pair completion below.
+    max_leg = float(cfg.get('max_leg_price') or 1.0)
+    if max_leg < 1.0:
+        if qy > max_leg:
+            allow_yes = False
+        if qn > max_leg:
+            allow_no = False
+
     # NEVER complete a pair at a combined cost above $1.  We may already hold
     # one leg at a price that has since moved; bidding the other leg now can
     # lock a GUARANTEED loss (e.g. Yes@0.66 + No@0.60 = 1.26 -> -0.26/set).

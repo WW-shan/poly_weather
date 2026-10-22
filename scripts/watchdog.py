@@ -506,6 +506,17 @@ PROCS = {
                         '--fav-size', '10', '--fav-size-min', '0.85',
                         '--cycle', '30', '--minutes', '1440'],
                        'scripts/shadow.py --state-dir data/shadow_h8fav85'),
+    # C33: the clean-data sweet spot is 0.85-0.95 (+8.85c at 0.85-0.90,
+    # +6.10c at 0.90-0.95) while 0.95-1.00 is only +2.67c.  Cap initiation
+    # at 0.95 and compare directly with h8fav85 (uncapped).
+    'shadow_h8fav8595': ('logs_shadow_h8fav8595.txt',
+                         ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h8fav8595',
+                          '--highest-only', '--max-exposure', '8000', '--size', '5',
+                          '--max-yes-mid', '0.7', '--min-leg-price', '0.85',
+                          '--max-leg-price', '0.95',
+                          '--fav-size', '10', '--fav-size-min', '0.85',
+                          '--cycle', '30', '--minutes', '1440'],
+                         'scripts/shadow.py --state-dir data/shadow_h8fav8595'),
 }
 
 # Tape freshness watch: a WEDGED daemon (proxy died) keeps its pid but stops
