@@ -7079,3 +7079,13 @@ h8parb(flatten all)首个真实 flatten(17:06)平掉的是 **NO@0.88(avg0.89)、
 - 含义:**最简最优 = favorite-only;flatten 是“若坚持 quote 便宜/中段腿”时的补救**。若 favorite-only
   的 10-22 真实结算为正,它就是最终形态,无需引入 flatten 复杂度。
 - 待 10-22 结算确认:h8fav6f vs h8parb_c vs h8fs7 的真实每股价净额。
+
+## 152. 逆向选择核查:favorite-only 成交后漂移可控(pickoff 34.8%、−0.68c),影子 merge edge(~5-6c)扣后仍正;h8parb_c 31.4%(2026-10-22 17:4x)
+
+`adverse_selection.py`(fill 后 +10min/+1h 的 mid 漂移):
+- **h8fav6f**:+10min n=2707 均值 drift **−0.68c**、中位 +0.30c、pickoff(<-1c) **34.8%**;+1h 均值 −0.74c、pickoff 42%。
+- **h8parb_c**:+10min 均值 −0.09c、中位 0.0、pickoff **31.4%**。
+- 解读:成交后中位漂移为正(多数成交不被砸),均值 −0.7c 是尾部 pickoff;我们 merge 中位 ~1.2min,
+  所以 +10min 口径更相关。**merge edge ~5-6c 扣掉 ~0.7c 逆向选择,净仍 ~5c** → 影子盘收益可信,
+  不是“假设必成交”的幻觉。两臂 pickoff 均 <35% 门槛。
+- 注意:+1h pickoff 升到 42%,说明“配对越慢、被砸越多”——进一步支持**尽快 merge / 平便宜腿**。

@@ -31,6 +31,12 @@
 > 0.8+ 腿 fav_size 10。7.7h 投影 net/vol **+4.27%**、net/day **$415**、残余 $2.4k；
 > `h8fav6f`（0.6+ 全 size 10）绝对收益更高(+5.04% / $715/day)但 pickoff 更大、
 > 残余 $3.8k。首选 h8fav6g，真实 settle 后再决定是否切 h8fav6f。
+>
+> **2026-10-22 17:4x 更新**：①逆向选择核查——h8fav6f +10min pickoff 34.8%、均值漂移 −0.68c，
+> merge edge(~5-6c)扣后仍正，影子收益可信(§152)。②超越目标的杠杆：目标 size5 拿不到流动性
+> 奖励(§115)；新增 `shadow_h8fav6f20`(favorite 腿放大到 rewardsMinSize=20)测 merge 在 size20 是否
+> 存活,并为“merge+奖励”双收益铺路——奖励需实盘首日单独记账验证。③最终候选仍以 G6(h8fav6f
+> 10-22 真实 settle>0)+ h8fav6f20 尺寸存活为准,未过不得上真钱。
 > 三条独立证据（目标自身反事实 +$288/7.7h、两天 tape +4.04¢/股、forward arm）
 > 都指向 `min_leg_price=0.60`。
 > 并行研究 arm(不参与主判据):`shadow_h8c30`(cycle 30s 测重挂深度)、
