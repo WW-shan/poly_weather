@@ -3,7 +3,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from asset_index import AssetIndex, build_asset_index
+from asset_index import AssetIndex, build_asset_index, ensure_asset_index
 
 
 def test_asset_index_upsert_and_lookup(tmp_path):
@@ -27,3 +27,31 @@ def test_build_asset_index_streams_json_and_jsonl(tmp_path):
     idx = AssetIndex(str(db))
     assert idx.get('y2') == ('c2', 'yes')
     assert idx.count() == 4
+
+
+def test_ensure_does_not_rebuild_valid_index_when_inputs_are_newer(tmp_path):
+    db = tmp_path / 'tokens.sqlite'
+    idx = AssetIndex(str(db))
+    idx.update_rows([dict(conditionId='c1', yes='y1', no='n1')])
+    idx.close()
+    before = os.stat(db).st_ino
+    source = tmp_path / 'u.jsonl'
+    source.write_text(json.dumps(dict(rows=[
+        dict(conditionId='c2', yes='y2', no='n2')])) + '\n')
+    os.utime(db, (1, 1))
+    ensure_asset_index(str(db), [str(source)])
+    assert os.stat(db).st_ino == before
+    idx = AssetIndex(str(db))
+    idx.update_rows([dict(conditionId='c2', yes='y2', no='n2')])
+    assert idx.get('y2') == ('c2', 'yes')
+
+
+def test_ensure_refuses_corrupt_index(tmp_path):
+    db = tmp_path / 'tokens.sqlite'
+    db.write_bytes(b'not a sqlite database' * 100)
+    try:
+        ensure_asset_index(str(db), [])
+    except RuntimeError as exc:
+        assert 'corrupt' in str(exc)
+    else:
+        raise AssertionError('corrupt index was accepted')

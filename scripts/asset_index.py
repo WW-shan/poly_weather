@@ -33,14 +33,41 @@ def _create(conn):
     conn.execute('PRAGMA synchronous=NORMAL')
 
 
+def _write_lock(path):
+    lock_path = path + '.write.lock'
+    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+    lf = open(lock_path, 'w')
+    fcntl.flock(lf, fcntl.LOCK_EX)
+    return lf
+
+
+def _integrity_ok(path):
+    if not os.path.exists(path):
+        return False
+    try:
+        conn = sqlite3.connect(f'file:{os.path.abspath(path)}?mode=ro', uri=True,
+                               timeout=10)
+        try:
+            row = conn.execute('PRAGMA quick_check').fetchone()
+            return bool(row and row[0] == 'ok')
+        finally:
+            conn.close()
+    except Exception:
+        return False
+
+
 class AssetIndex:
     """Small dict-like lookup backed by SQLite; .get() is the shadow contract."""
 
     def __init__(self, path=DEFAULT_PATH):
         self.path = path
         os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
-        self.conn = sqlite3.connect(path, timeout=30)
-        _create(self.conn)
+        self.conn = sqlite3.connect(path, timeout=60)
+        self.conn.execute('PRAGMA busy_timeout=60000')
+        try:
+            self.conn.execute('SELECT 1 FROM tokens LIMIT 1').fetchone()
+        except sqlite3.OperationalError:
+            _create(self.conn)
         self.cache = {}
 
     def get(self, token, default=None):
@@ -66,9 +93,13 @@ class AssetIndex:
                 vals.append((str(r['no']), c, 'no'))
         if not vals:
             return 0
-        self.conn.executemany(
-            'INSERT OR IGNORE INTO tokens(token,cond,leg) VALUES (?,?,?)', vals)
-        self.conn.commit()
+        lock = _write_lock(self.path)
+        try:
+            self.conn.executemany(
+                'INSERT OR IGNORE INTO tokens(token,cond,leg) VALUES (?,?,?)', vals)
+            self.conn.commit()
+        finally:
+            lock.close()
         return len(vals)
 
     def count(self):
@@ -101,14 +132,14 @@ def _iter_rows(path):
 
 def build_asset_index(path=DEFAULT_PATH, inputs=DEFAULT_INPUTS, force=False):
     inputs = [p for p in inputs if os.path.exists(p)]
-    newest = max((os.path.getmtime(p) for p in inputs), default=0)
-    if not force and os.path.exists(path) and os.path.getmtime(path) >= newest:
+    if not force and _integrity_ok(path):
         return path
     tmp = path + '.tmp'
-    try:
-        os.remove(tmp)
-    except OSError:
-        pass
+    for p in (tmp, tmp + '-wal', tmp + '-shm'):
+        try:
+            os.remove(p)
+        except OSError:
+            pass
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
     conn = sqlite3.connect(tmp)
     _create(conn)
@@ -135,6 +166,22 @@ def build_asset_index(path=DEFAULT_PATH, inputs=DEFAULT_INPUTS, force=False):
         n += len(batch)
     conn.commit()
     conn.close()
+    # A closed builder should have checkpointed WAL into the main file.  Remove
+    # empty sidecars before the atomic rename so a restart cannot pair a fresh
+    # database with a stale WAL from the previous inode.
+    for p in (tmp + '-wal', tmp + '-shm'):
+        try:
+            os.remove(p)
+        except OSError:
+            pass
+    # --force is a maintenance operation; callers must stop all shadow arms
+    # first.  Drop the old inode's sidecars so the next open cannot attach them
+    # to the freshly replaced database.
+    for p in (path + '-wal', path + '-shm'):
+        try:
+            os.remove(p)
+        except OSError:
+            pass
     os.replace(tmp, path)
     return path
 
@@ -145,7 +192,12 @@ def ensure_asset_index(path=DEFAULT_PATH, inputs=DEFAULT_INPUTS):
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
     with open(lock_path, 'w') as lf:
         fcntl.flock(lf, fcntl.LOCK_EX)
-        build_asset_index(path, inputs, force=False)
+        if not os.path.exists(path):
+            build_asset_index(path, inputs, force=True)
+        elif not _integrity_ok(path):
+            raise RuntimeError(
+                f'asset index is corrupt: {path}; stop all shadows, run '
+                f'python3 scripts/asset_index.py --build --force, then restart')
     return path
 
 

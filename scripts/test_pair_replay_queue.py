@@ -58,6 +58,55 @@ def test_ladder_fills_multiple_price_levels(monkeypatch):
     print('ladder fills touch then one deeper level              : OK')
 
 
+def test_ladder_charges_queue_depth_below_the_touch(monkeypatch):
+    cond, yes, no = 'c', 'Y', 'N'
+    quote = dict(side='BUY', token=yes, price=0.41, size=200)
+
+    def fake_make_quotes(books, tok, vol, pys, st, tick=None, gate=None):
+        return [(1.0, cond, quote, None)]
+
+    monkeypatch.setattr(pr.shadow, 'make_quotes', fake_make_quotes)
+    book = dict(ts=1000, cond=cond, slug='x', yes_bid=0.40, yes_ask=0.44,
+                no_bid=0.56, no_ask=0.60, yes_bid_sz=100, no_bid_sz=100,
+                yes_ask_sz=100, no_ask_sz=100)
+    prints = [dict(ts=1001, cond=cond, asset=yes, side='SELL', price=0.385,
+                   size=500)]
+    kw = dict(size=200.0, improve=1, ladder=1, queue=True,
+              min_leg=0.80, max_leg=0.95, max_yes_mid=0.97)
+    normal = pr.simulate(
+        {cond: (yes, no)}, {cond: 1000}, {cond: 0.01}, {cond: 2000},
+        prints, [book], {yes: (cond, 'yes'), no: (cond, 'no')},
+        1000, 1060, 0.0, **kw)
+    stressed = pr.simulate(
+        {cond: (yes, no)}, {cond: 1000}, {cond: 0.01}, {cond: 2000},
+        prints, [book], {yes: (cond, 'yes'), no: (cond, 'no')},
+        1000, 1060, 0.0, queue_mult=2.0, **kw)
+    assert normal['buy_sh'] == 400.0, normal
+    assert stressed['buy_sh'] == 300.0, stressed
+    print('ladder charges touch depth below best bid             : OK')
+
+
+def test_fav_size_min_override_reaches_quote_engine(monkeypatch):
+    cond, yes, no = 'c', 'Y', 'N'
+    seen = {}
+
+    def fake_make_quotes(books, tok, vol, pys, st, tick=None, gate=None):
+        seen['fav_size_min'] = pr.shadow.CFG.get('fav_size_min')
+        return []
+
+    monkeypatch.setattr(pr.shadow, 'make_quotes', fake_make_quotes)
+    book = dict(ts=1000, cond=cond, slug='x', yes_bid=0.10, yes_ask=0.12,
+                no_bid=0.88, no_ask=0.90, yes_bid_sz=100, no_bid_sz=100,
+                yes_ask_sz=100, no_ask_sz=100)
+    pr.simulate(
+        {cond: (yes, no)}, {cond: 1000}, {cond: 0.01}, {cond: 2000},
+        [], [book], {yes: (cond, 'yes'), no: (cond, 'no')},
+        1000, 1060, 0.0, size=200.0, fav_size=200.0, fav_size_min=0.80,
+        improve=1, min_leg=0.80, max_leg=0.95, max_yes_mid=0.97)
+    assert seen['fav_size_min'] == 0.80, seen
+    print('fav-size-min override reaches quote engine            : OK')
+
+
 def test_settlement_after_replay_end_is_realized_not_marked():
     positions = {'c': dict(yes=10.0, no=0.0, yes_cost=8.0, no_cost=0.0)}
     out = pr.account_residuals(

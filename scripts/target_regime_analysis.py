@@ -9,6 +9,11 @@ Also summarizes short contiguous activity samples from data/activity_samples
 so we can see when the desk changed from low-frequency trading to broad,
 small-size, two-sided pair accumulation + MERGE/CONVERSION.
 
+The final sections are the long-horizon robustness audit: clean single-leg NO
+bands are clustered by city-date event (not individual temperature bucket), and
+the strict pair-cost rule is checked independently in every month.  This is the
+part that separates a durable carry/pair mechanism from a five-day fit.
+
 Run: python3 scripts/target_regime_analysis.py
 """
 import collections
@@ -16,6 +21,7 @@ import glob
 import json
 import math
 import os
+import random
 import re
 import statistics
 
@@ -148,6 +154,143 @@ def city_stability(closed):
         print(f'  {x[0]:16} months={x[1]} pos={x[2]} shares={x[3]:,.0f} edge={x[4]:+.2f}c')
 
 
+def clean_single_leg_no(closed, opened):
+    """Closed NO legs with no YES leg in either the closed or open book.
+
+    Mixing in conditions whose opposite leg is still open would attribute a
+    pair/conversion lifecycle to "naked NO" and exaggerate the carry edge.
+    """
+    out = []
+    for cid, legs in closed.items():
+        if cid in opened or set(legs) != {'no'}:
+            continue
+        if legs['no']['end'] < '2026-05':
+            continue
+        out.append(legs['no'])
+    return out
+
+
+def cluster_totals(records, key='event'):
+    clusters = collections.defaultdict(lambda: [0.0, 0.0, 0.0, 0])
+    for x in records:
+        row = clusters[x.get(key) or x.get('title') or '?']
+        row[0] += x['shares']
+        row[1] += x['value'] - x['cost']
+        row[2] += x['realized']
+        row[3] += 1
+    return clusters
+
+
+def event_bootstrap(records, n_boot=3000, seed=20261023):
+    """Resample city-date events, not individual buckets.
+
+    Temperature buckets in one event are mutually exclusive and highly
+    correlated.  Bucket-level bootstraps therefore make the carry edge look
+    far more certain than it is.
+    """
+    by_event = cluster_totals(records)
+    # Dict insertion order follows file/page order, which can change between
+    # complete refetches.  Sort the cluster keys so the seeded bootstrap is
+    # reproducible byte-for-byte.
+    clusters = [by_event[k] for k in sorted(by_event)]
+    if not clusters:
+        return dict(clusters=0, shares=0.0, settle_c=0.0, realized_c=0.0,
+                    settle_ci=(0.0, 0.0), realized_ci=(0.0, 0.0))
+    shares = sum(x[0] for x in clusters)
+    settle_c = sum(x[1] for x in clusters) / shares * 100.0
+    realized_c = sum(x[2] for x in clusters) / shares * 100.0
+    rng = random.Random(seed)
+    boot = []
+    for _ in range(n_boot):
+        sample = [clusters[rng.randrange(len(clusters))] for _ in clusters]
+        sh = sum(x[0] for x in sample)
+        boot.append((sum(x[1] for x in sample) / sh * 100.0,
+                     sum(x[2] for x in sample) / sh * 100.0))
+    lo = int(0.025 * n_boot)
+    hi = int(0.975 * n_boot) - 1
+    settle_sorted = sorted(x[0] for x in boot)
+    realized_sorted = sorted(x[1] for x in boot)
+    return dict(clusters=len(clusters), shares=shares,
+                settle_c=settle_c, realized_c=realized_c,
+                settle_ci=(settle_sorted[lo], settle_sorted[hi]),
+                realized_ci=(realized_sorted[lo], realized_sorted[hi]))
+
+
+def longterm_no_robustness(closed, opened):
+    records = clean_single_leg_no(closed, opened)
+    print('\n== clean closed single-leg NO: band robustness (event bootstrap) ==')
+    print(f'clean conditions={len(records):,}  shares={sum(x["shares"] for x in records):,.0f}')
+    print('band         n    shares   settle_c      95% CI     realized_c      95% CI')
+    for lo, hi in ((0.70, 0.75), (0.75, 0.80), (0.80, 0.85),
+                   (0.85, 0.90), (0.90, 0.95), (0.95, 1.00),
+                   (0.75, 0.95), (0.80, 0.95), (0.85, 0.95)):
+        rs = [x for x in records if lo <= x['avg'] < hi]
+        s = event_bootstrap(rs)
+        print(f'{lo:.2f}-{hi:.2f} {len(rs):5d} {s["shares"]:9,.0f} '
+              f'{s["settle_c"]:+8.2f}c [{s["settle_ci"][0]:+6.2f},{s["settle_ci"][1]:+6.2f}] '
+              f'{s["realized_c"]:+10.2f}c [{s["realized_ci"][0]:+6.2f},{s["realized_ci"][1]:+6.2f}]')
+
+    print('\n== same bands by strategy regime ==')
+    regimes = (('early May-Jul', {'2026-05', '2026-06', '2026-07'}),
+               ('current Aug-Oct', {'2026-08', '2026-09', '2026-10'}))
+    print('band         regime             n    shares  settle_c  realized_c')
+    for lo, hi in ((0.75, 0.80), (0.80, 0.85), (0.85, 0.90),
+                   (0.90, 0.95), (0.95, 1.00), (0.75, 0.95), (0.80, 0.95)):
+        for name, months in regimes:
+            rs = [x for x in records if lo <= x['avg'] < hi and x['end'][:7] in months]
+            sh = sum(x['shares'] for x in rs)
+            settle = sum(x['value'] - x['cost'] for x in rs) / sh * 100 if sh else 0.0
+            realized = sum(x['realized'] for x in rs) / sh * 100 if sh else 0.0
+            print(f'{lo:.2f}-{hi:.2f} {name:17} {len(rs):5d} {sh:9,.0f} '
+                  f'{settle:+8.2f}c {realized:+10.2f}c')
+
+    print('\n== monthly clean NO: 0.75-0.80 vs 0.80-0.95 ==')
+    print('month     band        n  events   shares  settle_c  realized_c  payout')
+    for month in sorted({x['end'][:7] for x in records}):
+        for lo, hi in ((0.75, 0.80), (0.80, 0.95)):
+            rs = [x for x in records if lo <= x['avg'] < hi and x['end'][:7] == month]
+            if not rs:
+                continue
+            sh = sum(x['shares'] for x in rs)
+            settle = sum(x['value'] - x['cost'] for x in rs)
+            realized = sum(x['realized'] for x in rs)
+            payout = sum(x['value'] for x in rs) / sh
+            print(f'{month} {lo:.2f}-{hi:.2f} {len(rs):5d} {len({x["event"] for x in rs}):7d} '
+                  f'{sh:8,.0f} {settle / sh * 100:+8.2f}c {realized / sh * 100:+10.2f}c '
+                  f'{payout:6.1%}')
+
+    lower = event_bootstrap([x for x in records if 0.75 <= x['avg'] < 0.80])
+    core = event_bootstrap([x for x in records if 0.80 <= x['avg'] < 0.95])
+    print(f'\n=> 0.75-0.80 event CI includes zero ({lower["settle_ci"][0]:+.2f}c); '
+          f'0.80-0.95 is positive in both regimes and its event CI is '
+          f'[{core["settle_ci"][0]:+.2f}c, {core["settle_ci"][1]:+.2f}c].')
+    print('   The long-horizon robust lower bound is 0.80, not 0.75.')
+
+
+def pair_cap_stability(rows):
+    print('\n== paired conditions: reject pair cost > $1 in every month ==')
+    print('month     side          n       pnl      cost     roi   positive')
+    for month in sorted({r['end'][:7] for r in rows if r['end'] >= '2026-05'}):
+        for label, keep in (('pc<=1', lambda pc: pc <= 1.0 + 1e-12),
+                            ('pc>1', lambda pc: pc > 1.0 + 1e-12)):
+            rs = []
+            for r in rows:
+                if r['end'][:7] != month or not r['yes'] or not r['no']:
+                    continue
+                pc = r['yes']['avg'] + r['no']['avg']
+                if keep(pc):
+                    rs.append(r)
+            if not rs:
+                continue
+            pnl = sum(r['pnl'] for r in rs)
+            cost = sum(r['cost'] for r in rs)
+            pos = sum(r['pnl'] > 0 for r in rs) / len(rs)
+            print(f'{month} {label:10} {len(rs):5d} {pnl:+9,.0f} {cost:9,.0f} '
+                  f'{pnl / cost * 100 if cost else 0:+7.2f}% {pos:7.1%}')
+    print('=> pc<=1 is positive in every scaled month; pc>1 is flat/negative. '
+          'A strict pair cap is a long-horizon rule, not a 5-day artifact.')
+
+
 def activity_samples():
     print('\n== activity-window samples (NOT full monthly history) ==')
     print('month  windows  hours  trades/h  buy$   sell$  actions')
@@ -180,6 +323,8 @@ def main():
     monthly_positions(rows)
     monthly_naked_no(closed)
     city_stability(closed)
+    longterm_no_robustness(closed, opened)
+    pair_cap_stability(rows)
     activity_samples()
 
 

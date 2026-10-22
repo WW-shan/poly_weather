@@ -197,9 +197,10 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
              size=5.0, exposure=8000.0, pair_cap=0.99, improve=1,
              pyes=None, gate=False, fav_frac=0.0, pair_at_cap=False,
              min_leg=None, max_leg=None, max_yes_mid=0.97, fav_size=None,
+             fav_size_min=None,
              max_no_spread=None, stable_3h=None, complete_naked=False,
              nontoxic=False, ladder=0, complete_max_cost=0.99,
-             queue=False, sticky=False, settle_cutoff=None,
+             queue=False, queue_mult=1.0, sticky=False, settle_cutoff=None,
              min_hours_to_end=None, max_hours_to_end=None, exclude=None):
     saved_cfg = dict(shadow.CFG)
     real_time = shadow.time.time
@@ -235,7 +236,8 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                                min_leg_price=min_leg, max_leg_price=max_leg,
                                stable_3h_tol=stable_3h, max_no_spread=max_no_spread,
                                nontoxic=nontoxic, fav_size=fav_size,
-                               fav_size_min=0.85,
+                               fav_size_min=(0.85 if fav_size_min is None
+                                             else fav_size_min),
                                fav_improve_frac=fav_frac,
                                pair_complete_at_cap=pair_at_cap,
                                complete_naked=complete_naked,
@@ -340,7 +342,13 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                             if sticky and key in persistent:
                                 order = persistent[key]
                             else:
-                                ahead = bid_sz if queue and bid is not None and px <= bid + 1e-9 else 0.0
+                                # The tape only records depth at the touch.  Every
+                                # ladder rung at/below that touch is charged the
+                                # same FIFO depth; rungs above it improve the book
+                                # and start with an empty queue.  queue_mult is a
+                                # stress knob for unobserved deeper depth.
+                                queued = queue and bid is not None and px <= bid + 1e-9
+                                ahead = bid_sz * max(1.0, queue_mult) if queued else 0.0
                                 order = [px, sz, ahead, key]
                             new_persistent[key] = order
                             qmap[(cond, leg)].append(order)
@@ -482,6 +490,9 @@ def main():
     ap.add_argument('--min-yes-mid', type=float,
                     help='hard YES-mid floor; 1.0 disables YES initiation (NO-only)')
     ap.add_argument('--fav-size', type=float)
+    ap.add_argument('--fav-size-min', type=float, default=None,
+                    help='price floor for --fav-size (default 0.85; shadow arms '
+                         'use 0.75/0.80, so pass the same value for an exact replay)')
     ap.add_argument('--max-no-spread', type=float)
     ap.add_argument('--stable-3h', type=float)
     ap.add_argument('--complete-naked', action='store_true',
@@ -498,6 +509,9 @@ def main():
     ap.add_argument('--queue', action='store_true',
                     help='FIFO model: a print must first consume the touch depth '
                          'recorded at quote time before it can fill us')
+    ap.add_argument('--queue-mult', type=float, default=1.0,
+                    help='stress multiplier for FIFO depth at/below the touch '
+                         '(default 1; e.g. 2 assumes twice the recorded depth)')
     ap.add_argument('--sticky', action='store_true',
                     help='keep an unchanged price-level order across cycles so its '
                          'FIFO queue position is not reset every 30s')
@@ -543,10 +557,12 @@ def main():
                      pyes=pyes, gate=a.gate, fav_frac=a.fav_frac,
                      pair_at_cap=a.pair_at_cap, min_leg=a.min_leg,
                      max_leg=a.max_leg, max_yes_mid=a.max_yes_mid,
-                     fav_size=a.fav_size, max_no_spread=a.max_no_spread,
+                     fav_size=a.fav_size, fav_size_min=a.fav_size_min,
+                     max_no_spread=a.max_no_spread,
                      stable_3h=a.stable_3h, complete_naked=a.complete_naked,
                      nontoxic=a.nontoxic, ladder=a.ladder,
                      complete_max_cost=a.complete_max_cost, queue=a.queue,
+                     queue_mult=a.queue_mult,
                      sticky=a.sticky, settle_cutoff=settle_cutoff,
                      min_hours_to_end=a.min_hours_to_end,
                      max_hours_to_end=a.max_hours_to_end)

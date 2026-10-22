@@ -72,18 +72,31 @@ def main():
                 seen.add(aid); rows.append(r)
             if done % 100 == 0:
                 print(f'  {done}/{len(offsets)} pages, {len(rows)} unique, {time.time()-t0:.0f}s', flush=True)
-    # retry failed pages once, sequentially
+    # Retry failed pages sequentially.  Do not silently accept a partial book:
+    # the earlier naive pagination bug omitted $254K of losing positions.
+    still_failed = []
     for off in failed:
-        d = closed_page(off)
-        if isinstance(d, list):
-            for r in d:
-                aid = r.get('asset')
-                if aid and aid not in seen:
-                    seen.add(aid); rows.append(r)
+        d = None
+        for attempt in range(4):
+            d = closed_page(off)
+            if isinstance(d, list):
+                break
+            time.sleep(1 + attempt)
+        if not isinstance(d, list):
+            still_failed.append(off)
+            continue
+        for r in d:
+            aid = r.get('asset')
+            if aid and aid not in seen:
+                seen.add(aid); rows.append(r)
     with open(a.out, 'w') as f:
         for r in rows:
             f.write(json.dumps(r, ensure_ascii=False) + '\n')
-    print(f'wrote {len(rows)} unique closed positions -> {a.out}  ({time.time()-t0:.0f}s, failed={len(failed)})')
+    print(f'wrote {len(rows)} unique closed positions -> {a.out}  '
+          f'({time.time()-t0:.0f}s, retried={len(failed)}, still_failed={len(still_failed)})')
+    if still_failed:
+        print('incomplete closed history; failed offsets:', still_failed[:20])
+        raise SystemExit(2)
 
 
 if __name__ == '__main__':

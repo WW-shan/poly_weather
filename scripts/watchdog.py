@@ -738,6 +738,32 @@ PROCS = {
                           '--fav-size', '200', '--fav-size-min', '0.80', '--ladder', '3',
                           '--cycle', '30', '--minutes', '1440'],
                          'scripts/shadow.py --state-dir data/shadow_h8l3_8095'),
+    # C47: target-sized ladder replay.  Unlike C45/C46, do NOT force every
+    # favorite leg to 200 shares: quote size follows recorded touch depth,
+    # capped at 200.  This matches the historical FIFO replay and the target's
+    # 5-share median.  With NO 0.80-0.95, stable<=3c, spread<2c, ladder3:
+    # normal FIFO +$606/$14.5K; 2x queue-depth stress +$443/$11.1K (4 pos/1 neg,
+    # max inventory $2.5K).  This is the long-horizon primary; forced-size arms
+    # remain high-capacity controls, not the baseline.
+    'shadow_h8l3n_8095': ('logs_shadow_h8l3n_8095.txt',
+                          ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h8l3n_8095',
+                           '--highest-only', '--max-exposure', '8000', '--size', '200',
+                           '--max-yes-mid', '0.7', '--min-leg-price', '0.80',
+                           '--max-leg-price', '0.95',
+                           '--stable-3h', '0.03', '--max-no-spread', '0.02', '--prewarm-mid',
+                           '--ladder', '3', '--cycle', '30', '--minutes', '1440'],
+                          'scripts/shadow.py --state-dir data/shadow_h8l3n_8095'),
+    # Same as C47 with the 0.75 lower band, as a direct band A/B under the
+    # target-sized execution model.  The long-horizon target data does not
+    # support 0.75 as the core band, so this is a control only.
+    'shadow_h8l3n_7595': ('logs_shadow_h8l3n_7595.txt',
+                          ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h8l3n_7595',
+                           '--highest-only', '--max-exposure', '8000', '--size', '200',
+                           '--max-yes-mid', '0.7', '--min-leg-price', '0.75',
+                           '--max-leg-price', '0.95',
+                           '--stable-3h', '0.03', '--max-no-spread', '0.02', '--prewarm-mid',
+                           '--ladder', '3', '--cycle', '30', '--minutes', '1440'],
+                          'scripts/shadow.py --state-dir data/shadow_h8l3n_7595'),
     # C46: five fully-settled windows, NO 0.75-0.95, stable3<=3c,
     # spread<2c, size200, five extra/deeper levels, no time-to-end gate:
     # +$741 / $16.87K buys / 4.39% / max inventory $3.98K.  This is the
