@@ -665,6 +665,18 @@ PROCS = {
                                '--fav-size', '45', '--fav-size-min', '0.85',
                                '--cycle', '30', '--minutes', '1440'],
                               'scripts/shadow.py --state-dir data/shadow_h8fav8595m3t45'),
+    # C41c: join the touch instead of paying one tick above it.  Historical
+    # nine-day m3 replay: join +$486 vs improve1 +$459 over seven settled days;
+    # target execution is also predominantly at/below bid (FINDINGS 244/246).
+    'shadow_h8fav8595m3t45j': ('logs_shadow_h8fav8595m3t45j.txt',
+                               ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h8fav8595m3t45j',
+                                '--highest-only', '--max-exposure', '8000', '--size', '45',
+                                '--max-yes-mid', '0.7', '--min-leg-price', '0.85',
+                                '--max-leg-price', '0.95', '--improve', '0',
+                                '--stable-3h', '0.03', '--max-no-spread', '0.02', '--prewarm-mid',
+                                '--fav-size', '45', '--fav-size-min', '0.85',
+                                '--cycle', '30', '--minutes', '1440'],
+                               'scripts/shadow.py --state-dir data/shadow_h8fav8595m3t45j'),
 }
 
 # Tape freshness watch: a WEDGED daemon (proxy died) keeps its pid but stops

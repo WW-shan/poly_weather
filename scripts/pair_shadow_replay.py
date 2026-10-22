@@ -62,7 +62,7 @@ def load_books(start, end, keep):
             b = json.loads(line)
         except Exception:
             continue
-        if b.get('ts', 0) < start - 1800 or b.get('ts', 0) > end:
+        if b.get('ts', 0) < start - 4 * 3600 - 1800 or b.get('ts', 0) > end:
             continue
         if b.get('cond') in keep:
             out.append(b)
@@ -124,13 +124,16 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
              size=5.0, exposure=8000.0, pair_cap=0.99, improve=1,
              pyes=None, gate=False, fav_frac=0.0, pair_at_cap=False,
              min_leg=None, max_leg=None, max_yes_mid=0.97, fav_size=None,
-             max_no_spread=None):
+             max_no_spread=None, stable_3h=None, complete_naked=False,
+             nontoxic=False):
     saved_cfg = dict(shadow.CFG)
     real_time = shadow.time.time
     st = dict(cash=0.0, realized=0.0, positions={}, merged_sets=0.0,
               _mid_hist={}, _end=ends)
     bi = pi = 0
     latest = {}
+    mid_hist = collections.defaultdict(list)
+    last_sample = {}
     settle_pnl = 0.0
     buy_cost = buy_sh = 0.0
     side_usd = collections.Counter()
@@ -150,14 +153,69 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                                max_quotes=250, max_exposure=exposure,
                                min_yes_mid=min_yes_mid, max_mid=max_yes_mid,
                                min_leg_price=min_leg, max_leg_price=max_leg,
-                               stable_3h_tol=None, max_no_spread=max_no_spread,
-                               nontoxic=False, fav_size=fav_size,
+                               stable_3h_tol=stable_3h, max_no_spread=max_no_spread,
+                               nontoxic=nontoxic, fav_size=fav_size,
                                fav_size_min=0.85,
                                fav_improve_frac=fav_frac,
-                               pair_complete_at_cap=pair_at_cap))
+                               pair_complete_at_cap=pair_at_cap,
+                               complete_naked=complete_naked))
+        def take_completions():
+            """Complete a one-sided position at the opposite ask when it locks
+            at least min_edge.  This is the target-style taker leg; the book's
+            ask size caps each take so the replay does not assume infinite depth.
+            """
+            nonlocal buy_cost, buy_sh, fill_n, max_inv_cost
+            for cond, pos in list(st['positions'].items()):
+                y, n = pos['yes'], pos['no']
+                if abs(y - n) <= 1e-9:
+                    continue
+                b = latest.get(cond)
+                if not b:
+                    continue
+                held = 'yes' if y > n else 'no'
+                opp = 'no' if held == 'yes' else 'yes'
+                qty = abs(y - n)
+                held_avg = pos[held + '_cost'] / pos[held]
+                try:
+                    ask = float(b[opp + '_ask'])
+                except Exception:
+                    continue
+                if ask <= 0 or held_avg + ask > 1 - CFG_MIN_EDGE + 1e-12:
+                    continue
+                ask_sz = float(b.get(opp + '_ask_sz') or qty)
+                qty = min(qty, size, ask_sz)
+                if qty <= 0:
+                    continue
+                inv_cost = sum(p2['yes_cost'] + p2['no_cost']
+                               for p2 in st['positions'].values())
+                if inv_cost + qty * ask > exposure + 1e-9:
+                    continue
+                pos[opp] += qty
+                pos[opp + '_cost'] += qty * ask
+                buy_cost += qty * ask
+                buy_sh += qty
+                side_usd[opp] += qty * ask
+                side_sh[opp] += qty
+                fill_n += 1
+                merge_pairs(st, cond, merge_pnl, pc_list, pc_bins)
+                inv_cost = sum(p2['yes_cost'] + p2['no_cost']
+                               for p2 in st['positions'].values())
+                max_inv_cost = max(max_inv_cost, inv_cost)
+
+        CFG_MIN_EDGE = float(shadow.CFG.get('min_edge', 0.01))
         for t in range(start, end, 30):
             while bi < len(books) and books[bi]['ts'] <= t:
                 b = books[bi]; latest[b['cond']] = b; bi += 1
+                c = b['cond']
+                try:
+                    mid = (float(b['no_bid']) + float(b['no_ask'])) / 2.0
+                except Exception:
+                    continue
+                if c not in last_sample or b['ts'] - last_sample[c] >= 600:
+                    mid_hist[c].append([int(b['ts']), round(mid, 4)])
+                    last_sample[c] = b['ts']
+                    if len(mid_hist[c]) > 24:
+                        del mid_hist[c][:-24]
             recent = {c: b for c, b in latest.items() if t - b['ts'] <= 900}
             pys = {}
             if gate and pyes:
@@ -169,6 +227,7 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                     if i >= 0:
                         pys[c] = arr[i][1]
             shadow.time.time = lambda t=t: t
+            st['_mid_hist'] = mid_hist
             out = shadow.make_quotes(recent, tok, vol, pys, st, tick, gate=gate)
             quotes_n += len(out)
             qmap = collections.defaultdict(list)
@@ -220,6 +279,8 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                 inv_cost = sum(p2['yes_cost'] + p2['no_cost']
                                for p2 in st['positions'].values())
                 max_inv_cost = max(max_inv_cost, inv_cost)
+            if complete_naked:
+                take_completions()
         settled = json.load(open('data/settled_cache.json'))
         marks = {c: ((float(b['yes_bid']) + float(b['yes_ask'])) / 2.0,
                      (float(b['no_bid']) + float(b['no_ask'])) / 2.0)
@@ -284,6 +345,15 @@ def main():
     ap.add_argument('--max-yes-mid', type=float, default=0.97)
     ap.add_argument('--fav-size', type=float)
     ap.add_argument('--max-no-spread', type=float)
+    ap.add_argument('--stable-3h', type=float)
+    ap.add_argument('--complete-naked', action='store_true',
+                    help='take the opposite ask to complete a pair when it still '
+                         'locks min_edge (target-style taker completion)')
+    ap.add_argument('--nontoxic', action='store_true',
+                    help='skip buckets with adverse 1h/3h NO drift (same rule as shadow)')
+    ap.add_argument('--improve', type=int,
+                    help='quote this many ticks relative to the touch; negative '
+                         'tests a deeper resting bid (default: replay 1 and 0)')
     a = ap.parse_args()
     start, end = epoch(a.start), epoch(a.end)
     tok, vol, tick, ends, keep = load_meta()
@@ -298,14 +368,21 @@ def main():
               'for the recent recorder period); nothing replayed')
         return
     sfx = f'_f{a.fav_frac:g}' if a.fav_frac else ''
-    for name, floor, improve in ((f'h8s5_i1{sfx}', 0.0, 1), (f'h8s5_i0{sfx}', 0.0, 0),
-                                 (f'h8s5y10_i1{sfx}', 0.10, 1), (f'h8s5y10_i0{sfx}', 0.10, 0)):
+    if a.improve is None:
+        configs = ((f'h8s5_i1{sfx}', 0.0, 1), (f'h8s5_i0{sfx}', 0.0, 0),
+                   (f'h8s5y10_i1{sfx}', 0.10, 1), (f'h8s5y10_i0{sfx}', 0.10, 0))
+    else:
+        configs = ((f'h8s5_i{a.improve}{sfx}', 0.0, a.improve),
+                   (f'h8s5y10_i{a.improve}{sfx}', 0.10, a.improve))
+    for name, floor, improve in configs:
         s = simulate(tok, vol, tick, ends, prints, books, amap, start, end, floor,
                      size=a.size, exposure=a.exposure, improve=improve,
                      pyes=pyes, gate=a.gate, fav_frac=a.fav_frac,
                      pair_at_cap=a.pair_at_cap, min_leg=a.min_leg,
                      max_leg=a.max_leg, max_yes_mid=a.max_yes_mid,
-                     fav_size=a.fav_size, max_no_spread=a.max_no_spread)
+                     fav_size=a.fav_size, max_no_spread=a.max_no_spread,
+                     stable_3h=a.stable_3h, complete_naked=a.complete_naked,
+                     nontoxic=a.nontoxic)
         buy = s['buy_cost']
         print(f'\n{name}: fills={s["fills"]:,} buy=${buy:,.0f} sh={s["buy_sh"]:,.0f} '
               f'NO$={s["no_usd"]/buy if buy else 0:.1%} merged={s["merged"]:,.0f} '

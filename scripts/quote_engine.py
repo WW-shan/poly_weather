@@ -95,11 +95,15 @@ def quote_bucket(b, cfg, inv=None, p_yes=None, p_alt=None):
     inn_avg = inv[3] if len(inv) > 3 else 0.0
     # skew: if long Yes, push No harder and pull Yes back
     skew = max(-2, min(2, (inn - iy) / max(max_sz, 1)))
-    y_improve = tick if (skew >= 0 and cfg.get('improve', 1)) else 0
-    n_improve = tick if (skew <= 0 and cfg.get('improve', 1)) else 0
+    improve = int(cfg.get('improve', 1))
+    y_improve = improve * tick if skew >= 0 else 0
+    n_improve = improve * tick if skew <= 0 else 0
 
-    qy = round(yb + y_improve, 4)
-    qn = round(nb + n_improve, 4)
+    # A negative improve rests one or more ticks BELOW the touch.  The target
+    # desk gets about a quarter of its passive fills there (FINDINGS §244), so
+    # this is an explicit depth experiment, not a way to pay above the ask.
+    qy = max(tick, round(yb + y_improve, 4))
+    qn = max(tick, round(nb + n_improve, 4))
     # favourite-leg aggressiveness (C7).  A 1-tick improve is invisible on a
     # thin book: the leg priced near 1 rarely trades at the touch, so we only
     # ever fill the cheap (toxic) leg.  Bid the >0.5 leg a fraction of the way

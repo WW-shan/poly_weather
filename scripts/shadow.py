@@ -787,8 +787,8 @@ def main():
                     help='C10: quote size for the leg priced >= fav-size-min '
                          '(default 0.90; target desk uses median 8 there vs 5)')
     ap.add_argument('--improve', type=int, default=None,
-                    help='C17: ticks to improve the touch (default 1). 0=join the '
-                         'best bid; target entry edge suggests it may be joining.')
+                    help='C17: ticks relative to the touch (default 1). 0=join; '
+                         'negative=rest below it (deep-quote A/B).')
     ap.add_argument('--fav-size-min', type=float, default=None,
                     help='C16: price floor for fav-size (default 0.90; use 0.70 '
                          'to also size up the profitable 0.7-0.9 NO insurance leg)')
