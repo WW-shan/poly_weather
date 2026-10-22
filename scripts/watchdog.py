@@ -439,7 +439,8 @@ PROCS = {
                        '--highest-only', '--max-exposure', '8000', '--size', '5',
                        '--max-yes-mid', '0.7', '--min-yes-mid', '0.10',
                        '--fav-size', '10', '--fav-size-min', '0.70',
-                       '--flatten-naked', '--flatten-min', '1', '--flatten-max-loss-frac', '0.25',
+                       '--flatten-naked', '--flatten-min', '1', '--flatten-grace', '900',
+                       '--flatten-max-loss-frac', '0.25',
                        '--cycle', '30', '--minutes', '1440'],
                       'scripts/shadow.py --state-dir data/shadow_h8parb'),
 }

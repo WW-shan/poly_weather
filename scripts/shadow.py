@@ -61,7 +61,8 @@ CFG = dict(size=20, min_size=5, min_edge=0.01, tick=0.001, improve=1,
            min_vol24=25, max_spread=0.15, mid_tol=0.02,
            min_p_side=0.02, max_quotes=250, max_exposure=2000.0,
            pair_complete_at_cap=False,
-           flatten_naked=False, flatten_min=1.0, flatten_max_loss_frac=None)
+           flatten_naked=False, flatten_min=1.0, flatten_max_loss_frac=None,
+           flatten_grace=900)
 
 # Settlement checks must never monopolise the quote loop.  A slow proxy can
 # make each CLOB /markets call take tens of seconds; 40 serial calls then put
@@ -341,28 +342,36 @@ def do_merges(st, events_fh, min_pair=0.0):
     return n
 
 
-def flatten_naked(st, events_fh, books, cfg):
+def flatten_naked(st, events_fh, books, cfg, now=None):
     """Sell residual naked shares at the current bid instead of holding them to
-    settlement.
+    settlement, AFTER a grace period so pairs can still complete across cycles.
 
     The reference desk's failure mode is exactly this: its paired merges earn a
     thin edge, but the unpaired legs it carries to expiry bleed it all back
     (naked YES -$39K, naked NO -$83K, open tail -$14K).  This step converts that
-    uncertain settlement loss into a small, known spread cost: after merges, any
-    excess of one leg over the other is sold at the touch bid and booked as
-    realized P&L.  Off by default so existing arms are unchanged.
+    uncertain settlement loss into a small, known spread cost: once a bucket has
+    been one-sided for longer than `flatten_grace` seconds, the excess is sold at
+    the touch bid and booked as realized P&L.  Off by default.
 
     Caveats (documented): fills at the recorded best bid assume external depth
     there; if our own quote is the touch this is optimistic.
     """
     if not cfg.get('flatten_naked'):
         return 0.0
+    now = time.time() if now is None else now
     min_qty = float(cfg.get('flatten_min') or 0.0)
+    grace = float(cfg.get('flatten_grace') or 0.0)
     max_loss_frac = cfg.get('flatten_max_loss_frac')
     sold = 0.0
     for cond, pos in st['positions'].items():
         y, n = pos.get('yes', 0.0), pos.get('no', 0.0)
         if abs(y - n) <= 1e-9:
+            pos.pop('naked_since', None)
+            continue
+        # remember when this bucket first became one-sided
+        if 'naked_since' not in pos:
+            pos['naked_since'] = now
+        if now - pos['naked_since'] < grace:
             continue
         leg = 'yes' if y > n else 'no'
         qty = abs(y - n)
@@ -388,11 +397,13 @@ def flatten_naked(st, events_fh, books, cfg):
         st['realized'] += pnl
         pos[leg] -= qty
         pos[leg + '_cost'] -= cost
+        pos.pop('naked_since', None)
         sold += qty
         events_fh.write(json.dumps(dict(ev='flatten', ts=int(time.time()), cond=cond,
             leg=leg, price=round(bid, 4), size=round(qty, 4), avg=round(avg, 4),
             pnl=round(pnl, 4))) + '\n')
     return sold
+
 
 HIST_END_FILES = ('data/tape/universe.json', 'data/tape/universe_hist.jsonl')
 
@@ -678,6 +689,9 @@ def main():
     ap.add_argument('--flatten-max-loss-frac', type=float, default=None,
                     help='skip flattening if (avg-bid)/avg exceeds this fraction '
                          '(avoid dumping only the worst marks)')
+    ap.add_argument('--flatten-grace', type=float, default=900,
+                    help='seconds a bucket must stay one-sided before flattening '
+                         '(lets pairs complete across cycles; default 900)')
     ap.add_argument('--min-p-side', type=float, default=None,
                     help='C11: dead-leg filter.  Do not quote a leg unless the '
                          'model (and market mid) put it at least this far from 0. '
@@ -737,7 +751,8 @@ def main():
         CFG['flatten_naked'] = True
         CFG['flatten_min'] = a.flatten_min
         CFG['flatten_max_loss_frac'] = a.flatten_max_loss_frac
-        print(f"flatten_naked ON (min={a.flatten_min}, max_loss_frac={a.flatten_max_loss_frac})", flush=True)
+        CFG['flatten_grace'] = a.flatten_grace
+        print(f"flatten_naked ON (min={a.flatten_min}, grace={a.flatten_grace}s, max_loss_frac={a.flatten_max_loss_frac})", flush=True)
     if a.max_spread is not None:
         CFG['max_spread'] = a.max_spread
         print(f"max_spread = {a.max_spread}", flush=True)
@@ -800,7 +815,7 @@ def main():
 
         fills = process_prints(prints, st, ev, now_book)
         merged = do_merges(st, ev)
-        flattened = flatten_naked(st, ev, books, CFG)
+        flattened = flatten_naked(st, ev, books, CFG, now_book)
         # close previous intervals, open new ones
         for iv in st['intervals']:
             if iv['t1'] is None: iv['t1'] = int(now_book)

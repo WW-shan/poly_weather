@@ -11,10 +11,12 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import shadow
 
 
-def run_case(cfg, positions, books):
+def run_case(cfg, positions, books, now=1000.0):
+    cfg = dict(cfg)
+    cfg.setdefault('flatten_grace', 0)   # tests default to immediate unless overridden
     st = dict(cash=100.0, realized=0.0, positions=positions, merged_sets=0.0)
     fh = io.StringIO()
-    sold = shadow.flatten_naked(st, fh, books, cfg)
+    sold = shadow.flatten_naked(st, fh, books, cfg, now)
     evs = [json.loads(l) for l in fh.getvalue().splitlines() if l.strip()]
     return st, sold, evs
 
@@ -69,7 +71,17 @@ def main():
                              {'c1': dict(yes_bid=0.40, no_bid=0.5)})
     assert approx(sold, 10.0)
 
-    print("test_flatten: all 6 cases passed")
+    # 7) grace period: one-sided but not yet old enough -> hold; then after grace -> sell
+    cfg = {'flatten_naked': True, 'flatten_grace': 300}
+    st = dict(cash=100.0, realized=0.0,
+              positions={'c1': dict(yes=10.0, no=0.0, yes_cost=5.0, no_cost=0.0)}, merged_sets=0.0)
+    fh = io.StringIO()
+    assert shadow.flatten_naked(st, fh, {'c1': dict(yes_bid=0.48, no_bid=0.5)}, cfg, 1000.0) == 0.0
+    assert st['positions']['c1'].get('naked_since') == 1000.0
+    assert shadow.flatten_naked(st, fh, {'c1': dict(yes_bid=0.48, no_bid=0.5)}, cfg, 1100.0) == 0.0  # <300s
+    assert approx(shadow.flatten_naked(st, fh, {'c1': dict(yes_bid=0.48, no_bid=0.5)}, cfg, 1400.0), 10.0)  # >=300s
+
+    print("test_flatten: all 7 cases passed")
 
 
 if __name__ == '__main__':
