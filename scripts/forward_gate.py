@@ -28,6 +28,7 @@ CANDIDATES = [
     # lower edge, to try to lift fills/min without adding cheap lottery legs.
     ('data/shadow_h8fav6c10', 'fav-only 10s cycle', 8000.0),
     ('data/shadow_h8fav6f_e5', 'fav-only 0.5c edge', 8000.0),
+    ('data/shadow_h8fav6n', 'NO-only fav >=0.60', 8000.0),
 ]
 # CONCLUSION §0-A6: fpm is a bonus, NOT a veto.  High fpm via fast requote
 # degrades pickoff (30-34% -> 50-68%); target's 4.5 fills/min is a losing
