@@ -13,15 +13,19 @@
 本文件是"最终结论"的唯一落点:每批判定落地后更新一次,全部批次 100% 结算
 并完成 §0 规则核对后,才把标题改为 FINAL。
 
-## 0-A. 目标地址基准的定性(2026-10-22,详见 TARGET_OPERATIONS.md)
+## 0-A. 目标地址基准的定性(2026-10-22 更新,详见 TARGET_OPERATIONS.md / §135)
 
-参照地址 `0x496f76…FA5D` **不是盈利基准**。它"只买不卖、双边挂单、靠 merge/convert
-回收、把输的 YES 腿持有到归零":realized +$62,350,但终身持仓 unrealized −$119,200,
-**真实净 −$56,850**;亏损几乎全来自 0.0–0.1 YES 桶(107 万股、净 −$65,985)。
-两窗口(10-09~13、10-21~22)均 **100% BUY、零 SELL**,99% highest-temperature,size 5。
-因此"达到甚至超越他的策略"= **做到正 EV**(而非复制其 4.5 fills/min 的高频亏损结构);
-其唯一正 EV 元素(只买 favorite 腿 + 成对 merge + 不持 cheap YES)已被 favorite-only
-吸收,其余是它的亏损结构,不复制。
+**更正:目标是长期盈利的,不是亏损基准。** 早前 `target_pnl.py` 只加未平仓持仓(且被
+10,500 截断),漏掉 `/closed-positions` 的已平仓 realized。全量核实:closed realized
+**+$332K**(44,479 笔)、open realized +$96.5K、open unrealized −$163.5K →
+**终身净 ≈ +$265K,ROI ≈ 21.6%(成本 ~$1.23M)**。`/v2/leaderboard`(−$132/volume $10.8K)
+口径不可用。
+- 利润引擎 = **买被低估的 YES(尤其廉价 YES 0–0.2,ROI 171–179%;YES 全腿 ROI 97%)**;
+  NO 腿仅 ROI 9%。机制=市场系统性低估温度桶 YES(反转 longshot 偏差),maker 买在 fair
+  之下、持有到兑付。
+- 因此"超越他的策略"不是"做到正 EV"这么低的标准,而是要**复制/超过其 YES-buying 的
+  长期 edge**;favorite-only(避开 cheap YES)可能是砍掉主 edge 的错误方向,需按长期口径
+  重估(§135)。
 
 > 数据来源纪律:`realized+settled`(audit 口径)为准,`eq_wx` 只作参考、不得用于裁决(§86)。
 
