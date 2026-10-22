@@ -472,6 +472,17 @@ PROCS = {
                        '--flatten-max-loss-frac', '0.25',
                        '--cycle', '30', '--minutes', '1440'],
                       'scripts/shadow.py --state-dir data/shadow_h8comp'),
+    # C30: scale the current front-runner (favourite-only h8fav6f) up to
+    # rewardsMinSize on the favourite leg (fav-size 20 >= 20) -- tests whether
+    # the +5-6c/share merge edge survives larger size (absolute profit 2x) and
+    # sets up the reward-capture upside that the target (size 5) forfeits.
+    'shadow_h8fav6f20': ('logs_shadow_h8fav6f20.txt',
+                         ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h8fav6f20',
+                          '--highest-only', '--max-exposure', '8000', '--size', '5',
+                          '--max-yes-mid', '0.7', '--min-leg-price', '0.60',
+                          '--fav-size', '20', '--fav-size-min', '0.60',
+                          '--cycle', '30', '--minutes', '1440'],
+                         'scripts/shadow.py --state-dir data/shadow_h8fav6f20'),
 }
 
 # Tape freshness watch: a WEDGED daemon (proxy died) keeps its pid but stops
