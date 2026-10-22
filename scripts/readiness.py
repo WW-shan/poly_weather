@@ -89,26 +89,35 @@ def gate5():
 
 
 def gate6():
-    """The actual live candidate must have a positive real-settled cohort."""
-    p = 'data/shadow_h8fav6g/events.jsonl'
-    if not os.path.exists(p):
-        return False, 'h8fav6g events missing'
-    settles = []
-    for line in open(p):
-        line = line.strip()
-        if not line:
+    """Every favorite-only live candidate must have a positive real settle."""
+    out = []
+    ok_all = True
+    for arm in ('h8fav6f', 'h8fav6g'):
+        p = f'data/shadow_{arm}/events.jsonl'
+        if not os.path.exists(p):
+            out.append(f'{arm}: missing')
+            ok_all = False
             continue
-        try:
-            e = json.loads(line)
-        except Exception:
-            continue
-        if e.get('ev') == 'settle':
-            settles.append(e)
-    n = len(settles)
-    pnl = sum(float(e.get('pnl') or 0) for e in settles)
-    if n == 0:
-        return False, '0 settled conditions yet (candidate holds 10-22/10-23 cohorts)'
-    return pnl > 0, f'{n} settled conditions, net ${pnl:+.2f}'
+        settles = []
+        for line in open(p):
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                e = json.loads(line)
+            except Exception:
+                continue
+            if e.get('ev') == 'settle':
+                settles.append(e)
+        n = len(settles)
+        pnl = sum(float(e.get('pnl') or 0) for e in settles)
+        if n == 0:
+            out.append(f'{arm}: 0 settled')
+            ok_all = False
+        else:
+            out.append(f'{arm}: {n} settled ${pnl:+.2f}')
+            ok_all = ok_all and pnl > 0
+    return ok_all, '; '.join(out) + ' (candidates hold 10-22/10-23 cohorts)'
 
 
 def settlement_progress():
@@ -150,7 +159,7 @@ def main():
         ('G3 verdict_preflight', gate3),
         ('G4 forward_gate 120h', gate4),
         ('G5 h8s5 model settle', gate5),
-        ('G6 h8fav6g live settle', gate6),
+        ('G6 favorite-only real settle', gate6),
     ]
     print('=' * 78)
     print(f'LIVE READINESS   {time.strftime("%Y-%m-%d %H:%M:%S")}')
