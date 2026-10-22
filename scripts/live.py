@@ -1075,6 +1075,7 @@ def apply_config(a):
              ('max_mid', getattr(a, 'max_yes_mid', None)),
              ('min_yes_mid', getattr(a, 'min_yes_mid', None)),
              ('min_leg_price', getattr(a, 'min_leg_price', None)),
+             ('max_leg_price', getattr(a, 'max_leg_price', None)),
              ('pair_complete_at_cap', getattr(a, 'pair_complete_at_cap', None)),
              ('max_quotes', getattr(a, 'max_quotes', None))]
     for k, v in pairs:
@@ -1095,7 +1096,8 @@ def show_config():
     books, tok, vol, tick, pys = ctx
     quotes, _ = target_quotes({}, ctx)
     keys = ('size', 'min_size', 'min_edge', 'max_spread', 'mid_tol',
-            'min_p_side', 'min_yes_mid', 'min_leg_price', 'max_mid', 'fav_size', 'fav_size_min',
+            'min_p_side', 'min_yes_mid', 'min_leg_price', 'max_leg_price', 'max_mid',
+            'fav_size', 'fav_size_min',
             'max_quotes', 'max_exposure', 'fav_improve_frac', 'improve',
             'pair_complete_at_cap')
     print("effective shadow.CFG:", {k: shadow.CFG.get(k) for k in keys})
@@ -1159,6 +1161,9 @@ def main():
     ap.add_argument('--min-leg-price', type=float, default=None,
                     help='C19: never initiate a leg below this price (e.g. 0.60); '
                          'pair completion is still allowed')
+    ap.add_argument('--max-leg-price', type=float, default=None,
+                    help='C33: never initiate a leg above this price (e.g. 0.95); '
+                         '0.95-1.00 only earns +2.67c/sh vs +6.10c at 0.90-0.95')
     ap.add_argument('--pair-complete-at-cap', action='store_true',
                     help='C24: price a held-leg completion at the highest maker '
                          'price that still locks min_edge')
