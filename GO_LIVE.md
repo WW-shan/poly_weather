@@ -21,7 +21,7 @@
 > **上线硬门(全部满足才通知用户上 VPS)**:①`CONCLUSION.md` 改为 **FINAL**;
 > ②`verdict_preflight.py` → **READY**;③`forward_gate.py --min-age 120` 有候选 **PASS**;
 > ④**favorite-only 候选 `h8fav6f`/`h8fav6g` 真实 settle 净为正**(10-22/10-23 cohort);
-> ⑤`h8fav6f20` 在 size20 的 merge/裸腿实测为正(奖励另记账);⑥`h8fav6h6` 时间门 A/B
+> ⑤`h8fav6f20` 在 size20 的 merge/裸腿实测(realized +$48 / manual mark +$4,仍很薄);⑥`h8fav6h6` 时间门 A/B
 > 不劣于 h8fav6f(若更优则切换)。对称盘不再作为实盘门禁。
 > **预计时间线**:10-20 到 100% 约 **10-25~29**(157 个未结里有 **16 个真正未定**的
 > 最低温市场:Seoul/London/Istanbul/Tel Aviv,若进 UMA 争议最长可拖 7 天),
@@ -38,10 +38,11 @@
 > 存活,并为“merge+奖励”双收益铺路——奖励需实盘首日单独记账验证。③最终候选仍以 G6(h8fav6f
 > 10-22 真实 settle>0)+ h8fav6f20 尺寸存活为准,未过不得上真钱。
 >
-> **奖励杠杆(§154)**:`reward_watch` 估 favorite 腿放大到 rewardsMinSize=20(`h8fav6f20`)奖励上限
-> ≈ **$1,284/天**(164 市场,compQ≈0 的上限;真实份额按竞争折算,可能 10–30%)。size5/10 为 $0。
-> 这是目标完全拿不到的额外收益,是**超越目标的主路径**;但奖励不在影子 P&L 内,**必须实盘首日单独记账验证**。
-> 因此实盘建议:先 favorite-only(size5/10)验证 merge+settle(G6),随后叠加 fav-size20 抓奖励。
+> **奖励杠杆(修正 §208, 2026-10-23 00:4x)**:$1,284/天是 164 市场峰值上限,**不是可持续 run-rate**。
+> 按 `h8fav6f20` 当前真实挂单,`reward_watch` 只有 **8–10 个 reward-eligible 市场、约 $28/天上限**;
+> 148 个 active interval、225/226 裸腿、cash −$6,290、manual mark +$4。原因是便宜对侧 size5
+> 低于 `rewardsMinSize=20`,且资金被裸腿占用。奖励只能当 **$28/天量级** 的补充,不能作为
+> favorite-only 盈利性的主论据;若要放大,需两边都 20 股 + 更多资本,超出 $8K 的舒适范围。
 > 三条独立证据（目标自身反事实 +$288/7.7h、两天 tape +4.04¢/股、forward arm）
 > 都指向 `min_leg_price=0.60`。
 > 并行研究 arm(不参与主判据):`shadow_h8c30`(cycle 30s 测重挂深度)、

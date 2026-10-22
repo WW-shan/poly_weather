@@ -7373,3 +7373,27 @@ API 现金合计 **$2,723**，看起来像一笔额外收益。但负风险转�
   是否存在这种瞬时错价。
 - **策略结论**：不把 CONVERSION 当作独立 alpha 加入；继续只做“同桶 YES+NO merge + favorite carry”。
   如果未来实盘看到事件内 `sum NO > N-1` 的瞬时错价，再单独做转换套利，且必须用当时盘口记账。
+
+## 208. 奖励上限重大修正：$1,284/天是 164 市场峰值上限，实际 h8fav6f20 只有约 $28/天（2026-10-23 00:4x）
+
+§154 的 `$1,283.56/天` 是**理论上限**：假设 164 个 reward-eligible 市场全部有我们的
+size-20 双边挂单、且 compQ≈0。用 `reward_watch.py` 对 `h8fav6f20` 的**当前真实挂单**重算：
+
+```
+=== data/shadow_h8fav6f20: estimated reward ceiling $27.99/day over 6 markets ===
+[diag] active_iv=148 reward-eligible markets=8 quote_sizes=[5.0, 20]
+```
+
+- 只有 **8–10 个条件**真正进入奖励计分；148 个 active interval 里绝大多数是**单边 favorite NO**，
+  对侧 YES 只有 5 股。
+- 奖励规则 `rewards_yield.order_score`: **`size < rewardsMinSize` 直接 score=0**。`fav_size=20`
+  只放大 favorite 腿，便宜对侧仍是 `size=5 < rew_min=20`，所以多数市场的 `Qmin` 只有单边
+  1/3 credit，甚至为 0。
+- 同时 `h8fav6f20` 已有 **989 fills / 226 positions / 225 裸腿**，cash **−$6,290**，
+  realized +$48，按当前盘口手工 mark 只有 **+$4**——资金被裸腿占用，无法继续覆盖 164 市场。
+- 因此：**奖励不是 $1,284/天的稳定现金流，实际是 $28/天量级的补充**。要放大奖励，必须
+  两边都挂 ≥`rewardsMinSize`（20 股），resting notional 和裸腿风险都会显著上升；在 $8K 账户内
+  不可能同时覆盖 164 个市场。
+- **对结论的影响**：favorite-only 的盈利性不能靠“+$1,284/天奖励”来论证；奖励只能作为
+  小额 upside，实盘首日单独记账。超越目标的路径回到 **favorite maker carry + 严格配对纪律**，
+  而不是奖励幻想。
