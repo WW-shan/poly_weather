@@ -58,5 +58,69 @@ def test_ladder_fills_multiple_price_levels(monkeypatch):
     print('ladder fills touch then one deeper level              : OK')
 
 
+def test_settlement_after_replay_end_is_realized_not_marked():
+    positions = {'c': dict(yes=10.0, no=0.0, yes_cost=8.0, no_cost=0.0)}
+    out = pr.account_residuals(
+        positions, {'c': 2000}, {'c': {'yes': True, 'no': False}},
+        {'c': (0.90, 0.10)}, settle_cutoff=3000)
+    assert out['settled_cost'] == 8.0, out
+    assert out['settle_pnl'] == 2.0, out
+    assert out['mark_cost'] == 0.0, out
+    assert out['unresolved_cost'] == 0.0, out
+
+
+def test_unsettled_position_is_not_counted_as_a_mark_loss():
+    positions = {'c': dict(yes=0.0, no=10.0, yes_cost=0.0, no_cost=8.0)}
+    out = pr.account_residuals(
+        positions, {'c': 3000}, {}, {'c': (0.90, 0.10)},
+        settle_cutoff=2000)
+    assert out['settle_pnl'] == 0.0, out
+    assert out['mark_pnl'] == -7.0, out
+    assert out['unresolved_cost'] == 8.0, out
+    assert out['settled_cost'] == 0.0, out
+
+
+def test_merge_plus_residual_cost_reconciles_to_buys(monkeypatch):
+    cond, yes, no = 'c', 'Y', 'N'
+
+    def fake_make_quotes(books, tok, vol, pys, st, tick=None, gate=None):
+        return [(1.0, cond, dict(side='BUY', token=yes, price=0.40, size=100),
+                 dict(side='BUY', token=no, price=0.50, size=100))]
+
+    monkeypatch.setattr(pr.shadow, 'make_quotes', fake_make_quotes)
+    book = dict(ts=1000, cond=cond, slug='x', yes_bid=0.40, yes_ask=0.44,
+                no_bid=0.50, no_ask=0.54, yes_bid_sz=0, no_bid_sz=0,
+                yes_ask_sz=100, no_ask_sz=100)
+    prints = [dict(ts=1001, cond=cond, asset=yes, side='SELL', price=0.40, size=100),
+              dict(ts=1002, cond=cond, asset=no, side='SELL', price=0.50, size=100)]
+    out = pr.simulate(
+        {cond: (yes, no)}, {cond: 1000}, {cond: 0.01}, {cond: 3000},
+        prints, [book], {yes: (cond, 'yes'), no: (cond, 'no')},
+        1000, 1060, 0.0, size=100.0, improve=0,
+        min_leg=0.0, max_leg=1.0, max_yes_mid=1.0, settle_cutoff=3000)
+    assert out['buy_cost'] == 90.0, out
+    assert out['merge_cost'] + out['residual_cost'] == out['buy_cost'], out
+    assert out['realized_total'] == 10.0, out
+
+
+def test_simulate_gives_quote_engine_parseable_end_dates(monkeypatch):
+    cond, yes, no = 'c', 'Y', 'N'
+    seen = {}
+
+    def fake_make_quotes(books, tok, vol, pys, st, tick=None, gate=None):
+        seen['end'] = st['_end'][cond]
+        return []
+
+    monkeypatch.setattr(pr.shadow, 'make_quotes', fake_make_quotes)
+    book = dict(ts=1000, cond=cond, slug='x', yes_bid=0.10, yes_ask=0.12,
+                no_bid=0.88, no_ask=0.90, yes_bid_sz=0, no_bid_sz=0,
+                yes_ask_sz=100, no_ask_sz=100)
+    pr.simulate(
+        {cond: (yes, no)}, {cond: 1000}, {cond: 0.01}, {cond: 2000},
+        [], [book], {yes: (cond, 'yes'), no: (cond, 'no')},
+        1000, 1060, 0.0, min_leg=0.0, max_leg=1.0, max_yes_mid=1.0)
+    assert pr.shadow.end_epoch(seen['end']) == 2000, seen
+
+
 if __name__ == '__main__':
     raise SystemExit('run with pytest')

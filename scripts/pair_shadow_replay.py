@@ -31,7 +31,26 @@ def epoch(s):
         tzinfo=dt.timezone.utc).timestamp())
 
 
-def load_meta():
+def load_family(slug, family):
+    if family == 'highest':
+        return 'highest-temperature' in slug
+    if family == 'lowest':
+        return 'lowest-temperature' in slug
+    if family == 'temperature':
+        return ('highest-temperature' in slug) or ('lowest-temperature' in slug)
+    if family == 'precip':
+        return 'precipitation' in slug
+    if family == 'snow':
+        return 'snow' in slug
+    if family == 'weather':
+        return any(x in slug for x in ('highest-temperature', 'lowest-temperature',
+                                       'precipitation', 'snow'))
+    if family == 'all':
+        return True
+    raise ValueError(f'unknown family {family!r}')
+
+
+def load_meta(family='highest'):
     tok, vol, tick, end, slug = {}, {}, {}, {}, {}
     for line in open('data/tape/universe_hist.jsonl'):
         try:
@@ -51,7 +70,7 @@ def load_meta():
                     end[c] = epoch(r['end'])
                 except Exception:
                     pass
-    keep = {c for c, s in slug.items() if 'highest-temperature' in s}
+    keep = {c for c, s in slug.items() if load_family(s, family)}
     return tok, vol, tick, end, keep
 
 
@@ -111,6 +130,7 @@ def merge_pairs(st, cond, merge_pnl, pc_list, pc_bins):
         p['yes_cost'] -= m * ya; p['no_cost'] -= m * na
         st['cash'] += m
         st['realized'] += m - cost
+        st['merged_cost'] = st.get('merged_cost', 0.0) + cost
         merge_pnl.append(m - cost)
         pc_list.append(ya + na)
         pc = ya + na
@@ -118,6 +138,59 @@ def merge_pairs(st, cond, merge_pnl, pc_list, pc_bins):
         row = pc_bins[b]
         row[0] += 1; row[1] += m; row[2] += m - cost
         st['merged_sets'] = st.get('merged_sets', 0.0) + m
+def end_iso_map(ends):
+    """Epoch end map -> ISO strings expected by shadow.make_quotes."""
+    return {c: dt.datetime.utcfromtimestamp(int(e)).strftime('%Y-%m-%dT%H:%M:%SZ')
+            for c, e in ends.items() if e}
+
+
+def account_residuals(positions, ends, settled, marks, settle_cutoff):
+    """Split remaining inventory into realized settlement, mark, and unknown.
+
+    A position is realized when its market end is at or before ``settle_cutoff``
+    and a definite winner exists.  That intentionally allows holding inventory
+    past the replay window until its real settlement.  A missing winner is NOT
+    a zero: it stays in ``unresolved_cost`` and is never folded into realized
+    P&L.  Mid marks are reported separately.
+    """
+    out = dict(settle_pnl=0.0, mark_pnl=0.0, settled_cost=0.0,
+               mark_cost=0.0, unknown_cost=0.0, residual_sh=0.0,
+               residual_cost=0.0, resid_yes_sh=0.0, resid_no_sh=0.0,
+               resid_yes_cost=0.0, resid_no_cost=0.0,
+               settle_yes_pnl=0.0, settle_no_pnl=0.0,
+               mark_yes_pnl=0.0, mark_no_pnl=0.0, settle_payout=0.0)
+    for c, p in positions.items():
+        qy, qn = p['yes'], p['no']
+        if qy <= 1e-9 and qn <= 1e-9:
+            continue
+        cost = p['yes_cost'] + p['no_cost']
+        out['residual_sh'] += qy + qn
+        out['residual_cost'] += cost
+        out['resid_yes_sh'] += qy
+        out['resid_no_sh'] += qn
+        out['resid_yes_cost'] += p['yes_cost']
+        out['resid_no_cost'] += p['no_cost']
+        s = settled.get(c)
+        end = ends.get(c)
+        if s is not None and end is not None and end <= settle_cutoff:
+            payout = qy if s.get('yes') else qn
+            out['settled_cost'] += cost
+            out['settle_pnl'] += payout - cost
+            out['settle_payout'] += payout
+            out['settle_yes_pnl'] += (qy if s.get('yes') else 0.0) - p['yes_cost']
+            out['settle_no_pnl'] += (qn if not s.get('yes') else 0.0) - p['no_cost']
+        elif c in marks:
+            ym, nm = marks[c]
+            out['mark_cost'] += cost
+            out['mark_pnl'] += qy * ym + qn * nm - cost
+            out['mark_yes_pnl'] += qy * ym - p['yes_cost']
+            out['mark_no_pnl'] += qn * nm - p['no_cost']
+        else:
+            # No winner and no mark: keep the cost visible, do not invent a
+            # zero payout or a mark-to-zero loss.
+            out['unknown_cost'] += cost
+    out['unresolved_cost'] = out['residual_cost'] - out['settled_cost']
+    return out
 
 
 def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
@@ -126,11 +199,14 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
              min_leg=None, max_leg=None, max_yes_mid=0.97, fav_size=None,
              max_no_spread=None, stable_3h=None, complete_naked=False,
              nontoxic=False, ladder=0, complete_max_cost=0.99,
-             queue=False, sticky=False):
+             queue=False, sticky=False, settle_cutoff=None,
+             min_hours_to_end=None, max_hours_to_end=None):
     saved_cfg = dict(shadow.CFG)
     real_time = shadow.time.time
-    st = dict(cash=0.0, realized=0.0, positions={}, merged_sets=0.0,
-              _mid_hist={}, _end=ends)
+    settle_cutoff = end if settle_cutoff is None else settle_cutoff
+    initial_cash = float(exposure)
+    st = dict(cash=initial_cash, realized=0.0, positions={}, merged_sets=0.0,
+              merged_cost=0.0, _mid_hist={}, _end=end_iso_map(ends))
     bi = pi = 0
     latest = {}
     mid_hist = collections.defaultdict(list)
@@ -145,6 +221,7 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
     quotes_n = 0
     fill_n = 0
     max_inv_cost = 0.0
+    min_cash = initial_cash
     persistent = {}
     try:
         shadow.CFG.clear()
@@ -160,13 +237,15 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                                fav_size_min=0.85,
                                fav_improve_frac=fav_frac,
                                pair_complete_at_cap=pair_at_cap,
-                               complete_naked=complete_naked))
+                               complete_naked=complete_naked,
+                               min_hours_to_end=min_hours_to_end,
+                               max_hours_to_end=max_hours_to_end))
         def take_completions():
             """Complete a one-sided position at the opposite ask when it locks
             at least min_edge.  This is the target-style taker leg; the book's
             ask size caps each take so the replay does not assume infinite depth.
             """
-            nonlocal buy_cost, buy_sh, fill_n, max_inv_cost
+            nonlocal buy_cost, buy_sh, fill_n, max_inv_cost, min_cash
             for cond, pos in list(st['positions'].items()):
                 y, n = pos['yes'], pos['no']
                 if abs(y - n) <= 1e-9:
@@ -190,8 +269,10 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                     continue
                 inv_cost = sum(p2['yes_cost'] + p2['no_cost']
                                for p2 in st['positions'].values())
-                if inv_cost + qty * ask > exposure + 1e-9:
+                if inv_cost + qty * ask > exposure + 1e-9 or qty * ask > st['cash'] + 1e-9:
                     continue
+                st['cash'] -= qty * ask
+                min_cash = min(min_cash, st['cash'])
                 pos[opp] += qty
                 pos[opp + '_cost'] += qty * ask
                 buy_cost += qty * ask
@@ -303,8 +384,11 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                             continue
                     inv_cost = sum(p2['yes_cost'] + p2['no_cost']
                                    for p2 in st['positions'].values())
-                    if inv_cost + qty * px > exposure + 1e-9:
+                    if (inv_cost + qty * px > exposure + 1e-9 or
+                            qty * px > st['cash'] + 1e-9):
                         continue
+                    st['cash'] -= qty * px
+                    min_cash = min(min_cash, st['cash'])
                     pos[qleg] += qty
                     pos[qleg + '_cost'] += qty * px
                     order[1] -= qty
@@ -330,46 +414,49 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                      (float(b['no_bid']) + float(b['no_ask'])) / 2.0)
                  for c, b in latest.items()
                  if all(k in b for k in ('yes_bid', 'yes_ask', 'no_bid', 'no_ask'))}
-        mark_pnl = 0.0
-        residual_sh = residual_cost = 0.0
-        resid_yes_sh = resid_no_sh = resid_yes_cost = resid_no_cost = 0.0
-        mark_yes_pnl = mark_no_pnl = settle_yes_pnl = settle_no_pnl = 0.0
-        for c, p in st['positions'].items():
-            qy, qn = p['yes'], p['no']
-            if qy <= 1e-9 and qn <= 1e-9:
-                continue
-            cost = p['yes_cost'] + p['no_cost']
-            residual_sh += qy + qn; residual_cost += cost
-            resid_yes_sh += qy; resid_no_sh += qn
-            resid_yes_cost += p['yes_cost']; resid_no_cost += p['no_cost']
-            s = settled.get(c)
-            if s is not None and ends.get(c, end + 1) <= end:
-                payout = qy if s.get('yes') else qn
-                settle_pnl += payout - cost
-                settle_yes_pnl += (qy if s.get('yes') else 0.0) - p['yes_cost']
-                settle_no_pnl += (qn if not s.get('yes') else 0.0) - p['no_cost']
-            elif c in marks:
-                ym, nm = marks[c]
-                mark_pnl += qy * ym + qn * nm - cost
-                mark_yes_pnl += qy * ym - p['yes_cost']
-                mark_no_pnl += qn * nm - p['no_cost']
-            else:
-                mark_pnl -= cost
+        acc = account_residuals(st['positions'], ends, settled, marks,
+                                settle_cutoff)
+        settle_pnl = acc['settle_pnl']
+        mark_pnl = acc['mark_pnl']
+        settled_cost = acc['settled_cost']
+        mark_cost = acc['mark_cost']
+        unknown_cost = acc['unknown_cost']
+        residual_sh = acc['residual_sh']
+        residual_cost = acc['residual_cost']
+        resid_yes_sh = acc['resid_yes_sh']
+        resid_no_sh = acc['resid_no_sh']
+        resid_yes_cost = acc['resid_yes_cost']
+        resid_no_cost = acc['resid_no_cost']
+        mark_yes_pnl = acc['mark_yes_pnl']
+        mark_no_pnl = acc['mark_no_pnl']
+        settle_yes_pnl = acc['settle_yes_pnl']
+        settle_no_pnl = acc['settle_no_pnl']
+        unresolved_cost = acc['unresolved_cost']
         both = sum(1 for p in st['positions'].values()
                    if p['yes'] > 1e-9 and p['no'] > 1e-9)
     finally:
         shadow.time.time = real_time
         shadow.CFG.clear(); shadow.CFG.update(saved_cfg)
+    realized_total = sum(merge_pnl) + settle_pnl
+    merge_cost = st.get('merged_cost', 0.0)
+    closed_cost = merge_cost + settled_cost
     return dict(fills=fill_n, quotes=quotes_n, buy_cost=buy_cost, buy_sh=buy_sh,
                 no_usd=side_usd['no'], yes_usd=side_usd['yes'],
                 merged=st['merged_sets'], merge_pnl=sum(merge_pnl),
                 settle_pnl=settle_pnl, mark_pnl=mark_pnl,
-                total=sum(merge_pnl) + settle_pnl + mark_pnl,
+                total=realized_total + mark_pnl,
+                realized_total=realized_total, merge_cost=merge_cost,
+                closed_cost=closed_cost,
+                realized_roi=(realized_total / closed_cost if closed_cost else 0.0),
+                unresolved_cost=unresolved_cost,
+                cash=st['cash'], min_cash=min_cash,
                 pc_med=statistics.median(pc_list) if pc_list else 0.0,
                 pc_bins=dict(pc_bins),
                 residual_sh=residual_sh, residual_cost=residual_cost,
                 resid_yes_sh=resid_yes_sh, resid_no_sh=resid_no_sh,
                 resid_yes_cost=resid_yes_cost, resid_no_cost=resid_no_cost,
+                settled_cost=settled_cost, mark_cost=mark_cost,
+                unknown_cost=unknown_cost,
                 mark_yes_pnl=mark_yes_pnl, mark_no_pnl=mark_no_pnl,
                 settle_yes_pnl=settle_yes_pnl, settle_no_pnl=settle_no_pnl,
                 max_inv=max_inv_cost, both=both, positions=len(st['positions']))
@@ -387,6 +474,8 @@ def main():
     ap.add_argument('--min-leg', type=float)
     ap.add_argument('--max-leg', type=float)
     ap.add_argument('--max-yes-mid', type=float, default=0.97)
+    ap.add_argument('--min-yes-mid', type=float,
+                    help='hard YES-mid floor; 1.0 disables YES initiation (NO-only)')
     ap.add_argument('--fav-size', type=float)
     ap.add_argument('--max-no-spread', type=float)
     ap.add_argument('--stable-3h', type=float)
@@ -410,21 +499,34 @@ def main():
     ap.add_argument('--improve', type=int,
                     help='quote this many ticks relative to the touch; negative '
                          'tests a deeper resting bid (default: replay 1 and 0)')
+    ap.add_argument('--settle-cutoff', default=None,
+                    help='ISO UTC; hold inventory to settlement through this cutoff '
+                         '(default: only settle markets ending inside the window)')
+    ap.add_argument('--min-hours-to-end', type=float, default=None)
+    ap.add_argument('--max-hours-to-end', type=float, default=None)
+    ap.add_argument('--family', default='highest',
+                    choices=('highest', 'lowest', 'temperature', 'precip', 'snow',
+                             'weather', 'all'),
+                    help='market family to replay (default: highest temperature)')
     a = ap.parse_args()
     start, end = epoch(a.start), epoch(a.end)
-    tok, vol, tick, ends, keep = load_meta()
+    settle_cutoff = epoch(a.settle_cutoff) if a.settle_cutoff else end
+    tok, vol, tick, ends, keep = load_meta(a.family)
     books = load_books(start, end, keep)
     amap = fm.asset_map()
     prints = load_prints(start, end, keep, amap)
     pyes = load_pyes(start, end, keep) if a.gate else None
     print(f'window {a.start} .. {a.end}: {len(books):,} books, {len(prints):,} prints, '
-          f'{len(keep):,} highest conds')
+          f'{len(keep):,} {a.family} conds')
     if not books or not prints:
         print('no tape coverage for this window (books/prints are only available '
               'for the recent recorder period); nothing replayed')
         return
     sfx = f'_f{a.fav_frac:g}' if a.fav_frac else ''
-    if a.improve is None:
+    if a.min_yes_mid is not None:
+        imp = 1 if a.improve is None else a.improve
+        configs = ((f'h8s5_ym{a.min_yes_mid:g}_i{imp}{sfx}', a.min_yes_mid, imp),)
+    elif a.improve is None:
         configs = ((f'h8s5_i1{sfx}', 0.0, 1), (f'h8s5_i0{sfx}', 0.0, 0),
                    (f'h8s5y10_i1{sfx}', 0.10, 1), (f'h8s5y10_i0{sfx}', 0.10, 0))
     else:
@@ -440,19 +542,27 @@ def main():
                      stable_3h=a.stable_3h, complete_naked=a.complete_naked,
                      nontoxic=a.nontoxic, ladder=a.ladder,
                      complete_max_cost=a.complete_max_cost, queue=a.queue,
-                     sticky=a.sticky)
+                     sticky=a.sticky, settle_cutoff=settle_cutoff,
+                     min_hours_to_end=a.min_hours_to_end,
+                     max_hours_to_end=a.max_hours_to_end)
         buy = s['buy_cost']
         print(f'\n{name}: fills={s["fills"]:,} buy=${buy:,.0f} sh={s["buy_sh"]:,.0f} '
               f'NO$={s["no_usd"]/buy if buy else 0:.1%} merged={s["merged"]:,.0f} '
               f'merge/buy={s["merged"]/s["buy_sh"] if s["buy_sh"] else 0:.1%} '
               f'pc={s["pc_med"]:.4f}')
-        print(f'  merge=${s["merge_pnl"]:,.0f} settle=${s["settle_pnl"]:,.0f} '
-              f'mark=${s["mark_pnl"]:,.0f} total=${s["total"]:,.0f} '
-              f'per_buy={s["total"]/buy*100 if buy else 0:+.2f}% '
+        print(f'  REALIZED merge=${s["merge_pnl"]:,.0f} settle=${s["settle_pnl"]:,.0f} '
+              f'total=${s["realized_total"]:,.0f} roi={s["realized_roi"]*100:+.2f}% '
+              f'closed=${s["closed_cost"]:,.0f} '
+              f'closed_cov={s["closed_cost"]/buy if buy else 0:.1%} '
+              f'unresolved=${s["unresolved_cost"]:,.0f}')
+        print(f'  mark=${s["mark_pnl"]:,.0f} mark_total=${s["total"]:,.0f} '
+              f'mark_per_buy={s["mark_pnl"]/buy*100 if buy else 0:+.2f}% '
               f'resid={s["residual_sh"]:,.0f}sh/${s["residual_cost"]:,.0f} '
-              f'maxinv=${s["max_inv"]:,.0f} pos={s["positions"]}')
+              f'maxinv=${s["max_inv"]:,.0f} cash=${s["cash"]:,.0f} '
+              f'mincash=${s["min_cash"]:,.0f} pos={s["positions"]}')
         print(f'  residual YES={s["resid_yes_sh"]:,.0f}sh/${s["resid_yes_cost"]:,.0f} '
               f'NO={s["resid_no_sh"]:,.0f}sh/${s["resid_no_cost"]:,.0f}; '
+              f'settle_cov={s["settled_cost"]/s["residual_cost"] if s["residual_cost"] else 0:.1%} '
               f'mark YES=${s["mark_yes_pnl"]:,.0f} NO=${s["mark_no_pnl"]:,.0f}; '
               f'settle YES=${s["settle_yes_pnl"]:,.0f} NO=${s["settle_no_pnl"]:,.0f}')
         print('  pc bins: ' + ' '.join(

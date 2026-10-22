@@ -5,6 +5,11 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import forward_gate as fg
 
 
+def test_equity_gate_rejects_positive_realized_with_negative_mark():
+    assert not fg.equity_ok(dict(realized=286.83, equity=-1711.4))
+    assert fg.equity_ok(dict(realized=163.80, equity=319.40))
+
+
 def main():
     pts = fg.realized_curve([
         dict(ev='merge', ts=1, gain=2.0),
