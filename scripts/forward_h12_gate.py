@@ -1,0 +1,145 @@
+#!/usr/bin/env python3
+"""Run the pre-registered 120h/30-day gates for the h12 arms.
+
+The official start is each arm's first nonzero quote in start.json, not the
+process start.  This tool refuses to run before the arm is old enough and
+never substitutes marks for settlement.  Default is dry-run; pass --run to
+execute carry_gate and save its output.
+"""
+import argparse
+import datetime as dt
+import json
+import os
+import re
+import subprocess
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def parse_utc(s):
+    return dt.datetime.fromisoformat(s.replace('Z', '+00:00'))
+
+
+def load_arms(path):
+    data = json.load(open(path, encoding='utf-8'))
+    return data.get('arms') or {}, data.get('pending') or []
+
+
+def age_hours(first, now):
+    return (parse_utc(now) - parse_utc(first)).total_seconds() / 3600.0
+
+
+def stages_for(first, now, min_age=120.0, long_days=30.0):
+    age = age_hours(first, now)
+    out = []
+    if age >= min_age:
+        out.append('120h')
+    if age >= long_days * 24.0:
+        out.append('30d')
+    return out, age
+
+
+def gate_cmd(state_dir, first):
+    return [sys.executable, os.path.join(ROOT, 'scripts/carry_gate.py'),
+            state_dir, '--since', first, '--min-age', '120',
+            '--min-unit-c', '3.83', '--min-fills', '200',
+            '--min-buy', '2000', '--long-term-days', '30']
+
+
+ROW_RE = re.compile(
+    r'\s(\d+(?:\.\d+)?%)\s+(PASS|FAIL:\S+)'
+    r'(?:\s+(PASS|FAIL:\S+|LT_WAIT \([^)]*\)))?\s*$')
+
+
+def verdict_from_output(output, arm_name, stage):
+    """Extract the requested stage verdict from carry_gate's table row.
+
+    carry_gate exits 0 even when its verdict is FAIL, so the runner must parse
+    the row rather than treating the subprocess return code as success.
+    """
+    prefix = arm_name[:24]
+    for line in output.splitlines():
+        if not line.startswith(prefix):
+            continue
+        match = ROW_RE.search(line)
+        if not match:
+            continue
+        carry, longterm = match.group(2), match.group(3)
+        if stage == '120h':
+            return carry
+        if stage == '30d':
+            return longterm or 'LT_MISSING'
+    return 'UNDETERMINED'
+
+
+def marker_paths(out_dir, name, stage):
+    base = os.path.join(out_dir, f'{name}_{stage}')
+    return base + '.done', base + '.fail'
+
+
+def terminal_marker(out_dir, name, stage):
+    for path in marker_paths(out_dir, name, stage):
+        if os.path.exists(path):
+            return path
+    return None
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--start-file', default='data/forward_h12/start.json')
+    ap.add_argument('--out-dir', default='data/forward_h12/gate')
+    ap.add_argument('--now', default=None, help='ISO UTC override (testing)')
+    ap.add_argument('--min-age', type=float, default=120.0)
+    ap.add_argument('--long-days', type=float, default=30.0)
+    ap.add_argument('--run', action='store_true')
+    ap.add_argument('--force', action='store_true')
+    a = ap.parse_args(argv)
+    start_file = os.path.join(ROOT, a.start_file)
+    if not os.path.exists(start_file):
+        print(f'no start file yet: {start_file}')
+        return 0
+    arms, pending = load_arms(start_file)
+    now = a.now or dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat().replace('+00:00', 'Z')
+    print('now', now, 'pending', pending)
+    os.makedirs(os.path.join(ROOT, a.out_dir), exist_ok=True)
+    rc = 0
+    for name, info in sorted(arms.items()):
+        first = info.get('first_nonzero_quotes_utc')
+        if not first:
+            continue
+        stages, age = stages_for(first, now, a.min_age, a.long_days)
+        print(f'{name}: first={first} age={age:.2f}h due={stages or "none"}')
+        for stage in stages:
+            done_marker, fail_marker = marker_paths(os.path.join(ROOT, a.out_dir), name, stage)
+            marker = terminal_marker(os.path.join(ROOT, a.out_dir), name, stage)
+            if marker and not a.force:
+                print(f'  {stage}: already evaluated ({marker})')
+                continue
+            cmd = gate_cmd(f'data/{name}', first)
+            print('  ', ' '.join(cmd))
+            if not a.run:
+                continue
+            out = os.path.join(ROOT, a.out_dir, f'{name}_{stage}_{now.replace(":", "").replace("-", "")}.txt')
+            with open(out, 'w', encoding='utf-8') as fh:
+                p = subprocess.run(cmd, cwd=ROOT, stdout=fh, stderr=subprocess.STDOUT)
+            if p.returncode != 0:
+                print(f'  {stage}: FAILED rc={p.returncode}; see {out}')
+                rc = p.returncode or 1
+                continue
+            verdict = verdict_from_output(open(out, encoding='utf-8').read(), name, stage)
+            if verdict == 'PASS':
+                open(done_marker, 'w').write(f'PASS\n{out}\n')
+                print(f'  {stage}: PASS; wrote {out}')
+            elif verdict.startswith('FAIL:'):
+                open(fail_marker, 'w').write(f'{verdict}\n{out}\n')
+                print(f'  {stage}: {verdict}; wrote {out}')
+                rc = 1
+            else:
+                print(f'  {stage}: {verdict}; not marking terminal; see {out}')
+                rc = 1
+    return rc
+
+
+if __name__ == '__main__':
+    sys.exit(main())
