@@ -773,6 +773,8 @@ def main():
                          'this universe (research filter)')
     ap.add_argument('--fill-size-report', action='store_true',
                     help='report NO-only settlement edge by individual fill size')
+    ap.add_argument('--fill-log-out', default=None,
+                    help='optional JSON file with the per-fill log and summary')
     ap.add_argument('--cycle', type=int, default=30,
                     help='quote refresh interval in seconds (default 30)')
     ap.add_argument('--book-age', type=float, default=900,
@@ -874,6 +876,13 @@ def main():
               f'settle YES=${s["settle_yes_pnl"]:,.0f} NO=${s["settle_no_pnl"]:,.0f}')
         if a.fill_size_report:
             fill_size_report(s['fill_log'], s['settled'], ends, settle_cutoff)
+        if a.fill_log_out:
+            json.dump(dict(name=name, start=a.start, end=a.end,
+                           summary={k: v for k, v in s.items()
+                                    if k not in ('fill_log', 'settled')},
+                           fills=s['fill_log'], settled=s['settled']),
+                      open(a.fill_log_out, 'w'), indent=1, default=list)
+            print('  wrote', a.fill_log_out)
         print('  pc bins: ' + ' '.join(
             f'{b}:n={v[0]},sh={v[1]:.0f},lock=${v[2]:.0f}'
             for b, v in sorted(s['pc_bins'].items())))

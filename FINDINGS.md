@@ -11181,6 +11181,8 @@ raw 在 4,278 条件上的未配对 Brier 是 0.07978；因为样本不同，不
 ### 324.3 min_vol24 口径审计（未完成，先不改 live）
 
 `pair_shadow_replay.py` 原先强制 `min_vol24=0`，而 live shadow 默认是 25；
-本轮已给两边加可配置开关（默认保持旧行为）。首个窗口 0/25 结果相同，但完整
-七窗和真实历史 vol24 尚未重建，**不能据此说 live 等价**。后续若要做容量 A/B，
-必须用 snapshot 时点的 vol24，不能用最新 universe_vol 回填历史。
+本轮已给两边加可配置开关（默认保持旧行为）。用静态最新 universe vol24 跑
+完整七窗，0 与 25 的成交和 P&L **逐窗完全一致**，说明该过滤在已选条件上
+不 binding；但真实历史 vol24 尚未重建，**不能把它夸大成完整的 live-equivalence
+证明**。后续若要做容量 A/B，必须用 snapshot 时点的 vol24，不能用最新
+universe_vol 回填历史。

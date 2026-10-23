@@ -32,8 +32,10 @@ exits 0 even on FAIL): PASS writes `.done`, FAIL writes `.fail`, and both are
 terminal unless `--force` is used. As of 2026-10-23 23:1x CST there is still
 no `start.json`; all four arms show `quotes 0`.
 
-**Volume-filter audit pending:** historical `pair_shadow_replay.py` used
-`min_vol24=0`, while the live shadow default is 25. The flag is now
-configurable on both sides, but the seven-window sensitivity with a
-point-in-time volume history has not been completed. Do not call the current
-historical result live-equivalent until that audit is finished.
+**Volume-filter audit:** historical `pair_shadow_replay.py` used
+`min_vol24=0`, while the live shadow default is 25. Both are now configurable.
+A seven-window replay with the static latest universe volume produced
+**identical fills and P&L** at 0 and 25, so the filter is not binding on the
+selected conditions in this sample. A point-in-time volume history has still
+not been reconstructed; do not overstate this as a full live-equivalence
+proof.
