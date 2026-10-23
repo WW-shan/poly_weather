@@ -1,0 +1,109 @@
+{
+ "strategy": "max12 spread4 size300/100 ladder3; time-to-end floor sweep",
+ "windows": [
+  "2026-10-14",
+  "2026-10-15",
+  "2026-10-16",
+  "2026-10-17",
+  "2026-10-18",
+  "2026-10-19",
+  "2026-10-20"
+ ],
+ "m2_uncapped": {
+  "fills": 1321,
+  "buy": 28831,
+  "shares": 35687,
+  "realized": 1739,
+  "edge_c": 4.87,
+  "positive": 6,
+  "maxevent": 1002
+ },
+ "m3_uncapped": {
+  "fills": 1221,
+  "buy": 27789,
+  "shares": 34211,
+  "realized": 1713,
+  "edge_c": 5.01,
+  "positive": 6,
+  "maxevent": 1002
+ },
+ "m4_uncapped": {
+  "fills": 1108,
+  "buy": 25595,
+  "shares": 31513,
+  "realized": 1561,
+  "edge_c": 4.95,
+  "positive": 6,
+  "maxevent": 1002
+ },
+ "m3_cap500_q1": {
+  "fills": 1201,
+  "buy": 26773,
+  "shares": 33011,
+  "realized": 1724,
+  "edge_c": 5.22,
+  "positive": 6,
+  "maxevent": 500,
+  "halves": {
+   "A": {
+    "realized": 1099,
+    "shares": 20264,
+    "edge_c": 5.42
+   },
+   "B": {
+    "realized": 625,
+    "shares": 12747,
+    "edge_c": 4.9
+   }
+  }
+ },
+ "m3_cap500_q2": {
+  "fills": 806,
+  "buy": 20352,
+  "shares": 24353,
+  "realized": 1306,
+  "edge_c": 5.36,
+  "positive": 6,
+  "maxevent": 499,
+  "halves": {
+   "A": {
+    "realized": 892,
+    "shares": 15816,
+    "edge_c": 5.64
+   },
+   "B": {
+    "realized": 414,
+    "shares": 8537,
+    "edge_c": 4.85
+   }
+  }
+ },
+ "m3_uncapped_q2": {
+  "fills": 823,
+  "buy": 21406,
+  "shares": 25565,
+  "realized": 1382,
+  "edge_c": 5.41,
+  "positive": 6,
+  "maxevent": 840
+ },
+ "m3_uncapped_q5": {
+  "fills": 389,
+  "buy": 12564,
+  "shares": 14502,
+  "realized": 1031,
+  "edge_c": 7.11,
+  "positive": 5,
+  "maxevent": 758
+ },
+ "target_same_7w": {
+  "realized": 1494.73,
+  "shares": 267354.4,
+  "edge_c": 0.56
+ },
+ "notes": [
+  "in-sample filter discovered from the candidate fill log",
+  "10-21 partial coverage 55%, m3 -$408 vs baseline -$458; not a clean OOS",
+  "forward arm shadow_h12s4j300m3c500_8095 is the deciding test"
+ ]
+}

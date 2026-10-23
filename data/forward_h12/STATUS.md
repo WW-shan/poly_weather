@@ -9,14 +9,19 @@ main forward3 sample (`2026-10-23T12:30:00Z`) and must be judged separately.
 | `shadow_h12j20_8095` | 20 / 10 | < 2c | running, waiting for 00Z window |
 | `shadow_h12s4j300_8095` | 300 / 100 | < 4c | running, waiting for 00Z window |
 | `shadow_h12s4j300c500_8095` | 300 / 100, event cap $500 | < 4c | running, waiting for 00Z window |
+| `shadow_h12s4j300m3c500_8095` | 300 / 100, event cap $500, min 3h to end | < 4c | running, waiting for 00Z window |
 
 All use `--max-hours-to-end 12`, stable3h <= 3c, ladder3 + ladder budget,
 300s books, 30s cycle, $7.5K exposure, join-touch execution.
+The `m3c500` arm additionally skips the last 3 hours before close: seven-window
+history is **+$1,724 / 33,011 shares / 5.22c / 6-of-7**, maxevent **$500**;
+2x FIFO is **+$1,306 / 24,353 / 5.36c / 6-of-7**. It differs from `c500` only
+by `--min-hours-to-end 3`.
 
 The official start is the **first nonzero heartbeat quote**, recorded by
 `scripts/watchdog.py` into `start.json` (and `first_quotes.json`). A partial
 start file is written as soon as any arm quotes; `pending` lists arms not yet
-seen and `complete` becomes true only when all four are present. The process
+seen and `complete` becomes true only when all five are present. The process
 start time is not a valid sample start. Expected around 2026-10-24T00:00Z.
 
 Gates are unchanged from `PLAN.md`: 120h unit >= 3.83c, fills >= 200,

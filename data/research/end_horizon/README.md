@@ -67,6 +67,15 @@ configuration. Machine-readable details:
 The spread-4c size sweep peaks at **size300**: seven windows **+$1,569 /
 39,540 shares / 3.97c / 6-of-7**, maxevent **$1,002**. Window alignment matters:
 
+A later fill-level attribution found the last three hours were **-2.56c/share**
+while 3-12h carried the edge. Adding `--min-hours-to-end 3` (and a $500 event
+cap) gives **+$1,724 / 33,011 shares / 5.22c / 6-of-7**, maxevent **$500**;
+2x FIFO gives **+$1,306 / 24,353 / 5.36c / 6-of-7**. The m2/m3/m4 neighborhood
+is flat at 4.87-5.01c, and the A/B halves are 5.42c/4.90c. This was discovered
+on the same seven windows, so it is a forward hypothesis, not an approval:
+`shadow_h12s4j300m3c500_8095` is the deciding arm. Details:
+`m3_filter_2026-10-23.json`, `size300_max12_m3c500_7w_queue.txt`.
+
 | same-window comparison | ours | target | ours / target |
 |---|---:|---:|---:|
 | **seven windows: ours 10-14..20 / target files 10-15..21** | +$1,568.91 / 39,540.7 sh / 3.97c | +$1,494.73 / 267,354.4 sh / 0.56c | **105.0% absolute** |
