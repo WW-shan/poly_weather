@@ -60,7 +60,7 @@ signal.signal(signal.SIGINT, lambda *a: globals().__setitem__('STOP', True))
 CFG = dict(size=20, min_size=5, min_edge=0.01, tick=0.001, improve=1,
            min_vol24=25, max_spread=0.15, mid_tol=0.02,
            min_p_side=0.02, max_quotes=250, max_exposure=2000.0,
-           ladder=0,
+           ladder=0, ladder_budget=False,
            min_hours_to_end=None, max_hours_to_end=None,
            min_leg_price=None, max_leg_price=None,
            stable_3h_tol=None, max_no_spread=None,
@@ -96,6 +96,39 @@ def price_ladder(base, tick, levels):
         seen.add(px)
         out.append(px)
     return out
+
+
+def ladder_order_rows(quotes, tick=None, ladder=0, budget=None):
+    """Expand quote-engine output to orders, base rungs before ladder extras.
+
+    The live desk must keep the quote engine's selected base orders first;
+    deeper ladder rungs are optional size and may be skipped when the remaining
+    exposure budget is exhausted.  `budget` caps total resting notional across
+    every level, matching live.intents_from().
+    """
+    tick = tick or {}
+    base, extras = [], []
+    for _score, cond, yo, no in quotes:
+        t = float(tick.get(cond) or 0.001)
+        for leg, o in (('yes', yo), ('no', no)):
+            if not o:
+                continue
+            for i, px in enumerate(price_ladder(
+                    float(o['price']), t, max(0, int(ladder)))):
+                row = dict(cond=cond, leg=leg, price=px,
+                           size=float(o['size']), tick=t)
+                (base if i == 0 else extras).append(row)
+    rows = base + extras
+    if budget is None:
+        return rows
+    kept, used = [], 0.0
+    for row in rows:
+        cost = row['price'] * row['size']
+        if used + cost > float(budget) + 1e-9:
+            continue
+        kept.append(row)
+        used += cost
+    return kept
 
 
 def is_threshold_slug(slug):
@@ -821,6 +854,9 @@ def main():
                     help='override CFG max quote size (target-address size test)')
     ap.add_argument('--ladder', type=int, default=0,
                     help='extra deeper price levels per quote (0=one level)')
+    ap.add_argument('--ladder-budget', action='store_true',
+                    help='cap total resting notional across base and ladder '
+                         'levels, matching live.intents_from')
     ap.add_argument('--highest-only', action='store_true',
                     help='quote only highest-temperature markets (the target '
                          'account sample is 100%% highest-temperature)')
@@ -1008,6 +1044,9 @@ def main():
     if a.ladder:
         CFG['ladder'] = max(0, int(a.ladder))
         print(f"ladder levels = {CFG['ladder']}", flush=True)
+    if a.ladder_budget:
+        CFG['ladder_budget'] = True
+        print("ladder budget ON (base levels first, all levels capped)", flush=True)
     if a.value_gate:
         CFG['value_gate'] = True
         print("value_gate ON: only bid a leg priced <= weather fair value")
@@ -1102,29 +1141,30 @@ def main():
                 print(f"[cycle {st['cycle']}] reward size_map refreshed: "
                       f"{len(CFG['size_map'])} markets", flush=True)
         pys, praw = (load_pyes() if GATE else ({}, {}))
+        inv_cost = sum(p['yes_cost'] + p['no_cost'] for p in st['positions'].values())
+        order_budget = (max(0.0, CFG['max_exposure'] - inv_cost)
+                        if CFG.get('ladder_budget') else None)
         nq = 0
-        for edge, cond, yo, no in make_quotes(books, tok, vol, pys, st, tick):
-            for leg, o in (('yes', yo), ('no', no)):
-                if not o: continue
-                _b = books.get(cond) or {}
-                if leg == 'yes':
-                    _qbid, _qsz = _b.get('yes_bid'), _b.get('yes_bid_sz')
-                    _qask = _b.get('yes_ask')
-                else:
-                    _qbid, _qsz = _b.get('no_bid'), _b.get('no_bid_sz')
-                    _qask = _b.get('no_ask')
-                tk = float(_b.get('tick') or (tick or {}).get(cond) or 0.001)
-                for px in price_ladder(o['price'], tk, CFG.get('ladder', 0)):
-                    # Queue instrumentation (§62): record the REAL best bid/size
-                    # at quote time.  If q_bid == px we joined an existing level;
-                    # if px is below it, we created our own deeper level.
-                    st['intervals'].append(dict(
-                        cond=cond, leg=leg, price=px, size=o['size'],
-                        remaining=o['size'], t0=int(now_book), t1=None,
-                        q_bid=_qbid, q_bid_sz=_qsz, q_ask=_qask,
-                        q_pyes=(None if pys.get(cond) is None
-                                else round(float(pys[cond]), 4))))
-                    nq += 1
+        for row in ladder_order_rows(make_quotes(books, tok, vol, pys, st, tick),
+                                     tick, CFG.get('ladder', 0), order_budget):
+            cond, leg, px = row['cond'], row['leg'], row['price']
+            _b = books.get(cond) or {}
+            if leg == 'yes':
+                _qbid, _qsz = _b.get('yes_bid'), _b.get('yes_bid_sz')
+                _qask = _b.get('yes_ask')
+            else:
+                _qbid, _qsz = _b.get('no_bid'), _b.get('no_bid_sz')
+                _qask = _b.get('no_ask')
+            # Queue instrumentation (§62): record the REAL best bid/size at
+            # quote time.  If q_bid == px we joined an existing level; if px is
+            # below it, we created our own deeper level.
+            st['intervals'].append(dict(
+                cond=cond, leg=leg, price=px, size=row['size'],
+                remaining=row['size'], t0=int(now_book), t1=None,
+                q_bid=_qbid, q_bid_sz=_qsz, q_ask=_qask,
+                q_pyes=(None if pys.get(cond) is None
+                        else round(float(pys[cond]), 4))))
+            nq += 1
         # Cache-only drain every cycle (free), network pass on the slower
         # rotation.  Without this the desk lagged hours behind resolutions
         # that the shared cache already knew (2026-10-19).

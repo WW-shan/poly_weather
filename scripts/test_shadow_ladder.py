@@ -20,3 +20,14 @@ def test_price_ladder_extends_deeper_and_respects_tick_floor():
 
 def test_price_ladder_zero_levels_keeps_base_only():
     assert shadow.price_ladder(0.901, 0.001, 0) == [0.901]
+
+
+def test_ladder_order_rows_budget_base_first():
+    quotes = [(2, 'a', None, dict(token='n1', price=0.90, size=10)),
+              (1, 'b', None, dict(token='n2', price=0.80, size=10))]
+    rows = shadow.ladder_order_rows(quotes, {'a': 0.01, 'b': 0.01},
+                                    ladder=1, budget=25.91)
+    assert [(r['cond'], r['price']) for r in rows] == [
+        ('a', 0.90), ('b', 0.80), ('a', 0.89)], rows
+    assert sum(r['price'] * r['size'] for r in rows) <= 25.91
+    print('shadow ladder order budget is base-first    : OK')

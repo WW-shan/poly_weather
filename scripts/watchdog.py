@@ -772,39 +772,48 @@ PROCS = {
     #              and 3x maxinv $5.39K -> balanced capacity candidate.
     # fav-size 200 normal +$2,149 / 2x queue +$1,988 but maxinv $6.9-7.5K.
     # These arms test whether the dose survives real forward fills.
-    # Risk-managed variants: cap inventory below the $8K account so live cash
-    # never goes to zero.  $6.0K size50: +$1,373 / 5d, maxinv $5.72K.
-    # $6.5K size100: +$1,764 / 5d, maxinv $6.44K, 5/5 positive.
+    # Long-term risk ladder, all at the same $7.5K cap and with the live
+    # all-level ladder budget (base rungs first).  Five fully settled windows
+    # (10-14..19, book-age 300s, FIFO improve1, ladder3):
+    #   size50  +$947 / 24,534 sh / 3.86c, 4/5 pos, maxevent $511
+    #   size100 +$1,415 / 32,341 sh / 4.38c, 5/5 pos, maxevent $687
+    #   size200 +$1,330 / 35,910 sh / 3.70c, 3/5 pos (dominated)
+    #   size300 +$1,596 / 36,310 sh / 4.40c, 4/5 pos, maxevent $1,054
+    # 10x FIFO queue: size100 3.90c (3/5), size300 4.57c (4/5).  Keep all
+    # three as forward controls; do not pick the long-term winner from 5 days.
     'shadow_h8l3f50_8095': ('logs_shadow_h8l3f50_8095.txt',
                             ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h8l3f50_8095',
-                             '--highest-only', '--max-exposure', '6000', '--size', '200',
+                             '--highest-only', '--max-exposure', '7500', '--size', '50',
                              '--max-yes-mid', '0.7', '--min-leg-price', '0.80',
                              '--max-leg-price', '0.95',
                              '--stable-3h', '0.03', '--max-no-spread', '0.02', '--prewarm-mid',
                              '--fav-size', '50', '--fav-size-min', '0.80',
-                             '--ladder', '3', '--book-keep', '300',
+                             '--premium-size', '25', '--premium-size-min', '0.90',
+                             '--ladder', '3', '--ladder-budget', '--book-keep', '300',
                              '--cycle', '30', '--minutes', '1440'],
                             'scripts/shadow.py --state-dir data/shadow_h8l3f50_8095'),
     'shadow_h8l3f100_8095': ('logs_shadow_h8l3f100_8095.txt',
                              ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h8l3f100_8095',
-                              '--highest-only', '--max-exposure', '6500', '--size', '200',
+                              '--highest-only', '--max-exposure', '7500', '--size', '100',
                               '--max-yes-mid', '0.7', '--min-leg-price', '0.80',
                               '--max-leg-price', '0.95',
                               '--stable-3h', '0.03', '--max-no-spread', '0.02', '--prewarm-mid',
                               '--fav-size', '100', '--fav-size-min', '0.80',
-                              '--ladder', '3', '--book-keep', '300',
+                              '--premium-size', '50', '--premium-size-min', '0.90',
+                              '--ladder', '3', '--ladder-budget', '--book-keep', '300',
                               '--cycle', '30', '--minutes', '1440'],
                              'scripts/shadow.py --state-dir data/shadow_h8l3f100_8095'),
     # C49: long-horizon band tiering.  Target's six-month clean NO sample has
     # +4.33c/sh realized in 0.80-0.90 but only +1.46c/sh in 0.90-0.95.  Quote
     # 300 shares in the high-edge band and cap the 0.90-0.95 tail at 100.
     # Five settled windows at a 300s book-age gate (matching the recorder
-    # cadence): +$1,975 / 35,601 shares / +5.55c, 5/5 positive.  The old
-    # 900s-book result (+$2,113) is retained only as a stale-book sensitivity.
+    # cadence) with the live all-level budget: +$1,596 / 36,310 shares /
+    # +4.40c, 4/5 positive, maxinv $6.08K, maxevent $1,054.  The old 900s
+    # result (+$2,113) is retained only as a stale-book sensitivity.
     'shadow_h8tier_8090_9095': ('logs_shadow_h8tier_8090_9095.txt',
                                 ['python3', 'scripts/shadow.py',
                                  '--state-dir', 'data/shadow_h8tier_8090_9095',
-                                 '--highest-only', '--max-exposure', '6500',
+                                 '--highest-only', '--max-exposure', '7500',
                                  '--size', '300', '--max-yes-mid', '0.7',
                                  '--min-yes-mid', '1.0',
                                  '--min-leg-price', '0.80', '--max-leg-price', '0.95',
@@ -812,7 +821,7 @@ PROCS = {
                                  '--prewarm-mid', '--fav-size', '300',
                                  '--fav-size-min', '0.80', '--premium-size', '100',
                                  '--premium-size-min', '0.90', '--ladder', '3',
-                                 '--book-keep', '300', '--cycle', '30',
+                                 '--ladder-budget', '--book-keep', '300', '--cycle', '30',
                                  '--minutes', '1440'],
                                 'scripts/shadow.py --state-dir data/shadow_h8tier_8090_9095'),
     # C46: five fully-settled windows, NO 0.75-0.95, stable3<=3c,

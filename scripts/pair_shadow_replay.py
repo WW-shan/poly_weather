@@ -42,6 +42,11 @@ def fresh_books(latest, now, max_age):
             if now - b.get('ts', 0) <= max_age}
 
 
+def expand_ladder_quotes(quotes, tick=None, ladder=0, budget=None):
+    """Expand quote-engine output to orders, base rungs before ladder extras."""
+    return shadow.ladder_order_rows(quotes, tick, ladder, budget)
+
+
 def fill_size_bucket(shares):
     if shares < 5:
         return '<5'
@@ -271,6 +276,7 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
              fav_size_min=None, premium_size=None, premium_size_min=None,
              max_no_spread=None, stable_3h=None, complete_naked=False,
              nontoxic=False, exclude_threshold=False, ladder=0,
+             ladder_budget=False, max_event=None,
              complete_max_cost=0.99,
              queue=False, queue_mult=1.0, sticky=False, settle_cutoff=None,
              min_hours_to_end=None, max_hours_to_end=None, exclude=None,
@@ -281,7 +287,13 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
     initial_cash = float(exposure)
     st = dict(cash=initial_cash, realized=0.0, positions={}, merged_sets=0.0,
               merged_cost=0.0, _mid_hist={}, _end=end_iso_map(ends))
-    bi = pi = 0
+    bi = 0
+    # Books before `start` are intentional warm-up.  Prints before `start` are
+    # not: a caller that passes a wider tape range must not book fills from a
+    # previous window (this silently contaminated multi-window ad-hoc runs).
+    pi = 0
+    while pi < len(prints) and prints[pi]['ts'] < start:
+        pi += 1
     latest = {}
     mid_hist = collections.defaultdict(list)
     last_sample = {}
@@ -302,6 +314,12 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
     persistent = {}
     event_of = {b['cond']: event_key(b.get('slug', '')) for b in books}
     st['_event_of'] = event_of
+
+    def event_cost(cond):
+        ev = event_of.get(cond, cond)
+        return sum(p2['yes_cost'] + p2['no_cost']
+                   for c2, p2 in st['positions'].items()
+                   if event_of.get(c2, c2) == ev)
 
     def refresh_event_peak():
         nonlocal max_event_inv
@@ -364,6 +382,8 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                                for p2 in st['positions'].values())
                 if inv_cost + qty * ask > exposure + 1e-9 or qty * ask > st['cash'] + 1e-9:
                     continue
+                if max_event is not None and event_cost(cond) + qty * ask > float(max_event) + 1e-9:
+                    continue
                 st['cash'] -= qty * ask
                 min_cash = min(min_cash, st['cash'])
                 pos[opp] += qty
@@ -412,38 +432,34 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
             quotes_n += len(out)
             qmap = collections.defaultdict(list)
             new_persistent = {}
-            for _, cond, yo, no in out:
-                for leg, o in (('yes', yo), ('no', no)):
-                    if o:
-                        base = float(o['price'])
-                        sz = float(o['size'])
-                        tk = float((tick or {}).get(cond) or 0.001)
-                        seen_px = set()
-                        b = recent.get(cond) or {}
-                        try:
-                            bid = float(b[leg + '_bid'])
-                            bid_sz = float(b.get(leg + '_bid_sz') or 0.0)
-                        except Exception:
-                            bid, bid_sz = None, 0.0
-                        for level in range(max(0, ladder) + 1):
-                            px = round(max(tk, base - level * tk), 4)
-                            if px in seen_px:
-                                continue
-                            seen_px.add(px)
-                            key = (cond, leg, px)
-                            if sticky and key in persistent:
-                                order = persistent[key]
-                            else:
-                                # The tape only records depth at the touch.  Every
-                                # ladder rung at/below that touch is charged the
-                                # same FIFO depth; rungs above it improve the book
-                                # and start with an empty queue.  queue_mult is a
-                                # stress knob for unobserved deeper depth.
-                                queued = queue and bid is not None and px <= bid + 1e-9
-                                ahead = bid_sz * max(1.0, queue_mult) if queued else 0.0
-                                order = [px, sz, ahead, key]
-                            new_persistent[key] = order
-                            qmap[(cond, leg)].append(order)
+            inv_cost_now = sum(p2['yes_cost'] + p2['no_cost']
+                               for p2 in st['positions'].values())
+            budget = (max(0.0, exposure - inv_cost_now)
+                      if ladder_budget else None)
+            for row in expand_ladder_quotes(out, tick, ladder, budget):
+                cond, leg, px = row['cond'], row['leg'], row['price']
+                sz, tk = row['size'], row['tick']
+                key = (cond, leg, px)
+                if key in new_persistent:
+                    continue
+                b = recent.get(cond) or {}
+                try:
+                    bid = float(b[leg + '_bid'])
+                    bid_sz = float(b.get(leg + '_bid_sz') or 0.0)
+                except Exception:
+                    bid, bid_sz = None, 0.0
+                if sticky and key in persistent:
+                    order = persistent[key]
+                else:
+                    # The tape only records depth at the touch.  Every ladder
+                    # rung at/below that touch is charged the same FIFO depth;
+                    # rungs above it improve the book and start with an empty
+                    # queue.  queue_mult stresses unobserved deeper depth.
+                    queued = queue and bid is not None and px <= bid + 1e-9
+                    ahead = bid_sz * max(1.0, queue_mult) if queued else 0.0
+                    order = [px, sz, ahead, key]
+                new_persistent[key] = order
+                qmap[(cond, leg)].append(order)
             for key in list(qmap):
                 qmap[key].sort(key=lambda z: -z[0])
             if sticky:
@@ -490,6 +506,9 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                                    for p2 in st['positions'].values())
                     if (inv_cost + qty * px > exposure + 1e-9 or
                             qty * px > st['cash'] + 1e-9):
+                        continue
+                    if (max_event is not None and
+                            event_cost(cond) + qty * px > float(max_event) + 1e-9):
                         continue
                     st['cash'] -= qty * px
                     min_cash = min(min_cash, st['cash'])
@@ -617,6 +636,12 @@ def main():
     ap.add_argument('--ladder', type=int, default=0,
                     help='number of extra deeper price levels per quote (each '
                          'level keeps the same share size; 0=off)')
+    ap.add_argument('--ladder-budget', action='store_true',
+                    help='cap total resting notional across base and ladder '
+                         'levels, matching live.intents_from')
+    ap.add_argument('--max-event-exposure', type=float, default=None,
+                    help='cap inventory cost per city-date event (e.g. 750); '
+                         'protects against correlated bucket losses')
     ap.add_argument('--queue', action='store_true',
                     help='FIFO model: a print must first consume the touch depth '
                          'recorded at quote time before it can fill us')
@@ -682,6 +707,8 @@ def main():
                      stable_3h=a.stable_3h, complete_naked=a.complete_naked,
                      nontoxic=a.nontoxic,
                      exclude_threshold=a.exclude_threshold, ladder=a.ladder,
+                     ladder_budget=a.ladder_budget,
+                     max_event=a.max_event_exposure,
                      complete_max_cost=a.complete_max_cost, queue=a.queue,
                      queue_mult=a.queue_mult,
                      sticky=a.sticky, settle_cutoff=settle_cutoff,

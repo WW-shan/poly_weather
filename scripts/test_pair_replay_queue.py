@@ -110,6 +110,66 @@ def test_ladder_charges_queue_depth_below_the_touch(monkeypatch):
     print('ladder charges touch depth below best bid             : OK')
 
 
+def test_ladder_order_budget_base_first():
+    quotes = [(2, 'a', None, dict(token='n1', price=0.90, size=10)),
+              (1, 'b', None, dict(token='n2', price=0.80, size=10))]
+    rows = pr.expand_ladder_quotes(quotes, {'a': 0.01, 'b': 0.01},
+                                   ladder=1, budget=25.91)
+    assert [(r['cond'], r['price']) for r in rows] == [
+        ('a', 0.90), ('b', 0.80), ('a', 0.89)], rows
+    assert sum(r['price'] * r['size'] for r in rows) <= 25.91
+    print('ladder order budget is base-first             : OK')
+
+
+def test_event_exposure_cap_blocks_same_city_date(monkeypatch):
+    cond, yes, no = 'c', 'Y', 'N'
+
+    def fake_make_quotes(books, tok, vol, pys, st, tick=None, gate=None):
+        return [(1.0, cond, None, dict(side='BUY', token=no, price=0.40, size=100))]
+
+    monkeypatch.setattr(pr.shadow, 'make_quotes', fake_make_quotes)
+    book = dict(ts=1000, cond=cond,
+                slug='highest-temperature-in-x-on-october-13-2026-20c',
+                yes_bid=0.60, yes_ask=0.64, no_bid=0.40, no_ask=0.44,
+                yes_bid_sz=0, no_bid_sz=0, yes_ask_sz=100, no_ask_sz=100)
+    prints = [dict(ts=1001, cond=cond, asset=no, side='SELL', price=0.40, size=100),
+              dict(ts=1031, cond=cond, asset=no, side='SELL', price=0.40, size=100)]
+    kw = dict(size=100.0, improve=0, min_leg=0.80, max_leg=0.95,
+              max_yes_mid=0.97)
+    uncapped = pr.simulate(
+        {cond: (yes, no)}, {cond: 1000}, {cond: 0.01}, {cond: 2000},
+        prints, [book], {yes: (cond, 'yes'), no: (cond, 'no')},
+        1000, 1060, 0.0, **kw)
+    capped = pr.simulate(
+        {cond: (yes, no)}, {cond: 1000}, {cond: 0.01}, {cond: 2000},
+        prints, [book], {yes: (cond, 'yes'), no: (cond, 'no')},
+        1000, 1060, 0.0, max_event=40.0, **kw)
+    assert uncapped['buy_sh'] == 200.0, uncapped
+    assert capped['buy_sh'] == 100.0, capped
+    print('event exposure cap blocks correlated bucket tail : OK')
+
+
+def test_prints_before_window_start_are_ignored(monkeypatch):
+    cond, yes, no = 'c', 'Y', 'N'
+
+    def fake_make_quotes(books, tok, vol, pys, st, tick=None, gate=None):
+        return [(1.0, cond, None, dict(side='BUY', token=no, price=0.40, size=100))]
+
+    monkeypatch.setattr(pr.shadow, 'make_quotes', fake_make_quotes)
+    book = dict(ts=900, cond=cond, slug='x', yes_bid=0.60, yes_ask=0.64,
+                no_bid=0.40, no_ask=0.44, yes_bid_sz=0, no_bid_sz=0,
+                yes_ask_sz=100, no_ask_sz=100)
+    prints = [dict(ts=950, cond=cond, asset=no, side='SELL', price=0.40, size=100),
+              dict(ts=1001, cond=cond, asset=no, side='SELL', price=0.40, size=100)]
+    out = pr.simulate(
+        {cond: (yes, no)}, {cond: 1000}, {cond: 0.01}, {cond: 2000},
+        prints, [book], {yes: (cond, 'yes'), no: (cond, 'no')},
+        1000, 1060, 0.0, size=100.0, improve=0,
+        min_leg=0.80, max_leg=0.95, max_yes_mid=0.97)
+    assert out['buy_sh'] == 100.0, out
+    print('prints before replay start are ignored          : OK')
+
+
 def test_fav_size_min_override_reaches_quote_engine(monkeypatch):
     cond, yes, no = 'c', 'Y', 'N'
     seen = {}

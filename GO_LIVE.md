@@ -1,6 +1,25 @@
 # 实盘上线清单(GO-LIVE)
 
-> **2026-10-23 08:xx 长期研究更新（优先于下方 06:xx 的 size100 主候选）**：
+> **2026-10-23 10:xx 长期配置更新（优先于下方所有历史候选）**：
+> 三臂统一 **$7.5K + ladder3 + `--ladder-budget` + book-age 300s + cycle 30s**，
+> 只改变 size：`h8tier_8090_9095`（300/100，容量上限对照）、
+> `h8l3f100_8095`（100/50，长期风险平衡候选）、`h8l3f50_8095`（50/25，保守下限）。
+> 官方 120h 从 **2026-10-23 10:12:07** 起算（到期 10-28 10:12:07），
+> 30 天观察期到 **2026-11-22 10:12:07**。
+> 五窗完全结算：size300 **+$1,596 / 36,310 股 / 4.40c**（4/5 正，maxevent $1,054）；
+> size100 **+$1,415 / 32,341 股 / 4.38c**（5/5 正，maxevent $687）；
+> size50 **+$947 / 24,534 股 / 3.86c**（4/5 正）。10× FIFO：size300 4.57c、
+> size100 3.90c。size200 被两侧夹击（3.70c/10× 3.60c），不进入官方臂；
+> 单事件成本上限 $750 在 10× 仅 3.33c，正式否决。
+> 目标 6 个月长期证据：+$32,488 / $2.2047M = 1.47%；配对 +$169,472，但裸 YES
+> −$39,100、裸 NO −$83,578、open 残留 −$14,306。真正跨月存活的是干净单腿
+> NO 0.80–0.90：66,076 股、realized +4.33c、5/6 月正、40/42 城正；目标单事件
+> 成本中位 $42、p99 $223、最大 $442。长期复制的是“小单、广覆盖、不押单事件”，
+> 不是配对/方向预测/CONVERSION。10-20 之后 CLOB 仍未结算，历史只到 10-19 五窗；
+> 当前仍 **NO-GO**，等三臂 120h + 30 天真实前向。
+> 详见 `FINDINGS.md §280`、`PLAN.md` 顶部。
+
+> **历史记录（已被上方 10:xx 覆盖）— 2026-10-23 08:xx 长期研究更新**：
 > 当前研究主候选是 **`h8tier_8090_9095`**：NO 0.80–0.90 报价 300 股、0.90–0.95
 > 报价 100 股，stable3h≤3c、NO spread<2c、ladder3、FIFO improve1、$6.5K 上限、
 > **book-age 300s**。官方 120h 从 **2026-10-23 09:30:22** 起算；旧 900s 样本
@@ -13,7 +32,7 @@
 > 仍 **WAIT / NO-GO**。
 > 详见 `FINDINGS.md §263`、`TARGET_LONGTERM_ANALYSIS.md §0-D`。
 
-> **2026-10-23 06:xx 最新状态：仍 NO-GO。** 下方所有 +$805/+$511、size15/30/45
+> **历史记录（已被上方 10:xx 覆盖）— 2026-10-23 06:xx 状态：仍 NO-GO。** 下方所有 +$805/+$511、size15/30/45
 > 日收益表述均为历史记录。目标数据刷新后为 **+$32,488 / $2.2047M = 1.47%**
 > （57,892 closed + 21,000 open）；干净单腿 NO 0.80–0.95 的长期已实现 edge 为
 > **+3.22c/股**（事件聚类 CI [+2.77c,+3.64c]），0.75–0.80 的结算 CI 跨零。
@@ -472,28 +491,31 @@ python3 scripts/live.py \
 目标 6 个月干净单腿 NO 的长期数据不支持把 0.80–0.95 当同一价格带：
 0.80–0.90 已实现 **+4.33c/股**，0.90–0.95 只有 **+1.46c/股**。因此新的研究主候选
 `h8tier_8090_9095` 在 0.80–0.90 报 300 股，在 0.90–0.95 把 INITIATION 压到 100 股
-（补腿不受限），库存上限 $6.5K。五窗 FIFO q1–q4 为
-**+$2,113 / +$1,675 / +$1,580 / +$1,612**，maxinv $5.35–6.20K；14h 样本外 +$163。
-但它仍处于 **120h 前向验证初期（10-23 07:06 启动）**，不得据此解锁实盘。
+（补腿不受限），库存上限 **$7.5K**，全层挂单预算。五窗完全结算为
+**+$1,596 / 36,310 股 / 4.40c**（4/5 正，maxevent $1,054，maxinv $6.08K）。
+同预算 size100 为 **+$1,415 / 32,341 股 / 4.38c**（5/5 正，maxevent $687）；
+size50 为 **+$947 / 24,534 股 / 3.86c**。三臂都处于 **120h 前向验证初期**，
+不得据此解锁实盘。
 
 离线校验配置：
 
 ```bash
 python3 scripts/live.py --show-config \
-  --highest-only --max-exposure 6500 --size 300 \
+  --highest-only --max-exposure 7500 --size 300 \
   --min-yes-mid 1.0 --min-leg-price 0.80 --max-leg-price 0.95 \
   --max-yes-mid 0.70 --stable-3h 0.03 --max-no-spread 0.02 \
   --fav-size 300 --fav-size-min 0.80 \
   --premium-size 100 --premium-size-min 0.90 --ladder 3 --book-keep 300
 # 应打印 size=300、fav_size=300、premium_size=100、premium_size_min=0.90、
-# max_exposure=6500、ladder=3、book_keep=300；stable3h 在离线计数时临时关闭
+# max_exposure=7500、ladder=3、book_keep=300；stable3h 在离线计数时临时关闭
+# live.py 的 intents_from 始终按全层预算封顶，不需要也不接受 --ladder-budget。
 ```
 
 通过 120h gate 后的正式命令模板（**现在不要运行**；仍需 `ALLOW_LIVE` 和 4h 小额演练）：
 
 ```bash
 python3 scripts/live.py \
-  --highest-only --max-exposure 6500 --size 300 \
+  --highest-only --max-exposure 7500 --size 300 \
   --min-yes-mid 1.0 --min-leg-price 0.80 --max-leg-price 0.95 \
   --max-yes-mid 0.70 --stable-3h 0.03 --max-no-spread 0.02 \
   --fav-size 300 --fav-size-min 0.80 \
