@@ -1,5 +1,14 @@
 # h12 forward checkpoints
 
+## 2026-10-24 00:55 CST
+
+- Seven arms live: six original + `shadow_h12s4j200m3c500_8090`.
+- All show `quotes 0`; `data/forward_h12/start.json` and `first_quotes.json`
+  are absent. This is the expected 12Z→00Z quiet period, not a dead arm.
+- First nonzero quotes are expected around **08:00 CST**. The official age of
+  each arm starts at its own first nonzero heartbeat, never at process start.
+- No gate is due yet; no settlement marks are used.
+
 ## Start
 
 - Expected first nonzero quote: **2026-10-24T00:00Z** (08:00 CST).
