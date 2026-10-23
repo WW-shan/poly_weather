@@ -9,12 +9,16 @@
   time is not used.
 - Arms: `shadow_h12j100_8095`, `shadow_h12j20_8095`,
   `shadow_h12s4j300_8095`, `shadow_h12s4j300c500_8095`,
-  `shadow_h12s4j300m3c500_8095`.
+  `shadow_h12s4j300m3c500_8095`, `shadow_h12s4j200m3c500_8095`.
 
 The `m3c500` arm is a new time-to-end A/B: it differs from `c500` only by
 `--min-hours-to-end 3`. Seven-window history: **+$1,724 / 33,011 shares /
 5.22c / 6-of-7**, maxevent **$500**; 2x FIFO **+$1,306 / 24,353 / 5.36c /
 6-of-7**. This is a pre-registered forward test, not a live approval.
+
+The size-200 point earns **+$1,791 / 31,566 shares / 5.67c / 6-of-7**;
+2x FIFO **+$1,397 / 23,322 / 5.99c / 6-of-7**. It is the current best
+historical size, but remains a forward hypothesis.
 
 ## 120h survival gate
 

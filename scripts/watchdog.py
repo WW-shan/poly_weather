@@ -932,6 +932,24 @@ PROCS = {
                                      '--max-event-exposure', '500',
                                      '--cycle', '30', '--minutes', '1440'],
                                     'scripts/shadow.py --state-dir data/shadow_h12s4j300m3c500_8095'),
+    # Capacity point under the same 3h floor: size200 / premium67 beat size300
+    # on both absolute and unit edge.  Seven windows: +$1,791 / 31,566 shares /
+    # 5.67c / 6-of-7; 2x FIFO +$1,397 / 5.99c / 6-of-7; 5x +$890 / 6.96c /
+    # 5-of-7.  Keep size300 as the capacity A/B.
+    'shadow_h12s4j200m3c500_8095': ('logs_shadow_h12s4j200m3c500_8095.txt',
+                                    ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h12s4j200m3c500_8095',
+                                     '--highest-only', '--max-exposure', '7500', '--size', '200',
+                                     '--max-yes-mid', '0.7', '--min-leg-price', '0.80',
+                                     '--max-leg-price', '0.95',
+                                     '--stable-3h', '0.03', '--max-no-spread', '0.04', '--prewarm-mid',
+                                     '--fav-size', '200', '--fav-size-min', '0.80',
+                                     '--premium-size', '67', '--premium-size-min', '0.90',
+                                     '--improve', '0', '--ladder', '3', '--ladder-budget',
+                                     '--book-keep', '300', '--min-hours-to-end', '3',
+                                     '--max-hours-to-end', '12',
+                                     '--max-event-exposure', '500',
+                                     '--cycle', '30', '--minutes', '1440'],
+                                    'scripts/shadow.py --state-dir data/shadow_h12s4j200m3c500_8095'),
     'shadow_h8l3f100_8095': ('logs_shadow_h8l3f100_8095.txt',
                              ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h8l3f100_8095',
                               '--highest-only', '--max-exposure', '7500', '--size', '100',
@@ -1315,6 +1333,7 @@ FORWARD_H12 = {
     'shadow_h12s4j300_8095': 'data/shadow_h12s4j300_8095',
     'shadow_h12s4j300c500_8095': 'data/shadow_h12s4j300c500_8095',
     'shadow_h12s4j300m3c500_8095': 'data/shadow_h12s4j300m3c500_8095',
+    'shadow_h12s4j200m3c500_8095': 'data/shadow_h12s4j200m3c500_8095',
 }
 FORWARD_H12_DIR = os.path.join(ROOT, 'data/forward_h12')
 FORWARD_H12_FIRST = os.path.join(FORWARD_H12_DIR, 'first_quotes.json')

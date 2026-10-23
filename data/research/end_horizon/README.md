@@ -76,6 +76,11 @@ on the same seven windows, so it is a forward hypothesis, not an approval:
 `shadow_h12s4j300m3c500_8095` is the deciding arm. Details:
 `m3_filter_2026-10-23.json`, `size300_max12_m3c500_7w_queue.txt`.
 
+The size-200 point of the same rule is stronger: **+$1,791 / 31,566 shares /
+5.67c / 6-of-7**, maxevent **$499**; 2x FIFO **+$1,397 / 23,322 / 5.99c /
+6-of-7**, 5x **+$890 / 6.96c / 5-of-7**. It is now a separate forward arm,
+`shadow_h12s4j200m3c500_8095`; size300 remains the capacity A/B.
+
 | same-window comparison | ours | target | ours / target |
 |---|---:|---:|---:|
 | **seven windows: ours 10-14..20 / target files 10-15..21** | +$1,568.91 / 39,540.7 sh / 3.97c | +$1,494.73 / 267,354.4 sh / 0.56c | **105.0% absolute** |

@@ -99,11 +99,108 @@
  "target_same_7w": {
   "realized": 1494.73,
   "shares": 267354.4,
-  "edge_c": 0.56
+  "edge_c": 0.56,
+  "size200_absolute_ratio": 1.1982,
+  "size200_edge_multiple": 10.12
  },
  "notes": [
   "in-sample filter discovered from the candidate fill log",
   "10-21 partial coverage 55%, m3 -$408 vs baseline -$458; not a clean OOS",
   "forward arm shadow_h12s4j300m3c500_8095 is the deciding test"
- ]
+ ],
+ "m3_cap500_size200_q1": {
+  "fills": 1212,
+  "buy": 25478,
+  "shares": 31566,
+  "realized": 1791,
+  "edge_c": 5.67,
+  "positive": 6,
+  "maxevent": 499,
+  "halves": {
+   "A": {
+    "realized": 1189,
+    "shares": 19547,
+    "edge_c": 6.08
+   },
+   "B": {
+    "realized": 602,
+    "shares": 12019,
+    "edge_c": 5.01
+   }
+  }
+ },
+ "m3_cap500_size200_q2": {
+  "fills": 804,
+  "buy": 19419,
+  "shares": 23322,
+  "realized": 1397,
+  "edge_c": 5.99,
+  "positive": 6,
+  "maxevent": 499
+ },
+ "m3_cap500_size200_q5": {
+  "fills": 372,
+  "buy": 11018,
+  "shares": 12785,
+  "realized": 890,
+  "edge_c": 6.96,
+  "positive": 5,
+  "maxevent": 495
+ },
+ "m3_cap500_sizes": {
+  "size100": {
+   "realized": 1537,
+   "shares": 28997,
+   "edge_c": 5.3,
+   "maxevent": 497
+  },
+  "size200": {
+   "fills": 1212,
+   "buy": 25478,
+   "shares": 31566,
+   "realized": 1791,
+   "edge_c": 5.67,
+   "positive": 6,
+   "maxevent": 499,
+   "halves": {
+    "A": {
+     "realized": 1189,
+     "shares": 19547,
+     "edge_c": 6.08
+    },
+    "B": {
+     "realized": 602,
+     "shares": 12019,
+     "edge_c": 5.01
+    }
+   }
+  },
+  "size300": {
+   "fills": 1201,
+   "buy": 26773,
+   "shares": 33011,
+   "realized": 1724,
+   "edge_c": 5.22,
+   "positive": 6,
+   "maxevent": 500,
+   "halves": {
+    "A": {
+     "realized": 1099,
+     "shares": 20264,
+     "edge_c": 5.42
+    },
+    "B": {
+     "realized": 625,
+     "shares": 12747,
+     "edge_c": 4.9
+    }
+   }
+  },
+  "size500": {
+   "realized": 1713,
+   "shares": 31146,
+   "edge_c": 5.5,
+   "maxevent": 496
+  }
+ }
 }
