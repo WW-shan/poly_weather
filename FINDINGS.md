@@ -11062,3 +11062,15 @@ B 半这种低 edge 状态，30 天 4.0c 门会失败。不能因为七窗总值
 证据：`size300_max12_spread4_bookage120_7w_queue.txt`、
 `capacity_sweep_spread_2026-10-23.json`。
 
+## 321. 10-22 缺失结算是真未决，不是抓取漏单；禁止用近 0/1 价格代替（2026-10-23 21:5x）
+
+对 10-22 缺失条件抽查 CLOB `/markets/{condition}`：例如 Qingdao 17°C 返回
+`closed=False`、`active=True`、`winner=False`、`umaResolutionStatus=None`；
+Cape Town 10-18 的 6 个旧条件同样 `closed=False`。价格已经接近 0/1，但这不是
+官方结算，不能用价格或 mark 代替 `winner`。
+
+当前 10-22 到期最高温覆盖仍为 **4,278/4,666 = 91.68%**：388 个缺口中 381 个
+属于 10-22，另有 6 个 Cape Town 10-18、1 个 Sao Paulo 10-19。低于 95%，
+第七个 live 全到期窗口继续不可计。等 CLOB 真正给出 `winner` 后再回填，
+不调低覆盖门，也不把近 0/1 价格当结果。
+
