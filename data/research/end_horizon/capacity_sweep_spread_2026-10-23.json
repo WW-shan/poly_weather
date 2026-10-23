@@ -67,7 +67,9 @@
     "cap500": {"shares": 38452.0, "realized": 1580.0, "edge_c": 4.11, "positive_windows": 6, "maxevent": 500.0},
     "cap500_q2": {"shares": 27937.0, "realized": 1121.0, "edge_c": 4.01, "positive_windows": 5, "maxevent": 499.0},
     "cap600": {"shares": 38963.0, "realized": 1565.0, "edge_c": 4.02, "positive_windows": 6, "maxevent": 599.0},
-    "decision": "cap300 is too tight; cap500/600 are a plateau with roughly unchanged absolute P&L and half the event tail. cap500 under 2x FIFO is 27,937 shares / +$1,121 / 4.01c / 5-of-7, so it survives the edge gate but loses capacity. Add cap500 as a separate forward A/B; do not replace the uncapped arm."
+    "cap500_halves": {"A_10-14_to_17": {"pnl": 1197.0, "shares": 22815.0, "edge_c": 5.25}, "B_10-18_to_20": {"pnl": 383.0, "shares": 15637.0, "edge_c": 2.45}},
+    "uncapped_halves": {"A_10-14_to_17": {"pnl": 1186.0, "shares": 23903.0, "edge_c": 4.96}, "B_10-18_to_20": {"pnl": 383.0, "shares": 15637.0, "edge_c": 2.45}},
+    "decision": "cap300 is too tight; cap500/600 are a plateau with roughly unchanged absolute P&L and half the event tail. The cap500 change is concentrated in 10-14/15/16; the B half is identical to uncapped, so it is a risk control, not alpha. cap500 under 2x FIFO is 27,937 shares / +$1,121 / 4.01c / 5-of-7. Add it as a separate forward A/B; do not replace the uncapped arm."
   },
   "spread4_size300_event_concentration": {
     "event_count": 239,
