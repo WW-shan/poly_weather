@@ -792,6 +792,20 @@ PROCS = {
                              '--ladder', '3', '--ladder-budget', '--book-keep', '300',
                              '--cycle', '30', '--minutes', '1440'],
                             'scripts/shadow.py --state-dir data/shadow_h8l3f50_8095'),
+    # Defensive research arm: size20 is the only size with six settled windows
+    # all positive (3.61c/sh) and maxevent $267; 10x FIFO is only 2.18c, so it
+    # is an observation arm, not the primary candidate.
+    'shadow_h8l3f20_8095': ('logs_shadow_h8l3f20_8095.txt',
+                            ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h8l3f20_8095',
+                             '--highest-only', '--max-exposure', '7500', '--size', '20',
+                             '--max-yes-mid', '0.7', '--min-leg-price', '0.80',
+                             '--max-leg-price', '0.95',
+                             '--stable-3h', '0.03', '--max-no-spread', '0.02', '--prewarm-mid',
+                             '--fav-size', '20', '--fav-size-min', '0.80',
+                             '--premium-size', '10', '--premium-size-min', '0.90',
+                             '--ladder', '3', '--ladder-budget', '--book-keep', '300',
+                             '--cycle', '30', '--minutes', '1440'],
+                            'scripts/shadow.py --state-dir data/shadow_h8l3f20_8095'),
     'shadow_h8l3f100_8095': ('logs_shadow_h8l3f100_8095.txt',
                              ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h8l3f100_8095',
                               '--highest-only', '--max-exposure', '7500', '--size', '100',
