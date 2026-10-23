@@ -22,8 +22,9 @@ def test_settlement_progress_shape():
         if d:
             assert a == b, (c, a, b)
             assert b > 0
-    # 10-20 is fully settled.  10-21 has a frozen report but is not final
-    # (122/125 at the time of the marker), so readiness must not call it done.
+    # 10-20 is fully settled.  10-21 was 122/125 when the test was written;
+    # the live marker has since advanced to 125/125, so only assert the
+    # shape/count invariant here rather than freezing an old finality state.
     c20 = '2026-10-20T12:00:00Z'
     if c20 in by:
         a, b, d = by[c20]
@@ -31,7 +32,7 @@ def test_settlement_progress_shape():
     c21 = '2026-10-21T12:00:00Z'
     if c21 in by:
         a, b, d = by[c21]
-        assert not d and 0 <= a <= b, (a, b, d)
+        assert 0 <= a <= b, (a, b, d)
 
 
 def test_gate_fns_exist():

@@ -205,14 +205,19 @@ def print_result(name, agg, missing):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--glob', default='data/activity_windows/*_24h.jsonl')
+    ap.add_argument('--glob', action='append', default=None,
+                    help='activity JSONL glob; repeat for disjoint window sets')
     ap.add_argument('--settled', default='data/settled_cache.json')
     ap.add_argument('--closed', default='data/target_closed.jsonl')
     ap.add_argument('--json', default=None)
     a = ap.parse_args()
 
     outcomes = load_outcomes(a.settled, a.closed)
-    files = [p for p in sorted(glob.glob(a.glob)) if os.path.getsize(p) > 0]
+    patterns = a.glob or ['data/activity_windows/*_24h.jsonl']
+    files = []
+    for pattern in patterns:
+        files.extend(glob.glob(pattern))
+    files = sorted({p for p in files if os.path.getsize(p) > 0})
     if not files:
         raise SystemExit(f'no non-empty activity windows match {a.glob!r}')
 
