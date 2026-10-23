@@ -4,9 +4,13 @@
 The headline edge is useful only if it survives 30-day regimes.  This script
 uses the complete target closed/open books, keeps clean single-leg NO
 0.80-0.90 conditions, and reports:
-  * daily / event realized edge and event concentration;
-  * rolling 30-day realized edge;
+  * daily / event edge and event concentration;
+  * rolling 30-day edge;
   * a day-edge bootstrap at our observed daily share volume.
+
+`--basis settlement` (the default for a hold-to-resolution carry) uses
+currentValue - initialValue.  `--basis realized` keeps the target's own
+realizedPnl, which contains MERGE/CONVERSION cash and is not the carry edge.
 
 The bootstrap is a stress on the edge distribution, not a cash-feasible trading
 simulation: a real account stops buying when cash is exhausted, so a raw
@@ -84,30 +88,33 @@ def daily_edges(records):
             for d, (sh, r, s) in sorted(by_day.items())]
 
 
-def event_edges(records):
+def event_edges(records, basis='settlement'):
+    field = 'settle' if basis == 'settlement' else 'realized'
     by_event = collections.defaultdict(lambda: [0.0, 0.0])
     for x in records:
         a = by_event[x['event']]
         a[0] += x['shares']
-        a[1] += x['realized']
+        a[1] += x[field]
     return [(k, v[0], v[1], v[1] / v[0] * 100.0 if v[0] else 0.0)
             for k, v in by_event.items()]
 
 
-def rolling(daily, window=30):
+def rolling(daily, window=30, basis='settlement'):
+    col = 3 if basis == 'settlement' else 2
     out = []
     for i in range(max(0, len(daily) - window + 1)):
         part = daily[i:i + window]
         sh = sum(x[1] for x in part)
-        pnl = sum(x[2] for x in part)
+        pnl = sum(x[col] for x in part)
         if sh:
             out.append((part[0][0], part[-1][0], sh, pnl, pnl / sh * 100.0))
     return out
 
 
-def bootstrap(daily, daily_shares, capital, n_boot, seed):
+def bootstrap(daily, daily_shares, capital, n_boot, seed,
+              basis='settlement'):
     rng = random.Random(seed)
-    edges = [x[4] for x in daily]
+    edges = [x[5] if basis == 'settlement' else x[4] for x in daily]
     totals, mdds = [], []
     for _ in range(n_boot):
         seq = [daily_shares * rng.choice(edges) / 100.0 for _ in range(30)]
@@ -130,8 +137,13 @@ def main():
     ap.add_argument('--hi', type=float, default=0.90)
     ap.add_argument('--daily-shares', type=float, default=6500)
     ap.add_argument('--capital', type=float, default=7500)
+    ap.add_argument('--basis', choices=('settlement', 'realized'),
+                    default='settlement',
+                    help='settlement = value-cost hold-to-resolution; realized = '
+                         'target cash including MERGE/CONVERSION (not carry edge)')
     ap.add_argument('--sims', type=int, default=5000)
     ap.add_argument('--seed', type=int, default=20261023)
+    ap.add_argument('--json', default=None)
     a = ap.parse_args()
 
     closed = load_positions(a.closed, False)
@@ -140,43 +152,75 @@ def main():
     if not recs:
         raise SystemExit('no clean NO records in band')
     daily = daily_edges(recs)
-    events = event_edges(recs)
+    events = event_edges(recs, a.basis)
     sh = sum(x['shares'] for x in recs)
     pnl = sum(x['realized'] for x in recs)
     settle = sum(x['settle'] for x in recs)
+    basis_total = settle if a.basis == 'settlement' else pnl
+    basis_c = basis_total / sh * 100 if sh else 0.0
+    daily_basis_col = 3 if a.basis == 'settlement' else 2
 
     print(f'clean single-leg NO {a.lo:.2f}-{a.hi:.2f}: '
           f'{len(recs):,} conditions / {sh:,.0f} shares')
-    print(f'  realized {pnl / sh * 100:+.2f}c/sh   settle {settle / sh * 100:+.2f}c/sh')
+    print(f'  realized {pnl / sh * 100:+.2f}c/sh   settle {settle / sh * 100:+.2f}c/sh'
+          f'   basis={a.basis} ({basis_c:+.2f}c)')
     print(f'  days {len(daily)}  events {len(events)}  '
-          f'positive months {sum(1 for m in sorted({x[0][:7] for x in daily}) if sum(y[2] for y in daily if y[0].startswith(m)) > 0)}')
+          f'positive months {sum(1 for m in sorted({x[0][:7] for x in daily}) if sum(y[daily_basis_col] for y in daily if y[0].startswith(m)) > 0)}')
 
     ev_vals = [x[3] for x in events]
     top_n = max(1, math.ceil(len(ev_vals) * 0.01))
     top = sum(sorted((x[2] for x in events), reverse=True)[:top_n])
-    print('\nevent realized:')
+    print(f'\nevent {a.basis}:')
     print(f'  mean {statistics.mean(ev_vals):+.2f}c  median {statistics.median(ev_vals):+.2f}c  '
           f'p05 {quantile(ev_vals, .05):+.2f}c  p01 {quantile(ev_vals, .01):+.2f}c  '
           f'min {min(ev_vals):+.2f}c  max {max(ev_vals):+.2f}c')
     print(f'  negative {sum(v < 0 for v in ev_vals)}/{len(ev_vals)}  '
-          f'top1% profit ${top:,.0f} ({top / pnl * 100 if pnl else 0:.1f}% of total)')
+          f'top1% profit ${top:,.0f} '
+          f'({top / basis_total * 100 if basis_total else 0:.1f}% of total)')
 
-    rolls = rolling(daily)
+    rolls = rolling(daily, basis=a.basis)
+    re = []
     if rolls:
         re = [x[4] for x in rolls]
-        print('\nrolling 30-day realized edge:')
+        print(f'\nrolling 30-day {a.basis} edge:')
         print(f'  median {statistics.median(re):+.2f}c  p05 {quantile(re, .05):+.2f}c  '
               f'min {min(re):+.2f}c')
         print(f'  worst window {min(rolls, key=lambda x: x[4])[0]} .. '
               f'{min(rolls, key=lambda x: x[4])[1]}')
 
-    totals, mdds = bootstrap(daily, a.daily_shares, a.capital, a.sims, a.seed)
+    totals, mdds = bootstrap(daily, a.daily_shares, a.capital, a.sims, a.seed,
+                             basis=a.basis)
     totals.sort(); mdds.sort()
     print(f'\n30-day day-edge bootstrap ({a.sims:,}x, {a.daily_shares:,.0f} sh/day):')
     print(f'  profit median ${statistics.median(totals):,.0f}  p05 ${quantile(totals, .05):,.0f}  '
           f'p01 ${quantile(totals, .01):,.0f}  negative {sum(x < 0 for x in totals) / len(totals):.1%}')
     print(f'  maxDD median ${statistics.median(mdds):,.0f}  p05 ${quantile(mdds, .05):,.0f}  '
           f'worst ${min(mdds):,.0f}  (cash constraint caps actual loss near -${a.capital:,.0f})')
+
+    if a.json:
+        payload = dict(
+            basis=a.basis, lo=a.lo, hi=a.hi, conditions=len(recs),
+            shares=sh, realized=pnl, settlement=settle,
+            realized_c=(pnl / sh * 100 if sh else None),
+            settlement_c=(settle / sh * 100 if sh else None),
+            daily_shares=a.daily_shares, capital=a.capital, sims=a.sims,
+            bootstrap=dict(
+                profit_median=statistics.median(totals),
+                profit_p05=quantile(totals, .05),
+                profit_p01=quantile(totals, .01),
+                negative_frac=sum(x < 0 for x in totals) / len(totals),
+                maxdd_median=statistics.median(mdds),
+                maxdd_p05=quantile(mdds, .05),
+                maxdd_worst=min(mdds),
+            ),
+            rolling_30d=dict(
+                median=statistics.median(re) if re else None,
+                p05=quantile(re, .05) if re else None,
+                worst=min(re) if re else None,
+            ),
+        )
+        json.dump(payload, open(a.json, 'w'), indent=1, sort_keys=True)
+        print('wrote', a.json)
 
 
 if __name__ == '__main__':

@@ -105,6 +105,13 @@ FIFO queue stress keeps the unit edge intact while reducing capacity: 2x gives
 Evidence: `size200_m3c500_8090_7w_q2_queue.txt`,
 `size200_m3c500_8090_7w_q5_queue.txt`.
 
+Long-horizon settlement risk (`target_longterm_risk.py --basis settlement`) at
+our local daily share pace: independent-day 30-day bootstrap looks strong
+(full band median **+$10.6K**, p05 **+$6.7K**), but overlapping 30-day
+windows are much weaker (full band p05 **2.35c**, worst **1.63c**, roughly
+$3.2K/$2.2K at 4,510 shares/day). The 30-day 4.0c gate must not be lowered.
+Evidence: `risk_summary_2026-10-24.json`.
+
 A late-only (0-3h) satellite was also rejected: size5 **-2.20c**, size20
 **-1.94c**, size100 **-5.34c** over seven windows, each only 3/7 positive.
 The target's late-window edge does not transfer through our queue/fill model;
