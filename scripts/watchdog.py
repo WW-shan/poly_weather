@@ -806,6 +806,20 @@ PROCS = {
                              '--ladder', '3', '--ladder-budget', '--book-keep', '300',
                              '--cycle', '30', '--minutes', '1440'],
                             'scripts/shadow.py --state-dir data/shadow_h8l3f20_8095'),
+    # Execution A/B: join the touch instead of improving one tick.  Six settled
+    # windows, size100: normal 4.04c, 10x FIFO 8.25c, maxinv $4.9K/$1.3K.
+    # Lower absolute volume than improve1, but much better queue-stress edge.
+    'shadow_h8l3j100_8095': ('logs_shadow_h8l3j100_8095.txt',
+                             ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h8l3j100_8095',
+                              '--highest-only', '--max-exposure', '7500', '--size', '100',
+                              '--max-yes-mid', '0.7', '--min-leg-price', '0.80',
+                              '--max-leg-price', '0.95',
+                              '--stable-3h', '0.03', '--max-no-spread', '0.02', '--prewarm-mid',
+                              '--fav-size', '100', '--fav-size-min', '0.80',
+                              '--premium-size', '50', '--premium-size-min', '0.90',
+                              '--improve', '0', '--ladder', '3', '--ladder-budget',
+                              '--book-keep', '300', '--cycle', '30', '--minutes', '1440'],
+                             'scripts/shadow.py --state-dir data/shadow_h8l3j100_8095'),
     'shadow_h8l3f100_8095': ('logs_shadow_h8l3f100_8095.txt',
                              ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h8l3f100_8095',
                               '--highest-only', '--max-exposure', '7500', '--size', '100',
