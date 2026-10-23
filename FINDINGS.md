@@ -10944,3 +10944,8 @@ forward3 的 12:30Z 起点。** 首个非零报价由 `scripts/record_h12_start.
   `size300_max12_spread4_nontoxic_nostable_7w_queue.txt`、
   `size300_max12_spread4_nontoxic_stable3_7w_queue.txt`、
   `capacity_sweep_spread_2026-10-23.json`。
+
+同一 spread4/size300 把 `max-hours-to-end` 从 12h 拉到 24h，六窗虽然成交
+55,462 股，但 realized 只有 **+$1,059 / 1.91c / 5-of-6**，maxevent $1,114；
+长持有期带来的远端口径不是增量 alpha，而是稀释。**max12 不是任意参数，
+而是当前容量与逆向选择的分界；不再往 18/24h 扩。**

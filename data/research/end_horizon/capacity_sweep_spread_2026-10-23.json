@@ -44,6 +44,11 @@
     "spread4_size300_nontoxic_nostable": {"fills": 1746, "buy": 36621.0, "shares": 45365.0, "realized": 1404.0, "edge_c": 3.09, "positive_windows": 6, "maxevent": 1228.0, "decision": "reject; more volume but fails 3.83c survival gate"},
     "spread4_size300_nontoxic_stable3": {"fills": 1310, "buy": 27333.0, "shares": 33503.0, "realized": 1279.0, "edge_c": 3.82, "positive_windows": 6, "maxevent": 874.0, "decision": "reject; below both baseline and the 3.83c gate"}
   },
+  "max24_spread4_size300_6w": {
+    "fills": 1892, "buy": 43540.0, "shares": 55462.0,
+    "realized": 1059.0, "edge_c": 1.91, "positive_windows": 5, "maxevent": 1114.0,
+    "decision": "reject; extending to 24h adds volume but dilutes edge far below the 3.83c survival gate"
+  },
   "source_files": [
     "data/research/end_horizon/size100_max12_stable05_7w_queue.txt",
     "data/research/end_horizon/size100_max12_stable06_7w_queue.txt",
@@ -53,6 +58,7 @@
     "data/research/end_horizon/size500_max12_spread4_7w_queue.txt",
     "data/research/end_horizon/size300_max12_spread4_ladder5_7w_queue.txt",
     "data/research/end_horizon/size300_max12_spread4_nontoxic_nostable_7w_queue.txt",
-    "data/research/end_horizon/size300_max12_spread4_nontoxic_stable3_7w_queue.txt"
+    "data/research/end_horizon/size300_max12_spread4_nontoxic_stable3_7w_queue.txt",
+    "data/research/end_horizon/size300_max24_spread4_6w_queue.txt"
   ]
 }

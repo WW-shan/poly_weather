@@ -28,6 +28,7 @@ NO 0.80-0.95, stable3h <= 3c, NO spread < 2c, settlements through
 | max12 size300 spread4, ladder5 | 7 | 39,098 | +$1,511 | 3.86c | 6/7 | $1,002 |
 | max12 size300 spread4, nontoxic/no-stable | 7 | 45,365 | +$1,404 | 3.09c | 6/7 | $1,228 |
 | max12 size300 spread4, nontoxic+stable3 | 7 | 33,503 | +$1,279 | 3.82c | 6/7 | $874 |
+| max24 size300 spread4 | 6 | 55,462 | +$1,059 | 1.91c | 5/6 | $1,114 |
 
 `max6` is too thin (first window had zero fills); `max12/q5` has too few fills
 for the 120h gate (about 100). `max12/q1` is the live candidate; q2 is the
@@ -63,6 +64,10 @@ ladder3/spread4/size300 arm, and the higher-volume nontoxic/no-stable run falls
 to 3.09c and fails the survival gate. The 10-22 real settlement coverage is
 still 91.68% (4,278/4,666), so the seventh live full-horizon window remains
 unscored; marks are not used.
+
+Extending the same spread4/size300 arm to 24h raises six-window volume to
+55,462 shares but collapses edge to **1.91c**; the 12h cutoff is the capacity
+and adverse-selection boundary, not an arbitrary parameter.
 
 Event concentration for max12 size100 is in
 `max12_event_concentration.json`: 123 events, top event +$70.48 = 11.1% of
