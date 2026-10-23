@@ -10826,3 +10826,17 @@ value 和队列位置，不是价格带。`scripts/test_leg_bounds.py` 已覆盖
 远端 5,074/3,205 股，**只能作为方向验证，不能证明我们的容量**。我们的 max12
 七窗 +9,822 股才是本地 FIFO 证据；最终仍由前向成交决定。证据：
 `data/research/end_horizon/target_lead_monthly.json`。
+
+### 309.1 城市过滤复核：不按七天样本排除城市（2026-10-23 20:3x）
+
+max12 size100 七窗覆盖 47 城，43 城为正；最大城市 London +$100.13（15.7%），
+前 5 城合计 59.2%；负贡献为 Mexico City −$73.94、Moscow −$50.06、
+Paris −$17.52、Istanbul −$3.23。把它们全部排除会“改善”七天回放，但不稳健：
+目标长期 clean NO 0.80–0.90 里 Moscow **+4.61c**、Paris **+5.16c**、
+Istanbul **+8.17c**；0.90–0.95 里 Moscow **+2.80c**、Paris **+1.11c**。
+只有 Mexico City 两带都为负（**−6.72c / −1.88c**），但本地只有 2 个事件。
+
+**决定：不启用城市过滤，Mexico City 仅列为 forward watch item。**
+旧 12 城排除名单已经在七窗回放中失败（2.84c vs 3.38c），不再回滚。
+证据：`data/research/end_horizon/max12_city_concentration.json` 与
+`city_filter_review.json`。

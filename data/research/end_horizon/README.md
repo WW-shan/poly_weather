@@ -33,3 +33,9 @@ Event concentration for max12 size100 is in
 `max12_event_concentration.json`: 123 events, top event +$70.48 = 11.1% of
 total realized (7.7% of positive-event sum), top-5 = 41.8%. This passes the
 25% top-event gate but still needs forward monitoring.
+
+City review is in `max12_city_concentration.json` and
+`city_filter_review.json`: 43/47 cities positive, top city 15.7%, top-5 59.2%.
+Moscow/Paris are positive in the target's six-month clean-NO sample, so the
+local seven-day losses are not used to build an exclusion list. Mexico City is
+negative in both target bands but only has two local events; watch only.

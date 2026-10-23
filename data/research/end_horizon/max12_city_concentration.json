@@ -1,0 +1,307 @@
+{
+  "cities": [
+    {
+      "city": "london",
+      "events": 4,
+      "pnl": 100.13,
+      "share_total": 0.1575
+    },
+    {
+      "city": "nyc",
+      "events": 6,
+      "pnl": 86.67,
+      "share_total": 0.1363
+    },
+    {
+      "city": "sao-paulo",
+      "events": 4,
+      "pnl": 70.34,
+      "share_total": 0.1106
+    },
+    {
+      "city": "miami",
+      "events": 4,
+      "pnl": 63.42,
+      "share_total": 0.0997
+    },
+    {
+      "city": "denver",
+      "events": 3,
+      "pnl": 55.95,
+      "share_total": 0.088
+    },
+    {
+      "city": "toronto",
+      "events": 4,
+      "pnl": 51.24,
+      "share_total": 0.0806
+    },
+    {
+      "city": "kuala-lumpur",
+      "events": 2,
+      "pnl": 50.02,
+      "share_total": 0.0787
+    },
+    {
+      "city": "munich",
+      "events": 5,
+      "pnl": 34.37,
+      "share_total": 0.054
+    },
+    {
+      "city": "san-francisco",
+      "events": 3,
+      "pnl": 30.78,
+      "share_total": 0.0484
+    },
+    {
+      "city": "chicago",
+      "events": 4,
+      "pnl": 23.58,
+      "share_total": 0.0371
+    },
+    {
+      "city": "seoul",
+      "events": 3,
+      "pnl": 18.2,
+      "share_total": 0.0286
+    },
+    {
+      "city": "karachi",
+      "events": 1,
+      "pnl": 16.0,
+      "share_total": 0.0252
+    },
+    {
+      "city": "helsinki",
+      "events": 2,
+      "pnl": 15.81,
+      "share_total": 0.0249
+    },
+    {
+      "city": "dallas",
+      "events": 3,
+      "pnl": 12.55,
+      "share_total": 0.0197
+    },
+    {
+      "city": "guangzhou",
+      "events": 2,
+      "pnl": 12.16,
+      "share_total": 0.0191
+    },
+    {
+      "city": "beijing",
+      "events": 3,
+      "pnl": 11.85,
+      "share_total": 0.0186
+    },
+    {
+      "city": "hong-kong",
+      "events": 3,
+      "pnl": 11.31,
+      "share_total": 0.0178
+    },
+    {
+      "city": "wuhan",
+      "events": 2,
+      "pnl": 11.13,
+      "share_total": 0.0175
+    },
+    {
+      "city": "ankara",
+      "events": 2,
+      "pnl": 9.6,
+      "share_total": 0.0151
+    },
+    {
+      "city": "tel-aviv",
+      "events": 2,
+      "pnl": 9.44,
+      "share_total": 0.0148
+    },
+    {
+      "city": "warsaw",
+      "events": 4,
+      "pnl": 8.71,
+      "share_total": 0.0137
+    },
+    {
+      "city": "atlanta",
+      "events": 3,
+      "pnl": 7.07,
+      "share_total": 0.0111
+    },
+    {
+      "city": "singapore",
+      "events": 3,
+      "pnl": 6.85,
+      "share_total": 0.0108
+    },
+    {
+      "city": "jeddah",
+      "events": 1,
+      "pnl": 6.48,
+      "share_total": 0.0102
+    },
+    {
+      "city": "cape-town",
+      "events": 3,
+      "pnl": 6.34,
+      "share_total": 0.01
+    },
+    {
+      "city": "austin",
+      "events": 2,
+      "pnl": 6.24,
+      "share_total": 0.0098
+    },
+    {
+      "city": "milan",
+      "events": 2,
+      "pnl": 5.64,
+      "share_total": 0.0089
+    },
+    {
+      "city": "amsterdam",
+      "events": 3,
+      "pnl": 5.32,
+      "share_total": 0.0084
+    },
+    {
+      "city": "wellington",
+      "events": 1,
+      "pnl": 4.93,
+      "share_total": 0.0078
+    },
+    {
+      "city": "buenos-aires",
+      "events": 1,
+      "pnl": 4.64,
+      "share_total": 0.0073
+    },
+    {
+      "city": "shanghai",
+      "events": 3,
+      "pnl": 4.19,
+      "share_total": 0.0066
+    },
+    {
+      "city": "panama-city",
+      "events": 2,
+      "pnl": 3.89,
+      "share_total": 0.0061
+    },
+    {
+      "city": "los-angeles",
+      "events": 6,
+      "pnl": 3.84,
+      "share_total": 0.006
+    },
+    {
+      "city": "taipei",
+      "events": 1,
+      "pnl": 3.8,
+      "share_total": 0.006
+    },
+    {
+      "city": "chongqing",
+      "events": 3,
+      "pnl": 2.43,
+      "share_total": 0.0038
+    },
+    {
+      "city": "manila",
+      "events": 1,
+      "pnl": 2.32,
+      "share_total": 0.0036
+    },
+    {
+      "city": "seattle",
+      "events": 1,
+      "pnl": 1.26,
+      "share_total": 0.002
+    },
+    {
+      "city": "chengdu",
+      "events": 1,
+      "pnl": 0.6,
+      "share_total": 0.0009
+    },
+    {
+      "city": "busan",
+      "events": 1,
+      "pnl": 0.42,
+      "share_total": 0.0007
+    },
+    {
+      "city": "houston",
+      "events": 2,
+      "pnl": 0.33,
+      "share_total": 0.0005
+    },
+    {
+      "city": "qingdao",
+      "events": 1,
+      "pnl": 0.32,
+      "share_total": 0.0005
+    },
+    {
+      "city": "shenzhen",
+      "events": 1,
+      "pnl": 0.27,
+      "share_total": 0.0004
+    },
+    {
+      "city": "madrid",
+      "events": 1,
+      "pnl": 0.22,
+      "share_total": 0.0003
+    },
+    {
+      "city": "istanbul",
+      "events": 3,
+      "pnl": -3.23,
+      "share_total": -0.0051
+    },
+    {
+      "city": "paris",
+      "events": 6,
+      "pnl": -17.52,
+      "share_total": -0.0275
+    },
+    {
+      "city": "moscow",
+      "events": 3,
+      "pnl": -50.06,
+      "share_total": -0.0787
+    },
+    {
+      "city": "mexico-city",
+      "events": 2,
+      "pnl": -73.94,
+      "share_total": -0.1163
+    }
+  ],
+  "event_count": 123,
+  "negative_cities": [
+    {
+      "city": "istanbul",
+      "pnl": -3.23
+    },
+    {
+      "city": "paris",
+      "pnl": -17.52
+    },
+    {
+      "city": "moscow",
+      "pnl": -50.06
+    },
+    {
+      "city": "mexico-city",
+      "pnl": -73.94
+    }
+  ],
+  "note": "max12 size100 seven windows; event_pnl from simulate; no marks",
+  "total_realized": 635.91
+}
