@@ -950,6 +950,25 @@ PROCS = {
                                      '--max-event-exposure', '500',
                                      '--cycle', '30', '--minutes', '1440'],
                                     'scripts/shadow.py --state-dir data/shadow_h12s4j200m3c500_8095'),
+    # Long-horizon target evidence says the durable clean-NO band is 0.80-0.90
+    # (+3.98c realized over six months), not 0.90-0.95 (+0.92c).  The same
+    # size200/min3/cap500 rule restricted to 0.80-0.90 earned +$1,248 /
+    # 18,400 shares / 6.78c / 6-of-7, and +$48 / 420 / 11.43c on the
+    # independent 10-13 pre-window.  This arm tests whether dropping the
+    # premium tail improves forward unit edge and consistency.
+    'shadow_h12s4j200m3c500_8090': ('logs_shadow_h12s4j200m3c500_8090.txt',
+                                     ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h12s4j200m3c500_8090',
+                                      '--highest-only', '--max-exposure', '7500', '--size', '200',
+                                      '--max-yes-mid', '0.7', '--min-leg-price', '0.80',
+                                      '--max-leg-price', '0.90',
+                                      '--stable-3h', '0.03', '--max-no-spread', '0.04', '--prewarm-mid',
+                                      '--fav-size', '200', '--fav-size-min', '0.80',
+                                      '--improve', '0', '--ladder', '3', '--ladder-budget',
+                                      '--book-keep', '300', '--min-hours-to-end', '3',
+                                      '--max-hours-to-end', '12',
+                                      '--max-event-exposure', '500',
+                                      '--cycle', '30', '--minutes', '1440'],
+                                     'scripts/shadow.py --state-dir data/shadow_h12s4j200m3c500_8090'),
     'shadow_h8l3f100_8095': ('logs_shadow_h8l3f100_8095.txt',
                              ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h8l3f100_8095',
                               '--highest-only', '--max-exposure', '7500', '--size', '100',
@@ -1334,6 +1353,7 @@ FORWARD_H12 = {
     'shadow_h12s4j300c500_8095': 'data/shadow_h12s4j300c500_8095',
     'shadow_h12s4j300m3c500_8095': 'data/shadow_h12s4j300m3c500_8095',
     'shadow_h12s4j200m3c500_8095': 'data/shadow_h12s4j200m3c500_8095',
+    'shadow_h12s4j200m3c500_8090': 'data/shadow_h12s4j200m3c500_8090',
 }
 FORWARD_H12_DIR = os.path.join(ROOT, 'data/forward_h12')
 FORWARD_H12_FIRST = os.path.join(FORWARD_H12_DIR, 'first_quotes.json')

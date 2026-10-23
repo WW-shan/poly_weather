@@ -1,0 +1,17 @@
+window 2026-10-13T14:08:05Z .. 2026-10-14T12:00:00Z: 137,698 books, 39,515 prints, 5,954 highest conds
+
+h8s5_i0: fills=11 buy=$372 sh=420 NO$=100.0% merged=0 merge/buy=0.0% pc=0.0000
+  REALIZED merge=$0 settle=$48 total=$48 roi=+12.92% closed=$372 closed_cov=100.0% unresolved=$0
+  mark=$0 mark_total=$48 mark_per_buy=+0.00% resid=420sh/$372 maxinv=$372 maxevent=$348 events=3 cash=$7,128 mincash=$7,128 pos=3
+  event_net=$48 top1%=45 max=$45 min=$0 neg=0/3
+  residual YES=0sh/$0 NO=420sh/$372; settle_cov=100.0% mark YES=$0 NO=$0; settle YES=$0 NO=$48
+  wrote data/research/end_horizon/prewindow_1013_size200_m3c500_8090_fill.json
+  pc bins:
+
+h8s5y10_i0: fills=11 buy=$372 sh=420 NO$=100.0% merged=0 merge/buy=0.0% pc=0.0000
+  REALIZED merge=$0 settle=$48 total=$48 roi=+12.92% closed=$372 closed_cov=100.0% unresolved=$0
+  mark=$0 mark_total=$48 mark_per_buy=+0.00% resid=420sh/$372 maxinv=$372 maxevent=$348 events=3 cash=$7,128 mincash=$7,128 pos=3
+  event_net=$48 top1%=45 max=$45 min=$0 neg=0/3
+  residual YES=0sh/$0 NO=420sh/$372; settle_cov=100.0% mark YES=$0 NO=$0; settle YES=$0 NO=$48
+  wrote data/research/end_horizon/prewindow_1013_size200_m3c500_8090_fill.json
+  pc bins:

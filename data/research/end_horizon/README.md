@@ -24,6 +24,7 @@ NO 0.80-0.95, stable3h <= 3c, NO spread < 2c, settlements through
 | max12 size100, NO spread<3c | 7 | 24,708 | +$888 | 3.59c | 4/7 | $714 |
 | max12 size200, NO spread<4c | 7 | 38,800 | +$1,503 | 3.87c | 5/7 | $789 |
 | **max12 size300, NO spread<4c** | **7** | **39,540** | **+$1,569** | **3.97c** | **6/7** | **$1,002** |
+| max12 size200 spread4 min3 cap500, NO 0.80-0.90 | 7 | 18,400 | +$1,248 | **6.78c** | 6/7 | $499 |
 | max12 size500, NO spread<4c | 7 | 35,780 | +$1,353 | 3.78c | 4/7 | $886 |
 | max12 size300 spread4, ladder5 | 7 | 39,098 | +$1,511 | 3.86c | 6/7 | $1,002 |
 | max12 size300 spread4, nontoxic/no-stable | 7 | 45,365 | +$1,404 | 3.09c | 6/7 | $1,228 |
@@ -80,6 +81,19 @@ The size-200 point of the same rule is stronger: **+$1,791 / 31,566 shares /
 5.67c / 6-of-7**, maxevent **$499**; 2x FIFO **+$1,397 / 23,322 / 5.99c /
 6-of-7**, 5x **+$890 / 6.96c / 5-of-7**. It is now a separate forward arm,
 `shadow_h12s4j200m3c500_8095`; size300 remains the capacity A/B.
+
+Removing the 0.90-0.95 premium tail (NO 0.80-0.90 only) gives **+$1,248 /
+18,400 shares / 6.78c / 6-of-7**, maxevent **$499**. The target's six-month
+clean single-leg sample has **+3.98c realized** in 0.80-0.90 versus **+0.92c**
+in 0.90-0.95, so this is the more durable band even though the local absolute
+profit is lower. A fully independent `10-13 14:08Z..10-14 12Z` pre-window
+earned **+$48 / 420 shares / 11.43c**, with all 3 events positive, but
+**$45.16 (94%) came from one Seattle event**; this is weak out-of-sample
+support, not proof. This is a pre-registered forward A/B
+(`shadow_h12s4j200m3c500_8090`), not a replacement for the full-band size200
+arm. Evidence: `band8090_2026-10-24.json`,
+`size200_m3c500_8090_7w_queue.txt`,
+`prewindow_1013_size200_m3c500_8090_queue.txt`.
 
 A late-only (0-3h) satellite was also rejected: size5 **-2.20c**, size20
 **-1.94c**, size100 **-5.34c** over seven windows, each only 3/7 positive.
@@ -151,9 +165,10 @@ only **+0.41c** over 2,269 shares. See FINDINGS §324 and
 
 Deeper ladder5 and both nontoxic combinations were rejected: none beat the
 ladder3/spread4/size300 arm, and the higher-volume nontoxic/no-stable run falls
-to 3.09c and fails the survival gate. The 10-22 real settlement coverage is
-still 91.68% (4,278/4,666), so the seventh live full-horizon window remains
-unscored; marks are not used.
+to 3.09c and fails the survival gate. The 10-22 expiry cohort is still only
+**26.6% resolved** (138/519); the **91.68% (4,278/4,666) figure is aggregate
+coverage across all due cohorts**, not 10-22 coverage. The next live
+full-horizon window therefore remains unscored; marks are not used.
 
 Extending the same spread4/size300 arm to 24h raises six-window volume to
 55,462 shares but collapses edge to **1.91c**; the 12h cutoff is the capacity

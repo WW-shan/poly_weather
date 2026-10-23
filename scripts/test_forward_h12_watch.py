@@ -63,3 +63,13 @@ def test_s200_m3c500_arm_is_registered():
     argv = watchdog.PROCS[name][1]
     assert argv[argv.index('--size') + 1] == '200'
     assert argv[argv.index('--min-hours-to-end') + 1] == '3'
+
+
+def test_s200_m3c500_8090_arm_is_registered():
+    name = 'shadow_h12s4j200m3c500_8090'
+    assert name in watchdog.PROCS
+    assert watchdog.FORWARD_H12[name] == f'data/{name}'
+    argv = watchdog.PROCS[name][1]
+    assert argv[argv.index('--size') + 1] == '200'
+    assert argv[argv.index('--max-leg-price') + 1] == '0.90'
+    assert argv[argv.index('--min-hours-to-end') + 1] == '3'

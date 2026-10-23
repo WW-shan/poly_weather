@@ -5,11 +5,12 @@
 - Expected first nonzero quote: **2026-10-24T00:00Z** (08:00 CST).
 - `scripts/watchdog.py` polls `first_quotes.json` and writes/updates
   `start.json` as soon as any arm quotes. `pending` lists missing arms and
-  `complete` becomes true only when all four have quoted. The process start
+  `complete` becomes true only when all seven have quoted. The process start
   time is not used.
 - Arms: `shadow_h12j100_8095`, `shadow_h12j20_8095`,
   `shadow_h12s4j300_8095`, `shadow_h12s4j300c500_8095`,
-  `shadow_h12s4j300m3c500_8095`, `shadow_h12s4j200m3c500_8095`.
+  `shadow_h12s4j300m3c500_8095`, `shadow_h12s4j200m3c500_8095`,
+  `shadow_h12s4j200m3c500_8090`.
 
 The `m3c500` arm is a new time-to-end A/B: it differs from `c500` only by
 `--min-hours-to-end 3`. Seven-window history: **+$1,724 / 33,011 shares /
@@ -19,6 +20,16 @@ The `m3c500` arm is a new time-to-end A/B: it differs from `c500` only by
 The size-200 point earns **+$1,791 / 31,566 shares / 5.67c / 6-of-7**;
 2x FIFO **+$1,397 / 23,322 / 5.99c / 6-of-7**. It is the current best
 historical size, but remains a forward hypothesis.
+
+The band-only arm `shadow_h12s4j200m3c500_8090` was added before the first
+quote window (2026-10-24 00:5x CST). It differs only by `--max-leg-price 0.90`
+and dropping the 0.90-0.95 premium. Seven-window history: **+$1,248 / 18,400
+shares / 6.78c / 6-of-7**, maxevent **$499**; independent 10-13 pre-window:
+**+$48 / 420 / 11.43c**, but **94% of that came from one Seattle event**, so
+the independent window is only weak support. The target's long-horizon clean-NO
+sample also favors 0.80-0.90 (+3.98c realized) over 0.90-0.95 (+0.92c). This
+arm is judged separately; no gate is lowered and it is not merged with the
+full-band arm.
 
 ## 120h survival gate
 
