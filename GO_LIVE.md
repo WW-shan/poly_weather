@@ -7,7 +7,8 @@
 > 覆盖≥95%**。目标长期账本已确认是“配对主引擎 + 裸腿亏损”的净结果，配对不是无风险
 > 套利；可复制核心是 NO favorite carry，不重启配对主臂。120h 只是生存门，
 > **宣称长期稳定至少 30 天**，并看逐日/逐 cohort/逐事件正收益比例与 top-event 集中度
-> （`carry_gate.py` 已输出）。当前臂约 1h、个位数 fills、realized 0，仍 **WAIT / NO-GO**。
+> （`carry_gate.py --long-term-days 30` 已输出）。当前臂约 1h、个位数 fills、realized 0，
+> 仍 **WAIT / NO-GO**。
 > 详见 `FINDINGS.md §263`、`TARGET_LONGTERM_ANALYSIS.md §0-D`。
 
 > **2026-10-23 06:xx 最新状态：仍 NO-GO。** 下方所有 +$805/+$511、size15/30/45

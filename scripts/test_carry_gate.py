@@ -105,3 +105,16 @@ def test_daily_cohort_and_event_attribution():
     assert abs(s['top_event_profit_share'] - 5.0 / 8.0) < 1e-9, s
     assert abs(s['worst_cohort'] - 3.0) < 1e-9, s
     assert abs(s['best_cohort'] - 5.0) < 1e-9, s
+
+
+def test_longterm_verdict_requires_30d_and_cohort_breadth():
+    good = dict(age=30 * 24.0, realized=100.0, equity=120.0, maxdd=100.0,
+                cap=8000.0, coverage=0.96, unit_c=4.0,
+                realized_cohorts=20, pos_cohort_frac=0.60,
+                top_event_profit_share=0.20)
+    assert cg.longterm_verdict(good) == 'PASS', cg.longterm_verdict(good)
+    assert cg.longterm_verdict(dict(good, age=29 * 24.0)).startswith('LT_WAIT')
+    assert 'unit' in cg.longterm_verdict(dict(good, unit_c=3.5))
+    assert 'cohorts' in cg.longterm_verdict(dict(good, realized_cohorts=5))
+    assert 'poscohort' in cg.longterm_verdict(dict(good, pos_cohort_frac=0.4))
+    assert 'event' in cg.longterm_verdict(dict(good, top_event_profit_share=0.5))

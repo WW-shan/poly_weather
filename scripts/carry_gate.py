@@ -278,6 +278,32 @@ def carry_verdict(d, min_age=120.0, maxdd_frac=0.25, min_cov=0.95,
     return 'PASS' if not failed else 'FAIL:' + ''.join(failed)
 
 
+def longterm_verdict(d, days=30.0, min_unit_c=4.0, maxdd_frac=0.25,
+                     min_cov=0.95, min_cohort_frac=0.55,
+                     max_top_event=0.25):
+    """Pre-registered 30-day confirmation gate (not the 120h survival gate)."""
+    if d['age'] < days * 24.0:
+        return f"LT_WAIT ({d['age'] / 24.0:.1f}/{days:.0f}d)"
+    failed = []
+    if d.get('realized', 0.0) <= 0:
+        failed.append('real')
+    if d.get('equity', 0.0) <= 0:
+        failed.append('eq')
+    if d.get('maxdd', 0.0) >= d.get('cap', 0.0) * maxdd_frac:
+        failed.append('dd')
+    if d.get('coverage', 0.0) < min_cov:
+        failed.append('cov')
+    if float(d.get('unit_c') or 0.0) < min_unit_c:
+        failed.append('unit')
+    if d.get('realized_cohorts', 0) < max(10, int(days * 0.5)):
+        failed.append('cohorts')
+    if d.get('pos_cohort_frac', 0.0) < min_cohort_frac:
+        failed.append('poscohort')
+    if d.get('top_event_profit_share', 1.0) > max_top_event:
+        failed.append('event')
+    return 'PASS' if not failed else 'FAIL:' + ''.join(failed)
+
+
 def audit(state_dir, now=None, cap=None):
     state_path = os.path.join(state_dir, 'state.json')
     if not os.path.exists(state_path):
@@ -333,6 +359,8 @@ def main():
     ap.add_argument('--min-buy', type=float, default=0.0,
                     help='minimum forward buy notional before a verdict (default 0; '
                          'use e.g. 2000 for a 120h live gate)')
+    ap.add_argument('--long-term-days', type=float, default=0.0,
+                    help='also print the 30-day long-term verdict; 0 disables it')
     a = ap.parse_args()
     now = dt.datetime.now(dt.timezone.utc).timestamp()
     print(f"CARRY GATE min_age={a.min_age:.0f}h min_unit={a.min_unit_c:.2f}c "
@@ -349,10 +377,14 @@ def main():
         v = carry_verdict(s, min_age=a.min_age,
                           min_unit_c=a.min_unit_c,
                           min_fills=a.min_fills, min_buy=a.min_buy)
+        lv = (longterm_verdict(s, days=a.long_term_days,
+                               min_unit_c=4.0)
+              if a.long_term_days > 0 else None)
         print(f"{s['name'][:24]:24s}{s['age']:>6.1f}{s['fills']:>7d}"
               f"{s['buy']:>9,.0f}{s['edge_pct']:>7.2f}{s['unit_c']:>7.2f}{s['realized']:>9.2f}"
               f"{s['equity']:>9.2f}{s['max_inv']:>8,.0f}{s['maxdd']:>8.2f}"
-              f"{s['open_cost']:>8,.0f} {s['coverage']:>6.1%}  {v}")
+              f"{s['open_cost']:>8,.0f} {s['coverage']:>6.1%}  {v}"
+              f"{('  ' + lv) if lv else ''}")
         print(f"  longterm  days={s['active_days']}/{s['realized_days']} pos={s['pos_days']} "
               f"({s['pos_day_frac']:.0%}) worst=${s['worst_day']:+,.0f} "
               f"best=${s['best_day']:+,.0f}  cohorts={s['cohorts']}/{s['realized_cohorts']} "
