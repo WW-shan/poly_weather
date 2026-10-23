@@ -706,7 +706,7 @@ def settle(st, events_fh, universe_end, fetch=True):
             break
         try:
             d = pmfetch(f"https://clob.polymarket.com/markets/{cond}", force=True,
-                        timeout=SETTLE_FETCH_TIMEOUT)
+                        timeout=SETTLE_FETCH_TIMEOUT, tries=1)
         except Exception:
             continue
         if not isinstance(d, dict) or not d.get('closed'): continue

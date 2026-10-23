@@ -17,8 +17,8 @@
 - **max12 前向**：`h12j100_8095` / `h12j20_8095` 在 20:07 CST 启动，因天气市场
   12Z 到期，12Z 后暂时 `quotes 0`；约 00Z 进入 12h 窗口。等首个非零报价时记录
   精确 UTC 起点，再跑 `carry_gate --since <time> --min-age 120 --min-unit-c 3.83`。
-- **主 forward**：`11:23:04Z` 起，120h 检查 **2026-10-28T11:23:04Z**；
-  30 天 **2026-11-22T11:23:04Z**。此前 gate 只能 WAIT/FAIL:realeq。
+- **主 forward**：`12:30:00Z` 起，120h 检查 **2026-10-28T12:30:00Z**；
+  30 天 **2026-11-22T12:30:00Z**。此前 gate 只能 WAIT/FAIL:realeq。
 - **下一次历史扩样**：10-22 结算覆盖达到 95% 后，补 live 全到期第 7 窗；
   10-23 到期市场随后加入。不要为了凑七窗而用 max-end 替代 live 宇宙。
 
@@ -42,19 +42,20 @@
    realized。** live 全到期第 7 窗仍需等 10-22 结算。旧七窗结果见 §3/§307：
    连续两窗为负，所有 size 都跌破 3.83c（max-end）；历史不能硬凑
    30 天，长期仍靠 120h/30 天真实前向。
-2. **当前前向窗口（2026-10-23 19:23 CST 干净重启）**：统一 `$7.5K`、
+2. **当前前向窗口（2026-10-23 20:30 CST 干净重启）**：统一 `$7.5K`、
    `ladder3`、`--ladder-budget`、`book-age 300s`、`cycle 30s`、NO 0.80–0.95、
-   stable3h≤3c、NO spread<2c。旧 12:44 CST 窗口因 13:12–16:28 CST 断网且带旧库存，
-   已归档 `data/archive_pre_forward2/20261023T112138Z/` 并作废。重建 4h prewarm
-   后六臂从零库存重启，**2026-10-23T11:23:04Z** 为唯一官方起点；120h 到
-   **2026-10-28T11:23:04Z**，30 天到 **2026-11-22T11:23:04Z**。主臂：
+   stable3h≤3c、NO spread<2c。11:23:04Z 样本因 165 秒结算停顿 + recorder 代理
+   抖动（报价不连续）作废，归档到 `data/archive_pre_forward3/20261023T122712Z/`。
+   结算网络调用改为 `tries=1`，保留轮转/缓存；重建 4h prewarm 后六臂从零库存重启，
+   **2026-10-23T12:30:00Z** 为唯一官方起点；120h 到
+   **2026-10-28T12:30:00Z**，30 天到 **2026-11-22T12:30:00Z**。主臂：
    - `h8l3j100_8095`：100/50、join touch，**绝对收益主候选**；
    - `h8l3j20_8095`：20/10、join touch，**长期风险调整候选**；
    - `h8tier_8090_9095`：300/100、improve1，**容量上限对照**；
    - `h8l3f100_8095` / `h8l3f50_8095` / `h8l3f20_8095`：improve1 对照。
    - `h12j100_8095` / `h12j20_8095`（20:07 CST 新增）：仅报价 12h 内到期，
      其余参数同上；12Z 后空闲，约 00Z 进入 12h 窗口。它们的前向起点另行记录，
-     不并入 11:23:04Z 主 gate。
+     不并入 12:30:00Z 主 gate。
    当前 gate 应为 `LT_WAIT`/`FAIL:realeq`，不能用开工时的 0 fills 当 PASS。
    若再次断网导致报价中断，必须再次归档重置；缺口段不得混入 120h。
 3. **旧 max-end 回放（300s、ladder3、全层预算、sticky FIFO、0.80–0.95）**：
@@ -103,7 +104,7 @@
    不下调门槛。**
 5. **30 天长期门**：unit ≥4.0c/股、正 cohort ≥55%、top-event 利润≤25%、
    realized/eq_mkt>0、maxDD<25%、真实结算覆盖≥95%。命令：
-   `python3 scripts/carry_gate.py data/shadow_h8l3j20_8095 data/shadow_h8l3j100_8095 --since 2026-10-23T11:23:04Z --min-age 120 --min-unit-c 3.83 --long-term-days 30`
+   `python3 scripts/carry_gate.py data/shadow_h8l3j20_8095 data/shadow_h8l3j100_8095 --since 2026-10-23T12:30:00Z --min-age 120 --min-unit-c 3.83 --long-term-days 30`
    以及对 `h8tier_8090_9095` / `h8l3f100_8095` 各跑一遍；`h12j100_8095` /
    `h12j20_8095` 用其实际首个非零报价时间另跑一组。
 6. **目标长期学习（新脚本）**：`python3 scripts/target_longterm_persistence.py`。

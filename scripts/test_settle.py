@@ -178,6 +178,31 @@ def test_settle_cache_hits_not_capped():
     print(f"settle: one pass drains {n} cache hits (no 40-cap) : OK")
 
 
+def test_settle_fetch_is_single_attempt():
+    """OFFLINE: settlement must not multiply its per-call timeout by retries.
+
+    On 2026-10-23 a 40-cycle settlement pass with the default tries=3 held the
+    quote loop for 165s.  The due list rotates, so a single timed-out attempt is
+    enough; retrying the same condition inside the quote loop is what caused the
+    gap."""
+    import pmlib
+    real_fetch, real_cache = pmlib.fetch, pmlib.resolved_cache
+    calls = []
+    pmlib.fetch = lambda url, **kw: calls.append(kw) or None
+    pmlib.resolved_cache = lambda: {}
+    try:
+        end = '2026-01-01T00:00:00Z'
+        st = dict(cash=0.0, realized=0.0, positions={
+            '0xslow': dict(yes=1.0, no=0.0, yes_cost=0.5, no_cost=0.0, end=end),
+        })
+        fh = io.StringIO()
+        assert shadow.settle(st, fh, universe_end={}) == 0
+        assert calls and calls[0].get('tries') == 1, calls
+    finally:
+        pmlib.fetch, pmlib.resolved_cache = real_fetch, real_cache
+    print('settle: network pass uses tries=1 (bounded quote gap) : OK')
+
+
 def test_settle_cache_drain_without_fetch_flag():
     """OFFLINE: settle(fetch=False) must still drain cache hits (zero cost)
     but must NOT touch the network -- the desk calls it every cycle so a
@@ -278,6 +303,7 @@ def main():
     test_missing_end_is_backfilled_then_settles()
     test_settle_uses_permanent_cache()
     test_settle_cache_hits_not_capped()
+    test_settle_fetch_is_single_attempt()
     test_settle_cache_drain_without_fetch_flag()
     test_settle_no_starvation()
     # retry the scan: a single CLOB miss used to end this test in a SKIP (rc=2),
