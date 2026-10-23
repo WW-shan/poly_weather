@@ -128,6 +128,13 @@ versus size200 **+$1,248 / 18,400 / 6.78c**. Keep the band-only arm at 200.
 Evidence: `size300_m3c500_8090_7w_queue.txt`,
 `exp_8090_size300_2026-10-24.json`.
 
+Expanded target activity sample (43 files / 2,858 fills / 17,190 shares; four
+new independent 24h windows) keeps 0.80-0.90 0-12h at **+13.5 to +15.0c**,
+positive in every month; 0.90-0.95 is also positive in every month, while
+48h+ is **-0.57c**. This supports the max12/min3 horizon. Target 10-20 share
+fills are -0.83c, but that is target execution, not our size200 replay.
+Evidence: `expanded_activity_2026-10-24.json`.
+
 A late-only (0-3h) satellite was also rejected: size5 **-2.20c**, size20
 **-1.94c**, size100 **-5.34c** over seven windows, each only 3/7 positive.
 The target's late-window edge does not transfer through our queue/fill model;
