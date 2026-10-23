@@ -1,5 +1,14 @@
 # 实盘上线清单(GO-LIVE)
 
+> **2026-10-23 12:xx 执行候选更新（优先）**：join touch + 小单成为新的前向候选。
+> 六窗 sticky FIFO：size20 join **4.49c/股、+$428/6d、maxevent $267**，10× 队列
+> **6.93c**；size100 join **4.21c、+$958/6d、maxevent $687**，10× **8.13c**。
+> size20 单位 edge 高于目标 clean NO 的 +4.33c，size100 绝对额更高。已启动
+> `h8l3j20_8095`（120h 到 10-28 11:51:40）与 `h8l3j100_8095`（到 11-03 10:59:44）
+> 做 size dose A/B。`live.py --show-config` 对 size20 join 做了无资金 dry-run：
+> 925 个条件、22 个 quote、88 个 intent、**0 个 off-grid/undersized**，未发送订单。
+> 跟随目标信号、hybrid、数量分层、深挂均已否决。仍 **NO-GO**，等 120h/30 天。
+
 > **2026-10-23 10:xx 长期配置更新（优先于下方所有历史候选）**：
 > 三臂统一 **$7.5K + ladder3 + `--ladder-budget` + book-age 300s + cycle 30s**，
 > 只改变 size：`h8tier_8090_9095`（300/100，容量上限对照）、
