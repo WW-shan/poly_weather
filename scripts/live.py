@@ -51,7 +51,8 @@ for _k in ('ALL_PROXY', 'all_proxy', 'HTTPS_PROXY', 'https_proxy'):
 
 CFG = dict(size=20, min_size=5, min_edge=0.01, tick=0.001, improve=1,
            min_vol24=25, max_spread=0.15, mid_tol=0.02, min_p_side=0.02,
-           max_quotes=250, max_exposure=2000.0, pair_complete_at_cap=False)
+           max_quotes=250, max_exposure=2000.0, pair_complete_at_cap=False,
+           ladder=0)
 
 STATE_PATH = os.environ.get('PM_LIVE_STATE', 'data/live_state.json')
 # Set by --highest-only.  Quote generation lives in shadow.make_quotes, which
@@ -231,9 +232,16 @@ def snap_price(px, tick):
     return round(n * t, 6)
 
 
-def intents_from(quotes, tick=None):
+def intents_from(quotes, tick=None, ladder=0, budget=None):
+    """Expand quote-engine output into live order intents.
+
+    Base quotes are kept first so ladder extras can never crowd out the
+    quotes that the quote engine selected.  If a budget is supplied, it caps
+    total resting notional, including every ladder level.
+    """
+    import shadow
     tick = tick or {}
-    out = []
+    base, extras = [], []
     for score, cond, yo, no in quotes:
         t = tick.get(cond) or CFG['tick']
         for leg, o in (('yes', yo), ('no', no)):
@@ -242,9 +250,22 @@ def intents_from(quotes, tick=None):
             px = snap_price(o['price'], t)
             if px <= 0 or px >= 1:
                 continue
-            out.append(dict(cond=cond, leg=leg, token=o['token'],
-                            price=px, size=o['size'], tick=t))
-    return out
+            levels = shadow.price_ladder(px, t, max(0, int(ladder)))
+            for i, level in enumerate(levels):
+                row = dict(cond=cond, leg=leg, token=o['token'],
+                           price=level, size=o['size'], tick=t)
+                (base if i == 0 else extras).append(row)
+    out = base + extras
+    if budget is None:
+        return out
+    kept, used = [], 0.0
+    for row in out:
+        cost = row['price'] * row['size']
+        if used + cost > float(budget) + 1e-9:
+            continue
+        kept.append(row)
+        used += cost
+    return kept
 
 
 # ---------------------------------------------------------------- live bits
@@ -535,7 +556,10 @@ def run_cycle(client, live, st, do_merge=False, do_redeem=False):
         import shadow
         inv = shadow.load_state()['positions']
     quotes, tok = target_quotes(inv, ctx, st)
-    intents = intents_from(quotes, ctx[3])
+    inv_cost = sum(p['yes_cost'] + p['no_cost'] for p in inv.values())
+    budget = max(0.0, float(CFG.get('max_exposure', 0.0)) - inv_cost)
+    intents = intents_from(quotes, ctx[3], ladder=CFG.get('ladder', 0),
+                           budget=budget)
     managed = set()
     for _cond, _t in (tok or {}).items():
         if _cond == '_end' or not _t:
@@ -561,9 +585,8 @@ def run_cycle(client, live, st, do_merge=False, do_redeem=False):
     st['tok_pairs'] = {k: v for k, v in pmap.items()
                        if k in managed or v in managed}
     st['tok_pairs'] = dict(list(st['tok_pairs'].items())[-4000:])
-    inv_cost = sum(p['yes_cost'] + p['no_cost'] for p in inv.values())
     print(f"[{time.strftime('%H:%M:%S')}] intents {len(intents)} over {len(quotes)} buckets "
-          f"(inventory cost ${inv_cost:.0f})")
+          f"(inventory cost ${inv_cost:.0f}, order budget ${budget:.0f})")
     if not live and intents:
         # Dry runs used to print only a count, which hid the two things that
         # actually get an order rejected: an off-tick price and a sub-minimum
@@ -1079,6 +1102,7 @@ def apply_config(a):
              ('fav_size_min', getattr(a, 'fav_size_min', None)),
              ('premium_size', getattr(a, 'premium_size', None)),
              ('premium_size_min', getattr(a, 'premium_size_min', None)),
+             ('ladder', getattr(a, 'ladder', None)),
              ('improve', getattr(a, 'improve', None)),
              ('min_p_side', getattr(a, 'min_p_side', None)),
              ('max_mid', getattr(a, 'max_yes_mid', None)),
@@ -1118,10 +1142,11 @@ def show_config():
             'min_p_side', 'min_yes_mid', 'min_leg_price', 'max_leg_price', 'max_mid',
             'stable_3h_tol', 'max_no_spread', 'nontoxic', 'fav_size', 'fav_size_min',
             'premium_size', 'premium_size_min',
-            'max_quotes', 'max_exposure', 'fav_improve_frac', 'improve',
+            'max_quotes', 'max_exposure', 'ladder', 'fav_improve_frac', 'improve',
             'pair_complete_at_cap')
     print("effective shadow.CFG:", {k: shadow.CFG.get(k) for k in keys})
-    intents = intents_from(quotes, tick)
+    intents = intents_from(quotes, tick, ladder=shadow.CFG.get('ladder', 0),
+                           budget=shadow.CFG.get('max_exposure'))
     bad = [i for i in intents
            if i['price'] <= 0 or i['price'] >= 1
            or i['size'] < CFG.get('min_size', 5)
@@ -1176,6 +1201,9 @@ def main():
                     help='price floor for --premium-size (default 0.90)')
     ap.add_argument('--improve', type=int, default=None,
                     help='C17: ticks to improve the touch (default 1); 0=join')
+    ap.add_argument('--ladder', type=int, default=0,
+                    help='extra deeper price levels per quote (each level uses '
+                         'the same size; 0=off, 3=shadow main candidate)')
     ap.add_argument('--max-yes-mid', type=float, default=None,
                     help='C12: never quote buckets with YES mid above this (e.g. 0.7)')
     ap.add_argument('--max-quotes', type=int, default=None,

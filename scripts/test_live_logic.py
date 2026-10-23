@@ -481,6 +481,45 @@ def test_price_snapping():
     print("price snapping: off-grid BUY floored   : OK")
 
 
+def test_intents_from_expands_ladder_without_duplicates():
+    """Live ladder orders must match shadow.py's price_ladder semantics."""
+    quotes = [(0, 'c', None, dict(token='n', price=0.901, size=10))]
+    ints = live.intents_from(quotes, {'c': 0.001}, ladder=3)
+    assert [i['price'] for i in ints] == [0.901, 0.900, 0.899, 0.898], ints
+    assert all(i['size'] == 10 for i in ints), ints
+
+    floor = [(0, 'd', None, dict(token='n2', price=0.002, size=5))]
+    ints2 = live.intents_from(floor, {'d': 0.001}, ladder=3)
+    assert [i['price'] for i in ints2] == [0.002, 0.001], ints2
+    print("live ladder expands and floors prices   : OK")
+
+
+def test_intents_from_reserves_base_quotes_before_ladder():
+    """Ladder extras must not crowd out base quotes or exceed the budget."""
+    quotes = [(2, 'a', None, dict(token='n1', price=0.90, size=10)),
+              (1, 'b', None, dict(token='n2', price=0.80, size=10))]
+    ints = live.intents_from(quotes, {'a': 0.01, 'b': 0.01},
+                             ladder=1, budget=25.91)
+    assert [(i['token'], i['price']) for i in ints] == [
+        ('n1', 0.90), ('n2', 0.80), ('n1', 0.89)], ints
+    assert sum(i['price'] * i['size'] for i in ints) <= 25.91
+    print("live ladder reserves base quotes first  : OK")
+
+
+def test_ladder_config_plumbing():
+    """--ladder must reach both live.CFG and shadow.CFG."""
+    import types, shadow
+    orig_live, orig_shadow = dict(live.CFG), dict(shadow.CFG)
+    try:
+        live.apply_config(types.SimpleNamespace(ladder=2))
+        assert live.CFG['ladder'] == 2, live.CFG
+        assert shadow.CFG['ladder'] == 2, shadow.CFG
+    finally:
+        live.CFG.clear(); live.CFG.update(orig_live)
+        shadow.CFG.clear(); shadow.CFG.update(orig_shadow)
+    print("config plumbing: ladder reaches both   : OK")
+
+
 def test_config_plumbing():
     """The live desk must be able to run the paper-proven profile.  Quote
     generation lives in shadow.make_quotes (which reads shadow.CFG), so an
