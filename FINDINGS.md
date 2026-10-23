@@ -10003,7 +10003,9 @@ size20 vs size100 的长期 A/B。两者都必须跑满 120h，再看 30 天逐�
 
 ## 288. 目标最新完整账本：clean NO 0.80–0.90 修正为 +3.98c，结构不变（2026-10-23 12:xx）
 
-12:xx 用稳定排序重抓 57,928 closed + 20,997 open（closed 7 页重试后 0 failed），
+12:xx 用稳定排序重抓 57,928 closed + 20,997 open（closed 7 页重试后 0 failed；
+open 是 ASC∪DESC 并集，若总数超过 API 两侧 10,500 上限，中间可能有极窄缺口，
+所以 open mark 是 best-effort 下界），
 最新总账 **+$32,664**；paired 22,933 个、PnL +$162,261、pair lock +$77,757、
 residual +$84,504；YES 赢 +$152,514、NO 赢 +$6,756；open YES 尾仓净 −$9,752。
 结构与此前 05:4x 快照一致。

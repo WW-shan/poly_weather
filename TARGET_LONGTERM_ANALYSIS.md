@@ -20,6 +20,10 @@
 > 37/42 城正；0.80–0.95 为 **+2.78c realized / +7.05c settle**；0.90–0.95 已实现
 > 只有 **+0.92c**，0.95+ 为 **−2.91c**。旧 +4.33/+7.69 是 05:4x 快照，本文后续
 > 若仍出现，按本注视为历史值；当前长期先验用 **+3.98c**。
+> 口径：closed 用稳定 TIMESTAMP 排序全量抓取，7 页重试后 0 failed；open 是
+> TOKENS ASC∪DESC 的 20,997 条并集，若总仓位数超过 API 两侧各 10,500 的上限，
+> 中间可能仍有极窄缺口。因此 **closed realized 与 pair attribution 是精确的；
+> open mark/tail 是 best-effort 下界，不应把它当逐美元精确。**
 
 ## 0. 一句话结论
 
