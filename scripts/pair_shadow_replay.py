@@ -312,6 +312,7 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
              min_leg=None, max_leg=None, max_yes_mid=0.97, fav_size=None,
              fav_size_min=None, premium_size=None, premium_size_min=None,
              max_no_spread=None, stable_3h=None, complete_naked=False,
+             stable_hours=3.0,
              nontoxic=False, exclude_threshold=False, ladder=0,
              ladder_budget=False, max_event=None, max_condition=None,
              hedge_yes=False, hybrid=False,
@@ -385,6 +386,7 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                                min_yes_mid=min_yes_mid, max_mid=max_yes_mid,
                                min_leg_price=min_leg, max_leg_price=max_leg,
                                stable_3h_tol=stable_3h, max_no_spread=max_no_spread,
+                               stable_hours=stable_hours,
                                nontoxic=nontoxic,
                                exclude_threshold=exclude_threshold,
                                hedge_yes=hedge_yes,
@@ -685,6 +687,8 @@ def main():
                     help='price floor for --premium-size (default 0.90)')
     ap.add_argument('--max-no-spread', type=float)
     ap.add_argument('--stable-3h', type=float)
+    ap.add_argument('--stable-hours', type=float, default=3.0,
+                    help='lookback hours for --stable-3h (default 3; research)')
     ap.add_argument('--complete-naked', action='store_true',
                     help='take the opposite ask to complete a pair when it still '
                          'locks min_edge (target-style taker completion)')
@@ -794,6 +798,7 @@ def main():
                      premium_size_min=a.premium_size_min,
                      max_no_spread=a.max_no_spread,
                      stable_3h=a.stable_3h, complete_naked=a.complete_naked,
+                     stable_hours=a.stable_hours,
                      nontoxic=a.nontoxic,
                      exclude_threshold=a.exclude_threshold, ladder=a.ladder,
                      ladder_budget=a.ladder_budget,

@@ -788,7 +788,8 @@ def make_quotes(books, tok, vol, pys, st, tick=None, gate=None):
         if tol is not None:
             hist = (st.get('_mid_hist') or {}).get(cond) or []
             if not hist: continue
-            target = time.time() - 3 * 3600
+            hours = float(CFG.get('stable_hours') or 3.0)
+            target = time.time() - hours * 3600
             best = min(hist, key=lambda x: abs(x[0] - target))
             if abs(best[0] - target) > 900: continue
             try:
@@ -922,6 +923,8 @@ def main():
     ap.add_argument('--stable-3h', type=float, default=None,
                     help='C37: only INITIATE when |NO mid now - NO mid 3h ago| <= this '
                          '(e.g. 0.01).  Requires 3h of _mid_hist warm-up.')
+    ap.add_argument('--stable-hours', type=float, default=3.0,
+                    help='lookback hours for --stable-3h (default 3; research knob)')
     ap.add_argument('--prewarm-mid', action='store_true',
                     help='load data/state/prewarm_mid_hist.json at startup so '
                          'stable-3h can quote immediately after a restart')
@@ -1027,6 +1030,8 @@ def main():
     if a.stable_3h is not None:
         CFG['stable_3h_tol'] = a.stable_3h
         print(f"stable_3h_tol = {a.stable_3h}", flush=True)
+    CFG['stable_hours'] = a.stable_hours
+    print(f"stable_hours = {a.stable_hours}", flush=True)
     if a.max_no_spread is not None:
         CFG['max_no_spread'] = a.max_no_spread
         print(f"max_no_spread = {a.max_no_spread}", flush=True)

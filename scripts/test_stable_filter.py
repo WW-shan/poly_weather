@@ -12,7 +12,8 @@ def book(nb=0.92, na=0.93):
                 yes_ask_sz=100, no_ask_sz=100, tick=0.001, vol24=1000)
 
 
-def run(books, hist, tol=0.01, max_no_spread=0.02, nontoxic=False):
+def run(books, hist, tol=0.01, max_no_spread=0.02, nontoxic=False,
+        stable_hours=3.0):
     saved = dict(shadow.CFG)
     try:
         shadow.CFG.update(dict(size=5, min_size=5, min_edge=0.01, tick=0.001,
@@ -21,6 +22,7 @@ def run(books, hist, tol=0.01, max_no_spread=0.02, nontoxic=False):
                                max_exposure=8000.0, min_leg_price=0.90,
                                max_leg_price=0.95, fav_size=10, fav_size_min=0.90,
                                max_mid=0.70, stable_3h_tol=tol,
+                               stable_hours=stable_hours,
                                max_no_spread=max_no_spread, nontoxic=nontoxic))
         tok = {c: (c + 'y', c + 'n') for c in books}
         vol = {c: 1000 for c in books}
@@ -46,6 +48,13 @@ def main():
     got = run({'nohist': book()}, {})
     assert got == set(), got
     print('missing 3h history blocked (warm-up): OK')
+    # 1h lookback: a 1h-old sample can pass while the 3h-old sample is stale.
+    short = {'short_ok': [[now - 3600, 0.925]]}
+    got = run({'short_ok': book()}, short, stable_hours=1.0)
+    assert got == {'short_ok'}, got
+    got = run({'short_ok': book()}, short, stable_hours=3.0)
+    assert got == set(), got
+    print('configurable stable lookback: 1h vs 3h: OK')
     # nontoxic: 1h >+2c, 3h >+5c, 3h <-5c are blocked
     h = {'ok': [[now - 3 * 3600, 0.925], [now - 3600, 0.925]],
          'rose1': [[now - 3 * 3600, 0.925], [now - 3600, 0.90]],
