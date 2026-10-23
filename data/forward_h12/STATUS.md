@@ -26,6 +26,11 @@ are **6.08c / 5.01c**. It is currently the best historical absolute/edge
 combination, but was selected on the same seven windows and therefore needs
 the independent forward gate.
 
+Spread sensitivity at the same size/floor/event cap: 2c **+$692 / 10,111 /
+6.84c**, 3c **+$1,576 / 23,533 / 6.70c**, 4c **+$1,791 / 31,566 / 5.67c**.
+The 4c arm is retained for capacity; the 3c result is a higher-edge but
+lower-absolute alternative, not a new forward arm.
+
 The official start is the **first nonzero heartbeat quote**, recorded by
 `scripts/watchdog.py` into `start.json` (and `first_quotes.json`). A partial
 start file is written as soon as any arm quotes; `pending` lists arms not yet

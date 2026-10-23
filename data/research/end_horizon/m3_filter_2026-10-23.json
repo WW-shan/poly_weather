@@ -202,5 +202,43 @@
    "edge_c": 5.5,
    "maxevent": 496
   }
+ },
+ "m3_cap500_size200_spread": {
+  "spread2": {
+   "realized": 692,
+   "shares": 10111,
+   "edge_c": 6.84,
+   "positive": 6,
+   "maxevent": 480
+  },
+  "spread3": {
+   "realized": 1576,
+   "shares": 23533,
+   "edge_c": 6.7,
+   "positive": 6,
+   "maxevent": 499
+  },
+  "spread4": {
+   "fills": 1212,
+   "buy": 25478,
+   "shares": 31566,
+   "realized": 1791,
+   "edge_c": 5.67,
+   "positive": 6,
+   "maxevent": 499,
+   "halves": {
+    "A": {
+     "realized": 1189,
+     "shares": 19547,
+     "edge_c": 6.08
+    },
+    "B": {
+     "realized": 602,
+     "shares": 12019,
+     "edge_c": 5.01
+    }
+   }
+  },
+  "decision": "spread4 remains the capacity arm; spread3 is a higher-edge/lower-absolute alternative; no new forward arm"
  }
 }
