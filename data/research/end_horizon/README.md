@@ -28,3 +28,8 @@ exactly; it is a restricted universe, not the live full-horizon arm.
 The late-size-only variant barely improves the full-horizon arm because the
 250 quote slots are still dominated by long-dated conditions; a dedicated
 max12 arm is the cleaner implementation.
+
+Event concentration for max12 size100 is in
+`max12_event_concentration.json`: 123 events, top event +$70.48 = 11.1% of
+total realized (7.7% of positive-event sum), top-5 = 41.8%. This passes the
+25% top-event gate but still needs forward monitoring.

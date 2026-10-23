@@ -10783,6 +10783,11 @@ persistent-negative，已经过时。完整 12 城排除反而让 10-17 窗从 �
   暂不为 live 加 late-size。
 - 目标活动样本的 lead 分桶（clean NO 0.80–0.90）：0–3h +15.0c、3–6h +14.8c、
   6–12h +13.5c、12–24h +3.7c、24–48h +5.6c、48h+ +2.8c，方向一致。
+- **事件集中度（max12 size100，七窗）**：123 个事件，总 realized **+$635.91**；
+  最大单事件 London 10-19 **+$70.48 = 11.1% 总利润 / 7.7% 正利润**，低于
+  25% 门；前 5 事件合计 **41.8%**。不是单事件彩票，但前 5 仍有明显集中，
+  前向必须继续监控 top-event/top-5。证据：
+  `data/research/end_horizon/max12_event_concentration.json`。
 
 **已新增前向 A/B：** `h12j100_8095`（100/50 join）与 `h12j20_8095`（20/10 join），
 均 `--max-hours-to-end 12`；原六个全到期臂保持不变，11:23:04Z 主 gate 不受影响。
