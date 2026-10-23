@@ -240,5 +240,35 @@
    }
   },
   "decision": "spread4 remains the capacity arm; spread3 is a higher-edge/lower-absolute alternative; no new forward arm"
+ },
+ "late_only_0_3h": {
+  "size5": {
+   "fills": 237,
+   "buy": 792,
+   "shares": 1047,
+   "realized": -23,
+   "edge_c": -2.2,
+   "positive": 3,
+   "maxevent": 33
+  },
+  "size20": {
+   "fills": 238,
+   "buy": 1591,
+   "shares": 2110,
+   "realized": -41,
+   "edge_c": -1.94,
+   "positive": 3,
+   "maxevent": 70
+  },
+  "size100": {
+   "fills": 221,
+   "buy": 3528,
+   "shares": 4252,
+   "realized": -227,
+   "edge_c": -5.34,
+   "positive": 3,
+   "maxevent": 207
+  },
+  "decision": "reject; the target late-edge is not transferable with our queue/fill model; min3 remains the adaptation"
  }
 }

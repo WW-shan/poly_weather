@@ -81,6 +81,11 @@ The size-200 point of the same rule is stronger: **+$1,791 / 31,566 shares /
 6-of-7**, 5x **+$890 / 6.96c / 5-of-7**. It is now a separate forward arm,
 `shadow_h12s4j200m3c500_8095`; size300 remains the capacity A/B.
 
+A late-only (0-3h) satellite was also rejected: size5 **-2.20c**, size20
+**-1.94c**, size100 **-5.34c** over seven windows, each only 3/7 positive.
+The target's late-window edge does not transfer through our queue/fill model;
+skipping the last three hours is the adaptation.
+
 | same-window comparison | ours | target | ours / target |
 |---|---:|---:|---:|
 | **seven windows: ours 10-14..20 / target files 10-15..21** | +$1,568.91 / 39,540.7 sh / 3.97c | +$1,494.73 / 267,354.4 sh / 0.56c | **105.0% absolute** |
