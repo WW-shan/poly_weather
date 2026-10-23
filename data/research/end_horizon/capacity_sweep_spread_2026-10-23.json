@@ -80,6 +80,19 @@
     "maxevent": 1048.0,
     "decision": "reject; lower-band YES hedging adds volume but dilutes edge below the 3.83c gate, so keep the 0.80 floor"
   },
+  "pair_at_cap": {
+    "fills": 2053,
+    "buy": 31938.0,
+    "shares": 44648.0,
+    "merged_shares": 7949.0,
+    "merge_pnl": 154.0,
+    "realized": 1352.0,
+    "edge_c": 3.03,
+    "positive_windows": 5,
+    "maxevent": 940.0,
+    "merge_buy_ratio": 0.178,
+    "decision": "reject; pair completion reaches 18% of buys, but edge falls to 3.03c, so target-style merge volume is not free alpha"
+  },
   "spread4_size300_event_concentration": {
     "event_count": 239,
     "total_realized": 1568.9,
@@ -129,6 +142,7 @@
     "data/research/end_horizon/size300_max12_spread4_maxevent500_7w_queue.txt",
     "data/research/end_horizon/size300_max12_spread4_maxevent600_7w_queue.txt",
     "data/research/end_horizon/size300_max12_spread4_maxevent500_q2_7w_queue.txt",
-    "data/research/end_horizon/size300_max12_spread4_min070_hedgeyes_7w_queue.txt"
+    "data/research/end_horizon/size300_max12_spread4_min070_hedgeyes_7w_queue.txt",
+    "data/research/end_horizon/size300_max12_spread4_pairatcap_7w_queue.txt"
   ]
 }

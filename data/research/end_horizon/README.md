@@ -42,6 +42,7 @@ NO 0.80-0.95, stable3h <= 3c, NO spread < 2c, settlements through
 | max12 size300 spread4, event cap $600 | 7 | 38,963 | +$1,565 | 4.02c | 6/7 | $599 |
 | max12 size300 spread4, event cap $500, queue2x | 7 | 27,937 | +$1,121 | 4.01c | 5/7 | $499 |
 | max12 size300 spread4, min leg 0.70 + hedge-yes | 7 | 42,163 | +$1,364 | 3.24c | 6/7 | $1,048 |
+| max12 size300 spread4, pair-at-cap | 7 | 44,648 | +$1,352 | 3.03c | 5/7 | $940 |
 
 `max6` is too thin (first window had zero fills); `max12/q5` has too few fills
 for the 120h gate (about 100). `max12/q1` is the live candidate; q2 is the
@@ -112,6 +113,12 @@ only **27,937 shares / +$1,121 / 5-of-7**.
 The target's lower-band pair (NO 0.719 + YES 0.257 on LA 87°F) motivated a
 0.70–0.95 + passive YES hedge test. It raises shares to **42,163** but edge
 falls to **3.24c** and maxevent rises to **$1,048**; keep the 0.80 floor.
+
+`--pair-at-cap` reaches **18% merge/buy** (7,949 merged shares) but only
+**+$1,352 / 3.03c / 5-of-7**; target-style merge volume is not free alpha.
+The target's latest 3h snapshot is in
+`target_recent_3h_2026-10-23.json`: 939 buys / 4,975 shares / 29.1% merge-buy,
+median 5 shares, 221 conditions, 79 events, still buying both YES and NO.
 
 Deeper ladder5 and both nontoxic combinations were rejected: none beat the
 ladder3/spread4/size300 arm, and the higher-volume nontoxic/no-stable run falls
