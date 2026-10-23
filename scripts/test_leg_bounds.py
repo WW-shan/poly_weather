@@ -34,6 +34,17 @@ def main():
     yo, no, _ = run(b(0.02, 0.04, 0.96, 0.98), min_leg_price=0.85)
     assert no is not None, (yo, no)
     print('NO 0.96 allowed without max_leg_price: OK')
+    # A held NO normally re-enables a below-floor YES for pair completion.
+    # The research switch must keep that opposite leg blocked.
+    kw = dict(min_leg_price=0.30, max_leg_price=0.40, min_yes_mid=0.30,
+              max_mid=0.40, inv=(0.0, 5.0, 0.0, 0.90))
+    yo, no, _ = run(b(0.30, 0.32, 0.68, 0.70), **kw)
+    assert yo is not None, (yo, no)
+    yo, no, _ = run(b(0.30, 0.32, 0.68, 0.70), **kw,
+                    no_pair_completion=True)
+    assert yo is not None, (yo, no)
+    assert no is None, (yo, no)
+    print('no_pair_completion keeps opposite leg blocked: OK')
 
 
 if __name__ == '__main__':

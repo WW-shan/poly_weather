@@ -321,7 +321,7 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
              queue=False, queue_mult=1.0, sticky=False, settle_cutoff=None,
              min_hours_to_end=None, max_hours_to_end=None, exclude=None,
              exclude_cities=None,
-             max_end=None,
+             max_end=None, no_pair_completion=False,
              cycle=30, book_age=900):
     saved_cfg = dict(shadow.CFG)
     real_time = shadow.time.time
@@ -398,6 +398,7 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                                premium_size_min=premium_size_min,
                                fav_improve_frac=fav_frac,
                                pair_complete_at_cap=pair_at_cap,
+                               no_pair_completion=no_pair_completion,
                                complete_naked=complete_naked,
                                min_hours_to_end=min_hours_to_end,
                                max_hours_to_end=max_hours_to_end,
@@ -667,6 +668,9 @@ def main():
     ap.add_argument('--gate', action='store_true')
     ap.add_argument('--fav-frac', type=float, default=0.0)
     ap.add_argument('--pair-at-cap', action='store_true')
+    ap.add_argument('--no-pair-completion', action='store_true',
+                    help='research: leave a filled leg naked instead of quoting '
+                         'the opposite leg')
     ap.add_argument('--pair-cap', type=float, default=0.99,
                     help='maximum combined pair cost accepted at fill time '
                          '(default 0.99)')
@@ -812,6 +816,7 @@ def main():
                      max_event=a.max_event_exposure,
                      max_condition=a.max_condition_exposure,
                      hedge_yes=a.hedge_yes,
+                     no_pair_completion=a.no_pair_completion,
                      complete_max_cost=a.complete_max_cost, queue=a.queue,
                      queue_mult=a.queue_mult,
                      sticky=a.sticky, settle_cutoff=settle_cutoff,

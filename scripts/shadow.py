@@ -949,6 +949,9 @@ def main():
                     help='C24: lift a held-leg completion quote to the highest '
                          'maker price that still locks min_edge, instead of '
                          'leaving it at the far-away touch.')
+    ap.add_argument('--no-pair-completion', action='store_true',
+                    help='research: do not re-enable the opposite leg after an '
+                         'initiation fill; the position stays single-leg')
     ap.add_argument('--flatten-naked', action='store_true',
                     help='sell residual naked shares at the touch bid each cycle '
                          'instead of holding them to settlement (target failure mode)')
@@ -1053,6 +1056,9 @@ def main():
     if a.pair_complete_at_cap:
         CFG['pair_complete_at_cap'] = True
         print("pair_complete_at_cap = True", flush=True)
+    if a.no_pair_completion:
+        CFG['no_pair_completion'] = True
+        print("no_pair_completion = True", flush=True)
     if getattr(a, 'flatten_naked', False):
         CFG['flatten_naked'] = True
         CFG['flatten_min'] = a.flatten_min

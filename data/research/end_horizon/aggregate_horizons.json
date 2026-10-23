@@ -1,0 +1,963 @@
+{
+  "full_size100_q1": {
+    "total": {
+      "buy": 27374.0,
+      "edge_c": 3.5137474997760996,
+      "fills": 1420,
+      "maxevent": 945.0,
+      "nonzero_windows": 6,
+      "positive": 4,
+      "realized": 1177.0,
+      "shares": 33497.0,
+      "unresolved": 47.0,
+      "windows": 6
+    },
+    "windows": [
+      {
+        "buy": 3479.0,
+        "closed_cov": 100.0,
+        "edge_c": 2.631578947368421,
+        "fills": 182,
+        "maxevent": 575.0,
+        "realized": 111.0,
+        "shares": 4218.0,
+        "unresolved": 0.0
+      },
+      {
+        "buy": 5233.0,
+        "closed_cov": 100.0,
+        "edge_c": 4.562680006063362,
+        "fills": 297,
+        "maxevent": 349.0,
+        "realized": 301.0,
+        "shares": 6597.0,
+        "unresolved": 0.0
+      },
+      {
+        "buy": 5065.0,
+        "closed_cov": 99.1,
+        "edge_c": 7.2502505846976275,
+        "fills": 254,
+        "maxevent": 438.0,
+        "realized": 434.0,
+        "shares": 5986.0,
+        "unresolved": 47.0
+      },
+      {
+        "buy": 2866.0,
+        "closed_cov": 100.0,
+        "edge_c": -0.199033266988911,
+        "fills": 144,
+        "maxevent": 282.0,
+        "realized": -7.0,
+        "shares": 3517.0,
+        "unresolved": 0.0
+      },
+      {
+        "buy": 5177.0,
+        "closed_cov": 100.0,
+        "edge_c": 6.8741070011112875,
+        "fills": 290,
+        "maxevent": 687.0,
+        "realized": 433.0,
+        "shares": 6299.0,
+        "unresolved": 0.0
+      },
+      {
+        "buy": 5554.0,
+        "closed_cov": 100.0,
+        "edge_c": -1.380813953488372,
+        "fills": 253,
+        "maxevent": 945.0,
+        "realized": -95.0,
+        "shares": 6880.0,
+        "unresolved": 0.0
+      }
+    ]
+  },
+  "full_size20_q1": {
+    "total": {
+      "buy": 10962.0,
+      "edge_c": 3.904768593300091,
+      "fills": 1450,
+      "maxevent": 385.0,
+      "nonzero_windows": 6,
+      "positive": 5,
+      "realized": 556.0,
+      "shares": 14239.0,
+      "unresolved": 20.0,
+      "windows": 6
+    },
+    "windows": [
+      {
+        "buy": 1352.0,
+        "closed_cov": 100.0,
+        "edge_c": 4.284887087434859,
+        "fills": 168,
+        "maxevent": 250.0,
+        "realized": 74.0,
+        "shares": 1727.0,
+        "unresolved": 0.0
+      },
+      {
+        "buy": 2078.0,
+        "closed_cov": 100.0,
+        "edge_c": 4.682040531097135,
+        "fills": 322,
+        "maxevent": 112.0,
+        "realized": 134.0,
+        "shares": 2862.0,
+        "unresolved": 0.0
+      },
+      {
+        "buy": 2134.0,
+        "closed_cov": 99.1,
+        "edge_c": 6.497922176048357,
+        "fills": 277,
+        "maxevent": 135.0,
+        "realized": 172.0,
+        "shares": 2647.0,
+        "unresolved": 20.0
+      },
+      {
+        "buy": 1095.0,
+        "closed_cov": 100.0,
+        "edge_c": -0.34602076124567477,
+        "fills": 138,
+        "maxevent": 83.0,
+        "realized": -5.0,
+        "shares": 1445.0,
+        "unresolved": 0.0
+      },
+      {
+        "buy": 2126.0,
+        "closed_cov": 100.0,
+        "edge_c": 6.698920729438035,
+        "fills": 283,
+        "maxevent": 247.0,
+        "realized": 180.0,
+        "shares": 2687.0,
+        "unresolved": 0.0
+      },
+      {
+        "buy": 2177.0,
+        "closed_cov": 100.0,
+        "edge_c": 0.034831069313827935,
+        "fills": 262,
+        "maxevent": 385.0,
+        "realized": 1.0,
+        "shares": 2871.0,
+        "unresolved": 0.0
+      }
+    ]
+  },
+  "full_size300_q1": {
+    "total": {
+      "buy": 36495.0,
+      "edge_c": 3.453863399258618,
+      "fills": 1644,
+      "maxevent": 1054.0,
+      "nonzero_windows": 6,
+      "positive": 4,
+      "realized": 1556.0,
+      "shares": 45051.0,
+      "unresolved": 69.0,
+      "windows": 6
+    },
+    "windows": [
+      {
+        "buy": 5706.0,
+        "closed_cov": 100.0,
+        "edge_c": 0.0,
+        "fills": 245,
+        "maxevent": 1054.0,
+        "realized": 0.0,
+        "shares": 6898.0,
+        "unresolved": 0.0
+      },
+      {
+        "buy": 6791.0,
+        "closed_cov": 100.0,
+        "edge_c": 4.029176797499131,
+        "fills": 344,
+        "maxevent": 466.0,
+        "realized": 348.0,
+        "shares": 8637.0,
+        "unresolved": 0.0
+      },
+      {
+        "buy": 6443.0,
+        "closed_cov": 98.9,
+        "edge_c": 6.878582595101615,
+        "fills": 280,
+        "maxevent": 680.0,
+        "realized": 528.0,
+        "shares": 7676.0,
+        "unresolved": 69.0
+      },
+      {
+        "buy": 4014.0,
+        "closed_cov": 100.0,
+        "edge_c": 0.7900454276120877,
+        "fills": 177,
+        "maxevent": 474.0,
+        "realized": 40.0,
+        "shares": 5063.0,
+        "unresolved": 0.0
+      },
+      {
+        "buy": 6616.0,
+        "closed_cov": 100.0,
+        "edge_c": 8.467842066054136,
+        "fills": 293,
+        "maxevent": 1023.0,
+        "realized": 682.0,
+        "shares": 8054.0,
+        "unresolved": 0.0
+      },
+      {
+        "buy": 6925.0,
+        "closed_cov": 100.0,
+        "edge_c": -0.4814857273873667,
+        "fills": 305,
+        "maxevent": 757.0,
+        "realized": -42.0,
+        "shares": 8723.0,
+        "unresolved": 0.0
+      }
+    ]
+  },
+  "max12_size100_q1_6w": {
+    "total": {
+      "buy": 7084.0,
+      "edge_c": 7.674970344009489,
+      "fills": 390,
+      "maxevent": 444.0,
+      "nonzero_windows": 6,
+      "positive": 6,
+      "realized": 647.0,
+      "shares": 8430.0,
+      "unresolved": 0.0,
+      "windows": 6
+    },
+    "windows": [
+      {
+        "buy": 808.0,
+        "closed_cov": 100.0,
+        "edge_c": 0.7329842931937173,
+        "fills": 41,
+        "maxevent": 444.0,
+        "realized": 7.0,
+        "shares": 955.0,
+        "unresolved": 0.0
+      },
+      {
+        "buy": 1570.0,
+        "closed_cov": 100.0,
+        "edge_c": 9.570957095709572,
+        "fills": 89,
+        "maxevent": 348.0,
+        "realized": 174.0,
+        "shares": 1818.0,
+        "unresolved": 0.0
+      },
+      {
+        "buy": 1612.0,
+        "closed_cov": 100.0,
+        "edge_c": 9.482288828337875,
+        "fills": 77,
+        "maxevent": 264.0,
+        "realized": 174.0,
+        "shares": 1835.0,
+        "unresolved": 0.0
+      },
+      {
+        "buy": 928.0,
+        "closed_cov": 100.0,
+        "edge_c": 8.459483526268922,
+        "fills": 60,
+        "maxevent": 184.0,
+        "realized": 95.0,
+        "shares": 1123.0,
+        "unresolved": 0.0
+      },
+      {
+        "buy": 1391.0,
+        "closed_cov": 100.0,
+        "edge_c": 6.172839506172839,
+        "fills": 77,
+        "maxevent": 337.0,
+        "realized": 105.0,
+        "shares": 1701.0,
+        "unresolved": 0.0
+      },
+      {
+        "buy": 775.0,
+        "closed_cov": 100.0,
+        "edge_c": 9.218436873747494,
+        "fills": 46,
+        "maxevent": 142.0,
+        "realized": 92.0,
+        "shares": 998.0,
+        "unresolved": 0.0
+      }
+    ]
+  },
+  "max12_size100_q1_7w": {
+    "total": {
+      "buy": 8221.0,
+      "edge_c": 6.485440847077988,
+      "fills": 481,
+      "maxevent": 444.0,
+      "positive": 6,
+      "realized": 637.0,
+      "shares": 9822.0,
+      "unresolved": 0.0,
+      "windows": 7
+    },
+    "windows": [
+      {
+        "buy": 808.0,
+        "closed_cov": 100.0,
+        "edge_c": 0.7329842931937173,
+        "fills": 41,
+        "maxevent": 444.0,
+        "realized": 7.0,
+        "shares": 955.0,
+        "unresolved": 0.0
+      },
+      {
+        "buy": 1570.0,
+        "closed_cov": 100.0,
+        "edge_c": 9.570957095709572,
+        "fills": 89,
+        "maxevent": 348.0,
+        "realized": 174.0,
+        "shares": 1818.0,
+        "unresolved": 0.0
+      },
+      {
+        "buy": 1612.0,
+        "closed_cov": 100.0,
+        "edge_c": 9.482288828337875,
+        "fills": 77,
+        "maxevent": 264.0,
+        "realized": 174.0,
+        "shares": 1835.0,
+        "unresolved": 0.0
+      },
+      {
+        "buy": 928.0,
+        "closed_cov": 100.0,
+        "edge_c": 8.459483526268922,
+        "fills": 60,
+        "maxevent": 184.0,
+        "realized": 95.0,
+        "shares": 1123.0,
+        "unresolved": 0.0
+      },
+      {
+        "buy": 1391.0,
+        "closed_cov": 100.0,
+        "edge_c": 6.172839506172839,
+        "fills": 77,
+        "maxevent": 337.0,
+        "realized": 105.0,
+        "shares": 1701.0,
+        "unresolved": 0.0
+      },
+      {
+        "buy": 775.0,
+        "closed_cov": 100.0,
+        "edge_c": 9.218436873747494,
+        "fills": 46,
+        "maxevent": 142.0,
+        "realized": 92.0,
+        "shares": 998.0,
+        "unresolved": 0.0
+      },
+      {
+        "buy": 1137.0,
+        "closed_cov": 100.0,
+        "edge_c": -0.7183908045977011,
+        "fills": 91,
+        "maxevent": 228.0,
+        "realized": -10.0,
+        "shares": 1392.0,
+        "unresolved": 0.0
+      }
+    ]
+  },
+  "max12_size100_q2_7w": {
+    "total": {
+      "buy": 6180.0,
+      "edge_c": 7.462686567164178,
+      "fills": 299,
+      "maxevent": 384.0,
+      "nonzero_windows": 7,
+      "positive": 5,
+      "realized": 530.0,
+      "shares": 7102.0,
+      "unresolved": 0.0,
+      "windows": 7
+    },
+    "windows": [
+      {
+        "buy": 686.0,
+        "closed_cov": 100.0,
+        "edge_c": -0.6402048655569782,
+        "fills": 28,
+        "maxevent": 384.0,
+        "realized": -5.0,
+        "shares": 781.0,
+        "unresolved": 0.0
+      },
+      {
+        "buy": 1238.0,
+        "closed_cov": 100.0,
+        "edge_c": 9.764789736279402,
+        "fills": 56,
+        "maxevent": 338.0,
+        "realized": 137.0,
+        "shares": 1403.0,
+        "unresolved": 0.0
+      },
+      {
+        "buy": 1257.0,
+        "closed_cov": 100.0,
+        "edge_c": 10.851063829787234,
+        "fills": 51,
+        "maxevent": 212.0,
+        "realized": 153.0,
+        "shares": 1410.0,
+        "unresolved": 0.0
+      },
+      {
+        "buy": 621.0,
+        "closed_cov": 100.0,
+        "edge_c": 8.707865168539326,
+        "fills": 36,
+        "maxevent": 145.0,
+        "realized": 62.0,
+        "shares": 712.0,
+        "unresolved": 0.0
+      },
+      {
+        "buy": 1047.0,
+        "closed_cov": 100.0,
+        "edge_c": 8.60557768924303,
+        "fills": 46,
+        "maxevent": 281.0,
+        "realized": 108.0,
+        "shares": 1255.0,
+        "unresolved": 0.0
+      },
+      {
+        "buy": 615.0,
+        "closed_cov": 100.0,
+        "edge_c": 11.279229711141678,
+        "fills": 29,
+        "maxevent": 129.0,
+        "realized": 82.0,
+        "shares": 727.0,
+        "unresolved": 0.0
+      },
+      {
+        "buy": 716.0,
+        "closed_cov": 100.0,
+        "edge_c": -0.85995085995086,
+        "fills": 53,
+        "maxevent": 183.0,
+        "realized": -7.0,
+        "shares": 814.0,
+        "unresolved": 0.0
+      }
+    ]
+  },
+  "max12_size100_q5_7w": {
+    "total": {
+      "buy": 3465.0,
+      "edge_c": 11.156289707750954,
+      "fills": 141,
+      "maxevent": 286.0,
+      "nonzero_windows": 7,
+      "positive": 7,
+      "realized": 439.0,
+      "shares": 3935.0,
+      "unresolved": 0.0,
+      "windows": 7
+    },
+    "windows": [
+      {
+        "buy": 375.0,
+        "closed_cov": 100.0,
+        "edge_c": 9.85576923076923,
+        "fills": 18,
+        "maxevent": 286.0,
+        "realized": 41.0,
+        "shares": 416.0,
+        "unresolved": 0.0
+      },
+      {
+        "buy": 861.0,
+        "closed_cov": 100.0,
+        "edge_c": 9.989594172736732,
+        "fills": 32,
+        "maxevent": 276.0,
+        "realized": 96.0,
+        "shares": 961.0,
+        "unresolved": 0.0
+      },
+      {
+        "buy": 682.0,
+        "closed_cov": 100.0,
+        "edge_c": 11.673151750972762,
+        "fills": 23,
+        "maxevent": 156.0,
+        "realized": 90.0,
+        "shares": 771.0,
+        "unresolved": 0.0
+      },
+      {
+        "buy": 401.0,
+        "closed_cov": 100.0,
+        "edge_c": 9.030837004405285,
+        "fills": 19,
+        "maxevent": 100.0,
+        "realized": 41.0,
+        "shares": 454.0,
+        "unresolved": 0.0
+      },
+      {
+        "buy": 626.0,
+        "closed_cov": 100.0,
+        "edge_c": 16.644474034620508,
+        "fills": 17,
+        "maxevent": 168.0,
+        "realized": 125.0,
+        "shares": 751.0,
+        "unresolved": 0.0
+      },
+      {
+        "buy": 305.0,
+        "closed_cov": 100.0,
+        "edge_c": 12.857142857142856,
+        "fills": 17,
+        "maxevent": 102.0,
+        "realized": 45.0,
+        "shares": 350.0,
+        "unresolved": 0.0
+      },
+      {
+        "buy": 215.0,
+        "closed_cov": 100.0,
+        "edge_c": 0.43103448275862066,
+        "fills": 15,
+        "maxevent": 61.0,
+        "realized": 1.0,
+        "shares": 232.0,
+        "unresolved": 0.0
+      }
+    ]
+  },
+  "max12_size20_q1_7w": {
+    "total": {
+      "buy": 3526.0,
+      "edge_c": 6.374321880650995,
+      "fills": 487,
+      "maxevent": 194.0,
+      "nonzero_windows": 7,
+      "positive": 6,
+      "realized": 282.0,
+      "shares": 4424.0,
+      "unresolved": 0.0,
+      "windows": 7
+    },
+    "windows": [
+      {
+        "buy": 345.0,
+        "closed_cov": 100.0,
+        "edge_c": 5.373831775700935,
+        "fills": 39,
+        "maxevent": 194.0,
+        "realized": 23.0,
+        "shares": 428.0,
+        "unresolved": 0.0
+      },
+      {
+        "buy": 656.0,
+        "closed_cov": 100.0,
+        "edge_c": 8.635794743429287,
+        "fills": 99,
+        "maxevent": 77.0,
+        "realized": 69.0,
+        "shares": 799.0,
+        "unresolved": 0.0
+      },
+      {
+        "buy": 761.0,
+        "closed_cov": 100.0,
+        "edge_c": 8.342728297632469,
+        "fills": 92,
+        "maxevent": 88.0,
+        "realized": 74.0,
+        "shares": 887.0,
+        "unresolved": 0.0
+      },
+      {
+        "buy": 365.0,
+        "closed_cov": 100.0,
+        "edge_c": 8.9171974522293,
+        "fills": 49,
+        "maxevent": 83.0,
+        "realized": 42.0,
+        "shares": 471.0,
+        "unresolved": 0.0
+      },
+      {
+        "buy": 575.0,
+        "closed_cov": 100.0,
+        "edge_c": 6.420765027322404,
+        "fills": 71,
+        "maxevent": 177.0,
+        "realized": 47.0,
+        "shares": 732.0,
+        "unresolved": 0.0
+      },
+      {
+        "buy": 342.0,
+        "closed_cov": 100.0,
+        "edge_c": 8.315098468271334,
+        "fills": 49,
+        "maxevent": 57.0,
+        "realized": 38.0,
+        "shares": 457.0,
+        "unresolved": 0.0
+      },
+      {
+        "buy": 482.0,
+        "closed_cov": 100.0,
+        "edge_c": -1.6923076923076923,
+        "fills": 88,
+        "maxevent": 70.0,
+        "realized": -11.0,
+        "shares": 650.0,
+        "unresolved": 0.0
+      }
+    ]
+  },
+  "max12_size300_q1_7w": {
+    "total": {
+      "buy": 12964.0,
+      "edge_c": 4.613918017159199,
+      "fills": 638,
+      "maxevent": 585.0,
+      "nonzero_windows": 7,
+      "positive": 6,
+      "realized": 726.0,
+      "shares": 15735.0,
+      "unresolved": 0.0,
+      "windows": 7
+    },
+    "windows": [
+      {
+        "buy": 1305.0,
+        "closed_cov": 100.0,
+        "edge_c": -10.14771997430957,
+        "fills": 54,
+        "maxevent": 534.0,
+        "realized": -158.0,
+        "shares": 1557.0,
+        "unresolved": 0.0
+      },
+      {
+        "buy": 2303.0,
+        "closed_cov": 100.0,
+        "edge_c": 8.809610484164542,
+        "fills": 112,
+        "maxevent": 585.0,
+        "realized": 242.0,
+        "shares": 2747.0,
+        "unresolved": 0.0
+      },
+      {
+        "buy": 2745.0,
+        "closed_cov": 100.0,
+        "edge_c": 5.080620626711287,
+        "fills": 114,
+        "maxevent": 452.0,
+        "realized": 167.0,
+        "shares": 3287.0,
+        "unresolved": 0.0
+      },
+      {
+        "buy": 1230.0,
+        "closed_cov": 100.0,
+        "edge_c": 7.8537576167907925,
+        "fills": 73,
+        "maxevent": 207.0,
+        "realized": 116.0,
+        "shares": 1477.0,
+        "unresolved": 0.0
+      },
+      {
+        "buy": 2075.0,
+        "closed_cov": 100.0,
+        "edge_c": 9.564164648910412,
+        "fills": 75,
+        "maxevent": 469.0,
+        "realized": 237.0,
+        "shares": 2478.0,
+        "unresolved": 0.0
+      },
+      {
+        "buy": 1492.0,
+        "closed_cov": 100.0,
+        "edge_c": 5.415162454873646,
+        "fills": 94,
+        "maxevent": 165.0,
+        "realized": 105.0,
+        "shares": 1939.0,
+        "unresolved": 0.0
+      },
+      {
+        "buy": 1814.0,
+        "closed_cov": 100.0,
+        "edge_c": 0.7555555555555555,
+        "fills": 116,
+        "maxevent": 361.0,
+        "realized": 17.0,
+        "shares": 2250.0,
+        "unresolved": 0.0
+      }
+    ]
+  },
+  "max24_size100_q1_6w": {
+    "total": {
+      "buy": 18304.0,
+      "edge_c": 4.066953780579851,
+      "fills": 942,
+      "maxevent": 687.0,
+      "nonzero_windows": 6,
+      "positive": 4,
+      "realized": 916.0,
+      "shares": 22523.0,
+      "unresolved": 0.0,
+      "windows": 6
+    },
+    "windows": [
+      {
+        "buy": 3046.0,
+        "closed_cov": 100.0,
+        "edge_c": 5.817782656421515,
+        "fills": 144,
+        "maxevent": 575.0,
+        "realized": 212.0,
+        "shares": 3644.0,
+        "unresolved": 0.0
+      },
+      {
+        "buy": 3562.0,
+        "closed_cov": 100.0,
+        "edge_c": 7.740270909481832,
+        "fills": 212,
+        "maxevent": 349.0,
+        "realized": 360.0,
+        "shares": 4651.0,
+        "unresolved": 0.0
+      },
+      {
+        "buy": 3144.0,
+        "closed_cov": 100.0,
+        "edge_c": 5.574636723910172,
+        "fills": 173,
+        "maxevent": 409.0,
+        "realized": 211.0,
+        "shares": 3785.0,
+        "unresolved": 0.0
+      },
+      {
+        "buy": 1932.0,
+        "closed_cov": 100.0,
+        "edge_c": -5.043103448275862,
+        "fills": 89,
+        "maxevent": 282.0,
+        "realized": -117.0,
+        "shares": 2320.0,
+        "unresolved": 0.0
+      },
+      {
+        "buy": 3667.0,
+        "closed_cov": 100.0,
+        "edge_c": 7.796917497733455,
+        "fills": 172,
+        "maxevent": 687.0,
+        "realized": 344.0,
+        "shares": 4412.0,
+        "unresolved": 0.0
+      },
+      {
+        "buy": 2953.0,
+        "closed_cov": 100.0,
+        "edge_c": -2.533009970358394,
+        "fills": 152,
+        "maxevent": 339.0,
+        "realized": -94.0,
+        "shares": 3711.0,
+        "unresolved": 0.0
+      }
+    ]
+  },
+  "max6_size100_q1_6w": {
+    "total": {
+      "buy": 2550.0,
+      "edge_c": 9.026369168356998,
+      "fills": 138,
+      "maxevent": 348.0,
+      "nonzero_windows": 5,
+      "positive": 5,
+      "realized": 267.0,
+      "shares": 2958.0,
+      "unresolved": 0.0,
+      "windows": 6
+    },
+    "windows": [
+      {
+        "buy": 0.0,
+        "closed_cov": 0.0,
+        "edge_c": 0,
+        "fills": 0,
+        "maxevent": 0.0,
+        "realized": 0.0,
+        "shares": 0.0,
+        "unresolved": 0.0
+      },
+      {
+        "buy": 773.0,
+        "closed_cov": 100.0,
+        "edge_c": 11.955307262569832,
+        "fills": 30,
+        "maxevent": 348.0,
+        "realized": 107.0,
+        "shares": 895.0,
+        "unresolved": 0.0
+      },
+      {
+        "buy": 246.0,
+        "closed_cov": 100.0,
+        "edge_c": 4.4609665427509295,
+        "fills": 15,
+        "maxevent": 78.0,
+        "realized": 12.0,
+        "shares": 269.0,
+        "unresolved": 0.0
+      },
+      {
+        "buy": 807.0,
+        "closed_cov": 100.0,
+        "edge_c": 8.947368421052632,
+        "fills": 51,
+        "maxevent": 184.0,
+        "realized": 85.0,
+        "shares": 950.0,
+        "unresolved": 0.0
+      },
+      {
+        "buy": 483.0,
+        "closed_cov": 100.0,
+        "edge_c": 6.172839506172839,
+        "fills": 29,
+        "maxevent": 180.0,
+        "realized": 35.0,
+        "shares": 567.0,
+        "unresolved": 0.0
+      },
+      {
+        "buy": 241.0,
+        "closed_cov": 100.0,
+        "edge_c": 10.108303249097473,
+        "fills": 13,
+        "maxevent": 117.0,
+        "realized": 28.0,
+        "shares": 277.0,
+        "unresolved": 0.0
+      }
+    ]
+  },
+  "maxend_size100_q1_6w": {
+    "total": {
+      "buy": 18304.0,
+      "edge_c": 4.066953780579851,
+      "fills": 942,
+      "maxevent": 687.0,
+      "nonzero_windows": 6,
+      "positive": 4,
+      "realized": 916.0,
+      "shares": 22523.0,
+      "unresolved": 0.0,
+      "windows": 6
+    },
+    "windows": [
+      {
+        "buy": 3046.0,
+        "closed_cov": 100.0,
+        "edge_c": 5.817782656421515,
+        "fills": 144,
+        "maxevent": 575.0,
+        "realized": 212.0,
+        "shares": 3644.0,
+        "unresolved": 0.0
+      },
+      {
+        "buy": 3562.0,
+        "closed_cov": 100.0,
+        "edge_c": 7.740270909481832,
+        "fills": 212,
+        "maxevent": 349.0,
+        "realized": 360.0,
+        "shares": 4651.0,
+        "unresolved": 0.0
+      },
+      {
+        "buy": 3144.0,
+        "closed_cov": 100.0,
+        "edge_c": 5.574636723910172,
+        "fills": 173,
+        "maxevent": 409.0,
+        "realized": 211.0,
+        "shares": 3785.0,
+        "unresolved": 0.0
+      },
+      {
+        "buy": 1932.0,
+        "closed_cov": 100.0,
+        "edge_c": -5.043103448275862,
+        "fills": 89,
+        "maxevent": 282.0,
+        "realized": -117.0,
+        "shares": 2320.0,
+        "unresolved": 0.0
+      },
+      {
+        "buy": 3667.0,
+        "closed_cov": 100.0,
+        "edge_c": 7.796917497733455,
+        "fills": 172,
+        "maxevent": 687.0,
+        "realized": 344.0,
+        "shares": 4412.0,
+        "unresolved": 0.0
+      },
+      {
+        "buy": 2953.0,
+        "closed_cov": 100.0,
+        "edge_c": -2.533009970358394,
+        "fills": 152,
+        "maxevent": 339.0,
+        "realized": -94.0,
+        "shares": 3711.0,
+        "unresolved": 0.0
+      }
+    ]
+  }
+}

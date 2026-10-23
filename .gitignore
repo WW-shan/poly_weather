@@ -36,6 +36,7 @@ logs_*.txt
 logs_*.txt.[0-9]*
 .pids
 .watchdog.lock
+.watchdog.restart.pid
 
 # append-only prediction ledger (runtime)
 data/weather/pyes_ledger.jsonl

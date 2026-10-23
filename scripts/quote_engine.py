@@ -186,7 +186,7 @@ def quote_bucket(b, cfg, inv=None, p_yes=None, p_alt=None):
     # In reward-size mode a pair-completion quote would be capped to the held
     # inventory, silently dropping it below rewardsMinSize and corrupting the
     # C6 experiment.  Keep the reward invariant; the unmatched leg waits.
-    if not fixed:
+    if not fixed and not cfg.get('no_pair_completion'):
         if not allow_yes and inn > 0 and (inn_avg + qy) <= 1 - min_edge:
             allow_yes = True; pair_yes = inn
         if not allow_no and iy > 0 and (iy_avg + qn) <= 1 - min_edge:
@@ -195,7 +195,7 @@ def quote_bucket(b, cfg, inv=None, p_yes=None, p_alt=None):
     # price that still locks min_edge, even if that is below the current YES
     # touch.  This is target-style passive pair completion, not a taker lift;
     # if no seller hits it, the hedge costs nothing.
-    if (cfg.get('hedge_yes') and not fixed and inn > 0 and
+    if (cfg.get('hedge_yes') and not cfg.get('no_pair_completion') and not fixed and inn > 0 and
             (not allow_yes or qy > 1 - min_edge - inn_avg)):
         cap = floor_tick(1 - min_edge - inn_avg, tick)
         if cap >= tick:
