@@ -107,6 +107,20 @@ def test_daily_cohort_and_event_attribution():
     assert abs(s['best_cohort'] - 5.0) < 1e-9, s
 
 
+def test_events_since_uses_fill_print_time():
+    t0 = ep('2026-10-23T12:00:00Z')
+    ev = [
+        dict(ev='fill', ts=t0 + 100, print_ts=t0 - 100, cond='a'),
+        dict(ev='fill', ts=t0 + 200, print_ts=t0 + 200, cond='b'),
+        dict(ev='merge', ts=t0 + 300, cond='a', gain=1.0),
+        dict(ev='settle', ts=t0 - 50, cond='b', pnl=2.0),
+    ]
+    out = cg.events_since(ev, t0)
+    assert [e['ev'] for e in out] == ['fill', 'merge'], out
+    assert out[0]['cond'] == 'b', out
+    print('carry_gate --since filters on print time       : OK')
+
+
 def test_longterm_verdict_requires_30d_and_cohort_breadth():
     good = dict(age=30 * 24.0, realized=100.0, equity=120.0, maxdd=100.0,
                 cap=8000.0, coverage=0.96, unit_c=4.0,

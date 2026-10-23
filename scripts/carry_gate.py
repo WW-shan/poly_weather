@@ -60,6 +60,23 @@ def load_events(state_dir):
     return out
 
 
+def event_epoch(e):
+    """Timestamp used for a --since cut: fill print time, else booking time."""
+    if e.get('ev') == 'fill' and e.get('print_ts') is not None:
+        try:
+            return float(e['print_ts'])
+        except Exception:
+            return 0.0
+    try:
+        return float(e.get('ts') or 0)
+    except Exception:
+        return 0.0
+
+
+def events_since(events, since):
+    return [e for e in events if event_epoch(e) >= float(since)]
+
+
 def event_key(slug):
     """City-date key for a weather slug, dropping the bucket suffix."""
     m = EVENT_RE.match(slug or '')
@@ -304,18 +321,20 @@ def longterm_verdict(d, days=30.0, min_unit_c=4.0, maxdd_frac=0.25,
     return 'PASS' if not failed else 'FAIL:' + ''.join(failed)
 
 
-def audit(state_dir, now=None, cap=None):
+def audit(state_dir, now=None, cap=None, since=None):
     state_path = os.path.join(state_dir, 'state.json')
     if not os.path.exists(state_path):
         return None
     st = json.load(open(state_path))
-    ev = load_events(state_dir)
+    ev_all = load_events(state_dir)
+    ev = events_since(ev_all, since) if since is not None else ev_all
     fills = [e for e in ev if e.get('ev') == 'fill']
     buy = sum(float(e.get('size') or 0) * float(e.get('price') or 0)
               for e in fills)
     buy_sh = sum(float(e.get('size') or 0) for e in fills)
-    age = (dt.datetime.now(dt.timezone.utc).timestamp() -
-           float(st.get('started') or dt.datetime.now(dt.timezone.utc).timestamp())) / 3600.0
+    age = ((now - float(since)) / 3600.0 if since is not None else
+           (dt.datetime.now(dt.timezone.utc).timestamp() -
+            float(st.get('started') or dt.datetime.now(dt.timezone.utc).timestamp())) / 3600.0)
     tag = os.path.basename(state_dir)
     if tag.startswith('shadow_'):
         tag = tag[len('shadow_'):]
@@ -327,9 +346,16 @@ def audit(state_dir, now=None, cap=None):
     log_cap = configured_cap_from_log(lines)
     effective_cap = float(cap if cap is not None else (log_cap or 8000.0))
     positions = st.get('positions') or {}
-    cov = settle_coverage(positions, ev, now=now)
+    # Coverage is a property of the whole book, not just the post-since slice:
+    # a prior settle must still count as settled when judging coverage.
+    cov = settle_coverage(positions, ev_all, now=now)
     stats = daily_and_cohort_stats(ev, st)
-    realized = float(st.get('realized') or 0)
+    if since is not None:
+        realized = sum(float(e.get('gain') if e.get('ev') == 'merge'
+                             else e.get('pnl') or 0)
+                       for e in ev if e.get('ev') in ('merge', 'settle'))
+    else:
+        realized = float(st.get('realized') or 0)
     open_cost = sum(float(p.get('yes_cost') or 0) +
                     float(p.get('no_cost') or 0)
                     for p in positions.values())
@@ -361,16 +387,25 @@ def main():
                          'use e.g. 2000 for a 120h live gate)')
     ap.add_argument('--long-term-days', type=float, default=0.0,
                     help='also print the 30-day long-term verdict; 0 disables it')
+    ap.add_argument('--since', default=None,
+                    help='ISO UTC start; ignore fills/merges/settles before it '
+                         'and compute age from it (for post-outage windows)')
     a = ap.parse_args()
     now = dt.datetime.now(dt.timezone.utc).timestamp()
+    since = None
+    if a.since:
+        since = epoch_iso(a.since)
+        if since is None:
+            raise SystemExit(f'bad --since {a.since!r}; use YYYY-MM-DDTHH:MM:SSZ')
     print(f"CARRY GATE min_age={a.min_age:.0f}h min_unit={a.min_unit_c:.2f}c "
           f"min_fills={a.min_fills} min_buy=${a.min_buy:,.0f} "
-          f"settle_cov>=95% eq>0 realized>0 maxDD<25%")
+          f"settle_cov>=95% eq>0 realized>0 maxDD<25% "
+          f"since={a.since or 'state-start'}")
     print(f"{'arm':24s}{'age_h':>6}{'fills':>7}{'buy$':>9}{'edge%':>7}{'c/sh':>7}"
           f"{'realized':>9}{'eq_mkt':>9}{'maxinv':>8}{'maxDD':>8}"
           f"{'open$':>8} {'cov':>6}  verdict")
     for d in a.dirs:
-        s = audit(d, now=now, cap=a.cap)
+        s = audit(d, now=now, cap=a.cap, since=since)
         if not s:
             print(f"{d:22s}  no state")
             continue
