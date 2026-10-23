@@ -161,16 +161,12 @@ def settlement_progress():
     """Latest (resolved, open, done) per cohort.
 
     In-flight cohorts come from the newest `resolved a/b` line in the log
-    (always take the last match).  A cohort with a frozen `.done` marker is
-    shown as complete: the log stops logging once it crosses the 80% threshold,
-    so it would otherwise look stuck at e.g. 90% after the report reached 100%.
+    (always take the last match).  A `.done` marker is written at the 80%
+    trigger and is NOT proof of 100% settlement.  Only a marker whose
+    `.done.json` has ``final: true`` (or a legacy marker with a==b and no
+    explicit ``final: false``) is shown as complete.
     """
     import glob
-    done_dates = set()
-    for f in glob.glob('data/post_settle_*.done'):
-        if f.endswith('.json'):
-            continue
-        done_dates.add(os.path.basename(f)[len('post_settle_'):-len('.done')])
     latest = {}
     p = 'logs_post_settle.txt'
     pat = re.compile(r'cohort (\S+): (\d+)/(\d+) resolved')
@@ -182,9 +178,27 @@ def settlement_progress():
     out = []
     for cohort in sorted(latest):
         a, b = latest[cohort]
-        done = cohort[:10] in done_dates
-        if done:
-            a = b
+        date = cohort[:10]
+        marker = f'data/post_settle_{date}.done'
+        meta_path = marker + '.json'
+        meta = {}
+        if os.path.exists(meta_path):
+            try:
+                meta = json.load(open(meta_path))
+            except Exception:
+                meta = {}
+        # The log stops once the 80% report trigger fires; the frozen marker
+        # may therefore be newer than the last "resolved a/b" log line.
+        mr = meta.get('n_resolved')
+        mo = meta.get('n_open')
+        if mr is not None and mo is not None and int(mr) > a:
+            a, b = int(mr), int(mo)
+        if meta.get('final') is True:
+            done = True
+        elif meta.get('final') is False:
+            done = a >= b and b > 0
+        else:
+            done = os.path.exists(marker) and a >= b and b > 0
         out.append((cohort, a, b, done))
     return out
 

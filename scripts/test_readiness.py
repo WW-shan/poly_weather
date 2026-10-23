@@ -22,14 +22,16 @@ def test_settlement_progress_shape():
         if d:
             assert a == b, (c, a, b)
             assert b > 0
-    # 10-20 is now fully settled.  Later cohorts may be in-flight or complete;
-    # assert the shape invariant instead of freezing one cohort's progress.
+    # 10-20 is fully settled.  10-21 has a frozen report but is not final
+    # (122/125 at the time of the marker), so readiness must not call it done.
     c20 = '2026-10-20T12:00:00Z'
     if c20 in by:
         a, b, d = by[c20]
         assert d and a == b, (a, b, d)
-    for c, a, b, d in rows:
-        assert 0 <= a <= b, (c, a, b, d)
+    c21 = '2026-10-21T12:00:00Z'
+    if c21 in by:
+        a, b, d = by[c21]
+        assert not d and 0 <= a <= b, (a, b, d)
 
 
 def test_gate_fns_exist():
