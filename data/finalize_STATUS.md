@@ -1,7 +1,7 @@
 # PROJECT STATUS — 自动聚合(报告 -> 结论草稿的机器状态)
 
-- generated: 10-22 17:50:57
-- CONCLUSION-READY: no — settlement coverage <100% (['2026-10-20T12:00:00Z'])
+- generated: 10-23 09:51:13
+- CONCLUSION-READY: no — symmetric does not win the batch delta (['2026-10-17T12:00:00Z', '2026-10-18T12:00:00Z'])
 - 已有 fold-in 草稿: finalize_2026-10-16.folded, finalize_2026-10-16.md, finalize_2026-10-17.folded, finalize_2026-10-17.md, finalize_2026-10-18.folded, finalize_2026-10-18.md, finalize_2026-10-19.folded, finalize_2026-10-19.md, finalize_2026-10-20.md
 
 ## 批次表(batch_summary 原始输出)
@@ -16,7 +16,7 @@ cohort                    symL$     vgL$       ΔL   Δbatch     cov         cap
 2026-10-17T12:00:00Z    +165.26    +37.79   +127.47  -181.89  191/191  -15.5v-18.48               n=43 0.2126v0.1644 t=1.42   6/6
 2026-10-18T12:00:00Z    -472.16   -405.82    -66.34  -183.89  186/186  -15.5v-18.48               n=59 0.1688v0.1461 t=0.98   6/6
 2026-10-19T12:00:00Z    -922.30   -877.88    -44.42   +22.50  178/178  -14.3v-12.54                n=32 0.156v0.1497 t=0.19   6/6
-2026-10-20T12:00:00Z    -917.90   -882.95    -34.95    +7.05  173/195 -26.83v-34.92                n=68 0.1242v0.094 t=1.41    no
+2026-10-20T12:00:00Z   -1154.51  -1116.62    -37.89    +4.10  195/195 -33.55v-46.89                n=75 0.1471v0.101 t=2.11    no
   2026-10-14T12:00:00Z: VALUE GATE WINS ON CAPITAL
   2026-10-15T12:00:00Z: Brier 0.0623; dead-won@0.02 4/2509 locked-lost 0; SYMMETRIC WINS ON CAPITAL
   2026-10-16T12:00:00Z: Brier 0.0665; dead-won@0.02 2/609 locked-lost 0; SYMMETRIC WINS ON CAPITAL
@@ -25,7 +25,7 @@ cohort                    symL$     vgL$       ΔL   Δbatch     cov         cap
   2026-10-19T12:00:00Z: Brier 0.0643; dead-won@0.02 1/259 locked-lost 0; VALUE GATE WINS ON CAPITAL
   2026-10-20T12:00:00Z: SYMMETRIC WINS ON CAPITAL
 
-CONCLUSION-READY: no -- settlement coverage <100% (['2026-10-20T12:00:00Z'])
+CONCLUSION-READY: no -- symmetric does not win the batch delta (['2026-10-17T12:00:00Z', '2026-10-18T12:00:00Z'])
 FINAL-GATE: no -- batches 7/8 (missing ['2026-10-21'])
 ```
 
@@ -36,10 +36,11 @@ FINAL-GATE: no -- batches 7/8 (missing ['2026-10-21'])
 - 2026-10-17T12:00:00Z: 191/191 (100%)  [.done ✓;已折叠进结论]
 - 2026-10-18T12:00:00Z: 186/186 (100%)  [.done ✓;已折叠进结论]
 - 2026-10-19T12:00:00Z: 178/178 (100%)  [.done ✓;已折叠进结论]
-- 2026-10-20T12:00:00Z: 173/195 (89%)  [.done ✓;草稿待人工折叠]
+- 2026-10-20T12:00:00Z: 195/195 (100%)  [.done ✓;草稿待人工折叠]
 - 2026-10-21T12:00:00Z: 20/125 (16%)
-- 2026-10-22T12:00:00Z: 0/126 (0%)
-- 2026-10-23T12:00:00Z: 0/17 (0%)
+- 2026-10-22T12:00:00Z: 3/137 (2%)
+- 2026-10-23T12:00:00Z: 0/101 (0%)
+- 2026-10-24T12:00:00Z: 0/13 (0%)
 
 ## 待办读数日程
 - 10-16 报告(自动,80% 结算触发)→ finalize 草稿 → 人工折叠 CONCLUSION §1/§2 + FINDINGS

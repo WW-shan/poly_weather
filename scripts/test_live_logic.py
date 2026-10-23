@@ -506,6 +506,24 @@ def test_intents_from_reserves_base_quotes_before_ladder():
     print("live ladder reserves base quotes first  : OK")
 
 
+def test_intents_respect_min_leg_ladder_floor():
+    orig = live.CFG.get('min_leg_price')
+    live.CFG['min_leg_price'] = 0.80
+    try:
+        quotes = [(0, 'c', None, dict(token='n', price=0.80, size=10))]
+        ints = live.intents_from(quotes, {'c': 0.01}, ladder=3)
+        assert [i['price'] for i in ints] == [0.80], ints
+        cheap = [(0, 'd', None, dict(token='n2', price=0.10, size=5))]
+        ints2 = live.intents_from(cheap, {'d': 0.01}, ladder=3)
+        assert [i['price'] for i in ints2] == [0.10, 0.09, 0.08, 0.07], ints2
+    finally:
+        if orig is None:
+            live.CFG.pop('min_leg_price', None)
+        else:
+            live.CFG['min_leg_price'] = orig
+    print("live ladder respects min-leg floor     : OK")
+
+
 def test_ladder_config_plumbing():
     """--ladder must reach both live.CFG and shadow.CFG."""
     import types, shadow

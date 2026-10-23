@@ -87,11 +87,20 @@ def end_epoch(iso):
     return e
 
 
-def price_ladder(base, tick, levels):
-    """Quote prices from touch down to N extra levels, respecting tick floor."""
+def price_ladder(base, tick, levels, min_price=None):
+    """Quote prices from touch down to N extra levels, respecting tick floor.
+
+    ``min_price`` is applied only when the base quote is already inside the
+    validated band.  Pair-completion quotes below the band (cheap YES while
+    holding NO) keep their deeper rungs; otherwise a 0.80 NO quote would
+    silently ladder down to 0.77, outside the strategy that was tested.
+    """
     out, seen = [], set()
     for level in range(max(0, int(levels)) + 1):
         px = round(max(float(tick), float(base) - level * float(tick)), 4)
+        if (min_price is not None and float(base) >= float(min_price)
+                and px < float(min_price)):
+            continue
         if px in seen:
             continue
         seen.add(px)
@@ -99,7 +108,8 @@ def price_ladder(base, tick, levels):
     return out
 
 
-def ladder_order_rows(quotes, tick=None, ladder=0, budget=None, hybrid=False):
+def ladder_order_rows(quotes, tick=None, ladder=0, budget=None, hybrid=False,
+                      min_leg=None):
     """Expand quote-engine output to orders, base rungs before ladder extras.
 
     The live desk must keep the quote engine's selected base orders first;
@@ -115,7 +125,8 @@ def ladder_order_rows(quotes, tick=None, ladder=0, budget=None, hybrid=False):
             if not o:
                 continue
             levels = price_ladder(float(o['price']), t,
-                                  max(0, int(ladder)) + (1 if hybrid else 0))
+                                  max(0, int(ladder)) + (1 if hybrid else 0),
+                                  min_price=min_leg)
             if hybrid:
                 # Half size at the touch (join) and half at +1 tick
                 # (improve1), then the usual deeper rungs at full size.  The
@@ -1166,7 +1177,8 @@ def main():
                         if CFG.get('ladder_budget') else None)
         nq = 0
         for row in ladder_order_rows(make_quotes(books, tok, vol, pys, st, tick),
-                                     tick, CFG.get('ladder', 0), order_budget):
+                                     tick, CFG.get('ladder', 0), order_budget,
+                                     min_leg=CFG.get('min_leg_price')):
             cond, leg, px = row['cond'], row['leg'], row['price']
             _b = books.get(cond) or {}
             if leg == 'yes':

@@ -360,5 +360,26 @@ def test_exclude_conditions_skips_quotes_and_reports_quoted_set(monkeypatch):
     assert out['quoted_conditions'] == {c2}, out['quoted_conditions']
 
 
+def test_min_edge_reaches_quote_engine(monkeypatch):
+    cond, yes, no = 'c', 'Y', 'N'
+    seen = {}
+
+    def fake_make_quotes(books, tok, vol, pys, st, tick=None, gate=None):
+        seen['min_edge'] = pr.shadow.CFG.get('min_edge')
+        return []
+
+    monkeypatch.setattr(pr.shadow, 'make_quotes', fake_make_quotes)
+    book = dict(ts=1000, cond=cond, slug='x', yes_bid=0.10, yes_ask=0.12,
+                no_bid=0.88, no_ask=0.90, yes_bid_sz=0, no_bid_sz=0,
+                yes_ask_sz=100, no_ask_sz=100)
+    pr.simulate(
+        {cond: (yes, no)}, {cond: 1000}, {cond: 0.01}, {cond: 2000},
+        [], [book], {yes: (cond, 'yes'), no: (cond, 'no')},
+        1000, 1060, 0.0, min_edge=0.03, min_leg=0.0, max_leg=1.0,
+        max_yes_mid=1.0)
+    assert seen['min_edge'] == 0.03, seen
+    print('min-edge reaches quote engine                 : OK')
+
+
 if __name__ == '__main__':
     raise SystemExit('run with pytest')

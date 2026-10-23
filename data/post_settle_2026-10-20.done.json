@@ -1,8 +1,8 @@
 {
  "cohort": "2026-10-20T12:00:00Z",
- "time": 1792661534,
+ "time": 1792685109,
  "n_open": 195,
- "n_resolved": 168,
- "final": false,
+ "n_resolved": 195,
+ "final": true,
  "report": "data/post_settle_2026-10-20.txt"
 }

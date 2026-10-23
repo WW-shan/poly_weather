@@ -43,7 +43,7 @@ def fresh_books(latest, now, max_age):
 
 
 def expand_ladder_quotes(quotes, tick=None, ladder=0, budget=None, hybrid=False,
-                         tier_base=None, tier_extra=None):
+                         tier_base=None, tier_extra=None, min_leg=None):
     """Expand quote-engine output to orders, base rungs before ladder extras.
 
     ``tier_base`` / ``tier_extra`` optionally resize the first touch rung and
@@ -51,7 +51,8 @@ def expand_ladder_quotes(quotes, tick=None, ladder=0, budget=None, hybrid=False,
     keep a small high-edge tranche at the touch while allowing a larger deep
     tranche, instead of forcing every level to the same size.
     """
-    rows = shadow.ladder_order_rows(quotes, tick, ladder, None, hybrid=hybrid)
+    rows = shadow.ladder_order_rows(quotes, tick, ladder, None, hybrid=hybrid,
+                                    min_leg=min_leg)
     if tier_base is not None or tier_extra is not None:
         seen = set()
         for row in rows:
@@ -297,7 +298,8 @@ def account_residuals(positions, ends, settled, marks, settle_cutoff,
 
 
 def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
-             size=5.0, exposure=8000.0, pair_cap=0.99, improve=1,
+             size=5.0, exposure=8000.0, pair_cap=0.99, min_edge=0.01,
+             improve=1,
              pyes=None, gate=False, fav_frac=0.0, pair_at_cap=False,
              min_leg=None, max_leg=None, max_yes_mid=0.97, fav_size=None,
              fav_size_min=None, premium_size=None, premium_size_min=None,
@@ -368,7 +370,7 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
     try:
         shadow.CFG.clear()
         shadow.CFG.update(saved_cfg)
-        shadow.CFG.update(dict(size=size, min_size=5, min_edge=0.01,
+        shadow.CFG.update(dict(size=size, min_size=5, min_edge=min_edge,
                                tick=0.001, improve=improve, min_vol24=0,
                                max_spread=0.15, mid_tol=0.02, min_p_side=0.02,
                                max_quotes=250, max_exposure=exposure,
@@ -479,7 +481,8 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
             budget = (max(0.0, exposure - inv_cost_now)
                       if ladder_budget else None)
             for row in expand_ladder_quotes(out, tick, ladder, budget, hybrid=hybrid,
-                                            tier_base=tier_base, tier_extra=tier_extra):
+                                            tier_base=tier_base, tier_extra=tier_extra,
+                                            min_leg=min_leg):
                 cond, leg, px = row['cond'], row['leg'], row['price']
                 sz, tk = row['size'], row['tick']
                 key = (cond, leg, px)
@@ -652,6 +655,12 @@ def main():
     ap.add_argument('--gate', action='store_true')
     ap.add_argument('--fav-frac', type=float, default=0.0)
     ap.add_argument('--pair-at-cap', action='store_true')
+    ap.add_argument('--pair-cap', type=float, default=0.99,
+                    help='maximum combined pair cost accepted at fill time '
+                         '(default 0.99)')
+    ap.add_argument('--min-edge', type=float, default=0.01,
+                    help='minimum locked pair edge used by quote and fill '
+                         'checks (default 0.01 = pair cost <= 0.99)')
     ap.add_argument('--min-leg', type=float)
     ap.add_argument('--max-leg', type=float)
     ap.add_argument('--max-yes-mid', type=float, default=0.97)
@@ -761,7 +770,8 @@ def main():
         s = simulate(tok, vol, tick, ends, prints, books, amap, start, end, floor,
                      size=a.size, exposure=a.exposure, improve=improve,
                      pyes=pyes, gate=a.gate, fav_frac=a.fav_frac,
-                     pair_at_cap=a.pair_at_cap, min_leg=a.min_leg,
+                     pair_at_cap=a.pair_at_cap, pair_cap=a.pair_cap,
+                     min_edge=a.min_edge, min_leg=a.min_leg,
                      max_leg=a.max_leg, max_yes_mid=a.max_yes_mid,
                      fav_size=a.fav_size, fav_size_min=a.fav_size_min,
                      premium_size=a.premium_size,

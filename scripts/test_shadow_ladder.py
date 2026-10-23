@@ -33,6 +33,18 @@ def test_ladder_order_rows_budget_base_first():
     print('shadow ladder order budget is base-first    : OK')
 
 
+def test_ladder_respects_min_leg_for_in_band_base():
+    quotes = [(1, 'a', None, dict(token='n1', price=0.80, size=10))]
+    rows = shadow.ladder_order_rows(quotes, {'a': 0.01}, ladder=3,
+                                    min_leg=0.80)
+    assert [r['price'] for r in rows] == [0.80], rows
+    cheap = [(1, 'b', None, dict(token='n2', price=0.10, size=10))]
+    rows2 = shadow.ladder_order_rows(cheap, {'b': 0.01}, ladder=3,
+                                     min_leg=0.80)
+    assert [r['price'] for r in rows2] == [0.10, 0.09, 0.08, 0.07], rows2
+    print('ladder floors in-band base, keeps completion: OK')
+
+
 def test_hybrid_ladder_keeps_total_size_and_splits_top():
     quotes = [(1.0, 'a', None, dict(token='n1', price=0.90, size=10))]
     rows = shadow.ladder_order_rows(quotes, {'a': 0.01}, ladder=1,

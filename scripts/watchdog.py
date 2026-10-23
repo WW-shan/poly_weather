@@ -792,9 +792,9 @@ PROCS = {
                              '--ladder', '3', '--ladder-budget', '--book-keep', '300',
                              '--cycle', '30', '--minutes', '1440'],
                             'scripts/shadow.py --state-dir data/shadow_h8l3f50_8095'),
-    # Defensive research arm: size20 is the only size with six settled windows
-    # all positive (3.61c/sh) and maxevent $267; 10x FIFO is only 2.18c, so it
-    # is an observation arm, not the primary candidate.
+    # Defensive research arm: strict six-window improve1 size20 is 3.79c/sh,
+    # 5/6 positive, maxevent $260.  It stays an observation arm because the
+    # size20 join variant (below) is the cleaner risk-adjusted candidate.
     'shadow_h8l3f20_8095': ('logs_shadow_h8l3f20_8095.txt',
                             ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h8l3f20_8095',
                              '--highest-only', '--max-exposure', '7500', '--size', '20',
@@ -806,8 +806,8 @@ PROCS = {
                              '--ladder', '3', '--ladder-budget', '--book-keep', '300',
                              '--cycle', '30', '--minutes', '1440'],
                             'scripts/shadow.py --state-dir data/shadow_h8l3f20_8095'),
-    # Execution A/B: join the touch instead of improving one tick.  Six settled
-    # windows, size100: normal 4.04c, 10x FIFO 8.25c, maxinv $4.9K/$1.3K.
+    # Execution A/B: join the touch instead of improving one tick.  Strict six
+    # settled windows, size100: normal 4.07c, 10x FIFO 7.89c, maxevent $687.
     # Lower absolute volume than improve1, but much better queue-stress edge.
     'shadow_h8l3j100_8095': ('logs_shadow_h8l3j100_8095.txt',
                              ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h8l3j100_8095',
@@ -820,9 +820,9 @@ PROCS = {
                               '--improve', '0', '--ladder', '3', '--ladder-budget',
                               '--book-keep', '300', '--cycle', '30', '--minutes', '1440'],
                              'scripts/shadow.py --state-dir data/shadow_h8l3j100_8095'),
-    # Execution A/B: small-size join.  Six settled windows with sticky FIFO:
-    # size20 4.49c normal / 6.93c at 10x depth, maxevent $267; size100 join
-    # 4.21c / 8.13c, maxevent $687.  This arm tests the lower-risk point
+    # Execution A/B: small-size join.  Strict six settled windows with sticky
+    # FIFO: size20 3.93c normal / 6.58c at 10x depth, maxevent $250; size100
+    # join 4.07c / 7.89c, maxevent $687.  This arm tests the lower-risk point
     # forward; the size100 join arm above tests absolute capacity.
     'shadow_h8l3j20_8095': ('logs_shadow_h8l3j20_8095.txt',
                             ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h8l3j20_8095',

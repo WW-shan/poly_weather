@@ -251,7 +251,8 @@ def intents_from(quotes, tick=None, ladder=0, budget=None):
             px = snap_price(o['price'], t)
             if px <= 0 or px >= 1:
                 continue
-            levels = shadow.price_ladder(px, t, max(0, int(ladder)))
+            levels = shadow.price_ladder(px, t, max(0, int(ladder)),
+                                         min_price=CFG.get('min_leg_price'))
             for i, level in enumerate(levels):
                 row = dict(cond=cond, leg=leg, token=o['token'],
                            price=level, size=o['size'], tick=t)
