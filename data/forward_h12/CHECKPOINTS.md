@@ -1,0 +1,41 @@
+# h12 forward checkpoints
+
+## Start
+
+- Expected first nonzero quote: **2026-10-24T00:00Z** (08:00 CST).
+- `scripts/watchdog.py` polls `first_quotes.json` and writes `start.json`
+  when all three arms have quoted at least once. The process start time is
+  not used.
+- Arms: `shadow_h12j100_8095`, `shadow_h12j20_8095`,
+  `shadow_h12s4j300_8095`.
+
+## 120h survival gate
+
+Run each arm separately, using that arm's `first_nonzero_quotes_utc` from
+`start.json` (not the common start). Example shape:
+
+```bash
+python3 scripts/carry_gate.py data/shadow_h12s4j300_8095 \
+  --since <arm-first-nonzero-utc> \
+  --min-age 120 --min-unit-c 3.83 --min-fills 200 --min-buy 2000 \
+  --long-term-days 30
+```
+
+Required: unit >= 3.83c/share, fills >= 200, buy >= $2K, realized > 0,
+eq_mkt > 0, real settlement coverage >= 95%, maxDD < 25% of cap.
+
+## 30-day long-term gate
+
+Same command after 30 days; required: unit >= 4.0c/share, positive cohorts
+>= 55%, top-event profit <= 25%, realized/eq_mkt > 0, coverage >= 95%,
+maxDD < 25%.
+
+## Rules
+
+- Never substitute a mid mark for an unresolved settlement.
+- Do not lower a gate to fit a short sample.
+- `h12s4j300` is a capacity A/B, not a replacement for the main forward3
+  arms. Its historical 3.97c is below the 4.0c 30-day gate.
+- Historical reference: size300/spread4/max12 seven windows +$1,569 /
+  39,540 shares / 3.97c / 6-of-7; top event 6.75% of total. Target aligned
+  seven windows +$1,495 / 267,354 shares / 0.56c.
