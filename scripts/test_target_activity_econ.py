@@ -55,6 +55,8 @@ def test_unresolved_condition_is_excluded_not_marked():
     assert missing == ['c1']
     assert agg['conditions'] == 0
     assert agg['total'] == 0.0
+    assert agg['missing_buy_cost'] == 10.0
+    assert agg['missing_buy_sh'] == 20.0
 
 
 if __name__ == '__main__':

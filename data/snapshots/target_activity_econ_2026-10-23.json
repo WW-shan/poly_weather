@@ -60,6 +60,9 @@
   {
    "path": "data/activity_windows/2026-08-10_24h.jsonl",
    "agg": {
+    "missing_conditions": 219,
+    "missing_buy_sh": 15267.441495999998,
+    "missing_buy_cost": 8386.200372000374,
     "conditions": 359,
     "buy_sh": 16935.040539,
     "buy_cost": 9619.655452001613,
@@ -90,6 +93,9 @@
     "pair_lock": 57.8555317266022,
     "resid_yes": 51.27961835593838,
     "resid_no": 318.5345949161601,
+    "missing_conditions": 1,
+    "missing_buy_sh": 65.0,
+    "missing_buy_cost": 59.650000000000006,
     "total": 427.66974499870065,
     "unit_c": 1.150343360328997
    },
@@ -109,6 +115,9 @@
     "pair_lock": 303.1150052416936,
     "resid_yes": -85.0397438583552,
     "resid_no": 14.219066632019901,
+    "missing_conditions": 12,
+    "missing_buy_sh": 468.916967,
+    "missing_buy_cost": 28.938733000231256,
     "total": 232.2943280153583,
     "unit_c": 0.4801851474680966
    },
@@ -128,6 +137,9 @@
     "pair_lock": 264.63363054348207,
     "resid_yes": 156.7387252692706,
     "resid_no": 616.6603121988501,
+    "missing_conditions": 14,
+    "missing_buy_sh": 840.2090890000001,
+    "missing_buy_cost": 31.09698600016687,
     "total": 1038.0326680116027,
     "unit_c": 2.1450688994114753
    },
@@ -147,6 +159,9 @@
     "pair_lock": 82.1864932106953,
     "resid_yes": -322.88724289034,
     "resid_no": -54.109541306214425,
+    "missing_conditions": 26,
+    "missing_buy_sh": 583.688775,
+    "missing_buy_cost": 57.85341799988685,
     "total": -294.8102909858592,
     "unit_c": -0.6757082245435326
    },
@@ -166,6 +181,9 @@
     "pair_lock": 159.85188245914,
     "resid_yes": 68.28165013961618,
     "resid_no": -112.83689657073967,
+    "missing_conditions": 20,
+    "missing_buy_sh": 718.6494170000001,
+    "missing_buy_cost": 19.738390998906567,
     "total": 115.29663602801651,
     "unit_c": 0.28481579376059735
    },
@@ -185,6 +203,9 @@
     "pair_lock": 201.2679783610224,
     "resid_yes": -102.75113519159986,
     "resid_no": 157.42709486237126,
+    "missing_conditions": 5,
+    "missing_buy_sh": 56.607797,
+    "missing_buy_cost": 9.608736999939026,
     "total": 255.94393803179378,
     "unit_c": 0.6817469027823652
    },
@@ -204,6 +225,9 @@
     "pair_lock": 214.6429881834929,
     "resid_yes": -39.86366710666445,
     "resid_no": 51.6776379485198,
+    "missing_conditions": 3,
+    "missing_buy_sh": 19.65,
+    "missing_buy_cost": 4.445,
     "total": 226.45695902534823,
     "unit_c": 0.5638054749785507
    },
@@ -223,6 +247,9 @@
     "pair_lock": 172.36161819570808,
     "resid_yes": 76.87940130220719,
     "resid_no": 245.32814652906822,
+    "missing_conditions": 4,
+    "missing_buy_sh": 40.0,
+    "missing_buy_cost": 7.409999999999999,
     "total": 494.56916602698345,
     "unit_c": 1.208759669445424
    },
@@ -242,6 +269,9 @@
     "pair_lock": 130.4728937349279,
     "resid_yes": 171.12926500449873,
     "resid_no": -63.96467072171517,
+    "missing_conditions": 6,
+    "missing_buy_sh": 73.738395,
+    "missing_buy_cost": 11.945062999999813,
     "total": 237.63748801771143,
     "unit_c": 0.6191497686014504
    },
@@ -261,6 +291,9 @@
     "pair_lock": 107.90192283464248,
     "resid_yes": -21.802521687683857,
     "resid_no": 358.81264287537454,
+    "missing_conditions": 1,
+    "missing_buy_sh": 5.0,
+    "missing_buy_cost": 0.10999999999999999,
     "total": 444.91204402233313,
     "unit_c": 1.1282940973132465
    },
@@ -280,6 +313,9 @@
     "pair_lock": 28.088910395855425,
     "resid_yes": -101.13952959043041,
     "resid_no": -14.281056783281661,
+    "missing_conditions": 5,
+    "missing_buy_sh": 114.91590400000001,
+    "missing_buy_cost": 36.10011000000409,
     "total": -87.33167597785665,
     "unit_c": -0.24255527491234175
    },
@@ -299,6 +335,9 @@
     "pair_lock": 253.428564310518,
     "resid_yes": 156.18837348461534,
     "resid_no": -267.42752074379933,
+    "missing_conditions": 25,
+    "missing_buy_sh": 735.459114,
+    "missing_buy_cost": 274.8584799962738,
     "total": 142.18941705133403,
     "unit_c": 0.38088231641126674
    },
@@ -318,6 +357,9 @@
     "pair_lock": 251.6419791734816,
     "resid_yes": -120.02519559929682,
     "resid_no": 31.360324437909203,
+    "missing_conditions": 46,
+    "missing_buy_sh": 1960.8204010000002,
+    "missing_buy_cost": 842.8073349970774,
     "total": 162.97710801209396,
     "unit_c": 0.48167870541751767
    },
@@ -337,6 +379,9 @@
     "pair_lock": 197.50315001111795,
     "resid_yes": 100.59903489960124,
     "resid_no": 105.13226811741545,
+    "missing_conditions": 228,
+    "missing_buy_sh": 9839.854509000003,
+    "missing_buy_cost": 4426.386754996585,
     "total": 403.2344530281346,
     "unit_c": 1.1730966396941211
    },
@@ -355,6 +400,9 @@
   "pair_lock": 2616.114493315721,
   "resid_yes": -96.66516620402948,
   "resid_no": 1128.4570851893961,
+  "missing_conditions": 585,
+  "missing_buy_sh": 30789.951863999973,
+  "missing_buy_cost": 14197.149379989447,
   "total": 3647.9064123010876,
   "unit_c": 0.6161557262982138
  },

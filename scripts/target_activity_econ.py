@@ -129,6 +129,9 @@ def decompose(activity, outcomes):
         outcome = outcomes.get(cond)
         if outcome is None:
             missing.append(cond)
+            agg['missing_conditions'] += 1
+            agg['missing_buy_sh'] += row['yes_sh'] + row['no_sh']
+            agg['missing_buy_cost'] += row['yes_cost'] + row['no_cost']
             continue
         yes_won = bool(outcome[0])
         yes_sh, no_sh = row['yes_sh'], row['no_sh']
@@ -183,9 +186,15 @@ def closed_realized(closed_path, conds=None, date_lo=None, date_hi=None):
 
 
 def print_result(name, agg, missing):
+    covered = agg['buy_cost'] / (agg['buy_cost'] + agg['missing_buy_cost']) \
+        if (agg['buy_cost'] + agg['missing_buy_cost']) else 0.0
     print(f"\n== {name} ==")
     print(f"conditions={agg['conditions']:,} unresolved={len(missing):,} "
-          f"buy_shares={agg['buy_sh']:,.0f} buy_cost=${agg['buy_cost']:,.0f}")
+          f"buy_shares={agg['buy_sh']:,.0f} buy_cost=${agg['buy_cost']:,.0f} "
+          f"covered={covered:.1%}")
+    if missing:
+        print(f"unresolved buy_cost=${agg['missing_buy_cost']:,.0f} "
+              f"shares={agg['missing_buy_sh']:,.0f} (excluded, not marked)")
     print(f"merged={agg['merge_sh']:,.0f}sh  residual YES/NO="
           f"{agg['resid_yes_sh']:,.0f}/{agg['resid_no_sh']:,.0f}sh")
     print(f"pair_lock=${agg['pair_lock']:+,.0f}  "
