@@ -14,6 +14,7 @@ import os, sys, time, subprocess, argparse, signal, fcntl, shutil
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.chdir(ROOT)
 LOCK_PATH = os.path.join(ROOT, '.watchdog.lock')
+PREWARM_PATH = os.path.join(ROOT, 'data/state/prewarm_mid_hist.json')
 STOP = False
 signal.signal(signal.SIGINT, lambda *a: globals().__setitem__('STOP', True))
 
@@ -1035,6 +1036,36 @@ def save_pids(d):
     os.replace(tmp, '.pids')
 
 
+def ensure_prewarm(argv, path=PREWARM_PATH, max_age=600, now=None, runner=None):
+    """Rebuild the stable3h warm-up file before restarting a prewarm arm.
+
+    A stale prewarm leaves a gap between the file's last sample and the new
+    process start; stable3h then rejects every bucket whose 3h-ago sample falls
+    in that gap.  Refresh on restart, not on every supervision tick.
+    """
+    if '--prewarm-mid' not in argv:
+        return False
+    now = time.time() if now is None else now
+    try:
+        if now - os.path.getmtime(path) <= max_age:
+            return False
+    except OSError:
+        pass
+    runner = runner or subprocess.run
+    cmd = [sys.executable, os.path.join(ROOT, 'scripts/build_mid_hist.py')]
+    try:
+        res = runner(cmd, capture_output=True, text=True, timeout=180)
+        if getattr(res, 'returncode', 1) == 0:
+            print(f"prewarm refreshed before restart: {(res.stdout or '').strip()}",
+                  flush=True)
+        else:
+            print(f"prewarm refresh failed rc={getattr(res, 'returncode', '?')}: "
+                  f"{(getattr(res, 'stderr', '') or '')[:160]}", flush=True)
+    except Exception as e:
+        print(f"prewarm refresh error: {type(e).__name__}: {str(e)[:160]}", flush=True)
+    return True
+
+
 def tick(pids, stamp=None):
     """One supervision pass over PROCS.  Returns True if .pids changed.
 
@@ -1069,6 +1100,7 @@ def tick(pids, stamp=None):
                 pids[name] = str(live)
                 changed = True
             continue
+        ensure_prewarm(argv)
         fh = open(log, 'a')
         p = subprocess.Popen(argv, stdout=fh, stderr=subprocess.STDOUT,
                              start_new_session=True)
