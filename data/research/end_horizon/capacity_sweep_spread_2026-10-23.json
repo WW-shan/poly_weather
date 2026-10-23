@@ -49,6 +49,10 @@
     "realized": 1059.0, "edge_c": 1.91, "positive_windows": 5, "maxevent": 1114.0,
     "decision": "reject; extending to 24h adds volume but dilutes edge far below the 3.83c survival gate"
   },
+  "target_structure_variants": {
+    "spread4_size300_hedge_yes": {"fills": 1583, "buy": 31616.0, "shares": 40041.0, "merge_pnl": 120.0, "realized": 1477.0, "edge_c": 3.69, "positive_windows": 6, "maxevent": 1002.0, "decision": "reject; pair completion adds little merge P&L and lowers edge below the ladder3 baseline"},
+    "tier_100_300_100_min075_spread4": {"fills": 1655, "buy": 30346.0, "shares": 37989.0, "realized": 1187.0, "edge_c": 3.12, "positive_windows": 6, "maxevent": 874.0, "decision": "reject; 0.75-0.80 adds events but dilutes edge below the 3.83c gate; keep the 0.80 floor"}
+  },
   "source_files": [
     "data/research/end_horizon/size100_max12_stable05_7w_queue.txt",
     "data/research/end_horizon/size100_max12_stable06_7w_queue.txt",
@@ -59,6 +63,8 @@
     "data/research/end_horizon/size300_max12_spread4_ladder5_7w_queue.txt",
     "data/research/end_horizon/size300_max12_spread4_nontoxic_nostable_7w_queue.txt",
     "data/research/end_horizon/size300_max12_spread4_nontoxic_stable3_7w_queue.txt",
-    "data/research/end_horizon/size300_max24_spread4_6w_queue.txt"
+    "data/research/end_horizon/size300_max24_spread4_6w_queue.txt",
+    "data/research/end_horizon/size300_max12_spread4_hedgeyes_7w_queue.txt",
+    "data/research/end_horizon/size100_300_100_max12_spread4_min075_7w_queue.txt"
   ]
 }
