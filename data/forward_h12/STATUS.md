@@ -25,3 +25,15 @@ maxDD < 25%; 30-day unit >= 4.0c, positive cohorts >= 55%, top-event profit
 <= 25%. No mark-to-market substitution. `h12s4j300` (uncapped, historical
 3.97c) and `h12s4j300c500` (event cap $500, historical 4.11c) are separate
 capacity/risk A/Bs; neither has passed the 30-day gate.
+
+Use `python3 scripts/forward_h12_gate.py` for a dry-run and add `--run` only
+after each arm is 120h old. The runner parses carry_gate's verdict (which
+exits 0 even on FAIL): PASS writes `.done`, FAIL writes `.fail`, and both are
+terminal unless `--force` is used. As of 2026-10-23 23:1x CST there is still
+no `start.json`; all four arms show `quotes 0`.
+
+**Volume-filter audit pending:** historical `pair_shadow_replay.py` used
+`min_vol24=0`, while the live shadow default is 25. The flag is now
+configurable on both sides, but the seven-window sensitivity with a
+point-in-time volume history has not been completed. Do not call the current
+historical result live-equivalent until that audit is finished.

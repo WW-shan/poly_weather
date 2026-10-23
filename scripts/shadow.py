@@ -906,6 +906,8 @@ def main():
                     help='quote every universe market (no p_yes gating) -- C1 step 2')
     ap.add_argument('--min-edge', type=float, default=None,
                     help='override CFG min_edge (C6 variant)')
+    ap.add_argument('--min-vol24', type=float, default=None,
+                    help='minimum reported 24h volume for a quoted bucket')
     ap.add_argument('--contested-band', default='',
                     help="C6: only quote buckets with lo<=p_yes<=hi, e.g. 0.15,0.85")
     ap.add_argument('--max-exposure', type=float, default=None,
@@ -1031,6 +1033,9 @@ def main():
     if a.min_edge is not None:
         CFG['min_edge'] = a.min_edge
         print(f"min_edge = {a.min_edge}", flush=True)
+    if a.min_vol24 is not None:
+        CFG['min_vol24'] = a.min_vol24
+        print(f"min_vol24 = {a.min_vol24}", flush=True)
     if a.fav_improve_frac is not None:
         CFG['fav_improve_frac'] = a.fav_improve_frac
         print(f"fav_improve_frac = {a.fav_improve_frac}", flush=True)

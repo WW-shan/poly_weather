@@ -11139,3 +11139,48 @@ Cape Town 10-18 的 6 个旧条件同样 `closed=False`。价格已经接近 0/1
 第七个 live 全到期窗口继续不可计。等 CLOB 真正给出 `winner` 后再回填，
 不调低覆盖门，也不把近 0/1 价格当结果。
 
+
+## 324. 分期限扩展与多模型集合预报均未通过；不改变主候选（2026-10-23 23:1x）
+
+本轮把两个“看起来能补上长期容量/目标 YES edge”的方向做了独立回放，结论都是否。
+
+### 324.1 12–48h 分期限：六窗约 2.5c，低于现有 max12
+
+把 `max-hours-to-end=12` 改成 `min-hours-to-end=12 / max-hours-to-end=48`，
+其余保持 spread2/size100、stable3h≤3c、ladder3、全层预算、FIFO q1、300s book。
+六个完全结算窗合计 **+$610 / 24,513 股 / +2.49c / 4-of-6 正**；size300 版本在
+首个坏窗为 **−$158 / 6,133 股 / −2.58c**。10-20 窗只有 48.2% 结算，未计入。
+分期限没有提高绝对收益，也没有保留 max12 的单位 edge，**不新增远月臂**。
+证据：本轮 `/tmp/mid100_2026-10-*.txt`（命令参数已记录在本节）。
+
+### 324.2 六模型 Previous-Runs 集合预报：Brier 仍不如市场
+
+新增 `scripts/ensemble_forecast.py`，使用 Open-Meteo Previous-Runs 的
+`previous_day1` 多模型（ECMWF/GFS/ICON/GEM/Météo-France/UKMO）而不是事后
+reanalysis。49 城、10-13..22、4,278 个已结算最高温条件；其中 2,866 个能与
+成交时 book 配对：
+
+| 口径 | 集合 Brier | 市场 Brier | 差 |
+|---|---:|---:|---:|
+| raw（成员比例）| — | 0.07699 | 配对样本 **+0.02693**（更差）|
+| Gaussian σ=1.0 | — | 0.07699 | 配对样本 **+0.01483**（更差）|
+
+raw 在 4,278 条件上的未配对 Brier 是 0.07978；因为样本不同，不能拿它和市场
+0.07699 直接比。强分歧（p−mid≥15c）的 taker 只有 **767 注 / +1.50c / +$11.47**，
+八个日期中三个为负；用 maker 挂单（24h lead、12h horizon、size5）也只有
+**514 fills / 2,269 股 / +0.41c**，其中 YES **−0.13c**、NO **+1.04c**，
+10-20 单日为 **−6.65c**。这不是可晋级的稳定 alpha，**不接入 shadow/live**。
+证据：`ensemble_day1_raw_2026-10-23.json`、`ensemble_day1_2026-10-23.json`、
+`ensemble_maker_day1_2026-10-23.json`；脚本测试见
+`scripts/test_ensemble_forecast.py`。
+
+> 边界：这否掉的是当前“多模型成员比例/高斯核 + 固定 lead”实现，不等于证明
+> 所有集合预报都没有价值。要重新开启，必须在未参与本轮选择的未来日期上
+> 做前向 Brier 和 maker 成交双门，不能继续在同一 8 天上调阈值。
+
+### 324.3 min_vol24 口径审计（未完成，先不改 live）
+
+`pair_shadow_replay.py` 原先强制 `min_vol24=0`，而 live shadow 默认是 25；
+本轮已给两边加可配置开关（默认保持旧行为）。首个窗口 0/25 结果相同，但完整
+七窗和真实历史 vol24 尚未重建，**不能据此说 live 等价**。后续若要做容量 A/B，
+必须用 snapshot 时点的 vol24，不能用最新 universe_vol 回填历史。

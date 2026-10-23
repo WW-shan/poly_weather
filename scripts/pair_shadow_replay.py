@@ -324,6 +324,7 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
              exclude_cities=None,
              max_end=None, no_pair_completion=False,
              late_size=None, late_hours=12.0,
+             min_vol24=0.0,
              cycle=30, book_age=900):
     saved_cfg = dict(shadow.CFG)
     real_time = shadow.time.time
@@ -383,7 +384,7 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
         shadow.CFG.clear()
         shadow.CFG.update(saved_cfg)
         shadow.CFG.update(dict(size=size, min_size=5, min_edge=min_edge,
-                               tick=0.001, improve=improve, min_vol24=0,
+                               tick=0.001, improve=improve, min_vol24=min_vol24,
                                max_spread=0.15, mid_tol=0.02, min_p_side=0.02,
                                max_quotes=max_quotes, max_exposure=exposure,
                                min_yes_mid=min_yes_mid, max_mid=max_yes_mid,
@@ -680,6 +681,9 @@ def main():
     ap.add_argument('--min-edge', type=float, default=0.01,
                     help='minimum locked pair edge used by quote and fill '
                          'checks (default 0.01 = pair cost <= 0.99)')
+    ap.add_argument('--min-vol24', type=float, default=0.0,
+                    help='minimum reported 24h volume for a quoted bucket '
+                         '(0 disables the live default filter)')
     ap.add_argument('--min-leg', type=float)
     ap.add_argument('--max-leg', type=float)
     ap.add_argument('--max-yes-mid', type=float, default=0.97)
@@ -829,6 +833,7 @@ def main():
                      hedge_yes=a.hedge_yes,
                      no_pair_completion=a.no_pair_completion,
                      late_size=a.late_size, late_hours=a.late_hours,
+                     min_vol24=a.min_vol24,
                      complete_max_cost=a.complete_max_cost, queue=a.queue,
                      queue_mult=a.queue_mult,
                      sticky=a.sticky, settle_cutoff=settle_cutoff,

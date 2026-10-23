@@ -31,6 +31,10 @@
   maxevent **$500**；cap300 只有 3.58c，cap600 为 4.02c，500/600 是平台。
   两条臂分别判定，不合并。
   该臂独立判定，不替换 `h12j100`/`h12j20`，也不并入主 forward3。
+  **23:1x 复核：** 12–48h 分期限六窗仅 **+$610/24,513 股/2.49c**；
+  Previous-Runs 六模型集合在配对样本的 Brier 仍差于市场（raw +0.0269、
+  Gaussian +0.0148），maker 强分歧也仅 +0.41c。两者均否决，不改主候选。
+  详见 FINDINGS §324。
   用 `scripts/record_h12_start.py` 自动捕捉四个 h12 臂的首个非零报价，写入
   `data/forward_h12/start.json`；记录逻辑已并入 watchdog，不依赖额外 PID。
 - **主 forward**：`12:30:00Z` 起，120h 检查 **2026-10-28T12:30:00Z**；

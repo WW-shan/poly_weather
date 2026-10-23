@@ -120,6 +120,16 @@ The target's latest 3h snapshot is in
 `target_recent_3h_2026-10-23.json`: 939 buys / 4,975 shares / 29.1% merge-buy,
 median 5 shares, 221 conditions, 79 events, still buying both YES and NO.
 
+Two later capacity/model attempts were rejected. A separate 12-48h horizon arm
+earned only **+$610 / 24,513 shares / 2.49c / 4-of-6** over six complete
+windows (the 10-20 window was only 48.2% settled and is excluded). A six-model
+Previous-Runs ensemble (ECMWF/GFS/ICON/GEM/Météo-France/UKMO) was also not
+tradeable: on the 2,866 conditions with a matching book its paired Brier was
+worse than the market by **+0.0269** (raw) or **+0.0148** (Gaussian sigma 1.0);
+the 15c-disagreement taker subset was +1.50c on 767 bets, and a maker replay was
+only **+0.41c** over 2,269 shares. See FINDINGS §324 and
+`ensemble_*_2026-10-23.json`.
+
 Deeper ladder5 and both nontoxic combinations were rejected: none beat the
 ladder3/spread4/size300 arm, and the higher-volume nontoxic/no-stable run falls
 to 3.09c and fails the survival gate. The 10-22 real settlement coverage is

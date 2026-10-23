@@ -25,6 +25,7 @@ data/weather/probs_*.json
 data/weather/hist_*.json
 data/weather/metar_*.json
 data/weather/pr_*.json
+data/weather/prx_*.json
 data/weather/fc_sigma.json
 
 # shadow desk runtime state
