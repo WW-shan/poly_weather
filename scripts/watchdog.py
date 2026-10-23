@@ -820,6 +820,21 @@ PROCS = {
                               '--improve', '0', '--ladder', '3', '--ladder-budget',
                               '--book-keep', '300', '--cycle', '30', '--minutes', '1440'],
                              'scripts/shadow.py --state-dir data/shadow_h8l3j100_8095'),
+    # Execution A/B: small-size join.  Six settled windows with sticky FIFO:
+    # size20 4.49c normal / 6.93c at 10x depth, maxevent $267; size100 join
+    # 4.21c / 8.13c, maxevent $687.  This arm tests the lower-risk point
+    # forward; the size100 join arm above tests absolute capacity.
+    'shadow_h8l3j20_8095': ('logs_shadow_h8l3j20_8095.txt',
+                            ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h8l3j20_8095',
+                             '--highest-only', '--max-exposure', '7500', '--size', '20',
+                             '--max-yes-mid', '0.7', '--min-leg-price', '0.80',
+                             '--max-leg-price', '0.95',
+                             '--stable-3h', '0.03', '--max-no-spread', '0.02', '--prewarm-mid',
+                             '--fav-size', '20', '--fav-size-min', '0.80',
+                             '--premium-size', '10', '--premium-size-min', '0.90',
+                             '--improve', '0', '--ladder', '3', '--ladder-budget',
+                             '--book-keep', '300', '--cycle', '30', '--minutes', '1440'],
+                            'scripts/shadow.py --state-dir data/shadow_h8l3j20_8095'),
     'shadow_h8l3f100_8095': ('logs_shadow_h8l3f100_8095.txt',
                              ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h8l3f100_8095',
                               '--highest-only', '--max-exposure', '7500', '--size', '100',

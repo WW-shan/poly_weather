@@ -22,6 +22,7 @@
 | `target_ops.py` / `compare_target.py` | 目标 vs 我们的成交节奏、size、pair/merge 延迟对比 |
 | `target_execution_pnl.py` | 把目标成交按 book 相对位置分类，并连到已结算 NO 结果，检验深挂是否有 edge |
 | `target_pair_attribution.py` | 拆目标双边条件 P&L 为 pair lock 与 residual，按赢家/YES 价带/月份归因，并列出 open 尾仓 |
+| `target_copy_signal.py` | 测试“目标买入后延迟同价挂单”的跟随策略，区分信号 edge 与目标自身队列 edge |
 | `settle_rates.py` | **干净回放**的逐腿结算率（per-print cap 去重）；只有 >=0.60 的腿正 EV |
 | `settle_projection.py` | 用 `settle_rates` 的干净费率投影各 arm 残余结算 |
 | `arm_econ.py` | 单表: merge + 结算投影 + net/vol + net/day + 彩票尾巴/保险仓 |

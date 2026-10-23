@@ -67,6 +67,7 @@ ARMS = [
     ('data/shadow_h8l3f50_8095', 'NO 0.80-0.95 50/25 cap7.5k', dict(cap=7500.0)),
     ('data/shadow_h8l3f20_8095', 'NO 0.80-0.95 20/10 cap7.5k', dict(cap=7500.0)),
     ('data/shadow_h8l3j100_8095', 'NO 0.80-0.95 100/50 join cap7.5k', dict(cap=7500.0)),
+    ('data/shadow_h8l3j20_8095', 'NO 0.80-0.95 20/10 join cap7.5k', dict(cap=7500.0)),
     ('data/shadow_h8l3f100_8095', 'NO 0.80-0.95 100/50 cap7.5k', dict(cap=7500.0)),
     ('data/shadow_h8tier_8090_9095', 'NO tier 300/100 cap7.5k', dict(cap=7500.0)),
     ('data/shadow_tight', 'spread<=5c', dict()),
