@@ -1309,15 +1309,15 @@ def record_forward_h12(now=None):
     first-seen map is persisted after every pass, so a watchdog restart does
     not move the start forward.
     """
-    if os.path.exists(FORWARD_H12_START):
-        return False
     first = {}
     try:
         with open(FORWARD_H12_FIRST, encoding='utf-8') as fh:
             first = json.load(fh)
     except (OSError, ValueError):
         pass
+    before = set(first)
     current = record_h12_start.poll_once(FORWARD_H12, first, now=now)
+    new = set(first) - before
     if first:
         os.makedirs(FORWARD_H12_DIR, exist_ok=True)
         tmp = FORWARD_H12_FIRST + '.tmp'
@@ -1325,12 +1325,12 @@ def record_forward_h12(now=None):
             json.dump(first, fh, indent=2, sort_keys=True)
             fh.write('\n')
         os.replace(tmp, FORWARD_H12_FIRST)
-    if len(first) == len(FORWARD_H12):
-        payload = record_h12_start.write_start(FORWARD_H12_START, first, current)
+    if first and (new or not os.path.exists(FORWARD_H12_START)):
+        payload = record_h12_start.write_start(
+            FORWARD_H12_START, first, current, expected=FORWARD_H12)
         print('forward_h12 start recorded: '
               + json.dumps(payload, sort_keys=True), flush=True)
-        return True
-    return False
+    return len(first) == len(FORWARD_H12)
 
 
 def main():

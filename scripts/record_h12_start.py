@@ -51,15 +51,19 @@ def poll_once(state_dirs, first, now=None):
     return current
 
 
-def write_start(out_path, first, current=None):
+def write_start(out_path, first, current=None, expected=None):
     if not first:
         return None
     common = max(v['first_nonzero_quotes_utc'] for v in first.values())
+    expected = list(expected or first)
+    pending = sorted(set(expected) - set(first))
     payload = {
         'arms': first,
         'common_start_utc': common,
         'observed_at_utc': utc_now(),
         'current_quotes': current or {},
+        'pending': pending,
+        'complete': not pending,
         'note': 'first nonzero heartbeat quote, not process start; gate each arm separately',
     }
     os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
@@ -86,16 +90,16 @@ def main(argv=None):
             ap.error(f'--arm must be name=dir, got {item!r}')
         name, path = item.split('=', 1)
         state_dirs[name] = path
-    if os.path.exists(a.out):
-        print(f'already recorded: {a.out}', flush=True)
-        return 0
     first = {}
     deadline = time.time() + max(0.0, a.max_hours) * 3600.0
     while True:
+        before = set(first)
         current = poll_once(state_dirs, first)
         print(utc_now(), 'quotes', current, 'seen', sorted(first), flush=True)
+        if first and set(first) != before:
+            write_start(a.out, first, current, expected=state_dirs)
         if len(first) == len(state_dirs):
-            payload = write_start(a.out, first, current)
+            payload = write_start(a.out, first, current, expected=state_dirs)
             print('recorded', json.dumps(payload, sort_keys=True), flush=True)
             return 0
         if a.once:

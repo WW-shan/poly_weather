@@ -2,6 +2,8 @@
 """Unit tests for the h12 first-quote recorder (no daemons touched)."""
 import os
 import sys
+import tempfile
+import json
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import record_h12_start as rh
@@ -32,6 +34,19 @@ def test_first_nonzero_is_not_overwritten():
     print('h12 first quote is sticky             : OK')
 
 
+def test_partial_start_is_written_and_pending_is_explicit():
+    first = {'a': {'first_nonzero_quotes_utc': '2026-10-24T00:00:00Z', 'quotes': 3}}
+    path = os.path.join(tempfile.mkdtemp(), 'start.json')
+    payload = rh.write_start(path, first, {'a': 3}, expected=['a', 'b'])
+    assert payload['complete'] is False, payload
+    assert payload['pending'] == ['b'], payload
+    saved = json.load(open(path))
+    assert saved['arms']['a']['quotes'] == 3, saved
+    assert saved['pending'] == ['b'], saved
+    print('partial h12 start remains visible       : OK')
+
+
 if __name__ == '__main__':
     test_quote_count_uses_last_heartbeat_value()
     test_first_nonzero_is_not_overwritten()
+    test_partial_start_is_written_and_pending_is_explicit()

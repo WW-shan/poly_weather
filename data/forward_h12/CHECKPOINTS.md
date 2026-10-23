@@ -3,9 +3,10 @@
 ## Start
 
 - Expected first nonzero quote: **2026-10-24T00:00Z** (08:00 CST).
-- `scripts/watchdog.py` polls `first_quotes.json` and writes `start.json`
-  when all four arms have quoted at least once. The process start time is
-  not used.
+- `scripts/watchdog.py` polls `first_quotes.json` and writes/updates
+  `start.json` as soon as any arm quotes. `pending` lists missing arms and
+  `complete` becomes true only when all four have quoted. The process start
+  time is not used.
 - Arms: `shadow_h12j100_8095`, `shadow_h12j20_8095`,
   `shadow_h12s4j300_8095`, `shadow_h12s4j300c500_8095`.
 

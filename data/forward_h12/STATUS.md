@@ -14,7 +14,9 @@ All use `--max-hours-to-end 12`, stable3h <= 3c, ladder3 + ladder budget,
 300s books, 30s cycle, $7.5K exposure, join-touch execution.
 
 The official start is the **first nonzero heartbeat quote**, recorded by
-`scripts/watchdog.py` into `start.json` (and `first_quotes.json`). The process
+`scripts/watchdog.py` into `start.json` (and `first_quotes.json`). A partial
+start file is written as soon as any arm quotes; `pending` lists arms not yet
+seen and `complete` becomes true only when all four are present. The process
 start time is not a valid sample start. Expected around 2026-10-24T00:00Z.
 
 Gates are unchanged from `PLAN.md`: 120h unit >= 3.83c, fills >= 200,
