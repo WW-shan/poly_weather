@@ -9537,3 +9537,16 @@ size100 对照约 **$37.35/天**。这是按 `daily_rate × ourQ/(ourQ+可见竞
 **决策：** 不把 $41/天写进 120h/30 天 gate，也不为奖励去扩大 YES/NO 双边
 报价；主策略仍以 realized + 真实 settle 为准。奖励只作为实盘演练的额外上行，
 首日必须单独记账验证。
+
+## 277. 目标最近 3h 未切换策略：仍以 highest 为主，lowest 只是小卫星（2026-10-23 09:xx）
+
+`data/activity_windows/2026-10-23_recent_3h.jsonl`（05:40–08:22，914 行）：
+
+- 712 笔 TRADE：highest 609、lowest 103；中位 size **5 股**；全部 BUY，
+  无 SELL；MERGE 165、CONVERSION 37。
+- NO BUY 0.80–0.90：73 笔/386 股/$324；0.90–0.95：48 笔/274 股/$252；
+  0.95+ 只有 9 笔/43 股。target 的高价 NO 仍集中在 0.80–0.95。
+- YES BUY 0.1–0.3：103 笔/519 股；0.3–0.6：138 笔/610 股；cheap YES
+  (<0.1) 92 笔/629 股——仍是配对/方向腿，不是新的可复制 carry。
+- 没有 precip/snow 或新市场族。目标近期结构与我们已研究的 highest NO carry
+  一致；lowest 仍是小卫星，不重新开启。
