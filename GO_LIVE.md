@@ -482,9 +482,9 @@ python3 scripts/live.py --show-config \
   --min-yes-mid 1.0 --min-leg-price 0.80 --max-leg-price 0.95 \
   --max-yes-mid 0.70 --stable-3h 0.03 --max-no-spread 0.02 \
   --fav-size 300 --fav-size-min 0.80 \
-  --premium-size 100 --premium-size-min 0.90
+  --premium-size 100 --premium-size-min 0.90 --ladder 3
 # 应打印 size=300、fav_size=300、premium_size=100、premium_size_min=0.90、
-# max_exposure=6500；stable3h 在离线计数时临时关闭（实盘需要 3h warm-up）
+# max_exposure=6500、ladder=3；stable3h 在离线计数时临时关闭（实盘需要 3h warm-up）
 ```
 
 通过 120h gate 后的正式命令模板（**现在不要运行**；仍需 `ALLOW_LIVE` 和 4h 小额演练）：
@@ -495,7 +495,7 @@ python3 scripts/live.py \
   --min-yes-mid 1.0 --min-leg-price 0.80 --max-leg-price 0.95 \
   --max-yes-mid 0.70 --stable-3h 0.03 --max-no-spread 0.02 \
   --fav-size 300 --fav-size-min 0.80 \
-  --premium-size 100 --premium-size-min 0.90 \
+  --premium-size 100 --premium-size-min 0.90 --ladder 3 \
   --merge --redeem \
   --loop --interval 30 --minutes 10080 \
   --live --confirm-live
