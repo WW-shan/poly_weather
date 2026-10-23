@@ -4,10 +4,10 @@
 
 - Expected first nonzero quote: **2026-10-24T00:00Z** (08:00 CST).
 - `scripts/watchdog.py` polls `first_quotes.json` and writes `start.json`
-  when all three arms have quoted at least once. The process start time is
+  when all four arms have quoted at least once. The process start time is
   not used.
 - Arms: `shadow_h12j100_8095`, `shadow_h12j20_8095`,
-  `shadow_h12s4j300_8095`.
+  `shadow_h12s4j300_8095`, `shadow_h12s4j300c500_8095`.
 
 ## 120h survival gate
 

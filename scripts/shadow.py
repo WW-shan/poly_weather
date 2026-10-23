@@ -60,6 +60,7 @@ signal.signal(signal.SIGINT, lambda *a: globals().__setitem__('STOP', True))
 CFG = dict(size=20, min_size=5, min_edge=0.01, tick=0.001, improve=1,
            min_vol24=25, max_spread=0.15, mid_tol=0.02,
            min_p_side=0.02, max_quotes=250, max_exposure=2000.0,
+           max_event_exposure=None,
            ladder=0, ladder_budget=False,
            min_hours_to_end=None, max_hours_to_end=None,
            min_leg_price=None, max_leg_price=None,
@@ -167,6 +168,15 @@ def is_threshold_slug(slug):
     return any(x in s for x in (
         'corhigher', 'corbelow', 'forhigher', 'forbelow',
         '-or-higher', '-or-below', '-or-lower', '-or-above'))
+
+
+EVENT_RE = re.compile(r'^(.*?-on-[a-z]+-\d+-\d{4})')
+
+
+def event_key(slug):
+    """City-date event key, dropping the final temperature-bucket label."""
+    m = EVENT_RE.match(slug or '')
+    return m.group(1) if m else (slug or '?')
 
 
 def update_mid_hist(st, books, now=None, step=600, keep=4 * 3600, maxlen=24):
@@ -381,7 +391,19 @@ def process_prints(prints, st, events_fh, now):
         by_cond_leg.setdefault((iv['cond'], iv['leg']), []).append(iv)
     min_edge = CFG.get('min_edge', 0.01)
     max_exposure = float(CFG.get('max_exposure', 1e9))
+    max_event = (float(CFG['max_event_exposure'])
+                 if CFG.get('max_event_exposure') is not None else None)
     total_cost = sum(p['yes_cost'] + p['no_cost'] for p in st['positions'].values())
+    def cond_event(cond):
+        slug = ((st.get('_books_last') or {}).get(cond) or {}).get('slug')
+        if not slug:
+            slug = (st.get('positions', {}).get(cond) or {}).get('slug')
+        return event_key(slug) if slug else cond
+    event_cost = {}
+    if max_event is not None:
+        for c, p in st.get('positions', {}).items():
+            ev = cond_event(c)
+            event_cost[ev] = event_cost.get(ev, 0.0) + p['yes_cost'] + p['no_cost']
     run = {}
     def inv_of(cond):
         if cond not in run:
@@ -428,11 +450,20 @@ def process_prints(prints, st, events_fh, now):
             take = min(left, iv['remaining'])
             if iv['price'] > 1e-12:
                 take = min(take, max(0.0, max_exposure - total_cost) / iv['price'])
+            ev = cond_event(cond)
+            if max_event is not None:
+                room = max_event - event_cost.get(ev, 0.0)
+                if room <= 1e-9:
+                    continue
+                if iv['price'] > 1e-12:
+                    take = min(take, room / iv['price'])
             if take <= 1e-9: continue
             iv['remaining'] -= take; left -= take
             r[iv['leg']] += take
             r[iv['leg'] + '_cost'] += take * iv['price']
             total_cost += take * iv['price']
+            if max_event is not None:
+                event_cost[ev] = event_cost.get(ev, 0.0) + take * iv['price']
             fills.append(dict(ts=ts, cond=cond, leg=iv['leg'], price=iv['price'], size=take,
                               cause='sell' if side == 'SELL' else 'mint'))
             events_fh.write(json.dumps(dict(ev='fill', ts=int(time.time()), print_ts=ts,
@@ -879,6 +910,8 @@ def main():
                     help="C6: only quote buckets with lo<=p_yes<=hi, e.g. 0.15,0.85")
     ap.add_argument('--max-exposure', type=float, default=None,
                     help='override CFG max_exposure (C6 half-capital variant)')
+    ap.add_argument('--max-event-exposure', type=float, default=None,
+                    help='cap inventory cost per city-date event (e.g. 500)')
     ap.add_argument('--size', type=float, default=None,
                     help='override CFG max quote size (target-address size test)')
     ap.add_argument('--ladder', type=int, default=0,
@@ -1091,6 +1124,9 @@ def main():
     if a.max_exposure is not None:
         CFG['max_exposure'] = a.max_exposure
         print(f"max_exposure = ${a.max_exposure}", flush=True)
+    if a.max_event_exposure is not None:
+        CFG['max_event_exposure'] = a.max_event_exposure
+        print(f"max_event_exposure = ${a.max_event_exposure}", flush=True)
     if a.size is not None:
         CFG['size'] = a.size
         print(f"quote size = {a.size:.1f} shares", flush=True)

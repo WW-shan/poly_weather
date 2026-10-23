@@ -61,6 +61,13 @@
     "300s": {"shares": 39540.0, "realized": 1569.0, "edge_c": 3.97, "positive_windows": 6, "maxevent": 1002.0},
     "decision": "keep 300s; 120s reduces both turnover and edge, so the 300s result is not an artifact of stale-book edge"
   },
+  "event_exposure_sweep": {
+    "uncapped": {"shares": 39540.0, "realized": 1569.0, "edge_c": 3.97, "positive_windows": 6, "maxevent": 1002.0},
+    "cap300": {"shares": 34932.0, "realized": 1251.0, "edge_c": 3.58, "positive_windows": 5, "maxevent": 300.0},
+    "cap500": {"shares": 38452.0, "realized": 1580.0, "edge_c": 4.11, "positive_windows": 6, "maxevent": 500.0},
+    "cap600": {"shares": 38963.0, "realized": 1565.0, "edge_c": 4.02, "positive_windows": 6, "maxevent": 599.0},
+    "decision": "cap300 is too tight; cap500/600 are a plateau with roughly unchanged absolute P&L and half the event tail. Add cap500 as a separate forward A/B; do not replace the uncapped arm."
+  },
   "spread4_size300_event_concentration": {
     "event_count": 239,
     "total_realized": 1568.9,
@@ -105,6 +112,9 @@
     "data/research/end_horizon/size300_max12_spread4_cycle45_7w_queue.txt",
     "data/research/end_horizon/size300_max12_spread4_cycle60_7w_queue.txt",
     "data/research/end_horizon/size300_max12_spread4_cycle90_7w_queue.txt",
-    "data/research/end_horizon/size300_max12_spread4_bookage120_7w_queue.txt"
+    "data/research/end_horizon/size300_max12_spread4_bookage120_7w_queue.txt",
+    "data/research/end_horizon/size300_max12_spread4_maxevent300_7w_queue.txt",
+    "data/research/end_horizon/size300_max12_spread4_maxevent500_7w_queue.txt",
+    "data/research/end_horizon/size300_max12_spread4_maxevent600_7w_queue.txt"
   ]
 }

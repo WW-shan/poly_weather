@@ -37,6 +37,9 @@ NO 0.80-0.95, stable3h <= 3c, NO spread < 2c, settlements through
 | max12 size300 spread4, cycle60 | 7 | 39,713 | +$1,682 | 4.24c | 6/7 | $974 |
 | max12 size300 spread4, cycle90 | 7 | 39,169 | +$1,367 | 3.49c | 5/7 | $960 |
 | max12 size300 spread4, book-age120 | 7 | 25,115 | +$854 | 3.40c | 5/7 | $794 |
+| max12 size300 spread4, event cap $300 | 7 | 34,932 | +$1,251 | 3.58c | 5/7 | $300 |
+| max12 size300 spread4, event cap $500 | 7 | 38,452 | +$1,580 | 4.11c | 6/7 | $500 |
+| max12 size300 spread4, event cap $600 | 7 | 38,963 | +$1,565 | 4.02c | 6/7 | $599 |
 
 `max6` is too thin (first window had zero fills); `max12/q5` has too few fills
 for the 120h gate (about 100). `max12/q1` is the live candidate; q2 is the
@@ -95,6 +98,11 @@ Book-age sensitivity: requiring 120s freshness yields only **25,115 shares /
 +$854 / 3.40c / 5-of-7**, versus 300s **39,540 / +$1,569 / 3.97c / 6-of-7**.
 The 300s result is not an artifact of stale-book edge, and the live 300s gate
 is retained.
+
+Event-exposure sweep: cap300 is too tight (**3.58c**); cap500 and cap600 form
+a plateau at **+$1,580 / 4.11c** and **+$1,565 / 4.02c** with maxevent exactly
+$500/$599. Cap500 is a separate forward A/B (`h12s4j300c500_8095`), not a
+replacement for the uncapped arm.
 
 Deeper ladder5 and both nontoxic combinations were rejected: none beat the
 ladder3/spread4/size300 arm, and the higher-volume nontoxic/no-stable run falls

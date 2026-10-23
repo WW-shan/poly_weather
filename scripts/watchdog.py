@@ -896,6 +896,23 @@ PROCS = {
                                '--book-keep', '300', '--max-hours-to-end', '12',
                                '--cycle', '30', '--minutes', '1440'],
                               'scripts/shadow.py --state-dir data/shadow_h12s4j300_8095'),
+    # Risk A/B: cap correlated city-date event inventory at $500.  Seven
+    # windows: +$1,580 / 38,452 shares / 4.11c / 6-of-7, maxevent $500.
+    # cap300 is too tight (3.58c); cap600 is +$1,565 / 4.02c.  Keep both the
+    # uncapped and capped arms until forward fills decide.
+    'shadow_h12s4j300c500_8095': ('logs_shadow_h12s4j300c500_8095.txt',
+                                  ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h12s4j300c500_8095',
+                                   '--highest-only', '--max-exposure', '7500', '--size', '300',
+                                   '--max-yes-mid', '0.7', '--min-leg-price', '0.80',
+                                   '--max-leg-price', '0.95',
+                                   '--stable-3h', '0.03', '--max-no-spread', '0.04', '--prewarm-mid',
+                                   '--fav-size', '300', '--fav-size-min', '0.80',
+                                   '--premium-size', '100', '--premium-size-min', '0.90',
+                                   '--improve', '0', '--ladder', '3', '--ladder-budget',
+                                   '--book-keep', '300', '--max-hours-to-end', '12',
+                                   '--max-event-exposure', '500',
+                                   '--cycle', '30', '--minutes', '1440'],
+                                  'scripts/shadow.py --state-dir data/shadow_h12s4j300c500_8095'),
     'shadow_h8l3f100_8095': ('logs_shadow_h8l3f100_8095.txt',
                              ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h8l3f100_8095',
                               '--highest-only', '--max-exposure', '7500', '--size', '100',
@@ -1277,6 +1294,7 @@ FORWARD_H12 = {
     'shadow_h12j100_8095': 'data/shadow_h12j100_8095',
     'shadow_h12j20_8095': 'data/shadow_h12j20_8095',
     'shadow_h12s4j300_8095': 'data/shadow_h12s4j300_8095',
+    'shadow_h12s4j300c500_8095': 'data/shadow_h12s4j300c500_8095',
 }
 FORWARD_H12_DIR = os.path.join(ROOT, 'data/forward_h12')
 FORWARD_H12_FIRST = os.path.join(FORWARD_H12_DIR, 'first_quotes.json')
