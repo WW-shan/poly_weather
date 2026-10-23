@@ -170,6 +170,62 @@ def test_prints_before_window_start_are_ignored(monkeypatch):
     print('prints before replay start are ignored          : OK')
 
 
+def test_max_end_excludes_later_unsettled_markets(monkeypatch):
+    a, b = 'a', 'b'
+    ya, na, yb, nb = 'YA', 'NA', 'YB', 'NB'
+
+    def fake_make_quotes(books, tok, vol, pys, st, tick=None, gate=None):
+        return [(2.0, a, None, dict(side='BUY', token=na, price=0.40, size=100)),
+                (1.0, b, None, dict(side='BUY', token=nb, price=0.40, size=100))]
+
+    monkeypatch.setattr(pr.shadow, 'make_quotes', fake_make_quotes)
+    books = [
+        dict(ts=1000, cond=a, slug='highest-temperature-in-a-on-october-13-2026-20c',
+             yes_bid=0.60, yes_ask=0.64, no_bid=0.40, no_ask=0.44,
+             yes_bid_sz=0, no_bid_sz=0, yes_ask_sz=100, no_ask_sz=100),
+        dict(ts=1000, cond=b, slug='highest-temperature-in-b-on-october-14-2026-20c',
+             yes_bid=0.60, yes_ask=0.64, no_bid=0.40, no_ask=0.44,
+             yes_bid_sz=0, no_bid_sz=0, yes_ask_sz=100, no_ask_sz=100),
+    ]
+    prints = [dict(ts=1001, cond=a, asset=na, side='SELL', price=0.40, size=100),
+              dict(ts=1001, cond=b, asset=nb, side='SELL', price=0.40, size=100)]
+    out = pr.simulate(
+        {a: (ya, na), b: (yb, nb)}, {a: 1500, b: 2500}, {a: 0.01, b: 0.01},
+        {a: 1500, b: 2500}, prints, books,
+        {ya: (a, 'yes'), na: (a, 'no'), yb: (b, 'yes'), nb: (b, 'no')},
+        1000, 1060, 0.0, size=100.0, improve=0,
+        min_leg=0.80, max_leg=0.95, max_yes_mid=0.97, max_end=2000)
+    assert out['buy_sh'] == 100.0, out
+    print('max-end excludes later unsettled markets       : OK')
+
+
+def test_condition_exposure_cap_blocks_repeated_fills(monkeypatch):
+    cond, yes, no = 'c', 'Y', 'N'
+
+    def fake_make_quotes(books, tok, vol, pys, st, tick=None, gate=None):
+        return [(1.0, cond, None, dict(side='BUY', token=no, price=0.40, size=100))]
+
+    monkeypatch.setattr(pr.shadow, 'make_quotes', fake_make_quotes)
+    book = dict(ts=1000, cond=cond, slug='highest-temperature-in-x-on-october-13-2026-20c',
+                yes_bid=0.60, yes_ask=0.64, no_bid=0.40, no_ask=0.44,
+                yes_bid_sz=0, no_bid_sz=0, yes_ask_sz=100, no_ask_sz=100)
+    prints = [dict(ts=1001, cond=cond, asset=no, side='SELL', price=0.40, size=100),
+              dict(ts=1031, cond=cond, asset=no, side='SELL', price=0.40, size=100)]
+    kw = dict(size=100.0, improve=0, min_leg=0.80, max_leg=0.95,
+              max_yes_mid=0.97)
+    uncapped = pr.simulate(
+        {cond: (yes, no)}, {cond: 1000}, {cond: 0.01}, {cond: 2000},
+        prints, [book], {yes: (cond, 'yes'), no: (cond, 'no')},
+        1000, 1060, 0.0, **kw)
+    capped = pr.simulate(
+        {cond: (yes, no)}, {cond: 1000}, {cond: 0.01}, {cond: 2000},
+        prints, [book], {yes: (cond, 'yes'), no: (cond, 'no')},
+        1000, 1060, 0.0, max_condition=40.0, **kw)
+    assert uncapped['buy_sh'] == 200.0, uncapped
+    assert capped['buy_sh'] == 100.0, capped
+    print('condition exposure cap blocks repeated fills   : OK')
+
+
 def test_fav_size_min_override_reaches_quote_engine(monkeypatch):
     cond, yes, no = 'c', 'Y', 'N'
     seen = {}

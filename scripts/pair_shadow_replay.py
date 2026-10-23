@@ -276,10 +276,11 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
              fav_size_min=None, premium_size=None, premium_size_min=None,
              max_no_spread=None, stable_3h=None, complete_naked=False,
              nontoxic=False, exclude_threshold=False, ladder=0,
-             ladder_budget=False, max_event=None,
+             ladder_budget=False, max_event=None, max_condition=None,
              complete_max_cost=0.99,
              queue=False, queue_mult=1.0, sticky=False, settle_cutoff=None,
              min_hours_to_end=None, max_hours_to_end=None, exclude=None,
+             max_end=None,
              cycle=30, book_age=900):
     saved_cfg = dict(shadow.CFG)
     real_time = shadow.time.time
@@ -314,12 +315,18 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
     persistent = {}
     event_of = {b['cond']: event_key(b.get('slug', '')) for b in books}
     st['_event_of'] = event_of
+    allowed_conds = ({c for c, e in ends.items() if e and e <= max_end}
+                     if max_end is not None else None)
 
     def event_cost(cond):
         ev = event_of.get(cond, cond)
         return sum(p2['yes_cost'] + p2['no_cost']
                    for c2, p2 in st['positions'].items()
                    if event_of.get(c2, c2) == ev)
+
+    def condition_cost(cond):
+        p = st['positions'].get(cond)
+        return (p['yes_cost'] + p['no_cost']) if p else 0.0
 
     def refresh_event_peak():
         nonlocal max_event_inv
@@ -384,6 +391,9 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                     continue
                 if max_event is not None and event_cost(cond) + qty * ask > float(max_event) + 1e-9:
                     continue
+                if (max_condition is not None and
+                        condition_cost(cond) + qty * ask > float(max_condition) + 1e-9):
+                    continue
                 st['cash'] -= qty * ask
                 min_cash = min(min_cash, st['cash'])
                 pos[opp] += qty
@@ -426,6 +436,8 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
             shadow.time.time = lambda t=t: t
             st['_mid_hist'] = mid_hist
             out = shadow.make_quotes(recent, tok, vol, pys, st, tick, gate=gate)
+            if allowed_conds is not None:
+                out = [x for x in out if x[1] in allowed_conds]
             if exclude:
                 out = [x for x in out if x[1] not in exclude]
             quoted_conditions.update(x[1] for x in out)
@@ -509,6 +521,9 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                         continue
                     if (max_event is not None and
                             event_cost(cond) + qty * px > float(max_event) + 1e-9):
+                        continue
+                    if (max_condition is not None and
+                            condition_cost(cond) + qty * px > float(max_condition) + 1e-9):
                         continue
                     st['cash'] -= qty * px
                     min_cash = min(min_cash, st['cash'])
@@ -642,6 +657,9 @@ def main():
     ap.add_argument('--max-event-exposure', type=float, default=None,
                     help='cap inventory cost per city-date event (e.g. 750); '
                          'protects against correlated bucket losses')
+    ap.add_argument('--max-condition-exposure', type=float, default=None,
+                    help='cap inventory cost per condition (e.g. 200); protects '
+                         'against repeated fills on one bucket')
     ap.add_argument('--queue', action='store_true',
                     help='FIFO model: a print must first consume the touch depth '
                          'recorded at quote time before it can fill us')
@@ -657,6 +675,9 @@ def main():
     ap.add_argument('--settle-cutoff', default=None,
                     help='ISO UTC; hold inventory to settlement through this cutoff '
                          '(default: only settle markets ending inside the window)')
+    ap.add_argument('--max-end', default=None,
+                    help='ISO UTC; only quote markets whose endDate is at or before '
+                         'this instant (research filter for fully settled windows)')
     ap.add_argument('--min-hours-to-end', type=float, default=None)
     ap.add_argument('--max-hours-to-end', type=float, default=None)
     ap.add_argument('--family', default='highest',
@@ -673,6 +694,7 @@ def main():
     a = ap.parse_args()
     start, end = epoch(a.start), epoch(a.end)
     settle_cutoff = epoch(a.settle_cutoff) if a.settle_cutoff else end
+    max_end = epoch(a.max_end) if a.max_end else None
     tok, vol, tick, ends, keep = load_meta(a.family)
     books = load_books(start, end, keep)
     amap = fm.asset_map()
@@ -709,9 +731,11 @@ def main():
                      exclude_threshold=a.exclude_threshold, ladder=a.ladder,
                      ladder_budget=a.ladder_budget,
                      max_event=a.max_event_exposure,
+                     max_condition=a.max_condition_exposure,
                      complete_max_cost=a.complete_max_cost, queue=a.queue,
                      queue_mult=a.queue_mult,
                      sticky=a.sticky, settle_cutoff=settle_cutoff,
+                     max_end=max_end,
                      min_hours_to_end=a.min_hours_to_end,
                      max_hours_to_end=a.max_hours_to_end,
                      cycle=max(1, a.cycle), book_age=a.book_age)
