@@ -320,6 +320,7 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
              complete_max_cost=0.99,
              queue=False, queue_mult=1.0, sticky=False, settle_cutoff=None,
              min_hours_to_end=None, max_hours_to_end=None, exclude=None,
+             exclude_cities=None,
              max_end=None,
              cycle=30, book_age=900):
     saved_cfg = dict(shadow.CFG)
@@ -399,7 +400,8 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                                pair_complete_at_cap=pair_at_cap,
                                complete_naked=complete_naked,
                                min_hours_to_end=min_hours_to_end,
-                               max_hours_to_end=max_hours_to_end))
+                               max_hours_to_end=max_hours_to_end,
+                               exclude_cities=exclude_cities))
         def take_completions():
             """Complete a one-sided position at the opposite ask when it locks
             at least min_edge.  This is the target-style taker leg; the book's
@@ -742,6 +744,8 @@ def main():
                          'this instant (research filter for fully settled windows)')
     ap.add_argument('--min-hours-to-end', type=float, default=None)
     ap.add_argument('--max-hours-to-end', type=float, default=None)
+    ap.add_argument('--exclude-cities', default=None,
+                    help='comma-separated city slugs; skip their buckets')
     ap.add_argument('--family', default='highest',
                     choices=('highest', 'lowest', 'temperature', 'precip', 'snow',
                              'weather', 'all'),
@@ -814,6 +818,8 @@ def main():
                      max_end=max_end,
                      min_hours_to_end=a.min_hours_to_end,
                      max_hours_to_end=a.max_hours_to_end,
+                     exclude_cities=({c.strip() for c in a.exclude_cities.split(',')
+                                      if c.strip()} if a.exclude_cities else None),
                      cycle=max(1, a.cycle), book_age=a.book_age)
         buy = s['buy_cost']
         print(f'\n{name}: fills={s["fills"]:,} buy=${buy:,.0f} sh={s["buy_sh"]:,.0f} '
