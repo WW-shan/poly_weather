@@ -266,7 +266,8 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
              max_no_spread=None, stable_3h=None, complete_naked=False,
              nontoxic=False, ladder=0, complete_max_cost=0.99,
              queue=False, queue_mult=1.0, sticky=False, settle_cutoff=None,
-             min_hours_to_end=None, max_hours_to_end=None, exclude=None):
+             min_hours_to_end=None, max_hours_to_end=None, exclude=None,
+             cycle=30):
     saved_cfg = dict(shadow.CFG)
     real_time = shadow.time.time
     settle_cutoff = end if settle_cutoff is None else settle_cutoff
@@ -370,7 +371,7 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                                for p2 in st['positions'].values())
                 max_inv_cost = max(max_inv_cost, inv_cost)
 
-        for t in range(start, end, 30):
+        for t in range(start, end, cycle):
             while bi < len(books) and books[bi]['ts'] <= t:
                 b = books[bi]; latest[b['cond']] = b; bi += 1
                 c = b['cond']
@@ -438,7 +439,7 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                 qmap[key].sort(key=lambda z: -z[0])
             if sticky:
                 persistent = new_persistent
-            while pi < len(prints) and prints[pi]['ts'] < t + 30:
+            while pi < len(prints) and prints[pi]['ts'] < t + cycle:
                 p = prints[pi]; pi += 1
                 x = amap.get(p.get('asset'))
                 if not x:
@@ -627,6 +628,8 @@ def main():
                     help='market family to replay (default: highest temperature)')
     ap.add_argument('--fill-size-report', action='store_true',
                     help='report NO-only settlement edge by individual fill size')
+    ap.add_argument('--cycle', type=int, default=30,
+                    help='quote refresh interval in seconds (default 30)')
     a = ap.parse_args()
     start, end = epoch(a.start), epoch(a.end)
     settle_cutoff = epoch(a.settle_cutoff) if a.settle_cutoff else end
@@ -667,7 +670,8 @@ def main():
                      queue_mult=a.queue_mult,
                      sticky=a.sticky, settle_cutoff=settle_cutoff,
                      min_hours_to_end=a.min_hours_to_end,
-                     max_hours_to_end=a.max_hours_to_end)
+                     max_hours_to_end=a.max_hours_to_end,
+                     cycle=max(1, a.cycle))
         buy = s['buy_cost']
         print(f'\n{name}: fills={s["fills"]:,} buy=${buy:,.0f} sh={s["buy_sh"]:,.0f} '
               f'NO$={s["no_usd"]/buy if buy else 0:.1%} merged={s["merged"]:,.0f} '
