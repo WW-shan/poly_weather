@@ -1,0 +1,33 @@
+{
+  "source": "seven full-band size200/67 fill logs, 2026-10-14..20; NO-only conditions, settled NO 0.80-0.95",
+  "windows": 7,
+  "all_0.80_0.95": {
+    "<5": {"n": 88, "shares": 218, "cost": 192, "edge_c": 7.76, "win": 0.958},
+    "5-10": {"n": 113, "shares": 740, "cost": 651, "edge_c": 5.31, "win": 0.934},
+    "10-20": {"n": 136, "shares": 1834, "cost": 1634, "edge_c": 5.53, "win": 0.946},
+    "20-50": {"n": 172, "shares": 5286, "cost": 4685, "edge_c": 5.56, "win": 0.942},
+    "50-100": {"n": 99, "shares": 6585, "cost": 5902, "edge_c": 6.34, "win": 0.960},
+    "100+": {"n": 32, "shares": 5130, "cost": 4309, "edge_c": 6.60, "win": 0.906}
+  },
+  "band_0.80_0.90": {
+    "<5": {"n": 46, "shares": 120, "edge_c": 7.97},
+    "5-10": {"n": 64, "shares": 403, "edge_c": 3.19},
+    "10-20": {"n": 63, "shares": 793, "edge_c": 10.15},
+    "20-50": {"n": 85, "shares": 2619, "edge_c": 4.83},
+    "50-100": {"n": 40, "shares": 2837, "edge_c": 5.01},
+    "100+": {"n": 32, "shares": 5130, "edge_c": 6.60}
+  },
+  "band_0.90_0.95": {
+    "<5": {"n": 42, "shares": 98, "edge_c": 7.50},
+    "5-10": {"n": 49, "shares": 336, "edge_c": 7.86},
+    "10-20": {"n": 73, "shares": 1041, "edge_c": 2.01},
+    "20-50": {"n": 87, "shares": 2667, "edge_c": 6.28},
+    "50-100": {"n": 59, "shares": 3748, "edge_c": 7.34}
+  },
+  "interpretation": [
+    "Large fills are not structurally toxic across the seven windows: 100+ shares earned +6.60c and 50-100 +6.34c.",
+    "The 10-14 bad window had negative 50-100/100+ fills, but that was regime variance, not the full-sample capacity result.",
+    "Target's negative 10-20 share fill edge is target execution, not our size200 replay.",
+    "Keep size200; monitor large-fill and bad-regime concentration in forward."
+  ]
+}

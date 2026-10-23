@@ -135,6 +135,12 @@ positive in every month; 0.90-0.95 is also positive in every month, while
 fills are -0.83c, but that is target execution, not our size200 replay.
 Evidence: `expanded_activity_2026-10-24.json`.
 
+Seven-window fill-size aggregation (NO-only, settled 0.80-0.95): 50-100 shares
+**+6.34c** (6,585 shares) and 100+ **+6.60c** (5,130), both better than the
+5-10 bucket. The 10-14 bad window's negative large fills are regime variance,
+not a full-sample capacity failure. Keep size200. Evidence:
+`fill_size_7w_2026-10-24.json`.
+
 A late-only (0-3h) satellite was also rejected: size5 **-2.20c**, size20
 **-1.94c**, size100 **-5.34c** over seven windows, each only 3/7 positive.
 The target's late-window edge does not transfer through our queue/fill model;
