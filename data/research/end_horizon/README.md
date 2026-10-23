@@ -141,6 +141,12 @@ Seven-window fill-size aggregation (NO-only, settled 0.80-0.95): 50-100 shares
 not a full-sample capacity failure. Keep size200. Evidence:
 `fill_size_7w_2026-10-24.json`.
 
+Event-cluster bootstrap on the 43-file activity sample: 0.80-0.90 0-12h is
+**+14.17c, CI [+13.34,+15.18], P(<=0)=0.000** on 627 shares; 12h+ is +4.70c
+with CI **[-0.93,+9.59]**. The near-expiry target edge is real but is target
+maker flow; our late-only queue still loses, so max12/min3 remains an
+adaptation. Evidence: `activity_lead_ci_2026-10-24.json`.
+
 A late-only (0-3h) satellite was also rejected: size5 **-2.20c**, size20
 **-1.94c**, size100 **-5.34c** over seven windows, each only 3/7 positive.
 The target's late-window edge does not transfer through our queue/fill model;
