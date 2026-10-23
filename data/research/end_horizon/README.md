@@ -36,6 +36,7 @@ NO 0.80-0.95, stable3h <= 3c, NO spread < 2c, settlements through
 | max12 size300 spread4, cycle45 | 7 | 39,748 | +$1,403 | 3.53c | 5/7 | $971 |
 | max12 size300 spread4, cycle60 | 7 | 39,713 | +$1,682 | 4.24c | 6/7 | $974 |
 | max12 size300 spread4, cycle90 | 7 | 39,169 | +$1,367 | 3.49c | 5/7 | $960 |
+| max12 size300 spread4, book-age120 | 7 | 25,115 | +$854 | 3.40c | 5/7 | $794 |
 
 `max6` is too thin (first window had zero fills); `max12/q5` has too few fills
 for the 120h gate (about 100). `max12/q1` is the live candidate; q2 is the
@@ -84,6 +85,11 @@ the recent B half (10-18..20) is only **2.45c**; absolute P&L in that half is
 Quote cadence is noisy: 15/30/45/60/90s produce +$1,538/+$1,569/+$1,403/
 +$1,682/+$1,367; the 60s peak has no plateau and is rejected as selection
 noise. Keep the pre-registered 30s cadence.
+
+Book-age sensitivity: requiring 120s freshness yields only **25,115 shares /
++$854 / 3.40c / 5-of-7**, versus 300s **39,540 / +$1,569 / 3.97c / 6-of-7**.
+The 300s result is not an artifact of stale-book edge, and the live 300s gate
+is retained.
 
 Deeper ladder5 and both nontoxic combinations were rejected: none beat the
 ladder3/spread4/size300 arm, and the higher-volume nontoxic/no-stable run falls
