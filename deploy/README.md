@@ -75,16 +75,21 @@ sudo systemctl status poly-weather-watchdog.service --no-pager
 `/etc/poly-weather/ALLOW_LIVE` 存在。**只有在 CONCLUSION 已 FINAL、4h 小资金
 实盘步骤全部通过后**,才创建该文件并 `systemctl enable --now`。
 
-该 unit 的 `ExecStart` 已写死 **2026-10-22 的 favorite-only 候选 h8fav6g**：
-`--highest-only --max-exposure 8000 --size 5 --min-leg-price 0.60
---max-yes-mid 0.70 --fav-size 10 --fav-size-min 0.80`。**不要删掉这些参数**——
-删掉后 `live.py` 会回落到默认的"全温度 / $2k / size 20"亏损档。
-但**目前 readiness 仍是 NO-GO**：G5/G6 真实 settle 未过。只有
+该 unit 的 `ExecStart` 已改为 **2026-10-23 的 NO-carry 候选 h8l3j100_8095**：
+`--highest-only --max-exposure 7500 --size 100 --min-yes-mid 1.0
+--min-leg-price 0.80 --max-leg-price 0.95 --stable-3h 0.03
+--max-no-spread 0.02 --fav-size 100 --premium-size 50 --improve 0 --ladder 3`。
+**不要删掉这些参数**——删掉后 `live.py` 会回落到默认的"全温度 / $2k / size 20"
+亏损档。该 profile 仍是**临时候选**，120h/30 天前向未过前不得解锁；只有
 `python3 scripts/readiness.py` 输出 GO 后，才创建 ALLOW_LIVE。上线前先离线核对:
 
 ```bash
-.venv/bin/python3 scripts/live.py --show-config   --highest-only --max-exposure 8000 --size 5   --min-leg-price 0.60 --max-yes-mid 0.70   --fav-size 10 --fav-size-min 0.80
-# 期望: highest_only=True、size=5、min_leg_price=0.6、fav_size=10
+.venv/bin/python3 scripts/live.py --show-config --highest-only --max-exposure 7500 \
+  --size 100 --min-yes-mid 1.0 --min-leg-price 0.80 --max-leg-price 0.95 \
+  --max-yes-mid 0.70 --stable-3h 0.03 --max-no-spread 0.02 --fav-size 100 \
+  --fav-size-min 0.80 --premium-size 50 --premium-size-min 0.90 --improve 0 \
+  --ladder 3 --book-keep 300
+# 期望: highest_only=True、size=100、min_leg_price=0.8、stable_3h=0.03
 ```
 
 ## 5. 上线前检查

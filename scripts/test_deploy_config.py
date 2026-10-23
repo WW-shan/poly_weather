@@ -20,8 +20,9 @@ def main():
         assert 'WorkingDirectory=/opt/poly_weather' in unit, name
 
     assert 'ConditionPathExists=/etc/poly-weather/ALLOW_LIVE' in live
-    # the service must launch the paper-proven profile, not the default one
-    for flag in ('--highest-only', '--max-exposure 8000', '--size 5'):
+    # the service must launch the current paper-proven profile, not defaults
+    for flag in ('--highest-only', '--max-exposure 7500', '--size 100',
+                 '--min-leg-price 0.80', '--stable-3h 0.03'):
         assert flag in live, f'live.service missing {flag}'
     assert 'python3 -m venv .venv' in readme
     assert '.venv/bin/pip install -r requirements.txt' in readme
