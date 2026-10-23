@@ -127,6 +127,23 @@
     "shares": 12019,
     "edge_c": 5.01
    }
+  },
+  "event_concentration": {
+   "events": 226,
+   "positive_events": 205,
+   "top_event": "highest-temperature-in-beijing-on-october-17-2026",
+   "top_event_pnl": 105.88,
+   "top_event_share_total": 0.0591,
+   "top5_share_total": 0.2441,
+   "top_event_share_positive": 0.0366,
+   "top5_share_positive": 0.1511
+  },
+  "city_concentration": {
+   "cities": 49,
+   "positive_cities": 42,
+   "top_city": "nyc",
+   "top_city_share_total": 0.1102,
+   "top5_share_total": 0.4909
   }
  },
  "m3_cap500_size200_q2": {
