@@ -778,6 +778,12 @@ watchdog 现由 LaunchAgent `com.polyweather.watchdog`(`deploy/com.polyweather.w
 RunAtLoad+KeepAlive)托管,跨登录/重启自动拉起;`nohup ... &` 在本机随 shell 退出会被回收,
 不要再那样起守护进程。重载:`launchctl unload/load ~/Library/LaunchAgents/com.polyweather.watchdog.plist`。
 
+**2026-10-23 21:0x 修复**:旧 plist 的 Python 路径 `3.11.17` 已失效,LaunchAgent 实际
+未运行;现已改为 `/opt/homebrew/opt/python@3.11/bin/python3.11`,并让 watchdog 把所有
+`python3` 子进程重写为自身解释器(`child_argv`),避免 launchd 的 PATH 把 desk 静默
+降到 Apple 3.9。h12 首个非零报价的记录也并入 watchdog 主循环,不再依赖会被 shell
+回收的 `nohup` 监控进程。当前 LaunchAgent `state=running`。
+
 ## 硬性前置条件
 
 1. **网络**: 当前机器所有 `*.polymarket.com` 直连均超时/DNS 污染, 必须部署海外 VPS 或稳定代理。
