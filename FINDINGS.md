@@ -10920,3 +10920,27 @@ forward3 的 12:30Z 起点。** 首个非零报价由 `scripts/record_h12_start.
 自动记录到 `data/forward_h12/start.json`。120h 门仍为 3.83c；30 天门仍为
 4.0c，未过不碰真钱。证据：`size300_max12_spread4_7w_queue.txt`、
 `capacity_sweep_spread_2026-10-23.json`。
+
+## 315. 深档与 nontoxic 都没有改善 spread4/size300；10-22 结算覆盖仍只有 91.68%（2026-10-23 21:2x）
+
+在 spread4/size300/max12 的基础上继续测两种容量方向：
+
+| 变体 | 股数 | realized | edge | 正窗 | maxevent |
+|---|---:|---:|---:|---:|---:|
+| ladder3（候选基线） | 39,540 | **+$1,569** | **3.97c** | 6/7 | $1,002 |
+| ladder5 | 39,098 | +$1,511 | 3.86c | 6/7 | $1,002 |
+| nontoxic、无 stable | 45,365 | +$1,404 | **3.09c** | 6/7 | $1,228 |
+| nontoxic + stable3 | 33,503 | +$1,279 | **3.82c** | 6/7 | $874 |
+
+- ladder5 只多 1,511 笔但 edge 降到 3.86c；深档没有带来净增量，保留 ladder3。
+- 去掉 stable 后加 nontoxic 确实把股数抬到 45,365，但 edge 只有 3.09c，
+  低于 3.83c 生存门，且 maxevent 升到 $1,228；不是可用容量。
+- stable3+nontoxic 反而砍掉成交，edge 仍只有 3.82c；stable3 本身已经包含了
+  大部分毒性过滤，再叠 nontoxic 只减少样本。
+- **决定：不改 `h12s4j300` 参数，不新增这两个前向臂。**
+- 真实结算回填：10-22 到期最高温 **4,278/4,666 = 91.68%**，仍有 388 个
+  未决；低于 95%，第七个 live 全到期窗继续不可计入，禁止用 mark 替代。
+  证据：`size300_max12_spread4_ladder5_7w_queue.txt`、
+  `size300_max12_spread4_nontoxic_nostable_7w_queue.txt`、
+  `size300_max12_spread4_nontoxic_stable3_7w_queue.txt`、
+  `capacity_sweep_spread_2026-10-23.json`。

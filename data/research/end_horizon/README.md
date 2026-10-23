@@ -25,6 +25,9 @@ NO 0.80-0.95, stable3h <= 3c, NO spread < 2c, settlements through
 | max12 size200, NO spread<4c | 7 | 38,800 | +$1,503 | 3.87c | 5/7 | $789 |
 | **max12 size300, NO spread<4c** | **7** | **39,540** | **+$1,569** | **3.97c** | **6/7** | **$1,002** |
 | max12 size500, NO spread<4c | 7 | 35,780 | +$1,353 | 3.78c | 4/7 | $886 |
+| max12 size300 spread4, ladder5 | 7 | 39,098 | +$1,511 | 3.86c | 6/7 | $1,002 |
+| max12 size300 spread4, nontoxic/no-stable | 7 | 45,365 | +$1,404 | 3.09c | 6/7 | $1,228 |
+| max12 size300 spread4, nontoxic+stable3 | 7 | 33,503 | +$1,279 | 3.82c | 6/7 | $874 |
 
 `max6` is too thin (first window had zero fills); `max12/q5` has too few fills
 for the 120h gate (about 100). `max12/q1` is the live candidate; q2 is the
@@ -54,6 +57,12 @@ concentration is acceptable (top event **6.75%** of total; top-5 **29.3%**).
 The 50/250/500 quote-cap panel is identical, so the capacity limit is the
 stable/spread/price filters, not the quote-slot cap. Details:
 `capacity_sweep_spread_2026-10-23.json`.
+
+Deeper ladder5 and both nontoxic combinations were rejected: none beat the
+ladder3/spread4/size300 arm, and the higher-volume nontoxic/no-stable run falls
+to 3.09c and fails the survival gate. The 10-22 real settlement coverage is
+still 91.68% (4,278/4,666), so the seventh live full-horizon window remains
+unscored; marks are not used.
 
 Event concentration for max12 size100 is in
 `max12_event_concentration.json`: 123 events, top event +$70.48 = 11.1% of
