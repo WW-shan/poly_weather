@@ -9525,3 +9525,15 @@ realized +$1.40、eq_mkt −$13.87、maxinv $626；仍 `WAIT`。
 约 1h 的报价空窗。`arms_readout` 的 `cap: inv+open_quote_notional` 仍可能提示
 shadow 的 ladder 名义额超过 cap，但 shadow 在逐笔成交时有 fill-time cap；
 实际库存指标以 `maxinv` 为准，实盘侧已在 §272 加了挂单预算封顶。
+
+## 276. tier 的奖励上限约 $41/天，但不能计入主判据（2026-10-23 09:xx）
+
+prewarm 恢复后，tier 有 52 条 active interval（48 NO + 4 YES 补腿），
+`reward_watch.py` 估算奖励上限 **$41.32/天**，分布在 3 个奖励市场：
+多伦多 60–61°F $20.46、多伦多 14°C $12.00、吉达 36°C $8.86。
+size100 对照约 **$37.35/天**。这是按 `daily_rate × ourQ/(ourQ+可见竞争)`
+算出的**上限**，未扣不可见深度、奖励规则变化和真实成交；影子盘不计奖励。
+
+**决策：** 不把 $41/天写进 120h/30 天 gate，也不为奖励去扩大 YES/NO 双边
+报价；主策略仍以 realized + 真实 settle 为准。奖励只作为实盘演练的额外上行，
+首日必须单独记账验证。
