@@ -99,7 +99,7 @@ def price_ladder(base, tick, levels):
     return out
 
 
-def ladder_order_rows(quotes, tick=None, ladder=0, budget=None):
+def ladder_order_rows(quotes, tick=None, ladder=0, budget=None, hybrid=False):
     """Expand quote-engine output to orders, base rungs before ladder extras.
 
     The live desk must keep the quote engine's selected base orders first;
@@ -114,11 +114,24 @@ def ladder_order_rows(quotes, tick=None, ladder=0, budget=None):
         for leg, o in (('yes', yo), ('no', no)):
             if not o:
                 continue
-            for i, px in enumerate(price_ladder(
-                    float(o['price']), t, max(0, int(ladder)))):
-                row = dict(cond=cond, leg=leg, price=px,
-                           size=float(o['size']), tick=t)
-                (base if i == 0 else extras).append(row)
+            levels = price_ladder(float(o['price']), t,
+                                  max(0, int(ladder)) + (1 if hybrid else 0))
+            if hybrid:
+                # Half size at the touch (join) and half at +1 tick
+                # (improve1), then the usual deeper rungs at full size.  The
+                # extra deepest rung keeps total notional equal to the
+                # non-hybrid ladder.
+                for px in levels[:2]:
+                    base.append(dict(cond=cond, leg=leg, price=px,
+                                     size=float(o['size']) / 2.0, tick=t))
+                for px in levels[2:]:
+                    extras.append(dict(cond=cond, leg=leg, price=px,
+                                       size=float(o['size']), tick=t))
+            else:
+                for i, px in enumerate(levels):
+                    row = dict(cond=cond, leg=leg, price=px,
+                               size=float(o['size']), tick=t)
+                    (base if i == 0 else extras).append(row)
     rows = base + extras
     if budget is None:
         return rows

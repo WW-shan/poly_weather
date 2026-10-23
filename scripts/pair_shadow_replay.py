@@ -42,9 +42,36 @@ def fresh_books(latest, now, max_age):
             if now - b.get('ts', 0) <= max_age}
 
 
-def expand_ladder_quotes(quotes, tick=None, ladder=0, budget=None):
-    """Expand quote-engine output to orders, base rungs before ladder extras."""
-    return shadow.ladder_order_rows(quotes, tick, ladder, budget)
+def expand_ladder_quotes(quotes, tick=None, ladder=0, budget=None, hybrid=False,
+                         tier_base=None, tier_extra=None):
+    """Expand quote-engine output to orders, base rungs before ladder extras.
+
+    ``tier_base`` / ``tier_extra`` optionally resize the first touch rung and
+    all deeper rungs independently.  This is a research-only capacity test:
+    keep a small high-edge tranche at the touch while allowing a larger deep
+    tranche, instead of forcing every level to the same size.
+    """
+    rows = shadow.ladder_order_rows(quotes, tick, ladder, None, hybrid=hybrid)
+    if tier_base is not None or tier_extra is not None:
+        seen = set()
+        for row in rows:
+            key = (row['cond'], row['leg'])
+            if key not in seen:
+                if tier_base is not None:
+                    row['size'] = float(tier_base)
+                seen.add(key)
+            elif tier_extra is not None:
+                row['size'] = float(tier_extra)
+    if budget is None:
+        return rows
+    kept, used = [], 0.0
+    for row in rows:
+        cost = row['price'] * row['size']
+        if used + cost > float(budget) + 1e-9:
+            continue
+        kept.append(row)
+        used += cost
+    return kept
 
 
 def fill_size_bucket(shares):
@@ -277,7 +304,8 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
              max_no_spread=None, stable_3h=None, complete_naked=False,
              nontoxic=False, exclude_threshold=False, ladder=0,
              ladder_budget=False, max_event=None, max_condition=None,
-             hedge_yes=False,
+             hedge_yes=False, hybrid=False,
+             tier_base=None, tier_extra=None,
              complete_max_cost=0.99,
              queue=False, queue_mult=1.0, sticky=False, settle_cutoff=None,
              min_hours_to_end=None, max_hours_to_end=None, exclude=None,
@@ -450,7 +478,8 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                                for p2 in st['positions'].values())
             budget = (max(0.0, exposure - inv_cost_now)
                       if ladder_budget else None)
-            for row in expand_ladder_quotes(out, tick, ladder, budget):
+            for row in expand_ladder_quotes(out, tick, ladder, budget, hybrid=hybrid,
+                                            tier_base=tier_base, tier_extra=tier_extra):
                 cond, leg, px = row['cond'], row['leg'], row['price']
                 sz, tk = row['size'], row['tick']
                 key = (cond, leg, px)
@@ -656,6 +685,13 @@ def main():
     ap.add_argument('--ladder-budget', action='store_true',
                     help='cap total resting notional across base and ladder '
                          'levels, matching live.intents_from')
+    ap.add_argument('--hybrid', action='store_true',
+                    help='split the top two levels half join / half improve1; '
+                         'keep total ladder notional with one extra deep rung')
+    ap.add_argument('--tier-base-size', type=float, default=None,
+                    help='research: size of the touch rung when using a size-tiered ladder')
+    ap.add_argument('--tier-extra-size', type=float, default=None,
+                    help='research: size of deeper ladder rungs when using a size-tiered ladder')
     ap.add_argument('--max-event-exposure', type=float, default=None,
                     help='cap inventory cost per city-date event (e.g. 750); '
                          'protects against correlated bucket losses')
@@ -735,6 +771,9 @@ def main():
                      nontoxic=a.nontoxic,
                      exclude_threshold=a.exclude_threshold, ladder=a.ladder,
                      ladder_budget=a.ladder_budget,
+                     hybrid=a.hybrid,
+                     tier_base=a.tier_base_size,
+                     tier_extra=a.tier_extra_size,
                      max_event=a.max_event_exposure,
                      max_condition=a.max_condition_exposure,
                      hedge_yes=a.hedge_yes,

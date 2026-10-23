@@ -10000,3 +10000,25 @@ copy size 100 更差（−8 到 −17c）。**目标买入之后的同价成交�
 300s、cycle30）作为低风险前向臂；它与已有的 `shadow_h8l3j100_8095` 形成
 size20 vs size100 的长期 A/B。两者都必须跑满 120h，再看 30 天逐日/cohort/event；
 当前仍 **NO-GO**。
+
+## 287. hybrid 与数量分层都没有超过简单 join：执行复杂度不带来 edge（2026-10-23 12:xx）
+
+**hybrid（top two levels half join / half improve1）**：同一 10-19→20 第六窗、
+size100、300s、ladder3、全层预算、FIFO/sticky，baseline join 为 −$82，
+hybrid 为 −$130；成交更少、结算更差。hybrid 不进入主配置。
+
+**数量分层 ladder**（`--tier-base-size` / `--tier-extra-size`，研究选项）：
+
+| 配置 | 正常队列 | 10× FIFO | maxevent |
+|---|---:|---:|---:|
+| touch20 / deep100 | +$837 / 20,906 股 / **4.01c** | +$323 / 3,525 股 / 9.17c | $558 |
+| touch100 / deep20 | +$786 / 22,749 股 / 3.46c | — | $533 |
+| 简单 size20 join | +$428 / 9,541 股 / **4.49c** | +$112 / 1,623 股 / 6.93c | $267 |
+| 简单 size100 join | +$958 / 22,728 股 / 4.21c | +$435 / 5,352 股 / 8.13c | $687 |
+
+touch20/deep100 的绝对额高于 size20，但单位 edge 低于 size20，也低于 size100；
+touch100/deep20 更差。**没有证据支持为分层数量增加执行复杂度**。保留
+`--tier-base-size` / `--tier-extra-size` 仅作为回放研究开关，不进 live。
+
+本轮执行层结论：简单 join + size20（单位 edge/风险）或 join + size100（绝对额）
+仍是两个主候选；hybrid、数量分层、深挂、跟随目标均已否决。等 120h/30 天前向。

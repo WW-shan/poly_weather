@@ -121,6 +121,19 @@ def test_ladder_order_budget_base_first():
     print('ladder order budget is base-first             : OK')
 
 
+def test_tiered_ladder_uses_small_touch_and_large_deep_rungs():
+    quotes = [(1.0, 'a', None, dict(token='n1', price=0.90, size=100))]
+    rows = pr.expand_ladder_quotes(quotes, {'a': 0.01}, ladder=2,
+                                   budget=None, tier_base=20, tier_extra=100)
+    assert [(r['price'], r['size']) for r in rows] == [
+        (0.90, 20.0), (0.89, 100.0), (0.88, 100.0)], rows
+    budgeted = pr.expand_ladder_quotes(quotes, {'a': 0.01}, ladder=2,
+                                       budget=0.90 * 20 + 0.89 * 100,
+                                       tier_base=20, tier_extra=100)
+    assert len(budgeted) == 2, budgeted
+    print('tiered ladder sizes and budget                : OK')
+
+
 def test_event_exposure_cap_blocks_same_city_date(monkeypatch):
     cond, yes, no = 'c', 'Y', 'N'
 

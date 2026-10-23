@@ -31,3 +31,13 @@ def test_ladder_order_rows_budget_base_first():
         ('a', 0.90), ('b', 0.80), ('a', 0.89)], rows
     assert sum(r['price'] * r['size'] for r in rows) <= 25.91
     print('shadow ladder order budget is base-first    : OK')
+
+
+def test_hybrid_ladder_keeps_total_size_and_splits_top():
+    quotes = [(1.0, 'a', None, dict(token='n1', price=0.90, size=10))]
+    rows = shadow.ladder_order_rows(quotes, {'a': 0.01}, ladder=1,
+                                    hybrid=True)
+    assert [(r['price'], r['size']) for r in rows] == [
+        (0.90, 5.0), (0.89, 5.0), (0.88, 10.0)], rows
+    assert sum(r['size'] for r in rows) == 20.0
+    print('hybrid ladder splits top and keeps size  : OK')
