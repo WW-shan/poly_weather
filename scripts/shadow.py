@@ -778,12 +778,14 @@ def make_quotes(books, tok, vol, pys, st, tick=None, gate=None):
             continue
         maxh = CFG.get('max_hours_to_end')
         minh = CFG.get('min_hours_to_end')
-        if maxh is not None or minh is not None:
+        late = CFG.get('late_size')
+        hours_to_end = None
+        if maxh is not None or minh is not None or late:
             e = (st.get('_end') or {}).get(cond)
             if not e: continue
-            h = (end_epoch(e) - time.time()) / 3600.0
-            if maxh is not None and h > maxh: continue
-            if minh is not None and h < minh: continue
+            hours_to_end = (end_epoch(e) - time.time()) / 3600.0
+            if maxh is not None and hours_to_end > maxh: continue
+            if minh is not None and hours_to_end < minh: continue
         tol = CFG.get('stable_3h_tol')
         if tol is not None:
             hist = (st.get('_mid_hist') or {}).get(cond) or []
@@ -829,7 +831,8 @@ def make_quotes(books, tok, vol, pys, st, tick=None, gate=None):
                    tick=b.get('tick') or (tick or {}).get(cond) or 0.001,
                    yes_bid=b['yes_bid'], yes_ask=b['yes_ask'], no_bid=b['no_bid'], no_ask=b['no_ask'],
                    yes_bid_sz=b.get('yes_bid_sz', 0), no_bid_sz=b.get('no_bid_sz', 0),
-                   vol24=vol.get(cond, 0), p_yes=pys.get(cond))
+                   vol24=vol.get(cond, 0), p_yes=pys.get(cond),
+                   hours_to_end=hours_to_end)
         mid = (row['yes_bid'] + row['yes_ask']) / 2
         yo, no, edge = quote_bucket(row, CFG, inv.get(cond), pys.get(cond), p_alt=mid)
         if not yo and not no: continue
@@ -945,6 +948,10 @@ def main():
     ap.add_argument('--max-hours-to-end', type=float, default=None,
                     help='C31: only quote markets within this many hours of close '
                          '(tape: favourites bought at 6h/3h beat 24h/12h).')
+    ap.add_argument('--late-size', type=float, default=None,
+                    help='near-expiry size boost (capped by premium/favourite sizes)')
+    ap.add_argument('--late-hours', type=float, default=12.0,
+                    help='lookback for --late-size (default 12h)')
     ap.add_argument('--pair-complete-at-cap', action='store_true',
                     help='C24: lift a held-leg completion quote to the highest '
                          'maker price that still locks min_edge, instead of '
@@ -1053,6 +1060,10 @@ def main():
     if a.max_hours_to_end is not None:
         CFG['max_hours_to_end'] = a.max_hours_to_end
         print(f"max_hours_to_end = {a.max_hours_to_end}", flush=True)
+    if a.late_size is not None:
+        CFG['late_size'] = a.late_size
+        CFG['late_hours'] = a.late_hours
+        print(f"late_size = {a.late_size} within {a.late_hours}h", flush=True)
     if a.pair_complete_at_cap:
         CFG['pair_complete_at_cap'] = True
         print("pair_complete_at_cap = True", flush=True)

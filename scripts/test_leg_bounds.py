@@ -45,6 +45,17 @@ def main():
     assert yo is not None, (yo, no)
     assert no is None, (yo, no)
     print('no_pair_completion keeps opposite leg blocked: OK')
+    # Time-tiered sizing: base 100, size 300 only inside the final 12h.
+    bk = b(0.14, 0.16, 0.84, 0.86)
+    bk['hours_to_end'] = 10
+    yo, no, _ = run(bk, min_leg_price=0.80, max_leg_price=0.95,
+                    min_yes_mid=1.0, late_size=300, late_hours=12)
+    assert no is not None and no['size'] == 300, (yo, no)
+    bk['hours_to_end'] = 20
+    yo, no, _ = run(bk, min_leg_price=0.80, max_leg_price=0.95,
+                    min_yes_mid=1.0, late_size=300, late_hours=12)
+    assert no is not None and no['size'] == 5, (yo, no)
+    print('late_size 300 inside 12h, base 5 outside: OK')
 
 
 if __name__ == '__main__':

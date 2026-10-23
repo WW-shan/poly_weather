@@ -322,6 +322,7 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
              min_hours_to_end=None, max_hours_to_end=None, exclude=None,
              exclude_cities=None,
              max_end=None, no_pair_completion=False,
+             late_size=None, late_hours=12.0,
              cycle=30, book_age=900):
     saved_cfg = dict(shadow.CFG)
     real_time = shadow.time.time
@@ -399,6 +400,7 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                                fav_improve_frac=fav_frac,
                                pair_complete_at_cap=pair_at_cap,
                                no_pair_completion=no_pair_completion,
+                               late_size=late_size, late_hours=late_hours,
                                complete_naked=complete_naked,
                                min_hours_to_end=min_hours_to_end,
                                max_hours_to_end=max_hours_to_end,
@@ -695,6 +697,10 @@ def main():
     ap.add_argument('--stable-3h', type=float)
     ap.add_argument('--stable-hours', type=float, default=3.0,
                     help='lookback hours for --stable-3h (default 3; research)')
+    ap.add_argument('--late-size', type=float, default=None,
+                    help='near-expiry size boost (research)')
+    ap.add_argument('--late-hours', type=float, default=12.0,
+                    help='lookback for --late-size (default 12h)')
     ap.add_argument('--complete-naked', action='store_true',
                     help='take the opposite ask to complete a pair when it still '
                          'locks min_edge (target-style taker completion)')
@@ -817,6 +823,7 @@ def main():
                      max_condition=a.max_condition_exposure,
                      hedge_yes=a.hedge_yes,
                      no_pair_completion=a.no_pair_completion,
+                     late_size=a.late_size, late_hours=a.late_hours,
                      complete_max_cost=a.complete_max_cost, queue=a.queue,
                      queue_mult=a.queue_mult,
                      sticky=a.sticky, settle_cutoff=settle_cutoff,

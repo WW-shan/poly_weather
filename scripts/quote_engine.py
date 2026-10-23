@@ -238,6 +238,14 @@ def quote_bucket(b, cfg, inv=None, p_yes=None, p_alt=None):
     if not fixed:
         if iy > inn: y_sz = max(0, int(y_sz * 0.5))
         if inn > iy: n_sz = max(0, int(n_sz * 0.5))
+    # Time-tiered sizing: keep the base quote size for long-dated markets but
+    # allocate more capital inside the validated near-expiry window.
+    late_sz = cfg.get('late_size')
+    if (late_sz and not pair_yes and not pair_no and
+            b.get('hours_to_end') is not None and
+            float(b['hours_to_end']) <= float(cfg.get('late_hours') or 12.0)):
+        if allow_yes: y_sz = max(y_sz, int(late_sz))
+        if allow_no: n_sz = max(n_sz, int(late_sz))
     if pair_yes: y_sz = max(0, min(y_sz, int(pair_yes)))
     if pair_no:  n_sz = max(0, min(n_sz, int(pair_no)))
     # C10: size up the near-certain (>=0.90) leg.  The target desk's fills at
