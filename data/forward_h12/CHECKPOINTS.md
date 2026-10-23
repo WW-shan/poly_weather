@@ -1,5 +1,14 @@
 # h12 forward checkpoints
 
+## 2026-10-24 01:25 CST pre-window readiness
+
+- Seven arms live; watchdog pid 69999, seven shadow processes present.
+- Heartbeats 4–23s old; every `state.json` parses.
+- No `Traceback`/`ERROR`/`CRITICAL` in the last 200 log lines of any arm.
+- `forward_h12_gate.py` exits cleanly with `no start file yet`.
+- Disk free 330 GiB. All arms still `quotes 0`; no start file.
+- Nothing to do until the expected 08:00 CST first-quote window.
+
 ## 2026-10-24 00:55 CST
 
 - Seven arms live: six original + `shadow_h12s4j200m3c500_8090`.
