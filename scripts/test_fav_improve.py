@@ -116,6 +116,19 @@ def main():
     assert yo8['price'] <= 1 - 0.80 - 0.01 + 1e-9
     print("pair_complete_at_cap: cheap YES moves 0.051 -> %.3f: OK" % yo8['price'])
 
+    # Optional passive hedge: with NO@0.93, the normal YES bid 0.051 would
+    # make pair cost 0.981 and is already allowed; with a higher YES touch
+    # (0.08), hedge_yes lowers it to the 0.06 cap and enables a risk-free pair.
+    b9 = bucket(0.08, 0.10, 0.90, 0.92)
+    cfg9 = dict(CFG); cfg9.update(size=5, min_yes_mid=1.0,
+                                  min_leg_price=0.80, max_leg_price=0.95,
+                                  hedge_yes=True)
+    yo9, no9, _ = quote_bucket(b9, cfg9, inv=(0.0, 5.0, 0.0, 0.93),
+                               p_yes=0.08, p_alt=(b9['yes_bid'] + b9['yes_ask']) / 2)
+    assert yo9 is not None and yo9['price'] <= 0.06 + 1e-9, (yo9, no9)
+    assert yo9['size'] <= 5, yo9
+    print("hedge_yes: passive YES completion at %.3f: OK" % yo9['price'])
+
     print("\nALL FAV-IMPROVE TESTS PASSED")
 
 

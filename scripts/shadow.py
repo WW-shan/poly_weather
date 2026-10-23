@@ -66,6 +66,7 @@ CFG = dict(size=20, min_size=5, min_edge=0.01, tick=0.001, improve=1,
            stable_3h_tol=None, max_no_spread=None,
            nontoxic=False,
            exclude_threshold=False,
+           hedge_yes=False,
            pair_complete_at_cap=False,
            flatten_naked=False, flatten_min=1.0, flatten_max_loss_frac=None,
            flatten_grace=900, flatten_max_entry=None,
@@ -909,6 +910,9 @@ def main():
     ap.add_argument('--exclude-threshold', action='store_true',
                     help='skip or-higher/or-below temperature buckets; exact and '
                          'between-range buckets remain eligible')
+    ap.add_argument('--hedge-yes', action='store_true',
+                    help='when holding NO, rest a passive YES bid at the highest '
+                         'price that still locks min_edge (target-style completion)')
     ap.add_argument('--min-hours-to-end', type=float, default=None,
                     help='C31: only quote markets at least this many hours before close.')
     ap.add_argument('--max-hours-to-end', type=float, default=None,
@@ -1008,6 +1012,9 @@ def main():
     if a.exclude_threshold:
         CFG['exclude_threshold'] = True
         print("exclude_threshold ON (or-higher/or-below skipped)", flush=True)
+    if a.hedge_yes:
+        CFG['hedge_yes'] = True
+        print("hedge_yes ON (passive YES completion at 1-NO_avg-min_edge)", flush=True)
     if a.min_hours_to_end is not None:
         CFG['min_hours_to_end'] = a.min_hours_to_end
         print(f"min_hours_to_end = {a.min_hours_to_end}", flush=True)

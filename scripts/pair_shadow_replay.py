@@ -277,6 +277,7 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
              max_no_spread=None, stable_3h=None, complete_naked=False,
              nontoxic=False, exclude_threshold=False, ladder=0,
              ladder_budget=False, max_event=None, max_condition=None,
+             hedge_yes=False,
              complete_max_cost=0.99,
              queue=False, queue_mult=1.0, sticky=False, settle_cutoff=None,
              min_hours_to_end=None, max_hours_to_end=None, exclude=None,
@@ -348,6 +349,7 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                                stable_3h_tol=stable_3h, max_no_spread=max_no_spread,
                                nontoxic=nontoxic,
                                exclude_threshold=exclude_threshold,
+                               hedge_yes=hedge_yes,
                                fav_size=fav_size,
                                fav_size_min=(0.85 if fav_size_min is None
                                              else fav_size_min),
@@ -660,6 +662,9 @@ def main():
     ap.add_argument('--max-condition-exposure', type=float, default=None,
                     help='cap inventory cost per condition (e.g. 200); protects '
                          'against repeated fills on one bucket')
+    ap.add_argument('--hedge-yes', action='store_true',
+                    help='when holding NO, rest a passive YES bid at the highest '
+                         'price that still locks min_edge')
     ap.add_argument('--queue', action='store_true',
                     help='FIFO model: a print must first consume the touch depth '
                          'recorded at quote time before it can fill us')
@@ -732,6 +737,7 @@ def main():
                      ladder_budget=a.ladder_budget,
                      max_event=a.max_event_exposure,
                      max_condition=a.max_condition_exposure,
+                     hedge_yes=a.hedge_yes,
                      complete_max_cost=a.complete_max_cost, queue=a.queue,
                      queue_mult=a.queue_mult,
                      sticky=a.sticky, settle_cutoff=settle_cutoff,

@@ -191,6 +191,18 @@ def quote_bucket(b, cfg, inv=None, p_yes=None, p_alt=None):
             allow_yes = True; pair_yes = inn
         if not allow_no and iy > 0 and (iy_avg + qn) <= 1 - min_edge:
             allow_no = True; pair_no = iy
+    # Optional passive hedge: when holding NO, rest a YES bid at the highest
+    # price that still locks min_edge, even if that is below the current YES
+    # touch.  This is target-style passive pair completion, not a taker lift;
+    # if no seller hits it, the hedge costs nothing.
+    if (cfg.get('hedge_yes') and not fixed and inn > 0 and
+            (not allow_yes or qy > 1 - min_edge - inn_avg)):
+        cap = floor_tick(1 - min_edge - inn_avg, tick)
+        if cap >= tick:
+            qy = min(qy, cap)
+            allow_yes = True
+            pair_yes = inn
+            edge = 1 - (qy + qn)
     # Pair completion is only useful if it actually reaches the market.  When
     # enabled, lift the completing leg to the highest maker price that still
     # locks min_edge against the held leg (and against any other live quote).
