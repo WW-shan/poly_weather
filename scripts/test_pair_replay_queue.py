@@ -269,6 +269,27 @@ def test_fav_size_min_override_reaches_quote_engine(monkeypatch):
     print('fav-size-min override reaches quote engine            : OK')
 
 
+def test_max_quotes_override_reaches_quote_engine(monkeypatch):
+    cond, yes, no = 'c', 'Y', 'N'
+    seen = {}
+
+    def fake_make_quotes(books, tok, vol, pys, st, tick=None, gate=None):
+        seen['max_quotes'] = pr.shadow.CFG.get('max_quotes')
+        return []
+
+    monkeypatch.setattr(pr.shadow, 'make_quotes', fake_make_quotes)
+    book = dict(ts=1000, cond=cond, slug='x', yes_bid=0.10, yes_ask=0.12,
+                no_bid=0.88, no_ask=0.90, yes_bid_sz=100, no_bid_sz=100,
+                yes_ask_sz=100, no_ask_sz=100)
+    pr.simulate(
+        {cond: (yes, no)}, {cond: 1000}, {cond: 0.01}, {cond: 2000},
+        [], [book], {yes: (cond, 'yes'), no: (cond, 'no')},
+        1000, 1060, 0.0, size=200.0, max_quotes=500,
+        improve=1, min_leg=0.80, max_leg=0.95, max_yes_mid=0.97)
+    assert seen['max_quotes'] == 500, seen
+    print('max-quotes override reaches quote engine              : OK')
+
+
 def test_settlement_after_replay_end_is_realized_not_marked():
     positions = {'c': dict(yes=10.0, no=0.0, yes_cost=8.0, no_cost=0.0)}
     out = pr.account_residuals(

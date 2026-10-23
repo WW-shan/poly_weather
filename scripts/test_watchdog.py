@@ -28,6 +28,15 @@ class FakeProc:
 PY_EXE = '/usr/local/bin/Python3'
 
 
+def test_child_argv_uses_watchdog_interpreter():
+    argv = ['python3', 'scripts/shadow.py', '--minutes', '1440']
+    got = watchdog.child_argv(argv)
+    assert got[0] == sys.executable, got
+    assert got[1:] == argv[1:], got
+    assert watchdog.child_argv(['/usr/bin/foo', 'x']) == ['/usr/bin/foo', 'x']
+    print("child daemons use watchdog python : OK")
+
+
 def test_identity_check():
     """A stranger whose command line merely MENTIONS the script must never be
     treated as (or killed like) a daemon."""

@@ -1,0 +1,50 @@
+{
+  "generated_at_utc": "2026-10-23T13:10:00Z",
+  "window_count": 7,
+  "window_range": ["2026-10-14T12:00:00Z", "2026-10-21T12:00:00Z"],
+  "baseline_max12_size100_spread2": {
+    "fills": 481, "buy": 8221.0, "shares": 9822.0,
+    "realized": 637.0, "edge_c": 6.49, "positive_windows": 6, "maxevent": 444.0
+  },
+  "max_quotes_panel": {
+    "windows_checked": ["2026-10-14T12:00:00Z", "2026-10-19T12:00:00Z"],
+    "quote_caps": [50, 250, 500],
+    "result": "identical fills, buy, shares, realized, edge and maxevent in both windows",
+    "conclusion": "the 250-quote cap is not binding; eligible conditions are already below 50 after stable/spread/price filters"
+  },
+  "stable_tolerance": {
+    "0.05": {"fills": 638, "buy": 10937.0, "shares": 13175.0, "realized": 393.0, "edge_c": 2.98, "positive_windows": 6, "maxevent": 473.0},
+    "0.06": {"fills": 705, "buy": 12140.0, "shares": 14713.0, "realized": 267.0, "edge_c": 1.81, "positive_windows": 4, "maxevent": 490.0},
+    "decision": "reject both; loosening stable3h increases turnover but loses most of the unit edge"
+  },
+  "spread3_size100": {
+    "fills": 1156, "buy": 19802.0, "shares": 24708.0,
+    "realized": 888.0, "edge_c": 3.59, "positive_windows": 4, "maxevent": 714.0,
+    "decision": "reject; below baseline and below the 3.83c survival gate"
+  },
+  "spread4_size_sweep": {
+    "size100": {"fills": 1621, "buy": 27393.0, "shares": 34609.0, "realized": 1365.0, "edge_c": 3.94, "positive_windows": 5, "maxevent": 750.0},
+    "size200": {"fills": 1530, "buy": 31126.0, "shares": 38800.0, "realized": 1503.0, "edge_c": 3.87, "positive_windows": 5, "maxevent": 789.0},
+    "size300": {"fills": 1508, "buy": 31736.0, "shares": 39540.0, "realized": 1569.0, "edge_c": 3.97, "positive_windows": 6, "maxevent": 1002.0},
+    "size500": {"fills": 1201, "buy": 29224.0, "shares": 35780.0, "realized": 1353.0, "edge_c": 3.78, "positive_windows": 4, "maxevent": 886.0},
+    "decision": "size300 is the capacity candidate; it is the only local seven-window configuration above target net, but its edge is below the 4.0c 30-day gate"
+  },
+  "spread4_size300_event_concentration": {
+    "event_count": 239,
+    "total_realized": 1568.9,
+    "top_event": "highest-temperature-in-los-angeles-on-october-16-2026",
+    "top_event_pnl": 105.93,
+    "top_event_share_total": 0.0675,
+    "top_event_share_positive": 0.0331,
+    "top5_share_total": 0.2927,
+    "passes_top_event_25pct_gate": true
+  },
+  "source_files": [
+    "data/research/end_horizon/size100_max12_stable05_7w_queue.txt",
+    "data/research/end_horizon/size100_max12_stable06_7w_queue.txt",
+    "data/research/end_horizon/size100_max12_spread3_7w_queue.txt",
+    "data/research/end_horizon/size200_max12_spread4_7w_queue.txt",
+    "data/research/end_horizon/size300_max12_spread4_7w_queue.txt",
+    "data/research/end_horizon/size500_max12_spread4_7w_queue.txt"
+  ]
+}

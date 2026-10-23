@@ -9,7 +9,8 @@ survive the parent shell.
 
   python3 scripts/watchdog.py --interval 60 --minutes 1440
 """
-import os, sys, time, subprocess, argparse, signal, fcntl, shutil
+import os, sys, time, subprocess, argparse, signal, fcntl, shutil, json
+import record_h12_start
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.chdir(ROOT)
@@ -17,6 +18,21 @@ LOCK_PATH = os.path.join(ROOT, '.watchdog.lock')
 PREWARM_PATH = os.path.join(ROOT, 'data/state/prewarm_mid_hist.json')
 STOP = False
 signal.signal(signal.SIGINT, lambda *a: globals().__setitem__('STOP', True))
+
+
+def child_argv(argv):
+    """Run child daemons with the interpreter that owns this watchdog.
+
+    The LaunchAgent environment does not inherit the login shell's PATH.  A
+    bare ``python3`` therefore resolved to Apple's 3.9 while the watchdog ran
+    under Homebrew 3.11 (observed 2026-10-23), silently changing the runtime
+    of every restarted desk.  Keep the command's first element stable across
+    launchd/manual starts.
+    """
+    argv = list(argv)
+    if argv and argv[0] == 'python3':
+        argv[0] = sys.executable
+    return argv
 
 
 def acquire_lock(path=LOCK_PATH):
@@ -864,6 +880,22 @@ PROCS = {
                             '--book-keep', '300', '--max-hours-to-end', '12',
                             '--cycle', '30', '--minutes', '1440'],
                            'scripts/shadow.py --state-dir data/shadow_h12j20_8095'),
+    # Capacity A/B: the 4c NO-spread variant at size300 is the first local
+    # seven-window replay to beat the target's +$1,495 net: +$1,569 / 39,540
+    # shares / 3.97c / 6-of-7, maxevent $1,002.  It is intentionally a
+    # separate forward arm because it does not meet the 4.0c 30-day gate yet.
+    'shadow_h12s4j300_8095': ('logs_shadow_h12s4j300_8095.txt',
+                              ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h12s4j300_8095',
+                               '--highest-only', '--max-exposure', '7500', '--size', '300',
+                               '--max-yes-mid', '0.7', '--min-leg-price', '0.80',
+                               '--max-leg-price', '0.95',
+                               '--stable-3h', '0.03', '--max-no-spread', '0.04', '--prewarm-mid',
+                               '--fav-size', '300', '--fav-size-min', '0.80',
+                               '--premium-size', '100', '--premium-size-min', '0.90',
+                               '--improve', '0', '--ladder', '3', '--ladder-budget',
+                               '--book-keep', '300', '--max-hours-to-end', '12',
+                               '--cycle', '30', '--minutes', '1440'],
+                              'scripts/shadow.py --state-dir data/shadow_h12s4j300_8095'),
     'shadow_h8l3f100_8095': ('logs_shadow_h8l3f100_8095.txt',
                              ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h8l3f100_8095',
                               '--highest-only', '--max-exposure', '7500', '--size', '100',
@@ -1187,7 +1219,8 @@ def tick(pids, stamp=None):
             continue
         ensure_prewarm(argv)
         fh = open(log, 'a')
-        p = subprocess.Popen(argv, stdout=fh, stderr=subprocess.STDOUT,
+        p = subprocess.Popen(child_argv(argv), stdout=fh,
+                             stderr=subprocess.STDOUT,
                              start_new_session=True)
         pids[name] = str(p.pid)
         STARTED_AT[name] = time.time()
@@ -1240,6 +1273,48 @@ def rotate_logs():
     return n
 
 
+FORWARD_H12 = {
+    'shadow_h12j100_8095': 'data/shadow_h12j100_8095',
+    'shadow_h12j20_8095': 'data/shadow_h12j20_8095',
+    'shadow_h12s4j300_8095': 'data/shadow_h12s4j300_8095',
+}
+FORWARD_H12_DIR = os.path.join(ROOT, 'data/forward_h12')
+FORWARD_H12_FIRST = os.path.join(FORWARD_H12_DIR, 'first_quotes.json')
+FORWARD_H12_START = os.path.join(FORWARD_H12_DIR, 'start.json')
+
+
+def record_forward_h12(now=None):
+    """Persist first nonzero h12 quotes from the supervisor loop.
+
+    Running this here (rather than as an unsupervised nohup child) means the
+    LaunchAgent restart and the first-quote recorder share a lifetime.  The
+    first-seen map is persisted after every pass, so a watchdog restart does
+    not move the start forward.
+    """
+    if os.path.exists(FORWARD_H12_START):
+        return False
+    first = {}
+    try:
+        with open(FORWARD_H12_FIRST, encoding='utf-8') as fh:
+            first = json.load(fh)
+    except (OSError, ValueError):
+        pass
+    current = record_h12_start.poll_once(FORWARD_H12, first, now=now)
+    if first:
+        os.makedirs(FORWARD_H12_DIR, exist_ok=True)
+        tmp = FORWARD_H12_FIRST + '.tmp'
+        with open(tmp, 'w', encoding='utf-8') as fh:
+            json.dump(first, fh, indent=2, sort_keys=True)
+            fh.write('\n')
+        os.replace(tmp, FORWARD_H12_FIRST)
+    if len(first) == len(FORWARD_H12):
+        payload = record_h12_start.write_start(FORWARD_H12_START, first, current)
+        print('forward_h12 start recorded: '
+              + json.dumps(payload, sort_keys=True), flush=True)
+        return True
+    return False
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--interval', type=int, default=60)
@@ -1265,6 +1340,10 @@ def main():
             # its 24h deadline and nothing was left to restart adjudicate
             print(f"[{time.strftime('%H:%M:%S')}] tick error: "
                   f"{type(e).__name__}: {e}", flush=True)
+        try:
+            record_forward_h12()
+        except Exception as e:
+            print('forward_h12 recorder err', e, flush=True)
         try:
             check_tape_freshness(pids, time.strftime('%H:%M:%S'), cooldowns)
         except Exception as e:

@@ -1,0 +1,112 @@
+===== 2026-10-14T12:00:00Z -> 2026-10-15T12:00:00Z =====
+window 2026-10-14T12:00:00Z .. 2026-10-15T12:00:00Z: 258,443 books, 56,887 prints, 5,891 highest conds
+
+h8s5_i0: fills=54 buy=$1,171 sh=1,360 NO$=99.9% merged=11 merge/buy=0.8% pc=0.9875
+  REALIZED merge=$0 settle=$48 total=$49 roi=+4.15% closed=$1,171 closed_cov=100.0% unresolved=$0
+  mark=$0 mark_total=$49 mark_per_buy=+0.00% resid=1,338sh/$1,160 maxinv=$1,160 maxevent=$490 events=13 cash=$6,340 mincash=$6,340 pos=17
+  event_net=$49 top1%=54 max=$54 min=$-73 neg=2/13
+  residual YES=29sh/$1 NO=1,309sh/$1,159; settle_cov=100.0% mark YES=$0 NO=$0; settle YES=$-1 NO=$50
+  pc bins: .98-1:n=2,sh=11,lock=$0
+
+h8s5y10_i0: fills=54 buy=$1,171 sh=1,360 NO$=99.9% merged=11 merge/buy=0.8% pc=0.9875
+  REALIZED merge=$0 settle=$48 total=$49 roi=+4.15% closed=$1,171 closed_cov=100.0% unresolved=$0
+  mark=$0 mark_total=$49 mark_per_buy=+0.00% resid=1,338sh/$1,160 maxinv=$1,160 maxevent=$490 events=13 cash=$6,340 mincash=$6,340 pos=17
+  event_net=$49 top1%=54 max=$54 min=$-73 neg=2/13
+  residual YES=29sh/$1 NO=1,309sh/$1,159; settle_cov=100.0% mark YES=$0 NO=$0; settle YES=$-1 NO=$50
+  pc bins: .98-1:n=2,sh=11,lock=$0
+===== 2026-10-15T12:00:00Z -> 2026-10-16T12:00:00Z =====
+window 2026-10-15T12:00:00Z .. 2026-10-16T12:00:00Z: 305,890 books, 56,212 prints, 5,891 highest conds
+
+h8s5_i0: fills=114 buy=$2,120 sh=2,500 NO$=99.7% merged=135 merge/buy=5.4% pc=0.9779
+  REALIZED merge=$4 settle=$220 total=$224 roi=+10.57% closed=$2,120 closed_cov=100.0% unresolved=$0
+  mark=$0 mark_total=$224 mark_per_buy=+0.00% resid=2,231sh/$1,989 maxinv=$2,026 maxevent=$379 events=22 cash=$5,515 mincash=$5,475 pos=29
+  event_net=$224 top1%=63 max=$63 min=$-19 neg=1/22
+  residual YES=0sh/$0 NO=2,231sh/$1,989; settle_cov=100.0% mark YES=$0 NO=$0; settle YES=$0 NO=$220
+  pc bins: .95-.98:n=4,sh=32,lock=$1 .98-1:n=5,sh=62,lock=$1 <.95:n=5,sh=41,lock=$2
+
+h8s5y10_i0: fills=114 buy=$2,120 sh=2,500 NO$=99.7% merged=135 merge/buy=5.4% pc=0.9779
+  REALIZED merge=$4 settle=$220 total=$224 roi=+10.57% closed=$2,120 closed_cov=100.0% unresolved=$0
+  mark=$0 mark_total=$224 mark_per_buy=+0.00% resid=2,231sh/$1,989 maxinv=$2,026 maxevent=$379 events=22 cash=$5,515 mincash=$5,475 pos=29
+  event_net=$224 top1%=63 max=$63 min=$-19 neg=1/22
+  residual YES=0sh/$0 NO=2,231sh/$1,989; settle_cov=100.0% mark YES=$0 NO=$0; settle YES=$0 NO=$220
+  pc bins: .95-.98:n=4,sh=32,lock=$1 .98-1:n=5,sh=62,lock=$1 <.95:n=5,sh=41,lock=$2
+===== 2026-10-16T12:00:00Z -> 2026-10-17T12:00:00Z =====
+window 2026-10-16T12:00:00Z .. 2026-10-17T12:00:00Z: 347,101 books, 53,197 prints, 5,891 highest conds
+
+h8s5_i0: fills=129 buy=$2,407 sh=2,935 NO$=99.4% merged=200 merge/buy=6.8% pc=0.9820
+  REALIZED merge=$4 settle=$16 total=$19 roi=+0.80% closed=$2,407 closed_cov=100.0% unresolved=$0
+  mark=$0 mark_total=$19 mark_per_buy=+0.00% resid=2,534sh/$2,210 maxinv=$2,210 maxevent=$272 events=30 cash=$5,293 mincash=$5,293 pos=41
+  event_net=$19 top1%=42 max=$42 min=$-153 neg=4/30
+  residual YES=64sh/$3 NO=2,470sh/$2,208; settle_cov=100.0% mark YES=$0 NO=$0; settle YES=$-3 NO=$18
+  pc bins: .95-.98:n=9,sh=81,lock=$2 .98-1:n=15,sh=120,lock=$2
+
+h8s5y10_i0: fills=129 buy=$2,407 sh=2,935 NO$=99.4% merged=200 merge/buy=6.8% pc=0.9820
+  REALIZED merge=$4 settle=$16 total=$19 roi=+0.80% closed=$2,407 closed_cov=100.0% unresolved=$0
+  mark=$0 mark_total=$19 mark_per_buy=+0.00% resid=2,534sh/$2,210 maxinv=$2,210 maxevent=$272 events=30 cash=$5,293 mincash=$5,293 pos=41
+  event_net=$19 top1%=42 max=$42 min=$-153 neg=4/30
+  residual YES=64sh/$3 NO=2,470sh/$2,208; settle_cov=100.0% mark YES=$0 NO=$0; settle YES=$-3 NO=$18
+  pc bins: .95-.98:n=9,sh=81,lock=$2 .98-1:n=15,sh=120,lock=$2
+===== 2026-10-17T12:00:00Z -> 2026-10-18T12:00:00Z =====
+window 2026-10-17T12:00:00Z .. 2026-10-18T12:00:00Z: 214,687 books, 61,247 prints, 5,891 highest conds
+
+h8s5_i0: fills=78 buy=$1,238 sh=1,501 NO$=99.7% merged=111 merge/buy=7.4% pc=0.9800
+  REALIZED merge=$3 settle=$150 total=$153 roi=+12.36% closed=$1,238 closed_cov=100.0% unresolved=$0
+  mark=$0 mark_total=$153 mark_per_buy=+0.00% resid=1,280sh/$1,129 maxinv=$1,166 maxevent=$184 events=18 cash=$6,373 mincash=$6,335 pos=19
+  event_net=$153 top1%=26 max=$26 min=$0 neg=0/18
+  residual YES=0sh/$0 NO=1,280sh/$1,129; settle_cov=100.0% mark YES=$0 NO=$0; settle YES=$0 NO=$150
+  pc bins: .95-.98:n=4,sh=29,lock=$1 .98-1:n=7,sh=81,lock=$2
+
+h8s5y10_i0: fills=78 buy=$1,238 sh=1,501 NO$=99.7% merged=111 merge/buy=7.4% pc=0.9800
+  REALIZED merge=$3 settle=$150 total=$153 roi=+12.36% closed=$1,238 closed_cov=100.0% unresolved=$0
+  mark=$0 mark_total=$153 mark_per_buy=+0.00% resid=1,280sh/$1,129 maxinv=$1,166 maxevent=$184 events=18 cash=$6,373 mincash=$6,335 pos=19
+  event_net=$153 top1%=26 max=$26 min=$0 neg=0/18
+  residual YES=0sh/$0 NO=1,280sh/$1,129; settle_cov=100.0% mark YES=$0 NO=$0; settle YES=$0 NO=$150
+  pc bins: .95-.98:n=4,sh=29,lock=$1 .98-1:n=7,sh=81,lock=$2
+===== 2026-10-18T12:00:00Z -> 2026-10-19T12:00:00Z =====
+window 2026-10-18T12:00:00Z .. 2026-10-19T12:00:00Z: 365,075 books, 51,437 prints, 5,891 highest conds
+
+h8s5_i0: fills=124 buy=$2,240 sh=2,708 NO$=99.4% merged=137 merge/buy=5.1% pc=0.9660
+  REALIZED merge=$5 settle=$-76 total=$-71 roi=-3.17% closed=$2,240 closed_cov=100.0% unresolved=$0
+  mark=$0 mark_total=$-71 mark_per_buy=+0.00% resid=2,434sh/$2,108 maxinv=$2,122 maxevent=$329 events=24 cash=$5,397 mincash=$5,383 pos=35
+  event_net=$-71 top1%=68 max=$68 min=$-157 neg=5/24
+  residual YES=15sh/$1 NO=2,419sh/$2,107; settle_cov=100.0% mark YES=$0 NO=$0; settle YES=$4 NO=$-80
+  pc bins: .95-.98:n=9,sh=68,lock=$3 .98-1:n=7,sh=52,lock=$1 <.95:n=3,sh=17,lock=$2
+
+h8s5y10_i0: fills=124 buy=$2,240 sh=2,708 NO$=99.4% merged=137 merge/buy=5.1% pc=0.9660
+  REALIZED merge=$5 settle=$-76 total=$-71 roi=-3.17% closed=$2,240 closed_cov=100.0% unresolved=$0
+  mark=$0 mark_total=$-71 mark_per_buy=+0.00% resid=2,434sh/$2,108 maxinv=$2,122 maxevent=$329 events=24 cash=$5,397 mincash=$5,383 pos=35
+  event_net=$-71 top1%=68 max=$68 min=$-157 neg=5/24
+  residual YES=15sh/$1 NO=2,419sh/$2,107; settle_cov=100.0% mark YES=$0 NO=$0; settle YES=$4 NO=$-80
+  pc bins: .95-.98:n=9,sh=68,lock=$3 .98-1:n=7,sh=52,lock=$1 <.95:n=3,sh=17,lock=$2
+===== 2026-10-19T12:00:00Z -> 2026-10-20T12:00:00Z =====
+window 2026-10-19T12:00:00Z .. 2026-10-20T12:00:00Z: 399,486 books, 59,289 prints, 5,891 highest conds
+
+h8s5_i0: fills=90 buy=$1,511 sh=1,878 NO$=99.1% merged=175 merge/buy=9.3% pc=0.9830
+  REALIZED merge=$5 settle=$-112 total=$-107 roi=-7.08% closed=$1,511 closed_cov=100.0% unresolved=$0
+  mark=$0 mark_total=$-107 mark_per_buy=+0.00% resid=1,528sh/$1,341 maxinv=$1,357 maxevent=$244 events=21 cash=$6,163 mincash=$6,145 pos=26
+  event_net=$-107 top1%=20 max=$20 min=$-235 neg=1/21
+  residual YES=40sh/$1 NO=1,488sh/$1,340; settle_cov=100.0% mark YES=$0 NO=$0; settle YES=$-1 NO=$-111
+  pc bins: .95-.98:n=3,sh=57,lock=$2 .98-1:n=8,sh=85,lock=$1 <.95:n=2,sh=33,lock=$2
+
+h8s5y10_i0: fills=90 buy=$1,511 sh=1,878 NO$=99.1% merged=175 merge/buy=9.3% pc=0.9830
+  REALIZED merge=$5 settle=$-112 total=$-107 roi=-7.08% closed=$1,511 closed_cov=100.0% unresolved=$0
+  mark=$0 mark_total=$-107 mark_per_buy=+0.00% resid=1,528sh/$1,341 maxinv=$1,357 maxevent=$244 events=21 cash=$6,163 mincash=$6,145 pos=26
+  event_net=$-107 top1%=20 max=$20 min=$-235 neg=1/21
+  residual YES=40sh/$1 NO=1,488sh/$1,340; settle_cov=100.0% mark YES=$0 NO=$0; settle YES=$-1 NO=$-111
+  pc bins: .95-.98:n=3,sh=57,lock=$2 .98-1:n=8,sh=85,lock=$1 <.95:n=2,sh=33,lock=$2
+===== 2026-10-20T12:00:00Z -> 2026-10-21T12:00:00Z =====
+window 2026-10-20T12:00:00Z .. 2026-10-21T12:00:00Z: 369,923 books, 59,884 prints, 5,891 highest conds
+
+h8s5_i0: fills=116 buy=$1,453 sh=1,831 NO$=99.3% merged=193 merge/buy=10.6% pc=0.9720
+  REALIZED merge=$5 settle=$-5 total=$0 roi=+0.03% closed=$1,453 closed_cov=100.0% unresolved=$0
+  mark=$0 mark_total=$0 mark_per_buy=+0.00% resid=1,444sh/$1,265 maxinv=$1,265 maxevent=$228 events=24 cash=$6,241 mincash=$6,241 pos=35
+  event_net=$0 top1%=21 max=$21 min=$-74 neg=3/24
+  residual YES=34sh/$1 NO=1,410sh/$1,263; settle_cov=100.0% mark YES=$0 NO=$0; settle YES=$-1 NO=$-4
+  pc bins: .95-.98:n=14,sh=135,lock=$5 .98-1:n=7,sh=58,lock=$1 <.95:n=1,sh=1,lock=$0
+
+h8s5y10_i0: fills=116 buy=$1,453 sh=1,831 NO$=99.3% merged=193 merge/buy=10.6% pc=0.9720
+  REALIZED merge=$5 settle=$-5 total=$0 roi=+0.03% closed=$1,453 closed_cov=100.0% unresolved=$0
+  mark=$0 mark_total=$0 mark_per_buy=+0.00% resid=1,444sh/$1,265 maxinv=$1,265 maxevent=$228 events=24 cash=$6,241 mincash=$6,241 pos=35
+  event_net=$0 top1%=21 max=$21 min=$-74 neg=3/24
+  residual YES=34sh/$1 NO=1,410sh/$1,263; settle_cov=100.0% mark YES=$0 NO=$0; settle YES=$-1 NO=$-4
+  pc bins: .95-.98:n=14,sh=135,lock=$5 .98-1:n=7,sh=58,lock=$1 <.95:n=1,sh=1,lock=$0

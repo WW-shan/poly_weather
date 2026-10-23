@@ -315,6 +315,7 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
              stable_hours=3.0,
              nontoxic=False, exclude_threshold=False, ladder=0,
              ladder_budget=False, max_event=None, max_condition=None,
+             max_quotes=250,
              hedge_yes=False, hybrid=False,
              tier_base=None, tier_extra=None,
              complete_max_cost=0.99,
@@ -384,7 +385,7 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
         shadow.CFG.update(dict(size=size, min_size=5, min_edge=min_edge,
                                tick=0.001, improve=improve, min_vol24=0,
                                max_spread=0.15, mid_tol=0.02, min_p_side=0.02,
-                               max_quotes=250, max_exposure=exposure,
+                               max_quotes=max_quotes, max_exposure=exposure,
                                min_yes_mid=min_yes_mid, max_mid=max_yes_mid,
                                min_leg_price=min_leg, max_leg_price=max_leg,
                                stable_3h_tol=stable_3h, max_no_spread=max_no_spread,
@@ -731,6 +732,9 @@ def main():
     ap.add_argument('--max-condition-exposure', type=float, default=None,
                     help='cap inventory cost per condition (e.g. 200); protects '
                          'against repeated fills on one bucket')
+    ap.add_argument('--max-quotes', type=int, default=250,
+                    help='maximum distinct conditions quoted per replay cycle '
+                         '(default 250, matching the live shadow arms)')
     ap.add_argument('--hedge-yes', action='store_true',
                     help='when holding NO, rest a passive YES bid at the highest '
                          'price that still locks min_edge')
@@ -821,6 +825,7 @@ def main():
                      tier_extra=a.tier_extra_size,
                      max_event=a.max_event_exposure,
                      max_condition=a.max_condition_exposure,
+                     max_quotes=a.max_quotes,
                      hedge_yes=a.hedge_yes,
                      no_pair_completion=a.no_pair_completion,
                      late_size=a.late_size, late_hours=a.late_hours,

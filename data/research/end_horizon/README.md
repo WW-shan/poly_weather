@@ -17,6 +17,14 @@ NO 0.80-0.95, stable3h <= 3c, NO spread < 2c, settlements through
 | max12 size300 q1 | 7 | 15,735 | +$726 | 4.61c | 6/7 | $585 |
 | max24 size100 q1 | 6 | 22,523 | +$916 | 4.07c | 4/6 | $687 |
 | full size100 + late300 (12h) | 6 | 33,815 | +$1,229 | 3.63c | 4/6 | $945 |
+| max12 size100, no stable filter | 7 | 27,099 | +$341 | **1.26c** | 5/7 | $554 |
+| max12 size100, NO spread<4c | 7 | 34,609 | +$1,365 | **3.94c** | 5/7 | $750 |
+| max12 size100, stable5c | 7 | 13,175 | +$393 | 2.98c | 6/7 | $473 |
+| max12 size100, stable6c | 7 | 14,713 | +$267 | 1.81c | 4/7 | $490 |
+| max12 size100, NO spread<3c | 7 | 24,708 | +$888 | 3.59c | 4/7 | $714 |
+| max12 size200, NO spread<4c | 7 | 38,800 | +$1,503 | 3.87c | 5/7 | $789 |
+| **max12 size300, NO spread<4c** | **7** | **39,540** | **+$1,569** | **3.97c** | **6/7** | **$1,002** |
+| max12 size500, NO spread<4c | 7 | 35,780 | +$1,353 | 3.78c | 4/7 | $886 |
 
 `max6` is too thin (first window had zero fills); `max12/q5` has too few fills
 for the 120h gate (about 100). `max12/q1` is the live candidate; q2 is the
@@ -28,6 +36,24 @@ exactly; it is a restricted universe, not the live full-horizon arm.
 The late-size-only variant barely improves the full-horizon arm because the
 250 quote slots are still dominated by long-dated conditions; a dedicated
 max12 arm is the cleaner implementation.
+
+The no-stable-filter run removes the three-hour mid stability test. It raises
+turnover but collapses unit edge to **1.26c** and fails the 3.83c survival
+gate; stable3h is a genuine filter. Widening the NO spread cap to 4c raises
+absolute realized to **+$1,365** but lowers unit edge to **3.94c** and positive
+windows to **5/7**, with maxevent **$750**. It clears the 3.83c floor only by
+0.11c and is kept only as a capacity fallback, not as the primary forward
+configuration. Machine-readable details:
+`capacity_ab_2026-10-23.json`.
+
+The spread-4c size sweep peaks at **size300**: seven windows **+$1,569 /
+39,540 shares / 3.97c / 6-of-7**, maxevent **$1,002**. That is slightly above
+the target's aligned seven-window net **+$1,495**, but it still misses the
+4.0c 30-day gate and is only a seven-window historical result. The event
+concentration is acceptable (top event **6.75%** of total; top-5 **29.3%**).
+The 50/250/500 quote-cap panel is identical, so the capacity limit is the
+stable/spread/price filters, not the quote-slot cap. Details:
+`capacity_sweep_spread_2026-10-23.json`.
 
 Event concentration for max12 size100 is in
 `max12_event_concentration.json`: 123 events, top event +$70.48 = 11.1% of
