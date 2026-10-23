@@ -36,6 +36,52 @@ def event_key(slug):
     return m.group(1) if m else (slug or '?')
 
 
+def fill_size_bucket(shares):
+    if shares < 5:
+        return '<5'
+    if shares < 10:
+        return '5-10'
+    if shares < 20:
+        return '10-20'
+    if shares < 50:
+        return '20-50'
+    if shares < 100:
+        return '50-100'
+    return '100+'
+
+
+def fill_size_report(fill_log, settled, ends, settle_cutoff, lo=0.80, hi=0.95):
+    """Settlement edge of NO-only fills by individual fill size.
+
+    Conditions that ever received a YES fill are excluded: for those, a
+    fill-level NO edge would double-count the pair/merge economics.  This is a
+    diagnostic for whether a 300-share quote is still earning target-like edge
+    at the sizes the tape actually prints.
+    """
+    yes_conds = {f['cond'] for f in fill_log if f['leg'] == 'yes'}
+    rows = [f for f in fill_log
+            if f['leg'] == 'no' and f['cond'] not in yes_conds
+            and f['cond'] in settled and lo <= f['price'] < hi
+            and ends.get(f['cond'], settle_cutoff + 1) <= settle_cutoff]
+    agg = collections.defaultdict(lambda: [0, 0.0, 0.0, 0.0])
+    for f in rows:
+        won = 1.0 if settled[f['cond']].get('no') else 0.0
+        a = agg[fill_size_bucket(f['size'])]
+        a[0] += 1
+        a[1] += f['size']
+        a[2] += f['size'] * f['price']
+        a[3] += f['size'] * won
+    print(f'  NO-only fill-size edge: n={len(rows):,} '
+          f'sh={sum(f["size"] for f in rows):,.0f}')
+    print(f"    {'size':>8}{'n':>7}{'shares':>10}{'win':>8}{'edge_c':>9}")
+    for b in ('<5', '5-10', '10-20', '20-50', '50-100', '100+'):
+        if b not in agg:
+            continue
+        n, sh, cost, pay = agg[b]
+        print(f'{b:>8}{n:>7}{sh:>10,.0f}{pay/sh:>8.1%}'
+              f'{(pay-cost)/sh*100:>+9.2f}')
+
+
 def epoch(s):
     return int(dt.datetime.strptime(s, '%Y-%m-%dT%H:%M:%SZ').replace(
         tzinfo=dt.timezone.utc).timestamp())
@@ -241,6 +287,7 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
     quotes_n = 0
     quoted_conditions = set()
     fill_n = 0
+    fill_log = []
     max_inv_cost = 0.0
     max_event_inv = 0.0
     min_cash = initial_cash
@@ -311,6 +358,8 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                 min_cash = min(min_cash, st['cash'])
                 pos[opp] += qty
                 pos[opp + '_cost'] += qty * ask
+                fill_log.append(dict(cond=cond, leg=opp, price=ask,
+                                     size=qty, ts=t))
                 buy_cost += qty * ask
                 buy_sh += qty
                 side_usd[opp] += qty * ask
@@ -436,6 +485,8 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                     min_cash = min(min_cash, st['cash'])
                     pos[qleg] += qty
                     pos[qleg + '_cost'] += qty * px
+                    fill_log.append(dict(cond=cond, leg=qleg, price=px,
+                                         size=qty, ts=t))
                     order[1] -= qty
                     left -= qty
                     if order[1] <= 1e-9:
@@ -513,7 +564,8 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                 settle_yes_pnl=settle_yes_pnl, settle_no_pnl=settle_no_pnl,
                 max_inv=max_inv_cost, both=both, positions=len(st['positions']),
                 max_event_inv=max_event_inv,
-                event_count=event_count, event_pnl=event_pnl)
+                event_count=event_count, event_pnl=event_pnl,
+                fill_log=fill_log, settled=settled)
 
 
 def main():
@@ -573,6 +625,8 @@ def main():
                     choices=('highest', 'lowest', 'temperature', 'precip', 'snow',
                              'weather', 'all'),
                     help='market family to replay (default: highest temperature)')
+    ap.add_argument('--fill-size-report', action='store_true',
+                    help='report NO-only settlement edge by individual fill size')
     a = ap.parse_args()
     start, end = epoch(a.start), epoch(a.end)
     settle_cutoff = epoch(a.settle_cutoff) if a.settle_cutoff else end
@@ -643,6 +697,8 @@ def main():
               f'settle_cov={s["settled_cost"]/s["residual_cost"] if s["residual_cost"] else 0:.1%} '
               f'mark YES=${s["mark_yes_pnl"]:,.0f} NO=${s["mark_no_pnl"]:,.0f}; '
               f'settle YES=${s["settle_yes_pnl"]:,.0f} NO=${s["settle_no_pnl"]:,.0f}')
+        if a.fill_size_report:
+            fill_size_report(s['fill_log'], s['settled'], ends, settle_cutoff)
         print('  pc bins: ' + ' '.join(
             f'{b}:n={v[0]},sh={v[1]:.0f},lock=${v[2]:.0f}'
             for b, v in sorted(s['pc_bins'].items())))
