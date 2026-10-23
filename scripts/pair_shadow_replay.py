@@ -264,7 +264,8 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
              min_leg=None, max_leg=None, max_yes_mid=0.97, fav_size=None,
              fav_size_min=None, premium_size=None, premium_size_min=None,
              max_no_spread=None, stable_3h=None, complete_naked=False,
-             nontoxic=False, ladder=0, complete_max_cost=0.99,
+             nontoxic=False, exclude_threshold=False, ladder=0,
+             complete_max_cost=0.99,
              queue=False, queue_mult=1.0, sticky=False, settle_cutoff=None,
              min_hours_to_end=None, max_hours_to_end=None, exclude=None,
              cycle=30):
@@ -314,7 +315,9 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                                min_yes_mid=min_yes_mid, max_mid=max_yes_mid,
                                min_leg_price=min_leg, max_leg_price=max_leg,
                                stable_3h_tol=stable_3h, max_no_spread=max_no_spread,
-                               nontoxic=nontoxic, fav_size=fav_size,
+                               nontoxic=nontoxic,
+                               exclude_threshold=exclude_threshold,
+                               fav_size=fav_size,
                                fav_size_min=(0.85 if fav_size_min is None
                                              else fav_size_min),
                                premium_size=premium_size,
@@ -602,6 +605,9 @@ def main():
                          'values just above 1.00 allow a small controlled loss')
     ap.add_argument('--nontoxic', action='store_true',
                     help='skip buckets with adverse 1h/3h NO drift (same rule as shadow)')
+    ap.add_argument('--exclude-threshold', action='store_true',
+                    help='skip or-higher/or-below temperature buckets; exact and '
+                         'between-range buckets remain eligible')
     ap.add_argument('--ladder', type=int, default=0,
                     help='number of extra deeper price levels per quote (each '
                          'level keeps the same share size; 0=off)')
@@ -665,7 +671,8 @@ def main():
                      premium_size_min=a.premium_size_min,
                      max_no_spread=a.max_no_spread,
                      stable_3h=a.stable_3h, complete_naked=a.complete_naked,
-                     nontoxic=a.nontoxic, ladder=a.ladder,
+                     nontoxic=a.nontoxic,
+                     exclude_threshold=a.exclude_threshold, ladder=a.ladder,
                      complete_max_cost=a.complete_max_cost, queue=a.queue,
                      queue_mult=a.queue_mult,
                      sticky=a.sticky, settle_cutoff=settle_cutoff,

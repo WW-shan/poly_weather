@@ -65,6 +65,7 @@ CFG = dict(size=20, min_size=5, min_edge=0.01, tick=0.001, improve=1,
            min_leg_price=None, max_leg_price=None,
            stable_3h_tol=None, max_no_spread=None,
            nontoxic=False,
+           exclude_threshold=False,
            pair_complete_at_cap=False,
            flatten_naked=False, flatten_min=1.0, flatten_max_loss_frac=None,
            flatten_grace=900, flatten_max_entry=None,
@@ -95,6 +96,19 @@ def price_ladder(base, tick, levels):
         seen.add(px)
         out.append(px)
     return out
+
+
+def is_threshold_slug(slug):
+    """True for 'or higher'/'or below' temperature buckets.
+
+    These are cumulative-tail products, not the same settlement object as an
+    exact or between-range bucket.  Long-horizon target clean-NO data shows a
+    much weaker realized edge there, so the desk can exclude them explicitly.
+    """
+    s = (slug or '').lower()
+    return any(x in s for x in (
+        'corhigher', 'corbelow', 'forhigher', 'forbelow',
+        '-or-higher', '-or-below', '-or-lower', '-or-above'))
 
 
 def update_mid_hist(st, books, now=None, step=600, keep=4 * 3600, maxlen=24):
@@ -702,6 +716,8 @@ def make_quotes(books, tok, vol, pys, st, tick=None, gate=None):
     for cond, b in books.items():
         t = tok.get(cond)
         if not t: continue
+        if CFG.get('exclude_threshold') and is_threshold_slug(b.get('slug', '')):
+            continue
         maxh = CFG.get('max_hours_to_end')
         minh = CFG.get('min_hours_to_end')
         if maxh is not None or minh is not None:
@@ -854,6 +870,9 @@ def main():
     ap.add_argument('--nontoxic', action='store_true',
                     help='C38: skip favorites whose NO mid rose >2c in 1h, rose >5c '
                          'in 3h, or fell >5c in 3h (needs 3h warm-up)')
+    ap.add_argument('--exclude-threshold', action='store_true',
+                    help='skip or-higher/or-below temperature buckets; exact and '
+                         'between-range buckets remain eligible')
     ap.add_argument('--min-hours-to-end', type=float, default=None,
                     help='C31: only quote markets at least this many hours before close.')
     ap.add_argument('--max-hours-to-end', type=float, default=None,
@@ -950,6 +969,9 @@ def main():
     if a.nontoxic:
         CFG['nontoxic'] = True
         print("nontoxic ON (1h >+2c / 3h >+5c / 3h <-5c skipped)", flush=True)
+    if a.exclude_threshold:
+        CFG['exclude_threshold'] = True
+        print("exclude_threshold ON (or-higher/or-below skipped)", flush=True)
     if a.min_hours_to_end is not None:
         CFG['min_hours_to_end'] = a.min_hours_to_end
         print(f"min_hours_to_end = {a.min_hours_to_end}", flush=True)

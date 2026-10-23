@@ -52,7 +52,7 @@ for _k in ('ALL_PROXY', 'all_proxy', 'HTTPS_PROXY', 'https_proxy'):
 CFG = dict(size=20, min_size=5, min_edge=0.01, tick=0.001, improve=1,
            min_vol24=25, max_spread=0.15, mid_tol=0.02, min_p_side=0.02,
            max_quotes=250, max_exposure=2000.0, pair_complete_at_cap=False,
-           ladder=0)
+           ladder=0, exclude_threshold=False)
 
 STATE_PATH = os.environ.get('PM_LIVE_STATE', 'data/live_state.json')
 # Set by --highest-only.  Quote generation lives in shadow.make_quotes, which
@@ -1112,6 +1112,7 @@ def apply_config(a):
              ('stable_3h_tol', getattr(a, 'stable_3h', None)),
              ('max_no_spread', getattr(a, 'max_no_spread', None)),
              ('nontoxic', bool(getattr(a, 'nontoxic', False))),
+             ('exclude_threshold', bool(getattr(a, 'exclude_threshold', False))),
              ('pair_complete_at_cap', getattr(a, 'pair_complete_at_cap', None)),
              ('max_quotes', getattr(a, 'max_quotes', None))]
     for k, v in pairs:
@@ -1141,6 +1142,7 @@ def show_config():
     keys = ('size', 'min_size', 'min_edge', 'max_spread', 'mid_tol',
             'min_p_side', 'min_yes_mid', 'min_leg_price', 'max_leg_price', 'max_mid',
             'stable_3h_tol', 'max_no_spread', 'nontoxic', 'fav_size', 'fav_size_min',
+            'exclude_threshold',
             'premium_size', 'premium_size_min',
             'max_quotes', 'max_exposure', 'ladder', 'fav_improve_frac', 'improve',
             'pair_complete_at_cap')
@@ -1226,6 +1228,9 @@ def main():
     ap.add_argument('--nontoxic', action='store_true',
                     help='C38: skip favorites whose NO mid rose >2c in 1h, rose >5c '
                          'in 3h, or fell >5c in 3h (needs 3h warm-up)')
+    ap.add_argument('--exclude-threshold', action='store_true',
+                    help='skip or-higher/or-below temperature buckets; exact and '
+                         'between-range buckets remain eligible')
     ap.add_argument('--pair-complete-at-cap', action='store_true',
                     help='C24: price a held-leg completion at the highest maker '
                          'price that still locks min_edge')
