@@ -53,13 +53,28 @@ configuration. Machine-readable details:
 `capacity_ab_2026-10-23.json`.
 
 The spread-4c size sweep peaks at **size300**: seven windows **+$1,569 /
-39,540 shares / 3.97c / 6-of-7**, maxevent **$1,002**. That is slightly above
-the target's aligned seven-window net **+$1,495**, but it still misses the
-4.0c 30-day gate and is only a seven-window historical result. The event
+39,540 shares / 3.97c / 6-of-7**, maxevent **$1,002**. Window alignment matters:
+
+| same-window comparison | ours | target | ours / target |
+|---|---:|---:|---:|
+| seven windows 10-14..20 | +$1,568.91 / 39,540.7 sh / 3.97c | +$1,789.45 / 270,451.7 sh / 0.66c | **87.7% absolute** |
+| six windows 10-15..20 | +$1,805.97 / 35,841.8 sh / 5.04c | +$1,533.51 / 232,909.4 sh / 0.66c | **117.8% absolute** |
+| target seven 10-15..21 | not comparable (our 10-21 not settled) | +$1,494.73 / 267,354.3 sh / 0.56c | — |
+
+The earlier **+$1,495** comparison was off by one day and is withdrawn. The
+candidate is capital-efficient (about 6x unit edge) but has not exceeded the
+target on the same seven windows. It still misses the 4.0c 30-day gate. Event
 concentration is acceptable (top event **6.75%** of total; top-5 **29.3%**).
 The 50/250/500 quote-cap panel is identical, so the capacity limit is the
 stable/spread/price filters, not the quote-slot cap. Details:
 `capacity_sweep_spread_2026-10-23.json`.
+
+FIFO stress: 2x queue gives **29,347 shares / +$1,210 / 4.12c / 5-of-7**;
+5x gives **16,518 / +$779 / 4.72c / 5-of-7**. The candidate survives 2x, but
+the recent B half (10-18..20) is only **2.45c**; absolute P&L in that half is
+**71.6%** of the target's same-period **+$536.06**. City concentration is
+41/49 positive, top city 13.2%, top-5 52.5%; no city exclusion. Details:
+`max12_spread4_size300_robustness.json`.
 
 Deeper ladder5 and both nontoxic combinations were rejected: none beat the
 ladder3/spread4/size300 arm, and the higher-volume nontoxic/no-stable run falls

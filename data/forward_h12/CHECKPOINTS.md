@@ -36,6 +36,9 @@ maxDD < 25%.
 - Do not lower a gate to fit a short sample.
 - `h12s4j300` is a capacity A/B, not a replacement for the main forward3
   arms. Its historical 3.97c is below the 4.0c 30-day gate.
-- Historical reference: size300/spread4/max12 seven windows +$1,569 /
-  39,540 shares / 3.97c / 6-of-7; top event 6.75% of total. Target aligned
-  seven windows +$1,495 / 267,354 shares / 0.56c.
+- Historical reference: size300/spread4/max12 seven windows **10-14..20**:
+  +$1,569 / 39,540 shares / 3.97c / 6-of-7; top event 6.75% of total.
+  Target **same seven windows**: +$1,789.45 / 270,451.7 shares / 0.66c
+  (our absolute is 87.7%). The earlier +$1,495 target figure is
+  **10-15..21**, one day off; never compare it to our 10-14..20 sample.
+  Common six windows 10-15..20: ours +$1,805.97 vs target +$1,533.51.

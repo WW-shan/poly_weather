@@ -6,6 +6,20 @@
     "fills": 481, "buy": 8221.0, "shares": 9822.0,
     "realized": 637.0, "edge_c": 6.49, "positive_windows": 6, "maxevent": 444.0
   },
+  "target_window_comparison": {
+    "note": "Do not compare our 10-14..20 seven windows with the target's 10-15..21 seven windows; that is one day off.",
+    "same_seven_10_14_to_20": {
+      "ours": {"realized": 1568.91, "shares": 39540.7, "edge_c": 3.97},
+      "target": {"realized": 1789.45, "shares": 270451.7, "edge_c": 0.66},
+      "our_absolute_ratio": 0.877
+    },
+    "common_six_10_15_to_20": {
+      "ours": {"realized": 1805.97, "shares": 35841.8, "edge_c": 5.04},
+      "target": {"realized": 1533.51, "shares": 232909.4, "edge_c": 0.66},
+      "our_absolute_ratio": 1.178
+    },
+    "target_seven_10_15_to_21": {"realized": 1494.73, "shares": 267354.3, "edge_c": 0.56}
+  },
   "max_quotes_panel": {
     "windows_checked": ["2026-10-14T12:00:00Z", "2026-10-19T12:00:00Z"],
     "quote_caps": [50, 250, 500],
@@ -27,7 +41,12 @@
     "size200": {"fills": 1530, "buy": 31126.0, "shares": 38800.0, "realized": 1503.0, "edge_c": 3.87, "positive_windows": 5, "maxevent": 789.0},
     "size300": {"fills": 1508, "buy": 31736.0, "shares": 39540.0, "realized": 1569.0, "edge_c": 3.97, "positive_windows": 6, "maxevent": 1002.0},
     "size500": {"fills": 1201, "buy": 29224.0, "shares": 35780.0, "realized": 1353.0, "edge_c": 3.78, "positive_windows": 4, "maxevent": 886.0},
-    "decision": "size300 is the capacity candidate; it is the only local seven-window configuration above target net, but its edge is below the 4.0c 30-day gate"
+    "decision": "size300 is the capacity candidate; it beats the target over the common six windows but is only 87.7% of target absolute over the same seven windows, and its edge is below the 4.0c 30-day gate"
+  },
+  "queue_stress_size300_spread4": {
+    "q1": {"shares": 39540.0, "realized": 1569.0, "edge_c": 3.97, "positive_windows": 6, "maxevent": 1002.0},
+    "q2": {"shares": 29347.0, "realized": 1210.0, "edge_c": 4.12, "positive_windows": 5, "maxevent": 840.0},
+    "q5": {"shares": 16518.0, "realized": 779.0, "edge_c": 4.72, "positive_windows": 5, "maxevent": 758.0}
   },
   "spread4_size300_event_concentration": {
     "event_count": 239,
@@ -65,6 +84,9 @@
     "data/research/end_horizon/size300_max12_spread4_nontoxic_stable3_7w_queue.txt",
     "data/research/end_horizon/size300_max24_spread4_6w_queue.txt",
     "data/research/end_horizon/size300_max12_spread4_hedgeyes_7w_queue.txt",
-    "data/research/end_horizon/size100_300_100_max12_spread4_min075_7w_queue.txt"
+    "data/research/end_horizon/size100_300_100_max12_spread4_min075_7w_queue.txt",
+    "data/research/end_horizon/size300_max12_spread4_q2_7w_queue.txt",
+    "data/research/end_horizon/size300_max12_spread4_q5_7w_queue.txt",
+    "data/research/end_horizon/max12_spread4_size300_robustness.json"
   ]
 }
