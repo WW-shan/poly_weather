@@ -123,6 +123,11 @@ Raising the 0.90-0.95 premium from 67 to 100 shares also fails:
 More turnover, lower realized and lower unit edge; keep 67. Evidence:
 `size200_m3c500_premium100_7w_queue.txt`, `exp_premium100_2026-10-24.json`.
 
+Band-only size300 is also rejected: **+$1,195 / 19,109 / 6.25c / 6-of-7**
+versus size200 **+$1,248 / 18,400 / 6.78c**. Keep the band-only arm at 200.
+Evidence: `size300_m3c500_8090_7w_queue.txt`,
+`exp_8090_size300_2026-10-24.json`.
+
 A late-only (0-3h) satellite was also rejected: size5 **-2.20c**, size20
 **-1.94c**, size100 **-5.34c** over seven windows, each only 3/7 positive.
 The target's late-window edge does not transfer through our queue/fill model;
