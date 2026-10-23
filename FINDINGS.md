@@ -9492,3 +9492,36 @@ threshold 与 1c 过滤只保留为可关闭研究选项。前向 120h 仍是唯
 **决策：** 不新增 taker 2 桶套利臂，也不把 §252 的全篮子 edge 计入收益。
 继续单桶 NO carry；任何篮子回放必须先过“所有腿 book 新鲜、非交叉、深度足够”
 三关，不能用 15 分钟旧盘口的价差。
+
+## 275. precip/snow 无成交；tier 的 prewarm 空窗已修复（2026-10-23 09:xx）
+
+### 275.1 precip/snow 不能成为第二条 carry 线
+
+用主策略的保守版本（NO 0.80–0.95、stable3≤3c、spread<2c、size50/25、
+$3K、ladder3、FIFO improve1）跑 10-14→19 五窗：
+
+- precip：五窗 0/0/0/0/0 fills；只有 10-15 出现 3 笔/78 股、$39 买入、
+  merge $0、settle $0（未结算），不能形成正收益样本。
+- snow：五窗全部 0 fills。
+- 盘口并非完全不存在（precip 五窗 1.0–1.7 万 books/34 conds，snow 0.6–1.4 万
+  books/29 conds），但 NO 0.80–0.95 的 maker 成交路径没有流量。
+
+结论：**正式关闭 precip/snow 卫星线**。目标地址本身几乎不做这两族，且我们的
+盘口深度不足以承载；highest-temperature 仍是唯一可验证的 24h 市场。
+
+### 275.2 tier prewarm 空窗与恢复
+
+09:05–09:18 tier 报价数变成 0，而 size100 仍有 56 条。根因不是策略死亡：
+`prewarm_mid_hist.json` 于 05:50 生成，tier 于 07:06 启动，stable3h 在
+09:06 左右回看 06:06，正好落在 05:50–07:06 的 prewarm 空档。size100 启动更早，
+有自己的连续历史，所以不受影响。
+
+处理：运行 `python3 scripts/build_mid_hist.py` 刷新到 09:20，再只重启 tier；
+watchdog 用新 prewarm 接管，09:18 已恢复 **56 条报价**。状态文件和 `started`
+时间保留，因此 120h 起点仍是 07:06，不重置实验。当前读数：21 fills、买入 $573、
+realized +$1.40、eq_mkt −$13.87、maxinv $626；仍 `WAIT`。
+
+**运维含义：** 以后重启带 `--stable-3h` 的臂前，必须先刷新 prewarm；否则会有
+约 1h 的报价空窗。`arms_readout` 的 `cap: inv+open_quote_notional` 仍可能提示
+shadow 的 ladder 名义额超过 cap，但 shadow 在逐笔成交时有 fill-time cap；
+实际库存指标以 `maxinv` 为准，实盘侧已在 §272 加了挂单预算封顶。
