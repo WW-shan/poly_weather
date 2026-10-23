@@ -73,3 +73,31 @@ def test_s200_m3c500_8090_arm_is_registered():
     assert argv[argv.index('--size') + 1] == '200'
     assert argv[argv.index('--max-leg-price') + 1] == '0.90'
     assert argv[argv.index('--min-hours-to-end') + 1] == '3'
+
+
+def test_all_h12_arm_configs_are_pinned():
+    expected = {
+        'shadow_h12j100_8095': ('100', '0.95', '50', None, None),
+        'shadow_h12j20_8095': ('20', '0.95', '10', None, None),
+        'shadow_h12s4j300_8095': ('300', '0.95', '100', None, None),
+        'shadow_h12s4j300c500_8095': ('300', '0.95', '100', None, '500'),
+        'shadow_h12s4j300m3c500_8095': ('300', '0.95', '100', '3', '500'),
+        'shadow_h12s4j200m3c500_8095': ('200', '0.95', '67', '3', '500'),
+        'shadow_h12s4j200m3c500_8090': ('200', '0.90', None, '3', '500'),
+    }
+    assert set(expected) == set(watchdog.FORWARD_H12)
+    for name, (size, max_leg, premium, min_hours, event_cap) in expected.items():
+        argv = watchdog.PROCS[name][1]
+        def val(flag):
+            return argv[argv.index(flag) + 1] if flag in argv else None
+        assert val('--size') == size, (name, 'size')
+        assert val('--max-leg-price') == max_leg, (name, 'max-leg')
+        assert val('--premium-size') == premium, (name, 'premium')
+        assert val('--min-hours-to-end') == min_hours, (name, 'min-hours')
+        assert val('--max-event-exposure') == event_cap, (name, 'event-cap')
+        assert val('--max-hours-to-end') == '12', (name, 'max-hours')
+        assert val('--max-exposure') == '7500', (name, 'exposure')
+        assert val('--stable-3h') == '0.03', (name, 'stable')
+        assert val('--ladder') == '3', (name, 'ladder')
+        assert val('--book-keep') == '300', (name, 'book-keep')
+        assert val('--cycle') == '30', (name, 'cycle')
