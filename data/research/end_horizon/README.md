@@ -31,6 +31,11 @@ NO 0.80-0.95, stable3h <= 3c, NO spread < 2c, settlements through
 | max24 size300 spread4 | 6 | 55,462 | +$1,059 | 1.91c | 5/6 | $1,114 |
 | max12 size300 spread4 + hedge-yes | 7 | 40,041 | +$1,477 | 3.69c | 6/7 | $1,002 |
 | max12 tier 100/300/100, min leg 0.75 | 7 | 37,989 | +$1,187 | 3.12c | 6/7 | $874 |
+| max12 size300 spread4, cycle15 | 7 | 39,476 | +$1,538 | 3.90c | 6/7 | $1,000 |
+| max12 size300 spread4, cycle30 | 7 | 39,541 | +$1,569 | 3.97c | 6/7 | $1,002 |
+| max12 size300 spread4, cycle45 | 7 | 39,748 | +$1,403 | 3.53c | 5/7 | $971 |
+| max12 size300 spread4, cycle60 | 7 | 39,713 | +$1,682 | 4.24c | 6/7 | $974 |
+| max12 size300 spread4, cycle90 | 7 | 39,169 | +$1,367 | 3.49c | 5/7 | $960 |
 
 `max6` is too thin (first window had zero fills); `max12/q5` has too few fills
 for the 120h gate (about 100). `max12/q1` is the live candidate; q2 is the
@@ -75,6 +80,10 @@ the recent B half (10-18..20) is only **2.45c**; absolute P&L in that half is
 **71.6%** of the target's same-period **+$536.06**. City concentration is
 41/49 positive, top city 13.2%, top-5 52.5%; no city exclusion. Details:
 `max12_spread4_size300_robustness.json`.
+
+Quote cadence is noisy: 15/30/45/60/90s produce +$1,538/+$1,569/+$1,403/
++$1,682/+$1,367; the 60s peak has no plateau and is rejected as selection
+noise. Keep the pre-registered 30s cadence.
 
 Deeper ladder5 and both nontoxic combinations were rejected: none beat the
 ladder3/spread4/size300 arm, and the higher-volume nontoxic/no-stable run falls

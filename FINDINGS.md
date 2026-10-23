@@ -11026,3 +11026,24 @@ B 半这种低 edge 状态，30 天 4.0c 门会失败。不能因为七窗总值
 `max12_spread4_size300_robustness.json`、`size300_max12_spread4_q2_7w_queue.txt`、
 `size300_max12_spread4_q5_7w_queue.txt`。
 
+## 319. 刷新频率扫描：60s 是孤立峰值，保留 30s（2026-10-23 21:5x）
+
+同一 spread4/size300/max12 候选，只改 quote cycle：
+
+| cycle | 股数 | realized | edge | 正窗 | maxevent |
+|---:|---:|---:|---:|---:|---:|
+| 15s | 39,476 | +$1,538 | 3.90c | 6/7 | $1,000 |
+| **30s（默认）** | **39,541** | **+$1,569** | **3.97c** | **6/7** | $1,002 |
+| 45s | 39,748 | +$1,403 | 3.53c | 5/7 | $971 |
+| 60s | 39,713 | +$1,682 | 4.24c | 6/7 | $974 |
+| 90s | 39,169 | +$1,367 | 3.49c | 5/7 | $960 |
+
+60s 虽比 30s 多 $113、edge 4.24c，但 45s/90s 都回落且正窗降到 5/7，
+没有平台区；这是成交在 print 时点上的选择噪声，不是稳定的刷新优势。
+**不改已预注册的 30s。** 即便用 60s 的历史结果，绝对额也只有目标同七窗
+**+$1,789.45** 的 **94.0%**，仍未超过。证据：
+`size300_max12_spread4_cycle15_7w_queue.txt`、
+`size300_max12_spread4_cycle45_7w_queue.txt`、
+`size300_max12_spread4_cycle60_7w_queue.txt`、
+`size300_max12_spread4_cycle90_7w_queue.txt`。
+
