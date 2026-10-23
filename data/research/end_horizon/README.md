@@ -112,6 +112,12 @@ windows are much weaker (full band p05 **2.35c**, worst **1.63c**, roughly
 $3.2K/$2.2K at 4,510 shares/day). The 30-day 4.0c gate must not be lowered.
 Evidence: `risk_summary_2026-10-24.json`.
 
+Adding NO 0.95-1.00 at 67 shares to the full-band rule was rejected: it raises
+turnover to 37,452 shares but lowers realized to **+$1,619 / 4.32c / 5-of-7**
+versus **+$1,791 / 5.67c / 6-of-7**, and leaves $70 unresolved. Even if that
+unresolved cost pays fully, the variant is only +$1,689 / 4.51c. Evidence:
+`size200_m3c500_8095100_67_7w_queue.txt`, `exp_095_100_2026-10-24.json`.
+
 A late-only (0-3h) satellite was also rejected: size5 **-2.20c**, size20
 **-1.94c**, size100 **-5.34c** over seven windows, each only 3/7 positive.
 The target's late-window edge does not transfer through our queue/fill model;
