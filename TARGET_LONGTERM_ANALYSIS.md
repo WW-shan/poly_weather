@@ -14,6 +14,12 @@
 > 单位 edge 略高、容量更低。证据：
 > `data/research/end_horizon/target_band_settlement_2026-10-24.json`、
 > FINDINGS §326。下文所有 realized 带 edge 均按此口径阅读。
+>
+> **不要把 raw settlement 当可实现收益：** 目标 closed-only 的 `no_only`
+> realized 是 −$84K，但 raw `curValue−avgCost` 是 +$149K；差额来自
+> CONVERSION 把价值搬到相邻桶，不是“持有就多赚”。不能用逐条件 raw 相加，
+> 也不能把 open mark 当结算。详见 FINDINGS §327 与
+> `target_accounting_2026-10-24.json`。
 
 > **2026-10-23 20:1x 时距验证（补充）**：目标 clean NO 0.80–0.90 的活动样本
 > 按距关市时间拆为 0–3h **+15.0c**、3–6h **+14.8c**、6–12h **+13.5c**、

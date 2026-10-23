@@ -11328,3 +11328,30 @@ $500。它与 full-band size200 独立判定，门槛不变（120h 3.83c/200 fil
 结算；此前常被引用的 **4,278/4,666 = 91.68%** 是所有已到期 cohort 的合计
 覆盖率，不是 10-22 单日覆盖率。下一次刷新必须按单 cohort 检查，不能用
 aggregate 数字启动第八窗。
+
+## 327. 目标账本不能把 realized 与“假设持有”直接相加或相减（2026-10-24 01:0x）
+
+进一步把 `target_closed` 的最终现金流与 `curValue − avgCost` 的持有反事实
+逐条件拆开，发现两者在结构层面差得很大：
+
+| closed-only 结构 | 股数 | actual cash | raw settlement | 差额 |
+|---|---:|---:|---:|---:|
+| paired | 2,778,726 | +$169,133 | +$95,068 | +$74,066 |
+| yes_only | 811,739 | −$38,857 | −$35,982 | −$2,875 |
+| **no_only** | **792,728** | **−$84,087** | **+$148,520** | **−$232,607** |
+| all | 4,383,194 | +$46,189 | +$207,606 | −$161,417 |
+
+- 这 **不是** 说“只要一直持有就能多赚 $161K”。目标的 **CONVERSION** 会把
+  相邻桶的 NO 价值搬到别的条件/腿，`no_only` 的 realized 与 raw settlement
+  不是同一批可独立持有的现金流；按单条件相加会重复或错配价值。
+- open-only 的 raw 是 mark，不是最终结算，更不能当 realized。open-only
+  yes_only 的 actual mark −$10,332 / raw mark −$150,659 只是盯市差异。
+- 可用的结论只有一条：**目标的 realized cash 被自己的 MERGE/CONVERSION
+  现金流显著压低，不能拿它当“持有到期 carry”的先验。** clean single-leg
+  NO 的 settlement（0.80–0.90 +7.63c、0.90–0.95 +6.16c、0.80–0.95
+  +7.05c）是更接近我们策略的描述性上界，但也不是 capital-feasible replay。
+- 因此当前策略的比较基准应是 **settlement edge + 我们的真实成交/队列**，
+  不是目标的 realized（+3.98c / +0.92c），也不是 naive raw（+$207K）。
+
+证据：`target_accounting_2026-10-24.json`、
+`target_band_settlement_2026-10-24.json`。仍 **NO-GO**；所有前向门槛不变。
