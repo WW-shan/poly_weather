@@ -37,6 +37,10 @@ full-band arm, and 94% of the pre-window profit came from one Seattle event;
 this is a long-horizon unit-edge/consistency A/B with weak OOS support, not a
 replacement or proven out-of-sample win.
 
+Queue stress: 2x FIFO **+$884 / 13,452 / 6.57c / 5-of-7** (356 fills); 5x
+**+$542 / 8,114 / 6.68c / 4-of-7** but only 176 fills, below the 120h
+200-fill pace. The edge survives queue stress; capacity does not.
+
 Spread sensitivity at the same size/floor/event cap: 2c **+$692 / 10,111 /
 6.84c**, 3c **+$1,576 / 23,533 / 6.70c**, 4c **+$1,791 / 31,566 / 5.67c**.
 The 4c arm is retained for capacity; the 3c result is a higher-edge but

@@ -95,6 +95,12 @@ arm. Evidence: `band8090_2026-10-24.json`,
 `size200_m3c500_8090_7w_queue.txt`,
 `prewindow_1013_size200_m3c500_8090_queue.txt`.
 
+FIFO queue stress keeps the unit edge intact while reducing capacity: 2x gives
+**+$884 / 13,452 shares / 6.57c / 5-of-7** (356 fills); 5x gives **+$542 /
+8,114 / 6.68c / 4-of-7** but only 176 fills, below the 120h 200-fill pace.
+Evidence: `size200_m3c500_8090_7w_q2_queue.txt`,
+`size200_m3c500_8090_7w_q5_queue.txt`.
+
 A late-only (0-3h) satellite was also rejected: size5 **-2.20c**, size20
 **-1.94c**, size100 **-5.34c** over seven windows, each only 3/7 positive.
 The target's late-window edge does not transfer through our queue/fill model;

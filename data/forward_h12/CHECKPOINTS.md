@@ -31,6 +31,10 @@ sample also favors 0.80-0.90 (+3.98c realized) over 0.90-0.95 (+0.92c). This
 arm is judged separately; no gate is lowered and it is not merged with the
 full-band arm.
 
+Queue stress: 2x FIFO **+$884 / 13,452 / 6.57c / 5-of-7** (356 fills); 5x
+**+$542 / 8,114 / 6.68c / 4-of-7** (176 fills, below the 120h pace). The
+unit edge survives; the capacity/fill count is the binding constraint.
+
 ## 120h survival gate
 
 Run each arm separately, using that arm's `first_nonzero_quotes_utc` from

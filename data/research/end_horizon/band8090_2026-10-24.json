@@ -31,6 +31,12 @@
     "top_window_event": 106,
     "top_window_event_share_of_total": 0.085
   },
+  "queue_stress_7w": {
+    "q1": {"fills": 538, "buy": 14788, "shares": 18400, "realized": 1248, "edge_c": 6.78, "positive_windows": 6},
+    "q2": {"fills": 356, "buy": 11091, "shares": 13452, "realized": 884, "edge_c": 6.57, "positive_windows": 5},
+    "q5": {"fills": 176, "buy": 6852, "shares": 8114, "realized": 542, "edge_c": 6.68, "positive_windows": 4,
+           "note": "176 fills over seven windows is below the 120h gate's 200-fill pace"}
+  },
   "independent_prewindow": {
     "window": "2026-10-13T14:08:05Z..2026-10-14T12:00:00Z",
     "fills": 11,
