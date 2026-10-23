@@ -61,12 +61,15 @@
     "independent_prewindow_edge_c": 8.79
   },
   "target_longterm_reference": {
-    "band_0.80_0.90": {"shares": 66547, "realized_c": 3.98},
-    "band_0.90_0.95": {"shares": 43031, "realized_c": 0.92},
-    "band_0.95_1.00": {"shares": 26402, "realized_c": -2.90}
+    "band_0.80_0.90": {"shares": 66547, "realized_c": 3.98, "settlement_c": 7.63, "positive_settlement_months": 6},
+    "band_0.90_0.95": {"shares": 43031, "realized_c": 0.92, "settlement_c": 6.16, "positive_settlement_months": 6},
+    "band_0.80_0.95": {"shares": 109578, "realized_c": 2.78, "settlement_c": 7.05, "positive_settlement_months": 6},
+    "band_0.95_1.00": {"shares": 26402, "realized_c": -2.90, "settlement_c": 2.68, "positive_settlement_months": 6}
   },
   "notes": [
-    "The 0.80-0.90 band improves unit edge and matches the target's durable long-horizon band, but lowers absolute P&L.",
+    "On target settlement value, 0.80-0.90 is +7.63c, 0.90-0.95 is +6.16c, 0.80-0.95 is +7.05c, and 0.95-1.00 is +2.68c; all six months are positive for each band.",
+    "The target's realized_c is reduced by MERGE/CONVERSION accounting and is not the right prior for our hold-to-settlement carry.",
+    "The 0.80-0.90 local arm improves unit edge but lowers capacity; it is a trade-off A/B, not evidence that 0.90-0.95 is toxic.",
     "The pre-window is directionally positive but 94% of its profit comes from one Seattle event; do not call it a stable out-of-sample win.",
     "The new forward arm was registered before the first nonzero quote and is judged separately with unchanged gates."
   ]

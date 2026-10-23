@@ -26,10 +26,11 @@ quote window (2026-10-24 00:5x CST). It differs only by `--max-leg-price 0.90`
 and dropping the 0.90-0.95 premium. Seven-window history: **+$1,248 / 18,400
 shares / 6.78c / 6-of-7**, maxevent **$499**; independent 10-13 pre-window:
 **+$48 / 420 / 11.43c**, but **94% of that came from one Seattle event**, so
-the independent window is only weak support. The target's long-horizon clean-NO
-sample also favors 0.80-0.90 (+3.98c realized) over 0.90-0.95 (+0.92c). This
-arm is judged separately; no gate is lowered and it is not merged with the
-full-band arm.
+the independent window is only weak support. On the target's hold-to-settlement
+basis, 0.80-0.90 is **+7.63c**, 0.90-0.95 is **+6.16c**, and full 0.80-0.95 is
+**+7.05c**, each positive in **6/6 months**; the realized numbers (+3.98c /
++0.92c) include target MERGE/CONVERSION cash. This arm is judged separately;
+no gate is lowered and it is not merged with the full-band arm.
 
 Queue stress: 2x FIFO **+$884 / 13,452 / 6.57c / 5-of-7** (356 fills); 5x
 **+$542 / 8,114 / 6.68c / 4-of-7** (176 fills, below the 120h pace). The

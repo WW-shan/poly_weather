@@ -28,9 +28,11 @@ combination, but was selected on the same seven windows and therefore needs
 the independent forward gate.
 
 The `s200m3c500_8090` arm drops the 0.90-0.95 premium tail and quotes only
-0.80-0.90. The target's clean single-leg long-horizon sample has **+3.98c
-realized / 66,547 shares** in 0.80-0.90 versus **+0.92c / 43,031 shares** in
-0.90-0.95. The same local rule on seven windows earned **+$1,248 / 18,400
+0.80-0.90. On the target's hold-to-settlement basis, 0.80-0.90 is **+7.63c**
+over 66,547 shares, 0.90-0.95 is **+6.16c** over 43,031, and full 0.80-0.95
+is **+7.05c**; each band is positive in **6/6 months**. The target's
+realized figures (+3.98c / +0.92c) include MERGE/CONVERSION cash and are not
+the carry prior. The same local rule on seven windows earned **+$1,248 / 18,400
 shares / 6.78c / 6-of-7**, maxevent **$499**; the independent 10-13
 pre-window earned **+$48 / 420 / 11.43c**. Absolute profit is lower than the
 full-band arm, and 94% of the pre-window profit came from one Seattle event;

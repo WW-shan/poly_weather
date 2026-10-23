@@ -83,10 +83,13 @@ The size-200 point of the same rule is stronger: **+$1,791 / 31,566 shares /
 `shadow_h12s4j200m3c500_8095`; size300 remains the capacity A/B.
 
 Removing the 0.90-0.95 premium tail (NO 0.80-0.90 only) gives **+$1,248 /
-18,400 shares / 6.78c / 6-of-7**, maxevent **$499**. The target's six-month
-clean single-leg sample has **+3.98c realized** in 0.80-0.90 versus **+0.92c**
-in 0.90-0.95, so this is the more durable band even though the local absolute
-profit is lower. A fully independent `10-13 14:08Z..10-14 12Z` pre-window
+18,400 shares / 6.78c / 6-of-7**, maxevent **$499**. On the target's
+hold-to-settlement basis, 0.80-0.90 is **+7.63c**, 0.90-0.95 is **+6.16c**,
+and full 0.80-0.95 is **+7.05c**, all positive in **6/6 months**. The lower
+`realized` numbers (+3.98c / +0.92c) include the target's MERGE/CONVERSION
+cash and are not the right prior for our carry. The local band-only arm has
+higher unit edge but lower absolute profit. A fully independent
+`10-13 14:08Z..10-14 12Z` pre-window
 earned **+$48 / 420 shares / 11.43c**, with all 3 events positive, but
 **$45.16 (94%) came from one Seattle event**; this is weak out-of-sample
 support, not proof. This is a pre-registered forward A/B
@@ -94,6 +97,7 @@ support, not proof. This is a pre-registered forward A/B
 arm. Evidence: `band8090_2026-10-24.json`,
 `size200_m3c500_8090_7w_queue.txt`,
 `prewindow_1013_size200_m3c500_8090_queue.txt`.
+The monthly settlement correction is in `target_band_settlement_2026-10-24.json`.
 
 FIFO queue stress keeps the unit edge intact while reducing capacity: 2x gives
 **+$884 / 13,452 shares / 6.57c / 5-of-7** (356 fills); 5x gives **+$542 /

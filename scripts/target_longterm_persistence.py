@@ -149,7 +149,8 @@ def daily_table(rows):
 
 def clean_no(closed, opened):
     print('\n== clean single-leg NO (closed, no open leg) ==')
-    print('band       n    shares  realized$  edge_c  positive_months')
+    print('band       n    shares  realized$  real_c   settle$  settle_c  '
+          'real_pos settle_pos')
     open_ids = set(opened)
     rows = []
     for cid, sides in closed.items():
@@ -164,20 +165,29 @@ def clean_no(closed, opened):
             continue
         sh = sum(x['shares'] for x in rs)
         pnl = sum(x['realized'] for x in rs)
-        months = collections.defaultdict(float)
+        settle = sum(x['value'] - x['cost'] for x in rs)
+        months = collections.defaultdict(lambda: [0.0, 0.0])
         for x in rs:
-            months[x['end'][:7]] += x['realized']
-        pos = sum(v > 0 for v in months.values())
+            months[x['end'][:7]][0] += x['realized']
+            months[x['end'][:7]][1] += x['value'] - x['cost']
+        pos = sum(v[0] > 0 for v in months.values())
+        spos = sum(v[1] > 0 for v in months.values())
         print(f'{lo:.2f}-{hi:.2f} {len(rs):5d} {sh:9,.0f} {pnl:10,.0f} '
-              f'{pnl/sh*100 if sh else 0:+7.2f} {pos}/{len(months)}')
+              f'{pnl/sh*100 if sh else 0:+7.2f} {settle:9,.0f} '
+              f'{settle/sh*100 if sh else 0:+8.2f} '
+              f'{pos:4d}/{len(months):<2d} {spos:4d}/{len(months):<2d}')
     print('  monthly 0.80-0.90:')
     rs = [x for x in rows if 0.80 <= x['avg'] < 0.90]
     for m in sorted({x['end'][:7] for x in rs}):
         z = [x for x in rs if x['end'][:7] == m]
         sh = sum(x['shares'] for x in z)
         pnl = sum(x['realized'] for x in z)
+        settle = sum(x['value'] - x['cost'] for x in z)
         print(f'    {m} n={len(z):4d} sh={sh:8,.0f} pnl=${pnl:8,.0f} '
-              f'edge={pnl/sh*100 if sh else 0:+7.2f}c')
+              f'realized={pnl/sh*100 if sh else 0:+7.2f}c '
+              f'settle={settle/sh*100 if sh else 0:+7.2f}c')
+    print('  NOTE: realized includes target MERGE/CONVERSION cash; settlement is '
+          'the hold-to-resolution edge used by our carry.')
 
 
 def pair_table(closed, opened):
