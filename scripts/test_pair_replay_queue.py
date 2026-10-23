@@ -3,6 +3,7 @@
 import os
 import sys
 import collections
+import json
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import pair_shadow_replay as pr
@@ -13,6 +14,14 @@ def test_event_key_strips_bucket_suffix():
             == 'highest-temperature-in-hong-kong-on-october-13-2026')
     assert (pr.event_key('highest-temperature-in-chicago-on-september-20-2026-59forbelow')
             == 'highest-temperature-in-chicago-on-september-20-2026')
+
+
+def test_load_allow_conditions_accepts_list_and_wrapper(tmp_path):
+    p = tmp_path / 'allow.json'
+    p.write_text(json.dumps({'conditions': ['0xABC', '0xdef']}))
+    assert pr.load_allow_conditions(str(p)) == {'0xabc', '0xdef'}
+    p.write_text(json.dumps(['0x123']))
+    assert pr.load_allow_conditions(str(p)) == {'0x123'}
 
 
 def test_fresh_books_filters_stale_quotes():

@@ -1,0 +1,364 @@
+{
+ "files": [
+  "data/activity_windows/2026-06-20_24h.jsonl",
+  "data/activity_windows/2026-07-20_24h.jsonl",
+  "data/activity_windows/2026-08-10_24h.jsonl",
+  "data/activity_windows/2026-08-20_24h.jsonl",
+  "data/activity_windows/2026-09-10_24h.jsonl",
+  "data/activity_windows/2026-09-20_24h.jsonl",
+  "data/activity_windows/2026-10-01_24h.jsonl",
+  "data/activity_windows/2026-10-10_24h.jsonl",
+  "data/activity_windows/2026-10-14_24h.jsonl",
+  "data/activity_windows/2026-10-15_24h.jsonl",
+  "data/activity_windows/2026-10-16_24h.jsonl",
+  "data/activity_windows/2026-10-17_24h.jsonl",
+  "data/activity_windows/2026-10-18_24h.jsonl",
+  "data/activity_windows/2026-10-19_24h.jsonl",
+  "data/activity_windows/2026-10-20_24h.jsonl",
+  "data/activity_windows/2026-10-21_24h.jsonl",
+  "data/activity_windows/2026-10-22_24h.jsonl"
+ ],
+ "per_window": [
+  {
+   "path": "data/activity_windows/2026-06-20_24h.jsonl",
+   "agg": {
+    "conditions": 87,
+    "buy_sh": 2592.723638,
+    "buy_cost": 883.8157130000537,
+    "yes_sh": 2262.295528,
+    "no_sh": 330.42811,
+    "merge_sh": 0.0,
+    "resid_yes_sh": 2262.295528,
+    "resid_no_sh": 330.42811,
+    "pair_lock": 0.0,
+    "resid_yes": -69.67777100054222,
+    "resid_no": -11.336387999511452,
+    "total": -81.01415900005367,
+    "unit_c": -3.1246739071097895
+   },
+   "missing": 0
+  },
+  {
+   "path": "data/activity_windows/2026-07-20_24h.jsonl",
+   "agg": {
+    "conditions": 491,
+    "buy_sh": 16476.766907000005,
+    "buy_cost": 10967.592068002947,
+    "yes_sh": 4019.2546849999994,
+    "no_sh": 12457.512221999998,
+    "merge_sh": 0.0,
+    "resid_yes_sh": 4019.2546849999994,
+    "resid_no_sh": 12457.512221999998,
+    "pair_lock": 0.0,
+    "resid_yes": -3.571519999733867,
+    "resid_no": -473.03139500320526,
+    "total": -476.60291500293914,
+    "unit_c": -2.8925754530183876
+   },
+   "missing": 0
+  },
+  {
+   "path": "data/activity_windows/2026-08-10_24h.jsonl",
+   "agg": {
+    "conditions": 359,
+    "buy_sh": 16935.040539,
+    "buy_cost": 9619.655452001613,
+    "yes_sh": 5865.248961,
+    "no_sh": 11069.791577999991,
+    "merge_sh": 2677.528854999999,
+    "resid_yes_sh": 3187.720105999998,
+    "resid_no_sh": 8392.262722999996,
+    "pair_lock": 66.68037414593984,
+    "resid_yes": 276.21078862080304,
+    "resid_no": 63.560340231642456,
+    "total": 406.4515029983853,
+    "unit_c": 2.400062179138934
+   },
+   "missing": 219
+  },
+  {
+   "path": "data/activity_windows/2026-08-20_24h.jsonl",
+   "agg": {
+    "conditions": 584,
+    "buy_sh": 37177.573214,
+    "buy_cost": 21959.10822200126,
+    "yes_sh": 13037.068108000001,
+    "no_sh": 24140.505105999993,
+    "merge_sh": 7877.394814000003,
+    "resid_yes_sh": 5159.673294000002,
+    "resid_no_sh": 16263.110292000007,
+    "pair_lock": 57.8555317266022,
+    "resid_yes": 51.27961835593838,
+    "resid_no": 318.5345949161601,
+    "total": 427.66974499870065,
+    "unit_c": 1.150343360328997
+   },
+   "missing": 1
+  },
+  {
+   "path": "data/activity_windows/2026-09-10_24h.jsonl",
+   "agg": {
+    "conditions": 554,
+    "buy_sh": 48375.99189399999,
+    "buy_cost": 26543.159054984626,
+    "yes_sh": 19128.083142,
+    "no_sh": 29247.90875200003,
+    "merge_sh": 11445.491827000005,
+    "resid_yes_sh": 7682.591314999997,
+    "resid_no_sh": 17802.416925,
+    "pair_lock": 303.1150052416936,
+    "resid_yes": -85.0397438583552,
+    "resid_no": 14.219066632019901,
+    "total": 232.2943280153583,
+    "unit_c": 0.4801851474680966
+   },
+   "missing": 12
+  },
+  {
+   "path": "data/activity_windows/2026-09-20_24h.jsonl",
+   "agg": {
+    "conditions": 547,
+    "buy_sh": 48391.576993000046,
+    "buy_cost": 29047.216502988398,
+    "yes_sh": 15405.417567999995,
+    "no_sh": 32986.15942500002,
+    "merge_sh": 10458.020973,
+    "resid_yes_sh": 4947.396594999999,
+    "resid_no_sh": 22528.138451999996,
+    "pair_lock": 264.63363054348207,
+    "resid_yes": 156.7387252692706,
+    "resid_no": 616.6603121988501,
+    "total": 1038.0326680116027,
+    "unit_c": 2.1450688994114753
+   },
+   "missing": 14
+  },
+  {
+   "path": "data/activity_windows/2026-10-01_24h.jsonl",
+   "agg": {
+    "conditions": 542,
+    "buy_sh": 43629.82131599998,
+    "buy_cost": 26083.46528698589,
+    "yes_sh": 14555.184872,
+    "no_sh": 29074.636444,
+    "merge_sh": 8523.471628000001,
+    "resid_yes_sh": 6031.713243999995,
+    "resid_no_sh": 20551.164815999993,
+    "pair_lock": 82.1864932106953,
+    "resid_yes": -322.88724289034,
+    "resid_no": -54.109541306214425,
+    "total": -294.8102909858592,
+    "unit_c": -0.6757082245435326
+   },
+   "missing": 26
+  },
+  {
+   "path": "data/activity_windows/2026-10-10_24h.jsonl",
+   "agg": {
+    "conditions": 537,
+    "buy_sh": 40481.12448600003,
+    "buy_cost": 23734.21898397197,
+    "yes_sh": 13929.663827999992,
+    "no_sh": 26551.460658000004,
+    "merge_sh": 8639.767439000003,
+    "resid_yes_sh": 5289.896388999998,
+    "resid_no_sh": 17911.693219,
+    "pair_lock": 159.85188245914,
+    "resid_yes": 68.28165013961618,
+    "resid_no": -112.83689657073967,
+    "total": 115.29663602801651,
+    "unit_c": 0.28481579376059735
+   },
+   "missing": 20
+  },
+  {
+   "path": "data/activity_windows/2026-10-14_24h.jsonl",
+   "agg": {
+    "conditions": 578,
+    "buy_sh": 37542.36902100002,
+    "buy_cost": 19886.244394968224,
+    "yes_sh": 15625.018638999998,
+    "no_sh": 21917.350382000022,
+    "merge_sh": 8119.374923000001,
+    "resid_yes_sh": 7505.643715999997,
+    "resid_no_sh": 13797.975459000007,
+    "pair_lock": 201.2679783610224,
+    "resid_yes": -102.75113519159986,
+    "resid_no": 157.42709486237126,
+    "total": 255.94393803179378,
+    "unit_c": 0.6817469027823652
+   },
+   "missing": 5
+  },
+  {
+   "path": "data/activity_windows/2026-10-15_24h.jsonl",
+   "agg": {
+    "conditions": 610,
+    "buy_sh": 40165.796374000005,
+    "buy_cost": 20568.25180397464,
+    "yes_sh": 18046.878018,
+    "no_sh": 22118.918355999984,
+    "merge_sh": 9448.072449000007,
+    "resid_yes_sh": 8598.805568999996,
+    "resid_no_sh": 12670.845907000015,
+    "pair_lock": 214.6429881834929,
+    "resid_yes": -39.86366710666445,
+    "resid_no": 51.6776379485198,
+    "total": 226.45695902534823,
+    "unit_c": 0.5638054749785507
+   },
+   "missing": 3
+  },
+  {
+   "path": "data/activity_windows/2026-10-16_24h.jsonl",
+   "agg": {
+    "conditions": 586,
+    "buy_sh": 40915.42583100002,
+    "buy_cost": 20943.635056973028,
+    "yes_sh": 18484.647401,
+    "no_sh": 22430.778430000002,
+    "merge_sh": 10594.362344999996,
+    "resid_yes_sh": 7890.285055999997,
+    "resid_no_sh": 11836.416085000003,
+    "pair_lock": 172.36161819570808,
+    "resid_yes": 76.87940130220719,
+    "resid_no": 245.32814652906822,
+    "total": 494.56916602698345,
+    "unit_c": 1.208759669445424
+   },
+   "missing": 4
+  },
+  {
+   "path": "data/activity_windows/2026-10-17_24h.jsonl",
+   "agg": {
+    "conditions": 567,
+    "buy_sh": 38381.26089499999,
+    "buy_cost": 20199.502696982287,
+    "yes_sh": 16053.869586999992,
+    "no_sh": 22327.391307999995,
+    "merge_sh": 9670.856994999998,
+    "resid_yes_sh": 6383.012592000003,
+    "resid_no_sh": 12656.534313000006,
+    "pair_lock": 130.4728937349279,
+    "resid_yes": 171.12926500449873,
+    "resid_no": -63.96467072171517,
+    "total": 237.63748801771143,
+    "unit_c": 0.6191497686014504
+   },
+   "missing": 6
+  },
+  {
+   "path": "data/activity_windows/2026-10-18_24h.jsonl",
+   "agg": {
+    "conditions": 602,
+    "buy_sh": 39432.27613099999,
+    "buy_cost": 19533.230646977685,
+    "yes_sh": 18014.908219000015,
+    "no_sh": 21417.367912000023,
+    "merge_sh": 9753.398532999996,
+    "resid_yes_sh": 8261.509686000005,
+    "resid_no_sh": 11663.969378999995,
+    "pair_lock": 107.90192283464248,
+    "resid_yes": -21.802521687683857,
+    "resid_no": 358.81264287537454,
+    "total": 444.91204402233313,
+    "unit_c": 1.1282940973132465
+   },
+   "missing": 1
+  },
+  {
+   "path": "data/activity_windows/2026-10-19_24h.jsonl",
+   "agg": {
+    "conditions": 589,
+    "buy_sh": 36004.855391999976,
+    "buy_cost": 18563.324331977852,
+    "yes_sh": 15416.832959000008,
+    "no_sh": 20588.022432999987,
+    "merge_sh": 8154.307359999999,
+    "resid_yes_sh": 7262.525598999996,
+    "resid_no_sh": 12433.715073000003,
+    "pair_lock": 28.088910395855425,
+    "resid_yes": -101.13952959043041,
+    "resid_no": -14.281056783281661,
+    "total": -87.33167597785665,
+    "unit_c": -0.24255527491234175
+   },
+   "missing": 5
+  },
+  {
+   "path": "data/activity_windows/2026-10-20_24h.jsonl",
+   "agg": {
+    "conditions": 559,
+    "buy_sh": 37331.587980000004,
+    "buy_cost": 19110.860395948654,
+    "yes_sh": 16644.19121399999,
+    "no_sh": 20687.396766,
+    "merge_sh": 8892.814926000001,
+    "resid_yes_sh": 7751.376287999996,
+    "resid_no_sh": 11794.581840000004,
+    "pair_lock": 253.428564310518,
+    "resid_yes": 156.18837348461534,
+    "resid_no": -267.42752074379933,
+    "total": 142.18941705133403,
+    "unit_c": 0.38088231641126674
+   },
+   "missing": 25
+  },
+  {
+   "path": "data/activity_windows/2026-10-21_24h.jsonl",
+   "agg": {
+    "conditions": 533,
+    "buy_sh": 33835.23211200003,
+    "buy_cost": 17096.47105398791,
+    "yes_sh": 16296.820960000006,
+    "no_sh": 17538.411151999993,
+    "merge_sh": 8830.108546999998,
+    "resid_yes_sh": 7466.7124129999975,
+    "resid_no_sh": 8708.302604999995,
+    "pair_lock": 251.6419791734816,
+    "resid_yes": -120.02519559929682,
+    "resid_no": 31.360324437909203,
+    "total": 162.97710801209396,
+    "unit_c": 0.48167870541751767
+   },
+   "missing": 46
+  },
+  {
+   "path": "data/activity_windows/2026-10-22_24h.jsonl",
+   "agg": {
+    "conditions": 354,
+    "buy_sh": 34373.50678399999,
+    "buy_cost": 18711.36015597188,
+    "yes_sh": 16318.284846999999,
+    "no_sh": 18055.221937000002,
+    "merge_sh": 8245.861129000006,
+    "resid_yes_sh": 8072.423718000002,
+    "resid_no_sh": 9809.360808000001,
+    "pair_lock": 197.50315001111795,
+    "resid_yes": 100.59903489960124,
+    "resid_no": 105.13226811741545,
+    "total": 403.2344530281346,
+    "unit_c": 1.1730966396941211
+   },
+   "missing": 228
+  }
+ ],
+ "total": {
+  "conditions": 6346,
+  "buy_sh": 592042.9295070017,
+  "buy_cost": 323451.1118216994,
+  "yes_sh": 239103.66853600016,
+  "no_sh": 352939.26097100135,
+  "merge_sh": 147867.36362699998,
+  "resid_yes_sh": 91236.30490900014,
+  "resid_no_sh": 205071.89734400026,
+  "pair_lock": 2616.114493315721,
+  "resid_yes": -96.66516620402948,
+  "resid_no": 1128.4570851893961,
+  "total": 3647.9064123010876,
+  "unit_c": 0.6161557262982138
+ },
+ "missing_total": 585,
+ "closed_rows": 9069,
+ "closed_realized": 15707.162500000026
+}

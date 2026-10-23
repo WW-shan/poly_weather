@@ -145,6 +145,14 @@ def load_family(slug, family):
     raise ValueError(f'unknown family {family!r}')
 
 
+def load_allow_conditions(path):
+    """Read a JSON list (or {"conditions": [...]}) of condition ids."""
+    data = json.load(open(path))
+    if isinstance(data, dict):
+        data = data.get('conditions') or data.get('conds') or []
+    return {str(c).lower() for c in data if c}
+
+
 def load_meta(family='highest'):
     tok, vol, tick, end, slug = {}, {}, {}, {}, {}
     for line in open('data/tape/universe_hist.jsonl'):
@@ -734,6 +742,9 @@ def main():
                     choices=('highest', 'lowest', 'temperature', 'precip', 'snow',
                              'weather', 'all'),
                     help='market family to replay (default: highest temperature)')
+    ap.add_argument('--allow-file', default=None,
+                    help='JSON list of condition ids; restrict quotes/prints to '
+                         'this universe (research filter)')
     ap.add_argument('--fill-size-report', action='store_true',
                     help='report NO-only settlement edge by individual fill size')
     ap.add_argument('--cycle', type=int, default=30,
@@ -746,6 +757,11 @@ def main():
     settle_cutoff = epoch(a.settle_cutoff) if a.settle_cutoff else end
     max_end = epoch(a.max_end) if a.max_end else None
     tok, vol, tick, ends, keep = load_meta(a.family)
+    if a.allow_file:
+        allow = load_allow_conditions(a.allow_file)
+        keep &= allow
+        print(f'allow-file: {len(allow):,} conditions, matched universe '
+              f'{len(keep):,}')
     books = load_books(start, end, keep)
     amap = fm.asset_map()
     prints = load_prints(start, end, keep, amap)
