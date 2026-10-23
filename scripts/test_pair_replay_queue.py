@@ -15,6 +15,13 @@ def test_event_key_strips_bucket_suffix():
             == 'highest-temperature-in-chicago-on-september-20-2026')
 
 
+def test_fresh_books_filters_stale_quotes():
+    latest = {'fresh': dict(ts=900), 'stale': dict(ts=700)}
+    assert set(pr.fresh_books(latest, 1000, 120)) == {'fresh'}
+    assert set(pr.fresh_books(latest, 1000, 300)) == {'fresh', 'stale'}
+    print('fresh_books age gate                          : OK')
+
+
 def test_merge_pair_attributes_realized_pnl_to_event():
     st = dict(positions={'c': dict(yes=10.0, no=10.0,
                                    yes_cost=8.0, no_cost=9.0)},

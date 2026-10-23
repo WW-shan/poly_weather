@@ -36,6 +36,12 @@ def event_key(slug):
     return m.group(1) if m else (slug or '?')
 
 
+def fresh_books(latest, now, max_age):
+    """Latest book per condition, excluding quotes older than max_age seconds."""
+    return {c: b for c, b in latest.items()
+            if now - b.get('ts', 0) <= max_age}
+
+
 def fill_size_bucket(shares):
     if shares < 5:
         return '<5'
@@ -268,7 +274,7 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
              complete_max_cost=0.99,
              queue=False, queue_mult=1.0, sticky=False, settle_cutoff=None,
              min_hours_to_end=None, max_hours_to_end=None, exclude=None,
-             cycle=30):
+             cycle=30, book_age=900):
     saved_cfg = dict(shadow.CFG)
     real_time = shadow.time.time
     settle_cutoff = end if settle_cutoff is None else settle_cutoff
@@ -387,7 +393,7 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                     last_sample[c] = b['ts']
                     if len(mid_hist[c]) > 24:
                         del mid_hist[c][:-24]
-            recent = {c: b for c, b in latest.items() if t - b['ts'] <= 900}
+            recent = fresh_books(latest, t, book_age)
             pys = {}
             if gate and pyes:
                 for c in recent:
@@ -636,6 +642,9 @@ def main():
                     help='report NO-only settlement edge by individual fill size')
     ap.add_argument('--cycle', type=int, default=30,
                     help='quote refresh interval in seconds (default 30)')
+    ap.add_argument('--book-age', type=float, default=900,
+                    help='maximum age in seconds for a book to remain quotable '
+                         '(default 900; use 120 for fresh-book stress)')
     a = ap.parse_args()
     start, end = epoch(a.start), epoch(a.end)
     settle_cutoff = epoch(a.settle_cutoff) if a.settle_cutoff else end
@@ -678,7 +687,7 @@ def main():
                      sticky=a.sticky, settle_cutoff=settle_cutoff,
                      min_hours_to_end=a.min_hours_to_end,
                      max_hours_to_end=a.max_hours_to_end,
-                     cycle=max(1, a.cycle))
+                     cycle=max(1, a.cycle), book_age=a.book_age)
         buy = s['buy_cost']
         print(f'\n{name}: fills={s["fills"]:,} buy=${buy:,.0f} sh={s["buy_sh"]:,.0f} '
               f'NO$={s["no_usd"]/buy if buy else 0:.1%} merged={s["merged"]:,.0f} '

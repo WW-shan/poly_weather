@@ -52,7 +52,7 @@ for _k in ('ALL_PROXY', 'all_proxy', 'HTTPS_PROXY', 'https_proxy'):
 CFG = dict(size=20, min_size=5, min_edge=0.01, tick=0.001, improve=1,
            min_vol24=25, max_spread=0.15, mid_tol=0.02, min_p_side=0.02,
            max_quotes=250, max_exposure=2000.0, pair_complete_at_cap=False,
-           ladder=0, exclude_threshold=False)
+           ladder=0, book_keep=300, exclude_threshold=False)
 
 STATE_PATH = os.environ.get('PM_LIVE_STATE', 'data/live_state.json')
 # Set by --highest-only.  Quote generation lives in shadow.make_quotes, which
@@ -189,7 +189,8 @@ def inventory_from_positions(rows):
 def load_ctx():
     import shadow
     books_new, _ = shadow.tail_jsonl('data/tape/books.jsonl', 0)
-    books = shadow.latest_books(books_new, {'_books_last': {}}, 900)
+    books = shadow.latest_books(books_new, {'_books_last': {}},
+                                CFG.get('book_keep', 300))
     uni, tok, vol, tick = shadow.load_universe()
     if HIGHEST_ONLY:
         tok, vol, tick = shadow.highest_only_filter(uni, tok, vol, tick)
@@ -1103,6 +1104,7 @@ def apply_config(a):
              ('premium_size', getattr(a, 'premium_size', None)),
              ('premium_size_min', getattr(a, 'premium_size_min', None)),
              ('ladder', getattr(a, 'ladder', None)),
+             ('book_keep', getattr(a, 'book_keep', None)),
              ('improve', getattr(a, 'improve', None)),
              ('min_p_side', getattr(a, 'min_p_side', None)),
              ('max_mid', getattr(a, 'max_yes_mid', None)),
@@ -1145,6 +1147,7 @@ def show_config():
             'exclude_threshold',
             'premium_size', 'premium_size_min',
             'max_quotes', 'max_exposure', 'ladder', 'fav_improve_frac', 'improve',
+            'book_keep',
             'pair_complete_at_cap')
     print("effective shadow.CFG:", {k: shadow.CFG.get(k) for k in keys})
     intents = intents_from(quotes, tick, ladder=shadow.CFG.get('ladder', 0),
@@ -1206,6 +1209,9 @@ def main():
     ap.add_argument('--ladder', type=int, default=0,
                     help='extra deeper price levels per quote (each level uses '
                          'the same size; 0=off, 3=shadow main candidate)')
+    ap.add_argument('--book-keep', type=float, default=300,
+                    help='maximum age in seconds for a book to remain quotable '
+                         '(default 300; live tape refreshes every ~120s)')
     ap.add_argument('--max-yes-mid', type=float, default=None,
                     help='C12: never quote buckets with YES mid above this (e.g. 0.7)')
     ap.add_argument('--max-quotes', type=int, default=None,

@@ -2,7 +2,9 @@
 
 > **2026-10-23 08:xx 长期研究更新（优先于下方 06:xx 的 size100 主候选）**：
 > 当前研究主候选是 **`h8tier_8090_9095`**：NO 0.80–0.90 报价 300 股、0.90–0.95
-> 报价 100 股，stable3h≤3c、NO spread<2c、ladder3、FIFO improve1、$6.5K 上限。
+> 报价 100 股，stable3h≤3c、NO spread<2c、ladder3、FIFO improve1、$6.5K 上限、
+> **book-age 300s**。官方 120h 从 **2026-10-23 09:30:22** 起算；旧 900s 样本
+> 已归档，不计入 gate。
 > 长期先验 **+3.83c/股**；120h 门槛为 **≥3.83c + 200 fills + $2K 买入 + 真实结算
 > 覆盖≥95%**。目标长期账本已确认是“配对主引擎 + 裸腿亏损”的净结果，配对不是无风险
 > 套利；可复制核心是 NO favorite carry，不重启配对主臂。120h 只是生存门，
@@ -482,9 +484,9 @@ python3 scripts/live.py --show-config \
   --min-yes-mid 1.0 --min-leg-price 0.80 --max-leg-price 0.95 \
   --max-yes-mid 0.70 --stable-3h 0.03 --max-no-spread 0.02 \
   --fav-size 300 --fav-size-min 0.80 \
-  --premium-size 100 --premium-size-min 0.90 --ladder 3
+  --premium-size 100 --premium-size-min 0.90 --ladder 3 --book-keep 300
 # 应打印 size=300、fav_size=300、premium_size=100、premium_size_min=0.90、
-# max_exposure=6500、ladder=3；stable3h 在离线计数时临时关闭（实盘需要 3h warm-up）
+# max_exposure=6500、ladder=3、book_keep=300；stable3h 在离线计数时临时关闭
 ```
 
 通过 120h gate 后的正式命令模板（**现在不要运行**；仍需 `ALLOW_LIVE` 和 4h 小额演练）：
@@ -495,7 +497,7 @@ python3 scripts/live.py \
   --min-yes-mid 1.0 --min-leg-price 0.80 --max-leg-price 0.95 \
   --max-yes-mid 0.70 --stable-3h 0.03 --max-no-spread 0.02 \
   --fav-size 300 --fav-size-min 0.80 \
-  --premium-size 100 --premium-size-min 0.90 --ladder 3 \
+  --premium-size 100 --premium-size-min 0.90 --ladder 3 --book-keep 300 \
   --merge --redeem \
   --loop --interval 30 --minutes 10080 \
   --live --confirm-live

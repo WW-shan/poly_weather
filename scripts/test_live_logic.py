@@ -520,6 +520,18 @@ def test_ladder_config_plumbing():
     print("config plumbing: ladder reaches both   : OK")
 
 
+def test_book_keep_config_plumbing():
+    """Live book freshness must be configurable and match the 300s replay."""
+    import types
+    orig_live = dict(live.CFG)
+    try:
+        live.apply_config(types.SimpleNamespace(book_keep=300))
+        assert live.CFG['book_keep'] == 300, live.CFG
+    finally:
+        live.CFG.clear(); live.CFG.update(orig_live)
+    print("config plumbing: book_keep reaches live : OK")
+
+
 def test_config_plumbing():
     """The live desk must be able to run the paper-proven profile.  Quote
     generation lives in shadow.make_quotes (which reads shadow.CFG), so an
