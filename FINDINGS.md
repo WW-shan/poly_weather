@@ -9290,3 +9290,34 @@ ladder3、improve1、FIFO/sticky、无 stable/spread、$2K 上限）：
 size10 在 10-18→19 为 **−$77**；五窗大部分结算覆盖只有 56%–87%，不是最终盈利。
 lowest 的 NO carry 和对称 pair 都没有稳定正收益，且目标在该族的 0.80–0.95 NO
 只有 73 股/3h。**正式关闭 lowest 线，继续只做 highest NO carry。**
+
+## 268. 事件级 overround / basket discount 不单调，不作为过滤器（2026-10-23 10:xx）
+
+用目标 10-14..19 的 NO 0.80–0.95 成交，在成交时按同一 city-date 事件的所有桶
+最新 book 计算两个结构量（至少 3 个桶有 book，book age≤900s）；只有 3,277 笔能
+同时对齐 outcome 与事件 book，样本有缺口：
+
+**事件 YES mid 总和 − 1（overround）**
+
+| overround | 股数 | 结算 edge |
+|---|---:|---:|
+| < −3c | 13,735 | +3.93c |
+| −3..−1c | 540 | −21.60c |
+| −1..+1c | 922 | +2.47c |
+| +1..+3c | 631 | −2.27c |
+| > +3c | 1,161 | +1.29c |
+
+**basket discount = (N−1) − ΣNO_bid**
+
+| discount | 股数 | 结算 edge |
+|---|---:|---:|
+| <0 | 12,981 | +4.31c |
+| 0–2c | 314 | +2.71c |
+| 2–5c | 622 | −12.21c |
+| 5–10c | 1,662 | −5.24c |
+| >10c | 1,409 | +3.01c |
+
+两者都不单调，且中间/极端桶样本小；没有稳定的“事件越便宜，单桶 NO 越赚”关系。
+我们已有 individual mid/stable/spread 门，继续不使用事件级 overround 或 basket
+discount 作为硬过滤器。此结果也解释了为什么 §252 的完整篮子结构 edge 不能直接
+变成单桶报价 alpha。
