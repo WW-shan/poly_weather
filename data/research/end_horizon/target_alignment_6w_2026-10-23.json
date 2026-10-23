@@ -1,0 +1,75 @@
+{
+  "days": [
+    "2026-10-15",
+    "2026-10-16",
+    "2026-10-17",
+    "2026-10-18",
+    "2026-10-19",
+    "2026-10-20"
+  ],
+  "rows": [
+    {
+      "date": "2026-10-15",
+      "ours_realized": 537.65,
+      "ours_shares": 7249.2,
+      "target_realized": 226.46,
+      "target_shares": 40165.8,
+      "ours_edge_c": 7.42,
+      "target_edge_c": 0.56
+    },
+    {
+      "date": "2026-10-16",
+      "ours_realized": 436.76,
+      "ours_shares": 8098.0,
+      "target_realized": 494.57,
+      "target_shares": 40915.4,
+      "ours_edge_c": 5.39,
+      "target_edge_c": 1.21
+    },
+    {
+      "date": "2026-10-17",
+      "ours_realized": 447.92,
+      "ours_shares": 4857.2,
+      "target_realized": 237.64,
+      "target_shares": 38381.3,
+      "ours_edge_c": 9.22,
+      "target_edge_c": 0.62
+    },
+    {
+      "date": "2026-10-18",
+      "ours_realized": 11.45,
+      "ours_shares": 5276.2,
+      "target_realized": 444.91,
+      "target_shares": 39432.3,
+      "ours_edge_c": 0.22,
+      "target_edge_c": 1.13
+    },
+    {
+      "date": "2026-10-19",
+      "ours_realized": 219.17,
+      "ours_shares": 4862.8,
+      "target_realized": -32.83,
+      "target_shares": 36094.8,
+      "ours_edge_c": 4.51,
+      "target_edge_c": -0.09
+    },
+    {
+      "date": "2026-10-20",
+      "ours_realized": 153.02,
+      "ours_shares": 5498.4,
+      "target_realized": 162.76,
+      "target_shares": 37919.8,
+      "ours_edge_c": 2.78,
+      "target_edge_c": 0.43
+    }
+  ],
+  "totals": {
+    "ours_realized": 1805.97,
+    "ours_shares": 35841.8,
+    "ours_edge_c": 5.04,
+    "target_realized": 1533.51,
+    "target_shares": 232909.4,
+    "target_edge_c": 0.66,
+    "ours_absolute_ratio": 1.1777
+  }
+}

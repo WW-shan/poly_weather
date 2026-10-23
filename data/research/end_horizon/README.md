@@ -71,6 +71,11 @@ The earlier **+$1,495** comparison was off by one day and is withdrawn. The
 candidate is capital-efficient (about 6x unit edge) but has not exceeded the
 target on the same seven windows. It still misses the 4.0c 30-day gate. Event
 concentration is acceptable (top event **6.75%** of total; top-5 **29.3%**).
+
+`scripts/compare_target_windows.py` is the enforced alignment check (exit 2
+on any missing date). Machine-readable outputs:
+`target_alignment_7w_2026-10-23.json` and
+`target_alignment_6w_2026-10-23.json`.
 The 50/250/500 quote-cap panel is identical, so the capacity limit is the
 stable/spread/price filters, not the quote-slot cap. Details:
 `capacity_sweep_spread_2026-10-23.json`.
