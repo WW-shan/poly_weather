@@ -19,6 +19,12 @@ def test_exact_alignment_sums():
     print('exact window alignment sums           : OK')
 
 
+def test_target_file_date_maps_to_prior_start():
+    assert ctw.target_start_date('data/activity_windows/2026-10-15_24h.jsonl') == '2026-10-14'
+    assert ctw.target_start_date('data/activity_windows/2026-10-21_24h.jsonl') == '2026-10-20'
+    print('target filename date maps to start    : OK')
+
+
 def test_mismatched_dates_are_refused():
     ours = {'2026-10-14': {'realized': 1.0, 'shares': 10.0}}
     target = {'2026-10-15': {'realized': 1.0, 'shares': 10.0}}
@@ -33,4 +39,5 @@ def test_mismatched_dates_are_refused():
 
 if __name__ == '__main__':
     test_exact_alignment_sums()
+    test_target_file_date_maps_to_prior_start()
     test_mismatched_dates_are_refused()

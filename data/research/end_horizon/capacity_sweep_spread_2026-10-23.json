@@ -7,18 +7,17 @@
     "realized": 637.0, "edge_c": 6.49, "positive_windows": 6, "maxevent": 444.0
   },
   "target_window_comparison": {
-    "note": "Do not compare our 10-14..20 seven windows with the target's 10-15..21 seven windows; that is one day off.",
+    "note": "Target activity files are named by END date: 2026-10-15_24h covers 10-14 12Z..10-15 12Z, so files 10-15..21 align with replay starts 10-14..20. Files 10-14..20 cover starts 10-13..19 and are not comparable.",
     "same_seven_10_14_to_20": {
       "ours": {"realized": 1568.91, "shares": 39540.7, "edge_c": 3.97},
-      "target": {"realized": 1789.45, "shares": 270451.7, "edge_c": 0.66},
-      "our_absolute_ratio": 0.877
+      "target_files_10_15_to_21": {"realized": 1494.73, "shares": 267354.4, "edge_c": 0.56},
+      "our_absolute_ratio": 1.0497
     },
-    "common_six_10_15_to_20": {
+    "six_10_15_to_20_sensitivity": {
       "ours": {"realized": 1805.97, "shares": 35841.8, "edge_c": 5.04},
-      "target": {"realized": 1533.51, "shares": 232909.4, "edge_c": 0.66},
-      "our_absolute_ratio": 1.178
-    },
-    "target_seven_10_15_to_21": {"realized": 1494.73, "shares": 267354.3, "edge_c": 0.56}
+      "target_files_10_16_to_21": {"realized": 1268.27, "shares": 227188.5, "edge_c": 0.56},
+      "our_absolute_ratio": 1.424
+    }
   },
   "max_quotes_panel": {
     "windows_checked": ["2026-10-14T12:00:00Z", "2026-10-19T12:00:00Z"],
@@ -41,7 +40,7 @@
     "size200": {"fills": 1530, "buy": 31126.0, "shares": 38800.0, "realized": 1503.0, "edge_c": 3.87, "positive_windows": 5, "maxevent": 789.0},
     "size300": {"fills": 1508, "buy": 31736.0, "shares": 39540.0, "realized": 1569.0, "edge_c": 3.97, "positive_windows": 6, "maxevent": 1002.0},
     "size500": {"fills": 1201, "buy": 29224.0, "shares": 35780.0, "realized": 1353.0, "edge_c": 3.78, "positive_windows": 4, "maxevent": 886.0},
-    "decision": "size300 is the capacity candidate; it beats the target over the common six windows but is only 87.7% of target absolute over the same seven windows, and its edge is below the 4.0c 30-day gate"
+    "decision": "size300 is the capacity candidate; same seven windows (ours 10-14..20 vs target files 10-15..21) are +$1,568.91 vs +$1,494.73 (105.0%), but the +$74 lead is not stable and its edge is below the 4.0c 30-day gate"
   },
   "queue_stress_size300_spread4": {
     "q1": {"shares": 39540.0, "realized": 1569.0, "edge_c": 3.97, "positive_windows": 6, "maxevent": 1002.0},

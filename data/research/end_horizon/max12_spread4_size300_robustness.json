@@ -98,20 +98,21 @@
     }
   },
   "target_same_windows": {
-    "seven_10-14_to_20": {
+    "note": "Target files are named by END date; files 10-15..21 cover replay starts 10-14..20.",
+    "seven_10_14_to_20_target_files_10_15_to_21": {
+      "realized": 1494.73,
+      "shares": 267354.4,
+      "edge_c": 0.56
+    },
+    "six_10_15_to_20_target_files_10_16_to_21": {
+      "realized": 1268.27,
+      "shares": 227188.5,
+      "edge_c": 0.56
+    },
+    "earlier_target_files_10_14_to_20_starts_10_13_to_19_not_comparable": {
       "realized": 1789.45,
       "shares": 270451.7,
       "edge_c": 0.66
-    },
-    "six_10-15_to_20": {
-      "realized": 1533.51,
-      "shares": 232909.4,
-      "edge_c": 0.66
-    },
-    "seven_10-15_to_21": {
-      "realized": 1494.73,
-      "shares": 267354.3,
-      "edge_c": 0.56
     }
   },
   "event_concentration": {

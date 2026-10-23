@@ -67,14 +67,16 @@ The spread-4c size sweep peaks at **size300**: seven windows **+$1,569 /
 
 | same-window comparison | ours | target | ours / target |
 |---|---:|---:|---:|
-| seven windows 10-14..20 | +$1,568.91 / 39,540.7 sh / 3.97c | +$1,789.45 / 270,451.7 sh / 0.66c | **87.7% absolute** |
-| six windows 10-15..20 | +$1,805.97 / 35,841.8 sh / 5.04c | +$1,533.51 / 232,909.4 sh / 0.66c | **117.8% absolute** |
-| target seven 10-15..21 | not comparable (our 10-21 not settled) | +$1,494.73 / 267,354.3 sh / 0.56c | — |
+| **seven windows: ours 10-14..20 / target files 10-15..21** | +$1,568.91 / 39,540.7 sh / 3.97c | +$1,494.73 / 267,354.4 sh / 0.56c | **105.0% absolute** |
+| six-window sensitivity: ours 10-15..20 / target files 10-16..21 | +$1,805.97 / 35,841.8 sh / 5.04c | +$1,268.27 / 227,188.5 sh / 0.56c | 142.4% absolute |
 
-The earlier **+$1,495** comparison was off by one day and is withdrawn. The
-candidate is capital-efficient (about 6x unit edge) but has not exceeded the
-target on the same seven windows. It still misses the 4.0c 30-day gate. Event
-concentration is acceptable (top event **6.75%** of total; top-5 **29.3%**).
+Target activity files are named by their **END** date: `2026-10-15_24h` covers
+10-14 12Z..10-15 12Z. The correct same-seven comparison is therefore ours
+10-14..20 vs target files 10-15..21, giving **+$1,569 vs +$1,495 (105.0%)**;
+the +$1,789 figure was target's earlier 10-13..19 set. The seven-window lead is
+only **+$74**, not a stable exceed. The candidate still misses the 4.0c 30-day
+gate. Event concentration is acceptable (top event **6.75%** of total; top-5
+**29.3%**).
 
 `scripts/compare_target_windows.py` is the enforced alignment check (exit 2
 on any missing date). Machine-readable outputs:

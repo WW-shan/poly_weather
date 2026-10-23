@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Compare our replay windows with the target's activity windows by date.
 
-The only valid comparison is an exact date-set match.  A previous report
-compared our 10-14..20 seven windows with the target's 10-15..21 seven
-windows and incorrectly concluded that our absolute P&L was higher.  This
-tool refuses to align mismatched dates, so that mistake cannot recur.
+Target activity files are named by their END date: ``2026-10-15_24h.jsonl``
+covers 2026-10-14T12:00Z..2026-10-15T12:00Z, so it aligns with a replay window
+starting 2026-10-14.  The only valid comparison is an exact start-date match;
+this tool refuses to align mismatched dates.
 """
 import argparse
+import datetime as dt
 import json
 import sys
 
@@ -32,13 +33,25 @@ def load_target(path):
     data = json.load(open(path, encoding='utf-8'))
     out = {}
     for window in data.get('per_window') or []:
-        day = window['path'].split('/')[-1][:10]
+        day = target_start_date(window['path'])
         agg = window['agg']
         out[day] = {'realized': float(agg['total']),
                     'shares': float(agg['buy_sh'])}
     if not out:
         raise ValueError(f'{path}: no per_window rows')
     return out
+
+
+def target_start_date(path):
+    """Map a target activity file name to the replay start date.
+
+    ``2026-10-15_24h.jsonl`` covers 2026-10-14T12:00Z..2026-10-15T12:00Z
+    (verified from timestamps).  Its filename date is the window END, so it
+    aligns with a replay window starting 2026-10-14, not 2026-10-15.
+    """
+    end_day = path.rsplit('/', 1)[-1][:10]
+    return (dt.datetime.strptime(end_day, '%Y-%m-%d')
+            - dt.timedelta(days=1)).strftime('%Y-%m-%d')
 
 
 def compare(ours, target, days):
