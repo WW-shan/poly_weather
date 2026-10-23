@@ -376,6 +376,13 @@ def process_prints(prints, st, events_fh, now):
         if 'end' not in pos:
             e = (st.get('_end') or {}).get(f['cond'])
             if e: pos['end'] = e
+        # Keep the city-date event key with the position.  Without this, a
+        # settled condition loses its slug when the universe rotates and the
+        # long-horizon report collapses every old event into '?'.
+        if 'slug' not in pos:
+            b = (st.get('_books_last') or {}).get(f['cond']) or {}
+            if b.get('slug'):
+                pos['slug'] = b['slug']
         pos[f['leg']] += f['size']
         pos[f['leg'] + '_cost'] += f['size'] * f['price']
         st['cash'] -= f['size'] * f['price']

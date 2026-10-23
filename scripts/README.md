@@ -29,6 +29,7 @@
 |---|---|
 | `quote_engine.py` | 报价引擎: edge 过滤 + 天气门控(只挂胜方腿) + 配对补全 + 库存偏斜 + 敞口上限 |
 | `shadow.py` | **影子纸面做市**: 真实盘口+真实成交回放, 输出 fills/merges/realized/MTM |
+| `carry_gate.py` | carry 前向门: realized/unit edge/equity/maxDD/结算覆盖, 并输出逐日、到期 cohort、事件集中度 |
 | `audit_fills.py` | 逐笔审计影子盘成交(对照真实成交流与报价区间) |
 | `repair_replay.py` | 按 print 总量封顶重放账本,修正重启导致的旧 print 重复成交 |
 | `cohort_bounds.py` | 枚举未结算条件,给出修正账本下 Δbatch 的方向区间 |

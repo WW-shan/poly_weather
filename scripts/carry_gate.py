@@ -36,6 +36,9 @@ DEFAULT_DIRS = [
 ]
 
 
+EVENT_RE = re.compile(r'^(.*?-on-[a-z]+-\d+-\d{4})')
+
+
 def epoch_iso(iso):
     try:
         return dt.datetime.strptime(iso, '%Y-%m-%dT%H:%M:%SZ').replace(
@@ -55,6 +58,139 @@ def load_events(state_dir):
         except Exception:
             pass
     return out
+
+
+def event_key(slug):
+    """City-date key for a weather slug, dropping the bucket suffix."""
+    m = EVENT_RE.match(slug or '')
+    return m.group(1) if m else (slug or '?')
+
+
+def condition_meta(st):
+    """conditionId -> {end, event} from state, without re-reading the tape.
+
+    `_books_last` carries the slug for currently quoted conditions; positions
+    carry an end timestamp frozen at fill time.  Both are already in state.json,
+    so this stays cheap enough to run on every gate invocation.
+    """
+    out = {}
+    for cond, b in (st.get('_books_last') or {}).items():
+        if isinstance(b, dict) and b.get('slug'):
+            out[cond] = dict(event=event_key(b['slug']))
+    for cond, p in (st.get('positions') or {}).items():
+        if not isinstance(p, dict):
+            continue
+        x = out.setdefault(cond, {})
+        if p.get('end'):
+            x['end'] = p['end']
+        if p.get('slug'):
+            x['event'] = event_key(p['slug'])
+    for cond, end in (st.get('_end') or {}).items():
+        if end:
+            out.setdefault(cond, {})['end'] = end
+    return out
+
+
+def daily_and_cohort_stats(events, st):
+    """Split realized cash into booking-day and expiry-cohort buckets.
+
+    A fill is a buy on its print day.  MERGE and SETTLE are realized cash on
+    their booking day, and are also attributed back to the market's end date so
+    one settlement cluster cannot make a 5-day sample look like five good days.
+    Event concentration is by city-date slug when state has one.
+    """
+    meta = condition_meta(st)
+    def blank():
+        return dict(fills=0, buy=0.0, shares=0.0, merge=0.0, settle=0.0,
+                    n_real=0)
+
+    days = collections.defaultdict(blank)
+    cohorts = collections.defaultdict(blank)
+    evs = collections.defaultdict(blank)
+    for e in events:
+        typ = e.get('ev')
+        cond = e.get('cond')
+        if typ not in ('fill', 'merge', 'settle'):
+            continue
+        try:
+            ts = float(e.get('print_ts') if typ == 'fill' and e.get('print_ts')
+                       is not None else e.get('ts') or 0)
+        except Exception:
+            ts = 0.0
+        day = (dt.datetime.fromtimestamp(ts, dt.timezone.utc).strftime('%Y-%m-%d')
+               if ts > 0 else '?')
+        m = meta.get(cond) or {}
+        cohort = (m.get('end') or '')[:10] or '?'
+        event = m.get('event') or '?'
+        d = days[day]
+        c = cohorts[cohort]
+        v = evs[event]
+        if typ == 'fill':
+            try:
+                sz = float(e.get('size') or 0)
+                px = float(e.get('price') or 0)
+            except Exception:
+                sz = px = 0.0
+            for x in (d, c, v):
+                x['fills'] += 1
+                x['shares'] += sz
+                x['buy'] += sz * px
+        else:
+            try:
+                gain = float(e.get('gain') if typ == 'merge' else e.get('pnl') or 0)
+            except Exception:
+                gain = 0.0
+            d[typ] += gain
+            c[typ] += gain
+            v[typ] += gain
+            for x in (d, c, v):
+                x['n_real'] += 1
+
+    def realized(x):
+        return x['merge'] + x['settle']
+
+    def summarize(bucket):
+        vals = list(bucket.values())
+        for x in vals:
+            x['realized'] = realized(x)
+            x['unit_c'] = (x['realized'] / x['shares'] * 100.0
+                           if x['shares'] > 1e-9 else 0.0)
+        return vals
+
+    day_rows = summarize(days)
+    cohort_rows = summarize(cohorts)
+    event_rows = summarize(evs)
+    active_days = [x for x in day_rows
+                   if x['fills'] > 0 or abs(x['realized']) > 1e-9]
+    realized_days = [x for x in day_rows if x['n_real'] > 0]
+    realized_cohorts = [x for x in cohort_rows if x['n_real'] > 0]
+    realized_events = [x for x in event_rows if x['n_real'] > 0]
+    pos_days = sum(x['realized'] > 0 for x in realized_days)
+    pos_cohorts = sum(x['realized'] > 0 for x in realized_cohorts)
+    pos_events = sum(x['realized'] > 0 for x in realized_events)
+    profits = [x['realized'] for x in realized_events if x['realized'] > 0]
+    top_event_share = (max(profits) / sum(profits)
+                       if profits and sum(profits) > 1e-9 else 0.0)
+    return dict(
+        active_days=len(active_days), realized_days=len(realized_days),
+        pos_days=pos_days,
+        pos_day_frac=(pos_days / len(realized_days) if realized_days else 0.0),
+        worst_day=min((x['realized'] for x in realized_days), default=0.0),
+        best_day=max((x['realized'] for x in realized_days), default=0.0),
+        cohorts=len(cohort_rows), realized_cohorts=len(realized_cohorts),
+        pos_cohorts=pos_cohorts,
+        pos_cohort_frac=(pos_cohorts / len(realized_cohorts)
+                         if realized_cohorts else 0.0),
+        worst_cohort=min((x['realized'] for x in realized_cohorts), default=0.0),
+        best_cohort=max((x['realized'] for x in realized_cohorts), default=0.0),
+        events=len(event_rows), realized_events=len(realized_events),
+        pos_events=pos_events,
+        pos_event_frac=(pos_events / len(realized_events)
+                        if realized_events else 0.0),
+        worst_event=min((x['realized'] for x in realized_events), default=0.0),
+        best_event=max((x['realized'] for x in realized_events), default=0.0),
+        top_event_profit_share=top_event_share,
+    )
 
 
 def settle_coverage(positions, events, now=None, grace=3600):
@@ -166,6 +302,7 @@ def audit(state_dir, now=None, cap=None):
     effective_cap = float(cap if cap is not None else (log_cap or 8000.0))
     positions = st.get('positions') or {}
     cov = settle_coverage(positions, ev, now=now)
+    stats = daily_and_cohort_stats(ev, st)
     realized = float(st.get('realized') or 0)
     open_cost = sum(float(p.get('yes_cost') or 0) +
                     float(p.get('no_cost') or 0)
@@ -177,7 +314,8 @@ def audit(state_dir, now=None, cap=None):
                 equity=float(st.get('eq_mkt') or 0),
                 open_cost=open_cost,
                 max_inv=max(inventory_curve_from_log(lines), default=0.0),
-                maxdd=max_drawdown_curve(curve), cap=effective_cap, **cov)
+                maxdd=max_drawdown_curve(curve), cap=effective_cap,
+                **cov, **stats)
 
 
 def main():
@@ -215,6 +353,15 @@ def main():
               f"{s['buy']:>9,.0f}{s['edge_pct']:>7.2f}{s['unit_c']:>7.2f}{s['realized']:>9.2f}"
               f"{s['equity']:>9.2f}{s['max_inv']:>8,.0f}{s['maxdd']:>8.2f}"
               f"{s['open_cost']:>8,.0f} {s['coverage']:>6.1%}  {v}")
+        print(f"  longterm  days={s['active_days']}/{s['realized_days']} pos={s['pos_days']} "
+              f"({s['pos_day_frac']:.0%}) worst=${s['worst_day']:+,.0f} "
+              f"best=${s['best_day']:+,.0f}  cohorts={s['cohorts']}/{s['realized_cohorts']} "
+              f"pos={s['pos_cohorts']} ({s['pos_cohort_frac']:.0%}) "
+              f"worst=${s['worst_cohort']:+,.0f} best=${s['best_cohort']:+,.0f}  "
+              f"events={s['events']}/{s['realized_events']} pos={s['pos_events']} "
+              f"({s['pos_event_frac']:.0%}) worst=${s['worst_event']:+,.0f} "
+              f"best=${s['best_event']:+,.0f} "
+              f"top_event_profit={s['top_event_profit_share']:.0%}")
 
 
 if __name__ == '__main__':

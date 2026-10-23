@@ -47,5 +47,12 @@ def test_event_bootstrap_reports_event_clustered_interval():
     assert out['settle_ci'][0] <= out['settle_c'] <= out['settle_ci'][1], out
 
 
+def test_activity_lead_and_size_buckets():
+    assert [tra.lead_bucket(x) for x in (0, 3, 6, 12, 24, 48)] == [
+        '0-3h', '3-6h', '6-12h', '12-24h', '24-48h', '48h+']
+    assert [tra.size_bucket(x) for x in (1, 5, 10, 20, 50)] == [
+        '<5', '5-10', '10-20', '20-50', '50+']
+
+
 if __name__ == '__main__':
     raise SystemExit('run with pytest')

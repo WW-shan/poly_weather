@@ -17,6 +17,7 @@ part that separates a durable carry/pair mechanism from a five-day fit.
 Run: python3 scripts/target_regime_analysis.py
 """
 import collections
+import datetime as dt
 import glob
 import json
 import math
@@ -44,6 +45,7 @@ def load_positions(path, is_open):
                    px=float(r.get('curPrice') or 0),
                    realized=float(r.get('realizedPnl') or 0),
                    end=(r.get('endDate') or '')[:7],
+                   end_date=r.get('endDate') or '',
                    title=r.get('title', ''),
                    event=r.get('eventSlug', ''))
         rec['cost'] = float((r.get('initialValue') if is_open else shares * rec['avg']) or 0)
@@ -166,8 +168,135 @@ def clean_single_leg_no(closed, opened):
             continue
         if legs['no']['end'] < '2026-05':
             continue
-        out.append(legs['no'])
+        rec = dict(legs['no'])
+        rec['cid'] = cid
+        out.append(rec)
     return out
+
+
+def lead_bucket(hours):
+    if hours < 3:
+        return '0-3h'
+    if hours < 6:
+        return '3-6h'
+    if hours < 12:
+        return '6-12h'
+    if hours < 24:
+        return '12-24h'
+    if hours < 48:
+        return '24-48h'
+    return '48h+'
+
+
+def size_bucket(shares):
+    if shares < 5:
+        return '<5'
+    if shares < 10:
+        return '5-10'
+    if shares < 20:
+        return '10-20'
+    if shares < 50:
+        return '20-50'
+    return '50+'
+
+
+def activity_lead_analysis(closed, opened):
+    """Target's clean-single-leg NO fills by time-to-close and band.
+
+    This samples the target's actual BUY timestamps from the 24h/short activity
+    files.  It is not a complete monthly activity feed; use it to test whether
+    the closed-position band edge survives in a different data slice, not to
+    estimate total capacity.
+    """
+    recs = clean_single_leg_no(closed, opened)
+    meta = {x['cid']: x for x in recs}
+    rows, seen = [], set()
+    paths = (sorted(glob.glob('data/activity_samples/*.jsonl')) +
+             sorted(glob.glob('data/activity_windows/*.jsonl')))
+    for path in paths:
+        for line in open(path):
+            try:
+                r = json.loads(line)
+            except Exception:
+                continue
+            if (r.get('type') != 'TRADE' or r.get('side') != 'BUY' or
+                    (r.get('outcome') or '').lower() != 'no'):
+                continue
+            cid = r.get('conditionId')
+            x = meta.get(cid)
+            if not x or not x.get('end_date') or not x.get('end_date') <= '2026-10-19':
+                continue
+            key = (r.get('transactionHash'), r.get('timestamp'), cid,
+                   r.get('asset'), r.get('size'), r.get('price'))
+            if key in seen:
+                continue
+            seen.add(key)
+            try:
+                ts = int(r['timestamp'])
+                end = dt.datetime.strptime(x['end_date'] + 'T12:00:00Z',
+                                           '%Y-%m-%dT%H:%M:%SZ').replace(
+                    tzinfo=dt.timezone.utc).timestamp()
+                px = float(r.get('price') or 0)
+                size = float(r.get('size') or 0)
+            except Exception:
+                continue
+            lead = (end - ts) / 3600.0
+            if not (0 < lead <= 120) or not (0.70 <= px < 1.0):
+                continue
+            rows.append(dict(ts=ts, px=px, size=size, lead=lead,
+                             win=1.0 if x['px'] >= 0.5 else 0.0,
+                             month=dt.datetime.fromtimestamp(
+                                 ts, dt.timezone.utc).strftime('%Y-%m')))
+    print('\n== target clean NO BUY timestamps (activity samples, not full feed) ==')
+    print(f'files={len(paths)} fills={len(rows):,} shares={sum(r["size"] for r in rows):,.0f}')
+    if not rows:
+        return
+
+    def show(name, subset):
+        print(f'-- {name} --')
+        print(f"{'lead':>8}{'n':>7}{'shares':>10}{'win':>8}{'edge_c':>9}")
+        agg = collections.defaultdict(lambda: [0, 0.0, 0.0, 0.0])
+        for r in subset:
+            a = agg[lead_bucket(r['lead'])]
+            a[0] += 1
+            a[1] += r['size']
+            a[2] += r['size'] * r['win']
+            a[3] += r['size'] * r['px']
+        for b in ('0-3h', '3-6h', '6-12h', '12-24h', '24-48h', '48h+'):
+            if b not in agg:
+                continue
+            n, sh, pay, cost = agg[b]
+            print(f'{b:>8}{n:>7}{sh:>10,.0f}{pay/sh:>8.1%}{(pay-cost)/sh*100:>+9.2f}')
+
+    show('all 0.70-1.00', rows)
+    show('NO 0.80-0.90', [r for r in rows if 0.80 <= r['px'] < 0.90])
+    show('NO 0.90-0.95', [r for r in rows if 0.90 <= r['px'] < 0.95])
+    show('NO 0.95-1.00', [r for r in rows if r['px'] >= 0.95])
+
+    print('-- NO 0.80-0.90 by fill size --')
+    print(f"{'size':>8}{'n':>7}{'shares':>10}{'win':>8}{'edge_c':>9}")
+    band = [r for r in rows if 0.80 <= r['px'] < 0.90]
+    for b in ('<5', '5-10', '10-20', '20-50', '50+'):
+        rs = [r for r in band if size_bucket(r['size']) == b]
+        if not rs:
+            continue
+        sh = sum(r['size'] for r in rs)
+        pay = sum(r['size'] * r['win'] for r in rs)
+        cost = sum(r['size'] * r['px'] for r in rs)
+        print(f'{b:>8}{len(rs):>7}{sh:>10,.0f}{pay/sh:>8.1%}{(pay-cost)/sh*100:>+9.2f}')
+
+    print('-- monthly by band --')
+    print(f"{'month':>8}{'band':>9}{'n':>7}{'shares':>10}{'win':>8}{'edge_c':>9}")
+    for month in sorted({r['month'] for r in rows}):
+        for lo, hi in ((0.80, 0.90), (0.90, 0.95), (0.95, 1.00)):
+            rs = [r for r in rows if r['month'] == month and lo <= r['px'] < hi]
+            if not rs:
+                continue
+            sh = sum(r['size'] for r in rs)
+            pay = sum(r['size'] * r['win'] for r in rs)
+            cost = sum(r['size'] * r['px'] for r in rs)
+            print(f'{month:>8} {lo:.2f}-{hi:.2f}{len(rs):>7}'
+                  f'{sh:>10,.0f}{pay/sh:>8.1%}{(pay-cost)/sh*100:>+9.2f}')
 
 
 def cluster_totals(records, key='event'):
@@ -359,6 +488,7 @@ def main():
     longterm_no_robustness(closed, opened)
     band_durability(clean_single_leg_no(closed, opened))
     pair_cap_stability(rows)
+    activity_lead_analysis(closed, opened)
     activity_samples()
 
 

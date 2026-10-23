@@ -68,3 +68,40 @@ def test_carry_verdict_requires_equity_and_settlement_coverage():
     assert cg.carry_verdict(dict(good, age=24.0)).startswith('WAIT')
     assert 'fills' in cg.carry_verdict(dict(good, fills=50), min_fills=200)
     assert 'buy' in cg.carry_verdict(dict(good, buy=1000.0), min_buy=2000.0)
+
+
+def test_daily_cohort_and_event_attribution():
+    """A settlement cluster must not count as several independent good days."""
+    a = '0x' + 'a' * 64
+    b = '0x' + 'b' * 64
+    st = dict(
+        _books_last={
+            a: dict(slug='highest-temperature-in-london-on-october-23-2026-14c'),
+            b: dict(slug='highest-temperature-in-paris-on-october-24-2026-16c'),
+        },
+        positions={
+            a: dict(end='2026-10-23T12:00:00Z',
+                    slug='highest-temperature-in-london-on-october-23-2026-14c'),
+            b: dict(end='2026-10-24T12:00:00Z',
+                    slug='highest-temperature-in-paris-on-october-24-2026-16c'),
+        },
+    )
+    events = [
+        dict(ev='fill', ts=ep('2026-10-22T10:00:00Z'), print_ts=ep('2026-10-22T10:00:00Z'),
+             cond=a, size=100.0, price=0.85),
+        dict(ev='fill', ts=ep('2026-10-22T11:00:00Z'), print_ts=ep('2026-10-22T11:00:00Z'),
+             cond=b, size=50.0, price=0.90),
+        dict(ev='merge', ts=ep('2026-10-23T13:00:00Z'), cond=a, gain=3.0),
+        dict(ev='settle', ts=ep('2026-10-24T14:00:00Z'), cond=b, pnl=5.0),
+    ]
+    s = cg.daily_and_cohort_stats(events, st)
+    assert s['active_days'] == 3, s    # fills, merge, and settle booking days
+    assert s['realized_days'] == 2, s
+    assert s['pos_days'] == 2, s       # merge and settle days are both positive
+    assert s['cohorts'] == 2 and s['realized_cohorts'] == 2, s
+    assert s['pos_cohorts'] == 2, s
+    assert s['events'] == 2 and s['realized_events'] == 2, s
+    assert s['pos_events'] == 2, s
+    assert abs(s['top_event_profit_share'] - 5.0 / 8.0) < 1e-9, s
+    assert abs(s['worst_cohort'] - 3.0) < 1e-9, s
+    assert abs(s['best_cohort'] - 5.0) < 1e-9, s
