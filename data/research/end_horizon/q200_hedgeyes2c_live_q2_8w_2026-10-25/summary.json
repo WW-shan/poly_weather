@@ -1,0 +1,24 @@
+{
+  "generated_utc": "2026-10-24T16:32:00Z",
+  "config": {
+    "base": "q200 live parameters",
+    "hedge_yes": true,
+    "min_edge": 0.02,
+    "improve": 0,
+    "min_yes_mid": 1.0,
+    "queue_mult": 2,
+    "size": 200,
+    "premium_size": 67
+  },
+  "windows": 8,
+  "fills": 635,
+  "buy_usd": 15488.38,
+  "shares": 18590.5,
+  "realized_usd": 926.48,
+  "edge_c": 4.98,
+  "positive_windows": 6,
+  "worst_window_usd": -72.38,
+  "max_inventory_usd": 3044.81,
+  "max_event_usd": 499.11,
+  "decision": "2x FIFO still passes 4c and 6/8; q5 remains the failure point. Keep as post-gate candidate, not a current forward arm."
+}

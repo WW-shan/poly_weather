@@ -28,6 +28,17 @@
     "max_inventory_usd": 2153.14,
     "max_event_usd": 495.0
   },
+  "stress_q2": {
+    "fills": 635,
+    "buy_usd": 15488.38,
+    "shares": 18590.5,
+    "realized_usd": 926.48,
+    "edge_c": 4.98,
+    "positive_windows": "6/8",
+    "worst_window_usd": -72.38,
+    "max_inventory_usd": 3044.81,
+    "max_event_usd": 499.11
+  },
   "oos": {
     "2026-10-22": {
       "fills": 76,
