@@ -47,6 +47,11 @@ def gate_cmd(state_dir, first):
             '--min-buy', '2000', '--long-term-days', '30']
 
 
+def band_cmd(state_dir, first, out_json):
+    return [sys.executable, os.path.join(ROOT, 'scripts/forward_band_report.py'),
+            state_dir, '--since', first, '--json', out_json]
+
+
 ROW_RE = re.compile(
     r'\s(\d+(?:\.\d+)?%)\s+(PASS|FAIL:\S+)'
     r'(?:\s+(PASS|FAIL:\S+|LT_WAIT \([^)]*\)))?\s*$')
@@ -94,6 +99,8 @@ def main(argv=None):
     ap.add_argument('--long-days', type=float, default=30.0)
     ap.add_argument('--run', action='store_true')
     ap.add_argument('--force', action='store_true')
+    ap.add_argument('--no-band', action='store_true',
+                    help='skip the per-price-band settlement report')
     a = ap.parse_args(argv)
     start_file = os.path.join(ROOT, a.start_file)
     if not os.path.exists(start_file):
@@ -129,6 +136,17 @@ def main(argv=None):
                 print(f'  {stage}: FAILED rc={p.returncode}; see {out}')
                 rc = p.returncode or 1
                 continue
+            if not a.no_band:
+                band_json = out.replace('.txt', '_bands.json')
+                with open(out, 'a', encoding='utf-8') as fh:
+                    fh.write('\n\n=== PRICE BAND REPORT ===\n')
+                    bp = subprocess.run(band_cmd(f'data/{name}', first, band_json),
+                                        cwd=ROOT, stdout=fh,
+                                        stderr=subprocess.STDOUT)
+                if bp.returncode != 0:
+                    print(f'  {stage}: band report FAILED rc={bp.returncode}; see {out}')
+                    rc = bp.returncode or 1
+                    continue
             verdict = verdict_from_output(open(out, encoding='utf-8').read(), name, stage)
             if verdict == 'PASS':
                 open(done_marker, 'w').write(f'PASS\n{out}\n')

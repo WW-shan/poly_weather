@@ -37,6 +37,8 @@ python3 scripts/forward_band_report.py --since 2026-10-24T03:37:32Z \
   data/shadow_h12q200m3c500d100_8095
 ```
 
+- `forward_h12_gate.py --run` 会自动把同一份价带报告追加到 gate 输出，
+  并写 `<arm>_<stage>_bands.json`；上面的命令用于 gate 前人工预检。
 - 全 universe 覆盖和 legacy 持仓覆盖是不同口径；不得混用。
 - 未决仓位不得用 mark、近 0/1 或假 0/1 结算。
 - `forward_band_report.py` 的 `settle_c` 只含真实 0/1 结算，不含 MERGE；
