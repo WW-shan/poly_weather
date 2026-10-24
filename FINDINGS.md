@@ -11843,3 +11843,15 @@ YES 腿：
 
 复现：`scripts/target_capital_cycle.py`；证据
 `target_capital_cycle_2026-10-24.txt/.json`。
+
+## 346. 事件桶数不能作为选市：highest-temperature 样本全部是 11 桶（2026-10-24 11:5x）
+
+用 `weather_event_members_1014_1022.json` 的 929 个完整事件清单映射七窗
+q1 成交：所有命中的 highest-temperature 事件都是 **11 个桶**，没有 7/8/9/10
+桶的对照，因此“按事件桶数选市”在当前产品结构下不可检验也不可执行。
+
+同一映射下，七窗 q1 的干净单腿 NO 子样本为 **220 个条件 / 19,811 股 /
++$1,148 / +5.80c / 94.5% 条件正**；全 q1 的 +$1,792 还包含少量 YES 腿和
+MERGE，不是纯 NO carry。该结果与主候选一致，不新增桶数过滤或前向臂。
+
+证据：`weather_event_members_1014_1022.json`、`fill_m3_size200_2026-10-*.json`。
