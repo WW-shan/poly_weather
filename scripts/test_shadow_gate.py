@@ -64,6 +64,20 @@ def main():
     sh.CFG['size'] = saved['size']
     print("size=5 caps both legs                      : OK")
 
+    # A depth filter may only drop quotes that join the recorded touch.  It
+    # must not silently disable the engine when the filter is off, and it must
+    # keep an improve-above-touch quote whose queue is genuinely empty.
+    sh.CFG['improve'] = 0
+    sh.CFG['max_touch_depth'] = 50
+    out = sh.make_quotes(books, tok, vol, {COND: 0.5}, st, gate=True)
+    assert out == [], "depth 100 above cap 50 must not quote a touch join"
+    sh.CFG['max_touch_depth'] = 150
+    out = sh.make_quotes(books, tok, vol, {COND: 0.5}, st, gate=True)
+    assert len(out) == 1, out
+    sh.CFG['improve'] = saved['improve']
+    sh.CFG.pop('max_touch_depth', None)
+    print("max_touch_depth join filter               : OK")
+
     # size_map (reward-size): fixed size survives the inventory rebalance
     sh.CFG['size_map'] = {COND: 100}
     st2 = dict(positions={COND: dict(yes=500.0, no=0.0, yes_cost=150.0, no_cost=0.0,

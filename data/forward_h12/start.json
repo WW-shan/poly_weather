@@ -1,5 +1,5 @@
 {
-  "all_arms_live_utc": "2026-10-24T02:09:43Z",
+  "all_arms_live_utc": "2026-10-24T03:37:32Z",
   "arms": {
     "shadow_h12j100_8095": {
       "first_nonzero_quotes_utc": "2026-10-24T00:00:34Z",
@@ -15,6 +15,11 @@
       "first_nonzero_quotes_utc": "2026-10-24T02:09:43Z",
       "quotes": 81,
       "state_dir": "data/shadow_h12q200m3c500_8095"
+    },
+    "shadow_h12q200m3c500d100_8095": {
+      "first_nonzero_quotes_utc": "2026-10-24T03:37:32Z",
+      "quotes": 81,
+      "state_dir": "data/shadow_h12q200m3c500d100_8095"
     },
     "shadow_h12s4j200m3c500_8090": {
       "first_nonzero_quotes_utc": "2026-10-24T00:00:34Z",
@@ -45,16 +50,17 @@
   "common_start_utc": "2026-10-24T00:00:34Z",
   "complete": true,
   "current_quotes": {
-    "shadow_h12j100_8095": 15,
-    "shadow_h12j20_8095": 15,
-    "shadow_h12q200m3c500_8095": 81,
-    "shadow_h12s4j200m3c500_8090": 37,
-    "shadow_h12s4j200m3c500_8095": 88,
-    "shadow_h12s4j300_8095": 64,
-    "shadow_h12s4j300c500_8095": 62,
-    "shadow_h12s4j300m3c500_8095": 62
+    "shadow_h12j100_8095": 20,
+    "shadow_h12j20_8095": 20,
+    "shadow_h12q200m3c500_8095": 89,
+    "shadow_h12q200m3c500d100_8095": 81,
+    "shadow_h12s4j200m3c500_8090": 55,
+    "shadow_h12s4j200m3c500_8095": 102,
+    "shadow_h12s4j300_8095": 73,
+    "shadow_h12s4j300c500_8095": 78,
+    "shadow_h12s4j300m3c500_8095": 78
   },
   "note": "first nonzero heartbeat quote, not process start; gate each arm separately",
-  "observed_at_utc": "2026-10-24T02:10:53Z",
+  "observed_at_utc": "2026-10-24T03:37:32Z",
   "pending": []
 }

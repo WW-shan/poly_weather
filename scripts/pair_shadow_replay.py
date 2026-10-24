@@ -325,6 +325,7 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
              max_end=None, no_pair_completion=False,
              late_size=None, late_hours=12.0,
              min_vol24=0.0,
+             max_touch_depth=None,
              cycle=30, book_age=900):
     saved_cfg = dict(shadow.CFG)
     real_time = shadow.time.time
@@ -390,6 +391,7 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                                min_yes_mid=min_yes_mid, max_mid=max_yes_mid,
                                min_leg_price=min_leg, max_leg_price=max_leg,
                                stable_3h_tol=stable_3h, max_no_spread=max_no_spread,
+                               max_touch_depth=max_touch_depth,
                                stable_hours=stable_hours,
                                nontoxic=nontoxic,
                                exclude_threshold=exclude_threshold,
@@ -699,6 +701,9 @@ def main():
     ap.add_argument('--premium-size-min', type=float, default=0.90,
                     help='price floor for --premium-size (default 0.90)')
     ap.add_argument('--max-no-spread', type=float)
+    ap.add_argument('--max-touch-depth', type=float, default=None,
+                    help='skip a join quote when the recorded touch depth ahead '
+                         'exceeds this share count (research filter)')
     ap.add_argument('--stable-3h', type=float)
     ap.add_argument('--stable-hours', type=float, default=3.0,
                     help='lookback hours for --stable-3h (default 3; research)')
@@ -836,6 +841,7 @@ def main():
                      no_pair_completion=a.no_pair_completion,
                      late_size=a.late_size, late_hours=a.late_hours,
                      min_vol24=a.min_vol24,
+                     max_touch_depth=a.max_touch_depth,
                      complete_max_cost=a.complete_max_cost, queue=a.queue,
                      queue_mult=a.queue_mult,
                      sticky=a.sticky, settle_cutoff=settle_cutoff,

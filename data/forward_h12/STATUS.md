@@ -1,10 +1,10 @@
 # h12 forward arms (pre-registered 2026-10-23/24)
 
-Seven original near-expiry arms plus one queue-realistic twin are running in
+Seven original near-expiry arms plus two queue-realistic twins are running in
 shadow mode. They are separate from the main forward3 sample
 (`2026-10-23T12:30:00Z`) and must be judged separately.
 
-**2026-10-24 10:4x environment note:** the supervisor now runs only 14 official
+**2026-10-24 10:4x environment note:** the supervisor now runs 15 official
 forward arms plus the required data services; 76 historical shadow arms were
 stopped after consuming ~42% CPU / ~35% memory. A ~135s market-wide quote stall
 occurred at 10:28-10:30 CST; its cause is not established (local load is one
@@ -28,11 +28,18 @@ That archive is gitignored runtime data and does not change any gate.
 | `shadow_h12s4j200m3c500_8095` | 200 / 67, event cap $500, min 3h to end | < 4c | running, quoted since 00:00:34Z |
 | `shadow_h12s4j200m3c500_8090` | 200 / none, event cap $500, min 3h to end | < 4c | running, quoted since 00:00:34Z |
 | `shadow_h12q200m3c500_8095` | 200 / 67, event cap $500, min 3h to end, **queue1+sticky** | < 4c | running, quoted since 02:09:43Z |
+| `shadow_h12q200m3c500d100_8095` | 200 / 67, event cap $500, min 3h to end, **queue1+sticky, touch depth <=100** | < 4c | running, quoted since 03:37:32Z |
 
 All use `--max-hours-to-end 12`, stable3h <= 3c, ladder3 + ladder budget,
 300s books, 30s cycle, $7.5K exposure, join-touch execution. The seven
 original arms have **no queue model** and are an upper bound. The `q200` arm
 adds `--queue --queue-mult 1 --sticky`, matching the historical q1 replay.
+The `q200d100` arm is identical except for `--max-touch-depth 100`: it skips a
+join quote when the recorded touch has more than 100 shares ahead. Seven
+windows: **+$1,837 / 29,089 shares / 6.32c / 7-of-7**, top event 5.8%, top-5
+events 23.2%; 2x FIFO **+$1,430 / 6.49c / 6-of-7**, 5x **+$827 / 6.70c /
+5-of-7**. The independent 10-13 pre-window was unchanged (+$40 / 456 shares),
+so this is a separate forward A/B, not a replacement for q200 or a PASS.
 The `m3c500` arm additionally skips the last 3 hours before close: seven-window
 history is **+$1,724 / 33,011 shares / 5.22c / 6-of-7**, maxevent **$500**;
 2x FIFO is **+$1,306 / 24,353 / 5.36c / 6-of-7**. It differs from `c500` only
@@ -91,6 +98,7 @@ from process start:
 
 - original seven: 120h **2026-10-29T00:00:34Z**, 30d **2026-11-23T00:00:34Z**;
 - queue arm: 120h **2026-10-29T02:09:43Z**, 30d **2026-11-23T02:09:43Z**.
+- depth-cap arm: 120h **2026-10-29T03:37:32Z**, 30d **2026-11-23T03:37:32Z**.
 
 Gates are unchanged from `PLAN.md`: 120h unit >= 3.83c, fills >= 200,
 buy >= $2K, realized/eq_mkt > 0, real settlement coverage >= 95%,

@@ -205,3 +205,23 @@ maxDD < 25%.
   The +$1,789 figure is target's earlier 10-13..19 set and is not comparable.
   Six-window sensitivity (ours 10-15..20 / target files 10-16..21):
   +$1,805.97 vs +$1,268.27; this excludes our bad 10-14, so not the headline.
+
+## 2026-10-24 11:4x CST — depth-filter A/B pre-registered
+
+- New arm: `shadow_h12q200m3c500d100_8095`. It is the q1 queue arm plus
+  `--max-touch-depth 100`; all other parameters are unchanged.
+- First nonzero quote: **2026-10-24T03:37:32Z** (11:37:32 CST), 81 quotes.
+  120h gate due **2026-10-29T03:37:32Z**; 30-day gate due
+  **2026-11-23T03:37:32Z**.
+- Historical seven-window replay: **+$1,837 / 29,089 shares / 6.32c /
+  7-of-7**, max inventory **$4,892**, top event **5.8%**, top-5 **23.2%**.
+- Independent 10-13 pre-window: unchanged from baseline at **+$40 / 456
+  shares**. 2x FIFO: **+$1,430 / 6.49c / 6-of-7**; 5x: **+$827 / 6.70c /
+  5-of-7**.
+- The filter only affects quotes that join the recorded touch. An improve
+  quote above the touch has an empty queue and is not filtered.
+- The 120h/30-day gates are unchanged. The arm's clock starts at its own first
+  nonzero quote, not at process start and not at the common h12 start.
+- This is a selected seven-window result. It is **not** a historical PASS and
+  does not replace `shadow_h12q200m3c500_8095` as live authority. Both arms
+  are judged independently.

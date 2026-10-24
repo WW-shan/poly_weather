@@ -989,6 +989,28 @@ PROCS = {
                                     '--queue', '--queue-mult', '1', '--sticky',
                                     '--cycle', '30', '--minutes', '1440'],
                                    'scripts/shadow.py --state-dir data/shadow_h12q200m3c500_8095'),
+    # Queue-position filter discovered in the seven-window replay: skip a join
+    # quote when the recorded touch has more than 100 shares ahead.  Seven
+    # windows: +$1,837 / 29,089 shares / 6.32c / 7-of-7, top event 5.8%,
+    # top-5 events 23.2%; 2x FIFO +$1,430 / 6.49c, 5x +$827 / 6.70c.  The
+    # independent 10-13 pre-window was unchanged (+$40 / 456 shares), so this
+    # is a pre-registered forward A/B, not a PASS on the historical sample.
+    'shadow_h12q200m3c500d100_8095': ('logs_shadow_h12q200m3c500d100_8095.txt',
+                                      ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h12q200m3c500d100_8095',
+                                       '--highest-only', '--max-exposure', '7500', '--size', '200',
+                                       '--max-yes-mid', '0.7', '--min-leg-price', '0.80',
+                                       '--max-leg-price', '0.95',
+                                       '--stable-3h', '0.03', '--max-no-spread', '0.04', '--prewarm-mid',
+                                       '--fav-size', '200', '--fav-size-min', '0.80',
+                                       '--premium-size', '67', '--premium-size-min', '0.90',
+                                       '--improve', '0', '--ladder', '3', '--ladder-budget',
+                                       '--book-keep', '300', '--min-hours-to-end', '3',
+                                       '--max-hours-to-end', '12',
+                                       '--max-event-exposure', '500',
+                                       '--queue', '--queue-mult', '1', '--sticky',
+                                       '--max-touch-depth', '100',
+                                       '--cycle', '30', '--minutes', '1440'],
+                                      'scripts/shadow.py --state-dir data/shadow_h12q200m3c500d100_8095'),
     'shadow_h8l3f100_8095': ('logs_shadow_h8l3f100_8095.txt',
                              ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h8l3f100_8095',
                               '--highest-only', '--max-exposure', '7500', '--size', '100',
@@ -1054,6 +1076,7 @@ ACTIVE_DAEMONS = frozenset({
     'shadow_h12s4j300_8095', 'shadow_h12s4j300c500_8095',
     'shadow_h12s4j300m3c500_8095', 'shadow_h12s4j200m3c500_8095',
     'shadow_h12s4j200m3c500_8090', 'shadow_h12q200m3c500_8095',
+    'shadow_h12q200m3c500d100_8095',
 })
 
 # Tape freshness watch: a WEDGED daemon (proxy died) keeps its pid but stops
@@ -1396,6 +1419,7 @@ FORWARD_H12 = {
     'shadow_h12s4j200m3c500_8095': 'data/shadow_h12s4j200m3c500_8095',
     'shadow_h12s4j200m3c500_8090': 'data/shadow_h12s4j200m3c500_8090',
     'shadow_h12q200m3c500_8095': 'data/shadow_h12q200m3c500_8095',
+    'shadow_h12q200m3c500d100_8095': 'data/shadow_h12q200m3c500d100_8095',
 }
 FORWARD_H12_DIR = os.path.join(ROOT, 'data/forward_h12')
 FORWARD_H12_FIRST = os.path.join(FORWARD_H12_DIR, 'first_quotes.json')

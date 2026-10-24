@@ -14,6 +14,11 @@
     "quotes": 81,
     "state_dir": "data/shadow_h12q200m3c500_8095"
   },
+  "shadow_h12q200m3c500d100_8095": {
+    "first_nonzero_quotes_utc": "2026-10-24T03:37:32Z",
+    "quotes": 81,
+    "state_dir": "data/shadow_h12q200m3c500d100_8095"
+  },
   "shadow_h12s4j200m3c500_8090": {
     "first_nonzero_quotes_utc": "2026-10-24T00:00:34Z",
     "quotes": 43,

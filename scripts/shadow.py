@@ -72,7 +72,8 @@ CFG = dict(size=20, min_size=5, min_edge=0.01, tick=0.001, improve=1,
            flatten_naked=False, flatten_min=1.0, flatten_max_loss_frac=None,
            flatten_grace=900, flatten_max_entry=None,
            complete_naked=False, complete_min_edge=None,
-           queue=False, queue_mult=1.0, sticky=False)
+           queue=False, queue_mult=1.0, sticky=False,
+           max_touch_depth=None)
 
 _END_EPOCH = {}
 
@@ -883,6 +884,14 @@ def make_quotes(books, tok, vol, pys, st, tick=None, gate=None):
                    hours_to_end=hours_to_end)
         mid = (row['yes_bid'] + row['yes_ask']) / 2
         yo, no, edge = quote_bucket(row, CFG, inv.get(cond), pys.get(cond), p_alt=mid)
+        max_depth = CFG.get('max_touch_depth')
+        if max_depth is not None:
+            if (yo and float(yo['price']) <= float(row['yes_bid']) + 1e-9
+                    and float(row.get('yes_bid_sz') or 0) > float(max_depth)):
+                yo = None
+            if (no and float(no['price']) <= float(row['no_bid']) + 1e-9
+                    and float(row.get('no_bid_sz') or 0) > float(max_depth)):
+                no = None
         if not yo and not no: continue
         # rank by edge * flow weight: capital should sit where takers actually trade
         import math as _m
@@ -986,6 +995,9 @@ def main():
     ap.add_argument('--max-no-spread', type=float, default=None,
                     help='C37: skip buckets whose NO bid-ask spread exceeds this '
                          '(e.g. 0.02)')
+    ap.add_argument('--max-touch-depth', type=float, default=None,
+                    help='research: skip a join quote when the recorded touch '
+                         'depth ahead exceeds this share count')
     ap.add_argument('--nontoxic', action='store_true',
                     help='C38: skip favorites whose NO mid rose >2c in 1h, rose >5c '
                          'in 3h, or fell >5c in 3h (needs 3h warm-up)')
@@ -1108,6 +1120,9 @@ def main():
     if a.max_no_spread is not None:
         CFG['max_no_spread'] = a.max_no_spread
         print(f"max_no_spread = {a.max_no_spread}", flush=True)
+    if a.max_touch_depth is not None:
+        CFG['max_touch_depth'] = a.max_touch_depth
+        print(f"max_touch_depth = {a.max_touch_depth}", flush=True)
     if a.nontoxic:
         CFG['nontoxic'] = True
         print("nontoxic ON (1h >+2c / 3h >+5c / 3h <-5c skipped)", flush=True)

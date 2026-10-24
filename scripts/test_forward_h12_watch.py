@@ -119,6 +119,7 @@ def test_all_h12_arm_configs_are_pinned():
         'shadow_h12s4j200m3c500_8095': ('200', '0.95', '67', '3', '500'),
         'shadow_h12s4j200m3c500_8090': ('200', '0.90', None, '3', '500'),
         'shadow_h12q200m3c500_8095': ('200', '0.95', '67', '3', '500'),
+        'shadow_h12q200m3c500d100_8095': ('200', '0.95', '67', '3', '500'),
     }
     assert set(expected) == set(watchdog.FORWARD_H12)
     assert set(watchdog.FORWARD_H12) <= set(watchdog.ACTIVE_DAEMONS), \
@@ -142,3 +143,5 @@ def test_all_h12_arm_configs_are_pinned():
         assert val('--ladder') == '3', (name, 'ladder')
         assert val('--book-keep') == '300', (name, 'book-keep')
         assert val('--cycle') == '30', (name, 'cycle')
+    d100 = watchdog.PROCS['shadow_h12q200m3c500d100_8095'][1]
+    assert d100[d100.index('--max-touch-depth') + 1] == '100'
