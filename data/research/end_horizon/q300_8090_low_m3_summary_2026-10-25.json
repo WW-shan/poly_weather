@@ -1,0 +1,9 @@
+{
+  "generated_utc": "2026-10-24T21:16:00Z",
+  "purpose": "Capacity check for the q8090 + low m3 s150 candidate: does q size 300 use the spare inventory without losing edge?",
+  "configuration": "q 0.80-0.90, size300/fav300, min3/max12, stable3c, spread4, depth100, queue1+sticky; low 0.80-0.85 24-48h size150 min-edge3c",
+  "q_only": {"fills": 389, "buy_usd": 10796.26, "shares": 13219.62, "realized_usd": 561.05, "edge_c": 4.24, "max_inv_usd": 2313.89, "negative_windows": 3, "strict_bounds_usd": [561.05, 561.05]},
+  "combined_capped": {"fills": 622, "buy_usd": 19583.24, "shares": 23966.70, "realized_usd": 2008.83, "edge_c": 8.38, "positive_windows": "7/8", "worst_window_usd": -117.89, "max_inv_usd": 4518.22, "max_event_usd": 500.0, "strict_bounds_usd": [1941.68, 2020.68], "events": 180, "positive_events": 161, "top1_event_share_pct": 3.49, "top5_event_share_pct": 16.42},
+  "comparison_to_q200_8090": {"absolute_delta_usd": -66.11, "edge_delta_c": -0.55, "worst_delta_usd": -59.99, "maxinv_delta_usd": 203.71},
+  "decision": "Reject q300. It uses more inventory, lowers edge, lowers absolute and worsens the worst window. q200 is the capacity optimum; no further q size scan."
+}
