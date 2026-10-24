@@ -1,5 +1,12 @@
 # Time-to-end replay (2026-10-23)
 
+> **2026-10-24 16:4x data correction:** the 24–48h scans cover eight 24h
+> windows (10-14T12Z→10-22T12Z). Earlier artifacts divided shares by seven
+> days, overstating shares/day by 14.3%. Totals, edge and gate thresholds are
+> unchanged. Use `low24_48_day_count_correction_2026-10-24.json` and
+> `scripts/low_band_queue_lower.py`; corrected narrow low-band capacity is
+> **683.4 shares/day** on the old settlement snapshot, not 781.
+
 All runs use 300s books, ladder3 + ladder budget, sticky FIFO, $7.5K exposure,
 NO 0.80-0.95, stable3h <= 3c, NO spread < 2c, settlements through
 2026-10-23T11:00:00Z. `aggregate_horizons.json` is the machine-readable summary.
