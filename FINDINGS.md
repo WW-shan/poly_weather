@@ -11855,3 +11855,20 @@ q1 成交：所有命中的 highest-temperature 事件都是 **11 个桶**，没
 MERGE，不是纯 NO carry。该结果与主候选一致，不新增桶数过滤或前向臂。
 
 证据：`weather_event_members_1014_1022.json`、`fill_m3_size200_2026-10-*.json`。
+
+## 347. 桶型不能迁移：目标长期 exact 溢价在我们七窗里消失（2026-10-24 11:5x）
+
+目标长期 clean NO 0.80–0.90 的 exact 桶 realized +4.58c、between +2.55c、
+threshold +0.61c，因此曾考虑只做 exact。用 Gamma 桶标题给七窗 q1 的
+220 个干净 NO 条件分类后：
+
+| 桶型 | 条件 | 股数 | realized | edge | 条件正 |
+|---|---:|---:|---:|---:|---:|
+| exact | 161 | 12,687 | +$743.7 | **+5.86c** | 95.0% |
+| between | 54 | 6,416 | +$365.0 | **+5.69c** | 92.6% |
+| threshold | 5 | 708 | +$39.6 | **+5.59c** | 100.0% |
+
+三类几乎持平；目标样本里的 exact 溢价没有迁移到我们的 maker 队列/七窗。
+不新增 exact-only 过滤或前向臂，也不再用目标桶型差异直接改我们的选市。
+
+证据：`weather_event_members_1014_1022.json`、`fill_m3_size200_2026-10-*.json`。
