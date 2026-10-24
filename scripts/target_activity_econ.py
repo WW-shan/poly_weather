@@ -15,9 +15,9 @@ This script starts from activity prints instead:
   activity P&L   = merge cash + residual payout - buy cost
 
 It decomposes activity P&L into pair lock, residual YES, and residual NO.  The
-outcome cache is authoritative; target_closed curPrice is only a fallback for
-conditions not yet present there.  This makes the accounting reproducible and
-keeps unrealized marks out of the realized total.
+outcome cache is authoritative; target_closed is only a fallback when its
+curPrice is exactly 0/1.  Near-0/1 marks are not final outcomes.  This makes
+the accounting reproducible and keeps unrealized marks out of the total.
 
 Run:
   python3 scripts/target_activity_econ.py \
@@ -70,17 +70,17 @@ def load_outcomes(settled_path='data/settled_cache.json',
         if cond in out:
             continue
         if 'yes' in legs:
-            # A closed YES at 1 / 0 is the final outcome.  Intermediate marks
-            # are deliberately not treated as settlement.
-            if legs['yes'] >= 0.95:
-                out[cond] = (True, 'closed_price')
-            elif legs['yes'] <= 0.05:
-                out[cond] = (False, 'closed_price')
+            # Only exact final prices are settlement.  A closed-position row
+            # can still carry a live mark (e.g. 0.95), which is not a winner.
+            if legs['yes'] == 1.0:
+                out[cond] = (True, 'closed_exact')
+            elif legs['yes'] == 0.0:
+                out[cond] = (False, 'closed_exact')
         elif 'no' in legs:
-            if legs['no'] >= 0.95:
-                out[cond] = (False, 'closed_price')
-            elif legs['no'] <= 0.05:
-                out[cond] = (True, 'closed_price')
+            if legs['no'] == 1.0:
+                out[cond] = (False, 'closed_exact')
+            elif legs['no'] == 0.0:
+                out[cond] = (True, 'closed_exact')
     return out
 
 
@@ -92,6 +92,7 @@ def empty_activity():
 def load_window(path):
     """Aggregate one activity-window JSONL by condition."""
     by_cond = collections.defaultdict(empty_activity)
+    events = {}
     n_rows = 0
     for line in open(path):
         try:
@@ -102,6 +103,7 @@ def load_window(path):
         cond = row.get('conditionId')
         if not cond:
             continue
+        events.setdefault(cond, row.get('eventSlug') or row.get('title') or cond)
         typ = row.get('type')
         if typ == 'TRADE' and row.get('side') == 'BUY':
             side = (row.get('outcome') or '').lower()
@@ -114,7 +116,7 @@ def load_window(path):
                 by_cond[cond]['no_cost'] += size * px
         elif typ == 'MERGE':
             by_cond[cond]['merge_sh'] += _f(row.get('size'))
-    return dict(by_cond=by_cond, n_rows=n_rows, path=path)
+    return dict(by_cond=by_cond, events=events, n_rows=n_rows, path=path)
 
 
 def decompose(activity, outcomes):
@@ -161,6 +163,54 @@ def decompose(activity, outcomes):
     agg['unit_c'] = (agg['total'] / agg['buy_sh'] * 100.0
                      if agg['buy_sh'] else 0.0)
     return agg, missing
+
+
+def unresolved_event_bounds(activity, outcomes, events):
+    """Bound unresolved P&L under one-YES-per-event exclusivity.
+
+    For each temperature event exactly one bucket resolves YES and every other
+    bucket resolves NO.  The two admissible extremes are therefore: a YES
+    winner outside the unresolved set (all unresolved residual NO shares pay),
+    or one unresolved bucket wins YES.  Conversion is value-neutral under
+    every outcome, so this bound also covers converted adjacent-NO inventory.
+
+    This is an accounting range, not a mark-to-market estimate.  It deliberately
+    does not choose a winner for unresolved conditions.
+    """
+    known = {cond: row for cond, row in activity.items() if cond in outcomes}
+    known_agg, _ = decompose(known, outcomes)
+    missing = [cond for cond in activity if cond not in outcomes]
+    by_event = collections.defaultdict(list)
+    for cond in missing:
+        row = activity[cond]
+        yes_sh, no_sh = row['yes_sh'], row['no_sh']
+        yes_avg = row['yes_cost'] / yes_sh if yes_sh else 0.0
+        no_avg = row['no_cost'] / no_sh if no_sh else 0.0
+        merged = min(row['merge_sh'], yes_sh, no_sh)
+        resid_yes, resid_no = yes_sh - merged, no_sh - merged
+        fixed = (merged * (1.0 - yes_avg - no_avg)
+                 - resid_yes * yes_avg - resid_no * no_avg)
+        by_event[events.get(cond) or cond].append(
+            dict(cond=cond, fixed=fixed, resid_yes=resid_yes,
+                 resid_no=resid_no))
+
+    lower = upper = known_agg['total']
+    for rows in by_event.values():
+        common = (sum(x['fixed'] for x in rows)
+                  + sum(x['resid_no'] for x in rows))
+        deltas = [x['resid_yes'] - x['resid_no'] for x in rows]
+        lower += common + min([0.0] + deltas)
+        upper += common + max([0.0] + deltas)
+    missing_shares = sum(activity[c]['yes_sh'] + activity[c]['no_sh']
+                         for c in missing)
+    missing_cost = sum(activity[c]['yes_cost'] + activity[c]['no_cost']
+                       for c in missing)
+    return dict(known_total=known_agg['total'], lower=lower, upper=upper,
+                known_conditions=known_agg['conditions'],
+                missing_conditions=len(missing),
+                missing_shares=missing_shares,
+                missing_cost=missing_cost,
+                events=len(by_event))
 
 
 def closed_realized(closed_path, conds=None, date_lo=None, date_hi=None):
@@ -222,6 +272,7 @@ def main():
         raise SystemExit(f'no non-empty activity windows match {a.glob!r}')
 
     all_activity = collections.defaultdict(empty_activity)
+    all_events = {}
     per_window = []
     for path in files:
         window = load_window(path)
@@ -232,9 +283,14 @@ def main():
             dst = all_activity[cond]
             for key in dst:
                 dst[key] += row[key]
+            all_events.setdefault(cond, window['events'][cond])
 
     total, missing = decompose(all_activity, outcomes)
+    bounds = unresolved_event_bounds(all_activity, outcomes, all_events)
     print_result('TOTAL (deduplicated by condition)', total, missing)
+    if missing:
+        print(f"unresolved event bounds=${bounds['lower']:+,.0f} .. "
+              f"${bounds['upper']:+,.0f} (one YES per event; not a mark)")
     closed_pnl, closed_rows = closed_realized(a.closed, set(all_activity))
     print(f"closed rows for the same conditions: {closed_rows:,}  "
           f"realized=${closed_pnl:+,.0f} (includes merge proceeds; not a "
@@ -243,6 +299,7 @@ def main():
     if a.json:
         payload = dict(files=files, per_window=per_window,
                        total=dict(total), missing_total=len(missing),
+                       bounds=bounds,
                        closed_rows=closed_rows, closed_realized=closed_pnl)
         with open(a.json, 'w') as fh:
             json.dump(payload, fh, indent=1)

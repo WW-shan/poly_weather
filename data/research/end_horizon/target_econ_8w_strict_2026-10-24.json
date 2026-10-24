@@ -1,0 +1,212 @@
+{
+ "files": [
+  "data/activity_windows/2026-10-15_24h.jsonl",
+  "data/activity_windows/2026-10-16_24h.jsonl",
+  "data/activity_windows/2026-10-17_24h.jsonl",
+  "data/activity_windows/2026-10-18_24h.jsonl",
+  "data/activity_windows/2026-10-19_24h.jsonl",
+  "data/activity_windows/2026-10-20_24h.jsonl",
+  "data/activity_windows/2026-10-21_24h.jsonl",
+  "data/activity_windows/2026-10-22_24h.jsonl"
+ ],
+ "per_window": [
+  {
+   "path": "data/activity_windows/2026-10-15_24h.jsonl",
+   "agg": {
+    "conditions": 613,
+    "buy_sh": 40185.44637400001,
+    "buy_cost": 20572.696803974643,
+    "yes_sh": 18066.528018,
+    "no_sh": 22118.918355999984,
+    "merge_sh": 9448.072449000007,
+    "resid_yes_sh": 8618.455568999998,
+    "resid_no_sh": 12670.845907000015,
+    "pair_lock": 214.6429881834929,
+    "resid_yes": -44.30866710666445,
+    "resid_no": 51.6776379485198,
+    "total": 222.01195902534823,
+    "unit_c": 0.552468565258964
+   },
+   "missing": 0
+  },
+  {
+   "path": "data/activity_windows/2026-10-16_24h.jsonl",
+   "agg": {
+    "conditions": 588,
+    "buy_sh": 40878.192497000025,
+    "buy_cost": 20925.063156973025,
+    "yes_sh": 18460.414066999998,
+    "no_sh": 22417.778430000002,
+    "merge_sh": 10594.362344999996,
+    "resid_yes_sh": 7866.051721999997,
+    "resid_no_sh": 11823.416085000003,
+    "pair_lock": 172.36161819570808,
+    "resid_yes": 82.13130130220719,
+    "resid_no": 240.6481465290682,
+    "missing_conditions": 2,
+    "missing_buy_sh": 77.233334,
+    "missing_buy_cost": 25.981899999999992,
+    "total": 495.1410660269835,
+    "unit_c": 1.211259685866299
+   },
+   "missing": 2
+  },
+  {
+   "path": "data/activity_windows/2026-10-17_24h.jsonl",
+   "agg": {
+    "conditions": 570,
+    "buy_sh": 38283.877315999984,
+    "buy_cost": 20068.30564798218,
+    "yes_sh": 16108.44798199999,
+    "no_sh": 22175.429333999997,
+    "merge_sh": 9656.696994999997,
+    "resid_yes_sh": 6451.750987000003,
+    "resid_no_sh": 12518.732339000004,
+    "pair_lock": 130.69248856796253,
+    "resid_yes": 162.384202004499,
+    "resid_no": -81.20412755464064,
+    "missing_conditions": 3,
+    "missing_buy_sh": 171.121974,
+    "missing_buy_cost": 143.14211200010917,
+    "total": 211.87256301782088,
+    "unit_c": 0.553425039133309
+   },
+   "missing": 3
+  },
+  {
+   "path": "data/activity_windows/2026-10-18_24h.jsonl",
+   "agg": {
+    "conditions": 601,
+    "buy_sh": 39346.87007999998,
+    "buy_cost": 19487.567491977803,
+    "yes_sh": 18014.908219000015,
+    "no_sh": 21331.961861000025,
+    "merge_sh": 9748.398532999996,
+    "resid_yes_sh": 8266.509686000005,
+    "resid_no_sh": 11583.563327999995,
+    "pair_lock": 107.65860636389513,
+    "resid_yes": -21.91252168768387,
+    "resid_no": 319.42306334600335,
+    "missing_conditions": 2,
+    "missing_buy_sh": 90.40605099999999,
+    "missing_buy_cost": 45.77315499988129,
+    "total": 405.1691480222146,
+    "unit_c": 1.0297366657079088
+   },
+   "missing": 2
+  },
+  {
+   "path": "data/activity_windows/2026-10-19_24h.jsonl",
+   "agg": {
+    "conditions": 594,
+    "buy_sh": 36119.77129599998,
+    "buy_cost": 18599.42444197786,
+    "yes_sh": 15497.292959000008,
+    "no_sh": 20622.478336999986,
+    "merge_sh": 8154.307359999999,
+    "resid_yes_sh": 7342.985598999996,
+    "resid_no_sh": 12468.170977000003,
+    "pair_lock": 28.088910395855425,
+    "resid_yes": -48.21390959043037,
+    "resid_no": -13.39088278328576,
+    "total": -33.5158819778607,
+    "unit_c": -0.09279095845651814
+   },
+   "missing": 0
+  },
+  {
+   "path": "data/activity_windows/2026-10-20_24h.jsonl",
+   "agg": {
+    "conditions": 584,
+    "buy_sh": 38067.047093999994,
+    "buy_cost": 19385.718875944924,
+    "yes_sh": 17110.227324999996,
+    "no_sh": 20956.819769,
+    "merge_sh": 8918.814926000001,
+    "resid_yes_sh": 8191.412398999997,
+    "resid_no_sh": 12038.004843000002,
+    "pair_lock": 251.1088221986433,
+    "resid_yes": 173.50938694784963,
+    "resid_no": -257.86426909143285,
+    "total": 166.75394005506013,
+    "unit_c": 0.4380532580929908
+   },
+   "missing": 0
+  },
+  {
+   "path": "data/activity_windows/2026-10-21_24h.jsonl",
+   "agg": {
+    "conditions": 570,
+    "buy_sh": 35633.423752000024,
+    "buy_cost": 17829.388507984906,
+    "yes_sh": 17409.752582000016,
+    "no_sh": 18223.671169999998,
+    "merge_sh": 8894.190418999997,
+    "resid_yes_sh": 8515.562162999999,
+    "resid_no_sh": 9329.480750999997,
+    "pair_lock": 243.00473848346903,
+    "resid_yes": -187.84263924671558,
+    "resid_no": -125.22571122165917,
+    "missing_conditions": 9,
+    "missing_buy_sh": 162.628761,
+    "missing_buy_cost": 109.88988100007795,
+    "total": -70.06361198490572,
+    "unit_c": -0.19662329523127345
+   },
+   "missing": 9
+  },
+  {
+   "path": "data/activity_windows/2026-10-22_24h.jsonl",
+   "agg": {
+    "conditions": 509,
+    "buy_sh": 41078.193291999974,
+    "buy_cost": 21455.78375596703,
+    "yes_sh": 20598.688653000005,
+    "no_sh": 20479.504639000002,
+    "merge_sh": 9722.104444000002,
+    "resid_yes_sh": 10876.584208999993,
+    "resid_no_sh": 10757.400195000002,
+    "pair_lock": 171.64248248587393,
+    "resid_yes": 54.07862426256713,
+    "resid_no": -17.351066715450546,
+    "missing_conditions": 73,
+    "missing_buy_sh": 3135.1680009999986,
+    "missing_buy_cost": 1681.9631550014415,
+    "total": 208.37004003299052,
+    "unit_c": 0.5072522020426123
+   },
+   "missing": 73
+  }
+ ],
+ "total": {
+  "conditions": 2560,
+  "buy_sh": 309592.8217009999,
+  "buy_cost": 158323.94868278303,
+  "yes_sh": 141266.25980500024,
+  "no_sh": 168326.56189599994,
+  "merge_sh": 89905.15235500004,
+  "resid_yes_sh": 51361.10744999998,
+  "resid_no_sh": 78421.40954100002,
+  "pair_lock": 1430.9941542140932,
+  "resid_yes": -131.8939159663192,
+  "resid_no": 306.63898396987537,
+  "missing_conditions": 78,
+  "missing_buy_sh": 3636.558120999999,
+  "missing_buy_cost": 2006.7502030015098,
+  "total": 1605.7392222176495,
+  "unit_c": 0.5186616451231703
+ },
+ "missing_total": 78,
+ "bounds": {
+  "known_total": 1605.7392222176495,
+  "lower": 1044.337544216139,
+  "upper": 2361.7636832161384,
+  "known_conditions": 2560,
+  "missing_conditions": 78,
+  "missing_shares": 3636.558120999999,
+  "missing_cost": 2006.7502030015098,
+  "events": 23
+ },
+ "closed_rows": 3002,
+ "closed_realized": -2240.510299999998
+}

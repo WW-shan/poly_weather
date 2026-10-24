@@ -47,6 +47,17 @@ def main():
     assert yo and yo['size'] == 300, yo
     print('premium cap still limits 0.90-0.95 NO to 67: OK')
 
+    # A small long-dated base with a larger near-expiry sleeve must not create
+    # a naked cheap-YES quote when the favourite floor blocks YES initiation.
+    for hours, want in ((13, 20), (10, 200)):
+        yo, no = run(bucket(0.10, 0.12, 0.88, 0.90, hours), size=20,
+                     late_size=200, late_hours=12, min_leg_price=0.80,
+                     max_leg_price=0.95, premium_size=67,
+                     premium_size_min=0.90)
+        assert yo is None, (hours, yo)
+        assert no and no['size'] == want, (hours, no)
+    print('base20 / late200 keeps NO-only tier and 12h boundary: OK')
+
 
 if __name__ == '__main__':
     main()

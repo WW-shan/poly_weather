@@ -479,31 +479,34 @@
   }
  ],
  "target_comparison": {
-  "target_7w": {
-   "total": 1460.6690061845488,
-   "shares": 268538.0,
-   "edge_c": 0.5439343926216015,
-   "coverage": null,
-   "source": "target_activity_econ_7w_aligned"
+  "status": "unresolved_bounds",
+  "target_7w_strict": {
+   "total": 1397.3691821846596,
+   "shares": 268514.6284089998,
+   "edge_c": 0.5204070967992833,
+   "coverage": 0.9976326258504906,
+   "unresolved_conditions": 12,
+   "unresolved_buy_cost": 324.78704800006847,
+   "bounds": [1300.7878301845913, 1461.039242184591],
+   "source": "target_econ_7w_strict_2026-10-24.json"
   },
-  "target_8w_provisional": {
-   "total": 232.0,
-   "shares": 41614.0,
-   "edge_c": 0.56,
-   "coverage": 0.938,
-   "source": "target_activity_econ_2026-10-21_to_22"
-  },
-  "target_8w_provisional_total": {
-   "total": 1692.6690061845488,
-   "shares": 310152.0,
-   "edge_c": 0.5457546642241703
+  "target_8w_strict": {
+   "known_total": 1605.7392222176495,
+   "shares": 309592.8217009999,
+   "edge_c": 0.5186616451231703,
+   "coverage": 0.9874836808113019,
+   "unresolved_conditions": 78,
+   "unresolved_buy_cost": 2006.7502030015098,
+   "bounds": [1044.337544216139, 2361.7636832161384],
+   "source": "target_econ_8w_strict_2026-10-24.json"
   },
   "ours_8w": {
    "total": 1563.0,
    "shares": 33051.0,
    "edge_c": 4.729055096668785
   },
-  "ours_absolute_ratio": 0.9233937611483558,
-  "note": "Target 8th is 93.8% covered and excludes 84 unresolved conditions; provisional, not a final gate."
+  "ours_absolute_ratio_known_target": 0.9733827281893082,
+  "ours_absolute_ratio_target_bounds": [1.4966411417684713, 0.6617934101543025],
+  "note": "Near-0/1 marks are excluded. Bounds use exactly one YES per temperature event and are not marks. Target 10-24 events were not closed at this cutoff, so the 8w comparison remains unresolved."
  }
 }

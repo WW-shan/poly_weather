@@ -1,0 +1,70 @@
+{
+ "start": "2026-10-14T12:00:00Z",
+ "end": "2026-10-21T12:00:00Z",
+ "days": 7.0,
+ "bands": {
+  "0-3": {
+   "prints": 2021,
+   "shares": 65572.29446100006,
+   "conditions": 354,
+   "direct_no": 250,
+   "comp_yes": 1771,
+   "shares_per_day": 9367.470637285722
+  },
+  "3-6": {
+   "prints": 2728,
+   "shares": 81741.63491199998,
+   "conditions": 529,
+   "direct_no": 414,
+   "comp_yes": 2314,
+   "shares_per_day": 11677.376415999997
+  },
+  "6-9": {
+   "prints": 3782,
+   "shares": 119872.8351870004,
+   "conditions": 628,
+   "direct_no": 478,
+   "comp_yes": 3304,
+   "shares_per_day": 17124.690741000057
+  },
+  "9-12": {
+   "prints": 2927,
+   "shares": 101868.00158400014,
+   "conditions": 593,
+   "direct_no": 261,
+   "comp_yes": 2666,
+   "shares_per_day": 14552.571654857164
+  },
+  "12-24": {
+   "prints": 7480,
+   "shares": 295599.3127739995,
+   "conditions": 999,
+   "direct_no": 483,
+   "comp_yes": 6997,
+   "shares_per_day": 42228.47325342851
+  },
+  "24-48": {
+   "prints": 7136,
+   "shares": 294343.4241170013,
+   "conditions": 984,
+   "direct_no": 445,
+   "comp_yes": 6691,
+   "shares_per_day": 42049.060588143046
+  },
+  "48-72": {
+   "prints": 524,
+   "shares": 20473.140312999996,
+   "conditions": 182,
+   "direct_no": 21,
+   "comp_yes": 503,
+   "shares_per_day": 2924.734330428571
+  }
+ },
+ "fill_cap_check_9_12": {
+  "n": 326,
+  "shares": 9736.814649000002,
+  "at_cap": 28,
+  "at_cap_200": 6,
+  "at_cap_67": 22
+ }
+}

@@ -2,6 +2,7 @@
 """Tests for target_activity_econ accounting helpers."""
 import os
 import sys
+import json
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import target_activity_econ as tae
@@ -57,6 +58,52 @@ def test_unresolved_condition_is_excluded_not_marked():
     assert agg['total'] == 0.0
     assert agg['missing_buy_cost'] == 10.0
     assert agg['missing_buy_sh'] == 20.0
+
+
+def test_event_bounds_allow_one_bucket_yes_and_others_no():
+    activity = {
+        'c1': dict(yes_sh=10.0, yes_cost=2.0,
+                   no_sh=2.0, no_cost=1.4, merge_sh=0.0),
+        'c2': dict(yes_sh=1.0, yes_cost=0.1,
+                   no_sh=10.0, no_cost=8.0, merge_sh=0.0),
+    }
+    bounds = tae.unresolved_event_bounds(
+        activity, {}, {'c1': 'e1', 'c2': 'e1'})
+    assert bounds['known_total'] == 0.0
+    assert abs(bounds['lower'] - (-8.5)) < 1e-12
+    assert abs(bounds['upper'] - 8.5) < 1e-12
+
+
+def test_event_bounds_without_metadata_are_per_condition():
+    activity = {
+        'c1': dict(yes_sh=5.0, yes_cost=0.5,
+                   no_sh=0.0, no_cost=0.0, merge_sh=0.0),
+        'c2': dict(yes_sh=0.0, yes_cost=0.0,
+                   no_sh=5.0, no_cost=4.0, merge_sh=0.0),
+    }
+    bounds = tae.unresolved_event_bounds(activity, {}, {})
+    assert abs(bounds['lower'] - (-4.5)) < 1e-12
+    assert abs(bounds['upper'] - 5.5) < 1e-12
+
+
+def test_outcome_fallback_requires_exact_zero_or_one(tmp_path):
+    settled = tmp_path / 'settled.json'
+    closed = tmp_path / 'closed.jsonl'
+    settled.write_text('{}')
+    rows = [
+        dict(conditionId='near_yes', outcome='Yes', curPrice=0.95),
+        dict(conditionId='near_no', outcome='No', curPrice=0.05),
+        dict(conditionId='yes_won', outcome='Yes', curPrice=1.0),
+        dict(conditionId='no_won', outcome='No', curPrice=1.0),
+        dict(conditionId='yes_by_no_zero', outcome='No', curPrice=0.0),
+    ]
+    closed.write_text('\n'.join(json.dumps(x) for x in rows) + '\n')
+    outcomes = tae.load_outcomes(str(settled), str(closed))
+    assert 'near_yes' not in outcomes
+    assert 'near_no' not in outcomes
+    assert outcomes['yes_won'][0] is True
+    assert outcomes['no_won'][0] is False
+    assert outcomes['yes_by_no_zero'][0] is True
 
 
 if __name__ == '__main__':
