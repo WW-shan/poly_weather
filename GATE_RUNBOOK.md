@@ -20,6 +20,8 @@
   （q200 h2 + 低带 s100，同一 $7,500 暴露 / $500 事件 cap / 300 条件上限）
 - **新共享库存主候选**：`shadow_combined_q200h2_low_m3_s150_8095`
   （q200 h2 不变；低带 min-edge 3c、size150；同一 $7,500 / $500 / 300 条件）
+- **单位 edge 前向 A/B**：`shadow_combined_q200_8090_low_m3_s150_8095`
+  （只把 q 的 `max-leg 0.95 -> 0.90`，其余同 m3 s150）
 - 低带、fair-value、nowcast 事件、max24/max48、盘口/时间过滤均不晋级
 
 ## 时间点（CST）
@@ -40,6 +42,7 @@
 | low24_48_8085_h2_s100 首个非零报价后 120h/30d | **2026-10-30 02:34 / 2026-11-24 02:34**，独立判定 |
 | combined_q200h2_low_s100 首个非零报价后 120h/30d | **2026-10-30 03:49 / 2026-11-24 03:49**，独立判定 |
 | combined_q200h2_low_m3_s150 首个非零报价后 120h/30d | **2026-10-30 04:54 / 2026-11-24 04:54**，独立判定 |
+| combined_q200_8090_low_m3_s150 首个非零报价后 120h/30d | **2026-10-30 05:08 / 2026-11-24 05:08**，独立判定 |
 
 ## 每次 gate 前先跑
 
@@ -52,6 +55,7 @@ python3 scripts/ledger_audit.py --state-dir data/shadow_h12q200m3c500_8095
 python3 scripts/ledger_audit.py --state-dir data/shadow_h12q200m3c500d100_8095
 python3 scripts/ledger_audit.py --state-dir data/shadow_combined_q200h2_low_s100_8095
 python3 scripts/ledger_audit.py --state-dir data/shadow_combined_q200h2_low_m3_s150_8095
+python3 scripts/ledger_audit.py --state-dir data/shadow_combined_q200_8090_low_m3_s150_8095
 python3 scripts/forward_band_report.py --since 2026-10-24T02:09:43Z \
   --json data/snapshots/forward_band_q200_120h.json \
   data/shadow_h12q200m3c500_8095
@@ -389,5 +393,35 @@ python3 scripts/combined_shadow.py \
   --state-dir data/shadow_combined_q200h2_low_m3_s150_8095 \
   --max-exposure 7500 --max-event 500 --max-quotes 300 \
   --low-size 150 --low-min-edge 0.03 \
+  --settle-fetch-cycles 40 --book-keep 300 --cycle 30 --minutes 1440
+```
+
+## 单位 edge 前向 A/B：combined_q200_8090_low_m3_s150（已启动）
+
+预注册：`data/research/end_horizon/prereg_combined_q200_8090_low_m3_s150_2026-10-25.json`。
+与 full-q m3 s150 只差 q sleeve 的 `max-leg-price 0.95 -> 0.90`；低带仍为
+24–48h NO 0.80–0.85、size150、min-edge 3c。八窗严格 0/1 结算：
+
+- q 0.80–0.90 **383 fills / 12,477 股 / +$627.26 / 5.03c**；单独看 edge
+  与 full-q 相同，但少了一半股数。
+- 组合共享 cap 后 **617 fills / 23,224 股 / +$2,074.94 / 8.93c /
+  7-of-8 / 最差 −$57.89 / maxinv $4,315 / maxevent $500 /
+  strict $2,007.79–$2,086.79**。
+- 这是第一个同时高于目标长期 clean NO **7.63c** 和八窗 strict 上界
+  **$1,812.71** 的组合：单位 edge 高 **1.30c**、严格下界高 **$195.08**；
+  但绝对额比 full-q m3 s150 少 **$634.54**，且 10-13 OOS 只有 26 fills、
+  top5 事件 **98.72%**，不能提前判 PASS。
+
+已于 **2026-10-25 05:06:28 CST** 启动（watchdog PID **95578**、
+shadow PID **95718**）；首个非零报价 **05:08:38 CST /
+2026-10-24T21:08:38Z**（4 quotes，首轮仅 low sleeve，q 尚未进入 3–12h）。
+120h 门 **2026-10-30 05:08:38 CST**、30 天门 **2026-11-24 05:08:38 CST**，
+独立判定。仍 **NO-GO**，不上真钱。
+
+```bash
+python3 scripts/combined_shadow.py \
+  --state-dir data/shadow_combined_q200_8090_low_m3_s150_8095 \
+  --max-exposure 7500 --max-event 500 --max-quotes 300 \
+  --q-max-leg 0.90 --low-size 150 --low-min-edge 0.03 \
   --settle-fetch-cycles 40 --book-keep 300 --cycle 30 --minutes 1440
 ```

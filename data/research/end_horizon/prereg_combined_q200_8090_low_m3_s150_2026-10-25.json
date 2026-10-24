@@ -1,7 +1,7 @@
 {
   "id": "combined_q200_8090_low_m3_s150",
   "created_utc": "2026-10-24T21:05:30Z",
-  "status": "preregistered_before_forward_start",
+  "status": "forward_running",
   "hypothesis": "The q200 0.90-0.95 high band is the drag: it contributes most shares but only ~2.95c paired edge. Truncating q at 0.90 while keeping the low m3 s150 sleeve raises combined unit edge above the target's 7.63c long-run clean-NO benchmark while the strict absolute lower bound still exceeds the target eight-window upper bound.",
   "base": "combined_q200h2_low_m3_s150_8095",
   "only_changes": [
@@ -101,12 +101,18 @@
   "forward": {
     "state_dir": "data/shadow_combined_q200_8090_low_m3_s150_8095",
     "log": "logs_shadow_combined_q200_8090_low_m3_s150_8095.txt",
-    "process_start_utc": null,
-    "watchdog_pid": null,
-    "shadow_pid": null,
-    "official_start_utc": null,
-    "gate_120h_utc": null,
-    "gate_30d_utc": null
+    "process_start_utc": "2026-10-24T21:06:28Z",
+    "process_start_cst": "2026-10-25 05:06:28",
+    "watchdog_pid": 95578,
+    "shadow_pid": 95718,
+    "official_start_utc": "2026-10-24T21:08:38Z",
+    "official_start_cst": "2026-10-25 05:08:38",
+    "first_nonzero_quotes": 4,
+    "gate_120h_utc": "2026-10-29T21:08:38Z",
+    "gate_120h_cst": "2026-10-30 05:08:38",
+    "gate_30d_utc": "2026-11-23T21:08:38Z",
+    "gate_30d_cst": "2026-11-24 05:08:38",
+    "note": "First quotes were low-sleeve only because q200 was outside its 3-12h window; ledger audit OK."
   },
   "gates": {
     "120h": {"unit_edge_c_min": 3.83, "fills_min": 200, "buy_usd_min": 2000, "settlement_coverage_min": 0.95, "realized_positive": true, "eq_mkt_positive": true, "max_drawdown_frac_max": 0.25},
