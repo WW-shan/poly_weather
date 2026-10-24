@@ -1,0 +1,65 @@
+# Forward Gate Runbook（2026-10-24）
+
+这是当前 q200/d100 前向样本的操作清单。它不改变任何预注册阈值，也不授权实盘。
+
+## 当前唯一主线
+
+- 主前向：`shadow_h12q200m3c500_8095`（q200 queue1+sticky）
+- 独立对照：`shadow_h12q200m3c500d100_8095`（再加 depth100）
+- 六条 forward3：`h8l3j100/20`、`h8l3f100/50/20`、`h8tier`
+- 低带、fair-value、nowcast 事件、max24/max48、盘口/时间过滤均不晋级
+
+## 时间点（CST）
+
+| 时间 | 动作 |
+|---|---|
+| 2026-10-27 20:00 | 低带 settle cutoff；重跑 10-20/21 剩余未决条件（watchlist，不晋级） |
+| 2026-10-28 20:30 | 六条 forward3 的 120h gate |
+| 2026-10-29 10:09 | q200 的 120h gate |
+| 2026-10-29 11:37 | d100 的 120h gate |
+| 2026-11-22 20:30 | forward3 的 30 天 gate |
+| 2026-11-23 10:09 / 11:37 | q200/d100 的 30 天 gate |
+
+## 每次 gate 前先跑
+
+```bash
+python3 scripts/forward_gap_report.py --since 2026-10-24T04:30:47Z
+python3 scripts/cohort_coverage.py --family highest \
+  --end 2026-10-22T12:00:00Z --end 2026-10-23T12:00:00Z \
+  --end 2026-10-24T12:00:00Z
+python3 scripts/ledger_audit.py --state-dir data/shadow_h12q200m3c500_8095
+python3 scripts/ledger_audit.py --state-dir data/shadow_h12q200m3c500d100_8095
+```
+
+- 全 universe 覆盖和 legacy 持仓覆盖是不同口径；不得混用。
+- 未决仓位不得用 mark、近 0/1 或假 0/1 结算。
+- 前向窗口中途不 prune、不重启、不改参数；出现 ≥90s 缺口按既定规则记录/归档。
+
+## 120h 门（逐臂独立）
+
+```bash
+python3 scripts/forward3_gate.py --run   # 六条 forward3，10-28 20:30 CST 后
+python3 scripts/forward_h12_gate.py --run # 九条 h12，10-29 后逐臂判定
+```
+
+门槛：unit **≥3.83c/股**、fills **≥200**、买入 **≥$2K**、真实结算覆盖
+**≥95%**、realized>0、eq_mkt>0、maxDD<25% cap。
+
+## 30 天门（逐臂独立）
+
+沿用同一 gate 脚本的 `--long-days 30` 路径。门槛：unit **≥4.0c/股**、
+正 cohort **≥55%**、top-event 利润 **≤25%**、覆盖/资金/回撤同上。
+
+## 分支
+
+- **q200/d100 120h 失败**：不上实盘；不调参补救，保留历史研究记录，等新的
+  独立样本或新策略。
+- **120h 通过但 30 天未到**：继续观察，不上实盘；30 天未过不得用 120h 代替。
+- **30 天通过**：才进入“是否需要最小实盘 probe”的用户决策；仍需账户、
+  SDK/preflight、真实 post-only 小单和结算链路验证。
+- **低带/fair-value/max24 等**：即使历史点估计通过，也不能替代 q200/d100
+  的前向门；不得因单日结果重开。
+
+## 当前结论
+
+**NO-GO**。没有任何策略已同时通过 120h、30 天、全量真实结算和实盘前置。
