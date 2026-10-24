@@ -1,0 +1,30 @@
+allow-file: 5,954 conditions, matched universe 5,954
+window 2026-10-20T12:00:00Z .. 2026-10-21T12:00:00Z: 369,923 books, 60,255 prints, 5,954 highest conds
+
+h8s5_i0: fills=106 buy=$1,171 sh=1,536 NO$=98.6% merged=131 merge/buy=8.5% pc=0.9680
+  REALIZED merge=$8 settle=$-121 total=$-113 roi=-9.99% closed=$1,129 closed_cov=96.4% unresolved=$42
+  mark=$-6 mark_total=$-119 mark_per_buy=-0.55% resid=1,274sh/$1,049 maxinv=$1,049 maxevent=$137 events=22 cash=$1,960 mincash=$1,960 pos=26
+  event_net=$-113 top1%=25 max=$25 min=$-105 neg=5/21
+  residual YES=6sh/$1 NO=1,268sh/$1,048; settle_cov=96.0% mark YES=$0 NO=$-6; settle YES=$-1 NO=$-120
+  NO-only fill-size edge: n=65 sh=1,026
+        size      n    shares     win   edge_c
+      <5      4         9  100.0%   +17.26
+    5-10     11        80   78.2%    -4.26
+   10-20     11       157   74.4%    -7.37
+   20-50     39       780   74.4%    -7.63
+  wrote /tmp/low24_48_8085_q2_10-20.json
+  pc bins: .95-.98:n=6,sh=54,lock=$2 .98-1:n=3,sh=17,lock=$0 <.95:n=7,sh=60,lock=$6
+
+h8s5y10_i0: fills=106 buy=$1,171 sh=1,536 NO$=98.6% merged=131 merge/buy=8.5% pc=0.9680
+  REALIZED merge=$8 settle=$-121 total=$-113 roi=-9.99% closed=$1,129 closed_cov=96.4% unresolved=$42
+  mark=$-6 mark_total=$-119 mark_per_buy=-0.55% resid=1,274sh/$1,049 maxinv=$1,049 maxevent=$137 events=22 cash=$1,960 mincash=$1,960 pos=26
+  event_net=$-113 top1%=25 max=$25 min=$-105 neg=5/21
+  residual YES=6sh/$1 NO=1,268sh/$1,048; settle_cov=96.0% mark YES=$0 NO=$-6; settle YES=$-1 NO=$-120
+  NO-only fill-size edge: n=65 sh=1,026
+        size      n    shares     win   edge_c
+      <5      4         9  100.0%   +17.26
+    5-10     11        80   78.2%    -4.26
+   10-20     11       157   74.4%    -7.37
+   20-50     39       780   74.4%    -7.63
+  wrote /tmp/low24_48_8085_q2_10-20.json
+  pc bins: .95-.98:n=6,sh=54,lock=$2 .98-1:n=3,sh=17,lock=$0 <.95:n=7,sh=60,lock=$6
