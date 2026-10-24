@@ -1,0 +1,32 @@
+allow-file: 5,954 conditions, matched universe 5,954
+window 2026-10-21T12:00:00Z .. 2026-10-22T12:00:00Z: 383,858 books, 51,512 prints, 5,954 highest conds
+
+h8s5_i0: fills=173 buy=$2,139 sh=2,886 NO$=98.9% merged=548 merge/buy=19.0% pc=0.9750
+  REALIZED merge=$13 settle=$62 total=$75 roi=+3.56% closed=$2,098 closed_cov=98.1% unresolved=$41
+  mark=$3 mark_total=$78 mark_per_buy=+0.15% resid=1,790sh/$1,604 maxinv=$1,604 maxevent=$244 events=33 cash=$5,909 mincash=$5,902 pos=41
+  event_net=$75 top1%=17 max=$17 min=$-58 neg=1/33
+  residual YES=57sh/$2 NO=1,732sh/$1,602; settle_cov=97.5% mark YES=$0 NO=$3; settle YES=$-2 NO=$64
+  NO-only fill-size edge: n=58 sh=1,332
+        size      n    shares     win   edge_c
+      <5      4         8  100.0%    +6.83
+    5-10     11        80  100.0%    +7.20
+   10-20     21       282  100.0%    +7.60
+   20-50     13       385  100.0%    +7.62
+  50-100      9       577   89.0%    -3.21
+  wrote data/research/end_horizon/high12_9095_2026-10-24/high12_9095_10-21_2026-10-24.json
+  pc bins: .95-.98:n=36,sh=282,lock=$9 .98-1:n=25,sh=266,lock=$4
+
+h8s5y10_i0: fills=173 buy=$2,139 sh=2,886 NO$=98.9% merged=548 merge/buy=19.0% pc=0.9750
+  REALIZED merge=$13 settle=$62 total=$75 roi=+3.56% closed=$2,098 closed_cov=98.1% unresolved=$41
+  mark=$3 mark_total=$78 mark_per_buy=+0.15% resid=1,790sh/$1,604 maxinv=$1,604 maxevent=$244 events=33 cash=$5,909 mincash=$5,902 pos=41
+  event_net=$75 top1%=17 max=$17 min=$-58 neg=1/33
+  residual YES=57sh/$2 NO=1,732sh/$1,602; settle_cov=97.5% mark YES=$0 NO=$3; settle YES=$-2 NO=$64
+  NO-only fill-size edge: n=58 sh=1,332
+        size      n    shares     win   edge_c
+      <5      4         8  100.0%    +6.83
+    5-10     11        80  100.0%    +7.20
+   10-20     21       282  100.0%    +7.60
+   20-50     13       385  100.0%    +7.62
+  50-100      9       577   89.0%    -3.21
+  wrote data/research/end_horizon/high12_9095_2026-10-24/high12_9095_10-21_2026-10-24.json
+  pc bins: .95-.98:n=36,sh=282,lock=$9 .98-1:n=25,sh=266,lock=$4
