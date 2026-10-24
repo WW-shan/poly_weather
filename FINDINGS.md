@@ -12572,3 +12572,24 @@ clean NO fills / 22,313 股**。这些窗口是 gitignored 运行时数据，不
 证据：`target_econ_8w_1005_1013_strict_2026-10-24.json`、
 `target_capital_cycle_2026-10-24_expanded.json/.txt`、
 `target_longterm_persistence_2026-10-24_expanded.txt`。
+
+## 371. max24 容量实验预注册：参数、窗口、门槛已冻结（2026-10-24 15:3x）
+
+在扩张目标样本后，12–24h 的 target clean-NO 先验为 **+4.57c（0.80–0.90）
+/ +4.94c（0.90–0.95）**；我们自己的旧 `max24-minus-max12` 增量只有约
+2.2c。两者差异需要由我们的真实 queue/fill 回放裁决，不能拿目标先验代替。
+
+已冻结实验 `q20_late200_max24`：
+
+- 八个窗口 10-14T12→22T12，point-in-time allow-list 5,954 条（sha256
+  `43c36a38…5e71dc`），settle cutoff 10-24T12Z。
+- 单引擎：12–24h `size20`，≤12h `late-size200`，0.90–0.95 `premium67`，
+  min3/max24、spread4、cap500、depth100、queue1+sticky、ladder3 budget、
+  book300/cycle30、$7.5K exposure。
+- 通过门槛：八窗绝对额 **≥$1,900**、unit edge **≥4.0c**、正窗 ≥6/8、
+  结算覆盖 ≥95%、maxevent ≤$500、maxinv ≤$7,500。若通过，才继续 max48；
+  且仍须 q200/d100 120h gate 通过，才允许前向臂/实盘讨论。
+- **当前不执行**：官方前向样本仍在跑；重型回放必须放到独立低负载环境，
+  或等 10-28/10-29 gate 后。
+
+证据：`prereg_q20_late200_max24_2026-10-24.json`。
