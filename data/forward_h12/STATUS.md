@@ -123,6 +123,11 @@ its `FAIL:fillsbuyunit` labels mean the sample is far below the 120h gate, not
 that the arms have failed. All eight ledger audits reported 0 real mismatches,
 0 stale replays, and 0 duplicate fill groups at the 10:12 CST check.
 
+For a quick read-only table of every official arm, use
+`python3 scripts/forward_h12_status.py`. It prints each arm's own first quote,
+age, fills, realized, eq_mkt, open inventory, heartbeat age, and 120h/30d due
+times; it never treats a short sample as a verdict.
+
 **Live authority:** the queue arm is the decisive forward sample. A no-queue
 arm passing the 120h/30d gate is necessary context but **not sufficient** for
 real money.
