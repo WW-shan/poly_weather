@@ -28,16 +28,40 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 TICK = 0.001
 
 def load_prints(*paths):
-    seen, out = set(), []
+    """Merge tape sources without collapsing distinct-wallet collisions.
+
+    The authoritative per-market sweeper keys prints by wallet because two
+    different wallets can trade the same token, at the same second, price and
+    size.  This loader used to omit wallet, silently dropping 3,474 such rows
+    from the current tape (0.57% of unique prints).
+
+    Sources are ordered by authority (gt.jsonl first, trades.jsonl second).  A
+    later source is a supplement: if the authoritative source has any print at
+    the same non-wallet key, the later row is ignored rather than double-counted
+    when the two APIs disagree about the wallet field.
+    """
+    seen, authoritative_keys, out = set(), set(), []
     for p in paths:
-        if not os.path.exists(p): continue
+        if not os.path.exists(p):
+            continue
+        source_seen, source_keys = set(), set()
         for l in open(p):
-            if not l.strip(): continue
+            if not l.strip():
+                continue
             t = json.loads(l)
-            if 'asset' not in t or 'price' not in t: continue
-            k = (t['ts'], t['cond'], t.get('asset'), t['price'], t['size'], t['side'])
-            if k in seen: continue
-            seen.add(k); out.append(t)
+            if 'asset' not in t or 'price' not in t:
+                continue
+            base = (t['ts'], t['cond'], t.get('asset'), t['price'],
+                    t['size'], t['side'])
+            key = base + (str(t.get('wallet') or '').lower(),)
+            if key in source_seen:
+                continue
+            source_seen.add(key)
+            if base in authoritative_keys:
+                continue
+            source_keys.add(base)
+            out.append(t)
+        authoritative_keys |= source_keys
     return out
 
 def load_books(path='data/tape/books.jsonl'):
