@@ -10,6 +10,7 @@ TOTAL n=960 shares=12606.6 shares/day=1575.8 pnl=758.58 edge=+6.02c
 events=247 top1=9.9% top5=27.9% neg_events=31
 max_open_cost=3637.13 max_event_cost=456.06
 coverage shares=100.0% conditions=100.0% (375/375)
+allow-list conditions=5,954 shares=12606.6 (100.0%) pnl=$758.58 edge=+6.02c
 window pnl: [-36.26, 79.35, 242.35, 164.76, 224.3, 126.09, -68.68, 26.67]
 positive windows: 6 / 8
 wrote data/research/end_horizon/low24_48_08090_repro_2026-10-24.json

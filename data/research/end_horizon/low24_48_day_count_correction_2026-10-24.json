@@ -86,6 +86,13 @@
     "low_080_090": "375/375 conditions and 100% of executable shares have exact settlement outcomes",
     "meaning": "The 95% settlement-coverage gate is not being met by dropping unresolved executable prints; the lower bound sample is fully resolved."
   },
+  "allow_list_audit": {
+    "file": "allow_5954_universe_hist_20261023T1630Z.json",
+    "conditions": 5954,
+    "low_080_085_shares_in_allow_pct": 100.0,
+    "low_080_090_shares_in_allow_pct": 100.0,
+    "meaning": "Every executable low-band share in the lower bound is inside the pre-registered replay universe; the replay will not lose capacity to an allow-list mismatch."
+  },
   "gate_impact": {
     "thresholds_changed": false,
     "narrow_required_shares_per_day": 485.0,

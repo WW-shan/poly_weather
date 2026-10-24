@@ -153,7 +153,7 @@ def last_book(series, cond, ts, max_age):
 
 
 def evaluate(prints, series, start, days, size_cap=20.0,
-             max_spread=0.04, max_depth=100.0, book_age=300):
+             max_spread=0.04, max_depth=100.0, book_age=300, allow=None):
     fills = []
     all_conditions = set()
     settled_conditions = set()
@@ -233,7 +233,7 @@ def evaluate(prints, series, start, days, size_cap=20.0,
         settled_conditions=len(settled_conditions),
         condition_coverage=(len(settled_conditions) / len(all_conditions)
                             if all_conditions else 0.0))
-    return dict(
+    result = dict(
         total=total, by_size=dict(by_size), by_channel=dict(by_channel),
         windows=dict(windows), event_pnl=dict(event_pnl),
         event_cost=dict(event_cost), max_open_cost=max_open,
@@ -243,6 +243,26 @@ def evaluate(prints, series, start, days, size_cap=20.0,
         top5=(sum(vals[:5]) / event_total if event_total else 0.0),
         negative_events=sum(value < 0 for value in vals),
         coverage=coverage)
+    if allow is not None:
+        in_allow = [f for f in fills if f['cond'] in allow]
+        out_allow = [f for f in fills if f['cond'] not in allow]
+        result['allow_filter'] = dict(
+            allow_conditions=len(allow),
+            in_allow=summarize_fills(in_allow),
+            out_allow=summarize_fills(out_allow),
+            share_coverage=(sum(f['shares'] for f in in_allow) /
+                            total['shares'] if total['shares'] else 0.0))
+    return result
+
+
+def summarize_fills(fills):
+    fills = list(fills)
+    if not fills:
+        return dict(fills=0, shares=0.0, pnl=0.0, edge_c=None)
+    shares = sum(f['shares'] for f in fills)
+    pnl = sum(f['pnl'] for f in fills)
+    return dict(fills=len(fills), shares=shares, pnl=pnl,
+                edge_c=(pnl / shares * 100.0 if shares else None))
 
 
 def print_report(result, days, title):
@@ -274,6 +294,13 @@ def print_report(result, days, title):
     print(f'coverage shares={coverage["share_coverage"]:.1%} '
           f'conditions={coverage["condition_coverage"]:.1%} '
           f'({coverage["settled_conditions"]}/{coverage["all_conditions"]})')
+    if 'allow_filter' in result:
+        af = result['allow_filter']
+        inside = af['in_allow']
+        print(f'allow-list conditions={af["allow_conditions"]:,} '
+              f'shares={inside["shares"]:.1f} '
+              f'({af["share_coverage"]:.1%}) pnl=${inside["pnl"]:.2f} '
+              f'edge={inside["edge_c"] if inside["edge_c"] is not None else 0.0:+.2f}c')
     print('window pnl:', [round(result['windows'][i][2], 2)
                           for i in sorted(result['windows'])])
     print('positive windows:', sum(row[2] > 0 for row in
@@ -296,6 +323,8 @@ def main(argv=None):
     ap.add_argument('--asset-index', default='data/tape/asset_index.sqlite')
     ap.add_argument('--prints', default='data/tape/gt.jsonl')
     ap.add_argument('--books', default='data/tape/books.jsonl')
+    ap.add_argument('--allow-file', default=None,
+                    help='optional point-in-time condition allow-list JSON')
     ap.add_argument('--json', default=None)
     args = ap.parse_args(argv)
 
@@ -310,9 +339,10 @@ def main(argv=None):
         args.prints, start, end, info, outcomes, tokens,
         args.price_lo, args.price_hi)
     series = load_books(args.books, needed)
+    allow = set(json.load(open(args.allow_file))) if args.allow_file else None
     result = evaluate(
         prints, series, start, days, args.size_cap, args.max_spread,
-        args.max_depth, args.book_age)
+        args.max_depth, args.book_age, allow=allow)
     print_report(result, days,
                  f'low-band {args.price_lo:.2f}-{args.price_hi:.2f} '
                  f'24-48h conservative queue lower bound')

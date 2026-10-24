@@ -12899,7 +12899,7 @@ tests `scripts/test_target_horizon_size.py`（3 passed）。
 `target_24_48h_capacity` 和 `max48_band_stable_size` 都把股数除以了 **7 天**。
 因此所有 shares/day 被高估 **8/7 = 14.3%**；总股数、总 P&L、单位 edge、窗口
 正负和事件集中度不受影响。现保留旧文件作时点证据，并新增可复现脚本：
-`scripts/low_band_queue_lower.py`（6 tests passed），它固定按 8 天输出并报告
+`scripts/low_band_queue_lower.py`（7 tests passed），它固定按 8 天输出并报告
 可执行 print 的结算覆盖率。
 
 旧快照的更正读数：
@@ -12922,6 +12922,9 @@ tests `scripts/test_target_horizon_size.py`（3 passed）。
   不能和旧快照直接当作策略改善。可执行 print 的结算覆盖为 **228/228** 条件、
   100% 股数（0.80–0.85）和 **375/375** 条件、100% 股数（0.80–0.90）；
   95% 门槛不是靠丢弃未决可执行 print 达到的。
+- 再用 prereg 的 **5,954 条 allow-list** 对齐：两个低带都是 **100% 可执行
+  股数在 allow-list 内**（0.80–0.85：6,042.2 股；0.80–0.90：12,606.6 股）。
+  因此回放不会因为 universe 口径少掉这批容量。
 - 旧快照 max open 为 0.80–0.85 **$1,552.69**、0.80–0.90 **$3,612.43**；
   新快照为 **$1,659.97 / $3,637.13**。$3K sleeve 仍够，q200 历史约 $4.9K
   合计约 $6.6K，$10K 账户仍有缓冲。

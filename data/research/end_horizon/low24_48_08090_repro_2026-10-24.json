@@ -595,6 +595,22 @@
   "settled_conditions": 375,
   "condition_coverage": 1.0
  },
+ "allow_filter": {
+  "allow_conditions": 5954,
+  "in_allow": {
+   "fills": 960,
+   "shares": 12606.575153000013,
+   "pnl": 758.5800703108409,
+   "edge_c": 6.017336676332112
+  },
+  "out_allow": {
+   "fills": 0,
+   "shares": 0.0,
+   "pnl": 0.0,
+   "edge_c": null
+  },
+  "share_coverage": 1.0
+ },
  "metadata": {
   "start": "2026-10-14T12:00:00Z",
   "end": "2026-10-22T12:00:00Z",
