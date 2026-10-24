@@ -12342,6 +12342,11 @@ spread4 / cap500 / queue1+sticky / book300 / cycle30 / cap100），
 `eighth_window_cap100_2026-10-24.txt`、`eighth_window_baseline_2026-10-24.txt`、
 `eighth_window_085_2026-10-24.txt`。
 
+Point-in-time allow-list 已从临时文件持久化：
+`allow_5954_universe_hist_20261023T1630Z.json`（5,954 条，sha256
+`43c36a38…5e71dc`），元数据在同名 `.meta.json`；以后不得用更晚的
+universe 重建这份第八窗样本。
+
 ## 364. 八窗绝对额反转：目标暂定 +$1,692.67 反超我方 +$1,563，仍不能下结论（2026-10-24 14:3x）
 
 > **14:4x 更正**：本节的目标七窗/八窗合计使用了 `target_activity_econ`

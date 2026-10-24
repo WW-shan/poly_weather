@@ -2,6 +2,8 @@
  "meta": {
   "cutoff_allow_list": "2026-10-23T16:30:00Z",
   "allow_list_conditions": 5954,
+  "allow_list_file": "allow_5954_universe_hist_20261023T1630Z.json",
+  "allow_list_sha256": "43c36a385e0c0ddf946a3d8c80ddbcb3e9137a5b461b63b6525ebc88195e71dc",
   "parameters": "size200 / fav200@0.80 / premium67@0.90 / min3 / max12 / spread4 / cap500 / queue1+sticky / book300 / cycle30 / cap100",
   "control_10_14_cap100": {
    "fills": 101,
