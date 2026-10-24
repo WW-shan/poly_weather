@@ -2,7 +2,7 @@
   "id": "q20_low24_48_nostable",
   "created_utc": "2026-10-24T07:55:00Z",
   "status": "preregistered_not_run",
-  "priority": "primary_candidate",
+  "priority": "capacity_comparison",
   "hypothesis": "The 24-48h low band NO 0.80-0.90 has broad print edge +7.53c (11,724 shares/day; size20 cap 3,932/day). Stable3h does not improve the low band (stable +7.75c vs unstable +7.36c) but cuts capacity by more than half. A separate low-band-only sleeve without stable3h should add at least $350 over eight windows with edge >=4c, enough to lift q200 above $1,900 and the target's known $1,606.59.",
   "data": {
     "windows": [
@@ -65,7 +65,7 @@
     "invalid": "if settlement coverage <95% or allow-list hash differs, rerun or invalidate"
   },
   "notes": [
-    "This is an independent 24-48h low-band sleeve, not a modification of the current q200 arm.",
+    "The narrower 0.80-0.85 sleeve is now the primary candidate; this 0.80-0.90 sleeve is the capacity comparison.",
     "stable3h is intentionally disabled because it did not improve low-band edge and cut capacity by more than half.",
     "Pair completion remains enabled; min_leg=0.80 blocks naked cheap-YES initiation.",
     "No live capital until the q200/d100 120h gates and the full combined pass are verified."

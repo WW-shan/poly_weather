@@ -1,0 +1,73 @@
+{
+  "id": "q20_low24_48_8085",
+  "created_utc": "2026-10-24T08:10:00Z",
+  "status": "preregistered_not_run",
+  "priority": "primary_candidate",
+  "hypothesis": "The 24-48h NO 0.80-0.85 narrow band has the cleanest conservative queue lower bound: 781 shares/day, +9.03c, $493 per 7 days, 6/8 positive windows, top5 events 24.6%, max open cost $1,553 and max event cost $129. It should add at least $350 over eight windows with edge >=4c and much lower capital than the 0.80-0.90 sleeve.",
+  "data": {
+    "windows": [
+      ["2026-10-14T12:00:00Z", "2026-10-15T12:00:00Z"],
+      ["2026-10-15T12:00:00Z", "2026-10-16T12:00:00Z"],
+      ["2026-10-16T12:00:00Z", "2026-10-17T12:00:00Z"],
+      ["2026-10-17T12:00:00Z", "2026-10-18T12:00:00Z"],
+      ["2026-10-18T12:00:00Z", "2026-10-19T12:00:00Z"],
+      ["2026-10-19T12:00:00Z", "2026-10-20T12:00:00Z"],
+      ["2026-10-20T12:00:00Z", "2026-10-21T12:00:00Z"],
+      ["2026-10-21T12:00:00Z", "2026-10-22T12:00:00Z"]
+    ],
+    "allow_list": "data/research/end_horizon/allow_5954_universe_hist_20261023T1630Z.json",
+    "allow_list_sha256": "43c36a385e0c0ddf946a3d8c80ddbcb3e9137a5b461b63b6525ebc88195e71dc",
+    "settle_cutoff": "2026-10-27T12:00:00Z",
+    "run_after": "q200/d100 120h gates and >=95% settlement coverage through 2026-10-24"
+  },
+  "config": {
+    "family": "highest",
+    "size": 20,
+    "fav_size": 20,
+    "fav_size_min": 0.8,
+    "min_leg": 0.8,
+    "max_leg": 0.85,
+    "max_yes_mid": 0.7,
+    "min_hours_to_end": 24,
+    "max_hours_to_end": 48,
+    "stable_3h": null,
+    "max_no_spread": 0.04,
+    "max_event_exposure": 500,
+    "max_touch_depth": 100,
+    "ladder": 3,
+    "ladder_budget": true,
+    "queue": true,
+    "queue_mult": 1,
+    "sticky": true,
+    "improve": 0,
+    "cycle": 30,
+    "book_age": 300,
+    "exposure": 3000
+  },
+  "command_template": "python3 scripts/pair_shadow_replay.py --start {start} --end {end} --size 20 --fav-size 20 --fav-size-min 0.80 --min-leg 0.80 --max-leg 0.85 --max-yes-mid 0.70 --min-hours-to-end 24 --max-hours-to-end 48 --max-no-spread 0.04 --max-event-exposure 500 --max-touch-depth 100 --ladder 3 --ladder-budget --queue --queue-mult 1 --sticky --improve 0 --cycle 30 --book-age 300 --exposure 3000 --settle-cutoff 2026-10-27T12:00:00Z --allow-file data/research/end_horizon/allow_5954_universe_hist_20261023T1630Z.json --fill-size-report --fill-log-out /tmp/q20_low24_48_8085_{date}.json",
+  "evaluation": {
+    "required_unit_edge_c": 4.0,
+    "required_incremental_total_usd": 350,
+    "required_settlement_coverage": 0.95,
+    "required_max_event_cost_usd": 500,
+    "required_max_inventory_usd": 3000,
+    "required_positive_windows": 6,
+    "diagnostics": {
+      "conservative_lower_bound": "781 shares/day, +9.03c, $493 per 7d, 6/8 positive, top5 events 24.6%, max open $1,553, max event $129",
+      "capital": "a $3K sleeve plus q200 historical max open ~$4.9K is about $6.5K combined; a $10K account has buffer",
+      "compare_broad": "0.80-0.90 lower bound: 1,770 shares/day, +5.36c, $664 per 7d, 6/8, max open $3,612",
+      "compare_high_band": "0.90-0.95 24-48h is excluded; all-market edge only +1.13c"
+    }
+  },
+  "decision": {
+    "pass": "if contribution >= $350, edge >=4c, >=6/8 positive windows and coverage >=95%, run the broader 0.80-0.90 and/or combined q200 variant; no live money without the full gate",
+    "fail": "keep q200 3-12h only; do not force a 24-48h sleeve",
+    "invalid": "if settlement coverage <95% or allow-list hash differs, rerun or invalidate"
+  },
+  "notes": [
+    "This is the narrow primary candidate; q20_low24_48_nostable (0.80-0.90) is retained as the capacity comparison.",
+    "stable3h is intentionally disabled; low-band stable/unstable edge was nearly identical and stable3h cut capacity by more than half.",
+    "Pair completion remains enabled; min_leg=0.80 blocks naked cheap-YES initiation.",
+    "No live capital until the q200/d100 120h gates and the full combined pass are verified."
+  ]
+}
