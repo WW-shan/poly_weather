@@ -106,5 +106,26 @@ def test_outcome_fallback_requires_exact_zero_or_one(tmp_path):
     assert outcomes['yes_by_no_zero'][0] is True
 
 
+def test_group_summary_event_and_city():
+    activity = {
+        'c1': dict(yes_sh=10.0, yes_cost=2.0,
+                   no_sh=10.0, no_cost=7.0, merge_sh=5.0),
+        'c2': dict(yes_sh=0.0, yes_cost=0.0,
+                   no_sh=10.0, no_cost=8.0, merge_sh=0.0),
+    }
+    events = {
+        'c1': 'highest-temperature-in-new-york-city-on-october-24-2026',
+        'c2': 'highest-temperature-in-new-york-city-on-october-24-2026',
+    }
+    outcomes = {'c1': (True, 'test'), 'c2': (False, 'test')}
+    groups = tae.group_summary(activity, outcomes, events)
+    assert groups['conditions'] == 2
+    assert groups['events'] == 1
+    assert groups['positive_events'] == 1
+    assert groups['cities'] == 1
+    assert groups['positive_cities'] == 1
+    assert groups['event_pnl'][events['c1']] == groups['total']
+
+
 if __name__ == '__main__':
     raise SystemExit('run with pytest')

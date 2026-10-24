@@ -28,6 +28,7 @@ import collections
 import glob
 import json
 import os
+import re
 
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -213,6 +214,57 @@ def unresolved_event_bounds(activity, outcomes, events):
                 events=len(by_event))
 
 
+def _condition_pnl(row, outcome):
+    yes_won = bool(outcome[0])
+    yes_sh, no_sh = row['yes_sh'], row['no_sh']
+    yes_avg = row['yes_cost'] / yes_sh if yes_sh else 0.0
+    no_avg = row['no_cost'] / no_sh if no_sh else 0.0
+    merged = min(row['merge_sh'], yes_sh, no_sh)
+    resid_yes, resid_no = yes_sh - merged, no_sh - merged
+    return (merged * (1.0 - yes_avg - no_avg)
+            + resid_yes * ((1.0 if yes_won else 0.0) - yes_avg)
+            + resid_no * ((0.0 if yes_won else 1.0) - no_avg))
+
+
+def group_summary(activity, outcomes, events):
+    """Condition-level P&L grouped by city-date event and city."""
+    event_pnl = collections.defaultdict(float)
+    city_pnl = collections.defaultdict(float)
+    total = 0.0
+    n = 0
+    pattern = re.compile(
+        r'^(?:highest|lowest)-temperature-in-(.+?)-on-[a-z]+-\d+-\d{4}$')
+    for cond, row in activity.items():
+        outcome = outcomes.get(cond)
+        if outcome is None:
+            continue
+        pnl = _condition_pnl(row, outcome)
+        event = events.get(cond) or cond
+        match = pattern.match(event)
+        city = match.group(1) if match else '?'
+        event_pnl[event] += pnl
+        city_pnl[city] += pnl
+        total += pnl
+        n += 1
+    top_events = sorted(event_pnl.items(), key=lambda item: -item[1])
+    top_cities = sorted(city_pnl.items(), key=lambda item: -item[1])
+    top1 = sum(v for _, v in top_events[:1])
+    top5 = sum(v for _, v in top_events[:5])
+    return dict(
+        conditions=n, total=total, events=len(event_pnl),
+        positive_events=sum(v > 0 for v in event_pnl.values()),
+        negative_events=sum(v < 0 for v in event_pnl.values()),
+        top1_event=top1, top5_events=top5,
+        top1_share=(top1 / total if total else 0.0),
+        top5_share=(top5 / total if total else 0.0),
+        cities=len(city_pnl),
+        positive_cities=sum(v > 0 for v in city_pnl.values()),
+        top5_cities=sum(v for _, v in top_cities[:5]),
+        top5_city_share=(sum(v for _, v in top_cities[:5]) / total
+                         if total else 0.0),
+        event_pnl=dict(event_pnl), city_pnl=dict(city_pnl))
+
+
 def closed_realized(closed_path, conds=None, date_lo=None, date_hi=None):
     total = 0.0
     rows = 0
@@ -287,10 +339,14 @@ def main():
 
     total, missing = decompose(all_activity, outcomes)
     bounds = unresolved_event_bounds(all_activity, outcomes, all_events)
+    groups = group_summary(all_activity, outcomes, all_events)
     print_result('TOTAL (deduplicated by condition)', total, missing)
     if missing:
         print(f"unresolved event bounds=${bounds['lower']:+,.0f} .. "
               f"${bounds['upper']:+,.0f} (one YES per event; not a mark)")
+    print(f"events={groups['events']:,} positive={groups['positive_events']:,} "
+          f"top1=${groups['top1_event']:,.0f} top5=${groups['top5_events']:,.0f} "
+          f"cities+={groups['positive_cities']}/{groups['cities']}")
     closed_pnl, closed_rows = closed_realized(a.closed, set(all_activity))
     print(f"closed rows for the same conditions: {closed_rows:,}  "
           f"realized=${closed_pnl:+,.0f} (includes merge proceeds; not a "
@@ -300,6 +356,7 @@ def main():
         payload = dict(files=files, per_window=per_window,
                        total=dict(total), missing_total=len(missing),
                        bounds=bounds,
+                       groups=groups,
                        closed_rows=closed_rows, closed_realized=closed_pnl)
         with open(a.json, 'w') as fh:
             json.dump(payload, fh, indent=1)
