@@ -263,6 +263,7 @@ def test_all_h12_arm_configs_are_pinned():
         'shadow_low24_48_8085_h2_s100_8095': ('100', '0.85', None, '24', '500'),
         'shadow_combined_q200h2_low_s100_8095': (None, None, None, None, None),
         'shadow_combined_q200h2_low_m3_s150_8095': (None, None, None, None, None),
+        'shadow_combined_q200_8090_low_m3_s150_8095': (None, None, None, None, None),
     }
     assert set(expected) == set(watchdog.FORWARD_H12)
     assert set(watchdog.FORWARD_H12) <= set(watchdog.ACTIVE_DAEMONS), \

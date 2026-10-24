@@ -1,0 +1,121 @@
+{
+  "id": "combined_q200_8090_low_m3_s150",
+  "created_utc": "2026-10-24T21:05:30Z",
+  "status": "preregistered_before_forward_start",
+  "hypothesis": "The q200 0.90-0.95 high band is the drag: it contributes most shares but only ~2.95c paired edge. Truncating q at 0.90 while keeping the low m3 s150 sleeve raises combined unit edge above the target's 7.63c long-run clean-NO benchmark while the strict absolute lower bound still exceeds the target eight-window upper bound.",
+  "base": "combined_q200h2_low_m3_s150_8095",
+  "only_changes": [
+    "q sleeve max_leg_price 0.95 -> 0.90",
+    "low m3 s150 unchanged"
+  ],
+  "q_sleeve": {
+    "size": 200,
+    "min_leg_price": 0.8,
+    "max_leg_price": 0.9,
+    "min_hours_to_end": 3,
+    "max_hours_to_end": 12,
+    "hedge_min_edge": 0.02,
+    "min_vol24": 25,
+    "min_yes_mid": 0.0
+  },
+  "low_sleeve": {
+    "band": [0.8, 0.85],
+    "hours_to_end": [24, 48],
+    "size": 150,
+    "min_edge": 0.03,
+    "hedge_yes": true
+  },
+  "historical": {
+    "windows": "2026-10-14T12:00:00Z..2026-10-22T12:00:00Z",
+    "settle_cutoff": "2026-10-27T12:00:00Z",
+    "q": {
+      "fills": 383,
+      "buy_usd": 10166.170871775015,
+      "shares": 12477.332520000007,
+      "realized_usd": 627.2586082249999,
+      "edge_c": 5.027185155317152,
+      "max_inv_usd": 2110.178686256182,
+      "strict_bounds_usd": [627.2586082249999, 627.2586082249999]
+    },
+    "low": {
+      "fills": 235,
+      "buy_usd": 8962.881153120008,
+      "shares": 10947.080019,
+      "realized_usd": 1471.8845098800007,
+      "edge_c": 13.445453100967239,
+      "max_inv_usd": 2706.099817756,
+      "unresolved_cost_usd": 67.15,
+      "strict_bounds_usd": [1404.7345098800006, 1483.7345098800006]
+    },
+    "combined_capped": {
+      "fills": 617,
+      "buy_usd": 18953.252024894984,
+      "shares": 23224.41253900001,
+      "realized_usd": 2074.9431181050004,
+      "edge_c": 8.934319068870375,
+      "positive_windows": "7/8",
+      "worst_window_usd": -57.89482883100002,
+      "max_inv_usd": 4314.516073593881,
+      "max_event_usd": 500.0,
+      "dropped_fills": 1,
+      "dropped_cost_usd": 175.8,
+      "unresolved_cost_usd": 67.15,
+      "strict_bounds_usd": [2007.7931181050003, 2086.7931181050003],
+      "events": 180,
+      "positive_events": 161,
+      "top1_event_share_pct": 3.5490943288986285,
+      "top5_event_share_pct": 16.726820920826242
+    },
+    "target": {
+      "long_run_clean_no_edge_c": 7.63,
+      "strict_upper_usd": 1812.71
+    },
+    "comparison": {
+      "edge_over_target_c": 1.304319068870375,
+      "strict_lower_minus_target_upper_usd": 195.08311810500032,
+      "point_minus_target_upper_usd": 262.2331181050004,
+      "absolute_vs_full_q_m3_s150_usd": -634.541884303998
+    }
+  },
+  "oos_10_13": {
+    "window": ["2026-10-13T14:08:05Z", "2026-10-14T12:00:00Z"],
+    "q": {"fills": 5, "realized_usd": 2.8548462000000003, "edge_c": 10.67293588693062},
+    "low": {"fills": 21, "realized_usd": 137.471918355, "edge_c": 10.894200078869359},
+    "combined": {
+      "fills": 26,
+      "buy_usd": 1089.575117445,
+      "shares": 1288.630173,
+      "realized_usd": 140.326764555,
+      "edge_c": 10.88960723527929,
+      "unresolved_cost_usd": 0.0,
+      "strict_bounds_usd": [140.326764555, 140.326764555]
+    },
+    "concentration": {
+      "events": 11,
+      "positive_events": 8,
+      "top1_event_share_pct": 40.60014186304926,
+      "top5_event_share_pct": 98.71561007564618
+    },
+    "note": "Positive but extremely concentrated and only 26 fills; direction only."
+  },
+  "forward": {
+    "state_dir": "data/shadow_combined_q200_8090_low_m3_s150_8095",
+    "log": "logs_shadow_combined_q200_8090_low_m3_s150_8095.txt",
+    "process_start_utc": null,
+    "watchdog_pid": null,
+    "shadow_pid": null,
+    "official_start_utc": null,
+    "gate_120h_utc": null,
+    "gate_30d_utc": null
+  },
+  "gates": {
+    "120h": {"unit_edge_c_min": 3.83, "fills_min": 200, "buy_usd_min": 2000, "settlement_coverage_min": 0.95, "realized_positive": true, "eq_mkt_positive": true, "max_drawdown_frac_max": 0.25},
+    "30d": {"unit_edge_c_min": 4.0, "positive_cohorts_min": 0.55, "top_event_share_max": 0.25, "coverage_and_capital_same_as_120h": true}
+  },
+  "decision": {
+    "running": "Parallel A/B against full q200 + low m3 s150; keep all existing arms unchanged.",
+    "do_not_use_marks": true,
+    "no_live_money": true,
+    "next": "First nonzero quote, then 120h/30d real settlement. Do not treat the 10-13 concentrated OOS as a PASS."
+  }
+}

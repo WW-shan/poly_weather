@@ -1,0 +1,249 @@
+{
+  "capped": {
+    "buy_usd": 18953.252024894984,
+    "dropped_cost": 175.8,
+    "dropped_fills": 1,
+    "edge_c": 8.934319068870375,
+    "fills": 617,
+    "max_event": 499.99999999999994,
+    "max_inv": 4314.516073593881,
+    "realized_usd": 2074.9431181050004,
+    "shares": 23224.41253900001,
+    "strict_bounds": [
+      2007.7931181050003,
+      2086.7931181050003
+    ],
+    "unresolved_cost": 67.14999999999999
+  },
+  "capped_concentration": {
+    "events": 180,
+    "positive_events": 161,
+    "top1_share_pct": 3.575823714724835,
+    "top5_share_pct": 16.466888625963556
+  },
+  "capped_open_conditions": [
+    {
+      "cond": "0xb705b5f923adefa2d324f7f6ee4192e321ea8d8ae3815aacb555789920217851",
+      "cost": 67.14999999999999,
+      "end": 1792756800,
+      "event": "highest-temperature-in-hong-kong-on-october-23-2026",
+      "no": 79.0,
+      "settled": false,
+      "yes": 0.0
+    }
+  ],
+  "capped_positive_windows": 7,
+  "capped_windows": [
+    {
+      "day": "10-14",
+      "fills": 74,
+      "max_event": 491.09999999999997,
+      "max_inv": 2759.6945964082233,
+      "realized_usd": 258.91425583000006,
+      "shares": 3340.347752999999
+    },
+    {
+      "day": "10-15",
+      "fills": 89,
+      "max_event": 461.4227849979999,
+      "max_inv": 2127.813656896965,
+      "realized_usd": 361.866492724,
+      "shares": 3000.4029060000016
+    },
+    {
+      "day": "10-16",
+      "fills": 92,
+      "max_event": 499.114505377,
+      "max_inv": 3236.362869613182,
+      "realized_usd": 419.6019620960001,
+      "shares": 4116.3149920000005
+    },
+    {
+      "day": "10-17",
+      "fills": 74,
+      "max_event": 497.09999999999997,
+      "max_inv": 3052.0314303581877,
+      "realized_usd": 558.7698491279999,
+      "shares": 3702.853807999999
+    },
+    {
+      "day": "10-18",
+      "fills": 75,
+      "max_event": 275.30812764,
+      "max_inv": 1829.1762321590004,
+      "realized_usd": 210.26647791700006,
+      "shares": 2290.058953
+    },
+    {
+      "day": "10-19",
+      "fills": 72,
+      "max_event": 253.5,
+      "max_inv": 1745.9771485826484,
+      "realized_usd": 61.679589715999924,
+      "shares": 2294.04844
+    },
+    {
+      "day": "10-20",
+      "fills": 86,
+      "max_event": 382.133975501,
+      "max_inv": 1910.856326475,
+      "realized_usd": 285.93931952500003,
+      "shares": 2281.0056469999995
+    },
+    {
+      "day": "10-21",
+      "fills": 56,
+      "max_event": 383.50000000000006,
+      "max_inv": 1884.3924734781706,
+      "realized_usd": -57.89482883100002,
+      "shares": 2399.38004
+    }
+  ],
+  "capped_worst_window_usd": -57.89482883100002,
+  "combined": {
+    "buy_usd": 19129.05202489498,
+    "dropped_cost": 0.0,
+    "dropped_fills": 0,
+    "edge_c": 8.961347972377425,
+    "fills": 618,
+    "max_event": 599.239360175,
+    "max_inv": 4314.516073593881,
+    "realized_usd": 2099.1431181050007,
+    "shares": 23424.41253900001,
+    "strict_bounds": [
+      2031.9931181050006,
+      2110.9931181050006
+    ],
+    "unresolved_cost": 67.14999999999999
+  },
+  "combined_overlap_pnl": 707.3301119590003,
+  "concentration": {
+    "events": 180,
+    "positive_events": 161,
+    "top1_share_pct": 3.5490943288986285,
+    "top5_share_pct": 16.726820920826242
+  },
+  "config": {
+    "event_cap": 500.0,
+    "exposure_cap": 7500.0,
+    "initial_cash": 10500.0,
+    "low_pattern": "data/research/end_horizon/low_h3_s150_8w_2026-10-25/low_h3_s150_10-*.json",
+    "q_pattern": "data/research/end_horizon/q200_h2_ym0_vol25_8090_8w_2026-10-25/q200_h2_8090_10-*.json",
+    "settle_cutoff": "2026-10-27T12:00:00Z"
+  },
+  "event_overlap": 24,
+  "generated_utc": "2026-10-24T21:04:19Z",
+  "label": "q200_8090_h2 + low_m3_s150",
+  "low": {
+    "buy_usd": 8962.881153120008,
+    "dropped_cost": 0.0,
+    "dropped_fills": 0,
+    "edge_c": 13.445453100967239,
+    "fills": 235,
+    "max_event": 497.09999999999997,
+    "max_inv": 2706.099817756,
+    "realized_usd": 1471.8845098800007,
+    "shares": 10947.080019,
+    "strict_bounds": [
+      1404.7345098800006,
+      1483.7345098800006
+    ],
+    "unresolved_cost": 67.14999999999999
+  },
+  "low_overlap_pnl": 541.0891565310001,
+  "open_conditions": [
+    {
+      "cond": "0xb705b5f923adefa2d324f7f6ee4192e321ea8d8ae3815aacb555789920217851",
+      "cost": 67.14999999999999,
+      "end": 1792756800,
+      "event": "highest-temperature-in-hong-kong-on-october-23-2026",
+      "no": 79.0,
+      "settled": false,
+      "yes": 0.0
+    }
+  ],
+  "positive_windows": 7,
+  "q": {
+    "buy_usd": 10166.170871775015,
+    "dropped_cost": 0.0,
+    "dropped_fills": 0,
+    "edge_c": 5.027185155317152,
+    "fills": 383,
+    "max_event": 499.114505377,
+    "max_inv": 2110.178686256182,
+    "realized_usd": 627.2586082249999,
+    "shares": 12477.332520000007,
+    "strict_bounds": [
+      627.2586082249999,
+      627.2586082249999
+    ],
+    "unresolved_cost": 0.0
+  },
+  "windows": [
+    {
+      "day": "10-14",
+      "fills": 74,
+      "max_event": 491.09999999999997,
+      "max_inv": 2759.6945964082233,
+      "realized_usd": 258.91425583000006,
+      "shares": 3340.347752999999
+    },
+    {
+      "day": "10-15",
+      "fills": 89,
+      "max_event": 461.4227849979999,
+      "max_inv": 2127.813656896965,
+      "realized_usd": 361.866492724,
+      "shares": 3000.4029060000016
+    },
+    {
+      "day": "10-16",
+      "fills": 92,
+      "max_event": 499.114505377,
+      "max_inv": 3236.362869613182,
+      "realized_usd": 419.6019620960001,
+      "shares": 4116.3149920000005
+    },
+    {
+      "day": "10-17",
+      "fills": 74,
+      "max_event": 497.09999999999997,
+      "max_inv": 3052.0314303581877,
+      "realized_usd": 558.7698491279999,
+      "shares": 3702.853807999999
+    },
+    {
+      "day": "10-18",
+      "fills": 75,
+      "max_event": 275.30812764,
+      "max_inv": 1829.1762321590004,
+      "realized_usd": 210.26647791700006,
+      "shares": 2290.058953
+    },
+    {
+      "day": "10-19",
+      "fills": 72,
+      "max_event": 253.5,
+      "max_inv": 1745.9771485826484,
+      "realized_usd": 61.679589715999924,
+      "shares": 2294.04844
+    },
+    {
+      "day": "10-20",
+      "fills": 86,
+      "max_event": 382.133975501,
+      "max_inv": 1910.856326475,
+      "realized_usd": 285.93931952500003,
+      "shares": 2281.0056469999995
+    },
+    {
+      "day": "10-21",
+      "fills": 56,
+      "max_event": 383.50000000000006,
+      "max_inv": 1884.3924734781706,
+      "realized_usd": -57.89482883100002,
+      "shares": 2399.38004
+    }
+  ],
+  "worst_window_usd": -57.89482883100002
+}

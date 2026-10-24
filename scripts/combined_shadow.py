@@ -175,7 +175,8 @@ def quote_combined(books, tok, vol, pys, st, tick, remaining, max_quotes=300):
                       remaining)
 
 
-def configure_sleeves(q_size=None, low_size=None, low_min_edge=None):
+def configure_sleeves(q_size=None, q_max_leg=None, low_size=None,
+                      low_min_edge=None):
     """Apply optional research overrides without changing the default arm.
 
     The low sleeve's min-edge is also its initiation edge.  Raising it from
@@ -185,6 +186,8 @@ def configure_sleeves(q_size=None, low_size=None, low_min_edge=None):
     if q_size is not None:
         Q_CFG['size'] = float(q_size)
         Q_CFG['fav_size'] = float(q_size)
+    if q_max_leg is not None:
+        Q_CFG['max_leg_price'] = float(q_max_leg)
     if low_size is not None:
         LOW_CFG['size'] = float(low_size)
         LOW_CFG['fav_size'] = float(low_size)
@@ -231,6 +234,8 @@ def main():
                     help='combined cap on unique quoted conditions (default 300)')
     ap.add_argument('--q-size', type=float, default=None,
                     help='override q sleeve size/fav-size (default 200)')
+    ap.add_argument('--q-max-leg', type=float, default=None,
+                    help='override q sleeve max leg price (default 0.95)')
     ap.add_argument('--low-size', type=float, default=None,
                     help='override low sleeve size/fav-size (default 100)')
     ap.add_argument('--low-min-edge', type=float, default=None,
@@ -253,7 +258,7 @@ def main():
     Q_CFG['max_event_exposure'] = a.max_event
     LOW_CFG['max_exposure'] = a.max_exposure
     LOW_CFG['max_event_exposure'] = a.max_event
-    configure_sleeves(a.q_size, a.low_size, a.low_min_edge)
+    configure_sleeves(a.q_size, a.q_max_leg, a.low_size, a.low_min_edge)
     os.makedirs(shadow.SHADOW, exist_ok=True)
 
     st = shadow.load_state()
@@ -269,7 +274,8 @@ def main():
           f'q={len(Q_CFG)} low={len(LOW_CFG)} max_quotes={a.max_quotes} '
           f'max_exposure = ${a.max_exposure:g} max_event = ${a.max_event:g}',
           flush=True)
-    print(f'sleeves: q_size={Q_CFG["size"]:g} low_size={LOW_CFG["size"]:g} '
+    print(f'sleeves: q_size={Q_CFG["size"]:g} q_max_leg={Q_CFG["max_leg_price"]:g} '
+          f'low_size={LOW_CFG["size"]:g} '
           f'low_min_edge={LOW_CFG["min_edge"]:g}', flush=True)
     ev = open(shadow.events_path(), 'a')
     t_end = time.time() + a.minutes * 60

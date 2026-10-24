@@ -1,0 +1,17 @@
+{
+  "generated_utc": "2026-10-24T21:05:30Z",
+  "eight_windows": "2026-10-14T12:00:00Z..2026-10-22T12:00:00Z",
+  "configuration": {
+    "q": "q200 h2, NO 0.80-0.90, min3/max12, stable3c, spread4, depth100, queue1+sticky",
+    "low": "24-48h NO 0.80-0.85, size150, min-edge3c, hedge-yes, spread4, depth100, queue1+sticky",
+    "shared_exposure_usd": 7500,
+    "event_cap_usd": 500
+  },
+  "q_only": {"fills": 383, "buy_usd": 10166.17, "shares": 12477.33, "realized_usd": 627.26, "edge_c": 5.03, "negative_windows": 2, "max_inv_usd": 2110.18},
+  "low_only": {"fills": 235, "buy_usd": 8962.88, "shares": 10947.08, "realized_usd": 1471.88, "edge_c": 13.45, "positive_windows": "8/8", "worst_window_usd": 45.05, "max_inv_usd": 2706.10},
+  "combined_capped": {"fills": 617, "buy_usd": 18953.25, "shares": 23224.41, "realized_usd": 2074.94, "edge_c": 8.93, "positive_windows": "7/8", "worst_window_usd": -57.89, "max_inv_usd": 4314.52, "max_event_usd": 500.0, "strict_bounds_usd": [2007.79, 2086.79], "events": 180, "positive_events": 161, "top1_event_share_pct": 3.55, "top5_event_share_pct": 16.73},
+  "target": {"long_run_clean_no_edge_c": 7.63, "strict_upper_usd": 1812.71},
+  "comparison": {"edge_over_target_c": 1.30, "strict_lower_over_target_upper_usd": 195.08, "point_over_target_upper_usd": 262.23, "absolute_vs_full_q_m3_s150_usd": -634.54},
+  "oos_10_13": {"fills": 26, "realized_usd": 140.33, "edge_c": 10.89, "positive_events": 8, "events": 11, "top1_event_share_pct": 40.60, "top5_event_share_pct": 98.72, "note": "positive but concentrated; direction only"},
+  "decision": "This is the first historical configuration above the target's long-run unit edge and target strict upper bound at the same time. It is a higher-edge, lower-volume alternative to full-q + low m3 s150. Independent forward arm started; still NO-GO."
+}
