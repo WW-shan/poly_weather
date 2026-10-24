@@ -1,0 +1,2244 @@
+{
+ "logs_shadow_h8l3_7595.txt": {
+  "cycles": 3099,
+  "span_h": 29.85,
+  "gap_count": 27,
+  "gap_seconds": 15712,
+  "gaps": [
+   {
+    "seconds": 138,
+    "after": "05:43:09",
+    "before": "05:45:27",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 116,
+    "cycle_before": 117
+   },
+   {
+    "seconds": 158,
+    "after": "06:30:24",
+    "before": "06:33:02",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 207,
+    "cycle_before": 208
+   },
+   {
+    "seconds": 133,
+    "after": "07:18:11",
+    "before": "07:20:24",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 299,
+    "cycle_before": 300
+   },
+   {
+    "seconds": 146,
+    "after": "08:05:33",
+    "before": "08:07:59",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 391,
+    "cycle_before": 392
+   },
+   {
+    "seconds": 182,
+    "after": "09:38:46",
+    "before": "09:41:48",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 574,
+    "cycle_before": 575
+   },
+   {
+    "seconds": 174,
+    "after": "10:26:26",
+    "before": "10:29:20",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 665,
+    "cycle_before": 666
+   },
+   {
+    "seconds": 133,
+    "after": "11:14:28",
+    "before": "11:16:41",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 757,
+    "cycle_before": 758
+   },
+   {
+    "seconds": 158,
+    "after": "12:01:49",
+    "before": "12:04:27",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 849,
+    "cycle_before": 850
+   },
+   {
+    "seconds": 11743,
+    "after": "13:12:36",
+    "before": "16:28:19",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 987,
+    "cycle_before": 988
+   },
+   {
+    "seconds": 142,
+    "after": "17:12:54",
+    "before": "17:15:16",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 1077,
+    "cycle_before": 1078
+   },
+   {
+    "seconds": 182,
+    "after": "17:59:55",
+    "before": "18:02:57",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 1168,
+    "cycle_before": 1169
+   },
+   {
+    "seconds": 184,
+    "after": "19:33:29",
+    "before": "19:36:33",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 1350,
+    "cycle_before": 1351
+   },
+   {
+    "seconds": 188,
+    "after": "20:21:41",
+    "before": "20:24:49",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 1442,
+    "cycle_before": 1443
+   },
+   {
+    "seconds": 169,
+    "after": "21:09:58",
+    "before": "21:12:47",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 1534,
+    "cycle_before": 1535
+   },
+   {
+    "seconds": 156,
+    "after": "22:43:32",
+    "before": "22:46:08",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 1717,
+    "cycle_before": 1718
+   },
+   {
+    "seconds": 168,
+    "after": "23:31:17",
+    "before": "23:34:05",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 1809,
+    "cycle_before": 1810
+   },
+   {
+    "seconds": 165,
+    "after": "00:18:42",
+    "before": "00:21:27",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 1900,
+    "cycle_before": 1901
+   },
+   {
+    "seconds": 152,
+    "after": "01:06:06",
+    "before": "01:08:38",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 1991,
+    "cycle_before": 1992
+   },
+   {
+    "seconds": 112,
+    "after": "02:39:28",
+    "before": "02:41:20",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 2174,
+    "cycle_before": 2175
+   },
+   {
+    "seconds": 149,
+    "after": "03:26:00",
+    "before": "03:28:29",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 2265,
+    "cycle_before": 2266
+   },
+   {
+    "seconds": 138,
+    "after": "04:13:40",
+    "before": "04:15:58",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 2357,
+    "cycle_before": 2358
+   },
+   {
+    "seconds": 174,
+    "after": "05:00:35",
+    "before": "05:03:29",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 2448,
+    "cycle_before": 2449
+   },
+   {
+    "seconds": 110,
+    "after": "06:33:52",
+    "before": "06:35:42",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 2630,
+    "cycle_before": 2631
+   },
+   {
+    "seconds": 135,
+    "after": "07:20:51",
+    "before": "07:23:06",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 2722,
+    "cycle_before": 2723
+   },
+   {
+    "seconds": 149,
+    "after": "08:07:46",
+    "before": "08:10:15",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 2813,
+    "cycle_before": 2814
+   },
+   {
+    "seconds": 147,
+    "after": "09:40:33",
+    "before": "09:43:00",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 2995,
+    "cycle_before": 2996
+   },
+   {
+    "seconds": 127,
+    "after": "10:28:07",
+    "before": "10:30:14",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 3087,
+    "cycle_before": 3088
+   }
+  ]
+ },
+ "logs_shadow_h8l3_7595h.txt": {
+  "cycles": 3100,
+  "span_h": 29.85,
+  "gap_count": 27,
+  "gap_seconds": 15699,
+  "gaps": [
+   {
+    "seconds": 116,
+    "after": "05:43:09",
+    "before": "05:45:05",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 116,
+    "cycle_before": 117
+   },
+   {
+    "seconds": 160,
+    "after": "06:30:24",
+    "before": "06:33:04",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 208,
+    "cycle_before": 209
+   },
+   {
+    "seconds": 139,
+    "after": "07:18:11",
+    "before": "07:20:30",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 300,
+    "cycle_before": 301
+   },
+   {
+    "seconds": 154,
+    "after": "08:05:39",
+    "before": "08:08:13",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 392,
+    "cycle_before": 393
+   },
+   {
+    "seconds": 166,
+    "after": "09:38:33",
+    "before": "09:41:19",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 574,
+    "cycle_before": 575
+   },
+   {
+    "seconds": 175,
+    "after": "10:26:26",
+    "before": "10:29:21",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 666,
+    "cycle_before": 667
+   },
+   {
+    "seconds": 135,
+    "after": "11:14:30",
+    "before": "11:16:45",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 758,
+    "cycle_before": 759
+   },
+   {
+    "seconds": 153,
+    "after": "12:01:53",
+    "before": "12:04:26",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 850,
+    "cycle_before": 851
+   },
+   {
+    "seconds": 11744,
+    "after": "13:12:35",
+    "before": "16:28:19",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 988,
+    "cycle_before": 989
+   },
+   {
+    "seconds": 141,
+    "after": "17:12:54",
+    "before": "17:15:15",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 1078,
+    "cycle_before": 1079
+   },
+   {
+    "seconds": 184,
+    "after": "17:59:54",
+    "before": "18:02:58",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 1169,
+    "cycle_before": 1170
+   },
+   {
+    "seconds": 193,
+    "after": "19:33:30",
+    "before": "19:36:43",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 1351,
+    "cycle_before": 1352
+   },
+   {
+    "seconds": 206,
+    "after": "20:21:21",
+    "before": "20:24:47",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 1442,
+    "cycle_before": 1443
+   },
+   {
+    "seconds": 183,
+    "after": "21:09:55",
+    "before": "21:12:58",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 1534,
+    "cycle_before": 1535
+   },
+   {
+    "seconds": 151,
+    "after": "22:43:46",
+    "before": "22:46:17",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 1717,
+    "cycle_before": 1718
+   },
+   {
+    "seconds": 157,
+    "after": "23:31:26",
+    "before": "23:34:03",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 1809,
+    "cycle_before": 1810
+   },
+   {
+    "seconds": 171,
+    "after": "00:18:40",
+    "before": "00:21:31",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 1900,
+    "cycle_before": 1901
+   },
+   {
+    "seconds": 148,
+    "after": "01:06:10",
+    "before": "01:08:38",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 1991,
+    "cycle_before": 1992
+   },
+   {
+    "seconds": 98,
+    "after": "02:39:26",
+    "before": "02:41:04",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 2174,
+    "cycle_before": 2175
+   },
+   {
+    "seconds": 142,
+    "after": "03:26:15",
+    "before": "03:28:37",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 2266,
+    "cycle_before": 2267
+   },
+   {
+    "seconds": 110,
+    "after": "04:13:46",
+    "before": "04:15:36",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 2358,
+    "cycle_before": 2359
+   },
+   {
+    "seconds": 170,
+    "after": "05:00:47",
+    "before": "05:03:37",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 2450,
+    "cycle_before": 2451
+   },
+   {
+    "seconds": 110,
+    "after": "06:33:52",
+    "before": "06:35:42",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 2632,
+    "cycle_before": 2633
+   },
+   {
+    "seconds": 109,
+    "after": "07:20:51",
+    "before": "07:22:40",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 2724,
+    "cycle_before": 2725
+   },
+   {
+    "seconds": 173,
+    "after": "08:07:46",
+    "before": "08:10:39",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 2816,
+    "cycle_before": 2817
+   },
+   {
+    "seconds": 147,
+    "after": "09:40:57",
+    "before": "09:43:24",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 2998,
+    "cycle_before": 2999
+   },
+   {
+    "seconds": 164,
+    "after": "10:28:04",
+    "before": "10:30:48",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 3089,
+    "cycle_before": 3090
+   }
+  ]
+ },
+ "logs_shadow_h8l3_8095.txt": {
+  "cycles": 3094,
+  "span_h": 29.84,
+  "gap_count": 27,
+  "gap_seconds": 15817,
+  "gaps": [
+   {
+    "seconds": 118,
+    "after": "05:43:09",
+    "before": "05:45:07",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 116,
+    "cycle_before": 117
+   },
+   {
+    "seconds": 160,
+    "after": "06:30:24",
+    "before": "06:33:04",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 207,
+    "cycle_before": 208
+   },
+   {
+    "seconds": 149,
+    "after": "07:18:11",
+    "before": "07:20:40",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 299,
+    "cycle_before": 300
+   },
+   {
+    "seconds": 180,
+    "after": "08:05:20",
+    "before": "08:08:20",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 390,
+    "cycle_before": 391
+   },
+   {
+    "seconds": 182,
+    "after": "09:38:39",
+    "before": "09:41:41",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 572,
+    "cycle_before": 573
+   },
+   {
+    "seconds": 187,
+    "after": "10:26:18",
+    "before": "10:29:25",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 663,
+    "cycle_before": 664
+   },
+   {
+    "seconds": 136,
+    "after": "11:14:34",
+    "before": "11:16:50",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 755,
+    "cycle_before": 756
+   },
+   {
+    "seconds": 159,
+    "after": "12:01:58",
+    "before": "12:04:37",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 847,
+    "cycle_before": 848
+   },
+   {
+    "seconds": 11747,
+    "after": "13:12:32",
+    "before": "16:28:19",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 984,
+    "cycle_before": 985
+   },
+   {
+    "seconds": 141,
+    "after": "17:12:54",
+    "before": "17:15:15",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 1074,
+    "cycle_before": 1075
+   },
+   {
+    "seconds": 179,
+    "after": "17:59:54",
+    "before": "18:02:53",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 1165,
+    "cycle_before": 1166
+   },
+   {
+    "seconds": 188,
+    "after": "19:33:40",
+    "before": "19:36:48",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 1348,
+    "cycle_before": 1349
+   },
+   {
+    "seconds": 199,
+    "after": "20:21:27",
+    "before": "20:24:46",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 1439,
+    "cycle_before": 1440
+   },
+   {
+    "seconds": 186,
+    "after": "21:09:55",
+    "before": "21:13:01",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 1531,
+    "cycle_before": 1532
+   },
+   {
+    "seconds": 155,
+    "after": "22:43:48",
+    "before": "22:46:23",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 1714,
+    "cycle_before": 1715
+   },
+   {
+    "seconds": 181,
+    "after": "23:31:02",
+    "before": "23:34:03",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 1805,
+    "cycle_before": 1806
+   },
+   {
+    "seconds": 157,
+    "after": "00:18:40",
+    "before": "00:21:17",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 1896,
+    "cycle_before": 1897
+   },
+   {
+    "seconds": 146,
+    "after": "01:06:24",
+    "before": "01:08:50",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 1988,
+    "cycle_before": 1989
+   },
+   {
+    "seconds": 108,
+    "after": "02:39:26",
+    "before": "02:41:14",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 2170,
+    "cycle_before": 2171
+   },
+   {
+    "seconds": 165,
+    "after": "03:25:54",
+    "before": "03:28:39",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 2261,
+    "cycle_before": 2262
+   },
+   {
+    "seconds": 145,
+    "after": "04:13:18",
+    "before": "04:15:43",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 2352,
+    "cycle_before": 2353
+   },
+   {
+    "seconds": 180,
+    "after": "05:00:25",
+    "before": "05:03:25",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 2443,
+    "cycle_before": 2444
+   },
+   {
+    "seconds": 114,
+    "after": "06:33:48",
+    "before": "06:35:42",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 2625,
+    "cycle_before": 2626
+   },
+   {
+    "seconds": 108,
+    "after": "07:20:51",
+    "before": "07:22:39",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 2717,
+    "cycle_before": 2718
+   },
+   {
+    "seconds": 163,
+    "after": "08:07:46",
+    "before": "08:10:29",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 2809,
+    "cycle_before": 2810
+   },
+   {
+    "seconds": 128,
+    "after": "09:40:49",
+    "before": "09:42:57",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 2991,
+    "cycle_before": 2992
+   },
+   {
+    "seconds": 156,
+    "after": "10:28:04",
+    "before": "10:30:40",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 3083,
+    "cycle_before": 3084
+   }
+  ]
+ },
+ "logs_shadow_h8l3f100_8095.txt": {
+  "cycles": 1886,
+  "span_h": 16.09,
+  "gap_count": 15,
+  "gap_seconds": 2175,
+  "gaps": [
+   {
+    "seconds": 165,
+    "after": "21:10:00",
+    "before": "21:12:45",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 86,
+    "cycle_before": 87
+   },
+   {
+    "seconds": 161,
+    "after": "22:43:47",
+    "before": "22:46:28",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 270,
+    "cycle_before": 271
+   },
+   {
+    "seconds": 163,
+    "after": "23:30:59",
+    "before": "23:33:42",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 361,
+    "cycle_before": 362
+   },
+   {
+    "seconds": 164,
+    "after": "00:18:43",
+    "before": "00:21:27",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 453,
+    "cycle_before": 454
+   },
+   {
+    "seconds": 133,
+    "after": "01:06:28",
+    "before": "01:08:41",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 545,
+    "cycle_before": 546
+   },
+   {
+    "seconds": 136,
+    "after": "03:26:07",
+    "before": "03:28:23",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 821,
+    "cycle_before": 822
+   },
+   {
+    "seconds": 138,
+    "after": "04:13:24",
+    "before": "04:15:42",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 913,
+    "cycle_before": 914
+   },
+   {
+    "seconds": 162,
+    "after": "05:00:43",
+    "before": "05:03:25",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 1005,
+    "cycle_before": 1006
+   },
+   {
+    "seconds": 133,
+    "after": "06:33:27",
+    "before": "06:35:40",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 1187,
+    "cycle_before": 1188
+   },
+   {
+    "seconds": 139,
+    "after": "07:20:41",
+    "before": "07:23:00",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 1279,
+    "cycle_before": 1280
+   },
+   {
+    "seconds": 134,
+    "after": "08:08:01",
+    "before": "08:10:15",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 1371,
+    "cycle_before": 1372
+   },
+   {
+    "seconds": 153,
+    "after": "09:40:47",
+    "before": "09:43:20",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 1554,
+    "cycle_before": 1555
+   },
+   {
+    "seconds": 137,
+    "after": "10:28:07",
+    "before": "10:30:24",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 1645,
+    "cycle_before": 1646
+   },
+   {
+    "seconds": 114,
+    "after": "11:15:37",
+    "before": "11:17:31",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 1737,
+    "cycle_before": 1738
+   },
+   {
+    "seconds": 143,
+    "after": "12:02:41",
+    "before": "12:05:04",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 1829,
+    "cycle_before": 1830
+   }
+  ]
+ },
+ "logs_shadow_h8l3f100_8095_pre900.txt": {
+  "cycles": 389,
+  "span_h": 3.33,
+  "gap_count": 3,
+  "gap_seconds": 450,
+  "gaps": [
+   {
+    "seconds": 160,
+    "after": "06:30:28",
+    "before": "06:33:08",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 42,
+    "cycle_before": 43
+   },
+   {
+    "seconds": 133,
+    "after": "07:18:16",
+    "before": "07:20:29",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 134,
+    "cycle_before": 135
+   },
+   {
+    "seconds": 157,
+    "after": "08:05:38",
+    "before": "08:08:15",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 226,
+    "cycle_before": 227
+   }
+  ]
+ },
+ "logs_shadow_h8l3f100_8095_pre_lbud.txt": {
+  "cycles": 77,
+  "span_h": 0.67,
+  "gap_count": 1,
+  "gap_seconds": 193,
+  "gaps": [
+   {
+    "seconds": 193,
+    "after": "09:38:23",
+    "before": "09:41:36",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 17,
+    "cycle_before": 18
+   }
+  ]
+ },
+ "logs_shadow_h8l3f20_8095.txt": {
+  "cycles": 1885,
+  "span_h": 16.09,
+  "gap_count": 16,
+  "gap_seconds": 2268,
+  "gaps": [
+   {
+    "seconds": 164,
+    "after": "21:09:59",
+    "before": "21:12:43",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 86,
+    "cycle_before": 87
+   },
+   {
+    "seconds": 150,
+    "after": "22:43:46",
+    "before": "22:46:16",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 270,
+    "cycle_before": 271
+   },
+   {
+    "seconds": 147,
+    "after": "23:31:17",
+    "before": "23:33:44",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 362,
+    "cycle_before": 363
+   },
+   {
+    "seconds": 154,
+    "after": "00:18:45",
+    "before": "00:21:19",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 454,
+    "cycle_before": 455
+   },
+   {
+    "seconds": 146,
+    "after": "01:06:19",
+    "before": "01:08:45",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 546,
+    "cycle_before": 547
+   },
+   {
+    "seconds": 110,
+    "after": "02:39:17",
+    "before": "02:41:07",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 729,
+    "cycle_before": 730
+   },
+   {
+    "seconds": 137,
+    "after": "03:26:08",
+    "before": "03:28:25",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 821,
+    "cycle_before": 822
+   },
+   {
+    "seconds": 140,
+    "after": "04:13:26",
+    "before": "04:15:46",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 913,
+    "cycle_before": 914
+   },
+   {
+    "seconds": 162,
+    "after": "05:00:47",
+    "before": "05:03:29",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 1005,
+    "cycle_before": 1006
+   },
+   {
+    "seconds": 126,
+    "after": "06:33:31",
+    "before": "06:35:37",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 1187,
+    "cycle_before": 1188
+   },
+   {
+    "seconds": 143,
+    "after": "07:20:38",
+    "before": "07:23:01",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 1279,
+    "cycle_before": 1280
+   },
+   {
+    "seconds": 134,
+    "after": "08:08:02",
+    "before": "08:10:16",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 1371,
+    "cycle_before": 1372
+   },
+   {
+    "seconds": 150,
+    "after": "09:40:48",
+    "before": "09:43:18",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 1554,
+    "cycle_before": 1555
+   },
+   {
+    "seconds": 138,
+    "after": "10:28:07",
+    "before": "10:30:25",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 1645,
+    "cycle_before": 1646
+   },
+   {
+    "seconds": 130,
+    "after": "11:15:38",
+    "before": "11:17:48",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 1737,
+    "cycle_before": 1738
+   },
+   {
+    "seconds": 137,
+    "after": "12:02:28",
+    "before": "12:04:45",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 1828,
+    "cycle_before": 1829
+   }
+  ]
+ },
+ "logs_shadow_h8l3f50_8095.txt": {
+  "cycles": 1884,
+  "span_h": 16.09,
+  "gap_count": 15,
+  "gap_seconds": 2183,
+  "gaps": [
+   {
+    "seconds": 170,
+    "after": "21:09:59",
+    "before": "21:12:49",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 86,
+    "cycle_before": 87
+   },
+   {
+    "seconds": 186,
+    "after": "22:43:21",
+    "before": "22:46:27",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 269,
+    "cycle_before": 270
+   },
+   {
+    "seconds": 134,
+    "after": "23:31:28",
+    "before": "23:33:42",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 361,
+    "cycle_before": 362
+   },
+   {
+    "seconds": 153,
+    "after": "00:18:43",
+    "before": "00:21:16",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 453,
+    "cycle_before": 454
+   },
+   {
+    "seconds": 139,
+    "after": "01:06:17",
+    "before": "01:08:36",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 545,
+    "cycle_before": 546
+   },
+   {
+    "seconds": 137,
+    "after": "03:26:06",
+    "before": "03:28:23",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 821,
+    "cycle_before": 822
+   },
+   {
+    "seconds": 139,
+    "after": "04:13:24",
+    "before": "04:15:43",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 913,
+    "cycle_before": 914
+   },
+   {
+    "seconds": 159,
+    "after": "05:00:44",
+    "before": "05:03:23",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 1005,
+    "cycle_before": 1006
+   },
+   {
+    "seconds": 108,
+    "after": "06:33:55",
+    "before": "06:35:43",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 1188,
+    "cycle_before": 1189
+   },
+   {
+    "seconds": 138,
+    "after": "07:20:44",
+    "before": "07:23:02",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 1280,
+    "cycle_before": 1281
+   },
+   {
+    "seconds": 136,
+    "after": "08:08:03",
+    "before": "08:10:19",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 1372,
+    "cycle_before": 1373
+   },
+   {
+    "seconds": 146,
+    "after": "09:40:51",
+    "before": "09:43:17",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 1555,
+    "cycle_before": 1556
+   },
+   {
+    "seconds": 149,
+    "after": "10:28:04",
+    "before": "10:30:33",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 1645,
+    "cycle_before": 1646
+   },
+   {
+    "seconds": 151,
+    "after": "11:15:16",
+    "before": "11:17:47",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 1736,
+    "cycle_before": 1737
+   },
+   {
+    "seconds": 138,
+    "after": "12:02:27",
+    "before": "12:04:45",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 1827,
+    "cycle_before": 1828
+   }
+  ]
+ },
+ "logs_shadow_h8l3f50_8095_pre900.txt": {
+  "cycles": 389,
+  "span_h": 3.33,
+  "gap_count": 3,
+  "gap_seconds": 460,
+  "gaps": [
+   {
+    "seconds": 167,
+    "after": "06:30:28",
+    "before": "06:33:15",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 42,
+    "cycle_before": 43
+   },
+   {
+    "seconds": 147,
+    "after": "07:17:54",
+    "before": "07:20:21",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 133,
+    "cycle_before": 134
+   },
+   {
+    "seconds": 146,
+    "after": "08:05:30",
+    "before": "08:07:56",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 225,
+    "cycle_before": 226
+   }
+  ]
+ },
+ "logs_shadow_h8l3f50_8095_pre_lbud.txt": {
+  "cycles": 77,
+  "span_h": 0.67,
+  "gap_count": 1,
+  "gap_seconds": 193,
+  "gaps": [
+   {
+    "seconds": 193,
+    "after": "09:38:23",
+    "before": "09:41:36",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 17,
+    "cycle_before": 18
+   }
+  ]
+ },
+ "logs_shadow_h8l3j100_8095.txt": {
+  "cycles": 1885,
+  "span_h": 16.09,
+  "gap_count": 15,
+  "gap_seconds": 2203,
+  "gaps": [
+   {
+    "seconds": 170,
+    "after": "21:09:59",
+    "before": "21:12:49",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 86,
+    "cycle_before": 87
+   },
+   {
+    "seconds": 170,
+    "after": "22:43:21",
+    "before": "22:46:11",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 269,
+    "cycle_before": 270
+   },
+   {
+    "seconds": 148,
+    "after": "23:31:13",
+    "before": "23:33:41",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 361,
+    "cycle_before": 362
+   },
+   {
+    "seconds": 163,
+    "after": "00:18:41",
+    "before": "00:21:24",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 453,
+    "cycle_before": 454
+   },
+   {
+    "seconds": 133,
+    "after": "01:06:25",
+    "before": "01:08:38",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 545,
+    "cycle_before": 546
+   },
+   {
+    "seconds": 141,
+    "after": "03:26:05",
+    "before": "03:28:26",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 821,
+    "cycle_before": 822
+   },
+   {
+    "seconds": 139,
+    "after": "04:13:27",
+    "before": "04:15:46",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 913,
+    "cycle_before": 914
+   },
+   {
+    "seconds": 162,
+    "after": "05:00:47",
+    "before": "05:03:29",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 1005,
+    "cycle_before": 1006
+   },
+   {
+    "seconds": 134,
+    "after": "06:33:31",
+    "before": "06:35:45",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 1187,
+    "cycle_before": 1188
+   },
+   {
+    "seconds": 135,
+    "after": "07:20:46",
+    "before": "07:23:01",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 1279,
+    "cycle_before": 1280
+   },
+   {
+    "seconds": 133,
+    "after": "08:08:02",
+    "before": "08:10:15",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 1371,
+    "cycle_before": 1372
+   },
+   {
+    "seconds": 130,
+    "after": "09:40:47",
+    "before": "09:42:57",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 1554,
+    "cycle_before": 1555
+   },
+   {
+    "seconds": 148,
+    "after": "10:28:06",
+    "before": "10:30:34",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 1646,
+    "cycle_before": 1647
+   },
+   {
+    "seconds": 150,
+    "after": "11:15:16",
+    "before": "11:17:46",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 1737,
+    "cycle_before": 1738
+   },
+   {
+    "seconds": 147,
+    "after": "12:02:27",
+    "before": "12:04:54",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 1828,
+    "cycle_before": 1829
+   }
+  ]
+ },
+ "logs_shadow_h8l3j20_8095.txt": {
+  "cycles": 1886,
+  "span_h": 16.09,
+  "gap_count": 15,
+  "gap_seconds": 2169,
+  "gaps": [
+   {
+    "seconds": 177,
+    "after": "21:09:59",
+    "before": "21:12:56",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 86,
+    "cycle_before": 87
+   },
+   {
+    "seconds": 179,
+    "after": "22:43:28",
+    "before": "22:46:27",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 269,
+    "cycle_before": 270
+   },
+   {
+    "seconds": 135,
+    "after": "23:31:28",
+    "before": "23:33:43",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 361,
+    "cycle_before": 362
+   },
+   {
+    "seconds": 154,
+    "after": "00:18:44",
+    "before": "00:21:18",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 453,
+    "cycle_before": 454
+   },
+   {
+    "seconds": 142,
+    "after": "01:06:19",
+    "before": "01:08:41",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 545,
+    "cycle_before": 546
+   },
+   {
+    "seconds": 136,
+    "after": "03:26:09",
+    "before": "03:28:25",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 821,
+    "cycle_before": 822
+   },
+   {
+    "seconds": 135,
+    "after": "04:13:26",
+    "before": "04:15:41",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 913,
+    "cycle_before": 914
+   },
+   {
+    "seconds": 158,
+    "after": "05:00:42",
+    "before": "05:03:20",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 1005,
+    "cycle_before": 1006
+   },
+   {
+    "seconds": 106,
+    "after": "06:33:52",
+    "before": "06:35:38",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 1188,
+    "cycle_before": 1189
+   },
+   {
+    "seconds": 124,
+    "after": "07:20:39",
+    "before": "07:22:43",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 1280,
+    "cycle_before": 1281
+   },
+   {
+    "seconds": 167,
+    "after": "08:07:44",
+    "before": "08:10:31",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 1372,
+    "cycle_before": 1373
+   },
+   {
+    "seconds": 146,
+    "after": "09:40:33",
+    "before": "09:42:59",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 1554,
+    "cycle_before": 1555
+   },
+   {
+    "seconds": 149,
+    "after": "10:28:08",
+    "before": "10:30:37",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 1646,
+    "cycle_before": 1647
+   },
+   {
+    "seconds": 132,
+    "after": "11:15:19",
+    "before": "11:17:31",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 1737,
+    "cycle_before": 1738
+   },
+   {
+    "seconds": 129,
+    "after": "12:02:41",
+    "before": "12:04:50",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 1829,
+    "cycle_before": 1830
+   }
+  ]
+ },
+ "logs_shadow_h8l3n_7595.txt": {
+  "cycles": 2978,
+  "span_h": 28.78,
+  "gap_count": 25,
+  "gap_seconds": 15427,
+  "gaps": [
+   {
+    "seconds": 158,
+    "after": "06:30:24",
+    "before": "06:33:02",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 85,
+    "cycle_before": 86
+   },
+   {
+    "seconds": 147,
+    "after": "07:18:11",
+    "before": "07:20:38",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 177,
+    "cycle_before": 178
+   },
+   {
+    "seconds": 164,
+    "after": "08:05:18",
+    "before": "08:08:02",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 268,
+    "cycle_before": 269
+   },
+   {
+    "seconds": 192,
+    "after": "09:38:22",
+    "before": "09:41:34",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 450,
+    "cycle_before": 451
+   },
+   {
+    "seconds": 165,
+    "after": "10:26:41",
+    "before": "10:29:26",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 542,
+    "cycle_before": 543
+   },
+   {
+    "seconds": 136,
+    "after": "11:14:34",
+    "before": "11:16:50",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 634,
+    "cycle_before": 635
+   },
+   {
+    "seconds": 161,
+    "after": "12:01:58",
+    "before": "12:04:39",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 726,
+    "cycle_before": 727
+   },
+   {
+    "seconds": 11719,
+    "after": "13:13:00",
+    "before": "16:28:19",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 864,
+    "cycle_before": 865
+   },
+   {
+    "seconds": 138,
+    "after": "17:12:54",
+    "before": "17:15:12",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 954,
+    "cycle_before": 955
+   },
+   {
+    "seconds": 187,
+    "after": "17:59:52",
+    "before": "18:02:59",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 1045,
+    "cycle_before": 1046
+   },
+   {
+    "seconds": 180,
+    "after": "19:33:28",
+    "before": "19:36:28",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 1227,
+    "cycle_before": 1228
+   },
+   {
+    "seconds": 200,
+    "after": "20:21:36",
+    "before": "20:24:56",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 1319,
+    "cycle_before": 1320
+   },
+   {
+    "seconds": 188,
+    "after": "21:09:34",
+    "before": "21:12:42",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 1410,
+    "cycle_before": 1411
+   },
+   {
+    "seconds": 161,
+    "after": "22:43:29",
+    "before": "22:46:10",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 1593,
+    "cycle_before": 1594
+   },
+   {
+    "seconds": 151,
+    "after": "23:31:19",
+    "before": "23:33:50",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 1685,
+    "cycle_before": 1686
+   },
+   {
+    "seconds": 142,
+    "after": "00:18:56",
+    "before": "00:21:18",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 1777,
+    "cycle_before": 1778
+   },
+   {
+    "seconds": 138,
+    "after": "01:06:25",
+    "before": "01:08:43",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 1869,
+    "cycle_before": 1870
+   },
+   {
+    "seconds": 138,
+    "after": "03:26:11",
+    "before": "03:28:29",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 2144,
+    "cycle_before": 2145
+   },
+   {
+    "seconds": 109,
+    "after": "04:13:40",
+    "before": "04:15:29",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 2236,
+    "cycle_before": 2237
+   },
+   {
+    "seconds": 166,
+    "after": "05:00:38",
+    "before": "05:03:24",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 2328,
+    "cycle_before": 2329
+   },
+   {
+    "seconds": 117,
+    "after": "06:33:47",
+    "before": "06:35:44",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 2510,
+    "cycle_before": 2511
+   },
+   {
+    "seconds": 107,
+    "after": "07:20:56",
+    "before": "07:22:43",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 2602,
+    "cycle_before": 2603
+   },
+   {
+    "seconds": 143,
+    "after": "08:07:53",
+    "before": "08:10:16",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 2694,
+    "cycle_before": 2695
+   },
+   {
+    "seconds": 172,
+    "after": "09:40:34",
+    "before": "09:43:26",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 2876,
+    "cycle_before": 2877
+   },
+   {
+    "seconds": 148,
+    "after": "10:28:04",
+    "before": "10:30:32",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 2967,
+    "cycle_before": 2968
+   }
+  ]
+ },
+ "logs_shadow_h8l3n_8095.txt": {
+  "cycles": 2974,
+  "span_h": 28.79,
+  "gap_count": 26,
+  "gap_seconds": 15616,
+  "gaps": [
+   {
+    "seconds": 157,
+    "after": "06:30:25",
+    "before": "06:33:02",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 85,
+    "cycle_before": 86
+   },
+   {
+    "seconds": 132,
+    "after": "07:18:11",
+    "before": "07:20:23",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 177,
+    "cycle_before": 178
+   },
+   {
+    "seconds": 166,
+    "after": "08:05:34",
+    "before": "08:08:20",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 269,
+    "cycle_before": 270
+   },
+   {
+    "seconds": 174,
+    "after": "09:38:40",
+    "before": "09:41:34",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 451,
+    "cycle_before": 452
+   },
+   {
+    "seconds": 166,
+    "after": "10:26:41",
+    "before": "10:29:27",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 543,
+    "cycle_before": 544
+   },
+   {
+    "seconds": 157,
+    "after": "11:14:05",
+    "before": "11:16:42",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 634,
+    "cycle_before": 635
+   },
+   {
+    "seconds": 170,
+    "after": "12:01:51",
+    "before": "12:04:41",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 726,
+    "cycle_before": 727
+   },
+   {
+    "seconds": 11719,
+    "after": "13:13:00",
+    "before": "16:28:19",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 864,
+    "cycle_before": 865
+   },
+   {
+    "seconds": 140,
+    "after": "17:12:54",
+    "before": "17:15:14",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 954,
+    "cycle_before": 955
+   },
+   {
+    "seconds": 185,
+    "after": "17:59:53",
+    "before": "18:02:58",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 1045,
+    "cycle_before": 1046
+   },
+   {
+    "seconds": 186,
+    "after": "19:33:28",
+    "before": "19:36:34",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 1227,
+    "cycle_before": 1228
+   },
+   {
+    "seconds": 183,
+    "after": "20:21:43",
+    "before": "20:24:46",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 1319,
+    "cycle_before": 1320
+   },
+   {
+    "seconds": 184,
+    "after": "21:09:55",
+    "before": "21:12:59",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 1411,
+    "cycle_before": 1412
+   },
+   {
+    "seconds": 145,
+    "after": "22:43:48",
+    "before": "22:46:13",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 1594,
+    "cycle_before": 1595
+   },
+   {
+    "seconds": 161,
+    "after": "23:31:22",
+    "before": "23:34:03",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 1686,
+    "cycle_before": 1687
+   },
+   {
+    "seconds": 166,
+    "after": "00:18:40",
+    "before": "00:21:26",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 1777,
+    "cycle_before": 1778
+   },
+   {
+    "seconds": 163,
+    "after": "01:06:02",
+    "before": "01:08:45",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 1868,
+    "cycle_before": 1869
+   },
+   {
+    "seconds": 103,
+    "after": "02:39:23",
+    "before": "02:41:06",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 2050,
+    "cycle_before": 2051
+   },
+   {
+    "seconds": 148,
+    "after": "03:26:17",
+    "before": "03:28:45",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 2142,
+    "cycle_before": 2143
+   },
+   {
+    "seconds": 144,
+    "after": "04:13:26",
+    "before": "04:15:50",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 2233,
+    "cycle_before": 2234
+   },
+   {
+    "seconds": 168,
+    "after": "05:00:32",
+    "before": "05:03:20",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 2324,
+    "cycle_before": 2325
+   },
+   {
+    "seconds": 117,
+    "after": "06:33:40",
+    "before": "06:35:37",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 2506,
+    "cycle_before": 2507
+   },
+   {
+    "seconds": 134,
+    "after": "07:20:46",
+    "before": "07:23:00",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 2598,
+    "cycle_before": 2599
+   },
+   {
+    "seconds": 167,
+    "after": "08:07:42",
+    "before": "08:10:29",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 2689,
+    "cycle_before": 2690
+   },
+   {
+    "seconds": 131,
+    "after": "09:40:49",
+    "before": "09:43:00",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 2871,
+    "cycle_before": 2872
+   },
+   {
+    "seconds": 150,
+    "after": "10:28:08",
+    "before": "10:30:38",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 2963,
+    "cycle_before": 2964
+   }
+  ]
+ },
+ "logs_shadow_h8tier_8090_9095.txt": {
+  "cycles": 1886,
+  "span_h": 16.09,
+  "gap_count": 15,
+  "gap_seconds": 2158,
+  "gaps": [
+   {
+    "seconds": 182,
+    "after": "21:10:00",
+    "before": "21:13:02",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 86,
+    "cycle_before": 87
+   },
+   {
+    "seconds": 160,
+    "after": "22:43:34",
+    "before": "22:46:14",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 269,
+    "cycle_before": 270
+   },
+   {
+    "seconds": 158,
+    "after": "23:31:15",
+    "before": "23:33:53",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 361,
+    "cycle_before": 362
+   },
+   {
+    "seconds": 142,
+    "after": "00:18:54",
+    "before": "00:21:16",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 453,
+    "cycle_before": 454
+   },
+   {
+    "seconds": 146,
+    "after": "01:06:17",
+    "before": "01:08:43",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 545,
+    "cycle_before": 546
+   },
+   {
+    "seconds": 136,
+    "after": "03:26:09",
+    "before": "03:28:25",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 821,
+    "cycle_before": 822
+   },
+   {
+    "seconds": 137,
+    "after": "04:13:26",
+    "before": "04:15:43",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 913,
+    "cycle_before": 914
+   },
+   {
+    "seconds": 159,
+    "after": "05:00:44",
+    "before": "05:03:23",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 1005,
+    "cycle_before": 1006
+   },
+   {
+    "seconds": 108,
+    "after": "06:33:55",
+    "before": "06:35:43",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 1188,
+    "cycle_before": 1189
+   },
+   {
+    "seconds": 115,
+    "after": "07:20:44",
+    "before": "07:22:39",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 1280,
+    "cycle_before": 1281
+   },
+   {
+    "seconds": 168,
+    "after": "08:07:40",
+    "before": "08:10:28",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 1372,
+    "cycle_before": 1373
+   },
+   {
+    "seconds": 140,
+    "after": "09:41:00",
+    "before": "09:43:20",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 1555,
+    "cycle_before": 1556
+   },
+   {
+    "seconds": 142,
+    "after": "10:28:07",
+    "before": "10:30:29",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 1646,
+    "cycle_before": 1647
+   },
+   {
+    "seconds": 123,
+    "after": "11:15:40",
+    "before": "11:17:43",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 1738,
+    "cycle_before": 1739
+   },
+   {
+    "seconds": 142,
+    "after": "12:02:23",
+    "before": "12:04:45",
+    "after_day": 1,
+    "before_day": 1,
+    "cycle_after": 1829,
+    "cycle_before": 1830
+   }
+  ]
+ },
+ "logs_shadow_h8tier_8090_9095_pre900.txt": {
+  "cycles": 279,
+  "span_h": 2.38,
+  "gap_count": 2,
+  "gap_seconds": 298,
+  "gaps": [
+   {
+    "seconds": 164,
+    "after": "07:17:48",
+    "before": "07:20:32",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 24,
+    "cycle_before": 25
+   },
+   {
+    "seconds": 134,
+    "after": "08:05:42",
+    "before": "08:07:56",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 116,
+    "cycle_before": 117
+   }
+  ]
+ },
+ "logs_shadow_h8tier_8090_9095_pre_lbud.txt": {
+  "cycles": 77,
+  "span_h": 0.67,
+  "gap_count": 1,
+  "gap_seconds": 190,
+  "gaps": [
+   {
+    "seconds": 190,
+    "after": "09:38:23",
+    "before": "09:41:33",
+    "after_day": 0,
+    "before_day": 0,
+    "cycle_after": 17,
+    "cycle_before": 18
+   }
+  ]
+ }
+}

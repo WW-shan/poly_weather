@@ -262,6 +262,10 @@ never backfilled or converted into a new start time.
 - Root cause: `shadow.load_pyes()` synchronously called `weather.annotate()`
   when the probs snapshot was older than 45 minutes. Probs files written at
   12:04:54–12:05:04 match the recovery time.
+- **Not a one-off:** official-start continuity audit found 3.4–4.5% of elapsed
+  time in >=90s gaps before the fix: original h12 4.06–4.46%, q200 4.44%,
+  d100 3.42%, forward3 3.71–3.90%. The cadence matches the 45-minute probs
+  expiry. Official clocks stay unchanged and gaps are not backfilled.
 - Fix: new supervised `scripts/weather_daemon.py` refreshes every 20 minutes;
   `shadow.load_pyes()` now reads the last complete snapshot and never fetches
   inline. Full suite: **212 passed**.
@@ -273,6 +277,8 @@ never backfilled or converted into a new start time.
   group but no real mismatch.
 - Controlled evidence: weather refresh at 12:32:54 took **59.6s** while q200
   cycles 279–282 continued at the normal 30s cadence. No quote gap.
+- Continuity evidence: `quote_continuity_2026-10-24T1237Z.json` and
+  `quote_continuity_forward3_2026-10-24T1237Z.json` (pre-fix logs).
 - 12:35 read: q200 age 2.42h, 43 fills, realized +$4.54, eq_mkt −$29.65,
   open $674; d100 age 0.96h, 24 fills, realized $0, eq_mkt −$27.79, open $513.
   Both remain far below the 120h gate.

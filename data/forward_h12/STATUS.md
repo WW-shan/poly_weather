@@ -37,6 +37,15 @@ clocks did not move. A controlled out-of-band refresh at 12:32:54 took 59.6s
 while q200 kept its normal 30s cadence. Full suite: 212 passed; all 15 ledgers
 have 0 real mismatches and 0 stale replays. See FINDINGS §353.
 
+The gap was not isolated: the official-start continuity audit measured
+**3.4–4.5%** of elapsed time in >=90s gaps before the fix (original h12
+4.06–4.46%, q200 4.44%, d100 3.42%, forward3 3.71–3.90%). This is a
+data-quality caveat on the pre-fix portion, not a reason to move the official
+start. Gaps are never backfilled and no performance gate is relaxed.
+Pre-fix evidence: `quote_continuity_2026-10-24T1237Z.json` and
+`quote_continuity_forward3_2026-10-24T1237Z.json`; official-start summary:
+`quote_gap_summary_2026-10-24T1237Z.json`.
+
 | arm | size / premium | NO spread | state |
 |---|---:|---:|---|
 | `shadow_h12j100_8095` | 100 / 50 | < 2c | running, quoted since 00:00:34Z |
