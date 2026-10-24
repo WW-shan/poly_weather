@@ -1,0 +1,43 @@
+[
+  {
+    "state_dir": "data/shadow_combined_q200h2_low_s100_8095",
+    "since": 1792871367.0,
+    "fills": 4,
+    "shares": 205.4415,
+    "buy": 173.0641946,
+    "settle_pnl": 0.0,
+    "merge_gain": 0.0,
+    "realized": 0.0,
+    "unresolved_cost": 173.0641946,
+    "bands": {
+      "NO0.80-0.85": {
+        "fills": 3,
+        "shares": 105.44149999999999,
+        "buy": 88.0641946,
+        "settled_shares": 0.0,
+        "settle_pnl": 0.0,
+        "unresolved_shares": 105.44149999999999,
+        "unresolved_cost": 88.0641946,
+        "settle_edge_c": 0.0
+      },
+      "NO0.85-0.90": {
+        "fills": 1,
+        "shares": 100.0,
+        "buy": 85.0,
+        "settled_shares": 0.0,
+        "settle_pnl": 0.0,
+        "unresolved_shares": 100.0,
+        "unresolved_cost": 85.0,
+        "settle_edge_c": 0.0
+      }
+    },
+    "events": 0,
+    "positive_events": 0,
+    "negative_events": 0,
+    "top5_event_pnl": 0,
+    "top5_share": null,
+    "event_pnl": {},
+    "state_realized": 0.0,
+    "reconcile_gap": 0.0
+  }
+]

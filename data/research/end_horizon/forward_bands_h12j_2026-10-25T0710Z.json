@@ -1,0 +1,150 @@
+[
+  {
+    "state_dir": "data/shadow_h12j100_8095",
+    "since": 1792800034.0,
+    "fills": 137,
+    "shares": 3497.0811999999996,
+    "buy": 2290.3820262,
+    "settle_pnl": -185.74686850208593,
+    "merge_gain": 30.7745,
+    "realized": -154.97236850208594,
+    "unresolved_cost": 787.5461465934335,
+    "bands": {
+      "NO0.85-0.90": {
+        "fills": 19,
+        "shares": 562.4645,
+        "buy": 496.308401,
+        "settled_shares": 9.0,
+        "settle_pnl": 1.08,
+        "unresolved_shares": 314.79019999999997,
+        "unresolved_cost": 276.7512817496595,
+        "settle_edge_c": 12.000000000000002
+      },
+      "NO0.90-0.95": {
+        "fills": 63,
+        "shares": 1660.6484999999998,
+        "buy": 1531.7505234999999,
+        "settled_shares": 404.43870000000004,
+        "settle_pnl": -56.002013502085966,
+        "unresolved_shares": 533.2427,
+        "unresolved_cost": 490.3063746,
+        "settle_edge_c": -13.846848360971876
+      },
+      "NO0.95": {
+        "fills": 6,
+        "shares": 211.4002,
+        "buy": 200.83019000000002,
+        "settled_shares": 183.2369,
+        "settle_pnl": -130.82485499999999,
+        "unresolved_shares": 18.15,
+        "unresolved_cost": 17.242499999999996,
+        "settle_edge_c": -71.39656641211458
+      },
+      "YES<0.10": {
+        "fills": 49,
+        "shares": 1062.5679999999998,
+        "buy": 61.49291170000001,
+        "settled_shares": 0.0,
+        "settle_pnl": 0.0,
+        "unresolved_shares": 73.9134,
+        "unresolved_cost": 3.245990243773954,
+        "settle_edge_c": 0.0
+      }
+    },
+    "events": 12,
+    "positive_events": 10,
+    "negative_events": 2,
+    "top5_event_pnl": 49.69853249791405,
+    "top5_share": null,
+    "event_pnl": {
+      "highest-temperature-in-hong-kong-on-october-24-2026": 29.052899999999998,
+      "highest-temperature-in-shanghai-on-october-24-2026": 11.358520000000011,
+      "highest-temperature-in-qingdao-on-october-24-2026": 3.6425692979140356,
+      "highest-temperature-in-busan-on-october-24-2026": 2.859140800000004,
+      "highest-temperature-in-singapore-on-october-24-2026": 2.7854024000000006,
+      "highest-temperature-in-ankara-on-october-24-2026": 2.345863999999999,
+      "highest-temperature-in-guangzhou-on-october-24-2026": 1.5,
+      "highest-temperature-in-atlanta-on-october-24-2026": 0.3239,
+      "highest-temperature-in-dallas-on-october-24-2026": 0.3131,
+      "highest-temperature-in-london-on-october-24-2026": 0.1,
+      "highest-temperature-in-beijing-on-october-24-2026": -85.33176499999999,
+      "highest-temperature-in-moscow-on-october-24-2026": -123.922
+    },
+    "state_realized": -154.97226746268637,
+    "reconcile_gap": 0.00010103939956707109
+  },
+  {
+    "state_dir": "data/shadow_h12j20_8095",
+    "since": 1792800034.0,
+    "fills": 165,
+    "shares": 1681.0031000000001,
+    "buy": 1108.8657875999993,
+    "settle_pnl": -44.901241628342106,
+    "merge_gain": 15.029600000000002,
+    "realized": -29.871641628342104,
+    "unresolved_cost": 414.53178828551273,
+    "bands": {
+      "NO0.85-0.90": {
+        "fills": 29,
+        "shares": 361.2653000000001,
+        "buy": 319.69881099999986,
+        "settled_shares": 9.0,
+        "settle_pnl": 1.08,
+        "unresolved_shares": 196.84783662664282,
+        "unresolved_cost": 173.8983672134454,
+        "settle_edge_c": 12.000000000000002
+      },
+      "NO0.90-0.95": {
+        "fills": 86,
+        "shares": 740.7153999999999,
+        "buy": 685.5843241999996,
+        "settled_shares": 216.6418081012027,
+        "settle_pnl": -23.026641776956204,
+        "unresolved_shares": 249.75386337335715,
+        "unresolved_cost": 229.85762809215868,
+        "settle_edge_c": -10.628900293427881
+      },
+      "NO0.95": {
+        "fills": 8,
+        "shares": 80.0,
+        "buy": 76.0,
+        "settled_shares": 33.088091898797245,
+        "settle_pnl": -22.9545998513859,
+        "unresolved_shares": 10.0,
+        "unresolved_cost": 9.5,
+        "settle_edge_c": -69.37420242180934
+      },
+      "YES<0.10": {
+        "fills": 42,
+        "shares": 499.02240000000006,
+        "buy": 27.582652399999994,
+        "settled_shares": 0.0,
+        "settle_pnl": 0.0,
+        "unresolved_shares": 32.373400000000004,
+        "unresolved_cost": 1.2757929799086758,
+        "settle_edge_c": 0.0
+      }
+    },
+    "events": 12,
+    "positive_events": 10,
+    "negative_events": 2,
+    "top5_event_pnl": 25.356379602281372,
+    "top5_share": null,
+    "event_pnl": {
+      "highest-temperature-in-hong-kong-on-october-24-2026": 13.1714,
+      "highest-temperature-in-shanghai-on-october-24-2026": 5.386403802281368,
+      "highest-temperature-in-singapore-on-october-24-2026": 2.8237910000000017,
+      "highest-temperature-in-busan-on-october-24-2026": 2.474784800000003,
+      "highest-temperature-in-guangzhou-on-october-24-2026": 1.5,
+      "highest-temperature-in-ankara-on-october-24-2026": 0.7999999999999989,
+      "highest-temperature-in-london-on-october-24-2026": 0.6934,
+      "highest-temperature-in-qingdao-on-october-24-2026": 0.48738222604600084,
+      "highest-temperature-in-dallas-on-october-24-2026": 0.1609,
+      "highest-temperature-in-atlanta-on-october-24-2026": 0.0714,
+      "highest-temperature-in-moscow-on-october-24-2026": -28.339999999999996,
+      "highest-temperature-in-beijing-on-october-24-2026": -29.10110345666949
+    },
+    "state_realized": -29.871684691897343,
+    "reconcile_gap": -4.306355523908678e-05
+  }
+]

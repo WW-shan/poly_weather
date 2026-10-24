@@ -1,0 +1,4 @@
+CARRY GATE min_age=120h min_unit=0.00c min_fills=0 min_buy=$0 settle_cov>=95% eq>0 realized>0 maxDD<25% since=2026-10-24T02:09:43Z
+arm                      age_h  fills     buy$  edge%   c/sh realized   eq_mkt  maxinv   maxDD   open$    cov  verdict
+shadow_h12q200m3c500_809  21.2    107    1,948 -16.60 -13.90  -323.33  -628.59   1,892  810.03     675  61.2%  WAIT (21.2h)  LT_WAIT (0.9/30d)
+  longterm  days=1/1 pos=0 (0%) worst=$-323 best=$-323  cohorts=1/1 pos=0 (0%) worst=$-323 best=$-323  events=21/14 pos=12 (86%) worst=$-257 best=$+27 top_event_profit=39%
