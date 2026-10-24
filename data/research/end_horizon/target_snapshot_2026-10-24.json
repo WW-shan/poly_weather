@@ -77,6 +77,89 @@
    "RESOLVING"
   ],
   "saturation_last_sorts_added": 7,
-  "note": "Multi-sort union; still treat as a current snapshot, not settlement. Raw 21,766-row open union is not committed."
+  "note": "Multi-sort union; still treat as a current snapshot, not settlement. Raw 21,766-row open union is not committed.",
+  "new_vs_base_detail": {
+   "positions": 1025,
+   "families": {
+    "highest-temperature": 877,
+    "lowest-temperature": 148
+   },
+   "sides": {
+    "yes": 935,
+    "no": 90
+   },
+   "bands": {
+    "YES<0.1": 744,
+    "YES0.1-0.5": 171,
+    "NO<0.8": 35,
+    "NO0.8-0.95": 41,
+    "YES0.5+": 20,
+    "NO0.95+": 14
+   },
+   "cost": 6698.27,
+   "value": 3940.22,
+   "family_band": {
+    "highest-temperature|YES<0.1": {
+     "n": 648,
+     "cost": 2357.3,
+     "value": 268.69
+    },
+    "highest-temperature|YES0.1-0.5": {
+     "n": 140,
+     "cost": 1318.46,
+     "value": 935.04
+    },
+    "lowest-temperature|YES<0.1": {
+     "n": 96,
+     "cost": 207.82,
+     "value": 45.31
+    },
+    "highest-temperature|NO<0.8": {
+     "n": 28,
+     "cost": 191.23,
+     "value": 144.93
+    },
+    "lowest-temperature|YES0.1-0.5": {
+     "n": 31,
+     "cost": 438.69,
+     "value": 464.42
+    },
+    "highest-temperature|NO0.8-0.95": {
+     "n": 34,
+     "cost": 1166.66,
+     "value": 1130.57
+    },
+    "highest-temperature|YES0.5+": {
+     "n": 17,
+     "cost": 283.05,
+     "value": 221.55
+    },
+    "highest-temperature|NO0.95+": {
+     "n": 10,
+     "cost": 383.23,
+     "value": 394.36
+    },
+    "lowest-temperature|NO0.95+": {
+     "n": 4,
+     "cost": 147.59,
+     "value": 150.36
+    },
+    "lowest-temperature|NO0.8-0.95": {
+     "n": 7,
+     "cost": 105.75,
+     "value": 86.71
+    },
+    "lowest-temperature|YES0.5+": {
+     "n": 3,
+     "cost": 73.82,
+     "value": 76.07
+    },
+    "lowest-temperature|NO<0.8": {
+     "n": 7,
+     "cost": 24.67,
+     "value": 22.19
+    }
+   }
+  }
  }
 }

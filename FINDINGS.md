@@ -12285,3 +12285,24 @@ spread 或 12h 上限。** 逐笔证据：
 `target_closed_delta_2026-10-24.jsonl`、`target_risk_union_2026-10-24.json`；
 抓取器修复：`scripts/fetch_target_full.py`、`scripts/fetch_target_open.py`
 及 `test_fetch_target_full.py`、`test_fetch_target_open.py`（全套 223 passed）。
+
+## 362. 目标最新增仓结构：仍是 cheap-YES 尾部，lowest 只是小卫星（2026-10-24 14:0x）
+
+把多排序 open 并集与上一日快照按 asset 对齐，得到 1,025 条相对新增持仓
+（其中可能混有上一快照漏抓的旧仓，但方向与总量一致）：
+
+- 家族：highest **877**、lowest **148**；方向：YES **935**、NO **90**。
+- 价格带：YES<0.10 **744**、YES0.10–0.50 **171**、YES0.50+ **20**；
+  NO 0.80–0.95 **41**、NO 0.95+ **14**。
+- 这 1,025 条成本 **$6,698**、盘口价值 **$3,940**。其中 highest 的
+  YES<0.10 为 **648 条 / 成本 $2,357 / 价值 $269**；最高温 NO 0.80–0.95
+  只有 **34 条 / $1,167**。lowest 的 NO 0.80–0.95 只有 **7 条 / $106**。
+- 因而目标最近的增量仍是“大量廉价 YES 尾部 + 少量高 NO”，不是转向单边
+  NO carry；lowest 只是小卫星，当前没有足够容量支撑新前向臂。
+
+**决策：** 不跟随目标 cheap-YES 尾部，不因 148 条 lowest 新仓就放宽市场
+范围；lowest 继续留在 gate 后 watchlist。open 是盘口 mark，不能当结算。
+
+证据：`target_snapshot_2026-10-24.json` 的
+`open.new_vs_base_detail`；旧 open 为 `data/target_open.jsonl`，新并集为
+多排序快照（原始 21,766 行不提交）。
