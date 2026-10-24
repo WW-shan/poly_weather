@@ -1,4 +1,4 @@
-# Forward Gate Runbook（2026-10-24）
+# Forward Gate Runbook（2026-10-25）
 
 这是当前 q200/d100 前向样本的操作清单。它不改变任何预注册阈值，也不授权实盘。
 
@@ -22,6 +22,10 @@
   （q200 h2 不变；低带 min-edge 3c、size150；同一 $7,500 / $500 / 300 条件）
 - **单位 edge 前向 A/B**：`shadow_combined_q200_8090_low_m3_s150_8095`
   （只把 q 的 `max-leg 0.95 -> 0.90`，其余同 m3 s150）
+- **容量 A/B（full-q）**：`shadow_combined_q200h2_low_s300_c1000_8095`
+  （只把低带 size 150→300、事件 cap $500→$1000，其余同 m3 s150）
+- **容量 A/B（q8090）**：`shadow_combined_q200_8090_low_s300_c1000_8095`
+  （q8090 + 同样的低带 s300/$1000 容量包）
 - 低带、fair-value、nowcast 事件、max24/max48、盘口/时间过滤均不晋级
 
 ## 时间点（CST）
@@ -43,6 +47,8 @@
 | combined_q200h2_low_s100 首个非零报价后 120h/30d | **2026-10-30 03:49 / 2026-11-24 03:49**，独立判定 |
 | combined_q200h2_low_m3_s150 首个非零报价后 120h/30d | **2026-10-30 04:54 / 2026-11-24 04:54**，独立判定 |
 | combined_q200_8090_low_m3_s150 首个非零报价后 120h/30d | **2026-10-30 05:08 / 2026-11-24 05:08**，独立判定 |
+| combined_q200h2_low_s300_c1000 首个非零报价后 120h/30d | **2026-10-30 07:00 / 2026-11-24 07:00**，独立判定 |
+| combined_q200_8090_low_s300_c1000 首个非零报价后 120h/30d | **2026-10-30 07:00 / 2026-11-24 07:00**，独立判定 |
 
 ## 每次 gate 前先跑
 
@@ -56,6 +62,8 @@ python3 scripts/ledger_audit.py --state-dir data/shadow_h12q200m3c500d100_8095
 python3 scripts/ledger_audit.py --state-dir data/shadow_combined_q200h2_low_s100_8095
 python3 scripts/ledger_audit.py --state-dir data/shadow_combined_q200h2_low_m3_s150_8095
 python3 scripts/ledger_audit.py --state-dir data/shadow_combined_q200_8090_low_m3_s150_8095
+python3 scripts/ledger_audit.py --state-dir data/shadow_combined_q200h2_low_s300_c1000_8095
+python3 scripts/ledger_audit.py --state-dir data/shadow_combined_q200_8090_low_s300_c1000_8095
 python3 scripts/forward_band_report.py --since 2026-10-24T02:09:43Z \
   --json data/snapshots/forward_band_q200_120h.json \
   data/shadow_h12q200m3c500_8095
@@ -427,7 +435,50 @@ python3 scripts/combined_shadow.py \
   --settle-fetch-cycles 40 --book-keep 300 --cycle 30 --minutes 1440
 ```
 
-## 三只合并臂的 120h / 30d gate（2026-10-25 06:1x 修正）
+## 容量 A/B：s300 / $1,000 事件 cap（已启动）
+
+预注册：
+`data/research/end_horizon/prereg_combined_q200h2_low_s300_c1000_2026-10-25.json`
+与
+`data/research/end_horizon/prereg_combined_q200_8090_low_s300_c1000_2026-10-25.json`。
+两只臂都只改低带 **size 150→300、事件 cap $500→$1,000**；q sleeve 与各自
+的 s150 基线完全一致，共用 $7,500 暴露、300 条件上限，低带仍为
+24–48h NO 0.80–0.85、3c/0.98、spread≤4c、depth≤100、queue1+sticky、
+hedge-yes。
+
+八窗真共享库存、严格 0/1 结算：
+
+| 配置 | fills | 买入 | 股数 | realized | edge | 正窗 | 最差窗 | maxinv | maxevent | strict 区间 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| full-q s150/$500 | 1,170 | $28,674 | 35,067 | +$2,534.80 | 7.23c | 7/8 | −$46.00 | $4,834 | $499.11 | $2,467.65–$2,601.95 |
+| **full-q s300/$1000** | **1,204** | **$30,502** | **37,289** | **+$2,707.05** | **7.26c** | **8/8** | **+$4.39** | **$5,055** | **$970.20** | **$2,639.90–$2,774.20** |
+| q8090 s150/$500 | 633 | $19,815 | 24,178 | +$2,112.95 | 8.74c | 7/8 | −$63.61 | $3,590 | $499.11 | $2,045.80–$2,180.10 |
+| **q8090 s300/$1000** | **665** | **$21,782** | **26,582** | **+$2,416.14** | **9.09c** | **7/8** | **−$13.48** | **$3,923** | **$970.20** | **$2,348.99–$2,483.29** |
+
+事件 bootstrap 95% edge 区间分别只有 **4.10–9.95c** 和
+**4.72–12.70c**，下界都低于目标 7.63c；10-13 OOS 分别 29/22 fills。
+因此它们是容量 A/B，不是已证明的替代候选。
+
+两只臂已于 **2026-10-25 06:57 CST** 启动；官方起点为首个非零报价
+**2026-10-25 07:00:02 CST / 2026-10-24T23:00:02Z**。120h gate 为
+**2026-10-30 07:00:02 CST**，30 天 gate 为 **2026-11-24 07:00:02 CST**，
+逐臂独立判定。启动初期 0 fills 正常，不得因空闲重启。
+
+```bash
+python3 scripts/combined_shadow.py \
+  --state-dir data/shadow_combined_q200h2_low_s300_c1000_8095 \
+  --max-exposure 7500 --max-event 1000 --max-quotes 300 \
+  --low-size 300 --low-min-edge 0.03 \
+  --settle-fetch-cycles 40 --book-keep 300 --cycle 30 --minutes 1440
+
+python3 scripts/combined_shadow.py \
+  --state-dir data/shadow_combined_q200_8090_low_s300_c1000_8095 \
+  --max-exposure 7500 --max-event 1000 --max-quotes 300 \
+  --q-max-leg 0.90 --low-size 300 --low-min-edge 0.03 \
+  --settle-fetch-cycles 40 --book-keep 300 --cycle 30 --minutes 1440
+```
+
+## 五只合并臂的 120h / 30d gate（2026-10-25 07:0x 更新）
 
 > **必须显式传 `--min-unit-c 3.83`。** 2026-10-25 06:1x 空跑发现旧命令
 > 漏了该参数，`carry_gate.py` 会把它当成 0.00c，edge 为 0 也可能 PASS。
@@ -448,6 +499,14 @@ python3 scripts/carry_gate.py data/shadow_combined_q200h2_low_m3_s150_8095 \
 
 python3 scripts/carry_gate.py data/shadow_combined_q200_8090_low_m3_s150_8095 \
   --since 2026-10-24T21:08:38Z --min-age 120 --min-unit-c 3.83 \
+  --min-fills 200 --min-buy 2000 --long-term-days 30
+
+python3 scripts/carry_gate.py data/shadow_combined_q200h2_low_s300_c1000_8095 \
+  --since 2026-10-24T23:00:02Z --min-age 120 --min-unit-c 3.83 \
+  --min-fills 200 --min-buy 2000 --long-term-days 30
+
+python3 scripts/carry_gate.py data/shadow_combined_q200_8090_low_s300_c1000_8095 \
+  --since 2026-10-24T23:00:02Z --min-age 120 --min-unit-c 3.83 \
   --min-fills 200 --min-buy 2000 --long-term-days 30
 ```
 

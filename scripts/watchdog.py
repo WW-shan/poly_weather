@@ -1170,6 +1170,28 @@ PROCS = {
          '--settle-fetch-cycles', '40',
          '--book-keep', '300', '--cycle', '30', '--minutes', '1440'],
         'scripts/combined_shadow.py --state-dir data/shadow_combined_q200_8090_low_m3_s150_8095'),
+    # Capacity A/B: same q200 h2 sleeve, but low size 300 and a $1,000 event
+    # cap.  The $500 cap was binding (max $497) and left capital unused.
+    'shadow_combined_q200h2_low_s300_c1000_8095': (
+        'logs_shadow_combined_q200h2_low_s300_c1000_8095.txt',
+        ['python3', 'scripts/combined_shadow.py',
+         '--state-dir', 'data/shadow_combined_q200h2_low_s300_c1000_8095',
+         '--max-exposure', '7500', '--max-event', '1000', '--max-quotes', '300',
+         '--low-size', '300', '--low-min-edge', '0.03',
+         '--settle-fetch-cycles', '40',
+         '--book-keep', '300', '--cycle', '30', '--minutes', '1440'],
+        'scripts/combined_shadow.py --state-dir data/shadow_combined_q200h2_low_s300_c1000_8095'),
+    # Capacity A/B on the q8090 unit-edge branch.  Same $1,000 event cap and
+    # low s300 sleeve; q max-leg stays at 0.90.
+    'shadow_combined_q200_8090_low_s300_c1000_8095': (
+        'logs_shadow_combined_q200_8090_low_s300_c1000_8095.txt',
+        ['python3', 'scripts/combined_shadow.py',
+         '--state-dir', 'data/shadow_combined_q200_8090_low_s300_c1000_8095',
+         '--max-exposure', '7500', '--max-event', '1000', '--max-quotes', '300',
+         '--q-max-leg', '0.90', '--low-size', '300', '--low-min-edge', '0.03',
+         '--settle-fetch-cycles', '40',
+         '--book-keep', '300', '--cycle', '30', '--minutes', '1440'],
+        'scripts/combined_shadow.py --state-dir data/shadow_combined_q200_8090_low_s300_c1000_8095'),
     'shadow_h8l3f100_8095': ('logs_shadow_h8l3f100_8095.txt',
                              ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h8l3f100_8095',
                               '--highest-only', '--max-exposure', '7500', '--size', '100',
@@ -1244,6 +1266,8 @@ ACTIVE_DAEMONS = frozenset({
     'shadow_combined_q200h2_low_s100_8095',
     'shadow_combined_q200h2_low_m3_s150_8095',
     'shadow_combined_q200_8090_low_m3_s150_8095',
+    'shadow_combined_q200h2_low_s300_c1000_8095',
+    'shadow_combined_q200_8090_low_s300_c1000_8095',
 })
 
 # Tape freshness watch: a WEDGED daemon (proxy died) keeps its pid but stops
@@ -1598,6 +1622,8 @@ FORWARD_H12 = {
     'shadow_combined_q200h2_low_s100_8095': 'data/shadow_combined_q200h2_low_s100_8095',
     'shadow_combined_q200h2_low_m3_s150_8095': 'data/shadow_combined_q200h2_low_m3_s150_8095',
     'shadow_combined_q200_8090_low_m3_s150_8095': 'data/shadow_combined_q200_8090_low_m3_s150_8095',
+    'shadow_combined_q200h2_low_s300_c1000_8095': 'data/shadow_combined_q200h2_low_s300_c1000_8095',
+    'shadow_combined_q200_8090_low_s300_c1000_8095': 'data/shadow_combined_q200_8090_low_s300_c1000_8095',
 }
 FORWARD_H12_DIR = os.path.join(ROOT, 'data/forward_h12')
 FORWARD_H12_FIRST = os.path.join(FORWARD_H12_DIR, 'first_quotes.json')

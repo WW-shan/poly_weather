@@ -1,0 +1,54 @@
+{
+ "generated_utc": "2026-10-24T23:10:00Z",
+ "method": "eight windows; city-date event cluster; 20k bootstrap; combined true replay with max-event 1000 and low size 300",
+ "results": {
+  "q8090_s300c1000": {
+   "fills": 665,
+   "events": 188,
+   "realized": 2416.14,
+   "shares": 26502.78,
+   "edge_c": 9.1166,
+   "positive_events": 168,
+   "negative_events": 20,
+   "top1_usd": 229.8,
+   "top5_usd": 711.98,
+   "top1_share_pct": 9.51,
+   "top5_share_pct": 29.47,
+   "ex_top5_usd": 1704.16,
+   "pnl_ci95": [
+    1160.12,
+    3626.9
+   ],
+   "edge_ci95_c": [
+    4.721,
+    12.695
+   ],
+   "worst_event": -256.17,
+   "best_event": 229.8
+  },
+  "fullq_s300c1000": {
+   "fills": 1204,
+   "events": 274,
+   "realized": 2707.05,
+   "shares": 37210.32,
+   "edge_c": 7.275,
+   "positive_events": 253,
+   "negative_events": 21,
+   "top1_usd": 229.8,
+   "top5_usd": 671.92,
+   "top1_share_pct": 8.49,
+   "top5_share_pct": 24.82,
+   "ex_top5_usd": 2035.13,
+   "pnl_ci95": [
+    1444.6,
+    3916.59
+   ],
+   "edge_ci95_c": [
+    4.096,
+    9.95
+   ],
+   "worst_event": -256.17,
+   "best_event": 229.8
+  }
+ }
+}
