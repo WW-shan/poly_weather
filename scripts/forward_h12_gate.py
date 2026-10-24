@@ -102,6 +102,8 @@ def main(argv=None):
     arms, pending = load_arms(start_file)
     now = a.now or dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat().replace('+00:00', 'Z')
     print('now', now, 'pending', pending)
+    print('LIVE AUTHORITY: shadow_h12q200m3c500_8095 (queue1+sticky); '
+          'the seven original arms are no-queue upper-bound controls.')
     os.makedirs(os.path.join(ROOT, a.out_dir), exist_ok=True)
     rc = 0
     for name, info in sorted(arms.items()):

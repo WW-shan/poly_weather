@@ -4,8 +4,9 @@
 The h12 arms intentionally show ``quotes 0`` between the daily 12Z expiry and
 the next 00Z entry window.  A process-start timestamp is therefore not a valid
 backtest start.  This watcher polls the heartbeat and records the first observed
-nonzero quote for each arm, plus a common start (the latest arm), without ever
-using marks or inventing fills.
+nonzero quote for each arm.  ``common_start_utc`` is the earliest arm (the
+original sample anchor); ``all_arms_live_utc`` is the latest arm.  It never
+uses marks or invents fills.
 """
 import argparse
 import datetime as dt
@@ -54,12 +55,14 @@ def poll_once(state_dirs, first, now=None):
 def write_start(out_path, first, current=None, expected=None):
     if not first:
         return None
-    common = max(v['first_nonzero_quotes_utc'] for v in first.values())
+    common = min(v['first_nonzero_quotes_utc'] for v in first.values())
+    all_live = max(v['first_nonzero_quotes_utc'] for v in first.values())
     expected = list(expected or first)
     pending = sorted(set(expected) - set(first))
     payload = {
         'arms': first,
         'common_start_utc': common,
+        'all_arms_live_utc': all_live,
         'observed_at_utc': utc_now(),
         'current_quotes': current or {},
         'pending': pending,

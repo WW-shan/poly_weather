@@ -71,7 +71,8 @@ CFG = dict(size=20, min_size=5, min_edge=0.01, tick=0.001, improve=1,
            pair_complete_at_cap=False,
            flatten_naked=False, flatten_min=1.0, flatten_max_loss_frac=None,
            flatten_grace=900, flatten_max_entry=None,
-           complete_naked=False, complete_min_edge=None)
+           complete_naked=False, complete_min_edge=None,
+           queue=False, queue_mult=1.0, sticky=False)
 
 _END_EPOCH = {}
 
@@ -451,6 +452,18 @@ def process_prints(prints, st, events_fh, now):
         left = sz
         for iv in cands:
             if left <= 1e-9: break
+            # FIFO queue at the touch: the incoming print must first consume
+            # the depth recorded when we joined the level.  This is opt-in so
+            # all existing arms keep their original no-queue (upper-bound)
+            # behaviour; the queue arm uses --queue --sticky.
+            if CFG.get('queue'):
+                ahead = float(iv.get('ahead') or 0.0)
+                if ahead > 1e-9:
+                    eaten = min(left, ahead)
+                    iv['ahead'] = ahead - eaten
+                    left -= eaten
+                    if left <= 1e-9:
+                        break
             take = min(left, iv['remaining'])
             if iv['price'] > 1e-12:
                 take = min(take, max(0.0, max_exposure - total_cost) / iv['price'])
@@ -1015,6 +1028,14 @@ def main():
     ap.add_argument('--complete-naked', action='store_true',
                     help='before flattening, complete one-sided positions into a pair '
                          'by taking the opposite leg at its ask when it locks min_edge')
+    ap.add_argument('--queue', action='store_true',
+                    help='FIFO model: a print must first consume the touch depth '
+                         'recorded at quote time before it can fill us')
+    ap.add_argument('--queue-mult', type=float, default=1.0,
+                    help='stress multiplier for FIFO depth at/below the touch')
+    ap.add_argument('--sticky', action='store_true',
+                    help='carry remaining size and FIFO queue position when the '
+                         'same (condition, leg, price, size) quote persists')
     ap.add_argument('--min-p-side', type=float, default=None,
                     help='C11: dead-leg filter.  Do not quote a leg unless the '
                          'model (and market mid) put it at least this far from 0. '
@@ -1123,6 +1144,13 @@ def main():
     if getattr(a, 'complete_naked', False):
         CFG['complete_naked'] = True
         print("complete_naked ON (complete pairs via taker before flattening)", flush=True)
+    if a.queue:
+        CFG['queue'] = True
+        CFG['queue_mult'] = a.queue_mult
+        print(f"queue ON (FIFO touch depth x{a.queue_mult:g})", flush=True)
+    if a.sticky:
+        CFG['sticky'] = True
+        print("sticky ON (unchanged quote keeps remaining/queue position)", flush=True)
     if a.max_spread is not None:
         CFG['max_spread'] = a.max_spread
         print(f"max_spread = {a.max_spread}", flush=True)
@@ -1215,6 +1243,13 @@ def main():
         for iv in st['intervals']:
             if iv['t1'] is None: iv['t1'] = int(now_book)
         st['intervals'] = [iv for iv in st['intervals'] if iv['t1'] > now_book - 7200]
+        sticky_prev = {}
+        if CFG.get('sticky'):
+            for iv in st['intervals']:
+                if iv.get('t1') == int(now_book) and iv.get('remaining', 0) > 1e-9:
+                    key = (iv['cond'], iv['leg'], iv['price'],
+                           round(float(iv.get('size') or 0), 6))
+                    sticky_prev[key] = iv
         uni, tok, vol, tick = load_universe()
         if a.highest_only:
             tok, vol, tick = highest_only_filter(uni, tok, vol, tick)
@@ -1257,12 +1292,23 @@ def main():
             # Queue instrumentation (§62): record the REAL best bid/size at
             # quote time.  If q_bid == px we joined an existing level; if px is
             # below it, we created our own deeper level.
-            st['intervals'].append(dict(
+            ahead = 0.0
+            if (CFG.get('queue') and _qbid is not None
+                    and px <= float(_qbid) + 1e-9):
+                ahead = float(_qsz or 0.0) * float(CFG.get('queue_mult') or 1.0)
+            new_iv = dict(
                 cond=cond, leg=leg, price=px, size=row['size'],
                 remaining=row['size'], t0=int(now_book), t1=None,
                 q_bid=_qbid, q_bid_sz=_qsz, q_ask=_qask,
                 q_pyes=(None if pys.get(cond) is None
-                        else round(float(pys[cond]), 4))))
+                        else round(float(pys[cond]), 4)),
+                ahead=ahead)
+            prev = sticky_prev.get((cond, leg, px,
+                                    round(float(row['size']), 6)))
+            if prev is not None:
+                new_iv['remaining'] = float(prev.get('remaining', row['size']))
+                new_iv['ahead'] = float(prev.get('ahead', ahead))
+            st['intervals'].append(new_iv)
             nq += 1
         # Cache-only drain every cycle (free), network pass on the slower
         # rotation.  Without this the desk lagged hours behind resolutions

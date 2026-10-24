@@ -9,6 +9,11 @@
     "quotes": 24,
     "state_dir": "data/shadow_h12j20_8095"
   },
+  "shadow_h12q200m3c500_8095": {
+    "first_nonzero_quotes_utc": "2026-10-24T02:09:43Z",
+    "quotes": 81,
+    "state_dir": "data/shadow_h12q200m3c500_8095"
+  },
   "shadow_h12s4j200m3c500_8090": {
     "first_nonzero_quotes_utc": "2026-10-24T00:00:34Z",
     "quotes": 43,

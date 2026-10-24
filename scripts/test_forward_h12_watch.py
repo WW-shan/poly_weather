@@ -75,6 +75,17 @@ def test_s200_m3c500_8090_arm_is_registered():
     assert argv[argv.index('--min-hours-to-end') + 1] == '3'
 
 
+def test_queue_realistic_twin_is_registered():
+    name = 'shadow_h12q200m3c500_8095'
+    assert name in watchdog.PROCS
+    assert watchdog.FORWARD_H12[name] == f'data/{name}'
+    argv = watchdog.PROCS[name][1]
+    assert argv[argv.index('--size') + 1] == '200'
+    assert '--queue' in argv and '--sticky' in argv
+    assert argv[argv.index('--queue-mult') + 1] == '1'
+    assert argv[argv.index('--min-hours-to-end') + 1] == '3'
+
+
 def test_all_h12_arm_configs_are_pinned():
     expected = {
         'shadow_h12j100_8095': ('100', '0.95', '50', None, None),
@@ -84,6 +95,7 @@ def test_all_h12_arm_configs_are_pinned():
         'shadow_h12s4j300m3c500_8095': ('300', '0.95', '100', '3', '500'),
         'shadow_h12s4j200m3c500_8095': ('200', '0.95', '67', '3', '500'),
         'shadow_h12s4j200m3c500_8090': ('200', '0.90', None, '3', '500'),
+        'shadow_h12q200m3c500_8095': ('200', '0.95', '67', '3', '500'),
     }
     assert set(expected) == set(watchdog.FORWARD_H12)
     for name, (size, max_leg, premium, min_hours, event_cap) in expected.items():

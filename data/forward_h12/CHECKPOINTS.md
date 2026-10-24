@@ -1,5 +1,24 @@
 # h12 forward checkpoints
 
+## 2026-10-24 10:12 CST queue-realistic arm (NOT a verdict)
+
+- The historical +$1,791 is **q1**: forced `--fav-size 200` plus
+  `--queue --queue-mult 1 --sticky`. The seven original h12 arms have no queue
+  model and are an upper bound; on the same two windows the no-queue variant
+  nearly doubles fills/volume (10-15: 210→448 fills, 5,787→10,143 shares;
+  10-16: 231→420, 7,098→11,050).
+- Added one independent arm, `shadow_h12q200m3c500_8095`, with the exact q1
+  flags. First nonzero quote **2026-10-24T02:09:43Z** (10:09:43 CST); 120h
+  due **2026-10-29T02:09:43Z**, 30d due **2026-11-23T02:09:43Z**.
+- The queue arm had 81 active quotes at its first cycle; every interval
+  carried a positive `ahead` from the recorded touch depth. Ledger audit:
+  0 real mismatches, 0 stale replays, 0 duplicate fill groups. No fills yet.
+- `start.json` now has 8 arms: `common_start_utc` remains
+  **2026-10-24T00:00:34Z** (earliest), `all_arms_live_utc` is
+  **2026-10-24T02:09:43Z**, and `pending` is empty.
+- The original seven remain useful as a no-queue upper-bound/pace control.
+  Live authority belongs to the queue arm; a no-queue PASS alone is not enough.
+
 ## 2026-10-24 09:55 CST data-integrity checkpoint (NOT a verdict)
 
 - Found and fixed a self-consistent duplicate fill: old/new quote intervals

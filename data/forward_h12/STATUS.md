@@ -1,7 +1,8 @@
 # h12 forward arms (pre-registered 2026-10-23/24)
 
-Seven near-expiry arms are running in shadow mode. They are separate from the
-main forward3 sample (`2026-10-23T12:30:00Z`) and must be judged separately.
+Seven original near-expiry arms plus one queue-realistic twin are running in
+shadow mode. They are separate from the main forward3 sample
+(`2026-10-23T12:30:00Z`) and must be judged separately.
 
 | arm | size / premium | NO spread | state |
 |---|---:|---:|---|
@@ -12,20 +13,25 @@ main forward3 sample (`2026-10-23T12:30:00Z`) and must be judged separately.
 | `shadow_h12s4j300m3c500_8095` | 300 / 100, event cap $500, min 3h to end | < 4c | running, quoted since 00:00:34Z |
 | `shadow_h12s4j200m3c500_8095` | 200 / 67, event cap $500, min 3h to end | < 4c | running, quoted since 00:00:34Z |
 | `shadow_h12s4j200m3c500_8090` | 200 / none, event cap $500, min 3h to end | < 4c | running, quoted since 00:00:34Z |
+| `shadow_h12q200m3c500_8095` | 200 / 67, event cap $500, min 3h to end, **queue1+sticky** | < 4c | running, quoted since 02:09:43Z |
 
 All use `--max-hours-to-end 12`, stable3h <= 3c, ladder3 + ladder budget,
-300s books, 30s cycle, $7.5K exposure, join-touch execution.
+300s books, 30s cycle, $7.5K exposure, join-touch execution. The seven
+original arms have **no queue model** and are an upper bound. The `q200` arm
+adds `--queue --queue-mult 1 --sticky`, matching the historical q1 replay.
 The `m3c500` arm additionally skips the last 3 hours before close: seven-window
 history is **+$1,724 / 33,011 shares / 5.22c / 6-of-7**, maxevent **$500**;
 2x FIFO is **+$1,306 / 24,353 / 5.36c / 6-of-7**. It differs from `c500` only
 by `--min-hours-to-end 3`.
 
-The `s200m3c500` arm is the size-200 point of the same rule. Seven windows:
+The `s200m3c500` arm is the size-200 point of the same rule. Seven windows
+(**q1 historical replay**):
 **+$1,791 / 31,566 shares / 5.67c / 6-of-7**; 2x FIFO **+$1,397 / 23,322 /
 5.99c / 6-of-7**; 5x **+$890 / 12,785 / 6.96c / 5-of-7**. Its 1x A/B halves
 are **6.08c / 5.01c**. It is currently the best historical absolute/edge
 combination, but was selected on the same seven windows and therefore needs
-the independent forward gate.
+the independent forward gate. **The +$1,791 is not a no-queue result**; the
+seven original arms lack the queue model and overstate fills/absolute P&L.
 
 The `s200m3c500_8090` arm drops the 0.90-0.95 premium tail and quotes only
 0.80-0.90. On the target's hold-to-settlement basis, 0.80-0.90 is **+7.63c**
@@ -49,11 +55,14 @@ The 4c arm is retained for capacity; the 3c result is a higher-edge but
 lower-absolute alternative, not a new forward arm.
 
 The official start is the **first nonzero heartbeat quote**, recorded by
-`scripts/watchdog.py` into `start.json` (and `first_quotes.json`). All seven
-arms recorded their first nonzero quote at **2026-10-24T00:00:34Z**
-(08:00:34 CST); `start.json` is complete with `pending: []`. The process start
-time is not a valid sample start. The 120h gate is therefore due at
-**2026-10-29T00:00:34Z** and the 30-day gate at **2026-11-23T00:00:34Z**.
+`scripts/watchdog.py` into `start.json` (and `first_quotes.json`). The seven
+original arms recorded **2026-10-24T00:00:34Z** (08:00:34 CST); the queue arm
+recorded **2026-10-24T02:09:43Z** (10:09:43 CST). `common_start_utc` is the
+earliest anchor and `all_arms_live_utc` is the latest. Gates are per arm, never
+from process start:
+
+- original seven: 120h **2026-10-29T00:00:34Z**, 30d **2026-11-23T00:00:34Z**;
+- queue arm: 120h **2026-10-29T02:09:43Z**, 30d **2026-11-23T02:09:43Z**.
 
 Gates are unchanged from `PLAN.md`: 120h unit >= 3.83c, fills >= 200,
 buy >= $2K, realized/eq_mkt > 0, real settlement coverage >= 95%,
@@ -67,8 +76,12 @@ after each arm is 120h old. The runner parses carry_gate's verdict (which
 exits 0 even on FAIL): PASS writes `.done`, FAIL writes `.fail`, and both are
 terminal unless `--force` is used. The 09:30 CST checkpoint is only 1.5h old;
 its `FAIL:fillsbuyunit` labels mean the sample is far below the 120h gate, not
-that the arms have failed. All seven ledger audits reported 0 real mismatches,
-0 stale replays, and 0 duplicate fill groups.
+that the arms have failed. All eight ledger audits reported 0 real mismatches,
+0 stale replays, and 0 duplicate fill groups at the 10:12 CST check.
+
+**Live authority:** the queue arm is the decisive forward sample. A no-queue
+arm passing the 120h/30d gate is necessary context but **not sufficient** for
+real money.
 
 **Volume-filter audit:** historical `pair_shadow_replay.py` used
 `min_vol24=0`, while the live shadow default is 25. Both are now configurable.
