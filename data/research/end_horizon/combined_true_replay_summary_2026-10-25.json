@@ -69,7 +69,7 @@
     "fullq_true": {"fills": 32, "realized_usd": 151.08282030700002, "edge_c": 10.486191639855154, "unresolved_cost_usd": 0.0},
     "note": "Both positive; q8090 OOS top5 event share is 98.72% in the post-hoc decomposition, so direction only."
   },
-  "gate_validation_2026_10_25T2200Z": {
+  "gate_validation_2026_10_24T2200Z": {
     "method": "combined_historical_replay.py --gate; historical pyes_ledger, same live value/contested-band gate",
     "eight_windows": {
       "full_q_m3_s150": {"ungated_equals_gated": true, "fills": 1170, "shares": 35067.39601699999, "realized_usd": 2534.8017833090007, "edge_c": 7.228371853103031, "strict_bounds_usd": [2467.6517833090006, 2601.951783309001]},
@@ -82,20 +82,21 @@
     },
     "decision": "No eight-window gate inflation. Use gated results for future historical comparisons."
   },
-  "low_8590_rejection_2026_10_25T2200Z": {
-    "config": "low-only 24-48h NO 0.85-0.90, size150, min-edge3c, spread<=4c, depth<=100, hedge-yes, queue1+sticky, gate",
-    "fills": 884, "buy_usd": 23199.339999999997, "shares": 27914.288, "realized_usd": 691.66,
-    "edge_c": 2.4778, "positive_windows": "6/8", "worst_window_usd": -568.9445645229999,
-    "max_inv_usd": 3914.3281721962817, "unresolved_cost_usd": 373.65368695300003,
-    "strict_bounds_usd": [318.006313047, 1065.313686953],
+  "low_8590_rejection_2026_10_24T2200Z": {
+    "config": "low-only 24-48h NO 0.85-0.90, size150, min-edge3c, pair-cap0.98, spread<=4c, depth<=100, hedge-yes, queue1+sticky, gate",
+    "fills": 288, "buy_usd": 10608.2, "shares": 12237.26, "realized_usd": 320.17,
+    "edge_c": 2.6163, "positive_windows": "6/8", "worst_window_usd": -283.30480184,
+    "max_inv_usd": 2152.988753733, "unresolved_cost_usd": 91.80333361999999,
+    "strict_bounds_usd": [228.36666638000008, 411.97333362000005],
+    "correction": "First pass omitted --min-edge 0.03/--pair-cap 0.98; corrected and wrong artifacts retained under WRONG_DEFAULT_MINEDGE.",
     "decision": "Reject; do not test adjacent 0.86/0.87 cutoffs."
   },
-  "concentration_2026_10_25T2200Z": {
+  "concentration_2026_10_24T2200Z": {
     "method": "eight true-shared windows; event_pnl concentration; 20k day bootstrap",
     "q8090_m3_s150": {"positive_days": "7/8", "events": 188, "positive_events": 169, "top1_share_pct": 5.44, "top5_share_pct": 25.46, "ex_top5_usd": 1575.02, "day_pnl_bootstrap_95_usd": [1145.83, 3007.7], "edge_bootstrap_95_c": [5.182, 11.797], "worst_event_usd": -256.17},
     "note": "Bootstrap is descriptive only with eight days; shared worst event is Madrid -$256.17."
   },
-  "queue_stress_2026_10_25T2220Z": {
+  "queue_stress_2026_10_24T2220Z": {
     "method": "same eight windows and gate; FIFO depth multiplier 1x/2x/5x/10x",
     "q8090_m3_s150": {
       "edge_c": [8.739126208691838, 8.9107, 8.7065, 9.5641],

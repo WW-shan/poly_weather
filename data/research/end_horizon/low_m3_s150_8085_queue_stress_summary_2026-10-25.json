@@ -1,0 +1,29 @@
+{
+  "generated_utc": "2026-10-24T22:40:00Z",
+  "configuration": {
+    "family": "highest-temperature",
+    "sleeve": "low-only",
+    "band_no": [0.80, 0.85],
+    "hours_to_end": [24, 48],
+    "size": 150,
+    "min_edge": 0.03,
+    "pair_cap": 0.98,
+    "max_no_spread": 0.04,
+    "max_touch_depth": 100,
+    "hedge_yes": true,
+    "sticky": true,
+    "ladder": 3,
+    "event_cap_usd": 500,
+    "gate": true,
+    "settle_cutoff": "2026-10-27T12:00:00Z"
+  },
+  "window": "2026-10-14T12:00:00Z..2026-10-22T12:00:00Z",
+  "results": {
+    "1x": {"fills": 234, "buy_usd": 8962.43, "shares": 10944.08, "realized_usd": 1472.33, "edge_c": 13.4533, "positive_windows": "8/8", "worst_window_usd": 45.05, "max_inv_usd": 1570.0, "unresolved_cost_usd": 67.15, "strict_bounds_usd": [1405.18, 1539.48]},
+    "2x": {"fills": 186, "buy_usd": 7959.48, "shares": 9705.42, "realized_usd": 1356.01, "edge_c": 13.9717, "positive_windows": "8/8", "worst_window_usd": 46.89, "max_inv_usd": 1464.76, "unresolved_cost_usd": 62.9, "strict_bounds_usd": [1293.11, 1418.91]},
+    "5x": {"fills": 133, "buy_usd": 6028.93, "shares": 7329.1, "realized_usd": 1144.14, "edge_c": 15.6109, "positive_windows": "8/8", "worst_window_usd": 33.74, "max_inv_usd": 1232.03, "unresolved_cost_usd": 50.15, "strict_bounds_usd": [1093.99, 1194.29]},
+    "10x": {"fills": 91, "buy_usd": 4660.46, "shares": 5665.25, "realized_usd": 968.09, "edge_c": 17.0882, "positive_windows": "8/8", "worst_window_usd": 22.5, "max_inv_usd": 1076.44, "unresolved_cost_usd": 28.9, "strict_bounds_usd": [939.19, 996.99]}
+  },
+  "correction": "The initial stress run omitted --min-edge 0.03/--pair-cap 0.98 and is retained under low_m3_s150_8595_qstress_WRONG_DEFAULT_MINEDGE_2026-10-25. These four rows are the corrected preregistered configuration.",
+  "decision": "Low-band 0.80-0.85 is the mechanical edge engine: 8/8 positive windows even at 10x queue depth, with unit edge rising as queue depth rises. Absolute capacity falls from 234 to 91 fills, so deep-queue forward fills below 200 over 120h must not be called a strategy failure. No parameter changes; still NO-GO pending real forward settlement."
+}

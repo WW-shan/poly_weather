@@ -1,0 +1,18 @@
+allow-file: 5,954 conditions, matched universe 5,954
+window 2026-10-18T12:00:00Z .. 2026-10-19T12:00:00Z: 365,075 books, 51,757 prints, 5,954 highest conds
+
+h8s5_i0: fills=25 buy=$821 sh=1,012 NO$=99.8% merged=14 merge/buy=1.4% pc=0.9300
+  REALIZED merge=$1 settle=$64 total=$66 roi=+7.98% closed=$821 closed_cov=100.0% unresolved=$0
+  mark=$0 mark_total=$66 mark_per_buy=+0.00% resid=983sh/$807 maxinv=$807 maxevent=$202 events=10 cash=$6,694 mincash=$6,694 pos=11
+  event_net=$66 top1%=45 max=$45 min=$-93 neg=1/10
+  residual YES=0sh/$0 NO=983sh/$807; settle_cov=100.0% mark YES=$0 NO=$0; settle YES=$0 NO=$64
+  wrote data/research/end_horizon/low_m3_s150_8595_qstress_correct_2026-10-25/q2/low_m3_s150_8085_q2_10-18.json
+  pc bins: <.95:n=3,sh=14,lock=$1
+
+h8s5y10_i0: fills=25 buy=$821 sh=1,012 NO$=99.8% merged=14 merge/buy=1.4% pc=0.9300
+  REALIZED merge=$1 settle=$64 total=$66 roi=+7.98% closed=$821 closed_cov=100.0% unresolved=$0
+  mark=$0 mark_total=$66 mark_per_buy=+0.00% resid=983sh/$807 maxinv=$807 maxevent=$202 events=10 cash=$6,694 mincash=$6,694 pos=11
+  event_net=$66 top1%=45 max=$45 min=$-93 neg=1/10
+  residual YES=0sh/$0 NO=983sh/$807; settle_cov=100.0% mark YES=$0 NO=$0; settle YES=$0 NO=$64
+  wrote data/research/end_horizon/low_m3_s150_8595_qstress_correct_2026-10-25/q2/low_m3_s150_8085_q2_10-18.json
+  pc bins: <.95:n=3,sh=14,lock=$1

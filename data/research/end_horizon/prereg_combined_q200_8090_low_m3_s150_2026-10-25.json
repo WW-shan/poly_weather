@@ -138,13 +138,13 @@
     "120h": {"unit_edge_c_min": 3.83, "fills_min": 200, "buy_usd_min": 2000, "settlement_coverage_min": 0.95, "realized_positive": true, "eq_mkt_positive": true, "max_drawdown_frac_max": 0.25},
     "30d": {"unit_edge_c_min": 4.0, "positive_cohorts_min": 0.55, "top_event_share_max": 0.25, "coverage_and_capital_same_as_120h": true}
   },
-  "gate_validation_2026_10_25T2200Z": {
+  "gate_validation_2026_10_24T2200Z": {
     "method": "combined_historical_replay.py --gate; same historical p_yes value gate as live",
     "eight_windows": {"ungated_equals_gated": true, "fills": 633, "shares": 24177.995664, "realized_usd": 2112.945555809, "edge_c": 8.739126208691838, "strict_bounds_usd": [2045.7955558089998, 2180.095555809]},
     "oos_10_13_gated": {"fills": 24, "buy_usd": 1082.586742145, "shares": 1280.408555, "realized_usd": 145.62763985499998, "edge_c": 11.373529119773806},
     "decision": "The eight-window result is not inflated by the live weather gate; gated OOS is slightly better. Rejected adjacent low-band 0.85-0.90 expansion."
   },
-  "queue_stress_2026_10_25T2220Z": {
+  "queue_stress_2026_10_24T2220Z": {
     "edge_c_1x_2x_5x_10x": [8.739126208691838, 8.9107, 8.7065, 9.5641],
     "fills_1x_2x_5x_10x": [633, 450, 253, 149],
     "positive_windows_1x_2x_5x_10x": ["7/8", "7/8", "6/8", "7/8"],

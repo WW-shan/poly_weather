@@ -1,5 +1,5 @@
 {
-  "generated_utc": "2026-10-25T22:00:00Z",
+  "generated_utc": "2026-10-24T22:35:00Z",
   "configuration": {
     "family": "highest-temperature",
     "sleeve": "low-only",
@@ -7,6 +7,7 @@
     "hours_to_end": [24, 48],
     "size": 150,
     "min_edge": 0.03,
+    "pair_cap": 0.98,
     "max_no_spread": 0.04,
     "max_touch_depth": 100,
     "hedge_yes": true,
@@ -19,27 +20,28 @@
   },
   "window": "2026-10-14T12:00:00Z..2026-10-22T12:00:00Z",
   "result": {
-    "fills": 884,
-    "buy_usd": 23199.339999999997,
-    "shares": 27914.288,
-    "realized_usd": 691.66,
-    "edge_c": 2.4778,
+    "fills": 288,
+    "buy_usd": 10608.2,
+    "shares": 12237.26,
+    "realized_usd": 320.17,
+    "edge_c": 2.6163,
     "positive_windows": "6/8",
-    "worst_window_usd": -568.9445645229999,
-    "max_inv_usd": 3914.3281721962817,
-    "unresolved_cost_usd": 373.65368695300003,
-    "strict_bounds_usd": [318.006313047, 1065.313686953]
+    "worst_window_usd": -283.30480184,
+    "max_inv_usd": 2152.988753733,
+    "unresolved_cost_usd": 91.80333361999999,
+    "strict_bounds_usd": [228.36666638000008, 411.97333362000005]
   },
   "daily": {
-    "10-14": {"fills": 56, "shares": 1516.603288, "realized_usd": -225.183687204, "unresolved_cost_usd": 0.0},
-    "10-15": {"fills": 96, "shares": 3586.632673, "realized_usd": 383.9220374, "unresolved_cost_usd": 0.0},
-    "10-16": {"fills": 164, "shares": 5097.25316, "realized_usd": 302.924751717, "unresolved_cost_usd": 0.0},
-    "10-17": {"fills": 64, "shares": 2450.493599, "realized_usd": 133.466074361, "unresolved_cost_usd": 0.0},
-    "10-18": {"fills": 135, "shares": 4082.536984, "realized_usd": 439.049805437, "unresolved_cost_usd": 0.0},
-    "10-19": {"fills": 133, "shares": 4250.130216, "realized_usd": 104.452530256, "unresolved_cost_usd": 0.0},
-    "10-20": {"fills": 160, "shares": 4761.322084, "realized_usd": -568.944564523, "unresolved_cost_usd": 0.0},
-    "10-21": {"fills": 76, "shares": 2169.321864, "realized_usd": 121.97282907, "unresolved_cost_usd": 373.653686953}
+    "10-14": {"fills": 41, "shares": 1336.272688, "realized_usd": -238.525014312, "unresolved_cost_usd": 0.0},
+    "10-15": {"fills": 55, "shares": 2569.044369, "realized_usd": 281.638962354, "unresolved_cost_usd": 0.0},
+    "10-16": {"fills": 58, "shares": 2435.679376, "realized_usd": 124.916285407, "unresolved_cost_usd": 0.0},
+    "10-17": {"fills": 25, "shares": 1197.124927, "realized_usd": 123.472510921, "unresolved_cost_usd": 0.0},
+    "10-18": {"fills": 43, "shares": 1876.203825, "realized_usd": 213.472828091, "unresolved_cost_usd": 0.0},
+    "10-19": {"fills": 19, "shares": 830.584357, "realized_usd": 17.27230829, "unresolved_cost_usd": 0.0},
+    "10-20": {"fills": 30, "shares": 1222.733488, "realized_usd": -283.30480184, "unresolved_cost_usd": 0.0},
+    "10-21": {"fills": 17, "shares": 769.61328, "realized_usd": 81.22325535, "unresolved_cost_usd": 91.80333362}
   },
   "target": {"long_run_clean_no_edge_c": 7.63, "strict_upper_usd": 1812.71},
-  "decision": "REJECT. 2.48c edge and $318 strict lower bound do not justify a new forward arm; adjacent 0.86/0.87 cutoffs are closed to avoid eight-window overfitting."
+  "correction": "The first run accidentally used pair replay defaults min_edge=0.01/pair_cap=0.99. This file and the corrected directory use the preregistered 0.03/0.98. The wrong-parameter artifacts are retained under low_m3_s150_8590_WRONG_DEFAULT_MINEDGE_2026-10-25 for audit only.",
+  "decision": "REJECT. Correctly gated 0.85-0.90 still yields only 2.62c with a -$283.30 worst window and a $228 strict lower bound. Do not test adjacent 0.86/0.87 cutoffs."
 }
