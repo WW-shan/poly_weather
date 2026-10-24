@@ -305,3 +305,17 @@ never backfilled or converted into a new start time.
   continued on the prior snapshot during the upstream fetch.
 - 13:22 status: q200 3.21h / 54 fills / +$4.54 / eq_mkt −$56.01 / open $883;
   d100 1.75h / 35 fills / $0 / eq_mkt −$59.57 / open $722. Early marks only.
+
+## 2026-10-24 13:25 CST — fill mix and ledger audit after the slow refresh
+
+- q200 and d100 ledger audits are both **OK** after the 229.4s weather
+  refresh: 0 real mismatches, 0 stale replay conditions, 0 duplicate fill
+  groups; 6/5 rounding-only conditions respectively.
+- q200: 54 fills = 49 NO initiation + 5 YES pair completion at 0.04–0.06;
+  median size 15. NO entry bands: **6 / 5 / 38** at 0.80–0.85 / 0.85–0.90 /
+  0.90–0.95. The five YES completions are consistent with strict pair
+  completion, not a separate directional YES arm.
+- d100: 35 NO fills, median 15; every recorded touch depth at fill was
+  **<=60 shares**, so the 100-share cap is not being bypassed.
+- `reward_watch.py` ceiling is **$36.61/day per arm** over four visible
+  markets; it is not in shadow P&L, the 120h gate, or the 30-day gate.

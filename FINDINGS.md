@@ -12225,3 +12225,29 @@ spread 或 12h 上限。** 逐笔证据：
 
 证据：`target_concentration_7w_2026-10-24.json`、
 `depth100_concentration_2026-10-24.json`、`target_alignment_cap100_7w_2026-10-24.json`。
+
+## 360. 目标返佣/奖励复核：maker rebate 约 29.5bp，流动性奖励几乎为零；我方奖励只做实盘上行（2026-10-24 13:3x）
+
+重新审计 22 个完整/半完整目标活动窗的现金流水（`MAKER_REBATE`、`REWARD`、
+`TAKER_REBATE`）：
+
+- 有 rebate 记录且买入非零的 **19 天**合计买入 **$360,664.55**、maker rebate
+  **$1,063.83 = 29.50bp**；逐日 bp 中位 **30.02**、区间 24.05–84.10。
+  10-21/10-22 两天没有 rebate 行，按“待记账”处理，不当作零收入。
+- 22 个窗口里 `REWARD` 只有 **1 天 / $147.77**，其余为 0。目标中位成交
+  **5 股**，通常低于 `rewardsMinSize≈20`，因此流动性奖励不是它的长期主引擎；
+  它的稳定附加项是约 **$56/天**的 maker fee rebate。
+- 我方 q200/d100 当前奖励估算上限各为 **$36.61/天**（4 个市场；q200 78 个
+  active interval / 18 个 reward-eligible markets；d100 75/14）。这是可见
+  touch 竞争份额的上限，不是已实现收入，不计入回测或 gate。
+- 若把我方历史七窗买入 $23,602 按目标的 29.5bp 折算，maker rebate 约
+  **$69.6/7 天 = $9.9/天**，折合约 **+0.24c/股**；这是保守附加项，仍不改变
+  当前 6.32c 的基础结论，也不拿来补足门禁。
+
+**决策：** 所有正式臂和 120h/30 天 gate 继续只按价差/真实结算计算；真实 probe
+必须把 maker rebate 与 liquidity reward 分开记账，未到账前不算收益。目标返佣
+不是新 alpha，我方 size≥20 的报价可能有奖励上行，但不能为奖励扩大裸腿风险。
+
+证据：`target_rebates_22w_2026-10-24.json`、
+`reward_watch_forward_2026-10-24T1325Z.json`、目标活动窗口
+`data/activity_windows/*_24h.jsonl`。

@@ -1,0 +1,218 @@
+{
+ "source": "data/activity_windows/*_24h.jsonl",
+ "windows": 22,
+ "rebate_days": 19,
+ "buy_on_rebate_days": 360664.55373,
+ "maker_rebate": 1063.8345000000002,
+ "rebate_bp": 29.496508292755763,
+ "rebate_bp_median": 30.024506320086523,
+ "reward_total": 147.7663,
+ "reward_days": 1,
+ "taker_rebate_total": 77.99549999999999,
+ "rows": [
+  {
+   "window": "2026-05-20_24h.jsonl",
+   "buy": 0.0,
+   "maker_rebate": 0.0,
+   "rebate_rows": 0,
+   "reward": 0.0,
+   "taker_rebate": 0.0,
+   "rebate_bp": null
+  },
+  {
+   "window": "2026-06-20_24h.jsonl",
+   "buy": 897.991073,
+   "maker_rebate": 7.5524,
+   "rebate_rows": 1,
+   "reward": 0.0,
+   "taker_rebate": 0.0,
+   "rebate_bp": 84.10328595772123
+  },
+  {
+   "window": "2026-06-25_24h.jsonl",
+   "buy": 2093.837876,
+   "maker_rebate": 9.0371,
+   "rebate_rows": 1,
+   "reward": 0.0,
+   "taker_rebate": 2.0941,
+   "rebate_bp": 43.160457185272506
+  },
+  {
+   "window": "2026-07-20_24h.jsonl",
+   "buy": 11018.393258,
+   "maker_rebate": 38.1971,
+   "rebate_rows": 1,
+   "reward": 0.0,
+   "taker_rebate": 5.6763,
+   "rebate_bp": 34.66666972724605
+  },
+  {
+   "window": "2026-08-10_24h.jsonl",
+   "buy": 18050.476914,
+   "maker_rebate": 55.0557,
+   "rebate_rows": 1,
+   "reward": 0.0,
+   "taker_rebate": 3.6985,
+   "rebate_bp": 30.500966961874926
+  },
+  {
+   "window": "2026-08-20_24h.jsonl",
+   "buy": 22074.470692,
+   "maker_rebate": 55.0679,
+   "rebate_rows": 1,
+   "reward": 0.0,
+   "taker_rebate": 0.0,
+   "rebate_bp": 24.946419222616885
+  },
+  {
+   "window": "2026-08-25_24h.jsonl",
+   "buy": 16582.18772,
+   "maker_rebate": 49.7872,
+   "rebate_rows": 1,
+   "reward": 0.0,
+   "taker_rebate": 9.01,
+   "rebate_bp": 30.024506320086523
+  },
+  {
+   "window": "2026-09-10_24h.jsonl",
+   "buy": 26644.745538,
+   "maker_rebate": 64.0918,
+   "rebate_rows": 1,
+   "reward": 0.0,
+   "taker_rebate": 5.6642,
+   "rebate_bp": 24.054198569318014
+  },
+  {
+   "window": "2026-09-20_24h.jsonl",
+   "buy": 29155.852229,
+   "maker_rebate": 79.0622,
+   "rebate_rows": 1,
+   "reward": 0.0,
+   "taker_rebate": 6.3294,
+   "rebate_bp": 27.1170944958215
+  },
+  {
+   "window": "2026-09-25_24h.jsonl",
+   "buy": 25994.543883,
+   "maker_rebate": 72.4979,
+   "rebate_rows": 1,
+   "reward": 0.0,
+   "taker_rebate": 5.4339,
+   "rebate_bp": 27.889660355768832
+  },
+  {
+   "window": "2026-10-01_24h.jsonl",
+   "buy": 26200.330545,
+   "maker_rebate": 89.9368,
+   "rebate_rows": 1,
+   "reward": 147.7663,
+   "taker_rebate": 4.507,
+   "rebate_bp": 34.32658982890692
+  },
+  {
+   "window": "2026-10-05_24h.jsonl",
+   "buy": 18697.012249,
+   "maker_rebate": 55.1775,
+   "rebate_rows": 1,
+   "reward": 0.0,
+   "taker_rebate": 5.4389,
+   "rebate_bp": 29.511399610358218
+  },
+  {
+   "window": "2026-10-10_24h.jsonl",
+   "buy": 23817.856615,
+   "maker_rebate": 62.3731,
+   "rebate_rows": 1,
+   "reward": 0.0,
+   "taker_rebate": 4.6299,
+   "rebate_bp": 26.187536942647814
+  },
+  {
+   "window": "2026-10-14_24h.jsonl",
+   "buy": 19949.197412,
+   "maker_rebate": 55.7245,
+   "rebate_rows": 1,
+   "reward": 0.0,
+   "taker_rebate": 4.2127,
+   "rebate_bp": 27.933203952596177
+  },
+  {
+   "window": "2026-10-15_24h.jsonl",
+   "buy": 20618.779624,
+   "maker_rebate": 55.6321,
+   "rebate_rows": 1,
+   "reward": 0.0,
+   "taker_rebate": 3.9179,
+   "rebate_bp": 26.98127678480298
+  },
+  {
+   "window": "2026-10-16_24h.jsonl",
+   "buy": 20992.880327,
+   "maker_rebate": 65.3397,
+   "rebate_rows": 1,
+   "reward": 0.0,
+   "taker_rebate": 3.5152,
+   "rebate_bp": 31.124695126262754
+  },
+  {
+   "window": "2026-10-17_24h.jsonl",
+   "buy": 20248.764,
+   "maker_rebate": 60.712,
+   "rebate_rows": 1,
+   "reward": 0.0,
+   "taker_rebate": 2.6819,
+   "rebate_bp": 29.983064645328415
+  },
+  {
+   "window": "2026-10-18_24h.jsonl",
+   "buy": 19565.708917,
+   "maker_rebate": 69.6688,
+   "rebate_rows": 1,
+   "reward": 0.0,
+   "taker_rebate": 3.199,
+   "rebate_bp": 35.6076032284561
+  },
+  {
+   "window": "2026-10-19_24h.jsonl",
+   "buy": 18630.474542,
+   "maker_rebate": 59.8908,
+   "rebate_rows": 1,
+   "reward": 0.0,
+   "taker_rebate": 2.5017,
+   "rebate_bp": 32.146685187746456
+  },
+  {
+   "window": "2026-10-20_24h.jsonl",
+   "buy": 19431.050316,
+   "maker_rebate": 59.0299,
+   "rebate_rows": 1,
+   "reward": 0.0,
+   "taker_rebate": 2.7847,
+   "rebate_bp": 30.379160693847425
+  },
+  {
+   "window": "2026-10-21_24h.jsonl",
+   "buy": 17948.841409,
+   "maker_rebate": 0.0,
+   "rebate_rows": 0,
+   "reward": 0.0,
+   "taker_rebate": 0.0,
+   "rebate_bp": 0.0
+  },
+  {
+   "window": "2026-10-22_24h.jsonl",
+   "buy": 23137.746911,
+   "maker_rebate": 0.0,
+   "rebate_rows": 0,
+   "reward": 0.0,
+   "taker_rebate": 2.7002,
+   "rebate_bp": 0.0
+  }
+ ],
+ "q200_7w_projection": {
+  "buy": 23602.0,
+  "maker_rebate": 69.61765887256216,
+  "per_day": 9.945379838937452,
+  "edge_c_per_share": 0.23932640816996856
+ }
+}
