@@ -295,6 +295,21 @@ def carry_verdict(d, min_age=120.0, maxdd_frac=0.25, min_cov=0.95,
     return 'PASS' if not failed else 'FAIL:' + ''.join(failed)
 
 
+def resolve_min_unit_c(value, min_fills=0, min_buy=0.0):
+    """Reject a survival gate that forgot to specify its unit-edge floor.
+
+    A fills/notional survival gate with ``--min-unit-c`` left at its old
+    implicit default of zero can PASS a barely profitable arm.  Diagnostic
+    calls without fills/buy gates may still omit it and default to 0.
+    """
+    if value is not None:
+        return float(value)
+    if min_fills > 0 or min_buy > 0:
+        raise ValueError('--min-unit-c is required when --min-fills or '
+                         '--min-buy is set; use 3.83 for the 120h gate')
+    return 0.0
+
+
 def longterm_verdict(d, days=30.0, min_unit_c=4.0, maxdd_frac=0.25,
                      min_cov=0.95, min_cohort_frac=0.55,
                      max_top_event=0.25):
@@ -376,7 +391,7 @@ def main():
     ap.add_argument('--min-age', type=float, default=120.0)
     ap.add_argument('--cap', type=float, default=None,
                     help='override risk cap; default reads max_exposure from each arm log')
-    ap.add_argument('--min-unit-c', type=float, default=0.0,
+    ap.add_argument('--min-unit-c', type=float, default=None,
                     help='minimum realized cents per bought share (target long-run '
                          'benchmark is 3.22c; use 4.0 for a stretch/surpass claim)')
     ap.add_argument('--min-fills', type=int, default=0,
@@ -397,7 +412,11 @@ def main():
         since = epoch_iso(a.since)
         if since is None:
             raise SystemExit(f'bad --since {a.since!r}; use YYYY-MM-DDTHH:MM:SSZ')
-    print(f"CARRY GATE min_age={a.min_age:.0f}h min_unit={a.min_unit_c:.2f}c "
+    try:
+        min_unit_c = resolve_min_unit_c(a.min_unit_c, a.min_fills, a.min_buy)
+    except ValueError as exc:
+        raise SystemExit(str(exc))
+    print(f"CARRY GATE min_age={a.min_age:.0f}h min_unit={min_unit_c:.2f}c "
           f"min_fills={a.min_fills} min_buy=${a.min_buy:,.0f} "
           f"settle_cov>=95% eq>0 realized>0 maxDD<25% "
           f"since={a.since or 'state-start'}")
@@ -410,7 +429,7 @@ def main():
             print(f"{d:22s}  no state")
             continue
         v = carry_verdict(s, min_age=a.min_age,
-                          min_unit_c=a.min_unit_c,
+                          min_unit_c=min_unit_c,
                           min_fills=a.min_fills, min_buy=a.min_buy)
         lv = (longterm_verdict(s, days=a.long_term_days,
                                min_unit_c=4.0)

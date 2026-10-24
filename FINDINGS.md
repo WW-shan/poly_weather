@@ -14819,3 +14819,31 @@ gate、事件 cap 均不变；仅队列深度变化。
 
 证据：`cohort_coverage_2026-10-25T0600Z.json`、
 `resolution_refresh_2026-10-25T0600Z.log`。仍 **NO-GO / verified wait**。
+
+## 433. gate 工具 fail-closed：120h 生存门必须显式设置单位 edge 门槛（2026-10-25 06:1x）
+
+06:1x 用正式命令对三只合并臂做空跑，发现 `carry_gate.py` 的
+`--min-unit-c` 默认值是 **0.00c**。原 handoff/runbook 中的
+`--min-fills 200 --min-buy 2000` 命令没有显式传该参数，因此 120h 生存门
+可能让 edge 为 0 的臂 PASS。30 天 verdict 内部固定 4.00c，不受影响；
+问题只在 120h。
+
+修正：
+
+- `carry_gate.py` 现在在设置 `--min-fills` 或 `--min-buy` 时强制要求
+  `--min-unit-c`；缺省直接退出并提示 120h 应使用 3.83c。
+- 只有不带 fills/buy 门槛的诊断调用才允许省略并默认 0。
+- `GATE_RUNBOOK.md` 已补三只合并臂的完整 gate 命令与全部判定条件。
+- 回归测试新增 `test_survival_gate_requires_explicit_unit_threshold`。
+
+三只合并臂当前空跑均为 `WAIT`（age 1.0–2.3h），账本 audit OK、coverage
+100%、当前 realized 0；这不是失败，只是尚未到 120h。到点命令必须使用：
+
+```bash
+python3 scripts/carry_gate.py <state-dir> --since <first-quote> \
+  --min-age 120 --min-unit-c 3.83 --min-fills 200 --min-buy 2000 \
+  --long-term-days 30
+```
+
+证据：`scripts/carry_gate.py`、`scripts/test_carry_gate.py`、
+`GATE_RUNBOOK.md`。仍 **NO-GO**。

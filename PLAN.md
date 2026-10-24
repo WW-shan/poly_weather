@@ -27,6 +27,12 @@
 > 前不重跑正式 OOS。三只合并臂 audit OK、16 臂 gap 0；q200 h2/h3
 > 仍 0 quotes，08:00 CST 后再查。详见 FINDINGS §432。
 
+> **2026-10-25 06:1x gate 工具修正**：`carry_gate.py` 旧默认
+> `--min-unit-c 0.00` 会让 120h 生存门在没有 edge 门槛时 PASS。工具现已
+> fail-closed：设置 `--min-fills/--min-buy` 时必须显式给 `--min-unit-c`；
+> 合并臂命令统一使用 **3.83c**，30 天 verdict 固定 **4.00c**。见
+> GATE_RUNBOOK 合并臂 gate 段与 FINDINGS §433。
+
 > **2026-10-25 04:54 新主候选（最高优先级）**：低带 24–48h NO 0.80–0.85
 > 将 `min-edge` 从 2c 提到 3c、size 从 100 提到 150，q200 h2 不变。
 > **真共享库存回放（05:30 修正）**：full-q m3 s150 **+$2,534.80 / 7.23c /

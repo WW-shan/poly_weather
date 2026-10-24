@@ -70,6 +70,18 @@ def test_carry_verdict_requires_equity_and_settlement_coverage():
     assert 'buy' in cg.carry_verdict(dict(good, buy=1000.0), min_buy=2000.0)
 
 
+def test_survival_gate_requires_explicit_unit_threshold():
+    assert cg.resolve_min_unit_c(None) == 0.0
+    assert cg.resolve_min_unit_c(3.83, min_fills=200, min_buy=2000.0) == 3.83
+    try:
+        cg.resolve_min_unit_c(None, min_fills=200, min_buy=2000.0)
+    except ValueError as exc:
+        assert '--min-unit-c is required' in str(exc), exc
+    else:
+        raise AssertionError('missing --min-unit-c must fail closed')
+    print('survival gate requires explicit min-unit-c     : OK')
+
+
 def test_daily_cohort_and_event_attribution():
     """A settlement cluster must not count as several independent good days."""
     a = '0x' + 'a' * 64

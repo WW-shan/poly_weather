@@ -426,3 +426,33 @@ python3 scripts/combined_shadow.py \
   --q-max-leg 0.90 --low-size 150 --low-min-edge 0.03 \
   --settle-fetch-cycles 40 --book-keep 300 --cycle 30 --minutes 1440
 ```
+
+## 三只合并臂的 120h / 30d gate（2026-10-25 06:1x 修正）
+
+> **必须显式传 `--min-unit-c 3.83`。** 2026-10-25 06:1x 空跑发现旧命令
+> 漏了该参数，`carry_gate.py` 会把它当成 0.00c，edge 为 0 也可能 PASS。
+> 工具现已 fail-closed：只要设置了 `--min-fills` 或 `--min-buy`，未给
+> `--min-unit-c` 会直接退出。30 天 verdict 仍固定使用 4.00c，不随 120h
+> 参数改变。
+
+到点后分别执行；`--since` 使用各臂首个非零报价，不用进程启动时间。
+
+```bash
+python3 scripts/carry_gate.py data/shadow_combined_q200h2_low_s100_8095 \
+  --since 2026-10-24T19:49:27Z --min-age 120 --min-unit-c 3.83 \
+  --min-fills 200 --min-buy 2000 --long-term-days 30
+
+python3 scripts/carry_gate.py data/shadow_combined_q200h2_low_m3_s150_8095 \
+  --since 2026-10-24T20:54:39Z --min-age 120 --min-unit-c 3.83 \
+  --min-fills 200 --min-buy 2000 --long-term-days 30
+
+python3 scripts/carry_gate.py data/shadow_combined_q200_8090_low_m3_s150_8095 \
+  --since 2026-10-24T21:08:38Z --min-age 120 --min-unit-c 3.83 \
+  --min-fills 200 --min-buy 2000 --long-term-days 30
+```
+
+判定必须同时满足：realized>0、`eq_mkt`>0、maxDD<25% cap、settlement
+coverage≥95%、fills≥200、buy≥$2,000、unit edge≥3.83c；30 天另加
+≥15 个 realized cohorts、正 cohort≥55%、top event≤25%、unit edge≥4.00c。
+若实际 fills 落在 §431 的 5×/10× 深队列区间，仍不得降低门槛，只能记录
+为低容量并继续 30 天观察。
