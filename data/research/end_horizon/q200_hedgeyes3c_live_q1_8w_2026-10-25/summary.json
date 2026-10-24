@@ -1,0 +1,37 @@
+{
+  "generated_utc": "2026-10-24T16:20:00Z",
+  "purpose": "Correct the 3c hedge historical reference to the exact live parameters (improve=0, min_yes_mid=1.0, queue_mult=1).",
+  "config": {
+    "base": "q200 3-12h NO carry",
+    "hedge_yes": true,
+    "min_edge": 0.03,
+    "improve": 0,
+    "min_yes_mid": 1.0,
+    "queue_mult": 1,
+    "size": 200,
+    "premium_size": 67,
+    "allow_file": "data/research/end_horizon/allow_5954_universe_hist_20261023T1630Z.json"
+  },
+  "windows": 8,
+  "fills": 369,
+  "buy_usd": 9067.15,
+  "shares": 10688.7,
+  "realized_usd": 504.76,
+  "edge_c": 4.72,
+  "positive_windows": 6,
+  "worst_window_usd": -60.97,
+  "max_inventory_usd": 1746.68,
+  "max_event_usd": 389.28,
+  "old_improve1_reference": {
+    "fills": 494,
+    "buy_usd": 10620.89,
+    "shares": 12815.9,
+    "realized_usd": 620.06,
+    "edge_c": 4.84,
+    "positive_windows": 6,
+    "worst_window_usd": -65.87,
+    "max_inventory_usd": 1801.93,
+    "max_event_usd": 460.26
+  },
+  "decision": "keep the already-running h3 forward arm unchanged; use this live-matching q1 result as its only valid historical reference, not the old improve1 +$620/+4.84c"
+}

@@ -1,0 +1,10 @@
+allow-file: 5,954 conditions, matched universe 5,954
+window 2026-10-15T12:00:00Z .. 2026-10-16T12:00:00Z: 305,890 books, 56,506 prints, 5,954 highest conds
+
+h8s5_ym1_i0: fills=18 buy=$466 sh=532 NO$=100.0% merged=0 merge/buy=0.0% pc=0.0000
+  REALIZED merge=$0 settle=$60 total=$60 roi=+12.83% closed=$466 closed_cov=100.0% unresolved=$0
+  mark=$0 mark_total=$60 mark_per_buy=+0.00% resid=532sh/$466 maxinv=$466 maxevent=$163 events=11 cash=$7,034 mincash=$7,034 pos=11
+  event_net=$60 top1%=28 max=$28 min=$-5 neg=1/11
+  residual YES=0sh/$0 NO=532sh/$466; settle_cov=100.0% mark YES=$0 NO=$0; settle YES=$0 NO=$60
+  wrote data/research/end_horizon/q200_hedgeyes3c_live_q5_8w_2026-10-25/q200_hedgeyes3c_live_q5_10-15.json
+  pc bins: 

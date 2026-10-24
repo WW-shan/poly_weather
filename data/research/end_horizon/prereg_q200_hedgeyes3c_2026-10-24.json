@@ -120,5 +120,32 @@
     "do_not_replace": "q200/d100 remain the primary arms; this is an independent low-capacity hedge candidate",
     "do_not_rescue": "If q200/d100 fail 120h, do not treat this arm as a parameter rescue; it has its own forward sample and independent gate.",
     "caveat": "The 3c value was chosen after seeing the 10-21 tail; q5/OOS are supportive but not a substitute for forward evidence."
+  },
+  "post_start_audit": {
+    "audited_utc": "2026-10-24T16:20:00Z",
+    "finding": "The original historical q1/q5 replays used --improve 1 --min-yes-mid 1.0, while the live h3 command uses --improve 0. The old +$620/+$381 numbers are not exact live-matching references.",
+    "live_matching_q1": {
+      "fills": 369,
+      "buy_usd": 9067.15,
+      "shares": 10688.7,
+      "realized_usd": 504.76,
+      "edge_c": 4.72,
+      "positive_windows": "6/8",
+      "worst_window_usd": -60.97,
+      "max_inventory_usd": 1746.68,
+      "max_event_usd": 389.28
+    },
+    "live_matching_q5": {
+      "fills": 126,
+      "buy_usd": 3567.52,
+      "shares": 4081.0,
+      "realized_usd": 116.61,
+      "edge_c": 2.86,
+      "positive_windows": "6/8",
+      "worst_window_usd": -115.85,
+      "max_inventory_usd": 1044.01,
+      "max_event_usd": 281.48
+    },
+    "action": "Keep the already-running h3 arm unchanged and let its independent 120h/30d gate decide. Use live_matching_q1 as the only historical reference; do not claim q5 robustness."
   }
 }
