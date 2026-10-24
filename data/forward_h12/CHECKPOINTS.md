@@ -283,6 +283,10 @@ never backfilled or converted into a new start time.
 - Post-fix segment from 12:30: all 15 official arms have **0 gaps >=90s**;
   maximum step 53s at the restart boundary, q200/d100 max 31s.
   Evidence: `post_fix_continuity_2026-10-24T1255Z.json`.
+- Heartbeat-based report (`forward_gap_report.py --since 2026-10-24T04:30:47Z`)
+  also shows **0 gaps / 0s** for 9 h12 and 6 forward3 arms. The full heartbeat
+  window (10:57–13:00) still shows 3.32–4.15% h12 gaps, all before the fix.
+  Evidence: `gap_report_*_2026-10-24T1300Z.json`.
 - Continuity evidence: `quote_continuity_2026-10-24T1237Z.json` and
   `quote_continuity_forward3_2026-10-24T1237Z.json` (pre-fix logs).
 - 12:35 read: q200 age 2.42h, 43 fills, realized +$4.54, eq_mkt −$29.65,

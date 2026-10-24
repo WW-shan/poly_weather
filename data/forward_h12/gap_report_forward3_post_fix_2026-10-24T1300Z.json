@@ -1,0 +1,87 @@
+{
+ "threshold_s": 90.0,
+ "since_override": "2026-10-24T04:30:47Z",
+ "note": "Heartbeat coverage starts when the archive begins; coverage_from is the first observed heartbeat.",
+ "arms": {
+  "shadow_h8l3f100_8095": {
+   "points": 29,
+   "span_s": 1694.3,
+   "max_step_s": 60.5,
+   "gaps_ge_threshold": 0,
+   "gap_s": 0,
+   "gap_pct": 0.0,
+   "first": "2026-10-24T04:30:53Z",
+   "last": "2026-10-24T04:59:07Z",
+   "gaps": [],
+   "coverage_from": "2026-10-24T04:30:53Z",
+   "official_first": "2026-10-23T12:30:00Z"
+  },
+  "shadow_h8l3f20_8095": {
+   "points": 29,
+   "span_s": 1694.3,
+   "max_step_s": 60.5,
+   "gaps_ge_threshold": 0,
+   "gap_s": 0,
+   "gap_pct": 0.0,
+   "first": "2026-10-24T04:30:53Z",
+   "last": "2026-10-24T04:59:07Z",
+   "gaps": [],
+   "coverage_from": "2026-10-24T04:30:53Z",
+   "official_first": "2026-10-23T12:30:00Z"
+  },
+  "shadow_h8l3f50_8095": {
+   "points": 29,
+   "span_s": 1694.3,
+   "max_step_s": 60.5,
+   "gaps_ge_threshold": 0,
+   "gap_s": 0,
+   "gap_pct": 0.0,
+   "first": "2026-10-24T04:30:53Z",
+   "last": "2026-10-24T04:59:07Z",
+   "gaps": [],
+   "coverage_from": "2026-10-24T04:30:53Z",
+   "official_first": "2026-10-23T12:30:00Z"
+  },
+  "shadow_h8l3j100_8095": {
+   "points": 29,
+   "span_s": 1694.3,
+   "max_step_s": 60.5,
+   "gaps_ge_threshold": 0,
+   "gap_s": 0,
+   "gap_pct": 0.0,
+   "first": "2026-10-24T04:30:53Z",
+   "last": "2026-10-24T04:59:07Z",
+   "gaps": [],
+   "coverage_from": "2026-10-24T04:30:53Z",
+   "official_first": "2026-10-23T12:30:00Z"
+  },
+  "shadow_h8l3j20_8095": {
+   "points": 29,
+   "span_s": 1694.3,
+   "max_step_s": 60.5,
+   "gaps_ge_threshold": 0,
+   "gap_s": 0,
+   "gap_pct": 0.0,
+   "first": "2026-10-24T04:30:53Z",
+   "last": "2026-10-24T04:59:07Z",
+   "gaps": [],
+   "coverage_from": "2026-10-24T04:30:53Z",
+   "official_first": "2026-10-23T12:30:00Z"
+  },
+  "shadow_h8tier_8090_9095": {
+   "points": 29,
+   "span_s": 1694.3,
+   "max_step_s": 60.5,
+   "gaps_ge_threshold": 0,
+   "gap_s": 0,
+   "gap_pct": 0.0,
+   "first": "2026-10-24T04:30:53Z",
+   "last": "2026-10-24T04:59:07Z",
+   "gaps": [],
+   "coverage_from": "2026-10-24T04:30:53Z",
+   "official_first": "2026-10-23T12:30:00Z"
+  }
+ },
+ "total_gap_s": 0,
+ "total_span_s": 10165.8
+}

@@ -65,6 +65,8 @@
   12:30 起 15 臂短窗口均无 ≥90s 缺口（最大重启步长 53 秒）。详见 FINDINGS §353、
   `post_fix_weather_refresh_2026-10-24T1255Z.json`、
   `post_fix_continuity_2026-10-24T1255Z.json`。
+  新增 `scripts/forward_gap_report.py`，gate 时用
+  `--since 2026-10-24T04:30:47Z` 统计心跳缺口；修复后 15 臂均为 0。
 - **2026-10-24 12:5x 目标实时快照**：截至 04:55Z 的 1,386 行活动仍全部为
   BUY，highest 1,300 / lowest 86，YES 0.05–0.70 437 笔、NO 0.80–0.95 135 笔，
   MERGE 272、CONVERSION 29；仍是双边配对结构，未切换市场。继续只做 NO 窄带，

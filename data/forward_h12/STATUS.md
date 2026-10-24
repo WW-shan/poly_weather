@@ -41,6 +41,10 @@ continued at 30s cadence (max step 31s, no >=90s gap). Post-fix evidence:
 `post_fix_weather_refresh_2026-10-24T1255Z.json`.
 From 12:30 onward, all 15 official arms have **0 gaps >=90s**; maximum step
 53s at the restart boundary. `post_fix_continuity_2026-10-24T1255Z.json`.
+The heartbeat-based `forward_gap_report.py` gives the same result: 0 gaps for
+all 15 arms after 12:30. Use `python3 scripts/forward_gap_report.py --since
+2026-10-24T04:30:47Z` (and `--start-file data/forward3/start.json` for the
+six forward3 arms) alongside the gate.
 
 The gap was not isolated: the official-start continuity audit measured
 **3.4–4.5%** of elapsed time in >=90s gaps before the fix (original h12

@@ -12070,6 +12070,13 @@ heartbeat 归档显示 `04:02:45Z→04:05:46Z` 的 **181s** 缺口。recorder �
 - 从 **12:30** 起的 15 臂短窗口审计：全部 **0 个 ≥90s 缺口**，最大单步
   **53s**（重启边界），q200/d100 均为 31s。证据：
   `post_fix_continuity_2026-10-24T1255Z.json`。
+- 新增 `scripts/forward_gap_report.py`，直接用心跳 epoch 统计，gate 时可附带。
+  修复后窗口（`--since 2026-10-24T04:30:47Z`）9 条 h12 + 6 条 forward3
+  全部 **0 缺口 / 0 秒**；心跳归档完整窗口（10:57 起 2.02h）h12 仍为
+  **3.32%–4.15%**，证明缺口确实发生在修复前。证据：
+  `gap_report_post_fix_2026-10-24T1300Z.json`、
+  `gap_report_forward3_post_fix_2026-10-24T1300Z.json`、
+  `gap_report_heartbeat_all_2026-10-24T1300Z.json`。
 
 连续性证据：`quote_continuity_2026-10-24T1237Z.json`（h12）和
 `quote_continuity_forward3_2026-10-24T1237Z.json`（forward3）。它们记录的是
