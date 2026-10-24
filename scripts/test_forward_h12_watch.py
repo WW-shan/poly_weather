@@ -109,6 +109,18 @@ def test_queue_twin_differs_only_by_queue_flags():
     assert strip(base) == strip(queued), (strip(base), strip(queued))
 
 
+def test_3c_hedge_candidate_is_registered():
+    name = 'shadow_h12q200m3c500h3_8095'
+    assert name in watchdog.PROCS
+    assert name in watchdog.ACTIVE_DAEMONS
+    assert watchdog.FORWARD_H12[name] == f'data/{name}'
+    argv = watchdog.PROCS[name][1]
+    assert '--hedge-yes' in argv
+    assert argv[argv.index('--min-edge') + 1] == '0.03'
+    assert '--queue' in argv and '--sticky' in argv
+    assert argv[argv.index('--size') + 1] == '200'
+
+
 def test_all_h12_arm_configs_are_pinned():
     expected = {
         'shadow_h12j100_8095': ('100', '0.95', '50', None, None),
@@ -120,6 +132,7 @@ def test_all_h12_arm_configs_are_pinned():
         'shadow_h12s4j200m3c500_8090': ('200', '0.90', None, '3', '500'),
         'shadow_h12q200m3c500_8095': ('200', '0.95', '67', '3', '500'),
         'shadow_h12q200m3c500d100_8095': ('200', '0.95', '67', '3', '500'),
+        'shadow_h12q200m3c500h3_8095': ('200', '0.95', '67', '3', '500'),
     }
     assert set(expected) == set(watchdog.FORWARD_H12)
     assert set(watchdog.FORWARD_H12) <= set(watchdog.ACTIVE_DAEMONS), \

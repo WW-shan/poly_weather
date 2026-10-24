@@ -1018,6 +1018,26 @@ PROCS = {
                                        '--max-touch-depth', '100',
                                        '--cycle', '30', '--minutes', '1440'],
                                       'scripts/shadow.py --state-dir data/shadow_h12q200m3c500d100_8095'),
+    # Independent low-capacity hedge candidate.  q200 NO initiation is
+    # unchanged; the 3c min-edge rejects thin two-leg books before the passive
+    # YES completion can fire.  Eight-window q5 +$381 / 4.66c / 6-of-8 and the
+    # 10-22 OOS +$61 / 10.34c are preregistered, not a PASS.
+    'shadow_h12q200m3c500h3_8095': ('logs_shadow_h12q200m3c500h3_8095.txt',
+                                     ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h12q200m3c500h3_8095',
+                                      '--highest-only', '--max-exposure', '7500', '--size', '200',
+                                      '--max-yes-mid', '0.7', '--min-leg-price', '0.80',
+                                      '--max-leg-price', '0.95',
+                                      '--stable-3h', '0.03', '--max-no-spread', '0.04', '--prewarm-mid',
+                                      '--fav-size', '200', '--fav-size-min', '0.80',
+                                      '--premium-size', '67', '--premium-size-min', '0.90',
+                                      '--improve', '0', '--ladder', '3', '--ladder-budget',
+                                      '--book-keep', '300', '--min-hours-to-end', '3',
+                                      '--max-hours-to-end', '12',
+                                      '--max-event-exposure', '500',
+                                      '--queue', '--queue-mult', '1', '--sticky',
+                                      '--hedge-yes', '--min-edge', '0.03',
+                                      '--cycle', '30', '--minutes', '1440'],
+                                     'scripts/shadow.py --state-dir data/shadow_h12q200m3c500h3_8095'),
     'shadow_h8l3f100_8095': ('logs_shadow_h8l3f100_8095.txt',
                              ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h8l3f100_8095',
                               '--highest-only', '--max-exposure', '7500', '--size', '100',
@@ -1083,7 +1103,7 @@ ACTIVE_DAEMONS = frozenset({
     'shadow_h12s4j300_8095', 'shadow_h12s4j300c500_8095',
     'shadow_h12s4j300m3c500_8095', 'shadow_h12s4j200m3c500_8095',
     'shadow_h12s4j200m3c500_8090', 'shadow_h12q200m3c500_8095',
-    'shadow_h12q200m3c500d100_8095',
+    'shadow_h12q200m3c500d100_8095', 'shadow_h12q200m3c500h3_8095',
 })
 
 # Tape freshness watch: a WEDGED daemon (proxy died) keeps its pid but stops
@@ -1427,6 +1447,7 @@ FORWARD_H12 = {
     'shadow_h12s4j200m3c500_8090': 'data/shadow_h12s4j200m3c500_8090',
     'shadow_h12q200m3c500_8095': 'data/shadow_h12q200m3c500_8095',
     'shadow_h12q200m3c500d100_8095': 'data/shadow_h12q200m3c500d100_8095',
+    'shadow_h12q200m3c500h3_8095': 'data/shadow_h12q200m3c500h3_8095',
 }
 FORWARD_H12_DIR = os.path.join(ROOT, 'data/forward_h12')
 FORWARD_H12_FIRST = os.path.join(FORWARD_H12_DIR, 'first_quotes.json')
