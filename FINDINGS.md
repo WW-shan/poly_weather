@@ -12959,3 +12959,36 @@ tests `scripts/test_target_horizon_size.py`（3 passed）。
 证据：`ledger_audit_forward_2026-10-24T0838Z.json`；
 gate/连续性测试 `test_carry_gate.py`、`test_forward3_gate.py`、
 `test_forward_gap_report.py` 共 15 passed。
+
+## 380. 24–48h 低带单窗 smoke test：引擎跑通且正向；不是门禁结论（2026-10-24 16:4x）
+
+在 **不改变当前前向样本** 的前提下，用预注册命令对 **10-16→17** 单窗跑了一次
+`pair_shadow_replay.py`。这是引擎/参数 smoke test，不是完整八窗回放，也不能
+据此晋级。配置：NO 0.80–0.85、size20、min24/max48、spread4、depth100、
+queue1/sticky、ladder3、allow-list 5,954、$3K exposure。
+
+结果：
+
+| 指标 | 实际 replay | 同窗窄带保守下界 |
+|---|---:|---:|
+| fills / 股数 | **148 / 1,830** | 86 / 971 |
+| 买入额 | $1,289 | — |
+| realized | **+$158** | +$122 |
+| 单位 edge | **+8.63c** | +12.59c |
+| NO 占比 | 96.1% | — |
+| merge / settle | +$7 / +$151 | — |
+| 结算覆盖 | **100%（unresolved 0）** | 100% |
+| maxinv / maxevent | $1,072 / $199 | — |
+| events / negative | 27 / 7 | 167 / 20 全域 |
+
+- 实际成交股数高于保守 queue 下界，说明下界不是虚高；但单位 edge 低于下界，
+  因为 replay 进入了更多条件/补对成交。单窗 **+12.24% ROI** 不能外推。
+- NO-only clean fill（65 笔 / 830 股）聚合 edge **+14.17c**；但总账仍包含
+  YES 补腿和 residual，不能只看这一行。
+- 10-16 本身是历史正窗，不能代表八窗。**完整八窗 replay 仍按计划等待
+  q200/d100 120h gate 和 95% 结算覆盖；不新增前向臂、不改参数、不上实盘。**
+- 两次相同 smoke test 期间，前向 heartbeat 仍为 **0 个 ≥90s 缺口**；单次
+  运行约 16 秒，没有制造新的报价断档。
+
+证据：`low24_48_8085_smoke_10-16_2026-10-24.txt`、
+`low24_48_8085_smoke_10-16_2026-10-24.json`。仍 **NO-GO**。
