@@ -360,6 +360,8 @@
    详见 FINDINGS §384。
    **18:2x 更新：** 0.90–0.95 高带拆分 8 窗为 +$743 / 3.95c / 7-of-8，
    尾部更干净但 edge 不到 4c；只作低尾部对照，不新增高带臂。详见 FINDINGS §385。
+   **18:4x 更新：** nowcast 更新事件（|Δp|≥5c、mid 滞后）taker −6.13c，
+   乐观 maker-bid 上界仍 −0.27c；事件驱动线关闭，详见 FINDINGS §386。
 2. **当前前向窗口（2026-10-23 20:30 CST 干净重启）**：统一 `$7.5K`、
    `ladder3`、`--ladder-budget`、`book-age 300s`、`cycle 30s`、NO 0.80–0.95、
    stable3h≤3c、NO spread<2c。11:23:04Z 样本因 165 秒结算停顿 + recorder 代理

@@ -13195,3 +13195,28 @@ cap500、depth100、queue1/sticky、allow-list 5,954、settle cutoff 10-27）。
 
 证据：`high12_9095_2026-10-24/` 下 8 个窗口 txt/json 及
 `prereg_q20_high12_9095_8w_2026-10-24.json`。仍 **NO-GO**。
+
+## 386. nowcast 更新事件也没有可执行 edge：taker −6.13c，乐观 maker-bid 上界仍 −0.27c（2026-10-24 18:4x）
+
+目标可能在 METAR/nowcast 更新后领先市场。为检验这个机制，用 `pyes_ledger`
+连续快照（间隔 ≤45m）找 **|Δp|≥5c** 且市场 mid 没有跟随至少一半的更新，
+在下一快照的 ask（taker）或 touch bid（乐观 maker 上界）进场，持有到真实
+0/1 结算；每个 condition 每 6h 只取第一个信号，避免同一更新重复计数。
+
+| lead | 信号 | taker ask edge | 乐观 maker bid edge |
+|---|---:|---:|---:|
+| 0–3h | 31 | −7.17c | +0.96c |
+| **3–12h** | **144** | **−7.45c** | **−0.74c** |
+| 12–24h | 18 | +3.36c | +7.47c |
+| **24–48h** | **58** | **−5.26c** | **−2.17c** |
+| **0–48h** | **251** | **−6.13c / −$15.4** | **−0.27c / −$0.7** |
+
+- 只有 18 个 12–24h 信号为正，且 bid 上界仍假设立即成交、没有队列/逆向选择；
+  不能把这个小样本当成 alpha。按 mid 记账看似 +13.21c，但 mid 不是可成交价，
+  不能用于策略判断。
+- 结论：**nowcast 更新事件线关闭**，不新增事件驱动臂，不改 q200/d100。
+  目标的中价 YES 优势不是简单的“p 跳变后追价”可以复制。
+
+证据：`nowcast_update_events_2026-10-24.json`；数据源为
+`data/weather/pyes_ledger.jsonl`、`data/tape/books.jsonl`、
+`data/settled_cache.json`、`data/tape/universe_hist.jsonl`。仍 **NO-GO**。
