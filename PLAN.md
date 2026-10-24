@@ -352,6 +352,9 @@
    缺口；q200/d100 120h gate 仍是独立前置条件。详见 FINDINGS §381。
    **17:1x 更新：** 详见 FINDINGS §382；低带已降级，§381 的
    “门禁后首选”表述以 §382 为准。
+   **17:4x 更新：** fair-value 组合重建也已关闭；现有模型在多 lead 的
+   Brier 改善不可下注（1/2/3h 下注为负，6h 仅 +$6），不新增 YES 臂。
+   详见 FINDINGS §383。
 2. **当前前向窗口（2026-10-23 20:30 CST 干净重启）**：统一 `$7.5K`、
    `ladder3`、`--ladder-budget`、`book-age 300s`、`cycle 30s`、NO 0.80–0.95、
    stable3h≤3c、NO spread<2c。11:23:04Z 样本因 165 秒结算停顿 + recorder 代理
