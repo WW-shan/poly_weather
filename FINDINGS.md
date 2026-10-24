@@ -11658,3 +11658,27 @@ data/research/end_horizon/size200_m3c500_q1_windows_2026-10-24.json --days
 2026-10-14,2026-10-15,2026-10-16,2026-10-17,2026-10-18,2026-10-19,2026-10-20
 --json-out data/research/end_horizon/target_alignment_q1_7w_2026-10-24.json`。
 证据：`target_alignment_q1_7w_2026-10-24.txt`、`.json`。
+
+## 340. 正式前向环境收敛：停 76 个旧影子臂并修复 sweeper 熔断空转（2026-10-24 10:4x）
+
+本地同时跑着 **90 个 shadow 进程**。旧实验臂 76 个占约 **42% CPU、35% 内存**，
+并且每个 cycle 都扫描多 GB tape；10:28:07–10:30:33 CST 正式臂出现约
+**135 秒的全员报价停顿**，随后恢复。正式进程 PID 和 `start.json` 起点均未改变。
+
+- `watchdog.py` 新增 `ACTIVE_DAEMONS`：只监督 7 个必要数据服务和 14 条正式
+  前向臂（6 条 forward3 + 8 条 h12）。历史定义仍保留在 `PROCS`，需要时用
+  `--all-arms` 恢复全部监督。清理后 shadow 进程 **90→14**，load average
+  从 5.0/9.6/9.7 降到 2.2/4.8/7.3，空闲页从约 5.7 万升到 38.6 万。
+- 发现 `sweeper.py` 在 `pmlib` 熔断打开时会 0 秒空转：每次 fetch 立即返回
+  None，外层循环约 2 分钟跑了 20,889 个 "0s/+0" cycle，刷爆日志并持续吃 CPU。
+  修复：新增 `cycle_delay()`，每轮至少睡 **5s**；熔断打开时睡满剩余冷却期
+  （当前 120s）。新增 `scripts/test_sweeper_backoff.py`。
+- watchdog 于 10:35 CST 以新代码重启（pid 74273）；sweeper 于 10:38 CST
+  重启（pid 89905），重新 seeded 10,533 条 6h 内 print。14 条正式臂的
+  ledger audit 全部 **OK**（0 real mismatch / 0 stale replay / 0 duplicate
+  fill group）；证据 `data/forward_h12/checkpoints/ledger_audit_after_prune_2026-10-24.txt`。
+- **数据连续性 caveat：** 这 135 秒的盘口缺口不回填、不重算起点；它只影响
+  这段时间的报价/成交样本，不改变历史 fill 账本。若前向窗口内再次出现分钟级
+  停顿，必须记录而不是当成策略亏损或收益。
+
+这不是策略绩效结论；q1 的 120h/30 天门禁仍按原时间执行。

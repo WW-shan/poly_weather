@@ -1,0 +1,42 @@
+=== data/shadow_h8l3j20_8095: events since 10-23 20:27:29 (state cycle 1667, ev_size 80280)
+    real mismatches: 0   stale-replay conds: 0   rounding-only: 21   dup fill groups: 0
+ledger audit: OK
+=== data/shadow_h8l3j100_8095: events since 10-23 20:27:29 (state cycle 1667, ev_size 74672)
+    real mismatches: 0   stale-replay conds: 0   rounding-only: 30   dup fill groups: 0
+ledger audit: OK
+=== data/shadow_h8tier_8090_9095: events since 10-23 20:27:29 (state cycle 1668, ev_size 74539)
+    real mismatches: 0   stale-replay conds: 0   rounding-only: 33   dup fill groups: 0
+ledger audit: OK
+=== data/shadow_h8l3f100_8095: events since 10-23 20:27:29 (state cycle 1667, ev_size 77813)
+    real mismatches: 0   stale-replay conds: 0   rounding-only: 32   dup fill groups: 0
+ledger audit: OK
+=== data/shadow_h8l3f50_8095: events since 10-23 20:27:29 (state cycle 1667, ev_size 82241)
+    real mismatches: 0   stale-replay conds: 0   rounding-only: 29   dup fill groups: 0
+ledger audit: OK
+=== data/shadow_h8l3f20_8095: events since 10-23 20:27:29 (state cycle 1667, ev_size 80210)
+    real mismatches: 0   stale-replay conds: 0   rounding-only: 21   dup fill groups: 0
+ledger audit: OK
+=== data/shadow_h12j100_8095: events since 10-23 20:27:29 (state cycle 1669, ev_size 12188)
+    real mismatches: 0   stale-replay conds: 0   rounding-only: 5   dup fill groups: 0
+ledger audit: OK
+=== data/shadow_h12j20_8095: events since 10-23 20:27:29 (state cycle 1667, ev_size 14725)
+    real mismatches: 0   stale-replay conds: 0   rounding-only: 5   dup fill groups: 0
+ledger audit: OK
+=== data/shadow_h12s4j300_8095: events since 10-23 21:07:49 (state cycle 1580, ev_size 22573)
+    real mismatches: 0   stale-replay conds: 0   rounding-only: 8   dup fill groups: 0
+ledger audit: OK
+=== data/shadow_h12s4j300c500_8095: events since 10-23 22:08:55 (state cycle 1463, ev_size 24674)
+    real mismatches: 0   stale-replay conds: 0   rounding-only: 8   dup fill groups: 0
+ledger audit: OK
+=== data/shadow_h12s4j300m3c500_8095: events since 10-23 23:45:52 (state cycle 1279, ev_size 24674)
+    real mismatches: 0   stale-replay conds: 0   rounding-only: 8   dup fill groups: 0
+ledger audit: OK
+=== data/shadow_h12s4j200m3c500_8095: events since 10-23 23:59:32 (state cycle 1249, ev_size 25383)
+    real mismatches: 0   stale-replay conds: 0   rounding-only: 9   dup fill groups: 0
+ledger audit: OK
+=== data/shadow_h12s4j200m3c500_8090: events since 10-24 00:38:06 (state cycle 1176, ev_size 4620)
+    real mismatches: 0   stale-replay conds: 0   rounding-only: 2   dup fill groups: 0
+ledger audit: OK
+=== data/shadow_h12q200m3c500_8095: events since 10-24 10:08:41 (state cycle 62, ev_size 793)
+    real mismatches: 0   stale-replay conds: 0   rounding-only: 0   dup fill groups: 0
+ledger audit: OK

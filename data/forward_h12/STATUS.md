@@ -4,6 +4,15 @@ Seven original near-expiry arms plus one queue-realistic twin are running in
 shadow mode. They are separate from the main forward3 sample
 (`2026-10-23T12:30:00Z`) and must be judged separately.
 
+**2026-10-24 10:4x environment note:** the supervisor now runs only 14 official
+forward arms plus the required data services; 76 historical shadow arms were
+stopped after consuming ~42% CPU / ~35% memory and causing a ~135s market-wide
+quote stall at 10:28-10:30 CST. Official PIDs and start times did not change.
+The `sweeper` breaker-spin bug was fixed with a 5s minimum cycle and a
+breaker-aware sleep; it was restarted at 10:38 CST and re-seeded 10,533 prints.
+All 14 ledger audits are OK. The 135s quote gap is recorded, not backfilled or
+counted as a strategy outcome. See FINDINGS §340.
+
 | arm | size / premium | NO spread | state |
 |---|---:|---:|---|
 | `shadow_h12j100_8095` | 100 / 50 | < 2c | running, quoted since 00:00:34Z |

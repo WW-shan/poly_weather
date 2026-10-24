@@ -1,5 +1,23 @@
 # h12 forward checkpoints
 
+## 2026-10-24 10:4x CST environment prune (NOT a verdict)
+
+- Stopped 76 historical shadow arms. Before: 90 shadow processes, 76 old ones
+  using ~41.9% CPU and ~34.8% memory while repeatedly scanning multi-GB tape.
+  After: exactly 14 official arms, load fell from 5.0/9.6/9.7 to 2.2/4.8/7.3.
+- The prune exposed a ~135s quote stall at 10:28:07-10:30:33 CST. Official
+  PIDs and `start.json` did not change; this gap is recorded, not backfilled.
+- `watchdog.py` now supervises `ACTIVE_DAEMONS` only (7 data services + 14
+  forward arms); `--all-arms` restores the historical sweep. `sweeper.py` now
+  sleeps at least 5s per cycle and waits out `pmlib` breaker cooldowns instead
+  of spinning on immediate `None` fetches. Restarted at 10:38 CST; 10,533
+  prints re-seeded.
+- All 14 ledger audits after the prune: 0 real mismatches, 0 stale replays,
+  0 duplicate fill groups. Evidence:
+  `checkpoints/ledger_audit_after_prune_2026-10-24.txt`.
+- No gate date changed. q1 remains live authority; 120h is still
+  **2026-10-29T02:09:43Z**.
+
 ## 2026-10-24 10:12 CST queue-realistic arm (NOT a verdict)
 
 - The historical +$1,791 is **q1**: forced `--fav-size 200` plus

@@ -1036,6 +1036,24 @@ PROCS = {
                          'scripts/shadow.py --state-dir data/shadow_h8l5_7595'),
 }
 
+# The forward experiments are now the only shadow arms that matter.  Keeping
+# the historical A/B sweep alive costs ~76 extra Python processes, ~35% of
+# memory and constant multi-GB tape scans; on 2026-10-24 that produced a
+# two-minute stall across every official arm.  Historical definitions stay in
+# PROCS for reference/reproduction, but the supervisor starts only this set.
+# `--all-arms` restores the old behaviour when a historical arm is needed.
+ACTIVE_DAEMONS = frozenset({
+    'recorder', 'sweeper', 'adjudicate', 'post_settle', 'prereg',
+    'finalize_watch', 'scan_tags',
+    'shadow_h8l3j20_8095', 'shadow_h8l3j100_8095',
+    'shadow_h8tier_8090_9095', 'shadow_h8l3f100_8095',
+    'shadow_h8l3f50_8095', 'shadow_h8l3f20_8095',
+    'shadow_h12j100_8095', 'shadow_h12j20_8095',
+    'shadow_h12s4j300_8095', 'shadow_h12s4j300c500_8095',
+    'shadow_h12s4j300m3c500_8095', 'shadow_h12s4j200m3c500_8095',
+    'shadow_h12s4j200m3c500_8090', 'shadow_h12q200m3c500_8095',
+})
+
 # Tape freshness watch: a WEDGED daemon (proxy died) keeps its pid but stops
 # writing; process liveness alone cannot see that (2026-10-15: recorder alive
 # through a 2.5h proxy wedge, tape frozen).  Ordering here is lenient -- the
@@ -1276,7 +1294,7 @@ def ensure_prewarm(argv, path=PREWARM_PATH, max_age=600, now=None, runner=None):
     return True
 
 
-def tick(pids, stamp=None):
+def tick(pids, stamp=None, only=None):
     """One supervision pass over PROCS.  Returns True if .pids changed.
 
     * missing  -> (re)start with the canonical argv, append to the same log
@@ -1287,7 +1305,8 @@ def tick(pids, stamp=None):
     stamp = stamp or time.strftime('%H:%M:%S')
     changed = False
     me = os.getpid()
-    for name, (log, argv, pattern) in PROCS.items():
+    items = ((name, PROCS[name]) for name in only if name in PROCS) if only else PROCS.items()
+    for name, (log, argv, pattern) in items:
         found = pgrep_pids(pattern)               # loose: is anything running?
         me_and_real = [p for p in found if p != me and is_daemon(p, argv)]
         candidates = [p for p in found if p != me and same_script(p, argv)]
@@ -1417,6 +1436,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--interval', type=int, default=60)
     ap.add_argument('--minutes', type=float, default=1440)
+    ap.add_argument('--all-arms', action='store_true',
+                    help='supervise every historical PROCS entry, not just ACTIVE_DAEMONS')
     a = ap.parse_args()
     lock = acquire_lock()
     if lock is None:
@@ -1432,7 +1453,7 @@ def main():
     cooldowns = {}
     while time.time() < t_end and not STOP:
         try:
-            tick(pids)
+            tick(pids, only=None if a.all_arms else ACTIVE_DAEMONS)
         except Exception as e:
             # the supervisor must survive a bad tick: 2026-10-18 it exited on
             # its 24h deadline and nothing was left to restart adjudicate

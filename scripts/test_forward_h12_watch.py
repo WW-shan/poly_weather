@@ -121,6 +121,12 @@ def test_all_h12_arm_configs_are_pinned():
         'shadow_h12q200m3c500_8095': ('200', '0.95', '67', '3', '500'),
     }
     assert set(expected) == set(watchdog.FORWARD_H12)
+    assert set(watchdog.FORWARD_H12) <= set(watchdog.ACTIVE_DAEMONS), \
+        'a forward h12 arm is missing from the production supervision set'
+    assert {'shadow_h8l3j20_8095', 'shadow_h8l3j100_8095',
+            'shadow_h8tier_8090_9095', 'shadow_h8l3f50_8095',
+            'shadow_h8l3f100_8095', 'shadow_h8l3f20_8095'} <= set(watchdog.ACTIVE_DAEMONS), \
+        'a forward3 arm is missing from the production supervision set'
     for name, (size, max_leg, premium, min_hours, event_cap) in expected.items():
         argv = watchdog.PROCS[name][1]
         def val(flag):

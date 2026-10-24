@@ -87,7 +87,7 @@ def test_startup_grace():
     print("startup grace prevents kill       : OK")
 
 
-def run(procs, pids=None, table=None):
+def run(procs, pids=None, table=None, only=None):
     """Run one tick with faked pgrep/terminate/Popen; return (pids, starts, kills).
 
     save_pids/load_pids are redirected to a throw-away directory: a test must
@@ -113,7 +113,7 @@ def run(procs, pids=None, table=None):
             starts.append(self.pid)
     watchdog.subprocess.Popen = P
     try:
-        watchdog.tick(pids if pids is not None else {})
+        watchdog.tick(pids if pids is not None else {}, only=only)
         return pids, starts, kills
     finally:
         (watchdog.PROCS, watchdog.pgrep_pids, watchdog.terminate,
@@ -195,6 +195,15 @@ def test_main_records_own_pid():
         print("watchdog pid written to .pids   : OK")
     finally:
         watchdog.save_pids = orig_save
+
+
+def test_tick_only_supervises_active_set():
+    """Inactive historical arms must not be started by the production loop."""
+    _, starts, kills = run({'pat-main': [], 'pat-vg': []},
+                           pids={}, only=frozenset({'main'}))
+    assert kills == [], kills
+    assert len(starts) == 1, starts
+    print("inactive arms are not supervised  : OK")
 
 
 def test_watchdog_singleton_lock():
@@ -314,6 +323,7 @@ def main():
     test_stranger_is_left_alone()
     test_same_script_blocks_restart()
     test_main_records_own_pid()
+    test_tick_only_supervises_active_set()
     test_watchdog_singleton_lock()
     test_keepalive_sees_singleton_lock()
     test_tape_health_snapshot_written()

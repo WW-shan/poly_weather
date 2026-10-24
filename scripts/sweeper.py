@@ -18,7 +18,7 @@ Run:  python3 scripts/sweeper.py --minutes 1440 --workers 4
 import sys, os, json, time, random, argparse, signal
 from concurrent.futures import ThreadPoolExecutor, as_completed
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from pmlib import fetch, atomic_write_json
+from pmlib import fetch, atomic_write_json, breaker_cooldown
 from recorder import universe, merge_universe, load_disk_universe
 
 DATA = 'https://data-api.polymarket.com'
@@ -78,12 +78,30 @@ def run_cycle(ex, uni, fh, seen, a):
     fh.flush()
     return added, done, errs, time.time() - t0
 
+
+def cycle_delay(min_cycle=5.0, cooldown=None):
+    """Seconds to sleep between sweeps.
+
+    When pmlib's circuit breaker is open, every per-market fetch returns None
+    immediately.  Without this floor the outer loop can run thousands of
+    "0s, +0 new" cycles per second (observed 2026-10-24), burning CPU and
+    flooding the log while the proxy is unavailable.
+    """
+    cd = breaker_cooldown() if cooldown is None else float(cooldown)
+    wait = max(float(min_cycle), cd)
+    if cd > 0:
+        print(f"[{time.strftime('%H:%M:%S')}] fetch breaker open; "
+              f"sleeping {wait:.0f}s before next sweep", flush=True)
+    return wait
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--minutes', type=float, default=1440)
     ap.add_argument('--hours', type=float, default=6, help='keep trades newer than this')
     ap.add_argument('--workers', type=int, default=4)
     ap.add_argument('--refresh-every', type=int, default=1800)
+    ap.add_argument('--min-cycle', type=float, default=5.0,
+                    help='minimum seconds between full sweep cycles')
     a = ap.parse_args()
 
     fresh = universe(force=True)
@@ -136,6 +154,7 @@ def main():
                 continue
             print(f"[{time.strftime('%H:%M:%S')}] cycle {cycle}: {done} markets in {dt:.0f}s, "
                   f"+{added} new prints, errs {errs}, seen {len(seen)}", flush=True)
+            time.sleep(cycle_delay(a.min_cycle))
             keep = time.time() - a.hours * 3600 * 1.5
             if len(seen) > 100000:
                 seen = {k for k in seen if k[0] >= keep}
