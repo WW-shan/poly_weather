@@ -1,0 +1,30 @@
+allow-file: 5,954 conditions, matched universe 5,954
+window 2026-10-16T12:00:00Z .. 2026-10-17T12:00:00Z: 347,101 books, 53,447 prints, 5,954 highest conds
+
+h8s5_i0: fills=154 buy=$1,300 sh=1,908 NO$=95.3% merged=296 merge/buy=15.5% pc=0.9838
+  REALIZED merge=$7 settle=$139 total=$147 roi=+11.27% closed=$1,300 closed_cov=100.0% unresolved=$0
+  mark=$0 mark_total=$147 mark_per_buy=+0.00% resid=1,317sh/$1,011 maxinv=$1,011 maxevent=$199 events=27 cash=$1,996 mincash=$1,996 pos=37
+  event_net=$147 top1%=42 max=$42 min=$-22 neg=7/27
+  residual YES=107sh/$17 NO=1,210sh/$994; settle_cov=100.0% mark YES=$0 NO=$0; settle YES=$-17 NO=$157
+  NO-only fill-size edge: n=55 sh=699
+        size      n    shares     win   edge_c
+      <5     14        28   78.7%    -2.84
+    5-10      7        44   83.1%    +1.73
+   10-20     10       148  100.0%   +18.67
+   20-50     24       480   95.8%   +14.42
+  wrote data/research/end_horizon/q20_low24_48_8085_h1_q1_8w_2026-10-25/q20_low24_48_8085_h1_10-16.json
+  pc bins: .95-.98:n=7,sh=87,lock=$3 .98-1:n=19,sh=177,lock=$2 <.95:n=5,sh=32,lock=$2
+
+h8s5y10_i0: fills=154 buy=$1,300 sh=1,908 NO$=95.3% merged=296 merge/buy=15.5% pc=0.9838
+  REALIZED merge=$7 settle=$139 total=$147 roi=+11.27% closed=$1,300 closed_cov=100.0% unresolved=$0
+  mark=$0 mark_total=$147 mark_per_buy=+0.00% resid=1,317sh/$1,011 maxinv=$1,011 maxevent=$199 events=27 cash=$1,996 mincash=$1,996 pos=37
+  event_net=$147 top1%=42 max=$42 min=$-22 neg=7/27
+  residual YES=107sh/$17 NO=1,210sh/$994; settle_cov=100.0% mark YES=$0 NO=$0; settle YES=$-17 NO=$157
+  NO-only fill-size edge: n=55 sh=699
+        size      n    shares     win   edge_c
+      <5     14        28   78.7%    -2.84
+    5-10      7        44   83.1%    +1.73
+   10-20     10       148  100.0%   +18.67
+   20-50     24       480   95.8%   +14.42
+  wrote data/research/end_horizon/q20_low24_48_8085_h1_q1_8w_2026-10-25/q20_low24_48_8085_h1_10-16.json
+  pc bins: .95-.98:n=7,sh=87,lock=$3 .98-1:n=19,sh=177,lock=$2 <.95:n=5,sh=32,lock=$2

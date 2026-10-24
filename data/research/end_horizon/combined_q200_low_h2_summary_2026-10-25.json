@@ -1,0 +1,132 @@
+{
+  "generated_utc": "2026-10-24T17:45:00Z",
+  "window": {
+    "start": "2026-10-14T12:00:00Z",
+    "end": "2026-10-22T12:00:00Z",
+    "settle_cutoff": "2026-10-27T12:00:00Z",
+    "windows": 8
+  },
+  "target": {
+    "source": "target_econ_8w_strict_2026-10-25.json",
+    "conditions": 2605,
+    "buy_usd": 159430.65,
+    "shares": 311815.61,
+    "edge_c": 0.4983,
+    "known_realized_usd": 1553.73,
+    "strict_bounds_usd": [
+      1269.81,
+      1857.47
+    ],
+    "unresolved_conditions": 33,
+    "unresolved_cost_usd": 899.2,
+    "unresolved_shares": 1408.77
+  },
+  "q200": {
+    "fills": 1336,
+    "shares": 33051.08,
+    "realized_usd": 1566.79,
+    "edge_c": 4.74,
+    "positive_windows": "7/8",
+    "worst_window_usd": -270.84,
+    "max_inv_usd": 4892.16,
+    "max_event_usd": 499.11
+  },
+  "low_h2": {
+    "fills": 622,
+    "buy_usd": 6505.61,
+    "shares": 8449.22,
+    "realized_usd": 529.1,
+    "edge_c": 6.26,
+    "positive_windows": "7/8",
+    "worst_window_usd": -22.05,
+    "max_inv_usd": 969.69,
+    "max_event_usd": 169.93
+  },
+  "combined_uncapped": {
+    "fills": 1958,
+    "buy_usd": 33088.61,
+    "shares": 41500.29,
+    "realized_usd": 2095.88,
+    "edge_c": 5.05,
+    "strict_bounds_usd": [
+      2041.55,
+      2105.55
+    ],
+    "positive_windows": "6/8",
+    "worst_window_usd": -220.13,
+    "max_inv_usd": 6451.07,
+    "max_event_usd": 563.51,
+    "event_overlap": 99,
+    "top1_event_share_pct": 2.41,
+    "top5_event_share_pct": 11.08
+  },
+  "combined_capped_500": {
+    "fills": 1954,
+    "buy_usd": 32720.32,
+    "shares": 41065.46,
+    "realized_usd": 2029.35,
+    "edge_c": 4.94,
+    "strict_bounds_usd": [
+      1975.02,
+      2039.02
+    ],
+    "positive_windows": "6/8",
+    "worst_window_usd": -220.13,
+    "max_inv_usd": 6286.27,
+    "max_event_usd": 494.57,
+    "dropped_fills": 4,
+    "dropped_cost_usd": 368.3
+  },
+  "q5_stress_capped_500": {
+    "fills": 664,
+    "shares": 17546.13,
+    "realized_usd": 824.49,
+    "edge_c": 4.7,
+    "strict_bounds_usd": [
+      795.6,
+      829.6
+    ],
+    "positive_windows": "5/8",
+    "worst_window_usd": -239.82,
+    "max_inv_usd": 3518.87,
+    "max_event_usd": 494.1,
+    "note": "5x FIFO stress; low sleeve has only 249 fills over 8 windows, below the 120h capacity gate"
+  },
+  "base_no_hedge_capped_500": {
+    "fills": 2393,
+    "shares": 46375.27,
+    "realized_usd": 2107.27,
+    "edge_c": 4.54,
+    "strict_bounds_usd": [
+      2052.94,
+      2116.94
+    ],
+    "positive_windows": "6/8",
+    "worst_window_usd": -253.49,
+    "max_inv_usd": 7094.31,
+    "max_event_usd": 494.57
+  },
+  "comparison": {
+    "capped_lower_minus_target_upper_usd": 117.56,
+    "capped_point_minus_target_upper_usd": 171.88,
+    "capped_upper_minus_target_upper_usd": 181.55,
+    "target_buy_over_ours": 4.87,
+    "verdict": "historical strict beat over the eight-window target upper bound",
+    "not_a_go": "in-sample sleeve selection; forward 120h/30d gates still pending"
+  },
+  "caveats": [
+    "The target upper bound is the best admissible one-YES-per-event outcome for 33 unresolved conditions; it is not a mark.",
+    "The combined sleeve is in-sample: q200 was selected on earlier windows and the low-band hedge threshold was selected on these eight windows.",
+    "The low hedge forward arm and q200/d100 forward arms are independent; no combined forward arm exists yet.",
+    "The 10-21 to 10-22 window is still the worst combined window (-$220.13); tail optimization remains open.",
+    "No live capital until the forward gates and a separate live probe pass."
+  ],
+  "sources": [
+    "combined_q200_low_h2_q1_8w_2026-10-25.json",
+    "combined_q200_low_h2_q5_8w_2026-10-25.json",
+    "combined_q200_low_base_q1_8w_2026-10-25.json",
+    "target_econ_8w_strict_2026-10-25.json",
+    "q200_cap100_8w_2026-10-24/",
+    "q20_low24_48_8085_h2_q1_8w_2026-10-25/"
+  ]
+}

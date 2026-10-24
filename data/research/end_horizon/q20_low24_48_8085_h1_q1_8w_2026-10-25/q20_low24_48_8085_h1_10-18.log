@@ -1,0 +1,30 @@
+allow-file: 5,954 conditions, matched universe 5,954
+window 2026-10-18T12:00:00Z .. 2026-10-19T12:00:00Z: 365,075 books, 51,757 prints, 5,954 highest conds
+
+h8s5_i0: fills=176 buy=$1,591 sh=2,144 NO$=97.8% merged=246 merge/buy=11.5% pc=0.9800
+  REALIZED merge=$10 settle=$211 total=$221 roi=+13.90% closed=$1,591 closed_cov=100.0% unresolved=$0
+  mark=$0 mark_total=$221 mark_per_buy=+0.00% resid=1,652sh/$1,355 maxinv=$1,355 maxevent=$185 events=22 cash=$1,655 mincash=$1,655 pos=33
+  event_net=$221 top1%=40 max=$40 min=$-29 neg=3/22
+  residual YES=8sh/$1 NO=1,643sh/$1,353; settle_cov=100.0% mark YES=$0 NO=$0; settle YES=$-1 NO=$212
+  NO-only fill-size edge: n=74 sh=1,054
+        size      n    shares     win   edge_c
+      <5     15        39   99.6%   +17.88
+    5-10     10        72  100.0%   +18.49
+   10-20     10       163   77.3%    -4.42
+   20-50     39       780   97.4%   +15.18
+  wrote data/research/end_horizon/q20_low24_48_8085_h1_q1_8w_2026-10-25/q20_low24_48_8085_h1_10-18.json
+  pc bins: .95-.98:n=3,sh=45,lock=$1 .98-1:n=20,sh=120,lock=$2 <.95:n=11,sh=81,lock=$7
+
+h8s5y10_i0: fills=176 buy=$1,591 sh=2,144 NO$=97.8% merged=246 merge/buy=11.5% pc=0.9800
+  REALIZED merge=$10 settle=$211 total=$221 roi=+13.90% closed=$1,591 closed_cov=100.0% unresolved=$0
+  mark=$0 mark_total=$221 mark_per_buy=+0.00% resid=1,652sh/$1,355 maxinv=$1,355 maxevent=$185 events=22 cash=$1,655 mincash=$1,655 pos=33
+  event_net=$221 top1%=40 max=$40 min=$-29 neg=3/22
+  residual YES=8sh/$1 NO=1,643sh/$1,353; settle_cov=100.0% mark YES=$0 NO=$0; settle YES=$-1 NO=$212
+  NO-only fill-size edge: n=74 sh=1,054
+        size      n    shares     win   edge_c
+      <5     15        39   99.6%   +17.88
+    5-10     10        72  100.0%   +18.49
+   10-20     10       163   77.3%    -4.42
+   20-50     39       780   97.4%   +15.18
+  wrote data/research/end_horizon/q20_low24_48_8085_h1_q1_8w_2026-10-25/q20_low24_48_8085_h1_10-18.json
+  pc bins: .95-.98:n=3,sh=45,lock=$1 .98-1:n=20,sh=120,lock=$2 <.95:n=11,sh=81,lock=$7
