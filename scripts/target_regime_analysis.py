@@ -264,6 +264,7 @@ def activity_lead_analysis(closed, opened):
             if not (0 < lead <= 120) or not (0.70 <= px < 1.0):
                 continue
             rows.append(dict(ts=ts, px=px, size=size, lead=lead,
+                             event=x.get('event') or cid,
                              win=win,
                              month=dt.datetime.fromtimestamp(
                                  ts, dt.timezone.utc).strftime('%Y-%m')))
@@ -314,6 +315,44 @@ def activity_lead_analysis(closed, opened):
                 continue
             print(f'{name:>11}{f"{b}-{b + 3}h":>9}{n:7d}{sh:10,.0f}'
                   f'{pay / sh:8.1%}{(pay - cost) / sh * 100:+9.2f}')
+
+    print('-- event bootstrap by horizon (10k resamples) --')
+    print(f"{'cohort':>18}{'events':>7}{'fills':>7}{'shares':>10}"
+          f"{'edge_c':>9}{'95% CI':>19}{'neg_ev':>7}{'top1':>7}{'top5':>7}")
+    for lo, hi, label in ((12, 24, '12-24h'), (24, 48, '24-48h')):
+        for plo, phi, band in ((0.80, 0.95, '0.80-0.95'),
+                               (0.80, 0.90, '0.80-0.90'),
+                               (0.90, 0.95, '0.90-0.95')):
+            rs = [r for r in rows
+                  if lo <= r['lead'] < hi and plo <= r['px'] < phi]
+            if not rs:
+                continue
+            by_event = collections.defaultdict(lambda: [0.0, 0.0])
+            for r in rs:
+                agg = by_event[r['event']]
+                agg[0] += r['size']
+                agg[1] += r['size'] * r['win'] - r['size'] * r['px']
+            clusters = list(by_event.values())
+            shares = sum(x[0] for x in clusters)
+            pnl = sum(x[1] for x in clusters)
+            edge = pnl / shares * 100.0 if shares else 0.0
+            rng = random.Random(20261024)
+            boot = []
+            for _ in range(10000):
+                sample = [clusters[rng.randrange(len(clusters))]
+                          for _ in clusters]
+                sh = sum(x[0] for x in sample)
+                boot.append(sum(x[1] for x in sample) / sh * 100.0)
+            boot.sort()
+            lo_ci, hi_ci = boot[250], boot[9749]
+            event_pnl = sorted((x[1] for x in clusters), reverse=True)
+            top1 = event_pnl[0] / pnl if pnl else 0.0
+            top5 = sum(event_pnl[:5]) / pnl if pnl else 0.0
+            print(f'{label + " " + band:>18}{len(clusters):7d}{len(rs):7d}'
+                  f'{shares:10,.0f}{edge:+9.2f}'
+                  f'{f"[{lo_ci:+.2f},{hi_ci:+.2f}]":>19}'
+                  f'{sum(x[1] < 0 for x in clusters):7d}'
+                  f'{top1:7.1%}{top5:7.1%}')
 
     print('-- NO 0.80-0.90 by fill size --')
     print(f"{'size':>8}{'n':>7}{'shares':>10}{'win':>8}{'edge_c':>9}")

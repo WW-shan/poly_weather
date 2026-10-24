@@ -55,6 +55,11 @@
     "required_max_event_cost_usd": 500,
     "required_max_inventory_usd": 7500,
     "required_positive_windows": 6,
+    "diagnostics": {
+      "horizon_12_24_0.90_0.95_edge_positive": "report separately; target event CI is +0.58..+7.24c, while lower band CI crosses zero",
+      "horizon_12_24_0.80_0.90": "diagnostic only; target event CI -6.12..+13.49c, do not use as a hard filter",
+      "next_priority": "if max24 passes, max48 is the main capacity test because target 24-48h event CI is +3.50..+10.18c and top5 is only 19.7%"
+    },
     "baseline_8w": {
       "total_usd": 1563.06,
       "shares": 33051.08,
