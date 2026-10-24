@@ -7,6 +7,8 @@
   After: exactly 14 official arms, load fell from 5.0/9.6/9.7 to 2.2/4.8/7.3.
 - The prune exposed a ~135s quote stall at 10:28:07-10:30:33 CST. Official
   PIDs and `start.json` did not change; this gap is recorded, not backfilled.
+  The cause is **not established** (local load and upstream CLOB/proxy latency
+  are both candidates).
 - `watchdog.py` now supervises `ACTIVE_DAEMONS` only (7 data services + 14
   forward arms); `--all-arms` restores the historical sweep. `sweeper.py` now
   sleeps at least 5s per cycle and waits out `pmlib` breaker cooldowns instead
@@ -15,6 +17,11 @@
 - All 14 ledger audits after the prune: 0 real mismatches, 0 stale replays,
   0 duplicate fill groups. Evidence:
   `checkpoints/ledger_audit_after_prune_2026-10-24.txt`.
+- Quote continuity: 14 official arms had 13-14 gaps >=90s each over their
+  pre-prune 10-14h histories; the queue arm has only the 10:28 133s gap.
+  No new gaps were observed from 10:35 to 10:55, which is too short to call a
+  fix. Recorder books are normally written every 120-160s. See
+  `checkpoints/quote_continuity_2026-10-24T1055Z.txt`.
 - No gate date changed. q1 remains live authority; 120h is still
   **2026-10-29T02:09:43Z**.
 

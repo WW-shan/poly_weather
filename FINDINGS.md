@@ -11664,6 +11664,8 @@ data/research/end_horizon/size200_m3c500_q1_windows_2026-10-24.json --days
 本地同时跑着 **90 个 shadow 进程**。旧实验臂 76 个占约 **42% CPU、35% 内存**，
 并且每个 cycle 都扫描多 GB tape；10:28:07–10:30:33 CST 正式臂出现约
 **135 秒的全员报价停顿**，随后恢复。正式进程 PID 和 `start.json` 起点均未改变。
+这次停顿与本地高负载同时发生，但**没有证明因果**：也可能是上游 CLOB/代理
+的周期性延迟。清理只移除了一个确定的本地负载源。
 
 - `watchdog.py` 新增 `ACTIVE_DAEMONS`：只监督 7 个必要数据服务和 14 条正式
   前向臂（6 条 forward3 + 8 条 h12）。历史定义仍保留在 `PROCS`，需要时用
@@ -11677,6 +11679,11 @@ data/research/end_horizon/size200_m3c500_q1_windows_2026-10-24.json --days
   重启（pid 89905），重新 seeded 10,533 条 6h 内 print。14 条正式臂的
   ledger audit 全部 **OK**（0 real mismatch / 0 stale replay / 0 duplicate
   fill group）；证据 `data/forward_h12/checkpoints/ledger_audit_after_prune_2026-10-24.txt`。
+- 新增 `scripts/quote_continuity.py`。清理前 14h 内每个正式臂有 **13–14 次
+  ≥90s 的 cycle 断档**，单臂合计约 **1,265–2,073s**；queue 臂自 10:09 启动到
+  10:55 只有 10:28 那一次 **133s**。10:35 清理后到 10:55 没有新增断档，但观察
+  窗口太短，不能宣称根因已修复。注意 recorder 的 books 写入本来就是
+  **120–160s 一轮**，不能把它的正常间隔当成停摆。
 - **数据连续性 caveat：** 这 135 秒的盘口缺口不回填、不重算起点；它只影响
   这段时间的报价/成交样本，不改变历史 fill 账本。若前向窗口内再次出现分钟级
   停顿，必须记录而不是当成策略亏损或收益。

@@ -1038,9 +1038,11 @@ PROCS = {
 
 # The forward experiments are now the only shadow arms that matter.  Keeping
 # the historical A/B sweep alive costs ~76 extra Python processes, ~35% of
-# memory and constant multi-GB tape scans; on 2026-10-24 that produced a
-# two-minute stall across every official arm.  Historical definitions stay in
-# PROCS for reference/reproduction, but the supervisor starts only this set.
+# memory and constant multi-GB tape scans.  On 2026-10-24 every official arm
+# showed a two-minute quote stall while that load was present; causation was
+# not established, so pruning removes a known local load source rather than
+# claiming it fixes an upstream gap.  Historical definitions stay in PROCS for
+# reference/reproduction, but the supervisor starts only this set.
 # `--all-arms` restores the old behaviour when a historical arm is needed.
 ACTIVE_DAEMONS = frozenset({
     'recorder', 'sweeper', 'adjudicate', 'post_settle', 'prereg',

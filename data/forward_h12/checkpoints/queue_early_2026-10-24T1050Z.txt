@@ -1,0 +1,11 @@
+### queue arm since 2026-10-24T02:09:43Z (EARLY, NOT A VERDICT)
+CARRY GATE min_age=0h min_unit=3.83c min_fills=200 min_buy=$2,000 settle_cov>=95% eq>0 realized>0 maxDD<25% since=2026-10-24T02:09:43Z
+arm                      age_h  fills     buy$  edge%   c/sh realized   eq_mkt  maxinv   maxDD   open$    cov  verdict
+shadow_h12q200m3c500_809   0.7      7      182   0.00   0.00     0.00   -82.48     198   83.02     182 100.0%  FAIL:fillsbuyrealequnit  LT_WAIT (0.0/30d)
+  longterm  days=1/0 pos=0 (0%) worst=$+0 best=$+0  cohorts=1/0 pos=0 (0%) worst=$+0 best=$+0  events=4/0 pos=0 (0%) worst=$+0 best=$+0 top_event_profit=0%
+
+### no-queue twin same since
+CARRY GATE min_age=0h min_unit=3.83c min_fills=200 min_buy=$2,000 settle_cov>=95% eq>0 realized>0 maxDD<25% since=2026-10-24T02:09:43Z
+arm                      age_h  fills     buy$  edge%   c/sh realized   eq_mkt  maxinv   maxDD   open$    cov  verdict
+shadow_h12s4j200m3c500_8   0.7     25      389   0.84   0.62     3.26  -582.04   1,814  709.33   1,619 100.0%  FAIL:fillsbuyequnit  LT_WAIT (0.0/30d)
+  longterm  days=1/1 pos=1 (100%) worst=$+3 best=$+3  cohorts=1/1 pos=1 (100%) worst=$+3 best=$+3  events=6/5 pos=5 (100%) worst=$+0 best=$+2 top_event_profit=63%
