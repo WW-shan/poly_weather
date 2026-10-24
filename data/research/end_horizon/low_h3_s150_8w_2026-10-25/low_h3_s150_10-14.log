@@ -1,0 +1,10 @@
+allow-file: 5,954 conditions, matched universe 5,954
+window 2026-10-14T12:00:00Z .. 2026-10-15T12:00:00Z: 258,443 books, 57,206 prints, 5,954 highest conds
+
+h8s5_ym0_i0: fills=44 buy=$1,570 sh=1,919 NO$=100.0% merged=0 merge/buy=0.0% pc=0.0000
+  REALIZED merge=$0 settle=$289 total=$289 roi=+18.43% closed=$1,570 closed_cov=100.0% unresolved=$0
+  mark=$0 mark_total=$289 mark_per_buy=+0.00% resid=1,919sh/$1,570 maxinv=$1,570 maxevent=$491 events=10 cash=$5,930 mincash=$5,930 pos=10
+  event_net=$289 top1%=115 max=$115 min=$-29 neg=3/10
+  residual YES=0sh/$0 NO=1,919sh/$1,570; settle_cov=100.0% mark YES=$0 NO=$0; settle YES=$0 NO=$289
+  wrote data/research/end_horizon/low_h3_s150_8w_2026-10-25/low_h3_s150_10-14.json
+  pc bins:

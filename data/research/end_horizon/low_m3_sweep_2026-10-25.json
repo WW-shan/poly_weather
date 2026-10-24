@@ -1,0 +1,31 @@
+{
+  "generated_utc": "2026-10-24T20:52:00Z",
+  "window": "2026-10-14T12:00:00Z..2026-10-22T12:00:00Z",
+  "base_q_sleeve": "q200_h2_ym0_vol25",
+  "change": "low-band 24-48h NO 0.80-0.85: min_edge 0.02 -> 0.03; size 100/150/200",
+  "event_cap_usd": 500,
+  "shared_exposure_usd": 7500,
+  "target_strict_upper_usd": 1812.71,
+  "results": {
+    "low_m3_s100": {
+      "low": {"fills": 224, "buy_usd": 7374.617, "shares": 9012.715, "realized_usd": 1197.385, "edge_c": 13.286, "positive_windows": "8/8", "worst_window_usd": 25.10, "max_inv_usd": 2224.36, "max_event_usd": 335.40, "unresolved_cost_usd": 67.15, "strict_bounds_usd": [1130.24, 1209.24]},
+      "combined_capped": {"fills": 1183, "buy_usd": 28141.07, "shares": 34520.25, "realized_usd": 2465.87, "edge_c": 7.143, "positive_windows": "7/8", "worst_window_usd": -19.47, "max_inv_usd": 5610.99, "max_event_usd": 499.11, "strict_bounds_usd": [2398.72, 2477.72]}
+    },
+    "low_m3_s150": {
+      "low": {"fills": 235, "buy_usd": 8962.881, "shares": 10947.080, "realized_usd": 1471.885, "edge_c": 13.445, "positive_windows": "8/8", "worst_window_usd": 45.05, "max_inv_usd": 2706.10, "max_event_usd": 497.10, "unresolved_cost_usd": 67.15, "strict_bounds_usd": [1404.73, 1483.73]},
+      "combined_capped": {"fills": 1187, "buy_usd": 29527.92, "shares": 36222.32, "realized_usd": 2709.49, "edge_c": 7.480, "positive_windows": "7/8", "worst_window_usd": -21.09, "max_inv_usd": 5928.77, "max_event_usd": 500.00, "dropped_fills": 10, "dropped_cost_usd": 410.82, "strict_bounds_usd": [2642.34, 2721.34], "events": 275, "positive_events": 254, "top1_event_share_pct": 3.20, "top5_event_share_pct": 14.08}
+    },
+    "low_m3_s200": {
+      "low": {"fills": 237, "buy_usd": 9395.902, "shares": 11473.243, "realized_usd": 1515.027, "edge_c": 13.205, "positive_windows": "8/8", "worst_window_usd": 31.62, "max_inv_usd": 2778.17, "max_event_usd": 499.98, "unresolved_cost_usd": 67.15, "strict_bounds_usd": [1447.88, 1526.88]},
+      "combined_capped": {"fills": 1188, "buy_usd": 29952.04, "shares": 36738.48, "realized_usd": 2751.53, "edge_c": 7.489, "positive_windows": "7/8", "worst_window_usd": -59.13, "max_inv_usd": 6061.46, "max_event_usd": 499.98, "strict_bounds_usd": [2684.38, 2763.38]}
+    }
+  },
+  "oos_10_13": {
+    "window": ["2026-10-13T14:08:05Z", "2026-10-14T12:00:00Z"],
+    "low_m3_s150": {"fills": 21, "realized_usd": 137.47, "edge_c": 10.894, "unresolved_cost_usd": 0.0},
+    "combined": {"fills": 33, "buy_usd": 1239.92, "shares": 1450.61, "realized_usd": 151.97, "edge_c": 10.476, "strict_bounds_usd": [151.97, 151.97]},
+    "concentration": {"events": 15, "positive_events": 12, "top1_event_share_pct": 38.25, "top5_event_share_pct": 95.42},
+    "note": "Fully settled but small and concentrated; direction only."
+  },
+  "decision": "Promote low_m3_s150 as the new combined forward candidate. It beats the old combined on absolute, edge, worst window and inventory. Do not promote s200: it adds only $42 while worsening the worst window from -$21 to -$59. No further size scan. Still NO-GO pending 120h/30d forward settlement."
+}

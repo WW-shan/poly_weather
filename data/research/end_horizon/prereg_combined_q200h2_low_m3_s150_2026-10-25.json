@@ -1,0 +1,146 @@
+{
+  "id": "combined_q200h2_low_m3_s150",
+  "created_utc": "2026-10-24T20:51:42Z",
+  "status": "preregistered_before_forward_start",
+  "hypothesis": "Raising the narrow low-band sleeve's minimum locked edge from 2c to 3c filters thin two-leg books, sharply improving unit edge and tail while a 150-share quote uses the spare inventory budget. The combined q200 h2 + low m3 s150 arm is expected to preserve at least 7c unit edge and beat the target eight-window strict upper bound, pending independent forward settlement.",
+  "base": "combined_q200h2_low_s100_8095",
+  "only_changes": [
+    "combined_shadow low sleeve min_edge 0.02 -> 0.03",
+    "combined_shadow low sleeve size/fav_size 100 -> 150"
+  ],
+  "q_sleeve_unchanged": {
+    "size": 200,
+    "min_leg_price": 0.8,
+    "max_leg_price": 0.95,
+    "min_hours_to_end": 3,
+    "max_hours_to_end": 12,
+    "hedge_min_edge": 0.02,
+    "min_vol24": 25,
+    "min_yes_mid": 0.0
+  },
+  "low_sleeve": {
+    "band": [0.8, 0.85],
+    "hours_to_end": [24, 48],
+    "size": 150,
+    "fav_size": 150,
+    "min_edge": 0.03,
+    "hedge_yes": true,
+    "max_no_spread": 0.04,
+    "max_touch_depth": 100,
+    "queue_mult": 1,
+    "sticky": true,
+    "ladder": 3,
+    "ladder_budget": true
+  },
+  "historical": {
+    "windows": "2026-10-14T12:00:00Z..2026-10-22T12:00:00Z",
+    "settle_cutoff": "2026-10-27T12:00:00Z",
+    "low_sleeve": {
+      "fills": 235,
+      "buy_usd": 8962.881153120008,
+      "shares": 10947.080019,
+      "realized_usd": 1471.8845098800007,
+      "edge_c": 13.445453100967239,
+      "positive_windows": "8/8",
+      "worst_window_usd": 45.05,
+      "max_inv_usd": 2706.099817756,
+      "max_event_usd": 497.09999999999997,
+      "unresolved_cost_usd": 67.15,
+      "strict_bounds_usd": [1404.7345098800006, 1483.7345098800006]
+    },
+    "combined_capped": {
+      "fills": 1187,
+      "buy_usd": 29527.922154591008,
+      "shares": 36222.31716000001,
+      "realized_usd": 2709.4850024089983,
+      "edge_c": 7.480153714188828,
+      "positive_windows": "7/8",
+      "worst_window_usd": -21.086838492000002,
+      "max_inv_usd": 5928.770026941003,
+      "max_event_usd": 499.99999999999994,
+      "dropped_fills": 10,
+      "dropped_cost_usd": 410.821282836,
+      "unresolved_cost_usd": 67.15,
+      "strict_bounds_usd": [2642.335002408998, 2721.335002408998],
+      "events": 275,
+      "positive_events": 254,
+      "top1_event_share_pct": 3.1973003980793906,
+      "top5_event_share_pct": 14.082878662458956
+    },
+    "target_strict_upper_usd": 1812.71,
+    "capped_lower_minus_target_upper_usd": 829.6250024089982,
+    "capped_point_minus_target_upper_usd": 896.7750024089983
+  },
+  "sensitivity": {
+    "low_m3_s100_combined_capped": {
+      "realized_usd": 2465.8660660809987,
+      "edge_c": 7.143245735950342,
+      "worst_window_usd": -19.465501648999947,
+      "max_inv_usd": 5610.9922737756315,
+      "strict_bounds_usd": [2398.7160660809986, 2477.7160660809986]
+    },
+    "low_m3_s200_combined_capped": {
+      "realized_usd": 2751.5272258099985,
+      "edge_c": 7.489496665547156,
+      "worst_window_usd": -59.132711292000096,
+      "max_inv_usd": 6061.457526560903,
+      "strict_bounds_usd": [2684.3772258099984, 2763.3772258099984]
+    },
+    "decision": "Promote s150, not s200: s150 gives nearly the same edge with a much better worst window and lower inventory. No further size scan."
+  },
+  "oos_10_13": {
+    "window": ["2026-10-13T14:08:05Z", "2026-10-14T12:00:00Z"],
+    "low_sleeve": {
+      "fills": 21,
+      "realized_usd": 137.471918355,
+      "edge_c": 10.894200078869359,
+      "unresolved_cost_usd": 0.0
+    },
+    "combined": {
+      "fills": 33,
+      "buy_usd": 1239.915416173,
+      "shares": 1450.611473,
+      "realized_usd": 151.967765827,
+      "edge_c": 10.476117737626636,
+      "max_inv_usd": 1239.915416173,
+      "strict_bounds_usd": [151.967765827, 151.967765827]
+    },
+    "concentration": {
+      "events": 15,
+      "positive_events": 12,
+      "top1_event_share_pct": 38.24969324278181,
+      "top5_event_share_pct": 95.41873491048568
+    },
+    "note": "Fully settled but small and concentrated; directionally supportive, not a standalone PASS."
+  },
+  "forward": {
+    "state_dir": "data/shadow_combined_q200h2_low_m3_s150_8095",
+    "log": "logs_shadow_combined_q200h2_low_m3_s150_8095.txt",
+    "started": null,
+    "gate_120h": null,
+    "gate_30d": null
+  },
+  "gates": {
+    "120h": {
+      "unit_edge_c_min": 3.83,
+      "fills_min": 200,
+      "buy_usd_min": 2000,
+      "settlement_coverage_min": 0.95,
+      "realized_positive": true,
+      "eq_mkt_positive": true,
+      "max_drawdown_frac_max": 0.25
+    },
+    "30d": {
+      "unit_edge_c_min": 4.0,
+      "positive_cohorts_min": 0.55,
+      "top_event_share_max": 0.25,
+      "coverage_and_capital_same_as_120h": true
+    }
+  },
+  "decision": {
+    "running": "Independent forward candidate; do not restart or change q200/d100/h2/h3/low or the existing combined arm.",
+    "do_not_use_marks": true,
+    "no_live_money": true,
+    "next": "Record first nonzero quote, then gate at +120h and +30d. Re-run 10-22/10-23 OOS only after >=95% real settlement coverage."
+  }
+}

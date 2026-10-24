@@ -262,6 +262,7 @@ def test_all_h12_arm_configs_are_pinned():
         'shadow_low24_48_8085_h2_s30_8095': ('30', '0.85', None, '24', '500'),
         'shadow_low24_48_8085_h2_s100_8095': ('100', '0.85', None, '24', '500'),
         'shadow_combined_q200h2_low_s100_8095': (None, None, None, None, None),
+        'shadow_combined_q200h2_low_m3_s150_8095': (None, None, None, None, None),
     }
     assert set(expected) == set(watchdog.FORWARD_H12)
     assert set(watchdog.FORWARD_H12) <= set(watchdog.ACTIVE_DAEMONS), \
@@ -272,7 +273,7 @@ def test_all_h12_arm_configs_are_pinned():
         'a forward3 arm is missing from the production supervision set'
     for name, (size, max_leg, premium, min_hours, event_cap) in expected.items():
         argv = watchdog.PROCS[name][1]
-        if name == 'shadow_combined_q200h2_low_s100_8095':
+        if name.startswith('shadow_combined_'):
             assert argv[1] == 'scripts/combined_shadow.py'
             assert argv[argv.index('--max-quotes') + 1] == '300'
             assert argv[argv.index('--max-event') + 1] == '500'

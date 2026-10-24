@@ -143,6 +143,24 @@ def test_mark_equity_marks_both_book_and_weather():
     assert round(eq_wx, 6) == 10.0
 
 
+def test_sleeve_overrides_are_opt_in():
+    q0 = dict(cs.Q_CFG)
+    low0 = dict(cs.LOW_CFG)
+    try:
+        cs.configure_sleeves()
+        assert cs.Q_CFG['size'] == q0['size']
+        assert cs.LOW_CFG['size'] == low0['size']
+        assert cs.LOW_CFG['min_edge'] == low0['min_edge']
+        cs.configure_sleeves(low_size=150, low_min_edge=0.03)
+        assert cs.LOW_CFG['size'] == 150
+        assert cs.LOW_CFG['fav_size'] == 150
+        assert cs.LOW_CFG['min_edge'] == 0.03
+        assert cs.Q_CFG['size'] == q0['size']
+    finally:
+        cs.Q_CFG.clear(); cs.Q_CFG.update(q0)
+        cs.LOW_CFG.clear(); cs.LOW_CFG.update(low0)
+
+
 def test_combined_fill_respects_shared_event_cap():
     slug = 'highest-temperature-in-x-on-october-13-2026-20c'
     intervals = [
@@ -190,6 +208,7 @@ def main():
     test_fill_records_sleeve_allocation()
     test_partial_fill_keeps_sleeve_proportions()
     test_mark_equity_marks_both_book_and_weather()
+    test_sleeve_overrides_are_opt_in()
     test_combined_fill_respects_shared_event_cap()
     test_combined_fill_respects_shared_exposure_cap()
     print('combined shadow tests: OK')
