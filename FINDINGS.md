@@ -13220,3 +13220,20 @@ cap500、depth100、queue1/sticky、allow-list 5,954、settle cutoff 10-27）。
 证据：`nowcast_update_events_2026-10-24.json`；数据源为
 `data/weather/pyes_ledger.jsonl`、`data/tape/books.jsonl`、
 `data/settled_cache.json`、`data/tape/universe_hist.jsonl`。仍 **NO-GO**。
+
+## 387. 盘口不平衡没有预测力；spread 3–4c 偏弱但不再调参（2026-10-24 18:5x）
+
+把七窗 q200 clean NO 的 668 笔成交对齐到成交前 ≤300s 的完整盘口，按
+YES/NO bid/ask 深度不平衡、spread 和 mid 四分位看结算 edge：
+
+| 特征 | q1 | q2 | q3 | q4 | 相关 |
+|---|---:|---:|---:|---:|---:|
+| NO imbalance | +7.36c | +5.50c | +2.59c | +8.24c | −0.04 |
+| YES imbalance | +8.26c | +2.53c | +5.51c | +7.37c | +0.04 |
+| spread | +8.25c | +4.47c | +9.99c | **+0.73c** | −0.05 |
+| mid | +5.67c | +6.71c | +5.62c | +6.30c | −0.04 |
+
+不平衡没有单调关系，不能作为过滤器。spread 3–4c 桶明显弱，但 q200 的
+`spread3`/`spread2` 历史回放已经存在，且收紧会显著减少成交；不在八窗上
+继续挑阈值。q200/d100 参数不变，不新增盘口特征臂。证据：
+`fill_m3_size200_2026-10-*.json`、`data/tape/books.jsonl`。仍 **NO-GO**。
