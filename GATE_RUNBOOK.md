@@ -133,13 +133,29 @@ python3 scripts/shadow.py \
   live h3 是 `--improve 0`。严格 live-matching q1 为 **+$504.76 / 4.72c /
   6-of-8 / 369 fills**，q5 为 **+$116.61 / 2.86c / 6-of-8 / 126 fills**。
   h3 继续跑，但历史先验只用 live-matching q1；不要引用旧 +$620/+$381。
+- **2026-10-25 00:36 CST：** 手工 h3 start watcher（PID 73321）已停止。
+  watchdog 统一记录 h2/h3 的首个非零报价，避免单臂 watcher 覆盖
+  `start.json`；q200/d100 的已有起点不受影响。
 
-## Gate 后候选：q200_hedgeyes2c（未启动）
+## 独立前向候选：q200_hedgeyes2c（已启动）
 
 预注册：`data/research/end_horizon/prereg_q200_hedgeyes2c_2026-10-25.json`。
 严格 live-matching q1 八窗 **+$1,294.68 / 5.03c / 6-of-8 / 962 fills**，
 q2 **+$926.48 / 4.98c / 6-of-8 / 635 fills**，q5 只有
 **+$275.38 / 2.93c / 5-of-8**；OOS 10-22 为 +$136 / 8.46c，
-10-13 为 +$14 / 7.41c（小样本）。**不在当前前向窗口启动**；10-29
-q200/d100 120h gate 后再决定是否启动。若启动，独立首个非零报价起点、
-独立 120h/30 天 gate，不替代或救援 q200/d100。
+10-13 为 +$14 / 7.41c（小样本）。已于 **2026-10-25 00:34:36 CST**
+启动 `shadow_h12q200m3c500h2_8095`（watchdog PID 92609、shadow PID 92663）；
+当前 quotes 0，官方起点取 00Z 后首个非零报价。独立 120h/30 天 gate，
+不替代或救援 q200/d100/h3。
+
+```bash
+python3 scripts/shadow.py \
+  --state-dir data/shadow_h12q200m3c500h2_8095 \
+  --highest-only --max-exposure 7500 --size 200 --max-yes-mid 0.7 \
+  --min-leg-price 0.80 --max-leg-price 0.95 --stable-3h 0.03 \
+  --max-no-spread 0.04 --prewarm-mid --fav-size 200 --fav-size-min 0.80 \
+  --premium-size 67 --premium-size-min 0.90 --improve 0 --ladder 3 \
+  --ladder-budget --book-keep 300 --min-hours-to-end 3 --max-hours-to-end 12 \
+  --max-event-exposure 500 --queue --queue-mult 1 --sticky \
+  --hedge-yes --min-edge 0.02 --cycle 30 --minutes 1440
+```

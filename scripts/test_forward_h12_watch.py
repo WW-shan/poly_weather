@@ -121,6 +121,31 @@ def test_3c_hedge_candidate_is_registered():
     assert argv[argv.index('--size') + 1] == '200'
 
 
+def test_2c_hedge_candidate_is_registered():
+    name = 'shadow_h12q200m3c500h2_8095'
+    assert name in watchdog.PROCS
+    assert name in watchdog.ACTIVE_DAEMONS
+    assert watchdog.FORWARD_H12[name] == f'data/{name}'
+    argv = watchdog.PROCS[name][1]
+    assert '--hedge-yes' in argv
+    assert argv[argv.index('--min-edge') + 1] == '0.02'
+    assert '--queue' in argv and '--sticky' in argv
+    assert argv[argv.index('--size') + 1] == '200'
+
+    h3 = watchdog.PROCS['shadow_h12q200m3c500h3_8095'][1]
+    def strip(argv):
+        out, i = [], 0
+        while i < len(argv):
+            if argv[i] in ('--state-dir', '--min-edge'):
+                i += 2
+                continue
+            out.append(argv[i])
+            i += 1
+        return out
+
+    assert strip(argv) == strip(h3), 'h2 and h3 must differ only by state-dir/min-edge'
+
+
 def test_all_h12_arm_configs_are_pinned():
     expected = {
         'shadow_h12j100_8095': ('100', '0.95', '50', None, None),
@@ -133,6 +158,7 @@ def test_all_h12_arm_configs_are_pinned():
         'shadow_h12q200m3c500_8095': ('200', '0.95', '67', '3', '500'),
         'shadow_h12q200m3c500d100_8095': ('200', '0.95', '67', '3', '500'),
         'shadow_h12q200m3c500h3_8095': ('200', '0.95', '67', '3', '500'),
+        'shadow_h12q200m3c500h2_8095': ('200', '0.95', '67', '3', '500'),
     }
     assert set(expected) == set(watchdog.FORWARD_H12)
     assert set(watchdog.FORWARD_H12) <= set(watchdog.ACTIVE_DAEMONS), \

@@ -1,7 +1,14 @@
 {
   "id": "q200_hedgeyes2c",
   "created_utc": "2026-10-24T16:25:00Z",
-  "status": "post_gate_candidate_not_started",
+  "status": "forward_running",
+  "forward_started": {
+    "process_start_utc": "2026-10-24T16:34:36Z",
+    "watchdog_pid": 92609,
+    "shadow_pid": 92663,
+    "official_start": "first nonzero quote after 00Z; not process start",
+    "note": "Started independently after live-matching q1/q2/OOS evidence; q200/d100/h3 unchanged."
+  },
   "hypothesis": "A 2c passive YES hedge is the best q1 trade-off between the 1c baseline and the 3c tail filter: it keeps substantially more fills than 3c while improving unit edge over 1c.",
   "base": "q200 live parameters (3-12h, queue1+sticky, stable3h<=3c, NO spread<=4c, cap500, size200, premium67, improve0)",
   "only_changes": ["--hedge-yes", "--min-edge 0.02"],
@@ -78,9 +85,9 @@
     }
   },
   "decision": {
-    "not_started": "Do not add another forward arm during the current q200/d100 120h window.",
-    "revisit_after": "2026-10-29 q200/d100 120h gate",
-    "if_started": "Use an independent first-nonzero-quote clock and its own 120h/30d gate; do not replace or rescue q200/d100.",
+    "started_independently": "2026-10-25 00:34 CST; official clock pending first nonzero quote",
+    "do_not_replace": "q200/d100/h3 remain independent arms; this arm does not replace or rescue them.",
+    "gate": "Use an independent first-nonzero-quote clock and its own 120h/30d gate.",
     "caveat": "The 2c threshold was selected after seeing the 1c/3c sweep; OOS is supportive but not a substitute for forward evidence. q5 stress fails at 2.93c."
   }
 }
