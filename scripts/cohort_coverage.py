@@ -20,6 +20,21 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.chdir(ROOT)
 
 
+def family_match(slug, family):
+    if family == 'highest':
+        return 'highest-temperature' in slug
+    if family == 'lowest':
+        return 'lowest-temperature' in slug
+    if family == 'temperature':
+        return ('highest-temperature' in slug) or ('lowest-temperature' in slug)
+    if family == 'weather':
+        return any(x in slug for x in ('highest-temperature', 'lowest-temperature',
+                                       'precipitation', 'snow'))
+    if family == 'all':
+        return True
+    raise ValueError(f'unknown family {family!r}')
+
+
 def load_due(universe_path, family):
     due = {}
     for line in open(universe_path):
@@ -31,14 +46,8 @@ def load_due(universe_path, family):
             cond, end, slug = r.get('conditionId'), r.get('end'), r.get('slug') or ''
             if not cond or not end:
                 continue
-            if family == 'highest' and 'highest-temperature' not in slug:
+            if not family_match(slug, family):
                 continue
-            if family == 'temperature' and not any(
-                    x in slug for x in ('highest-temperature', 'lowest-temperature')):
-                continue
-            if family != 'all' and family not in ('highest', 'temperature'):
-                if family not in slug:
-                    continue
             due.setdefault((end, cond), r)
     return due
 

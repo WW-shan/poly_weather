@@ -21,6 +21,8 @@ def test_dedup_and_family_filter(tmp_path):
             fh.write(json.dumps({'rows': [r]}) + '\n')
     due = cc.load_due(str(path), 'highest')
     assert set(c for _e, c in due) == {'a', 'b'}
+    assert cc.family_match('lowest-temperature-z', 'weather')
+    assert not cc.family_match('lowest-temperature-z', 'highest')
     out = cc.coverage_for(due, {'a': {'yes': True, 'no': False}}, 'E1')
     assert out['due'] == 2 and out['resolved'] == 1
     assert abs(out['coverage'] - 0.5) < 1e-9
