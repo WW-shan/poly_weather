@@ -14444,3 +14444,31 @@ strict $2,543.63–$2,622.63**，目标 strict 上界 $1,812.71；但 s100 是�
 `q200_h2_ym0_vol25_hedgemax85_q1_8w_2026-10-25/`、
 `q200_h2_ym0_vol25_hedgemax90_q1_8w_2026-10-25/`、
 `low_8085_h2_8590_s100_smoke_2026-10-25/`。
+
+## 423. 合并臂心跳补盯市字段：修复 gate 工程问题，官方起点不变（2026-10-25 04:34）
+
+合并臂启动后，`carry_gate.py` 在心跳中找不到 `eq_mkt`，会把盯市权益当成
+0，从而把一条本应只显示 `WAIT` 的年轻样本直接判成 `FAIL`。这是报告链路
+缺字段，不是成交、库存或策略结果异常。
+
+`combined_shadow.py` 现于每个 heartbeat 额外写入 `eq_mkt`、`eq_wx` 和
+`inv_sz`；`eq_mkt` 用书中间价、`eq_wx` 用天气 `p_yes` 标记未平仓库存，
+两者都只用于报告，绝不进入 fill、merge 或真实 0/1 结算。启动日志同时打印
+`max_exposure` / `max_event`，便于 gate 独立读取风险上限。
+`test_mark_equity_marks_both_book_and_weather` 锁定 book/weather 两种盯市；
+`test_combined_shadow.py` **10 passed**，相关脚本 `py_compile` 全通过。
+
+为加载修复，合并臂从 PID **64357** 单次切换到 **82494**（04:32:37 停，
+04:34:01 起，进程间约 84 秒，低于 90 秒缺口门）。04:34:02 首个新心跳为
+cycle 90 / 2 fills / 167.1 股 / 库存成本 $141.37 / `eq_mkt 2.34` /
+`eq_wx 6.17`。复跑 `ledger_audit` 为 **real mismatches 0 / stale 0 /
+dup fill groups 0 / OK**；`forward_gap_report --since
+2026-10-24T19:49:27Z` 为 **0 gaps / max 68s / 0.00%**。**官方首个非零报价
+和 120h/30d 起点仍是 2026-10-24T19:49:27Z**，没有重置窗口。
+
+04:35 的 `carry_gate` 显示 age 0.8h / fills 2 / buy $141 / realized $0 /
+`eq_mkt 2.34`，结论为 **WAIT**；这符合样本不足的预期。当前仍是 **NO-GO**，
+等待合并臂 120h 与 30 天真实结算，不以本次修复或盯市权益替代裁决。
+
+证据：`scripts/combined_shadow.py`、`scripts/test_combined_shadow.py`、
+`scripts/carry_gate.py`、`data/shadow_combined_q200h2_low_s100_8095/`。

@@ -175,6 +175,33 @@ def quote_combined(books, tok, vol, pys, st, tick, remaining, max_quotes=300):
                       remaining)
 
 
+def mark_equity(st, books, pys):
+    """Mark open inventory at book mid and weather p_yes, for the carry gate.
+
+    This is reporting-only.  It never feeds fills or settlement and must not be
+    confused with realized P&L.
+    """
+    eq_mkt = float(st.get('cash') or 0.0)
+    eq_wx = float(st.get('cash') or 0.0)
+    for cond, pos in (st.get('positions') or {}).items():
+        yes = float(pos.get('yes') or 0.0)
+        no = float(pos.get('no') or 0.0)
+        if yes <= 1e-12 and no <= 1e-12:
+            continue
+        b = (books or {}).get(cond) or {}
+        try:
+            pm = (float(b['yes_bid']) + float(b['yes_ask'])) / 2.0
+        except (KeyError, TypeError, ValueError):
+            pm = 0.5
+        try:
+            pw = float((pys or {}).get(cond, 0.5))
+        except (TypeError, ValueError):
+            pw = 0.5
+        eq_mkt += yes * pm + no * (1.0 - pm)
+        eq_wx += yes * pw + no * (1.0 - pw)
+    return eq_mkt, eq_wx
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--state-dir', default='data/shadow_combined_h2_s100_8095')
@@ -215,7 +242,9 @@ def main():
     if seeded:
         print(f'processed_prints seeded: {seeded}', flush=True)
     print(f'combined shadow starting: prewarm={pre} quote_conds '
-          f'q={len(Q_CFG)} low={len(LOW_CFG)} max_quotes={a.max_quotes}', flush=True)
+          f'q={len(Q_CFG)} low={len(LOW_CFG)} max_quotes={a.max_quotes} '
+          f'max_exposure = ${a.max_exposure:g} max_event = ${a.max_event:g}',
+          flush=True)
     ev = open(shadow.events_path(), 'a')
     t_end = time.time() + a.minutes * 60
 
@@ -327,6 +356,9 @@ def main():
                        for p in st.get('positions', {}).values())
         inv_sz = sum(p.get('yes', 0) + p.get('no', 0)
                      for p in st.get('positions', {}).values())
+        eq_mkt, eq_wx = mark_equity(st, books, pys)
+        st['eq_mkt'] = round(eq_mkt, 2)
+        st['eq_wx'] = round(eq_wx, 2)
         ev.flush()
         st['ev_size'] = os.path.getsize(shadow.events_path())
         shadow.save_state(st)
@@ -334,6 +366,7 @@ def main():
                 f"prints {len(prints)} fills {len(fills)} merged {merged:.1f}sets "
                 f"quotes {nq} quote_notional {used:.0f} cash {st.get('cash', 0):.2f} "
                 f"realized {st.get('realized', 0):.2f} inv {inv_cost:.2f} "
+                f"inv_sz {inv_sz:.1f} eq_mkt {eq_mkt:.2f} eq_wx {eq_wx:.2f} "
                 f"shares {inv_sz:.1f} settled {settled}")
         print(line, flush=True)
         open(os.path.join(shadow.SHADOW, 'heartbeat.txt'), 'w').write(line + '\n')

@@ -134,6 +134,15 @@ def test_partial_fill_keeps_sleeve_proportions():
     assert intervals[0]['sleeve_remaining'] == {'q': 100.0, 'low': 50.0}
 
 
+def test_mark_equity_marks_both_book_and_weather():
+    st = dict(cash=-80.0, positions={'c1': dict(yes=0.0, no=100.0,
+                                               yes_cost=0.0, no_cost=80.0)})
+    books = {'c1': dict(yes_bid=0.18, yes_ask=0.22)}
+    eq_mkt, eq_wx = cs.mark_equity(st, books, {'c1': 0.10})
+    assert round(eq_mkt, 6) == 0.0
+    assert round(eq_wx, 6) == 10.0
+
+
 def test_combined_fill_respects_shared_event_cap():
     slug = 'highest-temperature-in-x-on-october-13-2026-20c'
     intervals = [
@@ -180,6 +189,7 @@ def main():
     test_quote_combined_uses_both_sleeves_and_global_cap()
     test_fill_records_sleeve_allocation()
     test_partial_fill_keeps_sleeve_proportions()
+    test_mark_equity_marks_both_book_and_weather()
     test_combined_fill_respects_shared_event_cap()
     test_combined_fill_respects_shared_exposure_cap()
     print('combined shadow tests: OK')
