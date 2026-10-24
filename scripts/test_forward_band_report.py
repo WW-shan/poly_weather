@@ -32,7 +32,7 @@ def test_settlement_and_unresolved_are_not_mixed(tmp_path):
     ]
     (d / 'events.jsonl').write_text('\n'.join(json.dumps(x) for x in events) + '\n')
     (d / 'state.json').write_text(json.dumps({
-        'realized': -2.3,
+        'realized': -2.48,
         'positions': {
             'win': {'slug': 'highest-temperature-in-a-on-october-24-2026-1c'},
             'lose': {'slug': 'highest-temperature-in-b-on-october-24-2026-2c'},
@@ -43,9 +43,9 @@ def test_settlement_and_unresolved_are_not_mixed(tmp_path):
                'lose': {'no': False, 'yes': True}}
     r = fbr.build_report(str(d), settled)
     assert r['fills'] == 3
-    assert r['settle_pnl'] == 1.8 - 4.6
+    assert r['settle_pnl'] == 1.62 - 4.6
     assert r['merge_gain'] == 0.5
-    assert r['realized'] == -2.3
+    assert r['realized'] == 1.62 - 4.6 + 0.5
     assert r['unresolved_cost'] == 7.0 * 0.88
     assert abs(r['bands']['NO0.80-0.85']['settle_edge_c'] - 18.0) < 1e-9
     assert r['bands']['NO0.85-0.90']['unresolved_shares'] == 7.0

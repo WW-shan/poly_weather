@@ -6,7 +6,8 @@ number.  This tool reads a shadow state directory's events plus the exact
 0/1 settlement cache and reports, per band:
 
   * fill count, bought shares and cost;
-  * settlement-only P&L and cents/share for settled conditions;
+  * settlement-only P&L and cents/share for settled conditions, after
+    removing shares consumed by MERGE;
   * unresolved cost/shares (never marked or filled with a fake 0/1);
   * merge gain separately, because a MERGE is not settlement edge;
   * event-level concentration of settlement + merge P&L.
@@ -48,6 +49,26 @@ def blank():
                 settle_pnl=0.0, unresolved_shares=0.0, unresolved_cost=0.0)
 
 
+def consume_lots(lots, size):
+    """Reduce lots by ``size`` shares proportionally; return cost removed."""
+    total = sum(x['shares'] for x in lots)
+    if total <= 1e-12 or size <= 0:
+        return 0.0
+    take = min(size, total)
+    removed = 0.0
+    for lot in lots:
+        frac = lot['shares'] / total
+        sh = take * frac
+        cost = (lot['cost'] / lot['shares'] * sh) if lot['shares'] > 1e-12 else 0.0
+        lot['shares'] -= sh
+        lot['cost'] -= cost
+        removed += cost
+        if lot['shares'] < 1e-9:
+            lot['shares'] = 0.0
+            lot['cost'] = 0.0
+    return removed
+
+
 def build_report(state_dir, settled, since=None):
     events = cg.load_events(state_dir)
     if since is not None:
@@ -60,6 +81,7 @@ def build_report(state_dir, settled, since=None):
     meta = cg.condition_meta(st)
 
     bands = collections.defaultdict(blank)
+    lots = collections.defaultdict(lambda: {'yes': [], 'no': []})
     events_pnl = collections.defaultdict(float)
     merge_gain = 0.0
     for e in events:
@@ -70,6 +92,9 @@ def build_report(state_dir, settled, since=None):
             gain = float(e.get('gain') or 0.0)
             merge_gain += gain
             events_pnl[event] += gain
+            size = float(e.get('size') or 0.0)
+            for leg in ('yes', 'no'):
+                consume_lots(lots[cond][leg], size)
             continue
         if typ != 'fill':
             continue
@@ -84,16 +109,27 @@ def build_report(state_dir, settled, since=None):
         b['fills'] += 1
         b['shares'] += sz
         b['buy'] += sz * px
+        lots[cond][leg].append(dict(band=band, shares=sz, cost=sz * px))
+
+    # Settle only the shares still outstanding after MERGE.  Counting all
+    # fills would double-pay merged shares and overstate band edge.
+    for cond, by_leg in lots.items():
         outcome = settled.get(cond)
-        if outcome is None:
-            b['unresolved_shares'] += sz
-            b['unresolved_cost'] += sz * px
-            continue
-        won = bool(outcome.get(leg))
-        pnl = sz * ((1.0 if won else 0.0) - px)
-        b['settled_shares'] += sz
-        b['settle_pnl'] += pnl
-        events_pnl[event] += pnl
+        event = (meta.get(cond) or {}).get('event') or '?'
+        for leg, leg_lots in by_leg.items():
+            for lot in leg_lots:
+                if lot['shares'] <= 1e-12:
+                    continue
+                b = bands[lot['band']]
+                if outcome is None:
+                    b['unresolved_shares'] += lot['shares']
+                    b['unresolved_cost'] += lot['cost']
+                    continue
+                won = bool(outcome.get(leg))
+                pnl = (lot['shares'] if won else 0.0) - lot['cost']
+                b['settled_shares'] += lot['shares']
+                b['settle_pnl'] += pnl
+                events_pnl[event] += pnl
 
     for b in bands.values():
         b['settle_edge_c'] = ((b['settle_pnl'] / b['settled_shares'] * 100.0)
@@ -120,7 +156,7 @@ def build_report(state_dir, settled, since=None):
         positive_events=sum(v > 0 for v in events_pnl.values()),
         negative_events=sum(v < 0 for v in events_pnl.values()),
         top5_event_pnl=top5,
-        top5_share=(top5 / realized if abs(realized) > 1e-9 else 0.0),
+        top5_share=(top5 / realized if realized > 1e-9 else None),
         event_pnl=dict(sorted(events_pnl.items(), key=lambda kv: kv[1],
                               reverse=True)),
     )
@@ -128,6 +164,7 @@ def build_report(state_dir, settled, since=None):
         report['state_realized'] = float(st.get('realized') or 0.0)
     except (TypeError, ValueError):
         report['state_realized'] = 0.0
+    report['reconcile_gap'] = report['state_realized'] - report['realized']
     return report
 
 
@@ -135,17 +172,21 @@ def print_report(r):
     print(f"\n=== {r['state_dir']} ===")
     print(f"fills={r['fills']} shares={r['shares']:,.1f} buy=${r['buy']:,.2f} "
           f"settle=${r['settle_pnl']:+,.2f} merge=${r['merge_gain']:+,.2f} "
-          f"realized=${r['realized']:+,.2f} unresolved=${r['unresolved_cost']:,.2f}")
+          f"fill_settle+merge=${r['realized']:+,.2f} unresolved=${r['unresolved_cost']:,.2f}")
+    top5_share = ('n/a' if r['top5_share'] is None
+                  else f"{r['top5_share']:.1%}")
     print(f"state realized=${r['state_realized']:+,.2f}  events={r['events']} "
           f"pos={r['positive_events']} neg={r['negative_events']} "
-          f"top5=${r['top5_event_pnl']:+,.2f} ({r['top5_share']:.1%})")
+          f"top5=${r['top5_event_pnl']:+,.2f} ({top5_share}) "
+          f"reconcile_gap=${r['reconcile_gap']:+,.2f}")
     print(f"{'band':<14}{'fills':>6}{'shares':>10}{'buy$':>11}"
           f"{'settled_sh':>11}{'settle$':>11}{'settle_c':>10}{'unres$':>11}")
     for name, b in r['bands'].items():
         print(f"{name:<14}{b['fills']:>6}{b['shares']:>10,.1f}{b['buy']:>11,.0f}"
               f"{b['settled_shares']:>11,.1f}{b['settle_pnl']:>+11,.2f}"
               f"{b['settle_edge_c']:>+10.2f}{b['unresolved_cost']:>11,.2f}")
-    print('note: settle_c excludes MERGE gain; unresolved is cost only, not marked.')
+    print('note: settle_c is on post-MERGE remaining shares and excludes MERGE gain; '
+          'unresolved is cost only, not marked.')
 
 
 def main(argv=None):
