@@ -1,0 +1,45 @@
+{
+  "generated_utc": "2026-10-25T22:00:00Z",
+  "configuration": {
+    "family": "highest-temperature",
+    "sleeve": "low-only",
+    "band_no": [0.85, 0.90],
+    "hours_to_end": [24, 48],
+    "size": 150,
+    "min_edge": 0.03,
+    "max_no_spread": 0.04,
+    "max_touch_depth": 100,
+    "hedge_yes": true,
+    "queue_mult": 1,
+    "sticky": true,
+    "ladder": 3,
+    "event_cap_usd": 500,
+    "gate": true,
+    "settle_cutoff": "2026-10-27T12:00:00Z"
+  },
+  "window": "2026-10-14T12:00:00Z..2026-10-22T12:00:00Z",
+  "result": {
+    "fills": 884,
+    "buy_usd": 23199.339999999997,
+    "shares": 27914.288,
+    "realized_usd": 691.66,
+    "edge_c": 2.4778,
+    "positive_windows": "6/8",
+    "worst_window_usd": -568.9445645229999,
+    "max_inv_usd": 3914.3281721962817,
+    "unresolved_cost_usd": 373.65368695300003,
+    "strict_bounds_usd": [318.006313047, 1065.313686953]
+  },
+  "daily": {
+    "10-14": {"fills": 56, "shares": 1516.603288, "realized_usd": -225.183687204, "unresolved_cost_usd": 0.0},
+    "10-15": {"fills": 96, "shares": 3586.632673, "realized_usd": 383.9220374, "unresolved_cost_usd": 0.0},
+    "10-16": {"fills": 164, "shares": 5097.25316, "realized_usd": 302.924751717, "unresolved_cost_usd": 0.0},
+    "10-17": {"fills": 64, "shares": 2450.493599, "realized_usd": 133.466074361, "unresolved_cost_usd": 0.0},
+    "10-18": {"fills": 135, "shares": 4082.536984, "realized_usd": 439.049805437, "unresolved_cost_usd": 0.0},
+    "10-19": {"fills": 133, "shares": 4250.130216, "realized_usd": 104.452530256, "unresolved_cost_usd": 0.0},
+    "10-20": {"fills": 160, "shares": 4761.322084, "realized_usd": -568.944564523, "unresolved_cost_usd": 0.0},
+    "10-21": {"fills": 76, "shares": 2169.321864, "realized_usd": 121.97282907, "unresolved_cost_usd": 373.653686953}
+  },
+  "target": {"long_run_clean_no_edge_c": 7.63, "strict_upper_usd": 1812.71},
+  "decision": "REJECT. 2.48c edge and $318 strict lower bound do not justify a new forward arm; adjacent 0.86/0.87 cutoffs are closed to avoid eight-window overfitting."
+}

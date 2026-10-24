@@ -164,6 +164,12 @@
       "coverage_and_capital_same_as_120h": true
     }
   },
+  "gate_validation_2026_10_25T2200Z": {
+    "method": "combined_historical_replay.py --gate; same historical p_yes value gate as live",
+    "eight_windows": {"ungated_equals_gated": true, "fills": 1170, "shares": 35067.39601699999, "realized_usd": 2534.8017833090007, "edge_c": 7.228371853103031, "strict_bounds_usd": [2467.6517833090006, 2601.951783309001]},
+    "oos_10_13_gated": {"fills": 31, "buy_usd": 1232.927040873, "shares": 1442.389855, "realized_usd": 157.26864112700002, "edge_c": 10.903337997132544},
+    "decision": "The eight-window result is not inflated by the live weather gate; gated OOS is slightly better."
+  },
   "decision": {
     "running": "Independent forward candidate; do not restart or change q200/d100/h2/h3/low or the existing combined arm.",
     "do_not_use_marks": true,

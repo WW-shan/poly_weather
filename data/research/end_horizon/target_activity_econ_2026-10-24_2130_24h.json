@@ -1,0 +1,109 @@
+{
+ "files": [
+  "data/activity_windows/2026-10-24_2130_24h.jsonl"
+ ],
+ "per_window": [
+  {
+   "path": "data/activity_windows/2026-10-24_2130_24h.jsonl",
+   "agg": {
+    "missing_conditions": 531,
+    "missing_buy_sh": 33282.21546499998,
+    "missing_buy_cost": 15388.928273982952,
+    "conditions": 67,
+    "buy_sh": 5472.4591120000005,
+    "buy_cost": 2541.5207119955508,
+    "yes_sh": 2852.8495469999993,
+    "no_sh": 2619.609565,
+    "merge_sh": 1363.508258,
+    "resid_yes_sh": 1489.3412890000002,
+    "resid_no_sh": 1256.1013069999997,
+    "pair_lock": 22.47138945853583,
+    "resid_yes": -66.73822929148689,
+    "resid_no": -33.440027162599804,
+    "total": -77.70686699555087,
+    "unit_c": -1.4199624959308579
+   },
+   "missing": 531
+  }
+ ],
+ "total": {
+  "missing_conditions": 531,
+  "missing_buy_sh": 33282.21546499998,
+  "missing_buy_cost": 15388.928273982952,
+  "conditions": 67,
+  "buy_sh": 5472.4591120000005,
+  "buy_cost": 2541.5207119955508,
+  "yes_sh": 2852.8495469999993,
+  "no_sh": 2619.609565,
+  "merge_sh": 1363.508258,
+  "resid_yes_sh": 1489.3412890000002,
+  "resid_no_sh": 1256.1013069999997,
+  "pair_lock": 22.47138945853583,
+  "resid_yes": -66.73822929148689,
+  "resid_no": -33.440027162599804,
+  "total": -77.70686699555087,
+  "unit_c": -1.4199624959308579
+ },
+ "missing_total": 531,
+ "bounds": {
+  "known_total": -77.70686699555087,
+  "lower": -4496.666579978488,
+  "upper": 6623.347152021511,
+  "known_conditions": 67,
+  "missing_conditions": 531,
+  "missing_shares": 33282.21546499998,
+  "missing_cost": 15388.928273982952,
+  "events": 129
+ },
+ "groups": {
+  "conditions": 67,
+  "total": -77.70686699555091,
+  "events": 15,
+  "positive_events": 7,
+  "negative_events": 8,
+  "top1_event": 33.10194400209019,
+  "top5_events": 113.97701700226455,
+  "top1_share": -0.4259847975081203,
+  "top5_share": -1.4667560462679607,
+  "cities": 15,
+  "positive_cities": 7,
+  "top5_cities": 113.97701700226455,
+  "top5_city_share": -1.4667560462679607,
+  "event_pnl": {
+   "highest-temperature-in-seoul-on-october-24-2026": 0.6813540008699694,
+   "highest-temperature-in-wellington-on-october-24-2026": 12.779999999999996,
+   "highest-temperature-in-chongqing-on-october-24-2026": -1.8928650000068572,
+   "highest-temperature-in-busan-on-october-24-2026": -2.7242759993817884,
+   "highest-temperature-in-chengdu-on-october-24-2026": -22.38545799998401,
+   "highest-temperature-in-shanghai-on-october-24-2026": -23.590660999880228,
+   "highest-temperature-in-beijing-on-october-24-2026": 33.10194400209019,
+   "highest-temperature-in-singapore-on-october-24-2026": 33.09142600150287,
+   "highest-temperature-in-manila-on-october-24-2026": 15.859140999907972,
+   "highest-temperature-in-kuala-lumpur-on-october-24-2026": -61.800122000122286,
+   "highest-temperature-in-qingdao-on-october-24-2026": -4.682632999853153,
+   "highest-temperature-in-guangzhou-on-october-24-2026": 7.413949000477851,
+   "highest-temperature-in-shenzhen-on-october-24-2026": -40.01587800000592,
+   "highest-temperature-in-wuhan-on-october-24-2026": -42.68729399992899,
+   "highest-temperature-in-karachi-on-october-24-2026": 19.144505998763517
+  },
+  "city_pnl": {
+   "seoul": 0.6813540008699694,
+   "wellington": 12.779999999999996,
+   "chongqing": -1.8928650000068572,
+   "busan": -2.7242759993817884,
+   "chengdu": -22.38545799998401,
+   "shanghai": -23.590660999880228,
+   "beijing": 33.10194400209019,
+   "singapore": 33.09142600150287,
+   "manila": 15.859140999907972,
+   "kuala-lumpur": -61.800122000122286,
+   "qingdao": -4.682632999853153,
+   "guangzhou": 7.413949000477851,
+   "shenzhen": -40.01587800000592,
+   "wuhan": -42.68729399992899,
+   "karachi": 19.144505998763517
+  }
+ },
+ "closed_rows": 463,
+ "closed_realized": -911.4195000000002
+}

@@ -6,6 +6,11 @@ after the fact), this script calls ``combined_shadow.quote_combined`` every
 cycle on the historical tape.  Both sleeves therefore see the same positions,
 the same remaining exposure, and the same merged price levels.  It remains a
 queue-aware print-fill model, not real execution.
+
+The live combined desk also requires a weather p_yes snapshot before it will
+quote a condition.  Pass ``--gate`` to apply that same requirement from the
+historical ``pyes_ledger``; the default remains ungated so the older research
+runs stay reproducible.
 """
 import argparse
 import json
@@ -40,6 +45,9 @@ def main():
     ap.add_argument('--settle-cutoff', default='2026-10-27T12:00:00Z')
     ap.add_argument('--book-age', type=float, default=300.0)
     ap.add_argument('--cycle', type=int, default=30)
+    ap.add_argument('--gate', action='store_true',
+                    help='require historical weather p_yes and apply the same '
+                         'value/contested-band gate as the live desk')
     ap.add_argument('--out', required=True)
     a = ap.parse_args()
 
@@ -54,8 +62,12 @@ def main():
     books = psr.load_books(start, end, keep)
     amap = fm.asset_map()
     prints = psr.load_prints(start, end, keep, amap)
+    pyes = psr.load_pyes(start, end, keep) if a.gate else None
     print(f'window {a.start} .. {a.end}: {len(books):,} books, '
           f'{len(prints):,} prints, {len(keep):,} highest conds')
+    if a.gate:
+        print(f'weather gate: {len(pyes):,} conditions with p_yes, '
+              f'{sum(len(v) for v in pyes.values()):,} snapshots')
     if not books or not prints:
         raise SystemExit('no tape coverage for this window')
 
@@ -68,14 +80,15 @@ def main():
                                 a.max_quotes)
 
     old_gate = shadow.GATE
-    shadow.GATE = False
+    shadow.GATE = a.gate
     try:
         # pair_cap=0.98 matches the combined live fill check
         # (COMBINED_CFG min_edge=0.02).  Low initiation remains 3c where set.
         s = psr.simulate(
             tok, vol, tick, ends, prints, books, amap, start, end, 0.0,
             size=200.0, exposure=a.exposure, pair_cap=0.98, min_edge=0.02,
-            improve=0, gate=False, min_leg=0.80, max_leg=a.q_max_leg,
+            improve=0, pyes=pyes, gate=a.gate,
+            min_leg=0.80, max_leg=a.q_max_leg,
             max_yes_mid=0.70, fav_size=200, fav_size_min=0.80,
             max_event=a.max_event, max_quotes=a.max_quotes,
             ladder=0, ladder_budget=False, queue=True, queue_mult=1.0,
@@ -94,7 +107,7 @@ def main():
                     max_quotes=a.max_quotes, q_max_leg=a.q_max_leg,
                     low_size=a.low_size, low_min_edge=a.low_min_edge,
                     settle_cutoff=a.settle_cutoff, book_age=a.book_age,
-                    cycle=a.cycle, pair_cap=0.98))
+                    cycle=a.cycle, pair_cap=0.98, gate=a.gate))
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
     tmp = a.out + '.tmp'
     with open(tmp, 'w', encoding='utf-8') as fh:
