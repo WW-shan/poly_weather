@@ -1,0 +1,30 @@
+allow-file: 5,954 conditions, matched universe 5,954
+window 2026-10-16T12:00:00Z .. 2026-10-17T12:00:00Z: 347,101 books, 53,447 prints, 5,954 highest conds
+
+h8s5_i0: fills=148 buy=$1,289 sh=1,830 NO$=96.1% merged=223 merge/buy=12.2% pc=0.9847
+  REALIZED merge=$7 settle=$151 total=$158 roi=+12.24% closed=$1,289 closed_cov=100.0% unresolved=$0
+  mark=$0 mark_total=$158 mark_per_buy=+0.00% resid=1,384sh/$1,072 maxinv=$1,072 maxevent=$199 events=27 cash=$1,935 mincash=$1,935 pos=37
+  event_net=$158 top1%=42 max=$42 min=$-22 neg=7/27
+  residual YES=101sh/$17 NO=1,282sh/$1,055; settle_cov=100.0% mark YES=$0 NO=$0; settle YES=$-17 NO=$168
+  NO-only fill-size edge: n=65 sh=830
+        size      n    shares     win   edge_c
+      <5     15        29   79.8%    -1.89
+    5-10      9        56   87.0%    +4.99
+   10-20     14       204  100.0%   +18.02
+   20-50     27       540   96.3%   +14.56
+  wrote data/research/end_horizon/q20_low24_48_8085_8w_2026-10-25/q20_low24_48_8085_10-16.json
+  pc bins: .95-.98:n=5,sh=61,lock=$2 .98-1:n=15,sh=124,lock=$2 <.95:n=5,sh=38,lock=$3
+
+h8s5y10_i0: fills=148 buy=$1,289 sh=1,830 NO$=96.1% merged=223 merge/buy=12.2% pc=0.9847
+  REALIZED merge=$7 settle=$151 total=$158 roi=+12.24% closed=$1,289 closed_cov=100.0% unresolved=$0
+  mark=$0 mark_total=$158 mark_per_buy=+0.00% resid=1,384sh/$1,072 maxinv=$1,072 maxevent=$199 events=27 cash=$1,935 mincash=$1,935 pos=37
+  event_net=$158 top1%=42 max=$42 min=$-22 neg=7/27
+  residual YES=101sh/$17 NO=1,282sh/$1,055; settle_cov=100.0% mark YES=$0 NO=$0; settle YES=$-17 NO=$168
+  NO-only fill-size edge: n=65 sh=830
+        size      n    shares     win   edge_c
+      <5     15        29   79.8%    -1.89
+    5-10      9        56   87.0%    +4.99
+   10-20     14       204  100.0%   +18.02
+   20-50     27       540   96.3%   +14.56
+  wrote data/research/end_horizon/q20_low24_48_8085_8w_2026-10-25/q20_low24_48_8085_10-16.json
+  pc bins: .95-.98:n=5,sh=61,lock=$2 .98-1:n=15,sh=124,lock=$2 <.95:n=5,sh=38,lock=$3

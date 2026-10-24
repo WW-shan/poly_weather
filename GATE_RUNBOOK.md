@@ -9,6 +9,7 @@
 - 六条 forward3：`h8l3j100/20`、`h8l3f100/50/20`、`h8tier`
 - 独立低容量 hedge：`shadow_h12q200m3c500h3_8095`（3c）、
   `shadow_h12q200m3c500h2_8095`（2c）
+- 独立低带容量：`shadow_low24_48_8085_8095`（NO 0.80–0.85、24–48h）
 - 低带、fair-value、nowcast 事件、max24/max48、盘口/时间过滤均不晋级
 
 ## 时间点（CST）
@@ -23,6 +24,7 @@
 | 2026-11-22 20:30 | forward3 的 30 天 gate |
 | 2026-11-23 10:09 / 11:37 | q200/d100 的 30 天 gate |
 | h2/h3 首个非零报价后 30 天 | 预计 **2026-11-24 08:xx**，逐臂独立判定 |
+| low24_48_8085 首个非零报价后 120h/30d | 预计 **2026-10-30 08:xx / 2026-11-24 08:xx**，独立判定 |
 
 ## 每次 gate 前先跑
 
@@ -162,4 +164,24 @@ python3 scripts/shadow.py \
   --ladder-budget --book-keep 300 --min-hours-to-end 3 --max-hours-to-end 12 \
   --max-event-exposure 500 --queue --queue-mult 1 --sticky \
   --hedge-yes --min-edge 0.02 --cycle 30 --minutes 1440
+```
+
+## 独立前向候选：low24_48_8085（已启动）
+
+预注册：`data/research/end_horizon/prereg_q20_low24_48_8085_2026-10-24.json`。
+八窗 q1/q2/q5 为 **+$607.01/4.41c**、**+$424.45/4.20c**、
+**+$246.89/4.05c**，覆盖 99.1%。已于 **2026-10-25 00:54:46 CST**
+启动 `shadow_low24_48_8085_8095`（watchdog PID 98973、shadow PID 99012）；
+当前 quotes 0，官方起点取 00Z 后首个非零报价。独立 120h/30 天 gate，
+不并入 q200 账本。
+
+```bash
+python3 scripts/shadow.py \
+  --state-dir data/shadow_low24_48_8085_8095 \
+  --highest-only --max-exposure 3000 --size 20 --max-yes-mid 0.7 \
+  --min-leg-price 0.80 --max-leg-price 0.85 --prewarm-mid \
+  --fav-size 20 --fav-size-min 0.80 --improve 0 --ladder 3 --ladder-budget \
+  --book-keep 300 --min-hours-to-end 24 --max-hours-to-end 48 \
+  --max-event-exposure 500 --max-touch-depth 100 --max-no-spread 0.04 \
+  --queue --queue-mult 1 --sticky --min-vol24 0 --cycle 30 --minutes 1440
 ```

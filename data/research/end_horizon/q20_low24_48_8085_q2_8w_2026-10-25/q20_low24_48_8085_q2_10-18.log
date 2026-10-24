@@ -1,0 +1,30 @@
+allow-file: 5,954 conditions, matched universe 5,954
+window 2026-10-18T12:00:00Z .. 2026-10-19T12:00:00Z: 365,075 books, 51,757 prints, 5,954 highest conds
+
+h8s5_i0: fills=114 buy=$1,202 sh=1,527 NO$=99.3% merged=67 merge/buy=4.4% pc=0.9291
+  REALIZED merge=$3 settle=$183 total=$186 roi=+15.47% closed=$1,202 closed_cov=100.0% unresolved=$0
+  mark=$0 mark_total=$186 mark_per_buy=+0.00% resid=1,393sh/$1,138 maxinv=$1,138 maxevent=$181 events=20 cash=$1,865 mincash=$1,865 pos=30
+  event_net=$186 top1%=39 max=$39 min=$-17 neg=3/20
+  residual YES=12sh/$1 NO=1,381sh/$1,138; settle_cov=100.0% mark YES=$0 NO=$0; settle YES=$-1 NO=$183
+  NO-only fill-size edge: n=93 sh=1,293
+        size      n    shares     win   edge_c
+      <5     16        28   99.2%   +17.32
+    5-10     12        76   82.2%    -0.39
+   10-20     18       249   89.4%    +7.72
+   20-50     47       940   97.9%   +15.41
+  wrote data/research/end_horizon/q20_low24_48_8085_q2_8w_2026-10-25/q20_low24_48_8085_q2_10-18.json
+  pc bins: .95-.98:n=1,sh=20,lock=$1 .98-1:n=2,sh=20,lock=$0 <.95:n=5,sh=27,lock=$2
+
+h8s5y10_i0: fills=114 buy=$1,202 sh=1,527 NO$=99.3% merged=67 merge/buy=4.4% pc=0.9291
+  REALIZED merge=$3 settle=$183 total=$186 roi=+15.47% closed=$1,202 closed_cov=100.0% unresolved=$0
+  mark=$0 mark_total=$186 mark_per_buy=+0.00% resid=1,393sh/$1,138 maxinv=$1,138 maxevent=$181 events=20 cash=$1,865 mincash=$1,865 pos=30
+  event_net=$186 top1%=39 max=$39 min=$-17 neg=3/20
+  residual YES=12sh/$1 NO=1,381sh/$1,138; settle_cov=100.0% mark YES=$0 NO=$0; settle YES=$-1 NO=$183
+  NO-only fill-size edge: n=93 sh=1,293
+        size      n    shares     win   edge_c
+      <5     16        28   99.2%   +17.32
+    5-10     12        76   82.2%    -0.39
+   10-20     18       249   89.4%    +7.72
+   20-50     47       940   97.9%   +15.41
+  wrote data/research/end_horizon/q20_low24_48_8085_q2_8w_2026-10-25/q20_low24_48_8085_q2_10-18.json
+  pc bins: .95-.98:n=1,sh=20,lock=$1 .98-1:n=2,sh=20,lock=$0 <.95:n=5,sh=27,lock=$2

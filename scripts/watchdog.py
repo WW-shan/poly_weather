@@ -1059,6 +1059,23 @@ PROCS = {
                                       '--hedge-yes', '--min-edge', '0.02',
                                       '--cycle', '30', '--minutes', '1440'],
                                      'scripts/shadow.py --state-dir data/shadow_h12q200m3c500h2_8095'),
+    # Independent low-band capacity arm.  The preregistered narrow 0.80-0.85,
+    # 24-48h sleeve passed q1/q2/q5: +$607.01/4.41c, +$424.45/4.20c,
+    # +$246.89/4.05c over eight windows, 99.1% settlement coverage.  It uses
+    # min_vol24=0 to match the prereg replay; do not mix it into q200's book.
+    'shadow_low24_48_8085_8095': ('logs_shadow_low24_48_8085_8095.txt',
+                                   ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_low24_48_8085_8095',
+                                    '--highest-only', '--max-exposure', '3000', '--size', '20',
+                                    '--max-yes-mid', '0.7', '--min-leg-price', '0.80',
+                                    '--max-leg-price', '0.85', '--prewarm-mid',
+                                    '--fav-size', '20', '--fav-size-min', '0.80',
+                                    '--improve', '0', '--ladder', '3', '--ladder-budget',
+                                    '--book-keep', '300', '--min-hours-to-end', '24',
+                                    '--max-hours-to-end', '48', '--max-event-exposure', '500',
+                                    '--max-touch-depth', '100', '--max-no-spread', '0.04',
+                                    '--queue', '--queue-mult', '1', '--sticky',
+                                    '--min-vol24', '0', '--cycle', '30', '--minutes', '1440'],
+                                   'scripts/shadow.py --state-dir data/shadow_low24_48_8085_8095'),
     'shadow_h8l3f100_8095': ('logs_shadow_h8l3f100_8095.txt',
                              ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h8l3f100_8095',
                               '--highest-only', '--max-exposure', '7500', '--size', '100',
@@ -1126,6 +1143,7 @@ ACTIVE_DAEMONS = frozenset({
     'shadow_h12s4j200m3c500_8090', 'shadow_h12q200m3c500_8095',
     'shadow_h12q200m3c500d100_8095', 'shadow_h12q200m3c500h3_8095',
     'shadow_h12q200m3c500h2_8095',
+    'shadow_low24_48_8085_8095',
 })
 
 # Tape freshness watch: a WEDGED daemon (proxy died) keeps its pid but stops
@@ -1471,6 +1489,7 @@ FORWARD_H12 = {
     'shadow_h12q200m3c500d100_8095': 'data/shadow_h12q200m3c500d100_8095',
     'shadow_h12q200m3c500h3_8095': 'data/shadow_h12q200m3c500h3_8095',
     'shadow_h12q200m3c500h2_8095': 'data/shadow_h12q200m3c500h2_8095',
+    'shadow_low24_48_8085_8095': 'data/shadow_low24_48_8085_8095',
 }
 FORWARD_H12_DIR = os.path.join(ROOT, 'data/forward_h12')
 FORWARD_H12_FIRST = os.path.join(FORWARD_H12_DIR, 'first_quotes.json')

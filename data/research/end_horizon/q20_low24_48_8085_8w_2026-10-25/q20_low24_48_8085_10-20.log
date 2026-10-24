@@ -1,0 +1,30 @@
+allow-file: 5,954 conditions, matched universe 5,954
+window 2026-10-20T12:00:00Z .. 2026-10-21T12:00:00Z: 369,923 books, 60,255 prints, 5,954 highest conds
+
+h8s5_i0: fills=170 buy=$1,593 sh=2,187 NO$=97.6% merged=290 merge/buy=13.3% pc=0.9693
+  REALIZED merge=$16 settle=$-49 total=$-33 roi=-2.10% closed=$1,593 closed_cov=100.0% unresolved=$0
+  mark=$0 mark_total=$-33 mark_per_buy=+0.00% resid=1,606sh/$1,318 maxinv=$1,318 maxevent=$193 events=26 cash=$1,698 mincash=$1,698 pos=31
+  event_net=$-33 top1%=31 max=$31 min=$-138 neg=4/26
+  residual YES=1sh/$0 NO=1,605sh/$1,318; settle_cov=100.0% mark YES=$0 NO=$0; settle YES=$-0 NO=$-49
+  NO-only fill-size edge: n=95 sh=1,327
+        size      n    shares     win   edge_c
+      <5     17        47   50.6%   -31.28
+    5-10     13        77   93.5%   +11.25
+   10-20     17       243   73.7%    -8.66
+   20-50     48       960   75.0%    -6.97
+  wrote data/research/end_horizon/q20_low24_48_8085_8w_2026-10-25/q20_low24_48_8085_10-20.json
+  pc bins: .95-.98:n=14,sh=158,lock=$5 .98-1:n=9,sh=44,lock=$0 <.95:n=11,sh=88,lock=$10
+
+h8s5y10_i0: fills=170 buy=$1,593 sh=2,187 NO$=97.6% merged=290 merge/buy=13.3% pc=0.9693
+  REALIZED merge=$16 settle=$-49 total=$-33 roi=-2.10% closed=$1,593 closed_cov=100.0% unresolved=$0
+  mark=$0 mark_total=$-33 mark_per_buy=+0.00% resid=1,606sh/$1,318 maxinv=$1,318 maxevent=$193 events=26 cash=$1,698 mincash=$1,698 pos=31
+  event_net=$-33 top1%=31 max=$31 min=$-138 neg=4/26
+  residual YES=1sh/$0 NO=1,605sh/$1,318; settle_cov=100.0% mark YES=$0 NO=$0; settle YES=$-0 NO=$-49
+  NO-only fill-size edge: n=95 sh=1,327
+        size      n    shares     win   edge_c
+      <5     17        47   50.6%   -31.28
+    5-10     13        77   93.5%   +11.25
+   10-20     17       243   73.7%    -8.66
+   20-50     48       960   75.0%    -6.97
+  wrote data/research/end_horizon/q20_low24_48_8085_8w_2026-10-25/q20_low24_48_8085_10-20.json
+  pc bins: .95-.98:n=14,sh=158,lock=$5 .98-1:n=9,sh=44,lock=$0 <.95:n=11,sh=88,lock=$10

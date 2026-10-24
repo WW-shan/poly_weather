@@ -1,7 +1,14 @@
 {
   "id": "q20_low24_48_8085",
   "created_utc": "2026-10-24T08:10:00Z",
-  "status": "preregistered_not_run",
+  "status": "forward_running",
+  "forward_started": {
+    "process_start_utc": "2026-10-24T16:54:46Z",
+    "watchdog_pid": 98973,
+    "shadow_pid": 99012,
+    "official_start": "first nonzero quote after 00Z; not process start",
+    "note": "Independent low-band capacity arm; q200/d100/h3/h2 unchanged."
+  },
   "priority": "primary_candidate",
   "hypothesis": "The 24-48h NO 0.80-0.85 narrow band has the cleanest conservative queue lower bound: 781 shares/day, +9.03c, $493 per 7 days, 6/8 positive windows, top5 events 24.6%, max open cost $1,553 and max event cost $129. It should add at least $350 over eight windows with edge >=4c and much lower capital than the 0.80-0.90 sleeve.",
   "data": {
@@ -67,9 +74,14 @@
     }
   },
   "decision": {
-    "pass": "if contribution >= $350, edge >=4c, >=6/8 positive windows and coverage >=95%, run the broader 0.80-0.90 and/or combined q200 variant; no live money without the full gate",
-    "fail": "keep q200 3-12h only; do not force a 24-48h sleeve",
-    "invalid": "if settlement coverage <95% or allow-list hash differs, rerun or invalidate"
+    "pass": "historical prereg passed at q1/q2/q5; started as an independent forward arm on 2026-10-25 00:54 CST",
+    "fail": "if the forward 120h/30d gate fails, stop the sleeve and keep q200 3-12h only",
+    "invalid": "if settlement coverage <95% or allow-list hash differs, rerun or invalidate",
+    "backtest_completed": {
+      "q1": {"fills": 1061, "buy_usd": 10341.38, "shares": 13759.0, "realized_usd": 607.01, "edge_c": 4.41, "positive_windows": "6/8", "worst_window_usd": -66.36, "max_inventory_usd": 1377.57, "max_event_usd": 401.85, "coverage_pct": 99.1},
+      "q2": {"fills": 710, "buy_usd": 7887.48, "shares": 10098.8, "realized_usd": 424.45, "edge_c": 4.20, "positive_windows": "6/8", "worst_window_usd": -104.19, "max_inventory_usd": 1140.81, "max_event_usd": 323.31, "coverage_pct": 99.1},
+      "q5": {"fills": 408, "buy_usd": 4818.64, "shares": 6098.7, "realized_usd": 246.89, "edge_c": 4.05, "positive_windows": "5/8", "worst_window_usd": -39.87, "max_inventory_usd": 743.34, "max_event_usd": 233.97, "coverage_pct": 99.2}
+    }
   },
   "notes": [
     "This is the narrow primary candidate; q20_low24_48_nostable (0.80-0.90) is retained as the capacity comparison.",

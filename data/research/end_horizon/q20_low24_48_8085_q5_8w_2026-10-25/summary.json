@@ -1,0 +1,16 @@
+{
+  "generated_utc": "2026-10-24T17:00:00Z",
+  "config": "narrow low band NO 0.80-0.85, 24-48h, size20, queue5+sticky, spread4, depth100, cap500, exposure3000",
+  "windows": 8,
+  "fills": 408,
+  "buy_usd": 4818.64,
+  "shares": 6098.7,
+  "realized_usd": 246.89,
+  "edge_c": 4.05,
+  "positive_windows": 5,
+  "worst_window_usd": -39.87,
+  "max_inventory_usd": 743.34,
+  "max_event_usd": 233.97,
+  "settlement_coverage_pct": 99.2,
+  "decision": "passes 5x FIFO at 4.05c; positive windows 5/8, so forward gate still required"
+}
