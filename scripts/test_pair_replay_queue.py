@@ -68,6 +68,34 @@ def test_queue_consumes_touch_depth(monkeypatch):
     print('FIFO consumes 100 touch shares before our fill        : OK')
 
 
+def test_preexpanded_quote_fn_fills_without_shadow_engine(monkeypatch):
+    cond, yes, no = 'c', 'Y', 'N'
+    seen = []
+
+    def quote_fn(books, tok, vol, pys, st, tick, remaining, max_quotes):
+        seen.append((remaining, max_quotes))
+        assert max_quotes == 250
+        return [dict(cond=cond, leg='yes', price=0.40, size=200.0, tick=0.01)]
+
+    def fail_make_quotes(*args, **kwargs):
+        raise AssertionError('quote_fn must replace shadow.make_quotes')
+
+    monkeypatch.setattr(pr.shadow, 'make_quotes', fail_make_quotes)
+    book = dict(ts=1000, cond=cond, slug='x', yes_bid=0.40, yes_ask=0.44,
+                no_bid=0.56, no_ask=0.60, yes_bid_sz=100, no_bid_sz=100,
+                yes_ask_sz=100, no_ask_sz=100)
+    prints = [dict(ts=1001, cond=cond, asset=yes, side='SELL',
+                   price=0.40, size=150)]
+    out = pr.simulate(
+        {cond: (yes, no)}, {cond: 1000}, {cond: 0.01}, {cond: 2000},
+        prints, [book], {yes: (cond, 'yes'), no: (cond, 'no')},
+        1000, 1060, 0.0, size=200.0, improve=0, queue=False,
+        min_leg=0.80, max_leg=0.95, max_yes_mid=0.97,
+        quote_fn=quote_fn)
+    assert seen[0] == (8000.0, 250), seen
+    assert out['buy_sh'] == 150.0, out
+
+
 def test_ladder_fills_multiple_price_levels(monkeypatch):
     print_size = 450.0
     cond, yes, no = 'c', 'Y', 'N'

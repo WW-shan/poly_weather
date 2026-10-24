@@ -77,6 +77,26 @@
       "absolute_vs_full_q_m3_s150_usd": -634.541884303998
     }
   },
+  "true_shared_replay_2026_10_25T2130Z": {
+    "method": "combined_historical_replay.py; one shared book, quote_combined every 30s, queue1+sticky, pair_cap 0.98",
+    "fills": 633,
+    "buy_usd": 19814.674778190998,
+    "shares": 24177.995664,
+    "realized_usd": 2112.945555809,
+    "edge_c": 8.739126208691838,
+    "positive_windows": "7/8",
+    "worst_window_usd": -63.606795440999925,
+    "max_inv_usd": 3589.986728577409,
+    "max_event_usd": 499.114505377,
+    "unresolved_cost_usd": 67.15000000000009,
+    "strict_bounds_usd": [2045.7955558089998, 2180.095555809],
+    "target_long_run_clean_no_edge_c": 7.63,
+    "edge_over_target_c": 1.1091262086918376,
+    "target_strict_upper_usd": 1812.71,
+    "strict_lower_minus_target_upper_usd": 233.08555580899987,
+    "point_minus_target_upper_usd": 300.23555580899997,
+    "note": "The historical block above is post-hoc fill-log merging; this block is authoritative and still passes both target comparisons."
+  },
   "oos_10_13": {
     "window": ["2026-10-13T14:08:05Z", "2026-10-14T12:00:00Z"],
     "q": {"fills": 5, "realized_usd": 2.8548462000000003, "edge_c": 10.67293588693062},

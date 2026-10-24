@@ -1,0 +1,109 @@
+#!/usr/bin/env python3
+"""True shared-inventory historical replay for q200 + low-band sleeves.
+
+Unlike ``combined_sleeve_replay.py`` (which merges two independent fill logs
+after the fact), this script calls ``combined_shadow.quote_combined`` every
+cycle on the historical tape.  Both sleeves therefore see the same positions,
+the same remaining exposure, and the same merged price levels.  It remains a
+queue-aware print-fill model, not real execution.
+"""
+import argparse
+import json
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import combined_shadow as cs
+import fill_model as fm
+import pair_shadow_replay as psr
+import shadow
+
+
+def quote_rows(books, tok, vol, pys, st, tick, remaining, max_quotes):
+    rows, _used = cs.quote_combined(books, tok, vol, pys, st, tick,
+                                    remaining, max_quotes)
+    return rows
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--start', required=True)
+    ap.add_argument('--end', required=True)
+    ap.add_argument('--allow-file', default=None)
+    ap.add_argument('--exposure', type=float, default=7500.0)
+    ap.add_argument('--max-event', type=float, default=500.0)
+    ap.add_argument('--max-quotes', type=int, default=300)
+    ap.add_argument('--q-max-leg', type=float, default=0.95)
+    ap.add_argument('--low-size', type=float, default=100.0)
+    ap.add_argument('--low-min-edge', type=float, default=0.02)
+    ap.add_argument('--settle-cutoff', default='2026-10-27T12:00:00Z')
+    ap.add_argument('--book-age', type=float, default=300.0)
+    ap.add_argument('--cycle', type=int, default=30)
+    ap.add_argument('--out', required=True)
+    a = ap.parse_args()
+
+    start, end = psr.epoch(a.start), psr.epoch(a.end)
+    cutoff = psr.epoch(a.settle_cutoff)
+    tok, vol, tick, ends, keep = psr.load_meta('highest')
+    if a.allow_file:
+        allow = psr.load_allow_conditions(a.allow_file)
+        keep &= allow
+        print(f'allow-file: {len(allow):,} conditions, matched universe '
+              f'{len(keep):,}')
+    books = psr.load_books(start, end, keep)
+    amap = fm.asset_map()
+    prints = psr.load_prints(start, end, keep, amap)
+    print(f'window {a.start} .. {a.end}: {len(books):,} books, '
+          f'{len(prints):,} prints, {len(keep):,} highest conds')
+    if not books or not prints:
+        raise SystemExit('no tape coverage for this window')
+
+    cs.configure_sleeves(q_max_leg=a.q_max_leg, low_size=a.low_size,
+                         low_min_edge=a.low_min_edge)
+    for cfg in (cs.Q_CFG, cs.LOW_CFG):
+        cfg['max_exposure'] = a.exposure
+        cfg['max_event_exposure'] = a.max_event
+        cfg['max_quotes'] = max(int(cfg.get('max_quotes') or 250),
+                                a.max_quotes)
+
+    old_gate = shadow.GATE
+    shadow.GATE = False
+    try:
+        # pair_cap=0.98 matches the combined live fill check
+        # (COMBINED_CFG min_edge=0.02).  Low initiation remains 3c where set.
+        s = psr.simulate(
+            tok, vol, tick, ends, prints, books, amap, start, end, 0.0,
+            size=200.0, exposure=a.exposure, pair_cap=0.98, min_edge=0.02,
+            improve=0, gate=False, min_leg=0.80, max_leg=a.q_max_leg,
+            max_yes_mid=0.70, fav_size=200, fav_size_min=0.80,
+            max_event=a.max_event, max_quotes=a.max_quotes,
+            ladder=0, ladder_budget=False, queue=True, queue_mult=1.0,
+            sticky=True, settle_cutoff=cutoff, cycle=a.cycle,
+            book_age=a.book_age, quote_fn=quote_rows)
+    finally:
+        shadow.GATE = old_gate
+
+    payload = dict(
+        name='combined_true_replay',
+        start=a.start, end=a.end,
+        summary={k: v for k, v in s.items()
+                 if k not in ('fill_log', 'settled')},
+        fills=s['fill_log'], settled=s['settled'],
+        config=dict(exposure=a.exposure, max_event=a.max_event,
+                    max_quotes=a.max_quotes, q_max_leg=a.q_max_leg,
+                    low_size=a.low_size, low_min_edge=a.low_min_edge,
+                    settle_cutoff=a.settle_cutoff, book_age=a.book_age,
+                    cycle=a.cycle, pair_cap=0.98))
+    os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
+    tmp = a.out + '.tmp'
+    with open(tmp, 'w', encoding='utf-8') as fh:
+        json.dump(payload, fh, indent=1, default=list)
+        fh.write('\n')
+    os.replace(tmp, a.out)
+    print(json.dumps(payload['summary'], indent=2, default=list))
+    print('wrote', a.out)
+
+
+if __name__ == '__main__':
+    main()

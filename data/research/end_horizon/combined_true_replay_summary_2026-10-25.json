@@ -1,0 +1,73 @@
+{
+  "generated_utc": "2026-10-24T21:30:00Z",
+  "method": "True shared-inventory replay: combined_shadow.quote_combined called every 30s on the historical tape; one positions/cash/event-cap book, queue1+sticky, pair_cap 0.98, settle cutoff 2026-10-27T12:00:00Z. This supersedes post-hoc fill-log merging for the two candidates below.",
+  "window": "2026-10-14T12:00:00Z..2026-10-22T12:00:00Z",
+  "shared_exposure_usd": 7500,
+  "event_cap_usd": 500,
+  "old_q200h2_low_s100_2c": {
+    "fills": 1522,
+    "buy_usd": 35693.396,
+    "shares": 44004.528,
+    "realized_usd": 2352.057,
+    "edge_c": 5.345,
+    "positive_windows": "6/8",
+    "worst_window_usd": -306.25991631400007,
+    "max_inv_usd": 5441.051000249261,
+    "max_event_usd": 499.30461117000004,
+    "unresolved_cost_usd": 67.15000000000009,
+    "strict_bounds_usd": [2284.906, 2419.206]
+  },
+  "full_q_m3_s150": {
+    "fills": 1170,
+    "buy_usd": 28674.471231691,
+    "shares": 35067.39601699999,
+    "realized_usd": 2534.8017833090007,
+    "edge_c": 7.228371853103031,
+    "positive_windows": "7/8",
+    "worst_window_usd": -45.9985196059999,
+    "max_inv_usd": 4834.187164170715,
+    "max_event_usd": 499.114505377,
+    "unresolved_cost_usd": 67.15000000000009,
+    "strict_bounds_usd": [2467.6517833090006, 2601.951783309001]
+  },
+  "q8090_m3_s150": {
+    "fills": 633,
+    "buy_usd": 19814.674778190998,
+    "shares": 24177.995664,
+    "realized_usd": 2112.945555809,
+    "edge_c": 8.739126208691838,
+    "positive_windows": "7/8",
+    "worst_window_usd": -63.606795440999925,
+    "max_inv_usd": 3589.986728577409,
+    "max_event_usd": 499.114505377,
+    "unresolved_cost_usd": 67.15000000000009,
+    "strict_bounds_usd": [2045.7955558089998, 2180.095555809]
+  },
+  "target": {"long_run_clean_no_edge_c": 7.63, "strict_upper_usd": 1812.71},
+  "q8090_vs_target": {
+    "edge_over_target_c": 1.1091262086918376,
+    "strict_lower_over_target_upper_usd": 233.08555580899987,
+    "point_over_target_upper_usd": 300.23555580899997,
+    "note": "True shared replay still passes both historical comparisons."
+  },
+  "fullq_vs_target": {
+    "edge_under_target_c": 0.4016281468969694,
+    "strict_lower_over_target_upper_usd": 654.9417833090006,
+    "note": "Absolute passes, unit edge does not."
+  },
+  "post_hoc_vs_true": {
+    "old_post_hoc": {"realized_usd": 2610.7839151920016, "edge_c": 5.5346293312370936, "worst_window_usd": -275.0, "max_inv_usd": 7487.232754508358},
+    "old_true": {"realized_usd": 2352.057, "edge_c": 5.345, "worst_window_usd": -306.25991631400007, "max_inv_usd": 5441.051000249261},
+    "q8090_post_hoc": {"realized_usd": 2074.9431181050004, "edge_c": 8.934319068870375, "worst_window_usd": -57.89482883100002, "max_inv_usd": 4314.516073593881},
+    "q8090_true": {"realized_usd": 2112.945555809, "edge_c": 8.739126208691838, "worst_window_usd": -63.606795440999925, "max_inv_usd": 3589.986728577409},
+    "fullq_post_hoc": {"realized_usd": 2709.4850024089983, "edge_c": 7.480153714188828, "worst_window_usd": -21.086838492000002, "max_inv_usd": 5928.770026941003},
+    "fullq_true": {"realized_usd": 2534.8017833090007, "edge_c": 7.228371853103031, "worst_window_usd": -45.9985196059999, "max_inv_usd": 4834.187164170715}
+  },
+  "oos_10_13": {
+    "old_true": {"fills": 50, "realized_usd": 209.12746002200007, "edge_c": 12.4883030105775, "unresolved_cost_usd": 0.0},
+    "q8090_true": {"fills": 26, "realized_usd": 140.326764555, "edge_c": 10.88960723527929, "unresolved_cost_usd": 0.0},
+    "fullq_true": {"fills": 32, "realized_usd": 151.08282030700002, "edge_c": 10.486191639855154, "unresolved_cost_usd": 0.0},
+    "note": "Both positive; q8090 OOS top5 event share is 98.72% in the post-hoc decomposition, so direction only."
+  },
+  "decision": "Under the true shared replay, full-q m3 s150 dominates the old combination on absolute, edge, positive windows, worst window and inventory; q8090 m3 s150 is the unit-edge candidate above target 7.63c. Both remain NO-GO pending 120h/30d forward settlement."
+}

@@ -328,6 +328,7 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
              mid_size=None, mid_hours_lo=9.0, mid_hours_hi=12.0,
              min_vol24=0.0,
              max_touch_depth=None,
+             quote_fn=None,
              cycle=30, book_age=900):
     saved_cfg = dict(shadow.CFG)
     real_time = shadow.time.time
@@ -492,25 +493,42 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                         pys[c] = arr[i][1]
             shadow.time.time = lambda t=t: t
             st['_mid_hist'] = mid_hist
-            out = shadow.make_quotes(recent, tok, vol, pys, st, tick, gate=gate)
-            if allowed_conds is not None:
-                out = [x for x in out if x[1] in allowed_conds]
-            if exclude:
-                out = [x for x in out if x[1] not in exclude]
-            quoted_conditions.update(x[1] for x in out)
-            quotes_n += len(out)
-            qmap = collections.defaultdict(list)
-            new_persistent = {}
             inv_cost_now = sum(p2['yes_cost'] + p2['no_cost']
                                for p2 in st['positions'].values())
-            budget = (max(0.0, exposure - inv_cost_now)
-                      if ladder_budget else None)
-            for row in expand_ladder_quotes(out, tick, ladder, budget, hybrid=hybrid,
-                                            tier_base=tier_base, tier_extra=tier_extra,
-                                            min_leg=min_leg):
+            remaining = max(0.0, exposure - inv_cost_now)
+            if quote_fn is not None:
+                rows = quote_fn(recent, tok, vol, pys, st, tick, remaining,
+                                max_quotes)
+                if allowed_conds is not None:
+                    rows = [r for r in rows if r['cond'] in allowed_conds]
+                if exclude:
+                    rows = [r for r in rows if r['cond'] not in exclude]
+                quoted_conditions.update(r['cond'] for r in rows)
+                quotes_n += len(rows)
+            else:
+                out = shadow.make_quotes(recent, tok, vol, pys, st, tick,
+                                         gate=gate)
+                if allowed_conds is not None:
+                    out = [x for x in out if x[1] in allowed_conds]
+                if exclude:
+                    out = [x for x in out if x[1] not in exclude]
+                quoted_conditions.update(x[1] for x in out)
+                quotes_n += len(out)
+                budget = remaining if ladder_budget else None
+                rows = expand_ladder_quotes(
+                    out, tick, ladder, budget, hybrid=hybrid,
+                    tier_base=tier_base, tier_extra=tier_extra,
+                    min_leg=min_leg)
+            qmap = collections.defaultdict(list)
+            new_persistent = {}
+            for row in rows:
                 cond, leg, px = row['cond'], row['leg'], row['price']
                 sz, tk = row['size'], row['tick']
-                key = (cond, leg, px)
+                # A combined quote function can resize a level when the shared
+                # budget changes.  Include size in that case so sticky FIFO
+                # state is not attached to a differently sized order.
+                key = ((cond, leg, px, round(float(sz), 6))
+                       if quote_fn is not None else (cond, leg, px))
                 if key in new_persistent:
                     continue
                 b = recent.get(cond) or {}
