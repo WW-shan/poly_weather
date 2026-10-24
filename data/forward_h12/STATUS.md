@@ -39,6 +39,8 @@ have 0 real mismatches and 0 stale replays. See FINDINGS §353.
 The first scheduled refresh at 12:52:54 took **103.2s**; q200 cycles 315–324
 continued at 30s cadence (max step 31s, no >=90s gap). Post-fix evidence:
 `post_fix_weather_refresh_2026-10-24T1255Z.json`.
+From 12:30 onward, all 15 official arms have **0 gaps >=90s**; maximum step
+53s at the restart boundary. `post_fix_continuity_2026-10-24T1255Z.json`.
 
 The gap was not isolated: the official-start continuity audit measured
 **3.4–4.5%** of elapsed time in >=90s gaps before the fix (original h12

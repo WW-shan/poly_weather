@@ -12067,6 +12067,9 @@ heartbeat 归档显示 `04:02:45Z→04:05:46Z` 的 **181s** 缺口。recorder �
 - **12:52:54** 第一次按计划触发的刷新耗时 **103.2s**；q200 的 cycle 315–324
   仍按 30s 推进，最大步长 **31s**，没有 ≥90s 缺口。两次独立刷新验证均通过。
   证据：`post_fix_weather_refresh_2026-10-24T1255Z.json`。
+- 从 **12:30** 起的 15 臂短窗口审计：全部 **0 个 ≥90s 缺口**，最大单步
+  **53s**（重启边界），q200/d100 均为 31s。证据：
+  `post_fix_continuity_2026-10-24T1255Z.json`。
 
 连续性证据：`quote_continuity_2026-10-24T1237Z.json`（h12）和
 `quote_continuity_forward3_2026-10-24T1237Z.json`（forward3）。它们记录的是
