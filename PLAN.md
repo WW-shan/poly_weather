@@ -33,6 +33,9 @@
   全事件 YES/NO 与同条件 pair 的毛收益分别只有 $0.14/$9.69/$0；加 1c/股费用
   后全为零。此前的 Karachi/Madrid 大 edge 是缺失桶假阳性。**不新增前向臂**，
   详见 FINDINGS §341。
+- **2026-10-24 11:0x 高 mid 基线补完**：可交易口径 1,288 个候选，taker 在
+  1/3/6/12/24/48h 全部为负；maker@bid 只有 1/3/24h 小正且事件 CI 跨零。高 mid
+  YES 线索关闭，不新增前向臂。详见 FINDINGS §342。
 - **2026-10-24 09:5x 数据完整性修复（优先）**：目标 closed `curPrice`
   有 30 个 clean NO 条件 / 659 股仍非 0/1，已被 strict settlement 口径排除；
   各带 edge 只变 0.00–0.01c，30 天 p05 full band 2.35c→**2.31c**，门不下调。
