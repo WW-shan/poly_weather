@@ -371,6 +371,9 @@
    low48_high12 不再跑。详见 FINDINGS §388。q200/d100 3–12h 主前向不变。
    **19:3x 更新：** 本地小时/同日效应在第八窗反向，不能作为过滤器；
    q200/d100 参数不变，详见 FINDINGS §389。
+   **19:45Z 覆盖口径：** `readiness` 的 10-23 95% 是 legacy 持仓覆盖；
+   `cohort_coverage` 全 universe 10-23 仅 **90.8%**（10-22 97.9%，
+   10-24 0%）。不得混用，详见 FINDINGS §388 的覆盖注意。
 2. **当前前向窗口（2026-10-23 20:30 CST 干净重启）**：统一 `$7.5K`、
    `ladder3`、`--ladder-budget`、`book-age 300s`、`cycle 30s`、NO 0.80–0.95、
    stable3h≤3c、NO spread<2c。11:23:04Z 样本因 165 秒结算停顿 + recorder 代理
