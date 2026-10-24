@@ -271,3 +271,10 @@ Target's closed single-leg lowest NO 0.80-0.95 sample is positive but short:
 positive, top1 14.1%, top5 28.7%. It covers only 2026-09-25..10-22 and local
 replays of the same rule were negative, so it remains a post-gate watchlist.
 Evidence: `target_lowest_watchlist_2026-10-24.json`; FINDINGS §352.
+
+Latest target snapshot (3.3h ending 2026-10-24T04:55Z): 1,386 activity rows,
+1,025 BUY / 0 SELL, 272 MERGE, 29 CONVERSION, 60 REDEEM, 224 conditions, 83
+events, median 5 shares. Highest 1,300 vs lowest 86; YES 0.05-0.70 437,
+NO 0.80-0.95 135. The target still runs its paired YES+NO engine; this does not
+change our NO-carry arms. Evidence: `target_recent_3h_2026-10-24.json`;
+FINDINGS §354.

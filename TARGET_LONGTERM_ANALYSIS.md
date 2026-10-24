@@ -1052,3 +1052,12 @@ gate 后的 watchlist，不加入当前策略。
 
 证据：`target_first_leg_15w_2026-10-24.txt/.json`、
 `target_lowest_watchlist_2026-10-24.json`、`FINDINGS §351–352`。
+
+### 10.3 最近 3 小时实时快照
+
+截至 2026-10-24T04:55Z 的 1,386 行活动：1,025 笔全部 BUY、0 SELL；
+MERGE 272、CONVERSION 29、REDEEM 60；224 条件、83 事件；中位 5 股。
+最高温 1,300 行、最低温 86 行；YES 0.05–0.70 437 笔、NO 0.80–0.95 135 笔。
+目标仍是中价 YES + 高价 NO 的双边配对结构，没有市场切换；继续只维持我们的
+NO 窄带 carry，不复制目标 BUY 信号。证据：
+`target_recent_3h_2026-10-24.json`、`FINDINGS §354`。

@@ -1,0 +1,37 @@
+{
+ "source": "target activity API",
+ "end_utc": "2026-10-24T04:55:00Z",
+ "hours": 3,
+ "rows": 1386,
+ "span_utc": [
+  1792806927,
+  1792817700
+ ],
+ "types": {
+  "MERGE": 272,
+  "TRADE": 1025,
+  "CONVERSION": 29,
+  "REDEEM": 60
+ },
+ "sides": {
+  "BUY": 1025
+ },
+ "families": {
+  "highest": 1300,
+  "lowest": 86
+ },
+ "price_bands": {
+  "NO_0.80_0.95": 135,
+  "YES_0.05_0.70": 437,
+  "NO_0.95_plus": 49,
+  "YES_below_0.05": 55
+ },
+ "buy_usd": 2560.04,
+ "merge_shares": 2075.48,
+ "conversions": 29.0,
+ "redeems": 60,
+ "conditions": 224,
+ "events": 83,
+ "median_fill_shares": 5.0,
+ "caveat": "Raw 3h snapshot only; not a P&L or fill-rate proof. Target BUYs are not seller flow. This does not change our NO-carry arms or official clocks."
+}
