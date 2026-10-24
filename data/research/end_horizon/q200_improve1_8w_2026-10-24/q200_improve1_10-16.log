@@ -1,0 +1,10 @@
+allow-file: 5,954 conditions, matched universe 5,954
+window 2026-10-16T12:00:00Z .. 2026-10-17T12:00:00Z: 347,101 books, 53,447 prints, 5,954 highest conds
+
+h8s5_ym1_i1: fills=346 buy=$6,407 sh=8,664 NO$=98.5% merged=1,246 merge/buy=14.4% pc=0.9743
+  REALIZED merge=$32 settle=$209 total=$241 roi=+3.76% closed=$6,407 closed_cov=100.0% unresolved=$0
+  mark=$0 mark_total=$241 mark_per_buy=+0.00% resid=6,171sh/$5,193 maxinv=$5,225 maxevent=$500 events=42 cash=$2,339 mincash=$2,304 pos=69
+  event_net=$241 top1%=105 max=$105 min=$-194 neg=6/42
+  residual YES=231sh/$12 NO=5,940sh/$5,180; settle_cov=100.0% mark YES=$0 NO=$0; settle YES=$-2 NO=$211
+  wrote data/research/end_horizon/q200_improve1_8w_2026-10-24/q200_improve1_10-16.json
+  pc bins: .95-.98:n=67,sh=735,lock=$24 .98-1:n=44,sh=475,lock=$6 <.95:n=4,sh=36,lock=$2
