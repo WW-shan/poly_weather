@@ -355,6 +355,9 @@
    **17:4x 更新：** fair-value 组合重建也已关闭；现有模型在多 lead 的
    Brier 改善不可下注（1/2/3h 下注为负，6h 仅 +$6），不新增 YES 臂。
    详见 FINDINGS §383。
+   **18:0x 更新：** 第八窗 OOS 也否决 `p_yes<=0.30` / nowcast 方向 veto：
+   `p<=0.30` 只剔除 1 笔、edge 仍 −13.97c；不新增模型 veto 臂。
+   详见 FINDINGS §384。
 2. **当前前向窗口（2026-10-23 20:30 CST 干净重启）**：统一 `$7.5K`、
    `ladder3`、`--ladder-budget`、`book-age 300s`、`cycle 30s`、NO 0.80–0.95、
    stable3h≤3c、NO spread<2c。11:23:04Z 样本因 165 秒结算停顿 + recorder 代理
