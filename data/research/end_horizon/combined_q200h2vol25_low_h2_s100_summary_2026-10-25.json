@@ -1,6 +1,8 @@
 {
   "generated_utc": "2026-10-24T18:50:00Z",
-  "status": "historical_candidate_live_matching",
+  "status": "superseded_invalid_q200_vol25_replay",
+  "superseded_by": "combined_q200h2ym0vol25_low_h2_s100_summary_2026-10-25.json",
+  "superseded_reason": "The q200_hedgeyes2c_live_vol25 replay could not be reproduced with the live argv; explicit min_yes_mid=0/min_vol24=25 gives 962 fills and +$1,294.68, not 1,762 fills and +$907.80.",
   "live_matching": {
     "q200_h2_min_vol24": 25,
     "q200_h2_min_yes_mid": 1.0,
@@ -121,11 +123,29 @@
     "target_buy_over_ours": 3.82,
     "verdict": "historical strict beat with live-matching q200 h2 vol25 and low s100"
   },
+  "window_bootstrap": {
+    "method": "resample the eight combined daily windows with replacement, 10,000 draws; i.i.d. diagnostic only",
+    "eight_day": {
+      "p01_usd": 209.28,
+      "p05_usd": 802.78,
+      "median_usd": 2331.05,
+      "p95_usd": 3756.28,
+      "positive_pct": 99.5
+    },
+    "thirty_day": {
+      "p01_usd": 4770.54,
+      "p05_usd": 5943.09,
+      "median_usd": 8727.05,
+      "p95_usd": 11539.91,
+      "positive_pct": 100.0
+    },
+    "caveat": "Only eight daily windows; this is not a substitute for the 120h/30d forward gate."
+  },
   "retraction": {
-    "invalid_claim": "Earlier q200 h2 + low s30 summary used q200 h2 with min_vol24=0; live q200 h2 default is 25.",
+    "invalid_claim": "The q200_hedgeyes2c_live_vol25 replay (1,762 fills / +$907.80) cannot be reproduced with the live argv.",
     "old_summary": "combined_q200h2_low_h2_s30_summary_2026-10-25.json",
-    "live_q200_h2_is_weaker": "q200 h2 vol25 is 2.80c and -$228.29 worst window; s30 combined is below target upper",
-    "superseded_by": "combined_q200h2vol25_low_h2_s100_summary_2026-10-25.json"
+    "corrected_result": "Explicit min_yes_mid=0/min_vol24=25 gives 962 fills / +$1,294.68 / 5.03c; low s100 combined capped is +$2,626.28 / 5.57c / 7-of-8.",
+    "superseded_by": "combined_q200h2ym0vol25_low_h2_s100_summary_2026-10-25.json"
   },
   "caveats": [
     "The s100 size was selected on these eight windows; the 10-13 OOS is only 67 fills and top5 events are 76.8% of P&L.",

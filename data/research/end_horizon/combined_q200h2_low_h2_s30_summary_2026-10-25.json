@@ -1,8 +1,8 @@
 {
   "generated_utc": "2026-10-24T18:10:00Z",
   "invalid_for_live": true,
-  "superseded_by": "combined_q200h2vol25_low_h2_s100_summary_2026-10-25.json",
-  "warning": "The q200 h2 fill logs used min_vol24=0; live q200 h2 defaults to min_vol24=25. The s30 combined result is below the target upper bound under live params; see FINDINGS 419.",
+  "superseded_by": "combined_q200h2ym0vol25_low_h2_s100_summary_2026-10-25.json",
+  "warning": "The earlier q200 h2 vol25 +$907.80 replay was not reproducible. The explicit live-argv rerun gives q200 h2 +$1,294.68 and s30 combined +$1,968.22, above the target upper bound; s100 is the stronger candidate. See FINDINGS 419.",
   "status": "superseded_invalid_for_live",
   "live_matching": {
     "q200_h2": true,
