@@ -1,0 +1,11 @@
+target 24-48h capacity probe, 2026-10-14..22, 7 days
+settled prints 7527 missing book 1688 qualified 4001
+qualified print shares/day 21228.3
+size20 cap upper bound shares/day 7802.2
+qualified edge 5.12 c
+median size 15.0 p90 87.5
+<5     n=  237 sh/day=    69.8 cap20/day=    69.8 edge= +0.12c
+5-10   n= 1031 sh/day=   962.3 cap20/day=   962.3 edge= +2.19c
+10-20  n= 1116 sh/day=  2150.2 cap20/day=  2150.2 edge= +3.13c
+20-50  n=  939 sh/day=  3903.4 cap20/day=  2682.9 edge= +3.78c
+50+    n=  678 sh/day= 14142.6 cap20/day=  1937.1 edge= +6.02c

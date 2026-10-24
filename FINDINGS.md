@@ -12712,10 +12712,17 @@ max48 的先验，但不改变当前实验顺序。
   mid-ask**；相对 mid 的均值只有 **+0.21c**、中位 +0.50c，touch depth 中位
   **15.3 股**。这说明目标也不是纯被动 maker，选桶比排队更重要；但样本只有 33 笔，
   不足以据此新增城市/小时过滤。
+- 24–48h 容量补充扫描（10-14→22，7 天，深度<100 且 spread<4c，已结算）：
+  **7,527** 笔 crossing print 中 **4,001** 笔有可用 book，合计 **21,228 股/天**；
+  按 `size20` 每笔最多吃 20 股的**毛上限 7,802 股/天**，这批 print 的
+  edge **+5.12c**（中位 15 股、p90 87.5 股）。这是上限，不是 fill 回放；
+  但即使只捕获其中一小部分，也高于补足目标绝对额所需的约 1,000 股/天量级。
+  该结果支持 max48 继续使用 depth100 + spread4 + size20。
 
 **决策：** max48 保持统一 `size20` 先跑，不增加 50/100 股首轮臂；若 max48 通过，
 再考虑低带 `size10` 的诊断臂，且不得用本节的 33 笔执行样本单独改 gate。当前仍
 等 q200/d100 120h gate，NO-GO 不变。
 
-证据：`target_horizon_size_2026-10-24.json/.txt`、`scripts/target_horizon_size.py`；
+证据：`target_horizon_size_2026-10-24.json/.txt`、
+`target_24_48h_capacity_2026-10-24.txt`、`scripts/target_horizon_size.py`；
 tests `scripts/test_target_horizon_size.py`（3 passed）。
