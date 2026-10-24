@@ -13320,5 +13320,11 @@ clean NO 按城市时区换算到本地小时：
   不能只看总 fills/总 realized，否则会把 composition 变化误读成策略失效或成功。
 - q200/d100 仍按原预注册参数运行，不新增低带强制补量臂。
 
+**每日活跃窗口（重要）：** 所有天气事件在 `12Z` 结束；q200 的
+`min-hours-to-end=3 / max-hours-to-end=12` 因而只在每天 **00Z–09Z** 有
+可报价条件，`09Z–00Z` 的 `quotes 0` 是预期状态，不是进程死亡。120h 门
+按墙钟计算，但有效报价窗口约 9h/天；200 fills 对应约 4.4 fills/有效小时，
+当前早期 107 fills/7h 不低。gate 时不能用“quotes 0”触发重启。
+
 证据：`data/shadow_h12q200m3c500_8095/events.jsonl`、
 `data/shadow_h12q200m3c500d100_8095/events.jsonl`；历史分带见 §385。仍 **NO-GO**。

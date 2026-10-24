@@ -34,6 +34,8 @@ python3 scripts/ledger_audit.py --state-dir data/shadow_h12q200m3c500d100_8095
 - 全 universe 覆盖和 legacy 持仓覆盖是不同口径；不得混用。
 - 未决仓位不得用 mark、近 0/1 或假 0/1 结算。
 - 前向窗口中途不 prune、不重启、不改参数；出现 ≥90s 缺口按既定规则记录/归档。
+- **q200/d100 的 `quotes 0` 在 09Z–00Z 是预期**：事件 12Z 结束，
+  `3–12h` 窗口只在每天 00Z–09Z 有报价；不要因空闲重启。
 
 ## 120h 门（逐臂独立）
 
