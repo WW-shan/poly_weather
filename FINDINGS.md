@@ -13664,3 +13664,15 @@ q200 参数完全不变，只把 `min-leg-price` 从 0.80 提到 0.85（`fav-siz
 
 证据：`data/activity_windows/2026-10-24_1100_24h.jsonl`（runtime，gitignored）、
 `data/research/end_horizon/target_econ_2026-10-23_24h.json`。仍 **NO-GO**。
+
+## 401. lowest-temperature 单窗 0 fills：最新 tape 仍没有可执行容量（2026-10-24）
+
+用与 q200 相同的执行参数跑 10-21→22 的 `lowest-temperature`：universe 有
+**1,931 个 lowest 条件 / 2,816 笔 print / 57,202 个 book**，但在
+NO 0.80–0.95、spread≤4c、depth≤100、stable3h、queue1/sticky 下
+**0 fills**。这不是“暂时少成交”，而是当前 lowest tape 的盘口/价差/深度
+完全不满足我们的 maker 条件。
+
+因此最低温继续只做 gate 后 watchlist，不新增 lowest 前向臂，也不放宽
+spread/depth 去凑成交；主策略仍只做 highest temperature 的 3–12h NO carry。
+证据：`lowest_q200_smoke_10-21_2026-10-24.json`。仍 **NO-GO**。
