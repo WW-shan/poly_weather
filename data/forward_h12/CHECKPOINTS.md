@@ -19,6 +19,10 @@
   leaving 14.9 shares. The no-queue twin filled 50 and 34.9 on those prints
   respectively. This is a concrete FIFO gating check, not a performance
   verdict.
+- At 10:19 CST / 0.2h, the same-since comparison is queue **2 fills / $30**
+  vs no-queue **5 fills / $109**. This is only an early rate check, but the
+  ~0.4 fill ratio is consistent with the historical q1/no-queue gap; do not
+  infer edge from two fills.
 - `start.json` now has 8 arms: `common_start_utc` remains
   **2026-10-24T00:00:34Z** (earliest), `all_arms_live_utc` is
   **2026-10-24T02:09:43Z**, and `pending` is empty.
