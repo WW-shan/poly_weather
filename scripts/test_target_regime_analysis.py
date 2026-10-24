@@ -54,5 +54,12 @@ def test_activity_lead_and_size_buckets():
         '<5', '5-10', '10-20', '20-50', '50+']
 
 
+def test_activity_win_requires_strict_outcome_not_mark():
+    outcomes = {'yes': (True, 'settled'), 'no': (False, 'settled')}
+    assert tra.settled_no_win(outcomes, 'no') == 1.0
+    assert tra.settled_no_win(outcomes, 'yes') == 0.0
+    assert tra.settled_no_win(outcomes, 'missing') is None
+
+
 if __name__ == '__main__':
     raise SystemExit('run with pytest')

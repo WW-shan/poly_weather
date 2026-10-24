@@ -25,6 +25,7 @@ import os
 import random
 import re
 import statistics
+import target_activity_econ as tae
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.chdir(ROOT)
@@ -188,6 +189,14 @@ def lead_bucket(hours):
     return '48h+'
 
 
+def settled_no_win(outcomes, cid):
+    """Return 1/0 for a strictly settled NO, or None if unresolved."""
+    outcome = outcomes.get(cid)
+    if outcome is None:
+        return None
+    return 0.0 if bool(outcome[0]) else 1.0
+
+
 def size_bucket(shares):
     if shares < 5:
         return '<5'
@@ -210,6 +219,7 @@ def activity_lead_analysis(closed, opened):
     """
     recs = clean_single_leg_no(closed, opened)
     meta = {x['cid']: x for x in recs}
+    outcomes = tae.load_outcomes()
     rows, seen = [], set()
     paths = (sorted(glob.glob('data/activity_samples/*.jsonl')) +
              sorted(glob.glob('data/activity_windows/*.jsonl')))
@@ -224,7 +234,10 @@ def activity_lead_analysis(closed, opened):
                 continue
             cid = r.get('conditionId')
             x = meta.get(cid)
-            if not x or not x.get('end_date') or not x.get('end_date') <= '2026-10-19':
+            if not x or not x.get('end_date'):
+                continue
+            win = settled_no_win(outcomes, cid)
+            if win is None:
                 continue
             key = (r.get('transactionHash'), r.get('timestamp'), cid,
                    r.get('asset'), r.get('size'), r.get('price'))
@@ -244,7 +257,7 @@ def activity_lead_analysis(closed, opened):
             if not (0 < lead <= 120) or not (0.70 <= px < 1.0):
                 continue
             rows.append(dict(ts=ts, px=px, size=size, lead=lead,
-                             win=1.0 if x['px'] >= 0.5 else 0.0,
+                             win=win,
                              month=dt.datetime.fromtimestamp(
                                  ts, dt.timezone.utc).strftime('%Y-%m')))
     print('\n== target clean NO BUY timestamps (activity samples, not full feed) ==')

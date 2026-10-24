@@ -2,7 +2,7 @@
   "id": "q20_late200_max24",
   "created_utc": "2026-10-24T07:00:00Z",
   "status": "preregistered_not_run",
-  "hypothesis": "Hold the proven q200 3-12h book and add only a small 12-24h NO carry sleeve. Target clean-NO activity shows +4.57c on 983 NO 0.80-0.90 shares and +4.94c on 1,194 NO 0.90-0.95 shares at 12-24h; the 7-day print probe shows 42,228 shares/day crossing this band. The sleeve must add absolute profit without taking edge below 4.0c.",
+  "hypothesis": "Hold the proven q200 3-12h book and add only a small 12-24h NO carry sleeve. Target clean-NO activity shows +4.65c on 988 NO 0.80-0.90 shares and +4.95c on 1,199 NO 0.90-0.95 shares at 12-24h; the 7-day print probe shows 42,228 shares/day crossing this band. The sleeve must add absolute profit without taking edge below 4.0c.",
   "data": {
     "windows": [
       ["2026-10-14T12:00:00Z", "2026-10-15T12:00:00Z"],
