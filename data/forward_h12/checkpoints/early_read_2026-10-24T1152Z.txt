@@ -1,0 +1,49 @@
+EARLY READ ONLY — not a gate verdict.  All arms are <120h old; the
+FAIL labels below are the gate command run with min-age=0 and are
+expected for a 0.2–3.8h sample.  Read fills/buy/realized/eq_mkt only.
+
+### shadow_h12j100_8095 first=2026-10-24T00:00:34Z rc=0
+CARRY GATE min_age=0h min_unit=3.83c min_fills=0 min_buy=$0 settle_cov>=95% eq>0 realized>0 maxDD<25% since=2026-10-24T00:00:34Z
+arm                      age_h  fills     buy$  edge%   c/sh realized   eq_mkt  maxinv   maxDD   open$    cov  verdict
+shadow_h12j100_8095        3.8     62      954   1.50   0.81    14.30   -16.11     603  134.21     336 100.0%  FAIL:equnit
+  longterm  days=1/1 pos=1 (100%) worst=$+14 best=$+14  cohorts=1/1 pos=1 (100%) worst=$+14 best=$+14  events=10/4 pos=4 (100%) worst=$+0 best=$+14 top_event_profit=97%
+### shadow_h12j20_8095 first=2026-10-24T00:00:34Z rc=0
+CARRY GATE min_age=0h min_unit=3.83c min_fills=0 min_buy=$0 settle_cov>=95% eq>0 realized>0 maxDD<25% since=2026-10-24T00:00:34Z
+arm                      age_h  fills     buy$  edge%   c/sh realized   eq_mkt  maxinv   maxDD   open$    cov  verdict
+shadow_h12j20_8095         3.8     65      374   1.00   0.61     3.73   -25.60     234   81.54     175 100.0%  FAIL:equnit
+  longterm  days=1/1 pos=1 (100%) worst=$+4 best=$+4  cohorts=1/1 pos=1 (100%) worst=$+4 best=$+4  events=11/3 pos=3 (100%) worst=$+0 best=$+4 top_event_profit=95%
+### shadow_h12s4j300_8095 first=2026-10-24T00:00:34Z rc=0
+CARRY GATE min_age=0h min_unit=3.83c min_fills=0 min_buy=$0 settle_cov>=95% eq>0 realized>0 maxDD<25% since=2026-10-24T00:00:34Z
+arm                      age_h  fills     buy$  edge%   c/sh realized   eq_mkt  maxinv   maxDD   open$    cov  verdict
+shadow_h12s4j300_8095      3.8    131    2,461   0.82   0.58    20.14   -23.82   2,060  703.51   1,787 100.0%  FAIL:equnit
+  longterm  days=1/1 pos=1 (100%) worst=$+20 best=$+20  cohorts=1/1 pos=1 (100%) worst=$+20 best=$+20  events=27/9 pos=9 (100%) worst=$+0 best=$+12 top_event_profit=58%
+### shadow_h12s4j300c500_8095 first=2026-10-24T00:00:34Z rc=0
+CARRY GATE min_age=0h min_unit=3.83c min_fills=0 min_buy=$0 settle_cov>=95% eq>0 realized>0 maxDD<25% since=2026-10-24T00:00:34Z
+arm                      age_h  fills     buy$  edge%   c/sh realized   eq_mkt  maxinv   maxDD   open$    cov  verdict
+shadow_h12s4j300c500_809   3.8    109    2,511   0.44   0.35    10.94   -74.53   2,351  795.79   2,114 100.0%  FAIL:equnit
+  longterm  days=1/1 pos=1 (100%) worst=$+11 best=$+11  cohorts=1/1 pos=1 (100%) worst=$+11 best=$+11  events=28/9 pos=9 (100%) worst=$+0 best=$+3 top_event_profit=32%
+### shadow_h12s4j300m3c500_8095 first=2026-10-24T00:00:34Z rc=0
+CARRY GATE min_age=0h min_unit=3.83c min_fills=0 min_buy=$0 settle_cov>=95% eq>0 realized>0 maxDD<25% since=2026-10-24T00:00:34Z
+arm                      age_h  fills     buy$  edge%   c/sh realized   eq_mkt  maxinv   maxDD   open$    cov  verdict
+shadow_h12s4j300m3c500_8   3.8    109    2,511   0.44   0.35    10.94   -73.44   2,351  795.79   2,114 100.0%  FAIL:equnit
+  longterm  days=1/1 pos=1 (100%) worst=$+11 best=$+11  cohorts=1/1 pos=1 (100%) worst=$+11 best=$+11  events=28/9 pos=9 (100%) worst=$+0 best=$+3 top_event_profit=32%
+### shadow_h12s4j200m3c500_8095 first=2026-10-24T00:00:34Z rc=0
+CARRY GATE min_age=0h min_unit=3.83c min_fills=0 min_buy=$0 settle_cov>=95% eq>0 realized>0 maxDD<25% since=2026-10-24T00:00:34Z
+arm                      age_h  fills     buy$  edge%   c/sh realized   eq_mkt  maxinv   maxDD   open$    cov  verdict
+shadow_h12s4j200m3c500_8   3.8    142    2,383   0.86   0.61    20.46   -20.64   2,006  709.33   1,740 100.0%  FAIL:equnit
+  longterm  days=1/1 pos=1 (100%) worst=$+20 best=$+20  cohorts=1/1 pos=1 (100%) worst=$+20 best=$+20  events=29/9 pos=9 (100%) worst=$+0 best=$+12 top_event_profit=59%
+### shadow_h12s4j200m3c500_8090 first=2026-10-24T00:00:34Z rc=0
+CARRY GATE min_age=0h min_unit=3.83c min_fills=0 min_buy=$0 settle_cov>=95% eq>0 realized>0 maxDD<25% since=2026-10-24T00:00:34Z
+arm                      age_h  fills     buy$  edge%   c/sh realized   eq_mkt  maxinv   maxDD   open$    cov  verdict
+shadow_h12s4j200m3c500_8   3.8     21      533   0.11   0.09     0.60    -9.05     610  204.59     519 100.0%  FAIL:equnit
+  longterm  days=1/1 pos=1 (100%) worst=$+1 best=$+1  cohorts=1/1 pos=1 (100%) worst=$+1 best=$+1  events=14/1 pos=1 (100%) worst=$+1 best=$+1 top_event_profit=100%
+### shadow_h12q200m3c500_8095 first=2026-10-24T02:09:43Z rc=0
+CARRY GATE min_age=0h min_unit=3.83c min_fills=0 min_buy=$0 settle_cov>=95% eq>0 realized>0 maxDD<25% since=2026-10-24T02:09:43Z
+arm                      age_h  fills     buy$  edge%   c/sh realized   eq_mkt  maxinv   maxDD   open$    cov  verdict
+shadow_h12q200m3c500_809   1.7     19      282   0.37   0.30     1.05    -2.43     258   83.02     237 100.0%  FAIL:equnit
+  longterm  days=1/1 pos=1 (100%) worst=$+1 best=$+1  cohorts=1/1 pos=1 (100%) worst=$+1 best=$+1  events=8/1 pos=1 (100%) worst=$+1 best=$+1 top_event_profit=100%
+### shadow_h12q200m3c500d100_8095 first=2026-10-24T03:37:32Z rc=0
+CARRY GATE min_age=0h min_unit=3.83c min_fills=0 min_buy=$0 settle_cov>=95% eq>0 realized>0 maxDD<25% since=2026-10-24T03:37:32Z
+arm                      age_h  fills     buy$  edge%   c/sh realized   eq_mkt  maxinv   maxDD   open$    cov  verdict
+shadow_h12q200m3c500d100   0.2      1        8   0.00   0.00     0.00     0.06       9    0.04       8 100.0%  FAIL:realunit
+  longterm  days=1/0 pos=0 (0%) worst=$+0 best=$+0  cohorts=1/0 pos=0 (0%) worst=$+0 best=$+0  events=1/0 pos=0 (0%) worst=$+0 best=$+0 top_event_profit=0%
