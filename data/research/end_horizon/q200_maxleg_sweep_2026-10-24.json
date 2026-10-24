@@ -1,0 +1,65 @@
+{
+  "generated": "2026-10-24T18:40:00+08:00",
+  "purpose": "q200 cap100 max-leg micro-sweep; only exact-0.95 exclusion tested as a structural high-band tail filter",
+  "sweep": {
+    "0.95": {
+      "q1": {
+        "realized": 1563.33,
+        "shares": 33051.1,
+        "edge_c": 4.73,
+        "positive_windows": 7,
+        "maxinv": 4892.16,
+        "maxevent": 499.11
+      },
+      "q5": {
+        "realized": 562.14,
+        "shares": 13728.6,
+        "edge_c": 4.095,
+        "positive_windows": 5,
+        "maxinv": 2746.33,
+        "maxevent": 495.0
+      }
+    },
+    "0.949": {
+      "q1": {
+        "realized": 1556.19,
+        "shares": 31707.5,
+        "edge_c": 4.908,
+        "positive_windows": 7,
+        "maxinv": 4869.43,
+        "maxevent": 499.11
+      },
+      "q5": {
+        "realized": 530.55,
+        "shares": 13059.9,
+        "edge_c": 4.062,
+        "positive_windows": 5,
+        "maxinv": 2746.33,
+        "maxevent": 495.0
+      }
+    },
+    "0.94": {
+      "q1": {
+        "realized": 1433.88,
+        "shares": 28526.1,
+        "edge_c": 5.027,
+        "positive_windows": 6,
+        "maxinv": 4532.16,
+        "maxevent": 499.11
+      },
+      "q5": null
+    },
+    "0.93": {
+      "q1": {
+        "realized": 1288.0,
+        "shares": 25436.2,
+        "edge_c": 5.064,
+        "positive_windows": 6,
+        "maxinv": 4203.64,
+        "maxevent": 499.11
+      },
+      "q5": null
+    }
+  },
+  "decision": "Keep max-leg 0.95. 0.949 improves q1 edge by 0.18c but loses $7 absolute and q5 edge falls from 4.095c to 4.062c; 0.94/0.93 lose absolute and a positive window. No promotion."
+}
