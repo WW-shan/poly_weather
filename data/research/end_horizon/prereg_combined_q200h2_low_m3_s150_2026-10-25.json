@@ -1,7 +1,7 @@
 {
   "id": "combined_q200h2_low_m3_s150",
   "created_utc": "2026-10-24T20:51:42Z",
-  "status": "preregistered_before_forward_start",
+  "status": "forward_running",
   "hypothesis": "Raising the narrow low-band sleeve's minimum locked edge from 2c to 3c filters thin two-leg books, sharply improving unit edge and tail while a 150-share quote uses the spare inventory budget. The combined q200 h2 + low m3 s150 arm is expected to preserve at least 7c unit edge and beat the target eight-window strict upper bound, pending independent forward settlement.",
   "base": "combined_q200h2_low_s100_8095",
   "only_changes": [
@@ -116,9 +116,18 @@
   "forward": {
     "state_dir": "data/shadow_combined_q200h2_low_m3_s150_8095",
     "log": "logs_shadow_combined_q200h2_low_m3_s150_8095.txt",
-    "started": null,
-    "gate_120h": null,
-    "gate_30d": null
+    "process_start_utc": "2026-10-24T20:53:30Z",
+    "process_start_cst": "2026-10-25 04:53:30",
+    "watchdog_pid": 90553,
+    "shadow_pid": 90610,
+    "official_start_utc": "2026-10-24T20:54:39Z",
+    "official_start_cst": "2026-10-25 04:54:39",
+    "first_nonzero_quotes": 8,
+    "gate_120h_utc": "2026-10-29T20:54:39Z",
+    "gate_120h_cst": "2026-10-30 04:54:39",
+    "gate_30d_utc": "2026-11-23T20:54:39Z",
+    "gate_30d_cst": "2026-11-24 04:54:39",
+    "note": "Official start is the first nonzero heartbeat quote, not process start; first quotes were low-sleeve only because q200 was outside its 3-12h window."
   },
   "gates": {
     "120h": {
