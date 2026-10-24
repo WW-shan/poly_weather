@@ -263,8 +263,13 @@ def activity_lead_analysis(closed, opened):
             lead = (end - ts) / 3600.0
             if not (0 < lead <= 120) or not (0.70 <= px < 1.0):
                 continue
+            event = x.get('event') or cid
+            city_match = re.match(
+                r'^(?:highest|lowest)-temperature-in-(.+?)-on-[a-z]+-\d+-\d{4}$',
+                event)
             rows.append(dict(ts=ts, px=px, size=size, lead=lead,
-                             event=x.get('event') or cid,
+                             event=event,
+                             city=city_match.group(1) if city_match else '?',
                              win=win,
                              month=dt.datetime.fromtimestamp(
                                  ts, dt.timezone.utc).strftime('%Y-%m')))
@@ -353,6 +358,28 @@ def activity_lead_analysis(closed, opened):
                   f'{f"[{lo_ci:+.2f},{hi_ci:+.2f}]":>19}'
                   f'{sum(x[1] < 0 for x in clusters):7d}'
                   f'{top1:7.1%}{top5:7.1%}')
+
+    print('-- horizon month / city stability (0.80-0.95) --')
+    for lo, hi, label in ((12, 24, '12-24h'), (24, 48, '24-48h')):
+        rs = [r for r in rows
+              if lo <= r['lead'] < hi and 0.80 <= r['px'] < 0.95]
+        print(f'  {label} months:')
+        for month in sorted({r['month'] for r in rs}):
+            sub = [r for r in rs if r['month'] == month]
+            shares = sum(r['size'] for r in sub)
+            pnl = sum(r['size'] * (r['win'] - r['px']) for r in sub)
+            if shares:
+                print(f'    {month} n={len(sub):4d} sh={shares:7,.0f} '
+                      f'edge={pnl / shares * 100:+7.2f}c')
+        city_pnl = collections.defaultdict(float)
+        for r in rs:
+            city_pnl[r['city']] += r['size'] * (r['win'] - r['px'])
+        values = sorted(city_pnl.values(), reverse=True)
+        total = sum(values)
+        print(f'  {label} cities={len(city_pnl)} '
+              f'positive={sum(v > 0 for v in values)} '
+              f'top1={values[0] / total if total else 0:.1%} '
+              f'top5={sum(values[:5]) / total if total else 0:.1%}')
 
     print('-- NO 0.80-0.90 by fill size --')
     print(f"{'size':>8}{'n':>7}{'shares':>10}{'win':>8}{'edge_c':>9}")

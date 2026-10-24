@@ -71,6 +71,7 @@
     "fail": "keep q200 and do not add the 12-24h sleeve",
     "invalid": "if settlement coverage <95% or the allow-list hash differs, rerun or invalidate; never mark positions as settled"
   },
+  "priority_note": "max48 is now the primary capacity experiment; max24 is an isolation diagnostic after the 24-48h stability audit.",
   "notes": [
     "Do not run on the forward host while the official 120h sample is live; use a separate low-load host or wait for the gate.",
     "The max24 run isolates 12-24h before testing 24-48h; target 24-48h edge is higher, but our own old max24 minus max12 increment was only about 2.2c.",
