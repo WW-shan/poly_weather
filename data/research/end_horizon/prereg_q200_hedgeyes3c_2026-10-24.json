@@ -1,0 +1,96 @@
+{
+  "id": "q200_hedgeyes3c",
+  "created_utc": "2026-10-24T15:35:00Z",
+  "status": "preregistered_post_gate_candidate",
+  "hypothesis": "Keeping q200 NO initiation unchanged and adding a passive YES hedge that locks at least 3c reduces naked-NO tail risk enough to retain >=4c edge under 5x FIFO, at lower capacity than q200.",
+  "base": "shadow_h12q200m3c500_8095",
+  "only_changes": [
+    "--hedge-yes",
+    "--min-edge 0.03"
+  ],
+  "historical": {
+    "windows": "2026-10-14T12:00:00Z..2026-10-22T12:00:00Z (eight 24h windows)",
+    "q1": {
+      "fills": 494,
+      "buy_usd": 10620.89,
+      "shares": 12815.9,
+      "realized_usd": 620.06,
+      "edge_c": 4.84,
+      "positive_windows": "6/8",
+      "worst_window_usd": -65.87,
+      "max_inventory_usd": 1801.93,
+      "max_event_usd": 460.26,
+      "unresolved_usd": 0.0,
+      "top1_event_share": 0.097,
+      "top5_event_share": 0.400
+    },
+    "q5": {
+      "fills": 310,
+      "buy_usd": 6906.91,
+      "shares": 8166.4,
+      "realized_usd": 381.08,
+      "edge_c": 4.66,
+      "positive_windows": "6/8",
+      "worst_window_usd": -84.82,
+      "max_inventory_usd": 1115.0,
+      "max_event_usd": 497.07,
+      "unresolved_usd": 0.0,
+      "top1_event_share": 0.143,
+      "top5_event_share": 0.551
+    }
+  },
+  "oos": {
+    "window": "2026-10-22T12:00:00Z..2026-10-23T12:00:00Z",
+    "settlement_coverage": 0.986,
+    "q1": {
+      "fills": 45,
+      "buy_usd": 603.70,
+      "shares": 792.0,
+      "realized_usd": 71.52,
+      "edge_c": 9.03,
+      "unresolved_usd": 8.26,
+      "negative_events": 0
+    },
+    "q5": {
+      "fills": 24,
+      "buy_usd": 476.26,
+      "shares": 587.4,
+      "realized_usd": 60.76,
+      "edge_c": 10.34,
+      "unresolved_usd": 0.0,
+      "negative_events": 0
+    }
+  },
+  "excluded_oos": {
+    "window": "2026-10-23T12:00:00Z..2026-10-24T12:00:00Z",
+    "reason": "Only 8.5% of this window's buy notional had exact 0/1 settlement; not used for any decision."
+  },
+  "forward_config": {
+    "state_dir": "data/shadow_h12q200m3c500h3_8095",
+    "command": "python3 scripts/shadow.py --state-dir data/shadow_h12q200m3c500h3_8095 --highest-only --max-exposure 7500 --size 200 --max-yes-mid 0.7 --min-leg-price 0.80 --max-leg-price 0.95 --stable-3h 0.03 --max-no-spread 0.04 --prewarm-mid --fav-size 200 --fav-size-min 0.80 --premium-size 67 --premium-size-min 0.90 --improve 0 --ladder 3 --ladder-budget --book-keep 300 --min-hours-to-end 3 --max-hours-to-end 12 --max-event-exposure 500 --queue --queue-mult 1 --sticky --hedge-yes --min-edge 0.03 --cycle 30 --minutes 1440",
+    "start": "first nonzero quote after the q200/d100 120h gate; not process start"
+  },
+  "gates": {
+    "120h": {
+      "unit_edge_c_min": 3.83,
+      "fills_min": 200,
+      "buy_usd_min": 2000,
+      "settlement_coverage_min": 0.95,
+      "realized_positive": true,
+      "eq_mkt_positive": true,
+      "max_drawdown_frac_max": 0.25
+    },
+    "30d": {
+      "unit_edge_c_min": 4.0,
+      "positive_cohorts_min": 0.55,
+      "top_event_share_max": 0.25,
+      "coverage_and_capital_same_as_120h": true
+    }
+  },
+  "decision": {
+    "start_only_after": "q200/d100 120h gates, 2026-10-29 10:09/11:37 CST",
+    "do_not_replace": "q200/d100 remain the primary arms; this is an independent low-capacity hedge candidate",
+    "do_not_rescue": "If q200/d100 fail 120h, do not start this arm as a parameter rescue; it needs its own forward sample.",
+    "caveat": "The 3c value was chosen after seeing the 10-21 tail; q5/OOS are supportive but not a substitute for forward evidence."
+  }
+}
