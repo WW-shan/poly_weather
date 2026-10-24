@@ -246,6 +246,15 @@ def quote_bucket(b, cfg, inv=None, p_yes=None, p_alt=None):
             float(b['hours_to_end']) <= float(cfg.get('late_hours') or 12.0)):
         if allow_yes: y_sz = max(y_sz, int(late_sz))
         if allow_no: n_sz = max(n_sz, int(late_sz))
+    mid_sz = cfg.get('mid_size')
+    if (mid_sz and not pair_yes and not pair_no and
+            b.get('hours_to_end') is not None):
+        lo = float(cfg.get('mid_hours_lo') or 9.0)
+        hi = float(cfg.get('mid_hours_hi') or 12.0)
+        h = float(b['hours_to_end'])
+        if lo <= h < hi:
+            if allow_yes: y_sz = max(y_sz, int(mid_sz))
+            if allow_no: n_sz = max(n_sz, int(mid_sz))
     if pair_yes: y_sz = max(0, min(y_sz, int(pair_yes)))
     if pair_no:  n_sz = max(0, min(n_sz, int(pair_no)))
     # C10: size up the near-certain (>=0.90) leg.  The target desk's fills at

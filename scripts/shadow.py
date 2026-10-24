@@ -63,6 +63,7 @@ CFG = dict(size=20, min_size=5, min_edge=0.01, tick=0.001, improve=1,
            max_event_exposure=None,
            ladder=0, ladder_budget=False,
            min_hours_to_end=None, max_hours_to_end=None,
+           mid_size=None, mid_hours_lo=9.0, mid_hours_hi=12.0,
            min_leg_price=None, max_leg_price=None,
            stable_3h_tol=None, max_no_spread=None,
            nontoxic=False,
@@ -1016,6 +1017,13 @@ def main():
                     help='near-expiry size boost (capped by premium/favourite sizes)')
     ap.add_argument('--late-hours', type=float, default=12.0,
                     help='lookback for --late-size (default 12h)')
+    ap.add_argument('--mid-size', type=float, default=None,
+                    help='research: quote at least this size inside the '
+                         'mid-hours window (default off)')
+    ap.add_argument('--mid-hours-lo', type=float, default=9.0,
+                    help='mid-horizon lower bound in hours to expiry (default 9)')
+    ap.add_argument('--mid-hours-hi', type=float, default=12.0,
+                    help='mid-horizon upper bound in hours to expiry (default 12)')
     ap.add_argument('--pair-complete-at-cap', action='store_true',
                     help='C24: lift a held-leg completion quote to the highest '
                          'maker price that still locks min_edge, instead of '
@@ -1142,6 +1150,12 @@ def main():
         CFG['late_size'] = a.late_size
         CFG['late_hours'] = a.late_hours
         print(f"late_size = {a.late_size} within {a.late_hours}h", flush=True)
+    if a.mid_size is not None:
+        CFG['mid_size'] = a.mid_size
+        CFG['mid_hours_lo'] = a.mid_hours_lo
+        CFG['mid_hours_hi'] = a.mid_hours_hi
+        print(f"mid_size = {a.mid_size} for {a.mid_hours_lo:g}-"
+              f"{a.mid_hours_hi:g}h to expiry", flush=True)
     if a.pair_complete_at_cap:
         CFG['pair_complete_at_cap'] = True
         print("pair_complete_at_cap = True", flush=True)

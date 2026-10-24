@@ -324,6 +324,7 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
              exclude_cities=None,
              max_end=None, no_pair_completion=False,
              late_size=None, late_hours=12.0,
+             mid_size=None, mid_hours_lo=9.0, mid_hours_hi=12.0,
              min_vol24=0.0,
              max_touch_depth=None,
              cycle=30, book_age=900):
@@ -405,6 +406,8 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                                pair_complete_at_cap=pair_at_cap,
                                no_pair_completion=no_pair_completion,
                                late_size=late_size, late_hours=late_hours,
+                               mid_size=mid_size, mid_hours_lo=mid_hours_lo,
+                               mid_hours_hi=mid_hours_hi,
                                complete_naked=complete_naked,
                                min_hours_to_end=min_hours_to_end,
                                max_hours_to_end=max_hours_to_end,
@@ -711,6 +714,13 @@ def main():
                     help='near-expiry size boost (research)')
     ap.add_argument('--late-hours', type=float, default=12.0,
                     help='lookback for --late-size (default 12h)')
+    ap.add_argument('--mid-size', type=float, default=None,
+                    help='research: quote at least this size inside the '
+                         'mid-hours window (default off)')
+    ap.add_argument('--mid-hours-lo', type=float, default=9.0,
+                    help='mid-horizon lower bound in hours to expiry (default 9)')
+    ap.add_argument('--mid-hours-hi', type=float, default=12.0,
+                    help='mid-horizon upper bound in hours to expiry (default 12)')
     ap.add_argument('--complete-naked', action='store_true',
                     help='take the opposite ask to complete a pair when it still '
                          'locks min_edge (target-style taker completion)')
@@ -840,6 +850,8 @@ def main():
                      hedge_yes=a.hedge_yes,
                      no_pair_completion=a.no_pair_completion,
                      late_size=a.late_size, late_hours=a.late_hours,
+                     mid_size=a.mid_size, mid_hours_lo=a.mid_hours_lo,
+                     mid_hours_hi=a.mid_hours_hi,
                      min_vol24=a.min_vol24,
                      max_touch_depth=a.max_touch_depth,
                      complete_max_cost=a.complete_max_cost, queue=a.queue,

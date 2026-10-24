@@ -11874,6 +11874,11 @@ MERGE，不是纯 NO carry。该结果与主候选一致，不新增桶数过滤
 - 可检验的后续方向是**保留 3–9h 容量、只在 9–12h 放大 size** 的中段加码
   变体；当前前向窗口不调参，等 120h gate 后在独立环境回放。
 
+该实验开关已实现但**未启用**：`shadow.py` / `pair_shadow_replay.py` 新增
+`--mid-size`、`--mid-hours-lo`、`--mid-hours-hi`（默认关闭），
+`scripts/test_mid_horizon.py` 锁定 9–12h 加码、8h/12h 边界不变、以及
+0.90–0.95 premium cap 仍优先生效。前向臂没有重启，也没有使用该参数。
+
 ## 348. 桶型不能迁移：目标长期 exact 溢价在我们七窗里消失（2026-10-24 11:5x）
 
 目标长期 clean NO 0.80–0.90 的 exact 桶 realized +4.58c、between +2.55c、
