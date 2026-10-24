@@ -38,6 +38,34 @@ def test_shared_event_cap_drops_breaching_fill():
     assert result['strict_bounds'] == [-80, 20]
 
 
+def test_shared_exposure_cap_drops_breaching_fill():
+    fills = [
+        _fill('q', 'c1', 'no', 0.80, 100, 1),
+        _fill('low', 'c2', 'no', 0.80, 100, 2),
+    ]
+    result = csr.replay(fills, {}, {}, {'c1': 'e1', 'c2': 'e2'}, cutoff=100,
+                        exposure_cap=100)
+    assert result['fills'] == 1
+    assert result['dropped_fills'] == 1
+    assert round(result['max_inv'], 6) == 80
+    assert round(result['unresolved_cost'], 6) == 80
+    assert result['strict_bounds'] == [-80, 20]
+
+
+def test_shared_exposure_cap_allows_merge_to_free_budget():
+    fills = [
+        _fill('q', 'c1', 'no', 0.80, 100, 1),
+        _fill('low', 'c1', 'yes', 0.15, 100, 2),
+    ]
+    result = csr.replay(fills, {}, {}, {'c1': 'e1'}, cutoff=100,
+                        exposure_cap=100)
+    assert result['fills'] == 2
+    assert result['dropped_fills'] == 0
+    assert result['merged_sets'] == 100
+    assert round(result['max_inv'], 6) == 80
+    assert round(result['realized_usd'], 6) == 5
+
+
 def test_settlement_uses_only_true_outcome():
     fills = [_fill('q', 'c1', 'no', 0.80, 10, 1)]
     result = csr.replay(fills, {'c1': {'yes': False, 'no': True}},

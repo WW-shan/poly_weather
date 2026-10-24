@@ -8,6 +8,8 @@ re-quote; it re-accounts the buys from both sleeves as one portfolio:
 - inventory is held until the market's real end date and settled only from
   the strict 0/1 map in the fill logs;
 - optional shared per-event cost cap can reject fills that would breach it;
+- optional shared total-inventory cost cap can reject fills that would breach
+  the portfolio budget after accounting for pair merges;
 - unresolved positions remain visible and are used for strict bounds.
 """
 import argparse
@@ -66,7 +68,8 @@ def _merge_cost(pos, leg, qty, price):
 
 
 def replay(fills, settled, ends, event_of, cutoff,
-           event_cap=None, priority=('q', 'low'), initial_cash=10500.0):
+           event_cap=None, exposure_cap=None, priority=('q', 'low'),
+           initial_cash=10500.0):
     """Replay tagged buys as one portfolio and return accounting metrics."""
     positions = {}
     cash = float(initial_cash)
@@ -119,6 +122,10 @@ def replay(fills, settled, ends, event_of, cutoff,
                    for cond, pos in positions.items()
                    if event_of.get(cond, cond) == event)
 
+    def inventory_cost():
+        return sum(pos['yes_cost'] + pos['no_cost']
+                   for pos in positions.values())
+
     def refresh_peaks():
         nonlocal max_inv, max_event
         inventory = sum(pos['yes_cost'] + pos['no_cost']
@@ -145,6 +152,12 @@ def replay(fills, settled, ends, event_of, cutoff,
         if event_cap is not None:
             post_event = event_cost(event) - old_cost + post_cost
             if post_event > float(event_cap) + 1e-9:
+                dropped += 1
+                dropped_cost += qty * price
+                continue
+        if exposure_cap is not None:
+            post_inventory = inventory_cost() - old_cost + post_cost
+            if post_inventory > float(exposure_cap) + 1e-9:
                 dropped += 1
                 dropped_cost += qty * price
                 continue
@@ -196,7 +209,8 @@ def _event_concentration(event_pnl):
 
 
 def _window_results(q_windows, low_windows, settled, ends, event_of, cutoff,
-                    event_cap=None, priority=('q', 'low'), initial_cash=10500.0):
+                    event_cap=None, exposure_cap=None, priority=('q', 'low'),
+                    initial_cash=10500.0):
     rows = []
     for day in sorted(set(q_windows) & set(low_windows)):
         merged_settled = {}
@@ -204,7 +218,8 @@ def _window_results(q_windows, low_windows, settled, ends, event_of, cutoff,
         merged_settled.update(low_windows[day]['settled'])
         result = replay(q_windows[day]['fills'] + low_windows[day]['fills'],
                         merged_settled, ends, event_of, cutoff,
-                        event_cap=event_cap, priority=priority,
+                        event_cap=event_cap, exposure_cap=exposure_cap,
+                        priority=priority,
                         initial_cash=initial_cash)
         rows.append(dict(day=day, realized_usd=result['realized_usd'],
                          fills=result['fills'], shares=result['shares'],
@@ -225,7 +240,7 @@ def _metrics(result):
 
 
 def build_report(q_pattern, low_pattern, label, settle_cutoff,
-                 event_cap=500.0, initial_cash=10500.0):
+                 event_cap=500.0, exposure_cap=None, initial_cash=10500.0):
     tok, vol, tick, ends, keep = psr.load_meta('highest')
     event_of = {}
     for line in open('data/tape/universe_hist.jsonl', encoding='utf-8'):
@@ -250,21 +265,27 @@ def build_report(q_pattern, low_pattern, label, settle_cutoff,
     low_result = replay(low_fills, settled, ends, event_of, cutoff,
                         initial_cash=initial_cash)
     combined = replay(q_fills + low_fills, settled, ends, event_of, cutoff,
-                      initial_cash=initial_cash)
+                      exposure_cap=exposure_cap, initial_cash=initial_cash)
     capped = replay(q_fills + low_fills, settled, ends, event_of, cutoff,
-                    event_cap=event_cap, initial_cash=initial_cash)
+                    event_cap=event_cap, exposure_cap=exposure_cap,
+                    initial_cash=initial_cash)
 
     uncapped_windows = _window_results(q_windows, low_windows, settled, ends,
-                                       event_of, cutoff, initial_cash=initial_cash)
+                                       event_of, cutoff,
+                                       exposure_cap=exposure_cap,
+                                       initial_cash=initial_cash)
     capped_windows = _window_results(q_windows, low_windows, settled, ends,
-                                     event_of, cutoff, event_cap=event_cap)
+                                     event_of, cutoff, event_cap=event_cap,
+                                     exposure_cap=exposure_cap,
+                                     initial_cash=initial_cash)
     q_events = {event_of.get(f['cond'], f['cond']) for f in q_fills}
     low_events = {event_of.get(f['cond'], f['cond']) for f in low_fills}
     overlap = q_events & low_events
     report = dict(
         generated_utc=utc_now(), label=label,
         config=dict(settle_cutoff=settle_cutoff, event_cap=event_cap,
-                    initial_cash=initial_cash, q_pattern=q_pattern,
+                    exposure_cap=exposure_cap, initial_cash=initial_cash,
+                    q_pattern=q_pattern,
                     low_pattern=low_pattern),
         q=_metrics(q_result), low=_metrics(low_result),
         combined=_metrics(combined), capped=_metrics(capped),
@@ -290,11 +311,15 @@ def main():
     ap.add_argument('--label', required=True)
     ap.add_argument('--settle-cutoff', default='2026-10-27T12:00:00Z')
     ap.add_argument('--event-cap', type=float, default=500.0)
+    ap.add_argument('--max-exposure', type=float, default=None,
+                    help='shared total inventory-cost cap across both sleeves; '
+                         'post-hoc conservative filter, not a re-quote')
     ap.add_argument('--initial-cash', type=float, default=10500.0)
     ap.add_argument('--out', required=True)
     args = ap.parse_args()
     report = build_report(args.q_pattern, args.low_pattern, args.label,
-                          args.settle_cutoff, args.event_cap, args.initial_cash)
+                          args.settle_cutoff, args.event_cap,
+                          args.max_exposure, args.initial_cash)
     os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
     tmp = args.out + '.tmp'
     with open(tmp, 'w', encoding='utf-8') as fh:
