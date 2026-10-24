@@ -26,6 +26,25 @@ def run(b, **kw):
     return yo, no
 
 
+def test_premium_max_hours_blocks_only_high_band_long_dated():
+    high = bucket(0.04, 0.06, 0.94, 0.96, 13)
+    low = bucket(0.10, 0.12, 0.88, 0.90, 13)
+    common = dict(size=20, min_leg_price=0.80, max_leg_price=0.95,
+                  late_size=200, late_hours=12,
+                  premium_size=67, premium_size_min=0.90,
+                  premium_max_hours=12)
+    yo, no = run(high, **common)
+    assert yo is None and no is None, (yo, no)
+    yo, no = run(low, **common)
+    assert yo is None, yo
+    assert no and no['price'] == 0.88 and no['size'] == 20, no
+    _, no = run(bucket(0.04, 0.06, 0.94, 0.96, 10), **common)
+    assert no and no['price'] == 0.94 and no['size'] == 67, no
+    _, no = run(bucket(0.10, 0.12, 0.88, 0.90, 10), **common)
+    assert no and no['price'] == 0.88 and no['size'] == 200, no
+    print('premium_max_hours: 13h low=20, 13h high=none, 10h low=200, 10h high=67: OK')
+
+
 def main():
     b = bucket(0.10, 0.12, 0.88, 0.90, 10)
     yo, no = run(b)

@@ -311,6 +311,7 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
              pyes=None, gate=False, fav_frac=0.0, pair_at_cap=False,
              min_leg=None, max_leg=None, max_yes_mid=0.97, fav_size=None,
              fav_size_min=None, premium_size=None, premium_size_min=None,
+             premium_max_hours=None,
              max_no_spread=None, stable_3h=None, complete_naked=False,
              stable_hours=3.0,
              nontoxic=False, exclude_threshold=False, ladder=0,
@@ -402,6 +403,7 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                                              else fav_size_min),
                                premium_size=premium_size,
                                premium_size_min=premium_size_min,
+                               premium_max_hours=premium_max_hours,
                                fav_improve_frac=fav_frac,
                                pair_complete_at_cap=pair_at_cap,
                                no_pair_completion=no_pair_completion,
@@ -703,6 +705,9 @@ def main():
                          'down-size NO 0.90-0.95 after sizing up the 0.80-0.90 band')
     ap.add_argument('--premium-size-min', type=float, default=0.90,
                     help='price floor for --premium-size (default 0.90)')
+    ap.add_argument('--premium-max-hours', type=float, default=None,
+                    help='only initiate the premium band inside this many hours '
+                         'to close; lower-band quotes are unaffected')
     ap.add_argument('--max-no-spread', type=float)
     ap.add_argument('--max-touch-depth', type=float, default=None,
                     help='skip a join quote when the recorded touch depth ahead '
@@ -835,6 +840,7 @@ def main():
                      fav_size=a.fav_size, fav_size_min=a.fav_size_min,
                      premium_size=a.premium_size,
                      premium_size_min=a.premium_size_min,
+                     premium_max_hours=a.premium_max_hours,
                      max_no_spread=a.max_no_spread,
                      stable_3h=a.stable_3h, complete_naked=a.complete_naked,
                      stable_hours=a.stable_hours,

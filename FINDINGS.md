@@ -12773,6 +12773,44 @@ cap5/10/15/20 反事实也没有给出缩到 size10 的理由；只有在 max48 
 显示低带 10–20 股实际为负时，才另开 size10 诊断，且不得用本节的 33 笔执行
 样本单独改 gate。当前仍等 q200/d100 120h gate，NO-GO 不变。
 
+> **§376 后续更正（以此为准）：** 分带扫描发现 24–48h 高带全市场 print 只有
+> +1.13c，拖累整体；max48 降为全带对照，低带独立 sleeve 升为主候选。
+
 证据：`target_horizon_size_2026-10-24.json/.txt`、
 `target_24_48h_capacity_2026-10-24.txt`、`scripts/target_horizon_size.py`；
 tests `scripts/test_target_horizon_size.py`（3 passed）。
+
+## 376. 分带结论：24–48h 低带可做，高带不可机械外推；low24_48 升为主候选（2026-10-24 15:5x）
+
+在同一次 10-14→22、7 天、已结算、300s book、spread<4c、depth<100 的扫描里，
+把 low band 0.80–0.90 和 high band 0.90–0.95 互斥拆开后，结论与全带平均完全不同：
+
+| 口径 | 股/天 | size20 毛上限/天 | edge |
+|---|---:|---:|---:|
+| **低带 0.80–0.90** | **11,724** | **3,932** | **+7.53c** |
+| 低带 stable3h | 5,020 | 1,791 | +7.75c |
+| 低带 unstable | 6,704 | 2,142 | +7.36c |
+| **高带 0.90–0.95** | **8,593** | **3,563** | **+1.13c** |
+| 高带 stable3h | 5,326 | 2,154 | +1.11c |
+| 高带 unstable | 3,267 | 1,409 | +1.17c |
+
+- 低带的 stable/unstable edge 几乎一样（+7.75c 对 +7.36c），但 stable3h 把容量
+  砍掉一半以上；因此低带 sleeve 不需要 stable3h。高带无论 stable 与否都只有
+  +1.1c，继续把 0.90–0.95 挂到 24–48h 只会稀释低带。
+- 目标高带 24–48h 的 +7.33c 是它的选桶/预测优势，不是全市场可机械复制的
+  carry；目标低带 +7.09c 则与全市场低带 +7.53c 基本一致，可直接作为我们的
+  结构先验。
+- 新主候选：独立 **24–48h、NO 0.80–0.90、size20、无 stable3h、spread4、
+  depth100、queue1/sticky** sleeve。八窗贡献门槛 **≥$350**、edge **≥4.0c**、
+  至少 6/8 正窗、覆盖 ≥95%；若通过，再与 q200 合并测试。预注册：
+  `prereg_q20_low24_48_nostable_2026-10-24.json`。
+- 同时保留组合变体 `prereg_q20_low48_high12_2026-10-24.json`：低带到 48h，
+  高带只在 12h 内，用 `premium_max_hours` 实现；这是诊断/对照，不是首选。
+  原 `q20_late200_max48` 保留为全带对照，max24 继续只是诊断。
+- 代码已加 `premium_max_hours`（initiation-only，pair completion 仍可补腿），
+  并在 `quote_engine`/`shadow`/`pair_shadow_replay` 打通；单元测试覆盖
+  “13h 低带 20 股、13h 高带不报、10h 低带 200 股、10h 高带 67 股”。
+
+证据：`max48_band_stable_size_2026-10-24.txt`、
+`prereg_q20_low24_48_nostable_2026-10-24.json`、
+`prereg_q20_low48_high12_2026-10-24.json`；代码 tests 见 §375 与本轮提交。

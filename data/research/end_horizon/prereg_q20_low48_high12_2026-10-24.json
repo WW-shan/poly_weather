@@ -1,0 +1,82 @@
+{
+  "id": "q20_low48_high12",
+  "created_utc": "2026-10-24T07:45:00Z",
+  "status": "preregistered_not_run",
+  "hypothesis": "24-48h broad-market print edge is concentrated in the 0.80-0.90 low band (+7.34c, 12,114 shares/day, size20 cap 4,204/day), while the 0.90-0.95 high band has only about +1.1c all-market edge even after spread/depth filters. The target's +7.33c high-band edge is likely selection-dependent. Extend only the low band to 48h and keep high-band initiation inside 12h; keep the q200 late-size200 sleeve inside 12h.",
+  "data": {
+    "windows": [
+      ["2026-10-14T12:00:00Z", "2026-10-15T12:00:00Z"],
+      ["2026-10-15T12:00:00Z", "2026-10-16T12:00:00Z"],
+      ["2026-10-16T12:00:00Z", "2026-10-17T12:00:00Z"],
+      ["2026-10-17T12:00:00Z", "2026-10-18T12:00:00Z"],
+      ["2026-10-18T12:00:00Z", "2026-10-19T12:00:00Z"],
+      ["2026-10-19T12:00:00Z", "2026-10-20T12:00:00Z"],
+      ["2026-10-20T12:00:00Z", "2026-10-21T12:00:00Z"],
+      ["2026-10-21T12:00:00Z", "2026-10-22T12:00:00Z"]
+    ],
+    "allow_list": "data/research/end_horizon/allow_5954_universe_hist_20261023T1630Z.json",
+    "allow_list_sha256": "43c36a385e0c0ddf946a3d8c80ddbcb3e9137a5b461b63b6525ebc88195e71dc",
+    "settle_cutoff": "2026-10-27T12:00:00Z",
+    "run_after": "q200/d100 120h gates and >=95% settlement coverage through 2026-10-24"
+  },
+  "config": {
+    "family": "highest",
+    "size": 20,
+    "late_size": 200,
+    "late_hours": 12,
+    "fav_size": 20,
+    "fav_size_min": 0.8,
+    "premium_size": 67,
+    "premium_size_min": 0.9,
+    "premium_max_hours": 12,
+    "min_leg": 0.8,
+    "max_leg": 0.95,
+    "max_yes_mid": 0.7,
+    "stable_3h": 0.03,
+    "max_no_spread": 0.04,
+    "min_hours_to_end": 3,
+    "max_hours_to_end": 48,
+    "max_event_exposure": 500,
+    "max_touch_depth": 100,
+    "ladder": 3,
+    "ladder_budget": true,
+    "queue": true,
+    "queue_mult": 1,
+    "sticky": true,
+    "improve": 0,
+    "cycle": 30,
+    "book_age": 300,
+    "exposure": 7500
+  },
+  "command_template": "python3 scripts/pair_shadow_replay.py --start {start} --end {end} --size 20 --late-size 200 --late-hours 12 --fav-size 20 --fav-size-min 0.80 --premium-size 67 --premium-size-min 0.90 --premium-max-hours 12 --min-leg 0.80 --max-leg 0.95 --max-yes-mid 0.70 --stable-3h 0.03 --max-no-spread 0.04 --min-hours-to-end 3 --max-hours-to-end 48 --max-event-exposure 500 --max-touch-depth 100 --ladder 3 --ladder-budget --queue --queue-mult 1 --sticky --improve 0 --cycle 30 --book-age 300 --settle-cutoff 2026-10-27T12:00:00Z --allow-file data/research/end_horizon/allow_5954_universe_hist_20261023T1630Z.json --fill-size-report --fill-log-out /tmp/q20_low48_high12_{date}.json",
+  "evaluation": {
+    "required_unit_edge_c": 4.0,
+    "required_absolute_total_usd": 1900,
+    "required_settlement_coverage": 0.95,
+    "required_max_event_cost_usd": 500,
+    "required_max_inventory_usd": 7500,
+    "required_positive_windows": 6,
+    "diagnostics": {
+      "low_band_24_48_contribution_edge_c": "report separately; broad print prior +7.34c, target clean +7.09c",
+      "high_band_12h_contribution_edge_c": "report separately; do not extend high band past 12h",
+      "compare_to_max48": "same windows, same gates; low48/high12 should improve edge if high-band 24-48h dilution is real"
+    },
+    "baseline_8w": {
+      "total_usd": 1563.06,
+      "shares": 33051.08,
+      "unit_edge_c": 4.729
+    }
+  },
+  "decision": {
+    "pass": "if aggregate and low-band 24-48h diagnostics pass, consider a forward satellite only after the q200/d100 gate; no live money without the full gate",
+    "fail": "keep the q200 3-12h book and do not extend beyond 12h",
+    "invalid": "if settlement coverage <95% or allow-list hash differs, rerun or invalidate"
+  },
+  "notes": [
+    "premium_max_hours is an initiation-only gate; pair completion can still re-enable a held-leg hedge.",
+    "fav_size=20 prevents the old 200-share favourite sizing from leaking into the 12-48h low-band sleeve; late_size=200 handles only <=12h.",
+    "The original q20_late200_max48 experiment remains the all-band comparison. This variant is the evidence-driven primary candidate.",
+    "Do not run on the forward host while the official 120h sample is live.",
+    "Settle cutoff is 2026-10-27T12:00:00Z to allow conditions ending on 2026-10-24."
+  ]
+}

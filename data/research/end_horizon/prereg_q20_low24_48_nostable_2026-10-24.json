@@ -1,0 +1,73 @@
+{
+  "id": "q20_low24_48_nostable",
+  "created_utc": "2026-10-24T07:55:00Z",
+  "status": "preregistered_not_run",
+  "priority": "primary_candidate",
+  "hypothesis": "The 24-48h low band NO 0.80-0.90 has broad print edge +7.53c (11,724 shares/day; size20 cap 3,932/day). Stable3h does not improve the low band (stable +7.75c vs unstable +7.36c) but cuts capacity by more than half. A separate low-band-only sleeve without stable3h should add at least $350 over eight windows with edge >=4c, enough to lift q200 above $1,900 and the target's known $1,606.59.",
+  "data": {
+    "windows": [
+      ["2026-10-14T12:00:00Z", "2026-10-15T12:00:00Z"],
+      ["2026-10-15T12:00:00Z", "2026-10-16T12:00:00Z"],
+      ["2026-10-16T12:00:00Z", "2026-10-17T12:00:00Z"],
+      ["2026-10-17T12:00:00Z", "2026-10-18T12:00:00Z"],
+      ["2026-10-18T12:00:00Z", "2026-10-19T12:00:00Z"],
+      ["2026-10-19T12:00:00Z", "2026-10-20T12:00:00Z"],
+      ["2026-10-20T12:00:00Z", "2026-10-21T12:00:00Z"],
+      ["2026-10-21T12:00:00Z", "2026-10-22T12:00:00Z"]
+    ],
+    "allow_list": "data/research/end_horizon/allow_5954_universe_hist_20261023T1630Z.json",
+    "allow_list_sha256": "43c36a385e0c0ddf946a3d8c80ddbcb3e9137a5b461b63b6525ebc88195e71dc",
+    "settle_cutoff": "2026-10-27T12:00:00Z",
+    "run_after": "q200/d100 120h gates and >=95% settlement coverage through 2026-10-24"
+  },
+  "config": {
+    "family": "highest",
+    "size": 20,
+    "fav_size": 20,
+    "fav_size_min": 0.8,
+    "min_leg": 0.8,
+    "max_leg": 0.9,
+    "max_yes_mid": 0.7,
+    "min_hours_to_end": 24,
+    "max_hours_to_end": 48,
+    "stable_3h": null,
+    "max_no_spread": 0.04,
+    "max_event_exposure": 500,
+    "max_touch_depth": 100,
+    "ladder": 3,
+    "ladder_budget": true,
+    "queue": true,
+    "queue_mult": 1,
+    "sticky": true,
+    "improve": 0,
+    "cycle": 30,
+    "book_age": 300,
+    "exposure": 7500
+  },
+  "command_template": "python3 scripts/pair_shadow_replay.py --start {start} --end {end} --size 20 --fav-size 20 --fav-size-min 0.80 --min-leg 0.80 --max-leg 0.90 --max-yes-mid 0.70 --min-hours-to-end 24 --max-hours-to-end 48 --max-no-spread 0.04 --max-event-exposure 500 --max-touch-depth 100 --ladder 3 --ladder-budget --queue --queue-mult 1 --sticky --improve 0 --cycle 30 --book-age 300 --settle-cutoff 2026-10-27T12:00:00Z --allow-file data/research/end_horizon/allow_5954_universe_hist_20261023T1630Z.json --fill-size-report --fill-log-out /tmp/q20_low24_48_nostable_{date}.json",
+  "evaluation": {
+    "required_unit_edge_c": 4.0,
+    "required_incremental_total_usd": 350,
+    "required_settlement_coverage": 0.95,
+    "required_max_event_cost_usd": 500,
+    "required_max_inventory_usd": 7500,
+    "required_positive_windows": 6,
+    "diagnostics": {
+      "target_gap": "q200 8w +$1,563.06 vs target known +$1,606.59; +$350 puts the combined sleeve above $1,900",
+      "low_band_edge_reference": "broad print +7.53c; target clean low band +7.09c; size20 cap 3,932/day",
+      "capital_report": "report actual maxinv and cash percentiles; do not assume the $7.5K cap is used",
+      "compare_to_stable_variant": "stable3h low band +7.75c but only 5,020 shares/day and 1,790 size20 cap/day"
+    }
+  },
+  "decision": {
+    "pass": "if contribution >= $350, edge >=4c, >=6/8 positive windows and coverage >=95%, test the combined q200 + low-band sleeve after the q200/d100 gate; no live money without the full gate",
+    "fail": "keep q200 3-12h only; do not force a 24-48h sleeve",
+    "invalid": "if settlement coverage <95% or allow-list hash differs, rerun or invalidate"
+  },
+  "notes": [
+    "This is an independent 24-48h low-band sleeve, not a modification of the current q200 arm.",
+    "stable3h is intentionally disabled because it did not improve low-band edge and cut capacity by more than half.",
+    "Pair completion remains enabled; min_leg=0.80 blocks naked cheap-YES initiation.",
+    "No live capital until the q200/d100 120h gates and the full combined pass are verified."
+  ]
+}

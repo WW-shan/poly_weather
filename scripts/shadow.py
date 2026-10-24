@@ -66,6 +66,7 @@ CFG = dict(size=20, min_size=5, min_edge=0.01, tick=0.001, improve=1,
            mid_size=None, mid_hours_lo=9.0, mid_hours_hi=12.0,
            min_leg_price=None, max_leg_price=None,
            stable_3h_tol=None, max_no_spread=None,
+           premium_max_hours=None,
            nontoxic=False,
            exclude_threshold=False,
            hedge_yes=False,
@@ -988,6 +989,9 @@ def main():
                          'long-horizon data supports 0.80-0.90 > 0.90-0.95')
     ap.add_argument('--premium-size-min', type=float, default=None,
                     help='price floor for --premium-size (default 0.90)')
+    ap.add_argument('--premium-max-hours', type=float, default=None,
+                    help='only INITIATE the premium band inside this many hours '
+                         'to close; lower-band quotes are unaffected')
     ap.add_argument('--max-yes-mid', type=float, default=None,
                     help='C12: never quote a bucket whose YES mid is above this '
                          '(the target desk trades 0%% of shares above YES 0.7; '
@@ -1116,6 +1120,9 @@ def main():
     if a.premium_size_min is not None:
         CFG['premium_size_min'] = a.premium_size_min
         print(f"premium_size_min = {a.premium_size_min}", flush=True)
+    if a.premium_max_hours is not None:
+        CFG['premium_max_hours'] = a.premium_max_hours
+        print(f"premium_max_hours = {a.premium_max_hours}", flush=True)
     if a.improve is not None:
         CFG['improve'] = a.improve
         print(f"improve = {a.improve}", flush=True)

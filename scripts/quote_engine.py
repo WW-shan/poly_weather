@@ -158,6 +158,19 @@ def quote_bucket(b, cfg, inv=None, p_yes=None, p_alt=None):
         if qn > max_leg:
             allow_no = False
 
+    # Optional band-specific horizon: keep near-certain legs (>= premium_min)
+    # near expiry while allowing the lower band to extend farther out.  This is
+    # an INITIATION gate; pair completion below may still re-enable the leg.
+    premium_max_hours = cfg.get('premium_max_hours')
+    if (premium_max_hours is not None and
+            b.get('hours_to_end') is not None and
+            float(b['hours_to_end']) > float(premium_max_hours)):
+        premium_min = float(cfg.get('premium_size_min') or 0.90)
+        if qy >= premium_min:
+            allow_yes = False
+        if qn >= premium_min:
+            allow_no = False
+
     # NEVER complete a pair at a combined cost above $1.  We may already hold
     # one leg at a price that has since moved; bidding the other leg now can
     # lock a GUARANTEED loss (e.g. Yes@0.66 + No@0.60 = 1.26 -> -0.26/set).
