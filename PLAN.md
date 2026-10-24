@@ -427,6 +427,9 @@
    **lowest 单窗：** 1,931 个 lowest 条件、2,816 笔 print，但 q200 参数下
    **0 fills**；继续只做 highest temperature，lowest 保持 gate 后 watchlist。
    详见 §401。
+   **事后补腿否决：** 开仓不变、只用 `complete-naked` 补腿，0.95 上限把
+   最差窗改到 **−$240.15**，0.98 更差到 **−$319.82**，都不如基线
+   **−$274.30**；目标配对优势不能靠事后追 ask 复制。详见 §402。
 2. **当前前向窗口（2026-10-23 20:30 CST 干净重启）**：统一 `$7.5K`、
    `ladder3`、`--ladder-budget`、`book-age 300s`、`cycle 30s`、NO 0.80–0.95、
    stable3h≤3c、NO spread<2c。11:23:04Z 样本因 165 秒结算停顿 + recorder 代理
