@@ -1,0 +1,44 @@
+{
+ "scan_utc": "2026-10-24T04:21:21Z",
+ "universe_snapshot_utc": "2026-10-24T03:55:20Z",
+ "latest_conditions": 938,
+ "universe_rows": 1423,
+ "filters": {
+  "no_bid": "[0.80,0.95)",
+  "no_spread_max": 0.04,
+  "near_hours": "(0,12]",
+  "near3_12h": "[3,12]"
+ },
+ "by_family": {
+  "global_heat": {
+   "all": 12
+  },
+  "highest_temperature": {
+   "all": 584,
+   "no80_95_spread4": 107,
+   "near12h": 44,
+   "near3_12h": 44
+  },
+  "lowest_temperature": {
+   "all": 113,
+   "no80_95_spread4": 8,
+   "near12h": 1,
+   "near3_12h": 1
+  },
+  "precipitation": {
+   "all": 33,
+   "no80_95_spread4": 3
+  },
+  "snow": {
+   "all": 29
+  },
+  "typhoon_hurricane": {
+   "all": 17,
+   "no80_95_spread4": 8
+  },
+  "wind": {
+   "all": 7
+  }
+ },
+ "caveat": "Current-book snapshot only; not a historical settlement proof. Families not listed had zero matching weather conditions in latest universe."
+}

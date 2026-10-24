@@ -26,6 +26,17 @@ after the 10:28 stall. Do not run heavy replays on the forward host during the
 120h sample; use a separate host or accept a recorded gap. A gap is not a
 strategy loss or a reason to move the official start.
 
+**2026-10-24 12:02 CST weather-refresh gap (fixed):** all official arms
+stalled for **181s** while `shadow.load_pyes()` synchronously refreshed stale
+weather probs. The recorder stayed healthy and new probs files appeared at
+12:04:54–12:05:04, matching the recovery. A supervised
+`scripts/weather_daemon.py` now refreshes every 20 minutes; `shadow.load_pyes()`
+only reads the last complete snapshot. Watchdog was restarted at 12:27:45 and
+all 15 arms at 12:30:47. q200's own restart gap was ~59s; official first-quote
+clocks did not move. A controlled out-of-band refresh at 12:32:54 took 59.6s
+while q200 kept its normal 30s cadence. Full suite: 212 passed; all 15 ledgers
+have 0 real mismatches and 0 stale replays. See FINDINGS §353.
+
 | arm | size / premium | NO spread | state |
 |---|---:|---:|---|
 | `shadow_h12j100_8095` | 100 / 50 | < 2c | running, quoted since 00:00:34Z |

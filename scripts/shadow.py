@@ -24,7 +24,7 @@ desk's re-quoting behaviour.
 import sys, os, json, re, time, glob, argparse, signal, random
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from quote_engine import quote_bucket
-from weather import annotate as weather_annotate, WDIR as WDIR_
+from weather import WDIR as WDIR_
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.chdir(ROOT)
@@ -361,14 +361,34 @@ def load_universe(path=None):
         if 'end' in r: tok.setdefault('_end', {}).setdefault(r['conditionId'], r['end'])
     return uni, tok, vol, tick
 
+_PYES_STALE_WARN = {'at': 0.0}
+
+
 def load_pyes(max_age=2700):
+    """Read the latest complete weather snapshot without blocking the desk.
+
+    Weather refresh runs in scripts/weather_daemon.py.  A stale snapshot is
+    preferable to a synchronous 2-minute forecast/METAR fetch inside every
+    quote cycle.  p_yes still feeds the dead-leg gate, quote instrumentation
+    (q_pyes) and eq_wx; the official carry arms' main price/spread/stable
+    selection does not require minute-fresh weather data.
+    """
     fs = sorted(glob.glob(os.path.join(WDIR_, 'probs_*.json')))
-    if not fs or time.time() - os.path.getmtime(fs[-1]) > max_age:
-        weather_annotate()
-        fs = sorted(glob.glob(os.path.join(WDIR_, 'probs_*.json')))
-    if not fs: return {}, {}
-    d = json.load(open(fs[-1]))
-    return {r['cond']: r['p_yes'] for r in d['rows']}, d
+    if not fs:
+        return {}, {}
+    for path in reversed(fs):
+        try:
+            d = json.load(open(path))
+        except Exception:
+            continue
+        age = time.time() - os.path.getmtime(path)
+        if age > max_age and time.time() - _PYES_STALE_WARN['at'] > 600:
+            print(f'p_yes snapshot stale ({age / 60:.0f}min); '
+                  f'using {os.path.basename(path)} until weather_daemon refreshes',
+                  flush=True)
+            _PYES_STALE_WARN['at'] = time.time()
+        return {r['cond']: r['p_yes'] for r in d.get('rows', [])}, d
+    return {}, {}
 
 # ---------------------------------------------------------------- fills
 def process_prints(prints, st, events_fh, now):

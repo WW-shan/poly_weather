@@ -254,3 +254,25 @@ never backfilled or converted into a new start time.
 - Settlement: active-arm cohort 10-22 20%, 10-23 79%; but the full highest
   universe is only 10-22 138/519=26.6%, 10-23 355/510=69.6%. Both are far
   from 95%, so the eighth historical window is not yet admissible.
+
+## 2026-10-24 12:35 CST — weather-refresh quote stall fixed
+
+- **12:02:22–12:05:46 CST:** all official arms stopped updating quotes for
+  **181s**. Cycle 224 took 105.7–124.7s per arm; recorder stayed healthy.
+- Root cause: `shadow.load_pyes()` synchronously called `weather.annotate()`
+  when the probs snapshot was older than 45 minutes. Probs files written at
+  12:04:54–12:05:04 match the recovery time.
+- Fix: new supervised `scripts/weather_daemon.py` refreshes every 20 minutes;
+  `shadow.load_pyes()` now reads the last complete snapshot and never fetches
+  inline. Full suite: **212 passed**.
+- Watchdog restarted 12:27:45 CST; all 15 official arms restarted 12:30:47 CST.
+  q200's own restart gap was ~59s (12:29:54→12:30:53). Official first-quote
+  clocks were not changed; gaps are recorded, never backfilled.
+- Ledger audit after restart: 9 h12 + 6 forward3 arms all have 0 real
+  mismatches and 0 stale replays. h8l3j20 has one historical duplicate event
+  group but no real mismatch.
+- Controlled evidence: weather refresh at 12:32:54 took **59.6s** while q200
+  cycles 279–282 continued at the normal 30s cadence. No quote gap.
+- 12:35 read: q200 age 2.42h, 43 fills, realized +$4.54, eq_mkt −$29.65,
+  open $674; d100 age 0.96h, 24 fills, realized $0, eq_mkt −$27.79, open $513.
+  Both remain far below the 120h gate.

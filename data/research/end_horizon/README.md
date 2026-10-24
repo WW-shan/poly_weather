@@ -241,3 +241,27 @@ City review is in `max12_city_concentration.json` and
 Moscow/Paris are positive in the target's six-month clean-NO sample, so the
 local seven-day losses are not used to build an exclusion list. Mexico City is
 negative in both target bands but only has two local events; watch only.
+
+## 2026-10-24: first-leg sequence and weather-family capacity
+
+`scripts/target_first_leg.py` decomposes 15 complete, well-covered 24h target
+activity windows by first leg and pair-completion delay. Results:
+
+- 7,978 resolved highest-temperature conditions; 329 unresolved excluded.
+- Paired conditions: NO-first **0.43c** (270,409 shares), YES-first
+  **0.83c** (177,209 shares). First-leg directional settlement edge is only
+  **+1.54c / +1.37c**, so first-leg side is not an independent alpha.
+- First-leg NO 0.80-0.90 / 0.90-0.95 remains positive at **+1.23c / +1.82c**;
+  0.50-0.70 is flat and 0.95+ is negative.
+- Fast pairing is not better: 0-15m **-0.28c**, 1-3h **-0.08c**, 6-12h
+  **+1.30c**, 12h+ **+0.36c**. Do not add a 15-minute flatten rule.
+
+Artifacts: `target_first_leg_15w_2026-10-24.txt/.json`. This line is closed;
+no forward arm was added or changed.
+
+The current-book capacity screen is in
+`weather_family_capacity_2026-10-24T0416Z.json`. With NO 0.80-0.95,
+spread <=4c and 3-12h to expiry, only highest has meaningful near-term
+capacity (44 conditions); lowest has 1; precipitation, snow, typhoon and wind
+have none. Non-highest families remain out of the current strategy, with
+lowest only as a post-gate watchlist.

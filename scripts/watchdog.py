@@ -75,6 +75,13 @@ PROCS = {
                  ['python3', 'scripts/sweeper.py', '--minutes', '1440', '--workers', '4',
                   '--hours', '6', '--refresh-every', '1800'],
                  'scripts/sweeper.py'),
+    # Weather probability refresh is deliberately outside shadow.py: calling
+    # it from every quote loop stalled all 15 official arms for ~2 min on
+    # 2026-10-24 12:02 CST.
+    'weather': ('logs_weather.txt',
+                ['python3', 'scripts/weather_daemon.py', '--interval', '1200',
+                 '--timeout', '900', '--minutes', '1440'],
+                'scripts/weather_daemon.py'),
     'shadow':   ('logs_shadow.txt',
                  ['python3', 'scripts/shadow.py', '--minutes', '1440', '--cycle', '90'],
                  'scripts/shadow.py --minutes'),
@@ -1068,7 +1075,7 @@ PROCS = {
 # `--all-arms` restores the old behaviour when a historical arm is needed.
 ACTIVE_DAEMONS = frozenset({
     'recorder', 'sweeper', 'adjudicate', 'post_settle', 'prereg',
-    'finalize_watch', 'scan_tags',
+    'finalize_watch', 'scan_tags', 'weather',
     'shadow_h8l3j20_8095', 'shadow_h8l3j100_8095',
     'shadow_h8tier_8090_9095', 'shadow_h8l3f100_8095',
     'shadow_h8l3f50_8095', 'shadow_h8l3f20_8095',
