@@ -16,12 +16,14 @@ import time
 USER = '0x496f76bd5cf4c2819c710ae90ed1c84b2dc6fa5d'
 BASE = ('https://data-api.polymarket.com/activity?user=' + USER +
         '&limit=500&end=')
+PROXY = os.environ.get('PM_PROXY', 'socks5h://127.0.0.1:10808')
 
 
 def fetch(end, tries=4):
     last = None
     for attempt in range(tries):
-        p = subprocess.run(['curl', '-sS', '--max-time', '30', BASE + str(end)],
+        p = subprocess.run(['curl', '-sS', '--max-time', '30', '-x', PROXY,
+                            BASE + str(end)],
                            capture_output=True, text=True)
         if p.returncode == 0 and p.stdout.strip():
             try:
