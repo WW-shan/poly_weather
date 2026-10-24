@@ -45,5 +45,25 @@
       ]
     }
   },
-  "decision": "Reject max6/max8. max12 remains best on absolute, edge and positive windows; later entry reduces volume too much and max8 edge collapses to 2.31c. No forward change."
+  "decision": "Reject max6/max8 and late-size 300/400 at 6h. max12 baseline remains best on absolute, edge and worst-window. No forward change.",
+  "late_size_6h": {
+    "late300": {
+      "realized": 1426.33,
+      "shares": 32803.8,
+      "edge_c": 4.348,
+      "positive_windows": 7,
+      "worst_window": -351.38,
+      "maxinv": 4910.28,
+      "maxevent": 499.11
+    },
+    "late400": {
+      "realized": 1392.51,
+      "shares": 32493.7,
+      "edge_c": 4.285,
+      "positive_windows": 7,
+      "worst_window": -350.67,
+      "maxinv": 4939.3,
+      "maxevent": 499.11
+    }
+  }
 }
