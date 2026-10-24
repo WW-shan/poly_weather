@@ -11594,6 +11594,9 @@ quote 时 touch 深度的 FIFO queue；live `shadow.py` 一直**忽略 queue**�
 
 - q1 两窗逐项复现原始 fillgen（210/5,787/+$453 与 231/7,098/+$541），
   所以历史 +$1,791 / 31,566 股 / 5.67c 本身没有错；它一直是 **q1**。
+- 修正 loader 后重跑完整七窗 q1：**1,212 fills / 31,561 股 / +$1,792 /
+  5.68c**，与旧 +$1,791 / 31,566 / 5.67c 在舍入内一致。逐窗见
+  `size200_m3c500_7w_q1_verify_2026-10-24.txt`。
 - no-queue 把 fills/股数放大约 2 倍，绝对额更高，但单位 edge 更低。七条原始
   h12 臂没有 queue 模型，因此只能当 **upper bound**，不能单独据此上真钱。
 - 同时修复 `fill_model.load_prints()` 的去重键：加入 wallet 后 unique prints
@@ -11607,4 +11610,5 @@ quote 时 touch 深度的 FIFO queue；live `shadow.py` 一直**忽略 queue**�
 upper-bound/成交节奏对照。**live 前必须以 queue 臂（或真实 probe）通过为准，
 no-queue 臂单独 PASS 不够。** 门槛不变，仍 **NO-GO、不碰真钱**。
 
-证据：`queue_vs_noqueue_2026-10-24.txt`。
+证据：`queue_vs_noqueue_2026-10-24.txt`、
+`size200_m3c500_7w_q1_verify_2026-10-24.txt`。

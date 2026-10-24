@@ -1,0 +1,19 @@
+size200 m3 cap500 q1 — seven-window verification after wallet-aware print dedupe
+2026-10-24; q1 = forced fav-size 200 + --queue --queue-mult 1 --sticky
+universe allow-list: 5,954 highest-temperature conditions as of 00:30 CST
+
+start         fills   buy$   shares   realized   maxinv
+2026-10-14      111   2,507    3,070      -$193    2,297
+2026-10-15      210   4,462    5,787      +$453    3,799
+2026-10-16      231   5,800    7,098      +$541    5,305
+2026-10-17      115   3,099    3,592      +$388    3,018
+2026-10-18      189   3,229    4,183      +$243    2,784
+2026-10-19      140   2,968    3,650      +$162    2,680
+2026-10-20      216   3,417    4,181      +$198    3,078
+
+AGGREGATE      1,212  25,482   31,561      +$1,792  5,305
+UNIT EDGE      5.68c/share
+
+Old headline:  +$1,791 / 31,566 shares / 5.67c / 6-of-7.
+The difference is rounding/loader drift; q1 is reproducible after the
+wallet-aware de-dup fix.  The no-queue variant is not this result.
