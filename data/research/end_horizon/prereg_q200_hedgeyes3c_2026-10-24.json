@@ -61,6 +61,27 @@
       "negative_events": 0
     }
   },
+  "oos_early_10_13": {
+    "window": "2026-10-13T14:08:05Z..2026-10-14T12:00:00Z",
+    "settlement_coverage": 1.0,
+    "q1": {
+      "fills": 8,
+      "buy_usd": 100.0,
+      "shares": 108.0,
+      "realized_usd": 8.0,
+      "edge_c": 7.59,
+      "negative_events": 0
+    },
+    "q5": {
+      "fills": 4,
+      "buy_usd": 38.0,
+      "shares": 40.0,
+      "realized_usd": 3.0,
+      "edge_c": 6.78,
+      "negative_events": 0
+    },
+    "caveat": "Tiny sample (8/4 fills); directional support only, not a gate."
+  },
   "excluded_oos": {
     "window": "2026-10-23T12:00:00Z..2026-10-24T12:00:00Z",
     "reason": "Only 8.5% of this window's buy notional had exact 0/1 settlement; not used for any decision."
