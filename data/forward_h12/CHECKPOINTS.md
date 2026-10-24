@@ -244,3 +244,12 @@ never backfilled or converted into a new start time.
   quoting 4 of those 5; the missing one was Karachi 10-25, about 32h to
   expiry and outside the pre-registered 3–12h window. This is coverage
   sanity only; target BUYs are not seller flow and do not imply our fills.
+
+## 2026-10-24 12:00 CST — four-hour snapshot
+
+- q200: age 1.84h, 22 fills, realized +$1.05, eq_mkt +$1.89, open $266.
+- d100: age 0.38h, 4 fills, realized $0, eq_mkt +$0.19, open $41.
+- Both ledgers OK; no new quote gap after 11:17. These are early reads, far
+  below the 120h gate.
+- Settlement: 10-22 cohort 20%, 10-23 cohort 79%, so the eighth historical
+  window is not yet admissible.
