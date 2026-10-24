@@ -320,6 +320,22 @@ never backfilled or converted into a new start time.
 - `reward_watch.py` ceiling is **$36.61/day per arm** over four visible
   markets; it is not in shadow P&L, the 120h gate, or the 30-day gate.
 
+## 2026-10-24 14:20 CST — eighth-window out-of-sample replay
+
+- Calibrated exact q200 parameters (including min-leg 0.80, max-leg 0.95,
+  max-yes-mid 0.7) and the 5,954-condition allow-list reproduced the
+  10-14 control: **101 fills / 2,441 shares / +$18**.
+- Eighth window 10-21→22 baseline: **196 fills / 3,962 shares / −$274 /
+  −6.92c**, coverage 98.6%, unresolved $41. No-cap baseline was −$263.
+  The two largest losses were 200-share NO fills at SF 0.83 (−$166) and
+  Miami 0.80 (−$160); six of 40 events were negative.
+- 0.85–0.95: **+$80** on the eighth window, but seven-window edge fell from
+  6.32c to 5.01c and eight-window edge was 4.68c. Low-band size 67:
+  eight-window +$1,339 / 4.40c / 6-of-8. Neither variant is adopted.
+- Eight-window base total: **+$1,563 / 33,051 shares / 4.73c / 7-of-8**.
+  The target's provisional same-window result was +$232; the target beat us
+  on this one day. Official forward arms and gates are unchanged.
+
 ## 2026-10-24 13:27 CST — all 15 forward ledgers OK
 
 - Re-audited 9 h12 arms and 6 forward3 arms after the 229.4s weather refresh.

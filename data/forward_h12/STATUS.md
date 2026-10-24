@@ -199,3 +199,13 @@ and 0 duplicate fill groups in every arm. `h8l3j20` still reports the known
 historical duplicate event group (print_ts 1792810641), but reconciliation
 has no real mismatch; it is not a new incident. Rounding-only conditions
 range 4–36 per arm and are harmless.
+
+**2026-10-24 14:20 CST — eighth-window out-of-sample warning:** the calibrated
+q200 replay for 10-21→22 (5,954-condition point-in-time allow-list) earned
+**−$274 / −6.92c** on 196 fills, while no-cap was **−$263**. Coverage was
+98.6%; two 200-share NO tail losses (SF 0.83 −$166, Miami 0.80 −$160) drove
+the day. A 0.85 floor turned the day to +$80 but reduced the eight-window edge
+to 4.68c; a low-band 67-share cap gave 4.40c. Neither is adopted. The seven
+historical windows still total +$1,837 / 6.32c, but the eight-window total is
+**+$1,563 / 4.73c / 7-of-8**. This is evidence to keep the 120h gate
+unchanged, not a reason to change the running q200/d100 arms.

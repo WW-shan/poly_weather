@@ -1,0 +1,481 @@
+{
+ "meta": {
+  "cutoff_allow_list": "2026-10-23T16:30:00Z",
+  "allow_list_conditions": 5954,
+  "parameters": "size200 / fav200@0.80 / premium67@0.90 / min3 / max12 / spread4 / cap500 / queue1+sticky / book300 / cycle30 / cap100",
+  "control_10_14_cap100": {
+   "fills": 101,
+   "buy": 1997.0,
+   "shares": 2441.0,
+   "total": 18.0,
+   "edge_c": 0.7374027038099139,
+   "closed_cov": 100.0,
+   "unresolved": 0.0,
+   "merge": 5.0,
+   "settle": 13.0,
+   "pc": 0.9753
+  },
+  "control_note": "Reproduces historical depth-sweep 10-14 cap100: 101 fills / 2,441 shares / +$18."
+ },
+ "runs": {
+  "base_080_095": {
+   "seven_days": {
+    "fills": 1140,
+    "buy": 23602.0,
+    "shares": 29089.0,
+    "total": 1837.0,
+    "edge_c": 6.315101928564062,
+    "positive_days": 7,
+    "days": 7
+   },
+   "eighth": {
+    "fills": 196,
+    "buy": 2981.0,
+    "shares": 3962.0,
+    "total": -274.0,
+    "edge_c": -6.9156991418475515,
+    "closed_cov": 98.6,
+    "unresolved": 41.0,
+    "merge": 15.0,
+    "settle": -289.0,
+    "pc": 0.973
+   },
+   "eight_days": {
+    "fills": 1336,
+    "buy": 26583.0,
+    "shares": 33051.0,
+    "total": 1563.0,
+    "edge_c": 4.729055096668785,
+    "positive_days": 7,
+    "days": 8
+   },
+   "daily": [
+    {
+     "band": "base080",
+     "start": "2026-10-14T12:00:00Z",
+     "fills": 101,
+     "buy": 1997.0,
+     "shares": 2441.0,
+     "total": 18.0,
+     "edge_c": 0.7374027038099139,
+     "cov": 100.0,
+     "unresolved": 0.0,
+     "merge": 5.0,
+     "settle": 13.0,
+     "sec": 13.5
+    },
+    {
+     "band": "base080",
+     "start": "2026-10-15T12:00:00Z",
+     "fills": 187,
+     "buy": 4048.0,
+     "shares": 5109.0,
+     "total": 415.0,
+     "edge_c": 8.122920336660796,
+     "cov": 100.0,
+     "unresolved": 0.0,
+     "merge": 16.0,
+     "settle": 399.0,
+     "sec": 16.7
+    },
+    {
+     "band": "base080",
+     "start": "2026-10-16T12:00:00Z",
+     "fills": 220,
+     "buy": 5404.0,
+     "shares": 6675.0,
+     "total": 499.0,
+     "edge_c": 7.47565543071161,
+     "cov": 100.0,
+     "unresolved": 0.0,
+     "merge": 18.0,
+     "settle": 481.0,
+     "sec": 14.1
+    },
+    {
+     "band": "base080",
+     "start": "2026-10-17T12:00:00Z",
+     "fills": 108,
+     "buy": 2931.0,
+     "shares": 3396.0,
+     "total": 362.0,
+     "edge_c": 10.659599528857479,
+     "cov": 100.0,
+     "unresolved": 0.0,
+     "merge": 3.0,
+     "settle": 359.0,
+     "sec": 13.6
+    },
+    {
+     "band": "base080",
+     "start": "2026-10-18T12:00:00Z",
+     "fills": 183,
+     "buy": 3320.0,
+     "shares": 4269.0,
+     "total": 252.0,
+     "edge_c": 5.903021784961349,
+     "cov": 100.0,
+     "unresolved": 0.0,
+     "merge": 11.0,
+     "settle": 242.0,
+     "sec": 14.2
+    },
+    {
+     "band": "base080",
+     "start": "2026-10-19T12:00:00Z",
+     "fills": 127,
+     "buy": 2543.0,
+     "shares": 3133.0,
+     "total": 116.0,
+     "edge_c": 3.7025215448451965,
+     "cov": 100.0,
+     "unresolved": 0.0,
+     "merge": 9.0,
+     "settle": 107.0,
+     "sec": 14.4
+    },
+    {
+     "band": "base080",
+     "start": "2026-10-20T12:00:00Z",
+     "fills": 214,
+     "buy": 3359.0,
+     "shares": 4066.0,
+     "total": 175.0,
+     "edge_c": 4.303984259714707,
+     "cov": 100.0,
+     "unresolved": 0.0,
+     "merge": 7.0,
+     "settle": 168.0,
+     "sec": 14.4
+    },
+    {
+     "start": "2026-10-21T12:00:00Z",
+     "fills": 196,
+     "buy": 2981.0,
+     "shares": 3962.0,
+     "total": -274.0,
+     "edge_c": -6.9156991418475515,
+     "closed_cov": 98.6,
+     "unresolved": 41.0,
+     "merge": 15.0,
+     "settle": -289.0,
+     "pc": 0.973
+    }
+   ]
+  },
+  "band_085_095": {
+   "seven_days": {
+    "fills": 950,
+    "buy": 18546.0,
+    "shares": 22651.0,
+    "total": 1134.0,
+    "edge_c": 5.006401483378217,
+    "positive_days": 6,
+    "days": 7
+   },
+   "eighth": {
+    "fills": 191,
+    "buy": 2463.0,
+    "shares": 3294.0,
+    "total": 80.0,
+    "edge_c": 2.428658166363084,
+    "closed_cov": 98.3,
+    "unresolved": 41.0,
+    "merge": 14.0,
+    "settle": 65.0,
+    "pc": 0.974
+   },
+   "eight_days": {
+    "fills": 1141,
+    "buy": 21009.0,
+    "shares": 25945.0,
+    "total": 1214.0,
+    "edge_c": 4.679128926575448,
+    "positive_days": 7,
+    "days": 8
+   },
+   "daily": [
+    {
+     "band": "b085",
+     "start": "2026-10-14T12:00:00Z",
+     "fills": 82,
+     "buy": 1495.0,
+     "shares": 1815.0,
+     "total": -56.0,
+     "edge_c": -3.0853994490358128,
+     "cov": 100.0,
+     "unresolved": 0.0,
+     "merge": 5.0,
+     "settle": -61.0,
+     "sec": 13.3
+    },
+    {
+     "band": "b085",
+     "start": "2026-10-15T12:00:00Z",
+     "fills": 152,
+     "buy": 2897.0,
+     "shares": 3663.0,
+     "total": 187.0,
+     "edge_c": 5.105105105105105,
+     "cov": 100.0,
+     "unresolved": 0.0,
+     "merge": 14.0,
+     "settle": 173.0,
+     "sec": 14.2
+    },
+    {
+     "band": "b085",
+     "start": "2026-10-16T12:00:00Z",
+     "fills": 185,
+     "buy": 3974.0,
+     "shares": 4893.0,
+     "total": 256.0,
+     "edge_c": 5.231964030247292,
+     "cov": 100.0,
+     "unresolved": 0.0,
+     "merge": 18.0,
+     "settle": 238.0,
+     "sec": 14.0
+    },
+    {
+     "band": "b085",
+     "start": "2026-10-17T12:00:00Z",
+     "fills": 92,
+     "buy": 2605.0,
+     "shares": 2996.0,
+     "total": 288.0,
+     "edge_c": 9.612817089452603,
+     "cov": 100.0,
+     "unresolved": 0.0,
+     "merge": 3.0,
+     "settle": 285.0,
+     "sec": 13.6
+    },
+    {
+     "band": "b085",
+     "start": "2026-10-18T12:00:00Z",
+     "fills": 160,
+     "buy": 2432.0,
+     "shares": 3192.0,
+     "total": 54.0,
+     "edge_c": 1.6917293233082706,
+     "cov": 100.0,
+     "unresolved": 0.0,
+     "merge": 11.0,
+     "settle": 43.0,
+     "sec": 14.1
+    },
+    {
+     "band": "b085",
+     "start": "2026-10-19T12:00:00Z",
+     "fills": 98,
+     "buy": 1995.0,
+     "shares": 2406.0,
+     "total": 199.0,
+     "edge_c": 8.27098919368246,
+     "cov": 100.0,
+     "unresolved": 0.0,
+     "merge": 7.0,
+     "settle": 192.0,
+     "sec": 14.2
+    },
+    {
+     "band": "b085",
+     "start": "2026-10-20T12:00:00Z",
+     "fills": 181,
+     "buy": 3148.0,
+     "shares": 3686.0,
+     "total": 206.0,
+     "edge_c": 5.588714053174173,
+     "cov": 100.0,
+     "unresolved": 0.0,
+     "merge": 6.0,
+     "settle": 200.0,
+     "sec": 14.3
+    },
+    {
+     "start": "2026-10-21T12:00:00Z",
+     "fills": 191,
+     "buy": 2463.0,
+     "shares": 3294.0,
+     "total": 80.0,
+     "edge_c": 2.428658166363084,
+     "closed_cov": 98.3,
+     "unresolved": 41.0,
+     "merge": 14.0,
+     "settle": 65.0,
+     "pc": 0.974
+    }
+   ]
+  },
+  "low67_below_085": {
+   "eight_days": {
+    "fills": 1344,
+    "buy": 24438.0,
+    "shares": 30400.0,
+    "total": 1339.0,
+    "edge_c": 4.404605263157895,
+    "positive_days": 6,
+    "days": 8
+   },
+   "daily": [
+    {
+     "band": "low67",
+     "start": "2026-10-14",
+     "fills": 103,
+     "buy": 1821.0,
+     "shares": 2225.0,
+     "total": -23.0,
+     "edge_c": -1.0337078651685392,
+     "cov": 100.0,
+     "unresolved": 0.0,
+     "merge": 5.0,
+     "settle": -28.0,
+     "sec": 13.4
+    },
+    {
+     "band": "low67",
+     "start": "2026-10-15",
+     "fills": 190,
+     "buy": 3707.0,
+     "shares": 4694.0,
+     "total": 341.0,
+     "edge_c": 7.2645930975713675,
+     "cov": 100.0,
+     "unresolved": 0.0,
+     "merge": 16.0,
+     "settle": 325.0,
+     "sec": 14.0
+    },
+    {
+     "band": "low67",
+     "start": "2026-10-16",
+     "fills": 228,
+     "buy": 4824.0,
+     "shares": 5969.0,
+     "total": 344.0,
+     "edge_c": 5.763109398559223,
+     "cov": 100.0,
+     "unresolved": 0.0,
+     "merge": 20.0,
+     "settle": 323.0,
+     "sec": 14.3
+    },
+    {
+     "band": "low67",
+     "start": "2026-10-17",
+     "fills": 109,
+     "buy": 2854.0,
+     "shares": 3301.0,
+     "total": 344.0,
+     "edge_c": 10.421084519842472,
+     "cov": 100.0,
+     "unresolved": 0.0,
+     "merge": 3.0,
+     "settle": 341.0,
+     "sec": 13.7
+    },
+    {
+     "band": "low67",
+     "start": "2026-10-18",
+     "fills": 185,
+     "buy": 2947.0,
+     "shares": 3813.0,
+     "total": 160.0,
+     "edge_c": 4.196170993968004,
+     "cov": 100.0,
+     "unresolved": 0.0,
+     "merge": 11.0,
+     "settle": 149.0,
+     "sec": 14.2
+    },
+    {
+     "band": "low67",
+     "start": "2026-10-19",
+     "fills": 122,
+     "buy": 2406.0,
+     "shares": 2961.0,
+     "total": 173.0,
+     "edge_c": 5.842620736237757,
+     "cov": 100.0,
+     "unresolved": 0.0,
+     "merge": 9.0,
+     "settle": 164.0,
+     "sec": 14.5
+    },
+    {
+     "band": "low67",
+     "start": "2026-10-20",
+     "fills": 212,
+     "buy": 3204.0,
+     "shares": 3850.0,
+     "total": 143.0,
+     "edge_c": 3.7142857142857144,
+     "cov": 100.0,
+     "unresolved": 0.0,
+     "merge": 7.0,
+     "settle": 136.0,
+     "sec": 14.1
+    },
+    {
+     "band": "low67",
+     "start": "2026-10-21",
+     "fills": 195,
+     "buy": 2675.0,
+     "shares": 3587.0,
+     "total": -143.0,
+     "edge_c": -3.9866183440200724,
+     "cov": 98.5,
+     "unresolved": 41.0,
+     "merge": 15.0,
+     "settle": -158.0,
+     "sec": 14.3
+    }
+   ]
+  },
+  "eighth_baseline_no_cap": {
+   "fills": 200,
+   "buy": 3054.0,
+   "shares": 4035.0,
+   "total": -263.0,
+   "edge_c": -6.517967781908303,
+   "closed_cov": 98.7,
+   "unresolved": 41.0,
+   "merge": 14.0,
+   "settle": -277.0,
+   "pc": 0.978
+  }
+ },
+ "target_benchmark": {
+  "total": 232.0,
+  "shares": 41614,
+  "edge_c": 0.56,
+  "note": "10-21->22 target activity, 93.8% coverage; provisional"
+ },
+ "loss_drivers": [
+  {
+   "event": "san-francisco",
+   "pnl": -166.0,
+   "band": "NO 0.83",
+   "shares": 200.0
+  },
+  {
+   "event": "miami",
+   "pnl": -160.0,
+   "band": "NO 0.80",
+   "shares": 200.0
+  },
+  {
+   "event": "chengdu",
+   "pnl": -57.92
+  },
+  {
+   "event": "guangzhou",
+   "pnl": -36.34
+  },
+  {
+   "event": "atlanta",
+   "pnl": -20.35
+  }
+ ]
+}
