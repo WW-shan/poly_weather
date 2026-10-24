@@ -1,0 +1,335 @@
+{
+  "capped": {
+    "buy_usd": 2891.052428713001,
+    "dropped_cost": 0.0,
+    "dropped_fills": 0,
+    "edge_c": 1.903251381112026,
+    "fills": 128,
+    "max_event": 492.4,
+    "max_inv": 2781.4957067269997,
+    "realized_usd": 67.42327145900006,
+    "shares": 3542.5310669999985,
+    "strict_bounds": [
+      -973.9783657129999,
+      314.87330428700005
+    ],
+    "unresolved_cost": 1041.401637172
+  },
+  "capped_concentration": {
+    "events": 23,
+    "positive_events": 22,
+    "top1_share_pct": 19.23151813838632,
+    "top5_share_pct": 63.99799009635413
+  },
+  "capped_open_conditions": [
+    {
+      "cond": "0x57300807fcd0f2bfa13e93a67afd310d6a54fb44f606a9574778c5509928dbec",
+      "cost": 80.0,
+      "end": 1792843200,
+      "event": "highest-temperature-in-cape-town-on-october-24-2026",
+      "no": 100.0,
+      "settled": false,
+      "yes": 0.0
+    },
+    {
+      "cond": "0x08c6b1240b6f468e7efe867e2fbe7280f9c8e160cf701eb699e7fca0f0ed77bd",
+      "cost": 4.050000000000001,
+      "end": 1792843200,
+      "event": "highest-temperature-in-hong-kong-on-october-24-2026",
+      "no": 5.0,
+      "settled": false,
+      "yes": 0.0
+    },
+    {
+      "cond": "0x1aecd4f8794ce5cfc3505884962aeba53ac62f360006265bd8429fa8011221fc",
+      "cost": 105.59741125999999,
+      "end": 1792843200,
+      "event": "highest-temperature-in-istanbul-on-october-24-2026",
+      "no": 129.99684299999998,
+      "settled": false,
+      "yes": 0.0
+    },
+    {
+      "cond": "0x379c2061b8db63e32909f82a073bc4f4adc5a42a8c52c65f7708c5b0c6c05d9e",
+      "cost": 75.69157,
+      "end": 1792756800,
+      "event": "highest-temperature-in-hong-kong-on-october-23-2026",
+      "no": 89.99,
+      "settled": false,
+      "yes": 0.0
+    },
+    {
+      "cond": "0x1d6388423a8a8bc93d4088c3748a0d529847483f3faab04f966411f71da85a22",
+      "cost": 35.4285728,
+      "end": 1792843200,
+      "event": "highest-temperature-in-buenos-aires-on-october-24-2026",
+      "no": 44.285715999999994,
+      "settled": false,
+      "yes": 0.0
+    },
+    {
+      "cond": "0x379d9c9853b0eae82356fc5fe974e71ce9f3fb92e0e035f6bde268b9f2d2ee0e",
+      "cost": 0.7041493119999999,
+      "end": 1792756800,
+      "event": "highest-temperature-in-hong-kong-on-october-23-2026",
+      "no": 0.0,
+      "settled": false,
+      "yes": 22.004665999999993
+    },
+    {
+      "cond": "0xa83524a2aa44b9bf97d9f42c80470fd41b53b253928a1f14ac38b52f0f1eda44",
+      "cost": 18.8533338,
+      "end": 1792843200,
+      "event": "highest-temperature-in-karachi-on-october-24-2026",
+      "no": 22.444445,
+      "settled": false,
+      "yes": 0.0
+    },
+    {
+      "cond": "0x66e858339eed0cd2d76f7aa43e4bbcdb52f981b9b5eb589e50556b4f78f493ea",
+      "cost": 418.0,
+      "end": 1792843200,
+      "event": "highest-temperature-in-ankara-on-october-24-2026",
+      "no": 500.0,
+      "settled": false,
+      "yes": 0.0
+    },
+    {
+      "cond": "0xddb0d00946021b1736ea53002f16db22693bf6fee5a002862d5d1ce691a976c7",
+      "cost": 161.0,
+      "end": 1792843200,
+      "event": "highest-temperature-in-atlanta-on-october-24-2026",
+      "no": 200.0,
+      "settled": false,
+      "yes": 0.0
+    },
+    {
+      "cond": "0x2393324a16f669e511ac22646116fb7680053c80c13157bb670a1d55d5b2f1eb",
+      "cost": 80.0,
+      "end": 1792843200,
+      "event": "highest-temperature-in-sao-paulo-on-october-24-2026",
+      "no": 100.0,
+      "settled": false,
+      "yes": 0.0
+    },
+    {
+      "cond": "0x2b5cddd297dd1587bd65e72fd107b7fb5e2a7c4268fd4a75357a7fe03b2b3b5a",
+      "cost": 39.01,
+      "end": 1792843200,
+      "event": "highest-temperature-in-toronto-on-october-24-2026",
+      "no": 47.0,
+      "settled": false,
+      "yes": 0.0
+    },
+    {
+      "cond": "0x9155398fee7175e8ee9eae56f9a5e4326779601dc241577c194efea18cbf0961",
+      "cost": 23.066599999999998,
+      "end": 1792843200,
+      "event": "highest-temperature-in-ankara-on-october-24-2026",
+      "no": 28.13,
+      "settled": false,
+      "yes": 0.0
+    }
+  ],
+  "capped_positive_windows": 1,
+  "capped_windows": [
+    {
+      "day": "10-22",
+      "fills": 128,
+      "max_event": 492.4,
+      "max_inv": 2781.4957067269997,
+      "realized_usd": 67.42327145900006,
+      "shares": 3542.5310669999985
+    }
+  ],
+  "capped_worst_window_usd": 67.42327145900006,
+  "combined": {
+    "buy_usd": 2891.052428713001,
+    "dropped_cost": 0.0,
+    "dropped_fills": 0,
+    "edge_c": 1.903251381112026,
+    "fills": 128,
+    "max_event": 492.4,
+    "max_inv": 2781.4957067269997,
+    "realized_usd": 67.42327145900006,
+    "shares": 3542.5310669999985,
+    "strict_bounds": [
+      -973.9783657129999,
+      314.87330428700005
+    ],
+    "unresolved_cost": 1041.401637172
+  },
+  "combined_overlap_pnl": 0,
+  "concentration": {
+    "events": 23,
+    "positive_events": 22,
+    "top1_share_pct": 19.23151813838632,
+    "top5_share_pct": 63.99799009635413
+  },
+  "config": {
+    "event_cap": 500.0,
+    "exposure_cap": 7500.0,
+    "initial_cash": 10500.0,
+    "low_pattern": "data/research/end_horizon/q20_low24_48_8085_h2_s100_oos_10-22_refresh_2026-10-25/q20_low24_48_8085_h2_s100_10-22.json",
+    "q_pattern": "data/research/end_horizon/q200_h2_ym0_vol25_oos_10-22_refresh_2026-10-25/q200_h2_ym0_vol25_10-22.json",
+    "settle_cutoff": "2026-10-27T12:00:00Z"
+  },
+  "event_overlap": 0,
+  "generated_utc": "2026-10-24T19:20:01Z",
+  "label": "q200_h2_ym0_vol25 + low_h2_s100 OOS 10-22 refresh",
+  "low": {
+    "buy_usd": 1572.9920670759996,
+    "dropped_cost": 0.0,
+    "dropped_fills": 0,
+    "edge_c": -3.554621152321457,
+    "fills": 52,
+    "max_event": 492.4,
+    "max_inv": 1554.3720670760001,
+    "realized_usd": -68.78402121599999,
+    "shares": 1935.059132,
+    "strict_bounds": [
+      -1033.7899390759999,
+      143.06706492400002
+    ],
+    "unresolved_cost": 965.00591786
+  },
+  "low_overlap_pnl": 0,
+  "open_conditions": [
+    {
+      "cond": "0x57300807fcd0f2bfa13e93a67afd310d6a54fb44f606a9574778c5509928dbec",
+      "cost": 80.0,
+      "end": 1792843200,
+      "event": "highest-temperature-in-cape-town-on-october-24-2026",
+      "no": 100.0,
+      "settled": false,
+      "yes": 0.0
+    },
+    {
+      "cond": "0x08c6b1240b6f468e7efe867e2fbe7280f9c8e160cf701eb699e7fca0f0ed77bd",
+      "cost": 4.050000000000001,
+      "end": 1792843200,
+      "event": "highest-temperature-in-hong-kong-on-october-24-2026",
+      "no": 5.0,
+      "settled": false,
+      "yes": 0.0
+    },
+    {
+      "cond": "0x1aecd4f8794ce5cfc3505884962aeba53ac62f360006265bd8429fa8011221fc",
+      "cost": 105.59741125999999,
+      "end": 1792843200,
+      "event": "highest-temperature-in-istanbul-on-october-24-2026",
+      "no": 129.99684299999998,
+      "settled": false,
+      "yes": 0.0
+    },
+    {
+      "cond": "0x379c2061b8db63e32909f82a073bc4f4adc5a42a8c52c65f7708c5b0c6c05d9e",
+      "cost": 75.69157,
+      "end": 1792756800,
+      "event": "highest-temperature-in-hong-kong-on-october-23-2026",
+      "no": 89.99,
+      "settled": false,
+      "yes": 0.0
+    },
+    {
+      "cond": "0x1d6388423a8a8bc93d4088c3748a0d529847483f3faab04f966411f71da85a22",
+      "cost": 35.4285728,
+      "end": 1792843200,
+      "event": "highest-temperature-in-buenos-aires-on-october-24-2026",
+      "no": 44.285715999999994,
+      "settled": false,
+      "yes": 0.0
+    },
+    {
+      "cond": "0x379d9c9853b0eae82356fc5fe974e71ce9f3fb92e0e035f6bde268b9f2d2ee0e",
+      "cost": 0.7041493119999999,
+      "end": 1792756800,
+      "event": "highest-temperature-in-hong-kong-on-october-23-2026",
+      "no": 0.0,
+      "settled": false,
+      "yes": 22.004665999999993
+    },
+    {
+      "cond": "0xa83524a2aa44b9bf97d9f42c80470fd41b53b253928a1f14ac38b52f0f1eda44",
+      "cost": 18.8533338,
+      "end": 1792843200,
+      "event": "highest-temperature-in-karachi-on-october-24-2026",
+      "no": 22.444445,
+      "settled": false,
+      "yes": 0.0
+    },
+    {
+      "cond": "0x66e858339eed0cd2d76f7aa43e4bbcdb52f981b9b5eb589e50556b4f78f493ea",
+      "cost": 418.0,
+      "end": 1792843200,
+      "event": "highest-temperature-in-ankara-on-october-24-2026",
+      "no": 500.0,
+      "settled": false,
+      "yes": 0.0
+    },
+    {
+      "cond": "0xddb0d00946021b1736ea53002f16db22693bf6fee5a002862d5d1ce691a976c7",
+      "cost": 161.0,
+      "end": 1792843200,
+      "event": "highest-temperature-in-atlanta-on-october-24-2026",
+      "no": 200.0,
+      "settled": false,
+      "yes": 0.0
+    },
+    {
+      "cond": "0x2393324a16f669e511ac22646116fb7680053c80c13157bb670a1d55d5b2f1eb",
+      "cost": 80.0,
+      "end": 1792843200,
+      "event": "highest-temperature-in-sao-paulo-on-october-24-2026",
+      "no": 100.0,
+      "settled": false,
+      "yes": 0.0
+    },
+    {
+      "cond": "0x2b5cddd297dd1587bd65e72fd107b7fb5e2a7c4268fd4a75357a7fe03b2b3b5a",
+      "cost": 39.01,
+      "end": 1792843200,
+      "event": "highest-temperature-in-toronto-on-october-24-2026",
+      "no": 47.0,
+      "settled": false,
+      "yes": 0.0
+    },
+    {
+      "cond": "0x9155398fee7175e8ee9eae56f9a5e4326779601dc241577c194efea18cbf0961",
+      "cost": 23.066599999999998,
+      "end": 1792843200,
+      "event": "highest-temperature-in-ankara-on-october-24-2026",
+      "no": 28.13,
+      "settled": false,
+      "yes": 0.0
+    }
+  ],
+  "positive_windows": 1,
+  "q": {
+    "buy_usd": 1318.0603616370006,
+    "dropped_cost": 0.0,
+    "dropped_fills": 0,
+    "edge_c": 8.473385426477137,
+    "fills": 76,
+    "max_event": 195.6793,
+    "max_inv": 1227.1236396510003,
+    "realized_usd": 136.20729267500002,
+    "shares": 1607.4719349999998,
+    "strict_bounds": [
+      59.81157336300002,
+      171.806239363
+    ],
+    "unresolved_cost": 76.395719312
+  },
+  "windows": [
+    {
+      "day": "10-22",
+      "fills": 128,
+      "max_event": 492.4,
+      "max_inv": 2781.4957067269997,
+      "realized_usd": 67.42327145900006,
+      "shares": 3542.5310669999985
+    }
+  ],
+  "worst_window_usd": 67.42327145900006
+}

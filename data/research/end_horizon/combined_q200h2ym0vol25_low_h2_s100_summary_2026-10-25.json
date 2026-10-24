@@ -19,15 +19,15 @@
   },
   "target": {
     "source": "target_econ_8w_strict_2026-10-25.json",
-    "conditions": 2605,
-    "buy_usd": 159430.65,
-    "shares": 311815.61,
-    "edge_c": 0.4983,
-    "known_realized_usd": 1553.73,
-    "strict_bounds_usd": [1269.81, 1857.47],
-    "unresolved_conditions": 33,
-    "unresolved_cost_usd": 899.2,
-    "unresolved_shares": 1408.77
+    "conditions": 2619,
+    "buy_usd": 159605.53,
+    "shares": 312068.39,
+    "edge_c": 0.5037,
+    "known_realized_usd": 1571.83,
+    "strict_bounds_usd": [1423.23, 1812.71],
+    "unresolved_conditions": 19,
+    "unresolved_cost_usd": 724.32,
+    "unresolved_shares": 1155.99
   },
   "q200_h2_live_vol25": {
     "source": "q200_h2_ym0_vol25_q1_8w_2026-10-25/",
@@ -178,8 +178,9 @@
     "note": "fully settled but small and concentrated; directional only"
   },
   "oos_10_22": {
+    "source": "combined_q200h2ym0vol25_low_h2_s100_oos_10-22_refresh_2026-10-25.json",
     "window": "2026-10-22T12:00:00Z..2026-10-23T12:00:00Z",
-    "cohort_coverage": {"10-22": 100.0, "10-23": 97.8, "10-24": 11.5},
+    "cohort_coverage": {"10-22": 100.0, "10-23": 97.8, "10-24": 33.5},
     "q200_h2": {
       "fills": 76,
       "shares": 1607.47,
@@ -191,33 +192,33 @@
     "low_s100": {
       "fills": 52,
       "shares": 1935.06,
-      "realized_usd": -88.78,
-      "edge_c": -4.59,
-      "unresolved_cost_usd": 1045.01,
-      "strict_bounds_usd": [-1133.79, 143.07]
+      "realized_usd": -68.78,
+      "edge_c": -3.55,
+      "unresolved_cost_usd": 965.01,
+      "strict_bounds_usd": [-1033.79, 143.07]
     },
     "combined_event500_exposure7500": {
       "fills": 128,
       "shares": 3542.53,
-      "realized_usd": 47.42,
-      "edge_c": 1.34,
-      "unresolved_cost_usd": 1121.4,
-      "strict_bounds_usd": [-1073.98, 314.87]
+      "realized_usd": 67.42,
+      "edge_c": 1.9,
+      "unresolved_cost_usd": 1041.4,
+      "strict_bounds_usd": [-973.98, 314.87]
     },
     "note": "low s100 remains unresolved because its 24-48h positions end on 10-24/25; not a verdict"
   },
   "comparison": {
-    "capped_lower_minus_target_upper_usd": 701.66,
-    "capped_point_minus_target_upper_usd": 1068.55,
-    "capped_upper_minus_target_upper_usd": 780.66,
+    "capped_lower_minus_target_upper_usd": 746.42,
+    "capped_point_minus_target_upper_usd": 813.57,
+    "capped_upper_minus_target_upper_usd": 825.42,
     "target_buy_over_ours": 4.14,
     "verdict": "historical strict beat with live-matching q200 h2 and low s100"
   },
   "shared_comparison": {
-    "capped_lower_minus_target_upper_usd": 686.16,
-    "capped_point_minus_target_upper_usd": 753.31,
-    "capped_upper_minus_target_upper_usd": 765.16,
-    "target_buy_over_ours": 4.18,
+    "capped_lower_minus_target_upper_usd": 730.92,
+    "capped_point_minus_target_upper_usd": 798.07,
+    "capped_upper_minus_target_upper_usd": 809.92,
+    "target_buy_over_ours": 4.19,
     "verdict": "historical strict beat survives a post-hoc shared $7,500 exposure cap"
   },
   "window_bootstrap": {
@@ -241,9 +242,9 @@
   "caveats": [
     "The s100 size was selected on these eight windows; the 10-13 OOS is only 54 fills and top5 events are 84.1% of P&L.",
     "The combined worst window is -$275.00 versus target -$62.50; tail remains materially worse.",
-    "The target upper bound is a hard one-YES-per-event bound for 33 unresolved conditions.",
+    "The target upper bound is a hard one-YES-per-event bound for 19 unresolved conditions.",
     "The $7,500 shared cap is a post-hoc filter, not a re-quoted combined engine; it drops 7 fills and still needs a true shared-inventory forward implementation.",
-    "The 10-22 OOS low sleeve is unresolved ($1,045 cost), so its strict interval crosses zero and cannot be judged yet.",
+    "The 10-22 OOS low sleeve is unresolved ($965 cost), so its strict interval crosses zero and cannot be judged yet.",
     "No live capital until independent 120h/30d gates and a live probe pass."
   ],
   "sources": [
