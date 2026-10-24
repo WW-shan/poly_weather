@@ -1,7 +1,7 @@
 {
   "id": "q20_low48_high12",
   "created_utc": "2026-10-24T07:45:00Z",
-  "status": "preregistered_not_run",
+  "status": "closed_smoke_failed",
   "hypothesis": "24-48h broad-market print edge is concentrated in the 0.80-0.90 low band (+7.34c, 12,114 shares/day, size20 cap 4,204/day), while the 0.90-0.95 high band has only about +1.1c all-market edge even after spread/depth filters. The target's +7.33c high-band edge is likely selection-dependent. Extend only the low band to 48h and keep high-band initiation inside 12h; keep the q200 late-size200 sleeve inside 12h.",
   "data": {
     "windows": [
@@ -68,9 +68,17 @@
     }
   },
   "decision": {
-    "pass": "if aggregate and low-band 24-48h diagnostics pass, consider a forward satellite only after the q200/d100 gate; no live money without the full gate",
-    "fail": "keep the q200 3-12h book and do not extend beyond 12h",
-    "invalid": "if settlement coverage <95% or allow-list hash differs, rerun or invalidate"
+    "pass": "not applicable: closed before full run",
+    "fail": "10-20 single-window smoke was -$59 / -1.16c versus q200 +$174.77 / +4.30c; close the 24-48h low-band expansion branch",
+    "invalid": "not applicable",
+    "smoke_result": {
+      "window": "2026-10-20T12:00:00Z..2026-10-21T12:00:00Z",
+      "fills": 425,
+      "shares": 5091.0,
+      "realized_usd": -59.0,
+      "edge_c": -1.16,
+      "q200_same_window_usd": 174.77
+    }
   },
   "notes": [
     "premium_max_hours is an initiation-only gate; pair completion can still re-enable a held-leg hedge.",
