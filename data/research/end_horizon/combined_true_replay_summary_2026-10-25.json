@@ -112,5 +112,13 @@
     },
     "note": "Unit edge survives 10x queue depth; absolute capacity does not. Do not lower the 200-fill forward gate."
   },
+  "event_cluster_bootstrap_2026_10_24T2250Z": {
+    "method": "city-date event cluster; 20k bootstrap; event_pnl from eight windows and shares from fills",
+    "old": {"events": 305, "edge_c": 5.3546, "edge_ci95_c": [2.227, 8.044], "total_ci95_usd": [953.39, 3644.42], "top5_share_pct": 21.27},
+    "full_q_m3_s150": {"events": 274, "edge_c": 7.2447, "edge_ci95_c": [4.063, 9.88], "total_ci95_usd": [1381.48, 3615.09], "top5_share_pct": 20.91},
+    "q8090_m3_s150": {"events": 188, "edge_c": 8.7678, "edge_ci95_c": [4.116, 12.472], "total_ci95_usd": [931.06, 3178.01], "top5_share_pct": 25.46},
+    "low_8085_m3_s150": {"events": 82, "edge_c": 13.5511, "edge_ci95_c": [8.96, 16.657], "total_ci95_usd": [823.06, 2106.35], "top5_share_pct": 34.61},
+    "note": "Point estimates beat target 7.63c, but combined-arm confidence lower bounds do not. Low sleeve alone has a lower bound above target, with weaker absolute capacity."
+  },
   "decision": "Under the true shared replay, full-q m3 s150 dominates the old combination on absolute, edge, positive windows, worst window and inventory; q8090 m3 s150 is the unit-edge candidate above target 7.63c. Both remain NO-GO pending 120h/30d forward settlement."
 }

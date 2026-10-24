@@ -1,0 +1,110 @@
+{
+ "generated_utc": "2026-10-24T22:50:00Z",
+ "method": "eight windows 10-14..21; event = city-date; 20k cluster bootstrap; shares from fills; pnl from each window event_pnl; shared inventories for combined arms",
+ "results": {
+  "old": {
+   "fills": 1522,
+   "shares": 43925.53,
+   "realized": 2352.06,
+   "edge_c": 5.3546,
+   "events": 305,
+   "positive_events": 271,
+   "negative_events": 34,
+   "top1_usd": 122.08,
+   "top5_usd": 500.2,
+   "top1_share_pct": 5.19,
+   "top5_share_pct": 21.27,
+   "ex_top5_usd": 1851.86,
+   "pnl_bootstrap_95_usd": [
+    953.39,
+    3644.42
+   ],
+   "edge_bootstrap_95_c": [
+    2.227,
+    8.044
+   ],
+   "worst_event_usd": -256.17,
+   "best_event_usd": 122.08,
+   "missing_pnl_events": 1,
+   "missing_conds": 0
+  },
+  "fullq_m3_s150": {
+   "fills": 1170,
+   "shares": 34988.4,
+   "realized": 2534.8,
+   "edge_c": 7.2447,
+   "events": 274,
+   "positive_events": 253,
+   "negative_events": 21,
+   "top1_usd": 114.9,
+   "top5_usd": 529.95,
+   "top1_share_pct": 4.53,
+   "top5_share_pct": 20.91,
+   "ex_top5_usd": 2004.85,
+   "pnl_bootstrap_95_usd": [
+    1381.48,
+    3615.09
+   ],
+   "edge_bootstrap_95_c": [
+    4.063,
+    9.88
+   ],
+   "worst_event_usd": -256.17,
+   "best_event_usd": 114.9,
+   "missing_pnl_events": 1,
+   "missing_conds": 0
+  },
+  "q8090_m3_s150": {
+   "fills": 633,
+   "shares": 24099.0,
+   "realized": 2112.95,
+   "edge_c": 8.7678,
+   "events": 188,
+   "positive_events": 169,
+   "negative_events": 19,
+   "top1_usd": 114.9,
+   "top5_usd": 537.93,
+   "top1_share_pct": 5.44,
+   "top5_share_pct": 25.46,
+   "ex_top5_usd": 1575.02,
+   "pnl_bootstrap_95_usd": [
+    931.06,
+    3178.01
+   ],
+   "edge_bootstrap_95_c": [
+    4.116,
+    12.472
+   ],
+   "worst_event_usd": -256.17,
+   "best_event_usd": 114.9,
+   "missing_pnl_events": 1,
+   "missing_conds": 0
+  },
+  "low_8085_m3_s150": {
+   "fills": 234,
+   "shares": 10865.08,
+   "realized": 1472.33,
+   "edge_c": 13.5511,
+   "events": 82,
+   "positive_events": 72,
+   "negative_events": 10,
+   "top1_usd": 114.9,
+   "top5_usd": 509.6,
+   "top1_share_pct": 7.8,
+   "top5_share_pct": 34.61,
+   "ex_top5_usd": 962.74,
+   "pnl_bootstrap_95_usd": [
+    823.06,
+    2106.35
+   ],
+   "edge_bootstrap_95_c": [
+    8.96,
+    16.657
+   ],
+   "worst_event_usd": -120.0,
+   "best_event_usd": 114.9,
+   "missing_pnl_events": 1,
+   "missing_conds": 0
+  }
+ }
+}
