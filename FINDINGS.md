@@ -13237,3 +13237,10 @@ YES/NO bid/ask 深度不平衡、spread 和 mid 四分位看结算 edge：
 `spread3`/`spread2` 历史回放已经存在，且收紧会显著减少成交；不在八窗上
 继续挑阈值。q200/d100 参数不变，不新增盘口特征臂。证据：
 `fill_m3_size200_2026-10-*.json`、`data/tape/books.jsonl`。仍 **NO-GO**。
+
+**第八窗 spread3 OOS 复核：** 用 q200 cap100 原参数只把 `max_no_spread`
+从 4c 收到 3c，10-21→22 变成 **126 fills / 2,627 股 / −$407 / −19.84c**，
+比 spread4 基线的 **196 fills / 3,962 股 / −$274 / −9.33c** 更差。收紧
+spread 没有避开尾部，反而删掉赢家、留下更大的单事件亏损（−$280）。
+**spread3 正式否决，q200 保留 spread4。** 证据：
+`eighth_window_cap100_spread3_fillgen_2026-10-24.txt/.json`。

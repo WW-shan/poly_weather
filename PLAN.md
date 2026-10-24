@@ -364,6 +364,8 @@
    乐观 maker-bid 上界仍 −0.27c；事件驱动线关闭，详见 FINDINGS §386。
    **18:5x 更新：** 盘口不平衡四分位不单调、相关约 0.04；spread 3–4c 偏弱
    但已有 spread3/2 回放，不新增过滤，详见 FINDINGS §387。
+   **19:0x 更新：** 第八窗 spread3 OOS 为 −$407（spread4 −$274），正式否决；
+   q200 保留 spread4。详见 FINDINGS §387。
 2. **当前前向窗口（2026-10-23 20:30 CST 干净重启）**：统一 `$7.5K`、
    `ladder3`、`--ladder-budget`、`book-age 300s`、`cycle 30s`、NO 0.80–0.95、
    stable3h≤3c、NO spread<2c。11:23:04Z 样本因 165 秒结算停顿 + recorder 代理
