@@ -1,0 +1,77 @@
+{
+  "generated_utc": "2026-10-24T16:11:47Z",
+  "source": "data/target_closed.jsonl + data/target_open.jsonl; refreshed 2026-10-25 00:0x CST",
+  "positions": {
+    "closed": 58678,
+    "open": 21998
+  },
+  "pnl": {
+    "closed_realized_usd": 49520,
+    "open_realized_usd": 145119,
+    "open_cash_usd": -161154,
+    "open_net_usd": -16036,
+    "total_usd": 33484,
+    "gross_cost_usd": 2243006,
+    "net_cost_pct": 1.49
+  },
+  "monthly_net_usd": {
+    "2026-05": 2273,
+    "2026-06": 2355,
+    "2026-07": 7489,
+    "2026-08": 5866,
+    "2026-09": 10341,
+    "2026-10": 5159
+  },
+  "ex_top1_monthly_net_usd": {
+    "2026-07": 2819,
+    "2026-08": -5629,
+    "2026-09": -10044,
+    "2026-10": -11422
+  },
+  "clean_single_leg_no": {
+    "0.80-0.90": {"conditions": 1301, "shares": 65062, "settlement_usd": 4938, "settlement_c": 7.59, "positive_months": "6/6"},
+    "0.90-0.95": {"conditions": 890, "shares": 41499, "settlement_usd": 2532, "settlement_c": 6.10, "positive_months": "6/6"},
+    "0.80-0.95": {"conditions": 2191, "shares": 106561, "settlement_usd": 7470, "settlement_c": 7.01, "positive_months": "6/6"},
+    "0.95-1.00": {"conditions": 715, "shares": 26408, "settlement_usd": 711, "settlement_c": 2.69, "positive_months": "2/6"}
+  },
+  "paired_conditions": {
+    "conditions": 23465,
+    "pnl_usd": 165238,
+    "pair_lock_usd": 79595,
+    "residual_usd": 85643,
+    "resolved_conditions": 22970,
+    "resolved_pnl_usd": 163360,
+    "resolved_pair_lock_usd": 78988,
+    "resolved_residual_usd": 84372
+  },
+  "activity_econ": {
+    "conditions": 9695,
+    "buy_shares": 992810.5,
+    "buy_cost_usd": 544379.76,
+    "coverage_pct": 95.4,
+    "unresolved_conditions": 981,
+    "unresolved_cost_usd": 26341.75,
+    "merged_shares": 252795.7,
+    "pair_lock_usd": 4420.65,
+    "residual_yes_usd": -355.08,
+    "residual_no_usd": 3436.07,
+    "total_usd": 7501.64,
+    "unit_c": 0.7556,
+    "events": 2188,
+    "positive_events": 1196,
+    "top1_event_usd": 196,
+    "top5_event_usd": 877,
+    "positive_cities": "44/51"
+  },
+  "capital_cycle": {
+    "full_windows": 28,
+    "buys_per_day_median_usd": 20249,
+    "buys_per_day_p90_usd": 26200,
+    "structural_inflow_median_usd": 20878,
+    "structural_inflow_p90_usd": 26321,
+    "peak_net_outflow_median_usd": 648,
+    "peak_net_outflow_p90_usd": 1509,
+    "peak_net_outflow_max_usd": 2099
+  },
+  "conclusion": "Target remains profitable overall but tail-dependent. Activity-flow reconstruction attributes the durable edge to pair lock plus residual NO, not directional YES selection. Our q200 still has higher unit edge but much lower capacity; no new forward arm is justified from this refresh."
+}

@@ -1,0 +1,32 @@
+{
+  "generated_utc": "2026-10-24T16:11:47Z",
+  "config": {
+    "base": "q200 3-12h NO carry",
+    "only_change": "fav_size=300 at 0.85<=price<0.90; base 200 at 0.80-0.85; premium 67 at 0.90-0.95",
+    "queue_mult": 1,
+    "min_vol24": 25,
+    "allow_file": "data/research/end_horizon/allow_5954_universe_hist_20261023T1630Z.json"
+  },
+  "windows": 8,
+  "fills": 1376,
+  "buy_usd": 23952.63,
+  "shares": 29682.9,
+  "realized_usd": 1303.09,
+  "edge_c": 4.39,
+  "positive_windows": 7,
+  "worst_window_usd": -196.75,
+  "max_inventory_usd": 4133.29,
+  "max_event_usd": 499.07,
+  "baseline": {
+    "fills": 1336,
+    "buy_usd": 26583.0,
+    "shares": 33051.1,
+    "realized_usd": 1563.33,
+    "edge_c": 4.73,
+    "positive_windows": 7,
+    "worst_window_usd": -274.3,
+    "max_inventory_usd": 4892.16,
+    "max_event_usd": 499.11
+  },
+  "decision": "reject: lower absolute return and lower unit edge; 10-14 Madrid tail amplified from -177.89 to -267.06"
+}

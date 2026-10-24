@@ -1,0 +1,40 @@
+{
+  "generated_utc": "2026-10-24T16:11:47Z",
+  "config": {
+    "family": "lowest",
+    "band": "NO 0.80-0.95",
+    "horizon_hours": [24, 48],
+    "size": 20,
+    "stable_3h": null,
+    "max_no_spread": null,
+    "max_touch_depth": null,
+    "queue_mult": 1,
+    "settle_cutoff": "2026-10-24T12:00:00Z"
+  },
+  "windows": 8,
+  "fills": 151,
+  "buy_usd": 1309.22,
+  "shares": 1843.4,
+  "realized_usd": 15.2,
+  "edge_c": 0.82,
+  "positive_windows": 6,
+  "worst_window_usd": -94.4,
+  "max_inventory_usd": 220.1,
+  "max_event_usd": 108.75,
+  "settlement_coverage": "100% on 7/8 windows; 89.7% on 10-21",
+  "diagnostic": {
+    "3_12h_fills_10_21": 2,
+    "24_48h_fills_10_21": 21
+  },
+  "target_longterm_reference": {
+    "conditions": 119,
+    "shares": 3898.81,
+    "pnl_usd": 455.17,
+    "edge_c": 11.67,
+    "days": 26,
+    "positive_days": 26,
+    "cities": 9,
+    "positive_cities": 9
+  },
+  "decision": "reject: even with stable/spread/depth filters disabled, our FIFO execution captures only 151 fills and +0.82c; target's lowest edge is not copyable at current capacity"
+}
