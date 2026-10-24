@@ -106,11 +106,13 @@ python3 scripts/forward_h12_gate.py --run # 九条 h12，10-29 后逐臂判定
   全部通过。到点仍按 gate 脚本的 PASS/FAIL 标记执行，不用 0 fills 或未决
   仓位代替结果。
 
-## 门禁后候选：q200_hedgeyes3c
+## 独立前向候选：q200_hedgeyes3c（已启动）
 
 预注册：`data/research/end_horizon/prereg_q200_hedgeyes3c_2026-10-24.json`。
-它不是 q200/d100 的替代，也不在 120h 前启动；只有 q200/d100 120h 判定
-完成后，才作为独立低容量前向臂启动。
+它不是 q200/d100 的替代。2026-10-24 23:33 CST 已作为独立低容量前向臂
+启动（watchdog `72312`，shadow PID `72356`）；当前 quotes 0，官方起点
+取 00Z 后首个非零报价，不取进程启动时间。q200/d100 主 gate 的起点和
+判定完全不变。
 
 ```bash
 python3 scripts/shadow.py \

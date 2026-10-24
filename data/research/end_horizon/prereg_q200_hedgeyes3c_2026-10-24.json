@@ -1,7 +1,14 @@
 {
   "id": "q200_hedgeyes3c",
   "created_utc": "2026-10-24T15:35:00Z",
-  "status": "preregistered_post_gate_candidate",
+  "status": "forward_running",
+  "forward_started": {
+    "process_start_utc": "2026-10-24T15:33:33Z",
+    "watchdog_pid": 72312,
+    "shadow_pid": 72356,
+    "official_start": "first nonzero quote after 00Z; not process start",
+    "note": "Started as an independent arm; q200/d100 primary clocks and gates are unchanged."
+  },
   "hypothesis": "Keeping q200 NO initiation unchanged and adding a passive YES hedge that locks at least 3c reduces naked-NO tail risk enough to retain >=4c edge under 5x FIFO, at lower capacity than q200.",
   "base": "shadow_h12q200m3c500_8095",
   "only_changes": [
@@ -109,9 +116,9 @@
     }
   },
   "decision": {
-    "start_only_after": "q200/d100 120h gates, 2026-10-29 10:09/11:37 CST",
+    "started_independently": "2026-10-24 23:33 CST; official clock pending first nonzero quote",
     "do_not_replace": "q200/d100 remain the primary arms; this is an independent low-capacity hedge candidate",
-    "do_not_rescue": "If q200/d100 fail 120h, do not start this arm as a parameter rescue; it needs its own forward sample.",
+    "do_not_rescue": "If q200/d100 fail 120h, do not treat this arm as a parameter rescue; it has its own forward sample and independent gate.",
     "caveat": "The 3c value was chosen after seeing the 10-21 tail; q5/OOS are supportive but not a substitute for forward evidence."
   }
 }
