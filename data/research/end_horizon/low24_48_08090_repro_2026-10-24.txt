@@ -1,0 +1,14 @@
+low-band 0.80-0.90 24-48h conservative queue lower bound
+assumption: fill min(cap, print_size - touch_depth) only when print > depth; ignores queue decay between snapshots
+all    10-20  n=  160 shares=  2271.9 shares/day=  284.0 edge= +7.22c pnl= 164.00
+all    20-50  n=  448 shares=  8960.0 shares/day= 1120.0 edge= +5.66c pnl= 507.29
+all    5-10   n=  139 shares=   950.0 shares/day=  118.7 edge= +6.85c pnl=  65.04
+all    <5     n=  213 shares=   424.7 shares/day=   53.1 edge= +5.24c pnl=  22.26
+direct all    n=   34 shares=   460.6 shares/day=   57.6 edge= +4.74c pnl=  21.81
+mint   all    n=  926 shares= 12146.0 shares/day= 1518.3 edge= +6.07c pnl= 736.77
+TOTAL n=960 shares=12606.6 shares/day=1575.8 pnl=758.58 edge=+6.02c
+events=247 top1=9.9% top5=27.9% neg_events=31
+max_open_cost=3637.13 max_event_cost=456.06
+window pnl: [-36.26, 79.35, 242.35, 164.76, 224.3, 126.09, -68.68, 26.67]
+positive windows: 6 / 8
+wrote data/research/end_horizon/low24_48_08090_repro_2026-10-24.json

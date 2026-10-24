@@ -57,6 +57,14 @@
       "low_band_edge_reference": "broad print +7.53c; target clean low band +7.09c; size20 cap 3,932/day",
       "capital_report": "report actual maxinv and cash percentiles; do not assume the $7.5K cap is used",
       "compare_to_stable_variant": "stable3h low band +7.75c but only 5,020 shares/day and 1,790 size20 cap/day"
+    },
+    "diagnostics_correction_2026-10-24": {
+      "reason": "The eight 24h windows were divided by seven days; shares/day were overstated by 8/7. Totals and edges are unchanged.",
+      "low_band_capacity": "10,258.7 shares/day; size20 cap 3,440.6/day",
+      "stable_variant": "4,392.5 shares/day; size20 cap 1,566.7/day",
+      "unstable_variant": "5,866.1 shares/day; size20 cap 1,873.9/day",
+      "current_settlement_cache_repro": "0.80-0.90 low band 1,575.8 shares/day, +6.02c, $758.58 total, 6/8",
+      "gate_impact": "No threshold change; broad capacity remains far above the 581 shares/day needed for $350 at 7.53c."
     }
   },
   "decision": {
