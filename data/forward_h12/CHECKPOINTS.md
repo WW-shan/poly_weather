@@ -234,3 +234,13 @@ seven-window replay sweep; the depth-cap arm (started 11:37:32) has none.
 Treat local replay load as a candidate, not a proven cause. Heavy replay runs
 must not share the forward host during the 120h sample; gaps are recorded and
 never backfilled or converted into a new start time.
+
+## 2026-10-24 11:48 CST — d100 first fill and live coverage sanity
+
+- `d100` first nonzero quote 11:37:32 CST; first fill 11:44:03 CST,
+  NO@0.904, 8.94 shares (`q_bid_sz=5`), so the new arm is live and not stuck.
+- Target's recent 30m activity had 21 highest-temperature NO buys in the
+  0.80–0.95 band (127.3 shares / 5 conditions). Both q200 and d100 were
+  quoting 4 of those 5; the missing one was Karachi 10-25, about 32h to
+  expiry and outside the pre-registered 3–12h window. This is coverage
+  sanity only; target BUYs are not seller flow and do not imply our fills.
