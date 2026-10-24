@@ -93,3 +93,15 @@ python3 scripts/forward_h12_gate.py --run # 九条 h12，10-29 后逐臂判定
 - 轻量定向检查器 PID **65806** 每 6 小时只查当前 25 个 condition，计划在
   10-25 09:05/15:05/21:05、10-26 03:05/09:05/21:05、10-27 20:05 CST 运行；
   有 resolved 才更新 `settled_cache`，然后跑 q200/d100 价带报告。
+
+## Gate preflight（2026-10-24 23:1x）
+
+- `data/forward_h12/start.json`：q200 首个非零报价 **2026-10-24T02:09:43Z**，
+  d100 **2026-10-24T03:37:32Z**，`complete=true`、`pending=[]`。
+- dry-run `forward_h12_gate.py --now 2026-10-29T03:00:00Z`：q200 age
+  **120.84h**、due 120h；d100 age **119.37h**、尚未 due，符合 10:09/11:37
+  CST 分开判定。`forward3_gate.py --now 2026-10-28T13:00:00Z` 六臂均 due。
+- `test_forward_h12_gate.py`、`test_forward_band_report.py`、
+  `test_forward3_gate.py`、`test_ledger_audit.py`、`test_carry_gate.py`
+  全部通过。到点仍按 gate 脚本的 PASS/FAIL 标记执行，不用 0 fills 或未决
+  仓位代替结果。
