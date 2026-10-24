@@ -11597,6 +11597,17 @@ quote 时 touch 深度的 FIFO queue；live `shadow.py` 一直**忽略 queue**�
 - 修正 loader 后重跑完整七窗 q1：**1,212 fills / 31,561 股 / +$1,792 /
   5.68c**，与旧 +$1,791 / 31,566 / 5.67c 在舍入内一致。逐窗见
   `size200_m3c500_7w_q1_verify_2026-10-24.txt`。
+- 同一 loader/allow-list 的队列压力复核：
+
+| 队列 | fills | 股数 | realized | 单位 edge | maxinv |
+|---|---:|---:|---:|---:|---:|
+| **q1** | 1,212 | 31,561 | +$1,792 | **5.68c** | $5,305 |
+| q2 | 802 | 23,333 | +$1,398 | **5.99c** | $4,459 |
+| q5 | 373 | 12,792 | +$891 | **6.97c** | $3,067 |
+
+  q2/q5 与旧压力结果一致（旧 q2 +$1,397/23,322/5.99c、q5 +$890/12,785/6.96c）。
+  队列越深，单位 edge 越高（低质量成交被过滤），但绝对容量下降；q5 的
+  120h 折算约 266 fills，仍高于 200 门但没有厚余量。**门槛不降，live 仍以 q1 臂为准。**
 - no-queue 把 fills/股数放大约 2 倍，绝对额更高，但单位 edge 更低。七条原始
   h12 臂没有 queue 模型，因此只能当 **upper bound**，不能单独据此上真钱。
 - 同时修复 `fill_model.load_prints()` 的去重键：加入 wallet 后 unique prints
@@ -11617,4 +11628,5 @@ print 再消耗剩余 20 股 queue，queue 臂最终成交 **14.9 股**。no-que
 不是绩效结论，但证明 queue 逻辑确实在 live 生效。
 
 证据：`queue_vs_noqueue_2026-10-24.txt`、
-`size200_m3c500_7w_q1_verify_2026-10-24.txt`。
+`size200_m3c500_7w_q1_verify_2026-10-24.txt`、
+`size200_m3c500_queue_stress_verify_2026-10-24.txt`。

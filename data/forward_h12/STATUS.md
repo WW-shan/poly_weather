@@ -34,7 +34,9 @@ the independent forward gate. **The +$1,791 is not a no-queue result**; the
 seven original arms lack the queue model and overstate fills/absolute P&L.
 After the wallet-aware print de-dup, the seven-window q1 re-run is
 **1,212 fills / 31,561 shares / +$1,792 / 5.68c**, matching the old headline
-within rounding.
+within rounding. Queue stress re-runs: q2 **802 / 23,333 / +$1,398 / 5.99c**;
+q5 **373 / 12,792 / +$891 / 6.97c**. Unit edge survives 5x queue stress, but
+the q5 historical pace is only about 266 fills per 120h, with little margin.
 
 The `s200m3c500_8090` arm drops the 0.90-0.95 premium tail and quotes only
 0.80-0.90. On the target's hold-to-settlement basis, 0.80-0.90 is **+7.63c**

@@ -1,0 +1,38 @@
+size200 m3 cap500 — seven-window queue stress after wallet-aware dedupe
+2026-10-24; forced fav-size 200, --improve 0, --queue --sticky
+universe allow-list: 5,954 highest-temperature conditions as of 00:30 CST
+
+queue x2:
+start         fills   buy$   shares   realized   maxinv
+2026-10-14       78   1,853    2,259      -$154    1,710
+2026-10-15      142   3,463    4,284      +$388    3,128
+2026-10-16      161   4,694    5,573      +$411    4,459
+2026-10-17       73   2,612    2,974      +$335    2,585
+2026-10-18      113   2,263    2,868      +$186    1,999
+2026-10-19       81   1,989    2,377       +$58    1,874
+2026-10-20      154   2,550    2,998      +$174    2,386
+AGGREGATE       802  19,424   23,333      +$1,398  4,459
+UNIT EDGE       5.99c/share
+
+queue x5:
+start         fills   buy$   shares   realized   maxinv
+2026-10-14       43   1,066    1,245       -$43    1,003
+2026-10-15       69   1,934    2,279      +$236    1,833
+2026-10-16       83   3,125    3,658      +$273    3,067
+2026-10-17       45   1,630    1,848      +$210    1,623
+2026-10-18       35   1,069    1,270      +$164    1,069
+2026-10-19       39   1,061    1,227       -$41    1,047
+2026-10-20       59   1,139    1,265       +$92    1,129
+AGGREGATE       373  11,024   12,792        +$891  3,067
+UNIT EDGE       6.97c/share
+
+Comparison (same loader):
+  q1: 1,212 fills / 31,561 shares / +$1,792 / 5.68c
+  q2:   802 fills / 23,333 shares / +$1,398 / 5.99c
+  q5:   373 fills / 12,792 shares /   +$891 / 6.97c
+
+The unit edge rises as queue stress increases (lower-quality fills are
+filtered out), but absolute capacity falls.  At q1 the historical pace is
+about 173 fills/day (865/120h); q2 ~115/day (573/120h); q5 ~53/day (266/120h),
+so q5 is still above the 200-fill 120h threshold but with little margin.
+No gate is lowered; the live queue arm is q1.
