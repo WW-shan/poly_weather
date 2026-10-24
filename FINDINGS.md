@@ -14794,3 +14794,28 @@ gate、事件 cap 均不变；仅队列深度变化。
 则不能把前向样本当成足够容量。证据：
 `combined_true_replay_qstress_2026-10-25/` 与
 `combined_true_replay_queue_stress_summary_2026-10-25.json`。仍 **NO-GO**。
+
+## 432. 06:05 数据/运行审计：10-24 仍缺 318 个真实结算，不是采集失败（2026-10-25 06:0x）
+
+`cohort_coverage.py` 全 universe 复核：
+
+| cohort | due | resolved | coverage | missing |
+|---|---:|---:|---:|---:|
+| 10-21 | 525 | 525 | **100.0%** | 0 |
+| 10-22 | 519 | 519 | **100.0%** | 0 |
+| 10-23 | 510 | 499 | **97.8%** | 11 |
+| 10-24 | 511 | 193 | **37.8%** | 318 |
+
+随后对 cutoff 10-25T12:00Z 的 highest 全量刷新：851 个待查市场，
+**新增 0、失败 0、仍 unresolved 851**。因此 10-24 缺口是 UMA/CLOB 尚未
+给出真实 resolution，不是本地抓取 bug；不使用 near-0/1、mark 或假 0/1
+补洞，也不在覆盖 <95% 时重跑 10-22/10-23 的正式 OOS。
+
+运行态：三只合并臂账本 audit 全 OK；旧组合约 $173 库存，两只新臂仍
+0 fills。q200 h2/h3 继续 `quotes 0`，尚未产生首个非零报价；它们只在
+每天 00Z–09Z 的有效窗口内报价，**08:00 CST 后**再检查
+`data/forward_h12/first_quotes.json`，不得因 0 quotes 重启。
+16 臂 forward gap 汇总仍为 **0 秒**。
+
+证据：`cohort_coverage_2026-10-25T0600Z.json`、
+`resolution_refresh_2026-10-25T0600Z.log`。仍 **NO-GO / verified wait**。
