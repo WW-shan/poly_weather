@@ -1,0 +1,32 @@
+{
+  "generated_utc": "2026-10-24T16:25:00Z",
+  "config": {
+    "base": "q200 live parameters",
+    "hedge_yes": true,
+    "min_edge": 0.02,
+    "improve": 0,
+    "min_yes_mid": 1.0,
+    "queue_mult": 1
+  },
+  "oos": {
+    "2026-10-22": {
+      "fills": 76,
+      "buy_usd": 1318.0,
+      "shares": 1607.0,
+      "realized_usd": 136.0,
+      "edge_c": 8.46,
+      "settlement_coverage_pct": 94.2,
+      "negative_events": 0
+    },
+    "2026-10-13": {
+      "fills": 12,
+      "buy_usd": 174.0,
+      "shares": 189.0,
+      "realized_usd": 14.0,
+      "edge_c": 7.41,
+      "settlement_coverage_pct": 100.0,
+      "negative_events": 0
+    }
+  },
+  "caveat": "10-13 has only 12 fills; directional support only, not a gate."
+}

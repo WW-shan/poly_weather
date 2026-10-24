@@ -133,3 +133,12 @@ python3 scripts/shadow.py \
   live h3 是 `--improve 0`。严格 live-matching q1 为 **+$504.76 / 4.72c /
   6-of-8 / 369 fills**，q5 为 **+$116.61 / 2.86c / 6-of-8 / 126 fills**。
   h3 继续跑，但历史先验只用 live-matching q1；不要引用旧 +$620/+$381。
+
+## Gate 后候选：q200_hedgeyes2c（未启动）
+
+预注册：`data/research/end_horizon/prereg_q200_hedgeyes2c_2026-10-25.json`。
+严格 live-matching q1 八窗 **+$1,294.68 / 5.03c / 6-of-8 / 962 fills**，
+q5 只有 **+$275.38 / 2.93c / 5-of-8**；OOS 10-22 为 +$136 / 8.46c，
+10-13 为 +$14 / 7.41c（小样本）。**不在当前前向窗口启动**；10-29
+q200/d100 120h gate 后再决定是否启动。若启动，独立首个非零报价起点、
+独立 120h/30 天 gate，不替代或救援 q200/d100。

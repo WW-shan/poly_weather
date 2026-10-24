@@ -1,0 +1,75 @@
+{
+  "id": "q200_hedgeyes2c",
+  "created_utc": "2026-10-24T16:25:00Z",
+  "status": "post_gate_candidate_not_started",
+  "hypothesis": "A 2c passive YES hedge is the best q1 trade-off between the 1c baseline and the 3c tail filter: it keeps substantially more fills than 3c while improving unit edge over 1c.",
+  "base": "q200 live parameters (3-12h, queue1+sticky, stable3h<=3c, NO spread<=4c, cap500, size200, premium67, improve0)",
+  "only_changes": ["--hedge-yes", "--min-edge 0.02"],
+  "live_matching_q1": {
+    "windows": "2026-10-14T12:00:00Z..2026-10-22T12:00:00Z",
+    "fills": 962,
+    "buy_usd": 20975.86,
+    "shares": 25743.1,
+    "realized_usd": 1294.68,
+    "edge_c": 5.03,
+    "positive_windows": "6/8",
+    "worst_window_usd": -90.75,
+    "max_inventory_usd": 3726.16,
+    "max_event_usd": 499.11
+  },
+  "stress_q5": {
+    "fills": 273,
+    "buy_usd": 8218.48,
+    "shares": 9413.5,
+    "realized_usd": 275.38,
+    "edge_c": 2.93,
+    "positive_windows": "5/8",
+    "worst_window_usd": -122.4,
+    "max_inventory_usd": 2153.14,
+    "max_event_usd": 495.0
+  },
+  "oos": {
+    "2026-10-22": {
+      "fills": 76,
+      "buy_usd": 1318.0,
+      "shares": 1607.0,
+      "realized_usd": 136.0,
+      "edge_c": 8.46,
+      "settlement_coverage_pct": 94.2,
+      "negative_events": 0
+    },
+    "2026-10-13": {
+      "fills": 12,
+      "buy_usd": 174.0,
+      "shares": 189.0,
+      "realized_usd": 14.0,
+      "edge_c": 7.41,
+      "settlement_coverage_pct": 100.0,
+      "negative_events": 0,
+      "caveat": "tiny sample"
+    }
+  },
+  "gates": {
+    "120h": {
+      "unit_edge_c_min": 3.83,
+      "fills_min": 200,
+      "buy_usd_min": 2000,
+      "settlement_coverage_min": 0.95,
+      "realized_positive": true,
+      "eq_mkt_positive": true,
+      "max_drawdown_frac_max": 0.25
+    },
+    "30d": {
+      "unit_edge_c_min": 4.0,
+      "positive_cohorts_min": 0.55,
+      "top_event_share_max": 0.25,
+      "coverage_and_capital_same_as_120h": true
+    }
+  },
+  "decision": {
+    "not_started": "Do not add another forward arm during the current q200/d100 120h window.",
+    "revisit_after": "2026-10-29 q200/d100 120h gate",
+    "if_started": "Use an independent first-nonzero-quote clock and its own 120h/30d gate; do not replace or rescue q200/d100.",
+    "caveat": "The 2c threshold was selected after seeing the 1c/3c sweep; OOS is supportive but not a substitute for forward evidence. q5 stress fails at 2.93c."
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "generated_utc": "2026-10-24T16:25:00Z",
+  "config": {
+    "base": "q200 live parameters",
+    "hedge_yes": true,
+    "min_edge": 0.02,
+    "improve": 0,
+    "min_yes_mid": 1.0,
+    "queue_mult": 5,
+    "size": 200,
+    "premium_size": 67
+  },
+  "windows": 8,
+  "fills": 273,
+  "buy_usd": 8218.48,
+  "shares": 9413.5,
+  "realized_usd": 275.38,
+  "edge_c": 2.93,
+  "positive_windows": 5,
+  "worst_window_usd": -122.4,
+  "max_inventory_usd": 2153.14,
+  "max_event_usd": 495.0,
+  "decision": "reject as a robust strategy: q5 edge 2.93c is below the 3.83c survival gate"
+}
