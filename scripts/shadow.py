@@ -70,6 +70,7 @@ CFG = dict(size=20, min_size=5, min_edge=0.01, tick=0.001, improve=1,
            nontoxic=False,
            exclude_threshold=False,
            hedge_yes=False,
+           hedge_yes_max_no=None,
            pair_complete_at_cap=False,
            flatten_naked=False, flatten_min=1.0, flatten_max_loss_frac=None,
            flatten_grace=900, flatten_max_entry=None,
@@ -1070,6 +1071,9 @@ def main():
     ap.add_argument('--hedge-yes', action='store_true',
                     help='when holding NO, rest a passive YES bid at the highest '
                          'price that still locks min_edge (target-style completion)')
+    ap.add_argument('--hedge-yes-max-no', type=float, default=None,
+                    help='only hedge a held NO when its average entry price is '
+                         'at or below this level')
     ap.add_argument('--min-hours-to-end', type=float, default=None,
                     help='C31: only quote markets at least this many hours before close.')
     ap.add_argument('--max-hours-to-end', type=float, default=None,
@@ -1205,6 +1209,9 @@ def main():
     if a.hedge_yes:
         CFG['hedge_yes'] = True
         print("hedge_yes ON (passive YES completion at 1-NO_avg-min_edge)", flush=True)
+    if a.hedge_yes_max_no is not None:
+        CFG['hedge_yes_max_no'] = a.hedge_yes_max_no
+        print(f"hedge_yes_max_no = {a.hedge_yes_max_no}", flush=True)
     if a.min_hours_to_end is not None:
         CFG['min_hours_to_end'] = a.min_hours_to_end
         print(f"min_hours_to_end = {a.min_hours_to_end}", flush=True)

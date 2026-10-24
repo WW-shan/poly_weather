@@ -1,0 +1,129 @@
+{
+  "generated_utc": "2026-10-24T20:40:00Z",
+  "window": "2026-10-14T12:00:00Z..2026-10-22T12:00:00Z",
+  "windows": 8,
+  "event_cap_usd": 500,
+  "shared_exposure_usd": 7500,
+  "target_strict_upper_usd": 1812.71,
+  "baseline": {
+    "id": "q200_h2_s200 + low_h2_s100",
+    "q_fills": 962,
+    "q_shares": 25743.14,
+    "q_realized_usd": 1294.68,
+    "q_edge_c": 5.029,
+    "low_fills": 646,
+    "low_shares": 21984.58,
+    "low_realized_usd": 1413.77,
+    "low_edge_c": 6.431,
+    "combined_fills": 1601,
+    "combined_shares": 47171.79,
+    "combined_realized_usd": 2610.78,
+    "combined_edge_c": 5.53,
+    "positive_windows": "7/8",
+    "worst_window_usd": -275.0,
+    "strict_bounds_usd": [2543.63, 2622.63],
+    "max_inv_usd": 7487.23,
+    "max_event_usd": 499.75,
+    "verdict": "keep primary: highest absolute profit with the best tail among the high-capacity variants"
+  },
+  "q_size_sweep_with_low_s100": {
+    "q_s50": {
+      "q_fills": 1013, "q_shares": 20774.26, "q_realized_usd": 974.73,
+      "q_edge_c": 4.692, "q_worst_window_usd": -12.68,
+      "combined_fills": 1658, "combined_shares": 42708.85,
+      "combined_realized_usd": 2379.0, "combined_edge_c": 5.57,
+      "positive_windows": "7/8", "worst_window_usd": -237.53,
+      "strict_bounds_usd": [2311.85, 2390.85], "max_inv_usd": 6922.28,
+      "max_event_usd": 499.3,
+      "verdict": "reject: lower absolute profit; edge gain is only 0.04c"
+    },
+    "q_s100": {
+      "q_fills": 987, "q_shares": 24412.83, "q_realized_usd": 1165.05,
+      "q_edge_c": 4.772, "q_worst_window_usd": -55.36,
+      "combined_fills": 1628, "combined_shares": 46049.42,
+      "combined_realized_usd": 2595.47, "combined_edge_c": 5.636,
+      "positive_windows": "7/8", "worst_window_usd": -280.21,
+      "strict_bounds_usd": [2528.32, 2607.32], "max_inv_usd": 7297.24,
+      "max_event_usd": 499.3,
+      "verdict": "reject: edge +0.11c but absolute -$15 and tail slightly worse"
+    },
+    "q_s200": {
+      "verdict": "baseline"
+    }
+  },
+  "low_size_sweep_with_q_s200": {
+    "low_s100": {
+      "verdict": "baseline"
+    },
+    "low_s150": {
+      "low_fills": 650, "low_shares": 24888.21, "low_realized_usd": 1610.15,
+      "low_edge_c": 6.47, "low_worst_window_usd": -281.76,
+      "combined_fills": 1594, "combined_shares": 49325.59,
+      "combined_realized_usd": 2697.43, "combined_edge_c": 5.469,
+      "positive_windows": "6/8", "worst_window_usd": -331.91,
+      "strict_bounds_usd": [2630.28, 2709.28], "max_inv_usd": 7482.15,
+      "max_event_usd": 500.0,
+      "verdict": "reject: +$86.65 absolute but edge -0.06c, one fewer positive window, tail -$331.91"
+    }
+  },
+  "low_hedge_sweep": {
+    "low_h2_s100": {
+      "verdict": "baseline"
+    },
+    "low_h1_s100": {
+      "low_fills": 1120, "low_shares": 32893.44, "low_realized_usd": 1427.78,
+      "low_edge_c": 4.341, "positive_windows": "5/8",
+      "low_worst_window_usd": -233.34,
+      "combined_fills": 1958, "combined_shares": 52036.79,
+      "combined_realized_usd": 2059.53, "combined_edge_c": 3.958,
+      "positive_windows_combined": "6/8", "worst_window_usd": -283.49,
+      "strict_bounds_usd": [1992.38, 2071.38], "max_inv_usd": 7499.99,
+      "max_event_usd": 499.34,
+      "verdict": "reject: more pairing but much worse unit edge and $5.49k dropped by shared caps"
+    }
+  },
+  "q_high_band_hedge_gate": {
+    "q_max_no_085": {
+      "q_fills": 934, "q_shares": 25334.64, "q_realized_usd": 1312.65,
+      "q_edge_c": 5.181, "q_worst_window_usd": -84.73,
+      "combined_fills": 1572, "combined_shares": 46663.29,
+      "combined_realized_usd": 2609.05, "combined_edge_c": 5.591,
+      "positive_windows": "7/8", "worst_window_usd": -275.0,
+      "strict_bounds_usd": [2541.9, 2620.9], "max_inv_usd": 7461.22,
+      "max_event_usd": 499.3,
+      "verdict": "reject: +0.06c edge but -$1.73 absolute; no material improvement"
+    },
+    "q_max_no_090": {
+      "q_fills": 933, "q_shares": 25351.72, "q_realized_usd": 1311.67,
+      "q_edge_c": 5.174, "q_worst_window_usd": -84.73,
+      "combined_fills": 1571, "combined_shares": 46680.37,
+      "combined_realized_usd": 2608.07, "combined_edge_c": 5.587,
+      "positive_windows": "7/8", "worst_window_usd": -275.0,
+      "strict_bounds_usd": [2540.92, 2619.92], "max_inv_usd": 7460.42,
+      "max_event_usd": 499.3,
+      "verdict": "reject: same marginal result as max85"
+    }
+  },
+  "low_085_090_smoke": {
+    "window_2026_10_14": {
+      "fills": 49, "shares": 1408.24, "realized_usd": -224.44,
+      "edge_c": -15.938, "verdict": "reject"
+    },
+    "window_2026_10_19": {
+      "fills": 58, "shares": 2080.75, "realized_usd": -33.45,
+      "edge_c": -1.608, "verdict": "reject"
+    },
+    "note": "Both spot-check windows are negative; no full eight-window run."
+  },
+  "q_h3_with_low_s100": {
+    "q_fills": 369, "q_shares": 10688.71, "q_realized_usd": 504.76,
+    "q_edge_c": 4.722,
+    "combined_fills": 1013, "combined_shares": 32438.46,
+    "combined_realized_usd": 1889.81, "combined_edge_c": 5.826,
+    "positive_windows": "7/8", "worst_window_usd": -189.48,
+    "strict_bounds_usd": [1822.66, 1901.66], "max_inv_usd": 6184.08,
+    "max_event_usd": 499.3,
+    "verdict": "diagnostic only: better edge/tail but $721 lower absolute and strict lower bound only $9.95 above target upper"
+  },
+  "decision": "No tested size or high-band hedge variant improves both absolute profit and unit edge over q200 h2 s200 + low h2 s100. Keep the existing primary and forward arm unchanged. The next evidentiary step is its 120h/30d real-settlement gate."
+}

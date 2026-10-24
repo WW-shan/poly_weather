@@ -129,6 +129,20 @@ def main():
     assert yo9['size'] <= 5, yo9
     print("hedge_yes: passive YES completion at %.3f: OK" % yo9['price'])
 
+    # A high-priced NO can be hedged only when the entry-price gate allows it.
+    # The quote above (NO mid 0.91, held avg 0.93) would otherwise complete at
+    # the 0.05 cap even though the high band's paired edge is weak.
+    b10 = bucket(0.12, 0.14, 0.86, 0.88)
+    cfg10 = dict(CFG); cfg10.update(size=5, min_yes_mid=1.0,
+                                    min_leg_price=0.80, max_leg_price=0.95,
+                                    hedge_yes=True, hedge_yes_max_no=0.90)
+    yo10, no10, _ = quote_bucket(b10, cfg10, inv=(0.0, 5.0, 0.0, 0.93),
+                                 p_yes=0.12,
+                                 p_alt=(b10['yes_bid'] + b10['yes_ask']) / 2)
+    assert yo10 is None, (yo10, no10)
+    assert no10 is not None, (yo10, no10)
+    print("hedge_yes_max_no: high-priced NO hedge suppressed: OK")
+
     print("\nALL FAV-IMPROVE TESTS PASSED")
 
 

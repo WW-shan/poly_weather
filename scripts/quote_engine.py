@@ -208,7 +208,9 @@ def quote_bucket(b, cfg, inv=None, p_yes=None, p_alt=None):
     # price that still locks min_edge, even if that is below the current YES
     # touch.  This is target-style passive pair completion, not a taker lift;
     # if no seller hits it, the hedge costs nothing.
+    hedge_max_no = cfg.get('hedge_yes_max_no')
     if (cfg.get('hedge_yes') and not cfg.get('no_pair_completion') and not fixed and inn > 0 and
+            (hedge_max_no is None or inn_avg <= float(hedge_max_no)) and
             (not allow_yes or qy > 1 - min_edge - inn_avg)):
         cap = floor_tick(1 - min_edge - inn_avg, tick)
         if cap >= tick:

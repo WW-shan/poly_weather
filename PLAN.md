@@ -402,6 +402,14 @@
   **2026-10-30 03:49 / 2026-11-24 03:49 CST**。预注册
   `data/research/end_horizon/prereg_combined_q200h2_low_s100_2026-10-25.json`。
   这是独立前向臂，不替代 q200/d100/h2/h3/low 各臂。详见 FINDINGS §421。
+- **2026-10-25 04:xx 仓位/补腿扫描**：八窗比较 q200 size50/100/200、
+  low size100/150、low 1c 补腿、q 高价带补腿 gate。主线的
+  q200 s200 + low h2 s100 仍最好：+$2,610.78 / 5.53c / 7-of-8 /
+  最差 −$275 / 严格 $2,543.63–$2,622.63。q50 尾部更小但少 $232；
+  low s150 多 $87 但最差 −$332；low h1 与 q max85/90 都没有同时改善
+  绝对额和 edge。low 0.85–0.90 两个 smoke 窗均负。没有新增前向臂，
+  不改已启动参数。详见 FINDINGS §422 与
+  `data/research/end_horizon/size_hedge_sweep_2026-10-25.json`。
 
 ### max12 前向预注册（2026-10-23 20:3x）
 

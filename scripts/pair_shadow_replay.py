@@ -317,7 +317,7 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
              nontoxic=False, exclude_threshold=False, ladder=0,
              ladder_budget=False, max_event=None, max_condition=None,
              max_quotes=250,
-             hedge_yes=False, hybrid=False,
+             hedge_yes=False, hedge_yes_max_no=None, hybrid=False,
              tier_base=None, tier_extra=None,
              complete_max_cost=0.99,
              queue=False, queue_mult=1.0, sticky=False, settle_cutoff=None,
@@ -398,6 +398,7 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                                nontoxic=nontoxic,
                                exclude_threshold=exclude_threshold,
                                hedge_yes=hedge_yes,
+                               hedge_yes_max_no=hedge_yes_max_no,
                                fav_size=fav_size,
                                fav_size_min=(0.85 if fav_size_min is None
                                              else fav_size_min),
@@ -762,6 +763,9 @@ def main():
     ap.add_argument('--hedge-yes', action='store_true',
                     help='when holding NO, rest a passive YES bid at the highest '
                          'price that still locks min_edge')
+    ap.add_argument('--hedge-yes-max-no', type=float, default=None,
+                    help='only hedge a held NO when its average entry price is '
+                         'at or below this level')
     ap.add_argument('--queue', action='store_true',
                     help='FIFO model: a print must first consume the touch depth '
                          'recorded at quote time before it can fill us')
@@ -854,6 +858,7 @@ def main():
                      max_condition=a.max_condition_exposure,
                      max_quotes=a.max_quotes,
                      hedge_yes=a.hedge_yes,
+                     hedge_yes_max_no=a.hedge_yes_max_no,
                      no_pair_completion=a.no_pair_completion,
                      late_size=a.late_size, late_hours=a.late_hours,
                      mid_size=a.mid_size, mid_hours_lo=a.mid_hours_lo,

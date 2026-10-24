@@ -82,6 +82,28 @@ def test_combined_condition_cap_keeps_top_conditions():
     assert set(conds) == {'a', 'b'}
 
 
+def test_quote_combined_uses_both_sleeves_and_global_cap():
+    old_make = shadow.make_quotes
+
+    def fake_make_quotes(_books, _tok, _vol, _pys, _st, _tick):
+        if shadow.CFG.get('max_leg_price') == 0.85:
+            return [(1.0, 'low1', None,
+                     dict(price=0.80, size=100.0))]
+        return [(2.0, 'q1', None, dict(price=0.90, size=200.0))]
+
+    try:
+        shadow.make_quotes = fake_make_quotes
+        rows, used = cs.quote_combined({}, {}, {}, {}, {}, {},
+                                       remaining=1000.0, max_quotes=2)
+    finally:
+        shadow.make_quotes = old_make
+    assert {r['cond'] for r in rows} == {'q1', 'low1'}
+    assert any(r['sleeve_sizes'] == {'q': 200.0} for r in rows)
+    assert any(r['sleeve_sizes'] == {'low': 100.0} for r in rows)
+    assert used <= 1000.0 + 1e-9
+    assert len({(r['cond'], r['leg'], r['price']) for r in rows}) == len(rows)
+
+
 def test_fill_records_sleeve_allocation():
     intervals = [dict(cond='c1', leg='no', price=0.80, size=300.0,
                       remaining=300.0, t0=0, t1=None,
@@ -97,6 +119,19 @@ def test_fill_records_sleeve_allocation():
     assert fills[0]['sleeve_alloc'] == {'q': 200.0, 'low': 100.0}
     ev = json.loads(raw.strip())
     assert ev['sleeve_alloc'] == {'q': 200.0, 'low': 100.0}
+
+
+def test_partial_fill_keeps_sleeve_proportions():
+    intervals = [dict(cond='c1', leg='no', price=0.80, size=300.0,
+                      remaining=300.0, t0=0, t1=None,
+                      sleeves=['q', 'low'],
+                      sleeve_sizes={'q': 200.0, 'low': 100.0},
+                      sleeve_remaining={'q': 200.0, 'low': 100.0})]
+    st = _state(intervals, {'n1': ('c1', 'no')})
+    fills, _raw = _run_process(
+        [dict(ts=1, side='SELL', asset='n1', price=0.80, size=150.0)], st)
+    assert fills[0]['sleeve_alloc'] == {'q': 100.0, 'low': 50.0}
+    assert intervals[0]['sleeve_remaining'] == {'q': 100.0, 'low': 50.0}
 
 
 def test_combined_fill_respects_shared_event_cap():
@@ -142,7 +177,9 @@ def main():
     test_shared_budget_drops_later_sleeve_row()
     test_base_rows_precede_ladder_extras()
     test_combined_condition_cap_keeps_top_conditions()
+    test_quote_combined_uses_both_sleeves_and_global_cap()
     test_fill_records_sleeve_allocation()
+    test_partial_fill_keeps_sleeve_proportions()
     test_combined_fill_respects_shared_event_cap()
     test_combined_fill_respects_shared_exposure_cap()
     print('combined shadow tests: OK')
