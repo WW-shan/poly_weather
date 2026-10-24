@@ -10,6 +10,8 @@
 - 独立低容量 hedge：`shadow_h12q200m3c500h3_8095`（3c）、
   `shadow_h12q200m3c500h2_8095`（2c）
 - 独立低带容量：`shadow_low24_48_8085_8095`（NO 0.80–0.85、24–48h）
+- 低带 2c 补腿 A/B：`shadow_low24_48_8085_h2_8095`（只加
+  `--hedge-yes --min-edge 0.02`）
 - 低带、fair-value、nowcast 事件、max24/max48、盘口/时间过滤均不晋级
 
 ## 时间点（CST）
@@ -25,6 +27,7 @@
 | 2026-11-23 10:09 / 11:37 | q200/d100 的 30 天 gate |
 | h2/h3 首个非零报价后 30 天 | 预计 **2026-11-24 08:xx**，逐臂独立判定 |
 | low24_48_8085 首个非零报价后 120h/30d | **2026-10-30 00:56 / 2026-11-24 00:56**，独立判定 |
+| low24_48_8085_h2 首个非零报价后 120h/30d | **2026-10-30 01:15 / 2026-11-24 01:15**，独立判定 |
 
 ## 每次 gate 前先跑
 
@@ -195,4 +198,32 @@ python3 scripts/shadow.py \
   --book-keep 300 --min-hours-to-end 24 --max-hours-to-end 48 \
   --max-event-exposure 500 --max-touch-depth 100 --max-no-spread 0.04 \
   --queue --queue-mult 1 --sticky --min-vol24 0 --cycle 30 --minutes 1440
+```
+
+## 独立前向候选：low24_48_8085_h2（已启动）
+
+预注册：`data/research/end_horizon/prereg_q20_low24_48_8085_h2_2026-10-25.json`。
+它只比 low no-hedge 多 `--hedge-yes --min-edge 0.02`，是同一低带的补腿
+A/B，不替代任何现有臂。八窗 q1 **+$529.10 / 6.26c / 7-of-8 / 622 fills /
+98.8% 覆盖 / maxinv $970 / maxevent $170**；q2 +$478.49 / 7.38c；
+q5 +$297.55 / 7.41c，但 249 fills 低于 120h 容量门。q1 相比 no-hedge
+少约 $78 绝对收益，换来 +1.85c edge、7/8 正窗和 −$22 最差窗。
+
+已于 **2026-10-25 01:14:18 CST** 启动（watchdog PID 6972、shadow PID
+7073）；首个非零报价 **2026-10-25 01:15:27 CST /
+2026-10-24T17:15:27Z**。120h 门 **2026-10-30 01:15:27 CST**，30 天门
+**2026-11-24 01:15:27 CST**。10-13 OOS 为 +$42.66 / 8.20c / 39 fills /
+100% 覆盖；10-22 OOS 当前 −$34.30 但只有 29.29% 真实结算，未决 $321.87，
+**不可判**，结算后重跑。仍 **NO-GO**，不上实盘。
+
+```bash
+python3 scripts/shadow.py \
+  --state-dir data/shadow_low24_48_8085_h2_8095 \
+  --highest-only --max-exposure 3000 --size 20 --max-yes-mid 0.7 \
+  --min-leg-price 0.80 --max-leg-price 0.85 --prewarm-mid \
+  --fav-size 20 --fav-size-min 0.80 --improve 0 --ladder 3 --ladder-budget \
+  --book-keep 300 --min-hours-to-end 24 --max-hours-to-end 48 \
+  --max-event-exposure 500 --max-touch-depth 100 --max-no-spread 0.04 \
+  --queue --queue-mult 1 --sticky --min-vol24 0 \
+  --hedge-yes --min-edge 0.02 --cycle 30 --minutes 1440
 ```

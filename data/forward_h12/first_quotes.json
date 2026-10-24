@@ -43,5 +43,15 @@
     "first_nonzero_quotes_utc": "2026-10-24T00:00:34Z",
     "quotes": 60,
     "state_dir": "data/shadow_h12s4j300m3c500_8095"
+  },
+  "shadow_low24_48_8085_8095": {
+    "first_nonzero_quotes_utc": "2026-10-24T16:56:54Z",
+    "quotes": 18,
+    "state_dir": "data/shadow_low24_48_8085_8095"
+  },
+  "shadow_low24_48_8085_h2_8095": {
+    "first_nonzero_quotes_utc": "2026-10-24T17:15:27Z",
+    "quotes": 13,
+    "state_dir": "data/shadow_low24_48_8085_h2_8095"
   }
 }

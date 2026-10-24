@@ -1076,6 +1076,24 @@ PROCS = {
                                     '--queue', '--queue-mult', '1', '--sticky',
                                     '--min-vol24', '0', '--cycle', '30', '--minutes', '1440'],
                                    'scripts/shadow.py --state-dir data/shadow_low24_48_8085_8095'),
+    # A/B twin of the narrow low-band arm with a 2c passive YES hedge.  The
+    # eight-window hedge result is q1 +$529.10/6.26c/7-of-8, q2
+    # +$478.49/7.38c/7-of-8, q5 +$297.55/7.41c/7-of-8; it trades about $78
+    # of q1 absolute return for a much smaller tail.
+    'shadow_low24_48_8085_h2_8095': ('logs_shadow_low24_48_8085_h2_8095.txt',
+                                      ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_low24_48_8085_h2_8095',
+                                       '--highest-only', '--max-exposure', '3000', '--size', '20',
+                                       '--max-yes-mid', '0.7', '--min-leg-price', '0.80',
+                                       '--max-leg-price', '0.85', '--prewarm-mid',
+                                       '--fav-size', '20', '--fav-size-min', '0.80',
+                                       '--improve', '0', '--ladder', '3', '--ladder-budget',
+                                       '--book-keep', '300', '--min-hours-to-end', '24',
+                                       '--max-hours-to-end', '48', '--max-event-exposure', '500',
+                                       '--max-touch-depth', '100', '--max-no-spread', '0.04',
+                                       '--queue', '--queue-mult', '1', '--sticky',
+                                       '--min-vol24', '0', '--hedge-yes', '--min-edge', '0.02',
+                                       '--cycle', '30', '--minutes', '1440'],
+                                      'scripts/shadow.py --state-dir data/shadow_low24_48_8085_h2_8095'),
     'shadow_h8l3f100_8095': ('logs_shadow_h8l3f100_8095.txt',
                              ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h8l3f100_8095',
                               '--highest-only', '--max-exposure', '7500', '--size', '100',
@@ -1144,6 +1162,7 @@ ACTIVE_DAEMONS = frozenset({
     'shadow_h12q200m3c500d100_8095', 'shadow_h12q200m3c500h3_8095',
     'shadow_h12q200m3c500h2_8095',
     'shadow_low24_48_8085_8095',
+    'shadow_low24_48_8085_h2_8095',
 })
 
 # Tape freshness watch: a WEDGED daemon (proxy died) keeps its pid but stops
@@ -1490,6 +1509,7 @@ FORWARD_H12 = {
     'shadow_h12q200m3c500h3_8095': 'data/shadow_h12q200m3c500h3_8095',
     'shadow_h12q200m3c500h2_8095': 'data/shadow_h12q200m3c500h2_8095',
     'shadow_low24_48_8085_8095': 'data/shadow_low24_48_8085_8095',
+    'shadow_low24_48_8085_h2_8095': 'data/shadow_low24_48_8085_h2_8095',
 }
 FORWARD_H12_DIR = os.path.join(ROOT, 'data/forward_h12')
 FORWARD_H12_FIRST = os.path.join(FORWARD_H12_DIR, 'first_quotes.json')

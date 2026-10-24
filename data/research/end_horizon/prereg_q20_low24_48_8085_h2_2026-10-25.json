@@ -1,0 +1,48 @@
+{
+  "id": "q20_low24_48_8085_h2",
+  "created_utc": "2026-10-24T17:15:00Z",
+  "status": "forward_running",
+  "forward_started": {
+    "process_start_utc": "2026-10-24T17:14:18Z",
+    "watchdog_pid": 6972,
+    "shadow_pid": 7073,
+    "official_start_utc": "2026-10-24T17:15:27Z",
+    "official_start_cst": "2026-10-25 01:15:27",
+    "first_nonzero_quotes": 13,
+    "gate_120h_cst": "2026-10-30 01:15:27",
+    "gate_30d_cst": "2026-11-24 01:15:27",
+    "note": "Independent A/B twin of the low-band arm; q200/d100/h2/h3/low-no-hedge unchanged."
+  },
+  "hypothesis": "Adding a passive YES hedge with at least 2c locked edge to the narrow 24-48h NO 0.80-0.85 sleeve improves merge completion, unit edge and tail consistency without losing too much absolute return.",
+  "base": "shadow_low24_48_8085_8095",
+  "only_changes": ["--hedge-yes", "--min-edge 0.02"],
+  "historical": {
+    "q1": {"fills": 622, "buy_usd": 6505.61, "shares": 8449.2, "realized_usd": 529.1, "edge_c": 6.26, "positive_windows": "7/8", "worst_window_usd": -22.05, "max_inventory_usd": 969.69, "max_event_usd": 169.93, "coverage_pct": 98.8},
+    "q2": {"fills": 438, "buy_usd": 5129.64, "shares": 6480.1, "realized_usd": 478.49, "edge_c": 7.38, "positive_windows": "7/8", "worst_window_usd": -14.45, "max_inventory_usd": 801.06, "max_event_usd": 164.56, "coverage_pct": 98.9},
+    "q5": {"fills": 249, "buy_usd": 3228.82, "shares": 4017.5, "realized_usd": 297.55, "edge_c": 7.41, "positive_windows": "7/8", "worst_window_usd": -30.61, "max_inventory_usd": 597.59, "max_event_usd": 151.96, "coverage_pct": 98.9}
+  },
+  "oos": {
+    "2026-10-13": {"fills": 39, "buy_usd": 417.74, "shares": 520.14, "realized_usd": 42.66, "edge_c": 8.2, "coverage_pct": 100.0, "negative_events": 3, "events": 16, "note": "fully settled but small; directional only"},
+    "2026-10-22": {"fills": 41, "buy_usd": 455.17, "shares": 570.81, "realized_usd": -34.3, "edge_c": -6.01, "coverage_pct": 29.29, "unresolved_cost_usd": 321.87, "mark_pnl_usd": -19.72, "events": 13, "settled_events": 2, "note": "NOT FINAL: 70.7% of cost unresolved; rerun after true settlement"}
+  },
+  "concentration": {
+    "q1": {"events": 159, "positive": 128, "top1_pct": 6.9, "top5_pct": 29.0},
+    "q2": {"events": 135, "positive": 110, "top1_pct": 7.4, "top5_pct": 29.7},
+    "q5": {"events": 95, "positive": 80, "top1_pct": 9.4, "top5_pct": 36.9}
+  },
+  "comparison_to_no_hedge": {
+    "no_hedge_q1": {"realized_usd": 607.01, "edge_c": 4.41, "positive_windows": "6/8", "worst_window_usd": -66.36},
+    "hedge_q1": {"realized_usd": 529.1, "edge_c": 6.26, "positive_windows": "7/8", "worst_window_usd": -22.05},
+    "note": "Hedge trades about $78 of absolute return for much higher edge, one more positive window and a much smaller worst window."
+  },
+  "gates": {
+    "120h": {"unit_edge_c_min": 3.83, "fills_min": 200, "buy_usd_min": 2000, "settlement_coverage_min": 0.95, "realized_positive": true, "eq_mkt_positive": true, "max_drawdown_frac_max": 0.25},
+    "30d": {"unit_edge_c_min": 4.0, "positive_cohorts_min": 0.55, "top_event_share_max": 0.25, "coverage_and_capital_same_as_120h": true}
+  },
+  "decision": {
+    "running": "Independent A/B against shadow_low24_48_8085_8095; do not replace q200/d100/h2/h3/low-no-hedge.",
+    "pending": "Wait for 120h/30d forward gates and true settlement of the 10-22 OOS window.",
+    "do_not_use_marks": true,
+    "no_live_money": true
+  }
+}
