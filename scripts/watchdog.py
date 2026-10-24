@@ -1192,6 +1192,19 @@ PROCS = {
          '--settle-fetch-cycles', '40',
          '--book-keep', '300', '--cycle', '30', '--minutes', '1440'],
         'scripts/combined_shadow.py --state-dir data/shadow_combined_q200_8090_low_s300_c1000_8095'),
+    # Target long-run strongest band: q sleeve only 0.85-0.90, with the same
+    # low s300 capacity sleeve.  Eight windows: +$2,174 / 10.45c / 8-of-8,
+    # 10-13 OOS +$150 / 11.43c.  Independent A/B, not a replacement.
+    'shadow_combined_q8590_low_s300_c1000_8095': (
+        'logs_shadow_combined_q8590_low_s300_c1000_8095.txt',
+        ['python3', 'scripts/combined_shadow.py',
+         '--state-dir', 'data/shadow_combined_q8590_low_s300_c1000_8095',
+         '--max-exposure', '7500', '--max-event', '1000', '--max-quotes', '300',
+         '--q-min-leg', '0.85', '--q-max-leg', '0.90',
+         '--low-size', '300', '--low-min-edge', '0.03',
+         '--settle-fetch-cycles', '40',
+         '--book-keep', '300', '--cycle', '30', '--minutes', '1440'],
+        'scripts/combined_shadow.py --state-dir data/shadow_combined_q8590_low_s300_c1000_8095'),
     'shadow_h8l3f100_8095': ('logs_shadow_h8l3f100_8095.txt',
                              ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h8l3f100_8095',
                               '--highest-only', '--max-exposure', '7500', '--size', '100',
@@ -1268,6 +1281,7 @@ ACTIVE_DAEMONS = frozenset({
     'shadow_combined_q200_8090_low_m3_s150_8095',
     'shadow_combined_q200h2_low_s300_c1000_8095',
     'shadow_combined_q200_8090_low_s300_c1000_8095',
+    'shadow_combined_q8590_low_s300_c1000_8095',
 })
 
 # Tape freshness watch: a WEDGED daemon (proxy died) keeps its pid but stops
@@ -1624,6 +1638,7 @@ FORWARD_H12 = {
     'shadow_combined_q200_8090_low_m3_s150_8095': 'data/shadow_combined_q200_8090_low_m3_s150_8095',
     'shadow_combined_q200h2_low_s300_c1000_8095': 'data/shadow_combined_q200h2_low_s300_c1000_8095',
     'shadow_combined_q200_8090_low_s300_c1000_8095': 'data/shadow_combined_q200_8090_low_s300_c1000_8095',
+    'shadow_combined_q8590_low_s300_c1000_8095': 'data/shadow_combined_q8590_low_s300_c1000_8095',
 }
 FORWARD_H12_DIR = os.path.join(ROOT, 'data/forward_h12')
 FORWARD_H12_FIRST = os.path.join(FORWARD_H12_DIR, 'first_quotes.json')

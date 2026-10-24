@@ -40,9 +40,13 @@ def main():
     ap.add_argument('--max-event', type=float, default=500.0)
     ap.add_argument('--max-quotes', type=int, default=300)
     ap.add_argument('--q-max-leg', type=float, default=0.95)
+    ap.add_argument('--q-min-leg', type=float, default=0.80)
     ap.add_argument('--low-size', type=float, default=100.0)
     ap.add_argument('--low-min-edge', type=float, default=0.02)
     ap.add_argument('--settle-cutoff', default='2026-10-27T12:00:00Z')
+    ap.add_argument('--max-end', default=None,
+                    help='only quote markets whose endDate is at/before this '
+                         'instant (research filter for clean OOS windows)')
     ap.add_argument('--book-age', type=float, default=300.0)
     ap.add_argument('--cycle', type=int, default=30)
     ap.add_argument('--queue-mult', type=float, default=1.0,
@@ -55,6 +59,7 @@ def main():
 
     start, end = psr.epoch(a.start), psr.epoch(a.end)
     cutoff = psr.epoch(a.settle_cutoff)
+    max_end = psr.epoch(a.max_end) if a.max_end else None
     tok, vol, tick, ends, keep = psr.load_meta('highest')
     if a.allow_file:
         allow = psr.load_allow_conditions(a.allow_file)
@@ -73,8 +78,8 @@ def main():
     if not books or not prints:
         raise SystemExit('no tape coverage for this window')
 
-    cs.configure_sleeves(q_max_leg=a.q_max_leg, low_size=a.low_size,
-                         low_min_edge=a.low_min_edge)
+    cs.configure_sleeves(q_max_leg=a.q_max_leg, q_min_leg=a.q_min_leg,
+                         low_size=a.low_size, low_min_edge=a.low_min_edge)
     for cfg in (cs.Q_CFG, cs.LOW_CFG):
         cfg['max_exposure'] = a.exposure
         cfg['max_event_exposure'] = a.max_event
@@ -96,6 +101,7 @@ def main():
             ladder=0, ladder_budget=False, queue=True,
             queue_mult=a.queue_mult,
             sticky=True, settle_cutoff=cutoff, cycle=a.cycle,
+            max_end=max_end,
             book_age=a.book_age, quote_fn=quote_rows)
     finally:
         shadow.GATE = old_gate
@@ -108,8 +114,10 @@ def main():
         fills=s['fill_log'], settled=s['settled'],
         config=dict(exposure=a.exposure, max_event=a.max_event,
                     max_quotes=a.max_quotes, q_max_leg=a.q_max_leg,
+                    q_min_leg=a.q_min_leg,
                     low_size=a.low_size, low_min_edge=a.low_min_edge,
-                    settle_cutoff=a.settle_cutoff, book_age=a.book_age,
+                    settle_cutoff=a.settle_cutoff, max_end=a.max_end,
+                    book_age=a.book_age,
                     cycle=a.cycle, pair_cap=0.98, gate=a.gate,
                     queue_mult=a.queue_mult))
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)

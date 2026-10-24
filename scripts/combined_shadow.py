@@ -175,8 +175,8 @@ def quote_combined(books, tok, vol, pys, st, tick, remaining, max_quotes=300):
                       remaining)
 
 
-def configure_sleeves(q_size=None, q_max_leg=None, low_size=None,
-                      low_min_edge=None):
+def configure_sleeves(q_size=None, q_max_leg=None, q_min_leg=None,
+                      low_size=None, low_min_edge=None):
     """Apply optional research overrides without changing the default arm.
 
     The low sleeve's min-edge is also its initiation edge.  Raising it from
@@ -188,6 +188,10 @@ def configure_sleeves(q_size=None, q_max_leg=None, low_size=None,
         Q_CFG['fav_size'] = float(q_size)
     if q_max_leg is not None:
         Q_CFG['max_leg_price'] = float(q_max_leg)
+    if q_min_leg is not None:
+        Q_CFG['min_leg_price'] = float(q_min_leg)
+        Q_CFG['fav_size_min'] = max(float(Q_CFG.get('fav_size_min') or 0.0),
+                                    float(q_min_leg))
     if low_size is not None:
         LOW_CFG['size'] = float(low_size)
         LOW_CFG['fav_size'] = float(low_size)
@@ -236,6 +240,8 @@ def main():
                     help='override q sleeve size/fav-size (default 200)')
     ap.add_argument('--q-max-leg', type=float, default=None,
                     help='override q sleeve max leg price (default 0.95)')
+    ap.add_argument('--q-min-leg', type=float, default=None,
+                    help='override q sleeve min leg price (default 0.80)')
     ap.add_argument('--low-size', type=float, default=None,
                     help='override low sleeve size/fav-size (default 100)')
     ap.add_argument('--low-min-edge', type=float, default=None,
@@ -258,7 +264,8 @@ def main():
     Q_CFG['max_event_exposure'] = a.max_event
     LOW_CFG['max_exposure'] = a.max_exposure
     LOW_CFG['max_event_exposure'] = a.max_event
-    configure_sleeves(a.q_size, a.q_max_leg, a.low_size, a.low_min_edge)
+    configure_sleeves(a.q_size, a.q_max_leg, a.q_min_leg, a.low_size,
+                      a.low_min_edge)
     os.makedirs(shadow.SHADOW, exist_ok=True)
 
     st = shadow.load_state()

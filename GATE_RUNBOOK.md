@@ -26,6 +26,8 @@
   （只把低带 size 150→300、事件 cap $500→$1000，其余同 m3 s150）
 - **容量 A/B（q8090）**：`shadow_combined_q200_8090_low_s300_c1000_8095`
   （q8090 + 同样的低带 s300/$1000 容量包）
+- **目标价带 A/B**：`shadow_combined_q8590_low_s300_c1000_8095`
+  （q 只做 0.85–0.90，低带 s300/$1000；八窗 10.45c / 8-of-8）
 - 低带、fair-value、nowcast 事件、max24/max48、盘口/时间过滤均不晋级
 
 ## 时间点（CST）
@@ -49,6 +51,7 @@
 | combined_q200_8090_low_m3_s150 首个非零报价后 120h/30d | **2026-10-30 05:08 / 2026-11-24 05:08**，独立判定 |
 | combined_q200h2_low_s300_c1000 首个非零报价后 120h/30d | **2026-10-30 07:00 / 2026-11-24 07:00**，独立判定 |
 | combined_q200_8090_low_s300_c1000 首个非零报价后 120h/30d | **2026-10-30 07:00 / 2026-11-24 07:00**，独立判定 |
+| combined_q8590_low_s300_c1000 首个非零报价后 120h/30d | **2026-10-30 07:47 / 2026-11-24 07:47**，独立判定 |
 
 ## 每次 gate 前先跑
 
@@ -64,6 +67,7 @@ python3 scripts/ledger_audit.py --state-dir data/shadow_combined_q200h2_low_m3_s
 python3 scripts/ledger_audit.py --state-dir data/shadow_combined_q200_8090_low_m3_s150_8095
 python3 scripts/ledger_audit.py --state-dir data/shadow_combined_q200h2_low_s300_c1000_8095
 python3 scripts/ledger_audit.py --state-dir data/shadow_combined_q200_8090_low_s300_c1000_8095
+python3 scripts/ledger_audit.py --state-dir data/shadow_combined_q8590_low_s300_c1000_8095
 python3 scripts/forward_band_report.py --since 2026-10-24T02:09:43Z \
   --json data/snapshots/forward_band_q200_120h.json \
   data/shadow_h12q200m3c500_8095
@@ -478,7 +482,36 @@ python3 scripts/combined_shadow.py \
   --settle-fetch-cycles 40 --book-keep 300 --cycle 30 --minutes 1440
 ```
 
-## 五只合并臂的 120h / 30d gate（2026-10-25 07:0x 更新）
+## 目标价带 A/B：q8590 + low s300/$1000（2026-10-25 07:4x 启动）
+
+预注册：`data/research/end_horizon/prereg_combined_q8590_low_s300_c1000_2026-10-25.json`。
+q sleeve 只做 **NO 0.85–0.90**，低带仍为 **0.80–0.85 / 24–48h、s300、
+3c/0.98**。八窗真共享库存、严格 0/1：
+
+| 配置 | fills | 买入 | 股数 | realized | edge | 正窗 | 最差窗 | maxinv | maxevent | strict 区间 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| q8590 + low s150/$500 | 509 | $15,918 | 19,276 | +$1,958.48 | 10.16c | 8/8 | +$120.32 | $2,583 | $491 | $1,891.33–$2,025.63 |
+| **q8590 + low s300/$1000** | **521** | **$17,181** | **20,811** | **+$2,174.05** | **10.45c** | **8/8** | **+$140.89** | **$3,209** | **$970** | **$2,106.90–$2,241.20** |
+
+事件 bootstrap 95% edge 为 **5.94–13.76c**，下界低于目标 7.63c；10-13
+全结算 OOS **21 fills / +$150.28 / 11.43c**，10-22 max-end 小样本
+**10 fills / +$10.19 / 9.94c**。它是候选，不是 PASS。
+
+已于 **2026-10-25 07:45:24 CST** 由新 watchdog 启动；官方起点为首个非零
+报价 **2026-10-24T23:47:34Z / 2026-10-25 07:47:34 CST**（13 quotes，
+首轮 low sleeve），不能用进程启动时间。120h gate **2026-10-30 07:47:34
+CST**，30 天 **2026-11-24 07:47:34 CST**。启动命令：
+
+```bash
+python3 scripts/combined_shadow.py \
+  --state-dir data/shadow_combined_q8590_low_s300_c1000_8095 \
+  --max-exposure 7500 --max-event 1000 --max-quotes 300 \
+  --q-min-leg 0.85 --q-max-leg 0.90 \
+  --low-size 300 --low-min-edge 0.03 \
+  --settle-fetch-cycles 40 --book-keep 300 --cycle 30 --minutes 1440
+```
+
+## 六只合并臂的 120h / 30d gate（2026-10-25 07:4x 更新）
 
 > **必须显式传 `--min-unit-c 3.83`。** 2026-10-25 06:1x 空跑发现旧命令
 > 漏了该参数，`carry_gate.py` 会把它当成 0.00c，edge 为 0 也可能 PASS。
@@ -507,6 +540,10 @@ python3 scripts/carry_gate.py data/shadow_combined_q200h2_low_s300_c1000_8095 \
 
 python3 scripts/carry_gate.py data/shadow_combined_q200_8090_low_s300_c1000_8095 \
   --since 2026-10-24T23:00:02Z --min-age 120 --min-unit-c 3.83 \
+  --min-fills 200 --min-buy 2000 --long-term-days 30
+
+python3 scripts/carry_gate.py data/shadow_combined_q8590_low_s300_c1000_8095 \
+  --since 2026-10-24T23:47:34Z --min-age 120 --min-unit-c 3.83 \
   --min-fills 200 --min-buy 2000 --long-term-days 30
 ```
 

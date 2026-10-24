@@ -179,6 +179,19 @@ def test_capacity_arms_are_registered():
             assert argv[argv.index('--q-max-leg') + 1] == qmax
 
 
+def test_q8590_capacity_arm_is_registered():
+    name = 'shadow_combined_q8590_low_s300_c1000_8095'
+    assert name in watchdog.PROCS
+    assert name in watchdog.ACTIVE_DAEMONS
+    assert watchdog.FORWARD_H12[name] == f'data/{name}'
+    argv = watchdog.PROCS[name][1]
+    assert argv[argv.index('--max-event') + 1] == '1000'
+    assert argv[argv.index('--q-min-leg') + 1] == '0.85'
+    assert argv[argv.index('--q-max-leg') + 1] == '0.90'
+    assert argv[argv.index('--low-size') + 1] == '300'
+    assert argv[argv.index('--low-min-edge') + 1] == '0.03'
+
+
 def test_low24_48_hedge_twin_is_registered():
     name = 'shadow_low24_48_8085_h2_8095'
     assert name in watchdog.PROCS
@@ -283,6 +296,7 @@ def test_all_h12_arm_configs_are_pinned():
         'shadow_combined_q200_8090_low_m3_s150_8095': (None, None, None, None, None),
             'shadow_combined_q200h2_low_s300_c1000_8095': (None, None, None, None, None),
             'shadow_combined_q200_8090_low_s300_c1000_8095': (None, None, None, None, None),
+            'shadow_combined_q8590_low_s300_c1000_8095': (None, None, None, None, None),
     }
     assert set(expected) == set(watchdog.FORWARD_H12)
     assert set(watchdog.FORWARD_H12) <= set(watchdog.ACTIVE_DAEMONS), \
