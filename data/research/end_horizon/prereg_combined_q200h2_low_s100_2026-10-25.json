@@ -1,0 +1,110 @@
+{
+  "id": "combined_q200h2_low_h2_s100",
+  "created_utc": "2026-10-24T19:47:29Z",
+  "status": "forward_ready",
+  "purpose": "Re-quote the live-matching q200 h2 sleeve and the narrow low-band s100 sleeve under one shared inventory, one $7,500 exposure cap and one $500 city-date event cap. This replaces the post-hoc fill-log merge as the forward test of the combined portfolio.",
+  "source_evidence": {
+    "historical_summary": "data/research/end_horizon/combined_q200h2ym0vol25_low_h2_s100_summary_2026-10-25.json",
+    "historical_shared_cap": "data/research/end_horizon/combined_q200h2ym0vol25_low_h2_s100_ev500_cap7500_q1_8w_2026-10-25.json",
+    "target_strict": "data/research/end_horizon/target_econ_8w_strict_2026-10-25.json",
+    "oos_10_13": "data/research/end_horizon/combined_q200h2ym0vol25_low_h2_s100_oos_10-13_2026-10-25.json"
+  },
+  "components": {
+    "q200_h2": {
+      "hours_to_end": [3, 12],
+      "size": 200,
+      "min_leg_price": 0.80,
+      "max_leg_price": 0.95,
+      "stable_3h_tol": 0.03,
+      "max_no_spread": 0.04,
+      "min_vol24": 25,
+      "min_yes_mid": 0.0,
+      "hedge_yes": true,
+      "min_edge": 0.02
+    },
+    "low_h2_s100": {
+      "hours_to_end": [24, 48],
+      "size": 100,
+      "min_leg_price": 0.80,
+      "max_leg_price": 0.85,
+      "stable_3h_tol": null,
+      "max_no_spread": 0.04,
+      "max_touch_depth": 100,
+      "min_vol24": 0,
+      "hedge_yes": true,
+      "min_edge": 0.02
+    }
+  },
+  "shared_portfolio": {
+    "max_exposure_usd": 7500,
+    "max_event_exposure_usd": 500,
+    "max_quotes_unique_conditions": 300,
+    "quote_priority": "base quote levels from both sleeves first, then ladder extras; same (condition, leg, price) rows are merged; condition ranking uses the best sleeve score",
+    "settle_fetch_cycles": 40,
+    "queue": "FIFO, multiplier 1",
+    "sticky": true,
+    "do_not_use_marks": true
+  },
+  "historical_replay": {
+    "window": "2026-10-14T12:00:00Z..2026-10-22T12:00:00Z",
+    "windows": 8,
+    "fills": 1601,
+    "buy_usd": 38097.09,
+    "shares": 47171.79,
+    "realized_usd": 2610.78,
+    "edge_c": 5.53,
+    "positive_windows": "7/8",
+    "worst_window_usd": -275.0,
+    "max_inventory_usd": 7487.23,
+    "max_event_usd": 499.75,
+    "unresolved_cost_usd": 67.15,
+    "strict_bounds_usd": [2543.63, 2622.63],
+    "note": "This is a post-hoc shared-exposure filter over two separately simulated fill logs, not yet the re-quoted combined engine."
+  },
+  "target_comparison": {
+    "target_conditions": 2619,
+    "target_buy_usd": 159605.53,
+    "target_shares": 312068.39,
+    "target_known_usd": 1571.83,
+    "target_edge_c": 0.5037,
+    "target_strict_bounds_usd": [1423.23, 1812.71],
+    "combined_lower_minus_target_upper_usd": 730.92,
+    "target_buy_over_ours": 4.19,
+    "caveat": "The target upper bound is the one-YES-per-event hard bound for 19 unresolved conditions; it is not a mark."
+  },
+  "oos_10_13": {
+    "fills": 54,
+    "shares": 1973.34,
+    "realized_usd": 266.78,
+    "edge_c": 13.52,
+    "settlement_coverage_pct": 100.0,
+    "top1_event_share_pct": 25.37,
+    "top5_event_share_pct": 84.08,
+    "verdict": "directional only; small and concentrated sample"
+  },
+  "gates": {
+    "120h": {
+      "unit_edge_c_min": 3.83,
+      "fills_min": 200,
+      "buy_usd_min": 2000,
+      "settlement_coverage_min": 0.95,
+      "realized_positive": true,
+      "eq_mkt_positive": true,
+      "max_drawdown_frac_max": 0.25,
+      "official_start": "first nonzero heartbeat quote, not process start"
+    },
+    "30d": {
+      "unit_edge_c_min": 4.0,
+      "positive_cohorts_min": 0.55,
+      "top_event_share_max": 0.25,
+      "coverage_and_capital_same_as_120h": true
+    }
+  },
+  "command": "python3 scripts/combined_shadow.py --state-dir data/shadow_combined_q200h2_low_s100_8095 --max-exposure 7500 --max-event 500 --max-quotes 300 --settle-fetch-cycles 40 --book-keep 300 --cycle 30 --minutes 1440",
+  "decision": {
+    "independent_arm": true,
+    "do_not_replace": "Existing q200/d100/h2/h3 and low-band arms remain independent and unchanged.",
+    "no_live_money": true,
+    "next": "Start under watchdog, record first nonzero quote, then gate at +120h and +30d using real 0/1 settlement only."
+  }
+}

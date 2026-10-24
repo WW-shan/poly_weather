@@ -1130,6 +1130,17 @@ PROCS = {
                                            '--min-vol24', '0', '--hedge-yes', '--min-edge', '0.02',
                                            '--cycle', '30', '--minutes', '1440'],
                                           'scripts/shadow.py --state-dir data/shadow_low24_48_8085_h2_s100_8095'),
+    # Shared-inventory portfolio: q200 h2 plus the low-band s100 sleeve.  This
+    # is the first arm that re-quotes both sleeves under one $7,500 exposure cap
+    # and one $500 event cap, rather than post-hoc merging two fill logs.
+    'shadow_combined_q200h2_low_s100_8095': (
+        'logs_shadow_combined_q200h2_low_s100_8095.txt',
+        ['python3', 'scripts/combined_shadow.py',
+         '--state-dir', 'data/shadow_combined_q200h2_low_s100_8095',
+         '--max-exposure', '7500', '--max-event', '500', '--max-quotes', '300',
+         '--settle-fetch-cycles', '40',
+         '--book-keep', '300', '--cycle', '30', '--minutes', '1440'],
+        'scripts/combined_shadow.py --state-dir data/shadow_combined_q200h2_low_s100_8095'),
     'shadow_h8l3f100_8095': ('logs_shadow_h8l3f100_8095.txt',
                              ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h8l3f100_8095',
                               '--highest-only', '--max-exposure', '7500', '--size', '100',
@@ -1201,6 +1212,7 @@ ACTIVE_DAEMONS = frozenset({
     'shadow_low24_48_8085_h2_8095',
     'shadow_low24_48_8085_h2_s30_8095',
     'shadow_low24_48_8085_h2_s100_8095',
+    'shadow_combined_q200h2_low_s100_8095',
 })
 
 # Tape freshness watch: a WEDGED daemon (proxy died) keeps its pid but stops
@@ -1420,7 +1432,9 @@ def ensure_prewarm(argv, path=PREWARM_PATH, max_age=600, now=None, runner=None):
     process start; stable3h then rejects every bucket whose 3h-ago sample falls
     in that gap.  Refresh on restart, not on every supervision tick.
     """
-    if '--prewarm-mid' not in argv:
+    uses_prewarm = ('--prewarm-mid' in argv
+                    or any(os.path.basename(x) == 'combined_shadow.py' for x in argv))
+    if not uses_prewarm:
         return False
     now = time.time() if now is None else now
     try:
@@ -1550,6 +1564,7 @@ FORWARD_H12 = {
     'shadow_low24_48_8085_h2_8095': 'data/shadow_low24_48_8085_h2_8095',
     'shadow_low24_48_8085_h2_s30_8095': 'data/shadow_low24_48_8085_h2_s30_8095',
     'shadow_low24_48_8085_h2_s100_8095': 'data/shadow_low24_48_8085_h2_s100_8095',
+    'shadow_combined_q200h2_low_s100_8095': 'data/shadow_combined_q200h2_low_s100_8095',
 }
 FORWARD_H12_DIR = os.path.join(ROOT, 'data/forward_h12')
 FORWARD_H12_FIRST = os.path.join(FORWARD_H12_DIR, 'first_quotes.json')

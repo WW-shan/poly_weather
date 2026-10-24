@@ -51,6 +51,27 @@ def test_prewarm_rebuilds_stale_file(tmp_path):
     print('watchdog refreshes stale prewarm before restart : OK')
 
 
+def test_combined_shadow_uses_prewarm_without_shadow_flag(tmp_path):
+    p = tmp_path / 'prewarm.json'
+    p.write_text('{}')
+    calls = []
+
+    class Result:
+        returncode = 0
+        stdout = 'wrote 10 conditions'
+        stderr = ''
+
+    def run(*a, **k):
+        calls.append((a, k))
+        return Result()
+
+    now = os.path.getmtime(p) + 3600
+    assert watchdog.ensure_prewarm(
+        ['python3', 'scripts/combined_shadow.py'], path=str(p), now=now,
+        runner=run) is True
+    assert len(calls) == 1
+
+
 if __name__ == '__main__':
     import tempfile
     from pathlib import Path
@@ -59,4 +80,5 @@ if __name__ == '__main__':
         test_prewarm_only_for_prewarm_arms(root)
         test_prewarm_skips_fresh_file(root)
         test_prewarm_rebuilds_stale_file(root)
+        test_combined_shadow_uses_prewarm_without_shadow_flag(root)
     print('\nALL WATCHDOG-PREWARM TESTS PASSED')

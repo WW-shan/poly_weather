@@ -445,6 +445,33 @@ def process_prints(prints, st, events_fh, now):
         return True
     fills = []
     done = set(tuple(k) for k in st.get('processed_prints', []))
+
+    def sleeve_alloc(iv, take):
+        """Split one fill across the sleeves that shared its quote level.
+
+        Combined arms merge equal-price rows to avoid double-counting a print.
+        The proportion is based on the still-resting size of each sleeve, so a
+        partially filled merged quote keeps the same ownership split.
+        """
+        rem = iv.get('sleeve_remaining')
+        if not rem:
+            return None
+        rem = {k: max(0.0, float(v)) for k, v in rem.items() if float(v) > 1e-12}
+        total = sum(rem.values())
+        if total <= 1e-12:
+            return None
+        left = float(take)
+        alloc = {}
+        keys = list(rem)
+        for i, key in enumerate(keys):
+            qty = left if i == len(keys) - 1 else float(take) * rem[key] / total
+            qty = min(qty, rem[key])
+            if qty > 1e-12:
+                alloc[key] = qty
+                iv['sleeve_remaining'][key] = max(0.0, rem[key] - qty)
+            left -= qty
+        return alloc
+
     for p in sorted(prints, key=lambda x: x['ts']):
         side, asset, px, sz, ts = p['side'], p['asset'], p['price'], p['size'], p['ts']
         cond_leg = st['_amap'].get(asset)
@@ -504,13 +531,24 @@ def process_prints(prints, st, events_fh, now):
             total_cost += take * iv['price']
             if max_event is not None:
                 event_cost[ev] = event_cost.get(ev, 0.0) + take * iv['price']
-            fills.append(dict(ts=ts, cond=cond, leg=iv['leg'], price=iv['price'], size=take,
-                              cause='sell' if side == 'SELL' else 'mint'))
-            events_fh.write(json.dumps(dict(ev='fill', ts=int(time.time()), print_ts=ts,
+            alloc = sleeve_alloc(iv, take)
+            fill = dict(ts=ts, cond=cond, leg=iv['leg'], price=iv['price'], size=take,
+                        cause='sell' if side == 'SELL' else 'mint')
+            if iv.get('sleeves'):
+                fill['sleeves'] = list(iv['sleeves'])
+            if alloc is not None:
+                fill['sleeve_alloc'] = alloc
+            fills.append(fill)
+            event = dict(ev='fill', ts=int(time.time()), print_ts=ts,
                 cond=cond, leg=iv['leg'], price=iv['price'], size=round(take, 4),
                 cause='sell' if side == 'SELL' else 'mint',
                 q_bid=iv.get('q_bid'), q_bid_sz=iv.get('q_bid_sz'), q_pyes=iv.get('q_pyes'),
-                t0=iv.get('t0'))) + '\n')
+                t0=iv.get('t0'))
+            if iv.get('sleeves'):
+                event['sleeves'] = list(iv['sleeves'])
+            if alloc is not None:
+                event['sleeve_alloc'] = alloc
+            events_fh.write(json.dumps(event) + '\n')
     st['processed_prints'] = list(done)[-20000:]
     for f in fills:
         pos = st['positions'].setdefault(f['cond'], dict(yes=0.0, no=0.0, yes_cost=0.0, no_cost=0.0))

@@ -1,0 +1,152 @@
+#!/usr/bin/env python3
+"""Regression tests for the combined q200-h2 plus low-band shadow engine."""
+import io
+import json
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import combined_shadow as cs
+import shadow
+
+
+def _row(cond, leg, price, size, score=1.0):
+    return dict(cond=cond, leg=leg, price=price, size=size,
+                tick=0.01, score=score)
+
+
+def _state(intervals, amap, slugs=None):
+    return dict(cash=0.0, positions={}, fills_count=0, recent_keys=[],
+                processed_prints=[], intervals=intervals, _amap=amap,
+                _books_last=slugs or {}, _end={})
+
+
+def _run_process(prints, st, max_exposure=7500.0, max_event=500.0):
+    saved = dict(shadow.CFG)
+    events = io.StringIO()
+    try:
+        shadow.CFG.clear()
+        shadow.CFG.update(dict(min_edge=0.02, max_exposure=max_exposure,
+                               max_event_exposure=max_event, queue=False))
+        fills = shadow.process_prints(prints, st, events, now=10)
+    finally:
+        shadow.CFG.clear()
+        shadow.CFG.update(saved)
+    return fills, events.getvalue()
+
+
+def test_same_price_rows_merge_and_keep_sleeve_sizes():
+    rows = [
+        ('q', [_row('c1', 'no', 0.80, 200, score=3.0)]),
+        ('low', [_row('c1', 'no', 0.80, 100, score=2.0)]),
+    ]
+    out, used = cs.merge_rows(rows, remaining=1000.0)
+    assert len(out) == 1
+    assert out[0]['size'] == 300.0
+    assert out[0]['sleeve_sizes'] == {'q': 200.0, 'low': 100.0}
+    assert out[0]['sleeves'] == ['q', 'low']
+    assert round(used, 6) == 240.0
+
+
+def test_shared_budget_drops_later_sleeve_row():
+    rows = [
+        ('q', [_row('c1', 'no', 0.80, 200)]),
+        ('low', [_row('c2', 'no', 0.80, 100)]),
+    ]
+    out, used = cs.merge_rows(rows, remaining=200.0)
+    assert [(r['cond'], r['size']) for r in out] == [('c1', 200.0)]
+    assert round(used, 6) == 160.0
+
+
+def test_base_rows_precede_ladder_extras():
+    rows = [
+        ('q', ([_row('q1', 'no', 0.90, 10)], [_row('q1', 'no', 0.89, 10)])),
+        ('low', ([_row('l1', 'no', 0.80, 10)], [_row('l1', 'no', 0.79, 10)])),
+    ]
+    ordered = cs.order_rows(rows)
+    assert [(s, r['cond'], r['price']) for s, rs in ordered for r in rs] == [
+        ('q', 'q1', 0.90), ('low', 'l1', 0.80),
+        ('q', 'q1', 0.89), ('low', 'l1', 0.79)]
+
+
+def test_combined_condition_cap_keeps_top_conditions():
+    rows = [
+        ('q', ([_row('a', 'no', 0.90, 10, 3.0)],
+               [_row('a', 'no', 0.89, 10, 3.0)])),
+        ('q', ([_row('b', 'no', 0.90, 10, 2.0)], [])),
+        ('low', ([_row('c', 'no', 0.80, 10, 1.0)], [])),
+    ]
+    limited = cs.limit_conditions(rows, max_quotes=2)
+    conds = [r['cond'] for _s, (base, extra) in limited for r in base + extra]
+    assert set(conds) == {'a', 'b'}
+
+
+def test_fill_records_sleeve_allocation():
+    intervals = [dict(cond='c1', leg='no', price=0.80, size=300.0,
+                      remaining=300.0, t0=0, t1=None,
+                      sleeves=['q', 'low'],
+                      sleeve_sizes={'q': 200.0, 'low': 100.0},
+                      sleeve_remaining={'q': 200.0, 'low': 100.0})]
+    st = _state(intervals, {'n1': ('c1', 'no')})
+    fills, raw = _run_process(
+        [dict(ts=1, side='SELL', asset='n1', price=0.80, size=300.0)], st)
+    assert len(fills) == 1
+    assert fills[0]['size'] == 300.0
+    assert fills[0]['sleeves'] == ['q', 'low']
+    assert fills[0]['sleeve_alloc'] == {'q': 200.0, 'low': 100.0}
+    ev = json.loads(raw.strip())
+    assert ev['sleeve_alloc'] == {'q': 200.0, 'low': 100.0}
+
+
+def test_combined_fill_respects_shared_event_cap():
+    slug = 'highest-temperature-in-x-on-october-13-2026-20c'
+    intervals = [
+        dict(cond='c1', leg='no', price=0.80, size=200.0, remaining=200.0,
+             t0=0, t1=None),
+        dict(cond='c2', leg='no', price=0.80, size=200.0, remaining=200.0,
+             t0=0, t1=None),
+    ]
+    st = _state(intervals, {'n1': ('c1', 'no'), 'n2': ('c2', 'no')},
+                {'c1': {'slug': slug}, 'c2': {'slug': slug}})
+    fills, _raw = _run_process([
+        dict(ts=1, side='SELL', asset='n1', price=0.80, size=200.0),
+        dict(ts=2, side='SELL', asset='n2', price=0.80, size=200.0),
+    ], st, max_exposure=10000.0, max_event=150.0)
+    assert len(fills) == 1
+    assert round(fills[0]['size'] * fills[0]['price'], 6) == 150.0
+    assert sum(p['yes_cost'] + p['no_cost']
+               for p in st['positions'].values()) <= 150.0 + 1e-9
+
+
+def test_combined_fill_respects_shared_exposure_cap():
+    intervals = [
+        dict(cond='c1', leg='no', price=0.80, size=100.0, remaining=100.0,
+             t0=0, t1=None),
+        dict(cond='c2', leg='no', price=0.80, size=100.0, remaining=100.0,
+             t0=0, t1=None),
+    ]
+    st = _state(intervals, {'n1': ('c1', 'no'), 'n2': ('c2', 'no')})
+    fills, _raw = _run_process([
+        dict(ts=1, side='SELL', asset='n1', price=0.80, size=100.0),
+        dict(ts=2, side='SELL', asset='n2', price=0.80, size=100.0),
+    ], st, max_exposure=100.0, max_event=10000.0)
+    assert len(fills) == 2
+    assert round(sum(f['size'] for f in fills), 6) == 125.0
+    assert sum(p['yes_cost'] + p['no_cost']
+               for p in st['positions'].values()) <= 100.0 + 1e-9
+
+
+def main():
+    test_same_price_rows_merge_and_keep_sleeve_sizes()
+    test_shared_budget_drops_later_sleeve_row()
+    test_base_rows_precede_ladder_extras()
+    test_combined_condition_cap_keeps_top_conditions()
+    test_fill_records_sleeve_allocation()
+    test_combined_fill_respects_shared_event_cap()
+    test_combined_fill_respects_shared_exposure_cap()
+    print('combined shadow tests: OK')
+
+
+if __name__ == '__main__':
+    main()

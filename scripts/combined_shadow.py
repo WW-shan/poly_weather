@@ -1,0 +1,349 @@
+#!/usr/bin/env python3
+"""Research-only combined shadow desk: q200-h2 + low-band s100.
+
+Both sleeves share one portfolio, one total-exposure cap and one per-event cap.
+The script only simulates fills; it never submits orders.  It reuses the
+production quote/fill primitives from ``shadow.py`` but generates quotes from
+two independent CFG snapshots each cycle.
+
+The combined quote budget is allocated after quote generation: base levels for
+both sleeves first, then ladder extras, with the shared exposure cap applied to
+the merged rows.  This approximates a portfolio allocator; it is deliberately
+separate from the existing single-sleeve arms.
+"""
+import argparse
+import collections
+import datetime as dt
+import json
+import os
+import signal
+import sys
+import time
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import shadow
+from asset_index import open_index
+
+
+STOP = False
+signal.signal(signal.SIGINT, lambda *a: globals().__setitem__('STOP', True))
+
+
+BASE_CFG = dict(shadow.CFG)
+
+
+def cfg(**overrides):
+    out = dict(BASE_CFG)
+    out.update(overrides)
+    return out
+
+
+Q_CFG = cfg(
+    size=200, max_exposure=7500, max_event_exposure=500,
+    max_yes_mid=0.70, min_leg_price=0.80, max_leg_price=0.95,
+    stable_3h_tol=0.03, max_no_spread=0.04, max_touch_depth=None,
+    fav_size=200, fav_size_min=0.80, premium_size=67, premium_size_min=0.90,
+    improve=0, ladder=3, ladder_budget=True,
+    min_hours_to_end=3, max_hours_to_end=12,
+    queue=True, queue_mult=1.0, sticky=True, hedge_yes=True,
+    min_edge=0.02, min_vol24=25, min_yes_mid=0.0,
+)
+
+LOW_CFG = cfg(
+    size=100, max_exposure=7500, max_event_exposure=500,
+    max_yes_mid=0.70, min_leg_price=0.80, max_leg_price=0.85,
+    stable_3h_tol=None, max_no_spread=0.04, max_touch_depth=100,
+    fav_size=100, fav_size_min=0.80, premium_size=None, premium_size_min=None,
+    improve=0, ladder=3, ladder_budget=True,
+    min_hours_to_end=24, max_hours_to_end=48,
+    queue=True, queue_mult=1.0, sticky=True, hedge_yes=True,
+    min_edge=0.02, min_vol24=0, min_yes_mid=0.0,
+)
+
+COMBINED_CFG = cfg(
+    max_exposure=7500, max_event_exposure=500,
+    queue=True, queue_mult=1.0, sticky=True, min_edge=0.02,
+    ladder=0, ladder_budget=False,
+)
+
+
+def load_prewarm(st):
+    path = 'data/state/prewarm_mid_hist.json'
+    if not os.path.exists(path):
+        return 0
+    try:
+        d = json.load(open(path))
+    except Exception:
+        return 0
+    if time.time() - float(d.get('built_at', 0)) > 6 * 3600:
+        return 0
+    hist = d.get('hist') or {}
+    st['_mid_hist'] = hist
+    return len(hist)
+
+
+def expand_rows(cfg_, quotes, tick):
+    """Expand a sleeve's quotes, keeping base rows ahead of ladder extras."""
+    score_by_cond = {cond: float(score) for score, cond, _yo, _no in quotes}
+    rows = shadow.ladder_order_rows(
+        quotes, tick, cfg_.get('ladder', 0), None,
+        min_leg=cfg_.get('min_leg_price'))
+    seen = set()
+    base, extra = [], []
+    for row in rows:
+        row['score'] = score_by_cond.get(row['cond'], 0.0)
+        key = (row['cond'], row['leg'])
+        (base if key not in seen else extra).append(row)
+        seen.add(key)
+    return base, extra
+
+
+def merge_rows(rows_by_sleeve, remaining):
+    """Merge same-price levels and trim merged notional to the shared budget.
+
+    ``rows_by_sleeve`` is ordered base-first per sleeve.  The returned rows are
+    grouped by (condition, leg, price) so two sleeves never create duplicate
+    orders at the same touch level.
+    """
+    groups = collections.OrderedDict()
+    used = 0.0
+    for sleeve, rows in rows_by_sleeve:
+        for row in rows:
+            cost = float(row['price']) * float(row['size'])
+            if used + cost > float(remaining) + 1e-9:
+                continue
+            key = (row['cond'], row['leg'], round(float(row['price']), 8))
+            if key not in groups:
+                groups[key] = dict(row)
+                groups[key]['size'] = 0.0
+                groups[key]['sleeve_sizes'] = {}
+                groups[key]['sleeves'] = []
+            groups[key]['size'] += float(row['size'])
+            groups[key]['sleeve_sizes'][sleeve] = (
+                groups[key]['sleeve_sizes'].get(sleeve, 0.0)
+                + float(row['size']))
+            if sleeve not in groups[key]['sleeves']:
+                groups[key]['sleeves'].append(sleeve)
+            groups[key]['score'] = max(
+                float(groups[key].get('score', 0.0)),
+                float(row.get('score', 0.0)))
+            used += cost
+    return list(groups.values()), used
+
+
+def order_rows(rows_by_sleeve):
+    """Order base rows from both sleeves before any ladder extras."""
+    ordered = []
+    for sleeve, (base, _extra) in rows_by_sleeve:
+        ordered.append((sleeve, base))
+    for sleeve, (_base, extra) in rows_by_sleeve:
+        ordered.append((sleeve, extra))
+    return ordered
+
+
+def limit_conditions(rows_by_sleeve, max_quotes):
+    """Keep at most ``max_quotes`` unique conditions across both sleeves.
+
+    Each sleeve already caps its own quote list at 250.  A combined desk must
+    also cap the union; otherwise two disjoint time bands could create 500
+    resting quote conditions, which is not a realistic live portfolio.
+    Conditions are ranked by the best sleeve score, then all rows for a kept
+    condition are retained so its base/ladder structure stays intact.
+    """
+    if not max_quotes or int(max_quotes) <= 0:
+        return rows_by_sleeve
+    best = {}
+    for _sleeve, (base, extra) in rows_by_sleeve:
+        for row in base + extra:
+            cond = row['cond']
+            best[cond] = max(best.get(cond, 0.0), float(row.get('score', 0.0)))
+    keep = set(sorted(best, key=lambda c: (-best[c], c))[:int(max_quotes)])
+    return [(sleeve, ([r for r in base if r['cond'] in keep],
+                      [r for r in extra if r['cond'] in keep]))
+            for sleeve, (base, extra) in rows_by_sleeve]
+
+
+def quote_combined(books, tok, vol, pys, st, tick, remaining, max_quotes=300):
+    rows_by_sleeve = []
+    for sleeve, sleeve_cfg in (('q', Q_CFG), ('low', LOW_CFG)):
+        shadow.CFG.clear()
+        shadow.CFG.update(sleeve_cfg)
+        quotes = shadow.make_quotes(books, tok, vol, pys, st, tick)
+        rows_by_sleeve.append((sleeve, expand_rows(sleeve_cfg, quotes, tick)))
+    return merge_rows(order_rows(limit_conditions(rows_by_sleeve, max_quotes)),
+                      remaining)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--state-dir', default='data/shadow_combined_h2_s100_8095')
+    ap.add_argument('--minutes', type=float, default=1440)
+    ap.add_argument('--cycle', type=int, default=30)
+    ap.add_argument('--book-keep', type=float, default=300)
+    ap.add_argument('--max-exposure', type=float, default=7500)
+    ap.add_argument('--max-event', type=float, default=500)
+    ap.add_argument('--max-quotes', type=int, default=300,
+                    help='combined cap on unique quoted conditions (default 300)')
+    ap.add_argument('--settle-fetch-cycles', type=int, default=40,
+                    help='fetch real resolutions every N cycles; 0 disables')
+    ap.add_argument('--books-file', default=shadow.BOOKS_FILE)
+    ap.add_argument('--prints-files', default=','.join(shadow.PRINTS_FILES))
+    ap.add_argument('--no-weather-gate', action='store_true')
+    a = ap.parse_args()
+
+    shadow.SHADOW = a.state_dir
+    shadow.BOOKS_FILE = a.books_file
+    shadow.PRINTS_FILES = [x.strip() for x in a.prints_files.split(',') if x.strip()]
+    shadow.GATE = not a.no_weather_gate
+    COMBINED_CFG['max_exposure'] = a.max_exposure
+    COMBINED_CFG['max_event_exposure'] = a.max_event
+    COMBINED_CFG['max_quotes'] = a.max_quotes
+    Q_CFG['max_exposure'] = a.max_exposure
+    Q_CFG['max_event_exposure'] = a.max_event
+    LOW_CFG['max_exposure'] = a.max_exposure
+    LOW_CFG['max_event_exposure'] = a.max_event
+    os.makedirs(shadow.SHADOW, exist_ok=True)
+
+    st = shadow.load_state()
+    pre = load_prewarm(st)
+    st['_amap'] = open_index()
+    kind, n = shadow.reconcile_events_file(st)
+    if kind != 'ok':
+        print(f'events WAL reconcile: {kind} ({n} bytes)', flush=True)
+    seeded = shadow.seed_processed_prints(st)
+    if seeded:
+        print(f'processed_prints seeded: {seeded}', flush=True)
+    print(f'combined shadow starting: prewarm={pre} quote_conds '
+          f'q={len(Q_CFG)} low={len(LOW_CFG)} max_quotes={a.max_quotes}', flush=True)
+    ev = open(shadow.events_path(), 'a')
+    t_end = time.time() + a.minutes * 60
+
+    while time.time() < t_end and not STOP:
+        t0 = time.time()
+        st['cycle'] = int(st.get('cycle', 0)) + 1
+        books_new, st['offsets'][os.path.basename(shadow.BOOKS_FILE)] = shadow.tail_jsonl(
+            shadow.BOOKS_FILE,
+            st['offsets'].get(os.path.basename(shadow.BOOKS_FILE), 0))
+        print_rows = []
+        for pf in shadow.PRINTS_FILES:
+            key = os.path.basename(pf)
+            rows_pf, st['offsets'][key] = shadow.tail_jsonl(
+                pf, st['offsets'].get(key, 0))
+            print_rows.extend(rows_pf)
+        seen = {tuple(k) for k in st.get('recent_keys', [])}
+        prints = []
+        for p in print_rows:
+            k = (p.get('ts'), p.get('cond'), p.get('asset'), p.get('price'),
+                 p.get('size'), p.get('side'), p.get('wallet'))
+            if k in seen:
+                continue
+            seen.add(k)
+            st.setdefault('recent_keys', []).append(list(k))
+            prints.append(p)
+
+        now = time.time()
+        books = shadow.latest_books(books_new, st, a.book_keep)
+        shadow.update_mid_hist(st, books, now)
+
+        shadow.CFG.clear()
+        shadow.CFG.update(COMBINED_CFG)
+        fills = shadow.process_prints(prints, st, ev, now)
+        merged = shadow.do_merges(st, ev)
+
+        for iv in st.get('intervals', []):
+            if iv.get('t1') is None:
+                iv['t1'] = int(now)
+        st['intervals'] = [iv for iv in st.get('intervals', [])
+                           if iv.get('t1', 0) > now - 7200]
+        sticky_prev = {}
+        if COMBINED_CFG.get('sticky'):
+            for iv in st['intervals']:
+                if iv.get('t1') == int(now) and iv.get('remaining', 0) > 1e-9:
+                    sleeve_key = tuple(sorted(
+                        (k, round(float(v), 6))
+                        for k, v in (iv.get('sleeve_sizes') or {}).items()))
+                    key = (iv['cond'], iv['leg'], iv['price'],
+                           round(float(iv.get('size') or 0), 6), sleeve_key)
+                    sticky_prev[key] = iv
+
+        uni, tok, vol, tick = shadow.load_universe()
+        tok, vol, tick = shadow.highest_only_filter(uni, tok, vol, tick)
+        st['_end'] = shadow.merge_ends(st.get('_end'), tok.get('_end'))
+        missing = [c for c, p in st.get('positions', {}).items()
+                   if 'end' not in p and (p.get('yes', 0) > 1e-9 or p.get('no', 0) > 1e-9)]
+        if missing:
+            st['_end'] = shadow.merge_ends(st['_end'],
+                                           shadow.historical_ends(missing))
+        shadow.freeze_ends(st, st['_end'])
+        if st['cycle'] % 10 == 1:
+            st['_amap'].update_rows(uni)
+
+        pys = shadow.load_pyes()[0] if shadow.GATE else {}
+        inv_cost = sum(p['yes_cost'] + p['no_cost']
+                       for p in st.get('positions', {}).values())
+        remaining = max(0.0, float(a.max_exposure) - inv_cost)
+        rows, used = quote_combined(books, tok, vol, pys, st, tick, remaining,
+                                    a.max_quotes)
+        nq = 0
+        for row in rows:
+            cond, leg, px = row['cond'], row['leg'], float(row['price'])
+            b = books.get(cond) or {}
+            if leg == 'yes':
+                qbid, qsz, qask = b.get('yes_bid'), b.get('yes_bid_sz'), b.get('yes_ask')
+            else:
+                qbid, qsz, qask = b.get('no_bid'), b.get('no_bid_sz'), b.get('no_ask')
+            ahead = 0.0
+            if (COMBINED_CFG.get('queue') and qbid is not None
+                    and px <= float(qbid) + 1e-9):
+                ahead = float(qsz or 0.0) * float(COMBINED_CFG.get('queue_mult') or 1.0)
+            new_iv = dict(
+                cond=cond, leg=leg, price=px, size=float(row['size']),
+                remaining=float(row['size']), t0=int(now), t1=None,
+                q_bid=qbid, q_bid_sz=qsz, q_ask=qask,
+                q_pyes=(None if pys.get(cond) is None else round(float(pys[cond]), 4)),
+                ahead=ahead, sleeves=row.get('sleeves', []),
+                sleeve_sizes=dict(row.get('sleeve_sizes') or {}),
+                sleeve_remaining=dict(row.get('sleeve_sizes') or {}))
+            sleeve_key = tuple(sorted(
+                (k, round(float(v), 6))
+                for k, v in new_iv['sleeve_sizes'].items()))
+            prev = sticky_prev.get((cond, leg, px,
+                                    round(float(row['size']), 6), sleeve_key))
+            if prev is not None:
+                new_iv['remaining'] = float(prev.get('remaining', row['size']))
+                new_iv['ahead'] = float(prev.get('ahead', ahead))
+                new_iv['sleeve_remaining'] = dict(
+                    prev.get('sleeve_remaining') or new_iv['sleeve_remaining'])
+            st['intervals'].append(new_iv)
+            nq += 1
+
+        shadow.CFG.clear()
+        shadow.CFG.update(COMBINED_CFG)
+        settled = shadow.settle(st, ev, st['_end'], fetch=False)
+        if a.settle_fetch_cycles > 0 and st['cycle'] % a.settle_fetch_cycles == 0:
+            settled += shadow.settle(st, ev, st['_end'], fetch=True)
+        inv_cost = sum(p['yes_cost'] + p['no_cost']
+                       for p in st.get('positions', {}).values())
+        inv_sz = sum(p.get('yes', 0) + p.get('no', 0)
+                     for p in st.get('positions', {}).values())
+        ev.flush()
+        st['ev_size'] = os.path.getsize(shadow.events_path())
+        shadow.save_state(st)
+        line = (f"[{dt.datetime.now().strftime('%H:%M:%S')}] cycle {st['cycle']}: "
+                f"prints {len(prints)} fills {len(fills)} merged {merged:.1f}sets "
+                f"quotes {nq} quote_notional {used:.0f} cash {st.get('cash', 0):.2f} "
+                f"realized {st.get('realized', 0):.2f} inv {inv_cost:.2f} "
+                f"shares {inv_sz:.1f} settled {settled}")
+        print(line, flush=True)
+        open(os.path.join(shadow.SHADOW, 'heartbeat.txt'), 'w').write(line + '\n')
+        dtm = time.time() - t0
+        if dtm < a.cycle:
+            time.sleep(a.cycle - dtm)
+    ev.flush()
+    shadow.save_state(st)
+    print('combined shadow stopped', flush=True)
+
+
+if __name__ == '__main__':
+    main()
