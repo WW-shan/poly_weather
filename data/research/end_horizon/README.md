@@ -278,3 +278,10 @@ events, median 5 shares. Highest 1,300 vs lowest 86; YES 0.05-0.70 437,
 NO 0.80-0.95 135. The target still runs its paired YES+NO engine; this does not
 change our NO-carry arms. Evidence: `target_recent_3h_2026-10-24.json`;
 FINDINGS §354.
+
+Live coverage check versus q200 (about 2h of overlapping intervals): of 79
+target NO 0.80-0.95 buys, q200 quoted 17 at the same instant. 46 were inside
+3-12h, but only 18 had current spread <=4c; 8 met both and q200 quoted 5.
+Most misses are 12h+ (33) or spread>4c (26), both deliberately outside the NO
+carry. Do not relax those gates to chase target coverage. Evidence:
+`target_coverage_q200_2026-10-24.json`; FINDINGS §355.

@@ -1,0 +1,58 @@
+{
+ "source": [
+  "/tmp/target_recent_1255.jsonl",
+  "data/shadow_h12q200m3c500_8095/state.json",
+  "data/tape/universe_hist.jsonl",
+  "data/tape/books.jsonl"
+ ],
+ "window_utc": [
+  "2026-10-24T03:02:06Z",
+  "2026-10-24T05:02:29Z"
+ ],
+ "target_no_80_95": {
+  "buys": 79,
+  "quoted": 17,
+  "in3_12": 46,
+  "spread4": 18,
+  "both": 8,
+  "quoted_both": 5
+ },
+ "miss_reasons": {
+  "3-12h+spread>4c": 26,
+  ">12h+spread<=4c": 10,
+  ">12h+spread>4c": 23,
+  "3-12h+spread<=4c": 3
+ },
+ "unquoted_in_core": [
+  {
+   "cond": "0xb2dde0499dd8716ac14fbcd8d164b914ad1c4c2da182e2cd0911d54e3cd4a7c1",
+   "title": "Will the highest temperature in Sao Paulo be 28\u00b0C on October 24?",
+   "price": 0.905,
+   "size": 8.0,
+   "hours_to_end": 8.79,
+   "no_spread": 0.022
+  },
+  {
+   "cond": "0xe8449984567f3389dc4af0e71ceac765fbc2d186b8bbf13bbf83625a59f13abf",
+   "title": "Will the highest temperature in Seattle be between 52-53\u00b0F on October 24?",
+   "price": 0.86,
+   "size": 5.0,
+   "hours_to_end": 7.7,
+   "no_spread": 0.03
+  },
+  {
+   "cond": "0xe8449984567f3389dc4af0e71ceac765fbc2d186b8bbf13bbf83625a59f13abf",
+   "title": "Will the highest temperature in Seattle be between 52-53\u00b0F on October 24?",
+   "price": 0.87,
+   "size": 5.0,
+   "hours_to_end": 7.7,
+   "no_spread": 0.03
+  }
+ ],
+ "caveats": [
+  "Current book spread is a rough screen, not necessarily the spread at target buy time.",
+  "Target BUYs are not seller flow; coverage is not P&L.",
+  "Only q200 overlap is measured; d100 is a stricter subset."
+ ],
+ "verdict": "Coverage is explained by strategy boundaries; only 3/79 target buys were inside 3-12h and spread<=4c but unquoted."
+}
