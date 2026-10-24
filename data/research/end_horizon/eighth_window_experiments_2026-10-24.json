@@ -477,5 +477,33 @@
    "event": "atlanta",
    "pnl": -20.35
   }
- ]
+ ],
+ "target_comparison": {
+  "target_7w": {
+   "total": 1460.6690061845488,
+   "shares": 268538.0,
+   "edge_c": 0.5439343926216015,
+   "coverage": null,
+   "source": "target_activity_econ_7w_aligned"
+  },
+  "target_8w_provisional": {
+   "total": 232.0,
+   "shares": 41614.0,
+   "edge_c": 0.56,
+   "coverage": 0.938,
+   "source": "target_activity_econ_2026-10-21_to_22"
+  },
+  "target_8w_provisional_total": {
+   "total": 1692.6690061845488,
+   "shares": 310152.0,
+   "edge_c": 0.5457546642241703
+  },
+  "ours_8w": {
+   "total": 1563.0,
+   "shares": 33051.0,
+   "edge_c": 4.729055096668785
+  },
+  "ours_absolute_ratio": 0.9233937611483558,
+  "note": "Target 8th is 93.8% covered and excludes 84 unresolved conditions; provisional, not a final gate."
+ }
 }
