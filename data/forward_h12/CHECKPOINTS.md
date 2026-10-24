@@ -292,3 +292,16 @@ never backfilled or converted into a new start time.
 - 12:35 read: q200 age 2.42h, 43 fills, realized +$4.54, eq_mkt −$29.65,
   open $674; d100 age 0.96h, 24 fills, realized $0, eq_mkt −$27.79, open $513.
   Both remain far below the 120h gate.
+
+## 2026-10-24 13:18 CST — slowest scheduled weather refresh, still no quote gap
+
+- Weather daemon refresh started 13:14:38 and completed 13:18:27: **229.4s**
+  (previous observed: 59.6s and 103.2s). The interval is measured after a
+  successful refresh completes, not from its start.
+- q200 and d100 each kept **60 distinct quote cycles** over 30 minutes,
+  max step **31s**, no >=90s gap. All 15 official arms have 0 heartbeat gaps
+  since 04:30:47Z.
+- Latest complete snapshot `data/weather/probs_1792819107.json`; quote desks
+  continued on the prior snapshot during the upstream fetch.
+- 13:22 status: q200 3.21h / 54 fills / +$4.54 / eq_mkt −$56.01 / open $883;
+  d100 1.75h / 35 fills / $0 / eq_mkt −$59.57 / open $722. Early marks only.

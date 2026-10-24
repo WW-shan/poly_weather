@@ -126,6 +126,21 @@ Spread sensitivity at the same size/floor/event cap: 2c **+$692 / 10,111 /
 The 4c arm is retained for capacity; the 3c result is a higher-edge but
 lower-absolute alternative, not a new forward arm.
 
+**2026-10-24 13:18 CST — 229s scheduled weather refresh, zero quote gaps:**
+the weather daemon's next refresh started at 13:14:38 (20 minutes after the
+previous refresh *completed*) and finished at 13:18:27, taking **229.4s**.
+This is the slowest observed refresh so far (59.6s, 103.2s, then 229.4s).
+q200 and d100 kept 60 distinct 30s quote cycles over the surrounding 30
+minutes, with **max step 31s and 0 gaps >=90s**. The heartbeat report for all
+15 official arms since `2026-10-24T04:30:47Z` remains **0 gaps / 0s**.
+Latest complete snapshot: `data/weather/probs_1792819107.json` (13:18).
+The weather subprocess can take minutes while the desks keep using the last
+complete snapshot; no strategy parameter, official start, or gate changed.
+
+13:22 CST read: q200 age 3.21h / 54 fills / realized +$4.54 / eq_mkt
+−$56.01 / open $883; d100 1.75h / 35 fills / realized $0 / eq_mkt −$59.57 /
+open $722. These remain early marks, far below the 120h gate.
+
 The official start is the **first nonzero heartbeat quote**, recorded by
 `scripts/watchdog.py` into `start.json` (and `first_quotes.json`). The seven
 original arms recorded **2026-10-24T00:00:34Z** (08:00:34 CST); the queue arm
