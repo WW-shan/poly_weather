@@ -382,6 +382,8 @@
    报告，避免 composition 变化误判。详见 FINDINGS §390。
    **20:1x 快照：** 10-24 事件在 08Z 只有 2 个低带条件满足 spread/depth，
    高带 13 个、0.95+ 86 个；低带缺席是事件组成，不是 bug。详见 §390。
+   **20:1x 目标快照：** 最新 4h 仍是 YES/NO 双边、低/高带 NO、快速
+   MERGE/REDEEM；没有新可复制分支，详见 FINDINGS §391。
 2. **当前前向窗口（2026-10-23 20:30 CST 干净重启）**：统一 `$7.5K`、
    `ladder3`、`--ladder-budget`、`book-age 300s`、`cycle 30s`、NO 0.80–0.95、
    stable3h≤3c、NO spread<2c。11:23:04Z 样本因 165 秒结算停顿 + recorder 代理
