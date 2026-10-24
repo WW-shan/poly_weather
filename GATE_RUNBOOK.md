@@ -29,10 +29,18 @@ python3 scripts/cohort_coverage.py --family highest \
   --end 2026-10-24T12:00:00Z
 python3 scripts/ledger_audit.py --state-dir data/shadow_h12q200m3c500_8095
 python3 scripts/ledger_audit.py --state-dir data/shadow_h12q200m3c500d100_8095
+python3 scripts/forward_band_report.py --since 2026-10-24T02:09:43Z \
+  --json data/snapshots/forward_band_q200_120h.json \
+  data/shadow_h12q200m3c500_8095
+python3 scripts/forward_band_report.py --since 2026-10-24T03:37:32Z \
+  --json data/snapshots/forward_band_d100_120h.json \
+  data/shadow_h12q200m3c500d100_8095
 ```
 
 - 全 universe 覆盖和 legacy 持仓覆盖是不同口径；不得混用。
 - 未决仓位不得用 mark、近 0/1 或假 0/1 结算。
+- `forward_band_report.py` 的 `settle_c` 只含真实 0/1 结算，不含 MERGE；
+  未决仓位只报成本，不用 mark 补齐。120h 裁决必须同时看价带 edge 和 fill 数。
 - 前向窗口中途不 prune、不重启、不改参数；出现 ≥90s 缺口按既定规则记录/归档。
 - **q200/d100 的 `quotes 0` 在 09Z–00Z 是预期**：事件 12Z 结束，
   `3–12h` 窗口只在每天 00Z–09Z 有报价；不要因空闲重启。
