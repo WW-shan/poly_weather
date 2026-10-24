@@ -86,6 +86,29 @@ def test_queue_realistic_twin_is_registered():
     assert argv[argv.index('--min-hours-to-end') + 1] == '3'
 
 
+def test_queue_twin_differs_only_by_queue_flags():
+    base = watchdog.PROCS['shadow_h12s4j200m3c500_8095'][1]
+    queued = watchdog.PROCS['shadow_h12q200m3c500_8095'][1]
+
+    def strip(argv):
+        out, i = [], 0
+        while i < len(argv):
+            if argv[i] == '--state-dir':
+                i += 2
+                continue
+            if argv[i] in ('--queue', '--sticky'):
+                i += 1
+                continue
+            if argv[i] == '--queue-mult':
+                i += 2
+                continue
+            out.append(argv[i])
+            i += 1
+        return out
+
+    assert strip(base) == strip(queued), (strip(base), strip(queued))
+
+
 def test_all_h12_arm_configs_are_pinned():
     expected = {
         'shadow_h12j100_8095': ('100', '0.95', '50', None, None),
