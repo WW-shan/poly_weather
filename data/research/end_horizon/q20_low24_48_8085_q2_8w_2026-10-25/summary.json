@@ -12,5 +12,9 @@
   "max_inventory_usd": 1140.81,
   "max_event_usd": 323.31,
   "settlement_coverage_pct": 99.1,
+  "events": 168,
+  "positive_events": 138,
+  "top1_event_share_pct": 14.2,
+  "top5_event_share_pct": 45.1,
   "decision": "passes 2x FIFO at 4.20c"
 }

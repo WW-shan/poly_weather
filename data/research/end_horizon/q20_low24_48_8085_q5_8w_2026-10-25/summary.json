@@ -12,5 +12,9 @@
   "max_inventory_usd": 743.34,
   "max_event_usd": 233.97,
   "settlement_coverage_pct": 99.2,
+  "events": 127,
+  "positive_events": 103,
+  "top1_event_share_pct": 16.3,
+  "top5_event_share_pct": 54.6,
   "decision": "passes 5x FIFO at 4.05c; positive windows 5/8, so forward gate still required"
 }

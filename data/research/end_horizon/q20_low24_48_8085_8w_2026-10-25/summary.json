@@ -12,5 +12,9 @@
   "max_inventory_usd": 1377.57,
   "max_event_usd": 401.85,
   "settlement_coverage_pct": 99.1,
+  "events": 198,
+  "positive_events": 158,
+  "top1_event_share_pct": 12.7,
+  "top5_event_share_pct": 36.9,
   "decision": "PASS historical prereg: >=$350, >=4c, >=6/8, coverage>=95%, maxevent<=500, maxinv<=3000"
 }
