@@ -11610,5 +11610,10 @@ quote 时 touch 深度的 FIFO queue；live `shadow.py` 一直**忽略 queue**�
 upper-bound/成交节奏对照。**live 前必须以 queue 臂（或真实 probe）通过为准，
 no-queue 臂单独 PASS 不够。** 门槛不变，仍 **NO-GO、不碰真钱**。
 
+首个 live queue 对照（10:14 CST）：Istanbul 10-24 16C NO @0.81，quote 时
+`q_bid_sz=70`；同一 print 在 no-queue 臂成交 34.9 股，queue 臂先吃掉 70 股
+前置深度后只成交 **14.9 股**，账本 audit 仍为 0 mismatch/0 dup。单笔不是
+绩效结论，但证明 queue 逻辑确实在 live 生效。
+
 证据：`queue_vs_noqueue_2026-10-24.txt`、
 `size200_m3c500_7w_q1_verify_2026-10-24.txt`。
