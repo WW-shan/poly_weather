@@ -192,3 +192,10 @@ entry prices split 6 at 0.80-0.85, 5 at 0.85-0.90, 38 at 0.90-0.95. d100 has
 35 NO fills, all with recorded touch depth <=60 shares (cap is 100), median
 size 15. Reward-ceiling snapshot is **$36.61/day per arm** over four visible
 markets, explicitly not counted in any gate or P&L. See FINDINGS §360.
+
+**2026-10-24 13:27 CST — all 15 official ledgers re-audited:** 9 h12 + 6
+forward3 arms are all **OK**: 0 real mismatches, 0 stale replay conditions,
+and 0 duplicate fill groups in every arm. `h8l3j20` still reports the known
+historical duplicate event group (print_ts 1792810641), but reconciliation
+has no real mismatch; it is not a new incident. Rounding-only conditions
+range 4–36 per arm and are harmless.

@@ -319,3 +319,13 @@ never backfilled or converted into a new start time.
   **<=60 shares**, so the 100-share cap is not being bypassed.
 - `reward_watch.py` ceiling is **$36.61/day per arm** over four visible
   markets; it is not in shadow P&L, the 120h gate, or the 30-day gate.
+
+## 2026-10-24 13:27 CST — all 15 forward ledgers OK
+
+- Re-audited 9 h12 arms and 6 forward3 arms after the 229.4s weather refresh.
+  Every arm returned `ledger audit: OK` with 0 real mismatches, 0 stale
+  replay conditions and 0 duplicate fill groups.
+- `h8l3j20` shows the previously documented historical duplicate event group
+  (`print_ts=1792810641`, NO 0.934, 1.04 shares); state/replay reconciliation
+  is clean, so it is not a new incident.
+- Rounding-only condition counts are 4–36; no gate or state was changed.
