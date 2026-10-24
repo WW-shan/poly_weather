@@ -61,5 +61,13 @@ def test_activity_win_requires_strict_outcome_not_mark():
     assert tra.settled_no_win(outcomes, 'missing') is None
 
 
+def test_fine_lead_bucket_boundaries():
+    assert tra.lead_bucket_3h(0.1) == 0
+    assert tra.lead_bucket_3h(3.0) == 3
+    assert tra.lead_bucket_3h(47.9) == 45
+    assert tra.lead_bucket_3h(72.0) == 69
+    assert tra.lead_bucket_3h(72.1) is None
+
+
 if __name__ == '__main__':
     raise SystemExit('run with pytest')

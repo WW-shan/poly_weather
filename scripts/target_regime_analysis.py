@@ -189,6 +189,13 @@ def lead_bucket(hours):
     return '48h+'
 
 
+def lead_bucket_3h(hours):
+    """3-hour bin start for fine horizon diagnostics (0 < h <= 72)."""
+    if not 0 < hours <= 72:
+        return None
+    return min(69, int(hours // 3) * 3)
+
+
 def settled_no_win(outcomes, cid):
     """Return 1/0 for a strictly settled NO, or None if unresolved."""
     outcome = outcomes.get(cid)
@@ -285,6 +292,28 @@ def activity_lead_analysis(closed, opened):
     show('NO 0.80-0.90', [r for r in rows if 0.80 <= r['px'] < 0.90])
     show('NO 0.90-0.95', [r for r in rows if 0.90 <= r['px'] < 0.95])
     show('NO 0.95-1.00', [r for r in rows if r['px'] >= 0.95])
+
+    print('-- fine 3h bins (diagnostic only; do not carve tiny bins) --')
+    print(f"{'band':>11}{'lead':>9}{'n':>7}{'shares':>10}{'win':>8}{'edge_c':>9}")
+    for lo, hi, name in ((0.80, 0.90, '0.80-0.90'), (0.90, 0.95, '0.90-0.95')):
+        agg = collections.defaultdict(lambda: [0, 0.0, 0.0, 0.0])
+        for r in rows:
+            if not (lo <= r['px'] < hi):
+                continue
+            b = lead_bucket_3h(r['lead'])
+            if b is None:
+                continue
+            a = agg[b]
+            a[0] += 1
+            a[1] += r['size']
+            a[2] += r['size'] * r['win']
+            a[3] += r['size'] * r['px']
+        for b in sorted(agg):
+            n, sh, pay, cost = agg[b]
+            if not sh:
+                continue
+            print(f'{name:>11}{f"{b}-{b + 3}h":>9}{n:7d}{sh:10,.0f}'
+                  f'{pay / sh:8.1%}{(pay - cost) / sh * 100:+9.2f}')
 
     print('-- NO 0.80-0.90 by fill size --')
     print(f"{'size':>8}{'n':>7}{'shares':>10}{'win':>8}{'edge_c':>9}")
