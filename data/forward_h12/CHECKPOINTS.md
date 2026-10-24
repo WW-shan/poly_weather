@@ -251,5 +251,6 @@ never backfilled or converted into a new start time.
 - d100: age 0.38h, 4 fills, realized $0, eq_mkt +$0.19, open $41.
 - Both ledgers OK; no new quote gap after 11:17. These are early reads, far
   below the 120h gate.
-- Settlement: 10-22 cohort 20%, 10-23 cohort 79%, so the eighth historical
-  window is not yet admissible.
+- Settlement: active-arm cohort 10-22 20%, 10-23 79%; but the full highest
+  universe is only 10-22 138/519=26.6%, 10-23 355/510=69.6%. Both are far
+  from 95%, so the eighth historical window is not yet admissible.

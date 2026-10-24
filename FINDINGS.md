@@ -11917,3 +11917,26 @@ threshold +0.61c，因此曾考虑只做 exact。用 Gamma 桶标题给七窗 q1
 value gate 关闭，不新增模型 veto 前向臂；模型只在 nowcast 内部精度上有用，
 不能用来筛我们的 NO carry。证据：`data/weather/pyes_ledger.jsonl`、
 `fill_m3_size200_2026-10-*.json`。
+
+## 350. 结算缓存漏抓已修复：补 167 个 highest 赢家；79% 不是 full-universe 覆盖（2026-10-24 12:0x）
+
+抽查发现 CLOB 已把 **Istanbul 10-23 14°C** 标为 `closed=true`、No winner，
+但 `data/settled_cache.json` 没有该条件。用 `scripts/fetch_resolutions.py
+--family highest --cutoff 2026-10-24T00:00:00Z --workers 8` 回填：
+
+- todo 710，新增 **167** 个 definite winner，unresolved 543，failed 0；
+- cache 总条目 4,666 → **4,833**；
+- Istanbul 10-23 现已为 `{"no": true, "yes": false}`。
+
+回填后按 **完整 highest universe** 统计 due cohort：
+
+| cohort | due | resolved | coverage |
+|---|---:|---:|---:|
+| 10-22 | 519 | 138 | **26.6%** |
+| 10-23 | 510 | 355 | **69.6%** |
+
+`logs_post_settle` 里的 10-23 **79%** 是旧 shadow 臂实际持仓子集的覆盖率，
+不是历史回放 universe 的 95% 口径；不能把 79% 当成“八窗可用”。第八个历史窗
+仍需 10-22/10-23 的 full-universe 覆盖达到 95%，且必须使用真实 winner，
+不能用近 0/1 价格。`data/settled_cache.json` 是 gitignored 运行时数据，
+此次修复没有改策略、没有改前向起点。

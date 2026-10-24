@@ -62,6 +62,10 @@
   真实结算。不得把 aggregate 91.68% 当成 10-22 覆盖率，也不得用近 0/1 价格或
   mark 代替。10-24 00:2x 重新抓取后新增 43 个 resolved，未决仍以 CLOB
   `closed=False / winner=False` 为准；继续等待真实 `winner` 和单 cohort ≥95%。
+  **10-24 12:0x 回填修正**：`settled_cache` 漏了 167 个已结算 highest
+  市场（含 Istanbul 10-23 14°C），已用 `fetch_resolutions.py` 补齐；按完整
+  highest universe，10-22 仍 **138/519=26.6%**、10-23 **355/510=69.6%**。
+  `logs_post_settle` 的 10-23 79% 是旧臂持仓子集，不是历史回放的 95% 口径。
 - **max12 前向**：`h12j100_8095` / `h12j20_8095` 在 20:07 CST 启动，因天气市场
   12Z 到期，12Z 后暂时 `quotes 0`；约 00Z 进入 12h 窗口。等首个非零报价时记录
   精确 UTC 起点，再跑 `carry_gate --since <time> --min-age 120 --min-unit-c 3.83`。
@@ -119,8 +123,14 @@
   30 天 **2026-11-22T12:30:00Z**。使用 `scripts/forward3_gate.py`，不要用
   旧的 `forward_gate.py`（后者是历史 pair/favourite 列表，会漏 forward3
   六臂并误报 PASS）。13.4h 早期读数六臂 realized 正、eq_mkt 负，均未到门。
-- **下一次历史扩样**：10-22 结算覆盖达到 95% 后，补 live 全到期第 7 窗；
-  10-23 到期市场随后加入。不要为了凑七窗而用 max-end 替代 live 宇宙。
+- **下一次历史扩样**：10-22 与 10-23 的 **full-universe** 真实结算覆盖都
+  达到 95% 后，才补 live 全到期第 7/8 窗；旧臂子集 79% 不算。不要为了凑窗
+  而用 max-end 替代 live 宇宙。
+  扩窗前先运行
+  `python3 scripts/fetch_resolutions.py --family highest --cutoff <today>T00:00:00Z --workers 8`
+  并复核 full-universe coverage；`settled_cache` 是 gitignored，不能假设
+  post_settle 的旧臂子集已经覆盖了历史回放 universe。10-24 已发现并修复
+  167 个漏抓 winner（FINDINGS §350）。
 
 ### max12 前向预注册（2026-10-23 20:3x）
 
