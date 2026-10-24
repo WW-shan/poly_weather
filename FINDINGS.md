@@ -14362,3 +14362,41 @@ d100+s80 只作诊断；不新增前向臂。仍 **NO-GO**，等 08:00 后 h2/h3
 `combined_q200h2d100ym0vol25_low_h2_s100_ev500_cap7500_q1_8w_2026-10-25.json`、
 `combined_q200h2d100ym0vol25_low_h2_s80_ev500_cap7500_q1_8w_2026-10-25.json`、
 `combined_q200h2ym0vol25_low_h2_s100_oos_10-22_2026-10-25.json`。
+
+## 421. 共享库存前向引擎启动：q200 h2 + 低带 s100（2026-10-25 03:49）
+
+此前 §420 的共享 $7,500 结果只是把两份独立 fill log 事后过滤，并没有真正
+同时报价。现在新增 `scripts/combined_shadow.py`：每个 cycle 分别用 q200 h2
+和低带 s100 的 CFG 生成报价，合并同 `(cond, leg, price)` 的价位，先保留
+两 sleeve 的 base 行、再放 ladder extras；所有行共用同一 positions、
+$7,500 总库存成本和 $500 city-date 事件 cap。组合条件上限设为 **300**
+（不是两个 250 臂简单相加），每 40 cycle 做一次真实 resolution fetch。
+
+`shadow.process_prints` 增加了可选的 sleeve 归属：合并价位写入
+`sleeve_sizes` / `sleeve_remaining`，fill 及事件记录
+`sleeves` / `sleeve_alloc`。这不改变单 sleeve 臂的成交价、size 或
+cap 逻辑；旧臂没有这些字段时仍走原路径。`scripts/test_combined_shadow.py`
+锁定同价合并、共享预算、base/extras 顺序、300 条件 cap、共享事件 cap、
+共享暴露 cap 和 fill 归属；相关回归 **53 passed**。
+
+隔离 smoke 于 03:42–03:44 跑真实 tape，前两 cycle 因新 state 尚未收到
+book 而 `quotes 0`，收到 book 后为 **23 quotes / $1,893 notional**；
+无重复 `(cond, leg, price)`，`ledger_audit` OK，未触碰任何现有前向进程。
+正式臂 `shadow_combined_q200h2_low_s100_8095` 于 **03:48:19 CST** 由
+watchdog PID **64279** 启动（shadow PID **64357**），首个非零报价
+**03:49:27 CST（2026-10-24T19:49:27Z，12 quotes）**；120h/30d 门分别为
+**2026-10-30 03:49:27 / 2026-11-24 03:49:27 CST**。预注册：
+`data/research/end_horizon/prereg_combined_q200h2_low_s100_2026-10-25.json`。
+
+**这不是最终结论。** 历史八窗共享 cap 回放仍为 **1,601 fills /
+47,172 股 / +$2,610.78 / 5.53c / 7-of-8 / 最差 −$275.00 /
+strict $2,543.63–$2,622.63**，目标 strict 上界 $1,812.71；但 s100 是在
+这八窗上选出的，目标长期 clean NO edge 约 7.63c，仍高于本组合 5.53c。
+必须等合并引擎自己的 120h/30d 真实结算；未决仓位不得用 mark 或近 0/1
+补齐。仍 **NO-GO**，不上实盘。
+
+证据：`scripts/combined_shadow.py`、`scripts/test_combined_shadow.py`、
+`scripts/shadow.py`、`scripts/watchdog.py`、
+`data/shadow_combined_q200h2_low_s100_8095/`、
+`data/research/end_horizon/prereg_combined_q200h2_low_s100_2026-10-25.json`、
+`data/research/end_horizon/combined_q200h2ym0vol25_low_h2_s100_ev500_cap7500_q1_8w_2026-10-25.json`。

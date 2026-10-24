@@ -16,6 +16,8 @@
   （与 h2 只差 size/fav-size 20→30）
 - 低带 2c 补腿 size100 A/B：`shadow_low24_48_8085_h2_s100_8095`
   （与 h2 只差 size/fav-size 20→100、exposure 3000→7500）
+- 共享库存组合前向：`shadow_combined_q200h2_low_s100_8095`
+  （q200 h2 + 低带 s100，同一 $7,500 暴露 / $500 事件 cap / 300 条件上限）
 - 低带、fair-value、nowcast 事件、max24/max48、盘口/时间过滤均不晋级
 
 ## 时间点（CST）
@@ -34,6 +36,7 @@
 | low24_48_8085_h2 首个非零报价后 120h/30d | **2026-10-30 01:15 / 2026-11-24 01:15**，独立判定 |
 | low24_48_8085_h2_s30 首个非零报价后 120h/30d | **2026-10-30 02:08 / 2026-11-24 02:08**，独立判定 |
 | low24_48_8085_h2_s100 首个非零报价后 120h/30d | **2026-10-30 02:34 / 2026-11-24 02:34**，独立判定 |
+| combined_q200h2_low_s100 首个非零报价后 120h/30d | **2026-10-30 03:49 / 2026-11-24 03:49**，独立判定 |
 
 ## 每次 gate 前先跑
 
@@ -44,6 +47,7 @@ python3 scripts/cohort_coverage.py --family highest \
   --end 2026-10-24T12:00:00Z
 python3 scripts/ledger_audit.py --state-dir data/shadow_h12q200m3c500_8095
 python3 scripts/ledger_audit.py --state-dir data/shadow_h12q200m3c500d100_8095
+python3 scripts/ledger_audit.py --state-dir data/shadow_combined_q200h2_low_s100_8095
 python3 scripts/forward_band_report.py --since 2026-10-24T02:09:43Z \
   --json data/snapshots/forward_band_q200_120h.json \
   data/shadow_h12q200m3c500_8095
@@ -319,4 +323,33 @@ python3 scripts/shadow.py \
   --max-event-exposure 500 --max-touch-depth 100 --max-no-spread 0.04 \
   --queue --queue-mult 1 --sticky --min-vol24 0 \
   --hedge-yes --min-edge 0.02 --cycle 30 --minutes 1440
+```
+
+## 共享库存组合前向：combined_q200h2_low_s100（已启动）
+
+预注册：`data/research/end_horizon/prereg_combined_q200h2_low_s100_2026-10-25.json`。
+这不是把两份 fill log 事后拼接，而是 `scripts/combined_shadow.py` 每个
+cycle 同时生成 q200 h2 与低带 s100 报价，共用同一 positions、同一
+$7,500 总暴露 cap 和同一 $500 city-date 事件 cap。两 sleeve 同价报价
+合并，fill 事件记录 `sleeves` / `sleeve_alloc`；组合条件上限 300，
+每 40 cycle 做一次真实 resolution fetch。
+
+历史八窗（事后共享 cap 回放）：**1,601 fills / 47,172 股 /
+$38,097 买入 / +$2,610.78 / 5.53c / 7-of-8 / 最差 −$275.00 /
+strict $2,543.63–$2,622.63**。目标同一刷新口径 strict
+$1,423.23–$1,812.71，因此保守下界高 **$730.92**。但这是样本内、
+s100 在八窗上选出的候选；目标长期 clean NO 单位 edge 约 7.63c，
+仍高于本组合 5.53c。10-13 OOS 仅 54 fills / top5 84.1%，只作方向性
+支持。**仍 NO-GO，前向数据不得用 mark 补齐。**
+
+已于 **2026-10-25 03:48:19 CST** 启动（watchdog PID **64279**、
+shadow PID **64357**）；首个非零报价 **2026-10-25 03:49:27 CST /
+2026-10-24T19:49:27Z**（12 quotes）。120h 门 **2026-10-30 03:49:27 CST**，
+30 天门 **2026-11-24 03:49:27 CST**，独立判定，不替代 q200/d100/h2/h3。
+
+```bash
+python3 scripts/combined_shadow.py \
+  --state-dir data/shadow_combined_q200h2_low_s100_8095 \
+  --max-exposure 7500 --max-event 500 --max-quotes 300 \
+  --settle-fetch-cycles 40 --book-keep 300 --cycle 30 --minutes 1440
 ```

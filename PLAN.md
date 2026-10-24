@@ -392,6 +392,16 @@
   post_settle 的旧臂子集已经覆盖了历史回放 universe。10-24 已发现并修复
   167 个漏抓 winner（FINDINGS §350）。复核命令：
   `python3 scripts/cohort_coverage.py --end <cohort> --family highest`。
+- **2026-10-25 03:49 共享库存前向引擎已启动**：新增
+  `scripts/combined_shadow.py`，每 cycle 同时报价 q200 h2 + 低带 s100，
+  共用 positions、$7,500 总暴露、$500 事件 cap，300 条件上限，40 cycle
+  真实结算；fill 记录 `sleeves` / `sleeve_alloc`。隔离 smoke 和 53 项相关
+  单测通过，`ledger_audit` OK。臂名
+  `shadow_combined_q200h2_low_s100_8095`，首个非零报价
+  **2026-10-24T19:49:27Z（03:49:27 CST，12 quotes）**；120h/30d 门
+  **2026-10-30 03:49 / 2026-11-24 03:49 CST**。预注册
+  `data/research/end_horizon/prereg_combined_q200h2_low_s100_2026-10-25.json`。
+  这是独立前向臂，不替代 q200/d100/h2/h3/low 各臂。详见 FINDINGS §421。
 
 ### max12 前向预注册（2026-10-23 20:3x）
 

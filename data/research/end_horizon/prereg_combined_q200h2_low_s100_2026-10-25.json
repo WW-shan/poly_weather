@@ -1,13 +1,25 @@
 {
   "id": "combined_q200h2_low_h2_s100",
   "created_utc": "2026-10-24T19:47:29Z",
-  "status": "forward_ready",
+  "status": "forward_running",
   "purpose": "Re-quote the live-matching q200 h2 sleeve and the narrow low-band s100 sleeve under one shared inventory, one $7,500 exposure cap and one $500 city-date event cap. This replaces the post-hoc fill-log merge as the forward test of the combined portfolio.",
   "source_evidence": {
     "historical_summary": "data/research/end_horizon/combined_q200h2ym0vol25_low_h2_s100_summary_2026-10-25.json",
     "historical_shared_cap": "data/research/end_horizon/combined_q200h2ym0vol25_low_h2_s100_ev500_cap7500_q1_8w_2026-10-25.json",
     "target_strict": "data/research/end_horizon/target_econ_8w_strict_2026-10-25.json",
     "oos_10_13": "data/research/end_horizon/combined_q200h2ym0vol25_low_h2_s100_oos_10-13_2026-10-25.json"
+  },
+  "forward_started": {
+    "process_start_utc": "2026-10-24T19:48:19Z",
+    "process_start_cst": "2026-10-25 03:48:19",
+    "watchdog_pid": 64279,
+    "shadow_pid": 64357,
+    "official_start_utc": "2026-10-24T19:49:27Z",
+    "official_start_cst": "2026-10-25 03:49:27",
+    "first_nonzero_quotes": 12,
+    "gate_120h_cst": "2026-10-30 03:49:27",
+    "gate_30d_cst": "2026-11-24 03:49:27",
+    "note": "Official start is the first nonzero heartbeat quote, not process start."
   },
   "components": {
     "q200_h2": {
