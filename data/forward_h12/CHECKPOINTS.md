@@ -14,10 +14,11 @@
   carried a positive `ahead` from the recorded touch depth. Ledger audit:
   0 real mismatches, 0 stale replays, 0 duplicate fill groups.
 - First queue-gated fill at 10:14 CST: Istanbul 24-Oct 16C NO @0.81, recorded
-  `q_bid_sz=70`; the print was 34.9 shares after the queue, so the queue arm
-  filled 14.9 shares. The no-queue twin filled 34.9 on that print (and 50 on
-  the preceding print at the same condition). This is a concrete FIFO gating
-  check, not a performance verdict.
+  `q_bid_sz=70`. A first 50-share print consumed only queue and did not fill;
+  the following 34.9-share print consumed the remaining 20 shares of queue,
+  leaving 14.9 shares. The no-queue twin filled 50 and 34.9 on those prints
+  respectively. This is a concrete FIFO gating check, not a performance
+  verdict.
 - `start.json` now has 8 arms: `common_start_utc` remains
   **2026-10-24T00:00:34Z** (earliest), `all_arms_live_utc` is
   **2026-10-24T02:09:43Z**, and `pending` is empty.
