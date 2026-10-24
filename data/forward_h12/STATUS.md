@@ -36,6 +36,9 @@ all 15 arms at 12:30:47. q200's own restart gap was ~59s; official first-quote
 clocks did not move. A controlled out-of-band refresh at 12:32:54 took 59.6s
 while q200 kept its normal 30s cadence. Full suite: 212 passed; all 15 ledgers
 have 0 real mismatches and 0 stale replays. See FINDINGS §353.
+The first scheduled refresh at 12:52:54 took **103.2s**; q200 cycles 315–324
+continued at 30s cadence (max step 31s, no >=90s gap). Post-fix evidence:
+`post_fix_weather_refresh_2026-10-24T1255Z.json`.
 
 The gap was not isolated: the official-start continuity audit measured
 **3.4–4.5%** of elapsed time in >=90s gaps before the fix (original h12

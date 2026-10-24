@@ -277,6 +277,9 @@ never backfilled or converted into a new start time.
   group but no real mismatch.
 - Controlled evidence: weather refresh at 12:32:54 took **59.6s** while q200
   cycles 279–282 continued at the normal 30s cadence. No quote gap.
+- Second, scheduled validation: the 12:52:54 refresh took **103.2s**; q200
+  cycles 315–324 continued at 30s cadence, max step 31s, no >=90s gap.
+  Evidence: `post_fix_weather_refresh_2026-10-24T1255Z.json`.
 - Continuity evidence: `quote_continuity_2026-10-24T1237Z.json` and
   `quote_continuity_forward3_2026-10-24T1237Z.json` (pre-fix logs).
 - 12:35 read: q200 age 2.42h, 43 fills, realized +$4.54, eq_mkt −$29.65,

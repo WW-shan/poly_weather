@@ -1,0 +1,52 @@
+{
+ "source": "logs_weather.txt + logs_shadow_h12q200m3c500_8095.txt",
+ "scheduled_refresh_local": "2026-10-24T12:52:54+08:00",
+ "refresh_log_line": "weather refresh: p=0.119 ... (103.2s)",
+ "refresh_seconds": 103.2,
+ "q200_cycles": [
+  {
+   "time": "12:50:27",
+   "cycle": 315
+  },
+  {
+   "time": "12:50:57",
+   "cycle": 316
+  },
+  {
+   "time": "12:51:27",
+   "cycle": 317
+  },
+  {
+   "time": "12:51:57",
+   "cycle": 318
+  },
+  {
+   "time": "12:52:27",
+   "cycle": 319
+  },
+  {
+   "time": "12:52:57",
+   "cycle": 320
+  },
+  {
+   "time": "12:53:28",
+   "cycle": 321
+  },
+  {
+   "time": "12:53:58",
+   "cycle": 322
+  },
+  {
+   "time": "12:54:28",
+   "cycle": 323
+  },
+  {
+   "time": "12:54:58",
+   "cycle": 324
+  }
+ ],
+ "q200_gaps_ge_90s": [],
+ "q200_max_step_seconds": 31,
+ "verdict": "PASS: out-of-band refresh did not block the quote loop",
+ "caveat": "Short post-fix observation; continue minute-level monitoring through 120h."
+}
