@@ -63,7 +63,9 @@
       "shares_per_day_8w": 755.3,
       "positive_windows": "7/8",
       "max_open_cost": 1659.97,
-      "max_event_cost": 134.03
+      "max_event_cost": 134.03,
+      "coverage_shares_pct": 100.0,
+      "coverage_conditions": "228/228"
     },
     "low_080_090": {
       "fills": 960,
@@ -73,8 +75,16 @@
       "shares_per_day_8w": 1575.8,
       "positive_windows": "6/8",
       "max_open_cost": 3637.13,
-      "max_event_cost": 456.06
+      "max_event_cost": 456.06,
+      "coverage_shares_pct": 100.0,
+      "coverage_conditions": "375/375"
     }
+  },
+  "coverage_audit": {
+    "basis": "Executable prints after 300s book, spread<4c, depth<100, and positive queue remainder. This is not full-universe coverage.",
+    "low_080_085": "228/228 conditions and 100% of executable shares have exact settlement outcomes",
+    "low_080_090": "375/375 conditions and 100% of executable shares have exact settlement outcomes",
+    "meaning": "The 95% settlement-coverage gate is not being met by dropping unresolved executable prints; the lower bound sample is fully resolved."
   },
   "gate_impact": {
     "thresholds_changed": false,

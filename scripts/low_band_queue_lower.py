@@ -86,7 +86,7 @@ def load_prints(path, start, end, event_info, outcomes, tokens,
             continue
         cond = row.get('cond')
         info = event_info.get(cond)
-        if not info or cond not in outcomes:
+        if not info:
             continue
         if not (24 <= (info[1] - ts) / 3600.0 < 48):
             continue
@@ -112,10 +112,11 @@ def load_prints(path, start, end, event_info, outcomes, tokens,
             continue
         seen.add(key)
         needed.add(cond)
+        settled = cond in outcomes
         prints.append(dict(
             ts=ts, cond=cond, event=info[0], px=no_price, size=size,
-            win=0.0 if bool(outcomes[cond][0]) else 1.0,
-            channel=channel, end=info[1]))
+            win=(0.0 if bool(outcomes[cond][0]) else 1.0) if settled else None,
+            settled=settled, channel=channel, end=info[1]))
     return prints, needed
 
 
@@ -154,6 +155,10 @@ def last_book(series, cond, ts, max_age):
 def evaluate(prints, series, start, days, size_cap=20.0,
              max_spread=0.04, max_depth=100.0, book_age=300):
     fills = []
+    all_conditions = set()
+    settled_conditions = set()
+    all_shares = 0.0
+    settled_shares = 0.0
     for row in prints:
         book = last_book(series, row['cond'], row['ts'], book_age)
         if not book:
@@ -165,6 +170,12 @@ def evaluate(prints, series, start, days, size_cap=20.0,
         shares = queue_fill_size(row['size'], depth, size_cap)
         if shares <= 0:
             continue
+        all_conditions.add(row['cond'])
+        all_shares += shares
+        if not row.get('settled', True):
+            continue
+        settled_conditions.add(row['cond'])
+        settled_shares += shares
         fills.append(dict(
             ts=row['ts'], cond=row['cond'], event=row['event'],
             px=row['px'], shares=shares, win=row['win'],
@@ -215,6 +226,13 @@ def evaluate(prints, series, start, days, size_cap=20.0,
 
     vals = sorted(event_pnl.values(), reverse=True)
     event_total = sum(vals)
+    coverage = dict(
+        all_shares=all_shares, settled_shares=settled_shares,
+        share_coverage=(settled_shares / all_shares if all_shares else 0.0),
+        all_conditions=len(all_conditions),
+        settled_conditions=len(settled_conditions),
+        condition_coverage=(len(settled_conditions) / len(all_conditions)
+                            if all_conditions else 0.0))
     return dict(
         total=total, by_size=dict(by_size), by_channel=dict(by_channel),
         windows=dict(windows), event_pnl=dict(event_pnl),
@@ -223,7 +241,8 @@ def evaluate(prints, series, start, days, size_cap=20.0,
         events=len(event_pnl),
         top1=(vals[0] / event_total if event_total and vals else 0.0),
         top5=(sum(vals[:5]) / event_total if event_total else 0.0),
-        negative_events=sum(value < 0 for value in vals))
+        negative_events=sum(value < 0 for value in vals),
+        coverage=coverage)
 
 
 def print_report(result, days, title):
@@ -251,6 +270,10 @@ def print_report(result, days, title):
           f'neg_events={result["negative_events"]}')
     print(f'max_open_cost={result["max_open_cost"]:.2f} '
           f'max_event_cost={result["max_event_cost"]:.2f}')
+    coverage = result['coverage']
+    print(f'coverage shares={coverage["share_coverage"]:.1%} '
+          f'conditions={coverage["condition_coverage"]:.1%} '
+          f'({coverage["settled_conditions"]}/{coverage["all_conditions"]})')
     print('window pnl:', [round(result['windows'][i][2], 2)
                           for i in sorted(result['windows'])])
     print('positive windows:', sum(row[2] > 0 for row in

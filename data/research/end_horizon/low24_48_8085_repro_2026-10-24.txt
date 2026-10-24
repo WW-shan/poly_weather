@@ -9,6 +9,7 @@ mint   all    n=  451 shares=  5785.7 shares/day=  723.2 edge= +9.20c pnl= 532.2
 TOTAL n=469 shares=6042.2 shares/day=755.3 pnl=547.82 edge=+9.07c
 events=167 top1=5.6% top5=24.8% neg_events=20
 max_open_cost=1659.97 max_event_cost=134.03
+coverage shares=100.0% conditions=100.0% (228/228)
 window pnl: [19.18, 59.98, 122.31, 114.15, 110.12, 96.77, -15.75, 41.06]
 positive windows: 7 / 8
 wrote data/research/end_horizon/low24_48_8085_repro_2026-10-24.json

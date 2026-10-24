@@ -68,5 +68,24 @@ def test_evaluate_rejects_stale_spread_and_depth():
     assert lql.evaluate(prints, deep, 0, 1)['total']['n'] == 0
 
 
+def test_evaluate_reports_unsettled_print_coverage():
+    prints = [
+        dict(ts=100, cond='c1', event='e1', px=0.82, size=30,
+             win=1.0, settled=True, channel='direct', end=1000),
+        dict(ts=100, cond='c2', event='e1', px=0.83, size=30,
+             win=None, settled=False, channel='direct', end=1000),
+    ]
+    books = {
+        'c1': [(100, 0.80, 10.0, 0.82, 20.0)],
+        'c2': [(100, 0.80, 10.0, 0.83, 20.0)],
+    }
+    got = lql.evaluate(prints, books, 0, 1)
+    assert got['total']['n'] == 1
+    assert got['coverage']['all_shares'] == 40.0
+    assert got['coverage']['settled_shares'] == 20.0
+    assert got['coverage']['share_coverage'] == 0.5
+    assert got['coverage']['condition_coverage'] == 0.5
+
+
 if __name__ == '__main__':
     raise SystemExit('run with pytest')

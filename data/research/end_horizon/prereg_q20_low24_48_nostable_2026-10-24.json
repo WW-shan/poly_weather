@@ -63,7 +63,7 @@
       "low_band_capacity": "10,258.7 shares/day; size20 cap 3,440.6/day",
       "stable_variant": "4,392.5 shares/day; size20 cap 1,566.7/day",
       "unstable_variant": "5,866.1 shares/day; size20 cap 1,873.9/day",
-      "current_settlement_cache_repro": "0.80-0.90 low band 1,575.8 shares/day, +6.02c, $758.58 total, 6/8",
+      "current_settlement_cache_repro": "0.80-0.90 low band 1,575.8 shares/day, +6.02c, $758.58 total, 6/8; executable-print settlement coverage 375/375 conditions and 100% of shares",
       "gate_impact": "No threshold change; broad capacity remains far above the 581 shares/day needed for $350 at 7.53c."
     }
   },

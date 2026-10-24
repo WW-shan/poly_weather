@@ -427,6 +427,14 @@
  "top1": 0.0555239053314594,
  "top5": 0.24826395982189517,
  "negative_events": 20,
+ "coverage": {
+  "all_shares": 6042.190551,
+  "settled_shares": 6042.190551,
+  "share_coverage": 1.0,
+  "all_conditions": 228,
+  "settled_conditions": 228,
+  "condition_coverage": 1.0
+ },
  "metadata": {
   "start": "2026-10-14T12:00:00Z",
   "end": "2026-10-22T12:00:00Z",
