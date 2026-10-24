@@ -14,6 +14,8 @@
   `--hedge-yes --min-edge 0.02`）
 - 低带 2c 补腿 size30 A/B：`shadow_low24_48_8085_h2_s30_8095`
   （与 h2 只差 size/fav-size 20→30）
+- 低带 2c 补腿 size100 A/B：`shadow_low24_48_8085_h2_s100_8095`
+  （与 h2 只差 size/fav-size 20→100、exposure 3000→7500）
 - 低带、fair-value、nowcast 事件、max24/max48、盘口/时间过滤均不晋级
 
 ## 时间点（CST）
@@ -31,6 +33,7 @@
 | low24_48_8085 首个非零报价后 120h/30d | **2026-10-30 00:56 / 2026-11-24 00:56**，独立判定 |
 | low24_48_8085_h2 首个非零报价后 120h/30d | **2026-10-30 01:15 / 2026-11-24 01:15**，独立判定 |
 | low24_48_8085_h2_s30 首个非零报价后 120h/30d | **2026-10-30 02:08 / 2026-11-24 02:08**，独立判定 |
+| low24_48_8085_h2_s100 首个非零报价后 120h/30d | **2026-10-30 02:34 / 2026-11-24 02:34**，独立判定 |
 
 ## 每次 gate 前先跑
 
@@ -86,19 +89,19 @@ python3 scripts/forward_h12_gate.py --run # 九条 h12，10-29 后逐臂判定
 - **q200+低带组合诊断（2026-10-24）**：q1 历史 +$1.9K/$2.2K，但低于目标
   事件上界；5× FIFO 只剩 +$0.7K/$0.8K、5-of-8，且严格下界跌破 4c。
   不新增组合前向臂，继续只跑 q200/d100。
-- **q200+低带 2c 补腿组合（2026-10-25 02:1x 更正）**：§417 的 q200
-  base 八窗 JSON 是 y10，不是 live q200（ym0）；live ym0 q200 只有
-  **1.77c / 最差 −$490.63**，旧“q200 base 超越目标上界”结论撤回。
-  正确最强候选是 **q200 h2 + 低带 2c s30**：q200 h2
-  **+$1,294.68/5.03c/6-of-8**，低带 s30 **+$733.69/6.55c/7-of-8**；
-  共享库存/事件 cap 后 capped **+$1,968.22/5.39c/6-of-8 / 最差 −$86.24 /
-  maxinv $5,683 / maxevent $497.31**，严格 **$1,909.61–$1,978.61**。
-  目标八窗 strict 已知 **+$1,553.73**、上界 **$1,857.47**；s30 保守下界
-  高 **$52.14**，s40 高 $203.96 但尾部 −$107.15，s20 低于目标上界。
-  10-13 全结算 OOS +$83.66/9.29c/51 fills。下一步新增低带 s30 独立
-  前向臂；q200 h2 已有前向臂。仍不授权实盘。证据：
-  `combined_q200h2_low_h2_s30_summary_2026-10-25.json`、
-  `target_econ_8w_strict_2026-10-25.json`、FINDINGS §418。
+- **q200+低带 2c 补腿组合（2026-10-25 02:5x 最终更正）**：q200 h2
+  live 默认 `min_vol24=25`；vol0 的 +$1,294.68/5.03c 是非 live 诊断。
+  live vol25 q200 h2 八窗只有 **+$907.80/2.80c/7-of-8 / 最差 −$228.29**。
+  s30/s40/s50/s60 组合均低于目标上界。**s100 才严格越过**：
+  低带 s100 **+$1,413.77/6.43c/7-of-8 / 最差 −$224.85 / maxinv $2,891 /
+  maxevent $499 / 覆盖 99.62%**；与 q200 h2 vol25 共享 cap 后 capped
+  **+$2,218.77/4.14c/6-of-8 / 最差 −$203.56 / maxinv $7,904 /
+  maxevent $499.30**，严格 **$2,069.09–$2,246.19**。目标八窗上界
+  **$1,857.47**；s100 保守下界高 **$211.62**，s80 高 $98.07 但尾部
+  −$152.63 更小。10-13 全结算 OOS +$257.82/11.94c/67 fills，样本小且
+  top5 76.8%。s100 主候选、s80 低尾部备选；s30 仅低 size 对照。仍不
+  授权实盘。证据：`combined_q200h2vol25_low_h2_s100_summary_2026-10-25.json`、
+  `target_econ_8w_strict_2026-10-25.json`、FINDINGS §419。
 - **前向 8h 组成审计（2026-10-24）**：NO 低带仅 1%/0.3%，高带 67%/62%；
   目标低带 291 股中只有约 41 股通过我们的 allow/mid/spread/depth 过滤。
   不要为了补低带放宽过滤器；120h 门按价带分别报告。
@@ -173,6 +176,11 @@ q2 **+$926.48 / 4.98c / 6-of-8 / 635 fills**，q5 只有
 当前 quotes 0，官方起点取 00Z 后首个非零报价。独立 120h/30 天 gate，
 不替代或救援 q200/d100/h3。
 
+> **2026-10-25 02:5x 口径更正：** live q200 h2 默认 `min_vol24=25`，
+> 历史 vol0 的 +$1,294.68/5.03c 不是 live-matching。vol25 八窗为
+> **+$907.80 / 2.80c / 7-of-8 / 最差 −$228.29 / maxinv $3,982 /
+> maxevent $499.67**。q200 h2 仍继续前向，但历史先验必须用 vol25。
+
 ```bash
 python3 scripts/shadow.py \
   --state-dir data/shadow_h12q200m3c500h2_8095 \
@@ -244,17 +252,17 @@ python3 scripts/shadow.py \
   --hedge-yes --min-edge 0.02 --cycle 30 --minutes 1440
 ```
 
-## 独立前向候选：low24_48_8085_h2_s30（已启动，待首个报价）
+## 低 size 对照：low24_48_8085_h2_s30（已启动）
 
 预注册：`data/research/end_horizon/prereg_q20_low24_48_8085_h2_s30_2026-10-25.json`。
 它只把 h2 的 size/fav-size 从 20 放大到 30，其余参数完全不变。八窗
 **629 fills / +$733.69 / 6.55c / 7-of-8 / 最差 −$36.09 / maxinv $1,295 /
 maxevent $247 / 覆盖 99.33%**。与 q200 h2 共享库存、共享 $500 事件 cap
-后为 **+$1,968.22 / 5.39c / 6-of-8 / 最差 −$86.24 / 严格
-$1,909.61–$1,978.61**，比目标八窗上界 $1,857.47 高 **$52.14**。10-13
-全结算 OOS 单独 +$69.16/9.72c，与 q200 h2 组合 +$83.66/9.29c（51 fills，
-100% 覆盖，样本小）。它是当前正确口径下的最佳平衡候选，但只有 **$52**
-的历史余量，且组合尾部仍略差于目标 −$62.50；不授权实盘。
+后（旧 q200 h2 vol0 诊断）为 +$1,968.22/5.39c，但 **q200 h2 live
+默认 `min_vol24=25`；vol25 下 s30 组合只有 +$1,582.09/3.66c / 严格
+$1,440.96–$1,608.06，低于目标上界**。因此 s30 只作为低 size 对照，
+不能作为主候选；s100 才是主候选。10-13 全结算 OOS 单独
++$69.16/9.72c，仅作方向性参考。仍不授权实盘。
 
 已于 **2026-10-25 02:06:39 CST** 启动（watchdog PID 24563、shadow PID
 24658）；首个非零报价 **2026-10-25 02:08:48 CST /
@@ -267,6 +275,36 @@ python3 scripts/shadow.py \
   --highest-only --max-exposure 3000 --size 30 --max-yes-mid 0.7 \
   --min-leg-price 0.80 --max-leg-price 0.85 --prewarm-mid \
   --fav-size 30 --fav-size-min 0.80 --improve 0 --ladder 3 --ladder-budget \
+  --book-keep 300 --min-hours-to-end 24 --max-hours-to-end 48 \
+  --max-event-exposure 500 --max-touch-depth 100 --max-no-spread 0.04 \
+  --queue --queue-mult 1 --sticky --min-vol24 0 \
+  --hedge-yes --min-edge 0.02 --cycle 30 --minutes 1440
+```
+
+## 独立前向候选：low24_48_8085_h2_s100（主候选）
+
+预注册：`prereg_q20_low24_48_8085_h2_s100_2026-10-25.json`。它是
+当前 live-matching 口径下唯一严格越过目标上界的低带 size。八窗
+**646 fills / $17,579 买入 / 21,985 股 / +$1,413.77 / 6.43c / 7-of-8 /
+最差 −$224.85 / maxinv $2,891 / maxevent $499 / 覆盖 99.62%**；与
+q200 h2 vol25 共享库存、共享 $500 事件 cap 后 **+$2,218.77 / 4.14c /
+6-of-8 / 最差 −$203.56 / maxinv $7,904 / maxevent $499.30**，严格
+**$2,069.09–$2,246.19**，比目标上界 $1,857.47 高 **$211.62**。10-13
+全结算 OOS 组合 +$257.82/11.94c/67 fills，但 top5 76.8%，只能作方向性
+支持。s100 是主候选，s80 是低尾部备选（严格下界 $1,955.54，尾部
+−$152.63）；s30 仅低 size 对照。仍 **NO-GO**。
+
+已于 **2026-10-25 02:33:20 CST** 启动（watchdog PID 34861、shadow PID
+34924）；首个非零报价 **2026-10-25 02:34:29 CST /
+2026-10-24T18:34:29Z**（20 quotes）。120h 门 **2026-10-30 02:34:29 CST**，
+30 天门 **2026-11-24 02:34:29 CST**。
+
+```bash
+python3 scripts/shadow.py \
+  --state-dir data/shadow_low24_48_8085_h2_s100_8095 \
+  --highest-only --max-exposure 7500 --size 100 --max-yes-mid 0.7 \
+  --min-leg-price 0.80 --max-leg-price 0.85 --prewarm-mid \
+  --fav-size 100 --fav-size-min 0.80 --improve 0 --ladder 3 --ladder-budget \
   --book-keep 300 --min-hours-to-end 24 --max-hours-to-end 48 \
   --max-event-exposure 500 --max-touch-depth 100 --max-no-spread 0.04 \
   --queue --queue-mult 1 --sticky --min-vol24 0 \

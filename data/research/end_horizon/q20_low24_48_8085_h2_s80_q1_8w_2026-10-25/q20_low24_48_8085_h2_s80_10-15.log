@@ -1,0 +1,32 @@
+allow-file: 5,954 conditions, matched universe 5,954
+window 2026-10-15T12:00:00Z .. 2026-10-16T12:00:00Z: 305,890 books, 56,506 prints, 5,954 highest conds
+
+h8s5_i0: fills=98 buy=$2,268 sh=2,825 NO$=99.6% merged=81 merge/buy=2.9% pc=0.9583
+  REALIZED merge=$3 settle=$157 total=$160 roi=+7.07% closed=$2,268 closed_cov=100.0% unresolved=$0
+  mark=$0 mark_total=$160 mark_per_buy=+0.00% resid=2,663sh/$2,190 maxinv=$2,224 maxevent=$330 events=27 cash=$5,313 mincash=$5,274 pos=31
+  event_net=$160 top1%=69 max=$69 min=$-129 neg=5/27
+  residual YES=0sh/$0 NO=2,663sh/$2,190; settle_cov=100.0% mark YES=$0 NO=$0; settle YES=$0 NO=$157
+  NO-only fill-size edge: n=77 sh=2,095
+        size      n    shares     win   edge_c
+      <5     14        28   94.0%   +11.83
+    5-10     20       133   79.5%    -2.23
+   10-20     12       179   92.8%   +11.03
+   20-50     12       326   93.6%   +12.56
+  50-100     19     1,430   82.3%    +0.13
+  wrote data/research/end_horizon/q20_low24_48_8085_h2_s80_q1_8w_2026-10-25/q20_low24_48_8085_h2_s80_10-15.json
+  pc bins: .95-.98:n=4,sh=49,lock=$2 .98-1:n=3,sh=21,lock=$0 <.95:n=3,sh=10,lock=$1
+
+h8s5y10_i0: fills=98 buy=$2,268 sh=2,825 NO$=99.6% merged=81 merge/buy=2.9% pc=0.9583
+  REALIZED merge=$3 settle=$157 total=$160 roi=+7.07% closed=$2,268 closed_cov=100.0% unresolved=$0
+  mark=$0 mark_total=$160 mark_per_buy=+0.00% resid=2,663sh/$2,190 maxinv=$2,224 maxevent=$330 events=27 cash=$5,313 mincash=$5,274 pos=31
+  event_net=$160 top1%=69 max=$69 min=$-129 neg=5/27
+  residual YES=0sh/$0 NO=2,663sh/$2,190; settle_cov=100.0% mark YES=$0 NO=$0; settle YES=$0 NO=$157
+  NO-only fill-size edge: n=77 sh=2,095
+        size      n    shares     win   edge_c
+      <5     14        28   94.0%   +11.83
+    5-10     20       133   79.5%    -2.23
+   10-20     12       179   92.8%   +11.03
+   20-50     12       326   93.6%   +12.56
+  50-100     19     1,430   82.3%    +0.13
+  wrote data/research/end_horizon/q20_low24_48_8085_h2_s80_q1_8w_2026-10-25/q20_low24_48_8085_h2_s80_10-15.json
+  pc bins: .95-.98:n=4,sh=49,lock=$2 .98-1:n=3,sh=21,lock=$0 <.95:n=3,sh=10,lock=$1

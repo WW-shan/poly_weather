@@ -218,6 +218,19 @@ def test_low24_48_hedge_s30_is_registered():
     assert base[base.index('--size') + 1] == '20'
 
 
+def test_low24_48_hedge_s100_is_registered():
+    name = 'shadow_low24_48_8085_h2_s100_8095'
+    assert name in watchdog.PROCS
+    assert name in watchdog.ACTIVE_DAEMONS
+    assert watchdog.FORWARD_H12[name] == f'data/{name}'
+    argv = watchdog.PROCS[name][1]
+    assert argv[argv.index('--size') + 1] == '100'
+    assert argv[argv.index('--fav-size') + 1] == '100'
+    assert argv[argv.index('--max-exposure') + 1] == '7500'
+    assert argv[argv.index('--min-edge') + 1] == '0.02'
+    assert '--hedge-yes' in argv
+
+
 def test_all_h12_arm_configs_are_pinned():
     expected = {
         'shadow_h12j100_8095': ('100', '0.95', '50', None, None),
@@ -234,6 +247,7 @@ def test_all_h12_arm_configs_are_pinned():
         'shadow_low24_48_8085_8095': ('20', '0.85', None, '24', '500'),
         'shadow_low24_48_8085_h2_8095': ('20', '0.85', None, '24', '500'),
         'shadow_low24_48_8085_h2_s30_8095': ('30', '0.85', None, '24', '500'),
+        'shadow_low24_48_8085_h2_s100_8095': ('100', '0.85', None, '24', '500'),
     }
     assert set(expected) == set(watchdog.FORWARD_H12)
     assert set(watchdog.FORWARD_H12) <= set(watchdog.ACTIVE_DAEMONS), \
@@ -253,12 +267,16 @@ def test_all_h12_arm_configs_are_pinned():
         assert val('--max-event-exposure') == event_cap, (name, 'event-cap')
         want_max_hours = '48' if name in ('shadow_low24_48_8085_8095',
                                           'shadow_low24_48_8085_h2_8095',
-                                          'shadow_low24_48_8085_h2_s30_8095') else '12'
+                                          'shadow_low24_48_8085_h2_s30_8095',
+                                          'shadow_low24_48_8085_h2_s100_8095') else '12'
         assert val('--max-hours-to-end') == want_max_hours, (name, 'max-hours')
         if name in ('shadow_low24_48_8085_8095',
                     'shadow_low24_48_8085_h2_8095',
                     'shadow_low24_48_8085_h2_s30_8095'):
             assert val('--max-exposure') == '3000', (name, 'exposure')
+            assert val('--stable-3h') is None, (name, 'stable')
+        elif name == 'shadow_low24_48_8085_h2_s100_8095':
+            assert val('--max-exposure') == '7500', (name, 'exposure')
             assert val('--stable-3h') is None, (name, 'stable')
         else:
             assert val('--max-exposure') == '7500', (name, 'exposure')

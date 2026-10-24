@@ -54,6 +54,11 @@
     "quotes": 13,
     "state_dir": "data/shadow_low24_48_8085_h2_8095"
   },
+  "shadow_low24_48_8085_h2_s100_8095": {
+    "first_nonzero_quotes_utc": "2026-10-24T18:34:29Z",
+    "quotes": 20,
+    "state_dir": "data/shadow_low24_48_8085_h2_s100_8095"
+  },
   "shadow_low24_48_8085_h2_s30_8095": {
     "first_nonzero_quotes_utc": "2026-10-24T18:08:48Z",
     "quotes": 16,

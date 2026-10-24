@@ -31,7 +31,9 @@
     "max_event_usd": 246.84,
     "settlement_coverage_pct": 99.33
   },
-  "combined_with_q200_h2_capped_500": {
+  "combined_with_q200_h2_vol0_diagnostic": {
+    "invalid_for_live": true,
+    "warning": "Uses q200 h2 min_vol24=0; live q200 h2 default is 25. Superseded by the vol25 block below.",
     "fills": 1588,
     "buy_usd": 29366.21,
     "shares": 36534.4,
@@ -48,14 +50,30 @@
     "dropped_fills": 3,
     "dropped_cost_usd": 350.46
   },
+  "combined_with_q200_h2_vol25_capped_500": {
+    "fills": 2368,
+    "buy_usd": 29366.21,
+    "shares": 36534.4,
+    "realized_usd": 1582.09,
+    "edge_c": 3.66,
+    "strict_bounds_usd": [
+      1440.96,
+      1608.06
+    ],
+    "positive_windows": "6/8",
+    "worst_window_usd": -157.73,
+    "max_inv_usd": 5939.88,
+    "max_event_usd": 470.99,
+    "note": "live-matching q200 h2 vol25; below target upper"
+  },
   "target_comparison": {
     "target_known_usd": 1553.73,
     "target_strict_bounds_usd": [
       1269.81,
       1857.47
     ],
-    "combined_lower_minus_target_upper_usd": 52.14,
-    "note": "Thin but strict historical beat; target upper is the best admissible one-YES-per-event outcome."
+    "combined_lower_minus_target_upper_usd": -416.51,
+    "note": "Under live q200 h2 vol25, s30 is below the target upper; s30 is a low-size control, not the primary candidate."
   },
   "oos_10_13": {
     "fills": 39,
@@ -86,7 +104,7 @@
     }
   },
   "decision": {
-    "running": "Independent size30 A/B; do not replace the size20 arm or any q200/d100/h2/h3 arm.",
+    "running": "Low-size control A/B; do not replace the size20 arm, the size100 primary arm, or any q200/d100/h2/h3 arm.",
     "do_not_use_marks": true,
     "no_live_money": true,
     "next": "Record first nonzero quote, then gate at +120h and +30d; rerun the 10-22 OOS after 10-24 cohort settlement."
