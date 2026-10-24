@@ -1,0 +1,34 @@
+allow-file: 5,954 conditions, matched universe 5,954
+window 2026-10-20T12:00:00Z .. 2026-10-21T12:00:00Z: 369,923 books, 60,255 prints, 5,954 highest conds
+
+h8s5_i0: fills=398 buy=$3,502 sh=5,942 NO$=85.2% merged=446 merge/buy=7.5% pc=0.9755
+  REALIZED merge=$13 settle=$-4 total=$9 roi=+0.26% closed=$3,502 closed_cov=100.0% unresolved=$0
+  mark=$0 mark_total=$9 mark_per_buy=+0.00% resid=5,050sh/$3,069 maxinv=$3,082 maxevent=$304 events=45 cash=$4,444 mincash=$4,430 pos=125
+  event_net=$9 top1%=76 max=$76 min=$-304 neg=16/45
+  residual YES=1,892sh/$425 NO=3,158sh/$2,645; settle_cov=100.0% mark YES=$0 NO=$0; settle YES=$-16 NO=$12
+  NO-only fill-size edge: n=63 sh=1,621
+        size      n    shares     win   edge_c
+      <5      9        20  100.0%   +11.75
+    5-10     16       107  100.0%   +12.88
+   10-20     14       184  100.0%   +13.95
+   20-50     13       360  100.0%   +13.07
+  50-100      7       545  100.0%    +9.19
+    100+      4       406  100.0%   +10.53
+  wrote data/research/end_horizon/q200_hedgeyes2c_s300_q1_8w_2026-10-25/q200_hedgeyes2c_s300_10-20.json
+  pc bins: .95-.98:n=35,sh=349,lock=$10 .98-1:n=12,sh=82,lock=$2 <.95:n=1,sh=15,lock=$1
+
+h8s5y10_i0: fills=322 buy=$3,633 sh=5,039 NO$=86.7% merged=287 merge/buy=5.7% pc=0.9760
+  REALIZED merge=$8 settle=$-10 total=$-1 roi=-0.04% closed=$3,633 closed_cov=100.0% unresolved=$0
+  mark=$0 mark_total=$-1 mark_per_buy=+0.00% resid=4,465sh/$3,354 maxinv=$3,364 maxevent=$295 events=43 cash=$4,154 mincash=$4,143 pos=105
+  event_net=$-1 top1%=76 max=$76 min=$-295 neg=13/43
+  residual YES=972sh/$396 NO=3,494sh/$2,958; settle_cov=100.0% mark YES=$0 NO=$0; settle YES=$-44 NO=$34
+  NO-only fill-size edge: n=87 sh=2,355
+        size      n    shares     win   edge_c
+      <5     11        25  100.0%   +11.11
+    5-10     20       132  100.0%   +12.28
+   10-20     19       243  100.0%   +12.47
+   20-50     20       538  100.0%   +12.34
+  50-100     12       912  100.0%    +8.61
+    100+      5       506  100.0%    +9.89
+  wrote data/research/end_horizon/q200_hedgeyes2c_s300_q1_8w_2026-10-25/q200_hedgeyes2c_s300_10-20.json
+  pc bins: .95-.98:n=24,sh=189,lock=$6 .98-1:n=12,sh=82,lock=$2 <.95:n=1,sh=15,lock=$1

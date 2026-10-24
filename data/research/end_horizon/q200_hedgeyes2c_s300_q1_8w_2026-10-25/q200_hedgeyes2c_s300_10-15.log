@@ -1,0 +1,32 @@
+allow-file: 5,954 conditions, matched universe 5,954
+window 2026-10-15T12:00:00Z .. 2026-10-16T12:00:00Z: 305,890 books, 56,506 prints, 5,954 highest conds
+
+h8s5_i0: fills=427 buy=$3,072 sh=6,311 NO$=86.6% merged=628 merge/buy=10.0% pc=0.9709
+  REALIZED merge=$22 settle=$307 total=$330 roi=+10.73% closed=$3,072 closed_cov=100.0% unresolved=$0
+  mark=$0 mark_total=$330 mark_per_buy=+0.00% resid=5,055sh/$2,467 maxinv=$2,480 maxevent=$378 events=49 cash=$5,056 mincash=$5,033 pos=120
+  event_net=$330 top1%=52 max=$52 min=$-39 neg=18/49
+  residual YES=2,367sh/$312 NO=2,688sh/$2,154; settle_cov=100.0% mark YES=$0 NO=$0; settle YES=$53 NO=$255
+  NO-only fill-size edge: n=30 sh=768
+        size      n    shares     win   edge_c
+      <5      3         9  100.0%   +12.49
+    5-10      9        55  100.0%   +11.16
+   10-20      5        61  100.0%   +11.33
+   20-50      9       306   83.9%    -3.01
+  50-100      4       336  100.0%   +11.13
+  wrote data/research/end_horizon/q200_hedgeyes2c_s300_q1_8w_2026-10-25/q200_hedgeyes2c_s300_10-15.json
+  pc bins: .95-.98:n=38,sh=401,lock=$11 .98-1:n=6,sh=33,lock=$1 <.95:n=12,sh=194,lock=$11
+
+h8s5y10_i0: fills=332 buy=$3,395 sh=5,097 NO$=89.9% merged=522 merge/buy=10.2% pc=0.9710
+  REALIZED merge=$20 settle=$381 total=$402 roi=+11.83% closed=$3,395 closed_cov=100.0% unresolved=$0
+  mark=$0 mark_total=$402 mark_per_buy=+0.00% resid=4,053sh/$2,894 maxinv=$2,894 maxevent=$378 events=45 cash=$4,627 mincash=$4,627 pos=95
+  event_net=$402 top1%=52 max=$52 min=$-39 neg=11/45
+  residual YES=838sh/$248 NO=3,215sh/$2,645; settle_cov=100.0% mark YES=$0 NO=$0; settle YES=$91 NO=$290
+  NO-only fill-size edge: n=49 sh=1,115
+        size      n    shares     win   edge_c
+      <5      8        27  100.0%   +13.38
+    5-10     12        77  100.0%   +11.95
+   10-20     11       142  100.0%    +9.53
+   20-50     11       365   86.5%    -1.43
+  50-100      7       503  100.0%    +9.60
+  wrote data/research/end_horizon/q200_hedgeyes2c_s300_q1_8w_2026-10-25/q200_hedgeyes2c_s300_10-15.json
+  pc bins: .95-.98:n=41,sh=288,lock=$8 .98-1:n=6,sh=33,lock=$1 <.95:n=14,sh=201,lock=$11

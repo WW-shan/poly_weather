@@ -1,0 +1,34 @@
+allow-file: 5,954 conditions, matched universe 5,954
+window 2026-10-20T12:00:00Z .. 2026-10-21T12:00:00Z: 369,923 books, 60,255 prints, 5,954 highest conds
+
+h8s5_i0: fills=614 buy=$4,316 sh=7,525 NO$=87.8% merged=777 merge/buy=10.3% pc=0.9800
+  REALIZED merge=$19 settle=$74 total=$93 roi=+2.16% closed=$4,316 closed_cov=100.0% unresolved=$0
+  mark=$0 mark_total=$93 mark_per_buy=+0.00% resid=5,971sh/$3,558 maxinv=$3,558 maxevent=$279 events=47 cash=$3,961 mincash=$3,943 pos=153
+  event_net=$93 top1%=90 max=$90 min=$-228 neg=17/47
+  residual YES=2,089sh/$410 NO=3,882sh/$3,148; settle_cov=100.0% mark YES=$0 NO=$0; settle YES=$61 NO=$13
+  NO-only fill-size edge: n=72 sh=1,331
+        size      n    shares     win   edge_c
+      <5     12        32   83.1%    -0.97
+    5-10     22       142   72.5%   -12.96
+   10-20     13       165   82.4%    -5.10
+   20-50     21       653   96.4%    +6.20
+  50-100      2       139  100.0%   +13.45
+    100+      2       200  100.0%   +19.50
+  wrote data/research/end_horizon/q200_size100_cap100_8w_2026-10-25/q200_size100_10-20.json
+  pc bins: .95-.98:n=37,sh=360,lock=$11 .98-1:n=42,sh=402,lock=$7 <.95:n=1,sh=15,lock=$1
+
+h8s5y10_i0: fills=494 buy=$4,426 sh=6,428 NO$=89.1% merged=569 merge/buy=8.9% pc=0.9800
+  REALIZED merge=$13 settle=$75 total=$88 roi=+1.98% closed=$4,426 closed_cov=100.0% unresolved=$0
+  mark=$0 mark_total=$88 mark_per_buy=+0.00% resid=5,290sh/$3,870 maxinv=$3,870 maxevent=$279 events=44 cash=$3,643 mincash=$3,643 pos=131
+  event_net=$88 top1%=90 max=$90 min=$-221 neg=14/44
+  residual YES=1,035sh/$373 NO=4,254sh/$3,497; settle_cov=100.0% mark YES=$0 NO=$0; settle YES=$37 NO=$38
+  NO-only fill-size edge: n=126 sh=2,264
+        size      n    shares     win   edge_c
+      <5     19        50   89.2%    +2.45
+    5-10     35       225   82.6%    -4.65
+   10-20     26       339   91.4%    +1.75
+   20-50     41     1,233   95.3%    +4.20
+  50-100      3       217  100.0%   +12.64
+    100+      2       200  100.0%   +19.50
+  wrote data/research/end_horizon/q200_size100_cap100_8w_2026-10-25/q200_size100_10-20.json
+  pc bins: .95-.98:n=31,sh=221,lock=$6 .98-1:n=36,sh=333,lock=$5 <.95:n=1,sh=15,lock=$1

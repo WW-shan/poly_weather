@@ -1,0 +1,30 @@
+allow-file: 5,954 conditions, matched universe 5,954
+window 2026-10-20T12:00:00Z .. 2026-10-21T12:00:00Z: 369,923 books, 60,255 prints, 5,954 highest conds
+
+h8s5_i0: fills=88 buy=$1,346 sh=1,684 NO$=99.4% merged=52 merge/buy=3.1% pc=0.9666
+  REALIZED merge=$2 settle=$23 total=$24 roi=+1.81% closed=$1,346 closed_cov=100.0% unresolved=$0
+  mark=$0 mark_total=$24 mark_per_buy=+0.00% resid=1,580sh/$1,295 maxinv=$1,295 maxevent=$206 events=20 cash=$1,706 mincash=$1,706 pos=23
+  event_net=$24 top1%=33 max=$33 min=$-76 neg=4/20
+  residual YES=0sh/$0 NO=1,580sh/$1,295; settle_cov=100.0% mark YES=$0 NO=$0; settle YES=$0 NO=$23
+  NO-only fill-size edge: n=68 sh=1,474
+        size      n    shares     win   edge_c
+      <5      9        16   49.1%   -32.42
+    5-10      5        33   54.2%   -27.18
+   10-20     10       130   70.2%   -11.20
+   20-50     44     1,295   84.6%    +2.52
+  wrote data/research/end_horizon/q20_low24_48_8085_h2_s30_q1_8w_2026-10-25/q20_low24_48_8085_h2_s30_10-20.json
+  pc bins: .95-.98:n=5,sh=49,lock=$2 .98-1:n=1,sh=1,lock=$0 <.95:n=1,sh=2,lock=$0
+
+h8s5y10_i0: fills=88 buy=$1,346 sh=1,684 NO$=99.4% merged=52 merge/buy=3.1% pc=0.9666
+  REALIZED merge=$2 settle=$23 total=$24 roi=+1.81% closed=$1,346 closed_cov=100.0% unresolved=$0
+  mark=$0 mark_total=$24 mark_per_buy=+0.00% resid=1,580sh/$1,295 maxinv=$1,295 maxevent=$206 events=20 cash=$1,706 mincash=$1,706 pos=23
+  event_net=$24 top1%=33 max=$33 min=$-76 neg=4/20
+  residual YES=0sh/$0 NO=1,580sh/$1,295; settle_cov=100.0% mark YES=$0 NO=$0; settle YES=$0 NO=$23
+  NO-only fill-size edge: n=68 sh=1,474
+        size      n    shares     win   edge_c
+      <5      9        16   49.1%   -32.42
+    5-10      5        33   54.2%   -27.18
+   10-20     10       130   70.2%   -11.20
+   20-50     44     1,295   84.6%    +2.52
+  wrote data/research/end_horizon/q20_low24_48_8085_h2_s30_q1_8w_2026-10-25/q20_low24_48_8085_h2_s30_10-20.json
+  pc bins: .95-.98:n=5,sh=49,lock=$2 .98-1:n=1,sh=1,lock=$0 <.95:n=1,sh=2,lock=$0

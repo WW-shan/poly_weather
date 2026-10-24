@@ -1,0 +1,32 @@
+allow-file: 5,954 conditions, matched universe 5,954
+window 2026-10-15T12:00:00Z .. 2026-10-16T12:00:00Z: 305,890 books, 56,506 prints, 5,954 highest conds
+
+h8s5_i0: fills=619 buy=$4,110 sh=8,548 NO$=87.6% merged=992 merge/buy=11.6% pc=0.9755
+  REALIZED merge=$30 settle=$192 total=$222 roi=+5.41% closed=$4,110 closed_cov=100.0% unresolved=$0
+  mark=$0 mark_total=$222 mark_per_buy=+0.00% resid=6,563sh/$3,147 maxinv=$3,147 maxevent=$462 events=49 cash=$4,383 mincash=$4,382 pos=156
+  event_net=$222 top1%=65 max=$65 min=$-45 neg=22/49
+  residual YES=3,211sh/$416 NO=3,352sh/$2,732; settle_cov=100.0% mark YES=$0 NO=$0; settle YES=$-22 NO=$215
+  NO-only fill-size edge: n=52 sh=1,015
+        size      n    shares     win   edge_c
+      <5      8        19  100.0%    +9.90
+    5-10     14        85  100.0%    +9.77
+   10-20     12       157  100.0%   +10.38
+   20-50     13       427   88.5%    -0.96
+  50-100      5       327  100.0%   +14.51
+  wrote data/research/end_horizon/q200_size100_cap100_8w_2026-10-25/q200_size100_10-15.json
+  pc bins: .95-.98:n=44,sh=422,lock=$12 .98-1:n=32,sh=370,lock=$6 <.95:n=12,sh=201,lock=$12
+
+h8s5y10_i0: fills=495 buy=$4,456 sh=6,827 NO$=90.5% merged=893 merge/buy=13.1% pc=0.9773
+  REALIZED merge=$27 settle=$310 total=$337 roi=+7.56% closed=$4,456 closed_cov=100.0% unresolved=$0
+  mark=$0 mark_total=$337 mark_per_buy=+0.00% resid=5,041sh/$3,590 maxinv=$3,590 maxevent=$467 events=48 cash=$3,937 mincash=$3,935 pos=127
+  event_net=$337 top1%=65 max=$65 min=$-44 neg=16/48
+  residual YES=1,131sh/$337 NO=3,910sh/$3,253; settle_cov=100.0% mark YES=$0 NO=$0; settle YES=$49 NO=$261
+  NO-only fill-size edge: n=86 sh=1,699
+        size      n    shares     win   edge_c
+      <5     15        34  100.0%    +8.73
+    5-10     20       131  100.0%    +8.81
+   10-20     17       229  100.0%    +9.41
+   20-50     28       889   94.5%    +2.78
+  50-100      6       417  100.0%   +13.73
+  wrote data/research/end_horizon/q200_size100_cap100_8w_2026-10-25/q200_size100_10-15.json
+  pc bins: .95-.98:n=32,sh=255,lock=$8 .98-1:n=35,sh=437,lock=$7 <.95:n=13,sh=201,lock=$12

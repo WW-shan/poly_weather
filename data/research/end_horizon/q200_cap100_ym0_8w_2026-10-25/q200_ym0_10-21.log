@@ -1,0 +1,18 @@
+allow-file: 5,954 conditions, matched universe 5,954
+window 2026-10-21T12:00:00Z .. 2026-10-22T12:00:00Z: 383,858 books, 51,512 prints, 5,954 highest conds
+
+h8s5_ym0_i0: fills=455 buy=$4,358 sh=7,360 NO$=89.4% merged=795 merge/buy=10.8% pc=0.9765
+  REALIZED merge=$20 settle=$-510 total=$-491 roi=-11.26% closed=$4,358 closed_cov=100.0% unresolved=$0
+  mark=$0 mark_total=$-491 mark_per_buy=+0.00% resid=5,771sh/$3,583 maxinv=$3,583 maxevent=$476 events=49 cash=$3,937 mincash=$3,937 pos=133
+  event_net=$-491 top1%=50 max=$50 min=$-258 neg=26/49
+  residual YES=1,898sh/$388 NO=3,873sh/$3,196; settle_cov=100.0% mark YES=$0 NO=$0; settle YES=$-90 NO=$-420
+  NO-only fill-size edge: n=40 sh=1,351
+        size      n    shares     win   edge_c
+      <5      4         8   88.0%    -4.06
+    5-10      7        45  100.0%    +7.43
+   10-20     12       166   60.2%   -28.52
+   20-50     10       281   67.6%   -22.72
+  50-100      3       190   63.0%   -23.38
+    100+      4       661   56.5%   -25.51
+  wrote data/research/end_horizon/q200_cap100_ym0_8w_2026-10-25/q200_ym0_10-21.json
+  pc bins: .95-.98:n=48,sh=494,lock=$15 .98-1:n=31,sh=286,lock=$4 <.95:n=3,sh=15,lock=$1

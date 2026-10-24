@@ -1,5 +1,5 @@
 {
-  "all_arms_live_utc": "2026-10-24T17:15:27Z",
+  "all_arms_live_utc": "2026-10-24T18:08:48Z",
   "arms": {
     "shadow_h12j100_8095": {
       "first_nonzero_quotes_utc": "2026-10-24T00:00:34Z",
@@ -55,6 +55,11 @@
       "first_nonzero_quotes_utc": "2026-10-24T17:15:27Z",
       "quotes": 13,
       "state_dir": "data/shadow_low24_48_8085_h2_8095"
+    },
+    "shadow_low24_48_8085_h2_s30_8095": {
+      "first_nonzero_quotes_utc": "2026-10-24T18:08:48Z",
+      "quotes": 16,
+      "state_dir": "data/shadow_low24_48_8085_h2_s30_8095"
     }
   },
   "common_start_utc": "2026-10-24T00:00:34Z",
@@ -71,11 +76,12 @@
     "shadow_h12s4j300_8095": 0,
     "shadow_h12s4j300c500_8095": 0,
     "shadow_h12s4j300m3c500_8095": 0,
-    "shadow_low24_48_8085_8095": 17,
-    "shadow_low24_48_8085_h2_8095": 13
+    "shadow_low24_48_8085_8095": 20,
+    "shadow_low24_48_8085_h2_8095": 16,
+    "shadow_low24_48_8085_h2_s30_8095": 16
   },
   "note": "first nonzero heartbeat quote, not process start; gate each arm separately",
-  "observed_at_utc": "2026-10-24T17:15:27Z",
+  "observed_at_utc": "2026-10-24T18:08:48Z",
   "pending": [
     "shadow_h12q200m3c500h2_8095",
     "shadow_h12q200m3c500h3_8095"

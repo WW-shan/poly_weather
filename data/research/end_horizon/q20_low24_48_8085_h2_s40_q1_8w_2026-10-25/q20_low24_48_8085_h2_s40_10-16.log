@@ -1,0 +1,30 @@
+allow-file: 5,954 conditions, matched universe 5,954
+window 2026-10-16T12:00:00Z .. 2026-10-17T12:00:00Z: 347,101 books, 53,447 prints, 5,954 highest conds
+
+h8s5_i0: fills=87 buy=$1,282 sh=1,677 NO$=98.3% merged=108 merge/buy=6.5% pc=0.9780
+  REALIZED merge=$4 settle=$199 total=$203 roi=+15.85% closed=$1,282 closed_cov=100.0% unresolved=$0
+  mark=$0 mark_total=$203 mark_per_buy=+0.00% resid=1,460sh/$1,178 maxinv=$1,178 maxevent=$305 events=20 cash=$1,826 mincash=$1,826 pos=26
+  event_net=$203 top1%=55 max=$55 min=$-35 neg=4/20
+  residual YES=41sh/$6 NO=1,419sh/$1,172; settle_cov=100.0% mark YES=$0 NO=$0; settle YES=$-6 NO=$205
+  NO-only fill-size edge: n=51 sh=1,035
+        size      n    shares     win   edge_c
+      <5     12        19   93.4%   +11.63
+    5-10      7        46   60.1%   -23.14
+   10-20      8        98  100.0%   +16.73
+   20-50     24       871   97.4%   +15.12
+  wrote data/research/end_horizon/q20_low24_48_8085_h2_s40_q1_8w_2026-10-25/q20_low24_48_8085_h2_s40_10-16.json
+  pc bins: .95-.98:n=9,sh=72,lock=$2 .98-1:n=1,sh=15,lock=$0 <.95:n=4,sh=21,lock=$2
+
+h8s5y10_i0: fills=87 buy=$1,282 sh=1,677 NO$=98.3% merged=108 merge/buy=6.5% pc=0.9780
+  REALIZED merge=$4 settle=$199 total=$203 roi=+15.85% closed=$1,282 closed_cov=100.0% unresolved=$0
+  mark=$0 mark_total=$203 mark_per_buy=+0.00% resid=1,460sh/$1,178 maxinv=$1,178 maxevent=$305 events=20 cash=$1,826 mincash=$1,826 pos=26
+  event_net=$203 top1%=55 max=$55 min=$-35 neg=4/20
+  residual YES=41sh/$6 NO=1,419sh/$1,172; settle_cov=100.0% mark YES=$0 NO=$0; settle YES=$-6 NO=$205
+  NO-only fill-size edge: n=51 sh=1,035
+        size      n    shares     win   edge_c
+      <5     12        19   93.4%   +11.63
+    5-10      7        46   60.1%   -23.14
+   10-20      8        98  100.0%   +16.73
+   20-50     24       871   97.4%   +15.12
+  wrote data/research/end_horizon/q20_low24_48_8085_h2_s40_q1_8w_2026-10-25/q20_low24_48_8085_h2_s40_10-16.json
+  pc bins: .95-.98:n=9,sh=72,lock=$2 .98-1:n=1,sh=15,lock=$0 <.95:n=4,sh=21,lock=$2

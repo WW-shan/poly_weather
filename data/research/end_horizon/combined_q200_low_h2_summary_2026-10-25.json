@@ -1,5 +1,8 @@
 {
   "generated_utc": "2026-10-24T17:45:00Z",
+  "invalid_for_live": true,
+  "superseded_by": "combined_q200h2_low_h2_s30_summary_2026-10-25.json",
+  "warning": "The q200 fill logs used here are the min_yes_mid=0.10 y10 diagnostic, not the live q200 ym0 config. Do not use this summary for the target-beat claim; see FINDINGS 418.",
   "window": {
     "start": "2026-10-14T12:00:00Z",
     "end": "2026-10-22T12:00:00Z",
@@ -111,7 +114,7 @@
     "capped_point_minus_target_upper_usd": 171.88,
     "capped_upper_minus_target_upper_usd": 181.55,
     "target_buy_over_ours": 4.87,
-    "verdict": "historical strict beat over the eight-window target upper bound",
+    "verdict": "INVALID FOR LIVE: q200 base is y10, not live ym0; superseded by the q200 h2 + low s30 result",
     "not_a_go": "in-sample sleeve selection; forward 120h/30d gates still pending"
   },
   "caveats": [

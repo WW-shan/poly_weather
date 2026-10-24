@@ -1,0 +1,116 @@
+{
+  "capped": {
+    "buy_usd": 751.637394338,
+    "dropped_cost": 0.0,
+    "dropped_fills": 0,
+    "edge_c": 9.289407750555892,
+    "fills": 51,
+    "max_event": 101.82,
+    "max_inv": 730.5567836179997,
+    "realized_usd": 83.65937266200002,
+    "shares": 900.5888739999999,
+    "strict_bounds": [
+      83.65937266200002,
+      83.65937266200002
+    ],
+    "unresolved_cost": 0.0
+  },
+  "capped_concentration": {
+    "events": 22,
+    "positive_events": 19,
+    "top1_share_pct": 19.3452913380083,
+    "top5_share_pct": 71.52618035693664
+  },
+  "capped_open_conditions": [],
+  "capped_positive_windows": 1,
+  "capped_windows": [
+    {
+      "day": "10-13",
+      "fills": 51,
+      "max_event": 101.82,
+      "max_inv": 730.5567836179997,
+      "realized_usd": 83.65937266200002,
+      "shares": 900.5888739999999
+    }
+  ],
+  "capped_worst_window_usd": 83.65937266200002,
+  "combined": {
+    "buy_usd": 751.637394338,
+    "dropped_cost": 0.0,
+    "dropped_fills": 0,
+    "edge_c": 9.289407750555892,
+    "fills": 51,
+    "max_event": 101.82,
+    "max_inv": 730.5567836179997,
+    "realized_usd": 83.65937266200002,
+    "shares": 900.5888739999999,
+    "strict_bounds": [
+      83.65937266200002,
+      83.65937266200002
+    ],
+    "unresolved_cost": 0.0
+  },
+  "combined_overlap_pnl": 0,
+  "concentration": {
+    "events": 22,
+    "positive_events": 19,
+    "top1_share_pct": 19.3452913380083,
+    "top5_share_pct": 71.52618035693664
+  },
+  "config": {
+    "event_cap": 500.0,
+    "initial_cash": 10500.0,
+    "low_pattern": "data/research/end_horizon/q20_low24_48_8085_h2_s30_oos_10-13_2026-10-25/q20_low24_48_8085_h2_s30_10-13.json",
+    "q_pattern": "data/research/end_horizon/q200_hedgeyes2c_live_q1_oos_2026-10-25/q200_hedgeyes2c_q1_10-13.json",
+    "settle_cutoff": "2026-10-27T12:00:00Z"
+  },
+  "event_overlap": 0,
+  "generated_utc": "2026-10-24T18:04:24Z",
+  "label": "q200_h2 + low_h2_s30 OOS 10-13",
+  "low": {
+    "buy_usd": 577.40347981,
+    "dropped_cost": 0.0,
+    "dropped_fills": 0,
+    "edge_c": 9.715900804540102,
+    "fills": 39,
+    "max_event": 101.82,
+    "max_inv": 556.3228690899999,
+    "realized_usd": 69.16352519000002,
+    "shares": 711.859112,
+    "strict_bounds": [
+      69.16352519000002,
+      69.16352519000002
+    ],
+    "unresolved_cost": 0.0
+  },
+  "low_overlap_pnl": 0,
+  "open_conditions": [],
+  "positive_windows": 1,
+  "q": {
+    "buy_usd": 174.233914528,
+    "dropped_cost": 0.0,
+    "dropped_fills": 0,
+    "edge_c": 7.68074272885482,
+    "fills": 12,
+    "max_event": 70.58778248000002,
+    "max_inv": 174.233914528,
+    "realized_usd": 14.495847472000007,
+    "shares": 188.729762,
+    "strict_bounds": [
+      14.495847472000007,
+      14.495847472000007
+    ],
+    "unresolved_cost": 0.0
+  },
+  "windows": [
+    {
+      "day": "10-13",
+      "fills": 51,
+      "max_event": 101.82,
+      "max_inv": 730.5567836179997,
+      "realized_usd": 83.65937266200002,
+      "shares": 900.5888739999999
+    }
+  ],
+  "worst_window_usd": 83.65937266200002
+}

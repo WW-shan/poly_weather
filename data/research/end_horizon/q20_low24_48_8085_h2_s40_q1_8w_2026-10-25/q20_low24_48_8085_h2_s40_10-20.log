@@ -1,0 +1,30 @@
+allow-file: 5,954 conditions, matched universe 5,954
+window 2026-10-20T12:00:00Z .. 2026-10-21T12:00:00Z: 369,923 books, 60,255 prints, 5,954 highest conds
+
+h8s5_i0: fills=86 buy=$1,660 sh=2,067 NO$=99.5% merged=52 merge/buy=2.5% pc=0.9655
+  REALIZED merge=$2 settle=$18 total=$20 roi=+1.18% closed=$1,660 closed_cov=100.0% unresolved=$0
+  mark=$0 mark_total=$20 mark_per_buy=+0.00% resid=1,964sh/$1,610 maxinv=$1,610 maxevent=$254 events=20 cash=$1,392 mincash=$1,392 pos=23
+  event_net=$20 top1%=44 max=$44 min=$-105 neg=4/20
+  residual YES=0sh/$0 NO=1,964sh/$1,610; settle_cov=100.0% mark YES=$0 NO=$0; settle YES=$0 NO=$18
+  NO-only fill-size edge: n=67 sh=1,825
+        size      n    shares     win   edge_c
+      <5      5        10    8.9%   -71.67
+    5-10      8        56   76.8%    -4.66
+   10-20     10       128   73.4%    -8.49
+   20-50     44     1,630   82.8%    +0.83
+  wrote data/research/end_horizon/q20_low24_48_8085_h2_s40_q1_8w_2026-10-25/q20_low24_48_8085_h2_s40_10-20.json
+  pc bins: .95-.98:n=4,sh=41,lock=$1 .98-1:n=1,sh=1,lock=$0 <.95:n=2,sh=10,lock=$1
+
+h8s5y10_i0: fills=86 buy=$1,660 sh=2,067 NO$=99.5% merged=52 merge/buy=2.5% pc=0.9655
+  REALIZED merge=$2 settle=$18 total=$20 roi=+1.18% closed=$1,660 closed_cov=100.0% unresolved=$0
+  mark=$0 mark_total=$20 mark_per_buy=+0.00% resid=1,964sh/$1,610 maxinv=$1,610 maxevent=$254 events=20 cash=$1,392 mincash=$1,392 pos=23
+  event_net=$20 top1%=44 max=$44 min=$-105 neg=4/20
+  residual YES=0sh/$0 NO=1,964sh/$1,610; settle_cov=100.0% mark YES=$0 NO=$0; settle YES=$0 NO=$18
+  NO-only fill-size edge: n=67 sh=1,825
+        size      n    shares     win   edge_c
+      <5      5        10    8.9%   -71.67
+    5-10      8        56   76.8%    -4.66
+   10-20     10       128   73.4%    -8.49
+   20-50     44     1,630   82.8%    +0.83
+  wrote data/research/end_horizon/q20_low24_48_8085_h2_s40_q1_8w_2026-10-25/q20_low24_48_8085_h2_s40_10-20.json
+  pc bins: .95-.98:n=4,sh=41,lock=$1 .98-1:n=1,sh=1,lock=$0 <.95:n=2,sh=10,lock=$1
