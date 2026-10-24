@@ -1,0 +1,55 @@
+{
+  "metric": "q1 FIFO/sticky, wallet-aware dedupe",
+  "source": "fill_m3_size200_*.json",
+  "q1_windows": [
+    {
+      "date": "2026-10-14",
+      "realized": -192.789681,
+      "shares": 3070.108098,
+      "fills": 111,
+      "buy_cost": 2506.785922
+    },
+    {
+      "date": "2026-10-15",
+      "realized": 453.305493,
+      "shares": 5786.673745,
+      "fills": 210,
+      "buy_cost": 4462.463797
+    },
+    {
+      "date": "2026-10-16",
+      "realized": 541.105546,
+      "shares": 7098.190319,
+      "fills": 231,
+      "buy_cost": 5799.974267
+    },
+    {
+      "date": "2026-10-17",
+      "realized": 388.25569,
+      "shares": 3591.635557,
+      "fills": 115,
+      "buy_cost": 3098.908889
+    },
+    {
+      "date": "2026-10-18",
+      "realized": 243.01998,
+      "shares": 4183.486491,
+      "fills": 189,
+      "buy_cost": 3229.0636
+    },
+    {
+      "date": "2026-10-19",
+      "realized": 161.030382,
+      "shares": 3654.695439,
+      "fills": 140,
+      "buy_cost": 2963.928616
+    },
+    {
+      "date": "2026-10-20",
+      "realized": 198.020137,
+      "shares": 4180.762423,
+      "fills": 216,
+      "buy_cost": 3417.052783
+    }
+  ]
+}

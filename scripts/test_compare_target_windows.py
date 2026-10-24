@@ -37,7 +37,17 @@ def test_mismatched_dates_are_refused():
     print('mismatched dates are refused          : OK')
 
 
+def test_paired_stats_keep_daily_pairing():
+    p = ctw.paired_stats([100, -20, -20, -20, -20, -20, -20], sims=5000)
+    assert p['n'] == 7, p
+    assert p['ours_larger_days'] == 1, p
+    assert p['mean'] == -2.86, p
+    assert p['prob_positive'] < 0.4, p
+    print('paired daily bootstrap keeps pairing  : OK')
+
+
 if __name__ == '__main__':
     test_exact_alignment_sums()
     test_target_file_date_maps_to_prior_start()
     test_mismatched_dates_are_refused()
+    test_paired_stats_keep_daily_pairing()

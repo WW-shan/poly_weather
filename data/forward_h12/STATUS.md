@@ -38,6 +38,15 @@ within rounding. Queue stress re-runs: q2 **802 / 23,333 / +$1,398 / 5.99c**;
 q5 **373 / 12,792 / +$891 / 6.97c**. Unit edge survives 5x queue stress, but
 the q5 historical pace is only about 266 fills per 120h, with little margin.
 
+The exact same-window q1 comparison (ours 10-14..20 vs target activity files
+10-15..21) is **+$1,791.96 / 31,565.6 shares / 5.68c** versus the target's
+whole-book **+$1,494.73 / 267,354.4 shares / 0.56c**, or 119.9% of absolute
+profit. That is not a stable win: ours is larger on only **3/7 days**, the
+paired daily difference has t=0.44, and its day-bootstrap 95% interval is
+**-$773.86 to +$1,298.01**. The target figure is all YES/NO/pair legs while
+ours is NO-only, so this is a same-date absolute comparison, not a
+risk-adjusted strategy-equivalence proof. See FINDINGS §339.
+
 The `s200m3c500_8090` arm drops the 0.90-0.95 premium tail and quotes only
 0.80-0.90. On the target's hold-to-settlement basis, 0.80-0.90 is **+7.63c**
 over 66,547 shares, 0.90-0.95 is **+6.16c** over 43,031, and full 0.80-0.95

@@ -9,6 +9,9 @@ this tool refuses to align mismatched dates.
 import argparse
 import datetime as dt
 import json
+import math
+import random
+import statistics
 import sys
 
 
@@ -79,6 +82,8 @@ def compare(ours, target, days):
     tp = sum(r['target_realized'] for r in rows)
     os_ = sum(r['ours_shares'] for r in rows)
     ts = sum(r['target_shares'] for r in rows)
+    diffs = [r['ours_realized'] - r['target_realized'] for r in rows]
+    paired = paired_stats(diffs)
     return {
         'days': days,
         'rows': rows,
@@ -91,7 +96,43 @@ def compare(ours, target, days):
             'target_edge_c': round(tp / ts * 100, 2) if ts else 0.0,
             'ours_absolute_ratio': round(op / tp, 4) if tp else None,
         },
+        'paired_daily': paired,
     }
+
+
+def paired_stats(diffs, sims=20000, seed=20261024):
+    """Day-level paired difference (ours - target) and a bootstrap interval.
+
+    Seven days are too few for a stable superiority claim.  Bootstrapping
+    days (not fills) preserves the paired design and shows how much of the
+    aggregate gap is one-day concentration.
+    """
+    vals = [float(x) for x in diffs]
+    n = len(vals)
+    if not n:
+        return dict(n=0, mean=None, sd=None, t=None, ours_larger_days=0,
+                    bootstrap_p05=None, bootstrap_p50=None,
+                    bootstrap_p95=None, prob_positive=None)
+    mean = statistics.mean(vals)
+    sd = statistics.stdev(vals) if n > 1 else 0.0
+    t = (mean / (sd / math.sqrt(n))) if sd > 0 else None
+    rng = random.Random(seed)
+    boot = sorted(sum(rng.choice(vals) for _ in range(n)) for _ in range(sims))
+
+    def q(p):
+        return boot[min(len(boot) - 1, int(p * (len(boot) - 1)))]
+
+    return dict(
+        n=n,
+        mean=round(mean, 2),
+        sd=round(sd, 2),
+        t=round(t, 3) if t is not None else None,
+        ours_larger_days=sum(x > 0 for x in vals),
+        bootstrap_p05=round(q(.05), 2),
+        bootstrap_p50=round(q(.50), 2),
+        bootstrap_p95=round(q(.95), 2),
+        prob_positive=round(sum(x > 0 for x in boot) / len(boot), 4),
+    )
 
 
 def main(argv=None):
@@ -122,6 +163,11 @@ def main(argv=None):
           f"{t['ours_shares']:9,.1f} {t['target_shares']:8,.1f} "
           f"{t['ours_edge_c']:7.2f} {t['target_edge_c']:6.2f} "
           f"{t['ours_absolute_ratio'] or 0:6.3f}")
+    p = result['paired_daily']
+    print(f"PAIRED daily diff: mean {p['mean']:+,.2f} sd {p['sd']:,.2f} "
+          f"t {p['t']} ours_larger {p['ours_larger_days']}/{p['n']} "
+          f"bootstrap95 [{p['bootstrap_p05']:+,.2f}, {p['bootstrap_p95']:+,.2f}] "
+          f"P(>0) {p['prob_positive']:.1%}")
     if a.json_out:
         with open(a.json_out, 'w', encoding='utf-8') as fh:
             json.dump(result, fh, indent=2, ensure_ascii=False)
