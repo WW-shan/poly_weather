@@ -9,7 +9,11 @@ uses the complete target closed/open books, keeps clean single-leg NO
   * a day-edge bootstrap at our observed daily share volume.
 
 `--basis settlement` (the default for a hold-to-resolution carry) uses
-currentValue - initialValue.  `--basis realized` keeps the target's own
+currentValue - initialValue and accepts only final 0/1 outcomes.  A closed
+position whose curPrice is still between 0 and 1 was closed by a sale or is
+otherwise not resolved; treating that mark as settlement would mix a live
+quote into a hold-to-resolution estimate.  Use --include-unresolved only for
+an explicit sensitivity check.  `--basis realized` keeps the target's own
 realizedPnl, which contains MERGE/CONVERSION cash and is not the carry edge.
 
 The bootstrap is a stress on the edge distribution, not a cash-feasible trading
@@ -40,15 +44,17 @@ def load_positions(path, is_open):
         shares = float((r.get('size') if is_open else r.get('totalBought')) or 0)
         if shares <= 0:
             continue
+        cur = float(r.get('curPrice') or 0) if not is_open else 0.0
         rec = dict(shares=shares,
                    avg=float(r.get('avgPrice') or 0),
                    realized=float(r.get('realizedPnl') or 0),
                    end=(r.get('endDate') or '')[:10],
-                   event=r.get('eventSlug') or r.get('title') or '?')
+                   event=r.get('eventSlug') or r.get('title') or '?',
+                   settled=(not is_open and cur in (0.0, 1.0)))
         rec['cost'] = float((r.get('initialValue') if is_open
                              else shares * rec['avg']) or 0)
         rec['value'] = float((r.get('currentValue') if is_open
-                              else shares * float(r.get('curPrice') or 0)) or 0)
+                              else shares * cur) or 0)
         rec['settle'] = rec['value'] - rec['cost']
         out[r['conditionId']][side] = rec
     return out
@@ -67,6 +73,18 @@ def clean_no(closed, opened, lo, hi):
         rec['cid'] = cid
         out.append(rec)
     return out
+
+
+def basis_records(records, basis, include_unresolved=False):
+    """Settlement estimates use final 0/1 outcomes unless explicitly relaxed.
+
+    ``closed-positions`` can contain a position closed by an early sale while
+    its market is still unresolved; ``curPrice`` is then a mark, not a payout.
+    Realized cash is unaffected and keeps every record.
+    """
+    if basis == 'settlement' and not include_unresolved:
+        return [x for x in records if x.get('settled')]
+    return list(records)
 
 
 def quantile(vals, q):
@@ -141,6 +159,9 @@ def main():
                     default='settlement',
                     help='settlement = value-cost hold-to-resolution; realized = '
                          'target cash including MERGE/CONVERSION (not carry edge)')
+    ap.add_argument('--include-unresolved', action='store_true',
+                    help='settlement sensitivity only: include closed conditions '
+                         'whose curPrice is not exactly 0/1')
     ap.add_argument('--sims', type=int, default=5000)
     ap.add_argument('--seed', type=int, default=20261023)
     ap.add_argument('--json', default=None)
@@ -148,9 +169,11 @@ def main():
 
     closed = load_positions(a.closed, False)
     opened = load_positions(a.open, True)
-    recs = clean_no(closed, opened, a.lo, a.hi)
+    all_recs = clean_no(closed, opened, a.lo, a.hi)
+    recs = basis_records(all_recs, a.basis, a.include_unresolved)
+    excluded = [x for x in all_recs if not x.get('settled')]
     if not recs:
-        raise SystemExit('no clean NO records in band')
+        raise SystemExit('no clean NO records in band after basis filter')
     daily = daily_edges(recs)
     events = event_edges(recs, a.basis)
     sh = sum(x['shares'] for x in recs)
@@ -162,6 +185,9 @@ def main():
 
     print(f'clean single-leg NO {a.lo:.2f}-{a.hi:.2f}: '
           f'{len(recs):,} conditions / {sh:,.0f} shares')
+    if a.basis == 'settlement' and not a.include_unresolved:
+        print(f'  strict settlement: excluded {len(excluded):,} non-0/1 '
+              f'condition(s) / {sum(x["shares"] for x in excluded):,.0f} shares')
     print(f'  realized {pnl / sh * 100:+.2f}c/sh   settle {settle / sh * 100:+.2f}c/sh'
           f'   basis={a.basis} ({basis_c:+.2f}c)')
     print(f'  days {len(daily)}  events {len(events)}  '
@@ -200,6 +226,9 @@ def main():
     if a.json:
         payload = dict(
             basis=a.basis, lo=a.lo, hi=a.hi, conditions=len(recs),
+            include_unresolved=a.include_unresolved,
+            excluded_nonfinal=len(excluded),
+            excluded_nonfinal_shares=sum(x['shares'] for x in excluded),
             shares=sh, realized=pnl, settlement=settle,
             realized_c=(pnl / sh * 100 if sh else None),
             settlement_c=(settle / sh * 100 if sh else None),

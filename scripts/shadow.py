@@ -384,7 +384,7 @@ def process_prints(prints, st, events_fh, now):
     intervals quoted before other fills consumed the remaining budget.
     """
     prints = [p for p in prints if p['ts'] >= now - 7200]
-    active = [iv for iv in st['intervals'] if iv['t1'] is None or iv['t1'] >= min(p['ts'] for p in prints)] \
+    active = [iv for iv in st['intervals'] if iv['t1'] is None or iv['t1'] > min(p['ts'] for p in prints)] \
              if prints else []
     by_cond_leg = {}
     for iv in active:
@@ -434,11 +434,15 @@ def process_prints(prints, st, events_fh, now):
         r = inv_of(cond)
         if side == 'SELL':
             cands = by_cond_leg.get((cond, leg), [])
-            cands = [iv for iv in cands if iv['t0'] <= ts and (iv['t1'] is None or ts <= iv['t1'])
+            # Quote intervals are half-open [t0, t1).  A replacement closes
+            # the old interval at the same second that the new one opens; an
+            # inclusive end made one print fill both copies (2026-10-24 HK
+            # 33C: 25 shares booked twice at t1=t0=1792802030).
+            cands = [iv for iv in cands if iv['t0'] <= ts and (iv['t1'] is None or ts < iv['t1'])
                      and px <= iv['price'] + 1e-9]
         else:
             cands = by_cond_leg.get((cond, other), [])
-            cands = [iv for iv in cands if iv['t0'] <= ts and (iv['t1'] is None or ts <= iv['t1'])
+            cands = [iv for iv in cands if iv['t0'] <= ts and (iv['t1'] is None or ts < iv['t1'])
                      and iv['price'] >= (1 - px) - 1e-9]
         cands = [iv for iv in cands if cap_ok(r, iv['leg'], iv['price'])]
         if not cands: continue

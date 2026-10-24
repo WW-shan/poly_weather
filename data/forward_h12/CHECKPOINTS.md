@@ -1,5 +1,38 @@
 # h12 forward checkpoints
 
+## 2026-10-24 09:55 CST data-integrity checkpoint (NOT a verdict)
+
+- Found and fixed a self-consistent duplicate fill: old/new quote intervals
+  shared the same boundary second, so one print filled both 25-share NO bids
+  on `h8l3f50_8095` (Hong Kong 33C, print `BUY YES 100 @0.071`). The arm had
+  25 extra shares / $23.225; event and state were repaired together and the
+  backup is `events.jsonl.bak_boundary_20261024T0145Z`.
+- Root cause: `shadow.process_prints()` used inclusive `[t0,t1]`. It now uses
+  half-open `[t0,t1)`; regression `test_shadow_boundary.py` covers both the
+  boundary second and one second before it. Full suite: **176 passed**.
+- All seven h12 arms were restarted on the fixed code at about 09:49 CST.
+  `start.json` still says **2026-10-24T00:00:34Z**; the restart caused less
+  than one minute without quotes and did not reset age/state. Every arm has
+  one process and a fresh heartbeat.
+- Ledger audit all seven: 0 real mismatches, 0 stale replays, 0 duplicate
+  fill groups.
+
+| arm | fills | buy$ | realized$ | c/sh | eq_mkt | maxinv | maxDD | open$ |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `h12j100_8095` | 29 | 540 | +1.50 | 0.21 | +3.29 | 581 | 14.41 | 424 |
+| `h12j20_8095` | 31 | 189 | +0.71 | 0.27 | +1.60 | 189 | 4.33 | 126 |
+| `h12s4j300_8095` | 36 | 1,075 | +4.04 | 0.30 | -7.71 | 1,106 | 16.39 | 917 |
+| `h12s4j300c500_8095` | 42 | 1,275 | +4.04 | 0.26 | -7.41 | 1,325 | 16.39 | 1,118 |
+| `h12s4j300m3c500_8095` | 42 | 1,275 | +4.04 | 0.26 | -7.41 | 1,325 | 16.39 | 1,118 |
+| `h12s4j200m3c500_8095` | 46 | 1,177 | +3.41 | 0.24 | -8.46 | 1,217 | 11.71 | 1,050 |
+| `h12s4j200m3c500_8090` | 11 | 218 | +0.60 | 0.22 | -3.12 | 246 | 5.04 | 204 |
+
+- This is only the 1.8h checkpoint with the full pre-registered thresholds
+  applied (`3.83c / 200 fills / $2K`); every row is `FAIL:fillsbuyequnit` or
+  `FAIL:fillsbuyunit` because the sample is far below 120h. The labels do not
+  mean the arms failed. No early gate is run; 120h is due
+  **2026-10-29T00:00:34Z**.
+
 ## 2026-10-24 09:30 CST first-quote checkpoint (NOT a verdict)
 
 - All seven arms recorded their first nonzero quote at

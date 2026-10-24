@@ -27,3 +27,12 @@ def test_bootstrap_uses_requested_basis():
         daily, 10, 100, 1000, 7, basis='realized')
     assert all(abs(x - 60.0) < 1e-9 for x in settle_totals)
     assert all(abs(x - 30.0) < 1e-9 for x in realized_totals)
+
+
+def test_settlement_basis_rejects_nonfinal_marks():
+    recs = [dict(settled=True, shares=10),
+            dict(settled=False, shares=5)]
+    assert len(r.basis_records(recs, 'settlement')) == 1
+    assert len(r.basis_records(recs, 'realized')) == 2
+    assert len(r.basis_records(recs, 'settlement',
+                               include_unresolved=True)) == 2

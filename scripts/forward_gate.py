@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Forward go-live gate (GO_LIVE.md §6.2).
+"""LEGACY pair/favourite forward gate (GO_LIVE.md §6.2).
+
+This script evaluates an older hard-coded candidate list.  It does NOT read
+data/forward3/start.json and must not be used as the forward3 or h12 verdict;
+use forward3_gate.py / forward_h12_gate.py for those pre-registered samples.
 
 Evaluates the candidate live configs on their OWN forward paper data:
   realized > 0 ; eq_mkt (cash + open mark) > 0 ; maxDD < 25% capital ;
@@ -97,6 +101,9 @@ def main():
     ap.add_argument('--min-age', type=float, default=120.0, help='hours')
     ap.add_argument('--no-pickoff', action='store_true')
     a = ap.parse_args()
+
+    print('WARNING: legacy pair/favourite candidate gate; not forward3/h12. '
+          'Use forward3_gate.py or forward_h12_gate.py for those samples.')
 
     data = {}
     allconds = set()
