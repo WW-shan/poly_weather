@@ -11652,6 +11652,10 @@ print 再消耗剩余 20 股 queue，queue 臂最终成交 **14.9 股**。no-que
   不能证明长期或风险调整后超越。
 - 结论不变：q1 是当前唯一有成交模型的候选；必须等 queue 臂 120h/30 天前向，
   并保留“不能用 no-queue 单独 PASS 上真钱”的限制。
+- 风险参考（**样本内，不是前向预测**）：对 q1 七个窗口的日 realized/shares
+  做 20,000 次 30 天按日 bootstrap，总利润中位 **+$7,721**、p05 **+$5,643**、
+  p01 **+$4,663**；单位 edge p05 **4.14c**，没有负样本。只有 7 天且假设日间
+  独立，远弱于目标 30 天重叠窗的 p05 **2.31c**；30 天 4.0c 门不因此下调。
 
 复现：`python3 scripts/compare_target_windows.py --ours
 data/research/end_horizon/size200_m3c500_q1_windows_2026-10-24.json --days
