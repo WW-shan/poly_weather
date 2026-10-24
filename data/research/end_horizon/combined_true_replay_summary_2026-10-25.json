@@ -95,5 +95,21 @@
     "q8090_m3_s150": {"positive_days": "7/8", "events": 188, "positive_events": 169, "top1_share_pct": 5.44, "top5_share_pct": 25.46, "ex_top5_usd": 1575.02, "day_pnl_bootstrap_95_usd": [1145.83, 3007.7], "edge_bootstrap_95_c": [5.182, 11.797], "worst_event_usd": -256.17},
     "note": "Bootstrap is descriptive only with eight days; shared worst event is Madrid -$256.17."
   },
+  "queue_stress_2026_10_25T2220Z": {
+    "method": "same eight windows and gate; FIFO depth multiplier 1x/2x/5x/10x",
+    "q8090_m3_s150": {
+      "edge_c": [8.739126208691838, 8.9107, 8.7065, 9.5641],
+      "fills": [633, 450, 253, 149],
+      "positive_windows": ["7/8", "7/8", "6/8", "7/8"],
+      "strict_lower_usd": [2045.7955558089998, 1635.02, 1035.09, 783.84]
+    },
+    "full_q_m3_s150": {
+      "edge_c": [7.228371853103031, 7.6155, 7.9744, 8.5505],
+      "fills": [1170, 805, 397, 204],
+      "positive_windows": ["7/8", "7/8", "7/8", "7/8"],
+      "strict_lower_usd": [2467.6517833090006, 1977.56, 1222.12, 801.73]
+    },
+    "note": "Unit edge survives 10x queue depth; absolute capacity does not. Do not lower the 200-fill forward gate."
+  },
   "decision": "Under the true shared replay, full-q m3 s150 dominates the old combination on absolute, edge, positive windows, worst window and inventory; q8090 m3 s150 is the unit-edge candidate above target 7.63c. Both remain NO-GO pending 120h/30d forward settlement."
 }

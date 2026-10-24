@@ -1,0 +1,29 @@
+{
+  "generated_utc": "2026-10-25T22:20:00Z",
+  "method": "combined_historical_replay.py --gate --queue-mult {1,2,5,10}; same eight windows 10-14..21, shared inventory, pair_cap 0.98, event cap $500",
+  "target": {"long_run_clean_no_edge_c": 7.63, "strict_upper_usd": 1812.71},
+  "q8090_m3_s150": {
+    "1x": {"fills": 633, "buy_usd": 19814.674778190998, "shares": 24177.995664, "realized_usd": 2112.945555809, "edge_c": 8.739126208691838, "positive_windows": "7/8", "worst_window_usd": -63.606795440999925, "max_inv_usd": 3589.986728577409, "unresolved_cost_usd": 67.15000000000009, "strict_bounds_usd": [2045.7955558089998, 2180.095555809]},
+    "2x": {"fills": 450, "buy_usd": 15790.01, "shares": 19054.78, "realized_usd": 1697.92, "edge_c": 8.9107, "positive_windows": "7/8", "worst_window_usd": -78.15, "max_inv_usd": 3054.44, "unresolved_cost_usd": 62.9, "strict_bounds_usd": [1635.02, 1760.82]},
+    "5x": {"fills": 253, "buy_usd": 10389.92, "shares": 12464.68, "realized_usd": 1085.24, "edge_c": 8.7065, "positive_windows": "6/8", "worst_window_usd": -42.39, "max_inv_usd": 2385.68, "unresolved_cost_usd": 50.15, "strict_bounds_usd": [1035.09, 1135.39]},
+    "10x": {"fills": 149, "buy_usd": 7081.21, "shares": 8497.74, "realized_usd": 812.74, "edge_c": 9.5641, "positive_windows": "7/8", "worst_window_usd": -55.33, "max_inv_usd": 1687.43, "unresolved_cost_usd": 28.9, "strict_bounds_usd": [783.84, 841.64]}
+  },
+  "full_q_m3_s150": {
+    "1x": {"fills": 1170, "buy_usd": 28674.471231691, "shares": 35067.39601699999, "realized_usd": 2534.8017833090007, "edge_c": 7.228371853103031, "positive_windows": "7/8", "worst_window_usd": -45.9985196059999, "max_inv_usd": 4834.187164170715, "unresolved_cost_usd": 67.15000000000009, "strict_bounds_usd": [2467.6517833090006, 2601.951783309001]},
+    "2x": {"fills": 805, "buy_usd": 22302.49, "shares": 26793.36, "realized_usd": 2040.46, "edge_c": 7.6155, "positive_windows": "7/8", "worst_window_usd": -49.81, "max_inv_usd": 4064.71, "unresolved_cost_usd": 62.9, "strict_bounds_usd": [1977.56, 2103.36]},
+    "5x": {"fills": 397, "buy_usd": 13540.47, "shares": 15954.46, "realized_usd": 1272.27, "edge_c": 7.9744, "positive_windows": "7/8", "worst_window_usd": -10.26, "max_inv_usd": 2863.05, "unresolved_cost_usd": 50.15, "strict_bounds_usd": [1222.12, 1322.42]},
+    "10x": {"fills": 204, "buy_usd": 8263.85, "shares": 9714.4, "realized_usd": 830.63, "edge_c": 8.5505, "positive_windows": "7/8", "worst_window_usd": -47.07, "max_inv_usd": 1895.59, "unresolved_cost_usd": 28.9, "strict_bounds_usd": [801.73, 859.53]}
+  },
+  "forward_fill_gate": {
+    "min_fills_120h": 200,
+    "linear_projection_120h": {
+      "q8090_2x": 281,
+      "q8090_5x": 158,
+      "q8090_10x": 93,
+      "fullq_5x": 248,
+      "fullq_10x": 128
+    },
+    "decision": "Do not lower the min-fills gate. If real forward fills fall below 200, classify as deep-queue/low-capacity and continue the 30d observation rather than changing parameters."
+  },
+  "decision": "Unit edge survives 10x queue depth, but absolute capacity does not. q8090 is the unit-edge candidate; full-q is the more robust absolute candidate under deep queues. No forward arm changes; still NO-GO."
+}

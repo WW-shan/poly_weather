@@ -45,6 +45,8 @@ def main():
     ap.add_argument('--settle-cutoff', default='2026-10-27T12:00:00Z')
     ap.add_argument('--book-age', type=float, default=300.0)
     ap.add_argument('--cycle', type=int, default=30)
+    ap.add_argument('--queue-mult', type=float, default=1.0,
+                    help='stress multiplier for recorded FIFO depth at the touch')
     ap.add_argument('--gate', action='store_true',
                     help='require historical weather p_yes and apply the same '
                          'value/contested-band gate as the live desk')
@@ -91,7 +93,8 @@ def main():
             min_leg=0.80, max_leg=a.q_max_leg,
             max_yes_mid=0.70, fav_size=200, fav_size_min=0.80,
             max_event=a.max_event, max_quotes=a.max_quotes,
-            ladder=0, ladder_budget=False, queue=True, queue_mult=1.0,
+            ladder=0, ladder_budget=False, queue=True,
+            queue_mult=a.queue_mult,
             sticky=True, settle_cutoff=cutoff, cycle=a.cycle,
             book_age=a.book_age, quote_fn=quote_rows)
     finally:
@@ -107,7 +110,8 @@ def main():
                     max_quotes=a.max_quotes, q_max_leg=a.q_max_leg,
                     low_size=a.low_size, low_min_edge=a.low_min_edge,
                     settle_cutoff=a.settle_cutoff, book_age=a.book_age,
-                    cycle=a.cycle, pair_cap=0.98, gate=a.gate))
+                    cycle=a.cycle, pair_cap=0.98, gate=a.gate,
+                    queue_mult=a.queue_mult))
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
     tmp = a.out + '.tmp'
     with open(tmp, 'w', encoding='utf-8') as fh:
