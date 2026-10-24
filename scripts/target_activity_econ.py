@@ -90,8 +90,18 @@ def empty_activity():
                 merge_sh=0.0)
 
 
-def load_window(path):
-    """Aggregate one activity-window JSONL by condition."""
+def activity_row_key(row):
+    return (row.get('transactionHash'), row.get('timestamp'), row.get('type'),
+            row.get('asset'), row.get('size'), row.get('price'),
+            row.get('conditionId'), row.get('side'))
+
+
+def load_window(path, seen=None):
+    """Aggregate one activity-window JSONL by condition.
+
+    Adjacent 24h fetch windows include their shared 12:00:00Z endpoint.  Pass
+    the same ``seen`` set across files to count a boundary row exactly once.
+    """
     by_cond = collections.defaultdict(empty_activity)
     events = {}
     n_rows = 0
@@ -100,6 +110,11 @@ def load_window(path):
             row = json.loads(line)
         except Exception:
             continue
+        if seen is not None:
+            key = activity_row_key(row)
+            if key in seen:
+                continue
+            seen.add(key)
         n_rows += 1
         cond = row.get('conditionId')
         if not cond:
@@ -326,8 +341,9 @@ def main():
     all_activity = collections.defaultdict(empty_activity)
     all_events = {}
     per_window = []
+    seen_rows = set()
     for path in files:
-        window = load_window(path)
+        window = load_window(path, seen=seen_rows)
         agg, missing = decompose(window['by_cond'], outcomes)
         print_result(os.path.basename(path), agg, missing)
         per_window.append(dict(path=path, agg=dict(agg), missing=len(missing)))

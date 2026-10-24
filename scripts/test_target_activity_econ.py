@@ -127,5 +127,23 @@ def test_group_summary_event_and_city():
     assert groups['event_pnl'][events['c1']] == groups['total']
 
 
+def test_load_window_deduplicates_shared_boundary_rows(tmp_path):
+    row = dict(transactionHash='0xtx', timestamp=1791806400, type='TRADE',
+               asset='asset', size=5, price=0.17, conditionId='c1', side='BUY',
+               outcome='No', usdcSize=0.85,
+               eventSlug='highest-temperature-in-x-on-october-13-2026')
+    p1 = tmp_path / 'w1.jsonl'
+    p2 = tmp_path / 'w2.jsonl'
+    p1.write_text(json.dumps(row) + '\n')
+    p2.write_text(json.dumps(row) + '\n')
+    seen = set()
+    w1 = tae.load_window(str(p1), seen=seen)
+    w2 = tae.load_window(str(p2), seen=seen)
+    assert w1['n_rows'] == 1
+    assert w2['n_rows'] == 0
+    assert w1['by_cond']['c1']['no_sh'] == 5.0
+    assert not w2['by_cond']
+
+
 if __name__ == '__main__':
     raise SystemExit('run with pytest')

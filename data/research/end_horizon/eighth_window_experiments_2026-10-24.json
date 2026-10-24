@@ -483,32 +483,40 @@
  "target_comparison": {
   "status": "unresolved_bounds",
   "target_7w_strict": {
-   "total": 1397.3691821846596,
-   "shares": 268514.6284089998,
-   "edge_c": 0.5204070967992833,
+   "total": 1398.2191821846595,
+   "shares": 268509.6284089998,
+   "edge_c": 0.5207333496640429,
    "coverage": 0.9976326258504906,
    "unresolved_conditions": 12,
    "unresolved_buy_cost": 324.78704800006847,
-   "bounds": [1300.7878301845913, 1461.039242184591],
+   "bounds": [1301.6378301845912, 1461.889242184591],
    "source": "target_econ_7w_strict_2026-10-24.json"
   },
   "target_8w_strict": {
-   "known_total": 1605.7392222176495,
-   "shares": 309592.8217009999,
-   "edge_c": 0.5186616451231703,
+   "known_total": 1606.5892222176494,
+   "shares": 309587.8217009999,
+   "edge_c": 0.5189445803747713,
    "coverage": 0.9874836808113019,
    "unresolved_conditions": 78,
    "unresolved_buy_cost": 2006.7502030015098,
-   "bounds": [1044.337544216139, 2361.7636832161384],
+   "bounds": [1045.1875442161388, 2362.6136832161383],
+   "top5_events": 739.5374000057606,
+   "top5_share": 0.46031517563957075,
+   "ex_top5": 867.0518222118889,
    "source": "target_econ_8w_strict_2026-10-24.json"
   },
   "ours_8w": {
-   "total": 1563.0,
-   "shares": 33051.0,
-   "edge_c": 4.729055096668785
+   "total": 1563.057920103999,
+   "shares": 33051.07669899999,
+   "edge_c": 4.729219366554832,
+   "unresolved_conditions": 2,
+   "unresolved_buy_cost": 49.40094,
+   "top5_events": 422.18792527100004,
+   "top5_share": 0.2701038265062561,
+   "ex_top5": 1140.869994832999
   },
-  "ours_absolute_ratio_known_target": 0.9733827281893082,
-  "ours_absolute_ratio_target_bounds": [1.4966411417684713, 0.6617934101543025],
-  "note": "Near-0/1 marks are excluded. Bounds use exactly one YES per temperature event and are not marks. Target 10-24 events were not closed at this cutoff, so the 8w comparison remains unresolved."
+  "ours_absolute_ratio_known_target": 0.9729045225054093,
+  "ours_absolute_ratio_target_bounds": [1.4954808146668535, 0.6615799828841533],
+  "note": "Near-0/1 marks are excluded. Adjacent 24h activity files share a 12:00:00Z endpoint; the loader now deduplicates those rows. Bounds use exactly one YES per temperature event and are not marks. Target 10-24 events were not closed at this cutoff, so the 8w comparison remains unresolved."
  }
 }
