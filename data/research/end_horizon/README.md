@@ -265,3 +265,9 @@ spread <=4c and 3-12h to expiry, only highest has meaningful near-term
 capacity (44 conditions); lowest has 1; precipitation, snow, typhoon and wind
 have none. Non-highest families remain out of the current strategy, with
 lowest only as a post-gate watchlist.
+
+Target's closed single-leg lowest NO 0.80-0.95 sample is positive but short:
+119 conditions, 3,899 shares, **+$455.17 / +11.67c**, 26/26 days and 9/9 cities
+positive, top1 14.1%, top5 28.7%. It covers only 2026-09-25..10-22 and local
+replays of the same rule were negative, so it remains a post-gate watchlist.
+Evidence: `target_lowest_watchlist_2026-10-24.json`; FINDINGS §352.

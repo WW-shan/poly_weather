@@ -52,7 +52,10 @@
 - **2026-10-24 12:2x 市场范围复核**：最新盘口里 NO 0.80–0.95、spread≤4c、
   3–12h 到期的条件为 highest **44**、lowest **1**、precip/snow/typhoon/wind
   **0**；非最高温暂不加入。lowest 的长期 closed 单腿虽有正结算，但只有
-  3,898 股/两个月且本地回放为负，只列为 gate 后 watchlist。详见 FINDINGS §352。
+  3,899 股/26 天且本地回放为负，只列为 gate 后 watchlist。目标 lowest
+  0.80–0.95 的 119 个条件为 26/26 天、9/9 城市正，top1 14.1%、top5 28.7%；
+  仍缺我们的 fill/queue 证明。详见 FINDINGS §352 与
+  `target_lowest_watchlist_2026-10-24.json`。
 - **2026-10-24 12:3x 天气刷新移出报价循环**：12:02 全员 181 秒缺口由
   `shadow.load_pyes()` 同步调用 `weather.annotate()` 引起；新增 watchdog
   监督的 `weather_daemon.py`，报价循环只读最后完整快照。15 条臂已重启加载
