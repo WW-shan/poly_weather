@@ -1,5 +1,34 @@
 # h12 forward checkpoints
 
+## 2026-10-24 09:30 CST first-quote checkpoint (NOT a verdict)
+
+- All seven arms recorded their first nonzero quote at
+  **2026-10-24T00:00:34Z** (08:00:34 CST). `start.json` is complete with
+  `pending: []`; every arm is only **1.5h** old at this checkpoint.
+- Ledger audit for all seven arms: **OK** -- 0 real mismatches, 0 stale-replay
+  conditions, 0 duplicate fill groups. Rounding-only differences remain
+  documented as non-blocking.
+- `forward_h12_gate.py` dry-run reports age 1.50h and `due=none`; do not run a
+  gate early.
+
+| arm | fills | buy$ | realized$ | c/sh | eq_mkt | maxinv | maxDD | open$ |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `h12j100_8095` | 17 | 471 | +0.07 | 0.01 | +2.42 | 526 | 14.41 | 480 |
+| `h12j20_8095` | 21 | 162 | +0.07 | 0.04 | +1.34 | 174 | 4.33 | 155 |
+| `h12s4j300_8095` | 24 | 850 | +1.81 | 0.18 | -1.28 | 890 | 16.39 | 801 |
+| `h12s4j300c500_8095` | 28 | 985 | +1.81 | 0.16 | -0.21 | 1,038 | 16.39 | 936 |
+| `h12s4j300m3c500_8095` | 28 | 985 | +1.81 | 0.16 | -0.21 | 1,038 | 16.39 | 936 |
+| `h12s4j200m3c500_8095` | 31 | 823 | +1.83 | 0.19 | -0.59 | 862 | 11.71 | 771 |
+| `h12s4j200m3c500_8090` | 8 | 205 | +0.60 | 0.23 | -4.68 | 246 | 5.04 | 191 |
+
+- `carry_gate --min-age 0` labels these arms `FAIL:fillsbuyunit` only because
+  the 120h survival gate requires 200 fills, $2K buys, and 3.83c/unit. The
+  early `top_event_profit=55%-100%` readings are likewise small-sample
+  artifacts, not concentration verdicts.
+- The next real decision is the 120h gate at **2026-10-29T00:00:34Z**; each
+  arm is judged independently. No parameter changes and no eighth-window
+  backfill without a real settled cohort at >=95% coverage.
+
 ## 2026-10-24 01:25 CST pre-window readiness
 
 - Seven arms live; watchdog pid 69999, seven shadow processes present.
