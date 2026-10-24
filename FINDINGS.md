@@ -12932,3 +12932,27 @@ tests `scripts/test_target_horizon_size.py`（3 passed）。
 证据：`low24_48_day_count_correction_2026-10-24.json`、
 `low24_48_8085_repro_2026-10-24.txt/.json`、
 `low24_48_08090_repro_2026-10-24.txt/.json`。
+
+## 379. 20h 前向账本审计：三条臂干净，h8l3j20 有一笔 1.04 股重复；不影响门禁（2026-10-24 16:4x）
+
+对四条主前向臂重跑 `ledger_audit`（不使用 `--prune-dups`，避免在 120h 样本中途改账）：
+
+| 臂 | real mismatch | stale | rounding | dup groups |
+|---|---:|---:|---:|---:|
+| `h8l3j100_8095` | 0 | 0 | 39 | 0 |
+| `h8l3j20_8095` | 0 | 0 | 24 | **1** |
+| `h12q200m3c500_8095` | 0 | 0 | 13 | 0 |
+| `h12q200m3c500d100_8095` | 0 | 0 | 12 | 0 |
+
+- `h8l3j20` 的重复组是 **1.04 股 NO @0.934**（print_ts 1792810641），
+  同一 tape 只有一笔；事件在 11:00:45 和 11:54:09 各记一次，state 与 replay
+  自洽地都包含两次。这是已知的旧重复类别（§353），不是本轮新账错。
+- 最大 P&L 影响约 **−$0.97 到 +$0.07**，不可能改变 120h 的 $2K 买入 /
+  200 fills / 3.83c 门；`h8l3j100` 这个绝对收益主候选完全干净。
+- **决策：** 不在前向窗口中途停盘改账，避免制造新的报价缺口；把该组列为
+  gate 时的 sensitivity item，若 `h8l3j20` 最终卡在边界，再按“排除重复”
+  重算一次。当前 **NO-GO** 不变，门槛不降。
+
+证据：`ledger_audit_forward_2026-10-24T0838Z.json`；
+gate/连续性测试 `test_carry_gate.py`、`test_forward3_gate.py`、
+`test_forward_gap_report.py` 共 15 passed。
