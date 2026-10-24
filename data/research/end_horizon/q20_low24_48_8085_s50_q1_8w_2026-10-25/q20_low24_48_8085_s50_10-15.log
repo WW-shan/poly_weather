@@ -1,0 +1,32 @@
+allow-file: 5,954 conditions, matched universe 5,954
+window 2026-10-15T12:00:00Z .. 2026-10-16T12:00:00Z: 305,890 books, 56,506 prints, 5,954 highest conds
+
+h8s5_i0: fills=128 buy=$2,411 sh=3,008 NO$=99.6% merged=83 merge/buy=2.8% pc=0.9500
+  REALIZED merge=$4 settle=$162 total=$166 roi=+6.87% closed=$2,411 closed_cov=100.0% unresolved=$0
+  mark=$0 mark_total=$166 mark_per_buy=+0.00% resid=2,842sh/$2,332 maxinv=$2,332 maxevent=$335 events=27 cash=$672 mincash=$672 pos=37
+  event_net=$166 top1%=66 max=$66 min=$-101 neg=5/27
+  residual YES=0sh/$0 NO=2,842sh/$2,332; settle_cov=100.0% mark YES=$0 NO=$0; settle YES=$0 NO=$162
+  NO-only fill-size edge: n=90 sh=2,077
+        size      n    shares     win   edge_c
+      <5     17        41   96.2%   +14.51
+    5-10     21       138   84.1%    +2.00
+   10-20     13       197  100.0%   +18.52
+   20-50     12       351   92.9%   +10.36
+  50-100     27     1,350   77.8%    -4.01
+  wrote data/research/end_horizon/q20_low24_48_8085_s50_q1_8w_2026-10-25/q20_low24_48_8085_s50_10-15.json
+  pc bins: .95-.98:n=5,sh=69,lock=$3 .98-1:n=1,sh=1,lock=$0 <.95:n=5,sh=12,lock=$1
+
+h8s5y10_i0: fills=128 buy=$2,411 sh=3,008 NO$=99.6% merged=83 merge/buy=2.8% pc=0.9500
+  REALIZED merge=$4 settle=$162 total=$166 roi=+6.87% closed=$2,411 closed_cov=100.0% unresolved=$0
+  mark=$0 mark_total=$166 mark_per_buy=+0.00% resid=2,842sh/$2,332 maxinv=$2,332 maxevent=$335 events=27 cash=$672 mincash=$672 pos=37
+  event_net=$166 top1%=66 max=$66 min=$-101 neg=5/27
+  residual YES=0sh/$0 NO=2,842sh/$2,332; settle_cov=100.0% mark YES=$0 NO=$0; settle YES=$0 NO=$162
+  NO-only fill-size edge: n=90 sh=2,077
+        size      n    shares     win   edge_c
+      <5     17        41   96.2%   +14.51
+    5-10     21       138   84.1%    +2.00
+   10-20     13       197  100.0%   +18.52
+   20-50     12       351   92.9%   +10.36
+  50-100     27     1,350   77.8%    -4.01
+  wrote data/research/end_horizon/q20_low24_48_8085_s50_q1_8w_2026-10-25/q20_low24_48_8085_s50_10-15.json
+  pc bins: .95-.98:n=5,sh=69,lock=$3 .98-1:n=1,sh=1,lock=$0 <.95:n=5,sh=12,lock=$1

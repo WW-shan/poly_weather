@@ -1,0 +1,27 @@
+{
+  "generated_utc": "2026-10-24T17:10:00Z",
+  "config": "narrow low band NO 0.80-0.85, 24-48h, size50, queue1+sticky, spread4, depth100, cap500, exposure3000",
+  "windows": 8,
+  "fills": 1005,
+  "buy_usd": 17202.09,
+  "shares": 22179.5,
+  "realized_usd": 770.54,
+  "edge_c": 3.47,
+  "positive_windows": 5,
+  "worst_window_usd": -164.75,
+  "max_inventory_usd": 2397.95,
+  "max_event_usd": 498.91,
+  "settlement_coverage_pct": 99.4,
+  "baseline_size20_q1": {
+    "fills": 1061,
+    "buy_usd": 10341.38,
+    "shares": 13759.0,
+    "realized_usd": 607.01,
+    "edge_c": 4.41,
+    "positive_windows": 6,
+    "worst_window_usd": -66.36,
+    "max_inventory_usd": 1377.57,
+    "max_event_usd": 401.85
+  },
+  "decision": "reject: higher absolute return but edge 3.47c, 5/8 positive and worst window -$164.75; size20 remains the preregistered arm"
+}

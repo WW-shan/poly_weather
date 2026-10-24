@@ -1,0 +1,32 @@
+allow-file: 5,954 conditions, matched universe 5,954
+window 2026-10-14T12:00:00Z .. 2026-10-15T12:00:00Z: 258,443 books, 57,206 prints, 5,954 highest conds
+
+h8s5_i0: fills=93 buy=$1,551 sh=1,971 NO$=99.0% merged=97 merge/buy=4.9% pc=0.9813
+  REALIZED merge=$2 settle=$-166 total=$-165 roi=-10.62% closed=$1,551 closed_cov=100.0% unresolved=$0
+  mark=$0 mark_total=$-165 mark_per_buy=+0.00% resid=1,777sh/$1,456 maxinv=$1,456 maxevent=$208 events=21 cash=$1,546 mincash=$1,546 pos=23
+  event_net=$-165 top1%=42 max=$42 min=$-122 neg=7/21
+  residual YES=0sh/$0 NO=1,777sh/$1,456; settle_cov=100.0% mark YES=$0 NO=$0; settle YES=$0 NO=$-166
+  NO-only fill-size edge: n=70 sh=1,557
+        size      n    shares     win   edge_c
+      <5     11        33   98.5%   +16.28
+    5-10     15        88   94.3%   +10.83
+   10-20     16       227   92.5%   +10.32
+   20-50     12       409   95.1%   +12.55
+  50-100     16       800   68.8%   -12.52
+  wrote data/research/end_horizon/q20_low24_48_8085_s50_q1_8w_2026-10-25/q20_low24_48_8085_s50_10-14.json
+  pc bins: .98-1:n=3,sh=97,lock=$2
+
+h8s5y10_i0: fills=93 buy=$1,551 sh=1,971 NO$=99.0% merged=97 merge/buy=4.9% pc=0.9813
+  REALIZED merge=$2 settle=$-166 total=$-165 roi=-10.62% closed=$1,551 closed_cov=100.0% unresolved=$0
+  mark=$0 mark_total=$-165 mark_per_buy=+0.00% resid=1,777sh/$1,456 maxinv=$1,456 maxevent=$208 events=21 cash=$1,546 mincash=$1,546 pos=23
+  event_net=$-165 top1%=42 max=$42 min=$-122 neg=7/21
+  residual YES=0sh/$0 NO=1,777sh/$1,456; settle_cov=100.0% mark YES=$0 NO=$0; settle YES=$0 NO=$-166
+  NO-only fill-size edge: n=70 sh=1,557
+        size      n    shares     win   edge_c
+      <5     11        33   98.5%   +16.28
+    5-10     15        88   94.3%   +10.83
+   10-20     16       227   92.5%   +10.32
+   20-50     12       409   95.1%   +12.55
+  50-100     16       800   68.8%   -12.52
+  wrote data/research/end_horizon/q20_low24_48_8085_s50_q1_8w_2026-10-25/q20_low24_48_8085_s50_10-14.json
+  pc bins: .98-1:n=3,sh=97,lock=$2
