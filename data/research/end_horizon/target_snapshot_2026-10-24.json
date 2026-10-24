@@ -1,0 +1,82 @@
+{
+ "as_of_cst": "2026-10-24T13:5x",
+ "closed": {
+  "base_path": "data/target_closed.jsonl",
+  "base_rows": 57928,
+  "base_sha256": "961046c71fc0d7eaeae253c168277038496b21425e482df70a3b989e622770ab",
+  "raw_snapshot_rows": 57816,
+  "raw_only_assets": 568,
+  "delta_path": "data/research/end_horizon/target_closed_delta_2026-10-24.jsonl",
+  "delta_rows": 568,
+  "delta_sha256": "71a1ef25df639770bc460d131170bbefd3af59de530fb12b0ac3f6f3901849cc",
+  "delta_realized_pnl": 3973.62,
+  "union_rows": 58496,
+  "union_sha256": "3bd2e89d04e960e2393ae99b29df03725188e38eeeea4969cecdca33eddefb27",
+  "old_only_retained": 204,
+  "tail_scan": {
+   "start_offset": 57600,
+   "added_rows": 476,
+   "all_in_base_or_raw": true
+  },
+  "recent_enddate_cohorts": {
+   "2026-10-22": {
+    "rows": 342,
+    "conditions": 260,
+    "realized": 369.58,
+    "cost": 14642.11
+   },
+   "2026-10-23": {
+    "rows": 342,
+    "conditions": 246,
+    "realized": 554.72,
+    "cost": 11470.34
+   },
+   "2026-10-24": {
+    "rows": 286,
+    "conditions": 244,
+    "realized": -421.26,
+    "cost": 5438.09
+   },
+   "2026-10-25": {
+    "rows": 156,
+    "conditions": 142,
+    "realized": 97.26,
+    "cost": 2187.94
+   }
+  },
+  "note": "base+delta is the reproducible lifetime union; raw 57,816-row scan was truncated by a false empty page at offset 58,000."
+ },
+ "open": {
+  "union_rows": 21766,
+  "cost": 166940.14,
+  "value": 6479.97,
+  "net": -160460.16,
+  "sides": {
+   "yes": 21343,
+   "no": 423
+  },
+  "price_bands": {
+   "YES<0.1": 17908,
+   "YES0.1-0.5": 3261,
+   "YES0.5+": 174,
+   "NO<0.8": 297,
+   "NO0.95+": 30,
+   "NO0.8-0.95": 96
+  },
+  "new_vs_base": 1025,
+  "missing_vs_base": 256,
+  "source_sorts": [
+   "CURRENT",
+   "INITIAL",
+   "TOKENS",
+   "CASHPNL",
+   "PERCENTPNL",
+   "PRICE",
+   "AVGPRICE",
+   "TITLE",
+   "RESOLVING"
+  ],
+  "saturation_last_sorts_added": 7,
+  "note": "Multi-sort union; still treat as a current snapshot, not settlement. Raw 21,766-row open union is not committed."
+ }
+}

@@ -12251,3 +12251,37 @@ spread 或 12h 上限。** 逐笔证据：
 证据：`target_rebates_22w_2026-10-24.json`、
 `reward_watch_forward_2026-10-24T1325Z.json`、目标活动窗口
 `data/activity_windows/*_24h.jsonl`。
+
+## 361. 目标账本抓取修复：closed 完整并集 58,496、open 21,766；目标 10-24 closed realized 转负（2026-10-24 13:5x）
+
+旧的 `fetch_target_full.py` 有两个数据完整性缺陷：单次空页会被误判成历史终点
+（本次在 offset 58,000 截断了 476 行），且覆盖写会丢掉 API 后来不再返回的
+已结算/已赎回行。已改为固定范围扫描、空页重试、洞检测、按 asset 与旧账本
+合并，并加了 5 个单测；open 抓取器改为多排序并集。完整性和新鲜度验证：
+
+- closed：旧账本 57,928 + 新快照 568 个 new-only asset = **58,496**。
+  新快照原始 57,816 行，仍有 204 个 old-only asset 只存在于旧账本；
+  这些被保留，不能用一次 API 返回覆盖历史。尾部补扫 476 行全部已在并集内。
+  增量 realized（目标 `realizedPnl` 口径）**+$3,973.62**。
+- 按 endDate 的最近 closed cohort（含 MERGE/CONVERSION 现金，不是持有到结算）：
+  10-22 **+$369.58**、10-23 **+$554.72**、10-24 **−$421.26**、10-25 +$97.26。
+  目标 10-24 转负，再次说明它并非每天稳定盈利。
+- 用完整并集重跑长期 NO carry：clean 0.80–0.90 **1,300 条件 / 65,058 股 /
+  realized +4.62c / strict settlement +7.58c / 6-of-6 月正**。30 天滚动
+  settlement edge 中位 +8.15c、**p05 +2.46c、最差 1.64c**；事件 p05
+  −80.29c、top1% 利润占 10.3%。**30 天 4.0c 门仍不能下调**。
+- open：用 CURRENT/INITIAL/TOKENS/CASHPNL/PERCENTPNL/PRICE/AVGPRICE/TITLE/
+  RESOLVING 九种排序并集得到 **21,766 条**；最后两个排序只新增 7 条，接近
+  饱和。21,343 YES / 423 NO，成本 **$166,940**、盘口价值 **$6,480**、mark
+  净 **−$160,460**；其中 **17,908 条 YES<0.1**、NO 0.80–0.95 只有 96 条。
+  相对旧快照新增 1,025 条、消失 256 条。目标仍在积累巨大的 cheap-YES 尾部，
+  这是不能复制的风险源；open 是盘口 mark，不是结算。
+
+**决策：** 所有历史分析改用 base+delta 的完整并集；open 快照只用于当前暴露
+观察，不进入结算或 gate。目标长期 NO 先验仍为正，但 30 天 p05 低于 4c，
+所以不因这次数据更完整而放宽门槛。
+
+证据：`target_snapshot_2026-10-24.json`、
+`target_closed_delta_2026-10-24.jsonl`、`target_risk_union_2026-10-24.json`；
+抓取器修复：`scripts/fetch_target_full.py`、`scripts/fetch_target_open.py`
+及 `test_fetch_target_full.py`、`test_fetch_target_open.py`（全套 223 passed）。

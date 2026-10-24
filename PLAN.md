@@ -107,6 +107,12 @@
   **不计入 gate**，真实 probe 单独记账。详见 FINDINGS §360 与
   `target_rebates_22w_2026-10-24.json`、
   `reward_watch_forward_2026-10-24T1325Z.json`。
+- **2026-10-24 13:5x 目标账本修复**：closed 抓取器修复“空页误判终点”和
+  覆盖丢行；base+delta 完整并集 **58,496** 行。用并集重跑目标 clean NO
+  0.80–0.90 为 **+7.58c strict settlement / 6-of-6 月 / 30d p05 2.46c**；
+  目标 10-24 closed realized **−$421**，仍非每日稳定。open 多排序并集
+  **21,766** 条，cheap-YES 尾部仍是主要风险。所有历史分析改用并集；
+  gate 不下调。详见 FINDINGS §361 与 `target_snapshot_2026-10-24.json`。
 - **门禁后的下一项研究（现在不做）**：七窗小时归因显示 9–12h 的干净 NO
   **+7.66c**，高于 3–9h 的约 +5.3c；但七日只有 217 fills，单独做不足 120h
   的 200-fill 容量。等前向 gate 后，在独立环境回放“保留 3–9h 容量、9–12h

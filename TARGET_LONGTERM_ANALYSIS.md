@@ -1,5 +1,14 @@
 # 目标地址长期盈利机制分析（完整数据版）
 
+> **2026-10-24 13:5x 最新并集复核：** 修复 closed 抓取器的空页截断/覆盖丢行
+> 后，base+delta 完整并集为 **58,496** 条。目标 clean single-leg NO
+> 0.80–0.90：**1,300 条件 / 65,058 股 / realized +4.62c / strict settlement
+> +7.58c / 6-of-6 月正**；30 天滚动 p05 **+2.46c**、最差 1.64c，仍低于
+> 4.0c 门。目标 10-24 closed realized（含 MERGE/CONVERSION）为 **−$421.26**。
+> 当前 open 多排序并集 21,766 条，仍持有 17,908 条 YES<0.1 的尾部；open 是
+> mark，不是结算。详见 FINDINGS §361 与
+> `target_snapshot_2026-10-24.json`。
+
 > **2026-10-24 09:4x strict settlement 复核（最新）：** clean NO 的
 > `curPrice` 有 **30 个条件 / 659 股**不是确切 0/1（28 个在 10 月、2 个在
 > 7 月），不能当最终赔付。只保留确切 0/1 后：0.80–0.90 **+7.62c

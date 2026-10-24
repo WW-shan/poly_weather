@@ -1,0 +1,31 @@
+{
+ "basis": "settlement",
+ "bootstrap": {
+  "maxdd_median": -1853.8102786596874,
+  "maxdd_p05": -4713.263320773768,
+  "maxdd_worst": -11887.911347262745,
+  "negative_frac": 0.0002,
+  "profit_median": 18155.05817215814,
+  "profit_p01": 6325.527017543396,
+  "profit_p05": 10074.399383200915
+ },
+ "capital": 7500,
+ "conditions": 1300,
+ "daily_shares": 6500,
+ "excluded_nonfinal": 2,
+ "excluded_nonfinal_shares": 15.0,
+ "hi": 0.9,
+ "include_unresolved": false,
+ "lo": 0.8,
+ "realized": 3005.1735999999987,
+ "realized_c": 4.619203459722177,
+ "rolling_30d": {
+  "median": 8.154916236962888,
+  "p05": 2.4623405419596,
+  "worst": 1.6365349884442573
+ },
+ "settlement": 4931.935786870005,
+ "settlement_c": 7.580798277290057,
+ "shares": 65058.264399999935,
+ "sims": 5000
+}
