@@ -987,6 +987,11 @@ cap100 的 top event 5.8%、top5 23.2%、203/219 事件正、43/49 城正；2× 
 过滤，不是天气/城市信号；仍属同一七窗选择，历史结果不作为 PASS。已预注册
 独立前向臂 `shadow_h12q200m3c500d100_8095`，120h/30 天门禁不变。
 
+与目标同七窗对齐，cap100 绝对额 **$1,837 vs $1,494.73 = 122.9%**，但只有
+**3/7 天**高于目标（日配对差均值 +$48.90、t=0.65、bootstrap 95%
+[-$459,+$1,153]；详见 `target_alignment_cap100_7w_2026-10-24.json`）。因此
+它是“更高总利润 + 更高单位 edge”，不是“每天稳定超过目标”的证明。
+
 证据：`FINDINGS §343`、`depth_filter_sweep_2026-10-24.json`、
 `depth100_queue_stress_2026-10-24.json`、`depth100_concentration_2026-10-24.json`、
 `target_depth_edge_2026-10-24.json`。

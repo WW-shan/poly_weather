@@ -1,0 +1,65 @@
+{
+ "cap": 100,
+ "rows": [
+  {
+   "date": 14,
+   "ours": 18.0,
+   "target": 226.46,
+   "diff": -208.46,
+   "ours_larger": false
+  },
+  {
+   "date": 15,
+   "ours": 415.0,
+   "target": 494.57,
+   "diff": -79.57,
+   "ours_larger": false
+  },
+  {
+   "date": 16,
+   "ours": 499.0,
+   "target": 237.64,
+   "diff": 261.36,
+   "ours_larger": true
+  },
+  {
+   "date": 17,
+   "ours": 362.0,
+   "target": 444.91,
+   "diff": -82.91000000000003,
+   "ours_larger": false
+  },
+  {
+   "date": 18,
+   "ours": 252.0,
+   "target": -32.83,
+   "diff": 284.83,
+   "ours_larger": true
+  },
+  {
+   "date": 19,
+   "ours": 116.0,
+   "target": 162.76,
+   "diff": -46.75999999999999,
+   "ours_larger": false
+  },
+  {
+   "date": 20,
+   "ours": 175.0,
+   "target": -38.78,
+   "diff": 213.78,
+   "ours_larger": true
+  }
+ ],
+ "ours_total": 1837.0,
+ "target_total": 1494.73,
+ "ratio": 1.228984498872706,
+ "ours_larger_days": 3,
+ "mean_diff": 48.895714285714284,
+ "sd_diff": 198.8513066638104,
+ "t": 0.65056600505815,
+ "bootstrap95": [
+  -459.1400000000001,
+  1153.02
+ ]
+}
