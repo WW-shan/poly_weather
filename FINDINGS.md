@@ -11941,6 +11941,10 @@ value gate 关闭，不新增模型 veto 前向臂；模型只在 nowcast 内部
 不能用近 0/1 价格。`data/settled_cache.json` 是 gitignored 运行时数据，
 此次修复没有改策略、没有改前向起点。
 
+复现：`scripts/cohort_coverage.py --end 2026-10-22T12:00:00Z
+--end 2026-10-23T12:00:00Z --family highest`；快照
+`cohort_coverage_2026-10-24.json`。
+
 另抽查 10-22 的 5 个未缓存 highest 条件：全部 CLOB `closed=false`，
 YES/NO `winner` 都为 false；其中 Singapore 32°C 的 No 价格已到 **0.9995**。
 这证明 10-22 的低覆盖是真实 UMA 未决，不是回填漏抓；也再次说明不能用

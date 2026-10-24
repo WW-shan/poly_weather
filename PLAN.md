@@ -130,7 +130,8 @@
   `python3 scripts/fetch_resolutions.py --family highest --cutoff <today>T00:00:00Z --workers 8`
   并复核 full-universe coverage；`settled_cache` 是 gitignored，不能假设
   post_settle 的旧臂子集已经覆盖了历史回放 universe。10-24 已发现并修复
-  167 个漏抓 winner（FINDINGS §350）。
+  167 个漏抓 winner（FINDINGS §350）。复核命令：
+  `python3 scripts/cohort_coverage.py --end <cohort> --family highest`。
 
 ### max12 前向预注册（2026-10-23 20:3x）
 
