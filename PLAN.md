@@ -154,7 +154,9 @@
   +1.13c**。低带 stable/unstable 都约 +7.4–7.8c，stable3h 只会砍容量。
   新主候选是独立 **low24_48_nostable** sleeve；组合 `low48_high12` 为诊断，
   原 `max48` 降为全带对照。低带只需约 **581 股/天 @7.53c** 就能补 $350
-  （占全市场低带 5.0% / size20 毛上限 14.8%）。详见 FINDINGS §376 与三份 prereg。
+  （占全市场低带 5.0% / size20 毛上限 14.8%）。保守 queue 下界仍有
+  **1,770 股/天 / +5.36c / $664 per 7d**，top5 事件 31.9%；详见 FINDINGS
+  §376 与三份 prereg。
 - **2026-10-24 13:3x 返佣/奖励**：目标 19 个有记录日的 maker rebate 为
   29.5bp（约 $56/天），22 个窗口中 liquidity REWARD 仅 1 天 $147.77；
   中位 5 股低于 rewardsMinSize。我方 q200/d100 当前奖励上限各 $36.61/天，

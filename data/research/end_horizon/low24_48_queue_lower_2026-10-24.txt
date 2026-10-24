@@ -1,0 +1,17 @@
+low-band 24-48h conservative queue lower bound
+assumption: fill min(20, print_size - touch_depth) only when print > depth; ignores queue decay between snapshots
+all    10-20  n=  154 shares=  2166.1 shares/day=  309.4 edge= +5.36c pnl= 116.06
+all    20-50  n=  442 shares=  8840.0 shares/day= 1262.9 edge= +5.24c pnl= 463.29
+all    5-10   n=  143 shares=   968.7 shares/day=  138.4 edge= +6.74c pnl=  65.26
+all    <5     n=  202 shares=   413.8 shares/day=   59.1 edge= +4.76c pnl=  19.71
+all    all    n=  941 shares= 12388.6 shares/day= 1769.8 edge= +5.36c pnl= 664.31
+direct all    n=   34 shares=   460.6 shares/day=   65.8 edge= +4.74c pnl=  21.81
+mint   all    n=  907 shares= 11928.1 shares/day= 1704.0 edge= +5.39c pnl= 642.50
+TOTAL n=941 shares=12388.6 shares/day=1769.8 pnl=664.31 edge=+5.36c
+events=250 top1=10.7% top5=31.9% neg_events=34
+events/share>=100: 24; top city/event sample:
+  highest-temperature-in-munich-on-october-20-2026 70.93
+  highest-temperature-in-shanghai-on-october-18-2026 41.04
+  highest-temperature-in-shanghai-on-october-20-2026 35.35
+  highest-temperature-in-munich-on-october-18-2026 33.46
+  highest-temperature-in-wuhan-on-october-17-2026 31.37
