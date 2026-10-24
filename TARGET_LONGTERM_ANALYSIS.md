@@ -1079,3 +1079,17 @@ spread≤4c 的只有 18 笔；两者都满足的 8 笔里 q200 覆盖 5 笔。�
 12h+（33 笔）和 spread>4c（26 笔），只有 3 笔落在核心窗口内却未报价。
 这说明我们的过滤器按设计拒绝了目标愿意承担的配对风险，不是漏掉了大面积
 NO carry。详见 `FINDINGS §355` 与 `target_coverage_q200_2026-10-24.json`。
+
+### 10.5 2026-10-25：目标 YES coactivity 不能当稳定 veto
+
+新增 `target_coactivity_filter.py --target-side yes`，只使用目标在我们
+第一笔 NO 成交前 12h 已买入 YES 的条件，分别测试全 YES 0.05–0.70 与
+目标强项 0.20–0.50。q200 全带样本内 target-before 只有 4.39c（no-target
+9.84c），10-21 OOS 为 −30.13c（no-target +8.14c），看似有效；但逐日
+5/7 方向一致、剔除 10-14 后均值 −2.34c。限定 0.20–0.50 后样本内方向
+翻正（12.17c 对 6.43c），10-21 OOS 又为 −61.65c 对 +2.70c；10-13
+只有 1 个 target-before 条件。低带 s150 上 target-before 反而 16.39c
+对 no-target 11.81c，与 q200 相反。
+
+**结论：目标 YES 的选择能力无法转成稳定的外部 veto；不进入任何前向
+过滤。** 详见 FINDINGS §425 与 `target_yes_veto_2026-10-25/`。

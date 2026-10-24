@@ -33,8 +33,11 @@ def _f(value):
         return 0.0
 
 
-def load_target_no(paths):
-    """condition -> sorted [(timestamp, price)] for target BUY NO prints."""
+def load_target_side(paths, side='no'):
+    """condition -> sorted [(timestamp, price)] for one target BUY outcome."""
+    side = str(side).lower()
+    if side not in ('yes', 'no'):
+        raise ValueError(f'unsupported target side {side!r}')
     out = collections.defaultdict(set)
     for path in paths:
         for line in open(path, errors='ignore'):
@@ -43,7 +46,7 @@ def load_target_no(paths):
             except Exception:
                 continue
             if (row.get('type') != 'TRADE' or row.get('side') != 'BUY' or
-                    (row.get('outcome') or '').lower() != 'no'):
+                    (row.get('outcome') or '').lower() != side):
                 continue
             cond = row.get('conditionId')
             if not cond:
@@ -56,6 +59,10 @@ def load_target_no(paths):
             if 0.0 < price < 1.0:
                 out[cond].add((ts, price))
     return {cond: sorted(rows) for cond, rows in out.items()}
+
+
+def load_target_no(paths):
+    return load_target_side(paths, 'no')
 
 
 def load_our_no(path, price_lo=0.80, price_hi=0.95):
@@ -186,6 +193,8 @@ def main(argv=None):
                     default='data/research/end_horizon/fill_m3_size200_2026-10-*.json')
     ap.add_argument('--activity-glob',
                     default='data/activity_windows/*_24h.jsonl')
+    ap.add_argument('--target-side', choices=('no', 'yes'), default='no',
+                    help='target BUY outcome used as the causal condition marker')
     ap.add_argument('--lookback-hours', type=float, default=12.0)
     ap.add_argument('--target-price-lo', type=float, default=0.80)
     ap.add_argument('--target-price-hi', type=float, default=0.90)
@@ -197,7 +206,7 @@ def main(argv=None):
     args = ap.parse_args(argv)
 
     activity = sorted(glob.glob(args.activity_glob))
-    target = load_target_no(activity)
+    target = load_target_side(activity, args.target_side)
     days = fill_days(args.fills_glob, args.ours_price_lo, args.ours_price_hi)
 
     total_yes, total_no = [], []
@@ -207,6 +216,7 @@ def main(argv=None):
         total_yes.extend(yes)
         total_no.extend(no)
     payload = dict(
+        target_side=args.target_side,
         lookback_hours=args.lookback_hours,
         target_price=[args.target_price_lo, args.target_price_hi],
         our_price=[args.ours_price_lo, args.ours_price_hi],

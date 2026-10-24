@@ -22,6 +22,23 @@ def test_target_buy_at_same_second_is_not_causal():
     assert tcf.target_bought_before(target, 'c1', 10_001, 12) is True
 
 
+def test_load_target_side_keeps_requested_outcome(tmp_path):
+    path = tmp_path / 'activity.jsonl'
+    rows = [
+        dict(type='TRADE', side='BUY', outcome='Yes', conditionId='c1',
+             timestamp=100, price=0.20),
+        dict(type='TRADE', side='BUY', outcome='No', conditionId='c1',
+             timestamp=110, price=0.82),
+        dict(type='TRADE', side='SELL', outcome='Yes', conditionId='c2',
+             timestamp=120, price=0.25),
+    ]
+    path.write_text('\n'.join(json.dumps(row) for row in rows) + '\n')
+    yes = tcf.load_target_side([str(path)], 'yes')
+    no = tcf.load_target_side([str(path)], 'no')
+    assert yes == {'c1': [(100, 0.2)]}
+    assert no == {'c1': [(110, 0.82)]}
+
+
 def test_target_price_band_is_enforced():
     target = {'c1': [(9_000, 0.95)]}
     assert tcf.target_bought_before(
