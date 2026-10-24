@@ -1,0 +1,208 @@
+{
+ "lookback_hours": 12.0,
+ "target_price": [
+  0.8,
+  0.9
+ ],
+ "our_price": [
+  0.8,
+  0.95
+ ],
+ "activity_files": 29,
+ "in_sample": {
+  "with_target": {
+   "conditions": 142,
+   "shares": 16076.215123999991,
+   "cost": 13855.003551528995,
+   "pnl": 1659.8227394709957,
+   "edge_c": 10.324710926473395,
+   "win_rate": 0.9650795396385365
+  },
+  "without_target": {
+   "conditions": 158,
+   "shares": 11759.262444000007,
+   "cost": 10674.243906382999,
+   "pnl": 292.11853761700695,
+   "edge_c": 2.4841569699471773,
+   "win_rate": 0.9325723017258989
+  }
+ },
+ "stability": {
+  "per_day": [
+   {
+    "fill_file": "fill_m3_size200_2026-10-14.json",
+    "start": "2026-10-14T12:00:00Z",
+    "with_target": {
+     "conditions": 16,
+     "shares": 1500.7814779999999,
+     "cost": 1296.448493516,
+     "pnl": 204.33298448399978,
+     "edge_c": 13.615105695220993,
+     "win_rate": 1.0
+    },
+    "without_target": {
+     "conditions": 15,
+     "shares": 1205.8847630000002,
+     "cost": 1072.428631753,
+     "pnl": -393.21386875299993,
+     "edge_c": -32.607914190304754,
+     "win_rate": 0.5632501411745593
+    },
+    "edge_diff_c": 46.223019885525744
+   },
+   {
+    "fill_file": "fill_m3_size200_2026-10-15.json",
+    "start": "2026-10-15T12:00:00Z",
+    "with_target": {
+     "conditions": 24,
+     "shares": 2804.595508,
+     "cost": 2421.8843415560004,
+     "pnl": 333.4168804439996,
+     "edge_c": 11.888234131907467,
+     "win_rate": 0.9824237449359846
+    },
+    "without_target": {
+     "conditions": 20,
+     "shares": 1934.387068,
+     "cost": 1770.658874416,
+     "pnl": 163.7281935840001,
+     "edge_c": 8.464086443323975,
+     "win_rate": 1.0
+    },
+    "edge_diff_c": 3.424147688583492
+   },
+   {
+    "fill_file": "fill_m3_size200_2026-10-16.json",
+    "start": "2026-10-16T12:00:00Z",
+    "with_target": {
+     "conditions": 22,
+     "shares": 3482.018719999999,
+     "cost": 2995.783437528001,
+     "pnl": 276.78073647199835,
+     "edge_c": 7.948858370066386,
+     "win_rate": 0.9398468064525511
+    },
+    "without_target": {
+     "conditions": 28,
+     "shares": 3043.6637870000004,
+     "cost": 2742.095688359,
+     "pnl": 289.56809864100023,
+     "edge_c": 9.513800436099224,
+     "win_rate": 0.9960573831934874
+    },
+    "edge_diff_c": -1.5649420660328381
+   },
+   {
+    "fill_file": "fill_m3_size200_2026-10-17.json",
+    "start": "2026-10-17T12:00:00Z",
+    "with_target": {
+     "conditions": 15,
+     "shares": 1961.166052,
+     "cost": 1677.6856602099997,
+     "pnl": 283.48039179000034,
+     "edge_c": 14.454685848804418,
+     "win_rate": 1.0
+    },
+    "without_target": {
+     "conditions": 17,
+     "shares": 1335.178527,
+     "cost": 1232.457432548,
+     "pnl": 102.72109445199999,
+     "edge_c": 7.693435175504436,
+     "win_rate": 1.0
+    },
+    "edge_diff_c": 6.761250673299982
+   },
+   {
+    "fill_file": "fill_m3_size200_2026-10-18.json",
+    "start": "2026-10-18T12:00:00Z",
+    "with_target": {
+     "conditions": 21,
+     "shares": 1833.852294,
+     "cost": 1558.8840739239997,
+     "pnl": 254.9682200760003,
+     "edge_c": 13.903421824658704,
+     "win_rate": 0.9890939962474427
+    },
+    "without_target": {
+     "conditions": 30,
+     "shares": 1640.0874519999995,
+     "cost": 1496.1748895579997,
+     "pnl": 37.87256244199989,
+     "edge_c": 2.3091794523405635,
+     "win_rate": 0.9353449111078255
+    },
+    "edge_diff_c": 11.59424237231814
+   },
+   {
+    "fill_file": "fill_m3_size200_2026-10-19.json",
+    "start": "2026-10-19T12:00:00Z",
+    "with_target": {
+     "conditions": 26,
+     "shares": 2647.9063730000003,
+     "cost": 2298.804160649,
+     "pnl": 145.3522123509997,
+     "edge_c": 5.489325975915074,
+     "win_rate": 0.9230524152675543
+    },
+    "without_target": {
+     "conditions": 18,
+     "shares": 698.8026250000001,
+     "cost": 638.9837994449999,
+     "pnl": 41.81882555500022,
+     "edge_c": 5.984354388336794,
+     "win_rate": 0.9742416537144519
+    },
+    "edge_diff_c": -0.49502841242171947
+   },
+   {
+    "fill_file": "fill_m3_size200_2026-10-20.json",
+    "start": "2026-10-20T12:00:00Z",
+    "with_target": {
+     "conditions": 18,
+     "shares": 1845.894699,
+     "cost": 1605.5133841460001,
+     "pnl": 161.49131385400005,
+     "edge_c": 8.748674230522834,
+     "win_rate": 0.9572619169215135
+    },
+    "without_target": {
+     "conditions": 30,
+     "shares": 1901.258222,
+     "cost": 1721.4445903040003,
+     "pnl": 49.62363169599962,
+     "edge_c": 2.6100416619789177,
+     "win_rate": 0.9315242934949421
+    },
+    "edge_diff_c": 6.138632568543916
+   }
+  ],
+  "mean_edge_diff_c": 10.297331815688102,
+  "positive_days": 5,
+  "days": 7,
+  "ex_1014_mean_edge_diff_c": 4.309717137381829,
+  "ex_1014_positive_days": 4,
+  "ex_1014_days": 6
+ },
+ "out_of_sample": {
+  "with_target": {
+   "conditions": 15,
+   "shares": 1131.40668,
+   "cost": 957.6698322560001,
+   "pnl": -405.56262825600004,
+   "edge_c": -35.84587535367919,
+   "win_rate": 0.48798298062019574
+  },
+  "without_target": {
+   "conditions": 34,
+   "shares": 1990.0236790000004,
+   "cost": 1828.8602397539996,
+   "pnl": 161.16343924600073,
+   "edge_c": 8.098568923912824,
+   "win_rate": 1.0
+  },
+  "fill_file": "/tmp/eighth_cap100_exact_fill.json",
+  "start": "2026-10-21T12:00:00Z"
+ },
+ "verdict": "REJECT"
+}
