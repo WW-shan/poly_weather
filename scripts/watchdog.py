@@ -9,7 +9,7 @@ survive the parent shell.
 
   python3 scripts/watchdog.py --interval 60 --minutes 1440
 """
-import os, sys, time, subprocess, argparse, signal, fcntl, shutil, json
+import os, sys, time, subprocess, argparse, signal, fcntl, shutil, json, re
 import record_h12_start
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -1400,6 +1400,45 @@ FORWARD_H12 = {
 FORWARD_H12_DIR = os.path.join(ROOT, 'data/forward_h12')
 FORWARD_H12_FIRST = os.path.join(FORWARD_H12_DIR, 'first_quotes.json')
 FORWARD_H12_START = os.path.join(FORWARD_H12_DIR, 'start.json')
+FORWARD_HEARTBEAT_DIR = os.path.join(FORWARD_H12_DIR, 'heartbeats')
+HEARTBEAT_LAST = {}
+
+
+def record_heartbeats(names, now=None, root=None, out_dir=None, last=None):
+    """Append changed shadow heartbeat files for forward data continuity.
+
+    Logs use HH:MM:SS only and are rotated, which makes a 120-hour gap audit
+    ambiguous.  This archive stores epoch + cycle once per changed heartbeat,
+    so the gate report can distinguish a quiet market from a stopped desk.
+    """
+    root = root or ROOT
+    out_dir = out_dir or FORWARD_HEARTBEAT_DIR
+    last = HEARTBEAT_LAST if last is None else last
+    os.makedirs(out_dir, exist_ok=True)
+    written = 0
+    now = time.time() if now is None else now
+    for name in sorted(names):
+        path = os.path.join(root, 'data', name, 'heartbeat.txt')
+        try:
+            st = os.stat(path)
+            key = (st.st_mtime_ns, st.st_size)
+            if last.get(name) == key:
+                continue
+            line = open(path, encoding='utf-8').read().strip()
+        except OSError:
+            continue
+        if not line:
+            continue
+        m = re.search(r'cycle\s+(\d+):', line)
+        rec = dict(ts=round(now, 3), mtime=st.st_mtime,
+                   mtime_ns=st.st_mtime_ns,
+                   cycle=int(m.group(1)) if m else None, line=line)
+        with open(os.path.join(out_dir, name + '.jsonl'), 'a',
+                  encoding='utf-8') as fh:
+            fh.write(json.dumps(rec) + '\n')
+        last[name] = key
+        written += 1
+    return written
 
 
 def record_forward_h12(now=None):
@@ -1465,6 +1504,10 @@ def main():
             record_forward_h12()
         except Exception as e:
             print('forward_h12 recorder err', e, flush=True)
+        try:
+            record_heartbeats([n for n in ACTIVE_DAEMONS if n.startswith('shadow_')])
+        except Exception as e:
+            print('heartbeat recorder err', e, flush=True)
         try:
             check_tape_freshness(pids, time.strftime('%H:%M:%S'), cooldowns)
         except Exception as e:

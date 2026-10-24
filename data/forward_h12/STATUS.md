@@ -14,6 +14,9 @@ cycle and a breaker-aware sleep; it was restarted at 10:38 CST and re-seeded
 10,533 prints. All 14 ledger audits are OK. The 135s quote gap is recorded, not
 backfilled or counted as a strategy outcome. See FINDINGS §340 and
 `checkpoints/quote_continuity_2026-10-24T1055Z.txt`.
+Since **10:57 CST**, the watchdog archives each official arm's heartbeat
+(epoch, mtime, cycle) under `heartbeats/` for exact future gap accounting.
+That archive is gitignored runtime data and does not change any gate.
 
 | arm | size / premium | NO spread | state |
 |---|---:|---:|---|

@@ -66,6 +66,9 @@ data/post_settle_*.txt.lock
 # target-address event metadata cache (regenerable via gamma-api)
 data/target_events/
 
+# forward-arm runtime heartbeat archive (epoch+cycle, regenerated live)
+data/forward_h12/heartbeats/
+
 # bulk target-activity research captures and archived shadow runs
 data/activity_samples/
 data/activity_windows/
