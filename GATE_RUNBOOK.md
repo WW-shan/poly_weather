@@ -105,3 +105,25 @@ python3 scripts/forward_h12_gate.py --run # 九条 h12，10-29 后逐臂判定
   `test_forward3_gate.py`、`test_ledger_audit.py`、`test_carry_gate.py`
   全部通过。到点仍按 gate 脚本的 PASS/FAIL 标记执行，不用 0 fills 或未决
   仓位代替结果。
+
+## 门禁后候选：q200_hedgeyes3c
+
+预注册：`data/research/end_horizon/prereg_q200_hedgeyes3c_2026-10-24.json`。
+它不是 q200/d100 的替代，也不在 120h 前启动；只有 q200/d100 120h 判定
+完成后，才作为独立低容量前向臂启动。
+
+```bash
+python3 scripts/shadow.py \
+  --state-dir data/shadow_h12q200m3c500h3_8095 \
+  --highest-only --max-exposure 7500 --size 200 --max-yes-mid 0.7 \
+  --min-leg-price 0.80 --max-leg-price 0.95 --stable-3h 0.03 \
+  --max-no-spread 0.04 --prewarm-mid --fav-size 200 --fav-size-min 0.80 \
+  --premium-size 67 --premium-size-min 0.90 --improve 0 --ladder 3 \
+  --ladder-budget --book-keep 300 --min-hours-to-end 3 --max-hours-to-end 12 \
+  --max-event-exposure 500 --queue --queue-mult 1 --sticky \
+  --hedge-yes --min-edge 0.03 --cycle 30 --minutes 1440
+```
+
+- 独立起点用首个非零报价，不用进程启动时间；120h/30 天分别判定。
+- 历史八窗 q5 **+$381.08 / 4.66c / 6-of-8**；OOS 10-22 q5
+  **+$60.76 / 10.34c**。容量低，不能拿它替代 q200 的绝对收益。
