@@ -6,7 +6,11 @@
     "process_start_utc": "2026-10-24T16:54:46Z",
     "watchdog_pid": 98973,
     "shadow_pid": 99012,
-    "official_start": "first nonzero quote after 00Z; not process start",
+    "official_start_utc": "2026-10-24T16:56:54Z",
+    "official_start_cst": "2026-10-25 00:56:54",
+    "first_nonzero_quotes": 18,
+    "gate_120h_cst": "2026-10-30 00:56:54",
+    "gate_30d_cst": "2026-11-24 00:56:54",
     "note": "Independent low-band capacity arm; q200/d100/h3/h2 unchanged."
   },
   "priority": "primary_candidate",
