@@ -225,3 +225,12 @@ maxDD < 25%.
 - This is a selected seven-window result. It is **not** a historical PASS and
   does not replace `shadow_h12q200m3c500_8095` as live authority. Both arms
   are judged independently.
+
+## 2026-10-24 11:15 CST — research-load quote gap
+
+All existing h12 arms recorded a **~2 minute gap** at 11:15:14–11:17:49
+(example: queue arm 121s, 11:15:40→11:17:41). The gap overlaps the local
+seven-window replay sweep; the depth-cap arm (started 11:37:32) has none.
+Treat local replay load as a candidate, not a proven cause. Heavy replay runs
+must not share the forward host during the 120h sample; gaps are recorded and
+never backfilled or converted into a new start time.

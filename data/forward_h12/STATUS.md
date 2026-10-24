@@ -18,6 +18,14 @@ Since **10:57 CST**, the watchdog archives each official arm's heartbeat
 (epoch, mtime, cycle) under `heartbeats/` for minute-resolution gap accounting.
 That archive is gitignored runtime data and does not change any gate.
 
+**2026-10-24 11:15 CST research-load gap:** all h12 arms show a ~2 minute
+quote gap at 11:15:14–11:17:49, immediately while local seven-window replay
+experiments were running. The new depth-cap arm started at 11:37 and has no
+gap. This is correlation, not proof, but it is a second local-load candidate
+after the 10:28 stall. Do not run heavy replays on the forward host during the
+120h sample; use a separate host or accept a recorded gap. A gap is not a
+strategy loss or a reason to move the official start.
+
 | arm | size / premium | NO spread | state |
 |---|---:|---:|---|
 | `shadow_h12j100_8095` | 100 / 50 | < 2c | running, quoted since 00:00:34Z |
