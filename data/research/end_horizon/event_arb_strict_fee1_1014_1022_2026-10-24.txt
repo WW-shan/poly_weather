@@ -1,0 +1,7 @@
+event cache: 929 complete events
+books=4,289,799 in-range=2,639,180 events=1,151 out-of-order=0
+5m event snapshots=273,137 complete=5,307
+  YES bundle positive=0 gross=$0.00 shares=0.0
+  NO  bundle positive=0 gross=$0.00 shares=0.0
+  same-cond pair positive=0 gross=$0.00 shares=0.0
+wrote data/research/end_horizon/event_arb_strict_fee1_1014_1022_2026-10-24.json
