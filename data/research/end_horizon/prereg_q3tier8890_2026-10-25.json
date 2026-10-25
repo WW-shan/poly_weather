@@ -1,0 +1,30 @@
+{
+ "preregistered_at": "2026-10-25T03:02:00Z",
+ "name": "q3tier8890_2026-10-25",
+ "status": "RESEARCH_ONLY_NOT_LIVE",
+ "hypothesis": "The validated q 0.88-0.90 core has about 11.2c local edge, while q 0.90-0.92 has only about 5.9c. Add the 10-share 0.85-0.88 tail but cap q at 0.90. This may raise unit edge and retain enough fills at 2x queue to clear the 200-fill/120h capacity floor.",
+ "config": {
+  "q_base_size": 10,
+  "q_fav_size": 200,
+  "q_fav_size_min": 0.88,
+  "q_min_leg": 0.85,
+  "q_max_leg": 0.90,
+  "q_min_hours": 3,
+  "q_max_hours": 12,
+  "low_size": 300,
+  "low_min_edge": 0.03,
+  "max_exposure": 7500,
+  "max_event": 1000,
+  "max_quotes": 300,
+  "sleeve_priority": "low-q",
+  "gate": true
+ },
+ "comparison": {
+  "q3tier_b10_1x": {"fills": 715, "realized_usd": 2508.294, "edge_c": 11.163, "strict_lower_usd": 2441.144},
+  "q3tier_b10_2x": {"fills": 480, "realized_usd": 2174.479, "edge_c": 11.917, "strict_lower_usd": 2111.579, "capacity_120h_linear_fills": 300},
+  "q8890_1x_prior": {"fills": 411, "realized_usd": 2214.75, "edge_c": 12.463},
+  "q8890_2x_prior": {"fills": 286, "realized_usd": 2024.09, "edge_c": 13.472, "capacity_120h_linear_fills": 178.75}
+ },
+ "promotion_rule": "Promote as a new forward A/B only if 1x and 2x are both 8/8 positive, 2x 120h linear fills >= 200, 2x strict lower >= target eight-window upper $1,812.71, 2x unit edge exceeds q3tier_b10's 11.92c, and independent OOS 10-13/10-22 is positive. Do not replace any running arm.",
+ "windows": ["2026-10-14T12:00:00Z", "2026-10-15T12:00:00Z", "2026-10-16T12:00:00Z", "2026-10-17T12:00:00Z", "2026-10-18T12:00:00Z", "2026-10-19T12:00:00Z", "2026-10-20T12:00:00Z", "2026-10-21T12:00:00Z"]
+}
