@@ -390,8 +390,11 @@ def expire_stale_intervals(st, now=None, cycle=90, min_gap=180):
     A normal cycle closes every interval before saving.  If the process dies
     (or is stopped by the watchdog), an interval can remain with t1=None; on
     restart it would otherwise be treated as live for the entire downtime and
-    could book fills from prints that arrived while the desk was down.  Expire
-    those intervals at the last known cycle boundary and record the gap.
+    could book fills from prints that arrived while the desk was down.  Always
+    close those intervals at the last known cycle boundary, even for a short
+    restart: the old 180s grace let a quick crash book downtime prints against
+    quotes that were no longer live.  ``min_gap`` is kept for callers but no
+    longer suppresses the close.
     """
     now = time.time() if now is None else float(now)
     last = st.get('last_cycle_ts')
@@ -400,15 +403,28 @@ def expire_stale_intervals(st, now=None, cycle=90, min_gap=180):
     if last is None:
         return 0
     last = float(last)
-    if now - last <= max(float(min_gap), 2.0 * float(cycle)):
+    if now <= last:
         return 0
-    cutoff = int(last + float(cycle))
+    # Do not let a quote outlive its intended next-cycle boundary, but also
+    # never keep it open past the restart instant.
+    cutoff = int(min(now, last + max(1.0, float(cycle))))
     n = 0
     for iv in st.get('intervals') or []:
         if iv.get('t1') is None:
             iv['t1'] = cutoff
             n += 1
     st['gap_seconds'] = int(max(0.0, now - last))
+    return n
+
+
+def close_open_intervals(st, now=None):
+    """Close all still-open quote intervals (graceful process shutdown)."""
+    now = int(time.time() if now is None else now)
+    n = 0
+    for iv in st.get('intervals') or []:
+        if iv.get('t1') is None:
+            iv['t1'] = now
+            n += 1
     return n
 
 def save_state(st):
@@ -1686,6 +1702,7 @@ def main():
         open(os.path.join(SHADOW, 'heartbeat.txt'), 'w').write(line + '\n')
         dt = time.time() - t0
         if dt < a.cycle: time.sleep(a.cycle - dt)
+    close_open_intervals(st)
     ev.flush()
     st['ev_size'] = os.path.getsize(events_path())
     save_state(st)

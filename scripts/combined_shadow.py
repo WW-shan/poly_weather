@@ -628,6 +628,7 @@ def main():
         dtm = time.time() - t0
         if dtm < a.cycle:
             time.sleep(a.cycle - dtm)
+    shadow.close_open_intervals(st)
     ev.flush()
     shadow.save_state(st)
     print('combined shadow stopped', flush=True)

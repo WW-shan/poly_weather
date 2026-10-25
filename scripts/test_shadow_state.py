@@ -154,12 +154,16 @@ def test_stale_intervals_expire_after_gap():
         dict(cond='c', leg='no', price=0.8, size=10, t0=1000, t1=None),
         dict(cond='d', leg='no', price=0.8, size=10, t0=1000, t1=1100),
     ])
-    assert shadow.expire_stale_intervals(st, now=1100, cycle=90) == 0
-    assert st['intervals'][0]['t1'] is None
-    assert shadow.expire_stale_intervals(st, now=2000, cycle=90) == 1
+    assert shadow.expire_stale_intervals(st, now=1100, cycle=90) == 1
     assert st['intervals'][0]['t1'] == 1090
     assert st['intervals'][1]['t1'] == 1100
-    assert st['gap_seconds'] == 1000
+    assert st['gap_seconds'] == 100
+    # A short restart must also close, at the restart instant.
+    st2 = dict(last_cycle_ts=1000.0, intervals=[
+        dict(cond='c', leg='no', price=0.8, size=10, t0=1000, t1=None)])
+    assert shadow.expire_stale_intervals(st2, now=1050, cycle=90) == 1
+    assert st2['intervals'][0]['t1'] == 1050
+    assert shadow.close_open_intervals(st2, now=1060) == 0
     print("stale intervals expire after gap : OK")
 
 
