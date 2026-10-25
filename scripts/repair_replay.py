@@ -19,8 +19,16 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 
-def print_sizes(paths):
-    out = collections.defaultdict(float)
+def print_size_maps(paths):
+    """Return condition-level and asset-level print-size caps.
+
+    The condition-level map is kept for legacy callers/tests.  The asset-level
+    map is the authoritative cap: one condition can have YES and NO prints in
+    the same second, and a fill on one asset must not consume the other
+    asset's print size.
+    """
+    by_cond = collections.defaultdict(float)
+    by_asset = collections.defaultdict(float)
     seen = set()
     for p in paths:
         if not os.path.exists(p):
@@ -35,12 +43,23 @@ def print_sizes(paths):
             if k in seen:
                 continue
             seen.add(k)
-            out[(t.get('ts'), t.get('cond'))] += float(t.get('size') or 0)
-    return out
+            sz = float(t.get('size') or 0)
+            ts, cond = t.get('ts'), t.get('cond')
+            by_cond[(ts, cond)] += sz
+            asset = t.get('asset')
+            if asset:
+                by_asset[(ts, cond, asset)] += sz
+    return dict(by_cond), dict(by_asset)
 
 
-def replay(events, sizes, since=0, ends=None):
+def print_sizes(paths):
+    """Condition-level caps (backward-compatible helper)."""
+    return print_size_maps(paths)[0]
+
+
+def replay(events, sizes, since=0, ends=None, asset_sizes=None):
     sizes = dict(sizes)
+    asset_sizes = dict(asset_sizes) if asset_sizes is not None else None
     cash = realized = 0.0
     pos = {}
     cohort = collections.defaultdict(float)
@@ -52,15 +71,28 @@ def replay(events, sizes, since=0, ends=None):
         if not c:
             continue
         if e.get('ev') == 'fill':
-            key = (e.get('print_ts'), c)
-            allow = sizes.get(key)
-            take = float(e.get('size') or 0)
+            original = float(e.get('size') or 0)
+            take = original
+            asset = e.get('asset')
+            akey = ((e.get('print_ts'), c, asset)
+                    if asset and asset_sizes is not None else None)
+            allow = asset_sizes.get(akey) if akey is not None else None
             if allow is not None:
                 take = min(take, max(0.0, allow))
-                sizes[key] = allow - take
+                asset_sizes[akey] = allow - take
+            else:
+                # Legacy events may have no asset.  Fall back to the
+                # condition-level cap rather than silently uncapping them.
+                key = (e.get('print_ts'), c)
+                allow = sizes.get(key)
+                if allow is not None:
+                    take = min(take, max(0.0, allow))
+                    sizes[key] = allow - take
             if take <= 1e-9:
-                dropped += float(e.get('size') or 0)
+                dropped += original
                 continue
+            if take < original:
+                dropped += original - take
             p = pos.setdefault(c, dict(yes=0.0, no=0.0, yes_cost=0.0, no_cost=0.0))
             leg = e['leg']
             px = float(e.get('price') or 0)
@@ -125,7 +157,9 @@ def main():
     ev = [json.loads(l) for l in open(a.events) if l.strip()]
     from cohort_preview import cond_end_map
     ends = cond_end_map()[0]
-    out = replay(ev, print_sizes(a.prints), since=int(st.get('started', 0)), ends=ends)
+    by_cond, by_asset = print_size_maps(a.prints)
+    out = replay(ev, by_cond, since=int(st.get('started', 0)), ends=ends,
+                 asset_sizes=by_asset)
     print(f"realized {out['realized']:+.2f}  cash {out['cash']:+.2f}  "
           f"dropped {out['dropped_shares']:.2f} shares")
     for k, v in sorted(out['cohort'].items()):
