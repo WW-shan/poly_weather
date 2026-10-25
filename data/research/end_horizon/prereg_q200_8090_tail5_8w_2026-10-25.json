@@ -1,0 +1,88 @@
+{
+  "preregistered_at": "2026-10-25T11:05:00Z",
+  "name": "q200_8090_tail5_8w_2026-10-25",
+  "status": "REJECTED_ABSOLUTE",
+  "research_only": true,
+  "no_leverage": true,
+  "hypothesis": "The current q200/tail5 candidate spends 67 shares in 0.90-0.92 to buy fill capacity. Reducing that band to the minimum 5 shares may preserve most fill events and 120h capacity while raising unit edge and lowering tail exposure. This is a risk-reduction test against q8090 and the current q200/tail5 candidate.",
+  "baseline_q8090": {
+    "name": "q200_8090_low_m3_s150",
+    "fills": 617,
+    "shares": 23224,
+    "realized_usd": 2112.95,
+    "edge_c": 8.74,
+    "positive_windows": 7,
+    "worst_window_usd": -63.61,
+    "max_inv_usd": 4315,
+    "strict_lower_usd": 2045.80,
+    "120h_w1_fills_2x": 186
+  },
+  "baseline_current_tail5": {
+    "name": "q200_tail5_s150_lowfirst_q2_2026-10-25",
+    "fills": 617,
+    "shares": 16530.70,
+    "realized_usd": 1481.88,
+    "edge_c": 8.964,
+    "positive_windows": 7,
+    "worst_window_usd": -51.71,
+    "max_inv_usd": 2867.33,
+    "max_dd_usd": 307.27
+  },
+  "config": {
+    "q_size": 200,
+    "q_min_leg": 0.80,
+    "q_max_leg": 0.95,
+    "q_premium_size": 5,
+    "q_premium_size_min": 0.90,
+    "q_tail_size": 5,
+    "q_tail_size_min": 0.92,
+    "q_min_hours": 3,
+    "q_max_hours": 12,
+    "low_size": 150,
+    "low_min_edge": 0.03,
+    "low_min_leg": 0.80,
+    "low_max_leg": 0.85,
+    "sleeve_priority": "low-q",
+    "exposure": 7500,
+    "max_event": 500,
+    "max_quotes": 300,
+    "gate": true,
+    "pair_cap": 0.98,
+    "queue_mult": 2.0,
+    "cycle": 30,
+    "book_age": 300,
+    "print_dedup_ts_cond": true
+  },
+  "acceptance_8w": {
+    "realized_usd_min": 1900.0,
+    "edge_c_min": 8.5,
+    "positive_windows_min": 7,
+    "worst_window_usd_min": -75.0,
+    "max_dd_usd_max": 400.0,
+    "max_inv_usd_max": 4500.0
+  },
+  "acceptance_120h": {
+    "fills_per_window_min": 200,
+    "positive_windows_min": 4,
+    "edge_c_min": 8.0,
+    "max_inv_usd_max": 7500.0,
+    "max_dd_usd_max": 500.0
+  },
+  "reject_if": "The 8w result is below $1,900 or edge below 8.5c, or the 120h continuous 2x replay has any window below 200 fills, or the gain is concentrated in one city-date event.",
+  "next_if_pass": "Compare against the current q200/tail5 arm at matched 120h age, then run the three settled OOS windows. Do not start a forward arm until both pass and a fresh preregistration is written.",
+  "next_if_fail": "Keep the current q200/tail5 and q8090 arms unchanged. Close the 5-share premium branch; do not scan adjacent sizes."
+  ,"result_8w": {
+    "fills": 637,
+    "shares": 14965.29,
+    "realized_usd": 1376.88,
+    "edge_c": 9.200,
+    "positive_windows": 7,
+    "worst_window_usd": -27.97,
+    "max_inv_usd": 2635.48,
+    "max_dd_usd": 281.44,
+    "strict_lower_usd": 1313.98,
+    "baseline_realized_usd": 1481.88,
+    "delta_realized_usd": -104.99
+  },
+  "decision": "REJECTED_ABSOLUTE: edge and tail improved, but absolute P&L missed the preregistered $1,900 floor; close the branch without a 120h run."
+}
