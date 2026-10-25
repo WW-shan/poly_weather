@@ -1,0 +1,29 @@
+{
+ "generated_utc": "2026-10-25T06:35:00Z",
+ "method": "target clean single-leg NO strict 0/1 settlement by band; m3s150 clean-NO shares/day; same-date cross-band correlation preserved; missing target band day = 0 edge; 20k day-block bootstrap. This is a stress test, not a return forecast.",
+ "weights_file": "weights_m3s150.json",
+ "total_shares_per_day": 2231.65442225,
+ "bands": {
+  "low_0.80-0.85": {"conditions": 575, "days": 95, "shares_per_day": 916.69702548, "edge_c": 5.9691847243, "negative_days": 18},
+  "q_0.85-0.90": {"conditions": 726, "days": 99, "shares_per_day": 568.18024144, "edge_c": 8.8527848743, "negative_days": 8},
+  "q_0.90-0.95": {"conditions": 887, "days": 106, "shares_per_day": 746.77715533, "edge_c": 6.1051907617, "negative_days": 6}
+ },
+ "bootstrap": {
+  "profit_median": 3635.69188803,
+  "profit_p05": 2270.81405407,
+  "profit_p01": 1652.35648815,
+  "negative_frac": 0.0,
+  "maxdd_median": -290.25598962,
+  "maxdd_p05": -668.47497834,
+  "maxdd_p01": -979.61346925,
+  "maxdd_breach_frac": 0.0,
+  "edge_median_c": 5.4304881792,
+  "edge_p05_c": 3.3918245158,
+  "edge_p01_c": 2.4680590801,
+  "edge_lt_4c_frac": 0.1204,
+  "edge_lt_gate_frac": 0.0971
+ },
+ "rolling_30d": {"windows": 118, "pnl_median": 3212.37448143, "pnl_p05": 2448.82353077, "pnl_worst": 2168.16345179, "edge_median_c": 4.7981958279, "edge_p05_c": 3.6577101818, "edge_worst_c": 3.2384993993},
+ "comparison_base5": {"edge_median_c": 7.2360151723, "edge_p05_c": 4.2073734556, "edge_lt_4c_frac": 0.0411, "edge_lt_gate_frac": 0.0347, "maxdd_p05": -1121.56051589},
+ "decision": "m3s150 is the 120h capacity leader but has materially worse 30d edge risk than base5 because of its large q 0.92-0.95 weight. Keep it as capacity candidate, not as a replacement for the unit-edge/30d candidates. Formal 30d gate remains authoritative."
+}

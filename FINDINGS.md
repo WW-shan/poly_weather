@@ -16661,3 +16661,35 @@ live-equivalent 口径比较的两只容量臂纳入同一张表。全部是**�
 
 证据：`data/research/end_horizon/combined_120h_dedup_capacity_2026-10-25/summary.json`
 的 `q200h2_low_m3_s150.queue_stress`；仍 **NO-GO**。
+
+## 490. m3 s150 的 30 天风险：容量胜出，但 P(edge<4c)=12.0%，不能替代 base5（2026-10-25 14:3x CST）
+
+120h 容量主候选 m3 s150 的 q sleeve 包含大量 **0.92–0.95** 权重；这正是
+长期 edge 最脆弱的带。用现有 8 个 24h `fullq + low m3 s150` 回放生成
+clean-NO sleeve 权重，再套目标 104 个活动窗的严格 0/1 band edge，做 20k
+日块 bootstrap（总股数统一 2,231.65/天）：
+
+| 指标 | base5 | **m3 s150** |
+|---|---:|---:|
+| edge 中位 | **7.236c** | 5.430c |
+| edge p05 | **4.207c** | 3.392c |
+| P(edge<4c) | **4.11%** | **12.04%** |
+| P(edge<3.83c) | **3.47%** | **9.71%** |
+| maxDD p05 | −$1,122 | **−$668** |
+| 30d 利润中位 | +$4,844 | +$3,636 |
+
+- m3 s150 的权重里 q **0.92–0.95** 有 **4,313 股（8 天）**，而 base5 只有
+  **593 股**；这换来 120h 的 200-fill 容量，但把 30 天 unit edge 的分布
+  明显拉低。它的 P(edge<4c) **约 3 倍于 base5**。
+- maxDD p05 反而更低（−$668 vs −$1,122），说明风险不是“回撤更大”，而是
+  **长期单位 edge 更容易跌破 4c**；30d gate 的 unit 门是主风险。
+- 这解释了为什么不能把 120h 容量胜出直接当成“策略更好”：base5 是
+  unit-edge 主候选，m3 s150 是容量主候选，两者必须在同一 30d gate 下
+  分别裁决。仍不新增臂、不改运行参数、不放宽 4c/3.83c 门。
+- caveat 不变：这是目标先验压力，不是收益预测；宽价带 6 个月压力仍约
+  **19.2%**，m3 s150 的 12.0% 在乐观/保守边界之间。正式 30d 前向仍是唯一
+  晋级依据。
+
+证据：`data/research/end_horizon/combined_120h_dedup_capacity_2026-10-25/m3s150_30d_risk.json`
+与同目录 `weights_m3s150.json`；对照 base5 的
+`base5_30d_arm_ab_risk_2026-10-25/summary.json`。仍 **NO-GO**。
