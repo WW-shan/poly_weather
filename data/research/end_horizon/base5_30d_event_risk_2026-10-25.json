@@ -1,0 +1,74 @@
+{
+ "generated_utc": "2026-10-25T04:50:00Z",
+ "method": "realized city-date event P&L from fixed base5 eight-window replay; event bootstrap and day-block bootstrap; unresolved cost subtracted on day one; no mark-to-market or intraday open-position path",
+ "inputs": [
+  "data/research/end_horizon/q3tier_base5_2026-10-25/q1/q3tier_b5_10-14.json",
+  "data/research/end_horizon/q3tier_base5_2026-10-25/q1/q3tier_b5_10-15.json",
+  "data/research/end_horizon/q3tier_base5_2026-10-25/q1/q3tier_b5_10-16.json",
+  "data/research/end_horizon/q3tier_base5_2026-10-25/q1/q3tier_b5_10-17.json",
+  "data/research/end_horizon/q3tier_base5_2026-10-25/q1/q3tier_b5_10-18.json",
+  "data/research/end_horizon/q3tier_base5_2026-10-25/q1/q3tier_b5_10-19.json",
+  "data/research/end_horizon/q3tier_base5_2026-10-25/q1/q3tier_b5_10-20.json",
+  "data/research/end_horizon/q3tier_base5_2026-10-25/q1/q3tier_b5_10-21.json"
+ ],
+ "days": 30,
+ "sims": 20000,
+ "capital": 7500.0,
+ "maxdd_cap": 0.25,
+ "observations": {
+  "windows": 8,
+  "events": 198,
+  "event_pnl_mean": 12.670896464929296,
+  "event_pnl_median": 4.528800000000002,
+  "event_pnl_p05": -4.3,
+  "event_pnl_p01": -100.92892296,
+  "event_pnl_worst": -163.0769232,
+  "event_pnl_best": 229.79999999999995,
+  "day_counts": [
+   23,
+   30,
+   36,
+   22,
+   32,
+   24,
+   31,
+   25
+  ],
+  "day_pnl": [
+   523.2561723480002,
+   314.95490807400006,
+   409.011016602,
+   482.18975989400025,
+   201.25491557200004,
+   180.091973791,
+   289.89640607499996,
+   97.9123477000001
+  ],
+  "unresolved_cost": 67.15000000000009
+ },
+ "event_bootstrap": {
+  "profit_median": 10510.361985694002,
+  "profit_p05": 8788.065212820002,
+  "profit_p01": 8089.588521939001,
+  "profit_worst": 6252.8857390480025,
+  "negative_frac": 0.0,
+  "maxdd_median": 0.0,
+  "maxdd_p05": -173.30136587800007,
+  "maxdd_p01": -272.55084875300054,
+  "maxdd_worst": -662.6365387740003,
+  "maxdd_breach_frac": 0.0
+ },
+ "day_block_bootstrap": {
+  "profit_median": 9292.295458980003,
+  "profit_p05": 8044.7375155260015,
+  "profit_p01": 7553.956359277,
+  "profit_worst": 6262.798719373001,
+  "negative_frac": 0.0,
+  "maxdd_median": 0.0,
+  "maxdd_p05": 0.0,
+  "maxdd_p01": 0.0,
+  "maxdd_worst": 0.0,
+  "maxdd_breach_frac": 0.0
+ },
+ "caveat": "This is a lower bound on full equity risk. It cannot authorize real money and does not replace the 120h/30d forward gate."
+}
