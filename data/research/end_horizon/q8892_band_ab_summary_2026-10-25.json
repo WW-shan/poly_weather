@@ -358,6 +358,77 @@
    "windows": 8,
    "worst_window_usd": 70.71
   },
+  "q8892_low81_1x": {
+   "buy_usd": 15653.41,
+   "decision": "reject; loses $355.67 and 0.13c vs keeping low 0.80-0.85",
+   "edge_c": 10.941,
+   "event_edge_ci95_c": [
+    8.389,
+    12.834
+   ],
+   "fills": 551,
+   "max_inv_usd": 2283.2,
+   "per_window": [
+    {
+     "fills": 64,
+     "realized_usd": 325.90133234800027,
+     "shares": 2532.7028019999993,
+     "start": "2026-10-14T12:00:00Z"
+    },
+    {
+     "fills": 62,
+     "realized_usd": 270.19734387400007,
+     "shares": 2172.300874,
+     "start": "2026-10-15T12:00:00Z"
+    },
+    {
+     "fills": 103,
+     "realized_usd": 249.86658414999994,
+     "shares": 3135.755269,
+     "start": "2026-10-16T12:00:00Z"
+    },
+    {
+     "fills": 52,
+     "realized_usd": 437.9247168940003,
+     "shares": 2785.283414000001,
+     "start": "2026-10-17T12:00:00Z"
+    },
+    {
+     "fills": 87,
+     "realized_usd": 153.34932176800004,
+     "shares": 2243.0794089999995,
+     "start": "2026-10-18T12:00:00Z"
+    },
+    {
+     "fills": 60,
+     "realized_usd": 165.85687037099999,
+     "shares": 1994.706914,
+     "start": "2026-10-19T12:00:00Z"
+    },
+    {
+     "fills": 66,
+     "realized_usd": 236.482330262,
+     "shares": 1903.517241,
+     "start": "2026-10-20T12:00:00Z"
+    },
+    {
+     "fills": 57,
+     "realized_usd": 255.13506068,
+     "shares": 2377.6695229999996,
+     "start": "2026-10-21T12:00:00Z"
+    }
+   ],
+   "positive_windows": "8/8",
+   "realized_usd": 2094.71,
+   "shares": 19145.0,
+   "strict_bounds_usd": [
+    2027.56,
+    2161.86
+   ],
+   "top5_event_share_pct": 31.02,
+   "windows": 8,
+   "worst_window_usd": 153.35
+  },
   "q8892_oos_10_13": {
    "buy_usd": 1183.345,
    "edge_c": 11.244,
