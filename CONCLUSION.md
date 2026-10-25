@@ -773,3 +773,46 @@ settle 尚未开始;该数字只能说明"关市前 merge 几乎打平",不能�
 进一步拆解:两盘共享 149 个条件,vg-only 28 个但亏损都很小(最大 −$4.2);
 差异主要来自共享条件上的仓位差(wellington −$40.7、moscow −$22.3、
 warsaw −$19.8、seoul −$17.8)→ 若翻向,是**库存/剩仓规模**而非选市场能力。
+
+---
+
+## 2026-10-26 数据审计后的最终结论
+
+**NO-GO。不上真钱、不上杠杆、不改 B 参数。**
+
+### 代码与数据
+
+- 修复了 sweep 队列跨档重复消耗、gamma endDate 误拦截、sweeper condition
+  污染、结算缓存假 ID、天气历史缓存过期、live redeem 顺序、部分成交/撤单
+  cursor 等链路问题。
+- `gt.jsonl` 清理：720,317 行 → 657,179 行；重写 63,138 条错误 condition，
+  删除 63,138 条重复成交；asset→condition 不一致和完整键重复均为 0。
+- 全量回归：**385 passed**；B ledger 0 mismatch / 0 stale / 0 duplicate；
+  paper/live planner parity **8/8 exact**；live dry-run 8 kept，预算/event cap
+  通过；queue replay 与 paper 在 queue 模式下都是 0 fills。
+- 10-20、10-21、10-22 结算报告重跑后均为 **6/6 ACCEPTED**；10-22 的
+  gate scorecard Brier 0.0685。
+- 旧 `data/shadow` / `shadow_vg` 仍有 170/174 组历史重复 fill，已标 legacy，
+  不作为新 B 证据；明确失效的回测目录已隔离。
+
+### B clean 历史结果（唯一有效口径）
+
+| 口径 | fills | 股数 | realized | edge | 正窗 | maxDD | maxinv |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 8 窗 | 751 | 20,960.93 | **+$1,518.20** | **7.243c** | 7/8 | $331.78 | $3,300.00 |
+| OOS | 198 | 4,623.40 | **+$257.16** | **5.562c** | 3/3 | $67.78 | $1,620.44 |
+| 120h ×4 | 1,293 | 38,179.31 | **+$2,801.35** | **7.337c** | 4/4 | $479.72 | $7,480.33 |
+
+所有窗口 settlement coverage 1.0；旧 B 8.964c / 10.247c 以及所有使用污染
+`gt.jsonl` 的回测数字作废。
+
+### 为什么仍是 NO-GO
+
+- B paper 从官方首报价 `2026-10-25T10:27:03Z` 起仍 **0 fills / 0 positions**。
+- 120h gate 未过：**2026-10-30 18:27 CST**。
+- 30d gate 未过：**2026-11-24 18:27 CST**。
+- 10-23/10-24 cohort 结算覆盖仍为 95.0% / 94.1%；`CONCLUSION_READY=false`。
+- 历史正 edge 只证明“值得继续前向验证”，不证明现在可以盈利或可上资金。
+
+**结论：B 是唯一主候选，但当前只能继续 paper 前向观察；真实资金测试必须等
+双 gate 和结算覆盖全部通过。**

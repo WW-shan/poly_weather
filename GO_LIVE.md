@@ -715,3 +715,29 @@ python3 scripts/live.py \
 `python3 scripts/carry_gate.py data/shadow_h8tier_8090_9095 --min-age 120 --min-unit-c 3.83 --min-fills 200 --min-buy 2000`。
 旧 size100/50 对照仍用 3.22c。已有预注册的“稳定超越”线仍是 **4.0c 以上并持续
 30 天/两个月**；达到目标核心 0.80–0.90 的 **4.33c** 才可讨论长期核心持平。
+
+---
+
+## 2026-10-26 B 执行层审计状态
+
+- B 的 paper/live 计划已经逐行对齐：`combined_live_preview.py --profile b`
+  在当前 B 状态下 `row_parity exact=true`、`kept_parity exact=true`（本次 8/8），
+  live dry-run 同样 8 kept，预算和 $500 event cap 均通过。
+- 实盘执行器与 paper 共用 `combined_shadow.quote_combined`；partial fill 保留
+  residual，保护性撤单失败不推进 fill cursor，redeem 在 quote/reconcile 之后。
+- B ledger：real mismatch 0 / stale 0 / duplicate fill 0；queue replay 在 queue
+  模式下与 paper 都是 0 fills。B paper 仍 **0 fills**，所以“成交级” parity 尚未
+  被真实前向成交验证，只能确认报价/预算/执行顺序一致。
+- 旧 B 数字（8.964c / 10.247c）来自污染的 `gt.jsonl`，已作废；clean 口径见
+  `FINDINGS.md` §520：8 窗 7.243c、OOS 5.562c、120h 7.337c。
+- 仍 **NO-GO**。双 gate：120h **2026-10-30 18:27 CST**，30d
+  **2026-11-24 18:27 CST**；`CONCLUSION_READY=false`，且 10-23/24 结算覆盖
+  未满。禁止 `--live --confirm-live`，禁止上杠杆。
+
+只有以下全部满足后才讨论小额实盘：
+
+1. `live_combined.py --profile b --check-live-gates` 返回 0；
+2. 120h + 30d 两个 PASS marker 的官方首报价一致；
+3. `CONCLUSION_READY.json` 为 true（含 10-23/24 100% 结算）；
+4. B paper 至少有真实前向 fills 和完整 ledger 对账；
+5. 独立小额 live 演练通过，资金为自有现金且不超过冻结 profile 的 $7.5k cap。

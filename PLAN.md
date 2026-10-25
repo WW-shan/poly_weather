@@ -1993,3 +1993,27 @@ RunAtLoad+KeepAlive)托管,跨登录/重启自动拉起;`nohup ... &` 在本机�
 - 仍 **NO-GO，不碰真钱、不加杠杆**。等 10-24 OOS、完整 strict 0/1、
   120h/30d gate；若最终选择该臂，账户建议 **$10k 自有现金**，先跑
   $7.5k cap，保留 25% 结算缓冲。
+
+## 2026-10-26 审计后的执行计划（当前唯一有效版本）
+
+1. **冻结 B 参数**：不新增 size/价带/sleeve 变体，不改 `combined_live_preview.B`，
+   不上杠杆。B 仍是唯一主候选。
+2. **等真实结算**：10-20、10-21、10-22 已 100% 结算并通过 6/6 验收；
+   10-23/10-24 仍分别 151/159、127/135，主要等香港 CLOB 关闭。
+   `CONCLUSION_READY` 在 23/24 达到 100% 前保持 false。
+3. **等 B 前向 gate**：官方首报价 `2026-10-25T10:27:03Z` 不变。
+   - 120h gate：**2026-10-30 18:27 CST**
+   - 30d gate：**2026-11-24 18:27 CST**
+   - 期间只看 paper 心跳、成交、结算覆盖和 ledger；不调参、不重启 state。
+4. **实盘前最后检查**：只有双 gate + `CONCLUSION_READY=true` 同时满足，才做
+   `live_combined.py --profile b --check-live-gates`；之后仍需小额 live 演练。
+   当前 B paper 为 0 fills，历史正结果不能替代前向。
+5. **数据维护**：`gt.jsonl` 已清掉 63,138 条 condition 污染/重复；sweeper 已
+   校验 asset 归属。旧 `data/shadow`/`shadow_vg` 的 170/174 组重复 fill 已标记
+   legacy，不能用于新结论；明确失效的回测目录已移入
+   `data/research/_quarantine_2026-10-25/`。
+6. **后续研究（gate 通过前不做）**：如要重跑 95 个备选窗口，必须使用清理后的
+   tape 和当前 loader，输出新目录；旧目录数字全部作废。不得用 10-23/24 未结算
+   数据调参。
+
+**当前判定：NO-GO。**

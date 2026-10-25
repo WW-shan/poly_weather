@@ -17605,3 +17605,95 @@ bootstrap（$7.5K cap，未决成本首日扣除；不含盘中 mark）：
 证据：`scripts/combined_live_preview.py`、`scripts/live_combined.py`、
 `/tmp/b_preview.json`（临时只读预览）、
 `forward_gap_all_2026-10-25T1930Z.json`。
+
+## 520. 2026-10-26 全链路数据审计：gt condition 污染、sweep 队列、结算缓存与 B clean 重跑
+
+这是一次**口径修正**，不是新参数实验。旧 B 数字（8.964c / 10.247c）以及
+2026-10-25 之前所有使用 `gt.jsonl` 的历史回测，均不得再引用。
+
+### 520.1 找到并修复的代码问题
+
+- **钱包级 sweep**：`shadow.process_prints()` 和 `pair_shadow_replay.py` 现在按
+  `(ts, asset, wallet, side)` 合并 tape；同一钱包同一秒多价位是一个 taker
+  sweep，不同钱包同秒是独立订单。
+- **sweep 队列消耗**：queue-ahead 吃掉的量现在跨报价档累计（`used += eaten`）。
+  旧代码会让较低报价档重复使用已经被队首消耗的 sweep 量，产生幽灵成交。
+- **gamma `endDate`**：不再无条件阻止报价。香港市场在 gamma endDate 之后仍
+  `closed=false / accepting_orders=true`，真实可交易性只能由 CLOB/盘口决定；
+  只有显式 horizon 过滤才使用 endDate。
+- **sweeper condition 污染**：gamma 的 `market=` 过滤曾返回其他市场的成交，
+  旧 sweeper 把每笔成交都盖上当前查询市场的 conditionId。现在逐笔校验
+  `asset in {row.yes, row.no}`，外来 asset 直接丢弃。
+- **loader 防御**：`fill_model.load_prints()` 用 asset 作为成交身份并回填权威
+  condition；`shadow.collapse_prints()` 同一 asset 跨 condition 只保留一份；
+  `queue_replay.load_prints()` 用 asset→condition 映射纠正旧行。
+- **结算缓存污染**：测试曾把 `0xwinner` 写进 `data/settled_cache.json`。现在
+  只接受 `0x` + 64 hex 的真实 conditionId；缓存已从 `data/raw` 重建。
+- **天气历史缓存**：`city_history()` 曾永久复用 10-14 的文件，导致
+  `gate_scorecard` 对最近 14/60 天返回 0 个已结算 bucket、验收节点 5 失败。
+  现在缓存 6h 过期；10-20、10-21、10-22 报告重跑后均为 **6/6 ACCEPTED**，
+  10-22 的 gate scorecard Brier 为 **0.0685**。
+- **live/paper 顺序**：live 的 redeem 移到 quote/reconcile 之后，与 paper 的
+  “先处理报价/成交、后结算”一致；部分成交保留 residual；保护性撤单失败时
+  不推进 fill cursor。
+
+### 520.2 数据清理
+
+- `data/tape/gt.jsonl`：清理前 720,317 行；重写 63,138 条错误 condition，
+  删除 63,138 条重复成交；清理后 **657,179** 行。asset→condition 不一致 0、
+  完整键重复 0。原文件备份在
+  `data/research/_quarantine_2026-10-25/gt.jsonl.before_condfix_20261026`。
+- `data/tape/trades.jsonl`：114,961 行，asset→condition 不一致 0、重复 0。
+- `data/settled_cache.json`：19,010 条，非法 ID 0、冲突 0。
+- `books.jsonl`：5,178,397 行，坏 JSON 0；最新 8,570 个条件，价格非法 0，
+  latest age < 10s。
+- `universe_hist.jsonl`：1,002 个快照、1,301,925 行、9,993 个唯一条件，
+  bad end 0、快照内重复 0。
+- 144 个 state 的 tape offset 已按清理后的文件尾对齐；无越界。
+- 明确失效的旧回测目录已移入 `data/research/_quarantine_2026-10-25/`，并写
+  了原因；不再作为证据。
+
+### 520.3 B clean 重跑（唯一当前有效历史口径）
+
+配置不变：q 200、premium 67@0.90、tail 5@0.92、low 150@0.80–0.85/24–48h/
+min-edge 3c、low-first、$7.5k / $500 / 300 条件、weather gate、2× queue、
+wallet sweep dedup。证据：`data/research/end_horizon/final_audit_2026-10-26_final/`。
+
+| 口径 | fills | 股数 | 买入成本 | realized | edge | 正窗 | maxDD | maxinv |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 8 窗 | 751 | 20,960.93 | $17,139.95 | **+$1,518.20** | **7.243c** | **7/8** | $331.78 | $3,300.00 |
+| OOS 10-13/22/23 | 198 | 4,623.40 | $3,829.66 | **+$257.16** | **5.562c** | **3/3** | $67.78 | $1,620.44 |
+| 120h ×4 | 1,293 | 38,179.31 | $31,100.27 | **+$2,801.35** | **7.337c** | **4/4** | $479.72 | $7,480.33 |
+
+- 所有 15 个窗口 `settlement_coverage=1.0`，max event ≤ $500，max inventory
+  ≤ $7,500；按 wallet 计重复 fill 0。
+- 8 窗唯一负窗仍是 10-21：**−$35.05 / −1.284c**；OOS 三窗全正，10-22 为
+  **+$59.80 / 4.271c**（旧污染口径曾把它写成负或高估）。
+- 旧 B 数字作废：617 fills / +$1,481.88 / 8.964c 与 1,267 fills / +$3,765 /
+  10.247c 都不能再引用。
+
+### 520.4 paper / live parity
+
+- `combined_live_preview.py --state-dir ... --profile b`：shadow active 8、
+  live target 8，`row_parity exact=true`、`kept_parity exact=true`，
+  missing/extra 0，预算和 event cap 均 PASS。
+- `live_combined.py --profile b --shadow-state ...` dry-run：8 intents / 8 kept，
+  `placed=8`（dry，不签名），off-grid/undersized 0，未创建 live state。
+- `queue_replay.py --mode queue --validate`：paper 与 replay 都是 0 fills；
+  `ledger_audit` 对 B 为 real mismatch 0 / stale 0 / dup 0。
+- B paper 从官方首报价 `2026-10-25T10:27:03Z` 起仍 **0 fills / 0 positions**；
+  这证明执行层对齐，不代表策略已被前向验证。
+
+### 520.5 仍未解决的问题（不得隐瞒）
+
+- 旧 `data/shadow` / `data/shadow_vg` 的事件日志仍有 **170 / 174 组**历史重复
+  fill（旧崩溃重启和旧 sweep 口径遗留）。它们与 state 内部一致，但无法在
+  不重放历史报价区间的情况下无损重算，已标记为 legacy；新 B 不使用它们。
+- 10-23 / 10-24 cohort 仍分别只有 **151/159 (95.0%)** 和 **127/135 (94.1%)**
+  结算；主要卡在香港 CLOB 尚未关闭。`CONCLUSION_READY` 仍为 false。
+- B 的 120h gate 在 **2026-10-30 18:27 CST**，30d gate 在
+  **2026-11-24 18:27 CST**；在此之前仍 **NO-GO、不上真钱、不上杠杆、不改参数**。
+
+**最终判定：NO-GO。** B clean 历史结果为正（8 窗 7.24c、120h 7.34c、OOS
+3/3），但这只是历史证据；真实前向 0 fills、双 gate 未过、结算覆盖未满，
+不能据此解锁实盘。

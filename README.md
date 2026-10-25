@@ -265,3 +265,12 @@ Open-Meteo 与 NOAA 的接口可直连。
 | `data/tape/` | 盘口/成交/universe 磁带 |
 | `data/weather/` | 城市表/预报/档位概率 |
 | `data/shadow/` | 影子盘状态与事件 |
+
+## 2026-10-26 数据审计状态
+
+`gt.jsonl` 已清除 63,138 条 condition 污染/重复成交，sweeper 现在逐笔校验
+asset 归属；B clean 历史口径为 8 窗 **7.243c**、OOS **5.562c**、120h
+**7.337c**（证据 `data/research/end_horizon/final_audit_2026-10-26_final/`）。
+B paper/live 报价计划已 8/8 对齐，但 B 真实前向仍是 0 fills，双 gate 未过，
+`CONCLUSION_READY=false`。**仍 NO-GO、不上真钱、不上杠杆。**
+完整审计见 `FINDINGS.md` §520。
