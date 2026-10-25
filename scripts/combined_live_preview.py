@@ -1,21 +1,25 @@
 #!/usr/bin/env python3
-"""Read-only parity preview for a combined q+low live desk.
+"""Shared quote planner and read-only preview for the combined live desk.
 
-This does not place, sign, or cancel orders.  It loads the same tape/universe
-as ``live.py``, takes inventory from an existing combined shadow state, runs
-``combined_shadow.quote_combined``, and converts the merged rows into live
-order intents.  The output is intended to be diffed against the shadow's
-resting intervals and to catch tick/min-size/shared-event-cap violations before
-the live execution path is implemented.
+The live executor and this preview must not re-implement the paper strategy.
+Both call ``combined_shadow.quote_combined`` with the same tail5 sleeve
+configuration, then apply the live-only execution checks:
 
-Run:
-  python3 scripts/combined_live_preview.py \
-    --state-dir data/shadow_combined_qbase5_tail5_low_m3_s150_lowfirst_8095
+  * tick snap and exchange minimum size;
+  * de-duplicate equal (token, price) rows produced by both sleeves;
+  * shared notional budget (including existing inventory cost);
+  * shared city-date event cap before an order is allowed to rest.
+
+No order is signed, placed, or cancelled here.  Real-money execution lives in
+``live_combined.py``; this module only builds and audits intents.
 """
 import argparse
+import collections
 import json
+import math
 import os
 import sys
+import time
 
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -27,19 +31,121 @@ import live
 import shadow
 
 
+# Canonical command for:
+# shadow_combined_qbase5_tail5_low_m3_s150_lowfirst_8095
 TAIL5 = dict(
     q_base_size=5, q_fav_size=200, q_fav_size_min=0.88,
     q_premium_size=67, q_premium_size_min=0.90,
     q_tail_size=5, q_tail_size_min=0.92,
     q_min_leg=0.85, q_max_leg=0.95,
     q_min_hours=3, q_max_hours=12,
+    q_improve=0,
     low_size=150, low_min_edge=0.03,
-    exposure=7500, max_event=500, max_quotes=300,
+    low_min_leg=0.80, low_max_leg=0.85, low_improve=0,
+    sleeve_priority='low-q',
+    exposure=7500, max_event=500, max_quotes=300, book_keep=300,
+)
+
+SIZE_DECIMALS = 2       # v2 order size is floored to 0.01 shares
+
+
+# Capture the untouched engine defaults once.  configure_tail5() is then
+# idempotent and cannot inherit a previous preview's overrides.
+_DEFAULT_Q = dict(cs.Q_CFG)
+_DEFAULT_LOW = dict(cs.LOW_CFG)
+_DEFAULT_COMBINED = dict(cs.COMBINED_CFG)
+
+
+CFG_SPECS = (
+    ('--q-base-size', 'q_base_size', float,
+     'q sleeve size below q-fav-size-min (default 5)'),
+    ('--q-fav-size', 'q_fav_size', float,
+     'q sleeve favourite size at/above q-fav-size-min (default 200)'),
+    ('--q-fav-size-min', 'q_fav_size_min', float,
+     'q favourite price floor (default 0.88)'),
+    ('--q-premium-size', 'q_premium_size', float,
+     'q premium size at/above q-premium-size-min (default 67)'),
+    ('--q-premium-size-min', 'q_premium_size_min', float,
+     'q premium price floor (default 0.90)'),
+    ('--q-tail-size', 'q_tail_size', float,
+     'q micro-tail size at/above q-tail-size-min (default 5)'),
+    ('--q-tail-size-min', 'q_tail_size_min', float,
+     'q micro-tail price floor (default 0.92)'),
+    ('--q-min-leg', 'q_min_leg', float,
+     'q sleeve minimum leg price (default 0.85)'),
+    ('--q-max-leg', 'q_max_leg', float,
+     'q sleeve maximum leg price (default 0.95)'),
+    ('--q-min-hours', 'q_min_hours', float,
+     'q sleeve minimum hours to expiry (default 3)'),
+    ('--q-max-hours', 'q_max_hours', float,
+     'q sleeve maximum hours to expiry (default 12)'),
+    ('--q-improve', 'q_improve', int,
+     'q sleeve touch improvement in ticks (default 0=join)'),
+    ('--low-size', 'low_size', float,
+     'low sleeve size (default 150)'),
+    ('--low-min-edge', 'low_min_edge', float,
+     'low sleeve initiation edge (default 0.03)'),
+    ('--low-min-leg', 'low_min_leg', float,
+     'low sleeve minimum leg price (default 0.80)'),
+    ('--low-max-leg', 'low_max_leg', float,
+     'low sleeve maximum leg price (default 0.85)'),
+    ('--low-improve', 'low_improve', int,
+     'low sleeve touch improvement in ticks (default 0=join)'),
+    ('--max-exposure', 'exposure', float,
+     'shared filled-inventory + resting-order notional cap (default 7500)'),
+    ('--max-event', 'max_event', float,
+     'shared city-date event cost cap (default 500)'),
+    ('--max-quotes', 'max_quotes', int,
+     'combined cap on unique quoted conditions (default 300)'),
+    ('--book-keep', 'book_keep', float,
+     'maximum quote-book age in seconds (default 300)'),
 )
 
 
+def add_config_args(ap, defaults=None):
+    """Add the canonical tail5 overrides to an argparse parser."""
+    d = dict(TAIL5 if defaults is None else defaults)
+    for flag, dest, typ, help_text in CFG_SPECS:
+        ap.add_argument(flag, dest=dest, type=typ, default=d.get(dest),
+                        help=help_text)
+    ap.add_argument('--sleeve-priority', choices=('q-low', 'low-q'),
+                    dest='sleeve_priority',
+                    default=d.get('sleeve_priority', 'low-q'),
+                    help='shared exposure allocation order (default low-q)')
+    return ap
+
+
+def config_from_args(args, base=None):
+    """Build a complete config dict from parsed CLI overrides."""
+    out = dict(TAIL5 if base is None else base)
+    for _flag, dest, _typ, _help in CFG_SPECS:
+        value = getattr(args, dest, None)
+        if value is not None:
+            out[dest] = value
+    priority = getattr(args, 'sleeve_priority', None)
+    if priority:
+        out['sleeve_priority'] = priority
+    return out
+
+
 def configure_tail5(cfg=None):
-    cfg = dict(TAIL5 if cfg is None else cfg)
+    """Load the exact q+low sleeve configuration used by the shadow arm."""
+    cfg = dict(TAIL5)
+    cfg.update(cfg or {})
+
+    cs.Q_CFG.clear()
+    cs.Q_CFG.update(_DEFAULT_Q)
+    cs.LOW_CFG.clear()
+    cs.LOW_CFG.update(_DEFAULT_LOW)
+    cs.COMBINED_CFG.clear()
+    cs.COMBINED_CFG.update(_DEFAULT_COMBINED)
+    cs.Q_CFG['max_exposure'] = float(cfg['exposure'])
+    cs.Q_CFG['max_event_exposure'] = float(cfg['max_event'])
+    cs.LOW_CFG['max_exposure'] = float(cfg['exposure'])
+    cs.LOW_CFG['max_event_exposure'] = float(cfg['max_event'])
+    cs.COMBINED_CFG['max_exposure'] = float(cfg['exposure'])
+    cs.COMBINED_CFG['max_event_exposure'] = float(cfg['max_event'])
+
     cs.configure_sleeves(
         q_base_size=cfg['q_base_size'], q_fav_size=cfg['q_fav_size'],
         q_fav_size_min=cfg['q_fav_size_min'],
@@ -48,102 +154,255 @@ def configure_tail5(cfg=None):
         q_tail_size=cfg['q_tail_size'], q_tail_size_min=cfg['q_tail_size_min'],
         q_min_leg=cfg['q_min_leg'], q_max_leg=cfg['q_max_leg'],
         q_min_hours=cfg['q_min_hours'], q_max_hours=cfg['q_max_hours'],
-        low_size=cfg['low_size'], low_min_edge=cfg['low_min_edge'])
-    cs.configure_priority(('low', 'q'))
-    for arm_cfg in (cs.Q_CFG, cs.LOW_CFG, cs.COMBINED_CFG):
-        arm_cfg['max_exposure'] = cfg['exposure']
-        arm_cfg['max_event_exposure'] = cfg['max_event']
-        arm_cfg['max_quotes'] = cfg['max_quotes']
+        q_improve=cfg['q_improve'],
+        low_size=cfg['low_size'], low_min_edge=cfg['low_min_edge'],
+        low_min_leg=cfg['low_min_leg'], low_max_leg=cfg['low_max_leg'],
+        low_improve=cfg['low_improve'])
+    cs.configure_priority(tuple(cfg['sleeve_priority'].split('-')))
     return cfg
 
 
-def event_of(cond, books, positions=None):
-    b = (books or {}).get(cond) or {}
+def event_of(cond, books, positions=None, books_last=None):
+    b = ((books or {}).get(cond) or (books_last or {}).get(cond) or {})
     slug = b.get('slug') or ((positions or {}).get(cond) or {}).get('slug')
     return shadow.event_key(slug) if slug else cond
 
 
-def event_costs(intents, positions, books):
+def event_costs(intents, positions, books, books_last=None):
     costs = {}
     for cond, pos in (positions or {}).items():
-        ev = event_of(cond, books, positions)
-        costs[ev] = costs.get(ev, 0.0) + float(pos.get('yes_cost', 0.0)) + \
-            float(pos.get('no_cost', 0.0))
+        ev = event_of(cond, books, positions, books_last)
+        costs[ev] = costs.get(ev, 0.0) + \
+            float(pos.get('yes_cost', 0.0)) + float(pos.get('no_cost', 0.0))
+    for intent in intents or ():
+        ev = event_of(intent['cond'], books, positions, books_last)
+        costs[ev] = costs.get(ev, 0.0) + \
+            float(intent['price']) * float(intent['size'])
     return costs
 
 
-def cap_intents_by_event(intents, positions, books, max_event):
-    """Apply the shared event cap BEFORE resting orders are placed.
+def cap_intents_by_event(intents, positions, books, max_event,
+                         books_last=None, min_size=5.0):
+    """Apply the shared city-date cap BEFORE resting orders are placed.
 
-    The shadow fill loop caps event exposure at fill time.  A live desk can
-    rest both sleeves' quotes at once, so it must cap the merged intent set too.
+    The shadow fill loop can accept a partial fill up to the remaining event
+    room.  Live must reserve that room up front, otherwise two resting sleeves
+    could both fill and exceed the same cap before the next reconcile.  When a
+    row does not fit, resize it down to the remaining room if that leaves at
+    least the exchange minimum; otherwise drop it.
     """
-    costs = event_costs(intents, positions, books)
+    if max_event is None:
+        return list(intents or ()), []
+    costs = {}
+    for cond, pos in (positions or {}).items():
+        ev = event_of(cond, books, positions, books_last)
+        costs[ev] = costs.get(ev, 0.0) + \
+            float(pos.get('yes_cost', 0.0)) + float(pos.get('no_cost', 0.0))
+
     kept, trimmed = [], []
-    for intent in intents:
-        ev = event_of(intent['cond'], books, positions)
-        cost = float(intent['price']) * float(intent['size'])
-        room = float(max_event) - costs.get(ev, 0.0)
+    for intent in intents or ():
+        ev = event_of(intent['cond'], books, positions, books_last)
+        price = float(intent['price'])
+        size = float(intent['size'])
+        room = max(0.0, float(max_event) - costs.get(ev, 0.0))
+        cost = price * size
         if cost <= room + 1e-9:
             kept.append(intent)
             costs[ev] = costs.get(ev, 0.0) + cost
+            continue
+
+        factor = 10 ** SIZE_DECIMALS
+        fit = math.floor((room / price if price > 1e-12 else 0.0)
+                         * factor + 1e-9) / factor
+        if fit >= float(min_size) - 1e-9:
+            adjusted = dict(intent, size=fit)
+            kept.append(adjusted)
+            costs[ev] = costs.get(ev, 0.0) + price * fit
+            trimmed.append(dict(intent, event=ev, room=round(room, 6),
+                                kept_size=fit, reason='resized'))
         else:
-            trimmed.append(dict(intent, event=ev, room=max(0.0, room)))
+            trimmed.append(dict(intent, event=ev, room=round(room, 6),
+                                reason='dropped'))
     return kept, trimmed
 
 
+def _merge_sleeves(dst, row):
+    sizes = dict(dst.get('sleeve_sizes') or {})
+    for sleeve, size in (row.get('sleeve_sizes') or {}).items():
+        sizes[sleeve] = sizes.get(sleeve, 0.0) + float(size)
+    dst['sleeve_sizes'] = sizes
+    dst['sleeves'] = list(dict.fromkeys(
+        list(dst.get('sleeves') or []) + list(row.get('sleeves') or [])))
+
+
 def rows_to_intents(rows, tick, tok, min_size=5.0):
-    intents, off_grid, undersized = [], [], []
+    """Convert merged quote rows into executable BUY intents.
+
+    Equal (condition, leg, token, price) rows are merged into one order.  The
+    combined quote planner already does this, but keeping the guard here makes
+    the live path safe if a future sleeve adds another row source.
+    """
+    intents = collections.OrderedDict()
+    off_grid, undersized = [], []
+    duplicates = 0
     for row in rows:
         cond = row['cond']
         t = float(tick.get(cond) or row.get('tick') or 0.001)
-        price = live.snap_price(float(row['price']), t)
-        size = float(row['size'])
-        if price <= 0 or price >= 1 or abs(round(price / t) * t - price) > 1e-6:
-            off_grid.append(row)
+        raw_price = float(row['price'])
+        price = live.snap_price(raw_price, t)
+        size = math.floor(float(row['size']) * 100 + 1e-9) / 100
+        if (price <= 0 or price >= 1
+                or abs(round(price / t) * t - price) > 1e-6):
+            off_grid.append(dict(row, tick=t, snapped=price))
             continue
-        if size < float(min_size):
+        if size < float(min_size) - 1e-9:
             undersized.append(row)
             continue
         pair = tok.get(cond) or ()
         token = pair[0] if row['leg'] == 'yes' else pair[1]
         if not token:
-            off_grid.append(row)
+            off_grid.append(dict(row, reason='missing token'))
             continue
-        intents.append(dict(cond=cond, leg=row['leg'], token=token,
-                            price=price, size=size, tick=t,
-                            sleeves=row.get('sleeves'),
-                            sleeve_sizes=row.get('sleeve_sizes')))
-    return intents, off_grid, undersized
+        key = (str(token), round(price, 8), cond, row['leg'])
+        if key in intents:
+            dst = intents[key]
+            dst['size'] = round(dst['size'] + size, 8)
+            _merge_sleeves(dst, row)
+            duplicates += 1
+            continue
+        intents[key] = dict(
+            cond=cond, leg=row['leg'], token=token, price=price, size=size,
+            tick=t, raw_price=raw_price,
+            price_snapped=abs(price - raw_price) > 1e-9,
+            sleeves=list(row.get('sleeves') or []),
+            sleeve_sizes=dict(row.get('sleeve_sizes') or {}))
+    return list(intents.values()), off_grid, undersized, duplicates
+
+
+def prepare_state(st, positions, tok, books=None):
+    """Build the quote-engine state without changing the caller's positions."""
+    qstate = dict(st)
+    qstate['positions'] = positions or {}
+    qstate['_end'] = shadow.merge_ends(st.get('_end'), tok.get('_end'))
+    missing = [cond for cond, pos in qstate['positions'].items()
+               if 'end' not in pos and (pos.get('yes', 0) > 1e-9
+                                         or pos.get('no', 0) > 1e-9)]
+    if missing:
+        qstate['_end'] = shadow.merge_ends(
+            qstate['_end'], shadow.historical_ends(missing))
+    shadow.freeze_ends(qstate, qstate['_end'])
+    if books:
+        last = dict(st.get('_books_last') or {})
+        last.update(books)
+        qstate['_books_last'] = last
+    return qstate
+
+
+def build_intents(books, tok, vol, tick, pys, st, cfg):
+    positions = st.get('positions') or {}
+    inv_cost = sum(float(pos.get('yes_cost', 0.0))
+                   + float(pos.get('no_cost', 0.0))
+                   for pos in positions.values())
+    budget = max(0.0, float(cfg['exposure']) - inv_cost)
+    rows, rows_notional = cs.quote_combined(
+        books, tok, vol, pys, st, tick, budget,
+        max_quotes=cfg['max_quotes'])
+    intents, off_grid, undersized, duplicates = rows_to_intents(
+        rows, tick, tok)
+    kept, trimmed = cap_intents_by_event(
+        intents, positions, books, cfg['max_event'],
+        books_last=st.get('_books_last'))
+    kept_notional = sum(float(intent['price']) * float(intent['size'])
+                        for intent in kept)
+    costs = event_costs(kept, positions, books, st.get('_books_last'))
+    max_event_usage = max(costs.values(), default=0.0)
+    event_dropped = sum(1 for row in trimmed
+                        if row.get('reason') == 'dropped')
+    event_resized = sum(1 for row in trimmed
+                        if row.get('reason') == 'resized')
+    return dict(
+        rows=rows, intents=intents, kept=kept, trimmed=trimmed,
+        inventory_cost=inv_cost, budget=budget,
+        rows_notional=rows_notional, kept_notional=kept_notional,
+        budget_ok=kept_notional <= budget + 1e-6,
+        event_cap=float(cfg['max_event']),
+        max_event_usage=max_event_usage,
+        event_cap_ok=max_event_usage <= float(cfg['max_event']) + 1e-6,
+        off_grid=off_grid, undersized=undersized,
+        event_dropped=event_dropped, event_resized=event_resized,
+        duplicate_merges=duplicates,
+        price_snapped=sum(1 for intent in intents
+                          if intent.get('price_snapped')))
+
+
+def compare_rows_to_intervals(rows, intervals, price_tol=1e-6,
+                              size_tol=1e-6):
+    """Audit a planner row set against the shadow's active intervals."""
+    def key(obj):
+        return (obj['cond'], obj['leg'], round(float(obj['price']), 6),
+                round(float(obj['size']), 4))
+
+    want = collections.Counter(key(row) for row in rows)
+    have = collections.Counter(key(iv) for iv in intervals)
+    return dict(
+        expected=sum(want.values()), actual=sum(have.values()),
+        missing=sum((want - have).values()),
+        extra=sum((have - want).values()),
+        exact=(want == have),
+        missing_sample=list((want - have).elements())[:5],
+        extra_sample=list((have - want).elements())[:5],
+        price_tol=price_tol, size_tol=size_tol)
 
 
 def preview(state_dir, cfg=None):
     cfg = configure_tail5(cfg)
     live.HIGHEST_ONLY = True
-    books, tok, vol, tick, pys = live.load_ctx()
-    state = json.load(open(os.path.join(state_dir, 'state.json')))
-    state['_end'] = shadow.merge_ends(state.get('_end'), tok.get('_end'))
-    positions = state.get('positions') or {}
-    inv_cost = sum(float(p.get('yes_cost', 0.0)) + float(p.get('no_cost', 0.0))
-                   for p in positions.values())
-    budget = max(0.0, float(cfg['exposure']) - inv_cost)
-    rows, used = cs.quote_combined(books, tok, vol, pys, state, tick,
-                                   budget, max_quotes=cfg['max_quotes'])
-    intents, off_grid, undersized = rows_to_intents(rows, tick, tok)
-    kept, trimmed = cap_intents_by_event(intents, positions, books,
-                                         cfg['max_event'])
+    with open(os.path.join(state_dir, 'state.json')) as fh:
+        state = json.load(fh)
+    active = [iv for iv in state.get('intervals') or []
+              if iv.get('t1') is None]
+    snapshot_ts = max([iv['t0'] for iv in active] or [time.time()])
+    keep = float(cfg['book_keep'])
+    books = {cond: book for cond, book in
+             (state.get('_books_last') or {}).items()
+             if snapshot_ts - float(book.get('ts') or 0) <= keep}
+    _uni, tok, vol, tick = shadow.load_universe()
+    tok, vol, tick = shadow.highest_only_filter(_uni, tok, vol, tick)
+    pys = shadow.load_pyes()[0] if shadow.GATE else {}
+    if not state.get('_mid_hist'):
+        cs.load_prewarm(state)
+    shadow.update_mid_hist(state, books, snapshot_ts)
+    state = prepare_state(state, state.get('positions') or {}, tok, books)
+    out = build_intents(books, tok, vol, tick, pys, state, cfg)
+    parity = compare_rows_to_intervals(out['rows'], active)
     return dict(
         state_dir=state_dir,
-        inventory_cost=round(inv_cost, 2),
-        budget=round(budget, 2),
-        quoted_notional=round(used, 2),
-        rows=len(rows), intents=len(intents),
-        kept=len(kept), event_trimmed=len(trimmed),
-        off_grid=len(off_grid), undersized=len(undersized),
-        q_rows=sum(1 for r in rows if 'q' in (r.get('sleeves') or [])),
-        low_rows=sum(1 for r in rows if 'low' in (r.get('sleeves') or [])),
-        intents_sample=kept[:8],
-        event_trimmed_sample=trimmed[:5],
+        snapshot_ts=int(snapshot_ts),
+        state_age_s=round(time.time() - snapshot_ts, 1),
+        books=len(books),
+        inventory_cost=round(out['inventory_cost'], 2),
+        budget=round(out['budget'], 2),
+        rows_notional=round(out['rows_notional'], 2),
+        kept_notional=round(out['kept_notional'], 2),
+        budget_ok=out['budget_ok'],
+        event_cap=out['event_cap'],
+        max_event_usage=round(out['max_event_usage'], 2),
+        event_cap_ok=out['event_cap_ok'],
+        rows=len(out['rows']), intents=len(out['intents']),
+        kept=len(out['kept']), event_trimmed=len(out['trimmed']),
+        event_dropped=out['event_dropped'],
+        event_resized=out['event_resized'],
+        off_grid=len(out['off_grid']), undersized=len(out['undersized']),
+        duplicate_merges=out['duplicate_merges'],
+        price_snapped=out['price_snapped'],
+        q_rows=sum(1 for row in out['rows']
+                   if 'q' in (row.get('sleeves') or [])),
+        low_rows=sum(1 for row in out['rows']
+                     if 'low' in (row.get('sleeves') or [])),
+        shadow_active=len(active),
+        row_parity=parity,
+        intents_sample=out['kept'][:8],
+        event_trimmed_sample=out['trimmed'][:5],
         note='READ-ONLY preview; no orders placed or signed',
     )
 
@@ -152,12 +411,14 @@ def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument('--state-dir', required=True)
     ap.add_argument('--json', default=None)
-    a = ap.parse_args(argv)
-    out = preview(a.state_dir)
+    add_config_args(ap)
+    args = ap.parse_args(argv)
+    out = preview(args.state_dir, config_from_args(args))
     print(json.dumps(out, indent=1, default=str))
-    if a.json:
-        json.dump(out, open(a.json, 'w'), indent=1, default=str)
-        print('wrote', a.json)
+    if args.json:
+        with open(args.json, 'w') as fh:
+            json.dump(out, fh, indent=1, default=str)
+        print('wrote', args.json)
 
 
 if __name__ == '__main__':

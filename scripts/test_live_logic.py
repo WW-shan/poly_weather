@@ -215,6 +215,34 @@ def test_reconcile_tops_up_partial_fill():
     assert n == 0 and c.placed == [], (n, c.placed)
     print("reconcile: fully resting order left alone   : OK")
 
+    # A target that SHRINKS must not leave the old larger order resting.  This
+    # happens after a fill/inventory increase or when the shared event cap
+    # reserves less room this cycle.
+    c = FakeClient(open_orders=[Order('T1', 0.05, id='big', size=10, matched=0)])
+    n = live.reconcile(c, [dict(token='T1', price=0.05, size=5)], live=True)
+    assert n == 1 and abs(c.placed[0]['size'] - 5.0) < 1e-9, c.placed
+    assert ('cancel_orders', ['big']) in c.calls, c.calls
+    print("reconcile: target shrink -> cancel + re-place exact : OK")
+
+    class FailCancel(FakeClient):
+        def cancel_orders(self, *, order_ids):
+            self.calls.append(('cancel_orders', list(order_ids)))
+            return {'canceled': (), 'not_canceled': {order_ids[0]: 'ERROR'}}
+
+    c = FailCancel(open_orders=[Order('T1', 0.05, id='stuck', size=10)])
+    n = live.reconcile(c, [dict(token='T1', price=0.05, size=5)], live=True)
+    assert n == 0 and c.placed == [], (n, c.placed)
+    print("reconcile: failed cancel blocks new orders : OK")
+
+    class FailList(FakeClient):
+        def list_open_orders(self, **kw):
+            raise RuntimeError('listing unavailable')
+
+    c = FailList()
+    n = live.reconcile(c, [dict(token='T1', price=0.05, size=5)], live=True)
+    assert n == 0 and c.placed == [], (n, c.placed)
+    print("reconcile: unknown open orders blocks new orders : OK")
+
 
 def test_fill_detection():
     class T:

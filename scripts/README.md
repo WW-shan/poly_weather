@@ -45,6 +45,8 @@
 | `repair_replay.py` | 按 print 总量封顶重放账本,修正重启导致的旧 print 重复成交 |
 | `cohort_bounds.py` | 枚举未结算条件,给出修正账本下 Δbatch 的方向区间 |
 | `live.py` | 实盘执行层: 默认 dry-run; `--live --confirm-live` + 私钥才真实下单 |
+| `live_combined.py` | q+low 双 sleeve 实盘执行器: 与影子盘共用报价/预算/事件 cap; 默认 dry-run |
+| `combined_live_preview.py` | combined live 共享报价计划与影子快照逐行 parity 审计(只读) |
 | `status.py` | 一条命令看全局(进程/磁带/天气/影子盘/r) |
 
 ## 工具

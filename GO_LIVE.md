@@ -1,30 +1,57 @@
 # 实盘上线清单(GO-LIVE)
 
-## 0. 执行层缺口（2026-10-25 15:5x，最高优先级）
+## 0. Combined 实盘执行层（2026-10-25 15:5x 已接通；仍 NO-GO）
 
-**影子盘能跑不等于实盘能复现。** 当前 `scripts/live.py` 是**单 sleeve
-执行器**：它只调用一次 `shadow.make_quotes`，CLI 没有
-`--q-base-size`、`--q-tail-size`、`--q-premium-size-min` 之外的 q 分层、
-没有 `--low-size/--low-min-edge/--sleeve-priority`，也没有 combined 的
-`quote_combined` 路径；同时缺少 shadow 的 `min_hours_to_end /
-max_hours_to_end` 参数。因此它**不能原样执行 base5/tail5 双 sleeve 候选**，
-也不能保证执行层与影子盘同一报价。
+**代码侧 parity 已完成，但研究 gate 未通过，仍不碰真钱。** 新的
+`scripts/live_combined.py` 是 base5/tail5 双 sleeve 的实盘入口；旧的
+`scripts/live.py` 保留为单 sleeve 兼容路径，不用于 combined 候选。
 
-上真钱前必须完成的最小改动：
+已接通的执行语义：
 
-1. 增加 combined 模式：加载 q + low 两套 CFG，调用
-   `combined_shadow.quote_combined`，共享同一份 inventory / exposure。
-2. 把 `min_hours_to_end`、`max_hours_to_end`、q base/fav/premium/tail、
-   low size/min-edge、low-first 优先级接入 live CLI/CFG。
-3. 在**下单前**执行共享事件 cap；当前 shadow 的 cap 主要在 fill 时生效，
-   若两 sleeve 同时挂同一事件，raced resting orders 仍可能短暂超过 cap。
-4. 把 merged rows 转成 intents 时保留 tick snap、min_size=5、共享预算，
-   并确保两 sleeve 同价行合并后不会被重复下单。
-5. 先做 `--show-config` / 单轮 dry-run，逐字段对比 shadow arm 的报价；
-   没有 parity 证据前不得进入 `--probe-order` 或真钱。
+1. 实盘与影子盘共用 `combined_shadow.quote_combined`，不复制策略公式；
+   canonical 参数在 `combined_live_preview.TAIL5`，与 watchdog 的 tail5
+   命令逐项一致。
+2. q sleeve：base 5、fav 200@0.88、premium 67@0.90、tail 5@0.92、
+   leg 0.85–0.95、3–12h；low sleeve：150 股、min-edge 3c、leg 0.80–0.85、
+   24–48h；`low-q` 分配、$7,500 总 cap、$500 城市-日期 cap、300 条件。
+3. 实盘每轮加载 3h mid-history 预热并更新中间价历史；行情从 books tape
+   增量读取，不再每 30 秒重读 >1GB 文件。
+4. merged rows → intents 保留 tick snap、0.01 股向下取整、5 股最小单、
+   同价去重和共享预算；下单前再执行城市-日期 cap。
+5. 保留真实持仓、成交即撤对侧腿、reconcile 补量、MERGE/赎回和 live lock。
 
-**结论：** 在所有 120h/30d gate 通过之前，以及在 combined live parity
-完成之前，仍然 **NO-GO、不碰真钱**。这不是策略失败，而是执行层尚未接完。
+**Parity 证据（2026-10-25 15:5x–16:0x）：** 对 tail5 影子快照重算，实盘
+目标报价 **78/78 行完全一致**（missing=0、extra=0）；16:00 已有首批
+$125 库存时复验为 **71/71**。两次预算 PASS、事件 cap PASS、
+off-grid=0、undersized=0。由于实盘必须在挂单前预留事件额度，快照中
+3/2 条报价缩量、3/2 条丢弃；这是唯一有意的执行差异，只会降低暴露。
+影子盘的 fill-time cap 无法保护已经同时挂出的两张真实单，因此不能去掉
+这个预扣。
+
+**结论：** combined live parity 已不再是代码阻塞项；当前仍是 **NO-GO**，
+因为 120h/30d 前向 gate、结算覆盖和最终判定尚未通过。`--live` 仍会被
+`data/CONCLUSION_READY.json` 和 live unlock 双重拒绝。
+
+```bash
+# 只读：有效配置 + 当前报价计划
+python3 scripts/live_combined.py --show-config
+
+# 只读：对某个影子快照做逐行 parity 审计
+python3 scripts/combined_live_preview.py \
+  --state-dir data/shadow_combined_qbase5_tail5_low_m3_s150_lowfirst_8095
+
+# dry-run：使用影子库存，不签名/不发单
+python3 scripts/live_combined.py \
+  --shadow-state data/shadow_combined_qbase5_tail5_low_m3_s150_lowfirst_8095 \
+  --no-merge --no-redeem
+
+# dry-run 循环（仍不发单）
+python3 scripts/live_combined.py --loop --minutes 60 --interval 30
+
+# 真钱入口；只有所有 gate 通过并显式解锁后才可运行
+python3 scripts/live_combined.py --loop --minutes 1440 --interval 30 \
+  --live --confirm-live
+```
 
 > **2026-10-23 20:1x 到期宇宙与时距审计（最高优先级）**：旧
 > 4.07/4.35/3.02/3.38 表使用 `--max-end`，只算本窗口到期子集，不是 watchdog
@@ -429,6 +456,8 @@ python3 scripts/live.py --probe-order --live --confirm-live
 #            确认 /order 接受后立即撤单。风险≈0。
 #    通过: 订单被 ACCEPTED(不是 Rejected)，且撤单成功
 
+# 注意：下面两步是旧单-sleeve 路径。执行 base5/tail5 时改用
+# `python3 scripts/live_combined.py --loop ...`（见 §0 canonical 命令）。
 # ⑤ 小额真机循环
 python3 scripts/live.py --loop --interval 90 --merge --redeem         # 先 dry-run 看意图
 #    dry-run 会打印意图样本 + `off-grid|undersized|out-of-range` 计数,该计数必须为 0
@@ -585,6 +614,10 @@ python3 scripts/test_cohort_mark.py
 5. 演练无异常后才把资金升到 $8k;`ALLOW_LIVE` 只在这一步创建
 
 ### 6.4 实盘启动命令(赢家配置)
+
+> **2026-10-25 起：** 本节与 §6.5 保留的是旧单-sleeve `live.py` 命令。
+> 当前 base5/tail5 双 sleeve 候选必须使用 `scripts/live_combined.py`；
+> 两套入口不要混跑，也不要让 `live.py` 去执行 combined 参数。
 
 `live.py` 现在支持与 shadow arm **完全相同的配置参数**(`--highest-only /
 --max-exposure / --size / --max-spread / --min-edge / --fav-improve-frac /

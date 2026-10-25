@@ -1,0 +1,272 @@
+#!/usr/bin/env python3
+"""Regression tests for the combined live executor (no network, no auth)."""
+import json
+import os
+import sys
+import tempfile
+import time
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import combined_live_preview as p
+import combined_shadow as cs
+import live
+import live_combined as lc
+import shadow
+
+
+SLUG = 'highest-temperature-in-nyc-on-october-25-2026-20c'
+OTHER = 'highest-temperature-in-london-on-october-25-2026-18c'
+
+
+def _empty_out():
+    return dict(cycle=1, live_mode=False, placed=0,
+                rows=[], intents=[], kept=[], trimmed=[],
+                inventory_cost=0.0, budget=7500.0,
+                rows_notional=0.0, kept_notional=0.0, budget_ok=True,
+                event_cap=500.0, max_event_usage=0.0, event_cap_ok=True,
+                event_dropped=0, event_resized=0,
+                off_grid=[], undersized=[], duplicate_merges=0,
+                price_snapped=0)
+
+
+def test_canonical_config_matches_active_tail5_arm():
+    cfg = lc.configure_tail5()
+    assert cfg['q_base_size'] == 5 and cs.Q_CFG['size'] == 5.0
+    assert cfg['q_fav_size'] == 200 and cs.Q_CFG['fav_size'] == 200.0
+    assert cs.Q_CFG['fav_size_min'] == 0.88
+    assert cs.Q_CFG['premium_size'] == 67.0
+    assert cs.Q_CFG['premium_size_min'] == 0.90
+    assert cs.Q_CFG['tail_size'] == 5.0
+    assert cs.Q_CFG['tail_size_min'] == 0.92
+    assert (cs.Q_CFG['min_leg_price'], cs.Q_CFG['max_leg_price']) == (0.85, 0.95)
+    assert (cs.Q_CFG['min_hours_to_end'], cs.Q_CFG['max_hours_to_end']) == (3.0, 12.0)
+    assert cs.LOW_CFG['size'] == 150.0
+    assert cs.LOW_CFG['min_edge'] == 0.03
+    assert (cs.LOW_CFG['min_leg_price'], cs.LOW_CFG['max_leg_price']) == (0.80, 0.85)
+    assert (cs.LOW_CFG['min_hours_to_end'], cs.LOW_CFG['max_hours_to_end']) == (24, 48)
+    assert tuple(cs.SLEEVE_ORDER) == ('low', 'q')
+    assert cs.Q_CFG['max_exposure'] == cs.LOW_CFG['max_exposure'] == 7500.0
+    assert cs.Q_CFG['max_event_exposure'] == cs.LOW_CFG['max_event_exposure'] == 500.0
+    assert live.HIGHEST_ONLY is True
+    assert live.CFG['min_size'] == 5 and live.CFG['book_keep'] == 300.0
+    assert shadow.GATE is True
+
+
+def test_cli_defaults_round_trip_to_same_config():
+    args = lc.build_parser().parse_args([])
+    cfg = p.config_from_args(args)
+    assert cfg == p.TAIL5
+    args = lc.build_parser().parse_args([
+        '--low-size', '300', '--max-event', '1000', '--sleeve-priority', 'q-low',
+        '--q-tail-size', '7', '--q-max-hours', '24'])
+    cfg = p.config_from_args(args)
+    assert cfg['low_size'] == 300 and cfg['max_event'] == 1000
+    assert cfg['sleeve_priority'] == 'q-low'
+    assert cfg['q_tail_size'] == 7 and cfg['q_max_hours'] == 24
+
+
+def test_build_intents_uses_shared_event_cap_across_sleeves():
+    cfg = p.configure_tail5(dict(p.TAIL5, max_event=500.0))
+    books = {'c1': {'slug': SLUG}, 'q1': {'slug': OTHER}}
+    tok = {'c1': ('y1', 'n1'), 'q1': ('yq', 'nq')}
+    rows = [
+        dict(cond='c1', leg='no', price=0.80, size=150.0,
+             sleeves=['low'], sleeve_sizes={'low': 150.0}),
+        dict(cond='q1', leg='no', price=0.90, size=200.0,
+             sleeves=['q'], sleeve_sizes={'q': 200.0}),
+    ]
+    st = dict(positions={'p1': dict(yes_cost=400.0, no_cost=0.0)},
+              _books_last={'p1': {'slug': SLUG}})
+    old = cs.quote_combined
+    try:
+        cs.quote_combined = lambda *a, **k: (rows, 300.0)
+        out = p.build_intents(books, tok, {}, {'c1': 0.01, 'q1': 0.01},
+                              {}, st, cfg)
+    finally:
+        cs.quote_combined = old
+    assert len(out['kept']) == 2
+    c1 = next(x for x in out['kept'] if x['cond'] == 'c1')
+    assert c1['size'] == 125.0                 # room=$100 at $0.80
+    assert len(out['trimmed']) == 1
+    assert out['trimmed'][0]['reason'] == 'resized'
+    assert out['max_event_usage'] <= 500.0 + 1e-9
+    assert out['event_cap_ok'] and out['budget_ok']
+
+
+def test_row_parity_audit_is_exact_on_same_rows():
+    rows = [
+        dict(cond='c1', leg='no', price=0.80, size=150.0),
+        dict(cond='c2', leg='yes', price=0.91, size=5.0),
+    ]
+    intervals = [
+        dict(cond='c1', leg='no', price=0.80, size=150.0, t0=1),
+        dict(cond='c2', leg='yes', price=0.91, size=5.0, t0=1),
+    ]
+    audit = p.compare_rows_to_intervals(rows, intervals)
+    assert audit['exact'] and not audit['missing'] and not audit['extra']
+    intervals[0] = dict(intervals[0], size=149.0)
+    audit = p.compare_rows_to_intervals(rows, intervals)
+    assert not audit['exact'] and audit['missing'] == 1 and audit['extra'] == 1
+
+
+def test_summary_reports_counts_not_quote_lists():
+    out = _empty_out()
+    out['rows'] = [1, 2, 3]
+    out['intents'] = [1, 2]
+    out['kept'] = [1]
+    out['trimmed'] = [1, 2]
+    out['off_grid'] = [1]
+    out['undersized'] = []
+    out['placed'] = 1
+    result = lc.summary(out)
+    assert result['rows'] == 3 and result['intents'] == 2
+    assert result['kept'] == 1 and result['event_adjusted'] == 2
+    assert result['off_grid'] == 1 and result['undersized'] == 0
+
+
+def test_context_loader_is_incremental_and_keeps_latest_book():
+    old_books = shadow.BOOKS_FILE
+    old_uni = shadow.load_universe
+    old_pyes = shadow.load_pyes
+    old_gate = shadow.GATE
+    old_highest = live.HIGHEST_ONLY
+    tmp = tempfile.TemporaryDirectory()
+    path = os.path.join(tmp.name, 'books.jsonl')
+    try:
+        now = int(time.time())
+        with open(path, 'w') as fh:
+            fh.write(json.dumps(dict(cond='c1', ts=now, slug=SLUG,
+                                     yes_bid=0.4, yes_ask=0.42,
+                                     no_bid=0.58, no_ask=0.60,
+                                     yes_bid_sz=1, no_bid_sz=1)) + '\n')
+        shadow.BOOKS_FILE = path
+        shadow.GATE = False
+        live.HIGHEST_ONLY = False
+        uni = [dict(conditionId='c1', yes='y1', no='n1', tick=0.01,
+                    vol24=100, end='2026-10-26T12:00:00Z')]
+        shadow.load_universe = lambda: (
+            uni,
+            {'c1': ('y1', 'n1'), '_end': {'c1': uni[0]['end']}},
+            {'c1': 100}, {'c1': 0.01})
+        shadow.load_pyes = lambda: ({'c1': 0.5}, {})
+
+        st = {}
+        loader = lc.ContextLoader(seed_bytes=1024, max_lag_bytes=1024 * 1024)
+        books, tok, _vol, _tick, _pys = loader.load(st)
+        assert books['c1']['yes_bid'] == 0.4
+        first_off = st['book_off']
+
+        with open(path, 'a') as fh:
+            fh.write(json.dumps(dict(cond='c1', ts=now + 1, slug=SLUG,
+                                     yes_bid=0.5, yes_ask=0.52,
+                                     no_bid=0.48, no_ask=0.50,
+                                     yes_bid_sz=1, no_bid_sz=1)) + '\n')
+        books, tok, _vol, _tick, _pys = loader.load(st)
+        assert books['c1']['yes_bid'] == 0.5
+        assert st['book_off'] > first_off
+        assert tok['c1'] == ('y1', 'n1')
+    finally:
+        shadow.BOOKS_FILE = old_books
+        shadow.load_universe = old_uni
+        shadow.load_pyes = old_pyes
+        shadow.GATE = old_gate
+        live.HIGHEST_ONLY = old_highest
+        tmp.cleanup()
+
+
+def test_dry_run_reloads_context_each_cycle():
+    cfg = p.configure_tail5()
+    loads = []
+
+    class Loader:
+        def load(self, _st):
+            loads.append(1)
+            return {}, {'_end': {}}, {}, {}, {}
+
+    old_build = p.build_intents
+    try:
+        p.build_intents = lambda *a, **k: _empty_out()
+        st = dict(_dry_positions={})
+        out1 = lc.run_cycle(None, False, st, loader=Loader(), cfg=cfg,
+                            do_merge=False, do_redeem=False)
+        out2 = lc.run_cycle(None, False, st, loader=Loader(), cfg=cfg,
+                            do_merge=False, do_redeem=False)
+    finally:
+        p.build_intents = old_build
+    assert len(loads) == 2
+    assert out1['cycle'] == 1 and out2['cycle'] == 2
+    assert out1['placed'] == 0 and out2['placed'] == 0
+
+
+def test_live_skips_placement_when_protective_cancel_fails():
+    cfg = p.configure_tail5()
+
+    class Loader:
+        def load(self, _st):
+            return {}, {'_end': {}}, {}, {}, {}
+
+    saved = (live.detect_new_fills, live.cancel_opposite, live.fetch_positions,
+             live.inventory_from_positions, live.reconcile, p.build_intents)
+    called = []
+    try:
+        live.detect_new_fills = lambda *a, **k: [dict(asset_id='T1')]
+        live.cancel_opposite = lambda *a, **k: -1
+        live.fetch_positions = lambda *a, **k: []
+        live.inventory_from_positions = lambda *a, **k: {}
+        live.reconcile = lambda *a, **k: called.append(1) or 1
+        p.build_intents = lambda *a, **k: _empty_out()
+        out = lc.run_cycle(None, True, dict(), loader=Loader(), cfg=cfg,
+                           do_merge=False, do_redeem=False)
+    finally:
+        (live.detect_new_fills, live.cancel_opposite, live.fetch_positions,
+         live.inventory_from_positions, live.reconcile, p.build_intents) = saved
+    assert out['placed'] == 0
+    assert not called
+
+
+def test_live_mode_refuses_without_ready_conclusion():
+    old = lc.conclusion_ready
+    try:
+        lc.conclusion_ready = lambda *a, **k: (False, 'test gate')
+        try:
+            lc.main(['--live', '--confirm-live'])
+        except SystemExit as exc:
+            assert exc.code == 2
+        else:
+            raise AssertionError('live mode accepted a non-ready conclusion')
+    finally:
+        lc.conclusion_ready = old
+
+
+def test_live_lock_is_exclusive():
+    tmp = tempfile.TemporaryDirectory()
+    try:
+        path = os.path.join(tmp.name, 'live.lock')
+        first = lc.acquire_live_lock(path)
+        assert first is not None
+        assert lc.acquire_live_lock(path) is None
+        first.close()
+        second = lc.acquire_live_lock(path)
+        assert second is not None
+        second.close()
+    finally:
+        tmp.cleanup()
+
+
+def main():
+    test_canonical_config_matches_active_tail5_arm()
+    test_cli_defaults_round_trip_to_same_config()
+    test_build_intents_uses_shared_event_cap_across_sleeves()
+    test_row_parity_audit_is_exact_on_same_rows()
+    test_summary_reports_counts_not_quote_lists()
+    test_context_loader_is_incremental_and_keeps_latest_book()
+    test_dry_run_reloads_context_each_cycle()
+    test_live_skips_placement_when_protective_cancel_fails()
+    test_live_mode_refuses_without_ready_conclusion()
+    test_live_lock_is_exclusive()
+    print('combined live executor tests: OK')
+
+
+if __name__ == '__main__':
+    main()

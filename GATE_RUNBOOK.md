@@ -48,6 +48,24 @@
   精确 sleeve 30d P(<4c)=4.78%。tail1–4 因 min_size=5 不可执行。）
 - 低带、fair-value、nowcast 事件、max24/max48、盘口/时间过滤均不晋级
 
+**Tail5 实盘 parity（只读，2026-10-25）：** 实盘入口是
+`scripts/live_combined.py`，不是旧的单 sleeve `live.py`。先跑以下只读命令；
+`row_parity.exact` 必须为 `true`，且 `budget_ok/event_cap_ok` 必须为
+`true`，才可进入 dry-run：
+
+```bash
+python3 scripts/live_combined.py --show-config
+python3 scripts/combined_live_preview.py \
+  --state-dir data/shadow_combined_qbase5_tail5_low_m3_s150_lowfirst_8095
+python3 scripts/live_combined.py \
+  --shadow-state data/shadow_combined_qbase5_tail5_low_m3_s150_lowfirst_8095 \
+  --no-merge --no-redeem
+```
+
+实盘在挂单前预扣 $500 城市-日期 cap；影子盘在 fill 时扣。cap 溢出时实盘
+会缩量/丢弃少量报价，这是有意的真实执行保护，不是参数漂移。该 parity
+**不解除 gate**，tail5 仍等 120h/30d。
+
 ## 时间点（CST）
 
 | 时间 | 动作 |

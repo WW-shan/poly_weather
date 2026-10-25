@@ -16962,3 +16962,38 @@ bootstrap（20k，$7.5K cap）：
 
 证据：`data/research/end_horizon/tail5_8x24_2026-10-25/event_risk_30d.json`；
 `scripts/base5_event_risk.py`。
+
+## 499. combined live parity 接通：目标报价 78/78 行一致；事件 cap 是唯一预扣差异（2026-10-25 15:5x CST）
+
+新增 `scripts/live_combined.py`，实盘不再复制策略公式，而是直接调用
+`combined_shadow.quote_combined`；canonical 参数集中在
+`combined_live_preview.TAIL5`。对 tail5 影子快照（15:52 CST，state age
+15.6s）重算：
+
+| 检查 | 结果 |
+|---|---:|
+| 影子活动报价 / 实盘目标行 | 78 / 78 |
+| 逐行 parity missing / extra | **0 / 0** |
+| off-grid / undersized | **0 / 0** |
+| 共享预算 | PASS |
+| 城市-日期事件 cap | PASS（max $499.99 / $500） |
+| 事件 cap 缩量 / 丢弃 | 3 / 3 |
+
+16:00 复验（tail5 已有 2 fills / $124.56 库存）：目标行 **71/71**，
+missing/extra **0/0**，预算与事件 cap 仍 PASS；缩量/丢弃 2/2。
+
+- **完全相同的是策略与目标报价**：q base5/fav200@0.88/premium67@0.90/
+  tail5@0.92、0.85–0.95、3–12h；low s150/m3/0.80–0.85/24–48h；
+  low-first；$7.5K、$500、300 条件。
+- **唯一有意差异是执行时点**：影子盘在 fill 时扣事件 cap，实盘必须在
+  挂单前预留，否则两张已挂出的真实单可能同时成交并短暂超 cap。因此快照
+  中 3 条报价缩量、3 条丢弃；只会降低暴露，不会放大。
+- 行情改为 books tape 增量读取 + 3h mid-history 预热；dry-run 单轮
+  0.2s 量级，不再每 30s 重读 >1GB。`--live` 仍被 CONCLUSION_READY 和
+  live unlock 双重拒绝（当前 readiness 为 NO-GO）。
+- 这解除的是**代码执行阻塞**，不是策略 gate。tail5 仍只有 0.55h 前向、
+  0 fills；120h/30d 尚未裁决，不能据此上真钱。
+
+证据：`scripts/live_combined.py`、`scripts/combined_live_preview.py`、
+`scripts/test_live_combined.py`、`scripts/test_combined_live_preview.py`；
+`GO_LIVE.md` §0。

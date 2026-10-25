@@ -1,0 +1,424 @@
+#!/usr/bin/env python3
+"""Combined q+low live desk for the base5/tail5 family.
+
+This is the real-money sibling of ``combined_shadow.py``.  It deliberately
+does not carry its own strategy defaults: the quote config comes from
+``combined_live_preview.TAIL5`` and the target rows come from the same
+``combined_shadow.quote_combined`` call used by the paper arm.  Alongside that
+it keeps the live plumbing from ``live.py``: real positions, protective
+opposite-leg cancels, reconcile, merge/redeem, and the live unlock.
+
+Dry-run is the default.  Real orders require all of:
+  * --live --confirm-live
+  * the existing live unlock (ALLOW_LIVE marker or POLY_ALLOW_LIVE=1)
+  * data/CONCLUSION_READY.json with ready=true
+
+The executor is intentionally a separate entry point so the legacy
+single-sleeve live path is not silently changed.
+"""
+import argparse
+import json
+import os
+import sys
+import time
+
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+os.chdir(ROOT)
+sys.path.insert(0, os.path.join(ROOT, 'scripts'))
+
+import combined_live_preview as preview
+import combined_shadow as cs
+import live
+import shadow
+
+
+DEFAULT_STATE = 'data/live_combined_state.json'
+DEFAULT_SEED_BYTES = 8 * 1024 * 1024
+DEFAULT_MAX_LAG_BYTES = 128 * 1024 * 1024
+TAIL5_CONFIG = preview.TAIL5
+
+
+class ContextLoader:
+    """Incremental books/universe loader with a bounded cold-start read.
+
+    ``live.load_ctx`` rereads the entire books tape.  That file is currently
+    >1 GiB, so doing it every 30 seconds is both slow and needless.  The paper
+    desk already keeps an offset and the last book per condition; this mirrors
+    that for live while falling back to the tail of the file only on a cold
+    start or after a long interruption.
+    """
+
+    def __init__(self, seed_bytes=DEFAULT_SEED_BYTES,
+                 max_lag_bytes=DEFAULT_MAX_LAG_BYTES):
+        self.seed_bytes = int(seed_bytes)
+        self.max_lag_bytes = int(max_lag_bytes)
+
+    def load(self, st):
+        path = shadow.BOOKS_FILE
+        try:
+            size = os.path.getsize(path)
+        except OSError:
+            size = 0
+        off = int(st.get('book_off') or 0)
+        if (off <= 0 or off > size
+                or size - off > self.max_lag_bytes):
+            off = max(0, size - self.seed_bytes)
+        rows, new_off = shadow.tail_jsonl(path, off)
+        st['book_off'] = new_off
+        keep = float(live.CFG.get('book_keep') or 300)
+        books = shadow.latest_books(rows, st, keep)
+
+        uni, tok, vol, tick = shadow.load_universe()
+        if live.HIGHEST_ONLY:
+            tok, vol, tick = shadow.highest_only_filter(uni, tok, vol, tick)
+        pys = shadow.load_pyes()[0] if shadow.GATE else {}
+        return books, tok, vol, tick, pys
+
+
+def configure_tail5(cfg=None):
+    """Apply the paper arm's exact q+low configuration to the live process."""
+    cfg = preview.configure_tail5(cfg or TAIL5_CONFIG)
+    live.HIGHEST_ONLY = True
+    live.CFG['min_size'] = 5
+    live.CFG['max_exposure'] = float(cfg['exposure'])
+    live.CFG['book_keep'] = float(cfg['book_keep'])
+    shadow.GATE = True
+    return cfg
+
+
+def conclusion_ready(path='data/CONCLUSION_READY.json'):
+    try:
+        with open(path) as fh:
+            payload = json.load(fh)
+    except Exception as exc:
+        return False, f'cannot read {path}: {type(exc).__name__}'
+    if not payload.get('ready'):
+        return False, payload.get('reason') or 'CONCLUSION_READY is false'
+    return True, ''
+
+
+def acquire_live_lock(path):
+    """Hold an exclusive process lock for the lifetime of the live desk."""
+    import fcntl
+    d = os.path.dirname(path)
+    if d:
+        os.makedirs(d, exist_ok=True)
+    fh = open(path, 'w')
+    try:
+        fcntl.flock(fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        fh.close()
+        return None
+    fh.write(str(os.getpid()))
+    fh.flush()
+    return fh
+
+
+def load_shadow_inventory(st, state_dir):
+    """Use a paper state as the dry-run inventory without copying its clock."""
+    with open(os.path.join(state_dir, 'state.json')) as fh:
+        src = json.load(fh)
+    st['_dry_positions'] = src.get('positions') or {}
+    st['_end'] = shadow.merge_ends(st.get('_end'), src.get('_end'))
+    if src.get('_books_last'):
+        merged = dict(st.get('_books_last') or {})
+        merged.update(src['_books_last'])
+        st['_books_last'] = merged
+    return src
+
+
+def _managed_tokens(st, tok):
+    managed = set()
+    for cond, pair in (tok or {}).items():
+        if cond == '_end' or not pair:
+            continue
+        managed.add(str(pair[0]))
+        managed.add(str(pair[1]))
+    managed |= {str(token) for token in (st.get('quoted_tokens') or [])}
+    st['quoted_tokens'] = list(dict.fromkeys(managed))[-4000:]
+
+    pair_map = dict(st.get('tok_pairs') or {})
+    for cond, pair in (tok or {}).items():
+        if cond == '_end' or not pair:
+            continue
+        a, b = str(pair[0]), str(pair[1])
+        if a in managed and b in managed:
+            pair_map.setdefault(a, b)
+            pair_map.setdefault(b, a)
+    st['tok_pairs'] = {k: v for k, v in pair_map.items()
+                       if k in managed or v in managed}
+    st['tok_pairs'] = dict(list(st['tok_pairs'].items())[-4000:])
+    return managed
+
+
+def run_cycle(client, live_mode, st, ctx=None, loader=None, cfg=None,
+              do_merge=True, do_redeem=True, redeem_every=40):
+    cfg = cfg or configure_tail5()
+    st['cycle'] = int(st.get('cycle') or 0) + 1
+    ctx = ctx or (loader.load(st) if loader is not None else live.load_ctx())
+    books, tok, vol, tick, pys = ctx
+    if books:
+        last = dict(st.get('_books_last') or {})
+        last.update(books)
+        st['_books_last'] = last
+
+    if live_mode:
+        fills = live.detect_new_fills(client, st, advance=False)
+        protected = True
+        for fill in fills:
+            try:
+                if live.cancel_opposite(client, tok, fill,
+                                        st.get('tok_pairs')) == -1:
+                    protected = False
+            except Exception as exc:
+                protected = False
+                print('  cancel_opposite raised:', type(exc).__name__,
+                      str(exc)[:120])
+        if protected:
+            st['last_trade_ts'] = st.pop('_pending_ts',
+                                         st.get('last_trade_ts', 0))
+        else:
+            st.pop('_pending_ts', None)
+
+    if do_redeem:
+        if live_mode:
+            if st['cycle'] == 1 or st['cycle'] % max(1, int(redeem_every)) == 0:
+                live.redeem_resolved(client, dry=False)
+        else:
+            live.redeem_resolved(client, dry=True)
+
+    if live_mode:
+        inv = live.inventory_from_positions(
+            live.fetch_positions(client, user=live._funder(client)))
+    else:
+        inv = st.get('_dry_positions') or {}
+
+    if do_merge:
+        if live_mode:
+            merged = live.merge_complete_sets(client, inv)
+            if merged:
+                inv = live.inventory_from_positions(
+                    live.fetch_positions(client, user=live._funder(client)))
+        else:
+            live.print_merge_plan(inv)
+
+    now = time.time()
+    shadow.update_mid_hist(st, books, now)
+    qstate = preview.prepare_state(st, inv, tok, books)
+    out = preview.build_intents(books, tok, vol, tick, pys, qstate, cfg)
+    managed = _managed_tokens(st, tok)
+
+    sample = ''
+    if not live_mode and out['kept']:
+        first = out['kept'][0]
+        sample = (f"  sample {first['cond'][:10]}… {first['leg']:<3} "
+                  f"px {first['price']:.3f} sz {first['size']:g}")
+    print(f"[{time.strftime('%H:%M:%S')}] cycle {st['cycle']} "
+          f"rows {len(out['rows'])} intents {len(out['intents'])} "
+          f"kept {len(out['kept'])} event-adj {len(out['trimmed'])} "
+          f"(drop {out['event_dropped']}/resize {out['event_resized']}) "
+          f"inv ${out['inventory_cost']:.0f} budget ${out['budget']:.0f} "
+          f"resting ${out['kept_notional']:.0f} "
+          f"event-max ${out['max_event_usage']:.0f}{sample}", flush=True)
+
+    if live_mode and not protected:
+        print('  placement skipped: protective opposite cancel not confirmed',
+              flush=True)
+        placed = 0
+    else:
+        placed = live.reconcile(client, out['kept'], live_mode, managed=managed)
+    out.update(live_mode=live_mode, placed=placed, cycle=st['cycle'])
+    return out
+
+
+def summary(out):
+    keys = ('cycle', 'live_mode', 'inventory_cost', 'budget', 'budget_ok',
+            'rows_notional', 'kept_notional', 'event_cap',
+            'max_event_usage', 'event_cap_ok', 'rows', 'intents', 'kept',
+            'event_dropped', 'event_resized', 'off_grid', 'undersized',
+            'price_snapped',
+            'duplicate_merges', 'placed')
+    result = {k: out[k] for k in keys}
+    result['rows'] = len(out['rows'])
+    result['intents'] = len(out['intents'])
+    result['kept'] = len(out['kept'])
+    result['event_adjusted'] = len(out['trimmed'])
+    result['off_grid'] = len(out['off_grid'])
+    result['undersized'] = len(out['undersized'])
+    result['budget'] = round(float(result['budget']), 2)
+    result['rows_notional'] = round(float(result['rows_notional']), 2)
+    result['kept_notional'] = round(float(result['kept_notional']), 2)
+    result['inventory_cost'] = round(float(result['inventory_cost']), 2)
+    result['max_event_usage'] = round(float(result['max_event_usage']), 2)
+    return result
+
+
+def show_config(cfg, loader):
+    st = dict(positions={}, _end={}, _books_last={})
+    prewarm = cs.load_prewarm(st)
+    books, tok, vol, tick, pys = loader.load(st)
+    shadow.update_mid_hist(st, books, time.time())
+    st['_end'] = shadow.merge_ends(st.get('_end'), tok.get('_end'))
+    qstate = preview.prepare_state(st, {}, tok, books)
+    out = preview.build_intents(books, tok, vol, tick, pys, qstate, cfg)
+    result = dict(
+        profile='tail5',
+        config=cfg,
+        q=dict(size=cs.Q_CFG['size'], fav=cs.Q_CFG['fav_size'],
+               fav_min=cs.Q_CFG['fav_size_min'],
+               premium=cs.Q_CFG['premium_size'],
+               premium_min=cs.Q_CFG['premium_size_min'],
+               tail=cs.Q_CFG['tail_size'],
+               tail_min=cs.Q_CFG['tail_size_min'],
+               leg=[cs.Q_CFG['min_leg_price'], cs.Q_CFG['max_leg_price']],
+               hours=[cs.Q_CFG['min_hours_to_end'],
+                      cs.Q_CFG['max_hours_to_end']],
+               improve=cs.Q_CFG.get('improve')),
+        low=dict(size=cs.LOW_CFG['size'],
+                 leg=[cs.LOW_CFG['min_leg_price'],
+                      cs.LOW_CFG['max_leg_price']],
+                 hours=[cs.LOW_CFG['min_hours_to_end'],
+                        cs.LOW_CFG['max_hours_to_end']],
+                 min_edge=cs.LOW_CFG['min_edge'],
+                 improve=cs.LOW_CFG.get('improve')),
+        priority=list(cs.SLEEVE_ORDER),
+        prewarm_conditions=prewarm,
+        universe_conditions=len(tok),
+        books=len(books),
+        rows=len(out['rows']), intents=len(out['intents']),
+        kept=len(out['kept']), event_trimmed=len(out['trimmed']),
+        event_dropped=out['event_dropped'],
+        event_resized=out['event_resized'],
+        off_grid=len(out['off_grid']), undersized=len(out['undersized']),
+        price_snapped=out['price_snapped'],
+        duplicate_merges=out['duplicate_merges'],
+        rows_notional=round(out['rows_notional'], 2),
+        kept_notional=round(out['kept_notional'], 2),
+        max_event_usage=round(out['max_event_usage'], 2),
+        budget_ok=out['budget_ok'], event_cap_ok=out['event_cap_ok'])
+    print(json.dumps(result, indent=1, default=str))
+    return result
+
+
+def build_parser():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--show-config', action='store_true',
+                    help='print the effective tail5 config and quote plan; no orders')
+    ap.add_argument('--loop', action='store_true')
+    ap.add_argument('--minutes', type=float, default=1440)
+    ap.add_argument('--interval', type=float, default=30)
+    ap.add_argument('--live', action='store_true')
+    ap.add_argument('--confirm-live', action='store_true')
+    ap.add_argument('--state-path', default=DEFAULT_STATE)
+    ap.add_argument('--shadow-state', default=None,
+                    help='dry-run inventory source: a combined shadow state directory')
+    ap.add_argument('--merge', dest='merge', action='store_true', default=True,
+                    help='merge complete sets at cycle start (default on; matches paper)')
+    ap.add_argument('--no-merge', dest='merge', action='store_false')
+    ap.add_argument('--redeem', dest='redeem', action='store_true', default=True,
+                    help='redeem resolved positions (default on; matches paper settlement)')
+    ap.add_argument('--no-redeem', dest='redeem', action='store_false')
+    ap.add_argument('--redeem-every', type=int, default=40,
+                    help='redeem listing interval in cycles (default 40)')
+    ap.add_argument('--no-prewarm', action='store_true',
+                    help='do not load data/state/prewarm_mid_hist.json')
+    ap.add_argument('--seed-mb', type=float,
+                    default=DEFAULT_SEED_BYTES / (1024.0 * 1024.0),
+                    help='cold-start book tape tail (MiB, default 8)')
+    ap.add_argument('--json-out', default=None)
+    preview.add_config_args(ap)
+    return ap
+
+
+def _write_json(path, payload):
+    if not path:
+        return
+    d = os.path.dirname(path)
+    if d:
+        os.makedirs(d, exist_ok=True)
+    with open(path, 'w') as fh:
+        json.dump(payload, fh, indent=1, default=str)
+
+
+def main(argv=None):
+    args = build_parser().parse_args(argv)
+    cfg = configure_tail5(preview.config_from_args(args))
+    live.STATE_PATH = args.state_path
+    loader = ContextLoader(seed_bytes=max(1, int(args.seed_mb * 1024 * 1024)))
+
+    if args.show_config:
+        show_config(cfg, loader)
+        return
+
+    live_mode = bool(args.live)
+    if live_mode:
+        if not args.confirm_live:
+            print('REFUSED: --live requires --confirm-live')
+            raise SystemExit(2)
+        ready, reason = conclusion_ready()
+        if not ready:
+            print('REFUSED: conclusion is not ready ->', reason)
+            raise SystemExit(2)
+        live.require_live_unlocked()
+    elif args.confirm_live:
+        print('note: --confirm-live ignored without --live (dry-run)')
+
+    st = live.load_state()
+    st.setdefault('_books_last', {})
+    st.setdefault('tok_pairs', {})
+    st.setdefault('quoted_tokens', [])
+    if not args.no_prewarm:
+        n = cs.load_prewarm(st)
+        if n:
+            print(f'prewarm_mid: {n} conditions loaded', flush=True)
+    if args.shadow_state:
+        if live_mode:
+            print('note: --shadow-state ignored in live mode')
+        else:
+            load_shadow_inventory(st, args.shadow_state)
+
+    lock_handle = None
+    if live_mode:
+        lock_path = os.environ.get('PM_LIVE_COMBINED_LOCK',
+                                   args.state_path + '.lock')
+        lock_handle = acquire_live_lock(lock_path)
+        if lock_handle is None:
+            print('REFUSED: another live_combined process holds', lock_path)
+            raise SystemExit(2)
+
+    client = live.build_client(True) if live_mode else None
+
+    def one():
+        out = run_cycle(client, live_mode, st, loader=loader, cfg=cfg,
+                        do_merge=args.merge, do_redeem=args.redeem,
+                        redeem_every=args.redeem_every)
+        if live_mode:
+            live.save_state(st)
+        result = summary(out)
+        print(json.dumps(result, indent=1, default=str), flush=True)
+        _write_json(args.json_out, result)
+        return result
+
+    if not args.loop:
+        one()
+        if not live_mode:
+            print('\nDRY RUN: nothing signed or sent. '
+                  'Add --live --confirm-live to trade.')
+        return
+
+    end = time.time() + max(0.0, args.minutes) * 60.0
+    while time.time() < end:
+        started = time.time()
+        try:
+            one()
+        except Exception as exc:
+            print('cycle error:', type(exc).__name__, str(exc)[:160],
+                  flush=True)
+        spent = time.time() - started
+        if spent < args.interval:
+            time.sleep(args.interval - spent)
+
+
+if __name__ == '__main__':
+    main()

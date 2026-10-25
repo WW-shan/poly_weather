@@ -473,7 +473,10 @@ def reconcile(client, intents, live, managed=None):
         open_orders = sdk_items(client.list_open_orders())
     except Exception as e:
         print("  list_open_orders error:", str(e)[:120])
-        open_orders = []
+        # Treat the listing as UNKNOWN, not empty.  Assuming empty would place
+        # a second copy of every quote while the old orders may still be live.
+        print("  placement skipped: open-order state is unknown")
+        return 0
     want = {_order_key(i): float(i['size']) for i in intents}
     min_size = float(CFG.get('min_size', 5) or 5)
 
@@ -495,6 +498,15 @@ def reconcile(client, intents, live, managed=None):
         k = _order_key(it)
         desired = float(it['size'])
         rem = have.get(k, 0.0)
+        if rem > desired + 1e-9:
+            # A target size can SHRINK after a fill, an inventory increase, or a
+            # shared event-cap reservation.  Leaving the old larger order
+            # resting would make live exposure exceed the planner's cap.  The
+            # exchange has no amend, so cancel and re-place the exact size.
+            to_cancel.extend(by_key.get(k, []))
+            if desired >= min_size - 1e-9:
+                to_place.append((it, desired))
+            continue
         if rem >= desired - 1e-9:
             continue
         deficit = desired - rem
@@ -512,13 +524,22 @@ def reconcile(client, intents, live, managed=None):
         oid = getattr(o, 'id', None)
         if oid is not None and oid not in seen_ids:
             seen_ids.add(oid); cancel_ids.append(oid)
+    cancel_failed = False
     if cancel_ids:
         try:
             n, fails = cancel_result(client.cancel_orders(order_ids=cancel_ids))
             note = f"; {len(fails)} REFUSED ({list(fails.values())[:2]})" if fails else ""
             print(f"  cancelled {n}/{len(cancel_ids)} orders{note}")
+            cancel_failed = bool(fails) or n < len(cancel_ids)
         except Exception as e:
             print("  cancel error:", str(e)[:120])
+            cancel_failed = True
+    if cancel_failed:
+        # Never place a new order while an old one may still be resting: that is
+        # exactly how a desk can exceed its budget or shared event cap.  Leave
+        # the target set unchanged and retry on the next cycle.
+        print("  placement skipped: cancellation was not fully confirmed")
+        return 0
 
     placed = 0
     for it, size in to_place:

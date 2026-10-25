@@ -32,13 +32,32 @@ def test_rows_to_intents_maps_tokens_and_filters():
         dict(cond=cond, leg='no', price=0.921, size=5.0),
         dict(cond=cond, leg='yes', price=0.079, size=4.0),
     ]
-    intents, off_grid, undersized = p.rows_to_intents(
+    intents, off_grid, undersized, duplicates = p.rows_to_intents(
         rows, {cond: 0.001}, {cond: ('yes-token', 'no-token')})
     assert len(intents) == 1
     assert intents[0]['token'] == 'no-token'
     assert intents[0]['price'] == 0.921
     assert len(undersized) == 1
     assert not off_grid
+    assert duplicates == 0
+
+
+def test_rows_to_intents_dedupes_equal_levels():
+    cond = '0xabc'
+    rows = [
+        dict(cond=cond, leg='no', price=0.92, size=100.0,
+             sleeves=['q'], sleeve_sizes={'q': 100.0}),
+        dict(cond=cond, leg='no', price=0.92, size=50.0,
+             sleeves=['low'], sleeve_sizes={'low': 50.0}),
+    ]
+    intents, off_grid, undersized, duplicates = p.rows_to_intents(
+        rows, {cond: 0.01}, {cond: ('yes-token', 'no-token')})
+    assert len(intents) == 1
+    assert intents[0]['size'] == 150.0
+    assert intents[0]['sleeves'] == ['q', 'low']
+    assert intents[0]['sleeve_sizes'] == {'q': 100.0, 'low': 50.0}
+    assert duplicates == 1
+    assert not off_grid and not undersized
 
 
 def test_shared_event_cap_before_orders():
@@ -51,12 +70,38 @@ def test_shared_event_cap_before_orders():
         dict(cond='c3', leg='no', token='t3', price=0.5, size=120.0),
     ]
     kept, trimmed = p.cap_intents_by_event(intents, positions, books, 500.0)
-    assert len(kept) == 1 and kept[0]['cond'] == 'c2'
-    assert len(trimmed) == 1 and trimmed[0]['cond'] == 'c3'
+    assert len(kept) == 2 and [x['cond'] for x in kept] == ['c2', 'c3']
+    assert kept[0]['size'] == 120.0
+    assert kept[1]['size'] == 80.0
+    assert len(trimmed) == 1
+    assert trimmed[0]['cond'] == 'c3' and trimmed[0]['reason'] == 'resized'
+    assert trimmed[0]['kept_size'] == 80.0
+    assert sum(x['price'] * x['size'] for x in kept) == 100.0
+
+
+def test_event_cap_drops_remainder_below_exchange_minimum():
+    books = {'c1': {'slug': 'highest-temperature-in-nyc-on-october-25-2026'},
+             'c2': {'slug': 'highest-temperature-in-nyc-on-october-25-2026'}}
+    positions = {'c1': dict(yes_cost=499.0, no_cost=0.0)}
+    intents = [dict(cond='c2', leg='no', token='t2', price=0.5, size=100.0)]
+    kept, trimmed = p.cap_intents_by_event(intents, positions, books, 500.0)
+    assert not kept
+    assert len(trimmed) == 1 and trimmed[0]['reason'] == 'dropped'
+
+
+def test_order_size_is_floored_to_exchange_precision():
+    cond = '0xabc'
+    rows = [dict(cond=cond, leg='no', price=0.50, size=12.349)]
+    intents, _off, _under, _dup = p.rows_to_intents(
+        rows, {cond: 0.01}, {cond: ('y', 'n')})
+    assert intents[0]['size'] == 12.34
 
 
 if __name__ == '__main__':
     test_configure_tail5()
     test_rows_to_intents_maps_tokens_and_filters()
+    test_rows_to_intents_dedupes_equal_levels()
     test_shared_event_cap_before_orders()
+    test_event_cap_drops_remainder_below_exchange_minimum()
+    test_order_size_is_floored_to_exchange_precision()
     print('combined live preview: OK')

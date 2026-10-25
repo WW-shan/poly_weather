@@ -102,6 +102,15 @@ python3 scripts/live.py               # 实盘 dry-run(打印将要下的单)
 python3 scripts/live.py --loop        # 实盘循环(dry-run; --live --confirm-live 才真下单)
 python3 scripts/live.py --merge --redeem            # dry-run 排练结算动作; 设 POLY_FUNDER 后按真钱包的
                                                     # MERGEABLE/REDEEMABLE 视图打印计划(只读, 不发交易)
+python3 scripts/live_combined.py --show-config      # combined q+low 实盘配置/报价计划(只读)
+python3 scripts/combined_live_preview.py --state-dir data/shadow_combined_qbase5_tail5_low_m3_s150_lowfirst_8095
+                                                    # 与 tail5 影子快照逐行 parity 审计(只读)
+python3 scripts/live_combined.py --shadow-state data/shadow_combined_qbase5_tail5_low_m3_s150_lowfirst_8095 \
+  --no-merge --no-redeem                            # combined 实盘 dry-run; 不签名/不发单
+python3 scripts/live_combined.py --loop --minutes 60 --interval 30
+                                                    # combined 实盘循环 dry-run
+python3 scripts/live_combined.py --loop --minutes 1440 --interval 30 \
+  --live --confirm-live                             # 真钱入口; 还需 CONCLUSION_READY + live lock
 python3 scripts/verify_merge_path.py  # 链上验证: 市场用哪种抵押物(决定 MERGE 走哪个合约)
 python3 scripts/verify_merge_path.py --tx 0x...  # 解码真实 merge 交易(relay->proxy->collateral adapter)
 python3 scripts/simulate.py           # P&L 模型 + 敏感性分析
@@ -134,6 +143,8 @@ python3 scripts/watchdog.py --interval 60   # 守护全部 15 个: recorder/swee
 python3 scripts/test_paircap.py       # 回归: 影子盘绝不完成 >$1 的配对
 python3 scripts/test_live_logic.py    # 回归: 实盘"成交即撤对侧腿" + 库存聚合 + SDK 分页解包
                                       #       (假客户端镜像真实 SDK 的 Paginator/Page 语义, §61)
+python3 scripts/test_live_combined.py  # 回归: combined live 参数/事件 cap/增量行情/parity/guard
+python3 scripts/test_combined_live_preview.py  # 回归: 共享报价计划/tick/最小单/同价去重
 python3 scripts/test_settle.py        # 集成: 结算路径端到端(用已结算市场); 离线部分: 未决不清零 / 结算标记 / rotate 防饿死(§73)
 python3 scripts/test_exchange_v2.py   # 回归: v2 订单格式锚定真实链上成交
 python3 scripts/test_adjudicate.py    # 回归: 最终裁决记账(realized+settled, 非 eq_wx)
@@ -223,6 +234,8 @@ Open-Meteo 与 NOAA 的接口可直连。
 | `scripts/status.py` | 全局状态面板(含每盘 `ledger:` 一致性一行, §71) |
 | `scripts/audit_fills.py` | 影子盘成交逐笔审计 |
 | `scripts/live.py` | 实盘执行层(基于官方 `polymarket-client` SDK; 循环式; 真实持仓风控 + 成交即撤对侧腿 + MERGE/赎回; dry-run 默认) |
+| `scripts/live_combined.py` | base5/tail5 双 sleeve 实盘执行器; 与影子盘共用 `quote_combined`, 共享预算/事件 cap, dry-run 默认 |
+| `scripts/combined_live_preview.py` | combined live 共享报价计划 + 影子快照逐行 parity 审计(只读) |
 | `scripts/exchange_v2.py` | **CTF Exchange v2** 订单格式独立参考 + 链上 `hashOrder`/`validateOrderSignature` 自检 |
 | `scripts/test_exchange_v2.py` | 离线回归: v2 domain/typehash/结构体锚定真实成交 tx |
 | `scripts/ctf.py` | CTF/NegRiskAdapter 常量 + wcol positionId 计算(共享) |
@@ -244,6 +257,8 @@ Open-Meteo 与 NOAA 的接口可直连。
 | `scripts/rebuild_universe.py` | 修盘: 12h hist 快照并集修复被部分页削过的 universe.json(默认干跑; §72) |
 | `scripts/test_universe_merge.py` | 回归: universe 并集保底(部分页/空 fetch/到期收缩) + parse_end UTC 锚定(§72) |
 | `scripts/test_live_logic.py` | 回归: 实盘撤对侧腿 + 库存聚合 |
+| `scripts/test_live_combined.py` | 回归: combined live 配置/预算/事件 cap/增量行情/live guard |
+| `scripts/test_combined_live_preview.py` | 回归: 共享报价计划/tick snap/min_size/同价去重 |
 | `data/tape/` | 盘口/成交/universe 磁带 |
 | `data/weather/` | 城市表/预报/档位概率 |
 | `data/shadow/` | 影子盘状态与事件 |

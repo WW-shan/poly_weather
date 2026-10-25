@@ -35,12 +35,15 @@
 > 负路径 0。集中度不是 tail5 的否决项；绝对利润仍低于 base5。正式 30d
 > gate 才裁决。详见 FINDINGS §498。仍 **NO-GO**。
 
-> **2026-10-25 15:5x 实盘执行层缺口（阻塞项）**：`scripts/live.py` 目前是
-> **单 sleeve**，没有 combined 的 q+low 双 sleeve、low-first、q 分层/尾仓，
-> 也缺少 shadow 的 `min_hours_to_end/max_hours_to_end`。它**不能原样执行
-> base5/tail5**。上真钱前必须补 combined live 路径、共享事件 cap、tick/
-> min_size/预算 parity 和 dry-run 对照；在此之前即使 gate 通过也 **NO-GO**。
-> 详见 `GO_LIVE.md` §0。这是当前唯一需要写代码才能解除的实盘阻塞项。
+> **2026-10-25 15:5x combined live parity 已接通（仍 NO-GO）**：新增
+> `scripts/live_combined.py`，直接复用 `combined_shadow.quote_combined` 与
+> `combined_live_preview.TAIL5`；q base/fav/premium/tail、low m3 s150、
+> low-first、3–12h、$7.5K/$500/300、tick snap、5 股最小单、同价去重、
+> 下单前共享事件 cap 全部接通。实盘与影子快照目标报价 **78/78 行一致**，
+> 有首批 $125 库存后复验 **71/71**；事件 cap 使少量报价缩量/丢弃（只降低暴露）。行情改为增量读取，避免
+> 每轮重读 >1GB books tape。`--live` 仍受 CONCLUSION_READY + live lock
+> 双重拒绝。执行层不再是代码阻塞项；剩余是 120h/30d gate、结算覆盖和
+> 最终判定。详见 `GO_LIVE.md` §0。仍 **NO-GO、不碰真钱**。
 
 > **2026-10-25 14:1x live-equivalent dedup（最高优先级）**：研究回放新增
 > `--print-dedup-ts-cond`，与 live 一样按 `(print_ts, condition)` 去重。
