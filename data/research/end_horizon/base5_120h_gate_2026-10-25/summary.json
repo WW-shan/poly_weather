@@ -1,5 +1,5 @@
 {
- "generated_utc": "2026-10-25T05:35:11.305724+00:00",
+ "generated_utc": "2026-10-25T05:39:59.917137+00:00",
  "method": "Four overlapping 120h true shared-inventory base5 replays, 2x FIFO, weather gate; settle cutoff equals each replay end so no settlement after the gate horizon is used; gate-style due-open coverage and cycle-level eq_mkt/maxDD are reported.",
  "config": {
   "q_base_size": 5,
@@ -293,5 +293,357 @@
    "windows": 4
   },
   "decision": "At 4x FIFO only one of four overlapping gate-horizon windows reaches the 200-fill floor (203/197/199/168). Edge, eq_mkt and drawdown remain healthy, so this is a capacity failure, not an edge failure. Live q200/d100 calibration is about 2x; the low-band queue is still uncalibrated, so the formal 120h live fill count remains decisive."
+ },
+ "arm_ab_2x": {
+  "method": "Same four gate-horizon 120h windows and 2x FIFO; only the q sleeve differs: base5 q base 5, base10 q base 10, q8892 q 200 in 0.88-0.92. Low sleeve and shared caps identical.",
+  "arms": {
+   "base5": {
+    "windows": [
+     {
+      "file": "w1_gate.json",
+      "start": "2026-10-14T12:00:00Z",
+      "end": "2026-10-19T12:00:00Z",
+      "fills": 255,
+      "buy_usd": 7348.286046432009,
+      "shares": 8840.990209999998,
+      "realized_usd": 1179.603923568001,
+      "eq_mkt_end": 1160.782643568001,
+      "maxdd_mkt": 715.8135695930006,
+      "maxdd_frac_cap": 0.09544180927906674,
+      "future_open_cost": 197.13476000000003,
+      "unit_c": 13.342441237337384,
+      "settlement_coverage": 1.0,
+      "gate_checks": {
+       "fills": true,
+       "buy": true,
+       "realized": true,
+       "eq_mkt_noninverting": true,
+       "maxdd": true,
+       "coverage": true,
+       "unit": true
+      },
+      "gate_pass": true
+     },
+     {
+      "file": "w2_gate.json",
+      "start": "2026-10-15T12:00:00Z",
+      "end": "2026-10-20T12:00:00Z",
+      "fills": 251,
+      "buy_usd": 7258.843606293002,
+      "shares": 8678.938651000002,
+      "realized_usd": 1027.0070838069998,
+      "eq_mkt_end": 941.8102484869999,
+      "maxdd_mkt": 252.90456828149993,
+      "maxdd_frac_cap": 0.033720609104199994,
+      "future_open_cost": 279.77800110000004,
+      "unit_c": 11.833325768337657,
+      "settlement_coverage": 1.0,
+      "gate_checks": {
+       "fills": true,
+       "buy": true,
+       "realized": true,
+       "eq_mkt_noninverting": true,
+       "maxdd": true,
+       "coverage": true,
+       "unit": true
+      },
+      "gate_pass": true
+     },
+     {
+      "file": "w3_gate.json",
+      "start": "2026-10-16T12:00:00Z",
+      "end": "2026-10-21T12:00:00Z",
+      "fills": 266,
+      "buy_usd": 7507.7000518240075,
+      "shares": 8961.421491,
+      "realized_usd": 1017.813068956,
+      "eq_mkt_end": 1001.5486418060001,
+      "maxdd_mkt": 404.61295279849867,
+      "maxdd_frac_cap": 0.05394839370646649,
+      "future_open_cost": 349.51894677999996,
+      "unit_c": 11.357718973247657,
+      "settlement_coverage": 1.0,
+      "gate_checks": {
+       "fills": true,
+       "buy": true,
+       "realized": true,
+       "eq_mkt_noninverting": true,
+       "maxdd": true,
+       "coverage": true,
+       "unit": true
+      },
+      "gate_pass": true
+     },
+     {
+      "file": "w4_gate.json",
+      "start": "2026-10-17T12:00:00Z",
+      "end": "2026-10-22T12:00:00Z",
+      "fills": 235,
+      "buy_usd": 7249.173733321004,
+      "shares": 8664.118871999997,
+      "realized_usd": 918.0068948890005,
+      "eq_mkt_end": 881.0967526890005,
+      "maxdd_mkt": 450.93249302449954,
+      "maxdd_frac_cap": 0.0601243324032666,
+      "future_open_cost": 1003.02207521,
+      "unit_c": 10.595502075297482,
+      "settlement_coverage": 1.0,
+      "gate_checks": {
+       "fills": true,
+       "buy": true,
+       "realized": true,
+       "eq_mkt_noninverting": true,
+       "maxdd": true,
+       "coverage": true,
+       "unit": true
+      },
+      "gate_pass": true
+     }
+    ],
+    "total": {
+     "fills": 1007,
+     "buy_usd": 29364.003437870022,
+     "shares": 35145.469224,
+     "realized_usd": 4142.430971220001,
+     "eq_mkt_end": 3985.2382865500012,
+     "unit_c": 11.786529139270202,
+     "worst_maxdd_mkt": 715.8135695930006,
+     "windows_passing": 4,
+     "windows": 4
+    }
+   },
+   "base10": {
+    "windows": [
+     {
+      "file": "base10_w1_gate.json",
+      "start": "2026-10-14T12:00:00Z",
+      "end": "2026-10-19T12:00:00Z",
+      "fills": 262,
+      "buy_usd": 7501.0373924260075,
+      "shares": 9149.065607,
+      "realized_usd": 1199.8482685740003,
+      "eq_mkt_end": 1181.0269885740004,
+      "maxdd_mkt": 716.8350695810025,
+      "maxdd_frac_cap": 0.095578009277467,
+      "future_open_cost": 197.13476000000003,
+      "unit_c": 13.114435070352865,
+      "settlement_coverage": 1.0,
+      "gate_checks": {
+       "fills": true,
+       "buy": true,
+       "realized": true,
+       "eq_mkt_noninverting": true,
+       "maxdd": true,
+       "coverage": true,
+       "unit": true
+      },
+      "gate_pass": true
+     },
+     {
+      "file": "base10_w2_gate.json",
+      "start": "2026-10-15T12:00:00Z",
+      "end": "2026-10-20T12:00:00Z",
+      "fills": 259,
+      "buy_usd": 7303.870308583002,
+      "shares": 8785.055295000004,
+      "realized_usd": 1028.5470975169999,
+      "eq_mkt_end": 943.3502621969999,
+      "maxdd_mkt": 253.2740782815009,
+      "maxdd_frac_cap": 0.03376987710420012,
+      "future_open_cost": 279.77800110000004,
+      "unit_c": 11.707918311025264,
+      "settlement_coverage": 1.0,
+      "gate_checks": {
+       "fills": true,
+       "buy": true,
+       "realized": true,
+       "eq_mkt_noninverting": true,
+       "maxdd": true,
+       "coverage": true,
+       "unit": true
+      },
+      "gate_pass": true
+     },
+     {
+      "file": "base10_w3_gate.json",
+      "start": "2026-10-16T12:00:00Z",
+      "end": "2026-10-21T12:00:00Z",
+      "fills": 276,
+      "buy_usd": 7644.000663932006,
+      "shares": 9216.737286000001,
+      "realized_usd": 1013.5557908479999,
+      "eq_mkt_end": 1000.200947073,
+      "maxdd_mkt": 403.1447202985,
+      "maxdd_frac_cap": 0.05375262937313333,
+      "future_open_cost": 442.62561478,
+      "unit_c": 10.996904429375093,
+      "settlement_coverage": 1.0,
+      "gate_checks": {
+       "fills": true,
+       "buy": true,
+       "realized": true,
+       "eq_mkt_noninverting": true,
+       "maxdd": true,
+       "coverage": true,
+       "unit": true
+      },
+      "gate_pass": true
+     },
+     {
+      "file": "base10_w4_gate.json",
+      "start": "2026-10-17T12:00:00Z",
+      "end": "2026-10-22T12:00:00Z",
+      "fills": 244,
+      "buy_usd": 7127.211991773003,
+      "shares": 8551.802125999997,
+      "realized_usd": 926.2561364370005,
+      "eq_mkt_end": 875.8459942370005,
+      "maxdd_mkt": 448.06555552449777,
+      "maxdd_frac_cap": 0.05974207406993304,
+      "future_open_cost": 760.02207521,
+      "unit_c": 10.831122175066575,
+      "settlement_coverage": 1.0,
+      "gate_checks": {
+       "fills": true,
+       "buy": true,
+       "realized": true,
+       "eq_mkt_noninverting": true,
+       "maxdd": true,
+       "coverage": true,
+       "unit": true
+      },
+      "gate_pass": true
+     }
+    ],
+    "total": {
+     "fills": 1041,
+     "buy_usd": 29576.12035671402,
+     "shares": 35702.660314,
+     "realized_usd": 4168.207293376001,
+     "eq_mkt_end": 4000.4241920810005,
+     "unit_c": 11.674780693419452,
+     "worst_maxdd_mkt": 716.8350695810025,
+     "windows_passing": 4,
+     "windows": 4
+    }
+   },
+   "q8892": {
+    "windows": [
+     {
+      "file": "q8892_w1_gate.json",
+      "start": "2026-10-14T12:00:00Z",
+      "end": "2026-10-19T12:00:00Z",
+      "fills": 227,
+      "buy_usd": 7461.915458203001,
+      "shares": 9159.167260999999,
+      "realized_usd": 1233.5016347970004,
+      "eq_mkt_end": 1214.6803547970005,
+      "maxdd_mkt": 696.517569114501,
+      "maxdd_frac_cap": 0.0928690092152668,
+      "future_open_cost": 197.13476000000003,
+      "unit_c": 13.46739937864533,
+      "settlement_coverage": 1.0,
+      "gate_checks": {
+       "fills": true,
+       "buy": true,
+       "realized": true,
+       "eq_mkt_noninverting": true,
+       "maxdd": true,
+       "coverage": true,
+       "unit": true
+      },
+      "gate_pass": true
+     },
+     {
+      "file": "q8892_w2_gate.json",
+      "start": "2026-10-15T12:00:00Z",
+      "end": "2026-10-20T12:00:00Z",
+      "fills": 233,
+      "buy_usd": 7403.222516970998,
+      "shares": 9029.456659,
+      "realized_usd": 1031.3200931289998,
+      "eq_mkt_end": 946.1232578089998,
+      "maxdd_mkt": 237.63868298650053,
+      "maxdd_frac_cap": 0.0316851577315334,
+      "future_open_cost": 279.77800110000004,
+      "unit_c": 11.421729258770451,
+      "settlement_coverage": 1.0,
+      "gate_checks": {
+       "fills": true,
+       "buy": true,
+       "realized": true,
+       "eq_mkt_noninverting": true,
+       "maxdd": true,
+       "coverage": true,
+       "unit": true
+      },
+      "gate_pass": true
+     },
+     {
+      "file": "q8892_w3_gate.json",
+      "start": "2026-10-16T12:00:00Z",
+      "end": "2026-10-21T12:00:00Z",
+      "fills": 222,
+      "buy_usd": 7574.721622695004,
+      "shares": 9198.622841999999,
+      "realized_usd": 1024.376761085,
+      "eq_mkt_end": 1008.112333935,
+      "maxdd_mkt": 439.4466585549976,
+      "maxdd_frac_cap": 0.058592887807333016,
+      "future_open_cost": 349.51894677999996,
+      "unit_c": 11.136197001227155,
+      "settlement_coverage": 1.0,
+      "gate_checks": {
+       "fills": true,
+       "buy": true,
+       "realized": true,
+       "eq_mkt_noninverting": true,
+       "maxdd": true,
+       "coverage": true,
+       "unit": true
+      },
+      "gate_pass": true
+     },
+     {
+      "file": "q8892_w4_gate.json",
+      "start": "2026-10-17T12:00:00Z",
+      "end": "2026-10-22T12:00:00Z",
+      "fills": 200,
+      "buy_usd": 7221.401099173003,
+      "shares": 8693.553215999997,
+      "realized_usd": 933.5826650370002,
+      "eq_mkt_end": 896.6725228370002,
+      "maxdd_mkt": 447.6041535989996,
+      "maxdd_frac_cap": 0.05968055381319994,
+      "future_open_cost": 1003.02207521,
+      "unit_c": 10.738792779444815,
+      "settlement_coverage": 1.0,
+      "gate_checks": {
+       "fills": true,
+       "buy": true,
+       "realized": true,
+       "eq_mkt_noninverting": true,
+       "maxdd": true,
+       "coverage": true,
+       "unit": true
+      },
+      "gate_pass": true
+     }
+    ],
+    "total": {
+     "fills": 882,
+     "buy_usd": 29661.260697042006,
+     "shares": 36080.799977999995,
+     "realized_usd": 4222.781154048001,
+     "eq_mkt_end": 4065.588469378001,
+     "unit_c": 11.703679399078764,
+     "worst_maxdd_mkt": 696.517569114501,
+     "windows_passing": 4,
+     "windows": 4
+    }
+   }
+  },
+  "decision": "All three arms pass the numerical 120h checks in all four overlapping paths. base10 has 34 more fills and +$25.8 realized than base5; q8892 has 125 fewer fills but +$80.4 realized and the lowest worst maxDD, with one window exactly at the 200-fill floor. The differences are small and the windows overlap, so this does not establish a new winner. Do not modify or replace any running arm; the real 120h gate decides.",
+  "caveat": "Immediate-resolution assumption and mark-to-market limitations apply equally to all arms; see top-level caveats."
  }
 }
