@@ -231,6 +231,10 @@ def merge_pairs(st, cond, merge_pnl, pc_list, pc_bins):
         cost = m * (ya + na)
         p['yes'] -= m; p['no'] -= m
         p['yes_cost'] -= m * ya; p['no_cost'] -= m * na
+        if p['yes'] <= 1e-9:
+            p.pop('yes_ts', None)
+        if p['no'] <= 1e-9:
+            p.pop('no_ts', None)
         st['cash'] += m
         st['realized'] += m - cost
         st['merged_cost'] = st.get('merged_cost', 0.0) + cost
@@ -400,6 +404,7 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
              min_vol24=0.0,
              max_touch_depth=None,
              pair_complete_min_edge=None,
+             pair_complete_min_hold_hours=None,
              allow_single_leg_init=False,
              pair_completion_only=False,
              quote_fn=None,
@@ -474,6 +479,7 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                                stable_3h_tol=stable_3h, max_no_spread=max_no_spread,
                                max_touch_depth=max_touch_depth,
                                pair_complete_min_edge=pair_complete_min_edge,
+                               pair_complete_min_hold_hours=pair_complete_min_hold_hours,
                                allow_single_leg_init=allow_single_leg_init,
                                pair_completion_only=pair_completion_only,
                                stable_hours=stable_hours,
@@ -537,6 +543,8 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                 min_cash = min(min_cash, st['cash'])
                 pos[opp] += qty
                 pos[opp + '_cost'] += qty * ask
+                if pos[opp] - qty <= 1e-9:
+                    pos[opp + '_ts'] = t
                 fill_log.append(dict(cond=cond, leg=opp, price=ask,
                                      size=qty, ts=t))
                 buy_cost += qty * ask
@@ -695,6 +703,8 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                         continue
                     st['cash'] -= qty * px
                     min_cash = min(min_cash, st['cash'])
+                    if pos[qleg] <= 1e-9:
+                        pos[qleg + '_ts'] = t
                     pos[qleg] += qty
                     pos[qleg + '_cost'] += qty * px
                     fill_log.append(dict(cond=cond, leg=qleg, price=px,
@@ -810,6 +820,9 @@ def main():
     ap.add_argument('--pair-complete-min-edge', type=float, default=None,
                     help='minimum locked edge for completing an existing leg; '
                          'defaults to --min-edge')
+    ap.add_argument('--pair-min-hold-hours', type=float, default=None,
+                    help='minimum age of a held leg before completing the '
+                         'opposite side (default: no delay)')
     ap.add_argument('--allow-single-leg', action='store_true',
                     help='quote one leg even when the two touch quotes do not '
                          'lock min_edge and the other leg is blocked')
@@ -980,6 +993,7 @@ def main():
                      pair_at_cap=a.pair_at_cap, pair_cap=a.pair_cap,
                      min_edge=a.min_edge, min_leg=a.min_leg,
                      pair_complete_min_edge=a.pair_complete_min_edge,
+                     pair_complete_min_hold_hours=a.pair_min_hold_hours,
                      allow_single_leg_init=a.allow_single_leg,
                      pair_completion_only=a.pair_completion_only,
                      max_leg=a.max_leg, max_yes_mid=a.max_yes_mid,

@@ -1,0 +1,18 @@
+{
+ "name": "q200h2_low_s100_10-23_oos",
+ "window": "2026-10-23T12Z..2026-10-24T12Z",
+ "summary": {
+  "fills": 164,
+  "buy_sh": 3594.7313440000007,
+  "realized_total": -185.8789592456858,
+  "merge_pnl": 9.469857806069676,
+  "settle_pnl": -195.34881705175547,
+  "merged": 156.56833600000004,
+  "max_inv": 2850.0551677662315,
+  "maxdd_mkt": 287.0189849184984,
+  "max_event_inv": 244.56214389299998,
+  "settlement_coverage": 1.0,
+  "edge_c": -5.170872075209127
+ },
+ "decision": "FAIL single-window OOS: -$185.88 / -5.17c; Beijing -$244.31 and Moscow -$97.14. Forward arm remains running; 120h/30d gate unchanged."
+}

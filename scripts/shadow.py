@@ -565,6 +565,8 @@ def process_prints(prints, st, events_fh, now):
             b = (st.get('_books_last') or {}).get(f['cond']) or {}
             if b.get('slug'):
                 pos['slug'] = b['slug']
+        if pos[f['leg']] <= 1e-9:
+            pos[f['leg'] + '_ts'] = f.get('ts') or f.get('print_ts') or time.time()
         pos[f['leg']] += f['size']
         pos[f['leg'] + '_cost'] += f['size'] * f['price']
         st['cash'] -= f['size'] * f['price']
@@ -585,6 +587,10 @@ def do_merges(st, events_fh, min_pair=0.0):
         st['merged_sets'] += m
         pos['yes'] -= m; pos['no'] -= m
         pos['yes_cost'] -= yes_avg * m; pos['no_cost'] -= no_avg * m
+        if pos['yes'] <= 1e-9:
+            pos.pop('yes_ts', None)
+        if pos['no'] <= 1e-9:
+            pos.pop('no_ts', None)
         n += m
         events_fh.write(json.dumps(dict(ev='merge', ts=int(time.time()), cond=cond, size=round(m, 4),
                                         yes_avg=round(yes_avg, 4), no_avg=round(no_avg, 4),
@@ -626,6 +632,8 @@ def complete_naked(st, events_fh, books, cfg, now=None):
             continue
         cost = qty * opp_ask
         st['cash'] -= cost
+        if pos.get(opp, 0.0) <= 1e-9:
+            pos[opp + '_ts'] = int(time.time())
         pos[opp] = pos.get(opp, 0.0) + qty
         pos[opp + '_cost'] = pos.get(opp + '_cost', 0.0) + cost
         done += qty
@@ -875,9 +883,14 @@ def highest_only_filter(uni, tok, vol, tick):
 
 def make_quotes(books, tok, vol, pys, st, tick=None, gate=None):
     gate = GATE if gate is None else gate
+    now = time.time()
     inv = {c: (p['yes'], p['no'],
                (p['yes_cost'] / p['yes'] if p['yes'] else 0.0),
-               (p['no_cost'] / p['no'] if p['no'] else 0.0))
+               (p['no_cost'] / p['no'] if p['no'] else 0.0),
+               ((now - float(p.get('yes_ts') or now)) / 3600.0
+                if p['yes'] else 0.0),
+               ((now - float(p.get('no_ts') or now)) / 3600.0
+                if p['no'] else 0.0))
            for c, p in st['positions'].items() if p['yes'] or p['no']}
     out = []
     _city_re = re.compile(r'temperature-in-([a-z0-9-]+?)-on-')

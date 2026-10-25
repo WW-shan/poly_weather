@@ -101,6 +101,13 @@ def quote_bucket(b, cfg, inv=None, p_yes=None, p_alt=None):
     iy, inn = inv[0], inv[1]
     iy_avg = inv[2] if len(inv) > 2 else 0.0
     inn_avg = inv[3] if len(inv) > 3 else 0.0
+    iy_age_h = float(inv[4]) if len(inv) > 4 else 0.0
+    inn_age_h = float(inv[5]) if len(inv) > 5 else 0.0
+    min_hold_h = float(cfg.get('pair_complete_min_hold_hours') or 0.0)
+    yes_old_enough = iy_age_h >= min_hold_h - 1e-9
+    no_old_enough = inn_age_h >= min_hold_h - 1e-9
+    no_cont_max = cfg.get('no_continuation_max_no')
+    no_cont_possible = bool(cfg.get('no_continuation')) and inn > 0
     # skew: if long Yes, push No harder and pull Yes back
     skew = max(-2, min(2, (inn - iy) / max(max_sz, 1)))
     improve = int(cfg.get('improve', 1))
@@ -147,7 +154,8 @@ def quote_bucket(b, cfg, inv=None, p_yes=None, p_alt=None):
     # still bid only the opposite leg at a valid cap.  With no inventory this
     # early exit is unchanged.
     if (edge < min_edge
-            and (not allow_pair_below_init or (iy <= 1e-9 and inn <= 1e-9))):
+            and (not allow_pair_below_init or (iy <= 1e-9 and inn <= 1e-9))
+            and not no_cont_possible):
         if not (allow_single_leg and (allow_yes != allow_no)):
             return (None, None, 0)
 
@@ -215,16 +223,19 @@ def quote_bucket(b, cfg, inv=None, p_yes=None, p_alt=None):
     # inventory, silently dropping it below rewardsMinSize and corrupting the
     # C6 experiment.  Keep the reward invariant; the unmatched leg waits.
     if not fixed and not cfg.get('no_pair_completion'):
-        if not allow_yes and inn > 0 and (inn_avg + qy) <= 1 - pair_edge:
+        if (not allow_yes and inn > 0 and no_old_enough and
+                (inn_avg + qy) <= 1 - pair_edge):
             allow_yes = True; pair_yes = inn
-        if not allow_no and iy > 0 and (iy_avg + qn) <= 1 - pair_edge:
+        if (not allow_no and iy > 0 and yes_old_enough and
+                (iy_avg + qn) <= 1 - pair_edge):
             allow_no = True; pair_no = iy
     # Optional passive hedge: when holding NO, rest a YES bid at the highest
     # price that still locks min_edge, even if that is below the current YES
     # touch.  This is target-style passive pair completion, not a taker lift;
     # if no seller hits it, the hedge costs nothing.
     hedge_max_no = cfg.get('hedge_yes_max_no')
-    if (cfg.get('hedge_yes') and not cfg.get('no_pair_completion') and not fixed and inn > 0 and
+    if (cfg.get('hedge_yes') and not cfg.get('no_pair_completion') and not fixed and
+            inn > 0 and no_old_enough and
             (hedge_max_no is None or inn_avg <= float(hedge_max_no)) and
             (not allow_yes or qy > 1 - pair_edge - inn_avg)):
         cap = floor_tick(1 - pair_edge - inn_avg, tick)
@@ -257,6 +268,8 @@ def quote_bucket(b, cfg, inv=None, p_yes=None, p_alt=None):
             elif qy + qn > 1 - pair_edge + 1e-9:
                 qn = floor_tick(cap, tick)
         edge = 1 - (qy + qn)
+    no_cont_ok = (no_cont_possible and allow_no and
+                  (no_cont_max is None or inn_avg <= float(no_cont_max) + 1e-9))
     # Research isolation: when a held leg can be completed, optionally suppress
     # a fresh quote on the original side.  Without this, lifting the completion
     # leg can also let the original side keep quoting at the touch, so the
@@ -266,10 +279,10 @@ def quote_bucket(b, cfg, inv=None, p_yes=None, p_alt=None):
             allow_no = False
         elif pair_no and not pair_yes:
             allow_yes = False
-    if not (pair_yes or pair_no) and edge < min_edge:
+    if not (pair_yes or pair_no) and edge < min_edge and not no_cont_ok:
         if not (allow_single_leg and (allow_yes != allow_no)):
             return (None, None, 0)
-    if (pair_yes or pair_no) and edge < pair_edge - 1e-9:
+    if (pair_yes or pair_no) and edge < pair_edge - 1e-9 and not no_cont_ok:
         return (None, None, 0)
     if not allow_yes and not allow_no: return (None, None, 0)
 
@@ -285,7 +298,7 @@ def quote_bucket(b, cfg, inv=None, p_yes=None, p_alt=None):
     # score zero, which would corrupt the C6 reward-size experiment (§95).
     if not fixed:
         if iy > inn: y_sz = max(0, int(y_sz * 0.5))
-        if inn > iy: n_sz = max(0, int(n_sz * 0.5))
+        if inn > iy and not no_cont_ok: n_sz = max(0, int(n_sz * 0.5))
     # Time-tiered sizing: keep the base quote size for long-dated markets but
     # allocate more capital inside the validated near-expiry window.
     late_sz = cfg.get('late_size')
@@ -336,6 +349,9 @@ def quote_bucket(b, cfg, inv=None, p_yes=None, p_alt=None):
             y_sz = min(y_sz, int(tail_sz))
         if not pair_no and qn >= tail_min:
             n_sz = min(n_sz, int(tail_sz))
+
+    if no_cont_ok and cfg.get('no_continuation_size'):
+        n_sz = min(n_sz, int(cfg['no_continuation_size']))
 
     yo = dict(side='BUY', token=b['yes_token'], price=qy, size=y_sz) if (y_sz >= min_sz and allow_yes) else None
     no = dict(side='BUY', token=b['no_token'], price=qn, size=n_sz) if (n_sz >= min_sz and allow_no) else None

@@ -62,6 +62,20 @@ LOW_CFG = cfg(
     min_edge=0.02, min_vol24=0, min_yes_mid=0.0,
 )
 
+YES_CFG = cfg(
+    enabled=False,
+    size=5, max_exposure=7500, max_event_exposure=500,
+    max_yes_mid=0.70, min_yes_mid=0.10,
+    min_leg_price=0.10, max_leg_price=0.20,
+    stable_3h_tol=0.03, max_no_spread=0.04, max_touch_depth=100,
+    fav_size=5, fav_size_min=0.10, premium_size=None, premium_size_min=None,
+    tail_size=None, tail_size_min=None,
+    improve=0, ladder=0, ladder_budget=False,
+    min_hours_to_end=3, max_hours_to_end=12,
+    queue=True, queue_mult=1.0, sticky=True, hedge_yes=False,
+    min_edge=0.01, min_vol24=25, allow_single_leg_init=True,
+)
+
 COMBINED_CFG = cfg(
     max_exposure=7500, max_event_exposure=500,
     queue=True, queue_mult=1.0, sticky=True, min_edge=0.02,
@@ -179,7 +193,10 @@ def limit_conditions(rows_by_sleeve, max_quotes):
 
 def quote_combined(books, tok, vol, pys, st, tick, remaining, max_quotes=300):
     rows_by_sleeve = []
-    for sleeve, sleeve_cfg in (('q', Q_CFG), ('low', LOW_CFG)):
+    sleeves = [('q', Q_CFG), ('low', LOW_CFG)]
+    if YES_CFG.get('enabled'):
+        sleeves.append(('yes', YES_CFG))
+    for sleeve, sleeve_cfg in sleeves:
         shadow.CFG.clear()
         shadow.CFG.update(sleeve_cfg)
         quotes = shadow.make_quotes(books, tok, vol, pys, st, tick)
@@ -248,10 +265,12 @@ def configure_sleeves(q_size=None, q_max_leg=None, q_min_leg=None,
 
 
 def configure_priority(priority):
-    """Set the research allocation order for the two sleeves."""
+    """Set the research allocation order for the active sleeves."""
     order = tuple(priority)
     if sorted(order) != ['low', 'q']:
         raise ValueError('sleeve priority must contain q and low exactly once')
+    if YES_CFG.get('enabled'):
+        order = order + ('yes',)
     global SLEEVE_ORDER
     SLEEVE_ORDER = order
 
@@ -334,12 +353,34 @@ def main():
     ap.add_argument('--low-pair-min-edge', type=float, default=None,
                     help='pair-completion edge for the low sleeve (defaults '
                          'to low min-edge)')
+    ap.add_argument('--low-pair-min-hold-hours', type=float, default=None,
+                    help='minimum age of a held low-band leg before completing '
+                         'the opposite side (default: no delay)')
     ap.add_argument('--low-hedge-max-no', type=float, default=None,
                     help='only complete low-sleeve pairs when held NO avg is '
                          'at or below this price')
     ap.add_argument('--low-pair-only', action='store_true',
                     help='research: when completing a held low-band leg, do '
                          'not add a fresh quote on the original side')
+    ap.add_argument('--low-no-continuation', action='store_true',
+                    help='research: keep quoting NO at the touch when the low '
+                         'sleeve already holds NO, even if the two-touch edge '
+                         'is below min-edge')
+    ap.add_argument('--low-continuation-max-no', type=float, default=None,
+                    help='maximum held-NO average for --low-no-continuation')
+    ap.add_argument('--low-continuation-size', type=float, default=None,
+                    help='cap continuation NO size (default: sleeve size)')
+    ap.add_argument('--low-no-pair-completion', action='store_true',
+                    help='research: disable low-sleeve opposite-leg completion')
+    ap.add_argument('--yes-sleeve', action='store_true',
+                    help='research: enable a small YES initiation sleeve')
+    ap.add_argument('--yes-size', type=float, default=None)
+    ap.add_argument('--yes-min-leg', type=float, default=None)
+    ap.add_argument('--yes-max-leg', type=float, default=None)
+    ap.add_argument('--yes-min-edge', type=float, default=None)
+    ap.add_argument('--yes-min-hours', type=float, default=None)
+    ap.add_argument('--yes-max-hours', type=float, default=None)
+    ap.add_argument('--yes-improve', type=int, default=None)
     ap.add_argument('--q-improve', type=int, default=None,
                     help='override q sleeve tick improvement (default 0)')
     ap.add_argument('--low-improve', type=int, default=None,
@@ -362,6 +403,25 @@ def main():
     Q_CFG['max_event_exposure'] = a.max_event
     LOW_CFG['max_exposure'] = a.max_exposure
     LOW_CFG['max_event_exposure'] = a.max_event
+    YES_CFG['max_exposure'] = a.max_exposure
+    YES_CFG['max_event_exposure'] = a.max_event
+    if a.yes_sleeve:
+        YES_CFG['enabled'] = True
+    if a.yes_size is not None:
+        YES_CFG['size'] = float(a.yes_size)
+        YES_CFG['fav_size'] = float(a.yes_size)
+    if a.yes_min_leg is not None:
+        YES_CFG['min_leg_price'] = float(a.yes_min_leg)
+    if a.yes_max_leg is not None:
+        YES_CFG['max_leg_price'] = float(a.yes_max_leg)
+    if a.yes_min_edge is not None:
+        YES_CFG['min_edge'] = float(a.yes_min_edge)
+    if a.yes_min_hours is not None:
+        YES_CFG['min_hours_to_end'] = float(a.yes_min_hours)
+    if a.yes_max_hours is not None:
+        YES_CFG['max_hours_to_end'] = float(a.yes_max_hours)
+    if a.yes_improve is not None:
+        YES_CFG['improve'] = int(a.yes_improve)
     configure_sleeves(a.q_size, a.q_max_leg, a.q_min_leg,
                       a.q_min_hours, a.q_max_hours,
                       a.low_size, a.low_min_edge, a.low_min_leg, a.low_max_leg,
@@ -377,10 +437,20 @@ def main():
         LOW_CFG['pair_complete_at_cap'] = True
     if a.low_pair_min_edge is not None:
         LOW_CFG['pair_complete_min_edge'] = a.low_pair_min_edge
+    if a.low_pair_min_hold_hours is not None:
+        LOW_CFG['pair_complete_min_hold_hours'] = a.low_pair_min_hold_hours
     if a.low_hedge_max_no is not None:
         LOW_CFG['hedge_yes_max_no'] = a.low_hedge_max_no
     if a.low_pair_only:
         LOW_CFG['pair_completion_only'] = True
+    if a.low_no_continuation:
+        LOW_CFG['no_continuation'] = True
+    if a.low_continuation_max_no is not None:
+        LOW_CFG['no_continuation_max_no'] = a.low_continuation_max_no
+    if a.low_continuation_size is not None:
+        LOW_CFG['no_continuation_size'] = a.low_continuation_size
+    if a.low_no_pair_completion:
+        LOW_CFG['no_pair_completion'] = True
     os.makedirs(shadow.SHADOW, exist_ok=True)
 
     st = shadow.load_state()

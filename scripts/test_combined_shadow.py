@@ -97,6 +97,8 @@ def test_quote_combined_uses_both_sleeves_and_global_cap():
     old_make = shadow.make_quotes
 
     def fake_make_quotes(_books, _tok, _vol, _pys, _st, _tick):
+        if shadow.CFG.get('max_leg_price') == 0.20:
+            return [(3.0, 'yes1', dict(price=0.15, size=5.0), None)]
         if shadow.CFG.get('max_leg_price') == 0.85:
             return [(1.0, 'low1', None,
                      dict(price=0.80, size=100.0))]
@@ -113,6 +115,35 @@ def test_quote_combined_uses_both_sleeves_and_global_cap():
     assert any(r['sleeve_sizes'] == {'low': 100.0} for r in rows)
     assert used <= 1000.0 + 1e-9
     assert len({(r['cond'], r['leg'], r['price']) for r in rows}) == len(rows)
+
+
+def test_yes_sleeve_is_opt_in():
+    old_cfg = dict(cs.YES_CFG)
+    old_order = cs.SLEEVE_ORDER
+    old_make = shadow.make_quotes
+
+    def fake_make_quotes(_books, _tok, _vol, _pys, _st, _tick):
+        if shadow.CFG.get('max_leg_price') == 0.20:
+            return [(3.0, 'yes1', dict(price=0.15, size=5.0), None)]
+        if shadow.CFG.get('max_leg_price') == 0.85:
+            return [(1.0, 'low1', None, dict(price=0.80, size=100.0))]
+        return [(2.0, 'q1', None, dict(price=0.90, size=200.0))]
+
+    try:
+        assert not cs.YES_CFG.get('enabled')
+        cs.YES_CFG['enabled'] = True
+        cs.configure_priority(('q', 'low'))
+        assert cs.SLEEVE_ORDER == ('q', 'low', 'yes')
+        shadow.make_quotes = fake_make_quotes
+        rows, used = cs.quote_combined({}, {}, {}, {}, {}, {},
+                                       remaining=1000.0, max_quotes=3)
+        assert {r['cond'] for r in rows} == {'q1', 'low1', 'yes1'}
+        assert any(r['sleeve_sizes'] == {'yes': 5.0} for r in rows)
+        assert used <= 1000.0 + 1e-9
+    finally:
+        shadow.make_quotes = old_make
+        cs.YES_CFG.clear(); cs.YES_CFG.update(old_cfg)
+        cs.SLEEVE_ORDER = old_order
 
 
 def test_fill_records_sleeve_allocation():
@@ -265,6 +296,7 @@ def main():
     test_low_priority_orders_low_base_first()
     test_combined_condition_cap_keeps_top_conditions()
     test_quote_combined_uses_both_sleeves_and_global_cap()
+    test_yes_sleeve_is_opt_in()
     test_fill_records_sleeve_allocation()
     test_partial_fill_keeps_sleeve_proportions()
     test_mark_equity_marks_both_book_and_weather()

@@ -74,6 +74,9 @@ def main():
     ap.add_argument('--low-pair-min-edge', type=float, default=None,
                     help='pair-completion edge for the low sleeve (defaults '
                          'to the low initiation min-edge)')
+    ap.add_argument('--low-pair-min-hold-hours', type=float, default=None,
+                    help='minimum age of a held low-band leg before completing '
+                         'the opposite side (default: no delay)')
     ap.add_argument('--low-hedge-max-no', type=float, default=None,
                     help='only complete low-sleeve pairs when held NO avg is '
                          'at or below this price')
@@ -83,6 +86,25 @@ def main():
     ap.add_argument('--low-pair-only', action='store_true',
                     help='research: when completing a held low-band leg, do '
                          'not add a fresh quote on the original side')
+    ap.add_argument('--low-no-continuation', action='store_true',
+                    help='research: keep quoting NO at the touch when the low '
+                         'sleeve already holds NO, even if the two-touch edge '
+                         'is below min-edge')
+    ap.add_argument('--low-continuation-max-no', type=float, default=None,
+                    help='maximum held-NO average for --low-no-continuation')
+    ap.add_argument('--low-continuation-size', type=float, default=None,
+                    help='cap continuation NO size (default: sleeve size)')
+    ap.add_argument('--low-no-pair-completion', action='store_true',
+                    help='research: disable low-sleeve opposite-leg completion')
+    ap.add_argument('--yes-sleeve', action='store_true',
+                    help='research: enable a small YES initiation sleeve')
+    ap.add_argument('--yes-size', type=float, default=None)
+    ap.add_argument('--yes-min-leg', type=float, default=None)
+    ap.add_argument('--yes-max-leg', type=float, default=None)
+    ap.add_argument('--yes-min-edge', type=float, default=None)
+    ap.add_argument('--yes-min-hours', type=float, default=None)
+    ap.add_argument('--yes-max-hours', type=float, default=None)
+    ap.add_argument('--yes-improve', type=int, default=None)
     ap.add_argument('--low-improve', type=int, default=None,
                     help='override low sleeve tick improvement (default 0)')
     ap.add_argument('--settle-cutoff', default='2026-10-27T12:00:00Z')
@@ -138,18 +160,45 @@ def main():
                          q_premium_size=a.q_premium_size,
                          q_premium_size_min=a.q_premium_size_min,
                          q_improve=a.q_improve, low_improve=a.low_improve)
+    if a.yes_sleeve:
+        cs.YES_CFG['enabled'] = True
+    if a.yes_size is not None:
+        cs.YES_CFG['size'] = float(a.yes_size)
+        cs.YES_CFG['fav_size'] = float(a.yes_size)
+    if a.yes_min_leg is not None:
+        cs.YES_CFG['min_leg_price'] = float(a.yes_min_leg)
+    if a.yes_max_leg is not None:
+        cs.YES_CFG['max_leg_price'] = float(a.yes_max_leg)
+    if a.yes_min_edge is not None:
+        cs.YES_CFG['min_edge'] = float(a.yes_min_edge)
+    if a.yes_min_hours is not None:
+        cs.YES_CFG['min_hours_to_end'] = float(a.yes_min_hours)
+    if a.yes_max_hours is not None:
+        cs.YES_CFG['max_hours_to_end'] = float(a.yes_max_hours)
+    if a.yes_improve is not None:
+        cs.YES_CFG['improve'] = int(a.yes_improve)
     cs.configure_priority(a.sleeve_priority.split('-'))
     if a.low_pair_at_cap:
         cs.LOW_CFG['pair_complete_at_cap'] = True
     if a.low_pair_min_edge is not None:
         cs.LOW_CFG['pair_complete_min_edge'] = a.low_pair_min_edge
+    if a.low_pair_min_hold_hours is not None:
+        cs.LOW_CFG['pair_complete_min_hold_hours'] = a.low_pair_min_hold_hours
     if a.low_hedge_max_no is not None:
         cs.LOW_CFG['hedge_yes_max_no'] = a.low_hedge_max_no
     if a.low_allow_single_leg:
         cs.LOW_CFG['allow_single_leg_init'] = True
     if a.low_pair_only:
         cs.LOW_CFG['pair_completion_only'] = True
-    for cfg in (cs.Q_CFG, cs.LOW_CFG):
+    if a.low_no_continuation:
+        cs.LOW_CFG['no_continuation'] = True
+    if a.low_continuation_max_no is not None:
+        cs.LOW_CFG['no_continuation_max_no'] = a.low_continuation_max_no
+    if a.low_continuation_size is not None:
+        cs.LOW_CFG['no_continuation_size'] = a.low_continuation_size
+    if a.low_no_pair_completion:
+        cs.LOW_CFG['no_pair_completion'] = True
+    for cfg in (cs.Q_CFG, cs.LOW_CFG, cs.YES_CFG):
         cfg['max_exposure'] = a.exposure
         cfg['max_event_exposure'] = a.max_event
         cfg['max_quotes'] = max(int(cfg.get('max_quotes') or 250),
@@ -193,9 +242,22 @@ def main():
                     q_premium_size=a.q_premium_size,
                     low_pair_at_cap=a.low_pair_at_cap,
                     low_pair_min_edge=a.low_pair_min_edge,
+                    low_pair_min_hold_hours=a.low_pair_min_hold_hours,
                     low_hedge_max_no=a.low_hedge_max_no,
                     low_allow_single_leg=a.low_allow_single_leg,
                     low_pair_only=a.low_pair_only,
+                    low_no_continuation=a.low_no_continuation,
+                    low_continuation_max_no=a.low_continuation_max_no,
+                    low_continuation_size=a.low_continuation_size,
+                    low_no_pair_completion=a.low_no_pair_completion,
+                    yes_sleeve=a.yes_sleeve,
+                    yes_size=a.yes_size,
+                    yes_min_leg=a.yes_min_leg,
+                    yes_max_leg=a.yes_max_leg,
+                    yes_min_edge=a.yes_min_edge,
+                    yes_min_hours=a.yes_min_hours,
+                    yes_max_hours=a.yes_max_hours,
+                    yes_improve=a.yes_improve,
                     q_premium_size_min=a.q_premium_size_min,
                     q_improve=a.q_improve, low_improve=a.low_improve,
                     sleeve_priority=a.sleeve_priority,

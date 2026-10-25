@@ -175,6 +175,30 @@ def main():
         b11, cfg_pair_only, inv=(0.0, 5.0, 0.0, 0.80), p_yes=0.17, p_alt=0.17)
     assert yo_pair_only is not None and no_pair_only is None, (
         yo_pair_only, no_pair_only)
+    cfg_delay = dict(cfg11, pair_complete_min_hold_hours=6.0)
+    yo_young, no_young, _ = quote_bucket(
+        b11, cfg_delay, inv=(0.0, 5.0, 0.0, 0.80, 0.0, 1.0),
+        p_yes=0.17, p_alt=0.17)
+    assert yo_young is None and no_young is None, (yo_young, no_young)
+    yo_old, no_old, _ = quote_bucket(
+        b11, cfg_delay, inv=(0.0, 5.0, 0.0, 0.80, 0.0, 7.0),
+        p_yes=0.17, p_alt=0.17)
+    assert yo_old is not None, (yo_old, no_old)
+    cfg_cont = dict(CFG)
+    cfg_cont.update(size=5, min_edge=0.03, min_yes_mid=1.0,
+                    min_leg_price=0.80, max_leg_price=0.95,
+                    no_pair_completion=True, no_continuation=True,
+                    no_continuation_max_no=0.85, no_continuation_size=5)
+    yo_cont, no_cont, _ = quote_bucket(
+        b11, cfg_cont, inv=(0.0, 5.0, 0.0, 0.80), p_yes=0.17, p_alt=0.17)
+    assert yo_cont is None and no_cont is not None, (yo_cont, no_cont)
+    assert abs(no_cont['price'] - 0.82) < 1e-9, no_cont
+    cfg_cont_high = dict(cfg_cont, no_continuation_max_no=0.75)
+    yo_cont_high, no_cont_high, _ = quote_bucket(
+        b11, cfg_cont_high, inv=(0.0, 5.0, 0.0, 0.80),
+        p_yes=0.17, p_alt=0.17)
+    assert yo_cont_high is None and no_cont_high is None, (
+        yo_cont_high, no_cont_high)
     cfg12 = dict(base11, pair_complete_min_edge=0.01)
     yo13, no13, _ = quote_bucket(
         b11, cfg12, inv=(0.0, 5.0, 0.0, 0.80), p_yes=0.17, p_alt=0.17)
@@ -193,6 +217,8 @@ def main():
     assert no15['price'] <= 0.82 + 1e-9, no15
     print("pair_complete_min_edge: held-leg completion bypasses initiation edge: OK")
     print("pair_completion_only: held-leg completion suppresses fresh NO: OK")
+    print("pair_complete_min_hold_hours: young leg blocked, old leg allowed: OK")
+    print("no_continuation: held-NO touch quote survives sub-3c touch edge: OK")
     print("allow_single_leg_init: blocked YES does not suppress NO: OK")
 
     print("\nALL FAV-IMPROVE TESTS PASSED")
