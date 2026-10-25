@@ -255,9 +255,14 @@ def coverage_complete(row):
         except (TypeError, ValueError):
             return False
     pct = row.get('coverage_pct')
-    # Unknown/legacy rows carry no coverage fields; do not invent a failure
-    # here.  final_audit separately requires coverage to be known.
-    return True if pct is None else float(pct) >= 100.0
+    # Unknown coverage is not "complete".  A gate must never pass because the
+    # state/report reader failed to supply a count.
+    if pct is None:
+        return False
+    try:
+        return float(pct) >= 100.0
+    except (TypeError, ValueError):
+        return False
 
 
 def conclusion_ready(rows):

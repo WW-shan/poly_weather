@@ -26,7 +26,8 @@ ACCEPTED (6/6 acceptance nodes)
 
 def row(cohort, c1=True, acc=True):
     r = dict(cohort=cohort, sym_realized=100.0, vg_realized=50.0, delta=50.0,
-             accept='6/6' if acc else 'no', delta_verdict='SYMMETRIC WINS')
+             accept='6/6' if acc else 'no', delta_verdict='SYMMETRIC WINS',
+             coverage_pct=100.0)
     if c1:
         r['c1_verdict'] = 'MARKET BETTER'
     return r
@@ -59,7 +60,7 @@ def main():
     assert ok, why
     # legacy 10-14 style batch (no c1/accept fields) + 3 modern good ones
     legacy = dict(cohort='legacy', sym_realized=1.0, vg_realized=0.5, delta=0.5,
-                  delta_verdict='SYMMETRIC WINS')
+                  delta_verdict='SYMMETRIC WINS', coverage_pct=100.0)
     ok, why = bs.conclusion_ready([legacy, row('b'), row('c'), row('d')])
     assert ok, why
     bad = row('e'); bad['c1_verdict'] = 'MODEL BETTER'
@@ -84,6 +85,10 @@ def main():
     near.update(coverage_pct=100.0, coverage_resolved=1999, coverage_total=2000)
     assert not bs.coverage_complete(near)
     ok, why = bs.conclusion_ready([row('a'), row('b'), row('c'), near])
+    assert not ok and 'coverage' in why, why
+    unknown = row('unknown'); unknown.pop('coverage_pct')
+    assert not bs.coverage_complete(unknown)
+    ok, why = bs.conclusion_ready([row('a'), row('b'), row('c'), unknown])
     assert not ok and 'coverage' in why, why
     # The report's delta_verdict is ERA-CUMULATIVE; the batch's own outcome is
     # batch_delta.  Regression: a batch can read "VALUE GATE WINS" cumulatively

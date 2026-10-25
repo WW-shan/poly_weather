@@ -38,6 +38,8 @@ def acceptance_verdict(rows):
     """
     modern = [r for r in rows if r.get('cohort') not in LEGACY_ACCEPTANCE]
     legacy = [r for r in rows if r.get('cohort') in LEGACY_ACCEPTANCE]
+    if not modern:
+        return False, 'no modern batches to accept'
     bad = [r['cohort'][:10] for r in modern if r.get('accept') != '6/6']
     legacy_txt = (f"; legacy exempt: {', '.join(r['cohort'][:10] for r in legacy)}"
                   if legacy else '')
@@ -61,6 +63,19 @@ def verdict_check(rows, symmetric_only=False):
 def add(name, ok, detail):
     RESULTS.append((name, bool(ok), detail))
     print(f"  [{'PASS' if ok else 'FAIL'}] {name:<16} {detail}", flush=True)
+
+
+def arms_verdict(rc, out):
+    """Validate arms_readout output without treating an empty parse as success."""
+    arm_lines = [l for l in out.splitlines() if l.startswith('data/shadow')]
+    if not arm_lines:
+        return False, 'no arm lines parsed'
+    if rc != 0:
+        return False, f'arms_readout rc={rc}'
+    bad_arms = [l for l in arm_lines if ' OK' not in l]
+    if bad_arms:
+        return False, f"{len(bad_arms)} arm(s) not OK"
+    return True, f"all {len(arm_lines)} OK"
 
 
 def coverage_label(row):
@@ -136,11 +151,8 @@ def main():
 
     # 10. arms
     rc, out = run(['python3', 'scripts/arms_readout.py'])
-    arm_lines = [l for l in out.splitlines() if l.startswith('data/shadow')]
-    bad_arms = [l for l in arm_lines if ' OK' not in l]
-    add('arms', rc == 0 and not bad_arms,
-        f"all {len(arm_lines)} OK" if not bad_arms
-        else f"{len(bad_arms)} arm(s) not OK")
+    ok_arms, arms_detail = arms_verdict(rc, out)
+    add('arms', ok_arms, arms_detail)
 
     # 11. supervision
     rc, out = run(['python3', 'scripts/verdict_preflight.py'])
@@ -153,6 +165,9 @@ def main():
 
 def summarize(results, symmetric_only=False):
     """Exit code + final line from a list of (name, ok, detail)."""
+    if not results:
+        print("FINAL AUDIT: NOT READY (no checks ran)")
+        return 1
     failed = [n for n, ok, _ in results if not ok]
     if failed:
         print(f"FINAL AUDIT: NOT READY ({len(failed)} failing: {', '.join(failed)})")
