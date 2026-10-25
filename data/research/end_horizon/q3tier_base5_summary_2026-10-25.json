@@ -82,5 +82,11 @@
   "deadline_30d": "2026-11-24T03:24:45Z",
   "role": "live dose-response A/B against base10"
  },
+ "live_observation_2026-10-25T0328Z": {
+  "q3tier_b10": {"cycle": 66, "fills": 5, "extra_tail_fills": [{"price": 0.861, "size": 5.0}, {"price": 0.86, "size": 4.35, "slug": "highest-temperature-in-miami-on-october-25-2026-78-79f"}]},
+  "q8892": {"cycle": 206, "fills": 3},
+  "q3tier_b5": {"cycle": 10, "fills": 0},
+  "note": "Early live observation only. The base10 tail is active; base5 has not filled yet. Do not infer gate performance from this window."
+ },
  "evidence": "data/research/end_horizon/q3tier_base5_2026-10-25/"
 }

@@ -15693,6 +15693,11 @@ cap1000 逐笔相同（10-14 **82 fills / +$518.26**、10-15 **85 fills /
   67@0.90、低带 300，账本 audit OK；首个非零报价
   **2026-10-25T03:24:45Z / 11:24:45 CST**，120h/30d
   **2026-10-30 11:24 / 2026-11-24 11:24 CST**。
+- **11:28 CST 早期前向观察（不是 gate）：** q3tier/base10 已有 **5 fills**，
+  q8892 **3 fills**；base10 多出的两笔是 Miami 的 **0.861 / 5 股** 和
+  **0.860 / 4.35 股**，合计 **9.35 股**，正是新增小尾段。base5 目前
+  **0 fills**（cycle 10），可能与更小 size/队列有关，继续观察。三只臂
+  账本 audit 均 OK，forward gap 0；这一窗不能推断 120h 结论。
 
 证据：`q3tier_base5_2026-10-25/`、`q3tier_base5_summary_2026-10-25.json`、
 `prereg_combined_q3tier_b5_low_s300_c1000_lowfirst_2026-10-25.json`。
