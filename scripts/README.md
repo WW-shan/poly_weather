@@ -36,10 +36,10 @@
 ## 执行层
 | 脚本 | 作用 |
 |---|---|
-| `quote_engine.py` | 报价引擎: edge 过滤 + 天气门控(只挂胜方腿) + 配对补全 + 库存偏斜 + 敞口上限 |
+| `quote_engine.py` | 报价引擎: edge 过滤 + 天气门控(只挂胜方腿) + 配对补全 + 库存偏斜 + 敞口上限; 最终不变量保证合法 tick、严格低于卖一、禁止 0 价 |
 | `shadow.py` | **影子纸面做市**: 真实盘口+真实成交回放, 输出 fills/merges/realized/MTM |
 | `combined_shadow.py` | 两 sleeve 共享库存/敞口/事件上限的前向影子引擎 |
-| `combined_historical_replay.py` | 同口径八窗历史回放，支持 q/low 价格带、队列倍数和真实 0/1 结算 |
+| `combined_historical_replay.py` | 同口径八窗历史回放，支持 q/low 价格带、队列倍数、真实 0/1 结算、`--resolution-times` 因果 cutoff、cutoff mark 和冻结 tape 路径 |
 | `carry_gate.py` | carry 前向门: realized/unit edge/equity/maxDD/结算覆盖, 并输出逐日、到期 cohort、事件集中度 |
 | `audit_fills.py` | 逐笔审计影子盘成交(对照真实成交流与报价区间) |
 | `repair_replay.py` | 按 print 总量封顶重放账本,修正重启导致的旧 print 重复成交 |
@@ -47,6 +47,8 @@
 | `live.py` | 实盘执行层: 默认 dry-run; `--live --confirm-live` + 私钥才真实下单 |
 | `live_combined.py` | q+low 双 sleeve 实盘执行器: 与影子盘共用报价/预算/事件 cap; 默认 dry-run |
 | `combined_live_preview.py` | combined live 共享报价计划与影子快照逐行 parity 审计(只读) |
+| `fetch_resolution_times.py` | 从 Gamma `closedTime` 抓取真实市场关闭时间，生成回放用的结算时间 sidecar |
+| `audit_replay.py` | 不依赖回放内部记账，从 fill log 独立重算 merge/settlement/库存，并核对 tape print、wallet/side、报价盘口、book age、tick、post-only、mark cutoff |
 | `status.py` | 一条命令看全局(进程/磁带/天气/影子盘/r) |
 
 ## 工具

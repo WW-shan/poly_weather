@@ -117,8 +117,25 @@ def quote_bucket(b, cfg, inv=None, p_yes=None, p_alt=None):
     # A negative improve rests one or more ticks BELOW the touch.  The target
     # desk gets about a quarter of its passive fills there (FINDINGS §244), so
     # this is an explicit depth experiment, not a way to pay above the ask.
-    qy = max(tick, round(yb + y_improve, 4))
-    qn = max(tick, round(nb + n_improve, 4))
+    qy = max(tick, floor_tick(yb + y_improve, tick))
+    qn = max(tick, floor_tick(nb + n_improve, tick))
+    # A BUY at/above the ask is marketable, not a maker order.  Live uses
+    # post_only and the exchange rejects it; the replay would otherwise book
+    # it as a resting quote.  Keep every ordinary quote strictly below the
+    # ask, including when the spread is only one tick.  Pair-completion and
+    # favourite-improvement branches below may tighten the price further.
+    maker_yes_cap = floor_tick(ya - tick, tick)
+    maker_no_cap = floor_tick(na - tick, tick)
+    if maker_yes_cap < tick:
+        allow_yes = False
+        qy = 0.0
+    else:
+        qy = min(qy, maker_yes_cap)
+    if maker_no_cap < tick:
+        allow_no = False
+        qn = 0.0
+    else:
+        qn = min(qn, maker_no_cap)
     # favourite-leg aggressiveness (C7).  A 1-tick improve is invisible on a
     # thin book: the leg priced near 1 rarely trades at the touch, so we only
     # ever fill the cheap (toxic) leg.  Bid the >0.5 leg a fraction of the way
@@ -128,24 +145,24 @@ def quote_bucket(b, cfg, inv=None, p_yes=None, p_alt=None):
     fav_frac = float(cfg.get('fav_improve_frac') or 0.0)
     fav_is_yes = None
     if fav_frac > 0:
-        if qy >= qn:
+        if allow_yes and qy >= qn:
             tgt = yb + fav_frac * max(0.0, ymid - yb)
-            qy = round(max(yb, min(tgt, ya - tick)), 4)
+            qy = floor_tick(max(yb, min(tgt, maker_yes_cap)), tick)
             fav_is_yes = True
-        else:
+        elif allow_no:
             tgt = nb + fav_frac * max(0.0, nmid - nb)
-            qn = round(max(nb, min(tgt, na - tick)), 4)
+            qn = floor_tick(max(nb, min(tgt, maker_no_cap)), tick)
             fav_is_yes = False
     # never pay more than the edge allows
     while qy + qn > 1 - min_edge and qy + qn > 1e-9:
         if fav_is_yes is True and qn > nb:
-            qn = round(qn - tick, 4)
+            qn = floor_tick(qn - tick, tick)
         elif fav_is_yes is False and qy > yb:
-            qy = round(qy - tick, 4)
+            qy = floor_tick(qy - tick, tick)
         elif qy - yb >= qn - nb and qy > yb:
-            qy = round(qy - tick, 4)
+            qy = floor_tick(qy - tick, tick)
         elif qn > nb:
-            qn = round(qn - tick, 4)
+            qn = floor_tick(qn - tick, tick)
         else:
             break
     edge = 1 - (qy + qn)
@@ -223,12 +240,25 @@ def quote_bucket(b, cfg, inv=None, p_yes=None, p_alt=None):
     # inventory, silently dropping it below rewardsMinSize and corrupting the
     # C6 experiment.  Keep the reward invariant; the unmatched leg waits.
     if not fixed and not cfg.get('no_pair_completion'):
-        if (not allow_yes and inn > 0 and no_old_enough and
-                (inn_avg + qy) <= 1 - pair_edge):
-            allow_yes = True; pair_yes = inn
-        if (not allow_no and iy > 0 and yes_old_enough and
-                (iy_avg + qn) <= 1 - pair_edge):
-            allow_no = True; pair_no = iy
+        if not allow_yes and inn > 0 and no_old_enough:
+            # If the maker cap disabled the ordinary quote, qy is 0.  Do not
+            # re-enable the leg at price 0: choose the highest valid maker
+            # price that still locks the pair, or leave the leg disabled.
+            cand = qy
+            if cand < tick:
+                cand = floor_tick(min(maker_yes_cap,
+                                      1 - pair_edge - inn_avg), tick)
+            if cand >= tick and (inn_avg + cand) <= 1 - pair_edge + 1e-12:
+                qy = cand
+                allow_yes = True; pair_yes = inn
+        if not allow_no and iy > 0 and yes_old_enough:
+            cand = qn
+            if cand < tick:
+                cand = floor_tick(min(maker_no_cap,
+                                      1 - pair_edge - iy_avg), tick)
+            if cand >= tick and (iy_avg + cand) <= 1 - pair_edge + 1e-12:
+                qn = cand
+                allow_no = True; pair_no = iy
     # Optional passive hedge: when holding NO, rest a YES bid at the highest
     # price that still locks min_edge, even if that is below the current YES
     # touch.  This is target-style passive pair completion, not a taker lift;
@@ -238,9 +268,9 @@ def quote_bucket(b, cfg, inv=None, p_yes=None, p_alt=None):
             inn > 0 and no_old_enough and
             (hedge_max_no is None or inn_avg <= float(hedge_max_no)) and
             (not allow_yes or qy > 1 - pair_edge - inn_avg)):
-        cap = floor_tick(1 - pair_edge - inn_avg, tick)
+        cap = floor_tick(min(maker_yes_cap, 1 - pair_edge - inn_avg), tick)
         if cap >= tick:
-            qy = min(qy, cap)
+            qy = cap if qy < tick else min(qy, cap)
             allow_yes = True
             pair_yes = inn
             edge = 1 - (qy + qn)
@@ -254,19 +284,28 @@ def quote_bucket(b, cfg, inv=None, p_yes=None, p_alt=None):
             if allow_no:
                 cap = min(cap, 1 - pair_edge - qn)
             cap = min(cap, ya - tick)
-            if cap > qy:
-                qy = floor_tick(cap, tick)
-            elif qy + qn > 1 - pair_edge + 1e-9:
-                qy = floor_tick(cap, tick)
+            if cap >= tick:
+                if cap > qy:
+                    qy = floor_tick(cap, tick)
+                elif qy + qn > 1 - pair_edge + 1e-9:
+                    qy = floor_tick(cap, tick)
+            else:
+                # No valid maker price can lock the pair against the held leg.
+                allow_yes = False
+                pair_yes = 0.0
         if pair_no:
             cap = 1 - pair_edge - iy_avg
             if allow_yes:
                 cap = min(cap, 1 - pair_edge - qy)
             cap = min(cap, na - tick)
-            if cap > qn:
-                qn = floor_tick(cap, tick)
-            elif qy + qn > 1 - pair_edge + 1e-9:
-                qn = floor_tick(cap, tick)
+            if cap >= tick:
+                if cap > qn:
+                    qn = floor_tick(cap, tick)
+                elif qy + qn > 1 - pair_edge + 1e-9:
+                    qn = floor_tick(cap, tick)
+            else:
+                allow_no = False
+                pair_no = 0.0
         edge = 1 - (qy + qn)
     no_cont_ok = (no_cont_possible and allow_no and
                   (no_cont_max is None or inn_avg <= float(no_cont_max) + 1e-9))
@@ -353,6 +392,13 @@ def quote_bucket(b, cfg, inv=None, p_yes=None, p_alt=None):
     if no_cont_ok and cfg.get('no_continuation_size'):
         n_sz = min(n_sz, int(cfg['no_continuation_size']))
 
+    # Final invariant: a post-only BUY must be a valid tick price strictly
+    # below the ask.  Pair-completion/hedge branches are allowed to re-enable a
+    # leg, so check again after every price adjustment.
+    if not (math.isfinite(qy) and tick <= qy < ya - 1e-12):
+        allow_yes = False; pair_yes = 0.0
+    if not (math.isfinite(qn) and tick <= qn < na - 1e-12):
+        allow_no = False; pair_no = 0.0
     yo = dict(side='BUY', token=b['yes_token'], price=qy, size=y_sz) if (y_sz >= min_sz and allow_yes) else None
     no = dict(side='BUY', token=b['no_token'], price=qn, size=n_sz) if (n_sz >= min_sz and allow_no) else None
     return yo, no, edge

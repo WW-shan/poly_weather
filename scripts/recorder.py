@@ -29,6 +29,13 @@ EXTRA_TRADES = 'data/tape/nonweather_trades.jsonl'
 STOP = False
 signal.signal(signal.SIGINT, lambda *a: globals().__setitem__('STOP', True))
 
+# Gamma endDate is a market-date boundary, not the CLOB trading cutoff.  Some
+# markets (notably Hong Kong weather) remain accepting orders well after it.
+# Keep an unrefreshed row for this long after endDate; a fresh row carrying
+# acceptingOrders=True remains tracked regardless of age.
+END_GRACE = 48 * 3600
+SEEN_GRACE = 7 * 86400
+
 def parse_end(s):
     return utc_epoch(s) or 0.0
 
@@ -39,7 +46,14 @@ def universe(min_vol=50.0, max_spread=0.20, force=False):
     for e in evs:
         for m in e.get('markets', []):
             if not m.get('active') or m.get('closed'): continue
-            if parse_end(m.get('endDate') or '') < now: continue
+            accepting = m.get('acceptingOrders')
+            if accepting is False: continue
+            end = parse_end(m.get('endDate') or '')
+            # The gamma feed already asks for closed=false.  If it does not
+            # expose acceptingOrders, use an explicit grace window rather than
+            # dropping the market at the gamma endDate.
+            if accepting is not True and end and end < now - END_GRACE:
+                continue
             if (m.get('volume24hr') or 0) < min_vol: continue
             tids = m.get('clobTokenIds')
             if not tids: continue
@@ -50,8 +64,25 @@ def universe(min_vol=50.0, max_spread=0.20, force=False):
                              slug=m['slug'], conditionId=m.get('conditionId'),
                              yes=tids[0], no=tids[1],
                              tick=m.get('orderPriceMinTickSize') or 0.001,
-                             vol24=m.get('volume24hr') or 0, end=m.get('endDate')))
+                             vol24=m.get('volume24hr') or 0, end=m.get('endDate'),
+                             accepting=accepting, seen=int(now)))
     return rows
+
+
+def _expired(r, now):
+    """Whether a universe row is known closed (not merely past gamma endDate)."""
+    seen = r.get('seen')
+    if seen is not None and now - float(seen) > SEEN_GRACE:
+        # A row that has not been refreshed for a week is not kept alive by a
+        # stale acceptingOrders=True snapshot.
+        return True
+    accepting = r.get('accepting')
+    if accepting is False:
+        return True
+    end = parse_end(r.get('end') or '')
+    if accepting is True:
+        return False
+    return bool(end and end < now - END_GRACE)
 
 def load_disk_universe(path='data/tape/universe.json'):
     """Last committed universe ([] if missing/corrupt).  Best-effort on purpose:
@@ -64,18 +95,18 @@ def load_disk_universe(path='data/tape/universe.json'):
         return []
 
 def merge_universe(old, new, now=None):
-    """Union of tracked buckets, end-bounded: keep every not-yet-expired old
-    member and let fresh rows win on conflict.
+    """Union of tracked buckets: keep every not-yet-expired old member and let
+    fresh rows win on conflict.
 
     Gamma's event paging is unreliable -- a refresh can return a strict subset
     of the live universe (observed 728 -> 348 buckets at 17:13 CST with 17:02
     still at 728; single-page fetches returned 100/100/100/58/0 rows).  Blindly
     accepting a partial set silently EVICTS live markets: the recorder stops
     writing their books, the desk marks held inventory stale (66% stale / flat
-    mark inflated), and the sweeper stops pulling their prints.  Since
-    membership is already bounded by `end` (rows are dropped the moment their
-    endDate passes), the safe direction is monotone union: membership only
-    shrinks through expiry, never through an unlucky fetch.
+    mark inflated), and the sweeper stops pulling their prints.  The safe
+    direction is monotone union: membership only shrinks through a known
+    `accepting=False`, a 48h endDate grace, or a 7d no-refresh timeout, never
+    through an unlucky fetch.
     """
     now = time.time() if now is None else now
     fresh = {r.get('conditionId'): r for r in (new or []) if r.get('conditionId')}
@@ -84,12 +115,12 @@ def merge_universe(old, new, now=None):
         key = r.get('conditionId')
         if not key or key in seen: continue
         r = fresh.get(key, r)                      # fresh fields win
-        if parse_end(r.get('end') or '') < now: continue
+        if _expired(r, now): continue
         seen.add(key); out.append(r)
     for r in new or []:
         key = r.get('conditionId')
         if not key or key in seen: continue
-        if parse_end(r.get('end') or '') < now: continue
+        if _expired(r, now): continue
         seen.add(key); out.append(r)
     return out
 

@@ -24,11 +24,69 @@ def test_load_allow_conditions_accepts_list_and_wrapper(tmp_path):
     assert pr.load_allow_conditions(str(p)) == {'0x123'}
 
 
+def test_resolution_times_filter_blocks_future_settlements(tmp_path):
+    p = tmp_path / 'times.json'
+    p.write_text(json.dumps({
+        'times': {
+            '0xearly': 100,
+            '0xlate': 300,
+            '0xwrapped': {'closed_ts': 200},
+        },
+        'meta': {'source': 'gamma closedTime'},
+    }))
+    times = pr.load_resolution_times(str(p))
+    assert times == {'0xearly': 100.0, '0xlate': 300.0, '0xwrapped': 200.0}
+    settled = {
+        '0xearly': {'yes': True, 'no': False},
+        '0xlate': {'yes': False, 'no': True},
+        '0xwrapped': {'yes': True, 'no': False},
+        '0xmissing': {'yes': True, 'no': False},
+    }
+    assert set(pr.settled_at_cutoff(settled, times, 250)) == {
+        '0xearly', '0xwrapped'}
+    assert set(pr.settled_at_cutoff(settled, times, 300)) == {
+        '0xearly', '0xwrapped', '0xlate'}
+    # A winner without a resolution timestamp is conservative: unresolved.
+    assert '0xmissing' not in pr.settled_at_cutoff(settled, times, 1000)
+    assert pr.settled_at_cutoff(settled, None, 100) == settled
+
+
 def test_fresh_books_filters_stale_quotes():
     latest = {'fresh': dict(ts=900), 'stale': dict(ts=700)}
     assert set(pr.fresh_books(latest, 1000, 120)) == {'fresh'}
     assert set(pr.fresh_books(latest, 1000, 300)) == {'fresh', 'stale'}
     print('fresh_books age gate                          : OK')
+
+
+def test_mark_uses_cutoff_book_not_window_end(monkeypatch):
+    """A post-end book may mark inventory, but must never create fills."""
+    cond, yes, no = 'c', 'Y', 'N'
+    quote = dict(side='BUY', token=yes, price=0.40, size=200)
+
+    def fake_make_quotes(books, tok, vol, pys, st, tick=None, gate=None):
+        return [(1.0, cond, quote, None)]
+
+    monkeypatch.setattr(pr.shadow, 'make_quotes', fake_make_quotes)
+    b1 = dict(ts=1000, cond=cond, slug='x', yes_bid=0.40, yes_ask=0.44,
+              no_bid=0.56, no_ask=0.60, yes_bid_sz=100, no_bid_sz=100,
+              yes_ask_sz=100, no_ask_sz=100)
+    # This book is after the fill window (end=1060) and before the mark
+    # cutoff (1500).  It must move the mark, not the fills.
+    b2 = dict(ts=1200, cond=cond, slug='x', yes_bid=0.80, yes_ask=0.82,
+              no_bid=0.18, no_ask=0.20, yes_bid_sz=100, no_bid_sz=100,
+              yes_ask_sz=100, no_ask_sz=100)
+    prints = [dict(ts=1001, cond=cond, asset=yes, side='SELL', price=0.40,
+                   size=100)]
+    out = pr.simulate(
+        {cond: (yes, no)}, {cond: 1000}, {cond: 0.01}, {cond: 2000},
+        prints, [b1, b2], {yes: (cond, 'yes'), no: (cond, 'no')},
+        1000, 1060, 0.0, size=200.0, improve=0, settle_cutoff=2000,
+        mark_cutoff=1500, min_leg=0.80, max_leg=0.95, max_yes_mid=0.97)
+    assert out['buy_sh'] == 100.0, out
+    assert out['mark_cutoff'] == 1500, out
+    assert abs(out['mark_pnl'] - 41.0) < 1e-9, out
+    assert abs(out['total'] - 41.0) < 1e-9, out
+    print('mark cutoff uses post-end book, fills stay in window: OK')
 
 
 def test_merge_pair_attributes_realized_pnl_to_event():

@@ -1,0 +1,335 @@
+#!/usr/bin/env python3
+"""Independent accounting audit for a combined historical replay JSON.
+
+The replay writes a fill log and a summary.  This tool deliberately does not
+reuse the replay's accounting functions: it rebuilds positions from the fill
+log, applies the same merge rule, settles only the winners present in the
+already-filtered ``settled`` map, and compares every material total with the
+summary.
+
+Usage:
+  python3 scripts/audit_replay.py data/research/.../b120/w1.json
+  python3 scripts/audit_replay.py --glob 'data/research/.../*.json'
+"""
+import argparse
+import collections
+import glob
+import json
+import math
+import os
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+os.chdir(ROOT)
+sys.path.insert(0, os.path.join(ROOT, 'scripts'))
+import fill_model as fm
+import pair_shadow_replay as psr
+
+
+TOL = 2e-5
+
+
+def event_key(slug):
+    return psr.event_key(slug)
+
+
+def load_event_map(path='data/tape/universe_hist.jsonl'):
+    out = {}
+    for line in open(path, encoding='utf-8'):
+        try:
+            d = json.loads(line)
+        except Exception:
+            continue
+        for row in d.get('rows') or []:
+            cond, slug = row.get('conditionId'), row.get('slug')
+            if cond and slug:
+                out[cond] = event_key(slug)
+    return out
+
+
+def load_print_index(paths=('data/tape/gt.jsonl', 'data/tape/trades.jsonl'),
+                     amap=None):
+    """(print_ts, asset) -> normalized tape rows, for fill provenance checks."""
+    idx = collections.defaultdict(list)
+    for p in fm.load_prints(*paths, amap=amap):
+        try:
+            key = (round(float(p['ts']), 9), str(p.get('asset') or ''))
+        except (KeyError, TypeError, ValueError):
+            continue
+        idx[key].append(p)
+    return idx
+
+
+def close(a, b, tol=TOL):
+    return abs(float(a) - float(b)) <= tol
+
+
+def audit_file(path, amap=None, event_of=None, resolution_times=None,
+               print_index=None):
+    d = json.load(open(path, encoding='utf-8'))
+    fills = d.get('fills') or []
+    settled = d.get('settled') or {}
+    summary = d.get('summary') or {}
+    start, end = d.get('start'), d.get('end')
+    cfg = d.get('config') or {}
+    cutoff_text = cfg.get('settle_cutoff')
+    cutoff = psr.epoch(cutoff_text) if cutoff_text else None
+    max_book_age = (float(cfg.get('book_age') or 900)
+                    + float(cfg.get('cycle') or 30) + 1.0)
+    if amap is None:
+        amap = fm.asset_map()
+    if event_of is None:
+        event_of = load_event_map()
+
+    errors = []
+    if resolution_times is not None and cutoff is not None:
+        for cond in settled:
+            resolved = resolution_times.get(str(cond).lower())
+            if resolved is None:
+                errors.append(f'settled condition lacks resolution time: {cond}')
+            elif resolved > cutoff:
+                errors.append(f'settled after cutoff: {cond} '
+                              f'{resolved} > {cutoff}')
+    seen = set()
+    pos = collections.defaultdict(lambda: dict(
+        yes=0.0, no=0.0, yes_cost=0.0, no_cost=0.0))
+    buy_sh = buy_cost = 0.0
+    merge_pnl = merged_cost = merged_sets = 0.0
+    max_inv = max_event = 0.0
+
+    def refresh_max():
+        nonlocal max_inv, max_event
+        inv = sum(p['yes_cost'] + p['no_cost'] for p in pos.values())
+        max_inv = max(max_inv, inv)
+        by_event = collections.defaultdict(float)
+        for cond, p in pos.items():
+            by_event[event_of.get(cond, cond)] += p['yes_cost'] + p['no_cost']
+        if by_event:
+            max_event = max(max_event, max(by_event.values()))
+
+    for fill in sorted(fills, key=lambda f: (
+            float(f.get('print_ts', f.get('ts', 0))),
+            str(f.get('cond')), str(f.get('leg')))):
+        cond, leg = fill.get('cond'), fill.get('leg')
+        if leg not in ('yes', 'no'):
+            errors.append(f'bad leg {leg!r}')
+            continue
+        try:
+            px = float(fill['price'])
+            size = float(fill['size'])
+            ts = float(fill.get('print_ts', fill.get('ts')))
+        except (KeyError, TypeError, ValueError):
+            errors.append(f'bad fill numbers {fill!r}')
+            continue
+        if not math.isfinite(px) or not math.isfinite(size) or not math.isfinite(ts):
+            errors.append(f'non-finite fill {fill!r}')
+            continue
+        if px < 0 or px > 1 or size <= 0:
+            errors.append(f'out-of-range fill {fill!r}')
+        if start and end and not (psr.epoch(start) <= ts < psr.epoch(end)):
+            errors.append(f'fill outside window {fill!r}')
+        asset = str(fill.get('asset') or '')
+        mapped = amap.get(asset)
+        if mapped and mapped[0].lower() != str(cond).lower():
+            errors.append(f'asset/condition mismatch {fill!r}')
+        key = (round(ts, 9), asset, str(fill.get('wallet') or '').lower(),
+               str(fill.get('side') or ''), round(px, 12), round(size, 12))
+        if key in seen:
+            errors.append(f'duplicate fill key {key!r}')
+        seen.add(key)
+
+        cause = fill.get('cause')
+        print_ts = fill.get('print_ts')
+        if print_index is not None and asset:
+            try:
+                pkey = (round(float(print_ts), 9), asset)
+            except (TypeError, ValueError):
+                errors.append(f'fill lacks print_ts {fill!r}')
+                pkey = None
+            if pkey is not None:
+                matches = print_index.get(pkey) or []
+                if not matches:
+                    errors.append(f'fill has no matching tape print {pkey!r}')
+                else:
+                    wallet = str(fill.get('wallet') or '').lower()
+                    if wallet and not any(
+                            str(p.get('wallet') or '').lower() == wallet
+                            for p in matches):
+                        errors.append(f'fill wallet not in matching prints {pkey!r}')
+                    side = fill.get('print_side')
+                    if side and not any(p.get('side') == side for p in matches):
+                        errors.append(f'fill print_side not in matching prints {pkey!r}')
+        elif cause == 'maker':
+            errors.append(f'maker fill lacks asset/print provenance {fill!r}')
+
+        # Every maker quote must be a legal post-only tick price below the ask
+        # at the book snapshot that created it.  Completion legs are taker
+        # fills at the ask and are intentionally exempt.
+        if cause != 'completion':
+            tick = fill.get('tick')
+            if tick is not None:
+                tick = float(tick)
+                if tick <= 0:
+                    errors.append(f'non-positive tick {fill!r}')
+                else:
+                    steps = px / tick
+                    if abs(steps - round(steps)) > 1e-6:
+                        errors.append(f'off-tick maker price {fill!r}')
+            qask = fill.get('quote_ask')
+            if qask is not None and px >= float(qask) - 1e-12:
+                errors.append(f'maker price crosses quote ask {fill!r}')
+            qts = fill.get('quote_book_ts')
+            if qts is not None and print_ts is not None:
+                age = float(print_ts) - float(qts)
+                if age < -1e-9:
+                    errors.append(f'fill uses future quote book {fill!r}')
+                elif age > max_book_age + 1e-6:
+                    errors.append(f'quote book too old at fill {fill!r}')
+            pp = fill.get('print_price')
+            ps = fill.get('print_side')
+            if pp is not None and ps in ('SELL', 'BUY'):
+                threshold = float(pp) if ps == 'SELL' else 1.0 - float(pp)
+                if px + 1e-9 < threshold:
+                    errors.append(f'maker price worse than print {fill!r}')
+
+        p = pos[cond]
+        p[leg] += size
+        p[leg + '_cost'] += size * px
+        buy_sh += size
+        buy_cost += size * px
+        while p['yes'] > 1e-9 and p['no'] > 1e-9:
+            m = min(p['yes'], p['no'])
+            ya = p['yes_cost'] / p['yes']
+            na = p['no_cost'] / p['no']
+            cost = m * (ya + na)
+            p['yes'] -= m
+            p['no'] -= m
+            p['yes_cost'] -= m * ya
+            p['no_cost'] -= m * na
+            merge_pnl += m - cost
+            merged_cost += cost
+            merged_sets += m
+        refresh_max()
+
+    residual_sh = residual_cost = settled_cost = settle_pnl = 0.0
+    settle_yes_pnl = settle_no_pnl = 0.0
+    for cond, p in pos.items():
+        qy, qn = p['yes'], p['no']
+        if qy <= 1e-9 and qn <= 1e-9:
+            continue
+        cost = p['yes_cost'] + p['no_cost']
+        residual_sh += qy + qn
+        residual_cost += cost
+        winner = settled.get(cond)
+        if winner is not None:
+            payout = qy if winner.get('yes') else qn
+            settled_cost += cost
+            settle_pnl += payout - cost
+            settle_yes_pnl += (qy if winner.get('yes') else 0.0) - p['yes_cost']
+            settle_no_pnl += (qn if not winner.get('yes') else 0.0) - p['no_cost']
+
+    realized = merge_pnl + settle_pnl
+    checks = {
+        'fills': (len(fills), summary.get('fills')),
+        'buy_sh': (buy_sh, summary.get('buy_sh')),
+        'buy_cost': (buy_cost, summary.get('buy_cost')),
+        'merged': (merged_sets, summary.get('merged')),
+        'merge_pnl': (merge_pnl, summary.get('merge_pnl')),
+        'merge_cost': (merged_cost, summary.get('merge_cost')),
+        'settle_pnl': (settle_pnl, summary.get('settle_pnl')),
+        'realized_total': (realized, summary.get('realized_total')),
+        'residual_sh': (residual_sh, summary.get('residual_sh')),
+        'residual_cost': (residual_cost, summary.get('residual_cost')),
+        'settled_cost': (settled_cost, summary.get('settled_cost')),
+        'unresolved_cost': (residual_cost - settled_cost,
+                            summary.get('unresolved_cost')),
+        'max_inv': (max_inv, summary.get('max_inv')),
+        'max_event_inv': (max_event, summary.get('max_event_inv')),
+        # The replay keeps zero-sized condition entries after a full merge or
+        # settlement; count the same dictionary size, not only live positions.
+        'positions': (len(pos), summary.get('positions')),
+        'settle_yes_pnl': (settle_yes_pnl, summary.get('settle_yes_pnl')),
+        'settle_no_pnl': (settle_no_pnl, summary.get('settle_no_pnl')),
+    }
+    for name, (got, want) in checks.items():
+        if want is None:
+            errors.append(f'{name}: missing from summary')
+        elif not close(got, want):
+            errors.append(f'{name}: rebuilt={got:.12g} summary={want:.12g}')
+
+    total = summary.get('total')
+    if total is not None and not close(realized + float(summary.get('mark_pnl') or 0), total):
+        errors.append('total != realized_total + mark_pnl')
+    if summary.get('max_inv') is not None and float(summary['max_inv']) > 7500 + 1e-6:
+        errors.append('max_inv exceeds 7500')
+    if summary.get('max_event_inv') is not None and float(summary['max_event_inv']) > 500 + 1e-6:
+        errors.append('max_event_inv exceeds 500')
+    mark_cutoff = summary.get('mark_cutoff')
+    if mark_cutoff is not None and cutoff is not None:
+        if abs(float(mark_cutoff) - float(cutoff)) > 1e-6:
+            errors.append(f'mark_cutoff {mark_cutoff} != settle cutoff {cutoff}')
+
+    return dict(path=path, errors=errors,
+                rebuilt=dict(fills=len(fills), buy_sh=buy_sh,
+                             buy_cost=buy_cost, realized=realized,
+                             merge_pnl=merge_pnl, settle_pnl=settle_pnl,
+                             residual_cost=residual_cost,
+                             settled_cost=settled_cost,
+                             max_inv=max_inv, max_event=max_event))
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('paths', nargs='*')
+    ap.add_argument('--glob', action='append', default=None)
+    ap.add_argument('--json-out', default=None)
+    ap.add_argument('--resolution-times', default=None,
+                    help='sidecar used by the replay; verifies every booked '
+                         'settlement is at/before the declared cutoff')
+    ap.add_argument('--no-print-check', action='store_true',
+                    help='skip matching every maker fill to a tape print')
+    ap.add_argument('--prints', action='append', default=None,
+                    help='tape print file(s) for provenance checks; default '
+                         'gt.jsonl + trades.jsonl')
+    ap.add_argument('--universe-file', default='data/tape/universe.json')
+    ap.add_argument('--universe-hist-file',
+                    default='data/tape/universe_hist.jsonl')
+    ap.add_argument('--universe-old-file', default='data/tape/universe_old.json')
+    a = ap.parse_args()
+    paths = list(a.paths)
+    for pattern in (a.glob or []):
+        paths.extend(sorted(glob.glob(pattern)))
+    if not paths:
+        ap.error('provide at least one replay JSON or --glob')
+    amap = fm.asset_map(paths=(a.universe_file, a.universe_hist_file,
+                               a.universe_old_file))
+    event_of = load_event_map(a.universe_hist_file)
+    print_index = (None if a.no_print_check else
+                   load_print_index(paths=(a.prints or
+                                           ('data/tape/gt.jsonl',
+                                            'data/tape/trades.jsonl')),
+                                    amap=amap))
+    resolution_times = (psr.load_resolution_times(a.resolution_times)
+                        if a.resolution_times else None)
+    results = []
+    bad = 0
+    for path in paths:
+        result = audit_file(path, amap=amap, event_of=event_of,
+                            resolution_times=resolution_times,
+                            print_index=print_index)
+        results.append(result)
+        status = 'OK' if not result['errors'] else f"FAIL ({len(result['errors'])})"
+        print(f"[{status}] {path}")
+        for err in result['errors'][:20]:
+            print('   ', err)
+        if len(result['errors']) > 20:
+            print(f'    ... {len(result["errors"]) - 20} more')
+        bad += bool(result['errors'])
+    print(f'audited={len(results)} failed={bad}')
+    if a.json_out:
+        json.dump(results, open(a.json_out, 'w', encoding='utf-8'), indent=1)
+    return 1 if bad else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

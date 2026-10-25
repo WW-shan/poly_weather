@@ -38,5 +38,59 @@ def test_deep_quote():
     print('ALL DEEP-QUOTE TESTS PASSED')
 
 
+def test_quote_never_crosses_ask():
+    """A one-tick spread must not turn a maker quote into a taker order."""
+    b = book(yb=0.30, ya=0.301, nb=0.66, na=0.70)
+    cfg = dict(size=5, min_size=5, min_edge=0.02, tick=0.001, min_mid=0.0,
+               improve=1, min_vol24=0, max_spread=0.15, mid_tol=0.02,
+               min_p_side=0.02, min_yes_mid=0.0, max_yes_mid=0.97)
+    yo, no, _ = quote_bucket(b, cfg, p_yes=0.30, p_alt=0.3005)
+    assert yo and no, (yo, no)
+    assert yo['price'] < b['yes_ask'] - 1e-12, yo
+    assert no['price'] < b['no_ask'] - 1e-12, no
+    print('ordinary quote stays strictly below the ask       : OK')
+
+
+def test_pair_completion_never_emits_zero_price():
+    """A one-tick ask leaves no legal maker price; do not re-enable at 0."""
+    b = book(yb=0.0, ya=0.001, nb=0.999, na=1.0)
+    c = cfg(0)
+    c.update(min_mid=0.0, max_mid=1.0, min_yes_mid=0.0,
+             pair_complete_min_edge=0.01)
+    yo, no, _ = quote_bucket(b, c, inv=(0.0, 100.0, 0.0, 0.50),
+                             p_yes=0.5, p_alt=0.5)
+    assert yo is None, yo
+    print('pair completion cannot emit a zero-price BUY    : OK')
+
+
+def test_hedge_never_emits_zero_or_crosses_ask():
+    b = book(yb=0.0, ya=0.001, nb=0.999, na=1.0)
+    c = cfg(0)
+    c.update(min_mid=0.0, max_mid=1.0, min_yes_mid=0.0,
+             pair_complete_min_edge=0.01, hedge_yes=True)
+    yo, no, _ = quote_bucket(b, c, inv=(0.0, 100.0, 0.0, 0.50),
+                             p_yes=0.5, p_alt=0.5)
+    assert yo is None, yo
+    print('hedge completion cannot cross a one-tick ask   : OK')
+
+
+def test_favourite_improvement_stays_on_tick_grid():
+    b = book(yb=0.30, ya=0.36, nb=0.64, na=0.70)
+    b['tick'] = 0.01
+    c = cfg(0)
+    c.update(tick=0.01, fav_improve_frac=0.5)
+    yo, no, _ = quote_bucket(b, c, p_yes=0.5, p_alt=0.5)
+    assert yo and no, (yo, no)
+    for order in (yo, no):
+        ticks = order['price'] / 0.01
+        assert abs(ticks - round(ticks)) < 1e-6, order
+        assert order['price'] < (b['yes_ask'] if order is yo else b['no_ask'])
+    print('favourite improvement stays on the tick grid    : OK')
+
+
 if __name__ == '__main__':
     test_deep_quote()
+    test_quote_never_crosses_ask()
+    test_pair_completion_never_emits_zero_price()
+    test_hedge_never_emits_zero_or_crosses_ask()
+    test_favourite_improvement_stays_on_tick_grid()

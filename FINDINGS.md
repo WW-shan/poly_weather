@@ -16999,6 +16999,12 @@ missing/extra **0/0**，预算与事件 cap 仍 PASS；缩量/丢弃 2/2。
 `scripts/test_live_combined.py`、`scripts/test_combined_live_preview.py`；
 `GO_LIVE.md` §0。
 
+> **2026-10-26 supersession:** §500–§519 below are pre-clean-tape research
+> records. They are useful for the decision history, but their fills, P&L and
+> edge numbers are not valid current evidence. The current causal B results
+> are in §520.5; the old direct B directories are quarantined under
+> `data/research/_quarantine_2026-10-26/`.
+
 ## 500. 目标式 YES 补腿被否：表面 +$159 全部来自额外 NO，不是 pair lock（2026-10-25 17:xx CST）
 
 先修正上一轮的两个口径错误，否则会得到错误结论：
@@ -17400,6 +17406,12 @@ $29.93。这不是“小幅改善”，而是成交在共享 cap 内互相替换
 证据：`q200h2_s300_c1000_120h_q2_2026-10-25/`；
 对照 `q200_tail5_s150_lowfirst_120h_q2_2026-10-25/`。
 
+> **2026-10-26 supersession:** the `*_2026-10-25` numbers in §511–§519 were
+> produced before the `gt.jsonl` condition repair and before real Gamma
+> `closedTime` timestamps were available. They are retained as hypotheses
+> only. Use §520.5 for the current causal B evidence; the old direct B
+> directories are under `data/research/_quarantine_2026-10-26/`.
+
 ## 511. B 的 120h 窗口结束时点结算口径：4/4 realized 与 eq_mkt 都正，仍未到正式 gate（2026-10-25 19:2x CST）
 
 此前 B 的 120h 用 `settle-cutoff 2026-10-27`，包含窗口结束后才落地的
@@ -17636,28 +17648,59 @@ bootstrap（$7.5K cap，未决成本首日扣除；不含盘中 mark）：
 - **live/paper 顺序**：live 的 redeem 移到 quote/reconcile 之后，与 paper 的
   “先处理报价/成交、后结算”一致；部分成交保留 residual；保护性撤单失败时
   不推进 fill cursor。
+- **maker 边界**：`quote_engine.quote_bucket()` 现在保证普通报价严格低于卖一，
+  1 tick 价差不会生成会被 post-only 拒绝的 BUY-at-ask；配对补全/hedge 分支
+  重新启用腿时也必须落在合法 tick 上，禁止 0 价格和越过卖一。
+- **mark cutoff**：48h/72h 回放的成交仍只到窗口 end，但最终 mark 和 coverage
+  改用 `settle_cutoff` 时点的最新盘口。旧代码用窗口 end 的盘口，导致 48h/72h
+  的 mark 和覆盖率错误。
+- **recorder universe**：不再仅按 gamma `endDate` 丢弃市场。现在优先使用
+  gamma `acceptingOrders`；缺字段时给 48h 显式宽限，`acceptingOrders=False`
+  立即剔除。避免香港等 CLOB 仍开放的市场提前停止采集。
+- **research tape 冻结**：37 个窗口统一使用
+  `data/research/_frozen/tape_20261025T1850Z/`，避免 live tape 在重跑期间增长
+  造成同一窗口结果漂移。
+- **独立审计扩展**：`audit_replay.py` 现在逐笔核对 tape print 存在性、
+  wallet/side、报价时盘口时间、book age、tick 网格、post-only 边界、
+  `mark_cutoff` 和真实结算时间。
 
 ### 520.2 数据清理
 
-- `data/tape/gt.jsonl`：清理前 720,317 行；重写 63,138 条错误 condition，
-  删除 63,138 条重复成交；清理后 **657,179** 行。asset→condition 不一致 0、
-  完整键重复 0。原文件备份在
+- 清理前的 `gt.jsonl` 有 720,317 行；重写 63,138 条错误 condition、删除
+  63,138 条重复成交。冻结研究快照
+  `data/research/_frozen/tape_20261025T1850Z/` 为 **662,480** 行；
+  asset→condition 不一致 0、完整键重复 0、坏 JSON/非法价格/非法 size 0。
+  原文件备份在
   `data/research/_quarantine_2026-10-25/gt.jsonl.before_condfix_20261026`。
-- `data/tape/trades.jsonl`：114,961 行，asset→condition 不一致 0、重复 0。
-- `data/settled_cache.json`：19,010 条，非法 ID 0、冲突 0。
-- `books.jsonl`：5,178,397 行，坏 JSON 0；最新 8,570 个条件，价格非法 0，
-  latest age < 10s。
-- `universe_hist.jsonl`：1,002 个快照、1,301,925 行、9,993 个唯一条件，
-  bad end 0、快照内重复 0。
-- 144 个 state 的 tape offset 已按清理后的文件尾对齐；无越界。
-- 明确失效的旧回测目录已移入 `data/research/_quarantine_2026-10-25/`，并写
-  了原因；不再作为证据。
+- 冻结 `trades.jsonl`：**115,393** 行，asset→condition 不一致 0、重复 0。
+- 冻结 `books.jsonl`：**5,237,648** 行，坏 JSON 0、价格非法 0、bid>ask 0；
+  最新 **8,618** 个条件。
+- 冻结 `universe_hist.jsonl`：**1,012** 个快照、**1,315,330** 行、
+  **10,060** 个唯一条件，bad end 0、快照内重复 0。
+- `data/settled_cache.json`：**19,136** 条，非法 ID 0、冲突 winner 0；
+  真实 `closedTime` sidecar **5,749** 条。B allow-list 中已结算条件
+  missing 0；仍有 **205** 个 allow-list 条件未解析。
+- 115 个 state 的 tape offset 无越界。
+- `data/weather/*.stale`（46 个 2026-10-14 旧缓存）和未使用的
+  `universe.json.bak_before_rebuild_*` 已移入
+  `data/research/_quarantine_2026-10-26/stale_weather_cache/` 与
+  `legacy_tape_backup/`。
+- 旧 `final_audit_2026-10-26_cutoff*` 三个目录已移入
+  `data/research/_quarantine_2026-10-26/pre_mark_cutoff/`；原因是窗口 end
+  取 mark 且使用增长中的 live tape，不是冻结快照。
+- 明确失效的旧回测目录已移入 `data/research/_quarantine_2026-10-25/` 与
+  `data/research/_quarantine_2026-10-26/`，并写了原因；不再作为证据。
+- 机器可读快照：`data/DATA_QUALITY.json`；研究快照的 SHA256/行数在
+  `data/research/_frozen/tape_20261025T1850Z/manifest.json`。
 
-### 520.3 B clean 重跑（唯一当前有效历史口径）
+### 520.3 B clean 全结算上限（已隔离，不是 gate 口径）
 
 配置不变：q 200、premium 67@0.90、tail 5@0.92、low 150@0.80–0.85/24–48h/
 min-edge 3c、low-first、$7.5k / $500 / 300 条件、weather gate、2× queue、
-wallet sweep dedup。证据：`data/research/end_horizon/final_audit_2026-10-26_final/`。
+wallet sweep dedup。该次运行把 `settle-cutoff` 固定为 2026-10-27T12:00Z，
+会把窗口结束后才落地的结算也计入，因此只是**全结算上限**。原目录已移到
+`data/research/_quarantine_2026-10-26/noncausal_full_settlement/`；下表只保留
+作历史对照，不能当作 8 窗/OOS/120h gate 结果。
 
 | 口径 | fills | 股数 | 买入成本 | realized | edge | 正窗 | maxDD | maxinv |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -17665,8 +17708,8 @@ wallet sweep dedup。证据：`data/research/end_horizon/final_audit_2026-10-26_
 | OOS 10-13/22/23 | 198 | 4,623.40 | $3,829.66 | **+$257.16** | **5.562c** | **3/3** | $67.78 | $1,620.44 |
 | 120h ×4 | 1,293 | 38,179.31 | $31,100.27 | **+$2,801.35** | **7.337c** | **4/4** | $479.72 | $7,480.33 |
 
-- 所有 15 个窗口 `settlement_coverage=1.0`，max event ≤ $500，max inventory
-  ≤ $7,500；按 wallet 计重复 fill 0。
+- 该上限口径下 15 个窗口的 `settlement_coverage=1.0`，但这是用未来结算
+  填出来的，不能作为因果覆盖证据。
 - 8 窗唯一负窗仍是 10-21：**−$35.05 / −1.284c**；OOS 三窗全正，10-22 为
   **+$59.80 / 4.271c**（旧污染口径曾把它写成负或高估）。
 - 旧 B 数字作废：617 fills / +$1,481.88 / 8.964c 与 1,267 fills / +$3,765 /
@@ -17674,26 +17717,96 @@ wallet sweep dedup。证据：`data/research/end_horizon/final_audit_2026-10-26_
 
 ### 520.4 paper / live parity
 
-- `combined_live_preview.py --state-dir ... --profile b`：shadow active 8、
-  live target 8，`row_parity exact=true`、`kept_parity exact=true`，
-  missing/extra 0，预算和 event cap 均 PASS。
-- `live_combined.py --profile b --shadow-state ...` dry-run：8 intents / 8 kept，
-  `placed=8`（dry，不签名），off-grid/undersized 0，未创建 live state。
-- `queue_replay.py --mode queue --validate`：paper 与 replay 都是 0 fills；
+- `combined_live_preview.py --state-dir ... --profile b`：shadow active 与
+  live target 完全一致，`row_parity exact=true`、`kept_parity exact=true`，
+  missing/extra 0，预算和 event cap 均 PASS（最新快照 20/20）。
+- `live_combined.py --profile b --shadow-state ...` dry-run：最新快照
+  12 intents / 12 kept，`placed=12`（dry，不签名），off-grid/undersized 0，
+  未创建 live state。
+- `queue_replay.py --mode queue --validate` 在 B 的 2 笔成交上重放为
+  **2/2 matched（100% coverage；replay-only 0 / missed 0）**；FIFO 队列
+  吸收 24/56 股到达报价位的 print，按设计只会更保守。
   `ledger_audit` 对 B 为 real mismatch 0 / stale 0 / dup 0。
-- B paper 从官方首报价 `2026-10-25T10:27:03Z` 起仍 **0 fills / 0 positions**；
-  这证明执行层对齐，不代表策略已被前向验证。
+- B paper 从官方首报价 `2026-10-25T10:27:03Z` 起已有 **2 fills / 1 个未平仓
+  条件**（NO 31.579 股、成本 $26.527；`audit_fills.py` 0 violation，
+  `ledger_audit.py` real mismatch 0 / stale 0 / dup 0）。这证明执行层开始
+  接到真实成交，但样本远未达到 120h/30d gate。
 
-### 520.5 仍未解决的问题（不得隐瞒）
+### 520.5 冻结磁带 + 真实 closedTime + cutoff mark（当前有效历史口径）
 
-- 旧 `data/shadow` / `data/shadow_vg` 的事件日志仍有 **170 / 174 组**历史重复
+2026-10-26 新增 `scripts/fetch_resolution_times.py`，从 Gamma 的
+`closedTime` 取得真实关闭时间；回放新增 `--resolution-times`，只有
+`closedTime <= settle-cutoff` 的 winner 才能结算，缺时间戳一律未决。
+
+随后又修了两个会让结果不可复现/不可审计的问题：
+
+1. **mark 用错时点**：旧 48h/72h 回放成交只到窗口 end，但最终 mark 也用
+   窗口 end 的盘口；现在成交仍只到 end，mark/coverage 改用 `settle_cutoff`
+   时点的最新盘口。
+2. **live tape 漂移**：同一批窗口重跑期间 live tape 仍在增长，晚到的历史
+   print 会改变 fill 数。现在 37 个窗口统一使用冻结快照
+   `data/research/_frozen/tape_20261025T1850Z/`（含 tape、pyes、settled、
+   resolution sidecar 和 allow-list），SHA256/行数见其 `manifest.json`。
+
+当前证据：`data/research/end_horizon/final_audit_2026-10-26_frozen/`。
+
+**严格窗口 end（24h 窗口基本未结算，不能把 mark 当 realized）：**
+
+| 口径 | fills | 股数 | 买入成本 | realized | mark | total | edge | 正窗 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 8 窗 | 749 | 20,948.91 | $17,141.78 | **+$28.13** | -$536.14 | **-$508.01** | 0.134c | 8/8 |
+| OOS 10-13/22/23 | 200 | 4,633.40 | $3,834.51 | **+$3.85** | -$133.04 | **-$129.19** | 0.083c | 2/3 |
+| 120h ×4 | 1,273 | 38,244.90 | $31,189.99 | **+$2,463.70** | -$101.70 | **+$2,362.00** | **6.442c** | 4/4 |
+
+- 24h 窗口的 low sleeve 持有 24–48h 到期仓位，窗口结束时大多未结算；因此
+  strict-end 的 realized 接近 0 不是策略收益，而是剩余仓位。
+- 120h 的 due coverage 仅 **87.96%–98.0%**，未决成本 **$5,065.90**；仍不是
+  正式 gate。
+- 独立 `audit_replay.py` 从 fill log 重算 fills、buy cost、merge、
+  settlement、residual、max inventory、event cap，并逐笔核对 print
+  provenance、报价盘口、book age、tick、post-only、mark cutoff：
+  **15/15 窗口 OK**。
+- 全量回归 `python3 -m pytest -q scripts`：**401 passed**；`compileall` 和
+  `git diff --check` 通过。
+
+**24h/OOS + 48h 结算宽限（数据驱动的持有期敏感性，不是正式 gate）：**
+
+5,749 个已解析 B 条件中 99.3% 在 endDate 后 48h 内关闭；90 分位 41.6h，
+95 分位 43.7h。用 `cutoff = end + 48h` 重跑：
+
+| 口径 | fills | 股数 | 买入成本 | realized | mark | total | edge | 正窗 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 8 窗 + 48h | 749 | 20,948.91 | $17,141.78 | **+$1,171.70** | +$239.78 | **+$1,411.48** | **5.593c** | **7/8** |
+| OOS 10-13/22/23 + 48h | 200 | 4,633.40 | $3,834.51 | **+$301.01** | +$38.81 | **+$339.82** | **6.496c** | **3/3** |
+
+- 8 窗唯一负窗仍是 10-21：**-$35.05 / -1.284c**。
+- 48h 的 due coverage 只有 **52.18%–100%**（旧代码在窗口 end 算，错误地
+  报成 1.0）；8 窗未决成本 **$2,431.00**，OOS **$356.06**。未决仓位用
+  cutoff mark 单独列示，不冒充 realized。
+- 独立对账 **11/11 窗口 OK**。
+- 72h 宽限敏感性：8 窗 **+$1,525.13 / 7.127c / 7/8 正**，OOS
+  **+$339.82 / 6.496c / 3/3 正**；8 窗未决成本 $216.63，coverage
+  **91.92%–100%**。结论方向不变，10-21 仍为负。
+- 48h/72h 宽限不是 120h/30d gate，也不改变“B 前向样本仅 2 fills”的事实。
+- 旧 `final_audit_2026-10-26_cutoff*` 的 5.580c/7.113c/coverage=1.0
+  已作废并移入 `data/research/_quarantine_2026-10-26/pre_mark_cutoff/`。
+
+### 520.6 仍未解决的问题（不得隐瞒）
+
+- 旧 `data/shadow` / `data/shadow_vg` 的事件日志仍有 **175 / 176 组**历史重复
   fill（旧崩溃重启和旧 sweep 口径遗留）。它们与 state 内部一致，但无法在
   不重放历史报价区间的情况下无损重算，已标记为 legacy；新 B 不使用它们。
 - 10-23 / 10-24 cohort 仍分别只有 **151/159 (95.0%)** 和 **127/135 (94.1%)**
   结算；主要卡在香港 CLOB 尚未关闭。`CONCLUSION_READY` 仍为 false。
+- `final_audit.py` 仍为 **NOT READY**：coverage、acceptance 两个节点失败；
+  batches、criterion1、batch deltas、verdict rule、prereg hashes、ledger、
+  fills、arms、supervision 均 PASS。
 - B 的 120h gate 在 **2026-10-30 18:27 CST**，30d gate 在
   **2026-11-24 18:27 CST**；在此之前仍 **NO-GO、不上真钱、不上杠杆、不改参数**。
 
-**最终判定：NO-GO。** B clean 历史结果为正（8 窗 7.24c、120h 7.34c、OOS
-3/3），但这只是历史证据；真实前向 0 fills、双 gate 未过、结算覆盖未满，
-不能据此解锁实盘。
+**最终判定：NO-GO。** 冻结磁带上严格 cutoff 的 120h 历史 edge 为
+**6.442c、4/4 正**；48h 宽限的 8 窗为 **5.593c、7/8 正**，OOS
+**6.496c、3/3 正**；72h 8 窗为 **7.127c、7/8 正**。但这仍是历史
+queue-aware 回放，真实前向仅 2 fills、双 gate 未过、48h/72h 覆盖率也未满；
+不能据此解锁实盘。旧 7.24c / 7.34c / 全结算 coverage=1.0 的数字全部降级为
+上限对照。

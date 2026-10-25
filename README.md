@@ -258,7 +258,7 @@ Open-Meteo 与 NOAA 的接口可直连。
 | `scripts/test_ledger_audit.py` | 回归: 台账审计三态 + 修剪验证 + 幂等(§71) |
 | `scripts/test_shadow_wal.py` | 回归: events 日志 WAL 截断/迁移五态(§71) |
 | `scripts/rebuild_universe.py` | 修盘: 12h hist 快照并集修复被部分页削过的 universe.json(默认干跑; §72) |
-| `scripts/test_universe_merge.py` | 回归: universe 并集保底(部分页/空 fetch/到期收缩) + parse_end UTC 锚定(§72) |
+| `scripts/test_universe_merge.py` | 回归: universe 并集保底(部分页/空 fetch/acceptingOrders/48h 宽限) + parse_end UTC 锚定(§72) |
 | `scripts/test_live_logic.py` | 回归: 实盘撤对侧腿 + 库存聚合 |
 | `scripts/test_live_combined.py` | 回归: combined live 配置/预算/事件 cap/增量行情/live guard |
 | `scripts/test_combined_live_preview.py` | 回归: 共享报价计划/tick snap/min_size/同价去重 |
@@ -269,8 +269,16 @@ Open-Meteo 与 NOAA 的接口可直连。
 ## 2026-10-26 数据审计状态
 
 `gt.jsonl` 已清除 63,138 条 condition 污染/重复成交，sweeper 现在逐笔校验
-asset 归属；B clean 历史口径为 8 窗 **7.243c**、OOS **5.562c**、120h
-**7.337c**（证据 `data/research/end_horizon/final_audit_2026-10-26_final/`）。
-B paper/live 报价计划已 8/8 对齐，但 B 真实前向仍是 0 fills，双 gate 未过，
+asset 归属；B 历史回测统一使用冻结磁带
+`data/research/_frozen/tape_20261025T1850Z/` 和 Gamma `closedTime`：
+严格窗口 end 的 120h 为 **6.442c / 4/4 正**；24h 窗口另报 48h 结算宽限
+**8 窗 5.593c / 7/8 正、OOS 6.496c / 3/3 正**，72h 敏感性
+**8 窗 7.127c / 7/8 正**。48h/72h 的 mark 和 coverage 现在按 cutoff 计算，
+覆盖率分别为 **52.18%–100% / 91.92%–100%**，不再错误地报 100%。
+证据：`data/research/end_horizon/final_audit_2026-10-26_frozen/`。
+旧全结算 7.24c/7.34c 和旧 cutoff 目录已隔离为上限/错误对照。
+B paper/live 报价计划已 8/8 对齐；B paper 已有 **2 fills / 1 个未平仓条件**
+（逐笔审计 0 violation），但尚未形成完整前向样本，双 gate 未过，
+`final_audit.py` 仍为 **NOT READY**（coverage/acceptance 卡在 10-23/24），
 `CONCLUSION_READY=false`。**仍 NO-GO、不上真钱、不上杠杆。**
 完整审计见 `FINDINGS.md` §520。

@@ -137,10 +137,23 @@ def main():
     ap.add_argument('--low-improve', type=int, default=None,
                     help='override low sleeve tick improvement (default 0)')
     ap.add_argument('--settle-cutoff', default='2026-10-27T12:00:00Z')
+    ap.add_argument('--resolution-times', default=None,
+                    help='JSON condition -> real resolution epoch. When set, '
+                         'only winners resolved at/before --settle-cutoff are '
+                         'booked as settled (prevents future settlement data).')
     ap.add_argument('--max-end', default=None,
                     help='only quote markets whose endDate is at/before this '
                          'instant (research filter for clean OOS windows)')
     ap.add_argument('--book-age', type=float, default=300.0)
+    ap.add_argument('--books-file', default='data/tape/books.jsonl')
+    ap.add_argument('--gt-file', default='data/tape/gt.jsonl')
+    ap.add_argument('--trades-file', default='data/tape/trades.jsonl')
+    ap.add_argument('--pyes-file', default='data/weather/pyes_ledger.jsonl')
+    ap.add_argument('--settled-file', default='data/settled_cache.json')
+    ap.add_argument('--universe-file', default='data/tape/universe.json')
+    ap.add_argument('--universe-hist-file',
+                    default='data/tape/universe_hist.jsonl')
+    ap.add_argument('--universe-old-file', default='data/tape/universe_old.json')
     ap.add_argument('--cycle', type=int, default=30)
     ap.add_argument('--queue-mult', type=float, default=1.0,
                     help='stress multiplier for recorded FIFO depth at the touch')
@@ -158,17 +171,28 @@ def main():
 
     start, end = psr.epoch(a.start), psr.epoch(a.end)
     cutoff = psr.epoch(a.settle_cutoff)
+    resolution_times = (psr.load_resolution_times(a.resolution_times)
+                        if a.resolution_times else None)
+    if resolution_times is None:
+        print('WARNING: no --resolution-times; a winner is assumed known as soon '
+              'as its endDate <= --settle-cutoff. This can leak future '
+              'settlement information.', file=sys.stderr)
     max_end = psr.epoch(a.max_end) if a.max_end else None
-    tok, vol, tick, ends, keep = psr.load_meta(a.family)
+    tok, vol, tick, ends, keep = psr.load_meta(a.family,
+                                                a.universe_hist_file)
     if a.allow_file:
         allow = psr.load_allow_conditions(a.allow_file)
         keep &= allow
         print(f'allow-file: {len(allow):,} conditions, matched universe '
               f'{len(keep):,}')
-    books = psr.load_books(start, end, keep)
-    amap = fm.asset_map()
-    prints = psr.load_prints(start, end, keep, amap)
-    pyes = psr.load_pyes(start, end, keep) if a.gate else None
+    books = psr.load_books(start, end, keep, mark_cutoff=cutoff,
+                           path=a.books_file)
+    amap = fm.asset_map(paths=(a.universe_file, a.universe_hist_file,
+                               a.universe_old_file))
+    prints = psr.load_prints(start, end, keep, amap,
+                             paths=(a.gt_file, a.trades_file))
+    pyes = (psr.load_pyes(start, end, keep, path=a.pyes_file)
+            if a.gate else None)
     print(f'window {a.start} .. {a.end}: {len(books):,} books, '
           f'{len(prints):,} prints, {len(keep):,} {a.family} conds')
     if a.gate:
@@ -252,10 +276,12 @@ def main():
             max_event=a.max_event, max_quotes=a.max_quotes,
             ladder=0, ladder_budget=False, queue=True,
             queue_mult=a.queue_mult,
-            sticky=True, settle_cutoff=cutoff, cycle=a.cycle,
+            sticky=True, settle_cutoff=cutoff,
+            resolution_times=resolution_times, cycle=a.cycle,
             max_end=max_end,
             book_age=a.book_age, quote_fn=quote_rows,
-            print_dedup=a.print_dedup_ts_cond)
+            print_dedup=a.print_dedup_ts_cond,
+            settled_path=a.settled_file)
     finally:
         shadow.GATE = old_gate
 
@@ -307,7 +333,14 @@ def main():
                     low_min_hours=a.low_min_hours,
                     low_max_hours=a.low_max_hours,
                     settle_cutoff=a.settle_cutoff, max_end=a.max_end,
+                    resolution_times=a.resolution_times,
                     book_age=a.book_age,
+                    books_file=a.books_file, gt_file=a.gt_file,
+                    trades_file=a.trades_file, pyes_file=a.pyes_file,
+                    settled_file=a.settled_file,
+                    universe_file=a.universe_file,
+                    universe_hist_file=a.universe_hist_file,
+                    universe_old_file=a.universe_old_file,
                     cycle=a.cycle, pair_cap=0.98, gate=a.gate,
                     queue_mult=a.queue_mult,
                     print_dedup_ts_cond=a.print_dedup_ts_cond))

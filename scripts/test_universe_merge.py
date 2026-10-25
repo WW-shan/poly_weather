@@ -5,9 +5,11 @@ Gamma's event paging can return a strict SUBSET of the live universe; accepting
 it evicts live markets (recorder stops their books, held inventory goes stale,
 sweeper stops their prints).  merge_universe() must therefore be a monotone
 union bounded only by expiry:
-  * fresh rows win on conflict, old rows survive until their endDate passes;
+  * fresh rows win on conflict, old rows survive until known closed;
+  * acceptingOrders=True survives a past gamma endDate;
+  * acceptingOrders=False is dropped immediately;
   * an empty fetch changes nothing;
-  * rows with a past endDate are dropped on BOTH sides.
+  * unrefreshed rows get a 48h grace after endDate.
 rebuild_universe.collect() must union the recent hist snapshots (window-bounded)
 with the current file, so an already-clobbered universe.json can be repaired.
 Run: python3 scripts/test_universe_merge.py
@@ -16,11 +18,13 @@ import sys, os, json, tempfile
 import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from recorder import merge_universe, parse_end
+import recorder
 import rebuild_universe as rb
 
 NOW = parse_end('2026-10-14T14:00:00Z')
 SOON = '2026-10-14T18:00:00Z'          # after NOW
 PAST = '2026-10-14T06:00:00Z'          # before NOW
+OLD = '2026-10-01T06:00:00Z'           # beyond the endDate grace
 
 def row(c, end=SOON, **kw):
     d = dict(conditionId=c, yes='y' + c, no='n' + c, end=end, vol24=1.0, tick=0.001)
@@ -36,15 +40,55 @@ def test_union_survives_partial_fetch():
     print("merge: partial fetch -> union (fresh wins, extras appended): OK")
 
 def test_empty_fetch_and_expiry():
-    old = [row('0x1'), row('0x2', end=PAST)]
+    old = [row('0x1'), row('0x2', end=OLD)]
     m = merge_universe(old, [], now=NOW)
     assert [r['conditionId'] for r in m] == ['0x1'], m
-    m2 = merge_universe(old, [row('0x9', end=PAST)], now=NOW)
+    m2 = merge_universe(old, [row('0x9', end=OLD)], now=NOW)
     assert [r['conditionId'] for r in m2] == ['0x1'], m2
     assert merge_universe([], [], now=NOW) == []
-    m3 = merge_universe([row('0x1', end=PAST)], [row('0x1')], now=NOW)
+    m3 = merge_universe([row('0x1', end=OLD)], [row('0x1')], now=NOW)
     assert len(m3) == 1 and m3[0]['end'] == SOON, m3
-    print("merge: empty fetch no-op; expiry drops past rows both sides: OK")
+    print("merge: empty fetch no-op; old rows drop after grace: OK")
+
+
+def test_accepting_orders_beats_gamma_end_date():
+    old = [row('0x1', end=PAST, accepting=True)]
+    m = merge_universe(old, [], now=NOW)
+    assert [r['conditionId'] for r in m] == ['0x1'], m
+    closed = [row('0x1', end=SOON, accepting=False)]
+    assert merge_universe(closed, [], now=NOW) == []
+    # A fresh row wins over an old accepting row.
+    m = merge_universe([row('0x1', end=SOON, accepting=True)],
+                       [row('0x1', end=SOON, accepting=False)], now=NOW)
+    assert m == [], m
+    print("merge: acceptingOrders=True survives past endDate: OK")
+
+
+def test_unrefreshed_accepting_row_expires():
+    stale = row('0x1', end=PAST, accepting=True, seen=NOW - 8 * 86400)
+    assert merge_universe([stale], [], now=NOW) == []
+    fresh = row('0x1', end=PAST, accepting=True, seen=NOW - 60)
+    assert merge_universe([fresh], [], now=NOW) == [fresh]
+    print("merge: unrefreshed accepting row expires after 7d: OK")
+
+
+def test_universe_uses_accepting_orders(monkeypatch):
+    def market(cid, end, accepting):
+        return dict(active=True, closed=False, acceptingOrders=accepting,
+                    endDate=end, volume24hr=1000, conditionId=cid,
+                    groupItemTitle=cid, slug=cid,
+                    clobTokenIds=json.dumps(['y' + cid, 'n' + cid]),
+                    orderPriceMinTickSize=0.001)
+
+    ev = {'slug': 'weather', 'markets': [
+        market('0xopen', '2000-01-01T00:00:00Z', True),
+        market('0xclosed', '2999-01-01T00:00:00Z', False),
+    ]}
+    monkeypatch.setattr(recorder, 'get_events', lambda force=False: [ev])
+    rows = recorder.universe(min_vol=0, force=True)
+    assert [r['conditionId'] for r in rows] == ['0xopen'], rows
+    assert rows[0]['accepting'] is True
+    print("universe: gamma acceptingOrders is authoritative: OK")
 
 def test_dedup_and_stability():
     old = [row('0x1'), row('0x1', vol24=5.0), row('0x2')]   # hist may repeat rows
@@ -118,6 +162,13 @@ def test_rebuild_unions_recent_snapshots():
 if __name__ == '__main__':
     test_union_survives_partial_fetch()
     test_empty_fetch_and_expiry()
+    test_accepting_orders_beats_gamma_end_date()
+    test_unrefreshed_accepting_row_expires()
+    mp = __import__('pytest').MonkeyPatch()
+    try:
+        test_universe_uses_accepting_orders(mp)
+    finally:
+        mp.undo()
     test_dedup_and_stability()
     test_parse_end_is_utc()
     test_rebuild_unions_recent_snapshots()

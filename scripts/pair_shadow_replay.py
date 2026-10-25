@@ -153,9 +153,55 @@ def load_allow_conditions(path):
     return {str(c).lower() for c in data if c}
 
 
-def load_meta(family='highest'):
+def load_resolution_times(path):
+    """Read condition -> resolution epoch from a JSON map.
+
+    The permanent settlement cache stores only the final winner.  It has no
+    resolution timestamp, so using it with an end-date cutoff can leak future
+    information: a market may have ended before the cutoff but only resolved
+    afterwards.  This sidecar is produced from Gamma's ``closedTime`` and is
+    used to keep historical replays causal.
+
+    Accepted shapes:
+      {"0x...": 1790000000, ...}
+      {"times": {"0x...": 1790000000, ...}, "meta": {...}}
+      {"0x...": {"closed_ts": 1790000000}, ...}
+    """
+    raw = json.load(open(path))
+    if isinstance(raw, dict) and isinstance(raw.get('times'), dict):
+        raw = raw['times']
+    if not isinstance(raw, dict):
+        raise ValueError('resolution-times must be a JSON object')
+    out = {}
+    for cond, value in raw.items():
+        if isinstance(value, dict):
+            value = value.get('closed_ts', value.get('ts'))
+        try:
+            ts = float(value)
+        except (TypeError, ValueError):
+            continue
+        if ts > 0:
+            out[str(cond).lower()] = ts
+    return out
+
+
+def settled_at_cutoff(settled, resolution_times, cutoff):
+    """Keep only winners whose real resolution time is at/before ``cutoff``.
+
+    A missing timestamp is deliberately treated as unresolved.  This is the
+    conservative choice: an end date alone is not evidence that the winner was
+    knowable at the replay cutoff.
+    """
+    if resolution_times is None:
+        return dict(settled)
+    cutoff = float(cutoff)
+    return {str(c).lower(): w for c, w in (settled or {}).items()
+            if resolution_times.get(str(c).lower(), float('inf')) <= cutoff}
+
+
+def load_meta(family='highest', path='data/tape/universe_hist.jsonl'):
     tok, vol, tick, end, slug = {}, {}, {}, {}, {}
-    for line in open('data/tape/universe_hist.jsonl'):
+    for line in open(path):
         try:
             d = json.loads(line)
         except Exception:
@@ -177,14 +223,23 @@ def load_meta(family='highest'):
     return tok, vol, tick, end, keep
 
 
-def load_books(start, end, keep):
+def load_books(start, end, keep, mark_cutoff=None, path=None):
+    """Load warm-up books through the later of window end and mark cutoff.
+
+    Fills still stop at ``end`` inside ``simulate()``.  The extra tail is used
+    only to mark inventory at the settlement cutoff; loading it here keeps the
+    mark causal (never a book after the cutoff) and avoids the old bug where a
+    48h/72h run marked at the 24h window end.
+    """
+    stop = max(end, mark_cutoff if mark_cutoff is not None else end)
     out = []
-    for line in open('data/tape/books.jsonl'):
+    path = path or 'data/tape/books.jsonl'
+    for line in open(path):
         try:
             b = json.loads(line)
         except Exception:
             continue
-        if b.get('ts', 0) < start - 4 * 3600 - 1800 or b.get('ts', 0) > end:
+        if b.get('ts', 0) < start - 4 * 3600 - 1800 or b.get('ts', 0) > stop:
             continue
         if b.get('cond') in keep:
             out.append(b)
@@ -192,10 +247,20 @@ def load_books(start, end, keep):
     return out
 
 
-def load_prints(start, end, keep, amap):
+def latest_books_at(books, cutoff):
+    """Latest book per condition at or before ``cutoff`` (books are sorted)."""
+    out = {}
+    for b in books:
+        if b.get('ts', 0) > cutoff:
+            break
+        out[b['cond']] = b
+    return out
+
+
+def load_prints(start, end, keep, amap, paths=None):
     out = []
-    for p in fm.load_prints('data/tape/gt.jsonl', 'data/tape/trades.jsonl',
-                            amap=amap):
+    paths = paths or ('data/tape/gt.jsonl', 'data/tape/trades.jsonl')
+    for p in fm.load_prints(*paths, amap=amap):
         if p.get('ts', 0) < start or p.get('ts', 0) >= end:
             continue
         x = amap.get(p.get('asset'))
@@ -205,9 +270,9 @@ def load_prints(start, end, keep, amap):
     return out
 
 
-def load_pyes(start, end, keep):
+def load_pyes(start, end, keep, path=None):
     out = collections.defaultdict(list)
-    path = 'data/weather/pyes_ledger.jsonl'
+    path = path or 'data/weather/pyes_ledger.jsonl'
     if not os.path.exists(path):
         return out
     for line in open(path):
@@ -397,6 +462,8 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
              tier_base=None, tier_extra=None,
              complete_max_cost=0.99,
              queue=False, queue_mult=1.0, sticky=False, settle_cutoff=None,
+             mark_cutoff=None,
+             resolution_times=None,
              min_hours_to_end=None, max_hours_to_end=None, exclude=None,
              exclude_cities=None,
              max_end=None, no_pair_completion=False,
@@ -409,10 +476,12 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
              allow_single_leg_init=False,
              pair_completion_only=False,
              quote_fn=None,
-             cycle=30, book_age=900, print_dedup=False):
+             cycle=30, book_age=900, print_dedup=False,
+             settled_path='data/settled_cache.json'):
     saved_cfg = dict(shadow.CFG)
     real_time = shadow.time.time
     settle_cutoff = end if settle_cutoff is None else settle_cutoff
+    mark_cutoff = settle_cutoff if mark_cutoff is None else mark_cutoff
     initial_cash = float(exposure)
     st = dict(cash=initial_cash, realized=0.0, positions={}, merged_sets=0.0,
               merged_cost=0.0, _mid_hist={}, _end=end_iso_map(ends))
@@ -555,8 +624,12 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                 pos[opp + '_cost'] += qty * ask
                 if pos[opp] - qty <= 1e-9:
                     pos[opp + '_ts'] = t
-                fill_log.append(dict(cond=cond, leg=opp, price=ask,
-                                     size=qty, ts=t))
+                fill_log.append(dict(
+                    cond=cond, leg=opp, price=ask, size=qty, ts=t,
+                    cause='completion', tick=float(tick.get(cond) or 0.001),
+                    quote_book_ts=b.get('ts'), quote_bid=b.get(opp + '_bid'),
+                    quote_ask=ask,
+                    quote_age=(t - b['ts']) if b.get('ts') is not None else None))
                 buy_cost += qty * ask
                 buy_sh += qty
                 side_usd[opp] += qty * ask
@@ -736,11 +809,19 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                         pos[qleg + '_ts'] = fill_ts
                     pos[qleg] += qty
                     pos[qleg + '_cost'] += qty * px
-                    fill_log.append(dict(cond=cond, leg=qleg, price=px,
-                                         size=qty, ts=fill_ts,
-                                         wallet=p.get('wallet'),
-                                         asset=p.get('asset'),
-                                         print_ts=fill_ts))
+                    qb = recent.get(cond) or {}
+                    fill_log.append(dict(
+                        cond=cond, leg=qleg, price=px, size=qty, ts=fill_ts,
+                        wallet=p.get('wallet'), asset=p.get('asset'),
+                        print_ts=fill_ts, cause='maker',
+                        print_side=p.get('side'),
+                        print_price=(pmin if p['side'] == 'SELL' else pmax),
+                        tick=float(tick.get(cond) or 0.001),
+                        quote_book_ts=qb.get('ts'),
+                        quote_bid=qb.get(qleg + '_bid'),
+                        quote_ask=qb.get(qleg + '_ask'),
+                        quote_age=(fill_ts - qb['ts']
+                                   if qb.get('ts') is not None else None)))
                     order[1] -= qty
                     left -= qty
                     used += qty
@@ -766,10 +847,15 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
             peak_eq_mkt = max(peak_eq_mkt, eq_now)
             maxdd_mkt = max(maxdd_mkt, peak_eq_mkt - eq_now)
             min_eq_mkt = min(min_eq_mkt, eq_now)
-        settled = json.load(open('data/settled_cache.json'))
+        settled = json.load(open(settled_path))
+        settled = settled_at_cutoff(settled, resolution_times, settle_cutoff)
+        # Mark at the cutoff, not at the fill window end.  For a 48h/72h
+        # settlement-grace run these are different instants, and using the
+        # window-end book silently reported the wrong mark P&L.
+        mark_books = latest_books_at(books, mark_cutoff)
         marks = {c: ((float(b['yes_bid']) + float(b['yes_ask'])) / 2.0,
                      (float(b['no_bid']) + float(b['no_ask'])) / 2.0)
-                 for c, b in latest.items()
+                 for c, b in mark_books.items()
                  if all(k in b for k in ('yes_bid', 'yes_ask', 'no_bid', 'no_ask'))}
         acc = account_residuals(st['positions'], ends, settled, marks,
                                 settle_cutoff, event_of=event_of)
@@ -792,8 +878,9 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
         both = sum(1 for p in st['positions'].values()
                    if p['yes'] > 1e-9 and p['no'] > 1e-9)
         gate_cov = gate_settlement_coverage(
-            st['positions'], ends, settled, end)
-        coverage_by_lag = coverage_lag_sensitivity(st['positions'], ends, end)
+            st['positions'], ends, settled, mark_cutoff)
+        coverage_by_lag = coverage_lag_sensitivity(
+            st['positions'], ends, mark_cutoff)
     finally:
         shadow.time.time = real_time
         shadow.CFG.clear(); shadow.CFG.update(saved_cfg)
@@ -820,6 +907,7 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                 maxdd_mkt_frac=(maxdd_mkt / exposure if exposure else 0.0),
                 min_eq_mkt=min_eq_mkt,
                 settlement_coverage=gate_cov['coverage'],
+                mark_cutoff=int(mark_cutoff),
                 coverage_by_lag_h=coverage_by_lag,
                 due_open_cost=gate_cov['due_open_cost'],
                 future_open_cost=gate_cov['future_open_cost'],
@@ -963,6 +1051,10 @@ def main():
     ap.add_argument('--settle-cutoff', default=None,
                     help='ISO UTC; hold inventory to settlement through this cutoff '
                          '(default: only settle markets ending inside the window)')
+    ap.add_argument('--resolution-times', default=None,
+                    help='JSON condition -> real resolution epoch. When set, a '
+                         'winner is used only if its resolution time is <= '
+                         '--settle-cutoff (prevents settlement lookahead).')
     ap.add_argument('--max-end', default=None,
                     help='ISO UTC; only quote markets whose endDate is at or before '
                          'this instant (research filter for fully settled windows)')
@@ -986,6 +1078,15 @@ def main():
     ap.add_argument('--book-age', type=float, default=900,
                     help='maximum age in seconds for a book to remain quotable '
                          '(default 900; use 120 for fresh-book stress)')
+    ap.add_argument('--books-file', default='data/tape/books.jsonl')
+    ap.add_argument('--gt-file', default='data/tape/gt.jsonl')
+    ap.add_argument('--trades-file', default='data/tape/trades.jsonl')
+    ap.add_argument('--pyes-file', default='data/weather/pyes_ledger.jsonl')
+    ap.add_argument('--settled-file', default='data/settled_cache.json')
+    ap.add_argument('--universe-file', default='data/tape/universe.json')
+    ap.add_argument('--universe-hist-file',
+                    default='data/tape/universe_hist.jsonl')
+    ap.add_argument('--universe-old-file', default='data/tape/universe_old.json')
     ap.add_argument('--sweep-dedup', '--print-dedup-ts-cond',
                     dest='print_dedup_ts_cond', action='store_true',
                     help='group raw tape rows into one sweep per '
@@ -995,17 +1096,26 @@ def main():
     a = ap.parse_args()
     start, end = epoch(a.start), epoch(a.end)
     settle_cutoff = epoch(a.settle_cutoff) if a.settle_cutoff else end
+    resolution_times = (load_resolution_times(a.resolution_times)
+                        if a.resolution_times else None)
+    if resolution_times is None:
+        print('WARNING: no --resolution-times; a winner is assumed known as soon '
+              'as its endDate <= --settle-cutoff. This can leak future '
+              'settlement information.', file=sys.stderr)
     max_end = epoch(a.max_end) if a.max_end else None
-    tok, vol, tick, ends, keep = load_meta(a.family)
+    tok, vol, tick, ends, keep = load_meta(a.family, a.universe_hist_file)
     if a.allow_file:
         allow = load_allow_conditions(a.allow_file)
         keep &= allow
         print(f'allow-file: {len(allow):,} conditions, matched universe '
               f'{len(keep):,}')
-    books = load_books(start, end, keep)
-    amap = fm.asset_map()
-    prints = load_prints(start, end, keep, amap)
-    pyes = load_pyes(start, end, keep) if a.gate else None
+    books = load_books(start, end, keep, mark_cutoff=settle_cutoff,
+                       path=a.books_file)
+    amap = fm.asset_map(paths=(a.universe_file, a.universe_hist_file,
+                               a.universe_old_file))
+    prints = load_prints(start, end, keep, amap,
+                         paths=(a.gt_file, a.trades_file))
+    pyes = load_pyes(start, end, keep, path=a.pyes_file) if a.gate else None
     print(f'window {a.start} .. {a.end}: {len(books):,} books, {len(prints):,} prints, '
           f'{len(keep):,} {a.family} conds')
     if not books or not prints:
@@ -1060,13 +1170,15 @@ def main():
                      complete_max_cost=a.complete_max_cost, queue=a.queue,
                      queue_mult=a.queue_mult,
                      sticky=a.sticky, settle_cutoff=settle_cutoff,
+                     resolution_times=resolution_times,
                      max_end=max_end,
                      min_hours_to_end=a.min_hours_to_end,
                      max_hours_to_end=a.max_hours_to_end,
                      exclude_cities=({c.strip() for c in a.exclude_cities.split(',')
                                       if c.strip()} if a.exclude_cities else None),
                      cycle=max(1, a.cycle), book_age=a.book_age,
-                     print_dedup=a.print_dedup_ts_cond)
+                     print_dedup=a.print_dedup_ts_cond,
+                     settled_path=a.settled_file)
         buy = s['buy_cost']
         print(f'\n{name}: fills={s["fills"]:,} buy=${buy:,.0f} sh={s["buy_sh"]:,.0f} '
               f'NO$={s["no_usd"]/buy if buy else 0:.1%} merged={s["merged"]:,.0f} '
