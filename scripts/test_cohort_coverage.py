@@ -23,10 +23,16 @@ def test_dedup_and_family_filter(tmp_path):
     assert set(c for _e, c in due) == {'a', 'b'}
     assert cc.family_match('lowest-temperature-z', 'weather')
     assert not cc.family_match('lowest-temperature-z', 'highest')
-    out = cc.coverage_for(due, {'a': {'yes': True, 'no': False}}, 'E1')
+    out = cc.coverage_for(due, {
+        'a': {'yes': True, 'no': False},
+        'b': {'yes': False, 'no': False},       # ambiguous: not resolved
+    }, 'E1')
     assert out['due'] == 2 and out['resolved'] == 1
     assert abs(out['coverage'] - 0.5) < 1e-9
-    assert out['missing'] == 1
+    assert out['missing'] == 0 and out['invalid'] == 1
+    assert not cc.definite_winner({'yes': 1, 'no': 0})
+    assert not cc.definite_winner({'yes': True, 'no': True})
+    assert cc.definite_winner({'yes': False, 'no': True})
 
 
 if __name__ == '__main__':

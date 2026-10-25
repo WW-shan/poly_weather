@@ -54,11 +54,21 @@ def load_due(universe_path, family):
 
 def coverage_for(due, cache, end):
     conds = sorted({c for e, c in due if e == end})
-    resolved = [c for c in conds if c in cache]
+    resolved = [c for c in conds if definite_winner(cache.get(c))]
     missing = [c for c in conds if c not in cache]
+    unresolved = [c for c in conds if c in cache and not definite_winner(cache.get(c))]
     return dict(end=end, due=len(conds), resolved=len(resolved),
                 coverage=len(resolved) / len(conds) if conds else 0.0,
-                missing=len(missing), missing_sample=missing[:10])
+                missing=len(missing), missing_sample=missing[:10],
+                invalid=len(unresolved), invalid_sample=unresolved[:10])
+
+
+def definite_winner(row):
+    """True only for a genuine 0/1 settlement, never a near-price or conflict."""
+    if not isinstance(row, dict):
+        return False
+    yes, no = row.get('yes'), row.get('no')
+    return (isinstance(yes, bool) and isinstance(no, bool) and yes != no)
 
 
 def main():
