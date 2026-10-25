@@ -271,12 +271,16 @@ def intents_from(quotes, tick=None, ladder=0, budget=None):
 
 
 # ---------------------------------------------------------------- live bits
-def load_state():
+def load_state(strict=False):
     if os.path.exists(STATE_PATH):
         try:
             with open(STATE_PATH) as fh:
                 return json.load(fh)
         except Exception as e:
+            if strict:
+                print(f"REFUSED: live state is unreadable ({type(e).__name__}); "
+                      "preserving it for recovery")
+                raise SystemExit(2)
             # Never start silently "fresh": the persisted token/opposite map is
             # what keeps stale orders cancellable.  Keep the evidence, say it.
             bad = "%s.corrupt-%d" % (STATE_PATH, int(time.time()))
@@ -517,6 +521,11 @@ def reconcile(client, intents, live, managed=None):
             # size order.  (Rare: only after a partial fill.)
             to_cancel.extend(by_key.get(k, []))
             to_place.append((it, desired))
+
+    unidentified = [o for o in to_cancel if not getattr(o, 'id', None)]
+    if unidentified:
+        print('  placement skipped: an order to cancel has no id')
+        return 0
 
     # De-duplicate cancellations by order id.
     seen_ids, cancel_ids = set(), []
@@ -1185,7 +1194,7 @@ def show_config():
         print(f"  {i['leg']:<3} {i['price']:.3f} x {i['size']:g}  {i['cond'][:12]}")
 
 
-def main():
+def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument('--check', action='store_true', help='connectivity + market reads only')
     ap.add_argument('--sign-check', action='store_true',
@@ -1264,13 +1273,17 @@ def main():
                          'price that still locks min_edge')
     ap.add_argument('--show-config', action='store_true',
                     help='print the effective quote config and exit (offline)')
-    a = ap.parse_args()
+    a = ap.parse_args(argv)
     apply_config(a)
     if a.show_config:
         show_config()
         return
 
     live = a.live and a.confirm_live
+    if live and not (a.probe_order or a.check or a.preflight or a.sign_check):
+        print("REFUSED: the legacy single-sleeve live strategy is disabled; "
+              "use live_combined.py --profile b after its forward gates pass")
+        raise SystemExit(2)
     if live:
         require_live_unlocked()
     if a.sign_check:

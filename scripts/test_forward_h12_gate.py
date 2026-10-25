@@ -2,6 +2,7 @@
 """Tests for the h12 120h/30-day gate runner."""
 import os
 import sys
+import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import forward_h12_gate as g
@@ -49,9 +50,34 @@ def test_band_command_uses_official_start():
     print('h12 gate band command                 : OK')
 
 
+def test_gate_marker_updates_remove_stale_opposite_result():
+    with tempfile.TemporaryDirectory() as td:
+        done, fail = g.marker_paths(td, 'shadow_arm', '120h')
+        with open(fail, 'w') as fh:
+            fh.write('FAIL:unit\nold.txt\n')
+        g.write_terminal_marker(td, 'shadow_arm', '120h', 'PASS', 'new.txt',
+                                '2026-10-25T10:27:03Z')
+        assert os.path.exists(done) and not os.path.exists(fail)
+        assert open(done).read() == 'PASS\nnew.txt\n2026-10-25T10:27:03Z\n'
+
+        with open(done, 'w') as fh:
+            fh.write('PASS\nold.txt\n')
+        g.write_terminal_marker(td, 'shadow_arm', '120h', 'FAIL:unit', 'new.txt',
+                                '2026-10-25T10:27:03Z')
+        assert os.path.exists(fail) and not os.path.exists(done)
+        assert open(fail).read() == 'FAIL:unit\nnew.txt\n2026-10-25T10:27:03Z\n'
+
+        with open(done, 'w') as fh:
+            fh.write('PASS\nold.txt\n')
+        with open(fail, 'w') as fh:
+            fh.write('FAIL:unit\nold.txt\n')
+        assert g.terminal_marker(td, 'shadow_arm', '120h') is None
+
+
 if __name__ == '__main__':
     test_age_and_stages()
     test_command_uses_arm_start_and_gate_flags()
     test_verdict_parser_distinguishes_pass_and_fail()
     test_band_command_uses_official_start()
+    test_gate_marker_updates_remove_stale_opposite_result()
     print('FORWARD H12 GATE TESTS PASSED')

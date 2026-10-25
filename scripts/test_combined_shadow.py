@@ -117,6 +117,19 @@ def test_quote_combined_uses_both_sleeves_and_global_cap():
     assert len({(r['cond'], r['leg'], r['price']) for r in rows}) == len(rows)
 
 
+def test_quote_combined_restores_shared_shadow_config():
+    old_cfg = dict(shadow.CFG)
+    old_make = shadow.make_quotes
+    try:
+        shadow.make_quotes = lambda *_args, **_kwargs: []
+        cs.quote_combined({}, {}, {}, {}, {}, {}, remaining=1000.0)
+        assert shadow.CFG == old_cfg
+    finally:
+        shadow.make_quotes = old_make
+        shadow.CFG.clear()
+        shadow.CFG.update(old_cfg)
+
+
 def test_yes_sleeve_is_opt_in():
     old_cfg = dict(cs.YES_CFG)
     old_order = cs.SLEEVE_ORDER

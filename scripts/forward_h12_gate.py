@@ -84,10 +84,31 @@ def marker_paths(out_dir, name, stage):
 
 
 def terminal_marker(out_dir, name, stage):
-    for path in marker_paths(out_dir, name, stage):
-        if os.path.exists(path):
-            return path
-    return None
+    done, fail = marker_paths(out_dir, name, stage)
+    done_exists, fail_exists = os.path.exists(done), os.path.exists(fail)
+    if done_exists == fail_exists:
+        return None
+    return done if done_exists else fail
+
+
+def write_terminal_marker(out_dir, name, stage, verdict, output_path, first_quote):
+    done, fail = marker_paths(out_dir, name, stage)
+    if verdict == 'PASS':
+        path, opposite = done, fail
+    elif verdict.startswith('FAIL:'):
+        path, opposite = fail, done
+    else:
+        raise ValueError(f'not a terminal gate verdict: {verdict!r}')
+
+    try:
+        os.unlink(opposite)
+    except FileNotFoundError:
+        pass
+    temp_path = path + '.tmp'
+    with open(temp_path, 'w', encoding='utf-8') as fh:
+        fh.write(f'{verdict}\n{output_path}\n{first_quote}\n')
+    os.replace(temp_path, path)
+    return path
 
 
 def main(argv=None):
@@ -112,6 +133,7 @@ def main(argv=None):
     print('LIVE AUTHORITY: shadow_h12q200m3c500_8095 (queue1+sticky); '
           'the seven original arms are no-queue upper-bound controls.')
     os.makedirs(os.path.join(ROOT, a.out_dir), exist_ok=True)
+    marker_dir = os.path.join(ROOT, a.out_dir)
     rc = 0
     for name, info in sorted(arms.items()):
         first = info.get('first_nonzero_quotes_utc')
@@ -120,8 +142,8 @@ def main(argv=None):
         stages, age = stages_for(first, now, a.min_age, a.long_days)
         print(f'{name}: first={first} age={age:.2f}h due={stages or "none"}')
         for stage in stages:
-            done_marker, fail_marker = marker_paths(os.path.join(ROOT, a.out_dir), name, stage)
-            marker = terminal_marker(os.path.join(ROOT, a.out_dir), name, stage)
+            done_marker, fail_marker = marker_paths(marker_dir, name, stage)
+            marker = terminal_marker(marker_dir, name, stage)
             if marker and not a.force:
                 print(f'  {stage}: already evaluated ({marker})')
                 continue
@@ -149,10 +171,10 @@ def main(argv=None):
                     continue
             verdict = verdict_from_output(open(out, encoding='utf-8').read(), name, stage)
             if verdict == 'PASS':
-                open(done_marker, 'w').write(f'PASS\n{out}\n')
+                write_terminal_marker(marker_dir, name, stage, verdict, out, first)
                 print(f'  {stage}: PASS; wrote {out}')
             elif verdict.startswith('FAIL:'):
-                open(fail_marker, 'w').write(f'{verdict}\n{out}\n')
+                write_terminal_marker(marker_dir, name, stage, verdict, out, first)
                 print(f'  {stage}: {verdict}; wrote {out}')
                 rc = 1
             else:

@@ -79,12 +79,40 @@ fi
 
 echo "== quote profile =="
 if [ -x "$PY" ]; then
-  prof="$(cd "$ROOT" && "$PY" scripts/live.py --show-config --highest-only --max-exposure 7500 --size 100 --min-yes-mid 1.0 --min-leg-price 0.80 --max-leg-price 0.95 --max-yes-mid 0.70 --stable-3h 0.03 --max-no-spread 0.02 --fav-size 100 --fav-size-min 0.80 --premium-size 50 --premium-size-min 0.90 --improve 0 --ladder 3 --book-keep 300 2>&1 || true)"
-  echo "$prof" | tail -3
-  if echo "$prof" | grep -q "highest_only=True" && echo "$prof" | grep -q "off_grid_or_undersized=0" && echo "$prof" | grep -q "min_leg_price.*0.8" && echo "$prof" | grep -q "stable_3h_tol.*0.03"; then
-    ok "NO-carry profile generates valid intents (0.80-0.95, stable3h 3c)"
+  prof="$(cd "$ROOT" && "$PY" scripts/live_combined.py --show-config --profile b --max-exposure 7500 --max-event 500 --max-quotes 300 2>&1 || true)"
+  echo "$prof" | tail -8
+  if echo "$prof" | grep -q '"profile": "b"' \
+      && echo "$prof" | grep -q '"q_base_size": 200' \
+      && echo "$prof" | grep -q '"q_premium_size": 67' \
+      && echo "$prof" | grep -q '"q_premium_size_min": 0.9' \
+      && echo "$prof" | grep -q '"q_tail_size": 5' \
+      && echo "$prof" | grep -q '"q_tail_size_min": 0.92' \
+      && echo "$prof" | grep -q '"q_min_leg": 0.8' \
+      && echo "$prof" | grep -q '"q_max_leg": 0.95' \
+      && echo "$prof" | grep -q '"q_min_hours": 3' \
+      && echo "$prof" | grep -q '"q_max_hours": 12' \
+      && echo "$prof" | grep -q '"low_size": 150' \
+      && echo "$prof" | grep -q '"low_min_edge": 0.03' \
+      && echo "$prof" | grep -q '"low_min_leg": 0.8' \
+      && echo "$prof" | grep -q '"low_max_leg": 0.85' \
+      && echo "$prof" | grep -q '"low_min_hours": 24' \
+      && echo "$prof" | grep -q '"low_max_hours": 48' \
+      && echo "$prof" | grep -q '"exposure": 7500' \
+      && echo "$prof" | grep -q '"max_event": 500' \
+      && echo "$prof" | grep -q '"max_quotes": 300' \
+      && echo "$prof" | grep -q '"sleeve_priority": "low-q"'; then
+    ok "combined B profile and cash caps match the paper candidate"
   else
-    bad "live quote profile check failed: expected highest_only=True, min_leg_price=0.8, stable_3h=0.03, off_grid_or_undersized=0"
+    bad "live quote profile check failed: expected combined B, $7.5k cap and $500 event cap"
+  fi
+fi
+
+echo "== forward gate =="
+if [ -x "$PY" ]; then
+  if (cd "$ROOT" && "$PY" scripts/live_combined.py --profile b --check-live-gates); then
+    ok "B 120h and 30-day forward gates plus conclusion readiness"
+  else
+    bad "B forward gates or conclusion readiness have not passed"
   fi
 fi
 

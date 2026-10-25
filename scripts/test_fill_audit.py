@@ -46,6 +46,10 @@ def main():
     assert fa.classify(5, 0, 0.05, False) == ''
     assert fa.classify(100, 1, 0.05, True).startswith('low ratio')
     assert fa.classify(0, 0, 0.05, False) == ''
+    assert fa.classify(5, 0, 0.05, True, state_age=86400) == \
+        'STALE_STATE: not a current fill verdict'
+    assert fa.classify(5, 0, 0.05, True, state_age=30) == \
+        'FLAG: zero fills despite qualifying prints'
     print("classify: idle arm (no live quotes) skipped  : OK")
     print("ALL FILL_AUDIT TESTS PASSED")
 

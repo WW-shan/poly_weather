@@ -244,6 +244,18 @@ def test_reconcile_tops_up_partial_fill():
     print("reconcile: unknown open orders blocks new orders : OK")
 
 
+def test_reconcile_blocks_when_cancel_target_has_no_order_id():
+    class MissingId(FakeClient):
+        def cancel_orders(self, *, order_ids):
+            raise AssertionError('cannot safely cancel an order without its id')
+
+    client = MissingId(open_orders=[Order('T1', 0.05, id=None, size=10)])
+    placed = live.reconcile(
+        client, [dict(token='T2', price=0.05, size=5)], live=True,
+        managed={'T1', 'T2'})
+    assert placed == 0 and client.placed == []
+
+
 def test_fill_detection():
     class T:
         def __init__(self, mt, asset): self.matched_at = mt; self.asset_id = asset
@@ -556,6 +568,7 @@ def test_ladder_config_plumbing():
     """--ladder must reach both live.CFG and shadow.CFG."""
     import types, shadow
     orig_live, orig_shadow = dict(live.CFG), dict(shadow.CFG)
+    orig_highest = live.HIGHEST_ONLY
     try:
         live.apply_config(types.SimpleNamespace(ladder=2))
         assert live.CFG['ladder'] == 2, live.CFG
@@ -563,18 +576,21 @@ def test_ladder_config_plumbing():
     finally:
         live.CFG.clear(); live.CFG.update(orig_live)
         shadow.CFG.clear(); shadow.CFG.update(orig_shadow)
+        live.HIGHEST_ONLY = orig_highest
     print("config plumbing: ladder reaches both   : OK")
 
 
 def test_book_keep_config_plumbing():
     """Live book freshness must be configurable and match the 300s replay."""
-    import types
+    import types, shadow
     orig_live = dict(live.CFG)
+    orig_shadow = dict(shadow.CFG)
     try:
         live.apply_config(types.SimpleNamespace(book_keep=300))
         assert live.CFG['book_keep'] == 300, live.CFG
     finally:
         live.CFG.clear(); live.CFG.update(orig_live)
+        shadow.CFG.clear(); shadow.CFG.update(orig_shadow)
     print("config plumbing: book_keep reaches live : OK")
 
 
@@ -584,7 +600,9 @@ def test_config_plumbing():
     override that only touched live.CFG would silently run the losing default
     (all-temperature, $2k, size 20)."""
     import types, shadow
-    orig = dict(shadow.CFG)
+    orig_live = dict(live.CFG)
+    orig_shadow = dict(shadow.CFG)
+    orig_highest = live.HIGHEST_ONLY
     try:
         a = types.SimpleNamespace(max_exposure=8000.0, size=5.0, max_spread=None,
                                   min_edge=None, fav_improve_frac=None,
@@ -604,8 +622,9 @@ def test_config_plumbing():
         assert shadow.CFG['max_spread'] == 0.05 and shadow.CFG['fav_improve_frac'] == 0.5
         assert live.HIGHEST_ONLY is False
     finally:
-        shadow.CFG.clear(); shadow.CFG.update(orig)
-        live.HIGHEST_ONLY = False
+        live.CFG.clear(); live.CFG.update(orig_live)
+        shadow.CFG.clear(); shadow.CFG.update(orig_shadow)
+        live.HIGHEST_ONLY = orig_highest
     print("config plumbing: overrides reach shadow.CFG : OK")
 
 
@@ -627,12 +646,38 @@ def test_live_guard():
     print("live guard: marker/env required          : OK")
 
 
+def test_legacy_live_strategy_refuses_unmatched_execution_path():
+    import shadow
+    old_guard = live.require_live_unlocked
+    old_client = live.build_client
+    old_cfg, old_shadow = dict(live.CFG), dict(shadow.CFG)
+    old_highest = live.HIGHEST_ONLY
+    calls = []
+    try:
+        live.require_live_unlocked = lambda: None
+        live.build_client = lambda *a, **k: calls.append('client')
+        try:
+            live.main(['--live', '--confirm-live'])
+        except SystemExit as exc:
+            assert exc.code == 2
+        else:
+            raise AssertionError('legacy single-sleeve live route was accepted')
+    finally:
+        live.require_live_unlocked = old_guard
+        live.build_client = old_client
+        live.CFG.clear(); live.CFG.update(old_cfg)
+        shadow.CFG.clear(); shadow.CFG.update(old_shadow)
+        live.HIGHEST_ONLY = old_highest
+    assert calls == []
+
+
 def main():
     test_cancel_opposite()
     test_inventory()
     test_sdk_items()
     test_merge()
     test_reconcile()
+    test_reconcile_blocks_when_cancel_target_has_no_order_id()
     test_reconcile_tops_up_partial_fill()
     test_fill_detection()
     test_funder()
@@ -646,6 +691,7 @@ def main():
     test_price_snapping()
     test_config_plumbing()
     test_live_guard()
+    test_legacy_live_strategy_refuses_unmatched_execution_path()
     print("\nALL LIVE-LOGIC TESTS PASSED")
 
 if __name__ == '__main__':

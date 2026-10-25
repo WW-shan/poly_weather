@@ -90,11 +90,14 @@ def count_expected(intervals, prints, amap):
     return n
 
 
-def classify(exp, got, min_ratio, has_open):
+def classify(exp, got, min_ratio, has_open, state_age=None,
+             stale_after=600.0):
     """Flag string for one arm.  An arm that is not currently resting any
     quotes (e.g. pinned at its exposure cap) cannot fill by design: its old,
-    closed intervals must not be reported as a fill bug.  Real crashes are
-    caught by the supervision check, not here."""
+    closed intervals must not be reported as a fill bug. Stale state is also
+    not a current fill verdict; process supervision owns that failure class."""
+    if state_age is not None and state_age > stale_after:
+        return 'STALE_STATE: not a current fill verdict'
     if exp > 0 and got == 0:
         if not has_open:
             return ''
@@ -126,16 +129,21 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--window', type=float, default=7200)
     ap.add_argument('--min-ratio', type=float, default=0.05)
+    ap.add_argument('--stale-after', type=float, default=600.0,
+                    help='suppress fill verdicts when state.json is older than this many seconds')
     ap.add_argument('--json', default=None)
     a = ap.parse_args()
     since = int(time.time() - a.window)
-    print(f"{'arm':<16}{'prints':>9}{'fills':>8}{'fills/print':>12}  status")
+    print(f"{'arm':<16}{'prints':>9}{'fills':>8}{'fills/print':>12}"
+          f"{'state_age':>11}  status")
     bad = []
     out = {}
     for arm, prints_files in ARMS.items():
         if not os.path.exists(os.path.join(arm, 'state.json')):
             continue
-        st = json.load(open(os.path.join(arm, 'state.json')))
+        state_path = os.path.join(arm, 'state.json')
+        st = json.load(open(state_path))
+        state_age = max(0.0, time.time() - os.path.getmtime(state_path))
         intervals = [iv for iv in st.get('intervals', [])
                      if iv.get('t0') and (iv.get('t1') is None or iv['t1'] >= since)]
         prints = []
@@ -153,13 +161,16 @@ def main():
         got = booked_fills(arm, since)
         ratio = (got / exp) if exp else float('nan')
         has_open = any(iv.get('t1') is None for iv in st.get('intervals', []))
-        flag = classify(exp, got, a.min_ratio, has_open)
-        if flag:
+        flag = classify(exp, got, a.min_ratio, has_open, state_age,
+                        a.stale_after)
+        if flag and not flag.startswith('STALE_STATE:'):
             bad.append(arm)
         note = flag or ('ok' if has_open or got else 'idle')
-        print(f"{arm:<16}{exp:>9}{got:>8}{(f'{ratio:.2f}' if exp else '-'):>12}  {note}")
+        print(f"{arm:<16}{exp:>9}{got:>8}{(f'{ratio:.2f}' if exp else '-'):>12}"
+              f"{state_age:>10.0f}s  {note}")
         out[arm] = dict(expected=exp, booked=got,
-                        ratio=(None if not exp else round(ratio, 3)), flag=flag or None)
+                        ratio=(None if not exp else round(ratio, 3)),
+                        state_age_s=round(state_age, 1), flag=flag or None)
     print(f"\nwindow {a.window/3600:.1f}h; flagged: {bad if bad else 'none'}")
     print("fills/print > 1 is normal (one print can sweep multiple intervals).")
     if a.json:

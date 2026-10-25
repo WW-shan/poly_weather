@@ -20,9 +20,12 @@ def main():
         assert 'WorkingDirectory=/opt/poly_weather' in unit, name
 
     assert 'ConditionPathExists=/etc/poly-weather/ALLOW_LIVE' in live
-    # the service must launch the current paper-proven profile, not defaults
-    for flag in ('--highest-only', '--max-exposure 7500', '--size 100',
-                 '--min-leg-price 0.80', '--stable-3h 0.03'):
+    # The current candidate is the combined paper arm B, not the legacy
+    # single-sleeve live.py candidate.
+    assert 'scripts/live_combined.py --profile b' in live
+    assert 'scripts/live.py --loop' not in live
+    for flag in ('--max-exposure 7500', '--max-event 500', '--max-quotes 300', '--live',
+                 '--confirm-live'):
         assert flag in live, f'live.service missing {flag}'
     assert 'python3 -m venv .venv' in readme
     assert '.venv/bin/pip install -r requirements.txt' in readme
@@ -30,9 +33,20 @@ def main():
     preflight = read('deploy/preflight.sh')
     assert 'live.py --check' in preflight
     assert 'live.py --preflight' in preflight
-    assert '--show-config' in preflight and 'off_grid_or_undersized=0' in preflight
+    assert 'live_combined.py --show-config --profile b' in preflight
+    assert '"profile": "b"' in preflight
+    assert 'live_combined.py --profile b --check-live-gates' in preflight
+    for profile_value in ('"q_base_size": 200', '"q_premium_size": 67',
+                          '"q_tail_size": 5', '"low_size": 150',
+                          '"low_min_edge": 0.03', '"low_min_hours": 24',
+                          '"low_max_hours": 48', '"exposure": 7500',
+                          '"low_min_hours": 24', '"low_max_hours": 48',
+                          '"max_event": 500', '"max_quotes": 300',
+                          '"sleeve_priority": "low-q"'):
+        assert profile_value in preflight, profile_value
     assert 'ALLOW_LIVE' in preflight
     assert 'sudo -u polyweather bash deploy/preflight.sh' in readme
+    assert 'scripts/live_combined.py --profile b' in readme
     assert 'PM_PROXY=' in readme
     assert 'PM_PROXY empty (direct)' in preflight
     assert 'PM_PROXY unset; code defaults to local SOCKS5' in preflight

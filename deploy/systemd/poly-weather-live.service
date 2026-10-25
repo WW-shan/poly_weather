@@ -10,13 +10,9 @@ User=polyweather
 Group=polyweather
 WorkingDirectory=/opt/poly_weather
 EnvironmentFile=/etc/poly-weather.env
-# PROVISIONAL NO-CARRY CANDIDATE (2026-10-23): h8l3j100_8095.
-# highest-temperature only, NO 0.80-0.95, size100 join, $7.5k exposure,
-# stable3h <=3c, NO spread <2c, ladder3, premium 0.90-0.95 capped at 50.
-# DO NOT create /etc/poly-weather/ALLOW_LIVE until readiness.py says GO and
-# the 120h/30-day forward gates are positive.  The unit is updated now only
-# so an accidental unlock cannot run the obsolete h8fav6g profile.
-ExecStart=/opt/poly_weather/.venv/bin/python3 scripts/live.py --highest-only --max-exposure 7500 --size 100 --min-yes-mid 1.0 --min-leg-price 0.80 --max-leg-price 0.95 --max-yes-mid 0.70 --stable-3h 0.03 --max-no-spread 0.02 --fav-size 100 --fav-size-min 0.80 --premium-size 50 --premium-size-min 0.90 --improve 0 --ladder 3 --book-keep 300 --loop --interval 30 --live --confirm-live --merge --redeem
+# Paper candidate B: cash only, $7.5k cap. live_combined verifies the
+# candidate's own 120h and 30-day PASS markers before constructing a client.
+ExecStart=/opt/poly_weather/.venv/bin/python3 scripts/live_combined.py --profile b --max-exposure 7500 --max-event 500 --max-quotes 300 --loop --interval 30 --live --confirm-live --merge --redeem
 Environment=PYTHONUNBUFFERED=1
 Restart=always
 RestartSec=10

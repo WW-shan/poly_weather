@@ -1,18 +1,20 @@
 # 实盘上线清单(GO-LIVE)
 
-## 0. Combined 实盘执行层（2026-10-25 15:5x 已接通；仍 NO-GO）
+## 0. Combined B 实盘执行层（2026-10-25 审计中；仍 NO-GO）
 
 **代码侧 parity 已完成，但研究 gate 未通过，仍不碰真钱。** 新的
-`scripts/live_combined.py` 是 base5/tail5 双 sleeve 的实盘入口；旧的
+`scripts/live_combined.py --profile b` 是当前候选的实盘入口；旧的
 `scripts/live.py` 保留为单 sleeve 兼容路径，不用于 combined 候选。
+`live.py` 的普通真钱循环现在在代码中明确拒绝；下方旧候选章节中的
+`live.py --live` 命令仅作为历史记录，不是可执行的上线指令。`--probe-order`
+只用于后续 gate 通过后的最小协议验证。
 
 已接通的执行语义：
 
 1. 实盘与影子盘共用 `combined_shadow.quote_combined`，不复制策略公式；
-   canonical 参数在 `combined_live_preview.TAIL5`，与 watchdog 的 tail5
-   命令逐项一致。
-2. q sleeve：base 5、fav 200@0.88、premium 67@0.90、tail 5@0.92、
-   leg 0.85–0.95、3–12h；low sleeve：150 股、min-edge 3c、leg 0.80–0.85、
+   canonical 参数在 `combined_live_preview.B`，与 B 影子臂逐项一致。
+2. q sleeve：base/fav 200@0.80、premium 67@0.90、tail 5@0.92、
+   leg 0.80–0.95、3–12h；low sleeve：150 股、min-edge 3c、leg 0.80–0.85、
    24–48h；`low-q` 分配、$7,500 总 cap、$500 城市-日期 cap、300 条件。
 3. 实盘每轮加载 3h mid-history 预热并更新中间价历史；行情从 books tape
    增量读取，不再每 30 秒重读 >1GB 文件。
@@ -20,36 +22,39 @@
    同价去重和共享预算；下单前再执行城市-日期 cap。
 5. 保留真实持仓、成交即撤对侧腿、reconcile 补量、MERGE/赎回和 live lock。
 
-**Parity 证据（2026-10-25 15:5x–16:0x）：** 对 tail5 影子快照重算，实盘
-目标报价 **78/78 行完全一致**（missing=0、extra=0）；16:00 已有首批
-$125 库存时复验为 **71/71**。两次预算 PASS、事件 cap PASS、
-off-grid=0、undersized=0。由于实盘必须在挂单前预留事件额度，快照中
-3/2 条报价缩量、3/2 条丢弃；这是唯一有意的执行差异，只会降低暴露。
-影子盘的 fill-time cap 无法保护已经同时挂出的两张真实单，因此不能去掉
-这个预扣。
+**Parity 证据（2026-10-25）：** B 影子快照与实盘 planner 曾有 **12/12 行
+完全一致**、missing/extra=0/0，预算与事件 cap 通过。实盘预览在挂单前预留
+事件额度；多笔同事件订单同时 resting 时，仍依赖逐轮 reconcile 和撤单保护，
+静态 parity 本身不构成实时风控证明。
 
 **结论：** combined live parity 已不再是代码阻塞项；当前仍是 **NO-GO**，
-因为 120h/30d 前向 gate、结算覆盖和最终判定尚未通过。`--live` 仍会被
-`data/CONCLUSION_READY.json` 和 live unlock 双重拒绝。
+因为 120h/30d 前向 gate、结算覆盖和最终判定尚未通过。真钱模式还必须显式
+指定 `--profile b`，B 的官方 120h 和 30 天 marker 均为 PASS、首报价时间匹配，
+`CONCLUSION_READY` 为 true，并通过 live unlock 和单实例锁；检查在创建交易
+client 前完成。
 
 ```bash
-# 只读：有效配置 + 当前报价计划
-python3 scripts/live_combined.py --show-config
+# 只读：B 有效配置 + 当前报价计划
+python3 scripts/live_combined.py --show-config --profile b
+
+# 只读：B 前向 gate 与最终结论 readiness
+python3 scripts/live_combined.py --profile b --check-live-gates
 
 # 只读：对某个影子快照做逐行 parity 审计
 python3 scripts/combined_live_preview.py \
-  --state-dir data/shadow_combined_qbase5_tail5_low_m3_s150_lowfirst_8095
+  --profile b --state-dir data/shadow_combined_q200_tail5_low_m3_s150_lowfirst_8095
 
 # dry-run：使用影子库存，不签名/不发单
 python3 scripts/live_combined.py \
-  --shadow-state data/shadow_combined_qbase5_tail5_low_m3_s150_lowfirst_8095 \
+  --profile b \
+  --shadow-state data/shadow_combined_q200_tail5_low_m3_s150_lowfirst_8095 \
   --no-merge --no-redeem
 
 # dry-run 循环（仍不发单）
-python3 scripts/live_combined.py --loop --minutes 60 --interval 30
+python3 scripts/live_combined.py --profile b --loop --minutes 60 --interval 30
 
 # 真钱入口；只有所有 gate 通过并显式解锁后才可运行
-python3 scripts/live_combined.py --loop --minutes 1440 --interval 30 \
+python3 scripts/live_combined.py --profile b --loop --minutes 1440 --interval 30 \
   --live --confirm-live
 ```
 

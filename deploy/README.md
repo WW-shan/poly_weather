@@ -72,24 +72,23 @@ sudo systemctl status poly-weather-watchdog.service --no-pager
 ```
 
 `poly-weather-live.service` 默认不会启动:它要求
-`/etc/poly-weather/ALLOW_LIVE` 存在。**只有在 CONCLUSION 已 FINAL、4h 小资金
-实盘步骤全部通过后**,才创建该文件并 `systemctl enable --now`。
+`/etc/poly-weather/ALLOW_LIVE` 存在。即使创建该文件，`live_combined.py` 仍要求
+B profile 自己的官方 120h 和 30 天 gate 都通过，且 `CONCLUSION_READY` 为 true。
+当前 gate 未通过前，服务必须保持锁定。
 
-该 unit 的 `ExecStart` 已改为 **2026-10-23 的 NO-carry 候选 h8l3j100_8095**：
-`--highest-only --max-exposure 7500 --size 100 --min-yes-mid 1.0
---min-leg-price 0.80 --max-leg-price 0.95 --stable-3h 0.03
---max-no-spread 0.02 --fav-size 100 --premium-size 50 --improve 0 --ladder 3`。
-**不要删掉这些参数**——删掉后 `live.py` 会回落到默认的"全温度 / $2k / size 20"
-亏损档。该 profile 仍是**临时候选**，120h/30 天前向未过前不得解锁；只有
-`python3 scripts/readiness.py` 输出 GO 后，才创建 ALLOW_LIVE。上线前先离线核对:
+旧的 `scripts/live.py --live --confirm-live` 单 sleeve 策略循环已在代码中拒绝；
+不能用它绕过当前 B profile 的 gate。`--probe-order` 是独立的小额协议验证，
+只应在正式上线步骤明确允许后单独执行。
+
+该 unit 固定使用当前纸面候选 B：组合 q+low sleeve、`$7,500` 总现金敞口
+上限、`$500` 城市-日期上限。策略参数集中在
+`scripts/combined_live_preview.py` 的 `B` profile；启动时还会核对官方首报价
+时间及两份 PASS marker。不要把 unit 改回旧单 sleeve `live.py`。
+上线前核对配置与 gate:
 
 ```bash
-.venv/bin/python3 scripts/live.py --show-config --highest-only --max-exposure 7500 \
-  --size 100 --min-yes-mid 1.0 --min-leg-price 0.80 --max-leg-price 0.95 \
-  --max-yes-mid 0.70 --stable-3h 0.03 --max-no-spread 0.02 --fav-size 100 \
-  --fav-size-min 0.80 --premium-size 50 --premium-size-min 0.90 --improve 0 \
-  --ladder 3 --book-keep 300
-# 期望: highest_only=True、size=100、min_leg_price=0.8、stable_3h=0.03
+.venv/bin/python3 scripts/live_combined.py --show-config --profile b
+.venv/bin/python3 scripts/live_combined.py --profile b --check-live-gates
 ```
 
 ## 5. 上线前检查
@@ -97,6 +96,7 @@ sudo systemctl status poly-weather-watchdog.service --no-pager
 ```bash
 .venv/bin/python3 scripts/verdict_preflight.py
 .venv/bin/python3 scripts/live.py --preflight
+.venv/bin/python3 scripts/live_combined.py --profile b --check-live-gates
 .venv/bin/python3 scripts/status.py
 ```
 

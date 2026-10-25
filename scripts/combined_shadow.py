@@ -196,11 +196,16 @@ def quote_combined(books, tok, vol, pys, st, tick, remaining, max_quotes=300):
     sleeves = [('q', Q_CFG), ('low', LOW_CFG)]
     if YES_CFG.get('enabled'):
         sleeves.append(('yes', YES_CFG))
-    for sleeve, sleeve_cfg in sleeves:
+    old_shadow_cfg = dict(shadow.CFG)
+    try:
+        for sleeve, sleeve_cfg in sleeves:
+            shadow.CFG.clear()
+            shadow.CFG.update(sleeve_cfg)
+            quotes = shadow.make_quotes(books, tok, vol, pys, st, tick)
+            rows_by_sleeve.append((sleeve, expand_rows(sleeve_cfg, quotes, tick)))
+    finally:
         shadow.CFG.clear()
-        shadow.CFG.update(sleeve_cfg)
-        quotes = shadow.make_quotes(books, tok, vol, pys, st, tick)
-        rows_by_sleeve.append((sleeve, expand_rows(sleeve_cfg, quotes, tick)))
+        shadow.CFG.update(old_shadow_cfg)
     return merge_rows(order_rows(limit_conditions(rows_by_sleeve, max_quotes)),
                       remaining)
 
@@ -213,7 +218,8 @@ def configure_sleeves(q_size=None, q_max_leg=None, q_min_leg=None,
                       q_fav_size_min=None, q_tail_size=None,
                       q_tail_size_min=None, q_premium_size=None,
                       q_premium_size_min=None, q_improve=None,
-                      low_improve=None):
+                      low_improve=None, low_min_hours=None,
+                      low_max_hours=None):
     """Apply optional research overrides without changing the default arm.
 
     The low sleeve's min-edge is also its initiation edge.  Raising it from
@@ -260,6 +266,10 @@ def configure_sleeves(q_size=None, q_max_leg=None, q_min_leg=None,
                                       float(low_min_leg))
     if low_max_leg is not None:
         LOW_CFG['max_leg_price'] = float(low_max_leg)
+    if low_min_hours is not None:
+        LOW_CFG['min_hours_to_end'] = float(low_min_hours)
+    if low_max_hours is not None:
+        LOW_CFG['max_hours_to_end'] = float(low_max_hours)
     if low_improve is not None:
         LOW_CFG['improve'] = int(low_improve)
 

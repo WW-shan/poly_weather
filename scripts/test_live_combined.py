@@ -5,6 +5,7 @@ import os
 import sys
 import tempfile
 import time
+from functools import wraps
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -19,6 +20,47 @@ SLUG = 'highest-temperature-in-nyc-on-october-25-2026-20c'
 OTHER = 'highest-temperature-in-london-on-october-25-2026-18c'
 
 
+def _restore_runtime_config():
+    for current, defaults in (
+            (live.CFG, _DEFAULT_LIVE_CFG),
+            (shadow.CFG, _DEFAULT_SHADOW_CFG),
+            (cs.Q_CFG, _DEFAULT_Q_CFG),
+            (cs.LOW_CFG, _DEFAULT_LOW_CFG),
+            (cs.COMBINED_CFG, _DEFAULT_COMBINED_CFG),
+            (cs.YES_CFG, _DEFAULT_YES_CFG)):
+        current.clear()
+        current.update(defaults)
+    live.HIGHEST_ONLY = _DEFAULT_HIGHEST_ONLY
+    live.STATE_PATH = _DEFAULT_STATE_PATH
+    shadow.GATE = _DEFAULT_SHADOW_GATE
+    shadow.BOOKS_FILE = _DEFAULT_BOOKS_FILE
+    cs.SLEEVE_ORDER = _DEFAULT_SLEEVE_ORDER
+
+
+_DEFAULT_LIVE_CFG = dict(live.CFG)
+_DEFAULT_SHADOW_CFG = dict(shadow.CFG)
+_DEFAULT_Q_CFG = dict(cs.Q_CFG)
+_DEFAULT_LOW_CFG = dict(cs.LOW_CFG)
+_DEFAULT_COMBINED_CFG = dict(cs.COMBINED_CFG)
+_DEFAULT_YES_CFG = dict(cs.YES_CFG)
+_DEFAULT_HIGHEST_ONLY = live.HIGHEST_ONLY
+_DEFAULT_STATE_PATH = live.STATE_PATH
+_DEFAULT_SHADOW_GATE = shadow.GATE
+_DEFAULT_BOOKS_FILE = shadow.BOOKS_FILE
+_DEFAULT_SLEEVE_ORDER = cs.SLEEVE_ORDER
+
+
+def _isolated_runtime_config(test):
+    @wraps(test)
+    def wrapped(*args, **kwargs):
+        _restore_runtime_config()
+        try:
+            return test(*args, **kwargs)
+        finally:
+            _restore_runtime_config()
+    return wrapped
+
+
 def _empty_out():
     return dict(cycle=1, live_mode=False, placed=0,
                 rows=[], intents=[], kept=[], trimmed=[],
@@ -30,6 +72,7 @@ def _empty_out():
                 price_snapped=0)
 
 
+@_isolated_runtime_config
 def test_canonical_config_matches_active_tail5_arm():
     cfg = lc.configure_tail5()
     assert cfg['q_base_size'] == 5 and cs.Q_CFG['size'] == 5.0
@@ -53,6 +96,7 @@ def test_canonical_config_matches_active_tail5_arm():
     assert shadow.GATE is True
 
 
+@_isolated_runtime_config
 def test_canonical_config_matches_active_b_arm():
     cfg = lc.configure_profile(p.B)
     assert cfg['profile'] == 'b'
@@ -61,11 +105,20 @@ def test_canonical_config_matches_active_b_arm():
     assert cs.Q_CFG['fav_size_min'] == 0.80
     assert (cs.Q_CFG['min_leg_price'], cs.Q_CFG['max_leg_price']) == (0.80, 0.95)
     assert cs.Q_CFG['premium_size'] == 67.0
+    assert cs.Q_CFG['premium_size_min'] == 0.90
     assert cs.Q_CFG['tail_size'] == 5.0
     assert cs.Q_CFG['tail_size_min'] == 0.92
+    assert (cs.Q_CFG['min_hours_to_end'], cs.Q_CFG['max_hours_to_end']) == (3, 12)
     assert cs.LOW_CFG['size'] == 150.0
     assert cs.LOW_CFG['min_edge'] == 0.03
+    assert (cs.LOW_CFG['min_leg_price'], cs.LOW_CFG['max_leg_price']) == (0.80, 0.85)
+    assert cfg['low_min_hours'] == 24 and cfg['low_max_hours'] == 48
+    assert (cs.LOW_CFG['min_hours_to_end'], cs.LOW_CFG['max_hours_to_end']) == (24, 48)
+    assert (cs.LOW_CFG['min_hours_to_end'], cs.LOW_CFG['max_hours_to_end']) == (24, 48)
     assert tuple(cs.SLEEVE_ORDER) == ('low', 'q')
+    assert cfg['max_quotes'] == 300
+    assert cs.Q_CFG['max_exposure'] == cs.LOW_CFG['max_exposure'] == 7500.0
+    assert cs.Q_CFG['max_event_exposure'] == cs.LOW_CFG['max_event_exposure'] == 500.0
     assert live.HIGHEST_ONLY is True
     assert shadow.GATE is True
 
@@ -76,13 +129,16 @@ def test_cli_defaults_round_trip_to_same_config():
     assert cfg == p.TAIL5
     args = lc.build_parser().parse_args([
         '--low-size', '300', '--max-event', '1000', '--sleeve-priority', 'q-low',
-        '--q-tail-size', '7', '--q-max-hours', '24'])
+        '--q-tail-size', '7', '--q-max-hours', '24',
+        '--low-min-hours', '20', '--low-max-hours', '40'])
     cfg = p.config_from_args(args)
     assert cfg['low_size'] == 300 and cfg['max_event'] == 1000
     assert cfg['sleeve_priority'] == 'q-low'
     assert cfg['q_tail_size'] == 7 and cfg['q_max_hours'] == 24
+    assert cfg['low_min_hours'] == 20 and cfg['low_max_hours'] == 40
 
 
+@_isolated_runtime_config
 def test_build_intents_uses_shared_event_cap_across_sleeves():
     cfg = p.configure_tail5(dict(p.TAIL5, max_event=500.0))
     books = {'c1': {'slug': SLUG}, 'q1': {'slug': OTHER}}
@@ -244,16 +300,122 @@ def test_live_skips_placement_when_protective_cancel_fails():
 
 def test_live_mode_refuses_without_ready_conclusion():
     old = lc.conclusion_ready
+    old_forward = lc.live_forward_gate_status
     try:
+        lc.live_forward_gate_status = lambda *a, **k: (True, '')
         lc.conclusion_ready = lambda *a, **k: (False, 'test gate')
         try:
-            lc.main(['--live', '--confirm-live'])
+            lc.main(['--profile', 'b', '--live', '--confirm-live'])
         except SystemExit as exc:
             assert exc.code == 2
         else:
             raise AssertionError('live mode accepted a non-ready conclusion')
     finally:
         lc.conclusion_ready = old
+        lc.live_forward_gate_status = old_forward
+
+
+def test_live_forward_gate_requires_explicit_profile_and_both_stages():
+    arm = 'shadow_combined_q200_tail5_low_m3_s150_lowfirst_8095'
+    with tempfile.TemporaryDirectory() as td:
+        start_file = os.path.join(td, 'start.json')
+        gate_dir = os.path.join(td, 'gate')
+        os.makedirs(gate_dir)
+        with open(start_file, 'w') as fh:
+            json.dump({'arms': {arm: {
+                'first_nonzero_quotes_utc': '2026-10-25T10:27:03Z',
+                'state_dir': f'data/{arm}'}}}, fh)
+
+        ready, reason = lc.live_forward_gate_status(
+            'b', True, start_file=start_file, gate_dir=gate_dir)
+        assert not ready and '120h' in reason
+
+        with open(os.path.join(gate_dir, f'{arm}_120h.done'), 'w') as fh:
+            fh.write('PASS\nresult.txt\n2026-10-25T10:27:03Z\n')
+        ready, reason = lc.live_forward_gate_status(
+            'b', True, start_file=start_file, gate_dir=gate_dir)
+        assert not ready and '30d' in reason
+
+        with open(os.path.join(gate_dir, f'{arm}_30d.done'), 'w') as fh:
+            fh.write('PASS\nresult.txt\n2026-10-25T10:27:03Z\n')
+        ready, reason = lc.live_forward_gate_status(
+            'b', True, start_file=start_file, gate_dir=gate_dir)
+        assert ready, reason
+
+        with open(os.path.join(gate_dir, f'{arm}_30d.fail'), 'w') as fh:
+            fh.write('FAIL:unit\nresult.txt\n')
+        ready, reason = lc.live_forward_gate_status(
+            'b', True, start_file=start_file, gate_dir=gate_dir)
+        assert not ready and 'fail' in reason.lower()
+
+        ready, reason = lc.live_forward_gate_status(
+            'b', False, start_file=start_file, gate_dir=gate_dir)
+        assert not ready and 'explicit' in reason.lower()
+
+
+def test_live_profile_config_must_match_the_frozen_profile():
+    ok, reason = lc.live_profile_config_status('b', dict(p.B))
+    assert ok, reason
+
+    changed = dict(p.B, low_size=300)
+    ok, reason = lc.live_profile_config_status('b', changed)
+    assert not ok and 'frozen' in reason.lower()
+
+    ok, reason = lc.live_profile_config_status('tail5', dict(p.TAIL5))
+    assert ok, reason
+
+
+@_isolated_runtime_config
+def test_live_mode_refuses_profile_override_before_client_creation():
+    saved = (lc.live_forward_gate_status, lc.conclusion_ready,
+             live.require_live_unlocked, live.build_client)
+    clients = []
+    try:
+        lc.live_forward_gate_status = lambda *a, **k: (True, '')
+        lc.conclusion_ready = lambda *a, **k: (True, '')
+        live.require_live_unlocked = lambda: None
+        live.build_client = lambda *a, **k: clients.append(1)
+        try:
+            lc.main(['--profile', 'b', '--low-size', '300',
+                     '--live', '--confirm-live'])
+        except SystemExit as exc:
+            assert exc.code == 2
+        else:
+            raise AssertionError('live mode accepted modified profile parameters')
+    finally:
+        (lc.live_forward_gate_status, lc.conclusion_ready,
+         live.require_live_unlocked, live.build_client) = saved
+    assert clients == []
+
+
+@_isolated_runtime_config
+def test_live_mode_refuses_corrupt_state_before_client_creation():
+    with tempfile.TemporaryDirectory() as td:
+        state_path = os.path.join(td, 'live-state.json')
+        with open(state_path, 'w') as fh:
+            fh.write('{broken json')
+
+        saved = (lc.live_forward_gate_status, lc.conclusion_ready,
+                 live.require_live_unlocked, live.build_client)
+        clients = []
+        try:
+            lc.live_forward_gate_status = lambda *a, **k: (True, '')
+            lc.conclusion_ready = lambda *a, **k: (True, '')
+            live.require_live_unlocked = lambda: None
+            live.build_client = lambda *a, **k: clients.append(1)
+            try:
+                lc.main(['--profile', 'b', '--state-path', state_path,
+                         '--live', '--confirm-live'])
+            except SystemExit as exc:
+                assert exc.code == 2
+            else:
+                raise AssertionError('live mode accepted a corrupt state file')
+        finally:
+            (lc.live_forward_gate_status, lc.conclusion_ready,
+             live.require_live_unlocked, live.build_client) = saved
+
+        assert clients == []
+        assert os.path.exists(state_path)
 
 
 def test_live_lock_is_exclusive():
@@ -281,6 +443,9 @@ def main():
     test_dry_run_reloads_context_each_cycle()
     test_live_skips_placement_when_protective_cancel_fails()
     test_live_mode_refuses_without_ready_conclusion()
+    test_live_forward_gate_requires_explicit_profile_and_both_stages()
+    test_live_mode_refuses_profile_override_before_client_creation()
+    test_live_mode_refuses_corrupt_state_before_client_creation()
     test_live_lock_is_exclusive()
     print('combined live executor tests: OK')
 

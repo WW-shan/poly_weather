@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Combined q+low live desk for the base5/tail5 family.
+"""Combined q+low live desk for the registered paper profiles.
 
 This is the real-money sibling of ``combined_shadow.py``.  It deliberately
 does not carry its own strategy defaults: the quote config comes from
@@ -37,6 +37,10 @@ DEFAULT_STATE = 'data/live_combined_state.json'
 DEFAULT_SEED_BYTES = 8 * 1024 * 1024
 DEFAULT_MAX_LAG_BYTES = 128 * 1024 * 1024
 TAIL5_CONFIG = preview.TAIL5
+FORWARD_ARMS = {
+    'b': 'shadow_combined_q200_tail5_low_m3_s150_lowfirst_8095',
+    'tail5': 'shadow_combined_qbase5_tail5_low_m3_s150_lowfirst_8095',
+}
 
 
 class ContextLoader:
@@ -100,6 +104,56 @@ def conclusion_ready(path='data/CONCLUSION_READY.json'):
         return False, f'cannot read {path}: {type(exc).__name__}'
     if not payload.get('ready'):
         return False, payload.get('reason') or 'CONCLUSION_READY is false'
+    return True, ''
+
+
+def live_forward_gate_status(profile, profile_explicit,
+                             start_file='data/forward_h12/start.json',
+                             gate_dir='data/forward_h12/gate'):
+    if not profile_explicit:
+        return False, 'real trading requires an explicit --profile'
+    arm = FORWARD_ARMS.get(profile)
+    if not arm:
+        return False, f'profile {profile!r} has no registered forward gate'
+    try:
+        with open(start_file, encoding='utf-8') as fh:
+            starts = json.load(fh).get('arms') or {}
+    except (OSError, ValueError) as exc:
+        return False, f'cannot read official forward starts: {type(exc).__name__}'
+    info = starts.get(arm) or {}
+    if not info.get('first_nonzero_quotes_utc'):
+        return False, f'{arm} has no official first-quote timestamp'
+    if info.get('state_dir') != f'data/{arm}':
+        return False, f'{arm} official state directory does not match'
+
+    for stage in ('120h', '30d'):
+        base = os.path.join(gate_dir, f'{arm}_{stage}')
+        done_path, fail_path = base + '.done', base + '.fail'
+        done_exists, fail_exists = os.path.exists(done_path), os.path.exists(fail_path)
+        if done_exists and fail_exists:
+            return False, f'{stage} has conflicting PASS/FAIL markers'
+        if fail_exists:
+            return False, f'{stage} gate failed'
+        if not done_exists:
+            return False, f'{stage} gate has not passed'
+        try:
+            with open(done_path, encoding='utf-8') as fh:
+                marker_lines = [line.strip() for line in fh]
+        except OSError:
+            return False, f'{stage} PASS marker cannot be read'
+        if (len(marker_lines) < 3 or marker_lines[0] != 'PASS'
+                or marker_lines[2] != info['first_nonzero_quotes_utc']):
+            return False, f'{stage} marker is not PASS'
+    return True, ''
+
+
+def live_profile_config_status(profile, cfg):
+    try:
+        frozen = dict(preview.profile_defaults(profile))
+    except KeyError:
+        return False, f'profile {profile!r} has no frozen configuration'
+    if dict(cfg) != frozen:
+        return False, 'live parameters differ from the frozen profile'
     return True, ''
 
 
@@ -310,7 +364,9 @@ def build_parser(defaults=None):
     defaults = defaults or preview.TAIL5
     ap = argparse.ArgumentParser()
     ap.add_argument('--show-config', action='store_true',
-                    help='print the effective tail5 config and quote plan; no orders')
+                    help='print the effective profile config and quote plan; no orders')
+    ap.add_argument('--check-live-gates', action='store_true',
+                    help='read-only check of explicit profile, forward gates, and conclusion readiness')
     ap.add_argument('--loop', action='store_true')
     ap.add_argument('--minutes', type=float, default=1440)
     ap.add_argument('--interval', type=float, default=30)
@@ -357,6 +413,27 @@ def main(argv=None):
     live.STATE_PATH = args.state_path
     loader = ContextLoader(seed_bytes=max(1, int(args.seed_mb * 1024 * 1024)))
 
+    if args.check_live_gates:
+        profile_explicit = any(
+            item == '--profile' or item.startswith('--profile=')
+            for item in argv)
+        config_ready, config_reason = live_profile_config_status(
+            args.profile, cfg)
+        forward_ready, forward_reason = live_forward_gate_status(
+            args.profile, profile_explicit)
+        conclusion_ok, conclusion_reason = conclusion_ready()
+        print(json.dumps(dict(
+            profile=args.profile,
+            frozen_profile_ok=config_ready,
+            frozen_profile_reason=config_reason,
+            forward_gates_ok=forward_ready,
+            forward_gates_reason=forward_reason,
+            conclusion_ready=conclusion_ok,
+            conclusion_reason=conclusion_reason), indent=1))
+        if not config_ready or not forward_ready or not conclusion_ok:
+            raise SystemExit(2)
+        return
+
     if args.show_config:
         show_config(cfg, loader)
         return
@@ -366,6 +443,20 @@ def main(argv=None):
         if not args.confirm_live:
             print('REFUSED: --live requires --confirm-live')
             raise SystemExit(2)
+        config_ready, config_reason = live_profile_config_status(
+            args.profile, cfg)
+        if not config_ready:
+            print('REFUSED: live profile is not frozen ->', config_reason)
+            raise SystemExit(2)
+        profile_explicit = any(
+            item == '--profile' or item.startswith('--profile=')
+            for item in argv)
+        forward_ready, forward_reason = live_forward_gate_status(
+            args.profile, profile_explicit)
+        if not forward_ready:
+            print('REFUSED: forward profile is not live-eligible ->',
+                  forward_reason)
+            raise SystemExit(2)
         ready, reason = conclusion_ready()
         if not ready:
             print('REFUSED: conclusion is not ready ->', reason)
@@ -374,7 +465,7 @@ def main(argv=None):
     elif args.confirm_live:
         print('note: --confirm-live ignored without --live (dry-run)')
 
-    st = live.load_state()
+    st = live.load_state(strict=live_mode)
     st.setdefault('_books_last', {})
     st.setdefault('tok_pairs', {})
     st.setdefault('quoted_tokens', [])

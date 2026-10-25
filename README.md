@@ -94,7 +94,7 @@ python3 scripts/report.py             # 影子盘 P&L / 风险报告
 python3 scripts/live.py --check       # 实盘连通性检查(只读; 打印 v2 交易所/pUSD)
 python3 scripts/live.py --sign-check  # 用官方 SDK 签一单并与链上 v2 格式交叉校验(不发单; 仅需 PRIVATE_KEY, 无 POLY_FUNDER 时自动派生代理钱包=实盘路径)
 python3 scripts/live.py --preflight  # 实盘就绪检查(只读): 签名/钱包/approvals/gasless/pUSD 余额 -> GO/NO-GO
-python3 scripts/live.py --probe-order --live --confirm-live  # 下一张远离中间价的极小 post-only 单, 确认 CLOB 接受 v2 订单体后立即撤单(风险≈0)
+python3 scripts/live.py --probe-order --live --confirm-live  # 仅协议探针；策略真钱单未通过 B 双 gate 前禁止
 python3 scripts/exchange_v2.py --verify  # 链上验证 CTF Exchange v2 订单签名格式
 python3 scripts/verify_merge_path.py --sdk  # 本地构造 SDK 的 merge 调用并核对路由(不发交易; §60.7)
 python3 scripts/test_exchange_v2.py   # 离线回归: v2 订单格式锚定真实链上成交
@@ -102,15 +102,18 @@ python3 scripts/live.py               # 实盘 dry-run(打印将要下的单)
 python3 scripts/live.py --loop        # 实盘循环(dry-run; --live --confirm-live 才真下单)
 python3 scripts/live.py --merge --redeem            # dry-run 排练结算动作; 设 POLY_FUNDER 后按真钱包的
                                                     # MERGEABLE/REDEEMABLE 视图打印计划(只读, 不发交易)
-python3 scripts/live_combined.py --show-config      # combined q+low 实盘配置/报价计划(只读)
-python3 scripts/combined_live_preview.py --state-dir data/shadow_combined_qbase5_tail5_low_m3_s150_lowfirst_8095
-                                                    # 与 tail5 影子快照逐行 parity 审计(只读)
-python3 scripts/live_combined.py --shadow-state data/shadow_combined_qbase5_tail5_low_m3_s150_lowfirst_8095 \
-  --no-merge --no-redeem                            # combined 实盘 dry-run; 不签名/不发单
+python3 scripts/live_combined.py --show-config --profile b
+                                                    # B 配置/报价计划(只读)
+python3 scripts/combined_live_preview.py --state-dir data/shadow_combined_q200_tail5_low_m3_s150_lowfirst_8095 --profile b
+                                                    # 与 B 影子快照逐行 parity 审计(只读)
+python3 scripts/live_combined.py --profile b --shadow-state data/shadow_combined_q200_tail5_low_m3_s150_lowfirst_8095 \
+  --no-merge --no-redeem                            # B 实盘 dry-run; 不签名/不发单
 python3 scripts/live_combined.py --loop --minutes 60 --interval 30
                                                     # combined 实盘循环 dry-run
+python3 scripts/live_combined.py --profile b --check-live-gates
+                                                    # B 官方 120h/30d 与最终结论门(只读)
 python3 scripts/live_combined.py --loop --minutes 1440 --interval 30 \
-  --live --confirm-live                             # 真钱入口; 还需 CONCLUSION_READY + live lock
+  --profile b --live --confirm-live                  # 还需 B 双 gate + CONCLUSION_READY + live unlock/lock
 python3 scripts/verify_merge_path.py  # 链上验证: 市场用哪种抵押物(决定 MERGE 走哪个合约)
 python3 scripts/verify_merge_path.py --tx 0x...  # 解码真实 merge 交易(relay->proxy->collateral adapter)
 python3 scripts/simulate.py           # P&L 模型 + 敏感性分析
@@ -233,7 +236,7 @@ Open-Meteo 与 NOAA 的接口可直连。
 | `scripts/shadow.py` | 影子纸面做市 |
 | `scripts/status.py` | 全局状态面板(含每盘 `ledger:` 一致性一行, §71) |
 | `scripts/audit_fills.py` | 影子盘成交逐笔审计 |
-| `scripts/live.py` | 实盘执行层(基于官方 `polymarket-client` SDK; 循环式; 真实持仓风控 + 成交即撤对侧腿 + MERGE/赎回; dry-run 默认) |
+| `scripts/live.py` | 旧单 sleeve 兼容/只读工具；普通真钱策略执行已锁定，策略单必须走带冻结 profile 与 120h/30d gate 的 `live_combined.py --profile b` |
 | `scripts/live_combined.py` | base5/tail5 双 sleeve 实盘执行器; 与影子盘共用 `quote_combined`, 共享预算/事件 cap, dry-run 默认 |
 | `scripts/combined_live_preview.py` | combined live 共享报价计划 + 影子快照逐行 parity 审计(只读) |
 | `scripts/exchange_v2.py` | **CTF Exchange v2** 订单格式独立参考 + 链上 `hashOrder`/`validateOrderSignature` 自检 |

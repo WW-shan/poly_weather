@@ -2,7 +2,7 @@
 """Shared quote planner and read-only preview for the combined live desk.
 
 The live executor and this preview must not re-implement the paper strategy.
-Both call ``combined_shadow.quote_combined`` with the same tail5 sleeve
+Both call ``combined_shadow.quote_combined`` with the same frozen profile
 configuration, then apply the live-only execution checks:
 
   * tick snap and exchange minimum size;
@@ -42,6 +42,7 @@ TAIL5 = dict(
     q_improve=0,
     low_size=150, low_min_edge=0.03,
     low_min_leg=0.80, low_max_leg=0.85, low_improve=0,
+    low_min_hours=24, low_max_hours=48,
     sleeve_priority='low-q',
     exposure=7500, max_event=500, max_quotes=300, book_keep=300,
 )
@@ -60,6 +61,7 @@ B = dict(
     q_improve=0,
     low_size=150, low_min_edge=0.03,
     low_min_leg=0.80, low_max_leg=0.85, low_improve=0,
+    low_min_hours=24, low_max_hours=48,
     sleeve_priority='low-q',
 )
 
@@ -110,6 +112,10 @@ CFG_SPECS = (
      'low sleeve maximum leg price (default 0.85)'),
     ('--low-improve', 'low_improve', int,
      'low sleeve touch improvement in ticks (default 0=join)'),
+    ('--low-min-hours', 'low_min_hours', float,
+     'low sleeve minimum hours to expiry (default 24)'),
+    ('--low-max-hours', 'low_max_hours', float,
+     'low sleeve maximum hours to expiry (default 48)'),
     ('--max-exposure', 'exposure', float,
      'shared filled-inventory + resting-order notional cap (default 7500)'),
     ('--max-event', 'max_event', float,
@@ -122,7 +128,7 @@ CFG_SPECS = (
 
 
 def add_config_args(ap, defaults=None):
-    """Add the canonical tail5 overrides to an argparse parser."""
+    """Add the selected frozen profile's overrides to an argparse parser."""
     d = dict(TAIL5 if defaults is None else defaults)
     for flag, dest, typ, help_text in CFG_SPECS:
         ap.add_argument(flag, dest=dest, type=typ, default=d.get(dest),
@@ -177,6 +183,8 @@ def configure_tail5(cfg=None):
         q_improve=cfg['q_improve'],
         low_size=cfg['low_size'], low_min_edge=cfg['low_min_edge'],
         low_min_leg=cfg['low_min_leg'], low_max_leg=cfg['low_max_leg'],
+        low_min_hours=cfg['low_min_hours'],
+        low_max_hours=cfg['low_max_hours'],
         low_improve=cfg['low_improve'])
     cs.configure_priority(tuple(cfg['sleeve_priority'].split('-')))
     return cfg

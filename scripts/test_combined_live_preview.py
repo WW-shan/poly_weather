@@ -17,6 +17,8 @@ def test_configure_tail5():
         assert p.cs.Q_CFG['max_hours_to_end'] == 12
         assert p.cs.LOW_CFG['size'] == 150
         assert p.cs.LOW_CFG['min_edge'] == 0.03
+        assert (p.cs.LOW_CFG['min_hours_to_end'],
+                p.cs.LOW_CFG['max_hours_to_end']) == (24, 48)
         assert tuple(p.cs.SLEEVE_ORDER) == ('low', 'q')
     finally:
         for cfg, old in ((p.cs.Q_CFG, saved[0]), (p.cs.LOW_CFG, saved[1]),
