@@ -16187,3 +16187,31 @@ bootstrap。资本固定 **$7,500**，25% 硬回撤线为 **$1,875**。
 
 证据：`base5_target_sleeve_monthly_2026-10-25.json`、
 `target_sleeve_prior_expanded_2026-10-25.json`。
+
+## 474. Live FIFO 校准：q200/d100 的真实成交率约等于历史 1.9–2.0× 队列，不是 4–5×（2026-10-25 13:0x CST）
+
+为了不让 raw fills/hour 被行情活跃度误导，用**同一 5,954 条件 allow-list**
+和 `gt.jsonl` 的 highest print tape 做归一化：历史 q200 cap100 ym0 八窗
+vs 前向 q200/d100 的官方起点后成交。fill 事件按 `print_ts` 过滤，排除
+起点前建仓。
+
+| 口径 | 时间 | fills | matched prints | fills/100 prints | fills/h | implied queue |
+|---|---:|---:|---:|---:|---:|---:|
+| 历史 q200 cap100 ym0 | 192h | 3,704 | 451,924 | **0.820** | 19.29 | 1.00× |
+| live q200 | 26.75h | 187 | 43,326 | **0.432** | 6.99 | **1.90×** |
+| live d100 | 25.29h | 167 | 40,791 | **0.409** | 6.60 | **2.00×** |
+
+- 两个独立前向臂都指向 **约 2× FIFO**，彼此一致；不是 4× 或 5×。
+  live matched print 速率约 1,620/h、历史约 2,354/h，所以必须先按 print
+  归一化；原始 fills/h 直接比会高估容量损失。
+- 对 base5：2× 历史回放为 **464 fills / 192h = 290 fills/120h**，明显高于
+  200-fill 门；4× 为 **203.8/120h**，只勉强过线；5× 的 170.6 很可能
+  过于悲观。**容量不再是第一失败模式，30 天 edge 仍是。**
+- 校准边界必须说清：这是 q200/d100 的 fill 事件率，不是结算 P&L；低带
+  24–48h 的 queue 没有直接校准；26 小时是一个 regime，不能外推 30 天。
+  live q200/d100 当前 realized 仍为负，但未到 120h，不是策略定论。
+- 决策：不改 base5/base10/q8892、不新增臂、不降低任何 gate。继续用真实
+  base5 fills 和 120h/30d gate 裁决。仍 **NO-GO**。
+
+证据：`live_fill_calibration_2026-10-25.json`、
+`scripts/live_fill_calibration.py`、`scripts/test_live_fill_calibration.py`。

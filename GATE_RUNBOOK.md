@@ -138,6 +138,12 @@ python3 scripts/forward_h12_gate.py --run # 九条 h12，10-29 后逐臂判定
 门槛：unit **≥3.83c/股**、fills **≥200**、买入 **≥$2K**、真实结算覆盖
 **≥95%**、realized>0、eq_mkt>0、maxDD<25% cap。
 
+**Live FIFO 校准（2026-10-25 13:0x）：** 匹配 allow-list/print tape 后，
+q200 为历史 1× 的 **1.90×** 队列、d100 为 **2.00×**，不是 4–5×。
+base5 的 2× 容量为 **290 fills/120h**，4× 为 **204/120h**。因此 fill 门
+风险下降，但这不是 P&L/结算证据，低带也未校准；仍按原门槛和真实成交
+判定，不得提前放行。详见 FINDINGS §474。
+
 ## 30 天门（逐臂独立）
 
 沿用同一 gate 脚本的 `--long-days 30` 路径。门槛：unit **≥4.0c/股**、
