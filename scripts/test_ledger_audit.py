@@ -27,6 +27,39 @@ def fill(ts, cond, leg, px, sz, pts, cause='mint'):
                 size=sz, cause=cause)
 
 def main():
+    # complete_naked() and flatten_naked() change inventory without writing a
+    # fill event.  The audit must replay both or every arm using them looks
+    # massively over/under-inventoried.
+    events = [
+        fill(1001, '0x' + 'd' * 62, 'yes', 0.40, 5.0, 900),
+        dict(ev='complete', ts=1002, cond='0x' + 'd' * 62, leg='no',
+             price=0.50, size=5.0),
+        dict(ev='merge', ts=1003, cond='0x' + 'd' * 62, size=5.0),
+        fill(1004, '0x' + 'd' * 62, 'yes', 0.40, 5.0, 901),
+        dict(ev='flatten', ts=1005, cond='0x' + 'd' * 62, leg='yes',
+             price=0.30, size=5.0, pnl=-0.5),
+    ]
+    pos = la.replay(events, 0)['0x' + 'd' * 62]
+    assert abs(pos['yes']) < 1e-9 and abs(pos['no']) < 1e-9, pos
+    print("replay complete/flatten inventory       OK")
+
+    # Distinct wallets at the same print/price/size are separate trades, not
+    # crash duplicates.  A malformed complete line is corruption; a torn tail
+    # (no newline) is allowed while the desk is appending.
+    assert not la.dup_groups([
+        fill(1, 'c', 'yes', 0.4, 5, 1, cause='sell') | dict(wallet='w1'),
+        fill(1, 'c', 'yes', 0.4, 5, 1, cause='sell') | dict(wallet='w2'),
+    ], 0)
+    with tempfile.TemporaryDirectory() as td:
+        p = os.path.join(td, 'events.jsonl')
+        open(p, 'w').write('{broken}\n' + json.dumps(fill(1, 'c', 'yes', 0.4, 5, 1)) + '\n')
+        evs, bad = la.load_events(p, return_bad=True)
+        assert len(evs) == 1 and bad == [(1, 'JSONDecodeError')], (evs, bad)
+        open(p, 'w').write(json.dumps(fill(1, 'c', 'yes', 0.4, 5, 1)) + '\n{torn')
+        evs, bad = la.load_events(p, return_bad=True)
+        assert len(evs) == 1 and bad == [], (evs, bad)
+    print("distinct wallets / bad line / torn tail  OK")
+
     with tempfile.TemporaryDirectory() as tmp:
         A, B, C = '0x' + 'a' * 62, '0x' + 'b' * 62, '0x' + 'c' * 62
         base = 1000  # anchor

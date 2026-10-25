@@ -30,16 +30,28 @@ from collections import defaultdict
 
 TOL = 1e-3
 
-def load_events(path):
-    out = []
-    for i, l in enumerate(open(path)):
-        if not l.strip():
+def load_events(path, return_bad=False):
+    """Read events; return malformed complete lines separately.
+
+    A torn final line (no newline) is ignored because the desk may be appending
+    while the audit runs; startup WAL reconciliation owns that case.  Any other
+    malformed line is corruption and must fail the audit instead of silently
+    shrinking the replay.
+    """
+    out, bad = [], []
+    if not os.path.exists(path):
+        return (out, bad) if return_bad else out
+    lines = open(path, 'rb').readlines()
+    for i, raw in enumerate(lines, 1):
+        if not raw.strip():
             continue
         try:
-            out.append(json.loads(l))
-        except Exception:
-            pass
-    return out
+            out.append(json.loads(raw))
+        except Exception as e:
+            if i == len(lines) and not raw.endswith(b'\n'):
+                continue
+            bad.append((i, type(e).__name__))
+    return (out, bad) if return_bad else out
 
 def replay(events, since):
     """Per-condition leg totals from the event log."""
@@ -55,6 +67,17 @@ def replay(events, since):
         elif e['ev'] == 'merge':
             pos[c]['yes'] -= e['size']
             pos[c]['no'] -= e['size']
+        elif e['ev'] == 'complete':
+            # complete_naked() buys the missing leg at the ask.  It is an
+            # inventory-increasing event, not a fill against a resting quote.
+            leg = e.get('leg')
+            if leg in ('yes', 'no'):
+                pos[c][leg] += float(e.get('size') or 0.0)
+        elif e['ev'] == 'flatten':
+            # flatten_naked() sells the residual leg at the touch bid.
+            leg = e.get('leg')
+            if leg in ('yes', 'no'):
+                pos[c][leg] -= float(e.get('size') or 0.0)
         elif e['ev'] == 'settle':
             pos[c]['yes'] -= e.get('yes', 0.0)
             pos[c]['no'] -= e.get('no', 0.0)
@@ -66,7 +89,7 @@ def dup_groups(events, since):
         if e['ev'] != 'fill' or e.get('ts', 0) < since:
             continue
         k = (e.get('print_ts'), e.get('cond'), e.get('leg'), e.get('price'),
-             e.get('size'), e.get('cause'))
+             e.get('size'), e.get('cause'), e.get('wallet'), e.get('asset'))
         g[k].append(e)
     return {k: v for k, v in g.items() if len(v) > 1}
 
@@ -74,7 +97,7 @@ def audit_dir(d, since=None, tol=TOL, verbose=True):
     state_path = os.path.join(d, 'state.json')
     events_path = os.path.join(d, 'events.jsonl')
     st = json.load(open(state_path))
-    events = load_events(events_path)
+    events, bad_events = load_events(events_path, return_bad=True)
     anchor = since if since is not None else int(st.get('started', 0))
     pos = replay(events, anchor)
     dups = dup_groups(events, anchor)
@@ -92,7 +115,8 @@ def audit_dir(d, since=None, tol=TOL, verbose=True):
             rec = dict(cond=c, d_yes=dy, d_no=dn, replay=r, state=s, held=held)
             # is the excess explained by duplicate event copies?
             excess = 0.0
-            for (pts, cc, leg, px, sz, cause), evs in dups.items():
+            for k, evs in dups.items():
+                cc, leg, sz = k[1], k[2], k[4]
                 if cc != c:
                     continue
                 n_extra = len(evs) - 1
@@ -109,7 +133,10 @@ def audit_dir(d, since=None, tol=TOL, verbose=True):
         print(f"=== {d}: events since {time.strftime('%m-%d %H:%M:%S', time.localtime(anchor))} "
               f"(state cycle {st.get('cycle')}, ev_size {st.get('ev_size')})")
         print(f"    real mismatches: {len(real)}   stale-replay conds: {len(stale)}   "
-              f"rounding-only: {len(rounding)}   dup fill groups: {len(dups)}")
+              f"rounding-only: {len(rounding)}   dup fill groups: {len(dups)}   "
+              f"bad event lines: {len(bad_events)}")
+        for lineno, kind in bad_events[:10]:
+            print(f"    [BAD EVENT] line {lineno}: {kind}")
         for rec in real + stale:
             tag = 'DUP-EXPLAINED' if rec['dup_explained'] else 'UNEXPLAINED'
             print(f"    [{tag}] {rec['cond'][:14]} d=({rec['d_yes']:+.3f},{rec['d_no']:+.3f}) "
@@ -120,7 +147,8 @@ def audit_dir(d, since=None, tol=TOL, verbose=True):
             ts = [e['ts'] for e in evs]
             print(f"    dup x{len(evs)} print_ts={k[0]} {k[1][:12]} {k[2]} px={k[3]} sz={k[4]} "
                   f"written {[time.strftime('%H:%M:%S', time.localtime(t)) for t in ts]}")
-    return dict(real=real, stale=stale, rounding=rounding, dups=dups, anchor=anchor,
+    return dict(real=real, stale=stale, rounding=rounding, dups=dups,
+                bad_events=bad_events, anchor=anchor,
                 state=st, events=events, path=d)
 
 def prune_dups(res):
@@ -180,13 +208,13 @@ def main():
     summary = {}
     for d in dirs:
         res = audit_dir(d, since=a.since, tol=a.tol)
-        if a.prune_dups and (res['real'] or res['stale']):
+        if a.prune_dups and not res['bad_events'] and (res['real'] or res['stale']):
             fails += prune_dups(res)
         else:
-            fails += len(res['real']) + len(res['stale'])
+            fails += len(res['real']) + len(res['stale']) + len(res['bad_events'])
         summary[d] = dict(real=len(res['real']), stale=len(res['stale']),
                           rounding=len(res['rounding']), dups=len(res['dups']),
-                          anchor=res['anchor'])
+                          bad_events=len(res['bad_events']), anchor=res['anchor'])
     if a.json:
         json.dump(dict(ts=int(time.time()), summary=summary), open(a.json, 'w'), indent=1)
     print("ledger audit:", "OK" if fails == 0 else f"{fails} unresolved mismatch(es)")
