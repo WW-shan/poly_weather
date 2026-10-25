@@ -1,0 +1,30 @@
+{
+  "preregistered_at": "2026-10-25T04:30:00Z",
+  "name": "oos_1023_1024_base5_base10_q8892",
+  "status": "WAITING_FOR_95PCT",
+  "research_only": true,
+  "trigger": {
+    "cohort_end": "2026-10-24T12:00:00Z",
+    "full_highest_universe_coverage_min": 0.95,
+    "strict_resolution_only": true
+  },
+  "window": {
+    "start": "2026-10-23T12:00:00Z",
+    "end": "2026-10-24T12:00:00Z",
+    "settle_cutoff": "2026-10-27T12:00:00Z"
+  },
+  "configs": {
+    "base5": {"q_base_size": 5, "q_fav_size": 200, "q_fav_size_min": 0.88, "q_premium_size": 67, "q_premium_size_min": 0.90, "q_min_leg": 0.85, "q_max_leg": 0.92, "q_min_hours": 3, "q_max_hours": 12, "low_size": 300, "low_min_edge": 0.03, "low_min_leg": 0.80, "low_max_leg": 0.85, "low_min_hours": 24, "low_max_hours": 48, "exposure": 7500, "max_event": 1000, "max_quotes": 300, "sleeve_priority": "low-q"},
+    "base10": {"q_base_size": 10, "q_fav_size": 200, "q_fav_size_min": 0.88, "q_premium_size": 67, "q_premium_size_min": 0.90, "q_min_leg": 0.85, "q_max_leg": 0.92, "q_min_hours": 3, "q_max_hours": 12, "low_size": 300, "low_min_edge": 0.03, "low_min_leg": 0.80, "low_max_leg": 0.85, "low_min_hours": 24, "low_max_hours": 48, "exposure": 7500, "max_event": 1000, "max_quotes": 300, "sleeve_priority": "low-q"},
+    "q8892": {"q_size": 200, "q_premium_size": 67, "q_premium_size_min": 0.90, "q_min_leg": 0.88, "q_max_leg": 0.92, "q_min_hours": 3, "q_max_hours": 12, "low_size": 300, "low_min_edge": 0.03, "low_min_leg": 0.80, "low_max_leg": 0.85, "low_min_hours": 24, "low_max_hours": 48, "exposure": 7500, "max_event": 1000, "max_quotes": 300, "sleeve_priority": "low-q"}
+  },
+  "queues": [1, 2],
+  "acceptance": {
+    "execution": "All six replays complete and every output has strict 0/1 settlement accounting.",
+    "evidence": "Report 1x/2x realized, edge, positive-vs-negative result, unresolved cost, max inventory and max event per arm.",
+    "no_gate_change": true
+  },
+  "action_if_positive": "Record as independent OOS evidence; do not modify any running forward arm or authorize capital.",
+  "action_if_negative": "Record as OOS failure for that arm; do not tune parameters on the OOS window.",
+  "data_policy": "No marks, no near-0/1 resolution, no coverage patching, no parameter changes after seeing results."
+}

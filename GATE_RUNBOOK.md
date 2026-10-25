@@ -71,6 +71,25 @@
 | combined_q3tier_b10_low_s300_c1000_lowfirst 首个非零报价后 120h/30d | **2026-10-30 10:57 / 2026-11-24 10:57**，独立判定 |
 | combined_q3tier_b5_low_s300_c1000_lowfirst 首个非零报价后 120h/30d | **2026-10-30 11:24 / 2026-11-24 11:24**，独立判定 |
 
+## 10-23→24 正式 OOS（自动）
+
+预注册：`data/research/end_horizon/prereg_oos_1023_1024_2026-10-25.json`。
+当 cohort `2026-10-24T12:00:00Z` 的全 highest universe 真实 0/1 覆盖达到
+95% 时，自动回放 base5/base10/q8892 的 1×/2×：
+
+```bash
+python3 scripts/oos_watch.py --poll 600
+```
+
+输出目录：`data/research/end_horizon/oos_1023_1024_2026-10-25/`；全部六次
+回放成功后才写 `done.json`。若需人工单次检查覆盖：
+
+```bash
+python3 scripts/oos_watch.py --once --no-refresh
+```
+
+不得在看到 OOS 后修改运行中参数；结果只作为独立时间外证据。
+
 ## 每次 gate 前先跑
 
 ```bash

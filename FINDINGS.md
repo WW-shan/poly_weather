@@ -15922,3 +15922,24 @@ city-date event bootstrap：
 
 证据：`target_sleeve_temporal_split_2026-10-25.json`、
 `q3tier_base5_temporal_prior_2026-10-25.json`。
+
+## 464. 正式 10-23→24 OOS 已自动化：95% 覆盖后自动跑六次回放（2026-10-25 13:4x）
+
+为避免 UMA 在夜间补齐后漏跑正式 OOS，新增 `scripts/oos_watch.py` 和预注册
+`prereg_oos_1023_1024_2026-10-25.json`。触发与执行完全冻结：
+
+- cohort `2026-10-24T12:00:00Z` 的全 highest universe 真实 0/1 覆盖
+  **≥95%**；
+- 窗口 `2026-10-23T12:00:00Z → 2026-10-24T12:00:00Z`，settle cutoff
+  `2026-10-27T12:00:00Z`；
+- base5/base10/q8892 各跑 **1× 和 2× FIFO**，共六次真共享库存回放；
+- 所有参数与现有前向臂一致，不因 OOS 结果调参；完成后写
+  `data/research/end_horizon/oos_1023_1024_2026-10-25/done.json`。
+
+运行态：进程 PID **69542**，已用双 fork 脱离父会话并验证存活；每 600s
+刷新一次 cutoff 10-24T12Z 的真实结算。启动首轮新增 0，当前覆盖仍为
+**353/511 = 69.1%**，watcher 正常等待。单测 **2 passed**。
+
+证据：`scripts/oos_watch.py`、`scripts/test_oos_watch.py`、
+`data/research/end_horizon/oos_watch_2026-10-25.log/.pid`（运行文件不提交）。
+仍 **NO-GO**。
