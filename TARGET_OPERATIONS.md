@@ -17,6 +17,9 @@
 
 - `data/activity_*.json`：**10-09 19:03 → 10-13 12:22 UTC（89.3h）** 的完整活动快照，
   7,897 条（TRADE 5,858 / MERGE 1,596 / CONVERSION 373 / REDEEM 68 / 返佣 2）。
+  2026-10-26 清理：`data/activity_5500.json` 实际是 66 字节的
+  `network_error` 失败页，已移入
+  `data/research/_quarantine_2026-10-26/invalid_json_2026-10-26/`；它没有贡献记录。
 - `data/target_hist/activity_*.json`：**10-21 16:00 → 10-22 02:52 UTC（10.9h）** 最新
   拉取（data-api 只允许最近 4,000 条，offset≥4000 为空），3,595 条。
 - `target_pnl.py`（/positions 实时，10,500 上限=下界）、`target_conversions.py`（链上
