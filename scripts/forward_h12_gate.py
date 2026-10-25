@@ -16,6 +16,18 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
+# Per-arm 120h unit-edge floors.  Most h12 arms were registered with the
+# original 3.83c survival floor; the B arm's own preregistration
+# (prereg_combined_q200_tail5_low_m3_s150_lowfirst_2026-10-25.json) explicitly
+# requires 4.0c.  The runner must not silently apply the looser default to it.
+UNIT_C_BY_ARM = {
+    'shadow_combined_q200_tail5_low_m3_s150_lowfirst_8095': 4.0,
+}
+
+
+def unit_c_for(name):
+    return float(UNIT_C_BY_ARM.get(name, 3.83))
+
 
 def parse_utc(s):
     return dt.datetime.fromisoformat(s.replace('Z', '+00:00'))
@@ -40,10 +52,10 @@ def stages_for(first, now, min_age=120.0, long_days=30.0):
     return out, age
 
 
-def gate_cmd(state_dir, first):
+def gate_cmd(state_dir, first, min_unit_c=3.83):
     return [sys.executable, os.path.join(ROOT, 'scripts/carry_gate.py'),
             state_dir, '--since', first, '--min-age', '120',
-            '--min-unit-c', '3.83', '--min-fills', '200',
+            '--min-unit-c', f'{float(min_unit_c):g}', '--min-fills', '200',
             '--min-buy', '2000', '--long-term-days', '30']
 
 
@@ -147,7 +159,8 @@ def main(argv=None):
             if marker and not a.force:
                 print(f'  {stage}: already evaluated ({marker})')
                 continue
-            cmd = gate_cmd(f'data/{name}', first)
+            unit_c = unit_c_for(name)
+            cmd = gate_cmd(f'data/{name}', first, unit_c)
             print('  ', ' '.join(cmd))
             if not a.run:
                 continue

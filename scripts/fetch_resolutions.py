@@ -16,6 +16,9 @@ import sys
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from pmlib import atomic_write_json
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.chdir(ROOT)
 PROXY = os.environ.get('PM_PROXY', 'socks5h://127.0.0.1:10808')
@@ -133,10 +136,9 @@ def main():
     latest = json.load(open(a.cache)) if os.path.exists(a.cache) else {}
     merged = dict(latest)
     merged.update(got)
-    tmp = a.cache + '.tmp'
-    with open(tmp, 'w') as fh:
-        json.dump(merged, fh, sort_keys=True)
-    os.replace(tmp, a.cache)
+    # Unique tmp + replace: two resolution refreshers must never share a tmp
+    # path and publish a half-written cache.
+    atomic_write_json(a.cache, merged)
     print(f'added={len(got):,} unresolved={len(unresolved):,} '
           f'failed={len(failed):,} cache={len(merged):,} '
           f'in {time.time() - t0:.0f}s', flush=True)

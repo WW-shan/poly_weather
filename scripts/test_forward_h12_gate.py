@@ -27,6 +27,15 @@ def test_command_uses_arm_start_and_gate_flags():
     print('h12 gate command shape                : OK')
 
 
+def test_b_arm_uses_its_registered_4c_floor():
+    name = 'shadow_combined_q200_tail5_low_m3_s150_lowfirst_8095'
+    cmd = g.gate_cmd(f'data/{name}', '2026-10-25T10:27:03Z',
+                     g.unit_c_for(name))
+    assert cmd[cmd.index('--min-unit-c') + 1] == '4'
+    assert g.unit_c_for('shadow_x') == 3.83
+    print('h12 gate per-arm unit floor            : OK')
+
+
 def test_verdict_parser_distinguishes_pass_and_fail():
     pass_row = ('shadow_arm  134.8  250  2500  1.20  '
                 '3.90  975.00  975.00  1000  1.00  0  100.0%  PASS  LT_WAIT (5.6/30d)')
@@ -77,6 +86,7 @@ def test_gate_marker_updates_remove_stale_opposite_result():
 if __name__ == '__main__':
     test_age_and_stages()
     test_command_uses_arm_start_and_gate_flags()
+    test_b_arm_uses_its_registered_4c_floor()
     test_verdict_parser_distinguishes_pass_and_fail()
     test_band_command_uses_official_start()
     test_gate_marker_updates_remove_stale_opposite_result()
