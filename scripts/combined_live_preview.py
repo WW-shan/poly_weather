@@ -46,6 +46,25 @@ TAIL5 = dict(
     exposure=7500, max_event=500, max_quotes=300, book_keep=300,
 )
 
+# q200 capacity at 0.80-0.90, premium 67 at 0.90-0.92, and the minimum
+# executable 5-share tail at 0.92-0.95.  Mirrors the paper arm
+# shadow_combined_q200_tail5_low_m3_s150_lowfirst_8095.
+B = dict(
+    TAIL5,
+    profile='b',
+    q_base_size=200, q_fav_size=200, q_fav_size_min=0.80,
+    q_premium_size=67, q_premium_size_min=0.90,
+    q_tail_size=5, q_tail_size_min=0.92,
+    q_min_leg=0.80, q_max_leg=0.95,
+    q_min_hours=3, q_max_hours=12,
+    q_improve=0,
+    low_size=150, low_min_edge=0.03,
+    low_min_leg=0.80, low_max_leg=0.85, low_improve=0,
+    sleeve_priority='low-q',
+)
+
+PROFILES = {'tail5': TAIL5, 'b': B}
+
 SIZE_DECIMALS = 2       # v2 order size is floored to 0.01 shares
 
 
@@ -130,8 +149,9 @@ def config_from_args(args, base=None):
 
 def configure_tail5(cfg=None):
     """Load the exact q+low sleeve configuration used by the shadow arm."""
+    override = dict(cfg or {})
     cfg = dict(TAIL5)
-    cfg.update(cfg or {})
+    cfg.update(override)
 
     cs.Q_CFG.clear()
     cs.Q_CFG.update(_DEFAULT_Q)
@@ -160,6 +180,25 @@ def configure_tail5(cfg=None):
         low_improve=cfg['low_improve'])
     cs.configure_priority(tuple(cfg['sleeve_priority'].split('-')))
     return cfg
+
+
+def profile_from_argv(argv=None):
+    """Return the selected profile without consuming argparse defaults."""
+    argv = list(sys.argv[1:] if argv is None else argv)
+    for i, item in enumerate(argv):
+        if item == '--profile' and i + 1 < len(argv):
+            return argv[i + 1]
+        if item.startswith('--profile='):
+            return item.split('=', 1)[1]
+    return 'tail5'
+
+
+def profile_defaults(name):
+    try:
+        return PROFILES[name]
+    except KeyError:
+        raise SystemExit(
+            f'unknown profile {name!r}; choose from {sorted(PROFILES)}')
 
 
 def event_of(cond, books, positions=None, books_last=None):
@@ -408,12 +447,16 @@ def preview(state_dir, cfg=None):
 
 
 def main(argv=None):
+    argv = list(sys.argv[1:] if argv is None else argv)
+    defaults = profile_defaults(profile_from_argv(argv))
     ap = argparse.ArgumentParser()
     ap.add_argument('--state-dir', required=True)
     ap.add_argument('--json', default=None)
-    add_config_args(ap)
+    ap.add_argument('--profile', choices=sorted(PROFILES),
+                    default=defaults.get('profile', 'tail5'))
+    add_config_args(ap, defaults=defaults)
     args = ap.parse_args(argv)
-    out = preview(args.state_dir, config_from_args(args))
+    out = preview(args.state_dir, config_from_args(args, base=defaults))
     print(json.dumps(out, indent=1, default=str))
     if args.json:
         with open(args.json, 'w') as fh:

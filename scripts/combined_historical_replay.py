@@ -36,6 +36,10 @@ def main():
     ap.add_argument('--start', required=True)
     ap.add_argument('--end', required=True)
     ap.add_argument('--allow-file', default=None)
+    ap.add_argument('--family', default='highest',
+                    choices=('highest', 'lowest', 'temperature', 'precip',
+                             'snow', 'weather', 'all'),
+                    help='market family to replay (default: highest temperature)')
     ap.add_argument('--exposure', type=float, default=7500.0)
     ap.add_argument('--max-event', type=float, default=500.0)
     ap.add_argument('--max-quotes', type=int, default=300)
@@ -127,7 +131,7 @@ def main():
     start, end = psr.epoch(a.start), psr.epoch(a.end)
     cutoff = psr.epoch(a.settle_cutoff)
     max_end = psr.epoch(a.max_end) if a.max_end else None
-    tok, vol, tick, ends, keep = psr.load_meta('highest')
+    tok, vol, tick, ends, keep = psr.load_meta(a.family)
     if a.allow_file:
         allow = psr.load_allow_conditions(a.allow_file)
         keep &= allow
@@ -138,7 +142,7 @@ def main():
     prints = psr.load_prints(start, end, keep, amap)
     pyes = psr.load_pyes(start, end, keep) if a.gate else None
     print(f'window {a.start} .. {a.end}: {len(books):,} books, '
-          f'{len(prints):,} prints, {len(keep):,} highest conds')
+          f'{len(prints):,} prints, {len(keep):,} {a.family} conds')
     if a.gate:
         print(f'weather gate: {len(pyes):,} conditions with p_yes, '
               f'{sum(len(v) for v in pyes.values()):,} snapshots')
@@ -232,6 +236,7 @@ def main():
                  if k not in ('fill_log', 'settled')},
         fills=s['fill_log'], settled=s['settled'],
         config=dict(exposure=a.exposure, max_event=a.max_event,
+                    family=a.family,
                     max_quotes=a.max_quotes, q_max_leg=a.q_max_leg,
                     q_min_leg=a.q_min_leg,
                     q_size=a.q_size, q_base_size=a.q_base_size,

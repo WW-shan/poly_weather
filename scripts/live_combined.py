@@ -76,7 +76,7 @@ class ContextLoader:
         return books, tok, vol, tick, pys
 
 
-def configure_tail5(cfg=None):
+def configure_profile(cfg=None):
     """Apply the paper arm's exact q+low configuration to the live process."""
     cfg = preview.configure_tail5(cfg or TAIL5_CONFIG)
     live.HIGHEST_ONLY = True
@@ -85,6 +85,11 @@ def configure_tail5(cfg=None):
     live.CFG['book_keep'] = float(cfg['book_keep'])
     shadow.GATE = True
     return cfg
+
+
+def configure_tail5(cfg=None):
+    """Backward-compatible alias for the default tail5 profile."""
+    return configure_profile(cfg or TAIL5_CONFIG)
 
 
 def conclusion_ready(path='data/CONCLUSION_READY.json'):
@@ -263,7 +268,7 @@ def show_config(cfg, loader):
     qstate = preview.prepare_state(st, {}, tok, books)
     out = preview.build_intents(books, tok, vol, tick, pys, qstate, cfg)
     result = dict(
-        profile='tail5',
+        profile=cfg.get('profile', 'tail5'),
         config=cfg,
         q=dict(size=cs.Q_CFG['size'], fav=cs.Q_CFG['fav_size'],
                fav_min=cs.Q_CFG['fav_size_min'],
@@ -301,7 +306,8 @@ def show_config(cfg, loader):
     return result
 
 
-def build_parser():
+def build_parser(defaults=None):
+    defaults = defaults or preview.TAIL5
     ap = argparse.ArgumentParser()
     ap.add_argument('--show-config', action='store_true',
                     help='print the effective tail5 config and quote plan; no orders')
@@ -327,7 +333,9 @@ def build_parser():
                     default=DEFAULT_SEED_BYTES / (1024.0 * 1024.0),
                     help='cold-start book tape tail (MiB, default 8)')
     ap.add_argument('--json-out', default=None)
-    preview.add_config_args(ap)
+    ap.add_argument('--profile', choices=sorted(preview.PROFILES),
+                    default=defaults.get('profile', 'tail5'))
+    preview.add_config_args(ap, defaults=defaults)
     return ap
 
 
@@ -342,8 +350,10 @@ def _write_json(path, payload):
 
 
 def main(argv=None):
-    args = build_parser().parse_args(argv)
-    cfg = configure_tail5(preview.config_from_args(args))
+    argv = list(sys.argv[1:] if argv is None else argv)
+    defaults = preview.profile_defaults(preview.profile_from_argv(argv))
+    args = build_parser(defaults).parse_args(argv)
+    cfg = configure_profile(preview.config_from_args(args, base=defaults))
     live.STATE_PATH = args.state_path
     loader = ContextLoader(seed_bytes=max(1, int(args.seed_mb * 1024 * 1024)))
 

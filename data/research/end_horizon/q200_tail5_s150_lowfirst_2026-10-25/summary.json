@@ -1,0 +1,126 @@
+{
+  "name": "q200_tail5_s150_lowfirst",
+  "generated_cst": "2026-10-25 18:xx",
+  "method": "Same combined_historical_replay engine, weather gate, print dedup, strict 0/1 settlement. q200 at 0.80-0.90, premium 67 at 0.90-0.92, 5-share tail at 0.92-0.95; low s150 m3 low-first.",
+  "no_leverage": true,
+  "config": {
+    "q_size": 200,
+    "q_min_leg": 0.80,
+    "q_max_leg": 0.95,
+    "q_premium_size": 67,
+    "q_premium_size_min": 0.90,
+    "q_tail_size": 5,
+    "q_tail_size_min": 0.92,
+    "q_min_hours": 3,
+    "q_max_hours": 12,
+    "low_size": 150,
+    "low_min_edge": 0.03,
+    "low_min_leg": 0.80,
+    "low_max_leg": 0.85,
+    "low_min_hours": 24,
+    "low_max_hours": 48,
+    "sleeve_priority": "low-q",
+    "max_exposure": 7500,
+    "max_event": 500,
+    "max_quotes": 300,
+    "gate": true,
+    "pair_cap": 0.98,
+    "cycle_seconds": 30
+  },
+  "historical_8w": {
+    "1x": {
+      "fills": 965,
+      "shares": 22517.72,
+      "buy_cost_usd": 18234.49,
+      "realized_usd": 1899.39,
+      "edge_c": 8.435,
+      "positive_windows": 7,
+      "worst_window_usd": -73.84,
+      "max_inv_usd": 3507.08,
+      "max_dd_usd": 350.73,
+      "unresolved_cost_usd": 67.15
+    },
+    "2x": {
+      "fills": 617,
+      "shares": 16530.70,
+      "buy_cost_usd": 13603.26,
+      "realized_usd": 1481.88,
+      "edge_c": 8.964,
+      "positive_windows": 7,
+      "worst_window_usd": -51.71,
+      "max_inv_usd": 2867.33,
+      "max_dd_usd": 307.27,
+      "unresolved_cost_usd": 62.90
+    },
+    "2x_cap10k": {
+      "fills": 621,
+      "shares": 16637.23,
+      "buy_cost_usd": 13694.96,
+      "realized_usd": 1496.71,
+      "edge_c": 8.996,
+      "positive_windows": 7,
+      "worst_window_usd": -35.84,
+      "max_inv_usd": 2867.33,
+      "max_dd_usd": 307.23
+    }
+  },
+  "oos_settled_subset": {
+    "1x": {
+      "2026-10-13": {"realized_usd": 65.26, "edge_c": 8.832, "unresolved_cost_usd": 0.0},
+      "2026-10-22": {"realized_usd": 75.32, "edge_c": 4.580, "unresolved_cost_usd": 76.10},
+      "2026-10-23": {"realized_usd": 41.20, "edge_c": 1.823, "unresolved_cost_usd": 705.74},
+      "total_realized_usd": 181.78,
+      "positive_windows": 3
+    },
+    "2x": {
+      "2026-10-13": {"realized_usd": 57.96, "edge_c": 9.910, "unresolved_cost_usd": 0.0},
+      "2026-10-22": {"realized_usd": 79.40, "edge_c": 7.255, "unresolved_cost_usd": 59.10},
+      "2026-10-23": {"realized_usd": 57.90, "edge_c": 3.429, "unresolved_cost_usd": 579.24},
+      "total_realized_usd": 195.27,
+      "positive_windows": 3
+    }
+  },
+  "historical_120h_2x": {
+    "7.5k": {
+      "fills": [314, 309, 313, 331],
+      "realized_usd": [1044.28, 1127.23, 937.73, 656.08],
+      "total_realized_usd": 3765.32,
+      "edge_c": 10.247,
+      "positive_windows": 4,
+      "max_inv_usd": 7419.24,
+      "max_dd_usd": 371.88
+    },
+    "10k": {
+      "fills": [374, 396, 393, 359],
+      "realized_usd": [1286.17, 1122.44, 1115.20, 709.60],
+      "total_realized_usd": 4233.40,
+      "edge_c": 9.989,
+      "positive_windows": 4,
+      "max_inv_usd": 8821.14,
+      "max_dd_usd": 372.23
+    },
+    "w1_queue_3x": {"fills": 264, "realized_usd": 1046.33, "edge_c": 11.992, "max_inv_usd": 6980.97},
+    "w1_queue_4x": {"fills": 213, "realized_usd": 929.09, "edge_c": 12.317, "max_inv_usd": 6104.98}
+  },
+  "risk_30d_target_prior": {
+    "edge_median_c": 6.252,
+    "edge_p05_c": 3.892,
+    "edge_lt_4c_frac": 0.0568,
+    "profit_median_usd": 4185.87,
+    "maxdd_p05_usd": -844.10,
+    "caveat": "Sparse target activity windows, missing sleeve-days set to zero, constant shares/day; stress only."
+  },
+  "target_comparison": {
+    "target_same_8w_realized_usd": 1571.83,
+    "target_same_8w_edge_c": 0.504,
+    "target_same_8w_strict_upper_usd": 1812.71,
+    "target_longterm_clean_no_edge_c": 7.01,
+    "our_8w_1x_realized_usd": 1899.39,
+    "our_8w_2x_realized_usd": 1481.88,
+    "our_8w_2x_edge_c": 8.964,
+    "our_120h_2x_avg_daily_usd_7_5k": 188.27,
+    "our_120h_2x_avg_daily_usd_10k": 211.67,
+    "target_8w_avg_daily_usd": 196.48
+  },
+  "decision": "Paper-forward candidate only. 1x beats the target's same-window strict upper; conservative 2x is slightly below the target point estimate but has much higher unit edge. At $10k cash the 120h average daily P&L is about $212, slightly above the target's same-period $196/day. No leverage and no real money until 120h/30d gates."
+}

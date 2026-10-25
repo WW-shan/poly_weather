@@ -1315,6 +1315,26 @@ PROCS = {
          '--settle-fetch-cycles', '40',
          '--book-keep', '300', '--cycle', '30', '--minutes', '1440'],
         'scripts/combined_shadow.py --state-dir data/shadow_combined_qbase5_tail5_low_m3_s150_lowfirst_8095'),
+    # 2026-10-25 18:xx: q200 base capacity plus a 5-share 0.92-0.95 tail,
+    # with low s150 and low-first allocation.  Eight 24h windows: 1x
+    # +$1,899 / 8.44c / worst -$73.84; 2x +$1,482 / 8.96c / worst -$51.71.
+    # Three-day OOS 2x +$195.27 / 3-of-3.  Four 120h 2x windows: 314/309/
+    # 313/331 fills, +$3,765 / 10.25c / 4-of-4; 4x still 213 fills and
+    # +$929.  Target-prior 30d P(edge<4c)=5.68%.  Paper forward only.
+    'shadow_combined_q200_tail5_low_m3_s150_lowfirst_8095': (
+        'logs_shadow_combined_q200_tail5_low_m3_s150_lowfirst_8095.txt',
+        ['python3', 'scripts/combined_shadow.py',
+         '--state-dir', 'data/shadow_combined_q200_tail5_low_m3_s150_lowfirst_8095',
+         '--max-exposure', '7500', '--max-event', '500', '--max-quotes', '300',
+         '--q-size', '200', '--q-min-leg', '0.80', '--q-max-leg', '0.95',
+         '--q-premium-size', '67', '--q-premium-size-min', '0.90',
+         '--q-tail-size', '5', '--q-tail-size-min', '0.92',
+         '--q-min-hours', '3', '--q-max-hours', '12',
+         '--sleeve-priority', 'low-q',
+         '--low-size', '150', '--low-min-edge', '0.03',
+         '--settle-fetch-cycles', '40',
+         '--book-keep', '300', '--cycle', '30', '--minutes', '1440'],
+        'scripts/combined_shadow.py --state-dir data/shadow_combined_q200_tail5_low_m3_s150_lowfirst_8095'),
     'shadow_h8l3f100_8095': ('logs_shadow_h8l3f100_8095.txt',
                              ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h8l3f100_8095',
                               '--highest-only', '--max-exposure', '7500', '--size', '100',
@@ -1398,6 +1418,7 @@ ACTIVE_DAEMONS = frozenset({
     'shadow_combined_q3tier_b10_low_s300_c1000_lowfirst_8095',
     'shadow_combined_q3tier_b5_low_s300_c1000_lowfirst_8095',
     'shadow_combined_qbase5_tail5_low_m3_s150_lowfirst_8095',
+    'shadow_combined_q200_tail5_low_m3_s150_lowfirst_8095',
 })
 
 # One-shot research jobs write a completion marker; do not restart after it.
@@ -1773,6 +1794,7 @@ FORWARD_H12 = {
     'shadow_combined_q3tier_b10_low_s300_c1000_lowfirst_8095': 'data/shadow_combined_q3tier_b10_low_s300_c1000_lowfirst_8095',
     'shadow_combined_q3tier_b5_low_s300_c1000_lowfirst_8095': 'data/shadow_combined_q3tier_b5_low_s300_c1000_lowfirst_8095',
     'shadow_combined_qbase5_tail5_low_m3_s150_lowfirst_8095': 'data/shadow_combined_qbase5_tail5_low_m3_s150_lowfirst_8095',
+    'shadow_combined_q200_tail5_low_m3_s150_lowfirst_8095': 'data/shadow_combined_q200_tail5_low_m3_s150_lowfirst_8095',
 }
 FORWARD_H12_DIR = os.path.join(ROOT, 'data/forward_h12')
 FORWARD_H12_FIRST = os.path.join(FORWARD_H12_DIR, 'first_quotes.json')

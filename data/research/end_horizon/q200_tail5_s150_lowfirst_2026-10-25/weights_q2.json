@@ -1,0 +1,41 @@
+{
+ "generated_utc": "2026-10-25T10:24:33.564145+00:00",
+ "method": "clean-NO fills; exclude same-replay YES conditions; exact target price band + time-to-end; normalize total shares",
+ "sources": [
+  "data/research/end_horizon/q200_tail5_s150_lowfirst_q2_2026-10-25/14.json",
+  "data/research/end_horizon/q200_tail5_s150_lowfirst_q2_2026-10-25/15.json",
+  "data/research/end_horizon/q200_tail5_s150_lowfirst_q2_2026-10-25/16.json",
+  "data/research/end_horizon/q200_tail5_s150_lowfirst_q2_2026-10-25/17.json",
+  "data/research/end_horizon/q200_tail5_s150_lowfirst_q2_2026-10-25/18.json",
+  "data/research/end_horizon/q200_tail5_s150_lowfirst_q2_2026-10-25/19.json",
+  "data/research/end_horizon/q200_tail5_s150_lowfirst_q2_2026-10-25/20.json",
+  "data/research/end_horizon/q200_tail5_s150_lowfirst_q2_2026-10-25/21.json"
+ ],
+ "yes_exclusion": "perfile",
+ "raw_clean_fills": 377,
+ "raw_clean_shares": 10772.165924,
+ "normalized_total": 17853.235378,
+ "weights": {
+  "low_0.80-0.85_24-48h": 9286.607233403169,
+  "q_0.85-0.88_3-12h": 2588.033589091718,
+  "q_0.88-0.90_3-12h": 2697.7458114841643,
+  "q_0.90-0.92_3-12h": 2214.820115622094,
+  "q_0.92-0.95_3-12h": 1066.028628398854
+ },
+ "fill_counts": {
+  "low_0.80-0.85_24-48h": 97,
+  "q_0.85-0.88_3-12h": 45,
+  "q_0.88-0.90_3-12h": 41,
+  "q_0.90-0.92_3-12h": 56,
+  "q_0.92-0.95_3-12h": 138
+ },
+ "shares": {
+  "low_0.80-0.85_24-48h": 5603.2910489999995,
+  "q_0.85-0.88_3-12h": 1561.5504219999996,
+  "q_0.88-0.90_3-12h": 1627.7478500000002,
+  "q_0.90-0.92_3-12h": 1336.3633689999995,
+  "q_0.92-0.95_3-12h": 643.2132339999999
+ },
+ "missing_end_fills": 0,
+ "unclassified_fills": 82
+}

@@ -26,6 +26,33 @@ def test_configure_tail5():
         p.cs.SLEEVE_ORDER = saved[3]
 
 
+def test_configure_b_profile():
+    saved = (dict(p.cs.Q_CFG), dict(p.cs.LOW_CFG),
+             dict(p.cs.COMBINED_CFG), tuple(p.cs.SLEEVE_ORDER))
+    try:
+        p.configure_tail5(p.B)
+        assert p.cs.Q_CFG['size'] == 200.0
+        assert p.cs.Q_CFG['fav_size'] == 200.0
+        assert p.cs.Q_CFG['fav_size_min'] == 0.80
+        assert p.cs.Q_CFG['min_leg_price'] == 0.80
+        assert p.cs.Q_CFG['max_leg_price'] == 0.95
+        assert p.cs.Q_CFG['premium_size'] == 67.0
+        assert p.cs.Q_CFG['tail_size'] == 5.0
+        assert p.cs.Q_CFG['tail_size_min'] == 0.92
+        assert p.cs.LOW_CFG['size'] == 150.0
+        assert p.cs.LOW_CFG['min_edge'] == 0.03
+        assert tuple(p.cs.SLEEVE_ORDER) == ('low', 'q')
+        assert p.profile_from_argv(['--profile', 'b']) == 'b'
+        assert p.profile_from_argv(['--profile=b']) == 'b'
+        assert p.profile_from_argv([]) == 'tail5'
+    finally:
+        for cfg, old in ((p.cs.Q_CFG, saved[0]), (p.cs.LOW_CFG, saved[1]),
+                         (p.cs.COMBINED_CFG, saved[2])):
+            cfg.clear()
+            cfg.update(old)
+        p.cs.SLEEVE_ORDER = saved[3]
+
+
 def test_rows_to_intents_maps_tokens_and_filters():
     cond = '0xabc'
     rows = [
@@ -99,6 +126,7 @@ def test_order_size_is_floored_to_exchange_precision():
 
 if __name__ == '__main__':
     test_configure_tail5()
+    test_configure_b_profile()
     test_rows_to_intents_maps_tokens_and_filters()
     test_rows_to_intents_dedupes_equal_levels()
     test_shared_event_cap_before_orders()
