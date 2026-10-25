@@ -1,0 +1,116 @@
+{
+ "generated_utc": "2026-10-25T05:30:00Z",
+ "method": "Four overlapping 120h continuous true-shared-inventory windows; same base5 config and 2x FIFO; only exposure cap differs; full-settlement cutoff 2026-10-27T12Z.",
+ "windows": {
+  "7_5k": [
+   {
+    "window": "q2_w1",
+    "fills": 255,
+    "buy_usd": 7348.286046432009,
+    "shares": 8840.990209999998,
+    "realized_usd": 1225.4491635680008,
+    "edge_c": 13.860994463967414,
+    "unresolved_cost_usd": 0.0,
+    "maxinv_usd": 7199.150193825436
+   },
+   {
+    "window": "q2_w15",
+    "fills": 251,
+    "buy_usd": 7258.843606293002,
+    "shares": 8678.938651000002,
+    "realized_usd": 1043.3208487069999,
+    "edge_c": 12.021295352592297,
+    "unresolved_cost_usd": 0.0,
+    "maxinv_usd": 7107.766852898436
+   },
+   {
+    "window": "q2_w16",
+    "fills": 266,
+    "buy_usd": 7507.7000518240075,
+    "shares": 8961.421491,
+    "realized_usd": 1096.3257601760001,
+    "edge_c": 12.233837692792887,
+    "unresolved_cost_usd": 0.0,
+    "maxinv_usd": 7367.589678217727
+   },
+   {
+    "window": "q2_w17",
+    "fills": 235,
+    "buy_usd": 7249.173733321004,
+    "shares": 8664.118871999997,
+    "realized_usd": 895.7587596790005,
+    "edge_c": 10.33871733424436,
+    "unresolved_cost_usd": 62.899999999999636,
+    "maxinv_usd": 7152.952068891661
+   }
+  ],
+  "10k": [
+   {
+    "window": "cap10k_w1",
+    "fills": 294,
+    "buy_usd": 9342.036536557012,
+    "shares": 11162.711369999997,
+    "realized_usd": 1568.496749443001,
+    "edge_c": 14.051216567852558,
+    "unresolved_cost_usd": 0.0,
+    "maxinv_usd": 9208.257557422436
+   },
+   {
+    "window": "cap10k_w15",
+    "fills": 299,
+    "buy_usd": 8998.871406377004,
+    "shares": 10724.704102999995,
+    "realized_usd": 1339.058500623,
+    "edge_c": 12.485738420031828,
+    "unresolved_cost_usd": 0.0,
+    "maxinv_usd": 8837.237276805343
+   },
+   {
+    "window": "cap10k_w16",
+    "fills": 296,
+    "buy_usd": 8637.825874819007,
+    "shares": 10275.434514000002,
+    "realized_usd": 1275.2129601810009,
+    "edge_c": 12.410306916399083,
+    "unresolved_cost_usd": 0.0,
+    "maxinv_usd": 8492.985501212726
+   },
+   {
+    "window": "cap10k_w17",
+    "fills": 254,
+    "buy_usd": 8197.498189401005,
+    "shares": 9761.081705999997,
+    "realized_usd": 1043.3971375990009,
+    "edge_c": 10.689359735178117,
+    "unresolved_cost_usd": 62.899999999999636,
+    "maxinv_usd": 8100.438538659473
+   }
+  ]
+ },
+ "7_5k": {
+  "fills": 1007,
+  "buy_usd": 29364.003437870022,
+  "shares": 35145.469224,
+  "realized_usd": 4260.854532130002,
+  "edge_c": 12.123481706769661,
+  "maxinv_usd": 7367.589678217727,
+  "positive_windows": "4/4"
+ },
+ "10k": {
+  "fills": 1143,
+  "buy_usd": 35176.23200715403,
+  "shares": 41923.93169299999,
+  "realized_usd": 5226.165347846003,
+  "edge_c": 12.465828315235548,
+  "maxinv_usd": 9208.257557422436,
+  "positive_windows": "4/4"
+ },
+ "delta": {
+  "fills": 136,
+  "realized_usd": 965.3108157160013,
+  "edge_c": 0.3423466084658866,
+  "maxinv_usd": 1840.6678792047087
+ },
+ "decision": "$10k captures about 23% more full-settlement P&L and +0.34c edge in these overlapping windows, but percentage risk is not reduced by scaling; $7.5k remains the running research cap. This is not real-money authorization.",
+ "caveat": "Overlapping windows are path-sensitivity tests, full-settlement P&L uses a later cutoff, and hour-120 eq_mkt/maxDD are not modeled. The 30d percentage risk is assumed to scale; no linearity guarantee."
+}
