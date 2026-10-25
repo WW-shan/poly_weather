@@ -5,8 +5,9 @@
   "queues": {
     "1x": {"fills": 675, "shares": 21959.0, "realized_usd": 2508.84, "edge_c": 11.425, "positive_windows": "8/8", "worst_window_usd": 108.18, "capacity_120h_linear_fills": 421.9},
     "2x": {"fills": 464, "shares": 17931.6, "realized_usd": 2176.39, "edge_c": 12.137, "positive_windows": "8/8", "worst_window_usd": 119.51, "capacity_120h_linear_fills": 290.0},
+    "4x": {"fills": 326, "shares": 13735.2, "realized_usd": 1819.72, "edge_c": 13.249, "positive_windows": "8/8", "worst_window_usd": 76.26, "capacity_120h_linear_fills": 203.8},
     "5x": {"fills": 273, "shares": 12365.0, "realized_usd": 1734.21, "edge_c": 14.025, "positive_windows": "8/8", "worst_window_usd": 72.76, "capacity_120h_linear_fills": 170.6}
   },
-  "decision": "Capacity risk is explicit: 5x FIFO fails the 200-fill 120h gate despite better edge. Do not lower the fill gate or alter live arms.",
-  "evidence": "data/research/end_horizon/q3tier_base5_queue5_2026-10-25/q5/"
+  "decision": "Capacity risk is explicit: 4x is barely above the 200-fill 120h gate and 5x fails despite better edge. Do not lower the fill gate or alter live arms.",
+  "evidence": ["data/research/end_horizon/q3tier_base5_queue4_2026-10-25/q4/", "data/research/end_horizon/q3tier_base5_queue5_2026-10-25/q5/"]
 }
