@@ -84,6 +84,78 @@ def test_audit_rejects_maker_cross_and_off_tick(tmp_path):
     assert any('off-tick' in e for e in result['errors']), result
 
 
+def _residual_payload(mark_pnl, stale_mark_pnl, mark_age, max_age=300):
+    start = '2026-10-14T12:00:00Z'
+    end = '2026-10-15T12:00:00Z'
+    cutoff = psr.epoch(end)
+    ts = psr.epoch(start) + 1
+    fills = [
+        dict(cond='c', leg='yes', price=0.40, size=10.0, print_ts=ts,
+             ts=ts, asset='Y', wallet='w', side='SELL'),
+    ]
+    mark_cost = 4.0
+    stale_cost = mark_cost if stale_mark_pnl else 0.0
+    fresh_cost = mark_cost if mark_pnl else 0.0
+    summary = dict(
+        fills=1, buy_sh=10.0, buy_cost=4.0, merged=0.0, merge_pnl=0.0,
+        merge_cost=0.0, settle_pnl=0.0, realized_total=0.0,
+        residual_sh=10.0, residual_cost=4.0, settled_cost=0.0,
+        unresolved_cost=4.0, max_inv=4.0, max_event_inv=4.0,
+        positions=1, settle_yes_pnl=0.0, settle_no_pnl=0.0,
+        mark_pnl=mark_pnl, mark_cost=fresh_cost,
+        mark_yes_pnl=mark_pnl, mark_no_pnl=0.0,
+        stale_mark_pnl=stale_mark_pnl, stale_mark_cost=stale_cost,
+        unknown_cost=0.0, total=mark_pnl,
+        total_with_stale_marks=mark_pnl + stale_mark_pnl,
+        mark_conditions=1 if mark_pnl else 0,
+        stale_mark_conditions=1 if stale_mark_pnl else 0,
+        unknown_conditions=0,
+        mark_age_med=mark_age if mark_pnl else None,
+        mark_age_max=mark_age if mark_pnl else None,
+        stale_mark_age_med=mark_age if stale_mark_pnl else None,
+        stale_mark_age_max=mark_age if stale_mark_pnl else None,
+        mark_cutoff=cutoff, mark_max_age=max_age)
+    book = dict(ts=cutoff - mark_age, cond='c',
+                yes_bid=0.49, yes_ask=0.51, no_bid=0.49, no_ask=0.51)
+    payload = dict(name='x', start=start, end=end,
+                   config=dict(settle_cutoff=end, book_age=max_age,
+                               mark_max_age=max_age),
+                   summary=summary, fills=fills, settled={})
+    return payload, book, {'c': cutoff + 3600}
+
+
+def test_audit_rebuilds_fresh_mark(tmp_path):
+    payload, book, end_of = _residual_payload(1.0, 0.0, 10)
+    p = tmp_path / 'replay.json'
+    p.write_text(json.dumps(payload))
+    result = ar.audit_file(str(p), amap={}, event_of={}, end_of=end_of,
+                           mark_books={'c': book})
+    assert result['errors'] == [], result
+
+
+def test_audit_keeps_stale_mark_out_of_headline(tmp_path):
+    payload, book, end_of = _residual_payload(0.0, 1.0, 1000)
+    p = tmp_path / 'replay.json'
+    p.write_text(json.dumps(payload))
+    result = ar.audit_file(str(p), amap={}, event_of={}, end_of=end_of,
+                           mark_books={'c': book})
+    assert result['errors'] == [], result
+
+
+def test_load_mark_books_uses_latest_book_at_each_cutoff(tmp_path):
+    p = tmp_path / 'books.jsonl'
+    rows = [
+        dict(ts=90, cond='c', yes_bid=0.10, yes_ask=0.12),
+        dict(ts=100, cond='c', yes_bid=0.20, yes_ask=0.22),
+        dict(ts=110, cond='c', yes_bid=0.30, yes_ask=0.32),
+        dict(ts=200, cond='c', yes_bid=0.90, yes_ask=0.92),
+    ]
+    p.write_text('\n'.join(json.dumps(r) for r in rows) + '\n')
+    out = ar.load_mark_books(str(p), {'c': {100, 150}})
+    assert out[('c', 100.0)]['ts'] == 100
+    assert out[('c', 150.0)]['ts'] == 110
+
+
 if __name__ == '__main__':
     test_audit_rebuilds_a_clean_merge(__import__('pathlib').Path('/tmp'))
     print('audit replay merge                            : OK')

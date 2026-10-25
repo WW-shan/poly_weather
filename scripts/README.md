@@ -48,7 +48,7 @@
 | `live_combined.py` | q+low 双 sleeve 实盘执行器: 与影子盘共用报价/预算/事件 cap; 默认 dry-run |
 | `combined_live_preview.py` | combined live 共享报价计划与影子快照逐行 parity 审计(只读) |
 | `fetch_resolution_times.py` | 从 Gamma `closedTime` 抓取真实市场关闭时间，生成回放用的结算时间 sidecar |
-| `audit_replay.py` | 不依赖回放内部记账，从 fill log 独立重算 merge/settlement/库存，并核对 tape print、wallet/side、报价盘口、book age、tick、post-only、mark cutoff |
+| `audit_replay.py` | 不依赖回放内部记账，从 fill log 独立重算 merge/settlement/库存，并从 books 独立重建 cutoff fresh/stale/unknown mark；同时核对 tape print、wallet/side、报价盘口、book age、tick、post-only、mark cutoff |
 | `status.py` | 一条命令看全局(进程/磁带/天气/影子盘/r) |
 
 ## 工具

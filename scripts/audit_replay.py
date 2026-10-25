@@ -14,9 +14,11 @@ Usage:
 import argparse
 import collections
 import glob
+import heapq
 import json
 import math
 import os
+import statistics
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -33,8 +35,9 @@ def event_key(slug):
     return psr.event_key(slug)
 
 
-def load_event_map(path='data/tape/universe_hist.jsonl'):
-    out = {}
+def load_universe_meta(path='data/tape/universe_hist.jsonl'):
+    """Return (condition -> event key, condition -> end epoch)."""
+    event_of, end_of = {}, {}
     for line in open(path, encoding='utf-8'):
         try:
             d = json.loads(line)
@@ -43,7 +46,63 @@ def load_event_map(path='data/tape/universe_hist.jsonl'):
         for row in d.get('rows') or []:
             cond, slug = row.get('conditionId'), row.get('slug')
             if cond and slug:
-                out[cond] = event_key(slug)
+                event_of[cond] = event_key(slug)
+            if cond and row.get('end'):
+                try:
+                    end_of[cond] = psr.epoch(row['end'])
+                except Exception:
+                    pass
+    return event_of, end_of
+
+
+def load_event_map(path='data/tape/universe_hist.jsonl'):
+    return load_universe_meta(path)[0]
+
+
+def load_mark_books(path, requests):
+    """Latest book at/before each requested cutoff.
+
+    ``requests`` is ``{condition: iterable(cutoff)}``.  The tape is processed
+    once in timestamp order; a heap finalizes each request immediately before
+    the first later book.  The returned map is ``(condition, cutoff) -> book``.
+    This deliberately does not call the replay's book loader: the audit must
+    independently prove the mark snapshot.
+    """
+    pending = []
+    for cond, cutoffs in requests.items():
+        for cutoff in sorted({float(c) for c in cutoffs}):
+            heapq.heappush(pending, (cutoff, str(cond)))
+    if not pending:
+        return {}
+    max_cutoff = max(c for c, _cond in pending)
+    latest = {}
+    out = {}
+    last_ts = None
+    with open(path, encoding='utf-8') as fh:
+        for line in fh:
+            try:
+                b = json.loads(line)
+                ts = float(b.get('ts'))
+            except (TypeError, ValueError, json.JSONDecodeError):
+                continue
+            if not math.isfinite(ts):
+                continue
+            if last_ts is not None and ts < last_ts:
+                raise ValueError(f'{path}: books not sorted at ts={ts}')
+            last_ts = ts
+            while pending and pending[0][0] < ts:
+                cutoff, cond = heapq.heappop(pending)
+                if cond in latest:
+                    out[(cond, cutoff)] = latest[cond]
+            cond = str(b.get('cond') or '')
+            if cond in requests:
+                latest[cond] = b
+            if ts > max_cutoff and not pending:
+                break
+    while pending:
+        cutoff, cond = heapq.heappop(pending)
+        if cond in latest:
+            out[(cond, cutoff)] = latest[cond]
     return out
 
 
@@ -65,7 +124,7 @@ def close(a, b, tol=TOL):
 
 
 def audit_file(path, amap=None, event_of=None, resolution_times=None,
-               print_index=None):
+               print_index=None, end_of=None, mark_books=None):
     d = json.load(open(path, encoding='utf-8'))
     fills = d.get('fills') or []
     settled = d.get('settled') or {}
@@ -74,6 +133,9 @@ def audit_file(path, amap=None, event_of=None, resolution_times=None,
     cfg = d.get('config') or {}
     cutoff_text = cfg.get('settle_cutoff')
     cutoff = psr.epoch(cutoff_text) if cutoff_text else None
+    if cutoff is None:
+        end_of = None
+        mark_books = None
     max_book_age = (float(cfg.get('book_age') or 900)
                     + float(cfg.get('cycle') or 30) + 1.0)
     if amap is None:
@@ -213,6 +275,15 @@ def audit_file(path, amap=None, event_of=None, resolution_times=None,
 
     residual_sh = residual_cost = settled_cost = settle_pnl = 0.0
     settle_yes_pnl = settle_no_pnl = 0.0
+    mark_pnl = mark_cost = stale_mark_pnl = stale_mark_cost = 0.0
+    unknown_cost = 0.0
+    mark_yes_pnl = mark_no_pnl = 0.0
+    mark_ages, stale_mark_ages = [], []
+    mark_conditions = stale_mark_conditions = unknown_conditions = 0
+    mark_max_age = (float(summary.get('mark_max_age'))
+                    if summary.get('mark_max_age') is not None else
+                    float(cfg.get('mark_max_age') or cfg.get('book_age') or 900))
+    missing_end = set()
     for cond, p in pos.items():
         qy, qn = p['yes'], p['no']
         if qy <= 1e-9 and qn <= 1e-9:
@@ -221,12 +292,46 @@ def audit_file(path, amap=None, event_of=None, resolution_times=None,
         residual_sh += qy + qn
         residual_cost += cost
         winner = settled.get(cond)
-        if winner is not None:
+        end = end_of.get(cond) if end_of is not None else None
+        if winner is not None and end_of is not None and end is None:
+            missing_end.add(cond)
+        if winner is not None and (end_of is None or
+                                   (end is not None and end <= cutoff)):
             payout = qy if winner.get('yes') else qn
             settled_cost += cost
             settle_pnl += payout - cost
             settle_yes_pnl += (qy if winner.get('yes') else 0.0) - p['yes_cost']
             settle_no_pnl += (qn if not winner.get('yes') else 0.0) - p['no_cost']
+        elif mark_books is not None:
+            book = mark_books.get(cond)
+            pair = None
+            age = None
+            if book is not None and all(
+                    k in book for k in ('yes_bid', 'yes_ask', 'no_bid', 'no_ask')):
+                try:
+                    pair = ((float(book['yes_bid']) + float(book['yes_ask'])) / 2.0,
+                            (float(book['no_bid']) + float(book['no_ask'])) / 2.0)
+                    age = float(cutoff) - float(book['ts'])
+                except (TypeError, ValueError):
+                    pair = None
+            if pair is None:
+                unknown_cost += cost
+                unknown_conditions += 1
+            elif age <= mark_max_age + 1e-9:
+                mark_cost += cost
+                mark_pnl += qy * pair[0] + qn * pair[1] - cost
+                mark_yes_pnl += qy * pair[0] - p['yes_cost']
+                mark_no_pnl += qn * pair[1] - p['no_cost']
+                mark_ages.append(age)
+                mark_conditions += 1
+            else:
+                stale_mark_cost += cost
+                stale_mark_pnl += qy * pair[0] + qn * pair[1] - cost
+                stale_mark_ages.append(age)
+                stale_mark_conditions += 1
+
+    if missing_end:
+        errors.append(f'settled conditions missing endDate: {sorted(missing_end)[:5]}')
 
     realized = merge_pnl + settle_pnl
     checks = {
@@ -260,6 +365,61 @@ def audit_file(path, amap=None, event_of=None, resolution_times=None,
     total = summary.get('total')
     if total is not None and not close(realized + float(summary.get('mark_pnl') or 0), total):
         errors.append('total != realized_total + mark_pnl')
+    total_stale = summary.get('total_with_stale_marks')
+    if total_stale is not None and not close(
+            realized + float(summary.get('mark_pnl') or 0) +
+            float(summary.get('stale_mark_pnl') or 0), total_stale):
+        errors.append('total_with_stale_marks != realized + mark + stale_mark')
+    if summary.get('stale_mark_cost') is not None:
+        if float(summary['stale_mark_cost']) > float(summary.get('unresolved_cost') or 0) + 1e-6:
+            errors.append('stale_mark_cost exceeds unresolved_cost')
+    if summary.get('unknown_cost') is not None:
+        if float(summary['unknown_cost']) > float(summary.get('unresolved_cost') or 0) + 1e-6:
+            errors.append('unknown_cost exceeds unresolved_cost')
+    if mark_books is not None:
+        optional = {
+            'mark_pnl': (mark_pnl, summary.get('mark_pnl')),
+            'mark_cost': (mark_cost, summary.get('mark_cost')),
+            'stale_mark_pnl': (stale_mark_pnl, summary.get('stale_mark_pnl')),
+            'stale_mark_cost': (stale_mark_cost, summary.get('stale_mark_cost')),
+            'unknown_cost': (unknown_cost, summary.get('unknown_cost')),
+            'mark_conditions': (mark_conditions, summary.get('mark_conditions')),
+            'stale_mark_conditions': (stale_mark_conditions,
+                                      summary.get('stale_mark_conditions')),
+            'unknown_conditions': (unknown_conditions,
+                                   summary.get('unknown_conditions')),
+            'mark_yes_pnl': (mark_yes_pnl, summary.get('mark_yes_pnl')),
+            'mark_no_pnl': (mark_no_pnl, summary.get('mark_no_pnl')),
+        }
+        for name, (got, want) in optional.items():
+            if want is None:
+                errors.append(f'{name}: missing from summary')
+            elif not close(got, want):
+                errors.append(f'{name}: rebuilt={got:.12g} summary={want:.12g}')
+        for name, got, want in (
+                ('mark_age_med', statistics.median(mark_ages) if mark_ages else None,
+                 summary.get('mark_age_med')),
+                ('mark_age_max', max(mark_ages) if mark_ages else None,
+                 summary.get('mark_age_max')),
+                ('stale_mark_age_med',
+                 statistics.median(stale_mark_ages) if stale_mark_ages else None,
+                 summary.get('stale_mark_age_med')),
+                ('stale_mark_age_max',
+                 max(stale_mark_ages) if stale_mark_ages else None,
+                 summary.get('stale_mark_age_max'))):
+            if got is None or want is None:
+                if not (got is None and want is None):
+                    errors.append(f'{name}: rebuilt={got!r} summary={want!r}')
+            elif not close(got, want):
+                errors.append(f'{name}: rebuilt={got:.12g} summary={want:.12g}')
+        if not close(mark_cost + stale_mark_cost + unknown_cost,
+                     residual_cost - settled_cost):
+            errors.append('mark/stale/unknown cost != unresolved_cost')
+        if total is not None and not close(realized + mark_pnl, total):
+            errors.append('total != rebuilt realized + rebuilt mark')
+        if total_stale is not None and not close(
+                realized + mark_pnl + stale_mark_pnl, total_stale):
+            errors.append('total_with_stale_marks != rebuilt realized + mark + stale')
     if summary.get('max_inv') is not None and float(summary['max_inv']) > 7500 + 1e-6:
         errors.append('max_inv exceeds 7500')
     if summary.get('max_event_inv') is not None and float(summary['max_event_inv']) > 500 + 1e-6:
@@ -268,6 +428,11 @@ def audit_file(path, amap=None, event_of=None, resolution_times=None,
     if mark_cutoff is not None and cutoff is not None:
         if abs(float(mark_cutoff) - float(cutoff)) > 1e-6:
             errors.append(f'mark_cutoff {mark_cutoff} != settle cutoff {cutoff}')
+    mark_max_age = summary.get('mark_max_age')
+    if mark_max_age is not None:
+        want = float(cfg.get('mark_max_age') or cfg.get('book_age') or 900)
+        if abs(float(mark_max_age) - want) > 1e-6:
+            errors.append(f'mark_max_age {mark_max_age} != config {want}')
 
     return dict(path=path, errors=errors,
                 rebuilt=dict(fills=len(fills), buy_sh=buy_sh,
@@ -275,6 +440,9 @@ def audit_file(path, amap=None, event_of=None, resolution_times=None,
                              merge_pnl=merge_pnl, settle_pnl=settle_pnl,
                              residual_cost=residual_cost,
                              settled_cost=settled_cost,
+                             mark_pnl=mark_pnl,
+                             stale_mark_pnl=stale_mark_pnl,
+                             unknown_cost=unknown_cost,
                              max_inv=max_inv, max_event=max_event))
 
 
@@ -295,6 +463,10 @@ def main():
     ap.add_argument('--universe-hist-file',
                     default='data/tape/universe_hist.jsonl')
     ap.add_argument('--universe-old-file', default='data/tape/universe_old.json')
+    ap.add_argument('--books-file', default='data/tape/books.jsonl',
+                    help='tape books used to independently rebuild cutoff marks')
+    ap.add_argument('--no-mark-check', action='store_true',
+                    help='skip independent cutoff mark reconstruction')
     a = ap.parse_args()
     paths = list(a.paths)
     for pattern in (a.glob or []):
@@ -303,7 +475,7 @@ def main():
         ap.error('provide at least one replay JSON or --glob')
     amap = fm.asset_map(paths=(a.universe_file, a.universe_hist_file,
                                a.universe_old_file))
-    event_of = load_event_map(a.universe_hist_file)
+    event_of, end_of = load_universe_meta(a.universe_hist_file)
     print_index = (None if a.no_print_check else
                    load_print_index(paths=(a.prints or
                                            ('data/tape/gt.jsonl',
@@ -311,12 +483,43 @@ def main():
                                     amap=amap))
     resolution_times = (psr.load_resolution_times(a.resolution_times)
                         if a.resolution_times else None)
+    books_by_path = {}
+    if not a.no_mark_check:
+        requests = collections.defaultdict(set)
+        cutoffs = {}
+        for path in paths:
+            try:
+                d = json.load(open(path, encoding='utf-8'))
+            except Exception as exc:
+                print(f'[FAIL] {path}: cannot read replay: {exc}')
+                continue
+            cfg = d.get('config') or {}
+            cutoff_text = cfg.get('settle_cutoff')
+            if not cutoff_text:
+                continue
+            cutoff = psr.epoch(cutoff_text)
+            cutoffs[path] = cutoff
+            for fill in d.get('fills') or []:
+                cond = fill.get('cond')
+                if cond:
+                    requests[str(cond)].add(cutoff)
+        if requests:
+            if not os.path.exists(a.books_file):
+                ap.error(f'books file not found: {a.books_file}')
+            print(f'independent mark books: conditions={len(requests):,} '
+                  f'requests={sum(len(v) for v in requests.values()):,}',
+                  flush=True)
+            indexed = load_mark_books(a.books_file, requests)
+            for (cond, cutoff), book in indexed.items():
+                books_by_path.setdefault(cutoff, {})[cond] = book
     results = []
     bad = 0
     for path in paths:
         result = audit_file(path, amap=amap, event_of=event_of,
                             resolution_times=resolution_times,
-                            print_index=print_index)
+                            print_index=print_index, end_of=end_of,
+                            mark_books=(None if a.no_mark_check or path not in cutoffs
+                                        else books_by_path.get(cutoffs[path], {})))
         results.append(result)
         status = 'OK' if not result['errors'] else f"FAIL ({len(result['errors'])})"
         print(f"[{status}] {path}")

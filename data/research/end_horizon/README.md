@@ -1,5 +1,18 @@
 # Time-to-end replay (2026-10-23)
 
+> **2026-10-26 supersession:** every `*_2026-10-25` result below predates the
+> 2026-10-26 `gt.jsonl` condition repair and the real `closedTime` settlement
+> sidecar. Treat those numbers as historical hypotheses, not valid B evidence.
+> The current valid B evidence is `final_audit_2026-10-26_frozen_fresh/`, which
+> uses one immutable tape snapshot and marks inventory at the settlement cutoff
+> with a fresh-book age limit.  The older `final_audit_2026-10-26_frozen/` is
+> quarantined under
+> `data/research/_quarantine_2026-10-26/pre_fresh_mark/`; its headline total
+> mixed stale marks into P&L.
+> The older `final_audit_2026-10-26_cutoff*` directories are quarantined under
+> `data/research/_quarantine_2026-10-26/pre_mark_cutoff/`; their 48h/72h marks
+> and coverage were measured at the wrong instant.
+
 > **2026-10-24 16:4x data correction:** the 24–48h scans cover eight 24h
 > windows (10-14T12Z→10-22T12Z). Earlier artifacts divided shares by seven
 > days, overstating shares/day by 14.3%. Totals, edge and gate thresholds are

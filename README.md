@@ -275,7 +275,14 @@ asset 归属；B 历史回测统一使用冻结磁带
 **8 窗 5.593c / 7/8 正、OOS 6.496c / 3/3 正**，72h 敏感性
 **8 窗 7.127c / 7/8 正**。48h/72h 的 mark 和 coverage 现在按 cutoff 计算，
 覆盖率分别为 **52.18%–100% / 91.92%–100%**，不再错误地报 100%。
-证据：`data/research/end_horizon/final_audit_2026-10-26_frozen/`。
+final mark 只接受 `mark_max_age` 内的 fresh book；48h/72h 的残仓盘口全部
+超过该年龄，因此 headline `total` 等于 realized，旧表中把 stale mark 加进
+total 的 +$1,411/+$1,525 只能作为诊断值。
+严格 8 窗 headline total 为 **-$462.35**（realized +$28.13、fresh mark
+-$490.48），不是旧表里的 -$508.01；严格 OOS total 为 **-$133.64**。
+证据：`data/research/end_horizon/final_audit_2026-10-26_frozen_fresh/`。
+旧 `final_audit_2026-10-26_frozen/` 已隔离到
+`data/research/_quarantine_2026-10-26/pre_fresh_mark/`。
 旧全结算 7.24c/7.34c 和旧 cutoff 目录已隔离为上限/错误对照。
 B paper/live 报价计划已 8/8 对齐；B paper 已有 **2 fills / 1 个未平仓条件**
 （逐笔审计 0 violation），但尚未形成完整前向样本，双 gate 未过，
