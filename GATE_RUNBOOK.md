@@ -515,6 +515,10 @@ python3 scripts/combined_shadow.py \
 `0.85–0.90`（含 ladder 0.891–0.893），low 腿在 `0.80–0.85`；0 fills，
 ledger audit OK，21 臂 forward gap 0 秒。官方起点不变。
 
+队列压力：1× **521 fills / 10.45c / 8-of-8**，5× **221 / 13.36c /
+8-of-8**，10× **140 / 14.99c / 8-of-8**。10× 已跌破 200-fill 门，
+strict 下界也低于目标 upper；前向真实 fills 不足时不得降门槛。
+
 ## 六只合并臂的 120h / 30d gate（2026-10-25 07:4x 更新）
 
 > **必须显式传 `--min-unit-c 3.83`。** 2026-10-25 06:1x 空跑发现旧命令
