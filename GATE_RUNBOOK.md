@@ -686,7 +686,7 @@ strict $1,534–$1,634**，10× **140 / 14.99c / 8-of-8**。2× 仍同时过
 200-fill 与目标 upper；5× 只保住 fill 门；10× 已跌破 200-fill 门。
 前向真实 fills 不足时不得降门槛。
 
-## 九只合并臂的 120h / 30d gate（2026-10-25 09:5x 更新）
+## 合并臂的 120h / 30d gate（2026-10-25 15:1x 更新）
 
 > **必须显式传 `--min-unit-c 3.83`。** 2026-10-25 06:1x 空跑发现旧命令
 > 漏了该参数，`carry_gate.py` 会把它当成 0.00c，edge 为 0 也可能 PASS。
@@ -739,6 +739,10 @@ python3 scripts/carry_gate.py data/shadow_combined_q3tier_b10_low_s300_c1000_low
 
 python3 scripts/carry_gate.py data/shadow_combined_q3tier_b5_low_s300_c1000_lowfirst_8095 \
   --since 2026-10-25T03:24:45Z --min-age 120 --min-unit-c 3.83 \
+  --min-fills 200 --min-buy 2000 --long-term-days 30
+
+python3 scripts/carry_gate.py data/shadow_combined_qbase5_tail5_low_m3_s150_lowfirst_8095 \
+  --since 2026-10-25T07:10:35Z --min-age 120 --min-unit-c 3.83 \
   --min-fills 200 --min-buy 2000 --long-term-days 30
 ```
 

@@ -1,5 +1,31 @@
 # 实盘上线清单(GO-LIVE)
 
+## 0. 执行层缺口（2026-10-25 15:5x，最高优先级）
+
+**影子盘能跑不等于实盘能复现。** 当前 `scripts/live.py` 是**单 sleeve
+执行器**：它只调用一次 `shadow.make_quotes`，CLI 没有
+`--q-base-size`、`--q-tail-size`、`--q-premium-size-min` 之外的 q 分层、
+没有 `--low-size/--low-min-edge/--sleeve-priority`，也没有 combined 的
+`quote_combined` 路径；同时缺少 shadow 的 `min_hours_to_end /
+max_hours_to_end` 参数。因此它**不能原样执行 base5/tail5 双 sleeve 候选**，
+也不能保证执行层与影子盘同一报价。
+
+上真钱前必须完成的最小改动：
+
+1. 增加 combined 模式：加载 q + low 两套 CFG，调用
+   `combined_shadow.quote_combined`，共享同一份 inventory / exposure。
+2. 把 `min_hours_to_end`、`max_hours_to_end`、q base/fav/premium/tail、
+   low size/min-edge、low-first 优先级接入 live CLI/CFG。
+3. 在**下单前**执行共享事件 cap；当前 shadow 的 cap 主要在 fill 时生效，
+   若两 sleeve 同时挂同一事件，raced resting orders 仍可能短暂超过 cap。
+4. 把 merged rows 转成 intents 时保留 tick snap、min_size=5、共享预算，
+   并确保两 sleeve 同价行合并后不会被重复下单。
+5. 先做 `--show-config` / 单轮 dry-run，逐字段对比 shadow arm 的报价；
+   没有 parity 证据前不得进入 `--probe-order` 或真钱。
+
+**结论：** 在所有 120h/30d gate 通过之前，以及在 combined live parity
+完成之前，仍然 **NO-GO、不碰真钱**。这不是策略失败，而是执行层尚未接完。
+
 > **2026-10-23 20:1x 到期宇宙与时距审计（最高优先级）**：旧
 > 4.07/4.35/3.02/3.38 表使用 `--max-end`，只算本窗口到期子集，不是 watchdog
 > 实盘臂的全到期宇宙。用实盘臂完整命令、无 max-end、真实 FIFO 复跑六个
