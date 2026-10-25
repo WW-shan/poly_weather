@@ -264,9 +264,8 @@ def needs_run(n_open, n_res, threshold, force=False, done=None):
                 frozen_open = int(done.get('n_open'))
                 frozen_res = int(done.get('n_resolved'))
             except (TypeError, ValueError):
-                frozen_open = frozen_res = None
-            if (frozen_open is not None
-                    and (frozen_open != n_open or frozen_res != n_res)):
+                return True, 'final marker missing counts'
+            if frozen_open != n_open or frozen_res != n_res:
                 return True, 'final marker stale'
         return False, 'done'
     if n_res / n_open >= threshold:

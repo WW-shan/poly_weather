@@ -229,6 +229,10 @@ def main():
             178, 170, 0.8,
             done={'n_open': 178, 'n_resolved': 178, 'final': True})
         assert run and why == 'final marker stale', (run, why)
+        # A new-code final marker always carries frozen counts.  If they are
+        # missing, the marker cannot prove terminal coverage -> rerun.
+        run, why = ps.needs_run(178, 178, 0.8, done={'final': True})
+        assert run and why == 'final marker missing counts', (run, why)
         # legacy markers have no `final` key: never re-run a historical batch
         assert ps.needs_run(178, 178, 0.8,
                             done={'n_open': 178, 'n_resolved': 151}) == (False, 'done')

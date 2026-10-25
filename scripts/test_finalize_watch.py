@@ -10,7 +10,7 @@ Pins the pre-registered branch mechanics:
 
 Run: python3 scripts/test_finalize_watch.py
 """
-import os, sys
+import os, sys, json, tempfile, shutil
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import finalize_watch as fw
@@ -84,6 +84,34 @@ def main():
                    '[.done', '10-20', '资金/实盘'):
         assert needle in st, needle
     print("compose_status aggregate + calendar : OK")
+
+    # A corrupt marker or a report without the terminal sentinel must not be
+    # eligible for finalization.  This is the difference between "the pipeline
+    # wrote a .done file" and "the report is complete and attributable".
+    d = tempfile.mkdtemp(prefix='finalize_marker_test_')
+    old = os.getcwd()
+    try:
+        os.chdir(d)
+        os.makedirs('data')
+        txt = 'data/post_settle_2026-10-16.txt'
+        open(txt, 'w').write('report body\nend of report\n')
+        open('data/post_settle_2026-10-16.done', 'w').write('x\n')
+        open('data/post_settle_2026-10-16.done.json', 'w').write('{broken')
+        assert fw.pending('2026-10-16') == [], 'corrupt marker was eligible'
+        json.dump(dict(cohort='2026-10-16T12:00:00Z'),
+                  open('data/post_settle_2026-10-16.done.json', 'w'))
+        assert len(fw.pending('2026-10-16')) == 1
+        json.dump(dict(cohort='2026-10-15T12:00:00Z'),
+                  open('data/post_settle_2026-10-16.done.json', 'w'))
+        assert fw.pending('2026-10-16') == [], 'wrong-cohort marker was eligible'
+        json.dump(dict(cohort='2026-10-16T12:00:00Z'),
+                  open('data/post_settle_2026-10-16.done.json', 'w'))
+        open(txt, 'w').write('report body\n')
+        assert fw.pending('2026-10-16') == [], 'truncated report was eligible'
+    finally:
+        os.chdir(old)
+        shutil.rmtree(d)
+    print("pending rejects corrupt marker/truncated report : OK")
     print("all finalize_watch tests green")
 
 

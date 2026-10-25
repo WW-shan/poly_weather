@@ -36,6 +36,25 @@ BRANCH_VG = (
 )
 
 
+def load_done_meta(base):
+    """Read a post_settle marker, or None when it is not trustworthy.
+
+    Legacy markers without ``.done.json`` are allowed (they predate the
+    metadata file).  A present but unreadable/non-object marker, or one without
+    a cohort, must never be turned into a finalize draft with guessed metadata.
+    """
+    p = base + '.done.json'
+    if not os.path.exists(p):
+        return {}
+    try:
+        meta = json.load(open(p))
+    except Exception:
+        return None
+    if not isinstance(meta, dict) or not meta.get('cohort'):
+        return None
+    return meta
+
+
 def pending(since):
     """post_settle reports with .done, tag >= since, and no draft yet."""
     out = []
@@ -45,6 +64,17 @@ def pending(since):
             continue
         base = txt[:-4]
         if not os.path.exists(base + '.done'):
+            continue
+        meta = load_done_meta(base)
+        if meta is None:
+            continue
+        if meta and str(meta.get('cohort') or '')[:10] != tag:
+            continue
+        try:
+            lines = [line.strip() for line in open(txt) if line.strip()]
+        except Exception:
+            continue
+        if not lines or lines[-1] != 'end of report':
             continue
         draft = base.replace('post_settle_', 'finalize_') + '.md'
         out.append((tag, txt, draft))
@@ -273,12 +303,9 @@ def write_status(since='2026-10-16'):
 
 def finalize_one(tag, txt, draft, now):
     base = txt[:-4]
-    meta = {}
-    if os.path.exists(base + '.done.json'):
-        try:
-            meta = json.load(open(base + '.done.json'))
-        except Exception:
-            pass
+    meta = load_done_meta(base)
+    if meta is None:
+        return 1, 1, 1
     r = bs.parse_report(open(txt).read())
     r['cohort'] = meta.get('cohort') or tag
     day = time.strftime('%Y-%m-%d')
