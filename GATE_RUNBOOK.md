@@ -511,6 +511,10 @@ python3 scripts/combined_shadow.py \
   --settle-fetch-cycles 40 --book-keep 300 --cycle 30 --minutes 1440
 ```
 
+08:00 CST 验证：25 quotes / $4,225 notional；q 腿实际报价全部在
+`0.85–0.90`（含 ladder 0.891–0.893），low 腿在 `0.80–0.85`；0 fills，
+ledger audit OK，21 臂 forward gap 0 秒。官方起点不变。
+
 ## 六只合并臂的 120h / 30d gate（2026-10-25 07:4x 更新）
 
 > **必须显式传 `--min-unit-c 3.83`。** 2026-10-25 06:1x 空跑发现旧命令
