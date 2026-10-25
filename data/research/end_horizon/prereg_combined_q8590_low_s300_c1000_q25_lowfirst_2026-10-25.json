@@ -1,0 +1,155 @@
+{
+  "id": "combined_q8590_low_s300_c1000_q25_lowfirst",
+  "created_utc": "2026-10-25T00:48:00Z",
+  "status": "forward_pending",
+  "hypothesis": "The low sleeve is the durable mechanical edge. A 25-share q sleeve in the target's strongest long-run NO 0.85-0.90 band adds independent fill and event capacity without diluting the low sleeve, while low-first allocation protects the higher-quality 24-48h NO 0.80-0.85 fills under the shared quote, exposure, and event budgets.",
+  "base": "combined_q8590_low_s300_c1000",
+  "only_changes": [
+    "q sleeve size/fav_size 200 -> 25",
+    "shared allocation priority q-first -> low-first"
+  ],
+  "unchanged": [
+    "q sleeve NO 0.85-0.90, 3-12h, stable3h<=3c, NO spread<=4c, depth<=100, queue1+sticky, hedge-yes, min-vol24=25",
+    "low sleeve NO 0.80-0.85, 24-48h, size300, min-edge3c, pair-cap0.98, spread<=4c, depth<=100, queue1+sticky, hedge-yes",
+    "shared exposure $7500, event cap $1000, 300 quote conditions",
+    "weather gate on",
+    "strict real 0/1 settlement only; unresolved inventory is never marked to zero or near-0/1"
+  ],
+  "historical_true_shared_replay": {
+    "window": "2026-10-14T12:00:00Z..2026-10-22T12:00:00Z",
+    "windows": 8,
+    "fills": 563,
+    "buy_usd": 14267.58,
+    "shares": 17512.01,
+    "realized_usd": 2155.18,
+    "settle_pnl_usd": 2155.18,
+    "edge_c": 12.307,
+    "positive_windows": "8/8",
+    "worst_window_usd": 125.32,
+    "max_inv_usd": 2568.92,
+    "max_event_usd": 970.2,
+    "unresolved_cost_usd": 67.15,
+    "strict_bounds_usd": [
+      2088.03,
+      2222.33
+    ]
+  },
+  "event_bootstrap": {
+    "method": "city-date event cluster, 20k resamples; shares from fills, PnL from per-window event_pnl",
+    "events": 157,
+    "positive_events": 142,
+    "negative_events": 15,
+    "edge_c": 12.307,
+    "edge_ci95_c": [
+      8.5937,
+      14.8955
+    ],
+    "top1_share_pct": 8.71,
+    "top5_share_pct": 29.94,
+    "worst_event_usd": -163.08,
+    "missing_settlement_shares": 79.0
+  },
+  "day_bootstrap": {
+    "method": "8 daily windows with replacement, 20k resamples",
+    "edge_ci95_c": [
+      9.4608,
+      14.4158
+    ],
+    "leave_one_window_out_edge_min_c": 11.535
+  },
+  "target_comparison": {
+    "target_long_run_clean_no_edge_c": 7.63,
+    "target_strict_upper_usd": 1812.71,
+    "edge_over_target_c": 4.677,
+    "event_ci_lower_over_target_c": 0.964,
+    "strict_lower_over_target_upper_usd": 275.32
+  },
+  "oos_10_13": {
+    "window": [
+      "2026-10-13T14:08:05Z",
+      "2026-10-14T12:00:00Z"
+    ],
+    "fills": 21,
+    "buy_usd": 1112.757,
+    "shares": 1315.229,
+    "realized_usd": 150.277,
+    "edge_c": 11.426,
+    "settlement_coverage": 1.0,
+    "note": "low sleeve dominated; q sleeve had no incremental fills"
+  },
+  "oos_10_22_max_end": {
+    "window": [
+      "2026-10-22T12:00:00Z",
+      "2026-10-23T12:00:00Z"
+    ],
+    "max_end": "2026-10-23T12:00:00Z",
+    "fills": 10,
+    "buy_usd": 53.545,
+    "shares": 75.15,
+    "realized_usd": 6.605,
+    "edge_c": 8.789,
+    "settlement_coverage": 1.0,
+    "note": "low sleeve mostly truncated; q-dominated small-sample check"
+  },
+  "queue_stress": {
+    "2x": {
+      "fills": 387,
+      "buy_usd": 12125.88,
+      "shares": 14725.43,
+      "realized_usd": 1933.75,
+      "edge_c": 13.132,
+      "positive_windows": "8/8",
+      "worst_window_usd": 96.96,
+      "strict_bounds_usd": [
+        1870.85,
+        1996.65
+      ],
+      "event_edge_ci95_c": [
+        9.1036,
+        15.8104
+      ]
+    },
+    "5x": {
+      "fills": 237,
+      "realized_usd": 1578.58,
+      "edge_c": 15.146,
+      "positive_windows": "8/8",
+      "strict_bounds_usd": [
+        1528.43,
+        1628.73
+      ],
+      "note": "still clears 200 fills and target edge, but absolute is below target upper"
+    },
+    "10x": {
+      "fills": 149,
+      "realized_usd": 1265.55,
+      "edge_c": 16.429,
+      "positive_windows": "8/8",
+      "strict_bounds_usd": [
+        1236.65,
+        1294.45
+      ],
+      "note": "fails 200-fill capacity gate; do not lower the gate"
+    }
+  },
+  "haircut_note": "The 12.31c local point estimate is not a long-run claim. The target's 24-48h clean-NO prior is about 7.1c; if the low sleeve realizes only that prior, the combined candidate is near 7.5c and does not yet prove a durable win. The forward gate remains required.",
+  "gate_plan": {
+    "120h": {
+      "min_age_h": 120,
+      "min_unit_c": 3.83,
+      "min_fills": 200,
+      "min_buy_usd": 2000,
+      "min_settlement_coverage": 0.95,
+      "realized_positive": true,
+      "eq_mkt_positive": true,
+      "max_drawdown_frac_max": 0.25
+    },
+    "30d": {
+      "min_unit_c": 4.0,
+      "positive_cohort_frac_min": 0.55,
+      "top_event_share_max": 0.25,
+      "same_capital_coverage": true
+    }
+  },
+  "decision": "Add only as an independent forward A/B. Do not replace the existing q8590/q200/q8090/full-q arms, do not lower any gate, and do not use marks or estimates for settlement."
+}

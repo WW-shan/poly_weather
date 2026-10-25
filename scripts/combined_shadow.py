@@ -67,6 +67,8 @@ COMBINED_CFG = cfg(
     ladder=0, ladder_budget=False,
 )
 
+SLEEVE_ORDER = ('q', 'low')
+
 
 def load_prewarm(st):
     path = 'data/state/prewarm_mid_hist.json'
@@ -132,12 +134,22 @@ def merge_rows(rows_by_sleeve, remaining):
     return list(groups.values()), used
 
 
-def order_rows(rows_by_sleeve):
-    """Order base rows from both sleeves before any ladder extras."""
+def order_rows(rows_by_sleeve, priority=None):
+    """Order base rows from both sleeves before any ladder extras.
+
+    ``priority`` is a research-only allocation control.  The live default
+    remains q-first so changing a replay to low-first cannot silently alter an
+    already-running arm.
+    """
+    order = tuple(priority or SLEEVE_ORDER)
+    rank = {sleeve: i for i, sleeve in enumerate(order)}
+    entries = sorted(
+        enumerate(rows_by_sleeve),
+        key=lambda item: (rank.get(item[1][0], len(rank)), item[0]))
     ordered = []
-    for sleeve, (base, _extra) in rows_by_sleeve:
+    for _pos, (sleeve, (base, _extra)) in entries:
         ordered.append((sleeve, base))
-    for sleeve, (_base, extra) in rows_by_sleeve:
+    for _pos, (sleeve, (_base, extra)) in entries:
         ordered.append((sleeve, extra))
     return ordered
 
@@ -199,6 +211,15 @@ def configure_sleeves(q_size=None, q_max_leg=None, q_min_leg=None,
         LOW_CFG['min_edge'] = float(low_min_edge)
 
 
+def configure_priority(priority):
+    """Set the research allocation order for the two sleeves."""
+    order = tuple(priority)
+    if sorted(order) != ['low', 'q']:
+        raise ValueError('sleeve priority must contain q and low exactly once')
+    global SLEEVE_ORDER
+    SLEEVE_ORDER = order
+
+
 def mark_equity(st, books, pys):
     """Mark open inventory at book mid and weather p_yes, for the carry gate.
 
@@ -242,6 +263,9 @@ def main():
                     help='override q sleeve max leg price (default 0.95)')
     ap.add_argument('--q-min-leg', type=float, default=None,
                     help='override q sleeve min leg price (default 0.80)')
+    ap.add_argument('--sleeve-priority', choices=('q-low', 'low-q'),
+                    default='q-low',
+                    help='shared quote/exposure allocation order (default q-low)')
     ap.add_argument('--low-size', type=float, default=None,
                     help='override low sleeve size/fav-size (default 100)')
     ap.add_argument('--low-min-edge', type=float, default=None,
@@ -266,6 +290,7 @@ def main():
     LOW_CFG['max_event_exposure'] = a.max_event
     configure_sleeves(a.q_size, a.q_max_leg, a.q_min_leg, a.low_size,
                       a.low_min_edge)
+    configure_priority(a.sleeve_priority.split('-'))
     os.makedirs(shadow.SHADOW, exist_ok=True)
 
     st = shadow.load_state()
@@ -283,7 +308,8 @@ def main():
           flush=True)
     print(f'sleeves: q_size={Q_CFG["size"]:g} q_max_leg={Q_CFG["max_leg_price"]:g} '
           f'low_size={LOW_CFG["size"]:g} '
-          f'low_min_edge={LOW_CFG["min_edge"]:g}', flush=True)
+          f'low_min_edge={LOW_CFG["min_edge"]:g} '
+          f'priority={"-".join(SLEEVE_ORDER)}', flush=True)
     ev = open(shadow.events_path(), 'a')
     t_end = time.time() + a.minutes * 60
 

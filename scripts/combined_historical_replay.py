@@ -39,8 +39,13 @@ def main():
     ap.add_argument('--exposure', type=float, default=7500.0)
     ap.add_argument('--max-event', type=float, default=500.0)
     ap.add_argument('--max-quotes', type=int, default=300)
+    ap.add_argument('--q-size', type=float, default=None,
+                    help='override the q sleeve size (default: live 200)')
     ap.add_argument('--q-max-leg', type=float, default=0.95)
     ap.add_argument('--q-min-leg', type=float, default=0.80)
+    ap.add_argument('--sleeve-priority', choices=('q-low', 'low-q'),
+                    default='q-low',
+                    help='shared quote/exposure allocation order')
     ap.add_argument('--low-size', type=float, default=100.0)
     ap.add_argument('--low-min-edge', type=float, default=0.02)
     ap.add_argument('--settle-cutoff', default='2026-10-27T12:00:00Z')
@@ -78,8 +83,10 @@ def main():
     if not books or not prints:
         raise SystemExit('no tape coverage for this window')
 
-    cs.configure_sleeves(q_max_leg=a.q_max_leg, q_min_leg=a.q_min_leg,
+    cs.configure_sleeves(q_size=a.q_size,
+                         q_max_leg=a.q_max_leg, q_min_leg=a.q_min_leg,
                          low_size=a.low_size, low_min_edge=a.low_min_edge)
+    cs.configure_priority(a.sleeve_priority.split('-'))
     for cfg in (cs.Q_CFG, cs.LOW_CFG):
         cfg['max_exposure'] = a.exposure
         cfg['max_event_exposure'] = a.max_event
@@ -115,6 +122,8 @@ def main():
         config=dict(exposure=a.exposure, max_event=a.max_event,
                     max_quotes=a.max_quotes, q_max_leg=a.q_max_leg,
                     q_min_leg=a.q_min_leg,
+                    q_size=a.q_size,
+                    sleeve_priority=a.sleeve_priority,
                     low_size=a.low_size, low_min_edge=a.low_min_edge,
                     settle_cutoff=a.settle_cutoff, max_end=a.max_end,
                     book_age=a.book_age,

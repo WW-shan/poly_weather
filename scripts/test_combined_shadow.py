@@ -70,6 +70,17 @@ def test_base_rows_precede_ladder_extras():
         ('q', 'q1', 0.89), ('low', 'l1', 0.79)]
 
 
+def test_low_priority_orders_low_base_first():
+    rows = [
+        ('q', ([_row('q1', 'no', 0.90, 10)], [_row('q1', 'no', 0.89, 10)])),
+        ('low', ([_row('l1', 'no', 0.80, 10)], [_row('l1', 'no', 0.79, 10)])),
+    ]
+    ordered = cs.order_rows(rows, priority=('low', 'q'))
+    assert [(s, r['cond'], r['price']) for s, rs in ordered for r in rs] == [
+        ('low', 'l1', 0.80), ('q', 'q1', 0.90),
+        ('low', 'l1', 0.79), ('q', 'q1', 0.89)]
+
+
 def test_combined_condition_cap_keeps_top_conditions():
     rows = [
         ('q', ([_row('a', 'no', 0.90, 10, 3.0)],
@@ -151,12 +162,13 @@ def test_sleeve_overrides_are_opt_in():
         assert cs.Q_CFG['size'] == q0['size']
         assert cs.LOW_CFG['size'] == low0['size']
         assert cs.LOW_CFG['min_edge'] == low0['min_edge']
-        cs.configure_sleeves(low_size=150, low_min_edge=0.03)
+        cs.configure_sleeves(q_size=100, low_size=150, low_min_edge=0.03)
         assert cs.Q_CFG['max_leg_price'] == q0['max_leg_price']
         assert cs.LOW_CFG['size'] == 150
         assert cs.LOW_CFG['fav_size'] == 150
         assert cs.LOW_CFG['min_edge'] == 0.03
-        assert cs.Q_CFG['size'] == q0['size']
+        assert cs.Q_CFG['size'] == 100
+        assert cs.Q_CFG['fav_size'] == 100
         cs.configure_sleeves(q_max_leg=0.90)
         assert cs.Q_CFG['max_leg_price'] == 0.90
         cs.configure_sleeves(q_min_leg=0.85)
@@ -165,6 +177,21 @@ def test_sleeve_overrides_are_opt_in():
     finally:
         cs.Q_CFG.clear(); cs.Q_CFG.update(q0)
         cs.LOW_CFG.clear(); cs.LOW_CFG.update(low0)
+
+
+def test_configure_priority_is_opt_in_and_validated():
+    old = cs.SLEEVE_ORDER
+    try:
+        cs.configure_priority(('low', 'q'))
+        assert cs.SLEEVE_ORDER == ('low', 'q')
+        try:
+            cs.configure_priority(('q', 'q'))
+        except ValueError:
+            pass
+        else:
+            raise AssertionError('duplicate sleeve priority accepted')
+    finally:
+        cs.configure_priority(old)
 
 
 def test_combined_fill_respects_shared_event_cap():
@@ -209,12 +236,14 @@ def main():
     test_same_price_rows_merge_and_keep_sleeve_sizes()
     test_shared_budget_drops_later_sleeve_row()
     test_base_rows_precede_ladder_extras()
+    test_low_priority_orders_low_base_first()
     test_combined_condition_cap_keeps_top_conditions()
     test_quote_combined_uses_both_sleeves_and_global_cap()
     test_fill_records_sleeve_allocation()
     test_partial_fill_keeps_sleeve_proportions()
     test_mark_equity_marks_both_book_and_weather()
     test_sleeve_overrides_are_opt_in()
+    test_configure_priority_is_opt_in_and_validated()
     test_combined_fill_respects_shared_event_cap()
     test_combined_fill_respects_shared_exposure_cap()
     print('combined shadow tests: OK')
