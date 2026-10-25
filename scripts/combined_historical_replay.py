@@ -59,6 +59,8 @@ def main():
     ap.add_argument('--q-min-leg', type=float, default=0.80)
     ap.add_argument('--q-min-hours', type=float, default=None)
     ap.add_argument('--q-max-hours', type=float, default=None)
+    ap.add_argument('--q-improve', type=int, default=None,
+                    help='override q sleeve tick improvement (default 0)')
     ap.add_argument('--sleeve-priority', choices=('q-low', 'low-q'),
                     default='q-low',
                     help='shared quote/exposure allocation order')
@@ -66,6 +68,8 @@ def main():
     ap.add_argument('--low-min-edge', type=float, default=0.02)
     ap.add_argument('--low-min-leg', type=float, default=None)
     ap.add_argument('--low-max-leg', type=float, default=None)
+    ap.add_argument('--low-improve', type=int, default=None,
+                    help='override low sleeve tick improvement (default 0)')
     ap.add_argument('--settle-cutoff', default='2026-10-27T12:00:00Z')
     ap.add_argument('--max-end', default=None,
                     help='only quote markets whose endDate is at/before this '
@@ -114,7 +118,8 @@ def main():
                          q_tail_size=a.q_tail_size,
                          q_tail_size_min=a.q_tail_size_min,
                          q_premium_size=a.q_premium_size,
-                         q_premium_size_min=a.q_premium_size_min)
+                         q_premium_size_min=a.q_premium_size_min,
+                         q_improve=a.q_improve, low_improve=a.low_improve)
     cs.configure_priority(a.sleeve_priority.split('-'))
     for cfg in (cs.Q_CFG, cs.LOW_CFG):
         cfg['max_exposure'] = a.exposure
@@ -158,6 +163,7 @@ def main():
                     q_tail_size_min=a.q_tail_size_min,
                     q_premium_size=a.q_premium_size,
                     q_premium_size_min=a.q_premium_size_min,
+                    q_improve=a.q_improve, low_improve=a.low_improve,
                     sleeve_priority=a.sleeve_priority,
                     low_size=a.low_size, low_min_edge=a.low_min_edge,
                     low_min_leg=a.low_min_leg, low_max_leg=a.low_max_leg,

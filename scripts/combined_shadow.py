@@ -195,7 +195,8 @@ def configure_sleeves(q_size=None, q_max_leg=None, q_min_leg=None,
                       q_base_size=None, q_fav_size=None,
                       q_fav_size_min=None, q_tail_size=None,
                       q_tail_size_min=None, q_premium_size=None,
-                      q_premium_size_min=None):
+                      q_premium_size_min=None, q_improve=None,
+                      low_improve=None):
     """Apply optional research overrides without changing the default arm.
 
     The low sleeve's min-edge is also its initiation edge.  Raising it from
@@ -229,6 +230,8 @@ def configure_sleeves(q_size=None, q_max_leg=None, q_min_leg=None,
         Q_CFG['min_hours_to_end'] = float(q_min_hours)
     if q_max_hours is not None:
         Q_CFG['max_hours_to_end'] = float(q_max_hours)
+    if q_improve is not None:
+        Q_CFG['improve'] = int(q_improve)
     if low_size is not None:
         LOW_CFG['size'] = float(low_size)
         LOW_CFG['fav_size'] = float(low_size)
@@ -240,6 +243,8 @@ def configure_sleeves(q_size=None, q_max_leg=None, q_min_leg=None,
                                       float(low_min_leg))
     if low_max_leg is not None:
         LOW_CFG['max_leg_price'] = float(low_max_leg)
+    if low_improve is not None:
+        LOW_CFG['improve'] = int(low_improve)
 
 
 def configure_priority(priority):
@@ -323,6 +328,10 @@ def main():
                     help='override low sleeve minimum leg price (default 0.80)')
     ap.add_argument('--low-max-leg', type=float, default=None,
                     help='override low sleeve maximum leg price (default 0.85)')
+    ap.add_argument('--q-improve', type=int, default=None,
+                    help='override q sleeve tick improvement (default 0)')
+    ap.add_argument('--low-improve', type=int, default=None,
+                    help='override low sleeve tick improvement (default 0)')
     ap.add_argument('--settle-fetch-cycles', type=int, default=40,
                     help='fetch real resolutions every N cycles; 0 disables')
     ap.add_argument('--books-file', default=shadow.BOOKS_FILE)
@@ -349,7 +358,8 @@ def main():
                       q_tail_size=a.q_tail_size,
                       q_tail_size_min=a.q_tail_size_min,
                       q_premium_size=a.q_premium_size,
-                      q_premium_size_min=a.q_premium_size_min)
+                      q_premium_size_min=a.q_premium_size_min,
+                      q_improve=a.q_improve, low_improve=a.low_improve)
     configure_priority(a.sleeve_priority.split('-'))
     os.makedirs(shadow.SHADOW, exist_ok=True)
 
@@ -371,8 +381,10 @@ def main():
           f'q_premium={Q_CFG["premium_size"]:g}@{Q_CFG["premium_size_min"]:g} '
           f'q_tail={Q_CFG["tail_size"]}@{Q_CFG["tail_size_min"]} '
           f'q_leg={Q_CFG["min_leg_price"]:g}-{Q_CFG["max_leg_price"]:g} '
+          f'q_improve={Q_CFG.get("improve", 0)} '
           f'low_size={LOW_CFG["size"]:g} '
           f'low_leg={LOW_CFG["min_leg_price"]:g}-{LOW_CFG["max_leg_price"]:g} '
+          f'low_improve={LOW_CFG.get("improve", 0)} '
           f'low_min_edge={LOW_CFG["min_edge"]:g} '
           f'priority={"-".join(SLEEVE_ORDER)}', flush=True)
     ev = open(shadow.events_path(), 'a')

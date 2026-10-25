@@ -16089,3 +16089,30 @@ MERGE：
 
 证据：`q3tier_base5_size_band_audit_2026-10-25.json`、
 `scripts/fill_size_band_audit.py`、`scripts/test_fill_size_band_audit.py`。
+
+## 471. base5 q improve1 容量实验：fills +250、绝对额 +$10，但 edge 10.303c 未过预注册门槛（2026-10-25 12:4x CST）
+
+针对 4×/5× FIFO 容量风险，预注册一个只改 q sleeve 的 1-tick 价格改进
+实验：`Q_CFG.improve 0 -> 1`，低带保持 join touch，其余 base5 参数完全
+不变。八窗 1× 结果：
+
+| 配置 | fills | 买入 | 股数 | realized | edge | 正窗 | 最差窗 | maxinv |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| base5 | 675 | $18,310 | 21,959 | **+$2,508.84** | **11.425c** | 8/8 | +$108.18 | $2,988 |
+| q improve1 | **925** | $20,013 | 24,449 | **+$2,519.08** | **10.303c** | **8/8** | **+$120.06** | **$3,144** |
+
+- fills **+250**、realized **+$10.24**、最差窗改善 **+$11.88**，但 unit
+  edge 从 **11.425c 降到 10.303c（−1.122c）**，低于预注册的 **10.5c**。
+  按预注册判 **FAIL**，不能因为绝对额略高就改判。
+- 归因明确：低带逐笔完全相同（209 个 clean NO / 11,784.8 股），增量全部
+  来自 q 腿；q 0.92 报 0.921 会被 `q_max_leg=0.92` 拒绝，且 0.899→0.900
+  可能跨过 premium 档位。q 腿多出来的成交把整体 edge 稀释。
+- 这是“用 edge 换容量”的失败，不是亏损或执行 bug。由于 1× 已失败，按
+  预注册不再跑 2×/4×/5×，不再扫相邻 tick/阈值，也不启动新前向臂。
+- `combined_shadow` / `combined_historical_replay` 新增的
+  `q_improve`、`low_improve` 默认均为空，现有 base5/base10/q8892 行为
+  完全不变。
+
+证据：`prereg_base5_qimprove1_low_join_2026-10-25.json`、
+`q3tier_base5_qimprove1_summary_2026-10-25.json`、
+`q3tier_base5_qimprove1_2026-10-25/`（运行文件不提交）。仍 **NO-GO**。

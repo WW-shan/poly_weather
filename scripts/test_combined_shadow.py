@@ -189,6 +189,13 @@ def test_sleeve_overrides_are_opt_in():
         cs.configure_sleeves(q_min_hours=3, q_max_hours=48)
         assert cs.Q_CFG['min_hours_to_end'] == 3
         assert cs.Q_CFG['max_hours_to_end'] == 48
+        assert cs.Q_CFG.get('improve') == q0.get('improve')
+        assert cs.LOW_CFG.get('improve') == low0.get('improve')
+        cs.configure_sleeves(q_improve=1)
+        assert cs.Q_CFG['improve'] == 1
+        assert cs.LOW_CFG.get('improve') == low0.get('improve')
+        cs.configure_sleeves(low_improve=1)
+        assert cs.LOW_CFG['improve'] == 1
         cs.configure_sleeves(low_min_leg=0.81, low_max_leg=0.84)
         assert cs.LOW_CFG['min_leg_price'] == 0.81
         assert cs.LOW_CFG['fav_size_min'] == 0.81
