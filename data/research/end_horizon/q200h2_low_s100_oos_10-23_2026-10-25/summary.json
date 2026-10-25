@@ -14,5 +14,5 @@
   "settlement_coverage": 1.0,
   "edge_c": -5.170872075209127
  },
- "decision": "FAIL single-window OOS: -$185.88 / -5.17c; Beijing -$244.31 and Moscow -$97.14. Forward arm remains running; 120h/30d gate unchanged."
+  "decision": "Provisional settled-subset result: -$185.88 / -5.17c; Beijing -$244.31 and Moscow -$97.14. unresolved_cost is $1,246.30, so this is not a complete strict 0/1 result. Forward arm remains running; 120h/30d gate unchanged."
 }

@@ -1,7 +1,7 @@
 {
   "preregistered_at": "2026-10-25T09:35:00Z",
   "name": "combined_qbase5_tail5_capmix_low_m3_s150_lowfirst",
-  "status": "REJECTED_OOS",
+  "status": "OOS_PARTIAL_UNRESOLVED",
   "research_only": true,
   "hypothesis": "Raising the q high-band dose to fav300/premium100/tail20 adds absolute capacity in the target-positive 0.88-0.95 band without reducing unit edge below the 3.83c target benchmark or worsening the worst 24h window.",
   "null_hypothesis": "The extra high-band size only adds correlated tail risk: OOS realized is non-positive, unit edge falls below 3.83c, or max inventory/drawdown breaches the existing $7.5K arm constraints.",
@@ -88,7 +88,7 @@
   "reject_if": "Any OOS or queue-3x condition fails. Do not scan additional size combinations or extra OOS windows after seeing 10-23.",
   "action_if_fail": "Keep tail5 unchanged and close the high-band dose route.",
   "data_policy": "Strict 0/1 settlement only. No marks, unresolved P&L, post-hoc thresholds, or OOS reuse for tuning.",
-  "decision": "Capmix failed the 10-23 OOS: -$62.21 / -3.51c versus tail5 baseline +$14.68 / 1.03c. High-band size amplified the Beijing event tail; the route is closed.",
+  "decision": "Provisional only. The 10-23 settled subset was -$62.21 / -3.51c versus tail5 baseline +$14.68 / 1.03c, but capmix still carried $629.84 unresolved cost (tail5 baseline $577.40). settlement_coverage=1.0 is gate coverage, not full settlement. Do not start a forward arm or treat this as a final rejection until strict 0/1 is rerun.",
   "oos_result": {
     "window": "2026-10-23",
     "verdict": "FAIL",

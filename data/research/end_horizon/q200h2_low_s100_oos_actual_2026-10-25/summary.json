@@ -1,0 +1,99 @@
+{
+  "name": "q200h2_low_s100_oos_actual",
+  "generated_cst": "2026-10-25 17:xx",
+  "method": "Same combined_historical_replay engine, weather gate, print dedup, queue_mult=1, full shared q+low inventory.",
+  "settled_subset_only": true,
+  "warning": "settlement_coverage=1.0 is gate coverage, not full settlement. realized values exclude unresolved positions; do not treat this file as a final strict 0/1 result.",
+  "windows": [
+    {
+      "window": "2026-10-13T12:00:00Z..2026-10-14T12:00:00Z",
+      "source": "13.json",
+      "fills": 25,
+      "shares": 1053.056204,
+      "realized_usd": 124.74224317400005,
+      "edge_c": 11.845734605633647,
+      "unresolved_cost_usd": 0.0,
+      "settlement_coverage": 1.0,
+      "strict_lower_bound_usd": 124.74224317400005
+    },
+    {
+      "window": "2026-10-22T12:00:00Z..2026-10-23T12:00:00Z",
+      "source": "22.json",
+      "fills": 85,
+      "shares": 2546.2972950000003,
+      "realized_usd": 69.99283935600002,
+      "edge_c": 2.748808612939284,
+      "unresolved_cost_usd": 80.44571931199971,
+      "settlement_coverage": 1.0,
+      "strict_lower_bound_usd": -10.452879955999691
+    },
+    {
+      "window": "2026-10-23T12:00:00Z..2026-10-24T12:00:00Z",
+      "source": "../q200h2_low_s100_oos_10-23_2026-10-25/23_combined.json",
+      "fills": 164,
+      "shares": 3594.7313440000007,
+      "realized_usd": -185.8789592456858,
+      "edge_c": -5.170872075209127,
+      "unresolved_cost_usd": 1246.3037323063127,
+      "settlement_coverage": 1.0,
+      "strict_lower_bound_usd": -1432.1826915519985
+    }
+  ],
+  "total": {
+    "fills": 274,
+    "shares": 7194.084843000001,
+    "realized_usd": 8.856123284314265,
+    "edge_c": 0.1231,
+    "unresolved_cost_usd": 1326.7494516183124,
+    "positive_windows": 2,
+    "windows": 3,
+    "strict_lower_bound_usd": -1317.8933283339982
+  },
+  "tail5_comparison": {
+    "sources": [
+      "../tail5_pair3c_q2_recheck_2026-10-25/13_base.json",
+      "../tail5_pair3c_q2_recheck_2026-10-25/22_base.json",
+      "../tail5_nocont_oos_2026-10-25/23_base.json"
+    ],
+    "windows": [
+      {
+        "window": "2026-10-13T12:00:00Z..2026-10-14T12:00:00Z",
+        "fills": 14,
+        "shares": 584.8419180000001,
+        "realized_usd": 57.96075454600003,
+        "edge_c": 9.910499360957232,
+        "unresolved_cost_usd": 0.0,
+        "strict_lower_bound_usd": 57.96075454600003
+      },
+      {
+        "window": "2026-10-22T12:00:00Z..2026-10-23T12:00:00Z",
+        "fills": 40,
+        "shares": 911.5849719999999,
+        "realized_usd": 60.619858557562104,
+        "edge_c": 6.649940534294164,
+        "unresolved_cost_usd": 1.9931274805619523,
+        "strict_lower_bound_usd": 58.62673107700015
+      },
+      {
+        "window": "2026-10-23T12:00:00Z..2026-10-24T12:00:00Z",
+        "fills": 96,
+        "shares": 1431.7029479999999,
+        "realized_usd": 14.682118581000001,
+        "edge_c": 1.0255003387057358,
+        "unresolved_cost_usd": 577.3972541899999,
+        "strict_lower_bound_usd": -562.7151356089998
+      }
+    ],
+    "total": {
+      "fills": 150,
+      "shares": 2928.129838,
+      "realized_usd": 133.26273168456214,
+      "edge_c": 4.551,
+      "unresolved_cost_usd": 579.3903816705619,
+      "positive_windows": 3,
+      "windows": 3,
+      "strict_lower_bound_usd": -446.12764998599965
+    }
+  },
+  "decision": "Provisional. q200h2+low s100 has higher 8-window history but a weaker settled-subset OOS and heavier single-event tail; tail5 is more stable on the settled subset. Neither is validated. Wait for full settlement, rerun strict 0/1, and keep both forward arms unchanged."
+}

@@ -1,7 +1,7 @@
 {
   "preregistered_at": "2026-10-25T09:20:00Z",
   "name": "combined_qbase5_tail5_low_m3_s150_lowfirst_nocont150",
-  "status": "REJECTED_OOS",
+  "status": "OOS_PARTIAL_UNRESOLVED",
   "research_only": true,
   "hypothesis": "When the low sleeve already holds NO at an average price <= 0.85, continuing to quote NO at the touch up to 150 shares, even when the two-touch pair edge is below 3c, adds capacity and realized edge without worsening the worst window. This is an inventory-continuation rule, not pair completion.",
   "null_hypothesis": "The continuation fills are adverse selection: OOS realized P&L is non-positive, unit edge falls below the target benchmark, or the worst event/window materially worsens.",
@@ -91,7 +91,7 @@
   "reject_if": "Any OOS or queue-3x condition fails. Do not scan continuation sizes, max-NO levels, or extra OOS windows after seeing the 10-23 result.",
   "action_if_fail": "Close the held-NO continuation route and keep tail5 unchanged.",
   "data_policy": "Strict 0/1 settlement only. No marks, unresolved P&L, post-hoc thresholds, or reuse of the OOS window for tuning.",
-  "decision": "NO continuation failed the 10-23 OOS: +$14.68 baseline vs +$13.73 continuation, unit edge 1.03c vs 0.97c; the increment was -$0.96. The route is closed.",
+  "decision": "Provisional only. The 10-23 settled subset was +$14.68 baseline vs +$13.73 continuation, unit edge 1.03c vs 0.97c, increment -$0.96; however baseline and continuation still carried $577.40 and $585.83 unresolved cost. settlement_coverage=1.0 is gate coverage, not full settlement. Do not start a forward arm or treat this as a final rejection until the positions settle and strict 0/1 is rerun.",
   "oos_result": {
     "window": "2026-10-23",
     "verdict": "FAIL",
