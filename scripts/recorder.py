@@ -16,7 +16,7 @@ parameter the P&L model is most sensitive to.
 import sys, os, json, time, argparse, signal, random
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import datetime
-from pmlib import fetch, atomic_write_json
+from pmlib import fetch, atomic_write_json, utc_epoch
 from scan import get_events, books, best
 
 CLOB = "https://clob.polymarket.com"
@@ -30,16 +30,7 @@ STOP = False
 signal.signal(signal.SIGINT, lambda *a: globals().__setitem__('STOP', True))
 
 def parse_end(s):
-    try:
-        # NB: strptime() yields a NAIVE datetime and .timestamp() would read it as
-        # LOCAL time, silently subtracting the UTC offset.  In CST that expelled
-        # every market ending 12:00Z at 12:00 local -- 8h early.  Snapshot proof:
-        # 11:38:46 1224 rows (615 with end 12:00Z) -> 12:02:19 615 rows / 0 such
-        # rows; the 609 evicted buckets were live until 20:00 CST.  Same idiom as
-        # pmlib/shadow/edge_ledger: mktime(naive) then subtract the local offset.
-        return time.mktime(time.strptime(s, '%Y-%m-%dT%H:%M:%SZ')) - time.timezone
-    except Exception:
-        return 0.0
+    return utc_epoch(s) or 0.0
 
 def universe(min_vol=50.0, max_spread=0.20, force=False):
     evs = get_events(force=force)

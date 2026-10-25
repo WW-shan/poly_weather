@@ -131,7 +131,7 @@ def main():
         # attempt 40 per call -- and the loop below used to stop at the first
         # zero-progress round, so the target cohort could be missed entirely
         # (observed 0/22 and 19/22 on successive runs).
-        end_ts = time.mktime(time.strptime(end, '%Y-%m-%dT%H:%M:%SZ')) - time.timezone
+        end_ts = pmlib.utc_epoch(end)
         shadow.time = FakeTime(time, (end_ts + 3660) - time.time())
         def faketch(url, **kw):
             c = url.rsplit('/', 1)[-1]

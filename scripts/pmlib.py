@@ -6,6 +6,7 @@ Falls back to the `smart-search` proxy fetcher when the SOCKS proxy is down.
 
 Responses are cached under data/raw/ keyed by a hash of the URL.
 """
+import datetime as dt
 import hashlib, json, os, re, subprocess, time, secrets
 
 PROXY = os.environ.get('PM_PROXY', 'socks5h://127.0.0.1:10808')
@@ -119,6 +120,15 @@ def breaker_cooldown():
     return max(0.0, _BREAKER['until'] - time.time())
 
 
+def utc_epoch(iso):
+    """Parse an ISO UTC timestamp without consulting the host timezone/DST."""
+    try:
+        return dt.datetime.strptime(iso, '%Y-%m-%dT%H:%M:%SZ').replace(
+            tzinfo=dt.timezone.utc).timestamp()
+    except (TypeError, ValueError, OverflowError):
+        return None
+
+
 # ---------------------------------------------------------------- resolution cache
 # A closed market's winner never changes, so cache it forever; an OPEN market is
 # never cached (it may close later).  This makes post-settlement analysis
@@ -223,9 +233,8 @@ def market_due(end_iso, now=None, grace=3600):
     """
     if not end_iso:
         return True
-    try:
-        end_ts = time.mktime(time.strptime(end_iso, '%Y-%m-%dT%H:%M:%SZ')) - time.timezone
-    except Exception:
+    end_ts = utc_epoch(end_iso)
+    if end_ts is None:
         return True
     return (now or time.time()) > end_ts + grace
 

@@ -26,6 +26,7 @@ import os, sys, re, json, time, argparse
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import post_settle
+from pmlib import utc_epoch
 
 ARMS = ['data/shadow', 'data/shadow_vg']
 ROW_RE = re.compile(r'^  end (\S+)\s+n\s+(\d+)\s+cost \$\s*([+-]?[\d.]+)\s+model \$\s*'
@@ -65,7 +66,10 @@ def with_cmd(secs, needle):
 
 
 def parse_end(iso):
-    return time.mktime(time.strptime(iso, '%Y-%m-%dT%H:%M:%SZ')) - time.timezone
+    parsed = utc_epoch(iso)
+    if parsed is None:
+        raise ValueError(f'invalid UTC end timestamp: {iso!r}')
+    return parsed
 
 
 def check_marker(cohort, report_path, in_chain=False):

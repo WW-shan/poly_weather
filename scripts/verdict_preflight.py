@@ -22,6 +22,7 @@ import os, sys, json, glob, time, shutil, argparse
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import watchdog, post_settle, ledger_audit
+from pmlib import utc_epoch
 
 
 def check_supervision():
@@ -75,10 +76,7 @@ def check_prereg(cohort):
         except Exception:
             continue
         frozen = pre.get('ts', 0)
-        try:
-            end_ts = time.mktime(time.strptime(cohort, '%Y-%m-%dT%H:%M:%SZ')) - time.timezone
-        except Exception:
-            end_ts = 0
+        end_ts = utc_epoch(cohort) or 0
         if frozen and end_ts and frozen >= end_ts:
             continue                       # post-close freeze: not scoreable (77.1)
         rs = [r for r in pre.get('rows', []) if (r.get('end') or '') == cohort]

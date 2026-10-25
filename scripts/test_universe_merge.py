@@ -13,6 +13,7 @@ with the current file, so an already-clobbered universe.json can be repaired.
 Run: python3 scripts/test_universe_merge.py
 """
 import sys, os, json, tempfile
+import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from recorder import merge_universe, parse_end
 import rebuild_universe as rb
@@ -67,6 +68,36 @@ def test_parse_end_is_utc():
     assert merge_universe([row12], [], now=noon_cst) == [row12], \
         "12Z cohort must survive local noon"
     print("parse_end: UTC-exact (12Z cohort survives local noon): OK")
+
+def test_utc_end_conversion_is_dst_safe():
+    import calendar
+    import datetime
+    import pmlib
+    import shadow
+    import criterion1
+    import verdict_check
+
+    iso = '2026-10-14T12:00:00Z'
+    expected = calendar.timegm(datetime.datetime.strptime(
+        iso, '%Y-%m-%dT%H:%M:%SZ').timetuple())
+    old_tz = os.environ.get('TZ')
+    try:
+        os.environ['TZ'] = 'America/Los_Angeles'
+        time.tzset()
+        assert parse_end(iso) == expected
+        assert pmlib.utc_epoch(iso) == expected
+        assert criterion1.parse_end(iso) == expected
+        assert verdict_check.parse_end(iso) == expected
+        assert pmlib.market_due(iso, now=expected - 1, grace=0) is False
+        assert pmlib.market_due(iso, now=expected + 1, grace=0) is True
+        shadow._END_EPOCH.clear()
+        assert shadow.end_epoch(iso) == expected
+    finally:
+        if old_tz is None:
+            os.environ.pop('TZ', None)
+        else:
+            os.environ['TZ'] = old_tz
+        time.tzset()
 
 def test_rebuild_unions_recent_snapshots():
     d = tempfile.mkdtemp(prefix='rebuild_uni_test_')

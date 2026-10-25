@@ -22,7 +22,7 @@ Brier score of our p_yes against the realised winner.
 import os, sys, json, glob, time, math, hashlib, argparse
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from pmlib import fetch, resolved_winner, market_due
+from pmlib import fetch, resolved_winner, market_due, utc_epoch
 
 
 def clob_yes(cond):
@@ -195,10 +195,7 @@ def verify(path):
     kept, stale = [], 0
     for r in pre['rows']:
         end = r.get('end') or ''
-        try:
-            end_ts = time.mktime(time.strptime(end, '%Y-%m-%dT%H:%M:%SZ')) - time.timezone
-        except Exception:
-            end_ts = None
+        end_ts = utc_epoch(end)
         if end_ts is not None and frozen_ts and end_ts <= frozen_ts:
             stale += 1
             continue

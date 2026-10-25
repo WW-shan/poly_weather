@@ -19,6 +19,7 @@ import sys, os, json, glob, argparse, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from calibrate_weather import closed_events
+from pmlib import utc_epoch
 
 def load_ledger():
     p = 'data/weather/pyes_ledger.jsonl'
@@ -61,10 +62,7 @@ def winners():
             if not (py > 0.99 or py < 0.01):
                 continue
             end = m.get('endDate') or ''
-            try:
-                end_ts = time.mktime(time.strptime(end, '%Y-%m-%dT%H:%M:%SZ')) - time.timezone
-            except Exception:
-                end_ts = None
+            end_ts = utc_epoch(end)
             out[cid] = (1 if py > 0.99 else 0, end_ts)
     return out
 

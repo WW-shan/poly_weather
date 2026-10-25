@@ -8,10 +8,28 @@ checker (or a renamed anchor in a producer) is caught here.
 Run: python3 scripts/test_verdict_check.py
 """
 import os, sys, json, tempfile, shutil
+import calendar, datetime, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import verdict_check as vc
 
 COHORT = '2026-10-15T12:00:00Z'
+
+
+def test_parse_end_is_independent_of_dst_timezone():
+    iso = '2026-10-14T12:00:00Z'
+    expected = calendar.timegm(datetime.datetime.strptime(
+        iso, '%Y-%m-%dT%H:%M:%SZ').timetuple())
+    old_tz = os.environ.get('TZ')
+    try:
+        os.environ['TZ'] = 'America/Los_Angeles'
+        time.tzset()
+        assert vc.parse_end(iso) == expected
+    finally:
+        if old_tz is None:
+            os.environ.pop('TZ', None)
+        else:
+            os.environ['TZ'] = old_tz
+        time.tzset()
 
 GOOD = """POST-SETTLEMENT VERDICT  cohort end 2026-10-15T12:00:00Z
 generated 2026-10-16 12:31:00

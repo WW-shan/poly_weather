@@ -83,12 +83,10 @@ _END_EPOCH = {}
 
 def end_epoch(iso):
     """ISO endDate -> epoch, cached (called for every bucket every cycle)."""
+    from pmlib import utc_epoch
     e = _END_EPOCH.get(iso)
     if e is None:
-        try:
-            e = time.mktime(time.strptime(iso, '%Y-%m-%dT%H:%M:%SZ')) - time.timezone
-        except Exception:
-            e = 0.0
+        e = utc_epoch(iso) or 0.0
         _END_EPOCH[iso] = e
     return e
 
@@ -785,16 +783,15 @@ def settle(st, events_fh, universe_end, fetch=True):
     desk calls it every cycle so a settled cohort converges in minutes; the
     network pass stays on its slower 40-cycle rotation.
     """
-    from pmlib import fetch as pmfetch, resolved_cache, remember_resolution
+    from pmlib import fetch as pmfetch, resolved_cache, remember_resolution, utc_epoch
     now = time.time()
     due = []
     for cond, pos in list(st['positions'].items()):
         if pos['yes'] <= 0 and pos['no'] <= 0: continue
         end_iso = pos.get('end') or universe_end.get(cond)
         if not end_iso: continue
-        try:
-            end_ts = time.mktime(time.strptime(end_iso, '%Y-%m-%dT%H:%M:%SZ')) - time.timezone
-        except Exception: continue
+        end_ts = utc_epoch(end_iso)
+        if end_ts is None: continue
         if now > end_ts + 3600: due.append(cond)
     cache = resolved_cache()
     got = 0

@@ -23,13 +23,16 @@ numbers land in the post_settle report automatically.
 import os, sys, json, glob, math, time, argparse
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from pmlib import resolved_winner, market_due
+from pmlib import resolved_winner, market_due, utc_epoch
 
 PREREG_DIR = 'data/prereg'
 
 
 def parse_end(iso):
-    return time.mktime(time.strptime(iso, '%Y-%m-%dT%H:%M:%SZ')) - time.timezone
+    parsed = utc_epoch(iso)
+    if parsed is None:
+        raise ValueError(f'invalid UTC end timestamp: {iso!r}')
+    return parsed
 
 
 FREEZE_TOL = 300              # the two arms freeze seconds apart, not hours
