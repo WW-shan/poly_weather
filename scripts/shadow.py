@@ -21,7 +21,7 @@ Honest limitations (documented): queue position at our price is ignored
 (assume fill), and our replacement cadence (one cycle) differs from a real
 desk's re-quoting behaviour.
 """
-import sys, os, json, re, time, glob, argparse, signal, random, math
+import sys, os, json, re, time, glob, argparse, signal, random, math, shutil
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from quote_engine import quote_bucket
 from weather import WDIR as WDIR_
@@ -364,7 +364,26 @@ def end_offsets(paths):
             for p in paths}
 
 
-def load_state():
+def _state_json_constant(value):
+    raise ValueError(f'non-finite JSON constant {value!r}')
+
+
+def _preserve_corrupt_state(path):
+    """Keep one forensic copy per corrupt state revision.
+
+    The copy is keyed by the source mtime so a watchdog restart loop cannot
+    fill the disk with identical ``.corrupt-*`` files.  The source itself is
+    never replaced here: strict callers must keep refusing to start until an
+    operator has recovered the ledger.
+    """
+    stamp = int(os.path.getmtime(path))
+    bad = f'{path}.corrupt-{stamp}'
+    if not os.path.exists(bad):
+        shutil.copy2(path, bad)
+    return bad
+
+
+def load_state(strict=True):
     p = os.path.join(SHADOW, 'state.json')
     defaults = dict(
         cash=0.0, realized=0.0, positions={}, intervals=[],
@@ -373,14 +392,28 @@ def load_state():
         fills_count=0, cycle=0, started=time.time())
     if os.path.exists(p):
         try:
-            st = json.load(open(p))
+            with open(p) as fh:
+                st = json.load(fh, parse_constant=_state_json_constant)
             if not isinstance(st, dict):
                 raise ValueError('state is not an object')
             for k, v in defaults.items():
                 st.setdefault(k, v)
             st['_state_mtime'] = os.path.getmtime(p)
             return st
-        except Exception: pass
+        except Exception as e:
+            bad = _preserve_corrupt_state(p)
+            if strict:
+                print(f"REFUSED: paper state is unreadable "
+                      f"({type(e).__name__}: {str(e)[:120]}); preserving "
+                      f"{p} and forensic copy {bad}", flush=True)
+                raise SystemExit(2)
+            try:
+                os.replace(p, bad)
+            except Exception:
+                pass
+            print(f"WARN: paper state unreadable ({type(e).__name__}: "
+                  f"{str(e)[:80]}) -> moved to {bad}; starting empty "
+                  "(explicit non-strict load)", flush=True)
     return defaults
 
 

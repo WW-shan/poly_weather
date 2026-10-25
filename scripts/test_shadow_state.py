@@ -11,7 +11,7 @@ Locks two failure modes that would otherwise crash or silently freeze the desk:
      position that never recorded 'end' could never be redeemed by settle().
 Run: python3 scripts/test_shadow_state.py
 """
-import sys, os, json, tempfile
+import sys, os, json, tempfile, glob
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import shadow
 from pmlib import atomic_write_json
@@ -137,6 +137,43 @@ def test_load_state_backfills_legacy_defaults():
     print("legacy state defaults backfilled             : OK")
 
 
+def test_load_state_corruption_fails_closed():
+    """A corrupt paper ledger must never be silently replaced by an empty one."""
+    d = tempfile.mkdtemp()
+    real = shadow.SHADOW
+    shadow.SHADOW = d
+    p = os.path.join(d, 'state.json')
+    try:
+        with open(p, 'w') as fh:
+            fh.write('{torn')
+        for _ in range(2):
+            try:
+                shadow.load_state()
+            except SystemExit as e:
+                assert e.code == 2, e.code
+            else:
+                raise AssertionError('corrupt paper state was accepted')
+        assert os.path.exists(p), 'strict load must preserve the original'
+        copies = glob.glob(p + '.corrupt-*')
+        assert len(copies) == 1, copies
+
+        st = shadow.load_state(strict=False)
+        assert st['positions'] == {} and st['cash'] == 0.0, st
+        assert not os.path.exists(p), 'non-strict load must quarantine'
+        assert len(glob.glob(p + '.corrupt-*')) == 1
+
+        atomic_write_json(p, [])
+        try:
+            shadow.load_state()
+        except SystemExit as e:
+            assert e.code == 2, e.code
+        else:
+            raise AssertionError('non-object paper state was accepted')
+    finally:
+        shadow.SHADOW = real
+    print("corrupt paper state: preserved, strict refusal, no reset : OK")
+
+
 def test_atomic_write():
     d = tempfile.mkdtemp()
     p = os.path.join(d, 'x.json')
@@ -187,6 +224,7 @@ def main():
     test_highest_only_filter()
     test_end_map_persisted_and_history_backfill()
     test_load_state_backfills_legacy_defaults()
+    test_load_state_corruption_fails_closed()
     test_atomic_write()
     test_stale_intervals_expire_after_gap()
     test_tail_jsonl_never_replays_a_truncated_tape()
