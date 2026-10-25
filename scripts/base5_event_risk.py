@@ -9,8 +9,12 @@ bound on the full mark-to-market risk.
 
 Run:
   python3 scripts/base5_event_risk.py \
-    --glob 'data/research/end_horizon/q3tier_base5_2026-10-25/q1/*.json' \
+    --glob 'data/research/_quarantine_2026-10-26/pre_clean_tape/remaining_2026-10-26/q3tier_base5_2026-10-25/q1/*.json' \
     --json data/research/end_horizon/base5_30d_event_risk_2026-10-25.json
+
+The old default glob pointed at pre-clean-tape replay output.  It is now
+quarantined, so callers must pass an explicit glob.  The quarantine path above
+is for historical reproduction only; its numbers are not current B evidence.
 """
 import argparse
 import collections
@@ -120,8 +124,9 @@ def main(argv=None):
     ap.add_argument('--seed', type=int, default=20261025)
     ap.add_argument('--json', default=None)
     a = ap.parse_args(argv)
-    globs = a.glob or [
-        'data/research/end_horizon/q3tier_base5_2026-10-25/q1/*.json']
+    globs = a.glob
+    if not globs:
+        raise SystemExit('--glob is required; the old pre-clean default was quarantined')
     paths = sorted({p for pattern in globs for p in glob.glob(pattern)})
     if not paths:
         raise SystemExit('no replay files matched')

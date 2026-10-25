@@ -13,9 +13,14 @@ booked fill events up to the requested end time and excludes pre-start fills.
 
 Run:
   python3 scripts/live_fill_calibration.py \
+    --historical-json-glob 'data/research/_quarantine_2026-10-26/pre_clean_tape/remaining_2026-10-26/q200_cap100_ym0_8w_2026-10-25/*.json' \
+    --historical-log-glob 'data/research/_quarantine_2026-10-26/pre_clean_tape/remaining_2026-10-26/q200_cap100_ym0_8w_2026-10-25/*.log' \
     --live 'q200|data/shadow_h12q200m3c500_8095|2026-10-24T02:09:43Z' \
     --live 'd100|data/shadow_h12q200m3c500d100_8095|2026-10-24T03:37:32Z' \
     --json data/research/end_horizon/live_fill_calibration_2026-10-25.json
+
+The old historical glob defaults pointed at pre-clean-tape replay output.  They
+are now quarantined, so both historical globs are required.
 """
 import argparse
 import datetime as dt
@@ -101,12 +106,8 @@ def booked_fills(state_dir, start, end):
 
 def main(argv=None):
     ap = argparse.ArgumentParser()
-    ap.add_argument('--historical-json-glob',
-                    default='data/research/end_horizon/'
-                            'q200_cap100_ym0_8w_2026-10-25/*.json')
-    ap.add_argument('--historical-log-glob',
-                    default='data/research/end_horizon/'
-                            'q200_cap100_ym0_8w_2026-10-25/*.log')
+    ap.add_argument('--historical-json-glob', default=None)
+    ap.add_argument('--historical-log-glob', default=None)
     ap.add_argument('--historical-hours', type=float, default=192.0)
     ap.add_argument('--live', action='append', type=parse_live_spec,
                     required=True)
@@ -117,6 +118,10 @@ def main(argv=None):
                             'allow_5954_universe_hist_20261023T1630Z.json')
     ap.add_argument('--json', default=None)
     a = ap.parse_args(argv)
+
+    if not a.historical_json_glob or not a.historical_log_glob:
+        raise SystemExit('--historical-json-glob and --historical-log-glob are '
+                         'required; the old pre-clean defaults were quarantined')
 
     end = psr.epoch(a.end) if a.end else int(time.time())
     starts = [psr.epoch(x['start']) for x in a.live]
