@@ -64,6 +64,17 @@ def main():
     assert '**5/6**' in d5 and 'ACCEPTED (6/6' not in d5.split('## 1')[1].split('## 2')[0]
     print("compose_draft refuses fake ACCEPTED : OK")
 
+    # A cohort with no event-log P&L is UNKNOWN, not a 0-vs-0 symmetric win.
+    real_pnl, real_cov = fw.bs.cohort_batch_pnl, fw.bs.cohort_coverage
+    fw.bs.cohort_batch_pnl = lambda _c: (0.0, 0.0)
+    fw.bs.cohort_coverage = lambda _c: (1, 1)
+    try:
+        d0 = fw.compose_draft('2026-10-16', 'x.txt', r, {}, '', '', '', 'now')
+    finally:
+        fw.bs.cohort_batch_pnl, fw.bs.cohort_coverage = real_pnl, real_cov
+    assert '本批 cohort Δbatch' not in d0, d0
+    print("compose_draft: no-event batch is not 0-vs-0 : OK")
+
     st = fw.compose_status('10-17 04:30:00',
                            'completed batches: 2\nCONCLUSION-READY: no -- batches 2/4',
                            {'2026-10-16T12:00:00Z': dict(res=87, tot=203, pct=43, done=False),

@@ -163,6 +163,13 @@ def main():
     ok, why = bs.final_gate(six)
     assert not ok and 'coverage' in why, why
     six[0]['coverage_pct'] = 100.0
+    # Criterion-1 verdict text is case-insensitive; a lowercase MODEL BETTER
+    # must still trigger the recheck gate.
+    flip = [dict(r) for r in six]
+    flip[0]['c1_verdict'] = 'model better'
+    flip[0]['c1_t'] = 2.5
+    ok, why = bs.final_gate(flip)
+    assert not ok and 'MODEL BETTER' in why, why
     eight = four_two + [frow('g', 11), frow('h', 12)]
     ok, why = bs.final_gate(eight)
     assert ok and '同向' in why, why

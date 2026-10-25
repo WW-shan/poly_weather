@@ -340,7 +340,8 @@ def final_gate(rows):
         return False, f"acceptance not 6/6 ({bad_acc})"
     c1 = [r for r in rows if 'c1_verdict' in r]
     flip = [r['cohort'] for r in c1
-            if 'MODEL BETTER' in r.get('c1_verdict', '') and abs(r.get('c1_t', 0)) >= 2]
+            if 'MODEL BETTER' in r.get('c1_verdict', '').upper()
+            and abs(r.get('c1_t', 0)) >= 2]
     if flip:
         return False, f"criterion 1 MODEL BETTER with |t|>=2 ({flip}); recheck required"
     primary = rows[:6]
@@ -435,6 +436,8 @@ def main():
     print(f"\nCONCLUSION-READY: {'YES' if ok else 'no'} -- {why}")
     fok, fwhy = final_gate(rows)
     print(f"FINAL-GATE: {'READY' if fok else 'no'} -- {fwhy}")
+    print("  note: FINAL-GATE is the pre-registered 10-14..10-21 rule; "
+          "CONCLUSION-READY still requires every completed cohort to settle.")
     if a.json:
         json.dump(dict(batches=rows, conclusion_ready=ok, reason=why),
                   open(a.json, 'w'), indent=1)

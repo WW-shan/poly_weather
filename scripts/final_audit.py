@@ -63,6 +63,13 @@ def add(name, ok, detail):
     print(f"  [{'PASS' if ok else 'FAIL'}] {name:<16} {detail}", flush=True)
 
 
+def coverage_label(row):
+    res, tot = row.get('coverage_resolved'), row.get('coverage_total')
+    if res is not None and tot is not None:
+        return f'{res}/{tot}'
+    return row.get('coverage_pct')
+
+
 def run(cmd, timeout=600):
     try:
         r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
@@ -87,7 +94,7 @@ def main():
     add('batches', n >= 8, f"{n} reports with .done (need >=8)")
 
     # 2. coverage
-    inc = [(r['cohort'][:10], r.get('coverage_pct')) for r in rows
+    inc = [(r['cohort'][:10], coverage_label(r)) for r in rows
            if r.get('coverage_pct') is None or not bs.coverage_complete(r)]
     add('coverage', not inc, "all 100%" if not inc else f"incomplete: {inc}")
 
@@ -97,7 +104,7 @@ def main():
 
     # 4. criterion 1
     flips = [r['cohort'][:10] for r in rows
-             if 'MODEL BETTER' in r.get('c1_verdict', '')
+             if 'MODEL BETTER' in r.get('c1_verdict', '').upper()
              and abs(r.get('c1_t') or 0) >= 2]
     add('criterion 1', not flips, "no significant MODEL-better" if not flips
         else f"recheck required: {flips}")

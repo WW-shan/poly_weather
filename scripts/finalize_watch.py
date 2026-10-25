@@ -89,7 +89,10 @@ def compose_draft(tag, txt, r, meta, bs_out, acc_out, prev_out, now):
     # realized line is era-cumulative and must not drive the branch.
     try:
         batch_sym, batch_vg = bs.cohort_batch_pnl(cohort)
-        r = dict(r, batch_sym=batch_sym, batch_vg=batch_vg)
+        # No events at all is unknown, not a 0-vs-0 "symmetric win".  Leave the
+        # report fallback in place so the draft cannot fabricate a branch.
+        if abs(batch_sym) + abs(batch_vg) > 1e-9:
+            r = dict(r, batch_sym=batch_sym, batch_vg=batch_vg)
     except Exception:
         pass
     br_key, br_text = choose_branch(r)
