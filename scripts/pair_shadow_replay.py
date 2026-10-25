@@ -305,6 +305,51 @@ def account_residuals(positions, ends, settled, marks, settle_cutoff,
     return out
 
 
+def marked_equity_pnl(st, books, initial_cash):
+    """Mark a replay portfolio to book mid, excluding the injected cash.
+
+    The live gate's ``eq_mkt`` starts from cash and adds the current value of
+    open positions; its cash component is therefore already net of fills and
+    merges.  Subtracting ``initial_cash`` makes this the same P&L series for a
+    replay that seeds the account with a fixed exposure budget.
+    """
+    pnl = float(st.get('cash') or 0.0) - float(initial_cash)
+    for cond, pos in (st.get('positions') or {}).items():
+        b = (books or {}).get(cond) or {}
+        try:
+            mid = (float(b['yes_bid']) + float(b['yes_ask'])) / 2.0
+        except (KeyError, TypeError, ValueError):
+            mid = 0.5
+        pnl += float(pos.get('yes') or 0.0) * mid
+        pnl += float(pos.get('no') or 0.0) * (1.0 - mid)
+    return pnl
+
+
+def gate_settlement_coverage(positions, ends, settled, now, grace=3600):
+    """Gate-style coverage: settled cost / (settled + due-open cost).
+
+    Markets ending in the future are excluded from the denominator, matching
+    ``carry_gate.settle_coverage``.  A market that has ended but still lacks a
+    strict 0/1 winner stays in due-open and is never marked as settled.
+    """
+    settled_cost = due_open = future_open = 0.0
+    for cond, pos in (positions or {}).items():
+        cost = float(pos.get('yes_cost') or 0.0) + float(pos.get('no_cost') or 0.0)
+        if cost <= 1e-12:
+            continue
+        end = ends.get(cond)
+        if end is not None and end <= float(now) and cond in (settled or {}):
+            settled_cost += cost
+        elif end is None or end + grace <= float(now):
+            due_open += cost
+        else:
+            future_open += cost
+    denom = settled_cost + due_open
+    return dict(settled_cost=settled_cost, due_open_cost=due_open,
+                future_open_cost=future_open,
+                coverage=(settled_cost / denom if denom > 1e-12 else 1.0))
+
+
 def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
              size=5.0, exposure=8000.0, pair_cap=0.99, min_edge=0.01,
              improve=1,
@@ -360,6 +405,9 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
     max_inv_cost = 0.0
     max_event_inv = 0.0
     min_cash = initial_cash
+    peak_eq_mkt = 0.0
+    maxdd_mkt = 0.0
+    min_eq_mkt = 0.0
     persistent = {}
     event_of = {b['cond']: event_key(b.get('slug', '')) for b in books}
     st['_event_of'] = event_of
@@ -628,6 +676,10 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
             if complete_naked:
                 take_completions()
             refresh_event_peak()
+            eq_now = marked_equity_pnl(st, latest, initial_cash)
+            peak_eq_mkt = max(peak_eq_mkt, eq_now)
+            maxdd_mkt = max(maxdd_mkt, peak_eq_mkt - eq_now)
+            min_eq_mkt = min(min_eq_mkt, eq_now)
         settled = json.load(open('data/settled_cache.json'))
         marks = {c: ((float(b['yes_bid']) + float(b['yes_ask'])) / 2.0,
                      (float(b['no_bid']) + float(b['no_ask'])) / 2.0)
@@ -653,10 +705,16 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
         unresolved_cost = acc['unresolved_cost']
         both = sum(1 for p in st['positions'].values()
                    if p['yes'] > 1e-9 and p['no'] > 1e-9)
+        gate_cov = gate_settlement_coverage(
+            st['positions'], ends, settled, end)
     finally:
         shadow.time.time = real_time
         shadow.CFG.clear(); shadow.CFG.update(saved_cfg)
     realized_total = sum(merge_pnl) + settle_pnl
+    eq_mkt_end = realized_total + mark_pnl
+    peak_eq_mkt = max(peak_eq_mkt, eq_mkt_end)
+    maxdd_mkt = max(maxdd_mkt, peak_eq_mkt - eq_mkt_end)
+    min_eq_mkt = min(min_eq_mkt, eq_mkt_end)
     merge_cost = st.get('merged_cost', 0.0)
     closed_cost = merge_cost + settled_cost
     event_count = len(refresh_event_peak())
@@ -671,6 +729,12 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                 total=realized_total + mark_pnl,
                 realized_total=realized_total, merge_cost=merge_cost,
                 closed_cost=closed_cost,
+                eq_mkt_end=eq_mkt_end, maxdd_mkt=maxdd_mkt,
+                maxdd_mkt_frac=(maxdd_mkt / exposure if exposure else 0.0),
+                min_eq_mkt=min_eq_mkt,
+                settlement_coverage=gate_cov['coverage'],
+                due_open_cost=gate_cov['due_open_cost'],
+                future_open_cost=gate_cov['future_open_cost'],
                 realized_roi=(realized_total / closed_cost if closed_cost else 0.0),
                 unresolved_cost=unresolved_cost,
                 cash=st['cash'], min_cash=min_cash,

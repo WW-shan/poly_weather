@@ -482,5 +482,41 @@ def test_gated_quote_fn_receives_historical_pyes(monkeypatch):
     print('gated quote_fn receives historical p_yes      : OK')
 
 
+def test_marked_equity_matches_live_definition():
+    st = dict(cash=7940.0,
+              positions={'c': dict(yes=150.0, no=0.0,
+                                   yes_cost=60.0, no_cost=0.0)})
+    books = {'c': dict(yes_bid=0.41, yes_ask=0.43,
+                       no_bid=0.57, no_ask=0.59)}
+    # -$60 cash outflow + 150 * 0.42 mark = +$3 P&L.
+    assert abs(pr.marked_equity_pnl(st, books, 8000.0) - 3.0) < 1e-9
+
+
+def test_gate_settlement_coverage_excludes_future_markets():
+    positions = {
+        'settled': dict(yes=0.0, no=10.0, yes_cost=0.0, no_cost=8.0),
+        'due': dict(yes=0.0, no=10.0, yes_cost=0.0, no_cost=8.0),
+        'future': dict(yes=0.0, no=10.0, yes_cost=0.0, no_cost=8.0),
+    }
+    ends = {'settled': 90, 'due': 90, 'future': 500}
+    coverage = pr.gate_settlement_coverage(
+        positions, ends, {'settled': {'no': True}}, now=100, grace=0)
+    assert coverage['settled_cost'] == 8.0
+    assert coverage['due_open_cost'] == 8.0
+    assert coverage['future_open_cost'] == 8.0
+    assert coverage['coverage'] == 0.5
+
+
+def test_simulate_exposes_gate_equity_and_coverage(monkeypatch):
+    out = run(False, monkeypatch)
+    assert abs(out['eq_mkt_end'] - 3.0) < 1e-9, out
+    assert out['maxdd_mkt'] == 0.0, out
+    # The synthetic market ends after the replay, so it is future-open: the
+    # gate excludes it from the due denominator and coverage is vacuously 1.
+    assert out['settlement_coverage'] == 1.0, out
+    assert out['due_open_cost'] == 0.0, out
+    assert out['future_open_cost'] == 60.0, out
+
+
 if __name__ == '__main__':
     raise SystemExit('run with pytest')
