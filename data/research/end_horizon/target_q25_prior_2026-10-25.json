@@ -1,0 +1,306 @@
+{
+ "generated_utc": "2026-10-25T01:01:38Z",
+ "method": "strict clean single-leg NO target activity rows; exact bands/horizons; 20k city-date event bootstrap; all available activity files",
+ "files": 56,
+ "sleeves": {
+  "low_0.80-0.85_24-48h": {
+   "fills": 228,
+   "shares": 1337.4,
+   "edge_c": 5.1466,
+   "win_rate": 0.8719,
+   "avg_price": 0.8204,
+   "fills_per_file": 4.071,
+   "shares_per_file": 23.88,
+   "events": 71,
+   "positive_events": 65,
+   "negative_events": 6,
+   "worst_event": -50.61,
+   "best_event": 14.96,
+   "top1_pct": 7.36,
+   "top5_pct": 27.3,
+   "edge_ci95_c": [
+    -7.034,
+    16.077
+   ],
+   "monthly": {
+    "2026-05": {
+     "fills": 23,
+     "shares": 150.46,
+     "edge_c": 18.3295,
+     "win_rate": 1.0,
+     "avg_price": 0.8167,
+     "fills_per_file": 0.411,
+     "shares_per_file": 2.69
+    },
+    "2026-06": {
+     "fills": 82,
+     "shares": 491.31,
+     "edge_c": 3.5449,
+     "win_rate": 0.8594,
+     "avg_price": 0.824,
+     "fills_per_file": 1.464,
+     "shares_per_file": 8.77
+    },
+    "2026-07": {
+     "fills": 95,
+     "shares": 547.0,
+     "edge_c": 0.3642,
+     "win_rate": 0.8222,
+     "avg_price": 0.8185,
+     "fills_per_file": 1.696,
+     "shares_per_file": 9.77
+    },
+    "2026-08": {
+     "fills": 19,
+     "shares": 84.27,
+     "edge_c": 12.3337,
+     "win_rate": 0.9407,
+     "avg_price": 0.8173,
+     "fills_per_file": 0.339,
+     "shares_per_file": 1.5
+    },
+    "2026-10": {
+     "fills": 9,
+     "shares": 64.35,
+     "edge_c": 17.7925,
+     "win_rate": 1.0,
+     "avg_price": 0.8221,
+     "fills_per_file": 0.161,
+     "shares_per_file": 1.15
+    }
+   }
+  },
+  "q_0.85-0.90_3-12h": {
+   "fills": 50,
+   "shares": 284.66,
+   "edge_c": 12.5211,
+   "win_rate": 1.0,
+   "avg_price": 0.8748,
+   "fills_per_file": 0.893,
+   "shares_per_file": 5.08,
+   "events": 16,
+   "positive_events": 16,
+   "negative_events": 0,
+   "worst_event": 0.11,
+   "best_event": 8.13,
+   "top1_pct": 22.8,
+   "top5_pct": 66.25,
+   "edge_ci95_c": [
+    12.1056,
+    12.9269
+   ],
+   "monthly": {
+    "2026-06": {
+     "fills": 1,
+     "shares": 7.0,
+     "edge_c": 11.2,
+     "win_rate": 1.0,
+     "avg_price": 0.888,
+     "fills_per_file": 0.018,
+     "shares_per_file": 0.12
+    },
+    "2026-07": {
+     "fills": 43,
+     "shares": 240.65,
+     "edge_c": 12.4443,
+     "win_rate": 1.0,
+     "avg_price": 0.8756,
+     "fills_per_file": 0.768,
+     "shares_per_file": 4.3
+    },
+    "2026-08": {
+     "fills": 3,
+     "shares": 21.0,
+     "edge_c": 13.4762,
+     "win_rate": 1.0,
+     "avg_price": 0.8652,
+     "fills_per_file": 0.054,
+     "shares_per_file": 0.38
+    },
+    "2026-09": {
+     "fills": 3,
+     "shares": 16.01,
+     "edge_c": 13.0006,
+     "win_rate": 1.0,
+     "avg_price": 0.87,
+     "fills_per_file": 0.054,
+     "shares_per_file": 0.29
+    }
+   }
+  },
+  "q_0.85-0.90_0-12h": {
+   "fills": 69,
+   "shares": 380.18,
+   "edge_c": 12.6131,
+   "win_rate": 1.0,
+   "avg_price": 0.8739,
+   "fills_per_file": 1.232,
+   "shares_per_file": 6.79,
+   "events": 23,
+   "positive_events": 23,
+   "negative_events": 0,
+   "worst_event": 0.11,
+   "best_event": 8.13,
+   "top1_pct": 16.95,
+   "top5_pct": 59.05,
+   "edge_ci95_c": [
+    12.209,
+    12.9795
+   ],
+   "monthly": {
+    "2026-06": {
+     "fills": 3,
+     "shares": 21.0,
+     "edge_c": 12.7,
+     "win_rate": 1.0,
+     "avg_price": 0.873,
+     "fills_per_file": 0.054,
+     "shares_per_file": 0.38
+    },
+    "2026-07": {
+     "fills": 60,
+     "shares": 322.17,
+     "edge_c": 12.5319,
+     "win_rate": 1.0,
+     "avg_price": 0.8747,
+     "fills_per_file": 1.071,
+     "shares_per_file": 5.75
+    },
+    "2026-08": {
+     "fills": 3,
+     "shares": 21.0,
+     "edge_c": 13.4762,
+     "win_rate": 1.0,
+     "avg_price": 0.8652,
+     "fills_per_file": 0.054,
+     "shares_per_file": 0.38
+    },
+    "2026-09": {
+     "fills": 3,
+     "shares": 16.01,
+     "edge_c": 13.0006,
+     "win_rate": 1.0,
+     "avg_price": 0.87,
+     "fills_per_file": 0.054,
+     "shares_per_file": 0.29
+    }
+   }
+  },
+  "high_0.90-0.95_3-12h": {
+   "fills": 90,
+   "shares": 517.94,
+   "edge_c": 7.3978,
+   "win_rate": 1.0,
+   "avg_price": 0.926,
+   "fills_per_file": 1.607,
+   "shares_per_file": 9.25,
+   "events": 23,
+   "positive_events": 23,
+   "negative_events": 0,
+   "worst_event": 0.27,
+   "best_event": 6.64,
+   "top1_pct": 17.33,
+   "top5_pct": 54.25,
+   "edge_ci95_c": [
+    6.9503,
+    7.7683
+   ],
+   "monthly": {
+    "2026-05": {
+     "fills": 3,
+     "shares": 21.0,
+     "edge_c": 8.4,
+     "win_rate": 1.0,
+     "avg_price": 0.916,
+     "fills_per_file": 0.054,
+     "shares_per_file": 0.38
+    },
+    "2026-07": {
+     "fills": 31,
+     "shares": 194.35,
+     "edge_c": 7.5714,
+     "win_rate": 1.0,
+     "avg_price": 0.9243,
+     "fills_per_file": 0.554,
+     "shares_per_file": 3.47
+    },
+    "2026-08": {
+     "fills": 3,
+     "shares": 15.0,
+     "edge_c": 7.6667,
+     "win_rate": 1.0,
+     "avg_price": 0.9233,
+     "fills_per_file": 0.054,
+     "shares_per_file": 0.27
+    },
+    "2026-09": {
+     "fills": 3,
+     "shares": 24.0,
+     "edge_c": 7.0,
+     "win_rate": 1.0,
+     "avg_price": 0.93,
+     "fills_per_file": 0.054,
+     "shares_per_file": 0.43
+    },
+    "2026-10": {
+     "fills": 50,
+     "shares": 263.59,
+     "edge_c": 7.2109,
+     "win_rate": 1.0,
+     "avg_price": 0.9279,
+     "fills_per_file": 0.893,
+     "shares_per_file": 4.71
+    }
+   }
+  },
+  "low_0.80-0.85_12-24h": {
+   "fills": 70,
+   "shares": 428.92,
+   "edge_c": -0.4516,
+   "win_rate": 0.8205,
+   "avg_price": 0.825,
+   "fills_per_file": 1.25,
+   "shares_per_file": 7.66,
+   "events": 27,
+   "positive_events": 23,
+   "negative_events": 4,
+   "worst_event": -27.9,
+   "best_event": 9.84,
+   "top1_pct": 16.22,
+   "top5_pct": 59.12,
+   "edge_ci95_c": [
+    -21.7701,
+    16.0803
+   ],
+   "monthly": {
+    "2026-06": {
+     "fills": 38,
+     "shares": 235.09,
+     "edge_c": 14.7299,
+     "win_rate": 0.9702,
+     "avg_price": 0.8229,
+     "fills_per_file": 0.679,
+     "shares_per_file": 4.2
+    },
+    "2026-07": {
+     "fills": 25,
+     "shares": 165.0,
+     "edge_c": -25.2636,
+     "win_rate": 0.5758,
+     "avg_price": 0.8284,
+     "fills_per_file": 0.446,
+     "shares_per_file": 2.95
+    },
+    "2026-10": {
+     "fills": 7,
+     "shares": 28.83,
+     "edge_c": 17.7572,
+     "win_rate": 1.0,
+     "avg_price": 0.8224,
+     "fills_per_file": 0.125,
+     "shares_per_file": 0.51
+    }
+   }
+  }
+ }
+}

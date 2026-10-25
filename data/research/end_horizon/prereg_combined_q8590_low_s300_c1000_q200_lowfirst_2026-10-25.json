@@ -1,0 +1,146 @@
+{
+  "id": "combined_q8590_low_s300_c1000_q200_lowfirst",
+  "created_utc": "2026-10-25T01:08:25Z",
+  "status": "forward_pending",
+  "hypothesis": "Low-first allocation improves the existing q200/q8590 arm without shrinking the q sleeve. The target's exact long-run priors are weak in low 0.80-0.85 / 24-48h (5.15c, CI crosses zero) but strong in q 0.85-0.90 / 3-12h (12.52c), so keeping q200 may be more durable than the local q25 optimum even though q25 looks better in the eight local windows.",
+  "base": "combined_q8590_low_s300_c1000",
+  "only_changes": [
+    "shared allocation priority q-first -> low-first"
+  ],
+  "unchanged": [
+    "q sleeve NO 0.85-0.90, size200, 3-12h, stable3h<=3c, NO spread<=4c, depth<=100, queue1+sticky, hedge-yes, min-vol24=25",
+    "low sleeve NO 0.80-0.85, 24-48h, size300, min-edge3c, pair-cap0.98, spread<=4c, depth<=100, queue1+sticky, hedge-yes",
+    "shared exposure $7500, event cap $1000, 300 quote conditions",
+    "weather gate on; strict real 0/1 settlement only"
+  ],
+  "historical_true_shared_replay": {
+    "window": "2026-10-14T12:00:00Z..2026-10-22T12:00:00Z",
+    "windows": 8,
+    "fills": 530,
+    "buy_usd": 17825.25,
+    "shares": 21623.49,
+    "realized_usd": 2344.43,
+    "edge_c": 10.842,
+    "positive_windows": "8/8",
+    "worst_window_usd": 160.80,
+    "max_inv_usd": 3098.31,
+    "max_event_usd": 970.2,
+    "unresolved_cost_usd": 67.15,
+    "strict_bounds_usd": [
+      2277.28,
+      2411.58
+    ]
+  },
+  "event_bootstrap": {
+    "method": "city-date event cluster, 20k resamples; shares from fills, PnL from per-window event_pnl",
+    "events": 156,
+    "positive_events": 142,
+    "negative_events": 14,
+    "edge_c": 10.842,
+    "edge_ci95_c": [
+      6.4649,
+      14.0444
+    ],
+    "top1_share_pct": 7.43,
+    "top5_share_pct": 26.29,
+    "worst_event_usd": -256.17
+  },
+  "day_bootstrap": {
+    "edge_ci95_c": [
+      8.4348,
+      13.1303
+    ],
+    "leave_one_window_out_edge_min_c": 9.898
+  },
+  "target_long_run_priors": {
+    "low_0.80-0.85_24-48h_c": 5.1466,
+    "low_0.80-0.85_24-48h_ci95_c": [
+      -7.034,
+      16.077
+    ],
+    "q_0.85-0.90_3-12h_c": 12.5211,
+    "q_0.85-0.90_3-12h_ci95_c": [
+      12.1056,
+      12.9269
+    ],
+    "note": "target exact priors are sparse (low 71 events; q 16 events with top5=66%), so they are sensitivity inputs, not a substitute for forward evidence"
+  },
+  "long_run_sensitivity": {
+    "method": "replace local band edges with target exact priors, keep mixed/other local PnL",
+    "expected_edge_c": 8.036,
+    "expected_pnl_usd": 1737.65,
+    "low_prior_5.97_expected_edge_c": 8.486
+  },
+  "oos_10_13": {
+    "fills": 21,
+    "buy_usd": 1112.757,
+    "shares": 1315.229,
+    "realized_usd": 150.277,
+    "edge_c": 11.426,
+    "settlement_coverage": 1.0
+  },
+  "oos_10_22_max_end": {
+    "fills": 10,
+    "buy_usd": 77.314,
+    "shares": 102.502,
+    "realized_usd": 10.188,
+    "edge_c": 9.939,
+    "settlement_coverage": 1.0,
+    "note": "low sleeve truncated; q-dominated small sample"
+  },
+  "queue_stress": {
+    "2x": {
+      "fills": 371,
+      "buy_usd": 14711.74,
+      "shares": 17696.87,
+      "realized_usd": 2098.60,
+      "edge_c": 11.859,
+      "positive_windows": "8/8",
+      "worst_window_usd": 120.68,
+      "strict_bounds_usd": [
+        2035.70,
+        2161.50
+      ],
+      "event_edge_ci95_c": [
+        7.573,
+        14.941
+      ]
+    },
+    "5x": {
+      "fills": 233,
+      "buy_usd": 10310.20,
+      "shares": 12368.33,
+      "realized_usd": 1684.23,
+      "edge_c": 13.617,
+      "positive_windows": "8/8",
+      "strict_bounds_usd": [
+        1634.08,
+        1734.38
+      ],
+      "event_edge_ci95_c": [
+        9.599,
+        16.278
+      ],
+      "note": "clears 200 fills and target edge but not target absolute upper"
+    }
+  },
+  "gate_plan": {
+    "120h": {
+      "min_age_h": 120,
+      "min_unit_c": 3.83,
+      "min_fills": 200,
+      "min_buy_usd": 2000,
+      "min_settlement_coverage": 0.95,
+      "realized_positive": true,
+      "eq_mkt_positive": true,
+      "max_drawdown_frac_max": 0.25
+    },
+    "30d": {
+      "min_unit_c": 4.0,
+      "positive_cohort_frac_min": 0.55,
+      "top_event_share_max": 0.25,
+      "same_capital_coverage": true
+    }
+  },
+  "decision": "Run as an independent forward allocation A/B alongside q25 low-first and the existing q200 q-first arm. Do not replace any arm, change any gate, or use marks for settlement."
+}

@@ -31,6 +31,9 @@
 - **分配 A/B（q25 + low-first）**：
   `shadow_combined_q8590_low_s300_c1000_q25_lowfirst_8095`
   （q size25、低带优先；八窗 12.31c、事件下界 8.59c、strict 下界过目标 upper）
+- **长期先验 A/B（q200 + low-first）**：
+  `shadow_combined_q8590_low_s300_c1000_q200_lowfirst_8095`
+  （q200、低带优先；八窗 10.84c、2× 11.86c、目标先验重估约 8.04c）
 - 低带、fair-value、nowcast 事件、max24/max48、盘口/时间过滤均不晋级
 
 ## 时间点（CST）
@@ -56,6 +59,7 @@
 | combined_q200_8090_low_s300_c1000 首个非零报价后 120h/30d | **2026-10-30 07:00 / 2026-11-24 07:00**，独立判定 |
 | combined_q8590_low_s300_c1000 首个非零报价后 120h/30d | **2026-10-30 07:47 / 2026-11-24 07:47**，独立判定 |
 | combined_q8590_low_s300_c1000_q25_lowfirst 首个非零报价后 120h/30d | **2026-10-30 08:54 / 2026-11-24 08:54**，独立判定 |
+| combined_q8590_low_s300_c1000_q200_lowfirst 首个非零报价后 120h/30d | **2026-10-30 09:10 / 2026-11-24 09:10**，独立判定 |
 
 ## 每次 gate 前先跑
 
@@ -73,6 +77,7 @@ python3 scripts/ledger_audit.py --state-dir data/shadow_combined_q200h2_low_s300
 python3 scripts/ledger_audit.py --state-dir data/shadow_combined_q200_8090_low_s300_c1000_8095
 python3 scripts/ledger_audit.py --state-dir data/shadow_combined_q8590_low_s300_c1000_8095
 python3 scripts/ledger_audit.py --state-dir data/shadow_combined_q8590_low_s300_c1000_q25_lowfirst_8095
+python3 scripts/ledger_audit.py --state-dir data/shadow_combined_q8590_low_s300_c1000_q200_lowfirst_8095
 python3 scripts/forward_band_report.py --since 2026-10-24T02:09:43Z \
   --json data/snapshots/forward_band_q200_120h.json \
   data/shadow_h12q200m3c500_8095
@@ -526,7 +531,7 @@ strict $1,534–$1,634**，10× **140 / 14.99c / 8-of-8**。2× 仍同时过
 200-fill 与目标 upper；5× 只保住 fill 门；10× 已跌破 200-fill 门。
 前向真实 fills 不足时不得降门槛。
 
-## 七只合并臂的 120h / 30d gate（2026-10-25 09:0x 更新）
+## 八只合并臂的 120h / 30d gate（2026-10-25 09:1x 更新）
 
 > **必须显式传 `--min-unit-c 3.83`。** 2026-10-25 06:1x 空跑发现旧命令
 > 漏了该参数，`carry_gate.py` 会把它当成 0.00c，edge 为 0 也可能 PASS。
@@ -563,6 +568,10 @@ python3 scripts/carry_gate.py data/shadow_combined_q8590_low_s300_c1000_8095 \
 
 python3 scripts/carry_gate.py data/shadow_combined_q8590_low_s300_c1000_q25_lowfirst_8095 \
   --since 2026-10-25T00:54:35Z --min-age 120 --min-unit-c 3.83 \
+  --min-fills 200 --min-buy 2000 --long-term-days 30
+
+python3 scripts/carry_gate.py data/shadow_combined_q8590_low_s300_c1000_q200_lowfirst_8095 \
+  --since 2026-10-25T01:10:55Z --min-age 120 --min-unit-c 3.83 \
   --min-fills 200 --min-buy 2000 --long-term-days 30
 ```
 

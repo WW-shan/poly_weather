@@ -132,7 +132,7 @@
       "note": "fails 200-fill capacity gate; do not lower the gate"
     }
   },
-  "haircut_note": "The 12.31c local point estimate is not a long-run claim. Repricing the low sleeve to the target's 5.97-7.09c long-run range and the q sleeve to 7.58-14.17c gives a 6.75-8.69c combined sensitivity range. The forward gate remains required.",
+  "haircut_note": "The 12.31c local point estimate is not a long-run claim. Exact target band/horizon priors (low 5.15c, q 12.52c) imply 7.09c for this allocation; the broader 6.75-8.69c sensitivity range remains. See target_q25_prior_2026-10-25.json and q25_longterm_prior_sensitivity_2026-10-25.json. The forward gate remains required.",
   "gate_plan": {
     "120h": {
       "min_age_h": 120,
