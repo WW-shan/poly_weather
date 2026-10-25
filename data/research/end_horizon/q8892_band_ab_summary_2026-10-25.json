@@ -370,6 +370,27 @@
    "max_event_usd": 970.2,
    "max_inv_usd": 5343.7,
    "positive_windows": "8/8",
+   "q_horizon_edge_breakdown": {
+    "12-24h": {
+     "edge_c": 4.39,
+     "fills": 299,
+     "shares": 10288.5,
+     "win_rate": 0.9396
+    },
+    "24-48h": {
+     "edge_c": 2.02,
+     "fills": 173,
+     "shares": 6754.3,
+     "win_rate": 0.9165
+    },
+    "3-12h": {
+     "edge_c": 8.19,
+     "fills": 204,
+     "shares": 6366.8,
+     "win_rate": 0.9796
+    },
+    "note": "target exact q88-92 24-48h prior is +8.35c, but our fills only earn +2.02c; do not transfer the target prior."
+   },
    "realized_usd": 2856.36,
    "shares": 43031.5,
    "strict_bounds_usd": [
