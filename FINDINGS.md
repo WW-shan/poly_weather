@@ -17729,10 +17729,11 @@ wallet sweep dedup。该次运行把 `settle-cutoff` 固定为 2026-10-27T12:00Z
 
 - `combined_live_preview.py --state-dir ... --profile b`：shadow active 与
   live target 完全一致，`row_parity exact=true`、`kept_parity exact=true`，
-  missing/extra 0，预算和 event cap 均 PASS（最新快照 20/20）。
+  missing/extra 0，预算和 event cap 均 PASS（最近快照 5/5；历史快照 20/20；
+  行数随行情变化）。
 - `live_combined.py --profile b --shadow-state ...` dry-run：最新快照
-  12 intents / 12 kept，`placed=12`（dry，不签名），off-grid/undersized 0，
-  未创建 live state。
+  kept，`placed` 与当前行情一致（最近 1 intent / 1 kept；历史 12/12），
+  off-grid/undersized 0，未创建 live state。
 - `queue_replay.py --mode queue --validate` 在 B 的 2 笔成交上重放为
   **2/2 matched（100% coverage；replay-only 0 / missed 0）**；FIFO 队列
   吸收 24/56 股到达报价位的 print，按设计只会更保守。

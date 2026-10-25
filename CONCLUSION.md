@@ -790,8 +790,9 @@ warsaw −$19.8、seoul −$17.8)→ 若翻向,是**库存/剩仓规模**而非�
   条重复成交。当前研究快照 662,480 行；asset→condition 不一致和完整键重复
   均为 0。
 - 全量回归：**405 passed**；B ledger 0 mismatch / 0 stale / 0 duplicate；
-  paper/live planner parity **8/8 exact**；live dry-run 8 kept，预算/event cap
-  通过；B 的 2 笔前向成交在 queue replay 中 **2/2 matched**（100% coverage）。
+  paper/live planner parity exact=true（最近快照 5/5，历史快照 8/8；行数
+  随行情变化）；live dry-run kept，预算/event cap 通过；B 的 2 笔前向成交
+  在 queue replay 中 **2/2 matched**（100% coverage）。
 - 10-20、10-21、10-22 结算报告重跑后均为 **6/6 ACCEPTED**；10-22 的
   gate scorecard Brier 0.0685。
 - 旧 `data/shadow` / `shadow_vg` 仍有历史重复 fill，已标 legacy，不作为新 B

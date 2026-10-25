@@ -721,8 +721,9 @@ python3 scripts/live.py \
 ## 2026-10-26 B 执行层审计状态
 
 - B 的 paper/live 计划已经逐行对齐：`combined_live_preview.py --profile b`
-  在当前 B 状态下 `row_parity exact=true`、`kept_parity exact=true`（本次 8/8），
-  live dry-run 同样 8 kept，预算和 $500 event cap 均通过。
+  在当前 B 状态下 `row_parity exact=true`、`kept_parity exact=true`（最近
+  快照 5/5，历史快照 8/8；行数随行情变化），live dry-run kept，预算和
+  $500 event cap 均通过。
 - 实盘执行器与 paper 共用 `combined_shadow.quote_combined`；partial fill 保留
   residual，保护性撤单失败不推进 fill cursor，redeem 在 quote/reconcile 之后。
 - B ledger：real mismatch 0 / stale 0 / duplicate fill 0；B paper 已有
