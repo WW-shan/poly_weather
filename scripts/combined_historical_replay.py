@@ -68,6 +68,21 @@ def main():
     ap.add_argument('--low-min-edge', type=float, default=0.02)
     ap.add_argument('--low-min-leg', type=float, default=None)
     ap.add_argument('--low-max-leg', type=float, default=None)
+    ap.add_argument('--low-pair-at-cap', action='store_true',
+                    help='lift a low-sleeve held-NO YES completion to the '
+                         'highest maker price that still locks the pair edge')
+    ap.add_argument('--low-pair-min-edge', type=float, default=None,
+                    help='pair-completion edge for the low sleeve (defaults '
+                         'to the low initiation min-edge)')
+    ap.add_argument('--low-hedge-max-no', type=float, default=None,
+                    help='only complete low-sleeve pairs when held NO avg is '
+                         'at or below this price')
+    ap.add_argument('--low-allow-single-leg', action='store_true',
+                    help='quote low NO even when the YES side is blocked and '
+                         'the two touch quotes do not lock the initiation edge')
+    ap.add_argument('--low-pair-only', action='store_true',
+                    help='research: when completing a held low-band leg, do '
+                         'not add a fresh quote on the original side')
     ap.add_argument('--low-improve', type=int, default=None,
                     help='override low sleeve tick improvement (default 0)')
     ap.add_argument('--settle-cutoff', default='2026-10-27T12:00:00Z')
@@ -124,6 +139,16 @@ def main():
                          q_premium_size_min=a.q_premium_size_min,
                          q_improve=a.q_improve, low_improve=a.low_improve)
     cs.configure_priority(a.sleeve_priority.split('-'))
+    if a.low_pair_at_cap:
+        cs.LOW_CFG['pair_complete_at_cap'] = True
+    if a.low_pair_min_edge is not None:
+        cs.LOW_CFG['pair_complete_min_edge'] = a.low_pair_min_edge
+    if a.low_hedge_max_no is not None:
+        cs.LOW_CFG['hedge_yes_max_no'] = a.low_hedge_max_no
+    if a.low_allow_single_leg:
+        cs.LOW_CFG['allow_single_leg_init'] = True
+    if a.low_pair_only:
+        cs.LOW_CFG['pair_completion_only'] = True
     for cfg in (cs.Q_CFG, cs.LOW_CFG):
         cfg['max_exposure'] = a.exposure
         cfg['max_event_exposure'] = a.max_event
@@ -166,6 +191,11 @@ def main():
                     q_tail_size=a.q_tail_size,
                     q_tail_size_min=a.q_tail_size_min,
                     q_premium_size=a.q_premium_size,
+                    low_pair_at_cap=a.low_pair_at_cap,
+                    low_pair_min_edge=a.low_pair_min_edge,
+                    low_hedge_max_no=a.low_hedge_max_no,
+                    low_allow_single_leg=a.low_allow_single_leg,
+                    low_pair_only=a.low_pair_only,
                     q_premium_size_min=a.q_premium_size_min,
                     q_improve=a.q_improve, low_improve=a.low_improve,
                     sleeve_priority=a.sleeve_priority,

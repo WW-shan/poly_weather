@@ -88,6 +88,14 @@ def quote_bucket(b, cfg, inv=None, p_yes=None, p_alt=None):
     min_sz = cfg.get('min_size', 5)
     max_sz = cfg.get('size', 20)
     min_edge = cfg.get('min_edge', 0.01)
+    # Pair completion may be allowed at a smaller locked edge than a fresh
+    # two-leg initiation.  This is the target's observed rule: never pay >$1
+    # for a set, but do not require the full initiation edge to hedge a leg we
+    # already own.  Existing arms leave this unset, so pair_edge == min_edge.
+    pair_edge_raw = cfg.get('pair_complete_min_edge')
+    allow_pair_below_init = pair_edge_raw is not None
+    pair_edge = (float(pair_edge_raw) if allow_pair_below_init else min_edge)
+    allow_single_leg = bool(cfg.get('allow_single_leg_init'))
 
     inv = inv or (0.0, 0.0, 0.0, 0.0)
     iy, inn = inv[0], inv[1]
@@ -134,7 +142,14 @@ def quote_bucket(b, cfg, inv=None, p_yes=None, p_alt=None):
         else:
             break
     edge = 1 - (qy + qn)
-    if edge < min_edge: return (None, None, 0)
+    # Do not reject a held-leg completion just because the two TOUCH quotes
+    # together do not lock the initiation edge.  Pair completion below can
+    # still bid only the opposite leg at a valid cap.  With no inventory this
+    # early exit is unchanged.
+    if (edge < min_edge
+            and (not allow_pair_below_init or (iy <= 1e-9 and inn <= 1e-9))):
+        if not (allow_single_leg and (allow_yes != allow_no)):
+            return (None, None, 0)
 
     # C19: favourite-only floor.  Clean settlement data (settle_rates.py,
     # 902/933 exact replays) shows only legs priced >=0.60 have positive
@@ -175,9 +190,9 @@ def quote_bucket(b, cfg, inv=None, p_yes=None, p_alt=None):
     # one leg at a price that has since moved; bidding the other leg now can
     # lock a GUARANTEED loss (e.g. Yes@0.66 + No@0.60 = 1.26 -> -0.26/set).
     # The held leg's average cost therefore caps the opposite leg's bid.
-    if iy > 0 and (iy_avg + qn) > 1 - min_edge:
+    if iy > 0 and (iy_avg + qn) > 1 - pair_edge:
         allow_no = False
-    if inn > 0 and (inn_avg + qy) > 1 - min_edge:
+    if inn > 0 and (inn_avg + qy) > 1 - pair_edge:
         allow_yes = False
 
     # value gate (optional): never bid a leg ABOVE the weather model's fair
@@ -200,9 +215,9 @@ def quote_bucket(b, cfg, inv=None, p_yes=None, p_alt=None):
     # inventory, silently dropping it below rewardsMinSize and corrupting the
     # C6 experiment.  Keep the reward invariant; the unmatched leg waits.
     if not fixed and not cfg.get('no_pair_completion'):
-        if not allow_yes and inn > 0 and (inn_avg + qy) <= 1 - min_edge:
+        if not allow_yes and inn > 0 and (inn_avg + qy) <= 1 - pair_edge:
             allow_yes = True; pair_yes = inn
-        if not allow_no and iy > 0 and (iy_avg + qn) <= 1 - min_edge:
+        if not allow_no and iy > 0 and (iy_avg + qn) <= 1 - pair_edge:
             allow_no = True; pair_no = iy
     # Optional passive hedge: when holding NO, rest a YES bid at the highest
     # price that still locks min_edge, even if that is below the current YES
@@ -211,8 +226,8 @@ def quote_bucket(b, cfg, inv=None, p_yes=None, p_alt=None):
     hedge_max_no = cfg.get('hedge_yes_max_no')
     if (cfg.get('hedge_yes') and not cfg.get('no_pair_completion') and not fixed and inn > 0 and
             (hedge_max_no is None or inn_avg <= float(hedge_max_no)) and
-            (not allow_yes or qy > 1 - min_edge - inn_avg)):
-        cap = floor_tick(1 - min_edge - inn_avg, tick)
+            (not allow_yes or qy > 1 - pair_edge - inn_avg)):
+        cap = floor_tick(1 - pair_edge - inn_avg, tick)
         if cap >= tick:
             qy = min(qy, cap)
             allow_yes = True
@@ -224,20 +239,38 @@ def quote_bucket(b, cfg, inv=None, p_yes=None, p_alt=None):
     # The default stays off so existing arms remain a clean A/B baseline.
     if cfg.get('pair_complete_at_cap'):
         if pair_yes:
-            cap = 1 - min_edge - inn_avg
+            cap = 1 - pair_edge - inn_avg
             if allow_no:
-                cap = min(cap, 1 - min_edge - qn)
+                cap = min(cap, 1 - pair_edge - qn)
             cap = min(cap, ya - tick)
             if cap > qy:
                 qy = floor_tick(cap, tick)
+            elif qy + qn > 1 - pair_edge + 1e-9:
+                qy = floor_tick(cap, tick)
         if pair_no:
-            cap = 1 - min_edge - iy_avg
+            cap = 1 - pair_edge - iy_avg
             if allow_yes:
-                cap = min(cap, 1 - min_edge - qy)
+                cap = min(cap, 1 - pair_edge - qy)
             cap = min(cap, na - tick)
             if cap > qn:
                 qn = floor_tick(cap, tick)
+            elif qy + qn > 1 - pair_edge + 1e-9:
+                qn = floor_tick(cap, tick)
         edge = 1 - (qy + qn)
+    # Research isolation: when a held leg can be completed, optionally suppress
+    # a fresh quote on the original side.  Without this, lifting the completion
+    # leg can also let the original side keep quoting at the touch, so the
+    # measured P&L is not attributable to pair completion alone.
+    if cfg.get('pair_completion_only'):
+        if pair_yes and not pair_no:
+            allow_no = False
+        elif pair_no and not pair_yes:
+            allow_yes = False
+    if not (pair_yes or pair_no) and edge < min_edge:
+        if not (allow_single_leg and (allow_yes != allow_no)):
+            return (None, None, 0)
+    if (pair_yes or pair_no) and edge < pair_edge - 1e-9:
+        return (None, None, 0)
     if not allow_yes and not allow_no: return (None, None, 0)
 
     # depth available at our price is at least the touch size

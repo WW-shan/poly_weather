@@ -328,6 +328,18 @@ def main():
                     help='override low sleeve minimum leg price (default 0.80)')
     ap.add_argument('--low-max-leg', type=float, default=None,
                     help='override low sleeve maximum leg price (default 0.85)')
+    ap.add_argument('--low-pair-at-cap', action='store_true',
+                    help='lift a held-NO low-sleeve YES completion to the '
+                         'highest maker price that still locks the pair edge')
+    ap.add_argument('--low-pair-min-edge', type=float, default=None,
+                    help='pair-completion edge for the low sleeve (defaults '
+                         'to low min-edge)')
+    ap.add_argument('--low-hedge-max-no', type=float, default=None,
+                    help='only complete low-sleeve pairs when held NO avg is '
+                         'at or below this price')
+    ap.add_argument('--low-pair-only', action='store_true',
+                    help='research: when completing a held low-band leg, do '
+                         'not add a fresh quote on the original side')
     ap.add_argument('--q-improve', type=int, default=None,
                     help='override q sleeve tick improvement (default 0)')
     ap.add_argument('--low-improve', type=int, default=None,
@@ -361,6 +373,14 @@ def main():
                       q_premium_size_min=a.q_premium_size_min,
                       q_improve=a.q_improve, low_improve=a.low_improve)
     configure_priority(a.sleeve_priority.split('-'))
+    if a.low_pair_at_cap:
+        LOW_CFG['pair_complete_at_cap'] = True
+    if a.low_pair_min_edge is not None:
+        LOW_CFG['pair_complete_min_edge'] = a.low_pair_min_edge
+    if a.low_hedge_max_no is not None:
+        LOW_CFG['hedge_yes_max_no'] = a.low_hedge_max_no
+    if a.low_pair_only:
+        LOW_CFG['pair_completion_only'] = True
     os.makedirs(shadow.SHADOW, exist_ok=True)
 
     st = shadow.load_state()
@@ -386,6 +406,9 @@ def main():
           f'low_leg={LOW_CFG["min_leg_price"]:g}-{LOW_CFG["max_leg_price"]:g} '
           f'low_improve={LOW_CFG.get("improve", 0)} '
           f'low_min_edge={LOW_CFG["min_edge"]:g} '
+          f'low_pair_at_cap={LOW_CFG.get("pair_complete_at_cap", False)} '
+          f'low_pair_min_edge={LOW_CFG.get("pair_complete_min_edge")} '
+          f'low_hedge_max_no={LOW_CFG.get("hedge_yes_max_no")} '
           f'priority={"-".join(SLEEVE_ORDER)}', flush=True)
     ev = open(shadow.events_path(), 'a')
     t_end = time.time() + a.minutes * 60

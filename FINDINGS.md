@@ -16848,8 +16848,9 @@ base5 **427 fills / 17,121.828 股**、m3 s150 **590 fills / 20,754.364 股**，
 全 q 容量候选。正式前向 gate 仍是唯一晋级依据，奖励不入账，仍
 **NO-GO、不碰真钱**。
 
-证据：`data/research/end_horizon/tail5_8x24_2026-10-25/`（8×24h 权重
-375 fills / 9,302.980 股、精确风险、OOS）、`tail5_queue3_2026-10-25/`、
+证据：`data/research/end_horizon/tail5_8x24_2026-10-25/`（8×24h 全量
+541 fills / 11,430.403 股、+$1,218.67；其中 clean-weight 子样本为
+375 fills / 9,302.980 股。精确风险、OOS）、`tail5_queue3_2026-10-25/`、
 `tail5_queue4_2026-10-25/`、`scripts/clean_no_weights.py`、
 `prereg_combined_qbase5_tail5_low_m3_s150_lowfirst_2026-10-25.json`；
 runner 已登记到 `scripts/watchdog.py` 和 `scripts/test_forward_h12_watch.py`。
@@ -16997,3 +16998,57 @@ missing/extra **0/0**，预算与事件 cap 仍 PASS；缩量/丢弃 2/2。
 证据：`scripts/live_combined.py`、`scripts/combined_live_preview.py`、
 `scripts/test_live_combined.py`、`scripts/test_combined_live_preview.py`；
 `GO_LIVE.md` §0。
+
+## 500. 目标式 YES 补腿被否：表面 +$159 全部来自额外 NO，不是 pair lock（2026-10-25 17:xx CST）
+
+先修正上一轮的两个口径错误，否则会得到错误结论：
+
+- 旧 tail5 8×24h 的总账是 **541 fills / 11,430.403 股 / +$1,218.67**。
+  文档里写的 **375 fills / 9,302.980 股** 是 clean-weight 子样本，不是
+  全量成交。
+- 新低带 A/B 的 `base` 是 **queue_mult=1.0、仅低带**，旧 tail5 是
+  **queue_mult=2.0、q+low 共享库存**。拿两者直接相减得到的 +$124.53
+  不是同口径结果。
+
+用当前代码、旧 tail5 的完整 q+low 参数、2× FIFO、live-equivalent dedup、
+weather gate 重跑 8×24h：
+
+| 2× 8 窗 | fills | shares | realized | unit | 正窗 | 最差窗 |
+|---|---:|---:|---:|---:|---:|---:|
+| tail5 baseline | 541 | 11,430.4 | +$1,218.67 | 10.662c | 7/8 | −$27.85 |
+| tail5 + pair3c | 574 | 12,393.8 | +$1,378.04 | 11.119c | 7/8 | −$27.85 |
+| 增量 | +33 | +963.4 | **+$159.37** | +0.457c | 4 正 / 4 平 | 不变 |
+
+- 配对 t 95% CI **+$0.21 到 +$39.63/窗**，双侧 p=0.048；bootstrap
+  正概率 99.6%。方向上不是噪声，但仍不能直接晋级。
+- 增量集中在 4 个窗口：16/18/19/20；top1 事件占 **24.5%**、top5 占
+  **77.0%**。OOS 10-22 的 +$38.40 也几乎全部来自 Ankara 一个事件。
+- 3× 120h 四窗同样为正：baseline +$2,760.69 → pair3c +$2,999.54，
+  增量 **+$238.85**，4/4 窗口为正；但这些 120h 窗口高度重叠，只能算
+  方向性压力测试。
+
+**机制审计：** pair3c 新增成交几乎全是低带 NO，q 带完全不变；YES 补腿
+只占极少成交。为了隔离机制，新增 `pair_completion_only` 研究开关：
+持有 NO 时只报 YES 补腿，不再继续报 NO。同 8 窗、同 2× 队列结果：
+
+| 2× 8 窗 | fills | shares | realized | unit | 正窗 | 最差窗 |
+|---|---:|---:|---:|---:|---:|---:|
+| baseline | 541 | 11,430.4 | +$1,218.67 | 10.662c | 7/8 | −$27.85 |
+| 纯 pair-only | 520 | 10,580.6 | **+$1,054.15** | 9.963c | 7/8 | −$57.10 |
+| 增量 | −21 | −849.8 | **−$164.52** | −0.699c | 0 正 / 1 平 / 7 负 | 恶化 |
+
+- 纯补腿没有创造 pair lock 收益，反而因为停止低带 NO 报价而少赚。
+  上一轮 pair3c 的正增量来自“有 NO 持仓时继续报 NO”的容量放宽，不是
+  目标式 YES 补腿。
+- 因此 **pair-completion 路线关闭**，不启动
+  `shadow_combined_qbase5_tail5_low_m3_s150_lowfirst_pair3c_8095`；
+  watchdog 注册已移除。研究开关保留但默认关闭，只用于后续机制实验。
+- 仍有一个独立问题值得研究：低带 NO 在已有库存时的“继续报价”是否有
+  长期价值。它必须作为 **NO capacity / continuation** 假设重新预注册，
+  不能伪装成 pair completion，也不能用本次事后参数直接上前向。
+- tail5 本身不变，继续按原 120h/30d gate 观察；仍 **NO-GO、不碰真钱**。
+
+证据：`data/research/end_horizon/tail5_pair3c_q2_recheck_2026-10-25/`、
+`tail5_paironly3c_q2_2026-10-25/`、`tail5_pair3c_q3_2026-10-25/`、
+`prereg_combined_qbase5_tail5_low_m3_s150_lowfirst_pair3c_2026-10-25.json`
+（状态已改为 `REJECTED_MECHANISM_CONFOUND`）。

@@ -153,6 +153,48 @@ def main():
     assert no10 is not None, (yo10, no10)
     print("hedge_yes_max_no: high-priced NO hedge suppressed: OK")
 
+    # A held leg may complete a pair at a smaller locked edge than a fresh
+    # initiation.  The touch pair here is $0.98 (2c) while initiation requires
+    # 3c; without the exception quote_bucket used to return before it could
+    # hedge the held NO.  pair_complete_min_edge=0.01 then uses the full room.
+    b11 = bucket(0.16, 0.18, 0.82, 0.84)
+    base11 = dict(CFG)
+    base11.update(size=5, min_edge=0.03, min_yes_mid=1.0,
+                  min_leg_price=0.80, max_leg_price=0.95,
+                  hedge_yes=True, hedge_yes_max_no=0.85,
+                  pair_complete_at_cap=True)
+    yo11, no11, _ = quote_bucket(
+        b11, base11, inv=(0.0, 5.0, 0.0, 0.80), p_yes=0.17, p_alt=0.17)
+    assert yo11 is None and no11 is None, (yo11, no11)
+    cfg11 = dict(base11, pair_complete_min_edge=0.03)
+    yo12, no12, _ = quote_bucket(
+        b11, cfg11, inv=(0.0, 5.0, 0.0, 0.80), p_yes=0.17, p_alt=0.17)
+    assert yo12 is not None and abs(yo12['price'] - 0.15) < 1e-9, (yo12, no12)
+    cfg_pair_only = dict(cfg11, pair_completion_only=True)
+    yo_pair_only, no_pair_only, _ = quote_bucket(
+        b11, cfg_pair_only, inv=(0.0, 5.0, 0.0, 0.80), p_yes=0.17, p_alt=0.17)
+    assert yo_pair_only is not None and no_pair_only is None, (
+        yo_pair_only, no_pair_only)
+    cfg12 = dict(base11, pair_complete_min_edge=0.01)
+    yo13, no13, _ = quote_bucket(
+        b11, cfg12, inv=(0.0, 5.0, 0.0, 0.80), p_yes=0.17, p_alt=0.17)
+    assert yo13 is not None and abs(yo13['price'] - 0.17) < 1e-9, (yo13, no13)
+    assert yo13['price'] + 0.80 <= 0.99 + 1e-9
+    yo14, no14, _ = quote_bucket(
+        b11, cfg11, inv=None, p_yes=0.17, p_alt=0.17)
+    assert yo14 is None and no14 is None, (yo14, no14)
+    cfg_single = dict(CFG)
+    cfg_single.update(size=5, min_edge=0.03, min_yes_mid=1.0,
+                      min_leg_price=0.80, max_leg_price=0.95,
+                      allow_single_leg_init=True)
+    yo15, no15, _ = quote_bucket(
+        b11, cfg_single, inv=None, p_yes=0.17, p_alt=0.17)
+    assert yo15 is None and no15 is not None, (yo15, no15)
+    assert no15['price'] <= 0.82 + 1e-9, no15
+    print("pair_complete_min_edge: held-leg completion bypasses initiation edge: OK")
+    print("pair_completion_only: held-leg completion suppresses fresh NO: OK")
+    print("allow_single_leg_init: blocked YES does not suppress NO: OK")
+
     print("\nALL FAV-IMPROVE TESTS PASSED")
 
 

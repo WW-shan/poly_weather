@@ -1,0 +1,405 @@
+{
+ "name": "tail5_pair3c_q2_recheck",
+ "method": "Full q+low tail5, 8x24h, queue_mult=2, weather gate, strict 0/1 settlement, print dedup; pair-only isolates held-NO completion by suppressing fresh same-side NO.",
+ "windows": [
+  {
+   "day": "2026-10-14",
+   "baseline": {
+    "fills": 45,
+    "buy_sh": 1336.5524969999994,
+    "realized_total": 172.40077829200013,
+    "merge_pnl": 1.1981466666666651,
+    "settle_pnl": 171.20263162533345,
+    "max_inv": 1083.569865374667,
+    "max_event_inv": 346.038910784,
+    "maxdd_mkt": 125.97685953800043,
+    "settlement_coverage": 1.0,
+    "edge_c": 12.898915581615213
+   },
+   "pair3c": {
+    "fills": 45,
+    "buy_sh": 1336.5524969999994,
+    "realized_total": 172.40077829200013,
+    "merge_pnl": 1.1981466666666651,
+    "settle_pnl": 171.20263162533345,
+    "max_inv": 1083.569865374667,
+    "max_event_inv": 346.038910784,
+    "maxdd_mkt": 125.97685953800043,
+    "settlement_coverage": 1.0,
+    "edge_c": 12.898915581615213
+   },
+   "pair_only": {
+    "fills": 42,
+    "buy_sh": 1260.7269699999995,
+    "realized_total": 159.64492386200007,
+    "merge_pnl": 1.1981466666666651,
+    "settle_pnl": 158.4467771953334,
+    "max_inv": 1020.500192804667,
+    "max_event_inv": 346.038910784,
+    "maxdd_mkt": 124.8220319699989,
+    "settlement_coverage": 1.0,
+    "edge_c": 12.66292604670781
+   },
+   "delta_pair3c": 0.0,
+   "delta_pair_only": -12.755854430000056
+  },
+  {
+   "day": "2026-10-15",
+   "baseline": {
+    "fills": 70,
+    "buy_sh": 1528.8656970000002,
+    "realized_total": 193.05303502300004,
+    "merge_pnl": 2.139105365938105,
+    "settle_pnl": 190.91392965706194,
+    "max_inv": 1200.6817673429382,
+    "max_event_inv": 440.74778499799993,
+    "maxdd_mkt": 47.94504277499962,
+    "settlement_coverage": 1.0,
+    "edge_c": 12.627206915677172
+   },
+   "pair3c": {
+    "fills": 70,
+    "buy_sh": 1528.8656970000002,
+    "realized_total": 193.05303502300004,
+    "merge_pnl": 2.139105365938105,
+    "settle_pnl": 190.91392965706194,
+    "max_inv": 1200.6817673429382,
+    "max_event_inv": 440.74778499799993,
+    "maxdd_mkt": 47.94504277499962,
+    "settlement_coverage": 1.0,
+    "edge_c": 12.627206915677172
+   },
+   "pair_only": {
+    "fills": 67,
+    "buy_sh": 1498.4094,
+    "realized_total": 186.96177562300002,
+    "merge_pnl": 2.139105365938105,
+    "settle_pnl": 184.82267025706193,
+    "max_inv": 1176.3167297429382,
+    "max_event_inv": 440.74778499799993,
+    "maxdd_mkt": 47.94504277499962,
+    "settlement_coverage": 1.0,
+    "edge_c": 12.477349356123902
+   },
+   "delta_pair3c": 0.0,
+   "delta_pair_only": -6.091259400000013
+  },
+  {
+   "day": "2026-10-16",
+   "baseline": {
+    "fills": 105,
+    "buy_sh": 2371.184561,
+    "realized_total": 272.20961768699993,
+    "merge_pnl": 2.410731712660515,
+    "settle_pnl": 269.79888597433944,
+    "max_inv": 1900.1643810256608,
+    "max_event_inv": 281.51021062,
+    "maxdd_mkt": 46.449831479999716,
+    "settlement_coverage": 1.0,
+    "edge_c": 11.479900053507473
+   },
+   "pair3c": {
+    "fills": 109,
+    "buy_sh": 2659.7829530000004,
+    "realized_total": 327.0650276969999,
+    "merge_pnl": 2.410731712660515,
+    "settle_pnl": 324.6542959843394,
+    "max_inv": 2133.907363015661,
+    "max_event_inv": 320.29152925000005,
+    "maxdd_mkt": 54.00561245999995,
+    "settlement_coverage": 1.0,
+    "edge_c": 12.296681100542411
+   },
+   "pair_only": {
+    "fills": 97,
+    "buy_sh": 1980.307776,
+    "realized_total": 204.80970529699997,
+    "merge_pnl": 2.410731712660515,
+    "settle_pnl": 202.39897358433944,
+    "max_inv": 1576.6875084156604,
+    "max_event_inv": 281.51021062,
+    "maxdd_mkt": 45.897788897499964,
+    "settlement_coverage": 1.0,
+    "edge_c": 10.342316875142137
+   },
+   "delta_pair3c": 54.85541000999996,
+   "delta_pair_only": -67.39991238999997
+  },
+  {
+   "day": "2026-10-17",
+   "baseline": {
+    "fills": 43,
+    "buy_sh": 1462.9346739999999,
+    "realized_total": 222.00178607400005,
+    "merge_pnl": 0.15000000000000036,
+    "settle_pnl": 221.85178607400005,
+    "max_inv": 1231.0828879260002,
+    "max_event_inv": 238.46263,
+    "maxdd_mkt": 113.96231366800059,
+    "settlement_coverage": 1.0,
+    "edge_c": 15.175099067615653
+   },
+   "pair3c": {
+    "fills": 43,
+    "buy_sh": 1462.9346739999999,
+    "realized_total": 222.00178607400005,
+    "merge_pnl": 0.15000000000000036,
+    "settle_pnl": 221.85178607400005,
+    "max_inv": 1231.0828879260002,
+    "max_event_inv": 238.46263,
+    "maxdd_mkt": 113.96231366800059,
+    "settlement_coverage": 1.0,
+    "edge_c": 15.175099067615653
+   },
+   "pair_only": {
+    "fills": 42,
+    "buy_sh": 1451.203904,
+    "realized_total": 219.99582440400007,
+    "merge_pnl": 0.15000000000000036,
+    "settle_pnl": 219.84582440400007,
+    "max_inv": 1221.3580795960002,
+    "max_event_inv": 238.46263,
+    "maxdd_mkt": 113.5517367180005,
+    "settlement_coverage": 1.0,
+    "edge_c": 15.159539179685122
+   },
+   "delta_pair3c": 0.0,
+   "delta_pair_only": -2.0059616699999765
+  },
+  {
+   "day": "2026-10-18",
+   "baseline": {
+    "fills": 85,
+    "buy_sh": 1387.542567,
+    "realized_total": 160.35990412099997,
+    "merge_pnl": 1.1720633452017934,
+    "settle_pnl": 159.18784077579818,
+    "max_inv": 1115.8957902242018,
+    "max_event_inv": 182.85193644,
+    "maxdd_mkt": 91.11823611300129,
+    "settlement_coverage": 1.0,
+    "edge_c": 11.557116007454349
+   },
+   "pair3c": {
+    "fills": 100,
+    "buy_sh": 1675.2964310000002,
+    "realized_total": 204.59224432700003,
+    "merge_pnl": 1.8558683452017948,
+    "settle_pnl": 202.73637598179823,
+    "max_inv": 1315.5711190182017,
+    "max_event_inv": 222.60314332,
+    "maxdd_mkt": 110.29488132250184,
+    "settlement_coverage": 1.0,
+    "edge_c": 12.212301091388166
+   },
+   "pair_only": {
+    "fills": 81,
+    "buy_sh": 1183.576418,
+    "realized_total": 117.11898508099996,
+    "merge_pnl": 1.8558683452017948,
+    "settle_pnl": 115.26311673579816,
+    "max_inv": 928.3243652642018,
+    "max_event_inv": 121.50000000000001,
+    "maxdd_mkt": 87.91090327649984,
+    "settlement_coverage": 1.0,
+    "edge_c": 9.89534628265971
+   },
+   "delta_pair3c": 44.23234020600006,
+   "delta_pair_only": -43.24091904000001
+  },
+  {
+   "day": "2026-10-19",
+   "baseline": {
+    "fills": 59,
+    "buy_sh": 1278.5187529999998,
+    "realized_total": 113.97885220600001,
+    "merge_pnl": 1.2492500000000015,
+    "settle_pnl": 112.72960220600001,
+    "max_inv": 1064.469150794,
+    "max_event_inv": 253.5,
+    "maxdd_mkt": 165.7622110414999,
+    "settlement_coverage": 1.0,
+    "edge_c": 8.914914383426336
+   },
+   "pair3c": {
+    "fills": 63,
+    "buy_sh": 1521.7211059999997,
+    "realized_total": 156.020828686,
+    "merge_pnl": 1.2492500000000015,
+    "settle_pnl": 154.771578686,
+    "max_inv": 1265.6295273139995,
+    "max_event_inv": 253.5,
+    "maxdd_mkt": 183.0197863184989,
+    "settlement_coverage": 1.0,
+    "edge_c": 10.252918755665863
+   },
+   "pair_only": {
+    "fills": 59,
+    "buy_sh": 1278.5187529999998,
+    "realized_total": 113.97885220600001,
+    "merge_pnl": 1.2492500000000015,
+    "settle_pnl": 112.72960220600001,
+    "max_inv": 1064.469150794,
+    "max_event_inv": 253.5,
+    "maxdd_mkt": 165.7622110414999,
+    "settlement_coverage": 1.0,
+    "edge_c": 8.914914383426336
+   },
+   "delta_pair3c": 42.041976479999974,
+   "delta_pair_only": 0.0
+  },
+  {
+   "day": "2026-10-20",
+   "baseline": {
+    "fills": 73,
+    "buy_sh": 862.7338820000002,
+    "realized_total": 112.51419486,
+    "merge_pnl": 0.1999999999999993,
+    "settle_pnl": 112.31419486,
+    "max_inv": 740.4196871400001,
+    "max_event_inv": 77.39009600000001,
+    "maxdd_mkt": 16.64378717600241,
+    "settlement_coverage": 1.0,
+    "edge_c": 13.041587586564725
+   },
+   "pair3c": {
+    "fills": 83,
+    "buy_sh": 1006.608743,
+    "realized_total": 130.75417776000003,
+    "merge_pnl": 0.9883197605706631,
+    "settle_pnl": 129.76585799942936,
+    "max_inv": 826.8428850005706,
+    "max_event_inv": 82.25009600000001,
+    "maxdd_mkt": 19.985124576001372,
+    "settlement_coverage": 1.0,
+    "edge_c": 12.989573026190179
+   },
+   "pair_only": {
+    "fills": 74,
+    "buy_sh": 879.5823660000002,
+    "realized_total": 108.74692198,
+    "merge_pnl": 0.9999999999999982,
+    "settle_pnl": 107.74692198,
+    "max_inv": 721.83544402,
+    "max_event_inv": 77.39009600000001,
+    "maxdd_mkt": 16.64378717600241,
+    "settlement_coverage": 1.0,
+    "edge_c": 12.363472277705936
+   },
+   "delta_pair3c": 18.23998290000003,
+   "delta_pair_only": -3.7672728800000073
+  },
+  {
+   "day": "2026-10-21",
+   "baseline": {
+    "fills": 61,
+    "buy_sh": 1202.070186,
+    "realized_total": -27.847386995999955,
+    "merge_pnl": 0.6588224878125803,
+    "settle_pnl": -28.506209483812533,
+    "max_inv": 966.6409694838128,
+    "max_event_inv": 262.52222240000003,
+    "maxdd_mkt": 82.68301860049948,
+    "settlement_coverage": 1.0,
+    "edge_c": -2.3166190560523523
+   },
+   "pair3c": {
+    "fills": 61,
+    "buy_sh": 1202.070186,
+    "realized_total": -27.847386995999955,
+    "merge_pnl": 0.6588224878125803,
+    "settle_pnl": -28.506209483812533,
+    "max_inv": 966.6409694838128,
+    "max_event_inv": 262.52222240000003,
+    "maxdd_mkt": 82.68301860049948,
+    "settlement_coverage": 1.0,
+    "edge_c": -2.3166190560523523
+   },
+   "pair_only": {
+    "fills": 58,
+    "buy_sh": 1048.292408,
+    "realized_total": -57.10294259599997,
+    "merge_pnl": 0.6588224878125803,
+    "settle_pnl": -57.76176508381255,
+    "max_inv": 842.1187470838127,
+    "max_event_inv": 160.458474417,
+    "maxdd_mkt": 71.95635192049959,
+    "settlement_coverage": 1.0,
+    "edge_c": -5.447234202997297
+   },
+   "delta_pair3c": 0.0,
+   "delta_pair_only": -29.255555600000015
+  }
+ ],
+ "totals": {
+  "baseline": {
+   "fills": 541,
+   "shares": 11430.402817000002,
+   "realized_usd": 1218.6707812670002,
+   "merge_pnl": 9.17811957827966,
+   "settle_pnl": 1209.4926616887208,
+   "edge_c": 10.661660842385341,
+   "worst_window_usd": -27.847386995999955
+  },
+  "pair3c": {
+   "fills": 574,
+   "shares": 12393.832287000001,
+   "realized_usd": 1378.0404908630003,
+   "merge_pnl": 10.650244338850325,
+   "settle_pnl": 1367.39024652415,
+   "edge_c": 11.118760194201101,
+   "worst_window_usd": -27.847386995999955
+  },
+  "pair_only": {
+   "fills": 520,
+   "shares": 10580.617995,
+   "realized_usd": 1054.154045857,
+   "merge_pnl": 10.66192457827966,
+   "settle_pnl": 1043.4921212787203,
+   "edge_c": 9.96306686769292,
+   "worst_window_usd": -57.10294259599997
+  }
+ },
+ "pair3c_delta": {
+  "realized_usd": 159.369709596,
+  "mean_per_window_usd": 19.9212136995,
+  "sd": 23.57663082652737,
+  "t": 2.3898962324223842,
+  "p_two_sided": 0.0481761540786819,
+  "t_ci95_usd": [
+   0.2106570669831278,
+   39.63177033201687
+  ],
+  "bootstrap_mean_ci95_usd": [
+   5.255247059999997,
+   35.55622713975001
+  ],
+  "bootstrap_positive_probability": 0.99586,
+  "positive_windows": 4,
+  "negative_windows": 0,
+  "zero_windows": 4,
+  "top_event_delta_usd": 39.09317647999997,
+  "top5_event_delta_usd": 122.76271669599993,
+  "top_event_share": 0.24529866170366155,
+  "top5_event_share": 0.7703014393839442
+ },
+ "pair_only_delta": {
+  "realized_usd": -164.51673541000005,
+  "negative_windows": 7,
+  "zero_windows": 1
+ },
+ "oos": {
+  "2026-10-13": {
+   "baseline_usd": 57.96075454600003,
+   "pair3c_usd": 57.96075454600003,
+   "delta_usd": 0.0,
+   "coverage": 1.0
+  },
+  "2026-10-22": {
+   "baseline_usd": 60.619858557562104,
+   "pair3c_usd": 99.01692527756215,
+   "delta_usd": 38.39706672000005,
+   "coverage": 1.0
+  }
+ }
+}

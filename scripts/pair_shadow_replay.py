@@ -399,6 +399,9 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
              mid_size=None, mid_hours_lo=9.0, mid_hours_hi=12.0,
              min_vol24=0.0,
              max_touch_depth=None,
+             pair_complete_min_edge=None,
+             allow_single_leg_init=False,
+             pair_completion_only=False,
              quote_fn=None,
              cycle=30, book_age=900, print_dedup=False):
     saved_cfg = dict(shadow.CFG)
@@ -470,6 +473,9 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                                min_leg_price=min_leg, max_leg_price=max_leg,
                                stable_3h_tol=stable_3h, max_no_spread=max_no_spread,
                                max_touch_depth=max_touch_depth,
+                               pair_complete_min_edge=pair_complete_min_edge,
+                               allow_single_leg_init=allow_single_leg_init,
+                               pair_completion_only=pair_completion_only,
                                stable_hours=stable_hours,
                                nontoxic=nontoxic,
                                exclude_threshold=exclude_threshold,
@@ -801,6 +807,15 @@ def main():
     ap.add_argument('--gate', action='store_true')
     ap.add_argument('--fav-frac', type=float, default=0.0)
     ap.add_argument('--pair-at-cap', action='store_true')
+    ap.add_argument('--pair-complete-min-edge', type=float, default=None,
+                    help='minimum locked edge for completing an existing leg; '
+                         'defaults to --min-edge')
+    ap.add_argument('--allow-single-leg', action='store_true',
+                    help='quote one leg even when the two touch quotes do not '
+                         'lock min_edge and the other leg is blocked')
+    ap.add_argument('--pair-completion-only', action='store_true',
+                    help='research: when completing a held leg, suppress a '
+                         'fresh quote on the original side')
     ap.add_argument('--no-pair-completion', action='store_true',
                     help='research: leave a filled leg naked instead of quoting '
                          'the opposite leg')
@@ -964,6 +979,9 @@ def main():
                      pyes=pyes, gate=a.gate, fav_frac=a.fav_frac,
                      pair_at_cap=a.pair_at_cap, pair_cap=a.pair_cap,
                      min_edge=a.min_edge, min_leg=a.min_leg,
+                     pair_complete_min_edge=a.pair_complete_min_edge,
+                     allow_single_leg_init=a.allow_single_leg,
+                     pair_completion_only=a.pair_completion_only,
                      max_leg=a.max_leg, max_yes_mid=a.max_yes_mid,
                      fav_size=a.fav_size, fav_size_min=a.fav_size_min,
                      premium_size=a.premium_size,
