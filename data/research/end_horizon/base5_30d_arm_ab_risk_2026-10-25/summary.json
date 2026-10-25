@@ -1,0 +1,120 @@
+{
+ "generated_utc": "2026-10-25T05:49:44.357330+00:00",
+ "method": "Same 104 target activity windows, strict 0/1 target sleeve edges, day-block bootstrap with 20k simulations; clean-NO weights from each arm's eight local 24h replays normalized to the same total shares/day (2,231.65). Only sleeve mix differs.",
+ "seed": 20261025,
+ "sims": 20000,
+ "capital": 7500,
+ "days": 30,
+ "arms": {
+  "base5": {
+   "weights": {
+    "low_0.80-0.85_24-48h": 11983.388076233317,
+    "q_0.85-0.88_3-12h": 355.32348091619303,
+    "q_0.88-0.90_3-12h": 2535.1688631231605,
+    "q_0.90-0.92_3-12h": 2385.816585404609,
+    "q_0.92-0.95_3-12h": 593.5383723227196
+   },
+   "raw_clean_fills": 427,
+   "raw_clean_shares": 17121.828023000002,
+   "total_shares_per_day": 2231.65442225,
+   "bootstrap": {
+    "edge_median_c": 7.2360151722711334,
+    "edge_p05_c": 4.207373455550121,
+    "edge_p01_c": 2.683448712433684,
+    "edge_worst_c": -1.956715376601325,
+    "edge_lt_4c_frac": 0.0411,
+    "edge_lt_gate_frac": 0.0347,
+    "profit_median": 4844.485577600091,
+    "profit_p05": 2816.8210734407076,
+    "profit_p01": 1796.5590557951098,
+    "maxdd_median": -400.715293162885,
+    "maxdd_p05": -1121.5605158939243,
+    "maxdd_p01": -1876.1849662641666,
+    "negative_frac": 0.0005
+   },
+   "rolling_30d": {
+    "windows": 38,
+    "pnl_median": 4646.750185182645,
+    "pnl_p05": 3325.325799582612,
+    "pnl_worst": 3325.3048810750743,
+    "edge_median_c": 6.9406656915660125,
+    "edge_p05_c": 4.966906713435721,
+    "edge_worst_c": 4.966875468294106
+   }
+  },
+  "base10": {
+   "weights": {
+    "low_0.80-0.85_24-48h": 11805.814552613809,
+    "q_0.85-0.88_3-12h": 614.6129115665577,
+    "q_0.88-0.90_3-12h": 2497.601952569034,
+    "q_0.90-0.92_3-12h": 2350.4628227554294,
+    "q_0.92-0.95_3-12h": 584.7431384951708
+   },
+   "raw_clean_fills": 454,
+   "raw_clean_shares": 17379.360726000003,
+   "total_shares_per_day": 2231.6544222499997,
+   "bootstrap": {
+    "edge_median_c": 7.175468578865431,
+    "edge_p05_c": 4.190082726816036,
+    "edge_p01_c": 2.6853301115798582,
+    "edge_worst_c": -1.8801902108214956,
+    "edge_lt_4c_frac": 0.04195,
+    "edge_lt_gate_frac": 0.0351,
+    "profit_median": 4803.949855722287,
+    "profit_p05": 2805.2449940677034,
+    "profit_p01": 1797.8186456124824,
+    "maxdd_median": -394.77737092232246,
+    "maxdd_p05": -1102.540786600378,
+    "maxdd_p01": -1843.812012026116,
+    "negative_frac": 0.0005
+   },
+   "rolling_30d": {
+    "windows": 38,
+    "pnl_median": 4627.5069532027255,
+    "pnl_p05": 3324.4768760324014,
+    "pnl_worst": 3324.456267501731,
+    "edge_median_c": 6.911922842332638,
+    "edge_p05_c": 4.96563871013774,
+    "edge_worst_c": 4.965607927996227
+   }
+  },
+  "q8892": {
+   "weights": {
+    "low_0.80-0.85_24-48h": 12188.699222050434,
+    "q_0.85-0.88_3-12h": 0.0,
+    "q_0.88-0.90_3-12h": 2578.6038600385987,
+    "q_0.90-0.92_3-12h": 2436.4713052062707,
+    "q_0.92-0.95_3-12h": 649.4609907046951
+   },
+   "raw_clean_fills": 382,
+   "raw_clean_shares": 16833.421355000002,
+   "total_shares_per_day": 2231.6544222499997,
+   "bootstrap": {
+    "edge_median_c": 7.303557219428194,
+    "edge_p05_c": 4.2329451241961,
+    "edge_p01_c": 2.6774513859467106,
+    "edge_worst_c": -2.049547012068447,
+    "edge_lt_4c_frac": 0.0404,
+    "edge_lt_gate_frac": 0.0344,
+    "profit_median": 4889.704730067852,
+    "profit_p05": 2833.94121166614,
+    "profit_p01": 1792.5438677422103,
+    "maxdd_median": -407.5807401852412,
+    "maxdd_p05": -1145.1438123857351,
+    "maxdd_p01": -1912.8825315656586,
+    "negative_frac": 0.0005
+   },
+   "rolling_30d": {
+    "windows": 38,
+    "pnl_median": 4663.280151892595,
+    "pnl_p05": 3320.2831685460815,
+    "pnl_worst": 3320.261891642176,
+    "edge_median_c": 6.965355844523306,
+    "edge_p05_c": 4.959374736282726,
+    "edge_worst_c": 4.95934295581873
+   }
+  }
+ },
+ "decision": "The three arms are effectively tied on the exact-sleeve prior: q8892 has the highest median/p05 edge and lowest P(<4c), while base10 has the lowest p05 drawdown. Differences are smaller than the sparse-prior/model error. Do not replace any running arm; the real 30d gate remains decisive.",
+ "caveat": "Exact-sleeve target sample is sparse and selection-biased; missing sleeve-days get zero edge; the broad six-month stress remains 19.2% P(<4c). This is a relative risk A/B, not a return forecast."
+}
