@@ -15842,3 +15842,28 @@ event bootstrap：
 `q3tier_base10_prior_haircut_expanded_2026-10-25.json`、
 `q8892_prior_haircut_expanded_2026-10-25.json`、`target_prior_haircut.py`。
 仍 **NO-GO**。
+
+## 461. 扩样先验的分层 bootstrap：base5 均值 9.92c、95% 区间 6.48–12.80c，尚非统计超越（2026-10-25 13:1x）
+
+上一节的 haircut 是点估计；为得到真正的区间，用目标活动的 **city-date
+event** 在每个 sleeve 内分层重采样 20,000 次（seed 20261025），保持
+base5 各带本地实际股数不变，再计算加权 edge：
+
+| 指标 | 结果 |
+|---|---:|
+| bootstrap 均值 | **+9.92c** |
+| 中位数 | +10.01c |
+| 95% 区间 | **+6.48…+12.80c** |
+| P(edge > 7.63c) | **91.1%** |
+
+- 点估计与 haircut 完全一致，说明计算口径没有漂移；但区间下界仍低
+  **1.15c**。低带 24–48h 的事件方差是主要来源，不能用 q 带的窄 CI
+  掩盖。
+- 因此当前最准确的表述是：**base5 在目标长期分布下大概率优于目标
+  基准，但尚未达到 95% 统计证明；需要 120h/30d 前向样本补上最后的
+  不确定性。**
+- 这是目标先验敏感性，不是本地成交回测；不改变 base5/base10/q8892，
+  不新增前向臂。仍 **NO-GO**。
+
+证据：`q3tier_base5_expanded_prior_bootstrap_2026-10-25.json`；
+方法：目标 sleeve 内 city-date 分层重采样，固定 base5 本地价带股数。
