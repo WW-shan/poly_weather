@@ -1,0 +1,19 @@
+{
+ "generated_utc": "2026-10-25T06:45:00Z",
+ "method": "reward_watch.py ceiling: official rewards_yield scoring on each arm's actual resting intervals, divided by visible touch competition. This is an upper bound; shadow P&L does not include rewards.",
+ "arms": {
+  "base5": {"daily_ceiling": 26.45, "markets": 3, "active_intervals": 33, "reward_eligible_markets": 9, "sizes": [5.0, 67.0, 200.0, 300.0]},
+  "base10": {"daily_ceiling": 26.45, "markets": 3, "active_intervals": 41, "reward_eligible_markets": 10, "sizes": [9.0, 10.0, 67.0, 200.0, 300.0]},
+  "q8892": {"daily_ceiling": 25.85, "markets": 3, "active_intervals": 30, "reward_eligible_markets": 8, "sizes": [41.0, 67.0, 200.0, 300.0]},
+  "q200h2_low_s100": {"daily_ceiling": 95.97, "markets": 10, "active_intervals": 74, "reward_eligible_markets": 17, "sizes": [5.0, 10.0, 41.0, 67.0, 100.0, 200.0]},
+  "q200h2_low_m3_s150": {"daily_ceiling": 57.85, "markets": 6, "active_intervals": 74, "reward_eligible_markets": 13, "sizes": [5.0, 10.0, 41.0, 67.0, 150.0, 200.0]}
+ },
+ "reward_inclusive_120h_ceiling": {
+  "base5": {"realized": 3391.7641, "reward_5d_ceiling": 132.25, "total_ceiling": 3524.0141, "unit_c_ceiling": 12.1425},
+  "base10": {"realized": 3406.3212, "reward_5d_ceiling": 132.25, "total_ceiling": 3538.5712, "unit_c_ceiling": 11.9733},
+  "q8892": {"realized": 3356.8745, "reward_5d_ceiling": 129.25, "total_ceiling": 3486.1245, "unit_c_ceiling": 12.0287},
+  "q200h2_low_s100": {"realized": 2551.9548, "reward_5d_ceiling": 479.85, "total_ceiling": 3031.8048, "unit_c_ceiling": 7.9646},
+  "q200h2_low_m3_s150": {"realized": 3422.1986, "reward_5d_ceiling": 289.25, "total_ceiling": 3711.4486, "unit_c_ceiling": 9.8809}
+ },
+ "decision": "Rewards are an orthogonal potential upside: target size5 is below rewardsMinSize and captures almost none, while our size>=20 quotes can. Do not add any reward ceiling to a gate or P&L until actual accrual is observed on a real account. Reward-inclusive figures are scenario ceilings, not forecasts."
+}

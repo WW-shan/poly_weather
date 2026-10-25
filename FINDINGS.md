@@ -16750,3 +16750,36 @@ q 分层 + low m3 s150、event cap500、low-first。
 
 证据：`data/research/end_horizon/hybrid_b5_low_s150_tail5_2026-10-25/summary.json`；
 30d 权重由四窗 clean-NO 归一化，属于压力近似，不是收益预测。
+
+## 493. 当前挂单的奖励上限：base5 $26/day、m3 s150 $58/day、s100 $96/day；影子 P&L 未计入（2026-10-25 14:4x CST）
+
+目标地址的 size 中位 5，通常低于 `rewardsMinSize≈20`，因此它几乎拿不到
+流动性奖励；我们的 low/q 报价普遍 ≥20，存在一个目标没有的**正交上行**。
+用 `reward_watch.py` 对当前实际挂单 interval 按官方公式估算上限（可见
+触价竞争之后的 ceiling，不是已实现奖励）：
+
+| 臂 | 每日奖励上限 | 覆盖奖励市场 | 120h realized（不含奖励） | 5 天奖励上限 | 合计上限 | ceiling unit |
+|---|---:|---:|---:|---:|---:|---:|
+| base5 | $26.45 | 3 | +$3,391.76 | $132.25 | $3,524.01 | 12.14c |
+| base10 | $26.45 | 3 | +$3,406.32 | $132.25 | $3,538.57 | 11.97c |
+| q8892 | $25.85 | 3 | +$3,356.87 | $129.25 | $3,486.12 | 12.03c |
+| q200h2 + s100 | **$95.97** | **10** | +$2,551.95 | $479.85 | $3,031.80 | 7.96c |
+| q200h2 + m3 s150 | **$57.85** | 6 | +$3,422.20 | $289.25 | **$3,711.45** | 9.88c |
+
+- 奖励上限相对 base5 的 $3,392 只有约 **$132/5 天**，但相对 s100 有
+  **$480/5 天**；这说明 s100 的“低 realized”并不等于总收益最低，若奖励
+  真实兑现，s100 的长期绝对额会被抬升。
+- m3 s150 的 30d edge 亏损风险也可被奖励部分抵消：其奖励上限约
+  **$58/day ≈ 2.6c/股/天**（按 2,231 股/天折算）；base5 只有约 **1.2c**。
+  若奖励全额兑现，m3 s150 的 30d P(edge<4c) 会显著下降；但**这只是上限**，
+  竞争、epoch 分配和最低 size/spread 都会打折。
+- 目标地址的 maker rebate 约 **29.5bp**，但按我们当前买入量折算仅约
+  **$3.6–4.6/day**，远小于流动性奖励上限；不能把 target 的 $56/day rebate
+  直接套到我们的规模上。
+- **纪律：** 奖励/rebate 不进入 120h/30d gate，不进入 shadow P&L，也不作为
+  实盘授权依据。只有在真实账户观察到按日 epoch 的 actual accrual 后，才
+  能把奖励作为独立账本；在此之前只作为上行 scenario。仍 **NO-GO**。
+
+证据：`data/research/end_horizon/reward_watch_current_2026-10-25.json`；
+`scripts/reward_watch.py`、`scripts/rewards_yield.py`、`test_reward_watch.py`；
+目标 rebate 对照 `target_rebates_22w_2026-10-24.json`（FINDINGS §360）。
