@@ -147,6 +147,39 @@ def snap_books(uni, fh, budget=None, workers=1, state=None):
     fh.flush()
     return n
 
+
+def _head_key(t, include_cond=True):
+    ts = int(t.get('timestamp') or t.get('ts') or 0)
+    if include_cond:
+        return (ts, t.get('conditionId') or t.get('cond'), t.get('asset'),
+                float(t.get('price') or 0), float(t.get('size') or 0),
+                t.get('side'), str(t.get('proxyWallet') or t.get('wallet') or '').lower())
+    return (ts, t.get('asset'), float(t.get('price') or 0),
+            float(t.get('size') or 0), t.get('side'),
+            str(t.get('proxyWallet') or t.get('wallet') or '').lower())
+
+
+def seed_seen(path, window, now=None, include_cond=True):
+    """Rebuild the in-memory dedup set after a recorder restart.
+
+    Without this, every restart re-appends the last 30 minutes of the global
+    feed (and 24h of extra-market trades) to the raw JSONL files.  Downstream
+    readers dedup, but the raw tape must not contain duplicate prints.
+    """
+    now = int(time.time() if now is None else now)
+    seen = set()
+    if not os.path.exists(path):
+        return seen
+    for line in open(path, errors='ignore'):
+        try:
+            t = json.loads(line)
+            ts = int(t.get('timestamp') or t.get('ts') or 0)
+            if ts and now - ts <= window:
+                seen.add(_head_key(t, include_cond=include_cond))
+        except Exception:
+            continue
+    return seen
+
 def poll_extra_trades(extra, fh, state, limit=500, window=86400, budget=None):
     """Per-market trades for the non-weather universe.
 
@@ -273,7 +306,10 @@ def main():
     et = open(EXTRA_TRADES, 'a') if extra else None
     if extra:
         print(f"non-weather tracking: {len(extra)} markets -> {EXTRA_BOOKS}", flush=True)
-    state = {'seen': set()}
+    state = {
+        'seen': seed_seen('data/tape/trades.jsonl', 1800),
+        'seen_extra': seed_seen(EXTRA_TRADES, 86400, include_cond=False),
+    }
     t_end = time.time() + a.minutes*60
     last_book = 0.0; last_trade = 0.0; last_xtrade = 0.0
     while time.time() < t_end and not STOP:

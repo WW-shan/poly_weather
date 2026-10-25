@@ -131,12 +131,43 @@ def test_atomic_write():
     print("atomic_write_json: replace works, no leftover tmp : OK")
 
 
+def test_stale_intervals_expire_after_gap():
+    """A process gap must not leave old quotes live for the whole downtime."""
+    st = dict(last_cycle_ts=1000.0, intervals=[
+        dict(cond='c', leg='no', price=0.8, size=10, t0=1000, t1=None),
+        dict(cond='d', leg='no', price=0.8, size=10, t0=1000, t1=1100),
+    ])
+    assert shadow.expire_stale_intervals(st, now=1100, cycle=90) == 0
+    assert st['intervals'][0]['t1'] is None
+    assert shadow.expire_stale_intervals(st, now=2000, cycle=90) == 1
+    assert st['intervals'][0]['t1'] == 1090
+    assert st['intervals'][1]['t1'] == 1100
+    assert st['gap_seconds'] == 1000
+    print("stale intervals expire after gap : OK")
+
+
+def test_tail_jsonl_never_replays_a_truncated_tape():
+    d = tempfile.mkdtemp()
+    try:
+        p = os.path.join(d, 'tape.jsonl')
+        with open(p, 'w') as fh:
+            fh.write('{"ts":1}\n')
+        rows, off = shadow.tail_jsonl(p, 10_000)
+        assert rows == [] and off == os.path.getsize(p), (rows, off)
+    finally:
+        import shutil
+        shutil.rmtree(d)
+    print("truncated tape resumes at end    : OK")
+
+
 def main():
     test_load_universe_fallback()
     test_freeze_ends()
     test_highest_only_filter()
     test_end_map_persisted_and_history_backfill()
     test_atomic_write()
+    test_stale_intervals_expire_after_gap()
+    test_tail_jsonl_never_replays_a_truncated_tape()
     print("\nALL SHADOW-STATE TESTS PASSED")
 
 

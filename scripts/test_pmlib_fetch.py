@@ -9,7 +9,7 @@ degrade to "failed" and retry, and the fallback must never raise.
 
 Run: python3 scripts/test_pmlib_fetch.py
 """
-import os, sys, time, tempfile
+import json, os, sys, time, tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import subprocess as sp
@@ -124,6 +124,29 @@ def main():
         finally:
             pmlib._curl, pmlib._via_smartsearch = real_curl, real_ss
     print("ttl cache (fresh reuse/stale refetch): OK")
+
+    # Resolution cache writes must accept only real 32-byte condition ids.
+    # Tests historically called remember_resolution() with synthetic ids such
+    # as '0xwinner', overwriting the live cache with fake entries.
+    with tempfile.TemporaryDirectory() as d:
+        real_cache_path = pmlib._RESOLVED_CACHE
+        pmlib._RESOLVED_CACHE = os.path.join(d, 'settled_cache.json')
+        try:
+            pmlib.remember_resolution('0xwinner', {'yes': True, 'no': False})
+            assert not os.path.exists(pmlib._RESOLVED_CACHE), 'fake id was written'
+            valid = '0x' + 'a' * 64
+            pmlib.remember_resolution(valid, {'yes': True, 'no': False})
+            assert json.load(open(pmlib._RESOLVED_CACHE)) == {
+                valid: {'yes': True, 'no': False}}
+            # A polluted legacy file must not leak fake ids to consumers.
+            with open(pmlib._RESOLVED_CACHE, 'w') as fh:
+                json.dump({'0xwinner': {'yes': True, 'no': False},
+                           valid: {'yes': False, 'no': True}}, fh)
+            assert pmlib.resolved_cache() == {
+                valid: {'yes': False, 'no': True}}
+        finally:
+            pmlib._RESOLVED_CACHE = real_cache_path
+        print("resolution cache rejects fake ids     : OK")
 
     print("\nALL PMLIB FETCH TESTS PASSED")
 

@@ -22,6 +22,9 @@ PAGE_TIMEOUT = 90  # gamma latency varies wildly (limit=100 measured 3.7s at
                    # page size must NOT shrink: the 14-day scorecard needs the
                    # deep pages (25/page measured 66 buckets vs 737 at 100).
 
+HIST_TTL = 6 * 3600  # Open-Meteo history includes today; a week-old cache
+                     # silently makes gate_scorecard score zero recent events.
+
 
 def closed_events(pages=6, page=PAGE, timeout=PAGE_TIMEOUT, ttl=1800):
     """Recent CLOSED weather events from gamma (newest by 24h volume first).
@@ -64,12 +67,20 @@ def bucket_center(label):
     if lo <= -90: return hi - 0.5      # 'X or below'   -> X
     return (lo + hi) / 2
 
-def city_history(city):
+def history_cache_stale(path, ttl=HIST_TTL, now=None):
+    """True when the on-disk history must be refreshed."""
+    if not os.path.exists(path):
+        return True
+    now = time.time() if now is None else float(now)
+    return now - os.path.getmtime(path) > float(ttl)
+
+
+def city_history(city, ttl=HIST_TTL):
     """One fetch per city: 92 past days of daily extremes."""
     out = os.path.join('data/weather', f"hist_{city['city']}_{city['lat']:.3f}_{city['lon']:.3f}.json")
     url = (f"https://api.open-meteo.com/v1/forecast?latitude={city['lat']}&longitude={city['lon']}"
            f"&daily=temperature_2m_max,temperature_2m_min&timezone=auto&past_days=92&forecast_days=1")
-    d = http_json(url, out, force=not os.path.exists(out))
+    d = http_json(url, out, force=history_cache_stale(out, ttl=ttl))
     if not d: return {}
     dd = d.get('daily', {})
     return {t: (dd['temperature_2m_max'][i], dd['temperature_2m_min'][i])

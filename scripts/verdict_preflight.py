@@ -26,8 +26,13 @@ from pmlib import utc_epoch
 
 
 def check_supervision():
+    # PROCS keeps historical arms for reproduction, but the watchdog only
+    # starts ACTIVE_DAEMONS.  Requiring every historical arm to be alive made
+    # this check permanently red after the deliberate 2026-10-24 prune.
+    required = {name: spec for name, spec in watchdog.PROCS.items()
+                if name in watchdog.ACTIVE_DAEMONS}
     bad = []
-    for name, (_log, argv, pat) in watchdog.PROCS.items():
+    for name, (_log, argv, pat) in required.items():
         pids = [p for p in watchdog.pgrep_pids(pat) if watchdog.is_daemon(p, argv)]
         if len(pids) != 1:
             bad.append(f"{name}:{len(pids)}")

@@ -84,7 +84,11 @@ PROCS = {
                 'scripts/weather_daemon.py'),
     'shadow':   ('logs_shadow.txt',
                  ['python3', 'scripts/shadow.py', '--minutes', '1440', '--cycle', '90'],
-                 'scripts/shadow.py --minutes'),
+                 # Must match ONLY the canonical main desk.  The old generic
+                 # `scripts/shadow.py --minutes` matched every shadow A/B arm,
+                 # so when the main desk died the watchdog saw a different arm
+                 # and never restarted it (settlement then stalled for hours).
+                 'scripts/shadow.py --minutes 1440 --cycle 90'),
     'shadow_vg': ('logs_shadow_vg.txt',
                  ['python3', 'scripts/shadow.py', '--value-gate', '--state-dir', 'data/shadow_vg',
                   '--minutes', '1440', '--cycle', '90'],
@@ -1393,6 +1397,10 @@ PROCS = {
 ACTIVE_DAEMONS = frozenset({
     'recorder', 'sweeper', 'adjudicate', 'post_settle', 'prereg',
     'finalize_watch', 'scan_tags', 'weather', 'oos_watch', 'gate_watch',
+    # The main/vg desks are the settlement evidence behind CONCLUSION and
+    # post_settle; they must be supervised even though the historical A/B
+    # sweep is pruned.
+    'shadow', 'shadow_vg',
     'shadow_h8l3j20_8095', 'shadow_h8l3j100_8095',
     'shadow_h8tier_8090_9095', 'shadow_h8l3f100_8095',
     'shadow_h8l3f50_8095', 'shadow_h8l3f20_8095',

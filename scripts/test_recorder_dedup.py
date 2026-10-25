@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Regression tests for recorder print de-duplication."""
 import io
+import json
 import os
 import sys
 import time
@@ -36,6 +37,33 @@ def test_poll_extra_trades_keeps_distinct_wallets(monkeypatch):
     assert recorder.poll_extra_trades(extra, fh, state) == 2
     assert len(fh.getvalue().splitlines()) == 2
     assert recorder.poll_extra_trades(extra, fh, state) == 0
+
+
+def test_restart_seed_prevents_raw_duplicates(tmp_path, monkeypatch):
+    now = int(time.time())
+    path = tmp_path / 'trades.jsonl'
+    rows = [_row(now, '0xW1'), _row(now, '0xW2')]
+    with open(path, 'w') as fh:
+        for row in rows:
+            fh.write(json.dumps(row) + '\n')
+    monkeypatch.setattr(recorder, 'fetch', lambda *a, **k: rows)
+    state = {'seen': recorder.seed_seen(str(path), 1800)}
+    fh = io.StringIO()
+    assert recorder.poll_trades([dict(conditionId='C1', bucket='b')], fh,
+                                state, max_pages=1) == 0
+    assert fh.getvalue() == ''
+
+    # The extra-market feed has its own key shape (no condition id).
+    extra_path = tmp_path / 'extra.jsonl'
+    with open(extra_path, 'w') as fh:
+        for row in rows:
+            fh.write(json.dumps(row) + '\n')
+    state2 = {'seen_extra': recorder.seed_seen(
+        str(extra_path), 86400, include_cond=False)}
+    fh2 = io.StringIO()
+    assert recorder.poll_extra_trades(
+        [dict(conditionId='C1', bucket='b')], fh2, state2) == 0
+    assert fh2.getvalue() == ''
 
 
 if __name__ == '__main__':

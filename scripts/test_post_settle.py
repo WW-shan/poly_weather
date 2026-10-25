@@ -202,6 +202,12 @@ def main():
         assert ps.needs_run(178, 178, 0.8,
                             done={'n_open': 178, 'n_resolved': 178, 'final': True}) == \
             (False, 'done')
+        # A final marker must not hide a later regression in the cohort (new
+        # fills after the freeze reopened positions, or a condition vanished).
+        run, why = ps.needs_run(
+            178, 170, 0.8,
+            done={'n_open': 178, 'n_resolved': 178, 'final': True})
+        assert run and why == 'final marker stale', (run, why)
         # legacy markers have no `final` key: never re-run a historical batch
         assert ps.needs_run(178, 178, 0.8,
                             done={'n_open': 178, 'n_resolved': 151}) == (False, 'done')

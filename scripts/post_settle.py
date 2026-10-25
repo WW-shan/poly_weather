@@ -248,6 +248,18 @@ def needs_run(n_open, n_res, threshold, force=False, done=None):
             return True, '100% final freeze'
         if done.get('final') is False:
             return False, 'awaiting final'
+        if done.get('final') is True:
+            # A terminal marker is only valid for the cohort it froze.  If a
+            # late fill reopens a position (or the book composition changes),
+            # rerun instead of letting `final=true` mask a coverage regression.
+            try:
+                frozen_open = int(done.get('n_open'))
+                frozen_res = int(done.get('n_resolved'))
+            except (TypeError, ValueError):
+                frozen_open = frozen_res = None
+            if (frozen_open is not None
+                    and (frozen_open != n_open or frozen_res != n_res)):
+                return True, 'final marker stale'
         return False, 'done'
     if n_res / n_open >= threshold:
         return True, f'{threshold:.0%} trigger'

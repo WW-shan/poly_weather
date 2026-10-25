@@ -60,6 +60,10 @@ def test_unresolved_not_settled():
             dict(outcome='Yes', winner=False), dict(outcome='No', winner=False)]),
     }
     real = pmlib.fetch
+    real_cache = pmlib.resolved_cache
+    real_remember = pmlib.remember_resolution
+    pmlib.resolved_cache = lambda: {}
+    pmlib.remember_resolution = lambda cond, win: None
     pmlib.fetch = lambda url, **kw: docs.get(url.rsplit('/', 1)[-1])
     try:
         end = '2026-01-01T00:00:00Z'
@@ -85,6 +89,8 @@ def test_unresolved_not_settled():
         assert pmlib.resolved_winner('0xwinner', {}) == {'yes': True, 'no': False}
     finally:
         pmlib.fetch = real
+        pmlib.resolved_cache = real_cache
+        pmlib.remember_resolution = real_remember
     print("settle: closed-but-unresolved (both winners false) skipped : OK")
 
 
@@ -243,6 +249,10 @@ def test_settle_no_starvation():
         docs[f'0xwin{i}'] = dict(closed=True, tokens=[
             dict(outcome='Yes', winner=True), dict(outcome='No', winner=False)])
     real = pmlib.fetch
+    real_cache = pmlib.resolved_cache
+    real_remember = pmlib.remember_resolution
+    pmlib.resolved_cache = lambda: {}
+    pmlib.remember_resolution = lambda cond, win: None
     pmlib.fetch = lambda url, **kw: docs.get(url.rsplit('/', 1)[-1])
     try:
         end = '2026-01-01T00:00:00Z'
@@ -267,6 +277,8 @@ def test_settle_no_starvation():
         assert abs(st['cash'] - 20.0) < 1e-9, st['cash']   # 10 x (2 shares x $1)
     finally:
         pmlib.fetch = real
+        pmlib.resolved_cache = real_cache
+        pmlib.remember_resolution = real_remember
     print("settle: rotation beats head-cluster starvation (60 due, cap 40) : OK")
 
 

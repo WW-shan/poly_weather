@@ -134,13 +134,23 @@ def utc_epoch(iso):
 # never cached (it may close later).  This makes post-settlement analysis
 # (reconcile_settle.py / adjudicate.py) fast and idempotent.
 _RESOLVED_CACHE = os.path.join(os.path.dirname(CACHE), 'settled_cache.json')
+_COND_RE = re.compile(r'^0x[0-9a-fA-F]{64}$')
+
+
+def valid_condition_id(cond):
+    """True for a real Polymarket condition id (0x + 32-byte hex)."""
+    return isinstance(cond, str) and bool(_COND_RE.match(cond))
 
 
 def _load_resolved():
     try:
-        return _loads(open(_RESOLVED_CACHE, encoding='utf-8').read())
+        raw = _loads(open(_RESOLVED_CACHE, encoding='utf-8').read())
     except Exception:
         return {}
+    if not isinstance(raw, dict):
+        return {}
+    # Never expose synthetic/test ids such as `0xwinner` to production paths.
+    return {k: v for k, v in raw.items() if valid_condition_id(k)}
 
 
 def resolved_cache():
@@ -175,6 +185,8 @@ def remember_resolution(cond, win):
     cache never learned the answer (2026-10-19: desk settled 52/159 of the
     10-18 cohort while the cache held 151/186)."""
     if not isinstance(win, dict):
+        return
+    if not valid_condition_id(cond):
         return
     if win.get('yes') == win.get('no'):
         return          # closed-but-unresolved / split payout: never cache
@@ -214,11 +226,12 @@ def resolved_winner(cond, mem=None):
         # a resolution (the cache is permanent).
         if 'yes' in win and 'no' in win and win['yes'] != win['no']:
             w = win
-            cache[cond] = w
-            try:
-                atomic_write_json(_RESOLVED_CACHE, cache)
-            except OSError:
-                pass
+            if valid_condition_id(cond):
+                cache[cond] = w
+                try:
+                    atomic_write_json(_RESOLVED_CACHE, cache)
+                except OSError:
+                    pass
     if mem is not None:
         mem[cond] = w
     return w

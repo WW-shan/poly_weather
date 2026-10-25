@@ -206,6 +206,40 @@ def test_tick_only_supervises_active_set():
     print("inactive arms are not supervised  : OK")
 
 
+def test_preflight_requires_only_active_daemons():
+    """Historical PROCS stay for reproduction; preflight must not demand them."""
+    import verdict_preflight as vp
+    old_procs = watchdog.PROCS
+    old_active = watchdog.ACTIVE_DAEMONS
+    old_pgrep = watchdog.pgrep_pids
+    old_is = watchdog.is_daemon
+    try:
+        watchdog.PROCS = {
+            'recorder': ('x', ['python3', 'scripts/recorder.py'], 'recorder'),
+            'retired': ('x', ['python3', 'scripts/retired.py'], 'retired'),
+        }
+        watchdog.ACTIVE_DAEMONS = frozenset({'recorder'})
+        watchdog.pgrep_pids = lambda pat: [1] if 'recorder' in pat else []
+        watchdog.is_daemon = lambda pid, argv: True
+        ok, detail = vp.check_supervision()
+        assert ok, detail
+    finally:
+        watchdog.PROCS = old_procs
+        watchdog.ACTIVE_DAEMONS = old_active
+        watchdog.pgrep_pids = old_pgrep
+        watchdog.is_daemon = old_is
+    print("preflight checks active daemons  : OK")
+
+
+def test_main_desks_are_supervised_with_specific_patterns():
+    """The main/vg desks back settlement coverage; a generic pgrep pattern let
+    another shadow arm mask a dead main desk."""
+    assert {'shadow', 'shadow_vg'} <= set(watchdog.ACTIVE_DAEMONS)
+    _log, _argv, pattern = watchdog.PROCS['shadow']
+    assert pattern == 'scripts/shadow.py --minutes 1440 --cycle 90', pattern
+    print("main/vg desks supervised           : OK")
+
+
 def test_done_marker_skips_restart():
     with tempfile.TemporaryDirectory() as td:
         marker = os.path.join(td, 'done.json')
@@ -334,6 +368,8 @@ def main():
     test_same_script_blocks_restart()
     test_main_records_own_pid()
     test_tick_only_supervises_active_set()
+    test_preflight_requires_only_active_daemons()
+    test_main_desks_are_supervised_with_specific_patterns()
     test_done_marker_skips_restart()
     test_watchdog_singleton_lock()
     test_keepalive_sees_singleton_lock()
