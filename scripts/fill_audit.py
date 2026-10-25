@@ -80,11 +80,11 @@ def count_expected(intervals, prints, amap):
         other = 'no' if leg == 'yes' else 'yes'
         if p['side'] == 'SELL':
             cands = by.get((cond, leg), [])
-            hit = any(iv['t0'] <= p['ts'] and (iv['t1'] is None or p['ts'] <= iv['t1'])
+            hit = any(iv['t0'] <= p['ts'] and (iv['t1'] is None or p['ts'] < iv['t1'])
                       and p['price'] <= iv['price'] + 1e-9 for iv in cands)
         else:
             cands = by.get((cond, other), [])
-            hit = any(iv['t0'] <= p['ts'] and (iv['t1'] is None or p['ts'] <= iv['t1'])
+            hit = any(iv['t0'] <= p['ts'] and (iv['t1'] is None or p['ts'] < iv['t1'])
                       and iv['price'] >= (1 - p['price']) - 1e-9 for iv in cands)
         n += 1 if hit else 0
     return n

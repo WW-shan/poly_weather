@@ -32,6 +32,15 @@ def main():
     assert fa.count_expected(iv2, [dict(ts=10, asset='y1', side='BUY', price=0.49)], amap) == 0
     print("count_expected: BUY-complement boundary    : OK")
 
+    # Interval end is half-open, matching shadow.process_prints: a print at
+    # t1 belongs to the replacement interval, not the one being closed.
+    iv3 = [dict(cond='c1', leg='yes', price=0.30, t0=100, t1=200)]
+    assert fa.count_expected(
+        iv3, [dict(ts=200, asset='y1', side='SELL', price=0.29)], amap) == 0
+    assert fa.count_expected(
+        iv3, [dict(ts=199, asset='y1', side='SELL', price=0.29)], amap) == 1
+    print("count_expected: half-open interval end     : OK")
+
     d = tempfile.mkdtemp()
     with open(os.path.join(d, 'events.jsonl'), 'w') as fh:
         fh.write(json.dumps(dict(ev='fill', ts=1000, print_ts=500)) + '\n')
