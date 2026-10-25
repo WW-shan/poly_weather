@@ -1,0 +1,28 @@
+{
+ "generated_utc": "2026-10-25T05:22:00Z",
+ "name": "base5_120h_lowfirst_vs_qfirst_2x",
+ "method": "Same 2026-10-14T12Z..10-19T12Z continuous 5-day true-shared-inventory replay; only sleeve_priority changes; 2x FIFO; base5 parameters fixed.",
+ "low_first": {
+  "fills": 255,
+  "buy_usd": 7348.286046432009,
+  "shares": 8840.990209999998,
+  "realized_usd": 1225.4491635680008,
+  "edge_c": 13.860994463967414,
+  "unresolved_cost_usd": 0.0,
+  "maxinv_usd": 7199.150193825436,
+  "maxevent_usd": 970.1999999999999,
+  "events": 82
+ },
+ "q_first": {
+  "fills": 253,
+  "buy_usd": 7511.157154330008,
+  "shares": 8937.561950000001,
+  "realized_usd": 1174.1497956700007,
+  "edge_c": 13.137249310702687,
+  "unresolved_cost_usd": 0.0,
+  "maxinv_usd": 7376.719821286341,
+  "maxevent_usd": 970.1999999999999,
+  "events": 85
+ },
+ "decision": "KEEP low-first. Q-first has 2 fewer fills, -$51.30 realized, -0.72c edge, and $178 higher max inventory in the same window. The eight-window prior also favored low-first. Do not change the running arm or add a q-first arm."
+}
