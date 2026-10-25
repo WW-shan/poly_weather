@@ -211,6 +211,12 @@ def main():
         # legacy markers have no `final` key: never re-run a historical batch
         assert ps.needs_run(178, 178, 0.8,
                             done={'n_open': 178, 'n_resolved': 151}) == (False, 'done')
+        # A corrupt/unreadable .done.json must not be treated as a valid final
+        # marker.  Wait until the threshold, then rerun and replace it.
+        assert ps.needs_run(10, 5, 0.8,
+                            done={'corrupt': True}) == (False, 'corrupt marker; waiting')
+        run, why = ps.needs_run(10, 10, 0.8, done={'corrupt': True})
+        assert run and why == 'corrupt marker rerun', (run, why)
         assert ps.needs_run(0, 0, 0.8) == (False, 'no positions')
         assert ps.needs_run(178, 10, 0.8, force=True) == (True, 'force')
         print("100% final freeze is automatic       : OK")

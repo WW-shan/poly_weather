@@ -239,6 +239,10 @@ def needs_run(n_open, n_res, threshold, force=False, done=None):
     if n_open <= 0:
         return False, 'no positions'
     if done is not None:
+        if done.get('corrupt'):
+            if n_res / n_open >= threshold:
+                return True, 'corrupt marker rerun'
+            return False, 'corrupt marker; waiting'
         # Only markers written by the new code carry an explicit `final` flag.
         # Legacy markers (no key) belong to historical batches that were
         # already finalized; never re-run them just because the book is at
@@ -313,10 +317,20 @@ def main():
             done_path = f'data/post_settle_{tag}.done'
             done = None
             if os.path.exists(done_path):
-                try:
-                    done = json.load(open(done_path + '.json'))
-                except Exception:
-                    done = {}          # unreadable marker: never assume final
+                meta_path = done_path + '.json'
+                if not os.path.exists(meta_path):
+                    # Legacy marker: the historical batch is already finalized.
+                    done = {}
+                else:
+                    try:
+                        done = json.load(open(meta_path))
+                        if not isinstance(done, dict):
+                            raise ValueError('marker is not an object')
+                    except Exception as exc:
+                        print(f"  WARN: unreadable {meta_path} "
+                              f"({type(exc).__name__}); will not treat it as final",
+                              flush=True)
+                        done = {'corrupt': True}
             mem = {}
             n_open, n_res, _ = cohort_status(a.dirs, cohort, mem)
             frac = (n_res / n_open) if n_open else 0.0
