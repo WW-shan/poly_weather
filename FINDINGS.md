@@ -16853,3 +16853,62 @@ base5 **427 fills / 17,121.828 股**、m3 s150 **590 fills / 20,754.364 股**，
 `tail5_queue4_2026-10-25/`、`scripts/clean_no_weights.py`、
 `prereg_combined_qbase5_tail5_low_m3_s150_lowfirst_2026-10-25.json`；
 runner 已登记到 `scripts/watchdog.py` 和 `scripts/test_forward_h12_watch.py`。
+
+## 495. tail5 资本敏感性：$5K 已 4/4，$7.5K 基本饱和，$10K 只多 $6（2026-10-25 15:2x CST）
+
+同四窗、2× FIFO、live-equivalent dedup、weather gate，只改 exposure；
+full-settlement cutoff 统一为 2026-10-27T12Z，和 base5 的资本敏感性同口径：
+
+| cap | fills | realized | unit | 最差 maxinv | maxinv/cap | 过 200 |
+|---|---:|---:|---:|---:|---:|---:|
+| $5,000 | 1,085 | +$2,831.04 | 11.745c | $4,914 | **98.3%** | 4/4 |
+| **$7,500** | **1,362** | **+$3,429.28** | **11.619c** | **$6,462** | **86.2%** | **4/4** |
+| $10,000 | 1,404 | +$3,435.48 | 11.572c | $6,520 | 65.2% | 4/4 |
+
+- $5K 仍能过 4/4，但最差库存已占 **98.3%**，没有结算滞后缓冲；任何
+  迟到成交或 UMA 延迟都可能把它变成资金约束。
+- $7.5K 是最佳研究 cap：相对 $5K 多 **277 fills / +$598**，库存只用
+  **86.2%**。相对 $10K 只少 **42 fills / $6.19 / 0.047c**，差异在噪声内。
+- **$10K 不会放大 tail5 的策略收益**：$7.5K 的 maxinv 只有 $6,462，
+  $10K 仍只到 $6,520，瓶颈是报价覆盖/成交次数，不是本金。多出的资金
+  只应作为结算滞后和尾部风险的缓冲。
+- 与 base5 不同：base5 的 $10K 敏感性是 **+23% P&L**（maxinv $9,208，
+  资金确实约束）；tail5 的 low s150/event500 结构更轻，$7.5K 已饱和。
+  因此若最终选择 tail5，账户 **$8K 是最低可操作、$10K 是更安全的结算
+  缓冲**；若选择 base5，$10K 才有额外收益。无论哪种，策略 cap 仍
+  **$7.5K**，不上调、不授权实盘。
+- caveat：四窗重叠、full-settlement 使用更晚 cutoff、未模拟结算滞后
+  的现金占用和 120h eq_mkt/maxDD；这不是实盘资金授权。
+
+证据：`data/research/end_horizon/tail5_capital_sensitivity_2026-10-25/summary.json`
+与 `cap5k/`、`cap75k/`、`cap10k/`；对照 base5
+`base5_120h_capital_sensitivity_2026-10-25.json`（§479）。
+
+## 496. MERGE 不是我们的资金周转杠杆：tail5 merge 只占 P&L 0.75%，目标的高周转来自 YES 选桶（2026-10-25 15:3x CST）
+
+资本敏感性显示 tail5 在 $7.5K 已饱和，下一步自然要问：能否像目标一样
+通过 YES+NO MERGE 回收现金、提高周转？用同一批 8×24h gated replay
+直接拆账：
+
+| 臂 | merged sets | merge P&L | 总 realized | merge 占 P&L | 占买入股数 |
+|---|---:|---:|---:|---:|---:|
+| **tail5** | 267.3 | **$9.18** | $1,218.67 | **0.75%** | 约 2.2% |
+| base5 | 467.0 | $17.68 | $2,508.84 | 0.70% | 约 2.1% |
+| m3 s150 | 1,822.0 | $62.88 | $2,534.80 | 2.48% | 约 5.1% |
+
+- 我们的 merge 绝对额只有约 **$1.1/天**（tail5），而目标长期 pair lock
+  是 **+$169K**。差距不是“目标会 MERGE、我们不会”，而是目标先在
+  YES 中价带选出可配对的腿；我们的 YES 成交极少（tail5 的 YES 买入
+  仅约 $1/天量级），所以没有足够的腿可 merge。
+- 这解释了两个现象：第一，tail5 的 $10K 不会放大收益；第二，单纯加
+  `hedge-yes`、降低 pair edge 或提高 merge 频率，不能复制目标的高周转。
+  目标的高成交量是 **YES 选桶 + 配对引擎**，不是通用 MERGE 技巧。
+- 因此资金周转的可行改进只剩两条：提高 NO 被动成交/报价覆盖（当前
+  4× FIFO 已暴露容量上限），或进入真正有近端容量的其他市场（目前
+  lowest/precip/snow/typhoon/wind 不足）。不能靠加本金或硬加 YES taker
+  腿解决；后者会重蹈 target-like pair 回测的失败。
+- **决策：** 不新增 merge/pair 臂，不提高 cap，不把 YES 腿当资金杠杆。
+  base5/tail5 继续等正式 120h/30d gate；仍 **NO-GO、不上真钱**。
+
+caveat：merge 占比来自 8×24h gated replay，非目标全历史；目标是
+pair lock + 残腿的混合账本，不能把它的 $169K 直接套到我们的 NO carry。
