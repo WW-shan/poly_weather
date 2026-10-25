@@ -4,12 +4,15 @@
 > 现有门槛，不改变预注册参数，也不授权实盘。
 
 > **2026-10-26 口径更正：** 本文件下方所有 B 历史数字（包括 8.964c /
-> 10.247c / 7.243c / 7.337c）都早于冻结磁带、真实 `closedTime` 和 cutoff
-> mark 修复，只能作为决策历史，不能再作为当前证据。当前有效结果是
-> `data/research/end_horizon/final_audit_2026-10-26_frozen_fresh_pairfix/`：严格
-> 120h 6.442c、48h 8 窗 5.593c / OOS 6.496c、72h 8 窗 7.127c；但 headline
-> total 只含 fresh mark，严格 8 窗只有 3/8 正、严格 OOS 0/3 正，48h/72h
-> 的残仓 mark 全部 stale。仍 **NO-GO**。
+> 10.247c / 7.243c / 7.337c）都早于冻结磁带、真实 `closedTime`、cutoff
+> mark 和 `vol24` 因果快照修复，只能作为决策历史，不能再作为当前证据。
+> 当前有效结果是
+> `data/research/end_horizon/final_audit_2026-10-26_frozen_volcausal/`：严格
+> 120h 6.706c / 4/4 正、48h 8 窗 5.581c / 7/8 正、OOS 6.429c / 3/3 正、
+> 72h 8 窗 7.124c / 7/8 正；但 headline total 只含 fresh mark，严格 8 窗
+> total 为 -$461.22（3/8 正）、严格 OOS 为 -$130.64（0/3 正），48h/72h
+> 的残仓 mark 全部 stale。旧 pairfix 目录已隔离到
+> `_quarantine_2026-10-26/pre_volcausal/`。仍 **NO-GO**。
 
 > **2026-10-25 19:0x 三个新否决 + 主候选不变（最高优先级）**：
 > ① 新主候选的 q premium 67→100 八窗只多 **+$0.03**、edge 反降
@@ -2015,16 +2018,16 @@ RunAtLoad+KeepAlive)托管,跨登录/重启自动拉起;`nohup ... &` 在本机�
    - 期间只看 paper 心跳、成交、结算覆盖和 ledger；不调参、不重启 state。
 4. **实盘前最后检查**：只有双 gate + `CONCLUSION_READY=true` 同时满足，才做
    `live_combined.py --profile b --check-live-gates`；之后仍需小额 live 演练。
-   当前 B paper 为 4 fills / 2 个未平仓条件（成本 $146.53），历史正结果
+   当前 B paper 为 7 fills / 3 个未平仓条件（成本 $299.50），历史正结果
    不能替代前向。
 5. **数据维护**：`gt.jsonl` 已清掉 63,138 条 condition 污染/重复；sweeper 已
    校验 asset 归属。旧 `data/shadow`/`shadow_vg` 的重复 fill 已标记 legacy，
    不能用于新结论；旧 cutoff 目录、旧 fresh-mark 前目录、`.stale` 缓存和
    明确失效的回测目录已移入 `data/research/_quarantine_2026-10-25/` 与
    `_quarantine_2026-10-26/`。当前证据只认
-   `final_audit_2026-10-26_frozen_fresh_pairfix/`。配对补腿修复后 37/37
-   重跑财务结果不变，仅 13/37 窗口报价行数变化；修复前目录在
-   `_quarantine_2026-10-26/pre_pairfix_quote/`。
+   `final_audit_2026-10-26_frozen_volcausal/`。该目录修复了历史 `vol24`
+   前视；37/37 报价数、25/37 成交数、28/37 财务字段变化。旧 pairfix
+   目录在 `_quarantine_2026-10-26/pre_volcausal/`，只作历史对照。
 6. **后续研究（gate 通过前不做）**：如要重跑 95 个备选窗口，必须使用清理后的
    tape 和当前 loader，输出新目录；旧目录数字全部作废。不得用 10-23/24 未结算
    数据调参。
