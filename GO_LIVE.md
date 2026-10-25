@@ -725,8 +725,8 @@ python3 scripts/live.py \
   一致，行数随行情变化），live dry-run kept，预算和 $500 event cap 均通过。
 - 实盘执行器与 paper 共用 `combined_shadow.quote_combined`；partial fill 保留
   residual，保护性撤单失败不推进 fill cursor，redeem 在 quote/reconcile 之后。
-- B ledger：real mismatch 0 / stale 0 / duplicate fill 0；B paper 已有
-  **7 fills / 3 个未平仓条件**（NO 31.579 @0.84 + NO 150 @0.80 +
+- B ledger：real mismatch 0 / stale 0 / duplicate fill 0；截至 2026-10-26
+  05:36 CST，B paper 已有 **7 fills / 3 个未平仓条件**（NO 31.579 @0.84 + NO 150 @0.80 +
   NO 187 @0.8180，成本 $299.50；`audit_fills.py` 0 violation，2 笔旧成交的
   报价区间记录已修剪、print provenance 仍通过）。这证明执行层能接到真实
   成交，但样本远不足以验证成交级 parity 或 gate。

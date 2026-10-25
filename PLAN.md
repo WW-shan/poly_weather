@@ -2018,7 +2018,7 @@ RunAtLoad+KeepAlive)托管,跨登录/重启自动拉起;`nohup ... &` 在本机�
    - 期间只看 paper 心跳、成交、结算覆盖和 ledger；不调参、不重启 state。
 4. **实盘前最后检查**：只有双 gate + `CONCLUSION_READY=true` 同时满足，才做
    `live_combined.py --profile b --check-live-gates`；之后仍需小额 live 演练。
-   当前 B paper 为 7 fills / 3 个未平仓条件（成本 $299.50），历史正结果
+   截至 2026-10-26 05:36 CST，B paper 为 7 fills / 3 个未平仓条件（成本 $299.50），历史正结果
    不能替代前向。
 5. **数据维护**：`gt.jsonl` 已清掉 63,138 条 condition 污染/重复；sweeper 已
    校验 asset 归属。旧 `data/shadow`/`shadow_vg` 的重复 fill 已标记 legacy，

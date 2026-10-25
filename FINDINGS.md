@@ -17755,7 +17755,7 @@ wallet sweep dedup。该次运行把 `settle-cutoff` 固定为 2026-10-27T12:00Z
   重放为 **5/5 matched（100% coverage；replay-only 0 / missed 0）**；FIFO
   队列吸收 15/416 股到达报价位的 print，按设计只会更保守。
   `ledger_audit` 对 B 为 real mismatch 0 / stale 0 / dup 0。
-- B paper 从官方首报价 `2026-10-25T10:27:03Z` 起已有 **7 fills / 3 个未平仓
+- 截至 2026-10-26 05:36 CST，B paper 从官方首报价 `2026-10-25T10:27:03Z` 起已有 **7 fills / 3 个未平仓
   条件**（北京 NO 31.579 股 @0.84、成本 $26.527；NYC NO 150 股 @0.80、
   成本 $120.00；阿姆斯特丹 NO 187 股 @0.8180、成本 $152.97；合计成本
   $299.497）。`audit_fills.py` 为 0 violation，其中 2 笔旧成交的报价区间

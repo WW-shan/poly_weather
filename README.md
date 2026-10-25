@@ -292,7 +292,7 @@ total 的 +$1,402/+$1,516 只能作为诊断值。
 旧全结算 7.24c/7.34c 和旧 cutoff 目录已隔离为上限/错误对照。
 独立 `audit_replay.py` 为 **37/37 OK**；全量回归 **409 passed**。
 B paper/live 报价计划 parity exact=true（检查时逐行一致，行数随行情变化）；
-B paper 已有 **7 fills / 3 个未平仓条件**
+截至 2026-10-26 05:36 CST，B paper 已有 **7 fills / 3 个未平仓条件**
 （NO 31.579 @0.84 + NO 150 @0.80 + NO 187 @0.8180，成本 $299.50；逐笔
 审计 0 violation，其中 2 笔旧成交的报价区间记录已修剪、print provenance
 仍通过），

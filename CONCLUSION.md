@@ -842,7 +842,7 @@ mark 都超过 `mark_max_age`，因此 headline total 等于 realized；旧表�
 `data/research/_quarantine_2026-10-26/pre_fresh_mark/`。
 ### 为什么仍是 NO-GO
 
-- B paper 从官方首报价 `2026-10-25T10:27:03Z` 起已有 **7 fills / 3 个未平仓
+- 截至 2026-10-26 05:36 CST，B paper 从官方首报价 `2026-10-25T10:27:03Z` 起已有 **7 fills / 3 个未平仓
   条件**（北京 NO 31.579 股 @0.84、成本 $26.53；NYC NO 150 股 @0.80、成本
   $120.00；阿姆斯特丹 NO 187 股 @0.8180、成本 $152.97；合计成本 $299.50；
   逐笔审计 0 violation，2 笔旧成交的报价区间记录已修剪、print provenance
