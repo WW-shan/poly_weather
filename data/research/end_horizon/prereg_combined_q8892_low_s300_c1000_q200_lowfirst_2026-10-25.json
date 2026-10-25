@@ -9,7 +9,8 @@
   "q sleeve initiation max-leg 0.90 -> 0.92"
  ],
  "unchanged": [
-  "q sleeve size 200, 3-12h, stable3h<=3c, NO spread<=4c, depth<=100, queue1+sticky, hedge-yes, min-vol24=25",
+  "q sleeve size/fav_size 200 below 0.90; existing premium_size 67 at >=0.90 is unchanged, so the 0.90-0.92 segment is capped at 67 shares",
+  "q sleeve 3-12h, stable3h<=3c, NO spread<=4c, depth<=100, queue1+sticky, hedge-yes, min-vol24=25",
   "low sleeve NO 0.80-0.85, 24-48h, size300, min-edge3c, pair-cap0.98, spread<=4c, depth<=100, queue1+sticky, hedge-yes",
   "shared allocation priority low-first",
   "shared exposure $7500, event cap $1000, 300 quote conditions",
@@ -162,5 +163,6 @@
    "same_capital_coverage": true
   }
  },
- "decision": "Add as an independent forward A/B. Do not replace or modify the running q25/q200 low-first arms, do not lower any gate, and do not use marks or estimates for settlement."
+ "decision": "Add as an independent forward A/B. Do not replace or modify the running q25/q200 low-first arms, do not lower any gate, and do not use marks or estimates for settlement.",
+ "size_clarification_2026_10_25": "Runtime intervals confirmed q quotes are 200 shares in 0.88-0.90 and 67 shares in 0.90-0.92. This is the inherited base premium tier, not a new parameter change."
 }
