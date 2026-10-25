@@ -188,7 +188,8 @@ def quote_combined(books, tok, vol, pys, st, tick, remaining, max_quotes=300):
 
 
 def configure_sleeves(q_size=None, q_max_leg=None, q_min_leg=None,
-                      low_size=None, low_min_edge=None):
+                      low_size=None, low_min_edge=None,
+                      low_min_leg=None, low_max_leg=None):
     """Apply optional research overrides without changing the default arm.
 
     The low sleeve's min-edge is also its initiation edge.  Raising it from
@@ -209,6 +210,12 @@ def configure_sleeves(q_size=None, q_max_leg=None, q_min_leg=None,
         LOW_CFG['fav_size'] = float(low_size)
     if low_min_edge is not None:
         LOW_CFG['min_edge'] = float(low_min_edge)
+    if low_min_leg is not None:
+        LOW_CFG['min_leg_price'] = float(low_min_leg)
+        LOW_CFG['fav_size_min'] = max(float(LOW_CFG.get('fav_size_min') or 0.0),
+                                      float(low_min_leg))
+    if low_max_leg is not None:
+        LOW_CFG['max_leg_price'] = float(low_max_leg)
 
 
 def configure_priority(priority):
@@ -270,6 +277,10 @@ def main():
                     help='override low sleeve size/fav-size (default 100)')
     ap.add_argument('--low-min-edge', type=float, default=None,
                     help='override low sleeve initiation/pair edge (default 0.02)')
+    ap.add_argument('--low-min-leg', type=float, default=None,
+                    help='override low sleeve minimum leg price (default 0.80)')
+    ap.add_argument('--low-max-leg', type=float, default=None,
+                    help='override low sleeve maximum leg price (default 0.85)')
     ap.add_argument('--settle-fetch-cycles', type=int, default=40,
                     help='fetch real resolutions every N cycles; 0 disables')
     ap.add_argument('--books-file', default=shadow.BOOKS_FILE)
@@ -289,7 +300,7 @@ def main():
     LOW_CFG['max_exposure'] = a.max_exposure
     LOW_CFG['max_event_exposure'] = a.max_event
     configure_sleeves(a.q_size, a.q_max_leg, a.q_min_leg, a.low_size,
-                      a.low_min_edge)
+                      a.low_min_edge, a.low_min_leg, a.low_max_leg)
     configure_priority(a.sleeve_priority.split('-'))
     os.makedirs(shadow.SHADOW, exist_ok=True)
 
@@ -306,8 +317,10 @@ def main():
           f'q={len(Q_CFG)} low={len(LOW_CFG)} max_quotes={a.max_quotes} '
           f'max_exposure = ${a.max_exposure:g} max_event = ${a.max_event:g}',
           flush=True)
-    print(f'sleeves: q_size={Q_CFG["size"]:g} q_max_leg={Q_CFG["max_leg_price"]:g} '
+    print(f'sleeves: q_size={Q_CFG["size"]:g} '
+          f'q_leg={Q_CFG["min_leg_price"]:g}-{Q_CFG["max_leg_price"]:g} '
           f'low_size={LOW_CFG["size"]:g} '
+          f'low_leg={LOW_CFG["min_leg_price"]:g}-{LOW_CFG["max_leg_price"]:g} '
           f'low_min_edge={LOW_CFG["min_edge"]:g} '
           f'priority={"-".join(SLEEVE_ORDER)}', flush=True)
     ev = open(shadow.events_path(), 'a')

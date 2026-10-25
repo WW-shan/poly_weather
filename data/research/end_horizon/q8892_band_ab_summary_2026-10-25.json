@@ -1,0 +1,593 @@
+{
+ "generated_utc": "2026-10-25T02:05:00Z",
+ "method": "True shared-inventory eight-window replay 2026-10-14T12Z..10-22T12Z; strict real 0/1 settlement; q floor/ceiling sweep with low s300/c1000 unchanged; queue multiplier changes only FIFO depth. Event CI from city-date event bootstrap; q8892 q300 is a capacity diagnostic without a fresh 20k CI, so its CI field is omitted.",
+ "target": {
+  "clean_no_long_run_c": 7.63,
+  "eight_window_strict_upper_usd": 1812.71
+ },
+ "target_exact_priors_c": {
+  "low_0.80-0.85_24-48h": 9.8,
+  "q_0.85-0.88_3-12h": 13.59,
+  "q_0.88-0.90_3-12h": 11.44,
+  "q_0.90-0.92_3-12h": 9.32,
+  "q_0.92-0.95_3-12h": 6.77
+ },
+ "variants": {
+  "q8890_1x": {
+   "buy_usd": 14574.11,
+   "edge_c": 12.463,
+   "event_edge_ci95_c": [
+    8.816,
+    14.909
+   ],
+   "fills": 411,
+   "max_inv_usd": 2727.4,
+   "per_window": [
+    {
+     "fills": 61,
+     "realized_usd": 497.46750562800014,
+     "shares": 3284.0494679999993,
+     "start": "2026-10-14T12:00:00Z"
+    },
+    {
+     "fills": 56,
+     "realized_usd": 273.2119302170001,
+     "shares": 1904.2081869999995,
+     "start": "2026-10-15T12:00:00Z"
+    },
+    {
+     "fills": 56,
+     "realized_usd": 328.9694481500001,
+     "shares": 2701.752155,
+     "start": "2026-10-16T12:00:00Z"
+    },
+    {
+     "fills": 58,
+     "realized_usd": 474.0743540940003,
+     "shares": 2949.1377290000005,
+     "start": "2026-10-17T12:00:00Z"
+    },
+    {
+     "fills": 55,
+     "realized_usd": 146.81047009600005,
+     "shares": 1739.0934,
+     "start": "2026-10-18T12:00:00Z"
+    },
+    {
+     "fills": 39,
+     "realized_usd": 135.126021638,
+     "shares": 1550.122635,
+     "start": "2026-10-19T12:00:00Z"
+    },
+    {
+     "fills": 36,
+     "realized_usd": 228.06706400100006,
+     "shares": 1367.1015589999997,
+     "start": "2026-10-20T12:00:00Z"
+    },
+    {
+     "fills": 50,
+     "realized_usd": 131.02452889600013,
+     "shares": 2275.1171199999994,
+     "start": "2026-10-21T12:00:00Z"
+    }
+   ],
+   "positive_windows": "8/8",
+   "realized_usd": 2214.75,
+   "shares": 17770.6,
+   "strict_bounds_usd": [
+    2147.6,
+    2281.9
+   ],
+   "windows": 8,
+   "worst_window_usd": 131.02
+  },
+  "q8890_2x": {
+   "buy_usd": 12445.32,
+   "edge_c": 13.472,
+   "event_edge_ci95_c": [
+    9.554,
+    15.993
+   ],
+   "fills": 286,
+   "max_inv_usd": 2423.2,
+   "per_window": [
+    {
+     "fills": 50,
+     "realized_usd": 477.92134562800004,
+     "shares": 2931.931968,
+     "start": "2026-10-14T12:00:00Z"
+    },
+    {
+     "fills": 44,
+     "realized_usd": 250.49435706800008,
+     "shares": 1618.986192,
+     "start": "2026-10-15T12:00:00Z"
+    },
+    {
+     "fills": 32,
+     "realized_usd": 335.87367764000004,
+     "shares": 2216.3001830000003,
+     "start": "2026-10-16T12:00:00Z"
+    },
+    {
+     "fills": 50,
+     "realized_usd": 443.84639410400024,
+     "shares": 2713.6410619999997,
+     "start": "2026-10-17T12:00:00Z"
+    },
+    {
+     "fills": 36,
+     "realized_usd": 107.48746526300005,
+     "shares": 1354.632746,
+     "start": "2026-10-18T12:00:00Z"
+    },
+    {
+     "fills": 22,
+     "realized_usd": 114.79130851800004,
+     "shares": 1114.385687,
+     "start": "2026-10-19T12:00:00Z"
+    },
+    {
+     "fills": 27,
+     "realized_usd": 180.34393081300004,
+     "shares": 1061.60996,
+     "start": "2026-10-20T12:00:00Z"
+    },
+    {
+     "fills": 25,
+     "realized_usd": 113.33596536000012,
+     "shares": 2012.7873969999996,
+     "start": "2026-10-21T12:00:00Z"
+    }
+   ],
+   "positive_windows": "8/8",
+   "realized_usd": 2024.09,
+   "shares": 15024.3,
+   "strict_bounds_usd": [
+    1961.19,
+    2086.99
+   ],
+   "windows": 8,
+   "worst_window_usd": 107.49
+  },
+  "q8892_1x": {
+   "buy_usd": 18055.06,
+   "edge_c": 11.068,
+   "event_edge_ci95_c": [
+    7.913,
+    13.363
+   ],
+   "fills": 607,
+   "max_inv_usd": 2850.0,
+   "per_window": [
+    {
+     "fills": 76,
+     "realized_usd": 510.76533234800013,
+     "shares": 3518.022801999999,
+     "start": "2026-10-14T12:00:00Z"
+    },
+    {
+     "fills": 73,
+     "realized_usd": 314.0059080740001,
+     "shares": 2391.2866949999993,
+     "start": "2026-10-15T12:00:00Z"
+    },
+    {
+     "fills": 111,
+     "realized_usd": 401.88103147999993,
+     "shares": 3899.034899,
+     "start": "2026-10-16T12:00:00Z"
+    },
+    {
+     "fills": 60,
+     "realized_usd": 477.7878598940003,
+     "shares": 2987.3491290000006,
+     "start": "2026-10-17T12:00:00Z"
+    },
+    {
+     "fills": 88,
+     "realized_usd": 193.349321768,
+     "shares": 2443.0794089999995,
+     "start": "2026-10-18T12:00:00Z"
+    },
+    {
+     "fills": 60,
+     "realized_usd": 165.85687037099999,
+     "shares": 1994.706914,
+     "start": "2026-10-19T12:00:00Z"
+    },
+    {
+     "fills": 73,
+     "realized_usd": 284.206597262,
+     "shares": 2167.1385760000003,
+     "start": "2026-10-20T12:00:00Z"
+    },
+    {
+     "fills": 66,
+     "realized_usd": 102.52771928000008,
+     "shares": 2739.113586,
+     "start": "2026-10-21T12:00:00Z"
+    }
+   ],
+   "positive_windows": "8/8",
+   "realized_usd": 2450.38,
+   "shares": 22139.7,
+   "strict_bounds_usd": [
+    2383.23,
+    2517.53
+   ],
+   "windows": 8,
+   "worst_window_usd": 102.53
+  },
+  "q8892_2x": {
+   "buy_usd": 14813.01,
+   "edge_c": 12.017,
+   "event_edge_ci95_c": [
+    8.53,
+    14.441
+   ],
+   "fills": 405,
+   "max_inv_usd": 2487.0,
+   "per_window": [
+    {
+     "fills": 61,
+     "realized_usd": 485.608225628,
+     "shares": 3081.001968,
+     "start": "2026-10-14T12:00:00Z"
+    },
+    {
+     "fills": 52,
+     "realized_usd": 280.1470707580001,
+     "shares": 1964.479597,
+     "start": "2026-10-15T12:00:00Z"
+    },
+    {
+     "fills": 74,
+     "realized_usd": 337.1928345619999,
+     "shares": 3113.613313,
+     "start": "2026-10-16T12:00:00Z"
+    },
+    {
+     "fills": 51,
+     "realized_usd": 445.6245399040002,
+     "shares": 2731.9724619999997,
+     "start": "2026-10-17T12:00:00Z"
+    },
+    {
+     "fills": 48,
+     "realized_usd": 132.34364941099994,
+     "shares": 1645.252514,
+     "start": "2026-10-18T12:00:00Z"
+    },
+    {
+     "fills": 31,
+     "realized_usd": 133.96103344200006,
+     "shares": 1399.437203,
+     "start": "2026-10-19T12:00:00Z"
+    },
+    {
+     "fills": 47,
+     "realized_usd": 219.51928103000003,
+     "shares": 1574.41511,
+     "start": "2026-10-20T12:00:00Z"
+    },
+    {
+     "fills": 41,
+     "realized_usd": 116.16232574400011,
+     "shares": 2386.113863,
+     "start": "2026-10-21T12:00:00Z"
+    }
+   ],
+   "positive_windows": "8/8",
+   "realized_usd": 2150.56,
+   "shares": 17896.3,
+   "strict_bounds_usd": [
+    2087.66,
+    2213.46
+   ],
+   "windows": 8,
+   "worst_window_usd": 116.16
+  },
+  "q8892_5x": {
+   "buy_usd": 10217.31,
+   "edge_c": 14.038,
+   "event_edge_ci95_c": [
+    11.253,
+    15.858
+   ],
+   "fills": 253,
+   "max_inv_usd": 2089.8,
+   "per_window": [
+    {
+     "fills": 47,
+     "realized_usd": 438.69287277500064,
+     "shares": 2538.3552099999997,
+     "start": "2026-10-14T12:00:00Z"
+    },
+    {
+     "fills": 36,
+     "realized_usd": 206.30631785700012,
+     "shares": 1356.9307790000003,
+     "start": "2026-10-15T12:00:00Z"
+    },
+    {
+     "fills": 34,
+     "realized_usd": 234.02411676300002,
+     "shares": 1991.629274,
+     "start": "2026-10-16T12:00:00Z"
+    },
+    {
+     "fills": 39,
+     "realized_usd": 325.44417779600025,
+     "shares": 1983.5745120000004,
+     "start": "2026-10-17T12:00:00Z"
+    },
+    {
+     "fills": 17,
+     "realized_usd": 70.70807096899999,
+     "shares": 892.859678,
+     "start": "2026-10-18T12:00:00Z"
+    },
+    {
+     "fills": 21,
+     "realized_usd": 99.68470307400001,
+     "shares": 856.0582329999999,
+     "start": "2026-10-19T12:00:00Z"
+    },
+    {
+     "fills": 29,
+     "realized_usd": 132.38184959299997,
+     "shares": 880.8875019999999,
+     "start": "2026-10-20T12:00:00Z"
+    },
+    {
+     "fills": 30,
+     "realized_usd": 216.33268855399996,
+     "shares": 1777.5025709999995,
+     "start": "2026-10-21T12:00:00Z"
+    }
+   ],
+   "positive_windows": "8/8",
+   "realized_usd": 1723.57,
+   "shares": 12277.8,
+   "strict_bounds_usd": [
+    1673.42,
+    1773.72
+   ],
+   "windows": 8,
+   "worst_window_usd": 70.71
+  },
+  "q8892_oos_10_13": {
+   "buy_usd": 1183.345,
+   "edge_c": 11.244,
+   "fills": 23,
+   "realized_usd": 156.522,
+   "shares": 1392.061,
+   "strict_bounds_usd": [
+    156.522,
+    156.522
+   ],
+   "unresolved_cost_usd": 0.0
+  },
+  "q8892_oos_10_22_maxend": {
+   "buy_usd": 376.866,
+   "edge_c": 8.226,
+   "fills": 27,
+   "realized_usd": 34.777,
+   "shares": 422.773,
+   "strict_bounds_usd": [
+    34.777,
+    34.777
+   ],
+   "unresolved_cost_usd": 0.0
+  },
+  "q8892_q200_q300": {
+   "buy_usd": 14915.53,
+   "edge_c": 12.441,
+   "event_edge_ci95_c": [
+    8.8,
+    13.3
+   ],
+   "fills": 418,
+   "max_inv_usd": 2815.4,
+   "per_window": [
+    {
+     "fills": 63,
+     "realized_usd": 509.46750562800025,
+     "shares": 3384.0494679999993,
+     "start": "2026-10-14T12:00:00Z"
+    },
+    {
+     "fills": 56,
+     "realized_usd": 273.2119302170001,
+     "shares": 1904.2081869999995,
+     "start": "2026-10-15T12:00:00Z"
+    },
+    {
+     "fills": 59,
+     "realized_usd": 343.24833925000013,
+     "shares": 2830.651165,
+     "start": "2026-10-16T12:00:00Z"
+    },
+    {
+     "fills": 59,
+     "realized_usd": 486.0743540940003,
+     "shares": 3049.1377290000005,
+     "start": "2026-10-17T12:00:00Z"
+    },
+    {
+     "fills": 55,
+     "realized_usd": 146.81047009600005,
+     "shares": 1739.0934,
+     "start": "2026-10-18T12:00:00Z"
+    },
+    {
+     "fills": 41,
+     "realized_usd": 138.11802171799997,
+     "shares": 1575.055969,
+     "start": "2026-10-19T12:00:00Z"
+    },
+    {
+     "fills": 36,
+     "realized_usd": 228.06706400100006,
+     "shares": 1367.1015589999997,
+     "start": "2026-10-20T12:00:00Z"
+    },
+    {
+     "fills": 49,
+     "realized_usd": 133.80781889600016,
+     "shares": 2306.7671199999995,
+     "start": "2026-10-21T12:00:00Z"
+    }
+   ],
+   "positive_windows": "8/8",
+   "realized_usd": 2258.81,
+   "shares": 18156.1,
+   "strict_bounds_usd": [
+    2191.66,
+    2325.96
+   ],
+   "windows": 8,
+   "worst_window_usd": 133.81
+  },
+  "q8895_1x": {
+   "buy_usd": 24025.99,
+   "edge_c": 9.279,
+   "event_edge_ci95_c": [
+    6.676,
+    11.336
+   ],
+   "fills": 956,
+   "max_inv_usd": 3335.0,
+   "per_window": [
+    {
+     "fills": 96,
+     "realized_usd": 536.2771157600001,
+     "shares": 3993.119469999999,
+     "start": "2026-10-14T12:00:00Z"
+    },
+    {
+     "fills": 127,
+     "realized_usd": 367.3245829970001,
+     "shares": 3484.0104949999986,
+     "start": "2026-10-15T12:00:00Z"
+    },
+    {
+     "fills": 146,
+     "realized_usd": 366.778805319,
+     "shares": 4713.079018,
+     "start": "2026-10-16T12:00:00Z"
+    },
+    {
+     "fills": 93,
+     "realized_usd": 533.4556214560002,
+     "shares": 3942.1245910000007,
+     "start": "2026-10-17T12:00:00Z"
+    },
+    {
+     "fills": 138,
+     "realized_usd": 195.56821619800002,
+     "shares": 3351.5217749999997,
+     "start": "2026-10-18T12:00:00Z"
+    },
+    {
+     "fills": 81,
+     "realized_usd": 202.35921507199996,
+     "shares": 2545.7048179999992,
+     "start": "2026-10-19T12:00:00Z"
+    },
+    {
+     "fills": 132,
+     "realized_usd": 353.7548026,
+     "shares": 3274.864385,
+     "start": "2026-10-20T12:00:00Z"
+    },
+    {
+     "fills": 143,
+     "realized_usd": 168.2713202310001,
+     "shares": 4049.3243569999995,
+     "start": "2026-10-21T12:00:00Z"
+    }
+   ],
+   "positive_windows": "8/8",
+   "realized_usd": 2723.79,
+   "shares": 29353.7,
+   "strict_bounds_usd": [
+    2656.64,
+    2790.94
+   ],
+   "windows": 8,
+   "worst_window_usd": 168.27
+  },
+  "q8895_2x": {
+   "buy_usd": 19310.6,
+   "edge_c": 10.293,
+   "event_edge_ci95_c": [
+    7.393,
+    12.42
+   ],
+   "fills": 647,
+   "max_inv_usd": 3051.4,
+   "per_window": [
+    {
+     "fills": 79,
+     "realized_usd": 507.64980675399994,
+     "shares": 3504.8036820000007,
+     "start": "2026-10-14T12:00:00Z"
+    },
+    {
+     "fills": 87,
+     "realized_usd": 311.2640595960001,
+     "shares": 2699.1194129999994,
+     "start": "2026-10-15T12:00:00Z"
+    },
+    {
+     "fills": 103,
+     "realized_usd": 362.777346761,
+     "shares": 3823.2724469999985,
+     "start": "2026-10-16T12:00:00Z"
+    },
+    {
+     "fills": 73,
+     "realized_usd": 492.4360799040002,
+     "shares": 3543.879462,
+     "start": "2026-10-17T12:00:00Z"
+    },
+    {
+     "fills": 83,
+     "realized_usd": 120.82923655499998,
+     "shares": 2345.9541130000007,
+     "start": "2026-10-18T12:00:00Z"
+    },
+    {
+     "fills": 44,
+     "realized_usd": 156.96888147900003,
+     "shares": 1728.0782199999999,
+     "start": "2026-10-19T12:00:00Z"
+    },
+    {
+     "fills": 95,
+     "realized_usd": 272.083318348,
+     "shares": 2438.2103930000003,
+     "start": "2026-10-20T12:00:00Z"
+    },
+    {
+     "fills": 83,
+     "realized_usd": 164.89801760100016,
+     "shares": 3126.0017930000013,
+     "start": "2026-10-21T12:00:00Z"
+    }
+   ],
+   "positive_windows": "8/8",
+   "realized_usd": 2388.91,
+   "shares": 23209.3,
+   "strict_bounds_usd": [
+    2326.01,
+    2451.81
+   ],
+   "windows": 8,
+   "worst_window_usd": 120.83
+  }
+ }
+}

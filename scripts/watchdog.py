@@ -1234,6 +1234,23 @@ PROCS = {
          '--settle-fetch-cycles', '40',
          '--book-keep', '300', '--cycle', '30', '--minutes', '1440'],
         'scripts/combined_shadow.py --state-dir data/shadow_combined_q8590_low_s300_c1000_q200_lowfirst_8095'),
+    # Adverse-selection cut: q sleeve only NO 0.88-0.92.  The target earns in
+    # 0.85-0.88 too, but our fills there are materially worse, while both our
+    # fills and the target's agree at 0.88-0.92.  Eight windows: +$2,450 /
+    # 11.07c / 8-of-8 / event CI 7.91-13.36c / strict $2,383-$2,518.  2x
+    # queue still +$2,151 / 12.02c with 405 fills; 10-22 OOS is +$34.78 /
+    # 8.23c.  Independent forward validation is still mandatory.
+    'shadow_combined_q8892_low_s300_c1000_q200_lowfirst_8095': (
+        'logs_shadow_combined_q8892_low_s300_c1000_q200_lowfirst_8095.txt',
+        ['python3', 'scripts/combined_shadow.py',
+         '--state-dir', 'data/shadow_combined_q8892_low_s300_c1000_q200_lowfirst_8095',
+         '--max-exposure', '7500', '--max-event', '1000', '--max-quotes', '300',
+         '--q-size', '200', '--q-min-leg', '0.88', '--q-max-leg', '0.92',
+         '--sleeve-priority', 'low-q',
+         '--low-size', '300', '--low-min-edge', '0.03',
+         '--settle-fetch-cycles', '40',
+         '--book-keep', '300', '--cycle', '30', '--minutes', '1440'],
+        'scripts/combined_shadow.py --state-dir data/shadow_combined_q8892_low_s300_c1000_q200_lowfirst_8095'),
     'shadow_h8l3f100_8095': ('logs_shadow_h8l3f100_8095.txt',
                              ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h8l3f100_8095',
                               '--highest-only', '--max-exposure', '7500', '--size', '100',
@@ -1313,6 +1330,7 @@ ACTIVE_DAEMONS = frozenset({
     'shadow_combined_q8590_low_s300_c1000_8095',
     'shadow_combined_q8590_low_s300_c1000_q25_lowfirst_8095',
     'shadow_combined_q8590_low_s300_c1000_q200_lowfirst_8095',
+    'shadow_combined_q8892_low_s300_c1000_q200_lowfirst_8095',
 })
 
 # Tape freshness watch: a WEDGED daemon (proxy died) keeps its pid but stops
@@ -1672,6 +1690,7 @@ FORWARD_H12 = {
     'shadow_combined_q8590_low_s300_c1000_8095': 'data/shadow_combined_q8590_low_s300_c1000_8095',
     'shadow_combined_q8590_low_s300_c1000_q25_lowfirst_8095': 'data/shadow_combined_q8590_low_s300_c1000_q25_lowfirst_8095',
     'shadow_combined_q8590_low_s300_c1000_q200_lowfirst_8095': 'data/shadow_combined_q8590_low_s300_c1000_q200_lowfirst_8095',
+    'shadow_combined_q8892_low_s300_c1000_q200_lowfirst_8095': 'data/shadow_combined_q8892_low_s300_c1000_q200_lowfirst_8095',
 }
 FORWARD_H12_DIR = os.path.join(ROOT, 'data/forward_h12')
 FORWARD_H12_FIRST = os.path.join(FORWARD_H12_DIR, 'first_quotes.json')

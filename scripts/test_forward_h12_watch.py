@@ -297,6 +297,9 @@ def test_all_h12_arm_configs_are_pinned():
             'shadow_combined_q200h2_low_s300_c1000_8095': (None, None, None, None, None),
             'shadow_combined_q200_8090_low_s300_c1000_8095': (None, None, None, None, None),
             'shadow_combined_q8590_low_s300_c1000_8095': (None, None, None, None, None),
+            'shadow_combined_q8590_low_s300_c1000_q25_lowfirst_8095': (None, None, None, None, None),
+            'shadow_combined_q8590_low_s300_c1000_q200_lowfirst_8095': (None, None, None, None, None),
+            'shadow_combined_q8892_low_s300_c1000_q200_lowfirst_8095': (None, None, None, None, None),
     }
     assert set(expected) == set(watchdog.FORWARD_H12)
     assert set(watchdog.FORWARD_H12) <= set(watchdog.ACTIVE_DAEMONS), \
@@ -310,8 +313,13 @@ def test_all_h12_arm_configs_are_pinned():
         if name.startswith('shadow_combined_'):
             assert argv[1] == 'scripts/combined_shadow.py'
             assert argv[argv.index('--max-quotes') + 1] == '300'
-            expected_cap = '1000' if name.endswith('_c1000_8095') else '500'
+            expected_cap = '1000' if '_c1000_' in name else '500'
             assert argv[argv.index('--max-event') + 1] == expected_cap
+            if name == 'shadow_combined_q8892_low_s300_c1000_q200_lowfirst_8095':
+                assert argv[argv.index('--q-min-leg') + 1] == '0.88'
+                assert argv[argv.index('--q-max-leg') + 1] == '0.92'
+                assert argv[argv.index('--sleeve-priority') + 1] == 'low-q'
+                assert argv[argv.index('--low-min-edge') + 1] == '0.03'
             continue
         def val(flag):
             return argv[argv.index(flag) + 1] if flag in argv else None

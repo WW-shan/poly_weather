@@ -60,6 +60,7 @@
 | combined_q8590_low_s300_c1000 首个非零报价后 120h/30d | **2026-10-30 07:47 / 2026-11-24 07:47**，独立判定 |
 | combined_q8590_low_s300_c1000_q25_lowfirst 首个非零报价后 120h/30d | **2026-10-30 08:54 / 2026-11-24 08:54**，独立判定 |
 | combined_q8590_low_s300_c1000_q200_lowfirst 首个非零报价后 120h/30d | **2026-10-30 09:10 / 2026-11-24 09:10**，独立判定 |
+| combined_q8892_low_s300_c1000_q200_lowfirst 首个非零报价后 120h/30d | **2026-10-30 09:47 / 2026-11-24 09:47**，独立判定 |
 
 ## 每次 gate 前先跑
 
@@ -78,6 +79,7 @@ python3 scripts/ledger_audit.py --state-dir data/shadow_combined_q200_8090_low_s
 python3 scripts/ledger_audit.py --state-dir data/shadow_combined_q8590_low_s300_c1000_8095
 python3 scripts/ledger_audit.py --state-dir data/shadow_combined_q8590_low_s300_c1000_q25_lowfirst_8095
 python3 scripts/ledger_audit.py --state-dir data/shadow_combined_q8590_low_s300_c1000_q200_lowfirst_8095
+python3 scripts/ledger_audit.py --state-dir data/shadow_combined_q8892_low_s300_c1000_q200_lowfirst_8095
 python3 scripts/forward_band_report.py --since 2026-10-24T02:09:43Z \
   --json data/snapshots/forward_band_q200_120h.json \
   data/shadow_h12q200m3c500_8095
@@ -531,7 +533,7 @@ strict $1,534–$1,634**，10× **140 / 14.99c / 8-of-8**。2× 仍同时过
 200-fill 与目标 upper；5× 只保住 fill 门；10× 已跌破 200-fill 门。
 前向真实 fills 不足时不得降门槛。
 
-## 八只合并臂的 120h / 30d gate（2026-10-25 09:1x 更新）
+## 九只合并臂的 120h / 30d gate（2026-10-25 09:5x 更新）
 
 > **必须显式传 `--min-unit-c 3.83`。** 2026-10-25 06:1x 空跑发现旧命令
 > 漏了该参数，`carry_gate.py` 会把它当成 0.00c，edge 为 0 也可能 PASS。
@@ -573,6 +575,10 @@ python3 scripts/carry_gate.py data/shadow_combined_q8590_low_s300_c1000_q25_lowf
 python3 scripts/carry_gate.py data/shadow_combined_q8590_low_s300_c1000_q200_lowfirst_8095 \
   --since 2026-10-25T01:10:55Z --min-age 120 --min-unit-c 3.83 \
   --min-fills 200 --min-buy 2000 --long-term-days 30
+
+python3 scripts/carry_gate.py data/shadow_combined_q8892_low_s300_c1000_q200_lowfirst_8095 \
+  --since 2026-10-25T01:47:18Z --min-age 120 --min-unit-c 3.83 \
+  --min-fills 200 --min-buy 2000 --long-term-days 30
 ```
 
 判定必须同时满足：realized>0、`eq_mkt`>0、maxDD<25% cap、settlement
@@ -580,3 +586,9 @@ coverage≥95%、fills≥200、buy≥$2,000、unit edge≥3.83c；30 天另加
 ≥15 个 realized cohorts、正 cohort≥55%、top event≤25%、unit edge≥4.00c。
 若实际 fills 落在 §431 的 5×/10× 深队列区间，仍不得降低门槛，只能记录
 为低容量并继续 30 天观察。
+
+> **q8892 新臂（2026-10-25 09:47 官方起点）：** 历史八窗 1× **607 fills /
+> +$2,450.38 / 11.07c / 8-of-8 / 事件下界 7.91c**；2× **405 fills /
+> +$2,150.56 / 12.02c / 事件下界 8.53c**；10-13 OOS +$156.52 / 11.24c，
+> 10-22 max-end +$34.78 / 8.23c。它只把 q 启动带改为 0.88–0.92，低带和
+> 全部 gate 不变。到点仍按上面的完整判定，不得降门槛。

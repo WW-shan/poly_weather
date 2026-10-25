@@ -174,6 +174,10 @@ def test_sleeve_overrides_are_opt_in():
         cs.configure_sleeves(q_min_leg=0.85)
         assert cs.Q_CFG['min_leg_price'] == 0.85
         assert cs.Q_CFG['fav_size_min'] == 0.85
+        cs.configure_sleeves(low_min_leg=0.81, low_max_leg=0.84)
+        assert cs.LOW_CFG['min_leg_price'] == 0.81
+        assert cs.LOW_CFG['fav_size_min'] == 0.81
+        assert cs.LOW_CFG['max_leg_price'] == 0.84
     finally:
         cs.Q_CFG.clear(); cs.Q_CFG.update(q0)
         cs.LOW_CFG.clear(); cs.LOW_CFG.update(low0)

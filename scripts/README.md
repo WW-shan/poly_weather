@@ -24,6 +24,7 @@
 | `target_pair_attribution.py` | 拆目标双边条件 P&L 为 pair lock 与 residual，按赢家/YES 价带/月份归因，并列出 open 尾仓 |
 | `target_activity_econ.py` | 从活动流水 + MERGE + 残腿结算重建目标真实 P&L，避免 closed 腿 realizedPnl 的 merge/残腿选择偏差 |
 | `target_horizon_size.py` | 按距关市时间和成交股数拆目标 clean NO，检查 12–48h 的选桶、胜率与 size 上限 |
+| `target_sleeve_prior.py` | 从全部活动窗口重算目标精确价格带/时距 sleeve，按城市-日期事件做 bootstrap |
 | `target_copy_signal.py` | 测试“目标买入后延迟同价挂单”的跟随策略，区分信号 edge 与目标自身队列 edge |
 | `settle_rates.py` | **干净回放**的逐腿结算率（per-print cap 去重）；只有 >=0.60 的腿正 EV |
 | `settle_projection.py` | 用 `settle_rates` 的干净费率投影各 arm 残余结算 |
@@ -34,6 +35,8 @@
 |---|---|
 | `quote_engine.py` | 报价引擎: edge 过滤 + 天气门控(只挂胜方腿) + 配对补全 + 库存偏斜 + 敞口上限 |
 | `shadow.py` | **影子纸面做市**: 真实盘口+真实成交回放, 输出 fills/merges/realized/MTM |
+| `combined_shadow.py` | 两 sleeve 共享库存/敞口/事件上限的前向影子引擎 |
+| `combined_historical_replay.py` | 同口径八窗历史回放，支持 q/low 价格带、队列倍数和真实 0/1 结算 |
 | `carry_gate.py` | carry 前向门: realized/unit edge/equity/maxDD/结算覆盖, 并输出逐日、到期 cohort、事件集中度 |
 | `audit_fills.py` | 逐笔审计影子盘成交(对照真实成交流与报价区间) |
 | `repair_replay.py` | 按 print 总量封顶重放账本,修正重启导致的旧 print 重复成交 |
