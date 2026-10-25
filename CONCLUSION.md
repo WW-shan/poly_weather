@@ -791,7 +791,7 @@ warsaw −$19.8、seoul −$17.8)→ 若翻向,是**库存/剩仓规模**而非�
   均为 0。
 - 全量回归：**401 passed**；B ledger 0 mismatch / 0 stale / 0 duplicate；
   paper/live planner parity **8/8 exact**；live dry-run 8 kept，预算/event cap
-  通过；queue replay 与 paper 在 queue 模式下都是 0 fills。
+  通过；B 的 2 笔前向成交在 queue replay 中 **2/2 matched**（100% coverage）。
 - 10-20、10-21、10-22 结算报告重跑后均为 **6/6 ACCEPTED**；10-22 的
   gate scorecard Brier 0.0685。
 - 旧 `data/shadow` / `shadow_vg` 仍有历史重复 fill，已标 legacy，不作为新 B
