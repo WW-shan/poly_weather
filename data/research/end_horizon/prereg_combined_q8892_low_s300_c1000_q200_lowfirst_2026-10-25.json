@@ -164,5 +164,6 @@
   }
  },
  "decision": "Add as an independent forward A/B. Do not replace or modify the running q25/q200 low-first arms, do not lower any gate, and do not use marks or estimates for settlement.",
- "size_clarification_2026_10_25": "Runtime intervals confirmed q quotes are 200 shares in 0.88-0.90 and 67 shares in 0.90-0.92. This is the inherited base premium tier, not a new parameter change."
+ "size_clarification_2026_10_25": "Runtime intervals confirmed q quotes are 200 shares in 0.88-0.90 and 67 shares in 0.90-0.92. This is the inherited base premium tier, not a new parameter change.",
+ "fill_size_audit_2026_10_25": "In q8892 1x NO-only fills, q 0.88-0.90 was 100% win and 11.02-11.39c in every size bucket from <5 through 100+. q 0.90-0.92 was about 9.2-9.4c below 100 shares but only 3.22c in the 50-100 bucket, supporting the existing 67-share premium cap rather than a size increase."
 }

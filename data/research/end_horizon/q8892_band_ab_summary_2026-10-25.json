@@ -358,6 +358,28 @@
    "windows": 8,
    "worst_window_usd": 70.71
   },
+  "q8892_low500_1x": {
+   "buy_usd": 17556.74,
+   "decision": "reject; loses $84.07 and 0.06c vs low size 300",
+   "edge_c": 11.008,
+   "event_edge_ci95_c": [
+    7.819,
+    13.312
+   ],
+   "fills": 595,
+   "max_event_usd": 967.3,
+   "max_inv_usd": 2918.2,
+   "positive_windows": "8/8",
+   "realized_usd": 2366.31,
+   "shares": 21496.6,
+   "strict_bounds_usd": [
+    2299.16,
+    2433.46
+   ],
+   "top5_event_share_pct": 32.93,
+   "windows": 8,
+   "worst_window_usd": 105.79
+  },
   "q8892_low81_1x": {
    "buy_usd": 15653.41,
    "decision": "reject; loses $355.67 and 0.13c vs keeping low 0.80-0.85",
