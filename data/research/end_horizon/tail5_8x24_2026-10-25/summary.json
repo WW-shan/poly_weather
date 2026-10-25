@@ -1,0 +1,300 @@
+{
+ "generated_utc": "2026-10-25T07:12:36.616419+00:00",
+ "name": "combined_qbase5_tail5_low_m3_s150_lowfirst",
+ "method": "Four overlapping 120h true shared-inventory replays at 2x/3x/4x FIFO, live-equivalent dedup, weather gate; exact-sleeve 30d target-prior risk from eight independent 24h clean-NO replays; 10-13 OOS.",
+ "capacity_2x": {
+  "total": {
+   "fills": 1362,
+   "shares": 29514.4239,
+   "realized": 3242.5634,
+   "eq_mkt": 3086.153,
+   "unit_c": 10.9864,
+   "worst_maxdd": 280.541,
+   "worst_maxinv": 6461.5095,
+   "fills_pass_windows": 4
+  },
+  "windows": [
+   {
+    "w": 1,
+    "fills": 335,
+    "realized": 894.4091,
+    "eq_mkt": 865.6221,
+    "maxdd": 246.5373,
+    "maxinv": 6461.5095
+   },
+   {
+    "w": 2,
+    "fills": 356,
+    "realized": 922.5495,
+    "eq_mkt": 801.2762,
+    "maxdd": 263.056,
+    "maxinv": 6426.5395
+   },
+   {
+    "w": 3,
+    "fills": 352,
+    "realized": 805.062,
+    "eq_mkt": 805.2531,
+    "maxdd": 263.2848,
+    "maxinv": 5979.5533
+   },
+   {
+    "w": 4,
+    "fills": 319,
+    "realized": 620.5428,
+    "eq_mkt": 614.0015,
+    "maxdd": 280.541,
+    "maxinv": 5134.614
+   }
+  ]
+ },
+ "queue_3x": {
+  "windows": [
+   {
+    "file": "w1.json",
+    "fills": 256,
+    "realized": 735.6900046739997,
+    "shares": 6432.81796,
+    "maxinv": 5255.254360665218
+   },
+   {
+    "file": "w2.json",
+    "fills": 262,
+    "realized": 781.4429311609998,
+    "shares": 6459.042383,
+    "maxinv": 5329.039588247217
+   },
+   {
+    "file": "w3.json",
+    "fills": 259,
+    "realized": 688.6670485049997,
+    "shares": 5772.563219999998,
+    "maxinv": 4821.034371830949
+   },
+   {
+    "file": "w4.json",
+    "fills": 229,
+    "realized": 554.8942962059998,
+    "shares": 4991.390183999999,
+    "maxinv": 4193.39533768354
+   }
+  ],
+  "total": {
+   "fills": 1006,
+   "realized": 2760.6942805459994,
+   "shares": 23655.813746999997,
+   "unit_c": 11.670257088053493,
+   "windows_passing_200": 4
+  }
+ },
+ "queue_4x": {
+  "windows": [
+   {
+    "file": "w1.json",
+    "fills": 186,
+    "realized": 626.6666456679994,
+    "shares": 5397.589728,
+    "maxinv": 4442.620016019958
+   },
+   {
+    "file": "w2.json",
+    "fills": 183,
+    "realized": 663.8765629029999,
+    "shares": 5381.441014999998,
+    "maxinv": 4487.0632774939595
+   },
+   {
+    "file": "w3.json",
+    "fills": 179,
+    "realized": 574.1760484939999,
+    "shares": 4662.419201,
+    "maxinv": 3919.533618126328
+   },
+   {
+    "file": "w4.json",
+    "fills": 160,
+    "realized": 453.1033159849997,
+    "shares": 3958.3527729999983,
+    "maxinv": 3320.2725783153287
+   }
+  ],
+  "total": {
+   "fills": 708,
+   "realized": 2317.8225730499994,
+   "shares": 19399.802716999995,
+   "unit_c": 11.947660534809964,
+   "windows_passing_200": 0
+  }
+ },
+ "weights_8x24": {
+  "raw_clean_fills": 375,
+  "raw_clean_shares": 9302.979516,
+  "normalized_total": 17853.235378,
+  "weights": {
+   "low_0.80-0.85_24-48h": 10753.208025147878,
+   "q_0.85-0.88_3-12h": 371.5274215812017,
+   "q_0.88-0.90_3-12h": 2894.677501660502,
+   "q_0.90-0.92_3-12h": 2564.5987649720696,
+   "q_0.92-0.95_3-12h": 1269.2236646383476
+  },
+  "fill_counts": {
+   "low_0.80-0.85_24-48h": 97,
+   "q_0.85-0.88_3-12h": 41,
+   "q_0.88-0.90_3-12h": 39,
+   "q_0.90-0.92_3-12h": 56,
+   "q_0.92-0.95_3-12h": 142
+  }
+ },
+ "risk_30d_exact_sleeve": {
+  "bootstrap": {
+   "profit_median": 4530.012819477884,
+   "profit_p05": 2712.3727134613973,
+   "profit_p01": 1788.5464845767115,
+   "profit_worst": -1004.5717647957844,
+   "negative_frac": 0.0004,
+   "maxdd_median": -359.57901712159514,
+   "maxdd_p05": -993.6316651224579,
+   "maxdd_p01": -1669.7404746801708,
+   "maxdd_worst": -3183.3274516063457,
+   "maxdd_breach_frac": 0.0022,
+   "edge_median_c": 6.766299737559176,
+   "edge_p05_c": 4.051363099977232,
+   "edge_p01_c": 2.6714806539109555,
+   "edge_worst_c": -1.5004888373098475,
+   "edge_lt_4c_frac": 0.0478,
+   "edge_lt_gate_frac": 0.0403
+  },
+  "rolling_30d": {
+   "windows": 38,
+   "pnl_median": 4407.99518853816,
+   "pnl_p05": 3203.3403265401016,
+   "pnl_worst": 3203.3215554662033,
+   "edge_median_c": 6.584046861661088,
+   "edge_p05_c": 4.784701870507992,
+   "edge_worst_c": 4.784673832902481
+  },
+  "sleeves": {
+   "low_0.80-0.85_24-48h": {
+    "fills": 762,
+    "shares": 4528.435357,
+    "days": 49,
+    "edge_c": 9.608328654327803,
+    "negative_days": 4,
+    "shares_per_day": 1344.1510031434848
+   },
+   "q_0.85-0.88_3-12h": {
+    "fills": 124,
+    "shares": 657.5838640000002,
+    "days": 15,
+    "edge_c": 13.017995374730939,
+    "negative_days": 0,
+    "shares_per_day": 46.44092769765021
+   },
+   "q_0.88-0.90_3-12h": {
+    "fills": 88,
+    "shares": 490.54605799999996,
+    "days": 17,
+    "edge_c": 11.352233922087366,
+    "negative_days": 0,
+    "shares_per_day": 361.83468770756275
+   },
+   "q_0.90-0.92_3-12h": {
+    "fills": 97,
+    "shares": 557.7219640000001,
+    "days": 17,
+    "edge_c": 9.331832231774877,
+    "negative_days": 0,
+    "shares_per_day": 320.5748456215087
+   },
+   "q_0.92-0.95_3-12h": {
+    "fills": 250,
+    "shares": 1337.380263,
+    "days": 25,
+    "edge_c": 6.712747562126686,
+    "negative_days": 0,
+    "shares_per_day": 158.65295807979345
+   }
+  }
+ },
+ "risk_30d_broad_stress": {
+  "bootstrap": {
+   "profit_median": 3657.593717035597,
+   "profit_p05": 1706.35585517023,
+   "profit_p01": 803.759379638321,
+   "profit_worst": -1647.6861666337072,
+   "negative_frac": 0.00185,
+   "maxdd_median": -523.37767639289,
+   "maxdd_p05": -1199.8270284640155,
+   "maxdd_p01": -1685.0083443583192,
+   "maxdd_worst": -3050.240328333658,
+   "maxdd_breach_frac": 0.00525,
+   "edge_median_c": 5.46320206893553,
+   "edge_p05_c": 2.5487157840651795,
+   "edge_p01_c": 1.2005433750923293,
+   "edge_worst_c": -2.4610832068591164,
+   "edge_lt_4c_frac": 0.18865,
+   "edge_lt_gate_frac": 0.1648
+  },
+  "rolling_30d": {
+   "windows": 118,
+   "pnl_median": 3251.781410740675,
+   "pnl_p05": 2228.9815721052923,
+   "pnl_worst": 1839.307529196567,
+   "edge_median_c": 4.857056388778692,
+   "edge_p05_c": 3.3293410035202906,
+   "edge_worst_c": 2.7473004046659093
+  },
+  "bands": {
+   "low_0.80-0.85": {
+    "conditions": 575,
+    "days": 95,
+    "shares": 28694.16699999999,
+    "edge_c": 5.9691847243030285,
+    "negative_days": 18,
+    "shares_per_day": 1344.1510031434848
+   },
+   "q_0.85-0.90": {
+    "conditions": 726,
+    "days": 99,
+    "shares": 36369.09740000002,
+    "edge_c": 8.852784874281753,
+    "negative_days": 8,
+    "shares_per_day": 408.275615405213
+   },
+   "q_0.90-0.95": {
+    "conditions": 887,
+    "days": 106,
+    "shares": 41356.61260000001,
+    "edge_c": 6.105190761730806,
+    "negative_days": 6,
+    "shares_per_day": 479.22780370130215
+   }
+  }
+ },
+ "oos_10_13": {
+  "fills": 14,
+  "realized": 57.96075454600003,
+  "buy_cost": 498.98844245400005,
+  "shares": 584.8419180000001,
+  "unit_c": 9.910499360957234,
+  "maxinv": 498.988442454
+ },
+ "comparison": {
+  "base5": {
+   "edge_median_c": 7.2360151722711334,
+   "p05_c": 4.207373455550121,
+   "p_lt_4c": 0.0411
+  },
+  "m3s150": {
+   "edge_median_c": 5.481356411946455,
+   "p05_c": 3.5932658360893623,
+   "p_lt_4c": 0.09005
+  },
+  "tail5": {
+   "edge_median_c": 6.766299737559176,
+   "p05_c": 4.051363099977232,
+   "p_lt_4c": 0.0478
+  }
+ },
+ "decision": "Tail5 is a valid capacity candidate: 2x and 3x clear 4/4, 4x is a capacity tail stress, exact-sleeve 30d P(<4c)=4.78% and close to base5. It does not strictly dominate base5 (lower median edge and profit p05), so it is a separate forward arm, not a replacement. All gates remain NO-GO until real forward settlement."
+}

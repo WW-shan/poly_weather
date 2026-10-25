@@ -16694,6 +16694,10 @@ clean-NO sleeve 权重，再套目标 104 个活动窗的严格 0/1 band edge，
 与同目录 `weights_m3s150.json`；对照 base5 的
 `base5_30d_arm_ab_risk_2026-10-25/summary.json`。仍 **NO-GO**。
 
+> **口径修正（2026-10-25 15:1x）：** 本节的 **12.04%** 是三宽带压力；
+> 与 base5 的精确 sleeve 4.11% 不可直接比较。精确 sleeve 重算为
+> **9.005%**。详见 §494。
+
 ## 491. 混合臂 base5 q + low s150：unit edge 保住，但第四窗仍 182 fills，容量线关闭（2026-10-25 14:4x CST）
 
 §490 显示 m3 s150 的 30d 风险来自 q 0.92–0.95，因此测试一个机制明确的
@@ -16751,6 +16755,10 @@ q 分层 + low m3 s150、event cap500、low-first。
 证据：`data/research/end_horizon/hybrid_b5_low_s150_tail5_2026-10-25/summary.json`；
 30d 权重由四窗 clean-NO 归一化，属于压力近似，不是收益预测。
 
+> **口径修正（2026-10-25 15:1x）：** 本节的 **18.5%** 是三宽带压力，
+> 不是精确 sleeve；精确 sleeve 为 **4.78%**，tail5 不差于 base5 的
+> 4.11%，高带尾部路线**重新打开**并已进入独立影子前向。详见 §494。
+
 ## 493. 当前挂单的奖励上限：base5 $26/day、m3 s150 $58/day、s100 $96/day；影子 P&L 未计入（2026-10-25 14:4x CST）
 
 目标地址的 size 中位 5，通常低于 `rewardsMinSize≈20`，因此它几乎拿不到
@@ -16783,3 +16791,65 @@ q 分层 + low m3 s150、event cap500、low-first。
 证据：`data/research/end_horizon/reward_watch_current_2026-10-25.json`；
 `scripts/reward_watch.py`、`scripts/rewards_yield.py`、`test_reward_watch.py`；
 目标 rebate 对照 `target_rebates_22w_2026-10-24.json`（FINDINGS §360）。
+
+## 494. 30 天风险口径修正：tail5 不是 18.5%，精确 sleeve 为 4.78%；高带尾部路线重新打开（2026-10-25 15:1x CST）
+
+§490/§492 有一个会改变结论的统计口径错误：base5 的 **4.11%** 来自
+“目标精确 sleeve（价带+到期时间）+ strict 0/1”模型，而 m3 s150 的
+**12.04%**、tail5 的 **18.5%** 来自“三宽带（只按价格聚合）”模型。
+三宽带模型下 base5 自己就是 **19.2%**，所以之前把 4.11% 和 12.0%/18.5%
+放在同一张表里比较是无效的，不能用它宣布 tail5 路线关闭。
+
+**统一权重口径。** 新增 `scripts/clean_no_weights.py`：按目标精确 sleeve
+的价带和 `lead`（3–12h / 24–48h）分配 clean-NO 成交，排除同一回放内
+有 YES 成交的条件，再归一化到同一日股数。该脚本逐笔复现了既有权重：
+base5 **427 fills / 17,121.828 股**、m3 s150 **590 fills / 20,754.364 股**，
+与历史文件完全一致。此前 0.85 的成交若只按价格分桶，会被错误地从
+24–48h 低带算进 3–12h q 带。
+
+**同一精确 sleeve 模型下重算：**
+
+| 臂 | 30d edge 中位 | edge p05 | P(edge<4c) | 30d profit p05 | maxDD p05 |
+|---|---:|---:|---:|---:|---:|
+| base5 | **7.236c** | **4.207c** | **4.11%** | **$2,817** | −$1,122 |
+| m3 s150 | 5.481c | 3.593c | 9.005% | $2,406 | −$645 |
+| **tail5 hybrid** | **6.766c** | **4.051c** | **4.78%** | **$2,712** | **−$994** |
+
+- tail5 的精确 sleeve 风险接近 base5，而不是 §492 写的 18.5%；它比
+  m3 s150 的 9.0% 更好。三宽带压力下 tail5 为 **18.87%**、base5 为
+  **19.22%**、m3 为 **12.04%**，tail5 也不比 base5 差；三宽带只作
+  保守 scenario，不能单独用于晋级或否决。
+- tail5 仍不是 base5 的严格替代：30d 中位 edge 低 **0.47c**、profit p05
+  低 **$105**；它是“用少量长期 edge 换 4/4 容量”，两者应分别前向裁决。
+
+**120h 容量与队列压力（2× dedup + weather gate）：**
+
+| 队列 | 四窗 fills | realized | unit | 4/4 过 200 |
+|---|---:|---:|---:|---:|
+| 2× | **335 / 356 / 352 / 319** | +$3,242.56 | 10.99c | **是** |
+| 3× | **256 / 262 / 259 / 229** | +$2,760.69 | 11.67c | **是** |
+| 4× | 186 / 183 / 179 / 160 | +$2,317.82 | 11.95c | 否 |
+
+- 3× 仍 4/4，说明容量不是 2× 的偶然；4× 全部跌破 200，但 edge 反而
+  11.95c，是**容量失败、不是 edge 转负**。live 校准约 1.4–2.0×，4× 是
+  尾部压力，不应据此直接判死。
+- tail1–4 不是有效“更小剂量”：`quote_engine` 的 `min_size=5`，1–4 股
+  高带报价会被丢弃，并会削掉原本 premium 67 的高带容量。**tail5 是最小
+  可执行剂量**，因此剂量曲线从 5 开始，不再扫 1–4。
+- 10-13 OOS：**14 fills / +$57.96 / 9.91c**，为正但样本很弱；m3 同窗
+  为 31 fills / +$157.27 / 10.90c。OOS 只支持“没有坏掉”，不足以单独
+  证明长期优势。
+
+**决策：** 高带尾部路线重新打开，tail5 hybrid 进入独立影子前向：
+`shadow_combined_qbase5_tail5_low_m3_s150_lowfirst_8095`，首个非零报价
+**2026-10-25T07:10:35Z**（60 quotes / $3,052 notional），120h gate
+**2026-10-30T07:10:35Z**、30d gate **2026-11-24T07:10:35Z**。不替换、
+不重启、不改任何既有臂；base5 仍是长期 unit-edge 主候选，m3 s150 仍是
+全 q 容量候选。正式前向 gate 仍是唯一晋级依据，奖励不入账，仍
+**NO-GO、不碰真钱**。
+
+证据：`data/research/end_horizon/tail5_8x24_2026-10-25/`（8×24h 权重
+375 fills / 9,302.980 股、精确风险、OOS）、`tail5_queue3_2026-10-25/`、
+`tail5_queue4_2026-10-25/`、`scripts/clean_no_weights.py`、
+`prereg_combined_qbase5_tail5_low_m3_s150_lowfirst_2026-10-25.json`；
+runner 已登记到 `scripts/watchdog.py` 和 `scripts/test_forward_h12_watch.py`。
