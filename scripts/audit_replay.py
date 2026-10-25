@@ -173,6 +173,7 @@ def audit_file(path, amap=None, event_of=None, resolution_times=None,
     if settled_cache is not None:
         errors.extend(validate_settled_winners(settled, settled_cache))
     seen = set()
+    filled_by_print = collections.defaultdict(float)
     pos = collections.defaultdict(lambda: dict(
         yes=0.0, no=0.0, yes_cost=0.0, no_cost=0.0))
     buy_sh = buy_cost = 0.0
@@ -238,6 +239,8 @@ def audit_file(path, amap=None, event_of=None, resolution_times=None,
                             str(p.get('wallet') or '').lower() == wallet
                             for p in matches):
                         errors.append(f'fill wallet not in matching prints {pkey!r}')
+                    if cause != 'completion':
+                        filled_by_print[pkey] += size
                     side = fill.get('print_side')
                     if side and not any(p.get('side') == side for p in matches):
                         errors.append(f'fill print_side not in matching prints {pkey!r}')
@@ -441,6 +444,12 @@ def audit_file(path, amap=None, event_of=None, resolution_times=None,
                 realized + mark_pnl + stale_mark_pnl, total_stale):
             errors.append('total_with_stale_marks != rebuilt realized + mark + stale')
     # Limits must come from the replay config, not a hard-coded B profile:
+    for pkey, got in sorted(filled_by_print.items()):
+        rows = print_index.get(pkey) or []
+        cap = sum(float(p.get('size') or 0.0) for p in rows)
+        if cap > 0 and got > cap + 1e-6:
+            errors.append(f'fill exceeds tape print size {pkey!r}: '
+                          f'{got:.6f} > {cap:.6f}')
     # research runs use other exposure/event caps, and a hard-coded 7500/500
     # would silently reject valid evidence (or accept an invalid cap).
     exposure_cap = cfg.get('exposure')

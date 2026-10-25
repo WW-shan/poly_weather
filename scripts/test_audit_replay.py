@@ -83,9 +83,9 @@ def test_audit_matches_maker_fill_to_tape_print(tmp_path):
     ts2 = payload['fills'][1]['print_ts']
     idx = {
         (round(ts, 9), 'Y'): [dict(ts=ts, asset='Y', wallet='w',
-                                   side='SELL', price=0.40)],
+                                   side='SELL', price=0.40, size=10.0)],
         (round(ts2, 9), 'N'): [dict(ts=ts2, asset='N', wallet='w',
-                                    side='SELL', price=0.50)],
+                                    side='SELL', price=0.50, size=10.0)],
     }
     p = tmp_path / 'replay.json'
     p.write_text(json.dumps(payload))
@@ -93,6 +93,19 @@ def test_audit_matches_maker_fill_to_tape_print(tmp_path):
     assert result['errors'] == [], result
     assert ar.audit_file(str(p), amap={}, event_of={}, print_index={})[
         'errors']
+
+
+def test_audit_rejects_fill_above_tape_print_size(tmp_path):
+    payload = _payload()
+    fill = payload['fills'][0]
+    fill['size'] = 11.0
+    ts = fill['print_ts']
+    idx = {(round(ts, 9), 'Y'): [dict(ts=ts, asset='Y', wallet='w',
+                                      side='SELL', price=0.40, size=10.0)]}
+    p = tmp_path / 'replay.json'
+    p.write_text(json.dumps(payload))
+    result = ar.audit_file(str(p), amap={}, event_of={}, print_index=idx)
+    assert any('exceeds tape print size' in e for e in result['errors']), result
 
 
 def test_audit_rejects_maker_cross_and_off_tick(tmp_path):
