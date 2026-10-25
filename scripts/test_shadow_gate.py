@@ -208,6 +208,17 @@ def main():
     f3 = sh.process_prints([old], st, io.StringIO(), now=10000)
     assert f3 == [], f3
     print("old-print age gate                         : OK")
+
+    # Trimming must keep the newest print identities, not an arbitrary set
+    # subset.  Dropping a recent key would let a late duplicate book again.
+    keys = [(i, 'c') for i in range(20005)]
+    kept = sh._recent_print_keys(keys, 20000)
+    assert len(kept) == 20000
+    assert kept[-1] == (20004, 'c')
+    assert (0, 'c') not in kept
+    unsorted = [(5, 'c'), (1, 'c'), (9, 'c')]
+    assert sh._recent_print_keys(unsorted, 2) == [(5, 'c'), (9, 'c')]
+    print("processed_prints trims newest by ts        : OK")
     print("ALL SHADOW_GATE TESTS PASSED")
 
 

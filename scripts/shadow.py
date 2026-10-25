@@ -366,16 +366,22 @@ def end_offsets(paths):
 
 def load_state():
     p = os.path.join(SHADOW, 'state.json')
+    defaults = dict(
+        cash=0.0, realized=0.0, positions={}, intervals=[],
+        offsets=end_offsets([BOOKS_FILE] + list(PRINTS_FILES)),
+        recent_keys=[], processed_prints=[], merged_sets=0.0,
+        fills_count=0, cycle=0, started=time.time())
     if os.path.exists(p):
         try:
             st = json.load(open(p))
+            if not isinstance(st, dict):
+                raise ValueError('state is not an object')
+            for k, v in defaults.items():
+                st.setdefault(k, v)
             st['_state_mtime'] = os.path.getmtime(p)
             return st
         except Exception: pass
-    return dict(cash=0.0, realized=0.0, positions={}, intervals=[],
-                offsets=end_offsets([BOOKS_FILE] + list(PRINTS_FILES)),
-                recent_keys=[], processed_prints=[], merged_sets=0.0, fills_count=0, cycle=0,
-                started=time.time())
+    return defaults
 
 
 def expire_stale_intervals(st, now=None, cycle=90, min_gap=180):
@@ -406,8 +412,10 @@ def expire_stale_intervals(st, now=None, cycle=90, min_gap=180):
     return n
 
 def save_state(st):
-    st['recent_keys'] = st['recent_keys'][-4000:]
-    st['processed_prints'] = st.get('processed_prints', [])[-20000:]
+    st['recent_keys'] = [list(k) for k in
+                         _recent_print_keys(st.get('recent_keys', []), 4000)]
+    st['processed_prints'] = [list(k) for k in
+                              _recent_print_keys(st.get('processed_prints', []), 20000)]
     # persist _books_last too: otherwise a restart loses the last book per market
     # and the desk quotes almost nothing for ~2 min until books refresh.
     # Use a unique tmp name: a watchdog restart can briefly overlap the old
@@ -420,6 +428,24 @@ def save_state(st):
 
 def events_path():
     return os.path.join(SHADOW, 'events.jsonl')
+
+
+def _recent_print_keys(keys, limit=20000):
+    """Keep the newest print identities by print timestamp.
+
+    ``processed_prints`` used to be trimmed with ``list(set)[-limit:]``.  Set
+    iteration is arbitrary, so a long-running desk could retain old keys and
+    discard new ones; a late duplicate then had no replay guard.  Sort by the
+    timestamp field (and repr for deterministic ties) before trimming.
+    """
+    unique = {tuple(k) for k in (keys or []) if k}
+    def order(k):
+        try:
+            ts = float(k[0])
+        except (IndexError, TypeError, ValueError):
+            ts = 0.0
+        return ts, repr(k)
+    return sorted(unique, key=order)[-int(limit):]
 
 
 def seed_processed_prints(st, limit=20000):
@@ -450,7 +476,7 @@ def seed_processed_prints(st, limit=20000):
                              str(e.get('asset') or '')))
             else:
                 keys.append((e['print_ts'], e['cond']))
-    st['processed_prints'] = [list(k) for k in dict.fromkeys(keys[-limit:])]
+    st['processed_prints'] = [list(k) for k in _recent_print_keys(keys, limit)]
     return len(st['processed_prints'])
 
 def reconcile_events_file(st):
@@ -750,7 +776,7 @@ def process_prints(prints, st, events_fh, now):
             if alloc is not None:
                 event['sleeve_alloc'] = alloc
             events_fh.write(json.dumps(event) + '\n')
-    st['processed_prints'] = list(done)[-20000:]
+    st['processed_prints'] = [list(k) for k in _recent_print_keys(done)]
     for f in fills:
         pos = st['positions'].setdefault(f['cond'], dict(yes=0.0, no=0.0, yes_cost=0.0, no_cost=0.0))
         # freeze the market's end date now: the universe refresh drops closed

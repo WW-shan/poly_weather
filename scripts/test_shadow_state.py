@@ -120,6 +120,23 @@ def test_end_map_persisted_and_history_backfill():
     print("end map persists; history backfills missing ids   : OK")
 
 
+def test_load_state_backfills_legacy_defaults():
+    d = tempfile.mkdtemp()
+    real = shadow.SHADOW
+    shadow.SHADOW = d
+    try:
+        atomic_write_json(os.path.join(d, 'state.json'), {'cash': 1.0})
+        st = shadow.load_state()
+        for key in ('positions', 'intervals', 'recent_keys',
+                    'processed_prints', 'offsets', 'fills_count', 'cycle'):
+            assert key in st, (key, st)
+        assert st['cash'] == 1.0
+        assert st['positions'] == {} and st['intervals'] == []
+    finally:
+        shadow.SHADOW = real
+    print("legacy state defaults backfilled             : OK")
+
+
 def test_atomic_write():
     d = tempfile.mkdtemp()
     p = os.path.join(d, 'x.json')
@@ -165,6 +182,7 @@ def main():
     test_freeze_ends()
     test_highest_only_filter()
     test_end_map_persisted_and_history_backfill()
+    test_load_state_backfills_legacy_defaults()
     test_atomic_write()
     test_stale_intervals_expire_after_gap()
     test_tail_jsonl_never_replays_a_truncated_tape()

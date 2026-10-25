@@ -21,7 +21,7 @@ def test_poll_trades_keeps_distinct_wallets(monkeypatch):
     monkeypatch.setattr(recorder, 'fetch', lambda *a, **k: rows)
     fh = io.StringIO()
     state = {}
-    uni = [dict(conditionId='C1', bucket='b')]
+    uni = [dict(conditionId='C1', bucket='b', yes='A1', no='A2')]
     assert recorder.poll_trades(uni, fh, state, max_pages=1) == 2
     assert len(fh.getvalue().splitlines()) == 2
     assert recorder.poll_trades(uni, fh, state, max_pages=1) == 0
@@ -33,7 +33,7 @@ def test_poll_extra_trades_keeps_distinct_wallets(monkeypatch):
     monkeypatch.setattr(recorder, 'fetch', lambda *a, **k: rows)
     fh = io.StringIO()
     state = {}
-    extra = [dict(conditionId='C1', bucket='b')]
+    extra = [dict(conditionId='C1', bucket='b', yes='A1', no='A2')]
     assert recorder.poll_extra_trades(extra, fh, state) == 2
     assert len(fh.getvalue().splitlines()) == 2
     assert recorder.poll_extra_trades(extra, fh, state) == 0
@@ -49,7 +49,7 @@ def test_restart_seed_prevents_raw_duplicates(tmp_path, monkeypatch):
     monkeypatch.setattr(recorder, 'fetch', lambda *a, **k: rows)
     state = {'seen': recorder.seed_seen(str(path), 1800)}
     fh = io.StringIO()
-    assert recorder.poll_trades([dict(conditionId='C1', bucket='b')], fh,
+    assert recorder.poll_trades([dict(conditionId='C1', bucket='b', yes='A1', no='A2')], fh,
                                 state, max_pages=1) == 0
     assert fh.getvalue() == ''
 
@@ -62,8 +62,30 @@ def test_restart_seed_prevents_raw_duplicates(tmp_path, monkeypatch):
         str(extra_path), 86400, include_cond=False)}
     fh2 = io.StringIO()
     assert recorder.poll_extra_trades(
-        [dict(conditionId='C1', bucket='b')], fh2, state2) == 0
+        [dict(conditionId='C1', bucket='b', yes='A1', no='A2')], fh2, state2) == 0
     assert fh2.getvalue() == ''
+
+
+def test_poll_trades_rejects_foreign_asset(monkeypatch):
+    now = int(time.time())
+    rows = [_row(now, '0xW1', asset='A1'),
+            _row(now, '0xW2', asset='FOREIGN')]
+    monkeypatch.setattr(recorder, 'fetch', lambda *a, **k: rows)
+    fh = io.StringIO()
+    uni = [dict(conditionId='C1', bucket='b', yes='A1', no='A2')]
+    assert recorder.poll_trades(uni, fh, {}, max_pages=1) == 1
+    assert [json.loads(x)['asset'] for x in fh.getvalue().splitlines()] == ['A1']
+
+
+def test_poll_extra_trades_rejects_foreign_asset(monkeypatch):
+    now = int(time.time())
+    rows = [_row(now, '0xW1', asset='A1'),
+            _row(now, '0xW2', asset='FOREIGN')]
+    monkeypatch.setattr(recorder, 'fetch', lambda *a, **k: rows)
+    fh = io.StringIO()
+    extra = [dict(conditionId='C1', bucket='b', yes='A1', no='A2')]
+    assert recorder.poll_extra_trades(extra, fh, {}) == 1
+    assert [json.loads(x)['asset'] for x in fh.getvalue().splitlines()] == ['A1']
 
 
 if __name__ == '__main__':

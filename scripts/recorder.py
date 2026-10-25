@@ -240,6 +240,11 @@ def poll_extra_trades(extra, fh, state, limit=500, window=86400, budget=None):
             ts = int(t.get('timestamp') or 0)
             if not ts or ts < now - window:
                 continue
+            allowed = {str(r.get('yes') or ''), str(r.get('no') or '')}
+            if str(t.get('asset') or '') not in allowed:
+                # The market-filtered feed can return foreign assets.  Never
+                # stamp a foreign token with this conditionId.
+                continue
             # Include the wallet.  Distinct wallets can execute the same
             # economic print at the same second; keying without it silently
             # drops the second trade (the same defect already fixed in the
@@ -292,6 +297,11 @@ def poll_trades(uni, fh, state, max_pages=2, window=1800, extra=None,
             if not ent: continue
             target, row = ent
             if target is None: continue
+            allowed = {str(row.get('yes') or ''), str(row.get('no') or '')}
+            if str(t.get('asset') or '') not in allowed:
+                # The global feed is a supplement and has occasionally carried
+                # a foreign asset under a target conditionId.
+                continue
             k = (t['timestamp'], cid, t.get('asset'), t['price'], t['size'],
                  t['side'], str(t.get('proxyWallet') or '').lower())
             if k in seen: continue
