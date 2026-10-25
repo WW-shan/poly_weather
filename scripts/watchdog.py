@@ -107,6 +107,15 @@ PROCS = {
                     ['python3', 'scripts/post_settle.py', '--watch',
                      '--interval', '1800'],
                     'scripts/post_settle.py'),
+    # one-shot OOS runner: exits after writing done.json, so DONE_MARKERS
+    # prevents the supervisor from starting it again forever
+    'oos_watch': ('data/research/end_horizon/oos_watch_2026-10-25.log',
+                  ['python3', 'scripts/oos_watch.py', '--poll', '600'],
+                  'scripts/oos_watch.py'),
+    # frozen 120h/30d gate runner: polling loop, no terminal marker
+    'gate_watch': ('logs_gate_watch.txt',
+                   ['python3', 'scripts/gate_watch.py', '--poll', '600'],
+                   'scripts/gate_watch.py'),
     # post-verdict finalizer: when a report lands, draft the CONCLUSION
     # fold-in (batch_summary + blocking acceptance + pre-registered branch)
     'finalize_watch': ('logs_finalize.txt',
@@ -1342,7 +1351,7 @@ PROCS = {
 # `--all-arms` restores the old behaviour when a historical arm is needed.
 ACTIVE_DAEMONS = frozenset({
     'recorder', 'sweeper', 'adjudicate', 'post_settle', 'prereg',
-    'finalize_watch', 'scan_tags', 'weather',
+    'finalize_watch', 'scan_tags', 'weather', 'oos_watch', 'gate_watch',
     'shadow_h8l3j20_8095', 'shadow_h8l3j100_8095',
     'shadow_h8tier_8090_9095', 'shadow_h8l3f100_8095',
     'shadow_h8l3f50_8095', 'shadow_h8l3f20_8095',
@@ -1368,6 +1377,16 @@ ACTIVE_DAEMONS = frozenset({
     'shadow_combined_q3tier_b10_low_s300_c1000_lowfirst_8095',
     'shadow_combined_q3tier_b5_low_s300_c1000_lowfirst_8095',
 })
+
+# One-shot research jobs write a completion marker; do not restart after it.
+DONE_MARKERS = {
+    'oos_watch': 'data/research/end_horizon/oos_1023_1024_2026-10-25/done.json',
+}
+
+
+def supervision_done(name, markers=None):
+    path = (markers if markers is not None else DONE_MARKERS).get(name)
+    return bool(path and os.path.exists(path))
 
 # Tape freshness watch: a WEDGED daemon (proxy died) keeps its pid but stops
 # writing; process liveness alone cannot see that (2026-10-15: recorder alive
@@ -1624,6 +1643,8 @@ def tick(pids, stamp=None, only=None):
     me = os.getpid()
     items = ((name, PROCS[name]) for name in only if name in PROCS) if only else PROCS.items()
     for name, (log, argv, pattern) in items:
+        if supervision_done(name):
+            continue
         found = pgrep_pids(pattern)               # loose: is anything running?
         me_and_real = [p for p in found if p != me and is_daemon(p, argv)]
         candidates = [p for p in found if p != me and same_script(p, argv)]

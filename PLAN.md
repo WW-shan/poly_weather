@@ -16,6 +16,12 @@
 > 10-25 仍 **0%（0/519）**；正式 OOS 继续锁定，等待两个 cohort 各自
 > ≥95%。运行中的 OOS/gate watcher 均存活，策略臂未重启。
 
+> **2026-10-25 14:2x watcher 常驻化**：`oos_watch` 和 `gate_watch` 已加入
+> 主 watchdog 的 `ACTIVE_DAEMONS`，由 LaunchAgent 监督；OOS 完成后靠
+> `done.json` 跳过，不会被重复拉起。现场重载后只有 watchdog PID
+> **46675→29098**，全部策略臂 PID 不变；`.pids` 已接管
+> `oos_watch 1817` / `gate_watch 15760`。机器重启后两者会自动恢复。
+
 > **2026-10-25 14:0x 低带 FIFO 校准**：三个独立低带 live 臂隐含队列
 > **1.405× / 1.667× / 1.676×**，比 q 的 1.90×/2.00× 更浅；2× 仍是
 > 保守基准，4× 只是尾部压力，不代表死刑。样本仅 32 fills，且 base5

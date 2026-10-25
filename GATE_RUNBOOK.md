@@ -83,6 +83,12 @@ base5/base10/q8892 的 1×/2×（缺任一 cohort 都 fail closed）：
 python3 scripts/oos_watch.py --poll 600
 ```
 
+`oos_watch` 和 `gate_watch` 现已纳入主 `watchdog.py` 的
+`ACTIVE_DAEMONS`，由 `com.polyweather.watchdog` LaunchAgent 常驻监督；
+不要再手工起第二份。OOS 写 `done.json` 后 supervisor 会跳过它，
+`gate_watch` 则持续轮询。2026-10-25 14:2x 重载验证：只有 watchdog
+PID 变化，全部策略臂和两个 watcher 均未重启。
+
 输出目录：`data/research/end_horizon/oos_1023_1024_2026-10-25/`；全部六次
 回放成功后才写 `done.json`。若需人工单次检查覆盖：
 

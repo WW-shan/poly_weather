@@ -206,6 +206,16 @@ def test_tick_only_supervises_active_set():
     print("inactive arms are not supervised  : OK")
 
 
+def test_done_marker_skips_restart():
+    with tempfile.TemporaryDirectory() as td:
+        marker = os.path.join(td, 'done.json')
+        open(marker, 'w').write('{}')
+        assert watchdog.supervision_done('job', {'job': marker}) is True
+        assert watchdog.supervision_done('job', {'job': marker + '.nope'}) is False
+        assert watchdog.supervision_done('other', {'job': marker}) is False
+    print("done marker stops one-shot restart: OK")
+
+
 def test_watchdog_singleton_lock():
     """Only one watchdog may hold the singleton lock at a time."""
     tmpdir = tempfile.mkdtemp()
@@ -324,6 +334,7 @@ def main():
     test_same_script_blocks_restart()
     test_main_records_own_pid()
     test_tick_only_supervises_active_set()
+    test_done_marker_skips_restart()
     test_watchdog_singleton_lock()
     test_keepalive_sees_singleton_lock()
     test_tape_health_snapshot_written()
