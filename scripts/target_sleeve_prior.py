@@ -102,6 +102,7 @@ def load_fills(patterns):
             rows.append(dict(cond=cond, ts=ts, price=price, size=size,
                              win=win, lead=lead,
                              event=rec.get('event') or cond,
+                             end_date=rec['end_date'][:10],
                              month=rec.get('end') or '?'))
     return rows, paths
 
