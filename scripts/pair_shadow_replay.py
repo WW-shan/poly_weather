@@ -322,21 +322,28 @@ def end_iso_map(ends):
 
 
 def account_residuals(positions, ends, settled, marks, settle_cutoff,
-                      event_of=None):
-    """Split remaining inventory into realized settlement, mark, and unknown.
+                      event_of=None, stale_marks=None):
+    """Split remaining inventory into settlement, fresh mark, stale mark, unknown.
 
     A position is realized when its market end is at or before ``settle_cutoff``
     and a definite winner exists.  That intentionally allows holding inventory
     past the replay window until its real settlement.  A missing winner is NOT
     a zero: it stays in ``unresolved_cost`` and is never folded into realized
-    P&L.  Mid marks are reported separately.
+    P&L.  Only marks whose book is no older than the mark-age limit are fresh
+    and enter ``mark_pnl`` / ``total``.  Older books are kept in
+    ``stale_mark_pnl`` as a diagnostic and never folded into the headline total.
     """
     out = dict(settle_pnl=0.0, mark_pnl=0.0, settled_cost=0.0,
                mark_cost=0.0, unknown_cost=0.0, residual_sh=0.0,
                residual_cost=0.0, resid_yes_sh=0.0, resid_no_sh=0.0,
                resid_yes_cost=0.0, resid_no_cost=0.0,
                settle_yes_pnl=0.0, settle_no_pnl=0.0,
-               mark_yes_pnl=0.0, mark_no_pnl=0.0, settle_payout=0.0)
+               mark_yes_pnl=0.0, mark_no_pnl=0.0, settle_payout=0.0,
+               stale_mark_pnl=0.0, stale_mark_cost=0.0,
+               stale_mark_yes_pnl=0.0, stale_mark_no_pnl=0.0,
+               mark_conditions=0, stale_mark_conditions=0,
+               unknown_conditions=0)
+    stale_marks = stale_marks or {}
     settle_event = collections.defaultdict(float)
     for c, p in positions.items():
         qy, qn = p['yes'], p['no']
@@ -366,10 +373,19 @@ def account_residuals(positions, ends, settled, marks, settle_cutoff,
             out['mark_pnl'] += qy * ym + qn * nm - cost
             out['mark_yes_pnl'] += qy * ym - p['yes_cost']
             out['mark_no_pnl'] += qn * nm - p['no_cost']
+            out['mark_conditions'] += 1
+        elif c in stale_marks:
+            ym, nm = stale_marks[c]
+            out['stale_mark_cost'] += cost
+            out['stale_mark_pnl'] += qy * ym + qn * nm - cost
+            out['stale_mark_yes_pnl'] += qy * ym - p['yes_cost']
+            out['stale_mark_no_pnl'] += qn * nm - p['no_cost']
+            out['stale_mark_conditions'] += 1
         else:
-            # No winner and no mark: keep the cost visible, do not invent a
-            # zero payout or a mark-to-zero loss.
+            # No winner and no book at all: keep the cost visible, do not
+            # invent a zero payout or a mark-to-zero loss.
             out['unknown_cost'] += cost
+            out['unknown_conditions'] += 1
     out['unresolved_cost'] = out['residual_cost'] - out['settled_cost']
     out['settle_event'] = dict(settle_event)
     return out
@@ -462,7 +478,7 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
              tier_base=None, tier_extra=None,
              complete_max_cost=0.99,
              queue=False, queue_mult=1.0, sticky=False, settle_cutoff=None,
-             mark_cutoff=None,
+             mark_cutoff=None, mark_max_age=None,
              resolution_times=None,
              min_hours_to_end=None, max_hours_to_end=None, exclude=None,
              exclude_cities=None,
@@ -482,6 +498,7 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
     real_time = shadow.time.time
     settle_cutoff = end if settle_cutoff is None else settle_cutoff
     mark_cutoff = settle_cutoff if mark_cutoff is None else mark_cutoff
+    mark_max_age = float(book_age if mark_max_age is None else mark_max_age)
     initial_cash = float(exposure)
     st = dict(cash=initial_cash, realized=0.0, positions={}, merged_sets=0.0,
               merged_cost=0.0, _mid_hist={}, _end=end_iso_map(ends))
@@ -853,16 +870,27 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
         # settlement-grace run these are different instants, and using the
         # window-end book silently reported the wrong mark P&L.
         mark_books = latest_books_at(books, mark_cutoff)
-        marks = {c: ((float(b['yes_bid']) + float(b['yes_ask'])) / 2.0,
-                     (float(b['no_bid']) + float(b['no_ask'])) / 2.0)
-                 for c, b in mark_books.items()
-                 if all(k in b for k in ('yes_bid', 'yes_ask', 'no_bid', 'no_ask'))}
+        marks = {}
+        stale_marks = {}
+        for c, b in mark_books.items():
+            if not all(k in b for k in ('yes_bid', 'yes_ask', 'no_bid', 'no_ask')):
+                continue
+            pair = ((float(b['yes_bid']) + float(b['yes_ask'])) / 2.0,
+                    (float(b['no_bid']) + float(b['no_ask'])) / 2.0)
+            age = mark_cutoff - float(b.get('ts') or 0)
+            if age <= mark_max_age + 1e-9:
+                marks[c] = pair
+            else:
+                stale_marks[c] = pair
         acc = account_residuals(st['positions'], ends, settled, marks,
-                                settle_cutoff, event_of=event_of)
+                                settle_cutoff, event_of=event_of,
+                                stale_marks=stale_marks)
         settle_pnl = acc['settle_pnl']
         mark_pnl = acc['mark_pnl']
         settled_cost = acc['settled_cost']
         mark_cost = acc['mark_cost']
+        stale_mark_pnl = acc['stale_mark_pnl']
+        stale_mark_cost = acc['stale_mark_cost']
         unknown_cost = acc['unknown_cost']
         residual_sh = acc['residual_sh']
         residual_cost = acc['residual_cost']
@@ -875,6 +903,19 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
         settle_yes_pnl = acc['settle_yes_pnl']
         settle_no_pnl = acc['settle_no_pnl']
         unresolved_cost = acc['unresolved_cost']
+        mark_ages = []
+        stale_mark_ages = []
+        for c, p in st['positions'].items():
+            if p['yes'] <= 1e-9 and p['no'] <= 1e-9:
+                continue
+            s = settled.get(c)
+            end = ends.get(c)
+            if s is not None and end is not None and end <= settle_cutoff:
+                continue
+            if c in marks and c in mark_books:
+                mark_ages.append(mark_cutoff - float(mark_books[c].get('ts') or 0))
+            elif c in stale_marks and c in mark_books:
+                stale_mark_ages.append(mark_cutoff - float(mark_books[c].get('ts') or 0))
         both = sum(1 for p in st['positions'].values()
                    if p['yes'] > 1e-9 and p['no'] > 1e-9)
         gate_cov = gate_settlement_coverage(
@@ -886,6 +927,7 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
         shadow.CFG.clear(); shadow.CFG.update(saved_cfg)
     realized_total = sum(merge_pnl) + settle_pnl
     eq_mkt_end = realized_total + mark_pnl
+    total_with_stale_marks = realized_total + mark_pnl + stale_mark_pnl
     peak_eq_mkt = max(peak_eq_mkt, eq_mkt_end)
     maxdd_mkt = max(maxdd_mkt, peak_eq_mkt - eq_mkt_end)
     min_eq_mkt = min(min_eq_mkt, eq_mkt_end)
@@ -901,6 +943,7 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                 merged=st['merged_sets'], merge_pnl=sum(merge_pnl),
                 settle_pnl=settle_pnl, mark_pnl=mark_pnl,
                 total=realized_total + mark_pnl,
+                total_with_stale_marks=total_with_stale_marks,
                 realized_total=realized_total, merge_cost=merge_cost,
                 closed_cost=closed_cost,
                 eq_mkt_end=eq_mkt_end, maxdd_mkt=maxdd_mkt,
@@ -908,6 +951,13 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                 min_eq_mkt=min_eq_mkt,
                 settlement_coverage=gate_cov['coverage'],
                 mark_cutoff=int(mark_cutoff),
+                mark_max_age=mark_max_age,
+                mark_age_med=(statistics.median(mark_ages) if mark_ages else None),
+                mark_age_max=(max(mark_ages) if mark_ages else None),
+                stale_mark_age_med=(statistics.median(stale_mark_ages)
+                                    if stale_mark_ages else None),
+                stale_mark_age_max=(max(stale_mark_ages)
+                                    if stale_mark_ages else None),
                 coverage_by_lag_h=coverage_by_lag,
                 due_open_cost=gate_cov['due_open_cost'],
                 future_open_cost=gate_cov['future_open_cost'],
@@ -920,6 +970,11 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                 resid_yes_sh=resid_yes_sh, resid_no_sh=resid_no_sh,
                 resid_yes_cost=resid_yes_cost, resid_no_cost=resid_no_cost,
                 settled_cost=settled_cost, mark_cost=mark_cost,
+                stale_mark_pnl=stale_mark_pnl,
+                stale_mark_cost=stale_mark_cost,
+                mark_conditions=acc['mark_conditions'],
+                stale_mark_conditions=acc['stale_mark_conditions'],
+                unknown_conditions=acc['unknown_conditions'],
                 unknown_cost=unknown_cost,
                 mark_yes_pnl=mark_yes_pnl, mark_no_pnl=mark_no_pnl,
                 settle_yes_pnl=settle_yes_pnl, settle_no_pnl=settle_no_pnl,
@@ -1078,6 +1133,10 @@ def main():
     ap.add_argument('--book-age', type=float, default=900,
                     help='maximum age in seconds for a book to remain quotable '
                          '(default 900; use 120 for fresh-book stress)')
+    ap.add_argument('--mark-max-age', type=float, default=None,
+                    help='maximum book age for a fresh final mark; older books '
+                         'are reported as stale and excluded from total '
+                         '(default: --book-age)')
     ap.add_argument('--books-file', default='data/tape/books.jsonl')
     ap.add_argument('--gt-file', default='data/tape/gt.jsonl')
     ap.add_argument('--trades-file', default='data/tape/trades.jsonl')
@@ -1177,6 +1236,7 @@ def main():
                      exclude_cities=({c.strip() for c in a.exclude_cities.split(',')
                                       if c.strip()} if a.exclude_cities else None),
                      cycle=max(1, a.cycle), book_age=a.book_age,
+                     mark_max_age=a.mark_max_age,
                      print_dedup=a.print_dedup_ts_cond,
                      settled_path=a.settled_file)
         buy = s['buy_cost']

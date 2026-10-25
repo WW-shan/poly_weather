@@ -145,6 +145,10 @@ def main():
                     help='only quote markets whose endDate is at/before this '
                          'instant (research filter for clean OOS windows)')
     ap.add_argument('--book-age', type=float, default=300.0)
+    ap.add_argument('--mark-max-age', type=float, default=None,
+                    help='maximum book age for a fresh final mark; older books '
+                         'are reported as stale and excluded from total '
+                         '(default: --book-age)')
     ap.add_argument('--books-file', default='data/tape/books.jsonl')
     ap.add_argument('--gt-file', default='data/tape/gt.jsonl')
     ap.add_argument('--trades-file', default='data/tape/trades.jsonl')
@@ -279,7 +283,8 @@ def main():
             sticky=True, settle_cutoff=cutoff,
             resolution_times=resolution_times, cycle=a.cycle,
             max_end=max_end,
-            book_age=a.book_age, quote_fn=quote_rows,
+            book_age=a.book_age, mark_max_age=a.mark_max_age,
+            quote_fn=quote_rows,
             print_dedup=a.print_dedup_ts_cond,
             settled_path=a.settled_file)
     finally:
@@ -335,6 +340,7 @@ def main():
                     settle_cutoff=a.settle_cutoff, max_end=a.max_end,
                     resolution_times=a.resolution_times,
                     book_age=a.book_age,
+                    mark_max_age=a.mark_max_age,
                     books_file=a.books_file, gt_file=a.gt_file,
                     trades_file=a.trades_file, pyes_file=a.pyes_file,
                     settled_file=a.settled_file,

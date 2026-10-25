@@ -89,6 +89,39 @@ def test_mark_uses_cutoff_book_not_window_end(monkeypatch):
     print('mark cutoff uses post-end book, fills stay in window: OK')
 
 
+def test_stale_mark_is_diagnostic_not_total(monkeypatch):
+    """A book older than book_age must not enter the headline total."""
+    cond, yes, no = 'c', 'Y', 'N'
+    quote = dict(side='BUY', token=yes, price=0.40, size=200)
+
+    def fake_make_quotes(books, tok, vol, pys, st, tick=None, gate=None):
+        return [(1.0, cond, quote, None)]
+
+    monkeypatch.setattr(pr.shadow, 'make_quotes', fake_make_quotes)
+    b1 = dict(ts=1000, cond=cond, slug='x', yes_bid=0.40, yes_ask=0.44,
+              no_bid=0.56, no_ask=0.60, yes_bid_sz=100, no_bid_sz=100,
+              yes_ask_sz=100, no_ask_sz=100)
+    b2 = dict(ts=1200, cond=cond, slug='x', yes_bid=0.80, yes_ask=0.82,
+              no_bid=0.18, no_ask=0.20, yes_bid_sz=100, no_bid_sz=100,
+              yes_ask_sz=100, no_ask_sz=100)
+    prints = [dict(ts=1001, cond=cond, asset=yes, side='SELL', price=0.40,
+                   size=100)]
+    out = pr.simulate(
+        {cond: (yes, no)}, {cond: 1000}, {cond: 0.01}, {cond: 2000},
+        prints, [b1, b2], {yes: (cond, 'yes'), no: (cond, 'no')},
+        1000, 1060, 0.0, size=200.0, improve=0, settle_cutoff=2000,
+        mark_cutoff=1500, book_age=120, mark_max_age=120,
+        min_leg=0.80, max_leg=0.95, max_yes_mid=0.97)
+    assert out['buy_sh'] == 100.0, out
+    assert abs(out['mark_pnl']) < 1e-9, out
+    assert abs(out['stale_mark_pnl'] - 41.0) < 1e-9, out
+    assert abs(out['stale_mark_cost'] - 40.0) < 1e-9, out
+    assert abs(out['total']) < 1e-9, out
+    assert abs(out['total_with_stale_marks'] - 41.0) < 1e-9, out
+    assert abs(out['unknown_cost']) < 1e-9, out
+    print('stale mark is separated from headline total: OK')
+
+
 def test_merge_pair_attributes_realized_pnl_to_event():
     st = dict(positions={'c': dict(yes=10.0, no=10.0,
                                    yes_cost=8.0, no_cost=9.0)},
