@@ -236,11 +236,15 @@ def quote_bucket(b, cfg, inv=None, p_yes=None, p_alt=None):
     # probability gate blocks that side.  Size it to the inventory we hold.
     fixed = (cfg.get('size_map') or {}).get(b['conditionId'])
     pair_yes = pair_no = 0.0
+    # Only the unmatched part of the opposite leg can be completed.  Using the
+    # whole leg would add another naked share when both sides are already held.
+    need_yes = max(0.0, inn - iy)
+    need_no = max(0.0, iy - inn)
     # In reward-size mode a pair-completion quote would be capped to the held
     # inventory, silently dropping it below rewardsMinSize and corrupting the
     # C6 experiment.  Keep the reward invariant; the unmatched leg waits.
     if not fixed and not cfg.get('no_pair_completion'):
-        if not allow_yes and inn > 0 and no_old_enough:
+        if not allow_yes and need_yes > 1e-9 and no_old_enough:
             # If the maker cap disabled the ordinary quote, qy is 0.  Do not
             # re-enable the leg at price 0: choose the highest valid maker
             # price that still locks the pair, or leave the leg disabled.
@@ -250,29 +254,29 @@ def quote_bucket(b, cfg, inv=None, p_yes=None, p_alt=None):
                                       1 - pair_edge - inn_avg), tick)
             if cand >= tick and (inn_avg + cand) <= 1 - pair_edge + 1e-12:
                 qy = cand
-                allow_yes = True; pair_yes = inn
-        if not allow_no and iy > 0 and yes_old_enough:
+                allow_yes = True; pair_yes = need_yes
+        if not allow_no and need_no > 1e-9 and yes_old_enough:
             cand = qn
             if cand < tick:
                 cand = floor_tick(min(maker_no_cap,
                                       1 - pair_edge - iy_avg), tick)
             if cand >= tick and (iy_avg + cand) <= 1 - pair_edge + 1e-12:
                 qn = cand
-                allow_no = True; pair_no = iy
+                allow_no = True; pair_no = need_no
     # Optional passive hedge: when holding NO, rest a YES bid at the highest
     # price that still locks min_edge, even if that is below the current YES
     # touch.  This is target-style passive pair completion, not a taker lift;
     # if no seller hits it, the hedge costs nothing.
     hedge_max_no = cfg.get('hedge_yes_max_no')
     if (cfg.get('hedge_yes') and not cfg.get('no_pair_completion') and not fixed and
-            inn > 0 and no_old_enough and
+            need_yes > 1e-9 and no_old_enough and
             (hedge_max_no is None or inn_avg <= float(hedge_max_no)) and
             (not allow_yes or qy > 1 - pair_edge - inn_avg)):
         cap = floor_tick(min(maker_yes_cap, 1 - pair_edge - inn_avg), tick)
         if cap >= tick:
             qy = cap if qy < tick else min(qy, cap)
             allow_yes = True
-            pair_yes = inn
+            pair_yes = need_yes
             edge = 1 - (qy + qn)
     # Pair completion is only useful if it actually reaches the market.  When
     # enabled, lift the completing leg to the highest maker price that still
@@ -391,6 +395,15 @@ def quote_bucket(b, cfg, inv=None, p_yes=None, p_alt=None):
 
     if no_cont_ok and cfg.get('no_continuation_size'):
         n_sz = min(n_sz, int(cfg['no_continuation_size']))
+
+    # Pair-completion size is an inventory hedge, not a fresh position.  Apply
+    # this after all ordinary size tiers (fav/premium/tail/late/mid) so a
+    # favourite-size rule cannot silently turn 5 hedged shares into 200 naked
+    # shares.
+    if pair_yes:
+        y_sz = min(y_sz, max(0, int(pair_yes)))
+    if pair_no:
+        n_sz = min(n_sz, max(0, int(pair_no)))
 
     # Final invariant: a post-only BUY must be a valid tick price strictly
     # below the ask.  Pair-completion/hedge branches are allowed to re-enable a

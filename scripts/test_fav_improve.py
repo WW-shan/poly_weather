@@ -221,6 +221,41 @@ def main():
     print("no_continuation: held-NO touch quote survives sub-3c touch edge: OK")
     print("allow_single_leg_init: blocked YES does not suppress NO: OK")
 
+    # Pair completion must size to the UNMATCHED inventory, not the entire
+    # opposite leg.  Holding 10 YES + 5 NO already has 5 complete pairs; there
+    # is no unmatched NO, so a blocked YES must not be re-enabled just because
+    # a NO leg exists.
+    b_both = bucket(0.10, 0.12, 0.88, 0.90)
+    cfg_both = dict(CFG)
+    cfg_both.update(size=20, min_size=1, min_yes_mid=1.0,
+                    min_leg_price=0.80, pair_complete_min_edge=0.01)
+    yo_both, no_both, _ = quote_bucket(
+        b_both, cfg_both, inv=(10.0, 5.0, 0.10, 0.80, 0.0, 0.0),
+        p_yes=0.5, p_alt=0.5)
+    assert yo_both is None, (yo_both, no_both)
+
+    # Reverse: 5 YES + 10 NO has no unmatched YES, so the blocked NO side
+    # must not be re-enabled either.
+    cfg_both['min_leg_price'] = 0.90
+    yo_rev, no_rev, _ = quote_bucket(
+        b_both, cfg_both, inv=(5.0, 10.0, 0.10, 0.80, 0.0, 0.0),
+        p_yes=0.5, p_alt=0.5)
+    assert no_rev is None, (yo_rev, no_rev)
+
+    # A favourite-size rule may size an ordinary quote, but it must not expand
+    # a pair-completion quote beyond the 5 unmatched NO shares.
+    b_pair = bucket(0.14, 0.16, 0.84, 0.86)
+    cfg_pair = dict(CFG)
+    cfg_pair.update(size=5, min_size=1, min_yes_mid=1.0,
+                    min_leg_price=0.80, pair_complete_min_edge=0.01,
+                    fav_size=200, fav_size_min=0.10)
+    yo_pair, _no_pair, _ = quote_bucket(
+        b_pair, cfg_pair, inv=(0.0, 5.0, 0.0, 0.80, 0.0, 0.0),
+        p_yes=0.5, p_alt=0.5)
+    assert yo_pair is not None and yo_pair['size'] == 5, yo_pair
+    print("pair completion uses unmatched inventory only: OK")
+    print("fav_size cannot expand pair completion: OK")
+
     print("\nALL FAV-IMPROVE TESTS PASSED")
 
 
