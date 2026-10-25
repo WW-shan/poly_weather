@@ -276,6 +276,15 @@ def test_reconcile_preserve_partial_matches_paper_sticky():
     n3 = live.reconcile(c3, [dict(token='T1', price=0.05, size=5)],
                         live=True, preserve_partial=True)
     assert n3 == 1 and c3.placed[0]['size'] == 5
+
+    # Missing quote metadata must NOT be treated as an unchanged target.
+    # A legacy/restarted state cannot prove the sleeve mix; paper re-quotes
+    # full size in that situation, so live must cancel and re-place too.
+    c4 = FakeClient(open_orders=[Order('T1', 0.05, id='part', size=5, matched=3)])
+    n4 = live.reconcile(c4, [dict(token='T1', price=0.05, size=5,
+                                 sleeve_sizes={'q': 5})],
+                        live=True, preserve_partial=True, quote_meta={})
+    assert n4 == 1 and c4.placed and ('cancel_orders', ['part']) in c4.calls
     print("reconcile: combined sticky preserves residual size : OK")
 
 

@@ -604,7 +604,12 @@ def reconcile(client, intents, live, managed=None, preserve_partial=False,
             # to its original size; only a changed target (size, sleeve mix,
             # price, or a fully gone order) gets a fresh full-size quote.
             meta = (quote_meta or {}).get(_meta_key(k)) if quote_meta else None
-            meta_ok = True
+            # Missing metadata cannot prove that the target size/sleeve mix is
+            # unchanged (legacy state, state migration, or a crash before the
+            # first successful reconcile).  Fail closed: cancel and re-quote at
+            # the full target size instead of silently preserving an order we
+            # cannot attribute to the current paper interval.
+            meta_ok = False
             if meta is not None:
                 try:
                     meta_ok = (abs(float(meta.get('size', -1)) - desired) <= 1e-9
