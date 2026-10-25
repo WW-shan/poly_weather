@@ -373,7 +373,8 @@ def seed_inventory(state_dir, t_min, verbose=False):
         t_min -- the two boundaries are consistent);
       * settles are keyed by ts and ZERO the condition (a resolved market must
         not leave phantom legs that would block cap_ok for the rest of the run);
-      * pairs are merged continuously, so no stale complete pair survives.
+      * pairs are merged continuously, so no stale complete pair survives;
+      * complete_naked/flatten_naked inventory changes are applied too.
     A zero-inventory replay cannot see gains where one leg predates the window:
     measured $1.46 vs the desk's $4.47 of in-window merge gain."""
     inv = {}
@@ -386,7 +387,7 @@ def seed_inventory(state_dir, t_min, verbose=False):
             e = json.loads(line)
         except Exception:
             continue
-        if e.get('ev') in ('fill', 'settle'):
+        if e.get('ev') in ('fill', 'settle', 'complete', 'flatten'):
             events.append(e)
     def economic_time(e):
         if e.get('ev') == 'fill':
@@ -403,17 +404,45 @@ def seed_inventory(state_dir, t_min, verbose=False):
             if e.get('ts', 0) < t_min:
                 inv.pop(e.get('cond'), None)
             continue
-        if e.get('print_ts', 0) >= t_min:
+        if e['ev'] == 'fill':
+            if e.get('print_ts', 0) >= t_min:
+                continue
+            r = inv.setdefault(e['cond'], dict(yes=0.0, no=0.0, yes_cost=0.0, no_cost=0.0))
+            r[e['leg']] += e['size']
+            r[e['leg'] + '_cost'] += e['size'] * e['price']
+        elif e['ev'] == 'complete':
+            if e.get('ts', 0) >= t_min:
+                continue
+            r = inv.setdefault(e['cond'], dict(yes=0.0, no=0.0, yes_cost=0.0, no_cost=0.0))
+            r[e['leg']] += e['size']
+            r[e['leg'] + '_cost'] += e['size'] * e['price']
+        elif e['ev'] == 'flatten':
+            if e.get('ts', 0) >= t_min:
+                continue
+            r = inv.get(e['cond'])
+            if not r:
+                continue
+            qty = min(float(e.get('size') or 0.0), r.get(e['leg'], 0.0))
+            if qty <= EPS:
+                continue
+            avg = float(e.get('avg') or 0.0)
+            if avg <= 0 and r.get(e['leg'], 0.0) > EPS:
+                avg = r.get(e['leg'] + '_cost', 0.0) / r[e['leg']]
+            r[e['leg']] -= qty
+            r[e['leg'] + '_cost'] -= avg * qty
+            if r[e['leg']] <= 1e-9:
+                r[e['leg']] = 0.0
+                r[e['leg'] + '_cost'] = 0.0
+        else:
             continue
-        r = inv.setdefault(e['cond'], dict(yes=0.0, no=0.0, yes_cost=0.0, no_cost=0.0))
-        r[e['leg']] += e['size']
-        r[e['leg'] + '_cost'] += e['size'] * e['price']
         m = min(r['yes'], r['no'])
         if m > EPS:                       # the desk merges every cycle
             ya = r['yes_cost'] / r['yes'] if r['yes'] else 0.0
             na = r['no_cost'] / r['no'] if r['no'] else 0.0
             r['yes'] -= m; r['no'] -= m
             r['yes_cost'] -= ya * m; r['no_cost'] -= na * m
+    inv = {c: r for c, r in inv.items()
+           if r.get('yes', 0.0) > 1e-9 or r.get('no', 0.0) > 1e-9}
     if verbose:
         legs = sum(p['yes'] + p['no'] for p in inv.values())
         print(f"  seed: {len(inv)} conditions, {legs:.1f} legs carried into the window")
@@ -436,6 +465,8 @@ def desk_window_pnl(state_dir, t_min):
             continue
         if e['ev'] == 'merge':
             gain += e.get('gain', 0.0)
+        elif e['ev'] == 'flatten':
+            gain += e.get('pnl', 0.0)
         elif e['ev'] == 'settle':
             gain += e.get('pnl', 0.0)
     return gain

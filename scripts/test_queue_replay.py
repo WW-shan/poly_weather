@@ -165,10 +165,19 @@ def test_seed_inventory_and_desk_gain():
             dict(ev='fill', ts=100, print_ts=100, cond='0xC', leg='yes', price=0.4, size=10),
             dict(ev='fill', ts=100, print_ts=100, cond='0xD', leg='no', price=0.5, size=7),
             dict(ev='settle', ts=200, cond='0xD', yes=0.0, no=7.0, payout=0.0, pnl=-3.5),
+            # complete + flatten before the window must not leave phantom legs
+            dict(ev='fill', ts=100, print_ts=100, cond='0xF', leg='yes', price=0.4, size=5),
+            dict(ev='complete', ts=150, cond='0xF', leg='no', price=0.5, size=5),
+            dict(ev='merge', ts=151, cond='0xF', size=5, yes_avg=0.4, no_avg=0.5, gain=0.5),
+            dict(ev='fill', ts=160, print_ts=160, cond='0xG', leg='yes', price=0.4, size=5),
+            dict(ev='flatten', ts=170, cond='0xG', leg='yes', price=0.3, size=5,
+                 avg=0.4, pnl=-0.5),
             # inside the window: merges/pnl are the desk's own window number
             dict(ev='fill', ts=1050, print_ts=1040, cond='0xC', leg='no', price=0.55, size=10),
             dict(ev='merge', ts=1060, cond='0xC', size=10, yes_avg=0.4, no_avg=0.55, gain=0.5),
             dict(ev='settle', ts=1070, cond='0xE', yes=0.0, no=0.0, payout=1.0, pnl=0.25),
+            dict(ev='flatten', ts=1080, cond='0xH', leg='yes', price=0.3, size=5,
+                 avg=0.4, pnl=-0.5),
         ]
         with open(os.path.join(d, 'events.jsonl'), 'w') as fh:
             for r in rows:
@@ -176,7 +185,7 @@ def test_seed_inventory_and_desk_gain():
         inv = qr.seed_inventory(d, 1000)
         assert set(inv) == {'0xC'}, inv                      # 0xD was settled away
         assert abs(inv['0xC']['yes'] - 10) < 1e-9 and abs(inv['0xC']['yes_cost'] - 4) < 1e-9, inv
-        assert abs(qr.desk_window_pnl(d, 1000) - 0.75) < 1e-9, qr.desk_window_pnl(d, 1000)
+        assert abs(qr.desk_window_pnl(d, 1000) - 0.25) < 1e-9, qr.desk_window_pnl(d, 1000)
     finally:
         shutil.rmtree(d)
     print("seed inventory / desk window pnl  : OK")
