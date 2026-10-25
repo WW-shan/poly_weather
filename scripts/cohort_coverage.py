@@ -68,6 +68,10 @@ def definite_winner(row):
     if not isinstance(row, dict):
         return False
     yes, no = row.get('yes'), row.get('no')
+    if yes is None and isinstance(no, bool):
+        yes = not no
+    if no is None and isinstance(yes, bool):
+        no = not yes
     return (isinstance(yes, bool) and isinstance(no, bool) and yes != no)
 
 

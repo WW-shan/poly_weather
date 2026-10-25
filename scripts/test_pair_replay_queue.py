@@ -41,6 +41,7 @@ def test_resolution_times_filter_blocks_future_settlements(tmp_path):
         '0xlate': {'yes': False, 'no': True},
         '0xwrapped': {'yes': True, 'no': False},
         '0xmissing': {'yes': True, 'no': False},
+        '0xambiguous': {'yes': False, 'no': False},
     }
     assert set(pr.settled_at_cutoff(settled, times, 250)) == {
         '0xearly', '0xwrapped'}
@@ -48,7 +49,11 @@ def test_resolution_times_filter_blocks_future_settlements(tmp_path):
         '0xearly', '0xwrapped', '0xlate'}
     # A winner without a resolution timestamp is conservative: unresolved.
     assert '0xmissing' not in pr.settled_at_cutoff(settled, times, 1000)
-    assert pr.settled_at_cutoff(settled, None, 100) == settled
+    assert pr.settled_at_cutoff(settled, None, 100) == {
+        k: v for k, v in settled.items() if k != '0xambiguous'}
+    assert '0xambiguous' not in pr.settled_at_cutoff(settled, None, 1000)
+    assert not pr.definite_winner({'yes': True, 'no': True})
+    assert not pr.definite_winner({'yes': 1, 'no': 0})
 
 
 def test_fresh_books_filters_stale_quotes():
@@ -665,6 +670,15 @@ def test_unsettled_position_is_not_counted_as_a_mark_loss():
     assert out['mark_pnl'] == -7.0, out
     assert out['unresolved_cost'] == 8.0, out
     assert out['settled_cost'] == 0.0, out
+
+    # An ambiguous cache row must not be paid as NO.  It stays unresolved and
+    # is marked only from the book (or left unknown when no book exists).
+    out = pr.account_residuals(
+        positions, {'c': 3000}, {'c': {'yes': False, 'no': False}},
+        {'c': (0.90, 0.10)}, settle_cutoff=4000)
+    assert out['settle_pnl'] == 0.0, out
+    assert out['settled_cost'] == 0.0, out
+    assert out['mark_pnl'] == -7.0, out
 
 
 def test_merge_plus_residual_cost_reconciles_to_buys(monkeypatch):

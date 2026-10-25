@@ -185,6 +185,18 @@ def load_resolution_times(path):
     return out
 
 
+def definite_winner(row):
+    """True only for a genuine 0/1 settlement, never an ambiguous cache row."""
+    if not isinstance(row, dict):
+        return False
+    yes, no = row.get('yes'), row.get('no')
+    if yes is None and isinstance(no, bool):
+        yes = not no
+    if no is None and isinstance(yes, bool):
+        no = not yes
+    return (isinstance(yes, bool) and isinstance(no, bool) and yes != no)
+
+
 def settled_at_cutoff(settled, resolution_times, cutoff):
     """Keep only winners whose real resolution time is at/before ``cutoff``.
 
@@ -193,10 +205,12 @@ def settled_at_cutoff(settled, resolution_times, cutoff):
     knowable at the replay cutoff.
     """
     if resolution_times is None:
-        return dict(settled)
+        return {str(c).lower(): w for c, w in (settled or {}).items()
+                if definite_winner(w)}
     cutoff = float(cutoff)
     return {str(c).lower(): w for c, w in (settled or {}).items()
-            if resolution_times.get(str(c).lower(), float('inf')) <= cutoff}
+            if definite_winner(w)
+            and resolution_times.get(str(c).lower(), float('inf')) <= cutoff}
 
 
 def load_meta(family='highest', path='data/tape/universe_hist.jsonl'):
@@ -394,6 +408,8 @@ def account_residuals(positions, ends, settled, marks, settle_cutoff,
         out['resid_yes_cost'] += p['yes_cost']
         out['resid_no_cost'] += p['no_cost']
         s = settled.get(c)
+        if not definite_winner(s):
+            s = None
         end = ends.get(c)
         if s is not None and end is not None and end <= settle_cutoff:
             payout = qy if s.get('yes') else qn
@@ -461,7 +477,8 @@ def gate_settlement_coverage(positions, ends, settled, now, grace=3600):
         if cost <= 1e-12:
             continue
         end = ends.get(cond)
-        if end is not None and end <= float(now) and cond in (settled or {}):
+        if (end is not None and end <= float(now)
+                and definite_winner((settled or {}).get(cond))):
             settled_cost += cost
         elif end is None or end + grace <= float(now):
             due_open += cost
