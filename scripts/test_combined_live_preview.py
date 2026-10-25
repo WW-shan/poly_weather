@@ -8,13 +8,22 @@ import combined_live_preview as p
 
 
 def test_configure_tail5():
-    p.configure_tail5()
-    assert p.cs.Q_CFG['tail_size'] == 5
-    assert p.cs.Q_CFG['tail_size_min'] == 0.92
-    assert p.cs.Q_CFG['max_hours_to_end'] == 12
-    assert p.cs.LOW_CFG['size'] == 150
-    assert p.cs.LOW_CFG['min_edge'] == 0.03
-    assert tuple(p.cs.SLEEVE_ORDER) == ('low', 'q')
+    saved = (dict(p.cs.Q_CFG), dict(p.cs.LOW_CFG),
+             dict(p.cs.COMBINED_CFG), tuple(p.cs.SLEEVE_ORDER))
+    try:
+        p.configure_tail5()
+        assert p.cs.Q_CFG['tail_size'] == 5
+        assert p.cs.Q_CFG['tail_size_min'] == 0.92
+        assert p.cs.Q_CFG['max_hours_to_end'] == 12
+        assert p.cs.LOW_CFG['size'] == 150
+        assert p.cs.LOW_CFG['min_edge'] == 0.03
+        assert tuple(p.cs.SLEEVE_ORDER) == ('low', 'q')
+    finally:
+        for cfg, old in ((p.cs.Q_CFG, saved[0]), (p.cs.LOW_CFG, saved[1]),
+                         (p.cs.COMBINED_CFG, saved[2])):
+            cfg.clear()
+            cfg.update(old)
+        p.cs.SLEEVE_ORDER = saved[3]
 
 
 def test_rows_to_intents_maps_tokens_and_filters():
