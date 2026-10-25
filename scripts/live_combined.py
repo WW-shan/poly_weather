@@ -235,10 +235,10 @@ def run_cycle(client, live_mode, st, ctx=None, loader=None, cfg=None,
                 print('  cancel_opposite raised:', type(exc).__name__,
                       str(exc)[:120])
         if protected:
-            st['last_trade_ts'] = st.pop('_pending_ts',
-                                         st.get('last_trade_ts', 0))
+            live.commit_fill_cursor(st)
         else:
             st.pop('_pending_ts', None)
+            st.pop('_pending_trade_keys', None)
 
     if do_redeem:
         if live_mode:
@@ -286,7 +286,10 @@ def run_cycle(client, live_mode, st, ctx=None, loader=None, cfg=None,
               flush=True)
         placed = 0
     else:
-        placed = live.reconcile(client, out['kept'], live_mode, managed=managed)
+        placed = live.reconcile(
+            client, out['kept'], live_mode, managed=managed,
+            preserve_partial=True,
+            quote_meta=st.setdefault('quote_meta', {}))
     out.update(live_mode=live_mode, placed=placed, cycle=st['cycle'])
     return out
 
@@ -491,15 +494,20 @@ def main(argv=None):
     client = live.build_client(True) if live_mode else None
 
     def one():
-        out = run_cycle(client, live_mode, st, loader=loader, cfg=cfg,
-                        do_merge=args.merge, do_redeem=args.redeem,
-                        redeem_every=args.redeem_every)
-        if live_mode:
-            live.save_state(st)
-        result = summary(out)
-        print(json.dumps(result, indent=1, default=str), flush=True)
-        _write_json(args.json_out, result)
-        return result
+        try:
+            out = run_cycle(client, live_mode, st, loader=loader, cfg=cfg,
+                            do_merge=args.merge, do_redeem=args.redeem,
+                            redeem_every=args.redeem_every)
+            result = summary(out)
+            print(json.dumps(result, indent=1, default=str), flush=True)
+            _write_json(args.json_out, result)
+            return result
+        finally:
+            # Persist cursor/token/quote metadata even if a later part of the
+            # cycle raises.  Otherwise a placed order or a successful protective
+            # cancel could be forgotten and replayed next cycle.
+            if live_mode:
+                live.save_state(st)
 
     if not args.loop:
         one()

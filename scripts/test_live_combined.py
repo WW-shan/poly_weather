@@ -298,6 +298,39 @@ def test_live_skips_placement_when_protective_cancel_fails():
     assert not called
 
 
+def test_live_cycle_uses_paper_sticky_partial_fill_semantics():
+    cfg = p.configure_tail5()
+
+    class Loader:
+        def load(self, _st):
+            return {}, {'_end': {}}, {}, {}, {}
+
+    seen = {}
+    saved = (live.detect_new_fills, live.fetch_positions,
+             live.inventory_from_positions, live.reconcile, p.build_intents)
+    try:
+        live.detect_new_fills = lambda *a, **k: []
+        live.fetch_positions = lambda *a, **k: []
+        live.inventory_from_positions = lambda *a, **k: {}
+        p.build_intents = lambda *a, **k: _empty_out()
+
+        def fake_reconcile(client, intents, live_mode, managed=None,
+                           preserve_partial=False, quote_meta=None):
+            seen.update(preserve_partial=preserve_partial,
+                        quote_meta=quote_meta)
+            return 0
+
+        live.reconcile = fake_reconcile
+        st = {}
+        lc.run_cycle(None, True, st, loader=Loader(), cfg=cfg,
+                     do_merge=False, do_redeem=False)
+    finally:
+        (live.detect_new_fills, live.fetch_positions,
+         live.inventory_from_positions, live.reconcile, p.build_intents) = saved
+    assert seen['preserve_partial'] is True, seen
+    assert seen['quote_meta'] is st['quote_meta'], seen
+
+
 def test_live_mode_refuses_without_ready_conclusion():
     old = lc.conclusion_ready
     old_forward = lc.live_forward_gate_status

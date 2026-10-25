@@ -320,6 +320,30 @@ def _ts(x):
         return 0
 
 
+def _trade_key(t):
+    """Stable identity for an account trade across cycles/restarts.
+
+    The SDK exposes a trade id for ClobTrade.  Fall back to the economic fields
+    when an older client does not, so a same-second boundary fill is still
+    distinguishable from one already processed.
+    """
+    ident = _g(t, 'id', 'trade_id', default=None)
+    if ident is not None and str(ident):
+        return ('id', str(ident))
+    return ('row', _ts(_g(t, 'matched_at', 'match_time', 'created_at',
+                          'timestamp')),
+            str(_g(t, 'asset_id', 'asset', default='') or ''),
+            str(_g(t, 'side', default='') or ''),
+            str(_g(t, 'price', default='') or ''),
+            str(_g(t, 'size', default='') or ''),
+            str(_g(t, 'transaction_hash', 'tx_hash', default='') or ''))
+
+
+def _bounded_keys(keys, limit=5000):
+    """JSON-friendly, bounded dedup key list (last occurrence wins)."""
+    return [list(k) for k in list(dict.fromkeys(keys))[-limit:]]
+
+
 def detect_new_fills(client, st, advance=True):
     """New maker fills since the last cycle, via the SDK account-trades feed.
 
@@ -329,6 +353,9 @@ def detect_new_fills(client, st, advance=True):
     """
     since = st.get('last_trade_ts', 0)
     out, newest = [], since
+    seen = {tuple(k) if isinstance(k, list) else k
+            for k in (st.get('seen_trade_keys') or [])}
+    pending_keys = []
     try:
         # SDK returns a Paginator whose __iter__ yields Page objects -- unwrap
         # to items, else NO fill is ever seen and §36 (cancel the opposite leg)
@@ -340,13 +367,38 @@ def detect_new_fills(client, st, advance=True):
     for t in trades:
         mt = _ts(_g(t, 'matched_at', 'match_time', 'created_at'))
         newest = max(newest, mt)
-        if mt > since:
-            out.append(t)
+        if mt <= 0:
+            continue
+        # Include the boundary second.  The previous strict ``>`` cursor
+        # silently dropped a second fill that landed in the same second as the
+        # cursor, leaving its opposite quote unprotected until another fill.
+        if mt < since:
+            continue
+        key = _trade_key(t)
+        if key in seen:
+            continue
+        out.append(t)
+        pending_keys.append(key)
     if advance:
         st['last_trade_ts'] = newest
+        st['seen_trade_keys'] = _bounded_keys(seen | set(pending_keys))
+        st.pop('_pending_trade_keys', None)
     else:
         st['_pending_ts'] = newest
+        st['_pending_trade_keys'] = _bounded_keys(pending_keys)
     return out
+
+
+def commit_fill_cursor(st):
+    """Commit a successful fill-detection pass (cursor + dedup keys)."""
+    pending = st.pop('_pending_trade_keys', []) or []
+    if pending:
+        seen = {tuple(k) if isinstance(k, list) else k
+                for k in (st.get('seen_trade_keys') or [])}
+        st['seen_trade_keys'] = _bounded_keys(seen | {
+            tuple(k) if isinstance(k, list) else k for k in pending})
+    if '_pending_ts' in st:
+        st['last_trade_ts'] = st.pop('_pending_ts')
 
 
 def cancel_opposite(client, tok, fill, pmap=None):
@@ -428,11 +480,7 @@ def _remaining(o):
 
     The SDK's OpenOrder carries ``original_size`` and ``size_matched``; a
     partial fill leaves ``remaining = original - matched``.  Older fakes may
-    carry ``remaining_size`` or ``size`` directly.  Treating a partially filled
-    order as "already have the quote" would silently shrink our resting size
-    every time a fill lands -- the live desk would then quote less and less
-    while the shadow desk (which re-creates full-size intervals each cycle)
-    assumes it is topped back up.
+    carry ``remaining_size`` or ``size`` directly.
     """
     for name in ('remaining_size', 'size'):
         v = getattr(o, name, None)
@@ -451,19 +499,40 @@ def _remaining(o):
     return 0.0
 
 
-def reconcile(client, intents, live, managed=None):
+def _original_size(o):
+    """Original submitted size of an open order (not its residual)."""
+    v = _g(o, 'original_size', 'size', default=None)
+    if v is not None:
+        try:
+            return max(0.0, float(v))
+        except (TypeError, ValueError):
+            pass
+    return _remaining(o)
+
+
+def _sleeve_key(sizes):
+    return tuple(sorted((str(k), round(float(v), 6))
+                        for k, v in (sizes or {}).items()))
+
+
+def _meta_key(key):
+    return f'{key[0]}|{round(float(key[1]), 8):.8f}'
+
+
+def reconcile(client, intents, live, managed=None, preserve_partial=False,
+              quote_meta=None):
     """Cancel unwanted resting orders and keep wanted quotes at full size.
 
     `managed` is the set of token ids this strategy owns.  When given, ONLY stale
     orders on managed tokens are cancelled -- orders the account holds in other
     markets (manual trades, other strategies) are left untouched.
 
-    Idempotent by (token, price): an unchanged full-size quote is NOT
-    cancelled/replaced (that would forfeit queue priority every cycle).  But size
-    IS enforced.  After a partial fill the resting remainder is smaller than the
-    intended size; we must restore it or the live desk quotes less and less while
-    the shadow desk (which re-creates full-size intervals each cycle) assumes
-    full size.
+    Idempotent by (token, price): an unchanged quote is NOT cancelled/replaced
+    (that would forfeit queue priority every cycle).  With
+    ``preserve_partial=True`` (the combined paper-parity path), a partially
+    filled order keeps its residual size, exactly like ``shadow.py``'s sticky
+    interval.  The legacy default top-up behavior remains available for old
+    callers/tests; it is not the combined desk's semantics.
 
     The exchange enforces a minimum order size (5 shares on these markets), so:
       * deficit >= min_size  -> place an incremental order for the deficit;
@@ -502,6 +571,29 @@ def reconcile(client, intents, live, managed=None):
         k = _order_key(it)
         desired = float(it['size'])
         rem = have.get(k, 0.0)
+        orders = by_key.get(k, [])
+        if preserve_partial:
+            # The paper desk keeps an unchanged interval's residual size after
+            # a partial fill (sticky=True).  It does NOT top the order back up
+            # to its original size; only a changed target (size, sleeve mix,
+            # price, or a fully gone order) gets a fresh full-size quote.
+            meta = (quote_meta or {}).get(_meta_key(k)) if quote_meta else None
+            meta_ok = True
+            if meta is not None:
+                try:
+                    meta_ok = (abs(float(meta.get('size', -1)) - desired) <= 1e-9
+                               and _sleeve_key(meta.get('sleeve_sizes')) ==
+                               _sleeve_key(it.get('sleeve_sizes')))
+                except (TypeError, ValueError):
+                    meta_ok = False
+            if (len(orders) == 1 and rem > 1e-9 and meta_ok
+                    and abs(_original_size(orders[0]) - desired) <= 1e-9):
+                continue
+            if orders:
+                to_cancel.extend(orders)
+            if desired >= min_size - 1e-9:
+                to_place.append((it, desired))
+            continue
         if rem > desired + 1e-9:
             # A target size can SHRINK after a fill, an inventory increase, or a
             # shared event-cap reservation.  Leaving the old larger order
@@ -563,6 +655,14 @@ def reconcile(client, intents, live, managed=None):
             placed += 1
         except Exception as e:
             print("  order error:", type(e).__name__, str(e)[:140])
+    if quote_meta is not None:
+        # Persist the target identity used by the sticky/partial-fill rule.
+        quote_meta.clear()
+        for it in intents:
+            k = _order_key(it)
+            quote_meta[_meta_key(k)] = dict(
+                size=float(it['size']),
+                sleeve_sizes=dict(it.get('sleeve_sizes') or {}))
     return placed
 
 
@@ -579,9 +679,10 @@ def run_cycle(client, live, st, do_merge=False, do_redeem=False):
                 protected = False
                 print("  cancel_opposite raised:", type(e).__name__, str(e)[:120])
         if protected:
-            st['last_trade_ts'] = st.pop('_pending_ts', st.get('last_trade_ts', 0))
+            commit_fill_cursor(st)
         else:
             st.pop('_pending_ts', None)
+            st.pop('_pending_trade_keys', None)
     if live:
         inv = inventory_from_positions(fetch_positions(client, user=_funder(client)))
     else:

@@ -244,6 +244,41 @@ def test_reconcile_tops_up_partial_fill():
     print("reconcile: unknown open orders blocks new orders : OK")
 
 
+def test_reconcile_preserve_partial_matches_paper_sticky():
+    """The combined live desk must keep a partial fill's residual size.
+
+    ``shadow.process_prints`` reduces ``interval.remaining`` and the next
+    cycle's sticky interval keeps that residual.  It does not place a top-up
+    back to the original size.  The legacy ``live.py`` top-up behavior remains
+    the default for its old entry point, but the combined executor opts in.
+    """
+    intents = [dict(token='T1', price=0.05, size=5,
+                    sleeve_sizes={'q': 5})]
+    c = FakeClient(open_orders=[Order('T1', 0.05, id='part', size=5, matched=3)])
+    meta = {'T1|0.05000000': {'size': 5, 'sleeve_sizes': {'q': 5}}}
+    n = live.reconcile(c, intents, live=True, preserve_partial=True,
+                       quote_meta=meta)
+    assert n == 0 and c.placed == [] and c.calls == [], (n, c.placed, c.calls)
+
+    # A changed sleeve mix is a new paper interval even when total size is
+    # unchanged; replace it at full size.
+    c2 = FakeClient(open_orders=[Order('T1', 0.05, id='part', size=5, matched=3)])
+    meta2 = {'T1|0.05000000': {'size': 5, 'sleeve_sizes': {'q': 5}}}
+    n2 = live.reconcile(c2, [dict(token='T1', price=0.05, size=5,
+                                 sleeve_sizes={'low': 5})],
+                        live=True, preserve_partial=True, quote_meta=meta2)
+    assert n2 == 1 and c2.placed and ('cancel_orders', ['part']) in c2.calls
+    assert meta2['T1|0.05000000']['sleeve_sizes'] == {'low': 5}, meta2
+
+    # A changed target size still replaces the order, even when preserving
+    # partial fills.
+    c3 = FakeClient(open_orders=[Order('T1', 0.05, id='big', size=10)])
+    n3 = live.reconcile(c3, [dict(token='T1', price=0.05, size=5)],
+                        live=True, preserve_partial=True)
+    assert n3 == 1 and c3.placed[0]['size'] == 5
+    print("reconcile: combined sticky preserves residual size : OK")
+
+
 def test_reconcile_blocks_when_cancel_target_has_no_order_id():
     class MissingId(FakeClient):
         def cancel_orders(self, *, order_ids):
@@ -266,6 +301,27 @@ def test_fill_detection():
     assert [t.asset_id for t in got] == ['A', 'B'], got
     assert st['last_trade_ts'] == 200, st
     print("new-fill detection + cursor    : OK")
+
+
+def test_fill_detection_does_not_drop_same_second_boundary():
+    class T:
+        def __init__(self, mt, asset, ident):
+            self.matched_at = mt
+            self.asset_id = asset
+            self.id = ident
+
+    class C(FakeClient):
+        def list_account_trades(self):
+            return pag(T(100, 'A', 'a'), T(100, 'B', 'b'))
+
+    st = {'last_trade_ts': 100,
+          'seen_trade_keys': [['id', 'a']]}
+    got = live.detect_new_fills(C(), st)
+    assert [t.asset_id for t in got] == ['B'], got
+    live.commit_fill_cursor(st)
+    assert st['last_trade_ts'] == 100, st
+    assert live.detect_new_fills(C(), st) == [], st
+    print("new-fill detection: same-second boundary : OK")
 
 def test_funder():
     """_funder must prefer the authenticated wallet over the raw signer EOA."""
