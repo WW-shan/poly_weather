@@ -33,7 +33,11 @@
   "q200h2_low_m3_s150": {
    "description": "existing q200 h2 + low m3 s150; max-event500; q-low priority",
    "windows": [{"w": 1, "fills": 279, "realized": 873.6341, "eq_mkt": 860.1341, "maxdd": 237.001, "maxinv": 7428.6506}, {"w": 2, "fills": 265, "realized": 955.7919, "eq_mkt": 955.7919, "maxdd": 221.4678, "maxinv": 7432.4673}, {"w": 3, "fills": 242, "realized": 857.257, "eq_mkt": 857.257, "maxdd": 341.4915, "maxinv": 7401.8526}, {"w": 4, "fills": 275, "realized": 735.5156, "eq_mkt": 737.0906, "maxdd": 378.4368, "maxinv": 7392.1906}],
-   "total": {"fills": 1061, "shares": 37561.9333, "realized": 3422.1986, "eq_mkt": 3410.2736, "unit_c": 9.1108, "worst_maxdd": 378.4368, "worst_maxinv": 7432.4673, "fills_pass_windows": 4}
+   "total": {"fills": 1061, "shares": 37561.9333, "realized": 3422.1986, "eq_mkt": 3410.2736, "unit_c": 9.1108, "worst_maxdd": 378.4368, "worst_maxinv": 7432.4673, "fills_pass_windows": 4},
+   "queue_stress": {
+    "3x": {"fills": [233, 237, 237, 241], "total_fills": 948, "shares": 35032.9392, "realized": 3042.3128, "eq_mkt": 2917.4391, "unit_c": 8.6841, "worst_maxdd": 408.9749, "worst_maxinv": 7379.6666, "fills_pass_windows": 4},
+    "4x": {"fills": [204, 206, 208, 189], "total_fills": 807, "shares": 30761.9179, "realized": 2683.465, "eq_mkt": 2563.1088, "unit_c": 8.7233, "worst_maxdd": 404.4144, "worst_maxinv": 6559.957, "fills_pass_windows": 3}
+   }
   }
  },
  "decision": "Under live-equivalent dedup, q200h2_low_m3_s150 is the only existing arm that combines 4/4 200-fill windows, positive realized PnL in every window, unit above 4c, and max inventory below the $7.5K cap. It has higher maxDD than base5/base10 but is the leading capacity candidate. q200h2_low_s100_2c is the capacity reserve but lower edge. No running arm or threshold is changed; formal 120h gate remains authoritative."
