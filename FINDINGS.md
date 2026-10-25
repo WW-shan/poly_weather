@@ -16912,3 +16912,25 @@ full-settlement cutoff 统一为 2026-10-27T12Z，和 base5 的资本敏感性�
 
 caveat：merge 占比来自 8×24h gated replay，非目标全历史；目标是
 pair lock + 残腿的混合账本，不能把它的 $169K 直接套到我们的 NO carry。
+
+## 497. tail5 奖励快照：上限约 $27.84/day，与 base5 同量级，低于 m3（2026-10-25 15:3x CST）
+
+对当前实际挂单跑 `reward_watch.py`（07:28Z 快照，官方公式 + 可见 touch
+竞争，仍是 ceiling 不是已实现）：
+
+| 臂 | 奖励上限 | 覆盖市场 | 活跃 interval | quote sizes |
+|---|---:|---:|---:|---|
+| **tail5** | **$27.84/day** | 4 | 64 | 5 / 67 / 150 / 200 |
+| base5 | $28.30/day | 4 | 40 | 67 / 200 / 300 |
+| m3 s150 | $81.37/day | 9 | 67 | 5–200 |
+
+- tail5 的奖励上限和 base5 基本一样，约为 m3 的 **1/3**。原因是 tail5 的
+  q 高带只有 5 股、低带 150 股；m3 的 q 0.90–0.95 有大量 200 股挂单，
+  更容易拿到奖励池份额。奖励不能弥补 m3 的 30d edge 劣势，也不能把
+  tail5 推到 base5 之上。
+- 按 tail5 四窗 realized 约 **$857/day** 折算，$27.84 是约 **3.2%** 的
+  上限增量；若竞争/epoch 打折，实际更小。**奖励仍不进 P&L、不进 gate，
+  只有真实账户 actual accrual 才能记账。**
+
+证据：`data/research/end_horizon/reward_watch_current_2026-10-25T0728Z.json`；
+`scripts/reward_watch.py`。
