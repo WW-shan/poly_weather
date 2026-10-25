@@ -88,5 +88,15 @@
   "q3tier_b5": {"cycle": 10, "fills": 0},
   "note": "Early live observation only. The base10 tail is active; base5 has not filled yet. Do not infer gate performance from this window."
  },
+ "price_bucket_audit_1x": {
+  "0.84": {"fills": 41, "shares": 1623.2, "leg_edge_c": 11.72},
+  "0.849": {"fills": 1, "shares": 20.9, "leg_edge_c": 15.10},
+  "0.85": {"fills": 40, "shares": 1080.5, "leg_edge_c": 9.70},
+  "0.86": {"fills": 17, "shares": 74.2, "leg_edge_c": -5.60},
+  "0.87": {"fills": 14, "shares": 77.9, "leg_edge_c": 13.00},
+  "0.879": {"fills": 3, "shares": 116.8, "leg_edge_c": 12.10},
+  "0.88": {"fills": 22, "shares": 1267.2, "leg_edge_c": 12.00},
+  "note": "The 0.86 bucket is negative but only 74.2 shares. Do not add a tick-specific 0.86 filter; that would be overfitting. The 0.85 low-band bucket remains positive (+9.7c)."
+ },
  "evidence": "data/research/end_horizon/q3tier_base5_2026-10-25/"
 }
