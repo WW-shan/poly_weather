@@ -1,0 +1,61 @@
+{
+ "generated_utc": "2026-10-25T03:58:00Z",
+ "method": "Eight independent 24h true shared-inventory replays, current strict 0/1 settled_cache. q base 5 in 0.85-0.88, 200 in 0.88-0.90, premium 67 in 0.90-0.92, 3-12h; low sleeve unchanged 0.80-0.85 / 24-48h size 300, low-first. Event bootstrap 20,000 city-date resamples, seed 20261025.",
+ "baseline_base10": {
+  "1x": {"fills": 715, "realized_usd": 2508.294, "edge_c": 11.163, "strict_bounds_usd": [2441.144, 2520.144], "event_bootstrap_ci95_c": [8.050, 13.412], "capacity_120h_linear_fills": 446.875},
+  "2x": {"fills": 480, "realized_usd": 2174.479, "edge_c": 11.917, "strict_bounds_usd": [2111.579, 2185.579], "event_bootstrap_ci95_c": [8.372, 14.303], "capacity_120h_linear_fills": 300.0}
+ },
+ "base5_1x": {
+  "fills": 675,
+  "buy_usd": 18310.372,
+  "shares": 21958.955,
+  "realized_usd": 2508.838,
+  "edge_c": 11.425,
+  "positive_windows": "8/8",
+  "worst_window_usd": 108.182,
+  "unresolved_cost_usd": 67.15,
+  "strict_bounds_usd": [2441.688, 2520.688],
+  "event_bootstrap_ci95_c": [8.299, 13.648],
+  "strict_bootstrap_ci95_c": [7.862, 13.449],
+  "events": 199,
+  "max_inv_usd": 2988.137,
+  "max_event_usd": 970.2,
+  "capacity_120h_linear_fills": 421.875,
+  "delta_vs_base10": {"realized_usd": 0.544, "edge_c": 0.262, "shares": -511.062, "strict_lower_usd": 0.544}
+ },
+ "base5_2x": {
+  "fills": 464,
+  "buy_usd": 15031.148,
+  "shares": 17931.6,
+  "realized_usd": 2176.39,
+  "edge_c": 12.137,
+  "positive_windows": "8/8",
+  "worst_window_usd": 119.508,
+  "unresolved_cost_usd": 62.9,
+  "strict_bounds_usd": [2113.49, 2187.49],
+  "event_bootstrap_ci95_c": [8.659, 14.510],
+  "strict_bootstrap_ci95_c": [8.123, 14.315],
+  "events": 154,
+  "max_inv_usd": 2606.696,
+  "max_event_usd": 970.2,
+  "capacity_120h_linear_fills": 290.0,
+  "delta_vs_base10": {"realized_usd": 1.911, "edge_c": 0.220, "shares": -316.009, "strict_lower_usd": 1.911}
+ },
+ "oos": {
+  "10-13_1x": {"fills": 23, "shares": 1392.061, "buy_usd": 1183.345, "realized_usd": 156.522, "edge_c": 11.244},
+  "10-22_1x": {"fills": 34, "shares": 443.773, "buy_usd": 386.066, "realized_usd": 35.577, "edge_c": 8.017, "vs_base10": {"realized_usd": 0.080, "edge_c": 0.379, "shares": -21.0}},
+  "10-13_2x": {"fills": 16, "shares": 1261.103, "buy_usd": 1071.352, "realized_usd": 155.123, "edge_c": 12.301},
+  "10-22_2x": {"fills": 20, "shares": 275.443, "buy_usd": 248.014, "realized_usd": 22.429, "edge_c": 8.143, "vs_base10": {"realized_usd": -0.355, "edge_c": 0.161, "shares": -10.0}}
+ },
+ "target_benchmark": {"strict_upper_usd": 1812.71, "base5_1x_strict_lower_usd": 2441.688, "base5_2x_strict_lower_usd": 2113.49},
+ "decision": "PROMOTE_AS_SEPARATE_FORWARD_AB. base5 dominates base10 on almost every historical metric and keeps the 2x capacity floor. Keep base10 as the control arm; do not stop or modify it.",
+ "forward_arm": {
+  "name": "shadow_combined_q3tier_b5_low_s300_c1000_lowfirst_8095",
+  "first_nonzero_quotes_utc": "2026-10-25T03:24:45Z",
+  "first_nonzero_quotes_cst": "2026-10-25T11:24:45+08:00",
+  "deadline_120h": "2026-10-30T03:24:45Z",
+  "deadline_30d": "2026-11-24T03:24:45Z",
+  "role": "live dose-response A/B against base10"
+ },
+ "evidence": "data/research/end_horizon/q3tier_base5_2026-10-25/"
+}

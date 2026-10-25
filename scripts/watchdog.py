@@ -1269,6 +1269,22 @@ PROCS = {
          '--settle-fetch-cycles', '40',
          '--book-keep', '300', '--cycle', '30', '--minutes', '1440'],
         'scripts/combined_shadow.py --state-dir data/shadow_combined_q3tier_b10_low_s300_c1000_lowfirst_8095'),
+    # 2026-10-25 12:0x: base5 tail.  Smallest allowed base quote; eight
+    # windows +$2,508.84 / 11.43c / 8-of-8, 2x 464 fills / 12.14c.  This is
+    # a live dose-response A/B against base10, not a replacement.
+    'shadow_combined_q3tier_b5_low_s300_c1000_lowfirst_8095': (
+        'logs_shadow_combined_q3tier_b5_low_s300_c1000_lowfirst_8095.txt',
+        ['python3', 'scripts/combined_shadow.py',
+         '--state-dir', 'data/shadow_combined_q3tier_b5_low_s300_c1000_lowfirst_8095',
+         '--max-exposure', '7500', '--max-event', '1000', '--max-quotes', '300',
+         '--q-base-size', '5', '--q-fav-size', '200',
+         '--q-fav-size-min', '0.88', '--q-min-leg', '0.85',
+         '--q-max-leg', '0.92', '--q-min-hours', '3', '--q-max-hours', '12',
+         '--sleeve-priority', 'low-q',
+         '--low-size', '300', '--low-min-edge', '0.03',
+         '--settle-fetch-cycles', '40',
+         '--book-keep', '300', '--cycle', '30', '--minutes', '1440'],
+        'scripts/combined_shadow.py --state-dir data/shadow_combined_q3tier_b5_low_s300_c1000_lowfirst_8095'),
     'shadow_h8l3f100_8095': ('logs_shadow_h8l3f100_8095.txt',
                              ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h8l3f100_8095',
                               '--highest-only', '--max-exposure', '7500', '--size', '100',
@@ -1350,6 +1366,7 @@ ACTIVE_DAEMONS = frozenset({
     'shadow_combined_q8590_low_s300_c1000_q200_lowfirst_8095',
     'shadow_combined_q8892_low_s300_c1000_q200_lowfirst_8095',
     'shadow_combined_q3tier_b10_low_s300_c1000_lowfirst_8095',
+    'shadow_combined_q3tier_b5_low_s300_c1000_lowfirst_8095',
 })
 
 # Tape freshness watch: a WEDGED daemon (proxy died) keeps its pid but stops
@@ -1711,6 +1728,7 @@ FORWARD_H12 = {
     'shadow_combined_q8590_low_s300_c1000_q200_lowfirst_8095': 'data/shadow_combined_q8590_low_s300_c1000_q200_lowfirst_8095',
     'shadow_combined_q8892_low_s300_c1000_q200_lowfirst_8095': 'data/shadow_combined_q8892_low_s300_c1000_q200_lowfirst_8095',
     'shadow_combined_q3tier_b10_low_s300_c1000_lowfirst_8095': 'data/shadow_combined_q3tier_b10_low_s300_c1000_lowfirst_8095',
+    'shadow_combined_q3tier_b5_low_s300_c1000_lowfirst_8095': 'data/shadow_combined_q3tier_b5_low_s300_c1000_lowfirst_8095',
 }
 FORWARD_H12_DIR = os.path.join(ROOT, 'data/forward_h12')
 FORWARD_H12_FIRST = os.path.join(FORWARD_H12_DIR, 'first_quotes.json')
