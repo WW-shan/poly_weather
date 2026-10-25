@@ -241,6 +241,12 @@ unit-edge/30d 角色。** 两个角色都要等各自的正式 gate。详见 FIN
 taker/merge 不能复制。**不新增 merge/pair 臂、不加 cap。** 详见
 FINDINGS §496。仍 **NO-GO**。
 
+**tail5 事件集中度（2026-10-25 15:4x）：** 8×24h gated replay 的 top1
+事件占 **7.48%**、top5 **28.71%**，低于 base5 的 9.16%/31.54%；最差事件
+−$120。30d event-bootstrap profit p05 **$4,059**、day-block p05
+**$3,672**、负路径 0。集中度不是否决项；绝对利润仍低于 base5。详见
+FINDINGS §498。仍 **NO-GO**。
+
 ## 30 天门（逐臂独立）
 
 沿用同一 gate 脚本的 `--long-days 30` 路径。门槛：unit **≥4.0c/股**、

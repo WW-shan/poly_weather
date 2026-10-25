@@ -16934,3 +16934,31 @@ pair lock + 残腿的混合账本，不能把它的 $169K 直接套到我们的 
 
 证据：`data/research/end_horizon/reward_watch_current_2026-10-25T0728Z.json`；
 `scripts/reward_watch.py`。
+
+## 498. tail5 事件集中度低于 base5：top1 7.5%、top5 28.7%，30d 事件 bootstrap 无负路径（2026-10-25 15:4x CST）
+
+用 8×24h gated tail5 replay 的 city-date event P&L 做 30 天事件/日块
+bootstrap（20k，$7.5K cap）：
+
+| 指标 | tail5 | base5 对照 |
+|---|---:|---:|
+| 观测事件 | 190 | 198 |
+| 事件 P&L 均值 | **$6.41** | $12.67 |
+| 最差事件 | −$120.00 | −$163.08 |
+| top1 事件占比 | **7.48%** | 9.16% |
+| top5 事件占比 | **28.71%** | 31.54% |
+| 30d event-bootstrap profit p05 | **$4,059** | $8,788 |
+| 30d day-block profit p05 | **$3,672** | $8,045 |
+| negative path frac | **0** | 0 |
+| maxDD p05（event / day-block） | −$150 / −$112 | −$173 / $0 |
+
+- tail5 的单事件集中度比 base5 更低，top1 只有 **7.5%**，远低于 30d gate
+  的 25% top-event 上限；worst event −$120 也在 $7.5K 的 1.6% 以内。
+- 代价是绝对利润：tail5 的 8 天 realized 只有 $1,218.67，base5 为
+  $2,508.84；30d event-bootstrap 中位 $4,934 vs base5 $10,510。tail5
+  用更多小单换容量和分散度，但绝对收益仍低于 base5。
+- 这是一项**历史/事件 bootstrap 下界**，不是 30d 真实前向；不替代正式
+  gate，也不改变 $7.5K cap 或任何运行臂。
+
+证据：`data/research/end_horizon/tail5_8x24_2026-10-25/event_risk_30d.json`；
+`scripts/base5_event_risk.py`。

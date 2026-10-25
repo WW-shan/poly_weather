@@ -29,6 +29,12 @@
 > taker/merge 不能复制。**不新增 merge/pair 臂、不加 cap、不把 YES 腿
 > 当资金杠杆。** 详见 FINDINGS §496。仍 **NO-GO**。
 
+> **2026-10-25 15:4x tail5 事件集中度**：8×24h gated replay 的 top1 事件占
+> **7.48%**、top5 **28.71%**，低于 base5 的 9.16%/31.54%；最差事件 −$120。
+> 30d event-bootstrap profit p05 **$4,059**、day-block p05 **$3,672**、
+> 负路径 0。集中度不是 tail5 的否决项；绝对利润仍低于 base5。正式 30d
+> gate 才裁决。详见 FINDINGS §498。仍 **NO-GO**。
+
 > **2026-10-25 14:1x live-equivalent dedup（最高优先级）**：研究回放新增
 > `--print-dedup-ts-cond`，与 live 一样按 `(print_ts, condition)` 去重。
 > 同窗三臂与真实影子盘的成交条件 **100% 重合**（1/1、6/6、5/5）；
