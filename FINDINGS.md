@@ -15969,3 +15969,23 @@ city-date event bootstrap：
 证据：`q3tier_base5_queue4_2026-10-25/`、
 `q3tier_base5_queue5_2026-10-25/`、
 `q3tier_base5_queue_stress_summary_2026-10-25.json`。
+
+## 466. 前向执行确认：base10/q8892 完成真实被动 YES 补腿 + MERGE，逐笔审计 0 违规（2026-10-25 14:0x）
+
+base10 与 q8892 在同一 Miami 条件上出现目标式被动 YES 补腿，并立即完成
+MERGE：
+
+| 臂 | YES fills | merge sets | gain | 每组合锁价 |
+|---|---:|---:|---:|---:|
+| base10 | 9 | 20 | +$0.43 | 2.15c |
+| q8892 | 8 | 25 | +$0.53 | 2.12c |
+
+- merge 价格：base10 YES avg 0.0765 + NO avg 0.902；q8892 YES avg
+  0.0768 + NO avg 0.902，均低于 $1，锁价方向和 2c min-edge 一致。
+- `audit_fills.py` 逐笔结果：base10 **9 fills / 0 violations / 0
+  oversize / 0 pair-cap violations**；q8892 **8 / 0 / 0 / 0**。
+  `ledger_audit` 同时为 OK。
+- 这说明补腿执行链真实可用，且没有把真实 pair 亏损藏进 mark；但样本只有
+  45 组合、$0.96，不能据此推断 120h 收益。
+- base5 仍无成交；其 0 fills 不能归因于补腿或账本错误。运行参数不变，
+  仍 **NO-GO**。
