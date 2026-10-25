@@ -280,13 +280,19 @@ final mark 只接受 `mark_max_age` 内的 fresh book；48h/72h 的残仓盘口�
 total 的 +$1,411/+$1,525 只能作为诊断值。
 严格 8 窗 headline total 为 **-$462.35**（realized +$28.13、fresh mark
 -$490.48），不是旧表里的 -$508.01；严格 OOS total 为 **-$133.64**。
-证据：`data/research/end_horizon/final_audit_2026-10-26_frozen_fresh/`。
+证据：`data/research/end_horizon/final_audit_2026-10-26_frozen_fresh_pairfix/`。
+报价配对补腿修复（`2e5fa88`）后已用同一冻结快照重跑 37/37 窗口：成交、
+settled 和全部财务字段与修复前完全一致；13/37 窗口的报价行数变化，
+但没有新增、丢失或改价任何成交。修复前证据已隔离到
+`data/research/_quarantine_2026-10-26/pre_pairfix_quote/`。
 旧 `final_audit_2026-10-26_frozen/` 已隔离到
 `data/research/_quarantine_2026-10-26/pre_fresh_mark/`。
 旧全结算 7.24c/7.34c 和旧 cutoff 目录已隔离为上限/错误对照。
 B paper/live 报价计划 parity exact=true（检查时逐行一致，行数随行情变化）；
-B paper 已有 **2 fills / 1 个未平仓条件**
-（逐笔审计 0 violation），但尚未形成完整前向样本，双 gate 未过，
+B paper 已有 **4 fills / 2 个未平仓条件**
+（NO 31.579 @0.84 + NO 150 @0.80，成本 $146.53；逐笔审计 0 violation，
+其中 2 笔旧成交的报价区间记录已修剪、print provenance 仍通过），
+但尚未形成完整前向样本，双 gate 未过，
 `final_audit.py` 仍为 **NOT READY**（coverage/acceptance 卡在 10-23/24），
 `CONCLUSION_READY=false`。**仍 NO-GO、不上真钱、不上杠杆。**
 完整审计见 `FINDINGS.md` §520。

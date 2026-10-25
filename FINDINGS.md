@@ -17651,6 +17651,9 @@ bootstrap（$7.5K cap，未决成本首日扣除；不含盘中 mark）：
 - **maker 边界**：`quote_engine.quote_bucket()` 现在保证普通报价严格低于卖一，
   1 tick 价差不会生成会被 post-only 拒绝的 BUY-at-ask；配对补全/hedge 分支
   重新启用腿时也必须落在合法 tick 上，禁止 0 价格和越过卖一。
+- **配对补腿库存**：pair completion 只按未配对差额（`need_yes` / `need_no`）
+   补腿，不再把整条对侧持仓当作缺口；所有普通 sizing 之后还会再次把补腿
+   尺寸限制到未配对数量，避免 `fav_size` 把 5 股补腿放大成 200 股裸仓。
 - **mark cutoff**：48h/72h 回放的成交仍只到窗口 end，但最终 mark 和 coverage
   改用 `settle_cutoff` 时点的最新盘口。旧代码用窗口 end 的盘口，导致 48h/72h
   的 mark 和覆盖率错误。
@@ -17697,7 +17700,12 @@ bootstrap（$7.5K cap，未决成本首日扣除；不含盘中 mark）：
   `data/research/_quarantine_2026-10-26/pre_fresh_mark/`；它虽然用了
   cutoff 时点，但仍允许任意老的盘口进入 headline，48h/72h 的残仓 mark
   全部是 stale。当前有效目录是
-  `data/research/end_horizon/final_audit_2026-10-26_frozen_fresh/`。
+  `data/research/end_horizon/final_audit_2026-10-26_frozen_fresh_pairfix/`。
+- 配对补腿修复后，用同一冻结快照重跑 37/37 窗口：`fills`、`settled`、
+  effective config 和全部财务字段逐项一致；只有 13/37 窗口的报价行数变化。
+  修复前 fresh 目录已移入
+  `data/research/_quarantine_2026-10-26/pre_pairfix_quote/`，不是因为它算错，
+  而是因为被修复后的权威重跑取代。
 - 明确失效的旧回测目录已移入 `data/research/_quarantine_2026-10-25/` 与
   `data/research/_quarantine_2026-10-26/`，并写了原因；不再作为证据。
 - 机器可读快照：`data/DATA_QUALITY.json`；研究快照的 SHA256/行数在
@@ -17732,13 +17740,15 @@ wallet sweep dedup。该次运行把 `settle-cutoff` 固定为 2026-10-27T12:00Z
   missing/extra 0，预算和 event cap 均 PASS（逐行一致；行数随行情变化）。
 - `live_combined.py --profile b --shadow-state ...` dry-run：最新快照
   kept，`placed` 与当前行情一致，off-grid/undersized 0，未创建 live state。
-- `queue_replay.py --mode queue --validate` 在 B 的 2 笔成交上重放为
-  **2/2 matched（100% coverage；replay-only 0 / missed 0）**；FIFO 队列
-  吸收 24/56 股到达报价位的 print，按设计只会更保守。
+- `queue_replay.py --mode queue --validate` 在 B 最近 120 分钟的 2 笔成交上
+  重放为 **2/2 matched（100% coverage；replay-only 0 / missed 0）**；FIFO
+  队列吸收 24/56 股到达报价位的 print，按设计只会更保守。
   `ledger_audit` 对 B 为 real mismatch 0 / stale 0 / dup 0。
-- B paper 从官方首报价 `2026-10-25T10:27:03Z` 起已有 **2 fills / 1 个未平仓
-  条件**（NO 31.579 股、成本 $26.527；`audit_fills.py` 0 violation，
-  `ledger_audit.py` real mismatch 0 / stale 0 / dup 0）。这证明执行层开始
+- B paper 从官方首报价 `2026-10-25T10:27:03Z` 起已有 **4 fills / 2 个未平仓
+  条件**（北京 NO 31.579 股 @0.84、成本 $26.527；NYC NO 150 股 @0.80、
+  成本 $120.00；合计成本 $146.527）。`audit_fills.py` 为 0 violation，
+  其中 2 笔旧成交的报价区间记录已修剪、print provenance 仍通过；
+  `ledger_audit.py` real mismatch 0 / stale 0 / dup 0。这证明执行层开始
   接到真实成交，但样本远未达到 120h/30d gate。
 
 ### 520.5 冻结磁带 + 真实 closedTime + cutoff mark（当前有效历史口径）
@@ -17757,7 +17767,9 @@ wallet sweep dedup。该次运行把 `settle-cutoff` 固定为 2026-10-27T12:00Z
    `data/research/_frozen/tape_20261025T1850Z/`（含 tape、pyes、settled、
    resolution sidecar 和 allow-list），SHA256/行数见其 `manifest.json`。
 
-当前证据：`data/research/end_horizon/final_audit_2026-10-26_frozen_fresh/`。
+当前证据：`data/research/end_horizon/final_audit_2026-10-26_frozen_fresh_pairfix/`。
+该目录是配对补腿修复后的权威重跑；37/37 财务结果与修复前一致，独立
+`audit_replay.py` 为 37/37 OK。
 旧 `final_audit_2026-10-26_frozen/` 已隔离到
 `data/research/_quarantine_2026-10-26/pre_fresh_mark/`。
 
@@ -17800,7 +17812,7 @@ wallet sweep dedup。该次运行把 `settle-cutoff` 固定为 2026-10-27T12:00Z
 - 72h 宽限敏感性：8 窗 **+$1,493.05 / 7.127c / 7/8 正**，OOS
   **+$301.01 / 6.496c / 3/3 正**；8 窗未决成本 $216.63，coverage
   **91.92%–100%**。72h 残仓也全是 stale mark，headline total 等于 realized。
-- 48h/72h 宽限不是 120h/30d gate，也不改变“B 前向样本仅 2 fills”的事实。
+- 48h/72h 宽限不是 120h/30d gate，也不改变“B 前向样本仅 4 fills”的事实。
 - 旧 `final_audit_2026-10-26_cutoff*` 的 5.580c/7.113c/coverage=1.0
   已作废并移入 `data/research/_quarantine_2026-10-26/pre_mark_cutoff/`。
 - 旧 `final_audit_2026-10-26_frozen/` 的 -$508.01 / +$1,411.48 /
@@ -17828,6 +17840,6 @@ wallet sweep dedup。该次运行把 `settle-cutoff` 固定为 2026-10-27T12:00Z
 **最终判定：NO-GO。** 冻结磁带上严格 cutoff 的 120h 历史 edge 为
 **6.442c、4/4 正**；48h 宽限的 8 窗为 **5.593c、7/8 正**，OOS
 **6.496c、3/3 正**；72h 8 窗为 **7.127c、7/8 正**。但严格 8 窗 headline
-total 只有 3/8 正、严格 OOS 0/3 正，真实前向仅 2 fills、双 gate 未过、
+total 只有 3/8 正、严格 OOS 0/3 正，真实前向仅 4 fills、双 gate 未过、
 48h/72h 覆盖率也未满；不能据此解锁实盘。旧 7.24c / 7.34c / 全结算
 coverage=1.0 的数字全部降级为上限对照。

@@ -726,14 +726,17 @@ python3 scripts/live.py \
 - 实盘执行器与 paper 共用 `combined_shadow.quote_combined`；partial fill 保留
   residual，保护性撤单失败不推进 fill cursor，redeem 在 quote/reconcile 之后。
 - B ledger：real mismatch 0 / stale 0 / duplicate fill 0；B paper 已有
-  **2 fills / 1 个未平仓条件**（`audit_fills.py` 0 violation）。这证明执行层
-  能接到真实成交，但样本远不足以验证成交级 parity 或 gate。
+  **4 fills / 2 个未平仓条件**（NO 31.579 @0.84 + NO 150 @0.80，成本
+  $146.53；`audit_fills.py` 0 violation，2 笔旧成交的报价区间记录已修剪、
+  print provenance 仍通过）。这证明执行层能接到真实成交，但样本远不足以
+  验证成交级 parity 或 gate。
 - 旧 B 数字（8.964c / 10.247c）来自污染的 `gt.jsonl`，已作废；当前冻结磁带
   口径见 `FINDINGS.md` §520：严格 120h 6.442c，48h 8 窗 5.593c / OOS
   6.496c，72h 8 窗 7.127c。headline `total` 只含 fresh mark；严格 8 窗
   total 为 -$462.35（3/8 正），严格 OOS 为 -$133.64（0/3 正）；48h/72h
   的残仓 mark 全部 stale，headline total 等于 realized，旧 +$1,411/+$1,525
-  只作诊断。证据：`final_audit_2026-10-26_frozen_fresh/`。
+  只作诊断。证据：`final_audit_2026-10-26_frozen_fresh_pairfix/`（配对补腿
+  修复后的 37/37 权威重跑；财务结果与修复前一致）。
 - 仍 **NO-GO**。双 gate：120h **2026-10-30 18:27 CST**，30d
   **2026-11-24 18:27 CST**；`CONCLUSION_READY=false`，且 10-23/24 结算覆盖
   未满；`final_audit.py` 仍为 **NOT READY**（coverage/acceptance）。
@@ -744,5 +747,5 @@ python3 scripts/live.py \
 1. `live_combined.py --profile b --check-live-gates` 返回 0；
 2. 120h + 30d 两个 PASS marker 的官方首报价一致；
 3. `CONCLUSION_READY.json` 为 true（含 10-23/24 100% 结算）；
-4. B paper 至少有足够的前向 fills、完整 ledger 对账和已结算样本（当前仅 2 fills）；
+4. B paper 至少有足够的前向 fills、完整 ledger 对账和已结算样本（当前仅 4 fills）；
 5. 独立小额 live 演练通过，资金为自有现金且不超过冻结 profile 的 $7.5k cap。

@@ -791,8 +791,8 @@ warsaw −$19.8、seoul −$17.8)→ 若翻向,是**库存/剩仓规模**而非�
   均为 0。
 - 全量回归：**405 passed**；B ledger 0 mismatch / 0 stale / 0 duplicate；
   paper/live planner parity exact=true（逐行一致，行数随行情变化）；
-  live dry-run kept，预算/event cap 通过；B 的 2 笔前向成交
-  在 queue replay 中 **2/2 matched**（100% coverage）。
+  live dry-run kept，预算/event cap 通过；B 最近 120 分钟的 2 笔前向成交
+  在 queue replay 中 **2/2 matched**（100% coverage）；B 累计 4 fills。
 - 10-20、10-21、10-22 结算报告重跑后均为 **6/6 ACCEPTED**；10-22 的
   gate scorecard Brier 0.0685。
 - 旧 `data/shadow` / `shadow_vg` 仍有历史重复 fill，已标 legacy，不作为新 B
@@ -825,15 +825,19 @@ mark 都超过 `mark_max_age`，因此 headline total 等于 realized；旧表�
 使用污染 `gt.jsonl` 或增长中 live tape 的回测数字作废。独立
 `audit_replay.py` 从 fill log 重建仓位并从 books 独立重算 cutoff mark：
 **37/37 OK**。当前证据目录：
-`data/research/end_horizon/final_audit_2026-10-26_frozen_fresh/`；旧
+`data/research/end_horizon/final_audit_2026-10-26_frozen_fresh_pairfix/`；
+配对补腿修复（`2e5fa88`）后的 37/37 重跑与修复前财务结果逐字段一致，
+仅 13/37 窗口报价行数变化；修复前证据已隔离到
+`data/research/_quarantine_2026-10-26/pre_pairfix_quote/`。旧
 `final_audit_2026-10-26_frozen/` 已隔离到
 `data/research/_quarantine_2026-10-26/pre_fresh_mark/`。
 
 ### 为什么仍是 NO-GO
 
-- B paper 从官方首报价 `2026-10-25T10:27:03Z` 起已有 **2 fills / 1 个未平仓
-  条件**（NO 31.58 股，成本 $26.53；逐笔审计 0 violation），但样本远未达到
-  gate，也没有完整结算。
+- B paper 从官方首报价 `2026-10-25T10:27:03Z` 起已有 **4 fills / 2 个未平仓
+  条件**（NO 31.579 股 @0.84、成本 $26.53；NO 150 股 @0.80、成本 $120.00；
+  合计成本 $146.53；逐笔审计 0 violation，2 笔旧成交的报价区间记录已修剪、
+  print provenance 仍通过），但样本远未达到 gate，也没有完整结算。
 - 120h gate 未过：**2026-10-30 18:27 CST**。
 - 30d gate 未过：**2026-11-24 18:27 CST**。
 - 10-23/10-24 cohort 结算覆盖仍为 95.0% / 94.1%；`CONCLUSION_READY=false`。
