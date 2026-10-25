@@ -16505,3 +16505,14 @@ gate 的小时数分桶，计算若最后 L 小时到期的市场尚未决议时
 
 证据：`base5_30d_arm_ab_risk_2026-10-25/summary.json`、三份
 `risk_*.json` 与 `weights_*.json`。
+
+## 485. Gate 自动执行器：120h/30d 到期不再依赖人工盯表（2026-10-25 14:0x CST）
+
+现有 `forward_h12_gate.py` 已覆盖 26 只运行臂并带终端 marker，但之前没有
+常驻进程在到期时调用它。新增 `scripts/gate_watch.py`：每 10 分钟执行一次
+冻结的 gate runner；已判定的 PASS/FAIL marker 自动跳过，不会重复跑或改
+参数。当前已用 `--once` 验证：所有臂 `due=none`，rc=0。
+
+它只负责**按时执行**，不改变任何门槛；120h 的 coverage 机械风险仍按
+§483 记录。日志 `logs_gate_watch.txt`、PID 文件
+`data/forward_h12/gate_watch.pid`（运行文件不提交）。仍 **NO-GO**。

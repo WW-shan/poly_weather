@@ -135,7 +135,12 @@ python3 scripts/forward_band_report.py --since 2026-10-24T03:37:32Z \
 ```bash
 python3 scripts/forward3_gate.py --run   # 六条 forward3，10-28 20:30 CST 后
 python3 scripts/forward_h12_gate.py --run # 九条 h12，10-29 后逐臂判定
+python3 scripts/gate_watch.py --poll 600  # 常驻：自动跑所有到期 120h/30d
 ```
+
+`gate_watch.py` 只调用已有的冻结 gate runner；已有 PASS/FAIL marker 会
+跳过。它不会改臂参数或阈值。运行日志 `logs_gate_watch.txt`，PID
+`data/forward_h12/gate_watch.pid`（运行文件不提交）。
 
 门槛：unit **≥3.83c/股**、fills **≥200**、买入 **≥$2K**、真实结算覆盖
 **≥95%**、realized>0、eq_mkt>0、maxDD<25% cap。
