@@ -56,6 +56,25 @@ def test_open_positions_use_winner():
     print("adjudicate: open book -> winner settles, open stays open: OK")
 
 
+def test_complete_flatten_breakdown():
+    """complete is a purchase, flatten is realized; neither may be mislabeled."""
+    tmp = tempfile.mkdtemp()
+    _mk(tmp, dict(started=100, cycle=5, realized=0.3, eq_wx=0.0,
+                  positions={}), [
+        dict(ev='complete', ts=110, cond='0xc', leg='no', price=0.5, size=5.0),
+        dict(ev='merge', ts=120, cond='0xc', size=5.0, gain=0.5),
+        dict(ev='flatten', ts=130, cond='0xd', leg='no', price=0.55,
+             size=4.0, avg=0.60, pnl=-0.2)])
+    adjudicate.winner_of = lambda cond, cache: None
+    r = adjudicate.arm_report(tmp, {})
+    assert abs(r['realized'] - 0.3) < 1e-9, r
+    assert abs(r['merge_gain'] - 0.5) < 1e-9, r
+    assert abs(r['flatten_gain'] + 0.2) < 1e-9, r
+    assert abs(r['complete_cost'] - 2.5) < 1e-9, r
+    assert r['n_complete'] == 1 and r['n_flatten'] == 1, r
+    print("adjudicate: complete/flatten breakdown     : OK")
+
+
 def test_no_settlement_notice():
     """The 'no settled positions yet' notice must be truthful.
 
@@ -87,6 +106,7 @@ def main():
     test_queue_replay_none_guard()
     test_settled_by_shadow()
     test_open_positions_use_winner()
+    test_complete_flatten_breakdown()
     print("\nALL ADJUDICATE TESTS PASSED")
 
 

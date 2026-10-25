@@ -46,7 +46,7 @@ def load_events(arm_dir):
             e = json.loads(line)
         except Exception:
             continue
-        if e.get('ev') in ('fill', 'merge', 'settle') and 'ts' in e:
+        if e.get('ev') in ('fill', 'merge', 'settle', 'complete', 'flatten') and 'ts' in e:
             out.append(e)
     out.sort(key=lambda e: e['ts'])
     return out
@@ -158,6 +158,24 @@ def event_delta(e):
         dy = e['size'] if e['leg'] == 'yes' else 0.0
         dn = e['size'] if e['leg'] == 'no' else 0.0
         return e['cond'], dy, dn, -e['size'] * e['price'], 0.0
+    if e['ev'] == 'complete':
+        leg = e.get('leg')
+        if leg not in ('yes', 'no'):
+            return None
+        size, price = float(e.get('size') or 0.0), float(e.get('price') or 0.0)
+        return (e['cond'], size if leg == 'yes' else 0.0,
+                size if leg == 'no' else 0.0, -size * price, 0.0)
+    if e['ev'] == 'flatten':
+        leg = e.get('leg')
+        if leg not in ('yes', 'no'):
+            return None
+        size, price = float(e.get('size') or 0.0), float(e.get('price') or 0.0)
+        pnl = e.get('pnl')
+        if pnl is None:
+            avg = float(e.get('avg') or 0.0)
+            pnl = size * (price - avg)
+        return (e['cond'], -size if leg == 'yes' else 0.0,
+                -size if leg == 'no' else 0.0, size * price, float(pnl))
     if e['ev'] == 'merge':
         return e['cond'], -e['size'], -e['size'], e['size'], e.get('gain', 0.0)
     if e['ev'] == 'settle':

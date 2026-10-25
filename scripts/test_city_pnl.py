@@ -42,6 +42,8 @@ def main():
         for ev in [
             {'ev': 'merge', 'cond': '0xaaa', 'gain': 3.5},
             {'ev': 'settle', 'cond': '0xaaa', 'pnl': -1.25},
+            {'ev': 'flatten', 'cond': '0xaaa', 'pnl': -0.5},
+            {'ev': 'complete', 'cond': '0xaaa', 'price': 0.25, 'size': 2},
             {'ev': 'fill', 'cond': '0xaaa', 'price': 0.30, 'size': 100},
             {'ev': 'merge', 'cond': '0xbbb', 'gain': 1.0},
             {'ev': 'settle', 'cond': '0xccc', 'pnl': 2.0},      # unmappable
@@ -60,7 +62,8 @@ def main():
 
     per = cp.arm_pnl(arm)
     a = per['0xaaa']
-    assert a['merge'] == 3.5 and a['settle'] == -1.25, a
+    assert a['merge'] == 3.5 and a['settle'] == -1.25 and a['flatten'] == -0.5, a
+    assert a['complete'] == 1 and abs(a['complete_notional'] - 0.5) < 1e-9, a
     assert a['fills'] == 1 and abs(a['notional'] - 30.0) < 1e-9, a
     assert per['0xbbb']['cost_open'] == 20.0, per['0xbbb']
     assert per['0xbbb']['merge'] == 1.0, per['0xbbb']
@@ -71,8 +74,9 @@ def main():
     agg, unknown = cp.by_city(per, cmap)
     assert unknown == 1, unknown                              # only 0xccc
     nyc = agg['nyc']
-    assert abs(nyc['realized'] - 2.25) < 1e-9, nyc            # 3.5 - 1.25
+    assert abs(nyc['realized'] - 1.75) < 1e-9, nyc            # 3.5 - 1.25 - 0.5
     assert nyc['merge'] == 3.5 and nyc['settle'] == -1.25, nyc
+    assert nyc['flatten'] == -0.5 and nyc['complete'] == 1, nyc
     assert nyc['conds'] == 1 and nyc['fills'] == 1, nyc
     assert 'realized' not in ('cost_open',)                   # cost_open never in realised
     sf = agg['san-francisco']

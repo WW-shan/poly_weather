@@ -29,13 +29,17 @@ def replay_inventory(events):
     for e in events:
         c = e.get('cond')
         ev = e.get('ev')
-        if not c or ev not in ('fill', 'merge', 'settle'):
+        if not c or ev not in ('fill', 'complete', 'merge', 'flatten', 'settle'):
             continue
         if ev == 'settle':
             pos.pop(c, None)
         else:
             p = pos.setdefault(c, dict(yes=0.0, no=0.0, yes_cost=0.0, no_cost=0.0))
             if ev == 'fill':
+                leg, sz, px = e['leg'], float(e.get('size') or 0), float(e.get('price') or 0)
+                p[leg] += sz
+                p[leg + '_cost'] += sz * px
+            elif ev == 'complete':
                 leg, sz, px = e['leg'], float(e.get('size') or 0), float(e.get('price') or 0)
                 p[leg] += sz
                 p[leg + '_cost'] += sz * px
@@ -47,6 +51,22 @@ def replay_inventory(events):
                     m = min(m, p['yes'], p['no'])
                     p['yes'] -= m; p['no'] -= m
                     p['yes_cost'] -= ya * m; p['no_cost'] -= na * m
+                    if p['yes'] <= 1e-9 and p['no'] <= 1e-9:
+                        pos.pop(c, None)
+            elif ev == 'flatten':
+                leg = e.get('leg')
+                if leg not in ('yes', 'no'):
+                    continue
+                qty = min(float(e.get('size') or 0), p[leg])
+                avg = float(e.get('avg') or 0)
+                if avg <= 0 and p[leg] > 0:
+                    avg = p[leg + '_cost'] / p[leg]
+                p[leg] -= qty
+                p[leg + '_cost'] -= avg * qty
+                if p[leg] <= 1e-9:
+                    p[leg] = p[leg + '_cost'] = 0.0
+                if p['yes'] <= 1e-9 and p['no'] <= 1e-9:
+                    pos.pop(c, None)
         total = sum(max(0.0, q['yes_cost']) + max(0.0, q['no_cost']) for q in pos.values())
         if series and series[-1][0] == e.get('ts'):
             series[-1] = (e.get('ts'), total, len(pos))

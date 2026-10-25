@@ -26,7 +26,7 @@ def load_arm(name, warmup_min):
     st = json.load(open(os.path.join(p, 'state.json')))
     started = st.get('started', time.time())
     cut = started + warmup_min * 60
-    fills, merges, settles = [], [], []
+    fills, merges, settles, flattens, completes = [], [], [], [], []
     for line in open(os.path.join(p, 'events.jsonl')):
         try:
             e = json.loads(line)
@@ -38,9 +38,15 @@ def load_arm(name, warmup_min):
             merges.append(e)
         elif e.get('ev') == 'settle' and e.get('ts', 0) >= cut:
             settles.append(e)
-    buy = sum(float(e['price']) * float(e['size']) for e in fills)
+        elif e.get('ev') == 'flatten' and e.get('ts', 0) >= cut:
+            flattens.append(e)
+        elif e.get('ev') == 'complete' and e.get('ts', 0) >= cut:
+            completes.append(e)
+    buy = (sum(float(e['price']) * float(e['size']) for e in fills)
+           + sum(float(e['price']) * float(e['size']) for e in completes))
     mg = sum(float(e.get('gain') or 0) for e in merges)
     settled = sum(float(e.get('pnl') or 0) for e in settles)
+    flat = sum(float(e.get('pnl') or 0) for e in flattens)
     resid = defaultdict(lambda: [0.0, 0.0])  # (bucket, leg) -> shares, cost
     for pos in st.get('positions', {}).values():
         if pos.get('settled'):
@@ -53,7 +59,8 @@ def load_arm(name, warmup_min):
                 resid[(k, leg)][0] += sh
                 resid[(k, leg)][1] += cost
     return dict(name=name, age=(time.time() - started) / 3600, fills=len(fills),
-                buy=buy, mg=mg, settled=settled, resid=resid, state=st)
+                buy=buy, mg=mg, settled=settled, flat=flat,
+                completes=len(completes), resid=resid, state=st)
 
 
 def main():
@@ -78,7 +85,7 @@ def main():
                 tail_yes_cost += cost
             if k >= 0.9 and leg == 'no':
                 tail_no_cost += cost
-        total = r['mg'] + r['settled'] + est
+        total = r['mg'] + r['settled'] + r['flat'] + est
         obs_h = max(r['age'] - a.warmup_min / 60, 1 / 60)
         rows.append(dict(r, est=est, resid_cost=resid_cost, total=total,
                          tail_yes=tail_yes_cost, tail_no=tail_no_cost,
@@ -89,12 +96,12 @@ def main():
     print(f"warmup {a.warmup_min:.0f}m; settlement rates from data/shadow; "
           f"total = merge gain + settled + projected residual")
     hdr = (f"{'arm':10}{'age':>5}{'f/min':>6}{'buy$':>8}{'mergeG':>8}{'mg%':>7}"
-           f"{'resid$':>7}{'settleProj':>11}{'total$':>8}{'net/vol':>8}"
+           f"{'flat$':>8}{'resid$':>7}{'settleProj':>11}{'total$':>8}{'net/vol':>8}"
            f"{'net/day':>9}{'tailYES$':>9}{'NOins$':>8}")
     print(hdr)
     for x in rows:
         print(f"{x['name']:10}{x['age']:5.1f}{x['fpm']:6.2f}{x['buy']:8.0f}{x['mg']:8.2f}"
-              f"{100*x['mg']/x['buy'] if x['buy'] else 0:7.1f}{x['resid_cost']:7.0f}"
+              f"{100*x['mg']/x['buy'] if x['buy'] else 0:7.1f}{x['flat']:8.2f}{x['resid_cost']:7.0f}"
               f"{x['est']:11.2f}{x['total']:8.2f}{100*x['netvol']:8.2f}"
               f"{x['netday']:9.2f}{x['tail_yes']:9.0f}{x['tail_no']:8.0f}")
 

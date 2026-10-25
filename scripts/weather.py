@@ -20,7 +20,7 @@ Outputs:
 """
 import sys, os, json, math, time, re, subprocess, hashlib, glob
 from datetime import datetime, timezone, timedelta
-from pmlib import atomic_write_json
+from pmlib import atomic_write_json, is_error_payload
 
 WDIR = 'data/weather'
 os.makedirs(WDIR, exist_ok=True)
@@ -29,13 +29,28 @@ FC  = 'https://api.open-meteo.com/v1/forecast'
 
 def http_json(url, out, force=False, timeout=25):
     if os.path.exists(out) and not force and os.path.getsize(out) > 2:
-        try: return json.load(open(out))
-        except Exception: pass
+        try:
+            cached = json.load(open(out))
+            if not is_error_payload(cached):
+                return cached
+        except Exception:
+            pass
+        # Do not keep a service-error body as a forecast cache entry.
+        try: os.remove(out)
+        except OSError: pass
     r = subprocess.run(['curl','-s','--max-time',str(timeout),url], capture_output=True)
     if r.returncode != 0 or not r.stdout: return None
     open(out,'wb').write(r.stdout)
-    try: return json.load(open(out))
-    except Exception: return None
+    try:
+        d = json.load(open(out))
+        if is_error_payload(d):
+            os.remove(out)
+            return None
+        return d
+    except Exception:
+        try: os.remove(out)
+        except OSError: pass
+        return None
 
 # ---------------------------------------------------------------- geocoding
 def geocode(city_slug):

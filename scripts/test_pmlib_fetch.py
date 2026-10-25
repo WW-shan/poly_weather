@@ -72,6 +72,63 @@ def main():
         pmlib._curl, pmlib._via_smartsearch = real_curl, real_ss
     print("invalid response body removed        : OK")
 
+    # 2c) A syntactically valid API-error object (HTTP 200) is still a failed
+    #     fetch: it must never be returned or left behind as a cache entry.
+    pmlib._BREAKER.update(fails=0, until=0.0)
+    def error_curl(url, path, post=None, timeout=30):
+        open(path, 'w').write('{"error": "No orderbook exists for the requested token id"}')
+        return True
+    pmlib._curl = error_curl
+    pmlib._via_smartsearch = lambda url, path, **kw: False
+    bad = out + '.apierr'
+    try:
+        assert pmlib.fetch('http://example.invalid/api-error', out=bad,
+                           tries=2, pause=0.01) is None
+        assert not os.path.exists(bad), 'API-error JSON was cached as a success'
+        assert pmlib.is_error_payload({'error': True, 'reason': 'overloaded'})
+        assert pmlib.is_error_payload({'success': False})
+        assert pmlib.is_error_payload({'status': 503})
+        assert not pmlib.is_error_payload({'error': None})
+        assert not pmlib.is_error_payload({'ok': 1})
+    finally:
+        pmlib._curl, pmlib._via_smartsearch = real_curl, real_ss
+    print("API-error JSON rejected              : OK")
+
+    # 2d) A pre-existing API-error cache entry is removed before refetching.
+    pmlib._BREAKER.update(fails=0, until=0.0)
+    with open(out + '.olderr', 'w') as fh:
+        fh.write('{"error": true, "reason": "The service is overloaded"}')
+    pmlib._curl = lambda url, path, post=None, timeout=30: False
+    pmlib._via_smartsearch = lambda url, path, **kw: False
+    try:
+        assert pmlib.fetch('http://example.invalid/old-error',
+                           out=out + '.olderr', tries=1, pause=0.01) is None
+        assert not os.path.exists(out + '.olderr'), 'stale API-error cache survived'
+    finally:
+        pmlib._curl, pmlib._via_smartsearch = real_curl, real_ss
+        pmlib._BREAKER.update(fails=0, until=0.0)
+    print("stale API-error cache removed        : OK")
+
+    # 2e) weather.http_json has the same failure mode: an overloaded service
+    #     response must not become a forecast cache entry.
+    import weather
+    real_weather_run = weather.subprocess.run
+    class _Resp:
+        returncode = 0
+        stdout = b'{"error": true, "reason": "The service is overloaded"}'
+    weather.subprocess.run = lambda *a, **k: _Resp()
+    wx = out + '.weather'
+    try:
+        assert weather.http_json('http://example.invalid/fc', wx) is None
+        assert not os.path.exists(wx), 'weather error response was cached'
+        with open(wx, 'w') as fh:
+            fh.write('{"error": true, "reason": "The service is overloaded"}')
+        assert weather.http_json('http://example.invalid/fc', wx) is None
+        assert not os.path.exists(wx), 'stale weather error cache survived'
+    finally:
+        weather.subprocess.run = real_weather_run
+    print("weather error response rejected      : OK")
+
     # 3) proxy path succeeding -> parsed JSON, fallback not consulted
     real_curl = pmlib._curl
     def ok_curl(url, out, post=None, timeout=30):

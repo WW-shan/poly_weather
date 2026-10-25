@@ -40,8 +40,16 @@ def cond_end_map(paths=('data/tape/universe_hist.jsonl', 'data/tape/universe.jso
 
 
 def summarize(events, end_of, cohort, slugs=None, since=0):
-    """Aggregate one cohort's merge/settle P&L (+by-city settle bleed)."""
-    out = dict(merge=0.0, merge_n=0, settle=0.0, settle_n=0, by_city=collections.Counter())
+    """Aggregate one cohort's merge/settle/flatten P&L.
+
+    ``complete`` is a taker purchase that creates the missing leg; its P&L is
+    booked by the merge that immediately follows, so it is reported as cost,
+    not added to realized a second time.  ``flatten`` sells a residual leg and
+    carries its own realized P&L.
+    """
+    out = dict(merge=0.0, merge_n=0, settle=0.0, settle_n=0,
+               flatten=0.0, flatten_n=0, complete=0.0, complete_n=0,
+               by_city=collections.Counter())
     for e in events:
         if e.get('ts', 0) < since:
             continue
@@ -58,7 +66,17 @@ def summarize(events, end_of, cohort, slugs=None, since=0):
             if slugs is not None:
                 m = CITY_RE.search(slugs.get(c, '') or '')
                 out['by_city'][m.group(1) if m else '?'] += pnl
-    out['realized'] = out['merge'] + out['settle']
+        elif e.get('ev') == 'flatten':
+            pnl = float(e.get('pnl') or 0)
+            out['flatten'] += pnl
+            out['flatten_n'] += 1
+            if slugs is not None:
+                m = CITY_RE.search(slugs.get(c, '') or '')
+                out['by_city'][m.group(1) if m else '?'] += pnl
+        elif e.get('ev') == 'complete':
+            out['complete'] += float(e.get('size') or 0) * float(e.get('price') or 0)
+            out['complete_n'] += 1
+    out['realized'] = out['merge'] + out['settle'] + out['flatten']
     return out
 
 
@@ -87,12 +105,18 @@ def main():
             except Exception:
                 pass
         s = summarize(events, ends, a.cohort, slugs, since=since)
+        extra = ''
+        if s['flatten_n']:
+            extra += f" + flatten ${s['flatten']:+.2f} ({s['flatten_n']})"
+        if s['complete_n']:
+            extra += f" + complete ${s['complete']:.2f} ({s['complete_n']})"
         print(f"  {arm:<16} merge ${s['merge']:+.2f} ({s['merge_n']}) + "
-              f"settle ${s['settle']:+.2f} ({s['settle_n']}) = "
-              f"${s['realized']:+.2f}")
+              f"settle ${s['settle']:+.2f} ({s['settle_n']})"
+              f"{extra} = ${s['realized']:+.2f}")
         worst = sorted(s['by_city'].items(), key=lambda kv: kv[1])[:6]
         if worst:
-            print("      settle worst cities: " +
+            label = 'settle/flatten' if s['flatten_n'] else 'settle'
+            print(f"      {label} worst cities: " +
                   ', '.join(f"{c} {v:+.1f}" for c, v in worst))
 
 

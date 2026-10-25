@@ -37,6 +37,39 @@ def approx(x, y, tol=1e-6):
     return abs(x - y) < tol
 
 
+def test_complete_flatten():
+    """complete buys the missing leg; flatten sells a residual and books P&L."""
+    d = tempfile.mkdtemp(prefix='equity_complete_')
+    try:
+        arm = os.path.join(d, 'arm')
+        os.makedirs(arm)
+        state = dict(started=1000, cash=100.3, realized=1.3, positions={})
+        events = [
+            dict(ev='fill', ts=1100, cond='0xD', leg='yes', price=0.40, size=5.0),
+            dict(ev='complete', ts=1150, cond='0xD', leg='no', price=0.50, size=5.0),
+            dict(ev='merge', ts=1160, cond='0xD', size=5.0, gain=0.5),
+            dict(ev='fill', ts=1200, cond='0xE', leg='no', price=0.60, size=4.0),
+            dict(ev='flatten', ts=1250, cond='0xE', leg='no', price=0.55,
+                 size=4.0, avg=0.60, pnl=-0.2),
+        ]
+        json.dump(state, open(os.path.join(arm, 'state.json'), 'w'))
+        with open(os.path.join(arm, 'events.jsonl'), 'w') as fh:
+            for e in events:
+                fh.write(json.dumps(e) + '\n')
+        ev = ec.load_events(arm)
+        assert [e['ev'] for e in ev] == ['fill', 'complete', 'merge', 'fill', 'flatten']
+        s = ec.build_series(state, ev, {}, t_from=1000, t_to=1300, grid=50,
+                            max_stale=300)
+        by = {x['ts']: x for x in s}
+        assert approx(by[1000]['cash'], 100.0) and approx(by[1000]['realized'], 1.0)
+        assert approx(by[1150]['cash'], 95.5), by[1150]['cash']
+        assert approx(by[1160]['cash'], 100.5) and approx(by[1160]['realized'], 1.5)
+        assert approx(by[1300]['cash'], 100.3) and approx(by[1300]['realized'], 1.3)
+        print("complete/flatten state anchoring   : OK")
+    finally:
+        shutil.rmtree(d)
+
+
 def main():
     d = tempfile.mkdtemp(prefix='equity_curve_test_')
     try:
@@ -150,6 +183,7 @@ def main():
         print("CSV export                         : OK")
     finally:
         shutil.rmtree(d)
+    test_complete_flatten()
     print("\nALL EQUITY-CURVE TESTS PASSED")
 
 

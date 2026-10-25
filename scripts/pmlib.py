@@ -27,6 +27,32 @@ def _loads(raw):
         return json.loads(INVALID.sub(r'\\\\', raw))
 
 
+def is_error_payload(obj):
+    """True when an HTTP-200 JSON body is actually an API failure.
+
+    Polymarket/Open-Meteo occasionally return a syntactically valid object such
+    as ``{"error": "No orderbook exists ..."}`` or
+    ``{"error": true, "reason": "The service is overloaded"}`` with status 200.
+    Treating those as successful cache entries poisons every later reader and
+    can hide a failed fetch behind a cache hit.  ``error: null`` and explicit
+    success values remain valid.
+    """
+    if not isinstance(obj, dict):
+        return False
+    err = obj.get('error')
+    if err not in (None, False, '', 0):
+        return True
+    if obj.get('success') is False:
+        return True
+    status = obj.get('status')
+    if isinstance(status, int) and status >= 400:
+        return True
+    if isinstance(status, str) and status.strip().lower() in (
+            'error', 'failed', 'failure'):
+        return True
+    return False
+
+
 def load_json(path):
     return _loads(open(path, encoding='utf-8').read())
 
@@ -73,9 +99,14 @@ def fetch(url, out=None, post=None, tries=3, pause=1.0, force=False, timeout=30,
              and time.time() - os.path.getmtime(out) < ttl)
     if os.path.exists(out) and os.path.getsize(out) > 2 and (not force or fresh):
         try:
-            return _loads(open(out, encoding='utf-8').read())
+            cached = _loads(open(out, encoding='utf-8').read())
+            if not is_error_payload(cached):
+                return cached
         except Exception:
             pass
+        # A cache entry that parses but is an API failure must not be reused.
+        try: os.remove(out)
+        except OSError: pass
     # Circuit breaker: while the network/proxy is wedged, a fetch pass that
     # makes hundreds of calls would grind through 30s timeouts for hours and
     # freeze the whole daemon (observed 2026-10-15: a post-wake wedge stalled
@@ -95,8 +126,10 @@ def fetch(url, out=None, post=None, tries=3, pause=1.0, force=False, timeout=30,
             ok = False    # a broken fallback path must never kill a daemon
         if ok:
             try:
-                _BREAKER['fails'] = 0
-                return _loads(open(out, encoding='utf-8').read())
+                parsed = _loads(open(out, encoding='utf-8').read())
+                if not is_error_payload(parsed):
+                    _BREAKER['fails'] = 0
+                    return parsed
             except Exception:
                 pass
         time.sleep(pause * (i + 1))

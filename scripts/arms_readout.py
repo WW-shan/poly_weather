@@ -142,7 +142,7 @@ def ledger_summary(path=LEDGER):
 
 
 def cohort_pnl(events, ends, since, from_cohort):
-    """Merge+settle P&L for conditions whose cohort end is >= from_cohort."""
+    """Merge/settle/flatten P&L for conditions whose cohort end is >= from_cohort."""
     total = 0.0
     for e in events:
         if e.get('ts', 0) < since:
@@ -152,6 +152,8 @@ def cohort_pnl(events, ends, since, from_cohort):
             continue
         if e.get('ev') == 'merge':
             total += float(e.get('gain') or 0)
+        elif e.get('ev') == 'flatten':
+            total += float(e.get('pnl') or 0)
         elif e.get('ev') == 'settle':
             total += float(e.get('pnl') or 0)
     return round(total, 2)

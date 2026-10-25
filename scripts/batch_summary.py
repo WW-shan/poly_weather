@@ -207,6 +207,8 @@ def live_cumulative(cohort, arm):
             continue
         if e.get('ev') == 'merge':
             total += float(e.get('gain') or 0)
+        elif e.get('ev') == 'flatten':
+            total += float(e.get('pnl') or 0)
         elif e.get('ev') == 'settle':
             total += float(e.get('pnl') or 0)
     return round(total, 2)

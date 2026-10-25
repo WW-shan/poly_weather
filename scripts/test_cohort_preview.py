@@ -19,13 +19,17 @@ def main():
         dict(ev='merge', cond='b', gain=99.0),        # other cohort: excluded
         dict(ev='settle', cond='a', pnl=-0.4),
         dict(ev='settle', cond='a', pnl=-0.1),
+        dict(ev='flatten', cond='a', pnl=-0.2),
+        dict(ev='complete', cond='a', size=2, price=0.4),
         dict(ev='fill', cond='a', size=5, price=0.5),  # ignored
     ]
     s = cp.summarize(ev, ends, C, slugs)
     assert s['merge'] == 1.5 and s['merge_n'] == 1, s
     assert abs(s['settle'] + 0.5) < 1e-9 and s['settle_n'] == 2, s
-    assert abs(s['realized'] - 1.0) < 1e-9, s
-    assert s['by_city']['nyc'] == -0.5, s['by_city']
+    assert abs(s['flatten'] + 0.2) < 1e-9 and s['flatten_n'] == 1, s
+    assert abs(s['complete'] - 0.8) < 1e-9 and s['complete_n'] == 1, s
+    assert abs(s['realized'] - 0.8) < 1e-9, s
+    assert abs(s['by_city']['nyc'] + 0.7) < 1e-9, s['by_city']
     print("cohort filter + aggregation               : OK")
     ev_ts = [
         dict(ev='merge', cond='a', gain=9.0, ts=50),    # pre-reopen: excluded

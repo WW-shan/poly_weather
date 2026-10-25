@@ -29,6 +29,24 @@ def main():
     assert abs(out['dropped_shares'] - 5.0) < 1e-9, out
     assert abs(out['cash'] + 2.0) < 1e-9, out
     print("replay caps per asset, not per condition    : OK")
+
+    # complete/flatten are not print-capped maker fills, but they change
+    # inventory, cash and realized P&L and must not be dropped.
+    ev = [
+        dict(ev='fill', ts=2, print_ts=1, cond='c', leg='yes', price=0.4, size=10.0),
+        dict(ev='complete', ts=3, cond='c', leg='no', price=0.5, size=10.0),
+        dict(ev='merge', ts=4, cond='c', size=10.0),
+        dict(ev='fill', ts=5, print_ts=5, cond='d', leg='no', price=0.6, size=4.0),
+        dict(ev='flatten', ts=6, cond='d', leg='no', price=0.55, size=4.0,
+             avg=0.6, pnl=-0.2),
+    ]
+    out = rr.replay(ev, {(1, 'c'): 10.0, (5, 'd'): 4.0},
+                    ends={'c': 'COH', 'd': 'COH2'})
+    assert abs(out['cash'] - 0.8) < 1e-9, out
+    assert abs(out['realized'] - 0.8) < 1e-9, out
+    assert abs(out['cohort']['COH'] - 1.0) < 1e-9, out
+    assert abs(out['cohort']['COH2'] + 0.2) < 1e-9, out
+    print("replay applies complete/flatten            : OK")
     print("ALL REPAIR_REPLAY TESTS PASSED")
 
 

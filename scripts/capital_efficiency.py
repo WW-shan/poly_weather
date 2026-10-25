@@ -5,8 +5,9 @@ The A/B verdict so far is stated in absolute dollars (realized), which ignores
 how much capital each arm tied up to earn it -- the number that matters once the
 desk runs on a real, finite balance.
 
-Everything here is reconstructed from the event log alone (fills subtract cash
-into inventory, merges/settles return it), so it needs no state snapshots:
+Everything here is reconstructed from the event log alone (fills/complete add
+inventory cost, merges/settles/flatten release it), so it needs no state
+snapshots:
 
   inventory cost(t)   piecewise constant; time-weighted average over the epoch
   turnover            total fill notional / average inventory cost
@@ -33,7 +34,7 @@ def load_events(state_dir):
             e = json.loads(line)
         except Exception:
             continue
-        if e.get('ev') in ('fill', 'merge', 'settle') and 'ts' in e:
+        if e.get('ev') in ('fill', 'complete', 'merge', 'flatten', 'settle') and 'ts' in e:
             out.append(e)
     out.sort(key=lambda e: e['ts'])
     return out
@@ -53,15 +54,27 @@ def series(state_dir):
             c = e['size'] * e['price']
             cost += c; shares += e['size']
             fill_notional += c; fill_shares += e['size']
+        elif e['ev'] == 'complete':
+            c = e['size'] * e['price']
+            cost += c; shares += e['size']
+            fill_notional += c; fill_shares += e['size']
+        elif e['ev'] == 'flatten':
+            qty = e['size']
+            avg = e.get('avg', 0.0)
+            cost -= avg * qty
+            shares -= qty
+            realized += e.get('pnl', 0.0)
         elif e['ev'] == 'merge':
             m = e['size']
             cost -= m * (e.get('yes_avg', 0.0) + e.get('no_avg', 0.0))
             shares -= 2 * m
             realized += e.get('gain', 0.0)
-        else:                                   # settle: everything in that market leaves
+        elif e['ev'] == 'settle':               # everything in that market leaves
             cost -= e.get('payout', 0.0) - e.get('pnl', 0.0)
             shares -= e.get('yes', 0.0) + e.get('no', 0.0)
             realized += e.get('pnl', 0.0)
+        else:
+            continue
         samples.append((e['ts'], max(cost, 0.0), max(shares, 0.0), realized))
     return samples, fill_notional, fill_shares
 
@@ -114,7 +127,7 @@ def report(state_dir, t_from=None, label=None):
     # fill flow inside the measured window
     win_fill_notional = win_fill_shares = 0.0
     for e in load_events(state_dir):
-        if e.get('ts', 0) < t_from or e['ev'] != 'fill':
+        if e.get('ts', 0) < t_from or e['ev'] not in ('fill', 'complete'):
             continue
         win_fill_notional += e['size'] * e['price']
         win_fill_shares += e['size']

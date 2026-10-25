@@ -52,14 +52,17 @@ def arm(a, warmup_min=0.0):
     # fills against the last ~2h of tape, so print_ts is far before `started`.
     f = [e for e in ev if e.get('ev') == 'fill'
          and (e.get('print_ts') or e.get('ts', 0)) >= cut]
+    completes = [e for e in ev if e.get('ev') == 'complete' and e.get('ts', 0) >= cut]
     ev = [e for e in ev if e.get('ts', 0) >= cut]
     span = (time.time() - started) / 3600 - warmup_min / 60
     px = [float(e['price']) for e in f]
     sz = [float(e['size']) for e in f]
-    buy = sum(float(e['price']) * float(e['size']) for e in f)
+    buy = (sum(float(e['price']) * float(e['size']) for e in f)
+           + sum(float(e['price']) * float(e['size']) for e in completes))
     merge_sh = sum(float(e.get('size') or 0) for e in ev if e.get('ev') == 'merge')
     mg = sum(float(e.get('gain') or 0) for e in ev if e.get('ev') == 'merge')
-    sp = sum(float(e.get('pnl') or 0) for e in ev if e.get('ev') == 'settle')
+    sp = sum(float(e.get('pnl') or 0) for e in ev
+             if e.get('ev') in ('settle', 'flatten'))
     resid = sum(float(p.get('yes_cost', 0)) + float(p.get('no_cost', 0))
                 for p in s.get('positions', {}).values() if not p.get('settled'))
     return dict(name=a.replace('data/', ''), span=span, fills=len(f),

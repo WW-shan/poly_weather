@@ -99,6 +99,48 @@ def replay(events, sizes, since=0, ends=None, asset_sizes=None):
             p[leg] += take
             p[leg + '_cost'] += take * px
             cash -= take * px
+        elif e.get('ev') == 'complete':
+            # Taker purchase of the missing leg.  It is not a print-capped
+            # maker fill, but it changes inventory/cash and must be replayed
+            # before the following merge.
+            leg = e.get('leg')
+            if leg not in ('yes', 'no'):
+                continue
+            qty = float(e.get('size') or 0)
+            px = float(e.get('price') or 0)
+            if qty <= 1e-9:
+                continue
+            p = pos.setdefault(c, dict(yes=0.0, no=0.0, yes_cost=0.0, no_cost=0.0))
+            p[leg] += qty
+            p[leg + '_cost'] += qty * px
+            cash -= qty * px
+        elif e.get('ev') == 'flatten':
+            # Sale of a residual leg: remove its cost basis and book the P&L
+            # carried by the event (or recompute it from avg if absent).
+            leg = e.get('leg')
+            p = pos.get(c)
+            if not p or leg not in ('yes', 'no'):
+                continue
+            ev_qty = float(e.get('size') or 0)
+            qty = min(ev_qty, p[leg])
+            if qty <= 1e-9:
+                continue
+            px = float(e.get('price') or 0)
+            avg = float(e.get('avg') or 0)
+            if avg <= 0 and p[leg] > 0:
+                avg = p[leg + '_cost'] / p[leg]
+            pnl = float(e.get('pnl')) if e.get('pnl') is not None else qty * (px - avg)
+            if e.get('pnl') is not None and ev_qty > 0 and qty < ev_qty - 1e-9:
+                pnl *= qty / ev_qty
+            p[leg] -= qty
+            p[leg + '_cost'] -= avg * qty
+            if p[leg] <= 1e-9:
+                p[leg] = 0.0
+                p[leg + '_cost'] = 0.0
+            cash += qty * px
+            realized += pnl
+            if ends:
+                cohort[ends.get(c, '?')] += pnl
         elif e.get('ev') == 'merge':
             p = pos.get(c)
             if not p:

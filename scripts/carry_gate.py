@@ -368,7 +368,7 @@ def audit(state_dir, now=None, cap=None, since=None):
     if since is not None:
         realized = sum(float(e.get('gain') if e.get('ev') == 'merge'
                              else e.get('pnl') or 0)
-                       for e in ev if e.get('ev') in ('merge', 'settle'))
+                       for e in ev if e.get('ev') in ('merge', 'settle', 'flatten'))
     else:
         realized = float(st.get('realized') or 0)
     open_cost = sum(float(p.get('yes_cost') or 0) +

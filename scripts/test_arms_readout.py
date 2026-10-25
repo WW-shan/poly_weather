@@ -56,9 +56,10 @@ def main():
             'c': '2026-10-17T12:00:00Z'}
     ev = [dict(ev='merge', cond='a', gain=5.0, ts=20),
           dict(ev='settle', cond='b', pnl=-2.0, ts=30),
+          dict(ev='flatten', cond='b', pnl=-1.0, ts=31),
           dict(ev='merge', cond='c', gain=100.0, ts=30),
           dict(ev='merge', cond='a', gain=9.0, ts=10)]
-    assert ar.cohort_pnl(ev, ends, since=15, from_cohort='2026-10-18T12:00:00Z') == 3.0
+    assert ar.cohort_pnl(ev, ends, since=15, from_cohort='2026-10-18T12:00:00Z') == 2.0
     print("cohort_pnl: common-window attribution     : OK")
     print("ALL ARMS_READOUT TESTS PASSED")
 

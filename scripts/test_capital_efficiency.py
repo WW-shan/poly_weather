@@ -47,6 +47,27 @@ def main():
         assert approx(span3, 250) and approx(c3, (4.0 * 50 + 9.0 * 100 + 0.0 * 100) / 250), (c3, span3)
         assert approx(s3, (10 * 50 + 20 * 100 + 0 * 100) / 250), s3
         print("inventory series + sub-windows   : OK")
+
+        ev2 = [
+            dict(ev='fill', ts=0, cond='0xE', leg='yes', price=0.40, size=10),
+            dict(ev='complete', ts=100, cond='0xE', leg='no', price=0.50, size=10),
+            dict(ev='merge', ts=200, cond='0xE', size=10,
+                 yes_avg=0.40, no_avg=0.50, gain=1.0),
+            dict(ev='fill', ts=300, cond='0xF', leg='no', price=0.60, size=4),
+            dict(ev='flatten', ts=400, cond='0xF', leg='no', price=0.55,
+                 size=4, avg=0.60, pnl=-0.2),
+        ]
+        with open(os.path.join(d, 'events.jsonl'), 'w') as fh:
+            for e in ev2:
+                fh.write(json.dumps(e) + '\n')
+        samples, notional, shares = ce.series(d)
+        assert [s[:3] for s in samples] == [(0, 4.0, 10.0), (100, 9.0, 20.0),
+                                            (200, 0.0, 0.0), (300, 2.4, 4.0),
+                                            (400, 0.0, 0.0)], samples
+        assert approx(notional, 11.4) and approx(shares, 24.0), (notional, shares)
+        _lvl, span, realized = ce.twa(samples, 0)
+        assert approx(span, 400) and approx(realized, 0.8), (span, realized)
+        print("complete/flatten capital series  : OK")
     finally:
         shutil.rmtree(d)
     print("\nALL CAPITAL-EFFICIENCY TESTS PASSED")

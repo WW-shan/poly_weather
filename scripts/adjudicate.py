@@ -51,6 +51,8 @@ def arm_report(d, cache, live_marks=False):
     fills = [e for e in ev if e.get('ev') == 'fill']
     merges = [e for e in ev if e.get('ev') == 'merge']
     settles = [e for e in ev if e.get('ev') == 'settle']
+    completes = [e for e in ev if e.get('ev') == 'complete']
+    flattens = [e for e in ev if e.get('ev') == 'flatten']
     pos = {c: p for c, p in st.get('positions', {}).items() if p['yes'] > 0 or p['no'] > 0}
 
     # realized now = merges booked + any settles already recorded
@@ -75,8 +77,12 @@ def arm_report(d, cache, live_marks=False):
     open_sz = sum(p['yes'] + p['no'] for _, p, _ in open_rows)
     merge_gain = sum(m.get('gain', 0.0) for m in merges)
     sets = sum(m.get('size', 0.0) for m in merges)
-    # realized that is NOT from merges = settled in past runs
-    realized_settled_past = realized - merge_gain
+    flatten_gain = sum(float(f.get('pnl') or 0.0) for f in flattens)
+    complete_cost = sum(float(c.get('size') or 0.0) * float(c.get('price') or 0.0)
+                        for c in completes)
+    # realized that is NOT from merges/flattens = settled in past runs.
+    # complete is a taker purchase; its gain is already in the following merge.
+    realized_settled_past = realized - merge_gain - flatten_gain
     total_realized = realized + (settled_now_pay - settled_now_cost)
 
     print(f"\n### {d}")
@@ -84,6 +90,9 @@ def arm_report(d, cache, live_marks=False):
           f"mint {100*sum(1 for f in fills if f.get('cause')=='mint')/max(len(fills),1):.0f}%")
     print(f"  merges {len(merges)}  sets {sets:.1f}  merge gain ${merge_gain:+.2f}"
           f"  (avg/set {100*merge_gain/sets if sets else 0:.2f}%)")
+    if flattens or completes:
+        print(f"  flattens {len(flattens)}  pnl ${flatten_gain:+.2f}   "
+              f"completes {len(completes)}  cost ${complete_cost:.2f}")
     print(f"  settled past runs ${realized_settled_past:+.2f}  ({len(settles)} events)")
     print(f"  NEWLY settled positions {len(closed_rows)}: cost ${settled_now_cost:.2f} -> "
           f"pay ${settled_now_pay:.2f}  pnl ${settled_now_pay-settled_now_cost:+.2f}")
@@ -171,6 +180,8 @@ def arm_report(d, cache, live_marks=False):
                 queue_shadow=_qre_realized(qre, 0),
                 settled_new=settled_now_pay - settled_now_cost, n_settled=len(closed_rows),
                 n_settle_events=len(settles),
+                flatten_gain=flatten_gain, complete_cost=complete_cost,
+                n_flatten=len(flattens), n_complete=len(completes),
                 open_cost=open_cost, eq_wx=st.get('eq_wx', 0.0), fills=len(fills))
 
 

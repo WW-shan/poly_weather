@@ -60,6 +60,8 @@ def realized_curve(events):
     for e in sorted(events, key=lambda x: x.get('ts', 0)):
         if e.get('ev') == 'merge':
             cum += float(e.get('gain') or 0)
+        elif e.get('ev') == 'flatten':
+            cum += float(e.get('pnl') or 0)
         elif e.get('ev') == 'settle':
             cum += float(e.get('pnl') or 0)
         else:
