@@ -25,6 +25,7 @@
 | `target_activity_econ.py` | 从活动流水 + MERGE + 残腿结算重建目标真实 P&L，避免 closed 腿 realizedPnl 的 merge/残腿选择偏差 |
 | `target_horizon_size.py` | 按距关市时间和成交股数拆目标 clean NO，检查 12–48h 的选桶、胜率与 size 上限 |
 | `target_sleeve_prior.py` | 从全部活动窗口重算目标精确价格带/时距 sleeve，按城市-日期事件做 bootstrap |
+| `target_prior_haircut.py` | 把目标 sleeve 严格结算先验按本地回放的实际 clean NO 股数做 haircut（排除配对条件，未决不补） |
 | `target_copy_signal.py` | 测试“目标买入后延迟同价挂单”的跟随策略，区分信号 edge 与目标自身队列 edge |
 | `settle_rates.py` | **干净回放**的逐腿结算率（per-print cap 去重）；只有 >=0.60 的腿正 EV |
 | `settle_projection.py` | 用 `settle_rates` 的干净费率投影各 arm 残余结算 |

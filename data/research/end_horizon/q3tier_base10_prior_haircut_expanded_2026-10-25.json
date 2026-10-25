@@ -1,0 +1,61 @@
+{
+ "bands": {
+  "low_0.80-0.85_24-48h": {
+   "fills": 209,
+   "haircut_pnl_usd": 1104.2328769247974,
+   "local_edge_c": 14.041160387803723,
+   "local_pnl_usd": 1613.6740829950006,
+   "prior_edge_c": 9.608328654327806,
+   "shares": 11492.455313000002
+  },
+  "q_0.85-0.88_3-12h": {
+   "fills": 104,
+   "haircut_pnl_usd": 173.1011600881664,
+   "local_edge_c": 9.811903803215028,
+   "local_pnl_usd": 130.46954482000004,
+   "prior_edge_c": 13.017995374730951,
+   "shares": 1329.7067260000001
+  },
+  "q_0.88-0.90_3-12h": {
+   "fills": 57,
+   "haircut_pnl_usd": 276.0078432725422,
+   "local_edge_c": 11.330846650858268,
+   "local_pnl_usd": 275.487852701,
+   "prior_edge_c": 11.352233922087363,
+   "shares": 2431.308632
+  },
+  "q_0.90-0.92_3-12h": {
+   "fills": 90,
+   "haircut_pnl_usd": 213.5193189374082,
+   "local_edge_c": 6.456562104672455,
+   "local_pnl_usd": 147.73098240799993,
+   "prior_edge_c": 9.331832231774884,
+   "shares": 2288.0749849999997
+  },
+  "q_0.92-0.95_3-12h": {
+   "fills": 21,
+   "haircut_pnl_usd": 38.21046445726589,
+   "local_edge_c": 7.9999999999999964,
+   "local_pnl_usd": 45.53779399999997,
+   "prior_edge_c": 6.712747562126681,
+   "shares": 569.2224249999999
+  }
+ },
+ "haircut_edge_c": 9.966842132851761,
+ "haircut_pnl_usd": 1805.071663680177,
+ "local_edge_c": 12.2186991022515,
+ "local_pnl_usd": 2212.9002569239988,
+ "prior": "data/research/end_horizon/target_sleeve_prior_expanded_2026-10-25.json",
+ "replays": [
+  "data/research/end_horizon/q3tier_8588_2026-10-25/base10/q3tier_b10_10-14.json",
+  "data/research/end_horizon/q3tier_8588_2026-10-25/base10/q3tier_b10_10-15.json",
+  "data/research/end_horizon/q3tier_8588_2026-10-25/base10/q3tier_b10_10-16.json",
+  "data/research/end_horizon/q3tier_8588_2026-10-25/base10/q3tier_b10_10-17.json",
+  "data/research/end_horizon/q3tier_8588_2026-10-25/base10/q3tier_b10_10-18.json",
+  "data/research/end_horizon/q3tier_8588_2026-10-25/base10/q3tier_b10_10-19.json",
+  "data/research/end_horizon/q3tier_8588_2026-10-25/base10/q3tier_b10_10-20.json",
+  "data/research/end_horizon/q3tier_8588_2026-10-25/base10/q3tier_b10_10-21.json"
+ ],
+ "shares": 18110.768081000006,
+ "unresolved_cost_usd": 67.14999999999999
+}

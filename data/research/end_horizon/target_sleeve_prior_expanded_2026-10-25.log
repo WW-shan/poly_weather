@@ -1,0 +1,14 @@
+files=104 fills=12280 shares=71,670
+low_0.80-0.85_24-48h       fills= 762 sh=  4528.4 events=199 edge= +9.61c CI=[ +4.27,+14.07] win= 91.6%
+low_0.80-0.85_12-24h       fills= 447 sh=  2430.3 events=125 edge= +6.34c CI=[ -1.20,+13.23] win= 88.6%
+q_0.85-0.88_3-12h          fills= 124 sh=   657.6 events= 46 edge=+13.02c CI=[+11.10,+13.93] win= 99.2%
+q_0.88-0.90_3-12h          fills=  88 sh=   490.5 events= 39 edge=+11.35c CI=[+11.19,+11.51] win=100.0%
+q_0.85-0.90_3-12h          fills= 212 sh=  1148.1 events= 67 edge=+12.31c CI=[+11.19,+12.99] win= 99.6%
+q_0.90-0.92_3-12h          fills=  97 sh=   557.7 events= 39 edge= +9.33c CI=[ +9.18, +9.49] win=100.0%
+q_0.92-0.95_3-12h          fills= 250 sh=  1337.4 events= 83 edge= +6.71c CI=[ +6.53, +6.91] win=100.0%
+q_0.85-0.90_0-12h          fills= 247 sh=  1330.0 events= 78 edge=+10.92c CI=[ +7.14,+12.94] win= 98.1%
+high_0.90-0.95_3-12h       fills= 347 sh=  1895.1 events=103 edge= +7.48c CI=[ +7.20, +7.77] win=100.0%
+wrote data/research/end_horizon/target_sleeve_prior_expanded_2026-10-25.json
+real 3.56
+user 3.46
+sys 0.08
