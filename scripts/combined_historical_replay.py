@@ -78,6 +78,9 @@ def main():
     ap.add_argument('--cycle', type=int, default=30)
     ap.add_argument('--queue-mult', type=float, default=1.0,
                     help='stress multiplier for recorded FIFO depth at the touch')
+    ap.add_argument('--print-dedup-ts-cond', action='store_true',
+                    help='process at most one print per (print_ts, condition), '
+                         'matching the live shadow replay guard')
     ap.add_argument('--gate', action='store_true',
                     help='require historical weather p_yes and apply the same '
                          'value/contested-band gate as the live desk')
@@ -143,7 +146,8 @@ def main():
             queue_mult=a.queue_mult,
             sticky=True, settle_cutoff=cutoff, cycle=a.cycle,
             max_end=max_end,
-            book_age=a.book_age, quote_fn=quote_rows)
+            book_age=a.book_age, quote_fn=quote_rows,
+            print_dedup=a.print_dedup_ts_cond)
     finally:
         shadow.GATE = old_gate
 
@@ -170,7 +174,8 @@ def main():
                     settle_cutoff=a.settle_cutoff, max_end=a.max_end,
                     book_age=a.book_age,
                     cycle=a.cycle, pair_cap=0.98, gate=a.gate,
-                    queue_mult=a.queue_mult))
+                    queue_mult=a.queue_mult,
+                    print_dedup_ts_cond=a.print_dedup_ts_cond))
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
     tmp = a.out + '.tmp'
     with open(tmp, 'w', encoding='utf-8') as fh:

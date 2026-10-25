@@ -96,6 +96,36 @@ def test_preexpanded_quote_fn_fills_without_shadow_engine(monkeypatch):
     assert out['buy_sh'] == 150.0, out
 
 
+def test_print_dedup_ts_cond_matches_live_guard(monkeypatch):
+    cond, yes, no = 'c', 'Y', 'N'
+
+    def fake_make_quotes(books, tok, vol, pys, st, tick=None, gate=None):
+        return [(1.0, cond, dict(side='BUY', token=yes, price=0.40,
+                                 size=200), None)]
+
+    monkeypatch.setattr(pr.shadow, 'make_quotes', fake_make_quotes)
+    book = dict(ts=1000, cond=cond, slug='x', yes_bid=0.40, yes_ask=0.44,
+                no_bid=0.56, no_ask=0.60, yes_bid_sz=0, no_bid_sz=0,
+                yes_ask_sz=100, no_ask_sz=100)
+    prints = [
+        dict(ts=1001, cond=cond, asset=yes, side='SELL', price=0.40, size=10),
+        dict(ts=1001, cond=cond, asset=yes, side='SELL', price=0.40, size=10),
+    ]
+    kw = dict(size=200.0, improve=0, queue=False,
+              min_leg=0.80, max_leg=0.95, max_yes_mid=0.97)
+    raw = pr.simulate(
+        {cond: (yes, no)}, {cond: 1000}, {cond: 0.01}, {cond: 2000},
+        prints, [book], {yes: (cond, 'yes'), no: (cond, 'no')},
+        1000, 1060, 0.0, **kw)
+    dedup = pr.simulate(
+        {cond: (yes, no)}, {cond: 1000}, {cond: 0.01}, {cond: 2000},
+        prints, [book], {yes: (cond, 'yes'), no: (cond, 'no')},
+        1000, 1060, 0.0, print_dedup=True, **kw)
+    assert raw['buy_sh'] == 20.0, raw
+    assert dedup['buy_sh'] == 10.0, dedup
+    print('print dedup by (ts, condition)               : OK')
+
+
 def test_ladder_fills_multiple_price_levels(monkeypatch):
     print_size = 450.0
     cond, yes, no = 'c', 'Y', 'N'

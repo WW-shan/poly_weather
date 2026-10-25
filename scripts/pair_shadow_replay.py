@@ -400,7 +400,7 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
              min_vol24=0.0,
              max_touch_depth=None,
              quote_fn=None,
-             cycle=30, book_age=900):
+             cycle=30, book_age=900, print_dedup=False):
     saved_cfg = dict(shadow.CFG)
     real_time = shadow.time.time
     settle_cutoff = end if settle_cutoff is None else settle_cutoff
@@ -414,6 +414,7 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
     pi = 0
     while pi < len(prints) and prints[pi]['ts'] < start:
         pi += 1
+    seen_print_keys = set()
     latest = {}
     mid_hist = collections.defaultdict(list)
     last_sample = {}
@@ -633,6 +634,16 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                 if not x:
                     continue
                 cond, leg = x
+                if print_dedup:
+                    # The live shadow processes at most one print per
+                    # (print_ts, condition) to avoid counting one taker sweep
+                    # across several price levels more than once.  Keep that
+                    # conservative mode available for live-replay brackets;
+                    # the default remains the per-print upper bound.
+                    pkey = (p['ts'], cond)
+                    if pkey in seen_print_keys:
+                        continue
+                    seen_print_keys.add(pkey)
                 other = 'no' if leg == 'yes' else 'yes'
                 qleg = leg if p['side'] == 'SELL' else other
                 arr = qmap.get((cond, qleg))
@@ -914,6 +925,9 @@ def main():
     ap.add_argument('--book-age', type=float, default=900,
                     help='maximum age in seconds for a book to remain quotable '
                          '(default 900; use 120 for fresh-book stress)')
+    ap.add_argument('--print-dedup-ts-cond', action='store_true',
+                    help='research: process at most one print per (print_ts, '
+                         'condition), matching the live shadow replay guard')
     a = ap.parse_args()
     start, end = epoch(a.start), epoch(a.end)
     settle_cutoff = epoch(a.settle_cutoff) if a.settle_cutoff else end
@@ -983,7 +997,8 @@ def main():
                      max_hours_to_end=a.max_hours_to_end,
                      exclude_cities=({c.strip() for c in a.exclude_cities.split(',')
                                       if c.strip()} if a.exclude_cities else None),
-                     cycle=max(1, a.cycle), book_age=a.book_age)
+                     cycle=max(1, a.cycle), book_age=a.book_age,
+                     print_dedup=a.print_dedup_ts_cond)
         buy = s['buy_cost']
         print(f'\n{name}: fills={s["fills"]:,} buy=${buy:,.0f} sh={s["buy_sh"]:,.0f} '
               f'NO$={s["no_usd"]/buy if buy else 0:.1%} merged={s["merged"]:,.0f} '
