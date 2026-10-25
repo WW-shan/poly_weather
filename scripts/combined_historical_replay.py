@@ -184,6 +184,7 @@ def main():
     max_end = psr.epoch(a.max_end) if a.max_end else None
     tok, vol, tick, ends, keep = psr.load_meta(a.family,
                                                 a.universe_hist_file)
+    vol_hist = psr.load_vol_history(a.universe_hist_file)
     if a.allow_file:
         allow = psr.load_allow_conditions(a.allow_file)
         keep &= allow
@@ -286,7 +287,7 @@ def main():
             book_age=a.book_age, mark_max_age=a.mark_max_age,
             quote_fn=quote_rows,
             print_dedup=a.print_dedup_ts_cond,
-            settled_path=a.settled_file)
+            settled_path=a.settled_file, vol_hist=vol_hist)
     finally:
         shadow.GATE = old_gate
 
@@ -349,7 +350,9 @@ def main():
                     universe_old_file=a.universe_old_file,
                     cycle=a.cycle, pair_cap=0.98, gate=a.gate,
                     queue_mult=a.queue_mult,
-                    print_dedup_ts_cond=a.print_dedup_ts_cond))
+                    print_dedup_ts_cond=a.print_dedup_ts_cond,
+                    vol24_lookup='causal_universe_hist_at_cycle',
+                    vol_history_file=a.universe_hist_file))
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
     tmp = a.out + '.tmp'
     with open(tmp, 'w', encoding='utf-8') as fh:

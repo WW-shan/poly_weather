@@ -513,7 +513,12 @@ def test_cancel_failure_detection():
     """Not_canceled must be treated as failure (§36 must not believe a lie)."""
     n, fails = live.cancel_result({'canceled': ('a',), 'not_canceled': {'b': 'not found'}})
     assert n == 1 and list(fails) == ['b'], (n, fails)
-    assert live.cancel_result(None) == (0, {})
+    assert live.cancel_result(None)[0] == 0
+    assert live.cancel_result(None)[1], "None response must be unknown/failure"
+    assert live.cancel_result('not-a-response')[1], "unrecognized response must fail"
+    assert live.cancel_result({'canceled': ('a',),
+                               'not_canceled': ['b']})[1], \
+        'malformed not_canceled must fail'
     assert live.cancel_result(type('R', (), {'canceled': ('a',), 'not_canceled': {}})()) == (1, {})
 
     tok = {'0xcondA': ('T_A_yes', 'T_A_no')}
@@ -523,6 +528,10 @@ def test_cancel_failure_detection():
     c2 = FakeClient()
     c2.cancel_response = {'canceled': ('ord1',), 'not_canceled': {}}
     assert live.cancel_opposite(c2, tok, {'asset_id': 'T_A_yes'}) == 1
+    c3 = FakeClient()
+    c3.cancel_response = None
+    assert live.cancel_opposite(c3, tok, {'asset_id': 'T_A_yes'}) == -1, \
+        'missing cancel response must be unprotected'
     print("not_canceled == failure         : OK")
 
 

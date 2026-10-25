@@ -835,5 +835,35 @@ def test_simulate_exposes_gate_equity_and_coverage(monkeypatch):
     assert out['future_open_cost'] == 60.0, out
 
 
+def test_vol_history_is_causal(tmp_path):
+    cond, yes, no = 'c', 'Y', 'N'
+    seen = []
+
+    def quote_fn(books, tok, vol, pys, st, tick, remaining, max_quotes):
+        seen.append(vol.get(cond, 0.0))
+        if vol.get(cond, 0.0) < 25:
+            return []
+        return [dict(cond=cond, leg='no', price=0.40, size=10.0, tick=0.01)]
+
+    book = dict(ts=1000, cond=cond, slug='x', yes_bid=0.60, yes_ask=0.64,
+                no_bid=0.40, no_ask=0.44, yes_bid_sz=100, no_bid_sz=100,
+                yes_ask_sz=100, no_ask_sz=100)
+    book2 = dict(book, ts=1030)
+    settled = tmp_path / 'settled.json'
+    settled.write_text('{}')
+    out = pr.simulate(
+        {cond: (yes, no)}, {cond: 100}, {cond: 0.01}, {cond: 2000},
+        [], [book, book2], {yes: (cond, 'yes'), no: (cond, 'no')},
+        1000, 1060, 0.0, min_edge=0.01, min_leg=0.0, max_leg=1.0,
+        max_yes_mid=1.0, quote_fn=quote_fn,
+        settled_path=str(settled),
+        vol_hist={cond: [(1000, 0.0), (1030, 25.0)]})
+    assert seen[0] == 0.0 and 25.0 in seen, seen
+    assert out['quotes'] == 1, out
+    assert pr.vol_at({cond: [(1000, 0.0)]}, cond, 2000) == 0.0
+    assert pr.vol_at({}, 'unknown', 2000) == 0.0
+    print('historical volume lookup is causal           : OK')
+
+
 if __name__ == '__main__':
     raise SystemExit('run with pytest')

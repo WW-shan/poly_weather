@@ -151,13 +151,29 @@ def cancel_result(res):
     successful (§36 would be silently unprotected).
     """
     if res is None:
-        return 0, {}
+        # A protective cancel with no response is UNKNOWN, never success.
+        return 0, {'*': 'no cancel response'}
+    if isinstance(res, dict):
+        # An empty dict is a valid "nothing to cancel" response.  A non-empty
+        # dict must carry one of the documented fields; otherwise we cannot
+        # claim the cancel was confirmed.
+        recognized = (not res) or any(
+            k in res for k in ('canceled', 'not_canceled', 'notCanceled'))
+    else:
+        recognized = any(hasattr(res, k) for k in
+                         ('canceled', 'not_canceled', 'notCanceled'))
+    if not recognized:
+        return 0, {'*': f'unrecognized cancel response {type(res).__name__}'}
     canceled = _g(res, 'canceled', default=()) or ()
     not_canceled = _g(res, 'not_canceled', 'notCanceled', default={}) or {}
+    if isinstance(canceled, str):
+        return 0, {'*': 'malformed canceled field'}
     try:
         n = len(canceled)
     except TypeError:
         n = 0
+    if not_canceled and not hasattr(not_canceled, 'items'):
+        return n, {'*': f'malformed not_canceled {type(not_canceled).__name__}'}
     fails = dict(not_canceled) if hasattr(not_canceled, 'items') else {}
     return n, fails
 

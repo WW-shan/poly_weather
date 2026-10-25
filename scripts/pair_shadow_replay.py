@@ -223,6 +223,43 @@ def load_meta(family='highest', path='data/tape/universe_hist.jsonl'):
     return tok, vol, tick, end, keep
 
 
+def load_vol_history(path='data/tape/universe_hist.jsonl'):
+    """condition -> sorted [(snapshot_ts, vol24), ...].
+
+    ``load_meta`` returns the last observed volume for each condition.  Using
+    that in a historical replay would leak future volume into earlier cycles
+    whenever a quote filter uses ``min_vol24``.  Keep the full snapshot series
+    so ``simulate`` can look up the value known at each cycle.
+    """
+    out = collections.defaultdict(list)
+    for line in open(path):
+        try:
+            d = json.loads(line)
+        except Exception:
+            continue
+        ts = d.get('ts')
+        if ts is None:
+            continue
+        for r in d.get('rows') or []:
+            cond = r.get('conditionId')
+            vol = r.get('vol24')
+            if cond and vol is not None:
+                try:
+                    out[cond].append((int(ts), float(vol)))
+                except (TypeError, ValueError):
+                    pass
+    for cond in out:
+        out[cond].sort()
+    return dict(out)
+
+
+def vol_at(vol_hist, cond, ts, default=0.0):
+    """Last vol24 snapshot at/before ``ts``; unknown history is 0, not future."""
+    arr = (vol_hist or {}).get(cond) or []
+    i = bisect.bisect_right(arr, (float(ts), float('inf'))) - 1
+    return arr[i][1] if i >= 0 else float(default)
+
+
 def load_books(start, end, keep, mark_cutoff=None, path=None):
     """Load warm-up books through the later of window end and mark cutoff.
 
@@ -493,7 +530,7 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
              pair_completion_only=False,
              quote_fn=None,
              cycle=30, book_age=900, print_dedup=False,
-             settled_path='data/settled_cache.json'):
+             settled_path='data/settled_cache.json', vol_hist=None):
     saved_cfg = dict(shadow.CFG)
     real_time = shadow.time.time
     settle_cutoff = end if settle_cutoff is None else settle_cutoff
@@ -671,6 +708,12 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                     if len(mid_hist[c]) > 24:
                         del mid_hist[c][:-24]
             recent = fresh_books(latest, t, book_age)
+            vol_now = vol
+            if vol_hist is not None:
+                # Only use a volume snapshot that existed at this cycle.  A
+                # missing prior snapshot is unknown -> 0, never the final tape
+                # value (which would be lookahead).
+                vol_now = {c: vol_at(vol_hist, c, t, 0.0) for c in recent}
             pys = {}
             if gate and pyes:
                 for c in recent:
@@ -686,14 +729,14 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                                for p2 in st['positions'].values())
             remaining = max(0.0, exposure - inv_cost_now)
             if quote_fn is not None:
-                rows = quote_fn(recent, tok, vol, pys, st, tick, remaining,
+                rows = quote_fn(recent, tok, vol_now, pys, st, tick, remaining,
                                 max_quotes)
                 if allowed_conds is not None:
                     rows = [r for r in rows if r['cond'] in allowed_conds]
                 if exclude:
                     rows = [r for r in rows if r['cond'] not in exclude]
             else:
-                out = shadow.make_quotes(recent, tok, vol, pys, st, tick,
+                out = shadow.make_quotes(recent, tok, vol_now, pys, st, tick,
                                          gate=gate)
                 if allowed_conds is not None:
                     out = [x for x in out if x[1] in allowed_conds]
@@ -1163,6 +1206,7 @@ def main():
               'settlement information.', file=sys.stderr)
     max_end = epoch(a.max_end) if a.max_end else None
     tok, vol, tick, ends, keep = load_meta(a.family, a.universe_hist_file)
+    vol_hist = load_vol_history(a.universe_hist_file)
     if a.allow_file:
         allow = load_allow_conditions(a.allow_file)
         keep &= allow
@@ -1238,7 +1282,7 @@ def main():
                      cycle=max(1, a.cycle), book_age=a.book_age,
                      mark_max_age=a.mark_max_age,
                      print_dedup=a.print_dedup_ts_cond,
-                     settled_path=a.settled_file)
+                     settled_path=a.settled_file, vol_hist=vol_hist)
         buy = s['buy_cost']
         print(f'\n{name}: fills={s["fills"]:,} buy=${buy:,.0f} sh={s["buy_sh"]:,.0f} '
               f'NO$={s["no_usd"]/buy if buy else 0:.1%} merged={s["merged"]:,.0f} '
