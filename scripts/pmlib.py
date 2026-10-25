@@ -100,6 +100,12 @@ def fetch(url, out=None, post=None, tries=3, pause=1.0, force=False, timeout=30,
             except Exception:
                 pass
         time.sleep(pause * (i + 1))
+    # Never leave a 404 page / truncated body behind as a *.json cache entry:
+    # the next caller would treat it as a cache hit, fail to parse it, and
+    # repeat the same doomed read before finally removing it.
+    if os.path.exists(out):
+        try: os.remove(out)
+        except OSError: pass
     _BREAKER['fails'] += 1
     if _BREAKER['fails'] >= _BREAK_AFTER:
         _BREAKER['fails'] = 0

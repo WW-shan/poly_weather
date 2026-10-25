@@ -53,7 +53,24 @@ def main():
         pmlib._curl, pmlib._via_smartsearch = real_curl, real_ss
     assert r is None, r
     assert len(calls) == 2, len(calls)
+    assert not os.path.exists(out), 'failed fetch left an invalid cache file'
     print("fetch degrades to None, retries      : OK (2 tries, no raise)")
+
+    # 2b) a non-empty but invalid body (404 HTML) must not remain as a cache
+    # entry after the retry budget is exhausted.
+    def html_curl(url, path, post=None, timeout=30):
+        open(path, 'w').write('<html>404 Not Found</html>')
+        return True
+    pmlib._curl = html_curl
+    pmlib._via_smartsearch = lambda url, path, **kw: False
+    bad = out + '.html'
+    try:
+        assert pmlib.fetch('http://example.invalid/html', out=bad,
+                           tries=2, pause=0.01) is None
+        assert not os.path.exists(bad), 'invalid 404 body was cached as JSON'
+    finally:
+        pmlib._curl, pmlib._via_smartsearch = real_curl, real_ss
+    print("invalid response body removed        : OK")
 
     # 3) proxy path succeeding -> parsed JSON, fallback not consulted
     real_curl = pmlib._curl
