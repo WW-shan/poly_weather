@@ -132,7 +132,7 @@
       "note": "fails 200-fill capacity gate; do not lower the gate"
     }
   },
-  "haircut_note": "The 12.31c local point estimate is not a long-run claim. The target's 24-48h clean-NO prior is about 7.1c; if the low sleeve realizes only that prior, the combined candidate is near 7.5c and does not yet prove a durable win. The forward gate remains required.",
+  "haircut_note": "The 12.31c local point estimate is not a long-run claim. Repricing the low sleeve to the target's 5.97-7.09c long-run range and the q sleeve to 7.58-14.17c gives a 6.75-8.69c combined sensitivity range. The forward gate remains required.",
   "gate_plan": {
     "120h": {
       "min_age_h": 120,
