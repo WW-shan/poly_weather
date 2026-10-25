@@ -74,3 +74,9 @@ data/activity_samples/
 data/activity_windows/
 data/archive_pre*/
 data/state/
+
+# frozen research snapshots and quarantine evidence (large, local-only)
+data/research/_frozen/
+data/research/_quarantine_*/
+data/research/end_horizon/final_audit_2026-10-26_frozen/
+data/DATA_QUALITY.json
