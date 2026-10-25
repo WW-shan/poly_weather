@@ -1,0 +1,16 @@
+{
+  "method": "Target sleeve edges split at 2026-08-01, weighted by base5 local clean-NO band shares. Not a local fill replay.",
+  "split_utc": "2026-08-01T00:00:00Z",
+  "base5_band_shares": {
+    "low_0.80-0.85_24-48h": 11492.455313,
+    "q_0.85-0.88_3-12h": 1072.174023,
+    "q_0.88-0.90_3-12h": 2431.308632,
+    "q_0.90-0.92_3-12h": 2288.074985,
+    "q_0.92-0.95_3-12h": 569.222425
+  },
+  "weighted": {
+    "early": {"edge_c": 9.419, "pnl_usd": 1681.69},
+    "late": {"edge_c": 13.587, "pnl_usd": 2425.71}
+  },
+  "read": "All five base5 bands are positive in both temporal halves; the result reduces single-regime risk but is still a target-distribution sensitivity, not forward evidence."
+}
