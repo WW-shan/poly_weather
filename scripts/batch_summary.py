@@ -241,6 +241,25 @@ def enrich_rows(rows):
     return rows
 
 
+def coverage_complete(row):
+    """Strict coverage check that cannot be fooled by display rounding.
+
+    ``coverage_pct`` is rounded to one decimal for the table, so 1999/2000
+    displays as 100.0%.  Gates must use the raw resolved/total counts when
+    available.
+    """
+    res, tot = row.get('coverage_resolved'), row.get('coverage_total')
+    if res is not None and tot is not None:
+        try:
+            return int(tot) > 0 and int(res) >= int(tot)
+        except (TypeError, ValueError):
+            return False
+    pct = row.get('coverage_pct')
+    # Unknown/legacy rows carry no coverage fields; do not invent a failure
+    # here.  final_audit separately requires coverage to be known.
+    return True if pct is None else float(pct) >= 100.0
+
+
 def conclusion_ready(rows):
     """Evidence-faithful E-milestone gate.
 
@@ -251,8 +270,7 @@ def conclusion_ready(rows):
     enrich_rows(rows)
     if len(rows) < 4:
         return False, f"batches {len(rows)}/4"
-    incomplete = [r['cohort'] for r in rows
-                  if r.get('coverage_pct') is not None and r['coverage_pct'] < 100.0]
+    incomplete = [r['cohort'] for r in rows if not coverage_complete(r)]
     if incomplete:
         return False, f"settlement coverage <100% ({incomplete})"
     with_c1 = [r for r in rows if 'c1_verdict' in r]
@@ -313,8 +331,7 @@ def final_gate(rows):
         rows = [by[c] for c in DESIGNATED_COHORTS]
     if len(rows) < 6:
         return False, f"batches {len(rows)}/6"
-    incomplete = [r['cohort'] for r in rows
-                  if r.get('coverage_pct') is not None and r['coverage_pct'] < 100.0]
+    incomplete = [r['cohort'] for r in rows if not coverage_complete(r)]
     if incomplete:
         return False, f"settlement coverage <100% ({incomplete})"
     bad_acc = [r['cohort'] for r in rows

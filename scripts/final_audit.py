@@ -88,7 +88,7 @@ def main():
 
     # 2. coverage
     inc = [(r['cohort'][:10], r.get('coverage_pct')) for r in rows
-           if r.get('coverage_pct') is None or r['coverage_pct'] < 100.0]
+           if r.get('coverage_pct') is None or not bs.coverage_complete(r)]
     add('coverage', not inc, "all 100%" if not inc else f"incomplete: {inc}")
 
     # 3. acceptance (10-14 is the one documented legacy exception)

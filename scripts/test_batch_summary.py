@@ -79,6 +79,12 @@ def main():
     cov['coverage_pct'] = 100.0
     ok, why = bs.conclusion_ready([row('a'), row('b'), row('c'), cov])
     assert ok, why
+    # 1999/2000 = 99.95% rounds to 100.0 for display; the gate must still fail.
+    near = row('near')
+    near.update(coverage_pct=100.0, coverage_resolved=1999, coverage_total=2000)
+    assert not bs.coverage_complete(near)
+    ok, why = bs.conclusion_ready([row('a'), row('b'), row('c'), near])
+    assert not ok and 'coverage' in why, why
     # The report's delta_verdict is ERA-CUMULATIVE; the batch's own outcome is
     # batch_delta.  Regression: a batch can read "VALUE GATE WINS" cumulatively
     # while symmetric won the batch itself (10-18 precedent, CONCLUSION §2).
