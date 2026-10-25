@@ -77,6 +77,14 @@ def main():
     assert yo3d is None and no3d and no3d['size'] == 100, (yo3d, no3d)
     print("premium_size: NO 0.841 -> 300, NO 0.901 -> 100: OK")
 
+    b3e = bucket(0.06, 0.08, 0.92, 0.94)   # NO quote 0.921, micro tail
+    yo3e, no3e, _ = run(b3e, size=300, fav_size=300, fav_size_min=0.80,
+                        premium_size=67, premium_size_min=0.90,
+                        tail_size=5, tail_size_min=0.92,
+                        min_leg_price=0.80, max_leg_price=0.95)
+    assert yo3e is None and no3e and no3e['size'] == 5, (yo3e, no3e)
+    print("tail_size: NO 0.921 -> 5 while 0.901 remains premium: OK")
+
     # C14: min_yes_mid blocks INITIATING the lottery YES leg, but a held NO
     # leg can still re-enable YES for a risk-free pair completion.
     b4 = bucket(0.05, 0.07, 0.93, 0.95)   # YES mid 0.06 < floor 0.10
@@ -133,7 +141,9 @@ def main():
     # The quote above (NO mid 0.91, held avg 0.93) would otherwise complete at
     # the 0.05 cap even though the high band's paired edge is weak.
     b10 = bucket(0.12, 0.14, 0.86, 0.88)
-    cfg10 = dict(CFG); cfg10.update(size=5, min_yes_mid=1.0,
+    # size 10 leaves 5 shares after the held-NO rebalance, so the NO quote
+    # remains a valid market order and the hedge gate is what is tested.
+    cfg10 = dict(CFG); cfg10.update(size=10, min_yes_mid=1.0,
                                     min_leg_price=0.80, max_leg_price=0.95,
                                     hedge_yes=True, hedge_yes_max_no=0.90)
     yo10, no10, _ = quote_bucket(b10, cfg10, inv=(0.0, 5.0, 0.0, 0.93),

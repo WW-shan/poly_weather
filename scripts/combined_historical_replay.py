@@ -47,6 +47,10 @@ def main():
                     help='q favourite size at/above --q-fav-size-min')
     ap.add_argument('--q-fav-size-min', type=float, default=None,
                     help='price floor for q favourite size')
+    ap.add_argument('--q-tail-size', type=float, default=None,
+                    help='micro size for the q tail above --q-tail-size-min')
+    ap.add_argument('--q-tail-size-min', type=float, default=None,
+                    help='price floor for q tail size (default 0.92 when set)')
     ap.add_argument('--q-max-leg', type=float, default=0.95)
     ap.add_argument('--q-min-leg', type=float, default=0.80)
     ap.add_argument('--q-min-hours', type=float, default=None)
@@ -102,7 +106,9 @@ def main():
                          low_max_leg=a.low_max_leg,
                          q_base_size=a.q_base_size,
                          q_fav_size=a.q_fav_size,
-                         q_fav_size_min=a.q_fav_size_min)
+                         q_fav_size_min=a.q_fav_size_min,
+                         q_tail_size=a.q_tail_size,
+                         q_tail_size_min=a.q_tail_size_min)
     cs.configure_priority(a.sleeve_priority.split('-'))
     for cfg in (cs.Q_CFG, cs.LOW_CFG):
         cfg['max_exposure'] = a.exposure
@@ -142,6 +148,8 @@ def main():
                     q_size=a.q_size, q_base_size=a.q_base_size,
                     q_fav_size=a.q_fav_size,
                     q_fav_size_min=a.q_fav_size_min,
+                    q_tail_size=a.q_tail_size,
+                    q_tail_size_min=a.q_tail_size_min,
                     sleeve_priority=a.sleeve_priority,
                     low_size=a.low_size, low_min_edge=a.low_min_edge,
                     low_min_leg=a.low_min_leg, low_max_leg=a.low_max_leg,

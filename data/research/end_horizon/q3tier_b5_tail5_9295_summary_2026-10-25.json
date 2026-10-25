@@ -1,0 +1,24 @@
+{
+  "generated_utc": "2026-10-25T04:45:00Z",
+  "name": "combined_q3tier_b5_tail5_9295_low_s300_c1000_lowfirst",
+  "decision": "REJECT",
+  "reason": "Micro tail was individually positive but displaced higher-edge fills; realized and unit edge both fell versus base5.",
+  "method": "Eight independent 24h true shared-inventory replays, strict 0/1 settled_cache, target long-horizon NO 0.92-0.95 micro tail at 5 shares, all other parameters fixed to base5.",
+  "base5": {
+    "1x": {"fills": 675, "shares": 21958.955, "realized_usd": 2508.838, "edge_c": 11.425, "worst_window_usd": 108.182, "max_inv_usd": 2988.137},
+    "2x": {"fills": 464, "shares": 17931.600, "realized_usd": 2176.390, "edge_c": 12.137, "worst_window_usd": 119.508, "max_inv_usd": 2606.696}
+  },
+  "tail5": {
+    "1x": {"fills": 1065, "buy_usd": 18897.378, "shares": 22867.927, "realized_usd": 2494.733, "edge_c": 10.909, "positive_windows": "8/8", "worst_window_usd": 117.219, "max_inv_usd": 3008.727, "tail_only": {"fills": 326, "shares": 1470.368, "buy_usd": 1373.367, "realized_usd": 62.002, "edge_c": 4.217}},
+    "2x": {"fills": 715, "buy_usd": 15362.990, "shares": 18475.020, "realized_usd": 2164.919, "edge_c": 11.718, "positive_windows": "8/8", "worst_window_usd": 120.807, "max_inv_usd": 2636.432, "tail_only": {"fills": 215, "shares": 979.500, "buy_usd": 915.291, "realized_usd": 39.209, "edge_c": 4.003}}
+  },
+  "delta_vs_base5": {
+    "1x": {"fills": 390, "shares": 908.972, "realized_usd": -14.105, "edge_c": -0.516},
+    "2x": {"fills": 251, "shares": 543.420, "realized_usd": -11.472, "edge_c": -0.419}
+  },
+  "evidence": {
+    "eight_window_1x": "data/research/end_horizon/q3tier_b5_tail5_9295_2026-10-25/q1/",
+    "eight_window_2x": "data/research/end_horizon/q3tier_b5_tail5_9295_2026-10-25/q2/",
+    "prereg": "data/research/end_horizon/prereg_combined_q3tier_b5_tail5_9295_low_s300_c1000_lowfirst_2026-10-25.json"
+  }
+}

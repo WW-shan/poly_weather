@@ -293,6 +293,17 @@ def quote_bucket(b, cfg, inv=None, p_yes=None, p_alt=None):
         if not pair_no and qn >= premium_min:
             n_sz = min(n_sz, int(premium_sz))
 
+    # Optional micro tail above the premium band.  The target's long-horizon
+    # 0.92-0.95 sleeve is positive but lower-edge; a minimum-size quote can
+    # add capacity without allocating premium size to that tail.
+    tail_sz = cfg.get('tail_size')
+    if tail_sz:
+        tail_min = float(cfg.get('tail_size_min') or 0.92)
+        if not pair_yes and qy >= tail_min:
+            y_sz = min(y_sz, int(tail_sz))
+        if not pair_no and qn >= tail_min:
+            n_sz = min(n_sz, int(tail_sz))
+
     yo = dict(side='BUY', token=b['yes_token'], price=qy, size=y_sz) if (y_sz >= min_sz and allow_yes) else None
     no = dict(side='BUY', token=b['no_token'], price=qn, size=n_sz) if (n_sz >= min_sz and allow_no) else None
     return yo, no, edge

@@ -179,6 +179,10 @@ def test_sleeve_overrides_are_opt_in():
         assert cs.Q_CFG['size'] == 25
         assert cs.Q_CFG['fav_size'] == 200
         assert cs.Q_CFG['fav_size_min'] == 0.88
+        assert cs.Q_CFG['tail_size'] is None
+        cs.configure_sleeves(q_tail_size=5, q_tail_size_min=0.92)
+        assert cs.Q_CFG['tail_size'] == 5
+        assert cs.Q_CFG['tail_size_min'] == 0.92
         cs.configure_sleeves(q_min_hours=3, q_max_hours=48)
         assert cs.Q_CFG['min_hours_to_end'] == 3
         assert cs.Q_CFG['max_hours_to_end'] == 48

@@ -44,6 +44,7 @@ Q_CFG = cfg(
     max_yes_mid=0.70, min_leg_price=0.80, max_leg_price=0.95,
     stable_3h_tol=0.03, max_no_spread=0.04, max_touch_depth=None,
     fav_size=200, fav_size_min=0.80, premium_size=67, premium_size_min=0.90,
+    tail_size=None, tail_size_min=None,
     improve=0, ladder=3, ladder_budget=True,
     min_hours_to_end=3, max_hours_to_end=12,
     queue=True, queue_mult=1.0, sticky=True, hedge_yes=True,
@@ -192,7 +193,8 @@ def configure_sleeves(q_size=None, q_max_leg=None, q_min_leg=None,
                       low_size=None, low_min_edge=None,
                       low_min_leg=None, low_max_leg=None,
                       q_base_size=None, q_fav_size=None,
-                      q_fav_size_min=None):
+                      q_fav_size_min=None, q_tail_size=None,
+                      q_tail_size_min=None):
     """Apply optional research overrides without changing the default arm.
 
     The low sleeve's min-edge is also its initiation edge.  Raising it from
@@ -208,6 +210,10 @@ def configure_sleeves(q_size=None, q_max_leg=None, q_min_leg=None,
         Q_CFG['fav_size'] = float(q_fav_size)
     if q_fav_size_min is not None:
         Q_CFG['fav_size_min'] = float(q_fav_size_min)
+    if q_tail_size is not None:
+        Q_CFG['tail_size'] = float(q_tail_size)
+    if q_tail_size_min is not None:
+        Q_CFG['tail_size_min'] = float(q_tail_size_min)
     if q_max_leg is not None:
         Q_CFG['max_leg_price'] = float(q_max_leg)
     if q_min_leg is not None:
@@ -285,6 +291,10 @@ def main():
                     help='override q favourite size at/above --q-fav-size-min')
     ap.add_argument('--q-fav-size-min', type=float, default=None,
                     help='price floor for q favourite size')
+    ap.add_argument('--q-tail-size', type=float, default=None,
+                    help='micro size for the q tail above --q-tail-size-min')
+    ap.add_argument('--q-tail-size-min', type=float, default=None,
+                    help='price floor for q tail size (default 0.92 when set)')
     ap.add_argument('--q-max-leg', type=float, default=None,
                     help='override q sleeve max leg price (default 0.95)')
     ap.add_argument('--q-min-leg', type=float, default=None,
@@ -326,7 +336,9 @@ def main():
                       a.q_min_hours, a.q_max_hours,
                       a.low_size, a.low_min_edge, a.low_min_leg, a.low_max_leg,
                       q_base_size=a.q_base_size, q_fav_size=a.q_fav_size,
-                      q_fav_size_min=a.q_fav_size_min)
+                      q_fav_size_min=a.q_fav_size_min,
+                      q_tail_size=a.q_tail_size,
+                      q_tail_size_min=a.q_tail_size_min)
     configure_priority(a.sleeve_priority.split('-'))
     os.makedirs(shadow.SHADOW, exist_ok=True)
 
@@ -346,6 +358,7 @@ def main():
     print(f'sleeves: q_size={Q_CFG["size"]:g} '
           f'q_fav={Q_CFG["fav_size"]:g}@{Q_CFG["fav_size_min"]:g} '
           f'q_premium={Q_CFG["premium_size"]:g}@{Q_CFG["premium_size_min"]:g} '
+          f'q_tail={Q_CFG["tail_size"]}@{Q_CFG["tail_size_min"]} '
           f'q_leg={Q_CFG["min_leg_price"]:g}-{Q_CFG["max_leg_price"]:g} '
           f'low_size={LOW_CFG["size"]:g} '
           f'low_leg={LOW_CFG["min_leg_price"]:g}-{LOW_CFG["max_leg_price"]:g} '
