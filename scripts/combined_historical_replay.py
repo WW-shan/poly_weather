@@ -43,6 +43,8 @@ def main():
                     help='override the q sleeve size (default: live 200)')
     ap.add_argument('--q-max-leg', type=float, default=0.95)
     ap.add_argument('--q-min-leg', type=float, default=0.80)
+    ap.add_argument('--q-min-hours', type=float, default=None)
+    ap.add_argument('--q-max-hours', type=float, default=None)
     ap.add_argument('--sleeve-priority', choices=('q-low', 'low-q'),
                     default='q-low',
                     help='shared quote/exposure allocation order')
@@ -87,6 +89,8 @@ def main():
 
     cs.configure_sleeves(q_size=a.q_size,
                          q_max_leg=a.q_max_leg, q_min_leg=a.q_min_leg,
+                         q_min_hours=a.q_min_hours,
+                         q_max_hours=a.q_max_hours,
                          low_size=a.low_size, low_min_edge=a.low_min_edge,
                          low_min_leg=a.low_min_leg,
                          low_max_leg=a.low_max_leg)

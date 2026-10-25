@@ -188,6 +188,7 @@ def quote_combined(books, tok, vol, pys, st, tick, remaining, max_quotes=300):
 
 
 def configure_sleeves(q_size=None, q_max_leg=None, q_min_leg=None,
+                      q_min_hours=None, q_max_hours=None,
                       low_size=None, low_min_edge=None,
                       low_min_leg=None, low_max_leg=None):
     """Apply optional research overrides without changing the default arm.
@@ -205,6 +206,10 @@ def configure_sleeves(q_size=None, q_max_leg=None, q_min_leg=None,
         Q_CFG['min_leg_price'] = float(q_min_leg)
         Q_CFG['fav_size_min'] = max(float(Q_CFG.get('fav_size_min') or 0.0),
                                     float(q_min_leg))
+    if q_min_hours is not None:
+        Q_CFG['min_hours_to_end'] = float(q_min_hours)
+    if q_max_hours is not None:
+        Q_CFG['max_hours_to_end'] = float(q_max_hours)
     if low_size is not None:
         LOW_CFG['size'] = float(low_size)
         LOW_CFG['fav_size'] = float(low_size)
@@ -270,6 +275,10 @@ def main():
                     help='override q sleeve max leg price (default 0.95)')
     ap.add_argument('--q-min-leg', type=float, default=None,
                     help='override q sleeve min leg price (default 0.80)')
+    ap.add_argument('--q-min-hours', type=float, default=None,
+                    help='override q sleeve minimum hours to expiry (default 3)')
+    ap.add_argument('--q-max-hours', type=float, default=None,
+                    help='override q sleeve maximum hours to expiry (default 12)')
     ap.add_argument('--sleeve-priority', choices=('q-low', 'low-q'),
                     default='q-low',
                     help='shared quote/exposure allocation order (default q-low)')
@@ -299,8 +308,9 @@ def main():
     Q_CFG['max_event_exposure'] = a.max_event
     LOW_CFG['max_exposure'] = a.max_exposure
     LOW_CFG['max_event_exposure'] = a.max_event
-    configure_sleeves(a.q_size, a.q_max_leg, a.q_min_leg, a.low_size,
-                      a.low_min_edge, a.low_min_leg, a.low_max_leg)
+    configure_sleeves(a.q_size, a.q_max_leg, a.q_min_leg,
+                      a.q_min_hours, a.q_max_hours,
+                      a.low_size, a.low_min_edge, a.low_min_leg, a.low_max_leg)
     configure_priority(a.sleeve_priority.split('-'))
     os.makedirs(shadow.SHADOW, exist_ok=True)
 
