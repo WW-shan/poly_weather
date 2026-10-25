@@ -16693,3 +16693,27 @@ clean-NO sleeve 权重，再套目标 104 个活动窗的严格 0/1 band edge，
 证据：`data/research/end_horizon/combined_120h_dedup_capacity_2026-10-25/m3s150_30d_risk.json`
 与同目录 `weights_m3s150.json`；对照 base5 的
 `base5_30d_arm_ab_risk_2026-10-25/summary.json`。仍 **NO-GO**。
+
+## 491. 混合臂 base5 q + low s150：unit edge 保住，但第四窗仍 182 fills，容量线关闭（2026-10-25 14:4x CST）
+
+§490 显示 m3 s150 的 30d 风险来自 q 0.92–0.95，因此测试一个机制明确的
+混合：保留 base5 的 q 0.85–0.92 分层（base5/fav200/premium67），只把低带
+改为 **m3/s150**，事件 cap **$500**；再做 low-first 与 q-first 两个优先级。
+四窗都是 2× dedup、同一 $7.5K cap：
+
+| 优先级 | 四窗 fills | 合计 realized | unit | 最差 maxDD | 最差 maxinv | 过 200 |
+|---|---:|---:|---:|---:|---:|---:|
+| low-first | 221 / 225 / 220 / **182** | +$3,257.81 | 11.61c | $265.88 | $6,269 | **3/4** |
+| q-first | 221 / 228 / 219 / **182** | +$3,253.88 | 11.62c | $265.88 | $6,251 | **3/4** |
+
+- 混合臂确实保住了 base5 级 unit **11.61–11.62c**、maxDD 仅 **$266**，
+  比 m3 s150 的 9.11c/$378 更接近长期目标；但第四窗无论优先级都是
+  **182 fills**，低于 200。
+- 这证明 m3 s150 的 4/4 容量主要来自 **q 0.92–0.95**，不是 low s150 或
+  优先级；去掉高带后，容量缺口不能靠低带或分配顺序补回。继续扫 low size、
+  优先级或相邻 tick 只会重复这个 tradeoff。
+- 结论：**混合容量线关闭，不新增前向臂、不替换 base5/m3 s150。** base5
+  保留为 unit-edge/30d 候选，m3 s150 保留为 120h 容量候选；两者都必须由
+  正式前向 gate 裁决。仍 **NO-GO**。
+
+证据：`data/research/end_horizon/hybrid_b5_low_s150_2026-10-25/summary.json`。

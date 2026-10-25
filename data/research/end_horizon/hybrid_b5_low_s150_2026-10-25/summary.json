@@ -1,0 +1,33 @@
+{
+ "generated_utc": "2026-10-25T06:42:00Z",
+ "method": "Four overlapping 120h true shared-inventory replays, 2x FIFO, live-equivalent dedup, weather gate, settle cutoff equal to each window end. Hybrid removes q 0.92-0.95 from the capacity leader and keeps base5 q tiers + low m3 s150.",
+ "config": {
+  "exposure": 7500,
+  "max_event": 500,
+  "max_quotes": 300,
+  "q_base_size": 5,
+  "q_fav_size": 200,
+  "q_fav_size_min": 0.88,
+  "q_premium_size": 67,
+  "q_premium_size_min": 0.90,
+  "q_min_leg": 0.85,
+  "q_max_leg": 0.92,
+  "q_min_hours": 3,
+  "q_max_hours": 12,
+  "low_size": 150,
+  "low_min_edge": 0.03,
+  "queue_mult": 2.0,
+  "print_dedup": "ts_cond"
+ },
+ "arms": {
+  "hybrid_low_first": {
+   "windows": [{"w": 1, "fills": 221, "realized": 889.1968, "maxdd": 247.0824, "maxinv": 6269.0636}, {"w": 2, "fills": 225, "realized": 919.4006, "maxdd": 258.1644, "maxinv": 6162.9148}, {"w": 3, "fills": 220, "realized": 814.3546, "maxdd": 258.4182, "maxinv": 5843.5473}, {"w": 4, "fills": 182, "realized": 634.8597, "maxdd": 265.8792, "maxinv": 5041.358}],
+   "total": {"fills": 848, "shares": 28064.0134, "realized": 3257.8116, "eq_mkt": 3101.4012, "unit_c": 11.6085, "worst_maxdd": 265.8792, "worst_maxinv": 6269.0636, "fills_pass_windows": 3}
+  },
+  "hybrid_q_first": {
+   "windows": [{"w": 1, "fills": 221, "realized": 887.1661, "maxdd": 247.0824, "maxinv": 6250.5742}, {"w": 2, "fills": 228, "realized": 923.1107, "maxdd": 258.2644, "maxinv": 6194.9747}, {"w": 3, "fills": 219, "realized": 813.9487, "maxdd": 258.4182, "maxinv": 5839.4441}, {"w": 4, "fills": 182, "realized": 629.6562, "maxdd": 265.8792, "maxinv": 4983.4998}],
+   "total": {"fills": 850, "shares": 28010.9371, "realized": 3253.8817, "eq_mkt": 3097.2636, "unit_c": 11.6165, "worst_maxdd": 265.8792, "worst_maxinv": 6250.5742, "fills_pass_windows": 3}
+  }
+ },
+ "decision": "The hybrid keeps base5-like edge and lower drawdown but cannot clear 200 fills in window 4 (182/182). Removing q 0.92-0.95, reducing low size to 150, and changing priority do not fix capacity. Close this line; no new arm. The capacity tradeoff is genuine: only the high q band restored 4/4 fills, and it carries worse 30d edge risk."
+}
