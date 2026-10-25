@@ -98,5 +98,16 @@
   "0.88": {"fills": 22, "shares": 1267.2, "leg_edge_c": 12.00},
   "note": "The 0.86 bucket is negative but only 74.2 shares. Do not add a tick-specific 0.86 filter; that would be overfitting. The 0.85 low-band bucket remains positive (+9.7c)."
  },
+ "continuous_capital_audit": {
+  "method": "Replayed all eight windows' fills continuously with shared exposure cap $7,500, without resetting inventory at window boundaries.",
+  "base5_max_inv_usd": 4141.93,
+  "base10_max_inv_usd": 4155.59,
+  "q8892_max_inv_usd": 4091.18,
+  "base5_per_window_max_inv_usd": 2988.137,
+  "max_event_usd": 970.2,
+  "inventory_lower_bound_usd": 5000,
+  "tested_exposure_cap_usd": 7500,
+  "note": "Per-window maxinv understates continuous inventory by about $1.15k because 24-48h low-band positions overlap across windows. Use $7.5k as the current research cap; $5k is only an inventory lower bound, not a live authorization."
+ },
  "evidence": "data/research/end_horizon/q3tier_base5_2026-10-25/"
 }
