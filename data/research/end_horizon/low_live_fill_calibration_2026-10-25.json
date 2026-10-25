@@ -1,0 +1,210 @@
+{
+ "generated_utc": "2026-10-25T05:55:56.895884+00:00",
+ "method": "Matched the three standalone low-band shadow arms against their matching 8-window low-band replays; fills/print normalized to the same highest-temperature allow-list print tape. Implied queue = historical fills/print / live fills/print.",
+ "q_calibration": {
+  "q200": {
+   "state_dir": "data/shadow_h12q200m3c500_8095",
+   "start": "2026-10-24T02:09:43+00:00",
+   "end": "2026-10-25T04:55:00+00:00",
+   "span_hours": 26.754722222222224,
+   "fills": 187,
+   "prints": 43326,
+   "fills_per_100_prints": 0.43161150348520516,
+   "fills_per_hour": 6.989420351547494,
+   "implied_queue_multiplier": 1.8989457647201766
+  },
+  "d100": {
+   "state_dir": "data/shadow_h12q200m3c500d100_8095",
+   "start": "2026-10-24T03:37:32+00:00",
+   "end": "2026-10-25T04:55:00+00:00",
+   "span_hours": 25.29111111111111,
+   "fills": 167,
+   "prints": 40791,
+   "fills_per_100_prints": 0.409404035203844,
+   "fills_per_hour": 6.603110447236623,
+   "implied_queue_multiplier": 2.001951046084957
+  }
+ },
+ "low_calibration": {
+  "h2": {
+   "historical": {
+    "fills": 622,
+    "prints": 451924,
+    "hours": 192.0,
+    "fills_per_100_prints": 0.13763376142891282,
+    "fills_per_hour": 3.2395833333333335,
+    "windows": [
+     {
+      "path": "data/research/end_horizon/q20_low24_48_8085_h2_q1_8w_2026-10-25/q20_low24_48_8085_h2_10-14.log",
+      "prints": 57206
+     },
+     {
+      "path": "data/research/end_horizon/q20_low24_48_8085_h2_q1_8w_2026-10-25/q20_low24_48_8085_h2_10-15.log",
+      "prints": 56506
+     },
+     {
+      "path": "data/research/end_horizon/q20_low24_48_8085_h2_q1_8w_2026-10-25/q20_low24_48_8085_h2_10-16.log",
+      "prints": 53447
+     },
+     {
+      "path": "data/research/end_horizon/q20_low24_48_8085_h2_q1_8w_2026-10-25/q20_low24_48_8085_h2_10-17.log",
+      "prints": 61588
+     },
+     {
+      "path": "data/research/end_horizon/q20_low24_48_8085_h2_q1_8w_2026-10-25/q20_low24_48_8085_h2_10-18.log",
+      "prints": 51757
+     },
+     {
+      "path": "data/research/end_horizon/q20_low24_48_8085_h2_q1_8w_2026-10-25/q20_low24_48_8085_h2_10-19.log",
+      "prints": 59653
+     },
+     {
+      "path": "data/research/end_horizon/q20_low24_48_8085_h2_q1_8w_2026-10-25/q20_low24_48_8085_h2_10-20.log",
+      "prints": 60255
+     },
+     {
+      "path": "data/research/end_horizon/q20_low24_48_8085_h2_q1_8w_2026-10-25/q20_low24_48_8085_h2_10-21.log",
+      "prints": 51512
+     }
+    ]
+   },
+   "live": {
+    "state_dir": "data/shadow_low24_48_8085_h2_8095",
+    "start": "2026-10-24T17:15:27+00:00",
+    "end": "2026-10-25T05:55:32+00:00",
+    "span_hours": 12.668055555555556,
+    "fills": 12,
+    "prints": 12254,
+    "fills_per_100_prints": 0.09792720744246776,
+    "fills_per_hour": 0.9472645543251836,
+    "implied_queue_multiplier": 1.4054700937915814
+   }
+  },
+  "s30": {
+   "historical": {
+    "fills": 629,
+    "prints": 451924,
+    "hours": 192.0,
+    "fills_per_100_prints": 0.13918269443534753,
+    "fills_per_hour": 3.2760416666666665,
+    "windows": [
+     {
+      "path": "data/research/end_horizon/q20_low24_48_8085_h2_s30_q1_8w_2026-10-25/q20_low24_48_8085_h2_s30_10-14.log",
+      "prints": 57206
+     },
+     {
+      "path": "data/research/end_horizon/q20_low24_48_8085_h2_s30_q1_8w_2026-10-25/q20_low24_48_8085_h2_s30_10-15.log",
+      "prints": 56506
+     },
+     {
+      "path": "data/research/end_horizon/q20_low24_48_8085_h2_s30_q1_8w_2026-10-25/q20_low24_48_8085_h2_s30_10-16.log",
+      "prints": 53447
+     },
+     {
+      "path": "data/research/end_horizon/q20_low24_48_8085_h2_s30_q1_8w_2026-10-25/q20_low24_48_8085_h2_s30_10-17.log",
+      "prints": 61588
+     },
+     {
+      "path": "data/research/end_horizon/q20_low24_48_8085_h2_s30_q1_8w_2026-10-25/q20_low24_48_8085_h2_s30_10-18.log",
+      "prints": 51757
+     },
+     {
+      "path": "data/research/end_horizon/q20_low24_48_8085_h2_s30_q1_8w_2026-10-25/q20_low24_48_8085_h2_s30_10-19.log",
+      "prints": 59653
+     },
+     {
+      "path": "data/research/end_horizon/q20_low24_48_8085_h2_s30_q1_8w_2026-10-25/q20_low24_48_8085_h2_s30_10-20.log",
+      "prints": 60255
+     },
+     {
+      "path": "data/research/end_horizon/q20_low24_48_8085_h2_s30_q1_8w_2026-10-25/q20_low24_48_8085_h2_s30_10-21.log",
+      "prints": 51512
+     }
+    ]
+   },
+   "live": {
+    "state_dir": "data/shadow_low24_48_8085_h2_s30_8095",
+    "start": "2026-10-24T18:08:48+00:00",
+    "end": "2026-10-25T05:55:32+00:00",
+    "span_hours": 11.778888888888888,
+    "fills": 10,
+    "prints": 11979,
+    "fills_per_100_prints": 0.08347942232239752,
+    "fills_per_hour": 0.8489765116498444,
+    "implied_queue_multiplier": 1.6672694966410282
+   }
+  },
+  "s100": {
+   "historical": {
+    "fills": 646,
+    "prints": 451924,
+    "hours": 192.0,
+    "fills_per_100_prints": 0.1429443888795461,
+    "fills_per_hour": 3.3645833333333335,
+    "windows": [
+     {
+      "path": "data/research/end_horizon/q20_low24_48_8085_h2_s100_q1_8w_2026-10-25/q20_low24_48_8085_h2_s100_10-14.log",
+      "prints": 57206
+     },
+     {
+      "path": "data/research/end_horizon/q20_low24_48_8085_h2_s100_q1_8w_2026-10-25/q20_low24_48_8085_h2_s100_10-15.log",
+      "prints": 56506
+     },
+     {
+      "path": "data/research/end_horizon/q20_low24_48_8085_h2_s100_q1_8w_2026-10-25/q20_low24_48_8085_h2_s100_10-16.log",
+      "prints": 53447
+     },
+     {
+      "path": "data/research/end_horizon/q20_low24_48_8085_h2_s100_q1_8w_2026-10-25/q20_low24_48_8085_h2_s100_10-17.log",
+      "prints": 61588
+     },
+     {
+      "path": "data/research/end_horizon/q20_low24_48_8085_h2_s100_q1_8w_2026-10-25/q20_low24_48_8085_h2_s100_10-18.log",
+      "prints": 51757
+     },
+     {
+      "path": "data/research/end_horizon/q20_low24_48_8085_h2_s100_q1_8w_2026-10-25/q20_low24_48_8085_h2_s100_10-19.log",
+      "prints": 59653
+     },
+     {
+      "path": "data/research/end_horizon/q20_low24_48_8085_h2_s100_q1_8w_2026-10-25/q20_low24_48_8085_h2_s100_10-20.log",
+      "prints": 60255
+     },
+     {
+      "path": "data/research/end_horizon/q20_low24_48_8085_h2_s100_q1_8w_2026-10-25/q20_low24_48_8085_h2_s100_10-21.log",
+      "prints": 51512
+     }
+    ]
+   },
+   "live": {
+    "state_dir": "data/shadow_low24_48_8085_h2_s100_8095",
+    "start": "2026-10-24T18:34:29+00:00",
+    "end": "2026-10-25T05:55:03+00:00",
+    "span_hours": 11.342777777777778,
+    "fills": 10,
+    "prints": 11722,
+    "fills_per_100_prints": 0.08530967411704488,
+    "fills_per_hour": 0.8816182592937258,
+    "implied_queue_multiplier": 1.6755941264460394
+   }
+  }
+ },
+ "summary": {
+  "low_queue_range": [
+   1.405,
+   1.676
+  ],
+  "q_queue_range": [
+   1.9,
+   2.0
+  ],
+  "low_fills": 32,
+  "low_prints": 35955,
+  "span_hours_range": [
+   11.34,
+   12.67
+  ]
+ },
+ "decision": "The low-band live fill rate is consistent with a 1.4-1.7x FIFO multiplier, shallower than the q 1.9-2.0x calibration. Therefore 2x remains a conservative research stress and 4x should not be treated as the base case. The sample is only 32 low fills and does not directly calibrate base5 low size300; no gate or arm parameter changes.",
+ "caveat": "Small live sample, historical low arms differ slightly in size/hedge, print denominator includes all highest-temperature allow-list prints, and fills are not settlement P&L. Do not relax 200-fill or 95% coverage gates."
+}

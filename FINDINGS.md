@@ -16516,3 +16516,29 @@ gate 的小时数分桶，计算若最后 L 小时到期的市场尚未决议时
 它只负责**按时执行**，不改变任何门槛；120h 的 coverage 机械风险仍按
 §483 记录。日志 `logs_gate_watch.txt`、PID 文件
 `data/forward_h12/gate_watch.pid`（运行文件不提交）。仍 **NO-GO**。
+
+## 486. 低带 live FIFO 校准：1.41–1.68×，比 q 的 1.9–2.0× 更浅（2026-10-25 14:0x CST）
+
+此前 base5 的 2× 容量主要来自 q200/d100 校准，低带 24–48h 没有直接
+队列证据。用三个独立低带影子臂与各自的 8 窗低带回放做同口径
+`fills / highest-temperature allow-list prints` 比较：
+
+| 低带 live 臂 | 实盘 fills | live prints | 历史 fills/print | implied queue |
+|---|---:|---:|---:|---:|
+| h2 size20 | 12 | 12,254 | 622 / 451,924 | **1.405×** |
+| h2 size30 | 10 | 11,979 | 629 / 451,924 | **1.667×** |
+| h2 size100 | 10 | 11,722 | 646 / 451,924 | **1.676×** |
+
+- 三个 size 的方向一致：低带 live 队列约 **1.4–1.7×**，明显浅于 q200
+  **1.90×** / d100 **2.00×**。这与“低带 24–48h 盘口更薄、但成交频率也
+  更低”的机制一致。
+- 因此 **2× 对 base5 低带仍是保守基准**；4× 应视为尾部压力，而不是
+  常规假设。此前 4× 三窗 fill 失败不能直接判死刑。
+- 样本只有 **32 个 live low fills / 35,955 prints**，历史低带臂的 size/
+  hedge 与 base5 low size300 不完全一致，不能把它当成 size300 的直接
+  校准。它不改变 200-fill、95% coverage 或 3.83c gate。
+- 决策：不改 base5/base10/q8892、不新增臂、不降低门槛。继续用真实
+  base5 fills 和正式 gate 裁决。仍 **NO-GO**。
+
+证据：`low_live_fill_calibration_2026-10-25.json`；对照
+`live_fill_calibration_2026-10-25.json`。
