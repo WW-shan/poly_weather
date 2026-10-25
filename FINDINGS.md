@@ -17596,8 +17596,12 @@ bootstrap（$7.5K cap，未决成本首日扣除；不含盘中 mark）：
 - `test_live_combined.py` + `test_combined_live_preview.py` 共 **18 passed**；
   `test_forward_h12_watch.py` 共 **16 passed**，B 在 2026-10-30 10:30Z
   被 gate runner 正确列为 due。
+- 前向心跳：B 从官方首报价 10:27:03Z 到 11:28:51Z 共 **62 points /
+  1.03h**，最大间隔 **61s**，**0 个 ≥90s 缺口**，gap 0.00%；账本
+  `ledger_audit` 为 real mismatch 0 / stale 0 / dup 0 / OK。
 - 这关闭的是执行 parity 缺口，不是策略 gate；B 仍必须等真实 120h/30d
   前向成交与结算，仍 **NO-GO、不碰真钱**。
 
 证据：`scripts/combined_live_preview.py`、`scripts/live_combined.py`、
-`/tmp/b_preview.json`（临时只读预览）。
+`/tmp/b_preview.json`（临时只读预览）、
+`forward_gap_all_2026-10-25T1930Z.json`。
