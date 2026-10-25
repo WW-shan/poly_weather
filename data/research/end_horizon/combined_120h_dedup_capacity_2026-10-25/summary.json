@@ -1,0 +1,40 @@
+{
+ "generated_utc": "2026-10-25T06:24:00Z",
+ "method": "Four overlapping 120h true shared-inventory replays, 2x FIFO, live-equivalent dedup by (print_ts, condition), weather gate, settle cutoff equal to each window end. Existing running arms only; no new parameters.",
+ "config": {
+  "exposure": 7500,
+  "max_quotes": 300,
+  "cycle": 30,
+  "book_age": 300,
+  "queue_mult": 2.0,
+  "print_dedup": "ts_cond"
+ },
+ "arms": {
+  "base5": {
+   "description": "q 0.85-0.92 three-tier base5; low 0.80-0.85 24-48h size300 min-edge3c; low-first; max-event1000",
+   "windows": [{"w": 1, "fills": 216, "realized": 915.5714, "eq_mkt": 877.95, "maxdd": 247.6952, "maxinv": 6476.2702}, {"w": 2, "fills": 220, "realized": 962.7902, "eq_mkt": 830.2092, "maxdd": 282.57, "maxinv": 6379.3666}, {"w": 3, "fills": 217, "realized": 856.3868, "eq_mkt": 856.5779, "maxdd": 283.487, "maxinv": 6022.3116}, {"w": 4, "fills": 180, "realized": 657.0157, "eq_mkt": 650.1363, "maxdd": 295.128, "maxinv": 5207.3329}],
+   "total": {"fills": 833, "shares": 29022.5085, "realized": 3391.7641, "eq_mkt": 3214.8733, "unit_c": 11.6867, "worst_maxdd": 295.128, "worst_maxinv": 6476.2702, "fills_pass_windows": 3}
+  },
+  "base10": {
+   "description": "base10 four-window A/B; same low sleeve as base5",
+   "windows": [{"w": 1, "fills": 218, "realized": 905.0706, "eq_mkt": 867.4491, "maxdd": 248.5437, "maxinv": 6466.3493}, {"w": 2, "fills": 226, "realized": 964.6961, "eq_mkt": 832.1151, "maxdd": 280.1247, "maxinv": 6395.805}, {"w": 3, "fills": 222, "realized": 868.4416, "eq_mkt": 868.6328, "maxdd": 281.2417, "maxinv": 6085.4253}, {"w": 4, "fills": 186, "realized": 668.1129, "eq_mkt": 661.2335, "maxdd": 294.3583, "maxinv": 5263.7055}],
+   "total": {"fills": 852, "shares": 29553.9192, "realized": 3406.3212, "eq_mkt": 3229.4305, "unit_c": 11.5258, "worst_maxdd": 294.3583, "worst_maxinv": 6466.3493, "fills_pass_windows": 3}
+  },
+  "q8892": {
+   "description": "q size-per-price 0.88-0.92 + low size300; four-window A/B",
+   "windows": [{"w": 1, "fills": 187, "realized": 913.6397, "eq_mkt": 876.0182, "maxdd": 249.4759, "maxinv": 6270.8362}, {"w": 2, "fills": 187, "realized": 955.4105, "eq_mkt": 822.8294, "maxdd": 278.9873, "maxinv": 6240.7441}, {"w": 3, "fills": 172, "realized": 838.0675, "eq_mkt": 838.2586, "maxdd": 279.5926, "maxinv": 5864.9565}, {"w": 4, "fills": 149, "realized": 649.7569, "eq_mkt": 642.8775, "maxdd": 294.7873, "maxinv": 5154.38}],
+   "total": {"fills": 695, "shares": 28981.8276, "realized": 3356.8745, "eq_mkt": 3179.9838, "unit_c": 11.5827, "worst_maxdd": 294.7873, "worst_maxinv": 6270.8362, "fills_pass_windows": 0}
+  },
+  "q200h2_low_s100_2c": {
+   "description": "existing q200 h2 + low s100 min-edge2c; max-event500; q-low priority",
+   "windows": [{"w": 1, "fills": 298, "realized": 139.7693, "eq_mkt": 139.77, "maxdd": 347.8789, "maxinv": 7452.1911}, {"w": 2, "fills": 300, "realized": 714.6948, "eq_mkt": 714.69, "maxdd": 194.2615, "maxinv": 7431.5939}, {"w": 3, "fills": 265, "realized": 912.5303, "eq_mkt": 900.5303, "maxdd": 252.0489, "maxinv": 7478.574}, {"w": 4, "fills": 261, "realized": 784.9605, "eq_mkt": 784.7355, "maxdd": 443.1227, "maxinv": 7446.8271}],
+   "total": {"fills": 1124, "shares": 38066.2938, "realized": 2551.9548, "eq_mkt": 2539.7298, "unit_c": 6.704, "worst_maxdd": 443.1227, "worst_maxinv": 7478.574, "fills_pass_windows": 4}
+  },
+  "q200h2_low_m3_s150": {
+   "description": "existing q200 h2 + low m3 s150; max-event500; q-low priority",
+   "windows": [{"w": 1, "fills": 279, "realized": 873.6341, "eq_mkt": 860.1341, "maxdd": 237.001, "maxinv": 7428.6506}, {"w": 2, "fills": 265, "realized": 955.7919, "eq_mkt": 955.7919, "maxdd": 221.4678, "maxinv": 7432.4673}, {"w": 3, "fills": 242, "realized": 857.257, "eq_mkt": 857.257, "maxdd": 341.4915, "maxinv": 7401.8526}, {"w": 4, "fills": 275, "realized": 735.5156, "eq_mkt": 737.0906, "maxdd": 378.4368, "maxinv": 7392.1906}],
+   "total": {"fills": 1061, "shares": 37561.9333, "realized": 3422.1986, "eq_mkt": 3410.2736, "unit_c": 9.1108, "worst_maxdd": 378.4368, "worst_maxinv": 7432.4673, "fills_pass_windows": 4}
+  }
+ },
+ "decision": "Under live-equivalent dedup, q200h2_low_m3_s150 is the only existing arm that combines 4/4 200-fill windows, positive realized PnL in every window, unit above 4c, and max inventory below the $7.5K cap. It has higher maxDD than base5/base10 but is the leading capacity candidate. q200h2_low_s100_2c is the capacity reserve but lower edge. No running arm or threshold is changed; formal 120h gate remains authoritative."
+}
