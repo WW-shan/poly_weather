@@ -350,6 +350,32 @@ def gate_settlement_coverage(positions, ends, settled, now, grace=3600):
                 coverage=(settled_cost / denom if denom > 1e-12 else 1.0))
 
 
+def coverage_lag_sensitivity(positions, ends, now,
+                             lags=(0, 6, 12, 24, 36, 48)):
+    """Coverage if every market ending within L hours of the gate is unresolved.
+
+    This is a deterministic end-date stress, not an empirical UMA delay.  It
+    answers the gate-relevant question without inventing resolution timestamps:
+    how much of the due position cost was bought in the final L hours before
+    the measurement point and therefore could still be open?
+    """
+    due = []
+    for cond, pos in (positions or {}).items():
+        cost = float(pos.get('yes_cost') or 0.0) + float(pos.get('no_cost') or 0.0)
+        if cost <= 1e-12:
+            continue
+        end = ends.get(cond)
+        if end is None or end <= float(now):
+            due.append((end, cost))
+    total = sum(cost for _end, cost in due)
+    out = {}
+    for lag in lags:
+        resolved = sum(cost for end, cost in due
+                       if end is not None and end <= float(now) - float(lag) * 3600)
+        out[str(lag)] = (resolved / total if total > 1e-12 else 1.0)
+    return out
+
+
 def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
              size=5.0, exposure=8000.0, pair_cap=0.99, min_edge=0.01,
              improve=1,
@@ -707,6 +733,7 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                    if p['yes'] > 1e-9 and p['no'] > 1e-9)
         gate_cov = gate_settlement_coverage(
             st['positions'], ends, settled, end)
+        coverage_by_lag = coverage_lag_sensitivity(st['positions'], ends, end)
     finally:
         shadow.time.time = real_time
         shadow.CFG.clear(); shadow.CFG.update(saved_cfg)
@@ -733,6 +760,7 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                 maxdd_mkt_frac=(maxdd_mkt / exposure if exposure else 0.0),
                 min_eq_mkt=min_eq_mkt,
                 settlement_coverage=gate_cov['coverage'],
+                coverage_by_lag_h=coverage_by_lag,
                 due_open_cost=gate_cov['due_open_cost'],
                 future_open_cost=gate_cov['future_open_cost'],
                 realized_roi=(realized_total / closed_cost if closed_cost else 0.0),

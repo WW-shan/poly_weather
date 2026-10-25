@@ -1,5 +1,5 @@
 {
- "generated_utc": "2026-10-25T05:39:59.917137+00:00",
+ "generated_utc": "2026-10-25T05:46:25.362047+00:00",
  "method": "Four overlapping 120h true shared-inventory base5 replays, 2x FIFO, weather gate; settle cutoff equals each replay end so no settlement after the gate horizon is used; gate-style due-open coverage and cycle-level eq_mkt/maxDD are reported.",
  "config": {
   "q_base_size": 5,
@@ -54,7 +54,15 @@
     "coverage": true,
     "unit": true
    },
-   "gate_pass": true
+   "gate_pass": true,
+   "coverage_by_lag_h": {
+    "0": 1.0,
+    "6": 0.8724082461123759,
+    "12": 0.8724082461123759,
+    "24": 0.8724082461123759,
+    "36": 0.7354710309074449,
+    "48": 0.7354710309074449
+   }
   },
   {
    "file": "w2_gate.json",
@@ -86,7 +94,15 @@
     "coverage": true,
     "unit": true
    },
-   "gate_pass": true
+   "gate_pass": true,
+   "coverage_by_lag_h": {
+    "0": 1.0,
+    "6": 0.8712065088458114,
+    "12": 0.8712065088458114,
+    "24": 0.8712065088458114,
+    "36": 0.6574302741037849,
+    "48": 0.6574302741037849
+   }
   },
   {
    "file": "w3_gate.json",
@@ -118,7 +134,15 @@
     "coverage": true,
     "unit": true
    },
-   "gate_pass": true
+   "gate_pass": true,
+   "coverage_by_lag_h": {
+    "0": 1.0,
+    "6": 0.9161171533102517,
+    "12": 0.9161171533102517,
+    "24": 0.9161171533102517,
+    "36": 0.7474278573720116,
+    "48": 0.7474278573720116
+   }
   },
   {
    "file": "w4_gate.json",
@@ -150,7 +174,15 @@
     "coverage": true,
     "unit": true
    },
-   "gate_pass": true
+   "gate_pass": true,
+   "coverage_by_lag_h": {
+    "0": 1.0,
+    "6": 0.8575571971297785,
+    "12": 0.8575571971297785,
+    "24": 0.8575571971297785,
+    "36": 0.6984906114957896,
+    "48": 0.6984906114957896
+   }
   }
  ],
  "total": {
@@ -645,5 +677,166 @@
   },
   "decision": "All three arms pass the numerical 120h checks in all four overlapping paths. base10 has 34 more fills and +$25.8 realized than base5; q8892 has 125 fewer fills but +$80.4 realized and the lowest worst maxDD, with one window exactly at the 200-fill floor. The differences are small and the windows overlap, so this does not establish a new winner. Do not modify or replace any running arm; the real 120h gate decides.",
   "caveat": "Immediate-resolution assumption and mark-to-market limitations apply equally to all arms; see top-level caveats."
+ },
+ "offset_windows_gate_time": {
+  "method": "Base5 2x gate-horizon replays offset to 03:24:45Z, matching the live base5 first-quote clock and therefore the actual 120h gate time of day.",
+  "windows": [
+   {
+    "file": "offset_w1_gate.json",
+    "start": "2026-10-14T03:24:45Z",
+    "end": "2026-10-19T03:24:45Z",
+    "fills": 224,
+    "buy_usd": 7339.987768960004,
+    "shares": 8826.424716,
+    "realized_usd": 1062.13375517,
+    "eq_mkt_end": 1078.13556444,
+    "maxdd_mkt": 683.4571991174972,
+    "maxdd_frac_cap": 0.09112762654899963,
+    "unit_c": 12.033567263590085,
+    "due_cost": 6496.43157672957,
+    "future_open_cost": 710.1471251300001,
+    "coverage_by_lag_h": {
+     "0": 1.0,
+     "6": 1.0,
+     "12": 1.0,
+     "24": 0.8708108116806329,
+     "36": 0.8708108116806329,
+     "48": 0.6275650459283617
+    },
+    "gate_checks": {
+     "fills": true,
+     "buy": true,
+     "realized": true,
+     "eq_mkt_noninverting": true,
+     "maxdd": true,
+     "unit": true
+    }
+   },
+   {
+    "file": "offset_w2_gate.json",
+    "start": "2026-10-15T03:24:45Z",
+    "end": "2026-10-20T03:24:45Z",
+    "fills": 246,
+    "buy_usd": 7149.6105361009995,
+    "shares": 8523.788927000005,
+    "realized_usd": 906.6752398019999,
+    "eq_mkt_end": 802.3645765439999,
+    "maxdd_mkt": 205.77847196000025,
+    "maxdd_frac_cap": 0.0274371295946667,
+    "unit_c": 10.636997790149518,
+    "due_cost": 5793.627382139433,
+    "future_open_cost": 1203.6097439030002,
+    "coverage_by_lag_h": {
+     "0": 1.0,
+     "6": 1.0,
+     "12": 1.0,
+     "24": 0.7438775065920713,
+     "36": 0.7438775065920713,
+     "48": 0.506914229063679
+    },
+    "gate_checks": {
+     "fills": true,
+     "buy": true,
+     "realized": true,
+     "eq_mkt_noninverting": true,
+     "maxdd": true,
+     "unit": true
+    }
+   },
+   {
+    "file": "offset_w3_gate.json",
+    "start": "2026-10-16T03:24:45Z",
+    "end": "2026-10-21T03:24:45Z",
+    "fills": 246,
+    "buy_usd": 7170.592152925003,
+    "shares": 8575.233324,
+    "realized_usd": 1003.9423672549998,
+    "eq_mkt_end": 908.0438343449998,
+    "maxdd_mkt": 343.8475676439999,
+    "maxdd_frac_cap": 0.04584634235253332,
+    "unit_c": 11.707464150802851,
+    "due_cost": 6585.305876991818,
+    "future_open_cost": 453.5209051800001,
+    "coverage_by_lag_h": {
+     "0": 1.0,
+     "6": 1.0,
+     "12": 1.0,
+     "24": 0.852359851106092,
+     "36": 0.852359851106092,
+     "48": 0.5440186280791749
+    },
+    "gate_checks": {
+     "fills": true,
+     "buy": true,
+     "realized": true,
+     "eq_mkt_noninverting": true,
+     "maxdd": true,
+     "unit": true
+    }
+   },
+   {
+    "file": "offset_w4_gate.json",
+    "start": "2026-10-17T03:24:45Z",
+    "end": "2026-10-22T03:24:45Z",
+    "fills": 245,
+    "buy_usd": 7487.280743656003,
+    "shares": 8949.354475999999,
+    "realized_usd": 933.1479282240003,
+    "eq_mkt_end": 966.7526952690004,
+    "maxdd_mkt": 458.96714197449865,
+    "maxdd_frac_cap": 0.06119561892993315,
+    "unit_c": 10.42698588737855,
+    "due_cost": 6490.589676810905,
+    "future_open_cost": 862.28748988,
+    "coverage_by_lag_h": {
+     "0": 1.0,
+     "6": 1.0,
+     "12": 1.0,
+     "24": 0.8739092707651925,
+     "36": 0.8739092707651925,
+     "48": 0.611812325942014
+    },
+    "gate_checks": {
+     "fills": true,
+     "buy": true,
+     "realized": true,
+     "eq_mkt_noninverting": true,
+     "maxdd": true,
+     "unit": true
+    }
+   }
+  ],
+  "total": {
+   "fills": 961,
+   "buy_usd": 29147.47120164201,
+   "shares": 34874.801443000004,
+   "realized_usd": 3905.899290451,
+   "eq_mkt_end": 3755.296670598,
+   "unit_c": 11.199774991794207,
+   "worst_maxdd_mkt": 683.4571991174972
+  },
+  "coverage_by_lag_h": {
+   "0": 1.0,
+   "6": 1.0,
+   "12": 1.0,
+   "24": 0.7438775065920713,
+   "36": 0.7438775065920713,
+   "48": 0.506914229063679
+  }
+ },
+ "coverage_risk": {
+  "finding": "At the actual 03:24:45Z gate clock, a 12h UMA resolution lag still leaves replay coverage at 100%, but a 24h lag leaves only 74.4%-87.4% coverage across the four offset windows. Historical 10-24 cohort coverage was 69.1% at +15.5h and 10-23 reached 97.8% only at about +34h. The 120h gate can therefore fail on settlement coverage even when fills, realized, eq_mkt and drawdown pass.",
+  "consequence": "Do not reinterpret a coverage-only 120h failure as an edge failure. Do not relax the 95% threshold. The 30d gate is the first checkpoint where settlement lag is unlikely to dominate; all running arms and parameters stay unchanged.",
+  "historical_cohort_evidence": {
+   "2026-10-24": {
+    "plus_10_0h": 0.378,
+    "plus_12_1h": 0.632,
+    "plus_15_5h": 0.691
+   },
+   "2026-10-23": {
+    "plus_21_8h": 0.908,
+    "plus_34_0h": 0.978
+   }
+  }
  }
 }

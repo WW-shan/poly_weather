@@ -507,6 +507,20 @@ def test_gate_settlement_coverage_excludes_future_markets():
     assert coverage['coverage'] == 0.5
 
 
+def test_coverage_lag_sensitivity_uses_end_times():
+    positions = {
+        'old': dict(yes=0.0, no=10.0, yes_cost=0.0, no_cost=8.0),
+        'mid': dict(yes=0.0, no=10.0, yes_cost=0.0, no_cost=8.0),
+        'new': dict(yes=0.0, no=10.0, yes_cost=0.0, no_cost=8.0),
+        'future': dict(yes=0.0, no=10.0, yes_cost=0.0, no_cost=8.0),
+    }
+    ends = {'old': 400000, 'mid': 490000, 'new': 498000, 'future': 600000}
+    cov = pr.coverage_lag_sensitivity(positions, ends, now=500000)
+    assert cov['0'] == 1.0
+    assert abs(cov['6'] - 8.0 / 24.0) < 1e-9
+    assert abs(cov['24'] - 8.0 / 24.0) < 1e-9
+
+
 def test_simulate_exposes_gate_equity_and_coverage(monkeypatch):
     out = run(False, monkeypatch)
     assert abs(out['eq_mkt_end'] - 3.0) < 1e-9, out
