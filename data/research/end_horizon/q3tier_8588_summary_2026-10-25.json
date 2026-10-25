@@ -1,0 +1,105 @@
+{
+ "generated_utc": "2026-10-25T02:55:00Z",
+ "method": "Eight independent 24h true shared-inventory replays 2026-10-14T12Z..2026-10-22T12Z, re-accounted against the current strict 0/1 settled_cache. q tiers: 10-share base quote in 0.85-0.88, 200-share base in 0.88-0.90, premium 67 in 0.90-0.92 at 3-12h. Low sleeve unchanged at 0.80-0.85 / 24-48h, size 300, low-first. Event bootstrap resamples city-date events (20,000 sims, seed 20261025).",
+ "ladder_note": "The three-level ladder keeps its original rung size below the base price. Therefore a 200-share base at 0.88 can leave 200-share rungs below 0.88, and a 67-share premium base at 0.90 can leave 67-share rungs below 0.90. The new increment is specifically the 5-10 share base quotes in 0.85-0.88, not a hard price-band size cap.",
+ "baseline_q8892": {
+  "fills": 607,
+  "buy_usd": 18055.062,
+  "shares": 22139.732,
+  "realized_usd": 2450.381,
+  "edge_c": 11.068,
+  "positive_windows": "8/8",
+  "worst_window_usd": 102.528,
+  "unresolved_cost_usd": 67.15,
+  "strict_bounds_usd": [2383.231, 2462.231],
+  "event_bootstrap_ci95_c": [7.893, 13.350],
+  "strict_bootstrap_ci95_c": [7.488, 13.142],
+  "events": 175,
+  "max_inv_usd": 2849.962,
+  "max_event_usd": 970.2,
+  "capacity_120h_linear_fills": 379.375
+ },
+ "tier_sweep_1x": {
+  "base10": {
+   "fills": 715,
+   "buy_usd": 18510.989,
+   "shares": 22470.017,
+   "realized_usd": 2508.294,
+   "edge_c": 11.163,
+   "positive_windows": "8/8",
+   "worst_window_usd": 107.272,
+   "unresolved_cost_usd": 67.15,
+   "strict_bounds_usd": [2441.144, 2520.144],
+   "event_bootstrap_ci95_c": [8.050, 13.412],
+   "strict_bootstrap_ci95_c": [7.614, 13.215],
+   "events": 199,
+   "max_inv_usd": 2973.212,
+   "max_event_usd": 970.2,
+   "capacity_120h_linear_fills": 446.875,
+   "marginal_vs_q8892": {"fills": 108, "shares": 330.285, "realized_usd": 57.914, "edge_c": 17.534}
+  },
+  "base25": {
+   "fills": 719,
+   "buy_usd": 18897.739,
+   "shares": 23104.811,
+   "realized_usd": 2511.552,
+   "edge_c": 10.870,
+   "positive_windows": "8/8",
+   "worst_window_usd": 108.125,
+   "strict_bounds_usd": [2444.402, 2523.402],
+   "event_bootstrap_ci95_c": [7.812, 13.099],
+   "strict_bootstrap_ci95_c": [7.408, 12.909],
+   "events": 200,
+   "max_inv_usd": 3046.195,
+   "marginal_vs_q8892": {"fills": 112, "shares": 965.079, "realized_usd": 61.171, "edge_c": 6.338}
+  },
+  "base50": {
+   "fills": 713,
+   "shares": 23340.229,
+   "realized_usd": 2481.598,
+   "edge_c": 10.632,
+   "positive_windows": "8/8",
+   "worst_window_usd": 108.125,
+   "strict_bounds_usd": [2414.448, 2493.448],
+   "event_bootstrap_ci95_c": [7.535, 12.924],
+   "events": 200,
+   "max_inv_usd": 3007.212,
+   "marginal_vs_q8892": {"shares": 1200.497, "realized_usd": 31.217, "edge_c": 2.600}
+  },
+  "base100": {
+   "fills": 715,
+   "shares": 23616.915,
+   "realized_usd": 2492.585,
+   "edge_c": 10.554,
+   "positive_windows": "8/8",
+   "worst_window_usd": 111.032,
+   "strict_bounds_usd": [2425.435, 2504.435],
+   "event_bootstrap_ci95_c": [7.432, 12.883],
+   "events": 200,
+   "max_inv_usd": 3085.857,
+   "marginal_vs_q8892": {"shares": 1477.183, "realized_usd": 42.204, "edge_c": 2.857}
+  }
+ },
+ "base10_queue_stress": {
+  "1x": {"fills": 715, "realized_usd": 2508.294, "edge_c": 11.163, "strict_bounds_usd": [2441.144, 2520.144], "positive_windows": "8/8"},
+  "2x": {"fills": 480, "buy_usd": 15202.063, "shares": 18247.609, "realized_usd": 2174.479, "edge_c": 11.917, "strict_bounds_usd": [2111.579, 2185.579], "event_bootstrap_ci95_c": [8.372, 14.303], "strict_bootstrap_ci95_c": [7.910, 14.096], "positive_windows": "8/8", "worst_window_usd": 120.278, "capacity_120h_linear_fills": 300.0},
+  "5x": {"fills": 277, "buy_usd": 10438.062, "shares": 12464.996, "realized_usd": 1731.599, "edge_c": 13.892, "strict_bounds_usd": [1681.449, 1740.449], "event_bootstrap_ci95_c": [11.125, 15.722], "positive_windows": "8/8", "worst_window_usd": 72.013, "capacity_120h_linear_fills": 173.125, "note": "fails 200-fill capacity floor"}
+ },
+ "oos": {
+  "10-13_base10_1x": {"fills": 23, "buy_usd": 1183.345, "shares": 1392.061, "realized_usd": 156.522, "edge_c": 11.244, "unresolved_cost_usd": 0.0},
+  "10-13_q8892_1x": {"fills": 23, "buy_usd": 1183.345, "shares": 1392.061, "realized_usd": 156.522, "edge_c": 11.244},
+  "10-22_base10_1x": {"fills": 34, "buy_usd": 392.146, "shares": 464.773, "realized_usd": 35.497, "edge_c": 7.637, "marginal_vs_q8892": {"fills": 7, "shares": 42.0, "realized_usd": 0.721, "edge_c": 1.716}},
+  "10-22_q8892_1x": {"fills": 27, "buy_usd": 376.866, "shares": 422.773, "realized_usd": 34.777, "edge_c": 8.226},
+  "10-22_base10_2x": {"fills": 20, "buy_usd": 252.659, "shares": 285.443, "realized_usd": 22.784, "edge_c": 7.982}
+ },
+ "decision": "base10 passes the preregistered eight-window promotion test and 2x capacity test, but the 10-22 OOS incremental tail is only +$0.72 / 1.72c, below the 3.83c gate. It is not a replacement for q8892. A separate forward A/B was started to decide whether the small tail has live value; q8892 remains unchanged.",
+ "forward_arm": {
+  "name": "shadow_combined_q3tier_b10_low_s300_c1000_lowfirst_8095",
+  "first_nonzero_quotes_utc": "2026-10-25T02:57:23Z",
+  "first_nonzero_quotes_cst": "2026-10-25T10:57:23+08:00",
+  "deadline_120h": "2026-10-30T02:57:23Z",
+  "deadline_30d": "2026-11-24T02:57:23Z",
+  "role": "falsification A/B for the 0.85-0.88 small-tail hypothesis; not a replacement for q8892"
+ },
+ "evidence": "data/research/end_horizon/q3tier_8588_2026-10-25/"
+}

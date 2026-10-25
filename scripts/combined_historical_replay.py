@@ -41,6 +41,12 @@ def main():
     ap.add_argument('--max-quotes', type=int, default=300)
     ap.add_argument('--q-size', type=float, default=None,
                     help='override the q sleeve size (default: live 200)')
+    ap.add_argument('--q-base-size', type=float, default=None,
+                    help='q base size below --q-fav-size-min')
+    ap.add_argument('--q-fav-size', type=float, default=None,
+                    help='q favourite size at/above --q-fav-size-min')
+    ap.add_argument('--q-fav-size-min', type=float, default=None,
+                    help='price floor for q favourite size')
     ap.add_argument('--q-max-leg', type=float, default=0.95)
     ap.add_argument('--q-min-leg', type=float, default=0.80)
     ap.add_argument('--q-min-hours', type=float, default=None)
@@ -93,7 +99,10 @@ def main():
                          q_max_hours=a.q_max_hours,
                          low_size=a.low_size, low_min_edge=a.low_min_edge,
                          low_min_leg=a.low_min_leg,
-                         low_max_leg=a.low_max_leg)
+                         low_max_leg=a.low_max_leg,
+                         q_base_size=a.q_base_size,
+                         q_fav_size=a.q_fav_size,
+                         q_fav_size_min=a.q_fav_size_min)
     cs.configure_priority(a.sleeve_priority.split('-'))
     for cfg in (cs.Q_CFG, cs.LOW_CFG):
         cfg['max_exposure'] = a.exposure
@@ -130,7 +139,9 @@ def main():
         config=dict(exposure=a.exposure, max_event=a.max_event,
                     max_quotes=a.max_quotes, q_max_leg=a.q_max_leg,
                     q_min_leg=a.q_min_leg,
-                    q_size=a.q_size,
+                    q_size=a.q_size, q_base_size=a.q_base_size,
+                    q_fav_size=a.q_fav_size,
+                    q_fav_size_min=a.q_fav_size_min,
                     sleeve_priority=a.sleeve_priority,
                     low_size=a.low_size, low_min_edge=a.low_min_edge,
                     low_min_leg=a.low_min_leg, low_max_leg=a.low_max_leg,

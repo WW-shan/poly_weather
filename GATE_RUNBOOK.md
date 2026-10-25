@@ -34,6 +34,10 @@
 - **长期先验 A/B（q200 + low-first）**：
   `shadow_combined_q8590_low_s300_c1000_q200_lowfirst_8095`
   （q200、低带优先；八窗 10.84c、2× 11.86c、目标先验重估约 8.04c）
+- **小尾段 q 分层 A/B**：`shadow_combined_q3tier_b10_low_s300_c1000_lowfirst_8095`
+  （q 0.85–0.88 base size 10；0.88–0.90 size 200；0.90–0.92 premium 67；
+  八窗 715 fills / +$2,508.29 / 11.16c / 8-of-8；2× 480 fills / 11.92c。
+  10-22 OOS 的增量只有 +$0.72，故这是证伪臂，不替换 q8892）
 - 低带、fair-value、nowcast 事件、max24/max48、盘口/时间过滤均不晋级
 
 ## 时间点（CST）
@@ -61,6 +65,7 @@
 | combined_q8590_low_s300_c1000_q25_lowfirst 首个非零报价后 120h/30d | **2026-10-30 08:54 / 2026-11-24 08:54**，独立判定 |
 | combined_q8590_low_s300_c1000_q200_lowfirst 首个非零报价后 120h/30d | **2026-10-30 09:10 / 2026-11-24 09:10**，独立判定 |
 | combined_q8892_low_s300_c1000_q200_lowfirst 首个非零报价后 120h/30d | **2026-10-30 09:47 / 2026-11-24 09:47**，独立判定 |
+| combined_q3tier_b10_low_s300_c1000_lowfirst 首个非零报价后 120h/30d | **2026-10-30 10:57 / 2026-11-24 10:57**，独立判定 |
 
 ## 每次 gate 前先跑
 
@@ -80,6 +85,7 @@ python3 scripts/ledger_audit.py --state-dir data/shadow_combined_q8590_low_s300_
 python3 scripts/ledger_audit.py --state-dir data/shadow_combined_q8590_low_s300_c1000_q25_lowfirst_8095
 python3 scripts/ledger_audit.py --state-dir data/shadow_combined_q8590_low_s300_c1000_q200_lowfirst_8095
 python3 scripts/ledger_audit.py --state-dir data/shadow_combined_q8892_low_s300_c1000_q200_lowfirst_8095
+python3 scripts/ledger_audit.py --state-dir data/shadow_combined_q3tier_b10_low_s300_c1000_lowfirst_8095
 python3 scripts/forward_band_report.py --since 2026-10-24T02:09:43Z \
   --json data/snapshots/forward_band_q200_120h.json \
   data/shadow_h12q200m3c500_8095
