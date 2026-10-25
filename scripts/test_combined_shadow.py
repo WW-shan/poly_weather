@@ -284,6 +284,23 @@ def test_combined_fill_respects_shared_event_cap():
                for p in st['positions'].values()) <= 150.0 + 1e-9
 
 
+def test_event_cap_is_reserved_before_rows_rest():
+    slug = 'highest-temperature-in-x-on-october-13-2026-20c'
+    rows = [
+        _row('c1', 'no', 0.50, 300.0),
+        _row('c2', 'no', 0.50, 300.0),
+    ]
+    rows[0]['sleeve_sizes'] = {'q': 200.0, 'low': 100.0}
+    kept, trimmed = shadow.cap_rows_by_event(
+        rows, {'p': dict(yes_cost=400.0, no_cost=0.0)},
+        {'c1': {'slug': slug}, 'c2': {'slug': slug}},
+        500.0, books_last={'p': {'slug': slug}})
+    assert [r['cond'] for r in kept] == ['c1']
+    assert kept[0]['size'] == 200.0
+    assert abs(sum(kept[0]['sleeve_sizes'].values()) - 200.0) < 1e-9
+    assert [r['reason'] for r in trimmed] == ['resized', 'dropped']
+
+
 def test_combined_fill_respects_shared_exposure_cap():
     intervals = [
         dict(cond='c1', leg='no', price=0.80, size=100.0, remaining=100.0,
@@ -316,6 +333,7 @@ def main():
     test_sleeve_overrides_are_opt_in()
     test_configure_priority_is_opt_in_and_validated()
     test_combined_fill_respects_shared_event_cap()
+    test_event_cap_is_reserved_before_rows_rest()
     test_combined_fill_respects_shared_exposure_cap()
     print('combined shadow tests: OK')
 

@@ -464,6 +464,10 @@ def main():
     os.makedirs(shadow.SHADOW, exist_ok=True)
 
     st = shadow.load_state()
+    stale = shadow.expire_stale_intervals(st, cycle=a.cycle)
+    if stale:
+        print(f'stale intervals expired after gap: {stale} '
+              f'(gap {st.get("gap_seconds", 0)}s)', flush=True)
     pre = load_prewarm(st)
     st['_amap'] = open_index()
     kind, n = shadow.reconcile_events_file(st)
@@ -559,6 +563,11 @@ def main():
         remaining = max(0.0, float(a.max_exposure) - inv_cost)
         rows, used = quote_combined(books, tok, vol, pys, st, tick, remaining,
                                     a.max_quotes)
+        rows, _event_trimmed = shadow.cap_rows_by_event(
+            rows, st.get('positions'), books, a.max_event,
+            min_size=shadow.CFG.get('min_size', 5),
+            books_last=st.get('_books_last'))
+        used = sum(float(row['price']) * float(row['size']) for row in rows)
         nq = 0
         for row in rows:
             cond, leg, px = row['cond'], row['leg'], float(row['price'])
@@ -604,6 +613,7 @@ def main():
         eq_mkt, eq_wx = mark_equity(st, books, pys)
         st['eq_mkt'] = round(eq_mkt, 2)
         st['eq_wx'] = round(eq_wx, 2)
+        st['last_cycle_ts'] = int(time.time())
         ev.flush()
         st['ev_size'] = os.path.getsize(shadow.events_path())
         shadow.save_state(st)

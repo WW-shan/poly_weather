@@ -240,13 +240,6 @@ def run_cycle(client, live_mode, st, ctx=None, loader=None, cfg=None,
             st.pop('_pending_ts', None)
             st.pop('_pending_trade_keys', None)
 
-    if do_redeem:
-        if live_mode:
-            if st['cycle'] == 1 or st['cycle'] % max(1, int(redeem_every)) == 0:
-                live.redeem_resolved(client, dry=False)
-        else:
-            live.redeem_resolved(client, dry=True)
-
     if live_mode:
         inv = live.inventory_from_positions(
             live.fetch_positions(client, user=live._funder(client)))
@@ -290,6 +283,16 @@ def run_cycle(client, live_mode, st, ctx=None, loader=None, cfg=None,
             client, out['kept'], live_mode, managed=managed,
             preserve_partial=True,
             quote_meta=st.setdefault('quote_meta', {}))
+    # Paper settles AFTER its quote cycle; redeeming before the quote plan
+    # makes the live desk pause on a slow on-chain transaction and use a
+    # different inventory snapshot.  Keep the same order here: quote/reconcile
+    # first, redeem last, and let the next cycle see the updated inventory.
+    if do_redeem:
+        if live_mode:
+            if st['cycle'] == 1 or st['cycle'] % max(1, int(redeem_every)) == 0:
+                live.redeem_resolved(client, dry=False)
+        else:
+            live.redeem_resolved(client, dry=True)
     out.update(live_mode=live_mode, placed=placed, cycle=st['cycle'])
     return out
 

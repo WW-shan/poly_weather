@@ -118,6 +118,22 @@ def test_event_cap_drops_remainder_below_exchange_minimum():
     assert len(trimmed) == 1 and trimmed[0]['reason'] == 'dropped'
 
 
+def test_event_cap_scales_shared_sleeve_ownership():
+    books = {'c1': {'slug': 'highest-temperature-in-nyc-on-october-25-2026'}}
+    positions = {'p1': dict(yes_cost=400.0, no_cost=0.0)}
+    intents = [dict(cond='c1', leg='no', token='t1', price=0.50, size=300.0,
+                    sleeves=['q', 'low'],
+                    sleeve_sizes={'q': 200.0, 'low': 100.0})]
+    kept, trimmed = p.cap_intents_by_event(
+        intents, positions, books, 500.0,
+        books_last={'p1': {'slug': books['c1']['slug']}})
+    assert len(kept) == 1 and len(trimmed) == 1
+    assert kept[0]['size'] == 200.0
+    assert abs(kept[0]['sleeve_sizes']['q'] - 400.0 / 3) < 1e-9
+    assert abs(kept[0]['sleeve_sizes']['low'] - 200.0 / 3) < 1e-9
+    assert abs(sum(kept[0]['sleeve_sizes'].values()) - kept[0]['size']) < 1e-9
+
+
 def test_order_size_is_floored_to_exchange_precision():
     cond = '0xabc'
     rows = [dict(cond=cond, leg='no', price=0.50, size=12.349)]
@@ -133,5 +149,6 @@ if __name__ == '__main__':
     test_rows_to_intents_dedupes_equal_levels()
     test_shared_event_cap_before_orders()
     test_event_cap_drops_remainder_below_exchange_minimum()
+    test_event_cap_scales_shared_sleeve_ownership()
     test_order_size_is_floored_to_exchange_precision()
     print('combined live preview: OK')

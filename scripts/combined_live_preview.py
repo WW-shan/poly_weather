@@ -210,9 +210,7 @@ def profile_defaults(name):
 
 
 def event_of(cond, books, positions=None, books_last=None):
-    b = ((books or {}).get(cond) or (books_last or {}).get(cond) or {})
-    slug = b.get('slug') or ((positions or {}).get(cond) or {}).get('slug')
-    return shadow.event_key(slug) if slug else cond
+    return shadow.condition_event(cond, books, positions, books_last)
 
 
 def event_costs(intents, positions, books, books_last=None):
@@ -238,39 +236,9 @@ def cap_intents_by_event(intents, positions, books, max_event,
     row does not fit, resize it down to the remaining room if that leaves at
     least the exchange minimum; otherwise drop it.
     """
-    if max_event is None:
-        return list(intents or ()), []
-    costs = {}
-    for cond, pos in (positions or {}).items():
-        ev = event_of(cond, books, positions, books_last)
-        costs[ev] = costs.get(ev, 0.0) + \
-            float(pos.get('yes_cost', 0.0)) + float(pos.get('no_cost', 0.0))
-
-    kept, trimmed = [], []
-    for intent in intents or ():
-        ev = event_of(intent['cond'], books, positions, books_last)
-        price = float(intent['price'])
-        size = float(intent['size'])
-        room = max(0.0, float(max_event) - costs.get(ev, 0.0))
-        cost = price * size
-        if cost <= room + 1e-9:
-            kept.append(intent)
-            costs[ev] = costs.get(ev, 0.0) + cost
-            continue
-
-        factor = 10 ** SIZE_DECIMALS
-        fit = math.floor((room / price if price > 1e-12 else 0.0)
-                         * factor + 1e-9) / factor
-        if fit >= float(min_size) - 1e-9:
-            adjusted = dict(intent, size=fit)
-            kept.append(adjusted)
-            costs[ev] = costs.get(ev, 0.0) + price * fit
-            trimmed.append(dict(intent, event=ev, room=round(room, 6),
-                                kept_size=fit, reason='resized'))
-        else:
-            trimmed.append(dict(intent, event=ev, room=round(room, 6),
-                                reason='dropped'))
-    return kept, trimmed
+    return shadow.cap_rows_by_event(
+        intents, positions, books, max_event, min_size=min_size,
+        books_last=books_last, size_decimals=SIZE_DECIMALS)
 
 
 def _merge_sleeves(dst, row):
@@ -354,11 +322,16 @@ def build_intents(books, tok, vol, tick, pys, st, cfg):
     rows, rows_notional = cs.quote_combined(
         books, tok, vol, pys, st, tick, budget,
         max_quotes=cfg['max_quotes'])
+    rows, row_trimmed = shadow.cap_rows_by_event(
+        rows, positions, books, cfg['max_event'],
+        min_size=5.0, books_last=st.get('_books_last'),
+        size_decimals=SIZE_DECIMALS)
     intents, off_grid, undersized, duplicates = rows_to_intents(
         rows, tick, tok)
-    kept, trimmed = cap_intents_by_event(
+    kept, intent_trimmed = cap_intents_by_event(
         intents, positions, books, cfg['max_event'],
         books_last=st.get('_books_last'))
+    trimmed = row_trimmed + intent_trimmed
     kept_notional = sum(float(intent['price']) * float(intent['size'])
                         for intent in kept)
     costs = event_costs(kept, positions, books, st.get('_books_last'))
@@ -422,6 +395,7 @@ def preview(state_dir, cfg=None):
     state = prepare_state(state, state.get('positions') or {}, tok, books)
     out = build_intents(books, tok, vol, tick, pys, state, cfg)
     parity = compare_rows_to_intervals(out['rows'], active)
+    kept_parity = compare_rows_to_intervals(out['kept'], active)
     return dict(
         state_dir=state_dir,
         snapshot_ts=int(snapshot_ts),
@@ -448,6 +422,7 @@ def preview(state_dir, cfg=None):
                      if 'low' in (row.get('sleeves') or [])),
         shadow_active=len(active),
         row_parity=parity,
+        kept_parity=kept_parity,
         intents_sample=out['kept'][:8],
         event_trimmed_sample=out['trimmed'][:5],
         note='READ-ONLY preview; no orders placed or signed',

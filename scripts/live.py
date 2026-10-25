@@ -450,6 +450,10 @@ def cancel_opposite(client, tok, fill, pmap=None):
         return -1
     if not orders:
         return 0
+    if any(not _g(o, 'id', 'order_id') for o in orders):
+        print(f"  fill {asset[:12]} -> condition cancel has an order without id; "
+              "NOT protected")
+        return -1
     try:
         n, fails = cancel_result(client.cancel_orders(
             order_ids=[str(_g(o, 'id', 'order_id')) for o in orders]))
@@ -482,18 +486,24 @@ def _remaining(o):
     partial fill leaves ``remaining = original - matched``.  Older fakes may
     carry ``remaining_size`` or ``size`` directly.
     """
-    for name in ('remaining_size', 'size'):
-        v = getattr(o, name, None)
-        if v is not None:
-            try:
-                return max(0.0, float(v))
-            except (TypeError, ValueError):
-                pass
+    v = getattr(o, 'remaining_size', None)
+    if v is not None:
+        try:
+            return max(0.0, float(v))
+        except (TypeError, ValueError):
+            pass
     orig = getattr(o, 'original_size', None)
     matched = getattr(o, 'size_matched', None)
     if orig is not None:
         try:
             return max(0.0, float(orig) - float(matched or 0))
+        except (TypeError, ValueError):
+            pass
+    # Older clients expose only `size`; in that shape it IS the remainder.
+    v = getattr(o, 'size', None)
+    if v is not None:
+        try:
+            return max(0.0, float(v))
         except (TypeError, ValueError):
             pass
     return 0.0

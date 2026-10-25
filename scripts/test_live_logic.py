@@ -279,6 +279,20 @@ def test_reconcile_preserve_partial_matches_paper_sticky():
     print("reconcile: combined sticky preserves residual size : OK")
 
 
+def test_remaining_prefers_original_minus_matched_over_size():
+    """Some clients expose `size` as the ORIGINAL amount alongside matched."""
+    class O:
+        original_size = 10
+        size_matched = 7
+        size = 10
+    assert live._remaining(O()) == 3
+
+    class Legacy:
+        size = 4
+    assert live._remaining(Legacy()) == 4
+    print("remaining size precedence          : OK")
+
+
 def test_reconcile_blocks_when_cancel_target_has_no_order_id():
     class MissingId(FakeClient):
         def cancel_orders(self, *, order_ids):
@@ -735,6 +749,8 @@ def main():
     test_reconcile()
     test_reconcile_blocks_when_cancel_target_has_no_order_id()
     test_reconcile_tops_up_partial_fill()
+    test_reconcile_preserve_partial_matches_paper_sticky()
+    test_remaining_prefers_original_minus_matched_over_size()
     test_fill_detection()
     test_funder()
     test_preflight()
