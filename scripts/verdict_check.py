@@ -83,13 +83,30 @@ def check_marker(cohort, report_path, in_chain=False):
         meta = json.load(open(done + '.json'))
     except Exception as e:
         return False, f"{done}.json unreadable: {type(e).__name__}"
+    if not isinstance(meta, dict):
+        return False, f"{done}.json is not an object"
+    if str(meta.get('cohort') or '') != str(cohort):
+        return False, (f"{done}.json cohort {meta.get('cohort')!r} "
+                       f"does not match {cohort!r}")
+    try:
+        n_open = int(meta.get('n_open'))
+        n_res = int(meta.get('n_resolved'))
+    except (TypeError, ValueError):
+        return False, f"{done}.json has invalid n_open/n_resolved"
+    if n_open < 0 or n_res < 0 or n_res > n_open:
+        return False, f"{done}.json has impossible counts {n_res}/{n_open}"
+    declared = meta.get('report')
+    if declared and os.path.normpath(str(declared)) != os.path.normpath(report_path):
+        return False, f"{done}.json report {declared!r} != {report_path!r}"
     if not os.path.exists(report_path):
         return False, f"{report_path} missing"
     text = open(report_path).read()
-    tail = [l for l in text.splitlines() if l.strip()][-1].strip()
+    lines = [l for l in text.splitlines() if l.strip()]
+    if not lines:
+        return False, f"{report_path} is empty"
+    tail = lines[-1].strip()
     if tail != 'end of report':
         return False, f"report tail is {tail!r}, not 'end of report'"
-    n_open, n_res = meta.get('n_open'), meta.get('n_resolved')
     pct = 100 * n_res / n_open if n_open else 0
     return True, (f"n_open={n_open} n_resolved={n_res} ({pct:.0f}%); "
                   f"tail: end of report; report {len(text.splitlines())} lines")
@@ -104,8 +121,11 @@ def check_ledger(secs):
         return False, "no 'ledger audit: OK' line"
     arms = re.findall(r'^=== (data/\S+):', body, re.M)
     pairs = re.findall(r'real mismatches:\s*(\d+)\s+stale-replay conds:\s*(\d+)', body)
-    if len(pairs) < 2:
-        return False, f"only {len(pairs)} arm summary line(s)"
+    if len(arms) < 2 or len(pairs) != len(arms):
+        return False, (f"arm headers/summary mismatch: {len(arms)} header(s), "
+                       f"{len(pairs)} summary line(s)")
+    if not {'data/shadow', 'data/shadow_vg'}.issubset(set(arms)):
+        return False, f"required arms missing from {arms}"
     bad = [f"{a}: real={r} stale={s}" for a, (r, s) in zip(arms, pairs)
            if int(r) or int(s)]
     if bad:
@@ -204,9 +224,24 @@ def check_adjudicate(secs):
         return False, f"only {len(totals)} REALIZED TOTAL line(s)"
     if '--- verdict (realized+settled, NOT eq_wx) ---' not in body:
         return False, "verdict block missing"
-    mm = re.search(r'value-gate minus symmetric:\s*\$([+-]?[\d.]+)\s+->\s+([A-Z ]+) WINS', body)
+    mm = re.search(r'value-gate minus symmetric:\s*\$([+-]?[\d.]+)\s+->\s+'
+                   r'(VALUE GATE WINS|SYMMETRIC WINS|tie)', body)
     if not mm:
         return False, "A/B verdict line missing"
+    try:
+        sym_total, vg_total = float(totals[0]), float(totals[1])
+        delta = float(mm.group(1))
+    except ValueError:
+        return False, "A/B totals or delta are not numeric"
+    if abs((vg_total - sym_total) - delta) > 0.02:
+        return False, (f"A/B delta {delta:+.2f} does not match totals "
+                       f"({vg_total:+.2f} - {sym_total:+.2f} = "
+                       f"{vg_total - sym_total:+.2f})")
+    want = ('VALUE GATE WINS' if delta > 0 else
+            'SYMMETRIC WINS' if delta < 0 else 'tie')
+    got = mm.group(2).strip()
+    if got != want:
+        return False, f"A/B verdict {got} contradicts delta {delta:+.2f}"
     cap = re.search(r'capital view \(overlap window[^)]*\):\s*'
                     r'\+?(-?[\d.]+)% vs \+?(-?[\d.]+)%\s*->\s*(.+)', body)
     fifo = body.count('FIFO(2h)')

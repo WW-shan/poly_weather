@@ -213,12 +213,37 @@ def main():
         _, ok, detail = mutate(GOOD.replace(
             'end of report', 'INCOMPLETE: failed steps -> equity_curve'))[0]
         assert not ok and 'end of report' in detail, detail
+        open('data/post_settle_2026-10-15.txt', 'w').close()
+        _, ok, detail = nodes('')[0]
+        assert not ok and 'empty' in detail, detail
+        open('data/post_settle_2026-10-15.txt', 'w').write(GOOD)
+
+        # node 1: the marker must be an object for THIS cohort.
+        marker = 'data/post_settle_2026-10-15.done.json'
+        with open(marker, 'w') as fh:
+            json.dump([], fh)
+        _, ok, detail = nodes(GOOD)[0]
+        assert not ok and 'not an object' in detail, detail
+        with open(marker, 'w') as fh:
+            json.dump(dict(cohort='2026-10-14T12:00:00Z', n_open=186,
+                           n_resolved=186,
+                           report='data/post_settle_2026-10-15.txt'), fh)
+        _, ok, detail = nodes(GOOD)[0]
+        assert not ok and 'does not match' in detail, detail
+        json.dump(dict(cohort=COHORT, time=1, n_open=186, n_resolved=186,
+                       report='data/post_settle_2026-10-15.txt'),
+                  open(marker, 'w'))
 
         # node 2: a real ledger mismatch must fail
         bad = GOOD.replace('real mismatches: 0   stale-replay conds: 0   rounding-only: 99',
                            'real mismatches: 3   stale-replay conds: 0   rounding-only: 99')
         _, ok, detail = mutate(bad)[1]
         assert not ok and 'real=3' in detail, detail
+        # node 2: summary lines without the two required arm headers must fail
+        bad = GOOD.replace(
+            '=== data/shadow_vg: events since 10-15 11:01:55 (state cycle 990, ev_size 1)\n', '')
+        _, ok, detail = mutate(bad)[1]
+        assert not ok and 'header' in detail, detail
 
         # node 3: model column empty -> criterion 1 has no sample
         _, ok, detail = mutate(GOOD.replace('model $ 760.44', 'model $   0.00')
@@ -246,11 +271,39 @@ def main():
         assert not ok and 'A/B verdict' in detail, detail
         # node 4: a positive signed delta is valid (adjudicate prints $+N)
         positive = GOOD.replace(
+            '---> REALIZED TOTAL (merges+settled) $+295.40   vs eq_wx $+700.00',
+            '---> REALIZED TOTAL (merges+settled) $+250.37   vs eq_wx $+700.00')
+        positive = positive.replace(
+            '---> REALIZED TOTAL (merges+settled) $+250.37   vs eq_wx $+900.00',
+            '---> REALIZED TOTAL (merges+settled) $+295.40   vs eq_wx $+900.00')
+        positive = positive.replace(
             '  value-gate minus symmetric: $-45.03  -> SYMMETRIC WINS',
             '  value-gate minus symmetric: $+45.03  -> VALUE GATE WINS')
         _, ok, detail = mutate(positive)[3]
         assert ok, detail
         assert 'VALUE GATE' in detail, detail
+        # node 4: delta must equal vg_total - sym_total
+        bad = GOOD.replace('value-gate minus symmetric: $-45.03',
+                           'value-gate minus symmetric: $-40.00')
+        _, ok, detail = mutate(bad)[3]
+        assert not ok and 'does not match totals' in detail, detail
+        # node 4: winner text must agree with the sign of the delta
+        bad = GOOD.replace('value-gate minus symmetric: $-45.03  -> SYMMETRIC WINS',
+                           'value-gate minus symmetric: $-45.03  -> VALUE GATE WINS')
+        _, ok, detail = mutate(bad)[3]
+        assert not ok and 'contradicts delta' in detail, detail
+        # node 4: an exact tie is a valid adjudicate outcome.
+        tie = GOOD.replace(
+            '---> REALIZED TOTAL (merges+settled) $+295.40   vs eq_wx $+700.00',
+            '---> REALIZED TOTAL (merges+settled) $+250.37   vs eq_wx $+700.00')
+        tie = tie.replace(
+            '---> REALIZED TOTAL (merges+settled) $+250.37   vs eq_wx $+900.00',
+            '---> REALIZED TOTAL (merges+settled) $+250.37   vs eq_wx $+900.00')
+        tie = tie.replace(
+            'value-gate minus symmetric: $-45.03  -> SYMMETRIC WINS',
+            'value-gate minus symmetric: $+0.00  -> tie')
+        _, ok, detail = mutate(tie)[3]
+        assert ok and 'tie' in detail, detail
 
         # node 5: scorecard section removed
         start = GOOD.index('$ python3 scripts/gate_scorecard.py')
