@@ -1,0 +1,117 @@
+{
+ "method": "Eight fixed base5 1x windows; fills counted by fill timestamp relative to window start",
+ "windows": 8,
+ "first_fill_hours": [
+  10.025,
+  1.55,
+  5.433333333333334,
+  2.908333333333333,
+  4.491666666666666,
+  7.391666666666667,
+  5.775,
+  7.025
+ ],
+ "first_fill_median_h": 5.604166666666667,
+ "cumulative": [
+  {
+   "age_h": 1,
+   "avg_fills": 0,
+   "median_fills": 0.0,
+   "p25": 0,
+   "p75": 0,
+   "min": 0,
+   "max": 0
+  },
+  {
+   "age_h": 1.5,
+   "avg_fills": 0,
+   "median_fills": 0.0,
+   "p25": 0,
+   "p75": 0,
+   "min": 0,
+   "max": 0
+  },
+  {
+   "age_h": 3,
+   "avg_fills": 0.5,
+   "median_fills": 0.0,
+   "p25": 0,
+   "p75": 0,
+   "min": 0,
+   "max": 2
+  },
+  {
+   "age_h": 6,
+   "avg_fills": 1.875,
+   "median_fills": 1.0,
+   "p25": 0,
+   "p75": 3,
+   "min": 0,
+   "max": 5
+  },
+  {
+   "age_h": 9,
+   "avg_fills": 4.625,
+   "median_fills": 5.0,
+   "p25": 3,
+   "p75": 6,
+   "min": 0,
+   "max": 8
+  },
+  {
+   "age_h": 10,
+   "avg_fills": 5,
+   "median_fills": 5.5,
+   "p25": 3,
+   "p75": 6,
+   "min": 0,
+   "max": 10
+  },
+  {
+   "age_h": 12,
+   "avg_fills": 11.125,
+   "median_fills": 8.5,
+   "p25": 4,
+   "p75": 10,
+   "min": 3,
+   "max": 38
+  },
+  {
+   "age_h": 15,
+   "avg_fills": 30.625,
+   "median_fills": 31.0,
+   "p25": 13,
+   "p75": 37,
+   "min": 4,
+   "max": 61
+  },
+  {
+   "age_h": 18,
+   "avg_fills": 58.875,
+   "median_fills": 55.5,
+   "p25": 44,
+   "p75": 70,
+   "min": 43,
+   "max": 82
+  },
+  {
+   "age_h": 21,
+   "avg_fills": 77.125,
+   "median_fills": 73.5,
+   "p25": 62,
+   "p75": 80,
+   "min": 59,
+   "max": 115
+  },
+  {
+   "age_h": 24,
+   "avg_fills": 84.375,
+   "median_fills": 79.5,
+   "p25": 67,
+   "p75": 88,
+   "min": 66,
+   "max": 120
+  }
+ ],
+ "conclusion": "Zero fills at 1.5h is normal: historical average cumulative fills is 0 at 1.5h, 1.88 at 6h, 4.62 at 9h, 11.1 at 12h, and 84.4 at 24h."
+}
