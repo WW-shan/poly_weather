@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Run the pre-registered 10-23 -> 10-24 OOS once coverage reaches 95%.
 
-The watcher refreshes resolutions for markets ending by the cohort cutoff,
-then runs frozen 1x/2x true shared-inventory replays for base5, base10 and
-q8892.  It writes a marker only after every replay succeeds; no marks or
-near-0/1 outcomes are used.
+The low sleeve can buy markets with 24-48h remaining anywhere in the 24h
+trading window, so its final settlement cohort can be 2026-10-25T12Z even
+though the replay itself ends at 2026-10-24T12Z.  The watcher therefore
+requires both cohorts to reach 95% before running the frozen 1x/2x true
+shared-inventory replays for base5, base10 and q8892.  It writes a marker only
+after every replay succeeds; no marks or near-0/1 outcomes are used.
 """
 import argparse
 import datetime as dt
@@ -22,17 +24,25 @@ import cohort_coverage as cc
 
 
 COHORT = '2026-10-24T12:00:00Z'
+REQUIRED_COHORTS = (COHORT, '2026-10-25T12:00:00Z')
 START = '2026-10-23T12:00:00Z'
 END = '2026-10-24T12:00:00Z'
 SETTLE_CUTOFF = '2026-10-27T12:00:00Z'
 DEFAULT_THRESHOLD = 0.95
 
 
-def coverage_ready(rows, cohort, threshold):
-    for row in rows:
-        if row.get('end') == cohort:
-            return float(row.get('coverage') or 0.0) >= float(threshold)
-    return False
+def coverage_ready(rows, cohorts, threshold):
+    """True only when every required settlement cohort clears the threshold.
+
+    ``cohorts`` may be one ISO string (legacy callers/tests) or a sequence.
+    Missing rows fail closed so a partial coverage report cannot unlock OOS.
+    """
+    required = (cohorts,) if isinstance(cohorts, str) else tuple(cohorts)
+    by_end = {row.get('end'): row for row in rows if row.get('end')}
+    return bool(required) and all(
+        end in by_end and
+        float(by_end[end].get('coverage') or 0.0) >= float(threshold)
+        for end in required)
 
 
 def common_args():
@@ -76,16 +86,16 @@ def build_commands(out_dir):
     return out
 
 
-def load_coverage():
+def load_coverage(cohort=COHORT):
     cache = json.load(open('data/settled_cache.json')) if os.path.exists(
         'data/settled_cache.json') else {}
     due = cc.load_due('data/tape/universe_hist.jsonl', 'highest')
-    return cc.coverage_for(due, cache, COHORT)
+    return cc.coverage_for(due, cache, cohort)
 
 
 def refresh_resolutions():
     cmd = [sys.executable, 'scripts/fetch_resolutions.py', '--family',
-           'highest', '--cutoff', '2026-10-24T12:00:00Z', '--workers', '4']
+           'highest', '--cutoff', REQUIRED_COHORTS[-1], '--workers', '4']
     p = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True,
                        timeout=900)
     print(p.stdout.strip(), flush=True)
@@ -129,9 +139,9 @@ def main():
     while True:
         if not a.no_refresh:
             refresh_resolutions()
-        row = load_coverage()
-        print(dt.datetime.now(dt.timezone.utc).isoformat(), row, flush=True)
-        if coverage_ready([row], COHORT, a.threshold):
+        rows = [load_coverage(cohort) for cohort in REQUIRED_COHORTS]
+        print(dt.datetime.now(dt.timezone.utc).isoformat(), rows, flush=True)
+        if coverage_ready(rows, REQUIRED_COHORTS, a.threshold):
             commands = build_commands(a.out_dir)
             logs = {}
             for label, cmd in commands:
@@ -147,7 +157,8 @@ def main():
             payload = {
                 'cohort': COHORT, 'window_start': START,
                 'window_end': END, 'settle_cutoff': SETTLE_CUTOFF,
-                'coverage': row, 'threshold': a.threshold,
+                'required_cohorts': list(REQUIRED_COHORTS),
+                'coverage': rows, 'threshold': a.threshold,
                 'arms': summarize_outputs(commands), 'logs': logs,
                 'generated_utc': dt.datetime.now(dt.timezone.utc).isoformat(),
             }

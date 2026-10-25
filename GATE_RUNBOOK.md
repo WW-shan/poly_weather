@@ -74,8 +74,10 @@
 ## 10-23→24 正式 OOS（自动）
 
 预注册：`data/research/end_horizon/prereg_oos_1023_1024_2026-10-25.json`。
-当 cohort `2026-10-24T12:00:00Z` 的全 highest universe 真实 0/1 覆盖达到
-95% 时，自动回放 base5/base10/q8892 的 1×/2×：
+低带 sleeve 是 24–48h，在 10-23→24 窗口内可持有到 10-25T12Z，因此必须
+等 **`2026-10-24T12:00:00Z` 与 `2026-10-25T12:00:00Z` 两个 cohort 各自**
+的全 highest universe 真实 0/1 覆盖达到 **95%**，才自动回放
+base5/base10/q8892 的 1×/2×（缺任一 cohort 都 fail closed）：
 
 ```bash
 python3 scripts/oos_watch.py --poll 600

@@ -8,6 +8,16 @@
     "full_highest_universe_coverage_min": 0.95,
     "strict_resolution_only": true
   },
+  "trigger_amendment": {
+    "amended_at": "2026-10-25T05:21:10Z",
+    "reason": "The low sleeve accepts 24-48h markets throughout the 24h replay window, so it can hold markets ending at 2026-10-25T12:00:00Z. Triggering on the 10-24 cohort alone could declare the OOS complete with unresolved low-sleeve legs.",
+    "required_cohorts": [
+      "2026-10-24T12:00:00Z",
+      "2026-10-25T12:00:00Z"
+    ],
+    "full_highest_universe_coverage_min_each": 0.95,
+    "no_replay_result_observed_before_amendment": true
+  },
   "window": {
     "start": "2026-10-23T12:00:00Z",
     "end": "2026-10-24T12:00:00Z",

@@ -16,6 +16,22 @@ def test_coverage_ready_requires_the_target_cohort():
     assert ow.coverage_ready(rows, '2026-10-24T12:00:00Z', 0.95) is False
 
 
+def test_coverage_ready_requires_every_low_sleeve_cohort():
+    rows = [
+        {'end': '2026-10-24T12:00:00Z', 'coverage': 0.99},
+        {'end': '2026-10-25T12:00:00Z', 'coverage': 0.95},
+    ]
+    assert ow.REQUIRED_COHORTS == ('2026-10-24T12:00:00Z',
+                                   '2026-10-25T12:00:00Z')
+    assert ow.coverage_ready(rows, ow.REQUIRED_COHORTS, 0.95) is True
+
+    # The original single-cohort trigger could run with 10-25 still at zero,
+    # leaving 24-48h low-sleeve positions unresolved.
+    assert ow.coverage_ready(rows[:1], ow.REQUIRED_COHORTS, 0.95) is False
+    rows[1]['coverage'] = 0.9499
+    assert ow.coverage_ready(rows, ow.REQUIRED_COHORTS, 0.95) is False
+
+
 def test_build_commands_pins_each_arm_and_queue():
     cmds = ow.build_commands('/tmp/oos')
     names = [label for label, _argv in cmds]
@@ -46,6 +62,7 @@ def test_build_commands_pins_each_arm_and_queue():
 
 def main():
     test_coverage_ready_requires_the_target_cohort()
+    test_coverage_ready_requires_every_low_sleeve_cohort()
     test_build_commands_pins_each_arm_and_queue()
     print('oos watch tests: OK')
 
