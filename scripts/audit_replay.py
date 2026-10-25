@@ -123,8 +123,26 @@ def close(a, b, tol=TOL):
     return abs(float(a) - float(b)) <= tol
 
 
+def validate_settled_winners(settled, cache):
+    """Compare every booked winner with the frozen settlement cache."""
+    errors = []
+    for cond, win in (settled or {}).items():
+        src = (cache or {}).get(str(cond))
+        if not isinstance(src, dict):
+            errors.append(f'settled condition missing from settlement cache: {cond}')
+            continue
+        if bool(src.get('yes')) == bool(src.get('no')):
+            errors.append(f'settlement cache winner is not definite: {cond} {src!r}')
+            continue
+        if (bool(win.get('yes')) != bool(src.get('yes'))
+                or bool(win.get('no')) != bool(src.get('no'))):
+            errors.append(f'settled winner mismatch: {cond} replay={win!r} cache={src!r}')
+    return errors
+
+
 def audit_file(path, amap=None, event_of=None, resolution_times=None,
-               print_index=None, end_of=None, mark_books=None):
+               print_index=None, end_of=None, mark_books=None,
+               settled_cache=None):
     d = json.load(open(path, encoding='utf-8'))
     fills = d.get('fills') or []
     settled = d.get('settled') or {}
@@ -152,6 +170,8 @@ def audit_file(path, amap=None, event_of=None, resolution_times=None,
             elif resolved > cutoff:
                 errors.append(f'settled after cutoff: {cond} '
                               f'{resolved} > {cutoff}')
+    if settled_cache is not None:
+        errors.extend(validate_settled_winners(settled, settled_cache))
     seen = set()
     pos = collections.defaultdict(lambda: dict(
         yes=0.0, no=0.0, yes_cost=0.0, no_cost=0.0))
@@ -420,10 +440,17 @@ def audit_file(path, amap=None, event_of=None, resolution_times=None,
         if total_stale is not None and not close(
                 realized + mark_pnl + stale_mark_pnl, total_stale):
             errors.append('total_with_stale_marks != rebuilt realized + mark + stale')
-    if summary.get('max_inv') is not None and float(summary['max_inv']) > 7500 + 1e-6:
-        errors.append('max_inv exceeds 7500')
-    if summary.get('max_event_inv') is not None and float(summary['max_event_inv']) > 500 + 1e-6:
-        errors.append('max_event_inv exceeds 500')
+    # Limits must come from the replay config, not a hard-coded B profile:
+    # research runs use other exposure/event caps, and a hard-coded 7500/500
+    # would silently reject valid evidence (or accept an invalid cap).
+    exposure_cap = cfg.get('exposure')
+    if (exposure_cap is not None and summary.get('max_inv') is not None
+            and float(summary['max_inv']) > float(exposure_cap) + 1e-6):
+        errors.append(f"max_inv exceeds config exposure {float(exposure_cap):g}")
+    event_cap = cfg.get('max_event')
+    if (event_cap is not None and summary.get('max_event_inv') is not None
+            and float(summary['max_event_inv']) > float(event_cap) + 1e-6):
+        errors.append(f"max_event_inv exceeds config max_event {float(event_cap):g}")
     mark_cutoff = summary.get('mark_cutoff')
     if mark_cutoff is not None and cutoff is not None:
         if abs(float(mark_cutoff) - float(cutoff)) > 1e-6:
@@ -467,6 +494,9 @@ def main():
                     help='tape books used to independently rebuild cutoff marks')
     ap.add_argument('--no-mark-check', action='store_true',
                     help='skip independent cutoff mark reconstruction')
+    ap.add_argument('--settled-file', default=None,
+                    help='frozen settlement cache; verifies every booked '
+                         'winner and that the winner is definite')
     a = ap.parse_args()
     paths = list(a.paths)
     for pattern in (a.glob or []):
@@ -483,6 +513,8 @@ def main():
                                     amap=amap))
     resolution_times = (psr.load_resolution_times(a.resolution_times)
                         if a.resolution_times else None)
+    settled_cache = (json.load(open(a.settled_file, encoding='utf-8'))
+                     if a.settled_file else None)
     books_by_path = {}
     if not a.no_mark_check:
         requests = collections.defaultdict(set)
@@ -519,7 +551,8 @@ def main():
                             resolution_times=resolution_times,
                             print_index=print_index, end_of=end_of,
                             mark_books=(None if a.no_mark_check or path not in cutoffs
-                                        else books_by_path.get(cutoffs[path], {})))
+                                        else books_by_path.get(cutoffs[path], {})),
+                            settled_cache=settled_cache)
         results.append(result)
         status = 'OK' if not result['errors'] else f"FAIL ({len(result['errors'])})"
         print(f"[{status}] {path}")

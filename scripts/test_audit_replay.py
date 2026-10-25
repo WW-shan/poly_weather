@@ -37,6 +37,37 @@ def test_audit_rebuilds_a_clean_merge(tmp_path):
     assert result['errors'] == [], result
 
 
+def test_audit_uses_config_caps(tmp_path):
+    payload = _payload()
+    payload['config'] = dict(exposure=10.0, max_event=5.0)
+    p = tmp_path / 'replay.json'
+    p.write_text(json.dumps(payload))
+    result = ar.audit_file(str(p), amap={}, event_of={})
+    assert result['errors'] == [], result
+    payload['summary']['max_inv'] = 11.0
+    p.write_text(json.dumps(payload))
+    result = ar.audit_file(str(p), amap={}, event_of={})
+    assert any('config exposure' in e for e in result['errors']), result
+    payload['summary']['max_inv'] = 4.0
+    payload['summary']['max_event_inv'] = 6.0
+    p.write_text(json.dumps(payload))
+    result = ar.audit_file(str(p), amap={}, event_of={})
+    assert any('config max_event' in e for e in result['errors']), result
+
+
+def test_audit_validates_settled_winners():
+    cache = {'c': {'yes': True, 'no': False}}
+    assert ar.validate_settled_winners({'c': {'yes': True, 'no': False}}, cache) == []
+    errs = ar.validate_settled_winners({'c': {'yes': False, 'no': True}}, cache)
+    assert any('winner mismatch' in e for e in errs), errs
+    errs = ar.validate_settled_winners(
+        {'c': {'yes': False, 'no': False}},
+        {'c': {'yes': False, 'no': False}})
+    assert any('not definite' in e for e in errs), errs
+    errs = ar.validate_settled_winners({'x': {'yes': True, 'no': False}}, cache)
+    assert any('missing from settlement cache' in e for e in errs), errs
+
+
 def test_audit_catches_a_summary_mismatch(tmp_path):
     payload = _payload()
     payload['summary']['buy_sh'] = 999
