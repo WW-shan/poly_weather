@@ -1,6 +1,6 @@
 {
- "generated_utc": "2026-10-25T02:05:00Z",
- "method": "True shared-inventory eight-window replay 2026-10-14T12Z..10-22T12Z; strict real 0/1 settlement; q floor/ceiling sweep with low s300/c1000 unchanged; queue multiplier changes only FIFO depth. Event CI from city-date event bootstrap; q8892 q300 is a capacity diagnostic without a fresh 20k CI, so its CI field is omitted.",
+ "generated_utc": "2026-10-25T02:28:00Z",
+ "method": "True shared-inventory eight-window replay 2026-10-14T12Z..10-22T12Z; strict real 0/1 settlement; q floor/ceiling sweep with low s300/c1000 unchanged; queue multiplier changes only FIFO depth. Event CI from city-date event bootstrap; q8892 q300 is a capacity diagnostic without a fresh 20k CI, so its CI field is omitted. q8892_q24_48_only_1x is an isolated q-only run with low_size=0 and q restricted to 24-48h, used to separate horizon transfer from shared-cap crowding.",
  "target": {
   "clean_no_long_run_c": 7.63,
   "eight_window_strict_upper_usd": 1812.71
@@ -724,6 +724,76 @@
    ],
    "windows": 8,
    "worst_window_usd": 120.83
+  },
+  "q8892_q24_48_only_1x": {
+   "buy_usd": 9640.43,
+   "edge_c": 0.584,
+   "event_edge_ci95_c": [
+    -7.219,
+    7.136
+   ],
+   "fills": 324,
+   "max_inv_usd": 1778.61,
+   "per_window": [
+    {
+     "fills": 32,
+     "realized_usd": 81.43208078,
+     "shares": 891.654441,
+     "start": "2026-10-14T12:00:00Z"
+    },
+    {
+     "fills": 45,
+     "realized_usd": 175.219725827,
+     "shares": 2031.729421,
+     "start": "2026-10-15T12:00:00Z"
+    },
+    {
+     "fills": 41,
+     "realized_usd": -38.729211895,
+     "shares": 1668.849187,
+     "start": "2026-10-16T12:00:00Z"
+    },
+    {
+     "fills": 42,
+     "realized_usd": 72.767023661,
+     "shares": 989.129411,
+     "start": "2026-10-17T12:00:00Z"
+    },
+    {
+     "fills": 40,
+     "realized_usd": 89.810304374,
+     "shares": 1191.981345,
+     "start": "2026-10-18T12:00:00Z"
+    },
+    {
+     "fills": 45,
+     "realized_usd": -2.981084407,
+     "shares": 1659.139851,
+     "start": "2026-10-19T12:00:00Z"
+    },
+    {
+     "fills": 58,
+     "realized_usd": -333.8361021,
+     "shares": 1770.220271,
+     "start": "2026-10-20T12:00:00Z"
+    },
+    {
+     "fills": 21,
+     "realized_usd": 20.85741055,
+     "shares": 844.874916,
+     "start": "2026-10-21T12:00:00Z"
+    }
+   ],
+   "positive_windows": "5/8",
+   "realized_usd": 64.54,
+   "reject_reason": "0.58c unit edge; event CI crosses zero; strict lower bound negative; 5/8 positive windows",
+   "shares": 11047.58,
+   "strict_bounds_usd": [
+    -175.66,
+    94.12
+   ],
+   "windows": 8,
+   "worst_window_usd": -333.84
   }
  }
 }
