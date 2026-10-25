@@ -75,15 +75,25 @@ def load_ticks():
 
 def load_prints(conds, t_min):
     """(cond, asset) -> [(ts, side, price, size)] within the replay window."""
+    canon = {}
+    for cond, pair in load_tokens().items():
+        if cond == '_end' or not pair:
+            continue
+        canon[str(pair[0])] = cond
+        canon[str(pair[1])] = cond
     idx = {}
     for line in open(PRINTS):
         try:
             p = json.loads(line)
         except Exception:
             continue
-        if p['ts'] < t_min or p['cond'] not in conds:
+        if p['ts'] < t_min:
             continue
-        idx.setdefault((p['cond'], str(p['asset'])), []).append(
+        asset = str(p['asset'])
+        cond = canon.get(asset) or p.get('cond')
+        if cond not in conds:
+            continue
+        idx.setdefault((cond, asset), []).append(
             (p['ts'], p['side'], float(p['price']), float(p['size'])))
     for v in idx.values():
         v.sort()
@@ -281,7 +291,10 @@ def simulate(groups, hits, mode='queue', levels=None, inv=None,
             cands = []
             for iv in g:
                 t_end = iv.get('t1')
-                if ts < iv['t0'] or (t_end is not None and ts > t_end):
+                # Intervals are half-open [t0, t1).  A replacement closes the
+                # old interval at the same second the new one opens; accepting
+                # t1 here would let one print fill both copies.
+                if ts < iv['t0'] or (t_end is not None and ts >= t_end):
                     continue
                 if kind == 'sell':
                     if px <= iv['price'] + EPS:
@@ -296,8 +309,10 @@ def simulate(groups, hits, mode='queue', levels=None, inv=None,
             cands = [iv for iv in cands if cap_ok(r, iv['leg'], iv['price'])]
             if not cands:
                 continue
-            # best price first, then oldest (same rule as shadow.process_prints)
-            cands.sort(key=lambda iv: (iv['price'] if kind == 'sell' else -iv['price'], iv['t0']))
+            # A taker sweep hits the highest bid first.  The old ascending sort
+            # on SELL filled the worst rung first, diverging from the replay
+            # and from exchange matching.
+            cands.sort(key=lambda iv: (-iv['price'], iv['t0']))
             left = sz
             for iv in cands:
                 if left <= EPS:
@@ -373,7 +388,16 @@ def seed_inventory(state_dir, t_min, verbose=False):
             continue
         if e.get('ev') in ('fill', 'settle'):
             events.append(e)
-    events.sort(key=lambda e: e.get('ts', 0))
+    def economic_time(e):
+        if e.get('ev') == 'fill':
+            return float(e.get('print_ts') if e.get('print_ts') is not None
+                         else e.get('ts') or 0)
+        return float(e.get('ts') or 0)
+
+    # Fills belong at their PRINT time, not the (possibly much later) booking
+    # time.  Sorting by booking time can put a pre-window fill after the settle
+    # that should wipe its market, leaving phantom inventory in the seed.
+    events.sort(key=economic_time)
     for e in events:
         if e['ev'] == 'settle':
             if e.get('ts', 0) < t_min:

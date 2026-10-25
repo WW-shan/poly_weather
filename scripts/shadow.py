@@ -21,10 +21,11 @@ Honest limitations (documented): queue position at our price is ignored
 (assume fill), and our replacement cadence (one cycle) differs from a real
 desk's re-quoting behaviour.
 """
-import sys, os, json, re, time, glob, argparse, signal, random
+import sys, os, json, re, time, glob, argparse, signal, random, math
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from quote_engine import quote_bucket
 from weather import WDIR as WDIR_
+import pmlib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.chdir(ROOT)
@@ -89,6 +90,87 @@ def end_epoch(iso):
         e = utc_epoch(iso) or 0.0
         _END_EPOCH[iso] = e
     return e
+
+
+def print_sweep_key(p):
+    """Identity of one taker sweep for paper fill matching.
+
+    A wallet can produce several tape rows in one second when its order sweeps
+    multiple price levels.  Those rows are ONE economic taker order and must
+    not fill the same resting quote several times.  Different wallets are
+    independent orders and must remain separate.
+    """
+    # The asset token is the economic identity.  Do not include `cond`: an old
+    # sweeper stamped the same asset under two conditions, which made one taker
+    # sweep look like two independent orders.
+    return (p.get('ts'), str(p.get('asset') or p.get('cond') or ''),
+            str(p.get('wallet') or '').lower(), str(p.get('side') or ''))
+
+
+def collapse_prints(prints):
+    """Group raw tape rows into one sweep per wallet/side/asset/second.
+
+    The returned sweep keeps every observed level and the total size.  Fill
+    matching uses the levels to subtract volume that was consumed before our
+    price, instead of arbitrarily taking the first row in the tape.
+    """
+    groups = {}
+    seen_rows = {}
+    for p in prints:
+        try:
+            ts = float(p['ts'])
+            price = float(p['price'])
+            size = float(p['size'])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if size <= 0:
+            continue
+        row_key = (print_sweep_key(p), round(price, 12), round(size, 12))
+        prior_cond = seen_rows.get(row_key)
+        if prior_cond is not None and prior_cond != p.get('cond'):
+            # The same asset cannot belong to two conditions.  An old sweeper
+            # wrote one trade under both; keep one copy, but preserve genuinely
+            # repeated same-condition fills.
+            continue
+        seen_rows[row_key] = p.get('cond')
+        key = print_sweep_key(p)
+        g = groups.get(key)
+        if g is None:
+            g = groups[key] = dict(
+                ts=ts, cond=p.get('cond'), wallet=p.get('wallet'),
+                side=p.get('side'), asset=p.get('asset'),
+                levels=[], total=0.0)
+        g['levels'].append((price, size))
+        g['total'] += size
+    return sorted(groups.values(), key=lambda g: (
+        g['ts'], str(g.get('cond') or ''), str(g.get('asset') or ''),
+        str(g.get('side') or ''), str(g.get('wallet') or '')))
+
+
+def as_sweep(p):
+    """One raw print as a one-level sweep (the non-dedup replay path)."""
+    return dict(ts=float(p['ts']), cond=p.get('cond'), wallet=p.get('wallet'),
+                side=p.get('side'), asset=p.get('asset'),
+                levels=[(float(p['price']), float(p['size']))],
+                total=float(p['size']))
+
+
+def sweep_reach(sweep, price, side, eps=1e-12):
+    """Volume from ``sweep`` that can reach a quote at ``price``.
+
+    SELL sweeps hit bids from high to low, so volume at prices above our bid
+    is consumed first.  BUY sweeps hit asks from low to high; for our NO bid at
+    P the synthetic YES ask is 1-P, so volume below that level is consumed
+    first.  Volume exactly at our level is handled by the queue-ahead model.
+    """
+    total = float(sweep.get('total') or 0.0)
+    levels = sweep.get('levels') or []
+    if side == 'SELL':
+        before = sum(sz for px, sz in levels if px > price + eps)
+    else:
+        threshold = 1.0 - float(price)
+        before = sum(sz for px, sz in levels if px < threshold - eps)
+    return max(0.0, total - before)
 
 
 def price_ladder(base, tick, levels, min_price=None):
@@ -182,6 +264,69 @@ def event_key(slug):
     return m.group(1) if m else (slug or '?')
 
 
+def condition_event(cond, books=None, positions=None, books_last=None):
+    """City-date event for a condition, using the same fallbacks everywhere."""
+    b = ((books or {}).get(cond) or (books_last or {}).get(cond) or {})
+    slug = b.get('slug') or ((positions or {}).get(cond) or {}).get('slug')
+    return event_key(slug) if slug else cond
+
+
+def cap_rows_by_event(rows, positions, books, max_event, min_size=5.0,
+                      books_last=None, size_decimals=2):
+    """Reserve the shared city-date cap before quotes are allowed to rest.
+
+    The live exchange cannot enforce an event cap at fill time: two already
+    resting orders can both fill before the next reconcile.  Paper must reserve
+    the same room up front, otherwise its quote set (and therefore its fills)
+    differ from the live executor.  Rows keep their planner order; a row that
+    does not fit is trimmed to the remaining room, or dropped if the remainder
+    is below the exchange minimum.
+
+    When a merged row is trimmed, ``sleeve_sizes`` is scaled by the same ratio so
+    ownership still sums to the executable size.
+    """
+    rows = list(rows or ())
+    if max_event is None:
+        return rows, []
+    costs = {}
+    for cond, pos in (positions or {}).items():
+        ev = condition_event(cond, books, positions, books_last)
+        costs[ev] = costs.get(ev, 0.0) + \
+            float(pos.get('yes_cost', 0.0)) + float(pos.get('no_cost', 0.0))
+
+    kept, trimmed = [], []
+    factor = 10 ** int(size_decimals)
+    for row in rows:
+        ev = condition_event(row['cond'], books, positions, books_last)
+        price = float(row.get('price') or 0.0)
+        size = float(row.get('size') or 0.0)
+        room = max(0.0, float(max_event) - costs.get(ev, 0.0))
+        cost = price * size
+        if size > 0 and cost <= room + 1e-9:
+            kept.append(row)
+            costs[ev] = costs.get(ev, 0.0) + cost
+            continue
+
+        fit = (math.floor((room / price if price > 1e-12 else 0.0)
+                          * factor + 1e-9) / factor)
+        if fit >= float(min_size) - 1e-9:
+            adjusted = dict(row)
+            adjusted['size'] = fit
+            ratio = fit / size if size > 1e-12 else 0.0
+            if row.get('sleeve_sizes'):
+                adjusted['sleeve_sizes'] = {
+                    str(k): float(v) * ratio
+                    for k, v in row['sleeve_sizes'].items()}
+            kept.append(adjusted)
+            costs[ev] = costs.get(ev, 0.0) + price * fit
+            trimmed.append(dict(row, event=ev, room=round(room, 6),
+                                kept_size=fit, reason='resized'))
+        else:
+            trimmed.append(dict(row, event=ev, room=round(room, 6),
+                                reason='dropped'))
+    return kept, trimmed
+
+
 def update_mid_hist(st, books, now=None, step=600, keep=4 * 3600, maxlen=24):
     """Maintain a small NO-mid history per condition for the 3h stability gate.
 
@@ -222,23 +367,56 @@ def end_offsets(paths):
 def load_state():
     p = os.path.join(SHADOW, 'state.json')
     if os.path.exists(p):
-        try: return json.load(open(p))
+        try:
+            st = json.load(open(p))
+            st['_state_mtime'] = os.path.getmtime(p)
+            return st
         except Exception: pass
     return dict(cash=0.0, realized=0.0, positions={}, intervals=[],
                 offsets=end_offsets([BOOKS_FILE] + list(PRINTS_FILES)),
                 recent_keys=[], processed_prints=[], merged_sets=0.0, fills_count=0, cycle=0,
                 started=time.time())
 
+
+def expire_stale_intervals(st, now=None, cycle=90, min_gap=180):
+    """Close quotes left open across a process gap.
+
+    A normal cycle closes every interval before saving.  If the process dies
+    (or is stopped by the watchdog), an interval can remain with t1=None; on
+    restart it would otherwise be treated as live for the entire downtime and
+    could book fills from prints that arrived while the desk was down.  Expire
+    those intervals at the last known cycle boundary and record the gap.
+    """
+    now = time.time() if now is None else float(now)
+    last = st.get('last_cycle_ts')
+    if last is None:
+        last = st.get('_state_mtime')
+    if last is None:
+        return 0
+    last = float(last)
+    if now - last <= max(float(min_gap), 2.0 * float(cycle)):
+        return 0
+    cutoff = int(last + float(cycle))
+    n = 0
+    for iv in st.get('intervals') or []:
+        if iv.get('t1') is None:
+            iv['t1'] = cutoff
+            n += 1
+    st['gap_seconds'] = int(max(0.0, now - last))
+    return n
+
 def save_state(st):
     st['recent_keys'] = st['recent_keys'][-4000:]
     st['processed_prints'] = st.get('processed_prints', [])[-20000:]
-    tmp = os.path.join(SHADOW, 'state.json.tmp')
     # persist _books_last too: otherwise a restart loses the last book per market
     # and the desk quotes almost nothing for ~2 min until books refresh.
-    json.dump({k: v for k, v in st.items()
-               if not k.startswith('_') or k in ('_books_last', '_end')},
-              open(tmp, 'w'))
-    os.replace(tmp, os.path.join(SHADOW, 'state.json'))
+    # Use a unique tmp name: a watchdog restart can briefly overlap the old
+    # process, and a shared state.json.tmp lets one writer replace the other's
+    # half-written file.
+    pmlib.atomic_write_json(
+        os.path.join(SHADOW, 'state.json'),
+        {k: v for k, v in st.items()
+         if not k.startswith('_') or k in ('_books_last', '_end')})
 
 def events_path():
     return os.path.join(SHADOW, 'events.jsonl')
@@ -249,8 +427,9 @@ def seed_processed_prints(st, limit=20000):
 
     A state written by the old 4k-key code has no processed_prints; without
     this, the first cycle after restart can replay prints still present in the
-    tape.  The guard is keyed by (print_ts, cond), so a print that legitimately
-    sweeps several price levels is still processed once per pass.
+    tape.  New events carry the full sweep identity (print_ts, cond, wallet,
+    side, asset); legacy events only have (print_ts, cond) and are kept as a
+    conservative wildcard.
     """
     if st.get('processed_prints'):
         return 0
@@ -264,7 +443,13 @@ def seed_processed_prints(st, limit=20000):
         except Exception:
             continue
         if e.get('ev') == 'fill' and e.get('print_ts') is not None and e.get('cond'):
-            keys.append((e['print_ts'], e['cond']))
+            if all(k in e for k in ('wallet', 'side', 'asset')):
+                keys.append((e['print_ts'], e['cond'],
+                             str(e.get('wallet') or '').lower(),
+                             str(e.get('side') or ''),
+                             str(e.get('asset') or '')))
+            else:
+                keys.append((e['print_ts'], e['cond']))
     st['processed_prints'] = [list(k) for k in dict.fromkeys(keys[-limit:])]
     return len(st['processed_prints'])
 
@@ -303,7 +488,11 @@ def tail_jsonl(path, off):
     """Read new complete lines from an append-only file. Returns (rows, new_off)."""
     if not os.path.exists(path): return [], off
     size = os.path.getsize(path)
-    if off > size: off = 0                      # file truncated/rotated
+    if off > size:
+        # The file was truncated, deduped, or rotated.  Replaying it from zero
+        # can book fills against ancient prints, so fail closed: resume at the
+        # new end and let the next append be the first row we process.
+        return [], size
     with open(path) as fh:
         fh.seek(off)
         data = fh.read()
@@ -407,6 +596,7 @@ def process_prints(prints, st, events_fh, now):
     intervals quoted before other fills consumed the remaining budget.
     """
     prints = [p for p in prints if p['ts'] >= now - 7200]
+    prints = collapse_prints(prints)
     active = [iv for iv in st['intervals'] if iv['t1'] is None or iv['t1'] > min(p['ts'] for p in prints)] \
              if prints else []
     by_cond_leg = {}
@@ -444,6 +634,7 @@ def process_prints(prints, st, events_fh, now):
         return True
     fills = []
     done = set(tuple(k) for k in st.get('processed_prints', []))
+    legacy_done = {k for k in done if len(k) == 2}
 
     def sleeve_alloc(iv, take):
         """Split one fill across the sleeves that shared its quote level.
@@ -471,13 +662,17 @@ def process_prints(prints, st, events_fh, now):
             left -= qty
         return alloc
 
-    for p in sorted(prints, key=lambda x: x['ts']):
-        side, asset, px, sz, ts = p['side'], p['asset'], p['price'], p['size'], p['ts']
+    for p in prints:
+        side, asset, ts = p['side'], p['asset'], p['ts']
+        levels = p['levels']
+        pmin = min(px for px, _sz in levels)
+        pmax = max(px for px, _sz in levels)
         cond_leg = st['_amap'].get(asset)
         if not cond_leg: continue
         cond, leg = cond_leg
-        pkey = (ts, cond)
-        if pkey in done:
+        pkey = (ts, cond, str(p.get('wallet') or '').lower(),
+                str(side or ''), str(asset or ''))
+        if pkey in done or (ts, cond) in legacy_done:
             continue
         done.add(pkey)
         other = 'no' if leg == 'yes' else 'yes'
@@ -489,18 +684,21 @@ def process_prints(prints, st, events_fh, now):
             # inclusive end made one print fill both copies (2026-10-24 HK
             # 33C: 25 shares booked twice at t1=t0=1792802030).
             cands = [iv for iv in cands if iv['t0'] <= ts and (iv['t1'] is None or ts < iv['t1'])
-                     and px <= iv['price'] + 1e-9]
+                     and pmin <= iv['price'] + 1e-9]
         else:
             cands = by_cond_leg.get((cond, other), [])
             cands = [iv for iv in cands if iv['t0'] <= ts and (iv['t1'] is None or ts < iv['t1'])
-                     and iv['price'] >= (1 - px) - 1e-9]
+                     and iv['price'] >= (1 - pmax) - 1e-9]
         cands = [iv for iv in cands if cap_ok(r, iv['leg'], iv['price'])]
         if not cands: continue
-        # best price first, then oldest
-        cands.sort(key=lambda iv: (iv['price'] if side == 'SELL' else -iv['price'], iv['t0']))
-        left = sz
+        # A taker sweep hits the most attractive resting bid first: highest
+        # price for a SELL, and highest NO bid (lowest synthetic YES ask) for a
+        # mint.  Sorting ascending on SELL filled a worse rung first.
+        cands.sort(key=lambda iv: (-iv['price'], iv['t0']))
+        used = 0.0
         for iv in cands:
-            if left <= 1e-9: break
+            left = sweep_reach(p, iv['price'], side) - used
+            if left <= 1e-9: continue
             # FIFO queue at the touch: the incoming print must first consume
             # the depth recorded when we joined the level.  This is opt-in so
             # all existing arms keep their original no-queue (upper-bound)
@@ -511,6 +709,7 @@ def process_prints(prints, st, events_fh, now):
                     eaten = min(left, ahead)
                     iv['ahead'] = ahead - eaten
                     left -= eaten
+                    used += eaten
                     if left <= 1e-9:
                         break
             take = min(left, iv['remaining'])
@@ -525,6 +724,7 @@ def process_prints(prints, st, events_fh, now):
                     take = min(take, room / iv['price'])
             if take <= 1e-9: continue
             iv['remaining'] -= take; left -= take
+            used += take
             r[iv['leg']] += take
             r[iv['leg'] + '_cost'] += take * iv['price']
             total_cost += take * iv['price']
@@ -532,7 +732,8 @@ def process_prints(prints, st, events_fh, now):
                 event_cost[ev] = event_cost.get(ev, 0.0) + take * iv['price']
             alloc = sleeve_alloc(iv, take)
             fill = dict(ts=ts, cond=cond, leg=iv['leg'], price=iv['price'], size=take,
-                        cause='sell' if side == 'SELL' else 'mint')
+                        cause='sell' if side == 'SELL' else 'mint',
+                        wallet=p.get('wallet'), asset=asset, print_ts=ts)
             if iv.get('sleeves'):
                 fill['sleeves'] = list(iv['sleeves'])
             if alloc is not None:
@@ -541,6 +742,7 @@ def process_prints(prints, st, events_fh, now):
             event = dict(ev='fill', ts=int(time.time()), print_ts=ts,
                 cond=cond, leg=iv['leg'], price=iv['price'], size=round(take, 4),
                 cause='sell' if side == 'SELL' else 'mint',
+                wallet=p.get('wallet'), side=side, asset=asset,
                 q_bid=iv.get('q_bid'), q_bid_sz=iv.get('q_bid_sz'), q_pyes=iv.get('q_pyes'),
                 t0=iv.get('t0'))
             if iv.get('sleeves'):
@@ -896,14 +1098,14 @@ def make_quotes(books, tok, vol, pys, st, tick=None, gate=None):
         if not t: continue
         if CFG.get('exclude_threshold') and is_threshold_slug(b.get('slug', '')):
             continue
+        end_iso = (st.get('_end') or {}).get(cond)
         maxh = CFG.get('max_hours_to_end')
         minh = CFG.get('min_hours_to_end')
         late = CFG.get('late_size')
         hours_to_end = None
         if maxh is not None or minh is not None or late:
-            e = (st.get('_end') or {}).get(cond)
-            if not e: continue
-            hours_to_end = (end_epoch(e) - time.time()) / 3600.0
+            if not end_iso: continue
+            hours_to_end = (end_epoch(end_iso) - now) / 3600.0
             if maxh is not None and hours_to_end > maxh: continue
             if minh is not None and hours_to_end < minh: continue
         tol = CFG.get('stable_3h_tol')
@@ -1297,6 +1499,10 @@ def main():
         print(f"reward_size ON: {len(CFG['size_map'])} markets get size=rewardsMinSize")
 
     st = load_state()
+    stale = expire_stale_intervals(st, cycle=a.cycle)
+    if stale:
+        print(f'stale intervals expired after gap: {stale} '
+              f'(gap {st.get("gap_seconds", 0)}s)', flush=True)
     if a.prewarm_mid:
         p = 'data/state/prewarm_mid_hist.json'
         if os.path.exists(p):
@@ -1440,6 +1646,7 @@ def main():
             eq_mkt += pos['yes'] * pm + pos['no'] * (1 - pm)
             eq_wx  += pos['yes'] * pw + pos['no'] * (1 - pw)
         st['eq_mkt'] = round(eq_mkt, 2); st['eq_wx'] = round(eq_wx, 2)
+        st['last_cycle_ts'] = int(time.time())
         # commit order matters (see reconcile_events_file): this cycle's events
         # must be ON DISK before the state that vouches for them is saved.
         ev.flush()

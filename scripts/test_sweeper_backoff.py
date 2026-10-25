@@ -18,6 +18,41 @@ def test_cycle_delay_waits_for_breaker():
     print('sweeper waits out fetch breaker      : OK')
 
 
+def test_sweep_market_temp_paths_are_unique(monkeypatch):
+    seen = []
+
+    def fake_fetch(url, out=None, **kw):
+        seen.append(out)
+        with open(out, 'w') as fh:
+            fh.write('[]')
+        return []
+
+    monkeypatch.setattr(sweeper, 'fetch', fake_fetch)
+    row = dict(conditionId='0xabc', bucket='b', event='e')
+    sweeper.sweep_market(row, 0, 0)
+    sweeper.sweep_market(row, 0, 0)
+    assert len(seen) == 2 and seen[0] != seen[1], seen
+    assert all(not os.path.exists(p) for p in seen), seen
+    print('sweeper temp path unique + cleaned    : OK')
+
+
+def test_sweep_market_rejects_foreign_asset(monkeypatch):
+    def fake_fetch(url, out=None, **kw):
+        return [
+            dict(timestamp=200, asset='ours', price=0.5, size=5, side='BUY',
+                 proxyWallet='w1'),
+            dict(timestamp=200, asset='foreign', price=0.5, size=5,
+                 side='BUY', proxyWallet='w2'),
+        ]
+
+    monkeypatch.setattr(sweeper, 'fetch', fake_fetch)
+    row = dict(conditionId='0xabc', bucket='b', event='e',
+               yes='ours', no='other')
+    _row, trades = sweeper.sweep_market(row, 0, 0)
+    assert [t['asset'] for t in trades] == ['ours'], trades
+    print('sweeper rejects foreign asset         : OK')
+
+
 if __name__ == '__main__':
     test_cycle_delay_has_minimum()
     test_cycle_delay_waits_for_breaker()

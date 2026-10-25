@@ -27,7 +27,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 TICK = 0.001
 
-def load_prints(*paths):
+def load_prints(*paths, amap=None):
     """Merge tape sources without collapsing distinct-wallet collisions.
 
     The authoritative per-market sweeper keys prints by wallet because two
@@ -41,6 +41,7 @@ def load_prints(*paths):
     when the two APIs disagree about the wallet field.
     """
     seen, authoritative_keys, out = set(), set(), []
+    canon = amap if amap is not None else asset_map()
     for p in paths:
         if not os.path.exists(p):
             continue
@@ -51,8 +52,14 @@ def load_prints(*paths):
             t = json.loads(l)
             if 'asset' not in t or 'price' not in t:
                 continue
-            base = (t['ts'], t['cond'], t.get('asset'), t['price'],
-                    t['size'], t['side'])
+            asset = str(t.get('asset') or '')
+            x = canon.get(asset)
+            if x:
+                t = dict(t, cond=x[0])
+            # Identity is the asset, not the caller-supplied condition.  The
+            # same trade was written under two conditions by an old sweeper;
+            # keeping cond in this key double-counted it.
+            base = (t['ts'], asset, t['price'], t['size'], t['side'])
             key = base + (str(t.get('wallet') or '').lower(),)
             if key in source_seen:
                 continue

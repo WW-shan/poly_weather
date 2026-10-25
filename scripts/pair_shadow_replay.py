@@ -194,7 +194,8 @@ def load_books(start, end, keep):
 
 def load_prints(start, end, keep, amap):
     out = []
-    for p in fm.load_prints('data/tape/gt.jsonl', 'data/tape/trades.jsonl'):
+    for p in fm.load_prints('data/tape/gt.jsonl', 'data/tape/trades.jsonl',
+                            amap=amap):
         if p.get('ts', 0) < start or p.get('ts', 0) >= end:
             continue
         x = amap.get(p.get('asset'))
@@ -419,10 +420,13 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
     # Books before `start` are intentional warm-up.  Prints before `start` are
     # not: a caller that passes a wider tape range must not book fills from a
     # previous window (this silently contaminated multi-window ad-hoc runs).
+    if print_dedup:
+        print_sweeps = shadow.collapse_prints(prints)
+    else:
+        print_sweeps = [shadow.as_sweep(p) for p in prints]
     pi = 0
-    while pi < len(prints) and prints[pi]['ts'] < start:
+    while pi < len(print_sweeps) and print_sweeps[pi]['ts'] < start:
         pi += 1
-    seen_print_keys = set()
     latest = {}
     mid_hist = collections.defaultdict(list)
     last_sample = {}
@@ -598,8 +602,6 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                     rows = [r for r in rows if r['cond'] in allowed_conds]
                 if exclude:
                     rows = [r for r in rows if r['cond'] not in exclude]
-                quoted_conditions.update(r['cond'] for r in rows)
-                quotes_n += len(rows)
             else:
                 out = shadow.make_quotes(recent, tok, vol, pys, st, tick,
                                          gate=gate)
@@ -607,13 +609,19 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                     out = [x for x in out if x[1] in allowed_conds]
                 if exclude:
                     out = [x for x in out if x[1] not in exclude]
-                quoted_conditions.update(x[1] for x in out)
-                quotes_n += len(out)
                 budget = remaining if ladder_budget else None
                 rows = expand_ladder_quotes(
                     out, tick, ladder, budget, hybrid=hybrid,
                     tier_base=tier_base, tier_extra=tier_extra,
                     min_leg=min_leg)
+            # Live reserves the shared event cap before orders rest.  Apply the
+            # same reservation here so replay fills cannot come from quotes the
+            # real executor would have trimmed or dropped.
+            rows, _event_trimmed = shadow.cap_rows_by_event(
+                rows, st.get('positions'), latest, max_event,
+                min_size=shadow.CFG.get('min_size', 5), books_last=latest)
+            quoted_conditions.update(r['cond'] for r in rows)
+            quotes_n += len(rows)
             qmap = collections.defaultdict(list)
             new_persistent = {}
             for row in rows:
@@ -655,42 +663,37 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                 qmap[key].sort(key=lambda z: -z[0])
             if sticky:
                 persistent = new_persistent
-            while pi < len(prints) and prints[pi]['ts'] < t + cycle:
-                p = prints[pi]; pi += 1
+            while pi < len(print_sweeps) and print_sweeps[pi]['ts'] < t + cycle:
+                p = print_sweeps[pi]; pi += 1
                 x = amap.get(p.get('asset'))
                 if not x:
                     continue
                 cond, leg = x
-                if print_dedup:
-                    # The live shadow processes at most one print per
-                    # (print_ts, condition) to avoid counting one taker sweep
-                    # across several price levels more than once.  Keep that
-                    # conservative mode available for live-replay brackets;
-                    # the default remains the per-print upper bound.
-                    pkey = (p['ts'], cond)
-                    if pkey in seen_print_keys:
-                        continue
-                    seen_print_keys.add(pkey)
                 other = 'no' if leg == 'yes' else 'yes'
                 qleg = leg if p['side'] == 'SELL' else other
                 arr = qmap.get((cond, qleg))
                 if not arr:
                     continue
-                left = float(p['size'])
+                levels = p['levels']
+                pmin = min(px for px, _sz in levels)
+                pmax = max(px for px, _sz in levels)
+                used = 0.0
                 for order in list(arr):
-                    if left <= 0:
-                        break
                     px, rem, ahead, order_key = order
                     if p['side'] == 'SELL':
-                        hit = float(p['price']) <= px + 1e-9
+                        hit = pmin <= px + 1e-9
                     else:
-                        hit = float(p['price']) >= 1 - px - 1e-9
+                        hit = px >= (1 - pmax) - 1e-9
                     if not hit:
                         break
+                    left = shadow.sweep_reach(p, px, p['side']) - used
+                    if left <= 1e-9:
+                        continue
                     if ahead > 1e-9:
                         eaten = min(left, ahead)
                         order[2] -= eaten
                         left -= eaten
+                        used += eaten
                         if left <= 0:
                             break
                     # ``size`` is the quote engine's base size, not a cap on
@@ -734,9 +737,13 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                     pos[qleg] += qty
                     pos[qleg + '_cost'] += qty * px
                     fill_log.append(dict(cond=cond, leg=qleg, price=px,
-                                         size=qty, ts=fill_ts))
+                                         size=qty, ts=fill_ts,
+                                         wallet=p.get('wallet'),
+                                         asset=p.get('asset'),
+                                         print_ts=fill_ts))
                     order[1] -= qty
                     left -= qty
+                    used += qty
                     if order[1] <= 1e-9:
                         arr.remove(order)
                     buy_cost += qty * px; buy_sh += qty
@@ -979,9 +986,12 @@ def main():
     ap.add_argument('--book-age', type=float, default=900,
                     help='maximum age in seconds for a book to remain quotable '
                          '(default 900; use 120 for fresh-book stress)')
-    ap.add_argument('--print-dedup-ts-cond', action='store_true',
-                    help='research: process at most one print per (print_ts, '
-                         'condition), matching the live shadow replay guard')
+    ap.add_argument('--sweep-dedup', '--print-dedup-ts-cond',
+                    dest='print_dedup_ts_cond', action='store_true',
+                    help='group raw tape rows into one sweep per '
+                         '(wallet, asset, side, second); this is the canonical '
+                         'paper/live model. Without it every raw row is an '
+                         'optimistic per-print upper bound.')
     a = ap.parse_args()
     start, end = epoch(a.start), epoch(a.end)
     settle_cutoff = epoch(a.settle_cutoff) if a.settle_cutoff else end

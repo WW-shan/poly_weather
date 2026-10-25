@@ -144,9 +144,12 @@ def main():
     ap.add_argument('--cycle', type=int, default=30)
     ap.add_argument('--queue-mult', type=float, default=1.0,
                     help='stress multiplier for recorded FIFO depth at the touch')
-    ap.add_argument('--print-dedup-ts-cond', action='store_true',
-                    help='process at most one print per (print_ts, condition), '
-                         'matching the live shadow replay guard')
+    ap.add_argument('--sweep-dedup', '--print-dedup-ts-cond',
+                    dest='print_dedup_ts_cond', action='store_true',
+                    help='group raw tape rows into one sweep per '
+                         '(wallet, asset, side, second); canonical paper/live '
+                         'model. Without it every raw row is an optimistic '
+                         'per-print upper bound.')
     ap.add_argument('--gate', action='store_true',
                     help='require historical weather p_yes and apply the same '
                          'value/contested-band gate as the live desk')

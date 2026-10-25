@@ -11,7 +11,8 @@ history and appending every unseen print to data/tape/gt.jsonl.  A full cycle
 takes a few minutes; the union of cycles is a complete tape because our busiest
 market prints far fewer than 500 trades between visits.
 
-  data/tape/gt.jsonl   one JSON line per trade (dedup key: ts/cond/asset/price/size/side)
+  data/tape/gt.jsonl   one JSON line per trade
+                       (dedup key: ts/cond/asset/price/size/side/wallet)
 
 Run:  python3 scripts/sweeper.py --minutes 1440 --workers 4
 """
@@ -39,12 +40,31 @@ def _pkey(t):
 
 def sweep_market(row, wid, cutoff):
     """Pull one market's full trade history, return (row, [trades])."""
+    allowed = {str(row.get('yes') or ''), str(row.get('no') or '')}
     url = f"{DATA}/trades?limit=500&market={row['conditionId']}"
-    d = fetch(url, out=f"/tmp/pm_sweep_{os.getpid()}_{wid}.json", force=True)
+    # ``wid`` is a worker hint, not a thread identity: a completed task can be
+    # followed by another task with the same wid while the first is still in
+    # flight.  A shared filename would let two curl writes clobber each other.
+    out = (f"/tmp/pm_sweep_{os.getpid()}_{wid}_"
+           f"{time.time_ns()}_{id(row)}.json")
+    try:
+        d = fetch(url, out=out, force=True)
+    finally:
+        try:
+            os.remove(out)
+        except OSError:
+            pass
     if not isinstance(d, list): return row, []
     out = []
     for t in d:
         if t.get('timestamp', 0) < cutoff: continue
+        # The gamma ``market=`` filter has returned trades belonging to other
+        # markets.  Stamping those rows with this row's conditionId duplicated
+        # one asset under several conditions (63k rows in the 2026-10-25 tape).
+        # An asset token is unique to one condition, so reject foreign assets;
+        # the owning market's own sweep will collect the trade.
+        if str(t.get('asset') or '') not in allowed:
+            continue
         out.append(dict(ts=t['timestamp'], cond=row['conditionId'], price=t['price'],
                         size=t['size'], side=t['side'], asset=t['asset'],
                         wallet=t['proxyWallet'], bucket=row['bucket'], event=row['event']))

@@ -124,6 +124,81 @@ def test_quote_fn_fill_is_not_capped_by_base_size():
     assert out['fill_log'][0]['ts'] == 1001, out['fill_log']
 
 
+def test_print_dedup_keeps_distinct_wallets_same_second():
+    cond, yes, no = 'c', 'Y', 'N'
+
+    def quote_fn(books, tok, vol, pys, st, tick, remaining, max_quotes):
+        return [dict(cond=cond, leg='yes', price=0.40, size=20.0,
+                     tick=0.01)]
+
+    book = dict(ts=1000, cond=cond, slug='x', yes_bid=0.40, yes_ask=0.44,
+                no_bid=0.56, no_ask=0.60, yes_bid_sz=100, no_bid_sz=100,
+                yes_ask_sz=100, no_ask_sz=100)
+    prints = [dict(ts=1001, cond=cond, asset=yes, side='SELL',
+                   price=0.40, size=10.0, wallet='w1'),
+              dict(ts=1001, cond=cond, asset=yes, side='SELL',
+                   price=0.40, size=10.0, wallet='w2')]
+    out = pr.simulate(
+        {cond: (yes, no)}, {cond: 1000}, {cond: 0.01}, {cond: 2000},
+        prints, [book], {yes: (cond, 'yes'), no: (cond, 'no')},
+        1000, 1060, 0.0, size=100.0, improve=0, queue=False,
+        min_leg=0.0, max_leg=1.0, max_yes_mid=1.0, quote_fn=quote_fn,
+        print_dedup=True)
+    assert out['buy_sh'] == 20.0, out
+
+
+def test_same_wallet_sweep_uses_levels_in_replay():
+    cond, yes, no = 'c', 'Y', 'N'
+
+    def quote_fn(books, tok, vol, pys, st, tick, remaining, max_quotes):
+        return [dict(cond=cond, leg='yes', price=0.80, size=100.0,
+                     tick=0.01),
+                dict(cond=cond, leg='yes', price=0.90, size=100.0,
+                     tick=0.01)]
+
+    book = dict(ts=1000, cond=cond, slug='x', yes_bid=0.40, yes_ask=0.44,
+                no_bid=0.56, no_ask=0.60, yes_bid_sz=100, no_bid_sz=100,
+                yes_ask_sz=100, no_ask_sz=100)
+    prints = [dict(ts=1001, cond=cond, asset=yes, side='SELL',
+                   price=0.80, size=10.0, wallet='w1'),
+              dict(ts=1001, cond=cond, asset=yes, side='SELL',
+                   price=0.95, size=10.0, wallet='w1')]
+    out = pr.simulate(
+        {cond: (yes, no)}, {cond: 1000}, {cond: 0.01}, {cond: 2000},
+        prints, [book], {yes: (cond, 'yes'), no: (cond, 'no')},
+        1000, 1060, 0.0, size=100.0, improve=0, queue=False,
+        min_leg=0.0, max_leg=1.0, max_yes_mid=1.0, quote_fn=quote_fn,
+        print_dedup=True)
+    assert len(out['fill_log']) == 1, out
+    assert out['fill_log'][0]['price'] == 0.90, out
+    assert out['fill_log'][0]['size'] == 10.0, out
+
+
+def test_sweep_ahead_is_not_reused_across_replay_levels():
+    cond, yes, no = 'c', 'Y', 'N'
+
+    def quote_fn(books, tok, vol, pys, st, tick, remaining, max_quotes):
+        return [dict(cond=cond, leg='yes', price=0.40, size=20.0,
+                     tick=0.01),
+                dict(cond=cond, leg='yes', price=0.39, size=20.0,
+                     tick=0.01)]
+
+    book = dict(ts=1000, cond=cond, slug='x', yes_bid=0.40, yes_ask=0.44,
+                no_bid=0.56, no_ask=0.60, yes_bid_sz=10, no_bid_sz=100,
+                yes_ask_sz=100, no_ask_sz=100)
+    prints = [dict(ts=1001, cond=cond, asset=yes, side='SELL',
+                   price=0.38, size=15.0, wallet='w1')]
+    out = pr.simulate(
+        {cond: (yes, no)}, {cond: 1000}, {cond: 0.01}, {cond: 2000},
+        prints, [book], {yes: (cond, 'yes'), no: (cond, 'no')},
+        1000, 1060, 0.0, size=20.0, improve=0, queue=True,
+        min_leg=0.0, max_leg=1.0, max_yes_mid=1.0, quote_fn=quote_fn,
+        print_dedup=True)
+    assert out['buy_sh'] == 5.0, out
+    assert len(out['fill_log']) == 1, out['fill_log']
+    assert out['fill_log'][0]['price'] == 0.40, out['fill_log']
+
+
 def test_quote_fn_partially_fills_at_event_cap():
     """A print larger than the event room must fill the room, not vanish."""
     cond, yes, no = 'c', 'Y', 'N'
@@ -201,7 +276,7 @@ def test_completion_leg_is_not_capped_by_base_size():
     assert no_fills and no_fills[0]['size'] == 300.0, out['fill_log']
 
 
-def test_print_dedup_ts_cond_matches_live_guard(monkeypatch):
+def test_print_sweep_preserves_same_wallet_total(monkeypatch):
     cond, yes, no = 'c', 'Y', 'N'
 
     def fake_make_quotes(books, tok, vol, pys, st, tick=None, gate=None):
@@ -227,8 +302,10 @@ def test_print_dedup_ts_cond_matches_live_guard(monkeypatch):
         prints, [book], {yes: (cond, 'yes'), no: (cond, 'no')},
         1000, 1060, 0.0, print_dedup=True, **kw)
     assert raw['buy_sh'] == 20.0, raw
-    assert dedup['buy_sh'] == 10.0, dedup
-    print('print dedup by (ts, condition)               : OK')
+    # Two rows from one wallet/asset/second are one 20-share sweep.  The
+    # sweep total is preserved; only independent wallets are separate.
+    assert dedup['buy_sh'] == 20.0, dedup
+    print('print sweep preserves same-wallet total      : OK')
 
 
 def test_ladder_fills_multiple_price_levels(monkeypatch):

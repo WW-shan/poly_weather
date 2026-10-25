@@ -26,7 +26,7 @@ def test_wallet_collisions_and_source_authority():
         trades = os.path.join(td, 'trades.jsonl')
         write(gt, [row('0xAA'), row('0xAA'), row('0xbb')])
         write(trades, [row('0xaa'), row('0xcc'), row('0xdd', ts=200)])
-        out = fm.load_prints(gt, trades)
+        out = fm.load_prints(gt, trades, amap={})
         got = [(x['ts'], x['wallet']) for x in out]
         assert got == [(100, '0xAA'), (100, '0xbb'), (200, '0xdd')], got
 
@@ -37,11 +37,23 @@ def test_supplement_rows_survive_when_authority_has_no_key():
         trades = os.path.join(td, 'trades.jsonl')
         write(gt, [row('0xaa', ts=100)])
         write(trades, [row('0xbb', ts=200), row('0xcc', ts=200)])
-        out = fm.load_prints(gt, trades)
+        out = fm.load_prints(gt, trades, amap={})
         assert sorted(x['wallet'] for x in out) == ['0xaa', '0xbb', '0xcc']
+
+
+def test_same_asset_under_two_conditions_is_one_trade():
+    with tempfile.TemporaryDirectory() as td:
+        gt = os.path.join(td, 'gt.jsonl')
+        trades = os.path.join(td, 'trades.jsonl')
+        write(gt, [row('0xaa'), dict(row('0xaa'), cond='c2')])
+        write(trades, [])
+        out = fm.load_prints(gt, trades, amap={'a1': ('c1', 'yes')})
+        assert len(out) == 1, out
+        assert out[0]['cond'] == 'c1', out
 
 
 if __name__ == '__main__':
     test_wallet_collisions_and_source_authority()
     test_supplement_rows_survive_when_authority_has_no_key()
+    test_same_asset_under_two_conditions_is_one_trade()
     print('fill_model print de-dup                  : OK')

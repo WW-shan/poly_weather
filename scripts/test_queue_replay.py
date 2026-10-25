@@ -76,6 +76,14 @@ def test_fifo_queue_ahead():
     print("FIFO ahead (join vs head)         : OK")
 
 
+def test_sell_sweep_hits_highest_bid_first():
+    low = IV(price=0.50, size=10, q_bid=0.50, q_bid_sz=0)
+    high = IV(price=0.55, size=10, q_bid=0.55, q_bid_sz=0)
+    fills, *_ = run([low, high], PRINTS(yes=[(1050, 'SELL', 0.49, 10)]))
+    assert len(fills) == 1 and abs(fills[0]['price'] - 0.55) < 1e-9, fills
+    print("sell sweep hits highest bid       : OK")
+
+
 def test_unknown_ahead_is_flagged():
     iv = IV(price=0.50, size=20, q_bid=None, q_bid_sz=None)
     groups, hits = qr.build_hits([iv], TOK, PRINTS(yes=[(1050, 'SELL', 0.50, 5)]))
@@ -111,8 +119,13 @@ def test_window_is_closed():
     late = PRINTS(yes=[(1200, 'SELL', 0.50, 5)])
     early = PRINTS(yes=[(900, 'SELL', 0.50, 5)])
     assert run([iv], late)[0] == [] and run([iv], early)[0] == []
-    assert len(run([iv], PRINTS(yes=[(1100, 'SELL', 0.50, 5)]))[0]) == 1
-    print("interval window [t0, t1] honoured : OK")
+    assert run([iv], PRINTS(yes=[(1100, 'SELL', 0.50, 5)]))[0] == []
+    # A replacement at t=1100 closes this interval and opens another one.  The
+    # boundary print must fill exactly one of them, never both.
+    new = IV(price=0.50, t0=1100, t1=1200)
+    fills = run([iv, new], PRINTS(yes=[(1100, 'SELL', 0.50, 5)]))[0]
+    assert len(fills) == 1 and fills[0]['ts'] == 1100, fills
+    print("interval window [t0, t1) honoured: OK")
 
 
 def test_shift_joins_counterfactual():
@@ -169,6 +182,49 @@ def test_seed_inventory_and_desk_gain():
     print("seed inventory / desk window pnl  : OK")
 
 
+def test_seed_inventory_uses_print_time_not_booking_order():
+    """A delayed pre-window fill booked after a settle must not resurrect it."""
+    d = tempfile.mkdtemp(prefix='qr_seed_order_')
+    try:
+        rows = [
+            # Economic order: fill printed at 100, settle booked at 200, fill
+            # booked (late) at 300.  Sorting by booking time would apply the
+            # settle first and leave phantom shares.
+            dict(ev='fill', ts=300, print_ts=100, cond='0xC', leg='yes',
+                 price=0.4, size=10),
+            dict(ev='settle', ts=200, cond='0xC', yes=10.0, no=0.0,
+                 payout=0.0, pnl=-4.0),
+        ]
+        with open(os.path.join(d, 'events.jsonl'), 'w') as fh:
+            for r in rows:
+                fh.write(json.dumps(r) + '\n')
+        assert qr.seed_inventory(d, 1000) == {}
+    finally:
+        shutil.rmtree(d)
+    print("seed inventory uses print time   : OK")
+
+
+def test_load_prints_uses_canonical_asset_condition():
+    d = tempfile.mkdtemp(prefix='qr_asset_cond_')
+    real_path, real_tokens = qr.PRINTS, qr.load_tokens
+    try:
+        path = os.path.join(d, 'gt.jsonl')
+        with open(path, 'w') as fh:
+            for cond in ('wrong', '0xC'):
+                fh.write(json.dumps(dict(
+                    ts=1050, cond=cond, asset='YES', price=0.5, size=5,
+                    side='SELL', wallet='w1')) + '\n')
+        qr.PRINTS = path
+        qr.load_tokens = lambda: {'0xC': ('YES', 'NO')}
+        got = qr.load_prints({'0xC'}, 1000)
+        assert set(got) == {('0xC', 'YES')}, got
+        assert len(got[('0xC', 'YES')]) == 2, got
+    finally:
+        qr.PRINTS, qr.load_tokens = real_path, real_tokens
+        shutil.rmtree(d)
+    print("load prints canonical asset cond : OK")
+
+
 def main():
     test_rebuild_ignores_state_remaining()
     test_fifo_queue_ahead()
@@ -178,6 +234,8 @@ def main():
     test_shift_joins_counterfactual()
     test_coverage_matches_only_recorded()
     test_seed_inventory_and_desk_gain()
+    test_seed_inventory_uses_print_time_not_booking_order()
+    test_load_prints_uses_canonical_asset_condition()
     print("\nALL QUEUE-REPLAY TESTS PASSED")
 
 
