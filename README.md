@@ -284,8 +284,8 @@ total 的 +$1,411/+$1,525 只能作为诊断值。
 旧 `final_audit_2026-10-26_frozen/` 已隔离到
 `data/research/_quarantine_2026-10-26/pre_fresh_mark/`。
 旧全结算 7.24c/7.34c 和旧 cutoff 目录已隔离为上限/错误对照。
-B paper/live 报价计划 parity exact=true（行数随行情变化；最近快照 5/5，
-历史快照 8/8）；B paper 已有 **2 fills / 1 个未平仓条件**
+B paper/live 报价计划 parity exact=true（检查时逐行一致，行数随行情变化）；
+B paper 已有 **2 fills / 1 个未平仓条件**
 （逐笔审计 0 violation），但尚未形成完整前向样本，双 gate 未过，
 `final_audit.py` 仍为 **NOT READY**（coverage/acceptance 卡在 10-23/24），
 `CONCLUSION_READY=false`。**仍 NO-GO、不上真钱、不上杠杆。**
