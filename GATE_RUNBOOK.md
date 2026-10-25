@@ -590,6 +590,14 @@ python3 scripts/carry_gate.py data/shadow_combined_q8590_low_s300_c1000_q200_low
 python3 scripts/carry_gate.py data/shadow_combined_q8892_low_s300_c1000_q200_lowfirst_8095 \
   --since 2026-10-25T01:47:18Z --min-age 120 --min-unit-c 3.83 \
   --min-fills 200 --min-buy 2000 --long-term-days 30
+
+python3 scripts/carry_gate.py data/shadow_combined_q3tier_b10_low_s300_c1000_lowfirst_8095 \
+  --since 2026-10-25T02:57:23Z --min-age 120 --min-unit-c 3.83 \
+  --min-fills 200 --min-buy 2000 --long-term-days 30
+
+python3 scripts/carry_gate.py data/shadow_combined_q3tier_b5_low_s300_c1000_lowfirst_8095 \
+  --since 2026-10-25T03:24:45Z --min-age 120 --min-unit-c 3.83 \
+  --min-fills 200 --min-buy 2000 --long-term-days 30
 ```
 
 判定必须同时满足：realized>0、`eq_mkt`>0、maxDD<25% cap、settlement

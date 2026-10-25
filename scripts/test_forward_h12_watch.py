@@ -300,6 +300,8 @@ def test_all_h12_arm_configs_are_pinned():
             'shadow_combined_q8590_low_s300_c1000_q25_lowfirst_8095': (None, None, None, None, None),
             'shadow_combined_q8590_low_s300_c1000_q200_lowfirst_8095': (None, None, None, None, None),
             'shadow_combined_q8892_low_s300_c1000_q200_lowfirst_8095': (None, None, None, None, None),
+            'shadow_combined_q3tier_b10_low_s300_c1000_lowfirst_8095': (None, None, None, None, None),
+            'shadow_combined_q3tier_b5_low_s300_c1000_lowfirst_8095': (None, None, None, None, None),
     }
     assert set(expected) == set(watchdog.FORWARD_H12)
     assert set(watchdog.FORWARD_H12) <= set(watchdog.ACTIVE_DAEMONS), \
@@ -319,6 +321,18 @@ def test_all_h12_arm_configs_are_pinned():
                 assert argv[argv.index('--q-min-leg') + 1] == '0.88'
                 assert argv[argv.index('--q-max-leg') + 1] == '0.92'
                 assert argv[argv.index('--sleeve-priority') + 1] == 'low-q'
+                assert argv[argv.index('--low-min-edge') + 1] == '0.03'
+            if name.startswith('shadow_combined_q3tier_b'):
+                base = '10' if '_b10_' in name else '5'
+                assert argv[argv.index('--q-base-size') + 1] == base
+                assert argv[argv.index('--q-fav-size') + 1] == '200'
+                assert argv[argv.index('--q-fav-size-min') + 1] == '0.88'
+                assert argv[argv.index('--q-min-leg') + 1] == '0.85'
+                assert argv[argv.index('--q-max-leg') + 1] == '0.92'
+                assert argv[argv.index('--q-min-hours') + 1] == '3'
+                assert argv[argv.index('--q-max-hours') + 1] == '12'
+                assert argv[argv.index('--sleeve-priority') + 1] == 'low-q'
+                assert argv[argv.index('--low-size') + 1] == '300'
                 assert argv[argv.index('--low-min-edge') + 1] == '0.03'
             continue
         def val(flag):

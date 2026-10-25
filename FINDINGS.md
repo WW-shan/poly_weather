@@ -15773,3 +15773,27 @@ cutoff `2026-10-25T03:30:00Z` 的 highest 刷新新增 **15** 个真实结算，
 仍低于 95%，10-23→24 正式 OOS 继续锁定；没有用 mark 或近 0/1 补洞。
 证据：`resolution_refresh_2026-10-25T0330Z.log`、
 `cohort_coverage_2026-10-25T0330Z.json`。
+
+## 459. Gate 预检发现并修复 base5/base10 漏测：正式命令、动态起点和当前 WAIT 均核对（2026-10-25 12:5x）
+
+base5/base10 已进入 watchdog、`start.json` 和 `FORWARD_H12`，但
+`test_forward_h12_watch.py` 的固定配置表没有同步这两只臂，导致
+`pytest` 出现 **1 failed / 15 passed**。这是测试覆盖漂移，不是运行中
+策略异常；若留到 10-30，可能让 gate 工具漏臂或允许参数悄悄变化。
+
+已修复：
+
+- 固定配置表加入 base5/base10，并逐项锁定 `q_base_size=5/10`、
+  `q_fav_size=200@0.88`、`q=0.85–0.92 / 3–12h`、`low=300 / 3c`、
+  `low-first`、事件 cap `$1,000` 和 `max_quotes=300`。
+- `GATE_RUNBOOK.md` 补上两只臂各自的 `carry_gate.py --since` 命令；
+  120h 起点分别保持 **02:57:23Z / 03:24:45Z**，不重置。
+- 修复后 **16 passed**。
+
+动态预检用 `--now 2026-10-30T04:00:00Z` 跑 `forward_h12_gate.py`：
+base10 age **121.04h**、base5 **120.59h**，两只都被正确列为 due 并生成
+独立命令；q8892 也保持自己的起点。当前真实时间下三臂 gate 均为
+`WAIT`，符合样本不足；base10 当前 **5 fills / $150 买入 / eq_mkt
+$5.93**、q8892 **3 / $142 / $5.90**、base5 **0 / $0 / $0**。
+
+结论：gate 工程链路已核对，策略结论不变，仍 **NO-GO**。
