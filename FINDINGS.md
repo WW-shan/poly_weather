@@ -17555,3 +17555,49 @@ s300/$1000；八窗 2× FIFO、dedup、strict 0/1：
 
 证据：`q200_tail5_low300_c1000_8w_2026-10-25/`、
 `prereg_q200_tail5_low300_c1000_8w_2026-10-25.json`（已标 REJECTED_ABSOLUTE）。
+
+## 518. B 的 30 天事件/日块 bootstrap：p05 +$4,791，无负路径（2026-10-25 19:3x CST）
+
+用 B 的八窗 `event_pnl` 做 20k 次 city-date event bootstrap 和 day-block
+bootstrap（$7.5K cap，未决成本首日扣除；不含盘中 mark）：
+
+| 口径 | 利润中位 | p05 | p01 | 最差 | 负路径 | maxDD 中位 | maxDD p05 | 25% 回撤概率 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| event bootstrap | **+$6,012** | **+$4,791** | +$4,295 | +$2,998 | **0%** | −$91 | −$273 | **0%** |
+| day-block | +$5,463 | +$4,203 | +$3,692 | +$2,439 | **0%** | −$61 | −$184 | **0%** |
+
+- 观测 214 个事件、8 个窗口；事件 P&L 均值 +$6.92、中位 +$3.25、
+  p05 −$6.18、最差 −$148.15。最差日 −$61.33。
+- 这是**已实现事件的 lower bound**，不含盘中浮亏和未决 mark；不能替代
+  120h/30d 前向 gate。它说明 B 的尾部比目标先验压力（p05 edge 3.89c、
+  maxDD p05 −$844）更轻，但不能据此上调资金或 cap。
+- 与 tail5 的事件 bootstrap p05 $4,059 相比，B 的 p05 更高；但 B 的
+  maxDD p05 更深（−$273 对 −$150）。B 是“更高收益、稍高回撤”的版本。
+
+证据：`q200_tail5_30d_event_risk_2026-10-25.json`。
+
+## 519. B 的实盘执行 parity：12/12 行完全一致（2026-10-25 19:3x CST）
+
+用当前 B 影子状态（state age 27.7s）跑
+`combined_live_preview.py --profile b`：
+
+| 检查 | 结果 |
+|---|---:|
+| 影子活动报价 / 实盘目标行 | 12 / 12 |
+| missing / extra | **0 / 0** |
+| off-grid / undersized | **0 / 0** |
+| 共享预算 / 事件 cap | **PASS / PASS** |
+| 目标 notional / max event usage | $1,479 / $495 |
+| `live_combined.py --profile b --show-config` | q200/fav200@0.80/premium67@0.90/tail5@0.92, low s150 m3, low-first, $7.5k/$500/300 |
+
+- 实盘执行层不再需要复制策略公式：`live_combined.py` 和
+  `combined_live_preview.py` 都直接调用 `combined_shadow.quote_combined`，
+  参数集中在 `combined_live_preview.B`。
+- `test_live_combined.py` + `test_combined_live_preview.py` 共 **18 passed**；
+  `test_forward_h12_watch.py` 共 **16 passed**，B 在 2026-10-30 10:30Z
+  被 gate runner 正确列为 due。
+- 这关闭的是执行 parity 缺口，不是策略 gate；B 仍必须等真实 120h/30d
+  前向成交与结算，仍 **NO-GO、不碰真钱**。
+
+证据：`scripts/combined_live_preview.py`、`scripts/live_combined.py`、
+`/tmp/b_preview.json`（临时只读预览）。

@@ -43,6 +43,15 @@
 > 至此 B 的 premium、tail、fav-size、low-size 四个相邻剂量全部失败，
 > **B 参数冻结**，只等 120h/30d 前向 gate。详见 FINDINGS §517。仍 **NO-GO**。
 
+> **2026-10-25 19:3x 执行 parity + 30d 事件风险（最高优先级）**：B 的
+> 实盘预览与影子盘 **12/12 行完全一致**（missing/extra 0/0、预算和
+> 事件 cap PASS），`live_combined.py --profile b` 参数一致，相关测试
+> **18 passed**、gate 测试 **16 passed**；执行层缺口关闭。B 的八窗
+> 30 天事件 bootstrap 为 profit p05 **+$4,791**、负路径 **0%**、
+> maxDD p05 **−$273**；day-block p05 **+$4,203**、maxDD p05 −$184。
+> 这是已实现事件 lower bound，不含盘中 mark，不能替代前向 gate。
+> 详见 FINDINGS §518–519。仍 **NO-GO**。
+
 > **2026-10-25 15:1x tail5 口径修正 + 新前向臂（最高优先级）**：§490/§492
 > 把 base5 的精确 sleeve 风险与 m3/tail5 的三宽带压力直接比较，结论无效。
 > 统一到精确 sleeve 后：base5 **4.11%**、m3 s150 **9.005%**、tail5
