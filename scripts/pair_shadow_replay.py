@@ -527,17 +527,23 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                 if ask <= 0 or held_avg + ask > complete_max_cost + 1e-12:
                     continue
                 ask_sz = float(b.get(opp + '_ask_sz') or qty)
-                qty = min(qty, size, ask_sz)
+                # The completion taker is sized by the naked position and the
+                # displayed ask depth, not by the quote-engine base size.  The
+                # latter capped low-s300 completion legs at 200 shares.
+                qty = min(qty, ask_sz)
                 if qty <= 0:
                     continue
                 inv_cost = sum(p2['yes_cost'] + p2['no_cost']
                                for p2 in st['positions'].values())
-                if inv_cost + qty * ask > exposure + 1e-9 or qty * ask > st['cash'] + 1e-9:
-                    continue
-                if max_event is not None and event_cost(cond) + qty * ask > float(max_event) + 1e-9:
-                    continue
-                if (max_condition is not None and
-                        condition_cost(cond) + qty * ask > float(max_condition) + 1e-9):
+                if ask > 1e-12:
+                    qty = min(qty, max(0.0, exposure - inv_cost) / ask)
+                    if max_event is not None:
+                        qty = min(qty, max(0.0, float(max_event) -
+                                           event_cost(cond)) / ask)
+                    if max_condition is not None:
+                        qty = min(qty, max(0.0, float(max_condition) -
+                                           condition_cost(cond)) / ask)
+                if qty <= 1e-9:
                     continue
                 st['cash'] -= qty * ask
                 min_cash = min(min_cash, st['cash'])
@@ -614,9 +620,16 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                 cond, leg, px = row['cond'], row['leg'], row['price']
                 sz, tk = row['size'], row['tick']
                 # A combined quote function can resize a level when the shared
-                # budget changes.  Include size in that case so sticky FIFO
-                # state is not attached to a differently sized order.
-                key = ((cond, leg, px, round(float(sz), 6))
+                # budget changes, and the paper desk keys sticky orders by both
+                # size and sleeve composition.  Include both here so a quote
+                # that changes ownership does not inherit an unrelated FIFO
+                # remainder.
+                sleeve_key = (tuple(sorted(
+                    (str(k), round(float(v), 6))
+                    for k, v in (row.get('sleeve_sizes') or {}).items()))
+                    if quote_fn is not None else ())
+                key = ((cond, leg, round(float(px), 8), round(float(sz), 6),
+                        sleeve_key)
                        if quote_fn is not None else (cond, leg, px))
                 if key in new_persistent:
                     continue
@@ -680,7 +693,12 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                         left -= eaten
                         if left <= 0:
                             break
-                    qty = min(left, rem, size)
+                    # ``size`` is the quote engine's base size, not a cap on
+                    # every expanded row.  A combined/tiered quote can be
+                    # larger (low s300, tier-extra), and the paper desk fills
+                    # the full resting remainder.  Using the base size here
+                    # silently capped every low-s300 replay at 200 shares.
+                    qty = min(left, rem)
                     if qty <= 0:
                         continue
                     pos = st['positions'].setdefault(cond, dict(
@@ -692,23 +710,31 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                             continue
                     inv_cost = sum(p2['yes_cost'] + p2['no_cost']
                                    for p2 in st['positions'].values())
-                    if (inv_cost + qty * px > exposure + 1e-9 or
-                            qty * px > st['cash'] + 1e-9):
-                        continue
-                    if (max_event is not None and
-                            event_cost(cond) + qty * px > float(max_event) + 1e-9):
-                        continue
-                    if (max_condition is not None and
-                            condition_cost(cond) + qty * px > float(max_condition) + 1e-9):
+                    # The paper/live fill loop partially fills up to the
+                    # remaining cap instead of dropping a print that would
+                    # exceed it.  Mirror that here; otherwise a print that is
+                    # one share too large disappears entirely and understates
+                    # capacity.  Cash is not a separate gate in shadow.py:
+                    # max_exposure already bounds filled inventory cost.
+                    if px > 1e-12:
+                        qty = min(qty, max(0.0, exposure - inv_cost) / px)
+                        if max_event is not None:
+                            qty = min(qty, max(0.0, float(max_event) -
+                                               event_cost(cond)) / px)
+                        if max_condition is not None:
+                            qty = min(qty, max(0.0, float(max_condition) -
+                                               condition_cost(cond)) / px)
+                    if qty <= 1e-9:
                         continue
                     st['cash'] -= qty * px
                     min_cash = min(min_cash, st['cash'])
+                    fill_ts = float(p.get('ts') or t)
                     if pos[qleg] <= 1e-9:
-                        pos[qleg + '_ts'] = t
+                        pos[qleg + '_ts'] = fill_ts
                     pos[qleg] += qty
                     pos[qleg + '_cost'] += qty * px
                     fill_log.append(dict(cond=cond, leg=qleg, price=px,
-                                         size=qty, ts=t))
+                                         size=qty, ts=fill_ts))
                     order[1] -= qty
                     left -= qty
                     if order[1] <= 1e-9:

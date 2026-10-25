@@ -96,6 +96,111 @@ def test_preexpanded_quote_fn_fills_without_shadow_engine(monkeypatch):
     assert out['buy_sh'] == 150.0, out
 
 
+def test_quote_fn_fill_is_not_capped_by_base_size():
+    """A combined/tiered row may be larger than the engine's base size.
+
+    The replay used to pass the base ``size`` into ``min(left, rem, size)``.
+    That silently capped every low-s300 row at 200 shares and made all low-s300
+    historical outputs invalid.  The resting order's own size is the cap.
+    """
+    cond, yes, no = 'c', 'Y', 'N'
+
+    def quote_fn(books, tok, vol, pys, st, tick, remaining, max_quotes):
+        return [dict(cond=cond, leg='yes', price=0.40, size=300.0,
+                     tick=0.01, sleeve_sizes={'low': 300.0})]
+
+    book = dict(ts=1000, cond=cond, slug='x', yes_bid=0.40, yes_ask=0.44,
+                no_bid=0.56, no_ask=0.60, yes_bid_sz=100, no_bid_sz=100,
+                yes_ask_sz=100, no_ask_sz=100)
+    prints = [dict(ts=1001, cond=cond, asset=yes, side='SELL',
+                   price=0.40, size=300.0)]
+    out = pr.simulate(
+        {cond: (yes, no)}, {cond: 1000}, {cond: 0.01}, {cond: 2000},
+        prints, [book], {yes: (cond, 'yes'), no: (cond, 'no')},
+        1000, 1060, 0.0, size=200.0, improve=0, queue=False,
+        min_leg=0.80, max_leg=0.95, max_yes_mid=0.97, quote_fn=quote_fn)
+    assert out['buy_sh'] == 300.0, out
+    assert out['fill_log'][0]['size'] == 300.0, out['fill_log']
+    assert out['fill_log'][0]['ts'] == 1001, out['fill_log']
+
+
+def test_quote_fn_partially_fills_at_event_cap():
+    """A print larger than the event room must fill the room, not vanish."""
+    cond, yes, no = 'c', 'Y', 'N'
+
+    def quote_fn(books, tok, vol, pys, st, tick, remaining, max_quotes):
+        return [dict(cond=cond, leg='yes', price=0.40, size=100.0,
+                     tick=0.01, sleeve_sizes={'q': 100.0})]
+
+    book = dict(ts=1000, cond=cond, slug='x', yes_bid=0.40, yes_ask=0.44,
+                no_bid=0.56, no_ask=0.60, yes_bid_sz=100, no_bid_sz=100,
+                yes_ask_sz=100, no_ask_sz=100)
+    prints = [dict(ts=1001, cond=cond, asset=yes, side='SELL',
+                   price=0.40, size=150.0)]
+    out = pr.simulate(
+        {cond: (yes, no)}, {cond: 1000}, {cond: 0.01}, {cond: 2000},
+        prints, [book], {yes: (cond, 'yes'), no: (cond, 'no')},
+        1000, 1060, 0.0, size=200.0, improve=0, queue=False,
+        min_leg=0.80, max_leg=0.95, max_yes_mid=0.97, max_event=30.0,
+        quote_fn=quote_fn)
+    assert out['buy_sh'] == 75.0, out
+    assert out['fill_log'][0]['size'] == 75.0, out['fill_log']
+
+
+def test_quote_fn_sticky_key_includes_sleeve_composition():
+    """Same size but different sleeve ownership must reset the paper quote."""
+    cond, yes, no = 'c', 'Y', 'N'
+    calls = {'n': 0}
+
+    def quote_fn(books, tok, vol, pys, st, tick, remaining, max_quotes):
+        calls['n'] += 1
+        sleeve = 'q' if calls['n'] == 1 else 'low'
+        return [dict(cond=cond, leg='yes', price=0.40, size=100.0,
+                     tick=0.01, sleeve_sizes={sleeve: 100.0})]
+
+    book = dict(ts=1000, cond=cond, slug='x', yes_bid=0.40, yes_ask=0.44,
+                no_bid=0.56, no_ask=0.60, yes_bid_sz=100, no_bid_sz=100,
+                yes_ask_sz=100, no_ask_sz=100)
+    prints = [
+        dict(ts=1001, cond=cond, asset=yes, side='SELL', price=0.40, size=50.0),
+        dict(ts=1061, cond=cond, asset=yes, side='SELL', price=0.40, size=100.0),
+    ]
+    out = pr.simulate(
+        {cond: (yes, no)}, {cond: 1000}, {cond: 0.01}, {cond: 2000},
+        prints, [book], {yes: (cond, 'yes'), no: (cond, 'no')},
+        1000, 1120, 0.0, size=200.0, improve=0, queue=False, sticky=True,
+        min_leg=0.80, max_leg=0.95, max_yes_mid=0.97, quote_fn=quote_fn)
+    assert [f['size'] for f in out['fill_log']] == [50.0, 100.0], out['fill_log']
+
+
+def test_completion_leg_is_not_capped_by_base_size():
+    """A 300-share naked position must complete at 300, not at the base 200."""
+    cond, yes, no = 'c', 'Y', 'N'
+
+    def quote_fn(books, tok, vol, pys, st, tick, remaining, max_quotes):
+        return [dict(cond=cond, leg='yes', price=0.40, size=300.0,
+                     tick=0.01, sleeve_sizes={'low': 300.0})]
+
+    books = [
+        dict(ts=1000, cond=cond, slug='x', yes_bid=0.40, yes_ask=0.44,
+             no_bid=0.56, no_ask=0.60, yes_bid_sz=100, no_bid_sz=100,
+             yes_ask_sz=100, no_ask_sz=300),
+        dict(ts=1030, cond=cond, slug='x', yes_bid=0.46, yes_ask=0.50,
+             no_bid=0.50, no_ask=0.54, yes_bid_sz=100, no_bid_sz=100,
+             yes_ask_sz=100, no_ask_sz=300),
+    ]
+    prints = [dict(ts=1001, cond=cond, asset=yes, side='SELL',
+                   price=0.40, size=300.0)]
+    out = pr.simulate(
+        {cond: (yes, no)}, {cond: 1000}, {cond: 0.01}, {cond: 2000},
+        prints, books, {yes: (cond, 'yes'), no: (cond, 'no')},
+        1000, 1120, 0.0, size=200.0, improve=0, queue=False,
+        min_leg=0.80, max_leg=0.95, max_yes_mid=0.97, complete_naked=True,
+        complete_max_cost=0.99, quote_fn=quote_fn)
+    no_fills = [f for f in out['fill_log'] if f['leg'] == 'no']
+    assert no_fills and no_fills[0]['size'] == 300.0, out['fill_log']
+
+
 def test_print_dedup_ts_cond_matches_live_guard(monkeypatch):
     cond, yes, no = 'c', 'Y', 'N'
 

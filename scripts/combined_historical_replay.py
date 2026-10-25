@@ -25,6 +25,25 @@ import pair_shadow_replay as psr
 import shadow
 
 
+CFG_VIEW_KEYS = (
+    'size', 'fav_size', 'fav_size_min', 'premium_size', 'premium_size_min',
+    'tail_size', 'tail_size_min', 'min_leg_price', 'max_leg_price',
+    'min_hours_to_end', 'max_hours_to_end', 'min_edge', 'max_exposure',
+    'max_event_exposure', 'max_quotes', 'improve', 'ladder', 'ladder_budget',
+    'stable_3h_tol', 'stable_hours', 'max_no_spread', 'max_touch_depth',
+    'queue', 'queue_mult', 'sticky', 'hedge_yes', 'hedge_yes_max_no',
+    'min_yes_mid', 'max_mid', 'min_vol24', 'pair_complete_at_cap',
+    'pair_complete_min_edge', 'pair_complete_min_hold_hours',
+    'no_pair_completion', 'allow_single_leg_init', 'pair_completion_only',
+    'no_continuation', 'no_continuation_max_no', 'no_continuation_size',
+    'exclude_threshold')
+
+
+def cfg_view(cfg):
+    """Small, JSON-safe effective config snapshot for auditability."""
+    return {k: cfg.get(k) for k in CFG_VIEW_KEYS if k in cfg}
+
+
 def quote_rows(books, tok, vol, pys, st, tick, remaining, max_quotes):
     rows, _used = cs.quote_combined(books, tok, vol, pys, st, tick,
                                     remaining, max_quotes)
@@ -61,8 +80,10 @@ def main():
                     help='price floor for q premium size (default 0.90)')
     ap.add_argument('--q-max-leg', type=float, default=0.95)
     ap.add_argument('--q-min-leg', type=float, default=0.80)
-    ap.add_argument('--q-min-hours', type=float, default=None)
-    ap.add_argument('--q-max-hours', type=float, default=None)
+    ap.add_argument('--q-min-hours', type=float, default=3.0,
+                    help='q sleeve minimum hours to expiry (default 3)')
+    ap.add_argument('--q-max-hours', type=float, default=12.0,
+                    help='q sleeve maximum hours to expiry (default 12)')
     ap.add_argument('--q-improve', type=int, default=None,
                     help='override q sleeve tick improvement (default 0)')
     ap.add_argument('--sleeve-priority', choices=('q-low', 'low-q'),
@@ -70,6 +91,10 @@ def main():
                     help='shared quote/exposure allocation order')
     ap.add_argument('--low-size', type=float, default=100.0)
     ap.add_argument('--low-min-edge', type=float, default=0.02)
+    ap.add_argument('--low-min-hours', type=float, default=24.0,
+                    help='low sleeve minimum hours to expiry (default 24)')
+    ap.add_argument('--low-max-hours', type=float, default=48.0,
+                    help='low sleeve maximum hours to expiry (default 48)')
     ap.add_argument('--low-min-leg', type=float, default=None)
     ap.add_argument('--low-max-leg', type=float, default=None)
     ap.add_argument('--low-pair-at-cap', action='store_true',
@@ -154,6 +179,8 @@ def main():
                          q_min_hours=a.q_min_hours,
                          q_max_hours=a.q_max_hours,
                          low_size=a.low_size, low_min_edge=a.low_min_edge,
+                         low_min_hours=a.low_min_hours,
+                         low_max_hours=a.low_max_hours,
                          low_min_leg=a.low_min_leg,
                          low_max_leg=a.low_max_leg,
                          q_base_size=a.q_base_size,
@@ -232,6 +259,10 @@ def main():
     payload = dict(
         name='combined_true_replay',
         start=a.start, end=a.end,
+        effective_config=dict(
+            q=cfg_view(cs.Q_CFG), low=cfg_view(cs.LOW_CFG),
+            combined=cfg_view(cs.COMBINED_CFG),
+            priority=list(cs.SLEEVE_ORDER)),
         summary={k: v for k, v in s.items()
                  if k not in ('fill_log', 'settled')},
         fills=s['fill_log'], settled=s['settled'],
@@ -239,6 +270,8 @@ def main():
                     family=a.family,
                     max_quotes=a.max_quotes, q_max_leg=a.q_max_leg,
                     q_min_leg=a.q_min_leg,
+                    q_min_hours=a.q_min_hours,
+                    q_max_hours=a.q_max_hours,
                     q_size=a.q_size, q_base_size=a.q_base_size,
                     q_fav_size=a.q_fav_size,
                     q_fav_size_min=a.q_fav_size_min,
@@ -268,6 +301,8 @@ def main():
                     sleeve_priority=a.sleeve_priority,
                     low_size=a.low_size, low_min_edge=a.low_min_edge,
                     low_min_leg=a.low_min_leg, low_max_leg=a.low_max_leg,
+                    low_min_hours=a.low_min_hours,
+                    low_max_hours=a.low_max_hours,
                     settle_cutoff=a.settle_cutoff, max_end=a.max_end,
                     book_age=a.book_age,
                     cycle=a.cycle, pair_cap=0.98, gate=a.gate,
