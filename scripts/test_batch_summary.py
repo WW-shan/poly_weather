@@ -116,6 +116,28 @@ def main():
         assert abs(sy - 0.5) < 1e-6 and abs(vg + 0.4) < 1e-6, (sy, vg)
         assert abs((sy - vg) - 0.9) < 1e-6, (sy, vg)
     print("cohort_batch_pnl: print-size-capped replay    : OK")
+
+    # Coverage is a condition-level fact across BOTH arms.  If one arm has
+    # already settled a market while the other still shows an open position,
+    # the condition is resolved; otherwise a cohort can never reach 100%.
+    import tempfile, json as _json
+    with tempfile.TemporaryDirectory() as td:
+        a, b = os.path.join(td, 'a'), os.path.join(td, 'b')
+        os.makedirs(a); os.makedirs(b)
+        _json.dump(dict(positions={
+            '0xc1': dict(yes=1.0, no=0.0, end='COH'),
+            '0xc2': dict(yes=0.0, no=0.0, end='COH',
+                         settled={'yes': True, 'ts': 1}),
+        }), open(os.path.join(a, 'state.json'), 'w'))
+        _json.dump(dict(positions={
+            '0xc1': dict(yes=0.0, no=0.0, end='COH',
+                         settled={'yes': False, 'no': True, 'ts': 2}),
+            '0xc2': dict(yes=1.0, no=0.0, end='COH'),
+            '0xc3': dict(yes=1.0, no=0.0, end='COH'),
+        }), open(os.path.join(b, 'state.json'), 'w'))
+        res, tot = bs.cohort_coverage('COH', arms=(a, b))
+        assert (res, tot) == (2, 3), (res, tot)
+    print("cohort_coverage: settled in either arm        : OK")
     print("conclusion_ready: gate matrix                  : OK")
 
     def frow(cohort, bd, cov=100.0):

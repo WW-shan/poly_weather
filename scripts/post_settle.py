@@ -40,8 +40,8 @@ def cohort_status(arm_dirs, end, mem=None):
     starve: each resolution is settled within minutes and then silently leaves
     the cohort, so the fraction never climbs toward the threshold.
     `rows` keeps the per-arm detail for the report."""
-    rows, n_res, n_open = [], 0, 0
-    seen = set()
+    rows = []
+    by_cond = {}
     for d in arm_dirs:
         sp = os.path.join(d, 'state.json')
         if not os.path.exists(sp):
@@ -56,17 +56,21 @@ def cohort_status(arm_dirs, end, mem=None):
             if not (p.get('yes', 0) > 0 or p.get('no', 0) > 0) and not p.get('settled'):
                 continue
             rows.append((d, c, p))
-            if c in seen:
-                continue
-            seen.add(c)
-            n_open += 1
+            r = by_cond.setdefault(c, dict(open=False, settled=False))
+            if p.get('yes', 0) > 0 or p.get('no', 0) > 0:
+                r['open'] = True
             if p.get('settled'):
-                n_res += 1
-            elif market_due(end) and resolved_winner(c, mem) is not None:
-                # A market cannot resolve before its endDate (+grace).  Skipping
-                # the CLOB fetch for future cohorts keeps one watch tick from
-                # spending tens of minutes on markets that are not due yet.
-                n_res += 1
+                r['settled'] = True
+    n_open = len(by_cond)
+    n_res = 0
+    for c, r in by_cond.items():
+        if r['settled']:
+            n_res += 1
+        elif market_due(end) and resolved_winner(c, mem) is not None:
+            # A market cannot resolve before its endDate (+grace).  Skipping
+            # the CLOB fetch for future cohorts keeps one watch tick from
+            # spending tens of minutes on markets that are not due yet.
+            n_res += 1
     return n_open, n_res, rows
 
 

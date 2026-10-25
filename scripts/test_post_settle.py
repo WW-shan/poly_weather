@@ -47,6 +47,27 @@ def main():
         assert (n_open, n_res, len(rows)) == (3, 1, 4), (n_open, n_res, len(rows))
         print("cohort counting (distinct conds)     : OK")
 
+        # One arm can settle a condition before the other.  The cohort must
+        # count the condition resolved if EITHER arm has the settled marker;
+        # the old first-arm-wins dedup could leave coverage below 100% forever.
+        one = os.path.join(d, 'one')
+        two = os.path.join(d, 'two')
+        mkstate(os.path.join(one, 'state.json'), {
+            '0xone': dict(yes=1.0, no=0.0, end=END),
+        })
+        mkstate(os.path.join(two, 'state.json'), {
+            '0xone': dict(yes=0.0, no=0.0, end=END,
+                           settled={'yes': True, 'ts': 1}),
+        })
+        real_winner = ps.resolved_winner
+        ps.resolved_winner = lambda c, mem=None: None
+        try:
+            n_open, n_res, _ = ps.cohort_status([one, two], END)
+        finally:
+            ps.resolved_winner = real_winner
+        assert (n_open, n_res) == (1, 1), (n_open, n_res)
+        print("cohort counting: one-arm settled       : OK")
+
         # Future cohorts must not trigger CLOB fetches: market_due() is false
         # until the endDate (+1h grace), so a watch tick stays fast.
         future = '2027-01-01T12:00:00Z'

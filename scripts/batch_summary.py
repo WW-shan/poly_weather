@@ -117,11 +117,12 @@ def cohort_batch_pnl(cohort, arms=('data/shadow', 'data/shadow_vg'),
             cohort_batch_pnl._ends = cp.cond_end_map()[0]
         ends = cohort_batch_pnl._ends
     if custom:
-        sizes = rr.print_sizes(prints)
+        size_maps = rr.print_size_maps(prints)
     else:
-        if not hasattr(cohort_batch_pnl, '_sizes'):
-            cohort_batch_pnl._sizes = rr.print_sizes(prints)
-        sizes = cohort_batch_pnl._sizes
+        if not hasattr(cohort_batch_pnl, '_size_maps'):
+            cohort_batch_pnl._size_maps = rr.print_size_maps(prints)
+        size_maps = cohort_batch_pnl._size_maps
+    by_cond, by_asset = size_maps
     out = []
     for arm in arms:
         ev = []
@@ -137,15 +138,23 @@ def cohort_batch_pnl(cohort, arms=('data/shadow', 'data/shadow_vg'),
             since = int(json.load(open(sp)).get('started', 0) or 0)
         except Exception:
             since = 0
-        rep = rr.replay(ev, sizes, since=since, ends=ends)
+        rep = rr.replay(ev, by_cond, since=since, ends=ends,
+                        asset_sizes=by_asset)
         out.append(round(rep['cohort'].get(cohort, 0.0), 2))
     return out[0], out[1]
 
 
-def cohort_coverage(cohort):
-    """Distinct conditions with an open or settled position in this cohort."""
+def cohort_coverage(cohort, arms=('data/shadow', 'data/shadow_vg')):
+    """Distinct conditions with an open or settled position in this cohort.
+
+    Settlement is a market-level fact, not an arm-level one.  If either arm
+    has the ``settled`` marker, the condition is resolved even when the other
+    arm still has an open position (the same aggregation used by
+    ``post_settle.cohort_status``).  Counting the first arm only can leave a
+    cohort below 100% forever and block the final gate.
+    """
     by_cond = {}
-    for arm in ('data/shadow', 'data/shadow_vg'):
+    for arm in arms:
         p = os.path.join(arm, 'state.json')
         if not os.path.exists(p):
             continue
@@ -162,7 +171,7 @@ def cohort_coverage(cohort):
             if pos.get('settled'):
                 r['settled'] = True
     total = sum(1 for r in by_cond.values() if r['open'] or r['settled'])
-    resolved = sum(1 for r in by_cond.values() if r['settled'] and not r['open'])
+    resolved = sum(1 for r in by_cond.values() if r['settled'])
     return resolved, total
 
 
