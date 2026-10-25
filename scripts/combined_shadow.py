@@ -194,7 +194,8 @@ def configure_sleeves(q_size=None, q_max_leg=None, q_min_leg=None,
                       low_min_leg=None, low_max_leg=None,
                       q_base_size=None, q_fav_size=None,
                       q_fav_size_min=None, q_tail_size=None,
-                      q_tail_size_min=None):
+                      q_tail_size_min=None, q_premium_size=None,
+                      q_premium_size_min=None):
     """Apply optional research overrides without changing the default arm.
 
     The low sleeve's min-edge is also its initiation edge.  Raising it from
@@ -214,6 +215,10 @@ def configure_sleeves(q_size=None, q_max_leg=None, q_min_leg=None,
         Q_CFG['tail_size'] = float(q_tail_size)
     if q_tail_size_min is not None:
         Q_CFG['tail_size_min'] = float(q_tail_size_min)
+    if q_premium_size is not None:
+        Q_CFG['premium_size'] = float(q_premium_size)
+    if q_premium_size_min is not None:
+        Q_CFG['premium_size_min'] = float(q_premium_size_min)
     if q_max_leg is not None:
         Q_CFG['max_leg_price'] = float(q_max_leg)
     if q_min_leg is not None:
@@ -295,6 +300,10 @@ def main():
                     help='micro size for the q tail above --q-tail-size-min')
     ap.add_argument('--q-tail-size-min', type=float, default=None,
                     help='price floor for q tail size (default 0.92 when set)')
+    ap.add_argument('--q-premium-size', type=float, default=None,
+                    help='override q premium size at/above --q-premium-size-min')
+    ap.add_argument('--q-premium-size-min', type=float, default=None,
+                    help='price floor for q premium size (default 0.90)')
     ap.add_argument('--q-max-leg', type=float, default=None,
                     help='override q sleeve max leg price (default 0.95)')
     ap.add_argument('--q-min-leg', type=float, default=None,
@@ -338,7 +347,9 @@ def main():
                       q_base_size=a.q_base_size, q_fav_size=a.q_fav_size,
                       q_fav_size_min=a.q_fav_size_min,
                       q_tail_size=a.q_tail_size,
-                      q_tail_size_min=a.q_tail_size_min)
+                      q_tail_size_min=a.q_tail_size_min,
+                      q_premium_size=a.q_premium_size,
+                      q_premium_size_min=a.q_premium_size_min)
     configure_priority(a.sleeve_priority.split('-'))
     os.makedirs(shadow.SHADOW, exist_ok=True)
 
