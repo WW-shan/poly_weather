@@ -12,9 +12,18 @@
 > `data/research/end_horizon/final_audit_2026-10-26_frozen_volcausal/`:
 > strict 120h **1,821 fills / +$2,079.66 / 4.687c / 4-of-4**; strict 8w
 > **-$460.66 / 3-of-8**; 48h 8w **+$1,114.17 / 5.284c / 7-of-8**; 48h OOS
-> **+$280.84 / 6.085c / 3-of-3**; 72h 8w **+$1,345.97 / 6.383c / 7-of-8**.
-> The old max_mid-only run is quarantined under `pre_cycle_settle/`.  Forward
-> gate dates and the NO-GO rule are unchanged.
+> **+$347.15 / 7.522c / 3-of-3**; 72h 8w **+$1,345.97 / 6.383c / 7-of-8**;
+> 72h OOS **+$372.77 / 8.077c / 3-of-3 / 100% coverage**.  The old
+> max_mid-only run is quarantined under `pre_cycle_settle/`; the intermediate
+> cycle/settle run with the incomplete sidecar is under
+> `pre_resolution_supplement/`.  Forward gate dates and the NO-GO rule are
+> unchanged.
+
+> **2026-10-26 13:30 CST settlement gate:** 10-23/10-24 are 159/159 and
+> 135/135.  10-25 is 27/30; the three remaining markets are still
+> `closed=false / accepting_orders=true`, so they are genuinely pending.
+> `final_audit.py` is NOT READY on coverage only; `CONCLUSION_READY=false`
+> for `settlement coverage <100% (['2026-10-25T12:00:00Z'])`.  No real money.
 
 - 当前有三个待前向裁决的候选：`shadow_combined_q200h2_low_s100_8095`、
   `shadow_combined_qbase5_tail5_low_m3_s150_lowfirst_8095`，以及新的
@@ -30,8 +39,9 @@
   **+$1,114.17 / 5.284c / 7-of-8**。120h 窗口内结算 450 次、释放成本
   $27,873.30；旧 hold-to-cutoff 的 1,271 fills / 6.750c 不再是当前口径。
 - **OOS 口径警告：** 当前严格 cutoff-end OOS 为 **-$135.66 / 0-of-3**
-  （197 fills，未决成本 $3,741.89）；48h 宽限 OOS **+$280.84 / 6.085c /
-  3-of-3** 只是结算宽限敏感性，不是 120h 已实现。24h 窗口对 B 太短，
+  （197 fills，未决成本 $3,741.89）；48h 宽限 OOS **+$347.15 / 7.522c /
+  3-of-3**、72h 宽限 OOS **+$372.77 / 8.077c / 3-of-3** 只是结算宽限
+  敏感性，不是 120h 已实现。24h 窗口对 B 太短，
   正式裁决仍看 120h/30d 前向 gate。
 - **执行 parity：** `combined_live_preview.py --profile b` 与 B 影子
   活动报价 **12/12 行完全一致**，missing/extra 0/0，off-grid/undersized
@@ -39,7 +49,8 @@
   参数一致。相关测试 **18 passed**，gate 测试 **16 passed**。执行层
   已对齐，剩余只是策略 gate。
 - 当前 strict 120h due coverage 为 **80.15%–98.10%**；48h 8 窗
-  **51.65%–100%**、OOS **81.01%–100%**；72h 8 窗 **92.14%–100%**。
+  **51.65%–100%**、OOS **89.59%–100%**；72h 8 窗 **92.14%–100%**、
+  OOS **100%**。
   `settlement_coverage=1.0` 只表示没有到期未决仓位，不等于完整结算。
 - 两个臂都继续运行、不改参数、不重启。120h gate：q200 **2026-10-30
   03:49 CST**，tail5 **2026-10-30 15:10 CST**（首报价 07:10Z）；30d gate：

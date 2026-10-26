@@ -3,11 +3,16 @@
 > **Gate 操作清单：** 见 `GATE_RUNBOOK.md`（2026-10-25）。它只列命令、时间点和
 > 现有门槛，不改变预注册参数，也不授权实盘。
 
-> **2026-10-26 结算补齐（最新）：** 10-23/10-24 已分别达到
-> **159/159、135/135**；此前 16 个香港市场现全部 CLOB closed，16/16
-> winner 与 `settled_cache` 一致。`final_audit.py` 现为
-> **ALL CHECKS PASSED**。`CONCLUSION_READY` 仍为 false，原因是判据 1
-> 方向不一致（10-21/22），不是结算覆盖。仍 **NO-GO、不上真钱、不上杠杆**。
+> **2026-10-26 13:30 CST 门禁复核（最新）：** 10-23/10-24 已分别达到
+> **159/159、135/135**；10-25 为 **27/30**，剩余 3 个条件
+> （LA 58-59F、Mexico City 21C、Chicago 74-75F）CLOB 均为
+> `closed=false / accepting_orders=true / umaResolutionStatus=null`，
+> 是真实未结算，不是坏数据。`final_audit.py` 因此为
+> **NOT READY（仅 coverage 失败）**；`verdict_preflight.py` 为 READY，
+> `batch_summary.py` 的 FINAL-GATE 为 READY，但 CONCLUSION-READY 为
+> **no: settlement coverage <100% (['2026-10-25T12:00:00Z'])**。
+> `CONCLUSION_READY=false` 的原因已从旧“判据 1 方向不一致”更正为
+> **10-25 覆盖未满**。仍 **NO-GO、不上真钱、不上杠杆、不改参数**。
 
 > **2026-10-26 cycle/settle parity 修复（当前）：** 在 `max_mid` 修复之后，
 > 又把 `_mid_hist` 改为 paper/live 的 cycle 边界采样，并在 `endDate +
@@ -15,10 +20,12 @@
 > **34/37 经济字段变化、3/37 不变**，结论方向不变。当前有效结果是
 > `data/research/end_horizon/final_audit_2026-10-26_frozen_volcausal/`：
 > 严格 120h **4.687c / 4/4 正 / 1,821 fills**、48h 8 窗 **5.284c / 7/8 正**、
-> OOS **6.085c / 3/3 正**、72h 8 窗 **6.383c / 7/8 正**；但 headline total
+> OOS **7.522c / 3/3 正**、72h 8 窗 **6.383c / 7/8 正**、OOS **8.077c /
+> 3/3 正 / 100% coverage**；但 headline total
 > 只含 fresh mark，严格 8 窗 total 为 **-$460.66**（3/8 正）、严格 OOS 为
 > **-$135.66**（0/3 正），48h/72h 的残仓 mark 全部 stale。旧 max_mid-only
-> 结果已隔离到 `_quarantine_2026-10-26/pre_cycle_settle/`。仍 **NO-GO**。
+> 结果已隔离到 `_quarantine_2026-10-26/pre_cycle_settle/`；中间版在
+> `pre_resolution_supplement/`。仍 **NO-GO**。
 
 > **2026-10-25 19:0x 三个新否决 + 主候选不变（最高优先级）**：
 > ① 新主候选的 q premium 67→100 八窗只多 **+$0.03**、edge 反降
@@ -2015,11 +2022,12 @@ RunAtLoad+KeepAlive)托管,跨登录/重启自动拉起;`nohup ... &` 在本机�
 
 1. **冻结 B 参数**：不新增 size/价带/sleeve 变体，不改 `combined_live_preview.B`，
    不上杠杆。B 仍是唯一主候选。
-2. **真实结算已补齐**：10-20、10-21、10-22 已 100% 结算并通过 6/6 验收；
-   10-23/10-24 也已在 11:10/11:14 达到 **159/159、135/135**。此前 16 个
-   香港市场现均为 CLOB closed，16/16 winner 与 `settled_cache` 一致；
-   `final_audit.py` 已 **ALL CHECKS PASSED**。`CONCLUSION_READY` 仍为
-   false，但原因是判据 1 方向不一致（10-21/22），不再是结算覆盖。
+2. **真实结算覆盖**：10-20、10-21、10-22 已 100% 结算并通过 6/6 验收；
+   10-23/10-24 也已在 11:10/11:14 达到 **159/159、135/135**。10-25
+   仍为 **27/30**，3 个未决市场 CLOB 均为 `closed=false /
+   accepting_orders=true`，是真实未结算。`final_audit.py` 因此为
+   **NOT READY（仅 coverage 失败）**；`CONCLUSION_READY=false` 的原因是
+   **10-25 覆盖未满**，旧的“判据 1 方向不一致”描述已作废。
 3. **等 B 前向 gate**：官方首报价 `2026-10-25T10:27:03Z` 不变。
    - 120h gate：**2026-10-30 18:27 CST**
    - 30d gate：**2026-11-24 18:27 CST**
@@ -2033,8 +2041,13 @@ RunAtLoad+KeepAlive)托管,跨登录/重启自动拉起;`nohup ... &` 在本机�
    不能用于新结论；旧 cutoff 目录、旧 fresh-mark 前目录、`.stale` 缓存和
    明确失效的回测目录已移入 `data/research/_quarantine_2026-10-25/` 与
    `_quarantine_2026-10-26/`。当前证据只认
-   `final_audit_2026-10-26_frozen_volcausal/`。该目录同时包含 `vol24`
-   因果修复、`max_mid` 配置修复、cycle mid history 和窗口内结算；相对上一版
+   `final_audit_2026-10-26_frozen_volcausal/`。2026-10-26 13:30 CST 又
+   隔离了 2 个 11:00:43 CST 写入的 API error cache（见
+   `data/research/_quarantine_2026-10-26/error_payloads_remaining_2026-10-26/`）；
+   49 个非标准转义历史 JSON 经 `pmlib._loads` 全部可读，保留为历史输入。
+   该目录同时包含 `vol24`
+   因果修复、`max_mid` 配置修复、cycle mid history、窗口内结算和补充
+   settlement 快照；相对上一版
    34/37 经济字段变化、3/37 不变。旧 max_mid-only 结果在
    `_quarantine_2026-10-26/pre_cycle_settle/`，只作历史对照。当前 B paper
    进程仍运行修复前的内存代码，forward 样本是混合配置，

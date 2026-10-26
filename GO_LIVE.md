@@ -733,20 +733,23 @@ python3 scripts/live.py \
   配置，不能当作干净 gate 样本。
 - 旧 B 数字（8.964c / 10.247c）来自污染的 `gt.jsonl`，已作废；当前冻结磁带
   口径见 `FINDINGS.md` §520：严格 120h **4.687c / 1,821 fills**，48h 8 窗
-  **5.284c / 7/8**、OOS **6.085c / 3/3**，72h 8 窗 **6.383c / 7/8**。
+  **5.284c / 7/8**、OOS **7.522c / 3/3**，72h 8 窗 **6.383c / 7/8**、
+  OOS **8.077c / 3/3 / 100% coverage**。
   headline `total` 只含 fresh mark；严格 8 窗 total 为 **-$460.66**
   （3/8 正），严格 OOS 为 **-$135.66**（0/3 正）；48h/72h 的残仓 mark
   全部 stale，headline total 等于 realized，把 stale mark 加进去的
   +$1,344.30/+$1,378.04 只作诊断。证据：
   `final_audit_2026-10-26_frozen_volcausal/`（修复历史 `vol24` 前视、
-  `max_mid` 配置、cycle mid history 和窗口内结算后的 37/37 权威重跑；
-  34/37 经济字段变化、3/37 不变；旧 max_mid-only 结果已隔离到
-  `pre_cycle_settle/`）。
+  `max_mid` 配置、cycle mid history、窗口内结算和补充 settlement 快照后的
+  37/37 权威重跑；34/37 经济字段变化、3/37 不变；旧 max_mid-only 结果已
+  隔离到 `pre_cycle_settle/`，中间版在 `pre_resolution_supplement/`）。
 - 仍 **NO-GO**。双 gate：120h **2026-10-30 18:27 CST**，30d
-  **2026-11-24 18:27 CST**；`CONCLUSION_READY=false`，原因是判据 1 方向
-  不一致（10-21/22），不是结算覆盖。10-23/24 已分别 159/159、135/135，
-  16/16 香港市场 closed 且 winner 与 `settled_cache` 一致；
-  `final_audit.py` 现为 **ALL CHECKS PASSED**。
+  **2026-11-24 18:27 CST**；`CONCLUSION_READY=false`，原因已更正为
+  **10-25 结算覆盖未满（27/30）**。10-23/24 已分别 159/159、135/135，
+  16/16 香港市场 closed 且 winner 与 `settled_cache` 一致；10-25 的
+  LA 58-59F、Mexico City 21C、Chicago 74-75F 三个条件仍
+  `closed=false / accepting_orders=true`，是真实未结算。`final_audit.py`
+  现为 **NOT READY（仅 coverage 失败）**。
   禁止 `--live --confirm-live`，禁止上杠杆。
 
 只有以下全部满足后才讨论小额实盘：

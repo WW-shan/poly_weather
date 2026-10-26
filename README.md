@@ -280,9 +280,13 @@ asset 归属；B 历史回测统一使用冻结磁带
 `data/research/_quarantine_2026-10-26/pre_cycle_settle/`。
 
 严格窗口 end 的 120h 为 **4.687c / 4/4 正 / 1,821 fills**；24h 窗口另报
-48h 结算宽限 **8 窗 5.284c / 7/8 正、OOS 6.085c / 3/3 正**，72h 敏感性
-**8 窗 6.383c / 7/8 正**。48h/72h 的 mark 和 coverage 按 cutoff 计算，
-覆盖率分别为 **51.65%–100% / 92.14%–100%**，不再错误地报 100%。
+48h 结算宽限 **8 窗 5.284c / 7/8 正、OOS 7.522c / 3/3 正**，72h 敏感性
+**8 窗 6.383c / 7/8 正、OOS 8.077c / 3/3 正**。48h/72h 的 mark 和
+coverage 按 cutoff 计算；coverage 分别为 48h 8 窗 **51.65%–100%**、
+48h OOS **89.59%–100%**、72h 8 窗 **92.14%–100%**、72h OOS **100%**。
+补充 settlement 快照
+`data/research/_frozen/resolution_20261026T0450Z/` 修复了原冻结 sidecar
+漏掉的 8 个后来关闭条件，只改变 3 个 OOS 窗口；严格 8 窗/OOS 和 120h 不变。
 final mark 只接受 `mark_max_age` 内的 fresh book；48h/72h 的残仓盘口全部
 超过该年龄，因此 headline `total` 等于 realized，旧表中把 stale mark 加进
 total 的 +$1,403/+$1,517 只能作为诊断值。
@@ -290,6 +294,8 @@ total 的 +$1,403/+$1,517 只能作为诊断值。
 -$488.95），严格 OOS total 为 **-$135.66**。120h 窗口内结算 450 次，
 释放成本 $27,873.30；旧 hold-to-cutoff 口径的 1,271 fills / 6.750c 已被
 替换为 **1,821 fills / 4.687c**。
+中间版 cycle/settle 证据已隔离到
+`data/research/_quarantine_2026-10-26/pre_resolution_supplement/`。
 旧 `final_audit_2026-10-26_frozen/` 已隔离到
 `data/research/_quarantine_2026-10-26/pre_fresh_mark/`。
 旧全结算 7.24c/7.34c 和旧 cutoff 目录已隔离为上限/错误对照。
@@ -300,8 +306,11 @@ B paper/live 报价计划 parity exact=true（11:13 CST dry-run rows/kept 均 79
 修剪、print provenance 通过），`ledger_audit.py` real/stale/dup 均为 0。
 但当前 B 进程仍运行 `max_mid` 修复前的内存代码，forward 样本是混合配置，
 不能当作干净 gate 样本；尚未形成完整前向样本，双 gate 未过，
-`final_audit.py` 已为 **ALL CHECKS PASSED**；10-23/24 coverage 现为
-**159/159、135/135**（16/16 香港市场已 closed 且 winner 与 settled_cache
-一致）。`CONCLUSION_READY=false` 的原因已变为判据 1 方向不一致
-（10-21/22），不是覆盖。**仍 NO-GO、不上真钱、不上杠杆。**
+`final_audit.py` 现为 **NOT READY（仅 coverage 失败）**；10-23/24 coverage
+为 **159/159、135/135**，但 10-25 仍是 **27/30**。剩余 3 个条件
+（LA 58-59F、Mexico City 21C、Chicago 74-75F）CLOB 均为
+`closed=false / accepting_orders=true / umaResolutionStatus=null`，是真实
+未结算，不是坏数据。`CONCLUSION_READY=false` 的原因已更正为
+**settlement coverage <100% (['2026-10-25T12:00:00Z'])**，不再是旧的
+判据 1 方向描述。**仍 NO-GO、不上真钱、不上杠杆。**
 完整审计见 `FINDINGS.md` §520。
