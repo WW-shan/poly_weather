@@ -2048,7 +2048,8 @@ RunAtLoad+KeepAlive)托管,跨登录/重启自动拉起;`nohup ... &` 在本机�
 4. **实盘前最后检查**：只有双 gate + `CONCLUSION_READY=true` 同时满足，才做
    `live_combined.py --profile b --check-live-gates`；之后仍需小额 live 演练。
    截至 2026-10-26 18:18 CST，B paper 为 244 fills / 41 个持仓（库存成本
-   $2,319.59，cycle 2843）；历史正结果不能替代前向。
+   $2,319.59，cycle 2843）；19:17:39 CST 又成交 7 笔，最新为 251 fills /
+   42 个持仓 / $2,697.59（cycle 2962）。历史正结果不能替代前向。
 5. **数据维护**：`gt.jsonl` 已清掉 63,138 条 condition 污染/重复；sweeper 已
    校验 asset 归属。旧 `data/shadow`/`shadow_vg` 的重复 fill 已标记 legacy，
    不能用于新结论；旧 cutoff 目录、旧 fresh-mark 前目录、`.stale` 缓存和

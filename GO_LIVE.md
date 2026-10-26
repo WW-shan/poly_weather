@@ -729,6 +729,7 @@ python3 scripts/live.py \
   residual，保护性撤单失败不推进 fill cursor，redeem 在 quote/reconcile 之后。
 - B ledger：real mismatch 0 / stale 0 / duplicate fill 0；截至 2026-10-26
   18:18 CST，B paper 已有 **244 fills / 41 个持仓**，库存成本 **$2,319.59**；
+  19:17:39 CST 又成交 7 笔，最新为 **251 fills / 42 个持仓 / $2,697.59**。
   `audit_fills.py` 0 violation（37 笔 interval 已修剪、print provenance
   仍通过）。这证明执行层能接到真实成交，但样本远不足以验证成交级 parity
   或 gate。当前进程仍运行 `max_mid` 修复前的内存代码，forward 样本是混合

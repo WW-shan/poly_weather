@@ -891,7 +891,9 @@ history、报价/结算顺序、同周期合并时序、窗口内结算和 sweep
 ### 为什么仍是 NO-GO
 
 - 截至 2026-10-26 18:18 CST，B paper 从官方首报价 `2026-10-25T10:27:03Z`
-  起已有 **244 fills / 41 个持仓**，库存成本 **$2,319.59**；`audit_fills.py`
+  起已有 **244 fills / 41 个持仓**，库存成本 **$2,319.59**；19:17:39 CST
+  又成交 7 笔，最新快照为 **251 fills / 42 个持仓 / 库存成本 $2,697.59**。
+  `audit_fills.py`
   为 0 violation（37 笔 interval 已修剪但 print provenance 通过），
   `ledger_audit.py` real mismatch 0 / stale 0 / dup 0。样本仍远未达到 gate，
   前向持仓也尚未走完结算周期。当前进程仍运行 `max_mid` 修复前的内存代码，
