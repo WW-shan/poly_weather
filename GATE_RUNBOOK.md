@@ -22,8 +22,20 @@
 > **2026-10-26 13:30 CST settlement gate:** 10-23/10-24 are 159/159 and
 > 135/135.  10-25 is 27/30; the three remaining markets are still
 > `closed=false / accepting_orders=true`, so they are genuinely pending.
-> `final_audit.py` is NOT READY on coverage only; `CONCLUSION_READY=false`
-> for `settlement coverage <100% (['2026-10-25T12:00:00Z'])`.  No real money.
+> `final_audit.py` is NOT READY on coverage and supervision; the supervision
+> failure is the expected legacy-B/queue transition, not a dead recorder.
+> `CONCLUSION_READY=false` for
+> `settlement coverage <100% (['2026-10-25T12:00:00Z'])`.  No real money.
+
+> **2026-10-26 13:4x queue parity guard:** the 37-window B evidence uses
+> `queue_mult=2.0`, but the running B paper PID 88917 was launched without
+> `--queue-mult` and uses 1.0.  `combined_shadow.py` now supports
+> `--queue-mult` and persists `state.json.config`; the watchdog B command is
+> pinned to 2.0.  Do not restart the current paper just to clean the label.
+> Until the next planned restart, `live_combined.py --profile b
+> --check-live-gates` must fail with `paper_config_ok=false`.  A legacy state
+> without a config fingerprint may only be adopted at the historical 1x
+> default; B's 2x restart must use a fresh state directory.
 
 - 当前有三个待前向裁决的候选：`shadow_combined_q200h2_low_s100_8095`、
   `shadow_combined_qbase5_tail5_low_m3_s150_lowfirst_8095`，以及新的

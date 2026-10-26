@@ -11,6 +11,16 @@
 > `CONCLUSION_READY=false` 的原因已从旧“判据 1 方向不一致”更正为
 > **10-25 覆盖未满**。仍 **NO-GO、不上真钱、不上杠杆、不改参数**。
 
+> **2026-10-26 13:4x queue parity 发现（重要）：** 37 窗 B 证据使用
+> **`queue_mult=2.0`**，但当前 B paper PID 88917 启动时没有 `--queue-mult`，
+> 实际是旧默认 **1.0**；watchdog 的 B 启动命令也已同步改为 2.0，但当前进程
+> 不会热加载。报价计划 parity 仍可为 exact，**fill/queue 模型并不一致**。
+> `live_combined.py --profile b --check-live-gates` 现在返回
+> `paper_config_ok=false`（paper state 尚无 config 指纹）。不为清理标签重启
+> 正在运行的 paper；下一次计划重启必须带 `--queue-mult 2.0`，之前的前向
+> 样本只能标记为 mixed-config，不能当干净 gate 样本。`combined_shadow.py`
+> 现在拒绝把无配置指纹的旧账本领养为 2x；B 必须使用**新的 state 目录**。
+
 > **2026-10-26 cycle/settle parity 修复（当前）：** 在 `max_mid` 修复之后，
 > 又把 `_mid_hist` 改为 paper/live 的 cycle 边界采样，并在 `endDate +
 > 3600s` 和真实 resolution time 之后于窗口内结算。37 窗重跑相对上一版
@@ -10336,6 +10346,13 @@ size 5/20、ladder3、queue+sticky、300s book、$7.5K、六窗。
 
 ### 296.1 FIFO 深度不是当前回放的瓶颈
 
+> **2026-10-26 correction — this subsection is invalid for <1x multipliers.**
+> `pair_shadow_replay.simulate()` used `max(1.0, queue_mult)`, so runs at
+> `queue_mult=0.5/0.25` silently ran at 1.0. The three-way equality below is
+> therefore a code artifact, not evidence that FIFO depth is irrelevant. The
+> clamp is fixed; the 1x/2x/5x/10x runs (>=1) are unaffected, but the
+> sub-1x experiment must be rerun before citing it.
+
 同一六窗、同一严格 NO 0.80–0.95 配置，只改 `queue_mult`（越小代表越多
 前方挂单被撤/不与我们竞争）：
 
@@ -17769,6 +17786,12 @@ wallet sweep dedup。该次运行把 `settle-cutoff` 固定为 2026-10-27T12:00Z
   重放为 **5/5 matched（100% coverage；replay-only 0 / missed 0）**；FIFO
   队列吸收 15/416 股到达报价位的 print，按设计只会更保守。
   `ledger_audit` 对 B 为 real mismatch 0 / stale 0 / dup 0。
+- **2026-10-26 13:4x queue parity 审计：** 37 窗证据的 `queue_mult=2.0`
+  已写入 `provenance.json`；当前 B paper 进程未带 `--queue-mult`，实际为
+  1.0，且 `state.json` 没有 config 指纹。`live_combined.py --profile b
+  --check-live-gates` 因此报 `paper_config_ok=false`。`combined_shadow.py`
+  已新增 `--queue-mult` 和 `state.json.config`，watchdog B 命令已改为
+  `--queue-mult 2.0`；当前进程不重启，等计划重启后才算干净前向样本。
 - 截至 2026-10-26 11:13 CST，B paper 从官方首报价 `2026-10-25T10:27:03Z`
   起已有 **87 fills / 21 个持仓**，库存成本 **$720.61**。`audit_fills.py`
   为 0 violation（37 笔 interval 已修剪、print provenance 通过）；

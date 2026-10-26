@@ -135,7 +135,9 @@ python3 scripts/live_combined.py --profile b --loop --minutes 1440 --interval 30
 > YES 选择能力/真实队列优势前，不可能靠加钱或放宽覆盖达到目标量级。
 > 目标同形双边配对引擎（YES 0.10–0.50 + NO 0.80–0.95，pair_cap 0.99）六窗
 > size5 **−0.60c**、size20 **−0.45c**；MERGE 为正但残腿结算吃光，配对主臂
-> 继续关闭。队列缩放 1.0/0.5/0.25 结果完全相同；模型/市场融合最优是纯市场
+> 继续关闭。**旧“队列缩放 1.0/0.5/0.25 完全相同”结论已作废**：0.5/0.25 被
+> `max(1.0, queue_mult)` 静默抬回 1.0；clamp 已修，<1x 需重跑，>=1x 压力
+> 不受影响。模型/市场融合最优是纯市场
 > （Brier 0.0765 vs 模型 0.1297）。机械路径已测尽，剩余只有前向和模型重建。
 > 仍 **NO-GO**，不上真钱。详见 FINDINGS §294–296。
 >
@@ -750,6 +752,12 @@ python3 scripts/live.py \
   LA 58-59F、Mexico City 21C、Chicago 74-75F 三个条件仍
   `closed=false / accepting_orders=true`，是真实未结算。`final_audit.py`
   现为 **NOT READY（仅 coverage 失败）**。
+  另外，37 窗证据是 **`queue_mult=2.0`**，当前 B paper 未带
+  `--queue-mult`、实际为 **1.0**；`live_combined.py --profile b
+  --check-live-gates` 现在报 `paper_config_ok=false`。不重启当前 paper；
+  下一次计划重启必须带 `--queue-mult 2.0` 并使用新的 state 目录，之前样本
+  标记 mixed-config。旧账本无配置指纹时，`combined_shadow.py` 只允许按
+  历史默认 1x 领养，拒绝伪装成 2x。
   禁止 `--live --confirm-live`，禁止上杠杆。
 
 只有以下全部满足后才讨论小额实盘：

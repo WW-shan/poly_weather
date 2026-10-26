@@ -306,7 +306,14 @@ B paper/live 报价计划 parity exact=true（11:13 CST dry-run rows/kept 均 79
 修剪、print provenance 通过），`ledger_audit.py` real/stale/dup 均为 0。
 但当前 B 进程仍运行 `max_mid` 修复前的内存代码，forward 样本是混合配置，
 不能当作干净 gate 样本；尚未形成完整前向样本，双 gate 未过，
-`final_audit.py` 现为 **NOT READY（仅 coverage 失败）**；10-23/24 coverage
+另外 37 窗证据使用 **`queue_mult=2.0`**，当前 B paper 未带
+`--queue-mult`，实际是旧默认 **1.0**；报价计划 parity 仍可 exact，但
+fill/queue 模型不一致。`live_combined.py --profile b --check-live-gates`
+现在报 `paper_config_ok=false`；不为清理标签重启当前 paper，下一次计划重启
+必须带 `--queue-mult 2.0` 并使用新的 state 目录。`combined_shadow.py`
+会拒绝把无配置指纹的旧账本领养为 2x，避免 1x/2x 成交混账。
+`final_audit.py` 现为 **NOT READY（coverage + supervision 失败）**；后者的
+监管失败是旧 B 进程与新 watchdog 参数的过渡态，不是采集器死亡。10-23/24 coverage
 为 **159/159、135/135**，但 10-25 仍是 **27/30**。剩余 3 个条件
 （LA 58-59F、Mexico City 21C、Chicago 74-75F）CLOB 均为
 `closed=false / accepting_orders=true / umaResolutionStatus=null`，是真实

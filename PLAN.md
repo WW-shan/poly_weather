@@ -14,6 +14,14 @@
 > `CONCLUSION_READY=false` 的原因已从旧“判据 1 方向不一致”更正为
 > **10-25 覆盖未满**。仍 **NO-GO、不上真钱、不上杠杆、不改参数**。
 
+> **2026-10-26 13:4x queue parity 发现（重要）：** 37 窗 B 证据是
+> **`queue_mult=2.0`**；当前 B paper PID 88917 未带 `--queue-mult`，实际是
+> **1.0**。`combined_shadow.py` 已新增 `--queue-mult` 和 state config 指纹，
+> watchdog B 命令已改为 2.0，但当前进程不重启。`live_combined.py --profile b
+> --check-live-gates` 现在报 `paper_config_ok=false`；下一次计划重启前，
+> 前向样本只能标记为 mixed-config，不能当干净 gate 样本。`combined_shadow.py`
+> 现在拒绝把无配置指纹的旧账本领养为 2x；B 必须使用**新的 state 目录**。
+
 > **2026-10-26 cycle/settle parity 修复（当前）：** 在 `max_mid` 修复之后，
 > 又把 `_mid_hist` 改为 paper/live 的 cycle 边界采样，并在 `endDate +
 > 3600s` 和真实 resolution time 之后于窗口内结算。同一冻结磁带重跑 37 窗：
@@ -1225,8 +1233,12 @@
     `pair_cap=0.99`、六窗 size5 **−0.60c/1/6 正**、size20 **−0.45c/3/6 正**；
     MERGE 层 +$915/+$3,347，但残腿结算 −$1,150/−$3,972。配对主臂继续不重启。
     详见 FINDINGS §295。
-13. **研究阶段结论**：`queue_mult=1.0/0.5/0.25` 六窗结果完全一样，队列深度
-    不是瓶颈；模型/市场融合最优仍是 **纯市场**（Brier 0.0765 vs 模型 0.1297）。
+13. **研究阶段结论（2026-10-26 更正）**：旧记录称
+    `queue_mult=1.0/0.5/0.25` 六窗结果完全一样；该实验无效，因为
+    `pair_shadow_replay.simulate()` 当时用 `max(1.0, queue_mult)` 把 0.5/0.25
+    静默抬回 1.0。clamp 已修复；>=1 的 1/2/5/10x 压力结果不受影响，<1x
+    必须重跑后才能引用，不能再据此说“队列深度不是瓶颈”。模型/市场融合
+    最优仍是 **纯市场**（Brier 0.0765 vs 模型 0.1297）。
     跟单、配对主臂、中价 YES、严格门槛、cycle、深挂、宽覆盖均被否决。
     stable 回看时长也已扫：0.5h/1h 放量但转负（−0.79/−1.29c），2h 仅 1.36c，
     **3h 4.07c 仍是峰值**；不改主配置。详见 FINDINGS §303。

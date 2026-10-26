@@ -11,6 +11,16 @@
 > `CONCLUSION_READY=false` 的原因已从旧“判据 1 方向不一致”更正为
 > **10-25 覆盖未满**。仍 **NO-GO、不上真钱、不上杠杆、不改参数**。
 
+> **2026-10-26 13:4x queue parity 发现（重要）：** 37 窗 B 证据使用
+> **`queue_mult=2.0`**，但当前 B paper PID 88917 没有 `--queue-mult`，实际是
+> 旧默认 **1.0**；watchdog B 命令已改为 2.0，但当前进程不会热加载。
+> 报价计划 parity 仍可 exact，**fill/queue 模型不一致**。
+> `live_combined.py --profile b --check-live-gates` 现在报
+> `paper_config_ok=false`。不为清理标签重启 paper；下一次计划重启必须带
+> `--queue-mult 2.0`，之前的前向样本只能标记为 mixed-config。
+> `combined_shadow.py` 现在拒绝把无配置指纹的旧账本领养为 2x；B 必须使用
+> **新的 state 目录**，否则会在启动时 fail closed。
+
 > **2026-10-26 cycle/settle parity 修复（当前）：** 在 `max_mid` 修复之后，
 > 又对齐了两个 paper/live 语义：`_mid_hist` 在 cycle 边界采样，以及到期
 > 仓位在 `endDate + 3600s` 和真实 resolution time 之后于窗口内结算。
@@ -159,8 +169,10 @@
 > 一个小容量子策略，**不能宣称已复制/超越目标**；必须补上中价 YES 选择能力
 > 或真实队列优势。目标同形双边配对引擎（YES 0.10–0.50 + NO 0.80–0.95，
 > pair_cap 0.99）六窗 size5 **−0.60c**、size20 **−0.45c**；MERGE 为正但残腿
-> 结算吃光。配对主臂继续不重启。队列缩放 `queue_mult=1.0/0.5/0.25` 六窗
-> 完全相同，FIFO 不是瓶颈；模型/市场融合最优权重是 **纯市场**（Brier 0.0765
+> 结算吃光。配对主臂继续不重启。**旧“队列缩放 1.0/0.5/0.25 完全相同”结论
+> 已作废**：0.5/0.25 当时被 `max(1.0, queue_mult)` 静默抬回 1.0；clamp 已修，
+> <1x 必须重跑，>=1x 的 2/5/10x 压力不受影响。模型/市场融合最优权重是
+> **纯市场**（Brier 0.0765
 > vs 模型 0.1297，value-bet 全负）。机械路径已测尽；剩余只有前向真实成交和
 > 重建中价 YES 模型。120h/30 天前向前仍 **NO-GO**。详见 FINDINGS §294–296。
 >
