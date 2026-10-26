@@ -11,7 +11,7 @@ Locks two failure modes that would otherwise crash or silently freeze the desk:
      position that never recorded 'end' could never be redeemed by settle().
 Run: python3 scripts/test_shadow_state.py
 """
-import sys, os, json, tempfile, glob
+import sys, os, json, tempfile, glob, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import shadow
 from pmlib import atomic_write_json
@@ -47,12 +47,24 @@ def test_load_universe_fallback():
         atomic_write_json('data/tape/universe.json', {'not': 'a list'})
         uni4, tok4, vol4, tick4 = shadow.load_universe()
         assert uni4 == [] and tok4 == {} and vol4 == {} and tick4 == {}, (uni4, tok4)
-        atomic_write_json('data/tape/universe.json', [
-            GOOD[0], {'conditionId': '0xbad'}, 'not-a-row'])
+        # Deliberately use raw json.dump: atomic_write_json must refuse to
+        # publish this non-finite input (tested separately).
+        with open('data/tape/universe.json', 'w') as fh:
+            json.dump([
+                GOOD[0], {'conditionId': '0xbad'}, 'not-a-row',
+                {'conditionId': '0xnanvol', 'yes': 'y', 'no': 'n',
+                 'vol24': float('nan'), 'tick': 0.001},
+                {'conditionId': '0xbadtick', 'yes': 'y', 'no': 'n',
+                 'vol24': 1.0, 'tick': 'bad'},
+                {'conditionId': '0xempty', 'yes': '', 'no': 'n',
+                 'vol24': 1.0, 'tick': 0.001},
+            ], fh)
         uni5, tok5, vol5, tick5 = shadow.load_universe()
-        assert len(uni5) == 1 and tok5['0xaaa'] == ('t1', 't2'), (uni5, tok5)
+        assert len(uni5) == 2 and tok5['0xaaa'] == ('t1', 't2'), (uni5, tok5)
         assert tok5['_end'] == {'0xaaa': '2026-10-15T12:00:00Z'}, tok5
-        assert vol5 == {'0xaaa': 1.0} and tick5 == {'0xaaa': 0.001}, (vol5, tick5)
+        assert vol5 == {'0xaaa': 1.0, '0xnanvol': 0.0}, (uni5, vol5)
+        assert tick5 == {'0xaaa': 0.001, '0xnanvol': 0.001}, (uni5, tick5)
+        assert '0xbadtick' not in tok5 and '0xempty' not in tok5, tok5
     finally:
         os.chdir(real)
         shadow._UNI_LAST['uni'] = None
@@ -242,7 +254,8 @@ def test_load_state_corruption_fails_closed():
                  'offsets': {}, 'processed_prints': [], 'recent_keys': []},
                 {'cash': float('nan'), 'positions': {}, 'intervals': [],
                  'offsets': {}, 'processed_prints': [], 'recent_keys': []}):
-            atomic_write_json(p, bad)
+            with open(p, 'w') as fh:
+                json.dump(bad, fh)
             try:
                 shadow.load_state()
             except SystemExit as e:
@@ -260,6 +273,14 @@ def test_atomic_write():
     atomic_write_json(p, {'a': 1})
     assert json.load(open(p)) == {'a': 1}
     atomic_write_json(p, {'b': 2})
+    assert json.load(open(p)) == {'b': 2}
+    assert not [f for f in os.listdir(d) if f.endswith('.tmp')], "leftover tmp file"
+    try:
+        atomic_write_json(p, {'bad': float('nan')})
+    except ValueError:
+        pass
+    else:
+        raise AssertionError('atomic_write_json published non-finite JSON')
     assert json.load(open(p)) == {'b': 2}
     assert not [f for f in os.listdir(d) if f.endswith('.tmp')], "leftover tmp file"
     print("atomic_write_json: replace works, no leftover tmp : OK")
@@ -313,6 +334,81 @@ def test_tail_jsonl_never_replays_a_truncated_tape():
     print("truncated tape resumes at end    : OK")
 
 
+def test_tail_jsonl_refuses_malformed_complete_rows():
+    d = tempfile.mkdtemp()
+    try:
+        p = os.path.join(d, 'tape.jsonl')
+        good = '{"ts":1}\n'
+
+        with open(p, 'w') as fh:
+            fh.write(good + '{broken}\n')
+        try:
+            shadow.tail_jsonl(p, 0)
+        except ValueError as exc:
+            assert 'byte' in str(exc) and 'malformed' in str(exc), exc
+        else:
+            raise AssertionError('complete malformed row must fail closed')
+
+        with open(p, 'w') as fh:
+            fh.write(good + '["not-an-object"]\n')
+        try:
+            shadow.tail_jsonl(p, 0)
+        except ValueError as exc:
+            assert 'not an object' in str(exc), exc
+        else:
+            raise AssertionError('non-object row must fail closed')
+
+        with open(p, 'w') as fh:
+            fh.write(good + '{"ts":NaN}\n')
+        try:
+            shadow.tail_jsonl(p, 0)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError('non-finite JSON constant must fail closed')
+
+        with open(p, 'w') as fh:
+            fh.write(good + '{"ts":2')
+        rows, off = shadow.tail_jsonl(p, 0)
+        assert rows == [{'ts': 1}] and off == len(good), (rows, off)
+    finally:
+        import shutil
+        shutil.rmtree(d)
+    print("malformed rows refused, torn tail waits : OK")
+
+
+def test_latest_books_refuses_invalid_rows():
+    now = int(time.time())
+    good = dict(cond='c1', ts=now, yes_bid=0.4, yes_ask=0.42,
+                no_bid=0.58, no_ask=0.60, yes_bid_sz=1, no_bid_sz=1)
+    state = {}
+    books = shadow.latest_books([dict(good)], state, keep=300)
+    assert books['c1']['yes_bid'] == 0.4 and state['_books_last']['c1']['ts'] == now
+
+    bad_rows = [
+        dict(good, cond=''),
+        dict(good, ts=float('nan')),
+        dict(good, yes_bid=float('nan')),
+        dict(good, yes_bid=1.2),
+        dict(good, yes_bid=0.5, yes_ask=0.4),
+        dict(good, no_bid=0.7, no_ask=0.6),
+        dict(good, tick=0),
+        dict(good, tick=float('inf')),
+        dict(good, yes_bid_sz=-1),
+    ]
+    missing = dict(good)
+    missing.pop('no_ask')
+    bad_rows.append(missing)
+    for row in bad_rows:
+        try:
+            shadow.latest_books([row], {}, keep=300)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError(f'invalid book row accepted: {row!r}')
+    print('invalid book rows refused                 : OK')
+
+
 def test_load_prewarm_hist_sanitizes_and_expires():
     d = tempfile.mkdtemp()
     p = os.path.join(d, 'prewarm.json')
@@ -354,6 +450,8 @@ def main():
     test_state_dir_lock_is_exclusive()
     test_stale_intervals_expire_after_gap()
     test_tail_jsonl_never_replays_a_truncated_tape()
+    test_tail_jsonl_refuses_malformed_complete_rows()
+    test_latest_books_refuses_invalid_rows()
     test_load_prewarm_hist_sanitizes_and_expires()
     print("\nALL SHADOW-STATE TESTS PASSED")
 

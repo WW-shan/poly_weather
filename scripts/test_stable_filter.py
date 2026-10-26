@@ -70,6 +70,9 @@ def main():
     assert len(st['_mid_hist']['c']) == 1
     shadow.update_mid_hist(st, {'c': book()}, now=1600)
     assert len(st['_mid_hist']['c']) == 2
+    shadow.update_mid_hist(st, {'nan': book(float('nan'), 0.93),
+                                'out': book(1.2, 1.3)}, now=2000)
+    assert 'nan' not in st['_mid_hist'] and 'out' not in st['_mid_hist']
     print('mid history sampling (10 min) works: OK')
 
 

@@ -98,7 +98,7 @@ def load_pyes_ledger(path, conds=None, start=None, end=None):
 
 
 def _curl(url, out, post=None, timeout=30):
-    cmd = ['curl', '-s', '--max-time', str(timeout), '-x', PROXY,
+    cmd = ['curl', '-s', '-f', '--max-time', str(timeout), '-x', PROXY,
            '-H', 'Accept: application/json']
     if post is not None:
         cmd += ['-X', 'POST', '-H', 'Content-Type: application/json', '--data', post]
@@ -420,6 +420,15 @@ def atomic_write_json(path, obj):
     `path + '.tmp'` would let one writer rename a file another is still filling.
     """
     tmp = "%s.%d.%s.tmp" % (path, os.getpid(), secrets.token_hex(4))
-    with open(tmp, 'w', encoding='utf-8') as fh:
-        json.dump(obj, fh)
-    os.replace(tmp, path)
+    try:
+        with open(tmp, 'w', encoding='utf-8') as fh:
+            # Python otherwise emits the non-standard NaN/Infinity tokens.
+            # Strict readers reject those, so never publish such a file.
+            json.dump(obj, fh, allow_nan=False)
+        os.replace(tmp, path)
+    except Exception:
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+        raise

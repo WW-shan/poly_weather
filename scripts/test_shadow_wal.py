@@ -48,11 +48,18 @@ def main():
         assert open(p).read() == '{"ev":"fill"}\n'
         print("committed match untouched  OK")
 
-        # 4) missing events (file shorter than committed): re-anchor, flag 'short'
+        # 4) missing committed events: refuse to start; do not silently
+        #    re-anchor the state to a shorter file.
         st = dict(ev_size=os.path.getsize(p) + 100)
-        kind, n = shadow.reconcile_events_file(st)
-        assert kind == 'short' and n == 100 and st['ev_size'] == os.path.getsize(p), (kind, n, st)
-        print("short file re-anchored  OK")
+        old_size = st['ev_size']
+        try:
+            shadow.reconcile_events_file(st)
+        except SystemExit as exc:
+            assert exc.code == 2
+        else:
+            raise AssertionError('short events file must fail closed')
+        assert st['ev_size'] == old_size, st
+        print("short file refuses restart  OK")
 
         # 5) no events file at all -> size 0
         os.remove(p)
@@ -69,6 +76,47 @@ def main():
             assert kind == 'migrated' and st['ev_size'] == os.path.getsize(p), (
                 bad, kind, st)
         print("malformed ev_size migrates  OK")
+
+        # 7) a legacy torn tail is uncommitted; adopt only complete lines.
+        put(tmp, '{"ev":"fill"}\n{"ev":"torn')
+        st = {}
+        kind, n = shadow.reconcile_events_file(st)
+        assert kind == 'migrated' and st['ev_size'] == len('{"ev":"fill"}\n')
+        assert open(p).read() == '{"ev":"fill"}\n'
+        print("legacy torn tail dropped  OK")
+
+        # 8) state cannot commit in the middle of an event line.
+        put(tmp, '{"ev":"fill"}\n{"ev":"extra"}\n')
+        st = dict(ev_size=6)
+        try:
+            shadow.reconcile_events_file(st)
+        except SystemExit as exc:
+            assert exc.code == 2
+        else:
+            raise AssertionError('mid-line ev_size must fail closed')
+        assert open(p).read() == '{"ev":"fill"}\n{"ev":"extra"}\n'
+        print("mid-line ev_size refused  OK")
+
+        # 9) even an exact-size state cannot vouch for a torn final line.
+        put(tmp, '{"ev":"fill"}\n{"ev":"torn')
+        st = dict(ev_size=os.path.getsize(p))
+        try:
+            shadow.reconcile_events_file(st)
+        except SystemExit as exc:
+            assert exc.code == 2
+        else:
+            raise AssertionError('torn committed tail must fail closed')
+        print("torn committed tail refused  OK")
+
+        # 10) replay-guard seeding must not skip malformed events silently.
+        put(tmp, '{bad}\n')
+        try:
+            shadow.seed_processed_prints({})
+        except ValueError:
+            pass
+        else:
+            raise AssertionError('malformed event line must fail seed')
+        print("malformed event seed refused  OK")
     print("test_shadow_wal: all checks passed")
 
 if __name__ == '__main__':

@@ -148,6 +148,33 @@ def test_sell_sweep_hits_highest_bid_first():
     assert len(fills) == 1 and abs(fills[0]['price'] - 0.45) < 1e-9, fills
 
 
+def test_collapse_prints_refuses_invalid_rows():
+    p = dict(side='SELL', asset=YES, cond=C, price=0.5, size=5.0, ts=150,
+             wallet='w1')
+    for row in (
+        dict(p, price=float('nan')),
+        dict(p, price=1.2),
+        dict(p, size=float('inf')),
+        dict(p, size=0),
+        dict(p, side='HOLD'),
+        dict(p, asset=''),
+    ):
+        try:
+            shadow.collapse_prints([row])
+        except ValueError:
+            pass
+        else:
+            raise AssertionError(f'invalid print accepted: {row!r}')
+    missing = dict(p)
+    missing.pop('ts')
+    try:
+        shadow.collapse_prints([missing])
+    except ValueError:
+        pass
+    else:
+        raise AssertionError('print without ts accepted')
+
+
 if __name__ == '__main__':
     test_boundary_print_fills_only_new_interval()
     test_pre_boundary_print_fills_old_interval()
@@ -158,4 +185,5 @@ if __name__ == '__main__':
     test_same_wallet_sweep_uses_levels_not_first_row()
     test_same_asset_under_two_conditions_is_one_sweep()
     test_sell_sweep_hits_highest_bid_first()
+    test_collapse_prints_refuses_invalid_rows()
     print('shadow interval-boundary fills            : OK')

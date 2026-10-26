@@ -283,7 +283,6 @@ def quote_bucket(b, cfg, inv=None, p_yes=None, p_alt=None):
             qy = cap if qy < tick else min(qy, cap)
             allow_yes = True
             pair_yes = need_yes
-            edge = 1 - (qy + qn)
     # Pair completion is only useful if it actually reaches the market.  When
     # enabled, lift the completing leg to the highest maker price that still
     # locks min_edge against the held leg (and against any other live quote).
@@ -316,6 +315,15 @@ def quote_bucket(b, cfg, inv=None, p_yes=None, p_alt=None):
             else:
                 allow_no = False
                 pair_no = 0.0
+    # A completion leg's real locked edge is measured against the average cost
+    # of the inventory it completes, not against the unrelated touch quote on
+    # the other side.  Using the touch-pair edge here could reject a risk-free
+    # completion (or mis-rank it) whenever the book has a one-tick spread.
+    if pair_yes:
+        edge = 1 - (inn_avg + qy)
+    elif pair_no:
+        edge = 1 - (iy_avg + qn)
+    else:
         edge = 1 - (qy + qn)
     no_cont_ok = (no_cont_possible and allow_no and
                   (no_cont_max is None or inn_avg <= float(no_cont_max) + 1e-9))
@@ -338,18 +346,18 @@ def quote_bucket(b, cfg, inv=None, p_yes=None, p_alt=None):
             allow_yes = False
         elif not (allow_single_leg and (allow_yes != allow_no)):
             return (None, None, 0)
-    if (pair_yes or pair_no) and edge < pair_edge - 1e-9:
-        if no_cont_ok:
-            # no_continuation is a one-leg exception.  It must not bypass the
-            # pair cap for a completion leg plus an ordinary opposite quote
-            # (e.g. YES 0.098 + NO 0.904 = 1.002).  Keep the risk-free
-            # completion and suppress the ordinary continuation leg.
+    if pair_yes or pair_no:
+        # no_continuation is a one-leg exception.  It must not bypass the
+        # loss check for a completion leg plus an ordinary opposite quote
+        # (e.g. YES 0.098 + NO 0.904 = 1.002).  Keep the risk-free completion
+        # and suppress the ordinary continuation leg.  This uses the touch
+        # pair on purpose: the completion's own edge is measured against the
+        # held-leg cost above.
+        if no_cont_ok and qy + qn > 1 - pair_edge + 1e-9:
             if pair_yes:
                 allow_no = False
-                edge = 1 - (qy + inn_avg)
             elif pair_no:
                 allow_yes = False
-                edge = 1 - (qn + iy_avg)
         if edge < pair_edge - 1e-9:
             return (None, None, 0)
     if not allow_yes and not allow_no: return (None, None, 0)
@@ -437,6 +445,12 @@ def quote_bucket(b, cfg, inv=None, p_yes=None, p_alt=None):
         allow_yes = False; pair_yes = 0.0
     if not (math.isfinite(qn) and tick <= qn < na - 1e-12):
         allow_no = False; pair_no = 0.0
+    if pair_yes:
+        edge = 1 - (inn_avg + qy)
+    elif pair_no:
+        edge = 1 - (iy_avg + qn)
+    else:
+        edge = 1 - (qy + qn)
     yo = dict(side='BUY', token=b['yes_token'], price=qy, size=y_sz) if (y_sz >= min_sz and allow_yes) else None
     no = dict(side='BUY', token=b['no_token'], price=qn, size=n_sz) if (n_sz >= min_sz and allow_no) else None
     return yo, no, edge

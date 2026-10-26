@@ -19,16 +19,23 @@ import pmlib
 def test_weather_cache_publishes_atomically(tmp_path, monkeypatch):
     import weather
 
+    seen = []
+
     class Resp:
         returncode = 0
         stdout = b'{"ok": true, "hourly": {"time": []}}'
 
-    monkeypatch.setattr(weather.subprocess, 'run', lambda *a, **k: Resp())
+    def run(cmd, **kw):
+        seen.append(cmd)
+        return Resp()
+
+    monkeypatch.setattr(weather.subprocess, 'run', run)
     out = tmp_path / 'fc.json'
     assert weather.http_json('http://example.invalid/fc', str(out)) == {
         'ok': True, 'hourly': {'time': []}}
     assert json.load(open(out)) == {'ok': True, 'hourly': {'time': []}}
     assert not list(tmp_path.glob('*.tmp'))
+    assert '-f' in seen[0], seen[0]
 
     monkeypatch.setattr(weather, 'WDIR', str(tmp_path))
     monkeypatch.setattr(weather.subprocess, 'run', lambda *a, **k: type(
@@ -66,13 +73,18 @@ def main():
     #     can become a cache entry.  This closes the window where a retrying
     #     process is killed after writing an error body.
     real_run = sp.run
+    seen_cmds = []
     class _CurlResp:
         returncode = 0
         stdout = b'{"ok": 1}'
-    sp.run = lambda *a, **k: _CurlResp()
+    def _ok_run(cmd, **kw):
+        seen_cmds.append(cmd)
+        return _CurlResp()
+    sp.run = _ok_run
     curl_out = out + '.curl'
     try:
         assert pmlib._curl('http://example.invalid/ok', curl_out) is True
+        assert '-f' in seen_cmds[0], seen_cmds[0]
         assert json.load(open(curl_out)) == {'ok': 1}
         assert not list(__import__('glob').glob(curl_out + '.*.tmp'))
         class _CurlErr:

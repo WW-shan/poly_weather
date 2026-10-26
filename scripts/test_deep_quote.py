@@ -89,6 +89,26 @@ def test_hedge_never_emits_zero_or_crosses_ask():
     print('hedge completion cannot cross a one-tick ask   : OK')
 
 
+def test_pair_completion_edge_uses_held_cost():
+    """The completion edge is against held cost, not the unrelated touch pair.
+
+    NO is already held at 0.80.  A YES completion at 0.029 locks 0.171, even
+    though the two touch quotes (0.029 + 0.969) lock only 0.002.  Comparing
+    the latter to pair_complete_min_edge rejected a valid risk-free hedge.
+    """
+    b = book(yb=0.029, ya=0.031, nb=0.969, na=0.971)
+    c = cfg(0)
+    c.update(min_mid=0.0, max_mid=1.0, min_yes_mid=1.0,
+             min_leg_price=0.0, max_leg_price=1.0, min_edge=0.03,
+             pair_complete_min_edge=0.01, pair_completion_only=True)
+    yo, no, edge = quote_bucket(
+        b, c, inv=(0.0, 5.0, 0.0, 0.80), p_yes=0.05, p_alt=0.05)
+    assert yo is not None and no is None, (yo, no)
+    assert abs(yo['price'] - 0.029) < 1e-9, yo
+    assert abs(edge - (1 - 0.80 - 0.029)) < 1e-9, edge
+    print('pair completion edge uses held cost          : OK')
+
+
 def test_favourite_improvement_stays_on_tick_grid():
     b = book(yb=0.30, ya=0.36, nb=0.64, na=0.70)
     b['tick'] = 0.01
@@ -109,4 +129,5 @@ if __name__ == '__main__':
     test_max_mid_and_legacy_max_yes_mid_block_high_yes()
     test_pair_completion_never_emits_zero_price()
     test_hedge_never_emits_zero_or_crosses_ask()
+    test_pair_completion_edge_uses_held_cost()
     test_favourite_improvement_stays_on_tick_grid()
