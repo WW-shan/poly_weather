@@ -322,11 +322,30 @@ def quote_bucket(b, cfg, inv=None, p_yes=None, p_alt=None):
             allow_no = False
         elif pair_no and not pair_yes:
             allow_yes = False
-    if not (pair_yes or pair_no) and edge < min_edge and not no_cont_ok:
-        if not (allow_single_leg and (allow_yes != allow_no)):
+    if not (pair_yes or pair_no) and edge < min_edge:
+        if no_cont_ok:
+            # no_continuation is permission to keep the held-NO side at the
+            # touch, not permission to emit a losing two-leg pair.  If the
+            # ordinary YES quote is also enabled, its price plus NO can exceed
+            # $1 (e.g. 0.728 + 0.274 = 1.002), which would lock a loss if both
+            # fill.  Keep the continuation leg and suppress YES.
+            allow_yes = False
+        elif not (allow_single_leg and (allow_yes != allow_no)):
             return (None, None, 0)
-    if (pair_yes or pair_no) and edge < pair_edge - 1e-9 and not no_cont_ok:
-        return (None, None, 0)
+    if (pair_yes or pair_no) and edge < pair_edge - 1e-9:
+        if no_cont_ok:
+            # no_continuation is a one-leg exception.  It must not bypass the
+            # pair cap for a completion leg plus an ordinary opposite quote
+            # (e.g. YES 0.098 + NO 0.904 = 1.002).  Keep the risk-free
+            # completion and suppress the ordinary continuation leg.
+            if pair_yes:
+                allow_no = False
+                edge = 1 - (qy + inn_avg)
+            elif pair_no:
+                allow_yes = False
+                edge = 1 - (qn + iy_avg)
+        if edge < pair_edge - 1e-9:
+            return (None, None, 0)
     if not allow_yes and not allow_no: return (None, None, 0)
 
     # depth available at our price is at least the touch size

@@ -199,6 +199,37 @@ def main():
         p_yes=0.17, p_alt=0.17)
     assert yo_cont_high is None and no_cont_high is None, (
         yo_cont_high, no_cont_high)
+
+    # no_continuation must not let an ordinary YES quote coexist with the
+    # held-NO continuation when the two touches sum above $1.  The old code
+    # bypassed the whole-pair edge check and emitted YES 0.728 + NO 0.274.
+    b_cont_bad = bucket(0.728, 0.733, 0.274, 0.294)
+    cfg_cont_bad = dict(CFG)
+    cfg_cont_bad.update(size=5, min_edge=0.01, min_yes_mid=0.0,
+                        min_leg_price=0.0, max_leg_price=1.0,
+                        no_pair_completion=True, no_continuation=True)
+    yo_bad, no_bad, _ = quote_bucket(
+        b_cont_bad, cfg_cont_bad, inv=(0.0, 5.0, 0.0, 0.25),
+        p_yes=0.70, p_alt=0.72)
+    assert yo_bad is None and no_bad is not None, (yo_bad, no_bad)
+    assert no_bad['price'] <= 0.294 + 1e-9, no_bad
+    print("no_continuation: cannot emit losing YES+NO pair: OK")
+
+    # Same exception with a pair-completion leg: held NO@0.80 permits a YES
+    # completion at 0.098, but the ordinary NO continuation at 0.904 would make
+    # the combined pair 1.002.  Keep the risk-free YES completion, drop NO.
+    b_pair_cont = bucket(0.098, 0.101, 0.904, 0.914)
+    cfg_pair_cont = dict(CFG)
+    cfg_pair_cont.update(size=200, min_edge=0.02, min_yes_mid=0.0,
+                         min_leg_price=0.80, max_leg_price=0.95,
+                         hedge_yes=True, no_continuation=True)
+    yo_pc, no_pc, _ = quote_bucket(
+        b_pair_cont, cfg_pair_cont, inv=(0.0, 5.0, 0.0, 0.80),
+        p_yes=0.83, p_alt=0.10)
+    assert yo_pc is not None and no_pc is None, (yo_pc, no_pc)
+    assert yo_pc['price'] + 0.80 <= 1 - 0.02 + 1e-9, yo_pc
+    print("no_continuation: pair completion wins over losing continuation: OK")
+
     cfg12 = dict(base11, pair_complete_min_edge=0.01)
     yo13, no13, _ = quote_bucket(
         b11, cfg12, inv=(0.0, 5.0, 0.0, 0.80), p_yes=0.17, p_alt=0.17)
