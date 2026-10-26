@@ -75,3 +75,44 @@ def test_books_reject_crossed_and_duplicate_rows(tmp_path):
     assert out['rows'] == 2
     assert out['duplicate_condition_ts'] == 1
     assert out['crossed_book'] == 1
+
+
+def test_state_ledger_separates_decision_research_and_quarantine(tmp_path):
+    decision = tmp_path / 'decision'
+    research = tmp_path / 'research'
+    quarantine = tmp_path / 'data/research/_quarantine_test/state'
+    for path in (decision, research, quarantine):
+        path.mkdir(parents=True)
+
+    (decision / 'state.json').write_text(
+        json.dumps({'started': 100, 'positions': {}}))
+    (decision / 'events.jsonl').write_text('')
+
+    (research / 'state.json').write_text(json.dumps({
+        'started': 100,
+        'positions': {'c1': {'yes': 2, 'no': 0}},
+    }))
+    fill = dict(ev='fill', ts=101, print_ts=10, cond='c1', leg='yes',
+                price=0.5, size=1, cause='mint', wallet='w1', asset='a1')
+    (research / 'events.jsonl').write_text(
+        json.dumps(fill) + '\n' + json.dumps(fill) + '\n')
+
+    (quarantine / 'state.json').write_text(
+        json.dumps({'started': 100, 'positions': {}}))
+
+    out = aad.scan_state_ledgers(str(decision), root=str(tmp_path))
+    assert out['decision_present'] is True
+    assert out['decision_clean'] is True
+    assert out['by_scope']['decision']['duplicate_groups'] == 0
+    assert out['by_scope']['research']['duplicate_groups'] == 1
+    assert out['by_scope']['quarantine']['state_dirs_without_events'] == 1
+    assert out['duplicate_groups'] == 1
+    assert out['state_dirs_without_events'] == 1
+    assert any(row['scope'] == 'quarantine' and row['missing_events']
+               for row in out['non_clean_dirs'])
+
+
+def test_missing_decision_ledger_fails_closed(tmp_path):
+    out = aad.scan_state_ledgers(str(tmp_path / 'missing'), root=str(tmp_path))
+    assert out['decision_present'] is False
+    assert out['decision_clean'] is False

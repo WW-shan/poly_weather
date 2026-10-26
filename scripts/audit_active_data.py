@@ -51,6 +51,9 @@ SETTLED = 'data/settled_cache.json'
 DEFAULT_PARITY = ('data/research/end_horizon/'
                   'final_audit_2026-10-27_frozen_settlementfix/'
                   'paper_live_parity.json')
+DEFAULT_DECISION_STATE = ('data/shadow_combined_q200_tail5_low_m3_s150_'
+                          'lowfirst_8095')
+STATE_SCOPES = ('decision', 'research', 'archive', 'quarantine')
 
 
 def _iso(ts):
@@ -420,9 +423,21 @@ def scan_settled(path=SETTLED):
     return out
 
 
-def scan_state_ledgers():
+def _state_scope(path, decision_dir):
+    path = os.path.normpath(path)
+    if decision_dir and path == os.path.normpath(decision_dir):
+        return 'decision'
+    if path.startswith('data/research/_quarantine_') or '/_quarantine_' in path:
+        return 'quarantine'
+    if path.startswith('data/archive_'):
+        return 'archive'
+    return 'research'
+
+
+def scan_state_ledgers(decision_dir=DEFAULT_DECISION_STATE, root='data'):
     all_dirs = sorted({
-        os.path.dirname(p) for p in glob.glob('data/**/state.json', recursive=True)
+        os.path.dirname(p)
+        for p in glob.glob(os.path.join(root, '**/state.json'), recursive=True)
     })
     dirs = [d for d in all_dirs
             if os.path.exists(os.path.join(d, 'events.jsonl'))]
@@ -433,18 +448,72 @@ def scan_state_ledgers():
                missing_event_dirs=missing, real_mismatches=0,
                stale_mismatches=0,
                bad_event_files=0, duplicate_groups=0, rounding_groups=0,
-               failed=[])
+               failed=[], decision_state_dir=decision_dir,
+               by_scope={scope: dict(
+                   state_json_dirs=0, state_dirs=0,
+                   state_dirs_without_events=0, real_mismatches=0,
+                   stale_mismatches=0, bad_event_files=0,
+                   duplicate_groups=0, rounding_groups=0,
+                   failed=0) for scope in STATE_SCOPES},
+               non_clean_dirs=[])
+    for d in missing:
+        scope = _state_scope(d, decision_dir)
+        out['by_scope'][scope]['state_json_dirs'] += 1
+        out['by_scope'][scope]['state_dirs_without_events'] += 1
+        out['non_clean_dirs'].append(dict(
+            dir=d, scope=scope, missing_events=True,
+            real=0, stale=0, bad_events=0, duplicate_groups=0,
+            rounding_groups=0))
     for d in dirs:
+        scope = _state_scope(d, decision_dir)
+        out['by_scope'][scope]['state_json_dirs'] += 1
+        out['by_scope'][scope]['state_dirs'] += 1
         try:
             result = ledger_audit.audit_dir(d, verbose=False)
         except Exception as exc:
             out['failed'].append({'dir': d, 'error': f'{type(exc).__name__}: {exc}'})
+            out['by_scope'][scope]['failed'] += 1
             continue
-        out['real_mismatches'] += len(result['real'])
-        out['stale_mismatches'] += len(result['stale'])
-        out['bad_event_files'] += int(bool(result['bad_events']))
-        out['duplicate_groups'] += len(result['dups'])
-        out['rounding_groups'] += len(result['rounding'])
+        counts = dict(real=len(result['real']),
+                      stale=len(result['stale']),
+                      bad_events=int(bool(result['bad_events'])),
+                      duplicate_groups=len(result['dups']),
+                      rounding_groups=len(result['rounding']))
+        for key, value in counts.items():
+            out_key = {'real': 'real_mismatches',
+                       'stale': 'stale_mismatches',
+                       'bad_events': 'bad_event_files'}.get(
+                           key, key)
+            out[out_key] += value
+            out['by_scope'][scope][out_key] += value
+        if (counts['real'] or counts['stale'] or counts['bad_events']
+                or counts['duplicate_groups']):
+            out['non_clean_dirs'].append(dict(
+                dir=d, scope=scope, missing_events=False,
+                real=counts['real'], stale=counts['stale'],
+                bad_events=counts['bad_events'],
+                duplicate_groups=counts['duplicate_groups'],
+                rounding_groups=counts['rounding_groups']))
+    decision = out['by_scope']['decision']
+    out['decision_present'] = bool(decision['state_dirs'] == 1)
+    out['decision_clean'] = bool(
+        out['decision_present']
+        and decision['real_mismatches'] == 0
+        and decision['stale_mismatches'] == 0
+        and decision['bad_event_files'] == 0
+        and decision['duplicate_groups'] == 0
+        and decision['failed'] == 0
+        and decision['state_dirs_without_events'] == 0)
+    out['notes'] = {
+        'decision': ('Canonical paper ledger used for the live-parity and '
+                     'forward decision. Float-only rounding is not an error.'),
+        'research': ('Other live research arms. Historical duplicate fill '
+                     'groups predate the events WAL fix and are retained '
+                     'read-only; they are not decision evidence.'),
+        'archive': 'Archived ledgers, retained for historical audit only.',
+        'quarantine': ('Invalid or superseded state directories; never use '
+                       'for replay or decisions.'),
+    }
     return out
 
 
@@ -464,6 +533,9 @@ def build_snapshot(skip_state=False, paper_parity=DEFAULT_PARITY):
     amap = dict(hist_map)
     for token, cond in load_extra_asset_map().items():
         amap.setdefault(token, cond)
+    parity = scan_paper_parity(paper_parity)
+    decision_dir = ((parity or {}).get('paper_state_dir')
+                    or DEFAULT_DECISION_STATE)
     snapshot = {
         'scope': 'active live tree point-in-time integrity (read-only)',
         'scanned_utc': _iso(now),
@@ -479,10 +551,10 @@ def build_snapshot(skip_state=False, paper_parity=DEFAULT_PARITY):
             'pyes_ledger': scan_pyes(),
         },
         'settled_cache': scan_settled(),
-        'paper_live_parity': scan_paper_parity(paper_parity),
+        'paper_live_parity': parity,
     }
     if not skip_state:
-        snapshot['state_ledger'] = scan_state_ledgers()
+        snapshot['state_ledger'] = scan_state_ledgers(decision_dir)
     return snapshot
 
 
