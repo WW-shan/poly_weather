@@ -41,7 +41,7 @@ def cfg(**overrides):
 
 Q_CFG = cfg(
     size=200, max_exposure=7500, max_event_exposure=500,
-    max_yes_mid=0.70, min_leg_price=0.80, max_leg_price=0.95,
+    max_mid=0.70, min_leg_price=0.80, max_leg_price=0.95,
     stable_3h_tol=0.03, max_no_spread=0.04, max_touch_depth=None,
     fav_size=200, fav_size_min=0.80, premium_size=67, premium_size_min=0.90,
     tail_size=None, tail_size_min=None,
@@ -53,7 +53,7 @@ Q_CFG = cfg(
 
 LOW_CFG = cfg(
     size=100, max_exposure=7500, max_event_exposure=500,
-    max_yes_mid=0.70, min_leg_price=0.80, max_leg_price=0.85,
+    max_mid=0.70, min_leg_price=0.80, max_leg_price=0.85,
     stable_3h_tol=None, max_no_spread=0.04, max_touch_depth=100,
     fav_size=100, fav_size_min=0.80, premium_size=None, premium_size_min=None,
     improve=0, ladder=3, ladder_budget=True,
@@ -65,7 +65,7 @@ LOW_CFG = cfg(
 YES_CFG = cfg(
     enabled=False,
     size=5, max_exposure=7500, max_event_exposure=500,
-    max_yes_mid=0.70, min_yes_mid=0.10,
+    max_mid=0.70, min_yes_mid=0.10,
     min_leg_price=0.10, max_leg_price=0.20,
     stable_3h_tol=0.03, max_no_spread=0.04, max_touch_depth=100,
     fav_size=5, fav_size_min=0.10, premium_size=None, premium_size_min=None,

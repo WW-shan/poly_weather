@@ -51,6 +51,21 @@ def test_quote_never_crosses_ask():
     print('ordinary quote stays strictly below the ask       : OK')
 
 
+def test_max_mid_and_legacy_max_yes_mid_block_high_yes():
+    b = book(yb=0.80, ya=0.84, nb=0.16, na=0.20)
+    base = dict(size=5, min_size=5, min_edge=0.01, tick=0.001, min_mid=0.0,
+                improve=0, min_vol24=0, max_spread=0.15, mid_tol=0.02,
+                min_p_side=0.02, min_yes_mid=0.0, min_leg_price=0.80,
+                max_leg_price=0.95)
+    c = dict(base, max_mid=0.70)
+    yo, no, _ = quote_bucket(b, c, p_yes=0.5, p_alt=0.82)
+    assert yo is None and no is None, (yo, no)
+    c = dict(base, max_yes_mid=0.70)
+    yo, no, _ = quote_bucket(b, c, p_yes=0.5, p_alt=0.82)
+    assert yo is None and no is None, (yo, no)
+    print('max_mid / legacy max_yes_mid blocks high YES      : OK')
+
+
 def test_pair_completion_never_emits_zero_price():
     """A one-tick ask leaves no legal maker price; do not re-enable at 0."""
     b = book(yb=0.0, ya=0.001, nb=0.999, na=1.0)
@@ -91,6 +106,7 @@ def test_favourite_improvement_stays_on_tick_grid():
 if __name__ == '__main__':
     test_deep_quote()
     test_quote_never_crosses_ask()
+    test_max_mid_and_legacy_max_yes_mid_block_high_yes()
     test_pair_completion_never_emits_zero_price()
     test_hedge_never_emits_zero_or_crosses_ask()
     test_favourite_improvement_stays_on_tick_grid()

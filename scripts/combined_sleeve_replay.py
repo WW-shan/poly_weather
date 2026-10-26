@@ -38,18 +38,26 @@ def load_sleeve(pattern, sleeve):
     fills, settled, windows = [], {}, {}
     for path in sorted(glob.glob(pattern)):
         data = json.load(open(path, encoding='utf-8'))
+        if not isinstance(data, dict):
+            raise ValueError(f'{path}: fill log is not an object')
         m = DAY_RE.search(os.path.basename(path))
         if not m:
             raise ValueError(f'cannot parse day from {path}')
         day = m.group(1)
+        raw_fills = data.get('fills') or []
+        raw_settled = data.get('settled') or {}
+        if not isinstance(raw_fills, list) or not isinstance(raw_settled, dict):
+            raise ValueError(f'{path}: fills/settled have invalid types')
         tagged = []
-        for fill in data.get('fills') or []:
+        for fill in raw_fills:
+            if not isinstance(fill, dict):
+                raise ValueError(f'{path}: fill row is not an object')
             row = dict(fill)
             row['sleeve'] = sleeve
             tagged.append(row)
         fills.extend(tagged)
-        settled.update(data.get('settled') or {})
-        windows[day] = dict(fills=tagged, settled=data.get('settled') or {})
+        _merge_settled(settled, raw_settled, path)
+        windows[day] = dict(fills=tagged, settled=dict(raw_settled))
     if not fills:
         raise ValueError(f'no fills matched {pattern}')
     return fills, settled, windows
@@ -65,6 +73,17 @@ def _merge_cost(pos, leg, qty, price):
     if matched <= 1e-12:
         return 0.0
     return matched * (yes_cost / yes + no_cost / no)
+
+
+def _merge_settled(dst, src, source='settled'):
+    """Merge strict settlement maps without silently choosing a winner."""
+    for cond, winner in (src or {}).items():
+        previous = dst.get(cond)
+        if previous is not None and previous != winner:
+            raise ValueError(
+                f'conflicting settlement for {cond} in {source}: '
+                f'{previous} vs {winner}')
+        dst[cond] = winner
 
 
 def replay(fills, settled, ends, event_of, cutoff,
@@ -103,15 +122,17 @@ def replay(fills, settled, ends, event_of, cutoff,
             merge_pnl.append(matched - cost)
 
     def settle_due(now):
-        nonlocal settle_pnl, settled_cost
+        nonlocal cash, settle_pnl, settled_cost
         for cond, pos in list(positions.items()):
             if pos['yes'] <= 1e-9 and pos['no'] <= 1e-9:
                 continue
             end = ends.get(cond)
-            if end is None or now < end or cond not in settled:
+            winner = settled.get(cond)
+            if end is None or now < end or not psr.definite_winner(winner):
                 continue
             cost = pos['yes_cost'] + pos['no_cost']
-            payout = pos['yes'] if settled[cond].get('yes') else pos['no']
+            payout = pos['yes'] if winner.get('yes') else pos['no']
+            cash += payout
             settle_pnl += payout - cost
             settled_cost += cost
             event_realized[event_of.get(cond, cond)] += payout - cost
@@ -183,13 +204,15 @@ def replay(fills, settled, ends, event_of, cutoff,
         open_conditions.append(dict(
             cond=cond, event=event_of.get(cond, cond),
             yes=pos['yes'], no=pos['no'], cost=cost,
-            end=ends.get(cond), settled=cond in settled))
+            end=ends.get(cond),
+            settled=psr.definite_winner(settled.get(cond))))
     realized = sum(merge_pnl) + settle_pnl
     return dict(
         fills=fill_count, buy_usd=buy_usd, shares=shares,
         realized_usd=realized, edge_c=(realized / shares * 100.0) if shares else 0.0,
         merge_pnl=sum(merge_pnl), settle_pnl=settle_pnl,
         merged_sets=merged_sets, merged_cost=merged_cost,
+        cash=cash,
         max_inv=max_inv, max_event=max_event,
         unresolved_cost=unresolved_cost,
         strict_bounds=[realized - unresolved_cost, realized + upper_extra],
@@ -214,8 +237,10 @@ def _window_results(q_windows, low_windows, settled, ends, event_of, cutoff,
     rows = []
     for day in sorted(set(q_windows) & set(low_windows)):
         merged_settled = {}
-        merged_settled.update(q_windows[day]['settled'])
-        merged_settled.update(low_windows[day]['settled'])
+        _merge_settled(merged_settled, q_windows[day]['settled'],
+                       f'q {day}')
+        _merge_settled(merged_settled, low_windows[day]['settled'],
+                       f'low {day}')
         result = replay(q_windows[day]['fills'] + low_windows[day]['fills'],
                         merged_settled, ends, event_of, cutoff,
                         event_cap=event_cap, exposure_cap=exposure_cap,
@@ -256,8 +281,8 @@ def build_report(q_pattern, low_pattern, label, settle_cutoff,
     q_fills, q_settled, q_windows = load_sleeve(q_pattern, 'q')
     low_fills, low_settled, low_windows = load_sleeve(low_pattern, 'low')
     settled = {}
-    settled.update(q_settled)
-    settled.update(low_settled)
+    _merge_settled(settled, q_settled, 'q fills')
+    _merge_settled(settled, low_settled, 'low fills')
     cutoff = psr.epoch(settle_cutoff)
 
     q_result = replay(q_fills, settled, ends, event_of, cutoff,

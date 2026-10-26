@@ -543,6 +543,9 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
              quote_fn=None,
              cycle=30, book_age=900, print_dedup=False,
              settled_path='data/settled_cache.json', vol_hist=None):
+    cycle = int(cycle)
+    if cycle < 1:
+        raise ValueError('cycle must be >= 1')
     saved_cfg = dict(shadow.CFG)
     real_time = shadow.time.time
     settle_cutoff = end if settle_cutoff is None else settle_cutoff
@@ -597,6 +600,30 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
     def condition_cost(cond):
         p = st['positions'].get(cond)
         return (p['yes_cost'] + p['no_cost']) if p else 0.0
+
+    def sleeve_alloc(order, take):
+        """Split a merged quote fill across the sleeves that own it."""
+        rem = order[4] if len(order) > 4 else None
+        if not rem:
+            return None
+        rem = {k: max(0.0, float(v)) for k, v in rem.items()
+               if float(v) > 1e-12}
+        total = sum(rem.values())
+        if total <= 1e-12:
+            order[4] = rem
+            return None
+        left = float(take)
+        alloc = {}
+        keys = list(rem)
+        for i, key in enumerate(keys):
+            qty = left if i == len(keys) - 1 else float(take) * rem[key] / total
+            qty = min(qty, rem[key])
+            if qty > 1e-12:
+                alloc[key] = qty
+                rem[key] = max(0.0, rem[key] - qty)
+            left -= qty
+        order[4] = rem
+        return alloc
 
     def refresh_event_peak():
         nonlocal max_event_inv
@@ -815,7 +842,9 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                     # queue.  queue_mult stresses unobserved deeper depth.
                     queued = queue and bid is not None and px <= bid + 1e-9
                     ahead = bid_sz * max(1.0, queue_mult) if queued else 0.0
-                    order = [px, sz, ahead, key]
+                    sleeve_sizes = dict(row.get('sleeve_sizes') or {})
+                    sleeves = list(row.get('sleeves') or sleeve_sizes)
+                    order = [px, sz, ahead, key, sleeve_sizes, sleeves]
                 new_persistent[key] = order
                 qmap[(cond, leg)].append(order)
             for key in list(qmap):
@@ -838,7 +867,7 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                 pmax = max(px for px, _sz in levels)
                 used = 0.0
                 for order in list(arr):
-                    px, rem, ahead, order_key = order
+                    px, rem, ahead, order_key = order[:4]
                     if p['side'] == 'SELL':
                         hit = pmin <= px + 1e-9
                     else:
@@ -896,7 +925,7 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                     pos[qleg] += qty
                     pos[qleg + '_cost'] += qty * px
                     qb = recent.get(cond) or {}
-                    fill_log.append(dict(
+                    fill = dict(
                         cond=cond, leg=qleg, price=px, size=qty, ts=fill_ts,
                         wallet=p.get('wallet'), asset=p.get('asset'),
                         print_ts=fill_ts, cause='maker',
@@ -907,7 +936,13 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                         quote_bid=qb.get(qleg + '_bid'),
                         quote_ask=qb.get(qleg + '_ask'),
                         quote_age=(fill_ts - qb['ts']
-                                   if qb.get('ts') is not None else None)))
+                                   if qb.get('ts') is not None else None))
+                    alloc = sleeve_alloc(order, qty)
+                    if len(order) > 5 and order[5]:
+                        fill['sleeves'] = list(order[5])
+                    if alloc:
+                        fill['sleeve_alloc'] = alloc
+                    fill_log.append(fill)
                     order[1] -= qty
                     left -= qty
                     used += qty

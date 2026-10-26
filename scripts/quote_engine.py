@@ -68,7 +68,13 @@ def quote_bucket(b, cfg, inv=None, p_yes=None, p_alt=None):
     ymid, nmid = (yb + ya) / 2, (nb + na) / 2
     if abs(ymid + nmid - 1) > cfg.get('mid_tol', 0.02):
         return (None, None, 0)
-    if not (cfg.get('min_mid', 0.03) <= ymid <= cfg.get('max_mid', 0.97)):
+    max_mid = cfg.get('max_mid')
+    if max_mid is None:
+        # Legacy combined configs used ``max_yes_mid`` while the engine read
+        # ``max_mid``; that silently disabled the 0.70 cap and let the q/low
+        # sleeves quote high-priced YES.  Accept the legacy key as a fallback.
+        max_mid = cfg.get('max_yes_mid', 0.97)
+    if not (cfg.get('min_mid', 0.03) <= ymid <= float(max_mid)):
         return (None, None, 0)
     # C14: hard floor on the YES mid.  In a low-YES bucket the YES leg is a
     # lottery ticket: it usually expires worthless, and the target desk's

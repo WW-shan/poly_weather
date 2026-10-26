@@ -78,6 +78,7 @@ def test_canonical_config_matches_active_tail5_arm():
     assert cfg['q_base_size'] == 5 and cs.Q_CFG['size'] == 5.0
     assert cfg['q_fav_size'] == 200 and cs.Q_CFG['fav_size'] == 200.0
     assert cs.Q_CFG['fav_size_min'] == 0.88
+    assert cs.Q_CFG['max_mid'] == 0.70
     assert cs.Q_CFG['premium_size'] == 67.0
     assert cs.Q_CFG['premium_size_min'] == 0.90
     assert cs.Q_CFG['tail_size'] == 5.0
@@ -86,6 +87,7 @@ def test_canonical_config_matches_active_tail5_arm():
     assert (cs.Q_CFG['min_hours_to_end'], cs.Q_CFG['max_hours_to_end']) == (3.0, 12.0)
     assert cs.LOW_CFG['size'] == 150.0
     assert cs.LOW_CFG['min_edge'] == 0.03
+    assert cs.LOW_CFG['max_mid'] == 0.70
     assert (cs.LOW_CFG['min_leg_price'], cs.LOW_CFG['max_leg_price']) == (0.80, 0.85)
     assert (cs.LOW_CFG['min_hours_to_end'], cs.LOW_CFG['max_hours_to_end']) == (24, 48)
     assert tuple(cs.SLEEVE_ORDER) == ('low', 'q')
@@ -103,6 +105,7 @@ def test_canonical_config_matches_active_b_arm():
     assert cfg['q_base_size'] == 200 and cs.Q_CFG['size'] == 200.0
     assert cs.Q_CFG['fav_size'] == 200.0
     assert cs.Q_CFG['fav_size_min'] == 0.80
+    assert cs.Q_CFG['max_mid'] == 0.70
     assert (cs.Q_CFG['min_leg_price'], cs.Q_CFG['max_leg_price']) == (0.80, 0.95)
     assert cs.Q_CFG['premium_size'] == 67.0
     assert cs.Q_CFG['premium_size_min'] == 0.90
@@ -111,6 +114,7 @@ def test_canonical_config_matches_active_b_arm():
     assert (cs.Q_CFG['min_hours_to_end'], cs.Q_CFG['max_hours_to_end']) == (3, 12)
     assert cs.LOW_CFG['size'] == 150.0
     assert cs.LOW_CFG['min_edge'] == 0.03
+    assert cs.LOW_CFG['max_mid'] == 0.70
     assert (cs.LOW_CFG['min_leg_price'], cs.LOW_CFG['max_leg_price']) == (0.80, 0.85)
     assert cfg['low_min_hours'] == 24 and cfg['low_max_hours'] == 48
     assert (cs.LOW_CFG['min_hours_to_end'], cs.LOW_CFG['max_hours_to_end']) == (24, 48)

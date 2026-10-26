@@ -222,6 +222,29 @@ def test_quote_fn_fill_is_not_capped_by_base_size():
     assert out['fill_log'][0]['ts'] == 1001, out['fill_log']
 
 
+def test_quote_fn_fill_records_sleeve_attribution():
+    cond, yes, no = 'c', 'Y', 'N'
+
+    def quote_fn(books, tok, vol, pys, st, tick, remaining, max_quotes):
+        return [dict(cond=cond, leg='yes', price=0.40, size=200.0,
+                     tick=0.01, sleeves=['q', 'low'],
+                     sleeve_sizes={'q': 100.0, 'low': 100.0})]
+
+    book = dict(ts=1000, cond=cond, slug='x', yes_bid=0.40, yes_ask=0.44,
+                no_bid=0.56, no_ask=0.60, yes_bid_sz=0, no_bid_sz=0,
+                yes_ask_sz=100, no_ask_sz=100)
+    prints = [dict(ts=1001, cond=cond, asset=yes, side='SELL',
+                   price=0.40, size=100.0)]
+    out = pr.simulate(
+        {cond: (yes, no)}, {cond: 1000}, {cond: 0.01}, {cond: 2000},
+        prints, [book], {yes: (cond, 'yes'), no: (cond, 'no')},
+        1000, 1060, 0.0, size=200.0, improve=0, queue=False,
+        min_leg=0.0, max_leg=1.0, max_yes_mid=1.0, quote_fn=quote_fn)
+    fill = out['fill_log'][0]
+    assert fill['sleeves'] == ['q', 'low'], fill
+    assert fill['sleeve_alloc'] == {'q': 50.0, 'low': 50.0}, fill
+
+
 def test_print_dedup_keeps_distinct_wallets_same_second():
     cond, yes, no = 'c', 'Y', 'N'
 
@@ -625,6 +648,22 @@ def test_max_end_excludes_later_unsettled_markets(monkeypatch):
         min_leg=0.80, max_leg=0.95, max_yes_mid=0.97, max_end=2000)
     assert out['buy_sh'] == 100.0, out
     print('max-end excludes later unsettled markets       : OK')
+
+
+def test_max_end_prefilters_keep_before_quote_allocation():
+    keep = {'a', 'b', 'c'}
+    ends = {'a': 100, 'b': 200}
+    assert chr.limit_keep(keep, ends, 150) == {'a'}
+    assert chr.limit_keep(keep, ends, None) == keep
+
+
+def test_simulate_rejects_nonpositive_cycle():
+    try:
+        pr.simulate({}, {}, {}, {}, [], [], {}, 0, 1, 0.0, cycle=0)
+    except ValueError as exc:
+        assert 'cycle' in str(exc)
+    else:
+        raise AssertionError('non-positive cycle was accepted')
 
 
 def test_condition_exposure_cap_blocks_repeated_fills(monkeypatch):

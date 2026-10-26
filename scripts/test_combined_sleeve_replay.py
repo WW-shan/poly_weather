@@ -75,6 +75,35 @@ def test_settlement_uses_only_true_outcome():
     assert result['strict_bounds'] == [2, 2]
 
 
+def test_settlement_payout_is_added_to_cash():
+    fills = [_fill('q', 'c1', 'no', 0.80, 10, 1)]
+    result = csr.replay(fills, {'c1': {'yes': False, 'no': True}},
+                        {'c1': 10}, {'c1': 'e1'}, cutoff=20,
+                        initial_cash=100.0)
+    assert result['realized_usd'] == 2
+    assert result['cash'] == 102.0
+
+
+def test_ambiguous_settlement_does_not_pay_or_remove_position():
+    fills = [_fill('q', 'c1', 'no', 0.80, 10, 1)]
+    result = csr.replay(fills, {'c1': {'yes': False, 'no': False}},
+                        {'c1': 10}, {'c1': 'e1'}, cutoff=20)
+    assert result['realized_usd'] == 0
+    assert result['settle_pnl'] == 0
+    assert result['unresolved_cost'] == 8
+    assert result['open_conditions'][0]['settled'] is False
+
+
+def test_conflicting_settlement_maps_are_rejected():
+    dst = {'c1': {'yes': True, 'no': False}}
+    try:
+        csr._merge_settled(dst, {'c1': {'yes': False, 'no': True}}, 'test')
+    except ValueError as exc:
+        assert 'conflicting settlement' in str(exc)
+    else:
+        raise AssertionError('conflicting settlement was accepted')
+
+
 def test_unresolved_position_is_not_settled_or_marked():
     fills = [_fill('q', 'c1', 'no', 0.80, 10, 1)]
     result = csr.replay(fills, {}, {'c1': 10}, {'c1': 'e1'}, cutoff=20)

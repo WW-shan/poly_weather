@@ -56,6 +56,20 @@ def cfg_view(cfg):
     return {k: cfg.get(k) for k in CFG_VIEW_KEYS if k in cfg}
 
 
+def limit_keep(keep, ends, max_end):
+    """Restrict the replay universe before quote allocation, not after it.
+
+    ``--max-end`` is a research filter for fully settled windows.  Filtering
+    only the generated rows lets ``quote_combined`` spend its shared budget and
+    quote slots on markets that will be discarded, which changes the surviving
+    quote set.  Apply the same condition to the loaded universe first.
+    """
+    if max_end is None:
+        return set(keep)
+    return {c for c in keep
+            if ends.get(c) is not None and ends[c] <= float(max_end)}
+
+
 def quote_rows(books, tok, vol, pys, st, tick, remaining, max_quotes):
     rows, _used = cs.quote_combined(books, tok, vol, pys, st, tick,
                                     remaining, max_quotes)
@@ -184,6 +198,8 @@ def main():
                          'value/contested-band gate as the live desk')
     ap.add_argument('--out', required=True)
     a = ap.parse_args()
+    if int(a.cycle) < 1:
+        raise SystemExit('--cycle must be >= 1')
 
     start, end = psr.epoch(a.start), psr.epoch(a.end)
     cutoff = psr.epoch(a.settle_cutoff)
@@ -196,6 +212,7 @@ def main():
     max_end = psr.epoch(a.max_end) if a.max_end else None
     tok, vol, tick, ends, keep = psr.load_meta(a.family,
                                                 a.universe_hist_file)
+    keep = limit_keep(keep, ends, max_end)
     vol_hist = psr.load_vol_history(a.universe_hist_file)
     allow = None
     if a.allow_file:
