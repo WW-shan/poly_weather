@@ -81,17 +81,33 @@ def asset_map(paths=('data/tape/universe.json','data/tape/universe_hist.jsonl',
     m = {}
     def add(rows):
         for r in rows:
-            m.setdefault(r['yes'], (r['conditionId'], 'yes'))
-            m.setdefault(r['no'],  (r['conditionId'], 'no'))
+            for leg in ('yes', 'no'):
+                token = str(r.get(leg) or '')
+                cond = str(r.get('conditionId') or '')
+                if not token or not cond:
+                    continue
+                mapping = (cond, leg)
+                previous = m.get(token)
+                if previous is not None and previous != mapping:
+                    raise ValueError(
+                        f'asset token {token!r} maps to both {previous} and '
+                        f'{mapping}; refusing ambiguous fill attribution')
+                m[token] = mapping
     for p in paths:
         if not os.path.exists(p): continue
         if p.endswith('.jsonl'):
             for l in open(p):
-                try: add(json.loads(l)['rows'])
-                except Exception: pass
+                try:
+                    rows = json.loads(l)['rows']
+                except (json.JSONDecodeError, KeyError, TypeError):
+                    continue
+                add(rows)
         else:
-            try: add(json.load(open(p)))
-            except Exception: pass
+            try:
+                rows = json.load(open(p))
+            except (OSError, json.JSONDecodeError):
+                continue
+            add(rows)
     return m
 
 def quotable(yb, ya, nb, na, cfg):

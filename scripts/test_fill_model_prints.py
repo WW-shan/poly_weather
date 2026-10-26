@@ -52,8 +52,25 @@ def test_same_asset_under_two_conditions_is_one_trade():
         assert out[0]['cond'] == 'c1', out
 
 
+def test_asset_map_refuses_conflicting_token_ownership():
+    with tempfile.TemporaryDirectory() as td:
+        uni = os.path.join(td, 'universe.json')
+        with open(uni, 'w') as fh:
+            json.dump([
+                dict(conditionId='c1', yes='y1', no='n1'),
+                dict(conditionId='c2', yes='y1', no='n2'),
+            ], fh)
+        try:
+            fm.asset_map(paths=(uni,))
+        except ValueError as exc:
+            assert 'maps to both' in str(exc)
+        else:
+            raise AssertionError('conflicting token ownership was accepted')
+
+
 if __name__ == '__main__':
     test_wallet_collisions_and_source_authority()
     test_supplement_rows_survive_when_authority_has_no_key()
     test_same_asset_under_two_conditions_is_one_trade()
+    test_asset_map_refuses_conflicting_token_ownership()
     print('fill_model print de-dup                  : OK')

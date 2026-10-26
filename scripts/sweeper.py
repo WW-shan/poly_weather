@@ -183,8 +183,9 @@ def main():
                     help='minimum seconds between full sweep cycles')
     a = ap.parse_args()
 
-    fresh = universe(force=True)
-    uni = merge_universe(load_disk_universe(), fresh)
+    closed = set()
+    fresh = universe(force=True, closed_cids=closed)
+    uni = merge_universe(load_disk_universe(), fresh, closed=closed)
     uni_ts = time.time()
     atomic_write_json('data/tape/universe.json', uni)
     with open('data/tape/universe_hist.jsonl', 'a') as ufh:
@@ -211,8 +212,9 @@ def main():
             cycle += 1
             if time.time() - uni_ts >= a.refresh_every:
                 try:
-                    fresh = universe(force=True)
-                    nu = merge_universe(uni, fresh)
+                    closed = set()
+                    fresh = universe(force=True, closed_cids=closed)
+                    nu = merge_universe(uni, fresh, closed=closed)
                     if nu:
                         uni = nu; uni_ts = time.time()
                         atomic_write_json('data/tape/universe.json', uni)

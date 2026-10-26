@@ -1,0 +1,77 @@
+#!/usr/bin/env python3
+"""Focused regressions for the active-data scanner."""
+import json
+import os
+import sys
+
+import pytest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import audit_active_data as aad
+
+
+def test_raw_cache_rejects_error_and_duplicate_key(tmp_path):
+    (tmp_path / 'ok.json').write_text('{"ok": 1}')
+    (tmp_path / 'error.json').write_text('{"error": "No orderbook exists"}')
+    (tmp_path / 'dupe.json').write_text('{"x": 1, "x": 2}')
+    out = aad.scan_raw_cache(str(tmp_path))
+    assert out['files'] == 3
+    assert out['bad_count'] == 1
+    assert out['api_error_payloads'] == 1
+
+
+def test_trade_tape_counts_duplicate_mismatch_and_ingest_lag(tmp_path):
+    path = tmp_path / 'gt.jsonl'
+    rows = [
+        dict(ts=10, cond='c1', asset='a1', price=0.5, size=2, side='BUY',
+             wallet='w1', ingest_ts=10),
+        dict(ts=10, cond='c1', asset='a1', price=0.5, size=2, side='BUY',
+             wallet='w1', ingest_ts=10),
+        dict(ts=11, cond='c2', asset='a1', price=0.5, size=2, side='BUY',
+             wallet='w2', ingest_ts=9),
+        dict(ts=12, cond='c3', asset='a3', price=1.2, size=2, side='BUY'),
+    ]
+    path.write_text('\n'.join(json.dumps(row) for row in rows) + '\n')
+    out = aad.scan_trade_tape(str(path), {'a1': 'c1'}, 'gt')
+    assert out['rows'] == 4
+    assert out['duplicate_full_key'] == 1
+    assert out['asset_condition_mismatch'] == 1
+    assert out['negative_ingest_lag'] == 1
+    assert out['invalid_fields'] == 1
+
+
+def test_jsonl_tolerates_only_a_torn_final_line(tmp_path):
+    path = tmp_path / 'x.jsonl'
+    path.write_bytes(b'{"a": 1}\n{"torn"')
+    assert [value for _, value in aad._iter_jsonl(str(path))] == [{'a': 1}]
+    path.write_bytes(b'{"a": 1}\nnot-json\n')
+    with pytest.raises(ValueError):
+        list(aad._iter_jsonl(str(path)))
+
+
+def test_pyes_counts_duplicate_last_write_wins(tmp_path):
+    path = tmp_path / 'pyes.jsonl'
+    path.write_text('\n'.join([
+        '{"cond":"c","ts":1,"p":0.4}',
+        '{"cond":"c","ts":1,"p":0.6}',
+        '{"cond":"c","ts":2,"p":1.2}',
+        '{"ts":3,"p":0.5}',
+    ]) + '\n')
+    out = aad.scan_pyes(str(path))
+    assert out['rows'] == 4
+    assert out['unique_keys'] == 2
+    assert out['duplicate_keys'] == 1
+    assert out['p_invalid'] == 1
+    assert out['missing_cond'] == 1
+
+
+def test_books_reject_crossed_and_duplicate_rows(tmp_path):
+    path = tmp_path / 'books.jsonl'
+    path.write_text('\n'.join([
+        '{"ts":1,"cond":"c","yes_bid":0.4,"yes_ask":0.6,"no_bid":0.4,"no_ask":0.6}',
+        '{"ts":1,"cond":"c","yes_bid":0.7,"yes_ask":0.6,"no_bid":0.4,"no_ask":0.6}',
+    ]) + '\n')
+    out = aad.scan_books(str(path))
+    assert out['rows'] == 2
+    assert out['duplicate_condition_ts'] == 1
+    assert out['crossed_book'] == 1

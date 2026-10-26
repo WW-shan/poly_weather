@@ -9,7 +9,9 @@ union bounded only by expiry:
   * acceptingOrders=True survives a past gamma endDate;
   * acceptingOrders=False is dropped immediately;
   * an empty fetch changes nothing;
-  * unrefreshed rows get a 48h grace after endDate.
+  * unrefreshed rows get a 48h grace after endDate;
+  * explicit closed/inactive ids from the latest scan are dropped;
+  * legacy rows without a refresh timestamp cannot live forever.
 rebuild_universe.collect() must union the recent hist snapshots (window-bounded)
 with the current file, so an already-clobbered universe.json can be repaired.
 Run: python3 scripts/test_universe_merge.py
@@ -27,7 +29,8 @@ PAST = '2026-10-14T06:00:00Z'          # before NOW
 OLD = '2026-10-01T06:00:00Z'           # beyond the endDate grace
 
 def row(c, end=SOON, **kw):
-    d = dict(conditionId=c, yes='y' + c, no='n' + c, end=end, vol24=1.0, tick=0.001)
+    d = dict(conditionId=c, yes='y' + c, no='n' + c, end=end, vol24=1.0,
+             tick=0.001, seen=int(NOW))
     d.update(kw)
     return d
 
@@ -64,6 +67,17 @@ def test_accepting_orders_beats_gamma_end_date():
     print("merge: acceptingOrders=True survives past endDate: OK")
 
 
+def test_unrefreshed_accepting_row_gets_short_post_end_grace():
+    just_past = row('0x1', end='2026-10-14T07:00:00Z', accepting=True)
+    assert merge_universe([just_past], [], now=NOW) == [just_past]
+    too_old = row('0x1', end='2026-10-14T01:00:00Z', accepting=True)
+    assert merge_universe([too_old], [], now=NOW) == []
+    refreshed = row('0x1', end='2026-10-14T01:00:00Z', accepting=True)
+    assert merge_universe([refreshed], [row('0x1', end='2026-10-14T01:00:00Z',
+                                             accepting=True)], now=NOW)
+    print("merge: only fresh accepting rows survive a long-past endDate: OK")
+
+
 def test_unrefreshed_accepting_row_expires():
     stale = row('0x1', end=PAST, accepting=True, seen=NOW - 8 * 86400)
     assert merge_universe([stale], [], now=NOW) == []
@@ -72,23 +86,36 @@ def test_unrefreshed_accepting_row_expires():
     print("merge: unrefreshed accepting row expires after 7d: OK")
 
 
+def test_closed_ids_and_missing_seen_are_evicted():
+    stale = row('0x1', end=PAST, accepting=True)
+    stale.pop('seen')
+    assert merge_universe([stale], [], now=NOW) == []
+    live = row('0x2', end=SOON, accepting=True)
+    assert merge_universe([live], [], now=NOW, closed={'0x2'}) == []
+    assert merge_universe([], [row('0x3')], now=NOW, closed={'0x3'}) == []
+    print("merge: closed ids + missing-seen legacy rows evicted: OK")
+
+
 def test_universe_uses_accepting_orders(monkeypatch):
-    def market(cid, end, accepting):
-        return dict(active=True, closed=False, acceptingOrders=accepting,
+    def market(cid, end, accepting, closed=False):
+        return dict(active=True, closed=closed, acceptingOrders=accepting,
                     endDate=end, volume24hr=1000, conditionId=cid,
                     groupItemTitle=cid, slug=cid,
                     clobTokenIds=json.dumps(['y' + cid, 'n' + cid]),
                     orderPriceMinTickSize=0.001)
 
+    closed = set()
     ev = {'slug': 'weather', 'markets': [
         market('0xopen', '2000-01-01T00:00:00Z', True),
-        market('0xclosed', '2999-01-01T00:00:00Z', False),
+        market('0xclosed', '2999-01-01T00:00:00Z', True, closed=True),
+        market('0xnoaccept', '2999-01-01T00:00:00Z', False),
     ]}
     monkeypatch.setattr(recorder, 'get_events', lambda force=False: [ev])
-    rows = recorder.universe(min_vol=0, force=True)
+    rows = recorder.universe(min_vol=0, force=True, closed_cids=closed)
     assert [r['conditionId'] for r in rows] == ['0xopen'], rows
     assert rows[0]['accepting'] is True
-    print("universe: gamma acceptingOrders is authoritative: OK")
+    assert closed == {'0xclosed'}, closed
+    print("universe: acceptingOrders authoritative + closed ids emitted: OK")
 
 
 def test_universe_rejects_nonfinite_volume_and_tick(monkeypatch):
@@ -187,7 +214,9 @@ if __name__ == '__main__':
     test_union_survives_partial_fetch()
     test_empty_fetch_and_expiry()
     test_accepting_orders_beats_gamma_end_date()
+    test_unrefreshed_accepting_row_gets_short_post_end_grace()
     test_unrefreshed_accepting_row_expires()
+    test_closed_ids_and_missing_seen_are_evicted()
     mp = __import__('pytest').MonkeyPatch()
     try:
         test_universe_uses_accepting_orders(mp)

@@ -47,6 +47,9 @@
 | `live.py` | 实盘执行层: 默认 dry-run; `--live --confirm-live` + 私钥才真实下单 |
 | `live_combined.py` | q+low 双 sleeve 实盘执行器: 与影子盘共用报价/预算/事件 cap; 默认 dry-run |
 | `combined_live_preview.py` | combined live 共享报价计划与影子快照逐行 parity 审计(只读) |
+| `refresh_paper_live_parity.py` | 可重复地刷新 paper/live 证据快照: 报价 parity、逐笔 fill 审计、前向门禁状态(只读) |
+| `aggregate_replay_evidence.py` | 重新生成 37 窗 scope 汇总，强制窗口唯一性/算术闭合，并显式区分 realized edge 与 total edge |
+| `audit_active_data.py` | 只读扫描活跃 raw/weather cache、gt/trades/books/universe_hist、p_yes、settled cache 和 shadow 账本 |
 | `fetch_resolution_times.py` | 从 Gamma `closedTime` 抓取真实市场关闭时间，生成回放用的结算时间 sidecar；缺失必须保持缺失，不能猜 |
 | `fetch_gamma_markets.py` | 为固定 condition 集合保存紧凑的 Gamma 原始结算证据（closedTime、endDate、outcomes、outcomePrices、UMA 状态），供独立对账 |
 | `audit_replay.py` | 不依赖回放内部记账，从 fill log 独立重算 merge/settlement/库存与逐周期 fresh-book maxDD；从 books 独立重建 cutoff fresh/stale/unknown mark、逐笔 quote bid/ask 原始行；并核对 tape print、wallet/side、book age、tick、post-only、settle grace、到期 winner 的 resolution 覆盖和现金对账 |

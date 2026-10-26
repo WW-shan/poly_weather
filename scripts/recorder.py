@@ -35,18 +35,31 @@ signal.signal(signal.SIGINT, lambda *a: globals().__setitem__('STOP', True))
 # Keep an unrefreshed row for this long after endDate; a fresh row carrying
 # acceptingOrders=True remains tracked regardless of age.
 END_GRACE = 48 * 3600
+STALE_ACCEPTING_END_GRACE = 12 * 3600
 SEEN_GRACE = 7 * 86400
 
 def parse_end(s):
     return utc_epoch(s) or 0.0
 
-def universe(min_vol=50.0, max_spread=0.20, force=False):
+def universe(min_vol=50.0, max_spread=0.20, force=False, closed_cids=None):
+    """Current Gamma universe.
+
+    ``closed_cids`` is an optional output set.  Gamma can briefly return a
+    market as closed/inactive inside an otherwise active event (or after the
+    ``closed=false`` filter lags).  Recording those ids lets merge_universe()
+    evict a previously tracked member immediately instead of keeping a stale
+    ``acceptingOrders=True`` snapshot for days.
+    """
     evs = get_events(force=force)
     rows = []
     now = time.time()
     for e in evs:
         for m in e.get('markets', []):
-            if not m.get('active') or m.get('closed'): continue
+            cond = m.get('conditionId')
+            if not m.get('active') or m.get('closed'):
+                if closed_cids is not None and cond:
+                    closed_cids.add(cond)
+                continue
             accepting = m.get('acceptingOrders')
             if accepting is False: continue
             end = parse_end(m.get('endDate') or '')
@@ -67,7 +80,6 @@ def universe(min_vol=50.0, max_spread=0.20, force=False):
             try: tids = json.loads(tids) if isinstance(tids, str) else tids
             except Exception: continue
             if len(tids) != 2 or not tids[0] or not tids[1]: continue
-            cond = m.get('conditionId')
             if not cond: continue
             try:
                 tick = float(m.get('orderPriceMinTickSize') or 0.001)
@@ -84,10 +96,17 @@ def universe(min_vol=50.0, max_spread=0.20, force=False):
     return rows
 
 
-def _expired(r, now):
+def _expired(r, now, fresh=False):
     """Whether a universe row is known closed (not merely past gamma endDate)."""
     seen = r.get('seen')
-    if seen is not None and now - float(seen) > SEEN_GRACE:
+    if seen is None:
+        # Every row emitted by universe() carries `seen`.  A legacy row with
+        # no refresh timestamp cannot prove the market is still live; keeping
+        # it forever (the old acceptingOrders=True path) requested books for
+        # long-dead markets.  The next successful refresh re-adds it with a
+        # timestamp if it is genuinely still active.
+        return True
+    if now - float(seen) > SEEN_GRACE:
         # A row that has not been refreshed for a week is not kept alive by a
         # stale acceptingOrders=True snapshot.
         return True
@@ -96,7 +115,11 @@ def _expired(r, now):
         return True
     end = parse_end(r.get('end') or '')
     if accepting is True:
-        return False
+        # Only a row refreshed in THIS scan can extend membership indefinitely
+        # past endDate.  An old snapshot cannot keep a resolved market alive
+        # forever just because Gamma once said acceptingOrders=True.
+        return bool(not fresh and end
+                    and end < now - STALE_ACCEPTING_END_GRACE)
     return bool(end and end < now - END_GRACE)
 
 def load_disk_universe(path='data/tape/universe.json'):
@@ -109,7 +132,7 @@ def load_disk_universe(path='data/tape/universe.json'):
     except Exception:
         return []
 
-def merge_universe(old, new, now=None):
+def merge_universe(old, new, now=None, closed=None):
     """Union of tracked buckets: keep every not-yet-expired old member and let
     fresh rows win on conflict.
 
@@ -120,22 +143,27 @@ def merge_universe(old, new, now=None):
     writing their books, the desk marks held inventory stale (66% stale / flat
     mark inflated), and the sweeper stops pulling their prints.  The safe
     direction is monotone union: membership only shrinks through a known
-    `accepting=False`, a 48h endDate grace, or a 7d no-refresh timeout, never
-    through an unlucky fetch.
+    `accepting=False`, an explicit closed/inactive id from the same Gamma scan,
+    a 48h endDate grace, a 7d no-refresh timeout, or a legacy row without a
+    refresh timestamp, never through an unlucky fetch.
     """
     now = time.time() if now is None else now
     fresh = {r.get('conditionId'): r for r in (new or []) if r.get('conditionId')}
+    closed = {str(key) for key in (closed or ()) if key}
     out, seen = [], set()
     for r in old or []:
         key = r.get('conditionId')
         if not key or key in seen: continue
+        if key in closed: continue
+        is_fresh = key in fresh
         r = fresh.get(key, r)                      # fresh fields win
-        if _expired(r, now): continue
+        if _expired(r, now, fresh=is_fresh): continue
         seen.add(key); out.append(r)
     for r in new or []:
         key = r.get('conditionId')
         if not key or key in seen: continue
-        if _expired(r, now): continue
+        if key in closed: continue
+        if _expired(r, now, fresh=True): continue
         seen.add(key); out.append(r)
     return out
 
@@ -391,11 +419,17 @@ def main():
     # slow proxy and used to delay the FIRST books snapshot (and trip the
     # watchdog's stale-tape check).  Only fetch at startup when there is no
     # disk universe at all; the periodic refresh still updates it while running.
-    uni = load_disk_universe()
+    raw_uni = load_disk_universe()
+    # Apply expiry immediately on startup.  A legacy row without `seen` used
+    # to survive forever when it carried acceptingOrders=True.
+    uni = merge_universe(raw_uni, [], now=time.time())
+    if len(uni) != len(raw_uni):
+        atomic_write_json('data/tape/universe.json', uni)
     fresh = []
     if not uni:
-        fresh = universe(force=False)
-        uni = merge_universe(uni, fresh)
+        closed = set()
+        fresh = universe(force=False, closed_cids=closed)
+        uni = merge_universe(uni, fresh, closed=closed)
         atomic_write_json('data/tape/universe.json', uni)
         with open('data/tape/universe_hist.jsonl', 'a') as fh:
             fh.write(json.dumps(dict(ts=int(time.time()), rows=uni,
@@ -419,8 +453,9 @@ def main():
         now = time.time()
         if now - uni_ts >= a.refresh_every:
             try:
-                fresh = universe(force=True)
-                nu = merge_universe(uni, fresh)
+                closed = set()
+                fresh = universe(force=True, closed_cids=closed)
+                nu = merge_universe(uni, fresh, closed=closed)
                 if nu:
                     uni = nu; uni_ts = time.time()
                     atomic_write_json('data/tape/universe.json', uni)
