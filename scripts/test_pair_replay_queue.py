@@ -55,9 +55,21 @@ def test_resolution_times_filter_blocks_future_settlements(tmp_path):
         '0xearly', '0xwrapped', '0xlate'}
     # A winner without a resolution timestamp is conservative: unresolved.
     assert '0xmissing' not in pr.settled_at_cutoff(settled, times, 1000)
-    assert pr.settled_at_cutoff(settled, None, 100) == {
-        k: v for k, v in settled.items() if k != '0xambiguous'}
-    assert '0xambiguous' not in pr.settled_at_cutoff(settled, None, 1000)
+    ends = {
+        '0xearly': 50, '0xlate': 250, '0xwrapped': 150,
+        '0xmissing': 50, '0xambiguous': 50,
+    }
+    # Without a resolution-time sidecar, only endDate + grace can prove that
+    # the winner was knowable.  A later end date must not leak into the window.
+    assert pr.settled_at_cutoff(settled, None, 100, ends=ends) == {
+        '0xearly': {'yes': True, 'no': False},
+        '0xmissing': {'yes': True, 'no': False},
+    }
+    assert '0xlate' not in pr.settled_at_cutoff(settled, None, 100, ends=ends)
+    assert '0xambiguous' not in pr.settled_at_cutoff(
+        settled, None, 1000, ends=ends)
+    with pytest.raises(ValueError, match='ends are required'):
+        pr.settled_at_cutoff(settled, None, 100)
     assert not pr.definite_winner({'yes': True, 'no': True})
     assert not pr.definite_winner({'yes': 1, 'no': 0})
 
@@ -672,6 +684,8 @@ def test_max_end_prefilters_keep_before_quote_allocation():
 
 def test_future_settle_cutoff_requires_resolution_times():
     assert pr.settlement_lookahead_error(100, 100, None) is None
+    err = pr.settlement_lookahead_error(100, 50, None)
+    assert err and 'before --end' in err, err
     err = pr.settlement_lookahead_error(100, 200, None)
     assert err and 'future settlement lookahead' in err, err
     assert pr.settlement_lookahead_error(100, 200, {'c': 150}) is None
@@ -1241,6 +1255,31 @@ def test_settle_during_without_resolution_times_does_not_use_future_winner(tmp_p
         settle_during=True)
     assert out['settle_log'] == [], out
     assert out['intra_settle_events'] == 0, out
+    # end + grace (1300 + 3600) is after the cutoff, so the final residual
+    # must remain unresolved even though the cache already contains a winner.
+    assert out['settled'] == {}, out
+    assert out['settle_pnl'] == 0.0, out
+
+
+def test_simulate_rejects_cutoff_before_window_and_bad_settled_cache(tmp_path):
+    with pytest.raises(ValueError, match='settle_cutoff'):
+        pr.simulate({}, {}, {}, {}, [], [], {}, 1000, 2000, 0.0,
+                    settle_cutoff=1500)
+    with pytest.raises(ValueError, match='mark_cutoff'):
+        pr.simulate({}, {}, {}, {}, [], [], {}, 1000, 2000, 0.0,
+                    settle_cutoff=2000, mark_cutoff=1500)
+    with pytest.raises(ValueError, match='settle_cutoff'):
+        pr.simulate({}, {}, {}, {}, [], [], {}, 1000, 2000, 0.0,
+                    settle_cutoff=float('nan'))
+    missing = tmp_path / 'missing.json'
+    with pytest.raises(ValueError, match='settled cache unreadable'):
+        pr.simulate({}, {}, {}, {}, [], [], {}, 1000, 2000, 0.0,
+                    settle_during=True, settled_path=str(missing))
+    bad = tmp_path / 'bad.json'
+    bad.write_text('[]')
+    with pytest.raises(ValueError, match='not object'):
+        pr.simulate({}, {}, {}, {}, [], [], {}, 1000, 2000, 0.0,
+                    settle_during=True, settled_path=str(bad))
 
 
 def test_settle_during_releases_exposure_for_later_fill(tmp_path):

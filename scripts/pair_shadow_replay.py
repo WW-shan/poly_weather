@@ -190,6 +190,9 @@ def load_resolution_times(path):
 def settlement_lookahead_error(end, cutoff, resolution_times,
                                allow_noncausal=False):
     """Reject a future cutoff without causal resolution-time evidence."""
+    if cutoff < end:
+        return ('--settle-cutoff is before --end; the fill window would run '
+                'past the settlement/mark cutoff')
     if cutoff > end and resolution_times is None and not allow_noncausal:
         return ('--settle-cutoff is after --end but --resolution-times is '
                 'missing; refusing future settlement lookahead '
@@ -209,20 +212,62 @@ def definite_winner(row):
     return (isinstance(yes, bool) and isinstance(no, bool) and yes != no)
 
 
-def settled_at_cutoff(settled, resolution_times, cutoff):
+def settled_at_cutoff(settled, resolution_times, cutoff, ends=None,
+                      settle_grace=0.0):
     """Keep only winners whose real resolution time is at/before ``cutoff``.
 
     A missing timestamp is deliberately treated as unresolved.  This is the
     conservative choice: an end date alone is not evidence that the winner was
     knowable at the replay cutoff.
+
+    When no resolution-time sidecar exists, the only causal fallback is
+    ``endDate + settlement grace <= cutoff``.  The old fallback returned every
+    definite winner in the final cache, which leaked future resolutions into
+    earlier windows.  Callers must now provide ``ends`` for that fallback.
     """
-    if resolution_times is None:
-        return {str(c).lower(): w for c, w in (settled or {}).items()
-                if definite_winner(w)}
     cutoff = float(cutoff)
+    settle_grace = float(settle_grace)
+    if not math.isfinite(cutoff) or not math.isfinite(settle_grace):
+        raise ValueError('cutoff and settle_grace must be finite')
+    if settle_grace < 0:
+        raise ValueError('settle_grace must be >= 0')
+    if resolution_times is None:
+        if ends is None:
+            raise ValueError('ends are required when resolution_times is None')
+        out = {}
+        for cond, win in (settled or {}).items():
+            if not definite_winner(win):
+                continue
+            end = ends.get(cond)
+            if end is None:
+                end = ends.get(str(cond).lower())
+            if end is None:
+                continue
+            if float(end) + settle_grace <= cutoff + 1e-9:
+                out[str(cond).lower()] = win
+        return out
     return {str(c).lower(): w for c, w in (settled or {}).items()
             if definite_winner(w)
             and resolution_times.get(str(c).lower(), float('inf')) <= cutoff}
+
+
+def _reject_json_constant(value):
+    raise ValueError(f'non-finite JSON constant {value!r}')
+
+
+def load_settled_cache(path):
+    """Read a settlement cache and fail closed on an unreadable/non-object file."""
+    if not path:
+        raise ValueError('settled cache path is required')
+    try:
+        with open(path, encoding='utf-8') as fh:
+            raw = json.load(fh, parse_constant=_reject_json_constant)
+    except Exception as exc:
+        raise ValueError(f'settled cache unreadable: {path}: '
+                         f'{type(exc).__name__}: {exc}') from exc
+    if not isinstance(raw, dict):
+        raise ValueError(f'settled cache root is {type(raw).__name__}, not object')
+    return raw
 
 
 def load_meta(family='highest', path='data/tape/universe_hist.jsonl'):
@@ -811,9 +856,22 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
         settle_during = resolution_times is not None
     saved_cfg = dict(shadow.CFG)
     real_time = shadow.time.time
-    settle_cutoff = end if settle_cutoff is None else settle_cutoff
-    mark_cutoff = settle_cutoff if mark_cutoff is None else mark_cutoff
-    mark_max_age = float(book_age if mark_max_age is None else mark_max_age)
+    try:
+        settle_cutoff = float(end if settle_cutoff is None else settle_cutoff)
+        mark_cutoff = float(settle_cutoff if mark_cutoff is None else mark_cutoff)
+        mark_max_age = float(book_age if mark_max_age is None else mark_max_age)
+        book_age = float(book_age)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(f'invalid replay cutoff/age: {exc}') from exc
+    if not math.isfinite(settle_cutoff) or not math.isfinite(mark_cutoff):
+        raise ValueError('settle_cutoff and mark_cutoff must be finite')
+    if settle_cutoff < float(end):
+        raise ValueError('settle_cutoff must be >= replay end')
+    if mark_cutoff < float(end):
+        raise ValueError('mark_cutoff must be >= replay end')
+    if (not math.isfinite(mark_max_age) or mark_max_age < 0
+            or not math.isfinite(book_age) or book_age <= 0):
+        raise ValueError('mark_max_age must be finite >= 0 and book_age > 0')
     initial_cash = float(exposure)
     st = dict(cash=initial_cash, realized=0.0, positions={}, merged_sets=0.0,
               merged_cost=0.0, _mid_hist={}, _end=end_iso_map(ends))
@@ -876,10 +934,7 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
     st['_event_of'] = event_of
     settled_all = {}
     if settle_during:
-        try:
-            raw_settled = json.load(open(settled_path))
-        except Exception:
-            raw_settled = {}
+        raw_settled = load_settled_cache(settled_path)
         settled_all = {str(c).lower(): w for c, w in (raw_settled or {}).items()
                        if definite_winner(w)}
     rt_all = {str(c).lower(): float(ts)
@@ -957,7 +1012,7 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
             rt = rt_all.get(str(cond).lower())
             if (end is None or win is None or rt is None
                     or now <= float(end) + float(settle_grace)
-                    or now < float(rt)):
+                    or now < float(rt) or now > float(settle_cutoff)):
                 continue
             qy, qn = pos.get('yes', 0.0), pos.get('no', 0.0)
             cost = pos.get('yes_cost', 0.0) + pos.get('no_cost', 0.0)
@@ -1352,8 +1407,10 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
             peak_eq_mkt = max(peak_eq_mkt, eq_now)
             maxdd_mkt = max(maxdd_mkt, peak_eq_mkt - eq_now)
             min_eq_mkt = min(min_eq_mkt, eq_now)
-        settled = json.load(open(settled_path))
-        settled = settled_at_cutoff(settled, resolution_times, settle_cutoff)
+        settled = load_settled_cache(settled_path)
+        settled = settled_at_cutoff(
+            settled, resolution_times, settle_cutoff,
+            ends=ends, settle_grace=settle_grace)
         # Mark at the cutoff, not at the fill window end.  For a 48h/72h
         # settlement-grace run these are different instants, and using the
         # window-end book silently reported the wrong mark P&L.

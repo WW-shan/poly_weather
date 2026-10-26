@@ -302,9 +302,9 @@ def main():
     if lookahead:
         raise SystemExit('REFUSED: ' + lookahead)
     if resolution_times is None:
-        print('WARNING: no --resolution-times; a winner is assumed known as soon '
-              'as its endDate <= --settle-cutoff. This can leak future '
-              'settlement information.', file=sys.stderr)
+        print('WARNING: no --resolution-times; a winner is assumed known once '
+              'endDate + --settle-grace <= --settle-cutoff. This is a coarse '
+              'causal fallback, not an exact closedTime.', file=sys.stderr)
     max_end = psr.epoch(a.max_end) if a.max_end else None
     tok, vol, tick, ends, keep = psr.load_meta(a.family,
                                                 a.universe_hist_file)
