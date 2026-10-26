@@ -19,10 +19,10 @@
 > `pre_resolution_supplement/`.  Forward gate dates and the NO-GO rule are
 > unchanged.
 
-> **2026-10-26 14:25 CST settlement gate:** 10-23/10-24 are 159/159 and
-> 135/135.  10-25 is 28/30; Chicago 74-75F is now closed (No winner), and
-> the two remaining markets (LA 58-59F, Mexico City 21C) are still
-> `closed=false / accepting_orders=true`, so they are genuinely pending.
+> **2026-10-26 15:30 CST settlement gate:** 10-23/10-24 are 159/159 and
+> 135/135.  10-25 is 29/30; Chicago 74-75F and Mexico City 21C are closed
+> (both No winners), and only LA 58-59F is still
+> `closed=false / accepting_orders=true`, so it is genuinely pending.
 > `final_audit.py` is NOT READY on coverage and supervision; the supervision
 > failure is the expected legacy-B/queue transition, not a dead recorder.
 > `CONCLUSION_READY=false` for

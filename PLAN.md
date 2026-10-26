@@ -3,11 +3,10 @@
 > **Gate 操作清单：** 见 `GATE_RUNBOOK.md`（2026-10-25）。它只列命令、时间点和
 > 现有门槛，不改变预注册参数，也不授权实盘。
 
-> **2026-10-26 14:25 CST 门禁复核（最新）：** 10-23/10-24 已分别达到
-> **159/159、135/135**；10-25 为 **28/30**，剩余 2 个条件
-> （LA 58-59F、Mexico City 21C）CLOB 均为
-> `closed=false / accepting_orders=true / umaResolutionStatus=null`，
-> 是真实未结算，不是坏数据；Chicago 74-75F 已 closed，No winner。
+> **2026-10-26 15:30 CST 门禁复核（最新）：** 10-23/10-24 已分别达到
+> **159/159、135/135**；10-25 为 **29/30**，只剩 LA 58-59F 一个条件
+> CLOB 为 `closed=false / accepting_orders=true / umaResolutionStatus=null`，
+> 是真实未结算，不是坏数据；Chicago 74-75F、Mexico City 21C 已 closed（均 No winner）。
 > `final_audit.py` 因此为 **NOT READY（coverage + supervision 失败）**；
 > `verdict_preflight.py` 为 NOT READY（仅 supervision 过渡态），
 > `batch_summary.py` 的 FINAL-GATE 为 READY，但 CONCLUSION-READY 为
@@ -2037,8 +2036,8 @@ RunAtLoad+KeepAlive)托管,跨登录/重启自动拉起;`nohup ... &` 在本机�
    不上杠杆。B 仍是唯一主候选。
 2. **真实结算覆盖**：10-20、10-21、10-22 已 100% 结算并通过 6/6 验收；
    10-23/10-24 也已在 11:10/11:14 达到 **159/159、135/135**。10-25
-   已到 **28/30**，Chicago 74-75F 已 closed（No winner）；剩余 LA 与
-   Mexico City 两个市场 CLOB 仍为 `closed=false / accepting_orders=true`，
+   已到 **29/30**，Chicago 74-75F、Mexico City 21C 已 closed（均 No winner）；
+   只剩 LA 58-59F 的 CLOB 仍为 `closed=false / accepting_orders=true`，
    是真实未结算。`final_audit.py` 因此为 **NOT READY（coverage +
    supervision 失败）**；`CONCLUSION_READY=false` 的原因是
    **10-25 覆盖未满**，旧的“判据 1 方向不一致”描述已作废。

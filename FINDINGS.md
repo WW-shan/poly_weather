@@ -1,10 +1,10 @@
 # 阶段性结论 (2026-10-13)
 
-> **2026-10-26 14:25 CST 门禁复核（最新）：** 10-23/10-24 已分别达到
-> **159/159、135/135**；10-25 为 **28/30**，剩余 2 个条件
-> （LA 58-59F、Mexico City 21C）CLOB 均为
-> `closed=false / accepting_orders=true / umaResolutionStatus=null`，
-> 是真实未结算，不是坏数据；Chicago 74-75F 已 closed，No winner。
+> **2026-10-26 15:30 CST 门禁复核（最新）：** 10-23/10-24 已分别达到
+> **159/159、135/135**；10-25 为 **29/30**，只剩 LA 58-59F 一个条件
+> CLOB 为 `closed=false / accepting_orders=true / umaResolutionStatus=null`，
+> 是真实未结算，不是坏数据；Chicago 74-75F 已 closed（No winner），
+> Mexico City 21C 已 closed（No winner）。
 > `final_audit.py` 因此为 **NOT READY（coverage + supervision 失败）**；
 > `verdict_preflight.py` 为 NOT READY（仅 supervision 过渡态），
 > `batch_summary.py` 的 FINAL-GATE 为 READY，但 CONCLUSION-READY 为
@@ -17905,16 +17905,16 @@ wallet sweep dedup。该次运行把 `settle-cutoff` 固定为 2026-10-27T12:00Z
   **135/135 (100%)**。此前卡住的 16 个香港市场现均为 CLOB closed，
   16/16 winner 与 `settled_cache` 一致；旧 unresolved 快照已隔离到
   `data/research/_quarantine_2026-10-26/stale_unresolved_hongkong/`。
-  10-25 已到 **28/30**：Chicago 74-75F 已 closed，No winner；LA 58-59F、
-  Mexico City 21C 两个条件在 14:25 CST 实时查询 CLOB 仍为 `closed=false /
-  accepting_orders=true / umaResolutionStatus=null`，是真实未结算。
+  10-25 已到 **29/30**：Chicago 74-75F 已 closed，No winner；Mexico City
+  21C 也已 closed，No=1。只剩 LA 58-59F 在 15:28 CST 实时查询 CLOB 仍为
+  `closed=false / accepting_orders=true / umaResolutionStatus=null`，是真实未结算。
   核验快照：`data/research/end_horizon/unresolved_10-25_clob_2026-10-26T0625Z.json`。
   `CONCLUSION_READY` 仍为 false，原因已更正为 **10-25 覆盖未满**。
 - **已排除：** 74 个 `closedTime < endDate` 已逐例核对，全部是 Wellington；Gamma 均为
   `closed=true / acceptingOrders=false / umaResolutionStatus=resolved`，
   且 outcomePrices 为确定的 0/1。回放还要求 `endDate <= settle_cutoff`，
   所以实际记账不会早于名义 endDate；这不是未解决的数据污染。
-- `final_audit.py` 现为 **NOT READY**：coverage（10-25 28/30）和
+- `final_audit.py` 现为 **NOT READY**：coverage（10-25 29/30）和
   supervision（旧 B argv 缺 `--queue-mult 2.0`）失败；batches、acceptance、
   criterion1、batch deltas、verdict rule、prereg hashes、ledger、fills、arms 均 PASS。
   `verdict_preflight.py` 为 NOT READY（仅 supervision），`batch_summary.py` 的 FINAL-GATE
