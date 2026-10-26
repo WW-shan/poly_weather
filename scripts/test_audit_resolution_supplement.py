@@ -60,6 +60,14 @@ def test_audit_rejects_non_resolved_uma_status():
     assert any('UMA status is not resolved' in e for e in errors), errors
 
 
+def test_audit_requires_end_when_requested():
+    errors, _counts = ars.audit_conditions(
+        {'0xabc'}, {'0xabc': _market()},
+        {'0xabc': {'yes': False, 'no': True}},
+        {'0xabc': 1792995171}, {}, require_end=True)
+    assert any('universe endDate missing' in e for e in errors), errors
+
+
 def test_load_gamma_markets_rejects_duplicates(tmp_path):
     p = tmp_path / 'gamma.json'
     p.write_text(json.dumps({'markets': [
@@ -89,6 +97,7 @@ def main():
     test_audit_accepts_aligned_evidence()
     test_audit_rejects_missing_cache_and_wrong_time()
     test_audit_rejects_non_resolved_uma_status()
+    test_audit_requires_end_when_requested()
     test_load_replay_conditions_can_include_settled()
     print('resolution supplement audit tests: OK')
 
