@@ -231,6 +231,24 @@ def test_load_state_corruption_fails_closed():
             assert e.code == 2, e.code
         else:
             raise AssertionError('non-object paper state was accepted')
+
+        for bad in (
+                {'cash': 0, 'positions': [], 'intervals': [], 'offsets': {},
+                 'processed_prints': [], 'recent_keys': []},
+                {'cash': 0, 'positions': {'c': {'yes': 1, 'no': 0,
+                                                'yes_cost': 0.5, 'no_cost': 0}},
+                 'intervals': [{'cond': 'c', 'leg': 'yes', 'price': 0.5,
+                                'size': 1, 'remaining': 1}],
+                 'offsets': {}, 'processed_prints': [], 'recent_keys': []},
+                {'cash': float('nan'), 'positions': {}, 'intervals': [],
+                 'offsets': {}, 'processed_prints': [], 'recent_keys': []}):
+            atomic_write_json(p, bad)
+            try:
+                shadow.load_state()
+            except SystemExit as e:
+                assert e.code == 2, e.code
+            else:
+                raise AssertionError(f'invalid state accepted: {bad}')
     finally:
         shadow.SHADOW = real
     print("corrupt paper state: preserved, strict refusal, no reset : OK")

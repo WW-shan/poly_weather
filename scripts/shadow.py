@@ -390,6 +390,54 @@ def _state_json_constant(value):
     raise ValueError(f'non-finite JSON constant {value!r}')
 
 
+def _validate_state(st):
+    """Reject a parseable-but-structurally-invalid paper state.
+
+    The desk dereferences these fields every cycle.  A wrong type would either
+    crash after a restart or, worse, be treated as an empty portfolio by a
+    caller.  Fail closed and preserve the file for operator recovery.
+    """
+    if not isinstance(st, dict):
+        raise ValueError('state is not an object')
+    for key in ('positions', 'offsets'):
+        if not isinstance(st.get(key), dict):
+            raise ValueError(f'state.{key} is not an object')
+    for key in ('intervals', 'processed_prints', 'recent_keys'):
+        if not isinstance(st.get(key), list):
+            raise ValueError(f'state.{key} is not a list')
+    for key in ('cash', 'realized'):
+        value = st.get(key)
+        if (not isinstance(value, (int, float)) or isinstance(value, bool)
+                or not math.isfinite(float(value))):
+            raise ValueError(f'state.{key} is not finite')
+    for cond, pos in st['positions'].items():
+        if not isinstance(cond, str) or not isinstance(pos, dict):
+            raise ValueError('state.positions has a non-object entry')
+        for leg in ('yes', 'no', 'yes_cost', 'no_cost'):
+            value = pos.get(leg, 0.0)
+            if (not isinstance(value, (int, float)) or isinstance(value, bool)
+                    or not math.isfinite(float(value)) or float(value) < -1e-9):
+                raise ValueError(f'state.positions[{cond}].{leg} is invalid')
+    for iv in st['intervals']:
+        if not isinstance(iv, dict):
+            raise ValueError('state.intervals has a non-object entry')
+        for key in ('cond', 'leg', 'price', 'size', 'remaining', 't0'):
+            if key not in iv:
+                raise ValueError(f'state interval missing {key}')
+        if iv.get('leg') not in ('yes', 'no'):
+            raise ValueError('state interval has an invalid leg')
+        for key in ('price', 'size', 'remaining'):
+            value = iv.get(key)
+            if (not isinstance(value, (int, float)) or isinstance(value, bool)
+                    or not math.isfinite(float(value)) or float(value) < -1e-9):
+                raise ValueError(f'state interval has invalid {key}')
+        if iv.get('t1') is not None:
+            value = iv.get('t1')
+            if (not isinstance(value, (int, float)) or isinstance(value, bool)
+                    or not math.isfinite(float(value))):
+                raise ValueError('state interval has invalid t1')
+
+
 def _preserve_corrupt_state(path):
     """Keep one forensic copy per corrupt state revision.
 
@@ -421,6 +469,7 @@ def load_state(strict=True):
             for k, v in defaults.items():
                 st.setdefault(k, v)
             backfill_offsets(st)
+            _validate_state(st)
             st['_state_mtime'] = os.path.getmtime(p)
             return st
         except Exception as e:
