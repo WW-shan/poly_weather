@@ -64,11 +64,35 @@ def check_freshness():
     return ok, ", ".join(msgs)
 
 
+def marker_final(cohort):
+    """Whether a cohort's .done marker is terminal.
+
+    post_settle writes a non-final .done at the 80% trigger so the watchdog
+    does not rerun the full pipeline every tick.  A preliminary marker must
+    not make the preflight skip the cohort: otherwise it moves on to a future
+    cohort whose preregistration does not exist yet.
+    """
+    done = f"data/post_settle_{cohort[:10]}.done"
+    if not os.path.exists(done):
+        return False
+    meta_path = done + '.json'
+    if not os.path.exists(meta_path):
+        # Historical markers predate the final flag; treat them as terminal.
+        return True
+    try:
+        meta = json.load(open(meta_path))
+    except Exception:
+        return False
+    if not isinstance(meta, dict):
+        return False
+    return meta.get('final') is not False
+
+
 def pick_cohort(explicit=None):
     if explicit:
         return explicit
     for c in post_settle.discover_cohorts(['data/shadow', 'data/shadow_vg']):
-        if not os.path.exists(f"data/post_settle_{c[:10]}.done"):
+        if not marker_final(c):
             return c
     return None
 
@@ -99,14 +123,14 @@ def check_markers(cohort, rows):
     for c in post_settle.discover_cohorts(['data/shadow', 'data/shadow_vg']):
         tag = f"data/post_settle_{c[:10]}.done"
         if c == cohort:
-            if os.path.exists(tag):
+            if marker_final(c):
                 msgs.append(f"{c[:10]}: already decided")
             else:
                 msgs.append(f"{c[:10]}: pending (correct)")
-        elif os.path.exists(tag):
+        elif marker_final(c):
             msgs.append(f"{c[:10]}: done")
         else:
-            msgs.append(f"{c[:10]}: no .done")
+            msgs.append(f"{c[:10]}: pending")
     return True, "; ".join(msgs)
 
 
