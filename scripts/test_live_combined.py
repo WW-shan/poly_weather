@@ -442,6 +442,99 @@ def test_live_profile_config_must_match_the_frozen_profile():
     assert ok, reason
 
 
+def test_paper_config_status_requires_matching_queue_fingerprint():
+    with tempfile.TemporaryDirectory() as td:
+        state = os.path.join(td, 'state.json')
+        cfg = dict(queue_mult=2.0, max_exposure=7500.0, max_event=500.0,
+                   max_quotes=300, book_keep=300.0,
+                   sleeve_priority=['low', 'q'])
+        with open(state, 'w') as fh:
+            json.dump({}, fh)
+        ok, reason = lc.paper_config_status('b', td)
+        assert not ok and 'fingerprint' in reason
+
+        with open(state, 'w') as fh:
+            json.dump({'config': dict(cfg, queue_mult=1.0)}, fh)
+        ok, reason = lc.paper_config_status('b', td)
+        assert not ok and 'queue_mult=1' in reason
+
+        with open(state, 'w') as fh:
+            json.dump({'config': cfg}, fh)
+        ok, reason = lc.paper_config_status('b', td)
+        assert ok, reason
+
+        with open(state, 'w') as fh:
+            json.dump({'config': dict(cfg, max_exposure=10000.0)}, fh)
+        ok, reason = lc.paper_config_status('b', td)
+        assert not ok and 'max_exposure' in reason
+
+        with open(state, 'w') as fh:
+            json.dump({'config': cfg}, fh)
+        ok, reason = lc.paper_config_status('tail5', td)
+        assert ok and 'no queue_mult pin' in reason
+
+        with open(state, 'w') as fh:
+            json.dump({}, fh)
+        ok, reason = lc.paper_config_status('tail5', td)
+        assert not ok and 'fingerprint' in reason
+
+
+@_isolated_runtime_config
+def test_live_gate_ignores_caller_supplied_shadow_state():
+    seen = []
+    saved = (lc.live_profile_config_status, lc.live_forward_gate_status,
+             lc.paper_config_status, lc.conclusion_ready)
+    try:
+        lc.live_profile_config_status = lambda *a, **k: (True, '')
+        lc.live_forward_gate_status = lambda *a, **k: (True, '')
+        lc.conclusion_ready = lambda *a, **k: (True, '')
+
+        def fake_paper(profile, state_dir=None):
+            seen.append((profile, state_dir))
+            return False, 'forced'
+
+        lc.paper_config_status = fake_paper
+        try:
+            lc.main(['--profile', 'b', '--check-live-gates',
+                     '--shadow-state', '/tmp/not-canonical'])
+        except SystemExit as exc:
+            assert exc.code == 2
+        else:
+            raise AssertionError('live gate accepted a caller-supplied paper state')
+    finally:
+        (lc.live_profile_config_status, lc.live_forward_gate_status,
+         lc.paper_config_status, lc.conclusion_ready) = saved
+    assert seen == [('b', None)], seen
+    print('live gate ignores caller shadow state : OK')
+
+
+@_isolated_runtime_config
+def test_live_mode_checks_paper_config_without_shadow_state():
+    clients = []
+    saved = (lc.live_profile_config_status, lc.paper_config_status,
+             lc.live_forward_gate_status, lc.conclusion_ready,
+             live.require_live_unlocked, live.build_client)
+    try:
+        lc.live_profile_config_status = lambda *a, **k: (True, '')
+        lc.paper_config_status = lambda *a, **k: (False, 'forced')
+        lc.live_forward_gate_status = lambda *a, **k: (True, '')
+        lc.conclusion_ready = lambda *a, **k: (True, '')
+        live.require_live_unlocked = lambda: None
+        live.build_client = lambda *a, **k: clients.append(1)
+        try:
+            lc.main(['--profile', 'b', '--live', '--confirm-live'])
+        except SystemExit as exc:
+            assert exc.code == 2
+        else:
+            raise AssertionError('live mode skipped the paper config gate')
+    finally:
+        (lc.live_profile_config_status, lc.paper_config_status,
+         lc.live_forward_gate_status, lc.conclusion_ready,
+         live.require_live_unlocked, live.build_client) = saved
+    assert clients == []
+    print('live mode checks canonical paper config : OK')
+
+
 @_isolated_runtime_config
 def test_live_mode_refuses_profile_override_before_client_creation():
     saved = (lc.live_forward_gate_status, lc.conclusion_ready,
@@ -578,6 +671,8 @@ def main():
     test_live_skips_placement_when_protective_cancel_fails()
     test_live_mode_refuses_without_ready_conclusion()
     test_live_forward_gate_requires_explicit_profile_and_both_stages()
+    test_live_gate_ignores_caller_supplied_shadow_state()
+    test_live_mode_checks_paper_config_without_shadow_state()
     test_live_mode_refuses_profile_override_before_client_creation()
     test_live_mode_refuses_corrupt_state_before_client_creation()
     test_live_mode_refuses_structurally_invalid_state_before_client_creation()

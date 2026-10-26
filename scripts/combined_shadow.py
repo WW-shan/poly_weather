@@ -15,6 +15,7 @@ import argparse
 import collections
 import datetime as dt
 import json
+import math
 import os
 import signal
 import sys
@@ -278,6 +279,61 @@ def configure_priority(priority):
     SLEEVE_ORDER = order
 
 
+def configure_queue_mult(value):
+    """Apply one FIFO stress multiplier to every sleeve and the fill model."""
+    qm = float(value)
+    if not math.isfinite(qm) or qm <= 0:
+        raise ValueError('queue_mult must be finite and > 0')
+    for sleeve_cfg in (Q_CFG, LOW_CFG, YES_CFG, COMBINED_CFG):
+        sleeve_cfg['queue_mult'] = qm
+    return qm
+
+
+def ensure_state_config(st, config, state_exists):
+    """Refuse to mix incompatible fill models in one paper ledger.
+
+    States written before the config fingerprint existed cannot prove which
+    queue multiplier produced their fills.  The old CLI had no --queue-mult,
+    so those states are safe to adopt only at the historical 1.0 default.  A
+    run that now requires 2.0 (the B evidence) must start in a fresh state
+    directory; silently stamping 2.0 onto a 1x ledger would make the forward
+    sample look clean when it is not.
+    """
+    old = st.get('config')
+    if old is None:
+        wanted_qm = float(config.get('queue_mult') or 1.0)
+        if state_exists and abs(wanted_qm - 1.0) > 1e-9:
+            print('REFUSED: legacy paper state has no config fingerprint and '
+                  f'this run requires queue_mult={wanted_qm:g}; use a fresh '
+                  'state directory', flush=True)
+            raise SystemExit(2)
+        if state_exists:
+            print('WARN: adopting legacy paper state at queue_mult=1.0',
+                  flush=True)
+        st['config'] = dict(config)
+        return
+    if not isinstance(old, dict):
+        print('REFUSED: paper state.config is not an object', flush=True)
+        raise SystemExit(2)
+    diffs = []
+    for key, want in config.items():
+        got = old.get(key)
+        if isinstance(want, (int, float)) and not isinstance(want, bool):
+            try:
+                same = abs(float(got) - float(want)) <= 1e-9
+            except (TypeError, ValueError):
+                same = False
+        else:
+            same = got == want
+        if not same:
+            diffs.append(f'{key}={got!r} (want {want!r})')
+    if diffs:
+        print('REFUSED: paper state config changed: ' + ', '.join(diffs),
+              flush=True)
+        raise SystemExit(2)
+    st['config'] = dict(config)
+
+
 def mark_equity(st, books, pys):
     """Mark open inventory at book mid and weather p_yes, for the carry gate.
 
@@ -388,6 +444,9 @@ def main():
                     help='override q sleeve tick improvement (default 0)')
     ap.add_argument('--low-improve', type=int, default=None,
                     help='override low sleeve tick improvement (default 0)')
+    ap.add_argument('--queue-mult', type=float, default=1.0,
+                    help='FIFO queue-depth stress multiplier for all sleeves '
+                         '(default 1.0)')
     ap.add_argument('--settle-fetch-cycles', type=int, default=40,
                     help='fetch real resolutions every N cycles; 0 disables')
     ap.add_argument('--books-file', default=shadow.BOOKS_FILE)
@@ -436,6 +495,7 @@ def main():
                       q_premium_size_min=a.q_premium_size_min,
                       q_improve=a.q_improve, low_improve=a.low_improve)
     configure_priority(a.sleeve_priority.split('-'))
+    configure_queue_mult(a.queue_mult)
     if a.low_pair_at_cap:
         LOW_CFG['pair_complete_at_cap'] = True
     if a.low_pair_min_edge is not None:
@@ -460,7 +520,18 @@ def main():
               f'{shadow.SHADOW}/state.lock', flush=True)
         raise SystemExit(2)
 
+    state_path = os.path.join(shadow.SHADOW, 'state.json')
+    state_exists = os.path.exists(state_path)
     st = shadow.load_state()
+    state_config = dict(
+        queue_mult=float(COMBINED_CFG.get('queue_mult') or 1.0),
+        max_exposure=float(a.max_exposure),
+        max_event=float(a.max_event),
+        max_quotes=int(a.max_quotes),
+        cycle=int(a.cycle),
+        book_keep=float(a.book_keep),
+        sleeve_priority=list(SLEEVE_ORDER))
+    ensure_state_config(st, state_config, state_exists)
     stale = shadow.expire_stale_intervals(st, cycle=a.cycle)
     if stale:
         print(f'stale intervals expired after gap: {stale} '

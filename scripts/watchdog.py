@@ -1334,6 +1334,7 @@ PROCS = {
          '--q-premium-size', '67', '--q-premium-size-min', '0.90',
          '--q-tail-size', '5', '--q-tail-size-min', '0.92',
          '--q-min-hours', '3', '--q-max-hours', '12',
+         '--queue-mult', '2.0',
          '--sleeve-priority', 'low-q',
          '--low-size', '150', '--low-min-edge', '0.03',
          '--settle-fetch-cycles', '40',

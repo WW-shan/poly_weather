@@ -41,6 +41,10 @@ FORWARD_ARMS = {
     'b': 'shadow_combined_q200_tail5_low_m3_s150_lowfirst_8095',
     'tail5': 'shadow_combined_qbase5_tail5_low_m3_s150_lowfirst_8095',
 }
+PAPER_STATES = {
+    'b': 'data/shadow_combined_q200_tail5_low_m3_s150_lowfirst_8095',
+    'tail5': 'data/shadow_combined_qbase5_tail5_low_m3_s150_lowfirst_8095',
+}
 
 
 class ContextLoader:
@@ -104,6 +108,60 @@ def conclusion_ready(path='data/CONCLUSION_READY.json'):
         return False, f'cannot read {path}: {type(exc).__name__}'
     if not payload.get('ready'):
         return False, payload.get('reason') or 'CONCLUSION_READY is false'
+    return True, ''
+
+
+def paper_config_status(profile, state_dir=None):
+    """Check the running paper arm's persisted config fingerprint.
+
+    Quote-plan parity is not enough: the historical B evidence uses a 2x FIFO
+    queue stress, so a paper process at the old 1x default is a different fill
+    model even when its visible quotes match.  The paper desk writes
+    ``state.json.config`` on startup; a missing fingerprint is therefore an
+    unknown configuration and must fail closed.
+    """
+    frozen = dict(preview.profile_defaults(profile))
+    expected = frozen.get('queue_mult')
+    state_dir = state_dir or PAPER_STATES.get(profile)
+    if not state_dir:
+        return False, f'no registered paper state for profile {profile!r}'
+    path = os.path.join(state_dir, 'state.json')
+    try:
+        with open(path, encoding='utf-8') as fh:
+            state = json.load(fh)
+    except (OSError, ValueError) as exc:
+        return False, f'cannot read paper state {path}: {type(exc).__name__}'
+    cfg = state.get('config') if isinstance(state, dict) else None
+    if not isinstance(cfg, dict):
+        return False, 'paper state has no config fingerprint; restart required'
+    checks = (
+        ('queue_mult', 'queue_mult', float),
+        ('max_exposure', 'exposure', float),
+        ('max_event', 'max_event', float),
+        ('max_quotes', 'max_quotes', int),
+        ('book_keep', 'book_keep', float),
+    )
+    for state_key, profile_key, typ in checks:
+        want = frozen.get(profile_key)
+        if want is None:
+            continue
+        got = cfg.get(state_key)
+        try:
+            got = typ(got)
+            want = typ(want)
+        except (TypeError, ValueError):
+            return False, f'paper config {state_key} is missing or invalid'
+        if abs(float(got) - float(want)) > 1e-9:
+            return False, (f'paper {state_key}={got:g} != frozen {want:g}')
+    priority = frozen.get('sleeve_priority')
+    if priority:
+        want_priority = str(priority).split('-')
+        got_priority = cfg.get('sleeve_priority')
+        if list(got_priority or []) != want_priority:
+            return False, (f'paper sleeve_priority={got_priority!r} '
+                           f'!= frozen {want_priority!r}')
+    if expected is None:
+        return True, 'profile has no queue_mult pin; other config matches'
     return True, ''
 
 
@@ -451,6 +509,8 @@ def main(argv=None):
             args.profile, cfg)
         forward_ready, forward_reason = live_forward_gate_status(
             args.profile, profile_explicit)
+        # A caller-supplied dry-run state must never satisfy a live gate.
+        paper_ok, paper_reason = paper_config_status(args.profile)
         conclusion_ok, conclusion_reason = conclusion_ready()
         print(json.dumps(dict(
             profile=args.profile,
@@ -458,9 +518,12 @@ def main(argv=None):
             frozen_profile_reason=config_reason,
             forward_gates_ok=forward_ready,
             forward_gates_reason=forward_reason,
+            paper_config_ok=paper_ok,
+            paper_config_reason=paper_reason,
             conclusion_ready=conclusion_ok,
             conclusion_reason=conclusion_reason), indent=1))
-        if not config_ready or not forward_ready or not conclusion_ok:
+        if (not config_ready or not forward_ready or not paper_ok
+                or not conclusion_ok):
             raise SystemExit(2)
         return
 
@@ -477,6 +540,12 @@ def main(argv=None):
             args.profile, cfg)
         if not config_ready:
             print('REFUSED: live profile is not frozen ->', config_reason)
+            raise SystemExit(2)
+        # Always check the canonical paper state.  In live mode --shadow-state
+        # is ignored for inventory, so it must not be usable as a gate bypass.
+        paper_ok, paper_reason = paper_config_status(args.profile)
+        if not paper_ok:
+            print('REFUSED: paper config is not aligned ->', paper_reason)
             raise SystemExit(2)
         profile_explicit = any(
             item == '--profile' or item.startswith('--profile=')

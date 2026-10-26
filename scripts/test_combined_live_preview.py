@@ -41,6 +41,9 @@ def test_configure_b_profile():
         assert p.cs.Q_CFG['premium_size'] == 67.0
         assert p.cs.Q_CFG['tail_size'] == 5.0
         assert p.cs.Q_CFG['tail_size_min'] == 0.92
+        assert p.cs.Q_CFG['queue_mult'] == 2.0
+        assert p.cs.LOW_CFG['queue_mult'] == 2.0
+        assert p.cs.COMBINED_CFG['queue_mult'] == 2.0
         assert p.cs.LOW_CFG['size'] == 150.0
         assert p.cs.LOW_CFG['min_edge'] == 0.03
         assert tuple(p.cs.SLEEVE_ORDER) == ('low', 'q')

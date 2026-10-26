@@ -357,6 +357,14 @@ def test_log_rotation():
     print("log rotation (copytruncate + shift)  : OK")
 
 
+def test_b_paper_watchdog_uses_evidence_queue_stress():
+    argv = watchdog.PROCS[
+        'shadow_combined_q200_tail5_low_m3_s150_lowfirst_8095'][1]
+    assert '--queue-mult' in argv
+    assert argv[argv.index('--queue-mult') + 1] == '2.0'
+    print("B paper watchdog queue_mult=2.0     : OK")
+
+
 def main():
     test_restart_when_missing()
     test_pids_track_reality()
@@ -377,6 +385,7 @@ def main():
     test_status_filter_ignores_pgrep_self()
     test_caffeinate_skips_non_macos()
     test_log_rotation()
+    test_b_paper_watchdog_uses_evidence_queue_stress()
     print("\nALL WATCHDOG TESTS PASSED")
 
 

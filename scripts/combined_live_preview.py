@@ -53,6 +53,7 @@ TAIL5 = dict(
 B = dict(
     TAIL5,
     profile='b',
+    queue_mult=2.0,
     q_base_size=200, q_fav_size=200, q_fav_size_min=0.80,
     q_premium_size=67, q_premium_size_min=0.90,
     q_tail_size=5, q_tail_size_min=0.92,
@@ -187,6 +188,8 @@ def configure_tail5(cfg=None):
         low_max_hours=cfg['low_max_hours'],
         low_improve=cfg['low_improve'])
     cs.configure_priority(tuple(cfg['sleeve_priority'].split('-')))
+    if cfg.get('queue_mult') is not None:
+        cs.configure_queue_mult(cfg['queue_mult'])
     return cfg
 
 

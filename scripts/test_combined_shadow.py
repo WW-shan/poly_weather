@@ -264,6 +264,65 @@ def test_configure_priority_is_opt_in_and_validated():
         cs.configure_priority(old)
 
 
+def test_configure_queue_mult_applies_to_all_sleeves_and_validates():
+    old = {name: dict(cfg) for name, cfg in (
+        ('q', cs.Q_CFG), ('low', cs.LOW_CFG), ('yes', cs.YES_CFG),
+        ('combined', cs.COMBINED_CFG))}
+    try:
+        cs.configure_queue_mult(2.0)
+        for cfg in (cs.Q_CFG, cs.LOW_CFG, cs.YES_CFG, cs.COMBINED_CFG):
+            assert cfg['queue_mult'] == 2.0
+        for bad in (0, -1, float('nan'), float('inf')):
+            try:
+                cs.configure_queue_mult(bad)
+            except ValueError:
+                pass
+            else:
+                raise AssertionError(f'accepted invalid queue_mult {bad!r}')
+    finally:
+        for name, cfg in (('q', cs.Q_CFG), ('low', cs.LOW_CFG),
+                          ('yes', cs.YES_CFG),
+                          ('combined', cs.COMBINED_CFG)):
+            cfg.clear()
+            cfg.update(old[name])
+
+
+def test_state_config_refuses_to_mix_fill_models():
+    cfg = dict(queue_mult=2.0, max_exposure=7500.0, max_event=500.0,
+               max_quotes=300, cycle=30, book_keep=300.0,
+               sleeve_priority=['low', 'q'])
+
+    fresh = {}
+    cs.ensure_state_config(fresh, cfg, state_exists=False)
+    assert fresh['config'] == cfg
+
+    same = {'config': dict(cfg)}
+    cs.ensure_state_config(same, cfg, state_exists=True)
+    assert same['config'] == cfg
+
+    changed = {'config': dict(cfg, queue_mult=1.0)}
+    try:
+        cs.ensure_state_config(changed, cfg, state_exists=True)
+    except SystemExit:
+        pass
+    else:
+        raise AssertionError('changed queue_mult was silently accepted')
+
+    legacy_2x = {}
+    try:
+        cs.ensure_state_config(legacy_2x, cfg, state_exists=True)
+    except SystemExit:
+        pass
+    else:
+        raise AssertionError('legacy 1x state was stamped as 2x')
+
+    legacy_1x = {}
+    cfg_1x = dict(cfg, queue_mult=1.0)
+    cs.ensure_state_config(legacy_1x, cfg_1x, state_exists=True)
+    assert legacy_1x['config'] == cfg_1x
+    print('paper state config cannot mix fill models : OK')
+
+
 def test_combined_fill_respects_shared_event_cap():
     slug = 'highest-temperature-in-x-on-october-13-2026-20c'
     intervals = [
@@ -332,6 +391,8 @@ def main():
     test_mark_equity_marks_both_book_and_weather()
     test_sleeve_overrides_are_opt_in()
     test_configure_priority_is_opt_in_and_validated()
+    test_configure_queue_mult_applies_to_all_sleeves_and_validates()
+    test_state_config_refuses_to_mix_fill_models()
     test_combined_fill_respects_shared_event_cap()
     test_event_cap_is_reserved_before_rows_rest()
     test_combined_fill_respects_shared_exposure_cap()
