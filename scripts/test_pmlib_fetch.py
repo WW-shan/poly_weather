@@ -16,6 +16,28 @@ import subprocess as sp
 import pmlib
 
 
+def test_weather_cache_publishes_atomically(tmp_path, monkeypatch):
+    import weather
+
+    class Resp:
+        returncode = 0
+        stdout = b'{"ok": true, "hourly": {"time": []}}'
+
+    monkeypatch.setattr(weather.subprocess, 'run', lambda *a, **k: Resp())
+    out = tmp_path / 'fc.json'
+    assert weather.http_json('http://example.invalid/fc', str(out)) == {
+        'ok': True, 'hourly': {'time': []}}
+    assert json.load(open(out)) == {'ok': True, 'hourly': {'time': []}}
+    assert not list(tmp_path.glob('*.tmp'))
+
+    monkeypatch.setattr(weather, 'WDIR', str(tmp_path))
+    monkeypatch.setattr(weather.subprocess, 'run', lambda *a, **k: type(
+        'M', (), {'returncode': 0, 'stdout': b'[{"temp": 1}]'})())
+    assert weather.fetch_metar('TEST', max_age=0) == [{'temp': 1}]
+    assert json.load(open(tmp_path / 'metar_TEST.json')) == [{'temp': 1}]
+    assert not list(tmp_path.glob('*.tmp'))
+
+
 def main():
     d = tempfile.mkdtemp(prefix='pmlib_test_')
     out = os.path.join(d, 'resp.json')
@@ -39,6 +61,46 @@ def main():
     finally:
         sp.run = real_run
     print("via_smartsearch timeout              : OK (False, no raise)")
+
+    # 1c) _curl must publish atomically and reject API-error JSON before it
+    #     can become a cache entry.  This closes the window where a retrying
+    #     process is killed after writing an error body.
+    real_run = sp.run
+    class _CurlResp:
+        returncode = 0
+        stdout = b'{"ok": 1}'
+    sp.run = lambda *a, **k: _CurlResp()
+    curl_out = out + '.curl'
+    try:
+        assert pmlib._curl('http://example.invalid/ok', curl_out) is True
+        assert json.load(open(curl_out)) == {'ok': 1}
+        assert not list(__import__('glob').glob(curl_out + '.*.tmp'))
+        class _CurlErr:
+            returncode = 0
+            stdout = b'{"error": "No orderbook exists"}'
+        sp.run = lambda *a, **k: _CurlErr()
+        err_out = out + '.curl.err'
+        assert pmlib._curl('http://example.invalid/err', err_out) is False
+        assert not os.path.exists(err_out)
+    finally:
+        sp.run = real_run
+    print("_curl atomic + error rejection       : OK")
+
+    # 1d) smart-search can exit non-zero after creating an output file; that
+    #     partial file must not be promoted to the cache.
+    def _ss_fail(cmd, **kw):
+        path = cmd[cmd.index('--output') + 1]
+        open(path, 'w').write('{"partial": true}')
+        return type('R', (), {'returncode': 7})()
+    sp.run = _ss_fail
+    ss_out = out + '.ss'
+    try:
+        assert pmlib._via_smartsearch('http://example.invalid/ss', ss_out) is False
+        assert not os.path.exists(ss_out)
+        assert not list(__import__('glob').glob(ss_out + '.*.tmp'))
+    finally:
+        sp.run = real_run
+    print("smart-search nonzero exit rejected   : OK")
 
     # 2) both fetch paths failing -> fetch() returns None after `tries` attempts
     calls = []
@@ -212,12 +274,22 @@ def main():
             pmlib.remember_resolution(valid, {'yes': True, 'no': False})
             assert json.load(open(pmlib._RESOLVED_CACHE)) == {
                 valid: {'yes': True, 'no': False}}
+            with open(pmlib._RESOLVED_CACHE, 'w') as fh:
+                json.dump({valid: {'yes': 'false', 'no': 'true'}}, fh)
+            assert pmlib.resolved_cache() == {}
+            pmlib.remember_resolution(valid, {'yes': 'true', 'no': False})
+            assert json.load(open(pmlib._RESOLVED_CACHE)) == {
+                valid: {'yes': 'false', 'no': 'true'}}
             # A polluted legacy file must not leak fake ids to consumers.
             with open(pmlib._RESOLVED_CACHE, 'w') as fh:
                 json.dump({'0xwinner': {'yes': True, 'no': False},
                            valid: {'yes': False, 'no': True}}, fh)
             assert pmlib.resolved_cache() == {
                 valid: {'yes': False, 'no': True}}
+            # Never overwrite an existing definite winner under a race.
+            pmlib.remember_resolution(valid, {'yes': True, 'no': False})
+            assert pmlib.resolved_cache()[valid] == {
+                'yes': False, 'no': True}
         finally:
             pmlib._RESOLVED_CACHE = real_cache_path
         print("resolution cache rejects fake ids     : OK")

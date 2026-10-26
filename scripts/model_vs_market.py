@@ -6,6 +6,7 @@ yes mid: Brier, log-loss, and a taker value-bet P&L held to settlement.
 Run: python3 scripts/model_vs_market.py --lead 6
 """
 import json, os, sys, bisect, math, argparse, collections, datetime
+from pmlib import load_pyes_ledger
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.chdir(ROOT)
@@ -37,19 +38,16 @@ def main():
     # p_yes nearest target per condition
     pt = {}
     n = 0
-    with open('data/weather/pyes_ledger.jsonl') as fh:
-        for line in fh:
-            n += 1
-            try: e = json.loads(line)
-            except Exception: continue
-            c = e.get('cond'); ts = e.get('ts'); p = e.get('p')
-            if c not in end or c not in out or ts is None or p is None: continue
-            target = end[c] - a.lead*3600
-            d = abs(ts - target)
-            if d > a.tol*3600: continue
-            old = pt.get(c)
-            if old is None or d < old[0]: pt[c] = (d, float(p), ts)
-    print(f'ledger lines={n:,} matched p_yes={len(pt):,}')
+    for e in load_pyes_ledger('data/weather/pyes_ledger.jsonl'):
+        n += 1
+        c = e.get('cond'); ts = e.get('ts'); p = e.get('p')
+        if c not in end or c not in out or ts is None or p is None: continue
+        target = end[c] - a.lead*3600
+        d = abs(ts - target)
+        if d > a.tol*3600: continue
+        old = pt.get(c)
+        if old is None or d < old[0]: pt[c] = (d, float(p), ts)
+    print(f'ledger unique rows={n:,} matched p_yes={len(pt):,}')
 
     bt = {}
     with open('data/tape/books.jsonl') as fh:

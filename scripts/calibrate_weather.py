@@ -10,7 +10,7 @@ Outputs data/weather/bias.json  {city: {bias, sigma, n}}  used by weather.p_yes.
 """
 import sys, os, json, re, math, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from pmlib import fetch
+from pmlib import fetch, atomic_write_json
 from weather import city_table, http_json, bucket_bounds, MONTHS
 
 PAGE = 100         # events per request; offsets are PAGE-aligned
@@ -114,7 +114,7 @@ def main(days=14):
         seen.add(e['slug'])
         rows.append(dict(slug=e['slug'], kind=kind, city=city_slug, date=date, grid=v,
                          winner=wb, center=center, delta=round(center - v, 2)))
-    json.dump(rows, open('data/weather/calib.json', 'w'), indent=0)
+    atomic_write_json('data/weather/calib.json', rows)
     print(f"samples: {len(rows)}  (last {days} days, closed events)")
     if not rows: return
     # unit-normalise Fahrenheit markets into C for the delta (bucket centre is already in C for F-labelled? no)
@@ -136,7 +136,7 @@ def main(days=14):
     out['_default'] = dict(bias=round(st.median(allc), 3) if allc else 0.0,
                            sigma=round(max(st.pstdev(allc), 1.0), 3) if len(allc) > 1 else 1.5,
                            n=len(allc))
-    json.dump(out, open('data/weather/bias.json', 'w'), indent=1)
+    atomic_write_json('data/weather/bias.json', out)
     print(f"\nbias table -> data/weather/bias.json  (default {out['_default']})")
 
 if __name__ == '__main__':

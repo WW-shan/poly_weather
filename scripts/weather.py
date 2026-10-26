@@ -40,7 +40,19 @@ def http_json(url, out, force=False, timeout=25):
         except OSError: pass
     r = subprocess.run(['curl','-s','--max-time',str(timeout),url], capture_output=True)
     if r.returncode != 0 or not r.stdout: return None
-    open(out,'wb').write(r.stdout)
+    # Concurrent weather/desk processes may share this cache.  A direct
+    # open(...,'w') can expose a torn body to another reader, which then
+    # deletes the cache and refetches; that was one source of same-second p_yes
+    # disagreements in the append-only ledger.  Publish the response atomically.
+    tmp = f'{out}.{os.getpid()}.{time.time_ns()}.tmp'
+    try:
+        with open(tmp, 'wb') as fh:
+            fh.write(r.stdout)
+        os.replace(tmp, out)
+    except OSError:
+        try: os.remove(tmp)
+        except OSError: pass
+        return None
     try:
         d = json.load(open(out))
         if is_error_payload(d):
@@ -125,7 +137,7 @@ def fetch_metar(icao, hours=26, max_age=1200):
     except Exception:
         return []
     if isinstance(rows, list):
-        try: json.dump(rows, open(out,'w'))
+        try: atomic_write_json(out, rows)
         except Exception: pass
         return rows
     return []

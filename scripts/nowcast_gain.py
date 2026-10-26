@@ -21,22 +21,13 @@ Run: python3 scripts/nowcast_gain.py [--pages 4] [--json out.json]
 import os, sys, json, math, argparse, datetime
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from pmlib import load_pyes_ledger
 
 LEDGER = 'data/weather/pyes_ledger.jsonl'
 
 
 def load_ledger(path=LEDGER):
-    rows = []
-    if not os.path.exists(path):
-        return rows
-    for line in open(path):
-        try:
-            d = json.loads(line)
-        except Exception:
-            continue
-        if d.get('cond') is not None and d.get('p') is not None:
-            rows.append(d)
-    return rows
+    return load_pyes_ledger(path)
 
 
 def parse_epoch(s):

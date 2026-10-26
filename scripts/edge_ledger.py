@@ -19,17 +19,12 @@ import sys, os, json, glob, argparse, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from calibrate_weather import closed_events
-from pmlib import utc_epoch
+from pmlib import utc_epoch, load_pyes_ledger
 
 def load_ledger():
     p = 'data/weather/pyes_ledger.jsonl'
-    out = []
-    if not os.path.exists(p): return out
-    for l in open(p):
-        try:
-            e = json.loads(l); out.append((e['ts'], e['cond'], e['p']))
-        except Exception: pass
-    return out
+    return [(int(e['ts']), e['cond'], float(e['p']))
+            for e in load_pyes_ledger(p)]
 
 def load_book_mids():
     """cond -> sorted [(ts, yes_mid)]"""

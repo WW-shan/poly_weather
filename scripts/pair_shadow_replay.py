@@ -24,6 +24,7 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import fill_model as fm
+from pmlib import load_pyes_ledger
 import shadow
 
 
@@ -326,14 +327,8 @@ def load_pyes(start, end, keep, path=None):
     path = path or 'data/weather/pyes_ledger.jsonl'
     if not os.path.exists(path):
         return out
-    for line in open(path):
-        try:
-            d = json.loads(line)
-        except Exception:
-            continue
-        c, ts, p = d.get('cond'), d.get('ts'), d.get('p')
-        if c in keep and ts is not None and p is not None and start - 3600 <= ts <= end:
-            out[c].append((int(ts), float(p)))
+    for d in load_pyes_ledger(path, conds=keep, start=start - 3600, end=end):
+        out[d['cond']].append((int(d['ts']), float(d['p'])))
     for v in out.values():
         v.sort()
     return out

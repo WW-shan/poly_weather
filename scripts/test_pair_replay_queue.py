@@ -428,6 +428,20 @@ def test_allow_file_hash_is_recorded(tmp_path):
     assert chr.file_sha256(None) is None
 
 
+def test_load_pyes_last_write_wins(tmp_path):
+    """Duplicate (cond, ts) rows must not select max(p)."""
+    p = tmp_path / 'pyes.jsonl'
+    p.write_text('\n'.join(json.dumps(r) for r in [
+        dict(cond='c', ts=100, p=0.90),
+        dict(cond='c', ts=100, p=0.10),
+        dict(cond='c', ts=101, p=0.20),
+        dict(cond='d', ts=100, p=0.30),
+    ]) + '\n')
+    out = pr.load_pyes(0, 200, {'c', 'd'}, path=str(p))
+    assert out['c'] == [(100, 0.10), (101, 0.20)], out
+    assert out['d'] == [(100, 0.30)], out
+
+
 def test_print_sweep_preserves_same_wallet_total(monkeypatch):
     cond, yes, no = 'c', 'Y', 'N'
 

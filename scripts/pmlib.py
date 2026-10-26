@@ -57,6 +57,46 @@ def load_json(path):
     return _loads(open(path, encoding='utf-8').read())
 
 
+def load_pyes_ledger(path, conds=None, start=None, end=None):
+    """Load the append-only weather ledger with last-write-wins semantics.
+
+    Several quote desks used to call ``weather.annotate()`` in the same
+    wall-clock second, so the ledger can contain multiple rows for one
+    ``(condition, ts)``.  The last row written is the newest annotation; the
+    previous replay loader sorted by ``(ts, p)`` and therefore selected the
+    maximum p, which is an unintended YES-side bias.  Keep the last occurrence
+    in file order and return the full row so scorecard callers retain p_grid,
+    p_none and lead.
+    """
+    latest = {}
+    if not os.path.exists(path):
+        return []
+    with open(path, encoding='utf-8') as fh:
+        for line in fh:
+            try:
+                row = json.loads(line)
+            except Exception:
+                continue
+            cond, ts, p = row.get('cond'), row.get('ts'), row.get('p')
+            if cond is None or ts is None or p is None:
+                continue
+            if conds is not None and cond not in conds:
+                continue
+            try:
+                ts = int(ts)
+                p = float(p)
+            except (TypeError, ValueError, OverflowError):
+                continue
+            if not (0.0 <= p <= 1.0):
+                continue
+            if start is not None and ts < int(start):
+                continue
+            if end is not None and ts > int(end):
+                continue
+            latest[(str(cond), ts)] = row
+    return sorted(latest.values(), key=lambda r: (int(r['ts']), str(r['cond'])))
+
+
 def _curl(url, out, post=None, timeout=30):
     cmd = ['curl', '-s', '--max-time', str(timeout), '-x', PROXY,
            '-H', 'Accept: application/json']
@@ -66,8 +106,24 @@ def _curl(url, out, post=None, timeout=30):
     r = subprocess.run(cmd, capture_output=True)
     if r.returncode != 0 or not r.stdout:
         return False
-    open(out, 'wb').write(r.stdout)
-    return True
+    # Publish only a validated JSON body.  A killed/retrying fetch must not
+    # leave an HTTP-200 error object (or a torn body) behind as a cache hit.
+    try:
+        parsed = _loads(r.stdout.decode('utf-8', 'replace'))
+    except Exception:
+        return False
+    if is_error_payload(parsed):
+        return False
+    tmp = f'{out}.{os.getpid()}.{secrets.token_hex(4)}.tmp'
+    try:
+        with open(tmp, 'wb') as fh:
+            fh.write(r.stdout)
+        os.replace(tmp, out)
+        return True
+    except OSError:
+        try: os.remove(tmp)
+        except OSError: pass
+        return False
 
 
 def _via_smartsearch(url, out, timeout=30):
@@ -75,12 +131,30 @@ def _via_smartsearch(url, out, timeout=30):
     # all).  A missing binary must degrade to "fetch failed", never raise:
     # an uncaught FileNotFoundError here killed post_settle mid-watch and the
     # watchdog could only restart it into the same crash (FINDINGS 74).
+    tmp = f'{out}.{os.getpid()}.{secrets.token_hex(4)}.tmp'
     try:
-        subprocess.run(['smart-search', 'fetch', url, '--format', 'content', '--output', out],
-                       capture_output=True, text=True, timeout=timeout)
+        r = subprocess.run(['smart-search', 'fetch', url, '--format', 'content',
+                            '--output', tmp],
+                           capture_output=True, text=True, timeout=timeout)
     except (OSError, subprocess.TimeoutExpired):
+        try: os.remove(tmp)
+        except OSError: pass
         return False
-    return os.path.exists(out) and os.path.getsize(out) > 2
+    if r.returncode != 0:
+        try: os.remove(tmp)
+        except OSError: pass
+        return False
+    try:
+        raw = open(tmp, 'rb').read()
+        parsed = _loads(raw.decode('utf-8', 'replace'))
+        if is_error_payload(parsed):
+            raise ValueError('API error payload')
+        os.replace(tmp, out)
+        return True
+    except Exception:
+        try: os.remove(tmp)
+        except OSError: pass
+        return False
 
 
 def fetch(url, out=None, post=None, tries=3, pause=1.0, force=False, timeout=30,
@@ -176,9 +250,45 @@ _RESOLVED_CACHE = os.path.join(os.path.dirname(CACHE), 'settled_cache.json')
 _COND_RE = re.compile(r'^0x[0-9a-fA-F]{64}$')
 
 
+def _resolution_lock():
+    """Exclusive cross-process lock for the read-modify-write cache update."""
+    try:
+        import fcntl
+    except ImportError:          # pragma: no cover - Windows fallback
+        return None
+    parent = os.path.dirname(_RESOLVED_CACHE)
+    if parent:
+        os.makedirs(parent, exist_ok=True)
+    fh = open(_RESOLVED_CACHE + '.lock', 'a+')
+    fcntl.flock(fh.fileno(), fcntl.LOCK_EX)
+    return fh
+
+
+def _unlock_resolution(fh):
+    if fh is None:
+        return
+    try:
+        import fcntl
+        fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
+    except (ImportError, OSError):
+        pass
+    try:
+        fh.close()
+    except OSError:
+        pass
+
+
 def valid_condition_id(cond):
     """True for a real Polymarket condition id (0x + 32-byte hex)."""
     return isinstance(cond, str) and bool(_COND_RE.match(cond))
+
+
+def definite_winner(win):
+    """True only for a cache value with two bools and exactly one winner."""
+    return (isinstance(win, dict)
+            and isinstance(win.get('yes'), bool)
+            and isinstance(win.get('no'), bool)
+            and win['yes'] != win['no'])
 
 
 def _load_resolved():
@@ -188,8 +298,10 @@ def _load_resolved():
         return {}
     if not isinstance(raw, dict):
         return {}
-    # Never expose synthetic/test ids such as `0xwinner` to production paths.
-    return {k: v for k, v in raw.items() if valid_condition_id(k)}
+    # Never expose synthetic/test ids such as `0xwinner`, or malformed
+    # non-boolean winners, to production paths.
+    return {k: v for k, v in raw.items()
+            if valid_condition_id(k) and definite_winner(v)}
 
 
 def resolved_cache():
@@ -227,16 +339,23 @@ def remember_resolution(cond, win):
         return
     if not valid_condition_id(cond):
         return
-    if win.get('yes') == win.get('no'):
+    if not definite_winner(win):
         return          # closed-but-unresolved / split payout: never cache
-    cache = resolved_cache()
-    if cond in cache:
-        return
-    cache[cond] = win
+    lock = _resolution_lock()
     try:
-        atomic_write_json(_RESOLVED_CACHE, cache)
-    except OSError:
-        pass
+        # Re-read under the lock: another desk may have written a different
+        # resolution between our first read and this update.  Never overwrite
+        # an existing definite winner.
+        cache = _load_resolved()
+        if cond in cache:
+            return
+        cache[cond] = win
+        try:
+            atomic_write_json(_RESOLVED_CACHE, cache)
+        except OSError:
+            pass
+    finally:
+        _unlock_resolution(lock)
 
 
 def resolved_winner(cond, mem=None):
@@ -263,14 +382,12 @@ def resolved_winner(cond, mem=None):
         # exactly one side must win: closed-but-unresolved (and split payouts)
         # report winner=false on BOTH tokens, and that must never be cached as
         # a resolution (the cache is permanent).
-        if 'yes' in win and 'no' in win and win['yes'] != win['no']:
+        if definite_winner(win):
             w = win
             if valid_condition_id(cond):
-                cache[cond] = w
-                try:
-                    atomic_write_json(_RESOLVED_CACHE, cache)
-                except OSError:
-                    pass
+                remember_resolution(cond, w)
+                # If another process won the race, use its persisted value.
+                w = cached_winner(cond, mem) or w
     if mem is not None:
         mem[cond] = w
     return w
