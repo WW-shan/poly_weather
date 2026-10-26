@@ -11,17 +11,19 @@ import aggregate_replay_evidence as a
 
 def payload(*, realized=10.0, mark_override=None, shares=1000.0,
             price=0.8, size=None, due=0.0, future=0.0, unknown=0.0,
-            coverage=1.0, maxdd=12.0, stale_mark=3.0):
+            coverage=1.0, maxdd=12.0, stale_mark=3.0,
+            name='strict__b__14.json'):
     size = shares if size is None else size
+    bounds = a.expected_window_bounds(name)
     buy_cost = shares * price
     mark = realized * -2.0 if mark_override is None else mark_override
     total = realized + mark
     total_stale = total + stale_mark
     return {
         'name': 'combined_true_replay',
-        'start': '2026-10-14T12:00:00Z',
-        'end': '2026-10-15T12:00:00Z',
-        'config': {'settle_cutoff': '2026-10-16T12:00:00Z'},
+        'start': bounds['start'],
+        'end': bounds['end'],
+        'config': {'settle_cutoff': bounds['cutoff'], 'family': 'highest'},
         'fills': [
             {'size': size, 'price': price,
              'sleeve_alloc': {'q': size}},
@@ -147,9 +149,21 @@ def test_validation_rejects_bad_sleeve_allocation():
         a.validate_payload(bad, 'strict__b__14.json')
 
 
+def test_validation_rejects_payload_from_the_wrong_window():
+    bad = payload()
+    bad['start'] = '2026-10-13T12:00:00Z'
+    with pytest.raises(ValueError, match='filename-implied'):
+        a.validate_payload(bad, 'strict__b__14.json')
+    bad = payload()
+    bad['config']['settle_cutoff'] = '2026-10-16T12:00:00Z'
+    with pytest.raises(ValueError, match='filename-implied'):
+        a.validate_payload(bad, 'strict__b__14.json')
+
+
 def test_load_inputs_rejects_an_unassigned_replay(tmp_path):
     for name in [name for group in a.SCOPES.values() for name in group]:
-        (tmp_path / name).write_text(__import__('json').dumps(payload()))
+        (tmp_path / name).write_text(
+            __import__('json').dumps(payload(name=name)))
     found = a.load_inputs(str(tmp_path))
     assert len(found) == 37
     (tmp_path / 'strict__b__24.json').write_text(

@@ -22,6 +22,7 @@ Run:
     --configs-out data/research/end_horizon/final_audit_2026-10-27_frozen_settlementfix/window_configs.json
 """
 import argparse
+import datetime as dt
 import hashlib
 import json
 import math
@@ -92,6 +93,36 @@ def classify_window(filename):
     return None
 
 
+def expected_window_bounds(filename):
+    """Return the exact start/end/cutoff encoded by an evidence filename.
+
+    The evidence set is a fixed grid: daily 24h windows, 48h/72h grace
+    sensitivities, and four overlapping 120h windows.  Validating the payload
+    against the filename prevents a correctly-named but wrongly-populated
+    window from entering a scope aggregate.
+    """
+    stem = Path(filename).stem
+    m = _B120.fullmatch(stem)
+    if m:
+        index = int(m.group(1))
+        start_day = 13 + index
+        start = dt.datetime(2026, 10, start_day, 12, tzinfo=dt.timezone.utc)
+        end = start + dt.timedelta(days=5)
+        cutoff = end
+    else:
+        m = _B.fullmatch(stem)
+        if not m:
+            return None
+        horizon, day, _oos = m.group(1), int(m.group(2)), bool(m.group(3))
+        start = dt.datetime(2026, 10, day, 12, tzinfo=dt.timezone.utc)
+        end = start + dt.timedelta(days=1)
+        grace_days = {'strict': 0, '48h': 2, '72h': 3}[horizon]
+        cutoff = end + dt.timedelta(days=grace_days)
+    fmt = '%Y-%m-%dT%H:%M:%SZ'
+    return dict(start=start.strftime(fmt), end=end.strftime(fmt),
+                cutoff=cutoff.strftime(fmt))
+
+
 def _finite(value, label):
     if not isinstance(value, (int, float)) or isinstance(value, bool):
         raise ValueError(f'{label} is not numeric: {value!r}')
@@ -117,6 +148,20 @@ def validate_payload(payload, filename):
     fills = payload['fills']
     if not isinstance(summary, dict) or not isinstance(fills, list):
         raise ValueError(f'{filename}: summary/fills have wrong types')
+    expected = expected_window_bounds(filename)
+    if expected is not None:
+        for key in ('start', 'end'):
+            if payload.get(key) != expected[key]:
+                raise ValueError(
+                    f'{filename}: {key} {payload.get(key)!r} != '
+                    f'filename-implied {expected[key]!r}')
+        cfg = payload.get('config')
+        if not isinstance(cfg, dict):
+            raise ValueError(f'{filename}: config is not an object')
+        if cfg.get('settle_cutoff') != expected['cutoff']:
+            raise ValueError(
+                f'{filename}: settle_cutoff {cfg.get("settle_cutoff")!r} != '
+                f'filename-implied {expected["cutoff"]!r}')
     for key in REQUIRED_SUMMARY:
         if key not in summary:
             raise ValueError(f'{filename}: summary missing {key!r}')
