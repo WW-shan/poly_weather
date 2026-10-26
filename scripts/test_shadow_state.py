@@ -137,6 +137,36 @@ def test_load_state_backfills_legacy_defaults():
     print("legacy state defaults backfilled             : OK")
 
 
+def test_load_state_backfills_missing_offsets_to_eof():
+    """A newly added tape file must not replay from byte 0 after restart."""
+    d = tempfile.mkdtemp()
+    real = shadow.SHADOW
+    realcwd = os.getcwd()
+    real_books, real_prints = shadow.BOOKS_FILE, shadow.PRINTS_FILES
+    try:
+        os.chdir(d)
+        os.makedirs('data/tape')
+        for name in ('books.jsonl', 'gt.jsonl', 'trades.jsonl'):
+            with open('data/tape/' + name, 'w') as fh:
+                fh.write('{"old": true}\n')
+        shadow.SHADOW = d
+        shadow.BOOKS_FILE = 'data/tape/books.jsonl'
+        shadow.PRINTS_FILES = ['data/tape/gt.jsonl', 'data/tape/trades.jsonl']
+        atomic_write_json(os.path.join(d, 'state.json'), {
+            'offsets': {'books.jsonl': 0, 'gt.jsonl': -3}})
+        st = shadow.load_state()
+        sizes = {os.path.basename(p): os.path.getsize(p)
+                 for p in [shadow.BOOKS_FILE] + shadow.PRINTS_FILES}
+        assert st['offsets']['books.jsonl'] == 0, st['offsets']
+        assert st['offsets']['gt.jsonl'] == sizes['gt.jsonl'], st['offsets']
+        assert st['offsets']['trades.jsonl'] == sizes['trades.jsonl'], st['offsets']
+    finally:
+        os.chdir(realcwd)
+        shadow.SHADOW = real
+        shadow.BOOKS_FILE, shadow.PRINTS_FILES = real_books, real_prints
+    print("missing/invalid tape offsets start at EOF      : OK")
+
+
 def test_load_state_corruption_fails_closed():
     """A corrupt paper ledger must never be silently replaced by an empty one."""
     d = tempfile.mkdtemp()
@@ -224,6 +254,7 @@ def main():
     test_highest_only_filter()
     test_end_map_persisted_and_history_backfill()
     test_load_state_backfills_legacy_defaults()
+    test_load_state_backfills_missing_offsets_to_eof()
     test_load_state_corruption_fails_closed()
     test_atomic_write()
     test_stale_intervals_expire_after_gap()

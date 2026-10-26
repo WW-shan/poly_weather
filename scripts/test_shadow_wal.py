@@ -60,6 +60,15 @@ def main():
         kind, n = shadow.reconcile_events_file(st)
         assert kind == 'migrated' and st['ev_size'] == 0, (kind, st)
         print("missing file handled  OK")
+
+        # 6) malformed ev_size must migrate instead of crashing the restart
+        put(tmp, '{"ev":"fill"}\n')
+        for bad in ('bad', -1, True):
+            st = dict(ev_size=bad)
+            kind, n = shadow.reconcile_events_file(st)
+            assert kind == 'migrated' and st['ev_size'] == os.path.getsize(p), (
+                bad, kind, st)
+        print("malformed ev_size migrates  OK")
     print("test_shadow_wal: all checks passed")
 
 if __name__ == '__main__':

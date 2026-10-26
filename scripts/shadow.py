@@ -364,6 +364,28 @@ def end_offsets(paths):
             for p in paths}
 
 
+def backfill_offsets(st):
+    """Ensure every configured tape has a valid byte offset.
+
+    A legacy state may predate a newly configured print file.  Using the old
+    ``offsets.get(key, 0)`` fallback would replay that file from the beginning
+    on restart and could book historical prints against today's inventory.
+    Missing or malformed offsets therefore start at the current EOF.
+    """
+    offsets = st.get('offsets')
+    if not isinstance(offsets, dict):
+        offsets = {}
+    changed = 0
+    for path in [BOOKS_FILE] + list(PRINTS_FILES):
+        key = os.path.basename(path)
+        value = offsets.get(key)
+        if (not isinstance(value, int) or isinstance(value, bool) or value < 0):
+            offsets[key] = os.path.getsize(path) if os.path.exists(path) else 0
+            changed += 1
+    st['offsets'] = offsets
+    return changed
+
+
 def _state_json_constant(value):
     raise ValueError(f'non-finite JSON constant {value!r}')
 
@@ -398,6 +420,7 @@ def load_state(strict=True):
                 raise ValueError('state is not an object')
             for k, v in defaults.items():
                 st.setdefault(k, v)
+            backfill_offsets(st)
             st['_state_mtime'] = os.path.getmtime(p)
             return st
         except Exception as e:
@@ -544,7 +567,8 @@ def reconcile_events_file(st):
     path = events_path()
     size = os.path.getsize(path) if os.path.exists(path) else 0
     committed = st.get('ev_size')
-    if committed is None:
+    if (not isinstance(committed, int) or isinstance(committed, bool)
+            or committed < 0):
         st['ev_size'] = size
         return ('migrated', size)
     if size > committed:
