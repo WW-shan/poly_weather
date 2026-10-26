@@ -272,37 +272,43 @@ Open-Meteo 与 NOAA 的接口可直连。
 asset 归属；B 历史回测统一使用冻结磁带
 `data/research/_frozen/tape_20261025T1850Z/` 和 Gamma `closedTime`。
 当前证据为
-`data/research/end_horizon/final_audit_2026-10-26_frozen_volcausal/`：
-该 37 窗重跑同时修复了 `universe_hist.vol24` 历史前视、`max_mid` 配置
-未生效（旧配置写 `max_yes_mid`，`quote_engine` 却读 `max_mid` 并默认
-0.97）、`_mid_hist` 采样时点和窗口内结算。与上一版相比，
-**34/37 经济字段变化、3/37 不变**；上一版 max_mid-only 结果已隔离到
-`data/research/_quarantine_2026-10-26/pre_cycle_settle/`。
+`data/research/end_horizon/final_audit_2026-10-26_frozen_tickcausal/`：
+该 37 窗重跑修复了 `universe_hist.vol24` 历史前视、`max_mid` 配置未生效、
+`_mid_hist` 采样时点、窗口内结算，并进一步修复了 **tick 历史前视**、
+**报价/结算顺序**和**同周期合并时序**。旧版把每个条件的最终 tick 回填到
+全部历史周期；复核发现 **1,607/4,641 笔成交**使用了当时不可知的 tick
+（115 个条件、37/37 窗口），且旧审计只检查成交价是否在“记录下来的 tick”
+网格上，不能发现未来 tick。旧目录已隔离到
+`data/research/_quarantine_2026-10-26/pre_tick_causal/`。修复后 37/37
+窗口经济字段都发生变化。
 
-严格窗口 end 的 120h 为 **4.687c / 4/4 正 / 1,821 fills**；24h 窗口另报
-48h 结算宽限 **8 窗 5.284c / 7/8 正、OOS 7.522c / 3/3 正**，72h 敏感性
-**8 窗 6.383c / 7/8 正、OOS 8.077c / 3/3 正**。48h/72h 的 mark 和
-coverage 按 cutoff 计算；coverage 分别为 48h 8 窗 **51.65%–100%**、
-48h OOS **89.59%–100%**、72h 8 窗 **92.14%–100%**、72h OOS **100%**。
+严格窗口 end 的 120h 为 **4.346c / +$1,803.11 / 4/4 正 / 1,797 fills**；
+24h 窗口另报 48h 结算宽限 **8 窗 5.244c / 7/8 正、OOS 6.555c / 3/3 正**，
+72h 敏感性 **8 窗 6.014c / 7/8 正、OOS 7.175c / 3/3 正**。48h/72h 的 mark
+和 coverage 按 cutoff 计算；coverage 分别为 48h 8 窗 **50.76%–100%**、
+48h OOS **89.53%–100%**、72h 8 窗 **90.74%–100%**、72h OOS **100%**；
+严格 120h 为 **77.75%–97.96%**。
 补充 settlement 快照
 `data/research/_frozen/resolution_20261026T0450Z/` 修复了原冻结 sidecar
 漏掉的 8 个后来关闭条件，只改变 3 个 OOS 窗口；严格 8 窗/OOS 和 120h 不变。
 final mark 只接受 `mark_max_age` 内的 fresh book；48h/72h 的残仓盘口全部
 超过该年龄，因此 headline `total` 等于 realized，旧表中把 stale mark 加进
 total 的 +$1,403/+$1,517 只能作为诊断值。
-严格 8 窗 headline total 为 **-$460.66**（realized +$28.29、fresh mark
--$488.95），严格 OOS total 为 **-$135.66**。120h 窗口内结算 450 次，
-释放成本 $27,873.30；旧 hold-to-cutoff 口径的 1,271 fills / 6.750c 已被
-替换为 **1,821 fills / 4.687c**。
+严格 8 窗 headline total 为 **-$384.21**（realized +$27.25、fresh mark
+-$411.46），严格 OOS total 为 **-$134.26**。120h 窗口内结算 **456 次**，
+释放成本 **$26,463.86**、结算 PnL **+$2,151.99**。修复后 120h 从旧口径的
+1,821 fills / +$2,079.66 / 4.687c 变为 **1,797 fills / +$1,803.11 /
+4.346c**，最小 coverage 从 80.15% 降到 77.75%。
 中间版 cycle/settle 证据已隔离到
 `data/research/_quarantine_2026-10-26/pre_resolution_supplement/`。
 旧 `final_audit_2026-10-26_frozen/` 已隔离到
 `data/research/_quarantine_2026-10-26/pre_fresh_mark/`。
 旧全结算 7.24c/7.34c 和旧 cutoff 目录已隔离为上限/错误对照。
-独立 `audit_replay.py` 为 **37/37 audited, 0 errors**；全量回归 **475 passed**。
+独立 `audit_replay.py` 为 **37/37 audited, 0 errors**，并独立重建因果 tick：
+**4,536/4,536 笔成交 tick 一致、0 缺失**；全量回归 **480 passed**。
 B paper/live 报价计划 parity exact=true（11:13 CST dry-run rows/kept 均 79，
-逐行一致，行数随行情变化）；B paper 到 15:15 CST 已有 **218 fills / 34 个持仓**，
-库存成本 **$1,916.71**。`audit_fills.py` 为 0 violation（37 笔 interval 已
+逐行一致，行数随行情变化）；B paper 到 16:16 CST 已有 **228 fills / 37 个持仓**，
+库存成本 **$2,119.24**。`audit_fills.py` 为 0 violation（37 笔 interval 已
 修剪、print provenance 通过），`ledger_audit.py` real/stale/dup 均为 0。
 但当前 B 进程仍运行 `max_mid` 修复前的内存代码，forward 样本是混合配置，
 不能当作干净 gate 样本；尚未形成完整前向样本，双 gate 未过，
@@ -312,12 +318,12 @@ fill/queue 模型不一致。`live_combined.py --profile b --check-live-gates`
 现在报 `paper_config_ok=false`；不为清理标签重启当前 paper，下一次计划重启
 必须带 `--queue-mult 2.0` 并使用新的 state 目录。`combined_shadow.py`
 会拒绝把无配置指纹的旧账本领养为 2x，避免 1x/2x 成交混账。
-`final_audit.py` 现为 **NOT READY（coverage + supervision 失败）**；后者的
-监管失败是旧 B 进程与新 watchdog 参数的过渡态，不是采集器死亡。10-23/24 coverage
-为 **159/159、135/135**，10-25 已到 **29/30**。Chicago 74-75F 已 closed，
-No winner；Mexico City 21C 已 closed（No winner）；只剩 LA 58-59F 的 CLOB 为
-`closed=false / accepting_orders=true / umaResolutionStatus=null`，是真实
-未结算，不是坏数据。`CONCLUSION_READY=false` 的原因已更正为
-**settlement coverage <100% (['2026-10-25T12:00:00Z'])**，不再是旧的
-判据 1 方向描述。**仍 NO-GO、不上真钱、不上杠杆。**
+`final_audit.py` 现为 **NOT READY（supervision + CLOB registration probe
+失败）**，但 settlement coverage 已是 **100%**；监管失败是旧 B 进程与新
+watchdog 参数的过渡态，不是采集器死亡。10-23/24/25 coverage 分别为
+**159/159、135/135、30/30**。LA 58-59F 已于 16:19 CST closed No=1，
+winner 与 `settled_cache` 一致，post_settle 已写 final marker 并
+ACCEPTED（6/6）。`CONCLUSION_READY=false` 的原因现在是
+**判据 1 方向不一致（10-21、10-22）**；`FINAL-GATE` 为 READY，但
+CONCLUSION-READY 仍拒绝。**仍 NO-GO、不上真钱、不上杠杆。**
 完整审计见 `FINDINGS.md` §520。

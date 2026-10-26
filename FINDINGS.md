@@ -1,16 +1,14 @@
 # 阶段性结论 (2026-10-13)
 
-> **2026-10-26 15:30 CST 门禁复核（最新）：** 10-23/10-24 已分别达到
-> **159/159、135/135**；10-25 为 **29/30**，只剩 LA 58-59F 一个条件
-> CLOB 为 `closed=false / accepting_orders=true / umaResolutionStatus=null`，
-> 是真实未结算，不是坏数据；Chicago 74-75F 已 closed（No winner），
-> Mexico City 21C 已 closed（No winner）。
-> `final_audit.py` 因此为 **NOT READY（coverage + supervision 失败）**；
-> `verdict_preflight.py` 为 NOT READY（仅 supervision 过渡态），
+> **2026-10-26 16:31 CST 门禁复核（最新）：** 10-23/10-24/10-25 已分别达到
+> **159/159、135/135、30/30**；LA 58-59F 于 16:19 CST closed No=1，
+> winner 与 `settled_cache` 一致，post_settle final marker 为 ACCEPTED（6/6）。
+> `final_audit.py` 因此为 **NOT READY（supervision + CLOB registration
+> probe 失败）**；settlement coverage 已全部通过；
+> `verdict_preflight.py` 为 NOT READY（supervision、当日 prereg、CLOB probe），
 > `batch_summary.py` 的 FINAL-GATE 为 READY，但 CONCLUSION-READY 为
-> **no: settlement coverage <100% (['2026-10-25T12:00:00Z'])**。
-> `CONCLUSION_READY=false` 的原因已从旧“判据 1 方向不一致”更正为
-> **10-25 覆盖未满**。仍 **NO-GO、不上真钱、不上杠杆、不改参数**。
+> **no: criterion 1 direction not consistent（10-21、10-22）**。
+> 仍 **NO-GO、不上真钱、不上杠杆、不改参数**。
 
 > **2026-10-26 13:4x queue parity 发现（重要）：** 37 窗 B 证据使用
 > **`queue_mult=2.0`**，但当前 B paper PID 88917 启动时没有 `--queue-mult`，
@@ -22,17 +20,16 @@
 > 样本只能标记为 mixed-config，不能当干净 gate 样本。`combined_shadow.py`
 > 现在拒绝把无配置指纹的旧账本领养为 2x；B 必须使用**新的 state 目录**。
 
-> **2026-10-26 cycle/settle parity 修复（当前）：** 在 `max_mid` 修复之后，
-> 又把 `_mid_hist` 改为 paper/live 的 cycle 边界采样，并在 `endDate +
-> 3600s` 和真实 resolution time 之后于窗口内结算。37 窗重跑相对上一版
-> **34/37 经济字段变化、3/37 不变**；严格 120h 为
-> **+$2,079.66 / 4.687c / 4/4 正 / 1,821 fills**，严格 8 窗 total
-> **-$460.66 / 3/8 正**，严格 OOS **-$135.66 / 0/3 正**。旧 max_mid-only
-> 结果已隔离到 `data/research/_quarantine_2026-10-26/pre_cycle_settle/`；
-> 补查 8 个漏掉的 `closedTime` 后，48h OOS 为 **+$347.15 / 7.522c**，
-> 72h OOS 为 **+$372.77 / 8.077c / 100% coverage**；中间版证据隔离到
-> `pre_resolution_supplement/`；
-> 独立审计 **37/37 audited, 0 errors**。仍 **NO-GO、不上真钱、不上杠杆、
+> **2026-10-26 causal-tick + cycle-order 修复（当前）：** 在 `max_mid`、
+> `_mid_hist` 和窗口内结算之后，又修复了 tick 历史前视、报价/结算顺序和
+> 同周期合并时序。旧 37 窗有 **1,607/4,641 笔成交**使用了成交时不可知的
+> tick（115 个条件、37/37 窗口）；修复后 **37/37 经济字段变化**。严格 120h
+> 为 **+$1,803.11 / 4.346c / 4/4 正 / 1,797 fills**，严格 8 窗 total
+> **-$384.21 / 3/8 正**，严格 OOS **-$134.26 / 0/3 正**；48h OOS 为
+> **+$270.93 / 6.555c**，72h OOS 为 **+$296.55 / 7.175c / 100%
+> coverage**。旧目录隔离到 `pre_tick_causal/`；独立审计
+> **37/37 audited, 0 errors**，4,536 笔成交因果 tick 全部一致。仍
+> **NO-GO、不上真钱、不上杠杆、
 > 不改参数**。
 
 ## 1. 数据通道已打通
@@ -17746,7 +17743,7 @@ bootstrap（$7.5K cap，未决成本首日扣除；不含盘中 mark）：
   `data/research/_quarantine_2026-10-26/pre_fresh_mark/`；它虽然用了
   cutoff 时点，但仍允许任意老的盘口进入 headline，48h/72h 的残仓 mark
   全部是 stale。当前有效目录是
-  `data/research/end_horizon/final_audit_2026-10-26_frozen_volcausal/`。
+  `data/research/end_horizon/final_audit_2026-10-26_frozen_tickcausal/`。
 - 配对补腿修复后，用同一冻结快照重跑 37/37 窗口：`fills`、`settled`、
   effective config 和全部财务字段逐项一致；只有 13/37 窗口的报价行数变化。
   但该 pairfix 结果本身又被 `vol24` 因果快照修复取代：37/37 报价数、25/37
@@ -17797,8 +17794,8 @@ wallet sweep dedup。该次运行把 `settle-cutoff` 固定为 2026-10-27T12:00Z
   --check-live-gates` 因此报 `paper_config_ok=false`。`combined_shadow.py`
   已新增 `--queue-mult` 和 `state.json.config`，watchdog B 命令已改为
   `--queue-mult 2.0`；当前进程不重启，等计划重启后才算干净前向样本。
-- 截至 2026-10-26 11:13 CST，B paper 从官方首报价 `2026-10-25T10:27:03Z`
-  起已有 **87 fills / 21 个持仓**，库存成本 **$720.61**。`audit_fills.py`
+- 截至 2026-10-26 16:16 CST，B paper 从官方首报价 `2026-10-25T10:27:03Z`
+  起已有 **228 fills / 37 个持仓**，库存成本 **$2,119.24**。`audit_fills.py`
   为 0 violation（37 笔 interval 已修剪、print provenance 通过）；
   `ledger_audit.py` real mismatch 0 / stale 0 / dup 0。执行层已接到真实成交，
   但样本远未达到 120h/30d gate。当前进程仍运行 `max_mid` 修复前的内存代码，
@@ -17820,50 +17817,50 @@ wallet sweep dedup。该次运行把 `settle-cutoff` 固定为 2026-10-27T12:00Z
    `data/research/_frozen/tape_20261025T1850Z/`（含 tape、pyes、settled、
    resolution sidecar 和 allow-list），SHA256/行数见其 `manifest.json`。
 
-当前证据：`data/research/end_horizon/final_audit_2026-10-26_frozen_volcausal/`。
-该目录是同时修复历史 `vol24` 前视、`max_mid` 配置、cycle 边界 `_mid_hist`
-采样、窗口内结算，并用补充 settlement 快照修复 8 个漏掉 `closedTime`
-条件后的 37/37 权威重跑。相对上一版 max_mid-only 证据
-**34/37 经济字段变化、3/37 不变**（3 个不变窗都是最早的 `13_oos`）；
-独立 `audit_replay.py` 为 37/37 audited、0 errors。上一版 max_mid-only
-目录已隔离到
-`data/research/_quarantine_2026-10-26/pre_cycle_settle/final_audit_2026-10-26_frozen_volcausal/`。
-中间版 cycle/settle 目录在 `pre_resolution_supplement/`；
-更早的 `vol24` 目录在 `pre_maxmid/`，pairfix 目录在 `pre_volcausal/`，
-旧 `final_audit_2026-10-26_frozen/` 在 `pre_fresh_mark/`。
+当前证据：`data/research/end_horizon/final_audit_2026-10-26_frozen_tickcausal/`。
+该目录在历史 `vol24` 前视、`max_mid`、cycle 边界 `_mid_hist`、窗口内结算
+之外，又修复了 **tick 历史前视、报价/结算顺序和同周期合并时序**，并用补充
+settlement 快照修复 8 个漏掉 `closedTime` 条件。旧版 37 窗有
+**1,607/4,641 笔成交**使用了成交时不可知的 tick（115 个条件、37/37
+窗口）；旧审计只验证记录 tick 的网格，无法发现未来 tick。修复后
+**37/37 窗口经济字段变化**；独立 `audit_replay.py` 为 37/37 audited、
+0 errors，4,536 笔成交的因果 tick 全部一致且无缺失。旧目录已隔离到
+`data/research/_quarantine_2026-10-26/pre_tick_causal/final_audit_2026-10-26_frozen_volcausal/`；
+更早的 cycle/settle、max_mid、`vol24`、pairfix 和 fresh-mark 目录仍在各自
+`pre_*` 目录。
 
 **严格窗口 end（24h 窗口基本未结算，不能把 mark 当 realized）：**
 
 | 口径 | fills | 股数 | 买入成本 | realized | fresh mark | total | stale mark | total incl. stale | edge | total 正窗 |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 8 窗 | 743 | 21,086.05 | $17,258.47 | **+$28.29** | -$488.95 | **-$460.66** | -$22.39 | -$483.04 | 0.134c | 3/8 |
-| OOS 10-13/22/23 | 197 | 4,615.06 | $3,836.16 | **+$3.56** | -$139.22 | **-$135.66** | +$5.20 | -$130.46 | 0.077c | 0/3 |
-| 120h ×4 | 1,821 | 53,258.71 | $43,602.22 | **+$2,496.31** | -$416.64 | **+$2,079.66** | +$176.39 | +$2,256.05 | **4.687c** | 4/4 |
+| 8 窗 | 721 | 19,947.14 | $16,334.46 | **+$27.25** | -$411.46 | **-$384.21** | -$20.33 | -$404.54 | 0.137c | 3/8 |
+| OOS 10-13/22/23 | 192 | 4,133.05 | $3,426.52 | **+$3.79** | -$138.05 | **-$134.26** | +$4.83 | -$129.43 | 0.092c | 0/3 |
+| 120h ×4 | 1,797 | 51,011.77 | $41,742.84 | **+$2,217.02** | -$413.91 | **+$1,803.11** | +$191.49 | +$1,994.60 | **4.346c** | 4/4 |
 
 - 24h 窗口的 low sleeve 持有 24–48h 到期仓位，窗口结束时大多未结算；因此
   strict-end 的 realized 接近 0 不是策略收益，而是剩余仓位。strict 8 窗
   realized 是 8/8 正，但 headline total 只有 3/8 正；strict OOS realized
   是 2/3 正，但 headline total 是 0/3 正。
-- 120h 的 due coverage 仅 **80.15%–98.10%**，未决成本 **$14,008.20**；仍不是
-  正式 gate。窗口内共结算 **450** 次，释放成本 **$27,873.30**，贡献
-  **+$2,431.69**；这使 120h 容量从旧口径的 1,271 fills 提升到 **1,821
-  fills**，同时 edge 从 6.750c 降到 **4.687c**，因为已到期仓位不再占用
-  暴露、后续窗口可以继续成交。
+- 120h 的 due coverage 仅 **77.75%–97.96%**，未决成本 **$13,589.72**；仍不是
+  正式 gate。窗口内共结算 **456** 次，释放成本 **$26,463.86**，贡献
+  **+$2,151.99**；修复后容量为 **1,797 fills**、edge **4.346c**；旧版
+  1,821 fills / 4.687c 已作废。
 - 覆盖率滞后压力（按 endDate 把最近 L 小时到期仓位视为未决，不是实测 UMA
   延迟）在 36h 为 **58.45%–63.52%**；它只作风险诊断，不进入 headline。
 - 独立 `audit_replay.py` 从 fill log 重算 fills、buy cost、merge、
   settlement、residual、max inventory、event cap，并从 books 独立重建
   cutoff 的 fresh/stale/unknown mark；同时逐笔核对 print provenance、报价
-  盘口、book age、tick、post-only、mark cutoff：**37/37 窗口 OK**。
-- 全量回归 `python3 -m pytest -q scripts`：**475 passed**；`compileall` 和
+  盘口、book age、因果 tick、post-only、mark cutoff：**37/37 窗口 OK**。
+- 全量回归 `python3 -m pytest -q scripts`：**480 passed**；`compileall` 和
   `git diff --check` 通过。另跑 14 个显式 `main()` 回归文件均通过。
-- 2026-10-26 15:18 CST 活跃树复扫：29,806 个 JSON + 288 个 JSONL、24,569,600
+- 2026-10-26 16:42 CST 活跃树复扫：29,963 个 JSON + 288 个 JSONL、24,630,708
   行；49 个旧非标准转义 JSON 全部可由 `pmlib._loads` 读取，0 个不可读、0 个
   坏 JSONL 行、0 个 API 错误 payload。当前 tape 697,241 条权威 print /
   121,497 条独立成交 / 5,543,745 条盘口：0 坏字段、0 重复 full key、0 条件
   错配、0 crossed book、0 时间戳逆序。`live_combined.py --profile b
-  --check-live-gates` 仍只差 10-25 coverage、旧 B paper 指纹/queue 与 forward
-  gate；`final_audit.py` 仍为 **NOT READY（coverage + supervision）**。
+  --check-live-gates` 仍因旧 B paper 指纹/queue、forward gate 与判据 1
+  方向不一致而退出 2；`final_audit.py` 为
+  **NOT READY（supervision + CLOB registration probe）**，coverage 已 100%。
 - 严格 JSONL 读取还抓到一个冷启动边界 bug：`ContextLoader` 用
   `filesize - 8MB` 作为字节种子时可能落在半行，旧代码会静默跳过，新代码会
   拒绝。现在先对齐到下一个完整行，并只对真正的 mid-line offset 打 WARN；
@@ -17876,25 +17873,25 @@ wallet sweep dedup。该次运行把 `settle-cutoff` 固定为 2026-10-27T12:00Z
 
 | 口径 | fills | 股数 | 买入成本 | realized | fresh mark | total | stale mark | total incl. stale | edge | total 正窗 |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 8 窗 + 48h | 743 | 21,086.05 | $17,258.47 | **+$1,114.17** | $0 | **+$1,114.17** | +$230.13 | +$1,344.30 | **5.284c** | **7/8** |
-| OOS 10-13/22/23 + 48h | 197 | 4,615.06 | $3,836.16 | **+$347.15** | $0 | **+$347.15** | +$25.39 | +$372.54 | **7.522c** | **3/3** |
+| 8 窗 + 48h | 721 | 19,947.14 | $16,334.46 | **+$1,046.12** | $0 | **+$1,046.12** | +$206.85 | +$1,252.97 | **5.244c** | **7/8** |
+| OOS 10-13/22/23 + 48h | 192 | 4,133.05 | $3,426.52 | **+$270.93** | $0 | **+$270.93** | +$25.39 | +$296.32 | **6.555c** | **3/3** |
 
-- 8 窗唯一负窗仍是 10-21：**-$37.12 / -1.373c**。
-- 48h 的 due coverage 为 8 窗 **51.65%–100%**、OOS **89.59%–100%**；
-  8 窗未决成本 **$2,520.55**，OOS **$126.55**。所有残仓盘口
+- 8 窗唯一负窗仍是 10-21：**-$36.64 / -1.374c**。
+- 48h 的 due coverage 为 8 窗 **50.76%–100%**、OOS **89.53%–100%**；
+  8 窗未决成本 **$2,107.94**，OOS **$126.55**。所有残仓盘口
   都超过 `mark_max_age`，所以 headline total 等于 realized；stale mark
   只作诊断，不冒充 realized 或 fresh mark。
-- 72h 宽限敏感性：8 窗 **+$1,345.97 / 6.383c / 7/8 正**，OOS
-  **+$372.77 / 8.077c / 3/3 正**；8 窗未决成本 $216.63，coverage
-  **92.14%–100%**；OOS 未决成本 $0、coverage 100%。72h 残仓也全是
+- 72h 宽限敏感性：8 窗 **+$1,199.67 / 6.014c / 7/8 正**，OOS
+  **+$296.55 / 7.175c / 3/3 正**；8 窗未决成本 $216.36，coverage
+  **90.74%–100%**；OOS 未决成本 $0、coverage 100%。72h 残仓也全是
   stale mark，headline total 等于 realized。
 - 48h/72h 宽限不是 120h/30d gate，也不改变 B 前向样本仍不足的事实。
 - 旧 `final_audit_2026-10-26_cutoff*` 的 5.580c/7.113c/coverage=1.0
   已作废并移入 `data/research/_quarantine_2026-10-26/pre_mark_cutoff/`。
 - 旧 `final_audit_2026-10-26_frozen/` 的 -$508.01 / +$1,411.48 /
   +$1,525.13 是把 stale mark 加进 headline 的结果，已移入
-  `pre_fresh_mark/`；当前 headline 分别为 -$460.66 / +$1,114.17 /
-  +$1,345.97。
+  `pre_fresh_mark/`；当前 headline 分别为 -$384.21 / +$1,046.12 /
+  +$1,199.67。
 
 ### 520.6 仍未解决 / 已核查排除（不得隐瞒）
 
@@ -17905,34 +17902,37 @@ wallet sweep dedup。该次运行把 `settle-cutoff` 固定为 2026-10-27T12:00Z
   **135/135 (100%)**。此前卡住的 16 个香港市场现均为 CLOB closed，
   16/16 winner 与 `settled_cache` 一致；旧 unresolved 快照已隔离到
   `data/research/_quarantine_2026-10-26/stale_unresolved_hongkong/`。
-  10-25 已到 **29/30**：Chicago 74-75F 已 closed，No winner；Mexico City
-  21C 也已 closed，No=1。只剩 LA 58-59F 在 15:28 CST 实时查询 CLOB 仍为
-  `closed=false / accepting_orders=true / umaResolutionStatus=null`，是真实未结算。
-  核验快照：`data/research/end_horizon/unresolved_10-25_clob_2026-10-26T0625Z.json`。
-  `CONCLUSION_READY` 仍为 false，原因已更正为 **10-25 覆盖未满**。
+  10-25 已到 **30/30**：Chicago 74-75F、Mexico City 21C、LA 58-59F 均已
+  closed 且为 No winner；LA 于 16:19 CST 完成 final 结算，winner 与
+  `settled_cache` 一致。核验快照：
+  `data/research/end_horizon/settled_10-25_clob_2026-10-26T0831Z.json`；
+  `post_settle_2026-10-25.done.json` 为 final=true、30/30。
+  `CONCLUSION_READY` 仍为 false，原因现在是 **判据 1 方向不一致**
+  （10-21、10-22）。
 - **已排除：** 74 个 `closedTime < endDate` 已逐例核对，全部是 Wellington；Gamma 均为
   `closed=true / acceptingOrders=false / umaResolutionStatus=resolved`，
   且 outcomePrices 为确定的 0/1。回放还要求 `endDate <= settle_cutoff`，
   所以实际记账不会早于名义 endDate；这不是未解决的数据污染。
-- `final_audit.py` 现为 **NOT READY**：coverage（10-25 29/30）和
-  supervision（旧 B argv 缺 `--queue-mult 2.0`）失败；batches、acceptance、
-  criterion1、batch deltas、verdict rule、prereg hashes、ledger、fills、arms 均 PASS。
-  `verdict_preflight.py` 为 NOT READY（仅 supervision），`batch_summary.py` 的 FINAL-GATE
-  为 READY，但 CONCLUSION-READY 因 coverage 未满而拒绝。不能把
+- `final_audit.py` 现为 **NOT READY**：supervision（旧 B argv 缺
+  `--queue-mult 2.0`）和 CLOB registration probe 失败；coverage、batches、
+  acceptance、criterion1、batch deltas、verdict rule、prereg hashes、ledger、
+  fills、arms 均 PASS。`verdict_preflight.py` 为 NOT READY（supervision、
+  当日 prereg、CLOB probe）；`batch_summary.py` 的 FINAL-GATE 为 READY，
+  但 CONCLUSION-READY 因判据 1 方向不一致而拒绝。不能把
   “FINAL-GATE READY”误写成“可以上资金”。
-- 2026-10-26 13:30 CST 再次扫描活跃 JSON：2 个 11:00:43 CST 写入的
-  API error cache 已移入
-  `data/research/_quarantine_2026-10-26/error_payloads_remaining_2026-10-26/`
-  （含哈希清单）；49 个非标准转义历史文件经 `pmlib._loads` 全部可读，
-  保留为历史输入；活跃错误载荷为 0。
+- 2026-10-26 16:20 CST 再次扫描活跃 JSON：15:16 与 16:15 写入的 2 个
+  API error cache 已分别移入
+  `_quarantine_2026-10-26/error_payloads_2026-10-26_1516/` 和
+  `_quarantine_2026-10-26/error_payloads_2026-10-26_1615/`（含哈希清单）；
+  49 个非标准转义历史文件经 `pmlib._loads` 全部可读，活跃错误载荷为 0。
 - B 的 120h gate 在 **2026-10-30 18:27 CST**，30d gate 在
   **2026-11-24 18:27 CST**；在此之前仍 **NO-GO、不上真钱、不上杠杆、不改参数**。
 
 **最终判定：NO-GO。** 冻结磁带上严格 cutoff 的 120h 历史 edge 为
-**4.687c、4/4 正**；48h 宽限的 8 窗为 **5.284c、7/8 正**，OOS
-**7.522c、3/3 正**；72h 8 窗为 **6.383c、7/8 正**，OOS **8.077c、
+**4.346c、4/4 正 / +$1,803.11**；48h 宽限的 8 窗为 **5.244c、7/8 正**，OOS
+**6.555c、3/3 正**；72h 8 窗为 **6.014c、7/8 正**，OOS **7.175c、
 3/3 正、100% coverage**。但严格 8 窗 headline
-total 只有 3/8 正、严格 OOS 0/3 正，真实前向为 87 fills / 21 个持仓且
+total 只有 3/8 正、严格 OOS 0/3 正，真实前向为 228 fills / 37 个持仓且
 进程仍是旧配置语义、双 gate 未过、
 48h/72h 覆盖率也未满；不能据此解锁实盘。旧 7.24c / 7.34c / 全结算
 coverage=1.0 的数字全部降级为上限对照。

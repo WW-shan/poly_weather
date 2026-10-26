@@ -5,28 +5,26 @@
 
 ## 2026-10-25 17:xx 当前裁决（优先阅读）
 
-> **2026-10-26 cycle/settle supersession:** the historical P&L numbers in
-> this runbook predate the clean frozen tape and the paper/live parity fixes
-> (cycle-boundary `_mid_hist`, in-window settlement, `max_mid`).  They are
-> historical hypotheses only.  Current B evidence is
-> `data/research/end_horizon/final_audit_2026-10-26_frozen_volcausal/`:
-> strict 120h **1,821 fills / +$2,079.66 / 4.687c / 4-of-4**; strict 8w
-> **-$460.66 / 3-of-8**; 48h 8w **+$1,114.17 / 5.284c / 7-of-8**; 48h OOS
-> **+$347.15 / 7.522c / 3-of-3**; 72h 8w **+$1,345.97 / 6.383c / 7-of-8**;
-> 72h OOS **+$372.77 / 8.077c / 3-of-3 / 100% coverage**.  The old
-> max_mid-only run is quarantined under `pre_cycle_settle/`; the intermediate
-> cycle/settle run with the incomplete sidecar is under
-> `pre_resolution_supplement/`.  Forward gate dates and the NO-GO rule are
+> **2026-10-26 causal-tick supersession:** the historical P&L numbers in this
+> runbook predate the clean frozen tape and all paper/live parity fixes,
+> including causal tick lookup, quote-then-settle ordering, and one post-print
+> merge pass.  They are historical hypotheses only.  Current B evidence is
+> `data/research/end_horizon/final_audit_2026-10-26_frozen_tickcausal/`:
+> strict 120h **1,797 fills / +$1,803.11 / 4.346c / 4-of-4**; strict 8w
+> **-$384.21 / 3-of-8**; 48h 8w **+$1,046.12 / 5.244c / 7-of-8**; 48h OOS
+> **+$270.93 / 6.555c / 3-of-3**; 72h 8w **+$1,199.67 / 6.014c / 7-of-8**;
+> 72h OOS **+$296.55 / 7.175c / 3-of-3 / 100% coverage**.  The prior run used
+> final ticks for every cycle (1,607/4,641 non-causal fills) and is quarantined
+> under `pre_tick_causal/`.  Forward gate dates and the NO-GO rule are
 > unchanged.
 
-> **2026-10-26 15:30 CST settlement gate:** 10-23/10-24 are 159/159 and
-> 135/135.  10-25 is 29/30; Chicago 74-75F and Mexico City 21C are closed
-> (both No winners), and only LA 58-59F is still
-> `closed=false / accepting_orders=true`, so it is genuinely pending.
-> `final_audit.py` is NOT READY on coverage and supervision; the supervision
-> failure is the expected legacy-B/queue transition, not a dead recorder.
-> `CONCLUSION_READY=false` for
-> `settlement coverage <100% (['2026-10-25T12:00:00Z'])`.  No real money.
+> **2026-10-26 16:31 CST settlement gate:** 10-23/10-24/10-25 are
+> 159/159, 135/135 and 30/30.  LA 58-59F closed No=1 at 16:19 CST, matching
+> `settled_cache`; post_settle wrote a final 30/30 marker with ACCEPTED (6/6).
+> `final_audit.py` is NOT READY only on supervision and the CLOB registration
+> probe; settlement coverage is 100%.  `FINAL-GATE` is READY, but
+> `CONCLUSION_READY=false` because criterion-1 direction is inconsistent in
+> 10-21/10-22.  No real money.
 
 > **2026-10-26 13:4x queue parity guard:** the 37-window B evidence uses
 > `queue_mult=2.0`, but the running B paper PID 88917 was launched without
@@ -46,14 +44,14 @@
   且仍有 **$1,246.30** 未结算。旧 +$2,610 是事后合并 fill log，作废。
 - tail5：8 窗 **+$1,218.67 / 10.66c**；三日已结算子集 **+$133.26 /
   4.55c**、3/3 正，但 10-23 仍有 **$577.40** 未结算。绝对额较低，尾部更轻。
-- 新 B（当前冻结磁带口径）：严格 120h **1,821 fills / +$2,079.66 /
-  4.687c / 4-of-4**，maxDD $433.93、maxinv $5,190.20、未决成本
-  $14,008.20；严格 8 窗 headline **-$460.66 / 3-of-8**，48h 8 窗
-  **+$1,114.17 / 5.284c / 7-of-8**。120h 窗口内结算 450 次、释放成本
-  $27,873.30；旧 hold-to-cutoff 的 1,271 fills / 6.750c 不再是当前口径。
-- **OOS 口径警告：** 当前严格 cutoff-end OOS 为 **-$135.66 / 0-of-3**
-  （197 fills，未决成本 $3,741.89）；48h 宽限 OOS **+$347.15 / 7.522c /
-  3-of-3**、72h 宽限 OOS **+$372.77 / 8.077c / 3-of-3** 只是结算宽限
+- 新 B（当前冻结磁带口径）：严格 120h **1,797 fills / +$1,803.11 /
+  4.346c / 4-of-4**，maxDD $470.30、maxinv $5,388.97、未决成本
+  $13,589.72；严格 8 窗 headline **-$384.21 / 3-of-8**，48h 8 窗
+  **+$1,046.12 / 5.244c / 7-of-8**。120h 窗口内结算 456 次、释放成本
+  $26,463.86；旧 hold-to-cutoff 的 1,271 fills / 6.750c 不再是当前口径。
+- **OOS 口径警告：** 当前严格 cutoff-end OOS 为 **-$134.26 / 0-of-3**
+  （192 fills，未决成本 $3,330.56）；48h 宽限 OOS **+$270.93 / 6.555c /
+  3-of-3**、72h 宽限 OOS **+$296.55 / 7.175c / 3-of-3** 只是结算宽限
   敏感性，不是 120h 已实现。24h 窗口对 B 太短，
   正式裁决仍看 120h/30d 前向 gate。
 - **执行 parity：** `combined_live_preview.py --profile b` 与 B 影子
