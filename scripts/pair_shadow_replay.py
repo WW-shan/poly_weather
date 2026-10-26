@@ -15,6 +15,7 @@ import bisect
 import collections
 import datetime as dt
 import json
+import math
 import os
 import re
 import statistics
@@ -558,6 +559,9 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
     cycle = int(cycle)
     if cycle < 1:
         raise ValueError('cycle must be >= 1')
+    queue_mult = float(queue_mult)
+    if not math.isfinite(queue_mult) or queue_mult <= 0:
+        raise ValueError('queue_mult must be finite and > 0')
     if mid_hist_mode not in ('book', 'cycle'):
         raise ValueError("mid_hist_mode must be 'book' or 'cycle'")
     if settle_during is None:
@@ -951,7 +955,7 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                     # rungs above it improve the book and start with an empty
                     # queue.  queue_mult stresses unobserved deeper depth.
                     queued = queue and bid is not None and px <= bid + 1e-9
-                    ahead = bid_sz * max(1.0, queue_mult) if queued else 0.0
+                    ahead = bid_sz * queue_mult if queued else 0.0
                     sleeve_sizes = dict(row.get('sleeve_sizes') or {})
                     sleeves = list(row.get('sleeves') or sleeve_sizes)
                     order = [px, sz, ahead, key, sleeve_sizes, sleeves]

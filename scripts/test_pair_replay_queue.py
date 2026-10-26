@@ -140,7 +140,7 @@ def test_merge_pair_attributes_realized_pnl_to_event():
     assert st['_event_realized'] == {'city-date': -7.0}, st
 
 
-def run(queue, monkeypatch, ladder=0, print_price=0.40):
+def run(queue, monkeypatch, ladder=0, print_price=0.40, queue_mult=1.0):
     cond, yes, no = 'c', 'Y', 'N'
     quote = dict(side='BUY', token=yes, price=0.40, size=200)
 
@@ -156,6 +156,7 @@ def run(queue, monkeypatch, ladder=0, print_price=0.40):
         {cond: (yes, no)}, {cond: 1000}, {cond: 0.01}, {cond: 2000},
         prints, [book], {yes: (cond, 'yes'), no: (cond, 'no')},
         1000, 1060, 0.0, size=200.0, improve=0, queue=queue, ladder=ladder,
+        queue_mult=queue_mult,
         min_leg=0.80, max_leg=0.95, max_yes_mid=0.97)
     return out
 
@@ -166,6 +167,14 @@ def test_queue_consumes_touch_depth(monkeypatch):
     assert optimistic['buy_sh'] == 150.0, optimistic
     assert fifo['buy_sh'] == 50.0, fifo
     print('FIFO consumes 100 touch shares before our fill        : OK')
+
+
+def test_sub_one_queue_multiplier_is_not_clamped(monkeypatch):
+    half = run(True, monkeypatch, queue_mult=0.5)
+    full = run(True, monkeypatch, queue_mult=1.0)
+    assert half['buy_sh'] == 100.0, half
+    assert full['buy_sh'] == 50.0, full
+    print('queue_mult below 1.0 is honored                     : OK')
 
 
 def test_preexpanded_quote_fn_fills_without_shadow_engine(monkeypatch):
