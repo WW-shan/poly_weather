@@ -20,7 +20,7 @@ import sys, os, json, time, random, argparse, signal
 from concurrent.futures import ThreadPoolExecutor, as_completed
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from pmlib import fetch, atomic_write_json, breaker_cooldown
-from recorder import universe, merge_universe, load_disk_universe
+from recorder import universe, merge_universe, load_disk_universe, normalize_trade
 
 DATA = 'https://data-api.polymarket.com'
 STOP = False
@@ -56,8 +56,11 @@ def sweep_market(row, wid, cutoff):
             pass
     if not isinstance(d, list): return row, []
     out = []
-    for t in d:
-        if t.get('timestamp', 0) < cutoff: continue
+    for raw in d:
+        t = normalize_trade(raw)
+        if t is None:
+            continue
+        if t['ts'] < cutoff: continue
         # The gamma ``market=`` filter has returned trades belonging to other
         # markets.  Stamping those rows with this row's conditionId duplicated
         # one asset under several conditions (63k rows in the 2026-10-25 tape).
@@ -65,9 +68,9 @@ def sweep_market(row, wid, cutoff):
         # the owning market's own sweep will collect the trade.
         if str(t.get('asset') or '') not in allowed:
             continue
-        out.append(dict(ts=t['timestamp'], cond=row['conditionId'], price=t['price'],
+        out.append(dict(ts=t['ts'], cond=row['conditionId'], price=t['price'],
                         size=t['size'], side=t['side'], asset=t['asset'],
-                        wallet=t['proxyWallet'], bucket=row['bucket'], event=row['event']))
+                        wallet=t.get('wallet'), bucket=row['bucket'], event=row['event']))
     return row, out
 
 def run_cycle(ex, uni, fh, seen, a):

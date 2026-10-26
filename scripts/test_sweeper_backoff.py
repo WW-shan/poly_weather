@@ -53,6 +53,28 @@ def test_sweep_market_rejects_foreign_asset(monkeypatch):
     print('sweeper rejects foreign asset         : OK')
 
 
+def test_sweep_market_skips_malformed_rows(monkeypatch):
+    def fake_fetch(url, out=None, **kw):
+        return [
+            dict(timestamp=200, asset='ours', price=0.5, size=5, side='BUY',
+                 proxyWallet='w1'),
+            dict(timestamp=200, asset='ours', price='bad', size=5, side='BUY',
+                 proxyWallet='w2'),
+            dict(timestamp=200, asset='ours', price=0.5, size=0, side='BUY',
+                 proxyWallet='w3'),
+            dict(timestamp=200, asset='ours', price=0.5, size=5, side='NOPE',
+                 proxyWallet='w4'),
+            'not-a-row',
+        ]
+
+    monkeypatch.setattr(sweeper, 'fetch', fake_fetch)
+    row = dict(conditionId='0xabc', bucket='b', event='e',
+               yes='ours', no='other')
+    _row, trades = sweeper.sweep_market(row, 0, 0)
+    assert len(trades) == 1 and trades[0]['wallet'] == 'w1', trades
+    print('sweeper skips malformed rows          : OK')
+
+
 if __name__ == '__main__':
     test_cycle_delay_has_minimum()
     test_cycle_delay_waits_for_breaker()

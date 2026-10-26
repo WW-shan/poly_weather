@@ -190,6 +190,31 @@ def _head_key(t, include_cond=True):
             str(t.get('proxyWallet') or t.get('wallet') or '').lower())
 
 
+def normalize_trade(t):
+    """Return a validated tape row, or None for a malformed API row.
+
+    The public feeds occasionally emit rows with missing/string numeric fields
+    or an unexpected side.  Direct indexing used to crash the recorder or write
+    a bad row into the append-only tape.  Normalize once at the boundary.
+    """
+    if not isinstance(t, dict):
+        return None
+    try:
+        ts = int(t.get('timestamp') or t.get('ts') or 0)
+        price = float(t.get('price'))
+        size = float(t.get('size'))
+    except (TypeError, ValueError, OverflowError):
+        return None
+    side = str(t.get('side') or '').upper()
+    asset = str(t.get('asset') or '')
+    if (ts <= 0 or not asset or not (0.0 <= price <= 1.0)
+            or not (size > 0.0) or side not in ('BUY', 'SELL')):
+        return None
+    wallet = t.get('proxyWallet') or t.get('wallet')
+    return dict(t, ts=ts, price=price, size=size, side=side,
+                asset=asset, wallet=wallet)
+
+
 def seed_seen(path, window, now=None, include_cond=True):
     """Rebuild the in-memory dedup set after a recorder restart.
 
@@ -236,8 +261,11 @@ def poll_extra_trades(extra, fh, state, limit=500, window=86400, budget=None):
         d = fetch(f"{DATA}/trades?market={r['conditionId']}&limit={limit}",
                   force=True, timeout=max(1, min(30, left)),
                   tries=1 if budget is not None else 3)
-        for t in d or []:
-            ts = int(t.get('timestamp') or 0)
+        for raw in d or []:
+            t = normalize_trade(raw)
+            if t is None:
+                continue
+            ts = t['ts']
             if not ts or ts < now - window:
                 continue
             allowed = {str(r.get('yes') or ''), str(r.get('no') or '')}
@@ -249,15 +277,14 @@ def poll_extra_trades(extra, fh, state, limit=500, window=86400, budget=None):
             # economic print at the same second; keying without it silently
             # drops the second trade (the same defect already fixed in the
             # authoritative sweeper).
-            k = (ts, t.get('asset'), float(t.get('price') or 0),
-                 float(t.get('size') or 0), t.get('side'),
-                 str(t.get('proxyWallet') or '').lower())
+            k = (ts, t['asset'], t['price'], t['size'], t['side'],
+                 str(t.get('wallet') or '').lower())
             if k in seen:
                 continue
             seen.add(k)
             fh.write(json.dumps(dict(ts=ts, cond=r['conditionId'], price=t['price'],
                 size=t['size'], side=t['side'], asset=t['asset'],
-                wallet=t.get('proxyWallet'), bucket=r.get('bucket') or '')) + chr(10))
+                wallet=t.get('wallet'), bucket=r.get('bucket') or '')) + chr(10))
             added += 1
     fh.flush()
     return added
@@ -290,8 +317,13 @@ def poll_trades(uni, fh, state, max_pages=2, window=1800, extra=None,
                   timeout=max(1, min(30, left)),
                   tries=1 if budget is not None else 3)
         if not d: break
-        for t in d:
-            if now - t['timestamp'] > window: continue
+        if not isinstance(d, list):
+            break
+        for raw in d:
+            t = normalize_trade(raw)
+            if t is None:
+                continue
+            if now - t['ts'] > window: continue
             cid = t.get('conditionId')
             ent = mkt.get(cid)
             if not ent: continue
@@ -302,13 +334,13 @@ def poll_trades(uni, fh, state, max_pages=2, window=1800, extra=None,
                 # The global feed is a supplement and has occasionally carried
                 # a foreign asset under a target conditionId.
                 continue
-            k = (t['timestamp'], cid, t.get('asset'), t['price'], t['size'],
-                 t['side'], str(t.get('proxyWallet') or '').lower())
+            k = (t['ts'], cid, t['asset'], t['price'], t['size'],
+                 t['side'], str(t.get('wallet') or '').lower())
             if k in seen: continue
             seen.add(k)
-            target.write(json.dumps(dict(ts=t['timestamp'], cond=cid, price=t['price'],
+            target.write(json.dumps(dict(ts=t['ts'], cond=cid, price=t['price'],
                 size=t['size'], side=t['side'], asset=t['asset'],
-                wallet=t['proxyWallet'], bucket=row.get('bucket') or '')) + chr(10))
+                wallet=t.get('wallet'), bucket=row.get('bucket') or '')) + chr(10))
             added += 1
         if len(d) < 500: break
     fh.flush()

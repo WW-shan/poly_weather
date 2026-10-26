@@ -88,5 +88,24 @@ def test_poll_extra_trades_rejects_foreign_asset(monkeypatch):
     assert [json.loads(x)['asset'] for x in fh.getvalue().splitlines()] == ['A1']
 
 
+def test_poll_trades_skips_malformed_rows(monkeypatch):
+    now = int(time.time())
+    rows = [
+        _row(now, '0xW1'),
+        dict(timestamp=now, conditionId='C1', asset='A1', price='bad',
+             size=10, side='BUY', proxyWallet='0xW2'),
+        dict(timestamp=now, conditionId='C1', asset='A1', price=0.5,
+             size=-1, side='BUY', proxyWallet='0xW3'),
+        dict(timestamp=now, conditionId='C1', asset='A1', price=0.5,
+             size=10, side='NOPE', proxyWallet='0xW4'),
+        'not-a-row',
+    ]
+    monkeypatch.setattr(recorder, 'fetch', lambda *a, **k: rows)
+    fh = io.StringIO()
+    uni = [dict(conditionId='C1', bucket='b', yes='A1', no='A2')]
+    assert recorder.poll_trades(uni, fh, {}, max_pages=1) == 1
+    assert len(fh.getvalue().splitlines()) == 1
+
+
 if __name__ == '__main__':
     raise SystemExit('run with pytest')
