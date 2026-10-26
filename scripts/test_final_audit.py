@@ -32,7 +32,39 @@ def main():
     assert not ok and 'no arm lines' in why, (ok, why)
     ok, why = fa.arms_verdict(0, 'data/shadow BAD\n')
     assert not ok and 'not OK' in why, (ok, why)
+    ok, why = fa.arms_verdict(0, 'data/shadow NOT OK\n')
+    assert not ok and 'not OK' in why, (ok, why)
+    ok, why = fa.arms_verdict(0, 'data/shadow OK\n',
+                              expected={'data/shadow', 'data/shadow_vg'})
+    assert not ok and 'missing' in why, (ok, why)
+    ok, why = fa.arms_verdict(
+        0, 'data/shadow     symmetric  OK\n'
+           'data/shadow_c8s5cap $8000 + 5 shares  OK\n',
+        expected={'data/shadow', 'data/shadow_c8s5'})
+    assert ok, (ok, why)
     print("final_audit: empty arm output cannot pass : OK")
+
+    c1_rows = [
+        dict(cohort='2026-10-14T12:00:00Z'),
+        dict(cohort='2026-10-15T12:00:00Z', c1_verdict='MARKET BETTER',
+             c1_t=1.0),
+    ]
+    ok, why = fa.criterion1_verdict(c1_rows)
+    assert ok, why
+    missing = c1_rows + [dict(cohort='2026-10-16T12:00:00Z')]
+    ok, why = fa.criterion1_verdict(missing)
+    assert not ok and 'missing' in why, (ok, why)
+    flip = c1_rows + [dict(cohort='2026-10-16T12:00:00Z',
+                           c1_verdict='MODEL BETTER', c1_t=2.5)]
+    ok, why = fa.criterion1_verdict(flip)
+    assert not ok and 'recheck' in why, (ok, why)
+    print("final_audit: modern criterion1 must exist : OK")
+
+    assert fa.preflight_ready(0, 'ok\nREADY\n')
+    assert not fa.preflight_ready(1, 'NOT READY (1 failure(s))\n')
+    assert not fa.preflight_ready(0, 'NOT READY (1 failure(s))\n')
+    assert not fa.preflight_ready(0, 'READY\nNOT READY (1 failure(s))\n')
+    print("final_audit: preflight terminal READY only : OK")
 
     real_gate = fa.bs.final_gate
     fa.bs.final_gate = lambda rows: (False, 'A/B unresolved')

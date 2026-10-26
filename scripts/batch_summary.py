@@ -24,6 +24,7 @@ RE_POOL = r"pooled\s+n=\s*(\d+)\s+model ([\d.]+)\s+market ([\d.]+)\s+diff\(model
 RE_ACC = r"ACCEPTED \((\d)/6 acceptance nodes\)"
 RE_BRIER = r"Brier ([\d.]+)\s+\(uniform-prior baseline"
 RE_MARK = r"data/shadow\s+mid \$ *([+-][\d.]+)"
+LEGACY_C1 = {'2026-10-14T12:00:00Z'}
 
 
 def parse_report(text):
@@ -91,7 +92,14 @@ def load_batches():
         cohort = meta.get('cohort') or tag
         if meta.get('cohort') and not str(meta['cohort']).startswith(tag):
             continue
-        text = open(txt).read()
+        try:
+            with open(txt, encoding='utf-8') as fh:
+                text = fh.read()
+        except (OSError, UnicodeError):
+            # A directory named *.txt, a permissions error, or invalid UTF-8
+            # cannot prove a completed report.  Skip it instead of crashing the
+            # whole gate.
+            continue
         lines = [line.strip() for line in text.splitlines() if line.strip()]
         if not lines or lines[-1] != 'end of report':
             continue
@@ -293,6 +301,10 @@ def conclusion_ready(rows):
     incomplete = [r['cohort'] for r in rows if not coverage_complete(r)]
     if incomplete:
         return False, f"settlement coverage <100% ({incomplete})"
+    missing_c1 = [r['cohort'] for r in rows
+                  if r['cohort'] not in LEGACY_C1 and 'c1_verdict' not in r]
+    if missing_c1:
+        return False, f"criterion1 missing in modern batches ({missing_c1})"
     with_c1 = [r for r in rows if 'c1_verdict' in r]
     if len(with_c1) < 3:
         return False, f"criterion1 evidence only in {len(with_c1)}/4 batches"
@@ -341,15 +353,15 @@ def acceptance_bad(row):
     """True when a batch carries a non-6/6 acceptance result.
 
     The one pre-acceptance legacy cohort (10-14) is exempt.  Rows without an
-    ``accept`` field are synthetic/legacy fixtures; they are not silently
-    promoted to 6/6, but they also predate the acceptance block.  An explicit
-    ``no`` on a modern cohort is a failure, not "unjudged".
+    ``accept`` field are synthetic/legacy fixtures only when they belong to
+    that cohort; every modern batch must explicitly carry ``6/6``.  A missing
+    field on a modern report is a parse failure, not "unjudged".
     """
     cohort = str(row.get('cohort') or '')
     if cohort in LEGACY_ACCEPTANCE:
         return False
     accept = row.get('accept')
-    return accept is not None and accept != '6/6'
+    return accept != '6/6'
 
 
 def _iso_cohorts(rows):
@@ -387,6 +399,8 @@ def final_gate(rows):
         d = r.get('batch_delta')
         if d is None:
             return False, f"missing cohort delta ({r['cohort']})"
+        if abs(float(d)) <= 1e-9:
+            return False, f"zero cohort delta is not a verdict ({r['cohort']})"
         deltas.append((r['cohort'], d))
     sym_n = sum(1 for _, d in deltas if d > 0)
     vg_n = sum(1 for _, d in deltas if d < 0)
@@ -405,6 +419,8 @@ def final_gate(rows):
             d = r.get('batch_delta')
             if d is None:
                 return False, f"missing cohort delta ({r['cohort']})"
+            if abs(float(d)) <= 1e-9:
+                return False, f"zero cohort delta is not a verdict ({r['cohort']})"
             ed.append(d)
         extra_vg = all(d < 0 for d in ed)
         extra_sym = all(d > 0 for d in ed)

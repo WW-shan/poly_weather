@@ -197,7 +197,7 @@ def main():
     meta = {c: m for c, m in load_reward_meta().items()
             if m.get('active') and m.get('daily', 0) > 0 and 5 <= m['rew_min'] <= 200}
     out = {}
-    print(f"{'arm':<16}{'policy':<20}{'realized':>9}{'c18+$':>9}{'fills':>7}{'f/min':>7}{'paired':>7}{'inv$':>8}{'open':>6}  integrity")
+    print(f"{'arm':<18}{'policy':<20}{'realized':>9}{'c18+$':>9}{'fills':>7}{'f/min':>7}{'paired':>7}{'inv$':>8}{'open':>6}  integrity")
     for arm, note, pol in ARMS:
         d = os.path.join(arm, 'state.json')
         if not os.path.exists(d):
@@ -263,7 +263,7 @@ def main():
         tag = 'OK' if not issues else '; '.join(issues)
         pc = '' if pair_conv is None else f"{pair_conv:>6.0%}"
         fr = '' if fill_rate is None else f"{fill_rate:>7.2f}"
-        print(f"{arm:<16}{note:<20}{real:>+9.2f}{c18:>+9.2f}{fills:>7}{fr}{pc:>7}{inv:>8.0f}{len(open_iv):>6}  {tag}")
+        print(f"{arm:<18}  {note:<20}{real:>+9.2f}{c18:>+9.2f}{fills:>7}{fr}{pc:>7}{inv:>8.0f}{len(open_iv):>6}  {tag}")
         out[arm] = dict(note=note, realized=round(real, 2),
                         cohort_from=a.cohort_from, cohort_pnl=c18,
                         merge_realized=(None if merge_real is None else round(merge_real, 2)),

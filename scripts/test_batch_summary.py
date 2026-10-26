@@ -53,6 +53,10 @@ def main():
             assert len(bs.load_batches()) == 1, 'complete report rejected'
             open(base + '.done.json', 'w').write('{bad')
             assert len(bs.load_batches()) == 0, 'corrupt marker accepted'
+            os.remove(base + '.done.json')
+            os.remove(base + '.txt')
+            os.makedirs(base + '.txt')
+            assert len(bs.load_batches()) == 0, 'directory report accepted'
         finally:
             os.chdir(real)
     p = bs.parse_report(REPORT)
@@ -80,7 +84,8 @@ def main():
     ok, why = bs.conclusion_ready([row('a'), row('b'), row('c'), row('d')])
     assert ok, why
     # legacy 10-14 style batch (no c1/accept fields) + 3 modern good ones
-    legacy = dict(cohort='legacy', sym_realized=1.0, vg_realized=0.5, delta=0.5,
+    legacy = dict(cohort='2026-10-14T12:00:00Z', sym_realized=1.0,
+                  vg_realized=0.5, delta=0.5,
                   delta_verdict='SYMMETRIC WINS', coverage_pct=100.0)
     ok, why = bs.conclusion_ready([legacy, row('b'), row('c'), row('d')])
     assert ok, why
@@ -95,9 +100,16 @@ def main():
     bad2 = row('f'); bad2['accept'] = '5/6'
     ok, why = bs.conclusion_ready([legacy, row('b'), row('c'), bad2])
     assert not ok and 'acceptance' in why, why
+    no_c1 = row('2026-10-16T12:00:00Z', c1=False)
+    ok, why = bs.conclusion_ready([legacy, row('b'), row('c'), no_c1])
+    assert not ok and 'criterion1' in why, why
     # A modern batch with no acceptance block must fail, not be ignored.
     modern_no = row('2026-10-15T12:00:00Z', acc=False)
     ok, why = bs.conclusion_ready([legacy, row('b'), row('c'), modern_no])
+    assert not ok and 'acceptance' in why, why
+    missing_acc = row('2026-10-17T12:00:00Z')
+    missing_acc.pop('accept')
+    ok, why = bs.conclusion_ready([legacy, row('b'), row('c'), missing_acc])
     assert not ok and 'acceptance' in why, why
     cov = row('g'); cov['coverage_pct'] = 99.0
     ok, why = bs.conclusion_ready([row('a'), row('b'), row('c'), cov])
@@ -193,6 +205,10 @@ def main():
     ok, why = bs.final_gate(six)
     assert not ok and 'coverage' in why, why
     six[0]['coverage_pct'] = 100.0
+    zero = [dict(r) for r in six]
+    zero[0]['batch_delta'] = 0.0
+    ok, why = bs.final_gate(zero)
+    assert not ok and 'zero' in why, why
     # Criterion-1 verdict text is case-insensitive; a lowercase MODEL BETTER
     # must still trigger the recheck gate.
     flip = [dict(r) for r in six]

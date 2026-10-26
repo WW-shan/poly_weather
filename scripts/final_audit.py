@@ -65,17 +65,58 @@ def add(name, ok, detail):
     print(f"  [{'PASS' if ok else 'FAIL'}] {name:<16} {detail}", flush=True)
 
 
-def arms_verdict(rc, out):
+def arms_verdict(rc, out, expected=None):
     """Validate arms_readout output without treating an empty parse as success."""
+    def integrity_tag(line):
+        if '  ' in line:
+            return line.rsplit('  ', 1)[-1].strip()
+        parts = line.split()
+        return ' '.join(parts[1:]) if len(parts) > 1 else ''
+
     arm_lines = [l for l in out.splitlines() if l.startswith('data/shadow')]
     if not arm_lines:
         return False, 'no arm lines parsed'
     if rc != 0:
         return False, f'arms_readout rc={rc}'
-    bad_arms = [l for l in arm_lines if ' OK' not in l]
+    # arms_readout puts the integrity tag after the final two-space separator;
+    # "NOT OK" is two tokens and must not be mistaken for a clean "OK".
+    bad_arms = [l for l in arm_lines if integrity_tag(l) != 'OK']
     if bad_arms:
         return False, f"{len(bad_arms)} arm(s) not OK"
+    if expected is not None:
+        # Long arm paths can run past the fixed-width column and touch the
+        # policy text (e.g. ``data/shadow_c8s5cap $8000...``).  Match against
+        # the known prefixes instead of splitting the line.
+        got = set()
+        for line in arm_lines:
+            matches = [arm for arm in expected if line.startswith(arm)]
+            if matches:
+                got.add(max(matches, key=len))
+        missing = sorted(set(expected) - got)
+        if missing:
+            return False, f"missing arm(s): {missing}"
     return True, f"all {len(arm_lines)} OK"
+
+
+def criterion1_verdict(rows):
+    """Modern batches must carry criterion-1; 10-14 is the documented legacy."""
+    modern = [r for r in rows if r.get('cohort') not in LEGACY_ACCEPTANCE]
+    missing = [r['cohort'][:10] for r in modern
+               if 'c1_verdict' not in r]
+    if missing:
+        return False, f"missing criterion 1 in modern batches: {missing}"
+    flips = [r['cohort'][:10] for r in rows
+             if 'MODEL BETTER' in r.get('c1_verdict', '').upper()
+             and abs(r.get('c1_t') or 0) >= 2]
+    if flips:
+        return False, f"recheck required: {flips}"
+    return True, "no significant MODEL-better"
+
+
+def preflight_ready(rc, out):
+    """A non-zero exit or any line other than the terminal READY cannot pass."""
+    lines = [line.strip() for line in (out or '').splitlines() if line.strip()]
+    return rc == 0 and bool(lines) and lines[-1] == 'READY'
 
 
 def coverage_label(row):
@@ -118,11 +159,8 @@ def main():
     add('acceptance', ok_acc, acc_detail)
 
     # 4. criterion 1
-    flips = [r['cohort'][:10] for r in rows
-             if 'MODEL BETTER' in r.get('c1_verdict', '').upper()
-             and abs(r.get('c1_t') or 0) >= 2]
-    add('criterion 1', not flips, "no significant MODEL-better" if not flips
-        else f"recheck required: {flips}")
+    ok_c1, c1_detail = criterion1_verdict(rows)
+    add('criterion 1', ok_c1, c1_detail)
 
     # 5. batch deltas
     missing = [r['cohort'][:10] for r in rows if r.get('batch_delta') is None]
@@ -151,12 +189,15 @@ def main():
 
     # 10. arms
     rc, out = run(['python3', 'scripts/arms_readout.py'])
-    ok_arms, arms_detail = arms_verdict(rc, out)
+    import arms_readout as ar
+    expected_arms = {arm for arm, _note, _pol in ar.ARMS
+                     if os.path.exists(os.path.join(arm, 'state.json'))}
+    ok_arms, arms_detail = arms_verdict(rc, out, expected=expected_arms)
     add('arms', ok_arms, arms_detail)
 
     # 11. supervision
     rc, out = run(['python3', 'scripts/verdict_preflight.py'])
-    ready = 'READY' in out and 'FAIL' not in out
+    ready = preflight_ready(rc, out)
     add('supervision', ready, 'preflight READY' if ready else out.strip()[-200:])
 
     print("=" * 70)
