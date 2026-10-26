@@ -20,14 +20,15 @@
 > 7-of-8**、OOS **+$307.03 / 7.184c / 3-of-3**；72h 8 窗 **+$1,168.96 /
 > 5.906c / 7-of-8**、OOS **+$332.64 / 7.783c / 3-of-3**。37/37 独立审计
 > 0 错、4,515 maker fills、现金对账全过；两个窗口重跑逐字节一致。活跃
-> tape 全量语义复扫 0 错误；5 个后写入错误缓存已隔离，p_yes 账本按加载器
+> tape 全量语义复扫 0 错误；8 个后写入错误缓存已隔离（最后 3 个来自旧
+> adjudicate 进程，已用新代码重启），p_yes 账本按加载器
 > 语义去掉 3,200,308 条重复行。全量回归 **548 passed**。旧 resolutionfix
 > 证据隔离到
 > `_quarantine_2026-10-27/pre_settlementfix/`，更早 gracesettle 在
 > `_quarantine_2026-10-27/pre_resolutionfix/`，tickprovenance 在
 > `_quarantine_2026-10-27/pre_gracesettle/`；
 > 旧 1x B paper 账本隔离到 `_quarantine_2026-10-27/pre_queue_mult_1x/`，
-> 新 B paper 以 `queue_mult=2.0` 从空账本启动且 parity 通过；06:26 CST 已有
+> 新 B paper 以 `queue_mult=2.0` 从空账本启动且 parity 通过；06:42 CST 已有
 > **3 笔前向成交**，独立 fills 审计 0 违规，`final_audit` 只剩 forward gate
 > 和 CONCLUSION_READY 两项失败。仍 **NO-GO、不上真钱、不上杠杆、不改参数**。
 

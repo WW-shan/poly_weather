@@ -33,12 +33,12 @@ Polymarket 天气预测市场的量化研究。参考账户
 > `_quarantine_2026-10-27/pre_gracesettle/`；
 > 旧 1x B paper 账本隔离到 `_quarantine_2026-10-27/pre_queue_mult_1x/`，
 > 新 B paper 已在 03:16:55 CST 从空账本以 `queue_mult=2.0` 重启，配置指纹和
-> 报价行 parity 均通过；06:26 CST 已有 3 笔前向 paper maker 成交，独立
-> fills 审计 0 违规。06:17 CST 活跃数据复扫 741,658 gt / 128,697 trades /
-> 5,837,563 books / 1,478,257 universe_hist 行均 0 语义错误；10,818 个
-> raw-cache JSON 与 14,953 个 weather JSON 也 0 bad / 0 API error payload。
-> 5 个后写入的 `No orderbook exists` 缓存已隔离；活跃 p_yes 账本当前
-> **2,170,058** 个 last-write-wins 唯一键、0 重复。全量回归
+> 报价行 parity 均通过；06:42 CST 已有 3 笔前向 paper maker 成交，独立
+> fills 审计 0 违规。06:42 CST 活跃数据复扫 743,116 gt / 128,903 trades /
+> 5,847,441 books / 1,482,429 universe_hist 行均 0 语义错误；10,909 个
+> raw-cache JSON 与 14,955 个 weather JSON 也 0 bad / 0 API error payload。
+> 8 个后写入的 `No orderbook exists` 缓存已隔离；活跃 p_yes 账本当前
+> **2,173,528** 个 last-write-wins 唯一键、0 重复。全量回归
 > **548 passed**。仍 **NO-GO、不上真钱、不上杠杆、不改参数**。
 
 > **2026-10-22 重要更正：该账户不是盈利基准。** 资料页的 +$39.65K 是 realized-only（页面 tooltip 明确排除未平仓浮亏）；
@@ -421,7 +421,7 @@ fail closed。冻结快照中唯一一个连续 500 行块属于 Toronto 17°C�
 逐钱包 sweep 成交价、sleeve 分配守恒和未知 cause 校验后仍为 0 errors；
 新增末态现金对账后仍为 0 errors；全量回归 **548 passed**；
 B 结算彩排五路对账通过（34 条件，pay $1,948.07）。
-2026-10-27 06:26 CST 的 B paper/live 只读复核为 **7/7 行 exact**
+2026-10-27 06:42 CST 的 B paper/live 只读复核为 **7/7 行 exact**
 （missing/extra 0/0，off-grid/undersized/price-snapped 0/0，预算和 $500
 event cap 通过；05:52 CST 的快照为 9/9 exact）。旧 1x/mixed-config paper
 账本已经停止并隔离；新 B paper
