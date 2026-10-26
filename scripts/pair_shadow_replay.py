@@ -371,6 +371,67 @@ def _print_key(p):
             str(p.get('wallet') or '').lower(), str(p.get('side') or ''))
 
 
+def _ingest_delay(p):
+    """Exact print arrival delay when the collector recorded ``ingest_ts``.
+
+    Historical ``gt.jsonl`` rows predate the ingest timestamp.  New rows do
+    carry it, and the paper desk drops a print when processing it more than
+    two hours after the trade.  A replay must not silently keep a row whose
+    exact recorded arrival already proves paper invisibility.
+    """
+    if p.get('ingest_ts') is None:
+        return None
+    try:
+        return float(p['ingest_ts']) - float(p['ts'])
+    except (KeyError, TypeError, ValueError, OverflowError):
+        return None
+
+
+def realtime_print_keys(paths):
+    """Keys present in the real-time trade feed(s), not in inferred sweeps."""
+    keys = set()
+    for path in paths or ():
+        if not path or not os.path.exists(path):
+            continue
+        with open(path, encoding='utf-8') as fh:
+            for line in fh:
+                try:
+                    key = _print_key(json.loads(line))
+                except (TypeError, ValueError, json.JSONDecodeError):
+                    continue
+                if key is not None:
+                    keys.add(key)
+    return keys
+
+
+def exact_late_print_keys(paths, late_seconds=7200):
+    """Keys whose exact ``ingest_ts - ts`` proves paper lateness.
+
+    This complements :func:`late_gt_print_keys`: the old helper can only prove
+    lateness from a contiguous fetch block.  New tapes have a stronger signal.
+    A key observed on time in any source is retained, matching the paper's
+    key-level dedup.
+    """
+    late, ontime = set(), set()
+    for path in paths or ():
+        if not path or not os.path.exists(path):
+            continue
+        with open(path, encoding='utf-8') as fh:
+            for line in fh:
+                try:
+                    p = json.loads(line)
+                except (TypeError, ValueError, json.JSONDecodeError):
+                    continue
+                delay = _ingest_delay(p)
+                if delay is None:
+                    continue
+                key = _print_key(p)
+                if key is None:
+                    continue
+                (late if delay > float(late_seconds) else ontime).add(key)
+    return late - ontime
+
+
 def late_gt_print_keys(gt_path, start, end, realtime_paths=(), late_seconds=7200):
     """Keys the paper desk could not have seen within ``late_seconds``.
 
@@ -438,16 +499,37 @@ def late_gt_print_keys(gt_path, start, end, realtime_paths=(), late_seconds=7200
 
 
 def load_prints(start, end, keep, amap, paths=None,
-                paper_arrival_filter=False, print_late_seconds=7200):
+                paper_arrival_filter=False, print_late_seconds=7200,
+                require_arrival_proof=False):
     out = []
     paths = paths or ('data/tape/gt.jsonl', 'data/tape/trades.jsonl')
+    filter_arrival = bool(paper_arrival_filter or require_arrival_proof)
+    realtime = (realtime_print_keys(paths[1:])
+                if filter_arrival else set())
     late = (late_gt_print_keys(paths[0], start, end, realtime_paths=paths[1:],
                                late_seconds=print_late_seconds)
-            if paper_arrival_filter else set())
+            if filter_arrival else set())
+    if filter_arrival:
+        # A gt row without ingest_ts can still be linked by key to a trades
+        # row whose exact arrival proves it late.  Apply that stronger proof
+        # to the whole key set, not only to the row that carried ingest_ts.
+        late |= exact_late_print_keys(paths, late_seconds=print_late_seconds)
     for p in fm.load_prints(*paths, amap=amap):
         if p.get('ts', 0) < start or p.get('ts', 0) >= end:
             continue
-        if late and _print_key(p) in late:
+        key = _print_key(p)
+        delay = _ingest_delay(p)
+        # Exact arrival evidence is stronger than block inference.  The old
+        # frozen tape has no ingest_ts, so this leaves historical evidence
+        # byte-for-byte unchanged.
+        if filter_arrival and delay is not None and delay > float(print_late_seconds):
+            continue
+        if late and key in late:
+            continue
+        # In proof mode only a real-time-feed row or an exact ingest timestamp
+        # counts as evidence that the paper desk could have seen the print.
+        if (require_arrival_proof and delay is None
+                and key not in realtime):
             continue
         x = amap.get(p.get('asset'))
         if x and x[0] in keep:
@@ -1111,7 +1193,8 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                     ahead = bid_sz * queue_mult if queued else 0.0
                     sleeve_sizes = dict(row.get('sleeve_sizes') or {})
                     sleeves = list(row.get('sleeves') or sleeve_sizes)
-                    order = [px, sz, ahead, key, sleeve_sizes, sleeves]
+                    order = [px, sz, ahead, key, sleeve_sizes, sleeves,
+                             float(tk)]
                 new_persistent[key] = order
                 qmap[(cond, leg)].append(order)
             for key in list(qmap):
@@ -1199,7 +1282,14 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                         print_ts=fill_ts, cause='maker',
                         print_side=p.get('side'),
                         print_price=(pmin if p['side'] == 'SELL' else pmax),
-                        tick=float(tick_now.get(cond) or 0.001),
+                        # The quote engine prices on the book's tick grid.  The
+                        # universe snapshot can legitimately differ while a
+                        # tick migration is being observed, so keep both values:
+                        # `tick` validates the fill price; `universe_tick` is
+                        # the independent causal-audit signal.
+                        tick=float(order[6] if len(order) > 6 else
+                                   tick_now.get(cond) or 0.001),
+                        universe_tick=float(tick_now.get(cond) or 0.001),
                         quote_book_ts=qb.get('ts'),
                         quote_bid=qb.get(qleg + '_bid'),
                         quote_ask=qb.get(qleg + '_ask'),
@@ -1257,6 +1347,12 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
         acc = account_residuals(st['positions'], ends, settled, marks,
                                 settle_cutoff, event_of=event_of,
                                 stale_marks=stale_marks)
+        # Final-cutoff settlements occur after the cycle loop, so account for
+        # their cash and realized P&L here.  Without this, `cash` omitted every
+        # residual payout (48h/72h runs were short by the full final payout),
+        # even though the headline `total` was already correct via `settle_pnl`.
+        st['cash'] += acc.get('settle_payout', 0.0)
+        st['realized'] += acc.get('settle_pnl', 0.0)
         settle_pnl = intra_settle_pnl + acc['settle_pnl']
         mark_pnl = acc['mark_pnl']
         settled_cost = intra_settled_cost + acc['settled_cost']

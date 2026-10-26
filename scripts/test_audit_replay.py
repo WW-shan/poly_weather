@@ -102,7 +102,15 @@ def test_audit_rejects_non_causal_fill_tick():
     hist = {'c': [(1000.0, 0.001), (1030.0, 0.01)]}
     fill = dict(cond='c', cause='maker', tick=0.001, print_ts=1029.0)
     assert ar.causal_tick_error(fill, hist) is None
+    # A quote-book tick may differ from the universe tick during a migration;
+    # the explicit universe_tick is the causal signal, while tick prices the
+    # actual order.
+    fill.update(tick=0.01, universe_tick=0.001, cycle_ts=1029.0)
+    assert ar.causal_tick_error(fill, hist) is None
     fill['print_ts'] = 1030.0
+    fill['tick'] = 0.001
+    fill.pop('universe_tick', None)
+    fill.pop('cycle_ts', None)
     err = ar.causal_tick_error(fill, hist)
     assert err and 'tick' in err, err
     # A completion is a taker fill at the displayed ask, not a maker grid fill.
@@ -118,6 +126,30 @@ def test_audit_catches_a_summary_mismatch(tmp_path):
     p.write_text(json.dumps(payload))
     result = ar.audit_file(str(p), amap={}, event_of={})
     assert any('buy_sh' in err for err in result['errors']), result
+
+
+def test_audit_reconciles_cash(tmp_path):
+    payload = _payload()
+    payload['config'] = dict(exposure=100.0)
+    payload['summary']['cash'] = 101.0
+    p = tmp_path / 'replay.json'
+    p.write_text(json.dumps(payload))
+    result = ar.audit_file(str(p), amap={}, event_of={})
+    assert result['errors'] == [], result
+    assert result['rebuilt']['cash'] == 101.0, result
+    payload['summary']['cash'] = 100.5
+    p.write_text(json.dumps(payload))
+    result = ar.audit_file(str(p), amap={}, event_of={})
+    assert any('cash:' in err for err in result['errors']), result
+
+
+def test_replay_payload_filter_skips_aggregate_json(tmp_path):
+    replay = tmp_path / 'replay.json'
+    replay.write_text(json.dumps(_payload()))
+    aggregate = tmp_path / 'summary.json'
+    aggregate.write_text(json.dumps({'strict': {'total': 1.0}}))
+    assert ar.is_replay_payload(str(replay))
+    assert not ar.is_replay_payload(str(aggregate))
 
 
 def test_audit_matches_maker_fill_to_tape_print(tmp_path):

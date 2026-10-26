@@ -80,4 +80,6 @@ data/state/
 data/research/_frozen/
 data/research/_quarantine_*/
 data/research/end_horizon/final_audit_2026-10-26_frozen*/
+data/research/end_horizon/final_audit_*/
 data/DATA_QUALITY.json
+data/*.lock

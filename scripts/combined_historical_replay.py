@@ -278,6 +278,11 @@ def main():
                     help='drop gt-only sweeps whose fetch batch proves they '
                          'arrived after --print-late-seconds; matching rows '
                          'seen in the real-time trades tape are retained')
+    ap.add_argument('--require-arrival-proof', action='store_true',
+                    help='conservative lower bound: keep only prints with a '
+                         'real-time-feed match or an exact ingest_ts showing '
+                         'arrival within --print-late-seconds; unknown '
+                         'historical gt arrival times are dropped')
     ap.add_argument('--print-late-seconds', type=float, default=7200.0,
                     help='paper/live late-print cutoff (default 7200s)')
     ap.add_argument('--gate', action='store_true',
@@ -319,7 +324,8 @@ def main():
     prints = psr.load_prints(
         start, end, keep, amap, paths=(a.gt_file, a.trades_file),
         paper_arrival_filter=a.paper_arrival_filter,
-        print_late_seconds=a.print_late_seconds)
+        print_late_seconds=a.print_late_seconds,
+        require_arrival_proof=a.require_arrival_proof)
     pyes = (psr.load_pyes(start, end, keep, path=a.pyes_file)
             if a.gate else None)
     print(f'window {a.start} .. {a.end}: {len(books):,} books, '
@@ -428,6 +434,7 @@ def main():
                     settle_grace=a.settle_grace,
                     print_dedup_ts_cond=a.print_dedup_ts_cond,
                     paper_arrival_filter=a.paper_arrival_filter,
+                    require_arrival_proof=a.require_arrival_proof,
                     print_late_seconds=a.print_late_seconds,
                     vol24_lookup='causal_universe_hist_at_cycle',
                     vol_history_file=a.universe_hist_file,

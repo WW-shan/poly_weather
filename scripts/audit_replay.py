@@ -123,6 +123,16 @@ def close(a, b, tol=TOL):
     return abs(float(a) - float(b)) <= tol
 
 
+def is_replay_payload(path):
+    """True for a replay JSON payload, not an aggregate/metadata document."""
+    try:
+        d = json.load(open(path, encoding='utf-8'))
+    except (OSError, ValueError):
+        return False
+    return (isinstance(d, dict) and isinstance(d.get('fills'), list)
+            and isinstance(d.get('summary'), dict))
+
+
 def validate_settled_winners(settled, cache):
     """Compare every booked winner with the frozen settlement cache."""
     errors = []
@@ -176,10 +186,12 @@ def causal_tick_error(fill, tick_hist):
     if fill.get('cause') == 'completion' or fill.get('tick') is None:
         return None
     cond = str(fill.get('cond') or '')
-    raw_ts = fill.get('print_ts', fill.get('ts'))
+    raw_ts = fill.get('cycle_ts', fill.get('print_ts', fill.get('ts')))
     try:
         ts = float(raw_ts)
-        recorded = float(fill['tick'])
+        # New payloads distinguish the quote-book tick (used to price the
+        # order) from the independent universe tick (used for causality).
+        recorded = float(fill.get('universe_tick', fill['tick']))
     except (KeyError, TypeError, ValueError):
         return None
     if not cond or not tick_hist:
@@ -629,6 +641,15 @@ def audit_file(path, amap=None, event_of=None, resolution_times=None,
             errors.append(f'{name}: missing from summary')
         elif not close(got, want):
             errors.append(f'{name}: rebuilt={got:.12g} summary={want:.12g}')
+    cash = summary.get('cash')
+    exposure = cfg.get('exposure')
+    expected_cash = None
+    if cash is not None and exposure is not None:
+        expected_cash = (float(exposure) - buy_cost + merged_sets
+                         + settled_cost + settle_pnl)
+        if not close(expected_cash, cash):
+            errors.append(f'cash: rebuilt={expected_cash:.12g} '
+                          f'summary={float(cash):.12g}')
 
     total = summary.get('total')
     if total is not None and not close(realized + float(summary.get('mark_pnl') or 0), total):
@@ -731,7 +752,8 @@ def audit_file(path, amap=None, event_of=None, resolution_times=None,
                              mark_pnl=mark_pnl,
                              stale_mark_pnl=stale_mark_pnl,
                              unknown_cost=unknown_cost,
-                             max_inv=max_inv, max_event=max_event))
+                             max_inv=max_inv, max_event=max_event,
+                             cash=expected_cash))
 
 
 def main():
@@ -760,8 +782,12 @@ def main():
                          'winner and that the winner is definite')
     a = ap.parse_args()
     paths = list(a.paths)
+    for path in paths:
+        if not is_replay_payload(path):
+            ap.error(f'not a replay payload: {path}')
     for pattern in (a.glob or []):
-        paths.extend(sorted(glob.glob(pattern)))
+        paths.extend(sorted(p for p in glob.glob(pattern)
+                            if is_replay_payload(p)))
     # The audit file is itself evidence: its byte order must not depend on the
     # order in which the caller supplied --glob patterns.
     paths = sorted(set(paths))
@@ -787,7 +813,8 @@ def main():
             cfg = (json.load(open(path, encoding='utf-8')).get('config') or {})
         except Exception:
             continue
-        if not cfg.get('paper_arrival_filter'):
+        if not (cfg.get('paper_arrival_filter')
+                or cfg.get('require_arrival_proof')):
             continue
         gt_path = cfg.get('gt_file') or (a.prints[0] if a.prints else
                                          'data/tape/gt.jsonl')
@@ -798,9 +825,12 @@ def main():
                 float(cfg.get('print_late_seconds') or 7200))
         late_pair_by_path[path] = pair
         if pair not in late_by_cfg:
-            late_by_cfg[pair] = psr.late_gt_print_keys(
+            inferred = psr.late_gt_print_keys(
                 gt_path, 0, float('inf'), realtime_paths=(trades_path,),
                 late_seconds=pair[2])
+            exact = psr.exact_late_print_keys(
+                (gt_path, trades_path), late_seconds=pair[2])
+            late_by_cfg[pair] = inferred | exact
             print(f'late-print audit: {len(late_by_cfg[pair]):,} keys from '
                   f'{gt_path}', flush=True)
     books_by_path = {}

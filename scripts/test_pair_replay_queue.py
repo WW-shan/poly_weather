@@ -864,6 +864,32 @@ def test_merge_plus_residual_cost_reconciles_to_buys(monkeypatch):
     assert out['realized_total'] == 10.0, out
 
 
+def test_final_settlement_updates_cash_and_realized(monkeypatch, tmp_path):
+    cond, yes, no = 'c', 'Y', 'N'
+    quote = dict(side='BUY', token=no, price=0.80, size=10)
+
+    def fake_make_quotes(books, tok, vol, pys, st, tick=None, gate=None):
+        return [(1.0, cond, None, quote)]
+
+    monkeypatch.setattr(pr.shadow, 'make_quotes', fake_make_quotes)
+    book = dict(ts=1000, cond=cond, slug='x', yes_bid=0.18, yes_ask=0.20,
+                no_bid=0.80, no_ask=0.82, yes_bid_sz=0, no_bid_sz=100,
+                yes_ask_sz=100, no_ask_sz=100)
+    prints = [dict(ts=1001, cond=cond, asset=no, side='SELL',
+                   price=0.80, size=10)]
+    settled = tmp_path / 'settled.json'
+    settled.write_text(json.dumps({cond: {'yes': False, 'no': True}}))
+    out = pr.simulate(
+        {cond: (yes, no)}, {cond: 0.01}, {cond: 0.01}, {cond: 2000},
+        prints, [book], {yes: (cond, 'yes'), no: (cond, 'no')},
+        1000, 1060, 0.0, size=10.0, improve=0,
+        min_leg=0.0, max_leg=1.0, max_yes_mid=1.0,
+        settle_cutoff=3000, settled_path=str(settled))
+    assert out['settle_pnl'] == 2.0, out
+    assert out['cash'] == 8002.0, out
+    assert out['realized_total'] == 2.0, out
+
+
 def test_simulate_gives_quote_engine_parseable_end_dates(monkeypatch):
     cond, yes, no = 'c', 'Y', 'N'
     seen = {}
@@ -1354,6 +1380,59 @@ def test_paper_arrival_filter_drops_only_late_gt_only_prints(tmp_path):
     assert {p['asset'] for p in filtered} == {'fresh', 'realtime'}
 
 
+def test_exact_ingest_filter_and_arrival_proof_are_conservative(tmp_path):
+    """New tapes carry exact arrival; unknown historical arrival is not proof."""
+    gt = tmp_path / 'gt.jsonl'
+    trades = tmp_path / 'trades.jsonl'
+
+    def row(ts, cond, asset, ingest_ts=None, wallet='w1'):
+        out = dict(ts=ts, cond=cond, asset=asset, wallet=wallet,
+                   side='SELL', price=0.4, size=10)
+        if ingest_ts is not None:
+            out['ingest_ts'] = ingest_ts
+        return out
+
+    gt_rows = [
+        row(100, 'a', 'exact-late', ingest_ts=7401),
+        row(200, 'b', 'exact-fresh', ingest_ts=7300),
+        row(300, 'c', 'unknown'),
+        row(400, 'd', 'realtime-unknown'),
+        row(500, 'e', 'trades-late', ingest_ts=7800),
+    ]
+    trade_rows = [
+        row(400, 'd', 'realtime-unknown'),
+        row(500, 'e', 'trades-late', ingest_ts=7800),
+    ]
+    gt.write_text('\n'.join(json.dumps(r) for r in gt_rows) + '\n')
+    trades.write_text('\n'.join(json.dumps(r) for r in trade_rows) + '\n')
+    amap = {'exact-late': ('a', 'yes'), 'exact-fresh': ('b', 'yes'),
+            'unknown': ('c', 'yes'), 'realtime-unknown': ('d', 'yes'),
+            'trades-late': ('e', 'yes')}
+
+    plain = pr.load_prints(0, 10000, set('abcde'), amap,
+                           paths=(str(gt), str(trades)))
+    exact = pr.load_prints(
+        0, 10000, set('abcde'), amap, paths=(str(gt), str(trades)),
+        paper_arrival_filter=True, print_late_seconds=7200)
+    proof = pr.load_prints(
+        0, 10000, set('abcde'), amap, paths=(str(gt), str(trades)),
+        paper_arrival_filter=True, print_late_seconds=7200,
+        require_arrival_proof=True)
+
+    assert {p['asset'] for p in plain} == {
+        'exact-late', 'exact-fresh', 'unknown', 'realtime-unknown',
+        'trades-late'}
+    assert {p['asset'] for p in exact} == {
+        'exact-fresh', 'unknown', 'realtime-unknown'}
+    assert {p['asset'] for p in proof} == {
+        'exact-fresh', 'realtime-unknown'}
+    late = pr.exact_late_print_keys((str(gt), str(trades)), 7200)
+    assert late == {
+        (100.0, 'exact-late', 'w1', 'SELL'),
+        (500.0, 'trades-late', 'w1', 'SELL'),
+    }
+
+
 def test_simulate_uses_causal_tick_not_final_tick(tmp_path):
     cond, yes, no = 'c', 'Y', 'N'
     seen = []
@@ -1387,6 +1466,75 @@ def test_simulate_uses_causal_tick_not_final_tick(tmp_path):
     assert seen[1] == (1030, {cond: 0.001}), seen
     assert out['fills'] == 1, out
     assert out['fill_log'][0]['tick'] == 0.01, out['fill_log'][0]
+
+
+def test_fill_keeps_quote_tick_and_universe_tick_separate(tmp_path):
+    cond, yes, no = 'c', 'Y', 'N'
+    quote = dict(cond=cond, leg='yes', price=0.40, size=10.0, tick=0.01)
+
+    def quote_fn(books, tok, vol, pys, st, tick, remaining, max_quotes):
+        return [quote]
+
+    book = dict(ts=1000, cond=cond, slug='x', tick=0.01,
+                yes_bid=0.40, yes_ask=0.44, no_bid=0.56, no_ask=0.60,
+                yes_bid_sz=100, no_bid_sz=100, yes_ask_sz=100, no_ask_sz=100)
+    prints = [dict(ts=1001, cond=cond, asset=yes, side='SELL',
+                   price=0.40, size=10.0)]
+    settled = tmp_path / 'settled.json'
+    settled.write_text('{}')
+    out = pr.simulate(
+        {cond: (yes, no)}, {cond: 0.001}, {cond: 0.001}, {cond: 2000},
+        prints, [book], {yes: (cond, 'yes'), no: (cond, 'no')},
+        1000, 1060, 0.0, size=10.0, improve=0, min_leg=0.0,
+        max_leg=1.0, max_yes_mid=1.0, quote_fn=quote_fn,
+        settled_path=str(settled),
+        tick_hist={cond: [(1000, 0.001)]})
+    fill = out['fill_log'][0]
+    assert fill['tick'] == 0.01, fill
+    assert fill['universe_tick'] == 0.001, fill
+
+
+def test_fill_uses_the_matched_order_tick(tmp_path):
+    """A later quote row in the same cycle must not label this fill."""
+    cond_a, cond_b = 'a', 'b'
+    yes_a, no_a = 'YA', 'NA'
+    yes_b, no_b = 'YB', 'NB'
+    quotes = [
+        dict(cond=cond_a, leg='yes', price=0.40, size=10.0, tick=0.001),
+        dict(cond=cond_b, leg='yes', price=0.40, size=10.0, tick=0.01),
+    ]
+
+    def quote_fn(books, tok, vol, pys, st, tick, remaining, max_quotes):
+        return quotes
+
+    books = [
+        dict(ts=1000, cond=cond_a, slug='a', tick=0.001,
+             yes_bid=0.40, yes_ask=0.44, no_bid=0.56, no_ask=0.60,
+             yes_bid_sz=100, no_bid_sz=100, yes_ask_sz=100, no_ask_sz=100),
+        dict(ts=1000, cond=cond_b, slug='b', tick=0.01,
+             yes_bid=0.40, yes_ask=0.44, no_bid=0.56, no_ask=0.60,
+             yes_bid_sz=100, no_bid_sz=100, yes_ask_sz=100, no_ask_sz=100),
+    ]
+    prints = [dict(ts=1001, cond=cond_a, asset=yes_a, side='SELL',
+                   price=0.40, size=10.0)]
+    settled = tmp_path / 'settled.json'
+    settled.write_text('{}')
+    out = pr.simulate(
+        {cond_a: (yes_a, no_a), cond_b: (yes_b, no_b)},
+        {cond_a: 0.001, cond_b: 0.01},
+        {cond_a: 0.001, cond_b: 0.01},
+        {cond_a: 2000, cond_b: 2000},
+        prints, books,
+        {yes_a: (cond_a, 'yes'), no_a: (cond_a, 'no'),
+         yes_b: (cond_b, 'yes'), no_b: (cond_b, 'no')},
+        1000, 1060, 0.0, size=10.0, improve=0, min_leg=0.0,
+        max_leg=1.0, max_yes_mid=1.0, quote_fn=quote_fn,
+        settled_path=str(settled),
+        tick_hist={cond_a: [(1000, 0.001)], cond_b: [(1000, 0.01)]})
+    fill = out['fill_log'][0]
+    assert fill['cond'] == cond_a, fill
+    assert fill['tick'] == 0.001, fill
+    assert fill['universe_tick'] == 0.001, fill
 
 
 def test_quoted_conditions_are_sorted(tmp_path):
