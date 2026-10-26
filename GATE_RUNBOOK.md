@@ -10,7 +10,7 @@
 > including causal tick lookup, quote-then-settle ordering, and one post-print
 > merge pass, and the paper desk's 2h print-arrival rule.  They are historical
 > hypotheses only.  Current B evidence is
-> `data/research/end_horizon/final_audit_2026-10-26_frozen_paperarrival/`:
+> `data/research/end_horizon/final_audit_2026-10-27_frozen_tickprovenance/`:
 > strict 120h **1,794 fills / +$1,772.39 / 4.299c / 4-of-4**; strict 8w
 > **-$384.21 / 3-of-8**; 48h 8w **+$1,015.40 / 5.130c / 7-of-8**; 48h OOS
 > **+$272.98 / 6.387c / 3-of-3**; 72h 8w **+$1,168.96 / 5.906c / 7-of-8**;
@@ -25,6 +25,16 @@
 > 2026-10-23T16:30Z; only the three 10-23->24 OOS payloads changed (+2 sweeps,
 > +6 payload fills).  The old allow-list evidence is in
 > `_quarantine_2026-10-26/pre_fulluniverse_2026-10-26/`.
+
+> **2026-10-27 tick/cash supersession:** the 37-window replay was rerun from
+> the same frozen inputs after fixing final-cutoff settlement cash accounting
+> and maker quote-tick provenance.  All 37 economic payloads are unchanged;
+> 23/37 windows have a corrected end-of-run `cash` field.  The independent
+> audit now reconciles cash and remains **37/37, 0 errors**.  Current evidence
+> is `data/research/end_horizon/final_audit_2026-10-27_frozen_tickprovenance/`;
+> the prior directory is quarantined under
+> `_quarantine_2026-10-27/pre_tick_cash/`.  Forward gate dates and NO-GO are
+> unchanged.
 
 > **2026-10-26 19:26 CST gate recheck:** 10-23/10-24/10-25 are 159/159,
 > 135/135 and 30/30; settlement coverage is 100%.  `final_audit.py` is

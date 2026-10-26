@@ -742,12 +742,16 @@ python3 scripts/live.py \
   （3/8 正），严格 OOS 为 **-$154.11**（0/3 正）；48h/72h 的残仓 mark
   全部 stale，headline total 等于 realized，把 stale mark 加进去的
   +$1,222.26/+$1,201.31 只作诊断。证据：
-  `final_audit_2026-10-26_frozen_paperarrival/`（修复历史 `vol24` 与 tick
+  `final_audit_2026-10-27_frozen_tickprovenance/`（修复历史 `vol24` 与 tick
   前视、`max_mid` 配置、cycle mid history、报价/结算顺序、同周期合并时序、
   窗口内结算、paper 2h 迟到成交可见性、补充 settlement 快照和完整
   highest-temperature universe 后的 37/37 权威重跑；旧 allow-list 证据隔离到
   `_quarantine_2026-10-26/pre_fulluniverse_2026-10-26/`；旧 tickcausal 目录隔离到
   `pre_paper_arrival/`）。
+  2026-10-27 又从同一冻结输入重跑 37 窗，修复最终残仓 payout 未进入
+  `cash` 和 maker fill quote-tick provenance；经济字段 37/37 不变，现金
+  对账和独立审计 37/37 通过。旧 paper-arrival 目录隔离到
+  `_quarantine_2026-10-27/pre_tick_cash/`。
 - 仍 **NO-GO**。双 gate：120h **2026-10-30 18:27 CST**，30d
   **2026-11-24 18:27 CST**；`CONCLUSION_READY=false`，原因是
   **判据 1 方向不一致（10-21、10-22）**；`batch_summary.py` 的

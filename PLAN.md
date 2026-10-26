@@ -24,11 +24,18 @@
 > 前向样本只能标记为 mixed-config，不能当干净 gate 样本。`combined_shadow.py`
 > 现在拒绝把无配置指纹的旧账本领养为 2x；B 必须使用**新的 state 目录**。
 
+> **2026-10-27 01:30 CST 证据清理（当前）：** 37 窗从同一冻结磁带重跑，
+> 修复最终残仓 payout 未进入 `cash` 和 maker fill quote-tick provenance
+> 混用；经济字段 37/37 不变，causal tick、现金对账和独立审计均通过。
+> 当前证据为
+> `data/research/end_horizon/final_audit_2026-10-27_frozen_tickprovenance/`，
+> 旧目录隔离到 `_quarantine_2026-10-27/pre_tick_cash/`。仍 **NO-GO**。
+
 > **2026-10-26 paper-arrival 修复（当前）：** 在 causal tick、报价/结算
 > 顺序和同周期合并时序之后，又修复了 sweeper 迟到成交的 paper 可见性。
 > 8 个独立 fill sweep（27 条 payload fill）可证明晚于成交 2 小时且实时
 > `trades.jsonl` 未捕获；paper 会丢弃。当前有效结果是
-> `data/research/end_horizon/final_audit_2026-10-26_frozen_paperarrival/`：
+> `data/research/end_horizon/final_audit_2026-10-27_frozen_tickprovenance/`：
 > 严格 120h **4.299c / +$1,772.39 / 4/4 正 / 1,794 fills**、48h 8 窗
 > **5.130c / 7/8 正**、OOS **6.387c / 3/3 正**、72h 8 窗 **5.906c / 7/8
 > 正**、OOS **6.987c / 3/3 正 / 91.34%–100% coverage**；headline total 只含
@@ -2060,15 +2067,17 @@ RunAtLoad+KeepAlive)托管,跨登录/重启自动拉起;`nohup ... &` 在本机�
    不能用于新结论；旧 cutoff 目录、旧 fresh-mark 前目录、`.stale` 缓存和
    明确失效的回测目录已移入 `data/research/_quarantine_2026-10-25/` 与
    `_quarantine_2026-10-26/`。当前证据只认
-   `final_audit_2026-10-26_frozen_paperarrival/`。15:16 与 16:15 CST 写入的
+   `final_audit_2026-10-27_frozen_tickprovenance/`。15:16 与 16:15 CST 写入的
    2 个 API error cache 已分别隔离到
    `_quarantine_2026-10-26/error_payloads_2026-10-26_1516/` 与
    `_quarantine_2026-10-26/error_payloads_2026-10-26_1615/`；20:24 的 4 个
    同源错误缓存已隔离到 `error_payloads_2026-10-26_2024/`；活跃错误载荷为 0；
    49 个非标准转义历史 JSON 已备份到
    `_quarantine_2026-10-26/nonstandard_json_2026-10-26/` 并原地规范化为严格
-   JSON；00:05 CST 严格扫描 30,590 个 JSON/JSONL、24,818,090 行为 0 坏行、
-   0 重复键、0 NaN/Infinity、0 API error payload。10-23→24 非因果 OOS 的原始
+   JSON；2026-10-27 01:29 CST 严格扫描 30,872 个 JSON/JSONL、24,872,300 行为
+   0 坏行、0 重复键、0 NaN/Infinity、0 API error payload；00:56 新写入的 2 个
+   `No orderbook exists` 缓存已隔离到
+   `_quarantine_2026-10-27/error_payloads_2026-10-27_0126/`。10-23→24 非因果 OOS 的原始
    `done.json` 和清理窗口内重跑副本均已隔离，活跃目录只留无指标 marker。
    2,274 个 git 删除路径已全部匹配到隔离清单
    （0 unmatched）；补记了 46 个 `.stale` 天气缓存和 `calib.jsonl`。

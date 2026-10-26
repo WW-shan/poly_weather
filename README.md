@@ -273,13 +273,13 @@ Open-Meteo 与 NOAA 的接口可直连。
 | `data/weather/` | 城市表/预报/档位概率 |
 | `data/shadow/` | 影子盘状态与事件 |
 
-## 2026-10-26 数据审计状态
+## 2026-10-27 数据审计状态
 
 `gt.jsonl` 已清除 63,138 条 condition 污染/重复成交，sweeper 现在逐笔校验
 asset 归属；B 历史回测统一使用冻结磁带
 `data/research/_frozen/tape_20261025T1850Z/` 和 Gamma `closedTime`。
 当前证据为
-`data/research/end_horizon/final_audit_2026-10-26_frozen_paperarrival/`：
+`data/research/end_horizon/final_audit_2026-10-27_frozen_tickprovenance/`：
 该 37 窗重跑修复了 `universe_hist.vol24` 历史前视、`max_mid` 配置未生效、
 `_mid_hist` 采样时点、窗口内结算，并进一步修复了 **tick 历史前视**、
 **报价/结算顺序**、**同周期合并时序**和 **sweeper 迟到成交的 paper 可见性**。
@@ -292,6 +292,13 @@ fill sweep；paper 会丢弃这些 print。旧 `tickcausal` 目录已隔离到
 `data/research/_quarantine_2026-10-26/pre_paper_arrival/`。新目录的
 4,515 笔成交中 **0 笔**违反 paper 2h 可见性；采集器现在为每条新成交写入
 `ingest_ts`，未来磁带不再依赖推断。
+
+2026-10-27 的严格代码复核又发现并修复了两个 payload 问题：最终 cutoff 的
+残仓结算已计入 `total`，但未计入运行末 `cash`；maker 成交的 quote tick
+可能与 causal universe tick 混用。37 窗已从同一冻结输入完整重跑，经济字段
+**37/37 完全不变**；23/37 窗口的 `cash` 修正 **$50.21–$3,365.36**，4,515
+笔 maker 成交均带独立 quote/universe tick。旧目录已隔离到
+`data/research/_quarantine_2026-10-27/pre_tick_cash/`，只能作审计对照。
 
 本次还把历史证据从 5,954 条 allow-list 修正为完整最高温 universe（冻结
 快照 7,091 条），因为 paper/live 没有 allow-list。多出的 1,137 个条件全部
@@ -323,12 +330,14 @@ fresh mark -$411.46），严格 OOS total 为 **-$154.11**（189 fills）。120h
 旧 `final_audit_2026-10-26_frozen/` 已隔离到
 `data/research/_quarantine_2026-10-26/pre_fresh_mark/`。
 旧全结算 7.24c/7.34c 和旧 cutoff 目录已隔离为上限/错误对照。
-2026-10-27 00:05 CST 的最终活跃树复扫：30,590 个 JSON/JSONL 单元、
-24,818,090 行，
+2026-10-27 01:29 CST 的最终活跃树复扫：30,872 个 JSON/JSONL 单元、
+24,872,300 行，
 **0 bad JSON、0 duplicate key、0 non-finite、0 API error payload**；
-实时 tape 点快照（gt 725,220 / trades 125,982 / books 5,691,022 行）另检
+实时 tape 点快照（gt 730,277 / trades 126,713 / books 5,722,404 行）另检
 asset→condition 错配 0、full key 重复 0、越界价格/尺寸/side 0、crossed book 0。
-20:24 的 4 个和 23:50 的 1 个同源 `No orderbook exists` 错误缓存均已隔离。
+20:24 的 4 个、23:50 的 1 个和 00:56 新写入的 2 个同源
+`No orderbook exists` 错误缓存均已隔离；00:56 的两个在
+`_quarantine_2026-10-27/error_payloads_2026-10-27_0126/`。
 49/49 个规范化文件与隔离原件在 `pmlib.INVALID` 解析后语义相等；2,274 个
 tracked deletion 全部有隔离清单。`target_closed.jsonl` / `target_open.jsonl`
 分别为 58,678 / 21,998 行，0 重复 asset、0 越界价格/尺寸；open 中 297 个
@@ -338,8 +347,8 @@ tracked deletion 全部有隔离清单。`target_closed.jsonl` / `target_open.js
 独立 `audit_replay.py` 为 **37/37 audited, 0 errors**，并独立重建因果 tick：
 **4,515/4,515 笔成交 tick 一致、0 缺失、0 笔 paper 不可见迟到成交**；
 新增 maker 报价簿时间/bid-ask、print side/leg 和逐钱包 print 容量校验后仍为
-0 errors；全量回归 **497 passed**；B 结算彩排五路对账通过（34 条件，
-pay $1,948.07）。
+0 errors；新增末态现金对账后仍为 0 errors；全量回归 **503 passed**；
+B 结算彩排五路对账通过（34 条件，pay $1,948.07）。
 B paper/live 报价计划 parity exact=true（18:27 CST dry-run rows/kept 均 12，
 逐行一致，行数随行情变化）；B paper 到 00:07 CST 为 **258 fills / 44 个累计持仓
 （40 未平仓）**，库存成本 **$2,509.95**、realized **+$37.70**、market equity

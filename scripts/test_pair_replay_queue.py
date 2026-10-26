@@ -682,7 +682,7 @@ def test_future_settle_cutoff_requires_resolution_times():
 def test_replay_effective_config_matches_audited_windows():
     """The historical evidence must reproduce the sleeve config it claims."""
     base = ('data/research/end_horizon/'
-            'final_audit_2026-10-26_frozen_paperarrival')
+            'final_audit_2026-10-27_frozen_tickprovenance')
     configs_path = os.path.join(base, 'window_configs.json')
     if not os.path.exists(configs_path):
         pytest.skip('local frozen replay evidence is not present')

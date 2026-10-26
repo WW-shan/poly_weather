@@ -1,5 +1,18 @@
 # CONCLUSION(工作稿)— 天气做市项目最终结论
 
+> **2026-10-27 01:30 CST 证据清理（最新）：** 37 窗 B 历史证据已从同一
+> 冻结磁带重跑。修复了最终 cutoff 残仓 payout 未进入运行末 `cash`，以及
+> maker fill 的 quote tick 可能被本周期最后一行覆盖的问题；`audit_replay.py`
+> 新增现金对账和 aggregate-JSON 过滤。37/37 经济字段不变，23/37 窗口的
+> `cash` 修正 **$50.21–$3,365.36**，4,515 笔 maker 成交均带独立
+> quote/universe tick。当前证据为
+> `data/research/end_horizon/final_audit_2026-10-27_frozen_tickprovenance/`；
+> 旧目录隔离到 `_quarantine_2026-10-27/pre_tick_cash/`。全量回归
+> **503 passed**；活跃树 30,872 个 JSON/JSONL、24,872,300 行严格复扫为
+> 0 bad / 0 duplicate / 0 non-finite / 0 API error payload；00:56 新写入的
+> 2 个 `No orderbook exists` 缓存已隔离，`.json` 复扫归零。仍 **NO-GO、
+> 不上真钱、不上杠杆、不改参数**。
+
 > **2026-10-26 19:26 CST 门禁复核（最新）：** 10-23/10-24/10-25 已分别达到
 > **159/159、135/135、30/30**，settlement coverage 全部通过。但
 > `final_audit.py` 现在是 **4 个失败**：live forward gates（120h 未过）、
@@ -844,7 +857,7 @@ warsaw −$19.8、seoul −$17.8)→ 若翻向,是**库存/剩仓规模**而非�
 - `gt.jsonl` 清理：720,317 行；重写 63,138 条错误 condition，删除 63,138
   条重复成交。当前研究快照 662,480 行；asset→condition 不一致和完整键重复
   均为 0。
-- 全量回归：**497 passed**；B 结算彩排五路对账通过（34 条件，pay
+- 全量回归：**503 passed**；B 结算彩排五路对账通过（34 条件，pay
   $1,948.07）；B ledger 0 mismatch / 0 stale / 0 duplicate；
   paper/live planner parity exact=true（逐行一致，行数随行情变化）；
   live dry-run kept，预算/event cap 通过；B 最近 120 分钟的 5 笔前向成交
@@ -892,7 +905,7 @@ mark 加进去的 +$1,222.26/+$1,201.31 只能当诊断值。所有窗口使用�
 4,515 笔成交中 **0** 笔使用未来 tick、**0** 笔缺失 tick、**0** 笔违反
 paper 2h 可见性。120h 共记录 455 次窗口内结算，释放成本 $26,341.00、
 结算 PnL +$2,121.28。当前证据目录：
-`data/research/end_horizon/final_audit_2026-10-26_frozen_paperarrival/`；
+`data/research/end_horizon/final_audit_2026-10-27_frozen_tickprovenance/`；
 这是同时修复历史 `vol24` 与 tick 前视、`max_mid` 配置、cycle 边界 mid
 history、报价/结算顺序、同周期合并时序、窗口内结算和 sweeper 迟到成交
 可见性后的 37/37 重跑。相对 tickcausal 有 13/37 经济字段变化；其中 34 个

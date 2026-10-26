@@ -1,5 +1,14 @@
 # 阶段性结论 (2026-10-13)
 
+> **2026-10-27 01:30 CST 证据清理（最新）：** 37 窗 B 历史证据已从同一冻结
+> 磁带重跑。最终 cutoff 残仓 payout 现在进入运行末 `cash`；maker fill 的
+> quote tick 不再复用本周期最后一行的值。独立审计新增现金对账，37/37
+> 通过；经济字段 37/37 不变，23/37 窗口 `cash` 修正 $50.21–$3,365.36。
+> 当前证据为
+> `data/research/end_horizon/final_audit_2026-10-27_frozen_tickprovenance/`，
+> 旧目录隔离到 `_quarantine_2026-10-27/pre_tick_cash/`。全量回归
+> **503 passed**。仍 **NO-GO、不上真钱、不上杠杆、不改参数**。
+
 > **2026-10-26 16:31 CST 门禁复核（最新）：** 10-23/10-24/10-25 已分别达到
 > **159/159、135/135、30/30**；LA 58-59F 于 16:19 CST closed No=1，
 > winner 与 `settled_cache` 一致，post_settle final marker 为 ACCEPTED（6/6）。
@@ -22,15 +31,15 @@
 > 样本只能标记为 mixed-config，不能当干净 gate 样本。`combined_shadow.py`
 > 现在拒绝把无配置指纹的旧账本领养为 2x；B 必须使用**新的 state 目录**。
 
-> **2026-10-26 paper-arrival 修复（当前）：** 在 causal tick、报价/结算
+> **2026-10-26 paper-arrival 修复（历史）：** 在 causal tick、报价/结算
 > 顺序和同周期合并时序之后，又修复了 sweeper 迟到成交的 paper 可见性。
 > 8 个独立 fill sweep（27 条 payload fill）可证明晚于成交 2 小时且实时
 > `trades.jsonl` 未捕获；paper 会丢弃。严格 120h 为
 > **+$1,772.39 / 4.299c / 4/4 正 / 1,794 fills**，严格 8 窗 total
-> **-$384.21 / 3/8 正**，严格 OOS **-$132.20 / 0/3 正**；48h OOS 为
-> **+$272.98 / 6.672c**，72h OOS 为 **+$298.60 / 7.298c / 100%
+> **-$384.21 / 3/8 正**，严格 OOS **-$154.11 / 0/3 正**；48h OOS 为
+> **+$272.98 / 6.387c**，72h OOS 为 **+$298.60 / 6.987c / 91.34%–100%
 > coverage**。旧 tickcausal 目录隔离到 `pre_paper_arrival/`；独立审计
-> **37/37 audited, 0 errors**，4,509 笔成交因果 tick 全部一致且 0 笔违反
+> **37/37 audited, 0 errors**，4,515 笔成交因果 tick 全部一致且 0 笔违反
 > 2h 可见性。采集器现在写入 `ingest_ts`。仍 **NO-GO、不上真钱、不上杠杆、
 > 不改参数**。
 
@@ -17745,7 +17754,7 @@ bootstrap（$7.5K cap，未决成本首日扣除；不含盘中 mark）：
   `data/research/_quarantine_2026-10-26/pre_fresh_mark/`；它虽然用了
   cutoff 时点，但仍允许任意老的盘口进入 headline，48h/72h 的残仓 mark
   全部是 stale。当前有效目录是
-  `data/research/end_horizon/final_audit_2026-10-26_frozen_paperarrival/`。
+  `data/research/end_horizon/final_audit_2026-10-27_frozen_tickprovenance/`。
 - 配对补腿修复后，用同一冻结快照重跑 37/37 窗口：`fills`、`settled`、
   effective config 和全部财务字段逐项一致；只有 13/37 窗口的报价行数变化。
   但该 pairfix 结果本身又被 `vol24` 因果快照修复取代：37/37 报价数、25/37
@@ -17819,7 +17828,7 @@ wallet sweep dedup。该次运行把 `settle-cutoff` 固定为 2026-10-27T12:00Z
    `data/research/_frozen/tape_20261025T1850Z/`（含 tape、pyes、settled、
    resolution sidecar 和 allow-list），SHA256/行数见其 `manifest.json`。
 
-当前证据：`data/research/end_horizon/final_audit_2026-10-26_frozen_paperarrival/`。
+当前证据：`data/research/end_horizon/final_audit_2026-10-27_frozen_tickprovenance/`。
 该目录在历史 `vol24` 前视、`max_mid`、cycle 边界 `_mid_hist`、窗口内结算
 之外，又修复了 **tick 历史前视、报价/结算顺序、同周期合并时序和 paper
 2h 迟到成交可见性**，并用补充 settlement 快照修复 8 个漏掉 `closedTime`
@@ -17829,7 +17838,7 @@ wallet sweep dedup。该次运行把 `settle-cutoff` 固定为 2026-10-27T12:00Z
 **10/37 payload 经济字段变化**。进一步的 arrival 审计发现 8 个独立
 fill sweep（27 条 payload fill）只在 `gt.jsonl` 中晚于成交 2 小时到达，
 实时 `trades.jsonl` 未捕获；paper 会丢弃，因此本轮将其排除。独立
-`audit_replay.py` 为 37/37 audited、0 errors，4,509 笔成交的因果 tick
+`audit_replay.py` 为 37/37 audited、0 errors，4,515 笔成交的因果 tick
 全部一致且无缺失、0 笔违反 2h 可见性。旧 tickcausal 目录已隔离到
 `data/research/_quarantine_2026-10-26/pre_paper_arrival/final_audit_2026-10-26_frozen_tickcausal/`；
 更早的 cycle/settle、max_mid、`vol24`、pairfix 和 fresh-mark 目录仍在各自
@@ -17840,7 +17849,7 @@ fill sweep（27 条 payload fill）只在 `gt.jsonl` 中晚于成交 2 小时到
 | 口径 | fills | 股数 | 买入成本 | realized | fresh mark | total | stale mark | total incl. stale | edge | total 正窗 |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | 8 窗 | 718 | 19,793.56 | $16,211.60 | **+$27.25** | -$411.46 | **-$384.21** | -$33.39 | -$417.60 | 0.138c | 3/8 |
-| OOS 10-13/22/23 | 187 | 4,091.21 | $3,390.26 | **+$3.79** | -$135.99 | **-$132.20** | +$11.79 | -$120.41 | 0.093c | 0/3 |
+| OOS 10-13/22/23 | 189 | 4,273.84 | $3,538.84 | **+$3.79** | -$157.91 | **-$154.11** | +$11.79 | -$142.32 | 0.089c | 0/3 |
 | 120h ×4 | 1,794 | 50,858.19 | $41,619.98 | **+$2,186.31** | -$413.91 | **+$1,772.39** | +$191.49 | +$1,963.89 | **4.299c** | 4/4 |
 
 - 24h 窗口的 low sleeve 持有 24–48h 到期仓位，窗口结束时大多未结算；因此
@@ -17857,7 +17866,7 @@ fill sweep（27 条 payload fill）只在 `gt.jsonl` 中晚于成交 2 小时到
   settlement、residual、max inventory、event cap，并从 books 独立重建
   cutoff 的 fresh/stale/unknown mark；同时逐笔核对 print provenance、报价
   盘口、book age、因果 tick、post-only、mark cutoff：**37/37 窗口 OK**。
-- 全量回归 `python3 -m pytest -q scripts`：**483 passed**；`compileall` 和
+- 全量回归 `python3 -m pytest -q scripts`：**503 passed**；`compileall` 和
   `git diff --check` 通过。另跑 14 个显式 `main()` 回归文件均通过。
 - 2026-10-26 18:26 CST 活跃树复扫：30,069 个 JSON + 288 个 JSONL、24,693,074
   行；严格解析同时拒绝重复键和 NaN/Infinity；49 个旧非标准转义 JSON 全部可由
@@ -17888,7 +17897,7 @@ fill sweep（27 条 payload fill）只在 `gt.jsonl` 中晚于成交 2 小时到
 | 口径 | fills | 股数 | 买入成本 | realized | fresh mark | total | stale mark | total incl. stale | edge | total 正窗 |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | 8 窗 + 48h | 718 | 19,793.56 | $16,211.60 | **+$1,015.40** | $0 | **+$1,015.40** | +$206.85 | +$1,222.26 | **5.130c** | **7/8** |
-| OOS 10-13/22/23 + 48h | 187 | 4,091.21 | $3,390.26 | **+$272.98** | $0 | **+$272.98** | +$25.39 | +$298.37 | **6.672c** | **3/3** |
+| OOS 10-13/22/23 + 48h | 189 | 4,273.84 | $3,538.84 | **+$272.98** | $0 | **+$272.98** | +$51.87 | +$324.85 | **6.387c** | **3/3** |
 
 - 8 窗唯一负窗仍是 10-21：**-$36.64 / -1.374c**。
 - 48h 的 due coverage 为 8 窗 **50.76%–100%**、OOS **89.31%–100%**；
@@ -17896,8 +17905,8 @@ fill sweep（27 条 payload fill）只在 `gt.jsonl` 中晚于成交 2 小时到
   都超过 `mark_max_age`，所以 headline total 等于 realized；stale mark
   只作诊断，不冒充 realized 或 fresh mark。
 - 72h 宽限敏感性：8 窗 **+$1,168.96 / 5.906c / 7/8 正**，OOS
-  **+$298.60 / 7.298c / 3/3 正**；8 窗未决成本 $216.36，coverage
-  **90.74%–100%**；OOS 未决成本 $0、coverage 100%。72h 残仓也全是
+  **+$298.60 / 6.987c / 3/3 正**；8 窗未决成本 $216.36，coverage
+  **90.74%–100%**；OOS 未决成本 $148.58、coverage **91.34%–100%**。72h 残仓也全是
   stale mark，headline total 等于 realized。
 - 48h/72h 宽限不是 120h/30d gate，也不改变 B 前向样本仍不足的事实。
 - 旧 `final_audit_2026-10-26_cutoff*` 的 5.580c/7.113c/coverage=1.0
@@ -17950,8 +17959,8 @@ fill sweep（27 条 payload fill）只在 `gt.jsonl` 中晚于成交 2 小时到
 
 **最终判定：NO-GO。** 冻结磁带上严格 cutoff 的 120h 历史 edge 为
 **4.299c、4/4 正 / +$1,772.39**；48h 宽限的 8 窗为 **5.130c、7/8 正**，OOS
-**6.672c、3/3 正**；72h 8 窗为 **5.906c、7/8 正**，OOS **7.298c、
-3/3 正、100% coverage**。但严格 8 窗 headline
+**6.387c、3/3 正**；72h 8 窗为 **5.906c、7/8 正**，OOS **6.987c、
+3/3 正、91.34%–100% coverage**。但严格 8 窗 headline
 total 只有 3/8 正、严格 OOS 0/3 正，真实前向为 244 fills / 41 个持仓且
 进程仍是旧配置语义、双 gate 未过、
 48h/72h 覆盖率也未满；不能据此解锁实盘。旧 7.24c / 7.34c / 全结算

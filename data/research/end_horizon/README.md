@@ -1,10 +1,10 @@
 # Time-to-end replay (2026-10-23)
 
-> **2026-10-26 paper-arrival supersession (current):** every `*_2026-10-25`
+> **2026-10-27 tick/cash supersession (current):** every `*_2026-10-25`
 > result below predates the clean frozen tape and all paper/live parity fixes.
 > Treat those numbers as historical hypotheses, not valid B evidence.  The
 > current valid B evidence is
-> `final_audit_2026-10-26_frozen_paperarrival/`, the 37-window rerun using one
+> `final_audit_2026-10-27_frozen_tickprovenance/`, the 37-window rerun using one
 > immutable tape snapshot, causal per-cycle `universe_hist.vol24` and tick
 > lookups, the 0.70 YES-mid cap, cycle-boundary `_mid_hist`, paper/live
 > quote-then-settle ordering, one post-print merge pass, and in-window
@@ -13,8 +13,13 @@
 > `data/research/_frozen/resolution_20261026T0450Z/` and marks only fresh books
 > at the cutoff.  It also applies the paper desk's 2h print-arrival rule using
 > the sweeper fetch-batch lower bound, retaining matching real-time
-> `trades.jsonl` rows.  All 4,509 fills have causal ticks, zero fills use a
+> `trades.jsonl` rows.  All 4,515 fills have causal ticks, zero fills use a
 > provably paper-invisible late print, and the independent audit is 37/37 OK.
+> The 2026-10-26 paper-arrival run is superseded because final-cutoff residual
+> settlement payouts were missing from the end-of-run `cash` field and maker
+> fills lacked explicit quote-tick provenance; the rerun has 37/37 unchanged
+> economic fields and 37/37 cash reconciliation.  It is quarantined under
+> `data/research/_quarantine_2026-10-27/pre_tick_cash/`.
 > The previous tickcausal run is quarantined under
 > `data/research/_quarantine_2026-10-26/pre_paper_arrival/`; earlier max_mid,
 > cycle/settle, `vol24`, tick and pairfix runs remain under their older
