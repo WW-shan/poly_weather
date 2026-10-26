@@ -46,21 +46,15 @@ def http_json(url, out, force=False, timeout=25):
     # disagreements in the append-only ledger.  Publish the response atomically.
     tmp = f'{out}.{os.getpid()}.{time.time_ns()}.tmp'
     try:
+        d = json.loads(r.stdout)
+        if is_error_payload(d):
+            raise ValueError('API error payload')
         with open(tmp, 'wb') as fh:
             fh.write(r.stdout)
         os.replace(tmp, out)
-    except OSError:
-        try: os.remove(tmp)
-        except OSError: pass
-        return None
-    try:
-        d = json.load(open(out))
-        if is_error_payload(d):
-            os.remove(out)
-            return None
         return d
-    except Exception:
-        try: os.remove(out)
+    except (OSError, ValueError, json.JSONDecodeError):
+        try: os.remove(tmp)
         except OSError: pass
         return None
 

@@ -187,6 +187,11 @@ def main():
             fh.write('{"error": true, "reason": "The service is overloaded"}')
         assert weather.http_json('http://example.invalid/fc', wx) is None
         assert not os.path.exists(wx), 'stale weather error cache survived'
+        with open(wx, 'w') as fh:
+            json.dump({'ok': True, 'hourly': {'time': []}}, fh)
+        assert weather.http_json('http://example.invalid/fc', wx, force=True) is None
+        assert json.load(open(wx)) == {'ok': True, 'hourly': {'time': []}}, (
+            'failed forced refresh must not replace the last good cache')
     finally:
         weather.subprocess.run = real_weather_run
     print("weather error response rejected      : OK")
