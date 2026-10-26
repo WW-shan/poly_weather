@@ -627,8 +627,11 @@ def load_universe(path=None):
     for attempt in range(3):
         try:
             uni = json.load(open(path))
+            if not isinstance(uni, list):
+                raise ValueError('universe is not a list')
             break
         except Exception as e:
+            uni = None
             if attempt == 0:
                 print(f"universe.json unreadable ({e}); retrying", flush=True)
             time.sleep(1.0)
@@ -640,14 +643,32 @@ def load_universe(path=None):
         uni = _UNI_LAST['uni']
     _UNI_LAST['uni'] = uni
     tok, vol, tick = {}, {}, {}
+    clean = []
     for r in uni:
-        tok[r['conditionId']] = (r['yes'], r['no'])
-        vol[r['conditionId']] = r.get('vol24', 0)
+        if not isinstance(r, dict):
+            continue
+        cond, yes, no = r.get('conditionId'), r.get('yes'), r.get('no')
+        if not cond or yes is None or no is None:
+            continue
+        try:
+            vol24 = float(r.get('vol24', 0) or 0)
+        except (TypeError, ValueError, OverflowError):
+            vol24 = 0.0
+        try:
+            row_tick = float(r.get('tick') or 0.001)
+        except (TypeError, ValueError, OverflowError):
+            row_tick = 0.001
+        row = dict(r, vol24=vol24, tick=row_tick)
+        clean.append(row)
+        tok[cond] = (yes, no)
+        vol[cond] = vol24
         # the market's real tick (0.001 or 0.01).  Books do NOT carry it, so it
         # must come from the universe or live orders land off-grid and are rejected.
-        tick[r['conditionId']] = r.get('tick') or 0.001
-        if 'end' in r: tok.setdefault('_end', {}).setdefault(r['conditionId'], r['end'])
-    return uni, tok, vol, tick
+        tick[cond] = row_tick
+        if 'end' in r:
+            tok.setdefault('_end', {}).setdefault(cond, r['end'])
+    _UNI_LAST['uni'] = clean
+    return clean, tok, vol, tick
 
 _PYES_STALE_WARN = {'at': 0.0}
 
@@ -669,13 +690,26 @@ def load_pyes(max_age=2700):
             d = json.load(open(path))
         except Exception:
             continue
+        if not isinstance(d, dict) or not isinstance(d.get('rows'), list):
+            continue
         age = time.time() - os.path.getmtime(path)
         if age > max_age and time.time() - _PYES_STALE_WARN['at'] > 600:
             print(f'p_yes snapshot stale ({age / 60:.0f}min); '
                   f'using {os.path.basename(path)} until weather_daemon refreshes',
                   flush=True)
             _PYES_STALE_WARN['at'] = time.time()
-        return {r['cond']: r['p_yes'] for r in d.get('rows', [])}, d
+        out = {}
+        for row in d['rows']:
+            if not isinstance(row, dict):
+                continue
+            cond, p = row.get('cond'), row.get('p_yes')
+            try:
+                p = float(p)
+            except (TypeError, ValueError, OverflowError):
+                continue
+            if cond and 0.0 <= p <= 1.0:
+                out[str(cond)] = p
+        return out, d
     return {}, {}
 
 # ---------------------------------------------------------------- fills

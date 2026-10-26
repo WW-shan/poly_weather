@@ -44,10 +44,42 @@ def test_load_universe_fallback():
         uni3, tok3, vol3, tick3 = shadow.load_universe()
         assert uni3 == [] and tok3 == {} and vol3 == {} and tick3 == {}, (uni3, tok3)
         assert shadow._UNI_LAST['uni'] is None, "corrupt data must not be cached"
+        atomic_write_json('data/tape/universe.json', {'not': 'a list'})
+        uni4, tok4, vol4, tick4 = shadow.load_universe()
+        assert uni4 == [] and tok4 == {} and vol4 == {} and tick4 == {}, (uni4, tok4)
+        atomic_write_json('data/tape/universe.json', [
+            GOOD[0], {'conditionId': '0xbad'}, 'not-a-row'])
+        uni5, tok5, vol5, tick5 = shadow.load_universe()
+        assert len(uni5) == 1 and tok5['0xaaa'] == ('t1', 't2'), (uni5, tok5)
+        assert tok5['_end'] == {'0xaaa': '2026-10-15T12:00:00Z'}, tok5
+        assert vol5 == {'0xaaa': 1.0} and tick5 == {'0xaaa': 0.001}, (vol5, tick5)
     finally:
         os.chdir(real)
         shadow._UNI_LAST['uni'] = None
     print("load_universe: torn write -> last good copy; cold-corrupt skips cycle : OK")
+
+
+def test_load_pyes_skips_bad_rows():
+    d = tempfile.mkdtemp()
+    real = shadow.WDIR_
+    try:
+        shadow.WDIR_ = d
+        with open(os.path.join(d, 'probs_1.json'), 'w') as fh:
+            json.dump({'rows': [
+                dict(cond='c1', p_yes=0.25),
+                dict(cond='c2', p_yes='bad'),
+                dict(p_yes=0.5),
+                'not-a-row',
+            ]}, fh)
+        pys, raw = shadow.load_pyes()
+        assert pys == {'c1': 0.25}, (pys, raw)
+        with open(os.path.join(d, 'probs_2.json'), 'w') as fh:
+            json.dump(['not', 'an', 'object'], fh)
+        pys2, raw2 = shadow.load_pyes()
+        assert pys2 == {'c1': 0.25}, (pys2, raw2)
+    finally:
+        shadow.WDIR_ = real
+    print("load_pyes: bad rows skipped, older valid snapshot used : OK")
 
 
 def test_freeze_ends():
@@ -250,6 +282,7 @@ def test_tail_jsonl_never_replays_a_truncated_tape():
 
 def main():
     test_load_universe_fallback()
+    test_load_pyes_skips_bad_rows()
     test_freeze_ends()
     test_highest_only_filter()
     test_end_map_persisted_and_history_backfill()
