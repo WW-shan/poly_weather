@@ -19,7 +19,7 @@
 > 5.906c / 7-of-8**、OOS **+$332.64 / 7.783c / 3-of-3**。37/37 独立审计
 > 0 错、4,515 maker fills、现金对账全过；两个窗口重跑逐字节一致。活跃
 > tape 全量语义复扫 0 错误；5 个后写入错误缓存已隔离，p_yes 账本按加载器
-> 语义去掉 3,200,308 条重复行。全量回归 **532 passed**。旧 resolutionfix
+> 语义去掉 3,200,308 条重复行。全量回归 **533 passed**。旧 resolutionfix
 > 证据隔离到
 > `_quarantine_2026-10-27/pre_settlementfix/`，更早 gracesettle 在
 > `_quarantine_2026-10-27/pre_resolutionfix/`，tickprovenance 在

@@ -23,7 +23,7 @@
 > 且报价行 parity exact。新账本目前 **0 fills / 0 持仓**，所以 fill-level
 > 前向 parity 尚无样本；`final_audit.py` 为 **NOT READY（3 项失败：B fill
 > replay、live forward gates、live conclusion ready）**。120h/30d 前向 gate
-> 与 `CONCLUSION_READY` 仍未过；全量回归 **532 passed**。仍 **NO-GO、
+> 与 `CONCLUSION_READY` 仍未过；全量回归 **533 passed**。仍 **NO-GO、
 > 不上真钱、不上杠杆、不改参数**。
 
 ## 2026-10-25 17:xx 历史裁决（数字已被上文替代）

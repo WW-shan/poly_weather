@@ -20,7 +20,7 @@
 > **-$154.11 / 0-of-3 / maxDD $679.09**；48h 8 窗 **+$1,015.40 / 5.130c /
 > 7-of-8**、OOS **+$307.03 / 7.184c / 3-of-3**；72h 8 窗 **+$1,168.96 /
 > 5.906c / 7-of-8**、OOS **+$332.64 / 7.783c / 3-of-3**。37/37 audit 0 错；
-> **532 passed**。活跃 tape 的 gt/trades/books/universe_hist 全量语义复扫
+> **533 passed**。活跃 tape 的 gt/trades/books/universe_hist 全量语义复扫
 > 0 错误；5 个后写入的错误缓存已隔离，活跃 p_yes 账本已按 last-write-wins
 > 去掉 3,200,308 条重复行。B paper 已从空账本以 `queue_mult=2.0` 重启
 > （config_version=2，报价行 parity exact）；前向 gate 和

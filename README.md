@@ -34,7 +34,7 @@ Polymarket 天气预测市场的量化研究。参考账户
 > 报价行 parity 均通过。活跃 tape 复扫 740,526 gt / 128,372 trades /
 > 5,826,605 books / 1,476,173 universe_hist 行均 0 语义错误；5 个后写入的
 > `No orderbook exists` 缓存已隔离，活跃 p_yes 账本按加载器语义去重
-> 3,200,308 行。全量回归 **532 passed**。仍 **NO-GO、不上真钱、不上杠杆、
+> 3,200,308 行。全量回归 **533 passed**。仍 **NO-GO、不上真钱、不上杠杆、
 > 不改参数**。
 
 > **2026-10-22 重要更正：该账户不是盈利基准。** 资料页的 +$39.65K 是 realized-only（页面 tooltip 明确排除未平仓浮亏）；
@@ -410,7 +410,7 @@ fail closed。冻结快照中唯一一个连续 500 行块属于 Toronto 17°C�
 **4,515/4,515 笔成交 tick 一致、0 缺失、0 笔 paper 不可见迟到成交**；
 新增 maker 报价簿时间/bid-ask、print side/leg、逐钱包 print 容量、
 逐钱包 sweep 成交价、sleeve 分配守恒和未知 cause 校验后仍为 0 errors；
-新增末态现金对账后仍为 0 errors；全量回归 **532 passed**；
+新增末态现金对账后仍为 0 errors；全量回归 **533 passed**；
 B 结算彩排五路对账通过（34 条件，pay $1,948.07）。
 2026-10-27 05:41 CST 的 B paper/live 只读复核为 **9/9 行 exact**
 （missing/extra 0/0，off-grid/undersized/price-snapped 0/0，预算和 $500
