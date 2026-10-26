@@ -1,0 +1,16 @@
+{
+ "summary": {
+  "pool_universe": 13499.01,
+  "universe_markets_with_pool": 541,
+  "quotable": 0,
+  "both_legs": 0,
+  "eligible": 0,
+  "eligible_bumped": 0,
+  "pool_all": 0,
+  "pool_eligible": 0,
+  "pool_eligible_bumped": 0,
+  "pool_missed": 0,
+  "bump_candidates": 0
+ },
+ "rows": []
+}

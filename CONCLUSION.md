@@ -1,13 +1,13 @@
 # CONCLUSION(工作稿)— 天气做市项目最终结论
 
-> **2026-10-26 19:10 CST 门禁复核（最新）：** 10-23/10-24/10-25 已分别达到
+> **2026-10-26 19:26 CST 门禁复核（最新）：** 10-23/10-24/10-25 已分别达到
 > **159/159、135/135、30/30**，settlement coverage 全部通过。但
-> `final_audit.py` 现在是 **6 个失败**：live forward gates（120h 未过）、
+> `final_audit.py` 现在是 **4 个失败**：live forward gates（120h 未过）、
 > live paper config（B 无 config fingerprint、实际 1x）、live conclusion
-> ready（判据 1 在 10-21/10-22 方向不一致）、supervision（B argv 非 canonical）、
-> preflight prereg（2026-10-26 为 0 行）、preflight CLOB probe（无 registration
-> 行）。`verdict_preflight.py` 同样报 3 个失败（supervision、当日 prereg、
-> CLOB）。`batch_summary.py` 的 FINAL-GATE 已明确标注 **LEGACY A/B ONLY;
+> ready（判据 1 在 10-21/10-22 方向不一致）、supervision（B argv 非 canonical）。
+> 预注册缺口已修复：B 在 19:25 CST 收盘前冻结了 34 个 10-26 条件（model/market
+> 各 34 行），preflight 的 prereg 和 CLOB 现已 PASS；`verdict_preflight.py`
+> 只剩 supervision。`batch_summary.py` 的 FINAL-GATE 已明确标注 **LEGACY A/B ONLY;
 > NOT B**，它使用 legacy `data/shadow` / `shadow_vg`（166 / 156 组 oversize），
 > 不是干净 B gate。仍 **NO-GO、不上真钱、不上杠杆、不改参数**。
 
@@ -834,7 +834,8 @@ warsaw −$19.8、seoul −$17.8)→ 若翻向,是**库存/剩仓规模**而非�
 - `gt.jsonl` 清理：720,317 行；重写 63,138 条错误 condition，删除 63,138
   条重复成交。当前研究快照 662,480 行；asset→condition 不一致和完整键重复
   均为 0。
-- 全量回归：**483 passed**；B ledger 0 mismatch / 0 stale / 0 duplicate；
+- 全量回归：**486 passed**；B 结算彩排五路对账通过（34 条件，pay
+  $1,948.07）；B ledger 0 mismatch / 0 stale / 0 duplicate；
   paper/live planner parity exact=true（逐行一致，行数随行情变化）；
   live dry-run kept，预算/event cap 通过；B 最近 120 分钟的 5 笔前向成交
   在 queue replay 中 **5/5 matched**（100% coverage，较早快照）；B 累计
@@ -906,9 +907,10 @@ history、报价/结算顺序、同周期合并时序、窗口内结算和 sweep
   No winner；LA 于 16:19 CST 完成 final 结算。核验见
   `data/research/end_horizon/settled_10-25_clob_2026-10-26T0831Z.json`
   和 `data/post_settle_2026-10-25.done.json`。
-  `final_audit.py` 现为 **NOT READY（6 项失败：live forward gates、live paper
-  config、live conclusion ready、supervision、preflight prereg、preflight
-  CLOB）**；settlement coverage 已 100%。其中 B paper 仍无 config
+  `final_audit.py` 现为 **NOT READY（4 项失败：live forward gates、live paper
+  config、live conclusion ready、supervision）**；settlement coverage 已 100%。
+  B 的 10-26 预注册已在收盘前补齐（34 行 model+market，哈希已入 manifest），
+  CLOB probe PASS。其中 B paper 仍无 config
   fingerprint 且实际 queue_mult=1.0，与冻结证据的 2.0 不一致。
 - `CONCLUSION_READY=false` 的原因现在是 **判据 1 方向不一致**
   （10-21、10-22）；settlement coverage 已全部 100%。`FINAL-GATE` 为

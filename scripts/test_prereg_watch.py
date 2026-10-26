@@ -67,6 +67,8 @@ def main():
 
         assert pw.arm_name('data/shadow/state.json') == 'data_shadow'
         assert pw.arm_name('data/shadow_vg/state.json') == 'data_shadow_vg'
+        assert pw.B_STATE in pw.DEFAULT_ARMS
+        assert pw.arm_name(pw.B_STATE).startswith('data_shadow_combined_')
         print("arm labels match the writer       : OK")
     finally:
         shutil.rmtree(d)

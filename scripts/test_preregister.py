@@ -24,6 +24,8 @@ def main():
     d = tempfile.mkdtemp(prefix='prereg_test_')
     real_prereg_dir = ps.PREREG_DIR
     try:
+        assert ps.B_STATE in ps.DEFAULT_STATES
+        assert ps.DEFAULT_STATES[0] == 'data/shadow/state.json'
         sp = os.path.join(d, 'state.json')
         mk_state(sp, {
             '0xA': dict(yes=10.0, no=0.0, yes_cost=4.0, no_cost=0.0, end='2026-10-14T12:00:00Z'),

@@ -1,0 +1,5 @@
+1: 500 rows; oldest=1783351843 (8.49h back)
+2: 500 rows; oldest=1783326133 (15.63h back)
+3: 500 rows; oldest=1783305047 (21.49h back)
+4: 500 rows; oldest=1783270256 (31.15h back)
+wrote 1627 rows to data/activity_windows/2026-07-07_00Z_24h.jsonl

@@ -1,0 +1,349 @@
+{
+ "files": 75,
+ "generated_utc": "2026-10-25T01:20:28Z",
+ "seed": 20261025,
+ "sims": 20000,
+ "sleeves": {
+  "high_0.90-0.95_3-12h": {
+   "avg_price": 0.9270796842737501,
+   "best_event": 6.639200000021327,
+   "edge_c": 7.29203157262501,
+   "edge_ci95_c": [
+    6.836411735929932,
+    7.677350788584597
+   ],
+   "events": 37,
+   "fills": 137,
+   "fills_per_file": 1.8266666666666667,
+   "monthly": {
+    "2026-05": {
+     "edge_c": 8.399999999999997,
+     "events": 1,
+     "fills": 3,
+     "shares": 21.0,
+     "win_rate": 1.0
+    },
+    "2026-07": {
+     "edge_c": 7.440234549364934,
+     "events": 14,
+     "fills": 43,
+     "shares": 246.43,
+     "win_rate": 1.0
+    },
+    "2026-08": {
+     "edge_c": 7.129452744707566,
+     "events": 13,
+     "fills": 38,
+     "shares": 193.108791,
+     "win_rate": 1.0
+    },
+    "2026-09": {
+     "edge_c": 6.999999999999995,
+     "events": 1,
+     "fills": 3,
+     "shares": 24.0,
+     "win_rate": 1.0
+    },
+    "2026-10": {
+     "edge_c": 7.210902682829216,
+     "events": 8,
+     "fills": 50,
+     "shares": 263.59091,
+     "win_rate": 1.0
+    }
+   },
+   "negative_events": 0,
+   "positive_events": 37,
+   "shares": 748.129701,
+   "shares_per_file": 9.975062679999999,
+   "top1_pct": 12.1699926092973,
+   "top5_pct": 22.56119246862578,
+   "win_rate": 1.0,
+   "worst_event": 0.26500000000000024
+  },
+  "low_0.80-0.85_12-24h": {
+   "avg_price": 0.8230999134992815,
+   "best_event": 12.592999999999996,
+   "edge_c": 7.632142851027359,
+   "edge_ci95_c": [
+    -3.5991255878193593,
+    15.908936423024608
+   ],
+   "events": 54,
+   "fills": 165,
+   "fills_per_file": 2.2,
+   "monthly": {
+    "2026-06": {
+     "edge_c": 14.72993255417765,
+     "events": 13,
+     "fills": 38,
+     "shares": 235.086942,
+     "win_rate": 0.9702237821443949
+    },
+    "2026-07": {
+     "edge_c": 4.211185023740092,
+     "events": 33,
+     "fills": 116,
+     "shares": 630.786699,
+     "win_rate": 0.8652476342085964
+    },
+    "2026-08": {
+     "edge_c": 17.5,
+     "events": 3,
+     "fills": 4,
+     "shares": 20.0,
+     "win_rate": 1.0
+    },
+    "2026-10": {
+     "edge_c": 17.757225022954003,
+     "events": 5,
+     "fills": 7,
+     "shares": 28.833334,
+     "win_rate": 1.0
+    }
+   },
+   "negative_events": 6,
+   "positive_events": 48,
+   "shares": 914.7069749999999,
+   "shares_per_file": 12.196093,
+   "top1_pct": 18.038512517792142,
+   "top5_pct": 45.187483716182406,
+   "win_rate": 0.8994213420095546,
+   "worst_event": -27.904999999999998
+  },
+  "low_0.80-0.85_24-48h": {
+   "avg_price": 0.8204711918614512,
+   "best_event": 14.96,
+   "edge_c": 7.261082258575789,
+   "edge_ci95_c": [
+    -2.4944680738499887,
+    15.448895502588764
+   ],
+   "events": 90,
+   "fills": 324,
+   "fills_per_file": 4.32,
+   "monthly": {
+    "2026-05": {
+     "edge_c": 18.329521859999193,
+     "events": 7,
+     "fills": 23,
+     "shares": 150.458,
+     "win_rate": 1.0
+    },
+    "2026-06": {
+     "edge_c": 5.293879403996062,
+     "events": 28,
+     "fills": 92,
+     "shares": 558.3130959999999,
+     "win_rate": 0.8763139276245815
+    },
+    "2026-07": {
+     "edge_c": 4.58349408821479,
+     "events": 40,
+     "fills": 169,
+     "shares": 945.8552179999999,
+     "win_rate": 0.8654363019013339
+    },
+    "2026-08": {
+     "edge_c": 15.1098827429853,
+     "events": 10,
+     "fills": 31,
+     "shares": 164.084,
+     "win_rate": 0.9695278028326955
+    },
+    "2026-10": {
+     "edge_c": 17.792504342691828,
+     "events": 5,
+     "fills": 9,
+     "shares": 64.352942,
+     "win_rate": 1.0
+    }
+   },
+   "negative_events": 7,
+   "positive_events": 83,
+   "shares": 1883.0632559999997,
+   "shares_per_file": 25.107510079999997,
+   "top1_pct": 10.941209342466232,
+   "top5_pct": 46.74222054447673,
+   "win_rate": 0.8930820144472087,
+   "worst_event": -50.605555000005374
+  },
+  "q_0.85-0.90_0-12h": {
+   "avg_price": 0.8734161067327672,
+   "best_event": 8.125996000221685,
+   "edge_c": 12.65838932672328,
+   "edge_ci95_c": [
+    12.263576434430838,
+    13.00472332955925
+   ],
+   "events": 28,
+   "fills": 80,
+   "fills_per_file": 1.0666666666666667,
+   "monthly": {
+    "2026-06": {
+     "edge_c": 12.7,
+     "events": 3,
+     "fills": 3,
+     "shares": 21.0,
+     "win_rate": 1.0
+    },
+    "2026-07": {
+     "edge_c": 12.62002757243224,
+     "events": 20,
+     "fills": 69,
+     "shares": 364.106756,
+     "win_rate": 1.0
+    },
+    "2026-08": {
+     "edge_c": 12.88235294117647,
+     "events": 4,
+     "fills": 5,
+     "shares": 34.0,
+     "win_rate": 1.0
+    },
+    "2026-09": {
+     "edge_c": 13.00062460961899,
+     "events": 1,
+     "fills": 3,
+     "shares": 16.009999999999998,
+     "win_rate": 1.0
+    }
+   },
+   "negative_events": 0,
+   "positive_events": 28,
+   "shares": 435.116756,
+   "shares_per_file": 5.801556746666667,
+   "top1_pct": 14.75340781498366,
+   "top5_pct": 28.047095384896732,
+   "win_rate": 1.0,
+   "worst_event": 0.10668
+  },
+  "q_0.85-0.90_3-12h": {
+   "avg_price": 0.8740599299786664,
+   "best_event": 8.125996000221685,
+   "edge_c": 12.594007002133342,
+   "edge_ci95_c": [
+    12.182596402252567,
+    13.002058492292468
+   ],
+   "events": 21,
+   "fills": 61,
+   "fills_per_file": 0.8133333333333334,
+   "monthly": {
+    "2026-06": {
+     "edge_c": 11.2,
+     "events": 1,
+     "fills": 1,
+     "shares": 7.0,
+     "win_rate": 1.0
+    },
+    "2026-07": {
+     "edge_c": 12.57080820565555,
+     "events": 15,
+     "fills": 52,
+     "shares": 282.586246,
+     "win_rate": 1.0
+    },
+    "2026-08": {
+     "edge_c": 12.88235294117647,
+     "events": 4,
+     "fills": 5,
+     "shares": 34.0,
+     "win_rate": 1.0
+    },
+    "2026-09": {
+     "edge_c": 13.00062460961899,
+     "events": 1,
+     "fills": 3,
+     "shares": 16.009999999999998,
+     "win_rate": 1.0
+    }
+   },
+   "negative_events": 0,
+   "positive_events": 21,
+   "shares": 339.596246,
+   "shares_per_file": 4.527949946666666,
+   "top1_pct": 18.999833406917805,
+   "top5_pct": 32.98199679590653,
+   "win_rate": 1.0,
+   "worst_event": 0.10668
+  }
+ },
+ "sources": [
+  "data/activity_0.json",
+  "data/activity_1000.json",
+  "data/activity_1500.json",
+  "data/activity_2000.json",
+  "data/activity_2500.json",
+  "data/activity_3000.json",
+  "data/activity_3500.json",
+  "data/activity_4000.json",
+  "data/activity_4500.json",
+  "data/activity_500.json",
+  "data/activity_5000.json",
+  "data/activity_5500.json",
+  "data/activity_samples/2026-05-05.jsonl",
+  "data/activity_samples/2026-05-15.jsonl",
+  "data/activity_samples/2026-05-25.jsonl",
+  "data/activity_samples/2026-06-05.jsonl",
+  "data/activity_samples/2026-06-15.jsonl",
+  "data/activity_samples/2026-06-25.jsonl",
+  "data/activity_samples/2026-07-05.jsonl",
+  "data/activity_samples/2026-07-15.jsonl",
+  "data/activity_samples/2026-07-25.jsonl",
+  "data/activity_samples/2026-08-05.jsonl",
+  "data/activity_samples/2026-08-15.jsonl",
+  "data/activity_samples/2026-08-25.jsonl",
+  "data/activity_samples/2026-09-05.jsonl",
+  "data/activity_samples/2026-09-15.jsonl",
+  "data/activity_samples/2026-09-25.jsonl",
+  "data/activity_samples/2026-10-05.jsonl",
+  "data/activity_samples/2026-10-12.jsonl",
+  "data/activity_samples/2026-10-20.jsonl",
+  "data/activity_windows/2026-05-10_24h.jsonl",
+  "data/activity_windows/2026-05-20_24h.jsonl",
+  "data/activity_windows/2026-06-10_24h.jsonl",
+  "data/activity_windows/2026-06-20_24h.jsonl",
+  "data/activity_windows/2026-06-25_24h.jsonl",
+  "data/activity_windows/2026-07-10_24h.jsonl",
+  "data/activity_windows/2026-07-15_24h.jsonl",
+  "data/activity_windows/2026-07-20_24h.jsonl",
+  "data/activity_windows/2026-08-05_24h.jsonl",
+  "data/activity_windows/2026-08-10_24h.jsonl",
+  "data/activity_windows/2026-08-15_24h.jsonl",
+  "data/activity_windows/2026-08-20_24h.jsonl",
+  "data/activity_windows/2026-08-25_24h.jsonl",
+  "data/activity_windows/2026-08-30_24h.jsonl",
+  "data/activity_windows/2026-09-10_24h.jsonl",
+  "data/activity_windows/2026-09-20_24h.jsonl",
+  "data/activity_windows/2026-09-25_24h.jsonl",
+  "data/activity_windows/2026-10-01_24h.jsonl",
+  "data/activity_windows/2026-10-05_24h.jsonl",
+  "data/activity_windows/2026-10-06_24h.jsonl",
+  "data/activity_windows/2026-10-07_24h.jsonl",
+  "data/activity_windows/2026-10-08_24h.jsonl",
+  "data/activity_windows/2026-10-09_24h.jsonl",
+  "data/activity_windows/2026-10-10_24h.jsonl",
+  "data/activity_windows/2026-10-11_24h.jsonl",
+  "data/activity_windows/2026-10-12_24h.jsonl",
+  "data/activity_windows/2026-10-13_24h.jsonl",
+  "data/activity_windows/2026-10-14_24h.jsonl",
+  "data/activity_windows/2026-10-15_24h.jsonl",
+  "data/activity_windows/2026-10-16_24h.jsonl",
+  "data/activity_windows/2026-10-17_24h.jsonl",
+  "data/activity_windows/2026-10-18_24h.jsonl",
+  "data/activity_windows/2026-10-19_24h.jsonl",
+  "data/activity_windows/2026-10-20_24h.jsonl",
+  "data/activity_windows/2026-10-21_24h.jsonl",
+  "data/activity_windows/2026-10-22_24h.jsonl",
+  "data/activity_windows/2026-10-23_1435_3h.jsonl",
+  "data/activity_windows/2026-10-23_recent_1030.jsonl",
+  "data/activity_windows/2026-10-23_recent_3h.jsonl",
+  "data/activity_windows/2026-10-24_0810_4h.jsonl",
+  "data/activity_windows/2026-10-24_0950_4h.jsonl",
+  "data/activity_windows/2026-10-24_1020_4h.jsonl",
+  "data/activity_windows/2026-10-24_1100_24h.jsonl",
+  "data/activity_windows/2026-10-24_2130_24h.jsonl",
+  "data/activity_windows/2026-10-24_2130_4h.jsonl"
+ ]
+}

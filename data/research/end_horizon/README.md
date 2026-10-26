@@ -27,6 +27,10 @@
 > The older `final_audit_2026-10-26_cutoff*` directories are quarantined under
 > `data/research/_quarantine_2026-10-26/pre_mark_cutoff/`; their 48h/72h marks
 > and coverage were measured at the wrong instant.
+> `resolution_times_2026-10-26.json` is retained only because the frozen tape
+> manifest names it as the source of `resolution_times.json`. Use the immutable
+> copy under `data/research/_frozen/resolution_20261026T0450Z/` for replay; do
+> not feed the active source sidecar into a new run.
 >
 > **2026-10-26 16:31 CST gate recheck:** 10-23/10-24/10-25 are 159/159,
 > 135/135 and 30/30.  The 16 previously unresolved Hong Kong markets are

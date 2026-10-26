@@ -17,7 +17,10 @@ import os, sys, time, hashlib, subprocess, argparse
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.chdir(ROOT)
 PREREG_DIR = 'data/prereg'
-DEFAULT_ARMS = ['data/shadow/state.json', 'data/shadow_vg/state.json']
+B_STATE = ('data/shadow_combined_q200_tail5_low_m3_s150_lowfirst_8095/'
+           'state.json')
+DEFAULT_ARMS = ['data/shadow/state.json', 'data/shadow_vg/state.json',
+                B_STATE]
 
 
 def arm_name(state):

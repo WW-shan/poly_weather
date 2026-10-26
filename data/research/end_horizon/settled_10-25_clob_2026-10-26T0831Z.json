@@ -1,0 +1,41 @@
+{
+ "cohort": "2026-10-25T12:00:00Z",
+ "checked_utc": "2026-10-26T08:31:24Z",
+ "checked_cst": "2026-10-26 16:31:24 CST",
+ "source": "https://clob.polymarket.com/markets/{condition_id}",
+ "covered": 30,
+ "total": 30,
+ "unresolved": 0,
+ "verdict": "all 30 conditions closed with definite winners",
+ "final_verified_condition": {
+  "condition_id": "0xeb983f992a65801d28d8caa1a75c0487b368ad5f99c375169681e89ba42d3e95",
+  "slug": "lowest-temperature-in-los-angeles-on-october-25-2026-58-59f",
+  "question": "Will the lowest temperature in Los Angeles be between 58-59\u00b0F on October 25?",
+  "closed": true,
+  "accepting_orders": false,
+  "umaResolutionStatus": null,
+  "tokens": [
+   {
+    "outcome": "Yes",
+    "winner": false,
+    "price": 0
+   },
+   {
+    "outcome": "No",
+    "winner": true,
+    "price": 1
+   }
+  ],
+  "winner": {
+   "yes": false,
+   "no": true
+  },
+  "settled_cache_winner": {
+   "yes": false,
+   "no": true
+  },
+  "cache_matches": true
+ },
+ "post_settle_marker": "data/post_settle_2026-10-25.done.json",
+ "post_settle_report": "data/post_settle_2026-10-25.txt"
+}

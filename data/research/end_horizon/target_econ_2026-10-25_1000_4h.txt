@@ -1,0 +1,16 @@
+
+== 2026-10-25_1000_4h.jsonl ==
+conditions=0 unresolved=245 buy_shares=0 buy_cost=$0 covered=0.0%
+unresolved buy_cost=$2,503 shares=5,301 (excluded, not marked)
+merged=0sh  residual YES/NO=0/0sh
+pair_lock=$+0  resid_yes=$+0  resid_no=$+0  total=$+0  unit=+0.00c/sh
+
+== TOTAL (deduplicated by condition) ==
+conditions=0 unresolved=245 buy_shares=0 buy_cost=$0 covered=0.0%
+unresolved buy_cost=$2,503 shares=5,301 (excluded, not marked)
+merged=0sh  residual YES/NO=0/0sh
+pair_lock=$+0  resid_yes=$+0  resid_no=$+0  total=$+0  unit=+0.00c/sh
+unresolved event bounds=$-1,433 .. $+1,911 (one YES per event; not a mark)
+events=0 positive=0 top1=$0 top5=$0 cities+=0/0
+closed rows for the same conditions: 124  realized=$-75 (includes merge proceeds; not a directional leg edge)
+-> data/research/end_horizon/target_econ_2026-10-25_1000_4h.json

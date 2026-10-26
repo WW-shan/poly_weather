@@ -19,14 +19,15 @@
 > (27 payload fills) were provably >2h late and absent from real-time
 > `trades.jsonl`.  Forward gate dates and the NO-GO rule are unchanged.
 
-> **2026-10-26 19:10 CST gate recheck:** 10-23/10-24/10-25 are 159/159,
+> **2026-10-26 19:26 CST gate recheck:** 10-23/10-24/10-25 are 159/159,
 > 135/135 and 30/30; settlement coverage is 100%.  `final_audit.py` is
-> **NOT READY with 6 failures**: live forward gates (120h not passed), live
+> **NOT READY with 4 failures**: live forward gates (120h not passed), live
 > paper config (B has no config fingerprint and is still 1x), live conclusion
 > ready (criterion-1 direction inconsistent on 10-21/10-22), supervision
-> (noncanonical B argv), preflight prereg (2026-10-26 has 0 rows), and
-> preflight CLOB (no registration rows).  `verdict_preflight.py` reports the
-> same 3 operational failures.  `FINAL-GATE` is now explicitly labeled
+> (noncanonical B argv).  The prereg gap is fixed: B was frozen before the
+> 10-26 close with 34 model+market rows and a manifest hash; the CLOB probe
+> now passes.  `verdict_preflight.py` reports only supervision.  `FINAL-GATE`
+> is now explicitly labeled
 > **LEGACY A/B ONLY; NOT B**; it is computed from legacy `data/shadow` /
 > `data/shadow_vg` arms with 166 / 156 oversize groups.  No real money.
 
@@ -190,7 +191,10 @@ python3 scripts/oos_watch.py --poll 600
 PID 变化，全部策略臂和两个 watcher 均未重启。
 
 输出目录：`data/research/end_horizon/oos_1023_1024_2026-10-25/`；全部六次
-回放成功后才写 `done.json`。若需人工单次检查覆盖：
+回放成功后才写 `done.json`。2026-10-26 19:48 CST 已把六份非因果明细
+（固定未来 `settle_cutoff`）移入
+`data/research/_quarantine_2026-10-26/oos_noncausal_2026-10-26/`，目录中
+只保留 watchdog 依赖的 `done.json`；这些明细不是 gate 证据。若需人工单次检查覆盖：
 
 ```bash
 python3 scripts/oos_watch.py --once --no-refresh

@@ -27,6 +27,8 @@ os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import pmlib, shadow, reconcile_settle, preregister_settle, adjudicate, cohort_mark, equity_curve
 
 END = '2026-10-14T12:00:00Z'
+B_STATE = ('data/shadow_combined_q200_tail5_low_m3_s150_lowfirst_8095')
+DEFAULT_SRC = B_STATE
 
 
 def last_mids(path='data/tape/books.jsonl'):
@@ -66,7 +68,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--end', default=None,
                     help='cohort end (default: newest open cohort in the book)')
-    ap.add_argument('--src', default='data/shadow')
+    ap.add_argument('--src', default=DEFAULT_SRC,
+                    help='shadow state dir (default: current B paper)')
     a = ap.parse_args()
     mids = last_mids()
     d = tempfile.mkdtemp(prefix='settle_rehearsal_')
@@ -279,6 +282,11 @@ def main():
         print("\nREHEARSAL OK: all five paths agree on the same settlement value")
     finally:
         shutil.rmtree(d)
+
+
+def test_default_rehearsal_uses_current_b():
+    assert DEFAULT_SRC == B_STATE
+    assert os.path.isdir(B_STATE)
 
 
 if __name__ == '__main__':

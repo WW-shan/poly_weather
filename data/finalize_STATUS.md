@@ -1,12 +1,12 @@
 # PROJECT STATUS — 自动聚合(报告 -> 结论草稿的机器状态)
 
-- generated: 10-23 16:48:32
-- CONCLUSION-READY: no — settlement coverage <100% (['2026-10-21T12:00:00Z'])
-- 已有 fold-in 草稿: finalize_2026-10-16.folded, finalize_2026-10-16.md, finalize_2026-10-17.folded, finalize_2026-10-17.md, finalize_2026-10-18.folded, finalize_2026-10-18.md, finalize_2026-10-19.folded, finalize_2026-10-19.md, finalize_2026-10-20.md, finalize_2026-10-21.md
+- generated: 10-26 16:49:40
+- CONCLUSION-READY: no — criterion 1 direction not consistent (['2026-10-21T12:00:00Z', '2026-10-22T12:00:00Z'])
+- 已有 fold-in 草稿: finalize_2026-10-16.folded, finalize_2026-10-16.md, finalize_2026-10-17.folded, finalize_2026-10-17.md, finalize_2026-10-18.folded, finalize_2026-10-18.md, finalize_2026-10-19.folded, finalize_2026-10-19.md, finalize_2026-10-20.md, finalize_2026-10-21.md, finalize_2026-10-22.md, finalize_2026-10-23.md, finalize_2026-10-24.md, finalize_2026-10-25.md
 
 ## 批次表(batch_summary 原始输出)
 ```
-completed batches: 8
+completed batches: 12
 
 cohort                    symL$     vgL$       ΔL   Δbatch     cov         cap%      crit1 pooled (n, model, market, t)   acc
 (symL$/vgL$/ΔL/Δbatch = live at one read, state-anchored, cohorts <= row; cov = settled/total.  Report-time realized is kept in --json only.)
@@ -16,19 +16,28 @@ cohort                    symL$     vgL$       ΔL   Δbatch     cov         cap
 2026-10-17T12:00:00Z    +165.26    +37.79   +127.47  -181.89  191/191  -15.5v-18.48               n=43 0.2126v0.1644 t=1.42   6/6
 2026-10-18T12:00:00Z    -472.16   -405.82    -66.34  -183.89  186/186  -15.5v-18.48               n=59 0.1688v0.1461 t=0.98   6/6
 2026-10-19T12:00:00Z    -922.30   -877.88    -44.42   +22.50  178/178  -14.3v-12.54                n=32 0.156v0.1497 t=0.19   6/6
-2026-10-20T12:00:00Z   -1154.51  -1116.62    -37.89    +4.10  195/195 -33.55v-46.89                n=75 0.1471v0.101 t=2.11    no
-2026-10-21T12:00:00Z   -1265.85  -1170.15    -95.70   -57.84  123/125 -36.45v-54.37               n=54 0.1571v0.1543 t=0.11    no
+2026-10-20T12:00:00Z   -1154.51  -1116.62    -37.89    +4.10  195/195 -52.22v-87.33                n=75 0.1471v0.101 t=2.11   6/6
+2026-10-21T12:00:00Z   -1292.18  -1194.77    -97.41   -59.55  125/125 -52.22v-87.34              n=56 0.1783v0.1819 t=-0.14   6/6
+2026-10-22T12:00:00Z   -1318.91  -1271.44    -47.47   +49.57  137/137 -52.76v-87.71              n=12 0.1301v0.1626 t=-1.18   6/6
+2026-10-23T12:00:00Z   -1480.31  -1454.12    -26.19   +20.02  159/159 -49.88v-82.71                n=46 0.237v0.2049 t=1.05   6/6
+2026-10-24T12:00:00Z   -1512.28  -1596.57    +84.29  +108.73  135/135 -49.63v-83.09               n=52 0.1674v0.1445 t=0.89   6/6
+2026-10-25T12:00:00Z   -1537.28  -1640.06   +102.78   +13.53    30/30 -45.27v-66.75               n=32 0.2656v0.1701 t=3.07   6/6
   2026-10-14T12:00:00Z: VALUE GATE WINS ON CAPITAL
   2026-10-15T12:00:00Z: Brier 0.0623; dead-won@0.02 4/2509 locked-lost 0; SYMMETRIC WINS ON CAPITAL
   2026-10-16T12:00:00Z: Brier 0.0665; dead-won@0.02 2/609 locked-lost 0; SYMMETRIC WINS ON CAPITAL
   2026-10-17T12:00:00Z: Brier 0.0665; dead-won@0.02 2/609 locked-lost 0; SYMMETRIC WINS ON CAPITAL
   2026-10-18T12:00:00Z: Brier 0.0665; dead-won@0.02 2/609 locked-lost 0; SYMMETRIC WINS ON CAPITAL
   2026-10-19T12:00:00Z: Brier 0.0643; dead-won@0.02 1/259 locked-lost 0; VALUE GATE WINS ON CAPITAL
-  2026-10-20T12:00:00Z: SYMMETRIC WINS ON CAPITAL
-  2026-10-21T12:00:00Z: SYMMETRIC WINS ON CAPITAL
+  2026-10-20T12:00:00Z: Brier 0.0685; dead-won@0.02 20/3351 locked-lost 0; SYMMETRIC WINS ON CAPITAL
+  2026-10-21T12:00:00Z: Brier 0.0685; dead-won@0.02 20/3351 locked-lost 0; SYMMETRIC WINS ON CAPITAL
+  2026-10-22T12:00:00Z: Brier 0.0685; dead-won@0.02 20/3351 locked-lost 0; SYMMETRIC WINS ON CAPITAL
+  2026-10-23T12:00:00Z: Brier 0.0679; dead-won@0.02 16/3351 locked-lost 0; SYMMETRIC WINS ON CAPITAL
+  2026-10-24T12:00:00Z: Brier 0.0679; dead-won@0.02 16/3351 locked-lost 0; SYMMETRIC WINS ON CAPITAL
+  2026-10-25T12:00:00Z: Brier 0.0676; dead-won@0.02 17/3366 locked-lost 0; SYMMETRIC WINS ON CAPITAL
 
-CONCLUSION-READY: no -- settlement coverage <100% (['2026-10-21T12:00:00Z'])
-FINAL-GATE: no -- settlement coverage <100% (['2026-10-21T12:00:00Z'])
+CONCLUSION-READY: no -- criterion 1 direction not consistent (['2026-10-21T12:00:00Z', '2026-10-22T12:00:00Z'])
+FINAL-GATE: READY -- 6/6 batches; cohort sym 4 / vg 2; criterion1 7 batches; 方差主导,无法区分;干净批次自身方向不一致(冲突)
+  note: FINAL-GATE is the pre-registered 10-14..10-21 rule; CONCLUSION-READY also requires every completed cohort to settle and criterion-1 direction to be consistent.
 ```
 
 ## 当前本地结算覆盖(state settled;post_settle 触发线见日志)
@@ -39,10 +48,14 @@ FINAL-GATE: no -- settlement coverage <100% (['2026-10-21T12:00:00Z'])
 - 2026-10-18T12:00:00Z: 186/186 (100%)  [.done ✓;已折叠进结论]
 - 2026-10-19T12:00:00Z: 178/178 (100%)  [.done ✓;已折叠进结论]
 - 2026-10-20T12:00:00Z: 195/195 (100%)  [.done ✓;草稿待人工折叠]
-- 2026-10-21T12:00:00Z: 123/125 (98%)  [.done ✓;草稿待人工折叠]
-- 2026-10-22T12:00:00Z: 27/137 (20%)
-- 2026-10-23T12:00:00Z: 0/127 (0%)
-- 2026-10-24T12:00:00Z: 0/25 (0%)
+- 2026-10-21T12:00:00Z: 125/125 (100%)  [.done ✓;草稿待人工折叠]
+- 2026-10-22T12:00:00Z: 137/137 (100%)  [.done ✓;草稿待人工折叠]
+- 2026-10-23T12:00:00Z: 159/159 (100%)  [.done ✓;草稿待人工折叠]
+- 2026-10-24T12:00:00Z: 135/135 (100%)  [.done ✓;草稿待人工折叠]
+- 2026-10-25T12:00:00Z: 30/30 (100%)  [.done ✓;草稿待人工折叠]
+- 2026-10-26T12:00:00Z: 0/196 (0%)
+- 2026-10-27T12:00:00Z: 0/41 (0%)
+- 2026-10-28T12:00:00Z: 0/1 (0%)
 
 ## 待办读数日程
 - 10-16 报告(自动,80% 结算触发)→ finalize 草稿 → 人工折叠 CONCLUSION §1/§2 + FINDINGS

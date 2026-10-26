@@ -1,9 +1,0 @@
-window 2026-10-16T12:00:00Z .. 2026-10-17T12:00:00Z: 29,630 books, 1,589 prints, 1,948 lowest conds
-
-h8s5_ym0.1_i0: fills=27 buy=$241 sh=309 NO$=97.9% merged=40 merge/buy=12.9% pc=0.9847
-  REALIZED merge=$1 settle=$-95 total=$-94 roi=-39.09% closed=$241 closed_cov=100.0% unresolved=$0
-  mark=$0 mark_total=$-94 mark_per_buy=+0.00% resid=229sh/$202 maxinv=$202 maxevent=$106 events=5 cash=$7,299 mincash=$7,299 pos=7
-  event_net=$-94 top1%=6 max=$6 min=$-105 neg=1/5
-  residual YES=0sh/$0 NO=229sh/$202; settle_cov=100.0% mark YES=$0 NO=$0; settle YES=$0 NO=$-95
-  wrote data/research/end_horizon/lowest_24_48_nofilter_8w_2026-10-25/lowest_24_48_10-16.json
-  pc bins: .98-1:n=5,sh=40,lock=$1

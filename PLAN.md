@@ -3,12 +3,13 @@
 > **Gate 操作清单：** 见 `GATE_RUNBOOK.md`（2026-10-25）。它只列命令、时间点和
 > 现有门槛，不改变预注册参数，也不授权实盘。
 
-> **2026-10-26 16:31 CST 门禁复核（最新）：** 10-23/10-24/10-25 已分别达到
+> **2026-10-26 19:26 CST 门禁复核（最新）：** 10-23/10-24/10-25 已分别达到
 > **159/159、135/135、30/30**；LA 58-59F 于 16:19 CST closed No=1，
 > winner 与 `settled_cache` 一致，post_settle final marker 为 ACCEPTED（6/6）。
-> `final_audit.py` 因此为 **NOT READY（supervision + CLOB registration
-> probe 失败）**，settlement coverage 已全部通过；
-> `verdict_preflight.py` 为 NOT READY（supervision、当日 prereg、CLOB probe），
+> `final_audit.py` 因此为 **NOT READY（4 项失败：live forward gates、live
+> paper config、live conclusion ready、supervision）**，settlement coverage
+> 已全部通过；B 的 10-26 预注册已在收盘前补齐，CLOB probe PASS，
+> `verdict_preflight.py` 只剩 supervision，
 > `batch_summary.py` 的 FINAL-GATE 显示 READY，但它来自 legacy
 > `data/shadow` / `shadow_vg`（166 / 156 组 oversize），不是干净 B gate；
 > CONCLUSION-READY 为
@@ -2037,9 +2038,9 @@ RunAtLoad+KeepAlive)托管,跨登录/重启自动拉起;`nohup ... &` 在本机�
 2. **真实结算覆盖**：10-20、10-21、10-22 已 100% 结算并通过 6/6 验收；
    10-23/10-24/10-25 已分别达到 **159/159、135/135、30/30**。LA 58-59F
    于 16:19 CST closed No=1，winner 与缓存一致；post_settle final marker
-   为 ACCEPTED（6/6）。`final_audit.py` 仍为 **NOT READY（6 项失败：live
-   forward gates、live paper config、live conclusion ready、supervision、
-   preflight prereg、preflight CLOB）**；`CONCLUSION_READY=false` 的原因是
+   为 ACCEPTED（6/6）。`final_audit.py` 仍为 **NOT READY（4 项失败：live
+   forward gates、live paper config、live conclusion ready、supervision）**；
+   B 的 10-26 预注册已补齐，CLOB probe PASS；`CONCLUSION_READY=false` 的原因是
    **判据 1 方向不一致（10-21、10-22）**，settlement coverage 已 100%。
 3. **等 B 前向 gate**：官方首报价 `2026-10-25T10:27:03Z` 不变。
    - 120h gate：**2026-10-30 18:27 CST**

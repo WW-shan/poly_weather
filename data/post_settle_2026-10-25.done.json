@@ -1,0 +1,8 @@
+{
+ "cohort": "2026-10-25T12:00:00Z",
+ "time": 1793003110,
+ "n_open": 30,
+ "n_resolved": 30,
+ "final": true,
+ "report": "data/post_settle_2026-10-25.txt"
+}

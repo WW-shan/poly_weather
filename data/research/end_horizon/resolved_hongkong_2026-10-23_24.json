@@ -1,0 +1,277 @@
+{
+ "checked_utc": "2026-10-26T03:21:30Z",
+ "sources": [
+  "https://clob.polymarket.com/markets/{condition}",
+  "https://gamma-api.polymarket.com/markets?condition_ids=..."
+ ],
+ "cohorts": [
+  "2026-10-23T12:00:00Z",
+  "2026-10-24T12:00:00Z"
+ ],
+ "conditions": [
+  "0xf0ce89b937b8b8960cb62e68f7d5f6483d973b47f96325bf346acae31293bd67",
+  "0x4a6fbe8e1fad1b343e01e9581c1ea66f8bd504c19465e6b84332761092dbd464",
+  "0xefd1d3dc9204a2a775a8c160a1244430767e4e598d5dadfc6600da2e7657b9cf",
+  "0x379c2061b8db63e32909f82a073bc4f4adc5a42a8c52c65f7708c5b0c6c05d9e",
+  "0xb705b5f923adefa2d324f7f6ee4192e321ea8d8ae3815aacb555789920217851",
+  "0xed49c432722898edae36a0af28e673b52d91917cb6945b7175fa0689406a3957",
+  "0x379d9c9853b0eae82356fc5fe974e71ce9f3fb92e0e035f6bde268b9f2d2ee0e",
+  "0xa2b9c147faabb1d35fa762a68c3365eb3e78b95ee1caf61b7c52309f13b5da17",
+  "0xce11c011fed1745e5423bab2f5608147fccaca0ee8eb664782446f8dcc865e8e",
+  "0x1c49004a8302f050feaa1b4a058610778fbeaa3553e7a152f50a1fc743ddf0cc",
+  "0xa2f43ea649cbf90812dad7fcfb24c7038c74e476efa12639f32168ab1975f10c",
+  "0x72b9834c77d6e04848513f2a580efaf54fea0628dfeb7d800f62da9cab353ae0",
+  "0xaa1a11302e47c96acbe586c7705224e1c3139631912414d025a00ff6aaba8eac",
+  "0xa4a1cc02525e2aa28ed2c6978b83070cf7f759b6cc0288763ce42b47978daa82",
+  "0xda33538af4b3d993b706f4589debce47539e1d3d61ee3f567982b3a5c1f4e214",
+  "0xedda2e27566aa6f9c7a2c00142c24c4acbe55f40da74051a7b2e0ed4da443fce"
+ ],
+ "status": "all resolved: 16/16 CLOB markets closed with a definite winner",
+ "clob_closed_count": 16,
+ "definite_winner_count": 16,
+ "cache_match_count": 16,
+ "settled_cache": "data/settled_cache.json",
+ "note": "The earlier unresolved snapshot was quarantined. Winners were fetched fresh from CLOB; every winner is definite 0/1 and matches settled_cache.",
+ "markets": [
+  {
+   "cond": "0xf0ce89b937b8b8960cb62e68f7d5f6483d973b47f96325bf346acae31293bd67",
+   "slug": "lowest-temperature-in-hong-kong-on-october-23-2026-25c",
+   "clob_closed": true,
+   "clob_winner": {
+    "yes": false,
+    "no": true
+   },
+   "cache_winner": {
+    "yes": false,
+    "no": true
+   },
+   "cache_match": true,
+   "definite_winner": true
+  },
+  {
+   "cond": "0x4a6fbe8e1fad1b343e01e9581c1ea66f8bd504c19465e6b84332761092dbd464",
+   "slug": "lowest-temperature-in-hong-kong-on-october-23-2026-24c",
+   "clob_closed": true,
+   "clob_winner": {
+    "yes": false,
+    "no": true
+   },
+   "cache_winner": {
+    "yes": false,
+    "no": true
+   },
+   "cache_match": true,
+   "definite_winner": true
+  },
+  {
+   "cond": "0xefd1d3dc9204a2a775a8c160a1244430767e4e598d5dadfc6600da2e7657b9cf",
+   "slug": "lowest-temperature-in-hong-kong-on-october-23-2026-23c",
+   "clob_closed": true,
+   "clob_winner": {
+    "yes": true,
+    "no": false
+   },
+   "cache_winner": {
+    "yes": true,
+    "no": false
+   },
+   "cache_match": true,
+   "definite_winner": true
+  },
+  {
+   "cond": "0x379c2061b8db63e32909f82a073bc4f4adc5a42a8c52c65f7708c5b0c6c05d9e",
+   "slug": "highest-temperature-in-hong-kong-on-october-23-2026-29c",
+   "clob_closed": true,
+   "clob_winner": {
+    "yes": false,
+    "no": true
+   },
+   "cache_winner": {
+    "yes": false,
+    "no": true
+   },
+   "cache_match": true,
+   "definite_winner": true
+  },
+  {
+   "cond": "0xb705b5f923adefa2d324f7f6ee4192e321ea8d8ae3815aacb555789920217851",
+   "slug": "highest-temperature-in-hong-kong-on-october-23-2026-30c",
+   "clob_closed": true,
+   "clob_winner": {
+    "yes": false,
+    "no": true
+   },
+   "cache_winner": {
+    "yes": false,
+    "no": true
+   },
+   "cache_match": true,
+   "definite_winner": true
+  },
+  {
+   "cond": "0xed49c432722898edae36a0af28e673b52d91917cb6945b7175fa0689406a3957",
+   "slug": "highest-temperature-in-hong-kong-on-october-23-2026-31c",
+   "clob_closed": true,
+   "clob_winner": {
+    "yes": false,
+    "no": true
+   },
+   "cache_winner": {
+    "yes": false,
+    "no": true
+   },
+   "cache_match": true,
+   "definite_winner": true
+  },
+  {
+   "cond": "0x379d9c9853b0eae82356fc5fe974e71ce9f3fb92e0e035f6bde268b9f2d2ee0e",
+   "slug": "highest-temperature-in-hong-kong-on-october-23-2026-32c",
+   "clob_closed": true,
+   "clob_winner": {
+    "yes": true,
+    "no": false
+   },
+   "cache_winner": {
+    "yes": true,
+    "no": false
+   },
+   "cache_match": true,
+   "definite_winner": true
+  },
+  {
+   "cond": "0xa2b9c147faabb1d35fa762a68c3365eb3e78b95ee1caf61b7c52309f13b5da17",
+   "slug": "lowest-temperature-in-hong-kong-on-october-23-2026-26c",
+   "clob_closed": true,
+   "clob_winner": {
+    "yes": false,
+    "no": true
+   },
+   "cache_winner": {
+    "yes": false,
+    "no": true
+   },
+   "cache_match": true,
+   "definite_winner": true
+  },
+  {
+   "cond": "0xce11c011fed1745e5423bab2f5608147fccaca0ee8eb664782446f8dcc865e8e",
+   "slug": "lowest-temperature-in-hong-kong-on-october-24-2026-25c",
+   "clob_closed": true,
+   "clob_winner": {
+    "yes": true,
+    "no": false
+   },
+   "cache_winner": {
+    "yes": true,
+    "no": false
+   },
+   "cache_match": true,
+   "definite_winner": true
+  },
+  {
+   "cond": "0x1c49004a8302f050feaa1b4a058610778fbeaa3553e7a152f50a1fc743ddf0cc",
+   "slug": "lowest-temperature-in-hong-kong-on-october-24-2026-23c",
+   "clob_closed": true,
+   "clob_winner": {
+    "yes": false,
+    "no": true
+   },
+   "cache_winner": {
+    "yes": false,
+    "no": true
+   },
+   "cache_match": true,
+   "definite_winner": true
+  },
+  {
+   "cond": "0xa2f43ea649cbf90812dad7fcfb24c7038c74e476efa12639f32168ab1975f10c",
+   "slug": "lowest-temperature-in-hong-kong-on-october-24-2026-24c",
+   "clob_closed": true,
+   "clob_winner": {
+    "yes": false,
+    "no": true
+   },
+   "cache_winner": {
+    "yes": false,
+    "no": true
+   },
+   "cache_match": true,
+   "definite_winner": true
+  },
+  {
+   "cond": "0x72b9834c77d6e04848513f2a580efaf54fea0628dfeb7d800f62da9cab353ae0",
+   "slug": "lowest-temperature-in-hong-kong-on-october-24-2026-26c",
+   "clob_closed": true,
+   "clob_winner": {
+    "yes": false,
+    "no": true
+   },
+   "cache_winner": {
+    "yes": false,
+    "no": true
+   },
+   "cache_match": true,
+   "definite_winner": true
+  },
+  {
+   "cond": "0xaa1a11302e47c96acbe586c7705224e1c3139631912414d025a00ff6aaba8eac",
+   "slug": "highest-temperature-in-hong-kong-on-october-24-2026-32c",
+   "clob_closed": true,
+   "clob_winner": {
+    "yes": false,
+    "no": true
+   },
+   "cache_winner": {
+    "yes": false,
+    "no": true
+   },
+   "cache_match": true,
+   "definite_winner": true
+  },
+  {
+   "cond": "0xa4a1cc02525e2aa28ed2c6978b83070cf7f759b6cc0288763ce42b47978daa82",
+   "slug": "highest-temperature-in-hong-kong-on-october-24-2026-33c",
+   "clob_closed": true,
+   "clob_winner": {
+    "yes": false,
+    "no": true
+   },
+   "cache_winner": {
+    "yes": false,
+    "no": true
+   },
+   "cache_match": true,
+   "definite_winner": true
+  },
+  {
+   "cond": "0xda33538af4b3d993b706f4589debce47539e1d3d61ee3f567982b3a5c1f4e214",
+   "slug": "lowest-temperature-in-hong-kong-on-october-24-2026-27c",
+   "clob_closed": true,
+   "clob_winner": {
+    "yes": false,
+    "no": true
+   },
+   "cache_winner": {
+    "yes": false,
+    "no": true
+   },
+   "cache_match": true,
+   "definite_winner": true
+  },
+  {
+   "cond": "0xedda2e27566aa6f9c7a2c00142c24c4acbe55f40da74051a7b2e0ed4da443fce",
+   "slug": "highest-temperature-in-hong-kong-on-october-24-2026-31c",
+   "clob_closed": true,
+   "clob_winner": {
+    "yes": true,
+    "no": false
+   },
+   "cache_winner": {
+    "yes": true,
+    "no": false
+   },
+   "cache_match": true,
+   "definite_winner": true
+  }
+ ]
+}

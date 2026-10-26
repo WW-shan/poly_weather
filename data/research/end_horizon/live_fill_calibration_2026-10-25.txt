@@ -1,0 +1,71 @@
+{
+ "generated_utc": "2026-10-25T04:53:08.309553+00:00",
+ "method": "matched highest-temperature allow-list prints from gt.jsonl; live fill events counted by print_ts between official start and end; implied_queue_multiplier = historical fills/print / live fills/print",
+ "historical": {
+  "fills": 3704,
+  "prints": 451924,
+  "hours": 192.0,
+  "fills_per_100_prints": 0.8196068365477381,
+  "fills_per_hour": 19.291666666666668,
+  "windows": [
+   {
+    "path": "data/research/end_horizon/q200_cap100_ym0_8w_2026-10-25/q200_ym0_10-14.log",
+    "prints": 57206
+   },
+   {
+    "path": "data/research/end_horizon/q200_cap100_ym0_8w_2026-10-25/q200_ym0_10-15.log",
+    "prints": 56506
+   },
+   {
+    "path": "data/research/end_horizon/q200_cap100_ym0_8w_2026-10-25/q200_ym0_10-16.log",
+    "prints": 53447
+   },
+   {
+    "path": "data/research/end_horizon/q200_cap100_ym0_8w_2026-10-25/q200_ym0_10-17.log",
+    "prints": 61588
+   },
+   {
+    "path": "data/research/end_horizon/q200_cap100_ym0_8w_2026-10-25/q200_ym0_10-18.log",
+    "prints": 51757
+   },
+   {
+    "path": "data/research/end_horizon/q200_cap100_ym0_8w_2026-10-25/q200_ym0_10-19.log",
+    "prints": 59653
+   },
+   {
+    "path": "data/research/end_horizon/q200_cap100_ym0_8w_2026-10-25/q200_ym0_10-20.log",
+    "prints": 60255
+   },
+   {
+    "path": "data/research/end_horizon/q200_cap100_ym0_8w_2026-10-25/q200_ym0_10-21.log",
+    "prints": 51512
+   }
+  ]
+ },
+ "live": {
+  "q200": {
+   "state_dir": "data/shadow_h12q200m3c500_8095",
+   "start": "2026-10-24T02:09:43+00:00",
+   "end": "2026-10-25T04:55:00+00:00",
+   "span_hours": 26.754722222222224,
+   "fills": 187,
+   "prints": 43326,
+   "fills_per_100_prints": 0.43161150348520516,
+   "fills_per_hour": 6.989420351547494,
+   "implied_queue_multiplier": 1.8989457647201766
+  },
+  "d100": {
+   "state_dir": "data/shadow_h12q200m3c500d100_8095",
+   "start": "2026-10-24T03:37:32+00:00",
+   "end": "2026-10-25T04:55:00+00:00",
+   "span_hours": 25.29111111111111,
+   "fills": 167,
+   "prints": 40791,
+   "fills_per_100_prints": 0.409404035203844,
+   "fills_per_hour": 6.603110447236623,
+   "implied_queue_multiplier": 2.001951046084957
+  }
+ },
+ "caveat": "Early live calibration only. Fill events include YES/NO and have no settlement verdict. It calibrates the q200/d100 queue, not the low-band sleeve, and does not prove base5 120h/30d pass."
+}
+wrote data/research/end_horizon/live_fill_calibration_2026-10-25.json

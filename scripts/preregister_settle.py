@@ -47,6 +47,10 @@ def clob_yes(cond):
     return None
 
 PREREG_DIR = 'data/prereg'
+B_STATE = ('data/shadow_combined_q200_tail5_low_m3_s150_lowfirst_8095/'
+           'state.json')
+DEFAULT_STATES = ['data/shadow/state.json', 'data/shadow_vg/state.json',
+                  B_STATE]
 
 
 def load_pyes(conds=None):
@@ -282,8 +286,7 @@ def verify(path):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--state', nargs='+', default=['data/shadow/state.json',
-                                                   'data/shadow_vg/state.json'])
+    ap.add_argument('--state', nargs='+', default=list(DEFAULT_STATES))
     ap.add_argument('--no-write', action='store_true')
     ap.add_argument('--clob', action='store_true',
                     help='also fetch the CURRENT CLOB price per position (cached); '

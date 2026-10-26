@@ -18,7 +18,8 @@ Polymarket 天气预测市场的量化研究。参考账户
 > **+$1,772.39 / 4.299c / 4-of-4**，但严格 8 窗 headline **-$384.21
 > (3/8)**、严格 OOS **-$132.20 (0/3)**；当前 B paper 仍无 config
 > fingerprint、实际 `queue_mult=1.0`（证据为 2.0），120h/30d gate 未过，
-> `CONCLUSION_READY=false`。`final_audit.py` 报 6 项失败。禁止真钱和杠杆。
+> `CONCLUSION_READY=false`。`final_audit.py` 报 4 项失败（预注册与 CLOB
+> probe 已补齐）。禁止真钱和杠杆。
 
 ## 结论速览
 
@@ -184,7 +185,7 @@ python3 scripts/test_cohort_mark.py    # 回归: 结算前批次的当前 CLOB �
 python3 scripts/test_equity_curve.py   # 回归: 诚实权益曲线(反向退账/四种 mark/陈旧计量/回撤, §67)
 python3 scripts/test_edge_ledger.py    # 回归: 模型-vs-市场打分(未决过滤/三要素匹配/Brier, §68)
 python3 scripts/test_post_settle.py    # 回归: 结算守望(去重计数/已结算出队仍计数/阈值门控/流水线顺序, §69/§73)
-python3 scripts/test_settle_rehearsal.py  # 结算彩排: 真实账本副本上跑通整条 4g 链,五路对账(§70)
+python3 scripts/test_settle_rehearsal.py  # 结算彩排: 默认当前 B 账本副本,五路对账(§70); legacy 用 --src data/shadow
 python3 scripts/ledger_audit.py        # 台账一致性: events.jsonl 重放 vs state 持仓(锚点=state.started, §71)
                                       #   --prune-dups: 修剪崩溃重复事件(备份+重审验证, 不通过自动回滚)
 python3 scripts/test_ledger_audit.py   # 回归: 台账审计(崩溃重复→可修剪 / 自洽重复不误报 / 浮点噪声; §71)
@@ -314,9 +315,16 @@ fresh mark -$411.46），严格 OOS total 为 **-$132.20**（187 fills）。120h
 旧 `final_audit_2026-10-26_frozen/` 已隔离到
 `data/research/_quarantine_2026-10-26/pre_fresh_mark/`。
 旧全结算 7.24c/7.34c 和旧 cutoff 目录已隔离为上限/错误对照。
+2026-10-26 19:39 CST 的最终活跃树复扫：30,437 个 JSON/JSONL 单元，
+**0 bad JSON、0 duplicate key、0 non-finite、0 API error payload**；
+49/49 个规范化文件与隔离原件在 `pmlib.INVALID` 解析后语义相等；2,274 个
+tracked deletion 全部有隔离清单。`target_closed.jsonl` / `target_open.jsonl`
+分别为 58,678 / 21,998 行，0 重复 asset、0 越界价格/尺寸；open 中 297 个
+刷新后消失的 asset 有 295 个进入 closed，剩余 2 个按 API omission 记录，
+不当作结算。活跃树已无已知坏数据。
 独立 `audit_replay.py` 为 **37/37 audited, 0 errors**，并独立重建因果 tick：
 **4,509/4,509 笔成交 tick 一致、0 缺失、0 笔 paper 不可见迟到成交**；
-全量回归 **483 passed**。
+全量回归 **486 passed**；B 结算彩排五路对账通过（34 条件，pay $1,948.07）。
 B paper/live 报价计划 parity exact=true（18:27 CST dry-run rows/kept 均 12，
 逐行一致，行数随行情变化）；B paper 到 18:18 CST 已有 **244 fills / 41 个持仓**，
 库存成本 **$2,319.59**。`audit_fills.py` 为 0 violation（37 笔 interval 已
@@ -331,8 +339,9 @@ fill/queue 模型不一致。`live_combined.py --profile b --check-live-gates`
 现在报 `paper_config_ok=false`；不为清理标签重启当前 paper，下一次计划重启
 必须带 `--queue-mult 2.0` 并使用新的 state 目录。`combined_shadow.py`
 会拒绝把无配置指纹的旧账本领养为 2x，避免 1x/2x 成交混账。
-`final_audit.py` 现为 **NOT READY（supervision + CLOB registration probe
-失败）**，但 settlement coverage 已是 **100%**；监管失败是旧 B 进程与新
+`final_audit.py` 现为 **NOT READY（4 项失败：live forward gates、live paper
+config、live conclusion ready、supervision）**，但 settlement coverage 已是
+**100%**；B 的 10-26 预注册已在收盘前补齐，CLOB probe PASS；监管失败是旧 B 进程与新
 watchdog 参数的过渡态，不是采集器死亡。10-23/24/25 coverage 分别为
 **159/159、135/135、30/30**。LA 58-59F 已于 16:19 CST closed No=1，
 winner 与 `settled_cache` 一致，post_settle 已写 final marker 并

@@ -1,0 +1,88 @@
+[
+  {
+    "state_dir": "data/shadow_h12q200m3c500d100_8095",
+    "since": 1792813052.0,
+    "fills": 101,
+    "shares": 2319.9636,
+    "buy": 2058.9460041,
+    "settle_pnl": -302.5842515,
+    "merge_gain": 5.1417,
+    "realized": -297.4425515,
+    "unresolved_cost": 961.2210951824131,
+    "bands": {
+      "NO0.80-0.85": {
+        "fills": 2,
+        "shares": 10.0,
+        "buy": 8.2,
+        "settled_shares": 0.0,
+        "settle_pnl": 0.0,
+        "unresolved_shares": 10.0,
+        "unresolved_cost": 8.2,
+        "settle_edge_c": 0.0
+      },
+      "NO0.85-0.90": {
+        "fills": 17,
+        "shares": 464.8029,
+        "buy": 412.9560294,
+        "settled_shares": 277.9232,
+        "settle_pnl": 31.134044299999992,
+        "unresolved_shares": 141.8332884228177,
+        "unresolved_cost": 126.2107066310393,
+        "settle_edge_c": 11.202391272121217
+      },
+      "NO0.90-0.95": {
+        "fills": 66,
+        "shares": 1481.4896999999996,
+        "buy": 1377.6960220000005,
+        "settled_shares": 660.3501,
+        "settle_pnl": -234.34867069999996,
+        "unresolved_shares": 773.6912115771822,
+        "unresolved_cost": 716.3633885513738,
+        "settle_edge_c": -35.48854928620438
+      },
+      "NO0.95": {
+        "fills": 8,
+        "shares": 269.9416,
+        "buy": 256.44452,
+        "settled_shares": 153.6816,
+        "settle_pnl": -99.31592,
+        "unresolved_shares": 116.25999999999999,
+        "unresolved_cost": 110.447,
+        "settle_edge_c": -64.62447033346868
+      },
+      "YES<0.10": {
+        "fills": 8,
+        "shares": 93.7294,
+        "buy": 3.6494326999999998,
+        "settled_shares": 1.2346000000000004,
+        "settle_pnl": -0.05370509999999995,
+        "unresolved_shares": 0.0,
+        "unresolved_cost": 0.0,
+        "settle_edge_c": -4.349999999999995
+      }
+    },
+    "events": 14,
+    "positive_events": 12,
+    "negative_events": 2,
+    "top5_event_pnl": 52.75562480000001,
+    "top5_share": null,
+    "event_pnl": {
+      "highest-temperature-in-paris-on-october-24-2026": 26.901790299999995,
+      "highest-temperature-in-shanghai-on-october-24-2026": 12.305112500000009,
+      "highest-temperature-in-shenzhen-on-october-24-2026": 5.501274000000004,
+      "highest-temperature-in-ankara-on-october-24-2026": 4.337144,
+      "highest-temperature-in-london-on-october-24-2026": 3.710303999999999,
+      "highest-temperature-in-hong-kong-on-october-24-2026": 3.6048,
+      "highest-temperature-in-lucknow-on-october-24-2026": 3.4158500000000007,
+      "highest-temperature-in-tel-aviv-on-october-24-2026": 1.9751428000000022,
+      "highest-temperature-in-chengdu-on-october-24-2026": 1.5429153000000002,
+      "highest-temperature-in-cape-town-on-october-24-2026": 0.6311949,
+      "highest-temperature-in-jeddah-on-october-24-2026": 0.0121,
+      "highest-temperature-in-atlanta-on-october-25-2026": 0.006,
+      "highest-temperature-in-moscow-on-october-24-2026": -109.74300000000002,
+      "highest-temperature-in-beijing-on-october-24-2026": -251.64317929999999
+    },
+    "state_realized": -297.4424858586758,
+    "reconcile_gap": 6.564132416997381e-05
+  }
+]

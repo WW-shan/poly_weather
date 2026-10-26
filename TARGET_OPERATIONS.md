@@ -20,6 +20,11 @@
   2026-10-26 清理：`data/activity_5500.json` 实际是 66 字节的
   `network_error` 失败页，已移入
   `data/research/_quarantine_2026-10-26/invalid_json_2026-10-26/`；它没有贡献记录。
+  2026-10-26 19:39 CST 账本审计：`target_closed.jsonl` 58,678 行、
+  `target_open.jsonl` 21,998 行；0 bad JSON、0 重复 asset/完整键、0 越界
+  price/size。closed 相对 git HEAD 未丢任何旧 asset；open 刷新后消失的
+  297 个 asset 中 295 个进入 closed，剩余 2 个是 API omission，不是结算。
+  open 只是时点快照，不能当最终赔付。
 - `data/target_hist/activity_*.json`：**10-21 16:00 → 10-22 02:52 UTC（10.9h）** 最新
   拉取（data-api 只允许最近 4,000 条，offset≥4000 为空），3,595 条。
 - `target_pnl.py`（/positions 实时，10,500 上限=下界）、`target_conversions.py`（链上

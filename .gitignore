@@ -36,6 +36,7 @@ data/shadow_*/
 logs_*.txt
 logs_*.txt.[0-9]*
 .pids
+data/forward_h12/*.pid
 .watchdog.lock
 .watchdog.restart.pid
 

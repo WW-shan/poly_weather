@@ -1,0 +1,9 @@
+files=85 fills=7177 shares=42,781
+low_0.80-0.85_24-48h       fills= 480 sh=  2904.6 events=116 edge= +9.80c CI=[ +2.71,+15.44] win= 91.8%
+low_0.80-0.85_12-24h       fills= 260 sh=  1397.5 events= 78 edge= +6.52c CI=[ -3.24,+15.52] win= 88.8%
+q_0.85-0.88_3-12h          fills=  45 sh=   240.3 events= 20 edge=+13.59c CI=[+13.34,+13.88] win=100.0%
+q_0.88-0.90_3-12h          fills=  36 sh=   211.2 events= 17 edge=+11.44c CI=[+11.08,+11.71] win=100.0%
+q_0.85-0.90_3-12h          fills=  81 sh=   451.5 events= 30 edge=+12.58c CI=[+12.21,+12.97] win=100.0%
+q_0.85-0.90_0-12h          fills= 101 sh=   552.0 events= 37 edge=+12.65c CI=[+12.30,+12.98] win=100.0%
+high_0.90-0.95_3-12h       fills= 173 sh=   945.6 events= 52 edge= +7.42c CI=[ +7.02, +7.78] win=100.0%
+wrote data/research/end_horizon/target_sleeve_prior_2026-10-25T0145Z.json
