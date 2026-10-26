@@ -265,6 +265,21 @@ def test_atomic_write():
     print("atomic_write_json: replace works, no leftover tmp : OK")
 
 
+def test_state_dir_lock_is_exclusive():
+    d = tempfile.mkdtemp()
+    p = os.path.join(d, 'state.lock')
+    first = shadow.acquire_state_lock(p)
+    assert first is not None
+    assert shadow.acquire_state_lock(p) is None
+    first.close()
+    shadow._STATE_LOCK = None
+    second = shadow.acquire_state_lock(p)
+    assert second is not None
+    second.close()
+    shadow._STATE_LOCK = None
+    print("state-dir lock is exclusive             : OK")
+
+
 def test_stale_intervals_expire_after_gap():
     """A process gap must not leave old quotes live for the whole downtime."""
     st = dict(last_cycle_ts=1000.0, intervals=[
@@ -308,6 +323,7 @@ def main():
     test_load_state_backfills_missing_offsets_to_eof()
     test_load_state_corruption_fails_closed()
     test_atomic_write()
+    test_state_dir_lock_is_exclusive()
     test_stale_intervals_expire_after_gap()
     test_tail_jsonl_never_replays_a_truncated_tape()
     print("\nALL SHADOW-STATE TESTS PASSED")

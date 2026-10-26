@@ -31,6 +31,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.chdir(ROOT)
 SHADOW = 'data/shadow'
 os.makedirs(SHADOW, exist_ok=True)
+_STATE_LOCK = None
 # C1 step 2: the same desk loop can run a NON-weather universe (its own tape
 # files, no weather gate).  Defaults reproduce the weather behaviour exactly.
 BOOKS_FILE = 'data/tape/books.jsonl'
@@ -553,6 +554,26 @@ def save_state(st):
 
 def events_path():
     return os.path.join(SHADOW, 'events.jsonl')
+
+
+def acquire_state_lock(path=None):
+    """Hold an exclusive process lock for one paper state directory."""
+    global _STATE_LOCK
+    import fcntl
+    path = path or os.path.join(SHADOW, 'state.lock')
+    parent = os.path.dirname(path)
+    if parent:
+        os.makedirs(parent, exist_ok=True)
+    fh = open(path, 'w')
+    try:
+        fcntl.flock(fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        fh.close()
+        return None
+    fh.write(str(os.getpid()))
+    fh.flush()
+    _STATE_LOCK = fh
+    return fh
 
 
 def _recent_print_keys(keys, limit=20000):
@@ -1545,6 +1566,10 @@ def main():
     UNI_FILE = a.universe_file
     GATE = not a.no_weather_gate
     os.makedirs(SHADOW, exist_ok=True)
+    if acquire_state_lock() is None:
+        print(f"REFUSED: another paper process holds {SHADOW}/state.lock",
+              flush=True)
+        raise SystemExit(2)
     if not GATE:
         print(f"no-weather-gate: quoting all markets in {UNI_FILE} "
               f"(books {BOOKS_FILE}, prints {PRINTS_FILES})", flush=True)

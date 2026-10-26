@@ -462,6 +462,10 @@ def main():
     if a.low_no_pair_completion:
         LOW_CFG['no_pair_completion'] = True
     os.makedirs(shadow.SHADOW, exist_ok=True)
+    if shadow.acquire_state_lock() is None:
+        print(f'REFUSED: another paper process holds '
+              f'{shadow.SHADOW}/state.lock', flush=True)
+        raise SystemExit(2)
 
     st = shadow.load_state()
     stale = shadow.expire_stale_intervals(st, cycle=a.cycle)
