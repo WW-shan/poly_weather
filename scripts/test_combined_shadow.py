@@ -323,6 +323,44 @@ def test_state_config_refuses_to_mix_fill_models():
     print('paper state config cannot mix fill models : OK')
 
 
+def test_state_config_fingerprints_research_flags():
+    old_q = dict(cs.Q_CFG)
+    old_low = dict(cs.LOW_CFG)
+    try:
+        cs.LOW_CFG['pair_complete_at_cap'] = False
+        cs.LOW_CFG['pair_complete_min_edge'] = 0.03
+        cs.LOW_CFG['pair_complete_min_hold_hours'] = 6.0
+        cs.LOW_CFG['hedge_yes_max_no'] = 0.84
+        cs.LOW_CFG['no_continuation'] = True
+        cs.LOW_CFG['no_continuation_max_no'] = 0.82
+        cs.LOW_CFG['no_continuation_size'] = 25.0
+        cs.LOW_CFG['no_pair_completion'] = True
+        snapshot = cs.state_config_snapshot(7500, 500, 300, 30, 300, 40)
+        assert snapshot['config_version'] == 2
+        assert snapshot['settle_fetch_cycles'] == 40
+        assert snapshot['books_file'] == shadow.BOOKS_FILE
+        assert snapshot['prints_files'] == list(shadow.PRINTS_FILES)
+        for key in ('pair_complete_at_cap', 'pair_complete_min_edge',
+                    'pair_complete_min_hold_hours', 'hedge_yes_max_no',
+                    'no_continuation', 'no_continuation_max_no',
+                    'no_continuation_size', 'no_pair_completion'):
+            assert snapshot['low'][key] == cs.LOW_CFG[key], key
+
+        st = {'config': dict(snapshot)}
+        cs.LOW_CFG['no_continuation_size'] = 50.0
+        changed = cs.state_config_snapshot(7500, 500, 300, 30, 300, 40)
+        try:
+            cs.ensure_state_config(st, changed, state_exists=True)
+        except SystemExit:
+            pass
+        else:
+            raise AssertionError('changed low continuation size was accepted')
+    finally:
+        cs.Q_CFG.clear(); cs.Q_CFG.update(old_q)
+        cs.LOW_CFG.clear(); cs.LOW_CFG.update(old_low)
+    print('paper state fingerprints research flags    : OK')
+
+
 def test_combined_fill_respects_shared_event_cap():
     slug = 'highest-temperature-in-x-on-october-13-2026-20c'
     intervals = [
@@ -393,6 +431,7 @@ def main():
     test_configure_priority_is_opt_in_and_validated()
     test_configure_queue_mult_applies_to_all_sleeves_and_validates()
     test_state_config_refuses_to_mix_fill_models()
+    test_state_config_fingerprints_research_flags()
     test_combined_fill_respects_shared_event_cap()
     test_event_cap_is_reserved_before_rows_rest()
     test_combined_fill_respects_shared_exposure_cap()

@@ -178,6 +178,30 @@ def paper_config_status(profile, state_dir=None):
             same = False
         if not same:
             return False, f'paper {key}={got!r} != frozen {want!r}'
+    # New paper states persist the complete sleeve config.  If present, it is
+    # authoritative: a flat-key match is not enough to prove that research
+    # flags (pair-at-cap, continuation, hedge limits, etc.) match the frozen
+    # profile.
+    if cfg.get('config_version') is not None:
+        try:
+            version = int(cfg.get('config_version'))
+        except (TypeError, ValueError):
+            return False, f"invalid paper config_version={cfg.get('config_version')!r}"
+        if version != 2:
+            return False, f"unsupported paper config_version={cfg.get('config_version')!r}"
+        for sleeve, current in (('q', cs.Q_CFG), ('low', cs.LOW_CFG),
+                                ('yes', cs.YES_CFG),
+                                ('combined', cs.COMBINED_CFG)):
+            got = cfg.get(sleeve)
+            want = cs._canonical_cfg(current)
+            if got != want:
+                return False, f'paper {sleeve} sleeve config differs from live profile'
+        for key, want in (
+                ('weather_gate', bool(shadow.GATE)),
+                ('books_file', str(shadow.BOOKS_FILE)),
+                ('prints_files', list(shadow.PRINTS_FILES))):
+            if cfg.get(key) != want:
+                return False, f'paper {key} differs from live data source'
     heartbeat = os.path.join(state_dir, 'heartbeat.txt')
     try:
         age = time.time() - os.path.getmtime(heartbeat)

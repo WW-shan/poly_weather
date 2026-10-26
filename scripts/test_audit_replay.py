@@ -16,9 +16,15 @@ def _payload():
     ts = psr.epoch(start) + 1
     fills = [
         dict(cond='c', leg='yes', price=0.40, size=10.0, print_ts=ts,
-             ts=ts, asset='Y', wallet='w', side='SELL'),
+             ts=ts, asset='Y', wallet='w', side='SELL', cause='maker',
+             tick=0.001, quote_book_ts=ts, quote_bid=0.40,
+             quote_ask=0.41, quote_age=0.0, print_price=0.40,
+             print_side='SELL'),
         dict(cond='c', leg='no', price=0.50, size=10.0, print_ts=ts + 1,
-             ts=ts + 1, asset='N', wallet='w', side='SELL'),
+             ts=ts + 1, asset='N', wallet='w', side='SELL', cause='maker',
+             tick=0.001, quote_book_ts=ts + 1, quote_bid=0.50,
+             quote_ask=0.51, quote_age=0.0, print_price=0.50,
+             print_side='SELL'),
     ]
     summary = dict(
         fills=2, buy_sh=20.0, buy_cost=9.0, merged=10.0, merge_pnl=1.0,
@@ -167,6 +173,54 @@ def test_audit_requires_completion_quote_book(tmp_path):
     assert any('lacks quote book ts' in e for e in result['errors']), result
 
 
+def test_audit_requires_maker_quote_book_and_bid(tmp_path):
+    payload = _payload()
+    fill = payload['fills'][0]
+    fill.pop('quote_book_ts')
+    p = tmp_path / 'replay.json'
+    p.write_text(json.dumps(payload))
+    result = ar.audit_file(str(p), amap={}, event_of={})
+    assert any('maker fill lacks quote_book_ts' in e
+               for e in result['errors']), result
+
+    payload = _payload()
+    fill = payload['fills'][0]
+    fill.pop('quote_bid')
+    p.write_text(json.dumps(payload))
+    result = ar.audit_file(str(p), amap={}, event_of={})
+    assert any('maker fill lacks quote_bid' in e
+               for e in result['errors']), result
+
+
+def test_audit_rejects_fill_above_wallet_print_size(tmp_path):
+    payload = _payload()
+    fill = payload['fills'][0]
+    ts = fill['print_ts']
+    idx = {(round(ts, 9), 'Y'): [dict(ts=ts, asset='Y', wallet='w',
+                                      side='SELL', price=0.40, size=5.0)]}
+    p = tmp_path / 'replay.json'
+    p.write_text(json.dumps(payload))
+    result = ar.audit_file(str(p), amap={}, event_of={}, print_index=idx)
+    assert any('exceeds wallet print size' in e for e in result['errors']), result
+
+
+def test_audit_rejects_bad_quote_geometry_and_side(tmp_path):
+    payload = _payload()
+    fill = payload['fills'][0]
+    fill['quote_bid'] = 0.42
+    fill['quote_ask'] = 0.41
+    p = tmp_path / 'replay.json'
+    p.write_text(json.dumps(payload))
+    result = ar.audit_file(str(p), amap={}, event_of={})
+    assert any('quote bid exceeds ask' in e for e in result['errors']), result
+
+    payload = _payload()
+    p.write_text(json.dumps(payload))
+    result = ar.audit_file(
+        str(p), amap={'Y': ('c', 'no')}, event_of={})
+    assert any('print side/leg mismatch' in e for e in result['errors']), result
+
+
 def _residual_payload(mark_pnl, stale_mark_pnl, mark_age, max_age=300):
     start = '2026-10-14T12:00:00Z'
     end = '2026-10-15T12:00:00Z'
@@ -174,7 +228,10 @@ def _residual_payload(mark_pnl, stale_mark_pnl, mark_age, max_age=300):
     ts = psr.epoch(start) + 1
     fills = [
         dict(cond='c', leg='yes', price=0.40, size=10.0, print_ts=ts,
-             ts=ts, asset='Y', wallet='w', side='SELL'),
+             ts=ts, asset='Y', wallet='w', side='SELL', cause='maker',
+             tick=0.001, quote_book_ts=ts, quote_bid=0.40,
+             quote_ask=0.41, quote_age=0.0, print_price=0.40,
+             print_side='SELL'),
     ]
     mark_cost = 4.0
     stale_cost = mark_cost if stale_mark_pnl else 0.0
@@ -245,7 +302,10 @@ def _intra_settle_payload():
     end_ts = psr.epoch(end)
     ts = psr.epoch(start) + 1
     fill = dict(cond='c', leg='yes', price=0.40, size=10.0,
-                print_ts=ts, ts=ts, asset='Y', wallet='w', side='SELL')
+                print_ts=ts, ts=ts, asset='Y', wallet='w', side='SELL',
+                cause='maker', tick=0.001, quote_book_ts=ts,
+                quote_bid=0.40, quote_ask=0.41, quote_age=0.0,
+                print_price=0.40, print_side='SELL')
     event = dict(cond='c', ts=end_ts + 3630, end=end_ts,
                  resolution_ts=end_ts - 60, yes=10.0, no=0.0,
                  cost=4.0, payout=10.0, pnl=6.0,

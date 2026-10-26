@@ -484,6 +484,7 @@ def test_live_profile_config_must_match_the_frozen_profile():
     assert ok, reason
 
 
+@_isolated_runtime_config
 def test_paper_config_status_requires_matching_queue_fingerprint():
     with tempfile.TemporaryDirectory() as td:
         state = os.path.join(td, 'state.json')
@@ -517,6 +518,30 @@ def test_paper_config_status_requires_matching_queue_fingerprint():
             json.dump({'config': dict(cfg, q_base_size=5.0)}, fh)
         ok, reason = lc.paper_config_status('b', td)
         assert not ok and 'q_base_size' in reason
+
+        # A v2 fingerprint must include the complete sleeve snapshots.  A
+        # changed research flag cannot hide behind matching flat keys.
+        lc.configure_profile(p.B)
+        v2 = cs.state_config_snapshot(
+            cfg['exposure'], cfg['max_event'], cfg['max_quotes'], 30,
+            cfg['book_keep'])
+        with open(state, 'w') as fh:
+            json.dump({'config': v2}, fh)
+        ok, reason = lc.paper_config_status('b', td)
+        assert ok, reason
+        v2_bad = json.loads(json.dumps(v2))
+        v2_bad['low']['no_continuation'] = True
+        with open(state, 'w') as fh:
+            json.dump({'config': v2_bad}, fh)
+        ok, reason = lc.paper_config_status('b', td)
+        assert not ok and 'low sleeve config' in reason, reason
+
+        v2_bad = json.loads(json.dumps(v2))
+        v2_bad['config_version'] = 'bad'
+        with open(state, 'w') as fh:
+            json.dump({'config': v2_bad}, fh)
+        ok, reason = lc.paper_config_status('b', td)
+        assert not ok and 'config_version' in reason, reason
 
         with open(state, 'w') as fh:
             json.dump({'config': tail_cfg}, fh)

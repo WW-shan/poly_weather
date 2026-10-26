@@ -289,6 +289,70 @@ def configure_queue_mult(value):
     return qm
 
 
+def _canonical_cfg(cfg):
+    """Return a JSON-safe, deterministic snapshot of one sleeve config."""
+    out = {}
+    for key in sorted(cfg):
+        value = cfg[key]
+        if isinstance(value, float) and not math.isfinite(value):
+            raise ValueError(f'non-finite config value {key}={value!r}')
+        if isinstance(value, dict):
+            out[str(key)] = _canonical_cfg(value)
+        elif isinstance(value, (list, tuple)):
+            out[str(key)] = list(value)
+        else:
+            out[str(key)] = value
+    return out
+
+
+def state_config_snapshot(max_exposure, max_event, max_quotes, cycle, book_keep,
+                          settle_fetch_cycles=40):
+    """Fingerprint every parameter that can change quotes, fills, or allocation.
+
+    The flat keys are kept for the live gate and older tooling.  The nested
+    sleeve snapshots are authoritative: research flags such as pair-at-cap,
+    continuation, hedge limits, and pair-completion filters must not be
+    silently changed on an existing ledger.
+    """
+    return dict(
+        config_version=2,
+        queue_mult=float(COMBINED_CFG.get('queue_mult') or 1.0),
+        exposure=float(max_exposure),
+        max_event=float(max_event),
+        max_quotes=int(max_quotes),
+        cycle=int(cycle),
+        book_keep=float(book_keep),
+        settle_fetch_cycles=int(settle_fetch_cycles),
+        weather_gate=bool(shadow.GATE),
+        books_file=str(shadow.BOOKS_FILE),
+        prints_files=list(shadow.PRINTS_FILES),
+        sleeve_priority='-'.join(SLEEVE_ORDER),
+        q_base_size=float(Q_CFG['size']),
+        q_fav_size=float(Q_CFG['fav_size']),
+        q_fav_size_min=float(Q_CFG['fav_size_min']),
+        q_premium_size=float(Q_CFG['premium_size'] or 0.0),
+        q_premium_size_min=float(Q_CFG['premium_size_min'] or 0.0),
+        q_tail_size=float(Q_CFG['tail_size'] or 0.0),
+        q_tail_size_min=float(Q_CFG['tail_size_min'] or 0.0),
+        q_min_leg=float(Q_CFG['min_leg_price']),
+        q_max_leg=float(Q_CFG['max_leg_price']),
+        q_min_hours=float(Q_CFG['min_hours_to_end']),
+        q_max_hours=float(Q_CFG['max_hours_to_end']),
+        q_improve=int(Q_CFG.get('improve') or 0),
+        low_size=float(LOW_CFG['size']),
+        low_min_edge=float(LOW_CFG['min_edge']),
+        low_min_leg=float(LOW_CFG['min_leg_price']),
+        low_max_leg=float(LOW_CFG['max_leg_price']),
+        low_min_hours=float(LOW_CFG['min_hours_to_end']),
+        low_max_hours=float(LOW_CFG['max_hours_to_end']),
+        low_improve=int(LOW_CFG.get('improve') or 0),
+        q=_canonical_cfg(Q_CFG),
+        low=_canonical_cfg(LOW_CFG),
+        yes=_canonical_cfg(YES_CFG),
+        combined=_canonical_cfg(COMBINED_CFG),
+    )
+
+
 def ensure_state_config(st, config, state_exists):
     """Refuse to mix incompatible fill models in one paper ledger.
 
@@ -523,33 +587,9 @@ def main():
     state_path = os.path.join(shadow.SHADOW, 'state.json')
     state_exists = os.path.exists(state_path)
     st = shadow.load_state()
-    state_config = dict(
-        queue_mult=float(COMBINED_CFG.get('queue_mult') or 1.0),
-        exposure=float(a.max_exposure),
-        max_event=float(a.max_event),
-        max_quotes=int(a.max_quotes),
-        cycle=int(a.cycle),
-        book_keep=float(a.book_keep),
-        sleeve_priority='-'.join(SLEEVE_ORDER),
-        q_base_size=float(Q_CFG['size']),
-        q_fav_size=float(Q_CFG['fav_size']),
-        q_fav_size_min=float(Q_CFG['fav_size_min']),
-        q_premium_size=float(Q_CFG['premium_size'] or 0.0),
-        q_premium_size_min=float(Q_CFG['premium_size_min'] or 0.0),
-        q_tail_size=float(Q_CFG['tail_size'] or 0.0),
-        q_tail_size_min=float(Q_CFG['tail_size_min'] or 0.0),
-        q_min_leg=float(Q_CFG['min_leg_price']),
-        q_max_leg=float(Q_CFG['max_leg_price']),
-        q_min_hours=float(Q_CFG['min_hours_to_end']),
-        q_max_hours=float(Q_CFG['max_hours_to_end']),
-        q_improve=int(Q_CFG.get('improve') or 0),
-        low_size=float(LOW_CFG['size']),
-        low_min_edge=float(LOW_CFG['min_edge']),
-        low_min_leg=float(LOW_CFG['min_leg_price']),
-        low_max_leg=float(LOW_CFG['max_leg_price']),
-        low_min_hours=float(LOW_CFG['min_hours_to_end']),
-        low_max_hours=float(LOW_CFG['max_hours_to_end']),
-        low_improve=int(LOW_CFG.get('improve') or 0))
+    state_config = state_config_snapshot(
+        a.max_exposure, a.max_event, a.max_quotes, a.cycle, a.book_keep,
+        a.settle_fetch_cycles)
     ensure_state_config(st, state_config, state_exists)
     stale = shadow.expire_stale_intervals(st, cycle=a.cycle)
     if stale:

@@ -482,12 +482,15 @@ def detect_new_fills(client, st, advance=True):
         trades = sdk_items(client.list_account_trades())
     except Exception as e:
         print("  list_account_trades error:", type(e).__name__, str(e)[:120])
-        return []
+        # Returning [] here is indistinguishable from "no new fills" and would
+        # let the desk keep resting quotes after an unknown fill history.  The
+        # caller must skip placement and retry the whole cycle.
+        raise RuntimeError('account-trades listing failed; fill state is unknown') from e
     for t in trades:
         mt = _ts(_g(t, 'matched_at', 'match_time', 'created_at'))
         newest = max(newest, mt)
         if mt <= 0:
-            continue
+            raise ValueError('account trade has no usable timestamp')
         # Include the boundary second.  The previous strict ``>`` cursor
         # silently dropped a second fill that landed in the same second as the
         # cursor, leaving its opposite quote unprotected until another fill.

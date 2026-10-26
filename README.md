@@ -315,19 +315,25 @@ fresh mark -$411.46），严格 OOS total 为 **-$132.20**（187 fills）。120h
 旧 `final_audit_2026-10-26_frozen/` 已隔离到
 `data/research/_quarantine_2026-10-26/pre_fresh_mark/`。
 旧全结算 7.24c/7.34c 和旧 cutoff 目录已隔离为上限/错误对照。
-2026-10-26 19:39 CST 的最终活跃树复扫：30,437 个 JSON/JSONL 单元，
+2026-10-26 20:05 CST 的最终活跃树复扫：30,449 个 JSON/JSONL 单元，
 **0 bad JSON、0 duplicate key、0 non-finite、0 API error payload**；
+实时 tape 点快照（gt 714,912 / trades 125,187 / books 5,663,768 行）另检
+asset→condition 错配 0、full key 重复 0、越界价格/尺寸/side 0、crossed book 0。
 49/49 个规范化文件与隔离原件在 `pmlib.INVALID` 解析后语义相等；2,274 个
 tracked deletion 全部有隔离清单。`target_closed.jsonl` / `target_open.jsonl`
 分别为 58,678 / 21,998 行，0 重复 asset、0 越界价格/尺寸；open 中 297 个
 刷新后消失的 asset 有 295 个进入 closed，剩余 2 个按 API omission 记录，
-不当作结算。活跃树已无已知坏数据。
+不当作结算。10-23→24 的非因果 OOS `done.json` 原件和清理窗口内重跑副本
+均已隔离，活跃目录只保留无指标 marker。活跃树已无已知坏数据。
 独立 `audit_replay.py` 为 **37/37 audited, 0 errors**，并独立重建因果 tick：
 **4,509/4,509 笔成交 tick 一致、0 缺失、0 笔 paper 不可见迟到成交**；
-全量回归 **486 passed**；B 结算彩排五路对账通过（34 条件，pay $1,948.07）。
+新增 maker 报价簿时间/bid-ask、print side/leg 和逐钱包 print 容量校验后仍为
+0 errors；全量回归 **491 passed**；B 结算彩排五路对账通过（34 条件，
+pay $1,948.07）。
 B paper/live 报价计划 parity exact=true（18:27 CST dry-run rows/kept 均 12，
-逐行一致，行数随行情变化）；B paper 到 18:18 CST 已有 **244 fills / 41 个持仓**，
-库存成本 **$2,319.59**。`audit_fills.py` 为 0 violation（37 笔 interval 已
+逐行一致，行数随行情变化）；B paper 到 20:20 CST 为 **258 fills / 44 个持仓**，
+库存成本 **$2,703.56**、realized **+$18.93**、market equity **-$407.77**。
+`audit_fills.py` 为 0 violation（37 笔 interval 已
 修剪、print provenance 通过），B 的 fill-size oversize 为 0，
 `ledger_audit.py` real/stale/dup 均为 0；旧 `data/shadow` / `shadow_vg`
 仍有 166 / 156 组历史 oversize，已明确标为 legacy、不得用于 B 结论。

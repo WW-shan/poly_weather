@@ -193,8 +193,10 @@ PID 变化，全部策略臂和两个 watcher 均未重启。
 输出目录：`data/research/end_horizon/oos_1023_1024_2026-10-25/`；全部六次
 回放成功后才写 `done.json`。2026-10-26 19:48 CST 已把六份非因果明细
 （固定未来 `settle_cutoff`）移入
-`data/research/_quarantine_2026-10-26/oos_noncausal_2026-10-26/`，目录中
-只保留 watchdog 依赖的 `done.json`；这些明细不是 gate 证据。若需人工单次检查覆盖：
+`data/research/_quarantine_2026-10-26/oos_noncausal_2026-10-26/`。一个已在
+运行的 watcher 于 20:12 CST 完成后又写回同一批非因果文件，20:14 CST 已把
+这批重跑副本和两份 `done.json` 一并隔离；活跃目录只保留不含任何 OOS 指标的
+marker，65 秒观察后未再次生成。这些明细不是 gate 证据。若需人工单次检查覆盖：
 
 ```bash
 python3 scripts/oos_watch.py --once --no-refresh

@@ -19,6 +19,15 @@
 > `calib.jsonl`。重启后的 gt/trades 新行全部带 `ingest_ts`，无负 lag、无
 > asset/condition 错配、无重复 full key、无 crossed book。
 
+> **2026-10-26 20:20 CST 数据收口：** 活跃树 30,449 个 JSON/JSONL 严格复扫仍为
+> 0 bad JSON / 0 duplicate key / 0 non-finite / 0 API error payload。10-23→24
+> 实时 tape 点快照（gt 714,912 / trades 125,187 / books 5,663,768 行）的
+> asset→condition 错配、full key 重复、越界字段和 crossed book 均为 0。
+> 非因果 OOS 的原始 `done.json` 与清理窗口内重跑副本都已隔离，活跃目录只保留
+> 不携带任何 OOS 指标的 marker；65 秒观察后 supervisor 未再次拉起。全量回归
+> **491 passed**；独立审计新增 maker 报价簿时间/bid-ask、print side/leg 和逐钱包
+> print 容量校验后仍为 **37/37, 0 errors**。
+
 > **2026-10-26 13:4x queue parity 发现（重要）：** 37 窗 B 证据使用
 > **`queue_mult=2.0`**，但当前 B paper PID 88917 没有 `--queue-mult`，实际是
 > 旧默认 **1.0**；watchdog B 命令已改为 2.0，但当前进程不会热加载。
@@ -834,12 +843,13 @@ warsaw −$19.8、seoul −$17.8)→ 若翻向,是**库存/剩仓规模**而非�
 - `gt.jsonl` 清理：720,317 行；重写 63,138 条错误 condition，删除 63,138
   条重复成交。当前研究快照 662,480 行；asset→condition 不一致和完整键重复
   均为 0。
-- 全量回归：**486 passed**；B 结算彩排五路对账通过（34 条件，pay
+- 全量回归：**491 passed**；B 结算彩排五路对账通过（34 条件，pay
   $1,948.07）；B ledger 0 mismatch / 0 stale / 0 duplicate；
   paper/live planner parity exact=true（逐行一致，行数随行情变化）；
   live dry-run kept，预算/event cap 通过；B 最近 120 分钟的 5 笔前向成交
   在 queue replay 中 **5/5 matched**（100% coverage，较早快照）；B 累计
-  **244 fills / 41 个持仓**（18:18 CST 快照，库存成本 $2,319.59）。
+  **258 fills / 44 个持仓**（20:20 CST 快照，库存成本 $2,703.56，
+  realized +$18.93，market equity -$407.77）。
 - 10-20、10-21、10-22 结算报告重跑后均为 **6/6 ACCEPTED**；10-22 的
   gate scorecard Brier 0.0685。
 - 旧 `data/shadow` / `shadow_vg` 仍有历史重复 fill，且 `audit_fills.py`
@@ -891,9 +901,9 @@ history、报价/结算顺序、同周期合并时序、窗口内结算和 sweep
 `data/research/_quarantine_2026-10-26/pre_fresh_mark/`。
 ### 为什么仍是 NO-GO
 
-- 截至 2026-10-26 18:18 CST，B paper 从官方首报价 `2026-10-25T10:27:03Z`
-  起已有 **244 fills / 41 个持仓**，库存成本 **$2,319.59**；19:17:39 CST
-  又成交 7 笔，最新快照为 **251 fills / 42 个持仓 / 库存成本 $2,697.59**。
+- 截至 2026-10-26 20:20 CST，B paper 从官方首报价 `2026-10-25T10:27:03Z`
+  起已有 **258 fills / 44 个持仓**，库存成本 **$2,703.56**、realized
+  **+$18.93**、market equity **-$407.77**。
   `audit_fills.py`
   为 0 violation（37 笔 interval 已修剪但 print provenance 通过），
   `ledger_audit.py` real mismatch 0 / stale 0 / dup 0。样本仍远未达到 gate，

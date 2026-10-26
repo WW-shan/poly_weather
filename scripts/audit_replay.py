@@ -197,6 +197,7 @@ def audit_file(path, amap=None, event_of=None, resolution_times=None,
         errors.extend(validate_settled_winners(settled, settled_cache))
     seen = set()
     filled_by_print = collections.defaultdict(float)
+    filled_by_print_wallet = collections.defaultdict(float)
     pos = collections.defaultdict(lambda: dict(
         yes=0.0, no=0.0, yes_cost=0.0, no_cost=0.0))
     buy_sh = buy_cost = 0.0
@@ -393,10 +394,13 @@ def audit_file(path, amap=None, event_of=None, resolution_times=None,
                         errors.append(f'fill wallet not in matching prints {pkey!r}')
                     if cause != 'completion':
                         filled_by_print[pkey] += size
+                        wallet = str(fill.get('wallet') or '').lower()
+                        if wallet:
+                            filled_by_print_wallet[(pkey, wallet)] += size
                     side = fill.get('print_side')
                     if side and not any(p.get('side') == side for p in matches):
                         errors.append(f'fill print_side not in matching prints {pkey!r}')
-        elif cause == 'maker':
+        elif cause == 'maker' and print_index is not None:
             errors.append(f'maker fill lacks asset/print provenance {fill!r}')
 
         # Every maker quote must be a legal post-only tick price below the ask
@@ -406,6 +410,28 @@ def audit_file(path, amap=None, event_of=None, resolution_times=None,
         fill_ts = print_ts if print_ts is not None else fill.get('ts')
         qts = fill.get('quote_book_ts')
         quote_age = None
+        if cause == 'maker':
+            missing_quote = [k for k in ('quote_book_ts', 'quote_bid', 'quote_ask')
+                             if fill.get(k) is None]
+            if missing_quote:
+                errors.append(f'maker fill lacks {", ".join(missing_quote)} {fill!r}')
+        for qkey in ('quote_bid', 'quote_ask'):
+            qv = fill.get(qkey)
+            if qv is not None:
+                try:
+                    qv = float(qv)
+                except (TypeError, ValueError):
+                    errors.append(f'bad {qkey} {fill!r}')
+                    continue
+                if not math.isfinite(qv) or qv < 0 or qv > 1:
+                    errors.append(f'{qkey} out of range {fill!r}')
+        qbid, qask = fill.get('quote_bid'), fill.get('quote_ask')
+        if qbid is not None and qask is not None:
+            try:
+                if float(qbid) > float(qask) + 1e-12:
+                    errors.append(f'quote bid exceeds ask {fill!r}')
+            except (TypeError, ValueError):
+                pass
         if qts is not None and fill_ts is not None:
             age = float(fill_ts) - float(qts)
             quote_age = age
@@ -413,6 +439,10 @@ def audit_file(path, amap=None, event_of=None, resolution_times=None,
                 errors.append(f'fill uses future quote book {fill!r}')
             elif age > max_book_age + 1e-6:
                 errors.append(f'quote book too old at fill {fill!r}')
+        recorded_age = fill.get('quote_age')
+        if (recorded_age is not None and quote_age is not None
+                and abs(float(recorded_age) - quote_age) > TOL):
+            errors.append(f'quote age mismatch {fill!r}')
         if cause != 'completion':
             tick = fill.get('tick')
             if tick is not None:
@@ -432,6 +462,11 @@ def audit_file(path, amap=None, event_of=None, resolution_times=None,
                 threshold = float(pp) if ps == 'SELL' else 1.0 - float(pp)
                 if px + 1e-9 < threshold:
                     errors.append(f'maker price worse than print {fill!r}')
+            if mapped and ps in ('SELL', 'BUY'):
+                asset_leg = mapped[1]
+                if ((ps == 'SELL' and leg != asset_leg)
+                        or (ps == 'BUY' and leg == asset_leg)):
+                    errors.append(f'print side/leg mismatch {fill!r}')
         else:
             # A completion is a taker lift at the displayed opposite ask.  The
             # recorded ask must be the fill price, and the recorded age must
@@ -443,10 +478,6 @@ def audit_file(path, amap=None, event_of=None, resolution_times=None,
                 errors.append(f'completion lacks quote ask {fill!r}')
             elif abs(px - float(qask)) > TOL:
                 errors.append(f'completion price != quote ask {fill!r}')
-            recorded_age = fill.get('quote_age')
-            if (recorded_age is not None and quote_age is not None
-                    and abs(float(recorded_age) - quote_age) > TOL):
-                errors.append(f'completion quote age mismatch {fill!r}')
 
         p = pos[cond]
         p[leg] += size
@@ -631,6 +662,13 @@ def audit_file(path, amap=None, event_of=None, resolution_times=None,
         cap = sum(float(p.get('size') or 0.0) for p in rows)
         if cap > 0 and got > cap + 1e-6:
             errors.append(f'fill exceeds tape print size {pkey!r}: '
+                          f'{got:.6f} > {cap:.6f}')
+    for (pkey, wallet), got in sorted(filled_by_print_wallet.items()):
+        rows = [p for p in (print_index.get(pkey) or [])
+                if str(p.get('wallet') or '').lower() == wallet]
+        cap = sum(float(p.get('size') or 0.0) for p in rows)
+        if cap > 0 and got > cap + 1e-6:
+            errors.append(f'fill exceeds wallet print size {pkey!r} {wallet}: '
                           f'{got:.6f} > {cap:.6f}')
     # research runs use other exposure/event caps, and a hard-coded 7500/500
     # would silently reject valid evidence (or accept an invalid cap).

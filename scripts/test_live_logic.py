@@ -380,6 +380,22 @@ def test_fill_detection_does_not_drop_same_second_boundary():
     assert live.detect_new_fills(C(), st) == [], st
     print("new-fill detection: same-second boundary : OK")
 
+
+def test_fill_detection_fails_closed_on_listing_error():
+    class C(FakeClient):
+        def list_account_trades(self):
+            raise RuntimeError('network')
+
+    st = {'last_trade_ts': 0}
+    try:
+        live.detect_new_fills(C(), st)
+    except RuntimeError:
+        pass
+    else:
+        raise AssertionError('fill-listing failure was treated as no fills')
+    assert st.get('last_trade_ts', 0) == 0, st
+    print("fill listing failure is fail-closed     : OK")
+
 def test_funder():
     """_funder must prefer the authenticated wallet over the raw signer EOA."""
     class C1: wallet = '0xWALLET'; signer = '0xSIGNER'
@@ -838,6 +854,7 @@ def main():
     test_reconcile_preserve_partial_matches_paper_sticky()
     test_remaining_prefers_original_minus_matched_over_size()
     test_fill_detection()
+    test_fill_detection_fails_closed_on_listing_error()
     test_funder()
     test_preflight()
     test_state_persistence()

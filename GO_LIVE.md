@@ -728,8 +728,8 @@ python3 scripts/live.py \
 - 实盘执行器与 paper 共用 `combined_shadow.quote_combined`；partial fill 保留
   residual，保护性撤单失败不推进 fill cursor，redeem 在 quote/reconcile 之后。
 - B ledger：real mismatch 0 / stale 0 / duplicate fill 0；截至 2026-10-26
-  18:18 CST，B paper 已有 **244 fills / 41 个持仓**，库存成本 **$2,319.59**；
-  19:17:39 CST 又成交 7 笔，最新为 **251 fills / 42 个持仓 / $2,697.59**。
+  20:20 CST，B paper 已有 **258 fills / 44 个持仓**，库存成本 **$2,703.56**、
+  realized **+$18.93**、market equity **-$407.77**。
   `audit_fills.py` 0 violation（37 笔 interval 已修剪、print provenance
   仍通过）。这证明执行层能接到真实成交，但样本远不足以验证成交级 parity
   或 gate。当前进程仍运行 `max_mid` 修复前的内存代码，forward 样本是混合
@@ -774,5 +774,5 @@ python3 scripts/live.py \
 2. 120h + 30d 两个 PASS marker 的官方首报价一致；
 3. `CONCLUSION_READY.json` 为 true（10-23/24/25 已 159/159、135/135、30/30；
    当前仍因判据 1 方向不一致而为 false）；
-4. B paper 至少有足够的前向 fills、完整 ledger 对账和已结算样本（当前 251 fills）；
+4. B paper 至少有足够的前向 fills、完整 ledger 对账和已结算样本（当前 258 fills）；
 5. 独立小额 live 演练通过，资金为自有现金且不超过冻结 profile 的 $7.5k cap。

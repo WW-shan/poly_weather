@@ -1,130 +1,14 @@
 {
- "cohort": "2026-10-24T12:00:00Z",
- "window_start": "2026-10-23T12:00:00Z",
- "window_end": "2026-10-24T12:00:00Z",
- "settle_cutoff": "2026-10-27T12:00:00Z",
- "required_cohorts": [
-  "2026-10-24T12:00:00Z",
-  "2026-10-25T12:00:00Z"
+ "marker": "quarantined",
+ "watchdog_skip": true,
+ "reason": "The original and a cleanup-window rerun both used a future settle_cutoff and are not causal gate evidence. They were moved to the quarantine tree; this file intentionally carries no OOS metrics.",
+ "quarantined_payloads": [
+  "data/research/_quarantine_2026-10-26/oos_noncausal_2026-10-26/done.json",
+  "data/research/_quarantine_2026-10-26/oos_noncausal_2026-10-26/rerun_after_cleanup_2026-10-26/done.json"
  ],
- "coverage": [
-  {
-   "end": "2026-10-24T12:00:00Z",
-   "due": 511,
-   "resolved": 511,
-   "coverage": 1.0,
-   "missing": 0,
-   "missing_sample": []
-  },
-  {
-   "end": "2026-10-25T12:00:00Z",
-   "due": 520,
-   "resolved": 520,
-   "coverage": 1.0,
-   "missing": 0,
-   "missing_sample": []
-  }
+ "quarantined_sha256": [
+  "987a66ce71c4ece274d8ce1097838d0d93a524f6c23dd6b022729a6ad2828d96",
+  "3401ccfac3b346de6f2e945e235c4a217131e449ad84ae6319d5bd252bd4c372"
  ],
- "threshold": 0.95,
- "arms": {
-  "base5_q1": {
-   "fills": 114,
-   "buy_usd": 2205.8025642809994,
-   "shares": 2688.542153999999,
-   "realized_usd": 287.215891719,
-   "edge_c": 10.682960328209164,
-   "settle_pnl": 281.7332638794399,
-   "merge_pnl": 5.482627839560132,
-   "unresolved_cost_usd": 0.0,
-   "max_inv_usd": 2088.58383212056,
-   "max_event_usd": 301.358810068
-  },
-  "base5_q2": {
-   "fills": 72,
-   "buy_usd": 1720.7894492919997,
-   "shares": 2075.9536749999997,
-   "realized_usd": 243.69422570800003,
-   "edge_c": 11.738904805185504,
-   "settle_pnl": 241.26461376623635,
-   "merge_pnl": 2.429611941763695,
-   "unresolved_cost_usd": 0.0,
-   "max_inv_usd": 1661.7006392337637,
-   "max_event_usd": 242.102692428
-  },
-  "base10_q1": {
-   "fills": 114,
-   "buy_usd": 2208.021764281,
-   "shares": 2733.602153999999,
-   "realized_usd": 284.99669171899995,
-   "edge_c": 10.425682877882313,
-   "settle_pnl": 278.0573107141441,
-   "merge_pnl": 6.9393810048558535,
-   "unresolved_cost_usd": 0.0,
-   "max_inv_usd": 2047.199785285856,
-   "max_event_usd": 301.358810068
-  },
-  "base10_q2": {
-   "fills": 72,
-   "buy_usd": 1721.5640692919999,
-   "shares": 2091.5236749999995,
-   "realized_usd": 242.9196057080001,
-   "edge_c": 11.614480324158901,
-   "settle_pnl": 240.05662419255074,
-   "merge_pnl": 2.862981515449337,
-   "unresolved_cost_usd": 0.0,
-   "max_inv_usd": 1647.3386288074496,
-   "max_event_usd": 242.102692428
-  },
-  "q8892_q1": {
-   "fills": 109,
-   "buy_usd": 2207.555439281,
-   "shares": 2748.1196539999987,
-   "realized_usd": 283.90051671900005,
-   "edge_c": 10.33071890831869,
-   "settle_pnl": 276.51388690269704,
-   "merge_pnl": 7.386629816303024,
-   "unresolved_cost_usd": 0.0,
-   "max_inv_usd": 2031.1007090973033,
-   "max_event_usd": 301.358810068
-  },
-  "q8892_q2": {
-   "fills": 69,
-   "buy_usd": 1702.7824768919995,
-   "shares": 2052.797135,
-   "realized_usd": 242.22119810800007,
-   "edge_c": 11.799568207600801,
-   "settle_pnl": 239.84314739255072,
-   "merge_pnl": 2.378050715449338,
-   "unresolved_cost_usd": 0.0,
-   "max_inv_usd": 1647.3186456074493,
-   "max_event_usd": 242.102692428
-  }
- },
- "logs": {
-  "base5_q1": {
-   "returncode": 0,
-   "log": "data/research/end_horizon/oos_1023_1024_2026-10-25/base5_q1.log"
-  },
-  "base5_q2": {
-   "returncode": 0,
-   "log": "data/research/end_horizon/oos_1023_1024_2026-10-25/base5_q2.log"
-  },
-  "base10_q1": {
-   "returncode": 0,
-   "log": "data/research/end_horizon/oos_1023_1024_2026-10-25/base10_q1.log"
-  },
-  "base10_q2": {
-   "returncode": 0,
-   "log": "data/research/end_horizon/oos_1023_1024_2026-10-25/base10_q2.log"
-  },
-  "q8892_q1": {
-   "returncode": 0,
-   "log": "data/research/end_horizon/oos_1023_1024_2026-10-25/q8892_q1.log"
-  },
-  "q8892_q2": {
-   "returncode": 0,
-   "log": "data/research/end_horizon/oos_1023_1024_2026-10-25/q8892_q2.log"
-  }
- },
- "generated_utc": "2026-10-26T08:27:08.830348+00:00"
+ "quarantined_cst": "2026-10-26 20:07:00 CST; rerun isolated 2026-10-26 20:14:00 CST"
 }
