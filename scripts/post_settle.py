@@ -56,15 +56,24 @@ def cohort_status(arm_dirs, end, mem=None):
             if not (p.get('yes', 0) > 0 or p.get('no', 0) > 0) and not p.get('settled'):
                 continue
             rows.append((d, c, p))
-            r = by_cond.setdefault(c, dict(open=False, settled=False))
-            if p.get('yes', 0) > 0 or p.get('no', 0) > 0:
+            r = by_cond.setdefault(c, dict(open=False, settled=False,
+                                           reopened=False))
+            has_open = p.get('yes', 0) > 0 or p.get('no', 0) > 0
+            if has_open:
                 r['open'] = True
             if p.get('settled'):
                 r['settled'] = True
+                # A late print can reopen a condition AFTER settle() zeroed it.
+                # The same arm then carries both a settled marker and live
+                # shares.  Counting that as resolved would let the final
+                # marker/report miss the late fill.  A different arm merely
+                # lagging settlement is not a reopen (handled below).
+                if has_open:
+                    r['reopened'] = True
     n_open = len(by_cond)
     n_res = 0
     for c, r in by_cond.items():
-        if r['settled']:
+        if r['settled'] and not r['reopened']:
             n_res += 1
         elif market_due(end) and resolved_winner(c, mem) is not None:
             # A market cannot resolve before its endDate (+grace).  Skipping

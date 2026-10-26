@@ -13,12 +13,16 @@ not modify anything; it re-derives each requirement from the current state:
   7. prereg hashes  SHA256SUMS.txt verifies
   8. ledger         events replay to state with zero real mismatches
   9. fills          no arm flagged by the expected-vs-booked audit
+ 9b. B fill replay  independent print/interval/size/pair-cap replay for B
  10. arms           every shadow arm passes integrity checks
- 11. supervision    every watchdog-managed daemon is alive
+ 11. live gates     frozen profile, 120h/30d forward gates, paper config,
+                     and CONCLUSION_READY for the B live profile
+ 12. supervision    every watchdog-managed daemon is alive; all operational
+                     preflight failures are reported individually
 
 Exit 0 only when every item PASSes.  Usage: python3 scripts/final_audit.py
 """
-import os, sys, subprocess, hashlib, json, argparse
+import os, sys, subprocess, hashlib, json, argparse, re
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.chdir(ROOT)
@@ -27,6 +31,8 @@ import batch_summary as bs  # noqa: E402
 
 RESULTS = []
 LEGACY_ACCEPTANCE = {'2026-10-14T12:00:00Z'}
+B_STATE_DIR = 'data/shadow_combined_q200_tail5_low_m3_s150_lowfirst_8095'
+LIVE_PROFILE = 'b'
 
 
 def acceptance_verdict(rows):
@@ -119,6 +125,88 @@ def preflight_ready(rc, out):
     return rc == 0 and bool(lines) and lines[-1] == 'READY'
 
 
+def parse_preflight_checks(out):
+    """Parse verdict_preflight's fixed-width PASS/FAIL rows.
+
+    final_audit used to collapse the entire preflight into one ``supervision``
+    row.  That hid independent failures (preregistration, CLOB, disk) behind a
+    misleading "1 failing: supervision" summary.  Return every parsed row so
+    the caller can surface each real failure.
+    """
+    checks = []
+    for line in (out or '').splitlines():
+        m = re.match(r'^\s*\[(ok  |FAIL)\]\s+(.*)$', line)
+        if not m:
+            continue
+        rest = m.group(2)
+        parts = re.split(r'\s{2,}', rest, maxsplit=1)
+        name = parts[0].strip()
+        detail = parts[1].strip() if len(parts) > 1 else ''
+        if name:
+            checks.append((name, m.group(1) == 'ok  ', detail))
+    return checks
+
+
+def parse_live_gates(out):
+    """Extract the JSON emitted by live_combined --check-live-gates."""
+    text = (out or '').strip()
+    if not text:
+        return None
+    try:
+        payload = json.loads(text)
+    except ValueError:
+        start, end = text.find('{'), text.rfind('}')
+        if start < 0 or end <= start:
+            return None
+        try:
+            payload = json.loads(text[start:end + 1])
+        except ValueError:
+            return None
+    return payload if isinstance(payload, dict) else None
+
+
+def live_gate_checks(payload):
+    """Turn the live-gate JSON into independent PASS/FAIL checks."""
+    fields = (
+        ('frozen profile', 'frozen_profile_ok', 'frozen_profile_reason'),
+        ('forward gates', 'forward_gates_ok', 'forward_gates_reason'),
+        ('paper config', 'paper_config_ok', 'paper_config_reason'),
+        ('conclusion ready', 'conclusion_ready', 'conclusion_reason'),
+    )
+    out = []
+    for label, ok_key, reason_key in fields:
+        ok = bool(payload.get(ok_key))
+        detail = payload.get(reason_key) or ('ok' if ok else f'{ok_key} is false')
+        out.append((label, ok, str(detail)))
+    return out
+
+
+def audit_fills_verdict(rc, out):
+    """Validate audit_fills.py's independent B replay, not just its exit code."""
+    if rc != 0:
+        return False, f'audit_fills rc={rc}: {(out or "").strip()[-200:]}'
+    patterns = (
+        r'checked (\d+) fills: (\d+) violations',
+        r'pair-cap violations: (\d+)',
+        r'fill-size violations: (\d+)',
+    )
+    vals = []
+    for pat in patterns:
+        m = re.search(pat, out or '')
+        if not m:
+            return False, f'cannot parse audit_fills output: {pat}'
+        vals.append(tuple(int(x) for x in m.groups()))
+    checked, bad = vals[0]
+    pair_bad = vals[1][0]
+    size_bad = vals[2][0]
+    if checked <= 0:
+        return False, 'audit_fills checked 0 fills'
+    if bad or pair_bad or size_bad:
+        return False, (f'checked {checked}: violations={bad}, '
+                       f'pair-cap={pair_bad}, fill-size={size_bad}')
+    return True, f'checked {checked} fills; 0 violations'
+
+
 def coverage_label(row):
     res, tot = row.get('coverage_resolved'), row.get('coverage_total')
     if res is not None and tot is not None:
@@ -178,7 +266,10 @@ def main():
     add('prereg hashes', rc == 0, "all OK" if rc == 0 else out.strip()[-200:])
 
     # 8. ledger
-    rc, out = run(['python3', 'scripts/ledger_audit.py'])
+    rc, out = run(['python3', 'scripts/ledger_audit.py',
+                   '--state-dir', 'data/shadow',
+                   '--state-dir', 'data/shadow_vg',
+                   '--state-dir', B_STATE_DIR])
     add('ledger', rc == 0 and 'ledger audit: OK' in out,
         'OK' if 'ledger audit: OK' in out else out.strip()[-200:])
 
@@ -186,6 +277,13 @@ def main():
     rc, out = run(['python3', 'scripts/fill_audit.py', '--window', '7200'])
     flagged = 'flagged: none' in out
     add('fills', rc == 0 and flagged, 'no flags' if flagged else out.strip()[-200:])
+
+    # 9b. Independent B replay: print -> interval -> booked size/pair cap.
+    rc, out = run(['python3', 'scripts/audit_fills.py',
+                   '--state', os.path.join(B_STATE_DIR, 'state.json'),
+                   '--events', os.path.join(B_STATE_DIR, 'events.jsonl')])
+    ok_b, b_detail = audit_fills_verdict(rc, out)
+    add('B fill replay', ok_b, b_detail)
 
     # 10. arms
     rc, out = run(['python3', 'scripts/arms_readout.py'])
@@ -195,10 +293,38 @@ def main():
     ok_arms, arms_detail = arms_verdict(rc, out, expected=expected_arms)
     add('arms', ok_arms, arms_detail)
 
-    # 11. supervision
+    # 11. live-money gates.  These are separate from the historical batch
+    # verdict: a legacy FINAL-GATE READY must never authorize the B desk.
+    rc, out = run(['python3', 'scripts/live_combined.py', '--profile',
+                   LIVE_PROFILE, '--check-live-gates'])
+    payload = parse_live_gates(out)
+    if payload is None:
+        add('live gates', False, f'cannot parse live gate output: {out.strip()[-200:]}')
+    else:
+        for label, ok_live, detail in live_gate_checks(payload):
+            add(f'live {label}', ok_live, detail)
+
+    # 12. supervision / operational preflight.  Surface each preflight FAIL
+    # independently instead of hiding them inside one aggregate row.
     rc, out = run(['python3', 'scripts/verdict_preflight.py'])
-    ready = preflight_ready(rc, out)
-    add('supervision', ready, 'preflight READY' if ready else out.strip()[-200:])
+    checks = parse_preflight_checks(out)
+    if not checks:
+        add('supervision', False,
+            f'preflight produced no parseable checks: {out.strip()[-200:]}')
+    else:
+        by_name = {name: (ok, detail) for name, ok, detail in checks}
+        sup = by_name.get('supervision')
+        if sup is None:
+            add('supervision', False, 'preflight did not report supervision')
+        else:
+            add('supervision', *sup)
+        for name, ok_pre, detail in checks:
+            if name == 'supervision':
+                continue
+            if not ok_pre:
+                add(f'preflight {name}', False, detail)
+        if rc != 0 and all(ok for _name, ok, _detail in checks):
+            add('preflight', False, f'preflight rc={rc} without a parsed failure')
 
     print("=" * 70)
     return summarize(RESULTS, symmetric_only=a.symmetric_only)

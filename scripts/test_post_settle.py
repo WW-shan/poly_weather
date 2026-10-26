@@ -111,6 +111,24 @@ def main():
         assert abs(n_res / n_open - 0.75) < 1e-9
         print("settled-out conditions stay in cohort: OK")
 
+        # A late print can reopen the SAME arm after settle() zeroed it.  The
+        # settled marker must not hide the new live shares: the condition is
+        # unresolved until the next settle, and the final marker must rerun.
+        a3 = os.path.join(d, 'arm3')
+        mkstate(os.path.join(a3, 'state.json'), {
+            '0xr1': dict(yes=5.0, no=0.0, end=END,
+                         settled=dict(yes=True, ts=1)),
+            '0xr2': dict(yes=0.0, no=0.0, end=END,
+                         settled=dict(yes=False, ts=1)),
+        })
+        ps.resolved_winner = lambda c, mem=None: None
+        try:
+            n_open, n_res, _ = ps.cohort_status([a3], END)
+        finally:
+            ps.resolved_winner = real
+        assert (n_open, n_res) == (2, 1), (n_open, n_res)
+        print("reopened settled position stays open : OK")
+
         # auto-discovery: cohorts come from the books (open positions OR settled
         # markers); a fully-merged condition set contributes nothing.
         found = ps.discover_cohorts([a1, a2])

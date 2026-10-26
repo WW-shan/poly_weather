@@ -1,18 +1,23 @@
 # CONCLUSION(工作稿)— 天气做市项目最终结论
 
-> **2026-10-26 16:31 CST 门禁复核（最新）：** 10-23/10-24/10-25 已分别达到
-> **159/159、135/135、30/30**。LA 58-59F 于 16:19 CST closed No=1，
-winner 与 `settled_cache` 一致；post_settle 已写 final marker 并
-ACCEPTED（6/6）。`final_audit.py` 因此为
-**NOT READY（supervision + CLOB registration probe 失败）**，settlement
-coverage 已全部通过；
-> `verdict_preflight.py` 为 NOT READY（仅 supervision 过渡态），
-> `batch_summary.py` 的 FINAL-GATE 显示 READY，但它使用的是 legacy
-> `data/shadow` / `shadow_vg` 臂，这两条臂的 `audit_fills.py` 分别有
-> **166 / 156** 组 oversize，不能当作干净 B gate；CONCLUSION-READY 为
-> **no: criterion 1 direction not consistent (['2026-10-21T12:00:00Z',
-> '2026-10-22T12:00:00Z'])**；`FINAL-GATE` 为 **READY**。仍
-> **NO-GO、不上真钱、不上杠杆、不改参数**。
+> **2026-10-26 19:10 CST 门禁复核（最新）：** 10-23/10-24/10-25 已分别达到
+> **159/159、135/135、30/30**，settlement coverage 全部通过。但
+> `final_audit.py` 现在是 **6 个失败**：live forward gates（120h 未过）、
+> live paper config（B 无 config fingerprint、实际 1x）、live conclusion
+> ready（判据 1 在 10-21/10-22 方向不一致）、supervision（B argv 非 canonical）、
+> preflight prereg（2026-10-26 为 0 行）、preflight CLOB probe（无 registration
+> 行）。`verdict_preflight.py` 同样报 3 个失败（supervision、当日 prereg、
+> CLOB）。`batch_summary.py` 的 FINAL-GATE 已明确标注 **LEGACY A/B ONLY;
+> NOT B**，它使用 legacy `data/shadow` / `shadow_vg`（166 / 156 组 oversize），
+> 不是干净 B gate。仍 **NO-GO、不上真钱、不上杠杆、不改参数**。
+
+> **2026-10-26 19:10 CST 数据清理：** 49 个历史 API 快照的非法 JSON 转义
+> 已备份到 `_quarantine_2026-10-26/nonstandard_json_2026-10-26/` 并原地
+> 规范化为严格 JSON；严格扫描 30,074 个 JSON + 288 个 JSONL、24,714,758 行
+> 为 0 坏行、0 重复键、0 NaN/Infinity。2,274 个 git 删除路径已逐一匹配到
+> 隔离清单（0 unmatched），包括补记的 46 个 `.stale` 天气缓存和
+> `calib.jsonl`。重启后的 gt/trades 新行全部带 `ingest_ts`，无负 lag、无
+> asset/condition 错配、无重复 full key、无 crossed book。
 
 > **2026-10-26 13:4x queue parity 发现（重要）：** 37 窗 B 证据使用
 > **`queue_mult=2.0`**，但当前 B paper PID 88917 没有 `--queue-mult`，实际是
@@ -899,8 +904,10 @@ history、报价/结算顺序、同周期合并时序、窗口内结算和 sweep
   No winner；LA 于 16:19 CST 完成 final 结算。核验见
   `data/research/end_horizon/settled_10-25_clob_2026-10-26T0831Z.json`
   和 `data/post_settle_2026-10-25.done.json`。
-  `final_audit.py` 现为 **NOT READY（supervision + CLOB registration probe
-  失败）**；settlement coverage 已 100%。
+  `final_audit.py` 现为 **NOT READY（6 项失败：live forward gates、live paper
+  config、live conclusion ready、supervision、preflight prereg、preflight
+  CLOB）**；settlement coverage 已 100%。其中 B paper 仍无 config
+  fingerprint 且实际 queue_mult=1.0，与冻结证据的 2.0 不一致。
 - `CONCLUSION_READY=false` 的原因现在是 **判据 1 方向不一致**
   （10-21、10-22）；settlement coverage 已全部 100%。`FINAL-GATE` 为
   READY，但这不等于可以上资金。

@@ -90,7 +90,7 @@ def main():
                 ok_print = True
             if f['cause'] == 'mint' and leg != want_leg and p['side'] == 'BUY' and p['price'] >= (1 - f['price']) - 1e-9:
                 ok_print = True
-        ok_iv = any(iv['t0'] <= f['print_ts'] and (iv['t1'] is None or f['print_ts'] <= iv['t1'])
+        ok_iv = any(iv['t0'] <= f['print_ts'] and (iv['t1'] is None or f['print_ts'] < iv['t1'])
                     and abs(iv['price'] - f['price']) < 1e-9
                     for iv in ivs.get((f['cond'], f['leg']), []))
         if not ok_print:
@@ -122,6 +122,7 @@ def main():
         print(f"OVERSIZE print_ts={k[0]} cond={k[1][:14]} filled={got:.4f} print={cap:.4f}")
     print(f"total fills in log: {len(fills)}  merged sets: {st.get('merged_sets', 0):.1f}  "
           f"realized ${st.get('realized', 0):+.2f}")
+    return 1 if (bad or pair_bad or oversize) else 0
 
 if __name__ == '__main__':
-    main()
+    sys.exit(main())

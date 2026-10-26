@@ -19,15 +19,16 @@
 > (27 payload fills) were provably >2h late and absent from real-time
 > `trades.jsonl`.  Forward gate dates and the NO-GO rule are unchanged.
 
-> **2026-10-26 16:31 CST settlement gate:** 10-23/10-24/10-25 are
-> 159/159, 135/135 and 30/30.  LA 58-59F closed No=1 at 16:19 CST, matching
-> `settled_cache`; post_settle wrote a final 30/30 marker with ACCEPTED (6/6).
-> `final_audit.py` is NOT READY only on supervision and the CLOB registration
-> probe; settlement coverage is 100%.  `FINAL-GATE` shows READY, but it is
-> computed from legacy `data/shadow` / `shadow_vg` arms with 166 / 156
-> oversize groups, so it is not a clean B gate.  `CONCLUSION_READY` is false
-> because criterion-1 direction is inconsistent in
-> 10-21/10-22.  No real money.
+> **2026-10-26 19:10 CST gate recheck:** 10-23/10-24/10-25 are 159/159,
+> 135/135 and 30/30; settlement coverage is 100%.  `final_audit.py` is
+> **NOT READY with 6 failures**: live forward gates (120h not passed), live
+> paper config (B has no config fingerprint and is still 1x), live conclusion
+> ready (criterion-1 direction inconsistent on 10-21/10-22), supervision
+> (noncanonical B argv), preflight prereg (2026-10-26 has 0 rows), and
+> preflight CLOB (no registration rows).  `verdict_preflight.py` reports the
+> same 3 operational failures.  `FINAL-GATE` is now explicitly labeled
+> **LEGACY A/B ONLY; NOT B**; it is computed from legacy `data/shadow` /
+> `data/shadow_vg` arms with 166 / 156 oversize groups.  No real money.
 
 > **2026-10-26 13:4x queue parity guard:** the 37-window B evidence uses
 > `queue_mult=2.0`, but the running B paper PID 88917 was launched without

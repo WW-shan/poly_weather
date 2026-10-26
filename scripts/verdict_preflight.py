@@ -33,16 +33,29 @@ def check_supervision():
                 if name in watchdog.ACTIVE_DAEMONS}
     bad = []
     for name, (_log, argv, pat) in required.items():
+        # One-shot jobs (e.g. oos_watch) are deliberately not restarted after
+        # their completion marker; requiring a live PID forever made a finished
+        # job look like a supervision failure.
+        if watchdog.supervision_done(name):
+            continue
         pids = [p for p in watchdog.pgrep_pids(pat) if watchdog.is_daemon(p, argv)]
         if len(pids) != 1:
-            bad.append(f"{name}:{len(pids)}")
+            running = [p for p in watchdog.pgrep_pids(pat)
+                       if watchdog.same_script(p, argv)]
+            if running and not pids:
+                bad.append(f"{name}:noncanonical argv ({len(running)} running)")
+            else:
+                bad.append(f"{name}:{len(pids)}")
     return (bad == []), ("all alive" if not bad else "expected exactly 1 each; got " + ", ".join(bad))
 
 
 def check_ledger():
     out = []
     ok = True
-    for d in ('data/shadow', 'data/shadow_vg'):
+    for d in ('data/shadow', 'data/shadow_vg',
+              'data/shadow_combined_q200_tail5_low_m3_s150_lowfirst_8095'):
+        if not os.path.exists(os.path.join(d, 'state.json')):
+            continue
         res = ledger_audit.audit_dir(d, verbose=False)
         real, stale = len(res['real']), len(res['stale'])
         ok &= (real == 0 and stale == 0)

@@ -66,6 +66,45 @@ def main():
     assert not fa.preflight_ready(0, 'READY\nNOT READY (1 failure(s))\n')
     print("final_audit: preflight terminal READY only : OK")
 
+    checks = fa.parse_preflight_checks(
+        '  [FAIL] supervision            expected exactly 1 each; got oos_watch:0\n'
+        '  [ok  ] ledger                 data/shadow: real=0 stale=0\n'
+        '  [FAIL] prereg[2026-10-26]     0 file(s), 0 rows\n'
+        '  [FAIL] clob reachable         no registration rows to probe\n')
+    assert [c[0] for c in checks] == ['supervision', 'ledger',
+                                      'prereg[2026-10-26]', 'clob reachable'], checks
+    assert [c[1] for c in checks] == [False, True, False, False], checks
+    assert 'expected exactly 1' in checks[0][2], checks
+    print("final_audit: all preflight failures parse  : OK")
+
+    payload = dict(frozen_profile_ok=True, frozen_profile_reason='',
+                   forward_gates_ok=False,
+                   forward_gates_reason='120h gate has not passed',
+                   paper_config_ok=False,
+                   paper_config_reason='no config fingerprint',
+                   conclusion_ready=False,
+                   conclusion_reason='CONCLUSION_READY is false')
+    live = {name: (ok, detail)
+            for name, ok, detail in fa.live_gate_checks(payload)}
+    assert live['frozen profile'][0] is True
+    assert live['forward gates'][0] is False
+    assert live['paper config'][0] is False
+    assert live['conclusion ready'][0] is False
+    assert fa.parse_live_gates('noise\n' + __import__('json').dumps(payload) + '\n') == payload
+    print("final_audit: live gates remain independent : OK")
+
+    ok, why = fa.audit_fills_verdict(
+        0, 'checked 244 fills: 0 violations, 231 unverifiable\n'
+           'merged sets: 100  pair-cap violations: 0\n'
+           'fill-size violations: 0\n')
+    assert ok and '244' in why, (ok, why)
+    ok, why = fa.audit_fills_verdict(
+        0, 'checked 244 fills: 1 violations\n'
+           'merged sets: 100  pair-cap violations: 0\n'
+           'fill-size violations: 0\n')
+    assert not ok and 'violations=1' in why, (ok, why)
+    print("final_audit: B fill replay parser          : OK")
+
     real_gate = fa.bs.final_gate
     fa.bs.final_gate = lambda rows: (False, 'A/B unresolved')
     try:

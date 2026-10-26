@@ -2037,8 +2037,9 @@ RunAtLoad+KeepAlive)托管,跨登录/重启自动拉起;`nohup ... &` 在本机�
 2. **真实结算覆盖**：10-20、10-21、10-22 已 100% 结算并通过 6/6 验收；
    10-23/10-24/10-25 已分别达到 **159/159、135/135、30/30**。LA 58-59F
    于 16:19 CST closed No=1，winner 与缓存一致；post_settle final marker
-   为 ACCEPTED（6/6）。`final_audit.py` 因此为 **NOT READY（supervision +
-   CLOB registration probe 失败）**；`CONCLUSION_READY=false` 的原因是
+   为 ACCEPTED（6/6）。`final_audit.py` 仍为 **NOT READY（6 项失败：live
+   forward gates、live paper config、live conclusion ready、supervision、
+   preflight prereg、preflight CLOB）**；`CONCLUSION_READY=false` 的原因是
    **判据 1 方向不一致（10-21、10-22）**，settlement coverage 已 100%。
 3. **等 B 前向 gate**：官方首报价 `2026-10-25T10:27:03Z` 不变。
    - 120h gate：**2026-10-30 18:27 CST**
@@ -2057,7 +2058,11 @@ RunAtLoad+KeepAlive)托管,跨登录/重启自动拉起;`nohup ... &` 在本机�
    2 个 API error cache 已分别隔离到
    `_quarantine_2026-10-26/error_payloads_2026-10-26_1516/` 与
    `_quarantine_2026-10-26/error_payloads_2026-10-26_1615/`；活跃错误载荷为 0；
-   49 个非标准转义历史 JSON 经 `pmlib._loads` 全部可读，保留为历史输入。
+   49 个非标准转义历史 JSON 已备份到
+   `_quarantine_2026-10-26/nonstandard_json_2026-10-26/` 并原地规范化为严格
+   JSON；严格扫描 30,074 个 JSON + 288 个 JSONL、24,714,758 行为 0 坏行、
+   0 重复键、0 NaN/Infinity。2,274 个 git 删除路径已全部匹配到隔离清单
+   （0 unmatched）；补记了 46 个 `.stale` 天气缓存和 `calib.jsonl`。
    该目录包含 `vol24` 与 tick 因果修复、`max_mid` 配置修复、cycle mid
    history、报价/结算顺序、同周期合并时序、窗口内结算、paper 2h 可见性
    和补充 settlement 快照；10/37 payload 变化。旧 tickcausal 结果在

@@ -691,6 +691,9 @@ def seed_processed_prints(st, limit=20000):
             else:
                 keys.append((e['print_ts'], e['cond']))
     st['processed_prints'] = [list(k) for k in _recent_print_keys(keys, limit)]
+    legacy = [k for k in st['processed_prints'] if len(k) == 2]
+    if legacy:
+        st['legacy_processed_until'] = max(float(k[0]) for k in legacy)
     return len(st['processed_prints'])
 
 def reconcile_events_file(st):
@@ -994,7 +997,18 @@ def process_prints(prints, st, events_fh, now):
         return True
     fills = []
     done = set(tuple(k) for k in st.get('processed_prints', []))
+    # Legacy keys were (print_ts, cond) before wallet/asset identity was added.
+    # They cannot distinguish two independent wallets trading the same asset in
+    # the same second.  Keep them only for prints at or before the newest
+    # legacy timestamp; applying them as an unbounded wildcard silently drops a
+    # distinct wallet's fill after the state migration window.
     legacy_done = {k for k in done if len(k) == 2}
+    legacy_cutoff = st.get('legacy_processed_until')
+    if (not isinstance(legacy_cutoff, (int, float))
+            or isinstance(legacy_cutoff, bool)):
+        legacy_cutoff = max((float(k[0]) for k in legacy_done), default=0.0)
+    else:
+        legacy_cutoff = float(legacy_cutoff)
 
     def sleeve_alloc(iv, take):
         """Split one fill across the sleeves that shared its quote level.
@@ -1032,7 +1046,8 @@ def process_prints(prints, st, events_fh, now):
         cond, leg = cond_leg
         pkey = (ts, cond, str(p.get('wallet') or '').lower(),
                 str(side or ''), str(asset or ''))
-        if pkey in done or (ts, cond) in legacy_done:
+        if (pkey in done
+                or (ts <= legacy_cutoff and (ts, cond) in legacy_done)):
             continue
         done.add(pkey)
         other = 'no' if leg == 'yes' else 'yes'

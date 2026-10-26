@@ -33,6 +33,10 @@ ARMS = {
     'data/shadow_e2': ['data/tape/gt.jsonl', 'data/tape/trades.jsonl'],
     'data/shadow_c1k': ['data/tape/gt.jsonl', 'data/tape/trades.jsonl'],
     'data/shadow_nw': ['data/tape/nonweather_trades.jsonl'],
+    # The live-gate profile.  Keep it in the same expected-vs-booked audit as
+    # the legacy arms; a green legacy arm must never hide a dead B desk.
+    'data/shadow_combined_q200_tail5_low_m3_s150_lowfirst_8095': [
+        'data/tape/gt.jsonl', 'data/tape/trades.jsonl'],
 }
 UNI = {
     'data/shadow_nw': 'data/tape/nonweather_universe.json',

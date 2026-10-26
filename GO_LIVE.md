@@ -754,8 +754,11 @@ python3 scripts/live.py \
   100%。10-23/24/25 分别为 159/159、135/135、
   30/30；LA 58-59F 于 16:19 CST closed No=1，winner 与 cache 一致，
   post_settle final marker 为 ACCEPTED（6/6）。
-  `final_audit.py` 现为 **NOT READY（supervision + CLOB registration probe
-  失败）**。
+  `final_audit.py` 现为 **NOT READY（6 项失败：live forward gates、live
+  paper config、live conclusion ready、supervision、preflight prereg、
+  preflight CLOB）**。B paper 仍无 config fingerprint 且实际
+  `queue_mult=1.0`，与冻结证据的 2.0 不一致；当日 2026-10-26 prereg
+  为 0 行，CLOB registration probe 无行。
   另外，37 窗证据是 **`queue_mult=2.0`**，当前 B paper 未带
   `--queue-mult`、实际为 **1.0**；`live_combined.py --profile b
   --check-live-gates` 现在报 `paper_config_ok=false`。不重启当前 paper；

@@ -204,10 +204,25 @@ def main():
     f2 = sh.process_prints([p], st, io.StringIO(), now=3)
     assert len(f1) == 1 and len(f2) == 0, (f1, f2)
     print("processed_prints: same print once only     : OK")
-    old = dict(p, ts=0)
+    old = dict(p, ts=1)
     f3 = sh.process_prints([old], st, io.StringIO(), now=10000)
     assert f3 == [], f3
     print("old-print age gate                         : OK")
+
+    # A legacy (ts, cond) key is only a wildcard up to the migration cutoff.
+    # A distinct wallet at a later second must still be processed; otherwise a
+    # migrated state silently drops independent same-condition prints forever.
+    st = dict(cash=0.0, fills_count=0, positions={},
+              intervals=[dict(cond='c1', leg='yes', price=0.5, size=10.0,
+                              remaining=10.0, t0=0, t1=None)],
+              _amap={'y1': ('c1', 'yes')},
+              processed_prints=[[2, 'c1']],
+              legacy_processed_until=1)
+    p2 = dict(ts=2, side='SELL', asset='y1', price=0.5, size=10.0,
+              wallet='0xnewwallet')
+    f4 = sh.process_prints([p2], st, io.StringIO(), now=3)
+    assert len(f4) == 1 and f4[0]['size'] == 10.0, f4
+    print("legacy key cutoff preserves new prints     : OK")
 
     # Trimming must keep the newest print identities, not an arbitrary set
     # subset.  Dropping a recent key would let a late duplicate book again.

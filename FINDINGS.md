@@ -17866,6 +17866,11 @@ fill sweep（27 条 payload fill）只在 `gt.jsonl` 中晚于成交 2 小时到
   print / 123,786 条独立成交 / 5,618,004 条盘口 / 1,071 个 universe 快照
   （1,404,129 行）：0 坏字段、0 重复 full key、0 条件错配、0 crossed book、
   0 时间戳逆序、0 快照内重复、0 asset/condition conflict。
+  跨源去重复核：冻结磁带 114,780 个 `(ts, asset, price, size, side)` 基键
+  同时存在于 gt/trades，其中 520 个基键在 gt 有多个 wallet；trades 只带
+  其中一个 wallet，disjoint wallet 集合为 **0**。live tape 为 521 个、
+  disjoint 仍为 0。因此 `fill_model.load_prints` 丢弃 trades 重复行不会
+  丢掉任何独立 wallet；paper 的 full-wallet dedup 与回放看到相同行。
   `live_combined.py --profile b
   --check-live-gates` 仍因旧 B paper 指纹/queue、forward gate 与判据 1
   方向不一致而退出 2；`final_audit.py` 为
@@ -17951,3 +17956,55 @@ total 只有 3/8 正、严格 OOS 0/3 正，真实前向为 244 fills / 41 个�
 进程仍是旧配置语义、双 gate 未过、
 48h/72h 覆盖率也未满；不能据此解锁实盘。旧 7.24c / 7.34c / 全结算
 coverage=1.0 的数字全部降级为上限对照。
+
+### 520.7 2026-10-26 19:10 CST：门禁去折叠、结算重开仓与数据规范化
+
+本轮继续逐节点审计后修了四个问题：
+
+1. **`final_audit.py` 不再把预检折叠成一个 supervision 失败。** 它现在解析
+   `verdict_preflight.py` 的每一行 FAIL，并独立加入 B 的 live gates、B
+   ledger、B expected-vs-booked fill audit 和 B `audit_fills.py` 重放。最新
+   输出为 **6 failing**：live forward gates、live paper config、live
+   conclusion ready、supervision、preflight prereg[2026-10-26]、preflight
+   CLOB。此前“两个 FAIL 但最后写 1 failing”的误导性汇总已消除。
+2. **一次性任务不再被要求永久常驻。** `verdict_preflight.check_supervision`
+   对已有完成标记的 `oos_watch` 跳过 PID 要求；对仍在跑但 argv 非 canonical
+   的进程明确报 `noncanonical argv`，不再只写 `:0`。B 的 1x 进程因此被
+   准确标出，而不是伪装成“进程死了”。
+3. **`batch_summary.py` 的 FINAL-GATE 明确标注 LEGACY A/B ONLY; NOT B。**
+   它只读 `data/shadow` / `data/shadow_vg`，两臂分别有 166 / 156 组
+   oversize，不能当 B 前向门禁。
+4. **`post_settle.cohort_status` 识别“同臂已结算 + 新开仓”。** 迟到 print
+   可能在 `settle()` 清零后重开同一条件；旧逻辑只看到 `settled` 标记就把
+   它算作已解决，可能让 final marker 错过迟到成交。现在同臂 reopened
+   条件不计 resolved，final marker 会因计数变化重跑；不同臂的结算滞后仍按
+   已解决处理。
+
+数据清理：
+
+- 全量严格扫描 30,074 个 JSON + 288 个 JSONL、24,714,758 行：0 坏 JSON、
+  0 坏 JSONL 行、0 重复键、0 NaN/Infinity、0 活跃 tmp/stale、0 活跃 API
+  错误载荷。
+- 49 个历史 API 快照的非法 JSON 转义（URL 中的 `\_`）已先把原件复制到
+  `_quarantine_2026-10-26/nonstandard_json_2026-10-26/originals/`，再原地
+  规范化为严格 JSON；每个文件记录原/新 SHA256，并验证语义相等后才原子替换。
+- 2,274 个 git 删除路径已逐一匹配隔离清单，**0 unmatched**。补记了 46 个
+  `data/weather/*.stale` 和 `calib.jsonl`；`calib.jsonl` 从 git HEAD 恢复到
+  隔离区后再登记，避免无痕删除。
+- 重启后的采集器：gt 1,283 行 / trades 159 行 / nonweather trades 60 行
+  全部带 `ingest_ts`，0 负 lag、0 asset/condition 错配、0 duplicate full
+  key；books 新增 48,093 行 0 bad / 0 crossed / 0 duplicate `(cond, ts)`。
+  跨源去重 123,349 个共同基键、560 个 gt 多钱包基键，disjoint wallet 集合
+  仍为 **0**。
+
+运行态与结论：
+
+- B paper 仍在正常循环（19:00 CST cycle 2928，244 fills / 41 持仓，库存成本
+  $2,319.59）；最近约 1 小时没有新 fill，不是进程死亡。dry-run 与 paper
+  当前均为 **15 rows / 15 kept**，预算与 $500 event cap 通过；但 B 仍无
+  config fingerprint、实际 1x，和冻结证据的 2x 不一致。
+- 120h gate：**2026-10-30 18:27 CST**；30d gate：**2026-11-24 18:27 CST**。
+- `pytest` 全量 **485 passed**（新增门禁解析、一次性任务、legacy key cutoff、
+  reopened settlement 回归）。`compileall` 与 `git diff --check` 通过。
+- **最终判定仍是 NO-GO：不上真钱、不上杠杆、不改 B 参数。** 历史正 edge
+  只说明值得继续前向验证；6 个门禁失败没有解除。

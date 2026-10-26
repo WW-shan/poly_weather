@@ -231,6 +231,62 @@ def test_preflight_requires_only_active_daemons():
     print("preflight checks active daemons  : OK")
 
 
+def test_preflight_skips_completed_one_shot_jobs():
+    """A completed oos_watch must not be treated as a dead resident daemon."""
+    import verdict_preflight as vp
+    old_procs = watchdog.PROCS
+    old_active = watchdog.ACTIVE_DAEMONS
+    old_pgrep = watchdog.pgrep_pids
+    old_done = watchdog.supervision_done
+    try:
+        watchdog.PROCS = {
+            'recorder': ('x', ['python3', 'scripts/recorder.py'], 'recorder'),
+            'oos_watch': ('x', ['python3', 'scripts/oos_watch.py'], 'oos_watch'),
+        }
+        watchdog.ACTIVE_DAEMONS = frozenset({'recorder', 'oos_watch'})
+        watchdog.pgrep_pids = lambda pat: [1] if 'recorder' in pat else []
+        watchdog.is_daemon = lambda pid, argv: True
+        watchdog.supervision_done = lambda name: name == 'oos_watch'
+        ok, detail = vp.check_supervision()
+        assert ok, detail
+    finally:
+        watchdog.PROCS = old_procs
+        watchdog.ACTIVE_DAEMONS = old_active
+        watchdog.pgrep_pids = old_pgrep
+        watchdog.supervision_done = old_done
+    print("preflight skips completed one-shots: OK")
+
+
+def test_preflight_reports_noncanonical_argv():
+    """A live process with the wrong flags is not a canonical daemon."""
+    import verdict_preflight as vp
+    old_procs = watchdog.PROCS
+    old_active = watchdog.ACTIVE_DAEMONS
+    old_pgrep = watchdog.pgrep_pids
+    old_is = watchdog.is_daemon
+    old_same = watchdog.same_script
+    old_done = watchdog.supervision_done
+    try:
+        watchdog.PROCS = {
+            'desk': ('x', ['python3', 'scripts/desk.py', '--canonical'], 'desk'),
+        }
+        watchdog.ACTIVE_DAEMONS = frozenset({'desk'})
+        watchdog.pgrep_pids = lambda pat: [42]
+        watchdog.is_daemon = lambda pid, argv: False
+        watchdog.same_script = lambda pid, argv: True
+        watchdog.supervision_done = lambda name: False
+        ok, detail = vp.check_supervision()
+        assert not ok and 'noncanonical' in detail, detail
+    finally:
+        watchdog.PROCS = old_procs
+        watchdog.ACTIVE_DAEMONS = old_active
+        watchdog.pgrep_pids = old_pgrep
+        watchdog.is_daemon = old_is
+        watchdog.same_script = old_same
+        watchdog.supervision_done = old_done
+    print("preflight reports noncanonical argv : OK")
+
+
 def test_main_desks_are_supervised_with_specific_patterns():
     """The main/vg desks back settlement coverage; a generic pgrep pattern let
     another shadow arm mask a dead main desk."""
@@ -377,6 +433,8 @@ def main():
     test_main_records_own_pid()
     test_tick_only_supervises_active_set()
     test_preflight_requires_only_active_daemons()
+    test_preflight_skips_completed_one_shot_jobs()
+    test_preflight_reports_noncanonical_argv()
     test_main_desks_are_supervised_with_specific_patterns()
     test_done_marker_skips_restart()
     test_watchdog_singleton_lock()
