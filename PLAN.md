@@ -3,16 +3,22 @@
 > **Gate 操作清单：** 见 `GATE_RUNBOOK.md`（2026-10-25）。它只列命令、时间点和
 > 现有门槛，不改变预注册参数，也不授权实盘。
 
-> **2026-10-26 口径更正：** 本文件下方所有 B 历史数字（包括 8.964c /
-> 10.247c / 7.243c / 7.337c）都早于冻结磁带、真实 `closedTime`、cutoff
-> mark 和 `vol24` 因果快照修复，只能作为决策历史，不能再作为当前证据。
-> 当前有效结果是
-> `data/research/end_horizon/final_audit_2026-10-26_frozen_volcausal/`：严格
-> 120h 6.706c / 4/4 正、48h 8 窗 5.581c / 7/8 正、OOS 6.429c / 3/3 正、
-> 72h 8 窗 7.124c / 7/8 正；但 headline total 只含 fresh mark，严格 8 窗
-> total 为 -$461.22（3/8 正）、严格 OOS 为 -$130.64（0/3 正），48h/72h
-> 的残仓 mark 全部 stale。旧 pairfix 目录已隔离到
-> `_quarantine_2026-10-26/pre_volcausal/`。仍 **NO-GO**。
+> **2026-10-26 结算补齐（最新）：** 10-23/10-24 已分别达到
+> **159/159、135/135**；此前 16 个香港市场现全部 CLOB closed，16/16
+> winner 与 `settled_cache` 一致。`final_audit.py` 现为
+> **ALL CHECKS PASSED**。`CONCLUSION_READY` 仍为 false，原因是判据 1
+> 方向不一致（10-21/22），不是结算覆盖。仍 **NO-GO、不上真钱、不上杠杆**。
+
+> **2026-10-26 max_mid 配置修复（前序，仍有效）：** 旧 B 回放配置写的是
+> `max_yes_mid=0.70`，但 `quote_engine` 实际读取 `max_mid` 并默认 0.97，
+> 所以 0.70 的 YES 中间价上限从未生效。修复后同一冻结磁带重跑 37 窗：
+> **13/37 经济字段变化、24/37 不变**，结论方向不变。当前有效结果是
+> `data/research/end_horizon/final_audit_2026-10-26_frozen_volcausal/`：
+> 严格 120h 6.750c / 4/4 正、48h 8 窗 5.577c / 7/8 正、OOS 6.343c / 3/3 正、
+> 72h 8 窗 7.118c / 7/8 正；但 headline total 只含 fresh mark，严格 8 窗
+> total 为 -$461.57（3/8 正）、严格 OOS 为 -$136.16（0/3 正），48h/72h
+> 的残仓 mark 全部 stale。旧的 `vol24` 修复结果已隔离到
+> `_quarantine_2026-10-26/pre_maxmid/`。仍 **NO-GO**。
 
 > **2026-10-25 19:0x 三个新否决 + 主候选不变（最高优先级）**：
 > ① 新主候选的 q premium 67→100 八窗只多 **+$0.03**、edge 反降
@@ -2009,27 +2015,31 @@ RunAtLoad+KeepAlive)托管,跨登录/重启自动拉起;`nohup ... &` 在本机�
 
 1. **冻结 B 参数**：不新增 size/价带/sleeve 变体，不改 `combined_live_preview.B`，
    不上杠杆。B 仍是唯一主候选。
-2. **等真实结算**：10-20、10-21、10-22 已 100% 结算并通过 6/6 验收；
-   10-23/10-24 仍分别 151/159、127/135，主要等香港 CLOB 关闭。
-   `CONCLUSION_READY` 在 23/24 达到 100% 前保持 false。
+2. **真实结算已补齐**：10-20、10-21、10-22 已 100% 结算并通过 6/6 验收；
+   10-23/10-24 也已在 11:10/11:14 达到 **159/159、135/135**。此前 16 个
+   香港市场现均为 CLOB closed，16/16 winner 与 `settled_cache` 一致；
+   `final_audit.py` 已 **ALL CHECKS PASSED**。`CONCLUSION_READY` 仍为
+   false，但原因是判据 1 方向不一致（10-21/22），不再是结算覆盖。
 3. **等 B 前向 gate**：官方首报价 `2026-10-25T10:27:03Z` 不变。
    - 120h gate：**2026-10-30 18:27 CST**
    - 30d gate：**2026-11-24 18:27 CST**
    - 期间只看 paper 心跳、成交、结算覆盖和 ledger；不调参、不重启 state。
 4. **实盘前最后检查**：只有双 gate + `CONCLUSION_READY=true` 同时满足，才做
    `live_combined.py --profile b --check-live-gates`；之后仍需小额 live 演练。
-   截至 2026-10-26 05:36 CST，B paper 为 7 fills / 3 个未平仓条件（成本 $299.50），历史正结果
-   不能替代前向。
+   截至 2026-10-26 11:13 CST，B paper 为 87 fills / 21 个持仓（库存成本
+   $720.61）；历史正结果不能替代前向。
 5. **数据维护**：`gt.jsonl` 已清掉 63,138 条 condition 污染/重复；sweeper 已
    校验 asset 归属。旧 `data/shadow`/`shadow_vg` 的重复 fill 已标记 legacy，
    不能用于新结论；旧 cutoff 目录、旧 fresh-mark 前目录、`.stale` 缓存和
    明确失效的回测目录已移入 `data/research/_quarantine_2026-10-25/` 与
    `_quarantine_2026-10-26/`。当前证据只认
-   `final_audit_2026-10-26_frozen_volcausal/`。该目录修复了历史 `vol24`
-   前视；37/37 报价数、25/37 成交数、28/37 财务字段变化。旧 pairfix
-   目录在 `_quarantine_2026-10-26/pre_volcausal/`，只作历史对照。
+   `final_audit_2026-10-26_frozen_volcausal/`。该目录同时包含 `vol24`
+   因果修复和 `max_mid` 配置修复；相对上一版 13/37 经济字段变化、24/37
+   不变。旧 `vol24` 结果在 `_quarantine_2026-10-26/pre_maxmid/`，只作历史
+   对照。当前 B paper 进程仍运行修复前的内存代码，forward 样本是混合配置，
+   不能当作干净 gate 样本；不要为清理标签而重启 state。
 6. **后续研究（gate 通过前不做）**：如要重跑 95 个备选窗口，必须使用清理后的
-   tape 和当前 loader，输出新目录；旧目录数字全部作废。不得用 10-23/24 未结算
-   数据调参。
+   tape 和当前 loader，输出新目录；旧目录数字全部作废。不得用 10-25 之后
+   尚未结算的数据调参。
 
 **当前判定：NO-GO。**

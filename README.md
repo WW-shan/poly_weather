@@ -273,30 +273,33 @@ asset 归属；B 历史回测统一使用冻结磁带
 `data/research/_frozen/tape_20261025T1850Z/` 和 Gamma `closedTime`。
 当前证据为
 `data/research/end_horizon/final_audit_2026-10-26_frozen_volcausal/`：
-该 37 窗重跑修复了 `universe_hist.vol24` 的历史前视（现在按 cycle 取当时
-最后一份快照，缺失视为 0）。与旧 pairfix 相比，37/37 报价数、25/37 成交数、
-28/37 财务字段变化；旧 pairfix 已隔离到
-`data/research/_quarantine_2026-10-26/pre_volcausal/`。
+该 37 窗重跑同时修复了 `universe_hist.vol24` 历史前视和 `max_mid` 配置
+未生效（旧配置写 `max_yes_mid`，`quote_engine` 却读 `max_mid` 并默认
+0.97）。与上一版相比，**13/37 经济字段变化、24/37 不变**；上一版
+`vol24` 结果已隔离到
+`data/research/_quarantine_2026-10-26/pre_maxmid/`。
 
-严格窗口 end 的 120h 为 **6.706c / 4/4 正**；24h 窗口另报 48h 结算宽限
-**8 窗 5.581c / 7/8 正、OOS 6.429c / 3/3 正**，72h 敏感性
-**8 窗 7.124c / 7/8 正**。48h/72h 的 mark 和 coverage 按 cutoff 计算，
+严格窗口 end 的 120h 为 **6.750c / 4/4 正**；24h 窗口另报 48h 结算宽限
+**8 窗 5.577c / 7/8 正、OOS 6.343c / 3/3 正**，72h 敏感性
+**8 窗 7.118c / 7/8 正**。48h/72h 的 mark 和 coverage 按 cutoff 计算，
 覆盖率分别为 **51.07%–100% / 91.92%–100%**，不再错误地报 100%。
 final mark 只接受 `mark_max_age` 内的 fresh book；48h/72h 的残仓盘口全部
 超过该年龄，因此 headline `total` 等于 realized，旧表中把 stale mark 加进
-total 的 +$1,402/+$1,516 只能作为诊断值。
-严格 8 窗 headline total 为 **-$461.22**（realized +$27.64、fresh mark
--$488.87），严格 OOS total 为 **-$130.64**。
+total 的 +$1,403/+$1,517 只能作为诊断值。
+严格 8 窗 headline total 为 **-$461.57**（realized +$27.75、fresh mark
+-$489.32），严格 OOS total 为 **-$136.16**。
 旧 `final_audit_2026-10-26_frozen/` 已隔离到
 `data/research/_quarantine_2026-10-26/pre_fresh_mark/`。
 旧全结算 7.24c/7.34c 和旧 cutoff 目录已隔离为上限/错误对照。
-独立 `audit_replay.py` 为 **37/37 OK**；全量回归 **409 passed**。
-B paper/live 报价计划 parity exact=true（检查时逐行一致，行数随行情变化）；
-截至 2026-10-26 05:36 CST，B paper 已有 **7 fills / 3 个未平仓条件**
-（NO 31.579 @0.84 + NO 150 @0.80 + NO 187 @0.8180，成本 $299.50；逐笔
-审计 0 violation，其中 2 笔旧成交的报价区间记录已修剪、print provenance
-仍通过），
-但尚未形成完整前向样本，双 gate 未过，
-`final_audit.py` 仍为 **NOT READY**（coverage/acceptance 卡在 10-23/24），
-`CONCLUSION_READY=false`。**仍 NO-GO、不上真钱、不上杠杆。**
+独立 `audit_replay.py` 为 **37/37 audited, 0 errors**；全量回归 **443 passed**。
+B paper/live 报价计划 parity exact=true（11:13 CST dry-run rows/kept 均 79，
+逐行一致，行数随行情变化）；B paper 已有 **87 fills / 21 个持仓**，
+库存成本 **$720.61**。`audit_fills.py` 为 0 violation（37 笔 interval 已
+修剪、print provenance 通过），`ledger_audit.py` real/stale/dup 均为 0。
+但当前 B 进程仍运行 `max_mid` 修复前的内存代码，forward 样本是混合配置，
+不能当作干净 gate 样本；尚未形成完整前向样本，双 gate 未过，
+`final_audit.py` 已为 **ALL CHECKS PASSED**；10-23/24 coverage 现为
+**159/159、135/135**（16/16 香港市场已 closed 且 winner 与 settled_cache
+一致）。`CONCLUSION_READY=false` 的原因已变为判据 1 方向不一致
+（10-21/22），不是覆盖。**仍 NO-GO、不上真钱、不上杠杆。**
 完整审计见 `FINDINGS.md` §520。
