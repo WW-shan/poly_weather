@@ -18000,9 +18000,16 @@ coverage=1.0 的数字全部降级为上限对照。
 运行态与结论：
 
 - B paper 仍在正常循环（19:00 CST cycle 2928，244 fills / 41 持仓，库存成本
-  $2,319.59）；最近约 1 小时没有新 fill，不是进程死亡。dry-run 与 paper
+  $2,319.59）；19:17:39 CST cycle 2962 又成交 7 笔，最新快照为 **251 fills /
+  42 持仓 / 库存成本 $2,697.59**。此前约 1 小时没有新 fill，不是进程死亡。
+  dry-run 与 paper
   当前均为 **15 rows / 15 kept**，预算与 $500 event cap 通过；但 B 仍无
   config fingerprint、实际 1x，和冻结证据的 2x 不一致。
+- `fill_audit.py` 增加 5 分钟 desk-processing lag grace（优先用 `ingest_ts`，
+  旧行退回 `ts`）：19:17 的合格 print 在 19:17:34 才写入、19:17:39 才被 B
+  处理，旧审计会在成交前误报 “zero fills despite qualifying prints”。修复后
+  B 为 1 个 expected / 7 个 booked（一次 sweep 多档成交），不再误报；B
+  `audit_fills.py` 最新 **251 fills / 0 violation**。
 - 120h gate：**2026-10-30 18:27 CST**；30d gate：**2026-11-24 18:27 CST**。
 - `pytest` 全量 **485 passed**（新增门禁解析、一次性任务、legacy key cutoff、
   reopened settlement 回归）。`compileall` 与 `git diff --check` 通过。
