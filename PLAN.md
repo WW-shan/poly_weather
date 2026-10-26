@@ -3,20 +3,24 @@
 > **Gate 操作清单：** 见 `GATE_RUNBOOK.md`（2026-10-25）。它只列命令、时间点和
 > 现有门槛，不改变预注册参数，也不授权实盘。
 
-> **2026-10-27 03:2x CST 最终证据清理（当前）：** 37 窗最终重跑修复了
+> **2026-10-27 04:2x CST 最终证据清理（当前）：** 37 窗最终重跑累计修复了
 > 残仓 grace 提前结算（仅 `strict__b__16`，多计 **+$4.46869**）、盘中午间
-> 权益用过期盘口、实时成交 key 到达证据优先级；审计新增 pair-cap 与 grace。
+> 权益用过期盘口、实时成交 key 到达证据优先级；审计新增 pair-cap、grace、
+> exact quote-book、resolution coverage 和逐周期 fresh-book maxDD。本轮又
+> 修复旧 sidecar 只按 2026-10-23T16:30Z allow-list 抓取、漏掉 Kuala Lumpur
+> 30C；新补充覆盖 349/349 个有成交条件，只有 48h/72h `b23_oos` 各 +$28.50。
 > 当前证据为
-> `data/research/end_horizon/final_audit_2026-10-27_frozen_gracesettle/`。
+> `data/research/end_horizon/final_audit_2026-10-27_frozen_resolutionfix/`。
 > strict 120h **+$1,772.39 / 4.299c / 4-of-4**；strict 8 窗
 > **-$388.68 / 3-of-8 / 0.115c / maxDD $1,029.67**；strict OOS
 > **-$154.11 / 0-of-3 / maxDD $679.09**；48h 8 窗 **+$1,015.40 / 5.130c /
-> 7-of-8**、OOS **+$272.98 / 6.387c / 3-of-3**；72h 8 窗 **+$1,168.96 /
-> 5.906c / 7-of-8**、OOS **+$298.60 / 6.987c / 3-of-3**。37/37 audit 0 错；
-> **517 passed**。B paper 已从空账本以 `queue_mult=2.0` 重启
+> 7-of-8**、OOS **+$301.48 / 7.054c / 3-of-3**；72h 8 窗 **+$1,168.96 /
+> 5.906c / 7-of-8**、OOS **+$327.10 / 7.653c / 3-of-3**。37/37 audit 0 错；
+> **521 passed**。B paper 已从空账本以 `queue_mult=2.0` 重启
 > （config_version=2，报价行 parity exact）；前向 gate 和
-> `CONCLUSION_READY` 仍 false。旧证据隔离到
-> `_quarantine_2026-10-27/pre_gracesettle/`，旧 1x paper 账本隔离到
+> `CONCLUSION_READY` 仍 false。旧 gracesettle 证据隔离到
+> `_quarantine_2026-10-27/pre_resolutionfix/`，更早 tickprovenance 在
+> `_quarantine_2026-10-27/pre_gracesettle/`；旧 1x paper 账本隔离到
 > `_quarantine_2026-10-27/pre_queue_mult_1x/`。仍 **NO-GO、不上真钱、
 > 不上杠杆、不改参数**。
 
@@ -44,7 +48,7 @@
 > 修复最终残仓 payout 未进入 `cash` 和 maker fill quote-tick provenance
 > 混用；经济字段 37/37 不变，causal tick、现金对账和独立审计均通过。
 > 当前证据已改为
-> `data/research/end_horizon/final_audit_2026-10-27_frozen_gracesettle/`，
+> `data/research/end_horizon/final_audit_2026-10-27_frozen_resolutionfix/`，
 > 旧 tickprovenance 目录隔离到 `_quarantine_2026-10-27/pre_gracesettle/`。
 > 仍 **NO-GO**。
 
@@ -54,8 +58,8 @@
 > `trades.jsonl` 未捕获；paper 会丢弃。该轮有效结果是
 > `final_audit_2026-10-27_frozen_tickprovenance/`（现已被替代）：
 > 严格 120h **4.299c / +$1,772.39 / 4/4 正 / 1,794 fills**、48h 8 窗
-> **5.130c / 7/8 正**、OOS **6.387c / 3/3 正**、72h 8 窗 **5.906c / 7/8
-> 正**、OOS **6.987c / 3/3 正 / 91.34%–100% coverage**；headline total 只含
+> **5.130c / 7/8 正**、OOS **7.054c / 3/3 正**、72h 8 窗 **5.906c / 7/8
+> 正**、OOS **7.653c / 3/3 正 / 98.42%–100% coverage**；headline total 只含
 > fresh mark，严格 8 窗 total 当时为 **-$384.21**（3/8 正；最终 grace-settle
 > 重跑为 **-$388.68**）、严格 OOS 为
 > **-$154.11**（0/3 正），48h/72h 的残仓 mark 全部 stale。历史证据已从
@@ -2082,15 +2086,15 @@ RunAtLoad+KeepAlive)托管,跨登录/重启自动拉起;`nohup ... &` 在本机�
    - 期间只看 paper 心跳、成交、结算覆盖和 ledger；不调参、不重启 state。
 4. **实盘前最后检查**：只有双 gate + `CONCLUSION_READY=true` 同时满足，才做
    `live_combined.py --profile b --check-live-gates`；之后仍需小额 live 演练。
-   新 B paper 当前为 **0 fills / 0 持仓**；03:38 CST 的只读报价计划为
-   **16/16 行 exact**，预算和 event cap 通过。fill-level 前向 parity 仍待
+   新 B paper 当前为 **0 fills / 0 持仓**；04:21 CST 的只读报价计划为
+   **13/13 行 exact**，预算和 event cap 通过。fill-level 前向 parity 仍待
    真实成交。历史正结果不能替代前向。
 5. **数据维护**：`gt.jsonl` 已清掉 63,138 条 condition 污染/重复；sweeper 已
    校验 asset 归属。旧 `data/shadow`/`shadow_vg` 的重复 fill 已标记 legacy，
    不能用于新结论；旧 cutoff 目录、旧 fresh-mark 前目录、`.stale` 缓存和
    明确失效的回测目录已移入 `data/research/_quarantine_2026-10-25/` 与
    `_quarantine_2026-10-26/`。当前证据只认
-   `final_audit_2026-10-27_frozen_gracesettle/`。15:16 与 16:15 CST 写入的
+   `final_audit_2026-10-27_frozen_resolutionfix/`。15:16 与 16:15 CST 写入的
    2 个 API error cache 已分别隔离到
    `_quarantine_2026-10-26/error_payloads_2026-10-26_1516/` 与
    `_quarantine_2026-10-26/error_payloads_2026-10-26_1615/`；20:24 的 4 个
@@ -2116,7 +2120,7 @@ RunAtLoad+KeepAlive)托管,跨登录/重启自动拉起;`nohup ... &` 在本机�
    2026-10-27 最终扫描覆盖 raw cache 10,714 个文件、gt 734,508 行、
    trades 127,315 行、books 5,767,676 行、universe_hist 1,455,650 行，
    0 bad / 0 API error；110 个 state 目录 ledger 重放 0 mismatch；同时
-   修复旧 sweeper 的 `limit=500` 单页截断并新增分页回归（全量 517 passed）。冻结磁带唯一
+   修复旧 sweeper 的 `limit=500` 单页截断并新增分页回归（全量 521 passed）。冻结磁带唯一
    500 行块（Toronto 17°C）有 112 笔范围内缺口，但该条件在 37 窗证据中
    0 fills、仅出现在 settled 集合，不影响当前 P&L；限制见
    `data/research/_frozen/tape_20261025T1850Z/KNOWN_LIMITATION.md`。

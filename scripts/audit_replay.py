@@ -12,6 +12,7 @@ Usage:
   python3 scripts/audit_replay.py --glob 'data/research/.../*.json'
 """
 import argparse
+import bisect
 import collections
 import glob
 import heapq
@@ -106,6 +107,218 @@ def load_mark_books(path, requests):
     return out
 
 
+BOOK_FIELDS = ('yes_bid', 'yes_ask', 'no_bid', 'no_ask')
+
+
+def _normalized_book(row):
+    """Return ``(cond, ts, prices)`` for a usable book row, else ``None``."""
+    try:
+        cond = str(row.get('cond') or '').lower()
+        ts = float(row.get('ts'))
+        prices = tuple(float(row[key]) for key in BOOK_FIELDS)
+    except (KeyError, TypeError, ValueError, OverflowError):
+        return None
+    if (not cond or not math.isfinite(ts)
+            or any(not math.isfinite(p) or not 0.0 <= p <= 1.0
+                    for p in prices)):
+        return None
+    return cond, ts, prices
+
+
+def load_book_evidence(path, mark_requests, quote_requests=None,
+                       series_conds=None):
+    """Load cutoff marks, exact quote rows and per-condition book series.
+
+    One pass over the tape supplies all three independent checks.  The quote
+    map is keyed by ``(condition, rounded timestamp)`` so every fill's recorded
+    bid/ask can be compared with the exact book row that produced it.  The
+    series is compact (timestamp + four prices); the replay's mark fallback is
+    rebuilt from it without calling replay internals.
+    """
+    series_conds = {str(c).lower() for c in (series_conds or ())}
+    quote_requests = set(quote_requests or ())
+    pending = []
+    for cond, cutoffs in mark_requests.items():
+        for cutoff in sorted({float(c) for c in cutoffs}):
+            heapq.heappush(pending, (cutoff, str(cond).lower()))
+    if not pending and not quote_requests and not series_conds:
+        return {}, {}, {}, set()
+
+    max_cutoff = max((c for c, _cond in pending), default=float('inf'))
+    latest = {}
+    marks = {}
+    series = collections.defaultdict(list)
+    quote_books = {}
+    quote_conflicts = set()
+    last_ts = None
+    with open(path, encoding='utf-8') as fh:
+        for line in fh:
+            try:
+                row = json.loads(line)
+                ts = float(row.get('ts'))
+            except (TypeError, ValueError, json.JSONDecodeError):
+                continue
+            if not math.isfinite(ts):
+                continue
+            if last_ts is not None and ts < last_ts:
+                raise ValueError(f'{path}: books not sorted at ts={ts}')
+            last_ts = ts
+            while pending and pending[0][0] < ts:
+                cutoff, cond = heapq.heappop(pending)
+                if cond in latest:
+                    marks[(cond, cutoff)] = latest[cond]
+            normalized = _normalized_book(row)
+            cond = normalized[0] if normalized else ''
+            if normalized and cond in series_conds:
+                series[cond].append((normalized[1],) + normalized[2])
+            if normalized:
+                key = (cond, round(normalized[1], 9))
+                if key in quote_requests:
+                    quote_book = (normalized[1],) + normalized[2]
+                    if key in quote_books and quote_books[key] != quote_book:
+                        quote_conflicts.add(key)
+                    quote_books[key] = quote_book
+            if normalized and cond in mark_requests:
+                latest[cond] = dict(
+                    cond=cond, ts=normalized[1],
+                    **dict(zip(BOOK_FIELDS, normalized[2])))
+            if ts > max_cutoff and not pending:
+                break
+    while pending:
+        cutoff, cond = heapq.heappop(pending)
+        if cond in latest:
+            marks[(cond, cutoff)] = latest[cond]
+    return marks, dict(series), quote_books, quote_conflicts
+
+
+def latest_book_from_series(series, cond, cutoff, max_age=None):
+    """Latest row at/before ``cutoff``; return ``None`` when absent/stale."""
+    rows = (series or {}).get(str(cond).lower()) or []
+    if not rows:
+        return None
+    i = bisect.bisect_right(rows, (float(cutoff), float('inf'))) - 1
+    if i < 0:
+        return None
+    row = rows[i]
+    if max_age is not None and float(cutoff) - row[0] > float(max_age) + 1e-9:
+        return None
+    return row
+
+
+def book_quote_price(book, leg, side):
+    """Read one side from the compact book tuple returned above."""
+    if book is None:
+        return None
+    try:
+        return float(book[1 + BOOK_FIELDS.index(f'{leg}_{side}')])
+    except (IndexError, KeyError, TypeError, ValueError):
+        return None
+
+
+def rebuild_intraday_equity(start, end, cycle, book_age, exposure, fills,
+                            settle_log, book_series):
+    """Rebuild the paper/live fresh-book equity path from fills and books.
+
+    This deliberately repeats the replay's observable state transitions:
+    settle at the cycle boundary, apply that cycle's prints, merge complete
+    pairs once, then mark from the latest *fresh* book or the paper/live 0.5
+    fallback.  It does not call the replay's accounting or mark functions.
+    """
+    cycle = int(cycle)
+    if cycle < 1:
+        raise ValueError('cycle must be >= 1')
+    book_age = float(book_age)
+    exposure = float(exposure)
+    start = float(start)
+    end = float(end)
+    fills_by_cycle = collections.defaultdict(list)
+    for fill in fills:
+        raw = fill.get('cycle_ts')
+        if raw is None:
+            try:
+                ts = float(fill.get('ts'))
+                raw = start + int((ts - start) // cycle) * cycle
+            except (TypeError, ValueError):
+                continue
+        try:
+            cycle_ts = int(float(raw))
+        except (TypeError, ValueError):
+            continue
+        fills_by_cycle[cycle_ts].append(fill)
+    settles_by_cycle = collections.defaultdict(list)
+    for event in settle_log:
+        try:
+            settles_by_cycle[int(float(event.get('ts')))].append(event)
+        except (TypeError, ValueError):
+            continue
+
+    cash = exposure
+    positions = collections.defaultdict(lambda: dict(
+        yes=0.0, no=0.0, yes_cost=0.0, no_cost=0.0))
+    peak = maxdd = min_eq = 0.0
+
+    def merge_all():
+        nonlocal cash
+        for cond in list(positions):
+            p = positions[cond]
+            while p['yes'] > 1e-9 and p['no'] > 1e-9:
+                m = min(p['yes'], p['no'])
+                ya = p['yes_cost'] / p['yes']
+                na = p['no_cost'] / p['no']
+                p['yes'] -= m
+                p['no'] -= m
+                p['yes_cost'] -= m * ya
+                p['no_cost'] -= m * na
+                cash += m
+                if p['yes'] <= 1e-9:
+                    p['yes'] = p['yes_cost'] = 0.0
+                if p['no'] <= 1e-9:
+                    p['no'] = p['no_cost'] = 0.0
+
+    for now in range(int(start), int(end), cycle):
+        # Paper/live settle before the next interval's prints.
+        for event in settles_by_cycle.get(now, ()):
+            cond = str(event.get('cond') or '').lower()
+            p = positions.get(cond)
+            win = event.get('winner') or {}
+            if p is None or not psr.definite_winner(win):
+                continue
+            cash += p['yes'] if win.get('yes') else p['no']
+            p['yes'] = p['no'] = p['yes_cost'] = p['no_cost'] = 0.0
+        for fill in fills_by_cycle.get(now, ()):
+            cond = str(fill.get('cond') or '').lower()
+            leg = fill.get('leg')
+            if not cond or leg not in ('yes', 'no'):
+                continue
+            try:
+                price = float(fill.get('price'))
+                size = float(fill.get('size'))
+            except (TypeError, ValueError):
+                continue
+            if not (math.isfinite(price) and math.isfinite(size)):
+                continue
+            p = positions[cond]
+            p[leg] += size
+            p[leg + '_cost'] += size * price
+            cash -= size * price
+        merge_all()
+        marked = 0.0
+        for cond, p in positions.items():
+            if p['yes'] <= 1e-9 and p['no'] <= 1e-9:
+                continue
+            book = latest_book_from_series(book_series, cond, now, book_age)
+            if book is None:
+                mid = 0.5
+            else:
+                mid = (book[1] + book[2]) / 2.0
+            marked += p['yes'] * mid + p['no'] * (1.0 - mid)
+        eq = cash - exposure + marked
+        peak = max(peak, eq)
+        maxdd = max(maxdd, peak - eq)
+        min_eq = min(min_eq, eq)
+    return dict(cash=cash, peak=peak, maxdd=maxdd, min_eq=min_eq)
+
+
 def load_print_index(paths=('data/tape/gt.jsonl', 'data/tape/trades.jsonl'),
                      amap=None):
     """(print_ts, asset) -> normalized tape rows, for fill provenance checks."""
@@ -147,6 +360,37 @@ def validate_settled_winners(settled, cache):
         if (bool(win.get('yes')) != bool(src.get('yes'))
                 or bool(win.get('no')) != bool(src.get('no'))):
             errors.append(f'settled winner mismatch: {cond} replay={win!r} cache={src!r}')
+    return errors
+
+
+def resolution_coverage_errors(positions, ends, settled, settled_cache,
+                              resolution_times, cutoff, settle_grace):
+    """Reject a due winner that the replay silently treated as unresolved."""
+    errors = []
+    if (resolution_times is None or settled_cache is None
+            or cutoff is None or ends is None):
+        return errors
+    for cond, pos in (positions or {}).items():
+        if (float(pos.get('yes') or 0.0) <= 1e-9
+                and float(pos.get('no') or 0.0) <= 1e-9):
+            continue
+        if cond in (settled or {}):
+            continue
+        end = ends.get(cond)
+        if end is None or float(end) + float(settle_grace) > float(cutoff) + 1e-9:
+            continue
+        win = (settled_cache or {}).get(str(cond).lower())
+        if not psr.definite_winner(win):
+            continue
+        resolved = resolution_times.get(str(cond).lower())
+        if resolved is None:
+            errors.append(
+                f'due winner lacks resolution time: {cond} '
+                f'end={float(end):g} cutoff={float(cutoff):g}')
+        elif float(resolved) <= float(cutoff) + 1e-9:
+            errors.append(
+                f'due winner omitted from settled map: {cond} '
+                f'resolution={float(resolved):g} cutoff={float(cutoff):g}')
     return errors
 
 
@@ -207,7 +451,8 @@ def causal_tick_error(fill, tick_hist):
 
 def audit_file(path, amap=None, event_of=None, resolution_times=None,
                print_index=None, end_of=None, mark_books=None,
-               settled_cache=None, tick_hist=None, late_print_keys=None):
+               settled_cache=None, tick_hist=None, late_print_keys=None,
+               quote_books=None, equity_books=None, quote_conflicts=None):
     d = json.load(open(path, encoding='utf-8'))
     fills = d.get('fills') or []
     settled = d.get('settled') or {}
@@ -502,6 +747,33 @@ def audit_file(path, amap=None, event_of=None, resolution_times=None,
                     errors.append(f'quote bid exceeds ask {fill!r}')
             except (TypeError, ValueError):
                 pass
+        if quote_books is not None and qts is not None:
+            try:
+                qkey = (str(cond).lower(), round(float(qts), 9))
+            except (TypeError, ValueError):
+                qkey = None
+            if qkey is None:
+                errors.append(f'bad quote book timestamp {fill!r}')
+            else:
+                if quote_conflicts and qkey in quote_conflicts:
+                    errors.append(f'ambiguous duplicate quote book row {qkey!r}')
+                book = quote_books.get(qkey)
+                if book is None:
+                    errors.append(f'quote book row missing from tape {qkey!r}')
+                else:
+                    for side, recorded in (('bid', qbid), ('ask', qask)):
+                        if recorded is None:
+                            continue
+                        expected = book_quote_price(book, leg, side)
+                        try:
+                            same = (expected is not None
+                                    and abs(float(recorded) - expected) <= TOL)
+                        except (TypeError, ValueError):
+                            same = False
+                        if not same:
+                            errors.append(
+                                f'quote {side} mismatch {qkey!r}: '
+                                f'recorded={recorded!r} book={expected!r}')
         if qts is not None and fill_ts is not None:
             age = float(fill_ts) - float(qts)
             quote_age = age
@@ -630,6 +902,9 @@ def audit_file(path, amap=None, event_of=None, resolution_times=None,
 
     if missing_end:
         errors.append(f'settled conditions missing endDate: {sorted(missing_end)[:5]}')
+    errors.extend(resolution_coverage_errors(
+        pos, end_of, settled, settled_cache, resolution_times,
+        cutoff, settle_grace))
 
     realized = merge_pnl + settle_pnl
     checks = {
@@ -770,6 +1045,44 @@ def audit_file(path, amap=None, event_of=None, resolution_times=None,
         if abs(float(mark_max_age) - want) > 1e-6:
             errors.append(f'mark_max_age {mark_max_age} != config {want}')
 
+    equity = None
+    if equity_books is not None:
+        try:
+            cycle = int(cfg.get('cycle') or 30)
+            book_age = float(cfg.get('book_age') or 900)
+            exposure = float(cfg['exposure'])
+            start_ts = psr.epoch(d.get('start'))
+            end_ts = psr.epoch(d.get('end'))
+            equity = rebuild_intraday_equity(
+                start_ts, end_ts, cycle, book_age, exposure,
+                fills, settle_events, equity_books)
+            final_eq = realized + mark_pnl
+            peak = max(equity['peak'], final_eq)
+            equity['maxdd'] = max(equity['maxdd'], peak - final_eq)
+            equity['min_eq'] = min(equity['min_eq'], final_eq)
+            equity['eq_mkt_end'] = final_eq
+            for name, got, want in (
+                    ('maxdd_mkt', equity['maxdd'], summary.get('maxdd_mkt')),
+                    ('min_eq_mkt', equity['min_eq'], summary.get('min_eq_mkt')),
+                    ('eq_mkt_end', final_eq, summary.get('eq_mkt_end'))):
+                if want is None:
+                    errors.append(f'{name}: missing from summary')
+                elif not close(got, want):
+                    errors.append(
+                        f'{name}: rebuilt={float(got):.12g} '
+                        f'summary={float(want):.12g}')
+            frac = summary.get('maxdd_mkt_frac')
+            if frac is not None:
+                if exposure <= 0:
+                    errors.append('maxdd_mkt_frac present with non-positive exposure')
+                elif not close(equity['maxdd'] / exposure, frac):
+                    errors.append(
+                        f'maxdd_mkt_frac: rebuilt={equity["maxdd"] / exposure:.12g} '
+                        f'summary={float(frac):.12g}')
+        except (KeyError, TypeError, ValueError, ZeroDivisionError) as exc:
+            errors.append(f'intraday equity rebuild failed: {exc}')
+            equity = None
+
     return dict(path=path, errors=errors,
                 rebuilt=dict(fills=len(fills), buy_sh=buy_sh,
                              buy_cost=buy_cost, realized=realized,
@@ -780,7 +1093,8 @@ def audit_file(path, amap=None, event_of=None, resolution_times=None,
                              stale_mark_pnl=stale_mark_pnl,
                              unknown_cost=unknown_cost,
                              max_inv=max_inv, max_event=max_event,
-                             cash=expected_cash))
+                             cash=expected_cash,
+                             equity=equity))
 
 
 def main():
@@ -804,6 +1118,11 @@ def main():
                     help='tape books used to independently rebuild cutoff marks')
     ap.add_argument('--no-mark-check', action='store_true',
                     help='skip independent cutoff mark reconstruction')
+    ap.add_argument('--no-quote-check', action='store_true',
+                    help='skip exact fill quote bid/ask -> book-row checks')
+    ap.add_argument('--no-equity-check', action='store_true',
+                    help='skip independent intraday fresh-book maxDD/min_eq '
+                         'reconstruction')
     ap.add_argument('--settled-file', default=None,
                     help='frozen settlement cache; verifies every booked '
                          'winner and that the winner is definite')
@@ -860,35 +1179,52 @@ def main():
             late_by_cfg[pair] = inferred | exact
             print(f'late-print audit: {len(late_by_cfg[pair]):,} keys from '
                   f'{gt_path}', flush=True)
-    books_by_path = {}
-    if not a.no_mark_check:
-        requests = collections.defaultdict(set)
-        cutoffs = {}
-        for path in paths:
-            try:
-                d = json.load(open(path, encoding='utf-8'))
-            except Exception as exc:
-                print(f'[FAIL] {path}: cannot read replay: {exc}')
-                continue
-            cfg = d.get('config') or {}
-            cutoff_text = cfg.get('settle_cutoff')
-            if not cutoff_text:
-                continue
-            cutoff = psr.epoch(cutoff_text)
+    cutoffs = {}
+    requests = collections.defaultdict(set)
+    quote_requests = set()
+    series_conds = set()
+    for path in paths:
+        try:
+            d = json.load(open(path, encoding='utf-8'))
+        except Exception as exc:
+            print(f'[FAIL] {path}: cannot read replay: {exc}')
+            continue
+        cfg = d.get('config') or {}
+        cutoff_text = cfg.get('settle_cutoff')
+        cutoff = psr.epoch(cutoff_text) if cutoff_text else None
+        if cutoff is not None:
             cutoffs[path] = cutoff
-            for fill in d.get('fills') or []:
-                cond = fill.get('cond')
-                if cond:
-                    requests[str(cond)].add(cutoff)
-        if requests:
-            if not os.path.exists(a.books_file):
-                ap.error(f'books file not found: {a.books_file}')
-            print(f'independent mark books: conditions={len(requests):,} '
-                  f'requests={sum(len(v) for v in requests.values()):,}',
-                  flush=True)
-            indexed = load_mark_books(a.books_file, requests)
-            for (cond, cutoff), book in indexed.items():
-                books_by_path.setdefault(cutoff, {})[cond] = book
+        for fill in d.get('fills') or []:
+            cond = str(fill.get('cond') or '').lower()
+            if not cond:
+                continue
+            if cutoff is not None:
+                requests[cond].add(cutoff)
+            if not a.no_equity_check:
+                series_conds.add(cond)
+            if not a.no_quote_check and fill.get('quote_book_ts') is not None:
+                try:
+                    quote_requests.add(
+                        (cond, round(float(fill['quote_book_ts']), 9)))
+                except (TypeError, ValueError):
+                    pass
+    books_by_path = {}
+    book_series = {}
+    quote_books = {}
+    quote_conflicts = set()
+    if requests or quote_requests or series_conds:
+        if not os.path.exists(a.books_file):
+            ap.error(f'books file not found: {a.books_file}')
+        print(f'independent book evidence: conditions={len(requests):,} '
+              f'marks={sum(len(v) for v in requests.values()):,} '
+              f'quotes={len(quote_requests):,} series={len(series_conds):,}',
+              flush=True)
+        indexed, book_series, quote_books, quote_conflicts = load_book_evidence(
+            a.books_file, requests,
+            quote_requests=(None if a.no_quote_check else quote_requests),
+            series_conds=(None if a.no_equity_check else series_conds))
+        for (cond, cutoff), book in indexed.items():
+            books_by_path.setdefault(cutoff, {})[cond] = book
     results = []
     bad = 0
     for path in paths:
@@ -900,7 +1236,10 @@ def main():
                             settled_cache=settled_cache,
                             tick_hist=tick_hist,
                             late_print_keys=late_by_cfg.get(
-                                late_pair_by_path.get(path)))
+                                late_pair_by_path.get(path)),
+                            quote_books=(None if a.no_quote_check else quote_books),
+                            equity_books=(None if a.no_equity_check else book_series),
+                            quote_conflicts=quote_conflicts)
         results.append(result)
         status = 'OK' if not result['errors'] else f"FAIL ({len(result['errors'])})"
         print(f"[{status}] {path}")

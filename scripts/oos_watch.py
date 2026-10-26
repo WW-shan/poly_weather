@@ -36,7 +36,7 @@ END = '2026-10-24T12:00:00Z'
 SETTLE_CUTOFF = '2026-10-27T12:00:00Z'
 DEFAULT_THRESHOLD = 0.95
 FROZEN_TAPE = 'data/research/_frozen/tape_20261025T1850Z'
-FROZEN_RESOLUTION = 'data/research/_frozen/resolution_20261026T0450Z'
+FROZEN_RESOLUTION = 'data/research/_frozen/resolution_20261026T1958Z'
 
 
 def coverage_ready(rows, cohorts, threshold):

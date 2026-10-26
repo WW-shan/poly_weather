@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Regression tests for the independent replay accounting audit."""
 import copy
+import datetime as dt
 import json
 import os
 import sys
@@ -488,6 +489,113 @@ def test_audit_requires_resolution_sidecar_for_intra_settlement(tmp_path):
     result = ar.audit_file(str(p), amap={}, event_of={})
     assert any('lacks resolution-time sidecar' in e
                for e in result['errors']), result
+
+
+def test_load_book_evidence_returns_exact_quotes_and_series(tmp_path):
+    book = tmp_path / 'books.jsonl'
+    book.write_text(json.dumps(dict(
+        ts=100.0, cond='c', yes_bid=0.40, yes_ask=0.41,
+        no_bid=0.59, no_ask=0.60)) + '\n')
+    marks, series, quotes, conflicts = ar.load_book_evidence(
+        str(book), {'c': {100.0}}, quote_requests={('c', 100.0)},
+        series_conds={'c'})
+    assert marks[('c', 100.0)]['yes_bid'] == 0.40
+    assert series['c'] == [(100.0, 0.40, 0.41, 0.59, 0.60)]
+    assert quotes[('c', 100.0)] == (100.0, 0.40, 0.41, 0.59, 0.60)
+    assert ar.book_quote_price(quotes[('c', 100.0)], 'yes', 'bid') == 0.40
+    assert ar.book_quote_price(quotes[('c', 100.0)], 'no', 'ask') == 0.60
+    assert conflicts == set()
+
+
+def test_audit_rejects_due_winner_without_resolution_time(tmp_path):
+    payload, _book, _end_of = _residual_payload(0.0, 0.0, 0)
+    end_ts = psr.epoch(payload['end'])
+    cutoff = end_ts + 7200
+    payload['config']['settle_cutoff'] = (
+        dt.datetime.fromtimestamp(cutoff, dt.timezone.utc)
+        .strftime('%Y-%m-%dT%H:%M:%SZ'))
+    payload['summary']['mark_cutoff'] = cutoff
+    p = tmp_path / 'replay.json'
+    p.write_text(json.dumps(payload))
+    args = dict(amap={}, event_of={}, end_of={'c': end_ts},
+                settled_cache={'c': {'yes': True, 'no': False}})
+    result = ar.audit_file(str(p), resolution_times={}, **args)
+    assert any('due winner lacks resolution time' in e
+               for e in result['errors']), result
+    result = ar.audit_file(
+        str(p), resolution_times={'c': cutoff - 60}, **args)
+    assert any('due winner omitted from settled map' in e
+               for e in result['errors']), result
+
+
+def test_audit_checks_exact_fill_quote_book_rows(tmp_path):
+    payload = _payload()
+    books = {}
+    for fill in payload['fills']:
+        cond = fill['cond'].lower()
+        leg = fill['leg']
+        bid = fill['quote_bid']
+        ask = fill['quote_ask']
+        prices = ([bid, ask, 1.0 - ask, 1.0 - bid] if leg == 'yes'
+                  else [1.0 - ask, 1.0 - bid, bid, ask])
+        books[(cond, round(float(fill['quote_book_ts']), 9))] = (
+            float(fill['quote_book_ts']), *prices)
+    p = tmp_path / 'replay.json'
+    p.write_text(json.dumps(payload))
+    result = ar.audit_file(str(p), amap={}, event_of={}, quote_books=books)
+    assert result['errors'] == [], result
+    payload['fills'][0]['quote_bid'] = 0.39
+    p.write_text(json.dumps(payload))
+    result = ar.audit_file(str(p), amap={}, event_of={}, quote_books=books)
+    assert any('quote bid mismatch' in e for e in result['errors']), result
+
+
+def test_audit_rebuilds_intraday_fresh_book_equity(tmp_path):
+    start = '2026-10-14T12:00:00Z'
+    end = '2026-10-14T12:00:30Z'
+    start_ts = psr.epoch(start)
+    end_ts = psr.epoch(end)
+    fill = dict(cond='c', leg='yes', price=0.40, size=10.0,
+                print_ts=start_ts + 1, ts=start_ts + 1,
+                cycle_ts=start_ts, asset='Y', wallet='w', side='SELL',
+                cause='maker', tick=0.001, quote_book_ts=start_ts,
+                quote_bid=0.40, quote_ask=0.41, quote_age=1.0,
+                print_price=0.40, print_side='SELL')
+    summary = dict(
+        fills=1, buy_sh=10.0, buy_cost=4.0, merged=0.0, merge_pnl=0.0,
+        merge_cost=0.0, settle_pnl=0.0, realized_total=0.0,
+        residual_sh=10.0, residual_cost=4.0, settled_cost=0.0,
+        unresolved_cost=4.0, max_inv=4.0, max_event_inv=4.0,
+        positions=1, settle_yes_pnl=0.0, settle_no_pnl=0.0,
+        mark_pnl=-1.0, mark_cost=4.0, mark_yes_pnl=-1.0,
+        mark_no_pnl=0.0, stale_mark_pnl=0.0, stale_mark_cost=0.0,
+        unknown_cost=0.0, total=-1.0, total_with_stale_marks=-1.0,
+        mark_conditions=1, stale_mark_conditions=0,
+        unknown_conditions=0, mark_age_med=30.0, mark_age_max=30.0,
+        stale_mark_age_med=None, stale_mark_age_max=None,
+        mark_cutoff=end_ts, mark_max_age=300.0,
+        maxdd_mkt=1.0, min_eq_mkt=-1.0, eq_mkt_end=-1.0,
+        maxdd_mkt_frac=0.01)
+    payload = dict(name='x', start=start, end=end,
+                   config=dict(exposure=100.0, cycle=30, book_age=300,
+                               settle_cutoff=end, settle_grace=3600),
+                   summary=summary, fills=[fill], settled={})
+    book = dict(ts=start_ts, cond='c', yes_bid=0.29, yes_ask=0.31,
+                no_bid=0.69, no_ask=0.71)
+    series = {'c': [(start_ts, 0.29, 0.31, 0.69, 0.71)]}
+    p = tmp_path / 'replay.json'
+    p.write_text(json.dumps(payload))
+    result = ar.audit_file(
+        str(p), amap={}, event_of={}, end_of={'c': end_ts + 3600},
+        mark_books={'c': book}, equity_books=series)
+    assert result['errors'] == [], result
+    assert abs(result['rebuilt']['equity']['maxdd'] - 1.0) < 1e-9
+    payload['summary']['maxdd_mkt'] = 0.5
+    p.write_text(json.dumps(payload))
+    result = ar.audit_file(
+        str(p), amap={}, event_of={}, end_of={'c': end_ts + 3600},
+        mark_books={'c': book}, equity_books=series)
+    assert any('maxdd_mkt' in e for e in result['errors']), result
 
 
 if __name__ == '__main__':

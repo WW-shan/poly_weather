@@ -1,17 +1,23 @@
 # CONCLUSION(工作稿)— 天气做市项目最终结论
 
-> **2026-10-27 03:2x CST 最终证据清理（当前）：** 37 窗最终重跑修复了
+> **2026-10-27 04:2x CST 最终证据清理（当前）：** 37 窗最终重跑累计修复了
 > 残仓 `endDate+3600s` 宽限边界（仅 `strict__b__16`，realized/total 各多计
 > **+$4.46869**）、盘中午间权益的过期盘口使用、实时成交 key 的到达证据
-> 优先级；独立审计新增 pair-cap 与 settle-grace 校验。当前证据为
-> `data/research/end_horizon/final_audit_2026-10-27_frozen_gracesettle/`：
+> 优先级；独立审计新增 pair-cap、settle-grace、exact quote-book、
+> resolution coverage 和逐周期 fresh-book maxDD 校验。本轮又修复旧
+> sidecar 只按 2026-10-23T16:30Z allow-list 抓取、漏掉 Kuala Lumpur 30C；
+> 新补充覆盖 349/349 个有成交条件，只有 48h/72h `b23_oos` 各 +$28.50，
+> 其余口径不变。当前证据为
+> `data/research/end_horizon/final_audit_2026-10-27_frozen_resolutionfix/`：
 > strict 120h **+$1,772.39 / 4.299c / 4-of-4**；strict 8 窗
 > **-$388.68 / 3-of-8 / 0.115c / maxDD $1,029.67**；strict OOS
 > **-$154.11 / 0-of-3 / maxDD $679.09**；48h 8 窗 **+$1,015.40 / 5.130c /
-> 7-of-8**、OOS **+$272.98 / 6.387c / 3-of-3**；72h 8 窗 **+$1,168.96 /
-> 5.906c / 7-of-8**、OOS **+$298.60 / 6.987c / 3-of-3**。37/37 独立审计
+> 7-of-8**、OOS **+$301.48 / 7.054c / 3-of-3**；72h 8 窗 **+$1,168.96 /
+> 5.906c / 7-of-8**、OOS **+$327.10 / 7.653c / 3-of-3**。37/37 独立审计
 > 0 错、4,515 maker fills、现金对账全过；两个窗口重跑逐字节一致。全量回归
-> **517 passed**。旧证据隔离到 `_quarantine_2026-10-27/pre_gracesettle/`；
+> **521 passed**。旧 gracesettle 证据隔离到
+> `_quarantine_2026-10-27/pre_resolutionfix/`，更早 tickprovenance 在
+> `_quarantine_2026-10-27/pre_gracesettle/`；
 > 旧 1x B paper 账本隔离到 `_quarantine_2026-10-27/pre_queue_mult_1x/`，
 > 新 B paper 以 `queue_mult=2.0` 从空账本启动且 parity 通过。仍 **NO-GO、
 > 不上真钱、不上杠杆、不改参数**。
@@ -83,7 +89,7 @@
 > 严格 120h 为 **+$1,772.39 / 4.299c / 4/4 正 / 1,794 fills**，严格 8 窗
 > 当时为 **-$384.21 / 3/8 正**（最终 grace-settle 重跑为 **-$388.68**），
 > 严格 OOS **-$154.11 / 0/3 正**；48h OOS 为
-> **+$272.98 / 6.387c**，72h OOS 为 **+$298.60 / 6.987c / 91.34%–100%
+> **+$301.48 / 7.054c**，72h OOS 为 **+$327.10 / 7.653c / 98.42%–100%
 > coverage**。4,515 笔成交因果 tick 一致且 0 笔违反 paper 2h 可见性；
 > 独立 `audit_replay.py` **37/37 audited, 0 errors**。旧 tickcausal 目录已
 > 隔离到 `_quarantine_2026-10-26/pre_paper_arrival/`，tickprovenance 目录
@@ -910,9 +916,9 @@ warsaw −$19.8、seoul −$17.8)→ 若翻向,是**库存/剩仓规模**而非�
 | 严格 end，OOS | 189 | 4,273.84 | **+$3.79** | -$157.91 | **-$154.11** | +$11.79 | -$142.32 | 0.089c | 0/3 |
 | 严格 end，120h ×4 | 1,794 | 50,858.19 | **+$2,186.31** | -$413.91 | **+$1,772.39** | +$191.49 | +$1,963.89 | **4.299c** | 4/4 |
 | 48h 宽限，8 窗 | 718 | 19,793.56 | **+$1,015.40** | $0 | **+$1,015.40** | +$206.85 | +$1,222.26 | **5.130c** | 7/8 |
-| 48h 宽限，OOS | 189 | 4,273.84 | **+$272.98** | $0 | **+$272.98** | +$51.87 | +$324.85 | **6.387c** | 3/3 |
+| 48h 宽限，OOS | 189 | 4,273.84 | **+$301.48** | $0 | **+$301.48** | +$23.59 | +$325.07 | **7.054c** | 3/3 |
 | 72h 宽限，8 窗 | 718 | 19,793.56 | **+$1,168.96** | $0 | **+$1,168.96** | +$32.35 | +$1,201.31 | **5.906c** | 7/8 |
-| 72h 宽限，OOS | 189 | 4,273.84 | **+$298.60** | $0 | **+$298.60** | +$26.48 | +$325.08 | **6.987c** | 3/3 |
+| 72h 宽限，OOS | 189 | 4,273.84 | **+$327.10** | $0 | **+$327.10** | -$1.79 | +$325.30 | **7.653c** | 3/3 |
 
 严格 8 窗的 realized 是 8/8 正，但 headline total 只有 3/8 正；严格 OOS
 的 realized 是 2/3 正，但 headline total 是 0/3 正。48h/72h 的所有残仓
@@ -920,17 +926,20 @@ mark 都超过 `mark_max_age`，因此 headline total 等于 realized；把 stal
 mark 加进去的 +$1,222.26/+$1,201.31 只能当诊断值。所有窗口使用冻结
 磁带和真实 `closedTime`；coverage 分别为严格 120h **77.75%–97.93%**、
 48h 8 窗 **50.76%–100%**、48h OOS **89.31%–100%**、72h 8 窗
-**90.74%–100%**、72h OOS **91.34%–100%**。补充 settlement 快照
-`data/research/_frozen/resolution_20261026T0450Z/` 修复了原冻结 sidecar
-漏掉的 8 个后来关闭条件；只改变 3 个 OOS 窗口，严格 8 窗/OOS 和 120h
-不变。旧 B 8.964c / 10.247c、旧全结算 7.24c/7.34c 以及所有
+**90.74%–100%**、72h OOS **98.42%–100%**。新的不可变结算补充
+`data/research/_frozen/resolution_20261026T1958Z/` 覆盖实际有成交的
+349/349 个条件；根因是旧 sidecar 只按 2026-10-23T16:30Z allow-list 抓取，
+漏掉之后进入 universe 的 Kuala Lumpur 30C。补结算只改变 48h/72h 的
+`b23_oos` 两窗，各 **+$28.50**；严格 24h、严格 OOS、120h 和 48h/72h
+8 窗不变。旧 B 8.964c / 10.247c、旧全结算 7.24c/7.34c 以及所有
 使用污染 `gt.jsonl` 或增长中 live tape 的回测数字作废。独立
 `audit_replay.py` 从 fill log 重建仓位、逐个校验窗口内结算事件、独立重建
-每笔成交的因果 tick，并从 books 独立重算 cutoff mark：**37/37 OK**。
+每笔成交的因果 tick、exact quote-book 行、到期 winner 的 resolution 覆盖，
+并从 books 独立重算 cutoff mark 与逐周期 fresh-book maxDD：**37/37 OK**。
 4,515 笔成交中 **0** 笔使用未来 tick、**0** 笔缺失 tick、**0** 笔违反
 paper 2h 可见性。120h 共记录 455 次窗口内结算，释放成本 $26,341.00、
 结算 PnL +$2,121.28。当前证据目录：
-`data/research/end_horizon/final_audit_2026-10-27_frozen_gracesettle/`；
+`data/research/end_horizon/final_audit_2026-10-27_frozen_resolutionfix/`；
 这是同时修复历史 `vol24` 与 tick 前视、`max_mid` 配置、cycle 边界 mid
 history、报价/结算顺序、同周期合并时序、窗口内结算、sweeper 迟到成交
 可见性、`endDate+3600s` 残仓结算宽限和 fresh-book 午间权益后的 37/37
@@ -951,7 +960,7 @@ history、报价/结算顺序、同周期合并时序、窗口内结算、sweepe
   44 个累计持仓（40 未平仓），库存成本 $2,509.95、realized +$37.70、
   market equity -$371.36，不能并入新 gate 样本。新 B paper PID 84492 使用
   空账本、`queue_mult=2.0 / config_version=2`，当前 **0 fills / 0 持仓**；
-  2026-10-27 03:38 CST 的报价计划 parity 为 **16/16 行 exact**。样本远未
+  2026-10-27 04:21 CST 的报价计划 parity 为 **13/13 行 exact**。样本远未
   达到 gate，fill-level 前向 parity 仍待真实成交。
 - 新 B 120h gate 未过：**2026-10-31T19:17:25Z / 2026-11-01 03:17:25 CST**。
 - 新 B 30d gate 未过：**2026-11-25T19:17:25Z / 2026-11-26 03:17:25 CST**。

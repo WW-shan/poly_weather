@@ -5,8 +5,12 @@
 > `_quarantine_2026-10-27/pre_queue_mult_1x/`。新 B paper 于 03:16:55 CST
 > 从空账本启动，`config_version=2`、`queue_mult=2.0`，所有 sleeve 与数据源
 > 指纹匹配；`paper_config_ok=true`，报价行/保留行 parity 均 exact，off-grid、
-> undersized、price-snapped 均为 0。前向 gate 和 `CONCLUSION_READY` 仍 false，
-> 仍 **NO-GO、不上真钱、不上杠杆、不改参数**。
+> undersized、price-snapped 均为 0。结算数据也已重建：旧 sidecar 只按
+> 2026-10-23T16:30Z allow-list 抓取，漏掉 Kuala Lumpur 30C；新的不可变补充
+> `resolution_20261026T1958Z` 覆盖 349/349 个有成交条件，只有 48h/72h
+> `b23_oos` 各增加 **+$28.50**。旧 gracesettle 证据隔离到
+> `_quarantine_2026-10-27/pre_resolutionfix/`。前向 gate 和
+> `CONCLUSION_READY` 仍 false，仍 **NO-GO、不上真钱、不上杠杆、不改参数**。
 
 ## 0. Combined B 实盘执行层（2026-10-25 审计中；仍 NO-GO）
 
@@ -730,8 +734,8 @@ python3 scripts/live.py \
 
 ## 2026-10-27 B 执行层审计状态（当前）
 
-- B 的 paper/live 报价计划已经逐行对齐：2026-10-27 03:38 CST 的只读复核为
-  **16/16 行 exact**，`row_parity exact=true`、`kept_parity exact=true`，
+- B 的 paper/live 报价计划已经逐行对齐：2026-10-27 04:21 CST 的只读复核为
+  **13/13 行 exact**，`row_parity exact=true`、`kept_parity exact=true`，
   missing/extra 0/0，off-grid/undersized/price-snapped 0/0，预算和 $500
   event cap 均通过。新 B 账本尚无成交，因此 fill-level 前向 parity 仍待
   真实成交样本。
@@ -744,16 +748,16 @@ python3 scripts/live.py \
   +$37.70、market equity -$371.36 只作历史审计对照，不能并入新 gate 样本。
 - 旧 B 数字（8.964c / 10.247c）来自污染的 `gt.jsonl`，已作废；当前冻结磁带
   口径见 `FINDINGS.md` §520：严格 120h **4.299c / 1,794 fills /
-  +$1,772.39**，48h 8 窗 **5.130c / 7/8**、OOS **6.387c / 3/3**，72h 8 窗
-  **5.906c / 7/8**、OOS **6.987c / 3/3 / 91.34%–100% coverage**。
+  +$1,772.39**，48h 8 窗 **5.130c / 7/8**、OOS **7.054c / 3/3**，72h 8 窗
+  **5.906c / 7/8**、OOS **7.653c / 3/3 / 98.42%–100% coverage**。
   headline `total` 只含 fresh mark；严格 8 窗 total 为 **-$388.68**
   （3/8 正），严格 OOS 为 **-$154.11**（0/3 正）；48h/72h 的残仓 mark
   全部 stale，headline total 等于 realized，把 stale mark 加进去的
   +$1,222.26/+$1,201.31 只作诊断。当前证据：
-  `final_audit_2026-10-27_frozen_gracesettle/`（修复历史 `vol24` 与 tick
+  `final_audit_2026-10-27_frozen_resolutionfix/`（修复历史 `vol24` 与 tick
   前视、`max_mid` 配置、cycle mid history、报价/结算顺序、同周期合并时序、
-  窗口内结算、`endDate+3600s` 宽限、paper 2h 迟到成交可见性、补充 settlement 快照和完整
-  highest-temperature universe 后的 37/37 权威重跑；旧 allow-list 证据隔离到
+  窗口内结算、`endDate+3600s` 宽限、paper 2h 迟到成交可见性、完整
+  resolution 补充和完整 highest-temperature universe 后的 37/37 权威重跑；旧 allow-list 证据隔离到
   `_quarantine_2026-10-26/pre_fulluniverse_2026-10-26/`；旧 tickcausal 目录隔离到
   `pre_paper_arrival/`；前两版 10-27 目录分别隔离到
   `_quarantine_2026-10-27/pre_tick_cash/` 和 `pre_gracesettle/`）。
