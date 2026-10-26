@@ -273,25 +273,27 @@ asset 归属；B 历史回测统一使用冻结磁带
 `data/research/_frozen/tape_20261025T1850Z/` 和 Gamma `closedTime`。
 当前证据为
 `data/research/end_horizon/final_audit_2026-10-26_frozen_volcausal/`：
-该 37 窗重跑同时修复了 `universe_hist.vol24` 历史前视和 `max_mid` 配置
+该 37 窗重跑同时修复了 `universe_hist.vol24` 历史前视、`max_mid` 配置
 未生效（旧配置写 `max_yes_mid`，`quote_engine` 却读 `max_mid` 并默认
-0.97）。与上一版相比，**13/37 经济字段变化、24/37 不变**；上一版
-`vol24` 结果已隔离到
-`data/research/_quarantine_2026-10-26/pre_maxmid/`。
+0.97）、`_mid_hist` 采样时点和窗口内结算。与上一版相比，
+**34/37 经济字段变化、3/37 不变**；上一版 max_mid-only 结果已隔离到
+`data/research/_quarantine_2026-10-26/pre_cycle_settle/`。
 
-严格窗口 end 的 120h 为 **6.750c / 4/4 正**；24h 窗口另报 48h 结算宽限
-**8 窗 5.577c / 7/8 正、OOS 6.343c / 3/3 正**，72h 敏感性
-**8 窗 7.118c / 7/8 正**。48h/72h 的 mark 和 coverage 按 cutoff 计算，
-覆盖率分别为 **51.07%–100% / 91.92%–100%**，不再错误地报 100%。
+严格窗口 end 的 120h 为 **4.687c / 4/4 正 / 1,821 fills**；24h 窗口另报
+48h 结算宽限 **8 窗 5.284c / 7/8 正、OOS 6.085c / 3/3 正**，72h 敏感性
+**8 窗 6.383c / 7/8 正**。48h/72h 的 mark 和 coverage 按 cutoff 计算，
+覆盖率分别为 **51.65%–100% / 92.14%–100%**，不再错误地报 100%。
 final mark 只接受 `mark_max_age` 内的 fresh book；48h/72h 的残仓盘口全部
 超过该年龄，因此 headline `total` 等于 realized，旧表中把 stale mark 加进
 total 的 +$1,403/+$1,517 只能作为诊断值。
-严格 8 窗 headline total 为 **-$461.57**（realized +$27.75、fresh mark
--$489.32），严格 OOS total 为 **-$136.16**。
+严格 8 窗 headline total 为 **-$460.66**（realized +$28.29、fresh mark
+-$488.95），严格 OOS total 为 **-$135.66**。120h 窗口内结算 450 次，
+释放成本 $27,873.30；旧 hold-to-cutoff 口径的 1,271 fills / 6.750c 已被
+替换为 **1,821 fills / 4.687c**。
 旧 `final_audit_2026-10-26_frozen/` 已隔离到
 `data/research/_quarantine_2026-10-26/pre_fresh_mark/`。
 旧全结算 7.24c/7.34c 和旧 cutoff 目录已隔离为上限/错误对照。
-独立 `audit_replay.py` 为 **37/37 audited, 0 errors**；全量回归 **443 passed**。
+独立 `audit_replay.py` 为 **37/37 audited, 0 errors**；全量回归 **457 passed**。
 B paper/live 报价计划 parity exact=true（11:13 CST dry-run rows/kept 均 79，
 逐行一致，行数随行情变化）；B paper 已有 **87 fills / 21 个持仓**，
 库存成本 **$720.61**。`audit_fills.py` 为 0 violation（37 笔 interval 已

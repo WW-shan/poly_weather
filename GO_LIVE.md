@@ -732,13 +732,16 @@ python3 scripts/live.py \
   或 gate。当前进程仍运行 `max_mid` 修复前的内存代码，forward 样本是混合
   配置，不能当作干净 gate 样本。
 - 旧 B 数字（8.964c / 10.247c）来自污染的 `gt.jsonl`，已作废；当前冻结磁带
-  口径见 `FINDINGS.md` §520：严格 120h 6.750c，48h 8 窗 5.577c / OOS
-  6.343c，72h 8 窗 7.118c。headline `total` 只含 fresh mark；严格 8 窗
-  total 为 -$461.57（3/8 正），严格 OOS 为 -$136.16（0/3 正）；48h/72h
-  的残仓 mark 全部 stale，headline total 等于 realized，旧 +$1,403/+$1,517
-  只作诊断。证据：`final_audit_2026-10-26_frozen_volcausal/`（修复历史
-  `vol24` 前视和 `max_mid` 配置后的 37/37 权威重跑；13/37 经济字段变化、
-  24/37 不变，旧 `vol24` 结果已隔离到 `pre_maxmid/`）。
+  口径见 `FINDINGS.md` §520：严格 120h **4.687c / 1,821 fills**，48h 8 窗
+  **5.284c / 7/8**、OOS **6.085c / 3/3**，72h 8 窗 **6.383c / 7/8**。
+  headline `total` 只含 fresh mark；严格 8 窗 total 为 **-$460.66**
+  （3/8 正），严格 OOS 为 **-$135.66**（0/3 正）；48h/72h 的残仓 mark
+  全部 stale，headline total 等于 realized，把 stale mark 加进去的
+  +$1,344.30/+$1,378.04 只作诊断。证据：
+  `final_audit_2026-10-26_frozen_volcausal/`（修复历史 `vol24` 前视、
+  `max_mid` 配置、cycle mid history 和窗口内结算后的 37/37 权威重跑；
+  34/37 经济字段变化、3/37 不变；旧 max_mid-only 结果已隔离到
+  `pre_cycle_settle/`）。
 - 仍 **NO-GO**。双 gate：120h **2026-10-30 18:27 CST**，30d
   **2026-11-24 18:27 CST**；`CONCLUSION_READY=false`，原因是判据 1 方向
   不一致（10-21/22），不是结算覆盖。10-23/24 已分别 159/159、135/135，

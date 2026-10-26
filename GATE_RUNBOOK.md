@@ -5,6 +5,17 @@
 
 ## 2026-10-25 17:xx 当前裁决（优先阅读）
 
+> **2026-10-26 cycle/settle supersession:** the historical P&L numbers in
+> this runbook predate the clean frozen tape and the paper/live parity fixes
+> (cycle-boundary `_mid_hist`, in-window settlement, `max_mid`).  They are
+> historical hypotheses only.  Current B evidence is
+> `data/research/end_horizon/final_audit_2026-10-26_frozen_volcausal/`:
+> strict 120h **1,821 fills / +$2,079.66 / 4.687c / 4-of-4**; strict 8w
+> **-$460.66 / 3-of-8**; 48h 8w **+$1,114.17 / 5.284c / 7-of-8**; 48h OOS
+> **+$280.84 / 6.085c / 3-of-3**; 72h 8w **+$1,345.97 / 6.383c / 7-of-8**.
+> The old max_mid-only run is quarantined under `pre_cycle_settle/`.  Forward
+> gate dates and the NO-GO rule are unchanged.
+
 - 当前有三个待前向裁决的候选：`shadow_combined_q200h2_low_s100_8095`、
   `shadow_combined_qbase5_tail5_low_m3_s150_lowfirst_8095`，以及新的
   `shadow_combined_q200_tail5_low_m3_s150_lowfirst_8095`。
@@ -13,25 +24,23 @@
   且仍有 **$1,246.30** 未结算。旧 +$2,610 是事后合并 fill log，作废。
 - tail5：8 窗 **+$1,218.67 / 10.66c**；三日已结算子集 **+$133.26 /
   4.55c**、3/3 正，但 10-23 仍有 **$577.40** 未结算。绝对额较低，尾部更轻。
-- 新 B：q200 的 0.80–0.90 容量 + 0.92–0.95 五股尾仓 + low s150
-  low-first。8 窗 1× **+$1,899.39 / 8.435c**，2× **+$1,481.88 /
-  8.964c**；120h 2× **+$3,765.32 / 10.247c / 4-of-4**；改用窗口
-  结束时点结算后仍 **1,267 fills / +$3,698.76 / 10.07c / 4-of-4
-  realized 与 eq_mkt 均正**，maxDD $371.88、maxinv $7,419、未决
-  $1,170。1× strict lower $1,832.24 高于目标同八窗 strict upper
-  $1,812.71；2× 略低于目标点估计但 edge 8.96c。
-- **OOS 口径警告：** 全结算三日 OOS 2× **+$195.27 / 3/3** 是上限；
-  严格 cutoff-end 只有 **+$90.58 / 2.69c / 2-of-3**，eq_mkt 仅 1/3
-  正，未决成本 **$1,653.93（买入 59.2%）**。24h 窗口对 B 太短，不能
-  把全结算 OOS 当 120h 已实现；正式裁决仍看 120h/30d 前向 gate。
+- 新 B（当前冻结磁带口径）：严格 120h **1,821 fills / +$2,079.66 /
+  4.687c / 4-of-4**，maxDD $433.93、maxinv $5,190.20、未决成本
+  $14,008.20；严格 8 窗 headline **-$460.66 / 3-of-8**，48h 8 窗
+  **+$1,114.17 / 5.284c / 7-of-8**。120h 窗口内结算 450 次、释放成本
+  $27,873.30；旧 hold-to-cutoff 的 1,271 fills / 6.750c 不再是当前口径。
+- **OOS 口径警告：** 当前严格 cutoff-end OOS 为 **-$135.66 / 0-of-3**
+  （197 fills，未决成本 $3,741.89）；48h 宽限 OOS **+$280.84 / 6.085c /
+  3-of-3** 只是结算宽限敏感性，不是 120h 已实现。24h 窗口对 B 太短，
+  正式裁决仍看 120h/30d 前向 gate。
 - **执行 parity：** `combined_live_preview.py --profile b` 与 B 影子
   活动报价 **12/12 行完全一致**，missing/extra 0/0，off-grid/undersized
   0/0，预算与事件 cap PASS；`live_combined.py --profile b --show-config`
   参数一致。相关测试 **18 passed**，gate 测试 **16 passed**。执行层
   已对齐，剩余只是策略 gate。
-- `settlement_coverage=1.0` 只是 gate coverage，不等于完整结算；上表数字
-  不能当作最终 strict 0/1。10-24 窗口在 **2026-10-25 20:00 CST** 完整后
-  再跑同引擎 OOS，未结算仓位落地后复核。
+- 当前 strict 120h due coverage 为 **80.15%–98.10%**；48h 8 窗
+  **51.65%–100%**、OOS **81.01%–100%**；72h 8 窗 **92.14%–100%**。
+  `settlement_coverage=1.0` 只表示没有到期未决仓位，不等于完整结算。
 - 两个臂都继续运行、不改参数、不重启。120h gate：q200 **2026-10-30
   03:49 CST**，tail5 **2026-10-30 15:10 CST**（首报价 07:10Z）；30d gate：
   **2026-11-24 03:49 / 15:10 CST**。仍 **NO-GO，不碰真钱**。
