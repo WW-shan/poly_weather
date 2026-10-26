@@ -19,11 +19,13 @@ Polymarket 天气预测市场的量化研究。参考账户
 > 全部有明确 winner。
 > 当前证据为
 > `data/research/end_horizon/final_audit_2026-10-27_frozen_settlementfix/`：
-> strict 120h **+$1,772.39 / 4.299c / 4-of-4**；strict 8 窗
-> **-$388.68 / 3-of-8 / 0.115c / maxDD $1,029.67**；strict OOS
-> **-$154.11 / 0-of-3 / maxDD $679.09**；48h 8 窗 **+$1,015.40 / 5.130c /
-> 7-of-8**、OOS **+$307.03 / 7.184c / 3-of-3**；72h 8 窗 **+$1,168.96 /
-> 5.906c / 7-of-8**、OOS **+$332.64 / 7.783c / 3-of-3**。37/37 独立审计
+> strict 120h **+$1,772.39 / realized 4.299c / total 3.485c / 4-of-4**；
+> strict 8 窗 **-$388.68 / realized 0.115c / total -1.964c / total 正窗
+> 3-of-8 / maxDD $1,029.67**；strict OOS **-$154.11 / realized 0.089c /
+> total -3.606c / total 正窗 0-of-3 / maxDD $679.09**；48h 8 窗
+> **+$1,015.40 / 5.130c / 7-of-8**、OOS **+$307.03 / 7.184c / 3-of-3**；
+> 72h 8 窗 **+$1,168.96 / 5.906c / 7-of-8**、OOS **+$332.64 / 7.783c /
+> 3-of-3**（48h/72h 的 realized 与 total edge 相同）。37/37 独立审计
 > 0 错、4,515 maker fills、现金对账全过；两个窗口重跑 JSON 逐字节一致。
 > 旧 resolutionfix 证据隔离到
 > `_quarantine_2026-10-27/pre_settlementfix/`，更早 gracesettle 在
@@ -31,11 +33,13 @@ Polymarket 天气预测市场的量化研究。参考账户
 > `_quarantine_2026-10-27/pre_gracesettle/`；
 > 旧 1x B paper 账本隔离到 `_quarantine_2026-10-27/pre_queue_mult_1x/`，
 > 新 B paper 已在 03:16:55 CST 从空账本以 `queue_mult=2.0` 重启，配置指纹和
-> 报价行 parity 均通过。活跃 tape 复扫 740,526 gt / 128,372 trades /
-> 5,826,605 books / 1,476,173 universe_hist 行均 0 语义错误；5 个后写入的
-> `No orderbook exists` 缓存已隔离，活跃 p_yes 账本按加载器语义去重
-> 3,200,308 行。全量回归 **533 passed**。仍 **NO-GO、不上真钱、不上杠杆、
-> 不改参数**。
+> 报价行 parity 均通过；06:26 CST 已有 3 笔前向 paper maker 成交，独立
+> fills 审计 0 违规。06:17 CST 活跃数据复扫 741,658 gt / 128,697 trades /
+> 5,837,563 books / 1,478,257 universe_hist 行均 0 语义错误；10,818 个
+> raw-cache JSON 与 14,953 个 weather JSON 也 0 bad / 0 API error payload。
+> 5 个后写入的 `No orderbook exists` 缓存已隔离；活跃 p_yes 账本当前
+> **2,170,058** 个 last-write-wins 唯一键、0 重复。全量回归
+> **548 passed**。仍 **NO-GO、不上真钱、不上杠杆、不改参数**。
 
 > **2026-10-22 重要更正：该账户不是盈利基准。** 资料页的 +$39.65K 是 realized-only（页面 tooltip 明确排除未平仓浮亏）；
 > 把 10,500 个未平仓 YES 尾巴按 `realizedPnl + cashPnl` 计入后，真实净盈亏是
@@ -352,10 +356,11 @@ book 字段和 paper 到达审计。旧 tickprovenance 目录隔离到
 34 个更早窗口经济结果完全不变。旧 allow-list 证据保留在
 `_quarantine_2026-10-26/pre_fulluniverse_2026-10-26/`。修正后 strict OOS
 为 **-$154.11 / 189 fills**；结算补全后 48h/72h OOS 为
-**+$307.03 / +$332.64**、edge **7.184c / 7.783c**；48h OOS coverage 为
+**+$307.03 / +$332.64**、realized=total edge **7.184c / 7.783c**；48h OOS coverage 为
 **89.31%–100%**，72h OOS 为 **100%–100%**。
 
-严格窗口 end 的 120h 为 **4.299c / +$1,772.39 / 4/4 正 / 1,794 fills**；
+严格窗口 end 的 120h 为 **realized edge 4.299c / total edge 3.485c /
+$1,772.39 / 4/4 正 / 1,794 fills**；
 24h 窗口另报 48h 结算宽限 **8 窗 5.130c / 7/8 正、OOS 7.184c / 3/3 正**，
 72h 敏感性 **8 窗 5.906c / 7/8 正、OOS 7.783c / 3/3 正**。48h/72h 的 mark
 和 coverage 按 cutoff 计算；coverage 分别为 48h 8 窗 **50.76%–100%**、
@@ -374,10 +379,14 @@ final mark 只接受 `mark_max_age` 内的 fresh book；48h/72h 的残仓盘口�
 超过该年龄，因此 headline `total` 等于 realized，旧表中把 stale mark 加进
 total 的 +$1,403/+$1,517 只能作为诊断值。
 严格 8 窗 headline total 为 **-$388.68**（718 fills、realized +$22.78、
-fresh mark -$411.46），严格 OOS total 为 **-$154.11**（189 fills）。120h
+fresh mark -$411.46）；按股数计 realized edge 为 **+0.115c**，但 total edge
+为 **-1.964c**。严格 OOS total 为 **-$154.11**（189 fills），realized edge
+**+0.089c**、total edge **-3.606c**。旧 `summary.json` 的 `edge_c` 只是
+realized 口径，不能与 headline total 并列阅读；v2 聚合器同时输出
+`realized_edge_c` 与 `total_edge_c`。120h
 窗口内结算 **455 次**，释放成本 **$26,341.00**、结算 PnL **+$2,121.28**。
 相对上一版 tickcausal，120h 从 1,797 fills / +$1,803.11 / 4.346c 变为
-**1,794 fills / +$1,772.39 / 4.299c**；最小 coverage 仍为 77.75%。
+**1,794 fills / +$1,772.39 / realized 4.299c / total 3.485c**；最小 coverage 仍为 77.75%。
 中间版 cycle/settle 证据已隔离到
 `data/research/_quarantine_2026-10-26/pre_resolution_supplement/`。
 旧 `final_audit_2026-10-26_frozen/` 已隔离到
@@ -410,17 +419,18 @@ fail closed。冻结快照中唯一一个连续 500 行块属于 Toronto 17°C�
 **4,515/4,515 笔成交 tick 一致、0 缺失、0 笔 paper 不可见迟到成交**；
 新增 maker 报价簿时间/bid-ask、print side/leg、逐钱包 print 容量、
 逐钱包 sweep 成交价、sleeve 分配守恒和未知 cause 校验后仍为 0 errors；
-新增末态现金对账后仍为 0 errors；全量回归 **533 passed**；
+新增末态现金对账后仍为 0 errors；全量回归 **548 passed**；
 B 结算彩排五路对账通过（34 条件，pay $1,948.07）。
-2026-10-27 05:41 CST 的 B paper/live 只读复核为 **9/9 行 exact**
+2026-10-27 06:26 CST 的 B paper/live 只读复核为 **7/7 行 exact**
 （missing/extra 0/0，off-grid/undersized/price-snapped 0/0，预算和 $500
-event cap 通过；04:59 CST 的快照为 13/13 exact）。旧 1x/mixed-config paper
+event cap 通过；05:52 CST 的快照为 9/9 exact）。旧 1x/mixed-config paper
 账本已经停止并隔离；新 B paper
 PID 84492 从空账本以 **`queue_mult=2.0 / config_version=2`** 启动，当前
-**0 fills / 0 持仓**，所以报价计划 parity 已对齐，但 fill-level 前向 parity
-还没有样本。`paper_config_ok=true`，supervision PASS；`final_audit.py` 当前为
-**NOT READY（3 项失败：B fill replay、live forward gates、live conclusion
-ready）**。B 的 10-26 预注册已在收盘前补齐，CLOB probe PASS。10-23/24/25 coverage 分别为
+**3 fills / 1 个持仓**；`audit_fills.py` 对 3 笔成交核对 print、interval、
+pair-cap、size 全部为 0 违规。报价计划 parity 已对齐，但仍没有 live fill
+样本可做真实 fill-level 对照。`paper_config_ok=true`，supervision PASS；
+`final_audit.py` 当前为 **NOT READY（2 项失败：live forward gates、live
+conclusion ready；B fill replay 已 PASS）**。B 的 10-26 预注册已在收盘前补齐，CLOB probe PASS。10-23/24/25 coverage 分别为
 **159/159、135/135、30/30**。LA 58-59F 已于 16:19 CST closed No=1，
 winner 与 `settled_cache` 一致，post_settle 已写 final marker 并
 ACCEPTED（6/6）。`CONCLUSION_READY=false` 的原因现在是

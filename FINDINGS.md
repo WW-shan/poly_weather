@@ -12,21 +12,24 @@
 > frozen endDate 与回放 settled map 已逐项对账；全部 **8,408/8,408** 个
 > 回放 settled 条件一致，0 错误。当前证据为
 > `data/research/end_horizon/final_audit_2026-10-27_frozen_settlementfix/`：
-> strict 120h **+$1,772.39 / 4.299c / 4-of-4**；strict 8 窗
-> **-$388.68 / 3-of-8 / 0.115c / maxDD $1,029.67**；strict OOS
-> **-$154.11 / 0-of-3 / maxDD $679.09**；48h 8 窗 **+$1,015.40 / 5.130c /
+> strict 120h **+$1,772.39 / realized 4.299c / total 3.485c / 4-of-4**；
+> strict 8 窗 **-$388.68 / realized 0.115c / total -1.964c / total 正窗
+> 3-of-8 / maxDD $1,029.67**；strict OOS **-$154.11 / realized 0.089c /
+> total -3.606c / total 正窗 0-of-3 / maxDD $679.09**；48h 8 窗
+> **+$1,015.40 / 5.130c /
 > 7-of-8**、OOS **+$307.03 / 7.184c / 3-of-3**；72h 8 窗 **+$1,168.96 /
 > 5.906c / 7-of-8**、OOS **+$332.64 / 7.783c / 3-of-3**。37/37 独立审计
 > 0 错、4,515 maker fills、现金对账全过；两个窗口重跑逐字节一致。活跃
 > tape 全量语义复扫 0 错误；5 个后写入错误缓存已隔离，p_yes 账本按加载器
-> 语义去掉 3,200,308 条重复行。全量回归 **533 passed**。旧 resolutionfix
+> 语义去掉 3,200,308 条重复行。全量回归 **548 passed**。旧 resolutionfix
 > 证据隔离到
 > `_quarantine_2026-10-27/pre_settlementfix/`，更早 gracesettle 在
 > `_quarantine_2026-10-27/pre_resolutionfix/`，tickprovenance 在
 > `_quarantine_2026-10-27/pre_gracesettle/`；
 > 旧 1x B paper 账本隔离到 `_quarantine_2026-10-27/pre_queue_mult_1x/`，
-> 新 B paper 以 `queue_mult=2.0` 从空账本启动且 parity 通过。仍 **NO-GO、
-> 不上真钱、不上杠杆、不改参数**。
+> 新 B paper 以 `queue_mult=2.0` 从空账本启动且 parity 通过；06:26 CST 已有
+> **3 笔前向成交**，独立 fills 审计 0 违规，`final_audit` 只剩 forward gate
+> 和 CONCLUSION_READY 两项失败。仍 **NO-GO、不上真钱、不上杠杆、不改参数**。
 
 > **2026-10-27 01:30 CST 证据清理（历史，已被 grace-settle 替代）：** 37 窗 B 历史证据已从同一冻结
 > 磁带重跑。最终 cutoff 残仓 payout 现在进入运行末 `cash`；maker fill 的
@@ -17880,19 +17883,22 @@ max_mid、`vol24`、pairfix 和 fresh-mark 目录仍在各自 `pre_*` 目录。
 
 **严格窗口 end（24h 窗口基本未结算，不能把 mark 当 realized）：**
 
-| 口径 | fills | 股数 | 买入成本 | realized | fresh mark | total | stale mark | total incl. stale | edge | total 正窗 |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 8 窗 | 718 | 19,793.56 | $16,211.60 | **+$22.78** | -$411.46 | **-$388.68** | -$29.00 | -$417.67 | 0.115c | 3/8 |
-| OOS 10-13/22/23 | 189 | 4,273.84 | $3,538.84 | **+$3.79** | -$157.91 | **-$154.11** | +$11.79 | -$142.32 | 0.089c | 0/3 |
-| 120h ×4 | 1,794 | 50,858.19 | $41,619.98 | **+$2,186.31** | -$413.91 | **+$1,772.39** | +$191.49 | +$1,963.89 | **4.299c** | 4/4 |
+| 口径 | fills | 股数 | 买入成本 | realized | fresh mark | total | stale mark | total incl. stale | realized edge | total edge | total 正窗 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 8 窗 | 718 | 19,793.56 | $16,211.60 | **+$22.78** | -$411.46 | **-$388.68** | -$29.00 | -$417.67 | +0.115c | **-1.964c** | 3/8 |
+| OOS 10-13/22/23 | 189 | 4,273.84 | $3,538.84 | **+$3.79** | -$157.91 | **-$154.11** | +$11.79 | -$142.32 | +0.089c | **-3.606c** | 0/3 |
+| 120h ×4 | 1,794 | 50,858.19 | $41,619.98 | **+$2,186.31** | -$413.91 | **+$1,772.39** | +$191.49 | +$1,963.89 | +4.299c | **+3.485c** | 4/4 |
 
 - 24h 窗口的 low sleeve 持有 24–48h 到期仓位，窗口结束时大多未结算；因此
   strict-end 的 realized 接近 0 不是策略收益，而是剩余仓位。strict 8 窗
   realized 是 8/8 正，但 headline total 只有 3/8 正；strict OOS realized
-  是 2/3 正，但 headline total 是 0/3 正。
+  是 2/3 正，但 headline total 是 0/3 正。旧 `edge` 是 realized/买入股数，
+  不是 total edge；当前 v2 汇总显式输出 `realized_edge_c` 与
+  `total_edge_c`，严格 8 窗两者分别为 **+0.115c / -1.964c**。
 - 120h 的 due coverage 仅 **77.75%–97.93%**，未决成本 **$13,589.72**；仍不是
   正式 gate。窗口内共结算 **455** 次，释放成本 **$26,341.00**，贡献
-  **+$2,121.28**；修复后容量为 **1,794 fills**、edge **4.299c**；旧
+  **+$2,121.28**；修复后容量为 **1,794 fills**、realized edge **4.299c**、
+  total edge **3.485c**；旧
   tickcausal 的 1,797 fills / 4.346c 也已作废。
 - 覆盖率滞后压力（按 endDate 把最近 L 小时到期仓位视为未决，不是实测 UMA
   延迟）在 36h 为 **58.45%–63.52%**；它只作风险诊断，不进入 headline。
