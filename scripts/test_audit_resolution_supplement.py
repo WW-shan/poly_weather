@@ -70,11 +70,26 @@ def test_load_gamma_markets_rejects_duplicates(tmp_path):
     assert duplicates == ['0xabc']
 
 
+def test_load_replay_conditions_can_include_settled(tmp_path):
+    p = tmp_path / 'replay.json'
+    p.write_text(json.dumps({
+        'fills': [{'cond': '0xabc'}],
+        'settled': {'0xabc': {'yes': False, 'no': True},
+                    '0xdef': {'yes': True, 'no': False}},
+        'summary': {},
+    }))
+    fills, settled = ars.load_replay_conditions([str(p)])
+    assert fills == {'0xabc'} and settled == set()
+    fills, settled = ars.load_replay_conditions([str(p)], include_settled=True)
+    assert fills == {'0xabc'} and settled == {'0xabc', '0xdef'}
+
+
 def main():
     test_gamma_winner_requires_definite_prices()
     test_audit_accepts_aligned_evidence()
     test_audit_rejects_missing_cache_and_wrong_time()
     test_audit_rejects_non_resolved_uma_status()
+    test_load_replay_conditions_can_include_settled()
     print('resolution supplement audit tests: OK')
 
 

@@ -93,8 +93,9 @@ def is_replay_payload(path):
             and isinstance(data.get('summary'), dict))
 
 
-def load_fill_conditions(paths):
+def load_replay_conditions(paths, include_settled=False):
     fill_conditions = set()
+    settled_conditions = set()
     for path in paths:
         with open(path, encoding='utf-8') as fh:
             data = json.load(fh)
@@ -102,7 +103,11 @@ def load_fill_conditions(paths):
             cond = str(fill.get('cond') or '').strip().lower()
             if cond:
                 fill_conditions.add(cond)
-    return fill_conditions
+        if include_settled:
+            settled_conditions.update(
+                str(cond or '').strip().lower()
+                for cond in (data.get('settled') or {}) if cond)
+    return fill_conditions, settled_conditions
 
 
 def load_end_dates(path):
@@ -124,7 +129,7 @@ def load_end_dates(path):
 
 
 def audit_conditions(conditions, gamma, cache, resolution_times, end_dates,
-                     replay_settled=None):
+                     replay_settled=None, require_end=False):
     errors = []
     counts = {
         'conditions': len(conditions),
@@ -183,7 +188,9 @@ def audit_conditions(conditions, gamma, cache, resolution_times, end_dates,
 
         gamma_end = frt.parse_closed_time(market.get('end_date'))
         universe_end = end_dates.get(cond)
-        if gamma_end is not None and universe_end is not None:
+        if require_end and gamma_end is not None and universe_end is None:
+            errors.append(f'universe endDate missing for Gamma market: {cond}')
+        elif gamma_end is not None and universe_end is not None:
             if int(gamma_end) != int(universe_end):
                 errors.append(
                     f'endDate/Gamma mismatch: {cond} '
@@ -210,6 +217,9 @@ def main():
     ap.add_argument('--settled-file', required=True)
     ap.add_argument('--resolution-times', required=True)
     ap.add_argument('--universe-hist-file', default=None)
+    ap.add_argument('--include-settled', action='store_true',
+                    help='also audit every condition in the replay settled '
+                         'maps, not only conditions with fills')
     ap.add_argument('--json-out', default=None)
     a = ap.parse_args()
 
@@ -220,7 +230,9 @@ def main():
     if not paths:
         ap.error('provide at least one replay JSON or --glob')
 
-    fill_conditions = load_fill_conditions(paths)
+    fill_conditions, settled_conditions = load_replay_conditions(
+        paths, include_settled=a.include_settled)
+    conditions = fill_conditions | settled_conditions
     gamma, duplicates = load_gamma_markets(a.gamma_markets)
     with open(a.settled_file, encoding='utf-8') as fh:
         cache = {str(k).lower(): v for k, v in json.load(fh).items()}
@@ -235,7 +247,8 @@ def main():
             replay_settled.setdefault(str(cond).lower(), win)
 
     errors, counts = audit_conditions(
-        fill_conditions, gamma, cache, times, end_dates, replay_settled)
+        conditions, gamma, cache, times, end_dates, replay_settled,
+        require_end=bool(end_dates))
     errors = [f'duplicate Gamma condition: {cond}' for cond in duplicates] + errors
     result = {
         'ok': not errors,
@@ -243,6 +256,8 @@ def main():
             '%Y-%m-%dT%H:%M:%SZ'),
         'replay_files': len(paths),
         'fill_conditions': len(fill_conditions),
+        'settled_conditions': len(settled_conditions),
+        'audited_conditions': len(conditions),
         'gamma_markets': len(gamma),
         'counts': counts,
         'errors': errors,
