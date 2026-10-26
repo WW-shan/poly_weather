@@ -77,14 +77,27 @@ def load_batches():
         if not os.path.exists(base + '.done'):
             continue
         meta = {}
-        if os.path.exists(base + '.done.json'):
+        meta_path = base + '.done.json'
+        if os.path.exists(meta_path):
             try:
-                meta = json.load(open(base + '.done.json'))
+                meta = json.load(open(meta_path))
+                if not isinstance(meta, dict):
+                    continue
             except Exception:
-                pass
-        r = parse_report(open(txt).read())
+                # A corrupt marker cannot prove which cohort/report it belongs
+                # to; exclude it rather than letting the final gate count it.
+                continue
+        tag = os.path.basename(base).replace('post_settle_', '')
+        cohort = meta.get('cohort') or tag
+        if meta.get('cohort') and not str(meta['cohort']).startswith(tag):
+            continue
+        text = open(txt).read()
+        lines = [line.strip() for line in text.splitlines() if line.strip()]
+        if not lines or lines[-1] != 'end of report':
+            continue
+        r = parse_report(text)
         r['report'] = txt
-        r['cohort'] = meta.get('cohort') or os.path.basename(base).replace('post_settle_', '')
+        r['cohort'] = cohort
         r['n_resolved'] = meta.get('n_resolved')
         out.append(r)
     return out
@@ -291,9 +304,10 @@ def conclusion_ready(rows):
         bad = [r['cohort'] for r in with_c1
                if 'MARKET BETTER' not in (r['c1_verdict'] or '').upper()]
         return False, f"criterion 1 direction not consistent ({bad})"
-    acc = [r for r in rows if r.get('accept') not in (None, 'no')]
-    if acc and not all(r['accept'] == '6/6' for r in acc):
-        return False, "acceptance not 6/6 in all judged batches"
+    bad_acc = [r['cohort'] for r in rows if acceptance_bad(r)]
+    if bad_acc:
+        return False, f"acceptance not 6/6 ({bad_acc})"
+    acc = [r for r in rows if r.get('accept') == '6/6']
     # Prefer the state-anchored BATCH delta; the report's delta_verdict is
     # era-cumulative and can disagree with the batch (10-18: cumulative said
     # SYMMETRIC WINS while the batch was VALUE GATE +$189.85).
@@ -320,6 +334,22 @@ def conclusion_ready(rows):
 # "conflict".  Synthetic (non-ISO) cohorts keep the legacy positional behavior
 # used by unit tests.
 DESIGNATED_COHORTS = [f'2026-10-{d}T12:00:00Z' for d in range(14, 22)]
+LEGACY_ACCEPTANCE = {'2026-10-14T12:00:00Z'}
+
+
+def acceptance_bad(row):
+    """True when a batch carries a non-6/6 acceptance result.
+
+    The one pre-acceptance legacy cohort (10-14) is exempt.  Rows without an
+    ``accept`` field are synthetic/legacy fixtures; they are not silently
+    promoted to 6/6, but they also predate the acceptance block.  An explicit
+    ``no`` on a modern cohort is a failure, not "unjudged".
+    """
+    cohort = str(row.get('cohort') or '')
+    if cohort in LEGACY_ACCEPTANCE:
+        return False
+    accept = row.get('accept')
+    return accept is not None and accept != '6/6'
 
 
 def _iso_cohorts(rows):
@@ -341,8 +371,7 @@ def final_gate(rows):
     incomplete = [r['cohort'] for r in rows if not coverage_complete(r)]
     if incomplete:
         return False, f"settlement coverage <100% ({incomplete})"
-    bad_acc = [r['cohort'] for r in rows
-               if r.get('accept') not in (None, 'no') and r['accept'] != '6/6']
+    bad_acc = [r['cohort'] for r in rows if acceptance_bad(r)]
     if bad_acc:
         return False, f"acceptance not 6/6 ({bad_acc})"
     c1 = [r for r in rows if 'c1_verdict' in r]

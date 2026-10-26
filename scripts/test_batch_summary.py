@@ -3,7 +3,7 @@
 
 Run: python3 scripts/test_batch_summary.py
 """
-import os, sys
+import json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import batch_summary as bs
@@ -34,6 +34,27 @@ def row(cohort, c1=True, acc=True):
 
 
 def main():
+    # load_batches must reject a truncated report / corrupt marker rather than
+    # letting the final gate count it.  Exercise the parser through a tiny
+    # temporary data directory.
+    import tempfile
+    real = os.getcwd()
+    with tempfile.TemporaryDirectory() as d:
+        try:
+            os.chdir(d)
+            os.makedirs('data')
+            base = 'data/post_settle_2026-10-15'
+            open(base + '.txt', 'w').write(REPORT)
+            open(base + '.done', 'w').write('now\n')
+            json.dump(dict(cohort='2026-10-15T12:00:00Z', report=base + '.txt'),
+                      open(base + '.done.json', 'w'))
+            assert len(bs.load_batches()) == 0, 'truncated report accepted'
+            open(base + '.txt', 'a').write('end of report\n')
+            assert len(bs.load_batches()) == 1, 'complete report rejected'
+            open(base + '.done.json', 'w').write('{bad')
+            assert len(bs.load_batches()) == 0, 'corrupt marker accepted'
+        finally:
+            os.chdir(real)
     p = bs.parse_report(REPORT)
     assert p['sym_realized'] == 361.47 and p['vg_realized'] == 154.03, p
     assert abs(p['delta'] - 207.44) < 1e-9, p
@@ -73,6 +94,10 @@ def main():
     assert ok, why
     bad2 = row('f'); bad2['accept'] = '5/6'
     ok, why = bs.conclusion_ready([legacy, row('b'), row('c'), bad2])
+    assert not ok and 'acceptance' in why, why
+    # A modern batch with no acceptance block must fail, not be ignored.
+    modern_no = row('2026-10-15T12:00:00Z', acc=False)
+    ok, why = bs.conclusion_ready([legacy, row('b'), row('c'), modern_no])
     assert not ok and 'acceptance' in why, why
     cov = row('g'); cov['coverage_pct'] = 99.0
     ok, why = bs.conclusion_ready([row('a'), row('b'), row('c'), cov])
