@@ -143,7 +143,7 @@ def _g(row, *names, default=None):
     return default
 
 
-def cancel_result(res):
+def cancel_result(res, expected=None):
     """(n_canceled, failures) from a CancelOrdersResponse / dict / None.
 
     The CLOB reports per-order cancel failures in `not_canceled` instead of
@@ -175,6 +175,14 @@ def cancel_result(res):
     if not_canceled and not hasattr(not_canceled, 'items'):
         return n, {'*': f'malformed not_canceled {type(not_canceled).__name__}'}
     fails = dict(not_canceled) if hasattr(not_canceled, 'items') else {}
+    if expected is not None:
+        try:
+            canceled_ids = {str(x) for x in canceled}
+        except TypeError:
+            canceled_ids = set()
+        missing = {str(x) for x in expected} - canceled_ids
+        for oid in sorted(missing):
+            fails.setdefault(oid, 'not confirmed canceled')
     return n, fails
 
 
@@ -471,8 +479,9 @@ def cancel_opposite(client, tok, fill, pmap=None):
               "NOT protected")
         return -1
     try:
-        n, fails = cancel_result(client.cancel_orders(
-            order_ids=[str(_g(o, 'id', 'order_id')) for o in orders]))
+        order_ids = [str(_g(o, 'id', 'order_id')) for o in orders]
+        n, fails = cancel_result(client.cancel_orders(order_ids=order_ids),
+                                 expected=order_ids)
         if fails:
             print(f"  fill {asset[:12]} -> condition cancel REFUSED for {len(fails)} "
                   f"order(s): {list(fails.values())[:2]}")
@@ -659,7 +668,8 @@ def reconcile(client, intents, live, managed=None, preserve_partial=False,
     cancel_failed = False
     if cancel_ids:
         try:
-            n, fails = cancel_result(client.cancel_orders(order_ids=cancel_ids))
+            n, fails = cancel_result(client.cancel_orders(order_ids=cancel_ids),
+                                     expected=cancel_ids)
             note = f"; {len(fails)} REFUSED ({list(fails.values())[:2]})" if fails else ""
             print(f"  cancelled {n}/{len(cancel_ids)} orders{note}")
             cancel_failed = bool(fails) or n < len(cancel_ids)
@@ -906,7 +916,13 @@ def redeem_resolved(client, user=None, dry=False):
         cond = _g(p, 'condition_id', 'conditionId')
         if v > 0.05 and cond:
             due.append((str(cond), v))
-    due = list(dict.fromkeys(due))
+    # Deduplicate by condition, not by (condition, value): the positions feed
+    # can return multiple rows for one condition (e.g. YES and NO), and a
+    # second redeem of the same condition is a duplicate on-chain call.
+    by_cond = {}
+    for cond, value in due:
+        by_cond[cond] = max(by_cond.get(cond, 0.0), value)
+    due = list(by_cond.items())
     if not due:
         print("redeem: nothing redeemable")
         return 0

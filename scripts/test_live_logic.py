@@ -161,6 +161,27 @@ def test_merge():
     assert live.merge_complete_sets(c3, {'0xaa': inv['0xaa'], '0xbb': inv['0xbb']}) == 1, c3.calls
     print("merge isolates a reverting cond  : OK")
 
+
+def test_redeem_dedupes_by_condition():
+    """Two redeemable rows for one condition must produce one redeem call."""
+    class P:
+        def __init__(self, cond, value):
+            self.condition_id = cond
+            self.current_value = value
+
+    class C(FakeClient):
+        wallet = '0xW'
+        def list_positions(self, **kw):
+            return pag(P('0xC', 1.0), P('0xC', 2.0), P('0xD', 3.0))
+        def redeem_positions(self, condition_id):
+            self.calls.append(('redeem', condition_id))
+            return 'handle'
+
+    c = C()
+    assert live.redeem_resolved(c) == 2, c.calls
+    assert [x[1] for x in c.calls if x[0] == 'redeem'] == ['0xC', '0xD'], c.calls
+    print("redeem dedupes by condition       : OK")
+
 def test_reconcile():
     # dry-run: nothing cancelled/placed, returns intent count
     c = FakeClient()
@@ -529,6 +550,9 @@ def test_cancel_failure_detection():
                                'not_canceled': ['b']})[1], \
         'malformed not_canceled must fail'
     assert live.cancel_result(type('R', (), {'canceled': ('a',), 'not_canceled': {}})()) == (1, {})
+    n, fails = live.cancel_result({'canceled': ('other',), 'not_canceled': {}},
+                                  expected=['a'])
+    assert n == 1 and 'a' in fails, (n, fails)
 
     tok = {'0xcondA': ('T_A_yes', 'T_A_no')}
     c = FakeClient()
@@ -764,6 +788,7 @@ def main():
     test_inventory()
     test_sdk_items()
     test_merge()
+    test_redeem_dedupes_by_condition()
     test_reconcile()
     test_reconcile_blocks_when_cancel_target_has_no_order_id()
     test_reconcile_tops_up_partial_fill()
