@@ -1,31 +1,35 @@
 # Time-to-end replay (2026-10-23)
 
-> **2026-10-27 resolution-fixed evidence (current):** every `*_2026-10-25`
+> **2026-10-27 settlement-fixed evidence (current):** every `*_2026-10-25`
 > result below predates the clean frozen tape and all paper/live parity fixes.
 > Treat those numbers as historical hypotheses, not valid B evidence.  The
 > current valid B evidence is
-> `final_audit_2026-10-27_frozen_resolutionfix/`, the 37-window rerun using one
+> `final_audit_2026-10-27_frozen_settlementfix/`, the 37-window rerun using one
 > immutable tape snapshot, causal per-cycle `universe_hist.vol24` and tick
 > lookups, the 0.70 YES-mid cap, cycle-boundary `_mid_hist`, paper/live
 > quote-then-settle ordering, one post-print merge pass, and in-window
 > settlement after `endDate + 3600s` plus the real resolution time.  It uses
 > the complete settlement supplement
-> `data/research/_frozen/resolution_20261026T1958Z/`, which covers all 349
+> `data/research/_frozen/resolution_20261026T2042Z/`, which covers all 349
 > conditions with fills in these windows, and marks only fresh books at the
 > cutoff.  It also applies the paper desk's 2h print-arrival rule using
 > the sweeper fetch-batch lower bound, retaining matching real-time
 > `trades.jsonl` rows.  All 4,515 fills have causal ticks, zero fills use a
 > provably paper-invisible late print, and the independent audit is 37/37 OK.
-> The previous grace-settlement run was itself superseded because its
-> resolution sidecar stopped at a 2026-10-23T16:30Z allow-list.  Kuala Lumpur
-> 30C had a filled winning NO position but no `closedTime`, so 48h/72h
-> `b23_oos` were under-settled by $28.50 each.  Strict 24h/OOS, 120h and the
-> 48h/72h 8w scopes are unchanged.  Current
+> The previous grace-settlement run was superseded because its resolution
+> sidecar stopped at a 2026-10-23T16:30Z allow-list (Kuala Lumpur 30C).  The
+> next resolutionfix run was itself incomplete: its frozen settled cache was
+> missing the definite Houston 82-83F NO winner, so 48h/72h `b23_oos` were
+> under-settled by another $5.5471 each.  The 2042Z supplement fixes both.
+> Strict 24h/OOS, 120h and the 48h/72h 8w scopes are unchanged.  Current
 > headlines: strict 120h **+$1,772.39 / 4.299c / 4-of-4**; strict 8w
 > **-$388.68 / 3-of-8 / maxDD $1,029.67**; strict OOS **-$154.11 / 0-of-3**;
-> 48h 8w **+$1,015.40 / 5.130c / 7-of-8**; 72h OOS **+$327.10 / 7.653c /
-> 3-of-3**.  The superseded grace-settlement tree is under
-> `data/research/_quarantine_2026-10-27/pre_resolutionfix/`; the earlier
+> 48h 8w **+$1,015.40 / 5.130c / 7-of-8**; 48h OOS **+$307.03 / 7.184c /
+> 3-of-3**; 72h OOS **+$332.64 / 7.783c / 3-of-3**.  The superseded
+> resolutionfix tree is under
+> `data/research/_quarantine_2026-10-27/pre_settlementfix/`; the earlier
+> grace-settlement tree is under
+> `data/research/_quarantine_2026-10-27/pre_resolutionfix/`; the original
 > tickprovenance tree remains under
 > `data/research/_quarantine_2026-10-27/pre_gracesettle/`.
 > The old B paper ledger (1x, no config fingerprint) is archived under
@@ -45,8 +49,8 @@
 > and coverage were measured at the wrong instant.
 > `resolution_times_2026-10-26.json` is retained only because the frozen tape
 > manifest names it as the source of `resolution_times.json`. Use the immutable
-> complete copy under `data/research/_frozen/resolution_20261026T1958Z/` for
-> replay; do not feed the active source sidecar into a new run.
+> complete copy under `data/research/_frozen/resolution_20261026T2042Z/` for
+> replay; 1958Z and 0450Z carry `SUPERSEDED.json` and must not be used.
 >
 > **2026-10-26 16:31 CST gate recheck（historical）:** 10-23/10-24/10-25 are 159/159,
 > 135/135 and 30/30.  The 16 previously unresolved Hong Kong markets are

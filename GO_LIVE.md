@@ -1,15 +1,17 @@
 # 实盘上线清单(GO-LIVE)
 
-> **2026-10-27 03:2x CST 执行层清理（当前）：** 旧 B paper 账本没有配置
+> **2026-10-27 05:0x CST 结算与执行层清理（当前）：** 旧 B paper 账本没有配置
 > 指纹且实际为 `queue_mult=1.0`，已停止并隔离到
 > `_quarantine_2026-10-27/pre_queue_mult_1x/`。新 B paper 于 03:16:55 CST
 > 从空账本启动，`config_version=2`、`queue_mult=2.0`，所有 sleeve 与数据源
 > 指纹匹配；`paper_config_ok=true`，报价行/保留行 parity 均 exact，off-grid、
 > undersized、price-snapped 均为 0。结算数据也已重建：旧 sidecar 只按
 > 2026-10-23T16:30Z allow-list 抓取，漏掉 Kuala Lumpur 30C；新的不可变补充
-> `resolution_20261026T1958Z` 覆盖 349/349 个有成交条件，只有 48h/72h
-> `b23_oos` 各增加 **+$28.50**。旧 gracesettle 证据隔离到
-> `_quarantine_2026-10-27/pre_resolutionfix/`。前向 gate 和
+> `resolution_20261026T2042Z` 覆盖 349/349 个有成交条件，并补上 1958Z
+> 冻结 cache 漏掉的 Houston 82-83F NO winner；Houston 在 48h/72h
+> `b23_oos` 各 **+$5.5471**。旧 resolutionfix 证据隔离到
+> `_quarantine_2026-10-27/pre_settlementfix/`。Gamma winner、closedTime、
+> cache、sidecar 和回放 settled map 已逐项对账。前向 gate 和
 > `CONCLUSION_READY` 仍 false，仍 **NO-GO、不上真钱、不上杠杆、不改参数**。
 
 ## 0. Combined B 实盘执行层（2026-10-25 审计中；仍 NO-GO）
@@ -748,20 +750,21 @@ python3 scripts/live.py \
   +$37.70、market equity -$371.36 只作历史审计对照，不能并入新 gate 样本。
 - 旧 B 数字（8.964c / 10.247c）来自污染的 `gt.jsonl`，已作废；当前冻结磁带
   口径见 `FINDINGS.md` §520：严格 120h **4.299c / 1,794 fills /
-  +$1,772.39**，48h 8 窗 **5.130c / 7/8**、OOS **7.054c / 3/3**，72h 8 窗
-  **5.906c / 7/8**、OOS **7.653c / 3/3 / 98.42%–100% coverage**。
+  +$1,772.39**，48h 8 窗 **5.130c / 7/8**、OOS **7.184c / 3/3**，72h 8 窗
+  **5.906c / 7/8**、OOS **7.783c / 3/3 / 100% coverage**。
   headline `total` 只含 fresh mark；严格 8 窗 total 为 **-$388.68**
   （3/8 正），严格 OOS 为 **-$154.11**（0/3 正）；48h/72h 的残仓 mark
   全部 stale，headline total 等于 realized，把 stale mark 加进去的
   +$1,222.26/+$1,201.31 只作诊断。当前证据：
-  `final_audit_2026-10-27_frozen_resolutionfix/`（修复历史 `vol24` 与 tick
+  `final_audit_2026-10-27_frozen_settlementfix/`（修复历史 `vol24` 与 tick
   前视、`max_mid` 配置、cycle mid history、报价/结算顺序、同周期合并时序、
   窗口内结算、`endDate+3600s` 宽限、paper 2h 迟到成交可见性、完整
-  resolution 补充和完整 highest-temperature universe 后的 37/37 权威重跑；旧 allow-list 证据隔离到
+  resolution 补充、Houston winner 和完整 highest-temperature universe 后的
+  37/37 权威重跑；旧 allow-list 证据隔离到
   `_quarantine_2026-10-26/pre_fulluniverse_2026-10-26/`；旧 tickcausal 目录隔离到
   `pre_paper_arrival/`；更早的 10-27 目录分别隔离到
-  `_quarantine_2026-10-27/pre_tick_cash/`、`pre_gracesettle/` 和
-  `pre_resolutionfix/`）。
+  `_quarantine_2026-10-27/pre_tick_cash/`、`pre_gracesettle/`、
+  `pre_resolutionfix/` 和 `pre_settlementfix/`）。
   最终重跑修复 final residual 提前于 `endDate+3600s` 结算（仅
   `strict__b__16`，realized/total 各多计 +$4.46869）以及盘中午间权益使用
   过期盘口；37/37 独立审计、现金对账和 pair-cap/settle-grace 检查通过。

@@ -1,21 +1,25 @@
 # 阶段性结论 (2026-10-13)
 
-> **2026-10-27 04:2x CST 最终证据清理（当前）：** 37 窗最终重跑累计修复了
+> **2026-10-27 05:0x CST 最终结算证据清理（当前）：** 37 窗最终重跑累计修复了
 > 残仓 `endDate+3600s` 宽限边界（仅 `strict__b__16`，realized/total 各多计
 > **+$4.46869**）、盘中午间权益的过期盘口使用、实时成交 key 的到达证据
 > 优先级；审计新增 pair-cap、settle-grace、exact quote-book、resolution
 > coverage 和逐周期 fresh-book maxDD。本轮又修复旧 sidecar 只按
-> 2026-10-23T16:30Z allow-list 抓取、漏掉 Kuala Lumpur 30C；新补充覆盖
-> 349/349 个有成交条件，只有 48h/72h `b23_oos` 各 +$28.50。当前证据为
-> `data/research/end_horizon/final_audit_2026-10-27_frozen_resolutionfix/`：
+> 2026-10-23T16:30Z allow-list 抓取、漏掉 Kuala Lumpur 30C，并进一步发现
+> 1958Z 冻结 `settled_cache` 漏掉 Houston 82-83F 的明确 NO winner；新补充
+> 覆盖 349/349 个有成交条件，Houston 的 32.63 NO @ 0.83 在 48h/72h
+> `b23_oos` 各 +$5.5471。Gamma 原始 winner/closedTime、cache、sidecar 与
+> 回放 settled map 已逐项对账。当前证据为
+> `data/research/end_horizon/final_audit_2026-10-27_frozen_settlementfix/`：
 > strict 120h **+$1,772.39 / 4.299c / 4-of-4**；strict 8 窗
 > **-$388.68 / 3-of-8 / 0.115c / maxDD $1,029.67**；strict OOS
 > **-$154.11 / 0-of-3 / maxDD $679.09**；48h 8 窗 **+$1,015.40 / 5.130c /
-> 7-of-8**、OOS **+$301.48 / 7.054c / 3-of-3**；72h 8 窗 **+$1,168.96 /
-> 5.906c / 7-of-8**、OOS **+$327.10 / 7.653c / 3-of-3**。37/37 独立审计
+> 7-of-8**、OOS **+$307.03 / 7.184c / 3-of-3**；72h 8 窗 **+$1,168.96 /
+> 5.906c / 7-of-8**、OOS **+$332.64 / 7.783c / 3-of-3**。37/37 独立审计
 > 0 错、4,515 maker fills、现金对账全过；两个窗口重跑逐字节一致。全量回归
-> **521 passed**。旧 gracesettle 证据隔离到
-> `_quarantine_2026-10-27/pre_resolutionfix/`，更早 tickprovenance 在
+> **528 passed**。旧 resolutionfix 证据隔离到
+> `_quarantine_2026-10-27/pre_settlementfix/`，更早 gracesettle 在
+> `_quarantine_2026-10-27/pre_resolutionfix/`，tickprovenance 在
 > `_quarantine_2026-10-27/pre_gracesettle/`；
 > 旧 1x B paper 账本隔离到 `_quarantine_2026-10-27/pre_queue_mult_1x/`，
 > 新 B paper 以 `queue_mult=2.0` 从空账本启动且 parity 通过。仍 **NO-GO、
@@ -27,7 +31,7 @@
 > 通过；经济字段 37/37 不变，23/37 窗口 `cash` 修正 $50.21–$3,365.36。
 > 该轮证据为
 > `final_audit_2026-10-27_frozen_tickprovenance/`，现已被
-> `final_audit_2026-10-27_frozen_resolutionfix/` 替代并隔离到
+> resolutionfix 证据替代并隔离 tickprovenance 到
 > `_quarantine_2026-10-27/pre_gracesettle/`。全量回归
 > **509 passed**。仍 **NO-GO、不上真钱、不上杠杆、不改参数**。
 
@@ -17775,8 +17779,8 @@ bootstrap（$7.5K cap，未决成本首日扣除；不含盘中 mark）：
   `data/research/_quarantine_2026-10-26/pre_fresh_mark/`；它虽然用了
   cutoff 时点，但仍允许任意老的盘口进入 headline，48h/72h 的残仓 mark
   全部是 stale。当时有效目录是
-  `final_audit_2026-10-27_frozen_tickprovenance/`；最终有效目录已更新为
-  `final_audit_2026-10-27_frozen_resolutionfix/`。
+  `final_audit_2026-10-27_frozen_tickprovenance/`；当前有效目录已更新为
+  `final_audit_2026-10-27_frozen_settlementfix/`。
 - 配对补腿修复后，用同一冻结快照重跑 37/37 窗口：`fills`、`settled`、
   effective config 和全部财务字段逐项一致；只有 13/37 窗口的报价行数变化。
   但该 pairfix 结果本身又被 `vol24` 因果快照修复取代：37/37 报价数、25/37
@@ -17850,7 +17854,7 @@ wallet sweep dedup。该次运行把 `settle-cutoff` 固定为 2026-10-27T12:00Z
    `data/research/_frozen/tape_20261025T1850Z/`（含 tape、pyes、settled、
    resolution sidecar 和 allow-list），SHA256/行数见其 `manifest.json`。
 
-当前证据：`data/research/end_horizon/final_audit_2026-10-27_frozen_resolutionfix/`。
+当前证据：`data/research/end_horizon/final_audit_2026-10-27_frozen_settlementfix/`。
 该目录在历史 `vol24` 前视、`max_mid`、cycle 边界 `_mid_hist`、窗口内结算
 之外，又修复了 **tick 历史前视、报价/结算顺序、同周期合并时序和 paper
 2h 迟到成交可见性**，并用补充 settlement 快照修复 8 个漏掉 `closedTime`
@@ -17865,10 +17869,11 @@ fill sweep（27 条 payload fill）只在 `gt.jsonl` 中晚于成交 2 小时到
 `data/research/_quarantine_2026-10-26/pre_paper_arrival/final_audit_2026-10-26_frozen_tickcausal/`；
 上一版 tickprovenance 已隔离到
 `data/research/_quarantine_2026-10-27/pre_gracesettle/`；上一版 gracesettle
-隔离到 `data/research/_quarantine_2026-10-27/pre_resolutionfix/`。当前
-resolution-fixed 证据只改变 48h/72h `b23_oos`（各 +$28.50），严格口径和
-maxDD 不变。更早的 cycle/settle、max_mid、`vol24`、pairfix 和 fresh-mark
-目录仍在各自 `pre_*` 目录。
+隔离到 `data/research/_quarantine_2026-10-27/pre_resolutionfix/`；上一版
+resolutionfix 隔离到 `data/research/_quarantine_2026-10-27/pre_settlementfix/`。
+当前 settlement-fixed 证据相对 resolutionfix 只改变 48h/72h `b23_oos`
+（Houston 各 +$5.5471），严格口径和 maxDD 不变。更早的 cycle/settle、
+max_mid、`vol24`、pairfix 和 fresh-mark 目录仍在各自 `pre_*` 目录。
 
 **严格窗口 end（24h 窗口基本未结算，不能把 mark 当 realized）：**
 
@@ -17923,16 +17928,16 @@ maxDD 不变。更早的 cycle/settle、max_mid、`vol24`、pairfix 和 fresh-ma
 | 口径 | fills | 股数 | 买入成本 | realized | fresh mark | total | stale mark | total incl. stale | edge | total 正窗 |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | 8 窗 + 48h | 718 | 19,793.56 | $16,211.60 | **+$1,015.40** | $0 | **+$1,015.40** | +$206.85 | +$1,222.26 | **5.130c** | **7/8** |
-| OOS 10-13/22/23 + 48h | 189 | 4,273.84 | $3,538.84 | **+$301.48** | $0 | **+$301.48** | +$23.59 | +$325.07 | **7.054c** | **3/3** |
+| OOS 10-13/22/23 + 48h | 189 | 4,273.84 | $3,538.84 | **+$307.03** | $0 | **+$307.03** | +$25.39 | +$332.42 | **7.184c** | **3/3** |
 
 - 8 窗唯一负窗仍是 10-21：**-$36.64 / -1.374c**。
 - 48h 的 due coverage 为 8 窗 **50.76%–100%**、OOS **89.31%–100%**；
-  8 窗未决成本 **$2,107.94**，OOS **$153.64**。所有残仓盘口
+  8 窗未决成本 **$2,107.94**，OOS **$126.55**。所有残仓盘口
   都超过 `mark_max_age`，所以 headline total 等于 realized；stale mark
   只作诊断，不冒充 realized 或 fresh mark。
 - 72h 宽限敏感性：8 窗 **+$1,168.96 / 5.906c / 7/8 正**，OOS
-  **+$327.10 / 7.653c / 3/3 正**；8 窗未决成本 $216.36，coverage
-  **90.74%–100%**；OOS 未决成本 $27.08、coverage **98.42%–100%**。72h 残仓也全是
+  **+$332.64 / 7.783c / 3/3 正**；8 窗未决成本 $216.36，coverage
+  **90.74%–100%**；OOS 未决成本 $0、coverage **100%–100%**。72h 残仓也全是
   stale mark，headline total 等于 realized。
 - 48h/72h 宽限不是 120h/30d gate，也不改变 B 前向样本仍不足的事实。
 - 旧 `final_audit_2026-10-26_cutoff*` 的 5.580c/7.113c/coverage=1.0
@@ -17987,8 +17992,8 @@ maxDD 不变。更早的 cycle/settle、max_mid、`vol24`、pairfix 和 fresh-ma
 
 **最终判定：NO-GO。** 冻结磁带上严格 cutoff 的 120h 历史 edge 为
 **4.299c、4/4 正 / +$1,772.39**；48h 宽限的 8 窗为 **5.130c、7/8 正**，OOS
-**7.054c、3/3 正**；72h 8 窗为 **5.906c、7/8 正**，OOS **7.653c、
-3/3 正、98.42%–100% coverage**。但严格 8 窗 headline
+**7.184c、3/3 正**；72h 8 窗为 **5.906c、7/8 正**，OOS **7.783c、
+3/3 正、100% coverage**。但严格 8 窗 headline
 total 只有 3/8 正、严格 OOS 0/3 正；新 B 前向账本刚重置，当前 **0 fills /
 0 持仓**，只有 13/13 报价计划 parity，fill-level 前向 parity 尚无样本，
 双 gate 未过、
