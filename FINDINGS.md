@@ -2199,8 +2199,12 @@ queue-head-only 口径配对使用即可。
 1. **events WAL**(`shadow.py`):提交顺序固定为
    `ev.flush()` → `st['ev_size']=文件大小` → `save_state()`;启动时
    `reconcile_events_file()`:文件大于已提交 → **截断未提交尾部**(这次崩溃正是尾部),
-   小于 → 记 `short` 并重锚,旧 state 无 `ev_size` → `migrated`(采纳当前大小)。
+   小于、已提交边界不在换行处 → **REFUSED/exit 2**,旧 state 无 `ev_size` →
+   `migrated`(只采纳完整行前缀,丢弃 torn tail)。
    语义:事件要么与 state 同批提交、要么被丢弃后由 tape 重放**幂等重建** → exactly-once。
+   `tail_jsonl()` 对完整坏行、非对象行、NaN/Infinity 同样 fail-closed；只有文件
+   末尾尚未换行的 torn tail 会留到下一轮。`seed_processed_prints()` 遇到坏事件行
+   也拒绝启动，不再静默跳过。
 2. **`load_universe()` 加固**:读失败重试 3 次(1s),仍坏则用上一份好副本;
    冷启动(无副本)时**跳过该周期**而不是崩溃 —— crash-restart 循环正是幻影事件的温床。
 3. **`ledger_audit.py --prune-dups`**:对 replay>state 的腿,保留重复组中**最后写入**
@@ -17851,8 +17855,15 @@ wallet sweep dedup。该次运行把 `settle-cutoff` 固定为 2026-10-27T12:00Z
   settlement、residual、max inventory、event cap，并从 books 独立重建
   cutoff 的 fresh/stale/unknown mark；同时逐笔核对 print provenance、报价
   盘口、book age、tick、post-only、mark cutoff：**37/37 窗口 OK**。
-- 全量回归 `python3 -m pytest -q scripts`：**457 passed**；`compileall` 和
-  `git diff --check` 通过。
+- 全量回归 `python3 -m pytest -q scripts`：**474 passed**；`compileall` 和
+  `git diff --check` 通过。另跑 14 个显式 `main()` 回归文件均通过。
+- 2026-10-26 15:18 CST 活跃树复扫：29,806 个 JSON + 288 个 JSONL、24,569,600
+  行；49 个旧非标准转义 JSON 全部可由 `pmlib._loads` 读取，0 个不可读、0 个
+  坏 JSONL 行、0 个 API 错误 payload。当前 tape 697,241 条权威 print /
+  121,497 条独立成交 / 5,543,745 条盘口：0 坏字段、0 重复 full key、0 条件
+  错配、0 crossed book、0 时间戳逆序。`live_combined.py --profile b
+  --check-live-gates` 仍只差 10-25 coverage、旧 B paper 指纹/queue 与 forward
+  gate；`final_audit.py` 仍为 **NOT READY（coverage + supervision）**。
 
 **24h/OOS + 48h 结算宽限（数据驱动的持有期敏感性，不是正式 gate）：**
 

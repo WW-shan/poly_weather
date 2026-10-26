@@ -151,7 +151,7 @@ python3 scripts/test_combined_live_preview.py  # 回归: 共享报价计划/tick
 python3 scripts/test_settle.py        # 集成: 结算路径端到端(用已结算市场); 离线部分: 未决不清零 / 结算标记 / rotate 防饿死(§73)
 python3 scripts/test_exchange_v2.py   # 回归: v2 订单格式锚定真实链上成交
 python3 scripts/test_adjudicate.py    # 回归: 最终裁决记账(realized+settled, 非 eq_wx)
-python3 scripts/test_shadow_state.py  # 回归: 影子盘状态健壮性(universe 撕裂→重试/回退, 冷启动跳过周期 / end 冻结 / 原子写)
+python3 scripts/test_shadow_state.py  # 回归: 状态/磁带边界(universe 回退, 坏 JSONL/盘口 fail-closed, 原子写拒绝 NaN, end 冻结)
 python3 scripts/test_watchdog.py      # 回归: 守护逻辑(重启/pid 对齐/重复实例收敛/严格身份校验; 不碰真实 .pids)
 python3 scripts/test_queue_check.py   # 回归: 队列位置分类(quote-time/快照回退) + 只算队首的重放(§62)
 python3 scripts/test_queue_survival.py # 回归: B_ 存活率(> ahead)+ 两界插值(§91)
@@ -182,7 +182,7 @@ python3 scripts/test_settle_rehearsal.py  # 结算彩排: 真实账本副本上�
 python3 scripts/ledger_audit.py        # 台账一致性: events.jsonl 重放 vs state 持仓(锚点=state.started, §71)
                                       #   --prune-dups: 修剪崩溃重复事件(备份+重审验证, 不通过自动回滚)
 python3 scripts/test_ledger_audit.py   # 回归: 台账审计(崩溃重复→可修剪 / 自洽重复不误报 / 浮点噪声; §71)
-python3 scripts/test_shadow_wal.py     # 回归: events WAL(migrated/truncated/ok/short/missing 五态; §71)
+python3 scripts/test_shadow_wal.py     # 回归: events WAL(截断/迁移/短文件与坏边界拒绝/torn tail; §71)
 python3 scripts/rebuild_universe.py    # 修盘: 12h hist 快照并集修复被部分页削过的 universe.json(默认干跑, --apply 写回; §72)
 python3 scripts/test_universe_merge.py # 回归: universe 并集保底/到期收缩/parse_end UTC 锚定/rebuild(§72)
 python3 scripts/test_pmlib_fetch.py    # 回归: fetch 健壮性(可选回退缺失不崩/失败降级/网络熔断器, §74.3/§79)
@@ -253,10 +253,10 @@ Open-Meteo 与 NOAA 的接口可直连。
 | `data/weather/pyes_ledger.jsonl` | 我们 live p_yes 的追加台账(供 edge 裁决) |
 | `scripts/test_paircap.py` | 回归: 配对成本封顶(§36) |
 | `scripts/test_adjudicate.py` | 回归: 最终裁决记账(已结算/未结算两态; §43/§46) |
-| `scripts/test_shadow_state.py` | 回归: 影子盘状态健壮性(universe 撕裂→重试/回退, 冷启动跳过周期 / `freeze_ends` / 原子写; §60.1/§71) |
+| `scripts/test_shadow_state.py` | 回归: 状态/磁带边界(universe 回退、坏 JSONL/盘口拒绝、原子写拒绝 NaN、`freeze_ends`; §60.1/§71) |
 | `scripts/ledger_audit.py` | 台账一致性审计: events 重放 vs state(`--prune-dups` 修剪崩溃重复事件, 备份+重审+自动回滚; §71) |
 | `scripts/test_ledger_audit.py` | 回归: 台账审计三态 + 修剪验证 + 幂等(§71) |
-| `scripts/test_shadow_wal.py` | 回归: events 日志 WAL 截断/迁移五态(§71) |
+| `scripts/test_shadow_wal.py` | 回归: events WAL 截断/迁移；短文件、中线边界、坏事件均 fail-closed(§71) |
 | `scripts/rebuild_universe.py` | 修盘: 12h hist 快照并集修复被部分页削过的 universe.json(默认干跑; §72) |
 | `scripts/test_universe_merge.py` | 回归: universe 并集保底(部分页/空 fetch/acceptingOrders/48h 宽限) + parse_end UTC 锚定(§72) |
 | `scripts/test_live_logic.py` | 回归: 实盘撤对侧腿 + 库存聚合 |
@@ -299,10 +299,10 @@ total 的 +$1,403/+$1,517 只能作为诊断值。
 旧 `final_audit_2026-10-26_frozen/` 已隔离到
 `data/research/_quarantine_2026-10-26/pre_fresh_mark/`。
 旧全结算 7.24c/7.34c 和旧 cutoff 目录已隔离为上限/错误对照。
-独立 `audit_replay.py` 为 **37/37 audited, 0 errors**；全量回归 **457 passed**。
+独立 `audit_replay.py` 为 **37/37 audited, 0 errors**；全量回归 **474 passed**。
 B paper/live 报价计划 parity exact=true（11:13 CST dry-run rows/kept 均 79，
-逐行一致，行数随行情变化）；B paper 已有 **87 fills / 21 个持仓**，
-库存成本 **$720.61**。`audit_fills.py` 为 0 violation（37 笔 interval 已
+逐行一致，行数随行情变化）；B paper 到 15:15 CST 已有 **218 fills / 34 个持仓**，
+库存成本 **$1,916.71**。`audit_fills.py` 为 0 violation（37 笔 interval 已
 修剪、print provenance 通过），`ledger_audit.py` real/stale/dup 均为 0。
 但当前 B 进程仍运行 `max_mid` 修复前的内存代码，forward 样本是混合配置，
 不能当作干净 gate 样本；尚未形成完整前向样本，双 gate 未过，
