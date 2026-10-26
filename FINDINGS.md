@@ -17901,7 +17901,7 @@ fill sweep（27 条 payload fill）只在 `gt.jsonl` 中晚于成交 2 小时到
 
 - 8 窗唯一负窗仍是 10-21：**-$36.64 / -1.374c**。
 - 48h 的 due coverage 为 8 窗 **50.76%–100%**、OOS **89.31%–100%**；
-  8 窗未决成本 **$2,107.94**，OOS **$126.55**。所有残仓盘口
+  8 窗未决成本 **$2,107.94**，OOS **$275.14**。所有残仓盘口
   都超过 `mark_max_age`，所以 headline total 等于 realized；stale mark
   只作诊断，不冒充 realized 或 fresh mark。
 - 72h 宽限敏感性：8 窗 **+$1,168.96 / 5.906c / 7/8 正**，OOS
