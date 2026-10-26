@@ -187,6 +187,18 @@ def main():
     ap.add_argument('--cycle', type=int, default=30)
     ap.add_argument('--queue-mult', type=float, default=1.0,
                     help='stress multiplier for recorded FIFO depth at the touch')
+    ap.add_argument('--mid-hist-mode', choices=('book', 'cycle'), default='book',
+                    help='3h stability sample clock: book timestamp (legacy) or '
+                         'cycle boundary (matches paper/live update_mid_hist)')
+    ap.add_argument('--settle-during', dest='settle_during', action='store_true',
+                    default=None,
+                    help='settle due positions inside the window using the '
+                         'resolution-time sidecar (default: on when the sidecar '
+                         'is supplied)')
+    ap.add_argument('--no-settle-during', dest='settle_during', action='store_false',
+                    help='hold all positions to the final cutoff (legacy)')
+    ap.add_argument('--settle-grace', type=float, default=3600.0,
+                    help='seconds after endDate before a position may settle')
     ap.add_argument('--sweep-dedup', '--print-dedup-ts-cond',
                     dest='print_dedup_ts_cond', action='store_true',
                     help='group raw tape rows into one sweep per '
@@ -271,6 +283,11 @@ def main():
     if a.yes_improve is not None:
         cs.YES_CFG['improve'] = int(a.yes_improve)
     cs.configure_priority(a.sleeve_priority.split('-'))
+    # ``simulate`` applies the stress multiplier to the replay's FIFO queue.
+    # Keep the recorded sleeve configs in sync; otherwise effective_config
+    # would claim 1.0 while the payload actually ran with e.g. 2.0.
+    for cfg in (cs.Q_CFG, cs.LOW_CFG, cs.YES_CFG, cs.COMBINED_CFG):
+        cfg['queue_mult'] = a.queue_mult
     if a.low_pair_at_cap:
         cs.LOW_CFG['pair_complete_at_cap'] = True
     if a.low_pair_min_edge is not None:
@@ -317,7 +334,9 @@ def main():
             book_age=a.book_age, mark_max_age=a.mark_max_age,
             quote_fn=quote_rows,
             print_dedup=a.print_dedup_ts_cond,
-            settled_path=a.settled_file, vol_hist=vol_hist)
+            settled_path=a.settled_file, vol_hist=vol_hist,
+            mid_hist_mode=a.mid_hist_mode,
+            settle_during=a.settle_during, settle_grace=a.settle_grace)
     finally:
         shadow.GATE = old_gate
 
@@ -329,8 +348,9 @@ def main():
             combined=cfg_view(cs.COMBINED_CFG),
             priority=list(cs.SLEEVE_ORDER)),
         summary={k: v for k, v in s.items()
-                 if k not in ('fill_log', 'settled')},
+                 if k not in ('fill_log', 'settled', 'settle_log')},
         fills=s['fill_log'], settled=s['settled'],
+        settle_log=s.get('settle_log') or [],
         config=dict(exposure=a.exposure, max_event=a.max_event,
                     family=a.family,
                     max_quotes=a.max_quotes, q_max_leg=a.q_max_leg,
@@ -383,6 +403,10 @@ def main():
                     universe_old_file=a.universe_old_file,
                     cycle=a.cycle, pair_cap=0.98, gate=a.gate,
                     queue_mult=a.queue_mult,
+                    mid_hist_mode=a.mid_hist_mode,
+                    settle_during=bool(a.settle_during if a.settle_during is not None
+                                       else resolution_times is not None),
+                    settle_grace=a.settle_grace,
                     print_dedup_ts_cond=a.print_dedup_ts_cond,
                     vol24_lookup='causal_universe_hist_at_cycle',
                     vol_history_file=a.universe_hist_file))

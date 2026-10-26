@@ -486,7 +486,8 @@ def gate_settlement_coverage(positions, ends, settled, now, grace=3600):
 
 
 def coverage_lag_sensitivity(positions, ends, now,
-                             lags=(0, 6, 12, 24, 36, 48)):
+                             lags=(0, 6, 12, 24, 36, 48),
+                             extra_settled=None):
     """Coverage if every market ending within L hours of the gate is unresolved.
 
     This is a deterministic end-date stress, not an empirical UMA delay.  It
@@ -497,6 +498,16 @@ def coverage_lag_sensitivity(positions, ends, now,
     due = []
     for cond, pos in (positions or {}).items():
         cost = float(pos.get('yes_cost') or 0.0) + float(pos.get('no_cost') or 0.0)
+        if cost <= 1e-12:
+            continue
+        end = ends.get(cond)
+        if end is None or end <= float(now):
+            due.append((end, cost))
+    # Positions settled inside the replay are no longer in ``positions``.  The
+    # lag stress must still include their cost: a market that ended within the
+    # stress window could have remained unresolved at the gate.
+    for cond, cost in (extra_settled or {}).items():
+        cost = float(cost or 0.0)
         if cost <= 1e-12:
             continue
         end = ends.get(cond)
@@ -542,10 +553,18 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
              pair_completion_only=False,
              quote_fn=None,
              cycle=30, book_age=900, print_dedup=False,
-             settled_path='data/settled_cache.json', vol_hist=None):
+             settled_path='data/settled_cache.json', vol_hist=None,
+             mid_hist_mode='book', settle_during=None, settle_grace=3600):
     cycle = int(cycle)
     if cycle < 1:
         raise ValueError('cycle must be >= 1')
+    if mid_hist_mode not in ('book', 'cycle'):
+        raise ValueError("mid_hist_mode must be 'book' or 'cycle'")
+    if settle_during is None:
+        # A winner can only be booked inside the window when we know when it
+        # became available.  Without resolution times, keep the legacy
+        # hold-to-cutoff behaviour rather than using a future winner.
+        settle_during = resolution_times is not None
     saved_cfg = dict(shadow.CFG)
     real_time = shadow.time.time
     settle_cutoff = end if settle_cutoff is None else settle_cutoff
@@ -567,8 +586,31 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
         pi += 1
     latest = {}
     mid_hist = collections.defaultdict(list)
+    st['_mid_hist'] = mid_hist
     last_sample = {}
+    # A continuously running paper desk already has a 3h mid history when a
+    # replay window starts.  Cycle-mode sampling must build that warm-up at
+    # cycle boundaries too; otherwise the first three hours of every window
+    # would be artificially blocked by the stable-3h gate.
+    if mid_hist_mode == 'cycle':
+        warm_start = start - 4 * 3600
+        warm_bi = 0
+        warm_latest = {}
+        for wt in range(warm_start, start, cycle):
+            while warm_bi < len(books) and books[warm_bi]['ts'] <= wt:
+                b = books[warm_bi]
+                warm_latest[b['cond']] = b
+                warm_bi += 1
+            shadow.update_mid_hist(st, fresh_books(warm_latest, wt, book_age), wt)
+        bi = warm_bi
+        latest = warm_latest
     settle_pnl = 0.0
+    intra_settle_pnl = 0.0
+    intra_settled_cost = 0.0
+    intra_settled_by_cond = collections.Counter()
+    intra_settle_yes_pnl = 0.0
+    intra_settle_no_pnl = 0.0
+    settle_log = []
     buy_cost = buy_sh = 0.0
     side_usd = collections.Counter()
     side_sh = collections.Counter()
@@ -588,6 +630,16 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
     persistent = {}
     event_of = {b['cond']: event_key(b.get('slug', '')) for b in books}
     st['_event_of'] = event_of
+    settled_all = {}
+    if settle_during:
+        try:
+            raw_settled = json.load(open(settled_path))
+        except Exception:
+            raw_settled = {}
+        settled_all = {str(c).lower(): w for c, w in (raw_settled or {}).items()
+                       if definite_winner(w)}
+    rt_all = {str(c).lower(): float(ts)
+              for c, ts in (resolution_times or {}).items()}
     allowed_conds = ({c for c, e in ends.items() if e and e <= max_end}
                      if max_end is not None else None)
 
@@ -633,6 +685,54 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
         if by_event:
             max_event_inv = max(max_event_inv, max(by_event.values()))
         return by_event
+
+    def settle_due(now):
+        """Book positions that are due and whose winner was knowable by `now`.
+
+        Paper/live calls ``shadow.settle`` every cycle.  Holding a resolved
+        position until the end of a 120h replay would keep its cost inside the
+        exposure cap and silently understate capacity.  This mirrors the live
+        rule: end + one-hour grace, a definite winner, and a resolution time
+        no later than the current cycle.
+        """
+        nonlocal intra_settle_pnl, intra_settled_cost
+        nonlocal intra_settle_yes_pnl, intra_settle_no_pnl
+        if not settle_during:
+            return 0
+        n = 0
+        for cond, pos in list(st['positions'].items()):
+            if pos.get('yes', 0.0) <= 1e-9 and pos.get('no', 0.0) <= 1e-9:
+                continue
+            end = ends.get(cond)
+            win = settled_all.get(str(cond).lower())
+            rt = rt_all.get(str(cond).lower())
+            if (end is None or win is None or rt is None
+                    or now <= float(end) + float(settle_grace)
+                    or now < float(rt)):
+                continue
+            qy, qn = pos.get('yes', 0.0), pos.get('no', 0.0)
+            cost = pos.get('yes_cost', 0.0) + pos.get('no_cost', 0.0)
+            payout = qy if win.get('yes') else qn
+            pnl = payout - cost
+            st['cash'] += payout
+            st['realized'] += pnl
+            intra_settle_pnl += pnl
+            intra_settled_cost += cost
+            intra_settled_by_cond[cond] += cost
+            intra_settle_yes_pnl += (qy if win.get('yes') else 0.0) - pos.get('yes_cost', 0.0)
+            intra_settle_no_pnl += (qn if win.get('no') else 0.0) - pos.get('no_cost', 0.0)
+            if st.get('_event_of'):
+                ev = event_of.get(cond, cond)
+                events = st.setdefault('_event_realized', {})
+                events[ev] = events.get(ev, 0.0) + pnl
+            settle_log.append(dict(
+                cond=cond, ts=int(now), end=float(end), resolution_ts=float(rt),
+                yes=qy, no=qn, cost=cost, payout=payout, pnl=pnl,
+                winner={'yes': bool(win.get('yes')), 'no': bool(win.get('no'))}))
+            pos['yes'] = pos['no'] = pos['yes_cost'] = pos['no_cost'] = 0.0
+            pos['settled'] = {'yes': bool(win.get('yes')), 'ts': int(now)}
+            n += 1
+        return n
     try:
         shadow.CFG.clear()
         shadow.CFG.update(saved_cfg)
@@ -748,6 +848,7 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                 max_inv_cost = max(max_inv_cost, inv_cost)
 
         for t in range(start, end, cycle):
+            settle_due(t)
             while bi < len(books) and books[bi]['ts'] <= t:
                 b = books[bi]; latest[b['cond']] = b; bi += 1
                 c = b['cond']
@@ -755,12 +856,21 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                     mid = (float(b['no_bid']) + float(b['no_ask'])) / 2.0
                 except Exception:
                     continue
-                if c not in last_sample or b['ts'] - last_sample[c] >= 600:
-                    mid_hist[c].append([int(b['ts']), round(mid, 4)])
-                    last_sample[c] = b['ts']
-                    if len(mid_hist[c]) > 24:
-                        del mid_hist[c][:-24]
+                if mid_hist_mode == 'book':
+                    if c not in last_sample or b['ts'] - last_sample[c] >= 600:
+                        mid_hist[c].append([int(b['ts']), round(mid, 4)])
+                        last_sample[c] = b['ts']
+                        if len(mid_hist[c]) > 24:
+                            del mid_hist[c][:-24]
             recent = fresh_books(latest, t, book_age)
+            if mid_hist_mode == 'cycle':
+                # Match the paper/live desk: sample the latest fresh book at
+                # each cycle boundary, not at the book's own timestamp.  The
+                # 3h stability gate compares samples against time.time(), so
+                # book-time sampling can shift the chosen sample at the
+                # 900-second matching boundary.
+                shadow.update_mid_hist(st, recent, t)
+                mid_hist = st['_mid_hist']
             vol_now = vol
             if vol_hist is not None:
                 # Only use a volume snapshot that existed at this cycle.  A
@@ -989,9 +1099,9 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
         acc = account_residuals(st['positions'], ends, settled, marks,
                                 settle_cutoff, event_of=event_of,
                                 stale_marks=stale_marks)
-        settle_pnl = acc['settle_pnl']
+        settle_pnl = intra_settle_pnl + acc['settle_pnl']
         mark_pnl = acc['mark_pnl']
-        settled_cost = acc['settled_cost']
+        settled_cost = intra_settled_cost + acc['settled_cost']
         mark_cost = acc['mark_cost']
         stale_mark_pnl = acc['stale_mark_pnl']
         stale_mark_cost = acc['stale_mark_cost']
@@ -1004,8 +1114,8 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
         resid_no_cost = acc['resid_no_cost']
         mark_yes_pnl = acc['mark_yes_pnl']
         mark_no_pnl = acc['mark_no_pnl']
-        settle_yes_pnl = acc['settle_yes_pnl']
-        settle_no_pnl = acc['settle_no_pnl']
+        settle_yes_pnl = intra_settle_yes_pnl + acc['settle_yes_pnl']
+        settle_no_pnl = intra_settle_no_pnl + acc['settle_no_pnl']
         unresolved_cost = acc['unresolved_cost']
         mark_ages = []
         stale_mark_ages = []
@@ -1024,8 +1134,17 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                    if p['yes'] > 1e-9 and p['no'] > 1e-9)
         gate_cov = gate_settlement_coverage(
             st['positions'], ends, settled, mark_cutoff)
+        # Positions settled inside the window are no longer in st['positions'];
+        # include their cost in the coverage numerator.  Otherwise a fully
+        # settled book would misleadingly show 0% because only the unresolved
+        # tail remains.
+        settled_total = intra_settled_cost + gate_cov['settled_cost']
+        coverage_denom = settled_total + gate_cov['due_open_cost']
+        coverage = (settled_total / coverage_denom
+                    if coverage_denom > 1e-12 else 1.0)
         coverage_by_lag = coverage_lag_sensitivity(
-            st['positions'], ends, mark_cutoff)
+            st['positions'], ends, mark_cutoff,
+            extra_settled=intra_settled_by_cond)
     finally:
         shadow.time.time = real_time
         shadow.CFG.clear(); shadow.CFG.update(saved_cfg)
@@ -1053,7 +1172,7 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                 eq_mkt_end=eq_mkt_end, maxdd_mkt=maxdd_mkt,
                 maxdd_mkt_frac=(maxdd_mkt / exposure if exposure else 0.0),
                 min_eq_mkt=min_eq_mkt,
-                settlement_coverage=gate_cov['coverage'],
+                settlement_coverage=coverage,
                 mark_cutoff=int(mark_cutoff),
                 mark_max_age=mark_max_age,
                 mark_age_med=(statistics.median(mark_ages) if mark_ages else None),
@@ -1076,6 +1195,10 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                 settled_cost=settled_cost, mark_cost=mark_cost,
                 stale_mark_pnl=stale_mark_pnl,
                 stale_mark_cost=stale_mark_cost,
+                intra_settled_cost=intra_settled_cost,
+                intra_settle_pnl=intra_settle_pnl,
+                intra_settle_events=len(settle_log),
+                settle_log=settle_log,
                 mark_conditions=acc['mark_conditions'],
                 stale_mark_conditions=acc['stale_mark_conditions'],
                 unknown_conditions=acc['unknown_conditions'],

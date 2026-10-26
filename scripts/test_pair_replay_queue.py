@@ -6,6 +6,8 @@ import collections
 import hashlib
 import json
 
+import pytest
+
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import pair_shadow_replay as pr
 import combined_historical_replay as chr
@@ -945,6 +947,184 @@ def test_coverage_lag_sensitivity_uses_end_times():
     assert cov['0'] == 1.0
     assert abs(cov['6'] - 8.0 / 24.0) < 1e-9
     assert abs(cov['24'] - 8.0 / 24.0) < 1e-9
+
+
+def test_coverage_lag_sensitivity_includes_intra_settled_cost():
+    positions = {
+        'old': dict(yes=0.0, no=10.0, yes_cost=0.0, no_cost=8.0),
+        'mid': dict(yes=0.0, no=10.0, yes_cost=0.0, no_cost=8.0),
+        'new': dict(yes=0.0, no=10.0, yes_cost=0.0, no_cost=8.0),
+    }
+    ends = {'old': 400000, 'mid': 490000, 'new': 498000,
+            'settled': 499000}
+    cov = pr.coverage_lag_sensitivity(
+        positions, ends, now=500000, extra_settled={'settled': 8.0})
+    assert cov['0'] == 1.0
+    assert abs(cov['6'] - 8.0 / 32.0) < 1e-9
+    assert abs(cov['24'] - 8.0 / 32.0) < 1e-9
+
+
+def _mid_book(ts):
+    return dict(ts=ts, cond='c', slug='x', yes_bid=0.60, yes_ask=0.62,
+                no_bid=0.38, no_ask=0.40, yes_bid_sz=100, no_bid_sz=100,
+                yes_ask_sz=100, no_ask_sz=100)
+
+
+def test_mid_hist_mode_defaults_to_book_timestamp(tmp_path):
+    seen = []
+
+    def quote_fn(books, tok, vol, pys, st, tick, remaining, max_quotes):
+        seen.append((int(pr.shadow.time.time()),
+                     list((st.get('_mid_hist') or {}).get('c', []))))
+        return []
+
+    settled = tmp_path / 'settled.json'
+    settled.write_text('{}')
+    pr.simulate(
+        {'c': ('Y', 'N')}, {'c': 1000}, {'c': 0.01}, {'c': 2000},
+        [], [_mid_book(1005)], {'Y': ('c', 'yes'), 'N': ('c', 'no')},
+        1000, 1060, 0.0, min_edge=0.0, min_leg=0.0, max_leg=1.0,
+        max_yes_mid=1.0, quote_fn=quote_fn, settled_path=str(settled))
+    assert seen[0][1] == [], seen
+    assert seen[1][1] == [[1005, 0.39]], seen
+
+
+def test_mid_hist_mode_cycle_samples_at_boundary_and_warms_up(tmp_path):
+    seen = []
+
+    def quote_fn(books, tok, vol, pys, st, tick, remaining, max_quotes):
+        seen.append((int(pr.shadow.time.time()),
+                     list((st.get('_mid_hist') or {}).get('c', []))))
+        return []
+
+    settled = tmp_path / 'settled.json'
+    settled.write_text('{}')
+    kw = dict(min_edge=0.0, min_leg=0.0, max_leg=1.0, max_yes_mid=1.0,
+              quote_fn=quote_fn, settled_path=str(settled),
+              mid_hist_mode='cycle')
+    pr.simulate(
+        {'c': ('Y', 'N')}, {'c': 1000}, {'c': 0.01}, {'c': 2000},
+        [], [_mid_book(1005)], {'Y': ('c', 'yes'), 'N': ('c', 'no')},
+        1000, 1060, 0.0, **kw)
+    assert seen[0][1] == [], seen
+    assert seen[1][1] == [[1030, 0.39]], seen
+
+    seen.clear()
+    pr.simulate(
+        {'c': ('Y', 'N')}, {'c': 1000}, {'c': 0.01}, {'c': 2000},
+        [], [_mid_book(900)], {'Y': ('c', 'yes'), 'N': ('c', 'no')},
+        1000, 1060, 0.0, **kw)
+    # The warm-up samples on a cycle boundary, not at the book's own 900s
+    # timestamp, and it is present before the replay starts.
+    assert seen[0][1] == [[910, 0.39]], seen
+
+
+def test_mid_hist_mode_rejects_unknown_mode():
+    with pytest.raises(ValueError, match='mid_hist_mode'):
+        pr.simulate({}, {}, {}, {}, [], [], {}, 0, 1, 0.0,
+                    mid_hist_mode='bogus')
+
+
+def test_settle_during_waits_for_grace_and_resolution(tmp_path):
+    cond, yes, no = 'c', 'Y', 'N'
+    settled = tmp_path / 'settled.json'
+    settled.write_text(json.dumps({cond: {'yes': True, 'no': False}}))
+
+    def quote_fn(books, tok, vol, pys, st, tick, remaining, max_quotes):
+        return [dict(cond=cond, leg='yes', price=0.40, size=10.0,
+                     tick=0.01)]
+
+    book = dict(ts=1000, cond=cond, slug='x', yes_bid=0.40, yes_ask=0.44,
+                no_bid=0.56, no_ask=0.60, yes_bid_sz=100, no_bid_sz=100,
+                yes_ask_sz=100, no_ask_sz=100)
+    prints = [dict(ts=1001, cond=cond, asset=yes, side='SELL',
+                   price=0.40, size=10.0)]
+    out = pr.simulate(
+        {cond: (yes, no)}, {cond: 1000}, {cond: 0.01}, {cond: 1300},
+        prints, [book], {yes: (cond, 'yes'), no: (cond, 'no')},
+        1000, 2000, 0.0, size=10.0, exposure=4.0, improve=0,
+        min_leg=0.0, max_leg=1.0, max_yes_mid=1.0, quote_fn=quote_fn,
+        settled_path=str(settled), resolution_times={cond: 1500},
+        settle_grace=100, settle_during=True)
+    assert out['intra_settle_events'] == 1, out
+    event = out['settle_log'][0]
+    assert event['ts'] == 1510, event
+    assert event['ts'] > event['end'] + 100, event
+    assert event['resolution_ts'] == 1500, event
+
+
+def test_settle_during_without_resolution_times_does_not_use_future_winner(tmp_path):
+    cond, yes, no = 'c', 'Y', 'N'
+    settled = tmp_path / 'settled.json'
+    settled.write_text(json.dumps({cond: {'yes': True, 'no': False}}))
+
+    def quote_fn(books, tok, vol, pys, st, tick, remaining, max_quotes):
+        return [dict(cond=cond, leg='yes', price=0.40, size=10.0,
+                     tick=0.01)]
+
+    book = dict(ts=1000, cond=cond, slug='x', yes_bid=0.40, yes_ask=0.44,
+                no_bid=0.56, no_ask=0.60, yes_bid_sz=100, no_bid_sz=100,
+                yes_ask_sz=100, no_ask_sz=100)
+    prints = [dict(ts=1001, cond=cond, asset=yes, side='SELL',
+                   price=0.40, size=10.0)]
+    out = pr.simulate(
+        {cond: (yes, no)}, {cond: 1000}, {cond: 0.01}, {cond: 1300},
+        prints, [book], {yes: (cond, 'yes'), no: (cond, 'no')},
+        1000, 2000, 0.0, size=10.0, exposure=4.0, improve=0,
+        min_leg=0.0, max_leg=1.0, max_yes_mid=1.0, quote_fn=quote_fn,
+        settled_path=str(settled), resolution_times=None,
+        settle_during=True)
+    assert out['settle_log'] == [], out
+    assert out['intra_settle_events'] == 0, out
+
+
+def test_settle_during_releases_exposure_for_later_fill(tmp_path):
+    first, second = 'a', 'b'
+    first_yes, first_no = 'AY', 'AN'
+    second_yes, second_no = 'BY', 'BN'
+    settled = tmp_path / 'settled.json'
+    settled.write_text(json.dumps({first: {'yes': True, 'no': False}}))
+
+    def quote_fn(books, tok, vol, pys, st, tick, remaining, max_quotes):
+        pos = st['positions'].get(first, {})
+        if pos.get('settled') or int(pr.shadow.time.time()) >= 1330:
+            return [dict(cond=second, leg='yes', price=0.40, size=10.0,
+                         tick=0.01)]
+        return [dict(cond=first, leg='yes', price=0.40, size=10.0,
+                     tick=0.01)]
+
+    def book(cond):
+        return dict(ts=1000, cond=cond, slug='x', yes_bid=0.40,
+                    yes_ask=0.44, no_bid=0.56, no_ask=0.60,
+                    yes_bid_sz=100, no_bid_sz=100, yes_ask_sz=100,
+                    no_ask_sz=100)
+
+    books = [book(first), book(second)]
+    prints = [
+        dict(ts=1001, cond=first, asset=first_yes, side='SELL',
+             price=0.40, size=10.0),
+        dict(ts=1331, cond=second, asset=second_yes, side='SELL',
+             price=0.40, size=10.0),
+    ]
+    kw = dict(size=10.0, exposure=4.0, improve=0, min_leg=0.0,
+              max_leg=1.0, max_yes_mid=1.0, quote_fn=quote_fn,
+              settled_path=str(settled), resolution_times={first: 1300},
+              settle_grace=0)
+    tok = {first: (first_yes, first_no), second: (second_yes, second_no)}
+    amap = {first_yes: (first, 'yes'), first_no: (first, 'no'),
+            second_yes: (second, 'yes'), second_no: (second, 'no')}
+    without = pr.simulate(
+        tok, {first: 1000, second: 1000}, {first: 0.01, second: 0.01},
+        {first: 1300, second: 2000}, prints, books, amap,
+        1000, 2000, 0.0, settle_during=False, **kw)
+    with_settle = pr.simulate(
+        tok, {first: 1000, second: 1000}, {first: 0.01, second: 0.01},
+        {first: 1300, second: 2000}, prints, books, amap,
+        1000, 2000, 0.0, settle_during=True, **kw)
+    assert without['buy_sh'] == 10.0, without
+    assert with_settle['buy_sh'] == 20.0, with_settle
+    assert len(with_settle['settle_log']) == 1, with_settle
+    assert with_settle['settle_log'][0]['ts'] == 1330, with_settle
 
 
 def test_simulate_exposes_gate_equity_and_coverage(monkeypatch):

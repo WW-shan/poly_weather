@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Regression tests for the independent replay accounting audit."""
+import copy
 import json
 import os
 import sys
@@ -223,6 +224,98 @@ def test_load_mark_books_uses_latest_book_at_each_cutoff(tmp_path):
     out = ar.load_mark_books(str(p), {'c': {100, 150}})
     assert out[('c', 100.0)]['ts'] == 100
     assert out[('c', 150.0)]['ts'] == 110
+
+
+def _intra_settle_payload():
+    start = '2026-10-14T12:00:00Z'
+    end = '2026-10-15T12:00:00Z'
+    end_ts = psr.epoch(end)
+    ts = psr.epoch(start) + 1
+    fill = dict(cond='c', leg='yes', price=0.40, size=10.0,
+                print_ts=ts, ts=ts, asset='Y', wallet='w', side='SELL')
+    event = dict(cond='c', ts=end_ts + 3630, end=end_ts,
+                 resolution_ts=end_ts - 60, yes=10.0, no=0.0,
+                 cost=4.0, payout=10.0, pnl=6.0,
+                 winner={'yes': True, 'no': False})
+    summary = dict(
+        fills=1, buy_sh=10.0, buy_cost=4.0, merged=0.0, merge_pnl=0.0,
+        merge_cost=0.0, settle_pnl=6.0, realized_total=6.0,
+        residual_sh=0.0, residual_cost=0.0, settled_cost=4.0,
+        unresolved_cost=0.0, max_inv=4.0, max_event_inv=4.0,
+        positions=1, settle_yes_pnl=6.0, settle_no_pnl=0.0,
+        mark_pnl=0.0, total=6.0, total_with_stale_marks=6.0,
+        intra_settled_cost=4.0, intra_settle_pnl=6.0,
+        intra_settle_events=1)
+    payload = dict(name='x', start=start, end=end,
+                   # The fill window ends at 12:00; the settlement cutoff is
+                   # two hours later, so the intra-window event can satisfy
+                   # end+grace and still be before the cutoff.
+                   config=dict(settle_cutoff='2026-10-15T14:00:00Z',
+                               settle_grace=3600),
+                   summary=summary, fills=[fill],
+                   settled={'c': {'yes': True, 'no': False}},
+                   settle_log=[event])
+    return payload, end_ts
+
+
+def _audit_intra_payload(tmp_path, payload, end_ts):
+    p = tmp_path / 'replay.json'
+    p.write_text(json.dumps(payload))
+    return ar.audit_file(
+        str(p), amap={}, event_of={},
+        resolution_times={'c': end_ts - 60},
+        end_of={'c': end_ts},
+        settled_cache={'c': {'yes': True, 'no': False}})
+
+
+def test_audit_rebuilds_intra_window_settlement(tmp_path):
+    payload, end_ts = _intra_settle_payload()
+    result = _audit_intra_payload(tmp_path, payload, end_ts)
+    assert result['errors'] == [], result
+
+
+def test_audit_rejects_early_intra_settlement(tmp_path):
+    payload, end_ts = _intra_settle_payload()
+    payload['settle_log'][0]['ts'] = end_ts + 1800
+    result = _audit_intra_payload(tmp_path, payload, end_ts)
+    assert any('before end+grace' in e for e in result['errors']), result
+
+
+def test_audit_rejects_future_resolution_time(tmp_path):
+    payload, end_ts = _intra_settle_payload()
+    payload['settle_log'][0]['resolution_ts'] = end_ts + 3631
+    result = _audit_intra_payload(tmp_path, payload, end_ts)
+    assert any('future resolution' in e for e in result['errors']), result
+
+
+def test_audit_rejects_intra_settlement_winner_mismatch(tmp_path):
+    payload, end_ts = _intra_settle_payload()
+    payload['settle_log'][0]['winner'] = {'yes': False, 'no': True}
+    result = _audit_intra_payload(tmp_path, payload, end_ts)
+    assert any('winner mismatch' in e for e in result['errors']), result
+
+
+def test_audit_rejects_intra_settlement_share_mismatch(tmp_path):
+    payload, end_ts = _intra_settle_payload()
+    payload['settle_log'][0]['yes'] = 9.0
+    result = _audit_intra_payload(tmp_path, payload, end_ts)
+    assert any('share mismatch' in e for e in result['errors']), result
+
+
+def test_audit_rejects_intra_settlement_cost_mismatch(tmp_path):
+    payload, end_ts = _intra_settle_payload()
+    payload['settle_log'][0]['cost'] = 3.0
+    result = _audit_intra_payload(tmp_path, payload, end_ts)
+    assert any('cost mismatch' in e for e in result['errors']), result
+
+
+def test_audit_requires_resolution_sidecar_for_intra_settlement(tmp_path):
+    payload, _end_ts = _intra_settle_payload()
+    p = tmp_path / 'replay.json'
+    p.write_text(json.dumps(payload))
+    result = ar.audit_file(str(p), amap={}, event_of={})
+    assert any('lacks resolution-time sidecar' in e
+               for e in result['errors']), result
 
 
 if __name__ == '__main__':

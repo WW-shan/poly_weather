@@ -147,6 +147,7 @@ def audit_file(path, amap=None, event_of=None, resolution_times=None,
     fills = d.get('fills') or []
     settled = d.get('settled') or {}
     summary = d.get('summary') or {}
+    settle_log = d.get('settle_log') or summary.get('settle_log') or []
     start, end = d.get('start'), d.get('end')
     cfg = d.get('config') or {}
     cutoff_text = cfg.get('settle_cutoff')
@@ -179,6 +180,13 @@ def audit_file(path, amap=None, event_of=None, resolution_times=None,
     buy_sh = buy_cost = 0.0
     merge_pnl = merged_cost = merged_sets = 0.0
     max_inv = max_event = 0.0
+    intra_settled_cost = 0.0
+    intra_settle_pnl = 0.0
+    intra_settle_yes_pnl = 0.0
+    intra_settle_no_pnl = 0.0
+    settle_events = sorted(settle_log, key=lambda e: float(e.get('ts', 0)))
+    settle_i = 0
+    settle_grace = float(cfg.get('settle_grace') or 3600.0)
 
     def refresh_max():
         nonlocal max_inv, max_event
@@ -189,6 +197,83 @@ def audit_file(path, amap=None, event_of=None, resolution_times=None,
             by_event[event_of.get(cond, cond)] += p['yes_cost'] + p['no_cost']
         if by_event:
             max_event = max(max_event, max(by_event.values()))
+
+    def apply_settle_event(e):
+        nonlocal intra_settled_cost, intra_settle_pnl
+        nonlocal intra_settle_yes_pnl, intra_settle_no_pnl
+        cond = e.get('cond')
+        try:
+            ts = float(e.get('ts'))
+            end = float(e.get('end'))
+            rts = float(e.get('resolution_ts'))
+            qy = float(e.get('yes') or 0.0)
+            qn = float(e.get('no') or 0.0)
+        except (TypeError, ValueError):
+            errors.append(f'bad intra-window settle event {e!r}')
+            return
+        win = e.get('winner') or {}
+        if not (isinstance(win.get('yes'), bool) and isinstance(win.get('no'), bool)
+                and win['yes'] != win['no']):
+            errors.append(f'intra settle winner not definite {e!r}')
+            return
+        if resolution_times is None:
+            errors.append(f'intra settle lacks resolution-time sidecar {e!r}')
+        else:
+            sidecar_rt = resolution_times.get(str(cond).lower())
+            if sidecar_rt is None:
+                errors.append(f'intra settle condition lacks resolution time {cond}')
+            elif abs(float(sidecar_rt) - rts) > 1e-6:
+                errors.append(f'intra settle resolution-time mismatch {e!r}')
+            if rts > ts + 1e-6:
+                errors.append(f'intra settle uses future resolution {e!r}')
+        if start is not None and ts < psr.epoch(start) - 1e-6:
+            errors.append(f'intra settle before window start {e!r}')
+        if cutoff is not None and ts > cutoff + 1e-6:
+            errors.append(f'intra settle after cutoff {e!r}')
+        if cutoff is not None and rts > cutoff + 1e-6:
+            errors.append(f'intra settle after cutoff {e!r}')
+        if ts <= end + settle_grace + 1e-6:
+            errors.append(f'intra settle before end+grace {e!r}')
+        if end_of is not None:
+            known_end = end_of.get(cond)
+            if known_end is not None and abs(float(known_end) - end) > 1e-6:
+                errors.append(f'intra settle end mismatch {e!r}')
+        src = (settled or {}).get(cond)
+        if not isinstance(src, dict):
+            errors.append(f'intra settle condition missing from settled map {cond}')
+        elif (bool(src.get('yes')) != win['yes']
+              or bool(src.get('no')) != win['no']):
+            errors.append(f'intra settle winner mismatch {cond} {win!r} vs {src!r}')
+        if settled_cache is not None:
+            cache_win = (settled_cache or {}).get(str(cond))
+            if (not isinstance(cache_win, dict)
+                    or bool(cache_win.get('yes')) != win['yes']
+                    or bool(cache_win.get('no')) != win['no']):
+                errors.append(f'intra settle cache mismatch {cond}')
+        p = pos.get(cond)
+        if p is None:
+            errors.append(f'intra settle has no position {cond}')
+            return
+        if abs(p['yes'] - qy) > TOL or abs(p['no'] - qn) > TOL:
+            errors.append(f'intra settle share mismatch {cond}: '
+                          f'rebuilt {p["yes"]:.9g}/{p["no"]:.9g} '
+                          f'event {qy:.9g}/{qn:.9g}')
+            return
+        cost = p['yes_cost'] + p['no_cost']
+        payout = qy if win['yes'] else qn
+        pnl = payout - cost
+        if not close(cost, e.get('cost', cost)):
+            errors.append(f'intra settle cost mismatch {cond}')
+        if not close(payout, e.get('payout', payout)):
+            errors.append(f'intra settle payout mismatch {cond}')
+        if not close(pnl, e.get('pnl', pnl)):
+            errors.append(f'intra settle pnl mismatch {cond}')
+        intra_settled_cost += cost
+        intra_settle_pnl += pnl
+        intra_settle_yes_pnl += (qy if win['yes'] else 0.0) - p['yes_cost']
+        intra_settle_no_pnl += (qn if win['no'] else 0.0) - p['no_cost']
+        p['yes'] = p['no'] = p['yes_cost'] = p['no_cost'] = 0.0
+        p['settled'] = {'yes': win['yes'], 'ts': int(ts)}
 
     for fill in sorted(fills, key=lambda f: (
             float(f.get('print_ts', f.get('ts', 0))),
@@ -204,6 +289,10 @@ def audit_file(path, amap=None, event_of=None, resolution_times=None,
         except (KeyError, TypeError, ValueError):
             errors.append(f'bad fill numbers {fill!r}')
             continue
+        while (settle_i < len(settle_events)
+               and float(settle_events[settle_i].get('ts', 0)) <= ts):
+            apply_settle_event(settle_events[settle_i])
+            settle_i += 1
         if not math.isfinite(px) or not math.isfinite(size) or not math.isfinite(ts):
             errors.append(f'non-finite fill {fill!r}')
             continue
@@ -315,6 +404,10 @@ def audit_file(path, amap=None, event_of=None, resolution_times=None,
             merged_sets += m
         refresh_max()
 
+    while settle_i < len(settle_events):
+        apply_settle_event(settle_events[settle_i])
+        settle_i += 1
+
     residual_sh = residual_cost = settled_cost = settle_pnl = 0.0
     settle_yes_pnl = settle_no_pnl = 0.0
     mark_pnl = mark_cost = stale_mark_pnl = stale_mark_cost = 0.0
@@ -372,6 +465,12 @@ def audit_file(path, amap=None, event_of=None, resolution_times=None,
                 stale_mark_ages.append(age)
                 stale_mark_conditions += 1
 
+    final_settled_cost = settled_cost
+    settled_cost += intra_settled_cost
+    settle_pnl += intra_settle_pnl
+    settle_yes_pnl += intra_settle_yes_pnl
+    settle_no_pnl += intra_settle_no_pnl
+
     if missing_end:
         errors.append(f'settled conditions missing endDate: {sorted(missing_end)[:5]}')
 
@@ -388,7 +487,7 @@ def audit_file(path, amap=None, event_of=None, resolution_times=None,
         'residual_sh': (residual_sh, summary.get('residual_sh')),
         'residual_cost': (residual_cost, summary.get('residual_cost')),
         'settled_cost': (settled_cost, summary.get('settled_cost')),
-        'unresolved_cost': (residual_cost - settled_cost,
+        'unresolved_cost': (residual_cost - final_settled_cost,
                             summary.get('unresolved_cost')),
         'max_inv': (max_inv, summary.get('max_inv')),
         'max_event_inv': (max_event, summary.get('max_event_inv')),
@@ -398,6 +497,15 @@ def audit_file(path, amap=None, event_of=None, resolution_times=None,
         'settle_yes_pnl': (settle_yes_pnl, summary.get('settle_yes_pnl')),
         'settle_no_pnl': (settle_no_pnl, summary.get('settle_no_pnl')),
     }
+    if 'intra_settled_cost' in summary:
+        checks.update({
+            'intra_settled_cost': (intra_settled_cost,
+                                   summary.get('intra_settled_cost')),
+            'intra_settle_pnl': (intra_settle_pnl,
+                                 summary.get('intra_settle_pnl')),
+            'intra_settle_events': (len(settle_events),
+                                    summary.get('intra_settle_events')),
+        })
     for name, (got, want) in checks.items():
         if want is None:
             errors.append(f'{name}: missing from summary')
@@ -455,7 +563,7 @@ def audit_file(path, amap=None, event_of=None, resolution_times=None,
             elif not close(got, want):
                 errors.append(f'{name}: rebuilt={got:.12g} summary={want:.12g}')
         if not close(mark_cost + stale_mark_cost + unknown_cost,
-                     residual_cost - settled_cost):
+                     residual_cost - final_settled_cost):
             errors.append('mark/stale/unknown cost != unresolved_cost')
         if total is not None and not close(realized + mark_pnl, total):
             errors.append('total != rebuilt realized + rebuilt mark')
