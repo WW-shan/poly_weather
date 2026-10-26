@@ -5,25 +5,28 @@
 
 ## 2026-10-25 17:xx 当前裁决（优先阅读）
 
-> **2026-10-26 causal-tick supersession:** the historical P&L numbers in this
+> **2026-10-26 paper-arrival supersession:** the historical P&L numbers in this
 > runbook predate the clean frozen tape and all paper/live parity fixes,
 > including causal tick lookup, quote-then-settle ordering, and one post-print
-> merge pass.  They are historical hypotheses only.  Current B evidence is
-> `data/research/end_horizon/final_audit_2026-10-26_frozen_tickcausal/`:
-> strict 120h **1,797 fills / +$1,803.11 / 4.346c / 4-of-4**; strict 8w
-> **-$384.21 / 3-of-8**; 48h 8w **+$1,046.12 / 5.244c / 7-of-8**; 48h OOS
-> **+$270.93 / 6.555c / 3-of-3**; 72h 8w **+$1,199.67 / 6.014c / 7-of-8**;
-> 72h OOS **+$296.55 / 7.175c / 3-of-3 / 100% coverage**.  The prior run used
-> final ticks for every cycle (1,607/4,641 non-causal fills) and is quarantined
-> under `pre_tick_causal/`.  Forward gate dates and the NO-GO rule are
-> unchanged.
+> merge pass, and the paper desk's 2h print-arrival rule.  They are historical
+> hypotheses only.  Current B evidence is
+> `data/research/end_horizon/final_audit_2026-10-26_frozen_paperarrival/`:
+> strict 120h **1,794 fills / +$1,772.39 / 4.299c / 4-of-4**; strict 8w
+> **-$384.21 / 3-of-8**; 48h 8w **+$1,015.40 / 5.130c / 7-of-8**; 48h OOS
+> **+$272.98 / 6.672c / 3-of-3**; 72h 8w **+$1,168.96 / 5.906c / 7-of-8**;
+> 72h OOS **+$298.60 / 7.298c / 3-of-3 / 100% coverage**.  The prior tickcausal
+> run is quarantined under `pre_paper_arrival/`; 8 unique gt-only fill sweeps
+> (27 payload fills) were provably >2h late and absent from real-time
+> `trades.jsonl`.  Forward gate dates and the NO-GO rule are unchanged.
 
 > **2026-10-26 16:31 CST settlement gate:** 10-23/10-24/10-25 are
 > 159/159, 135/135 and 30/30.  LA 58-59F closed No=1 at 16:19 CST, matching
 > `settled_cache`; post_settle wrote a final 30/30 marker with ACCEPTED (6/6).
 > `final_audit.py` is NOT READY only on supervision and the CLOB registration
-> probe; settlement coverage is 100%.  `FINAL-GATE` is READY, but
-> `CONCLUSION_READY=false` because criterion-1 direction is inconsistent in
+> probe; settlement coverage is 100%.  `FINAL-GATE` shows READY, but it is
+> computed from legacy `data/shadow` / `shadow_vg` arms with 166 / 156
+> oversize groups, so it is not a clean B gate.  `CONCLUSION_READY` is false
+> because criterion-1 direction is inconsistent in
 > 10-21/10-22.  No real money.
 
 > **2026-10-26 13:4x queue parity guard:** the 37-window B evidence uses
@@ -44,14 +47,14 @@
   且仍有 **$1,246.30** 未结算。旧 +$2,610 是事后合并 fill log，作废。
 - tail5：8 窗 **+$1,218.67 / 10.66c**；三日已结算子集 **+$133.26 /
   4.55c**、3/3 正，但 10-23 仍有 **$577.40** 未结算。绝对额较低，尾部更轻。
-- 新 B（当前冻结磁带口径）：严格 120h **1,797 fills / +$1,803.11 /
-  4.346c / 4-of-4**，maxDD $470.30、maxinv $5,388.97、未决成本
+- 新 B（当前冻结磁带口径）：严格 120h **1,794 fills / +$1,772.39 /
+  4.299c / 4-of-4**，maxDD $470.30、maxinv $5,388.97、未决成本
   $13,589.72；严格 8 窗 headline **-$384.21 / 3-of-8**，48h 8 窗
-  **+$1,046.12 / 5.244c / 7-of-8**。120h 窗口内结算 456 次、释放成本
-  $26,463.86；旧 hold-to-cutoff 的 1,271 fills / 6.750c 不再是当前口径。
-- **OOS 口径警告：** 当前严格 cutoff-end OOS 为 **-$134.26 / 0-of-3**
-  （192 fills，未决成本 $3,330.56）；48h 宽限 OOS **+$270.93 / 6.555c /
-  3-of-3**、72h 宽限 OOS **+$296.55 / 7.175c / 3-of-3** 只是结算宽限
+  **+$1,015.40 / 5.130c / 7-of-8**。120h 窗口内结算 455 次、释放成本
+  $26,341.00；旧 hold-to-cutoff 的 1,271 fills / 6.750c 不再是当前口径。
+- **OOS 口径警告：** 当前严格 cutoff-end OOS 为 **-$132.20 / 0-of-3**
+  （187 fills，未决成本 $3,294.30）；48h 宽限 OOS **+$272.98 / 6.672c /
+  3-of-3**、72h 宽限 OOS **+$298.60 / 7.298c / 3-of-3** 只是结算宽限
   敏感性，不是 120h 已实现。24h 窗口对 B 太短，
   正式裁决仍看 120h/30d 前向 gate。
 - **执行 parity：** `combined_live_preview.py --profile b` 与 B 影子
@@ -59,8 +62,8 @@
   0/0，预算与事件 cap PASS；`live_combined.py --profile b --show-config`
   参数一致。相关测试 **18 passed**，gate 测试 **16 passed**。执行层
   已对齐，剩余只是策略 gate。
-- 当前 strict 120h due coverage 为 **80.15%–98.10%**；48h 8 窗
-  **51.65%–100%**、OOS **89.59%–100%**；72h 8 窗 **92.14%–100%**、
+- 当前 strict 120h due coverage 为 **77.75%–97.93%**；48h 8 窗
+  **50.76%–100%**、OOS **89.31%–100%**；72h 8 窗 **90.74%–100%**、
   OOS **100%**。
   `settlement_coverage=1.0` 只表示没有到期未决仓位，不等于完整结算。
 - 两个臂都继续运行、不改参数、不重启。120h gate：q200 **2026-10-30

@@ -728,27 +728,30 @@ python3 scripts/live.py \
 - 实盘执行器与 paper 共用 `combined_shadow.quote_combined`；partial fill 保留
   residual，保护性撤单失败不推进 fill cursor，redeem 在 quote/reconcile 之后。
 - B ledger：real mismatch 0 / stale 0 / duplicate fill 0；截至 2026-10-26
-  16:16 CST，B paper 已有 **228 fills / 37 个持仓**，库存成本 **$2,119.24**；
+  18:18 CST，B paper 已有 **244 fills / 41 个持仓**，库存成本 **$2,319.59**；
   `audit_fills.py` 0 violation（37 笔 interval 已修剪、print provenance
   仍通过）。这证明执行层能接到真实成交，但样本远不足以验证成交级 parity
   或 gate。当前进程仍运行 `max_mid` 修复前的内存代码，forward 样本是混合
   配置，不能当作干净 gate 样本。
 - 旧 B 数字（8.964c / 10.247c）来自污染的 `gt.jsonl`，已作废；当前冻结磁带
-  口径见 `FINDINGS.md` §520：严格 120h **4.346c / 1,797 fills /
-  +$1,803.11**，48h 8 窗 **5.244c / 7/8**、OOS **6.555c / 3/3**，72h 8 窗
-  **6.014c / 7/8**、OOS **7.175c / 3/3 / 100% coverage**。
+  口径见 `FINDINGS.md` §520：严格 120h **4.299c / 1,794 fills /
+  +$1,772.39**，48h 8 窗 **5.130c / 7/8**、OOS **6.672c / 3/3**，72h 8 窗
+  **5.906c / 7/8**、OOS **7.298c / 3/3 / 100% coverage**。
   headline `total` 只含 fresh mark；严格 8 窗 total 为 **-$384.21**
-  （3/8 正），严格 OOS 为 **-$134.26**（0/3 正）；48h/72h 的残仓 mark
+  （3/8 正），严格 OOS 为 **-$132.20**（0/3 正）；48h/72h 的残仓 mark
   全部 stale，headline total 等于 realized，把 stale mark 加进去的
-  +$1,252.97/+$1,232.02 只作诊断。证据：
-  `final_audit_2026-10-26_frozen_tickcausal/`（修复历史 `vol24` 与 tick
+  +$1,222.26/+$1,201.31 只作诊断。证据：
+  `final_audit_2026-10-26_frozen_paperarrival/`（修复历史 `vol24` 与 tick
   前视、`max_mid` 配置、cycle mid history、报价/结算顺序、同周期合并时序、
-  窗口内结算和补充 settlement 快照后的 37/37 权威重跑；37/37 经济字段变化；
-  旧目录隔离到 `pre_tick_causal/`）。
+  窗口内结算、paper 2h 迟到成交可见性和补充 settlement 快照后的 37/37
+  权威重跑；10/37 经济字段变化；旧 tickcausal 目录隔离到
+  `pre_paper_arrival/`）。
 - 仍 **NO-GO**。双 gate：120h **2026-10-30 18:27 CST**，30d
   **2026-11-24 18:27 CST**；`CONCLUSION_READY=false`，原因是
-  **判据 1 方向不一致（10-21、10-22）**；`FINAL-GATE` 为 READY，但
-  settlement coverage 已全部 100%。10-23/24/25 分别为 159/159、135/135、
+  **判据 1 方向不一致（10-21、10-22）**；`batch_summary.py` 的
+  `FINAL-GATE` 虽显示 READY，但来自 legacy `data/shadow` / `shadow_vg`
+  （166 / 156 组 oversize），不是干净 B gate；settlement coverage 已全部
+  100%。10-23/24/25 分别为 159/159、135/135、
   30/30；LA 58-59F 于 16:19 CST closed No=1，winner 与 cache 一致，
   post_settle final marker 为 ACCEPTED（6/6）。
   `final_audit.py` 现为 **NOT READY（supervision + CLOB registration probe
@@ -767,5 +770,5 @@ python3 scripts/live.py \
 2. 120h + 30d 两个 PASS marker 的官方首报价一致；
 3. `CONCLUSION_READY.json` 为 true（10-23/24/25 已 159/159、135/135、30/30；
    当前仍因判据 1 方向不一致而为 false）；
-4. B paper 至少有足够的前向 fills、完整 ledger 对账和已结算样本（当前 228 fills）；
+4. B paper 至少有足够的前向 fills、完整 ledger 对账和已结算样本（当前 244 fills）；
 5. 独立小额 live 演练通过，资金为自有现金且不超过冻结 profile 的 $7.5k cap。

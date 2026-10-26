@@ -1,17 +1,41 @@
 # Time-to-end replay (2026-10-23)
 
-> **2026-10-26 supersession:** every `*_2026-10-25` result below predates the
-> 2026-10-26 `gt.jsonl` condition repair and the real `closedTime` settlement
-> sidecar. Treat those numbers as historical hypotheses, not valid B evidence.
-> The current valid B evidence is `final_audit_2026-10-26_frozen_fresh/`, which
-> uses one immutable tape snapshot and marks inventory at the settlement cutoff
-> with a fresh-book age limit.  The older `final_audit_2026-10-26_frozen/` is
+> **2026-10-26 paper-arrival supersession (current):** every `*_2026-10-25`
+> result below predates the clean frozen tape and all paper/live parity fixes.
+> Treat those numbers as historical hypotheses, not valid B evidence.  The
+> current valid B evidence is
+> `final_audit_2026-10-26_frozen_paperarrival/`, the 37-window rerun using one
+> immutable tape snapshot, causal per-cycle `universe_hist.vol24` and tick
+> lookups, the 0.70 YES-mid cap, cycle-boundary `_mid_hist`, paper/live
+> quote-then-settle ordering, one post-print merge pass, and in-window
+> settlement after `endDate + 3600s` plus the real resolution time.  It uses
+> the supplemental settlement snapshot
+> `data/research/_frozen/resolution_20261026T0450Z/` and marks only fresh books
+> at the cutoff.  It also applies the paper desk's 2h print-arrival rule using
+> the sweeper fetch-batch lower bound, retaining matching real-time
+> `trades.jsonl` rows.  All 4,509 fills have causal ticks, zero fills use a
+> provably paper-invisible late print, and the independent audit is 37/37 OK.
+> The previous tickcausal run is quarantined under
+> `data/research/_quarantine_2026-10-26/pre_paper_arrival/`; earlier max_mid,
+> cycle/settle, `vol24`, tick and pairfix runs remain under their older
+> `pre_*` quarantine directories.  New recorder/sweeper rows stamp `ingest_ts`
+> after each fetch so future tapes have exact arrival provenance.
+> The older `final_audit_2026-10-26_frozen/` is
 > quarantined under
 > `data/research/_quarantine_2026-10-26/pre_fresh_mark/`; its headline total
 > mixed stale marks into P&L.
 > The older `final_audit_2026-10-26_cutoff*` directories are quarantined under
 > `data/research/_quarantine_2026-10-26/pre_mark_cutoff/`; their 48h/72h marks
 > and coverage were measured at the wrong instant.
+>
+> **2026-10-26 16:31 CST gate recheck:** 10-23/10-24/10-25 are 159/159,
+> 135/135 and 30/30.  The 16 previously unresolved Hong Kong markets are
+> CLOB-closed with definite winners, and 16/16 winners match
+> `data/settled_cache.json`.  LA 58-59F closed No=1 at 16:19 CST; all 30
+> conditions now have definite winners and the post_settle marker is final.
+> `final_audit.py` remains NOT READY on supervision and the CLOB registration
+> probe, but coverage is 100%.  `CONCLUSION_READY` is false because criterion-1
+> direction is inconsistent in 10-21/10-22.
 
 > **2026-10-24 16:4x data correction:** the 24–48h scans cover eight 24h
 > windows (10-14T12Z→10-22T12Z). Earlier artifacts divided shares by seven
