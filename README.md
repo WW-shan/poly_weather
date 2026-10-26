@@ -31,8 +31,8 @@ Polymarket 天气预测市场的量化研究。参考账户
 > `_quarantine_2026-10-27/pre_gracesettle/`；
 > 旧 1x B paper 账本隔离到 `_quarantine_2026-10-27/pre_queue_mult_1x/`，
 > 新 B paper 已在 03:16:55 CST 从空账本以 `queue_mult=2.0` 重启，配置指纹和
-> 报价行 parity 均通过。活跃 tape 复扫 739,966 gt / 128,267 trades /
-> 5,819,572 books / 1,474,095 universe_hist 行均 0 语义错误；5 个后写入的
+> 报价行 parity 均通过。活跃 tape 复扫 740,526 gt / 128,372 trades /
+> 5,826,605 books / 1,476,173 universe_hist 行均 0 语义错误；5 个后写入的
 > `No orderbook exists` 缓存已隔离，活跃 p_yes 账本按加载器语义去重
 > 3,200,308 行。全量回归 **532 passed**。仍 **NO-GO、不上真钱、不上杠杆、
 > 不改参数**。
