@@ -774,5 +774,5 @@ python3 scripts/live.py \
 2. 120h + 30d 两个 PASS marker 的官方首报价一致；
 3. `CONCLUSION_READY.json` 为 true（10-23/24/25 已 159/159、135/135、30/30；
    当前仍因判据 1 方向不一致而为 false）；
-4. B paper 至少有足够的前向 fills、完整 ledger 对账和已结算样本（当前 244 fills）；
+4. B paper 至少有足够的前向 fills、完整 ledger 对账和已结算样本（当前 251 fills）；
 5. 独立小额 live 演练通过，资金为自有现金且不超过冻结 profile 的 $7.5k cap。
