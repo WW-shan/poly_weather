@@ -128,8 +128,16 @@ def sdk_items(res):
 
 
 def fetch_positions(client, user=None, page_size=100):
-    """All open positions for `user` (SDK paginator -> items)."""
-    return sdk_items(client.list_positions(user=user, page_size=page_size))
+    """Open positions for `user` (SDK paginator -> items).
+
+    Quote inventory must exclude resolved/redeemable history.  The paper desk
+    zeros a position as soon as settlement is booked; including a REDEEMABLE
+    row here would keep quoting a dead market and overstate inventory until the
+    next on-chain redeem.  Mergeable positions are still reported as OPEN, so
+    they remain available to the merge path.
+    """
+    return sdk_items(client.list_positions(user=user, status='OPEN',
+                                           page_size=page_size))
 
 
 def _g(row, *names, default=None):

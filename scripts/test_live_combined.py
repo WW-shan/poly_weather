@@ -118,7 +118,6 @@ def test_canonical_config_matches_active_b_arm():
     assert (cs.LOW_CFG['min_leg_price'], cs.LOW_CFG['max_leg_price']) == (0.80, 0.85)
     assert cfg['low_min_hours'] == 24 and cfg['low_max_hours'] == 48
     assert (cs.LOW_CFG['min_hours_to_end'], cs.LOW_CFG['max_hours_to_end']) == (24, 48)
-    assert (cs.LOW_CFG['min_hours_to_end'], cs.LOW_CFG['max_hours_to_end']) == (24, 48)
     assert tuple(cs.SLEEVE_ORDER) == ('low', 'q')
     assert cfg['max_quotes'] == 300
     assert cs.Q_CFG['max_exposure'] == cs.LOW_CFG['max_exposure'] == 7500.0
@@ -445,9 +444,12 @@ def test_live_profile_config_must_match_the_frozen_profile():
 def test_paper_config_status_requires_matching_queue_fingerprint():
     with tempfile.TemporaryDirectory() as td:
         state = os.path.join(td, 'state.json')
-        cfg = dict(queue_mult=2.0, max_exposure=7500.0, max_event=500.0,
-                   max_quotes=300, book_keep=300.0,
-                   sleeve_priority=['low', 'q'])
+        heartbeat = os.path.join(td, 'heartbeat.txt')
+        with open(heartbeat, 'w') as fh:
+            fh.write('cycle 1\n')
+        cfg = dict(p.B, sleeve_priority='low-q')
+        cfg.pop('profile', None)
+        tail_cfg = dict(p.TAIL5, sleeve_priority='low-q', queue_mult=1.0)
         with open(state, 'w') as fh:
             json.dump({}, fh)
         ok, reason = lc.paper_config_status('b', td)
@@ -464,12 +466,17 @@ def test_paper_config_status_requires_matching_queue_fingerprint():
         assert ok, reason
 
         with open(state, 'w') as fh:
-            json.dump({'config': dict(cfg, max_exposure=10000.0)}, fh)
+            json.dump({'config': dict(cfg, exposure=10000.0)}, fh)
         ok, reason = lc.paper_config_status('b', td)
-        assert not ok and 'max_exposure' in reason
+        assert not ok and 'exposure' in reason
 
         with open(state, 'w') as fh:
-            json.dump({'config': cfg}, fh)
+            json.dump({'config': dict(cfg, q_base_size=5.0)}, fh)
+        ok, reason = lc.paper_config_status('b', td)
+        assert not ok and 'q_base_size' in reason
+
+        with open(state, 'w') as fh:
+            json.dump({'config': tail_cfg}, fh)
         ok, reason = lc.paper_config_status('tail5', td)
         assert ok and 'no queue_mult pin' in reason
 
@@ -477,6 +484,13 @@ def test_paper_config_status_requires_matching_queue_fingerprint():
             json.dump({}, fh)
         ok, reason = lc.paper_config_status('tail5', td)
         assert not ok and 'fingerprint' in reason
+
+        with open(state, 'w') as fh:
+            json.dump({'config': cfg}, fh)
+        old = time.time() - 301
+        os.utime(heartbeat, (old, old))
+        ok, reason = lc.paper_config_status('b', td)
+        assert not ok and 'stale' in reason
 
 
 @_isolated_runtime_config

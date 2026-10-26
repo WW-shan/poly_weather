@@ -106,6 +106,19 @@ def test_inventory():
     assert abs(p2['yes'] - 7) < 1e-9 and abs(p2['yes_cost'] - 2.1) < 1e-9
     print("inventory aggregation (models) : OK ->", {k: round(v, 3) for k, v in p2.items()})
 
+
+def test_fetch_positions_excludes_resolved_history():
+    class Client:
+        def list_positions(self, **kw):
+            self.kw = kw
+            return pag()
+
+    c = Client()
+    assert live.fetch_positions(c, user='0xwallet') == []
+    assert c.kw['status'] == 'OPEN', c.kw
+    print("quote inventory uses OPEN positions only: OK")
+
+
 def test_sdk_items():
     """sdk_items must unwrap SDK Paginators (and tolerate plain lists)."""
     o1, o2 = Order('T1', 0.1, id='a'), Order('T2', 0.2, id='b')
@@ -815,6 +828,7 @@ def test_legacy_live_strategy_refuses_unmatched_execution_path():
 def main():
     test_cancel_opposite()
     test_inventory()
+    test_fetch_positions_excludes_resolved_history()
     test_sdk_items()
     test_merge()
     test_redeem_dedupes_by_condition()

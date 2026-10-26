@@ -525,12 +525,31 @@ def main():
     st = shadow.load_state()
     state_config = dict(
         queue_mult=float(COMBINED_CFG.get('queue_mult') or 1.0),
-        max_exposure=float(a.max_exposure),
+        exposure=float(a.max_exposure),
         max_event=float(a.max_event),
         max_quotes=int(a.max_quotes),
         cycle=int(a.cycle),
         book_keep=float(a.book_keep),
-        sleeve_priority=list(SLEEVE_ORDER))
+        sleeve_priority='-'.join(SLEEVE_ORDER),
+        q_base_size=float(Q_CFG['size']),
+        q_fav_size=float(Q_CFG['fav_size']),
+        q_fav_size_min=float(Q_CFG['fav_size_min']),
+        q_premium_size=float(Q_CFG['premium_size'] or 0.0),
+        q_premium_size_min=float(Q_CFG['premium_size_min'] or 0.0),
+        q_tail_size=float(Q_CFG['tail_size'] or 0.0),
+        q_tail_size_min=float(Q_CFG['tail_size_min'] or 0.0),
+        q_min_leg=float(Q_CFG['min_leg_price']),
+        q_max_leg=float(Q_CFG['max_leg_price']),
+        q_min_hours=float(Q_CFG['min_hours_to_end']),
+        q_max_hours=float(Q_CFG['max_hours_to_end']),
+        q_improve=int(Q_CFG.get('improve') or 0),
+        low_size=float(LOW_CFG['size']),
+        low_min_edge=float(LOW_CFG['min_edge']),
+        low_min_leg=float(LOW_CFG['min_leg_price']),
+        low_max_leg=float(LOW_CFG['max_leg_price']),
+        low_min_hours=float(LOW_CFG['min_hours_to_end']),
+        low_max_hours=float(LOW_CFG['max_hours_to_end']),
+        low_improve=int(LOW_CFG.get('improve') or 0))
     ensure_state_config(st, state_config, state_exists)
     stale = shadow.expire_stale_intervals(st, cycle=a.cycle)
     if stale:

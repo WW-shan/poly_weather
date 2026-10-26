@@ -121,7 +121,6 @@ def paper_config_status(profile, state_dir=None):
     unknown configuration and must fail closed.
     """
     frozen = dict(preview.profile_defaults(profile))
-    expected = frozen.get('queue_mult')
     state_dir = state_dir or PAPER_STATES.get(profile)
     if not state_dir:
         return False, f'no registered paper state for profile {profile!r}'
@@ -134,33 +133,33 @@ def paper_config_status(profile, state_dir=None):
     cfg = state.get('config') if isinstance(state, dict) else None
     if not isinstance(cfg, dict):
         return False, 'paper state has no config fingerprint; restart required'
-    checks = (
-        ('queue_mult', 'queue_mult', float),
-        ('max_exposure', 'exposure', float),
-        ('max_event', 'max_event', float),
-        ('max_quotes', 'max_quotes', int),
-        ('book_keep', 'book_keep', float),
-    )
-    for state_key, profile_key, typ in checks:
-        want = frozen.get(profile_key)
-        if want is None:
+    for key, want in frozen.items():
+        if key == 'profile':
             continue
-        got = cfg.get(state_key)
+        # An unpinned queue multiplier is the historical 1x profile.  The
+        # remaining parameters must still match exactly.
+        if key == 'queue_mult' and want is None:
+            continue
+        got = cfg.get(key)
         try:
-            got = typ(got)
-            want = typ(want)
+            if isinstance(want, bool):
+                same = got is want
+            elif isinstance(want, (int, float)):
+                same = abs(float(got) - float(want)) <= 1e-9
+            else:
+                same = str(got) == str(want)
         except (TypeError, ValueError):
-            return False, f'paper config {state_key} is missing or invalid'
-        if abs(float(got) - float(want)) > 1e-9:
-            return False, (f'paper {state_key}={got:g} != frozen {want:g}')
-    priority = frozen.get('sleeve_priority')
-    if priority:
-        want_priority = str(priority).split('-')
-        got_priority = cfg.get('sleeve_priority')
-        if list(got_priority or []) != want_priority:
-            return False, (f'paper sleeve_priority={got_priority!r} '
-                           f'!= frozen {want_priority!r}')
-    if expected is None:
+            same = False
+        if not same:
+            return False, f'paper {key}={got!r} != frozen {want!r}'
+    heartbeat = os.path.join(state_dir, 'heartbeat.txt')
+    try:
+        age = time.time() - os.path.getmtime(heartbeat)
+    except OSError:
+        return False, f'paper heartbeat missing: {heartbeat}'
+    if age > 300:
+        return False, f'paper heartbeat stale ({age:.0f}s > 300s)'
+    if frozen.get('queue_mult') is None:
         return True, 'profile has no queue_mult pin; other config matches'
     return True, ''
 
