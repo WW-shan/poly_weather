@@ -1,5 +1,5 @@
 {
-  "all_arms_live_utc": "2026-10-25T10:27:03Z",
+  "all_arms_live_utc": "2026-10-26T19:17:25Z",
   "arms": {
     "shadow_combined_q200_8090_low_m3_s150_8095": {
       "first_nonzero_quotes_utc": "2026-10-24T21:08:38Z",
@@ -12,9 +12,14 @@
       "state_dir": "data/shadow_combined_q200_8090_low_s300_c1000_8095"
     },
     "shadow_combined_q200_tail5_low_m3_s150_lowfirst_8095": {
-      "first_nonzero_quotes_utc": "2026-10-25T10:27:03Z",
-      "quotes": 2,
-      "state_dir": "data/shadow_combined_q200_tail5_low_m3_s150_lowfirst_8095"
+      "clean_restart_utc_cst": "2026-10-27 03:16:55 CST",
+      "config_version": 2,
+      "first_nonzero_quotes_utc": "2026-10-26T19:17:25Z",
+      "note": "Official clock reset for the clean queue_mult=2.0 ledger; the old 1x mixed-config ledger is quarantined under data/research/_quarantine_2026-10-27/pre_queue_mult_1x/.",
+      "queue_mult": 2.0,
+      "quotes": 14,
+      "state_dir": "data/shadow_combined_q200_tail5_low_m3_s150_lowfirst_8095",
+      "superseded_first_nonzero_quotes_utc": "2026-10-25T10:27:03Z"
     },
     "shadow_combined_q200h2_low_m3_s150_8095": {
       "first_nonzero_quotes_utc": "2026-10-24T20:54:39Z",
@@ -145,36 +150,36 @@
   "common_start_utc": "2026-10-24T00:00:34Z",
   "complete": true,
   "current_quotes": {
-    "shadow_combined_q200_8090_low_m3_s150_8095": 2,
-    "shadow_combined_q200_8090_low_s300_c1000_8095": 2,
-    "shadow_combined_q200_tail5_low_m3_s150_lowfirst_8095": 2,
-    "shadow_combined_q200h2_low_m3_s150_8095": 2,
-    "shadow_combined_q200h2_low_s100_8095": 25,
-    "shadow_combined_q200h2_low_s300_c1000_8095": 2,
-    "shadow_combined_q3tier_b10_low_s300_c1000_lowfirst_8095": 2,
-    "shadow_combined_q3tier_b5_low_s300_c1000_lowfirst_8095": 2,
-    "shadow_combined_q8590_low_s300_c1000_8095": 2,
-    "shadow_combined_q8590_low_s300_c1000_q200_lowfirst_8095": 2,
-    "shadow_combined_q8590_low_s300_c1000_q25_lowfirst_8095": 2,
-    "shadow_combined_q8892_low_s300_c1000_q200_lowfirst_8095": 2,
-    "shadow_combined_qbase5_tail5_low_m3_s150_lowfirst_8095": 2,
-    "shadow_h12j100_8095": 20,
-    "shadow_h12j20_8095": 20,
+    "shadow_combined_q200_8090_low_m3_s150_8095": 12,
+    "shadow_combined_q200_8090_low_s300_c1000_8095": 12,
+    "shadow_combined_q200_tail5_low_m3_s150_lowfirst_8095": 12,
+    "shadow_combined_q200h2_low_m3_s150_8095": 12,
+    "shadow_combined_q200h2_low_s100_8095": 24,
+    "shadow_combined_q200h2_low_s300_c1000_8095": 12,
+    "shadow_combined_q3tier_b10_low_s300_c1000_lowfirst_8095": 12,
+    "shadow_combined_q3tier_b5_low_s300_c1000_lowfirst_8095": 12,
+    "shadow_combined_q8590_low_s300_c1000_8095": 12,
+    "shadow_combined_q8590_low_s300_c1000_q200_lowfirst_8095": 12,
+    "shadow_combined_q8590_low_s300_c1000_q25_lowfirst_8095": 12,
+    "shadow_combined_q8892_low_s300_c1000_q200_lowfirst_8095": 12,
+    "shadow_combined_qbase5_tail5_low_m3_s150_lowfirst_8095": 12,
+    "shadow_h12j100_8095": 0,
+    "shadow_h12j20_8095": 0,
     "shadow_h12q200m3c500_8095": 0,
     "shadow_h12q200m3c500d100_8095": 0,
     "shadow_h12q200m3c500h2_8095": 0,
     "shadow_h12q200m3c500h3_8095": 0,
     "shadow_h12s4j200m3c500_8090": 0,
     "shadow_h12s4j200m3c500_8095": 0,
-    "shadow_h12s4j300_8095": 51,
-    "shadow_h12s4j300c500_8095": 54,
+    "shadow_h12s4j300_8095": 16,
+    "shadow_h12s4j300c500_8095": 16,
     "shadow_h12s4j300m3c500_8095": 0,
-    "shadow_low24_48_8085_8095": 29,
-    "shadow_low24_48_8085_h2_8095": 29,
-    "shadow_low24_48_8085_h2_s100_8095": 25,
-    "shadow_low24_48_8085_h2_s30_8095": 25
+    "shadow_low24_48_8085_8095": 28,
+    "shadow_low24_48_8085_h2_8095": 24,
+    "shadow_low24_48_8085_h2_s100_8095": 24,
+    "shadow_low24_48_8085_h2_s30_8095": 24
   },
   "note": "first nonzero heartbeat quote, not process start; gate each arm separately",
-  "observed_at_utc": "2026-10-25T10:27:03Z",
+  "observed_at_utc": "2026-10-26T19:36:05Z",
   "pending": []
 }

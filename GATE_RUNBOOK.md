@@ -3,16 +3,32 @@
 这是前向 gate 的操作清单。当前裁决以下节为准；旧臂清单保留为历史记录。
 它不改变任何预注册阈值，也不授权实盘。
 
-## 2026-10-25 17:xx 当前裁决（优先阅读）
+> **2026-10-27 最终证据清理（当前）：** B 的权威历史证据改为
+> `data/research/end_horizon/final_audit_2026-10-27_frozen_gracesettle/`。
+> strict 120h **1,794 fills / +$1,772.39 / 4.299c / 4-of-4**；strict 8 窗
+> **-$388.68 / 3-of-8 / 0.115c / maxDD $1,029.67**；strict OOS
+> **-$154.11 / 0-of-3 / maxDD $679.09**；48h 8 窗 **+$1,015.40 / 5.130c /
+> 7-of-8**、OOS **+$272.98 / 6.387c / 3-of-3**；72h 8 窗 **+$1,168.96 /
+> 5.906c / 7-of-8**、OOS **+$298.60 / 6.987c / 3-of-3 / 91.34%–100%
+> coverage**。37/37 独立审计 0 错。旧证据隔离到
+> `_quarantine_2026-10-27/pre_gracesettle/`；旧 1x B paper 账本隔离到
+> `_quarantine_2026-10-27/pre_queue_mult_1x/`，新 B paper 于 03:16 CST
+> 以 `queue_mult=2.0 / config_version=2` 从空账本启动，`paper_config_ok=true`
+> 且报价行 parity exact。新账本目前 **0 fills / 0 持仓**，所以 fill-level
+> 前向 parity 尚无样本；`final_audit.py` 为 **NOT READY（3 项失败：B fill
+> replay、live forward gates、live conclusion ready）**。120h/30d 前向 gate
+> 与 `CONCLUSION_READY` 仍未过。仍 **NO-GO、不上真钱、不上杠杆、不改参数**。
+
+## 2026-10-25 17:xx 历史裁决（数字已被上文替代）
 
 > **2026-10-26 paper-arrival supersession:** the historical P&L numbers in this
 > runbook predate the clean frozen tape and all paper/live parity fixes,
 > including causal tick lookup, quote-then-settle ordering, and one post-print
 > merge pass, and the paper desk's 2h print-arrival rule.  They are historical
 > hypotheses only.  Current B evidence is
-> `data/research/end_horizon/final_audit_2026-10-27_frozen_tickprovenance/`:
+> `data/research/end_horizon/final_audit_2026-10-27_frozen_gracesettle/`:
 > strict 120h **1,794 fills / +$1,772.39 / 4.299c / 4-of-4**; strict 8w
-> **-$384.21 / 3-of-8**; 48h 8w **+$1,015.40 / 5.130c / 7-of-8**; 48h OOS
+> **-$388.68 / 3-of-8**; 48h 8w **+$1,015.40 / 5.130c / 7-of-8**; 48h OOS
 > **+$272.98 / 6.387c / 3-of-3**; 72h 8w **+$1,168.96 / 5.906c / 7-of-8**;
 > 72h OOS **+$298.60 / 6.987c / 3-of-3 / 91.34%-100% coverage**.  The prior tickcausal
 > run is quarantined under `pre_paper_arrival/`; 8 unique gt-only fill sweeps
@@ -26,15 +42,15 @@
 > +6 payload fills).  The old allow-list evidence is in
 > `_quarantine_2026-10-26/pre_fulluniverse_2026-10-26/`.
 
-> **2026-10-27 tick/cash supersession:** the 37-window replay was rerun from
+> **2026-10-27 tick/cash supersession（历史，已被 grace-settle 替代）:** the 37-window replay was rerun from
 > the same frozen inputs after fixing final-cutoff settlement cash accounting
 > and maker quote-tick provenance.  All 37 economic payloads are unchanged;
 > 23/37 windows have a corrected end-of-run `cash` field.  The independent
 > audit now reconciles cash and remains **37/37, 0 errors**.  Current evidence
-> is `data/research/end_horizon/final_audit_2026-10-27_frozen_tickprovenance/`;
-> the prior directory is quarantined under
-> `_quarantine_2026-10-27/pre_tick_cash/`.  Forward gate dates and NO-GO are
-> unchanged.
+> at that time was `final_audit_2026-10-27_frozen_tickprovenance/`; it is now
+> superseded by `final_audit_2026-10-27_frozen_gracesettle/` and quarantined
+> under `_quarantine_2026-10-27/pre_gracesettle/`.  Forward gate dates and
+> NO-GO are unchanged.
 
 > **2026-10-26 19:26 CST gate recheck:** 10-23/10-24/10-25 are 159/159,
 > 135/135 and 30/30; settlement coverage is 100%.  `final_audit.py` is
@@ -48,15 +64,14 @@
 > **LEGACY A/B ONLY; NOT B**; it is computed from legacy `data/shadow` /
 > `data/shadow_vg` arms with 166 / 156 oversize groups.  No real money.
 
-> **2026-10-26 13:4x queue parity guard:** the 37-window B evidence uses
-> `queue_mult=2.0`, but the running B paper PID 88917 was launched without
-> `--queue-mult` and uses 1.0.  `combined_shadow.py` now supports
-> `--queue-mult` and persists `state.json.config`; the watchdog B command is
-> pinned to 2.0.  Do not restart the current paper just to clean the label.
-> Until the next planned restart, `live_combined.py --profile b
-> --check-live-gates` must fail with `paper_config_ok=false`.  A legacy state
-> without a config fingerprint may only be adopted at the historical 1x
-> default; B's 2x restart must use a fresh state directory.
+> **2026-10-26 13:4x queue parity guard（历史，已于 10-27 修复）:** the
+> 37-window B evidence uses `queue_mult=2.0`, but the then-running B paper PID
+> 88917 was launched without `--queue-mult` and used 1.0.  That process and
+> ledger are now stopped and quarantined under `pre_queue_mult_1x/`; the clean
+> B paper PID 84492 runs at 2.0 with `config_version=2` and
+> `paper_config_ok=true`.  A legacy state without a config fingerprint may
+> only be adopted at the historical 1x default; B's 2x restart used a fresh
+> state directory.
 
 - 当前有三个待前向裁决的候选：`shadow_combined_q200h2_low_s100_8095`、
   `shadow_combined_qbase5_tail5_low_m3_s150_lowfirst_8095`，以及新的
@@ -67,8 +82,8 @@
 - tail5：8 窗 **+$1,218.67 / 10.66c**；三日已结算子集 **+$133.26 /
   4.55c**、3/3 正，但 10-23 仍有 **$577.40** 未结算。绝对额较低，尾部更轻。
 - 新 B（当前冻结磁带口径）：严格 120h **1,794 fills / +$1,772.39 /
-  4.299c / 4-of-4**，maxDD $470.30、maxinv $5,388.97、未决成本
-  $13,589.72；严格 8 窗 headline **-$384.21 / 3-of-8**，48h 8 窗
+  4.299c / 4-of-4**，maxDD $1,619.20、maxinv $5,388.97、未决成本
+  $13,589.72；严格 8 窗 headline **-$388.68 / 3-of-8**，48h 8 窗
   **+$1,015.40 / 5.130c / 7-of-8**。120h 窗口内结算 455 次、释放成本
   $26,341.00；旧 hold-to-cutoff 的 1,271 fills / 6.750c 不再是当前口径。
 - **OOS 口径警告：** 当前严格 cutoff-end OOS 为 **-$154.11 / 0-of-3**
@@ -76,11 +91,12 @@
   3-of-3**、72h 宽限 OOS **+$298.60 / 6.987c / 3-of-3** 只是结算宽限
   敏感性，不是 120h 已实现。24h 窗口对 B 太短，
   正式裁决仍看 120h/30d 前向 gate。
-- **执行 parity：** `combined_live_preview.py --profile b` 与 B 影子
-  活动报价 **12/12 行完全一致**，missing/extra 0/0，off-grid/undersized
-  0/0，预算与事件 cap PASS；`live_combined.py --profile b --show-config`
-  参数一致。相关测试 **18 passed**，gate 测试 **16 passed**。执行层
-  已对齐，剩余只是策略 gate。
+- **执行 parity：** 2026-10-27 03:38 CST 的只读复核中，
+  `combined_live_preview.py --profile b` 与 B 影子活动报价 **16/16 行完全
+  一致**，missing/extra 0/0，off-grid/undersized/price-snapped 0/0，预算与
+  事件 cap PASS；`live_combined.py --profile b --show-config` 参数一致。
+  新 B 账本尚无成交，因此这只是报价计划 parity，fill-level 前向 parity 仍待
+  真实成交样本。
 - 当前 strict 120h due coverage 为 **77.75%–97.93%**；48h 8 窗
   **50.76%–100%**、OOS **89.31%–100%**；72h 8 窗 **90.74%–100%**、
   OOS **91.34%–100%**。
@@ -88,11 +104,14 @@
 - 两个臂都继续运行、不改参数、不重启。120h gate：q200 **2026-10-30
   03:49 CST**，tail5 **2026-10-30 15:10 CST**（首报价 07:10Z）；30d gate：
   **2026-11-24 03:49 / 15:10 CST**。仍 **NO-GO，不碰真钱**。
-- B 臂于 **2026-10-25 18:25:53 CST** 启动；首个非零报价后按同一规则
-  记录 120h/30d gate。首个非零报价 **2026-10-25T10:27:03Z /
-  18:27:03 CST**（2 quotes），120h gate **2026-10-30 18:27 CST**，
-  30d gate **2026-11-24 18:27 CST**。B 使用 **$7.5k cash-only cap，
-  不加杠杆**；若最终选它，账户建议 $10k 自有现金，先保留 25% 结算缓冲。
+- B 臂旧 1x/mixed-config 账本已于 2026-10-27 03:16 CST 停止并隔离；新 B
+  使用空账本、`queue_mult=2.0 / config_version=2`。官方起点重置为新账本
+  首个非零报价 **2026-10-26T19:17:25Z / 2026-10-27 03:17:25 CST**
+  （旧起点 2026-10-25T10:27:03Z 仅作历史）。120h gate
+  **2026-10-31T19:17:25Z / 2026-11-01 03:17:25 CST**，30d gate
+  **2026-11-25T19:17:25Z / 2026-11-26 03:17:25 CST**。B 使用
+  **$7.5k cash-only cap，不加杠杆**；若最终选它，账户建议 $10k 自有现金，
+  先保留 25% 结算缓冲。
 - 下面的旧臂清单是历史研究记录，不再全部视为“当前主线”；任何臂都不能
   绕过自己的 120h/30d gate。
 

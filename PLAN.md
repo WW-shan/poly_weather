@@ -3,7 +3,24 @@
 > **Gate 操作清单：** 见 `GATE_RUNBOOK.md`（2026-10-25）。它只列命令、时间点和
 > 现有门槛，不改变预注册参数，也不授权实盘。
 
-> **2026-10-26 19:26 CST 门禁复核（最新）：** 10-23/10-24/10-25 已分别达到
+> **2026-10-27 03:2x CST 最终证据清理（当前）：** 37 窗最终重跑修复了
+> 残仓 grace 提前结算（仅 `strict__b__16`，多计 **+$4.46869**）、盘中午间
+> 权益用过期盘口、实时成交 key 到达证据优先级；审计新增 pair-cap 与 grace。
+> 当前证据为
+> `data/research/end_horizon/final_audit_2026-10-27_frozen_gracesettle/`。
+> strict 120h **+$1,772.39 / 4.299c / 4-of-4**；strict 8 窗
+> **-$388.68 / 3-of-8 / 0.115c / maxDD $1,029.67**；strict OOS
+> **-$154.11 / 0-of-3 / maxDD $679.09**；48h 8 窗 **+$1,015.40 / 5.130c /
+> 7-of-8**、OOS **+$272.98 / 6.387c / 3-of-3**；72h 8 窗 **+$1,168.96 /
+> 5.906c / 7-of-8**、OOS **+$298.60 / 6.987c / 3-of-3**。37/37 audit 0 错；
+> **517 passed**。B paper 已从空账本以 `queue_mult=2.0` 重启
+> （config_version=2，报价行 parity exact）；前向 gate 和
+> `CONCLUSION_READY` 仍 false。旧证据隔离到
+> `_quarantine_2026-10-27/pre_gracesettle/`，旧 1x paper 账本隔离到
+> `_quarantine_2026-10-27/pre_queue_mult_1x/`。仍 **NO-GO、不上真钱、
+> 不上杠杆、不改参数**。
+
+> **2026-10-26 19:26 CST 门禁复核（历史）：** 10-23/10-24/10-25 已分别达到
 > **159/159、135/135、30/30**；LA 58-59F 于 16:19 CST closed No=1，
 > winner 与 `settled_cache` 一致，post_settle final marker 为 ACCEPTED（6/6）。
 > `final_audit.py` 因此为 **NOT READY（4 项失败：live forward gates、live
@@ -16,30 +33,31 @@
 > **no: criterion 1 direction not consistent（10-21、10-22）**。
 > 仍 **NO-GO、不上真钱、不上杠杆、不改参数**。
 
-> **2026-10-26 13:4x queue parity 发现（重要）：** 37 窗 B 证据是
-> **`queue_mult=2.0`**；当前 B paper PID 88917 未带 `--queue-mult`，实际是
-> **1.0**。`combined_shadow.py` 已新增 `--queue-mult` 和 state config 指纹，
-> watchdog B 命令已改为 2.0，但当前进程不重启。`live_combined.py --profile b
-> --check-live-gates` 现在报 `paper_config_ok=false`；下一次计划重启前，
-> 前向样本只能标记为 mixed-config，不能当干净 gate 样本。`combined_shadow.py`
-> 现在拒绝把无配置指纹的旧账本领养为 2x；B 必须使用**新的 state 目录**。
+> **2026-10-26 13:4x queue parity 发现（历史，已修复）：** 37 窗 B 证据是
+> **`queue_mult=2.0`**；当时 B paper PID 88917 未带 `--queue-mult`，实际是
+> **1.0**。`combined_shadow.py` 已新增 `--queue-mult` 和 state config 指纹。
+> 该旧进程/账本已停止并隔离到 `pre_queue_mult_1x/`；新 B paper PID 84492
+> 使用空账本、`queue_mult=2.0 / config_version=2`，`paper_config_ok=true`。
+> `combined_shadow.py` 拒绝把无配置指纹的旧账本领养为 2x。
 
-> **2026-10-27 01:30 CST 证据清理（当前）：** 37 窗从同一冻结磁带重跑，
+> **2026-10-27 01:30 CST 证据清理（历史，已被 grace-settle 替代）：** 37 窗从同一冻结磁带重跑，
 > 修复最终残仓 payout 未进入 `cash` 和 maker fill quote-tick provenance
 > 混用；经济字段 37/37 不变，causal tick、现金对账和独立审计均通过。
-> 当前证据为
-> `data/research/end_horizon/final_audit_2026-10-27_frozen_tickprovenance/`，
-> 旧目录隔离到 `_quarantine_2026-10-27/pre_tick_cash/`。仍 **NO-GO**。
+> 当前证据已改为
+> `data/research/end_horizon/final_audit_2026-10-27_frozen_gracesettle/`，
+> 旧 tickprovenance 目录隔离到 `_quarantine_2026-10-27/pre_gracesettle/`。
+> 仍 **NO-GO**。
 
-> **2026-10-26 paper-arrival 修复（当前）：** 在 causal tick、报价/结算
+> **2026-10-26 paper-arrival 修复（历史，数字已被 grace-settle 重跑替代）：** 在 causal tick、报价/结算
 > 顺序和同周期合并时序之后，又修复了 sweeper 迟到成交的 paper 可见性。
 > 8 个独立 fill sweep（27 条 payload fill）可证明晚于成交 2 小时且实时
-> `trades.jsonl` 未捕获；paper 会丢弃。当前有效结果是
-> `data/research/end_horizon/final_audit_2026-10-27_frozen_tickprovenance/`：
+> `trades.jsonl` 未捕获；paper 会丢弃。该轮有效结果是
+> `final_audit_2026-10-27_frozen_tickprovenance/`（现已被替代）：
 > 严格 120h **4.299c / +$1,772.39 / 4/4 正 / 1,794 fills**、48h 8 窗
 > **5.130c / 7/8 正**、OOS **6.387c / 3/3 正**、72h 8 窗 **5.906c / 7/8
 > 正**、OOS **6.987c / 3/3 正 / 91.34%–100% coverage**；headline total 只含
-> fresh mark，严格 8 窗 total 为 **-$384.21**（3/8 正）、严格 OOS 为
+> fresh mark，严格 8 窗 total 当时为 **-$384.21**（3/8 正；最终 grace-settle
+> 重跑为 **-$388.68**）、严格 OOS 为
 > **-$154.11**（0/3 正），48h/72h 的残仓 mark 全部 stale。历史证据已从
 > 5,954 条 allow-list 修正为完整最高温 universe（7,091 条）；多出的 1,137
 > 个条件全部首见于 10-23T16:30Z 之后，只改变 10-23→24 三个 OOS 窗口，
@@ -2037,9 +2055,10 @@ RunAtLoad+KeepAlive)托管,跨登录/重启自动拉起;`nohup ... &` 在本机�
 
 - 已预注册并启动纸面前向臂
   `shadow_combined_q200_tail5_low_m3_s150_lowfirst_8095`，参数冻结，
-  $7.5k cash-only cap。首个非零报价 **2026-10-25 18:27:03 CST**
-  （10:27:03Z），120h/30d gate 为 **2026-10-30 18:27 /
-  2026-11-24 18:27 CST**。
+  $7.5k cash-only cap。旧 1x/mixed-config 账本的起点
+  2026-10-25 18:27:03 CST 已作废；新 2x 账本官方起点为
+  **2026-10-26T19:17:25Z / 2026-10-27 03:17:25 CST**，120h/30d gate 为
+  **2026-11-01 03:17:25 / 2026-11-26 03:17:25 CST**。
 - 仍 **NO-GO，不碰真钱、不加杠杆**。等 10-24 OOS、完整 strict 0/1、
   120h/30d gate；若最终选择该臂，账户建议 **$10k 自有现金**，先跑
   $7.5k cap，保留 25% 结算缓冲。
@@ -2051,25 +2070,27 @@ RunAtLoad+KeepAlive)托管,跨登录/重启自动拉起;`nohup ... &` 在本机�
 2. **真实结算覆盖**：10-20、10-21、10-22 已 100% 结算并通过 6/6 验收；
    10-23/10-24/10-25 已分别达到 **159/159、135/135、30/30**。LA 58-59F
    于 16:19 CST closed No=1，winner 与缓存一致；post_settle final marker
-   为 ACCEPTED（6/6）。`final_audit.py` 仍为 **NOT READY（4 项失败：live
-   forward gates、live paper config、live conclusion ready、supervision）**；
+   为 ACCEPTED（6/6）。`final_audit.py` 仍为 **NOT READY（3 项失败：B fill
+   replay、live forward gates、live conclusion ready）**；新 B 账本 0 fills
+   是 fill replay 未通过的当前原因，paper config 和 supervision 已 PASS；
    B 的 10-26 预注册已补齐，CLOB probe PASS；`CONCLUSION_READY=false` 的原因是
    **判据 1 方向不一致（10-21、10-22）**，settlement coverage 已 100%。
-3. **等 B 前向 gate**：官方首报价 `2026-10-25T10:27:03Z` 不变。
-   - 120h gate：**2026-10-30 18:27 CST**
-   - 30d gate：**2026-11-24 18:27 CST**
+3. **等 B 前向 gate**：旧 1x 账本已隔离；新 2x 账本官方首报价
+   `2026-10-26T19:17:25Z`（03:17:25 CST，03:16:55 CST 重启）。
+   - 120h gate：**2026-10-31T19:17:25Z / 2026-11-01 03:17:25 CST**
+   - 30d gate：**2026-11-25T19:17:25Z / 2026-11-26 03:17:25 CST**
    - 期间只看 paper 心跳、成交、结算覆盖和 ledger；不调参、不重启 state。
 4. **实盘前最后检查**：只有双 gate + `CONCLUSION_READY=true` 同时满足，才做
    `live_combined.py --profile b --check-live-gates`；之后仍需小额 live 演练。
-   截至 2026-10-27 00:07 CST，B paper 为 258 fills / 44 个累计持仓（40 未平仓；
-   库存成本 $2,509.95，realized +$37.70，market equity -$371.36，cycle 3260）。
-   历史正结果不能替代前向。
+   新 B paper 当前为 **0 fills / 0 持仓**；03:38 CST 的只读报价计划为
+   **16/16 行 exact**，预算和 event cap 通过。fill-level 前向 parity 仍待
+   真实成交。历史正结果不能替代前向。
 5. **数据维护**：`gt.jsonl` 已清掉 63,138 条 condition 污染/重复；sweeper 已
    校验 asset 归属。旧 `data/shadow`/`shadow_vg` 的重复 fill 已标记 legacy，
    不能用于新结论；旧 cutoff 目录、旧 fresh-mark 前目录、`.stale` 缓存和
    明确失效的回测目录已移入 `data/research/_quarantine_2026-10-25/` 与
    `_quarantine_2026-10-26/`。当前证据只认
-   `final_audit_2026-10-27_frozen_tickprovenance/`。15:16 与 16:15 CST 写入的
+   `final_audit_2026-10-27_frozen_gracesettle/`。15:16 与 16:15 CST 写入的
    2 个 API error cache 已分别隔离到
    `_quarantine_2026-10-26/error_payloads_2026-10-26_1516/` 与
    `_quarantine_2026-10-26/error_payloads_2026-10-26_1615/`；20:24 的 4 个
@@ -2085,16 +2106,17 @@ RunAtLoad+KeepAlive)托管,跨登录/重启自动拉起;`nohup ... &` 在本机�
    （0 unmatched）；补记了 46 个 `.stale` 天气缓存和 `calib.jsonl`。
    该目录包含 `vol24` 与 tick 因果修复、`max_mid` 配置修复、cycle mid
    history、报价/结算顺序、同周期合并时序、窗口内结算、paper 2h 可见性
-   和补充 settlement 快照；13/37 payload 相对 tickcausal 变化（10 个迟到
-   print + 3 个完整 universe OOS）。旧 allow-list 版本在
+   和补充 settlement 快照，以及 `endDate+3600s` 结算宽限和 fresh-book
+   午间权益修复；37/37 独立审计 0 errors。旧 tickprovenance 目录在
+   `_quarantine_2026-10-27/pre_gracesettle/`；旧 allow-list 版本在
    `_quarantine_2026-10-26/pre_fulluniverse_2026-10-26/`，旧 tickcausal 结果在
-   `_quarantine_2026-10-26/pre_paper_arrival/`，只作历史对照。当前 B paper
-   进程仍运行修复前的内存代码，forward 样本是混合配置（00:07 CST 快照
-   258 fills / 44 个累计持仓 / 库存 $2,509.95 / realized +$37.70），
-   不能当作干净 gate 样本；不要为清理标签而重启 state。
-   2026-10-27 01:54 CST 再扫活跃树 30,857 个 JSON/JSONL、13,618,630 行，
-   0 坏行/0 重复键/0 non-finite/0 API error payload；同时修复旧 sweeper 的
-   `limit=500` 单页截断并新增分页回归（全量 509 passed）。冻结磁带唯一
+   `_quarantine_2026-10-26/pre_paper_arrival/`，只作历史对照。新 B paper
+   已用空账本和 2x 配置启动，旧 1x 账本在
+   `_quarantine_2026-10-27/pre_queue_mult_1x/`。
+   2026-10-27 最终扫描覆盖 raw cache 10,714 个文件、gt 734,508 行、
+   trades 127,315 行、books 5,767,676 行、universe_hist 1,455,650 行，
+   0 bad / 0 API error；110 个 state 目录 ledger 重放 0 mismatch；同时
+   修复旧 sweeper 的 `limit=500` 单页截断并新增分页回归（全量 517 passed）。冻结磁带唯一
    500 行块（Toronto 17°C）有 112 笔范围内缺口，但该条件在 37 窗证据中
    0 fills、仅出现在 settled 集合，不影响当前 P&L；限制见
    `data/research/_frozen/tape_20261025T1850Z/KNOWN_LIMITATION.md`。

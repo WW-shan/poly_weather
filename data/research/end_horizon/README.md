@@ -1,10 +1,10 @@
 # Time-to-end replay (2026-10-23)
 
-> **2026-10-27 tick/cash supersession (current):** every `*_2026-10-25`
+> **2026-10-27 grace-settlement supersession (current):** every `*_2026-10-25`
 > result below predates the clean frozen tape and all paper/live parity fixes.
 > Treat those numbers as historical hypotheses, not valid B evidence.  The
 > current valid B evidence is
-> `final_audit_2026-10-27_frozen_tickprovenance/`, the 37-window rerun using one
+> `final_audit_2026-10-27_frozen_gracesettle/`, the 37-window rerun using one
 > immutable tape snapshot, causal per-cycle `universe_hist.vol24` and tick
 > lookups, the 0.70 YES-mid cap, cycle-boundary `_mid_hist`, paper/live
 > quote-then-settle ordering, one post-print merge pass, and in-window
@@ -15,11 +15,18 @@
 > the sweeper fetch-batch lower bound, retaining matching real-time
 > `trades.jsonl` rows.  All 4,515 fills have causal ticks, zero fills use a
 > provably paper-invisible late print, and the independent audit is 37/37 OK.
-> The 2026-10-26 paper-arrival run is superseded because final-cutoff residual
-> settlement payouts were missing from the end-of-run `cash` field and maker
-> fills lacked explicit quote-tick provenance; the rerun has 37/37 unchanged
-> economic fields and 37/37 cash reconciliation.  It is quarantined under
-> `data/research/_quarantine_2026-10-27/pre_tick_cash/`.
+> The previous tickprovenance run is superseded because final residual
+> settlement did not wait for `endDate + 3600s`; only `strict__b__16` changed
+> economically (`realized`/`total` were +$4.46869 too high).  Intraday maxDD
+> also used stale books instead of the paper/live fresh-book mark.  Current
+> headlines: strict 120h **+$1,772.39 / 4.299c / 4-of-4**; strict 8w
+> **-$388.68 / 3-of-8 / maxDD $1,029.67**; strict OOS **-$154.11 / 0-of-3**;
+> 48h 8w **+$1,015.40 / 5.130c / 7-of-8**; 72h OOS **+$298.60 / 6.987c /
+> 3-of-3**.  The superseded tree is under
+> `data/research/_quarantine_2026-10-27/pre_gracesettle/`.
+> The old B paper ledger (1x, no config fingerprint) is archived under
+> `_quarantine_2026-10-27/pre_queue_mult_1x/`; the clean paper ledger now runs
+> at 2x with `config_version=2` and exact quote-row parity.
 > The previous tickcausal run is quarantined under
 > `data/research/_quarantine_2026-10-26/pre_paper_arrival/`; earlier max_mid,
 > cycle/settle, `vol24`, tick and pairfix runs remain under their older
@@ -37,7 +44,7 @@
 > copy under `data/research/_frozen/resolution_20261026T0450Z/` for replay; do
 > not feed the active source sidecar into a new run.
 >
-> **2026-10-26 16:31 CST gate recheck:** 10-23/10-24/10-25 are 159/159,
+> **2026-10-26 16:31 CST gate recheck（historical）:** 10-23/10-24/10-25 are 159/159,
 > 135/135 and 30/30.  The 16 previously unresolved Hong Kong markets are
 > CLOB-closed with definite winners, and 16/16 winners match
 > `data/settled_cache.json`.  LA 58-59F closed No=1 at 16:19 CST; all 30
