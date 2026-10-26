@@ -129,12 +129,39 @@ def booked_fills(arm, since):
     return n
 
 
+def print_eligible(d, since, cutoff):
+    """Whether a tape print is old enough to judge against this state.
+
+    The recorder/sweeper can append a print a few seconds before the shadow
+    desk's next cycle reads it.  Counting that print as "expected" before the
+    desk has had a chance to process it creates a transient false zero-fill
+    alarm (observed on B at 19:17 CST: the print was ingested at 19:17:34 and
+    the desk filled it at 19:17:39).  Prefer the exact ingest timestamp when
+    present, and apply the same lag to the trade clock for legacy rows.
+    """
+    try:
+        ts = float(d.get('ts') or 0)
+    except (TypeError, ValueError):
+        return False
+    if ts < float(since) or ts > float(cutoff):
+        return False
+    if d.get('ingest_ts') is not None:
+        try:
+            if float(d['ingest_ts']) > float(cutoff):
+                return False
+        except (TypeError, ValueError):
+            return False
+    return True
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--window', type=float, default=7200)
     ap.add_argument('--min-ratio', type=float, default=0.05)
     ap.add_argument('--stale-after', type=float, default=600.0,
                     help='suppress fill verdicts when state.json is older than this many seconds')
+    ap.add_argument('--lag-grace', type=float, default=300.0,
+                    help='ignore prints newer than state_mtime - this many seconds')
     ap.add_argument('--json', default=None)
     a = ap.parse_args()
     since = int(time.time() - a.window)
@@ -147,7 +174,9 @@ def main():
             continue
         state_path = os.path.join(arm, 'state.json')
         st = json.load(open(state_path))
-        state_age = max(0.0, time.time() - os.path.getmtime(state_path))
+        state_mtime = os.path.getmtime(state_path)
+        state_age = max(0.0, time.time() - state_mtime)
+        expected_until = state_mtime - float(a.lag_grace)
         intervals = [iv for iv in st.get('intervals', [])
                      if iv.get('t0') and (iv.get('t1') is None or iv['t1'] >= since)]
         prints = []
@@ -159,7 +188,7 @@ def main():
                     d = json.loads(line)
                 except Exception:
                     continue
-                if d.get('ts', 0) >= since:
+                if print_eligible(d, since, expected_until):
                     prints.append(d)
         exp = count_expected(intervals, prints, build_amap(arm))
         got = booked_fills(arm, since)

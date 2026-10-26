@@ -49,6 +49,14 @@ def main():
     assert fa.booked_fills(d, 900) == 1, fa.booked_fills(d, 900)
     print("booked_fills: print_ts clock                : OK")
 
+    # A print appended seconds before the next desk cycle is not a zero-fill
+    # bug yet.  Both the trade clock and the exact ingest clock are bounded.
+    assert fa.print_eligible(dict(ts=1000), 900, 1100)
+    assert not fa.print_eligible(dict(ts=1200), 900, 1100)
+    assert not fa.print_eligible(dict(ts=1000, ingest_ts=1200), 900, 1100)
+    assert fa.print_eligible(dict(ts=1000, ingest_ts=1050), 900, 1100)
+    print("print_eligible: desk lag grace              : OK")
+
     # an arm pinned at its cap rests no quotes: closed intervals must not be
     # reported as a fill bug.  A genuinely resting arm with zero fills still is.
     assert fa.classify(5, 0, 0.05, True) == 'FLAG: zero fills despite qualifying prints'
