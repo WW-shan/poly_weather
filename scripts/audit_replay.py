@@ -140,9 +140,31 @@ def validate_settled_winners(settled, cache):
     return errors
 
 
+def causal_tick_error(fill, tick_hist):
+    """Return an error when a maker fill used a tick not known yet."""
+    if fill.get('cause') == 'completion' or fill.get('tick') is None:
+        return None
+    cond = str(fill.get('cond') or '')
+    raw_ts = fill.get('print_ts', fill.get('ts'))
+    try:
+        ts = float(raw_ts)
+        recorded = float(fill['tick'])
+    except (KeyError, TypeError, ValueError):
+        return None
+    if not cond or not tick_hist:
+        return None
+    if cond not in tick_hist:
+        return f'fill condition lacks tick history {fill!r}'
+    causal = psr.tick_at(tick_hist, cond, ts, 0.001)
+    if abs(recorded - causal) > 1e-12:
+        return (f'non-causal fill tick {cond} at {ts:g}: '
+                f'recorded={recorded:g} causal={causal:g}')
+    return None
+
+
 def audit_file(path, amap=None, event_of=None, resolution_times=None,
                print_index=None, end_of=None, mark_books=None,
-               settled_cache=None):
+               settled_cache=None, tick_hist=None):
     d = json.load(open(path, encoding='utf-8'))
     fills = d.get('fills') or []
     settled = d.get('settled') or {}
@@ -275,6 +297,27 @@ def audit_file(path, amap=None, event_of=None, resolution_times=None,
         p['yes'] = p['no'] = p['yes_cost'] = p['no_cost'] = 0.0
         p['settled'] = {'yes': win['yes'], 'ts': int(ts)}
 
+    def merge_dirty():
+        nonlocal merge_pnl, merged_cost, merged_sets
+        for cond in list(dirty):
+            p = pos[cond]
+            while p['yes'] > 1e-9 and p['no'] > 1e-9:
+                m = min(p['yes'], p['no'])
+                ya = p['yes_cost'] / p['yes']
+                na = p['no_cost'] / p['no']
+                cost = m * (ya + na)
+                p['yes'] -= m
+                p['no'] -= m
+                p['yes_cost'] -= m * ya
+                p['no_cost'] -= m * na
+                merge_pnl += m - cost
+                merged_cost += cost
+                merged_sets += m
+        dirty.clear()
+
+    dirty = set()
+    batched_merge = any('cycle_ts' in f for f in fills)
+    last_cycle = None
     for fill in sorted(fills, key=lambda f: (
             float(f.get('print_ts', f.get('ts', 0))),
             str(f.get('cond')), str(f.get('leg')))):
@@ -289,6 +332,12 @@ def audit_file(path, amap=None, event_of=None, resolution_times=None,
         except (KeyError, TypeError, ValueError):
             errors.append(f'bad fill numbers {fill!r}')
             continue
+        if batched_merge:
+            cycle_ts = fill.get('cycle_ts')
+            if cycle_ts is not None and last_cycle is not None and cycle_ts != last_cycle:
+                merge_dirty()
+            if cycle_ts is not None:
+                last_cycle = cycle_ts
         while (settle_i < len(settle_events)
                and float(settle_events[settle_i].get('ts', 0)) <= ts):
             apply_settle_event(settle_events[settle_i])
@@ -309,6 +358,11 @@ def audit_file(path, amap=None, event_of=None, resolution_times=None,
         if key in seen:
             errors.append(f'duplicate fill key {key!r}')
         seen.add(key)
+
+        if tick_hist is not None:
+            tick_err = causal_tick_error(fill, tick_hist)
+            if tick_err:
+                errors.append(tick_err)
 
         cause = fill.get('cause')
         print_ts = fill.get('print_ts')
@@ -390,20 +444,12 @@ def audit_file(path, amap=None, event_of=None, resolution_times=None,
         p[leg + '_cost'] += size * px
         buy_sh += size
         buy_cost += size * px
-        while p['yes'] > 1e-9 and p['no'] > 1e-9:
-            m = min(p['yes'], p['no'])
-            ya = p['yes_cost'] / p['yes']
-            na = p['no_cost'] / p['no']
-            cost = m * (ya + na)
-            p['yes'] -= m
-            p['no'] -= m
-            p['yes_cost'] -= m * ya
-            p['no_cost'] -= m * na
-            merge_pnl += m - cost
-            merged_cost += cost
-            merged_sets += m
+        dirty.add(cond)
+        if not batched_merge:
+            merge_dirty()
         refresh_max()
 
+    merge_dirty()
     while settle_i < len(settle_events):
         apply_settle_event(settle_events[settle_i])
         settle_i += 1
@@ -642,6 +688,7 @@ def main():
     amap = fm.asset_map(paths=(a.universe_file, a.universe_hist_file,
                                a.universe_old_file))
     event_of, end_of = load_universe_meta(a.universe_hist_file)
+    tick_hist = psr.load_tick_history(a.universe_hist_file)
     print_index = (None if a.no_print_check else
                    load_print_index(paths=(a.prints or
                                            ('data/tape/gt.jsonl',
@@ -688,7 +735,8 @@ def main():
                             print_index=print_index, end_of=end_of,
                             mark_books=(None if a.no_mark_check or path not in cutoffs
                                         else books_by_path.get(cutoffs[path], {})),
-                            settled_cache=settled_cache)
+                            settled_cache=settled_cache,
+                            tick_hist=tick_hist)
         results.append(result)
         status = 'OK' if not result['errors'] else f"FAIL ({len(result['errors'])})"
         print(f"[{status}] {path}")

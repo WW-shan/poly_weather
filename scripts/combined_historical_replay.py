@@ -226,6 +226,7 @@ def main():
                                                 a.universe_hist_file)
     keep = limit_keep(keep, ends, max_end)
     vol_hist = psr.load_vol_history(a.universe_hist_file)
+    tick_hist = psr.load_tick_history(a.universe_hist_file)
     allow = None
     if a.allow_file:
         allow = psr.load_allow_conditions(a.allow_file)
@@ -335,6 +336,7 @@ def main():
             quote_fn=quote_rows,
             print_dedup=a.print_dedup_ts_cond,
             settled_path=a.settled_file, vol_hist=vol_hist,
+            tick_hist=tick_hist,
             mid_hist_mode=a.mid_hist_mode,
             settle_during=a.settle_during, settle_grace=a.settle_grace)
     finally:
@@ -409,7 +411,10 @@ def main():
                     settle_grace=a.settle_grace,
                     print_dedup_ts_cond=a.print_dedup_ts_cond,
                     vol24_lookup='causal_universe_hist_at_cycle',
-                    vol_history_file=a.universe_hist_file))
+                    vol_history_file=a.universe_hist_file,
+                    tick_lookup='causal_universe_hist_at_cycle',
+                    tick_history_file=a.universe_hist_file,
+                    future_tick_used=False))
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
     tmp = a.out + '.tmp'
     with open(tmp, 'w', encoding='utf-8') as fh:

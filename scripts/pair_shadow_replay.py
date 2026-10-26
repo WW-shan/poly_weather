@@ -276,6 +276,47 @@ def vol_at(vol_hist, cond, ts, default=0.0):
     return arr[i][1] if i >= 0 else float(default)
 
 
+def load_tick_history(path='data/tape/universe_hist.jsonl'):
+    """condition -> sorted [(snapshot_ts, tick), ...].
+
+    ``load_meta`` returns each condition's final observed tick.  Historical
+    quoting must instead use the last tick snapshot at or before the cycle;
+    using the final value would put earlier quotes on a future price grid.
+    """
+    out = collections.defaultdict(list)
+    for line in open(path, encoding='utf-8'):
+        try:
+            d = json.loads(line)
+        except Exception:
+            continue
+        ts = d.get('ts')
+        if ts is None:
+            continue
+        for r in d.get('rows') or []:
+            cond = r.get('conditionId')
+            if not cond:
+                continue
+            try:
+                tick = float(r.get('tick'))
+            except (TypeError, ValueError):
+                continue
+            if math.isfinite(tick) and tick > 0:
+                try:
+                    out[cond].append((int(ts), tick))
+                except (TypeError, ValueError):
+                    pass
+    for cond in out:
+        out[cond].sort()
+    return dict(out)
+
+
+def tick_at(tick_hist, cond, ts, default=0.001):
+    """Last observed tick at/before ``ts``; unknown history is not future."""
+    arr = (tick_hist or {}).get(cond) or []
+    i = bisect.bisect_right(arr, (float(ts), float('inf'))) - 1
+    return arr[i][1] if i >= 0 else float(default)
+
+
 def load_books(start, end, keep, mark_cutoff=None, path=None):
     """Load warm-up books through the later of window end and mark cutoff.
 
@@ -555,6 +596,7 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
              quote_fn=None,
              cycle=30, book_age=900, print_dedup=False,
              settled_path='data/settled_cache.json', vol_hist=None,
+             tick_hist=None,
              mid_hist_mode='book', settle_during=None, settle_grace=3600):
     cycle = int(cycle)
     if cycle < 1:
@@ -689,6 +731,11 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
         if by_event:
             max_event_inv = max(max_event_inv, max(by_event.values()))
         return by_event
+
+    def merge_all_pairs():
+        """Apply the paper desk's single post-print merge pass."""
+        for cond in list(st['positions']):
+            merge_pairs(st, cond, merge_pnl, pc_list, pc_bins)
 
     def settle_due(now):
         """Book positions that are due and whose winner was knowable by `now`.
@@ -837,7 +884,9 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                     pos[opp + '_ts'] = t
                 fill_log.append(dict(
                     cond=cond, leg=opp, price=ask, size=qty, ts=t,
-                    cause='completion', tick=float(tick.get(cond) or 0.001),
+                    cause='completion',
+                    tick=float(tick_now.get(cond) or 0.001),
+                    cycle_ts=int(t),
                     quote_book_ts=b.get('ts'), quote_bid=b.get(opp + '_bid'),
                     quote_ask=ask,
                     quote_age=(t - b['ts']) if b.get('ts') is not None else None))
@@ -846,13 +895,11 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                 side_usd[opp] += qty * ask
                 side_sh[opp] += qty
                 fill_n += 1
-                merge_pairs(st, cond, merge_pnl, pc_list, pc_bins)
                 inv_cost = sum(p2['yes_cost'] + p2['no_cost']
                                for p2 in st['positions'].values())
                 max_inv_cost = max(max_inv_cost, inv_cost)
 
         for t in range(start, end, cycle):
-            settle_due(t)
             while bi < len(books) and books[bi]['ts'] <= t:
                 b = books[bi]; latest[b['cond']] = b; bi += 1
                 c = b['cond']
@@ -881,6 +928,13 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                 # missing prior snapshot is unknown -> 0, never the final tape
                 # value (which would be lookahead).
                 vol_now = {c: vol_at(vol_hist, c, t, 0.0) for c in recent}
+            tick_now = tick
+            if tick_hist is not None:
+                # Ticks change over a market's life.  The paper desk reads the
+                # latest universe snapshot each cycle; historical replay must
+                # do the same instead of using load_meta()'s final tick.
+                tick_now = {c: tick_at(tick_hist, c, t, 0.001)
+                            for c in recent}
             pys = {}
             if gate and pyes:
                 for c in recent:
@@ -896,14 +950,16 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                                for p2 in st['positions'].values())
             remaining = max(0.0, exposure - inv_cost_now)
             if quote_fn is not None:
-                rows = quote_fn(recent, tok, vol_now, pys, st, tick, remaining,
+                rows = quote_fn(recent, tok, vol_now, pys, st, tick_now,
+                                remaining,
                                 max_quotes)
                 if allowed_conds is not None:
                     rows = [r for r in rows if r['cond'] in allowed_conds]
                 if exclude:
                     rows = [r for r in rows if r['cond'] not in exclude]
             else:
-                out = shadow.make_quotes(recent, tok, vol_now, pys, st, tick,
+                out = shadow.make_quotes(recent, tok, vol_now, pys, st,
+                                         tick_now,
                                          gate=gate)
                 if allowed_conds is not None:
                     out = [x for x in out if x[1] in allowed_conds]
@@ -911,7 +967,7 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                     out = [x for x in out if x[1] not in exclude]
                 budget = remaining if ladder_budget else None
                 rows = expand_ladder_quotes(
-                    out, tick, ladder, budget, hybrid=hybrid,
+                    out, tick_now, ladder, budget, hybrid=hybrid,
                     tier_base=tier_base, tier_extra=tier_extra,
                     min_leg=min_leg)
             # Live reserves the shared event cap before orders rest.  Apply the
@@ -920,6 +976,11 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
             rows, _event_trimmed = shadow.cap_rows_by_event(
                 rows, st.get('positions'), latest, max_event,
                 min_size=shadow.CFG.get('min_size', 5), books_last=latest)
+            # Paper/live order is process-prints -> merge -> mount quotes ->
+            # settle.  The newly mounted quotes therefore see pre-settlement
+            # exposure, while fills in the following interval see the released
+            # exposure.  Settlement must not run before quote generation.
+            settle_due(t)
             quoted_conditions.update(r['cond'] for r in rows)
             quotes_n += len(rows)
             qmap = collections.defaultdict(list)
@@ -1041,11 +1102,12 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                     qb = recent.get(cond) or {}
                     fill = dict(
                         cond=cond, leg=qleg, price=px, size=qty, ts=fill_ts,
+                        cycle_ts=int(t),
                         wallet=p.get('wallet'), asset=p.get('asset'),
                         print_ts=fill_ts, cause='maker',
                         print_side=p.get('side'),
                         print_price=(pmin if p['side'] == 'SELL' else pmax),
-                        tick=float(tick.get(cond) or 0.001),
+                        tick=float(tick_now.get(cond) or 0.001),
                         quote_book_ts=qb.get('ts'),
                         quote_bid=qb.get(qleg + '_bid'),
                         quote_ask=qb.get(qleg + '_ask'),
@@ -1065,7 +1127,6 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                     buy_cost += qty * px; buy_sh += qty
                     side_usd[qleg] += qty * px; side_sh[qleg] += qty
                     fill_n += 1
-                    merge_pairs(st, cond, merge_pnl, pc_list, pc_bins)
                     inv_cost = sum(p2['yes_cost'] + p2['no_cost']
                                    for p2 in st['positions'].values())
                     max_inv_cost = max(max_inv_cost, inv_cost)
@@ -1077,6 +1138,7 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                             persistent.pop(order[3], None)
             if complete_naked:
                 take_completions()
+            merge_all_pairs()
             refresh_event_peak()
             eq_now = marked_equity_pnl(st, latest, initial_cash)
             peak_eq_mkt = max(peak_eq_mkt, eq_now)
@@ -1395,6 +1457,7 @@ def main():
     max_end = epoch(a.max_end) if a.max_end else None
     tok, vol, tick, ends, keep = load_meta(a.family, a.universe_hist_file)
     vol_hist = load_vol_history(a.universe_hist_file)
+    tick_hist = load_tick_history(a.universe_hist_file)
     if a.allow_file:
         allow = load_allow_conditions(a.allow_file)
         keep &= allow
@@ -1470,7 +1533,8 @@ def main():
                      cycle=max(1, a.cycle), book_age=a.book_age,
                      mark_max_age=a.mark_max_age,
                      print_dedup=a.print_dedup_ts_cond,
-                     settled_path=a.settled_file, vol_hist=vol_hist)
+                     settled_path=a.settled_file, vol_hist=vol_hist,
+                     tick_hist=tick_hist)
         buy = s['buy_cost']
         print(f'\n{name}: fills={s["fills"]:,} buy=${buy:,.0f} sh={s["buy_sh"]:,.0f} '
               f'NO$={s["no_usd"]/buy if buy else 0:.1%} merged={s["merged"]:,.0f} '

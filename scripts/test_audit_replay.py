@@ -69,6 +69,19 @@ def test_audit_validates_settled_winners():
     assert any('missing from settlement cache' in e for e in errs), errs
 
 
+def test_audit_rejects_non_causal_fill_tick():
+    hist = {'c': [(1000.0, 0.001), (1030.0, 0.01)]}
+    fill = dict(cond='c', cause='maker', tick=0.001, print_ts=1029.0)
+    assert ar.causal_tick_error(fill, hist) is None
+    fill['print_ts'] = 1030.0
+    err = ar.causal_tick_error(fill, hist)
+    assert err and 'tick' in err, err
+    # A completion is a taker fill at the displayed ask, not a maker grid fill.
+    fill['cause'] = 'completion'
+    assert ar.causal_tick_error(fill, hist) is None
+    assert ar.causal_tick_error(dict(cond='x', cause='maker'), hist) is None
+
+
 def test_audit_catches_a_summary_mismatch(tmp_path):
     payload = _payload()
     payload['summary']['buy_sh'] = 999

@@ -1136,6 +1136,91 @@ def test_settle_during_releases_exposure_for_later_fill(tmp_path):
     assert with_settle['settle_log'][0]['ts'] == 1330, with_settle
 
 
+def test_settle_runs_after_quotes_at_the_same_cycle_boundary(tmp_path):
+    cond, yes, no = 'c', 'Y', 'N'
+    settled = tmp_path / 'settled.json'
+    settled.write_text(json.dumps({cond: {'yes': True, 'no': False}}))
+    seen = []
+
+    def quote_fn(books, tok, vol, pys, st, tick, remaining, max_quotes):
+        pos = st['positions'].get(cond, {})
+        seen.append((int(pr.shadow.time.time()), bool(pos.get('settled')),
+                     float(remaining)))
+        if int(pr.shadow.time.time()) == 1000:
+            return [dict(cond=cond, leg='yes', price=0.40, size=10.0,
+                         tick=0.01)]
+        return []
+
+    book = dict(ts=1000, cond=cond, slug='x', yes_bid=0.40, yes_ask=0.44,
+                no_bid=0.56, no_ask=0.60, yes_bid_sz=100, no_bid_sz=100,
+                yes_ask_sz=100, no_ask_sz=100)
+    prints = [dict(ts=1001, cond=cond, asset=yes, side='SELL',
+                   price=0.40, size=10.0)]
+    out = pr.simulate(
+        {cond: (yes, no)}, {cond: 1000}, {cond: 0.01}, {cond: 1300},
+        prints, [book], {yes: (cond, 'yes'), no: (cond, 'no')},
+        1000, 2000, 0.0, size=10.0, exposure=4.0, improve=0,
+        settle_cutoff=2000, min_leg=0.0, max_leg=1.0, max_yes_mid=1.0,
+        quote_fn=quote_fn, settled_path=str(settled),
+        resolution_times={cond: 1300}, settle_grace=0, settle_during=True)
+
+    # Paper/live mounts the next cycle's quotes before calling settle().  The
+    # 1330 quote therefore cannot spend exposure that settlement releases at
+    # 1330; the 1360 quote can.
+    at_1330 = next(x for x in seen if x[0] == 1330)
+    at_1360 = next(x for x in seen if x[0] == 1360)
+    assert at_1330[1:] == (False, 0.0), seen
+    assert at_1360[1:] == (True, 4.0), seen
+    assert out['settle_log'][0]['ts'] == 1330, out
+
+
+def test_merges_are_batched_after_all_prints_in_a_cycle(tmp_path):
+    first, second = 'a', 'b'
+    first_yes, first_no = 'AY', 'AN'
+    second_yes, second_no = 'BY', 'BN'
+
+    def quote_fn(books, tok, vol, pys, st, tick, remaining, max_quotes):
+        rows = [
+            dict(cond=first, leg='yes', price=0.40, size=10.0, tick=0.01),
+            dict(cond=first, leg='no', price=0.50, size=10.0, tick=0.01),
+            dict(cond=second, leg='yes', price=0.40, size=10.0, tick=0.01),
+        ]
+        return rows
+
+    def book(cond):
+        return dict(ts=1000, cond=cond, slug='x', yes_bid=0.40,
+                    yes_ask=0.44, no_bid=0.50, no_ask=0.54,
+                    yes_bid_sz=100, no_bid_sz=100,
+                    yes_ask_sz=100, no_ask_sz=100)
+
+    settled = tmp_path / 'settled.json'
+    settled.write_text('{}')
+    prints = [
+        dict(ts=1001, cond=first, asset=first_yes, side='SELL',
+             price=0.40, size=10.0),
+        dict(ts=1002, cond=first, asset=first_no, side='SELL',
+             price=0.50, size=10.0),
+        dict(ts=1003, cond=second, asset=second_yes, side='SELL',
+             price=0.40, size=10.0),
+    ]
+    tok = {first: (first_yes, first_no), second: (second_yes, second_no)}
+    amap = {first_yes: (first, 'yes'), first_no: (first, 'no'),
+            second_yes: (second, 'yes'), second_no: (second, 'no')}
+    out = pr.simulate(
+        tok, {first: 1000, second: 1000}, {first: 0.01, second: 0.01},
+        {first: 2000, second: 2000}, prints,
+        [book(first), book(second)], amap, 1000, 1060, 0.0,
+        size=10.0, exposure=9.0, improve=0, min_leg=0.0, max_leg=1.0,
+        max_yes_mid=1.0, quote_fn=quote_fn, settled_path=str(settled))
+
+    # Both first-condition legs fit, but the shared cap stays consumed until
+    # the paper desk's one post-print merge.  The third print in the same
+    # cycle must therefore find no remaining exposure.
+    assert out['buy_sh'] == 20.0, out
+    assert out['fills'] == 2, out
+    assert abs(out['merged'] - 10.0) < 1e-9, out
+
+
 def test_simulate_exposes_gate_equity_and_coverage(monkeypatch):
     out = run(False, monkeypatch)
     assert abs(out['eq_mkt_end'] - 3.0) < 1e-9, out
@@ -1175,6 +1260,59 @@ def test_vol_history_is_causal(tmp_path):
     assert pr.vol_at({cond: [(1000, 0.0)]}, cond, 2000) == 0.0
     assert pr.vol_at({}, 'unknown', 2000) == 0.0
     print('historical volume lookup is causal           : OK')
+
+
+def test_tick_history_is_causal(tmp_path):
+    p = tmp_path / 'universe_hist.jsonl'
+    rows = [
+        dict(ts=1000, rows=[dict(conditionId='c', tick=0.001)]),
+        dict(ts=1030, rows=[dict(conditionId='c', tick=0.01)]),
+        dict(ts=1060, rows=[dict(conditionId='c', tick=0.001)]),
+    ]
+    p.write_text('\n'.join(json.dumps(r) for r in rows) + '\n')
+    hist = pr.load_tick_history(str(p))
+    assert pr.tick_at(hist, 'c', 999) == 0.001
+    assert pr.tick_at(hist, 'c', 1000) == 0.001
+    assert pr.tick_at(hist, 'c', 1029) == 0.001
+    assert pr.tick_at(hist, 'c', 1030) == 0.01
+    assert pr.tick_at(hist, 'c', 1059) == 0.01
+    assert pr.tick_at(hist, 'c', 1060) == 0.001
+    assert pr.tick_at(hist, 'missing', 1060) == 0.001
+
+
+def test_simulate_uses_causal_tick_not_final_tick(tmp_path):
+    cond, yes, no = 'c', 'Y', 'N'
+    seen = []
+
+    def quote_fn(books, tok, vol, pys, st, tick, remaining, max_quotes):
+        seen.append((int(pr.shadow.time.time()), dict(tick)))
+        return [dict(cond=cond, leg='yes', price=0.40, size=10.0,
+                     tick=tick[cond])]
+
+    books = [
+        dict(ts=1000, cond=cond, slug='x', yes_bid=0.40, yes_ask=0.44,
+             no_bid=0.56, no_ask=0.60, yes_bid_sz=100, no_bid_sz=100,
+             yes_ask_sz=100, no_ask_sz=100),
+        dict(ts=1030, cond=cond, slug='x', yes_bid=0.40, yes_ask=0.44,
+             no_bid=0.56, no_ask=0.60, yes_bid_sz=100, no_bid_sz=100,
+             yes_ask_sz=100, no_ask_sz=100),
+    ]
+    prints = [dict(ts=1001, cond=cond, asset=yes, side='SELL',
+                   price=0.40, size=10.0)]
+    settled = tmp_path / 'settled.json'
+    settled.write_text('{}')
+    out = pr.simulate(
+        {cond: (yes, no)}, {cond: 1000}, {cond: 0.001}, {cond: 2000},
+        prints, books, {yes: (cond, 'yes'), no: (cond, 'no')},
+        1000, 1060, 0.0, size=10.0, improve=0, min_leg=0.0,
+        max_leg=1.0, max_yes_mid=1.0, quote_fn=quote_fn,
+        settled_path=str(settled),
+        tick_hist={cond: [(1000, 0.01), (1030, 0.001)]})
+
+    assert seen[0] == (1000, {cond: 0.01}), seen
+    assert seen[1] == (1030, {cond: 0.001}), seen
+    assert out['fills'] == 1, out
+    assert out['fill_log'][0]['tick'] == 0.01, out['fill_log'][0]
 
 
 if __name__ == '__main__':
