@@ -17855,7 +17855,7 @@ wallet sweep dedup。该次运行把 `settle-cutoff` 固定为 2026-10-27T12:00Z
   settlement、residual、max inventory、event cap，并从 books 独立重建
   cutoff 的 fresh/stale/unknown mark；同时逐笔核对 print provenance、报价
   盘口、book age、tick、post-only、mark cutoff：**37/37 窗口 OK**。
-- 全量回归 `python3 -m pytest -q scripts`：**474 passed**；`compileall` 和
+- 全量回归 `python3 -m pytest -q scripts`：**475 passed**；`compileall` 和
   `git diff --check` 通过。另跑 14 个显式 `main()` 回归文件均通过。
 - 2026-10-26 15:18 CST 活跃树复扫：29,806 个 JSON + 288 个 JSONL、24,569,600
   行；49 个旧非标准转义 JSON 全部可由 `pmlib._loads` 读取，0 个不可读、0 个
@@ -17864,6 +17864,10 @@ wallet sweep dedup。该次运行把 `settle-cutoff` 固定为 2026-10-27T12:00Z
   错配、0 crossed book、0 时间戳逆序。`live_combined.py --profile b
   --check-live-gates` 仍只差 10-25 coverage、旧 B paper 指纹/queue 与 forward
   gate；`final_audit.py` 仍为 **NOT READY（coverage + supervision）**。
+- 严格 JSONL 读取还抓到一个冷启动边界 bug：`ContextLoader` 用
+  `filesize - 8MB` 作为字节种子时可能落在半行，旧代码会静默跳过，新代码会
+  拒绝。现在先对齐到下一个完整行，并只对真正的 mid-line offset 打 WARN；
+  `test_live_combined.py` 覆盖半行种子与正常边界两态。
 
 **24h/OOS + 48h 结算宽限（数据驱动的持有期敏感性，不是正式 gate）：**
 

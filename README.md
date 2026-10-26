@@ -299,7 +299,7 @@ total 的 +$1,403/+$1,517 只能作为诊断值。
 旧 `final_audit_2026-10-26_frozen/` 已隔离到
 `data/research/_quarantine_2026-10-26/pre_fresh_mark/`。
 旧全结算 7.24c/7.34c 和旧 cutoff 目录已隔离为上限/错误对照。
-独立 `audit_replay.py` 为 **37/37 audited, 0 errors**；全量回归 **474 passed**。
+独立 `audit_replay.py` 为 **37/37 audited, 0 errors**；全量回归 **475 passed**。
 B paper/live 报价计划 parity exact=true（11:13 CST dry-run rows/kept 均 79，
 逐行一致，行数随行情变化）；B paper 到 15:15 CST 已有 **218 fills / 34 个持仓**，
 库存成本 **$1,916.71**。`audit_fills.py` 为 0 violation（37 笔 interval 已
