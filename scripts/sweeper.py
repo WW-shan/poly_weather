@@ -3,8 +3,9 @@
 
 The public global /trades feed is unordered and lossy (offset paging is
 jumbled; head polling misses trades), so it cannot be used as ground truth.
-The per-market endpoint `?market=<conditionId>` returns that market's *full*
-recent trade list (up to the 500 newest), which IS complete.
+The per-market endpoint `?market=<conditionId>` returns up to 500 trades per
+page.  We page with `offset` until a short page so the full recent history is
+collected; a single unpaginated request silently truncated busy markets.
 
 This sweeper rotates through the whole tracked universe, pulling each market's
 history and appending every unseen print to data/tape/gt.jsonl.  A full cycle
@@ -26,6 +27,11 @@ from pmlib import fetch, atomic_write_json, breaker_cooldown
 from recorder import universe, merge_universe, load_disk_universe, normalize_trade
 
 DATA = 'https://data-api.polymarket.com'
+PAGE_LIMIT = 500
+# The API rejects offsets above 10000; 21 pages covers the maximum useful
+# window.  A page that is provably sorted descending and already contains a
+# pre-cutoff row stops earlier (the normal case for low-frequency markets).
+MAX_PAGES = 21
 STOP = False
 signal.signal(signal.SIGINT, lambda *a: globals().__setitem__('STOP', True))
 
@@ -41,15 +47,22 @@ def _pkey(t):
             t.get('wallet'))
 
 
-def sweep_market(row, wid, cutoff):
-    """Pull one market's full trade history, return (row, [trades])."""
-    allowed = {str(row.get('yes') or ''), str(row.get('no') or '')}
-    url = f"{DATA}/trades?limit=500&market={row['conditionId']}"
+def _fetch_trade_page(row, wid, page):
+    """Fetch one page of a market's trades.
+
+    A single ``limit=500`` request silently truncated busy markets: the
+    frozen 2026-10-25 tape contained only 500 consecutive prints for a
+    Toronto market that had 718 trades available.  The market-filtered
+    endpoint does support ``offset`` (verified against that market), so page
+    until the API returns fewer than ``PAGE_LIMIT`` rows.
+    """
+    url = (f"{DATA}/trades?limit={PAGE_LIMIT}&market={row['conditionId']}"
+           f"&offset={page * PAGE_LIMIT}")
     # ``wid`` is a worker hint, not a thread identity: a completed task can be
     # followed by another task with the same wid while the first is still in
     # flight.  A shared filename would let two curl writes clobber each other.
-    out = (f"/tmp/pm_sweep_{os.getpid()}_{wid}_"
-           f"{time.time_ns()}_{id(row)}.json")
+    out = (f"/tmp/pm_sweep_{os.getpid()}_{wid}_{time.time_ns()}_"
+           f"{page}_{id(row)}.json")
     try:
         d = fetch(url, out=out, force=True)
     finally:
@@ -57,24 +70,58 @@ def sweep_market(row, wid, cutoff):
             os.remove(out)
         except OSError:
             pass
-    if not isinstance(d, list): return row, []
+    if d is None:
+        raise RuntimeError(f"trade fetch failed for {row.get('conditionId')}")
+    if not isinstance(d, list):
+        raise ValueError(f"trade feed returned {type(d).__name__}, not a list")
+    return d
+
+
+def sweep_market(row, wid, cutoff):
+    """Pull one market's full trade history, return (row, [trades])."""
+    allowed = {str(row.get('yes') or ''), str(row.get('no') or '')}
     out = []
-    for raw in d:
-        t = normalize_trade(raw)
-        if t is None:
-            continue
-        if t['ts'] < cutoff: continue
-        # The gamma ``market=`` filter has returned trades belonging to other
-        # markets.  Stamping those rows with this row's conditionId duplicated
-        # one asset under several conditions (63k rows in the 2026-10-25 tape).
-        # An asset token is unique to one condition, so reject foreign assets;
-        # the owning market's own sweep will collect the trade.
-        if str(t.get('asset') or '') not in allowed:
-            continue
-        out.append(dict(ts=t['ts'], cond=row['conditionId'], price=t['price'],
-                        size=t['size'], side=t['side'], asset=t['asset'],
-                        wallet=t.get('wallet'), bucket=row['bucket'], event=row['event']))
-    return row, out
+    seen = set()
+    for page in range(MAX_PAGES):
+        d = _fetch_trade_page(row, wid, page)
+        page_ts = []
+        for raw in d:
+            t = normalize_trade(raw)
+            if t is None:
+                continue
+            page_ts.append(t['ts'])
+            if t['ts'] < cutoff: continue
+            # The gamma ``market=`` filter has returned trades belonging to
+            # other markets.  Stamping those rows with this row's conditionId
+            # duplicated one asset under several conditions (63k rows in the
+            # 2026-10-25 tape).  An asset token is unique to one condition, so
+            # reject foreign assets; the owning market's own sweep will collect
+            # the trade.
+            if str(t.get('asset') or '') not in allowed:
+                continue
+            trade = dict(ts=t['ts'], cond=row['conditionId'], price=t['price'],
+                         size=t['size'], side=t['side'], asset=t['asset'],
+                         wallet=t.get('wallet'), bucket=row['bucket'],
+                         event=row['event'])
+            k = _pkey(trade)
+            if k in seen:
+                continue
+            seen.add(k)
+            out.append(trade)
+        if len(d) < PAGE_LIMIT:
+            return row, out
+        # Market trades are newest-first (verified on both a weather market
+        # and the busiest non-weather market).  If this full page is monotone
+        # descending and has already crossed the cutoff, all later pages are
+        # older and cannot contribute.  If the order is not monotone, keep
+        # paging rather than risk dropping a recent print.
+        if (page_ts and min(page_ts) < cutoff
+                and all(a >= b for a, b in zip(page_ts, page_ts[1:]))):
+            return row, out
+    raise RuntimeError(
+        f"market {row.get('conditionId')} still has >=500 trades after "
+        f"{MAX_PAGES} pages ({MAX_PAGES * PAGE_LIMIT:,} rows); refusing a "
+        f"silently truncated sweep")
 
 def run_cycle(ex, uni, fh, seen, a):
     """One full sweep of the universe. Returns (added, done, errs, seconds)."""
@@ -89,8 +136,13 @@ def run_cycle(ex, uni, fh, seen, a):
         if STOP: break
         try:
             row, trades = fu.result()
-        except Exception:
-            errs += 1; continue
+        except Exception as e:
+            errs += 1
+            if errs <= 5:
+                failed = uni[futs[fu]]
+                print(f"  sweep error {failed.get('conditionId')}: "
+                      f"{type(e).__name__} {e}", flush=True)
+            continue
         done += 1
         ingest_ts = int(time.time())
         for t in trades:

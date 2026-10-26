@@ -344,10 +344,19 @@ tracked deletion 全部有隔离清单。`target_closed.jsonl` / `target_open.js
 刷新后消失的 asset 有 295 个进入 closed，剩余 2 个按 API omission 记录，
 不当作结算。10-23→24 的非因果 OOS `done.json` 原件和清理窗口内重跑副本
 均已隔离，活跃目录只保留无指标 marker。活跃树已无已知坏数据。
+2026-10-27 01:54 CST 又对活跃树做了一次严格复扫：30,857 个 JSON/JSONL 单元、
+13,618,630 行，0 bad JSON / 0 duplicate key / 0 non-finite / 0 API error
+payload；实时磁带 gt 730,997 / trades 126,772 / books 5,731,453 行，重复键、
+资产归属、价格尺寸、crossed book 均为 0。与此同时修复了旧 sweeper 的
+**500 行单页截断**：现在按 `offset` 分页直到短页，页数耗尽或 fetch 失败都会
+fail closed。冻结快照中唯一一个连续 500 行块属于 Toronto 17°C（API 现有
+707 笔、冻结 549 笔；其中 112 笔落在该条件冻结时间范围内），但该条件在 37
+窗证据中 **0 笔 fill**，只在 `settled` 集合出现，不影响成交/P&L/结算结论；
+限制已写入 `data/research/_frozen/tape_20261025T1850Z/KNOWN_LIMITATION.md`。
 独立 `audit_replay.py` 为 **37/37 audited, 0 errors**，并独立重建因果 tick：
 **4,515/4,515 笔成交 tick 一致、0 缺失、0 笔 paper 不可见迟到成交**；
 新增 maker 报价簿时间/bid-ask、print side/leg 和逐钱包 print 容量校验后仍为
-0 errors；新增末态现金对账后仍为 0 errors；全量回归 **503 passed**；
+0 errors；新增末态现金对账后仍为 0 errors；全量回归 **509 passed**；
 B 结算彩排五路对账通过（34 条件，pay $1,948.07）。
 B paper/live 报价计划 parity exact=true（18:27 CST dry-run rows/kept 均 12，
 逐行一致，行数随行情变化）；B paper 到 00:07 CST 为 **258 fills / 44 个累计持仓

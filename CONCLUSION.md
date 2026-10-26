@@ -1,5 +1,15 @@
 # CONCLUSION(工作稿)— 天气做市项目最终结论
 
+> **2026-10-27 01:55 CST 数据清理收口（最新）：** 活跃树再扫 30,857 个
+> JSON/JSONL、13,618,630 行，**0 bad / 0 duplicate key / 0 non-finite /
+> 0 API error payload**；实时 gt 730,997 / trades 126,772 / books 5,731,453
+> 行的语义检查也全部为 0 错误。另修复旧 sweeper 只取 `limit=500` 的静默截断：
+> 已实测市场分页有效，代码改为 offset 分页并在页数耗尽/fetch 失败时 fail
+> closed；回归 **509 passed**。冻结快照唯一一个连续 500 行块（Toronto 17°C）
+> 有 112 笔范围内缺口，但该条件在 37 窗证据中 0 fills，只出现在 settled 集合，
+> 不影响当前 P&L；限制已登记，不能再把该冻结磁带称为无条件全量。结论仍为
+> **NO-GO：不上真钱、不上杠杆、不改参数**。
+
 > **2026-10-27 01:30 CST 证据清理（最新）：** 37 窗 B 历史证据已从同一
 > 冻结磁带重跑。修复了最终 cutoff 残仓 payout 未进入运行末 `cash`，以及
 > maker fill 的 quote tick 可能被本周期最后一行覆盖的问题；`audit_replay.py`
@@ -8,7 +18,7 @@
 > quote/universe tick。当前证据为
 > `data/research/end_horizon/final_audit_2026-10-27_frozen_tickprovenance/`；
 > 旧目录隔离到 `_quarantine_2026-10-27/pre_tick_cash/`。全量回归
-> **503 passed**；活跃树 30,872 个 JSON/JSONL、24,872,300 行严格复扫为
+> **509 passed**；活跃树 30,872 个 JSON/JSONL、24,872,300 行严格复扫为
 > 0 bad / 0 duplicate / 0 non-finite / 0 API error payload；00:56 新写入的
 > 2 个 `No orderbook exists` 缓存已隔离，`.json` 复扫归零。仍 **NO-GO、
 > 不上真钱、不上杠杆、不改参数**。
@@ -857,7 +867,7 @@ warsaw −$19.8、seoul −$17.8)→ 若翻向,是**库存/剩仓规模**而非�
 - `gt.jsonl` 清理：720,317 行；重写 63,138 条错误 condition，删除 63,138
   条重复成交。当前研究快照 662,480 行；asset→condition 不一致和完整键重复
   均为 0。
-- 全量回归：**503 passed**；B 结算彩排五路对账通过（34 条件，pay
+- 全量回归：**509 passed**；B 结算彩排五路对账通过（34 条件，pay
   $1,948.07）；B ledger 0 mismatch / 0 stale / 0 duplicate；
   paper/live planner parity exact=true（逐行一致，行数随行情变化）；
   live dry-run kept，预算/event cap 通过；B 最近 120 分钟的 5 笔前向成交

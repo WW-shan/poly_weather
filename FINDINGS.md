@@ -7,7 +7,7 @@
 > 当前证据为
 > `data/research/end_horizon/final_audit_2026-10-27_frozen_tickprovenance/`，
 > 旧目录隔离到 `_quarantine_2026-10-27/pre_tick_cash/`。全量回归
-> **503 passed**。仍 **NO-GO、不上真钱、不上杠杆、不改参数**。
+> **509 passed**。仍 **NO-GO、不上真钱、不上杠杆、不改参数**。
 
 > **2026-10-26 16:31 CST 门禁复核（最新）：** 10-23/10-24/10-25 已分别达到
 > **159/159、135/135、30/30**；LA 58-59F 于 16:19 CST closed No=1，
@@ -18025,3 +18025,25 @@ coverage=1.0 的数字全部降级为上限对照。
   reopened settlement 回归）。`compileall` 与 `git diff --check` 通过。
 - **最终判定仍是 NO-GO：不上真钱、不上杠杆、不改 B 参数。** 历史正 edge
   只说明值得继续前向验证；6 个门禁失败没有解除。
+
+### 2026-10-27 01:55 CST 全树数据清理与 sweeper 分页修复
+
+- 活跃树严格复扫 **30,857 个 JSON/JSONL、13,618,630 行、0 bad JSON、
+  0 duplicate key、0 non-finite、0 API error payload**。实时 tape 语义检查：
+  gt 730,997 行、trades 126,772 行、books 5,731,453 行；重复 full key、
+  asset→condition 错配、越界价格/尺寸/side、crossed book、重复
+  `(condition, ts)` 均为 0。`trades` 中 134 个不在 universe_hist 的 asset
+  全部可在 universe_old 中映射，0 unknown / 0 mismatch。
+- 发现旧 `sweeper.sweep_market()` 只取 `limit=500` 单页。冻结磁带唯一一个
+  连续 500 行块为 Toronto 17°C condition；API 分页复核有 707 笔去重成交，
+  冻结仅 549 笔，范围内缺 112 笔。该 condition 在 37 个 B payload 中
+  **0 fills**，只出现在 `settled` 集合，故不影响当前 P&L；限制已写入冻结
+  目录 `KNOWN_LIMITATION.md`。
+- 修复：sweeper 按 `offset=0,500,...` 分页到短页；跨页按 wallet 完整键去重；
+  达到 `MAX_PAGES` 或 fetch 失败时抛错，不写入半截 tape。新增分页、跨页
+  重叠、cutoff 提前停止、unsorted 兜底、页上限 fail-closed、fetch 失败
+  fail-closed 回归；全量 **509
+  passed**。
+- 清理结论不变：活跃树已无已知坏 JSON/API 错误缓存；冻结快照的上述完整性
+  缺口已显式登记，不能无条件称为逐市场全量。仍 **NO-GO，不上真钱、不上
+  杠杆、不改参数**。
