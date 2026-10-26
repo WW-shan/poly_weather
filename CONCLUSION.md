@@ -1,6 +1,6 @@
 # CONCLUSION(工作稿)— 天气做市项目最终结论
 
-> **2026-10-27 05:0x CST 最终结算证据清理（当前）：** 37 窗最终重跑累计修复了
+> **2026-10-27 05:4x CST 最终结算证据清理（当前）：** 37 窗最终重跑累计修复了
 > 残仓 `endDate+3600s` 宽限边界（仅 `strict__b__16`，realized/total 各多计
 > **+$4.46869**）、盘中午间权益的过期盘口使用、实时成交 key 的到达证据
 > 优先级；独立审计新增 pair-cap、settle-grace、exact quote-book、
@@ -9,15 +9,18 @@
 > 并进一步发现 1958Z 冻结 `settled_cache` 漏掉 Houston 82-83F 的明确 NO
 > winner。新的 2042Z 补充覆盖 349/349 个有成交条件；Houston 的 32.63 NO
 > @ 0.83 在 48h/72h `b23_oos` 各 **+$5.5471**，其余口径不变。Gamma 原始
-> winner/closedTime 与 cache、sidecar、回放 settled map 已逐项对账。当前证据为
+> winner/closedTime 与 cache、sidecar、frozen endDate、回放 settled map
+> 已逐项对账；全 settled 集合 **8,408/8,408** 全部一致，0 错误。当前证据为
 > `data/research/end_horizon/final_audit_2026-10-27_frozen_settlementfix/`：
 > strict 120h **+$1,772.39 / 4.299c / 4-of-4**；strict 8 窗
 > **-$388.68 / 3-of-8 / 0.115c / maxDD $1,029.67**；strict OOS
 > **-$154.11 / 0-of-3 / maxDD $679.09**；48h 8 窗 **+$1,015.40 / 5.130c /
 > 7-of-8**、OOS **+$307.03 / 7.184c / 3-of-3**；72h 8 窗 **+$1,168.96 /
 > 5.906c / 7-of-8**、OOS **+$332.64 / 7.783c / 3-of-3**。37/37 独立审计
-> 0 错、4,515 maker fills、现金对账全过；两个窗口重跑逐字节一致。全量回归
-> **528 passed**。旧 resolutionfix 证据隔离到
+> 0 错、4,515 maker fills、现金对账全过；两个窗口重跑逐字节一致。活跃
+> tape 复扫 0 语义错误；5 个后写入的错误缓存已隔离，p_yes 账本按加载器
+> 语义去掉 3,200,308 条重复行。全量回归 **532 passed**。旧 resolutionfix
+> 证据隔离到
 > `_quarantine_2026-10-27/pre_settlementfix/`，更早 gracesettle 在
 > `_quarantine_2026-10-27/pre_resolutionfix/`，tickprovenance 在
 > `_quarantine_2026-10-27/pre_gracesettle/`；

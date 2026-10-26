@@ -3,7 +3,7 @@
 Polymarket 天气预测市场的量化研究。参考账户
 `0x496f76BD5Cf4c2819C710aE90Ed1C84B2dc6FA5D`。
 
-> **2026-10-27 05:0x CST 最终结算证据清理（当前）：** 37 窗最终重跑累计修复了
+> **2026-10-27 05:4x CST 最终结算证据清理（当前）：** 37 窗最终重跑累计修复了
 > 残仓在 `endDate+3600s` 宽限内被提前结算（仅 `strict__b__16`，realized/total
 > 各多计 **+$4.46869**）、盘中午间权益误用过期盘口、实时成交 key 的到达证据
 > 优先级，并把独立审计补到 pair-cap + settle-grace + cash + tick + arrival +
@@ -13,8 +13,10 @@ Polymarket 天气预测市场的量化研究。参考账户
 > `settled_cache` 漏掉 Houston 82-83F 的明确 NO winner。新的 2042Z 补充覆盖
 > 349/349 个有成交条件，Houston 的 32.63 NO @ 0.83 在 48h/72h `b23_oos`
 > 各实现 **+$5.5471**；严格 24h/OOS、120h 和 48h/72h 8 窗均不变。Gamma
-> 原始 winner、closedTime、cache、sidecar 与回放 settled map 现已逐项对账，
-> **350/350** 个快照条件（含 arrival-proof 专用条件）全部有明确 winner。
+> 原始 winner、closedTime、cache、sidecar、frozen endDate 与回放 settled map
+> 进一步扩展到 37 窗 settled 集合的全部 **8,408/8,408** 个条件，逐项一致且
+> 0 错误；另有 **350/350** 个成交/proof 快照条件（含 arrival-proof 专用条件）
+> 全部有明确 winner。
 > 当前证据为
 > `data/research/end_horizon/final_audit_2026-10-27_frozen_settlementfix/`：
 > strict 120h **+$1,772.39 / 4.299c / 4-of-4**；strict 8 窗
@@ -29,8 +31,11 @@ Polymarket 天气预测市场的量化研究。参考账户
 > `_quarantine_2026-10-27/pre_gracesettle/`；
 > 旧 1x B paper 账本隔离到 `_quarantine_2026-10-27/pre_queue_mult_1x/`，
 > 新 B paper 已在 03:16:55 CST 从空账本以 `queue_mult=2.0` 重启，配置指纹和
-> 报价行 parity 均通过。全量回归 **528 passed**。仍 **NO-GO、不上真钱、
-> 不上杠杆、不改参数**。
+> 报价行 parity 均通过。活跃 tape 复扫 739,966 gt / 128,267 trades /
+> 5,819,572 books / 1,474,095 universe_hist 行均 0 语义错误；5 个后写入的
+> `No orderbook exists` 缓存已隔离，活跃 p_yes 账本按加载器语义去重
+> 3,200,308 行。全量回归 **532 passed**。仍 **NO-GO、不上真钱、不上杠杆、
+> 不改参数**。
 
 > **2026-10-22 重要更正：该账户不是盈利基准。** 资料页的 +$39.65K 是 realized-only（页面 tooltip 明确排除未平仓浮亏）；
 > 把 10,500 个未平仓 YES 尾巴按 `realizedPnl + cashPnl` 计入后，真实净盈亏是
@@ -358,8 +363,9 @@ book 字段和 paper 到达审计。旧 tickprovenance 目录隔离到
 **100%–100%**，严格 120h 为 **77.75%–97.93%**。
 新的不可变结算补充
 `data/research/_frozen/resolution_20261026T2042Z/` 覆盖冻结 universe 的
-10,060 个条件（解析 8,962 个；1,098 个未关闭/未知保持缺失），并覆盖 37 窗
-实际有成交的 349/349 个条件。根因有两层：旧 sidecar 只按
+10,060 个条件（解析 8,962 个；1,098 个未关闭/未知保持缺失），覆盖 37 窗
+实际有成交的 349/349 个条件，并进一步覆盖回放 settled map 的全部
+**8,408/8,408** 个条件。根因有两层：旧 sidecar 只按
 2026-10-23T16:30Z allow-list 抓取，漏掉之后进入 universe 的 Kuala Lumpur
 30C；随后又发现 1958Z 的冻结 `settled_cache` 漏掉 Houston 82-83F 的明确
 NO winner。两笔分别在 48h/72h 的 `b23_oos` 结算 **+$28.50** 和
@@ -402,12 +408,14 @@ fail closed。冻结快照中唯一一个连续 500 行块属于 Toronto 17°C�
 限制已写入 `data/research/_frozen/tape_20261025T1850Z/KNOWN_LIMITATION.md`。
 独立 `audit_replay.py` 为 **37/37 audited, 0 errors**，并独立重建因果 tick：
 **4,515/4,515 笔成交 tick 一致、0 缺失、0 笔 paper 不可见迟到成交**；
-新增 maker 报价簿时间/bid-ask、print side/leg 和逐钱包 print 容量校验后仍为
-0 errors；新增末态现金对账后仍为 0 errors；全量回归 **528 passed**；
+新增 maker 报价簿时间/bid-ask、print side/leg、逐钱包 print 容量、
+逐钱包 sweep 成交价、sleeve 分配守恒和未知 cause 校验后仍为 0 errors；
+新增末态现金对账后仍为 0 errors；全量回归 **532 passed**；
 B 结算彩排五路对账通过（34 条件，pay $1,948.07）。
-2026-10-27 04:21 CST 的 B paper/live 只读复核为 **13/13 行 exact**
+2026-10-27 05:41 CST 的 B paper/live 只读复核为 **9/9 行 exact**
 （missing/extra 0/0，off-grid/undersized/price-snapped 0/0，预算和 $500
-event cap 通过）。旧 1x/mixed-config paper 账本已经停止并隔离；新 B paper
+event cap 通过；04:59 CST 的快照为 13/13 exact）。旧 1x/mixed-config paper
+账本已经停止并隔离；新 B paper
 PID 84492 从空账本以 **`queue_mult=2.0 / config_version=2`** 启动，当前
 **0 fills / 0 持仓**，所以报价计划 parity 已对齐，但 fill-level 前向 parity
 还没有样本。`paper_config_ok=true`，supervision PASS；`final_audit.py` 当前为

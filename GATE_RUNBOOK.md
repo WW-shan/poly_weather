@@ -12,7 +12,9 @@
 > 5.906c / 7-of-8**、OOS **+$332.64 / 7.783c / 3-of-3 / 100%
 > coverage**。37/37 独立审计 0 错，并新增 exact quote-book、resolution
 > coverage 和逐周期 fresh-book maxDD 独立重建；Gamma winner、closedTime、
-> cache、sidecar 与回放 settled map 另做独立对账。上一版 resolutionfix
+> cache、sidecar、frozen endDate 与回放 settled map 另做独立对账；范围已从
+> 349 个有成交条件扩到全部 **8,408/8,408** 个回放 settled 条件，0 错误。
+> 上一版 resolutionfix
 > 证据隔离到 `_quarantine_2026-10-27/pre_settlementfix/`；gracesettle 在
 > `_quarantine_2026-10-27/pre_resolutionfix/`，tickprovenance 在
 > `_quarantine_2026-10-27/pre_gracesettle/`。旧 1x B paper 账本隔离到
@@ -21,7 +23,8 @@
 > 且报价行 parity exact。新账本目前 **0 fills / 0 持仓**，所以 fill-level
 > 前向 parity 尚无样本；`final_audit.py` 为 **NOT READY（3 项失败：B fill
 > replay、live forward gates、live conclusion ready）**。120h/30d 前向 gate
-> 与 `CONCLUSION_READY` 仍未过。仍 **NO-GO、不上真钱、不上杠杆、不改参数**。
+> 与 `CONCLUSION_READY` 仍未过；全量回归 **532 passed**。仍 **NO-GO、
+> 不上真钱、不上杠杆、不改参数**。
 
 ## 2026-10-25 17:xx 历史裁决（数字已被上文替代）
 

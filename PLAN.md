@@ -3,15 +3,16 @@
 > **Gate 操作清单：** 见 `GATE_RUNBOOK.md`（2026-10-25）。它只列命令、时间点和
 > 现有门槛，不改变预注册参数，也不授权实盘。
 
-> **2026-10-27 05:0x CST 最终结算证据清理（当前）：** 37 窗最终重跑累计修复了
+> **2026-10-27 05:4x CST 最终结算证据清理（当前）：** 37 窗最终重跑累计修复了
 > 残仓 grace 提前结算（仅 `strict__b__16`，多计 **+$4.46869**）、盘中午间
 > 权益用过期盘口、实时成交 key 到达证据优先级；审计新增 pair-cap、grace、
 > exact quote-book、resolution coverage 和逐周期 fresh-book maxDD。本轮又
 > 修复旧 sidecar 只按 2026-10-23T16:30Z allow-list 抓取、漏掉 Kuala Lumpur
 > 30C，并进一步发现 1958Z 冻结 cache 漏掉 Houston 82-83F 的明确 NO winner；
 > 新补充覆盖 349/349 个有成交条件，Houston 在 48h/72h `b23_oos` 各
-> +$5.5471。Gamma winner/closedTime 与 cache、sidecar、回放 settled map
-> 已逐项对账。
+> +$5.5471。Gamma winner/closedTime 与 cache、sidecar、frozen endDate、
+> 回放 settled map 已逐项对账；全 settled 集合 **8,408/8,408** 全部一致，
+> `resolution_audit_all.json` 0 错误。
 > 当前证据为
 > `data/research/end_horizon/final_audit_2026-10-27_frozen_settlementfix/`。
 > strict 120h **+$1,772.39 / 4.299c / 4-of-4**；strict 8 窗
@@ -19,7 +20,9 @@
 > **-$154.11 / 0-of-3 / maxDD $679.09**；48h 8 窗 **+$1,015.40 / 5.130c /
 > 7-of-8**、OOS **+$307.03 / 7.184c / 3-of-3**；72h 8 窗 **+$1,168.96 /
 > 5.906c / 7-of-8**、OOS **+$332.64 / 7.783c / 3-of-3**。37/37 audit 0 错；
-> **528 passed**。B paper 已从空账本以 `queue_mult=2.0` 重启
+> **532 passed**。活跃 tape 的 gt/trades/books/universe_hist 全量语义复扫
+> 0 错误；5 个后写入的错误缓存已隔离，活跃 p_yes 账本已按 last-write-wins
+> 去掉 3,200,308 条重复行。B paper 已从空账本以 `queue_mult=2.0` 重启
 > （config_version=2，报价行 parity exact）；前向 gate 和
 > `CONCLUSION_READY` 仍 false。旧 resolutionfix 证据隔离到
 > `_quarantine_2026-10-27/pre_settlementfix/`，更早 gracesettle 在

@@ -1,6 +1,6 @@
 # 实盘上线清单(GO-LIVE)
 
-> **2026-10-27 05:0x CST 结算与执行层清理（当前）：** 旧 B paper 账本没有配置
+> **2026-10-27 05:4x CST 结算与执行层清理（当前）：** 旧 B paper 账本没有配置
 > 指纹且实际为 `queue_mult=1.0`，已停止并隔离到
 > `_quarantine_2026-10-27/pre_queue_mult_1x/`。新 B paper 于 03:16:55 CST
 > 从空账本启动，`config_version=2`、`queue_mult=2.0`，所有 sleeve 与数据源
@@ -9,7 +9,9 @@
 > 2026-10-23T16:30Z allow-list 抓取，漏掉 Kuala Lumpur 30C；新的不可变补充
 > `resolution_20261026T2042Z` 覆盖 349/349 个有成交条件，并补上 1958Z
 > 冻结 cache 漏掉的 Houston 82-83F NO winner；Houston 在 48h/72h
-> `b23_oos` 各 **+$5.5471**。旧 resolutionfix 证据隔离到
+> `b23_oos` 各 **+$5.5471**。Gamma 对账已扩展到回放 settled 集合的
+> **8,408/8,408** 个条件，winner/closedTime/cache/endDate/replay map
+> 全部一致，0 错误。旧 resolutionfix 证据隔离到
 > `_quarantine_2026-10-27/pre_settlementfix/`。Gamma winner、closedTime、
 > cache、sidecar 和回放 settled map 已逐项对账。前向 gate 和
 > `CONCLUSION_READY` 仍 false，仍 **NO-GO、不上真钱、不上杠杆、不改参数**。
