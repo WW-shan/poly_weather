@@ -499,6 +499,28 @@ def test_state_persistence():
         live.STATE_PATH = keep
 
 
+def test_state_structure_fails_closed():
+    """A parseable state with wrong field types must not become empty inventory."""
+    import glob, tempfile
+    d = tempfile.mkdtemp()
+    keep, live.STATE_PATH = live.STATE_PATH, os.path.join(d, 'live_state.json')
+    try:
+        live.save_state({'last_trade_ts': 0,
+                         'quote_meta': {'T|0.5': {'size': 'not-a-number'}}})
+        try:
+            live.load_state(strict=True)
+        except SystemExit as exc:
+            assert exc.code == 2
+        else:
+            raise AssertionError('structurally invalid live state was accepted')
+        assert os.path.exists(live.STATE_PATH)
+        assert live.load_state(strict=False) == {'last_trade_ts': 0}
+        assert glob.glob(live.STATE_PATH + '.corrupt-*')
+        print("live state structure: fail closed + quarantine : OK")
+    finally:
+        live.STATE_PATH = keep
+
+
 def test_cancel_opposite_fallbacks():
     """A fill on a market that LEFT the universe must still be protected.
 
@@ -798,6 +820,7 @@ def main():
     test_funder()
     test_preflight()
     test_state_persistence()
+    test_state_structure_fails_closed()
     test_cancel_opposite_fallbacks()
     test_cancel_failure_detection()
     test_reconcile_rejects()

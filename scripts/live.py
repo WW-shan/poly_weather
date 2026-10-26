@@ -37,7 +37,7 @@ What it does per cycle (same quoting logic as shadow.py):
 All traffic goes through the SOCKS5 proxy (ALL_PROXY env), because this host
 blackholes *.polymarket.com.
 """
-import os, sys, json, time, argparse
+import os, sys, json, math, time, argparse
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ctf                 # CTF/NegRiskAdapter constants + wcol position ids
 import exchange_v2 as x2   # independent on-chain-verified v2 order reference
@@ -295,14 +295,101 @@ def intents_from(quotes, tick=None, ladder=0, budget=None):
 
 
 # ---------------------------------------------------------------- live bits
+def _live_json_constant(value):
+    raise ValueError(f'non-finite JSON constant {value!r}')
+
+
+def _live_scalar(value):
+    return isinstance(value, (str, int, float)) and not isinstance(value, bool)
+
+
+def _validate_live_state(st):
+    """Reject a parseable-but-structurally-invalid live state.
+
+    These fields are dereferenced on every cycle.  In particular a wrong
+    ``positions``/``tok_pairs`` shape can make the desk believe it has no
+    inventory or lose the token->opposite map used for protective cancels.
+    Missing optional fields are allowed for legacy state files, but a present
+    field must have the exact shape the live loop expects.
+    """
+    if not isinstance(st, dict):
+        raise ValueError('state is not an object')
+
+    for key in ('last_trade_ts', '_pending_ts', 'book_off'):
+        if key not in st:
+            continue
+        value = st[key]
+        if (not isinstance(value, (int, float)) or isinstance(value, bool)
+                or not math.isfinite(float(value)) or float(value) < 0):
+            raise ValueError(f'state.{key} is invalid')
+
+    if 'cycle' in st:
+        value = st['cycle']
+        if (not isinstance(value, int) or isinstance(value, bool)
+                or value < 0):
+            raise ValueError('state.cycle is invalid')
+
+    for key in ('seen_trade_keys', '_pending_trade_keys'):
+        if key not in st:
+            continue
+        value = st[key]
+        if not isinstance(value, list):
+            raise ValueError(f'state.{key} is not a list')
+        for item in value:
+            if (not isinstance(item, (list, tuple)) or len(item) < 2
+                    or not all(_live_scalar(part) for part in item)):
+                raise ValueError(f'state.{key} has an invalid key')
+
+    if 'quoted_tokens' in st:
+        value = st['quoted_tokens']
+        if not isinstance(value, list) or not all(_live_scalar(v) for v in value):
+            raise ValueError('state.quoted_tokens is invalid')
+
+    for key in ('tok_pairs', '_books_last', '_end'):
+        if key not in st:
+            continue
+        value = st[key]
+        if not isinstance(value, dict):
+            raise ValueError(f'state.{key} is not an object')
+    for key, value in (st.get('tok_pairs') or {}).items():
+        if not _live_scalar(key) or not _live_scalar(value):
+            raise ValueError('state.tok_pairs has an invalid mapping')
+
+    if 'quote_meta' in st:
+        meta = st['quote_meta']
+        if not isinstance(meta, dict):
+            raise ValueError('state.quote_meta is not an object')
+        for key, value in meta.items():
+            if not isinstance(key, str) or not isinstance(value, dict):
+                raise ValueError('state.quote_meta has an invalid entry')
+            size = value.get('size')
+            if (not isinstance(size, (int, float)) or isinstance(size, bool)
+                    or not math.isfinite(float(size)) or float(size) < 0):
+                raise ValueError('state.quote_meta.size is invalid')
+            sleeves = value.get('sleeve_sizes', {})
+            if not isinstance(sleeves, dict):
+                raise ValueError('state.quote_meta.sleeve_sizes is invalid')
+            for sleeve, amount in sleeves.items():
+                if (not _live_scalar(sleeve)
+                        or not isinstance(amount, (int, float))
+                        or isinstance(amount, bool)
+                        or not math.isfinite(float(amount))
+                        or float(amount) < 0):
+                    raise ValueError('state.quote_meta.sleeve_sizes is invalid')
+
+
 def load_state(strict=False):
     if os.path.exists(STATE_PATH):
         try:
             with open(STATE_PATH) as fh:
-                return json.load(fh)
+                st = json.load(fh, parse_constant=_live_json_constant)
+            _validate_live_state(st)
+            st.setdefault('last_trade_ts', 0)
+            return st
         except Exception as e:
             if strict:
-                print(f"REFUSED: live state is unreadable ({type(e).__name__}); "
+                print(f"REFUSED: live state is unreadable or structurally "
+                      f"invalid ({type(e).__name__}: {str(e)[:120]}); "
                       "preserving it for recovery")
                 raise SystemExit(2)
             # Never start silently "fresh": the persisted token/opposite map is

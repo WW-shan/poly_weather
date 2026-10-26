@@ -175,14 +175,33 @@ def acquire_live_lock(path):
 
 
 def load_shadow_inventory(st, state_dir):
-    """Use a paper state as the dry-run inventory without copying its clock."""
-    with open(os.path.join(state_dir, 'state.json')) as fh:
-        src = json.load(fh)
-    st['_dry_positions'] = src.get('positions') or {}
+    """Refresh dry-run inventory from a paper state without copying its clock.
+
+    The paper desk writes ``state.json`` atomically every cycle.  A dry-run
+    must reread it before every quote plan: loading only once makes the dry
+    desk keep stale positions after paper fills, merges or settlements, so the
+    subsequent budget/event-cap calculations are no longer a paper mirror.
+
+    The paper state is validated with the same fail-closed schema checks as
+    the paper loader.  A parseable but structurally invalid file must abort
+    the cycle; treating ``positions`` as empty would silently turn a corrupted
+    ledger into a fresh portfolio.
+    """
+    path = os.path.join(state_dir, 'state.json')
+    with open(path, encoding='utf-8') as fh:
+        src = json.load(fh, parse_constant=shadow._state_json_constant)
+    shadow._validate_state(src)
+    end = src.get('_end')
+    if end is not None and not isinstance(end, dict):
+        raise ValueError('paper state._end is not an object')
+    books_last = src.get('_books_last')
+    if books_last is not None and not isinstance(books_last, dict):
+        raise ValueError('paper state._books_last is not an object')
+    st['_dry_positions'] = src['positions']
     st['_end'] = shadow.merge_ends(st.get('_end'), src.get('_end'))
-    if src.get('_books_last'):
+    if books_last:
         merged = dict(st.get('_books_last') or {})
-        merged.update(src['_books_last'])
+        merged.update(books_last)
         st['_books_last'] = merged
     return src
 
@@ -212,9 +231,14 @@ def _managed_tokens(st, tok):
 
 
 def run_cycle(client, live_mode, st, ctx=None, loader=None, cfg=None,
-              do_merge=True, do_redeem=True, redeem_every=40):
+              do_merge=True, do_redeem=True, redeem_every=40,
+              dry_state_dir=None):
     cfg = cfg or configure_tail5()
     st['cycle'] = int(st.get('cycle') or 0) + 1
+    if not live_mode and dry_state_dir:
+        # Refresh before inventory is consumed.  The source is the paper
+        # desk's atomic state file, not a startup-only snapshot.
+        load_shadow_inventory(st, dry_state_dir)
     ctx = ctx or (loader.load(st) if loader is not None else live.load_ctx())
     books, tok, vol, tick, pys = ctx
     if books:
@@ -500,7 +524,9 @@ def main(argv=None):
         try:
             out = run_cycle(client, live_mode, st, loader=loader, cfg=cfg,
                             do_merge=args.merge, do_redeem=args.redeem,
-                            redeem_every=args.redeem_every)
+                            redeem_every=args.redeem_every,
+                            dry_state_dir=(None if live_mode
+                                           else args.shadow_state))
             result = summary(out)
             print(json.dumps(result, indent=1, default=str), flush=True)
             _write_json(args.json_out, result)

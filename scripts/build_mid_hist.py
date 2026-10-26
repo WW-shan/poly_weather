@@ -11,7 +11,13 @@ import argparse
 import collections
 import json
 import os
+import sys
 import time
+
+sys_path = os.path.dirname(os.path.abspath(__file__))
+if sys_path not in sys.path:
+    sys.path.insert(0, sys_path)
+import pmlib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.chdir(ROOT)
@@ -50,9 +56,11 @@ def main():
                 keep.append([ts, mid])
         hist[c] = keep[-24:]
     os.makedirs(os.path.dirname(a.out), exist_ok=True)
-    with open(a.out, 'w') as fh:
-        json.dump(dict(built_at=now, hours=a.hours, hist=hist), fh,
-                  separators=(',', ':'))
+    # The watchdog and multiple shadow arms read this file while it is being
+    # refreshed.  A truncating write exposes an empty/partial history and can
+    # silently disable the stable-3h gate; publish tmp+rename instead.
+    pmlib.atomic_write_json(
+        a.out, dict(built_at=now, hours=a.hours, hist=hist))
     n = sum(len(v) for v in hist.values())
     print(f'wrote {len(hist):,} conditions / {n:,} points to {a.out} '
           f'({os.path.getsize(a.out) / 1e6:.2f} MB)')

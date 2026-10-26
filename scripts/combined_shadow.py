@@ -86,16 +86,9 @@ SLEEVE_ORDER = ('q', 'low')
 
 
 def load_prewarm(st):
-    path = 'data/state/prewarm_mid_hist.json'
-    if not os.path.exists(path):
+    hist = shadow.load_prewarm_hist()
+    if not hist:
         return 0
-    try:
-        d = json.load(open(path))
-    except Exception:
-        return 0
-    if time.time() - float(d.get('built_at', 0)) > 6 * 3600:
-        return 0
-    hist = d.get('hist') or {}
     st['_mid_hist'] = hist
     return len(hist)
 

@@ -38,6 +38,13 @@ BOOKS_FILE = 'data/tape/books.jsonl'
 PRINTS_FILES = ['data/tape/gt.jsonl', 'data/tape/trades.jsonl']
 UNI_FILE = 'data/tape/universe.json'
 GATE = True
+PREWARM_PATH = 'data/state/prewarm_mid_hist.json'
+# The stable-3h gate samples now-3h.  A prewarm whose newest point is already
+# older than ~3h cannot satisfy that gate; the old 6h acceptance silently
+# loaded an unusable file and suppressed every q-sleeve quote after a restart.
+# Leave 30 minutes of margin for the 10-minute sampling step and the gate's
+# 900-second matching tolerance.
+PREWARM_MAX_AGE = 2.5 * 3600
 
 
 def build_size_map(max_rew):
@@ -367,6 +374,55 @@ def end_offsets(paths):
     """New arms start at EOF; replaying the full historical tape is not useful."""
     return {os.path.basename(p): (os.path.getsize(p) if os.path.exists(p) else 0)
             for p in paths}
+
+
+def load_prewarm_hist(path=PREWARM_PATH, now=None):
+    """Load and sanitize the prewarm NO-mid history.
+
+    A malformed prewarm must not crash ``make_quotes`` or be treated as valid
+    warm-up evidence.  Invalid conditions/points are dropped individually; an
+    invalid top-level payload or a file too old for the stable-3h gate returns
+    an empty history so the desk waits for live samples instead.
+    """
+    if not os.path.exists(path):
+        return {}
+    try:
+        with open(path, encoding='utf-8') as fh:
+            payload = json.load(fh)
+    except Exception:
+        return {}
+    if not isinstance(payload, dict):
+        return {}
+    try:
+        built_at = float(payload.get('built_at'))
+    except (TypeError, ValueError, OverflowError):
+        return {}
+    now = time.time() if now is None else float(now)
+    if (not math.isfinite(built_at) or built_at <= 0
+            or built_at > now + 300 or now - built_at > PREWARM_MAX_AGE):
+        return {}
+    hist = payload.get('hist')
+    if not isinstance(hist, dict):
+        return {}
+    clean = {}
+    for cond, points in hist.items():
+        if not isinstance(cond, str) or not isinstance(points, list):
+            continue
+        good = []
+        for point in points:
+            if not isinstance(point, (list, tuple)) or len(point) < 2:
+                continue
+            try:
+                ts, mid = int(point[0]), float(point[1])
+            except (TypeError, ValueError, OverflowError):
+                continue
+            if (ts <= 0 or not math.isfinite(mid)
+                    or not (0.0 <= mid <= 1.0)):
+                continue
+            good.append([ts, round(mid, 4)])
+        if good:
+            clean[cond] = good[-24:]
+    return clean
 
 
 def backfill_offsets(st):
@@ -1724,17 +1780,13 @@ def main():
         print(f'stale intervals expired after gap: {stale} '
               f'(gap {st.get("gap_seconds", 0)}s)', flush=True)
     if a.prewarm_mid:
-        p = 'data/state/prewarm_mid_hist.json'
-        if os.path.exists(p):
-            d = json.load(open(p))
-            now = time.time()
-            if now - float(d.get('built_at', 0)) <= 6 * 3600:
-                st['_mid_hist'] = d.get('hist') or {}
-                print(f"prewarm_mid: {len(st['_mid_hist'])} conditions loaded", flush=True)
-            else:
-                print('prewarm_mid: file is stale; ignoring', flush=True)
+        hist = load_prewarm_hist()
+        if hist:
+            st['_mid_hist'] = hist
+            print(f"prewarm_mid: {len(hist)} conditions loaded", flush=True)
         else:
-            print('prewarm_mid: file missing; waiting for live history', flush=True)
+            print('prewarm_mid: file missing, stale, or invalid; '
+                  'waiting for live history', flush=True)
     from asset_index import open_index
     st['_amap'] = open_index()
 

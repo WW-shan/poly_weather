@@ -313,6 +313,34 @@ def test_tail_jsonl_never_replays_a_truncated_tape():
     print("truncated tape resumes at end    : OK")
 
 
+def test_load_prewarm_hist_sanitizes_and_expires():
+    d = tempfile.mkdtemp()
+    p = os.path.join(d, 'prewarm.json')
+    now = 1_000_000.0
+    try:
+        atomic_write_json(p, dict(built_at=now - 3600, hist={
+            'c1': [[int(now - 7200), 0.5], [int(now - 3600), 0.6],
+                   ['bad', 0.5], [int(now - 1000), 1.2]],
+            'bad': 'not-a-list',
+            5: [[int(now - 1000), 0.4]],
+        }))
+        assert shadow.load_prewarm_hist(p, now=now) == {
+            'c1': [[int(now - 7200), 0.5], [int(now - 3600), 0.6]],
+            '5': [[int(now - 1000), 0.4]]}
+
+        atomic_write_json(p, dict(
+            built_at=now - shadow.PREWARM_MAX_AGE - 1,
+            hist={'c1': [[int(now - 3600), 0.5]]}))
+        assert shadow.load_prewarm_hist(p, now=now) == {}
+
+        atomic_write_json(p, dict(built_at=now - 3600, hist=[]))
+        assert shadow.load_prewarm_hist(p, now=now) == {}
+    finally:
+        import shutil
+        shutil.rmtree(d)
+    print("prewarm mid history: sanitize + expire : OK")
+
+
 def main():
     test_load_universe_fallback()
     test_load_pyes_skips_bad_rows()
@@ -326,6 +354,7 @@ def main():
     test_state_dir_lock_is_exclusive()
     test_stale_intervals_expire_after_gap()
     test_tail_jsonl_never_replays_a_truncated_tape()
+    test_load_prewarm_hist_sanitizes_and_expires()
     print("\nALL SHADOW-STATE TESTS PASSED")
 
 

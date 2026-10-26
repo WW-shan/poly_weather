@@ -82,25 +82,17 @@ class AssetIndex:
         return val
 
     def update_rows(self, rows):
-        vals = []
-        for r in rows or ():
-            c = r.get('conditionId')
-            if not c:
-                continue
-            if r.get('yes'):
-                vals.append((str(r['yes']), c, 'yes'))
-            if r.get('no'):
-                vals.append((str(r['no']), c, 'no'))
+        vals = _row_values(rows)
         if not vals:
             return 0
         lock = _write_lock(self.path)
         try:
-            self.conn.executemany(
-                'INSERT OR IGNORE INTO tokens(token,cond,leg) VALUES (?,?,?)', vals)
-            self.conn.commit()
+            inserted = _insert_rows(self.conn, vals)
+            for token, _cond, _leg in vals:
+                self.cache.pop(token, None)
         finally:
             lock.close()
-        return len(vals)
+        return inserted
 
     def count(self):
         return self.conn.execute('SELECT COUNT(*) FROM tokens').fetchone()[0]
@@ -118,6 +110,8 @@ def _iter_rows(path):
                 d = json.loads(line)
             except Exception:
                 continue
+            if not isinstance(d, dict):
+                continue
             for r in d.get('rows') or ():
                 yield r
     else:
@@ -128,6 +122,62 @@ def _iter_rows(path):
         rows = d.get('rows') if isinstance(d, dict) else d
         for r in rows or ():
             yield r
+
+
+def _row_values(rows):
+    vals = []
+    for r in rows or ():
+        if not isinstance(r, dict):
+            continue
+        c = r.get('conditionId')
+        if not c:
+            continue
+        if r.get('yes'):
+            vals.append((str(r['yes']), str(c), 'yes'))
+        if r.get('no'):
+            vals.append((str(r['no']), str(c), 'no'))
+    return vals
+
+
+def _insert_rows(conn, vals):
+    """Insert token mappings, refusing any silent remap.
+
+    ``INSERT OR IGNORE`` used to keep whichever condition/leg reached the
+    index first.  A later universe refresh that mapped the same token to a
+    different condition was therefore invisible, and fill attribution could
+    remain wrong forever.  Validate both within-batch and against the existing
+    table, then insert only exact duplicates are ignored.
+    """
+    incoming = {}
+    for token, cond, leg in vals:
+        mapping = (cond, leg)
+        previous = incoming.get(token)
+        if previous is not None and previous != mapping:
+            raise ValueError(
+                f'asset token {token!r} maps to both {previous} and {mapping}')
+        incoming[token] = mapping
+
+    tokens = list(incoming)
+    existing = {}
+    for start in range(0, len(tokens), 900):
+        chunk = tokens[start:start + 900]
+        marks = ','.join('?' for _ in chunk)
+        for token, cond, leg in conn.execute(
+                f'SELECT token,cond,leg FROM tokens WHERE token IN ({marks})',
+                chunk):
+            existing[token] = (cond, leg)
+    for token, mapping in incoming.items():
+        previous = existing.get(token)
+        if previous is not None and previous != mapping:
+            raise ValueError(
+                f'asset token {token!r} already maps to {previous}; '
+                f'refusing conflicting mapping {mapping}')
+
+    before = conn.total_changes
+    conn.executemany(
+        'INSERT OR IGNORE INTO tokens(token,cond,leg) VALUES (?,?,?)', vals)
+    conn.commit()
+    return conn.total_changes - before
 
 
 def build_asset_index(path=DEFAULT_PATH, inputs=DEFAULT_INPUTS, force=False):
@@ -142,29 +192,26 @@ def build_asset_index(path=DEFAULT_PATH, inputs=DEFAULT_INPUTS, force=False):
             pass
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
     conn = sqlite3.connect(tmp)
-    _create(conn)
-    batch = []
-    n = 0
-    for p in inputs:
-        for r in _iter_rows(p):
-            c = r.get('conditionId')
-            if not c:
-                continue
-            if r.get('yes'):
-                batch.append((str(r['yes']), c, 'yes'))
-            if r.get('no'):
-                batch.append((str(r['no']), c, 'no'))
-            if len(batch) >= 10000:
-                conn.executemany(
-                    'INSERT OR IGNORE INTO tokens(token,cond,leg) VALUES (?,?,?)',
-                    batch)
-                n += len(batch)
-                batch = []
-    if batch:
-        conn.executemany(
-            'INSERT OR IGNORE INTO tokens(token,cond,leg) VALUES (?,?,?)', batch)
-        n += len(batch)
-    conn.commit()
+    try:
+        _create(conn)
+        batch = []
+        n = 0
+        for p in inputs:
+            for r in _iter_rows(p):
+                batch.extend(_row_values([r]))
+                if len(batch) >= 10000:
+                    n += _insert_rows(conn, batch)
+                    batch = []
+        if batch:
+            n += _insert_rows(conn, batch)
+    except Exception:
+        conn.close()
+        for p in (tmp, tmp + '-wal', tmp + '-shm'):
+            try:
+                os.remove(p)
+            except OSError:
+                pass
+        raise
     conn.close()
     # A closed builder should have checkpointed WAL into the main file.  Remove
     # empty sidecars before the atomic rename so a restart cannot pair a fresh

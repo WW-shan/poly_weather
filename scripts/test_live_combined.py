@@ -272,6 +272,46 @@ def test_dry_run_reloads_context_each_cycle():
     assert out1['placed'] == 0 and out2['placed'] == 0
 
 
+def test_dry_run_reloads_paper_inventory_each_cycle():
+    cfg = p.configure_tail5()
+
+    class Loader:
+        def load(self, _st):
+            return {}, {'_end': {}}, {}, {}, {}
+
+    def paper_state(pos):
+        return dict(cash=0.0, realized=0.0, positions=pos, intervals=[],
+                    offsets={}, recent_keys=[], processed_prints=[])
+
+    seen = []
+    old_build = p.build_intents
+    with tempfile.TemporaryDirectory() as td:
+        path = os.path.join(td, 'state.json')
+        with open(path, 'w') as fh:
+            json.dump(paper_state({'c1': dict(
+                yes=1.0, no=0.0, yes_cost=0.5, no_cost=0.0,
+                end='2026-10-27T12:00:00Z')}), fh)
+        try:
+            p.build_intents = lambda *a, **k: (
+                seen.append(dict(a[5]['positions'])), _empty_out())[1]
+            st = dict(_dry_positions={})
+            lc.run_cycle(None, False, st, loader=Loader(), cfg=cfg,
+                         do_merge=False, do_redeem=False,
+                         dry_state_dir=td)
+
+            with open(path, 'w') as fh:
+                json.dump(paper_state({'c1': dict(
+                    yes=0.0, no=2.0, yes_cost=0.0, no_cost=1.2,
+                    end='2026-10-27T12:00:00Z')}), fh)
+            lc.run_cycle(None, False, st, loader=Loader(), cfg=cfg,
+                         do_merge=False, do_redeem=False,
+                         dry_state_dir=td)
+        finally:
+            p.build_intents = old_build
+    assert seen[0]['c1']['yes'] == 1.0, seen
+    assert seen[1]['c1']['no'] == 2.0, seen
+
+
 def test_live_skips_placement_when_protective_cancel_fails():
     cfg = p.configure_tail5()
 
@@ -451,6 +491,36 @@ def test_live_mode_refuses_corrupt_state_before_client_creation():
         assert os.path.exists(state_path)
 
 
+@_isolated_runtime_config
+def test_live_mode_refuses_structurally_invalid_state_before_client_creation():
+    with tempfile.TemporaryDirectory() as td:
+        state_path = os.path.join(td, 'live-state.json')
+        with open(state_path, 'w') as fh:
+            json.dump(dict(last_trade_ts=0, tok_pairs=['not-a-map']), fh)
+
+        saved = (lc.live_forward_gate_status, lc.conclusion_ready,
+                 live.require_live_unlocked, live.build_client)
+        clients = []
+        try:
+            lc.live_forward_gate_status = lambda *a, **k: (True, '')
+            lc.conclusion_ready = lambda *a, **k: (True, '')
+            live.require_live_unlocked = lambda: None
+            live.build_client = lambda *a, **k: clients.append(1)
+            try:
+                lc.main(['--profile', 'b', '--state-path', state_path,
+                         '--live', '--confirm-live'])
+            except SystemExit as exc:
+                assert exc.code == 2
+            else:
+                raise AssertionError('live mode accepted invalid state structure')
+        finally:
+            (lc.live_forward_gate_status, lc.conclusion_ready,
+             live.require_live_unlocked, live.build_client) = saved
+
+        assert clients == []
+        assert os.path.exists(state_path)
+
+
 def test_live_lock_is_exclusive():
     tmp = tempfile.TemporaryDirectory()
     try:
@@ -500,11 +570,13 @@ def main():
     test_summary_reports_counts_not_quote_lists()
     test_context_loader_is_incremental_and_keeps_latest_book()
     test_dry_run_reloads_context_each_cycle()
+    test_dry_run_reloads_paper_inventory_each_cycle()
     test_live_skips_placement_when_protective_cancel_fails()
     test_live_mode_refuses_without_ready_conclusion()
     test_live_forward_gate_requires_explicit_profile_and_both_stages()
     test_live_mode_refuses_profile_override_before_client_creation()
     test_live_mode_refuses_corrupt_state_before_client_creation()
+    test_live_mode_refuses_structurally_invalid_state_before_client_creation()
     test_live_lock_is_exclusive()
     print('combined live executor tests: OK')
 
