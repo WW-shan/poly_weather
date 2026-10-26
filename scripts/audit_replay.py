@@ -249,7 +249,18 @@ def audit_file(path, amap=None, event_of=None, resolution_times=None,
 
         # Every maker quote must be a legal post-only tick price below the ask
         # at the book snapshot that created it.  Completion legs are taker
-        # fills at the ask and are intentionally exempt.
+        # fills at the ask, so the maker tick/cross checks do not apply -- but
+        # the book freshness check does, for both causes.
+        fill_ts = print_ts if print_ts is not None else fill.get('ts')
+        qts = fill.get('quote_book_ts')
+        quote_age = None
+        if qts is not None and fill_ts is not None:
+            age = float(fill_ts) - float(qts)
+            quote_age = age
+            if age < -1e-9:
+                errors.append(f'fill uses future quote book {fill!r}')
+            elif age > max_book_age + 1e-6:
+                errors.append(f'quote book too old at fill {fill!r}')
         if cause != 'completion':
             tick = fill.get('tick')
             if tick is not None:
@@ -263,19 +274,27 @@ def audit_file(path, amap=None, event_of=None, resolution_times=None,
             qask = fill.get('quote_ask')
             if qask is not None and px >= float(qask) - 1e-12:
                 errors.append(f'maker price crosses quote ask {fill!r}')
-            qts = fill.get('quote_book_ts')
-            if qts is not None and print_ts is not None:
-                age = float(print_ts) - float(qts)
-                if age < -1e-9:
-                    errors.append(f'fill uses future quote book {fill!r}')
-                elif age > max_book_age + 1e-6:
-                    errors.append(f'quote book too old at fill {fill!r}')
             pp = fill.get('print_price')
             ps = fill.get('print_side')
             if pp is not None and ps in ('SELL', 'BUY'):
                 threshold = float(pp) if ps == 'SELL' else 1.0 - float(pp)
                 if px + 1e-9 < threshold:
                     errors.append(f'maker price worse than print {fill!r}')
+        else:
+            # A completion is a taker lift at the displayed opposite ask.  The
+            # recorded ask must be the fill price, and the recorded age must
+            # agree with the book timestamp when both are present.
+            if qts is None:
+                errors.append(f'completion lacks quote book ts {fill!r}')
+            qask = fill.get('quote_ask')
+            if qask is None:
+                errors.append(f'completion lacks quote ask {fill!r}')
+            elif abs(px - float(qask)) > TOL:
+                errors.append(f'completion price != quote ask {fill!r}')
+            recorded_age = fill.get('quote_age')
+            if (recorded_age is not None and quote_age is not None
+                    and abs(float(recorded_age) - quote_age) > TOL):
+                errors.append(f'completion quote age mismatch {fill!r}')
 
         p = pos[cond]
         p[leg] += size

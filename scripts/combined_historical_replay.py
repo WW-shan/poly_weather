@@ -13,6 +13,7 @@ historical ``pyes_ledger``; the default remains ungated so the older research
 runs stay reproducible.
 """
 import argparse
+import hashlib
 import json
 import os
 import sys
@@ -37,6 +38,17 @@ CFG_VIEW_KEYS = (
     'no_pair_completion', 'allow_single_leg_init', 'pair_completion_only',
     'no_continuation', 'no_continuation_max_no', 'no_continuation_size',
     'exclude_threshold')
+
+
+def file_sha256(path):
+    """SHA256 of a replay input, or None when the input is absent."""
+    if not path:
+        return None
+    digest = hashlib.sha256()
+    with open(path, 'rb') as fh:
+        for chunk in iter(lambda: fh.read(1024 * 1024), b''):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
 def cfg_view(cfg):
@@ -185,6 +197,7 @@ def main():
     tok, vol, tick, ends, keep = psr.load_meta(a.family,
                                                 a.universe_hist_file)
     vol_hist = psr.load_vol_history(a.universe_hist_file)
+    allow = None
     if a.allow_file:
         allow = psr.load_allow_conditions(a.allow_file)
         keep &= allow
@@ -339,6 +352,9 @@ def main():
                     low_min_hours=a.low_min_hours,
                     low_max_hours=a.low_max_hours,
                     settle_cutoff=a.settle_cutoff, max_end=a.max_end,
+                    allow_file=a.allow_file,
+                    allow_file_sha256=file_sha256(a.allow_file),
+                    allow_conditions=(len(allow) if allow is not None else None),
                     resolution_times=a.resolution_times,
                     book_age=a.book_age,
                     mark_max_age=a.mark_max_age,

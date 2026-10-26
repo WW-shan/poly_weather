@@ -113,7 +113,17 @@ def main():
     assert shadow.complete_naked(st, fh, {'c1': dict(yes_bid=0.28, yes_ask=0.32, no_bid=0.63, no_ask=0.65)},
                                  {}, 1000.0) == 0.0
 
-    print("test_flatten: all 10 cases passed")
+    # 11) complete_naked: a displayed zero ask depth is not infinite liquidity.
+    st = dict(cash=100.0, realized=0.0, merged_sets=0.0,
+              positions={'c1': dict(yes=5.0, no=0.0, yes_cost=1.5, no_cost=0.0)})
+    fh = io.StringIO()
+    assert shadow.complete_naked(
+        st, fh, {'c1': dict(yes_bid=0.28, yes_ask=0.32, no_bid=0.63,
+                            no_ask=0.65, no_ask_sz=0)},
+        {'complete_naked': True}, 1000.0) == 0.0
+    assert st['positions']['c1']['no'] == 0.0 and st['cash'] == 100.0
+
+    print("test_flatten: all 11 cases passed")
 
 
 if __name__ == '__main__':

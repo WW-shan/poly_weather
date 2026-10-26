@@ -114,7 +114,7 @@ def main(days=14):
         seen.add(e['slug'])
         rows.append(dict(slug=e['slug'], kind=kind, city=city_slug, date=date, grid=v,
                          winner=wb, center=center, delta=round(center - v, 2)))
-    json.dump(rows, open('data/weather/calib.jsonl', 'w'), indent=0)
+    json.dump(rows, open('data/weather/calib.json', 'w'), indent=0)
     print(f"samples: {len(rows)}  (last {days} days, closed events)")
     if not rows: return
     # unit-normalise Fahrenheit markets into C for the delta (bucket centre is already in C for F-labelled? no)

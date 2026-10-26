@@ -3,10 +3,12 @@
 import os
 import sys
 import collections
+import hashlib
 import json
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import pair_shadow_replay as pr
+import combined_historical_replay as chr
 
 
 def test_event_key_strips_bucket_suffix():
@@ -370,6 +372,60 @@ def test_completion_leg_is_not_capped_by_base_size():
         complete_max_cost=0.99, quote_fn=quote_fn)
     no_fills = [f for f in out['fill_log'] if f['leg'] == 'no']
     assert no_fills and no_fills[0]['size'] == 300.0, out['fill_log']
+
+
+def test_completion_skips_stale_book():
+    """A taker completion cannot use a book older than ``book_age``."""
+    cond, yes, no = 'c', 'Y', 'N'
+
+    def quote_fn(books, tok, vol, pys, st, tick, remaining, max_quotes):
+        return [dict(cond=cond, leg='yes', price=0.40, size=10.0,
+                     tick=0.01)]
+
+    # The only book is 1000s old by the time the print arrives.  The maker
+    # fill is still processed (it has its own print provenance), but the
+    # completion leg must not assume the stale ask is still available.
+    book = dict(ts=1000, cond=cond, slug='x', yes_bid=0.40, yes_ask=0.44,
+                no_bid=0.54, no_ask=0.55, yes_bid_sz=100, no_bid_sz=100,
+                yes_ask_sz=100, no_ask_sz=100)
+    prints = [dict(ts=2001, cond=cond, asset=yes, side='SELL',
+                   price=0.40, size=10.0)]
+    out = pr.simulate(
+        {cond: (yes, no)}, {cond: 1000}, {cond: 0.01}, {cond: 3000},
+        prints, [book], {yes: (cond, 'yes'), no: (cond, 'no')},
+        1000, 2060, 0.0, size=200.0, improve=0, queue=False,
+        min_leg=0.80, max_leg=0.95, max_yes_mid=0.97, complete_naked=True,
+        complete_max_cost=0.99, book_age=300, quote_fn=quote_fn)
+    assert [f['cause'] for f in out['fill_log']] == ['maker'], out['fill_log']
+
+
+def test_completion_respects_zero_ask_depth():
+    """A fresh quote with zero displayed ask size cannot fill a completion."""
+    cond, yes, no = 'c', 'Y', 'N'
+
+    def quote_fn(books, tok, vol, pys, st, tick, remaining, max_quotes):
+        return [dict(cond=cond, leg='yes', price=0.40, size=10.0,
+                     tick=0.01)]
+
+    book = dict(ts=1000, cond=cond, slug='x', yes_bid=0.40, yes_ask=0.44,
+                no_bid=0.54, no_ask=0.55, yes_bid_sz=100, no_bid_sz=100,
+                yes_ask_sz=100, no_ask_sz=0)
+    prints = [dict(ts=1001, cond=cond, asset=yes, side='SELL',
+                   price=0.40, size=10.0)]
+    out = pr.simulate(
+        {cond: (yes, no)}, {cond: 1000}, {cond: 0.01}, {cond: 2000},
+        prints, [book], {yes: (cond, 'yes'), no: (cond, 'no')},
+        1000, 1060, 0.0, size=200.0, improve=0, queue=False,
+        min_leg=0.80, max_leg=0.95, max_yes_mid=0.97, complete_naked=True,
+        complete_max_cost=0.99, book_age=300, quote_fn=quote_fn)
+    assert [f['cause'] for f in out['fill_log']] == ['maker'], out['fill_log']
+
+
+def test_allow_file_hash_is_recorded(tmp_path):
+    path = tmp_path / 'allow.json'
+    path.write_text(json.dumps({'conditions': ['0xABC']}))
+    assert chr.file_sha256(str(path)) == hashlib.sha256(path.read_bytes()).hexdigest()
+    assert chr.file_sha256(None) is None
 
 
 def test_print_sweep_preserves_same_wallet_total(monkeypatch):

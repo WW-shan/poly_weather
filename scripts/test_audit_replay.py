@@ -128,6 +128,31 @@ def test_audit_rejects_maker_cross_and_off_tick(tmp_path):
     assert any('off-tick' in e for e in result['errors']), result
 
 
+def test_audit_rejects_stale_completion_quote(tmp_path):
+    payload = _payload()
+    ts = payload['fills'][0]['ts']
+    payload['fills'] = [dict(
+        cond='c', leg='no', price=0.55, size=10.0, ts=ts,
+        cause='completion', quote_ask=0.55,
+        quote_book_ts=ts - 1000.0, quote_age=1000.0)]
+    p = tmp_path / 'replay.json'
+    p.write_text(json.dumps(payload))
+    result = ar.audit_file(str(p), amap={}, event_of={})
+    assert any('quote book too old' in e for e in result['errors']), result
+
+
+def test_audit_requires_completion_quote_book(tmp_path):
+    payload = _payload()
+    ts = payload['fills'][0]['ts']
+    payload['fills'] = [dict(
+        cond='c', leg='no', price=0.55, size=10.0, ts=ts,
+        cause='completion', quote_ask=0.55)]
+    p = tmp_path / 'replay.json'
+    p.write_text(json.dumps(payload))
+    result = ar.audit_file(str(p), amap={}, event_of={})
+    assert any('lacks quote book ts' in e for e in result['errors']), result
+
+
 def _residual_payload(mark_pnl, stale_mark_pnl, mark_age, max_age=300):
     start = '2026-10-14T12:00:00Z'
     end = '2026-10-15T12:00:00Z'

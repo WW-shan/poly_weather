@@ -902,6 +902,15 @@ def complete_naked(st, events_fh, books, cfg, now=None):
             continue
         if opp_ask <= 0 or opp_ask >= 1:
             continue
+        ask_sz_raw = b.get(opp + '_ask_sz')
+        if ask_sz_raw is not None:
+            try:
+                ask_sz = float(ask_sz_raw)
+            except (TypeError, ValueError):
+                continue
+            if not (ask_sz > 0):
+                continue
+            qty = min(qty, ask_sz)
         held_avg = (pos.get(leg + '_cost', 0.0) / pos.get(leg)) if pos.get(leg) else 0.0
         if held_avg + opp_ask > 1 - min_edge:
             continue

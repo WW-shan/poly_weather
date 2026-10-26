@@ -653,11 +653,16 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
             ask size caps each take so the replay does not assume infinite depth.
             """
             nonlocal buy_cost, buy_sh, fill_n, max_inv_cost, min_cash
+            fresh = fresh_books(latest, t, book_age)
             for cond, pos in list(st['positions'].items()):
                 y, n = pos['yes'], pos['no']
                 if abs(y - n) <= 1e-9:
                     continue
-                b = latest.get(cond)
+                # A completion is a taker fill against the opposite ask.  It
+                # must use the same freshness gate as maker quotes: a stale
+                # book cannot justify a fill at a price that may no longer be
+                # available.
+                b = fresh.get(cond)
                 if not b:
                     continue
                 held = 'yes' if y > n else 'no'
@@ -670,7 +675,16 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                     continue
                 if ask <= 0 or held_avg + ask > complete_max_cost + 1e-12:
                     continue
-                ask_sz = float(b.get(opp + '_ask_sz') or qty)
+                ask_sz_raw = b.get(opp + '_ask_sz')
+                if ask_sz_raw is None:
+                    ask_sz = qty
+                else:
+                    try:
+                        ask_sz = float(ask_sz_raw)
+                    except (TypeError, ValueError):
+                        continue
+                    if not (ask_sz > 0):
+                        continue
                 # The completion taker is sized by the naked position and the
                 # displayed ask depth, not by the quote-engine base size.  The
                 # latter capped low-s300 completion legs at 200 shares.
