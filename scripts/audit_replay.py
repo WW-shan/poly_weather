@@ -164,7 +164,7 @@ def causal_tick_error(fill, tick_hist):
 
 def audit_file(path, amap=None, event_of=None, resolution_times=None,
                print_index=None, end_of=None, mark_books=None,
-               settled_cache=None, tick_hist=None):
+               settled_cache=None, tick_hist=None, late_print_keys=None):
     d = json.load(open(path, encoding='utf-8'))
     fills = d.get('fills') or []
     settled = d.get('settled') or {}
@@ -353,6 +353,15 @@ def audit_file(path, amap=None, event_of=None, resolution_times=None,
         mapped = amap.get(asset)
         if mapped and mapped[0].lower() != str(cond).lower():
             errors.append(f'asset/condition mismatch {fill!r}')
+        if late_print_keys and fill.get('cause') == 'maker':
+            try:
+                late_key = (round(float(fill.get('print_ts')), 9), asset,
+                            str(fill.get('wallet') or '').lower(),
+                            str(fill.get('print_side') or ''))
+            except (TypeError, ValueError):
+                late_key = None
+            if late_key in late_print_keys:
+                errors.append(f'fill uses a paper-invisible late print {late_key!r}')
         key = (round(ts, 9), asset, str(fill.get('wallet') or '').lower(),
                str(fill.get('side') or ''), round(px, 12), round(size, 12))
         if key in seen:
@@ -698,6 +707,29 @@ def main():
                         if a.resolution_times else None)
     settled_cache = (json.load(open(a.settled_file, encoding='utf-8'))
                      if a.settled_file else None)
+    late_by_cfg = {}
+    late_pair_by_path = {}
+    for path in paths:
+        try:
+            cfg = (json.load(open(path, encoding='utf-8')).get('config') or {})
+        except Exception:
+            continue
+        if not cfg.get('paper_arrival_filter'):
+            continue
+        gt_path = cfg.get('gt_file') or (a.prints[0] if a.prints else
+                                         'data/tape/gt.jsonl')
+        trades_path = (cfg.get('trades_file') or
+                       (a.prints[1] if a.prints and len(a.prints) > 1 else
+                        'data/tape/trades.jsonl'))
+        pair = (gt_path, trades_path,
+                float(cfg.get('print_late_seconds') or 7200))
+        late_pair_by_path[path] = pair
+        if pair not in late_by_cfg:
+            late_by_cfg[pair] = psr.late_gt_print_keys(
+                gt_path, 0, float('inf'), realtime_paths=(trades_path,),
+                late_seconds=pair[2])
+            print(f'late-print audit: {len(late_by_cfg[pair]):,} keys from '
+                  f'{gt_path}', flush=True)
     books_by_path = {}
     if not a.no_mark_check:
         requests = collections.defaultdict(set)
@@ -736,7 +768,9 @@ def main():
                             mark_books=(None if a.no_mark_check or path not in cutoffs
                                         else books_by_path.get(cutoffs[path], {})),
                             settled_cache=settled_cache,
-                            tick_hist=tick_hist)
+                            tick_hist=tick_hist,
+                            late_print_keys=late_by_cfg.get(
+                                late_pair_by_path.get(path)))
         results.append(result)
         status = 'OK' if not result['errors'] else f"FAIL ({len(result['errors'])})"
         print(f"[{status}] {path}")

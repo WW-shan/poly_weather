@@ -351,11 +351,93 @@ def latest_books_at(books, cutoff):
     return out
 
 
-def load_prints(start, end, keep, amap, paths=None):
+def _print_key(p):
+    """Economic taker-sweep identity used by paper/live print matching."""
+    try:
+        ts = float(p['ts'])
+    except (KeyError, TypeError, ValueError):
+        return None
+    return (ts, str(p.get('asset') or p.get('cond') or ''),
+            str(p.get('wallet') or '').lower(), str(p.get('side') or ''))
+
+
+def late_gt_print_keys(gt_path, start, end, realtime_paths=(), late_seconds=7200):
+    """Keys the paper desk could not have seen within ``late_seconds``.
+
+    ``gt.jsonl`` is written in per-market fetch batches.  A line has no ingest
+    timestamp, so the batch's maximum trade timestamp is a lower bound on when
+    the batch was fetched: every row in that batch was already available.
+    If that lower bound is more than ``late_seconds`` after a row's trade time,
+    the row was provably invisible to the paper desk's 2h late-print filter.
+
+    A matching key in the real-time ``trades.jsonl`` feed is never treated as
+    late.  This is deliberately conservative: rows without proof of lateness
+    are retained, and unknown arrival times are not invented.
+    """
+    if not gt_path or not os.path.exists(gt_path):
+        return set()
+    start, end, late_seconds = float(start), float(end), float(late_seconds)
+
+    realtime = set()
+    for path in realtime_paths:
+        if not path or not os.path.exists(path):
+            continue
+        with open(path, encoding='utf-8') as fh:
+            for line in fh:
+                try:
+                    key = _print_key(json.loads(line))
+                except (TypeError, ValueError, json.JSONDecodeError):
+                    continue
+                if key is not None:
+                    realtime.add(key)
+
+    late, ontime = set(), set()
+    block = []
+    block_max = None
+    block_cond = None
+
+    def finish_block():
+        nonlocal block, block_max, block_cond
+        if block_max is not None:
+            for key, ts in block:
+                if block_max - ts > late_seconds:
+                    late.add(key)
+                else:
+                    ontime.add(key)
+        block = []
+        block_max = None
+
+    with open(gt_path, encoding='utf-8') as fh:
+        for line in fh:
+            try:
+                p = json.loads(line)
+                ts = float(p['ts'])
+            except (KeyError, TypeError, ValueError, json.JSONDecodeError):
+                continue
+            cond = str(p.get('cond') or '')
+            if block_cond is not None and cond != block_cond:
+                finish_block()
+            block_cond = cond
+            block_max = ts if block_max is None else max(block_max, ts)
+            if start <= ts < end:
+                key = _print_key(p)
+                if key is not None:
+                    block.append((key, ts))
+    finish_block()
+    return late - ontime - realtime
+
+
+def load_prints(start, end, keep, amap, paths=None,
+                paper_arrival_filter=False, print_late_seconds=7200):
     out = []
     paths = paths or ('data/tape/gt.jsonl', 'data/tape/trades.jsonl')
+    late = (late_gt_print_keys(paths[0], start, end, realtime_paths=paths[1:],
+                               late_seconds=print_late_seconds)
+            if paper_arrival_filter else set())
     for p in fm.load_prints(*paths, amap=amap):
         if p.get('ts', 0) < start or p.get('ts', 0) >= end:
+            continue
+        if late and _print_key(p) in late:
             continue
         x = amap.get(p.get('asset'))
         if x and x[0] in keep:

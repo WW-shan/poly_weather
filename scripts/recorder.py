@@ -8,6 +8,7 @@ Records, on a loop:
 Output:
   data/tape/books.jsonl    one line per bucket per book snapshot
   data/tape/trades.jsonl   one line per executed trade in a target market
+                           (ingest_ts is stamped after each feed fetch)
   data/tape/universe.json  the token universe being tracked
 
 This is the raw material for measuring the maker fill rate `r`, the one
@@ -286,6 +287,7 @@ def poll_extra_trades(extra, fh, state, limit=500, window=86400, budget=None):
         d = fetch(f"{DATA}/trades?market={r['conditionId']}&limit={limit}",
                   force=True, timeout=max(1, min(30, left)),
                   tries=1 if budget is not None else 3)
+        ingest_ts = int(time.time())
         for raw in d or []:
             t = normalize_trade(raw)
             if t is None:
@@ -309,7 +311,8 @@ def poll_extra_trades(extra, fh, state, limit=500, window=86400, budget=None):
             seen.add(k)
             fh.write(json.dumps(dict(ts=ts, cond=r['conditionId'], price=t['price'],
                 size=t['size'], side=t['side'], asset=t['asset'],
-                wallet=t.get('wallet'), bucket=r.get('bucket') or '')) + chr(10))
+                wallet=t.get('wallet'), bucket=r.get('bucket') or '',
+                ingest_ts=ingest_ts)) + chr(10))
             added += 1
     fh.flush()
     return added
@@ -344,6 +347,7 @@ def poll_trades(uni, fh, state, max_pages=2, window=1800, extra=None,
         if not d: break
         if not isinstance(d, list):
             break
+        ingest_ts = int(time.time())
         for raw in d:
             t = normalize_trade(raw)
             if t is None:
@@ -365,7 +369,8 @@ def poll_trades(uni, fh, state, max_pages=2, window=1800, extra=None,
             seen.add(k)
             target.write(json.dumps(dict(ts=t['ts'], cond=cid, price=t['price'],
                 size=t['size'], side=t['side'], asset=t['asset'],
-                wallet=t.get('wallet'), bucket=row.get('bucket') or '')) + chr(10))
+                wallet=t.get('wallet'), bucket=row.get('bucket') or '',
+                ingest_ts=ingest_ts)) + chr(10))
             added += 1
         if len(d) < 500: break
     fh.flush()

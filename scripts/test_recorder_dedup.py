@@ -27,6 +27,19 @@ def test_poll_trades_keeps_distinct_wallets(monkeypatch):
     assert recorder.poll_trades(uni, fh, state, max_pages=1) == 0
 
 
+def test_poll_trades_stamps_ingest_ts(monkeypatch):
+    now = int(time.time())
+    rows = [_row(now, '0xW1')]
+    monkeypatch.setattr(recorder, 'fetch', lambda *a, **k: rows)
+    fh = io.StringIO()
+    before = int(time.time())
+    uni = [dict(conditionId='C1', bucket='b', yes='A1', no='A2')]
+    assert recorder.poll_trades(uni, fh, {}, max_pages=1) == 1
+    after = int(time.time())
+    row = json.loads(fh.getvalue())
+    assert before <= row['ingest_ts'] <= after
+
+
 def test_poll_extra_trades_keeps_distinct_wallets(monkeypatch):
     now = int(time.time())
     rows = [_row(now, '0xW1'), _row(now, '0xW2')]

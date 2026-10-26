@@ -13,6 +13,9 @@ market prints far fewer than 500 trades between visits.
 
   data/tape/gt.jsonl   one JSON line per trade
                        (dedup key: ts/cond/asset/price/size/side/wallet)
+                       Each row also carries ingest_ts, stamped when this
+                       market's fetch completed.  It is provenance only and
+                       is not part of the dedup key.
 
 Run:  python3 scripts/sweeper.py --minutes 1440 --workers 4
 """
@@ -89,11 +92,12 @@ def run_cycle(ex, uni, fh, seen, a):
         except Exception:
             errs += 1; continue
         done += 1
+        ingest_ts = int(time.time())
         for t in trades:
             k = _pkey(t)
             if k in seen: continue
             seen.add(k)
-            fh.write(json.dumps(t) + chr(10))
+            fh.write(json.dumps(dict(t, ingest_ts=ingest_ts)) + chr(10))
             added += 1
         if done % 200 == 0:
             fh.flush()

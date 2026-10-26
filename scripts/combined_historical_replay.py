@@ -205,6 +205,12 @@ def main():
                          '(wallet, asset, side, second); canonical paper/live '
                          'model. Without it every raw row is an optimistic '
                          'per-print upper bound.')
+    ap.add_argument('--paper-arrival-filter', action='store_true',
+                    help='drop gt-only sweeps whose fetch batch proves they '
+                         'arrived after --print-late-seconds; matching rows '
+                         'seen in the real-time trades tape are retained')
+    ap.add_argument('--print-late-seconds', type=float, default=7200.0,
+                    help='paper/live late-print cutoff (default 7200s)')
     ap.add_argument('--gate', action='store_true',
                     help='require historical weather p_yes and apply the same '
                          'value/contested-band gate as the live desk')
@@ -237,8 +243,10 @@ def main():
                            path=a.books_file)
     amap = fm.asset_map(paths=(a.universe_file, a.universe_hist_file,
                                a.universe_old_file))
-    prints = psr.load_prints(start, end, keep, amap,
-                             paths=(a.gt_file, a.trades_file))
+    prints = psr.load_prints(
+        start, end, keep, amap, paths=(a.gt_file, a.trades_file),
+        paper_arrival_filter=a.paper_arrival_filter,
+        print_late_seconds=a.print_late_seconds)
     pyes = (psr.load_pyes(start, end, keep, path=a.pyes_file)
             if a.gate else None)
     print(f'window {a.start} .. {a.end}: {len(books):,} books, '
@@ -410,6 +418,8 @@ def main():
                                        else resolution_times is not None),
                     settle_grace=a.settle_grace,
                     print_dedup_ts_cond=a.print_dedup_ts_cond,
+                    paper_arrival_filter=a.paper_arrival_filter,
+                    print_late_seconds=a.print_late_seconds,
                     vol24_lookup='causal_universe_hist_at_cycle',
                     vol_history_file=a.universe_hist_file,
                     tick_lookup='causal_universe_hist_at_cycle',

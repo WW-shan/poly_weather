@@ -1280,6 +1280,40 @@ def test_tick_history_is_causal(tmp_path):
     assert pr.tick_at(hist, 'missing', 1060) == 0.001
 
 
+def test_paper_arrival_filter_drops_only_late_gt_only_prints(tmp_path):
+    """The paper tail drops a print only after >2h, not merely because a
+    sweeper block's later rows make the block look old."""
+    gt = tmp_path / 'gt.jsonl'
+    trades = tmp_path / 'trades.jsonl'
+
+    def row(ts, cond, asset, wallet='w1', side='SELL', price=0.4, size=10):
+        return dict(ts=ts, cond=cond, asset=asset, wallet=wallet, side=side,
+                    price=price, size=size)
+
+    gt_rows = [
+        row(100, 'a', 'late'),
+        row(10000, 'a', 'noise-a'),           # block fetched >2h after ts=100
+        row(20000, 'b', 'fresh'),
+        row(20010, 'b', 'noise-b'),
+        row(30000, 'a', 'realtime'),
+        row(38000, 'a', 'noise-a2'),
+    ]
+    trade_rows = [row(30000, 'a', 'realtime')]
+    gt.write_text('\n'.join(json.dumps(r) for r in gt_rows) + '\n')
+    trades.write_text('\n'.join(json.dumps(r) for r in trade_rows) + '\n')
+    amap = {'late': ('a', 'yes'), 'fresh': ('b', 'yes'),
+            'realtime': ('a', 'yes')}
+
+    plain = pr.load_prints(0, 40000, {'a', 'b'}, amap,
+                           paths=(str(gt), str(trades)))
+    filtered = pr.load_prints(
+        0, 40000, {'a', 'b'}, amap, paths=(str(gt), str(trades)),
+        paper_arrival_filter=True, print_late_seconds=7200)
+
+    assert {p['asset'] for p in plain} == {'late', 'fresh', 'realtime'}
+    assert {p['asset'] for p in filtered} == {'fresh', 'realtime'}
+
+
 def test_simulate_uses_causal_tick_not_final_tick(tmp_path):
     cond, yes, no = 'c', 'Y', 'N'
     seen = []

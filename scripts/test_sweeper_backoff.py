@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Regression: the sweeper must not spin while pmlib's breaker is open."""
+import io
+import json
 import os
 import sys
+from concurrent.futures import ThreadPoolExecutor
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import sweeper
@@ -73,6 +76,23 @@ def test_sweep_market_skips_malformed_rows(monkeypatch):
     _row, trades = sweeper.sweep_market(row, 0, 0)
     assert len(trades) == 1 and trades[0]['wallet'] == 'w1', trades
     print('sweeper skips malformed rows          : OK')
+
+
+def test_run_cycle_stamps_ingest_ts(monkeypatch):
+    row = dict(conditionId='0xabc', bucket='b', event='e',
+               yes='ours', no='other')
+    trade = dict(ts=200, cond='0xabc', asset='ours', price=0.5, size=5,
+                 side='BUY', wallet='w1', bucket='b', event='e')
+    monkeypatch.setattr(sweeper, 'sweep_market',
+                        lambda *args, **kwargs: (row, [dict(trade)]))
+    a = type('Args', (), dict(hours=6.0, workers=1))()
+    fh = io.StringIO()
+    with ThreadPoolExecutor(max_workers=1) as ex:
+        added, _done, errs, _dt = sweeper.run_cycle(
+            ex, [row], fh, set(), a)
+    assert (added, errs) == (1, 0)
+    out = json.loads(fh.getvalue())
+    assert out['ingest_ts'] > 0
 
 
 if __name__ == '__main__':
