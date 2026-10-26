@@ -42,6 +42,14 @@ def main():
     assert abs(st['positions'][c1]['yes_cost'] + st['positions'][c2]['yes_cost'] - 150.0) < 1e-9
     print('event cap: same event capped, other event open  : OK')
 
+    # A malformed/undersized planner row must not reach the exchange.
+    kept, trimmed = sh.cap_rows_by_event(
+        [dict(cond=c1, leg='yes', price=0.5, size=1.0)],
+        {}, {}, 500.0, min_size=5.0)
+    assert kept == [], kept
+    assert trimmed and trimmed[0]['reason'] == 'below_min_size', trimmed
+    print('event cap: sub-min row dropped                  : OK')
+
 
 if __name__ == '__main__':
     main()

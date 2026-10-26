@@ -301,6 +301,10 @@ def cap_rows_by_event(rows, positions, books, max_event, min_size=5.0,
         price = float(row.get('price') or 0.0)
         size = float(row.get('size') or 0.0)
         room = max(0.0, float(max_event) - costs.get(ev, 0.0))
+        if size < float(min_size) - 1e-9:
+            trimmed.append(dict(row, event=ev, room=round(room, 6),
+                                reason='below_min_size'))
+            continue
         cost = price * size
         if size > 0 and cost <= room + 1e-9:
             kept.append(row)
