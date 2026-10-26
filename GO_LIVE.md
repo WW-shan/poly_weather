@@ -759,8 +759,9 @@ python3 scripts/live.py \
   窗口内结算、`endDate+3600s` 宽限、paper 2h 迟到成交可见性、完整
   resolution 补充和完整 highest-temperature universe 后的 37/37 权威重跑；旧 allow-list 证据隔离到
   `_quarantine_2026-10-26/pre_fulluniverse_2026-10-26/`；旧 tickcausal 目录隔离到
-  `pre_paper_arrival/`；前两版 10-27 目录分别隔离到
-  `_quarantine_2026-10-27/pre_tick_cash/` 和 `pre_gracesettle/`）。
+  `pre_paper_arrival/`；更早的 10-27 目录分别隔离到
+  `_quarantine_2026-10-27/pre_tick_cash/`、`pre_gracesettle/` 和
+  `pre_resolutionfix/`）。
   最终重跑修复 final residual 提前于 `endDate+3600s` 结算（仅
   `strict__b__16`，realized/total 各多计 +$4.46869）以及盘中午间权益使用
   过期盘口；37/37 独立审计、现金对账和 pair-cap/settle-grace 检查通过。

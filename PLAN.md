@@ -2112,7 +2112,9 @@ RunAtLoad+KeepAlive)托管,跨登录/重启自动拉起;`nohup ... &` 在本机�
    history、报价/结算顺序、同周期合并时序、窗口内结算、paper 2h 可见性
    和补充 settlement 快照，以及 `endDate+3600s` 结算宽限和 fresh-book
    午间权益修复；37/37 独立审计 0 errors。旧 tickprovenance 目录在
-   `_quarantine_2026-10-27/pre_gracesettle/`；旧 allow-list 版本在
+   `_quarantine_2026-10-27/pre_gracesettle/`；上一版 gracesettle 在
+   `_quarantine_2026-10-27/pre_resolutionfix/`，当前 resolution-fixed
+   证据只改变 48h/72h `b23_oos` 各 +$28.50；旧 allow-list 版本在
    `_quarantine_2026-10-26/pre_fulluniverse_2026-10-26/`，旧 tickcausal 结果在
    `_quarantine_2026-10-26/pre_paper_arrival/`，只作历史对照。新 B paper
    已用空账本和 2x 配置启动，旧 1x 账本在

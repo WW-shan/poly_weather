@@ -950,7 +950,10 @@ history、报价/结算顺序、同周期合并时序、窗口内结算、sweepe
 旧 tickcausal 目录已隔离到
 `data/research/_quarantine_2026-10-26/pre_paper_arrival/final_audit_2026-10-26_frozen_tickcausal/`；
 上一版 tickprovenance 已隔离到 `_quarantine_2026-10-27/pre_gracesettle/`；
-更早的 cycle/settle、max_mid 和 pairfix 目录保留在同级 `pre_*` 目录。
+上一版 gracesettle 已隔离到 `_quarantine_2026-10-27/pre_resolutionfix/`。
+当前 resolution-fixed 证据只改变 48h/72h `b23_oos`（各 +$28.50），其余
+口径和 maxDD 不变。更早的 cycle/settle、max_mid 和 pairfix 目录保留在同级
+`pre_*` 目录。
 旧 `final_audit_2026-10-26_frozen/` 已隔离到
 `data/research/_quarantine_2026-10-26/pre_fresh_mark/`。
 ### 为什么仍是 NO-GO

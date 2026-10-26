@@ -17864,9 +17864,11 @@ fill sweep（27 条 payload fill）只在 `gt.jsonl` 中晚于成交 2 小时到
 全部一致且无缺失、0 笔违反 2h 可见性。旧 tickcausal 目录已隔离到
 `data/research/_quarantine_2026-10-26/pre_paper_arrival/final_audit_2026-10-26_frozen_tickcausal/`；
 上一版 tickprovenance 已隔离到
-`data/research/_quarantine_2026-10-27/pre_gracesettle/`；
-更早的 cycle/settle、max_mid、`vol24`、pairfix 和 fresh-mark 目录仍在各自
-`pre_*` 目录。
+`data/research/_quarantine_2026-10-27/pre_gracesettle/`；上一版 gracesettle
+隔离到 `data/research/_quarantine_2026-10-27/pre_resolutionfix/`。当前
+resolution-fixed 证据只改变 48h/72h `b23_oos`（各 +$28.50），严格口径和
+maxDD 不变。更早的 cycle/settle、max_mid、`vol24`、pairfix 和 fresh-mark
+目录仍在各自 `pre_*` 目录。
 
 **严格窗口 end（24h 窗口基本未结算，不能把 mark 当 realized）：**
 
