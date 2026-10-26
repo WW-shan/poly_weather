@@ -244,6 +244,15 @@ def audit_file(path, amap=None, event_of=None, resolution_times=None,
     filled_by_print_wallet = collections.defaultdict(float)
     pos = collections.defaultdict(lambda: dict(
         yes=0.0, no=0.0, yes_cost=0.0, no_cost=0.0))
+    try:
+        pair_cap = (float(cfg['pair_cap'])
+                    if cfg.get('pair_cap') is not None else None)
+        if pair_cap is not None and (not math.isfinite(pair_cap)
+                                     or not 0.0 <= pair_cap <= 1.0):
+            raise ValueError('must be finite and within [0, 1]')
+    except (TypeError, ValueError) as exc:
+        errors.append(f'invalid pair_cap {cfg.get("pair_cap")!r}: {exc}')
+        pair_cap = None
     buy_sh = buy_cost = 0.0
     merge_pnl = merged_cost = merged_sets = 0.0
     max_inv = max_event = 0.0
@@ -253,7 +262,14 @@ def audit_file(path, amap=None, event_of=None, resolution_times=None,
     intra_settle_no_pnl = 0.0
     settle_events = sorted(settle_log, key=lambda e: float(e.get('ts', 0)))
     settle_i = 0
-    settle_grace = float(cfg.get('settle_grace') or 3600.0)
+    try:
+        settle_grace = (float(cfg['settle_grace'])
+                        if cfg.get('settle_grace') is not None else 3600.0)
+        if not math.isfinite(settle_grace) or settle_grace < 0:
+            raise ValueError('must be finite and >= 0')
+    except (TypeError, ValueError) as exc:
+        errors.append(f'invalid settle_grace {cfg.get("settle_grace")!r}: {exc}')
+        settle_grace = 3600.0
 
     def refresh_max():
         nonlocal max_inv, max_event
@@ -420,6 +436,16 @@ def audit_file(path, amap=None, event_of=None, resolution_times=None,
 
         cause = fill.get('cause')
         print_ts = fill.get('print_ts')
+        if cause != 'completion' and pair_cap is not None:
+            opp = 'no' if leg == 'yes' else 'yes'
+            prior = pos.get(cond) or {}
+            opp_sh = float(prior.get(opp) or 0.0)
+            if opp_sh > 1e-9:
+                opp_avg = float(prior.get(opp + '_cost') or 0.0) / opp_sh
+                if opp_avg + px > pair_cap + 1e-9:
+                    errors.append(
+                        f'pair cap violated {cond}: opposite avg '
+                        f'{opp_avg:.9g} + fill {px:.9g} > {pair_cap:.9g}')
         if print_index is not None and asset:
             try:
                 pkey = (round(float(print_ts), 9), asset)
@@ -560,8 +586,9 @@ def audit_file(path, amap=None, event_of=None, resolution_times=None,
         end = end_of.get(cond) if end_of is not None else None
         if winner is not None and end_of is not None and end is None:
             missing_end.add(cond)
-        if winner is not None and (end_of is None or
-                                   (end is not None and end <= cutoff)):
+        if (winner is not None and (end_of is None or
+                                    (end is not None
+                                     and end + settle_grace <= cutoff + 1e-9))):
             payout = qy if winner.get('yes') else qn
             settled_cost += cost
             settle_pnl += payout - cost

@@ -351,6 +351,50 @@ def test_load_mark_books_uses_latest_book_at_each_cutoff(tmp_path):
     assert out[('c', 150.0)]['ts'] == 110
 
 
+def test_audit_rejects_residual_settlement_inside_grace(tmp_path):
+    payload, _book, _end_of = _residual_payload(0.0, 0.0, 0)
+    cutoff = psr.epoch(payload['end'])
+    payload['config']['settle_grace'] = 3600
+    payload['settled'] = {'c': {'yes': True, 'no': False}}
+    payload['summary'].update(
+        settle_pnl=0.0, realized_total=0.0, settled_cost=0.0,
+        unresolved_cost=4.0, total=0.0, total_with_stale_marks=0.0)
+    p = tmp_path / 'replay.json'
+    p.write_text(json.dumps(payload))
+    result = ar.audit_file(
+        str(p), amap={}, event_of={}, end_of={'c': cutoff})
+    assert result['errors'] == [], result
+
+    # A replay written under the old end<=cutoff rule realizes this residual
+    # six points early even though paper/live would still be inside grace.
+    payload['summary'].update(
+        settle_pnl=6.0, realized_total=6.0, settled_cost=4.0,
+        unresolved_cost=0.0, total=6.0, total_with_stale_marks=6.0)
+    p.write_text(json.dumps(payload))
+    result = ar.audit_file(
+        str(p), amap={}, event_of={}, end_of={'c': cutoff})
+    assert any('settled_cost: rebuilt=0' in e for e in result['errors']), result
+    assert any('settle_pnl: rebuilt=0' in e for e in result['errors']), result
+
+
+def test_audit_rejects_invalid_settle_grace(tmp_path):
+    payload = _payload()
+    payload['config'] = {'settle_grace': -1}
+    p = tmp_path / 'replay.json'
+    p.write_text(json.dumps(payload))
+    result = ar.audit_file(str(p), amap={}, event_of={})
+    assert any('invalid settle_grace' in e for e in result['errors']), result
+
+
+def test_audit_rejects_pair_cap_violation(tmp_path):
+    payload = _payload()
+    payload['config'] = {'pair_cap': 0.80}
+    p = tmp_path / 'replay.json'
+    p.write_text(json.dumps(payload))
+    result = ar.audit_file(str(p), amap={}, event_of={})
+    assert any('pair cap violated' in e for e in result['errors']), result
+
+
 def _intra_settle_payload():
     start = '2026-10-14T12:00:00Z'
     end = '2026-10-15T12:00:00Z'

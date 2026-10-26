@@ -682,7 +682,7 @@ def test_future_settle_cutoff_requires_resolution_times():
 def test_replay_effective_config_matches_audited_windows():
     """The historical evidence must reproduce the sleeve config it claims."""
     base = ('data/research/end_horizon/'
-            'final_audit_2026-10-27_frozen_tickprovenance')
+            'final_audit_2026-10-27_frozen_gracesettle')
     configs_path = os.path.join(base, 'window_configs.json')
     if not os.path.exists(configs_path):
         pytest.skip('local frozen replay evidence is not present')
@@ -812,13 +812,103 @@ def test_settlement_after_replay_end_is_realized_not_marked():
     positions = {'c': dict(yes=10.0, no=0.0, yes_cost=8.0, no_cost=0.0)}
     out = pr.account_residuals(
         positions, {'c': 2000}, {'c': {'yes': True, 'no': False}},
-        {'c': (0.90, 0.10)}, settle_cutoff=3000,
+        {'c': (0.90, 0.10)}, settle_cutoff=6000,
         event_of={'c': 'city-2026-10-20'})
     assert out['settled_cost'] == 8.0, out
     assert out['settle_pnl'] == 2.0, out
     assert out['mark_cost'] == 0.0, out
     assert out['unresolved_cost'] == 0.0, out
     assert out['settle_event'] == {'city-2026-10-20': 2.0}, out
+
+
+def test_final_residual_settlement_waits_for_grace():
+    positions = {'c': dict(yes=0.0, no=10.0, yes_cost=0.0, no_cost=8.0)}
+    settled = {'c': {'yes': False, 'no': True}}
+    # The market ends at the cutoff.  Paper/live would not settle it until
+    # end + grace, so final residual accounting must not realize it early.
+    out = pr.account_residuals(
+        positions, {'c': 2000}, settled, {}, settle_cutoff=3000,
+        settle_grace=3600)
+    assert out['settled_cost'] == 0.0, out
+    assert out['settle_pnl'] == 0.0, out
+    assert out['unknown_cost'] == 8.0, out
+    # Zero grace is the explicit accounting-only mode and still settles.
+    out = pr.account_residuals(
+        positions, {'c': 2000}, settled, {}, settle_cutoff=3000,
+        settle_grace=0)
+    assert out['settled_cost'] == 8.0, out
+    assert out['settle_pnl'] == 2.0, out
+
+
+def test_gate_coverage_waits_for_settlement_grace():
+    positions = {'c': dict(yes=0.0, no=10.0, yes_cost=0.0, no_cost=8.0)}
+    # End is before the gate, but the one-hour paper/live grace has not elapsed.
+    out = pr.gate_settlement_coverage(
+        positions, {'c': 2000}, {'c': {'yes': False, 'no': True}},
+        now=3000, grace=3600)
+    assert out['settled_cost'] == 0.0, out
+    assert out['future_open_cost'] == 8.0, out
+    assert out['coverage'] == 1.0, out
+    out = pr.gate_settlement_coverage(
+        positions, {'c': 2000}, {'c': {'yes': False, 'no': True}},
+        now=6000, grace=3600)
+    assert out['settled_cost'] == 8.0, out
+
+
+def test_simulate_passes_settle_grace_to_gate_coverage(monkeypatch, tmp_path):
+    seen = {}
+    real = pr.gate_settlement_coverage
+
+    def wrapped(positions, ends, settled, now, grace=3600):
+        seen['grace'] = grace
+        return real(positions, ends, settled, now, grace=grace)
+
+    monkeypatch.setattr(pr, 'gate_settlement_coverage', wrapped)
+    settled = tmp_path / 'settled.json'
+    settled.write_text('{}')
+    cond, yes, no = 'c', 'Y', 'N'
+    book = dict(ts=1000, cond=cond, slug='x', yes_bid=0.60, yes_ask=0.64,
+                no_bid=0.40, no_ask=0.44, yes_bid_sz=0, no_bid_sz=0,
+                yes_ask_sz=100, no_ask_sz=100)
+    pr.simulate(
+        {cond: (yes, no)}, {cond: 1000}, {cond: 0.01}, {cond: 2000},
+        [], [book], {yes: (cond, 'yes'), no: (cond, 'no')},
+        1000, 1060, 0.0, min_edge=0.0, min_leg=0.0, max_leg=1.0,
+        max_yes_mid=1.0, quote_fn=lambda *args: [],
+        settled_path=str(settled), settle_grace=0)
+    assert seen['grace'] == 0, seen
+
+
+def test_simulate_marks_equity_from_fresh_books_only(monkeypatch, tmp_path):
+    seen = []
+    real = pr.marked_equity_pnl
+
+    def wrapped(st, books, initial_cash):
+        seen.append((int(pr.shadow.time.time()), dict(books)))
+        return real(st, books, initial_cash)
+
+    monkeypatch.setattr(pr, 'marked_equity_pnl', wrapped)
+    settled = tmp_path / 'settled.json'
+    settled.write_text('{}')
+    cond, yes, no = 'c', 'Y', 'N'
+    book = dict(ts=1000, cond=cond, slug='x', yes_bid=0.60, yes_ask=0.64,
+                no_bid=0.40, no_ask=0.44, yes_bid_sz=0, no_bid_sz=0,
+                yes_ask_sz=100, no_ask_sz=100)
+    pr.simulate(
+        {cond: (yes, no)}, {cond: 1000}, {cond: 0.01}, {cond: 2000},
+        [], [book], {yes: (cond, 'yes'), no: (cond, 'no')},
+        1000, 1060, 0.0, min_edge=0.0, min_leg=0.0, max_leg=1.0,
+        max_yes_mid=1.0, quote_fn=lambda *args: [],
+        settled_path=str(settled), book_age=5, cycle=10)
+    assert seen[0][1].get(cond) is not None, seen
+    assert all(cond not in books for ts, books in seen if ts > 1005), seen
+
+
+def test_simulate_rejects_invalid_settle_grace():
+    for bad in (-1, float('nan'), float('inf')):
+        with pytest.raises(ValueError, match='settle_grace'):
+            pr.simulate({}, {}, {}, {}, [], [], {}, 0, 1, 0.0,
+                        settle_grace=bad)
 
 
 def test_unsettled_position_is_not_counted_as_a_mark_loss():
@@ -884,7 +974,7 @@ def test_final_settlement_updates_cash_and_realized(monkeypatch, tmp_path):
         prints, [book], {yes: (cond, 'yes'), no: (cond, 'no')},
         1000, 1060, 0.0, size=10.0, improve=0,
         min_leg=0.0, max_leg=1.0, max_yes_mid=1.0,
-        settle_cutoff=3000, settled_path=str(settled))
+        settle_cutoff=6000, settled_path=str(settled))
     assert out['settle_pnl'] == 2.0, out
     assert out['cash'] == 8002.0, out
     assert out['realized_total'] == 2.0, out
@@ -1398,34 +1488,39 @@ def test_exact_ingest_filter_and_arrival_proof_are_conservative(tmp_path):
         row(300, 'c', 'unknown'),
         row(400, 'd', 'realtime-unknown'),
         row(500, 'e', 'trades-late', ingest_ts=7800),
+        row(600, 'f', 'late-but-realtime', ingest_ts=7801),
     ]
     trade_rows = [
         row(400, 'd', 'realtime-unknown'),
         row(500, 'e', 'trades-late', ingest_ts=7800),
+        # An older real-time row can lack ingest_ts.  Its presence in the
+        # real-time feed is still stronger evidence than gt's late batch.
+        row(600, 'f', 'late-but-realtime'),
     ]
     gt.write_text('\n'.join(json.dumps(r) for r in gt_rows) + '\n')
     trades.write_text('\n'.join(json.dumps(r) for r in trade_rows) + '\n')
     amap = {'exact-late': ('a', 'yes'), 'exact-fresh': ('b', 'yes'),
             'unknown': ('c', 'yes'), 'realtime-unknown': ('d', 'yes'),
-            'trades-late': ('e', 'yes')}
+            'trades-late': ('e', 'yes'),
+            'late-but-realtime': ('f', 'yes')}
 
-    plain = pr.load_prints(0, 10000, set('abcde'), amap,
+    plain = pr.load_prints(0, 10000, set('abcdef'), amap,
                            paths=(str(gt), str(trades)))
     exact = pr.load_prints(
-        0, 10000, set('abcde'), amap, paths=(str(gt), str(trades)),
+        0, 10000, set('abcdef'), amap, paths=(str(gt), str(trades)),
         paper_arrival_filter=True, print_late_seconds=7200)
     proof = pr.load_prints(
-        0, 10000, set('abcde'), amap, paths=(str(gt), str(trades)),
+        0, 10000, set('abcdef'), amap, paths=(str(gt), str(trades)),
         paper_arrival_filter=True, print_late_seconds=7200,
         require_arrival_proof=True)
 
     assert {p['asset'] for p in plain} == {
         'exact-late', 'exact-fresh', 'unknown', 'realtime-unknown',
-        'trades-late'}
+        'trades-late', 'late-but-realtime'}
     assert {p['asset'] for p in exact} == {
-        'exact-fresh', 'unknown', 'realtime-unknown'}
+        'exact-fresh', 'unknown', 'realtime-unknown', 'late-but-realtime'}
     assert {p['asset'] for p in proof} == {
-        'exact-fresh', 'realtime-unknown'}
+        'exact-fresh', 'realtime-unknown', 'late-but-realtime'}
     late = pr.exact_late_print_keys((str(gt), str(trades)), 7200)
     assert late == {
         (100.0, 'exact-late', 'w1', 'SELL'),

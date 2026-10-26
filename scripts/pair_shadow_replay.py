@@ -387,8 +387,13 @@ def _ingest_delay(p):
         return None
 
 
-def realtime_print_keys(paths):
-    """Keys present in the real-time trade feed(s), not in inferred sweeps."""
+def realtime_print_keys(paths, late_seconds=None):
+    """Keys present in the real-time trade feed(s), not in inferred sweeps.
+
+    When ``late_seconds`` is given, a real-time row whose own exact ingest
+    timestamp proves it was late is not arrival proof.  A real-time row with
+    no ingest timestamp still counts: older feeds predate that field.
+    """
     keys = set()
     for path in paths or ():
         if not path or not os.path.exists(path):
@@ -396,11 +401,17 @@ def realtime_print_keys(paths):
         with open(path, encoding='utf-8') as fh:
             for line in fh:
                 try:
-                    key = _print_key(json.loads(line))
+                    p = json.loads(line)
+                    key = _print_key(p)
                 except (TypeError, ValueError, json.JSONDecodeError):
                     continue
-                if key is not None:
-                    keys.add(key)
+                if key is None:
+                    continue
+                delay = _ingest_delay(p)
+                if (late_seconds is not None and delay is not None
+                        and delay > float(late_seconds)):
+                    continue
+                keys.add(key)
     return keys
 
 
@@ -412,6 +423,11 @@ def exact_late_print_keys(paths, late_seconds=7200):
     A key observed on time in any source is retained, matching the paper's
     key-level dedup.
     """
+    # Membership in the real-time feed is arrival evidence even when that row
+    # has no ingest_ts (older trades.jsonl rows predate the field).  It must
+    # override a late exact timestamp from the authoritative gt source, or the
+    # key-level late set would still discard a print the paper desk saw live.
+    realtime = realtime_print_keys(paths[1:], late_seconds=late_seconds)
     late, ontime = set(), set()
     for path in paths or ():
         if not path or not os.path.exists(path):
@@ -429,7 +445,7 @@ def exact_late_print_keys(paths, late_seconds=7200):
                 if key is None:
                     continue
                 (late if delay > float(late_seconds) else ontime).add(key)
-    return late - ontime
+    return late - ontime - realtime
 
 
 def late_gt_print_keys(gt_path, start, end, realtime_paths=(), late_seconds=7200):
@@ -504,7 +520,7 @@ def load_prints(start, end, keep, amap, paths=None,
     out = []
     paths = paths or ('data/tape/gt.jsonl', 'data/tape/trades.jsonl')
     filter_arrival = bool(paper_arrival_filter or require_arrival_proof)
-    realtime = (realtime_print_keys(paths[1:])
+    realtime = (realtime_print_keys(paths[1:], late_seconds=print_late_seconds)
                 if filter_arrival else set())
     late = (late_gt_print_keys(paths[0], start, end, realtime_paths=paths[1:],
                                late_seconds=print_late_seconds)
@@ -522,7 +538,10 @@ def load_prints(start, end, keep, amap, paths=None,
         # Exact arrival evidence is stronger than block inference.  The old
         # frozen tape has no ingest_ts, so this leaves historical evidence
         # byte-for-byte unchanged.
-        if filter_arrival and delay is not None and delay > float(print_late_seconds):
+        # A real-time-feed match is stronger evidence than the gt row's fetch
+        # timestamp: the same sweep was observable before the late gt batch.
+        if (filter_arrival and delay is not None
+                and delay > float(print_late_seconds) and key not in realtime):
             continue
         if late and key in late:
             continue
@@ -584,16 +603,17 @@ def end_iso_map(ends):
 
 
 def account_residuals(positions, ends, settled, marks, settle_cutoff,
-                      event_of=None, stale_marks=None):
+                      event_of=None, stale_marks=None, settle_grace=3600.0):
     """Split remaining inventory into settlement, fresh mark, stale mark, unknown.
 
-    A position is realized when its market end is at or before ``settle_cutoff``
-    and a definite winner exists.  That intentionally allows holding inventory
-    past the replay window until its real settlement.  A missing winner is NOT
-    a zero: it stays in ``unresolved_cost`` and is never folded into realized
-    P&L.  Only marks whose book is no older than the mark-age limit are fresh
-    and enter ``mark_pnl`` / ``total``.  Older books are kept in
-    ``stale_mark_pnl`` as a diagnostic and never folded into the headline total.
+    A position is realized when its market end plus the paper/live settlement
+    grace is at or before ``settle_cutoff`` and a definite winner exists.  That
+    intentionally allows holding inventory past the replay window until its
+    real settlement.  A missing winner is NOT a zero: it stays in
+    ``unresolved_cost`` and is never folded into realized P&L.  Only marks whose
+    book is no older than the mark-age limit are fresh and enter ``mark_pnl`` /
+    ``total``.  Older books are kept in ``stale_mark_pnl`` as a diagnostic and
+    never folded into the headline total.
     """
     out = dict(settle_pnl=0.0, mark_pnl=0.0, settled_cost=0.0,
                mark_cost=0.0, unknown_cost=0.0, residual_sh=0.0,
@@ -622,7 +642,8 @@ def account_residuals(positions, ends, settled, marks, settle_cutoff,
         if not definite_winner(s):
             s = None
         end = ends.get(c)
-        if s is not None and end is not None and end <= settle_cutoff:
+        if (s is not None and end is not None
+                and end + float(settle_grace) <= settle_cutoff + 1e-9):
             payout = qy if s.get('yes') else qn
             out['settled_cost'] += cost
             out['settle_pnl'] += payout - cost
@@ -688,7 +709,7 @@ def gate_settlement_coverage(positions, ends, settled, now, grace=3600):
         if cost <= 1e-12:
             continue
         end = ends.get(cond)
-        if (end is not None and end <= float(now)
+        if (end is not None and end + grace <= float(now)
                 and definite_winner((settled or {}).get(cond))):
             settled_cost += cost
         elif end is None or end + grace <= float(now):
@@ -778,6 +799,9 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
     queue_mult = float(queue_mult)
     if not math.isfinite(queue_mult) or queue_mult <= 0:
         raise ValueError('queue_mult must be finite and > 0')
+    settle_grace = float(settle_grace)
+    if not math.isfinite(settle_grace) or settle_grace < 0:
+        raise ValueError('settle_grace must be finite and >= 0')
     if mid_hist_mode not in ('book', 'cycle'):
         raise ValueError("mid_hist_mode must be 'book' or 'cycle'")
     if settle_during is None:
@@ -1322,7 +1346,9 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                 take_completions()
             merge_all_pairs()
             refresh_event_peak()
-            eq_now = marked_equity_pnl(st, latest, initial_cash)
+            # Paper/live rebuild the mark from fresh books only (book_keep);
+            # an old touch must not leak into the intraday max-DD series.
+            eq_now = marked_equity_pnl(st, recent, initial_cash)
             peak_eq_mkt = max(peak_eq_mkt, eq_now)
             maxdd_mkt = max(maxdd_mkt, peak_eq_mkt - eq_now)
             min_eq_mkt = min(min_eq_mkt, eq_now)
@@ -1346,7 +1372,8 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                 stale_marks[c] = pair
         acc = account_residuals(st['positions'], ends, settled, marks,
                                 settle_cutoff, event_of=event_of,
-                                stale_marks=stale_marks)
+                                stale_marks=stale_marks,
+                                settle_grace=settle_grace)
         # Final-cutoff settlements occur after the cycle loop, so account for
         # their cash and realized P&L here.  Without this, `cash` omitted every
         # residual payout (48h/72h runs were short by the full final payout),
@@ -1378,7 +1405,8 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                 continue
             s = settled.get(c)
             end = ends.get(c)
-            if s is not None and end is not None and end <= settle_cutoff:
+            if (s is not None and end is not None
+                    and end + float(settle_grace) <= settle_cutoff + 1e-9):
                 continue
             if c in marks and c in mark_books:
                 mark_ages.append(mark_cutoff - float(mark_books[c].get('ts') or 0))
@@ -1387,7 +1415,8 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
         both = sum(1 for p in st['positions'].values()
                    if p['yes'] > 1e-9 and p['no'] > 1e-9)
         gate_cov = gate_settlement_coverage(
-            st['positions'], ends, settled, mark_cutoff)
+            st['positions'], ends, settled, mark_cutoff,
+            grace=settle_grace)
         # Positions settled inside the window are no longer in st['positions'];
         # include their cost in the coverage numerator.  Otherwise a fully
         # settled book would misleadingly show 0% because only the unresolved
