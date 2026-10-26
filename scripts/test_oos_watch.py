@@ -47,7 +47,7 @@ def test_build_commands_pins_each_arm_and_queue():
     assert base5[base5.index('--sleeve-priority') + 1] == 'low-q'
     assert '--queue-mult' not in base5
     assert base5[base5.index('--resolution-times') + 1].endswith(
-        'resolution_20261026T1958Z/resolution_times.json')
+        'resolution_20261026T2042Z/resolution_times.json')
     assert base5[base5.index('--books-file') + 1].endswith(
         'tape_20261025T1850Z/books.jsonl')
     assert '--allow-file' not in base5
