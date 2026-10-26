@@ -489,7 +489,8 @@ def main():
     fok, fwhy = final_gate(rows)
     print(f"FINAL-GATE: {'READY' if fok else 'no'} -- {fwhy}")
     print("  note: FINAL-GATE is the pre-registered 10-14..10-21 rule; "
-          "CONCLUSION-READY still requires every completed cohort to settle.")
+          "CONCLUSION-READY also requires every completed cohort to settle and "
+          "criterion-1 direction to be consistent.")
     if a.json:
         json.dump(dict(batches=rows, conclusion_ready=ok, reason=why),
                   open(a.json, 'w'), indent=1)
