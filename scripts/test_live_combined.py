@@ -251,6 +251,49 @@ def test_context_loader_is_incremental_and_keeps_latest_book():
         tmp.cleanup()
 
 
+def test_context_loader_aligns_cold_seed_to_line_boundary():
+    old_books = shadow.BOOKS_FILE
+    old_uni = shadow.load_universe
+    old_pyes = shadow.load_pyes
+    old_gate = shadow.GATE
+    old_highest = live.HIGHEST_ONLY
+    tmp = tempfile.TemporaryDirectory()
+    path = os.path.join(tmp.name, 'books.jsonl')
+    try:
+        now = int(time.time())
+        rows = [dict(cond='c%d' % i, ts=now, slug=SLUG,
+                     yes_bid=0.4, yes_ask=0.42,
+                     no_bid=0.58, no_ask=0.60,
+                     yes_bid_sz=1, no_bid_sz=1) for i in range(20)]
+        with open(path, 'w') as fh:
+            for row in rows:
+                fh.write(json.dumps(row) + '\n')
+        first_len = len(json.dumps(rows[0])) + 1
+        off = first_len - 10                 # deliberately inside row 0
+        aligned = lc.align_jsonl_offset(path, off)
+        assert aligned == first_len, (off, aligned, first_len)
+        assert lc.align_jsonl_offset(path, first_len) == first_len
+
+        shadow.BOOKS_FILE = path
+        shadow.GATE = False
+        live.HIGHEST_ONLY = False
+        shadow.load_universe = lambda: ([], {}, {}, {})
+        shadow.load_pyes = lambda: ({}, {})
+        st = {}
+        seed_bytes = os.path.getsize(path) - off
+        loader = lc.ContextLoader(seed_bytes=seed_bytes,
+                                  max_lag_bytes=1024 * 1024)
+        loader.load(st)
+        assert st['book_off'] == os.path.getsize(path), st
+    finally:
+        shadow.BOOKS_FILE = old_books
+        shadow.load_universe = old_uni
+        shadow.load_pyes = old_pyes
+        shadow.GATE = old_gate
+        live.HIGHEST_ONLY = old_highest
+        tmp.cleanup()
+
+
 def test_dry_run_reloads_context_each_cycle():
     cfg = p.configure_tail5()
     loads = []
@@ -680,6 +723,7 @@ def main():
     test_row_parity_audit_is_exact_on_same_rows()
     test_summary_reports_counts_not_quote_lists()
     test_context_loader_is_incremental_and_keeps_latest_book()
+    test_context_loader_aligns_cold_seed_to_line_boundary()
     test_dry_run_reloads_context_each_cycle()
     test_dry_run_reloads_paper_inventory_each_cycle()
     test_live_skips_placement_when_protective_cancel_fails()

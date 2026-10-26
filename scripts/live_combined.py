@@ -72,6 +72,14 @@ class ContextLoader:
         if (off <= 0 or off > size
                 or size - off > self.max_lag_bytes):
             off = max(0, size - self.seed_bytes)
+        # A byte-bounded cold seed (or an offset written by an old loader) can
+        # land in the middle of a JSONL row.  Never feed that partial row to the
+        # strict parser; start at the next complete line instead.
+        aligned = align_jsonl_offset(path, off)
+        if aligned != off:
+            print(f'WARNING: {path} book_off {off} was mid-line; '
+                  f'aligned to {aligned}', flush=True)
+            off = aligned
         rows, new_off = shadow.tail_jsonl(path, off)
         st['book_off'] = new_off
         keep = float(live.CFG.get('book_keep') or 300)
@@ -82,6 +90,24 @@ class ContextLoader:
             tok, vol, tick = shadow.highest_only_filter(uni, tok, vol, tick)
         pys = shadow.load_pyes()[0] if shadow.GATE else {}
         return books, tok, vol, tick, pys
+
+
+def align_jsonl_offset(path, off, max_scan=1024 * 1024):
+    """Return ``off`` if it is a row boundary, else the next row boundary."""
+    off = max(0, int(off or 0))
+    if off == 0 or not os.path.exists(path):
+        return off
+    with open(path, 'rb') as fh:
+        fh.seek(off - 1)
+        if fh.read(1) == b'\n':
+            return off
+        fh.seek(off)
+        data = fh.read(max_scan)
+    nl = data.find(b'\n')
+    if nl < 0:
+        raise ValueError(f'{path}: no line boundary within {max_scan} bytes '
+                         f'of offset {off}')
+    return off + nl + 1
 
 
 def configure_profile(cfg=None):
