@@ -38,7 +38,8 @@ def http_json(url, out, force=False, timeout=25):
         # Do not keep a service-error body as a forecast cache entry.
         try: os.remove(out)
         except OSError: pass
-    r = subprocess.run(['curl','-s','--max-time',str(timeout),url], capture_output=True)
+    r = subprocess.run(['curl','-s','-f','--max-time',str(timeout),url],
+                       capture_output=True)
     if r.returncode != 0 or not r.stdout: return None
     # Concurrent weather/desk processes may share this cache.  A direct
     # open(...,'w') can expose a torn body to another reader, which then

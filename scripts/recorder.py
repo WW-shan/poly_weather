@@ -13,7 +13,7 @@ Output:
 This is the raw material for measuring the maker fill rate `r`, the one
 parameter the P&L model is most sensitive to.
 """
-import sys, os, json, time, argparse, signal, random
+import sys, os, json, time, argparse, signal, random, math
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import datetime
 from pmlib import fetch, atomic_write_json, utc_epoch
@@ -54,17 +54,31 @@ def universe(min_vol=50.0, max_spread=0.20, force=False):
             # dropping the market at the gamma endDate.
             if accepting is not True and end and end < now - END_GRACE:
                 continue
-            if (m.get('volume24hr') or 0) < min_vol: continue
+            try:
+                vol24 = float(m.get('volume24hr') or 0)
+            except (TypeError, ValueError, OverflowError):
+                vol24 = 0.0
+            if not math.isfinite(vol24) or vol24 < 0:
+                vol24 = 0.0
+            if vol24 < min_vol: continue
             tids = m.get('clobTokenIds')
             if not tids: continue
             try: tids = json.loads(tids) if isinstance(tids, str) else tids
             except Exception: continue
-            if len(tids) != 2: continue
-            rows.append(dict(event=e['slug'], bucket=m.get('groupItemTitle') or m['slug'],
-                             slug=m['slug'], conditionId=m.get('conditionId'),
+            if len(tids) != 2 or not tids[0] or not tids[1]: continue
+            cond = m.get('conditionId')
+            if not cond: continue
+            try:
+                tick = float(m.get('orderPriceMinTickSize') or 0.001)
+            except (TypeError, ValueError, OverflowError):
+                continue
+            if not math.isfinite(tick) or tick <= 0: continue
+            slug = m.get('slug') or m.get('question') or cond
+            rows.append(dict(event=e.get('slug') or '',
+                             bucket=m.get('groupItemTitle') or slug,
+                             slug=slug, conditionId=cond,
                              yes=tids[0], no=tids[1],
-                             tick=m.get('orderPriceMinTickSize') or 0.001,
-                             vol24=m.get('volume24hr') or 0, end=m.get('endDate'),
+                             tick=tick, vol24=vol24, end=m.get('endDate'),
                              accepting=accepting, seen=int(now)))
     return rows
 
@@ -170,6 +184,15 @@ def snap_books(uni, fh, budget=None, workers=1, state=None):
         yb, ybz = best(by['bids'], 'bid'); ya, yaz = best(by['asks'], 'ask')
         nb, nbz = best(bn['bids'], 'bid'); na, naz = best(bn['asks'], 'ask')
         if None in (yb, ya, nb, na): continue
+        try:
+            prices = (float(yb), float(ya), float(nb), float(na))
+        except (TypeError, ValueError, OverflowError):
+            continue
+        if any(not math.isfinite(p) or not (0.0 <= p <= 1.0) for p in prices):
+            continue
+        yb, ya, nb, na = prices
+        if yb > ya or nb > na:          # crossed / corrupt book
+            continue
         fh.write(json.dumps(dict(ts=ts, cond=r['conditionId'], slug=r['slug'],
             tick=r.get('tick') or 0.001,
             yes_bid=yb, yes_ask=ya, no_bid=nb, no_ask=na,
@@ -207,7 +230,9 @@ def normalize_trade(t):
         return None
     side = str(t.get('side') or '').upper()
     asset = str(t.get('asset') or '')
-    if (ts <= 0 or not asset or not (0.0 <= price <= 1.0)
+    if (ts <= 0 or not asset
+            or not math.isfinite(price) or not math.isfinite(size)
+            or not (0.0 <= price <= 1.0)
             or not (size > 0.0) or side not in ('BUY', 'SELL')):
         return None
     wallet = t.get('proxyWallet') or t.get('wallet')

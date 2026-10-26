@@ -98,6 +98,8 @@ def test_poll_trades_skips_malformed_rows(monkeypatch):
              size=-1, side='BUY', proxyWallet='0xW3'),
         dict(timestamp=now, conditionId='C1', asset='A1', price=0.5,
              size=10, side='NOPE', proxyWallet='0xW4'),
+        dict(timestamp=now, conditionId='C1', asset='A1', price=0.5,
+             size=float('inf'), side='BUY', proxyWallet='0xW5'),
         'not-a-row',
     ]
     monkeypatch.setattr(recorder, 'fetch', lambda *a, **k: rows)
@@ -105,6 +107,33 @@ def test_poll_trades_skips_malformed_rows(monkeypatch):
     uni = [dict(conditionId='C1', bucket='b', yes='A1', no='A2')]
     assert recorder.poll_trades(uni, fh, {}, max_pages=1) == 1
     assert len(fh.getvalue().splitlines()) == 1
+
+
+def test_snap_books_rejects_crossed_and_nonfinite(monkeypatch):
+    uni = [dict(conditionId='C1', yes='Y', no='N', slug='s', tick=0.001)]
+
+    def fake_books(_toks, **_kw):
+        return {
+            'Y': {'bids': [dict(price='0.10', size='10')],
+                  'asks': [dict(price='0.20', size='10')]},
+            'N': {'bids': [dict(price='0.80', size='10')],
+                  'asks': [dict(price='0.90', size='10')]},
+        }
+
+    monkeypatch.setattr(recorder, 'books', fake_books)
+    fh = io.StringIO()
+    assert recorder.snap_books(uni, fh) == 1
+    assert json.loads(fh.getvalue())['yes_bid'] == 0.10
+
+    crossed = fake_books(None)
+    crossed['Y']['bids'][0]['price'] = '0.30'
+    monkeypatch.setattr(recorder, 'books', lambda *a, **k: crossed)
+    assert recorder.snap_books(uni, io.StringIO()) == 0
+
+    nan = fake_books(None)
+    nan['Y']['bids'][0]['price'] = 'nan'
+    monkeypatch.setattr(recorder, 'books', lambda *a, **k: nan)
+    assert recorder.snap_books(uni, io.StringIO()) == 0
 
 
 if __name__ == '__main__':

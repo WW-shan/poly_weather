@@ -90,6 +90,30 @@ def test_universe_uses_accepting_orders(monkeypatch):
     assert rows[0]['accepting'] is True
     print("universe: gamma acceptingOrders is authoritative: OK")
 
+
+def test_universe_rejects_nonfinite_volume_and_tick(monkeypatch):
+    def market(cid, vol, tick):
+        return dict(active=True, closed=False, acceptingOrders=True,
+                    endDate='2999-01-01T00:00:00Z', volume24hr=vol,
+                    conditionId=cid, groupItemTitle=cid, slug=cid,
+                    clobTokenIds=json.dumps(['y' + cid, 'n' + cid]),
+                    orderPriceMinTickSize=tick)
+
+    ev = {'slug': 'weather', 'markets': [
+        market('0xgood', 100, 0.001),
+        market('0xnanvol', float('nan'), 0.001),
+        market('0xbadtick', 100, 'bad'),
+        dict(market('0xnotoad', 100, 0.001), clobTokenIds='[]'),
+    ]}
+    no_slug = market('0xnoslug', 100, 0.001)
+    no_slug.pop('slug')
+    ev['markets'].append(no_slug)
+    monkeypatch.setattr(recorder, 'get_events', lambda force=False: [ev])
+    rows = recorder.universe(min_vol=50, force=True)
+    assert [r['conditionId'] for r in rows] == ['0xgood', '0xnoslug'], rows
+    assert rows[1]['slug'] == '0xnoslug', rows[1]
+    print("universe: invalid volume/tick/tokens rejected: OK")
+
 def test_dedup_and_stability():
     old = [row('0x1'), row('0x1', vol24=5.0), row('0x2')]   # hist may repeat rows
     m = merge_universe(old, [row('0x1')], now=NOW)
@@ -167,6 +191,7 @@ if __name__ == '__main__':
     mp = __import__('pytest').MonkeyPatch()
     try:
         test_universe_uses_accepting_orders(mp)
+        test_universe_rejects_nonfinite_volume_and_tick(mp)
     finally:
         mp.undo()
     test_dedup_and_stability()
