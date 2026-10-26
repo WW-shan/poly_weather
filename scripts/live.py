@@ -551,8 +551,9 @@ def cancel_opposite(client, tok, fill, pmap=None):
     # unknown token: fall back to the trade's own condition id
     cond = _g(fill, 'condition_id', 'conditionId', 'market')
     if not cond:
-        print(f"  fill {asset[:12]} -> UNKNOWN pair and no condition id; nothing to cancel")
-        return 0
+        print(f"  fill {asset[:12]} -> UNKNOWN pair and no condition id; "
+              "opposite leg cannot be proven protected")
+        return -1
     try:
         orders = [o for o in sdk_items(client.list_open_orders())
                   if str(_g(o, 'condition_id', 'conditionId', default='')) == str(cond)]

@@ -88,7 +88,7 @@ def test_cancel_opposite():
     assert live.cancel_opposite(c, tok, {'asset_id': 'T_B_no'}) == 1
     assert c.calls[-1] == ('cancel_market_orders', {'token_id': 'T_B_yes'}), c.calls
     print("fill NO  -> cancel opposite YES:", c.calls[-1][1])
-    assert live.cancel_opposite(c, tok, {'asset_id': 'T_UNKNOWN'}) == 0
+    assert live.cancel_opposite(c, tok, {'asset_id': 'T_UNKNOWN'}) == -1
     print("unknown asset -> no-op         : OK")
 
 def test_inventory():
@@ -559,6 +559,13 @@ def test_cancel_opposite_fallbacks():
     assert live.cancel_opposite(c4, tok, {'asset_id': 'T_A_no'}) == 1
     assert ('cancel_market_orders', {'token_id': 'T_A_yes'}) in c4.calls, c4.calls
     print("cancel via universe map       : OK")
+
+    # 5) unknown token and no condition id: cannot prove the opposite leg is
+    # protected, so this must fail closed rather than pretend there is nothing
+    # to cancel.
+    c5 = FakeClient()
+    assert live.cancel_opposite(c5, {}, {'asset_id': 'UNKNOWN'}) == -1
+    print("unidentifiable fill -> unprotected : OK")
 
 
 def test_cancel_failure_detection():
