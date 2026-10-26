@@ -62,6 +62,29 @@ def test_audit_uses_config_caps(tmp_path):
     assert any('config max_event' in e for e in result['errors']), result
 
 
+def test_audit_checks_effective_shared_limits(tmp_path):
+    payload = _payload()
+    payload['config'] = dict(exposure=7500.0, max_event=500.0,
+                             max_quotes=300, sleeve_priority='low-q')
+    payload['effective_config'] = dict(
+        q=dict(max_exposure=7500.0, max_event_exposure=500.0,
+               max_quotes=300),
+        low=dict(max_exposure=7500.0, max_event_exposure=500.0,
+                 max_quotes=300),
+        combined=dict(max_exposure=7500.0, max_event_exposure=500.0,
+                      max_quotes=300),
+        priority=['low', 'q'])
+    p = tmp_path / 'replay.json'
+    p.write_text(json.dumps(payload))
+    result = ar.audit_file(str(p), amap={}, event_of={})
+    assert result['errors'] == [], result
+    payload['effective_config']['combined']['max_quotes'] = 250
+    p.write_text(json.dumps(payload))
+    result = ar.audit_file(str(p), amap={}, event_of={})
+    assert any('effective combined.max_quotes' in e
+               for e in result['errors']), result
+
+
 def test_audit_validates_settled_winners():
     cache = {'c': {'yes': True, 'no': False}}
     assert ar.validate_settled_winners({'c': {'yes': True, 'no': False}}, cache) == []

@@ -15,8 +15,11 @@ def test_configure_tail5():
         assert p.cs.Q_CFG['tail_size'] == 5
         assert p.cs.Q_CFG['tail_size_min'] == 0.92
         assert p.cs.Q_CFG['max_hours_to_end'] == 12
+        assert p.cs.Q_CFG['max_quotes'] == 300
         assert p.cs.LOW_CFG['size'] == 150
         assert p.cs.LOW_CFG['min_edge'] == 0.03
+        assert p.cs.LOW_CFG['max_quotes'] == 300
+        assert p.cs.COMBINED_CFG['max_quotes'] == 300
         assert (p.cs.LOW_CFG['min_hours_to_end'],
                 p.cs.LOW_CFG['max_hours_to_end']) == (24, 48)
         assert tuple(p.cs.SLEEVE_ORDER) == ('low', 'q')
@@ -44,6 +47,9 @@ def test_configure_b_profile():
         assert p.cs.Q_CFG['queue_mult'] == 2.0
         assert p.cs.LOW_CFG['queue_mult'] == 2.0
         assert p.cs.COMBINED_CFG['queue_mult'] == 2.0
+        assert p.cs.Q_CFG['max_quotes'] == 300
+        assert p.cs.LOW_CFG['max_quotes'] == 300
+        assert p.cs.COMBINED_CFG['max_quotes'] == 300
         assert p.cs.LOW_CFG['size'] == 150.0
         assert p.cs.LOW_CFG['min_edge'] == 0.03
         assert tuple(p.cs.SLEEVE_ORDER) == ('low', 'q')

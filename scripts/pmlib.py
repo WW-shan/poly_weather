@@ -14,6 +14,19 @@ CACHE = 'data/raw'
 os.makedirs(CACHE, exist_ok=True)
 INVALID = re.compile(r'(?<!\\)\\(?![\\/"bfnrtu])')
 
+
+def _reject_constant(value):
+    raise ValueError(f'non-finite JSON token {value}')
+
+
+def _no_duplicate_keys(pairs):
+    out = {}
+    for key, value in pairs:
+        if key in out:
+            raise ValueError(f'duplicate JSON key {key!r}')
+        out[key] = value
+    return out
+
 # breaker state (per process): consecutive failed fetches -> cool-down window
 _BREAK_AFTER = 3
 _BREAK_SECONDS = 120
@@ -22,9 +35,12 @@ _BREAKER = {'fails': 0, 'until': 0.0}
 
 def _loads(raw):
     try:
-        return json.loads(raw)
+        return json.loads(raw, object_pairs_hook=_no_duplicate_keys,
+                          parse_constant=_reject_constant)
     except json.JSONDecodeError:
-        return json.loads(INVALID.sub(r'\\\\', raw))
+        return json.loads(INVALID.sub(r'\\\\', raw),
+                          object_pairs_hook=_no_duplicate_keys,
+                          parse_constant=_reject_constant)
 
 
 def is_error_payload(obj):

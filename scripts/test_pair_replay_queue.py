@@ -4,7 +4,9 @@ import os
 import sys
 import collections
 import hashlib
+import importlib
 import json
+import types
 
 import pytest
 
@@ -668,6 +670,44 @@ def test_max_end_prefilters_keep_before_quote_allocation():
     assert chr.limit_keep(keep, ends, None) == keep
 
 
+def test_future_settle_cutoff_requires_resolution_times():
+    assert pr.settlement_lookahead_error(100, 100, None) is None
+    err = pr.settlement_lookahead_error(100, 200, None)
+    assert err and 'future settlement lookahead' in err, err
+    assert pr.settlement_lookahead_error(100, 200, {'c': 150}) is None
+    assert pr.settlement_lookahead_error(
+        100, 200, None, allow_noncausal=True) is None
+
+
+def test_replay_effective_config_matches_audited_windows():
+    """The historical evidence must reproduce the sleeve config it claims."""
+    base = ('data/research/end_horizon/'
+            'final_audit_2026-10-26_frozen_paperarrival')
+    configs_path = os.path.join(base, 'window_configs.json')
+    if not os.path.exists(configs_path):
+        pytest.skip('local frozen replay evidence is not present')
+    windows = json.load(open(configs_path, encoding='utf-8'))
+    try:
+        for name, meta in sorted(windows.items()):
+            importlib.reload(chr.cs)
+            payload = json.load(open(os.path.join(base, name),
+                                     encoding='utf-8'))
+            want = payload['effective_config']
+            chr.configure_replay_from_args(types.SimpleNamespace(**meta['config']))
+            got = dict(
+                q=chr.cfg_view(chr.cs.Q_CFG),
+                low=chr.cfg_view(chr.cs.LOW_CFG),
+                combined=chr.cfg_view(chr.cs.COMBINED_CFG),
+                priority=list(chr.cs.SLEEVE_ORDER))
+            assert got['q'] == want['q'], (name, 'q', got['q'], want['q'])
+            assert got['low'] == want['low'], (name, 'low', got['low'], want['low'])
+            assert got['priority'] == want['priority'], (name, 'priority')
+            assert got['combined'] == want['combined'], (
+                name, 'combined', got['combined'], want['combined'])
+    finally:
+        importlib.reload(chr.cs)
+
+
 def test_simulate_rejects_nonpositive_cycle():
     try:
         pr.simulate({}, {}, {}, {}, [], [], {}, 0, 1, 0.0, cycle=0)
@@ -874,7 +914,7 @@ def test_exclude_conditions_skips_quotes_and_reports_quoted_set(monkeypatch):
         min_leg=0.0, max_leg=1.0, max_yes_mid=1.0,
         exclude={c1}, settle_cutoff=3000)
     assert out['buy_sh'] == 100.0, out
-    assert out['quoted_conditions'] == {c2}, out['quoted_conditions']
+    assert out['quoted_conditions'] == [c2], out['quoted_conditions']
 
 
 def test_min_edge_reaches_quote_engine(monkeypatch):
@@ -1347,6 +1387,28 @@ def test_simulate_uses_causal_tick_not_final_tick(tmp_path):
     assert seen[1] == (1030, {cond: 0.001}), seen
     assert out['fills'] == 1, out
     assert out['fill_log'][0]['tick'] == 0.01, out['fill_log'][0]
+
+
+def test_quoted_conditions_are_sorted(tmp_path):
+    conds = ('z', 'a', 'm')
+    books = [dict(ts=1000, cond=c, slug='x', yes_bid=0.40, yes_ask=0.44,
+                  no_bid=0.56, no_ask=0.60, yes_bid_sz=100, no_bid_sz=100,
+                  yes_ask_sz=100, no_ask_sz=100) for c in conds]
+
+    def quote_fn(books, tok, vol, pys, st, tick, remaining, max_quotes):
+        return [dict(cond=c, leg='yes', price=0.40, size=5.0, tick=0.01)
+                for c in conds]
+
+    settled = tmp_path / 'settled.json'
+    settled.write_text('{}')
+    out = pr.simulate(
+        {c: (c + 'Y', c + 'N') for c in conds},
+        {c: 100 for c in conds}, {c: 0.01 for c in conds},
+        {c: 2000 for c in conds}, [], books,
+        {c + leg: (c, leg) for c in conds for leg in ('Y', 'N')},
+        1000, 1060, 0.0, min_leg=0.0, max_leg=1.0, max_yes_mid=1.0,
+        quote_fn=quote_fn, settled_path=str(settled))
+    assert out['quoted_conditions'] == ['a', 'm', 'z'], out
 
 
 if __name__ == '__main__':

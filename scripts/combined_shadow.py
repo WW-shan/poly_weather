@@ -289,6 +289,25 @@ def configure_queue_mult(value):
     return qm
 
 
+def apply_shared_limits(max_exposure, max_event, max_quotes):
+    """Apply portfolio limits to every sleeve and the combined allocator.
+
+    ``limit_conditions`` caps the union at ``max_quotes``, but each sleeve's
+    quote engine also truncates its own candidate list at ``CFG['max_quotes']``.
+    If the sleeve cap stays at the engine default (250), a 300-quote combined
+    desk can never allocate the last 50 slots even when one sleeve has enough
+    candidates.  Keep both layers on the same explicit limit.
+    """
+    mq = int(max_quotes)
+    if mq < 1:
+        raise ValueError('max_quotes must be >= 1')
+    for sleeve_cfg in (Q_CFG, LOW_CFG, YES_CFG, COMBINED_CFG):
+        sleeve_cfg['max_exposure'] = float(max_exposure)
+        sleeve_cfg['max_event_exposure'] = float(max_event)
+        sleeve_cfg['max_quotes'] = mq
+    return mq
+
+
 def _canonical_cfg(cfg):
     """Return a JSON-safe, deterministic snapshot of one sleeve config."""
     out = {}
@@ -522,15 +541,7 @@ def main():
     shadow.BOOKS_FILE = a.books_file
     shadow.PRINTS_FILES = [x.strip() for x in a.prints_files.split(',') if x.strip()]
     shadow.GATE = not a.no_weather_gate
-    COMBINED_CFG['max_exposure'] = a.max_exposure
-    COMBINED_CFG['max_event_exposure'] = a.max_event
-    COMBINED_CFG['max_quotes'] = a.max_quotes
-    Q_CFG['max_exposure'] = a.max_exposure
-    Q_CFG['max_event_exposure'] = a.max_event
-    LOW_CFG['max_exposure'] = a.max_exposure
-    LOW_CFG['max_event_exposure'] = a.max_event
-    YES_CFG['max_exposure'] = a.max_exposure
-    YES_CFG['max_event_exposure'] = a.max_event
+    apply_shared_limits(a.max_exposure, a.max_event, a.max_quotes)
     if a.yes_sleeve:
         YES_CFG['enabled'] = True
     if a.yes_size is not None:

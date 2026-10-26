@@ -287,6 +287,30 @@ def test_configure_queue_mult_applies_to_all_sleeves_and_validates():
             cfg.update(old[name])
 
 
+def test_shared_limits_apply_to_every_sleeve():
+    saved = {name: dict(cfg) for name, cfg in (
+        ('q', cs.Q_CFG), ('low', cs.LOW_CFG), ('yes', cs.YES_CFG),
+        ('combined', cs.COMBINED_CFG))}
+    try:
+        assert cs.apply_shared_limits(1234, 56, 78) == 78
+        for cfg in (cs.Q_CFG, cs.LOW_CFG, cs.YES_CFG, cs.COMBINED_CFG):
+            assert cfg['max_exposure'] == 1234.0
+            assert cfg['max_event_exposure'] == 56.0
+            assert cfg['max_quotes'] == 78
+        try:
+            cs.apply_shared_limits(1234, 56, 0)
+        except ValueError as exc:
+            assert 'max_quotes' in str(exc)
+        else:
+            raise AssertionError('zero max_quotes was accepted')
+    finally:
+        for name, cfg in (('q', cs.Q_CFG), ('low', cs.LOW_CFG),
+                          ('yes', cs.YES_CFG),
+                          ('combined', cs.COMBINED_CFG)):
+            cfg.clear()
+            cfg.update(saved[name])
+
+
 def test_state_config_refuses_to_mix_fill_models():
     cfg = dict(queue_mult=2.0, max_exposure=7500.0, max_event=500.0,
                max_quotes=300, cycle=30, book_keep=300.0,
@@ -430,6 +454,7 @@ def main():
     test_sleeve_overrides_are_opt_in()
     test_configure_priority_is_opt_in_and_validated()
     test_configure_queue_mult_applies_to_all_sleeves_and_validates()
+    test_shared_limits_apply_to_every_sleeve()
     test_state_config_refuses_to_mix_fill_models()
     test_state_config_fingerprints_research_flags()
     test_combined_fill_respects_shared_event_cap()

@@ -16,6 +16,22 @@ import subprocess as sp
 import pmlib
 
 
+def test_loads_rejects_duplicate_keys_and_nonfinite_tokens():
+    assert pmlib._loads('{"ok": 1, "nested": {"x": 2}}') == {
+        'ok': 1, 'nested': {'x': 2}}
+    for raw in ('{"a": 1, "a": 2}', '{"a": NaN}', '{"a": Infinity}',
+                '{"a": -Infinity}'):
+        try:
+            pmlib._loads(raw)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError(f'strict parser accepted {raw!r}')
+    # The legacy invalid-escape repair remains available, but the repaired
+    # document is still checked for duplicates and non-finite values.
+    assert pmlib._loads(r'{"path": "C:\Users"}') == {'path': r'C:\Users'}
+
+
 def test_weather_cache_publishes_atomically(tmp_path, monkeypatch):
     import weather
 

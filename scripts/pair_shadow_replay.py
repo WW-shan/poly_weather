@@ -187,6 +187,16 @@ def load_resolution_times(path):
     return out
 
 
+def settlement_lookahead_error(end, cutoff, resolution_times,
+                               allow_noncausal=False):
+    """Reject a future cutoff without causal resolution-time evidence."""
+    if cutoff > end and resolution_times is None and not allow_noncausal:
+        return ('--settle-cutoff is after --end but --resolution-times is '
+                'missing; refusing future settlement lookahead '
+                '(pass --allow-noncausal-settlement only for legacy diagnostics)')
+    return None
+
+
 def definite_winner(row):
     """True only for a genuine 0/1 settlement, never an ambiguous cache row."""
     if not isinstance(row, dict):
@@ -1309,7 +1319,7 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
     for ev, pnl in (acc.get('settle_event') or {}).items():
         event_pnl[ev] = event_pnl.get(ev, 0.0) + pnl
     return dict(fills=fill_n, quotes=quotes_n, buy_cost=buy_cost, buy_sh=buy_sh,
-                quoted_conditions=quoted_conditions,
+                quoted_conditions=sorted(quoted_conditions),
                 no_usd=side_usd['no'], yes_usd=side_usd['yes'],
                 merged=st['merged_sets'], merge_pnl=sum(merge_pnl),
                 settle_pnl=settle_pnl, mark_pnl=mark_pnl,
@@ -1485,6 +1495,9 @@ def main():
                     help='JSON condition -> real resolution epoch. When set, a '
                          'winner is used only if its resolution time is <= '
                          '--settle-cutoff (prevents settlement lookahead).')
+    ap.add_argument('--allow-noncausal-settlement', action='store_true',
+                    help='legacy diagnostics only: allow a future settle cutoff '
+                         'without resolution timestamps')
     ap.add_argument('--max-end', default=None,
                     help='ISO UTC; only quote markets whose endDate is at or before '
                          'this instant (research filter for fully settled windows)')
@@ -1532,6 +1545,10 @@ def main():
     settle_cutoff = epoch(a.settle_cutoff) if a.settle_cutoff else end
     resolution_times = (load_resolution_times(a.resolution_times)
                         if a.resolution_times else None)
+    lookahead = settlement_lookahead_error(
+        end, settle_cutoff, resolution_times, a.allow_noncausal_settlement)
+    if lookahead:
+        raise SystemExit('REFUSED: ' + lookahead)
     if resolution_times is None:
         print('WARNING: no --resolution-times; a winner is assumed known as soon '
               'as its endDate <= --settle-cutoff. This can leak future '

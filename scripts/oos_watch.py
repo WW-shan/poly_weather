@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Run the pre-registered 10-23 -> 10-24 OOS once coverage reaches 95%.
+"""Run the pre-registered 10-23 -> 10-24 full-settlement diagnostic once
+settlement coverage reaches 95%.
 
 The low sleeve can buy markets with 24-48h remaining anywhere in the 24h
 trading window, so its final settlement cohort can be 2026-10-25T12Z even
@@ -7,6 +8,11 @@ though the replay itself ends at 2026-10-24T12Z.  The watcher therefore
 requires both cohorts to reach 95% before running the frozen 1x/2x true
 shared-inventory replays for base5, base10 and q8892.  It writes a marker only
 after every replay succeeds; no marks or near-0/1 outcomes are used.
+
+This is a hold-to-settlement diagnostic, not the strict 24h end-horizon gate:
+the future cutoff is accepted only because the frozen resolution-time sidecar
+is supplied, and the active result marker is intentionally quarantined.  Use
+the full highest-temperature universe, matching the live desk.
 """
 import argparse
 import datetime as dt
@@ -29,6 +35,8 @@ START = '2026-10-23T12:00:00Z'
 END = '2026-10-24T12:00:00Z'
 SETTLE_CUTOFF = '2026-10-27T12:00:00Z'
 DEFAULT_THRESHOLD = 0.95
+FROZEN_TAPE = 'data/research/_frozen/tape_20261025T1850Z'
+FROZEN_RESOLUTION = 'data/research/_frozen/resolution_20261026T0450Z'
 
 
 def coverage_ready(rows, cohorts, threshold):
@@ -52,7 +60,22 @@ def common_args():
             '--low-size', '300', '--low-min-edge', '0.03',
             '--exposure', '7500', '--max-event', '1000',
             '--max-quotes', '300', '--sleeve-priority', 'low-q',
-            '--settle-cutoff', SETTLE_CUTOFF, '--gate']
+            '--settle-cutoff', SETTLE_CUTOFF,
+            '--resolution-times', os.path.join(
+                FROZEN_RESOLUTION, 'resolution_times.json'),
+            '--settled-file', os.path.join(
+                FROZEN_RESOLUTION, 'settled_cache.json'),
+            '--books-file', os.path.join(FROZEN_TAPE, 'books.jsonl'),
+            '--gt-file', os.path.join(FROZEN_TAPE, 'gt.jsonl'),
+            '--trades-file', os.path.join(FROZEN_TAPE, 'trades.jsonl'),
+            '--pyes-file', os.path.join(FROZEN_TAPE, 'pyes_ledger.jsonl'),
+            '--universe-file', os.path.join(FROZEN_TAPE, 'universe.json'),
+            '--universe-hist-file', os.path.join(
+                FROZEN_TAPE, 'universe_hist.jsonl'),
+            '--universe-old-file', os.path.join(
+                FROZEN_TAPE, 'universe_old.json'),
+            '--print-dedup-ts-cond', '--paper-arrival-filter',
+            '--mid-hist-mode', 'cycle', '--settle-during', '--gate']
 
 
 def arm_args(name):

@@ -728,24 +728,25 @@ python3 scripts/live.py \
 - 实盘执行器与 paper 共用 `combined_shadow.quote_combined`；partial fill 保留
   residual，保护性撤单失败不推进 fill cursor，redeem 在 quote/reconcile 之后。
 - B ledger：real mismatch 0 / stale 0 / duplicate fill 0；截至 2026-10-26
-  20:20 CST，B paper 已有 **258 fills / 44 个持仓**，库存成本 **$2,703.56**、
-  realized **+$18.93**、market equity **-$407.77**。
+  00:07 CST，B paper 已有 **258 fills / 44 个累计持仓（40 未平仓）**，库存成本
+  **$2,509.95**、realized **+$37.70**、market equity **-$371.36**。
   `audit_fills.py` 0 violation（37 笔 interval 已修剪、print provenance
   仍通过）。这证明执行层能接到真实成交，但样本远不足以验证成交级 parity
   或 gate。当前进程仍运行 `max_mid` 修复前的内存代码，forward 样本是混合
   配置，不能当作干净 gate 样本。
 - 旧 B 数字（8.964c / 10.247c）来自污染的 `gt.jsonl`，已作废；当前冻结磁带
   口径见 `FINDINGS.md` §520：严格 120h **4.299c / 1,794 fills /
-  +$1,772.39**，48h 8 窗 **5.130c / 7/8**、OOS **6.672c / 3/3**，72h 8 窗
-  **5.906c / 7/8**、OOS **7.298c / 3/3 / 100% coverage**。
+  +$1,772.39**，48h 8 窗 **5.130c / 7/8**、OOS **6.387c / 3/3**，72h 8 窗
+  **5.906c / 7/8**、OOS **6.987c / 3/3 / 91.34%–100% coverage**。
   headline `total` 只含 fresh mark；严格 8 窗 total 为 **-$384.21**
-  （3/8 正），严格 OOS 为 **-$132.20**（0/3 正）；48h/72h 的残仓 mark
+  （3/8 正），严格 OOS 为 **-$154.11**（0/3 正）；48h/72h 的残仓 mark
   全部 stale，headline total 等于 realized，把 stale mark 加进去的
   +$1,222.26/+$1,201.31 只作诊断。证据：
   `final_audit_2026-10-26_frozen_paperarrival/`（修复历史 `vol24` 与 tick
   前视、`max_mid` 配置、cycle mid history、报价/结算顺序、同周期合并时序、
-  窗口内结算、paper 2h 迟到成交可见性和补充 settlement 快照后的 37/37
-  权威重跑；10/37 经济字段变化；旧 tickcausal 目录隔离到
+  窗口内结算、paper 2h 迟到成交可见性、补充 settlement 快照和完整
+  highest-temperature universe 后的 37/37 权威重跑；旧 allow-list 证据隔离到
+  `_quarantine_2026-10-26/pre_fulluniverse_2026-10-26/`；旧 tickcausal 目录隔离到
   `pre_paper_arrival/`）。
 - 仍 **NO-GO**。双 gate：120h **2026-10-30 18:27 CST**，30d
   **2026-11-24 18:27 CST**；`CONCLUSION_READY=false`，原因是

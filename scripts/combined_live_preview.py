@@ -166,12 +166,8 @@ def configure_tail5(cfg=None):
     cs.LOW_CFG.update(_DEFAULT_LOW)
     cs.COMBINED_CFG.clear()
     cs.COMBINED_CFG.update(_DEFAULT_COMBINED)
-    cs.Q_CFG['max_exposure'] = float(cfg['exposure'])
-    cs.Q_CFG['max_event_exposure'] = float(cfg['max_event'])
-    cs.LOW_CFG['max_exposure'] = float(cfg['exposure'])
-    cs.LOW_CFG['max_event_exposure'] = float(cfg['max_event'])
-    cs.COMBINED_CFG['max_exposure'] = float(cfg['exposure'])
-    cs.COMBINED_CFG['max_event_exposure'] = float(cfg['max_event'])
+    cs.apply_shared_limits(cfg['exposure'], cfg['max_event'],
+                           cfg['max_quotes'])
 
     cs.configure_sleeves(
         q_base_size=cfg['q_base_size'], q_fav_size=cfg['q_fav_size'],

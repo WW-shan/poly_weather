@@ -140,6 +140,37 @@ def validate_settled_winners(settled, cache):
     return errors
 
 
+def effective_limit_errors(config, effective_config):
+    """Check that recorded sleeve configs carry the run's shared limits."""
+    errors = []
+    if not isinstance(effective_config, dict):
+        return errors
+    for sleeve in ('q', 'low', 'combined'):
+        cfg = effective_config.get(sleeve)
+        if not isinstance(cfg, dict):
+            errors.append(f'effective_config missing sleeve {sleeve}')
+            continue
+        for key, run_key in (('max_exposure', 'exposure'),
+                             ('max_event_exposure', 'max_event'),
+                             ('max_quotes', 'max_quotes')):
+            if key not in cfg or config.get(run_key) is None:
+                continue
+            try:
+                same = abs(float(cfg[key]) - float(config[run_key])) <= 1e-9
+            except (TypeError, ValueError):
+                same = False
+            if not same:
+                errors.append(f'effective {sleeve}.{key}={cfg.get(key)!r} '
+                              f'!= config.{run_key}={config.get(run_key)!r}')
+    priority = effective_config.get('priority')
+    want_priority = config.get('sleeve_priority')
+    if priority is not None and want_priority:
+        if list(priority) != str(want_priority).split('-'):
+            errors.append(f'effective priority {priority!r} != '
+                          f'config.sleeve_priority {want_priority!r}')
+    return errors
+
+
 def causal_tick_error(fill, tick_hist):
     """Return an error when a maker fill used a tick not known yet."""
     if fill.get('cause') == 'completion' or fill.get('tick') is None:
@@ -195,6 +226,7 @@ def audit_file(path, amap=None, event_of=None, resolution_times=None,
                               f'{resolved} > {cutoff}')
     if settled_cache is not None:
         errors.extend(validate_settled_winners(settled, settled_cache))
+    errors.extend(effective_limit_errors(cfg, d.get('effective_config')))
     seen = set()
     filled_by_print = collections.defaultdict(float)
     filled_by_print_wallet = collections.defaultdict(float)
@@ -730,6 +762,9 @@ def main():
     paths = list(a.paths)
     for pattern in (a.glob or []):
         paths.extend(sorted(glob.glob(pattern)))
+    # The audit file is itself evidence: its byte order must not depend on the
+    # order in which the caller supplied --glob patterns.
+    paths = sorted(set(paths))
     if not paths:
         ap.error('provide at least one replay JSON or --glob')
     amap = fm.asset_map(paths=(a.universe_file, a.universe_hist_file,

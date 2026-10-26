@@ -46,6 +46,15 @@ def test_build_commands_pins_each_arm_and_queue():
     assert base5[base5.index('--low-size') + 1] == '300'
     assert base5[base5.index('--sleeve-priority') + 1] == 'low-q'
     assert '--queue-mult' not in base5
+    assert base5[base5.index('--resolution-times') + 1].endswith(
+        'resolution_20261026T0450Z/resolution_times.json')
+    assert base5[base5.index('--books-file') + 1].endswith(
+        'tape_20261025T1850Z/books.jsonl')
+    assert '--allow-file' not in base5
+    assert '--print-dedup-ts-cond' in base5
+    assert '--paper-arrival-filter' in base5
+    assert '--settle-during' in base5
+    assert '--mid-hist-mode' in base5
 
     base10 = by_name['base10_q1']
     assert base10[base10.index('--q-base-size') + 1] == '10'

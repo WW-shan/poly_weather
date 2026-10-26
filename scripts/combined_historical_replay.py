@@ -70,6 +70,72 @@ def limit_keep(keep, ends, max_end):
             if ends.get(c) is not None and ends[c] <= float(max_end)}
 
 
+def configure_replay_from_args(a):
+    """Apply one parsed CLI namespace to the shared sleeve configuration.
+
+    Kept as a separate function so the effective configuration can be tested
+    without running a full replay.  This is intentionally the same sequence as
+    ``combined_shadow.main`` and ``combined_live_preview.configure_tail5``.
+    """
+    cs.configure_sleeves(q_size=a.q_size,
+                         q_max_leg=a.q_max_leg, q_min_leg=a.q_min_leg,
+                         q_min_hours=a.q_min_hours,
+                         q_max_hours=a.q_max_hours,
+                         low_size=a.low_size, low_min_edge=a.low_min_edge,
+                         low_min_hours=a.low_min_hours,
+                         low_max_hours=a.low_max_hours,
+                         low_min_leg=a.low_min_leg,
+                         low_max_leg=a.low_max_leg,
+                         q_base_size=a.q_base_size,
+                         q_fav_size=a.q_fav_size,
+                         q_fav_size_min=a.q_fav_size_min,
+                         q_tail_size=a.q_tail_size,
+                         q_tail_size_min=a.q_tail_size_min,
+                         q_premium_size=a.q_premium_size,
+                         q_premium_size_min=a.q_premium_size_min,
+                         q_improve=a.q_improve, low_improve=a.low_improve)
+    if a.yes_sleeve:
+        cs.YES_CFG['enabled'] = True
+    if a.yes_size is not None:
+        cs.YES_CFG['size'] = float(a.yes_size)
+        cs.YES_CFG['fav_size'] = float(a.yes_size)
+    if a.yes_min_leg is not None:
+        cs.YES_CFG['min_leg_price'] = float(a.yes_min_leg)
+    if a.yes_max_leg is not None:
+        cs.YES_CFG['max_leg_price'] = float(a.yes_max_leg)
+    if a.yes_min_edge is not None:
+        cs.YES_CFG['min_edge'] = float(a.yes_min_edge)
+    if a.yes_min_hours is not None:
+        cs.YES_CFG['min_hours_to_end'] = float(a.yes_min_hours)
+    if a.yes_max_hours is not None:
+        cs.YES_CFG['max_hours_to_end'] = float(a.yes_max_hours)
+    if a.yes_improve is not None:
+        cs.YES_CFG['improve'] = int(a.yes_improve)
+    cs.configure_priority(a.sleeve_priority.split('-'))
+    cs.configure_queue_mult(a.queue_mult)
+    if a.low_pair_at_cap:
+        cs.LOW_CFG['pair_complete_at_cap'] = True
+    if a.low_pair_min_edge is not None:
+        cs.LOW_CFG['pair_complete_min_edge'] = a.low_pair_min_edge
+    if a.low_pair_min_hold_hours is not None:
+        cs.LOW_CFG['pair_complete_min_hold_hours'] = a.low_pair_min_hold_hours
+    if a.low_hedge_max_no is not None:
+        cs.LOW_CFG['hedge_yes_max_no'] = a.low_hedge_max_no
+    if a.low_allow_single_leg:
+        cs.LOW_CFG['allow_single_leg_init'] = True
+    if a.low_pair_only:
+        cs.LOW_CFG['pair_completion_only'] = True
+    if a.low_no_continuation:
+        cs.LOW_CFG['no_continuation'] = True
+    if a.low_continuation_max_no is not None:
+        cs.LOW_CFG['no_continuation_max_no'] = a.low_continuation_max_no
+    if a.low_continuation_size is not None:
+        cs.LOW_CFG['no_continuation_size'] = a.low_continuation_size
+    if a.low_no_pair_completion:
+        cs.LOW_CFG['no_pair_completion'] = True
+    cs.apply_shared_limits(a.exposure, a.max_event, a.max_quotes)
+
+
 def quote_rows(books, tok, vol, pys, st, tick, remaining, max_quotes):
     rows, _used = cs.quote_combined(books, tok, vol, pys, st, tick,
                                     remaining, max_quotes)
@@ -167,6 +233,9 @@ def main():
                     help='JSON condition -> real resolution epoch. When set, '
                          'only winners resolved at/before --settle-cutoff are '
                          'booked as settled (prevents future settlement data).')
+    ap.add_argument('--allow-noncausal-settlement', action='store_true',
+                    help='legacy diagnostics only: allow a future settle cutoff '
+                         'without resolution timestamps')
     ap.add_argument('--max-end', default=None,
                     help='only quote markets whose endDate is at/before this '
                          'instant (research filter for clean OOS windows)')
@@ -223,6 +292,10 @@ def main():
     cutoff = psr.epoch(a.settle_cutoff)
     resolution_times = (psr.load_resolution_times(a.resolution_times)
                         if a.resolution_times else None)
+    lookahead = psr.settlement_lookahead_error(
+        end, cutoff, resolution_times, a.allow_noncausal_settlement)
+    if lookahead:
+        raise SystemExit('REFUSED: ' + lookahead)
     if resolution_times is None:
         print('WARNING: no --resolution-times; a winner is assumed known as soon '
               'as its endDate <= --settle-cutoff. This can leak future '
@@ -257,71 +330,7 @@ def main():
     if not books or not prints:
         raise SystemExit('no tape coverage for this window')
 
-    cs.configure_sleeves(q_size=a.q_size,
-                         q_max_leg=a.q_max_leg, q_min_leg=a.q_min_leg,
-                         q_min_hours=a.q_min_hours,
-                         q_max_hours=a.q_max_hours,
-                         low_size=a.low_size, low_min_edge=a.low_min_edge,
-                         low_min_hours=a.low_min_hours,
-                         low_max_hours=a.low_max_hours,
-                         low_min_leg=a.low_min_leg,
-                         low_max_leg=a.low_max_leg,
-                         q_base_size=a.q_base_size,
-                         q_fav_size=a.q_fav_size,
-                         q_fav_size_min=a.q_fav_size_min,
-                         q_tail_size=a.q_tail_size,
-                         q_tail_size_min=a.q_tail_size_min,
-                         q_premium_size=a.q_premium_size,
-                         q_premium_size_min=a.q_premium_size_min,
-                         q_improve=a.q_improve, low_improve=a.low_improve)
-    if a.yes_sleeve:
-        cs.YES_CFG['enabled'] = True
-    if a.yes_size is not None:
-        cs.YES_CFG['size'] = float(a.yes_size)
-        cs.YES_CFG['fav_size'] = float(a.yes_size)
-    if a.yes_min_leg is not None:
-        cs.YES_CFG['min_leg_price'] = float(a.yes_min_leg)
-    if a.yes_max_leg is not None:
-        cs.YES_CFG['max_leg_price'] = float(a.yes_max_leg)
-    if a.yes_min_edge is not None:
-        cs.YES_CFG['min_edge'] = float(a.yes_min_edge)
-    if a.yes_min_hours is not None:
-        cs.YES_CFG['min_hours_to_end'] = float(a.yes_min_hours)
-    if a.yes_max_hours is not None:
-        cs.YES_CFG['max_hours_to_end'] = float(a.yes_max_hours)
-    if a.yes_improve is not None:
-        cs.YES_CFG['improve'] = int(a.yes_improve)
-    cs.configure_priority(a.sleeve_priority.split('-'))
-    # ``simulate`` applies the stress multiplier to the replay's FIFO queue.
-    # Keep the recorded sleeve configs in sync; otherwise effective_config
-    # would claim 1.0 while the payload actually ran with e.g. 2.0.
-    for cfg in (cs.Q_CFG, cs.LOW_CFG, cs.YES_CFG, cs.COMBINED_CFG):
-        cfg['queue_mult'] = a.queue_mult
-    if a.low_pair_at_cap:
-        cs.LOW_CFG['pair_complete_at_cap'] = True
-    if a.low_pair_min_edge is not None:
-        cs.LOW_CFG['pair_complete_min_edge'] = a.low_pair_min_edge
-    if a.low_pair_min_hold_hours is not None:
-        cs.LOW_CFG['pair_complete_min_hold_hours'] = a.low_pair_min_hold_hours
-    if a.low_hedge_max_no is not None:
-        cs.LOW_CFG['hedge_yes_max_no'] = a.low_hedge_max_no
-    if a.low_allow_single_leg:
-        cs.LOW_CFG['allow_single_leg_init'] = True
-    if a.low_pair_only:
-        cs.LOW_CFG['pair_completion_only'] = True
-    if a.low_no_continuation:
-        cs.LOW_CFG['no_continuation'] = True
-    if a.low_continuation_max_no is not None:
-        cs.LOW_CFG['no_continuation_max_no'] = a.low_continuation_max_no
-    if a.low_continuation_size is not None:
-        cs.LOW_CFG['no_continuation_size'] = a.low_continuation_size
-    if a.low_no_pair_completion:
-        cs.LOW_CFG['no_pair_completion'] = True
-    for cfg in (cs.Q_CFG, cs.LOW_CFG, cs.YES_CFG):
-        cfg['max_exposure'] = a.exposure
-        cfg['max_event_exposure'] = a.max_event
-        cfg['max_quotes'] = max(int(cfg.get('max_quotes') or 250),
-                                a.max_quotes)
+    configure_replay_from_args(a)
 
     old_gate = shadow.GATE
     shadow.GATE = a.gate

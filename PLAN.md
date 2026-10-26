@@ -30,10 +30,14 @@
 > `trades.jsonl` 未捕获；paper 会丢弃。当前有效结果是
 > `data/research/end_horizon/final_audit_2026-10-26_frozen_paperarrival/`：
 > 严格 120h **4.299c / +$1,772.39 / 4/4 正 / 1,794 fills**、48h 8 窗
-> **5.130c / 7/8 正**、OOS **6.672c / 3/3 正**、72h 8 窗 **5.906c / 7/8
-> 正**、OOS **7.298c / 3/3 正 / 100% coverage**；headline total 只含 fresh
-> mark，严格 8 窗 total 为 **-$384.21**（3/8 正）、严格 OOS 为 **-$132.20**
-> （0/3 正），48h/72h 的残仓 mark 全部 stale。旧 tickcausal 目录已隔离到
+> **5.130c / 7/8 正**、OOS **6.387c / 3/3 正**、72h 8 窗 **5.906c / 7/8
+> 正**、OOS **6.987c / 3/3 正 / 91.34%–100% coverage**；headline total 只含
+> fresh mark，严格 8 窗 total 为 **-$384.21**（3/8 正）、严格 OOS 为
+> **-$154.11**（0/3 正），48h/72h 的残仓 mark 全部 stale。历史证据已从
+> 5,954 条 allow-list 修正为完整最高温 universe（7,091 条）；多出的 1,137
+> 个条件全部首见于 10-23T16:30Z 之后，只改变 10-23→24 三个 OOS 窗口，
+> 34 个更早窗口不变。旧 allow-list 版本在
+> `_quarantine_2026-10-26/pre_fulluniverse_2026-10-26/`。旧 tickcausal 目录已隔离到
 > `_quarantine_2026-10-26/pre_paper_arrival/`。仍 **NO-GO**。
 
 > **2026-10-25 19:0x 三个新否决 + 主候选不变（最高优先级）**：
@@ -2048,8 +2052,8 @@ RunAtLoad+KeepAlive)托管,跨登录/重启自动拉起;`nohup ... &` 在本机�
    - 期间只看 paper 心跳、成交、结算覆盖和 ledger；不调参、不重启 state。
 4. **实盘前最后检查**：只有双 gate + `CONCLUSION_READY=true` 同时满足，才做
    `live_combined.py --profile b --check-live-gates`；之后仍需小额 live 演练。
-   截至 2026-10-26 20:20 CST，B paper 为 258 fills / 44 个持仓（库存成本
-   $2,703.56，realized +$18.93，market equity -$407.77，cycle 3086）。
+   截至 2026-10-27 00:07 CST，B paper 为 258 fills / 44 个累计持仓（40 未平仓；
+   库存成本 $2,509.95，realized +$37.70，market equity -$371.36，cycle 3260）。
    历史正结果不能替代前向。
 5. **数据维护**：`gt.jsonl` 已清掉 63,138 条 condition 污染/重复；sweeper 已
    校验 asset 归属。旧 `data/shadow`/`shadow_vg` 的重复 fill 已标记 legacy，
@@ -2059,20 +2063,23 @@ RunAtLoad+KeepAlive)托管,跨登录/重启自动拉起;`nohup ... &` 在本机�
    `final_audit_2026-10-26_frozen_paperarrival/`。15:16 与 16:15 CST 写入的
    2 个 API error cache 已分别隔离到
    `_quarantine_2026-10-26/error_payloads_2026-10-26_1516/` 与
-   `_quarantine_2026-10-26/error_payloads_2026-10-26_1615/`；活跃错误载荷为 0；
+   `_quarantine_2026-10-26/error_payloads_2026-10-26_1615/`；20:24 的 4 个
+   同源错误缓存已隔离到 `error_payloads_2026-10-26_2024/`；活跃错误载荷为 0；
    49 个非标准转义历史 JSON 已备份到
    `_quarantine_2026-10-26/nonstandard_json_2026-10-26/` 并原地规范化为严格
-   JSON；20:05 CST 严格扫描 30,449 个 JSON/JSONL 为 0 坏行、0 重复键、
-   0 NaN/Infinity、0 API error payload。10-23→24 非因果 OOS 的原始
+   JSON；00:05 CST 严格扫描 30,590 个 JSON/JSONL、24,818,090 行为 0 坏行、
+   0 重复键、0 NaN/Infinity、0 API error payload。10-23→24 非因果 OOS 的原始
    `done.json` 和清理窗口内重跑副本均已隔离，活跃目录只留无指标 marker。
    2,274 个 git 删除路径已全部匹配到隔离清单
    （0 unmatched）；补记了 46 个 `.stale` 天气缓存和 `calib.jsonl`。
    该目录包含 `vol24` 与 tick 因果修复、`max_mid` 配置修复、cycle mid
    history、报价/结算顺序、同周期合并时序、窗口内结算、paper 2h 可见性
-   和补充 settlement 快照；10/37 payload 变化。旧 tickcausal 结果在
+   和补充 settlement 快照；13/37 payload 相对 tickcausal 变化（10 个迟到
+   print + 3 个完整 universe OOS）。旧 allow-list 版本在
+   `_quarantine_2026-10-26/pre_fulluniverse_2026-10-26/`，旧 tickcausal 结果在
    `_quarantine_2026-10-26/pre_paper_arrival/`，只作历史对照。当前 B paper
-   进程仍运行修复前的内存代码，forward 样本是混合配置（20:20 CST 快照
-   258 fills / 44 个持仓 / 库存 $2,703.56 / realized +$18.93），
+   进程仍运行修复前的内存代码，forward 样本是混合配置（00:07 CST 快照
+   258 fills / 44 个累计持仓 / 库存 $2,509.95 / realized +$37.70），
    不能当作干净 gate 样本；不要为清理标签而重启 state。
 6. **后续研究（gate 通过前不做）**：如要重跑 95 个备选窗口，必须使用清理后的
    tape 和当前 loader，输出新目录；旧目录数字全部作废。不得用 10-25 之后

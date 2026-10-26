@@ -16,7 +16,7 @@ Polymarket 天气预测市场的量化研究。参考账户
 
 > **2026-10-26 最新门禁：NO-GO。** B 冻结磁带历史为严格 120h
 > **+$1,772.39 / 4.299c / 4-of-4**，但严格 8 窗 headline **-$384.21
-> (3/8)**、严格 OOS **-$132.20 (0/3)**；当前 B paper 仍无 config
+> (3/8)**、严格 OOS **-$154.11 (0/3)**；当前 B paper 仍无 config
 > fingerprint、实际 `queue_mult=1.0`（证据为 2.0），120h/30d gate 未过，
 > `CONCLUSION_READY=false`。`final_audit.py` 报 4 项失败（预注册与 CLOB
 > probe 已补齐）。禁止真钱和杠杆。
@@ -290,15 +290,23 @@ asset 归属；B 历史回测统一使用冻结磁带
 且 sweeper fetch batch 可证明晚于成交 2 小时、实时 `trades.jsonl` 未捕获的
 fill sweep；paper 会丢弃这些 print。旧 `tickcausal` 目录已隔离到
 `data/research/_quarantine_2026-10-26/pre_paper_arrival/`。新目录的
-4,509 笔成交中 **0 笔**违反 paper 2h 可见性；采集器现在为每条新成交写入
+4,515 笔成交中 **0 笔**违反 paper 2h 可见性；采集器现在为每条新成交写入
 `ingest_ts`，未来磁带不再依赖推断。
 
+本次还把历史证据从 5,954 条 allow-list 修正为完整最高温 universe（冻结
+快照 7,091 条），因为 paper/live 没有 allow-list。多出的 1,137 个条件全部
+首次出现于 **2026-10-23T16:30Z 之后**，只影响 10-23→24 的三个 OOS 窗口；
+34 个更早窗口经济结果完全不变。旧 allow-list 证据保留在
+`_quarantine_2026-10-26/pre_fulluniverse_2026-10-26/`。修正后 strict OOS
+为 **-$154.11 / 189 fills**，48h/72h OOS 的 total 不变但 shares 增加、
+edge 分别降到 **6.387c / 6.987c**，72h OOS coverage 为 **91.34%–100%**。
+
 严格窗口 end 的 120h 为 **4.299c / +$1,772.39 / 4/4 正 / 1,794 fills**；
-24h 窗口另报 48h 结算宽限 **8 窗 5.130c / 7/8 正、OOS 6.672c / 3/3 正**，
-72h 敏感性 **8 窗 5.906c / 7/8 正、OOS 7.298c / 3/3 正**。48h/72h 的 mark
+24h 窗口另报 48h 结算宽限 **8 窗 5.130c / 7/8 正、OOS 6.387c / 3/3 正**，
+72h 敏感性 **8 窗 5.906c / 7/8 正、OOS 6.987c / 3/3 正**。48h/72h 的 mark
 和 coverage 按 cutoff 计算；coverage 分别为 48h 8 窗 **50.76%–100%**、
-48h OOS **89.31%–100%**、72h 8 窗 **90.74%–100%**、72h OOS **100%**；
-严格 120h 为 **77.75%–97.93%**。
+48h OOS **89.31%–100%**、72h 8 窗 **90.74%–100%**、72h OOS
+**91.34%–100%**，严格 120h 为 **77.75%–97.93%**。
 补充 settlement 快照
 `data/research/_frozen/resolution_20261026T0450Z/` 修复了原冻结 sidecar
 漏掉的 8 个后来关闭条件，只改变 3 个 OOS 窗口；严格 8 窗/OOS 和 120h 不变。
@@ -306,7 +314,7 @@ final mark 只接受 `mark_max_age` 内的 fresh book；48h/72h 的残仓盘口�
 超过该年龄，因此 headline `total` 等于 realized，旧表中把 stale mark 加进
 total 的 +$1,403/+$1,517 只能作为诊断值。
 严格 8 窗 headline total 为 **-$384.21**（718 fills、realized +$27.25、
-fresh mark -$411.46），严格 OOS total 为 **-$132.20**（187 fills）。120h
+fresh mark -$411.46），严格 OOS total 为 **-$154.11**（189 fills）。120h
 窗口内结算 **455 次**，释放成本 **$26,341.00**、结算 PnL **+$2,121.28**。
 相对上一版 tickcausal，120h 从 1,797 fills / +$1,803.11 / 4.346c 变为
 **1,794 fills / +$1,772.39 / 4.299c**；最小 coverage 仍为 77.75%。
@@ -315,10 +323,12 @@ fresh mark -$411.46），严格 OOS total 为 **-$132.20**（187 fills）。120h
 旧 `final_audit_2026-10-26_frozen/` 已隔离到
 `data/research/_quarantine_2026-10-26/pre_fresh_mark/`。
 旧全结算 7.24c/7.34c 和旧 cutoff 目录已隔离为上限/错误对照。
-2026-10-26 20:05 CST 的最终活跃树复扫：30,449 个 JSON/JSONL 单元，
+2026-10-27 00:05 CST 的最终活跃树复扫：30,590 个 JSON/JSONL 单元、
+24,818,090 行，
 **0 bad JSON、0 duplicate key、0 non-finite、0 API error payload**；
-实时 tape 点快照（gt 714,912 / trades 125,187 / books 5,663,768 行）另检
+实时 tape 点快照（gt 725,220 / trades 125,982 / books 5,691,022 行）另检
 asset→condition 错配 0、full key 重复 0、越界价格/尺寸/side 0、crossed book 0。
+20:24 的 4 个和 23:50 的 1 个同源 `No orderbook exists` 错误缓存均已隔离。
 49/49 个规范化文件与隔离原件在 `pmlib.INVALID` 解析后语义相等；2,274 个
 tracked deletion 全部有隔离清单。`target_closed.jsonl` / `target_open.jsonl`
 分别为 58,678 / 21,998 行，0 重复 asset、0 越界价格/尺寸；open 中 297 个
@@ -326,13 +336,14 @@ tracked deletion 全部有隔离清单。`target_closed.jsonl` / `target_open.js
 不当作结算。10-23→24 的非因果 OOS `done.json` 原件和清理窗口内重跑副本
 均已隔离，活跃目录只保留无指标 marker。活跃树已无已知坏数据。
 独立 `audit_replay.py` 为 **37/37 audited, 0 errors**，并独立重建因果 tick：
-**4,509/4,509 笔成交 tick 一致、0 缺失、0 笔 paper 不可见迟到成交**；
+**4,515/4,515 笔成交 tick 一致、0 缺失、0 笔 paper 不可见迟到成交**；
 新增 maker 报价簿时间/bid-ask、print side/leg 和逐钱包 print 容量校验后仍为
-0 errors；全量回归 **491 passed**；B 结算彩排五路对账通过（34 条件，
+0 errors；全量回归 **497 passed**；B 结算彩排五路对账通过（34 条件，
 pay $1,948.07）。
 B paper/live 报价计划 parity exact=true（18:27 CST dry-run rows/kept 均 12，
-逐行一致，行数随行情变化）；B paper 到 20:20 CST 为 **258 fills / 44 个持仓**，
-库存成本 **$2,703.56**、realized **+$18.93**、market equity **-$407.77**。
+逐行一致，行数随行情变化）；B paper 到 00:07 CST 为 **258 fills / 44 个累计持仓
+（40 未平仓）**，库存成本 **$2,509.95**、realized **+$37.70**、market equity
+**-$371.36**、cycle 3260。
 `audit_fills.py` 为 0 violation（37 笔 interval 已
 修剪、print provenance 通过），B 的 fill-size oversize 为 0，
 `ledger_audit.py` real/stale/dup 均为 0；旧 `data/shadow` / `shadow_vg`
