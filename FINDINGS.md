@@ -19,10 +19,13 @@
 > **+$1,015.40 / 5.130c /
 > 7-of-8**、OOS **+$307.03 / 7.184c / 3-of-3**；72h 8 窗 **+$1,168.96 /
 > 5.906c / 7-of-8**、OOS **+$332.64 / 7.783c / 3-of-3**。37/37 独立审计
-> 0 错、4,515 maker fills、现金对账全过；两个窗口重跑逐字节一致。活跃
-> tape 全量语义复扫 0 错误；8 个后写入错误缓存已隔离（最后 3 个来自旧
+> 0 错、4,515 maker fills、现金对账全过；两个窗口重跑逐字节一致。06:58
+> CST 活跃 tape 全量语义复扫 0 错误；canonical B paper 决策账本为
+> **0 real/stale mismatch、0 bad event、0 duplicate fill**（仅 1 组浮点
+> 舍入），其他研究臂的 3,210 个历史重复组已单独标为非决策证据，2 个无
+> events 的空账本已移入隔离区；8 个后写入错误缓存已隔离（最后 3 个来自旧
 > adjudicate 进程，已用新代码重启），p_yes 账本按加载器
-> 语义去掉 3,200,308 条重复行。全量回归 **548 passed**。旧 resolutionfix
+> 语义去掉 3,200,308 条重复行。全量回归 **550 passed**。旧 resolutionfix
 > 证据隔离到
 > `_quarantine_2026-10-27/pre_settlementfix/`，更早 gracesettle 在
 > `_quarantine_2026-10-27/pre_resolutionfix/`，tickprovenance 在
