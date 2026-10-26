@@ -680,6 +680,8 @@ def audit_file(path, amap=None, event_of=None, resolution_times=None,
                 errors.append(tick_err)
 
         cause = fill.get('cause')
+        if cause not in ('maker', 'completion'):
+            errors.append(f'unknown fill cause {cause!r}')
         print_ts = fill.get('print_ts')
         if cause != 'completion' and pair_cap is not None:
             opp = 'no' if leg == 'yes' else 'yes'
@@ -713,10 +715,69 @@ def audit_file(path, amap=None, event_of=None, resolution_times=None,
                         if wallet:
                             filled_by_print_wallet[(pkey, wallet)] += size
                     side = fill.get('print_side')
+                    if cause == 'maker' and side not in ('SELL', 'BUY'):
+                        errors.append(f'maker fill has invalid print_side {fill!r}')
+                    if cause == 'maker' and fill.get('print_price') is None:
+                        errors.append(f'maker fill lacks print_price {fill!r}')
                     if side and not any(p.get('side') == side for p in matches):
                         errors.append(f'fill print_side not in matching prints {pkey!r}')
+                    elif cause == 'maker':
+                        # Replay groups tape into one sweep per
+                        # (second, asset, wallet, side).  Multiple wallets can
+                        # trade the same token in the same second, so taking
+                        # the extreme across every matching row would reject a
+                        # valid fill against another wallet's sweep.
+                        wallet = str(fill.get('wallet') or '').lower()
+                        prices = []
+                        for p in matches:
+                            if p.get('side') != side:
+                                continue
+                            if (wallet and str(p.get('wallet') or '').lower()
+                                    != wallet):
+                                continue
+                            try:
+                                prices.append(float(p['price']))
+                            except (KeyError, TypeError, ValueError):
+                                pass
+                        if prices:
+                            expected = (min(prices) if side == 'SELL'
+                                        else max(prices))
+                            try:
+                                got = float(fill.get('print_price'))
+                            except (TypeError, ValueError):
+                                got = None
+                            if got is None or abs(got - expected) > TOL:
+                                errors.append(
+                                    f'fill print_price mismatch {pkey!r}: '
+                                    f'recorded={fill.get("print_price")!r} '
+                                    f'expected={expected:g}')
+                if cause == 'maker' and mapped is None and amap:
+                    errors.append(f'maker fill asset missing from universe map {asset!r}')
         elif cause == 'maker' and print_index is not None:
             errors.append(f'maker fill lacks asset/print provenance {fill!r}')
+
+        alloc = fill.get('sleeve_alloc')
+        if alloc is not None:
+            if not isinstance(alloc, dict):
+                errors.append(f'sleeve_alloc is not an object {fill!r}')
+            else:
+                total_alloc = 0.0
+                for sleeve, qty in alloc.items():
+                    try:
+                        qv = float(qty)
+                    except (TypeError, ValueError):
+                        errors.append(f'bad sleeve_alloc value {fill!r}')
+                        continue
+                    if not math.isfinite(qv) or qv < -1e-12:
+                        errors.append(f'invalid sleeve_alloc value {fill!r}')
+                    total_alloc += qv
+                    sleeves = fill.get('sleeves') or []
+                    if sleeves and sleeve not in sleeves:
+                        errors.append(f'sleeve_alloc key absent from sleeves {fill!r}')
+                if abs(total_alloc - size) > 1e-6 * max(1.0, size):
+                    errors.append(
+                        f'sleeve_alloc sum mismatch {fill!r}: '
+                        f'{total_alloc:.12g} != {size:.12g}')
 
         # Every maker quote must be a legal post-only tick price below the ask
         # at the book snapshot that created it.  Completion legs are taker
@@ -952,6 +1013,8 @@ def audit_file(path, amap=None, event_of=None, resolution_times=None,
         if not close(expected_cash, cash):
             errors.append(f'cash: rebuilt={expected_cash:.12g} '
                           f'summary={float(cash):.12g}')
+        if float(cash) < -1e-6:
+            errors.append(f'cash is negative: {float(cash):.12g}')
 
     total = summary.get('total')
     if total is not None and not close(realized + float(summary.get('mark_pnl') or 0), total):

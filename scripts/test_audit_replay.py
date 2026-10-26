@@ -143,6 +143,11 @@ def test_audit_reconciles_cash(tmp_path):
     result = ar.audit_file(str(p), amap={}, event_of={})
     assert any('cash:' in err for err in result['errors']), result
 
+    payload['summary']['cash'] = -1.0
+    p.write_text(json.dumps(payload))
+    result = ar.audit_file(str(p), amap={}, event_of={})
+    assert any('cash is negative' in err for err in result['errors']), result
+
 
 def test_replay_payload_filter_skips_aggregate_json(tmp_path):
     replay = tmp_path / 'replay.json'
@@ -182,6 +187,60 @@ def test_audit_rejects_fill_above_tape_print_size(tmp_path):
     p.write_text(json.dumps(payload))
     result = ar.audit_file(str(p), amap={}, event_of={}, print_index=idx)
     assert any('exceeds tape print size' in e for e in result['errors']), result
+
+
+def test_audit_rejects_wrong_print_price(tmp_path):
+    payload = _payload()
+    fill = payload['fills'][0]
+    ts = fill['print_ts']
+    idx = {(round(ts, 9), 'Y'): [dict(ts=ts, asset='Y', wallet='w',
+                                       side='SELL', price=0.39, size=10.0)]}
+    p = tmp_path / 'replay.json'
+    p.write_text(json.dumps(payload))
+    result = ar.audit_file(str(p), amap={}, event_of={}, print_index=idx)
+    assert any('print_price mismatch' in e for e in result['errors']), result
+    fill['print_price'] = None
+    p.write_text(json.dumps(payload))
+    result = ar.audit_file(str(p), amap={}, event_of={}, print_index=idx)
+    assert any('lacks print_price' in e for e in result['errors']), result
+
+
+def test_audit_scopes_print_price_to_fill_wallet(tmp_path):
+    payload = _payload()
+    fill = payload['fills'][0]
+    ts = fill['print_ts']
+    fill2 = payload['fills'][1]
+    ts2 = fill2['print_ts']
+    # Another wallet traded the same token at the same second at a better
+    # price.  The fill belongs to wallet w and must be checked only against
+    # w's sweep, matching shadow.py's sweep identity.
+    idx = {(round(ts, 9), 'Y'): [
+        dict(ts=ts, asset='Y', wallet='w', side='SELL', price=0.40, size=10.0),
+        dict(ts=ts, asset='Y', wallet='other', side='SELL', price=0.39,
+             size=6.0),
+    ], (round(ts2, 9), 'N'): [
+        dict(ts=ts2, asset='N', wallet='w', side='SELL', price=0.50,
+             size=10.0),
+    ]}
+    p = tmp_path / 'replay.json'
+    p.write_text(json.dumps(payload))
+    result = ar.audit_file(str(p), amap={}, event_of={}, print_index=idx)
+    assert result['errors'] == [], result
+
+
+def test_audit_validates_sleeve_allocation(tmp_path):
+    payload = _payload()
+    fill = payload['fills'][0]
+    fill['sleeves'] = ['q', 'low']
+    fill['sleeve_alloc'] = {'q': 6.0, 'low': 4.0}
+    p = tmp_path / 'replay.json'
+    p.write_text(json.dumps(payload))
+    result = ar.audit_file(str(p), amap={}, event_of={})
+    assert result['errors'] == [], result
+    fill['sleeve_alloc'] = {'q': 6.0, 'low': 3.0}
+    p.write_text(json.dumps(payload))
+    result = ar.audit_file(str(p), amap={}, event_of={})
+    assert any('sleeve_alloc sum mismatch' in e for e in result['errors']), result
 
 
 def test_audit_rejects_maker_cross_and_off_tick(tmp_path):
