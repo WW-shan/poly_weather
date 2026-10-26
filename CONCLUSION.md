@@ -1,11 +1,12 @@
 # CONCLUSION(工作稿)— 天气做市项目最终结论
 
-> **2026-10-26 13:30 CST 门禁复核（最新）：** 10-23/10-24 已分别达到
-> **159/159、135/135**；10-25 为 **27/30**，剩余 3 个条件
-> （LA 58-59F、Mexico City 21C、Chicago 74-75F）CLOB 均为
+> **2026-10-26 14:25 CST 门禁复核（最新）：** 10-23/10-24 已分别达到
+> **159/159、135/135**；10-25 为 **28/30**，剩余 2 个条件
+> （LA 58-59F、Mexico City 21C）CLOB 均为
 > `closed=false / accepting_orders=true / umaResolutionStatus=null`，
-> 是真实未结算，不是坏数据。`final_audit.py` 因此为
-> **NOT READY（仅 coverage 失败）**；`verdict_preflight.py` 为 READY，
+> 是真实未结算，不是坏数据；Chicago 74-75F 已 closed，No winner。
+> `final_audit.py` 因此为 **NOT READY（coverage + supervision 失败）**；
+> `verdict_preflight.py` 为 NOT READY（仅 supervision 过渡态），
 > `batch_summary.py` 的 FINAL-GATE 为 READY，但 CONCLUSION-READY 为
 > **no: settlement coverage <100% (['2026-10-25T12:00:00Z'])**。
 > `CONCLUSION_READY=false` 的原因已从旧“判据 1 方向不一致”更正为
@@ -886,12 +887,13 @@ books 独立重算 cutoff mark：**37/37 OK**。120h 共记录 450 次窗口内�
 - 30d gate 未过：**2026-11-24 18:27 CST**。
 - 10-23/10-24 cohort 已在 11:10/11:14 达到 **159/159、135/135**；16 个
   此前未决的香港市场全部 CLOB closed，16/16 winner 与 `settled_cache`
-  一致。10-25 仍为 **27/30**，3 个未决市场 CLOB 均为
+  一致。10-25 已到 **28/30**：Chicago 74-75F 已 closed，No winner；
+  剩余 LA 58-59F、Mexico City 21C 两个市场 CLOB 仍为
   `closed=false / accepting_orders=true`，是真实未结算；核验见
-  `data/research/end_horizon/unresolved_10-25_clob_2026-10-26T0529Z.json`。
-  `final_audit.py` 现为 **NOT READY（仅 coverage 失败）**。
+  `data/research/end_horizon/unresolved_10-25_clob_2026-10-26T0625Z.json`。
+  `final_audit.py` 现为 **NOT READY（coverage + supervision 失败）**。
 - `CONCLUSION_READY=false` 的原因现在是 **10-25 结算覆盖未满
-  （27/30）**；旧的“判据 1 方向不一致”描述已作废。
+  （28/30）**；旧的“判据 1 方向不一致”描述已作废。
 - 历史正 edge 只证明“值得继续前向验证”，不证明现在可以盈利或可上资金。
 
 **结论：B 是唯一主候选，但当前只能继续 paper 前向观察；真实资金测试必须等

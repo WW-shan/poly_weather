@@ -314,8 +314,8 @@ fill/queue 模型不一致。`live_combined.py --profile b --check-live-gates`
 会拒绝把无配置指纹的旧账本领养为 2x，避免 1x/2x 成交混账。
 `final_audit.py` 现为 **NOT READY（coverage + supervision 失败）**；后者的
 监管失败是旧 B 进程与新 watchdog 参数的过渡态，不是采集器死亡。10-23/24 coverage
-为 **159/159、135/135**，但 10-25 仍是 **27/30**。剩余 3 个条件
-（LA 58-59F、Mexico City 21C、Chicago 74-75F）CLOB 均为
+为 **159/159、135/135**，10-25 已到 **28/30**。Chicago 74-75F 已 closed，
+No winner；剩余 2 个条件（LA 58-59F、Mexico City 21C）CLOB 均为
 `closed=false / accepting_orders=true / umaResolutionStatus=null`，是真实
 未结算，不是坏数据。`CONCLUSION_READY=false` 的原因已更正为
 **settlement coverage <100% (['2026-10-25T12:00:00Z'])**，不再是旧的

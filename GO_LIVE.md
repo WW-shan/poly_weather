@@ -747,11 +747,11 @@ python3 scripts/live.py \
   隔离到 `pre_cycle_settle/`，中间版在 `pre_resolution_supplement/`）。
 - 仍 **NO-GO**。双 gate：120h **2026-10-30 18:27 CST**，30d
   **2026-11-24 18:27 CST**；`CONCLUSION_READY=false`，原因已更正为
-  **10-25 结算覆盖未满（27/30）**。10-23/24 已分别 159/159、135/135，
+  **10-25 结算覆盖未满（28/30）**。10-23/24 已分别 159/159、135/135，
   16/16 香港市场 closed 且 winner 与 `settled_cache` 一致；10-25 的
-  LA 58-59F、Mexico City 21C、Chicago 74-75F 三个条件仍
-  `closed=false / accepting_orders=true`，是真实未结算。`final_audit.py`
-  现为 **NOT READY（仅 coverage 失败）**。
+  Chicago 74-75F 已 closed（No winner），LA 58-59F、Mexico City 21C
+  两个条件仍 `closed=false / accepting_orders=true`，是真实未结算。
+  `final_audit.py` 现为 **NOT READY（coverage + supervision 失败）**。
   另外，37 窗证据是 **`queue_mult=2.0`**，当前 B paper 未带
   `--queue-mult`、实际为 **1.0**；`live_combined.py --profile b
   --check-live-gates` 现在报 `paper_config_ok=false`。不重启当前 paper；
