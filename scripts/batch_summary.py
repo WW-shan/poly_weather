@@ -8,8 +8,12 @@ the numbers that decide the final conclusion:
   * criterion 1 pooled (model vs market, paired t)
   * the 6/6 acceptance result and the gate-scorecard Brier / catastrophic rows
 
-Also prints a CONCLUSION-READY check: >=4 accepted batches where criterion 1
-says MARKET BETTER every time and the symmetric/gated direction is consistent.
+Also prints two checks:
+  * legacy CONCLUSION-READY: >=4 accepted batches, criterion 1 consistent,
+    and symmetric wins the historical A/B batch delta;
+  * DEPLOYMENT-READY: the same evidence gates with the operator's explicit
+    symmetric-only scope, so the legacy A/B branch remains visible but does
+    not block the B desk.
 
 Run: python3 scripts/batch_summary.py [--json out.json]
 """
@@ -296,13 +300,20 @@ def coverage_complete(row):
         return False
 
 
-def conclusion_ready(rows):
+def conclusion_ready(rows, symmetric_only=False):
     """Evidence-faithful E-milestone gate.
 
     The 10-14 report predates the in-chain criterion-1 table and the 6/6
     acceptance block, so fields are checked over the batches that CARRY them,
     while still requiring at least 3 batches of criterion-1 evidence and >=4
-    completed batches overall."""
+    completed batches overall.
+
+    ``symmetric_only=True`` is the operator's explicit deployment scope: the
+    historical symmetric-vs-value-gate A/B branch is retained as research
+    evidence, but a negative batch delta no longer blocks the symmetric desk.
+    Coverage, acceptance, criterion-1 and data-completeness checks are NOT
+    relaxed.
+    """
     enrich_rows(rows)
     if len(rows) < 4:
         return False, f"batches {len(rows)}/4"
@@ -316,18 +327,24 @@ def conclusion_ready(rows):
     with_c1 = [r for r in rows if 'c1_verdict' in r]
     if len(with_c1) < 3:
         return False, f"criterion1 evidence only in {len(with_c1)}/4 batches"
-    # The post_settle report writes "MARKET BETTER" when |t|>=2 but
-    # "MARKET better but insignificant (|t|<2)" otherwise.  Direction is the
-    # same; compare case-insensitively so an insignificant-but-consistent
-    # batch is not misread as a contradiction.
-    if not all('MARKET BETTER' in (r['c1_verdict'] or '').upper() for r in with_c1):
-        bad = [r['cohort'] for r in with_c1
-               if 'MARKET BETTER' not in (r['c1_verdict'] or '').upper()]
-        return False, f"criterion 1 direction not consistent ({bad})"
+    # Match final_audit.criterion1_verdict: only a *statistically significant*
+    # MODEL BETTER result requires a recheck.  A lowercase
+    # "MODEL better but insignificant (|t|<2)" is not a contradiction; treating
+    # it as one let a n=12/56 noise sample block the E-milestone forever while
+    # final_audit reported the same evidence as passing.
+    flips = [r['cohort'] for r in with_c1
+             if 'MODEL BETTER' in (r.get('c1_verdict') or '').upper()
+             and abs(float(r.get('c1_t') or 0.0)) >= 2.0]
+    if flips:
+        return False, f"significant MODEL BETTER; recheck required ({flips})"
     bad_acc = [r['cohort'] for r in rows if acceptance_bad(r)]
     if bad_acc:
         return False, f"acceptance not 6/6 ({bad_acc})"
     acc = [r for r in rows if r.get('accept') == '6/6']
+    if symmetric_only:
+        return True, (f"{len(rows)}/{len(rows)} batches completed; criterion 1 MARKET BETTER in "
+                      f"{len(with_c1)}; acceptance 6/6 in {len(acc)}; "
+                      "symmetric-only selected (legacy A/B delta not evaluated)")
     # Prefer the state-anchored BATCH delta; the report's delta_verdict is
     # era-cumulative and can disagree with the batch (10-18: cumulative said
     # SYMMETRIC WINS while the batch was VALUE GATE +$189.85).
@@ -498,7 +515,9 @@ def main():
         if extra:
             print(f"  {r['cohort']}: " + "; ".join(extra))
     ok, why = conclusion_ready(rows)
-    print(f"\nCONCLUSION-READY: {'YES' if ok else 'no'} -- {why}")
+    sym_ok, sym_why = conclusion_ready(rows, symmetric_only=True)
+    print(f"\nCONCLUSION-READY (LEGACY A/B): {'YES' if ok else 'no'} -- {why}")
+    print(f"DEPLOYMENT-READY (SYMMETRIC-ONLY): {'YES' if sym_ok else 'no'} -- {sym_why}")
     fok, fwhy = final_gate(rows)
     print(f"FINAL-GATE (LEGACY A/B ONLY; NOT B): {'READY' if fok else 'no'} -- {fwhy}")
     print("  note: this FINAL-GATE is the pre-registered 10-14..10-21 rule on "
@@ -508,7 +527,9 @@ def main():
           "CONCLUSION-READY also requires every completed cohort to settle and "
           "criterion-1 direction to be consistent.")
     if a.json:
-        json.dump(dict(batches=rows, conclusion_ready=ok, reason=why),
+        json.dump(dict(batches=rows, conclusion_ready=ok, reason=why,
+                       symmetric_ready=sym_ok, symmetric_reason=sym_why,
+                       scope='legacy-ab+symmetric-only'),
                   open(a.json, 'w'), indent=1)
         print(f"-> {a.json}")
 

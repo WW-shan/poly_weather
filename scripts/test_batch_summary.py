@@ -134,9 +134,27 @@ def main():
                   delta_verdict='SYMMETRIC WINS', coverage_pct=100.0)
     ok, why = bs.conclusion_ready([legacy, row('b'), row('c'), row('d')])
     assert ok, why
-    bad = row('e'); bad['c1_verdict'] = 'MODEL BETTER'
+    bad = row('e'); bad['c1_verdict'] = 'MODEL BETTER'; bad['c1_t'] = 2.5
     ok, why = bs.conclusion_ready([legacy, row('b'), row('c'), bad])
-    assert not ok and 'direction' in why, why
+    assert not ok and 'MODEL BETTER' in why, why
+    # Insignificant model direction is not a contradiction.  This mirrors
+    # final_audit and prevents n=12 noise (10-22 t=-1.18) from blocking.
+    noise = row('n'); noise['c1_verdict'] = 'MODEL better but insignificant (|t|<2)'
+    noise['c1_t'] = -1.18
+    ok, why = bs.conclusion_ready([row('a'), row('b'), row('c'), noise])
+    assert ok, why
+    # The operator selected symmetric-only deployment.  A negative legacy
+    # A/B batch delta must stay visible but must not block that desk; all
+    # other evidence gates (coverage, 6/6, criterion-1) still apply.
+    neg = row('neg'); neg['batch_delta'] = -12.0
+    ok, why = bs.conclusion_ready([row('a'), row('b'), row('c'), neg],
+                                  symmetric_only=True)
+    assert ok and 'symmetric-only' in why, why
+    bad_sym = row('bad_sym'); bad_sym['batch_delta'] = -12.0
+    bad_sym['coverage_pct'] = 99.0
+    ok, why = bs.conclusion_ready([row('a'), row('b'), row('c'), bad_sym],
+                                  symmetric_only=True)
+    assert not ok and 'coverage' in why, why
     # report writes lowercase "MARKET better but insignificant" when |t|<2;
     # same direction, must not be read as a contradiction (10-17/18/19).
     lower = row('l'); lower['c1_verdict'] = 'MARKET better but insignificant (|t|<2)'

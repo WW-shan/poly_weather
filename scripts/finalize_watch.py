@@ -239,13 +239,17 @@ def read_cohort_coverage(log='logs_post_settle.txt', since=''):
     return out
 
 
-def compose_status(now, batch_out, cohorts, drafts, ready, why):
+def compose_status(now, batch_out, cohorts, drafts, ready, why,
+                   sym_ready=None, sym_why=''):
     L = []
     A = L.append
     A('# PROJECT STATUS — 自动聚合(报告 -> 结论草稿的机器状态)')
     A('')
     A(f'- generated: {now}')
-    A(f'- CONCLUSION-READY: {"**YES**" if ready else "no"} — {why}')
+    A(f'- CONCLUSION-READY (LEGACY A/B): {"**YES**" if ready else "no"} — {why}')
+    if sym_ready is not None:
+        A(f'- DEPLOYMENT-READY (SYMMETRIC-ONLY): '
+          f'{"**YES**" if sym_ready else "no"} — {sym_why}')
     A(f'- 已有 fold-in 草稿: {", ".join(drafts) if drafts else "(无)"}')
     A('')
     A('## 批次表(batch_summary 原始输出)')
@@ -285,18 +289,28 @@ def write_status(since='2026-10-16'):
         out = r.stdout or ''
     except Exception as e:
         rc, out = 1, f'(batch_summary failed: {e})'
-    m = [l for l in out.splitlines() if l.startswith('CONCLUSION-READY:')]
+    lines = out.splitlines()
+    m = [l for l in lines if l.startswith('CONCLUSION-READY')]
     ready = bool(m) and 'YES' in m[0]
     why = (m[0].split('--', 1)[1].strip() if m and '--' in m[0] else '?')
+    sm = [l for l in lines if l.startswith('DEPLOYMENT-READY')]
+    sym_ready = bool(sm) and 'YES' in sm[0]
+    sym_why = (sm[0].split('--', 1)[1].strip() if sm and '--' in sm[0] else '?')
     import glob as _g
     drafts = sorted(os.path.basename(f) for f in
                     _g.glob('data/finalize_*') if not f.endswith('STATUS.md'))
-    text = compose_status(now, out, read_cohort_coverage(since=since), drafts, ready, why)
+    text = compose_status(now, out, read_cohort_coverage(since=since), drafts,
+                          ready, why, sym_ready, sym_why)
     with open(STATUS_PATH, 'w') as fh:
         fh.write(text)
     json.dump(dict(ready=ready, reason=why,
-                   ts=time.strftime('%Y-%m-%d %H:%M:%S')), open(READY_PATH, 'w'), indent=1)
-    print(f'[{now}] status -> {STATUS_PATH} (CONCLUSION-READY: {"YES" if ready else "no"})',
+                   symmetric_ready=sym_ready, symmetric_reason=sym_why,
+                   scope='legacy-ab+symmetric-only',
+                   ts=time.strftime('%Y-%m-%d %H:%M:%S')),
+              open(READY_PATH, 'w'), indent=1)
+    print(f'[{now}] status -> {STATUS_PATH} '
+          f'(legacy A/B: {"YES" if ready else "no"}; '
+          f'symmetric deployment: {"YES" if sym_ready else "no"})',
           flush=True)
     return ready
 

@@ -425,6 +425,36 @@ def test_combined_fill_respects_shared_event_cap():
                for p in st['positions'].values()) <= 150.0 + 1e-9
 
 
+def test_state_config_migrates_missing_flat_atcap_mirror():
+    old_q = dict(cs.Q_CFG)
+    old_low = dict(cs.LOW_CFG)
+    try:
+        cs.LOW_CFG['pair_complete_at_cap'] = False
+        cs.LOW_CFG['pair_complete_min_edge'] = 0.03
+        snapshot = cs.state_config_snapshot(7500, 500, 300, 30, 300, 40)
+        legacy = dict(snapshot)
+        legacy.pop('low_pair_at_cap')
+        legacy.pop('low_pair_min_edge')
+        st = {'config': legacy}
+        cs.ensure_state_config(st, snapshot, state_exists=True)
+        assert st['config']['low_pair_at_cap'] is False
+        assert st['config']['low_pair_min_edge'] == 0.03
+
+        changed = dict(legacy)
+        changed['low'] = dict(legacy['low'], pair_complete_at_cap=True)
+        try:
+            cs.ensure_state_config({'config': changed}, snapshot,
+                                   state_exists=True)
+        except SystemExit:
+            pass
+        else:
+            raise AssertionError('nested at-cap change was silently accepted')
+    finally:
+        cs.Q_CFG.clear(); cs.Q_CFG.update(old_q)
+        cs.LOW_CFG.clear(); cs.LOW_CFG.update(old_low)
+    print('paper state migrates legacy flat at-cap mirror : OK')
+
+
 def test_event_cap_is_reserved_before_rows_rest():
     slug = 'highest-temperature-in-x-on-october-13-2026-20c'
     rows = [
@@ -477,6 +507,7 @@ def main():
     test_shared_limits_apply_to_every_sleeve()
     test_state_config_refuses_to_mix_fill_models()
     test_state_config_fingerprints_research_flags()
+    test_state_config_migrates_missing_flat_atcap_mirror()
     test_combined_fill_respects_shared_event_cap()
     test_event_cap_is_reserved_before_rows_rest()
     test_combined_fill_respects_shared_exposure_cap()

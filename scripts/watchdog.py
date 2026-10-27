@@ -1396,7 +1396,7 @@ PROCS = {
          '--low-size', '250', '--low-min-edge', '0.03',
          '--low-pair-at-cap', '--low-pair-min-edge', '0.03',
          '--settle-fetch-cycles', '40',
-         '--book-keep', '300', '--cycle', '30', '--minutes', '1440'],
+         '--book-keep', '300', '--cycle', '30', '--minutes', '100000'],
         'scripts/combined_shadow.py --state-dir data/shadow_combined_q200_tail5_low_m3_s250_atcap3c_lowfirst_8095'),
     # 2026-10-27: upper-dose absolute-P&L A/B.  Same as s250 except
     # --low-size 300.  Frozen 120h (+72h): 1,723 fills / +$3,737.50 /

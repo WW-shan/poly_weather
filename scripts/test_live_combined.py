@@ -518,6 +518,26 @@ def test_live_mode_refuses_without_ready_conclusion():
         lc.live_forward_gate_status = old_forward
 
 
+def test_conclusion_ready_requires_symmetric_scope():
+    with tempfile.TemporaryDirectory() as td:
+        path = os.path.join(td, 'ready.json')
+        with open(path, 'w') as fh:
+            json.dump(dict(ready=True), fh)
+        ok, why = lc.conclusion_ready(path)
+        assert not ok and 'symmetric_ready' in why, why
+
+        with open(path, 'w') as fh:
+            json.dump(dict(ready=False, symmetric_ready=False,
+                           symmetric_reason='coverage incomplete'), fh)
+        ok, why = lc.conclusion_ready(path)
+        assert not ok and 'coverage' in why, why
+
+        with open(path, 'w') as fh:
+            json.dump(dict(ready=False, symmetric_ready=True), fh)
+        assert lc.conclusion_ready(path) == (True, '')
+    print('conclusion readiness is scoped to symmetric deployment : OK')
+
+
 def test_live_forward_gate_requires_explicit_profile_and_both_stages():
     arm = 'shadow_combined_q200_tail5_low_m3_s150_lowfirst_8095'
     with tempfile.TemporaryDirectory() as td:
@@ -886,6 +906,7 @@ def main():
     test_dry_run_reloads_paper_inventory_each_cycle()
     test_dry_run_reuses_paper_mid_history()
     test_live_skips_placement_when_protective_cancel_fails()
+    test_conclusion_ready_requires_symmetric_scope()
     test_live_mode_refuses_without_ready_conclusion()
     test_live_forward_gate_requires_explicit_profile_and_both_stages()
     test_live_gate_ignores_caller_supplied_shadow_state()

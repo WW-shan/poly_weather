@@ -409,6 +409,17 @@ def ensure_state_config(st, config, state_exists):
     if not isinstance(old, dict):
         print('REFUSED: paper state.config is not an object', flush=True)
         raise SystemExit(2)
+    # `low_pair_at_cap`/`low_pair_min_edge` were added as flat mirrors of the
+    # nested low sleeve after config_version=2 states already existed.  The
+    # nested snapshot is authoritative; migrate only a missing/None mirror
+    # from it.  A real nested change still fails the comparison below.
+    low = old.get('low')
+    if isinstance(low, dict):
+        if old.get('low_pair_at_cap') is None and 'pair_complete_at_cap' in low:
+            old['low_pair_at_cap'] = bool(low['pair_complete_at_cap'])
+        if (old.get('low_pair_min_edge') is None
+                and 'pair_complete_min_edge' in low):
+            old['low_pair_min_edge'] = low['pair_complete_min_edge']
     diffs = []
     for key, want in config.items():
         got = old.get(key)

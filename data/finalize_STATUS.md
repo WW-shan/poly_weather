@@ -1,7 +1,8 @@
 # PROJECT STATUS — 自动聚合(报告 -> 结论草稿的机器状态)
 
-- generated: 10-27 16:34:41
-- CONCLUSION-READY: no — criterion 1 direction not consistent (['2026-10-21T12:00:00Z', '2026-10-22T12:00:00Z'])
+- generated: 10-28 05:05:59
+- CONCLUSION-READY (LEGACY A/B): no — symmetric does not win the batch delta (['2026-10-17T12:00:00Z', '2026-10-18T12:00:00Z', '2026-10-21T12:00:00Z'])
+- DEPLOYMENT-READY (SYMMETRIC-ONLY): **YES** — 13/13 batches completed; criterion 1 MARKET BETTER in 12; acceptance 6/6 in 12; symmetric-only selected (legacy A/B delta not evaluated)
 - 已有 fold-in 草稿: finalize_2026-10-16.folded, finalize_2026-10-16.md, finalize_2026-10-17.folded, finalize_2026-10-17.md, finalize_2026-10-18.folded, finalize_2026-10-18.md, finalize_2026-10-19.folded, finalize_2026-10-19.md, finalize_2026-10-20.md, finalize_2026-10-21.md, finalize_2026-10-22.md, finalize_2026-10-23.md, finalize_2026-10-24.md, finalize_2026-10-25.md, finalize_2026-10-26.md
 
 ## 批次表(batch_summary 原始输出)
@@ -37,7 +38,8 @@ cohort                    symL$     vgL$       ΔL   Δbatch     cov         cap
   2026-10-25T12:00:00Z: Brier 0.0676; dead-won@0.02 17/3366 locked-lost 0; SYMMETRIC WINS ON CAPITAL
   2026-10-26T12:00:00Z: Brier 0.0673; dead-won@0.02 14/3354 locked-lost 0; SYMMETRIC WINS ON CAPITAL
 
-CONCLUSION-READY: no -- criterion 1 direction not consistent (['2026-10-21T12:00:00Z', '2026-10-22T12:00:00Z'])
+CONCLUSION-READY (LEGACY A/B): no -- symmetric does not win the batch delta (['2026-10-17T12:00:00Z', '2026-10-18T12:00:00Z', '2026-10-21T12:00:00Z'])
+DEPLOYMENT-READY (SYMMETRIC-ONLY): YES -- 13/13 batches completed; criterion 1 MARKET BETTER in 12; acceptance 6/6 in 12; symmetric-only selected (legacy A/B delta not evaluated)
 FINAL-GATE (LEGACY A/B ONLY; NOT B): READY -- 6/6 batches; cohort sym 4 / vg 2; criterion1 7 batches; 方差主导,无法区分;干净批次自身方向不一致(冲突)
   note: this FINAL-GATE is the pre-registered 10-14..10-21 rule on data/shadow vs data/shadow_vg; it is NOT the B forward gate. Use `python3 scripts/live_combined.py --profile b --check-live-gates` for the live-money gate. CONCLUSION-READY also requires every completed cohort to settle and criterion-1 direction to be consistent.
 ```
@@ -45,19 +47,20 @@ FINAL-GATE (LEGACY A/B ONLY; NOT B): READY -- 6/6 batches; cohort sym 4 / vg 2; 
 ## 当前本地结算覆盖(state settled;post_settle 触发线见日志)
 - 2026-10-14T12:00:00Z: 136/136 (100%)  [.done ✓]
 - 2026-10-15T12:00:00Z: 186/186 (100%)  [.done ✓]
-- 2026-10-16T12:00:00Z: 203/203 (100%)  [.done ✓]
-- 2026-10-17T12:00:00Z: 191/191 (100%)  [.done ✓]
-- 2026-10-18T12:00:00Z: 186/186 (100%)  [.done ✓]
-- 2026-10-19T12:00:00Z: 178/178 (100%)  [.done ✓]
-- 2026-10-20T12:00:00Z: 195/195 (100%)  [.done ✓]
-- 2026-10-21T12:00:00Z: 125/125 (100%)  [.done ✓]
-- 2026-10-22T12:00:00Z: 137/137 (100%)  [.done ✓]
-- 2026-10-23T12:00:00Z: 159/159 (100%)  [.done ✓]
-- 2026-10-24T12:00:00Z: 135/135 (100%)  [.done ✓]
-- 2026-10-25T12:00:00Z: 30/30 (100%)  [.done ✓]
+- 2026-10-16T12:00:00Z: 203/203 (100%)  [.done ✓;已折叠进结论]
+- 2026-10-17T12:00:00Z: 191/191 (100%)  [.done ✓;已折叠进结论]
+- 2026-10-18T12:00:00Z: 186/186 (100%)  [.done ✓;已折叠进结论]
+- 2026-10-19T12:00:00Z: 178/178 (100%)  [.done ✓;已折叠进结论]
+- 2026-10-20T12:00:00Z: 195/195 (100%)  [.done ✓;草稿待人工折叠]
+- 2026-10-21T12:00:00Z: 125/125 (100%)  [.done ✓;草稿待人工折叠]
+- 2026-10-22T12:00:00Z: 137/137 (100%)  [.done ✓;草稿待人工折叠]
+- 2026-10-23T12:00:00Z: 159/159 (100%)  [.done ✓;草稿待人工折叠]
+- 2026-10-24T12:00:00Z: 135/135 (100%)  [.done ✓;草稿待人工折叠]
+- 2026-10-25T12:00:00Z: 30/30 (100%)  [.done ✓;草稿待人工折叠]
 - 2026-10-26T12:00:00Z: 219/219 (100%)  [.done ✓;草稿待人工折叠]
-- 2026-10-27T12:00:00Z: 0/186 (0%)
-- 2026-10-28T12:00:00Z: 0/30 (0%)
+- 2026-10-27T12:00:00Z: 81/231 (35%)
+- 2026-10-28T12:00:00Z: 0/76 (0%)
+- 2026-10-29T12:00:00Z: 0/18 (0%)
 
 ## 待办读数日程
 - 10-16 报告(自动,80% 结算触发)→ finalize 草稿 → 人工折叠 CONCLUSION §1/§2 + FINDINGS

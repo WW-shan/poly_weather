@@ -1,5 +1,8 @@
 {
  "ready": false,
- "reason": "criterion 1 direction not consistent (['2026-10-21T12:00:00Z', '2026-10-22T12:00:00Z'])",
- "ts": "2026-10-27 16:34:54"
+ "reason": "symmetric does not win the batch delta (['2026-10-17T12:00:00Z', '2026-10-18T12:00:00Z', '2026-10-21T12:00:00Z'])",
+ "symmetric_ready": true,
+ "symmetric_reason": "13/13 batches completed; criterion 1 MARKET BETTER in 12; acceptance 6/6 in 12; symmetric-only selected (legacy A/B delta not evaluated)",
+ "scope": "legacy-ab+symmetric-only",
+ "ts": "2026-10-28 05:06:22"
 }

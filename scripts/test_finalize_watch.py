@@ -85,6 +85,13 @@ def main():
         assert needle in st, needle
     print("compose_status aggregate + calendar : OK")
 
+    st2 = fw.compose_status('10-17 04:30:00', 'batch table',
+                            {}, [], False, 'legacy A/B mixed',
+                            True, 'symmetric-only selected')
+    assert 'CONCLUSION-READY (LEGACY A/B): no' in st2, st2
+    assert 'DEPLOYMENT-READY (SYMMETRIC-ONLY): **YES**' in st2, st2
+    print("compose_status keeps legacy A/B separate from B : OK")
+
     # A corrupt marker or a report without the terminal sentinel must not be
     # eligible for finalization.  This is the difference between "the pipeline
     # wrote a .done file" and "the report is complete and attributable".

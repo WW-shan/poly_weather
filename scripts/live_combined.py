@@ -11,7 +11,8 @@ opposite-leg cancels, reconcile, merge/redeem, and the live unlock.
 Dry-run is the default.  Real orders require all of:
   * --live --confirm-live
   * the existing live unlock (ALLOW_LIVE marker or POLY_ALLOW_LIVE=1)
-  * data/CONCLUSION_READY.json with ready=true
+  * data/CONCLUSION_READY.json with symmetric_ready=true (the legacy A/B
+    branch is retained in the same file but is not the live-desk gate)
 
 The executor is intentionally a separate entry point so the legacy
 single-sleeve live path is not silently changed.
@@ -140,8 +141,16 @@ def conclusion_ready(path='data/CONCLUSION_READY.json'):
         payload = pmlib.load_json_strict(path)
     except Exception as exc:
         return False, f'cannot read {path}: {type(exc).__name__}'
-    if not payload.get('ready'):
-        return False, payload.get('reason') or 'CONCLUSION_READY is false'
+    # B is deployed symmetric-only by explicit operator decision.  A legacy
+    # A/B batch-delta loss must remain visible in the file, but it is not a
+    # blocker for the symmetric desk.  Fail closed if the status file predates
+    # the scope split, so an old marker cannot silently authorize live money.
+    if 'symmetric_ready' not in payload:
+        return False, ('CONCLUSION_READY has no symmetric_ready field; '
+                       'rerun finalize_watch/batch_summary')
+    if not payload.get('symmetric_ready'):
+        return False, (payload.get('symmetric_reason')
+                       or 'symmetric deployment is not ready')
     return True, ''
 
 
