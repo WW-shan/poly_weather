@@ -61,6 +61,7 @@ def summarize_window(name, start, end, path, outcomes):
         if row:
             rows.append(row)
     summary = tfl.summarize(rows)
+    merged_shares = sum(float(row['merged']) for row in rows)
     return dict(
         window=name,
         start=start,
@@ -70,6 +71,12 @@ def summarize_window(name, start, end, path, outcomes):
         shares=summary['shares'],
         total=summary['total'],
         edge_c=summary['edge_c'],
+        pair_lock=summary['pair_lock'],
+        residual=summary['residual'],
+        merged_shares=merged_shares,
+        merged_conditions=sum(1 for row in rows if row['merged'] > 0),
+        merge_share_ratio=(merged_shares / summary['shares']
+                           if summary['shares'] else 0.0),
         unresolved=unresolved,
     )
 
@@ -77,11 +84,16 @@ def summarize_window(name, start, end, path, outcomes):
 def aggregate(rows):
     shares = sum(float(r['shares']) for r in rows)
     total = sum(float(r['total']) for r in rows)
+    merged_shares = sum(float(r.get('merged_shares', 0.0)) for r in rows)
     return dict(
         windows=len(rows),
         conditions=sum(int(r['conditions']) for r in rows),
         shares=shares,
         total=total,
+        pair_lock=sum(float(r.get('pair_lock', 0.0)) for r in rows),
+        residual=sum(float(r.get('residual', 0.0)) for r in rows),
+        merged_shares=merged_shares,
+        merge_share_ratio=(merged_shares / shares if shares else 0.0),
         edge_c=(total / shares * 100.0 if shares else 0.0),
         positive_windows=sum(float(r['total']) > 0 for r in rows),
     )
@@ -113,7 +125,8 @@ def main():
         rows.append(row)
         print(f"{name} conditions={row['conditions']:5d} "
               f"shares={row['shares']:10,.2f} total=${row['total']:+9,.2f} "
-              f"edge={row['edge_c']:+.3f}c unresolved={row['unresolved']}")
+              f"edge={row['edge_c']:+.3f}c merge={row['merge_share_ratio']:.2%} "
+              f"unresolved={row['unresolved']}")
 
     totals = aggregate(rows)
     if a.scope == 'six':
@@ -155,6 +168,7 @@ def main():
     )
     print(f"TOTAL conditions={totals['conditions']} shares={totals['shares']:,.2f} "
           f"total=${totals['total']:+,.2f} edge={totals['edge_c']:+.3f}c "
+          f"merge={totals['merge_share_ratio']:.2%} "
           f"positive={totals['positive_windows']}/{totals['windows']}")
     out = a.json
     if not out:

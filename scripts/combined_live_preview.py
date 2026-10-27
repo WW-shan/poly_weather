@@ -78,7 +78,16 @@ B200 = dict(B, profile='b200', low_size=200)
 B250 = dict(B, profile='b250', low_size=250)
 B300 = dict(B, profile='b300', low_size=300)
 
-PROFILES = {'tail5': TAIL5, 'b': B, 'b200': B200, 'b250': B250, 'b300': B300}
+# Forward candidate from the 2026-10-27 merge/edge study.  It keeps the
+# s250 baseline unchanged and only lifts a held-leg completion bid to the
+# highest post-only price that still locks the requested edge.  This is a
+# separate profile so its paper state and forward gate cannot be confused
+# with the s250 baseline.
+B250_ATCAP3C = dict(B250, profile='b250_atcap3c',
+                    low_pair_at_cap=True, low_pair_min_edge=0.03)
+
+PROFILES = {'tail5': TAIL5, 'b': B, 'b200': B200, 'b250': B250, 'b300': B300,
+            'b250_atcap3c': B250_ATCAP3C}
 
 SIZE_DECIMALS = 2       # v2 order size is floored to 0.01 shares
 
@@ -138,6 +147,13 @@ CFG_SPECS = (
      'combined cap on unique quoted conditions (default 300)'),
     ('--book-keep', 'book_keep', float,
      'maximum quote-book age in seconds (default 300)'),
+    ('--low-pair-min-edge', 'low_pair_min_edge', float,
+     'held-leg completion minimum locked edge (default unset)'),
+)
+
+BOOL_CFG_SPECS = (
+    ('--low-pair-at-cap', 'low_pair_at_cap',
+     'lift held-leg completion to the highest post-only edge cap'),
 )
 
 
@@ -147,6 +163,9 @@ def add_config_args(ap, defaults=None):
     for flag, dest, typ, help_text in CFG_SPECS:
         ap.add_argument(flag, dest=dest, type=typ, default=d.get(dest),
                         help=help_text)
+    for flag, dest, help_text in BOOL_CFG_SPECS:
+        ap.add_argument(flag, dest=dest, action='store_true',
+                        default=bool(d.get(dest, False)), help=help_text)
     ap.add_argument('--sleeve-priority', choices=('q-low', 'low-q'),
                     dest='sleeve_priority',
                     default=d.get('sleeve_priority', 'low-q'),
@@ -160,6 +179,15 @@ def config_from_args(args, base=None):
     for _flag, dest, _typ, _help in CFG_SPECS:
         value = getattr(args, dest, None)
         if value is not None:
+            out[dest] = value
+    for _flag, dest, _help in BOOL_CFG_SPECS:
+        value = bool(getattr(args, dest, False))
+        # Keep the baseline profiles byte-for-byte unchanged.  A false flag is
+        # only material when the profile explicitly carries it (the at-cap
+        # research profile does); otherwise the default is already false in
+        # the engine and adding it would make every old paper fingerprint look
+        # different.
+        if value or dest in out:
             out[dest] = value
     priority = getattr(args, 'sleeve_priority', None)
     if priority:
@@ -198,6 +226,11 @@ def configure_tail5(cfg=None):
         low_min_hours=cfg['low_min_hours'],
         low_max_hours=cfg['low_max_hours'],
         low_improve=cfg['low_improve'])
+    cs.LOW_CFG['pair_complete_at_cap'] = bool(
+        cfg.get('low_pair_at_cap', False))
+    if cfg.get('low_pair_min_edge') is not None:
+        cs.LOW_CFG['pair_complete_min_edge'] = float(
+            cfg['low_pair_min_edge'])
     cs.configure_priority(tuple(cfg['sleeve_priority'].split('-')))
     if cfg.get('queue_mult') is not None:
         cs.configure_queue_mult(cfg['queue_mult'])

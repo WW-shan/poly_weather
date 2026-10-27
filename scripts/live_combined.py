@@ -43,6 +43,7 @@ FORWARD_ARMS = {
     'b200': 'shadow_combined_q200_tail5_low_m3_s200_lowfirst_8095',
     'b250': 'shadow_combined_q200_tail5_low_m3_s250_lowfirst_8095',
     'b300': 'shadow_combined_q200_tail5_low_m3_s300_lowfirst_8095',
+    'b250_atcap3c': 'shadow_combined_q200_tail5_low_m3_s250_atcap3c_lowfirst_8095',
     'tail5': 'shadow_combined_qbase5_tail5_low_m3_s150_lowfirst_8095',
 }
 PAPER_STATES = {
@@ -50,6 +51,7 @@ PAPER_STATES = {
     'b200': 'data/shadow_combined_q200_tail5_low_m3_s200_lowfirst_8095',
     'b250': 'data/shadow_combined_q200_tail5_low_m3_s250_lowfirst_8095',
     'b300': 'data/shadow_combined_q200_tail5_low_m3_s300_lowfirst_8095',
+    'b250_atcap3c': 'data/shadow_combined_q200_tail5_low_m3_s250_atcap3c_lowfirst_8095',
     'tail5': 'data/shadow_combined_qbase5_tail5_low_m3_s150_lowfirst_8095',
 }
 
@@ -497,7 +499,9 @@ def show_config(cfg, loader):
                  hours=[cs.LOW_CFG['min_hours_to_end'],
                         cs.LOW_CFG['max_hours_to_end']],
                  min_edge=cs.LOW_CFG['min_edge'],
-                 improve=cs.LOW_CFG.get('improve')),
+                 improve=cs.LOW_CFG.get('improve'),
+                 pair_at_cap=cs.LOW_CFG.get('pair_complete_at_cap', False),
+                 pair_min_edge=cs.LOW_CFG.get('pair_complete_min_edge')),
         priority=list(cs.SLEEVE_ORDER),
         prewarm_conditions=prewarm,
         universe_conditions=len(tok),

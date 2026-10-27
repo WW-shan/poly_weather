@@ -171,6 +171,23 @@ def test_canonical_config_matches_b300_arm():
     print('b300 config/parity profile: OK')
 
 
+@_isolated_runtime_config
+def test_canonical_config_matches_b250_atcap_profile():
+    cfg = lc.configure_profile(p.B250_ATCAP3C)
+    assert cfg['profile'] == 'b250_atcap3c'
+    assert cfg['low_size'] == 250
+    assert cfg['low_pair_at_cap'] is True
+    assert cfg['low_pair_min_edge'] == 0.03
+    assert cs.LOW_CFG['size'] == 250.0
+    assert cs.LOW_CFG['pair_complete_at_cap'] is True
+    assert cs.LOW_CFG['pair_complete_min_edge'] == 0.03
+    assert lc.FORWARD_ARMS['b250_atcap3c'] == (
+        'shadow_combined_q200_tail5_low_m3_s250_atcap3c_lowfirst_8095')
+    assert lc.PAPER_STATES['b250_atcap3c'] == (
+        'data/shadow_combined_q200_tail5_low_m3_s250_atcap3c_lowfirst_8095')
+    print('b250 at-cap config/parity profile: OK')
+
+
 def test_cli_defaults_round_trip_to_same_config():
     args = lc.build_parser().parse_args([])
     cfg = p.config_from_args(args)
@@ -184,6 +201,11 @@ def test_cli_defaults_round_trip_to_same_config():
     assert cfg['sleeve_priority'] == 'q-low'
     assert cfg['q_tail_size'] == 7 and cfg['q_max_hours'] == 24
     assert cfg['low_min_hours'] == 20 and cfg['low_max_hours'] == 40
+    args = lc.build_parser(defaults=p.B250_ATCAP3C).parse_args(
+        ['--profile', 'b250_atcap3c'])
+    cfg = p.config_from_args(args, base=p.B250_ATCAP3C)
+    assert cfg['low_pair_at_cap'] is True
+    assert cfg['low_pair_min_edge'] == 0.03
 
 
 @_isolated_runtime_config
@@ -539,6 +561,9 @@ def test_live_profile_config_must_match_the_frozen_profile():
     assert ok, reason
 
     ok, reason = lc.live_profile_config_status('b200', dict(p.B200))
+    assert ok, reason
+    ok, reason = lc.live_profile_config_status('b250_atcap3c',
+                                               dict(p.B250_ATCAP3C))
     assert ok, reason
     ok, reason = lc.live_profile_config_status('b200', dict(p.B))
     assert not ok and 'frozen' in reason.lower()

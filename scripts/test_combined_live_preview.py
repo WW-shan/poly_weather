@@ -36,6 +36,8 @@ def test_configure_tail5():
         assert p.cs.Q_CFG['max_quotes'] == 300
         assert p.cs.LOW_CFG['size'] == 150
         assert p.cs.LOW_CFG['min_edge'] == 0.03
+        assert p.cs.LOW_CFG['pair_complete_at_cap'] is False
+        assert 'pair_complete_min_edge' not in p.cs.LOW_CFG
         assert p.cs.LOW_CFG['max_quotes'] == 300
         assert p.cs.COMBINED_CFG['max_quotes'] == 300
         assert p.cs.YES_CFG['enabled'] is False
@@ -78,12 +80,29 @@ def test_configure_b_profile():
         assert p.profile_from_argv([]) == 'tail5'
         assert p.PROFILES['b250']['low_size'] == 250
         assert p.PROFILES['b300']['low_size'] == 300
+        assert p.PROFILES['b250_atcap3c']['low_size'] == 250
+        assert p.PROFILES['b250_atcap3c']['low_pair_at_cap'] is True
+        assert p.PROFILES['b250_atcap3c']['low_pair_min_edge'] == 0.03
     finally:
         for cfg, old in ((p.cs.Q_CFG, saved[0]), (p.cs.LOW_CFG, saved[1]),
                          (p.cs.COMBINED_CFG, saved[2])):
             cfg.clear()
             cfg.update(old)
         p.cs.SLEEVE_ORDER = saved[3]
+
+
+def test_configure_atcap_profile_propagates_to_engine():
+    p.configure_tail5(p.B250_ATCAP3C)
+    assert p.cs.LOW_CFG['size'] == 250.0
+    assert p.cs.LOW_CFG['pair_complete_at_cap'] is True
+    assert p.cs.LOW_CFG['pair_complete_min_edge'] == 0.03
+    assert p.cs.Q_CFG['pair_complete_at_cap'] is False
+    cfg = p.config_from_args(
+        p.add_config_args(__import__('argparse').ArgumentParser(),
+                          defaults=p.B250_ATCAP3C).parse_args([]),
+        base=p.B250_ATCAP3C)
+    assert cfg['low_pair_at_cap'] is True
+    assert cfg['low_pair_min_edge'] == 0.03
 
 
 def test_rows_to_intents_maps_tokens_and_filters():

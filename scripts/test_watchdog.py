@@ -463,6 +463,20 @@ def test_low300_candidate_is_registered_without_changing_b():
     print("low300 A/B registered, B unchanged  : OK")
 
 
+def test_atcap_candidate_is_registered_without_changing_s250():
+    base = 'shadow_combined_q200_tail5_low_m3_s250_lowfirst_8095'
+    cand = 'shadow_combined_q200_tail5_low_m3_s250_atcap3c_lowfirst_8095'
+    assert cand in watchdog.PROCS
+    assert cand in watchdog.ACTIVE_DAEMONS
+    assert watchdog.FORWARD_H12[cand] == f'data/{cand}'
+    argv = watchdog.PROCS[cand][1]
+    assert argv[argv.index('--low-size') + 1] == '250'
+    assert '--low-pair-at-cap' in argv
+    assert argv[argv.index('--low-pair-min-edge') + 1] == '0.03'
+    assert '--low-pair-at-cap' not in watchdog.PROCS[base][1]
+    print("at-cap A/B registered, s250 unchanged : OK")
+
+
 def main():
     test_restart_when_missing()
     test_pids_track_reality()
@@ -478,6 +492,7 @@ def main():
     test_low200_candidate_is_registered_without_changing_b()
     test_low250_candidate_is_registered_without_changing_b()
     test_low300_candidate_is_registered_without_changing_b()
+    test_atcap_candidate_is_registered_without_changing_s250()
     test_preflight_skips_completed_one_shot_jobs()
     test_preflight_reports_noncanonical_argv()
     test_main_desks_are_supervised_with_specific_patterns()

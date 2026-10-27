@@ -387,6 +387,8 @@ def test_state_config_fingerprints_research_flags():
                     'no_continuation', 'no_continuation_max_no',
                     'no_continuation_size', 'no_pair_completion'):
             assert snapshot['low'][key] == cs.LOW_CFG[key], key
+        assert snapshot['low_pair_at_cap'] is False
+        assert snapshot['low_pair_min_edge'] == 0.03
 
         st = {'config': dict(snapshot)}
         cs.LOW_CFG['no_continuation_size'] = 50.0

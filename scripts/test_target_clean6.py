@@ -58,7 +58,26 @@ def test_summarize_window_half_open_and_pair_accounting():
         assert out['conditions'] == 1
         assert out['shares'] == 20
         assert abs(out['total'] - 1.0) < 1e-12
+        assert abs(out['pair_lock'] - 0.5) < 1e-12
+        assert abs(out['residual'] - 0.5) < 1e-12
+        assert abs(out['merged_shares'] - 5.0) < 1e-12
+        assert abs(out['merge_share_ratio'] - 0.25) < 1e-12
         assert out['unresolved'] == 0
+
+
+def test_aggregate_keeps_merge_decomposition():
+    rows = [
+        dict(conditions=1, shares=20.0, total=1.0, pair_lock=0.5,
+             residual=0.5, merged_shares=5.0),
+        dict(conditions=2, shares=10.0, total=2.0, pair_lock=1.5,
+             residual=0.5, merged_shares=4.0),
+    ]
+    out = tc.aggregate(rows)
+    assert out['windows'] == 2 and out['conditions'] == 3
+    assert out['shares'] == 30.0 and out['total'] == 3.0
+    assert out['pair_lock'] == 2.0 and out['residual'] == 1.0
+    assert out['merged_shares'] == 9.0
+    assert abs(out['merge_share_ratio'] - 0.3) < 1e-12
 
 
 if __name__ == '__main__':

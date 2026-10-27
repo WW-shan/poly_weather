@@ -1378,6 +1378,26 @@ PROCS = {
          '--settle-fetch-cycles', '40',
          '--book-keep', '300', '--cycle', '30', '--minutes', '1440'],
         'scripts/combined_shadow.py --state-dir data/shadow_combined_q200_tail5_low_m3_s250_lowfirst_8095'),
+    # 2026-10-27: merge/edge at-cap execution A/B.  Identical to s250 except
+    # the low sleeve lifts a held-leg completion bid to the highest post-only
+    # price that still locks 3c.  Frozen clean-six: +$1,359.66 vs +$1,000.53,
+    # 6/6 positive at 2x FIFO and 5/6 at 4x.  Forward paper only.
+    'shadow_combined_q200_tail5_low_m3_s250_atcap3c_lowfirst_8095': (
+        'logs_shadow_combined_q200_tail5_low_m3_s250_atcap3c_lowfirst_8095.txt',
+        ['python3', 'scripts/combined_shadow.py',
+         '--state-dir', 'data/shadow_combined_q200_tail5_low_m3_s250_atcap3c_lowfirst_8095',
+         '--max-exposure', '7500', '--max-event', '500', '--max-quotes', '300',
+         '--q-size', '200', '--q-min-leg', '0.80', '--q-max-leg', '0.95',
+         '--q-premium-size', '67', '--q-premium-size-min', '0.90',
+         '--q-tail-size', '5', '--q-tail-size-min', '0.92',
+         '--q-min-hours', '3', '--q-max-hours', '12',
+         '--queue-mult', '2.0',
+         '--sleeve-priority', 'low-q',
+         '--low-size', '250', '--low-min-edge', '0.03',
+         '--low-pair-at-cap', '--low-pair-min-edge', '0.03',
+         '--settle-fetch-cycles', '40',
+         '--book-keep', '300', '--cycle', '30', '--minutes', '1440'],
+        'scripts/combined_shadow.py --state-dir data/shadow_combined_q200_tail5_low_m3_s250_atcap3c_lowfirst_8095'),
     # 2026-10-27: upper-dose absolute-P&L A/B.  Same as s250 except
     # --low-size 300.  Frozen 120h (+72h): 1,723 fills / +$3,737.50 /
     # 6.793c / 4-of-4; 4x queue 1,033 fills / 8.364c.  Absolute P&L is the
@@ -1488,6 +1508,7 @@ ACTIVE_DAEMONS = frozenset({
     'shadow_combined_q200_tail5_low_m3_s150_lowfirst_8095',
     'shadow_combined_q200_tail5_low_m3_s200_lowfirst_8095',
     'shadow_combined_q200_tail5_low_m3_s250_lowfirst_8095',
+    'shadow_combined_q200_tail5_low_m3_s250_atcap3c_lowfirst_8095',
     'shadow_combined_q200_tail5_low_m3_s300_lowfirst_8095',
 })
 
@@ -1867,6 +1888,7 @@ FORWARD_H12 = {
     'shadow_combined_q200_tail5_low_m3_s150_lowfirst_8095': 'data/shadow_combined_q200_tail5_low_m3_s150_lowfirst_8095',
     'shadow_combined_q200_tail5_low_m3_s200_lowfirst_8095': 'data/shadow_combined_q200_tail5_low_m3_s200_lowfirst_8095',
     'shadow_combined_q200_tail5_low_m3_s250_lowfirst_8095': 'data/shadow_combined_q200_tail5_low_m3_s250_lowfirst_8095',
+    'shadow_combined_q200_tail5_low_m3_s250_atcap3c_lowfirst_8095': 'data/shadow_combined_q200_tail5_low_m3_s250_atcap3c_lowfirst_8095',
     'shadow_combined_q200_tail5_low_m3_s300_lowfirst_8095': 'data/shadow_combined_q200_tail5_low_m3_s300_lowfirst_8095',
 }
 FORWARD_H12_DIR = os.path.join(ROOT, 'data/forward_h12')
