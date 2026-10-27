@@ -3,7 +3,42 @@
 Polymarket 天气预测市场的量化研究。参考账户
 `0x496f76BD5Cf4c2819C710aE90Ed1C84B2dc6FA5D`。
 
-> **2026-10-27 10:35 CST 严格解析与当前快照（当前）：** 活跃数据扫描器、
+> **2026-10-27 13:0x CST 严格 fail-closed 审计与错误数据清理（当前）：**
+> 本轮把结算/报告链剩余的静默容错全部改成 fail-closed：`post_settle` 的
+> arm state、`.done.json` 和 prereg 选择，`batch_summary` 的事件/状态/覆盖率，
+> `cohort_preview` 的 universe/events，`carry_gate` 的指标，`adjudicate`、
+> `cohort_mark`、`equity_curve`、`fill_audit`、`preregister_settle`、
+> `criterion1`、`reconcile_settle`，以及天气 `cities/stations/bias/universe`
+> 缓存和 `gate_scorecard` 现在都会拒绝坏 JSON、重复键、非有限值、坏事件行和
+> 冲突的 condition endDate，而不是跳过。`batch_summary` 还修正了“同一臂
+> settled 后又重开仓”仍被算作已解决的覆盖率漏洞；`post_settle` 的完成标记
+> 改为原子写入。
+>
+> 12:56 CST 全量只读复扫：raw **11,119** 个 JSON、weather **15,249** 个
+> JSON、gt **763,004** 行、trades **133,258** 行、books **5,984,075** 行、
+> universe_hist **1,532,102** 行 / **1,134** 个快照、p_yes **2,204,432** 行；
+> **0 bad JSON / 0 duplicate key / 0 non-finite / 0 API error / 0 越界或重复
+> 成交 / 0 asset-condition 错配 / 0 crossed book**。扫描期间有 1 个 raw 文件
+> 被采集进程原子替换而消失，不是坏数据。canonical B 决策账本 0 real/stale
+> mismatch、0 bad event、0 duplicate fill；其他研究臂 3,210 个历史重复组仍是
+> 只读非决策证据。`audit_replay.py` 对 48h/72h/strict 各 11 窗加 120h 4 窗，
+> 共 **37/37、0 errors**；重新聚合的 `summary.json` 和 `window_configs.json`
+> 与冻结文件完全相等。
+>
+> 12:55 CST B paper：cycle **1153**、**92 fills / 29 positions**；只读报价
+> **91/91 行 exact**（row/kept parity 均 exact，off-grid/undersized/
+> price-snapped 全 0）；92 笔成交审计 **0 violations / 0 pair-cap / 0
+> fill-size / 0 stale-condition**，其中 62 笔因 2h 报价区间已裁剪只能验证
+> print provenance。全量回归 **600 passed**，`compileall` 和 `git diff
+> --check` 通过。`final_audit.py` 仍为 **NOT READY（2 项预期失败：120h 前向
+> gate 未到期、判据 1 在 10-21/10-22 方向不一致）**。
+>
+> 清理结果：本轮没有发现新的活跃坏数据，因此没有新增隔离文件；已刷新
+> `data/DATA_QUALITY.json`、当前 paper parity 快照和
+> `data/CONCLUSION_READY.json`（仍为 false）。仍 **NO-GO、不上真钱、不上
+> 杠杆、不改参数**。
+
+> **2026-10-27 10:35 CST 严格解析与当前快照（历史，见上方 13:0x 收尾）：** 活跃数据扫描器、
 > 账本审计器、成交审计器和 37 窗证据聚合器已全部切到真正严格 JSON 解析，
 > 会拒绝非法转义、重复键和 NaN/Infinity。10:35 CST 全量只读复扫：raw
 > 11,074 个 JSON、weather 15,149 个 JSON、gt 754,343 行、trades 131,148

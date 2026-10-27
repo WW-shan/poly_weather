@@ -3,7 +3,23 @@
 > **Gate 操作清单：** 见 `GATE_RUNBOOK.md`（2026-10-25）。它只列命令、时间点和
 > 现有门槛，不改变预注册参数，也不授权实盘。
 
-> **2026-10-27 05:4x CST 最终结算证据清理（当前）：** 37 窗最终重跑累计修复了
+> **2026-10-27 13:0x CST 严格 fail-closed 收尾（当前）：** 结算/报告链剩余
+> 静默跳过已改为拒绝坏数据，覆盖 `post_settle`、`batch_summary`、
+> `cohort_preview`、`carry_gate`、`adjudicate`、`cohort_mark`、
+> `equity_curve`、`fill_audit`、`preregister_settle`、`criterion1`、
+> `reconcile_settle`、天气缓存和 `gate_scorecard`。12:56 CST 全量复扫
+> raw 11,119 / weather 15,249 个 JSON、gt 763,004 / trades 133,258 / books
+> 5,984,075 / universe_hist 1,532,102 / p_yes 2,204,432 行，全部 0 bad /
+> 0 duplicate key / 0 non-finite / 0 API error / 0 crossed book；canonical B
+> 决策账本 0 mismatch / 0 bad event / 0 duplicate fill。37 窗独立审计
+> **37/37、0 errors**，聚合结果与冻结 summary 完全一致。12:55 CST B paper
+> 为 **92 fills / 29 positions**，报价 **91/91 exact**，成交审计 0 违规；
+> 全量回归 **600 passed**。`final_audit.py` 仍为 **NOT READY（2 项预期
+> 失败：120h gate 未到期、判据 1 方向不一致）**。本轮未发现新的活跃坏数据，
+> 未新增隔离；已刷新 `DATA_QUALITY.json`、当前 parity 快照和
+> `CONCLUSION_READY.json`。仍 **NO-GO、不上真钱、不上杠杆、不改参数**。
+
+> **2026-10-27 05:4x CST 最终结算证据清理（历史，见上方 13:0x 收尾）：** 37 窗最终重跑累计修复了
 > 残仓 grace 提前结算（仅 `strict__b__16`，多计 **+$4.46869**）、盘中午间
 > 权益用过期盘口、实时成交 key 到达证据优先级；审计新增 pair-cap、grace、
 > exact quote-book、resolution coverage 和逐周期 fresh-book maxDD。本轮又

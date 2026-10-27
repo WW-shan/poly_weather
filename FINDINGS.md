@@ -1,6 +1,19 @@
 # 阶段性结论 (2026-10-13)
 
-> **2026-10-27 05:4x CST 最终结算证据清理（当前）：** 37 窗最终重跑累计修复了
+> **2026-10-27 13:0x CST 严格 fail-closed 收尾（当前）：** 结算/报告链剩余
+> 静默跳过已改为拒绝坏数据。12:56 CST 全量复扫 raw 11,119 / weather
+> 15,249 个 JSON、gt 763,004 / trades 133,258 / books 5,984,075 /
+> universe_hist 1,532,102 / p_yes 2,204,432 行，全部 0 bad / 0 duplicate
+> key / 0 non-finite / 0 API error / 0 crossed book；canonical B 决策账本
+> 0 mismatch / 0 bad event / 0 duplicate fill。37 窗独立审计 **37/37、0
+> errors**，聚合结果与冻结 summary 完全一致。12:55 CST B paper 为
+> **92 fills / 29 positions**，报价 **91/91 exact**，92 笔成交审计 0 违规
+> （62 笔仅能验证 print provenance）；全量回归 **600 passed**。
+> `final_audit.py` 仍为 **NOT READY（2 项预期失败）**。本轮未发现新的活跃
+> 坏数据，未新增隔离；已刷新 `DATA_QUALITY.json`、当前 parity 快照和
+> `CONCLUSION_READY.json`。仍 **NO-GO、不上真钱、不上杠杆、不改参数**。
+
+> **2026-10-27 05:4x CST 最终结算证据清理（历史，见上方 13:0x 收尾）：** 37 窗最终重跑累计修复了
 > 残仓 `endDate+3600s` 宽限边界（仅 `strict__b__16`，realized/total 各多计
 > **+$4.46869**）、盘中午间权益的过期盘口使用、实时成交 key 的到达证据
 > 优先级；审计新增 pair-cap、settle-grace、exact quote-book、resolution
@@ -18182,3 +18195,66 @@ B fill replay 已 PASS。仍 **NO-GO、不上真钱、不上杠杆、不改参�
 结论不变：历史严格 120h 为正、严格 8 窗和 OOS 为负，前向 gate 尚未到期；
 **仍 NO-GO、不上真钱、不上杠杆、不改参数**。本轮清理的是数据与审计可信度，
 不是策略收益。
+
+## 523. 2026-10-27 13:0x CST 结算/报告链 fail-closed 与错误数据清理
+
+本轮继续逐节点审计后，把决策链里仍然“解析失败就跳过”的路径全部改成
+fail-closed。原则是：报告缺失一个坏行时必须失败并重试，不能把残缺数据当成
+完整覆盖率、完整 P&L 或完整 criterion-1 证据。
+
+### 修复
+
+- `post_settle.py`：arm state、`.done.json` 和 prereg 选择改为严格解析；
+  任一 prereg 损坏、显式路径不存在、glob 无匹配或没有文件覆盖 cohort 都会
+  阻止 verdict；完成标记改为原子写入；状态读取失败时 daemon 重试而不是把
+  cohort 计数成 0。
+- `batch_summary.py`：事件和 state 严格解析；缺失 state/events 不再退化为
+  `since=0`；覆盖率识别“同一臂 settled 后又重开仓”，不会把迟到成交后的
+  重开仓算成已解决；ISO 批次只要有一个 batch delta 缺失就拒绝
+  `CONCLUSION-READY`。
+- `cohort_preview.py`：`universe.json` 按 JSON 文档读取（支持多行数组），
+  `universe_hist.jsonl`、events、state 严格解析；同一 condition 的 endDate
+  或 slug 冲突直接失败。
+- `carry_gate.py`：events/state 严格解析；fill/merge/settle 的数值必须有限；
+  verdict 遇到 NaN/Infinity 指标返回 `FAIL:data`，不会把 NaN 比较当成 PASS。
+- `adjudicate.py`、`cohort_mark.py`、`equity_curve.py`、`fill_audit.py`：
+  state/events/books 全部严格解析；equity curve 还拒绝重复
+  `(condition, ts)` 盘口；坏事件行不再被静默忽略。
+- `preregister_settle.py`、`criterion1.py`、`reconcile_settle.py`：prereg、
+  probs 缓存、events、state 严格解析；坏注册文件不会从 criterion-1 样本里
+  消失；预注册写入改为原子。
+- `weather.py`、`calibrate_weather.py`、`gate_scorecard.py`：cities、
+  stations、bias、universe 缓存严格解析；`outcomePrices` 拒绝 NaN/Infinity。
+- `verdict_check.py`、`final_audit.py`、`audit_active_data.py`、
+  `refresh_paper_live_parity.py`：marker/live-gate/parity 严格解析；
+  `DATA_QUALITY` 默认使用当前 parity 而不是 06:42 的冻结快照。
+- 新增回归覆盖重复键 state、坏 event 行、坏 prereg、冲突 endDate、重开仓
+  覆盖率、NaN gate、坏 book 行和测试间全局配置污染。全量回归由 569 增至
+  **600 passed**。
+
+### 数据与证据
+
+- 12:56 CST 全量只读复扫：raw 11,119 个 JSON、weather 15,249 个 JSON、
+  gt 763,004 行、trades 133,258 行、books 5,984,075 行、universe_hist
+  1,532,102 行 / 1,134 个快照、p_yes 2,204,432 行；坏 JSON、重复键、
+  non-finite、API error payload、重复/越界成交、asset-condition 错配、
+  crossed book 全部为 **0**。扫描期间 1 个 raw 文件被采集进程原子替换而
+  消失，不是坏数据。
+- canonical B 决策账本：0 real/stale mismatch、0 bad event、0 duplicate
+  fill；研究臂 3,210 个历史重复组继续只读、不进入 B 结论。
+- `audit_replay.py`：48h/72h/strict 各 11 窗 + 120h 4 窗，**37/37、0
+  errors**；重新聚合的 `summary.json` 和 `window_configs.json` 与冻结文件
+  完全相等。
+- 12:55 CST B paper：cycle 1153、92 fills / 29 positions；只读报价
+  **91/91 行 exact**，row/kept parity 均 exact，off-grid/undersized/
+  price-snapped 全 0；92 笔成交审计 0 违规、0 pair-cap、0 fill-size、
+  0 stale-condition；62 笔因 2h 报价区间已裁剪只能验证 print provenance。
+- `final_audit.py`：**NOT READY（2 项预期失败：120h gate 未到期、判据 1
+  在 10-21/10-22 方向不一致）**；B fill replay PASS。
+
+### 清理
+
+本轮没有发现新的活跃坏数据，因此没有新增隔离文件。只刷新了三个派生快照：
+`data/DATA_QUALITY.json`、当前 paper parity 和
+`data/CONCLUSION_READY.json`（仍为 false）。没有删除历史证据，也没有覆盖
+冻结回放输入。结论不变：**NO-GO、不上真钱、不上杠杆、不改参数**。
