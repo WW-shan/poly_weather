@@ -1393,8 +1393,12 @@ merge 翻倍，但 total 少 **-$69.17**、单位 edge 少 **-1.83c**。b24
 虽略好，但结算覆盖率只有 27.1%，不能翻案。b15 剂量也显示 3c 补腿与
 2c 几乎相同，把首腿 edge 提到 2c 反而更差；不需要新增这些门禁。
 
+主候选 low85 at-cap 3c 的 4× OOS b22+b23：total **+$292.79**、
+edge **10.365c**、maxDD **$449.76**、2/2 正。4× 绝对额低于 2×
+（+$372.98），但单位 edge 更高，悲观队列下没有翻负。
+
 **决策：不晋级。** 不注册 live/profile，不新开 paper 臂，不继续围绕
 YES 0.30–0.50 调参。主候选仍是 **low85 at-cap 3c**；当前仍
-**NO-GO**。新增 20 个 payload 全部通过独立审计（20/20，0 errors），
+**NO-GO**。新增 22 个 payload 全部通过独立审计（22/22，0 errors），
 冻结输入 12/12 OK。证据：
 `data/research/end_horizon/target_yes_band_2026-10-28/`。

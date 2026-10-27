@@ -95,6 +95,11 @@ The new band more than doubles merge P&L but loses **-$69.17** total and
 not enough when it dilutes the residual edge.  b24 is not decisive because
 only 27.1% of its due cost had a definite winner at the frozen cutoff.
 
+Main-candidate 4× OOS (b22+b23): low85 at-cap 3c is **+$292.79** on
+$2,824.90 buy, **10.365c** unit edge, maxDD **$449.76**, 2/2 positive.
+The 4× queue reduces absolute P&L versus 2× (+$372.98) but raises unit edge;
+the main candidate does not flip negative under the pessimistic queue.
+
 ## Dose controls
 
 b15 single-window controls:
@@ -113,8 +118,8 @@ pair-cost median (~0.98).
 ## Audit
 
 - Frozen tape + final resolution hashes/bytes: **12/12 OK**.
-- New payloads audited with `audit_replay.py`: **20/20, 0 errors**
-  (6 clean-six 2×, 6 clean-six 4×, 2 b15 dose controls, 6 OOS).
+- New payloads audited with `audit_replay.py`: **22/22, 0 errors**
+  (6 clean-six 2×, 6 clean-six 4×, 2 b15 dose controls, 6 OOS 2×, 2 OOS 4×).
 - `settlement_coverage=1.0` and `unknown_cost=0` for all clean-six payloads;
   b22/b23 OOS coverage 1.0/0.9939; b24 0.2712 is explicitly marked partial.
 - Full test suite was not changed by this experiment; no strategy code was

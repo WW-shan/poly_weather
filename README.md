@@ -28,8 +28,10 @@ Polymarket 天气预测市场的量化研究。参考账户
 > b22+b23 OOS 只有 **+$303.81 / 6.600c**，低于 low85 的
 > **+$372.98 / 8.429c**；merge 从 +$6.78 升到 +$12.97，却被残腿
 > edge 稀释。b15 也显示 3c 补腿与 2c 几乎相同、首腿 edge 提到 2c
-> 反而更差。**不晋级、不新开 paper 臂**；主候选仍是 low85 at-cap 3c。
-> 20 个新 payload 全部通过独立审计（20/20，0 errors），冻结输入
+> 反而更差。主候选 low85 的 4× OOS b22+b23 仍为
+> **+$292.79 / 10.365c / maxDD $449.76 / 2-of-2**。**不晋级、不新开
+> paper 臂**；主候选仍是 low85 at-cap 3c。22 个新 payload 全部通过
+> 独立审计（22/22，0 errors），冻结输入
 > 12/12 OK。详见
 > `data/research/end_horizon/target_yes_band_2026-10-28/README.md`。
 

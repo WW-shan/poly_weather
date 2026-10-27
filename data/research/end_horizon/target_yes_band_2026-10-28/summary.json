@@ -50,6 +50,14 @@
     "delta_total": -69.17,
     "delta_edge_c": -1.829
   },
+  "oos_primary_b22_b23_4x_low85": {
+    "total": 292.7906,
+    "buy_sh": 2824.9030,
+    "edge_c": 10.3646,
+    "merge_pnl": 3.5518,
+    "maxdd_mkt": 449.7583,
+    "positive_windows": 2
+  },
   "oos_b24_partial": {
     "coverage": 0.2712,
     "low85_atcap3c": {"total": -212.37, "merge_pnl": 2.55, "maxdd_mkt": 708.25},
@@ -62,7 +70,7 @@
   },
   "audit": {
     "frozen_inputs": "12/12 OK",
-    "payloads": "20/20 audited, 0 errors",
+    "payloads": "22/22 audited, 0 errors",
     "clean_six_coverage": 1.0,
     "clean_six_unknown_cost": 0.0,
     "b22_coverage": 1.0,

@@ -2621,13 +2621,15 @@ maxDD 以及剔除 top1% 条件后的表现。未通过前不进入 live。
 - 主 OOS b22+b23（覆盖率 1.0/0.9939）：新变体 **+$303.81 / 6.600c**，
   low85 **+$372.98 / 8.429c**；merge 从 +$6.78 升到 +$12.97，但 total
   少 **-$69.17**、edge 少 **-1.83c**。b24 覆盖率仅 27.1%，不能翻案。
+- 主候选 low85 的 4× OOS b22+b23：**+$292.79 / 10.365c / maxDD
+  $449.76 / 2-of-2**；绝对额低于 2×，但单位 edge 更高，未翻负。
 - b15 剂量：at-cap 2c/3c 几乎相同；首腿 edge 1c→2c 反而降低 total 和
   merge。不新增这两个门禁。
 
 ### 审计
 
 - 冻结 tape + final resolution SHA-256/字节数 **12/12 OK**；
-- 新增 20 个 payload 全部通过 `audit_replay.py`：**20/20，0 errors**；
+- 新增 22 个 payload 全部通过 `audit_replay.py`：**22/22，0 errors**；
 - clean-six 全部 coverage=1.0、unknown_cost=0；b22/b23 OOS 覆盖率
   1.0/0.9939，b24 0.2712 已标注；
 - 证据：`data/research/end_horizon/target_yes_band_2026-10-28/`。

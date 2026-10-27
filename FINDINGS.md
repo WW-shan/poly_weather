@@ -19392,6 +19392,11 @@ b24 只有 **0.2712**，只作完整性展示，不作主证据。
 更多 merge 被更低的 residual edge 抵消。b22 单窗少 $56.08、b23 少
 $13.09；b24 虽略高 $2.89，但覆盖率只有 27.1%，不能翻案。
 
+主候选 low85 at-cap 3c 的 4× OOS b22+b23：total **+$292.79**、
+buy **$2,824.90**、edge **10.365c**、merge **+$3.55**、maxDD
+**$449.76**、2/2 正。4× 比 2× 的绝对额低（+$372.98），但单位 edge
+更高；主候选在悲观队列下没有翻负。
+
 ### 540.3 剂量控制
 
 b15 单窗：
@@ -19409,8 +19414,8 @@ total 和 merge。没有理由新增这两个门禁；2c/1c 是最简单且最�
 ### 540.4 审计
 
 - 冻结 tape + final resolution SHA-256/字节数 **12/12 OK**；
-- 新增 payload **20/20** 通过 `audit_replay.py`：6 个 clean-six 2×、
-  6 个 4×、2 个 b15 剂量、6 个 OOS，**0 errors**；
+- 新增 payload **22/22** 通过 `audit_replay.py`：6 个 clean-six 2×、
+  6 个 4×、2 个 b15 剂量、6 个 OOS 2×、2 个 OOS 4×，**0 errors**；
 - clean-six 全部 `settlement_coverage=1.0`、`unknown_cost=0`；
   b22/b23 OOS 覆盖率 1.0/0.9939，b24 0.2712 已显式标注；
 - 证据：`data/research/end_horizon/target_yes_band_2026-10-28/`，
