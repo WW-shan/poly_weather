@@ -18302,3 +18302,37 @@ fail-closed。原则是：报告缺失一个坏行时必须失败并重试，不
 
 证据：`data/research/end_horizon/b120_settlement_lag_2026-10-27/summary.json`、
 `data/research/end_horizon/b120_settlement_lag_2026-10-27/README.md`。
+
+### 524.1 B 的 30 天事件风险（72h 结算，2026-10-27 15:xx CST）
+
+用冻结 8 个 24h 窗口的 72h 结算结果做 20,000 次事件 bootstrap 和 day-block
+bootstrap（$7.5K、25% maxDD cap）：
+
+| 口径 | 利润中位 | p05 | p01 | 最差路径 | 负路径 | maxDD p05 | 超 25% |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| event | +$4,670 | **+$2,976** | +$2,282 | +$484 | **0%** | -$616 | **0%** |
+| day-block | +$4,164 | **+$3,189** | +$2,790 | +$1,823 | **0%** | -$253 | **0%** |
+
+- 观测 223 个事件；event mean +$5.24、median +$3.45、p05 -$29.02、
+  worst -$168.00；未决成本 $216.36 在首日扣除。
+- 这是 realized-event lower bound，不含盘中午间 mark，不能替代 30d
+  前向 gate。
+- base5 的 event p05 更高（$8,788），但 120h 容量只有 3/4；B 的 p05
+  较低但 4/4。当前仍选 B 作容量主候选，base5 保留 unit-edge 对照。
+
+证据：`data/research/end_horizon/b120_settlement_lag_2026-10-27/b30d_event_risk_72h.json`。
+
+### 524.2 B 的 120h 队列压力：4× 仍有 249 fills / 9.086c（2026-10-27 15:xx CST）
+
+同一冻结 5 天 w1 窗口、同一配置和 +72h 结算截止，只改 FIFO 队列乘数：
+
+| queue | fills | 股数 | realized | edge | coverage | maxDD | maxinv |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 2× | 433 | 12,297.98 | +$893.15 | 7.263c | 100% | $1,475.28 | $4,164.79 |
+| 3× | 329 | 10,213.85 | +$823.17 | 8.059c | 100% | $1,304.85 | $3,664.16 |
+| 4× | **249** | 8,728.84 | **+$793.09** | **9.086c** | 100% | $1,196.97 | $3,302.32 |
+
+4× 仍高于 200-fill 容量线，且单位 edge 上升、库存和回撤下降。说明 120h
+容量不是只靠 2× 乐观队列；但这仍是 print-fill 模型，不是真实成交。
+
+证据：`data/research/end_horizon/b120_settlement_lag_2026-10-27/queue_stress_w1.json`。

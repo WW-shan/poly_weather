@@ -61,6 +61,46 @@ is newer than `now - 72h` from the coverage denominator; they are reported as
 This is a settlement-timing correction, not a strategy threshold change.  The
 forward gate is still due on 2026-10-31T19:17:25Z and has not passed.
 
+## 30-day event risk (diagnostic)
+
+Using the eight frozen 24h windows with 72h settlement (`72h__b__14..21`),
+20,000 event-bootstrap paths at $7,500 capital and a 25% drawdown cap:
+
+| metric | event bootstrap | day-block bootstrap |
+|---|---:|---:|
+| profit median | +$4,670 | +$4,164 |
+| profit p05 | **+$2,976** | **+$3,189** |
+| profit p01 | +$2,282 | +$2,790 |
+| worst path | +$484 | +$1,823 |
+| negative paths | **0%** | **0%** |
+| maxDD p05 | -$616 | -$253 |
+| maxDD breach | **0%** | **0%** |
+
+The observed event set has 223 events, mean +$5.24, median +$3.45, p05
+-$29.02, worst -$168.00.  Unresolved cost is $216.36 and is subtracted on day
+one.  This is a realized-event lower bound; it excludes intraday marks and is
+not the 30d forward gate.
+
+Base5 has a higher event-bootstrap p05 (+$8,788) but only 3/4 120h windows at
+the 200-fill capacity line; B has 4/4 and lower absolute p05.  This is the
+capacity/edge tradeoff already recorded in the research notes.
+
+## Queue stress (120h w1, +72h settlement)
+
+The same frozen 5-day window, configuration and settlement cutoff, changing
+only the FIFO queue multiplier:
+
+| queue | fills | shares | realized | edge | coverage | maxDD | maxinv |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 2x | 433 | 12,297.98 | +$893.15 | 7.263c | 100% | $1,475.28 | $4,164.79 |
+| 3x | 329 | 10,213.85 | +$823.17 | 8.059c | 100% | $1,304.85 | $3,664.16 |
+| 4x | **249** | 8,728.84 | **+$793.09** | **9.086c** | 100% | $1,196.97 | $3,302.32 |
+
+Even at 4x queue depth, the 120h window still has **249 fills > 200** and a
+positive 9.086c edge.  Fewer optimistic fills improve unit edge and reduce
+inventory/drawdown, so the capacity line is not dependent on the 2x
+assumption.  This is still a print-fill model, not real execution.
+
 ## Low-band expansion control
 
 The updated target sample (97 files) shows 24-48h target 0.80-0.90 at

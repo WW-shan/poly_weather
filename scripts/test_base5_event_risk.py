@@ -29,5 +29,11 @@ def test_quantile_bounds():
     assert ber.quantile([1, 2, 3], 1.0) == 3
 
 
+def test_utc_now_is_iso_z():
+    value = ber.utc_now()
+    assert value.endswith('Z')
+    assert len(value) == 20
+
+
 if __name__ == '__main__':
     raise SystemExit('run with pytest')

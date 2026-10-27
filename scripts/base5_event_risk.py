@@ -18,6 +18,7 @@ is for historical reproduction only; its numbers are not current B evidence.
 """
 import argparse
 import collections
+import datetime as dt
 import glob
 import json
 import os
@@ -27,6 +28,11 @@ import statistics
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.chdir(ROOT)
+
+
+def utc_now():
+    return dt.datetime.now(dt.timezone.utc).replace(
+        microsecond=0).isoformat().replace('+00:00', 'Z')
 
 
 def load_events(paths):
@@ -138,8 +144,8 @@ def main(argv=None):
     l2 = day_block_bootstrap(day_pnls, a.days, a.sims, a.capital,
                              unresolved, a.maxdd_cap, a.seed + 1)
     out = dict(
-        generated_utc='2026-10-25T04:50:00Z',
-        method='realized city-date event P&L from fixed base5 eight-window replay; '
+        generated_utc=utc_now(),
+        method='realized city-date event P&L from fixed eight-window replay; '
                'event bootstrap and day-block bootstrap; unresolved cost subtracted '
                'on day one; no mark-to-market or intraday open-position path',
         inputs=paths, days=a.days, sims=a.sims, capital=a.capital,
