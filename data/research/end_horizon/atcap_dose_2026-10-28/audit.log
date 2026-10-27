@@ -1,0 +1,16 @@
+late-print audit: 32,082 keys from data/research/_frozen/tape_20261025T1850Z/gt.jsonl
+independent book evidence: conditions=286 marks=286 quotes=506 series=286
+[OK] data/research/end_horizon/atcap_dose_2026-10-28/raw/b15_atcap4c.json
+[OK] data/research/end_horizon/atcap_dose_2026-10-28/raw/b15_atcap5c.json
+[OK] data/research/end_horizon/atcap_dose_2026-10-28/raw/b16_atcap4c.json
+[OK] data/research/end_horizon/atcap_dose_2026-10-28/raw/b18_atcap4c.json
+[OK] data/research/end_horizon/atcap_dose_2026-10-28/raw/b19_atcap4c.json
+[OK] data/research/end_horizon/atcap_dose_2026-10-28/raw/b20_atcap4c.json
+[OK] data/research/end_horizon/atcap_dose_2026-10-28/raw/b21_atcap4c.json
+[OK] data/research/end_horizon/atcap_dose_2026-10-28/raw/b22_atcap2c.json
+[OK] data/research/end_horizon/atcap_dose_2026-10-28/raw/b22_atcap4c.json
+[OK] data/research/end_horizon/atcap_dose_2026-10-28/raw/b22_atcap4c_4x.json
+[OK] data/research/end_horizon/atcap_dose_2026-10-28/raw/b23_atcap2c.json
+[OK] data/research/end_horizon/atcap_dose_2026-10-28/raw/b23_atcap4c.json
+[OK] data/research/end_horizon/atcap_dose_2026-10-28/raw/b23_atcap4c_4x.json
+audited=13 failed=0

@@ -846,6 +846,31 @@ def test_redeem_runs_after_quote_reconcile(monkeypatch):
     assert order == ['reconcile', 'redeem'], order
 
 
+@_isolated_runtime_config
+def test_live_merge_cancels_condition_orders_first(monkeypatch):
+    """The combined live path must cancel pre-merge quotes before the tx."""
+    cfg = lc.configure_profile(p.B)
+    seen = {}
+
+    class Loader:
+        def load(self, _st):
+            return {}, {'_end': {}}, {}, {}, {}
+
+    monkeypatch.setattr(live, 'detect_new_fills', lambda *a, **k: [])
+    monkeypatch.setattr(live, '_funder', lambda _c: '0xwallet')
+    monkeypatch.setattr(live, 'fetch_positions', lambda *a, **k: [])
+    monkeypatch.setattr(live, 'inventory_from_positions', lambda _rows: {})
+    monkeypatch.setattr(live, 'merge_complete_sets',
+                        lambda _client, _inv, **kw: seen.update(kw) or 0)
+    monkeypatch.setattr(live, 'reconcile', lambda *a, **k: 0)
+    monkeypatch.setattr(p, 'build_intents', lambda *a, **k: _empty_out())
+    st = dict(cycle=0, positions={}, _end={}, _books_last={},
+              quote_meta={}, quoted_tokens=[], tok_pairs={})
+    lc.run_cycle(None, True, st, loader=Loader(), cfg=cfg,
+                 do_merge=True, do_redeem=False)
+    assert seen.get('cancel_first') is True, seen
+
+
 def main():
     test_canonical_config_matches_active_tail5_arm()
     test_canonical_config_matches_active_b200_arm()

@@ -175,6 +175,119 @@ def test_merge():
     print("merge isolates a reverting cond  : OK")
 
 
+def test_merge_cancel_first_cancels_before_merge():
+    """Live merge must not leave pre-merge quotes resting while the tx settles."""
+    class P:
+        condition_id = '0xaa'
+
+    class O:
+        id = 'o1'
+        condition_id = '0xaa'
+        asset_id = 'T1'
+
+    class OOther:
+        id = 'o2'
+        condition_id = '0xbb'
+        asset_id = 'T2'
+
+    class C(FakeClient):
+        wallet = '0xW'
+
+        def list_positions(self, **kw):
+            return pag(P())
+
+        def list_open_orders(self, **kw):
+            return pag(O(), OOther())
+
+    c = C()
+    n = live.merge_complete_sets(c, {}, cancel_first=True)
+    assert n == 1, c.calls
+    assert [call[0] for call in c.calls] == ['cancel_orders', 'merge'], c.calls
+    assert c.calls[0][1] == ['o1'], c.calls
+    print("merge cancels condition orders first: OK")
+
+
+def test_merge_cancel_first_blocks_merge_on_refused_cancel():
+    """An unconfirmed protective cancel must not be followed by a merge."""
+    class P:
+        condition_id = '0xaa'
+
+    class O:
+        id = 'o1'
+        condition_id = '0xaa'
+        asset_id = 'T1'
+
+    class C(FakeClient):
+        wallet = '0xW'
+
+        def list_positions(self, **kw):
+            return pag(P())
+
+        def list_open_orders(self, **kw):
+            return pag(O())
+
+        def cancel_orders(self, *, order_ids):
+            self.calls.append(('cancel_orders', list(order_ids)))
+            return self.cancel_response
+
+    c = C()
+    c.cancel_response = {'canceled': (), 'not_canceled': {'o1': 'refused'}}
+    n = live.merge_complete_sets(c, {}, cancel_first=True)
+    assert n == 0, c.calls
+    assert [call[0] for call in c.calls] == ['cancel_orders'], c.calls
+    print("merge blocked on refused pre-cancel : OK")
+
+
+def test_merge_cancel_first_blocks_on_missing_order_id():
+    """An order with no id cannot be cancelled, so the merge must not proceed."""
+    class P:
+        condition_id = '0xaa'
+
+    class O:
+        condition_id = '0xaa'
+        asset_id = 'T1'
+
+    class C(FakeClient):
+        wallet = '0xW'
+
+        def list_positions(self, **kw):
+            return pag(P())
+
+        def list_open_orders(self, **kw):
+            return pag(O())
+
+    c = C()
+    n = live.merge_complete_sets(c, {}, cancel_first=True)
+    assert n == 0, c.calls
+    assert c.calls == [], c.calls
+    print("merge blocked on missing order id   : OK")
+
+
+def test_merge_cancel_first_blocks_on_missing_condition_id():
+    """An order with no condition id cannot be attributed to the merge set."""
+    class P:
+        condition_id = '0xaa'
+
+    class O:
+        id = 'o1'
+        asset_id = 'T1'
+
+    class C(FakeClient):
+        wallet = '0xW'
+
+        def list_positions(self, **kw):
+            return pag(P())
+
+        def list_open_orders(self, **kw):
+            return pag(O())
+
+    c = C()
+    n = live.merge_complete_sets(c, {}, cancel_first=True)
+    assert n == 0, c.calls
+    assert c.calls == [], c.calls
+    print("merge blocked on missing condition id: OK")
+
+
 def test_redeem_dedupes_by_condition():
     """Two redeemable rows for one condition must produce one redeem call."""
     class P:
@@ -878,6 +991,10 @@ def main():
     test_fetch_positions_excludes_resolved_history()
     test_sdk_items()
     test_merge()
+    test_merge_cancel_first_cancels_before_merge()
+    test_merge_cancel_first_blocks_merge_on_refused_cancel()
+    test_merge_cancel_first_blocks_on_missing_order_id()
+    test_merge_cancel_first_blocks_on_missing_condition_id()
     test_redeem_dedupes_by_condition()
     test_reconcile()
     test_reconcile_blocks_when_cancel_target_has_no_order_id()

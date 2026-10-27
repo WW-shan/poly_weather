@@ -19526,3 +19526,89 @@ broad/YES 0.30–0.50 OOS 都指向同一结论：merge 增加、maxDD 下降，
    钱包权益曲线；不得据此声称目标“长期稳定盈利”。
 5. 当前仍 **NO-GO，不上真钱、不上杠杆**；首次真钱门槛不变
    （`$1K`、event cap `$67`、累计亏损 `-$100` 或 `-10%` 即停）。
+
+## 542. at-cap 补腿 edge 剂量：3c 是平台，4c/5c 未证明升级（2026-10-28 03:xx CST）
+
+这一节直接回答“是否应该用更宽松的补腿 edge 换更多 merge”。只改 low
+sleeve 的 `pair_complete_min_edge`，其余配置与 `b250_atcap3c` 完全相同；
+2c/3c 复用已审计 payload，4c 新跑 clean-six，5c 只跑 b15 验证平台。
+
+### 542.1 clean-six 2×
+
+| low pair edge | total | edge | merge P&L | merged | resid YES | maxDD | fills |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 2c | +$1,342.41 | 6.939c | +$39.25 | 1,027.28 | 101.68 | $1,128.10 | 667 |
+| **3c** | **+$1,359.66** | **7.063c** | **+$37.74** | **926.60** | **87.97** | **$1,128.10** | **662** |
+| 4c | +$1,461.65 | 7.691c | +$34.27 | 797.92 | 92.97 | $1,026.93 | 658 |
+
+4c-3c 的逐窗差为 `+10.52, +16.20, -7.53, +69.02, +10.94, +2.83`；
+均值 **+$17.00**、t **1.554**、95% CI **-$11.12..+$45.11**，5/6 正。
+b19 单窗贡献 +$69.02，去掉后均值只剩约 +$6.6；不能称为已证实升级。
+5c 在 b15 与 4c 经济结果完全相同，是平台，不再扩展。
+
+### 542.2 OOS b22+b23
+
+| variant | total | edge | merge P&L | merged | maxDD |
+|---|---:|---:|---:|---:|---:|
+| 2c, 2× | +$365.89 | 8.194c | +$6.97 | 204.13 | $709.69 |
+| **3c, 2×** | **+$372.98** | **8.429c** | **+$6.78** | **163.54** | **$720.85** |
+| 4c, 2× | +$380.38 | 8.599c | +$6.61 | 154.47 | $728.98 |
+| **3c, 4×** | **+$292.79** | **10.365c** | **+$3.55** | **69.26** | **$449.76** |
+| 4c, 4× | +$294.56 | 10.468c | +$3.29 | 58.19 | $453.58 |
+
+4c 对 3c 只多 **+$7.40**（2×）/**+$1.77**（4×），edge 多 0.17c/0.10c，
+merge 略低，maxDD 反而差 **$8.13/$3.82**。两窗 OOS 不足以证明升级。
+
+### 542.3 解读与决策
+
+- 2c 是当前 fill-time pair cap 下最宽松的可执行点；merge 略多，但 total
+  略低于 3c。
+- 4c/5c 是收紧方向：补腿成交更少、merge 更低、单位 edge 更高；clean-six
+  total 的样本内增量不显著，OOS 增量很小且 maxDD 略差。
+- 因此这是 **平台/权衡**，不是“merge 越多越好”或“edge 越高越好”。
+- **不晋级 2c/4c/5c**；主候选继续用 **3c**。新增 13 个 payload 全部通过
+  `audit_replay.py`（13/13，0 errors），clean-six coverage=1.0、
+  unknown_cost=0。证据：`data/research/end_horizon/atcap_dose_2026-10-28/`。
+
+## 543. combined live 的 merge 前撤单与 paper stale 复核（2026-10-28 03:xx CST）
+
+### 543.1 paper 里没有“merge 后旧 quote 成交”
+
+先用事件账本复核：判据是 fill 的 `print_ts` 晚于同 condition 的 merge，
+且 fill 的 quote `t0` 明显早于 merge。直接用 `t0 < merge_ts` 会误报，
+因为同一 cycle 新 quote 的 `t0` 可能只比 merge 时间戳早 1 秒。把边界
+余量设为 2 秒后，`shadow`、`shadow_vg`、`shadow_c8k`、
+`shadow_h8fav6f` 和 combined s150 的 stale fill 都是 **0 笔**。paper 的
+cycle 顺序（process prints → merge → close/open intervals）已经把旧
+interval 关掉，不存在回测层面的 stale completion 收益。
+
+### 543.2 live 仍有链上 merge 等待窗口
+
+`live_combined` 在 merge 交易确认期间，上一 cycle 的挂单仍可能留在
+盘口；如果它们成交，就可能在该 condition 已 merge 后产生计划外裸腿。
+修复不是策略门禁，而是执行顺序：
+
+- `live.cancel_orders_for_conditions()`：只撤 `condition_id` 在本次
+  merge 集合内的挂单，不动其他/手工订单；
+- `merge_complete_sets(..., cancel_first=True)`：先撤单，撤单未确认
+  （listing 失败、缺 condition id/order id、not_canceled、短响应）则本轮
+  不 merge；
+- `live_combined.run_cycle` 显式传 `cancel_first=True`；legacy
+  single-sleeve 路径保持默认不变。
+
+### 543.3 TDD 与回归
+
+- 先写失败测试，确认旧实现报 `unexpected keyword argument` / 未传
+  `cancel_first`；再实现最小修复。
+- 新增：
+  `test_merge_cancel_first_cancels_before_merge`、
+  `test_merge_cancel_first_blocks_merge_on_refused_cancel`、
+  `test_merge_cancel_first_blocks_on_missing_order_id`、
+  `test_merge_cancel_first_blocks_on_missing_condition_id`、
+  `test_live_merge_cancels_condition_orders_first`。
+- 定向回归：live 35、combined 29、shadow 21、audit 41、pair replay 78；
+  全量 **643 passed**。
+
+这不是回测收益改进，也不会改变 paper fills；它把 live 的 merge 执行
+对齐到“先撤旧 quote、再 merge、再重新报价”的安全顺序。当前仍
+**NO-GO，不上真钱、不上杠杆**。

@@ -35,6 +35,18 @@ Polymarket 天气预测市场的量化研究。参考账户
 > 12/12 OK。详见
 > `data/research/end_horizon/target_yes_band_2026-10-28/README.md`。
 
+> **2026-10-28 03:xx CST at-cap 剂量与 live merge 撤单：** 只改 low
+> 补腿 edge：clean-six 2× 的 2c/3c/4c 分别为 **+$1,342.41 / +$1,359.66
+> / +$1,461.65**，merge 为 **+$39.25 / +$37.74 / +$34.27**；4c-3c
+> 均值 +$17.00、t 1.554、CI 跨零，OOS b22+b23 只多 **+$7.40**（2×）
+> / **+$1.77**（4×），maxDD 还略差。**2c/4c/5c 均不晋级，3c 仍是
+> 平台**。13 个新 payload 审计 **13/13、0 errors**。同时修了 live
+> 竞态：combined live 在 merge 前先撤本次 merge 集合内的旧挂单，撤单
+> 未确认则跳过 merge；paper 事件账本严格复核为 **0 笔** merge 后旧
+> quote 成交。全量 **643 passed**。仍 **NO-GO、不上真钱、不上杠杆**。
+> 详见 `FINDINGS.md` §542–543 和
+> `data/research/end_horizon/atcap_dose_2026-10-28/README.md`。
+
 > **2026-10-27 13:0x CST 严格 fail-closed 审计与错误数据清理（历史，见上方 10-28 收尾）：**
 > 本轮把结算/报告链剩余的静默容错全部改成 fail-closed：`post_settle` 的
 > arm state、`.done.json` 和 prereg 选择，`batch_summary` 的事件/状态/覆盖率，

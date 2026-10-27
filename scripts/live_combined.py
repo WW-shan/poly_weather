@@ -401,7 +401,11 @@ def run_cycle(client, live_mode, st, ctx=None, loader=None, cfg=None,
 
     if do_merge:
         if live_mode:
-            merged = live.merge_complete_sets(client, inv)
+            # Cancel pre-merge quotes before the on-chain merge.  The merge
+            # transaction can take seconds; leaving completion orders resting
+            # during that window can create an unplanned naked leg after the
+            # inventory they were hedging has already been burned.
+            merged = live.merge_complete_sets(client, inv, cancel_first=True)
             if merged:
                 inv = live.inventory_from_positions(
                     live.fetch_positions(client, user=live._funder(client)))

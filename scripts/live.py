@@ -936,7 +936,61 @@ def mergeable_conditions(client, user=None):
     return list(dict.fromkeys(conds))
 
 
-def merge_complete_sets(client, inv=None):
+def cancel_orders_for_conditions(client, conditions):
+    """Cancel resting orders on conditions that are about to be merged.
+
+    A merge transaction can take seconds to confirm.  If an old completion
+    quote stays on the book during that window, it can fill after the leg it
+    was meant to complete has already been merged, leaving an unplanned naked
+    position.  Cancel only orders whose ``condition_id`` is in the merge set;
+    never touch unrelated/manual orders.
+
+    Returns ``(n_canceled, confirmed)``.  Any unknown listing, missing order id,
+    refused cancel, or short response is a failure; the caller must not merge
+    while old orders may still be live.
+    """
+    want = {str(c).lower() for c in (conditions or ()) if c}
+    if not want:
+        return 0, True
+    try:
+        open_orders = sdk_items(client.list_open_orders())
+    except Exception as e:
+        print("merge: pre-merge open-order listing failed:",
+              type(e).__name__, str(e)[:120])
+        return 0, False
+    orders = []
+    for o in open_orders:
+        cond = _g(o, 'condition_id', 'conditionId')
+        if cond is None or not str(cond):
+            print("merge: open order has no condition id; cannot prove it is "
+                  "outside the merge set; NOT merging")
+            return 0, False
+        if str(cond).lower() in want:
+            orders.append(o)
+    if not orders:
+        return 0, True
+    order_ids = []
+    for o in orders:
+        oid = _g(o, 'id', 'order_id')
+        if not oid:
+            print("merge: pre-merge cancel has an order without id; NOT merging")
+            return 0, False
+        order_ids.append(str(oid))
+    try:
+        n, fails = cancel_result(client.cancel_orders(order_ids=order_ids),
+                                 expected=order_ids)
+    except Exception as e:
+        print("merge: pre-merge cancel error:", type(e).__name__, str(e)[:120])
+        return 0, False
+    if fails or n < len(order_ids):
+        print(f"merge: pre-merge cancel not confirmed ({n}/{len(order_ids)}; "
+              f"{list(fails.values())[:2]}); NOT merging")
+        return n, False
+    print(f"merge: cancelled {n} resting order(s) on {len(want)} condition(s)")
+    return n, True
+
+
+def merge_complete_sets(client, inv=None, cancel_first=False):
     """Merge complementary pairs (1 Yes + 1 No -> collateral) via the SDK.
 
     The SDK resolves the right path per market (weather markets are neg-risk, so
@@ -967,6 +1021,11 @@ def merge_complete_sets(client, inv=None):
     if not cands:
         print("merge: nothing to merge")
         return 0
+    if cancel_first:
+        _n_cancelled, confirmed = cancel_orders_for_conditions(client, cands)
+        if not confirmed:
+            print("merge: pre-merge cancellation was not confirmed; retry next cycle")
+            return 0
     n = 0
     for cond in cands:
         try:

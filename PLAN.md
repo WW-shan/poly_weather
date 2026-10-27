@@ -2570,9 +2570,10 @@ maxDD 以及剔除 top1% 条件后的表现。未通过前不进入 live。
 2. 用实际钱包做 merge dry-run：确认 EOA/proxy/Safe 类型、`mergeable`
    列表、持仓位置、approval、relayer 和签名路径；没有这一步不讨论
    真钱。
-3. 修复“首腿已合并后旧补腿挂单仍在盘口成交”的执行风险：merge 后
-   原子地取消/缩减对应补腿单，并在 ledger 中记录 stale completion
-   造成的裸腿；broad 变体的约 334 股陈旧裸 NO 是必须复现的回归用例。
+3. **[2026-10-28 已做 live 部分]** combined live 在 merge 前撤掉本次
+   merge 集合内的旧挂单，撤单未确认则跳过 merge；paper 严格事件复核
+   为 0 笔 stale completion。剩余：在 live ledger 中把计划外裸腿单独
+   归因，并保留 broad 约 334 股陈旧裸 NO 的回归用例。
 4. 给钱包级归因补 share conservation：每个 token 的
    `buy - sell - merge - settle` 不得为负；缺失成交必须 fail-closed，
    不允许用“总额减重放”的 plug 掩盖。
@@ -2646,3 +2647,32 @@ maxDD 以及剔除 top1% 条件后的表现。未通过前不进入 live。
    上同时改善 total 和单位 edge，否则直接否决。
 4. 当前仍 **NO-GO，不上真钱、不上杠杆**；首次真钱门槛不变
    （$1K、event cap $67、累计亏损 -$100/-10% 即停）。
+
+## 2026-10-28 03:xx CST at-cap 剂量与 live merge 撤单
+
+### 结论
+
+- 只改 low 补腿 edge：clean-six 2× 的 2c/3c/4c 为 **+$1,342.41 /
+  +$1,359.66 / +$1,461.65**，merge 为 **+$39.25 / +$37.74 / +$34.27**；
+  4c-3c 均值 +$17.00、t 1.554、95% CI 跨零，b19 单窗贡献 +$69.02。
+- OOS b22+b23：3c 2× **+$372.98 / 8.429c / maxDD $720.85**，4c
+  **+$380.38 / 8.599c / $728.98**；4× 为 **+$292.79 / 10.365c /
+  $449.76** 和 **+$294.56 / 10.468c / $453.58**。4c 只多 +$7.40
+  / +$1.77，maxDD 略差；5c 在 b15 与 4c 相同。
+- **2c/4c/5c 均不晋级，3c 仍是平台。**
+
+### 已做
+
+1. 新增 `live.cancel_orders_for_conditions()`；
+2. `merge_complete_sets(..., cancel_first=True)` 在 combined live 中启用；
+3. 撤单失败/未知时跳过 merge，下一轮重试；
+4. TDD 新增 5 个测试；定向回归全绿，全量 **643 passed**；
+5. 13 个新 payload 全部通过 `audit_replay.py`（13/13，0 errors）。
+
+### 剩余
+
+1. 继续等 72h/120h paper gate，不重启 PID 73832；
+2. 实际钱包 merge dry-run（当前环境没有 `PRIVATE_KEY`/`POLY_FUNDER`，
+   无法执行；先保留只读/本地签名验证）；
+3. live ledger 的 share conservation 和计划外裸腿归因；
+4. 不再扫 2c/4c/5c 补腿 edge；除非有新的独立 OOS 证据。
