@@ -73,11 +73,12 @@ B = dict(
 B200 = dict(B, profile='b200', low_size=200)
 
 # Exploratory low-size dose response.  s250 is the risk-adjusted candidate;
-# s300 is retained in the archive as an upper-dose stress control.  Neither is
-# a live profile until its independent forward gate passes.
+# s300 is the upper-dose absolute-P&L candidate.  Neither is a live profile
+# until its independent forward gate passes.
 B250 = dict(B, profile='b250', low_size=250)
+B300 = dict(B, profile='b300', low_size=300)
 
-PROFILES = {'tail5': TAIL5, 'b': B, 'b200': B200, 'b250': B250}
+PROFILES = {'tail5': TAIL5, 'b': B, 'b200': B200, 'b250': B250, 'b300': B300}
 
 SIZE_DECIMALS = 2       # v2 order size is floored to 0.01 shares
 

@@ -77,6 +77,7 @@ def test_configure_b_profile():
         assert p.profile_from_argv(['--profile=b']) == 'b'
         assert p.profile_from_argv([]) == 'tail5'
         assert p.PROFILES['b250']['low_size'] == 250
+        assert p.PROFILES['b300']['low_size'] == 300
     finally:
         for cfg, old in ((p.cs.Q_CFG, saved[0]), (p.cs.LOW_CFG, saved[1]),
                          (p.cs.COMBINED_CFG, saved[2])):

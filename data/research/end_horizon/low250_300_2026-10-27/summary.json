@@ -1940,7 +1940,7 @@
  },
  "decision": {
   "forward_candidate": "s250",
-  "reason": "s250 has the best 48h/72h all-window unit edge and lower 72h loss tail than s300; 120h and 4x results are close, while s250 uses less inventory and has lower bootstrap drawdown. s300 remains an upper-dose stress control.",
+  "reason": "s250 has the best 48h/72h all-window unit edge and lower 72h loss tail than s300; s300 has the highest absolute 120h/4x P&L. Both run as independent forward A/Bs; B s150 remains the production paper candidate.",
   "production_candidate": "B s150 remains the production paper candidate until forward gates pass.",
   "live_money": false
  },
@@ -1967,6 +1967,21 @@
   "b_pid": 64448,
   "low200_pid": 14974,
   "b_restarted": false,
-  "low200_restarted": false
+  "low200_restarted": false,
+  "s300": {
+   "arm": "shadow_combined_q200_tail5_low_m3_s300_lowfirst_8095",
+   "started_cst": "2026-10-27 17:48:37 CST",
+   "watchdog_pid": 47763,
+   "shadow_pid": 47872,
+   "first_nonzero_quotes_utc": "2026-10-27T09:49:47Z",
+   "first_nonzero_quotes_cst": "2026-10-27 17:49:47 CST",
+   "first_quote_count": 11,
+   "gate_120h_utc": "2026-11-01T09:49:47Z",
+   "gate_120h_cst": "2026-11-01 17:49:47 CST",
+   "gate_30d_utc": "2026-11-26T09:49:47Z",
+   "gate_30d_cst": "2026-11-26 17:49:47 CST",
+   "parity_snapshot": "paper_live_parity_s300_2026-10-27_1751CST.json",
+   "parity": "11/11 rows exact; 0 fills / 0 positions at 17:51 CST"
+  }
  }
 }

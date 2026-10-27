@@ -42,12 +42,14 @@ FORWARD_ARMS = {
     'b': 'shadow_combined_q200_tail5_low_m3_s150_lowfirst_8095',
     'b200': 'shadow_combined_q200_tail5_low_m3_s200_lowfirst_8095',
     'b250': 'shadow_combined_q200_tail5_low_m3_s250_lowfirst_8095',
+    'b300': 'shadow_combined_q200_tail5_low_m3_s300_lowfirst_8095',
     'tail5': 'shadow_combined_qbase5_tail5_low_m3_s150_lowfirst_8095',
 }
 PAPER_STATES = {
     'b': 'data/shadow_combined_q200_tail5_low_m3_s150_lowfirst_8095',
     'b200': 'data/shadow_combined_q200_tail5_low_m3_s200_lowfirst_8095',
     'b250': 'data/shadow_combined_q200_tail5_low_m3_s250_lowfirst_8095',
+    'b300': 'data/shadow_combined_q200_tail5_low_m3_s300_lowfirst_8095',
     'tail5': 'data/shadow_combined_qbase5_tail5_low_m3_s150_lowfirst_8095',
 }
 

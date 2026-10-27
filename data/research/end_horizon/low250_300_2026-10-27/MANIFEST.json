@@ -14,13 +14,13 @@
   ],
   "q4_stress_queue_mult": 4.0
  },
- "created_utc": "2026-10-27T09:39:15Z",
- "decision": "s250 selected as independent forward A/B candidate; s300 retained as upper-dose stress control; B s150 remains production paper candidate.",
+ "created_utc": "2026-10-27T09:50:54Z",
+ "decision": "s250 and s300 both run as independent forward A/Bs; B s150 remains production paper candidate.",
  "experiment": "B low-size dose response: low_size 150/200/250/300; only low_size (and queue_mult for q4 stress) changes",
  "files": {
   "README.md": {
-   "bytes": 7212,
-   "sha256": "e6c5c7d6de87f80bf963f90d1528309fc4c8b9a49722bd498d58b01fa66af24a"
+   "bytes": 7880,
+   "sha256": "df756a9d63a1b9ff9726c0ca9ff4a857def1ede23c67901076c14ef414316038"
   },
   "audit/120h_s250.json": {
    "bytes": 2881,
@@ -81,6 +81,10 @@
   "paper_live_parity_2026-10-27_1736CST.json": {
    "bytes": 2029,
    "sha256": "cb9f5ace8e62004f9b30a8652c16cd615003738131c8b138b9d88efe7147a7df"
+  },
+  "paper_live_parity_s300_2026-10-27_1751CST.json": {
+   "bytes": 2029,
+   "sha256": "8f29a23e0f4fb38cf7412ac13d0b193735cbbb47c50c088a97cf67e1404af599"
   },
   "raw/120h_plus72/s250/strict__b120__w1.json": {
    "bytes": 973463,
@@ -563,16 +567,25 @@
    "sha256": "4ad4c75c887583f5ae7b927c7b5b0255ee6d9211171dbd54f8a86792581cbeb7"
   },
   "summary.json": {
-   "bytes": 56445,
-   "sha256": "66c479e0b2129f4e277086fdd525e8d6286cfc746951b21a9b1572e31dd9aa80"
+   "bytes": 57073,
+   "sha256": "8d4a25dac7c69a3d7303ad3dfd4d797d898a30693abd44d3331120822be9a1ef"
   }
  },
  "forward_status": {
-  "arm": "shadow_combined_q200_tail5_low_m3_s250_lowfirst_8095",
-  "first_nonzero_quotes_utc": "2026-10-27T09:34:38Z",
-  "gate_120h_utc": "2026-11-01T09:34:38Z",
-  "gate_30d_utc": "2026-11-26T09:34:38Z",
-  "parity": "paper_live_parity_2026-10-27_1736CST.json"
+  "s250": {
+   "arm": "shadow_combined_q200_tail5_low_m3_s250_lowfirst_8095",
+   "first_nonzero_quotes_utc": "2026-10-27T09:34:38Z",
+   "gate_120h_utc": "2026-11-01T09:34:38Z",
+   "gate_30d_utc": "2026-11-26T09:34:38Z",
+   "parity": "paper_live_parity_2026-10-27_1736CST.json"
+  },
+  "s300": {
+   "arm": "shadow_combined_q200_tail5_low_m3_s300_lowfirst_8095",
+   "first_nonzero_quotes_utc": "2026-10-27T09:49:47Z",
+   "gate_120h_utc": "2026-11-01T09:49:47Z",
+   "gate_30d_utc": "2026-11-26T09:49:47Z",
+   "parity": "paper_live_parity_s300_2026-10-27_1751CST.json"
+  }
  },
  "frozen_settlement": {
   "manifest_sha256": "ef2ca6a91c590a25bd5ebda31e6896017a519107cf48952b4fbbbd1f48344208",

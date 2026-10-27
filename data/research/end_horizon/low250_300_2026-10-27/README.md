@@ -15,7 +15,7 @@ replace the running B s150 paper arm, and does not authorize live money.
 | 150 | current B paper candidate |
 | 200 | independent forward A/B started 2026-10-27 16:26 CST |
 | 250 | selected exploratory candidate for a new forward A/B |
-| 300 | upper-dose stress control |
+| 300 | upper-dose absolute-P&L A/B |
 
 ## Verification
 
@@ -100,7 +100,8 @@ intraday open-position marks.
 
 ## Decision
 
-**s250 is the forward A/B candidate; s300 is not promoted.**  s250 has the best
+**s250 is the risk-adjusted forward A/B candidate; s300 is the upper-dose
+absolute-P&L A/B.**  s250 has the best
 48h and 72h all-window unit edge, a better 72h loss tail than s300, lower
 bootstrap drawdown, and slightly lower inventory.  s300 has higher absolute
 120h/4x P&L, but its edge advantage is only +0.11c at 120h and +0.40c at 4x,
@@ -109,9 +110,9 @@ risk-adjusted selection, not a claim that s250 will dominate in every future
 regime.
 
 The current B s150 paper arm remains the production candidate until the
-registered 120h/30d forward gates pass.  s250 must run as an independent
-shadow arm with the same 4.0c floor and 72h settlement-lag semantics; its
-clock starts only at the first nonzero heartbeat quote.  No leverage, no live
+registered 120h/30d forward gates pass.  Both s250 and s300 run as independent
+shadow arms with the same 4.0c floor and 72h settlement-lag semantics; their
+clocks start only at the first nonzero heartbeat quote.  No leverage, no live
 orders, and no restart of the B state follow from this archive.
 
 ## Forward status
@@ -128,6 +129,19 @@ At 17:36 CST the arm had 0 fills / 0 positions; the read-only preview was
 **10/10 rows exact** for both `row_parity` and `kept_parity`, with
 `config_version=2`, `queue_mult=2.0`, `low_size=250`, budget and event cap
 OK.  This is quote-plan parity, not fill-level parity.
+
+The s300 arm started at 2026-10-27 17:48:37 CST (watchdog PID 47763; shadow
+PID 47872) and recorded its first nonzero heartbeat quote at
+**2026-10-27T09:49:47Z / 2026-10-27 17:49:47 CST (11 quotes)**.  Its official
+clock is therefore:
+
+- 120h gate: **2026-11-01T09:49:47Z / 2026-11-01 17:49:47 CST**
+- 30d gate: **2026-11-26T09:49:47Z / 2026-11-26 17:49:47 CST**
+
+At 17:51 CST it had 0 fills / 0 positions; the read-only preview was
+**11/11 rows exact** for both parity checks, with `config_version=2`,
+`queue_mult=2.0`, `low_size=300`, budget and event cap OK.  Snapshot:
+`paper_live_parity_s300_2026-10-27_1751CST.json`.
 
 B (PID 64448) and low200 (PID 14974) were not restarted.  Their latest
 snapshots are 122 fills / 37 positions and 5 fills / 2 positions respectively;
