@@ -16,12 +16,12 @@ def main():
           dict(cond='c1', leg='no', price=0.68, t0=100, t1=200)]
     amap = {'y1': ('c1', 'yes'), 'n1': ('c1', 'no')}
     prints = [
-        dict(ts=150, asset='y1', side='SELL', price=0.29),   # direct fill of yes bid
-        dict(ts=150, asset='y1', side='SELL', price=0.31),   # above bid -> no
-        dict(ts=250, asset='y1', side='SELL', price=0.20),   # outside interval -> no
-        dict(ts=150, asset='y1', side='BUY',  price=0.28),   # buy YES -> fills no bid if 0.68 >= 0.72? no
-        dict(ts=150, asset='y1', side='BUY',  price=0.33),   # 1-0.33=0.67 <= 0.68 -> fill no bid
-        dict(ts=150, asset='zz', side='SELL', price=0.10),   # unknown asset -> no
+        dict(ts=150, asset='y1', side='SELL', price=0.29, size=1.0),   # direct fill of yes bid
+        dict(ts=150, asset='y1', side='SELL', price=0.31, size=1.0),   # above bid -> no
+        dict(ts=250, asset='y1', side='SELL', price=0.20, size=1.0),   # outside interval -> no
+        dict(ts=150, asset='y1', side='BUY',  price=0.28, size=1.0),   # buy YES -> fills no bid if 0.68 >= 0.72? no
+        dict(ts=150, asset='y1', side='BUY',  price=0.33, size=1.0),   # 1-0.33=0.67 <= 0.68 -> fill no bid
+        dict(ts=150, asset='zz', side='SELL', price=0.10, size=1.0),   # unknown asset -> no
     ]
     assert fa.count_expected(iv, prints, amap) == 2, fa.count_expected(iv, prints, amap)
     print("count_expected: direct + complement rule   : OK")
@@ -29,18 +29,47 @@ def main():
     # complementary side uses the OTHER leg's interval
     iv2 = [dict(cond='c1', leg='no', price=0.50, t0=0, t1=999)]
     # BUY YES @0.51 == SELL NO @0.49 -> reaches our NO bid at 0.50
-    assert fa.count_expected(iv2, [dict(ts=10, asset='y1', side='BUY', price=0.51)], amap) == 1
-    assert fa.count_expected(iv2, [dict(ts=10, asset='y1', side='BUY', price=0.49)], amap) == 0
+    assert fa.count_expected(
+        iv2, [dict(ts=10, asset='y1', side='BUY', price=0.51, size=1.0)], amap) == 1
+    assert fa.count_expected(
+        iv2, [dict(ts=10, asset='y1', side='BUY', price=0.49, size=1.0)], amap) == 0
     print("count_expected: BUY-complement boundary    : OK")
 
     # Interval end is half-open, matching shadow.process_prints: a print at
     # t1 belongs to the replacement interval, not the one being closed.
     iv3 = [dict(cond='c1', leg='yes', price=0.30, t0=100, t1=200)]
     assert fa.count_expected(
-        iv3, [dict(ts=200, asset='y1', side='SELL', price=0.29)], amap) == 0
+        iv3, [dict(ts=200, asset='y1', side='SELL', price=0.29, size=1.0)], amap) == 0
     assert fa.count_expected(
-        iv3, [dict(ts=199, asset='y1', side='SELL', price=0.29)], amap) == 1
+        iv3, [dict(ts=199, asset='y1', side='SELL', price=0.29, size=1.0)], amap) == 1
     print("count_expected: half-open interval end     : OK")
+
+    # A multi-level SELL sweep must first consume volume above our bid.  A
+    # sweep that only prints above the quote cannot be counted as expected.
+    iv5 = [dict(cond='c1', leg='yes', price=0.30, remaining=100.0,
+                t0=100, t1=200)]
+    assert fa.count_expected(
+        iv5, [dict(ts=150, asset='y1', side='SELL', price=0.35, size=10.0)],
+        amap) == 0
+    assert fa.count_expected(
+        iv5, [dict(ts=150, asset='y1', side='SELL', price=0.35, size=10.0),
+              dict(ts=150, asset='y1', side='SELL', price=0.29, size=10.0)],
+        amap) == 1
+    print("count_expected: sweep level reach          : OK")
+
+    # A print that only consumes queue ahead of us is not an expected fill.
+    iv4 = [dict(cond='c1', leg='yes', price=0.30, t0=100, t1=200,
+                ahead=70.0, remaining=150.0)]
+    assert fa.count_expected(
+        iv4, [dict(ts=150, asset='y1', side='SELL', price=0.30, size=9.78)],
+        amap) == 0
+    assert fa.count_expected(
+        iv4, [dict(ts=150, asset='y1', side='SELL', price=0.30, size=70.0)],
+        amap) == 0
+    assert fa.count_expected(
+        iv4, [dict(ts=150, asset='y1', side='SELL', price=0.30, size=70.01)],
+        amap) == 1
+    print("count_expected: FIFO ahead consumption      : OK")
 
     d = tempfile.mkdtemp()
     with open(os.path.join(d, 'events.jsonl'), 'w') as fh:
@@ -48,7 +77,19 @@ def main():
         fh.write(json.dumps(dict(ev='fill', ts=1000, print_ts=950)) + '\n')
         fh.write(json.dumps(dict(ev='merge', ts=1000, print_ts=950)) + '\n')
     assert fa.booked_fills(d, 900) == 1, fa.booked_fills(d, 900)
+    assert fa.booked_fills(d, 900, 960) == 1, fa.booked_fills(d, 900, 960)
+    assert fa.booked_fills(d, 900, 940) == 0, fa.booked_fills(d, 900, 940)
     print("booked_fills: print_ts clock                : OK")
+
+    # The audit window is bounded by the retained interval history, not by the
+    # requested wall-clock window.  A 24h request with 2h of state must not
+    # compare 24h of fills against 2h of expected prints.
+    assert fa.interval_coverage(
+        [dict(t0=1000, t1=2000), dict(t0=2000, t1=3000)], 0, 3100, 0) == (1000, 3100)
+    assert fa.interval_coverage(
+        [dict(t0=1000, t1=2000), dict(t0=2000, t1=3000)], 1500, 3100, 0) == (1500, 3100)
+    assert fa.interval_coverage([], 0, 3100, 0) == (None, None)
+    print("interval_coverage: state retention bound   : OK")
 
     # A print appended seconds before the next desk cycle is not a zero-fill
     # bug yet.  Both the trade clock and the exact ingest clock are bounded.

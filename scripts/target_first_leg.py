@@ -101,8 +101,13 @@ def is_highest(title):
     return 'highest temperature' in (title or '').lower()
 
 
-def load_window(path):
-    """Aggregate one activity JSONL by condition, de-duplicating API pages."""
+def load_window(path, start=None, end=None):
+    """Aggregate one activity JSONL by condition, de-duplicating API pages.
+
+    ``start``/``end`` are optional half-open epoch bounds.  They are needed
+    when a file named by its END date is used for an exact replay window: the
+    shared 12:00Z boundary row belongs to the next window, not this one.
+    """
     by_cond = collections.defaultdict(lambda: dict(
         title='', buys=[], merge_shares=0.0))
     seen = set()
@@ -110,6 +115,11 @@ def load_window(path):
         try:
             row = json.loads(line)
         except Exception:
+            continue
+        ts = _f(row.get('timestamp'))
+        if start is not None and ts < float(start):
+            continue
+        if end is not None and ts >= float(end):
             continue
         cond = row.get('conditionId')
         typ = row.get('type')

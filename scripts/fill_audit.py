@@ -24,6 +24,7 @@ import os, sys, json, time, argparse
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import pmlib
+import shadow
 
 ARMS = {
     'data/shadow': ['data/tape/gt.jsonl', 'data/tape/trades.jsonl'],
@@ -37,6 +38,14 @@ ARMS = {
     # The live-gate profile.  Keep it in the same expected-vs-booked audit as
     # the legacy arms; a green legacy arm must never hide a dead B desk.
     'data/shadow_combined_q200_tail5_low_m3_s150_lowfirst_8095': [
+        'data/tape/gt.jsonl', 'data/tape/trades.jsonl'],
+    'data/shadow_combined_q200_tail5_low_m3_s250_lowfirst_8095': [
+        'data/tape/gt.jsonl', 'data/tape/trades.jsonl'],
+    'data/shadow_combined_q200_tail5_low_m3_s300_lowfirst_8095': [
+        'data/tape/gt.jsonl', 'data/tape/trades.jsonl'],
+    'data/shadow_combined_q200_tail5_low_m3_s200_lowfirst_8095': [
+        'data/tape/gt.jsonl', 'data/tape/trades.jsonl'],
+    'data/shadow_combined_q25_low_s20_c67_lowfirst_8095': [
         'data/tape/gt.jsonl', 'data/tape/trades.jsonl'],
 }
 UNI = {
@@ -80,27 +89,102 @@ def build_amap(arm):
 
 
 def count_expected(intervals, prints, amap):
-    """Same match rule as shadow.process_prints, count-level."""
+    """Same sweep/price/queue rule as shadow.process_prints, count-level.
+
+    A print that only consumes the recorded FIFO depth ahead of us is not an
+    expected fill.  The old count ignored ``ahead`` and therefore flagged a
+    correct zero-fill (B: 9.78 shares against 70 shares ahead) as a dead desk.
+    """
     by = {}
     for iv in intervals:
         by.setdefault((iv['cond'], iv['leg']), []).append(iv)
     n = 0
-    for p in prints:
+    # shadow.process_prints first collapses same-wallet/side/asset/second rows
+    # into one economic sweep.  Counting raw rows would overstate expected
+    # fills for a multi-level taker order.
+    for p in shadow.collapse_prints(prints):
         cl = amap.get(p.get('asset'))
         if not cl:
             continue
         cond, leg = cl
         other = 'no' if leg == 'yes' else 'yes'
         if p['side'] == 'SELL':
-            cands = by.get((cond, leg), [])
-            hit = any(iv['t0'] <= p['ts'] and (iv['t1'] is None or p['ts'] < iv['t1'])
-                      and p['price'] <= iv['price'] + 1e-9 for iv in cands)
+            cands = sorted(by.get((cond, leg), []),
+                           key=lambda iv: -float(iv['price']))
+            hit = _consume_expected(cands, p, 'SELL')
         else:
-            cands = by.get((cond, other), [])
-            hit = any(iv['t0'] <= p['ts'] and (iv['t1'] is None or p['ts'] < iv['t1'])
-                      and iv['price'] >= (1 - p['price']) - 1e-9 for iv in cands)
+            cands = sorted(by.get((cond, other), []),
+                           key=lambda iv: (1.0 - float(iv['price'])))
+            hit = _consume_expected(cands, p, 'BUY')
         n += 1 if hit else 0
     return n
+
+
+def _consume_expected(intervals, print_row, side):
+    """Whether a sweep can reach a live order after consuming queue ahead.
+
+    This is intentionally conservative: if every matching order is protected
+    by more ahead volume than the print carries, the print is not expected.
+    """
+    levels = print_row.get('levels') or []
+    if not levels:
+        return False
+    pmin = min(float(px) for px, _sz in levels)
+    pmax = max(float(px) for px, _sz in levels)
+    used = 0.0
+    eps = 1e-9
+    for iv in intervals:
+        t0 = float(iv.get('t0') or 0.0)
+        t1 = iv.get('t1')
+        ts = float(print_row.get('ts') or 0.0)
+        if ts < t0 or (t1 is not None and ts >= float(t1)):
+            continue
+        if side == 'SELL':
+            if pmin > float(iv['price']) + eps:
+                continue
+        else:
+            threshold = 1.0 - float(iv['price'])
+            if pmax < threshold - eps:
+                continue
+        left = shadow.sweep_reach(print_row, float(iv['price']), side) - used
+        if left <= eps:
+            continue
+        remaining = iv.get('remaining', iv.get('size'))
+        if remaining is None:
+            remaining = 1.0
+        if float(remaining or 0.0) <= 1e-12:
+            continue
+        ahead = max(0.0, float(iv.get('ahead') or 0.0))
+        if ahead > 0:
+            eaten = min(left, ahead)
+            left -= eaten
+            used += eaten
+        if left <= eps:
+            break
+        take = min(left, float(remaining))
+        if take > eps:
+            return True
+    return False
+
+
+def interval_coverage(intervals, requested_since, state_mtime, lag_grace):
+    """Return the part of the requested window covered by retained intervals.
+
+    ``combined_shadow`` and ``shadow`` prune quote intervals after 7200s.  A
+    24h fill audit must not compare a 24h fill count against only the last 2h
+    of quote history: that produced the misleading B ``expected=1 /
+    booked=123`` result.  The returned end is the state snapshot minus the
+    deliberate ingest grace, so late prints are not judged prematurely.
+    """
+    starts = [float(iv['t0']) for iv in intervals
+              if iv.get('t0') is not None]
+    if not starts:
+        return None, None
+    since = max(float(requested_since), min(starts))
+    until = float(state_mtime) - float(lag_grace)
+    if until < since:
+        return None, None
+    return since, until
 
 
 def classify(exp, got, min_ratio, has_open, state_age=None,
@@ -120,7 +204,7 @@ def classify(exp, got, min_ratio, has_open, state_age=None,
     return ''
 
 
-def booked_fills(arm, since):
+def booked_fills(arm, since, until=None):
     n = 0
     p = os.path.join(arm, 'events.jsonl')
     if not os.path.exists(p):
@@ -129,7 +213,9 @@ def booked_fills(arm, since):
         # Match the expected side's clock: print_ts is the trade time.  Using
         # the event wall-clock `ts` counts late-delivered old prints and can
         # produce a nonsensical booked/expected ratio > 1.
-        if d.get('ev') == 'fill' and d.get('print_ts', d.get('ts', 0)) >= since:
+        ts = d.get('print_ts', d.get('ts', 0))
+        if (d.get('ev') == 'fill' and ts >= since
+                and (until is None or ts <= until)):
             n += 1
     return n
 
@@ -169,8 +255,9 @@ def main():
                     help='ignore prints newer than state_mtime - this many seconds')
     ap.add_argument('--json', default=None)
     a = ap.parse_args()
-    since = int(time.time() - a.window)
-    print(f"{'arm':<16}{'prints':>9}{'fills':>8}{'fills/print':>12}"
+    requested_since = int(time.time() - a.window)
+    print(f"{'arm':<16}{'prints':>9}{'fills':>8}{'uncovered':>10}"
+          f"{'fills/print':>12}"
           f"{'state_age':>11}  status")
     bad = []
     out = {}
@@ -184,28 +271,52 @@ def main():
         state_mtime = os.path.getmtime(state_path)
         state_age = max(0.0, time.time() - state_mtime)
         expected_until = state_mtime - float(a.lag_grace)
-        intervals = [iv for iv in st.get('intervals', [])
-                     if iv.get('t0') and (iv.get('t1') is None or iv['t1'] >= since)]
+        all_intervals = st.get('intervals', [])
+        coverage_since, coverage_until = interval_coverage(
+            all_intervals, requested_since, state_mtime, a.lag_grace)
+        if coverage_since is None:
+            audit_since, audit_until = requested_since, expected_until
+            intervals = []
+        else:
+            audit_since, audit_until = coverage_since, coverage_until
+            intervals = [
+                iv for iv in all_intervals
+                if iv.get('t0') is not None
+                and float(iv['t0']) <= audit_until
+                and (iv.get('t1') is None or float(iv['t1']) > audit_since)]
         prints = []
         for pf in prints_files:
             if not os.path.exists(pf):
                 continue
             for _lineno, d in pmlib.iter_jsonl(pf, strict=True,
                                                require_object=True):
-                if print_eligible(d, since, expected_until):
+                if print_eligible(d, audit_since, audit_until):
                     prints.append(d)
         exp = count_expected(intervals, prints, build_amap(arm))
-        got = booked_fills(arm, since)
+        got = booked_fills(arm, audit_since, audit_until)
+        requested_got = booked_fills(arm, requested_since, expected_until)
+        uncovered = max(0, requested_got - got)
         ratio = (got / exp) if exp else float('nan')
-        has_open = any(iv.get('t1') is None for iv in st.get('intervals', []))
+        has_open = any(iv.get('t1') is None for iv in all_intervals)
         flag = classify(exp, got, a.min_ratio, has_open, state_age,
                         a.stale_after)
         if flag and not flag.startswith('STALE_STATE:'):
             bad.append(arm)
         note = flag or ('ok' if has_open or got else 'idle')
-        print(f"{arm:<16}{exp:>9}{got:>8}{(f'{ratio:.2f}' if exp else '-'):>12}"
+        if coverage_since is None:
+            note = flag or 'no retained interval coverage'
+        print(f"{arm:<16}{exp:>9}{got:>8}{uncovered:>10}"
+              f"{(f'{ratio:.2f}' if exp else '-'):>12}"
               f"{state_age:>10.0f}s  {note}")
         out[arm] = dict(expected=exp, booked=got,
+                        requested_booked=requested_got,
+                        uncovered_booked=uncovered,
+                        coverage_start=(None if coverage_since is None
+                                        else round(coverage_since, 3)),
+                        coverage_end=(None if coverage_until is None
+                                      else round(coverage_until, 3)),
+                        coverage_s=(None if coverage_since is None
+                                    else round(coverage_until - coverage_since, 3)),
                         ratio=(None if not exp else round(ratio, 3)),
                         state_age_s=round(state_age, 1), flag=flag or None)
     print(f"\nwindow {a.window/3600:.1f}h; flagged: {bad if bad else 'none'}")
