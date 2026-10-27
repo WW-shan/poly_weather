@@ -13,6 +13,14 @@
 > **2026-11-26T09:34:38Z / 17:34:38 CST**，沿用 4.0c / 200 fills / $2K /
 > 72h lag。B PID 64448、low200 PID 14974 未重启，仍全部 paper。
 
+> **2026-10-27 17:5x CST s300 上剂量 A/B（当前）：** s300 历史绝对额最高
+> （120h +$3,737.50 / 6.793c，4× +$3,377.90 / 8.364c），但 48h/72h edge
+> 和尾部不如 s250。已启动独立 shadow（PID 47872），官方首报价
+> **2026-10-27T09:49:47Z / 17:49:47 CST（11 quotes）**；120h gate
+> **2026-11-01T09:49:47Z / 17:49:47 CST**，30d gate
+> **2026-11-26T09:49:47Z / 17:49:47 CST**。与 s250 同参数，只差 low size；
+> 不替换 B，不上真钱。
+
 > **2026-10-27 16:3x CST low200 独立 A/B（当前）：** low200 已归档为
 > `data/research/end_horizon/low200_2026-10-27/`，27/27 窗独立审计 0
 > errors。shadow 已在 16:26:06 CST 启动（初始 PID 14974），首个非零报价
@@ -949,6 +957,13 @@ python3 scripts/carry_gate.py data/shadow_combined_qbase5_tail5_low_m3_s150_lowf
   --since 2026-10-25T07:10:35Z --min-age 120 --min-unit-c 3.83 \
   --min-fills 200 --min-buy 2000 --long-term-days 30
 ```
+
+> **2026-10-27 maxDD 口径修正：** 旧日志的 `eq_mkt` 在没有 300s 内新鲜
+> 盘口时按 0.5 标记，会把真实约 $230–$470 的盘中回撤放大到 $1.5K–$1.6K。
+> 正式 gate 必须加 `--maxdd-basis auto --reconstruct-mid`；没有
+> `eq_last_mid` 日志时，`carry_gate` 会从 state/events/books 重建最后已知
+> 盘口曲线，并在输出中标注 `[dd=last_mid_reconstructed]`。旧 flat maxDD
+> 只能作为历史对照，不能单独作为 25% 风险门的否决依据。
 
 判定必须同时满足：realized>0、`eq_mkt`>0、maxDD<25% cap、settlement
 coverage≥95%、fills≥200、buy≥$2,000、unit edge≥3.83c；30 天另加

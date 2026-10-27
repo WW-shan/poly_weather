@@ -1140,6 +1140,32 @@ def test_marked_equity_matches_live_definition():
     assert abs(pr.marked_equity_pnl(st, books, 8000.0) - 3.0) < 1e-9
 
 
+def test_marked_equity_metrics_expose_flat_last_and_cost():
+    st = dict(cash=7960.0,
+              positions={'c': dict(yes=100.0, no=0.0,
+                                   yes_cost=40.0, no_cost=0.0)})
+    fresh = {'c': dict(ts=1000, yes_bid=0.29, yes_ask=0.31)}
+    latest = {'c': dict(ts=900, yes_bid=0.49, yes_ask=0.51)}
+    got = pr.marked_equity_metrics(st, fresh, latest, 8000.0, now=1000)
+    assert abs(got['flat'] - (-10.0)) < 1e-9, got
+    assert abs(got['last_mid'] - (-10.0)) < 1e-9, got
+    assert abs(got['cost']) < 1e-9, got
+    assert got['coverage'] == 1.0 and got['n_fresh'] == 1, got
+
+    got = pr.marked_equity_metrics(st, {}, latest, 8000.0, now=1000)
+    assert abs(got['flat'] - 10.0) < 1e-9, got
+    assert abs(got['last_mid'] - 10.0) < 1e-9, got
+    assert abs(got['cost']) < 1e-9, got
+    assert got['coverage'] == 0.0 and got['n_stale'] == 1, got
+    assert got['max_age'] == 100.0, got
+
+    got = pr.marked_equity_metrics(st, {}, {}, 8000.0, now=1000)
+    assert abs(got['flat'] - 10.0) < 1e-9, got
+    assert abs(got['last_mid'] - 10.0) < 1e-9, got
+    assert abs(got['cost']) < 1e-9, got
+    assert got['n_nobook'] == 1 and got['nobook_cost'] == 40.0, got
+
+
 def test_gate_settlement_coverage_excludes_future_markets():
     positions = {
         'settled': dict(yes=0.0, no=10.0, yes_cost=0.0, no_cost=8.0),

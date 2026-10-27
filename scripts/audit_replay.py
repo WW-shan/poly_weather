@@ -211,7 +211,8 @@ def book_quote_price(book, leg, side):
 
 
 def rebuild_intraday_equity(start, end, cycle, book_age, exposure, fills,
-                            settle_log, book_series):
+                            settle_log, book_series, settle_cutoff=None,
+                            settled=None, ends=None, settle_grace=3600.0):
     """Rebuild the paper/live fresh-book equity path from fills and books.
 
     This deliberately repeats the replay's observable state transitions:
@@ -251,6 +252,13 @@ def rebuild_intraday_equity(start, end, cycle, book_age, exposure, fills,
     positions = collections.defaultdict(lambda: dict(
         yes=0.0, no=0.0, yes_cost=0.0, no_cost=0.0))
     peak = maxdd = min_eq = 0.0
+    peak_last = maxdd_last = min_eq_last = 0.0
+    peak_cost = maxdd_cost = min_eq_cost = 0.0
+    coverage_min = 1.0
+    coverage_sum = 0.0
+    coverage_n = 0
+    stale_cost_max = nobook_cost_max = 0.0
+    coverage_end = 1.0
 
     def merge_all():
         nonlocal cash
@@ -297,21 +305,125 @@ def rebuild_intraday_equity(start, end, cycle, book_age, exposure, fills,
             p[leg + '_cost'] += size * price
             cash -= size * price
         merge_all()
-        marked = 0.0
+        marked = last_marked = cost_marked = 0.0
+        fresh_cost = stale_cost = nobook_cost = total_cost = 0.0
         for cond, p in positions.items():
             if p['yes'] <= 1e-9 and p['no'] <= 1e-9:
                 continue
+            pos_cost = p['yes_cost'] + p['no_cost']
+            total_cost += pos_cost
+            cost_marked += pos_cost
             book = latest_book_from_series(book_series, cond, now, book_age)
             if book is None:
                 mid = 0.5
+                last_book = latest_book_from_series(book_series, cond, now)
+                if last_book is None:
+                    last_mid = 0.5
+                    nobook_cost += pos_cost
+                else:
+                    last_mid = (last_book[1] + last_book[2]) / 2.0
+                    stale_cost += pos_cost
             else:
                 mid = (book[1] + book[2]) / 2.0
+                last_mid = mid
+                fresh_cost += pos_cost
             marked += p['yes'] * mid + p['no'] * (1.0 - mid)
+            last_marked += p['yes'] * last_mid + p['no'] * (1.0 - last_mid)
         eq = cash - exposure + marked
+        eq_last = cash - exposure + last_marked
+        eq_cost = cash - exposure + cost_marked
         peak = max(peak, eq)
         maxdd = max(maxdd, peak - eq)
         min_eq = min(min_eq, eq)
-    return dict(cash=cash, peak=peak, maxdd=maxdd, min_eq=min_eq)
+        peak_last = max(peak_last, eq_last)
+        maxdd_last = max(maxdd_last, peak_last - eq_last)
+        min_eq_last = min(min_eq_last, eq_last)
+        peak_cost = max(peak_cost, eq_cost)
+        maxdd_cost = max(maxdd_cost, peak_cost - eq_cost)
+        min_eq_cost = min(min_eq_cost, eq_cost)
+        if total_cost > 1e-12:
+            coverage = fresh_cost / total_cost
+            coverage_min = min(coverage_min, coverage)
+            coverage_sum += coverage
+            coverage_n += 1
+        stale_cost_max = max(stale_cost_max, stale_cost)
+        nobook_cost_max = max(nobook_cost_max, nobook_cost)
+
+    eq_end_last = eq_end_cost = None
+    if settle_cutoff is not None and settled is not None and ends is not None:
+        cutoff = float(settle_cutoff)
+        for event in settle_log:
+            try:
+                ts = float(event.get('ts'))
+            except (TypeError, ValueError):
+                continue
+            if ts > cutoff + 1e-9:
+                continue
+            cond = str(event.get('cond') or '').lower()
+            p = positions.get(cond)
+            win = event.get('winner') or {}
+            if p is None or not psr.definite_winner(win):
+                continue
+            cash += p['yes'] if win.get('yes') else p['no']
+            p['yes'] = p['no'] = p['yes_cost'] = p['no_cost'] = 0.0
+        for cond, p in positions.items():
+            if p['yes'] <= 1e-9 and p['no'] <= 1e-9:
+                continue
+            win = (settled or {}).get(cond) or (settled or {}).get(cond.lower())
+            end = ends.get(cond)
+            if (psr.definite_winner(win) and end is not None
+                    and float(end) + float(settle_grace) <= cutoff + 1e-9):
+                cash += p['yes'] if win.get('yes') else p['no']
+                p['yes'] = p['no'] = p['yes_cost'] = p['no_cost'] = 0.0
+        flat_end = last_end = cost_end = 0.0
+        fresh_cost = stale_cost = nobook_cost = total_cost = 0.0
+        for cond, p in positions.items():
+            if p['yes'] <= 1e-9 and p['no'] <= 1e-9:
+                continue
+            pos_cost = p['yes_cost'] + p['no_cost']
+            total_cost += pos_cost
+            cost_end += pos_cost
+            fresh_book = latest_book_from_series(
+                book_series, cond, cutoff, book_age)
+            last_book = latest_book_from_series(book_series, cond, cutoff)
+            if fresh_book is None:
+                flat_mid = 0.5
+            else:
+                flat_mid = (fresh_book[1] + fresh_book[2]) / 2.0
+                fresh_cost += pos_cost
+            if last_book is None:
+                last_mid = 0.5
+                nobook_cost += pos_cost
+            else:
+                last_mid = (last_book[1] + last_book[2]) / 2.0
+                if fresh_book is None:
+                    stale_cost += pos_cost
+            flat_end += p['yes'] * flat_mid + p['no'] * (1.0 - flat_mid)
+            last_end += p['yes'] * last_mid + p['no'] * (1.0 - last_mid)
+        eq_end_last = cash - exposure + last_end
+        eq_end_cost = cash - exposure + cost_end
+        peak_last = max(peak_last, eq_end_last)
+        maxdd_last = max(maxdd_last, peak_last - eq_end_last)
+        min_eq_last = min(min_eq_last, eq_end_last)
+        peak_cost = max(peak_cost, eq_end_cost)
+        maxdd_cost = max(maxdd_cost, peak_cost - eq_end_cost)
+        min_eq_cost = min(min_eq_cost, eq_end_cost)
+        coverage_end = (fresh_cost / total_cost if total_cost > 1e-12 else 1.0)
+        stale_cost_max = max(stale_cost_max, stale_cost)
+        nobook_cost_max = max(nobook_cost_max, nobook_cost)
+    return dict(cash=cash, peak=peak, maxdd=maxdd, min_eq=min_eq,
+                peak_last_mid=peak_last, maxdd_last_mid=maxdd_last,
+                min_eq_last_mid=min_eq_last,
+                peak_cost=peak_cost, maxdd_cost=maxdd_cost,
+                min_eq_cost=min_eq_cost,
+                fresh_book_coverage_min=coverage_min,
+                fresh_book_coverage_avg=(coverage_sum / coverage_n
+                                         if coverage_n else 1.0),
+                fresh_book_coverage_end=coverage_end,
+                eq_end_last_mid=eq_end_last,
+                eq_end_cost=eq_end_cost,
+                stale_book_cost_max=stale_cost_max,
+                nobook_book_cost_max=nobook_cost_max)
 
 
 def load_print_index(paths=('data/tape/gt.jsonl', 'data/tape/trades.jsonl'),
@@ -1227,7 +1339,9 @@ def audit_file(path, amap=None, event_of=None, resolution_times=None,
             end_ts = psr.epoch(d.get('end'))
             equity = rebuild_intraday_equity(
                 start_ts, end_ts, cycle, book_age, exposure,
-                fills, settle_events, equity_books)
+                fills, settle_events, equity_books,
+                settle_cutoff=cutoff, settled=settled,
+                ends=end_of, settle_grace=settle_grace)
             final_eq = realized + mark_pnl
             peak = max(equity['peak'], final_eq)
             equity['maxdd'] = max(equity['maxdd'], peak - final_eq)
@@ -1251,6 +1365,50 @@ def audit_file(path, amap=None, event_of=None, resolution_times=None,
                     errors.append(
                         f'maxdd_mkt_frac: rebuilt={equity["maxdd"] / exposure:.12g} '
                         f'summary={float(frac):.12g}')
+            for name, got, want in (
+                    ('maxdd_mkt_last_mid', equity['maxdd_last_mid'],
+                     summary.get('maxdd_mkt_last_mid')),
+                    ('min_eq_mkt_last_mid', equity['min_eq_last_mid'],
+                     summary.get('min_eq_mkt_last_mid')),
+                    ('eq_mkt_end_last_mid', equity['eq_end_last_mid'],
+                     summary.get('eq_mkt_end_last_mid')),
+                    ('maxdd_mkt_cost', equity['maxdd_cost'],
+                     summary.get('maxdd_mkt_cost')),
+                    ('min_eq_mkt_cost', equity['min_eq_cost'],
+                     summary.get('min_eq_mkt_cost')),
+                    ('eq_mkt_end_cost', equity['eq_end_cost'],
+                     summary.get('eq_mkt_end_cost')),
+                    ('fresh_book_coverage_min', equity['fresh_book_coverage_min'],
+                     summary.get('fresh_book_coverage_min')),
+                    ('fresh_book_coverage_avg', equity['fresh_book_coverage_avg'],
+                     summary.get('fresh_book_coverage_avg')),
+                    ('fresh_book_coverage_end', equity['fresh_book_coverage_end'],
+                     summary.get('fresh_book_coverage_end')),
+                    ('stale_book_cost_max', equity['stale_book_cost_max'],
+                     summary.get('stale_book_cost_max')),
+                    ('nobook_book_cost_max', equity['nobook_book_cost_max'],
+                     summary.get('nobook_book_cost_max'))):
+                if want is None:
+                    continue
+                if got is None:
+                    errors.append(f'{name}: rebuilt is missing')
+                elif not close(got, want):
+                    errors.append(
+                        f'{name}: rebuilt={float(got):.12g} '
+                        f'summary={float(want):.12g}')
+            for name, got, want, denom in (
+                    ('maxdd_mkt_last_mid_frac', equity['maxdd_last_mid'],
+                     summary.get('maxdd_mkt_last_mid_frac'), exposure),
+                    ('maxdd_mkt_cost_frac', equity['maxdd_cost'],
+                     summary.get('maxdd_mkt_cost_frac'), exposure)):
+                if want is None:
+                    continue
+                if denom <= 0:
+                    errors.append(f'{name} present with non-positive exposure')
+                elif not close(got / denom, want):
+                    errors.append(
+                        f'{name}: rebuilt={got / denom:.12g} '
+                        f'summary={float(want):.12g}')
         except (KeyError, TypeError, ValueError, ZeroDivisionError) as exc:
             errors.append(f'intraday equity rebuild failed: {exc}')
             equity = None

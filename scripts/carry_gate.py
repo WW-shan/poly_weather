@@ -273,6 +273,33 @@ def equity_curve_from_log(lines):
     return out
 
 
+def equity_last_mid_curve_from_log(lines):
+    out = []
+    for line in lines:
+        m = re.search(r'\beq_last_mid\s+(-?\d+(?:\.\d+)?)', line)
+        if m:
+            out.append(float(m.group(1)))
+    return out
+
+
+def equity_cost_curve_from_log(lines):
+    out = []
+    for line in lines:
+        m = re.search(r'\beq_cost\s+(-?\d+(?:\.\d+)?)', line)
+        if m:
+            out.append(float(m.group(1)))
+    return out
+
+
+def book_coverage_curve_from_log(lines):
+    out = []
+    for line in lines:
+        m = re.search(r'\bbook_cov\s+(-?\d+(?:\.\d+)?)', line)
+        if m:
+            out.append(float(m.group(1)))
+    return out
+
+
 def inventory_curve_from_log(lines):
     out = []
     for line in lines:
@@ -381,7 +408,9 @@ def longterm_verdict(d, days=30.0, min_unit_c=4.0, maxdd_frac=0.25,
     return 'PASS' if not failed else 'FAIL:' + ''.join(failed)
 
 
-def audit(state_dir, now=None, cap=None, since=None, settle_lag_hours=0.0):
+def audit(state_dir, now=None, cap=None, since=None, settle_lag_hours=0.0,
+          maxdd_basis='auto', reconstruct_mid=False,
+          tape='data/tape/books.jsonl'):
     state_path = os.path.join(state_dir, 'state.json')
     if not os.path.exists(state_path):
         return None
@@ -401,10 +430,35 @@ def audit(state_dir, now=None, cap=None, since=None, settle_lag_hours=0.0):
     if tag.startswith('shadow_'):
         tag = tag[len('shadow_'):]
     log_path = 'logs_shadow_' + tag + '.txt'
-    lines, curve = [], []
+    lines = []
     if os.path.exists(log_path):
         lines = open(log_path, errors='ignore').readlines()
-        curve = equity_curve_from_log(lines)
+    flat_curve = equity_curve_from_log(lines)
+    last_curve = equity_last_mid_curve_from_log(lines)
+    cost_curve = equity_cost_curve_from_log(lines)
+    cov_curve = book_coverage_curve_from_log(lines)
+    reconstructed = None
+    if maxdd_basis == 'auto':
+        basis = ('last_mid' if last_curve
+                 and len(last_curve) == len(flat_curve) else 'flat')
+    elif maxdd_basis in ('flat', 'last_mid', 'cost'):
+        basis = maxdd_basis
+    else:
+        raise ValueError(f'unknown maxdd basis: {maxdd_basis!r}')
+    chosen = {'flat': flat_curve, 'last_mid': last_curve,
+              'cost': cost_curve}[basis]
+    if len(chosen) != len(flat_curve):
+        raise ValueError(f'{log_path}: {basis} curve length differs from eq_mkt')
+    if basis == 'flat' and reconstruct_mid:
+        try:
+            import equity_curve
+            reconstructed = equity_curve.summary(
+                state_dir, tape=tape, max_stale=300)
+            basis = 'last_mid_reconstructed'
+            chosen = []
+        except Exception as exc:
+            reconstructed = dict(error=f'{type(exc).__name__}: {exc}')
+            basis = 'flat_reconstruct_failed'
     log_cap = configured_cap_from_log(lines)
     effective_cap = float(cap if cap is not None else (log_cap or 8000.0))
     positions = st.get('positions') or {}
@@ -422,14 +476,40 @@ def audit(state_dir, now=None, cap=None, since=None, settle_lag_hours=0.0):
     open_cost = sum(float(p.get('yes_cost') or 0) +
                     float(p.get('no_cost') or 0)
                     for p in positions.values())
+    equity_flat = float(st.get('eq_mkt') or 0)
+    equity_last_mid = equity_flat
+    if reconstructed and reconstructed.get('last'):
+        equity_last_mid = float(
+            reconstructed['last'].get('equity_mid', equity_last_mid))
+    equity_value = (equity_last_mid
+                    if reconstructed and reconstructed.get('last')
+                    else equity_flat)
     return dict(name=os.path.basename(state_dir), age=age, fills=len(fills),
                 buy=buy, buy_sh=buy_sh, realized=realized,
                 edge_pct=(realized / buy * 100.0 if buy > 1e-9 else 0.0),
                 unit_c=(realized / buy_sh * 100.0 if buy_sh > 1e-9 else 0.0),
-                equity=float(st.get('eq_mkt') or 0),
+                equity=equity_value,
+                equity_flat=equity_flat,
+                equity_last_mid=equity_last_mid,
                 open_cost=open_cost, settle_lag_hours=float(settle_lag_hours),
                 max_inv=max(inventory_curve_from_log(lines), default=0.0),
-                maxdd=max_drawdown_curve(curve), cap=effective_cap,
+                maxdd=(float(reconstructed['dd_max'])
+                       if reconstructed and 'dd_max' in reconstructed
+                       else max_drawdown_curve(chosen)),
+                cap=effective_cap,
+                maxdd_flat=max_drawdown_curve(flat_curve),
+                maxdd_last_mid=((float(reconstructed['dd_max'])
+                                 if reconstructed and 'dd_max' in reconstructed
+                                 else max_drawdown_curve(last_curve))
+                                if last_curve or reconstructed else None),
+                maxdd_cost=(max_drawdown_curve(cost_curve)
+                            if cost_curve else None),
+                maxdd_basis=basis,
+                book_cov_min=(min(cov_curve) if cov_curve else
+                              (1.0 - float(reconstructed['last']['stale_frac'])
+                               if reconstructed and reconstructed.get('last')
+                               else None)),
+                maxdd_reconstruct_error=(reconstructed or {}).get('error'),
                 **cov, **stats)
 
 
@@ -456,6 +536,15 @@ def main():
     ap.add_argument('--settle-lag-hours', type=float, default=0.0,
                     help='exclude positions whose endDate is newer than '
                          'now-lag from coverage (default 0; B uses 72)')
+    ap.add_argument('--maxdd-basis', choices=('auto', 'flat', 'last_mid', 'cost'),
+                    default='auto',
+                    help='maxDD series: auto uses eq_last_mid when every log '
+                         'line has it, otherwise the legacy eq_mkt flat mark')
+    ap.add_argument('--reconstruct-mid', action='store_true',
+                    help='when logs lack eq_last_mid, rebuild the last-known-'
+                         'mid curve from state/events/tape (slow but correct)')
+    ap.add_argument('--tape', default='data/tape/books.jsonl',
+                    help='book tape used by --reconstruct-mid')
     a = ap.parse_args()
     now = dt.datetime.now(dt.timezone.utc).timestamp()
     since = None
@@ -479,7 +568,9 @@ def main():
           f"{'open$':>8} {'cov':>6}  verdict")
     for d in a.dirs:
         s = audit(d, now=now, cap=a.cap, since=since,
-                  settle_lag_hours=a.settle_lag_hours)
+                  settle_lag_hours=a.settle_lag_hours,
+                  maxdd_basis=a.maxdd_basis,
+                  reconstruct_mid=a.reconstruct_mid, tape=a.tape)
         if not s:
             print(f"{d:22s}  no state")
             continue
@@ -493,7 +584,10 @@ def main():
               f"{s['buy']:>9,.0f}{s['edge_pct']:>7.2f}{s['unit_c']:>7.2f}{s['realized']:>9.2f}"
               f"{s['equity']:>9.2f}{s['max_inv']:>8,.0f}{s['maxdd']:>8.2f}"
               f"{s['open_cost']:>8,.0f} {s['coverage']:>6.1%}  {v}"
+              f" [dd={s.get('maxdd_basis')}]"
               f"{('  ' + lv) if lv else ''}")
+        if s.get('maxdd_reconstruct_error'):
+            print(f"  WARN maxDD reconstruction: {s['maxdd_reconstruct_error']}")
         print(f"  longterm  days={s['active_days']}/{s['realized_days']} pos={s['pos_days']} "
               f"({s['pos_day_frac']:.0%}) worst=${s['worst_day']:+,.0f} "
               f"best=${s['best_day']:+,.0f}  cohorts={s['cohorts']}/{s['realized_cohorts']} "

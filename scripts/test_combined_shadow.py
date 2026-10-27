@@ -198,6 +198,24 @@ def test_mark_equity_marks_both_book_and_weather():
     assert round(eq_wx, 6) == 10.0
 
 
+def test_mark_equity_metrics_exposes_last_and_cost_marks():
+    st = dict(cash=-80.0,
+              positions={'c1': dict(yes=0.0, no=100.0,
+                                    yes_cost=0.0, no_cost=80.0)},
+              _books_last={'c1': dict(yes_bid=0.18, yes_ask=0.22)})
+    got = cs.mark_equity_metrics(st, {}, {'c1': 0.10})
+    assert round(got['eq_mkt'], 6) == -30.0
+    assert round(got['eq_last_mid'], 6) == 0.0
+    assert round(got['eq_cost'], 6) == 0.0
+    assert got['fresh_book_coverage'] == 0.0
+    assert got['stale_cost'] == 80.0
+    got = cs.mark_equity_metrics(
+        st, {'c1': dict(yes_bid=0.18, yes_ask=0.22)}, {'c1': 0.10})
+    assert round(got['eq_mkt'], 6) == 0.0
+    assert round(got['eq_last_mid'], 6) == 0.0
+    assert got['fresh_book_coverage'] == 1.0
+
+
 def test_sleeve_overrides_are_opt_in():
     q0 = dict(cs.Q_CFG)
     low0 = dict(cs.LOW_CFG)

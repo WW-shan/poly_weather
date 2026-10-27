@@ -2195,12 +2195,31 @@ RunAtLoad+KeepAlive)托管,跨登录/重启自动拉起;`nohup ... &` 在本机�
 2. **B / low200 保持不动**：B PID 64448、low200 PID 14974；B 的 120h
    仍是 `2026-10-31T19:17:25Z`，30d `2026-11-25T19:17:25Z`。不替换
    B，不上真钱。
-3. **s300 只作上剂量压力**：不启动新前向臂；若未来 s250 前向失败，
-   再用预注册的单变量实验评估，不把本次历史结果当授权。
+3. **s300 上剂量前向 A/B**：PID 47872，首报价
+   `2026-10-27T09:49:47Z`；120h gate `2026-11-01T09:49:47Z`，30d gate
+   `2026-11-26T09:49:47Z`。它与 s250 同参数、只差 low size，仍不替换 B；
+   不把历史绝对额优势当授权。
 4. **数据/审计**：新证据已归档到
    `data/research/end_horizon/low250_300_2026-10-27/`；每次新实验后
    重新跑 active-tree 严格扫描、ledger/fill audit 和三臂 parity。
 5. **实盘条件不变**：只有双 gate + `CONCLUSION_READY=true` + 小额 live
    演练同时满足，才讨论真钱；杠杆继续禁止。
+
+6. **maxDD/资金口径修正（2026-10-27 19:xx CST）**：前向 gate 改用
+   `carry_gate.py --maxdd-basis auto --reconstruct-mid`，不再用 flat
+   `eq_mkt` 单独判 25% 回撤。B 前向 15.9h 的 flat maxDD $844.98 修正为
+   **$230.45**。容量分支 quote cap 600 / q300+low300 已关闭。资金重算：
+   **$5K 保留 $7.5K 利润的 92.2%，修正 maxDD 7%–9%，作为下一阶段
+   paper/前向 A/B 资金；$3K 偏紧，$6.5K/$7.5K 保留对照。** 仍不上真钱。
+
+7. **$5K/$6.5K 同口径审计完成（2026-10-27 19:4x CST）**：旧 payload 缺
+   settlement sidecar，已用当前代码重跑四窗；$5K 与 $6.5K 各 **4/4 audit
+   OK**，fills/买入/P&L 与旧回放逐项一致。证据归档在
+   `data/research/end_horizon/cap5000_risk_2026-10-27/` 与
+   `cap6500_risk_2026-10-27/`。$5K 仍是**最低有效资金**（last-mid
+   maxDD 7.1%–9.0%，30d p05 13.1%）；$6.5K 保留 97.7% 利润但只作中间
+   容量对照；$3K 只保留旧回放压力对照，不作为正式证据。下一步优先级：
+   ① 120h 前向 gate；② 目标 paired engine 的选桶/补腿研究；③ 小额
+   live 烟测只在 gate 通过后启动。仍不上真钱。
 
 **当前判定仍为 NO-GO。**

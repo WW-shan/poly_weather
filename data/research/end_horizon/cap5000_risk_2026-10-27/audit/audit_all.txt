@@ -1,0 +1,7 @@
+late-print audit: 32,082 keys from data/research/_frozen/tape_20261025T1850Z/gt.jsonl
+independent book evidence: conditions=254 marks=650 quotes=387 series=254
+[OK] data/research/end_horizon/cap5000_risk_2026-10-27/raw/w1.json
+[OK] data/research/end_horizon/cap5000_risk_2026-10-27/raw/w2.json
+[OK] data/research/end_horizon/cap5000_risk_2026-10-27/raw/w3.json
+[OK] data/research/end_horizon/cap5000_risk_2026-10-27/raw/w4.json
+audited=4 failed=0

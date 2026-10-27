@@ -425,31 +425,58 @@ def ensure_state_config(st, config, state_exists):
     st['config'] = dict(config)
 
 
-def mark_equity(st, books, pys):
-    """Mark open inventory at book mid and weather p_yes, for the carry gate.
+def mark_equity_metrics(st, books, pys):
+    """Return flat, last-known-mid and cost equity for open inventory.
 
-    This is reporting-only.  It never feeds fills or settlement and must not be
-    confused with realized P&L.
+    ``eq_mkt`` is the paper/live gate convention: missing fresh books are
+    marked at 0.5.  ``eq_last_mid`` carries the latest causal book from
+    ``_books_last`` even when it is stale.  ``eq_cost`` leaves open inventory
+    at purchase cost.  Reporting only; never feeds fills or settlement.
     """
-    eq_mkt = float(st.get('cash') or 0.0)
-    eq_wx = float(st.get('cash') or 0.0)
+    cash = float(st.get('cash') or 0.0)
+    eq_mkt = eq_wx = eq_last_mid = eq_cost = cash
+    fresh_cost = stale_cost = nobook_cost = total_cost = 0.0
     for cond, pos in (st.get('positions') or {}).items():
         yes = float(pos.get('yes') or 0.0)
         no = float(pos.get('no') or 0.0)
         if yes <= 1e-12 and no <= 1e-12:
             continue
+        pos_cost = float(pos.get('yes_cost') or 0.0) + float(pos.get('no_cost') or 0.0)
+        total_cost += pos_cost
+        eq_cost += pos_cost
         b = (books or {}).get(cond) or {}
         try:
             pm = (float(b['yes_bid']) + float(b['yes_ask'])) / 2.0
+            eq_mkt += yes * pm + no * (1.0 - pm)
+            eq_last_mid += yes * pm + no * (1.0 - pm)
+            fresh_cost += pos_cost
         except (KeyError, TypeError, ValueError):
             pm = 0.5
+            eq_mkt += yes * pm + no * (1.0 - pm)
+            latest = (st.get('_books_last') or {}).get(cond) or {}
+            try:
+                last_mid = (float(latest['yes_bid']) + float(latest['yes_ask'])) / 2.0
+                eq_last_mid += yes * last_mid + no * (1.0 - last_mid)
+                stale_cost += pos_cost
+            except (KeyError, TypeError, ValueError):
+                eq_last_mid += yes * pm + no * (1.0 - pm)
+                nobook_cost += pos_cost
         try:
             pw = float((pys or {}).get(cond, 0.5))
         except (TypeError, ValueError):
             pw = 0.5
-        eq_mkt += yes * pm + no * (1.0 - pm)
         eq_wx += yes * pw + no * (1.0 - pw)
-    return eq_mkt, eq_wx
+    coverage = (fresh_cost / total_cost) if total_cost > 1e-12 else 1.0
+    return dict(eq_mkt=eq_mkt, eq_wx=eq_wx, eq_last_mid=eq_last_mid,
+                eq_cost=eq_cost, fresh_book_coverage=coverage,
+                fresh_cost=fresh_cost, stale_cost=stale_cost,
+                nobook_cost=nobook_cost, total_cost=total_cost)
+
+
+def mark_equity(st, books, pys):
+    """Backward-compatible ``(eq_mkt, eq_wx)`` wrapper."""
+    metrics = mark_equity_metrics(st, books, pys)
+    return metrics['eq_mkt'], metrics['eq_wx']
 
 
 def main():
@@ -756,9 +783,16 @@ def main():
                        for p in st.get('positions', {}).values())
         inv_sz = sum(p.get('yes', 0) + p.get('no', 0)
                      for p in st.get('positions', {}).values())
-        eq_mkt, eq_wx = mark_equity(st, books, pys)
+        marks = mark_equity_metrics(st, books, pys)
+        eq_mkt = marks['eq_mkt']
+        eq_wx = marks['eq_wx']
         st['eq_mkt'] = round(eq_mkt, 2)
         st['eq_wx'] = round(eq_wx, 2)
+        st['eq_last_mid'] = round(marks['eq_last_mid'], 2)
+        st['eq_cost'] = round(marks['eq_cost'], 2)
+        st['book_cov'] = round(marks['fresh_book_coverage'], 4)
+        st['stale_cost'] = round(marks['stale_cost'], 2)
+        st['nobook_cost'] = round(marks['nobook_cost'], 2)
         st['last_cycle_ts'] = int(time.time())
         ev.flush()
         st['ev_size'] = os.path.getsize(shadow.events_path())
@@ -768,6 +802,9 @@ def main():
                 f"quotes {nq} quote_notional {used:.0f} cash {st.get('cash', 0):.2f} "
                 f"realized {st.get('realized', 0):.2f} inv {inv_cost:.2f} "
                 f"inv_sz {inv_sz:.1f} eq_mkt {eq_mkt:.2f} eq_wx {eq_wx:.2f} "
+                 f"eq_last_mid {marks['eq_last_mid']:.2f} "
+                 f"eq_cost {marks['eq_cost']:.2f} "
+                 f"book_cov {marks['fresh_book_coverage']:.4f} "
                 f"shares {inv_sz:.1f} settled {settled}")
         print(line, flush=True)
         open(os.path.join(shadow.SHADOW, 'heartbeat.txt'), 'w').write(line + '\n')

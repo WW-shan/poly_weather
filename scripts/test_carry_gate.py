@@ -7,6 +7,7 @@ import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import carry_gate as cg
+import equity_curve
 
 
 def ep(s):
@@ -37,6 +38,56 @@ def test_equity_curve_parses_cycle_lines_and_maxdd():
     curve = cg.equity_curve_from_log(lines)
     assert curve == [-10.0, 5.0, -20.0], curve
     assert cg.max_drawdown_curve(curve) == 25.0
+
+
+def test_risk_metric_curves_parse_last_mid_cost_and_coverage():
+    lines = [
+        'cycle 1: eq_mkt -10.00 eq_last_mid -2.00 eq_cost 0.00 book_cov 0.50\n',
+        'cycle 2: eq_mkt 5.00 eq_last_mid 1.00 eq_cost 1.00 book_cov 1.00\n',
+    ]
+    assert cg.equity_curve_from_log(lines) == [-10.0, 5.0]
+    assert cg.equity_last_mid_curve_from_log(lines) == [-2.0, 1.0]
+    assert cg.equity_cost_curve_from_log(lines) == [0.0, 1.0]
+    assert cg.book_coverage_curve_from_log(lines) == [0.5, 1.0]
+
+
+def test_audit_auto_prefers_last_mid_curve(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    state_dir = tmp_path / 'shadow_x'
+    state_dir.mkdir()
+    now = dt.datetime.now(dt.timezone.utc).timestamp()
+    (state_dir / 'state.json').write_text(json.dumps(dict(
+        started=now, cash=0.0, realized=0.0, eq_mkt=0.0, positions={})))
+    (state_dir / 'events.jsonl').write_text('')
+    (tmp_path / 'logs_shadow_x.txt').write_text(
+        'cycle 1: eq_mkt -10.00 eq_last_mid -2.00 eq_cost 0.00 book_cov 0.50\n'
+        'cycle 2: eq_mkt 5.00 eq_last_mid 1.00 eq_cost 1.00 book_cov 1.00\n'
+        'cycle 3: eq_mkt -20.00 eq_last_mid -3.00 eq_cost 0.00 book_cov 0.25\n')
+    got = cg.audit(str(state_dir), now=now)
+    assert got['maxdd_basis'] == 'last_mid', got
+    assert got['maxdd'] == 4.0, got
+    assert got['maxdd_flat'] == 25.0, got
+    assert got['book_cov_min'] == 0.25, got
+
+
+def test_audit_reconstructs_mid_when_logs_lack_it(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    state_dir = tmp_path / 'shadow_y'
+    state_dir.mkdir()
+    now = dt.datetime.now(dt.timezone.utc).timestamp()
+    (state_dir / 'state.json').write_text(json.dumps(dict(
+        started=now, cash=0.0, realized=0.0, eq_mkt=0.0, positions={})))
+    (state_dir / 'events.jsonl').write_text('')
+    (tmp_path / 'logs_shadow_y.txt').write_text(
+        'cycle 1: eq_mkt -10.00\ncycle 2: eq_mkt 5.00\ncycle 3: eq_mkt -20.00\n')
+    monkeypatch.setattr(equity_curve, 'summary', lambda *a, **k: dict(
+        dd_max=12.0, last=dict(stale_frac=0.25, equity_mid=7.0)))
+    got = cg.audit(str(state_dir), now=now, reconstruct_mid=True)
+    assert got['maxdd_basis'] == 'last_mid_reconstructed', got
+    assert got['maxdd'] == 12.0, got
+    assert got['maxdd_flat'] == 25.0, got
+    assert got['book_cov_min'] == 0.75, got
+    assert got['equity'] == 7.0 and got['equity_flat'] == 0.0, got
 
 
 def test_inventory_curve_and_configured_cap_parse_log():

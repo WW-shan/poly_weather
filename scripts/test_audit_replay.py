@@ -683,7 +683,13 @@ def test_audit_rebuilds_intraday_fresh_book_equity(tmp_path):
         stale_mark_age_med=None, stale_mark_age_max=None,
         mark_cutoff=end_ts, mark_max_age=300.0,
         maxdd_mkt=1.0, min_eq_mkt=-1.0, eq_mkt_end=-1.0,
-        maxdd_mkt_frac=0.01)
+        maxdd_mkt_frac=0.01,
+        maxdd_mkt_last_mid=1.0, min_eq_mkt_last_mid=-1.0,
+        eq_mkt_end_last_mid=-1.0, maxdd_mkt_last_mid_frac=0.01,
+        maxdd_mkt_cost=0.0, min_eq_mkt_cost=0.0, eq_mkt_end_cost=0.0,
+        maxdd_mkt_cost_frac=0.0, fresh_book_coverage_min=1.0,
+        fresh_book_coverage_avg=1.0, fresh_book_coverage_end=1.0,
+        stale_book_cost_max=0.0, nobook_book_cost_max=0.0)
     payload = dict(name='x', start=start, end=end,
                    config=dict(exposure=100.0, cycle=30, book_age=300,
                                settle_cutoff=end, settle_grace=3600),
@@ -698,6 +704,8 @@ def test_audit_rebuilds_intraday_fresh_book_equity(tmp_path):
         mark_books={'c': book}, equity_books=series)
     assert result['errors'] == [], result
     assert abs(result['rebuilt']['equity']['maxdd'] - 1.0) < 1e-9
+    assert abs(result['rebuilt']['equity']['maxdd_last_mid'] - 1.0) < 1e-9
+    assert abs(result['rebuilt']['equity']['maxdd_cost']) < 1e-9
     payload['summary']['maxdd_mkt'] = 0.5
     p.write_text(json.dumps(payload))
     result = ar.audit_file(

@@ -59,6 +59,13 @@ INT_SUM_FIELDS = {'fills', 'mark_conditions', 'stale_mark_conditions',
                   'unknown_conditions'}
 MAX_FIELDS = {'maxdd': 'maxdd_mkt', 'maxinv': 'max_inv',
               'max_event': 'max_event_inv'}
+OPTIONAL_MAX_FIELDS = {
+    'maxdd_last_mid': 'maxdd_mkt_last_mid',
+    'maxdd_cost': 'maxdd_mkt_cost',
+}
+OPTIONAL_MIN_FIELDS = {
+    'fresh_book_coverage_min': 'fresh_book_coverage_min',
+}
 REQUIRED_SUMMARY = SUM_FIELDS + tuple(MAX_FIELDS.values()) + (
     'merge_pnl', 'settle_pnl', 'merge_cost', 'settled_cost', 'closed_cost',
     'cash', 'min_cash', 'settlement_coverage', 'mark_age_med',
@@ -305,6 +312,16 @@ def aggregate_scope(payloads):
     }
     for out_key, source_key in MAX_FIELDS.items():
         result[out_key] = max(float(s[source_key]) for s in summaries)
+    for out_key, source_key in OPTIONAL_MAX_FIELDS.items():
+        vals = [float(s[source_key]) for s in summaries
+                if s.get(source_key) is not None]
+        if vals:
+            result[out_key] = max(vals)
+    for out_key, source_key in OPTIONAL_MIN_FIELDS.items():
+        vals = [float(s[source_key]) for s in summaries
+                if s.get(source_key) is not None]
+        if vals:
+            result[out_key] = min(vals)
     result.update(
         windows=len(summaries),
         positive_windows=sum(1 for s in summaries if s['realized_total'] > 0),
@@ -373,6 +390,10 @@ def build_summary(input_dir):
                     end=payload.get('end'),
                     cutoff=payload.get('config', {}).get('settle_cutoff'),
                     **{key: payload['summary'][key] for key in PER_WINDOW_FIELDS},
+                    **{key: payload['summary'][key]
+                       for key in (*OPTIONAL_MAX_FIELDS.values(),
+                                   *OPTIONAL_MIN_FIELDS.values())
+                       if key in payload['summary']},
                 )
                 for name, payload in zip(names, ordered)
             ],

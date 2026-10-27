@@ -776,24 +776,77 @@ def account_residuals(positions, ends, settled, marks, settle_cutoff,
     return out
 
 
-def marked_equity_pnl(st, books, initial_cash):
-    """Mark a replay portfolio to book mid, excluding the injected cash.
+def marked_equity_metrics(st, fresh_books, latest_books, initial_cash, now=None):
+    """Return flat, last-known-mid and cost-basis equity P&L.
 
-    The live gate's ``eq_mkt`` starts from cash and adds the current value of
-    open positions; its cash component is therefore already net of fills and
-    merges.  Subtracting ``initial_cash`` makes this the same P&L series for a
-    replay that seeds the account with a fixed exposure budget.
+    ``flat`` is the paper/live convention: a position without a book newer
+    than ``book_age`` is marked at 0.5.  ``last_mid`` carries the latest
+    causal book even when it is stale.  ``cost`` leaves open inventory at its
+    purchase cost.  The latter two are diagnostics for risk measurement; they
+    never feed fills, settlement or the headline total.
     """
-    pnl = float(st.get('cash') or 0.0) - float(initial_cash)
+    cash_pnl = float(st.get('cash') or 0.0) - float(initial_cash)
+    flat = last_mid = cost = cash_pnl
+    fresh_cost = stale_cost = nobook_cost = total_cost = 0.0
+    n_open = n_fresh = n_stale = n_nobook = 0
+    max_age = None
+    fresh_books = fresh_books or {}
+    latest_books = latest_books or {}
+    try:
+        mark_now = float(now if now is not None else st.get('_mark_now'))
+    except (TypeError, ValueError):
+        mark_now = None
     for cond, pos in (st.get('positions') or {}).items():
-        b = (books or {}).get(cond) or {}
+        yes = float(pos.get('yes') or 0.0)
+        no = float(pos.get('no') or 0.0)
+        if yes <= 1e-12 and no <= 1e-12:
+            continue
+        n_open += 1
+        pos_cost = float(pos.get('yes_cost') or 0.0) + float(pos.get('no_cost') or 0.0)
+        total_cost += pos_cost
+        cost += pos_cost
+        fresh = fresh_books.get(cond) or {}
         try:
-            mid = (float(b['yes_bid']) + float(b['yes_ask'])) / 2.0
+            fresh_mid = (float(fresh['yes_bid']) + float(fresh['yes_ask'])) / 2.0
+            flat += yes * fresh_mid + no * (1.0 - fresh_mid)
+            last_mid += yes * fresh_mid + no * (1.0 - fresh_mid)
+            fresh_cost += pos_cost
+            n_fresh += 1
+            age = 0.0
         except (KeyError, TypeError, ValueError):
-            mid = 0.5
-        pnl += float(pos.get('yes') or 0.0) * mid
-        pnl += float(pos.get('no') or 0.0) * (1.0 - mid)
-    return pnl
+            latest = latest_books.get(cond) or {}
+            try:
+                latest_mid = (float(latest['yes_bid']) + float(latest['yes_ask'])) / 2.0
+                last_mid += yes * latest_mid + no * (1.0 - latest_mid)
+                stale_cost += pos_cost
+                n_stale += 1
+                try:
+                    age = (max(0.0, mark_now - float(latest.get('ts') or 0.0))
+                           if mark_now is not None else None)
+                except (TypeError, ValueError):
+                    age = None
+            except (KeyError, TypeError, ValueError):
+                flat += 0.5 * (yes + no)
+                last_mid += 0.5 * (yes + no)
+                nobook_cost += pos_cost
+                n_nobook += 1
+                age = None
+            else:
+                flat += 0.5 * (yes + no)
+        if age is not None:
+            max_age = age if max_age is None else max(max_age, age)
+    coverage = (fresh_cost / total_cost) if total_cost > 1e-12 else 1.0
+    return dict(
+        flat=flat, last_mid=last_mid, cost=cost,
+        fresh_cost=fresh_cost, stale_cost=stale_cost,
+        nobook_cost=nobook_cost, total_cost=total_cost,
+        coverage=coverage, n_open=n_open, n_fresh=n_fresh,
+        n_stale=n_stale, n_nobook=n_nobook, max_age=max_age)
+
+
+def marked_equity_pnl(st, books, initial_cash):
+    """Mark a replay portfolio to fresh book mid, excluding injected cash."""
+    return marked_equity_metrics(st, books, books, initial_cash)['flat']
 
 
 def gate_settlement_coverage(positions, ends, settled, now, grace=3600):
@@ -1016,6 +1069,17 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
     peak_eq_mkt = 0.0
     maxdd_mkt = 0.0
     min_eq_mkt = 0.0
+    peak_eq_last_mid = 0.0
+    maxdd_last_mid = 0.0
+    min_eq_last_mid = 0.0
+    peak_eq_cost = 0.0
+    maxdd_cost = 0.0
+    min_eq_cost = 0.0
+    coverage_min = 1.0
+    coverage_sum = 0.0
+    coverage_n = 0
+    stale_cost_max = 0.0
+    nobook_cost_max = 0.0
     persistent = {}
     event_of = {b['cond']: event_key(b.get('slug', '')) for b in books}
     st['_event_of'] = event_of
@@ -1491,9 +1555,25 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
             # Paper/live rebuild the mark from fresh books only (book_keep);
             # an old touch must not leak into the intraday max-DD series.
             eq_now = marked_equity_pnl(st, recent, initial_cash)
+            mark_now = marked_equity_metrics(
+                st, recent, latest, initial_cash, now=t)
             peak_eq_mkt = max(peak_eq_mkt, eq_now)
             maxdd_mkt = max(maxdd_mkt, peak_eq_mkt - eq_now)
             min_eq_mkt = min(min_eq_mkt, eq_now)
+            eq_last = mark_now['last_mid']
+            peak_eq_last_mid = max(peak_eq_last_mid, eq_last)
+            maxdd_last_mid = max(maxdd_last_mid, peak_eq_last_mid - eq_last)
+            min_eq_last_mid = min(min_eq_last_mid, eq_last)
+            eq_cost = mark_now['cost']
+            peak_eq_cost = max(peak_eq_cost, eq_cost)
+            maxdd_cost = max(maxdd_cost, peak_eq_cost - eq_cost)
+            min_eq_cost = min(min_eq_cost, eq_cost)
+            if mark_now['total_cost'] > 1e-12:
+                coverage_min = min(coverage_min, mark_now['coverage'])
+                coverage_sum += mark_now['coverage']
+                coverage_n += 1
+            stale_cost_max = max(stale_cost_max, mark_now['stale_cost'])
+            nobook_cost_max = max(nobook_cost_max, mark_now['nobook_cost'])
         settled = load_settled_cache(settled_path)
         settled = settled_at_cutoff(
             settled, resolution_times, settle_cutoff,
@@ -1578,9 +1658,40 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
     realized_total = sum(merge_pnl) + settle_pnl
     eq_mkt_end = realized_total + mark_pnl
     total_with_stale_marks = realized_total + mark_pnl + stale_mark_pnl
+    residual_positions = {}
+    for c, p in st['positions'].items():
+        s = _settled_winner(settled, c)
+        end = ends.get(c)
+        if (definite_winner(s) and end is not None
+                and end + float(settle_grace) <= settle_cutoff + 1e-9):
+            continue
+        residual_positions[c] = p
+    final_marks = marked_equity_metrics(
+        dict(cash=st['cash'], positions=residual_positions),
+        {}, mark_books, initial_cash)
+    eq_mkt_end_last_mid = final_marks['last_mid']
+    eq_mkt_end_cost = final_marks['cost']
+    residual_fresh_cost = 0.0
+    residual_open_cost = 0.0
+    for c, p in residual_positions.items():
+        if p['yes'] <= 1e-9 and p['no'] <= 1e-9:
+            continue
+        pos_cost = p['yes_cost'] + p['no_cost']
+        residual_open_cost += pos_cost
+        if c in marks:
+            residual_fresh_cost += pos_cost
     peak_eq_mkt = max(peak_eq_mkt, eq_mkt_end)
     maxdd_mkt = max(maxdd_mkt, peak_eq_mkt - eq_mkt_end)
     min_eq_mkt = min(min_eq_mkt, eq_mkt_end)
+    peak_eq_last_mid = max(peak_eq_last_mid, eq_mkt_end_last_mid)
+    maxdd_last_mid = max(maxdd_last_mid, peak_eq_last_mid - eq_mkt_end_last_mid)
+    min_eq_last_mid = min(min_eq_last_mid, eq_mkt_end_last_mid)
+    peak_eq_cost = max(peak_eq_cost, eq_mkt_end_cost)
+    maxdd_cost = max(maxdd_cost, peak_eq_cost - eq_mkt_end_cost)
+    min_eq_cost = min(min_eq_cost, eq_mkt_end_cost)
+    coverage_end = (residual_fresh_cost / residual_open_cost
+                    if residual_open_cost > 1e-12 else 1.0)
+    coverage_avg = (coverage_sum / coverage_n if coverage_n else 1.0)
     merge_cost = st.get('merged_cost', 0.0)
     closed_cost = merge_cost + settled_cost
     event_count = len(refresh_event_peak())
@@ -1599,6 +1710,20 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                 eq_mkt_end=eq_mkt_end, maxdd_mkt=maxdd_mkt,
                 maxdd_mkt_frac=(maxdd_mkt / exposure if exposure else 0.0),
                 min_eq_mkt=min_eq_mkt,
+                eq_mkt_end_last_mid=eq_mkt_end_last_mid,
+                maxdd_mkt_last_mid=maxdd_last_mid,
+                maxdd_mkt_last_mid_frac=(maxdd_last_mid / exposure
+                                         if exposure else 0.0),
+                min_eq_mkt_last_mid=min_eq_last_mid,
+                eq_mkt_end_cost=eq_mkt_end_cost,
+                maxdd_mkt_cost=maxdd_cost,
+                maxdd_mkt_cost_frac=(maxdd_cost / exposure if exposure else 0.0),
+                min_eq_mkt_cost=min_eq_cost,
+                fresh_book_coverage_min=coverage_min,
+                fresh_book_coverage_avg=coverage_avg,
+                fresh_book_coverage_end=coverage_end,
+                stale_book_cost_max=stale_cost_max,
+                nobook_book_cost_max=nobook_cost_max,
                 settlement_coverage=coverage,
                 mark_cutoff=int(mark_cutoff),
                 mark_max_age=mark_max_age,
