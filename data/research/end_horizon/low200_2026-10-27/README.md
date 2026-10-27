@@ -91,8 +91,8 @@ $500 / 300 caps and the same frozen tape/settlement source as B.  B's PID
 The first read-only parity snapshot at 16:38:23 CST is **34/34 rows exact**
 for both `row_parity` and `kept_parity`, with budget and event cap OK.  It has
 no fills yet, so this is quote-plan parity, not fill-level parity.  The B arm
-at the same time had 115 fills / 36 positions and **42/42 rows exact**; its
-PID 64448 was unchanged.
+at 16:44 CST had 117 fills / 37 positions and **85/85 rows exact**; its PID
+64448 was unchanged.
 
 Both arms remain paper-only.  No live-money or leverage authorization follows
 from this archive.

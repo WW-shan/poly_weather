@@ -12,12 +12,12 @@
       200
     ]
   },
-  "created_utc": "2026-10-27T08:39:27Z",
+  "created_utc": "2026-10-27T08:46:10Z",
   "experiment": "B with only low_size 150->200; same frozen tape, windows, settlement, and all other parameters",
   "files": {
     "README.md": {
-      "bytes": 4763,
-      "sha256": "53d73820b1a643275c59197acfa4836c499bd6de18f684122700e4c183e5a576"
+      "bytes": 4759,
+      "sha256": "65b55110cec79484f52942260b0c26f839e3dbc0aaf9cc490b03f3e88d748088"
     },
     "audit.json": {
       "bytes": 19183,

@@ -18424,8 +18424,8 @@ low200 已启动并写入正式前向时钟：首报价
 
 证据快照：
 
-- 16:38:23 CST B paper：115 fills / 36 positions，42/42 报价行 exact，
-  forward fill audit 115 笔 0 违规。
+- 16:44 CST B paper：117 fills / 37 positions，85/85 报价行 exact，
+  forward fill audit 117 笔 0 违规。
 - 16:38:23 CST low200 paper：0 fills / 0 positions，34/34 报价行 exact，
   config_version=2、queue_mult=2.0、low_size=200。
 - 全量回归 **605 passed**；B PID 64448、low200 PID 14974 均存活；仍
@@ -18433,3 +18433,21 @@ low200 已启动并写入正式前向时钟：首报价
 
 证据：`data/research/end_horizon/paper_live_parity_current_2026-10-27.json`；
 `data/research/end_horizon/low200_2026-10-27/paper_live_parity_2026-10-27_1639CST.json`。
+
+## 526. 目标地址最新 4h：仍是宽双边小单，没有新的可迁移 NO 信号（2026-10-27 16:4x CST）
+
+只读抓取目标地址 **2026-10-27 12:45:20–16:42:29 CST** 的 4h 活动，
+共 1,013 行 / 715 笔 TRADE、244 个条件、85 个事件、53 个城市：
+
+- NO BUY：427 fills / 2,109.0 股 / $1,555.30 / 均价 0.7375，中位 size 5
+- YES BUY：288 fills / 1,991.5 股 / $294.62 / 均价 0.1479，中位 size 5
+- NO 0.80–0.85 仍有 232.7 股；NO<0.80 是 1,196.9 股
+- 便宜 YES 仍然很大：YES<0.05 有 1,043.0 股
+
+这说明目标仍不是单一 NO carry，而是宽双边、小单、cheap-YES + NO favorite
+的组合。最新窗口没有出现新的、可在我们本地 maker fill 模型里复现的 NO
+价带信号；不新增/不修改前向臂。
+
+证据：`data/research/end_horizon/target_live_behavior_2026-10-27_4h.json`，
+原始窗口 `data/research/end_horizon/target_activity_2026-10-27_4h.jsonl`
+（SHA256 `5a769a2b5a80b19114e74e11127512b27f95ec9cf7f8cf57eaca2ef6698c38c6`）。

@@ -9,10 +9,12 @@
 > 120h gate **2026-11-01T08:28:07Z / 16:28:07 CST**，30d gate
 > **2026-11-26T08:28:07Z / 16:28:07 CST**。B 的 PID 64448 和 state 未动。
 > 10-26 已在 16:27:50 CST 达到 **219/219 FINAL**、验收 **6/6 ACCEPTED**；
-> 16:38 CST B paper 快照 **115 fills / 36 positions**，42/42 报价行 exact、
-> 115 笔成交审计 0 违规；low200 parity **34/34 exact**。`final_audit` 为
+> 16:44 CST B paper 快照 **117 fills / 37 positions**，85/85 报价行 exact、
+> 117 笔成交审计 0 违规；low200 parity **34/34 exact**。`final_audit` 为
 > **NOT READY（2 项：120h gate、criterion 1 在 10-21/10-22 方向不一致）**；
 > 全量回归 **605 passed**。仍 **NO-GO、不上真钱、不上杠杆、不改 B 参数**。
+> 目标地址最新 4h 复核仍是宽双边小单、cheap YES 为主，NO 0.80–0.85
+> 仍有活动，但没有新的可迁移 NO 价带信号；不新增策略臂。
 
 > **2026-10-27 15:xx CST 120h coverage 口径（历史，见上方 16:3x 当前）：** 120h coverage 口径已按真实结算滞后修正：
 > 同一批 1,794 fills 的冻结 5 天窗口，baseline realized 4.299c/total 3.485c；
