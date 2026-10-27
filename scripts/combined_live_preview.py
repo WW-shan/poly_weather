@@ -72,7 +72,12 @@ B = dict(
 # use the exact paper state instead of silently comparing against s150.
 B200 = dict(B, profile='b200', low_size=200)
 
-PROFILES = {'tail5': TAIL5, 'b': B, 'b200': B200}
+# Exploratory low-size dose response.  s250 is the risk-adjusted candidate;
+# s300 is retained in the archive as an upper-dose stress control.  Neither is
+# a live profile until its independent forward gate passes.
+B250 = dict(B, profile='b250', low_size=250)
+
+PROFILES = {'tail5': TAIL5, 'b': B, 'b200': B200, 'b250': B250}
 
 SIZE_DECIMALS = 2       # v2 order size is floored to 0.01 shares
 

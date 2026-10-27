@@ -49,6 +49,17 @@ def test_low200_arm_uses_same_registered_floor_and_lag():
     print('h12 gate low200 floor/lag              : OK')
 
 
+def test_low250_arm_uses_same_registered_floor_and_lag():
+    name = 'shadow_combined_q200_tail5_low_m3_s250_lowfirst_8095'
+    cmd = g.gate_cmd(f'data/{name}', '2026-10-27T09:00:00Z',
+                     g.unit_c_for(name), g.settle_lag_hours_for(name))
+    assert cmd[cmd.index('--min-unit-c') + 1] == '4'
+    assert cmd[cmd.index('--settle-lag-hours') + 1] == '72'
+    assert g.unit_c_for(name) == 4.0
+    assert g.settle_lag_hours_for(name) == 72.0
+    print('h12 gate low250 floor/lag              : OK')
+
+
 def test_verdict_parser_distinguishes_pass_and_fail():
     pass_row = ('shadow_arm  134.8  250  2500  1.20  '
                 '3.90  975.00  975.00  1000  1.00  0  100.0%  PASS  LT_WAIT (5.6/30d)')
@@ -101,6 +112,7 @@ if __name__ == '__main__':
     test_command_uses_arm_start_and_gate_flags()
     test_b_arm_uses_its_registered_4c_floor()
     test_low200_arm_uses_same_registered_floor_and_lag()
+    test_low250_arm_uses_same_registered_floor_and_lag()
     test_verdict_parser_distinguishes_pass_and_fail()
     test_band_command_uses_official_start()
     test_gate_marker_updates_remove_stale_opposite_result()

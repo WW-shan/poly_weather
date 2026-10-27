@@ -97,6 +97,16 @@ at 16:44 CST had 117 fills / 37 positions and **85/85 rows exact**; its PID
 Both arms remain paper-only.  No live-money or leverage authorization follows
 from this archive.
 
+## Latest forward snapshot (2026-10-27 17:36 CST)
+
+The low200 arm (PID 14974) has **5 fills / 2 positions / cycle 139**.  The
+read-only preview is **11/11 rows exact** for both `row_parity` and
+`kept_parity`, with `config_version=2`, `queue_mult=2.0`, `low_size=200`,
+budget and event cap OK.  Its fill audit is **5/5 clean, 0 violations**.
+This is still an early quote/fill sample and does not change the 120h/30d
+gates.  Snapshot:
+`paper_live_parity_2026-10-27_1736CST.json`.
+
 ## Reproduction
 
 `summary.json` is the machine-readable aggregate.  `MANIFEST.json` records the

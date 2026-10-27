@@ -305,6 +305,7 @@ def test_all_h12_arm_configs_are_pinned():
             'shadow_combined_qbase5_tail5_low_m3_s150_lowfirst_8095': (None, None, None, None, None),
             'shadow_combined_q200_tail5_low_m3_s150_lowfirst_8095': (None, None, None, None, None),
         'shadow_combined_q200_tail5_low_m3_s200_lowfirst_8095': (None, None, None, None, None),
+        'shadow_combined_q200_tail5_low_m3_s250_lowfirst_8095': (None, None, None, None, None),
     }
     assert set(expected) == set(watchdog.FORWARD_H12)
     assert set(watchdog.FORWARD_H12) <= set(watchdog.ACTIVE_DAEMONS), \
@@ -342,6 +343,12 @@ def test_all_h12_arm_configs_are_pinned():
                 assert argv[argv.index('--low-min-edge') + 1] == '0.03'
             if name == 'shadow_combined_q200_tail5_low_m3_s200_lowfirst_8095':
                 assert argv[argv.index('--low-size') + 1] == '200'
+                assert argv[argv.index('--low-min-edge') + 1] == '0.03'
+                assert argv[argv.index('--queue-mult') + 1] == '2.0'
+                assert argv[argv.index('--q-tail-size') + 1] == '5'
+                assert argv[argv.index('--sleeve-priority') + 1] == 'low-q'
+            if name == 'shadow_combined_q200_tail5_low_m3_s250_lowfirst_8095':
+                assert argv[argv.index('--low-size') + 1] == '250'
                 assert argv[argv.index('--low-min-edge') + 1] == '0.03'
                 assert argv[argv.index('--queue-mult') + 1] == '2.0'
                 assert argv[argv.index('--q-tail-size') + 1] == '5'

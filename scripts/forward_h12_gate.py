@@ -28,6 +28,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 UNIT_C_BY_ARM = {
     'shadow_combined_q200_tail5_low_m3_s150_lowfirst_8095': 4.0,
     'shadow_combined_q200_tail5_low_m3_s200_lowfirst_8095': 4.0,
+    'shadow_combined_q200_tail5_low_m3_s250_lowfirst_8095': 4.0,
+    'shadow_combined_q200_tail5_low_m3_s300_lowfirst_8095': 4.0,
 }
 
 # B holds low-band positions for 24-48h.  The observed settlement lag for the
@@ -37,6 +39,8 @@ UNIT_C_BY_ARM = {
 SETTLE_LAG_H_BY_ARM = {
     'shadow_combined_q200_tail5_low_m3_s150_lowfirst_8095': 72.0,
     'shadow_combined_q200_tail5_low_m3_s200_lowfirst_8095': 72.0,
+    'shadow_combined_q200_tail5_low_m3_s250_lowfirst_8095': 72.0,
+    'shadow_combined_q200_tail5_low_m3_s300_lowfirst_8095': 72.0,
 }
 
 
