@@ -22,7 +22,9 @@ Brier score of our p_yes against the realised winner.
 import os, sys, json, glob, time, math, hashlib, argparse
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from pmlib import fetch, resolved_winner, market_due, utc_epoch
+from pmlib import (fetch, resolved_winner, market_due, utc_epoch,
+                   load_json_strict, loads_strict, iter_jsonl,
+                   atomic_write_json)
 
 
 def clob_yes(cond):
@@ -62,9 +64,12 @@ def load_pyes(conds=None):
     out, files = {}, []
     for f in reversed(fs):
         try:
-            d = json.load(open(f))
-        except Exception:
-            continue
+            d = load_json_strict(f)
+            if not isinstance(d, dict) or not isinstance(d.get('rows'), list):
+                raise ValueError('not an object with a rows list')
+        except Exception as exc:
+            raise ValueError(f'weather probability cache unreadable {f}: '
+                             f'{type(exc).__name__}: {exc}') from exc
         files.append(os.path.basename(f))
         for r in d.get('rows', []):
             c = r['cond']
@@ -85,11 +90,7 @@ def load_fill_pyes(state_path):
     ep = os.path.join(os.path.dirname(state_path), 'events.jsonl')
     if not os.path.exists(ep):
         return out
-    for line in open(ep):
-        try:
-            e = json.loads(line)
-        except Exception:
-            continue
+    for _lineno, e in iter_jsonl(ep, strict=True, require_object=True):
         if e.get('ev') == 'fill' and e.get('q_pyes') is not None:
             out[e['cond']] = float(e['q_pyes'])
     return out
@@ -97,7 +98,9 @@ def load_fill_pyes(state_path):
 
 def snapshot(state_path, use_clob=False, quiet=False):
     raw = open(state_path, 'rb').read()
-    st = json.loads(raw)
+    st = loads_strict(raw.decode('utf-8'))
+    if not isinstance(st, dict) or not isinstance(st.get('positions') or {}, dict):
+        raise ValueError(f'{state_path}: invalid state structure')
     books = st.get('_books_last') or {}
     conds = {c for c, p in st.get('positions', {}).items() if p['yes'] + p['no'] > 0}
     pys, py_files = load_pyes(conds)
@@ -177,14 +180,16 @@ def write(snap, tag=None):
         print(f"  refusing to overwrite {path} (pre-registrations must be immutable)")
         return path
     tmp = path + '.tmp'
-    json.dump(snap, open(tmp, 'w'), indent=1)
+    atomic_write_json(tmp, snap)
     os.replace(tmp, path)
     print(f"  wrote {path}  (state sha1 {snap['state_sha1'][:12]})")
     return path
 
 
 def verify(path):
-    pre = json.load(open(path))
+    pre = load_json_strict(path)
+    if not isinstance(pre, dict) or not isinstance(pre.get('rows'), list):
+        raise ValueError(f'{path}: invalid pre-registration structure')
     print(f"pre-registration {path}")
     print(f"  frozen {pre['time']}  state sha1 {pre['state_sha1'][:12]}  "
           f"cycle {pre['cycle']}")

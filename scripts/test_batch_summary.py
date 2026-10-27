@@ -4,6 +4,7 @@
 Run: python3 scripts/test_batch_summary.py
 """
 import json, os, sys
+import pytest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import batch_summary as bs
@@ -31,6 +32,50 @@ def row(cohort, c1=True, acc=True):
     if c1:
         r['c1_verdict'] = 'MARKET BETTER'
     return r
+
+
+def test_cohort_coverage_reopened_position_is_not_resolved(tmp_path):
+    arm = tmp_path / 'arm'
+    arm.mkdir()
+    (arm / 'state.json').write_text(json.dumps(dict(positions={
+        '0xc1': dict(yes=2.0, no=0.0, end='COH',
+                     settled={'yes': True, 'ts': 1}),
+    })))
+    res, tot = bs.cohort_coverage('COH', arms=(str(arm),))
+    assert (res, tot) == (0, 1), (res, tot)
+
+
+def test_cohort_coverage_rejects_duplicate_state_keys(tmp_path):
+    arm = tmp_path / 'arm'
+    arm.mkdir()
+    (arm / 'state.json').write_text(
+        '{"positions": {}, "positions": {"0xc1": {"yes": 1, "end": "COH"}}}')
+    with pytest.raises(ValueError):
+        bs.cohort_coverage('COH', arms=(str(arm),))
+
+
+def test_cohort_batch_pnl_rejects_bad_event_line(tmp_path):
+    arm = tmp_path / 'arm'
+    arm.mkdir()
+    (arm / 'state.json').write_text(json.dumps(dict(started=0)))
+    (arm / 'events.jsonl').write_text('{"ev": "fill", "ev": "merge"}\n')
+    prints = tmp_path / 'prints.jsonl'
+    prints.write_text('')
+    with pytest.raises(ValueError):
+        bs.cohort_batch_pnl('COH', arms=(str(arm), str(arm)),
+                            prints=(str(prints),), ends={})
+
+
+def test_conclusion_ready_requires_delta_for_every_batch(monkeypatch):
+    rows = [row(f'2026-10-{d}T12:00:00Z') for d in range(15, 19)]
+    rows[0]['batch_delta'] = 10.0
+
+    def missing(*_args, **_kwargs):
+        raise RuntimeError('no replay')
+
+    monkeypatch.setattr(bs, 'cohort_batch_pnl', missing)
+    ok, why = bs.conclusion_ready(rows)
+    assert not ok and 'delta' in why, why
 
 
 def main():

@@ -21,13 +21,64 @@ daemons, so afterwards this process idles instead of exiting).
   python3 scripts/post_settle.py --watch \
       --cohort 2026-10-14T12:00:00Z 2026-10-15T12:00:00Z
 """
-import os, sys, json, time, argparse, subprocess, fcntl
+import os, sys, json, time, argparse, subprocess, fcntl, glob
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import pmlib
 from pmlib import resolved_winner, market_due
 
 DEFAULT_DIRS = ['data/shadow', 'data/shadow_vg']
 PREREG_DIR = 'data/prereg'
+
+
+def _load_arm_state(path):
+    """Load an arm state without accepting ambiguous/corrupt JSON."""
+    st = pmlib.load_json_strict(path)
+    if not isinstance(st, dict):
+        raise ValueError(f'{path}: state is not an object')
+    positions = st.get('positions') or {}
+    if not isinstance(positions, dict):
+        raise ValueError(f'{path}: positions is not an object')
+    for cond, pos in positions.items():
+        if not isinstance(cond, str) or not isinstance(pos, dict):
+            raise ValueError(f'{path}: invalid position entry')
+    return st
+
+
+def select_prereg_files(cohort, prereg=None, prereg_dir=PREREG_DIR):
+    """Return (files, errors) for the cohort's frozen registrations.
+
+    Default selection is by row content, not filename.  A corrupt registration
+    is an error rather than a silent skip: otherwise the verdict can omit the
+    frozen model-vs-market test while still looking complete.
+    """
+    errors = []
+    files = []
+    if prereg:
+        matches = sorted(glob.glob(prereg)) if glob.has_magic(prereg) else [prereg]
+        if not matches:
+            errors.append(f'prereg pattern matched no files: {prereg}')
+        for path in matches:
+            if not os.path.isfile(path):
+                errors.append(f'prereg file missing: {path}')
+            else:
+                files.append(os.path.abspath(path))
+        return files, errors
+
+    for path in sorted(glob.glob(os.path.join(prereg_dir, '*.json'))):
+        try:
+            pre = pmlib.load_json_strict(path)
+            if not isinstance(pre, dict) or not isinstance(pre.get('rows'), list):
+                raise ValueError('registration is not an object with a rows list')
+        except Exception as exc:
+            errors.append(f'prereg unreadable {path}: {type(exc).__name__}: {exc}')
+            continue
+        if any(isinstance(r, dict) and (r.get('end') or '') == cohort
+               for r in pre['rows']):
+            files.append(os.path.abspath(path))
+    if not files and not errors:
+        errors.append(f'no preregistration files cover cohort {cohort}')
+    return files, errors
 
 
 def cohort_status(arm_dirs, end, mem=None):
@@ -46,10 +97,7 @@ def cohort_status(arm_dirs, end, mem=None):
         sp = os.path.join(d, 'state.json')
         if not os.path.exists(sp):
             continue
-        try:
-            st = json.load(open(sp))
-        except Exception:
-            continue
+        st = _load_arm_state(sp)
         for c, p in st.get('positions', {}).items():
             if (p.get('end') or '') != end:
                 continue
@@ -92,10 +140,7 @@ def discover_cohorts(arm_dirs):
         sp = os.path.join(d, 'state.json')
         if not os.path.exists(sp):
             continue
-        try:
-            st = json.load(open(sp))
-        except Exception:
-            continue
+        st = _load_arm_state(sp)
         for p in st.get('positions', {}).values():
             if p.get('yes', 0) > 0 or p.get('no', 0) > 0 or p.get('settled'):
                 e = p.get('end')
@@ -175,31 +220,15 @@ def _run_pipeline_body(cohort, arm_dirs, out_path, prereg=None, python='python3'
             sp = os.path.join(d, 'state.json')
             if run([python, 'scripts/reconcile_settle.py', '--state', sp], sink):
                 fails.append('reconcile_settle ' + d)
-        files = []
-        if prereg:
-            if prereg.endswith('*'):
-                import glob as _g
-                files = sorted(_g.glob(prereg))
-            else:
-                files = [prereg]
-        else:
-            # Select by CONTENT (rows covering this cohort), not by filename:
-            # a registration frozen on 10-14 (e.g. prereg_2026-10-14_t1630_*)
-            # also prices the NEXT day's cohort, and a filename glob would
-            # silently skip it -- dropping the frozen model-vs-market test
-            # (FINDINGS 64.3 criterion 1) from the 10-15 verdict.
-            import glob as _g
-            for f in sorted(_g.glob(os.path.join(PREREG_DIR, '*.json'))):
-                try:
-                    pre = json.load(open(f))
-                except Exception:
-                    continue
-                if any((r.get('end') or '') == cohort for r in pre.get('rows', [])):
-                    files.append(f)
+        # Select by CONTENT (rows covering this cohort), not by filename: a
+        # registration frozen on 10-14 can also price the NEXT day's cohort.
+        files, prereg_errors = select_prereg_files(cohort, prereg, PREREG_DIR)
+        for err in prereg_errors:
+            print(f'  -> PREREG ERROR: {err}', flush=True)
+            fails.append('prereg selection')
         for f in files:
-            if os.path.exists(f):
-                if run([python, 'scripts/preregister_settle.py', '--verify', f], sink):
-                    fails.append('preregister ' + os.path.basename(f))
+            if run([python, 'scripts/preregister_settle.py', '--verify', f], sink):
+                fails.append('preregister ' + os.path.basename(f))
         # 64.3 criterion 1 in pooled batch form: per-instant + pooled paired
         # Brier (model vs market) over the pre-close registrations, deduped
         # across the arms (the per-file `--verify` lines above stay as audit).
@@ -286,8 +315,12 @@ def acceptance_check(cohort, python='python3'):
     """Post-marker acceptance: the BLOCKING six-node check, run as soon as the
     .done lands so this daemon's log alone records whether the verdict passed.
     Returns (rc, last_line, all_lines)."""
-    r = subprocess.run([python, 'scripts/verdict_check.py', '--cohort', cohort],
-                       capture_output=True, text=True, timeout=900)
+    try:
+        r = subprocess.run([python, 'scripts/verdict_check.py', '--cohort', cohort],
+                           capture_output=True, text=True, timeout=900)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        line = f'acceptance check failed: {type(exc).__name__}'
+        return 1, line, [line]
     lines = (r.stdout or '').strip().splitlines()
     return r.returncode, (lines[-1] if lines else '(no output)'), lines
 
@@ -314,7 +347,16 @@ def main():
     t_end = time.time() + a.minutes * 60
     last_cohorts = None
     while True:
-        cohorts = a.cohort or discover_cohorts(a.dirs)
+        try:
+            cohorts = a.cohort or discover_cohorts(a.dirs)
+        except Exception as exc:
+            print(f"[{time.strftime('%m-%d %H:%M:%S')}] ERROR: cannot read arm "
+                  f"state ({type(exc).__name__}: {exc}); refusing to count a "
+                  f"partial cohort", flush=True)
+            if not a.watch:
+                raise SystemExit(2)
+            time.sleep(min(60, a.interval))
+            continue
         if not cohorts:
             print(f"[{time.strftime('%m-%d %H:%M:%S')}] WARNING: no cohorts "
                   f"discovered (state read race?); retry in 60s", flush=True)
@@ -335,7 +377,7 @@ def main():
                     done = {}
                 else:
                     try:
-                        done = json.load(open(meta_path))
+                        done = pmlib.load_json_strict(meta_path)
                         if not isinstance(done, dict):
                             raise ValueError('marker is not an object')
                     except Exception as exc:
@@ -344,7 +386,15 @@ def main():
                               flush=True)
                         done = {'corrupt': True}
             mem = {}
-            n_open, n_res, _ = cohort_status(a.dirs, cohort, mem)
+            try:
+                n_open, n_res, _ = cohort_status(a.dirs, cohort, mem)
+            except Exception as exc:
+                print(f"  ERROR: cannot read cohort state for {cohort} "
+                      f"({type(exc).__name__}: {exc}); retrying without a verdict",
+                      flush=True)
+                if not a.watch:
+                    raise SystemExit(2)
+                continue
             frac = (n_res / n_open) if n_open else 0.0
             run, why = needs_run(n_open, n_res, a.threshold, a.force, done)
             if why == 'done':
@@ -364,10 +414,10 @@ def main():
                           f"{', '.join(fails)}); NOT marking done, retrying in "
                           f"{a.interval}s", flush=True)
                     continue
-                json.dump(dict(cohort=cohort, time=int(time.time()),
-                               n_open=n_open, n_resolved=n_res,
-                               final=(n_res >= n_open), report=out_path),
-                          open(done_path + '.json', 'w'), indent=1)
+                pmlib.atomic_write_json(done_path + '.json', dict(
+                    cohort=cohort, time=int(time.time()),
+                    n_open=n_open, n_resolved=n_res,
+                    final=(n_res >= n_open), report=out_path))
                 open(done_path, 'w').write(time.strftime('%Y-%m-%d %H:%M:%S') + '\n')
                 print(f"  -> verdict written: {out_path}", flush=True)
                 rc, line, full = acceptance_check(cohort)

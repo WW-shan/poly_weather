@@ -28,6 +28,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.chdir(ROOT)
 sys.path.insert(0, os.path.join(ROOT, 'scripts'))
 import batch_summary as bs  # noqa: E402
+import pmlib  # noqa: E402
 
 RESULTS = []
 LEGACY_ACCEPTANCE = {'2026-10-14T12:00:00Z'}
@@ -153,13 +154,13 @@ def parse_live_gates(out):
     if not text:
         return None
     try:
-        payload = json.loads(text)
+        payload = pmlib.loads_strict(text)
     except ValueError:
         start, end = text.find('{'), text.rfind('}')
         if start < 0 or end <= start:
             return None
         try:
-            payload = json.loads(text[start:end + 1])
+            payload = pmlib.loads_strict(text[start:end + 1])
         except ValueError:
             return None
     return payload if isinstance(payload, dict) else None

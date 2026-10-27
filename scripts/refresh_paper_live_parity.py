@@ -36,11 +36,11 @@ def _run(cmd, timeout=180):
 def _json_output(out):
     text = (out or '').strip()
     try:
-        return json.loads(text)
+        return pmlib.loads_strict(text)
     except ValueError:
         start, end = text.find('{'), text.rfind('}')
         if start >= 0 and end > start:
-            return json.loads(text[start:end + 1])
+            return pmlib.loads_strict(text[start:end + 1])
     raise ValueError('command did not emit a JSON object')
 
 

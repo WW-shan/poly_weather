@@ -9,6 +9,7 @@ synthetic case below is built so every number can be recomputed by hand.
 Run: python3 scripts/test_equity_curve.py
 """
 import os, sys, json, tempfile, shutil, csv as csvmod
+import pytest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import equity_curve as ec
@@ -68,6 +69,28 @@ def test_complete_flatten():
         print("complete/flatten state anchoring   : OK")
     finally:
         shutil.rmtree(d)
+
+
+def test_load_state_rejects_duplicate_keys(tmp_path):
+    (tmp_path / 'state.json').write_text(
+        '{"cash": 0, "positions": {}, "positions": {}}')
+    with pytest.raises(ValueError):
+        ec.load_state(str(tmp_path))
+
+
+def test_load_events_rejects_bad_jsonl(tmp_path):
+    (tmp_path / 'events.jsonl').write_text('{"ev": "fill"}\nnot-json\n')
+    with pytest.raises(ValueError):
+        ec.load_events(str(tmp_path))
+
+
+def test_book_index_rejects_duplicate_condition_ts(tmp_path):
+    path = tmp_path / 'books.jsonl'
+    row = dict(cond='c1', ts=1, yes_bid=0.4, yes_ask=0.5,
+               no_bid=0.5, no_ask=0.6)
+    path.write_text(json.dumps(row) + '\n' + json.dumps(row) + '\n')
+    with pytest.raises(ValueError):
+        ec.load_book_index(str(path))
 
 
 def main():

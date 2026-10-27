@@ -9,6 +9,21 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import combined_live_preview as p
 
 
+@pytest.fixture(autouse=True)
+def _restore_combined_config():
+    saved = (dict(p.cs.Q_CFG), dict(p.cs.LOW_CFG), dict(p.cs.YES_CFG),
+             dict(p.cs.COMBINED_CFG), tuple(p.cs.SLEEVE_ORDER))
+    try:
+        yield
+    finally:
+        for cfg, old in ((p.cs.Q_CFG, saved[0]), (p.cs.LOW_CFG, saved[1]),
+                         (p.cs.YES_CFG, saved[2]),
+                         (p.cs.COMBINED_CFG, saved[3])):
+            cfg.clear()
+            cfg.update(old)
+        p.cs.SLEEVE_ORDER = saved[4]
+
+
 def test_configure_tail5():
     saved = (dict(p.cs.Q_CFG), dict(p.cs.LOW_CFG), dict(p.cs.YES_CFG),
              dict(p.cs.COMBINED_CFG), tuple(p.cs.SLEEVE_ORDER))

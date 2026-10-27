@@ -23,7 +23,7 @@ numbers land in the post_settle report automatically.
 import os, sys, json, glob, math, time, argparse
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from pmlib import resolved_winner, market_due, utc_epoch
+from pmlib import resolved_winner, market_due, utc_epoch, load_json_strict
 
 PREREG_DIR = 'data/prereg'
 
@@ -59,9 +59,12 @@ def select_files(cohort, prereg_dir=PREREG_DIR):
     out = []
     for f in sorted(glob.glob(os.path.join(prereg_dir, '*.json'))):
         try:
-            pre = json.load(open(f))
-        except Exception:
-            continue
+            pre = load_json_strict(f)
+            if not isinstance(pre, dict) or not isinstance(pre.get('rows'), list):
+                raise ValueError('not an object with a rows list')
+        except Exception as exc:
+            raise ValueError(f'pre-registration unreadable {f}: '
+                             f'{type(exc).__name__}: {exc}') from exc
         ts = pre.get('ts', 0)
         if not ts or ts >= end_ts:
             continue                      # post-close freeze: not scoreable

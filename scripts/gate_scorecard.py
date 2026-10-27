@@ -22,7 +22,7 @@ several min_p_side thresholds, so we can pick a threshold with evidence.
 """
 import sys, os, json, re, math, datetime
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from weather import city_table, bucket_bounds, p_yes, MONTHS
+from weather import city_table, bucket_bounds, p_yes, load_bias, MONTHS
 from calibrate_weather import closed_events, winner_bucket, city_history
 
 def market_labels(ev):
@@ -34,7 +34,7 @@ def market_labels(ev):
 
 def main(days=14, thresholds=(0.02, 0.05, 0.10, 0.15)):
     cities = city_table()
-    bias = json.load(open('data/weather/bias.json'))
+    bias = load_bias()
     evs = closed_events()
     pat = re.compile(r'^(highest|lowest)-temperature-in-(.+?)-on-([a-z]+)-(\d+)-(\d{4})$')
     cutoff = (datetime.date.today() - datetime.timedelta(days=days)).isoformat()

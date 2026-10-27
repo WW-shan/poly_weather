@@ -15,6 +15,20 @@ import verdict_check as vc
 COHORT = '2026-10-15T12:00:00Z'
 
 
+def test_marker_rejects_duplicate_json_keys(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    data = tmp_path / 'data'
+    data.mkdir()
+    report = data / 'post_settle_2026-10-15.txt'
+    report.write_text('POST-SETTLEMENT VERDICT\nend of report\n')
+    (data / 'post_settle_2026-10-15.done').write_text('now\n')
+    (data / 'post_settle_2026-10-15.done.json').write_text(
+        '{"cohort": "' + COHORT + '", "cohort": "' + COHORT + '", '
+        '"n_open": 1, "n_resolved": 1, "report": "data/post_settle_2026-10-15.txt"}')
+    ok, detail = vc.check_marker(COHORT, 'data/post_settle_2026-10-15.txt')
+    assert not ok and 'unreadable' in detail, detail
+
+
 def test_parse_end_is_independent_of_dst_timezone():
     iso = '2026-10-14T12:00:00Z'
     expected = calendar.timegm(datetime.datetime.strptime(

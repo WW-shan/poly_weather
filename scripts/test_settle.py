@@ -15,12 +15,14 @@ winner that CLOB still reports as open -- flaky, not a settle bug.  We skip
 such events and require CLOB to confirm both legs.
 """
 import sys, os, io, json, time
+import pytest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from pmlib import fetch
 from calibrate_weather import closed_events, winner_bucket
 import shadow
 import pmlib
+import reconcile_settle
 
 def market_by_bucket(ev):
     out = {}
@@ -360,3 +362,10 @@ def main():
 
 if __name__ == '__main__':
     main()
+
+
+def test_reconcile_state_rejects_duplicate_keys(tmp_path):
+    path = tmp_path / 'state.json'
+    path.write_text('{"positions": {}, "positions": {}}')
+    with pytest.raises(ValueError):
+        reconcile_settle.load_state(str(path))

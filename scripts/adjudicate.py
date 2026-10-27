@@ -16,6 +16,7 @@ honest verdict uses **realized (merges) + settled (redemptions)**:
 import sys, os, json, glob, time, argparse
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import pmlib
 from pmlib import fetch, resolved_winner, market_due
 
 def winner_of(cond, cache):
@@ -39,14 +40,15 @@ def arm_report(d, cache, live_marks=False):
     sp = os.path.join(d, 'state.json')
     if not os.path.exists(sp):
         print(f"\n### {d}: no state.json"); return None
-    st = json.load(open(sp))
+    st = pmlib.load_json_strict(sp)
+    if not isinstance(st, dict) or not isinstance(st.get('positions') or {}, dict):
+        raise ValueError(f'{sp}: invalid state structure')
     run0 = st.get('started', 0)
     ev = []
     ep = os.path.join(d, 'events.jsonl')
     if os.path.exists(ep):
-        for l in open(ep):
-            try: e = json.loads(l)
-            except Exception: continue
+        for _lineno, e in pmlib.iter_jsonl(ep, strict=True,
+                                           require_object=True):
             if e.get('ts', 0) >= run0: ev.append(e)
     fills = [e for e in ev if e.get('ev') == 'fill']
     merges = [e for e in ev if e.get('ev') == 'merge']

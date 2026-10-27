@@ -91,6 +91,7 @@ def main():
     assert live['paper config'][0] is False
     assert live['conclusion ready'][0] is False
     assert fa.parse_live_gates('noise\n' + __import__('json').dumps(payload) + '\n') == payload
+    assert fa.parse_live_gates('{"x": 1, "x": 2}') is None
     print("final_audit: live gates remain independent : OK")
 
     ok, why = fa.audit_fills_verdict(

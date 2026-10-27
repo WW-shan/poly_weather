@@ -4,6 +4,7 @@ import os
 import sys
 import tempfile
 import time
+import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -26,3 +27,10 @@ def test_history_cache_staleness():
 if __name__ == '__main__':
     test_history_cache_staleness()
     print('weather history cache expiry          : OK')
+
+
+def test_winner_bucket_rejects_nonfinite_outcome_prices():
+    ev = dict(markets=[dict(closed=True, slug='x',
+                            outcomePrices='[NaN, 0]')])
+    with pytest.raises(ValueError):
+        cw.winner_bucket(ev)

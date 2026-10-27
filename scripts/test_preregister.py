@@ -10,6 +10,7 @@ no book" accounting (never silently zero-filled), write-once semantics, and the
 Run: python3 scripts/test_preregister.py
 """
 import os, sys, json, tempfile, shutil, io, contextlib
+import pytest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import preregister_settle as ps
@@ -134,3 +135,18 @@ def main():
 
 if __name__ == '__main__':
     main()
+
+
+def test_load_pyes_rejects_corrupt_cache(monkeypatch, tmp_path):
+    path = tmp_path / 'probs_bad.json'
+    path.write_text('{"rows": [], "rows": []}')
+    monkeypatch.setattr(ps.glob, 'glob', lambda _pattern: [str(path)])
+    with pytest.raises(ValueError):
+        ps.load_pyes()
+
+
+def test_verify_rejects_duplicate_json_keys(tmp_path):
+    path = tmp_path / 'prereg.json'
+    path.write_text('{"ts": 1, "rows": [], "rows": []}')
+    with pytest.raises(ValueError):
+        ps.verify(str(path))

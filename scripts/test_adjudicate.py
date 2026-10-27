@@ -9,6 +9,7 @@ shadow book can be in when adjudicate runs:
 Run: python3 scripts/test_adjudicate.py
 """
 import sys, os, json, tempfile
+import pytest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import adjudicate
@@ -99,6 +100,23 @@ def test_queue_replay_none_guard():
     assert adjudicate._qre_realized((None, {'realized': 0.5}), 0) is None
     assert adjudicate._qre_realized(({'realized': 1.5}, {'realized': 0.5}), 1) == 0.5
     print("adjudicate: queue-replay None side guarded: OK")
+
+
+def test_arm_report_rejects_bad_event_line(tmp_path):
+    _mk(str(tmp_path), dict(started=100, cycle=1, realized=0.0, positions={}), [])
+    (tmp_path / 'events.jsonl').write_text('{"ev": "merge", "ev": "settle"}\n')
+    adjudicate.winner_of = lambda cond, cache: None
+    with pytest.raises(ValueError):
+        adjudicate.arm_report(str(tmp_path), {})
+
+
+def test_arm_report_rejects_duplicate_state_keys(tmp_path):
+    _mk(str(tmp_path), dict(started=100, cycle=1, realized=0.0, positions={}), [])
+    (tmp_path / 'state.json').write_text(
+        '{"started": 100, "positions": {}, "positions": {}}')
+    adjudicate.winner_of = lambda cond, cache: None
+    with pytest.raises(ValueError):
+        adjudicate.arm_report(str(tmp_path), {})
 
 
 def main():

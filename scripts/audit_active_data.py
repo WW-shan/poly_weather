@@ -48,9 +48,13 @@ UNIVERSE_OLD = os.path.join(TAPE, 'universe_old.json')
 NONWEATHER = os.path.join(TAPE, 'nonweather_universe.json')
 PYES = 'data/weather/pyes_ledger.jsonl'
 SETTLED = 'data/settled_cache.json'
-DEFAULT_PARITY = ('data/research/end_horizon/'
-                  'final_audit_2026-10-27_frozen_settlementfix/'
-                  'paper_live_parity.json')
+FROZEN_PARITY = ('data/research/end_horizon/'
+                 'final_audit_2026-10-27_frozen_settlementfix/'
+                 'paper_live_parity.json')
+CURRENT_PARITY_GLOB = ('data/research/end_horizon/'
+                       'paper_live_parity_current_*.json')
+_current_parities = sorted(glob.glob(CURRENT_PARITY_GLOB))
+DEFAULT_PARITY = _current_parities[-1] if _current_parities else FROZEN_PARITY
 DEFAULT_DECISION_STATE = ('data/shadow_combined_q200_tail5_low_m3_s150_'
                           'lowfirst_8095')
 STATE_SCOPES = ('decision', 'research', 'archive', 'quarantine')
@@ -293,12 +297,15 @@ def load_extra_asset_map(paths=(UNIVERSE, UNIVERSE_OLD, NONWEATHER)):
             continue
         try:
             value = _load_json(path)
-        except Exception:
-            continue
+        except Exception as exc:
+            raise ValueError(f'{path}: unreadable universe cache: '
+                             f'{type(exc).__name__}: {exc}') from exc
         rows = value.get('rows') if isinstance(value, dict) else value
+        if not isinstance(rows, list):
+            raise ValueError(f'{path}: universe cache has no row list')
         for row in rows or ():
             if not isinstance(row, dict):
-                continue
+                raise ValueError(f'{path}: universe row is not an object')
             cond = str(row.get('conditionId') or '')
             if not cond:
                 continue
@@ -522,9 +529,12 @@ def scan_paper_parity(path=DEFAULT_PARITY):
         return None
     try:
         value = _load_json(path)
-    except Exception:
-        return None
-    return value if isinstance(value, dict) else None
+    except Exception as exc:
+        raise ValueError(f'{path}: unreadable paper parity: '
+                         f'{type(exc).__name__}: {exc}') from exc
+    if not isinstance(value, dict):
+        raise ValueError(f'{path}: paper parity is not an object')
+    return value
 
 
 def build_snapshot(skip_state=False, paper_parity=DEFAULT_PARITY):
@@ -552,6 +562,7 @@ def build_snapshot(skip_state=False, paper_parity=DEFAULT_PARITY):
         },
         'settled_cache': scan_settled(),
         'paper_live_parity': parity,
+        'paper_parity_source': paper_parity,
     }
     if not skip_state:
         snapshot['state_ledger'] = scan_state_ledgers(decision_dir)

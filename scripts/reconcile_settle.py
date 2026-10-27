@@ -13,7 +13,7 @@ weather p_yes) must materialise as real settlement cash.
 import sys, os, json, glob, argparse, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from pmlib import fetch, resolved_winner, market_due
+from pmlib import fetch, resolved_winner, market_due, load_json_strict
 
 _MEM = {}
 
@@ -21,13 +21,20 @@ def winner_of(cond):
     # closed-market resolutions are immutable -> cached on disk (pmlib.resolved_winner)
     return resolved_winner(cond, _MEM)
 
+
+def load_state(path):
+    st = load_json_strict(path)
+    if not isinstance(st, dict) or not isinstance(st.get('positions') or {}, dict):
+        raise ValueError(f'{path}: invalid state structure')
+    return st
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--state', default='data/shadow/state.json')
     a = ap.parse_args()
     paths = glob.glob(a.state)
     if not paths: print("no state file:", a.state); return
-    st = json.load(open(sorted(paths)[-1]))
+    st = load_state(sorted(paths)[-1])
     print(f"state: {sorted(paths)[-1]}   cycle {st.get('cycle')}   cash {st.get('cash'):.2f} "
           f"realized {st.get('realized'):.2f}   eq_wx {st.get('eq_wx')}")
     pos = {c: p for c, p in st.get('positions', {}).items() if p['yes'] > 0 or p['no'] > 0}

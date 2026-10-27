@@ -3,12 +3,47 @@
 
 Run: python3 scripts/test_cohort_preview.py
 """
-import os, sys
+import json, os, sys
+import pytest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import cohort_preview as cp
 
 C = '2026-10-16T12:00:00Z'
+
+
+def test_cond_end_map_reads_pretty_json_array(tmp_path):
+    path = tmp_path / 'universe.json'
+    path.write_text(json.dumps([
+        dict(conditionId='c1', end=C, slug='s1'),
+    ], indent=2))
+    ends, slugs = cp.cond_end_map(paths=(str(path),))
+    assert ends == {'c1': C}, ends
+    assert slugs == {'c1': 's1'}, slugs
+
+
+def test_cond_end_map_rejects_bad_jsonl(tmp_path):
+    path = tmp_path / 'universe_hist.jsonl'
+    path.write_text('{"rows": []}\nnot-json\n')
+    with pytest.raises(ValueError):
+        cp.cond_end_map(paths=(str(path),))
+
+
+def test_cond_end_map_rejects_conflicting_end(tmp_path):
+    path = tmp_path / 'universe_hist.jsonl'
+    path.write_text('\n'.join([
+        json.dumps(dict(rows=[dict(conditionId='c1', end=C)])),
+        json.dumps(dict(rows=[dict(conditionId='c1', end='2026-10-17T12:00:00Z')])),
+    ]) + '\n')
+    with pytest.raises(ValueError):
+        cp.cond_end_map(paths=(str(path),))
+
+
+def test_load_events_rejects_duplicate_keys(tmp_path):
+    path = tmp_path / 'events.jsonl'
+    path.write_text('{"ev": "merge", "ev": "settle"}\n')
+    with pytest.raises(ValueError):
+        cp.load_events(str(path))
 
 
 def main():

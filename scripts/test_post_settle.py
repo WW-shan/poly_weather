@@ -9,6 +9,7 @@ real run happens automatically on settlement night.
 Run: python3 scripts/test_post_settle.py
 """
 import os, sys, json, tempfile, shutil
+import pytest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import post_settle as ps
@@ -19,6 +20,36 @@ END = '2026-10-14T12:00:00Z'
 def mkstate(path, positions):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     json.dump(dict(positions=positions), open(path, 'w'))
+
+
+def test_duplicate_key_state_fails_closed(tmp_path):
+    arm = tmp_path / 'arm'
+    arm.mkdir()
+    (arm / 'state.json').write_text(
+        '{"positions": {"0xc1": {"yes": 1, "no": 0, "end": "'
+        + END + '"}}, "positions": {}}')
+    with pytest.raises(ValueError):
+        ps.cohort_status([str(arm)], END)
+    with pytest.raises(ValueError):
+        ps.discover_cohorts([str(arm)])
+
+
+def test_select_prereg_files_fails_closed(tmp_path):
+    good = tmp_path / 'good.json'
+    good.write_text(json.dumps(dict(rows=[dict(end=END)])))
+    unrelated = tmp_path / 'unrelated.json'
+    unrelated.write_text(json.dumps(dict(rows=[dict(end='2026-09-01T12:00:00Z')])))
+    bad = tmp_path / 'bad.json'
+    bad.write_text('{"rows": [], "rows": [{"end": "' + END + '"}]}')
+
+    files, errors = ps.select_prereg_files(END, prereg_dir=str(tmp_path))
+    assert errors, 'a corrupt preregistration must not be silently skipped'
+    assert str(good) in [os.path.abspath(f) for f in files], files
+    assert str(unrelated) not in [os.path.abspath(f) for f in files], files
+
+    files, errors = ps.select_prereg_files(
+        END, prereg=str(tmp_path / 'missing*.json'), prereg_dir=str(tmp_path))
+    assert not files and errors, (files, errors)
 
 
 def main():

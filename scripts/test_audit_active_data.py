@@ -131,3 +131,22 @@ def test_missing_decision_ledger_fails_closed(tmp_path):
     out = aad.scan_state_ledgers(str(tmp_path / 'missing'), root=str(tmp_path))
     assert out['decision_present'] is False
     assert out['decision_clean'] is False
+
+
+def test_paper_parity_corruption_fails_closed(tmp_path):
+    path = tmp_path / 'parity.json'
+    path.write_text('{"paper_state_dir": "x", "paper_state_dir": "y"}')
+    with pytest.raises(ValueError):
+        aad.scan_paper_parity(str(path))
+
+
+def test_extra_asset_map_corruption_fails_closed(tmp_path):
+    path = tmp_path / 'universe.json'
+    path.write_text('{"rows": [], "rows": []}')
+    with pytest.raises(ValueError):
+        aad.load_extra_asset_map((str(path),))
+
+
+def test_default_parity_is_current_when_available():
+    assert os.path.basename(aad.DEFAULT_PARITY).startswith(
+        'paper_live_parity_current_')

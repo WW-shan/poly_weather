@@ -81,15 +81,21 @@ def station_table():
     grid point, so we forecast at the station's coordinates."""
     p = os.path.join(WDIR, 'stations.json')
     if not os.path.exists(p): return {}
-    try: return json.load(open(p))
-    except Exception: return {}
+    tab = load_json_strict(p)
+    if not isinstance(tab, dict):
+        raise ValueError(f'{p}: stations table is not an object')
+    return tab
 
 def city_table():
     path = os.path.join(WDIR, 'cities.json')
     if os.path.exists(path):
-        tab = json.load(open(path))
+        tab = load_json_strict(path)
+        if not isinstance(tab, dict):
+            raise ValueError(f'{path}: city table is not an object')
     else:
-        uni = json.load(open('data/tape/universe.json'))
+        uni = load_json_strict('data/tape/universe.json')
+        if not isinstance(uni, list):
+            raise ValueError('data/tape/universe.json: not a row list')
         pat = re.compile(r'^(highest|lowest)-temperature-in-(.+?)-on-([a-z]+-\d+-\d{4})$')
         slugs = sorted({m.group(2) for e in {r['event'] for r in uni} if (m := pat.match(e))})
         tab = {}
@@ -323,8 +329,10 @@ def event_date(slug):
 def load_bias():
     p = os.path.join(WDIR, 'bias.json')
     if not os.path.exists(p): return {}
-    try: return json.load(open(p))
-    except Exception: return {}
+    bias = load_json_strict(p)
+    if not isinstance(bias, dict):
+        raise ValueError(f'{p}: bias table is not an object')
+    return bias
 
 def day_frac_left(tz, date_str):
     """Fraction of the station-local calendar day still ahead (0..1)."""
@@ -341,7 +349,9 @@ def day_frac_left(tz, date_str):
     return max(0.0, (end - now).total_seconds() / 86400.0)
 
 def annotate(sigma=None):
-    uni = json.load(open('data/tape/universe.json'))
+    uni = load_json_strict('data/tape/universe.json')
+    if not isinstance(uni, list):
+        raise ValueError('data/tape/universe.json: not a row list')
     cities = city_table()
     bias_tab = load_bias()
     fc_cache, mt_cache = {}, {}

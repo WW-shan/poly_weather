@@ -1,6 +1,9 @@
 import os
 import sys
 import datetime as dt
+import json
+
+import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import carry_gate as cg
@@ -144,3 +147,28 @@ def test_longterm_verdict_requires_30d_and_cohort_breadth():
     assert 'cohorts' in cg.longterm_verdict(dict(good, realized_cohorts=5))
     assert 'poscohort' in cg.longterm_verdict(dict(good, pos_cohort_frac=0.4))
     assert 'event' in cg.longterm_verdict(dict(good, top_event_profit_share=0.5))
+
+
+def test_load_events_rejects_bad_jsonl(tmp_path):
+    (tmp_path / 'events.jsonl').write_text('{"ev": "fill"}\nnot-json\n')
+    with pytest.raises(ValueError):
+        cg.load_events(str(tmp_path))
+
+
+def test_audit_rejects_duplicate_state_keys(tmp_path):
+    (tmp_path / 'state.json').write_text(
+        '{"started": 0, "positions": {}, "positions": {}}')
+    (tmp_path / 'events.jsonl').write_text('')
+    with pytest.raises(ValueError):
+        cg.audit(str(tmp_path))
+
+
+def test_gate_rejects_nonfinite_metrics():
+    good = dict(age=121.0, realized=100.0, equity=120.0, maxdd=100.0,
+                cap=8000.0, coverage=0.96, unit_c=4.0, fills=300, buy=5000.0)
+    assert 'data' in cg.carry_verdict(dict(good, realized=float('nan')))
+    assert 'data' in cg.carry_verdict(dict(good, coverage=float('nan')))
+    assert 'data' in cg.longterm_verdict(
+        dict(good, age=30 * 24.0, realized_cohorts=20,
+             pos_cohort_frac=0.6, top_event_profit_share=0.2,
+             coverage=float('nan')))

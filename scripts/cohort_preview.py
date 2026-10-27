@@ -12,6 +12,7 @@ Run: python3 scripts/cohort_preview.py --cohort 2026-10-16T12:00:00Z
 import os, sys, json, re, argparse, collections
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import pmlib
 
 CITY_RE = re.compile(r'temperature-in-([a-z0-9-]+?)-on-')
 ARMS = ('data/shadow', 'data/shadow_vg')
@@ -22,21 +23,46 @@ def cond_end_map(paths=('data/tape/universe_hist.jsonl', 'data/tape/universe.jso
     for path in paths:
         if not os.path.exists(path):
             continue
-        for line in open(path):
-            try:
-                d = json.loads(line)
-            except Exception:
-                continue
+        if path.endswith('.jsonl'):
+            docs = (row for _lineno, row in pmlib.iter_jsonl(
+                path, strict=True, require_object=True))
+        else:
+            docs = (pmlib.load_json_strict(path),)
+        for d in docs:
             rows = d.get('rows') if isinstance(d, dict) else d
+            if not isinstance(rows, list):
+                raise ValueError(f'{path}: universe document has no row list')
             for r in rows or []:
+                if not isinstance(r, dict):
+                    raise ValueError(f'{path}: universe row is not an object')
                 c = r.get('conditionId')
                 if not c:
                     continue
                 if r.get('end'):
+                    if c in ends and ends[c] != r['end']:
+                        raise ValueError(f'{path}: conflicting end for {c}')
                     ends[c] = r['end']
                 if r.get('slug'):
+                    if c in slugs and slugs[c] != r['slug']:
+                        raise ValueError(f'{path}: conflicting slug for {c}')
                     slugs[c] = r['slug']
     return ends, slugs
+
+
+def load_events(path):
+    if not os.path.exists(path):
+        return []
+    return [row for _lineno, row in pmlib.iter_jsonl(
+        path, strict=True, require_object=True)]
+
+
+def state_started(path):
+    if not os.path.exists(path):
+        return 0
+    st = pmlib.load_json_strict(path)
+    if not isinstance(st, dict):
+        raise ValueError(f'{path}: state is not an object')
+    return int(st.get('started', 0) or 0)
 
 
 def summarize(events, end_of, cohort, slugs=None, since=0):
@@ -92,18 +118,12 @@ def main():
         if not os.path.exists(p):
             continue
         sp = os.path.join(arm, 'state.json')
-        since = 0
-        if os.path.exists(sp):
-            try:
-                since = int(json.load(open(sp)).get('started', 0) or 0)
-            except Exception:
-                since = 0
-        events = []
-        for line in open(p):
-            try:
-                events.append(json.loads(line))
-            except Exception:
-                pass
+        try:
+            since = state_started(sp)
+            events = load_events(p)
+        except Exception as exc:
+            raise SystemExit(f'cohort_preview: refusing corrupt input '
+                             f'{type(exc).__name__}: {exc}')
         s = summarize(events, ends, a.cohort, slugs, since=since)
         extra = ''
         if s['flatten_n']:

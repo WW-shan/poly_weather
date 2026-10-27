@@ -5,6 +5,7 @@ Run: python3 scripts/test_fill_audit.py
 """
 import os, sys
 import json, tempfile
+import pytest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import fill_audit as fa
@@ -73,3 +74,9 @@ def main():
 
 if __name__ == '__main__':
     main()
+
+
+def test_booked_fills_rejects_bad_jsonl(tmp_path):
+    (tmp_path / 'events.jsonl').write_text('{"ev": "fill", "ev": "merge"}\n')
+    with pytest.raises(ValueError):
+        fa.booked_fills(str(tmp_path), 0)

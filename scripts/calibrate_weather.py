@@ -10,7 +10,7 @@ Outputs data/weather/bias.json  {city: {bias, sigma, n}}  used by weather.p_yes.
 """
 import sys, os, json, re, math, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from pmlib import fetch, atomic_write_json
+from pmlib import fetch, atomic_write_json, loads_strict
 from weather import city_table, http_json, bucket_bounds, MONTHS
 
 PAGE = 100         # events per request; offsets are PAGE-aligned
@@ -51,8 +51,9 @@ def winner_bucket(ev):
     got = []
     for m in ev.get('markets', []):
         if not m.get('closed'): continue
-        try: pr = json.loads(m.get('outcomePrices') or '[]')
-        except Exception: pr = []
+        pr = loads_strict(m.get('outcomePrices') or '[]')
+        if not isinstance(pr, list):
+            raise ValueError('outcomePrices is not a JSON array')
         try: p = float(pr[0])
         except Exception: continue
         if p > 0.99: got.append(m.get('groupItemTitle') or m['slug'])

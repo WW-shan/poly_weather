@@ -10,6 +10,7 @@ Pins the pooling rules that decide the model-vs-market verdict:
 Run: python3 scripts/test_criterion1.py
 """
 import os, sys, json, io, math, tempfile, shutil, contextlib
+import pytest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import criterion1 as c1
 
@@ -110,3 +111,10 @@ def main():
 
 if __name__ == '__main__':
     main()
+
+
+def test_select_files_rejects_corrupt_registration(tmp_path):
+    path = tmp_path / 'prereg_bad.json'
+    path.write_text('{"ts": 1, "rows": [], "rows": []}')
+    with pytest.raises(ValueError):
+        c1.select_files(COHORT, prereg_dir=str(tmp_path))

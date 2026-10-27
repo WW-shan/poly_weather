@@ -16,6 +16,7 @@ Run: python3 scripts/batch_summary.py [--json out.json]
 import os, sys, json, glob, re, argparse
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import pmlib
 
 RE_ARM = r"data/{arm}\s+realized \$([+-][\d.]+)\s+merge \$([+-][\d.]+)\s+settled \$([+-][\d.]+)"
 RE_DELTA = r"value-gate minus symmetric: \$([+-][\d.]+)\s+-> (.+)"
@@ -25,6 +26,16 @@ RE_ACC = r"ACCEPTED \((\d)/6 acceptance nodes\)"
 RE_BRIER = r"Brier ([\d.]+)\s+\(uniform-prior baseline"
 RE_MARK = r"data/shadow\s+mid \$ *([+-][\d.]+)"
 LEGACY_C1 = {'2026-10-14T12:00:00Z'}
+
+
+def _load_state(path):
+    st = pmlib.load_json_strict(path)
+    if not isinstance(st, dict):
+        raise ValueError(f'{path}: state is not an object')
+    positions = st.get('positions') or {}
+    if not isinstance(positions, dict):
+        raise ValueError(f'{path}: positions is not an object')
+    return st
 
 
 def parse_report(text):
@@ -81,7 +92,7 @@ def load_batches():
         meta_path = base + '.done.json'
         if os.path.exists(meta_path):
             try:
-                meta = json.load(open(meta_path))
+                meta = pmlib.load_json_strict(meta_path)
                 if not isinstance(meta, dict):
                     continue
             except Exception:
@@ -148,17 +159,13 @@ def cohort_batch_pnl(cohort, arms=('data/shadow', 'data/shadow_vg'),
     for arm in arms:
         ev = []
         p = os.path.join(arm, 'events.jsonl')
-        if os.path.exists(p):
-            for line in open(p):
-                try:
-                    ev.append(json.loads(line))
-                except Exception:
-                    pass
+        if not os.path.exists(p):
+            raise FileNotFoundError(p)
+        for _lineno, event in pmlib.iter_jsonl(
+                p, strict=True, require_object=True):
+            ev.append(event)
         sp = os.path.join(arm, 'state.json')
-        try:
-            since = int(json.load(open(sp)).get('started', 0) or 0)
-        except Exception:
-            since = 0
+        since = int(_load_state(sp).get('started', 0) or 0)
         rep = rr.replay(ev, by_cond, since=since, ends=ends,
                         asset_sizes=by_asset)
         out.append(round(rep['cohort'].get(cohort, 0.0), 2))
@@ -178,21 +185,26 @@ def cohort_coverage(cohort, arms=('data/shadow', 'data/shadow_vg')):
     for arm in arms:
         p = os.path.join(arm, 'state.json')
         if not os.path.exists(p):
-            continue
-        try:
-            st = json.load(open(p))
-        except Exception:
-            continue
+            raise FileNotFoundError(p)
+        st = _load_state(p)
         for c, pos in st.get('positions', {}).items():
             if pos.get('end') != cohort:
                 continue
-            r = by_cond.setdefault(c, dict(open=False, settled=False))
-            if pos.get('yes', 0) > 0 or pos.get('no', 0) > 0:
+            r = by_cond.setdefault(c, dict(open=False, settled=False,
+                                           reopened=False, settled_arm=None))
+            has_open = pos.get('yes', 0) > 0 or pos.get('no', 0) > 0
+            if has_open:
                 r['open'] = True
+                if r['settled_arm'] == arm:
+                    r['reopened'] = True
             if pos.get('settled'):
                 r['settled'] = True
+                if has_open:
+                    r['reopened'] = True
+                r['settled_arm'] = arm
     total = sum(1 for r in by_cond.values() if r['open'] or r['settled'])
-    resolved = sum(1 for r in by_cond.values() if r['settled'])
+    resolved = sum(1 for r in by_cond.values()
+                   if r['settled'] and not r['reopened'])
     return resolved, total
 
 
@@ -205,18 +217,14 @@ def live_cumulative(cohort, arm):
         for a in ('data/shadow', 'data/shadow_vg'):
             p = os.path.join(a, 'events.jsonl')
             rows = []
-            if os.path.exists(p):
-                for line in open(p):
-                    try:
-                        rows.append(json.loads(line))
-                    except Exception:
-                        pass
+            if not os.path.exists(p):
+                raise FileNotFoundError(p)
+            for _lineno, event in pmlib.iter_jsonl(
+                    p, strict=True, require_object=True):
+                rows.append(event)
             evs[a] = rows
             sp = os.path.join(a, 'state.json')
-            try:
-                anchors[a] = int(json.load(open(sp)).get('started', 0) or 0)
-            except Exception:
-                anchors[a] = 0
+            anchors[a] = int(_load_state(sp).get('started', 0) or 0)
         live_cumulative._c = (ends, evs, anchors)
     ends, evs, anchors = live_cumulative._c
     total = 0.0
@@ -325,6 +333,11 @@ def conclusion_ready(rows):
     # SYMMETRIC WINS while the batch was VALUE GATE +$189.85).
     d = [r for r in rows if r.get('batch_delta') is not None]
     if d:
+        if _iso_cohorts(rows):
+            missing_delta = [r['cohort'] for r in rows
+                             if r.get('batch_delta') is None]
+            if missing_delta:
+                return False, f"missing batch delta ({missing_delta})"
         bad = [r['cohort'] for r in d if r['batch_delta'] <= 0]
         if bad:
             return False, f"symmetric does not win the batch delta ({bad})"

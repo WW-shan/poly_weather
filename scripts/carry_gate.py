@@ -17,8 +17,11 @@ import argparse
 import collections
 import datetime as dt
 import json
+import math
 import os
 import re
+
+import pmlib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.chdir(ROOT)
@@ -49,15 +52,10 @@ def epoch_iso(iso):
 
 def load_events(state_dir):
     path = os.path.join(state_dir, 'events.jsonl')
-    out = []
     if not os.path.exists(path):
-        return out
-    for line in open(path, errors='ignore'):
-        try:
-            out.append(json.loads(line))
-        except Exception:
-            pass
-    return out
+        return []
+    return [row for _lineno, row in pmlib.iter_jsonl(
+        path, strict=True, require_object=True)]
 
 
 def event_epoch(e):
@@ -131,9 +129,11 @@ def daily_and_cohort_stats(events, st):
             continue
         try:
             ts = float(e.get('print_ts') if typ == 'fill' and e.get('print_ts')
-                       is not None else e.get('ts') or 0)
-        except Exception:
-            ts = 0.0
+                       is not None else e.get('ts'))
+        except (TypeError, ValueError, OverflowError):
+            raise ValueError(f'{typ} event has a non-numeric timestamp')
+        if not math.isfinite(ts) or ts <= 0:
+            raise ValueError(f'{typ} event has an invalid timestamp')
         day = (dt.datetime.fromtimestamp(ts, dt.timezone.utc).strftime('%Y-%m-%d')
                if ts > 0 else '?')
         m = meta.get(cond) or {}
@@ -146,8 +146,11 @@ def daily_and_cohort_stats(events, st):
             try:
                 sz = float(e.get('size') or 0)
                 px = float(e.get('price') or 0)
-            except Exception:
-                sz = px = 0.0
+            except (TypeError, ValueError, OverflowError):
+                raise ValueError('fill event has a non-numeric size/price')
+            if not (math.isfinite(sz) and sz >= 0 and math.isfinite(px)
+                    and 0 <= px <= 1):
+                raise ValueError('fill event has an invalid size/price')
             for x in (d, c, v):
                 x['fills'] += 1
                 x['shares'] += sz
@@ -155,8 +158,10 @@ def daily_and_cohort_stats(events, st):
         else:
             try:
                 gain = float(e.get('gain') if typ == 'merge' else e.get('pnl') or 0)
-            except Exception:
-                gain = 0.0
+            except (TypeError, ValueError, OverflowError):
+                raise ValueError(f'{typ} event has a non-numeric cash value')
+            if not math.isfinite(gain):
+                raise ValueError(f'{typ} event has a non-finite cash value')
             d[typ] += gain
             c[typ] += gain
             v[typ] += gain
@@ -220,8 +225,8 @@ def settle_coverage(positions, events, now=None, grace=3600):
         try:
             settled_cost += max(0.0, float(e.get('payout') or 0) -
                                 float(e.get('pnl') or 0))
-        except Exception:
-            pass
+        except (TypeError, ValueError, OverflowError):
+            raise ValueError('settle event has a non-numeric payout/pnl')
     due_open = future_open = 0.0
     for p in positions.values():
         if (float(p.get('yes') or 0) <= 1e-9 and
@@ -273,8 +278,24 @@ def max_drawdown_curve(values):
     return dd
 
 
+def _finite_metrics(d, keys):
+    for key in keys:
+        if key not in d:
+            return False
+        try:
+            value = float(d[key])
+        except (TypeError, ValueError, OverflowError):
+            return False
+        if not math.isfinite(value):
+            return False
+    return True
+
+
 def carry_verdict(d, min_age=120.0, maxdd_frac=0.25, min_cov=0.95,
                   min_unit_c=0.0, min_fills=0, min_buy=0.0):
+    if not _finite_metrics(d, ('age', 'realized', 'equity', 'maxdd', 'cap',
+                               'coverage', 'unit_c', 'fills', 'buy')):
+        return 'FAIL:data'
     if d['age'] < min_age:
         return f"WAIT ({d['age']:.1f}h)"
     failed = []
@@ -314,6 +335,10 @@ def longterm_verdict(d, days=30.0, min_unit_c=4.0, maxdd_frac=0.25,
                      min_cov=0.95, min_cohort_frac=0.55,
                      max_top_event=0.25):
     """Pre-registered 30-day confirmation gate (not the 120h survival gate)."""
+    if not _finite_metrics(d, ('age', 'realized', 'equity', 'maxdd', 'cap',
+                               'coverage', 'unit_c', 'realized_cohorts',
+                               'pos_cohort_frac', 'top_event_profit_share')):
+        return 'FAIL:data'
     if d['age'] < days * 24.0:
         return f"LT_WAIT ({d['age'] / 24.0:.1f}/{days:.0f}d)"
     failed = []
@@ -340,7 +365,9 @@ def audit(state_dir, now=None, cap=None, since=None):
     state_path = os.path.join(state_dir, 'state.json')
     if not os.path.exists(state_path):
         return None
-    st = json.load(open(state_path))
+    st = pmlib.load_json_strict(state_path)
+    if not isinstance(st, dict):
+        raise ValueError(f'{state_path}: state is not an object')
     ev_all = load_events(state_dir)
     ev = events_since(ev_all, since) if since is not None else ev_all
     fills = [e for e in ev if e.get('ev') == 'fill']

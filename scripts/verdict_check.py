@@ -27,6 +27,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import post_settle
 from pmlib import utc_epoch
+import pmlib
 
 ARMS = ['data/shadow', 'data/shadow_vg']
 ROW_RE = re.compile(r'^  end (\S+)\s+n\s+(\d+)\s+cost \$\s*([+-]?[\d.]+)\s+model \$\s*'
@@ -80,7 +81,7 @@ def check_marker(cohort, report_path, in_chain=False):
     if not os.path.exists(done):
         return False, f"{done} missing (chain did not finish)"
     try:
-        meta = json.load(open(done + '.json'))
+        meta = pmlib.load_json_strict(done + '.json')
     except Exception as e:
         return False, f"{done}.json unreadable: {type(e).__name__}"
     if not isinstance(meta, dict):

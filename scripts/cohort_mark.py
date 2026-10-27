@@ -16,6 +16,7 @@ Read-only.  Uses pmlib.fetch (cached) against clob.polymarket.com.
 import os, sys, json, time, argparse
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import pmlib
 from pmlib import fetch
 
 
@@ -46,7 +47,9 @@ def clob_yes_price(cond):
 
 
 def mark(state_path, end, limit=None, quiet=False):
-    st = json.load(open(state_path))
+    st = pmlib.load_json_strict(state_path)
+    if not isinstance(st, dict) or not isinstance(st.get('positions') or {}, dict):
+        raise ValueError(f'{state_path}: invalid state structure')
     rows = [(c, p) for c, p in st.get('positions', {}).items()
             if (p['yes'] or p['no']) and p.get('end') == end]
     rows.sort(key=lambda kv: -(kv[1]['yes_cost'] + kv[1]['no_cost']))

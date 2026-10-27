@@ -23,6 +23,7 @@ Run: python3 scripts/fill_audit.py [--window 7200]
 import os, sys, json, time, argparse
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import pmlib
 
 ARMS = {
     'data/shadow': ['data/tape/gt.jsonl', 'data/tape/trades.jsonl'],
@@ -51,18 +52,26 @@ def build_amap(arm):
         if not os.path.exists(p):
             continue
         if p.endswith('.jsonl'):
-            for line in open(p):
-                try:
-                    rows = json.loads(line).get('rows', [])
-                except Exception:
-                    continue
+            for lineno, doc in pmlib.iter_jsonl(p, strict=True,
+                                                require_object=True):
+                rows = doc.get('rows', [])
+                if not isinstance(rows, list):
+                    raise ValueError(f'{p}:{lineno}: rows is not a list')
                 for r in rows:
+                    if not isinstance(r, dict):
+                        raise ValueError(f'{p}:{lineno}: universe row is not an object')
                     if r.get('yes'):
                         m.setdefault(r['yes'], (r['conditionId'], 'yes'))
                     if r.get('no'):
                         m.setdefault(r['no'], (r['conditionId'], 'no'))
         else:
-            for r in json.load(open(p)):
+            doc = pmlib.load_json_strict(p)
+            rows = doc.get('rows') if isinstance(doc, dict) else doc
+            if not isinstance(rows, list):
+                raise ValueError(f'{p}: universe document has no row list')
+            for r in rows:
+                if not isinstance(r, dict):
+                    raise ValueError(f'{p}: universe row is not an object')
                 if r.get('yes'):
                     m.setdefault(r['yes'], (r['conditionId'], 'yes'))
                 if r.get('no'):
@@ -116,11 +125,7 @@ def booked_fills(arm, since):
     p = os.path.join(arm, 'events.jsonl')
     if not os.path.exists(p):
         return 0
-    for line in open(p):
-        try:
-            d = json.loads(line)
-        except Exception:
-            continue
+    for _lineno, d in pmlib.iter_jsonl(p, strict=True, require_object=True):
         # Match the expected side's clock: print_ts is the trade time.  Using
         # the event wall-clock `ts` counts late-delivered old prints and can
         # produce a nonsensical booked/expected ratio > 1.
@@ -173,7 +178,9 @@ def main():
         if not os.path.exists(os.path.join(arm, 'state.json')):
             continue
         state_path = os.path.join(arm, 'state.json')
-        st = json.load(open(state_path))
+        st = pmlib.load_json_strict(state_path)
+        if not isinstance(st, dict) or not isinstance(st.get('intervals') or [], list):
+            raise ValueError(f'{state_path}: invalid state structure')
         state_mtime = os.path.getmtime(state_path)
         state_age = max(0.0, time.time() - state_mtime)
         expected_until = state_mtime - float(a.lag_grace)
@@ -183,11 +190,8 @@ def main():
         for pf in prints_files:
             if not os.path.exists(pf):
                 continue
-            for line in open(pf):
-                try:
-                    d = json.loads(line)
-                except Exception:
-                    continue
+            for _lineno, d in pmlib.iter_jsonl(pf, strict=True,
+                                               require_object=True):
                 if print_eligible(d, since, expected_until):
                     prints.append(d)
         exp = count_expected(intervals, prints, build_amap(arm))

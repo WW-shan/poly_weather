@@ -25,6 +25,7 @@ Run: python3 scripts/equity_curve.py [--dirs data/shadow data/shadow_vg]
 import os, sys, json, time, bisect, argparse
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import pmlib
 
 EPS = 1e-9
 DEFAULT_TAPE = 'data/tape/books.jsonl'
@@ -32,8 +33,11 @@ DEFAULT_TAPE = 'data/tape/books.jsonl'
 
 # ---------------------------------------------------------------- loading
 def load_state(arm_dir):
-    with open(os.path.join(arm_dir, 'state.json')) as fh:
-        return json.load(fh)
+    path = os.path.join(arm_dir, 'state.json')
+    state = pmlib.load_json_strict(path)
+    if not isinstance(state, dict) or not isinstance(state.get('positions') or {}, dict):
+        raise ValueError(f'{path}: invalid state structure')
+    return state
 
 
 def load_events(arm_dir):
@@ -41,13 +45,12 @@ def load_events(arm_dir):
     p = os.path.join(arm_dir, 'events.jsonl')
     if not os.path.exists(p):
         return out
-    for line in open(p):
-        try:
-            e = json.loads(line)
-        except Exception:
+    for _lineno, e in pmlib.iter_jsonl(p, strict=True, require_object=True):
+        if e.get('ev') not in ('fill', 'merge', 'settle', 'complete', 'flatten'):
             continue
-        if e.get('ev') in ('fill', 'merge', 'settle', 'complete', 'flatten') and 'ts' in e:
-            out.append(e)
+        if 'ts' not in e:
+            raise ValueError(f'{p}:{_lineno}: event has no ts')
+        out.append(e)
     out.sort(key=lambda e: e['ts'])
     return out
 
@@ -57,16 +60,19 @@ def load_book_index(path=DEFAULT_TAPE):
     rows = {}
     if not os.path.exists(path):
         return {}
-    for line in open(path):
-        try:
-            r = json.loads(line)
-        except Exception:
-            continue
+    for lineno, r in pmlib.iter_jsonl(path, strict=True, require_object=True):
         c = r.get('cond')
         if not c:
             continue
-        rows[(c, r['ts'])] = (r.get('yes_bid'), r.get('yes_ask'),
-                              r.get('no_bid'), r.get('no_ask'))
+        try:
+            ts = int(r['ts'])
+        except (KeyError, TypeError, ValueError, OverflowError):
+            raise ValueError(f'{path}:{lineno}: invalid book ts')
+        key = (c, ts)
+        if key in rows:
+            raise ValueError(f'{path}:{lineno}: duplicate book condition/ts')
+        rows[key] = (r.get('yes_bid'), r.get('yes_ask'),
+                     r.get('no_bid'), r.get('no_ask'))
     per = {}
     for (c, ts) in sorted(rows):
         per.setdefault(c, []).append((ts,) + rows[(c, ts)])

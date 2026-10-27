@@ -10,6 +10,7 @@ in cost (never silently valued at zero).
 Run: python3 scripts/test_cohort_mark.py
 """
 import os, sys, json, tempfile, shutil, io, contextlib
+import pytest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import cohort_mark as cm
@@ -76,3 +77,10 @@ def main():
 
 if __name__ == '__main__':
     main()
+
+
+def test_mark_rejects_duplicate_state_keys(tmp_path):
+    path = tmp_path / 'state.json'
+    path.write_text('{"positions": {}, "positions": {}}')
+    with pytest.raises(ValueError):
+        cm.mark(str(path), '2026-10-14T12:00:00Z', quiet=True)

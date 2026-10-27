@@ -3,10 +3,12 @@
 import os
 import subprocess
 import sys
+import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import watchdog
 import weather_daemon
+import weather
 
 
 class Ok:
@@ -42,6 +44,13 @@ def test_weather_daemon_is_supervised():
     argv = watchdog.PROCS['weather'][1]
     assert argv[1] == 'scripts/weather_daemon.py'
     assert argv[argv.index('--interval') + 1] == '1200'
+
+
+def test_bias_cache_rejects_duplicate_keys(tmp_path, monkeypatch):
+    (tmp_path / 'bias.json').write_text('{"x": {}, "x": {}}')
+    monkeypatch.setattr(weather, 'WDIR', str(tmp_path))
+    with pytest.raises(ValueError):
+        weather.load_bias()
 
 
 if __name__ == '__main__':
