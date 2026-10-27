@@ -101,6 +101,18 @@ positive 9.086c edge.  Fewer optimistic fills improve unit edge and reduce
 inventory/drawdown, so the capacity line is not dependent on the 2x
 assumption.  This is still a print-fill model, not real execution.
 
+Across all four 120h windows (+72h settlement):
+
+| queue | fills | shares | realized | edge | maxDD | maxinv |
+|---:|---:|---:|---:|---:|---:|---:|
+| 2x | 1,794 | 50,858.19 | +$3,104.88 | 6.105c | $1,619.20 | $5,388.97 |
+| 3x | 1,358 | 41,857.91 | +$2,754.57 | 6.581c | $1,353.95 | $4,350.38 |
+| 4x | **1,040** | 35,567.36 | **+$2,515.95** | **7.074c** | $1,231.86 | $3,700.39 |
+
+Every 4x window still has **249–273 fills**, positive realized P&L, and
+coverage >=99.2%.  The queue stress therefore supports the 200-fill capacity
+line across all four windows, not just w1.
+
 ## Low-band expansion control
 
 The updated target sample (97 files) shows 24-48h target 0.80-0.90 at

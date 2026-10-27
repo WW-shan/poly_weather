@@ -5,8 +5,8 @@
 > 结算截止 +48h **6.009c/4-of-4**，+72h **6.105c/4-of-4 / 最低 coverage
 > 99.34%**。B 的 120h gate 仅增加 `--settle-lag-hours 72`，4.0c edge、
 > 200 fills、$2K buy、eq>0、maxDD<25% 和 30d gate 不变；其他臂默认 lag=0。
-> 30d 事件 bootstrap p05 **+$2,976**、负路径 0%；120h w1 在 4× 队列压力下
-> 仍有 **249 fills / 9.086c / 100% coverage**。低带扩到 0.80–0.90 仍否决
+> 30d 事件 bootstrap p05 **+$2,976**、负路径 0%；120h 全部四窗在 4× 队列
+> 压力下仍有 **1,040 fills / 7.074c**，单窗 249–273 fills。低带扩到 0.80–0.90 仍否决
 > （8 窗 5.13c→4.02c，OOS 7.18c→3.10c）。当前
 > B paper **105 fills / 33 positions / cycle 1454**，报价行 exact、成交审计
 > 0 违规；10-26 已到 **207/219**，`final_audit` 为 **NOT READY（3 项：coverage、

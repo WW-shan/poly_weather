@@ -1,0 +1,224 @@
+{
+ "source": "frozen 120h w1-w4; same windows/config, +72h settlement, only queue_mult changed",
+ "scopes": {
+  "2x": {
+   "aggregate": {
+    "fills": 1794.0,
+    "buy_sh": 50858.193011999996,
+    "buy_cost": 41619.98110602701,
+    "realized_total": 3104.882797973,
+    "mark_pnl": 0.0,
+    "total": 3104.882797973,
+    "due_open_cost": 62.9,
+    "maxdd_mkt": 1619.202497447998,
+    "max_inv": 5388.967905692034,
+    "max_event_inv": 499.99561,
+    "realized_edge_c": 6.104980562798215
+   },
+   "windows": [
+    {
+     "fills": 433,
+     "buy_sh": 12297.984131000003,
+     "buy_cost": 9977.168592773007,
+     "realized_total": 893.1502952269998,
+     "mark_pnl": 0.0,
+     "total": 893.1502952269998,
+     "settlement_coverage": 1.0,
+     "due_open_cost": 0.0,
+     "maxdd_mkt": 1475.2819303464983,
+     "max_inv": 4164.79076835317,
+     "max_event_inv": 499.99561,
+     "file": "strict__b120__w1.json"
+    },
+    {
+     "fills": 456,
+     "buy_sh": 13373.037216000008,
+     "buy_cost": 10907.770581859999,
+     "realized_total": 817.6676411399998,
+     "mark_pnl": 0.0,
+     "total": 817.6676411399998,
+     "settlement_coverage": 1.0,
+     "due_open_cost": 0.0,
+     "maxdd_mkt": 1527.7604275749964,
+     "max_inv": 4160.08076835317,
+     "max_event_inv": 499.99561,
+     "file": "strict__b120__w2.json"
+    },
+    {
+     "fills": 472,
+     "buy_sh": 13391.864902000003,
+     "buy_cost": 10982.908315501003,
+     "realized_total": 823.5091264990002,
+     "mark_pnl": 0.0,
+     "total": 823.5091264990002,
+     "settlement_coverage": 1.0,
+     "due_open_cost": 0.0,
+     "maxdd_mkt": 1535.3666831340065,
+     "max_inv": 4162.2107989450005,
+     "max_event_inv": 499.99561,
+     "file": "strict__b120__w3.json"
+    },
+    {
+     "fills": 433,
+     "buy_sh": 11795.306762999986,
+     "buy_cost": 9752.133615893,
+     "realized_total": 570.555735107,
+     "mark_pnl": 0.0,
+     "total": 570.555735107,
+     "settlement_coverage": 0.9933856229660488,
+     "due_open_cost": 62.9,
+     "maxdd_mkt": 1619.202497447998,
+     "max_inv": 5388.967905692034,
+     "max_event_inv": 495.0,
+     "file": "strict__b120__w4.json"
+    }
+   ]
+  },
+  "3x": {
+   "aggregate": {
+    "fills": 1358.0,
+    "buy_sh": 41857.91283300001,
+    "buy_cost": 34584.808337656985,
+    "realized_total": 2754.570834343,
+    "mark_pnl": 0.0,
+    "total": 2754.570834343,
+    "due_open_cost": 58.65,
+    "maxdd_mkt": 1353.9459379564953,
+    "max_inv": 4350.379800879866,
+    "max_event_inv": 499.99561,
+    "realized_edge_c": 6.580764897028852
+   },
+   "windows": [
+    {
+     "fills": 329,
+     "buy_sh": 10213.850853,
+     "buy_cost": 8389.597347049996,
+     "realized_total": 823.1680619500002,
+     "mark_pnl": 0.0,
+     "total": 823.1680619500002,
+     "settlement_coverage": 1.0,
+     "due_open_cost": 0.0,
+     "maxdd_mkt": 1304.8476059794975,
+     "max_inv": 3664.160764141955,
+     "max_event_inv": 499.99561,
+     "file": "strict__b120__w1_q3.json"
+    },
+    {
+     "fills": 350,
+     "buy_sh": 11233.125129000002,
+     "buy_cost": 9264.846117863988,
+     "realized_total": 749.1423171359996,
+     "mark_pnl": 0.0,
+     "total": 749.1423171359996,
+     "settlement_coverage": 1.0,
+     "due_open_cost": 0.0,
+     "maxdd_mkt": 1353.9459379564953,
+     "max_inv": 3668.573547233955,
+     "max_event_inv": 499.99561,
+     "file": "strict__b120__w2_q3.json"
+    },
+    {
+     "fills": 357,
+     "buy_sh": 10773.965741000004,
+     "buy_cost": 8906.979015784002,
+     "realized_total": 706.8539642160002,
+     "mark_pnl": 0.0,
+     "total": 706.8539642160002,
+     "settlement_coverage": 1.0,
+     "due_open_cost": 0.0,
+     "maxdd_mkt": 1198.3537874785025,
+     "max_inv": 3253.444018123,
+     "max_event_inv": 499.99561,
+     "file": "strict__b120__w3_q3.json"
+    },
+    {
+     "fills": 322,
+     "buy_sh": 9636.971109999999,
+     "buy_cost": 8023.385856959001,
+     "realized_total": 475.4064910410001,
+     "mark_pnl": 0.0,
+     "total": 475.4064910410001,
+     "settlement_coverage": 0.9925753343926673,
+     "due_open_cost": 58.65,
+     "maxdd_mkt": 1255.7384314970038,
+     "max_inv": 4350.379800879866,
+     "max_event_inv": 495.0,
+     "file": "strict__b120__w4_q3.json"
+    }
+   ]
+  },
+  "4x": {
+   "aggregate": {
+    "fills": 1040.0,
+    "buy_sh": 35567.36034900001,
+    "buy_cost": 29488.44460874899,
+    "realized_total": 2515.954411251,
+    "mark_pnl": 0.0,
+    "total": 2515.954411251,
+    "due_open_cost": 54.4,
+    "maxdd_mkt": 1231.8572895595016,
+    "max_inv": 3700.3918074349995,
+    "max_event_inv": 499.99561,
+    "realized_edge_c": 7.073773219501055
+   },
+   "windows": [
+    {
+     "fills": 249,
+     "buy_sh": 8728.839678000004,
+     "buy_cost": 7211.276878151993,
+     "realized_total": 793.0899628479999,
+     "mark_pnl": 0.0,
+     "total": 793.0899628479999,
+     "settlement_coverage": 1.0,
+     "due_open_cost": 0.0,
+     "maxdd_mkt": 1196.970559751502,
+     "max_inv": 3302.3204496045,
+     "max_event_inv": 499.99561,
+     "file": "strict__b120__w1_q4.json"
+    },
+    {
+     "fills": 266,
+     "buy_sh": 9572.916013000004,
+     "buy_cost": 7917.685845663997,
+     "realized_total": 698.400956336,
+     "mark_pnl": 0.0,
+     "total": 698.400956336,
+     "settlement_coverage": 1.0,
+     "due_open_cost": 0.0,
+     "maxdd_mkt": 1231.8572895595016,
+     "max_inv": 3302.3204496045,
+     "max_event_inv": 499.99561,
+     "file": "strict__b120__w2_q4.json"
+    },
+    {
+     "fills": 273,
+     "buy_sh": 8998.11886,
+     "buy_cost": 7470.297145065002,
+     "realized_total": 633.9925039350001,
+     "mark_pnl": 0.0,
+     "total": 633.9925039350001,
+     "settlement_coverage": 1.0,
+     "due_open_cost": 0.0,
+     "maxdd_mkt": 1055.5620287145018,
+     "max_inv": 2758.920833212,
+     "max_event_inv": 499.99561,
+     "file": "strict__b120__w3_q4.json"
+    },
+    {
+     "fills": 252,
+     "buy_sh": 8267.485798000005,
+     "buy_cost": 6889.184739867999,
+     "realized_total": 390.4709881320001,
+     "mark_pnl": 0.0,
+     "total": 390.4709881320001,
+     "settlement_coverage": 0.9920091013791037,
+     "due_open_cost": 54.4,
+     "maxdd_mkt": 1068.4246282210001,
+     "max_inv": 3700.3918074349995,
+     "max_event_inv": 495.0,
+     "file": "strict__b120__w4_q4.json"
+    }
+   ]
+  }
+ }
+}
