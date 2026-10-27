@@ -28,6 +28,7 @@ sys.path.insert(0, os.path.join(ROOT, 'scripts'))
 
 import combined_shadow as cs
 import live
+import pmlib
 import shadow
 
 
@@ -412,8 +413,7 @@ def books_as_of(state, snapshot_ts, keep):
 def preview(state_dir, cfg=None):
     cfg = configure_tail5(cfg)
     live.HIGHEST_ONLY = True
-    with open(os.path.join(state_dir, 'state.json')) as fh:
-        state = json.load(fh)
+    state = pmlib.load_json_strict(os.path.join(state_dir, 'state.json'))
     active = [iv for iv in state.get('intervals') or []
               if iv.get('t1') is None]
     snapshot_ts = max([iv['t0'] for iv in active] or [time.time()])

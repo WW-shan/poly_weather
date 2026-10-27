@@ -3,6 +3,8 @@
 import os
 import sys
 
+import pytest
+
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import combined_live_preview as p
 
@@ -163,6 +165,16 @@ def test_books_as_of_snapshot_are_causal():
     }}
     books = p.books_as_of(state, snapshot_ts=100, keep=300)
     assert set(books) == {'old', 'now'}, books
+
+
+def test_preview_rejects_duplicate_state_keys(tmp_path, monkeypatch):
+    (tmp_path / 'state.json').write_text('{"intervals": [], "intervals": []}')
+    monkeypatch.setattr(p.shadow, 'load_universe',
+                        lambda: ([], {}, {}, {}))
+    monkeypatch.setattr(p.shadow, 'load_pyes', lambda: ({}, {}))
+    monkeypatch.setattr(p.cs, 'load_prewarm', lambda state: 0)
+    with pytest.raises(ValueError):
+        p.preview(str(tmp_path))
 
 
 if __name__ == '__main__':

@@ -283,6 +283,17 @@ def test_load_state_corruption_fails_closed():
                 assert e.code == 2, e.code
             else:
                 raise AssertionError(f'invalid state accepted: {bad}')
+
+        # A duplicate key is ambiguous, not a valid last-write-wins state.
+        with open(p, 'w') as fh:
+            fh.write('{"cash":0,"cash":1,"positions":{},"intervals":[],'
+                     '"offsets":{},"processed_prints":[],"recent_keys":[]}')
+        try:
+            shadow.load_state()
+        except SystemExit as e:
+            assert e.code == 2, e.code
+        else:
+            raise AssertionError('duplicate-key paper state was accepted')
     finally:
         shadow.SHADOW = real
     print("corrupt paper state: preserved, strict refusal, no reset : OK")

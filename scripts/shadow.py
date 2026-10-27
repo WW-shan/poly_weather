@@ -538,8 +538,7 @@ def load_state(strict=True):
         fills_count=0, cycle=0, started=time.time())
     if os.path.exists(p):
         try:
-            with open(p) as fh:
-                st = json.load(fh, parse_constant=_state_json_constant)
+            st = pmlib.load_json_strict(p)
             if not isinstance(st, dict):
                 raise ValueError('state is not an object')
             for k, v in defaults.items():
