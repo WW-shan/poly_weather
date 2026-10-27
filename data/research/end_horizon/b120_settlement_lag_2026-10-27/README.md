@@ -113,6 +113,19 @@ Every 4x window still has **249–273 fills**, positive realized P&L, and
 coverage >=99.2%.  The queue stress therefore supports the 200-fill capacity
 line across all four windows, not just w1.
 
+## Event-cap control
+
+Same four 120h windows and +72h settlement, only `max_event` changed:
+
+| event cap | fills | shares | realized | edge | maxDD | max event |
+|---:|---:|---:|---:|---:|---:|---:|
+| $500 | 1,794 | 50,858.19 | +$3,104.88 | 6.105c | $1,619.20 | $500.00 |
+| $750 | 1,822 | 52,295.71 | +$3,102.70 | 5.933c | $1,696.88 | $718.60 |
+
+The larger cap adds only 28 fills / 1,437 shares and slightly reduces realized
+profit; edge falls 0.172c and maxDD rises.  The current $500 event cap is
+retained.
+
 ## Low-band expansion control
 
 The updated target sample (97 files) shows 24-48h target 0.80-0.90 at
