@@ -28,6 +28,9 @@ Exit code 0 iff no real mismatch remains.
 import argparse, json, os, shutil, sys, time
 from collections import defaultdict
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import pmlib
+
 TOL = 1e-3
 
 def load_events(path, return_bad=False):
@@ -46,7 +49,10 @@ def load_events(path, return_bad=False):
         if not raw.strip():
             continue
         try:
-            out.append(json.loads(raw))
+            value = pmlib._loads_strict(raw.decode('utf-8'))
+            if not isinstance(value, dict):
+                raise ValueError('event row is not an object')
+            out.append(value)
         except Exception as e:
             if i == len(lines) and not raw.endswith(b'\n'):
                 continue
@@ -96,7 +102,9 @@ def dup_groups(events, since):
 def audit_dir(d, since=None, tol=TOL, verbose=True):
     state_path = os.path.join(d, 'state.json')
     events_path = os.path.join(d, 'events.jsonl')
-    st = json.load(open(state_path))
+    st = pmlib.load_json_strict(state_path)
+    if not isinstance(st, dict):
+        raise ValueError(f'{state_path}: state root is not an object')
     events, bad_events = load_events(events_path, return_bad=True)
     anchor = since if since is not None else int(st.get('started', 0))
     pos = replay(events, anchor)

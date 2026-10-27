@@ -309,10 +309,6 @@ def intents_from(quotes, tick=None, ladder=0, budget=None):
 
 
 # ---------------------------------------------------------------- live bits
-def _live_json_constant(value):
-    raise ValueError(f'non-finite JSON constant {value!r}')
-
-
 def _live_scalar(value):
     return isinstance(value, (str, int, float)) and not isinstance(value, bool)
 
@@ -395,8 +391,7 @@ def _validate_live_state(st):
 def load_state(strict=False):
     if os.path.exists(STATE_PATH):
         try:
-            with open(STATE_PATH) as fh:
-                st = json.load(fh, parse_constant=_live_json_constant)
+            st = pmlib.load_json_strict(STATE_PATH)
             _validate_live_state(st)
             st.setdefault('last_trade_ts', 0)
             return st

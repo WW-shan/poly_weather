@@ -30,6 +30,7 @@ sys.path.insert(0, os.path.join(ROOT, 'scripts'))
 import combined_live_preview as preview
 import combined_shadow as cs
 import live
+import pmlib
 import shadow
 
 
@@ -128,8 +129,7 @@ def configure_tail5(cfg=None):
 
 def conclusion_ready(path='data/CONCLUSION_READY.json'):
     try:
-        with open(path) as fh:
-            payload = json.load(fh)
+        payload = pmlib.load_json_strict(path)
     except Exception as exc:
         return False, f'cannot read {path}: {type(exc).__name__}'
     if not payload.get('ready'):
@@ -152,8 +152,7 @@ def paper_config_status(profile, state_dir=None):
         return False, f'no registered paper state for profile {profile!r}'
     path = os.path.join(state_dir, 'state.json')
     try:
-        with open(path, encoding='utf-8') as fh:
-            state = json.load(fh)
+        state = pmlib.load_json_strict(path)
     except (OSError, ValueError) as exc:
         return False, f'cannot read paper state {path}: {type(exc).__name__}'
     cfg = state.get('config') if isinstance(state, dict) else None
@@ -235,8 +234,7 @@ def live_forward_gate_status(profile, profile_explicit,
     if not arm:
         return False, f'profile {profile!r} has no registered forward gate'
     try:
-        with open(start_file, encoding='utf-8') as fh:
-            starts = json.load(fh).get('arms') or {}
+        starts = pmlib.load_json_strict(start_file).get('arms') or {}
     except (OSError, ValueError) as exc:
         return False, f'cannot read official forward starts: {type(exc).__name__}'
     info = starts.get(arm) or {}
@@ -307,8 +305,7 @@ def load_shadow_inventory(st, state_dir):
     ledger into a fresh portfolio.
     """
     path = os.path.join(state_dir, 'state.json')
-    with open(path, encoding='utf-8') as fh:
-        src = json.load(fh, parse_constant=shadow._state_json_constant)
+    src = pmlib.load_json_strict(path)
     shadow._validate_state(src)
     end = src.get('_end')
     if end is not None and not isinstance(end, dict):

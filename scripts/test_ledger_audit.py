@@ -15,6 +15,28 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import ledger_audit as la
 
+
+def test_strict_event_and_state_parsing():
+    with tempfile.TemporaryDirectory() as td:
+        p = os.path.join(td, 'events.jsonl')
+        for raw in (
+                r'{"ev":"fill","path":"C:\Users"}' + '\n',
+                '{"ev":"fill","size":NaN}\n',
+                '{"ev":"fill","size":1,"size":2}\n'):
+            open(p, 'w').write(raw)
+            _evs, bad = la.load_events(p, return_bad=True)
+            assert len(bad) == 1, (raw, bad)
+
+        state = os.path.join(td, 'state.json')
+        open(state, 'w').write('{"started":1,"started":2,"positions":{}}')
+        try:
+            la.audit_dir(td, verbose=False)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError('ledger_audit accepted duplicate state keys')
+    print("strict event/state parsing               OK")
+
 def write_dir(d, state, events):
     os.makedirs(d, exist_ok=True)
     json.dump(state, open(os.path.join(d, 'state.json'), 'w'))
@@ -27,6 +49,7 @@ def fill(ts, cond, leg, px, sz, pts, cause='mint'):
                 size=sz, cause=cause)
 
 def main():
+    test_strict_event_and_state_parsing()
     # complete_naked() and flatten_naked() change inventory without writing a
     # fill event.  The audit must replay both or every arm using them looks
     # massively over/under-inventoried.

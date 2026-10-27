@@ -579,6 +579,12 @@ def test_paper_config_status_requires_matching_queue_fingerprint():
 
         with open(state, 'w') as fh:
             json.dump({'config': cfg}, fh)
+        with open(state, 'w') as fh:
+            fh.write('{"config": {}, "config": {}}')
+        ok, reason = lc.paper_config_status('b', td)
+        assert not ok and 'cannot read paper state' in reason, reason
+        with open(state, 'w') as fh:
+            json.dump({'config': cfg}, fh)
         old = time.time() - 301
         os.utime(heartbeat, (old, old))
         ok, reason = lc.paper_config_status('b', td)

@@ -14,13 +14,17 @@ Prints any violation; prints a summary otherwise.
 import argparse, json, os, sys
 from collections import defaultdict
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import pmlib
+
 def load_prints(paths=('data/tape/gt.jsonl','data/tape/trades.jsonl')):
     seen, out = set(), []
     for p in paths:
         if not os.path.exists(p): continue
-        for l in open(p):
-            if not l.strip(): continue
-            t = json.loads(l)
+        for lineno, t in pmlib.iter_jsonl(p, strict=True, require_object=True):
+            if not all(k in t for k in ('ts', 'cond', 'asset', 'price', 'size',
+                                        'side')):
+                raise ValueError(f'{p}:{lineno}: print missing required field')
             k = (t['ts'], t['cond'], t.get('asset'), t['price'], t['size'],
                  t['side'], t.get('wallet'))
             if k in seen: continue
@@ -28,15 +32,28 @@ def load_prints(paths=('data/tape/gt.jsonl','data/tape/trades.jsonl')):
     return out
 
 
-def size_violations(fills, prints, tol=1e-3):
-    """(print_ts, cond) groups whose booked size exceeds the print size."""
-    from collections import defaultdict
+def size_violations(fills, prints, tol=1e-3, amap=None):
+    """Print groups whose booked size exceeds the matching print size.
+
+    The cap is scoped to the fill's wallet and to the actual print leg.  A
+    condition-wide total would let another wallet's volume hide an overfill,
+    and a two-leg total would hide a direct/mint mix-up.
+    """
+    amap = amap or {}
     ps = defaultdict(float)
     for p in prints:
-        ps[(p['ts'], p['cond'])] += float(p.get('size') or 0)
+        mapped = amap.get(str(p.get('asset') or ''))
+        cond = mapped[0] if mapped else p.get('cond')
+        leg = mapped[1] if mapped else None
+        ps[(p['ts'], cond, str(p.get('wallet') or '').lower(), leg)] += float(
+            p.get('size') or 0)
     fs = defaultdict(float)
     for f in fills:
-        fs[(f['print_ts'], f['cond'])] += float(f.get('size') or 0)
+        leg = f.get('leg')
+        if f.get('cause') == 'mint':
+            leg = 'no' if leg == 'yes' else 'yes'
+        fs[(f['print_ts'], f['cond'], str(f.get('wallet') or '').lower(), leg)] += float(
+            f.get('size') or 0)
     return [(k, fs[k], ps[k]) for k in fs
             if k in ps and fs[k] > ps[k] + tol]
 
@@ -57,11 +74,14 @@ def main():
     by_key = defaultdict(list)
     for t in prints:
         by_key[(t['ts'], t['cond'])].append(t)
-    st = json.load(open(a.state))
+    st = pmlib.load_json_strict(a.state)
+    if not isinstance(st, dict):
+        raise ValueError(f'{a.state}: state root is not an object')
     ivs = defaultdict(list)
     for iv in st.get('intervals', []):
         ivs[(iv['cond'], iv['leg'])].append(iv)
-    evs = [json.loads(l) for l in open(a.events) if l.strip()]
+    evs = [e for _lineno, e in pmlib.iter_jsonl(
+        a.events, strict=True, require_object=True)]
     # events.jsonl is append-only across restarts; only audit the CURRENT run
     # (same convention as adjudicate.py: ts >= state.started).
     run0 = st.get('started', 0)
@@ -116,7 +136,7 @@ def main():
           f"{pruned} unverifiable (interval record pruned, print_ok=True), "
           f"{stale_cond} stale-condition (token map dropped)")
     print(f"merged sets: {len(merges)}  pair-cap violations: {pair_bad}")
-    oversize = size_violations(fills, prints)
+    oversize = size_violations(fills, prints, amap=amap)
     print(f"fill-size violations: {len(oversize)}")
     for k, got, cap in oversize[:10]:
         print(f"OVERSIZE print_ts={k[0]} cond={k[1][:14]} filled={got:.4f} print={cap:.4f}")

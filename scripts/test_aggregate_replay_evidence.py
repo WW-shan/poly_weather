@@ -170,3 +170,10 @@ def test_load_inputs_rejects_an_unassigned_replay(tmp_path):
         __import__('json').dumps(payload()))
     with pytest.raises(ValueError, match='unassigned'):
         a.load_inputs(str(tmp_path))
+
+
+def test_window_loader_rejects_duplicate_keys(tmp_path):
+    path = tmp_path / 'strict__b__14.json'
+    path.write_text('{"summary": {}, "fills": [], "summary": {}}')
+    with pytest.raises(ValueError, match='cannot load replay JSON'):
+        a._load_window(str(path))

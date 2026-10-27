@@ -523,6 +523,12 @@ def test_state_persistence():
         open(live.STATE_PATH, 'w').write('{ truncated')
         assert live.load_state() == {'last_trade_ts': 0}
         assert glob.glob(live.STATE_PATH + '.corrupt-*'), "corrupt copy kept"
+        for name in glob.glob(live.STATE_PATH + '.corrupt-*'):
+            os.remove(name)
+        open(live.STATE_PATH, 'w').write(
+            '{"last_trade_ts":5,"last_trade_ts":6}')
+        assert live.load_state() == {'last_trade_ts': 0}
+        assert glob.glob(live.STATE_PATH + '.corrupt-*'), "duplicate-key state kept"
         print("live state atomic + quarantine  : OK")
     finally:
         live.STATE_PATH = keep

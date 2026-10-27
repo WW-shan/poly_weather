@@ -24,6 +24,8 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.chdir(ROOT)
+sys.path.insert(0, os.path.join(ROOT, 'scripts'))
+import pmlib
 
 
 def _run(cmd, timeout=180):
@@ -110,17 +112,14 @@ def main(argv=None):
     gate = _json_output(out)
 
     state_path = os.path.join(args.state_dir, 'state.json')
-    state = json.load(open(state_path, encoding='utf-8'))
+    state = pmlib.load_json_strict(state_path)
     config = state.get('config') if isinstance(state.get('config'), dict) else {}
     started = int(state.get('started') or 0)
     fills = []
     events_path = os.path.join(args.state_dir, 'events.jsonl')
     if os.path.exists(events_path):
-        for line in open(events_path, encoding='utf-8', errors='replace'):
-            try:
-                event = json.loads(line)
-            except ValueError:
-                continue
+        for _lineno, event in pmlib.iter_jsonl(
+                events_path, strict=True, require_object=True):
             if event.get('ev') == 'fill' and event.get('ts', 0) >= started:
                 fills.append(event)
 

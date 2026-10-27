@@ -32,6 +32,9 @@ import statistics
 import sys
 from pathlib import Path
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__))))
+import pmlib
+
 
 SCOPES = {
     'strict_8w': [f'strict__b__{day}.json' for day in range(14, 22)],
@@ -233,9 +236,8 @@ def validate_payload(payload, filename):
 
 def _load_window(path):
     try:
-        with open(path, encoding='utf-8') as fh:
-            payload = json.load(fh)
-    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        payload = pmlib.load_json_strict(path)
+    except (OSError, UnicodeError, ValueError) as exc:
         raise ValueError(f'{path}: cannot load replay JSON: {exc}') from exc
     validate_payload(payload, os.path.basename(path))
     return payload
@@ -260,8 +262,7 @@ def load_inputs(input_dir):
     unknown = []
     for path in sorted(Path(input_dir).glob('*.json')):
         try:
-            with open(path, encoding='utf-8') as fh:
-                payload = json.load(fh)
+            payload = pmlib.load_json_strict(path)
         except Exception:
             continue
         if not (isinstance(payload, dict)
