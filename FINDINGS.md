@@ -19946,3 +19946,30 @@ paper gate，当前仍 **NO-GO，不上真钱、不上杠杆**。
 `live_combined` 只读取 `symmetric_ready`；B 仍因 120h 前向 gate
 未过而拒绝真实资金。该拆分只修正“把 legacy A/B 当成 B 上线门禁”的
 范围错误，没有放宽 coverage、6/6、ledger、fill 或前向 gate。
+
+## 550. B 前向首个成交：北京 10-29 20C NO，审计 0 违规（2026-10-28 05:17 CST）
+
+PID 73832（`b250_atcap3c`）在启动后 **5.9h** 出现首个前向成交：
+
+| 字段 | 值 |
+|---|---|
+| condition | `0xb728b676...e4484` |
+| market | highest-temperature-in-beijing-on-october-29-2026-20c |
+| leg / side | NO / BUY |
+| price | **0.81** |
+| size | **5.16 股** |
+| cost | **$4.1796** |
+| cause | `mint` |
+| quote | bid 0.81，bid size 8.69，p_yes 0.0215 |
+| sleeve | low |
+| fill ts | 2026-10-27T21:17:18Z / 2026-10-28 05:17:18 CST |
+
+`audit_fills.py` 对该笔的结论是 **checked 1 fills: 0 violations,
+0 unverifiable**；`merged sets: 0`、`fill-size violations: 0`。
+当前 state 为 `cash -$4.1796 / 5.16 股 NO / realized $0`，不是幽灵成交，
+但也远未达到前向 gate（200 fills / $2K buy / 4.0c edge）。
+
+时间线不变：官方首报价 **2026-10-27T15:26:42Z**；72h gate
+**2026-10-30T15:26:42Z**，120h gate **2026-11-01T15:26:42Z**。
+不重启 PID 73832，不因一笔成交调参。当前仍 **NO-GO，不上真钱、
+不上杠杆**。

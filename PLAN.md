@@ -2819,3 +2819,14 @@ maxDD 以及剔除 top1% 条件后的表现。未通过前不进入 live。
   12 批 6/6；A/B 方向不再作为 symmetric-only 的阻塞项）。
 - `live_combined` 只读取 `symmetric_ready`；B 仍因 120h 前向 gate
   未过而拒绝真实资金，门槛没有被放宽。
+
+### 2026-10-28 05:17 CST B 首个前向成交
+
+- PID 73832（`b250_atcap3c`）在启动 5.9h 后成交：北京 10-29 20C
+  **NO 5.16 股 @0.81**，cost **$4.1796**，cause `mint`，low sleeve。
+- `audit_fills.py`：**1 fill / 0 violations / 0 unverifiable**；
+  merged sets 0、fill-size violations 0。
+- state：`cash -$4.1796 / 5.16 股 NO / realized $0`。这只是第一笔，
+  远未达到 200 fills / $2K buy / 4.0c edge 的前向 gate。
+- 72h gate `2026-10-30T15:26:42Z`；120h gate
+  `2026-11-01T15:26:42Z`。不重启 PID 73832，不因单笔成交调参。

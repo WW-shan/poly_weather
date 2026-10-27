@@ -1609,3 +1609,10 @@ edge 和最差事件损失必须同时改善。主候选仍是 low85 at-cap 3c
 **symmetric_ready=true**；`live_combined` 只把 `symmetric_ready`
 当作结论门禁，legacy A/B 仍保留为研究记录。B 仍被 120h 前向 gate
 挡住（`forward_gates_ok=false`），所以没有放宽真实资金门槛。
+
+2026-10-28 05:17 CST，B 主候选出现首个前向成交：北京 10-29 20C
+**NO 5.16 股 @0.81**，cost **$4.1796**，cause `mint`，low sleeve。
+`audit_fills.py` 为 **1 fill / 0 violations**；当前 state
+`cash -$4.1796 / 5.16 股 NO / realized $0`。这证明前向成交链路开始
+工作，但距离 200 fills / $2K buy / 4.0c edge 的 gate 仍很远；不因
+单笔成交调参，不重启 PID 73832。
