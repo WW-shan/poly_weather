@@ -3,7 +3,18 @@
 Polymarket 天气预测市场的量化研究。参考账户
 `0x496f76BD5Cf4c2819C710aE90Ed1C84B2dc6FA5D`。
 
-> **2026-10-27 13:0x CST 严格 fail-closed 审计与错误数据清理（当前）：**
+> **2026-10-28 01:xx CST 更多 merge 对照（当前）：** yes24 0.10–0.20
+> 5 股六窗 2× total **+$1,414.87**、merge **+$41.18**、maxDD
+> **$1,003.36**；4× **+$1,061.17 / $689.02**。把 YES 放宽到 0.10–0.50
+> 后 merge 增至 **+$62.77**、maxDD 降至 **$945.41**，但 total 降为
+> **+$1,386.61**（4× +$1,055.39 / $653.48），且未配对 YES 从 409 股
+> 增至 1,272 股、同周期陈旧裸 NO 从约 3.4 股增至约 334 股。结论：
+> broad 只是风险优先研究候选，不替换 low85 at-cap 3c；narrow at-cap 2c
+> 仅 +$5.83，属于弱改进。新变体独立审计 **139/139、0 errors**，冻结输入
+> **12/12 SHA-256 OK**，全量回归 **638 passed**。仍 **NO-GO、不上真钱、
+> 不上杠杆**。详见 `FINDINGS.md` §538。
+
+> **2026-10-27 13:0x CST 严格 fail-closed 审计与错误数据清理（历史，见上方 10-28 收尾）：**
 > 本轮把结算/报告链剩余的静默容错全部改成 fail-closed：`post_settle` 的
 > arm state、`.done.json` 和 prereg 选择，`batch_summary` 的事件/状态/覆盖率，
 > `cohort_preview` 的 universe/events，`carry_gate` 的指标，`adjudicate`、

@@ -347,6 +347,53 @@
     },
     "conclusion": "target is merge/pair-lock dominant; residual inventory can be negative. Do not call target pairing risk-free."
   },
+  "target_first_leg_65w": {
+    "path": "data/research/end_horizon/target_first_leg_65w_2026-10-28.json",
+    "files": 65,
+    "resolved_conditions": 28515,
+    "no_first": {"conditions": 7807, "shares": 819680.88, "merged_pct": 0.8904, "total": 4997.90, "edge_c": 0.6097},
+    "yes_first": {"conditions": 5872, "shares": 554621.37, "merged_pct": 0.9196, "total": 5278.41, "edge_c": 0.9517},
+    "note": "activity-window accounting; 65 resolved 24h windows, not a full wallet equity curve"
+  },
+  "yes_sleeve_merge_controls": {
+    "generated_utc": "2026-10-28T00:00:00Z",
+    "frozen_pyes": "data/research/_frozen/tape_20261025T1850Z/pyes_ledger.jsonl",
+    "note": "yes24 payloads were regenerated with the YES sleeve in effective_config and the frozen pyes ledger; economic results were unchanged.",
+    "clean6_2x": {
+      "yes24_010_020_size5": {"total": 1414.868578234, "merge_pnl": 41.1822540313, "merged_shares": 979.878174, "edge_c": 7.2501819785, "maxdd_mkt": 1003.356670062, "positive_windows": 5},
+      "narrow_yes_atcap2c": {"total": 1420.697732134, "merge_pnl": 42.3783785383, "merged_shares": 1035.130279, "edge_c": 7.2419203449, "maxdd_mkt": 1003.356670062, "positive_windows": 5},
+      "broad_yes_010_050_atcap2c": {"total": 1386.606763094, "merge_pnl": 62.7668220933, "merged_shares": 1440.026453, "edge_c": 6.4380241488, "maxdd_mkt": 945.407033702, "positive_windows": 5}
+    },
+    "clean6_4x": {
+      "yes24_010_020_size5": {"total": 1061.168674671, "merge_pnl": 24.469097134, "merged_shares": 584.998521, "edge_c": 7.9054439485, "maxdd_mkt": 689.023059386},
+      "broad_yes_010_050_atcap2c": {"total": 1055.388970591, "merge_pnl": 37.615056855, "merged_shares": 864.593067, "edge_c": 7.177170412, "maxdd_mkt": 653.481419686}
+    },
+    "increments_vs_yes24": {
+      "narrow_atcap2c_2x": {"total": 5.8291539, "merge_pnl": 1.196124507, "positive_windows": 4, "t": 2.147},
+      "broad_atcap2c_2x": {"total": -28.26181514, "merge_pnl": 21.584568062, "positive_windows": 3, "t": -0.727},
+      "broad_atcap2c_4x": {"total": -5.78, "merge_pnl": 13.15, "positive_windows": 3, "t": -0.237}
+    },
+    "risk_and_inventory": {
+      "yes24_unpaired_yes_shares": 409.43,
+      "broad_unpaired_yes_shares": 1272.11,
+      "yes24_stale_naked_no_shares": 3.39,
+      "broad_stale_naked_no_shares": 334.1,
+      "b15_broad_band_attribution": {"yes_0.10_0.30_pair_lock": 1.01, "yes_0.30_0.50_residual_plus_merge": 17.72},
+      "interpretation": "broad lowers maxDD but raises naked inventory; its b15 gain is residual YES selection, not merge lock"
+    },
+    "verdict": "Keep low85 at-cap 3c as main. yes24/narrow are weak; broad is a risk-first research candidate only, not a live profile.",
+    "external_refs": [
+      "https://docs.polymarket.com/trading/positions/manage",
+      "https://docs.polymarket.com/trading/market-making",
+      "https://docs.polymarket.com/concepts/negative-risk",
+      "https://docs.polymarket.com/trading/fees",
+      "arXiv:2607.17991",
+      "arXiv:2608.00666",
+      "arXiv:2610.13593",
+      "arXiv:2610.26789",
+      "arXiv:2609.12878"
+    ]
+  },
   "audit": {
     "path": "audit/audit_all.json",
     "payloads": 57,
@@ -369,14 +416,21 @@
     "pairinit_path": "audit/audit_pairinit.json",
     "pairinit_payloads": 1,
     "pairinit_failed": 0,
-    "total_payloads": 104,
+    "yes24_path": "audit/audit_yes24.json",
+    "yes24_payloads": 12,
+    "yes24_failed": 0,
+    "merge_variants_path": "audit/audit_merge_variants.json",
+    "merge_variants_payloads": 23,
+    "merge_variants_failed": 0,
+    "total_payloads": 139,
     "total_failed": 0,
     "checks": "independent fills, buys, merges, settlement, marks, quote-book causality, tick causality, event cap, and source/config fingerprints"
   },
   "verdict": {
     "atcap": "low85 at-cap is historically positive in 6/6 increments at 2x and 5/6 at 4x; statistically suggestive, not established; low90 is rejected",
     "mechanism": "not pure merge alpha: completion fills plus higher low-NO capacity; merge remains only about 2.8% of total P&L",
-    "target_comparison": "target remains merge-dominant; our edge remains settlement-dominant; no claim of absolute superiority",
+    "target_comparison": "target is pair-lock dominant but its total also depends on residual selection; our edge remains settlement-dominant; no claim of absolute superiority",
+    "merge_controls": "more merge is not automatically safer: broad lowers maxDD but raises naked YES/NO inventory and lowers total; narrow at-cap is only a tiny improvement",
     "money": "NO-GO for real money until independent forward paper fills, 72h/120h gates, and live parity pass"
   },
   "caveats": [
@@ -385,6 +439,7 @@
     "The target benchmark is activity-window accounting, not a full wallet equity curve.",
     "b14/b17 have low fresh-book coverage and are robustness only.",
     "The frozen tape has known Toronto print truncation and book gaps.",
-    "No live fills exist yet; fill-level paper/live parity is still open."
+    "No live fills exist yet; fill-level paper/live parity is still open.",
+    "The broad YES variant is a risk-first research candidate only; it is not registered for paper/live."
   ]
 }

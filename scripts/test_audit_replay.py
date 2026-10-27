@@ -131,6 +131,47 @@ def test_audit_checks_effective_shared_limits(tmp_path):
                for e in result['errors']), result
 
 
+def test_audit_accepts_yes_sleeve_appended_priority(tmp_path):
+    payload = _payload()
+    payload['config'] = dict(exposure=7500.0, max_event=500.0,
+                             max_quotes=300, sleeve_priority='low-q',
+                             yes_sleeve=True)
+    payload['effective_config'] = dict(
+        q=dict(max_exposure=7500.0, max_event_exposure=500.0,
+               max_quotes=300),
+        low=dict(max_exposure=7500.0, max_event_exposure=500.0,
+                 max_quotes=300),
+        yes=dict(max_exposure=7500.0, max_event_exposure=500.0,
+                 max_quotes=300),
+        combined=dict(max_exposure=7500.0, max_event_exposure=500.0,
+                      max_quotes=300),
+        priority=['low', 'q', 'yes'])
+    p = tmp_path / 'yes-replay.json'
+    p.write_text(json.dumps(payload))
+    result = ar.audit_file(str(p), amap={}, event_of={})
+    assert result['errors'] == [], result
+
+
+def test_audit_ignores_yes_config_when_sleeve_disabled(tmp_path):
+    payload = _payload()
+    payload['config'] = dict(exposure=7500.0, max_event=500.0,
+                             max_quotes=300, sleeve_priority='low-q')
+    payload['effective_config'] = dict(
+        q=dict(max_exposure=7500.0, max_event_exposure=500.0,
+               max_quotes=300),
+        low=dict(max_exposure=7500.0, max_event_exposure=500.0,
+                 max_quotes=300),
+        yes=dict(max_exposure=7500.0, max_event_exposure=500.0,
+                 max_quotes=300, enabled=False),
+        combined=dict(max_exposure=7500.0, max_event_exposure=500.0,
+                      max_quotes=300),
+        priority=['low', 'q'])
+    p = tmp_path / 'yes-disabled.json'
+    p.write_text(json.dumps(payload))
+    result = ar.audit_file(str(p), amap={}, event_of={})
+    assert result['errors'] == [], result
+
+
 def test_audit_validates_settled_winners():
     cache = {'c': {'yes': True, 'no': False}}
     assert ar.validate_settled_winners({'c': {'yes': True, 'no': False}}, cache) == []

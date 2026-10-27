@@ -159,6 +159,48 @@ The target is clearly merge/pair-lock dominant, but its residual is negative
 in the clean-six and its activity accounting is not a full wallet equity
 curve.  Pair lock is not the same thing as risk-free arbitrage.
 
+## YES sleeve / more-merge controls (2026-10-28)
+
+The optional YES sleeve was tested as a separate hypothesis: small 5-share
+cheap-YES initiation, 24-48h, with post-only NO completion.  All payloads use
+the frozen `pyes_ledger.jsonl`; the earlier yes24 payloads were regenerated
+because their `effective_config` lacked the YES sleeve block.
+
+| clean-six, 2x | total | merge P&L | merged | edge | maxDD |
+|---|---:|---:|---:|---:|---:|
+| low85 at-cap 3c | +$1,359.66 | +$37.74 | 926.60 | 7.063c | $1,128.10 |
+| yes24 0.10-0.20 | +$1,414.87 | +$41.18 | 979.88 | 7.250c | $1,003.36 |
+| narrow yes + at-cap 2c | +$1,420.70 | +$42.38 | 1,035.13 | 7.242c | $1,003.36 |
+| broad yes 0.10-0.50 + at-cap 2c | +$1,386.61 | +$62.77 | 1,440.03 | 6.438c | $945.41 |
+
+The 4x FIFO controls:
+
+| clean-six, 4x | total | merge P&L | merged | edge | maxDD |
+|---|---:|---:|---:|---:|---:|
+| yes24 0.10-0.20 | +$1,061.17 | +$24.47 | 585.00 | 7.905c | $689.02 |
+| broad yes 0.10-0.50 | +$1,055.39 | +$37.62 | 864.59 | 7.177c | $653.48 |
+
+The broad variant is a **risk-first trade**, not a proven upgrade: total is
+lower, but maxDD is 5-6% lower in both queue stresses.  It also increases
+unpaired YES from 409 to 1,272 shares and same-cycle stale naked NO from
+about 3.4 to about 334 shares.  The b15 gain is concentrated in 0.30-0.50
+residual YES wins, not pair lock.  See `variant_summary.json` and
+`raw/yes_broad_atcap2c/pair_attribution.txt`.
+
+External references checked for this decision:
+
+- Polymarket, *Manage Positions* and *Market Making*: merge is a 1:1 complete
+  set conversion; inventory must be tracked and stale quotes cancelled.
+- arXiv:2607.17991: optimal prediction-market quotes control terminal
+  settlement risk and inventory, reducing VaR/ES at a small expected-profit
+  cost.
+- arXiv:2608.00666: payoff no-arbitrage is not automatically executable;
+  conversion paths and capital recycling matter.
+- arXiv:2610.13593: Polymarket weather favorite/longshot bias is
+  horizon-dependent; taker Buy-NO results are not maker-executable evidence.
+- arXiv:2610.26789 and arXiv:2609.12878: thin-book adverse selection and
+  longshot demand make unconditional inventory accumulation unsafe.
+
 ## Audit
 
 `audit/audit_all.json` is an independent replay accounting audit over all 57
@@ -172,8 +214,11 @@ The s150 dose control adds 12 more audited payloads (`audit/audit_s150.json`,
 (`audit/audit_cap1000_q4.json`, 12/12 OK).  The low90 2x/4x controls add 18
 more (`audit/audit_low90.json`, `audit/audit_low90_4x.json`) and the q-at-cap
 pilots add 4 (`audit/audit_q_pilots.json`); the pair-init pilot adds 1
-(`audit/audit_pairinit.json`).  Total **104/104 payloads,
-0 errors**.
+(`audit/audit_pairinit.json`).  Total **104/104 payloads, 0 errors** for the
+original evidence.  The yes24 rerun adds 12 (`audit/audit_yes24.json`), and
+the narrow/broad/4x and pilot payloads add 23
+(`audit/audit_merge_variants.json`).  The current total is **139/139
+payloads, 0 errors**.
 
 The live/preview layer is checked separately in `parity/`:
 
@@ -219,10 +264,11 @@ the pre-final 72h payloads with this directory.
 
 ## Decision
 
-Keep `b250_atcap3c` as an **independent forward paper arm**, not as a
+Keep `b250_atcap3c` as the **main independent forward paper arm**, not as a
 replacement for s250 and not as a live-money profile.  The low90 extension is
-rejected and must not be registered as another live profile.  The surviving
-arm still needs:
+rejected and must not be registered as another live profile.  The broad YES
+variant is a separate risk-first research candidate only; it is not registered
+as a live/profile.  The surviving main arm still needs:
 
 1. fresh paper state with the v2 fingerprint (including the pair flags);
 2. a first-quote timestamp and 72h/120h forward gates;

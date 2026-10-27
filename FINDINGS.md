@@ -19108,3 +19108,139 @@ fill 翻倍、YES 成交增加，但 merge 反而减少；说明目标的 merge 
 
 当前仍 **NO-GO**，不上真钱；等 low85 at-cap 的 72h/120h 前向 gate、
 成交级 paper/live parity 和 settlement coverage 通过后再讨论小额实盘。
+
+## 538. “更多 merge”的六窗检验、目标单腿成本与外部证据（2026-10-28 01:xx CST）
+
+这一节回答一个更具体的问题：目标也有大量未配对腿，为什么不能简单地说
+“merge 变多就可以不管单腿”？答案不是“单腿一定不能留”，而是**单腿必须
+被 pair lock 和残腿选择预算覆盖**；只看 merged/buy 比例会把风险换名字。
+
+### 538.1 数据修复与审计
+
+旧的 yes24 payload 有两个问题：`effective_config` 没有写入 YES sleeve，
+且部分窗口的 `pyes_file` 指向会继续增长的 `data/weather/pyes_ledger.jsonl`，
+而不是冻结副本。已用冻结
+`data/research/_frozen/tape_20261025T1850Z/pyes_ledger.jsonl` 重跑全部
+2×/4× 12 个窗口；经济结果与旧值相同，但配置、冻结来源和审计链现在是完整的。
+
+- 冻结 tape 10 文件 + resolution 2 文件 SHA-256/字节数：**12/12 OK**；
+- 新增 yes24、窄带 at-cap、宽带、4× 和 pilot payload 全部通过
+  `audit_replay.py`：**139/139，0 errors**；
+- 全量测试 **638 passed**；
+- 证据：`data/research/end_horizon/merge_edge_atcap_2026-10-27/`
+  的 `variant_summary.json`、`audit/audit_yes24.json`、
+  `audit/audit_merge_variants.json` 和 `target_first_leg_65w_2026-10-28.json`。
+
+### 538.2 目标地址的单腿不是“默认可以忽略”
+
+对当前 `target_closed.jsonl` + `target_open.jsonl` 重新计算：
+
+| 结构 | 条件数 | 净额 |
+|---|---:|---:|
+| 双边条件 | 23,465 | **+$165,238** |
+| 其中 pair lock | — | **+$79,595** |
+| 其中 residual | — | **+$85,643** |
+| 仅 YES | 29,397 | **−$137,749** |
+| 仅 NO | 4,122 | **+$5,995** |
+| 合计 | — | **+$33,484** |
+
+也就是说，目标的双边条件确实赚钱，但**pair lock 本身只有约 $79.6K，
+覆盖不了所有裸腿亏损；另一半以上来自 residual 的方向性选择**。clean-six
+里 pair lock 六个窗口全正（`+170.94/+129.65/+27.47/+240.42/+241.85/+176.56`），
+total 却只有 4/6 正，residual 合计 −$61.70。8–10 月剔除每月 top1% 条件后，
+目标整体仍分别约 **−$5.6K/−$10.0K/−$11.4K**。
+
+65 个 24h 活动窗口（脚本实际读取到的完整窗口）按首腿拆分：
+
+| 首腿 | 条件数 | 买入股数 | 条件完成率 | 总 P&L | 单位 edge |
+|---|---:|---:|---:|---:|---:|
+| NO first | 7,807 | 819,681 | 89.0% | +$4,998 | **+0.61c** |
+| YES first | 5,872 | 554,621 | 92.0% | +$5,278 | **+0.95c** |
+
+目标的完成率很高，所以少量未配对腿可以当作已知成本；这不是“未配对腿
+没有成本”，而是“完成率足够高，pair lock + 选腿可以覆盖”。目标的
+YES 0.10–0.20 首腿在 8/9/10 月分别约 `+0.08/+0.64/+0.94c`，而
+0.20–0.50 在 10 月约 `−$757`，说明连目标自己的宽 YES 也不是每月稳定。
+
+### 538.3 我们的四个变体
+
+所有数值为 clean-six、冻结输入、2× FIFO（除标注 4×）；单位 edge 为
+total / 买入股数，maxDD 为窗口内 fresh-book 最大值。
+
+| 变体 | fills | merged | merge P&L | settle P&L | total | edge | maxDD | total/maxDD |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| low85 at-cap 3c | 662 | 926.60 | +$37.74 | +$1,321.92 | **+$1,359.66** | 7.063c | $1,128.10 | 1.205 |
+| yes24 0.10–0.20, 5 股 | 790 | 979.88 | +$41.18 | +$1,373.69 | **+$1,414.87** | 7.250c | $1,003.36 | 1.410 |
+| narrow yes + at-cap 2c | 801 | 1,035.13 | +$42.38 | +$1,378.32 | **+$1,420.70** | 7.242c | $1,003.36 | 1.416 |
+| broad yes 0.10–0.50 + at-cap 2c | 1,245 | 1,440.03 | +$62.77 | +$1,323.84 | **+$1,386.61** | 6.438c | $945.41 | **1.467** |
+
+4× FIFO：
+
+| 变体 | fills | merged | merge P&L | settle P&L | total | edge | maxDD | total/maxDD |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| yes24 0.10–0.20, 5 股 | 440 | 585.00 | +$24.47 | +$1,036.70 | **+$1,061.17** | 7.905c | $689.02 | 1.540 |
+| broad yes 0.10–0.50 + at-cap 2c | 742 | 864.59 | +$37.62 | +$1,017.77 | **+$1,055.39** | 7.177c | $653.48 | **1.615** |
+
+相对 yes24 的增量：
+
+- narrow at-cap 2c：`+$5.83`，4/6 正，t 2.15；merge 只多 `+$1.20`，
+  maxDD 不变；绝对额太小，不能当作已证实的升级；
+- broad at-cap 2c：`−$28.26`，3/6 正，t −0.73；4× 为 `−$5.78`，
+  3/6 正，t −0.24。它确实把 maxDD 降低约 5%–6%，但总 edge 从
+  7.25c 降到 6.44c（2×）/7.18c（4×）。
+
+### 538.4 为什么 broad 的“更多 merge”没有变成稳定收益
+
+broad 的未配对 YES 从 yes24 的 **409 股** 增到 **1,272 股**；YES sleeve
+里“首腿已被合并、补腿单仍在同周期成交”的裸 NO 从约 **3.4 股** 增到
+约 **334 股**。b15 按 YES 入场价拆解，broad 的 pair lock 在
+0.10–0.30 只有约 **$1**，主要正收益来自 0.30–0.50 未配对 YES 的尾部
+命中（约 **+$17.7**）；这不是 merge alpha，而是方向性选腿。目标能靠
+0.20–0.50 的选腿赚钱，我们目前的模型/队列没有证明能复制这段。
+
+因此 broad 的准确定位是：**风险优先的候选**，不是“更赚钱的主策略”。
+它降低了 mark-to-market maxDD，却增加了裸 YES/裸 NO 库存和 residual
+依赖；在没有更长前向样本之前，不能把 maxDD 下降解释成整体更安全。
+
+### 538.5 外部证据
+
+Polymarket 官方文档明确：merge 是 `1 YES + 1 NO -> $1` 的库存转换，
+不是额外收益；做市必须跟踪库存、偏斜报价、取消陈旧订单，并在退出时
+主动处理剩余方向性暴露：
+
+- <https://docs.polymarket.com/trading/positions/manage>
+- <https://docs.polymarket.com/trading/market-making>
+- <https://docs.polymarket.com/concepts/negative-risk>
+- <https://docs.polymarket.com/trading/fees>（weather maker fee 0，
+  taker fee 0.05，maker rebate 25%）
+
+研究侧也一致：
+
+- Feil & Nendel, *Optimal Market Making in Prediction Markets*,
+  arXiv:2607.17991：同时控制 running inventory 和 terminal settlement
+  risk，在几乎不损失期望收益的情况下大幅降低 PnL 标准差、VaR 和 ES；
+- *Executable Arbitrage and Market Efficiency in Prediction Markets*,
+  arXiv:2608.00666：payoff no-arbitrage 不等于协议可执行套利，资本锁定、
+  conversion 路径和库存回收决定可执行性；
+- *Time-Varying Favorite–Longshot Bias in Polymarket Weather Markets*,
+  arXiv:2610.13593：天气市场 longshot 在远期限高估、favorite 在最后
+  1–12 小时高估；Buy-NO 的 taker 结果不能直接当 maker 可执行收益；
+- *Cooperative Multi-Agent Reinforcement Learning for Market Making on
+  Prediction-Market Order Books*, arXiv:2610.26789：Polymarket 薄盘做市
+  的 adverse selection 和库存风险很强，多个 held-out 配置并未建立正
+  portfolio value；
+- *The Favorite-Longshot Bias in Prediction Markets*, arXiv:2609.12878：
+  低价 longshot 的系统性亏损依赖于合约分组方式，不能把“便宜 YES 默认
+  归零”当成无害。
+
+### 538.6 决策
+
+1. 不替换主候选：继续保留 **low85 at-cap 3c（b250_atcap3c）** 作为唯一
+   主历史/前向候选；yes24/narrow at-cap 只保留为小样本弱改进；
+2. broad 只作为**风险优先研究候选**，不注册 live/profile，不因为 maxDD
+   下降就晋级；需要更长前向、裸腿成本、事件尾部同时通过；
+3. 不把“单腿默认亏”当成忽略项。接受单腿的条件是
+   `pair lock + residual 选腿收益 > 裸腿期望成本`，而不是只看 merged/buy；
+4. 当前仍 **NO-GO**；先等 low85 at-cap 的 72h/120h gate、真实 paper
+   fills、settlement coverage 和 paper/live 成交级 parity。不上真钱、
+   不上杠杆。

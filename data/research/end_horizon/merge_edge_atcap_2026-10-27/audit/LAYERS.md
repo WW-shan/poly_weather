@@ -177,3 +177,51 @@ Prior high-merge experiments reached 18% merged/buy but earned +$1,352 /
 3.03c / 5-of-7, below the low-merge baseline +$1,569 / 3.97c / 6-of-7; pure
 pair-only was also worse.  Increasing merge ratio without improving residual
 selection and completion cost is therefore not a valid risk-reduction claim.
+
+## L11. YES-sleeve and more-merge controls (2026-10-28)
+
+All new payloads were run from the same frozen tape/resolution and audited
+independently.  The yes24 payloads were regenerated because the first run
+omitted the YES sleeve from `effective_config` and used the live-growing
+`data/weather/pyes_ledger.jsonl` rather than the frozen copy.  The replay
+results were unchanged, but provenance is now complete:
+
+- frozen inputs: **12/12 SHA-256/bytes OK**;
+- `audit/audit_yes24.json`: 12/12 OK;
+- `audit/audit_merge_variants.json`: 23/23 OK;
+- cumulative merge-evidence audit: **139/139, 0 errors**;
+- full regression: **638 passed**.
+
+Economic controls:
+
+| clean-six, 2x | total | merge P&L | merged | edge | maxDD |
+|---|---:|---:|---:|---:|---:|
+| low85 at-cap 3c | +$1,359.66 | +$37.74 | 926.60 | 7.063c | $1,128.10 |
+| yes24 0.10-0.20 | +$1,414.87 | +$41.18 | 979.88 | 7.250c | $1,003.36 |
+| narrow yes + at-cap 2c | +$1,420.70 | +$42.38 | 1,035.13 | 7.242c | $1,003.36 |
+| broad yes 0.10-0.50 + at-cap 2c | +$1,386.61 | +$62.77 | 1,440.03 | 6.438c | $945.41 |
+
+4x: yes24 +$1,061.17 / merge +$24.47 / maxDD $689.02; broad +$1,055.39 /
+merge +$37.62 / maxDD $653.48.  The broad variant lowers maxDD but increases
+unpaired YES from 409 to 1,272 shares and same-cycle stale naked NO from
+about 3.4 to about 334 shares.  Its b15 gain comes from 0.30-0.50 residual
+YES wins, not pair lock.  Narrow at-cap adds only +$5.83 and +$1.20 merge.
+
+Status: **broad = risk-first research only; narrow = tiny weak improvement;
+main candidate unchanged**.
+
+## L12. External cross-check
+
+The decision was checked against Polymarket's official *Manage Positions*,
+*Market Making*, *Negative Risk Markets*, and *Fees* documentation, plus:
+
+- arXiv:2607.17991 (optimal prediction-market market making with terminal
+  settlement/inventory risk);
+- arXiv:2608.00666 (executable vs payoff-only arbitrage; conversion/capital
+  lock-up);
+- arXiv:2610.13593 (time-varying favorite-longshot bias in Polymarket weather);
+- arXiv:2610.26789 (thin-book Polymarket market-making adverse selection);
+- arXiv:2609.12878 (favorite-longshot bias and grouping effects).
+
+These sources agree that merge is inventory conversion, not an independent
+return stream, and that inventory/tail control is the relevant risk lever.

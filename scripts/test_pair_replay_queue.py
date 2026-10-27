@@ -763,6 +763,38 @@ def test_replay_effective_config_matches_audited_windows():
         importlib.reload(chr.cs)
 
 
+def test_replay_yes_pair_completion_flags():
+    importlib.reload(chr.cs)
+    try:
+        args = types.SimpleNamespace(
+            q_size=None, q_max_leg=None, q_min_leg=None,
+            q_min_hours=None, q_max_hours=None, q_base_size=None,
+            q_fav_size=None, q_fav_size_min=None, q_tail_size=None,
+            q_tail_size_min=None, q_premium_size=None,
+            q_premium_size_min=None, q_improve=None,
+            low_size=None, low_min_edge=None, low_min_hours=None,
+            low_max_hours=None, low_min_leg=None, low_max_leg=None,
+            low_improve=None, low_pair_at_cap=False,
+            low_pair_min_edge=None, low_pair_min_hold_hours=None,
+            low_hedge_max_no=None, low_allow_single_leg=False,
+            low_pair_only=False, low_no_continuation=False,
+            low_continuation_max_no=None, low_continuation_size=None,
+            low_no_pair_completion=False,
+            yes_sleeve=True, yes_size=5, yes_min_leg=0.10,
+            yes_max_leg=0.20, yes_min_edge=0.01,
+            yes_min_hours=24, yes_max_hours=48, yes_improve=0,
+            yes_pair_at_cap=True, yes_pair_min_edge=0.02,
+            sleeve_priority='low-q', queue_mult=2.0,
+            exposure=7500.0, max_event=500.0, max_quotes=300)
+        chr.configure_replay_from_args(args)
+        assert chr.cs.YES_CFG['enabled']
+        assert chr.cs.YES_CFG['pair_complete_at_cap']
+        assert chr.cs.YES_CFG['pair_complete_min_edge'] == 0.02
+        assert list(chr.cs.SLEEVE_ORDER) == ['low', 'q', 'yes']
+    finally:
+        importlib.reload(chr.cs)
+
+
 def test_simulate_rejects_nonpositive_cycle():
     try:
         pr.simulate({}, {}, {}, {}, [], [], {}, 0, 1, 0.0, cycle=0)

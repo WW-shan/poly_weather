@@ -1,0 +1,62 @@
+== CLOSED condition structure (sum of realizedPnl) ==
+  paired    n= 15814 pnl=$   174,649
+  yes_only  n= 15612 pnl=$   -39,373
+  no_only   n= 11438 pnl=$   -85,756
+  closed total = $49,520 (file $49,520)
+
+== MONTHLY: all conditions once (closed realized + open mark) ==
+  2026-05 paired=$      -27 yes_only=$   2,020 no_only=$     280 TOTAL=$    2,273
+  2026-06 paired=$       95 yes_only=$   1,827 no_only=$     434 TOTAL=$    2,355
+  2026-07 paired=$    7,964 yes_only=$  -4,132 no_only=$   3,658 TOTAL=$    7,489
+  2026-08 paired=$   36,706 yes_only=$ -31,895 no_only=$   1,055 TOTAL=$    5,866
+  2026-09 paired=$   73,691 yes_only=$ -63,578 no_only=$     228 TOTAL=$   10,341
+  2026-10 paired=$   46,810 yes_only=$ -41,982 no_only=$     332 TOTAL=$    5,159
+
+== ALL conditions by structure (closed + open mark) ==
+  paired    n= 23465 pnl=$   165,238
+  yes_only  n= 29397 pnl=$  -137,749
+  no_only   n=  4122 pnl=$     5,995
+  ALL total = $33,484
+
+== CLOSED single-leg: win rate vs entry price ==
+  no  0.45-0.50 n=    35 sh=    1,556 avg=0.474 win= 31.1% edge=-16.30c
+  no  0.50-0.55 n=    50 sh=    2,596 avg=0.523 win= 54.8% edge= +2.52c
+  no  0.55-0.60 n=   100 sh=    4,513 avg=0.579 win= 45.6% edge=-12.26c
+  no  0.60-0.65 n=   122 sh=    6,569 avg=0.624 win= 52.8% edge= -9.53c
+  no  0.65-0.70 n=   189 sh=    9,642 avg=0.675 win= 66.3% edge= -1.21c
+  no  0.70-0.75 n=   242 sh=   12,452 avg=0.727 win= 80.3% edge= +7.55c
+  no  0.75-0.80 n=   356 sh=   16,806 avg=0.778 win= 82.2% edge= +4.46c
+  no  0.80-0.85 n=   575 sh=   28,694 avg=0.827 win= 88.7% edge= +5.97c
+  no  0.85-0.90 n=   727 sh=   36,374 avg=0.875 win= 96.3% edge= +8.85c
+  no  0.90-0.95 n=   889 sh=   41,406 avg=0.927 win= 98.8% edge= +6.11c
+  no  0.95-1.00 n=   722 sh=   26,663 avg=0.962 win= 98.9% edge= +2.71c
+  yes 0.00-0.05 n=   219 sh=    8,709 avg=0.033 win=  0.1% edge= -3.27c
+  yes 0.05-0.10 n= 12075 sh=  619,074 avg=0.090 win=  1.1% edge= -7.94c
+  yes 0.10-0.15 n=   245 sh=   11,120 avg=0.126 win= 17.4% edge= +4.79c
+  yes 0.15-0.20 n=   251 sh=   10,718 avg=0.179 win= 15.0% edge= -2.85c
+  yes 0.20-0.25 n=   546 sh=   29,527 avg=0.228 win= 23.2% edge= +0.40c
+  yes 0.25-0.30 n=   701 sh=   41,786 avg=0.276 win= 30.0% edge= +2.34c
+  yes 0.30-0.35 n=   716 sh=   39,701 avg=0.324 win= 33.3% edge= +0.89c
+  yes 0.35-0.40 n=   381 sh=   19,771 avg=0.370 win= 42.8% edge= +5.74c
+  yes 0.40-0.45 n=   116 sh=    6,294 avg=0.421 win= 44.0% edge= +1.87c
+  yes 0.45-0.50 n=    46 sh=    2,160 avg=0.468 win= 49.5% edge= +2.73c
+
+== CLOSED paired: net realizedPnl by synthetic pair cost (descriptive) ==
+  pc~0.1 n=    2 pnl=$       47 share= 0.0% matched_sh=        74
+  pc~0.2 n=    5 pnl=$      364 share= 0.2% matched_sh=       397
+  pc~0.3 n=    7 pnl=$      280 share= 0.2% matched_sh=     1,136
+  pc~0.4 n=   48 pnl=$    2,372 share= 1.4% matched_sh=     5,165
+  pc~0.5 n=  190 pnl=$    7,296 share= 4.2% matched_sh=    16,378
+  pc~0.6 n=  387 pnl=$   13,570 share= 7.8% matched_sh=    30,848
+  pc~0.7 n=  830 pnl=$   24,167 share=13.8% matched_sh=    68,041
+  pc~0.8 n= 1537 pnl=$   35,214 share=20.2% matched_sh=   123,474
+  pc~0.9 n= 3406 pnl=$   45,832 share=26.2% matched_sh=   239,624
+  pc~1.0 n= 6246 pnl=$   37,046 share=21.2% matched_sh=   349,429
+  pc~1.1 n= 2655 pnl=$    5,851 share= 3.3% matched_sh=   137,886
+  pc~1.2 n=  319 pnl=$    2,396 share= 1.4% matched_sh=    26,783
+  pc~1.3 n=  111 pnl=$      257 share= 0.1% matched_sh=    10,579
+  pc~1.4 n=   37 pnl=$       -9 share=-0.0% matched_sh=     3,468
+  pc~1.5 n=   18 pnl=$       59 share= 0.0% matched_sh=     1,586
+  pc~1.6 n=    7 pnl=$        7 share= 0.0% matched_sh=       633
+  pc~1.7 n=    4 pnl=$     -129 share=-0.1% matched_sh=       149
+  pc~1.8 n=    5 pnl=$       30 share= 0.0% matched_sh=       366

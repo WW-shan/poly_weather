@@ -561,6 +561,12 @@ def main():
     ap.add_argument('--yes-min-hours', type=float, default=None)
     ap.add_argument('--yes-max-hours', type=float, default=None)
     ap.add_argument('--yes-improve', type=int, default=None)
+    ap.add_argument('--yes-pair-at-cap', action='store_true',
+                    help='research: lift the YES sleeve completion bid to the '
+                         'highest post-only price that still locks its pair edge')
+    ap.add_argument('--yes-pair-min-edge', type=float, default=None,
+                    help='pair-completion edge for the YES sleeve (defaults '
+                         'to the YES sleeve initiation edge)')
     ap.add_argument('--q-improve', type=int, default=None,
                     help='override q sleeve tick improvement (default 0)')
     ap.add_argument('--low-improve', type=int, default=None,
@@ -597,6 +603,10 @@ def main():
         YES_CFG['max_hours_to_end'] = float(a.yes_max_hours)
     if a.yes_improve is not None:
         YES_CFG['improve'] = int(a.yes_improve)
+    if a.yes_pair_at_cap:
+        YES_CFG['pair_complete_at_cap'] = True
+    if a.yes_pair_min_edge is not None:
+        YES_CFG['pair_complete_min_edge'] = float(a.yes_pair_min_edge)
     configure_sleeves(a.q_size, a.q_max_leg, a.q_min_leg,
                       a.q_min_hours, a.q_max_hours,
                       a.low_size, a.low_min_edge, a.low_min_leg, a.low_max_leg,
@@ -668,6 +678,8 @@ def main():
           f'low_min_edge={LOW_CFG["min_edge"]:g} '
           f'low_pair_at_cap={LOW_CFG.get("pair_complete_at_cap", False)} '
           f'low_pair_min_edge={LOW_CFG.get("pair_complete_min_edge")} '
+          f'yes_pair_at_cap={YES_CFG.get("pair_complete_at_cap", False)} '
+          f'yes_pair_min_edge={YES_CFG.get("pair_complete_min_edge")} '
           f'low_hedge_max_no={LOW_CFG.get("hedge_yes_max_no")} '
           f'priority={"-".join(SLEEVE_ORDER)}', flush=True)
     ev = open(shadow.events_path(), 'a')

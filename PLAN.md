@@ -2462,6 +2462,36 @@ $1K 等比缩尺宽松 6 窗最终结算：**+$336.86 / 512 fills / 5,496.45 股
 
 **当前仍 NO-GO。**
 
+## 2026-10-28 01:xx CST 更多 merge 的六窗实验完成
+
+### 已完成的实验
+
+1. yes24（YES 0.10–0.20、24–48h、5 股）用冻结 `pyes` 重跑 2×/4× 12 窗，
+   通过独立审计；2× total **+$1,414.87**、merge **+$41.18**、maxDD
+   **$1,003.36**；4× total **+$1,061.17**、maxDD **$689.02**。
+2. narrow yes + YES 补腿 at-cap 2c 六窗：total **+$1,420.70**，
+   相对 yes24 **+$5.83**，merge 仅多 **+$1.20**，maxDD 不变；只保留为
+   小样本弱改进。
+3. broad yes 0.10–0.50 + at-cap 2c 六窗 2×/4×：2× total **+$1,386.61**、
+   merge **+$62.77**、maxDD **$945.41**；4× total **+$1,055.39**、
+   merge **+$37.62**、maxDD **$653.48**。风险调整比略升，但总 edge 下降，
+   未配对 YES 和同周期陈旧裸 NO 明显增加；仅作为风险优先候选。
+4. b15 pilot：YES 加量到 10 股、YES 补腿 at-cap、宽 YES 不加 at-cap
+   都已跑完；没有出现“只增加 merge、不增加裸腿成本”的配置。
+5. 外部证据已核对：Polymarket 官方 merge/inventory 文档、arXiv
+   2607.17991、2608.00666、2610.13593、2610.26789、2609.12878。
+
+### 下一步
+
+1. 继续观察 low85 at-cap 独立 paper 臂：72h `2026-10-30T15:26:42Z`，
+   120h `2026-11-01T15:26:42Z`；不重启 PID 73832。
+2. broad 变体不注册 live/profile；如果要做，只能另开独立 paper 预注册，
+   并用至少 120h 前向、裸腿成本、事件尾部、2×/4× FIFO 同时复核。
+3. 每笔 paper fill 继续核对 interval/price/size/event cap/post-only；
+   settlement coverage ≥95%；fill-level paper/live parity 通过前不讨论真钱。
+4. 首次真钱仍只从 **$1K / event cap $67** 开始；累计亏损 −$100 或 −10%
+   即停；不上杠杆。当前仍 **NO-GO**。
+
 ## 2026-10-28 00:xx CST low90 扩带否决后的计划
 
 ### 实验结果

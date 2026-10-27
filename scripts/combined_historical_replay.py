@@ -111,6 +111,10 @@ def configure_replay_from_args(a):
         cs.YES_CFG['max_hours_to_end'] = float(a.yes_max_hours)
     if a.yes_improve is not None:
         cs.YES_CFG['improve'] = int(a.yes_improve)
+    if getattr(a, 'yes_pair_at_cap', False):
+        cs.YES_CFG['pair_complete_at_cap'] = True
+    if getattr(a, 'yes_pair_min_edge', None) is not None:
+        cs.YES_CFG['pair_complete_min_edge'] = float(a.yes_pair_min_edge)
     cs.configure_priority(a.sleeve_priority.split('-'))
     cs.configure_queue_mult(a.queue_mult)
     if a.low_pair_at_cap:
@@ -226,6 +230,12 @@ def main():
     ap.add_argument('--yes-min-hours', type=float, default=None)
     ap.add_argument('--yes-max-hours', type=float, default=None)
     ap.add_argument('--yes-improve', type=int, default=None)
+    ap.add_argument('--yes-pair-at-cap', action='store_true',
+                    help='research: lift the YES sleeve completion bid to the '
+                         'highest post-only price that still locks its pair edge')
+    ap.add_argument('--yes-pair-min-edge', type=float, default=None,
+                    help='pair-completion edge for the YES sleeve (defaults '
+                         'to the YES sleeve initiation edge)')
     ap.add_argument('--low-improve', type=int, default=None,
                     help='override low sleeve tick improvement (default 0)')
     ap.add_argument('--settle-cutoff', default='2026-10-27T12:00:00Z')
@@ -365,13 +375,17 @@ def main():
     finally:
         shadow.GATE = old_gate
 
+    effective_config = dict(
+        q=cfg_view(cs.Q_CFG), low=cfg_view(cs.LOW_CFG),
+        combined=cfg_view(cs.COMBINED_CFG),
+        priority=list(cs.SLEEVE_ORDER))
+    if cs.YES_CFG.get('enabled'):
+        effective_config['yes'] = cfg_view(cs.YES_CFG)
+
     payload = dict(
         name='combined_true_replay',
         start=a.start, end=a.end,
-        effective_config=dict(
-            q=cfg_view(cs.Q_CFG), low=cfg_view(cs.LOW_CFG),
-            combined=cfg_view(cs.COMBINED_CFG),
-            priority=list(cs.SLEEVE_ORDER)),
+        effective_config=effective_config,
         summary={k: v for k, v in s.items()
                  if k not in ('fill_log', 'settled', 'settle_log')},
         fills=s['fill_log'], settled=s['settled'],
@@ -406,6 +420,9 @@ def main():
                     yes_min_hours=a.yes_min_hours,
                     yes_max_hours=a.yes_max_hours,
                     yes_improve=a.yes_improve,
+                    yes_pair_at_cap=bool(
+                        cs.YES_CFG.get('pair_complete_at_cap')),
+                    yes_pair_min_edge=cs.YES_CFG.get('pair_complete_min_edge'),
                     q_premium_size_min=a.q_premium_size_min,
                     q_improve=a.q_improve, low_improve=a.low_improve,
                     sleeve_priority=a.sleeve_priority,

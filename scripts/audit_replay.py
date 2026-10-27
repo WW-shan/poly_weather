@@ -510,7 +510,10 @@ def effective_limit_errors(config, effective_config):
     errors = []
     if not isinstance(effective_config, dict):
         return errors
-    for sleeve in ('q', 'low', 'combined'):
+    sleeves = ['q', 'low', 'combined']
+    if config.get('yes_sleeve'):
+        sleeves.append('yes')
+    for sleeve in sleeves:
         cfg = effective_config.get(sleeve)
         if not isinstance(cfg, dict):
             errors.append(f'effective_config missing sleeve {sleeve}')
@@ -530,9 +533,16 @@ def effective_limit_errors(config, effective_config):
     priority = effective_config.get('priority')
     want_priority = config.get('sleeve_priority')
     if priority is not None and want_priority:
-        if list(priority) != str(want_priority).split('-'):
+        want = str(want_priority).split('-')
+        # The yes sleeve is an optional third sleeve appended after the
+        # q/low order.  Only config.yes_sleeve activates it; an unused
+        # effective-config block must not change the expected order.
+        if config.get('yes_sleeve'):
+            want.append('yes')
+        if list(priority) != want:
             errors.append(f'effective priority {priority!r} != '
-                          f'config.sleeve_priority {want_priority!r}')
+                          f'config.sleeve_priority {want_priority!r}'
+                          + (' + yes' if 'yes' in want else ''))
     return errors
 
 
