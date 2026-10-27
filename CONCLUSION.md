@@ -1209,3 +1209,53 @@ exact，但无 live fills，成交级 parity 仍 pending。
 +$1,296.49，半开 6 窗 +$925.20。绝对额超越不成立且对覆盖阈值敏感；
 单位 edge/资本效率稳定领先。当前采集不完整、无 live fills，仍 NO-GO，
 不上真钱。**
+
+### 2026-10-27 23:xx CST merge/edge 分解与 at-cap 执行实验完成
+
+**目标地址**：clean-six pair lock **+$986.90**、residual **-$61.70**、
+merged/buy **24.37%**；8 窗 pair lock **+$1,304.99**、residual
+**-$8.50**、merged/buy **24.37%**。目标确实是 merge/pair-lock 主导，
+但 residual 会为负，pair lock 也不是完整钱包权益；不能称无风险。
+
+**我们**：s250 clean-six baseline **+$1,000.53**，其中 merge 只有
+**+$18.61（1.86%）**、settle **+$981.93（98.14%）**，
+merge/buy **3.19%**。我们仍是 edge/结算主导，不是目标复制。
+
+**at-cap 结果**：只改 low sleeve 的补腿价，仍是 post-only maker：
+
+| 配置 | baseline | at-cap 3c | 增量 | 正窗 |
+|---|---:|---:|---:|---:|
+| s250 2x | +$1,000.53 | **+$1,359.66** | +$359.13 | 6/6 |
+| s250 4x | +$882.58 | +$1,052.34 | +$169.76 | 5/6 |
+| s150 2x | +$955.53 | +$1,334.85 | +$379.31 | 6/6 |
+| s300 2x | +$994.38 | +$1,338.30 | +$343.92 | 5/6 |
+| $1K 2x | +$336.86 | +$385.04 | +$48.18 | 5/6 |
+| $1K 4x | +$237.90 | +$265.88 | +$27.98 | 4/6 |
+
+s250 3c 的 95% t-CI 仍跨 0（`-$0.92..+$120.63`），s150 的 CI
+（`+$4.01..+$122.43`）为正但样本重叠。**结论是 suggestive，不是已证实；
+不能声称绝对额超过目标。**
+
+机制不是纯 merge：low YES 14.50→378.03 股，low NO 7,051.60→9,288.14
+股，merge 仍只占总 P&L 2.78%。b15 纯配对臂 +$308.91 低于 baseline
++$351.03，不能 pivot 到 pure pair-only。
+
+**数据/回测**：冻结 tape 10 个文件和 resolution 2 个文件 hash/字节数
+全部匹配；books 5,237,648 行 0 duplicate `(cond,ts)`、0 crossed；
+所有 at-cap/剂量/资金/队列 **81 个 payload 通过 audit_replay，0 errors**。
+target 窗口继续使用结束日文件 + 半开 `[start,end)`；10-17T12:00Z
+边界行归 b17。
+
+**live/preview**：修复 at-cap 配置未传播到 `LOW_CFG` 和 paper v2 flat
+fingerprint 的断点；新增 `b250_atcap3c` profile、watchdog/forward gate
+注册。独立 paper arm 于 **2026-10-27T15:26:42Z** 首次非零报价；首轮
+quote-plan parity **exact（4/4，0 missing/extra）**，`paper_config_ok=true`。
+当前 0 fills；成交级 parity 仍 pending。
+
+**下一步**：72h 决策点 **2026-10-30T15:26:42Z**，120h 正式 gate
+**2026-11-01T15:26:42Z**。在此之前继续 paper，不上真钱；首次真钱仍需
+gate + settlement coverage + fill-level parity，且只从 $1K/event cap $67
+开始。
+
+**当前判定：NO-GO。** at-cap 是历史上有效的 hybrid 执行增量，不是目标
+merge 策略的复制；目标 merge 主导、我们 edge 主导的结构没有改变。

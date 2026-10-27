@@ -18860,3 +18860,122 @@ phantom fill；108 unverifiable 也是旧快照计数。计数会随新成交和
 +$1,296.49，半开 6 窗 +$925.20。绝对额“超越”不成立且对覆盖阈值敏感；
 单位 edge/资本效率明显领先。当前 live capture 只有 38%（trades）/
 71%（并集），无 live fills，仍 NO-GO，不上真钱。**
+
+## 536. merge/edge 分解与 at-cap 执行实验：目标 merge 主导，我们仍是 edge 主导（2026-10-27 23:xx CST）
+
+### 536.1 目标地址不是“纯无风险配对”
+
+`target_clean6.py` 现在直接输出 pair lock、residual、merged shares 和
+merge/buy，且窗口继续使用结束日文件 + 半开 `[start,end)`：
+
+| target scope | total | pair lock | residual | merged/buy |
+|---|---:|---:|---:|---:|
+| clean-six | **+$925.20** | **+$986.90** | **-$61.70** | **24.37%** |
+| eight-window | **+$1,296.49** | **+$1,304.99** | **-$8.50** | **24.37%** |
+
+目标确实是 merge/pair-lock 主导，但 clean-six residual 为负；pair lock
+是活动窗口会计，不是完整钱包权益，也不能称为无风险套利。
+
+### 536.2 我们的基线仍是结算主导
+
+s250 clean-six baseline：
+
+- total **+$1,000.53**；merge **+$18.61**；settle **+$981.93**；
+- merged shares **531.15**；buy shares **16,630.66**；
+- merge/buy **3.19%**；merge P&L 占总 P&L **1.86%**。
+
+因此不能把 s250 说成目标策略的复制。目标是 merge 主导，我们是
+high-edge NO 结算主导；两者的收益来源不同。
+
+### 536.3 at-cap 补腿实验
+
+只改 low sleeve：持有单腿时，把补腿 bid 抬到“仍锁定 3c 的最高
+post-only maker 价”，不新增价格过滤、不跨 ask、不是 taker。
+
+| s250 clean-six | fills | merged shares | merge P&L | settle P&L | total |
+|---|---:|---:|---:|---:|---:|
+| baseline | 585 | 531.15 | +$18.61 | +$981.93 | +$1,000.53 |
+| at-cap 3c | 662 | 926.60 | +$37.74 | +$1,321.92 | **+$1,359.66** |
+| at-cap 2c | 667 | 1,027.28 | +$39.25 | +$1,303.16 | +$1,342.41 |
+
+3c 增量 **+$359.13**，窗口 `[+12.15, +47.29, +163.92, +44.44,
++83.51, +7.82]`，**6/6 正**，mean +$59.85，sd $57.91，t 2.53，
+95% t-CI `[-$0.92, +$120.63]`。统计上仍是 suggestive，不是已证实。
+
+机制不是“纯 merge alpha”：
+
+- low YES **14.50 → 378.03 股**；
+- low NO **7,051.60 → 9,288.14 股**；
+- q YES **604.62 → 636.54 股**；
+- q NO **8,959.95 → 8,948.97 股**；
+- merge/buy **3.19% → 4.81%**，merge 仍只占总 P&L **2.78%**。
+
+增量来自补腿成交与 low-NO 容量共同变化。b15 纯配对臂
+（pair-only 3c）**+$308.91 < baseline +$351.03**，说明不能 pivot 到
+“只追配对”；保留原 NO 报价引擎才是正增量来源。
+
+### 536.4 剂量、队列和资金对照
+
+| control | baseline | at-cap 3c | increment | 正窗 |
+|---|---:|---:|---:|---:|
+| s150, 2x | +$955.53 | +$1,334.85 | **+$379.31** | 6/6 |
+| s250, 4x | +$882.58 | +$1,052.34 | **+$169.76** | 5/6 |
+| s300, 2x | +$994.38 | +$1,338.30 | **+$343.92** | 5/6 |
+| $1K, 2x | +$336.86 | +$385.04 | **+$48.18** | 5/6 |
+| $1K, 4x | +$237.90 | +$265.88 | **+$27.98** | 4/6 |
+
+s150 增量 t 2.74，t-CI `[+$4.01, +$122.43]`，是当前最强的小资金
+信号；s250 3c 仍是更高的绝对额候选。s300 at-cap 低于 s250 at-cap，
+排除“只是放大 low size”的解释。$1K 4x 只有 4/6 正且 CI 跨 0，
+说明 at-cap 在悲观队列/小资金下不是保证有效。
+
+b14/b17 仅作 robustness：b14 +$0.56、b17 +$45.52；两者 fresh-book
+覆盖 58.2%/67.4%，不作主排序。
+
+### 536.5 数据与回测审计
+
+- 冻结 tape 的 10 个文件与 resolution 2 个文件 SHA-256/字节数全部匹配
+  manifest。
+- 结构审计：books 5,237,648 行、0 duplicate `(cond,ts)`、0 crossed、
+  0 非法价格/尺寸；gt 662,480 行、trades 115,393 行、universe_hist
+  1,012 snapshots、pyes 5,278,051 行均 0 坏字段；activity 79,801 行、
+  1 个跨文件边界重复。
+- 所有 at-cap/剂量/资金/队列 payload 共 **81 个**通过
+  `audit_replay.py`（57 + 12 + 12，**0 errors**），审计使用同一冻结
+  tape、最终 settlement cutoff `2026-10-26T20:42:00Z`、`[start,end)`
+  窗口和独立 mark/quote/tick 证据。
+- 证据目录：
+  `data/research/end_horizon/merge_edge_atcap_2026-10-27/`。
+
+### 536.6 live/preview 链路修复与独立前向臂
+
+发现并修复了一个真实配置断点：`combined_historical_replay.py` 和
+`combined_shadow.py` 已有 `pair_complete_at_cap`，但
+`combined_live_preview.py` 没有把 at-cap 两字段写入 `LOW_CFG`；
+paper state 的 flat fingerprint 也没有记录这两个字段。现已：
+
+- preview 增加 `--low-pair-at-cap` / `--low-pair-min-edge`；
+- 新增 profile `b250_atcap3c`；
+- paper v2 fingerprint 增加 flat `low_pair_at_cap` / `low_pair_min_edge`；
+- `live_combined.py` 注册 profile、paper state、forward arm 和 4c/72h
+  gate 参数；
+- watchdog 注册独立 paper arm；
+- `start.json` / `first_quotes.json` 记录首次非零报价
+  **2026-10-27T15:26:42Z**。
+
+独立 paper arm：
+`data/shadow_combined_q200_tail5_low_m3_s250_atcap3c_lowfirst_8095`。
+首轮 quote-plan parity 为 **6/6 exact，0 missing/extra**；
+`paper_config_ok=true`，live gate 只因 120h gate 未到期和 conclusion
+未 ready 而拒绝。当前尚无 fill，成交级 parity 仍 open。
+
+### 536.7 当前结论
+
+- 目标地址：**merge/pair-lock 主导**，residual 可为负，不能称无风险。
+- 我们：**edge/结算主导**；at-cap 是有效的执行增量，但 merge 仍只占
+  约 2.8%，不是目标复制。
+- 历史证据：s250/s150 在 2x 下强、4x 下减弱、$1K 4x 不显著；
+  绝对值不能声称超过目标，单位 edge/资本效率仍明显更高。
+- 前向：独立 at-cap paper 臂已启动并 exact parity；需要 72h/120h
+  gate、settlement coverage 和成交级 parity。
+- **仍 NO-GO，不上真钱。**

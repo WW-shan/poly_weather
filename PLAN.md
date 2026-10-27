@@ -2414,3 +2414,50 @@ $1K 等比缩尺宽松 6 窗最终结算：**+$336.86 / 512 fills / 5,496.45 股
 +$1,296.49，半开 6 窗 +$925.20。绝对额超越不成立且对覆盖阈值敏感；
 单位 edge/资本效率稳定领先。当前采集不完整、无 live fills，仍 NO-GO，
 不上真钱。**
+
+## 2026-10-27 23:xx CST merge/edge 与 at-cap 后的计划
+
+### 已完成
+
+1. 目标地址 clean-six / 8 窗的 pair lock、residual、merged shares
+   分解已完成：目标 merge/buy **24.37%**，clean-six pair lock
+   **+$986.90**、residual **-$61.70**；目标是 merge 主导，但不是无风险。
+2. s250 at-cap 3c/2c、s150、s300、4x FIFO、$1K 2x/4x、b14/b17 和
+   b15 pilot 全部跑完；81 个 payload 通过独立审计，0 errors。
+3. 修复 preview/live 的 at-cap 配置传播和 paper v2 flat fingerprint；
+   新 profile `b250_atcap3c`、watchdog 注册、forward gate 参数已接好。
+4. 启动独立 paper arm：
+   `data/shadow_combined_q200_tail5_low_m3_s250_atcap3c_lowfirst_8095`。
+   首次非零报价 `2026-10-27T15:26:42Z`；首轮 quote-plan parity
+   6/6 exact，0 missing/extra。
+
+### 前向时间点
+
+- 新 at-cap 臂 72h 决策点：**2026-10-30T15:26:42Z（23:26 CST）**。
+- 120h 正式 gate：**2026-11-01T15:26:42Z（23:26 CST）**。
+- 30d 长期 gate：**2026-11-26T15:26:42Z**，只用于讨论加仓，不作为
+  首次小额实盘的唯一前置。
+- 原 $1K 臂 72h 仍按 `2026-10-30T20:06:47 CST`；两条线独立，不混账。
+
+### 下一步实验
+
+1. 等待 at-cap paper 首笔 fill；每笔核对 quote interval、price、size、
+   event cap、post-only 和 paper/live 同一分支。
+2. 用 `refresh_paper_live_parity.py` 对新 state 做连续 parity；要求
+   row/kept exact，再单独审计 fill-level parity。
+3. 72h 用 `carry_gate.py --min-age 72 --min-fills 200 --min-buy 2000`
+   做决策检查；120h/30d 用 `forward_h12_gate.py` 的正式门槛。
+4. 检查 settlement coverage ≥95%、resolution sidecar、orphan/ledger；
+   不用 mark 代替结算。
+5. 若 at-cap 前向为正但仍弱，优先比较 s150 at-cap 与 s250 at-cap，
+   不新增价格带、城市或延迟门禁。
+
+### 实盘前必须满足
+
+- 72h gate + 120h gate 均 PASS；
+- quote-plan parity 和成交级 parity；
+- settlement coverage ≥95%，无 orphan/ledger 错误；
+- 首次仅 $1K，event cap $67；累计亏损 -$100 或 -10% 即停；
+- 30d 后才讨论 $2.5K/$5K；不上杠杆。
+
+**当前仍 NO-GO。**
