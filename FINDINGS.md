@@ -18169,7 +18169,7 @@ B fill replay 已 PASS。仍 **NO-GO、不上真钱、不上杠杆、不改参�
 - `audit_replay.py`：37/37 窗口、0 errors；重建结果与冻结 `audit.json`
   逐项完全一致。
 - 全量回归：**569 passed**；`compileall`、`git diff --check` 通过。
-- 当前 B paper：**46 fills / 18 positions**；10:30 CST 只读预览
+- 10:30 CST 的 B paper 快照：**46 fills / 18 positions**；只读预览
   **77/77 行 exact**，row/kept parity 均 exact，off-grid/undersized/
   price-snapped 全 0。46 笔成交审计 0 违规；11 笔因 2h 报价区间已裁剪，
   只能验证 print provenance，不能验证 interval。

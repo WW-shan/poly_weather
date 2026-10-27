@@ -9,8 +9,8 @@
 > books 5,934,495 / universe_hist 1,514,507 / p_yes 2,191,437 行，全部
 > **0 bad / 0 duplicate key / 0 non-finite / 0 API error / 0 crossed book**；
 > canonical B 决策账本 0 real/stale mismatch、0 bad event、0 duplicate fill。
-> `audit_replay.py` 37/37、0 errors；全量回归 **569 passed**。当前 B paper
-> **46 fills / 18 positions**，10:30 CST 的只读预览为 **77/77 行 exact**，
+> `audit_replay.py` 37/37、0 errors；全量回归 **569 passed**。10:30 CST 的
+> B paper 快照为 **46 fills / 18 positions**，只读预览为 **77/77 行 exact**，
 > 46 笔成交审计 0 违规（11 笔报价区间已裁剪，仅能验证 print）。当前快照在
 > `data/research/end_horizon/paper_live_parity_current_2026-10-27.json`；
 > 冻结证据中的 06:42、3 fills / 7 行快照保留为历史。`final_audit.py` 仍为

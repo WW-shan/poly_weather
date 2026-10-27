@@ -11,7 +11,7 @@ Polymarket 天气预测市场的量化研究。参考账户
 > **0 bad JSON / 0 duplicate key / 0 non-finite / 0 API error / 0 越界或
 > 重复成交 / 0 crossed book**。canonical B 决策账本 0 real/stale mismatch、
 > 0 bad event、0 duplicate fill。`audit_replay.py` 37/37、0 errors；全量回归
-> **569 passed**。当前 B paper 为 **46 fills / 18 positions**，10:30 CST 的
+> **569 passed**。10:30 CST 的 B paper 快照为 **46 fills / 18 positions**，
 > 只读快照为 **77/77 行 exact**（row/kept parity 均 exact，off-grid、
 > undersized、price-snapped 全 0），46 笔成交审计 0 违规；其中 11 笔因 2h
 > 报价区间已裁剪，只能验证 print provenance，不能验证 interval。当前快照：
