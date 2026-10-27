@@ -30,9 +30,11 @@ def test_command_uses_arm_start_and_gate_flags():
 def test_b_arm_uses_its_registered_4c_floor():
     name = 'shadow_combined_q200_tail5_low_m3_s150_lowfirst_8095'
     cmd = g.gate_cmd(f'data/{name}', '2026-10-25T10:27:03Z',
-                     g.unit_c_for(name))
+                     g.unit_c_for(name), g.settle_lag_hours_for(name))
     assert cmd[cmd.index('--min-unit-c') + 1] == '4'
+    assert cmd[cmd.index('--settle-lag-hours') + 1] == '72'
     assert g.unit_c_for('shadow_x') == 3.83
+    assert g.settle_lag_hours_for('shadow_x') == 0.0
     print('h12 gate per-arm unit floor            : OK')
 
 

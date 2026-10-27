@@ -1,6 +1,16 @@
 # 实盘上线清单(GO-LIVE)
 
-> **2026-10-27 13:0x CST 严格 fail-closed 收尾（当前）：** 结算/报告链和
+> **2026-10-27 15:xx CST 120h coverage 口径修正（当前）：** B 的 120h gate
+> 仍要求 realized ≥4.0c、≥200 fills、≥$2K buy、eq>0、maxDD<25% cap；
+> 只把 coverage 分母改为“endDate+1h 已超过 72h 的成熟仓位”。依据：同一批
+> 1,794 fills 的冻结 5 天窗口，baseline realized 4.299c/total 3.485c；
+> 结算截止 +48h 为 **6.009c/4-of-4**，+72h 为 **6.105c/4-of-4 / 最低
+> coverage 99.34%**；349 个成交条件结算滞后 p99 46.1h、max 63.0h。
+> `forward_h12_gate.py` 只为 B 传 `--settle-lag-hours 72`，其他臂默认 0。
+> 这是结算时滞口径修正，不是策略参数或 edge 门槛下调；120h/30d 时钟不变，
+> 当前仍 **NO-GO、不上真钱、不上杠杆、不改参数**。
+
+> **2026-10-27 13:0x CST 严格 fail-closed 收尾（历史，见上方 15:xx 当前）：** 结算/报告链和
 > 天气缓存已全部拒绝坏 JSON、重复键、非有限值、坏事件行和冲突 endDate。
 > 12:56 CST 全量复扫 raw 11,119 / weather 15,249 个 JSON、gt 763,004 /
 > trades 133,258 / books 5,984,075 / universe_hist 1,532,102 / p_yes

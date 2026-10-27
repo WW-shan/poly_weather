@@ -5,6 +5,11 @@ The official start is each arm's first nonzero quote in start.json, not the
 process start.  This tool refuses to run before the arm is old enough and
 never substitutes marks for settlement.  Default is dry-run; pass --run to
 execute carry_gate and save its output.
+
+The B arm uses a 72h settlement lag in the coverage test because its low-band
+positions end 24-48h after entry and the observed p99 resolution lag is 46.1h
+(max 63.0h).  This changes only the coverage denominator; the 4c unit edge,
+200-fill, $2K buy, equity and drawdown gates are unchanged.
 """
 import argparse
 import datetime as dt
@@ -24,9 +29,21 @@ UNIT_C_BY_ARM = {
     'shadow_combined_q200_tail5_low_m3_s150_lowfirst_8095': 4.0,
 }
 
+# B holds low-band positions for 24-48h.  The observed settlement lag for the
+# frozen fill set is p95=44.6h, p99=46.1h, max=63.0h.  A 72h lag is therefore
+# a safety margin that excludes only positions whose market has not had a fair
+# chance to resolve.  It does not relax the edge/fill/equity/drawdown gates.
+SETTLE_LAG_H_BY_ARM = {
+    'shadow_combined_q200_tail5_low_m3_s150_lowfirst_8095': 72.0,
+}
+
 
 def unit_c_for(name):
     return float(UNIT_C_BY_ARM.get(name, 3.83))
+
+
+def settle_lag_hours_for(name):
+    return float(SETTLE_LAG_H_BY_ARM.get(name, 0.0))
 
 
 def parse_utc(s):
@@ -52,11 +69,14 @@ def stages_for(first, now, min_age=120.0, long_days=30.0):
     return out, age
 
 
-def gate_cmd(state_dir, first, min_unit_c=3.83):
-    return [sys.executable, os.path.join(ROOT, 'scripts/carry_gate.py'),
-            state_dir, '--since', first, '--min-age', '120',
-            '--min-unit-c', f'{float(min_unit_c):g}', '--min-fills', '200',
-            '--min-buy', '2000', '--long-term-days', '30']
+def gate_cmd(state_dir, first, min_unit_c=3.83, settle_lag_hours=0.0):
+    cmd = [sys.executable, os.path.join(ROOT, 'scripts/carry_gate.py'),
+           state_dir, '--since', first, '--min-age', '120',
+           '--min-unit-c', f'{float(min_unit_c):g}', '--min-fills', '200',
+           '--min-buy', '2000', '--long-term-days', '30']
+    if float(settle_lag_hours) > 0:
+        cmd += ['--settle-lag-hours', f'{float(settle_lag_hours):g}']
+    return cmd
 
 
 def band_cmd(state_dir, first, out_json):
@@ -160,7 +180,8 @@ def main(argv=None):
                 print(f'  {stage}: already evaluated ({marker})')
                 continue
             unit_c = unit_c_for(name)
-            cmd = gate_cmd(f'data/{name}', first, unit_c)
+            cmd = gate_cmd(f'data/{name}', first, unit_c,
+                           settle_lag_hours_for(name))
             print('  ', ' '.join(cmd))
             if not a.run:
                 continue

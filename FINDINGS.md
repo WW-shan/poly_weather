@@ -18258,3 +18258,47 @@ fail-closed。原则是：报告缺失一个坏行时必须失败并重试，不
 `data/DATA_QUALITY.json`、当前 paper parity 和
 `data/CONCLUSION_READY.json`（仍为 false）。没有删除历史证据，也没有覆盖
 冻结回放输入。结论不变：**NO-GO、不上真钱、不上杠杆、不改参数**。
+
+## 524. 120h gate 的 coverage 分母修正：结算滞后 72h；低带扩到 0.80–0.90 仍否决（2026-10-27 15:xx CST）
+
+前一轮把 120h 的 `3.485c total` 解释为“未结算 mark”，本轮做了严格单变量
+验证：四个冻结 5 天窗口的 start/end/tape/config/fills 全部不变，只把最终
+`--settle-cutoff` 从窗口结束延后 48h/72h。第一次 +48h 编排误把 `--end`
+也改了，已作废；修正后 fills 仍为 **1,794**。
+
+| 结算 cutoff | fills | realized | mark | total | realized edge | total edge | 最低 coverage |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 窗口结束（baseline） | 1,794 | +$2,186.31 | -$413.91 | +$1,772.39 | 4.299c | 3.485c | 77.75% |
+| +48h | 1,794 | +$3,056.05 | $0.00 | +$3,056.05 | 6.009c | 6.009c | 92.77% |
+| +72h | 1,794 | +$3,104.88 | $0.00 | +$3,104.88 | 6.105c | 6.105c | 99.34% |
+
+- 四窗在三种口径下都为正；maxDD **$1,619.20**、maxinv **$5,388.97**、
+  maxevent **$499.996** 完全不变。差异来自真实 closedTime 结算，不是
+  改参数或改成交。
+- 349 个有成交条件的 `closedTime - endDate`：p50 **17.3h**、p95
+  **44.6h**、p99 **46.1h**、max **63.0h**，98.85% 在 48h 内。
+- 因此 B 的 120h gate 增加 `--settle-lag-hours 72`：只把最近 72h 内才
+  到期、尚未过正常结算窗口的仓位从 coverage 分母移到 `future_open`。
+  edge 4.0c、200 fills、$2K buy、eq>0、maxDD<25%、30d gate 全部不变；
+  默认 lag=0，其他历史臂不受影响。`forward_h12_gate.py` 只为 B 传 72h。
+- 这是 **coverage 口径修正**，不是策略阈值下调。B 的正式 120h 前向 gate
+  仍到 **2026-10-31T19:17:25Z**，没有提前 PASS；30d 仍到
+  **2026-11-25T19:17:25Z**。
+
+低带扩带控制：最新目标 97 文件样本的 24–48h `0.80–0.90` 为
+**+9.90c**、`0.85–0.90` 为 **+9.96c**，但这是目标自己的成交选择。用
+当前 B、同一冻结磁带、48h 结算口径只把 low 从 0.80–0.85 扩到
+0.80–0.90：
+
+| 口径 | baseline | 扩到 0.80–0.90 |
+|---|---:|---:|
+| 8 窗 realized | **5.13c** | **4.02c** |
+| OOS realized | **7.18c** | **3.10c** |
+| 8 窗+OOS realized | **5.49c** | **3.83c** |
+
+扩带多出的边际只有约 **+0.95c/股**，但多占 7,147 股和共享库存/cap；
+8 窗与 OOS 的总 edge 都下降。**低带扩到 0.80–0.90 仍否决**，目标先验
+不能穿过我方 maker 成交模型。
+
+证据：`data/research/end_horizon/b120_settlement_lag_2026-10-27/summary.json`、
+`data/research/end_horizon/b120_settlement_lag_2026-10-27/README.md`。

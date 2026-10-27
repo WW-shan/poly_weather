@@ -1,9 +1,20 @@
 # 天气市场量化 —— 路线图
 
+> **2026-10-27 15:xx CST 当前状态：** 120h coverage 口径已按真实结算滞后修正：
+> 同一批 1,794 fills 的冻结 5 天窗口，baseline realized 4.299c/total 3.485c；
+> 结算截止 +48h **6.009c/4-of-4**，+72h **6.105c/4-of-4 / 最低 coverage
+> 99.34%**。B 的 120h gate 仅增加 `--settle-lag-hours 72`，4.0c edge、
+> 200 fills、$2K buy、eq>0、maxDD<25% 和 30d gate 不变；其他臂默认 lag=0。
+> 低带扩到 0.80–0.90 仍否决（8 窗 5.13c→4.02c，OOS 7.18c→3.10c）。当前
+> B paper **105 fills / 33 positions / cycle 1454**，报价行 exact、成交审计
+> 0 违规；10-26 已到 **207/219**，`final_audit` 为 **NOT READY（3 项：coverage、
+> 120h gate、live conclusion ready）**；全量回归 **601 passed**。仍
+> **NO-GO、不上真钱、不上杠杆、不改 B 参数**。
+
 > **Gate 操作清单：** 见 `GATE_RUNBOOK.md`（2026-10-25）。它只列命令、时间点和
 > 现有门槛，不改变预注册参数，也不授权实盘。
 
-> **2026-10-27 13:0x CST 严格 fail-closed 收尾（当前）：** 结算/报告链剩余
+> **2026-10-27 13:0x CST 严格 fail-closed 收尾（历史，见上方 15:xx 当前）：** 结算/报告链剩余
 > 静默跳过已改为拒绝坏数据，覆盖 `post_settle`、`batch_summary`、
 > `cohort_preview`、`carry_gate`、`adjudicate`、`cohort_mark`、
 > `equity_curve`、`fill_audit`、`preregister_settle`、`criterion1`、

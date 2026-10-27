@@ -5,11 +5,18 @@ Pair-making gates require a 40% pair rate, which does not apply to a carry
 strategy.  This gate instead requires, after a long enough forward sample:
 
   realized > 0 ; eq_mkt > 0 ; equity maxDD < 25% of cap ;
-  settlement coverage of due positions >= 95%.
+  settlement coverage of mature due positions >= 95%.
 
 The settlement-coverage term is deliberately strict: a carry arm can look
 profitable on realized merges/settles while holding a large unresolved book.
 Use --min-age 120 for the long-horizon verdict.
+
+``--settle-lag-hours`` exists because a market that ended minutes ago is not
+evidence of a stuck settlement.  With a non-zero lag, positions whose endDate
+is newer than ``now - lag`` are reported as future_open and excluded from the
+coverage denominator.  The edge, fills, equity and drawdown gates are
+unchanged; the lag only removes the mechanical UMA/CLOB settlement delay from
+the coverage test.  Default 0 keeps every historical caller unchanged.
 
 Run: python3 scripts/carry_gate.py
 """
@@ -215,9 +222,22 @@ def daily_and_cohort_stats(events, st):
     )
 
 
-def settle_coverage(positions, events, now=None, grace=3600):
-    """Realized vs still-due settlement cost, excluding future markets."""
+def settle_coverage(positions, events, now=None, grace=3600,
+                    settle_lag_hours=0.0):
+    """Realized vs still-due settlement cost, excluding not-yet-mature markets.
+
+    A position is coverage-eligible only after ``end + grace + lag``.  This
+    prevents normal UMA/CLOB resolution delay from being counted as a failed
+    settlement.  Missing end dates remain due (fail closed).
+    """
     now = now or dt.datetime.now(dt.timezone.utc).timestamp()
+    try:
+        lag = float(settle_lag_hours)
+    except (TypeError, ValueError, OverflowError):
+        raise ValueError('settle_lag_hours must be numeric')
+    if not math.isfinite(lag) or lag < 0:
+        raise ValueError('settle_lag_hours must be finite and >= 0')
+    cutoff = float(now) - lag * 3600.0
     settled_cost = 0.0
     for e in events:
         if e.get('ev') != 'settle':
@@ -234,7 +254,7 @@ def settle_coverage(positions, events, now=None, grace=3600):
             continue
         cost = float(p.get('yes_cost') or 0) + float(p.get('no_cost') or 0)
         end = epoch_iso(p.get('end'))
-        if end is None or end + grace <= now:
+        if end is None or end + grace <= cutoff:
             due_open += cost
         else:
             future_open += cost
@@ -361,7 +381,7 @@ def longterm_verdict(d, days=30.0, min_unit_c=4.0, maxdd_frac=0.25,
     return 'PASS' if not failed else 'FAIL:' + ''.join(failed)
 
 
-def audit(state_dir, now=None, cap=None, since=None):
+def audit(state_dir, now=None, cap=None, since=None, settle_lag_hours=0.0):
     state_path = os.path.join(state_dir, 'state.json')
     if not os.path.exists(state_path):
         return None
@@ -390,7 +410,8 @@ def audit(state_dir, now=None, cap=None, since=None):
     positions = st.get('positions') or {}
     # Coverage is a property of the whole book, not just the post-since slice:
     # a prior settle must still count as settled when judging coverage.
-    cov = settle_coverage(positions, ev_all, now=now)
+    cov = settle_coverage(positions, ev_all, now=now,
+                          settle_lag_hours=settle_lag_hours)
     stats = daily_and_cohort_stats(ev, st)
     if since is not None:
         realized = sum(float(e.get('gain') if e.get('ev') == 'merge'
@@ -406,7 +427,7 @@ def audit(state_dir, now=None, cap=None, since=None):
                 edge_pct=(realized / buy * 100.0 if buy > 1e-9 else 0.0),
                 unit_c=(realized / buy_sh * 100.0 if buy_sh > 1e-9 else 0.0),
                 equity=float(st.get('eq_mkt') or 0),
-                open_cost=open_cost,
+                open_cost=open_cost, settle_lag_hours=float(settle_lag_hours),
                 max_inv=max(inventory_curve_from_log(lines), default=0.0),
                 maxdd=max_drawdown_curve(curve), cap=effective_cap,
                 **cov, **stats)
@@ -432,6 +453,9 @@ def main():
     ap.add_argument('--since', default=None,
                     help='ISO UTC start; ignore fills/merges/settles before it '
                          'and compute age from it (for post-outage windows)')
+    ap.add_argument('--settle-lag-hours', type=float, default=0.0,
+                    help='exclude positions whose endDate is newer than '
+                         'now-lag from coverage (default 0; B uses 72)')
     a = ap.parse_args()
     now = dt.datetime.now(dt.timezone.utc).timestamp()
     since = None
@@ -443,15 +467,19 @@ def main():
         min_unit_c = resolve_min_unit_c(a.min_unit_c, a.min_fills, a.min_buy)
     except ValueError as exc:
         raise SystemExit(str(exc))
+    if not math.isfinite(float(a.settle_lag_hours)) or a.settle_lag_hours < 0:
+        raise SystemExit('--settle-lag-hours must be finite and >= 0')
     print(f"CARRY GATE min_age={a.min_age:.0f}h min_unit={min_unit_c:.2f}c "
           f"min_fills={a.min_fills} min_buy=${a.min_buy:,.0f} "
-          f"settle_cov>=95% eq>0 realized>0 maxDD<25% "
+          f"settle_cov>=95% settle_lag={a.settle_lag_hours:g}h "
+          f"eq>0 realized>0 maxDD<25% "
           f"since={a.since or 'state-start'}")
     print(f"{'arm':24s}{'age_h':>6}{'fills':>7}{'buy$':>9}{'edge%':>7}{'c/sh':>7}"
           f"{'realized':>9}{'eq_mkt':>9}{'maxinv':>8}{'maxDD':>8}"
           f"{'open$':>8} {'cov':>6}  verdict")
     for d in a.dirs:
-        s = audit(d, now=now, cap=a.cap, since=since)
+        s = audit(d, now=now, cap=a.cap, since=since,
+                  settle_lag_hours=a.settle_lag_hours)
         if not s:
             print(f"{d:22s}  no state")
             continue
