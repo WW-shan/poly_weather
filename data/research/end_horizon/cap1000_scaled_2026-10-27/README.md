@@ -35,11 +35,17 @@ last-known-mid drawdown is **$80-$103 (8.0%-10.3% of capital)**; the
 cost-basis drawdown is **$59.50-$74.79 (6.0%-7.5%)**.  The flat `eq_mkt`
 fallback is not used for the risk verdict.
 
-Relative to the audited $5K cap-only rerun (+$3,314.42, 6.807c, last-mid
-maxDD $449.57), the $1K proportional profile retains **26.3% of profit**,
+Relative to the audited $5K cap-only rerun (s250, low250; +$3,314.42, 6.807c,
+last-mid maxDD $449.57), the $1K proportional profile retains **26.3% of profit**,
 **92.5% of unit edge**, and **22.9% of absolute drawdown**.  The percentage
 drawdown is slightly higher (10.3% vs 9.0%), which is expected from fixed
 minimum sizes; absolute loss is about one quarter.
+
+The $5K comparison is approximate rather than a pure size scaling: that rerun
+kept the s250 low sleeve at 250 shares, while this $1K profile uses B s150's
+low sleeve at 20 shares.  The q sleeve and the exposure-only cap change are
+the common part; the low-size difference is small in dollars but is not an
+exact one-variable comparison.
 
 No 30-day bootstrap is reported for this profile.  The four 120h windows
 overlap, so resampling unique city-date keys would double-count the same

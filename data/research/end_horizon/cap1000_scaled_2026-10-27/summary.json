@@ -112,7 +112,8 @@
     "edge_c": 6.807108920827202,
     "maxdd_last_mid": 449.56514489300116,
     "maxdd_last_mid_frac": 0.08991302897860023,
-    "profit_retained": 0.2631078791571585
+    "profit_retained": 0.2631078791571585,
+    "note": "Approximate comparison: $5K rerun used s250/low250; $1K profile uses B s150/low20. Common q sleeve and cap-only vs proportional scaling."
   },
   "audit": {
     "audited": 4,

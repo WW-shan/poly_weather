@@ -2,13 +2,13 @@
   "files": [
     {
       "path": "README.md",
-      "bytes": 3209,
-      "sha256": "edb890a74713dcb97357a2718cd6f574b100c7e3dfec936200043c67d26f7e58"
+      "bytes": 3561,
+      "sha256": "71f1492f6465b4003ef8b10a856265aae37ed31fa9ec176fdc1759c99685d2c9"
     },
     {
       "path": "summary.json",
-      "bytes": 4164,
-      "sha256": "3e4e04c9b7cafc24af2f4bc2967db9c54b329eb1ff7bb5ef5813b7288598e237"
+      "bytes": 4316,
+      "sha256": "6f1433bce41c4ab9b6d717ecd2dbb11e602e2198996a6e019932a6199a5315dc"
     },
     {
       "path": "logs/w1.log",
