@@ -1,12 +1,12 @@
 # PROJECT STATUS — 自动聚合(报告 -> 结论草稿的机器状态)
 
-- generated: 10-27 13:09:46
-- CONCLUSION-READY: no — criterion 1 direction not consistent (['2026-10-21T12:00:00Z', '2026-10-22T12:00:00Z'])
-- 已有 fold-in 草稿: finalize_2026-10-16.folded, finalize_2026-10-16.md, finalize_2026-10-17.folded, finalize_2026-10-17.md, finalize_2026-10-18.folded, finalize_2026-10-18.md, finalize_2026-10-19.folded, finalize_2026-10-19.md, finalize_2026-10-20.md, finalize_2026-10-21.md, finalize_2026-10-22.md, finalize_2026-10-23.md, finalize_2026-10-24.md, finalize_2026-10-25.md
+- generated: 10-27 14:48:57
+- CONCLUSION-READY: no — settlement coverage <100% (['2026-10-26T12:00:00Z'])
+- 已有 fold-in 草稿: finalize_2026-10-16.folded, finalize_2026-10-16.md, finalize_2026-10-17.folded, finalize_2026-10-17.md, finalize_2026-10-18.folded, finalize_2026-10-18.md, finalize_2026-10-19.folded, finalize_2026-10-19.md, finalize_2026-10-20.md, finalize_2026-10-21.md, finalize_2026-10-22.md, finalize_2026-10-23.md, finalize_2026-10-24.md, finalize_2026-10-25.md, finalize_2026-10-26.md
 
 ## 批次表(batch_summary 原始输出)
 ```
-completed batches: 12
+completed batches: 13
 
 cohort                    symL$     vgL$       ΔL   Δbatch     cov         cap%      crit1 pooled (n, model, market, t)   acc
 (symL$/vgL$/ΔL/Δbatch = live at one read, state-anchored, cohorts <= row; cov = settled/total.  Report-time realized is kept in --json only.)
@@ -22,6 +22,7 @@ cohort                    symL$     vgL$       ΔL   Δbatch     cov         cap
 2026-10-23T12:00:00Z   -1480.31  -1454.12    -26.19   +20.02  159/159 -49.88v-82.71                n=46 0.237v0.2049 t=1.05   6/6
 2026-10-24T12:00:00Z   -1512.28  -1596.57    +84.29  +108.73  135/135 -49.63v-83.09               n=52 0.1674v0.1445 t=0.89   6/6
 2026-10-25T12:00:00Z   -1537.28  -1640.06   +102.78   +13.53    30/30 -45.27v-66.75               n=32 0.2656v0.1701 t=3.07   6/6
+2026-10-26T12:00:00Z   -1745.12  -1966.99   +221.87  +118.88  198/219 -51.97v-90.22               n=27 0.0894v0.0113 t=2.03   6/6
   2026-10-14T12:00:00Z: VALUE GATE WINS ON CAPITAL
   2026-10-15T12:00:00Z: Brier 0.0623; dead-won@0.02 4/2509 locked-lost 0; SYMMETRIC WINS ON CAPITAL
   2026-10-16T12:00:00Z: Brier 0.0665; dead-won@0.02 2/609 locked-lost 0; SYMMETRIC WINS ON CAPITAL
@@ -34,8 +35,9 @@ cohort                    symL$     vgL$       ΔL   Δbatch     cov         cap
   2026-10-23T12:00:00Z: Brier 0.0679; dead-won@0.02 16/3351 locked-lost 0; SYMMETRIC WINS ON CAPITAL
   2026-10-24T12:00:00Z: Brier 0.0679; dead-won@0.02 16/3351 locked-lost 0; SYMMETRIC WINS ON CAPITAL
   2026-10-25T12:00:00Z: Brier 0.0676; dead-won@0.02 17/3366 locked-lost 0; SYMMETRIC WINS ON CAPITAL
+  2026-10-26T12:00:00Z: Brier 0.0675; dead-won@0.02 16/3337 locked-lost 0; SYMMETRIC WINS ON CAPITAL
 
-CONCLUSION-READY: no -- criterion 1 direction not consistent (['2026-10-21T12:00:00Z', '2026-10-22T12:00:00Z'])
+CONCLUSION-READY: no -- settlement coverage <100% (['2026-10-26T12:00:00Z'])
 FINAL-GATE (LEGACY A/B ONLY; NOT B): READY -- 6/6 batches; cohort sym 4 / vg 2; criterion1 7 batches; 方差主导,无法区分;干净批次自身方向不一致(冲突)
   note: this FINAL-GATE is the pre-registered 10-14..10-21 rule on data/shadow vs data/shadow_vg; it is NOT the B forward gate. Use `python3 scripts/live_combined.py --profile b --check-live-gates` for the live-money gate. CONCLUSION-READY also requires every completed cohort to settle and criterion-1 direction to be consistent.
 ```
@@ -53,8 +55,8 @@ FINAL-GATE (LEGACY A/B ONLY; NOT B): READY -- 6/6 batches; cohort sym 4 / vg 2; 
 - 2026-10-23T12:00:00Z: 159/159 (100%)  [.done ✓;草稿待人工折叠]
 - 2026-10-24T12:00:00Z: 135/135 (100%)  [.done ✓;草稿待人工折叠]
 - 2026-10-25T12:00:00Z: 30/30 (100%)  [.done ✓;草稿待人工折叠]
-- 2026-10-26T12:00:00Z: 167/219 (76%)
-- 2026-10-27T12:00:00Z: 0/163 (0%)
+- 2026-10-26T12:00:00Z: 198/219 (90%)  [.done ✓;草稿待人工折叠]
+- 2026-10-27T12:00:00Z: 0/175 (0%)
 - 2026-10-28T12:00:00Z: 0/27 (0%)
 
 ## 待办读数日程
