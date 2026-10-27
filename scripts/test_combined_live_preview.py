@@ -154,6 +154,17 @@ def test_order_size_is_floored_to_exchange_precision():
     assert intents[0]['size'] == 12.34
 
 
+def test_books_as_of_snapshot_are_causal():
+    state = {'_books_last': {
+        'old': {'ts': 90, 'no_bid': 0.9},
+        'now': {'ts': 100, 'no_bid': 0.91},
+        'future': {'ts': 101, 'no_bid': 0.92},
+        'stale': {'ts': 0, 'no_bid': 0.8},
+    }}
+    books = p.books_as_of(state, snapshot_ts=100, keep=300)
+    assert set(books) == {'old', 'now'}, books
+
+
 if __name__ == '__main__':
     test_configure_tail5()
     test_configure_b_profile()
@@ -163,4 +174,5 @@ if __name__ == '__main__':
     test_event_cap_drops_remainder_below_exchange_minimum()
     test_event_cap_scales_shared_sleeve_ownership()
     test_order_size_is_floored_to_exchange_precision()
+    test_books_as_of_snapshot_are_causal()
     print('combined live preview: OK')

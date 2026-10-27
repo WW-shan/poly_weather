@@ -386,6 +386,29 @@ def compare_rows_to_intervals(rows, intervals, price_tol=1e-6,
         price_tol=price_tol, size_tol=size_tol)
 
 
+def books_as_of(state, snapshot_ts, keep):
+    """Return only books visible at the paper quote snapshot.
+
+    ``_books_last`` is updated while a cycle runs.  A preview launched just
+    after the state write can therefore see a book timestamped after the
+    active intervals it is trying to reproduce.  Using that future book makes
+    the planner emit quotes the paper desk could not have quoted yet, so the
+    parity audit reports a false mismatch.
+    """
+    out = {}
+    for cond, book in (state.get('_books_last') or {}).items():
+        if not isinstance(book, dict):
+            continue
+        try:
+            ts = float(book.get('ts'))
+        except (TypeError, ValueError, OverflowError):
+            continue
+        if (math.isfinite(ts) and ts > 0 and ts <= snapshot_ts
+                and snapshot_ts - ts <= float(keep)):
+            out[cond] = book
+    return out
+
+
 def preview(state_dir, cfg=None):
     cfg = configure_tail5(cfg)
     live.HIGHEST_ONLY = True
@@ -395,9 +418,7 @@ def preview(state_dir, cfg=None):
               if iv.get('t1') is None]
     snapshot_ts = max([iv['t0'] for iv in active] or [time.time()])
     keep = float(cfg['book_keep'])
-    books = {cond: book for cond, book in
-             (state.get('_books_last') or {}).items()
-             if snapshot_ts - float(book.get('ts') or 0) <= keep}
+    books = books_as_of(state, snapshot_ts, keep)
     _uni, tok, vol, tick = shadow.load_universe()
     tok, vol, tick = shadow.highest_only_filter(_uni, tok, vol, tick)
     pys = shadow.load_pyes()[0] if shadow.GATE else {}

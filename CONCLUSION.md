@@ -25,7 +25,7 @@
 > 舍入），其他研究臂的 3,210 个历史重复组已单独标为非决策证据，2 个无
 > events 的空账本已移入隔离区；8 个后写入的错误缓存已隔离（最后 3 个来自旧
 > adjudicate 进程，已用新代码重启），p_yes 账本按加载器
-> 语义去掉 3,200,308 条重复行。全量回归 **562 passed**。旧 resolutionfix
+> 语义去掉 3,200,308 条重复行。全量回归 **563 passed**。旧 resolutionfix
 > 证据隔离到
 > `_quarantine_2026-10-27/pre_settlementfix/`，更早 gracesettle 在
 > `_quarantine_2026-10-27/pre_resolutionfix/`，tickprovenance 在
@@ -33,7 +33,7 @@
 > 旧 1x B paper 账本隔离到 `_quarantine_2026-10-27/pre_queue_mult_1x/`，
 > 新 B paper 以 `queue_mult=2.0` 启动且 parity 通过；09:59 CST 已有
 > **34 笔前向成交 / 13 个持仓**，独立 fills 审计 0 违规，`_mid_hist` 已持久化，
-> 报价预览 **82/82 行 exact**；`final_audit` 只剩 forward gate
+> 报价预览 **93/93 行 exact**（10:05 CST）；`final_audit` 只剩 forward gate
 > 和 CONCLUSION_READY 两项失败。仍 **NO-GO、不上真钱、不上杠杆、不改参数**。
 
 > **2026-10-27 01:55 CST 数据清理收口（历史）：** 活跃树再扫 30,857 个
@@ -981,8 +981,8 @@ pairfix 目录保留在同级 `pre_*` 目录。
   44 个累计持仓（40 未平仓），库存成本 $2,509.95、realized +$37.70、
   market equity -$371.36，不能并入新 gate 样本。新 B paper PID 64448 使用
   `queue_mult=2.0 / config_version=2`，当前 **34 fills / 13 个持仓**，库存
-  成本 $744.81、realized +$0.38；2026-10-27 09:59 CST 的报价计划 parity 为
-  **82/82 行 exact**（missing/extra 0/0，off-grid/undersized/price-snapped
+  成本 $744.81、realized +$0.38；2026-10-27 10:05 CST 的报价计划 parity 为
+  **93/93 行 exact**（missing/extra 0/0，off-grid/undersized/price-snapped
   0/0）。样本仍远未达到 gate，fill-level 前向 parity 仍待真实 live 成交。
 - 新 B 120h gate 未过：**2026-10-31T19:17:25Z / 2026-11-01 03:17:25 CST**。
 - 新 B 30d gate 未过：**2026-11-25T19:17:25Z / 2026-11-26 03:17:25 CST**。

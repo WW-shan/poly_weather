@@ -11,13 +11,15 @@ Polymarket 天气预测市场的量化研究。参考账户
 > 同样 0 错误。canonical B 决策账本 0 real/stale mismatch、0 bad event、
 > 0 duplicate fill（5 组仅浮点舍入）；09:59 CST 的 34 笔 paper fills 独立审计
 > 0 违规。`audit_replay.py` 对 37 个冻结窗重新执行完整审计，仍 **37/37、0
-> errors**；全量回归 **562 passed**。
+> errors**；全量回归 **563 passed**。
 > 本轮还修了一个 paper/live 对齐 bug：paper 的 3h `_mid_hist` 只存在内存，
 > 预览/重启会读到过期 prewarm，导致 q sleeve 的 stable-3h 过滤把 76 行报价
 > 全部丢掉，出现 11 vs 87 的假 parity。现在 `_mid_hist` 随 paper state 持久化，
 > dry-run 也会复制 paper 历史；B paper 已于 09:58:15 CST 平滑重启到新代码
 > （PID 64448，配置指纹/时钟不变），状态含 1,091 个条件的中间价历史，预览为
-> **82/82 行 exact**、off-grid/undersized/price-snapped 全 0。
+> **93/93 行 exact**（10:05 CST）、off-grid/undersized/price-snapped 全 0。
+> 预览还改为只使用 `book.ts <= paper snapshot_ts` 的盘口，避免把下一轮盘口
+> 用来复现上一轮报价的因果性错误。
 > 清理动作：两份已明确作废的结算快照 `resolution_20261026T0450Z`（漏 Kuala
 > Lumpur 30C）和 `resolution_20261026T1958Z`（漏 Houston 82-83F）已移出
 > `_frozen/`，活跃冻结结算输入只保留完整的
@@ -68,7 +70,7 @@ Polymarket 天气预测市场的量化研究。参考账户
 > 仅 1 组浮点舍入；其他研究臂的 3,210 个历史重复组和 14,936 个舍入组
 > 已单独标为非决策证据，2 个无 events 的空账本移入
 > `_quarantine_2026-10-27/orphan_state_2026-10-27/`。全量回归
-> **562 passed**。仍 **NO-GO、不上真钱、不上杠杆、不改参数**。
+> **563 passed**。仍 **NO-GO、不上真钱、不上杠杆、不改参数**。
 
 > **2026-10-22 重要更正：该账户不是盈利基准。** 资料页的 +$39.65K 是 realized-only（页面 tooltip 明确排除未平仓浮亏）；
 > 把 10,500 个未平仓 YES 尾巴按 `realizedPnl + cashPnl` 计入后，真实净盈亏是
@@ -448,9 +450,9 @@ fail closed。冻结快照中唯一一个连续 500 行块属于 Toronto 17°C�
 **4,515/4,515 笔成交 tick 一致、0 缺失、0 笔 paper 不可见迟到成交**；
 新增 maker 报价簿时间/bid-ask、print side/leg、逐钱包 print 容量、
 逐钱包 sweep 成交价、sleeve 分配守恒和未知 cause 校验后仍为 0 errors；
-新增末态现金对账后仍为 0 errors；全量回归 **562 passed**；
+新增末态现金对账后仍为 0 errors；全量回归 **563 passed**；
 B 结算彩排五路对账通过（34 条件，pay $1,948.07）。
-2026-10-27 09:59 CST 的 B paper/live 只读复核为 **82/82 行 exact**
+2026-10-27 10:05 CST 的 B paper/live 只读复核为 **93/93 行 exact**
 （missing/extra 0/0，off-grid/undersized/price-snapped 0/0，预算和 $500
 event cap 通过）。旧 1x/mixed-config paper
 账本已经停止并隔离；新 B paper

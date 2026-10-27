@@ -18126,13 +18126,15 @@ coverage=1.0 的数字全部降级为上限对照。
   预览恢复为 98/98 行 exact，确认这是唯一差异来源。
 - **修复：** `shadow.save_state()` 现在持久化 `_mid_hist`；
   `live_combined.load_shadow_inventory()` 在 dry-run 每轮复制 paper 的
-  `_mid_hist`。新增两个回归：paper state 重启后保留历史、dry-run 复用
-  paper 历史。B paper 于 09:58:15 CST 平滑重启（PID 64448），参数、配置
+  `_mid_hist`；预览只使用 `book.ts <= paper snapshot_ts` 的盘口，避免把
+  下一轮盘口用于上一轮报价的因果性错误。新增三个回归：paper state 重启后
+  保留历史、dry-run 复用 paper 历史、预览盘口因果性。B paper 于 09:58:15
+  CST 平滑重启（PID 64448），参数、配置
   指纹和 gate 时钟不变；重启后 state 含 1,091 个条件 / 19,297 个历史点。
-  09:59 CST 预览为 **82/82 行 exact**，off-grid/undersized/price-snapped
+  10:05 CST 预览为 **93/93 行 exact**，off-grid/undersized/price-snapped
   全 0；`audit_fills.py` 对 34 笔成交 0 违规，`ledger_audit` 0 mismatch。
 
-验证：全量回归 **562 passed**，`compileall`、`git diff --check` 通过；
+验证：全量回归 **563 passed**，`compileall`、`git diff --check` 通过；
 37 个冻结窗的 `audit_replay.py` 仍为 **37/37、0 errors**；`final_audit.py`
 为 **NOT READY（2 项失败：live forward gates、live conclusion ready）**，
 B fill replay 已 PASS。仍 **NO-GO、不上真钱、不上杠杆、不改参数**。

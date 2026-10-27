@@ -738,8 +738,8 @@ python3 scripts/live.py \
 
 ## 2026-10-27 B 执行层审计状态（当前）
 
-- B 的 paper/live 报价计划已经逐行对齐：2026-10-27 09:59 CST 的只读复核为
-  **82/82 行 exact**，`row_parity exact=true`、`kept_parity exact=true`，
+- B 的 paper/live 报价计划已经逐行对齐：2026-10-27 10:05 CST 的只读复核为
+  **93/93 行 exact**，`row_parity exact=true`、`kept_parity exact=true`，
   missing/extra 0/0，off-grid/undersized/price-snapped 0/0，预算和 $500
   event cap 均通过。`_mid_hist` 已持久化到 paper state，dry-run 会复用
   paper 的 3h 中间价历史；fill-level 前向 parity 仍待真实 live 成交样本。

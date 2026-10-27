@@ -20,10 +20,10 @@
 > `_quarantine_2026-10-27/pre_gracesettle/`。旧 1x B paper 账本隔离到
 > `_quarantine_2026-10-27/pre_queue_mult_1x/`，新 B paper 于 03:16:55 CST
 > 以 `queue_mult=2.0 / config_version=2` 从空账本启动，`paper_config_ok=true`
-> 且报价行 parity exact。新账本目前 **34 fills / 13 个持仓**，09:59 CST
-> 的预览为 **82/82 行 exact**；`final_audit.py` 为 **NOT READY（2 项失败：
+> 且报价行 parity exact。新账本目前 **34 fills / 13 个持仓**，10:05 CST
+> 的预览为 **93/93 行 exact**；`final_audit.py` 为 **NOT READY（2 项失败：
 > live forward gates、live conclusion ready）**，B fill replay 已 PASS。
-> 120h/30d 前向 gate 与 `CONCLUSION_READY` 仍未过；全量回归 **562
+> 120h/30d 前向 gate 与 `CONCLUSION_READY` 仍未过；全量回归 **563
 > passed**。仍 **NO-GO、
 > 不上真钱、不上杠杆、不改参数**。
 
@@ -99,8 +99,8 @@
   3-of-3**、72h 宽限 OOS **+$332.64 / 7.783c / 3-of-3** 只是结算宽限
   敏感性，不是 120h 已实现。24h 窗口对 B 太短，
   正式裁决仍看 120h/30d 前向 gate。
-- **执行 parity：** 2026-10-27 09:59 CST 的只读复核中，
-  `combined_live_preview.py --profile b` 与 B 影子活动报价 **82/82 行完全
+- **执行 parity：** 2026-10-27 10:05 CST 的只读复核中，
+  `combined_live_preview.py --profile b` 与 B 影子活动报价 **93/93 行完全
   一致**，missing/extra 0/0，off-grid/undersized/price-snapped 0/0，预算与
   事件 cap PASS；`live_combined.py --profile b --show-config` 参数一致。
   `_mid_hist` 已随 paper state 持久化，dry-run 复用 paper 历史；fill-level
