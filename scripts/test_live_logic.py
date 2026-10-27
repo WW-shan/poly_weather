@@ -519,6 +519,10 @@ def test_state_persistence():
         live.save_state({'last_trade_ts': 5, 'quoted_tokens': ['a'],
                          'tok_pairs': {'a': 'b'}})
         assert json.load(open(live.STATE_PATH))['last_trade_ts'] == 5
+        live.save_state({'last_trade_ts': 5,
+                         '_mid_hist': {'c1': [[100, 0.91], [200, 0.92]]}})
+        assert live.load_state()['_mid_hist'] == {
+            'c1': [[100, 0.91], [200, 0.92]]}
         assert not glob.glob(live.STATE_PATH + '.*.tmp'), "leftover tmp file"
         open(live.STATE_PATH, 'w').write('{ truncated')
         assert live.load_state() == {'last_trade_ts': 0}
@@ -536,7 +540,7 @@ def test_state_persistence():
 
 def test_state_structure_fails_closed():
     """A parseable state with wrong field types must not become empty inventory."""
-    import glob, tempfile
+    import glob, json, tempfile
     d = tempfile.mkdtemp()
     keep, live.STATE_PATH = live.STATE_PATH, os.path.join(d, 'live_state.json')
     try:
@@ -548,6 +552,27 @@ def test_state_structure_fails_closed():
             assert exc.code == 2
         else:
             raise AssertionError('structurally invalid live state was accepted')
+        assert os.path.exists(live.STATE_PATH)
+        assert live.load_state(strict=False) == {'last_trade_ts': 0}
+        assert glob.glob(live.STATE_PATH + '.corrupt-*')
+        for name in glob.glob(live.STATE_PATH + '.corrupt-*'):
+            os.remove(name)
+        try:
+            live.save_state({'last_trade_ts': 0,
+                             '_mid_hist': {'c1': [[100, 1.2]]}})
+        except ValueError:
+            pass
+        else:
+            raise AssertionError('invalid live mid history was persisted')
+        with open(live.STATE_PATH, 'w') as fh:
+            json.dump({'last_trade_ts': 0, '_mid_hist': {'c1': [[100, 1.2]]}},
+                      fh)
+        try:
+            live.load_state(strict=True)
+        except SystemExit as exc:
+            assert exc.code == 2
+        else:
+            raise AssertionError('invalid live mid history was accepted')
         assert os.path.exists(live.STATE_PATH)
         assert live.load_state(strict=False) == {'last_trade_ts': 0}
         assert glob.glob(live.STATE_PATH + '.corrupt-*')

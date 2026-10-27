@@ -313,6 +313,30 @@ def _live_scalar(value):
     return isinstance(value, (str, int, float)) and not isinstance(value, bool)
 
 
+def _clean_mid_hist(hist):
+    """Validate and compact the 3h NO-mid history stored in live state."""
+    if not isinstance(hist, dict):
+        raise ValueError('state._mid_hist is not an object')
+    out = {}
+    for cond, points in hist.items():
+        if not isinstance(cond, str) or not isinstance(points, (list, tuple)):
+            raise ValueError('state._mid_hist has an invalid entry')
+        clean = []
+        for point in points[-24:]:
+            if not isinstance(point, (list, tuple)) or len(point) != 2:
+                raise ValueError('state._mid_hist point is invalid')
+            ts, mid = point
+            if (not isinstance(ts, (int, float)) or isinstance(ts, bool)
+                    or not math.isfinite(float(ts)) or float(ts) < 0
+                    or not isinstance(mid, (int, float)) or isinstance(mid, bool)
+                    or not math.isfinite(float(mid)) or not 0.0 <= float(mid) <= 1.0):
+                raise ValueError('state._mid_hist point is invalid')
+            clean.append([int(ts), float(mid)])
+        if clean:
+            out[cond] = clean
+    return out
+
+
 def _validate_live_state(st):
     """Reject a parseable-but-structurally-invalid live state.
 
@@ -354,6 +378,9 @@ def _validate_live_state(st):
         value = st['quoted_tokens']
         if not isinstance(value, list) or not all(_live_scalar(v) for v in value):
             raise ValueError('state.quoted_tokens is invalid')
+
+    if '_mid_hist' in st:
+        _clean_mid_hist(st['_mid_hist'])
 
     for key in ('tok_pairs', '_books_last', '_end'):
         if key not in st:
@@ -417,11 +444,12 @@ def save_state(st):
     d = os.path.dirname(STATE_PATH)
     if d:
         os.makedirs(d, exist_ok=True)
-    # _mid_hist is a 3h warm-up cache (hundreds of conds); persisting it every
-    # cycle would write tens of MB/min.  Keep it in memory; a restart simply
-    # re-warms for 3h before the stability gate lets quotes through.
-    pmlib.atomic_write_json(STATE_PATH, {k: v for k, v in st.items()
-                                         if k != '_mid_hist'})
+    # Persist the 3h NO-mid history so a live restart has the same stable-3h
+    # input as paper.  update_mid_hist bounds each condition to 24 points.
+    payload = dict(st)
+    if '_mid_hist' in payload:
+        payload['_mid_hist'] = _clean_mid_hist(payload['_mid_hist'])
+    pmlib.atomic_write_json(STATE_PATH, payload)
 
 
 def _ts(x):
