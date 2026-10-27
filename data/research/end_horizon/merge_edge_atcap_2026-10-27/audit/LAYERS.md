@@ -98,6 +98,7 @@ Status: **PASS for config; fill evidence PENDING**.
 
 - quote-plan row parity: exact, 0 missing/extra;
 - kept parity: exact, 0 missing/extra;
+- observed live checks reached 6/6 rows; the 15:40 archived snapshot is 4/4;
 - `paper_config_ok=true`;
 - budget and shared event caps OK;
 - fill audit: 0 violations (0 fills, so fill-level parity remains open).

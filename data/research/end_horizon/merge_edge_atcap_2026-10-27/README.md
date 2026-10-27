@@ -130,7 +130,8 @@ The live/preview layer is checked separately in `parity/`:
 
 - `b250_atcap3c_quote_plan.json` and
   `paper_live_parity_2026-10-27T1540Z.json`: quote-plan row/kept parity
-  exact (4/4, 0 missing/extra), `paper_config_ok=true`, budget/event caps OK;
+  exact (4/4 at the 15:40 snapshot; 6/6 in an earlier live check,
+  0 missing/extra), `paper_config_ok=true`, budget/event caps OK;
 - `live_gate_2026-10-27T1526Z.json`: only the 120h forward gate and the
   project-level conclusion remain red; no live fill exists yet.
 

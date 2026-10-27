@@ -1249,7 +1249,8 @@ target 窗口继续使用结束日文件 + 半开 `[start,end)`；10-17T12:00Z
 **live/preview**：修复 at-cap 配置未传播到 `LOW_CFG` 和 paper v2 flat
 fingerprint 的断点；新增 `b250_atcap3c` profile、watchdog/forward gate
 注册。独立 paper arm 于 **2026-10-27T15:26:42Z** 首次非零报价；首轮
-quote-plan parity **exact（4/4，0 missing/extra）**，`paper_config_ok=true`。
+quote-plan parity **exact（运行中 6/6，15:40 快照 4/4；0 missing/extra）**，
+`paper_config_ok=true`。
 当前 0 fills；成交级 parity 仍 pending。
 
 **下一步**：72h 决策点 **2026-10-30T15:26:42Z**，120h 正式 gate

@@ -18965,7 +18965,8 @@ paper state 的 flat fingerprint 也没有记录这两个字段。现已：
 
 独立 paper arm：
 `data/shadow_combined_q200_tail5_low_m3_s250_atcap3c_lowfirst_8095`。
-首轮 quote-plan parity 为 **6/6 exact，0 missing/extra**；
+运行中 quote-plan parity 曾达到 **6/6 exact，0 missing/extra**
+（15:40 快照为 4/4 exact）；
 `paper_config_ok=true`，live gate 只因 120h gate 未到期和 conclusion
 未 ready 而拒绝。当前尚无 fill，成交级 parity 仍 open。
 
