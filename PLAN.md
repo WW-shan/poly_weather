@@ -2461,3 +2461,56 @@ $1K 等比缩尺宽松 6 窗最终结算：**+$336.86 / 512 fills / 5,496.45 股
 - 30d 后才讨论 $2.5K/$5K；不上杠杆。
 
 **当前仍 NO-GO。**
+
+## 2026-10-28 00:xx CST low90 扩带否决后的计划
+
+### 实验结果
+
+- low85 at-cap 3c（2× clean-six）：+$1,359.66，merge/buy 4.81%，edge
+  7.063c；
+- low90 baseline（2×）：+$1,163.36，edge 5.167c；
+- low90 at-cap 3c（2×）：+$1,550.61，edge 5.517c，b20 **-$69.93**；
+- low90 at-cap 3c（4×）：+$1,283.14，edge 6.491c，b20 **-$120.57**。
+
+low90 的绝对额更高，但主要是低带裸 NO 从 9,288 股增到 18,705 股；
+merged 只从 927 股增到 1,254 股，merge/buy 反而下降。相对 low85 的
+六窗增量 t 0.31、CI 跨零，b20 负尾在 2×/4× 都存在，因此 **low90 否决**。
+
+### 已完成验证
+
+1. 2×/4× low90 共 18 个 payload、q-at-cap 4 个、pair-init 1 个 pilot
+   通过 `audit_replay.py`；累计 **104/104，0 errors**。
+2. 冻结 tape/resolution **12/12 SHA-256 OK**；新 payload settlement
+   coverage 1.0、unknown cost 0。
+3. 全量测试 **635 passed**；没有新增策略代码或 live profile。
+
+### 目标式 pair engine 的新方向
+
+目标的长期稳定性主要来自 pair-lock，而不是我们的 residual edge：
+clean-six 的 pair lock 六窗全正；长期 6 个月总净利约 +$32.5K，其中配对
+约 +$169.5K，但裸 YES/裸 NO/open 残仓合计约 −$137K；8–10 月剔除每月
+top1% 条件后整体转负。目标不是纯无风险 merge，而是“双边小单 pair 引擎
++ 尾部赢单 − 裸腿失血”。
+
+我们的 low85 at-cap 则相反：merge 只有 +$37.74，residual 结算
++$1,321.92；残腿单位 edge 约 7.21c/股，高于 pair 的 4.07c/股。强行
+增加 merge 会挤掉更赚钱的残腿，low90 已经验证了这一点。
+
+因此下一项研究不是继续给 carry 臂加 merge，而是单独预注册目标式
+pair engine：约 5 股小单、广覆盖、双边被动报价、pair cost ≤0.98、
+残腿价格带和事件上限约束，逐月检查 pair lock、残腿 P&L、2×/4× FIFO、
+maxDD 以及剔除 top1% 条件后的表现。未通过前不进入 live。
+
+### 下一步
+
+1. 不再扫 low90、q-at-cap、pure pair-only、pair-init cheap YES；这些只保留
+   为负证据。
+2. 继续观察 low85 at-cap 独立 paper 臂：
+   72h `2026-10-30T15:26:42Z`，120h `2026-11-01T15:26:42Z`。
+3. 每笔 fill 核对 interval/price/size/event cap/post-only，并做
+   paper/live 成交级 parity；当前仍 0 fill。
+4. settlement coverage 必须 ≥95%；不用 mark 或低覆盖 cohort 代替结算。
+5. 前向 gate 通过前，不上真钱；通过后仍只从 $1K/event $67 开始，
+   不加杠杆，不因低90的绝对额上升而扩大首笔。
+
+**当前仍 NO-GO。**

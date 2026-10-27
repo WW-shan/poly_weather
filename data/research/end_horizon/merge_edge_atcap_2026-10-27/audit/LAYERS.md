@@ -57,11 +57,17 @@ payloads and checks:
 
 The audit does not call the replay accounting functions.
 
-Status: **81/81 payloads, 0 errors**:
+Status: **81/81 payloads, 0 errors** for the original at-cap/dose evidence,
+plus **12/12** low90 2x, **6/6** low90 4x, **4/4** q-at-cap pilot, and
+**1/1** pair-init pilot.  The current total is **104/104, 0 errors**:
 
 - `audit_all.json`: 57 (baseline + at-cap + 4x + 1K + s300 + robustness + pilot);
 - `audit_s150.json`: 12 (s150 baseline/at-cap);
-- `audit_cap1000_q4.json`: 12 ($1K baseline/at-cap at 4x FIFO).
+- `audit_cap1000_q4.json`: 12 ($1K baseline/at-cap at 4x FIFO);
+- `audit_low90.json`: 12 (low90 baseline/at-cap at 2x);
+- `audit_low90_4x.json`: 6 (low90 at-cap at 4x);
+- `audit_q_pilots.json`: 4 (q-at-cap and 0c-control pilots).
+- `audit_pairinit.json`: 1 (cheap-YES pair-init smoke on b15).
 
 ## L4. Quote-engine invariants
 
@@ -132,3 +138,42 @@ Status: **PENDING (expected; not a failure)**.
   capacity effect.
 - No real-money GO until forward gates, settlement coverage, and fill-level
   parity pass.
+
+## L9. Low90 expansion audit (rejected)
+
+The low90 extension was run as a separate single-variable test:
+
+- low band max leg changed from 0.85 to 0.90;
+- baseline and at-cap 3c variants both run on the clean-six windows;
+- 2x and 4x FIFO stresses run;
+- same frozen tape, final settlement cutoff, half-open windows, and paper
+  arrival filter as the primary evidence.
+
+All 18 low90 payloads pass the independent audit.  The economic result is
+negative for the extension: low90 at-cap has 18,704.93 low-NO shares versus
+9,288.14 for low85 at-cap, but only 1,253.98 merged shares versus 926.60.
+Unit edge falls from 7.063c to 5.517c at 2x and from 7.835c to 6.491c at 4x.
+The b20 window is -$69.93 at 2x and -$120.57 at 4x, versus +$387.78 and
++$178.04 for low85 at-cap.  The tail is concentrated in Miami (-$272.01) and
+Karachi (-$263.88).
+
+Status: **REJECTED as a candidate; audited as negative evidence**.
+
+## L10. Merge intensity is not a risk-free substitute for edge
+
+A pair completed at total cost `c < 1` has locked payoff `1 - c` and does not
+depend on the outcome probability.  That does not make the whole strategy
+outcome-independent:
+
+- the first leg is naked until completion and still has winner probability;
+- the completion may never arrive, leaving residual inventory;
+- paying a higher price for completion reduces or can eliminate `1 - c`;
+- forced completion volume consumes shared inventory and can crowd out
+  better edge.
+
+The target's clean-six has 24.37% merged/buy but residual -$61.70.  Our
+low85 at-cap is still settlement-dominant (merge P&L only 2.78% of total).
+Prior high-merge experiments reached 18% merged/buy but earned +$1,352 /
+3.03c / 5-of-7, below the low-merge baseline +$1,569 / 3.97c / 6-of-7; pure
+pair-only was also worse.  Increasing merge ratio without improving residual
+selection and completion cost is therefore not a valid risk-reduction claim.

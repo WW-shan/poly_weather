@@ -1260,3 +1260,47 @@ gate + settlement coverage + fill-level parity，且只从 $1K/event cap $67
 
 **当前判定：NO-GO。** at-cap 是历史上有效的 hybrid 执行增量，不是目标
 merge 策略的复制；目标 merge 主导、我们 edge 主导的结构没有改变。
+
+### 2026-10-28 00:xx CST low90 扩带否决与 merge 风险复核
+
+**低90 六窗**：low90 baseline **+$1,163.36 / 5.167c**，low90 at-cap
+3c **+$1,550.61 / 5.517c**；绝对值高于 low85 at-cap 的
+**+$1,359.66 / 7.063c**，但单位 edge 更低。low90 相对 low85 的增量
+均值只有 +$31.82，t **0.31**，CI 跨零；b20 为 **-$69.93**，而 low85
+at-cap 为 **+$387.78**。4× FIFO 下 low90 b20 进一步到 **-$120.57**。
+
+**机制**：low90 把 low NO 从 **9,288 股**推到 **18,705 股**，merged
+只从 **927 股**到 **1,254 股**，merge/buy 从 4.81% 降到 4.46%。它增加的
+是裸 NO 事件风险，不是配对锁利。Miami **-$272.01**、Karachi
+**-$263.88** 是 b20 的主要负事件。
+
+**更多 merge 不是自动降险**：目标 clean-six merged/buy 24.37%，但
+residual 仍是 **-$61.70**；早期高 merge（18% merged/buy）实验只有
+**+$1,352 / 3.03c / 5-of-7**，低于低 merge 基准
+**+$1,569 / 3.97c / 6-of-7**。已完成的 pair 锁住 `1-c`，但首腿仍需
+结算概率，补腿可能不来，强行抬价还会压缩 `1-c`。b15 pure pair-only
+**+$308.91** 低于 baseline **+$351.03**。
+
+**目标的长期稳定性要拆开**：clean-six 的 pair lock 六个窗口全正
+（+$170.94/+$129.65/+$27.47/+$240.42/+$241.85/+$176.56），但 total
+只有 4/6 正；长期 6 个月净额约 **+$32.5K**，其中配对约 **+$169.5K**，
+裸 YES **−$39.1K**、裸 NO **−$83.6K**、open 残仓 **−$14.3K**。8–10 月
+剔除每月 top1% 条件后整体约 **−$5.7K/−$10.2K/−$10.8K**。所以目标是
+“配对引擎 + 尾部赢单 − 裸腿失血”的净结果，不是纯无风险 merge。
+
+我们 low85 at-cap 的 pair P&L 每个窗口也为正，但合计只有 **+$37.74**；
+residual 结算 **+$1,321.92**；pair / merged share 约 **4.07c**，residual
+/ residual share 约 **+7.21c**。我们的 P&L 确实更依赖 residual edge，
+长期稳定性尚未证明；但把当前低带 NO 臂强行改成更多 merge，历史上已经
+降低 edge、放大尾部。需要单独做目标式双边小单 pair engine，而不是在
+当前 carry 臂上继续降补腿价。b15 的 cheap-YES pair-init pilot 也失败：
+total **$363.18 → $262.24**、merged **205.61 → 127.52 股**，说明目标
+的 merge 还依赖选腿、队列和补腿节奏，不能只靠放开 YES 下限。
+
+**验证**：low90 2×/4× 18 个、q-at-cap 4 个、pair-init 1 个新 payload
+全部通过独立审计；累计 **104/104，0 errors**；冻结输入 **12/12 SHA-256 OK**；全量测试
+**635 passed**。没有新增代码或 live profile。
+
+**决策**：否决 low90；保留 **low85 at-cap 3c（b250_atcap3c）** 作为唯一
+历史/前向候选。继续等 72h/120h gate、成交级 paper/live parity 和
+settlement coverage。**当前仍 NO-GO，不上真钱、不上杠杆。**

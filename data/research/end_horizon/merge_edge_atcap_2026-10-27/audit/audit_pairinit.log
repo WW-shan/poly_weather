@@ -1,0 +1,4 @@
+late-print audit: 32,082 keys from data/research/_frozen/tape_20261025T1850Z/gt.jsonl
+independent book evidence: conditions=104 marks=104 quotes=153 series=104
+[OK] data/research/end_horizon/merge_edge_atcap_2026-10-27/raw/pilot_b15/pairinit_low0.json
+audited=1 failed=0

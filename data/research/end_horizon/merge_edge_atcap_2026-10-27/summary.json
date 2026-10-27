@@ -222,11 +222,107 @@
     "atcap_2c": 358.81615174099994,
     "atcap_3c": 363.18444610099993,
     "pair_only_3c": 308.9053727199999,
-    "conclusion": "pure pair-only is worse than baseline; the positive result requires keeping the NO quote engine and improving completion fills"
+    "pairinit_low0": {
+      "fills": 223,
+      "buy_shares": 4043.640282,
+      "merged_shares": 127.521579,
+      "merge_pnl": 5.23783,
+      "settle_pnl": 257.00417,
+      "total": 262.242001
+    },
+    "conclusion": "pure pair-only and cheap-YES pair-init are both worse than baseline; the positive result requires keeping the NO quote engine and improving completion fills"
   },
   "robustness_low_coverage_windows": {
     "b14": {"baseline": 167.0695532000001, "atcap_3c": 167.62955320000003, "increment": 0.5599999999999454, "fresh_coverage": 0.582},
     "b17": {"baseline": 182.26416821000004, "atcap_3c": 227.78018377, "increment": 45.51601555999997, "fresh_coverage": 0.674}
+  },
+  "low90_merge_risk": {
+    "scope": "clean-six; low max leg 0.90; at-cap 3c; 2x and 4x FIFO",
+    "clean6_2x": {
+      "low90_baseline": {
+        "fills": 674,
+        "buy_shares": 22513.892,
+        "merged_shares": 586.699,
+        "merge_pnl": 21.721,
+        "settle_pnl": 1141.645,
+        "total": 1163.365,
+        "edge_c": 5.1673,
+        "windows": [508.413341419, 215.394010701, 319.728393618, 81.759861158, 50.590446228, -12.520899058]
+      },
+      "low90_atcap3c": {
+        "fills": 835,
+        "buy_shares": 28108.692,
+        "merged_shares": 1253.976,
+        "merge_pnl": 54.379,
+        "settle_pnl": 1496.229,
+        "total": 1550.608,
+        "edge_c": 5.5165,
+        "windows": [590.235301049, 317.537471133, 512.190570493, 159.493204018, -69.929797462, 41.081007521],
+        "maxdd_mkt_max": 1285.53
+      },
+      "low85_atcap3c": {
+        "fills": 662,
+        "buy_shares": 19251.675,
+        "merged_shares": 926.601,
+        "merge_pnl": 37.739,
+        "settle_pnl": 1321.922,
+        "total": 1359.661,
+        "edge_c": 7.0626,
+        "windows": [363.184446101, 269.933261531, 327.587274352, 88.901181663, 387.779619948, -77.724771958],
+        "maxdd_mkt_max": 1128.10
+      },
+      "increment_low90_atcap_vs_low90_baseline": {
+        "total": 387.243,
+        "windows": [81.822, 102.143, 192.462, 77.733, -120.520, 53.602],
+        "positive_windows": 5,
+        "mean": 64.540,
+        "sd": 102.584,
+        "t": 1.541,
+        "t_95ci": [-43.115, 172.196]
+      },
+      "increment_low90_atcap_vs_low85_atcap": {
+        "total": 190.947,
+        "windows": [227.051, 47.604, 184.603, 70.592, -457.709, 118.806],
+        "positive_windows": 5,
+        "mean": 31.824,
+        "sd": 249.165,
+        "t": 0.313,
+        "t_95ci": [-229.658, 293.307]
+      },
+      "mechanism": {
+        "low_no_shares_low85_atcap": 9288.14,
+        "low_no_shares_low90_atcap": 18704.93,
+        "low_yes_shares_low85_atcap": 378.03,
+        "low_yes_shares_low90_atcap": 833.16,
+        "merged_shares_low85_atcap": 926.601,
+        "merged_shares_low90_atcap": 1253.976
+      },
+      "b20_event_losses": {
+        "miami": -272.01,
+        "karachi": -263.88
+      }
+    },
+    "clean6_4x": {
+      "low90_atcap3c": {
+        "fills": 510,
+        "buy_shares": 19769.124,
+        "merged_shares": 738.164,
+        "total": 1283.135,
+        "edge_c": 6.4906,
+        "windows": [432.500282831, 349.292492553, 441.545119675, 58.333982954, -120.571903587, 122.034656940],
+        "maxdd_mkt_max": 909.76
+      },
+      "low85_atcap3c": {
+        "fills": 385,
+        "buy_shares": 13431.806,
+        "merged_shares": 551.328,
+        "total": 1052.342,
+        "edge_c": 7.8347,
+        "windows": [308.365486976, 320.554253793, 197.823354875, 18.028955114, 178.039859003, 29.530166330],
+        "maxdd_mkt_max": 786.50
+      }
+    },
+    "verdict": "REJECT low90: more low-NO volume did not convert into enough merged shares, lowered edge, and worsened the b20 tail at both 2x and 4x.  Keep low85 at-cap 3c as the only forward candidate."
   },
   "target_merge_edge_decomposition": {
     "clean6": {
@@ -261,12 +357,24 @@
     "cap1000_q4_path": "audit/audit_cap1000_q4.json",
     "cap1000_q4_payloads": 12,
     "cap1000_q4_failed": 0,
-    "total_payloads": 81,
+    "low90_path": "audit/audit_low90.json",
+    "low90_payloads": 12,
+    "low90_failed": 0,
+    "low90_4x_path": "audit/audit_low90_4x.json",
+    "low90_4x_payloads": 6,
+    "low90_4x_failed": 0,
+    "q_pilots_path": "audit/audit_q_pilots.json",
+    "q_pilots_payloads": 4,
+    "q_pilots_failed": 0,
+    "pairinit_path": "audit/audit_pairinit.json",
+    "pairinit_payloads": 1,
+    "pairinit_failed": 0,
+    "total_payloads": 104,
     "total_failed": 0,
     "checks": "independent fills, buys, merges, settlement, marks, quote-book causality, tick causality, event cap, and source/config fingerprints"
   },
   "verdict": {
-    "atcap": "historically positive in 6/6 at 2x and 5/6 at 4x; statistically suggestive, not established",
+    "atcap": "low85 at-cap is historically positive in 6/6 increments at 2x and 5/6 at 4x; statistically suggestive, not established; low90 is rejected",
     "mechanism": "not pure merge alpha: completion fills plus higher low-NO capacity; merge remains only about 2.8% of total P&L",
     "target_comparison": "target remains merge-dominant; our edge remains settlement-dominant; no claim of absolute superiority",
     "money": "NO-GO for real money until independent forward paper fills, 72h/120h gates, and live parity pass"

@@ -95,10 +95,55 @@ The b15 pilot also rules out the tempting pivot:
 | no pair completion | +351.03 |
 | at-cap 3c | +363.18 |
 | pair-only 3c | +308.91 |
+| pair-init, cheap YES floor 0.0 | +262.24 |
 
 Stopping the NO quote and only chasing completion is negative.  The useful
 combination is keeping the existing NO quote engine and improving completion
-execution.
+execution.  The pair-init pilot (allow the low sleeve to start cheap YES
+quotes below 0.80) filled 223 prints, but only 127.52 merged shares and
+$262.24 total, versus 205.61 merged shares and $363.18 for at-cap.  It added
+unmatched cheap YES, not pair lock.
+
+## Low90 merge-heavy control (rejected)
+
+The next single-variable test extended only `low_max_leg` from 0.85 to 0.90,
+with and without at-cap completion.  The low90 variants were rejected: they
+bought more low-NO inventory, but did not convert it into enough merged
+shares, had lower unit edge, and made the b20 tail worse.
+
+| clean-six, 2x FIFO | fills | buy shares | merged shares | merge/buy | merge P&L | settle P&L | total | edge | total-positive windows | max DD |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| low85 at-cap 3c | 662 | 19,251.68 | 926.60 | 4.81% | +$37.74 | +$1,321.92 | +$1,359.66 | 7.063c | 5/6 | $1,128.10 |
+| low90 baseline | 674 | 22,513.89 | 586.70 | 2.61% | +$21.72 | +$1,141.64 | +$1,163.36 | 5.167c | 5/6 | $1,115.83 |
+| low90 at-cap 3c | 835 | 28,108.69 | 1,253.98 | 4.46% | +$54.38 | +$1,496.23 | +$1,550.61 | 5.517c | 5/6 | $1,285.53 |
+
+The low90 at-cap increment over low90 baseline is +$387.24, but its paired
+window values are `[+81.82, +102.14, +192.46, +77.73, -120.52, +53.60]`
+(mean +$64.54, t 1.54, 95% t-CI `[-$43.12, +$172.20]`), so it is not
+statistically established.  Against low85 at-cap the increment is +$190.95,
+but the window values are `[+227.05, +47.60, +184.60, +70.59, -457.71,
++118.81]` (t 0.31, 95% t-CI `[-$229.66, +$293.31]`).  The b20 loss is not a
+small outlier: low90 at-cap is -$69.93 at 2x and -$120.57 at 4x, while low85
+at-cap is +$387.78 and +$178.04 in the same window.
+
+Mechanically, low90 at-cap increases low NO from 9,288.14 to **18,704.93
+shares** while low YES rises only from 378.03 to 833.16 and merged shares rise
+from 926.60 to 1,253.98.  It buys more naked NO, not more pair lock.  The b20
+negative event P&L is concentrated in Miami (-$272.01) and Karachi
+(-$263.88).  This is correlated event risk, not a queue artefact.
+
+The 4x FIFO stress confirms the same ordering:
+
+| clean-six, 4x FIFO | fills | buy shares | merged shares | merge/buy | total | edge |
+|---|---:|---:|---:|---:|---:|---:|
+| low85 at-cap 3c | 385 | 13,431.81 | 551.33 | 4.10% | +$1,052.34 | 7.835c |
+| low90 at-cap 3c | 510 | 19,769.12 | 738.16 | 3.73% | +$1,283.14 | 6.491c |
+
+More merge is therefore only risk-reducing when the added pairs are actually
+completed at a favourable cost.  Forcing merge volume by paying up raises
+naked-leg exposure, lowers edge, and can worsen the tail.  The target's
+24.37% merged/buy ratio is not transferable by volume alone; its own
+clean-six residual is -$61.70.
 
 ## Target decomposition
 
@@ -124,7 +169,11 @@ status.
 
 The s150 dose control adds 12 more audited payloads (`audit/audit_s150.json`,
 12/12 OK) and the $1K 4x control adds another 12
-(`audit/audit_cap1000_q4.json`, 12/12 OK).  Total **81/81 payloads, 0 errors**.
+(`audit/audit_cap1000_q4.json`, 12/12 OK).  The low90 2x/4x controls add 18
+more (`audit/audit_low90.json`, `audit/audit_low90_4x.json`) and the q-at-cap
+pilots add 4 (`audit/audit_q_pilots.json`); the pair-init pilot adds 1
+(`audit/audit_pairinit.json`).  Total **104/104 payloads,
+0 errors**.
 
 The live/preview layer is checked separately in `parity/`:
 
@@ -171,7 +220,9 @@ the pre-final 72h payloads with this directory.
 ## Decision
 
 Keep `b250_atcap3c` as an **independent forward paper arm**, not as a
-replacement for s250 and not as a live-money profile.  It still needs:
+replacement for s250 and not as a live-money profile.  The low90 extension is
+rejected and must not be registered as another live profile.  The surviving
+arm still needs:
 
 1. fresh paper state with the v2 fingerprint (including the pair flags);
 2. a first-quote timestamp and 72h/120h forward gates;
