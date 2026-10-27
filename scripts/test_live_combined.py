@@ -126,6 +126,21 @@ def test_canonical_config_matches_active_b_arm():
     assert shadow.GATE is True
 
 
+@_isolated_runtime_config
+def test_canonical_config_matches_active_b200_arm():
+    cfg = lc.configure_profile(p.B200)
+    assert cfg['profile'] == 'b200'
+    assert cfg['low_size'] == 200
+    assert cs.LOW_CFG['size'] == 200.0
+    assert cs.Q_CFG['size'] == 200.0
+    assert cs.Q_CFG['tail_size'] == 5.0
+    assert tuple(cs.SLEEVE_ORDER) == ('low', 'q')
+    assert cs.Q_CFG['max_event_exposure'] == 500.0
+    assert lc.FORWARD_ARMS['b200'] == 'shadow_combined_q200_tail5_low_m3_s200_lowfirst_8095'
+    assert lc.PAPER_STATES['b200'] == 'data/shadow_combined_q200_tail5_low_m3_s200_lowfirst_8095'
+    print('b200 config/parity profile: OK')
+
+
 def test_cli_defaults_round_trip_to_same_config():
     args = lc.build_parser().parse_args([])
     cfg = p.config_from_args(args)
@@ -493,6 +508,11 @@ def test_live_profile_config_must_match_the_frozen_profile():
     ok, reason = lc.live_profile_config_status('b', dict(p.B))
     assert ok, reason
 
+    ok, reason = lc.live_profile_config_status('b200', dict(p.B200))
+    assert ok, reason
+    ok, reason = lc.live_profile_config_status('b200', dict(p.B))
+    assert not ok and 'frozen' in reason.lower()
+
     changed = dict(p.B, low_size=300)
     ok, reason = lc.live_profile_config_status('b', changed)
     assert not ok and 'frozen' in reason.lower()
@@ -773,6 +793,7 @@ def test_redeem_runs_after_quote_reconcile(monkeypatch):
 
 def main():
     test_canonical_config_matches_active_tail5_arm()
+    test_canonical_config_matches_active_b200_arm()
     test_cli_defaults_round_trip_to_same_config()
     test_build_intents_uses_shared_event_cap_across_sleeves()
     test_row_parity_audit_is_exact_on_same_rows()

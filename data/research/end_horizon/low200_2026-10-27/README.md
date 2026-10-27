@@ -76,6 +76,27 @@ The existing B arm remains the production candidate and its PID/state must not
 be restarted by this experiment.  Low200 should run as an independent shadow
 arm with the same 4.0c/72h gate semantics; only a forward pass can promote it.
 
+## Forward status
+
+The independent arm started at 2026-10-27 16:26:06 CST (initial PID 14974)
+and recorded its first nonzero heartbeat quote at
+**2026-10-27T08:28:07Z / 16:28:07 CST** with 35 quotes.  It uses
+`config_version=2`, `queue_mult=2.0`, `low_size=200`, the same $7,500 /
+$500 / 300 caps and the same frozen tape/settlement source as B.  B's PID
+64448 was not restarted.
+
+- 120h gate: **2026-11-01T08:28:07Z / 2026-11-01 16:28:07 CST**
+- 30d gate: **2026-11-26T08:28:07Z / 2026-11-26 16:28:07 CST**
+
+The first read-only parity snapshot at 16:38:23 CST is **34/34 rows exact**
+for both `row_parity` and `kept_parity`, with budget and event cap OK.  It has
+no fills yet, so this is quote-plan parity, not fill-level parity.  The B arm
+at the same time had 115 fills / 36 positions and **42/42 rows exact**; its
+PID 64448 was unchanged.
+
+Both arms remain paper-only.  No live-money or leverage authorization follows
+from this archive.
+
 ## Reproduction
 
 `summary.json` is the machine-readable aggregate.  `MANIFEST.json` records the

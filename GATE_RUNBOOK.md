@@ -3,7 +3,18 @@
 这是前向 gate 的操作清单。当前裁决以下节为准；旧臂清单保留为历史记录。
 它不改变任何预注册阈值，也不授权实盘。
 
-> **2026-10-27 15:xx CST 120h coverage 口径修正（当前）：** 四个冻结 5 天
+> **2026-10-27 16:3x CST low200 独立 A/B（当前）：** low200 已归档为
+> `data/research/end_horizon/low200_2026-10-27/`，27/27 窗独立审计 0
+> errors。shadow 已在 16:26:06 CST 启动（初始 PID 14974），首个非零报价
+> **2026-10-27T08:28:07Z / 16:28:07 CST（35 quotes）**；配置
+> `config_version=2 / queue_mult=2.0 / low_size=200`，与 B 只差 low size。
+> 120h gate **2026-11-01T08:28:07Z / 16:28:07 CST**，30d gate
+> **2026-11-26T08:28:07Z / 16:28:07 CST**；沿用 4.0c / 200 fills / $2K
+> buy / 72h settle lag。B 的 PID 64448 未重启，两个臂都仍是 paper。
+> 10-26 已 **219/219 FINAL、验收 6/6**；`final_audit` 仍 NOT READY，
+> 剩余为 120h gate 和 criterion-1 方向（10-21/10-22）；不上真钱。
+
+> **2026-10-27 15:xx CST 120h coverage 口径修正（历史，见上方 16:3x 当前）：** 四个冻结 5 天
 > 窗口只延后最终 `--settle-cutoff`、成交与策略参数完全不变：baseline
 > realized **4.299c / total 3.485c**；+48h **6.009c / 4-of-4**；+72h
 > **6.105c / 4-of-4 / 最低 coverage 99.34%**。349 个有成交条件的结算滞后

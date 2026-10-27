@@ -67,7 +67,12 @@ B = dict(
     sleeve_priority='low-q',
 )
 
-PROFILES = {'tail5': TAIL5, 'b': B}
+# Independent low-size 200 A/B.  It differs from B only in low_size; keeping
+# it as a profile makes the read-only preview and paper/live parity checker
+# use the exact paper state instead of silently comparing against s150.
+B200 = dict(B, profile='b200', low_size=200)
+
+PROFILES = {'tail5': TAIL5, 'b': B, 'b200': B200}
 
 SIZE_DECIMALS = 2       # v2 order size is floored to 0.01 shares
 

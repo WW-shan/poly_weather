@@ -12,12 +12,12 @@
       200
     ]
   },
-  "created_utc": "2026-10-27T08:24:44Z",
+  "created_utc": "2026-10-27T08:39:27Z",
   "experiment": "B with only low_size 150->200; same frozen tape, windows, settlement, and all other parameters",
   "files": {
     "README.md": {
-      "bytes": 3821,
-      "sha256": "6b2d4da425409888f68c383e613b2641f26d11393139db5572c8418c08c58f49"
+      "bytes": 4763,
+      "sha256": "53d73820b1a643275c59197acfa4836c499bd6de18f684122700e4c183e5a576"
     },
     "audit.json": {
       "bytes": 19183,
@@ -26,6 +26,10 @@
     "audit.txt": {
       "bytes": 1596,
       "sha256": "2244db0def03c881c5de1638ff68b201ab434659507d9e36de5400d8f13b36ca"
+    },
+    "paper_live_parity_2026-10-27_1639CST.json": {
+      "bytes": 2030,
+      "sha256": "7fd47ea3cd1e23c41831bb2a0f9e923129a197014de671bac99199bd0ac7150d"
     },
     "raw/120h_plus72/strict__b120__w1.json": {
       "bytes": 974247,

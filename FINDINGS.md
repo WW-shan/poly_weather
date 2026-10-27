@@ -18394,3 +18394,42 @@ realized-event 下界，不是 30 天前向 gate。
 
 动作：归档完成，下一步只启动独立 shadow A/B；不替换 B、不重启 B、不上
 真钱。前向时钟以该臂首个非零 heartbeat 报价为准。
+
+该臂已于 2026-10-27 16:26:06 CST 启动（初始 PID 14974），首个非零报价为
+**2026-10-27T08:28:07Z / 16:28:07 CST（35 quotes）**。官方 gate 时钟：
+120h **2026-11-01T08:28:07Z / 2026-11-01 16:28:07 CST**，30d
+**2026-11-26T08:28:07Z / 2026-11-26 16:28:07 CST**。B 的 PID 64448
+未变；两个臂都仍是 paper，不上真钱。watchdog 已重载代码，low200 已写入
+`FORWARD_H12` 和 `ACTIVE_DAEMONS`，但 B 的 state/config 没有重启。
+
+## 525. 2026-10-26 FINAL 与 low200 正式前向启动（2026-10-27 16:27–16:39 CST）
+
+`post_settle` 在 16:27:50 CST 把 2026-10-26 cohort 从 207/219 推到
+**219/219，final=true**，verdict_check 为 **ACCEPTED（6/6）**。此前
+`.done.json` 的 185/219 和报告中的 207/219 都是 80% 触发时的暂定快照；
+现在是 terminal report，coverage PASS。`final_audit.py` 因此只剩：
+
+- live forward gates：120h gate 未到期
+- live conclusion ready：criterion 1 在 10-21/10-22 方向不一致
+
+`preflight CLOB` 在最新一轮已 PASS。10-26 final report 的 criterion-1
+为 n=34、model 0.1105 vs market 0.0466、t=+2.07；这仍不是
+`CONCLUSION_READY`，因为历史 batch 方向不一致。
+
+low200 已启动并写入正式前向时钟：首报价
+**2026-10-27T08:28:07Z / 16:28:07 CST（35 quotes）**，120h gate
+**2026-11-01T08:28:07Z / 16:28:07 CST**，30d gate
+**2026-11-26T08:28:07Z / 16:28:07 CST**。新增 `b200` live profile，
+与 B 的 profile 只差 `low_size=200`。
+
+证据快照：
+
+- 16:38:23 CST B paper：115 fills / 36 positions，42/42 报价行 exact，
+  forward fill audit 115 笔 0 违规。
+- 16:38:23 CST low200 paper：0 fills / 0 positions，34/34 报价行 exact，
+  config_version=2、queue_mult=2.0、low_size=200。
+- 全量回归 **605 passed**；B PID 64448、low200 PID 14974 均存活；仍
+  **NO-GO、不上真钱、不上杠杆**。
+
+证据：`data/research/end_horizon/paper_live_parity_current_2026-10-27.json`；
+`data/research/end_horizon/low200_2026-10-27/paper_live_parity_2026-10-27_1639CST.json`。
