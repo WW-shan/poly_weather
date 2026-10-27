@@ -1,5 +1,5 @@
 {
-  "all_arms_live_utc": "2026-10-27T09:49:47Z",
+  "all_arms_live_utc": "2026-10-27T15:26:42Z",
   "arms": {
     "shadow_combined_q200_8090_low_m3_s150_8095": {
       "first_nonzero_quotes_utc": "2026-10-24T21:08:38Z",
@@ -25,6 +25,11 @@
       "first_nonzero_quotes_utc": "2026-10-27T08:28:07Z",
       "quotes": 35,
       "state_dir": "data/shadow_combined_q200_tail5_low_m3_s200_lowfirst_8095"
+    },
+    "shadow_combined_q200_tail5_low_m3_s250_atcap3c_lowfirst_8095": {
+      "first_nonzero_quotes_utc": "2026-10-27T15:26:42Z",
+      "quotes": 3,
+      "state_dir": "data/shadow_combined_q200_tail5_low_m3_s250_atcap3c_lowfirst_8095"
     },
     "shadow_combined_q200_tail5_low_m3_s250_lowfirst_8095": {
       "first_nonzero_quotes_utc": "2026-10-27T09:34:38Z",
@@ -169,6 +174,7 @@
     "shadow_combined_q200_8090_low_s300_c1000_8095": 14,
     "shadow_combined_q200_tail5_low_m3_s150_lowfirst_8095": 14,
     "shadow_combined_q200_tail5_low_m3_s200_lowfirst_8095": 13,
+    "shadow_combined_q200_tail5_low_m3_s250_atcap3c_lowfirst_8095": 3,
     "shadow_combined_q200_tail5_low_m3_s250_lowfirst_8095": 12,
     "shadow_combined_q200_tail5_low_m3_s300_lowfirst_8095": 11,
     "shadow_combined_q200h2_low_m3_s150_8095": 14,
@@ -198,6 +204,6 @@
     "shadow_low24_48_8085_h2_s30_8095": 28
   },
   "note": "first nonzero heartbeat quote, not process start; gate each arm separately",
-  "observed_at_utc": "2026-10-27T09:49:47Z",
+  "observed_at_utc": "2026-10-27T15:26:42Z",
   "pending": []
 }

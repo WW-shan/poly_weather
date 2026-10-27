@@ -200,6 +200,14 @@ historical duplicate event group (print_ts 1792810641), but reconciliation
 has no real mismatch; it is not a new incident. Rounding-only conditions
 range 4–36 per arm and are harmless.
 
+**2026-10-27 23:26 CST — independent s250 at-cap paper arm:** added
+`shadow_combined_q200_tail5_low_m3_s250_atcap3c_lowfirst_8095`.  It is the
+s250 config with only `--low-pair-at-cap --low-pair-min-edge 0.03`; its state
+is separate.  First nonzero quote **2026-10-27T15:26:42Z**; first observed
+quote-plan parity was exact (4/4, 0 missing/extra).  This is a forward
+execution A/B, not a replacement for s250 and not a PASS.  72h decision
+point **2026-10-30T15:26:42Z**, 120h gate **2026-11-01T15:26:42Z**.
+
 **2026-10-24 14:20 CST — eighth-window out-of-sample warning:** the calibrated
 q200 replay for 10-21→22 (5,954-condition point-in-time allow-list) earned
 **−$274 / −6.92c** on 196 fills, while no-cap was **−$263**. Coverage was
