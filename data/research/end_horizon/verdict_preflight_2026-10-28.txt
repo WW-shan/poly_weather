@@ -1,0 +1,9 @@
+verdict preflight  cohort=2026-10-27T12:00:00Z   2026-10-28 06:01:38
+  [ok  ] supervision            all alive
+  [ok  ] ledger                 data/shadow: real=0 stale=0; data/shadow_vg: real=0 stale=0; data/shadow_combined_q200_tail5_low_m3_s250_atcap3c_lowfirst_8095: real=0 stale=0
+  [ok  ] tape freshness         books.jsonl 2min, gt.jsonl 0min
+  [ok  ] prereg[2026-10-27]     3 file(s), 69 rows, model 69, market 69
+  [ok  ] done markers           2026-10-14: done; 2026-10-15: done; 2026-10-16: done; 2026-10-17: done; 2026-10-18: done; 2026-10-19: done; 2026-10-20: done; 2026-10-21: done; 2026-10-22: done; 2026-10-23: done; 2026-10-24: done; 2026-10-25: done; 2026-10-26: done; 2026-10-27: pending (correct); 2026-10-28: pending; 2026-10-29: pending
+  [ok  ] clob reachable         reached (closed=True)
+  [ok  ] disk                   316 GB free
+READY

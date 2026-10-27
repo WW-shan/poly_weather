@@ -16,6 +16,11 @@ def main():
     assert fa.summarize([]) == 1
     print("final_audit: all-pass -> 0, any-fail -> 1 : OK")
 
+    assert fa.LIVE_PROFILE == 'b250_atcap3c'
+    assert fa.B_STATE_DIR == fa.lc.PAPER_STATES[fa.LIVE_PROFILE]
+    assert 's250_atcap3c' in fa.B_STATE_DIR
+    print("final_audit: fill/ledger checks target the live profile : OK")
+
     rows = [dict(cohort='2026-10-14T12:00:00Z', accept='no'),
             dict(cohort='2026-10-15T12:00:00Z', accept='6/6')]
     ok, detail = fa.acceptance_verdict(rows)

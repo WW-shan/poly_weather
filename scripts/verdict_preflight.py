@@ -22,7 +22,15 @@ import os, sys, json, glob, time, shutil, argparse
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import watchdog, post_settle, ledger_audit
+import live_combined as lc
 from pmlib import utc_epoch
+
+
+LEDGER_STATES = (
+    'data/shadow',
+    'data/shadow_vg',
+    lc.PAPER_STATES['b250_atcap3c'],
+)
 
 
 def check_supervision():
@@ -52,8 +60,7 @@ def check_supervision():
 def check_ledger():
     out = []
     ok = True
-    for d in ('data/shadow', 'data/shadow_vg',
-              'data/shadow_combined_q200_tail5_low_m3_s150_lowfirst_8095'):
+    for d in LEDGER_STATES:
         if not os.path.exists(os.path.join(d, 'state.json')):
             continue
         res = ledger_audit.audit_dir(d, verbose=False)

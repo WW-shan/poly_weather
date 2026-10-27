@@ -8,6 +8,11 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import verdict_preflight as vp
 
 
+def test_ledger_includes_the_live_paper_state():
+    assert vp.lc.PAPER_STATES['b250_atcap3c'] in vp.LEDGER_STATES
+    assert vp.LEDGER_STATES[-1].endswith('s250_atcap3c_lowfirst_8095')
+
+
 def _write_marker(tmp_path, day, meta):
     data = tmp_path / 'data'
     data.mkdir(exist_ok=True)

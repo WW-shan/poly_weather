@@ -29,11 +29,15 @@ os.chdir(ROOT)
 sys.path.insert(0, os.path.join(ROOT, 'scripts'))
 import batch_summary as bs  # noqa: E402
 import pmlib  # noqa: E402
+import live_combined as lc  # noqa: E402
 
 RESULTS = []
 LEGACY_ACCEPTANCE = {'2026-10-14T12:00:00Z'}
-B_STATE_DIR = 'data/shadow_combined_q200_tail5_low_m3_s150_lowfirst_8095'
-LIVE_PROFILE = 'b'
+# The audit must follow the profile that is actually eligible for live money.
+# Keeping a historical state path here made the fill/ledger checks pass on the
+# old s150 arm while the at-cap arm had a different (much smaller) fill set.
+LIVE_PROFILE = 'b250_atcap3c'
+B_STATE_DIR = lc.PAPER_STATES[LIVE_PROFILE]
 
 
 def acceptance_verdict(rows):
