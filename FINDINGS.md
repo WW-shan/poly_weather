@@ -19612,3 +19612,25 @@ interval 关掉，不存在回测层面的 stale completion 收益。
 这不是回测收益改进，也不会改变 paper fills；它把 live 的 merge 执行
 对齐到“先撤旧 quote、再 merge、再重新报价”的安全顺序。当前仍
 **NO-GO，不上真钱、不上杠杆**。
+
+## 544. yes24 的 OOS 否决：merge 增加但 edge 被残腿稀释（2026-10-28 03:xx CST）
+
+目标 9 窗活动样本里 YES 0.10–0.20 是正带，clean-six 的 yes24 也略高于
+low85。本轮补上未参与选参的 b22/b23，结论是 **不晋级**。
+
+| b22+b23 | total | edge | merge P&L | merged | resid YES | maxDD |
+|---|---:|---:|---:|---:|---:|---:|
+| **low85 at-cap 3c, 2×** | **+$372.98** | **8.429c** | +$6.78 | 163.54 | 14.95 | **$720.85** |
+| yes24 + low85, 2× | +$384.16 | 8.335c | +$9.81 | 190.54 | 108.10 | $718.34 |
+| **low85 at-cap 3c, 4×** | **+$292.79** | **10.365c** | +$3.55 | 69.26 | 0.00 | **$449.76** |
+| yes24 + low85, 4× | +$292.79 | 9.896c | +$5.35 | 85.88 | 69.00 | $447.00 |
+
+2× 的 +$11.18 总收益增量伴随单位 edge -0.094c、merge +$3.03、residual
+YES 14.95→108.10 股；4× 下 total 完全相同，edge **-0.469c**，merge
+上升而 residual YES 0→69 股。这正是 broad 和 YES 0.30–0.50 的同一
+失败模式：merge 增加被残腿稀释。
+
+**决策：YES sleeve 继续关闭；low85 at-cap 3c 仍是唯一主候选。**
+broad 0.10–0.50、YES 0.30–0.50、yes24 0.10–0.20 三条 merge-heavy
+分支现在都有独立 OOS 否决证据。4 个新 payload 审计 **4/4、0 errors**。
+证据：`data/research/end_horizon/yes24_oos_2026-10-28/`。

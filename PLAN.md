@@ -2676,3 +2676,14 @@ maxDD 以及剔除 top1% 条件后的表现。未通过前不进入 live。
    无法执行；先保留只读/本地签名验证）；
 3. live ledger 的 share conservation 和计划外裸腿归因；
 4. 不再扫 2c/4c/5c 补腿 edge；除非有新的独立 OOS 证据。
+
+## 2026-10-28 03:xx CST yes24 OOS 否决
+
+- YES 0.10–0.20 的 b22+b23 2× total **+$384.16** vs low85
+  **+$372.98**，但 edge **8.335c vs 8.429c**、merge **+$9.81 vs
+  +$6.78**、residual YES **108.10 vs 14.95 股**。
+- 4× 下 total 完全相同 **+$292.79**，edge **9.896c vs 10.365c**，
+  residual YES 0→69 股。
+- **YES sleeve 继续关闭**；low85 at-cap 3c 仍是唯一主候选。4 个新
+  payload 审计 4/4 OK。broad、YES 0.30–0.50、yes24 三条 merge-heavy
+  分支均已 OOS 否决。

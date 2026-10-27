@@ -1468,3 +1468,14 @@ merge 略低、maxDD 略差；5c 在 b15 与 4c 完全相同。**2c/4c/5c 均不
 
 证据：`data/research/end_horizon/atcap_dose_2026-10-28/`、`FINDINGS.md`
 §542–543。当前仍 **NO-GO，不上真钱、不上杠杆**。
+
+### 2026-10-28 03:xx CST yes24 的 OOS 否决
+
+YES 0.10–0.20（5 股、24–48h、首腿 1c）在 b22+b23 2× 上 total
+**+$384.16**，略高于 low85 的 **+$372.98**；但 edge **8.335c vs
+8.429c**，merge **+$9.81 vs +$6.78**，residual YES **108.10 vs
+14.95 股**。4× 下 total 完全相同 **+$292.79**，edge **9.896c vs
+10.365c**，merge 上升而 residual YES **0→69 股**。这是“更多 merge
+被残腿稀释”的再次确认；**YES sleeve 继续关闭**，low85 at-cap 3c
+仍是唯一主候选。4 个新 payload 审计 **4/4、0 errors**。证据：
+`data/research/end_horizon/yes24_oos_2026-10-28/`。

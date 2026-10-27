@@ -47,6 +47,14 @@ Polymarket 天气预测市场的量化研究。参考账户
 > 详见 `FINDINGS.md` §542–543 和
 > `data/research/end_horizon/atcap_dose_2026-10-28/README.md`。
 
+> **2026-10-28 03:xx CST yes24 OOS 否决：** YES 0.10–0.20 的
+> b22+b23 2× total **+$384.16** 略高于 low85 **+$372.98**，但 edge
+> **8.335c vs 8.429c**、merge **+$9.81 vs +$6.78**、residual YES
+> **108.10 vs 14.95 股**；4× 下 total 完全相同 **+$292.79**，edge
+> **9.896c vs 10.365c**，residual YES 0→69 股。**YES sleeve 继续
+> 关闭**，low85 at-cap 3c 仍是唯一主候选；4/4 audit OK。详见
+> `data/research/end_horizon/yes24_oos_2026-10-28/README.md`。
+
 > **2026-10-27 13:0x CST 严格 fail-closed 审计与错误数据清理（历史，见上方 10-28 收尾）：**
 > 本轮把结算/报告链剩余的静默容错全部改成 fail-closed：`post_settle` 的
 > arm state、`.done.json` 和 prereg 选择，`batch_summary` 的事件/状态/覆盖率，
