@@ -3,6 +3,31 @@
 Polymarket 天气预测市场的量化研究。参考账户
 `0x496f76BD5Cf4c2819C710aE90Ed1C84B2dc6FA5D`。
 
+> **2026-10-28 05:xx CST 审计对象修正、补腿延迟否决、第五轮外部检索：**
+> `final_audit.py` 原先仍把旧 s150 当成 B 审计对象，已改为从
+> `live_combined.PAPER_STATES['b250_atcap3c']` 派生并加回归断言；修正后
+> B fill replay 为 **3 fills / 0 violations**，全量审计只剩 **120h 前向
+> gate** 一个失败。当前 atcap paper（PID 73832，cycle 774）为 **3 fills /
+> 2 positions / 255.16 股 NO / cash -$204.1796 / realized $0**；北京
+> 10-29 20C NO 5.16 @0.81，Dallas 10-29 82-83F NO 250 @0.80。只读 parity
+> **17/17 rows、17/17 kept exact**，config v2 / queue_mult 2.0。
+>
+> 补腿最短持有时间 3h/6h 单变量实验已完成并否决：3h clean-six
+> **+$1,402.96 / 7.450c**（+$43.30，3/6 正，95% CI
+> [-$27.38, +$41.81]），但 OOS **+$340.50**（-$32.49）；6h clean-six
+> **+$1,295.62**、OOS **+$341.25**；4× 下 3h clean-six **+$1,041.27**、
+> OOS **+$254.73**。24 个新 payload 独立审计 **24/24、0 errors**。
+> **不新增 hold-delay 臂，`b250_atcap3c` 保持无延迟。**
+>
+> 第五轮外部证据：预注册天气回测在 Polymarket 1,283–1,306 city-day/lead
+> 上市场每个 lead 都优于模型；44 天天气做市实盘交易本身仅 **+$4.75**，
+> 其余 +$63.89 来自 rebate/reward；`wxedge` 自己承认回测用 last-trade
+> 而非可成交 ask、只有一个季节。外部证据继续支持“merge 是库存出口，
+> 不是独立 alpha”。主候选仍是 **low85 at-cap 3c（b250_atcap3c）**；
+> 当前仍 **NO-GO、不上真钱、不上杠杆**。详见
+> `data/research/end_horizon/completion_delay_2026-10-28/README.md` 和
+> `data/research/end_horizon/external_views_2026-10-28.md` 第 12 节。
+
 > **2026-10-28 01:xx CST 更多 merge 对照（历史，见上方 02:xx 收尾）：** yes24 0.10–0.20
 > 5 股六窗 2× total **+$1,414.87**、merge **+$41.18**、maxDD
 > **$1,003.36**；4× **+$1,061.17 / $689.02**。把 YES 放宽到 0.10–0.50

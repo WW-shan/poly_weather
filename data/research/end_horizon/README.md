@@ -32,6 +32,15 @@
 > `data/research/_quarantine_2026-10-27/pre_resolutionfix/`; the original
 > tickprovenance tree remains under
 > `data/research/_quarantine_2026-10-27/pre_gracesettle/`.
+>
+> **2026-10-28 completion-delay experiment (rejected):** a single-variable
+> test of `low.pair_complete_min_hold_hours=3h/6h` on the frozen at-cap
+> configuration is in `completion_delay_2026-10-28/`.  The 3h arm adds only
+> +$43.30 in clean-six (3/6 positive, 95% CI [-$27.38, +$41.81]) and loses
+> $32.49 OOS; 6h loses $64.05 clean-six and $31.73 OOS; 4x 3h loses $11.08
+> clean-six and $38.06 OOS.  All 24 payloads pass independent audit.  Keep
+> no delay.  The fifth external-evidence round is in
+> `external_views_2026-10-28.md` section 12.
 > The old B paper ledger (1x, no config fingerprint) is archived under
 > `_quarantine_2026-10-27/pre_queue_mult_1x/`; the clean paper ledger now runs
 > at 2x with `config_version=2` and exact quote-row parity.

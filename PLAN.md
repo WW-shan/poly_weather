@@ -2830,3 +2830,110 @@ maxDD 以及剔除 top1% 条件后的表现。未通过前不进入 live。
   远未达到 200 fills / $2K buy / 4.0c edge 的前向 gate。
 - 72h gate `2026-10-30T15:26:42Z`；120h gate
   `2026-11-01T15:26:42Z`。不重启 PID 73832，不因单笔成交调参。
+
+## 2026-10-28 05:5x CST 审计范围修正 + 当前 paper 快照
+
+### 已完成
+
+- [x] 修正 `scripts/final_audit.py`：B 审计目录改为从
+      `live_combined.PAPER_STATES['b250_atcap3c']` 派生，不再检查旧
+      s150；新增回归断言。
+- [x] 重跑 `final_audit.py --symmetric-only`：13 批、100% coverage、
+      12 批现代 6/6、prereg、ledger、fills、51 arms、paper config、
+      conclusion ready、supervision 全 PASS；B fill replay 为
+      **3 fills / 0 violations**；只剩 **120h 前向 gate** 未过。
+- [x] 生成 atcap 只读 parity：
+      `data/research/end_horizon/paper_live_parity_atcap_2026-10-28.json`；
+      rows/kept **17/17 exact**，config v2 / queue_mult 2.0。
+
+### 当前 paper（不重启 PID 73832）
+
+| 项目 | 值 |
+|---|---:|
+| cycle / fills / positions | 774 / **3** / **2** |
+| cash / realized / eq_mkt | -$204.1796 / $0 / -$13.75 |
+| inventory | **255.16 股 NO** |
+| Beijing 10-29 20C | NO 5.16 @0.81，$4.1796 |
+| Dallas 10-29 82-83F | NO 250 @0.80，$200.00 |
+
+`audit_fills` 为 **3 fills / 0 violations / 0 unverifiable / 0 stale**；
+merged 0、pair-cap 0、fill-size 0。72h gate
+**2026-10-30T15:26:42Z**，120h gate **2026-11-01T15:26:42Z**，
+30d gate **2026-11-26T15:26:42Z**。
+
+## 2026-10-28 05:xx CST 补腿持有延迟实验：否决
+
+### 假设
+
+目标 8 窗按“首腿成交 → 补腿成交”分桶，`6-12h` 桶 total
+**+$583.46**、pair lock **+$472.18**。检验机械延迟补腿是否能复制。
+
+### 实验
+
+只改 `low.pair_complete_min_hold_hours` 为 3h/6h，其他 `b250_atcap3c`
+参数冻结；clean-six + OOS b22+b23，2× FIFO；3h 另跑 4× FIFO。
+
+### 结果
+
+| variant | clean-six | edge | OOS | edge | 4× clean-six | 4× OOS |
+|---|---:|---:|---:|---:|---:|---:|
+| 无延迟 | +$1,359.66 | 7.063c | +$372.98 | 8.429c | +$1,052.34 | +$292.79 |
+| hold 3h | +$1,402.96 | 7.450c | +$340.50 | 8.216c | +$1,041.27 | +$254.73 |
+| hold 6h | +$1,295.62 | 7.204c | +$341.25 | 8.265c | 未扩展 | 未扩展 |
+
+- 3h clean-six 增量 +$43.30，但 3/6 正、95% CI **[-$27.38, +$41.81]**；
+- OOS 两个变体都约 **-$32**；4× 下 3h 也变负；
+- 24 个 payload 独立审计 **24/24 OK、0 errors**；
+- 目标的高延迟收益来自完成质量/选腿/queue，不是定时器。
+
+**决策：不新增 hold-delay 臂；`b250_atcap3c` 保持无延迟。**
+证据：`data/research/end_horizon/completion_delay_2026-10-28/`。
+
+## 2026-10-28 05:xx CST 第五轮外部检索
+
+### 新增证据
+
+- `Bensidebotham/weather-vs-market`：预注册 OOS（2025-07 至
+  2026-09），Polymarket 1,283–1,306 city-day/lead；模型 Brier
+  0.778/0.743，市场 0.649/0.563，每个 lead 市场都更好；模型加入
+  市场后没有增量信息，blend 反而差 +0.011/+0.010。
+- `Tanuj-07/polymarket-market-making`：44 天天气做市实盘，平均资本
+  $33.80；总 +$68.64，但交易只有 **+$4.75**，maker rebate
+  **+$52.53**、liquidity reward **+$11.36**；交易为正 23/44 天；
+  最差回撤 -20.7%；奖励/rebate 削减后停止。
+- `jampongsathorn/wxedge`：声称 50 城/85 天/4,142 market-day 的
+  intraday 规则，但作者标注 last-trade 而非实时 ask、未扣 fee/spread、
+  只有一个季节、forward 未完成；train 80.2% → test 43.5% 的城市
+  选择过拟合也被记录。只当假设来源。
+- `martinjmz97/prediction-markets-research`：182 round-trip，
+  realized -$172.55、win rate 29.1%，负 PnL 的 90.5% 来自
+  `forced_flatten`；加宽 spread 没有建立正 edge。不是天气，但支持
+  “补腿不平 → 被迫平仓 → 亏损集中”。
+
+### 结论
+
+外部证据没有支持“merge 多一定更安全”，也没有支持“edge 多一定更差”。
+更准确的表述是：公共天气模型通常没有市场增量信息；小资金做市
+spread 很薄，rebate/reward 可能主导；merge 是库存出口，不是独立
+alpha；补腿延迟不是可复制定时器。
+
+**主候选不变：low85 at-cap 3c（`b250_atcap3c`）；不新增
+merge-heavy 臂、不加补腿延迟、不上真钱、不上杠杆。**
+
+## 之后要做（按顺序）
+
+1. [ ] 等 72h gate `2026-10-30T15:26:42Z` 和 120h gate
+       `2026-11-01T15:26:42Z`；不重启 PID 73832，不因单笔成交调参。
+2. [ ] 前向 fills 达到 gate 的 200 fills / $2K buy / 4.0c edge 后，
+       复核 `audit_fills`、ledger、quote parity 和最差事件损失。
+3. [ ] 实际钱包 merge dry-run；当前环境没有 `PRIVATE_KEY` /
+       `POLY_FUNDER`，先做只读/本地签名验证，不发送真实交易。
+4. [ ] 用真实钱包完整 activity + opening/current positions 跑
+       `audit_share_conservation.py`；负股数、缺 leg、未解码
+       CONVERSION 必须显式失败。
+5. [ ] merge 后旧 quote 成交/计划外裸腿归因；链上或 USDC delta 验证
+       ghost fills；fill-level paper/live parity。
+6. [ ] 30d gate `2026-11-26T15:26:42Z` 后再讨论 $2.5K/$5K；首次实盘
+       仍按 $1K、event cap $67、累计亏损 -$100 或 -10% 即停。
+7. [ ] 不继续扫 at-cap 2c/4c/5c、broad YES、YES 0.30–0.50、yes24、
+       3h/6h hold delay；除非有新的独立预注册假设和未参与选参的 OOS。

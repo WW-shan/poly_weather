@@ -19973,3 +19973,186 @@ PID 73832（`b250_atcap3c`）在启动后 **5.9h** 出现首个前向成交：
 **2026-10-30T15:26:42Z**，120h gate **2026-11-01T15:26:42Z**。
 不重启 PID 73832，不因一笔成交调参。当前仍 **NO-GO，不上真钱、
 不上杠杆**。
+
+## 551. final_audit 范围修正与当前 paper 快照（2026-10-28 05:5x CST）
+
+### 551.1 发现的问题
+
+`scripts/final_audit.py` 的 `B_STATE_DIR` / `LIVE_PROFILE` 仍指向旧的
+`s150` profile，而实际主候选和 live gate 是 `b250_atcap3c`。这会造成
+一个很危险的假通过：`final_audit --symmetric-only` 报告“B fill replay
+checked 124 fills”，但那 124 笔属于旧 s150 账本；当前 atcap 账本只有
+3 笔成交，根本没有被成交级审计覆盖。
+
+### 551.2 修正
+
+- `final_audit.py` 现在从 `live_combined.PAPER_STATES` 派生
+  `B_STATE_DIR`，并把 `LIVE_PROFILE` 固定为 `b250_atcap3c`；
+- 新增回归断言：`B_STATE_DIR == PAPER_STATES[LIVE_PROFILE]`，且路径必须
+  含 `s250_atcap3c`；
+- 同一来源也接入了 `verdict_preflight` 的 ledger 检查；preflight 现在
+  同时审计 `data/shadow`、`data/shadow_vg` 和 atcap paper，而不是只查
+  旧 s150；
+- 没有放宽任何门禁：coverage、6/6、ledger、fill、arm、paper config、
+  forward gate 全部保持原样；全量回归 **656 passed**，`compileall` 和
+  `git diff --check` 通过。
+
+修正后 `final_audit.py --symmetric-only` 的结果：
+
+| 检查 | 结果 |
+|---|---|
+| batches / coverage / acceptance | 13 批、100%、12 批现代 6/6 |
+| criterion 1 / batch deltas / verdict | PASS（symmetric-only） |
+| prereg hashes / ledger / fills | PASS |
+| B fill replay | **checked 3 fills; 0 violations** |
+| arms | 51/51 OK |
+| live frozen profile / paper config / conclusion ready | PASS |
+| live forward gates | **FAIL：120h gate has not passed** |
+| supervision | all alive |
+
+也就是说，修正后只剩一个预期失败：120h 前向 gate 尚未到期。旧 s150 的
+124 笔成交不能再被当作 atcap 的成交级 parity 证据。
+
+### 551.3 当前 atcap paper 快照（05:52 CST）
+
+- PID **73832**，state
+  `data/shadow_combined_q200_tail5_low_m3_s250_atcap3c_lowfirst_8095`；
+- cycle **774**，fills **3**，positions **2**；
+- cash **-$204.1796**，realized **$0**，eq_mkt **-$13.75**；
+- inventory **255.16 股 NO**：
+  - Beijing 10-29 20C：NO 5.16 @0.81，cost **$4.1796**；
+  - Dallas 10-29 82-83F：NO 250 @0.80，cost **$200.00**
+    （229.6514 + 20.3486，两笔同 print）；
+- `audit_fills.py`：**3 fills / 0 violations / 0 unverifiable /
+  0 stale-condition**；merged sets 0、pair-cap 0、fill-size 0；
+- 只读 parity：rows **17/17**、kept **17/17** exact，low_rows 17，
+  budget **$7,295.82**，event cap OK，config_version 2 / queue_mult 2.0。
+
+快照文件：`data/research/end_horizon/paper_live_parity_atcap_2026-10-28.json`。
+审计输出：`data/research/end_horizon/final_audit_2026-10-28_atcap.txt`、
+`data/research/end_horizon/verdict_preflight_2026-10-28.txt`。
+
+72h gate **2026-10-30T15:26:42Z**（约 2 天 17 小时 36 分后），120h gate
+**2026-11-01T15:26:42Z**（约 4 天 17 小时 36 分后），30d gate
+**2026-11-26T15:26:42Z**。不重启 PID 73832，不因当前 3 笔成交调参；
+仍 **NO-GO，不上真钱、不上杠杆**。
+
+## 552. 补腿最短持有时间 3h/6h：完整实验后否决（2026-10-28 05:xx CST）
+
+### 552.1 问题与口径
+
+目标地址的 `target_pair_selection_8w` 把 paired conditions 按“首腿成交到
+补腿成交”的间隔分桶，`6-12h` 桶总 P&L **+$583.46**、pair lock
+**+$472.18**。这看起来像“晚一点补腿更好”。`by_delay` 的定义已在
+`target_pair_selection.py:241` 核对：`delay_h = (second.ts - first.ts) /
+3600`，即首腿到补腿，不是“进入市场到首次成交”。
+
+因此做单变量实验：只改
+`low.pair_complete_min_hold_hours` 为 3h 或 6h，其他 `b250_atcap3c`
+参数完全冻结；使用同一冻结 tape、resolution sidecar、2×/4× FIFO、
+`--gate --settle-during --paper-arrival-filter --sweep-dedup`。
+
+### 552.2 结果
+
+clean-six，2× FIFO：
+
+| variant | total | edge | merged | merge/buy | merge P&L | maxDD | resid NO |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 无延迟（baseline） | +$1,359.66 | 7.063c | 926.60 | 4.81% | +$37.74 | $1,128.10 | 17,310.51 |
+| hold 3h | +$1,402.96 | 7.450c | 856.46 | 4.55% | +$35.00 | $1,022.12 | 17,026.43 |
+| hold 6h | +$1,295.62 | 7.204c | 702.14 | 3.90% | +$26.38 | $968.90 | 16,488.03 |
+
+3h 的 clean-six 增量 **+$43.30**，但只有 **3/6** 窗为正，配对 95% t-CI
+**[-$27.38, +$41.81]**；6h 为 **-$64.05**。OOS b22+b23：
+
+| variant | total | edge | merge P&L | maxDD |
+|---|---:|---:|---:|---:|
+| 无延迟 | +$372.98 | 8.429c | +$6.78 | $720.85 |
+| hold 3h | +$340.50 | 8.216c | +$7.39 | $736.68 |
+| hold 6h | +$341.25 | 8.265c | +$5.83 | $736.68 |
+
+两个延迟变体 OOS 都约 **-$32**。4× FIFO 下，3h 的 clean-six 为
+**+$1,041.27**（baseline **+$1,052.34**），OOS 为 **+$254.73**
+（baseline **+$292.79**）；绝对额和容量都变差，只有单位 edge 略升。
+
+### 552.3 审计与决策
+
+- 新 payload：hold3 2× 8 个、hold6 2× 8 个、hold3 4× 8 个；
+- `audit_replay.py`：**24/24 OK、0 errors**；
+- 结论：目标的高延迟盈利不是“等 6 小时”这个动作带来的，而是其完成
+  质量、选腿、queue 和库存控制的结果；机械延迟只会减少 merge 和
+  容量，不能稳定提高 total。
+- **不新增 hold-delay 臂；`b250_atcap3c` 保持
+  `pair_complete_min_hold_hours = null`（无延迟）。**
+
+完整材料：`data/research/end_horizon/completion_delay_2026-10-28/`。
+
+## 553. 第五轮外部检索：市场效率、44 天天气做市实盘与执行风险（2026-10-28）
+
+完整来源与限制见
+`data/research/end_horizon/external_views_2026-10-28.md` 第 12 节。
+
+### 553.1 独立天气模型/市场对比
+
+`Bensidebotham/weather-vs-market` 是预注册、只读的 OOS 研究（2025-07 至
+2026-09）。Polymarket 每个 lead 有 **1,283–1,306** 个 city-day：
+
+| lead | model Brier | market Brier | model − market [95% CI] |
+|---|---:|---:|---:|
+| D-1 12:00 | 0.778 | 0.649 | +0.129 [+0.114, +0.143] |
+| D 08:00 | 0.743 | 0.563 | +0.180 [+0.162, +0.199] |
+
+模型加入市场概率后没有增量信息；Polymarket 的 blend 反而比市场差
+**+0.011 / +0.010 Brier**。这支持“公共天气模型通常没有市场没有的
+信息”，但不能外推成“任何天气策略都无效”。
+
+### 553.2 44 天天气做市实盘
+
+`Tanuj-07/polymarket-market-making` 公开了 2026-09-05 至 10-18 的天气
+做市结果，使用 Kalshi 中价、98% maker：
+
+- 平均占用资本 **$33.80**，总回报 **+203.1% / +$68.64**；
+- 拆分：交易 **+$4.75**、maker rebate **+$52.53**、liquidity reward
+  **+$11.36**；
+- 交易为正的天数 **23/44（52.3%）**；最后 7 天 **−1.0%/天**；
+- 最差回撤 **−$10.62 / −20.7%**；作者说亏损主要来自被更快知道信息
+  的交易者 pick off；
+- 2026-09-23 奖励池从 **$750/天降到 $185/天**，2026-10-19 小额 maker
+  rebate 结束，作者停止 bot。
+
+这条证据说明：**真实天气做市的 spread 交易本身可能非常薄，补贴可能
+占大头。** 我们的回测没有把 rebate/reward 算入，这是保守的；实盘也
+不能依赖补贴。限制是只有 44 天、$60 上限、没有代码/逐笔订单。
+
+### 553.3 其他证据
+
+- `jampongsathorn/wxedge`：声称 50 城市、85 天、4,142 market-day 的
+  intraday 规则（15:00–17:00 local、ask 0.02–0.25、p≥0.90）；但作者
+  自己标注回测用 last-trade 而非实时 ask、未扣 fee/spread、只有一个
+  季节、forward test 未完成；train 80.2% → test 43.5% 的城市选择
+  过拟合也被作者自己记录。只能当假设来源。
+- `martinjmz97/prediction-markets-research`：182 个 round-trip，realized
+  **−$172.55**、win rate **29.1%**，负 PnL 的 **90.5%** 来自
+  `forced_flatten`；加宽 spread 没有建立正 edge。不是天气，但精确
+  展示“补腿不平 → 被迫平仓 → 亏损集中”。
+- HN 双面套利复盘把第一风险定义为 execution imbalance：一边成交、
+  另一边不成交，时间到后变成全额方向风险；建议未配对库存上限、时间
+  强制补腿、渐进对冲和临近结算紧急平仓。
+
+### 553.4 结论
+
+外部证据没有支持“merge 多一定更安全”，也没有支持“edge 多一定更差”。
+更准确的表述是：
+
+1. 公共天气模型通常没有市场增量信息，必须证明可成交时点的相对价格；
+2. 做市 spread 很薄，rebate/reward 可能主导小资金实盘；不能把补贴
+   当作策略 alpha；
+3. merge 是库存出口，不是独立 alpha；目标是“pair lock + residual
+   选腿 − 裸腿成本”，不是“纯 merge”；
+4. 补腿延迟不是可复制的定时器；我们的 3h/6h 实验已被 clean-six +
+   OOS + 4× 否决。
+
+**决策不变：主候选仍是 low85 at-cap 3c（`b250_atcap3c`）；不新增
+merge-heavy 臂、不加补腿延迟、不上真钱、不上杠杆。** 继续等 72h/120h
+paper gate，实盘前补钱包级 merge dry-run、share conservation、计划外
+裸腿归因和 ghost-fill 验证。

@@ -10,6 +10,21 @@
 > **symmetric_ready=true**；`live_combined` 只读取后者。B 仍因
 > 120h/30d 前向 gate 未过而拒绝真实资金，门槛没有放宽。
 
+> **2026-10-28 05:5x CST 审计对象修正：** `final_audit.py` 的 B
+> fill/ledger 检查原先仍指向旧 s150，`--symmetric-only` 报出的
+> 124 fills 不是当前 `b250_atcap3c` 的证据。现已从
+> `live_combined.PAPER_STATES[LIVE_PROFILE]` 派生审计目录并加回归
+> 断言；当前 B fill replay 为 **checked 3 fills / 0 violations**。
+> 修正后审计只剩 **120h 前向 gate** 一个失败；paper parity
+> **17/17 rows、17/17 kept exact**，config v2 / queue_mult 2.0。
+
+> **2026-10-28 05:xx CST 补腿延迟实验（否决）：** 只改
+> `low.pair_complete_min_hold_hours` 的 3h/6h 单变量实验已完成：
+> 3h clean-six +$1,402.96（+$43.30，3/6 正，95% CI
+> [-$27.38, +$41.81]）但 OOS -$32.49；6h clean-six -$64.05、
+> OOS -$31.73；4× 下 3h clean-six -$11.08、OOS -$38.06。24 个新
+> payload 独立审计 24/24 OK。**不新增 hold-delay 臂，保持无延迟。**
+
 > **2026-10-27 17:3x CST s250 独立 A/B（当前）：** 剂量实验
 > `low250_300_2026-10-27/` 的 54/54 窗独立审计通过。s250 在 120h +72h
 > **+$3,592.90 / 6.683c / 4-of-4**，4× **+$3,081.53 / 7.966c / 4-of-4**，

@@ -519,6 +519,161 @@ alpha。**
 - <https://www.reddit.com/r/PredictionsMarkets/comments/1uoqskg/how_efficient_are_polymarkets_5min_crypto_markets/>
 - <https://www.reddit.com/r/Polymarket/comments/1un85mg/i_spent_7_months_testing_every_strategy_on/>
 
+## 12. 第五轮：独立天气回测、44 天做市实盘与延迟实验（2026-10-28）
+
+这一轮补三类此前没有直接引用的公开证据：独立天气模型/市场对比、
+天气做市的真实成交账本，以及一个声称有 intraday edge 的天气工具。
+它们的共同价值不是给出一个可直接复制的收益率，而是校准我们对
+“模型 edge”“maker 利润”和“补腿延迟”的预期。
+
+### 12.1 `Bensidebotham/weather-vs-market`：市场在每个 lead 都更准
+
+这是一个预注册、只读的天气市场研究，不是交易 bot。它把 Kalshi /
+Polymarket 的日最高温 bucket 与偏差修正后的 GFS+ECMWF 模型在同一
+时点比较，使用 2025-07 至 2026-09 的 OOS 数据、按 city-day 配对
+bootstrap：
+
+| venue | lead | city-days | model Brier | market Brier | model − market [95% CI] |
+|---|---|---:|---:|---:|---:|
+| Kalshi | D-1 12:00 | 1,756 | 0.854 | 0.667 | +0.186 [+0.172, +0.200] |
+| Kalshi | D 08:00 | 1,781 | 0.808 | 0.565 | +0.243 [+0.224, +0.260] |
+| Polymarket | D-1 12:00 | 1,283 | 0.778 | 0.649 | +0.129 [+0.114, +0.143] |
+| Polymarket | D 08:00 | 1,306 | 0.743 | 0.563 | +0.180 [+0.162, +0.199] |
+
+它的第二个预注册检验把市场概率和模型概率做幂池化，训练集只给模型
+约 1/4 权重；OOS 中模型没有增加信息，Polymarket 的 blend 反而比市场
+差 **+0.011 / +0.010 Brier**。作者也明确说明：模型故意只使用 lead
+时点已经发布的旧预报，所以这不是“最好的天气模型”对市场的测试；
+但它足以证明**公共天气模型在常规 lead 上通常没有市场没有的信息**。
+
+这和我们自己的 `jattree/weather-edge`、`Shin00b1/london-weather-bot`
+证据同向：天气模型更准不等于可成交 edge；真正需要证明的是“在订单
+簿上、扣掉 spread/fee、在可成交时点”相对市场的优势。
+
+来源：
+
+- <https://github.com/Bensidebotham/weather-vs-market>
+- <https://github.com/Bensidebotham/weather-vs-market/blob/main/docs/RESULTS.md>
+- <https://github.com/Bensidebotham/weather-vs-market/blob/main/docs/FINDINGS.md>
+
+### 12.2 `Tanuj-07/polymarket-market-making`：44 天实盘，交易本身几乎不赚钱
+
+这是一个公开结果的 Polymarket US 天气做市实盘，交易 2026-09-05 至
+2026-10-18，共 44 天，使用 Kalshi 同一 bucket 的中价作为 fair value，
+98% 成交是 maker。最终数字：
+
+- 平均占用资本约 **$33.80**，总回报 **+203.1% / +$68.64**；
+- 但拆开是：交易 **+$4.75**、maker rebate **+$52.53**、流动性奖励
+  **+$11.36**；
+- 23,628 fills / 37,931 contracts；交易为正的天数只有 **23/44
+  (52.3%)**；
+- 最后 7 天 **−1.0%/天**，最后完整版本 v1.12.2 为 **−8.0%/天**；
+- 最差回撤 **−$10.62 / −20.7%**；作者说多数亏损来自被更快知道
+  信息的交易者 pick off；
+- 2026-09-23 Polymarket 把天气市场每日奖励池从 **$750 降到 $185**；
+  2026-10-19 小额 maker rebate 也结束；作者在 10-18 停止 bot。
+
+这条证据很重要，因为它把“做市毛利”和“rebate/reward”分开记账。
+**在一个真实运行 44 天、98% maker、使用外部 fair value 的天气 bot
+上，spread 交易本身只有 +$4.75；总回报几乎全部来自平台补贴。** 我们
+的回测没有把 rebate/reward 当成收益，因此我们的 7c 级别 edge 必须
+独立成立；如果未来实盘没有补贴，不能用“目标地址长期盈利”来替代
+自身 edge 的验证。
+
+限制：只有 44 天、$60 上限、没有代码/逐笔订单数据；收益率不能外推
+到更大资金，也不能证明同一 fair value 在别的城市有效。
+
+来源：
+
+- <https://github.com/Tanuj-07/polymarket-market-making>
+
+### 12.3 `jampongsathorn/wxedge`：intraday 假设很强，但作者自己标了执行缺口
+
+这个仓库研究 Polymarket 日最高温，声称在 50 个城市、85 天、4,142 个
+market-day 上，日最高温几乎都在当地 13:00–17:00 发生，15:00 后
+“最高值基本锁定”，因此可以用“已观测 max + 历史剩余升温分布”做
+intraday 概率，而不是只靠日预报。它的策略文档给出的建议是：
+
+- 只在当地 15:00–17:00 交易；
+- 只买 ask 0.02–0.25 的 bin；
+- 模型 p≥0.90（或宽口径 p≥0.35）；
+- 持有到结算，默认不 take-profit；可接受 −25% stop；
+- 用 IEM METAR 而不是 NWS 5-min 作为观测源；
+- 不要按历史城市收益选城市：作者自己报告 train 80.2% → test 43.5%
+  的过拟合；
+- “紧邻热门 bin”规则在 16:00–17:00 的 ROI 为 **−46% / −76%**。
+
+但作者在 README 和策略文档里同时明确写了三个关键限制：回测用的是
+**last-trade 小时价格，不是实时 ask/size**；没有扣 fee/spread；只有
+一个季节、85 天，且 forward test 还没跑完。其 `data/forward_stats.json`
+只有 n=24，不能当成已验证的 forward 收益。因此这份材料只能作为
+**“盘中已发生信息可能比日预报更有价值”的假设来源**，不能作为我们
+当前 NO carry 策略的收益证明，也不能据此放宽成交/结算门禁。
+
+来源：
+
+- <https://github.com/jampongsathorn/wxedge>
+- <https://github.com/jampongsathorn/wxedge/blob/main/STRATEGY.md>
+- <https://github.com/jampongsathorn/wxedge/blob/main/reports/strategy_full.md>
+
+### 12.4 `martinjmz97/prediction-markets-research`：加宽 spread 不能救负期望
+
+这是一个公开的预测市场做市研究（主要是体育，不是天气），作者在
+182 个 round-trip 上记录到：
+
+- 总 realized PnL **−$172.55**，win rate **29.1%**；
+- 负 PnL 的 **90.5%** 集中在 `forced_flatten`（被动腿不平、最后
+  被迫平仓）；
+- 把 half-spread 从 1c 加宽到更大，PnL 没有变成正；作者报告加宽
+  spread 本身“in no point in the tested range”建立正 edge；
+- 项目最后暂停，而不是继续调参。
+
+它不是天气市场证据，和我们的城市/期限/合约结构不同；但它精确展示
+了“配对腿不平 → 被迫平仓 → 亏损集中”的执行机制。这支持我们把
+完成率、残腿库存、最差事件损失和 forced flatten 归因放在 merge
+比例之前。
+
+来源：
+
+- <https://github.com/martinjmz97/prediction-markets-research>
+- <https://github.com/martinjmz97/prediction-markets-research/blob/main/POLYMARKET_MM.md>
+
+### 12.5 HN 双面套利复盘：风险是 execution imbalance
+
+HN 上 `Risk Management and Hedging in a Polymarket Dual-Side Arbitrage
+Bot` 的作者把双面套利的第一风险定义为 **execution imbalance**：一边
+成交、另一边不成交，时间到后未配对腿变成全额方向风险。作者给出的
+控制手段包括未配对库存上限、按时间强制补腿、渐进对冲、流动性感知、
+临近结算紧急平仓和订单升级。这些是经验性建议，不是受控实验；但它
+和上面的 44 天实盘、Kacho 的 pair lock 衰减、我们的 stale completion
+问题是同一个机制。
+
+来源：
+
+- <https://news.ycombinator.com/item?id=47416315>
+
+### 12.6 这一轮对我们问题的回答
+
+1. **市场通常已经吸收了公共天气模型的信息。** 独立 OOS 天气回测中，
+   Polymarket 在 1,283–1,306 个 city-day 上每个 lead 都优于模型；
+   模型加入市场概率后没有增量信息。我们不能把“模型 p_yes 更准”当作
+   edge，必须用可成交报价和实际 fill 证明。
+2. **做市的 spread 本身很薄，补贴可能占大头。** 44 天天气实盘里交易
+   只有 +$4.75，rebate/reward 才是 +$63.89；补贴被削减后作者停止。
+   我们的回测没有把补贴算入，这是保守的；但实盘也不能依赖补贴。
+3. **目标地址的 6–12h 延迟不是可复制的定时器。** 我们的 3h/6h
+   `pair_complete_min_hold_hours` 实验在 clean-six 只有 3h 略微为正，
+   OOS 两者都约 −$32；4x 下 3h 也变负。目标的高延迟盈利来自其完成
+   质量、选腿和 queue，不是“等 6 小时”本身。
+4. **merge 比例仍不是风险指标。** 目标 `pc<=1` 为正、`pc>1` 为负，
+   而我们的 at-cap 已经强制 pair cost <= 1−3c；继续提高 merge/buy
+   或放宽补腿 edge 没有通过 OOS。真正要监控的是 residual、最差事件
+   损失、forced flatten、completion 和单位 edge。
+
+**结论不变：主候选仍是 low85 at-cap 3c（`b250_atcap3c`）；不新增
+merge-heavy 臂、不加补腿延迟、不上真钱、不上杠杆。** 当前只等
+72h/120h paper gate 和实盘前的钱包级执行审计。
+
 #### E. 成功 bot 的公开拆解：先积累一侧，再平衡
 
 `r/PolymarketTrading` 的一个长帖拆解了 gabagool22 一类成功 bot：

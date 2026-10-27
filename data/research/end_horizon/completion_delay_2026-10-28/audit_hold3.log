@@ -1,0 +1,11 @@
+late-print audit: 32,082 keys from data/research/_frozen/tape_20261025T1850Z/gt.jsonl
+independent book evidence: conditions=286 marks=286 quotes=486 series=286
+[OK] data/research/end_horizon/completion_delay_2026-10-28/raw/b15_hold3_2x.json
+[OK] data/research/end_horizon/completion_delay_2026-10-28/raw/b16_hold3_2x.json
+[OK] data/research/end_horizon/completion_delay_2026-10-28/raw/b18_hold3_2x.json
+[OK] data/research/end_horizon/completion_delay_2026-10-28/raw/b19_hold3_2x.json
+[OK] data/research/end_horizon/completion_delay_2026-10-28/raw/b20_hold3_2x.json
+[OK] data/research/end_horizon/completion_delay_2026-10-28/raw/b21_hold3_2x.json
+[OK] data/research/end_horizon/completion_delay_2026-10-28/raw/b22_hold3_2x.json
+[OK] data/research/end_horizon/completion_delay_2026-10-28/raw/b23_hold3_2x.json
+audited=8 failed=0
