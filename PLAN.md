@@ -2677,6 +2677,10 @@ maxDD 以及剔除 top1% 条件后的表现。未通过前不进入 live。
 3. live ledger 的 share conservation 和计划外裸腿归因；
 4. 不再扫 2c/4c/5c 补腿 edge；除非有新的独立 OOS 证据。
 
+03:52 CST 的只读 parity 快照：b250_atcap3c 的 quote row/kept 均
+**8/8 exact**、config OK、0 fills；成交级 parity 仍 pending。
+快照见 `data/research/end_horizon/paper_parity_2026-10-28/`。
+
 ## 2026-10-28 03:xx CST yes24 OOS 否决
 
 - YES 0.10–0.20 的 b22+b23 2× total **+$384.16** vs low85

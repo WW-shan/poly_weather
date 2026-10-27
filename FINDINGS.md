@@ -19634,3 +19634,23 @@ YES 14.95→108.10 股；4× 下 total 完全相同，edge **-0.469c**，merge
 broad 0.10–0.50、YES 0.30–0.50、yes24 0.10–0.20 三条 merge-heavy
 分支现在都有独立 OOS 否决证据。4 个新 payload 审计 **4/4、0 errors**。
 证据：`data/research/end_horizon/yes24_oos_2026-10-28/`。
+
+## 545. 当前 paper/live parity 快照（2026-10-28 03:52 CST）
+
+对运行中的 b250_atcap3c 做了一次只读刷新（`paper_pid=73832`，
+`cycle=534`）：
+
+- paper `config_version=2`、`queue_mult=2.0`；
+- live profile frozen **OK**、paper config **OK**；
+- quote plan `row_parity=exact`（8/8）、`kept_parity=exact`（8/8），
+  `off_grid=0`、`undersized=0`、`price_snapped=0`；
+- forward fill audit `checked=0`（尚无 fills），因此成交级 parity 仍
+  **pending**；
+- forward gate 仍 `120h gate has not passed`，conclusion_ready=false；
+- paper 仍 **0 fills / 0 positions / realized $0**，不能据此评价策略前向
+  收益。
+
+快照：`data/research/end_horizon/paper_parity_2026-10-28/paper_live_parity.json`。
+这说明当前 live planner 和 paper quote plan 仍然逐行一致，但没有 fills
+就不能证明成交、merge 和 P&L 的 live parity；继续等 gate，不重启
+PID 73832。

@@ -43,7 +43,9 @@ Polymarket 天气预测市场的量化研究。参考账户
 > 平台**。13 个新 payload 审计 **13/13、0 errors**。同时修了 live
 > 竞态：combined live 在 merge 前先撤本次 merge 集合内的旧挂单，撤单
 > 未确认则跳过 merge；paper 事件账本严格复核为 **0 笔** merge 后旧
-> quote 成交。全量 **643 passed**。仍 **NO-GO、不上真钱、不上杠杆**。
+> quote 成交。03:52 CST 只读 parity：**8/8 exact**、config OK、0 fills，
+> 成交级 parity 仍 pending。全量 **643 passed**。仍 **NO-GO、不上真钱、
+> 不上杠杆**。
 > 详见 `FINDINGS.md` §542–543 和
 > `data/research/end_horizon/atcap_dose_2026-10-28/README.md`。
 
