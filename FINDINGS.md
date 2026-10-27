@@ -19244,3 +19244,109 @@ Polymarket 官方文档明确：merge 是 `1 YES + 1 NO -> $1` 的库存转换�
 4. 当前仍 **NO-GO**；先等 low85 at-cap 的 72h/120h gate、真实 paper
    fills、settlement coverage 和 paper/live 成交级 parity。不上真钱、
    不上杠杆。
+
+## 539. 外部实战观点复核：目标不是“全靠 merge”，更多 merge 也不等于更安全（2026-10-28 02:xx CST）
+
+这一节是 §538 的外部交叉验证。检索对象包括公开钱包、公开代码、HN
+实战讨论、行业博客和论文；匿名论坛观点只作为假设来源，不作为统计
+证明。完整摘录和链接在
+`data/research/end_horizon/external_views_2026-10-28.md`。
+
+### 539.1 最接近的公开实战案例
+
+Kacho 公开了 2026-01 至 2026-04 的体育/电竞做市钱包和代码：
+
+- 3,858 笔 bet、成交额约 `$95,830`、净实现 **+$4,973.06**；
+- 已配对套利 **+$8,293.46**；
+- 未对冲方向性残腿 **−$3,184.78**；
+- 取消比赛退款 **−$134.43**、费用/舍入 **−$1.19**；
+- 月度净额从 2 月 `+$2,505.56` 降到 3 月 `+$390.40`；
+- 作者归因：stale odds（最多约 30 分钟旧）、更快对手扫单、de-vig
+  偏差、扩张到自己不会定价的市场；后期把下单量降到 10 股。
+
+这不是“merge 失败”的案例，而是“配对腿赚钱、强制残腿亏钱”的案例。
+它和我们的 broad YES 结果同构：merge 上升，不等于总风险下降。
+
+同一项目的公开 issue 还暴露了数据事故：归因脚本把净额算成
+`$39,595.61`，是公开值 `$4,973.06` 的约 8 倍；4,168 个 outcome
+token 中 414 个出现负净股数，43,750 股“卖出但从未买入”，最后用
+leaderboard 总额减重放值的 plug 把差额藏进 `v2_era`。作者复现后删除
+了该脚本。这个案例直接支持我们坚持 share conservation、cost closure
+和“不允许静默容错”的做法。
+
+### 539.2 网络实战观点的共同点
+
+- HN 双面套利帖下的 `sharp_runner_84`：Polymarket 两侧深度经常
+  不对称（一侧 5k、另一侧 30k），一边成交、另一边不成交；必须有
+  naked position tracker，在残腿平掉前停止新配对，否则“以为在套利，
+  实际在累积方向性风险”。
+- HN 对 Kacho 的评论：约 `$5k` 的美元 P&L 本身信息量很小；更有信息量
+  的是 fill count 和每笔成交相对买入价的平均 edge。做市 edge 小且频繁，
+  modest sample 就可能跨过 95% 线；同样 P&L 的方向性记录很少能做到。
+- 一个匿名 HN 做市帖：1 手时策略很好，但成交量相对市场变大后利润在
+  某个点见顶，之后逆向选择越来越重；作者认为回测会高估，因为真实
+  对手会立刻对报价反应。
+- `warproxxx/poly-maker` README 直接警告：Polymarket 做市竞争激烈、
+  可能亏钱，是研究框架不是赚钱保证；必须 paper 先行、小 size 上线。
+  它的策略层用 inventory skew、volatility/toxicity、regime、risk caps
+  控制库存，并把 merge 当作库存出口，而不是独立 alpha。
+
+这些观点不是受控实验，但方向高度一致：**真正的风险是未配对库存、
+陈旧报价、深度不对称和结算尾部，不是 merge 比例本身。**
+
+### 539.3 论文和操作层补充
+
+- arXiv:2607.17991：预测市场做市要同时控制 running inventory 和
+  terminal settlement risk；最优报价能显著改善 downside protection，
+  同时保留大部分期望收益。
+- arXiv:2610.26789：Polymarket 薄盘的 adverse selection/库存风险很强；
+  多个 held-out 配置都没有建立正的平均组合价值。
+- arXiv:2608.00666：payoff no-arbitrage 不等于协议可执行套利；
+  conversion 路径、资本锁定和库存回收决定可执行性。
+- arXiv:2610.13593：天气市场 longshot 高估主要在远期限，favorite 高估
+  在最后 1–12 小时更强；Buy-NO 的 taker 结果不能直接当 maker 收益。
+- `poly-maker` issue #16：merge 代码只处理 EOA 钱包；token 在
+  Polymarket web/proxy 钱包时会失败。我们的 live 路径必须用实际钱包
+  dry-run，确认 `mergeable` 列表、持仓位置和签名/relayer 路径一致。
+- 2026-04 巴黎机场温度传感器疑似被热风设备影响的公开报道，以及 HN
+  讨论，提醒天气盘存在结算源/传感器完整性风险；具体原因仍未被公开
+  证实，不能把热风枪说法当成已证实事实，但这一类风险是真实的。
+
+### 539.4 对我们策略的重新表述
+
+目标地址不是“全靠 merge”：
+
+- 长期结构中 pair lock 约 `+$79.6K`，但 residual 约 `+$85.6K`、
+  仅 YES 约 `−$137.7K`、仅 NO 约 `+$6.0K`，总净额约 `+$33.5K`；
+- 65 个 24h 样本的 NO-first/YES-first 条件完成率约 **89%/92%**；
+- clean-six pair lock 六窗全正，但 total 只有 4/6 正，residual 合计
+  约 `−$61.70`；8–10 月剔除每月 top1% 条件后整体仍分别约
+  `−$5.6K/−$10.0K/−$11.4K`。
+
+所以目标是“高完成率配对 + 残腿选择 − 裸腿成本”，不是“单腿默认亏
+所以可以忽略”，也不是“几乎每月都稳定正收益”。它的稳定性来自完成率
+和库存控制，不只是一个 merge 按钮。
+
+我们的 broad YES 变体正好说明“更多 merge”会换风险：
+
+| 相对 yes24 | total | merge P&L | merged | 未配对 YES | 陈旧裸 NO | maxDD |
+|---|---:|---:|---:|---:|---:|---:|
+| broad 0.10–0.50 + at-cap 2c | **−$28.26** | **+$21.59** | +460.15 股 | +863 股 | 约 +330.6 股 | −$57.95 |
+
+merge 和 maxDD 都改善了，但 total 变差、裸腿库存大幅上升；这不是
+“更安全”，而是“用 residual/尾部风险换 mark-to-market 回撤”。
+
+### 539.5 决策与下一步
+
+1. 主候选不变：**low85 at-cap 3c（b250_atcap3c）**；不把 broad
+   注册成 live/profile。
+2. 评价目标改为 `pair lock + residual 选腿收益 − 裸腿期望成本`，
+   同时报告 completion rate、未配对库存、最差事件损失和 2×/4× FIFO；
+   不再用 merged/buy 作为晋级指标。
+3. 在 broad/目标式 pair engine 前向前，先修复“首腿已合并后旧补腿挂单
+   仍在盘口成交”的执行风险；否则 broad 的 334 股陈旧裸 NO 会在 live
+   重演。
+4. 实盘前用实际钱包做 merge dry-run，确认 EOA/proxy/Safe 路径；并把
+   share conservation 加到钱包级归因审计，禁止 plug。
+5. 继续等 low85 at-cap 的 72h/120h paper gate；不重启 PID 73832。
+   当前仍 **NO-GO，不上真钱、不上杠杆**。

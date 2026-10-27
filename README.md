@@ -14,6 +14,14 @@ Polymarket 天气预测市场的量化研究。参考账户
 > **12/12 SHA-256 OK**，全量回归 **638 passed**。仍 **NO-GO、不上真钱、
 > 不上杠杆**。详见 `FINDINGS.md` §538。
 
+> **2026-10-28 02:xx CST 外部实战复核：** 公开钱包 Kacho 的配对套利
+> **+$8,293.46**、未对冲残腿 **−$3,184.78**、净实现 **+$4,973.06**；
+> HN 实战者强调深度不对称和未配对库存，公开代码也把 merge 当库存出口
+> 而非独立 alpha。目标不是“全靠 merge”，而是“高完成率配对 + 残腿选择
+> − 裸腿成本”。结论不变：low85 at-cap 3c 仍是唯一主候选，broad 只作
+> 风险研究；当前 **NO-GO**。详见
+> `data/research/end_horizon/external_views_2026-10-28.md`。
+
 > **2026-10-27 13:0x CST 严格 fail-closed 审计与错误数据清理（历史，见上方 10-28 收尾）：**
 > 本轮把结算/报告链剩余的静默容错全部改成 fail-closed：`post_settle` 的
 > arm state、`.done.json` 和 prereg 选择，`batch_summary` 的事件/状态/覆盖率，

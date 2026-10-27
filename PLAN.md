@@ -2544,3 +2544,67 @@ maxDD 以及剔除 top1% 条件后的表现。未通过前不进入 live。
    不加杠杆，不因低90的绝对额上升而扩大首笔。
 
 **当前仍 NO-GO。**
+
+## 2026-10-28 02:xx CST 外部观点复核后的下一步
+
+### 已完成的复核
+
+1. 公开钱包案例：Kacho 的体育/电竞做市钱包，配对套利 **+$8,293.46**、
+   未对冲残腿 **−$3,184.78**、净实现 **+$4,973.06**；月度 edge 从
+   2 月到 3 月明显衰减。
+2. 公开代码：`warproxxx/poly-maker` 的 inventory skew/toxicity/regime/
+   risk caps 设计，以及 `kachence/polymm` 的残腿归因事故。
+3. HN 实战观点：未配对库存是最难的部分；深度不对称会让“套利”变成
+   方向性风险；美元 P&L 不足以证明统计显著性，必须看 fill count 和
+   单位 fill edge。
+4. 论文：prediction-market 做市必须控制 terminal settlement risk；
+   薄盘 adverse selection 很强；executable arbitrage 依赖 conversion
+   路径和资本锁定。
+5. 操作层：merge 代码可能只处理 EOA，token 在 proxy/Safe 钱包会失败；
+   天气盘还存在结算源/传感器完整性风险。
+
+### P0：先做，不能跳过
+
+1. 继续观察 low85 at-cap 独立 paper 臂：72h `2026-10-30T15:26:42Z`，
+   120h `2026-11-01T15:26:42Z`；不重启 PID 73832。
+2. 用实际钱包做 merge dry-run：确认 EOA/proxy/Safe 类型、`mergeable`
+   列表、持仓位置、approval、relayer 和签名路径；没有这一步不讨论
+   真钱。
+3. 修复“首腿已合并后旧补腿挂单仍在盘口成交”的执行风险：merge 后
+   原子地取消/缩减对应补腿单，并在 ledger 中记录 stale completion
+   造成的裸腿；broad 变体的约 334 股陈旧裸 NO 是必须复现的回归用例。
+4. 给钱包级归因补 share conservation：每个 token 的
+   `buy - sell - merge - settle` 不得为负；缺失成交必须 fail-closed，
+   不允许用“总额减重放”的 plug 掩盖。
+
+### P1：外部观点对应的策略实验
+
+1. 不再用 merged/buy 作为晋级指标。统一报告：
+   `pair lock + residual 选腿收益 − 裸腿期望成本`、completion rate、
+   未配对库存、最差事件损失、2×/4× FIFO、maxDD。
+2. 目标式 pair engine 只有在完成率、裸腿成本和事件尾部同时改善时才
+   进入独立预注册 paper 臂；至少 120h 前向，不注册 live profile。
+3. 天气 NO 0.80–0.95 继续保留，但增加结算源完整性检查：station/
+   resolution sidecar、异常温度跳变、事件 cap 和单事件最差损失；
+   不把 taker Buy-NO 的论文结果直接当 maker edge。
+4. 继续用 2×/4× FIFO 和 causal quote audit 防止回测高估；但明确承认
+   这些不能替代真实对手反应，最终仍要前向 fills。
+
+### P2：之后再研究
+
+1. 如果 broad YES 要重启，必须另开独立预注册 paper 臂，先证明：
+   未配对 YES 不增加、陈旧裸 NO 接近 0、residual 不靠尾部单次命中、
+   120h 前向为正。
+2. 目标式小单广覆盖 pair engine 可以继续做历史研究，但不能用目标的
+   长期稳定性直接迁移到我们身上；先复制完成率和库存控制，再谈收益。
+
+### 实盘门槛（不变）
+
+- 72h + 120h gate 均 PASS；
+- quote-plan parity 和成交级 paper/live parity；
+- settlement coverage ≥95%，无 orphan/ledger 错误；
+- merge dry-run 通过；
+- 首次仅 `$1K`，event cap `$67`；累计亏损 `−$100` 或 `−10%` 即停；
+- 不上杠杆；30d 后才讨论 `$2.5K/$5K`。
+
+**当前仍 NO-GO。**

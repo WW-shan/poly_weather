@@ -1335,3 +1335,38 @@ narrow at-cap 2c 只增加 **+$5.83**、merge 多 **+$1.20**，maxDD 不变，
 OK**；全量测试 **638 passed**。外部证据（Polymarket 官方 merge/inventory
 文档、arXiv 2607.17991/2608.00666/2610.13593/2610.26789/2609.12878）
 与上述判断一致：merge 是库存转换，真正的风险来自未配对库存和结算尾部。
+
+### 2026-10-28 02:xx CST 外部实战观点复核
+
+补查了公开钱包、公开代码、HN 实战讨论和论文，最接近的案例是
+Kacho 的体育/电竞做市钱包：已配对套利 **+$8,293.46**，未对冲残腿
+**−$3,184.78**，净实现 **+$4,973.06**；月度净额从 2 月 `+$2,506`
+降到 3 月 `+$390`。作者归因于 stale odds、更快对手扫单、de-vig
+偏差和扩张到不会定价的市场。它和我们的 broad YES 结果同构：
+配对腿赚钱，不等于整个策略无风险。
+
+同一项目的公开 issue 还显示，归因脚本曾把净额算成 `$39,595.61`
+（约 8 倍），原因是缺失买入成交、出现负净股数，并用 leaderboard
+差额做 plug；作者复现后删除了脚本。这个案例支持我们继续坚持
+share conservation、cost closure 和 fail-closed，而不是用总额减
+重放的残差掩盖缺失数据。
+
+外部观点的共同结论是：
+
+1. 真正的风险是未配对库存、陈旧报价、深度不对称和结算尾部；
+2. `$` P&L 本身不足以证明 edge，必须看 fill count、单位 fill edge、
+   completion rate 和最差事件损失；
+3. 目标不是“全靠 merge”：长期 pair lock 约 `+$79.6K`，但 residual
+   约 `+$85.6K`、仅 YES 约 `−$137.7K`、仅 NO 约 `+$6.0K`，总净额约
+   `+$33.5K`；clean-six total 也只有 4/6 正，8–10 月剔除每月 top1%
+   条件后整体转负；
+4. broad YES 的 merge/maxDD 改善是用未配对 YES 和残腿风险换来的，
+   不能当作更安全的替代；
+5. 实盘前必须用实际钱包验证 EOA/proxy/Safe 的 merge 路径，并修复
+   “首腿已合并后旧补腿挂单仍成交”的执行风险。
+
+**结论不变：** 保留 **low85 at-cap 3c** 作为唯一主候选；broad 只作
+风险优先研究候选；当前仍 **NO-GO**，不上真钱、不上杠杆。先等
+72h/120h paper gate、真实 fills、settlement coverage 和成交级
+paper/live parity。完整外部证据见
+`data/research/end_horizon/external_views_2026-10-28.md`。
