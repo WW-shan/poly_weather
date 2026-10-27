@@ -25,14 +25,15 @@
 > 舍入），其他研究臂的 3,210 个历史重复组已单独标为非决策证据，2 个无
 > events 的空账本已移入隔离区；8 个后写入的错误缓存已隔离（最后 3 个来自旧
 > adjudicate 进程，已用新代码重启），p_yes 账本按加载器
-> 语义去掉 3,200,308 条重复行。全量回归 **550 passed**。旧 resolutionfix
+> 语义去掉 3,200,308 条重复行。全量回归 **562 passed**。旧 resolutionfix
 > 证据隔离到
 > `_quarantine_2026-10-27/pre_settlementfix/`，更早 gracesettle 在
 > `_quarantine_2026-10-27/pre_resolutionfix/`，tickprovenance 在
 > `_quarantine_2026-10-27/pre_gracesettle/`；
 > 旧 1x B paper 账本隔离到 `_quarantine_2026-10-27/pre_queue_mult_1x/`，
-> 新 B paper 以 `queue_mult=2.0` 从空账本启动且 parity 通过；06:42 CST 已有
-> **3 笔前向成交**，独立 fills 审计 0 违规，`final_audit` 只剩 forward gate
+> 新 B paper 以 `queue_mult=2.0` 启动且 parity 通过；09:59 CST 已有
+> **34 笔前向成交 / 13 个持仓**，独立 fills 审计 0 违规，`_mid_hist` 已持久化，
+> 报价预览 **82/82 行 exact**；`final_audit` 只剩 forward gate
 > 和 CONCLUSION_READY 两项失败。仍 **NO-GO、不上真钱、不上杠杆、不改参数**。
 
 > **2026-10-27 01:55 CST 数据清理收口（历史）：** 活跃树再扫 30,857 个
@@ -978,10 +979,11 @@ pairfix 目录保留在同级 `pre_*` 目录。
 - 旧 1x/mixed-config B paper 已停止并隔离到
   `_quarantine_2026-10-27/pre_queue_mult_1x/`；其历史快照为 258 fills /
   44 个累计持仓（40 未平仓），库存成本 $2,509.95、realized +$37.70、
-  market equity -$371.36，不能并入新 gate 样本。新 B paper PID 84492 使用
-  空账本、`queue_mult=2.0 / config_version=2`，当前 **0 fills / 0 持仓**；
-  2026-10-27 04:21 CST 的报价计划 parity 为 **13/13 行 exact**。样本远未
-  达到 gate，fill-level 前向 parity 仍待真实成交。
+  market equity -$371.36，不能并入新 gate 样本。新 B paper PID 64448 使用
+  `queue_mult=2.0 / config_version=2`，当前 **34 fills / 13 个持仓**，库存
+  成本 $744.81、realized +$0.38；2026-10-27 09:59 CST 的报价计划 parity 为
+  **82/82 行 exact**（missing/extra 0/0，off-grid/undersized/price-snapped
+  0/0）。样本仍远未达到 gate，fill-level 前向 parity 仍待真实 live 成交。
 - 新 B 120h gate 未过：**2026-10-31T19:17:25Z / 2026-11-01 03:17:25 CST**。
 - 新 B 30d gate 未过：**2026-11-25T19:17:25Z / 2026-11-26 03:17:25 CST**。
 - 10-23/10-24/10-25 cohort 已达到 **159/159、135/135、30/30**；16 个此前
@@ -990,9 +992,9 @@ pairfix 目录保留在同级 `pre_*` 目录。
   No winner；LA 于 16:19 CST 完成 final 结算。核验见
   `data/research/end_horizon/settled_10-25_clob_2026-10-26T0831Z.json`
   和 `data/post_settle_2026-10-25.done.json`。
-  `final_audit.py` 现为 **NOT READY（3 项失败：B fill replay、live forward
-  gates、live conclusion ready）**；新账本 0 fills 是 fill replay 未通过的
-  直接原因，paper config 与 supervision 已 PASS；settlement coverage 已 100%。
+  `final_audit.py` 现为 **NOT READY（2 项失败：live forward gates、live
+  conclusion ready）**；B fill replay 已对 34 笔 paper fills 通过，paper
+  config 与 supervision 也 PASS；settlement coverage 已 100%。
   B 的 10-26 预注册已在收盘前补齐（34 行 model+market，哈希已入 manifest），
   CLOB probe PASS。新 B paper 的 config fingerprint 和 2x queue 已匹配冻结证据。
 - `CONCLUSION_READY=false` 的原因现在是 **判据 1 方向不一致**

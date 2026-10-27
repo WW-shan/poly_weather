@@ -738,15 +738,16 @@ python3 scripts/live.py \
 
 ## 2026-10-27 B 执行层审计状态（当前）
 
-- B 的 paper/live 报价计划已经逐行对齐：2026-10-27 04:21 CST 的只读复核为
-  **13/13 行 exact**，`row_parity exact=true`、`kept_parity exact=true`，
+- B 的 paper/live 报价计划已经逐行对齐：2026-10-27 09:59 CST 的只读复核为
+  **82/82 行 exact**，`row_parity exact=true`、`kept_parity exact=true`，
   missing/extra 0/0，off-grid/undersized/price-snapped 0/0，预算和 $500
-  event cap 均通过。新 B 账本尚无成交，因此 fill-level 前向 parity 仍待
-  真实成交样本。
+  event cap 均通过。`_mid_hist` 已持久化到 paper state，dry-run 会复用
+  paper 的 3h 中间价历史；fill-level 前向 parity 仍待真实 live 成交样本。
 - 实盘执行器与 paper 共用 `combined_shadow.quote_combined`；partial fill 保留
   residual，保护性撤单失败不推进 fill cursor，redeem 在 quote/reconcile 之后。
-- 新 B paper PID 84492 从空账本以 `queue_mult=2.0 / config_version=2` 启动；
-  当前 **0 fills / 0 持仓**，`paper_config_ok=true`。旧 1x/mixed-config 账本
+- 新 B paper PID 64448 以 `queue_mult=2.0 / config_version=2` 运行；
+  当前 **34 fills / 13 个持仓**、库存成本 $744.81、realized +$0.38，
+  `paper_config_ok=true`。旧 1x/mixed-config 账本
   已停止并隔离到 `_quarantine_2026-10-27/pre_queue_mult_1x/`；旧快照
   **258 fills / 44 个累计持仓（40 未平仓）**、库存成本 $2,509.95、realized
   +$37.70、market equity -$371.36 只作历史审计对照，不能并入新 gate 样本。
@@ -779,9 +780,9 @@ python3 scripts/live.py \
   100%。10-23/24/25 分别为 159/159、135/135、
   30/30；LA 58-59F 于 16:19 CST closed No=1，winner 与 cache 一致，
   post_settle final marker 为 ACCEPTED（6/6）。
-  `final_audit.py` 现为 **NOT READY（3 项失败：B fill replay、live forward
-  gates、live conclusion ready）**；新 B 账本 0 fills 是 fill-replay 未通过
-  的直接原因，`paper config` 与 supervision 已 PASS。B 的
+  `final_audit.py` 现为 **NOT READY（2 项失败：live forward gates、live
+  conclusion ready）**；B fill replay 已对 34 笔 paper fills 通过，`paper
+  config` 与 supervision 已 PASS。B 的
   2026-10-26 预注册已在 19:25 CST 收盘前补齐（34 行 model+market，哈希已入
   manifest），CLOB probe 现在 PASS。
   37 窗证据与当前 B paper 都使用 **`queue_mult=2.0`**；
@@ -795,5 +796,5 @@ python3 scripts/live.py \
 2. 120h + 30d 两个 PASS marker 的官方首报价一致；
 3. `CONCLUSION_READY.json` 为 true（10-23/24/25 已 159/159、135/135、30/30；
    当前仍因判据 1 方向不一致而为 false）；
-4. B paper 至少有足够的前向 fills、完整 ledger 对账和已结算样本（新账本当前 0 fills）；
+4. B paper 至少有足够的前向 fills、完整 ledger 对账和已结算样本（新账本当前 34 fills）；
 5. 独立小额 live 演练通过，资金为自有现金且不超过冻结 profile 的 $7.5k cap。

@@ -50,7 +50,10 @@
 > `resolution_times_2026-10-26.json` is retained only because the frozen tape
 > manifest names it as the source of `resolution_times.json`. Use the immutable
 > complete copy under `data/research/_frozen/resolution_20261026T2042Z/` for
-> replay; 1958Z and 0450Z carry `SUPERSEDED.json` and must not be used.
+> replay. The incomplete 1958Z and 0450Z snapshots were moved out of the
+> active `_frozen/` path to
+> `data/research/_quarantine_2026-10-27/pre_settlement_supplement_20261027/`
+> and must not be used.
 >
 > **2026-10-26 16:31 CST gate recheck（historical）:** 10-23/10-24/10-25 are 159/159,
 > 135/135 and 30/30.  The 16 previously unresolved Hong Kong markets are

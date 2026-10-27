@@ -20,10 +20,11 @@
 > `_quarantine_2026-10-27/pre_gracesettle/`。旧 1x B paper 账本隔离到
 > `_quarantine_2026-10-27/pre_queue_mult_1x/`，新 B paper 于 03:16:55 CST
 > 以 `queue_mult=2.0 / config_version=2` 从空账本启动，`paper_config_ok=true`
-> 且报价行 parity exact。新账本目前 **0 fills / 0 持仓**，所以 fill-level
-> 前向 parity 尚无样本；`final_audit.py` 为 **NOT READY（3 项失败：B fill
-> replay、live forward gates、live conclusion ready）**。120h/30d 前向 gate
-> 与 `CONCLUSION_READY` 仍未过；全量回归 **533 passed**。仍 **NO-GO、
+> 且报价行 parity exact。新账本目前 **34 fills / 13 个持仓**，09:59 CST
+> 的预览为 **82/82 行 exact**；`final_audit.py` 为 **NOT READY（2 项失败：
+> live forward gates、live conclusion ready）**，B fill replay 已 PASS。
+> 120h/30d 前向 gate 与 `CONCLUSION_READY` 仍未过；全量回归 **562
+> passed**。仍 **NO-GO、
 > 不上真钱、不上杠杆、不改参数**。
 
 ## 2026-10-25 17:xx 历史裁决（数字已被上文替代）
@@ -75,7 +76,7 @@
 > 37-window B evidence uses `queue_mult=2.0`, but the then-running B paper PID
 > 88917 was launched without `--queue-mult` and used 1.0.  That process and
 > ledger are now stopped and quarantined under `pre_queue_mult_1x/`; the clean
-> B paper PID 84492 runs at 2.0 with `config_version=2` and
+> B paper PID 64448 runs at 2.0 with `config_version=2` and
 > `paper_config_ok=true`.  A legacy state without a config fingerprint may
 > only be adopted at the historical 1x default; B's 2x restart used a fresh
 > state directory.
@@ -98,12 +99,12 @@
   3-of-3**、72h 宽限 OOS **+$332.64 / 7.783c / 3-of-3** 只是结算宽限
   敏感性，不是 120h 已实现。24h 窗口对 B 太短，
   正式裁决仍看 120h/30d 前向 gate。
-- **执行 parity：** 2026-10-27 04:21 CST 的只读复核中，
-  `combined_live_preview.py --profile b` 与 B 影子活动报价 **13/13 行完全
+- **执行 parity：** 2026-10-27 09:59 CST 的只读复核中，
+  `combined_live_preview.py --profile b` 与 B 影子活动报价 **82/82 行完全
   一致**，missing/extra 0/0，off-grid/undersized/price-snapped 0/0，预算与
   事件 cap PASS；`live_combined.py --profile b --show-config` 参数一致。
-  新 B 账本尚无成交，因此这只是报价计划 parity，fill-level 前向 parity 仍待
-  真实成交样本。
+  `_mid_hist` 已随 paper state 持久化，dry-run 复用 paper 历史；fill-level
+  前向 parity 仍待真实 live 成交样本。
 - 当前 strict 120h due coverage 为 **77.75%–97.93%**；48h 8 窗
   **50.76%–100%**、OOS **89.31%–100%**；72h 8 窗 **90.74%–100%**、
   OOS **100%–100%**。

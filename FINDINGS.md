@@ -18094,3 +18094,45 @@ coverage=1.0 的数字全部降级为上限对照。
 - 清理结论不变：活跃树已无已知坏 JSON/API 错误缓存；冻结快照的上述完整性
   缺口已显式登记，不能无条件称为逐市场全量。仍 **NO-GO，不上真钱、不上
   杠杆、不改参数**。
+
+## 521. 2026-10-27 10:0x 数据清理收尾与 mid-history parity 修复
+
+本轮先把活跃树再次做只读全量复扫，然后处理两类会污染结论的旧数据：
+
+1. **活跃数据复扫。** 09:59:34 CST 的快照为 raw 11,080 个 JSON、weather
+   15,102 个 JSON、gt 752,694 行、trades 130,843 行、books 5,921,295 行、
+   universe_hist 1,508,001 行、p_yes 2,189,687 行；坏 JSON、重复键、
+   non-finite、API error payload、重复/越界成交、asset-condition 错配、
+   crossed book 全部为 **0**。canonical B 决策账本为 0 real/stale mismatch、
+   0 bad event、0 duplicate fill（5 组仅浮点舍入）。另扫 5,731 个研究/快照
+   JSON/JSONL、12,528,897 行，也为 0 错误。快照写入
+   `data/DATA_QUALITY.json`（本地生成，不纳入 git）。
+2. **作废结算快照移出活跃路径。** `resolution_20261026T0450Z` 漏掉 Kuala
+   Lumpur 30C，`resolution_20261026T1958Z` 漏掉 Houston 82-83F，均移到
+   `data/research/_quarantine_2026-10-27/pre_settlement_supplement_20261027/`；
+   活跃 `_frozen/` 只保留完整的 `resolution_20261026T2042Z`。每个文件的原
+   路径和 SHA256 见该目录 `MOVED.txt`。2026-10-14 的旧
+   `data/live_state.json` 也移到
+   `_quarantine_2026-10-27/stale_live_state_2026-10-27/`，避免后续实盘继承
+   旧 `last_trade_ts` / `quoted_tokens`。
+
+随后发现并修复一个 paper/live parity 根因：
+
+- **现象：** B paper 当前有 87 个活动报价，但只读预览只生成 11 个 low 行，
+  q sleeve 的 76 行全部消失；`row_parity` 报 11 vs 87。
+- **根因：** paper 进程内存里的 3h NO-mid 历史没有写入 `state.json`。预览
+  读到的 `prewarm_mid_hist.json` 已是 6.6 小时前的快照，超过 2.5h 有效期；
+  `stable_3h` 过滤因此把 q 报价全部拒绝。用 `books.jsonl` 重建 4h 历史后，
+  预览恢复为 98/98 行 exact，确认这是唯一差异来源。
+- **修复：** `shadow.save_state()` 现在持久化 `_mid_hist`；
+  `live_combined.load_shadow_inventory()` 在 dry-run 每轮复制 paper 的
+  `_mid_hist`。新增两个回归：paper state 重启后保留历史、dry-run 复用
+  paper 历史。B paper 于 09:58:15 CST 平滑重启（PID 64448），参数、配置
+  指纹和 gate 时钟不变；重启后 state 含 1,091 个条件 / 19,297 个历史点。
+  09:59 CST 预览为 **82/82 行 exact**，off-grid/undersized/price-snapped
+  全 0；`audit_fills.py` 对 34 笔成交 0 违规，`ledger_audit` 0 mismatch。
+
+验证：全量回归 **562 passed**，`compileall`、`git diff --check` 通过；
+37 个冻结窗的 `audit_replay.py` 仍为 **37/37、0 errors**；`final_audit.py`
+为 **NOT READY（2 项失败：live forward gates、live conclusion ready）**，
+B fill replay 已 PASS。仍 **NO-GO、不上真钱、不上杠杆、不改参数**。

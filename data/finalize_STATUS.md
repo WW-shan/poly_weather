@@ -1,6 +1,6 @@
 # PROJECT STATUS — 自动聚合(报告 -> 结论草稿的机器状态)
 
-- generated: 10-26 16:49:40
+- generated: 10-27 07:18:11
 - CONCLUSION-READY: no — criterion 1 direction not consistent (['2026-10-21T12:00:00Z', '2026-10-22T12:00:00Z'])
 - 已有 fold-in 草稿: finalize_2026-10-16.folded, finalize_2026-10-16.md, finalize_2026-10-17.folded, finalize_2026-10-17.md, finalize_2026-10-18.folded, finalize_2026-10-18.md, finalize_2026-10-19.folded, finalize_2026-10-19.md, finalize_2026-10-20.md, finalize_2026-10-21.md, finalize_2026-10-22.md, finalize_2026-10-23.md, finalize_2026-10-24.md, finalize_2026-10-25.md
 
@@ -36,8 +36,8 @@ cohort                    symL$     vgL$       ΔL   Δbatch     cov         cap
   2026-10-25T12:00:00Z: Brier 0.0676; dead-won@0.02 17/3366 locked-lost 0; SYMMETRIC WINS ON CAPITAL
 
 CONCLUSION-READY: no -- criterion 1 direction not consistent (['2026-10-21T12:00:00Z', '2026-10-22T12:00:00Z'])
-FINAL-GATE: READY -- 6/6 batches; cohort sym 4 / vg 2; criterion1 7 batches; 方差主导,无法区分;干净批次自身方向不一致(冲突)
-  note: FINAL-GATE is the pre-registered 10-14..10-21 rule; CONCLUSION-READY also requires every completed cohort to settle and criterion-1 direction to be consistent.
+FINAL-GATE (LEGACY A/B ONLY; NOT B): READY -- 6/6 batches; cohort sym 4 / vg 2; criterion1 7 batches; 方差主导,无法区分;干净批次自身方向不一致(冲突)
+  note: this FINAL-GATE is the pre-registered 10-14..10-21 rule on data/shadow vs data/shadow_vg; it is NOT the B forward gate. Use `python3 scripts/live_combined.py --profile b --check-live-gates` for the live-money gate. CONCLUSION-READY also requires every completed cohort to settle and criterion-1 direction to be consistent.
 ```
 
 ## 当前本地结算覆盖(state settled;post_settle 触发线见日志)
@@ -53,9 +53,9 @@ FINAL-GATE: READY -- 6/6 batches; cohort sym 4 / vg 2; criterion1 7 batches; 方
 - 2026-10-23T12:00:00Z: 159/159 (100%)  [.done ✓;草稿待人工折叠]
 - 2026-10-24T12:00:00Z: 135/135 (100%)  [.done ✓;草稿待人工折叠]
 - 2026-10-25T12:00:00Z: 30/30 (100%)  [.done ✓;草稿待人工折叠]
-- 2026-10-26T12:00:00Z: 0/196 (0%)
-- 2026-10-27T12:00:00Z: 0/41 (0%)
-- 2026-10-28T12:00:00Z: 0/1 (0%)
+- 2026-10-26T12:00:00Z: 109/219 (50%)
+- 2026-10-27T12:00:00Z: 0/122 (0%)
+- 2026-10-28T12:00:00Z: 0/12 (0%)
 
 ## 待办读数日程
 - 10-16 报告(自动,80% 结算触发)→ finalize 草稿 → 人工折叠 CONCLUSION §1/§2 + FINDINGS

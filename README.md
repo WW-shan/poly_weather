@@ -3,7 +3,32 @@
 Polymarket 天气预测市场的量化研究。参考账户
 `0x496f76BD5Cf4c2819C710aE90Ed1C84B2dc6FA5D`。
 
-> **2026-10-27 05:4x CST 最终结算证据清理（当前）：** 37 窗最终重跑累计修复了
+> **2026-10-27 10:0x CST 清理收尾（当前）：** 活跃数据再次做全量只读复扫：
+> raw 11,080 个 JSON、weather 15,102 个 JSON、gt 752,694 行、trades 130,843
+> 行、books 5,921,295 行、universe_hist 1,508,001 行、p_yes 2,189,687 行，
+> **0 bad JSON / 0 duplicate key / 0 non-finite / 0 API error / 0 越界或重复
+> 成交 / 0 crossed book**。另有 5,731 个研究/快照 JSON/JSONL、12,528,897 行
+> 同样 0 错误。canonical B 决策账本 0 real/stale mismatch、0 bad event、
+> 0 duplicate fill（5 组仅浮点舍入）；09:59 CST 的 34 笔 paper fills 独立审计
+> 0 违规。`audit_replay.py` 对 37 个冻结窗重新执行完整审计，仍 **37/37、0
+> errors**；全量回归 **562 passed**。
+> 本轮还修了一个 paper/live 对齐 bug：paper 的 3h `_mid_hist` 只存在内存，
+> 预览/重启会读到过期 prewarm，导致 q sleeve 的 stable-3h 过滤把 76 行报价
+> 全部丢掉，出现 11 vs 87 的假 parity。现在 `_mid_hist` 随 paper state 持久化，
+> dry-run 也会复制 paper 历史；B paper 已于 09:58:15 CST 平滑重启到新代码
+> （PID 64448，配置指纹/时钟不变），状态含 1,091 个条件的中间价历史，预览为
+> **82/82 行 exact**、off-grid/undersized/price-snapped 全 0。
+> 清理动作：两份已明确作废的结算快照 `resolution_20261026T0450Z`（漏 Kuala
+> Lumpur 30C）和 `resolution_20261026T1958Z`（漏 Houston 82-83F）已移出
+> `_frozen/`，活跃冻结结算输入只保留完整的
+> `resolution_20261026T2042Z`；旧的 2026-10-14 `data/live_state.json` 也已
+> 隔离，避免后续实盘误继承旧报价状态。所有移出文件均记录 SHA256 和原因：
+> `_quarantine_2026-10-27/pre_settlement_supplement_20261027/`、
+> `_quarantine_2026-10-27/stale_live_state_2026-10-27/`。研究臂的 3,210 个
+> 历史重复组仍保留为只读非决策证据，不进入 B 结论；不删除历史实验。
+> **仍 NO-GO、不上真钱、不上杠杆、不改参数。**
+
+> **2026-10-27 05:4x CST 最终结算证据清理（历史，已被上方收尾补充）：** 37 窗最终重跑累计修复了
 > 残仓在 `endDate+3600s` 宽限内被提前结算（仅 `strict__b__16`，realized/total
 > 各多计 **+$4.46869**）、盘中午间权益误用过期盘口、实时成交 key 的到达证据
 > 优先级，并把独立审计补到 pair-cap + settle-grace + cash + tick + arrival +
@@ -43,7 +68,7 @@ Polymarket 天气预测市场的量化研究。参考账户
 > 仅 1 组浮点舍入；其他研究臂的 3,210 个历史重复组和 14,936 个舍入组
 > 已单独标为非决策证据，2 个无 events 的空账本移入
 > `_quarantine_2026-10-27/orphan_state_2026-10-27/`。全量回归
-> **550 passed**。仍 **NO-GO、不上真钱、不上杠杆、不改参数**。
+> **562 passed**。仍 **NO-GO、不上真钱、不上杠杆、不改参数**。
 
 > **2026-10-22 重要更正：该账户不是盈利基准。** 资料页的 +$39.65K 是 realized-only（页面 tooltip 明确排除未平仓浮亏）；
 > 把 10,500 个未平仓 YES 尾巴按 `realizedPnl + cashPnl` 计入后，真实净盈亏是
@@ -423,16 +448,16 @@ fail closed。冻结快照中唯一一个连续 500 行块属于 Toronto 17°C�
 **4,515/4,515 笔成交 tick 一致、0 缺失、0 笔 paper 不可见迟到成交**；
 新增 maker 报价簿时间/bid-ask、print side/leg、逐钱包 print 容量、
 逐钱包 sweep 成交价、sleeve 分配守恒和未知 cause 校验后仍为 0 errors；
-新增末态现金对账后仍为 0 errors；全量回归 **550 passed**；
+新增末态现金对账后仍为 0 errors；全量回归 **562 passed**；
 B 结算彩排五路对账通过（34 条件，pay $1,948.07）。
-2026-10-27 06:42 CST 的 B paper/live 只读复核为 **7/7 行 exact**
+2026-10-27 09:59 CST 的 B paper/live 只读复核为 **82/82 行 exact**
 （missing/extra 0/0，off-grid/undersized/price-snapped 0/0，预算和 $500
-event cap 通过；05:52 CST 的快照为 9/9 exact）。旧 1x/mixed-config paper
+event cap 通过）。旧 1x/mixed-config paper
 账本已经停止并隔离；新 B paper
-PID 84492 从空账本以 **`queue_mult=2.0 / config_version=2`** 启动，当前
-**3 fills / 1 个持仓**；`audit_fills.py` 对 3 笔成交核对 print、interval、
-pair-cap、size 全部为 0 违规。报价计划 parity 已对齐，但仍没有 live fill
-样本可做真实 fill-level 对照。`paper_config_ok=true`，supervision PASS；
+PID 64448 以 **`queue_mult=2.0 / config_version=2`** 运行，当前
+**34 fills / 13 个持仓**；`audit_fills.py` 对 34 笔成交核对 print、interval、
+pair-cap、size 全部为 0 违规。报价计划 parity 已对齐，且 `_mid_hist` 已持久化，
+但仍没有 live fill 样本可做真实 fill-level 对照。`paper_config_ok=true`，supervision PASS；
 `final_audit.py` 当前为 **NOT READY（2 项失败：live forward gates、live
 conclusion ready；B fill replay 已 PASS）**。B 的 10-26 预注册已在收盘前补齐，CLOB probe PASS。10-23/24/25 coverage 分别为
 **159/159、135/135、30/30**。LA 58-59F 已于 16:19 CST closed No=1，
