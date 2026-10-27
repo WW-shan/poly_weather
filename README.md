@@ -3,7 +3,7 @@
 Polymarket 天气预测市场的量化研究。参考账户
 `0x496f76BD5Cf4c2819C710aE90Ed1C84B2dc6FA5D`。
 
-> **2026-10-28 01:xx CST 更多 merge 对照（当前）：** yes24 0.10–0.20
+> **2026-10-28 01:xx CST 更多 merge 对照（历史，见上方 02:xx 收尾）：** yes24 0.10–0.20
 > 5 股六窗 2× total **+$1,414.87**、merge **+$41.18**、maxDD
 > **$1,003.36**；4× **+$1,061.17 / $689.02**。把 YES 放宽到 0.10–0.50
 > 后 merge 增至 **+$62.77**、maxDD 降至 **$945.41**，但 total 降为
@@ -21,6 +21,17 @@ Polymarket 天气预测市场的量化研究。参考账户
 > − 裸腿成本”。结论不变：low85 at-cap 3c 仍是唯一主候选，broad 只作
 > 风险研究；当前 **NO-GO**。详见
 > `data/research/end_horizon/external_views_2026-10-28.md`。
+
+> **2026-10-28 02:xx CST 目标式 YES 0.30–0.50 对照（已否决）：**
+> clean-six 2× total **+$1,374.55**、merge **+$54.74**、maxDD
+> **$971.73**；4× **+$1,053.85 / $671.58**。但未参与选参的
+> b22+b23 OOS 只有 **+$303.81 / 6.600c**，低于 low85 的
+> **+$372.98 / 8.429c**；merge 从 +$6.78 升到 +$12.97，却被残腿
+> edge 稀释。b15 也显示 3c 补腿与 2c 几乎相同、首腿 edge 提到 2c
+> 反而更差。**不晋级、不新开 paper 臂**；主候选仍是 low85 at-cap 3c。
+> 20 个新 payload 全部通过独立审计（20/20，0 errors），冻结输入
+> 12/12 OK。详见
+> `data/research/end_horizon/target_yes_band_2026-10-28/README.md`。
 
 > **2026-10-27 13:0x CST 严格 fail-closed 审计与错误数据清理（历史，见上方 10-28 收尾）：**
 > 本轮把结算/报告链剩余的静默容错全部改成 fail-closed：`post_settle` 的

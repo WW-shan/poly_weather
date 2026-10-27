@@ -1,0 +1,42 @@
+[
+ {
+  "path": "data/research/end_horizon/target_yes_band_2026-10-28/raw/b18_yes30_50_atcap2c.json",
+  "errors": [],
+  "rebuilt": {
+   "fills": 160,
+   "buy_sh": 3137.261709000001,
+   "buy_cost": 2452.2051510379997,
+   "realized": 284.28927296200004,
+   "merge_pnl": 5.059675450111828,
+   "settle_pnl": 279.2295975118882,
+   "residual_cost": 2325.5488734881114,
+   "settled_cost": 2325.5488734881114,
+   "mark_pnl": 0.0,
+   "stale_mark_pnl": 0.0,
+   "unknown_cost": 0.0,
+   "max_inv": 2325.5488734881114,
+   "max_event": 499.9997245401118,
+   "cash": 7784.289272962,
+   "equity": {
+    "cash": 7784.289272962001,
+    "peak": 39.23617693499955,
+    "maxdd": 761.7321571189989,
+    "min_eq": -722.4959801839993,
+    "peak_last_mid": 284.2892729620007,
+    "maxdd_last_mid": 145.6797934649985,
+    "min_eq_last_mid": -106.44361652999896,
+    "peak_cost": 284.2892729620007,
+    "maxdd_cost": 1.8189894035458565e-12,
+    "min_eq_cost": -7.958078640513122e-13,
+    "fresh_book_coverage_min": 0.0,
+    "fresh_book_coverage_avg": 0.9473257489628865,
+    "fresh_book_coverage_end": 1.0,
+    "eq_end_last_mid": 284.2892729620007,
+    "eq_end_cost": 284.2892729620007,
+    "stale_book_cost_max": 1866.8326086341117,
+    "nobook_book_cost_max": 0.0,
+    "eq_mkt_end": 284.28927296200004
+   }
+  }
+ }
+]

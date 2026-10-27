@@ -1370,3 +1370,31 @@ share conservation、cost closure 和 fail-closed，而不是用总额减
 72h/120h paper gate、真实 fills、settlement coverage 和成交级
 paper/live parity。完整外部证据见
 `data/research/end_horizon/external_views_2026-10-28.md`。
+
+### 2026-10-28 02:xx CST 目标式 YES 0.30–0.50 的 OOS 否决
+
+目标 9 窗活动数据里最好的 YES 首腿带是 **0.30–0.50**（+$430.7 /
+1.30c），因此单独测了 `YES 5 股、0.30–0.50、24–48h、首腿 1c、
+at-cap 2c`，其余 low85/q 不变。
+
+clean-six 2×：total **+$1,374.55**、merge **+$54.74**、edge
+**6.679c**、maxDD **$971.73**、5/6 正；相对 low85 的 total 增量只有
+**+$14.89**，t 0.21，CI 跨零。4×：total **+$1,053.85**、merge
+**+$31.87**、maxDD **$671.58**、6/6 正，和 yes24/broad 4× 基本打平。
+
+真正的 OOS b22+b23（覆盖率 1.0/0.9939）：
+
+| 变体 | total | edge | merge | maxDD |
+|---|---:|---:|---:|---:|
+| low85 at-cap 3c | **+$372.98** | **8.429c** | +$6.78 | $720.85 |
+| YES 0.30–0.50 at-cap 2c | **+$303.81** | **6.600c** | **+$12.97** | $699.50 |
+
+merge 翻倍，但 total 少 **-$69.17**、单位 edge 少 **-1.83c**。b24
+虽略好，但结算覆盖率只有 27.1%，不能翻案。b15 剂量也显示 3c 补腿与
+2c 几乎相同，把首腿 edge 提到 2c 反而更差；不需要新增这些门禁。
+
+**决策：不晋级。** 不注册 live/profile，不新开 paper 臂，不继续围绕
+YES 0.30–0.50 调参。主候选仍是 **low85 at-cap 3c**；当前仍
+**NO-GO**。新增 20 个 payload 全部通过独立审计（20/20，0 errors），
+冻结输入 12/12 OK。证据：
+`data/research/end_horizon/target_yes_band_2026-10-28/`。
