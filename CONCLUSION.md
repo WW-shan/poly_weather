@@ -1402,3 +1402,40 @@ YES 0.30–0.50 调参。主候选仍是 **low85 at-cap 3c**；当前仍
 **NO-GO**。新增 22 个 payload 全部通过独立审计（22/22，0 errors），
 冻结输入 12/12 OK。证据：
 `data/research/end_horizon/target_yes_band_2026-10-28/`。
+
+### 2026-10-28 03:xx CST 追加外部检索：pair lock 也会衰减
+
+第二轮外部复核专门检查“目标式 pair/merge 是否长期稳定”。新增证据
+没有改变主候选，但把风险边界说得更清楚：
+
+- Kacho 的公开复盘显示，locked pair profit 从 2 月 **+$4,158** 降到
+  4 月 **+$17**，同期 fill rate 从 **15.0%** 降到 **1.0%**（1 月为
+  37.4%）。作者归因于 maker 队列、报价新鲜度和竞争速度；pair lock
+  不是稳定年金。
+- arXiv:2605.00864（NBA）显示，可执行组合套利虽存在，但 76.9% 的
+  机会平均只能执行 **14.8 股**，作者判断利润受限于 retail scale。
+- arXiv:2609.23969（Kalshi 天气）显示，市场隐含预报在 6/7 个城市
+  优于最强单一公共预报 NBM；不能假设“天气模型比市场准”就是稳定
+  edge。
+- arXiv:2609.17902 / 2606.16852 记录了大量链下已匹配、链上失败的
+  ghost fills（分别 1.8M / 2.04M 笔回滚 `matchOrders`，高峰期回滚
+  率可达 24.3%）。API 显示成交不等于链上成交，fill 验证必须落到
+  链上事件或 USDC delta。
+- `poly-maker` 的 merge 只走 EOA 路径，Safe/proxy 尚未接通；公开
+  审计 Uruguabot 也报告 frictionless shadow `+11% ROI` 对真实
+  `−27%`，以及自动接管孤儿仓位造成的约 `−$591/3 天`。这些案例都
+  支持我们坚持 paper/live parity、share conservation 和孤儿仓位
+  隔离。
+
+因此“更多 merge”仍不能作为风险指标。merge 比例上升可能来自更高
+完成率（好），也可能来自放宽准入/增加尝试（把风险换成未配对库存），
+甚至来自陈旧补腿成交（纯坏风险）。只有同时改善 total、单位 edge、
+完成率、未配对库存和最差事件损失，才值得晋级。外部证据与我们的
+broad/YES 0.30–0.50 OOS 同向：merge 增加、maxDD 下降，完全可能伴随
+total 和单位 edge 变差。
+
+**结论不变：** 主候选仍是 **low85 at-cap 3c（b250_atcap3c）**；
+当前仍 **NO-GO，不上真钱、不上杠杆**。继续等 72h/120h paper gate，
+不重启 PID 73832；实盘前补链上/USDC delta fill 验证、stale
+completion 回归测试和实际钱包 merge dry-run。完整来源见
+`data/research/end_horizon/external_views_2026-10-28.md` 第 6 节。

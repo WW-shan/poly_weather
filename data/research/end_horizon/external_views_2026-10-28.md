@@ -64,7 +64,8 @@ HN 用户 `sharp_runner_84` 在双面套利帖下说：Polymarket CLOB 两侧深
 有 naked position tracker，在残腿平掉前停止新配对，否则会“以为在套利，
 实际在累积方向性风险”。
 
-来源：<https://news.ycombinator.com/item?id=47416315>
+来源：<https://news.ycombinator.com/item?id=47486268>
+（主帖是 Benjamin-Cup 的自述：<https://news.ycombinator.com/item?id=47416315>）
 
 ### 2.2 美元 P&L 本身说明不了统计显著性
 
@@ -73,7 +74,8 @@ HN 用户 `jbowz` 对 Kacho 的评论：约 `$5k` 的实现盈亏本身信息量
 通常小且频繁， modest sample 就可能跨过 95% 线；同样 P&L 的方向性记录
 则很少能做到。
 
-来源：<https://news.ycombinator.com/item?id=48994970>
+来源：<https://news.ycombinator.com/item?id=48996331>
+（主帖是 Kacho 的 Show HN：<https://news.ycombinator.com/item?id=48994970>）
 
 ### 2.3 容量和逆向选择
 
@@ -148,12 +150,132 @@ Polymarket web/proxy 钱包里，交易因此失败；作者确认必须用 EOA 
   的 maker，不能把 taker Buy-NO 的历史结论直接搬过来，也不能假设
   临近结算的 favorite 价格一定安全。
 
-## 6. 对当前策略的含义
+## 6. 追加检索：pair lock 会衰减，执行原子性是独立风险
+
+这一节是 2026-10-28 的第二次外部复核。上一节回答“目标是不是全靠
+merge”；这一节回答“即使目标式 pair lock 曾经有效，它是否能被当成
+长期稳定收益”。结论是：不能。外部证据同时支持“配对能降低单笔方差”
+和“配对策略会被竞争、逆向选择和执行故障侵蚀”，两者并不矛盾。
+
+### 6.1 Kacho 的 pair lock 不是稳定年金
+
+Kacho 在复盘文章里给了同一批策略的月度拆分：
+
+| 月份 | locked pair profit | fill rate |
+|---|---:|---:|
+| 2026-01 | +$2,865 | 37.4% |
+| 2026-02 | +$4,158 | 15.0% |
+| 2026-03 | +$1,254 | 5.0% |
+| 2026-04 | +$17 | 1.0% |
+
+配对利润在 2 月见顶，随后随成交率一起塌缩。作者的原话是：
+“The edge was real. I was just too slow to keep it.” 这不是“merge
+失效”，而是 maker 队列、报价新鲜度和竞争速度把 pair lock 的入口
+关掉了。对一个依赖被动成交的天气做市策略，这个风险同样存在：天气
+预报再准，如果报价排不到队、或者成交后补腿不来，pair lock 也不会
+自动发生。
+
+来源：<https://kacho.io/why-my-polymarket-arbitrage-bot-lost-money>
+
+### 6.2 学术证据：套利容量有限，市场本身通常很准
+
+- **NBA 套利容量**（arXiv:2605.00864）：75M+ 订单簿快照、173 场
+  比赛；单市场可执行异常只有 7 段，中位持续 3.6 秒；组合套利 290
+  段，中位收益 101 bps，但 76.9% 的机会平均只能执行 **14.8 股**，
+  作者判断“risk-free extraction strictly to the retail scale”。这
+  支持 pair/merge 不是可无限放大的容量策略。
+- **天气市场信息效率**（arXiv:2609.23969）：用 Kalshi 七个美国城市
+  五年数据构造市场隐含预报，六个城市优于最强单一公共预报 NBM；在
+  首个小时末，市场预报 RMSE 约低 10%，而且市场通常领先公共预报更新。
+  这说明天气市场的价格本身包含很强信息；我们不能假设“模型比市场准”
+  就能稳定赚 edge，执行和选腿才是主战场。
+- **最优做市**（arXiv:2607.17991）：预测市场做市必须同时控制 running
+  inventory 和 terminal settlement risk；最优报价相对短视基准能改善
+  downside protection，但代价是让渡一部分期望收益。
+- **可执行套利**（arXiv:2608.00666）：payoff-space no-arbitrage 不
+  等于协议可执行套利；conversion 路径、资本锁定和库存回收决定机会
+  是否真的可吃。
+- **订单簿微观结构**（arXiv:2604.24366）：Polymarket 公共订单簿
+  推断的成交方向与链上 ground truth 只有约 59% 一致（面板均值
+  0.615，95% CI 0.58–0.65）；做微观结构研究必须用链上 `OrderFilled`
+  事件校准。这直接支持我们坚持 tape/链上对账、不能只信公共 feed 的
+  做法。
+- **幽灵成交/原子性缺口**（arXiv:2609.17902、arXiv:2606.16852）：
+  Polymarket 是链下撮合、链上结算；订单在链下匹配后仍可能在链上
+  失败。两篇论文分别统计到 1.8M 和 2.04M 笔回滚的 `matchOrders`，
+  攻击者利用 Nonce Bump、Balance Drain、Allowance Revoke、Proxy Trap
+  等路径让已匹配订单失效；高峰期回滚率可达 24.3%。对做市方的含义
+  很直接：**看到 API 成交不等于链上成交，必须用钱包/USDC delta 或
+  链上事件验证 fill，不能只信 positions/order API。**
+
+### 6.3 开源实现和公开审计的补充
+
+- `warproxxx/poly-maker` README 明确说做市“competitive and can lose
+  money”，是 research harness，不是赚钱保证；merge 只走 EOA 路径，
+  Safe/proxy 钱包的 relayer 路径尚未接通。这和 issue #16 的失败案例
+  一致：**merge 账本正确，不代表钱包路径正确。**
+- `linuzri/polymarket-bot` 的 2026-03 公开 live 状态是一个小型反例：
+  约 `$94` 组合、all-time `+$0.18`、weather `+$8.59`。这不是统计
+  证明，但说明“有天气模型 + 有真实成交”离稳定盈利还很远。
+- Uruguabot 的公开审计（作者同时卖工具，存在利益冲突，但声称公开
+  原始日志）报告：同一策略的 frictionless shadow A/B 为 `+11% ROI`，
+  真实成交为 `−27%`；最大单笔亏损来自 bot 自动接管钱包里并非它开的
+  仓位（约 `−$591/3 天`）；还遇到 positions API 滞后导致的 ghost
+  fills。它给出的教训是“回测不建模滑点就是 fiction”“bot 没开的仓位
+  绝不要自动接管”。这些和我们的 stale completion、fill-level parity、
+  孤儿仓位隔离要求同向。
+
+来源：
+
+- <https://github.com/warproxxx/poly-maker>
+- <https://github.com/warproxxx/poly-maker/issues/16>
+- <https://github.com/linuzri/polymarket-bot>
+- <https://uruguabot.com/blog/we-lost-270-building-a-polymarket-bot.html>
+
+### 6.4 这些证据如何回答“merge 多是否更安全”
+
+把一笔交易拆成两种状态：
+
+- **已完成配对**：成本 `c = p_yes + p_no < 1`，merge 后锁住
+  `1 - c - 费用`；在 merge 成功的前提下，这一笔的结算方向风险接近零。
+- **未配对残腿**：不是“默认归零”，而是有期望值 `q - p`（YES）或
+  `1 - q - p`（NO）和方差 `p(1-p)` 的二元仓位。它可能正 EV，也可能
+  负 EV；关键在选腿和入场价。
+
+因此“merge 比例上升”只说明完成配对的占比变了，不说明组合风险下降。
+它可能来自三种完全不同的机制：
+
+1. 完成率提高：残腿更少，通常是好事；
+2. 放宽准入/增加尝试：pair 数量上升，但未配对库存和陈旧裸腿也上升，
+   风险只是从方向性尾部换成了执行/库存尾部；
+3. 陈旧补腿成交：首腿已经 merge 后旧挂单仍成交，产生计划外裸腿，
+   这是纯坏风险。
+
+外部证据正好覆盖这三种机制：Kacho 的 pair lock 被成交率衰减打断；
+HN 的深度不对称说明完成率不是恒定的；幽灵成交论文说明链下成交和
+链上结算之间存在原子性缺口；NBA 套利论文说明可执行容量很小。它们
+共同支持一个更严格的标准：**只有同时改善 total、单位 edge、完成率、
+未配对库存和最差事件损失，才算“更多 merge 更安全”。** 单看 merge
+P&L 或 maxDD 会漏掉风险迁移。
+
+### 6.5 证据边界
+
+- 公开钱包和博客有幸存者偏差；Kacho 是体育/电竞，不是天气，只能
+  迁移“maker 队列 + 逆向选择 + 残腿”的机制，不能迁移收益率。
+- HN 是匿名经验，不是受控实验；只作为假设来源。
+- arXiv 是预印本，未经同行评审；NBA/Kalshi 的结论也不能直接外推到
+  Polymarket 天气盘。
+- 目标地址的 pair lock/residual 数字来自 9 窗活动样本近似，不是完整
+  钱包权益曲线；完整钱包口径仍按 README/FINDINGS 的更正，目标不是
+  简单的“长期稳定盈利基准”。
+
+## 7. 对当前策略的含义
 
 1. **目标不是“全靠 merge”。** 目标长期结构中 pair lock 约
    `+$79.6K`，但 residual 约 `+$85.6K`、仅 YES 约 `−$137.7K`、仅 NO
    约 `+$6.0K`，总净额约 `+$33.5K`。它是“高完成率配对 + 残腿选择 −
-   裸腿成本”，不是单腿默认亏所以可以忽略。
+   裸腿成本”，不是单腿默认亏所以可以忽略。这是 9 窗活动样本近似，
+   不是完整钱包权益曲线。
 2. **更多 merge 不是风险指标。** broad YES 变体把 merge P&L 从
    `+$41.18` 提到 `+$62.77`，maxDD 从 `$1,003.36` 降到 `$945.41`，
    但 total 从 `+$1,414.87` 降到 `+$1,386.61`；未配对 YES 从 409 股
@@ -171,8 +293,12 @@ Polymarket web/proxy 钱包里，交易因此失败；作者确认必须用 EOA 
    成交、负股数、API 分页截断和 plug 会把回测变成假结论。我们的
    `ledger_audit`/`audit_replay`/cost closure 方向正确；任何钱包级
    归因仍应补 share-conservation 检查。
+6. **pair lock 本身也会衰减。** Kacho 的 fill rate 从 37.4% 降到
+   1.0%，pair lock 从 2 月 `+$4,158` 降到 4 月 `+$17`；不能把历史
+   merge 收入当成永久年金。我们的 72h/120h paper gate 和 live fills
+   正是要验证这一点。
 
-## 7. 当前决策
+## 8. 当前决策
 
 - 主候选不变：**low85 at-cap 3c（b250_atcap3c）**。
 - broad YES 只保留为风险优先研究候选，不注册 live/profile。
