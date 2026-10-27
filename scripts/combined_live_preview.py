@@ -75,6 +75,7 @@ SIZE_DECIMALS = 2       # v2 order size is floored to 0.01 shares
 # idempotent and cannot inherit a previous preview's overrides.
 _DEFAULT_Q = dict(cs.Q_CFG)
 _DEFAULT_LOW = dict(cs.LOW_CFG)
+_DEFAULT_YES = dict(cs.YES_CFG)
 _DEFAULT_COMBINED = dict(cs.COMBINED_CFG)
 
 
@@ -164,6 +165,8 @@ def configure_tail5(cfg=None):
     cs.Q_CFG.update(_DEFAULT_Q)
     cs.LOW_CFG.clear()
     cs.LOW_CFG.update(_DEFAULT_LOW)
+    cs.YES_CFG.clear()
+    cs.YES_CFG.update(_DEFAULT_YES)
     cs.COMBINED_CFG.clear()
     cs.COMBINED_CFG.update(_DEFAULT_COMBINED)
     cs.apply_shared_limits(cfg['exposure'], cfg['max_event'],
@@ -261,10 +264,20 @@ def rows_to_intents(rows, tick, tok, min_size=5.0):
     duplicates = 0
     for row in rows:
         cond = row['cond']
-        t = float(tick.get(cond) or row.get('tick') or 0.001)
-        raw_price = float(row['price'])
-        price = live.snap_price(raw_price, t)
-        size = math.floor(float(row['size']) * 100 + 1e-9) / 100
+        try:
+            t = float(tick.get(cond) or row.get('tick') or 0.001)
+            raw_price = float(row['price'])
+            raw_size = float(row['size'])
+            price = live.snap_price(raw_price, t)
+        except (KeyError, TypeError, ValueError, OverflowError):
+            off_grid.append(dict(row, reason='invalid price/tick'))
+            continue
+        if (not math.isfinite(t) or t <= 0
+                or not math.isfinite(raw_price)
+                or not math.isfinite(raw_size) or raw_size <= 0):
+            off_grid.append(dict(row, reason='invalid price/tick/size'))
+            continue
+        size = math.floor(raw_size * 100 + 1e-9) / 100
         if (price <= 0 or price >= 1
                 or abs(round(price / t) * t - price) > 1e-6):
             off_grid.append(dict(row, tick=t, snapped=price))

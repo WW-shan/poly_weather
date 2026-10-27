@@ -7,7 +7,7 @@ Falls back to the `smart-search` proxy fetcher when the SOCKS proxy is down.
 Responses are cached under data/raw/ keyed by a hash of the URL.
 """
 import datetime as dt
-import hashlib, json, os, re, subprocess, time, secrets
+import hashlib, json, math, os, re, subprocess, time, secrets
 
 PROXY = os.environ.get('PM_PROXY', 'socks5h://127.0.0.1:10808')
 CACHE = 'data/raw'
@@ -43,6 +43,62 @@ def _loads(raw):
                           parse_constant=_reject_constant)
 
 
+def _loads_strict(raw):
+    """Parse JSON without the legacy invalid-escape repair fallback."""
+    return json.loads(raw, object_pairs_hook=_no_duplicate_keys,
+                      parse_constant=_reject_constant)
+
+
+def load_json_strict(path):
+    """Read one JSON document with duplicate-key/non-finite rejection."""
+    with open(path, encoding='utf-8') as fh:
+        return _loads_strict(fh.read())
+
+
+def loads_strict(raw):
+    """Parse a JSON string with duplicate-key/non-finite rejection."""
+    return _loads_strict(raw)
+
+
+def iter_jsonl(path, strict=False, require_object=False):
+    """Yield ``(line_number, value)`` from a JSONL file.
+
+    A writer may append a torn final line between the read and the next poll;
+    only that exact in-flight case is tolerated.  A malformed complete line is
+    never silently skipped when ``strict`` is true.  With ``strict=False`` the
+    old tolerant behaviour is retained for legacy callers.
+    """
+    if not os.path.exists(path):
+        return
+    loader = _loads_strict if strict else _loads
+    with open(path, 'rb') as fh:
+        lineno = 0
+        while True:
+            raw = fh.readline()
+            if not raw:
+                break
+            lineno += 1
+            if not raw.strip():
+                continue
+            try:
+                value = loader(raw.decode('utf-8'))
+            except Exception as exc:
+                torn = not raw.endswith(b'\n') and not fh.peek(1)
+                if torn:
+                    break
+                if strict:
+                    raise ValueError(
+                        f'{path}:{lineno}: malformed JSONL row: '
+                        f'{type(exc).__name__}: {exc}') from exc
+                continue
+            if require_object and not isinstance(value, dict):
+                if strict:
+                    raise ValueError(
+                        f'{path}:{lineno}: JSONL row is not an object')
+                continue
+            yield lineno, value
+
+
 def is_error_payload(obj):
     """True when an HTTP-200 JSON body is actually an API failure.
 
@@ -73,7 +129,7 @@ def load_json(path):
     return _loads(open(path, encoding='utf-8').read())
 
 
-def load_pyes_ledger(path, conds=None, start=None, end=None):
+def load_pyes_ledger(path, conds=None, start=None, end=None, strict=False):
     """Load the append-only weather ledger with last-write-wins semantics.
 
     Several quote desks used to call ``weather.annotate()`` in the same
@@ -87,29 +143,34 @@ def load_pyes_ledger(path, conds=None, start=None, end=None):
     latest = {}
     if not os.path.exists(path):
         return []
-    with open(path, encoding='utf-8') as fh:
-        for line in fh:
-            try:
-                row = json.loads(line)
-            except Exception:
-                continue
-            cond, ts, p = row.get('cond'), row.get('ts'), row.get('p')
-            if cond is None or ts is None or p is None:
-                continue
-            if conds is not None and cond not in conds:
-                continue
-            try:
-                ts = int(ts)
-                p = float(p)
-            except (TypeError, ValueError, OverflowError):
-                continue
-            if not (0.0 <= p <= 1.0):
-                continue
-            if start is not None and ts < int(start):
-                continue
-            if end is not None and ts > int(end):
-                continue
-            latest[(str(cond), ts)] = row
+    for lineno, row in iter_jsonl(path, strict=strict, require_object=True):
+        if not isinstance(row, dict):
+            if strict:
+                raise ValueError(f'{path}:{lineno}: p_yes row is not an object')
+            continue
+        cond, ts, p = row.get('cond'), row.get('ts'), row.get('p')
+        if cond is None or ts is None or p is None:
+            if strict:
+                raise ValueError(f'{path}:{lineno}: p_yes row missing cond/ts/p')
+            continue
+        if conds is not None and cond not in conds:
+            continue
+        try:
+            ts = int(ts)
+            p = float(p)
+        except (TypeError, ValueError, OverflowError):
+            if strict:
+                raise ValueError(f'{path}:{lineno}: p_yes ts/p is not numeric')
+            continue
+        if not (math.isfinite(p) and 0.0 <= p <= 1.0):
+            if strict:
+                raise ValueError(f'{path}:{lineno}: p_yes p out of range')
+            continue
+        if start is not None and ts < int(start):
+            continue
+        if end is not None and ts > int(end):
+            continue
+        latest[(str(cond), ts)] = row
     return sorted(latest.values(), key=lambda r: (int(r['ts']), str(r['cond'])))
 
 

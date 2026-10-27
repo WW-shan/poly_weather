@@ -280,14 +280,20 @@ def intents_from(quotes, tick=None, ladder=0, budget=None):
         for leg, o in (('yes', yo), ('no', no)):
             if not o:
                 continue
-            px = snap_price(o['price'], t)
-            if px <= 0 or px >= 1:
+            try:
+                raw_px = float(o['price'])
+                raw_sz = float(o['size'])
+                px = snap_price(raw_px, t)
+            except (KeyError, TypeError, ValueError, OverflowError) as exc:
+                raise ValueError(f'invalid quote intent: {o!r}') from exc
+            if (not math.isfinite(px) or px <= 0 or px >= 1
+                    or not math.isfinite(raw_sz) or raw_sz <= 0):
                 continue
             levels = shadow.price_ladder(px, t, max(0, int(ladder)),
                                          min_price=CFG.get('min_leg_price'))
             for i, level in enumerate(levels):
                 row = dict(cond=cond, leg=leg, token=o['token'],
-                           price=level, size=o['size'], tick=t)
+                           price=level, size=raw_sz, tick=t)
                 (base if i == 0 else extras).append(row)
     out = base + extras
     if budget is None:

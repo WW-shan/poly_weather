@@ -164,6 +164,27 @@ def test_end_map_persisted_and_history_backfill():
     print("end map persists; history backfills missing ids   : OK")
 
 
+def test_mid_hist_persisted_across_restart():
+    """The 3h stability gate must survive a paper restart.
+
+    Without this, a fresh preview or a restarted paper process has no q-sleeve
+    history and silently drops every stable-3h quote, making paper/live parity
+    impossible to audit.
+    """
+    d = tempfile.mkdtemp()
+    real = shadow.SHADOW
+    shadow.SHADOW = d
+    try:
+        st = shadow.load_state()
+        st['_mid_hist'] = {'0xaaa': [[1000, 0.91], [1600, 0.92]]}
+        shadow.save_state(st)
+        assert shadow.load_state()['_mid_hist'] == st['_mid_hist'], \
+            'mid history was dropped by save_state'
+    finally:
+        shadow.SHADOW = real
+    print("mid history persists across restart             : OK")
+
+
 def test_load_state_backfills_legacy_defaults():
     d = tempfile.mkdtemp()
     real = shadow.SHADOW
@@ -443,6 +464,7 @@ def main():
     test_freeze_ends()
     test_highest_only_filter()
     test_end_map_persisted_and_history_backfill()
+    test_mid_hist_persisted_across_restart()
     test_load_state_backfills_legacy_defaults()
     test_load_state_backfills_missing_offsets_to_eof()
     test_load_state_corruption_fails_closed()

@@ -72,6 +72,47 @@ def test_resolution_times_filter_blocks_future_settlements(tmp_path):
         pr.settled_at_cutoff(settled, None, 100)
     assert not pr.definite_winner({'yes': True, 'no': True})
     assert not pr.definite_winner({'yes': 1, 'no': 0})
+    assert not pr.definite_winner({'no': True})
+    assert not pr.definite_winner({'yes': True})
+
+
+def test_replay_universe_loader_rejects_complete_bad_row(tmp_path):
+    path = tmp_path / 'universe_hist.jsonl'
+    good = {
+        'ts': 100,
+        'rows': [dict(
+            conditionId='c', yes='Y', no='N',
+            slug='highest-temperature-in-x-on-october-13-2026-20c',
+            vol24=100.0, tick=0.01, end='2026-10-14T12:00:00Z')],
+    }
+    path.write_text(json.dumps(good) + '\n{broken\n')
+    with pytest.raises(ValueError, match='malformed JSONL'):
+        pr.load_meta('all', str(path))
+    # A torn final line is an in-flight append, not a malformed record.
+    path.write_text(json.dumps(good) + '\n{"ts": 101, "rows": [')
+    tok, vol, tick, ends, keep = pr.load_meta('all', str(path))
+    assert keep == {'c'} and tok['c'] == ('Y', 'N') and ends['c'] > 0
+
+
+def test_residual_settlement_lookup_is_case_insensitive():
+    positions = {'0xABC': dict(yes=0.0, no=10.0,
+                               yes_cost=0.0, no_cost=8.0)}
+    out = pr.account_residuals(
+        positions, {'0xABC': 3000},
+        {'0xabc': {'yes': False, 'no': True}},
+        {}, settle_cutoff=7000)
+    assert out['settle_pnl'] == 2.0, out
+
+
+def test_simulate_rejects_nonfinite_numeric_inputs():
+    for kwargs in (dict(exposure=float('nan')),
+                   dict(size=float('inf')),
+                   dict(pair_cap=float('nan')),
+                   dict(min_edge=float('inf'))):
+        with pytest.raises(ValueError):
+            pr.simulate({}, {}, {}, {}, [], [], {}, 1000, 2000, 0.0, **kwargs)
+    with pytest.raises(ValueError, match='start/end'):
+        pr.simulate({}, {}, {}, {}, [], [], {}, 2000, 1000, 0.0)
 
 
 def test_fresh_books_filters_stale_quotes():
@@ -1107,7 +1148,8 @@ def test_gate_settlement_coverage_excludes_future_markets():
     }
     ends = {'settled': 90, 'due': 90, 'future': 500}
     coverage = pr.gate_settlement_coverage(
-        positions, ends, {'settled': {'no': True}}, now=100, grace=0)
+        positions, ends, {'settled': {'yes': False, 'no': True}},
+        now=100, grace=0)
     assert coverage['settled_cost'] == 8.0
     assert coverage['due_open_cost'] == 8.0
     assert coverage['future_open_cost'] == 8.0

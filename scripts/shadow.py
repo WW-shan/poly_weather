@@ -313,8 +313,14 @@ def cap_rows_by_event(rows, positions, books, max_event, min_size=5.0,
     factor = 10 ** int(size_decimals)
     for row in rows:
         ev = condition_event(row['cond'], books, positions, books_last)
-        price = float(row.get('price') or 0.0)
-        size = float(row.get('size') or 0.0)
+        try:
+            price = float(row.get('price'))
+            size = float(row.get('size'))
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise ValueError(f'invalid quote row price/size: {row!r}') from exc
+        if (not math.isfinite(price) or not 0.0 < price < 1.0
+                or not math.isfinite(size) or size <= 0):
+            raise ValueError(f'invalid quote row price/size: {row!r}')
         room = max(0.0, float(max_event) - costs.get(ev, 0.0))
         if size < float(min_size) - 1e-9:
             trimmed.append(dict(row, event=ev, room=round(room, 6),
@@ -615,7 +621,7 @@ def save_state(st):
     pmlib.atomic_write_json(
         os.path.join(SHADOW, 'state.json'),
         {k: v for k, v in st.items()
-         if not k.startswith('_') or k in ('_books_last', '_end')})
+         if not k.startswith('_') or k in ('_books_last', '_end', '_mid_hist')})
 
 def events_path():
     return os.path.join(SHADOW, 'events.jsonl')
@@ -917,8 +923,10 @@ def load_pyes(max_age=2700):
         return {}, {}
     for path in reversed(fs):
         try:
-            d = json.load(open(path))
+            d = pmlib.load_json_strict(path)
         except Exception:
+            continue
+        if pmlib.is_error_payload(d):
             continue
         if not isinstance(d, dict) or not isinstance(d.get('rows'), list):
             continue

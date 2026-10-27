@@ -121,19 +121,27 @@ def merge_rows(rows_by_sleeve, remaining):
     used = 0.0
     for sleeve, rows in rows_by_sleeve:
         for row in rows:
-            cost = float(row['price']) * float(row['size'])
+            try:
+                price = float(row['price'])
+                size = float(row['size'])
+            except (KeyError, TypeError, ValueError, OverflowError) as exc:
+                raise ValueError(f'invalid quote row: {row!r}') from exc
+            if (not math.isfinite(price) or not 0.0 < price < 1.0
+                    or not math.isfinite(size) or size <= 0):
+                raise ValueError(f'invalid quote row: {row!r}')
+            cost = price * size
             if used + cost > float(remaining) + 1e-9:
                 continue
-            key = (row['cond'], row['leg'], round(float(row['price']), 8))
+            key = (row['cond'], row['leg'], round(price, 8))
             if key not in groups:
                 groups[key] = dict(row)
                 groups[key]['size'] = 0.0
                 groups[key]['sleeve_sizes'] = {}
                 groups[key]['sleeves'] = []
-            groups[key]['size'] += float(row['size'])
+            groups[key]['size'] += size
             groups[key]['sleeve_sizes'][sleeve] = (
                 groups[key]['sleeve_sizes'].get(sleeve, 0.0)
-                + float(row['size']))
+                + size)
             if sleeve not in groups[key]['sleeves']:
                 groups[key]['sleeves'].append(sleeve)
             groups[key]['score'] = max(

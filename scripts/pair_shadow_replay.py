@@ -25,6 +25,7 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import fill_model as fm
+import pmlib
 from pmlib import load_pyes_ledger
 import shadow
 
@@ -102,11 +103,12 @@ def fill_size_report(fill_log, settled, ends, settle_cutoff, lo=0.80, hi=0.95):
     yes_conds = {f['cond'] for f in fill_log if f['leg'] == 'yes'}
     rows = [f for f in fill_log
             if f['leg'] == 'no' and f['cond'] not in yes_conds
-            and f['cond'] in settled and lo <= f['price'] < hi
+            and _settled_winner(settled, f['cond']) is not None
+            and lo <= f['price'] < hi
             and ends.get(f['cond'], settle_cutoff + 1) <= settle_cutoff]
     agg = collections.defaultdict(lambda: [0, 0.0, 0.0, 0.0])
     for f in rows:
-        won = 1.0 if settled[f['cond']].get('no') else 0.0
+        won = 1.0 if _settled_winner(settled, f['cond']).get('no') else 0.0
         a = agg[fill_size_bucket(f['size'])]
         a[0] += 1
         a[1] += f['size']
@@ -149,9 +151,11 @@ def load_family(slug, family):
 
 def load_allow_conditions(path):
     """Read a JSON list (or {"conditions": [...]}) of condition ids."""
-    data = json.load(open(path))
+    data = pmlib.load_json_strict(path)
     if isinstance(data, dict):
         data = data.get('conditions') or data.get('conds') or []
+    if not isinstance(data, list):
+        raise ValueError('allow-file must be a list or a conditions wrapper')
     return {str(c).lower() for c in data if c}
 
 
@@ -169,7 +173,7 @@ def load_resolution_times(path):
       {"times": {"0x...": 1790000000, ...}, "meta": {...}}
       {"0x...": {"closed_ts": 1790000000}, ...}
     """
-    raw = json.load(open(path))
+    raw = pmlib.load_json_strict(path)
     if isinstance(raw, dict) and isinstance(raw.get('times'), dict):
         raw = raw['times']
     if not isinstance(raw, dict):
@@ -180,9 +184,9 @@ def load_resolution_times(path):
             value = value.get('closed_ts', value.get('ts'))
         try:
             ts = float(value)
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             continue
-        if ts > 0:
+        if math.isfinite(ts) and ts > 0:
             out[str(cond).lower()] = ts
     return out
 
@@ -201,15 +205,15 @@ def settlement_lookahead_error(end, cutoff, resolution_times,
 
 
 def definite_winner(row):
-    """True only for a genuine 0/1 settlement, never an ambiguous cache row."""
-    if not isinstance(row, dict):
-        return False
-    yes, no = row.get('yes'), row.get('no')
-    if yes is None and isinstance(no, bool):
-        yes = not no
-    if no is None and isinstance(yes, bool):
-        no = not yes
-    return (isinstance(yes, bool) and isinstance(no, bool) and yes != no)
+    """True only for a genuine two-sided 0/1 settlement.
+
+    Do not infer a missing side: a one-sided cache row is structurally
+    ambiguous and must stay unresolved.  This matches pmlib.definite_winner().
+    """
+    return (isinstance(row, dict)
+            and isinstance(row.get('yes'), bool)
+            and isinstance(row.get('no'), bool)
+            and row['yes'] != row['no'])
 
 
 def settled_at_cutoff(settled, resolution_times, cutoff, ends=None,
@@ -260,8 +264,7 @@ def load_settled_cache(path):
     if not path:
         raise ValueError('settled cache path is required')
     try:
-        with open(path, encoding='utf-8') as fh:
-            raw = json.load(fh, parse_constant=_reject_json_constant)
+        raw = pmlib.load_json_strict(path)
     except Exception as exc:
         raise ValueError(f'settled cache unreadable: {path}: '
                          f'{type(exc).__name__}: {exc}') from exc
@@ -272,24 +275,36 @@ def load_settled_cache(path):
 
 def load_meta(family='highest', path='data/tape/universe_hist.jsonl'):
     tok, vol, tick, end, slug = {}, {}, {}, {}, {}
-    for line in open(path):
-        try:
-            d = json.loads(line)
-        except Exception:
-            continue
-        for r in d.get('rows', []):
+    for lineno, d in pmlib.iter_jsonl(path, strict=True, require_object=True):
+        rows = d.get('rows')
+        if not isinstance(rows, list):
+            raise ValueError(f'{path}:{lineno}: universe snapshot rows is not a list')
+        for r in rows:
+            if not isinstance(r, dict):
+                raise ValueError(f'{path}:{lineno}: universe row is not an object')
             c = r.get('conditionId')
             if not c or not r.get('yes') or not r.get('no'):
                 continue
+            try:
+                vol24 = float(r.get('vol24', 0) or 0)
+                tick_size = float(r.get('tick') or 0.001)
+            except (TypeError, ValueError, OverflowError) as exc:
+                raise ValueError(
+                    f'{path}:{lineno}: bad vol/tick for {c}') from exc
+            if not math.isfinite(vol24) or vol24 < 0:
+                raise ValueError(f'{path}:{lineno}: bad vol24 for {c}: {vol24!r}')
+            if not math.isfinite(tick_size) or tick_size <= 0:
+                raise ValueError(f'{path}:{lineno}: bad tick for {c}: {tick_size!r}')
             tok[c] = (str(r['yes']), str(r['no']))
-            vol[c] = r.get('vol24', 0)
-            tick[c] = r.get('tick') or 0.001
-            slug[c] = r.get('slug', '')
+            vol[c] = vol24
+            tick[c] = tick_size
+            slug[c] = str(r.get('slug') or '')
             if r.get('end'):
                 try:
                     end[c] = epoch(r['end'])
-                except Exception:
-                    pass
+                except Exception as exc:
+                    raise ValueError(
+                        f'{path}:{lineno}: bad endDate for {c}: {r.get("end")!r}') from exc
     keep = {c for c, s in slug.items() if load_family(s, family)}
     return tok, vol, tick, end, keep
 
@@ -303,22 +318,31 @@ def load_vol_history(path='data/tape/universe_hist.jsonl'):
     so ``simulate`` can look up the value known at each cycle.
     """
     out = collections.defaultdict(list)
-    for line in open(path):
+    for lineno, d in pmlib.iter_jsonl(path, strict=True, require_object=True):
+        rows = d.get('rows')
+        if not isinstance(rows, list):
+            raise ValueError(f'{path}:{lineno}: universe snapshot rows is not a list')
         try:
-            d = json.loads(line)
-        except Exception:
-            continue
-        ts = d.get('ts')
-        if ts is None:
-            continue
-        for r in d.get('rows') or []:
+            ts = int(d.get('ts'))
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise ValueError(f'{path}:{lineno}: bad snapshot ts') from exc
+        if ts <= 0:
+            raise ValueError(f'{path}:{lineno}: non-positive snapshot ts')
+        for r in rows:
+            if not isinstance(r, dict):
+                raise ValueError(f'{path}:{lineno}: universe row is not an object')
             cond = r.get('conditionId')
             vol = r.get('vol24')
             if cond and vol is not None:
                 try:
-                    out[cond].append((int(ts), float(vol)))
-                except (TypeError, ValueError):
-                    pass
+                    vol = float(vol)
+                except (TypeError, ValueError, OverflowError) as exc:
+                    raise ValueError(
+                        f'{path}:{lineno}: bad vol24 for {cond}') from exc
+                if not math.isfinite(vol) or vol < 0:
+                    raise ValueError(
+                        f'{path}:{lineno}: bad vol24 for {cond}: {vol!r}')
+                out[cond].append((ts, vol))
     for cond in out:
         out[cond].sort()
     return dict(out)
@@ -339,27 +363,33 @@ def load_tick_history(path='data/tape/universe_hist.jsonl'):
     using the final value would put earlier quotes on a future price grid.
     """
     out = collections.defaultdict(list)
-    for line in open(path, encoding='utf-8'):
+    for lineno, d in pmlib.iter_jsonl(path, strict=True, require_object=True):
+        rows = d.get('rows')
+        if not isinstance(rows, list):
+            raise ValueError(f'{path}:{lineno}: universe snapshot rows is not a list')
         try:
-            d = json.loads(line)
-        except Exception:
-            continue
-        ts = d.get('ts')
-        if ts is None:
-            continue
-        for r in d.get('rows') or []:
+            ts = int(d.get('ts'))
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise ValueError(f'{path}:{lineno}: bad snapshot ts') from exc
+        if ts <= 0:
+            raise ValueError(f'{path}:{lineno}: non-positive snapshot ts')
+        for r in rows:
+            if not isinstance(r, dict):
+                raise ValueError(f'{path}:{lineno}: universe row is not an object')
             cond = r.get('conditionId')
             if not cond:
                 continue
+            if r.get('tick') is None:
+                # Legacy universe snapshots can omit tick; the replay treats
+                # that as unknown (default 0.001), never as a corrupt row.
+                continue
             try:
                 tick = float(r.get('tick'))
-            except (TypeError, ValueError):
-                continue
-            if math.isfinite(tick) and tick > 0:
-                try:
-                    out[cond].append((int(ts), tick))
-                except (TypeError, ValueError):
-                    pass
+            except (TypeError, ValueError, OverflowError) as exc:
+                raise ValueError(f'{path}:{lineno}: bad tick for {cond}') from exc
+            if not math.isfinite(tick) or tick <= 0:
+                raise ValueError(f'{path}:{lineno}: bad tick for {cond}: {tick!r}')
+            out[cond].append((ts, tick))
     for cond in out:
         out[cond].sort()
     return dict(out)
@@ -383,15 +413,41 @@ def load_books(start, end, keep, mark_cutoff=None, path=None):
     stop = max(end, mark_cutoff if mark_cutoff is not None else end)
     out = []
     path = path or 'data/tape/books.jsonl'
-    for line in open(path):
+    for lineno, b in pmlib.iter_jsonl(path, strict=True, require_object=True):
         try:
-            b = json.loads(line)
-        except Exception:
+            cond = str(b.get('cond') or '')
+            ts = float(b.get('ts'))
+            prices = tuple(float(b[k]) for k in
+                           ('yes_bid', 'yes_ask', 'no_bid', 'no_ask'))
+        except (KeyError, TypeError, ValueError, OverflowError) as exc:
+            raise ValueError(f'{path}:{lineno}: malformed book row') from exc
+        if (not cond or not math.isfinite(ts) or ts <= 0
+                or any(not math.isfinite(p) or not 0.0 <= p <= 1.0
+                       for p in prices)
+                or prices[0] > prices[1] or prices[2] > prices[3]):
+            raise ValueError(f'{path}:{lineno}: invalid book row')
+        if b.get('tick') is not None:
+            try:
+                tick = float(b['tick'])
+            except (TypeError, ValueError, OverflowError) as exc:
+                raise ValueError(f'{path}:{lineno}: bad book tick') from exc
+            if not math.isfinite(tick) or tick <= 0:
+                raise ValueError(f'{path}:{lineno}: bad book tick')
+        for key in ('yes_bid_sz', 'no_bid_sz', 'yes_ask_sz', 'no_ask_sz'):
+            if b.get(key) is None:
+                continue
+            try:
+                size = float(b[key])
+            except (TypeError, ValueError, OverflowError) as exc:
+                raise ValueError(f'{path}:{lineno}: bad book size {key}') from exc
+            if not math.isfinite(size) or size < 0:
+                raise ValueError(f'{path}:{lineno}: bad book size {key}')
+        if ts < start - 4 * 3600 - 1800 or ts > stop:
             continue
-        if b.get('ts', 0) < start - 4 * 3600 - 1800 or b.get('ts', 0) > stop:
-            continue
-        if b.get('cond') in keep:
-            out.append(b)
+        if cond in keep:
+            out.append(dict(b, cond=cond, ts=ts,
+                            yes_bid=prices[0], yes_ask=prices[1],
+                            no_bid=prices[2], no_ask=prices[3]))
     out.sort(key=lambda b: b['ts'])
     return out
 
@@ -443,20 +499,15 @@ def realtime_print_keys(paths, late_seconds=None):
     for path in paths or ():
         if not path or not os.path.exists(path):
             continue
-        with open(path, encoding='utf-8') as fh:
-            for line in fh:
-                try:
-                    p = json.loads(line)
-                    key = _print_key(p)
-                except (TypeError, ValueError, json.JSONDecodeError):
-                    continue
-                if key is None:
-                    continue
-                delay = _ingest_delay(p)
-                if (late_seconds is not None and delay is not None
-                        and delay > float(late_seconds)):
-                    continue
-                keys.add(key)
+        for _lineno, p in pmlib.iter_jsonl(path, strict=True, require_object=True):
+            key = _print_key(p)
+            if key is None:
+                continue
+            delay = _ingest_delay(p)
+            if (late_seconds is not None and delay is not None
+                    and delay > float(late_seconds)):
+                continue
+            keys.add(key)
     return keys
 
 
@@ -477,19 +528,14 @@ def exact_late_print_keys(paths, late_seconds=7200):
     for path in paths or ():
         if not path or not os.path.exists(path):
             continue
-        with open(path, encoding='utf-8') as fh:
-            for line in fh:
-                try:
-                    p = json.loads(line)
-                except (TypeError, ValueError, json.JSONDecodeError):
-                    continue
-                delay = _ingest_delay(p)
-                if delay is None:
-                    continue
-                key = _print_key(p)
-                if key is None:
-                    continue
-                (late if delay > float(late_seconds) else ontime).add(key)
+        for _lineno, p in pmlib.iter_jsonl(path, strict=True, require_object=True):
+            delay = _ingest_delay(p)
+            if delay is None:
+                continue
+            key = _print_key(p)
+            if key is None:
+                continue
+            (late if delay > float(late_seconds) else ontime).add(key)
     return late - ontime - realtime
 
 
@@ -514,14 +560,10 @@ def late_gt_print_keys(gt_path, start, end, realtime_paths=(), late_seconds=7200
     for path in realtime_paths:
         if not path or not os.path.exists(path):
             continue
-        with open(path, encoding='utf-8') as fh:
-            for line in fh:
-                try:
-                    key = _print_key(json.loads(line))
-                except (TypeError, ValueError, json.JSONDecodeError):
-                    continue
-                if key is not None:
-                    realtime.add(key)
+        for _lineno, p in pmlib.iter_jsonl(path, strict=True, require_object=True):
+            key = _print_key(p)
+            if key is not None:
+                realtime.add(key)
 
     late, ontime = set(), set()
     block = []
@@ -539,22 +581,22 @@ def late_gt_print_keys(gt_path, start, end, realtime_paths=(), late_seconds=7200
         block = []
         block_max = None
 
-    with open(gt_path, encoding='utf-8') as fh:
-        for line in fh:
-            try:
-                p = json.loads(line)
-                ts = float(p['ts'])
-            except (KeyError, TypeError, ValueError, json.JSONDecodeError):
-                continue
-            cond = str(p.get('cond') or '')
-            if block_cond is not None and cond != block_cond:
-                finish_block()
-            block_cond = cond
-            block_max = ts if block_max is None else max(block_max, ts)
-            if start <= ts < end:
-                key = _print_key(p)
-                if key is not None:
-                    block.append((key, ts))
+    for _lineno, p in pmlib.iter_jsonl(gt_path, strict=True, require_object=True):
+        try:
+            ts = float(p['ts'])
+        except (KeyError, TypeError, ValueError, OverflowError) as exc:
+            raise ValueError(f'{gt_path}: malformed print timestamp') from exc
+        if not math.isfinite(ts) or ts <= 0:
+            raise ValueError(f'{gt_path}: invalid print timestamp {ts!r}')
+        cond = str(p.get('cond') or '')
+        if block_cond is not None and cond != block_cond:
+            finish_block()
+        block_cond = cond
+        block_max = ts if block_max is None else max(block_max, ts)
+        if start <= ts < end:
+            key = _print_key(p)
+            if key is not None:
+                block.append((key, ts))
     finish_block()
     return late - ontime - realtime
 
@@ -575,7 +617,7 @@ def load_prints(start, end, keep, amap, paths=None,
         # row whose exact arrival proves it late.  Apply that stronger proof
         # to the whole key set, not only to the row that carried ingest_ts.
         late |= exact_late_print_keys(paths, late_seconds=print_late_seconds)
-    for p in fm.load_prints(*paths, amap=amap):
+    for p in fm.load_prints(*paths, amap=amap, strict=True):
         if p.get('ts', 0) < start or p.get('ts', 0) >= end:
             continue
         key = _print_key(p)
@@ -607,7 +649,8 @@ def load_pyes(start, end, keep, path=None):
     path = path or 'data/weather/pyes_ledger.jsonl'
     if not os.path.exists(path):
         return out
-    for d in load_pyes_ledger(path, conds=keep, start=start - 3600, end=end):
+    for d in load_pyes_ledger(path, conds=keep, start=start - 3600, end=end,
+                              strict=True):
         out[d['cond']].append((int(d['ts']), float(d['p'])))
     for v in out.values():
         v.sort()
@@ -641,6 +684,18 @@ def merge_pairs(st, cond, merge_pnl, pc_list, pc_bins):
         row = pc_bins[b]
         row[0] += 1; row[1] += m; row[2] += m - cost
         st['merged_sets'] = st.get('merged_sets', 0.0) + m
+
+
+def _settled_winner(settled, cond):
+    """Case-insensitive lookup for a normalized settlement map."""
+    if not isinstance(settled, dict):
+        return None
+    win = settled.get(cond)
+    if win is None:
+        win = settled.get(str(cond).lower())
+    return win
+
+
 def end_iso_map(ends):
     """Epoch end map -> ISO strings expected by shadow.make_quotes."""
     return {c: dt.datetime.utcfromtimestamp(int(e)).strftime('%Y-%m-%dT%H:%M:%SZ')
@@ -683,7 +738,7 @@ def account_residuals(positions, ends, settled, marks, settle_cutoff,
         out['resid_no_sh'] += qn
         out['resid_yes_cost'] += p['yes_cost']
         out['resid_no_cost'] += p['no_cost']
-        s = settled.get(c)
+        s = _settled_winner(settled, c)
         if not definite_winner(s):
             s = None
         end = ends.get(c)
@@ -755,7 +810,7 @@ def gate_settlement_coverage(positions, ends, settled, now, grace=3600):
             continue
         end = ends.get(cond)
         if (end is not None and end + grace <= float(now)
-                and definite_winner((settled or {}).get(cond))):
+                and definite_winner(_settled_winner(settled, cond))):
             settled_cost += cost
         elif end is None or end + grace <= float(now):
             due_open += cost
@@ -841,6 +896,38 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
     cycle = int(cycle)
     if cycle < 1:
         raise ValueError('cycle must be >= 1')
+    try:
+        start_num = float(start)
+        end_num = float(end)
+        exposure = float(exposure)
+        size = float(size)
+        pair_cap = float(pair_cap)
+        min_edge = float(min_edge)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(f'invalid replay numeric input: {exc}') from exc
+    if (not math.isfinite(start_num) or not math.isfinite(end_num)
+            or not start_num.is_integer() or not end_num.is_integer()
+            or end_num <= start_num):
+        raise ValueError('replay start/end must be finite and end > start')
+    start, end = int(start_num), int(end_num)
+    if not math.isfinite(exposure) or exposure < 0:
+        raise ValueError('exposure must be finite and >= 0')
+    if not math.isfinite(size) or size < 0:
+        raise ValueError('size must be finite and >= 0')
+    if not math.isfinite(pair_cap) or not 0.0 <= pair_cap <= 1.0:
+        raise ValueError('pair_cap must be finite and within [0, 1]')
+    if not math.isfinite(min_edge) or min_edge < 0:
+        raise ValueError('min_edge must be finite and >= 0')
+    for name, value in (('max_event', max_event),
+                        ('max_condition', max_condition)):
+        if value is None:
+            continue
+        try:
+            value = float(value)
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise ValueError(f'{name} must be finite and >= 0') from exc
+        if not math.isfinite(value) or value < 0:
+            raise ValueError(f'{name} must be finite and >= 0')
     queue_mult = float(queue_mult)
     if not math.isfinite(queue_mult) or queue_mult <= 0:
         raise ValueError('queue_mult must be finite and > 0')
@@ -1732,9 +1819,9 @@ def main():
     if lookahead:
         raise SystemExit('REFUSED: ' + lookahead)
     if resolution_times is None:
-        print('WARNING: no --resolution-times; a winner is assumed known as soon '
-              'as its endDate <= --settle-cutoff. This can leak future '
-              'settlement information.', file=sys.stderr)
+        print('WARNING: no --resolution-times; a winner is assumed known once '
+              'endDate + --settle-grace <= --settle-cutoff. This is a coarse '
+              'causal fallback, not an exact closedTime.', file=sys.stderr)
     max_end = epoch(a.max_end) if a.max_end else None
     tok, vol, tick, ends, keep = load_meta(a.family, a.universe_hist_file)
     vol_hist = load_vol_history(a.universe_hist_file)

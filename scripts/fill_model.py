@@ -21,13 +21,14 @@ For each quoting style we replay every print against the last-known book and
 count fills per bucket; r = P(both legs fill | at least one leg fills).
 Break-even for the merge strategy is r = 1/3.
 """
-import json, sys, os, statistics as st
+import bisect, json, math, sys, os, statistics as st
 from collections import defaultdict
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import pmlib
 
 TICK = 0.001
 
-def load_prints(*paths, amap=None):
+def load_prints(*paths, amap=None, strict=False):
     """Merge tape sources without collapsing distinct-wallet collisions.
 
     The authoritative per-market sweeper keys prints by wallet because two
@@ -46,16 +47,32 @@ def load_prints(*paths, amap=None):
         if not os.path.exists(p):
             continue
         source_seen, source_keys = set(), set()
-        for l in open(p):
-            if not l.strip():
+        for lineno, t in pmlib.iter_jsonl(p, strict=strict, require_object=True):
+            try:
+                ts = float(t['ts'])
+                price = float(t['price'])
+                size = float(t['size'])
+            except (KeyError, TypeError, ValueError, OverflowError) as exc:
+                if strict:
+                    raise ValueError(f'{p}:{lineno}: malformed print') from exc
                 continue
-            t = json.loads(l)
-            if 'asset' not in t or 'price' not in t:
+            side = str(t.get('side') or '').upper()
+            if (not math.isfinite(ts) or ts <= 0
+                    or not math.isfinite(price) or not 0.0 <= price <= 1.0
+                    or not math.isfinite(size) or size <= 0
+                    or side not in ('BUY', 'SELL')):
+                if strict:
+                    raise ValueError(f'{p}:{lineno}: invalid print')
                 continue
             asset = str(t.get('asset') or '')
+            if not asset:
+                if strict:
+                    raise ValueError(f'{p}:{lineno}: print lacks asset')
+                continue
             x = canon.get(asset)
             if x:
                 t = dict(t, cond=x[0])
+            t = dict(t, ts=ts, price=price, size=size, side=side)
             # Identity is the asset, not the caller-supplied condition.  The
             # same trade was written under two conditions by an old sweeper;
             # keeping cond in this key double-counted it.
@@ -71,16 +88,54 @@ def load_prints(*paths, amap=None):
         authoritative_keys |= source_keys
     return out
 
-def load_books(path='data/tape/books.jsonl'):
+def load_books(path='data/tape/books.jsonl', strict=True):
     if not os.path.exists(path): return []
-    return [json.loads(l) for l in open(path) if l.strip()]
+    out = []
+    for lineno, b in pmlib.iter_jsonl(path, strict=strict, require_object=True):
+        try:
+            cond = str(b.get('cond') or '')
+            ts = float(b.get('ts'))
+            prices = tuple(float(b[k]) for k in
+                           ('yes_bid', 'yes_ask', 'no_bid', 'no_ask'))
+        except (KeyError, TypeError, ValueError, OverflowError) as exc:
+            if strict:
+                raise ValueError(f'{path}:{lineno}: malformed book') from exc
+            continue
+        if (not cond or not math.isfinite(ts) or ts <= 0
+                or any(not math.isfinite(p) or not 0.0 <= p <= 1.0
+                       for p in prices)
+                or prices[0] > prices[1] or prices[2] > prices[3]):
+            if strict:
+                raise ValueError(f'{path}:{lineno}: invalid book')
+            continue
+        row = dict(b, cond=cond, ts=ts,
+                   yes_bid=prices[0], yes_ask=prices[1],
+                   no_bid=prices[2], no_ask=prices[3])
+        if b.get('tick') is not None:
+            try:
+                tick = float(b['tick'])
+            except (TypeError, ValueError, OverflowError) as exc:
+                if strict:
+                    raise ValueError(f'{path}:{lineno}: bad book tick') from exc
+                continue
+            if not math.isfinite(tick) or tick <= 0:
+                if strict:
+                    raise ValueError(f'{path}:{lineno}: bad book tick')
+                continue
+            row['tick'] = tick
+        out.append(row)
+    return out
 
 def asset_map(paths=('data/tape/universe.json','data/tape/universe_hist.jsonl',
-                     'data/tape/universe_old.json')):
+                     'data/tape/universe_old.json'), strict=True):
     """tokenId -> (conditionId, 'yes'|'no').  Built from every universe ever seen."""
     m = {}
     def add(rows):
         for r in rows:
+            if not isinstance(r, dict):
+                if strict:
+                    raise ValueError('universe row is not an object')
+                continue
             for leg in ('yes', 'no'):
                 token = str(r.get(leg) or '')
                 cond = str(r.get('conditionId') or '')
@@ -96,19 +151,94 @@ def asset_map(paths=('data/tape/universe.json','data/tape/universe_hist.jsonl',
     for p in paths:
         if not os.path.exists(p): continue
         if p.endswith('.jsonl'):
-            for l in open(p):
-                try:
-                    rows = json.loads(l)['rows']
-                except (json.JSONDecodeError, KeyError, TypeError):
+            for lineno, d in pmlib.iter_jsonl(p, strict=strict,
+                                              require_object=True):
+                rows = d.get('rows')
+                if not isinstance(rows, list):
+                    if strict:
+                        raise ValueError(
+                            f'{p}:{lineno}: universe rows is not a list')
                     continue
                 add(rows)
         else:
             try:
-                rows = json.load(open(p))
-            except (OSError, json.JSONDecodeError):
+                rows = pmlib.load_json_strict(p)
+            except (OSError, ValueError) as exc:
+                if strict:
+                    raise ValueError(f'{p}: unreadable universe file') from exc
+                continue
+            if isinstance(rows, dict):
+                rows = rows.get('rows')
+            if not isinstance(rows, list):
+                if strict:
+                    raise ValueError(f'{p}: universe root is not a list')
                 continue
             add(rows)
     return m
+
+
+_TICK_HIST_CACHE = {}
+
+
+def load_tick_history(path='data/tape/universe_hist.jsonl', strict=True):
+    """Causal condition -> sorted [(snapshot_ts, tick), ...]."""
+    try:
+        stat = os.stat(path)
+    except OSError:
+        return {}
+    key = (os.path.abspath(path), stat.st_mtime_ns, stat.st_size)
+    cached = _TICK_HIST_CACHE.get(key)
+    if cached is not None:
+        return cached
+    out = defaultdict(list)
+    for lineno, d in pmlib.iter_jsonl(path, strict=strict, require_object=True):
+        rows = d.get('rows')
+        if not isinstance(rows, list):
+            if strict:
+                raise ValueError(f'{path}:{lineno}: universe rows is not a list')
+            continue
+        try:
+            ts = int(d.get('ts'))
+        except (TypeError, ValueError, OverflowError) as exc:
+            if strict:
+                raise ValueError(f'{path}:{lineno}: bad snapshot ts') from exc
+            continue
+        if ts <= 0:
+            if strict:
+                raise ValueError(f'{path}:{lineno}: non-positive snapshot ts')
+            continue
+        for r in rows:
+            if not isinstance(r, dict):
+                if strict:
+                    raise ValueError(f'{path}:{lineno}: universe row is not an object')
+                continue
+            cond = r.get('conditionId')
+            if not cond or r.get('tick') is None:
+                continue
+            try:
+                tick = float(r['tick'])
+            except (TypeError, ValueError, OverflowError) as exc:
+                if strict:
+                    raise ValueError(f'{path}:{lineno}: bad tick for {cond}') from exc
+                continue
+            if not math.isfinite(tick) or tick <= 0:
+                if strict:
+                    raise ValueError(f'{path}:{lineno}: bad tick for {cond}')
+                continue
+            out[cond].append((ts, tick))
+    for cond in out:
+        out[cond].sort()
+    result = dict(out)
+    _TICK_HIST_CACHE.clear()
+    _TICK_HIST_CACHE[key] = result
+    return result
+
+
+def tick_at(tick_hist, cond, ts, default=TICK):
+    """Last observed tick at/before ``ts``; unknown is not future information."""
+    arr = (tick_hist or {}).get(cond) or []
+    i = bisect.bisect_right(arr, (float(ts), float('inf'))) - 1
+    return arr[i][1] if i >= 0 else float(default)
 
 def quotable(yb, ya, nb, na, cfg):
     ymid, nmid = (yb+ya)/2, (nb+na)/2
@@ -119,11 +249,17 @@ def quotable(yb, ya, nb, na, cfg):
 
 CFG = dict(mid_tol=0.02, min_mid=0.03, max_mid=0.97, max_spread=0.15)
 
-def run(ticks=0, pair_window=3600, max_book_age=600, cfg=CFG, prints=None, books=None, amap=None, since=None, fav_frac=0.0, return_fills=False):
+def run(ticks=0, pair_window=3600, max_book_age=600, cfg=CFG, prints=None,
+        books=None, amap=None, since=None, fav_frac=0.0, return_fills=False,
+        tick_hist=None):
     ticks_ = ticks
-    prints = prints if prints is not None else load_prints('data/tape/gt.jsonl','data/tape/trades.jsonl')
+    prints = (prints if prints is not None else
+              load_prints('data/tape/gt.jsonl', 'data/tape/trades.jsonl',
+                          strict=True))
     books  = books  if books  is not None else load_books()
     amap   = amap   if amap   is not None else asset_map()
+    tick_hist = (tick_hist if tick_hist is not None
+                 else load_tick_history())
     if since:
         prints = [t for t in prints if t['ts'] >= since]
         books = [b for b in books if b['ts'] >= since]
@@ -134,14 +270,6 @@ def run(ticks=0, pair_window=3600, max_book_age=600, cfg=CFG, prints=None, books
     rows_by_cond = defaultdict(list)              # cond -> [book rows] (time-sorted)
     for b in bk:
         rows_by_cond[b['cond']].append(b)
-    # tick size: prefer the row, then the universe table (old rows lack 'tick')
-    uni_tick = {}
-    for up in ('data/tape/universe.json',):
-        try:
-            for r in json.load(open(up)):
-                uni_tick[r['conditionId']] = r.get('tick') or TICK
-        except Exception: pass
-    ticks = {c: (v[0].get('tick') or uni_tick.get(c) or TICK) for c, v in rows_by_cond.items()}
     cts = {c: [r['ts'] for r in v] for c, v in rows_by_cond.items()}
 
     def quote_price(b, which, tick):
@@ -175,7 +303,15 @@ def run(ticks=0, pair_window=3600, max_book_age=600, cfg=CFG, prints=None, books
         if not b: continue
         if not quotable(b['yes_bid'], b['yes_ask'], b['no_bid'], b['no_ask'], cfg): continue
         valid_ts.append(t['ts'])
-        tk = ticks.get(cond) or TICK
+        # A book row's own tick is causal (the row timestamp is <= print ts).
+        # When old books omit it, use the last universe snapshot at/before the
+        # print, never the final tick from the end of the tape.
+        try:
+            tk = float(b.get('tick') or tick_at(tick_hist, cond, t['ts'], TICK))
+        except (TypeError, ValueError, OverflowError):
+            tk = TICK
+        if not math.isfinite(tk) or tk <= 0:
+            tk = TICK
         min_leg = float(cfg.get('min_leg_price') or 0.0)
         max_leg = float(cfg.get('max_leg_price') or 1.0)
         if t['side'] == 'SELL':
@@ -241,7 +377,7 @@ if __name__ == '__main__':
     aa = ap.parse_args()
     src = ['data/tape/gt.jsonl','data/tape/trades.jsonl']
     if aa.all: src += ['data/tape/trades.old.jsonl','data/tape/trades.prev.old.jsonl']
-    prints = load_prints(*src)
+    prints = load_prints(*src, strict=True)
     since = aa.since or (min(t['ts'] for t in prints) if prints else 0)
     books  = load_books()
     amap   = asset_map()

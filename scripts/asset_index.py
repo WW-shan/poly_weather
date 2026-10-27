@@ -16,6 +16,8 @@ import os
 import sqlite3
 import time
 
+import pmlib
+
 DEFAULT_PATH = 'data/tape/asset_index.sqlite'
 DEFAULT_INPUTS = (
     'data/tape/universe.json',
@@ -105,22 +107,26 @@ def _iter_rows(path):
     if not os.path.exists(path):
         return
     if path.endswith('.jsonl'):
-        for line in open(path, errors='ignore'):
-            try:
-                d = json.loads(line)
-            except Exception:
-                continue
-            if not isinstance(d, dict):
-                continue
-            for r in d.get('rows') or ():
+        for lineno, d in pmlib.iter_jsonl(path, strict=True,
+                                          require_object=True):
+            rows = d.get('rows')
+            if not isinstance(rows, list):
+                raise ValueError(f'{path}:{lineno}: universe rows is not a list')
+            for r in rows:
+                if not isinstance(r, dict):
+                    raise ValueError(f'{path}:{lineno}: universe row is not an object')
                 yield r
     else:
         try:
-            d = json.load(open(path))
-        except Exception:
-            return
+            d = pmlib.load_json_strict(path)
+        except Exception as exc:
+            raise ValueError(f'{path}: unreadable universe file') from exc
         rows = d.get('rows') if isinstance(d, dict) else d
-        for r in rows or ():
+        if not isinstance(rows, list):
+            raise ValueError(f'{path}: universe root is not a list')
+        for r in rows:
+            if not isinstance(r, dict):
+                raise ValueError(f'{path}: universe row is not an object')
             yield r
 
 
@@ -128,14 +134,16 @@ def _row_values(rows):
     vals = []
     for r in rows or ():
         if not isinstance(r, dict):
-            continue
+            raise ValueError('universe row is not an object')
         c = r.get('conditionId')
         if not c:
             continue
-        if r.get('yes'):
-            vals.append((str(r['yes']), str(c), 'yes'))
-        if r.get('no'):
-            vals.append((str(r['no']), str(c), 'no'))
+        c = str(c)
+        for leg in ('yes', 'no'):
+            token = str(r.get(leg) or '')
+            if not token:
+                continue
+            vals.append((token, c, leg))
     return vals
 
 

@@ -8,9 +8,10 @@ import combined_live_preview as p
 
 
 def test_configure_tail5():
-    saved = (dict(p.cs.Q_CFG), dict(p.cs.LOW_CFG),
+    saved = (dict(p.cs.Q_CFG), dict(p.cs.LOW_CFG), dict(p.cs.YES_CFG),
              dict(p.cs.COMBINED_CFG), tuple(p.cs.SLEEVE_ORDER))
     try:
+        p.cs.YES_CFG['enabled'] = True
         p.configure_tail5()
         assert p.cs.Q_CFG['tail_size'] == 5
         assert p.cs.Q_CFG['tail_size_min'] == 0.92
@@ -20,15 +21,17 @@ def test_configure_tail5():
         assert p.cs.LOW_CFG['min_edge'] == 0.03
         assert p.cs.LOW_CFG['max_quotes'] == 300
         assert p.cs.COMBINED_CFG['max_quotes'] == 300
+        assert p.cs.YES_CFG['enabled'] is False
         assert (p.cs.LOW_CFG['min_hours_to_end'],
                 p.cs.LOW_CFG['max_hours_to_end']) == (24, 48)
         assert tuple(p.cs.SLEEVE_ORDER) == ('low', 'q')
     finally:
         for cfg, old in ((p.cs.Q_CFG, saved[0]), (p.cs.LOW_CFG, saved[1]),
-                         (p.cs.COMBINED_CFG, saved[2])):
+                         (p.cs.YES_CFG, saved[2]),
+                         (p.cs.COMBINED_CFG, saved[3])):
             cfg.clear()
             cfg.update(old)
-        p.cs.SLEEVE_ORDER = saved[3]
+        p.cs.SLEEVE_ORDER = saved[4]
 
 
 def test_configure_b_profile():

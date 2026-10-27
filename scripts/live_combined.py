@@ -202,6 +202,18 @@ def paper_config_status(profile, state_dir=None):
                 ('prints_files', list(shadow.PRINTS_FILES))):
             if cfg.get(key) != want:
                 return False, f'paper {key} differs from live data source'
+        # The live loop cadence and redemption rotation are part of the fill /
+        # settlement model, not cosmetic runtime knobs.  A v2 state proves
+        # these fields exist; legacy states cannot, so the explicit live gate
+        # still requires the matching CLI cadence below.
+        for key, want in (('cycle', 30), ('settle_fetch_cycles', 40)):
+            got = cfg.get(key)
+            try:
+                same = int(got) == int(want)
+            except (TypeError, ValueError):
+                same = False
+            if not same:
+                return False, f'paper {key}={got!r} != frozen {want!r}'
     heartbeat = os.path.join(state_dir, 'heartbeat.txt')
     try:
         age = time.time() - os.path.getmtime(heartbeat)
@@ -304,8 +316,13 @@ def load_shadow_inventory(st, state_dir):
     books_last = src.get('_books_last')
     if books_last is not None and not isinstance(books_last, dict):
         raise ValueError('paper state._books_last is not an object')
+    mid_hist = src.get('_mid_hist')
+    if mid_hist is not None and not isinstance(mid_hist, dict):
+        raise ValueError('paper state._mid_hist is not an object')
     st['_dry_positions'] = src['positions']
     st['_end'] = shadow.merge_ends(st.get('_end'), src.get('_end'))
+    if mid_hist is not None:
+        st['_mid_hist'] = mid_hist
     if books_last:
         merged = dict(st.get('_books_last') or {})
         merged.update(books_last)
@@ -595,6 +612,11 @@ def main(argv=None):
         paper_ok, paper_reason = paper_config_status(args.profile)
         if not paper_ok:
             print('REFUSED: paper config is not aligned ->', paper_reason)
+            raise SystemExit(2)
+        if (abs(float(args.interval) - 30.0) > 1e-9
+                or int(args.redeem_every) != 40):
+            print('REFUSED: live cadence must match the frozen paper profile '
+                  '(interval=30s, redeem-every=40)')
             raise SystemExit(2)
         profile_explicit = any(
             item == '--profile' or item.startswith('--profile=')

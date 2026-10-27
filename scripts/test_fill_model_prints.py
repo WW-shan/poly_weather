@@ -68,9 +68,38 @@ def test_asset_map_refuses_conflicting_token_ownership():
             raise AssertionError('conflicting token ownership was accepted')
 
 
+def test_strict_print_loader_rejects_complete_bad_row():
+    with tempfile.TemporaryDirectory() as td:
+        gt = os.path.join(td, 'gt.jsonl')
+        write(gt, [row('0xaa')])
+        with open(gt, 'a') as fh:
+            fh.write('{broken\n')
+        try:
+            fm.load_prints(gt, amap={}, strict=True)
+        except ValueError as exc:
+            assert 'malformed JSONL' in str(exc), exc
+        else:
+            raise AssertionError('complete malformed print row was accepted')
+        # A torn final append is tolerated.
+        write(gt, [row('0xaa')])
+        with open(gt, 'a') as fh:
+            fh.write('{"ts": 101, "asset":')
+        assert len(fm.load_prints(gt, amap={}, strict=True)) == 1
+
+
+def test_tick_history_is_causal():
+    hist = {'c': [(100, 0.001), (200, 0.01)]}
+    assert fm.tick_at(hist, 'c', 99) == fm.TICK
+    assert fm.tick_at(hist, 'c', 100) == 0.001
+    assert fm.tick_at(hist, 'c', 199) == 0.001
+    assert fm.tick_at(hist, 'c', 200) == 0.01
+
+
 if __name__ == '__main__':
     test_wallet_collisions_and_source_authority()
     test_supplement_rows_survive_when_authority_has_no_key()
     test_same_asset_under_two_conditions_is_one_trade()
     test_asset_map_refuses_conflicting_token_ownership()
+    test_strict_print_loader_rejects_complete_bad_row()
+    test_tick_history_is_causal()
     print('fill_model print de-dup                  : OK')

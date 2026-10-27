@@ -45,6 +45,51 @@ def test_audit_rebuilds_a_clean_merge(tmp_path):
     assert result['errors'] == [], result
 
 
+def _cycle_payload():
+    payload = _payload()
+    start_ts = psr.epoch(payload['start'])
+    for fill in payload['fills']:
+        fill['cycle_ts'] = start_ts
+        fill['quote_book_ts'] = start_ts
+        fill['quote_age'] = float(fill['print_ts'] - start_ts)
+    payload['summary']['max_inv'] = 9.0
+    payload['summary']['max_event_inv'] = 9.0
+    payload['config'] = dict(cycle=30, book_age=300)
+    return payload
+
+
+def test_audit_requires_cycle_provenance(tmp_path):
+    payload = _cycle_payload()
+    p = tmp_path / 'replay.json'
+    p.write_text(json.dumps(payload))
+    result = ar.audit_file(str(p), amap={}, event_of={})
+    assert result['errors'] == [], result
+    payload['fills'][0].pop('cycle_ts')
+    p.write_text(json.dumps(payload))
+    result = ar.audit_file(str(p), amap={}, event_of={})
+    assert any('lacks cycle_ts' in e for e in result['errors']), result
+
+
+def test_audit_rejects_stale_quote_at_cycle_start(tmp_path):
+    payload = _cycle_payload()
+    start_ts = psr.epoch(payload['start'])
+    payload['fills'][0]['quote_book_ts'] = start_ts - 301
+    payload['fills'][0]['quote_age'] = 302.0
+    p = tmp_path / 'replay.json'
+    p.write_text(json.dumps(payload))
+    result = ar.audit_file(str(p), amap={}, event_of={})
+    assert any('stale at cycle start' in e for e in result['errors']), result
+
+
+def test_audit_rejects_cost_closure_break(tmp_path):
+    payload = _payload()
+    payload['summary']['residual_cost'] = 1.0
+    p = tmp_path / 'replay.json'
+    p.write_text(json.dumps(payload))
+    result = ar.audit_file(str(p), amap={}, event_of={})
+    assert any('buy_cost != merge' in e for e in result['errors']), result
+
+
 def test_audit_uses_config_caps(tmp_path):
     payload = _payload()
     payload['config'] = dict(exposure=10.0, max_event=5.0)
@@ -400,10 +445,14 @@ def test_audit_keeps_stale_mark_out_of_headline(tmp_path):
 def test_load_mark_books_uses_latest_book_at_each_cutoff(tmp_path):
     p = tmp_path / 'books.jsonl'
     rows = [
-        dict(ts=90, cond='c', yes_bid=0.10, yes_ask=0.12),
-        dict(ts=100, cond='c', yes_bid=0.20, yes_ask=0.22),
-        dict(ts=110, cond='c', yes_bid=0.30, yes_ask=0.32),
-        dict(ts=200, cond='c', yes_bid=0.90, yes_ask=0.92),
+        dict(ts=90, cond='c', yes_bid=0.10, yes_ask=0.12,
+             no_bid=0.88, no_ask=0.90),
+        dict(ts=100, cond='c', yes_bid=0.20, yes_ask=0.22,
+             no_bid=0.78, no_ask=0.80),
+        dict(ts=110, cond='c', yes_bid=0.30, yes_ask=0.32,
+             no_bid=0.68, no_ask=0.70),
+        dict(ts=200, cond='c', yes_bid=0.90, yes_ask=0.92,
+             no_bid=0.08, no_ask=0.10),
     ]
     p.write_text('\n'.join(json.dumps(r) for r in rows) + '\n')
     out = ar.load_mark_books(str(p), {'c': {100, 150}})

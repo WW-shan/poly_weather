@@ -358,6 +358,23 @@ def test_dry_run_reloads_paper_inventory_each_cycle():
     assert seen[1]['c1']['no'] == 2.0, seen
 
 
+def test_dry_run_reuses_paper_mid_history():
+    """A dry-run must see the paper desk's actual 3h mid history.
+
+    Rebuilding only from a prewarm file can silently disable the stable-3h q
+    sleeve after a restart, so the quote plan no longer mirrors paper.
+    """
+    with tempfile.TemporaryDirectory() as td:
+        hist = {'c1': [[1000, 0.91], [1600, 0.92]]}
+        with open(os.path.join(td, 'state.json'), 'w') as fh:
+            json.dump(dict(cash=0.0, realized=0.0, positions={},
+                           intervals=[], offsets={}, recent_keys=[],
+                           processed_prints=[], _mid_hist=hist), fh)
+        st = {}
+        lc.load_shadow_inventory(st, td)
+        assert st['_mid_hist'] == hist, st.get('_mid_hist')
+
+
 def test_live_skips_placement_when_protective_cancel_fails():
     cfg = p.configure_tail5()
 
@@ -542,6 +559,13 @@ def test_paper_config_status_requires_matching_queue_fingerprint():
             json.dump({'config': v2_bad}, fh)
         ok, reason = lc.paper_config_status('b', td)
         assert not ok and 'config_version' in reason, reason
+
+        v2_bad = json.loads(json.dumps(v2))
+        v2_bad['cycle'] = 90
+        with open(state, 'w') as fh:
+            json.dump({'config': v2_bad}, fh)
+        ok, reason = lc.paper_config_status('b', td)
+        assert not ok and 'cycle' in reason, reason
 
         with open(state, 'w') as fh:
             json.dump({'config': tail_cfg}, fh)
@@ -751,6 +775,7 @@ def main():
     test_context_loader_aligns_cold_seed_to_line_boundary()
     test_dry_run_reloads_context_each_cycle()
     test_dry_run_reloads_paper_inventory_each_cycle()
+    test_dry_run_reuses_paper_mid_history()
     test_live_skips_placement_when_protective_cancel_fails()
     test_live_mode_refuses_without_ready_conclusion()
     test_live_forward_gate_requires_explicit_profile_and_both_stages()

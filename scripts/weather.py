@@ -20,7 +20,8 @@ Outputs:
 """
 import sys, os, json, math, time, re, subprocess, hashlib, glob
 from datetime import datetime, timezone, timedelta
-from pmlib import atomic_write_json, is_error_payload
+from pmlib import (atomic_write_json, is_error_payload, load_json_strict,
+                   loads_strict)
 
 WDIR = 'data/weather'
 os.makedirs(WDIR, exist_ok=True)
@@ -30,7 +31,7 @@ FC  = 'https://api.open-meteo.com/v1/forecast'
 def http_json(url, out, force=False, timeout=25):
     if os.path.exists(out) and not force and os.path.getsize(out) > 2:
         try:
-            cached = json.load(open(out))
+            cached = load_json_strict(out)
             if not is_error_payload(cached):
                 return cached
         except Exception:
@@ -47,7 +48,7 @@ def http_json(url, out, force=False, timeout=25):
     # disagreements in the append-only ledger.  Publish the response atomically.
     tmp = f'{out}.{os.getpid()}.{time.time_ns()}.tmp'
     try:
-        d = json.loads(r.stdout)
+        d = loads_strict(r.stdout.decode('utf-8'))
         if is_error_payload(d):
             raise ValueError('API error payload')
         with open(tmp, 'wb') as fh:
@@ -122,13 +123,17 @@ def fetch_metar(icao, hours=26, max_age=1200):
     if not icao: return []
     out = os.path.join(WDIR, f"metar_{icao}.json")
     if os.path.exists(out) and (time.time() - os.path.getmtime(out)) < max_age:
-        try: return json.load(open(out))
-        except Exception: pass
+        try:
+            cached = load_json_strict(out)
+            if isinstance(cached, list):
+                return cached
+        except Exception:
+            pass
     r = subprocess.run(['curl','-s','--max-time','25',
                         f"{METAR_API}?ids={icao}&hours={hours}&format=json"],
                        capture_output=True)
     try:
-        rows = json.loads(r.stdout)
+        rows = loads_strict(r.stdout.decode('utf-8'))
     except Exception:
         return []
     if isinstance(rows, list):
@@ -139,7 +144,7 @@ def fetch_metar(icao, hours=26, max_age=1200):
 
 def metar_extremes(rows, tz, date_str):
     """Station-local observed max/min (Celsius) for the given local date."""
-    if not rows: return None, None
+    if not isinstance(rows, list) or not rows: return None, None
     try:
         from zoneinfo import ZoneInfo
         z = ZoneInfo(tz)
@@ -147,13 +152,19 @@ def metar_extremes(rows, tz, date_str):
         z = timezone.utc
     vals = []
     for o in rows:
+        if not isinstance(o, dict):
+            continue
         t, temp = o.get('obsTime'), o.get('temp')
         if t is None or temp is None: continue
         try:
             lt = datetime.fromtimestamp(int(t), z)
-        except Exception: continue
+            temp = float(temp)
+        except (TypeError, ValueError, OverflowError, OSError):
+            continue
+        if not math.isfinite(temp):
+            continue
         if lt.strftime('%Y-%m-%d') == date_str:
-            vals.append(float(temp))
+            vals.append(temp)
     if not vals: return None, None
     return max(vals), min(vals)
 
@@ -165,9 +176,16 @@ def day_view(fc, date_str):
     """Extract per-date info: forecast tmax/tmin, running observed max/min so far."""
     if not fc: return None
     d, h = fc.get('daily', {}), fc.get('hourly', {})
-    if date_str not in (d.get('time') or []): return None
-    i = d['time'].index(date_str)
-    tmax, tmin = d['temperature_2m_max'][i], d['temperature_2m_min'][i]
+    times_d = d.get('time') or []
+    tmaxs = d.get('temperature_2m_max') or []
+    tmins = d.get('temperature_2m_min') or []
+    try:
+        i = times_d.index(date_str)
+        tmax, tmin = float(tmaxs[i]), float(tmins[i])
+    except (ValueError, IndexError, TypeError, OverflowError):
+        return None
+    if not math.isfinite(tmax) or not math.isfinite(tmin):
+        return None
     # hours already observed, judged in the CITY's local time (Open-Meteo returns
     # hourly times in the requested timezone and the offset in the payload)
     off = fc.get('utc_offset_seconds') or 0
@@ -175,8 +193,19 @@ def day_view(fc, date_str):
     run_max = run_min = None
     times, temps = h.get('time') or [], h.get('temperature_2m') or []
     if times:
-        obs = [v for t, v in zip(times, temps)
-               if t.startswith(date_str) and v is not None and _parse_ts(t) <= now_local.replace(tzinfo=None)]
+        obs = []
+        for t, v in zip(times, temps):
+            if not isinstance(t, str) or not t.startswith(date_str) or v is None:
+                continue
+            try:
+                observed_at = _parse_ts(t)
+                value = float(v)
+            except (TypeError, ValueError, OverflowError):
+                continue
+            if not math.isfinite(value):
+                continue
+            if observed_at <= now_local.replace(tzinfo=None):
+                obs.append(value)
         run_max = max(obs) if obs else None
         run_min = min(obs) if obs else None
     return dict(tmax=tmax, tmin=tmin, run_max=run_max, run_min=run_min)
@@ -195,6 +224,8 @@ def bucket_bounds(label, is_high=True):
     US markets are 2-degree Fahrenheit buckets ('44-45°F'); we convert their
     bounds to Celsius so the whole model stays in one unit.
     """
+    if not isinstance(label, str):
+        return None
     m = BUCKET_RE.match(label.replace('°', '°'))
     if m:
         v = int(m.group(1)); tail = m.group(2) or ''
@@ -236,19 +267,36 @@ def norm_cdf(x, mu, sigma):
 def p_yes(label, dv, is_high=True, sigma=1.5, bias=0.0, frac_left=None, fc_sigma=0.0):
     b = bucket_bounds(label)
     if not b or not dv: return None
-    mu = dv['tmax'] if is_high else dv['tmin']
+    mu = dv.get('tmax') if is_high else dv.get('tmin')
     if mu is None: return None
-    mu = mu + bias
-    run = dv['run_max'] if is_high else dv['run_min']
+    try:
+        mu = float(mu) + float(bias)
+        sigma = float(sigma)
+        fc_sigma = float(fc_sigma or 0.0)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    if not (math.isfinite(mu) and math.isfinite(sigma)
+            and math.isfinite(fc_sigma)):
+        return None
+    run = dv.get('run_max') if is_high else dv.get('run_min')
+    if run is not None:
+        try:
+            run = float(run)
+        except (TypeError, ValueError, OverflowError):
+            return None
+        if not math.isfinite(run):
+            return None
     # the day's extreme can only move one way from what is already observed
     if run is not None:
         mu = max(mu, run) if is_high else min(mu, run)
     # total sd = station-vs-grid (sigma) + day-ahead forecast error, in quadrature
-    sg = math.sqrt(sigma * sigma + (fc_sigma or 0.0) ** 2)
+    sg = math.sqrt(max(0.0, sigma * sigma + fc_sigma ** 2))
     # uncertainty about the final extreme shrinks as the local day elapses
     if run is not None and frac_left is not None:
         sg = sg * max(0.20, math.sqrt(max(frac_left, 0.0)))
     lo, hi = b
+    if sg <= 0:
+        return 1.0 if lo <= mu <= hi else 0.0
     p = norm_cdf(hi, mu, sg) - norm_cdf(lo, mu, sg)
     # deterministic override from the running extreme (today only):
     #   for HIGH markets the final V >= run_max; for LOW markets V <= run_min.
@@ -360,7 +408,8 @@ def annotate(sigma=None):
         for r in rows:
             lf.write(json.dumps(dict(ts=ts, cond=r['cond'], p=r['p_yes'],
                                      p_grid=r.get('p_grid'), p_none=r.get('p_none'),
-                                     lead=r.get('lead'))) + chr(10))
+                                     lead=r.get('lead')),
+                                allow_nan=False) + chr(10))
     for f in sorted(glob.glob(os.path.join(WDIR, 'probs_*.json')))[:-3]:
         try: os.remove(f)
         except OSError: pass

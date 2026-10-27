@@ -27,6 +27,7 @@ os.chdir(ROOT)
 sys.path.insert(0, os.path.join(ROOT, 'scripts'))
 import fill_model as fm
 import pair_shadow_replay as psr
+import pmlib
 
 
 TOL = 2e-5
@@ -39,20 +40,22 @@ def event_key(slug):
 def load_universe_meta(path='data/tape/universe_hist.jsonl'):
     """Return (condition -> event key, condition -> end epoch)."""
     event_of, end_of = {}, {}
-    for line in open(path, encoding='utf-8'):
-        try:
-            d = json.loads(line)
-        except Exception:
-            continue
-        for row in d.get('rows') or []:
+    for lineno, d in pmlib.iter_jsonl(path, strict=True, require_object=True):
+        rows = d.get('rows')
+        if not isinstance(rows, list):
+            raise ValueError(f'{path}:{lineno}: universe rows is not a list')
+        for row in rows:
+            if not isinstance(row, dict):
+                raise ValueError(f'{path}:{lineno}: universe row is not an object')
             cond, slug = row.get('conditionId'), row.get('slug')
             if cond and slug:
                 event_of[cond] = event_key(slug)
             if cond and row.get('end'):
                 try:
                     end_of[cond] = psr.epoch(row['end'])
-                except Exception:
-                    pass
+                except Exception as exc:
+                    raise ValueError(
+                        f'{path}:{lineno}: bad endDate for {cond}') from exc
     return event_of, end_of
 
 
@@ -79,27 +82,24 @@ def load_mark_books(path, requests):
     latest = {}
     out = {}
     last_ts = None
-    with open(path, encoding='utf-8') as fh:
-        for line in fh:
-            try:
-                b = json.loads(line)
-                ts = float(b.get('ts'))
-            except (TypeError, ValueError, json.JSONDecodeError):
-                continue
-            if not math.isfinite(ts):
-                continue
-            if last_ts is not None and ts < last_ts:
-                raise ValueError(f'{path}: books not sorted at ts={ts}')
-            last_ts = ts
-            while pending and pending[0][0] < ts:
-                cutoff, cond = heapq.heappop(pending)
-                if cond in latest:
-                    out[(cond, cutoff)] = latest[cond]
-            cond = str(b.get('cond') or '')
-            if cond in requests:
-                latest[cond] = b
-            if ts > max_cutoff and not pending:
-                break
+    for lineno, b in pmlib.iter_jsonl(path, strict=True, require_object=True):
+        normalized = _normalized_book(b)
+        if normalized is None:
+            raise ValueError(f'{path}:{lineno}: invalid book row')
+        cond, ts, _prices = normalized
+        if last_ts is not None and ts < last_ts:
+            raise ValueError(f'{path}: books not sorted at ts={ts}')
+        last_ts = ts
+        while pending and pending[0][0] < ts:
+            cutoff, wanted = heapq.heappop(pending)
+            if wanted in latest:
+                out[(wanted, cutoff)] = latest[wanted]
+        if cond in requests:
+            latest[cond] = dict(
+                cond=cond, ts=ts,
+                **dict(zip(BOOK_FIELDS, _prices)))
+        if ts > max_cutoff and not pending:
+            break
     while pending:
         cutoff, cond = heapq.heappop(pending)
         if cond in latest:
@@ -120,7 +120,8 @@ def _normalized_book(row):
         return None
     if (not cond or not math.isfinite(ts)
             or any(not math.isfinite(p) or not 0.0 <= p <= 1.0
-                    for p in prices)):
+                    for p in prices)
+            or prices[0] > prices[1] or prices[2] > prices[3]):
         return None
     return cond, ts, prices
 
@@ -151,39 +152,33 @@ def load_book_evidence(path, mark_requests, quote_requests=None,
     quote_books = {}
     quote_conflicts = set()
     last_ts = None
-    with open(path, encoding='utf-8') as fh:
-        for line in fh:
-            try:
-                row = json.loads(line)
-                ts = float(row.get('ts'))
-            except (TypeError, ValueError, json.JSONDecodeError):
-                continue
-            if not math.isfinite(ts):
-                continue
-            if last_ts is not None and ts < last_ts:
-                raise ValueError(f'{path}: books not sorted at ts={ts}')
-            last_ts = ts
-            while pending and pending[0][0] < ts:
-                cutoff, cond = heapq.heappop(pending)
-                if cond in latest:
-                    marks[(cond, cutoff)] = latest[cond]
-            normalized = _normalized_book(row)
-            cond = normalized[0] if normalized else ''
-            if normalized and cond in series_conds:
-                series[cond].append((normalized[1],) + normalized[2])
-            if normalized:
-                key = (cond, round(normalized[1], 9))
-                if key in quote_requests:
-                    quote_book = (normalized[1],) + normalized[2]
-                    if key in quote_books and quote_books[key] != quote_book:
-                        quote_conflicts.add(key)
-                    quote_books[key] = quote_book
-            if normalized and cond in mark_requests:
-                latest[cond] = dict(
-                    cond=cond, ts=normalized[1],
-                    **dict(zip(BOOK_FIELDS, normalized[2])))
-            if ts > max_cutoff and not pending:
-                break
+    for lineno, row in pmlib.iter_jsonl(path, strict=True, require_object=True):
+        normalized = _normalized_book(row)
+        if normalized is None:
+            raise ValueError(f'{path}:{lineno}: invalid book row')
+        ts = normalized[1]
+        if last_ts is not None and ts < last_ts:
+            raise ValueError(f'{path}: books not sorted at ts={ts}')
+        last_ts = ts
+        while pending and pending[0][0] < ts:
+            cutoff, wanted = heapq.heappop(pending)
+            if wanted in latest:
+                marks[(wanted, cutoff)] = latest[wanted]
+        cond = normalized[0]
+        if cond in series_conds:
+            series[cond].append((normalized[1],) + normalized[2])
+        key = (cond, round(normalized[1], 9))
+        if key in quote_requests:
+            quote_book = (normalized[1],) + normalized[2]
+            if key in quote_books and quote_books[key] != quote_book:
+                quote_conflicts.add(key)
+            quote_books[key] = quote_book
+        if cond in mark_requests:
+            latest[cond] = dict(
+                cond=cond, ts=normalized[1],
+                **dict(zip(BOOK_FIELDS, normalized[2])))
+        if ts > max_cutoff and not pending:
+            break
     while pending:
         cutoff, cond = heapq.heappop(pending)
         if cond in latest:
@@ -323,7 +318,7 @@ def load_print_index(paths=('data/tape/gt.jsonl', 'data/tape/trades.jsonl'),
                      amap=None):
     """(print_ts, asset) -> normalized tape rows, for fill provenance checks."""
     idx = collections.defaultdict(list)
-    for p in fm.load_prints(*paths, amap=amap):
+    for p in fm.load_prints(*paths, amap=amap, strict=True):
         try:
             key = (round(float(p['ts']), 9), str(p.get('asset') or ''))
         except (KeyError, TypeError, ValueError):
@@ -339,7 +334,7 @@ def close(a, b, tol=TOL):
 def is_replay_payload(path):
     """True for a replay JSON payload, not an aggregate/metadata document."""
     try:
-        d = json.load(open(path, encoding='utf-8'))
+        d = pmlib.load_json_strict(path)
     except (OSError, ValueError):
         return False
     return (isinstance(d, dict) and isinstance(d.get('fills'), list)
@@ -350,7 +345,11 @@ def validate_settled_winners(settled, cache):
     """Compare every booked winner with the frozen settlement cache."""
     errors = []
     for cond, win in (settled or {}).items():
-        src = (cache or {}).get(str(cond))
+        if not psr.definite_winner(win):
+            errors.append(f'settled winner is not definite: {cond} {win!r}')
+            continue
+        src = ((cache or {}).get(str(cond))
+               or (cache or {}).get(str(cond).lower()))
         if not isinstance(src, dict):
             errors.append(f'settled condition missing from settlement cache: {cond}')
             continue
@@ -374,7 +373,7 @@ def resolution_coverage_errors(positions, ends, settled, settled_cache,
         if (float(pos.get('yes') or 0.0) <= 1e-9
                 and float(pos.get('no') or 0.0) <= 1e-9):
             continue
-        if cond in (settled or {}):
+        if cond in (settled or {}) or str(cond).lower() in (settled or {}):
             continue
         end = ends.get(cond)
         if end is None or float(end) + float(settle_grace) > float(cutoff) + 1e-9:
@@ -453,20 +452,49 @@ def audit_file(path, amap=None, event_of=None, resolution_times=None,
                print_index=None, end_of=None, mark_books=None,
                settled_cache=None, tick_hist=None, late_print_keys=None,
                quote_books=None, equity_books=None, quote_conflicts=None):
-    d = json.load(open(path, encoding='utf-8'))
-    fills = d.get('fills') or []
+    d = pmlib.load_json_strict(path)
+    if not isinstance(d, dict):
+        raise ValueError(f'{path}: replay root is not an object')
+    fills = d.get('fills')
     settled = d.get('settled') or {}
-    summary = d.get('summary') or {}
-    settle_log = d.get('settle_log') or summary.get('settle_log') or []
-    start, end = d.get('start'), d.get('end')
+    summary = d.get('summary')
     cfg = d.get('config') or {}
+    if not isinstance(fills, list):
+        raise ValueError(f'{path}: fills is not a list')
+    if not isinstance(settled, dict):
+        raise ValueError(f'{path}: settled is not an object')
+    if not isinstance(summary, dict):
+        raise ValueError(f'{path}: summary is not an object')
+    if not isinstance(cfg, dict):
+        raise ValueError(f'{path}: config is not an object')
+    settle_log = d.get('settle_log') or summary.get('settle_log') or []
+    if not isinstance(settle_log, list):
+        raise ValueError(f'{path}: settle_log is not a list')
+    start, end = d.get('start'), d.get('end')
+    try:
+        start_ts = psr.epoch(start) if start else None
+        end_ts = psr.epoch(end) if end else None
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(f'{path}: bad replay start/end') from exc
+    if start_ts is None or end_ts is None or end_ts <= start_ts:
+        raise ValueError(f'{path}: replay start/end is missing or inverted')
+    try:
+        cycle = int(cfg.get('cycle') or 30)
+        book_age = float(cfg.get('book_age') or 900)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(f'{path}: bad cycle/book_age') from exc
+    if cycle < 1 or not math.isfinite(book_age) or book_age <= 0:
+        raise ValueError(f'{path}: invalid cycle/book_age')
+    require_cycle = bool(cfg.get('cycle')) and bool(fills)
     cutoff_text = cfg.get('settle_cutoff')
-    cutoff = psr.epoch(cutoff_text) if cutoff_text else None
+    try:
+        cutoff = psr.epoch(cutoff_text) if cutoff_text else None
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(f'{path}: bad settle_cutoff') from exc
     if cutoff is None:
         end_of = None
         mark_books = None
-    max_book_age = (float(cfg.get('book_age') or 900)
-                    + float(cfg.get('cycle') or 30) + 1.0)
+    max_book_age = book_age + cycle + 1.0
     if amap is None:
         amap = fm.asset_map()
     if event_of is None:
@@ -536,12 +564,26 @@ def audit_file(path, amap=None, event_of=None, resolution_times=None,
             rts = float(e.get('resolution_ts'))
             qy = float(e.get('yes') or 0.0)
             qn = float(e.get('no') or 0.0)
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             errors.append(f'bad intra-window settle event {e!r}')
             return
+        if (not all(math.isfinite(v) for v in (ts, end, rts, qy, qn))
+                or end <= 0 or rts <= 0 or qy < 0 or qn < 0):
+            errors.append(f'non-finite/negative intra settle fields {e!r}')
+            return
+        for key in ('cost', 'payout', 'pnl'):
+            if key not in e:
+                continue
+            try:
+                value = float(e[key])
+            except (TypeError, ValueError, OverflowError):
+                errors.append(f'bad intra settle {key} {e!r}')
+                return
+            if not math.isfinite(value):
+                errors.append(f'non-finite intra settle {key} {e!r}')
+                return
         win = e.get('winner') or {}
-        if not (isinstance(win.get('yes'), bool) and isinstance(win.get('no'), bool)
-                and win['yes'] != win['no']):
+        if not psr.definite_winner(win):
             errors.append(f'intra settle winner not definite {e!r}')
             return
         if resolution_times is None:
@@ -554,8 +596,10 @@ def audit_file(path, amap=None, event_of=None, resolution_times=None,
                 errors.append(f'intra settle resolution-time mismatch {e!r}')
             if rts > ts + 1e-6:
                 errors.append(f'intra settle uses future resolution {e!r}')
-        if start is not None and ts < psr.epoch(start) - 1e-6:
+        if ts < start_ts - 1e-6:
             errors.append(f'intra settle before window start {e!r}')
+        if (ts - start_ts) % cycle > 1e-6:
+            errors.append(f'intra settle not on the replay grid {e!r}')
         if cutoff is not None and ts > cutoff + 1e-6:
             errors.append(f'intra settle after cutoff {e!r}')
         if cutoff is not None and rts > cutoff + 1e-6:
@@ -563,17 +607,18 @@ def audit_file(path, amap=None, event_of=None, resolution_times=None,
         if ts <= end + settle_grace + 1e-6:
             errors.append(f'intra settle before end+grace {e!r}')
         if end_of is not None:
-            known_end = end_of.get(cond)
+            known_end = end_of.get(cond) or end_of.get(str(cond).lower())
             if known_end is not None and abs(float(known_end) - end) > 1e-6:
                 errors.append(f'intra settle end mismatch {e!r}')
-        src = (settled or {}).get(cond)
+        src = (settled or {}).get(cond) or (settled or {}).get(str(cond).lower())
         if not isinstance(src, dict):
             errors.append(f'intra settle condition missing from settled map {cond}')
         elif (bool(src.get('yes')) != win['yes']
               or bool(src.get('no')) != win['no']):
             errors.append(f'intra settle winner mismatch {cond} {win!r} vs {src!r}')
         if settled_cache is not None:
-            cache_win = (settled_cache or {}).get(str(cond))
+            cache_win = ((settled_cache or {}).get(str(cond))
+                         or (settled_cache or {}).get(str(cond).lower()))
             if (not isinstance(cache_win, dict)
                     or bool(cache_win.get('yes')) != win['yes']
                     or bool(cache_win.get('no')) != win['no']):
@@ -653,8 +698,43 @@ def audit_file(path, amap=None, event_of=None, resolution_times=None,
             continue
         if px < 0 or px > 1 or size <= 0:
             errors.append(f'out-of-range fill {fill!r}')
-        if start and end and not (psr.epoch(start) <= ts < psr.epoch(end)):
+        if not (start_ts <= ts < end_ts):
             errors.append(f'fill outside window {fill!r}')
+        cycle_ts = fill.get('cycle_ts')
+        if cycle_ts is None:
+            if require_cycle:
+                errors.append(f'fill lacks cycle_ts provenance {fill!r}')
+        else:
+            try:
+                cycle_ts = float(cycle_ts)
+            except (TypeError, ValueError, OverflowError):
+                errors.append(f'bad cycle_ts {fill!r}')
+                cycle_ts = None
+            if cycle_ts is not None:
+                if (not math.isfinite(cycle_ts)
+                        or abs(cycle_ts - round(cycle_ts)) > 1e-6
+                        or (cycle_ts - start_ts) % cycle > 1e-6):
+                    errors.append(f'cycle_ts is not on the replay grid {fill!r}')
+                if cycle_ts > ts + 1e-6:
+                    errors.append(f'fill precedes its cycle {fill!r}')
+                if cause := fill.get('cause'):
+                    if cause == 'maker' and ts >= cycle_ts + cycle + 1e-6:
+                        errors.append(f'maker fill outside its cycle {fill!r}')
+                    if cause == 'completion' and abs(ts - cycle_ts) > 1e-6:
+                        errors.append(f'completion ts != cycle_ts {fill!r}')
+                qts = fill.get('quote_book_ts')
+                if qts is not None:
+                    try:
+                        qts = float(qts)
+                    except (TypeError, ValueError, OverflowError):
+                        errors.append(f'bad quote_book_ts {fill!r}')
+                        qts = None
+                    if qts is not None:
+                        if qts > cycle_ts + 1e-6:
+                            errors.append(f'quote book after its cycle {fill!r}')
+                        if cycle_ts - qts > book_age + 1e-6:
+                            errors.append(
+                                f'quote book stale at cycle start {fill!r}')
         asset = str(fill.get('asset') or '')
         mapped = amap.get(asset)
         if mapped and mapped[0].lower() != str(cond).lower():
@@ -915,8 +995,9 @@ def audit_file(path, amap=None, event_of=None, resolution_times=None,
         cost = p['yes_cost'] + p['no_cost']
         residual_sh += qy + qn
         residual_cost += cost
-        winner = settled.get(cond)
-        end = end_of.get(cond) if end_of is not None else None
+        winner = (settled.get(cond) or settled.get(str(cond).lower()))
+        end = ((end_of.get(cond) or end_of.get(str(cond).lower()))
+               if end_of is not None else None)
         if winner is not None and end_of is not None and end is None:
             missing_end.add(cond)
         if (winner is not None and (end_of is None or
@@ -928,7 +1009,7 @@ def audit_file(path, amap=None, event_of=None, resolution_times=None,
             settle_yes_pnl += (qy if winner.get('yes') else 0.0) - p['yes_cost']
             settle_no_pnl += (qn if not winner.get('yes') else 0.0) - p['no_cost']
         elif mark_books is not None:
-            book = mark_books.get(cond)
+            book = mark_books.get(cond) or mark_books.get(str(cond).lower())
             pair = None
             age = None
             if book is not None and all(
@@ -1004,6 +1085,22 @@ def audit_file(path, amap=None, event_of=None, resolution_times=None,
             errors.append(f'{name}: missing from summary')
         elif not close(got, want):
             errors.append(f'{name}: rebuilt={got:.12g} summary={want:.12g}')
+    # Cost closure: every buy is either merged, settled, or still on the book.
+    # This catches a replay that books a merge/settle without removing its cost
+    # from residual inventory (the old pre-tick-cash defect).
+    if summary.get('buy_cost') is not None:
+        expected_buy = (merged_cost + intra_settled_cost
+                        + float(summary.get('residual_cost') or 0.0))
+        if not close(float(summary['buy_cost']), expected_buy):
+            errors.append(
+                f'buy_cost != merge + intra-settled + residual: '
+                f'{float(summary["buy_cost"]):.12g} != {expected_buy:.12g}')
+    if summary.get('closed_cost') is not None:
+        expected_closed = merged_cost + settled_cost
+        if not close(float(summary['closed_cost']), expected_closed):
+            errors.append(
+                f'closed_cost != merge_cost + settled_cost: '
+                f'{float(summary["closed_cost"]):.12g} != {expected_closed:.12g}')
     cash = summary.get('cash')
     exposure = cfg.get('exposure')
     expected_cash = None
@@ -1019,6 +1116,18 @@ def audit_file(path, amap=None, event_of=None, resolution_times=None,
     total = summary.get('total')
     if total is not None and not close(realized + float(summary.get('mark_pnl') or 0), total):
         errors.append('total != realized_total + mark_pnl')
+    if summary.get('eq_mkt_end') is not None and total is not None:
+        if not close(float(summary['eq_mkt_end']), float(total)):
+            errors.append('eq_mkt_end != total')
+    if summary.get('realized_roi') is not None:
+        closed = summary.get('closed_cost')
+        try:
+            expected_roi = (realized / float(closed)) if float(closed) else 0.0
+        except (TypeError, ValueError, ZeroDivisionError):
+            expected_roi = None
+        if expected_roi is None or not close(expected_roi,
+                                             float(summary['realized_roi'])):
+            errors.append('realized_roi != realized_total / closed_cost')
     total_stale = summary.get('total_with_stale_marks')
     if total_stale is not None and not close(
             realized + float(summary.get('mark_pnl') or 0) +
@@ -1213,13 +1322,15 @@ def main():
                                     amap=amap))
     resolution_times = (psr.load_resolution_times(a.resolution_times)
                         if a.resolution_times else None)
-    settled_cache = (json.load(open(a.settled_file, encoding='utf-8'))
+    settled_cache = (pmlib.load_json_strict(a.settled_file)
                      if a.settled_file else None)
+    if settled_cache is not None and not isinstance(settled_cache, dict):
+        ap.error('settled cache root is not an object')
     late_by_cfg = {}
     late_pair_by_path = {}
     for path in paths:
         try:
-            cfg = (json.load(open(path, encoding='utf-8')).get('config') or {})
+            cfg = (pmlib.load_json_strict(path).get('config') or {})
         except Exception:
             continue
         if not (cfg.get('paper_arrival_filter')
@@ -1248,7 +1359,7 @@ def main():
     series_conds = set()
     for path in paths:
         try:
-            d = json.load(open(path, encoding='utf-8'))
+            d = pmlib.load_json_strict(path)
         except Exception as exc:
             print(f'[FAIL] {path}: cannot read replay: {exc}')
             continue
