@@ -20,6 +20,14 @@ def test_raw_cache_rejects_error_and_duplicate_key(tmp_path):
     assert out['api_error_payloads'] == 1
 
 
+def test_raw_cache_rejects_invalid_json_escape(tmp_path):
+    (tmp_path / 'bad-escape.json').write_text(r'{"path": "C:\Users"}')
+    out = aad.scan_raw_cache(str(tmp_path))
+    assert out['files'] == 1
+    assert out['bad_count'] == 1
+    assert out['types'] == {}
+
+
 def test_trade_tape_counts_duplicate_mismatch_and_ingest_lag(tmp_path):
     path = tmp_path / 'gt.jsonl'
     rows = [
@@ -45,6 +53,13 @@ def test_jsonl_tolerates_only_a_torn_final_line(tmp_path):
     path.write_bytes(b'{"a": 1}\n{"torn"')
     assert [value for _, value in aad._iter_jsonl(str(path))] == [{'a': 1}]
     path.write_bytes(b'{"a": 1}\nnot-json\n')
+    with pytest.raises(ValueError):
+        list(aad._iter_jsonl(str(path)))
+
+
+def test_jsonl_rejects_invalid_json_escape(tmp_path):
+    path = tmp_path / 'bad-escape.jsonl'
+    path.write_bytes(b'{"path": "C:\\Users"}\n')
     with pytest.raises(ValueError):
         list(aad._iter_jsonl(str(path)))
 

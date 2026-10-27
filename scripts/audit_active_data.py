@@ -72,7 +72,7 @@ def _bad(store, name, value, limit=20):
 
 
 def _load_json(path):
-    return pmlib._loads(open(path, encoding='utf-8').read())
+    return pmlib.load_json_strict(path)
 
 
 def scan_raw_cache(root=RAW):
@@ -138,7 +138,7 @@ def _iter_jsonl(path, on_bad=None):
             if not raw.strip():
                 continue
             try:
-                value = pmlib._loads(raw.decode('utf-8'))
+                value = pmlib._loads_strict(raw.decode('utf-8'))
             except Exception as exc:
                 # A writer may append a torn final line between our read and
                 # the next poll.  Tolerate only that exact in-flight case.
