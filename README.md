@@ -57,6 +57,16 @@ Polymarket 天气预测市场的量化研究。参考账户
 > 关闭**，low85 at-cap 3c 仍是唯一主候选；4/4 audit OK。详见
 > `data/research/end_horizon/yes24_oos_2026-10-28/README.md`。
 
+> **2026-10-28 04:xx CST 第三轮外部检索（结论不变）：** SSRN 6443103
+> 的 Polymarket 长期样本显示前 1% 用户拿走 **76.5%** 利润，成功者
+> 主要用限价单提供流动性，但月度持续性很弱；arXiv:2610.26789 的做市
+> RL 在 417 个真实市场 held-out 上没有正平均组合价值；arXiv:2610.23517
+> 的理想组合套利约每周 **3.5%**（扣费用），但存在腿成交不同步和容量
+> 限制；arXiv:2609.23969 显示天气市场隐含预报在 **6/7** 城市优于 NBM。
+> 外部证据不支持“merge 越多越安全”，也不支持“edge 必然不稳”。主候选
+> 仍是 low85 at-cap 3c；当前 **NO-GO、不上真钱、不上杠杆**。详见
+> `data/research/end_horizon/external_views_2026-10-28.md` 第 9 节。
+
 > **2026-10-27 13:0x CST 严格 fail-closed 审计与错误数据清理（历史，见上方 10-28 收尾）：**
 > 本轮把结算/报告链剩余的静默容错全部改成 fail-closed：`post_settle` 的
 > arm state、`.done.json` 和 prereg 选择，`batch_summary` 的事件/状态/覆盖率，

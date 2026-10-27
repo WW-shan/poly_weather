@@ -298,7 +298,7 @@ P&L 或 maxDD 会漏掉风险迁移。
    merge 收入当成永久年金。我们的 72h/120h paper gate 和 live fills
    正是要验证这一点。
 
-## 8. 当前决策
+## 8. 当前决策（第二轮检索后）
 
 - 主候选不变：**low85 at-cap 3c（b250_atcap3c）**。
 - broad YES 只保留为风险优先研究候选，不注册 live/profile。
@@ -307,3 +307,109 @@ P&L 或 maxDD 会漏掉风险迁移。
   （`2026-11-01T15:26:42Z`）paper gate；不重启 PID 73832。
 - 在 broad/目标式 pair engine 进入前向之前，先修复“首腿已合并后旧补腿
   挂单仍成交”的执行风险，并验证实际钱包的 merge 路径。
+
+## 9. 第三轮外部检索：做市长期样本、天气效率与执行风险（2026-10-28 04:xx CST）
+
+这一轮专门找反例：如果外部证据显示“做市/merge 长期也不稳定”，或者
+“天气模型本身没有市场信息优势”，就必须降低对历史正收益的置信度。
+结论是两者都足以阻止实盘，但没有推翻 low85 at-cap 3c 作为研究候选。
+
+### 9.1 新增证据
+
+- **Polymarket 长期交易者研究（SSRN 6443103）**：588M 笔交易、$67B
+  成交量；前 1% 用户拿走 **76.5%** 利润；成功者主要用限价单提供
+  流动性，失败者主要用市价单吃流动性；月度表现只有弱持续性，作者
+  明确说可能是样本选择而非技能；没有证据表明内幕交易能解释最大
+  赢家。含义：maker/限价结构是合理方向，但利润高度集中、持续性弱，
+  六窗正收益不能证明长期技能。
+- **Polymarket 做市强化学习（arXiv:2610.26789）**：在 417 个真实市场
+  上训练，明确指出逆向选择、报价后果延迟、L2 数据无法识别单笔订单；
+  held-out 评估中没有任何配置取得正的平均组合价值，最好的
+  `D_BL_MARK_CURR` 也只有 **-4.3 ticks**，且每个配置只训练一个 seed。
+  含义：连更复杂的做市模型都没有证明正 OOS，我们的回测必须靠真实
+  fills 才能升级。
+- **预测市场最优做市（arXiv:2607.17991）**：把二元结算风险写进
+  HJB；最优报价同时控制 mark-to-market inventory 和到期结算风险，
+  相对“只最大化瞬时 edge”的 myopic 基准能显著改善下行保护。含义：
+  只看单位 edge 或只看 merge 都不够，必须把残腿结算风险纳入目标。
+- **组合套利（arXiv:2610.23517）**：恢复 1.9M 条逻辑关系、255K+
+  合约；在吃满显示深度并复用资金的理想条件下，已结算组合约每周
+  **3.5%** 无风险回报（扣 spread/fees）；但作者明确指出腿在独立
+  订单簿执行，存在“一腿成交、另一腿不成交”的风险，且关系发现/
+  执行越贵，机会才越持久。含义：pair/merge 不是不存在，而是容量、
+  延迟和执行问题；3.5%/周不是散户可复制的收益率。
+- **天气市场效率（arXiv:2609.23969）**：Kalshi 七个美国城市五年
+  数据中，市场隐含预报在 **6/7** 个城市优于最强单一公共预报 NBM；
+  首小时结束约改善 **10% RMSE**，且市场对新的公共预报更新反应很慢。
+  含义：仅凭“我们的天气模型比公共预报准”不能证明 edge；必须证明
+  相对市场价、在可成交时点、扣执行成本后仍有 edge。
+- **公开实现/设计观点**：`Polymarket/poly-market-maker` 自称
+  experimental，不承诺盈利；`warproxxx/poly-maker` 把 merge 当库存
+  出口而非独立 alpha；`OrderBookTrade/GhostGuard` 说明 API fill 可能
+  对应链上 revert。另一个天气 bot 的设计文档
+  （`suislanchez/.../issues/32`）提出 pre-hedged pairs、120 秒最大
+  方向暴露、20–80% mid、$2K paper 起步，并声称做市奖励
+  `$200–500/day`；这是未审计的设计/营销口径，只能当假设，不能当
+  收益证据。
+- **天气 bot 反例**：`linuzri/polymarket-bot` 在 2026-03 归档，
+  公开状态约 all-time **+$0.18**、weather **+$8.59**；样本很小，但
+  说明“有天气模型 + 真实成交”离稳定盈利很远。
+
+### 9.2 对齐我们的结果
+
+- 我们的 low85 at-cap 3c 在 clean-six 2× 为 **+$1,359.66 /
+  7.063c / merge +$37.74 / maxDD $1,128.10**；OOS b22+b23 为
+  **+$372.98 / 8.429c / maxDD $720.85**，4× 为 **+$292.79 /
+  10.365c / maxDD $449.76**。这仍是“单位 edge 较高、容量较小、
+  merge 占比很低”的结构，不是目标式 merge 策略。
+- 三条 merge-heavy 分支（broad YES、YES 0.30–0.50、yes24）都在
+  独立 OOS 上被否决：merge 上升、maxDD 有时下降，但 total/单位
+  edge 或 residual 库存变差。外部证据与这个结果同向：**merge 比例
+  不是风险指标，完成质量才是。**
+- 目标长期不是“全靠 merge”：9 窗活动样本近似 pair lock 约
+  **+$79.6K**、residual 约 **+$85.6K**、仅 YES 约 **−$137.7K**、
+  仅 NO 约 **+$6.0K**、总净额约 **+$33.5K**；长期 6 个月的 8–10 月
+  剔除每月 top1% 条件后仍为负。多单分散了单笔风险，但没有消除
+  相关事件、裸腿和尾部集中风险。这是活动样本近似，不是完整钱包
+  权益曲线。
+
+### 9.3 结论
+
+外部观点没有给出“merge 为主一定更安全”的支持；也没有证明
+“edge 为主一定更差”。可复现的共识是：
+
+1. 做市/限价提供流动性是 Polymarket 上可行的收益来源，但利润高度
+   集中、持续性弱，必须看 fill-level edge 和 OOS。
+2. pair/merge 能锁住已完成配对的方向风险，但会留下未配对库存、
+   执行不同步、链上失败和容量风险；merge 增加可能只是风险迁移。
+3. 天气市场本身信息效率较高，公共预报优势不等于市场 edge；必须
+   相对市场价、在可成交时点验证。
+4. 因此晋级标准不变：total、单位 edge、完成率、residual 库存、
+   最差事件损失同时改善，且通过独立 OOS/前向 fills；单看 merge P&L
+   或 maxDD 不够。
+
+来源：
+
+- <https://papers.ssrn.com/sol3/papers.cfm?abstract_id=6443103>
+- <https://news.ycombinator.com/item?id=48221877>
+- <https://arxiv.org/abs/2610.26789>
+- <https://arxiv.org/abs/2607.17991>
+- <https://arxiv.org/abs/2610.23517>
+- <https://arxiv.org/abs/2508.03474>
+- <https://arxiv.org/abs/2609.23969>
+- <https://github.com/Polymarket/poly-market-maker>
+- <https://github.com/suislanchez/polymarket-kalshi-weather-bot/issues/32>
+- <https://github.com/suislanchez/polymarket-kalshi-weather-bot/issues/19>
+- <https://github.com/OrderBookTrade/GhostGuard>
+- <https://github.com/linuzri/polymarket-bot>
+
+## 10. 更新后的当前决策
+
+- 主候选不变：**low85 at-cap 3c（b250_atcap3c）**。
+- 不新增 merge-heavy 臂，不继续扫 at-cap 2c/4c/5c、broad YES、
+  YES 0.30–0.50、yes24。
+- 继续等 72h `2026-10-30T15:26:42Z`、120h
+  `2026-11-01T15:26:42Z` paper gate；不重启 PID 73832。
+- 实盘前仍要补：SDK `OpenOrder.condition_id` 核实、钱包级 share
+  conservation、计划外裸腿归因、真实钱包 merge dry-run。
+- 当前仍 **NO-GO，不上真钱、不上杠杆**。

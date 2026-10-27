@@ -2691,3 +2691,41 @@ maxDD 以及剔除 top1% 条件后的表现。未通过前不进入 live。
 - **YES sleeve 继续关闭**；low85 at-cap 3c 仍是唯一主候选。4 个新
   payload 审计 4/4 OK。broad、YES 0.30–0.50、yes24 三条 merge-heavy
   分支均已 OOS 否决。
+
+## 2026-10-28 04:xx CST 第三轮外部检索补充
+
+### 结论
+
+- 外部证据没有支持“merge 为主一定更安全”，也没有证明“edge 为主
+  一定更差”。做市/限价提供流动性是可行方向，但利润高度集中、
+  持续性弱；pair/merge 只是库存出口，不能单独当作 alpha。
+- 最新证据：SSRN 6443103 的 Polymarket 前 1% 用户拿走 76.5% 利润；
+  arXiv:2610.26789 的做市 RL 在 417 个真实市场 held-out 上没有正
+  平均组合价值；arXiv:2610.23517 的理想组合套利约每周 3.5%，但
+  存在腿成交不同步和容量限制；arXiv:2609.23969 显示天气市场隐含
+  预报在 6/7 城市优于 NBM。因此“模型比公共预报准”不等于有市场
+  edge，必须看可成交时点的相对价格。
+- 我们的 low85 at-cap 3c 仍是唯一主候选；broad YES、YES 0.30–0.50、
+  yes24 三条 merge-heavy 分支继续关闭。
+
+### 不改动
+
+- 不新增策略臂，不继续扫 at-cap 2c/4c/5c、broad YES、YES 0.30–0.50、
+  yes24。
+- 不重启 PID 73832；72h gate `2026-10-30T15:26:42Z`，120h gate
+  `2026-11-01T15:26:42Z`。
+- 不上真钱、不上杠杆。
+
+### 之后要做
+
+1. 继续观察 paper gate；成交级 parity 仍必须等真实 fills。
+2. 实盘前核实 SDK `OpenOrder.condition_id` 是否真实存在；若不存在，
+   改用 managed token→condition 映射，不能让 merge 永远 fail-closed。
+3. 给 live ledger 补钱包级 share conservation：每个 token 的
+   `buy - sell - merge - settle/convert` 不得为负；缺失成交显式失败，
+   不能用总额减重放的 plug。
+4. 单独记录 merge 后旧 quote 成交/计划外裸腿，并接链上或 USDC delta
+   验证 ghost fills。
+5. 若以后重启目标式 pair engine，必须独立预注册、使用未参与选参的
+   OOS，并同时报告 total、单位 edge、完成率、residual 库存、最差
+   事件损失；只看 merge P&L 或 maxDD 不晋级。
