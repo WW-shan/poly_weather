@@ -1,0 +1,13 @@
+FILE                 STATUS   SHA
+books.jsonl          OK       41c32cdcb6eafd2c6fa7410d7b0f02ad46470eaf9c34d448edc26359c33a43fc
+gt.jsonl             OK       eda97f7656f8b89ae3b09d690fba432a271375f0d02dc28ad23b6dcf91de7865
+trades.jsonl         OK       17b14b6e3ffe67a8d48000f9f9034c8b9d4db0a88f3161a4f06267f8c1668a6a
+universe.json        OK       4a6b7498ac28d0b8a2962c66523ac04155e665d5dfe43a23d9d32c219af3b2cb
+universe_hist.jsonl  OK       ed6c243cc8cfb3045ad9ee59faaf161a51cf0b8eb4c9ffae1c0eb588f503beec
+universe_old.json    OK       496d15acd2a4eb91cf9f9716fd188244ac11c32950d51a35c692f280ac133910
+pyes_ledger.jsonl    OK       ba5189f03dc0a44e29e70fe7460c805f2a902d7650a4e8d460651b20b85c72e0
+settled_cache.json   OK       29ac8266bcb98d30d1dd91a0654142231e5180c443ce91f4d42371535c76bb4c
+resolution_times.json OK       a35b9e620a01c3811cdae1a6f52b54c195337853fec08e040f6b6d9a3db24e3c
+allow_5954.json      OK       43c36a385e0c0ddf946a3d8c80ddbcb3e9137a5b461b63b6525ebc88195e71dc
+resolution/resolution_times.json OK       bf065e7da5a38cb6613506e800c2f283fd1e3ad89c1a6c8a3fae146e87420578
+resolution/settled_cache.json OK       45a6ef72c1058eb3ca7f662ea4ac684095c2e7f0d8afc1eca2d2069616cb13ac

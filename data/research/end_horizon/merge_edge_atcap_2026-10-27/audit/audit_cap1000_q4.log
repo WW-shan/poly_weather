@@ -1,0 +1,15 @@
+late-print audit: 32,082 keys from data/research/_frozen/tape_20261025T1850Z/gt.jsonl
+independent book evidence: conditions=152 marks=152 quotes=233 series=152
+[OK] data/research/end_horizon/merge_edge_atcap_2026-10-27/raw/cap1000_q4_atcap3c/b15.json
+[OK] data/research/end_horizon/merge_edge_atcap_2026-10-27/raw/cap1000_q4_atcap3c/b16.json
+[OK] data/research/end_horizon/merge_edge_atcap_2026-10-27/raw/cap1000_q4_atcap3c/b18.json
+[OK] data/research/end_horizon/merge_edge_atcap_2026-10-27/raw/cap1000_q4_atcap3c/b19.json
+[OK] data/research/end_horizon/merge_edge_atcap_2026-10-27/raw/cap1000_q4_atcap3c/b20.json
+[OK] data/research/end_horizon/merge_edge_atcap_2026-10-27/raw/cap1000_q4_atcap3c/b21.json
+[OK] data/research/end_horizon/merge_edge_atcap_2026-10-27/raw/cap1000_q4_baseline/b15.json
+[OK] data/research/end_horizon/merge_edge_atcap_2026-10-27/raw/cap1000_q4_baseline/b16.json
+[OK] data/research/end_horizon/merge_edge_atcap_2026-10-27/raw/cap1000_q4_baseline/b18.json
+[OK] data/research/end_horizon/merge_edge_atcap_2026-10-27/raw/cap1000_q4_baseline/b19.json
+[OK] data/research/end_horizon/merge_edge_atcap_2026-10-27/raw/cap1000_q4_baseline/b20.json
+[OK] data/research/end_horizon/merge_edge_atcap_2026-10-27/raw/cap1000_q4_baseline/b21.json
+audited=12 failed=0

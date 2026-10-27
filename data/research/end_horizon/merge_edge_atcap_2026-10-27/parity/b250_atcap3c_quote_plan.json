@@ -1,0 +1,203 @@
+{
+ "state_dir": "data/shadow_combined_q200_tail5_low_m3_s250_atcap3c_lowfirst_8095",
+ "snapshot_ts": 1793115462,
+ "state_age_s": 28.5,
+ "books": 991,
+ "inventory_cost": 0,
+ "budget": 7500.0,
+ "rows_notional": 1442.5,
+ "kept_notional": 999.99,
+ "budget_ok": true,
+ "event_cap": 500.0,
+ "max_event_usage": 500.0,
+ "event_cap_ok": true,
+ "rows": 6,
+ "intents": 6,
+ "kept": 6,
+ "event_trimmed": 3,
+ "event_dropped": 1,
+ "event_resized": 2,
+ "off_grid": 0,
+ "undersized": 0,
+ "duplicate_merges": 0,
+ "price_snapped": 0,
+ "q_rows": 0,
+ "low_rows": 6,
+ "shadow_active": 6,
+ "row_parity": {
+  "expected": 6,
+  "actual": 6,
+  "missing": 0,
+  "extra": 0,
+  "exact": true,
+  "missing_sample": [],
+  "extra_sample": [],
+  "price_tol": 1e-06,
+  "size_tol": 1e-06
+ },
+ "kept_parity": {
+  "expected": 6,
+  "actual": 6,
+  "missing": 0,
+  "extra": 0,
+  "exact": true,
+  "missing_sample": [],
+  "extra_sample": [],
+  "price_tol": 1e-06,
+  "size_tol": 1e-06
+ },
+ "intents_sample": [
+  {
+   "cond": "0x4b745a4c93252d14e58fd215f77a88a71b15117c0f435aff820290198f16b037",
+   "leg": "no",
+   "token": "77166150484357273841349919246897943821145129713023580093985922020081148593837",
+   "price": 0.85,
+   "size": 250.0,
+   "tick": 0.01,
+   "raw_price": 0.85,
+   "price_snapped": false,
+   "sleeves": [
+    "low"
+   ],
+   "sleeve_sizes": {
+    "low": 250.0
+   }
+  },
+  {
+   "cond": "0xbcde5f31e7a57423c1002280f1133e68700f05a0b52a54b0a2dfb7de20b642b8",
+   "leg": "no",
+   "token": "43307357727126361609367337418105025989040819785998280311900256230451437652726",
+   "price": 0.82,
+   "size": 250.0,
+   "tick": 0.01,
+   "raw_price": 0.82,
+   "price_snapped": false,
+   "sleeves": [
+    "low"
+   ],
+   "sleeve_sizes": {
+    "low": 250.0
+   }
+  },
+  {
+   "cond": "0x4b745a4c93252d14e58fd215f77a88a71b15117c0f435aff820290198f16b037",
+   "leg": "no",
+   "token": "77166150484357273841349919246897943821145129713023580093985922020081148593837",
+   "price": 0.84,
+   "size": 250.0,
+   "tick": 0.01,
+   "raw_price": 0.84,
+   "price_snapped": false,
+   "sleeves": [
+    "low"
+   ],
+   "sleeve_sizes": {
+    "low": 250.0
+   }
+  },
+  {
+   "cond": "0x4b745a4c93252d14e58fd215f77a88a71b15117c0f435aff820290198f16b037",
+   "leg": "no",
+   "token": "77166150484357273841349919246897943821145129713023580093985922020081148593837",
+   "price": 0.83,
+   "size": 93.37,
+   "tick": 0.01,
+   "raw_price": 0.83,
+   "price_snapped": false,
+   "sleeves": [
+    "low"
+   ],
+   "sleeve_sizes": {
+    "low": 93.37
+   }
+  },
+  {
+   "cond": "0xbcde5f31e7a57423c1002280f1133e68700f05a0b52a54b0a2dfb7de20b642b8",
+   "leg": "no",
+   "token": "43307357727126361609367337418105025989040819785998280311900256230451437652726",
+   "price": 0.81,
+   "size": 250.0,
+   "tick": 0.01,
+   "raw_price": 0.81,
+   "price_snapped": false,
+   "sleeves": [
+    "low"
+   ],
+   "sleeve_sizes": {
+    "low": 250.0
+   }
+  },
+  {
+   "cond": "0xbcde5f31e7a57423c1002280f1133e68700f05a0b52a54b0a2dfb7de20b642b8",
+   "leg": "no",
+   "token": "43307357727126361609367337418105025989040819785998280311900256230451437652726",
+   "price": 0.8,
+   "size": 115.62,
+   "tick": 0.01,
+   "raw_price": 0.8,
+   "price_snapped": false,
+   "sleeves": [
+    "low"
+   ],
+   "sleeve_sizes": {
+    "low": 115.62
+   }
+  }
+ ],
+ "event_trimmed_sample": [
+  {
+   "cond": "0x4b745a4c93252d14e58fd215f77a88a71b15117c0f435aff820290198f16b037",
+   "leg": "no",
+   "price": 0.83,
+   "size": 250.0,
+   "tick": 0.01,
+   "score": 0.7984823281075174,
+   "sleeve_sizes": {
+    "low": 250.0
+   },
+   "sleeves": [
+    "low"
+   ],
+   "event": "highest-temperature-in-singapore-on-october-29-2026",
+   "room": 77.5,
+   "kept_size": 93.37,
+   "reason": "resized"
+  },
+  {
+   "cond": "0x4b745a4c93252d14e58fd215f77a88a71b15117c0f435aff820290198f16b037",
+   "leg": "no",
+   "price": 0.82,
+   "size": 250.0,
+   "tick": 0.01,
+   "score": 0.7984823281075174,
+   "sleeve_sizes": {
+    "low": 250.0
+   },
+   "sleeves": [
+    "low"
+   ],
+   "event": "highest-temperature-in-singapore-on-october-29-2026",
+   "room": 0.0029,
+   "reason": "dropped"
+  },
+  {
+   "cond": "0xbcde5f31e7a57423c1002280f1133e68700f05a0b52a54b0a2dfb7de20b642b8",
+   "leg": "no",
+   "price": 0.8,
+   "size": 250.0,
+   "tick": 0.01,
+   "score": 0.4181945326041462,
+   "sleeve_sizes": {
+    "low": 250.0
+   },
+   "sleeves": [
+    "low"
+   ],
+   "event": "highest-temperature-in-taipei-on-october-29-2026",
+   "room": 92.5,
+   "kept_size": 115.62,
+   "reason": "resized"
+  }
+ ],
+ "note": "READ-ONLY preview; no orders placed or signed"
+}

@@ -1,0 +1,183 @@
+# Merge/edge and at-cap evidence (2026-10-27)
+
+This directory tests one narrow change to the running s250 combined arm:
+when the low sleeve already holds one leg and the opposite leg is being
+completed, raise **only that completing bid** to the highest post-only price
+that still locks the requested edge.  It does not add a price filter, a taker
+order, or a new market family.
+
+The engine branch is `quote_engine.py` `pair_complete_at_cap`; the replay and
+paper entry points are `combined_historical_replay.py` and
+`combined_shadow.py`.  The live/preview profile is `b250_atcap3c`.
+
+## Inputs and controls
+
+- Frozen tape: `data/research/_frozen/tape_20261025T1850Z/`
+- Frozen settlement: `data/research/_frozen/resolution_20261026T2042Z/`
+- Final settlement cutoff: `2026-10-26T20:42:00Z`
+- Windows: clean-six `b15,b16,b18,b19,b20,b21`; each is half-open
+  `[12:00Z, next 12:00Z)`.
+- Same flags for every payload: `--gate --settle-during
+  --paper-arrival-filter --sweep-dedup`.
+- Baseline is the already-audited s250 replay under
+  `data/research/end_horizon/clean6_final_2026-10-27/raw/`.
+- The only changed low-sleeve keys are:
+  `pair_complete_at_cap=true` and `pair_complete_min_edge=0.03` (2c and 1c
+  sensitivity are also archived).
+
+## Headline results
+
+All values are USD unless marked shares.  `merge/buy` is merged shares divided
+by all bought shares; `merge P&L share` is merge P&L divided by total P&L.
+
+| s250 clean-six | fills | buy shares | merged shares | merge/buy | merge P&L | settle P&L | total |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| baseline | 585 | 16,630.66 | 531.15 | 3.19% | +18.61 | +981.93 | +1,000.53 |
+| at-cap 3c | 662 | 19,251.68 | 926.60 | 4.81% | +37.74 | +1,321.92 | +1,359.66 |
+| at-cap 2c | 667 | 19,345.92 | 1,027.28 | 5.31% | +39.25 | +1,303.16 | +1,342.41 |
+
+The 3c variant adds **+$359.13**, positive in **6/6** windows.  The paired
+window increments are `[+12.15, +47.29, +163.92, +44.44, +83.51, +7.82]`,
+mean `+59.85`, sd `57.91`, descriptive t `2.53`, 95% t-CI
+`[-$0.92, +$120.63]`.  The interval still crosses zero; this is suggestive,
+not statistically established.
+
+The 2c variant adds **+$341.88** and is also 6/6 positive, but it does not
+beat 3c on total P&L.  The 1c b15 pilot is identical to 2c because the tick
+floor binds.
+
+## Mechanism check
+
+This is **not** a pure merge-alpha result.  Relative to baseline, the 3c
+variant changes:
+
+- low YES shares: `14.50 -> 378.03`
+- low NO shares: `7,051.60 -> 9,288.14`
+- q YES shares: `604.62 -> 636.54`
+- q NO shares: `8,959.95 -> 8,948.97`
+
+The completion bid gets more YES fills, and the low-NO quote engine also gets
+more capacity.  Merge P&L is still only **2.78%** of total P&L (baseline
+1.86%).  Do not relabel the strategy as merge-dominant.
+
+## Controls and robustness
+
+| control | baseline | at-cap 3c | increment |
+|---|---:|---:|---:|
+| s250, 4x FIFO | +882.58 | +1,052.34 | +169.76 (5/6 positive) |
+| s150, 2x FIFO | +955.53 | +1,334.85 | +379.31 (6/6 positive) |
+| s300, 2x FIFO | +994.38 | +1,338.30 | +343.92 (5/6 positive) |
+| $1,000, 2x FIFO | +336.86 | +385.04 | +48.18 (5/6 positive) |
+| $1,000, 4x FIFO | +237.90 | +265.88 | +27.98 (4/6 positive) |
+| b14 (low coverage) | +167.07 | +167.63 | +0.56 |
+| b17 (low coverage) | +182.26 | +227.78 | +45.52 |
+
+The s300 control shows the effect is not merely “more low size”: s250 at-cap
+still has higher total P&L than s300 at-cap.  The 4x stress remains positive
+but weaker; b20 is the only negative 4x window (about -$9).
+
+The s150 dose control is also positive in 6/6 windows (mean increment +$63.22,
+t 2.74, t-CI `[+$4.01, +$122.43]`).  This is the strongest small-size
+signal, but s250 remains the higher absolute-P&L candidate.  At-cap is a
+capacity/completion effect, not a pathology of one low-size setting.
+
+The $1,000 4x FIFO stress is only **+$27.98** and 4/6 positive; its t-CI
+`[-$4.42, +$13.75]` crosses zero.  At-cap is therefore not a guaranteed
+capacity effect under every pessimistic queue assumption.  The s250 4x
+result (+$169.76, 5/6) is the relevant larger-cap stress, and it remains
+weaker than the 2x result.
+
+The b15 pilot also rules out the tempting pivot:
+
+| b15 pilot | total |
+|---|---:|
+| baseline | +351.03 |
+| no pair completion | +351.03 |
+| at-cap 3c | +363.18 |
+| pair-only 3c | +308.91 |
+
+Stopping the NO quote and only chasing completion is negative.  The useful
+combination is keeping the existing NO quote engine and improving completion
+execution.
+
+## Target decomposition
+
+`target/target_clean6.json` and `target/target_8w.json` now expose pair lock,
+residual and merged shares directly:
+
+| target scope | total | pair lock | residual | merged/buy |
+|---|---:|---:|---:|---:|
+| clean-six | +925.20 | +986.90 | -61.70 | 24.37% |
+| eight-window | +1,296.49 | +1,304.99 | -8.50 | 24.37% |
+
+The target is clearly merge/pair-lock dominant, but its residual is negative
+in the clean-six and its activity accounting is not a full wallet equity
+curve.  Pair lock is not the same thing as risk-free arbitrage.
+
+## Audit
+
+`audit/audit_all.json` is an independent replay accounting audit over all 57
+archived payloads.  It rebuilds fills, buy cost/shares, merges, settlement,
+marks, quote-book causality, tick causality and event-cap usage.  Result:
+**57/57 OK, 0 errors**.  See `audit/audit_all.log` for the line-by-line
+status.
+
+The s150 dose control adds 12 more audited payloads (`audit/audit_s150.json`,
+12/12 OK) and the $1K 4x control adds another 12
+(`audit/audit_cap1000_q4.json`, 12/12 OK).  Total **81/81 payloads, 0 errors**.
+
+The live/preview layer is checked separately in `parity/`:
+
+- `b250_atcap3c_quote_plan.json` and
+  `paper_live_parity_2026-10-27T1540Z.json`: quote-plan row/kept parity
+  exact (4/4, 0 missing/extra), `paper_config_ok=true`, budget/event caps OK;
+- `live_gate_2026-10-27T1526Z.json`: only the 120h forward gate and the
+  project-level conclusion remain red; no live fill exists yet.
+
+## Reproduction
+
+The archived payloads are the exact JSON outputs.  A representative replay
+for one window is:
+
+```text
+python3 scripts/combined_historical_replay.py \
+  --start 2026-10-15T12:00:00Z --end 2026-10-16T12:00:00Z \
+  --books-file data/research/_frozen/tape_20261025T1850Z/books.jsonl \
+  --gt-file data/research/_frozen/tape_20261025T1850Z/gt.jsonl \
+  --trades-file data/research/_frozen/tape_20261025T1850Z/trades.jsonl \
+  --universe-file data/research/_frozen/tape_20261025T1850Z/universe.json \
+  --universe-hist-file data/research/_frozen/tape_20261025T1850Z/universe_hist.jsonl \
+  --universe-old-file data/research/_frozen/tape_20261025T1850Z/universe_old.json \
+  --settle-cutoff 2026-10-26T20:42:00Z \
+  --resolution-times data/research/_frozen/resolution_20261026T2042Z/resolution_times.json \
+  --settled-file data/research/_frozen/resolution_20261026T2042Z/settled_cache.json \
+  --gate --settle-during --paper-arrival-filter --sweep-dedup \
+  --q-base-size 200 --q-fav-size 200 --q-fav-size-min 0.80 \
+  --q-premium-size 67 --q-premium-size-min 0.90 \
+  --q-tail-size 5 --q-tail-size-min 0.92 \
+  --q-min-leg 0.80 --q-max-leg 0.95 --q-min-hours 3 --q-max-hours 12 \
+  --low-size 250 --low-min-edge 0.03 --low-min-leg 0.80 \
+  --low-max-leg 0.85 --low-min-hours 24 --low-max-hours 48 \
+  --sleeve-priority low-q --queue-mult 2.0 \
+  --low-pair-at-cap --low-pair-min-edge 0.03 \
+  --out /tmp/b15_atcap3c.json
+```
+
+Then run the independent audit with the same frozen inputs and
+`--json-out`.  The exact source/config hashes are in each payload; do not mix
+the pre-final 72h payloads with this directory.
+
+## Decision
+
+Keep `b250_atcap3c` as an **independent forward paper arm**, not as a
+replacement for s250 and not as a live-money profile.  It still needs:
+
+1. fresh paper state with the v2 fingerprint (including the pair flags);
+2. a first-quote timestamp and 72h/120h forward gates;
+3. quote-plan and fill-level paper/live parity;
+4. settlement coverage and live fill evidence.
+
+Until those pass, the project remains **NO-GO for real money**.  The
+historically supported conclusion is only that at-cap completion is a
+promising incremental execution improvement, not that the target's merge
+strategy has been replicated.

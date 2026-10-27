@@ -36,6 +36,15 @@ Our shares are only **7.3%** of the target's.  The absolute P&L difference is
 positive but not statistically established: paired differences are 3/6
 positive, 95% t-CI **[-$234.86, +$259.97]**.
 
+The target decomposition is now explicit in `target_clean6.json`: pair lock
+**+$986.90**, residual **-$61.70**, merged shares **55,466.08**, and
+merged/buy shares **24.37%**.  The eight-window file gives pair lock
+**+$1,304.99**, residual **-$8.50**, and the same **24.37%** merge share.
+This confirms the target is pair/merge-dominant, but its residual can be
+negative; pair lock is not risk-free arbitrage.  Our s250 baseline is still
+edge/settlement-dominant (merge is only 1.86% of total P&L), which is why the
+at-cap experiment is an execution hybrid rather than a target replication.
+
 ## Coverage sensitivity (important)
 
 The six-window set includes `b18` at **88.8%** fresh-time coverage.  If the
