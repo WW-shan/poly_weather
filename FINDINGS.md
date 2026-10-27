@@ -18358,3 +18358,39 @@ bootstrap（$7.5K、25% maxDD cap）：
 
 多 28 fills / 1,437 股，但 realized 少 $2.18、edge 低 0.172c、maxDD 上升。
 **$500 事件 cap 保留，不放大。** 证据：`event_cap_750.json`。
+
+### 524.3 Low-size 200：独立前向候选，历史各口径均优于 s150（2026-10-27 16:xx CST）
+
+在同一冻结 tape、同一结算快照、同一窗口和其余参数完全不变的前提下，只把
+B 的 `--low-size 150` 改为 `200`，得到独立候选
+`shadow_combined_q200_tail5_low_m3_s200_lowfirst_8095`。这不是替换 B，
+而是同策略族的剂量 A/B；B 的 state、PID 和 gate 时钟不变。
+
+| 口径 | fills | realized/total | edge | 正窗 | 最低 coverage | maxDD |
+|---|---:|---:|---:|---:|---:|---:|
+| 120h +72h | 1,768 | +$3,345.29 | **6.387c** | 4/4 | 99.36% | $1,629.88 |
+| 120h +72h / 4× queue | 1,034 | +$2,834.33 | **7.585c** | 4/4 | 99.23% | $1,300.29 |
+| 48h / 8 窗 | 717 | +$1,073.94 | 5.195c | 7/8 | 51.26% | $1,040.33 |
+| 48h / OOS | 192 | +$359.83 | 7.499c | 3/3 | 90.59% | $739.57 |
+| 48h / 8 窗+OOS | 909 | +$1,433.77 | 5.629c | 10/11 | 51.26% | $1,040.33 |
+| 72h / 8 窗 | 717 | +$1,249.66 | 6.045c | 7/8 | 90.53% | $1,040.33 |
+
+30 天 event bootstrap 的 p05 为 **+$3,275.93**、day-block p05 为
+**+$3,407.06**，负路径 0%，maxDD p05 分别为 -$633.09 / -$289.30；这是
+realized-event 下界，不是 30 天前向 gate。
+
+- 27 个 low200 回放 payload 全部通过独立 `audit_replay.py`：**27/27、0
+  errors**；现金、print provenance、报价 tick、盘口 mark 和结算 winner
+  均由独立路径重算。
+- 相对 s150，s150→s200 在 120h、48h、72h、4× queue 和 30d bootstrap 的
+  收益/单位 edge 都上升，但 maxDD 与 max inventory 也上升。它不是“无条件
+  更好”，而是“更高单位 edge 换略高尾部风险”的独立前向 A/B。
+- `48h` 的 8 窗最低 coverage 51.26% 是 +48h 结算敏感性，不等于严格
+  full-settlement；不能据此宣称结算完整。120h 的正式 gate 仍按 4.0c、
+  200 fills、$2K buy、72h coverage lag 执行。
+- 证据：`data/research/end_horizon/low200_2026-10-27/README.md`，
+  `summary.json`、`MANIFEST.json`、`audit.json`，原始 payload/log 在
+  `raw/`。临时目录 `/tmp/b120_low200_2026-10-27/` 等仅作来源记录。
+
+动作：归档完成，下一步只启动独立 shadow A/B；不替换 B、不重启 B、不上
+真钱。前向时钟以该臂首个非零 heartbeat 报价为准。
