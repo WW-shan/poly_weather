@@ -1,6 +1,18 @@
 # 实盘上线清单(GO-LIVE)
 
-> **2026-10-27 10:35 CST 严格解析与当前快照（当前）：** 数据扫描、账本/
+> **2026-10-27 13:0x CST 严格 fail-closed 收尾（当前）：** 结算/报告链和
+> 天气缓存已全部拒绝坏 JSON、重复键、非有限值、坏事件行和冲突 endDate。
+> 12:56 CST 全量复扫 raw 11,119 / weather 15,249 个 JSON、gt 763,004 /
+> trades 133,258 / books 5,984,075 / universe_hist 1,532,102 / p_yes
+> 2,204,432 行，全部 0 bad / 0 duplicate key / 0 non-finite / 0 API error /
+> 0 crossed book；canonical B 决策账本 0 mismatch / 0 bad event / 0
+> duplicate fill。37 窗独立审计 **37/37、0 errors**。12:55 CST B paper 为
+> **92 fills / 29 positions**，报价 **91/91 exact**，92 笔成交审计 0 违规
+> （62 笔仅能验证 print）；全量回归 **600 passed**。`final_audit.py` 仍为
+> **NOT READY（2 项预期失败）**，前向 gate 和 `CONCLUSION_READY` 仍 false。
+> 仍 **NO-GO、不上真钱、不上杠杆、不改参数**。
+
+> **2026-10-27 10:35 CST 严格解析与当前快照（历史，见上方 13:0x 收尾）：** 数据扫描、账本/
 > 成交审计和 37 窗证据聚合已全部改为严格 JSON 解析；10:35 CST 全量复扫
 > 0 bad JSON / 0 duplicate key / 0 non-finite / 0 API error / 0 crossed
 > book，canonical B 决策账本 0 real/stale mismatch、0 duplicate fill。
