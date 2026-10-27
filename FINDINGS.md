@@ -19859,3 +19859,90 @@ positions。脚本在 `--allow-unresolved` 下仍报告 violations，说明
 真钱、不上杠杆**。下一步是在实际钱包提供完整流水后跑
 `audit_share_conservation.py --opening ... --positions ...`，而不是用
 目标 9 窗近似值替代。
+
+## 549. 第四轮外部证据：天气实盘负结果与“多单=低风险”的反驳（2026-10-28）
+
+这一轮只补外部实战，不新增策略臂。完整材料见
+`data/research/end_horizon/external_views_2026-10-28.md` 第 11 节。
+
+### 549.1 新增的天气实盘复盘
+
+- `jattree/weather-edge`：公开 Polymarket 日最高温 bot，修完数据/
+  站点/结算源后仍退役。实盘 **$210 → $51.61（−75.4%）**；697 个
+  事件、收盘前 36h：模型 log-loss **1.59**、Jev **1.95**、市场
+  **1.31**；最优混合是 **100% 市场、0% 模型**；按市场价 + 1¢ 半
+  价差 + taker fee 模拟 1,905 笔，单笔 **−13.9% ± 5.3%**。它直接
+  说明：**公共天气模型更准 ≠ 市场 edge**，结算源和成交成本必须先
+  对齐。
+- `Shin00b1/london-weather-bot`：伦敦日高/低温完整复盘。唯一存活
+  的是“最低温 dawn-lock”（06:00 UTC 前已由 METAR 决定，市场还没
+  重定价）；日最高温镜像策略 115 天 point-in-time 扫描后关闭；
+  **$50–100/天规模做市被 adverse selection 吃掉**，作者明确写
+  “at our scale, we are takers”；资本充足的 maker 约
+  **$0.29/天/市场**，但需要规模和基础设施；唯一边缘也在衰减
+  （4 月 7 笔、8 月 1 笔、9 月 1 笔）。
+- Kacho 的天气做市试验：公开钱包 `@w34th3r` 两周 **−$280**、单日
+  **−$80**；taker 利润被 fees 吃掉，maker 也没做出正利润。这是
+  有真实成交的公开反例，不是统计证明。
+- 5 分钟加密市场的大样本研究：1.7M 根 K 线、4,600 个已结算窗口；
+  leaderboard 大钱包主要赚 spread + rebates + split/merge + scale，
+  不是预测；merge 窗口被 bot 在毫秒级抢走，orphan 是结构性成本。
+  作者在推广自己的终端，文章有营销/AI 成分，只当机制观察。
+- `r/PolymarketTrading` 的 bot 拆解：纯 YES+NO 同时套利只对一半
+  时间成立；成功 bot 更像“先积累一侧，再在合适价格补另一侧”；
+  merge 只在两腿都在时能回收资本，单腿时帮不上忙；小资金最难的是
+  补腿成交和逆向选择。
+
+### 549.2 为什么“多单相乘”不能证明低风险
+
+未配对腿的期望 P&L 是 `q - p`，方差是 `p(1-p)`。`N` 笔独立腿的
+期望是 `N × (q-p)`，**线性相加**；`q^N` 只描述“全部归零”的概率，
+不描述组合整体亏损的概率。若每笔期望为负，多单只会把一次大亏
+变成很多次小亏；若每笔期望为正，多单降低相对方差，但不消除相关
+尾部。天气残腿不独立：同城同日相邻温度桶互斥，不同城市受同一轮
+天气系统影响，模型误差跨城市相关。
+
+目标自己的数据也不是“纯 merge”：
+
+- 23,465 个双边条件：总 P&L **+$165.2K**，pair lock **+$79.6K**、
+  residual **+$85.6K**；仅 YES **−$137.7K**、仅 NO **+$6.0K**，
+  总净额 **+$33.5K**；
+- clean-six pair lock 六个窗口全正，但 total 只有 **4/6** 正；
+- 8–10 月剔除每月 top1% 后整体约 **−$5.7K / −$10.2K / −$10.8K**；
+- 9 窗活动样本 merge 比例约 **15.8%–25.9%**，有 merge 的窗口
+  pair lock 全正，但 total 仍有多个负窗。
+
+所以目标赚的是“高完成率配对 + 残腿选桶/尾部 − 裸腿成本”，不是
+“单腿默认归零所以可以忽略”。长期净额只有毛买入额约 **1.47%**
+（0.55¢/股），且对 top1% 条件敏感。
+
+### 549.3 对齐我们的 merge 剂量实验
+
+- 目标式 pair engine：clean-six **+$31.94 / 0.153c**，仅 **3/6**
+  正；pair lock **+$128.83**、residual **−$96.88**、merge/buy
+  **13.4%**；
+- b15 把 pair cap 放宽到 0.99、补腿放到 1c：merge/buy
+  **13.0% → 17.0%**，total **$193.91 → $185.42**；
+- broad YES / YES 0.30–0.50 / yes24 三条 merge-heavy 分支都被独立
+  OOS 否决：merge 上升、maxDD 有时下降，但 total、单位 edge 或
+  residual 库存变差。
+
+**结论：merge 比例不是风险指标；完成率、residual 选腿、单位 edge
+和最差事件损失必须同时改善。** 主候选仍是 low85 at-cap 3c
+（clean-six **+$1,359.66 / 7.063c**，merge **+$37.74 / 2.78%**；
+OOS **+$372.98 / 8.429c**；4× **+$292.79 / 10.365c**）。不新增
+merge-heavy 臂，不为了 merge 比例强行降 edge；继续等 72h/120h
+paper gate，当前仍 **NO-GO，不上真钱、不上杠杆**。
+
+### 549.4 门禁状态拆分
+
+`data/CONCLUSION_READY.json` 现在同时保存：
+
+- `ready`：legacy symmetric-vs-value-gate A/B，当前 false
+  （10-17/18/21 的 Δbatch 为负）；
+- `symmetric_ready`：B 的 symmetric-only 实盘范围，当前 true
+  （13/13 批完成、12 批 criterion-1、12 批 6/6；A/B 方向不再阻塞）。
+
+`live_combined` 只读取 `symmetric_ready`；B 仍因 120h 前向 gate
+未过而拒绝真实资金。该拆分只修正“把 legacy A/B 当成 B 上线门禁”的
+范围错误，没有放宽 coverage、6/6、ledger、fill 或前向 gate。

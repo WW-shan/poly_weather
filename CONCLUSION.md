@@ -1558,3 +1558,54 @@ gate，不重启 PID 73832；实盘前补 SDK `OpenOrder.condition_id`
 核实、钱包级 share conservation、计划外裸腿归因和 merge dry-run。
 完整来源见 `data/research/end_horizon/external_views_2026-10-28.md`
 第 9 节。
+
+### 2026-10-28 04:xx CST 第四轮外部检索：天气实盘负结果与 merge 风险
+
+本轮补查天气市场公开实战，重点验证“多单/多 merge 是否更安全”。
+完整材料见 `data/research/end_horizon/external_views_2026-10-28.md`
+第 11 节。
+
+- `jattree/weather-edge`：公开日最高温 bot 修完数据/站点/结算源后
+  仍退役；实盘 **$210 → $51.61（−75.4%）**；697 个事件、36h 前
+  模型 log-loss **1.59**、Jev **1.95**、市场 **1.31**；最优混合
+  是 **100% 市场**；按市场价 + 1¢ 半价差 + taker fee 模拟 1,905 笔，
+  单笔 **−13.9% ± 5.3%**。说明公共天气模型更准 ≠ 市场 edge。
+- `Shin00b1/london-weather-bot`：唯一存活的是“最低温 dawn-lock”；
+  日最高温镜像策略 115 天扫描后关闭；**$50–100/天规模做市被
+  adverse selection 吃掉**；资本充足 maker 约 **$0.29/天/市场**，
+  但需要规模和基础设施；边缘在衰减（4 月 7 笔、8 月 1 笔、9 月
+  1 笔）。
+- Kacho 天气做市试验：公开钱包两周 **−$280**、单日 **−$80**；
+  taker 利润被 fees 吃掉，maker 也没做出正利润。
+- 5 分钟加密大样本研究：大钱包主要赚 spread + rebates +
+  split/merge + scale，不是预测；merge 窗口被 bot 毫秒级抢走，
+  orphan 是结构性成本。该文有营销/AI 成分，只当机制观察。
+
+机制上，多单只把“全部归零”的概率变成 `q^N`，但期望 P&L 仍是
+`N × (q-p)`，线性相加；天气残腿还跨城市/同日相关，不能按独立
+伯努利相乘。目标自己的 23,465 个双边条件是 total **+$165.2K** =
+pair lock **+$79.6K** + residual **+$85.6K**，但仅 YES
+**−$137.7K**、仅 NO **+$6.0K**，总净额只有 **+$33.5K**；clean-six
+pair lock 六个窗口全正，total 只有 **4/6** 正；8–10 月剔除每月
+top1% 后整体为负。目标是“高完成率配对 + 残腿选桶/尾部 − 裸腿
+成本”，不是纯 merge。
+
+我们的 merge 剂量实验同向：目标式 pair engine clean-six
+**+$31.94 / 0.153c**，仅 **3/6** 正，pair lock **+$128.83**、
+residual **−$96.88**；b15 把 merge/buy 从 **13.0%** 提到 **17.0%**，
+total 反而 **$193.91 → $185.42**；broad YES、YES 0.30–0.50、
+yes24 三条 merge-heavy 分支均被 OOS 否决。
+
+**决策不变：merge 比例不是风险指标；完成率、residual 选腿、单位
+edge 和最差事件损失必须同时改善。主候选仍是 low85 at-cap 3c
+（clean-six +$1,359.66 / 7.063c，OOS +$372.98 / 8.429c，4×
++$292.79 / 10.365c）；不新增 merge-heavy 臂，不为了 merge 比例
+强行降 edge；继续等 72h/120h paper gate。当前仍 NO-GO，不上真钱、
+不上杠杆。**
+
+门禁状态同步：`data/CONCLUSION_READY.json` 现在同时记录
+`ready`（legacy symmetric-vs-value-gate A/B）和 `symmetric_ready`
+（B 的 symmetric-only 实盘范围）。当前 **legacy A/B=false**、
+**symmetric_ready=true**；`live_combined` 只把 `symmetric_ready`
+当作结论门禁，legacy A/B 仍保留为研究记录。B 仍被 120h 前向 gate
+挡住（`forward_gates_ok=false`），所以没有放宽真实资金门槛。

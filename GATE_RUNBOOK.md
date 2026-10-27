@@ -3,6 +3,13 @@
 这是前向 gate 的操作清单。当前裁决以下节为准；旧臂清单保留为历史记录。
 它不改变任何预注册阈值，也不授权实盘。
 
+> **2026-10-28 05:xx CST 结论门禁拆分：** `data/CONCLUSION_READY.json`
+> 现在同时记录 `ready`（legacy symmetric-vs-value-gate A/B）和
+> `symmetric_ready`（B 的 symmetric-only 实盘范围）。当前
+> legacy A/B=false（10-17/18/21 的 Δbatch 为负），但
+> **symmetric_ready=true**；`live_combined` 只读取后者。B 仍因
+> 120h/30d 前向 gate 未过而拒绝真实资金，门槛没有放宽。
+
 > **2026-10-27 17:3x CST s250 独立 A/B（当前）：** 剂量实验
 > `low250_300_2026-10-27/` 的 54/54 窗独立审计通过。s250 在 120h +72h
 > **+$3,592.90 / 6.683c / 4-of-4**，4× **+$3,081.53 / 7.966c / 4-of-4**，

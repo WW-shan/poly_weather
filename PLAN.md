@@ -2762,3 +2762,60 @@ maxDD 以及剔除 top1% 条件后的表现。未通过前不进入 live。
   选择不足以覆盖 residual；不能只看 merge 比例。
 - 后续不再把目标式 pair engine 当作主线；若重启，必须是新的独立假设，
   不能复用本次参数继续扫。
+
+## 2026-10-28 04:xx CST 第四轮外部证据：天气实战与 merge 风险
+
+### 新增证据
+
+- `jattree/weather-edge` 公开日最高温 bot 退役：实盘 **$210 →
+  $51.61（−75.4%）**；697 个事件、36h 前模型 log-loss **1.59**、
+  Jev **1.95**、市场 **1.31**；最优混合 **100% 市场**；按市场价
+  + 1¢ 半价差 + taker fee 模拟 1,905 笔，单笔 **−13.9% ± 5.3%**。
+  结论：公共天气模型更准 ≠ 市场 edge；结算源/成本/成交必须先对齐。
+- `Shin00b1/london-weather-bot`：唯一存活的是最低温 dawn-lock；
+  日最高温镜像策略 115 天扫描后关闭；**$50–100/天规模做市被
+  adverse selection 吃掉**；资本充足 maker 约 **$0.29/天/市场**，
+  但需要规模和基础设施；边缘在衰减。
+- Kacho 天气做市试验：公开钱包两周 **−$280**、单日 **−$80**；
+  taker 利润被 fees 吃掉，maker 也没做出正利润。
+- 5 分钟加密大样本研究：大钱包主要赚 spread + rebates +
+  split/merge + scale，不是预测；merge 窗口被 bot 毫秒级抢走，
+  orphan 是结构性成本。该文有营销/AI 成分，只当机制观察。
+
+### 机制结论
+
+- 多单只降低“全部归零”的 `q^N` 概率，不改变期望 P&L 的线性相加；
+  天气残腿跨城市/同日相关，不能按独立伯努利相乘。
+- 目标 23,465 个双边条件：total **+$165.2K** = pair lock
+  **+$79.6K** + residual **+$85.6K**；仅 YES **−$137.7K**、仅 NO
+  **+$6.0K**，总净额 **+$33.5K**；clean-six pair lock 六窗全正，
+  total 只有 **4/6** 正；8–10 月剔除每月 top1% 后整体为负。
+- 我们的目标式 pair engine clean-six **+$31.94 / 0.153c**，仅
+  **3/6** 正；b15 merge/buy **13.0% → 17.0%**，total
+  **$193.91 → $185.42**；merge-heavy 分支均被 OOS 否决。
+
+### 决策与后续
+
+1. 主候选不变：**low85 at-cap 3c（b250_atcap3c）**；clean-six
+   **+$1,359.66 / 7.063c**，OOS **+$372.98 / 8.429c**，4×
+   **+$292.79 / 10.365c**。不为了 merge 比例强行降 edge。
+2. 不新增 merge-heavy 臂；不继续扫 at-cap 2c/4c/5c、broad YES、
+   YES 0.30–0.50、yes24。
+3. 继续等 72h `2026-10-30T15:26:42Z`、120h
+   `2026-11-01T15:26:42Z` paper gate；不重启 PID 73832。
+4. 实盘前仍补：实际钱包 merge dry-run、完整 activity + opening/
+   current positions 的 share conservation、merge 后旧 quote
+   成交/计划外裸腿归因、链上或 USDC delta 验证 ghost fills。
+5. 若未来做 hybrid，必须在未参与选参的 OOS 上同时改善 total、
+   单位 edge、完成率、residual 库存和最差事件损失；单看 merge
+   P&L 或 maxDD 不晋级。
+
+### 门禁状态拆分
+
+- `data/CONCLUSION_READY.json` 同时保存 `ready`（legacy A/B）和
+  `symmetric_ready`（B 的 symmetric-only 实盘范围）。
+- 当前 legacy A/B=false（10-17/18/21 的 Δbatch 为负），但
+  **symmetric_ready=true**（13/13 批完成、12 批 criterion-1、
+  12 批 6/6；A/B 方向不再作为 symmetric-only 的阻塞项）。
+- `live_combined` 只读取 `symmetric_ready`；B 仍因 120h 前向 gate
+  未过而拒绝真实资金，门槛没有被放宽。

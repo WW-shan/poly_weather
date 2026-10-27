@@ -413,3 +413,223 @@ P&L 或 maxDD 会漏掉风险迁移。
 - 实盘前仍要补：SDK `OpenOrder.condition_id` 核实、钱包级 share
   conservation、计划外裸腿归因、真实钱包 merge dry-run。
 - 当前仍 **NO-GO，不上真钱、不上杠杆**。
+
+## 11. 第四轮：天气实盘复盘与“多单=低风险”的反驳（2026-10-28）
+
+这一节专门回答用户提出的直觉：**“目标地址有非常多单，单腿归零的
+概率会相乘，所以风险不大；merge 多应该比 edge 多更安全。”**
+新增材料里既有天气市场的公开负结果，也有做市者的实盘复盘。结论是：
+**多单可以降低“全部归零”的概率，但不能把负期望变成正期望；merge
+只是把风险从方向性残腿转移到完成率、执行和库存，不能单独当作
+低风险证据。**
+
+### 11.1 天气市场的公开实战结果
+
+#### A. `jattree/weather-edge`：市场比公共天气模型更准
+
+这是一个公开的 Polymarket 日最高温 bot 复盘，作者在修完数据、站点、
+结算源和费用问题后，仍然选择退役：
+
+- 实盘 proving run：**$210 → $51.61（−75.4%）**；
+- 697 个事件、收盘前 36 小时评分：模型 log-loss **1.59**，
+  Jev **1.95**，市场 **1.31**；市场在胜出桶上的概率 **32.8%**，
+  模型 **25.7%**；
+- 最优模型/市场混合权重是 **100% 市场、0% 模型**；
+- 按市场价 + 1¢ 半价差 + taker fee 模拟 1,905 笔，单笔
+  **−13.9% ± 5.3%**；
+- 作者的关键教训：**“预测准确”不等于“市场 edge”**；回测不建模
+  fees/spread/fill 就是 fiction；结算站点、舍入和本地日必须逐项
+  对齐。
+
+限制：只有 2026-08-25 至 09-25 一个月、晚夏样本，模型是简单的
+Normal + 偏差修正；不能外推成“所有天气策略都无效”。但它直接证明：
+**用同一批公共天气数据，市场通常已经把信息定价得比模型好。**
+
+来源：
+
+- <https://github.com/jattree/weather-edge>
+- <https://github.com/jattree/weather-edge/blob/main/docs/FINDINGS_2026-09.md>
+
+#### B. `Shin00b1/london-weather-bot`：小资金做市被逆向选择吃掉
+
+这是伦敦日最高/最低温市场的完整研究复盘。作者最后只保留一个
+“dawn-lock”边缘：最低温在 06:00 UTC 前已经由 METAR 决定，而市场
+还没完全重定价；这不是预测天气，而是买“已经发生、市场还没反应”的
+结果。其余方向大多被关闭：
+
+- 日最高温的镜像策略：**115 天 point-in-time 扫描后关闭**，所有
+  假设都已被市场定价；扣费后是负和；
+- 小资金做市：**$50–100/天规模下，maker reward 太小，方向性做市
+  被 adverse selection 吃掉**；作者明确写“at our scale, we are
+  takers”；
+- 资本充足的 maker 大约 **$0.29/天/市场** 的 spread capture，但
+  这需要规模、基础设施和持续在线；
+- 唯一边缘也在衰减：4 月 7 笔、8 月 1 笔、9 月 1 笔；可买价格从
+  ~0.53 的错价走向 0.90+ 的“已重定价”；
+- 作者把 maker 的 first days 记为 **−$96、−$136**，并把
+  “min-side market making”标为 **CLOSED: adverse selection**。
+
+限制：伦敦、单城市、样本小，很多结果是 paper/forward；但它的方向
+和我们的回测一致：**小资金做市的瓶颈不是“有没有报价”，而是成交
+后的逆向选择、补腿和容量。**
+
+来源：
+
+- <https://github.com/Shin00b1/london-weather-bot>
+- <https://github.com/Shin00b1/london-weather-bot/blob/main/RECAP.md>
+
+#### C. Kacho 的天气做市试验：两周 −$280
+
+Kacho 在公开钱包 `@w34th3r` 上测试天气做市，公开写到自己两周
+**−$280**、其中一天 **−$80**；他同时说明：
+
+- 作为 taker，利润被 fees 吃掉；
+- 作为 maker，仍然没有做出正利润；
+- 他认为更容易的方向是“能 farm rewards 的市场”，而不是纯天气
+  方向预测。
+
+这不是统计证明，但它是“有真实成交、有公开钱包、仍然没跑通”的
+反例，和 `jattree` 的负结果同向。
+
+来源：
+
+- <https://kacho.io/everything-and-nothing>
+- <https://www.reddit.com/r/PredictionsMarkets/comments/1va6usk/two_months_running_polymarket_bots_in_public_the/>
+
+#### D. 5 分钟加密市场研究：whale 赚的是 supply side，不是预测
+
+一位做市研究者在 1.7M 根 K 线、4,600 个已结算窗口上测试了
+arbitrage、momentum、directional、maker/taker 等策略，公开结论是：
+
+- 订单簿“非常校准”，方向性信号在扣费后基本没有可成交 edge；
+- leaderboard 上的大钱包主要赚 **spread + maker rebates +
+  split/merge + scale**，不是预测；
+- merge 窗口会被 bot 在毫秒级抢走；未配对腿（orphan）是结构性
+  成本，不能靠“单腿默认归零”忽略；
+- 小资金做同样的 supply-side 生意，spread 收入覆盖不了时间和
+  基础设施，且 reward 计划偏向规模和 uptime。
+
+注意：作者在文末推广自己的交易终端，文章也有 AI 生成/营销成分；
+因此只把它当作**机制观察**，不把它当作收益证明。它的价值在于
+和 Kacho、HN 的实盘反馈互相印证：**merge 是库存出口，不是独立
+alpha。**
+
+来源：
+
+- <https://www.reddit.com/r/PredictionsMarkets/comments/1uoqskg/how_efficient_are_polymarkets_5min_crypto_markets/>
+- <https://www.reddit.com/r/Polymarket/comments/1un85mg/i_spent_7_months_testing_every_strategy_on/>
+
+#### E. 成功 bot 的公开拆解：先积累一侧，再平衡
+
+`r/PolymarketTrading` 的一个长帖拆解了 gabagool22 一类成功 bot：
+
+- “同时买 YES+NO 的纯套利”只对一半时间成立；另一半只有一腿成交，
+  剩下的是方向性暴露；
+- 成功 bot 更像“先用 maker 单积累一侧，再在合适价格补另一侧”，
+  并控制平均配对成本 <$1；
+- merge 被用来快速回收资本，但**只在已经持有两腿时可用**；一旦
+  变成单腿，merge 帮不上忙；
+- 小资金最难的不是看到价差，而是保证补腿能成交、且不被逆向选择。
+
+来源：
+
+- <https://www.reddit.com/r/PolymarketTrading/comments/1qcopmw/trying_to_understand_the_strategy_succesful_bots/>
+
+#### F. 公开钱包的“仓位虚高”警告
+
+一位跟踪高频 arb/merge bot 的 Reddit 用户提醒：一些 bot 页面显示
+**€100K+ 仓位，真实可能只有 €10K**；高频 conversion/merge 会让
+UI 的仓位和 P&L 曲线失真。他的规则是：
+
+- 只看链上现金/仓位，不看 UI 曲线；
+- 所有 KPI/PnL 必须从链上重算。
+
+这和我们坚持的 share conservation、USDC delta、chain fill 验证
+完全一致；也说明“目标地址看起来一直赚”不能直接拿 UI 数字当证据。
+
+来源：
+
+- <https://www.reddit.com/r/PredictionsMarkets/comments/1vyp4rf/comment/p5yn8mr/>
+
+### 11.2 为什么“多单相乘”不能证明低风险
+
+把一笔未配对腿看成一个二元仓位：买入价 `p`，结算价值 `1` 的概率
+为 `q`。它的期望 P&L 是 `q - p`，方差是 `p(1-p)`。如果同时有
+`N` 笔**独立同分布**的腿：
+
+- 期望损失/收益是 `N × (q - p)`，**线性相加**；
+- 全部归零的概率是 `q^N`（若 `q` 是归零概率），确实会变小；
+- 但“全部归零”不是唯一风险；更常见的是**组合整体亏损**，其概率
+  取决于每笔的期望和相关性，而不是 `q^N`；
+- 如果每笔期望为负，`N` 越大，总期望亏得越多；多单只是把“一次
+  大亏”变成“很多次小亏”，不是消除亏损。
+
+天气残腿还不满足独立性：同一城市同一天的相邻温度桶互斥，不同
+城市受同一轮天气系统影响，模型误差也会跨城市相关。因此不能把
+每笔残腿当成独立伯努利试验来乘概率。
+
+目标地址自己的数据也说明了这一点：
+
+- 长期 23,465 个双边条件：总 P&L **+$165.2K**，其中 pair lock
+  **+$79.6K**、residual **+$85.6K**；但仅 YES 条件 **−$137.7K**、
+  仅 NO **+$6.0K**，总净额只有 **+$33.5K**；
+- clean-six 的 pair lock 六个窗口全正，但 total 只有 **4/6** 正；
+- 8–10 月剔除每月 top1% 条件后，整体净额分别约
+  **−$5.7K / −$10.2K / −$10.8K**；
+- 9 窗活动样本里，merge 比例约 **15.8%–25.9%**，pair lock 在
+  有 merge 的窗口全为正，但 total 仍有多个负窗（10-01、10-19、
+  10-21 等）。**merge 为正 ≠ 组合为正。**
+
+换句话说，目标不是“靠 merge 把风险乘没”，而是：
+
+> 高完成率配对 + 残腿选桶/尾部收益 − 裸腿成本
+
+它的长期净额只有约 **1.47%** 的毛买入额（0.55¢/股），而且对
+top1% 条件敏感。这是“薄利、分散、带尾部”的生意，不是无风险套利。
+
+### 11.3 我们的回测怎么回答“要不要多加 merge”
+
+我们不是没有试过：
+
+- 目标式 pair engine（size20、pair cap 0.98、2c 补腿、allow-single-
+  leg、pair-at-cap）：clean-six **+$31.94 / 0.153c**，仅 **3/6** 正；
+  pair lock **+$128.83**、residual **−$96.88**、merge/buy **13.4%**；
+- b15 把 pair cap 放宽到 0.99、补腿放到 1c：merge/buy 从 **13.0%**
+  升到 **17.0%**，但 total 从 **$193.91** 降到 **$185.42**；
+- YES floor 0.05：merge 更少、total 更低（**$185.43**）；
+- broad YES / YES 0.30–0.50 / yes24 三条 merge-heavy 分支：merge
+  上升、maxDD 有时下降，但 total、单位 edge 或 residual 库存变差，
+  均被独立 OOS 否决。
+
+这说明：**merge 比例不是风险指标，完成质量和残腿选择才是。**
+强行提高 merge 可能只是把风险从“方向性残腿”迁移到“补腿价格、
+未配对库存、陈旧 quote、链上 merge 失败和资本锁定”。
+
+主候选 **low85 at-cap 3c（b250_atcap3c）** 的结构相反：clean-six
+**+$1,359.66 / 7.063c**，其中 merge 只有 **+$37.74（2.78%）**，
+residual 结算 **+$1,321.92**；OOS b22+b23 **+$372.98 / 8.429c**，
+4× **+$292.79 / 10.365c**。它确实更依赖 residual edge，但单位 edge
+和 OOS 都更好。风险不在于“edge 高”本身，而在于：
+
+1. residual edge 是否在未参与选参的窗口继续成立；
+2. 真实 fills 是否和 2× FIFO 回放一致；
+3. 补腿失败、陈旧 quote、merge 后旧单成交是否被正确隔离；
+4. 最差事件损失和相关性是否在可接受范围。
+
+因此当前决策不变：**保留 low85 at-cap 3c，不为了 merge 比例强行
+降 edge；不新增 merge-heavy 臂。** 如果以后要试 hybrid，必须在
+未参与选参的 OOS 上同时改善 total、单位 edge、完成率、residual
+库存和最差事件损失，单看 merge P&L 或 maxDD 不晋级。
+
+### 11.4 本轮新增来源
+
+- <https://github.com/jattree/weather-edge>
+- <https://github.com/jattree/weather-edge/blob/main/docs/FINDINGS_2026-09.md>
+- <https://github.com/Shin00b1/london-weather-bot>
+- <https://github.com/Shin00b1/london-weather-bot/blob/main/RECAP.md>
+- <https://kacho.io/everything-and-nothing>
+- <https://www.reddit.com/r/PredictionsMarkets/comments/1va6usk/two_months_running_polymarket_bots_in_public_the/>
+- <https://www.reddit.com/r/PredictionsMarkets/comments/1uoqskg/how_efficient_are_polymarkets_5min_crypto_markets/>
+- <https://www.reddit.com/r/Polymarket/comments/1un85mg/i_spent_7_months_testing_every_strategy_on/>
+- <https://www.reddit.com/r/PolymarketTrading/comments/1qcopmw/trying_to_understand_the_strategy_succesful_bots/>
+- <https://www.reddit.com/r/PredictionsMarkets/comments/1vyp4rf/comment/p5yn8mr/>
