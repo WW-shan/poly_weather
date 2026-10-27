@@ -288,6 +288,36 @@ def test_merge_cancel_first_blocks_on_missing_condition_id():
     print("merge blocked on missing condition id: OK")
 
 
+def test_real_sdk_open_order_exposes_condition_id():
+    """The live merge cancel path must work with the real SDK model.
+
+    ``OpenOrder`` aliases the API's deprecated ``market`` field to
+    ``condition_id``.  A fake order with only ``condition_id`` would not catch
+    a regression in the real model/alias, so construct the SDK object itself.
+    """
+    from datetime import datetime, timezone
+    from decimal import Decimal
+    import polymarket
+
+    order = polymarket.OpenOrder(
+        id='order-1',
+        market='0xabc',
+        asset_id='123',
+        owner='0xowner',
+        maker_address='0xmaker',
+        side='BUY',
+        price=Decimal('0.50'),
+        original_size=Decimal('10'),
+        size_matched=Decimal('0'),
+        outcome='Yes',
+        order_type='GTC',
+        status='LIVE',
+        created_at=datetime.now(timezone.utc),
+    )
+    assert order.condition_id == '0xabc'
+    assert live._g(order, 'condition_id', 'conditionId') == '0xabc'
+
+
 def test_redeem_dedupes_by_condition():
     """Two redeemable rows for one condition must produce one redeem call."""
     class P:
@@ -995,6 +1025,7 @@ def main():
     test_merge_cancel_first_blocks_merge_on_refused_cancel()
     test_merge_cancel_first_blocks_on_missing_order_id()
     test_merge_cancel_first_blocks_on_missing_condition_id()
+    test_real_sdk_open_order_exposes_condition_id()
     test_redeem_dedupes_by_condition()
     test_reconcile()
     test_reconcile_blocks_when_cancel_target_has_no_order_id()

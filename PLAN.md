@@ -2577,14 +2577,22 @@ maxDD 以及剔除 top1% 条件后的表现。未通过前不进入 live。
 4. 给钱包级归因补 share conservation：每个 token 的
    `buy - sell - merge - settle` 不得为负；缺失成交必须 fail-closed，
    不允许用“总额减重放”的 plug 掩盖。
+5. **[2026-10-28 已做]** 用真实 SDK `OpenOrder` 模型确认 `market`
+   会映射为 `condition_id`，并加入离线回归测试；merge 前撤单不会因
+   缺字段永久 fail-closed。
+6. **[2026-10-28 已做工具，待实盘数据]** 新增
+   `audit_share_conservation.py`，支持 activity + opening/current
+   positions 的逐条件股数守恒审计。目标 9 窗因缺 opening 仓位和
+   CONVERSION 解码，仍不能证明完整守恒；实盘钱包必须用完整流水重跑。
 
 ### P1：外部观点对应的策略实验
 
 1. 不再用 merged/buy 作为晋级指标。统一报告：
    `pair lock + residual 选腿收益 − 裸腿期望成本`、completion rate、
    未配对库存、最差事件损失、2×/4× FIFO、maxDD。
-2. 目标式 pair engine 只有在完成率、裸腿成本和事件尾部同时改善时才
-   进入独立预注册 paper 臂；至少 120h 前向，不注册 live profile。
+2. **[已否决]** 目标式 pair engine 六窗 +$31.94 / 0.153c，pair lock
+   +$128.83 被 residual −$96.88 吃掉；不注册 paper/live。若重启必须是
+   新的独立假设，不能复用本次参数继续扫。
 3. 天气 NO 0.80–0.95 继续保留，但增加结算源完整性检查：station/
    resolution sidecar、异常温度跳变、事件 cap 和单事件最差损失；
    不把 taker Buy-NO 的论文结果直接当 maker edge。
@@ -2596,8 +2604,8 @@ maxDD 以及剔除 top1% 条件后的表现。未通过前不进入 live。
 1. 如果 broad YES 要重启，必须另开独立预注册 paper 臂，先证明：
    未配对 YES 不增加、陈旧裸 NO 接近 0、residual 不靠尾部单次命中、
    120h 前向为正。
-2. 目标式小单广覆盖 pair engine 可以继续做历史研究，但不能用目标的
-   长期稳定性直接迁移到我们身上；先复制完成率和库存控制，再谈收益。
+2. 目标式小单广覆盖 pair engine 已完成历史诊断并否决；目标长期稳定性
+   仍不能直接迁移到我们身上。
 
 ### 实盘门槛（不变）
 

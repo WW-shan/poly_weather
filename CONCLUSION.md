@@ -1505,6 +1505,23 @@ OOS；b22 单窗 **+$84.32 / 3.073c**。
 主候选仍是 **low85 at-cap 3c（b250_atcap3c）**，继续等 72h/120h
 paper gate；当前仍 **NO-GO，不上真钱、不上杠杆**。
 
+### 2026-10-28 04:xx CST 钱包级 share conservation 工具
+
+新增 `scripts/audit_share_conservation.py`，从 activity JSONL 重建每个
+条件的 YES/NO 股数，检查 BUY/SELL/SPLIT/MERGE/REDEEM/CONVERSION，
+并要求负股数、超卖、缺 leg/condition、未解码 conversion 显式失败。
+目标 9 窗（89,493 行 / 3,015 条件）在 `--allow-unresolved` 下仍有
+**16,994 次负股数事件**、1,202 个 MERGE 超过窗口买入 leg、511 个条件
+含 CONVERSION。这不是目标钱包真的负股数，而是窗口缺 opening 仓位和
+CONVERSION 解码，**不能当完整钱包账本**；目标 pair lock/residual 仍只是
+活动流水近似。
+
+同时用真实 SDK `OpenOrder` 模型确认 `market` 会 alias 成
+`condition_id`，并加入离线回归测试；merge 前撤单不会因字段缺失永久
+fail-closed。share conservation 测试 **9 passed**，全量 **653 passed**。
+完整实盘审计仍需用户钱包的完整 activity + opening/current positions；
+当前策略参数、paper PID 73832 未改动。
+
 ### 2026-10-28 04:xx CST 第三轮外部检索：结论不变
 
 本轮专门检索做市/merge 的反例，新增证据没有改变主候选，但进一步

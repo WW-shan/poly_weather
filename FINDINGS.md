@@ -19812,3 +19812,50 @@ low85 at-cap 3c（clean-six **+$1,359.66 / 7.063c**，OOS b22+b23
 **+$372.98 / 8.429c**）。不注册 paper/live，不新增门禁，不继续调这个
 engine。主候选仍是 **low85 at-cap 3c**；当前仍 **NO-GO，不上真钱、
 不上杠杆**。
+
+## 548. 钱包级 share conservation：工具已就绪，目标 9 窗仍不能当完整账本（2026-10-28 04:xx CST）
+
+新增 `scripts/audit_share_conservation.py`：从 activity JSONL 独立重建
+每个条件的 YES/NO 股数，检查 `TRADE BUY/SELL`、`SPLIT`、`MERGE`、
+`REDEEM` 和 `CONVERSION`，并可与 `--opening` / `--positions` 对账。
+负股数、MERGE/REDEEM 超卖、缺 leg/缺 condition、未解码 CONVERSION
+都会显式失败；不会用总额减重放的 plug 掩盖缺失成交。
+
+### 548.1 目标 9 窗审计
+
+对 2026-10-14..22 的九个 24h activity 窗口运行：
+
+- **89,493** 行（去重后），**3,015** 个条件；
+- **511** 个条件含 CONVERSION；**0** 条 SELL；
+- **16,994** 次负股数事件；另有 **1,202** 个 leg 的 MERGE 超过
+  窗口内买入股数。
+
+这不是“目标钱包真的负股数”，而是**窗口本身不是完整账本**：
+窗口开始时已有库存、CONVERSION 未按 indexSet 解码，且没有 opening
+positions。脚本在 `--allow-unresolved` 下仍报告 violations，说明
+`target_activity_econ` 的 pair lock/residual 只能是活动流水近似，不能
+当成完整钱包权益曲线。该限制与既有 `target_pair_selection_9w` 的
+“book_cov 约 50%、不是完整钱包”一致。
+
+完整钱包审计需要：完整 activity 历史 + 窗口 opening positions +
+当前 positions，并解码 CONVERSION；工具已支持这些入口，但当前没有
+用户实际钱包的完整数据。目标 9 窗结果保存在
+`data/research/end_horizon/share_conservation_target_9w_2026-10-28.json`。
+
+### 548.2 实盘 SDK 字段核实
+
+真实 `polymarket.OpenOrder` 模型把 API 的 `market` 字段 alias 到
+`condition_id`；已加入离线回归测试，`live._g(order, 'condition_id',
+'conditionId')` 返回正确值。因此 merge 前撤单不会因为真实 SDK 缺字段
+而永久 fail-closed。该测试不联网、不需要私钥。
+
+### 548.3 验证与决策
+
+- share conservation 单元测试 **9 passed**；
+- live logic 定向回归通过；
+- 全量回归 **653 passed**；当前策略参数、paper PID 73832 均未改动。
+
+**决策不变：** 主候选仍是 low85 at-cap 3c；当前仍 **NO-GO，不上
+真钱、不上杠杆**。下一步是在实际钱包提供完整流水后跑
+`audit_share_conservation.py --opening ... --positions ...`，而不是用
+目标 9 窗近似值替代。
