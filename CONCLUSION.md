@@ -1480,6 +1480,31 @@ YES 0.10–0.20（5 股、24–48h、首腿 1c）在 b22+b23 2× 上 total
 仍是唯一主候选。4 个新 payload 审计 **4/4、0 errors**。证据：
 `data/research/end_horizon/yes24_oos_2026-10-28/`。
 
+### 2026-10-28 04:xx CST 目标式 pair engine 六窗诊断（否决）
+
+为了直接检验“目标式 pair/merge 为主”是否能在我们的 tape 上成立，
+单独跑了一个目标式双边小单 engine：size20、24–48h、pair cap 0.98、
+首腿/补腿 2c、YES floor 0.10、allow-single-leg、pair-at-cap、被动
+YES hedge、300 quotes、$7.5K exposure，统一 2× FIFO、sweep dedup、
+book_age 300、cycle 30。
+
+clean-six 结果 **+$31.94 / $11,602.55 buys / 20,821.76 shares =
+0.153c/share**，仅 **3/6** 正。拆开是 pair lock **+$128.83**、residual
+结算 **−$96.88**；merge/buy **13.4%**，残腿 **15,239 股**。b22+b23
+为 **+$151.20 / 2.628c**，但 b23 结算覆盖仅 **75.48%**，不能算完整
+OOS；b22 单窗 **+$84.32 / 3.073c**。
+
+单窗对照也否决了“多 merge 更好”：b15 把 pair cap 放宽到 0.99、补腿
+放到 1c，merge/buy 从 13.0% 升到 17.0%，但 total 从 **$193.91** 降到
+**$185.42**；YES floor 降到 0.05 也只有 **$185.43**；max_quotes 1000
+在 size20 下完全不变；size5/1000 quotes 只有 **$61.99**。审计
+**8/8、0 errors**，全量 **643 passed**。证据：
+`data/research/end_horizon/target_pair_engine_2026-10-28/`。
+
+**决策：否决该 pair engine；不注册 paper/live、不新增门禁。**
+主候选仍是 **low85 at-cap 3c（b250_atcap3c）**，继续等 72h/120h
+paper gate；当前仍 **NO-GO，不上真钱、不上杠杆**。
+
 ### 2026-10-28 04:xx CST 第三轮外部检索：结论不变
 
 本轮专门检索做市/merge 的反例，新增证据没有改变主候选，但进一步

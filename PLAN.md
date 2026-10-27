@@ -2514,7 +2514,7 @@ merged 只从 927 股增到 1,254 股，merge/buy 反而下降。相对 low85 �
    coverage 1.0、unknown cost 0。
 3. 全量测试 **635 passed**；没有新增策略代码或 live profile。
 
-### 目标式 pair engine 的新方向
+### 目标式 pair engine 的新方向（已于 2026-10-28 04:xx 诊断并否决，见下方）
 
 目标的长期稳定性主要来自 pair-lock，而不是我们的 residual edge：
 clean-six 的 pair lock 六窗全正；长期 6 个月总净利约 +$32.5K，其中配对
@@ -2729,3 +2729,28 @@ maxDD 以及剔除 top1% 条件后的表现。未通过前不进入 live。
 5. 若以后重启目标式 pair engine，必须独立预注册、使用未参与选参的
    OOS，并同时报告 total、单位 edge、完成率、residual 库存、最差
    事件损失；只看 merge P&L 或 maxDD 不晋级。
+
+## 2026-10-28 04:xx CST 目标式 pair engine 诊断：否决
+
+### 结果
+
+- 独立目标式 engine：size20、24–48h、pair cap 0.98、首腿/补腿 2c、
+  YES floor 0.10、allow-single-leg、pair-at-cap、被动 YES hedge、
+  300 quotes、$7.5K exposure，2× FIFO、sweep dedup、book_age 300。
+- clean-six **+$31.94 / 0.153c**，仅 **3/6** 正；pair lock **+$128.83**，
+  residual **−$96.88**，merge/buy **13.4%**，残腿 **15,239 股**。
+- b22+b23 **+$151.20 / 2.628c**，但 b23 结算覆盖仅 **75.48%**；
+  b22 单窗 **+$84.32 / 3.073c**。
+- b15 对照：pair cap 0.99 + 补腿1c 把 merge/buy 提到 17.0%，但 total
+  从 **$193.91** 降到 **$185.42**；YES floor 0.05 为 **$185.43**；
+  max_quotes 1000 在 size20 下无变化；size5/1000 quotes 仅 **$61.99**。
+- 独立审计 **8/8、0 errors**；全量 **643 passed**。
+
+### 决策
+
+- **否决**，不注册 paper/live，不新增门禁，不继续调这个 engine。
+- 继续保留 **low85 at-cap 3c（b250_atcap3c）**；它仍是唯一主候选。
+- 这次结果再次说明：目标式 pair lock 本身为正，但我们的完成率和残腿
+  选择不足以覆盖 residual；不能只看 merge 比例。
+- 后续不再把目标式 pair engine 当作主线；若重启，必须是新的独立假设，
+  不能复用本次参数继续扫。

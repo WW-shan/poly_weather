@@ -67,6 +67,17 @@ Polymarket 天气预测市场的量化研究。参考账户
 > 仍是 low85 at-cap 3c；当前 **NO-GO、不上真钱、不上杠杆**。详见
 > `data/research/end_horizon/external_views_2026-10-28.md` 第 9 节。
 
+> **2026-10-28 04:xx CST 目标式 pair engine 诊断（否决）：** 单独跑
+> size20、24–48h、pair cap 0.98、YES floor 0.10、allow-single-leg、
+> pair-at-cap 的目标式双边 engine，clean-six **+$31.94 / 0.153c**，
+> 仅 **3/6** 正；pair lock **+$128.83**，但 residual **−$96.88**，
+> merge/buy 只有 **13.4%**。b22+b23 **+$151.20 / 2.628c**，但 b23
+> 结算覆盖仅 **75.48%**。b15 把 pair cap 放宽到 0.99、补腿放到 1c，
+> merge/buy 升到 17.0%，total 反而从 **$193.91** 降到 **$185.42**。
+> 独立审计 **8/8、0 errors**；全量 **643 passed**。**否决，不注册
+> paper/live、不新增门禁**；主候选仍是 low85 at-cap 3c。详见
+> `data/research/end_horizon/target_pair_engine_2026-10-28/README.md`。
+
 > **2026-10-27 13:0x CST 严格 fail-closed 审计与错误数据清理（历史，见上方 10-28 收尾）：**
 > 本轮把结算/报告链剩余的静默容错全部改成 fail-closed：`post_settle` 的
 > arm state、`.done.json` 和 prereg 选择，`batch_summary` 的事件/状态/覆盖率，

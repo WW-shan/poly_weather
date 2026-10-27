@@ -2060,7 +2060,23 @@ def main():
         if a.fill_size_report:
             fill_size_report(s['fill_log'], s['settled'], ends, settle_cutoff)
         if a.fill_log_out:
+            # Keep the effective execution config in the payload.  The
+            # independent audit replays fills with the same cycle/book-age
+            # and cap semantics; without this block a fill log can only be
+            # checked against the summary, not against the execution model.
+            config = dict(
+                cycle=max(1, a.cycle),
+                book_age=a.book_age,
+                exposure=a.exposure,
+                max_event=a.max_event_exposure,
+                max_quotes=a.max_quotes,
+                settle_cutoff=a.settle_cutoff,
+                settle_grace=3600,
+                pair_cap=a.pair_cap,
+                min_edge=a.min_edge,
+            )
             json.dump(dict(name=name, start=a.start, end=a.end,
+                           config=config,
                            summary={k: v for k, v in s.items()
                                     if k not in ('fill_log', 'settled')},
                            fills=s['fill_log'], settled=s['settled']),

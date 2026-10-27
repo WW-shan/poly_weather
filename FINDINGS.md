@@ -19737,3 +19737,78 @@ maxDD 不够。
 `OpenOrder.condition_id` 核实、钱包级 share conservation、计划外
 裸腿归因和实际钱包 merge dry-run。当前仍 **NO-GO，不上真钱、
 不上杠杆**。
+
+## 547. 目标式 pair engine 六窗诊断：pair lock 为正，但残腿吃掉利润，否决（2026-10-28 04:xx CST）
+
+目标地址长期有大量 pair lock，因此单独测试一个“目标式双边小单
+pair engine”，而不是继续给 low85 carry 臂加补腿。它是诊断实验，没有
+注册 paper/live profile，也没有改动运行中的 PID 73832。
+
+### 547.1 配置与数据口径
+
+- 冻结 tape：`data/research/_frozen/tape_20261025T1850Z/`
+- 冻结结算：`data/research/_frozen/resolution_20261026T2042Z/`
+- clean-six：b15/b16/b18/b19/b20/b21；OOS：b22/b23。
+- 每个窗口统一：`--sweep-dedup --queue --queue-mult 2 --sticky
+  --cycle 30 --book-age 300`。
+- 目标式参数：size **20**、24–48h、双边被动报价、pair cap **0.98**、
+  首腿/补腿 edge **2c**、`--allow-single-leg`、`--pair-at-cap`、
+  被动 YES hedge、`max_quotes=300`、`max_event=500`、exposure
+  `$7,500`、YES mid floor **0.10**、不使用天气模型 gate。
+- 0.10 YES floor 和 0.98 pair cap 有数据依据：目标长期 YES 0.05–0.10
+  的 residual 为负，pair cost >1 的子集 pair lock 也为负。
+
+### 547.2 六窗结果
+
+| window | fills | buy$ | shares | total$ | edge | merge$ | settle$ | merge/buy | resid sh | coverage |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| b15 | 420 | 1,862.56 | 3,460.66 | **+193.91** | 5.603c | +20.75 | +173.16 | 13.0% | 2,563 | 100.0% |
+| b16 | 420 | 1,819.51 | 3,475.30 | +13.12 | 0.377c | +20.99 | -7.87 | 14.9% | 2,441 | 100.0% |
+| b18 | 444 | 1,973.75 | 3,423.36 | +9.21 | 0.269c | +23.35 | -14.14 | 15.5% | 2,361 | 100.0% |
+| b19 | 377 | 1,943.84 | 3,425.22 | -34.21 | -0.999c | +19.33 | -53.54 | 12.4% | 2,577 | 100.0% |
+| b20 | 468 | 2,391.79 | 4,215.77 | -72.00 | -1.708c | +29.93 | -101.93 | 13.8% | 3,052 | 100.0% |
+| b21 | 339 | 1,611.09 | 2,821.45 | -78.09 | -2.768c | +14.47 | -92.56 | 10.2% | 2,245 | 100.0% |
+| b22 | 324 | 1,435.24 | 2,743.84 | +84.32 | 3.073c | +18.30 | +66.02 | 14.6% | 1,940 | 100.0% |
+| b23 | 385 | 1,750.58 | 3,010.07 | +66.88 | 2.222c | +16.10 | +50.78 | 12.9% | 2,235 | 75.5% |
+
+clean-six 合计 **+$31.94 / $11,602.55 buys / 20,821.76 shares =
+0.153c/share**，只有 **3/6** 正。拆开是 pair lock **+$128.83**、residual
+结算 **−$96.88**；merge/buy 只有 **13.4%**，残腿仍有 **15,239 股**。
+pair lock 本身约 **4.62c/merged share**，不差；问题是完成配对太少，
+锁利覆盖不了残腿。
+
+b22+b23 合计 **+$151.20 / 2.628c**，但 b23 结算覆盖只有 **75.48%**，
+不能当作完整 OOS；b22 单窗为 **+$84.32 / 3.073c**。
+
+### 547.3 对照
+
+| b15 变体 | total$ | edge | merge/buy | 说明 |
+|---|---:|---:|---:|---|
+| 基准 size20 / pc0.98 / YES floor0.10 | **+193.91** | 5.603c | 13.0% | 基准 |
+| YES floor 0.05 | +185.43 | 5.503c | 10.9% | 便宜 YES 更差 |
+| pc0.99 + 补腿1c | +185.42 | 5.054c | 17.0% | merge 更多但 total 更低 |
+| max_quotes 1000, size20 | +193.91 | 5.603c | 13.0% | 300 不是约束 |
+| min_vol24 25 | +193.91 | 5.603c | 13.0% | 无影响 |
+| size5, max_quotes1000 | +61.99 | 5.329c | 18.8% | 单位 edge 尚可，绝对额太小 |
+
+900s `book_age` 的早期诊断不作为证据；当前 paper/live 和已审计 clean-six
+使用 300s，`raw/` 里的 900s 数据只用于说明口径修正，`raw_ba300/` 才是
+权威结果。
+
+### 547.4 审计
+
+`scripts/audit_replay.py` 独立重建 fills、buys、merges、settlement、
+marks、quote-book 行、tick 和 event cap：**audited=8 failed=0**。
+审计文件：`data/research/end_horizon/target_pair_engine_2026-10-28/audit.json`。
+`pair_shadow_replay.py` 现在把有效 `config` 写进 fill-log payload，审计
+才能按同一 cycle/book-age/cap 口径复核。定向测试 **128 passed**，全量
+回归 **643 passed**，`compileall` 和 `git diff --check` 通过。
+
+### 547.5 决策
+
+**否决目标式 pair engine。** 它确实有正 pair lock，但完成率不足，
+residual 结算把大部分锁利吃回去；绝对额和单位 edge 都远低于
+low85 at-cap 3c（clean-six **+$1,359.66 / 7.063c**，OOS b22+b23
+**+$372.98 / 8.429c**）。不注册 paper/live，不新增门禁，不继续调这个
+engine。主候选仍是 **low85 at-cap 3c**；当前仍 **NO-GO，不上真钱、
+不上杠杆**。
