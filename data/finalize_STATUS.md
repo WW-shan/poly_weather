@@ -1,6 +1,6 @@
 # PROJECT STATUS — 自动聚合(报告 -> 结论草稿的机器状态)
 
-- generated: 10-27 13:01:36
+- generated: 10-27 13:09:46
 - CONCLUSION-READY: no — criterion 1 direction not consistent (['2026-10-21T12:00:00Z', '2026-10-22T12:00:00Z'])
 - 已有 fold-in 草稿: finalize_2026-10-16.folded, finalize_2026-10-16.md, finalize_2026-10-17.folded, finalize_2026-10-17.md, finalize_2026-10-18.folded, finalize_2026-10-18.md, finalize_2026-10-19.folded, finalize_2026-10-19.md, finalize_2026-10-20.md, finalize_2026-10-21.md, finalize_2026-10-22.md, finalize_2026-10-23.md, finalize_2026-10-24.md, finalize_2026-10-25.md
 
