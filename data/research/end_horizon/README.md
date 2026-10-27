@@ -40,6 +40,14 @@
 > cycle/settle, `vol24`, tick and pairfix runs remain under their older
 > `pre_*` quarantine directories.  New recorder/sweeper rows stamp `ingest_ts`
 > after each fetch so future tapes have exact arrival provenance.
+>
+> **Current live paper snapshot (2026-10-27 10:30 CST):** this file is not part
+> of the frozen replay evidence.  The read-only B snapshot is
+> `paper_live_parity_current_2026-10-27.json`: 46 fills / 18 positions,
+> 77/77 quote rows exact, 46 fills audited with 0 violations (11 have a
+> pruned 2h quote interval, so only print provenance is verifiable).  The
+> older 06:42 snapshot inside `final_audit_2026-10-27_frozen_settlementfix/`
+> is retained as historical evidence.
 > The older `final_audit_2026-10-26_frozen/` is
 > quarantined under
 > `data/research/_quarantine_2026-10-26/pre_fresh_mark/`; its headline total

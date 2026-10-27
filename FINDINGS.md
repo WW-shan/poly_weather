@@ -18138,3 +18138,47 @@ coverage=1.0 的数字全部降级为上限对照。
 37 个冻结窗的 `audit_replay.py` 仍为 **37/37、0 errors**；`final_audit.py`
 为 **NOT READY（2 项失败：live forward gates、live conclusion ready）**，
 B fill replay 已 PASS。仍 **NO-GO、不上真钱、不上杠杆、不改参数**。
+
+## 522. 2026-10-27 10:35 CST 严格解析补洞与当前 paper 快照
+
+上一轮扫描器虽然声称严格，实际仍调用 `pmlib._loads` 的旧非法转义修复；
+`ledger_audit`、`audit_fills` 和 37 窗证据聚合器也仍使用 Python 默认
+`json.loads`，会接受重复键和 NaN/Infinity。这些工具直接决定“数据是否干净”
+和“回测汇总是否可信”，因此本轮逐项补了失败回归并修复：
+
+- `audit_active_data.py` 的 JSON/JSONL 路径改用 `load_json_strict` /
+  `_loads_strict`。`C:\\Users` 这类非法转义现在会计入 `bad_count`，不再被
+  修复后放行；合法的 `\\\\_` 不受影响。
+- `ledger_audit.py` 的 state/events 解析改为严格模式；非对象事件、重复键、
+  NaN/Infinity 都进入 `bad_events` 或直接 fail closed。
+- `audit_fills.py` 改为严格解析，并把成交量上限从 `(ts, cond)` 全钱包汇总
+  改为按 **钱包 + 实际打印腿** 核对；别的钱包的成交量不能再掩盖本钱包超量。
+- `aggregate_replay_evidence.py` 改为严格解析；37 窗重新聚合与冻结
+  `summary.json` 完全相等。
+- `live.py` / `live_combined.py` 的 live state、paper state、forward starts
+  和 dry-run inventory 改为严格解析；重复键或非有限值不会被当成有效状态。
+
+验证结果（10:35 CST）：
+
+- 活跃树：raw 11,074 个 JSON、weather 15,149 个 JSON、gt 754,343 行、
+  trades 131,148 行、books 5,934,495 行、universe_hist 1,514,507 行、
+  p_yes 2,191,437 行；坏 JSON、重复键、non-finite、API error payload、
+  重复/越界成交、asset-condition 错配、crossed book 全部为 **0**。
+- canonical B 决策账本：0 real/stale mismatch、0 bad event、0 duplicate
+  fill；6 组仅浮点舍入。研究臂历史重复组仍为只读非决策证据。
+- `audit_replay.py`：37/37 窗口、0 errors；重建结果与冻结 `audit.json`
+  逐项完全一致。
+- 全量回归：**569 passed**；`compileall`、`git diff --check` 通过。
+- 当前 B paper：**46 fills / 18 positions**；10:30 CST 只读预览
+  **77/77 行 exact**，row/kept parity 均 exact，off-grid/undersized/
+  price-snapped 全 0。46 笔成交审计 0 违规；11 笔因 2h 报价区间已裁剪，
+  只能验证 print provenance，不能验证 interval。
+- 当前快照写入
+  `data/research/end_horizon/paper_live_parity_current_2026-10-27.json`。
+  冻结证据目录中的 06:42 CST、3 fills / 7 行快照保留为历史，不覆盖。
+- `final_audit.py` 仍为 **NOT READY（2 项失败：live forward gates、
+  live conclusion ready）**，B fill replay PASS。
+
+结论不变：历史严格 120h 为正、严格 8 窗和 OOS 为负，前向 gate 尚未到期；
+**仍 NO-GO、不上真钱、不上杠杆、不改参数**。本轮清理的是数据与审计可信度，
+不是策略收益。

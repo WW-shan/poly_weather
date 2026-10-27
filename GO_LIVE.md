@@ -1,6 +1,17 @@
 # 实盘上线清单(GO-LIVE)
 
-> **2026-10-27 05:4x CST 结算与执行层清理（当前）：** 旧 B paper 账本没有配置
+> **2026-10-27 10:35 CST 严格解析与当前快照（当前）：** 数据扫描、账本/
+> 成交审计和 37 窗证据聚合已全部改为严格 JSON 解析；10:35 CST 全量复扫
+> 0 bad JSON / 0 duplicate key / 0 non-finite / 0 API error / 0 crossed
+> book，canonical B 决策账本 0 real/stale mismatch、0 duplicate fill。
+> `audit_replay.py` 37/37、0 errors；全量回归 **569 passed**。当前 B paper
+> 46 fills / 18 positions，10:30 CST 报价计划 **77/77 行 exact**，46 笔成交
+> 审计 0 违规（11 笔仅能验证 print）。当前快照在
+> `data/research/end_horizon/paper_live_parity_current_2026-10-27.json`。
+> 前向 gate 和 `CONCLUSION_READY` 仍 false，仍 **NO-GO、不上真钱、不上
+> 杠杆、不改参数**。
+
+> **2026-10-27 05:4x CST 结算与执行层清理（历史）：** 旧 B paper 账本没有配置
 > 指纹且实际为 `queue_mult=1.0`，已停止并隔离到
 > `_quarantine_2026-10-27/pre_queue_mult_1x/`。新 B paper 于 03:16:55 CST
 > 从空账本启动，`config_version=2`、`queue_mult=2.0`，所有 sleeve 与数据源

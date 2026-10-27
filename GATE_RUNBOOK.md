@@ -3,7 +3,21 @@
 这是前向 gate 的操作清单。当前裁决以下节为准；旧臂清单保留为历史记录。
 它不改变任何预注册阈值，也不授权实盘。
 
-> **2026-10-27 最终证据清理（当前）：** B 的权威历史证据改为
+> **2026-10-27 10:35 CST 严格解析与当前快照（当前）：** 数据扫描器、账本/
+> 成交审计器和 37 窗证据聚合器已全部切到严格 JSON 解析。10:35 CST 全量
+> 复扫 raw 11,074 / weather 15,149 个 JSON、gt 754,343 / trades 131,148 /
+> books 5,934,495 / universe_hist 1,514,507 / p_yes 2,191,437 行，全部
+> **0 bad / 0 duplicate key / 0 non-finite / 0 API error / 0 crossed book**；
+> canonical B 决策账本 0 real/stale mismatch、0 bad event、0 duplicate fill。
+> `audit_replay.py` 37/37、0 errors；全量回归 **569 passed**。当前 B paper
+> **46 fills / 18 positions**，10:30 CST 的只读预览为 **77/77 行 exact**，
+> 46 笔成交审计 0 违规（11 笔报价区间已裁剪，仅能验证 print）。当前快照在
+> `data/research/end_horizon/paper_live_parity_current_2026-10-27.json`；
+> 冻结证据中的 06:42、3 fills / 7 行快照保留为历史。`final_audit.py` 仍为
+> **NOT READY（2 项：live forward gates、live conclusion ready）**。
+> 仍 **NO-GO、不上真钱、不上杠杆、不改参数**。
+
+> **2026-10-27 最终证据清理（历史）：** B 的权威历史证据改为
 > `data/research/end_horizon/final_audit_2026-10-27_frozen_settlementfix/`。
 > strict 120h **1,794 fills / +$1,772.39 / 4.299c / 4-of-4**；strict 8 窗
 > **-$388.68 / 3-of-8 / 0.115c / maxDD $1,029.67**；strict OOS

@@ -1,6 +1,19 @@
 # CONCLUSION(工作稿)— 天气做市项目最终结论
 
-> **2026-10-27 05:4x CST 最终结算证据清理（当前）：** 37 窗最终重跑累计修复了
+> **2026-10-27 10:35 CST 严格解析与当前 paper 快照（当前）：** 活跃数据扫描、
+> 账本审计、成交审计和 37 窗证据聚合已全部改为严格 JSON 解析；10:35 CST
+> 全量复扫 raw 11,074 / weather 15,149 个 JSON、gt 754,343 / trades 131,148 /
+> books 5,934,495 / universe_hist 1,514,507 / p_yes 2,191,437 行，全部
+> **0 bad / 0 duplicate key / 0 non-finite / 0 API error / 0 crossed book**。
+> canonical B 决策账本 0 real/stale mismatch、0 bad event、0 duplicate fill。
+> `audit_replay.py` 37/37、0 errors；全量回归 **569 passed**。当前 B paper
+> 46 fills / 18 positions，10:30 CST 报价计划 **77/77 行 exact**，46 笔成交
+> 审计 0 违规（11 笔仅能验证 print，报价区间已裁剪）；当前快照在
+> `data/research/end_horizon/paper_live_parity_current_2026-10-27.json`。
+> 冻结证据中的 06:42、3 fills / 7 行快照是历史，不覆盖。仍 **NO-GO、不上
+> 真钱、不上杠杆、不改参数**。
+
+> **2026-10-27 05:4x CST 最终结算证据清理（历史）：** 37 窗最终重跑累计修复了
 > 残仓 `endDate+3600s` 宽限边界（仅 `strict__b__16`，realized/total 各多计
 > **+$4.46869**）、盘中午间权益的过期盘口使用、实时成交 key 的到达证据
 > 优先级；独立审计新增 pair-cap、settle-grace、exact quote-book、

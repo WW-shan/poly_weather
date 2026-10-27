@@ -3,7 +3,23 @@
 Polymarket 天气预测市场的量化研究。参考账户
 `0x496f76BD5Cf4c2819C710aE90Ed1C84B2dc6FA5D`。
 
-> **2026-10-27 10:0x CST 清理收尾（当前）：** 活跃数据再次做全量只读复扫：
+> **2026-10-27 10:35 CST 严格解析与当前快照（当前）：** 活跃数据扫描器、
+> 账本审计器、成交审计器和 37 窗证据聚合器已全部切到真正严格 JSON 解析，
+> 会拒绝非法转义、重复键和 NaN/Infinity。10:35 CST 全量只读复扫：raw
+> 11,074 个 JSON、weather 15,149 个 JSON、gt 754,343 行、trades 131,148
+> 行、books 5,934,495 行、universe_hist 1,514,507 行、p_yes 2,191,437 行，
+> **0 bad JSON / 0 duplicate key / 0 non-finite / 0 API error / 0 越界或
+> 重复成交 / 0 crossed book**。canonical B 决策账本 0 real/stale mismatch、
+> 0 bad event、0 duplicate fill。`audit_replay.py` 37/37、0 errors；全量回归
+> **569 passed**。当前 B paper 为 **46 fills / 18 positions**，10:30 CST 的
+> 只读快照为 **77/77 行 exact**（row/kept parity 均 exact，off-grid、
+> undersized、price-snapped 全 0），46 笔成交审计 0 违规；其中 11 笔因 2h
+> 报价区间已裁剪，只能验证 print provenance，不能验证 interval。当前快照：
+> `data/research/end_horizon/paper_live_parity_current_2026-10-27.json`。
+> 冻结证据目录里的 06:42 CST、3 fills / 7 行快照保留为历史，不覆盖。
+> 仍 **NO-GO、不上真钱、不上杠杆、不改参数**。
+
+> **2026-10-27 10:0x CST 清理收尾（历史，严格解析补充见上方）：** 活跃数据再次做全量只读复扫：
 > raw 11,080 个 JSON、weather 15,102 个 JSON、gt 752,694 行、trades 130,843
 > 行、books 5,921,295 行、universe_hist 1,508,001 行、p_yes 2,189,687 行，
 > **0 bad JSON / 0 duplicate key / 0 non-finite / 0 API error / 0 越界或重复
