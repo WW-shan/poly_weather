@@ -1,0 +1,155 @@
+{
+ "generated_utc": "2026-10-27T12:58:34Z",
+ "experiment": "$1K proportional B s150 clean six-window final-settlement replay",
+ "config": {
+  "exposure": 1000,
+  "max_event": 67,
+  "max_quotes": 75,
+  "q_size": 25,
+  "q_fav_size": 25,
+  "q_premium_size": 10,
+  "q_tail_size": 5,
+  "low_size": 20,
+  "queue_mult": 2,
+  "settlement": "final cutoff 2026-10-26T20:42Z"
+ },
+ "windows": [
+  {
+   "window": "w15",
+   "start": "2026-10-15T12:00:00Z",
+   "end": "2026-10-16T12:00:00Z",
+   "fills": 81,
+   "shares": 861.74257,
+   "buy_cost": 649.8461231,
+   "total": 106.09644690000005,
+   "edge_c": 12.311849338022148,
+   "coverage": 1.0,
+   "unresolved_cost": 0.0,
+   "maxdd_last_mid": 21.02604560000007,
+   "maxdd_last_mid_frac": 0.02102604560000007,
+   "maxdd_cost": 1.341149413747189e-13,
+   "maxdd_cost_frac": 1.341149413747189e-16
+  },
+  {
+   "window": "w16",
+   "start": "2026-10-16T12:00:00Z",
+   "end": "2026-10-17T12:00:00Z",
+   "fills": 106,
+   "shares": 1223.4674380000001,
+   "buy_cost": 904.4239403210001,
+   "total": 76.348951679,
+   "edge_c": 6.240374635863418,
+   "coverage": 1.0,
+   "unresolved_cost": 0.0,
+   "maxdd_last_mid": 30.641524073000234,
+   "maxdd_last_mid_frac": 0.030641524073000234,
+   "maxdd_cost": 2.3359092438113294e-13,
+   "maxdd_cost_frac": 2.3359092438113295e-16
+  },
+  {
+   "window": "w18",
+   "start": "2026-10-18T12:00:00Z",
+   "end": "2026-10-19T12:00:00Z",
+   "fills": 88,
+   "shares": 833.96907,
+   "buy_cost": 637.4192632239998,
+   "total": 66.55063477599998,
+   "edge_c": 7.979988367674114,
+   "coverage": 1.0,
+   "unresolved_cost": 0.0,
+   "maxdd_last_mid": 20.991941906500013,
+   "maxdd_last_mid_frac": 0.020991941906500014,
+   "maxdd_cost": 3.277378368693462e-13,
+   "maxdd_cost_frac": 3.277378368693462e-16
+  },
+  {
+   "window": "w19",
+   "start": "2026-10-19T12:00:00Z",
+   "end": "2026-10-20T12:00:00Z",
+   "fills": 70,
+   "shares": 920.5350180000002,
+   "buy_cost": 763.6425611999999,
+   "total": 24.432456800000004,
+   "edge_c": 2.6541583233936246,
+   "coverage": 1.0,
+   "unresolved_cost": 0.0,
+   "maxdd_last_mid": 66.76445572000014,
+   "maxdd_last_mid_frac": 0.06676445572000014,
+   "maxdd_cost": 2.0250467969162855e-13,
+   "maxdd_cost_frac": 2.0250467969162856e-16
+  },
+  {
+   "window": "w20",
+   "start": "2026-10-20T12:00:00Z",
+   "end": "2026-10-21T12:00:00Z",
+   "fills": 86,
+   "shares": 910.4157569999998,
+   "buy_cost": 755.0954288310002,
+   "total": 91.958528169,
+   "edge_c": 10.100717991966832,
+   "coverage": 1.0,
+   "unresolved_cost": 0.0,
+   "maxdd_last_mid": 18.879920380000335,
+   "maxdd_last_mid_frac": 0.018879920380000335,
+   "maxdd_cost": 4.991562718714704e-13,
+   "maxdd_cost_frac": 4.991562718714704e-16
+  },
+  {
+   "window": "w21",
+   "start": "2026-10-21T12:00:00Z",
+   "end": "2026-10-22T12:00:00Z",
+   "fills": 81,
+   "shares": 746.316005,
+   "buy_cost": 588.607622668,
+   "total": -28.531903668,
+   "edge_c": -3.823032532713807,
+   "coverage": 1.0,
+   "unresolved_cost": 0.0,
+   "maxdd_last_mid": 37.750915127500384,
+   "maxdd_last_mid_frac": 0.03775091512750038,
+   "maxdd_cost": 30.534063071744832,
+   "maxdd_cost_frac": 0.030534063071744832
+  }
+ ],
+ "totals": {
+  "fills": 512,
+  "shares": 5496.445858,
+  "total": 336.855114656,
+  "edge_c": 6.128598795632857,
+  "positive_windows": 5,
+  "maxdd_last_mid": 66.76445572000014,
+  "maxdd_last_mid_frac": 0.06676445572000014,
+  "maxdd_cost": 30.534063071744832,
+  "maxdd_cost_frac": 0.030534063071744832
+ },
+ "sensitivity": {
+  "five_windows_ex_b18": {
+   "total": 270.3045,
+   "shares": 4662.48,
+   "edge_c": 5.7974,
+   "positive_windows": 4
+  },
+  "four_windows_ex_b18_b20": {
+   "total": 178.346,
+   "shares": 3752.06,
+   "edge_c": 4.7533,
+   "positive_windows": 3
+  }
+ },
+ "audit": {
+  "windows": 6,
+  "failed": 0,
+  "file": "audit.json"
+ },
+ "caveats": [
+  "Daily 24h windows are not the same scope as the four overlapping 120h smoke windows.",
+  "$1K absolute P&L is not comparable to the target address without capital scaling.",
+  "This is historical replay evidence, not the 72h/120h forward gate."
+ ],
+ "settlement": {
+  "ours": "all six windows rerun to 2026-10-26T20:42Z",
+  "coverage_min": 1.0,
+  "unresolved_cost": 0.0,
+  "raw_pre_final": "prior +72h payloads preserved for provenance"
+ }
+}

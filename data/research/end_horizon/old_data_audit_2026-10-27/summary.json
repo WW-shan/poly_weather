@@ -1,0 +1,301 @@
+{
+ "generated_utc": "2026-10-27T12:30:00Z",
+ "manifest_all_sha_ok": true,
+ "structural": {
+  "books.jsonl": {
+   "rows": 5237648,
+   "first_ts": 1791900485,
+   "last_ts": 1792954089,
+   "unique_conditions": 8618,
+   "duplicate_cond_ts": 0,
+   "out_of_order_cond_ts": 0,
+   "invalid_ts": 0,
+   "invalid_cond": 0,
+   "invalid_price": 0,
+   "crossed": 0,
+   "negative_size": 0,
+   "missing_price": 0,
+   "unique_snapshot_ts": 5793,
+   "max_snapshot_gap_s": 35060,
+   "snapshot_gaps_over_600s": 25
+  },
+  "gt.jsonl": {
+   "rows": 662480,
+   "first_ts": 1791917595,
+   "last_ts": 1792954128,
+   "out_of_order": 387992,
+   "duplicate_full_key": 0,
+   "invalid_ts": 0,
+   "invalid_cond": 0,
+   "invalid_side": 0,
+   "invalid_price": 0,
+   "invalid_size": 0,
+   "missing_asset": 0,
+   "missing_wallet": 0,
+   "unique_conditions": 9887
+  },
+  "trades.jsonl": {
+   "rows": 115393,
+   "first_ts": 1791901856,
+   "last_ts": 1792953872,
+   "out_of_order": 43003,
+   "duplicate_full_key": 0,
+   "invalid_ts": 0,
+   "invalid_cond": 0,
+   "invalid_side": 0,
+   "invalid_price": 0,
+   "invalid_size": 0,
+   "missing_asset": 0,
+   "missing_wallet": 0,
+   "unique_conditions": 6920
+  },
+  "universe_hist.jsonl": {
+   "snapshots": 1012,
+   "rows": 1315330,
+   "first_ts": 1791939474,
+   "last_ts": 1792952830,
+   "out_of_order_snapshots": 0,
+   "duplicate_cond_in_snapshot": 0,
+   "invalid_cond": 0,
+   "missing_end": 0,
+   "invalid_end": 0,
+   "highest_temp_conditions": 892843,
+   "unique_conditions": 10060
+  },
+  "pyes_ledger.jsonl": {
+   "rows": 5278051,
+   "invalid_ts": 0,
+   "invalid_cond": 0,
+   "invalid_p": 0,
+   "unique_conditions": 9229
+  },
+  "activity": {
+   "files": 8,
+   "rows": 79801,
+   "duplicates": 0,
+   "cross_file_duplicates": 1,
+   "bad_rows": 0,
+   "wallets": {
+    "0x496f76bd5cf4c2819c710ae90ed1c84b2dc6fa5d": 79801
+   },
+   "types": {
+    "CONVERSION": 3396,
+    "TRADE": 59948,
+    "MERGE": 15677,
+    "REDEEM": 767,
+    "TAKER_REBATE": 7,
+    "MAKER_REBATE": 6
+   },
+   "first_ts": 1791979208,
+   "last_ts": 1792670397,
+   "conditions": 3180,
+   "highest_conditions": 2950,
+   "per_file": {
+    "2026-10-15_24h.jsonl": {
+     "rows": 10144,
+     "duplicates": 0,
+     "bad": 0,
+     "first_ts": 1791979208,
+     "last_ts": 1792065584,
+     "outside": 0,
+     "wallets": 1,
+     "conditions": 771
+    },
+    "2026-10-16_24h.jsonl": {
+     "rows": 10524,
+     "duplicates": 0,
+     "bad": 0,
+     "first_ts": 1792065604,
+     "last_ts": 1792151997,
+     "outside": 0,
+     "wallets": 1,
+     "conditions": 750
+    },
+    "2026-10-17_24h.jsonl": {
+     "rows": 10235,
+     "duplicates": 0,
+     "bad": 0,
+     "first_ts": 1792152003,
+     "last_ts": 1792238400,
+     "outside": 1,
+     "wallets": 1,
+     "conditions": 732
+    },
+    "2026-10-18_24h.jsonl": {
+     "rows": 10452,
+     "duplicates": 0,
+     "bad": 0,
+     "first_ts": 1792238400,
+     "last_ts": 1792324764,
+     "outside": 0,
+     "wallets": 1,
+     "conditions": 772
+    },
+    "2026-10-19_24h.jsonl": {
+     "rows": 9759,
+     "duplicates": 0,
+     "bad": 0,
+     "first_ts": 1792324803,
+     "last_ts": 1792411187,
+     "outside": 0,
+     "wallets": 1,
+     "conditions": 797
+    },
+    "2026-10-20_24h.jsonl": {
+     "rows": 9681,
+     "duplicates": 0,
+     "bad": 0,
+     "first_ts": 1792411217,
+     "last_ts": 1792497599,
+     "outside": 0,
+     "wallets": 1,
+     "conditions": 734
+    },
+    "2026-10-21_24h.jsonl": {
+     "rows": 8876,
+     "duplicates": 0,
+     "bad": 0,
+     "first_ts": 1792497617,
+     "last_ts": 1792583949,
+     "outside": 0,
+     "wallets": 1,
+     "conditions": 715
+    },
+    "2026-10-22_24h.jsonl": {
+     "rows": 10130,
+     "duplicates": 0,
+     "bad": 0,
+     "first_ts": 1792584012,
+     "last_ts": 1792670397,
+     "outside": 0,
+     "wallets": 1,
+     "conditions": 740
+    }
+   }
+  }
+ },
+ "target_benchmark": {
+  "all_market": 1458.4295362161397,
+  "highest_only": 1296.4874722159877,
+  "highest_shares": 304880.649483,
+  "highest_edge_c": 0.42524426342390054,
+  "old_all_market_known": 1571.8308012162247,
+  "old_lower": 1423.2279632161392,
+  "old_upper": 1812.7110482161393
+ },
+ "clean_six": {
+  "target_highest_only": 925.2003671674325,
+  "target_shares": 227612.626904,
+  "target_edge_c": 0.40648024661551563,
+  "s250_total": 1000.534014414,
+  "s250_shares": 16630.664878,
+  "s250_edge_c": 6.016199723545412,
+  "diff": 75.33364724656747,
+  "positive_windows": 3,
+  "ci95_t": [
+   -234.85744100752498,
+   259.9686567563808
+  ],
+  "note": "b15/b21 rerun to final cutoff; target activity half-open [start,end)",
+  "target_evidence": "clean6_final_2026-10-27/target_clean6.json",
+  "eight_window_target_evidence": "clean6_final_2026-10-27/target_8w.json"
+ },
+ "book_gaps": {
+  "max_gap_s": 35060,
+  "gaps_over_600s": 25,
+  "clean_windows_exclude": [
+   "b14",
+   "b17"
+  ],
+  "window_coverage_600s": {
+   "b14": 0.5816087962962964,
+   "b15": 0.984212962962963,
+   "b16": 0.9619212962962963,
+   "b17": 0.674050925925926,
+   "b18": 0.8879398148148148,
+   "b19": 1.0,
+   "b20": 0.9193402777777778,
+   "b21": 0.9913541666666666
+  },
+  "primary_five": [
+   "b15",
+   "b16",
+   "b19",
+   "b20",
+   "b21"
+  ],
+  "loose_six": [
+   "b15",
+   "b16",
+   "b18",
+   "b19",
+   "b20",
+   "b21"
+  ]
+ },
+ "known_limitation": {
+  "toronto_missing_prints": 112,
+  "fills_in_audited_payloads": 0,
+  "live_capture": {
+   "trades_only": "87/227=38%",
+   "gt_plus_trades_union": "172/241=71%",
+   "sample_minutes": 20,
+   "note": "small high-volume sample; earlier 76.6%/90.0% not stable; fill-level parity still blocked"
+  },
+  "fill_audit": {
+   "snapshot_cst": "2026-10-27 21:46",
+   "checked": 124,
+   "violations": 0,
+   "interval_pruned_with_print_and_event_t0": 122,
+   "retained_window_expected": 3,
+   "retained_window_booked": 2,
+   "retained_window_ratio": 0.667,
+   "note": "122 pruned intervals are a 7200s retention limit, not phantom fills; counts move with new fills/pruning; old 108 count was a different snapshot"
+  },
+  "paper_live_parity": {
+   "quote_plan": "exact for B/b200/b250/b300/$1K",
+   "live_fills": 0,
+   "note": "quote-plan parity is not fill-level parity"
+  }
+ },
+ "decision": {
+  "old_data_usable_with_caveats": true,
+  "primary_scope": "five windows >=90% book coverage",
+  "absolute_superiority": "not robust; loose six +75.33, five -98.87",
+  "unit_edge_advantage": "stable",
+  "target_highest_only_benchmark": 1296.4874722159877,
+  "target_clean_six_half_open": 925.2003671674325
+ },
+ "clean_six_sensitivity": {
+  "five_windows_ex_b18": {
+   "target": 935.7354751457052,
+   "ours": 836.867898923,
+   "diff": -98.86757622270522,
+   "positive_windows": 2,
+   "ci95_t": [
+    -328.04299107812426,
+    288.49596058904217
+   ]
+  },
+  "four_windows_ex_b18_b20": {
+   "target": 984.5395421306094,
+   "ours": 532.5981785749999,
+   "diff": -451.94136355560954,
+   "positive_windows": 1,
+   "ci95_t": [
+    -360.83772804870637,
+    134.86704627090165
+   ]
+  }
+ },
+ "target_accounting": {
+  "conversion_rows": 3396,
+  "conversion_notional": 23660.79,
+  "conversion_events": 451,
+  "merge_excess_conditions": 1017,
+  "merge_excess_shares": 25435.817855,
+  "redeem_notional": 18384.6,
+  "rebate_notional": 391.57,
+  "note": "activity-window estimate, not full wallet equity; CONVERSION and prior-inventory merges are not condition-level reconstructed"
+ }
+}

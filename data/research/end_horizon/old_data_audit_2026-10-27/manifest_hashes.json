@@ -1,0 +1,102 @@
+{
+ "books.jsonl": {
+  "exists": true,
+  "bytes": 1728848052,
+  "expected_bytes": 1728848052,
+  "sha256": "41c32cdcb6eafd2c6fa7410d7b0f02ad46470eaf9c34d448edc26359c33a43fc",
+  "expected_sha256": "41c32cdcb6eafd2c6fa7410d7b0f02ad46470eaf9c34d448edc26359c33a43fc",
+  "bytes_ok": true,
+  "sha_ok": true,
+  "seconds": 0.66
+ },
+ "gt.jsonl": {
+  "exists": true,
+  "bytes": 238100663,
+  "expected_bytes": 238100663,
+  "sha256": "eda97f7656f8b89ae3b09d690fba432a271375f0d02dc28ad23b6dcf91de7865",
+  "expected_sha256": "eda97f7656f8b89ae3b09d690fba432a271375f0d02dc28ad23b6dcf91de7865",
+  "bytes_ok": true,
+  "sha_ok": true,
+  "seconds": 0.08
+ },
+ "trades.jsonl": {
+  "exists": true,
+  "bytes": 36263015,
+  "expected_bytes": 36263015,
+  "sha256": "17b14b6e3ffe67a8d48000f9f9034c8b9d4db0a88f3161a4f06267f8c1668a6a",
+  "expected_sha256": "17b14b6e3ffe67a8d48000f9f9034c8b9d4db0a88f3161a4f06267f8c1668a6a",
+  "bytes_ok": true,
+  "sha_ok": true,
+  "seconds": 0.01
+ },
+ "universe.json": {
+  "exists": true,
+  "bytes": 659363,
+  "expected_bytes": 659363,
+  "sha256": "4a6b7498ac28d0b8a2962c66523ac04155e665d5dfe43a23d9d32c219af3b2cb",
+  "expected_sha256": "4a6b7498ac28d0b8a2962c66523ac04155e665d5dfe43a23d9d32c219af3b2cb",
+  "bytes_ok": true,
+  "sha_ok": true,
+  "seconds": 0.0
+ },
+ "universe_hist.jsonl": {
+  "exists": true,
+  "bytes": 638615918,
+  "expected_bytes": 638615918,
+  "sha256": "ed6c243cc8cfb3045ad9ee59faaf161a51cf0b8eb4c9ffae1c0eb588f503beec",
+  "expected_sha256": "ed6c243cc8cfb3045ad9ee59faaf161a51cf0b8eb4c9ffae1c0eb588f503beec",
+  "bytes_ok": true,
+  "sha_ok": true,
+  "seconds": 0.22
+ },
+ "universe_old.json": {
+  "exists": true,
+  "bytes": 691119,
+  "expected_bytes": 691119,
+  "sha256": "496d15acd2a4eb91cf9f9716fd188244ac11c32950d51a35c692f280ac133910",
+  "expected_sha256": "496d15acd2a4eb91cf9f9716fd188244ac11c32950d51a35c692f280ac133910",
+  "bytes_ok": true,
+  "sha_ok": true,
+  "seconds": 0.0
+ },
+ "pyes_ledger.jsonl": {
+  "exists": true,
+  "bytes": 815633579,
+  "expected_bytes": 815633579,
+  "sha256": "ba5189f03dc0a44e29e70fe7460c805f2a902d7650a4e8d460651b20b85c72e0",
+  "expected_sha256": "ba5189f03dc0a44e29e70fe7460c805f2a902d7650a4e8d460651b20b85c72e0",
+  "bytes_ok": true,
+  "sha_ok": true,
+  "seconds": 0.28
+ },
+ "settled_cache.json": {
+  "exists": true,
+  "bytes": 1875328,
+  "expected_bytes": 1875328,
+  "sha256": "29ac8266bcb98d30d1dd91a0654142231e5180c443ce91f4d42371535c76bb4c",
+  "expected_sha256": "29ac8266bcb98d30d1dd91a0654142231e5180c443ce91f4d42371535c76bb4c",
+  "bytes_ok": true,
+  "sha_ok": true,
+  "seconds": 0.0
+ },
+ "resolution_times.json": {
+  "exists": true,
+  "bytes": 471677,
+  "expected_bytes": 471677,
+  "sha256": "a35b9e620a01c3811cdae1a6f52b54c195337853fec08e040f6b6d9a3db24e3c",
+  "expected_sha256": "a35b9e620a01c3811cdae1a6f52b54c195337853fec08e040f6b6d9a3db24e3c",
+  "bytes_ok": true,
+  "sha_ok": true,
+  "seconds": 0.0
+ },
+ "allow_5954.json": {
+  "exists": true,
+  "bytes": 416780,
+  "expected_bytes": 416780,
+  "sha256": "43c36a385e0c0ddf946a3d8c80ddbcb3e9137a5b461b63b6525ebc88195e71dc",
+  "expected_sha256": "43c36a385e0c0ddf946a3d8c80ddbcb3e9137a5b461b63b6525ebc88195e71dc",
+  "bytes_ok": true,
+  "sha_ok": true,
+  "seconds": 0.0
+ }
+}

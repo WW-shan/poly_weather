@@ -1,0 +1,10 @@
+{
+ "window_minutes": 20.0,
+ "sources": [
+  "data/tape/trades.jsonl"
+ ],
+ "tape_rows": 140413,
+ "truth": 227,
+ "captured": 87,
+ "rate": 0.3832599118942731
+}
