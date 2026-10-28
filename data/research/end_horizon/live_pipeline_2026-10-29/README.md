@@ -14,14 +14,22 @@ real order has been sent; 120h forward gate not yet due.**
 - restart recovery of the trade cursor, including retry of fills whose
   protective cancel previously failed;
 - startup reconciliation against wallet positions, account trades, open orders
-  and activity;
+  and activity; startup refuses OPEN positions/orders outside the managed-token
+  scope;
+- pending merge/redeem transactions are recovered from matching wallet activity
+  or block new placement until confirmed, with a one-cycle post-recovery
+  cooldown;
 - merge complete sets with pre-merge cancellation and tx evidence;
 - redeem resolved markets after quoting, matching paper cycle order;
-- settlement P&L recording from `REDEEMABLE` and `REDEEMABLE_LOST` positions;
+- settlement P&L recording from `REDEEMABLE` and `REDEEMABLE_LOST` positions
+  every cycle; redeem remains rate-limited, and a failed settlement read blocks
+  the next placement until recovery;
 - operator SELL/flatten: cancel all selected-condition orders, confirm the
   cancel, then FAK/FOK SELL with a best-bid-minus-slippage floor;
 - pUSD collateral guard: new BUY intents are capped to the live collateral
   balance, with `collateral_guard` ledger evidence.
+- SDK 0.14 order heartbeat for any live mode; single-cycle live runs also
+  cancel/verify managed orders before returning.
 
 ## 1K forward arm
 
@@ -52,11 +60,13 @@ operator authorization, account preflight and sign/probe checks.
 
 ## Verification performed
 
-- `python3 -m pytest -q` (see final run in the worktree);
+- `python3 -m pytest -q`: **751 passed** at this audit;
 - `python3 -m py_compile scripts/*.py`;
 - `bash -n deploy/preflight.sh`;
 - `git diff --check`;
-- fake-client tests for order/cancel/fill/restart/merge/redeem/sell;
+- fake-client tests for order/cancel/fill/restart/merge/redeem/sell, pending
+  activity recovery, unmanaged wallet scope, settlement-read blocking, and a
+  fill→merge-pending→recover→settlement→redeem→restart lifecycle;
 - read-only 1K dry run and exact combined-live-preview parity.
 
 Fill-level live/paper parity is instrumented in
