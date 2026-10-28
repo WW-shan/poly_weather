@@ -1132,13 +1132,19 @@ $1K 四窗 **4/4 为正**，最差窗 +$128.95；相对 $5K cap-only 保留 26.3
 `scripts/audit_replay.py`（4/4，0 错误），证据在
 `data/research/end_horizon/cap1000_scaled_2026-10-27/`。
 
+（历史记录，已被 2026-10-28 的 at-cap 小资金复核覆盖：`$1K at-cap`
+OOS 只有 5.57c/6.35c 且 b23 4× 为负；现在 `$1K` 只作烟测，`$5K` 才是
+at-cap 最小正式测试资金。）
+
 因此：**$1K 是建议的首次技术/策略烟测资金；$5K 只作容量档。** 但历史
 回放不等于前向或实盘。已启动独立 $1K paper 臂
 `data/shadow_combined_q25_low_s20_c67_lowfirst_8095`（PID 2358，首次
 非零报价 2026-10-27 20:06:47 CST），72h 决策点 **2026-10-30 20:06:47
 CST**，120h 稳健点 **2026-11-01 20:06:47 CST**。现有 B/s250/s300/
-low200 未重启、未改 state。首次真钱仍需 72h gate + parity + settlement
-coverage，累计亏损 -$100 或 -10% 即停；30d 后才讨论加到 $5K。
+low200 未重启、未改 state。旧 `$1K` 规则的 **-$100 / -10%** 止损不
+直接套到 `$5K`；`$5K` 的实盘风险线必须在 72h/120h gate 后按美元
+last-mid 回撤和 30 天尾部重新写定，且不得超过现有 25% cap。当前没有
+任何真实资金授权。
 
 旧数据不是不能用：冻结 tape 覆盖约 12.2 天，四窗回放就是旧数据。天气
 结果不分新旧，但盘口、队列、成交和流动性会变；没有更早的 Polymarket
@@ -1761,3 +1767,34 @@ b15/b20，不耐悲观队列。2× 24/24、4× 16/16、OOS baseline 4/4 审计
 实盘前仍补钱包级 merge dry-run、完整 activity + opening/current
 positions 的 share conservation、merge 后旧 quote/计划外裸腿归因和
 链上/USDC ghost-fill 验证。
+
+### 2026-10-28 11:xx CST `$5K` clean-six 补齐与第九轮外部检索
+
+此前 `$5K` at-cap 只有 b22/b23 OOS，clean-six 仍是 `$7.5K`。本轮用
+冻结 tape、补充结算缓存、cycle 口径和 at-cap 3c 补跑 6 窗 × 2×/4×：
+
+| scope | total | edge | fills | merge | settle | 正窗 | worst last-mid maxDD |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `$5K` 2× | **+$1,324.15** | **6.954c** | 638 | +$36.16 | +$1,287.99 | 5/6 | **$427.42 (8.55%)** |
+| `$5K` 4× | **+$1,021.47** | **7.745c** | 367 | +$23.34 | +$998.14 | 6/6 | **$386.85 (7.74%)** |
+
+相对 `$7.5K` at-cap clean-six（+$1,359.66 / 7.063c；4× +$1,052.34 /
+7.835c），`$5K` 保留 **97.4%/97.1%** total 和 **98.5%/98.8%** 单位
+edge；绝对回撤几乎不变，百分比回撤由约 5.7% 升到 8.6%。b19 2× 只有
+2.895c、b21 2× 为 **−$74.77**，所以 aggregate 过 3.83c 不代表每个窗口
+都过。12/12 独立审计 0 errors。`$5K` 仍是正式测试的最小资金；`$1K`
+只作管道/成交/parity 烟测。证据：
+`data/research/end_horizon/five_k_clean6_2026-10-28/`。
+
+第九轮外部检索直接读了公开代码/README：PolySignal 的配对做市需要约
+**5–6 个完成配对**才覆盖一次 3–6c 的残腿 unwind；BallesJr 的天气 NO
+paper bot 从 **+$157（527 笔）** 转为 **−$592（847 笔）**；Darson 的
+微观结构研究显示 maker fill 本身不差，但 P&L 从库存路径漏掉；brier
+的 3,464 市场争议研究也说明通用 wording filter 不能替代天气结算源
+审计。外部证据继续支持“merge 是库存出口，不是独立 alpha”，不支持
+“提高 merge 比例就自动更安全”。完整材料见
+`data/research/end_horizon/external_views_2026-10-28.md` 第 16 节。
+
+**当前判定仍为 NO-GO：不上真钱、不上杠杆、不改主候选参数、不重启
+PID 73832；继续等 72h（2026-10-30T15:26:42Z）和 120h
+（2026-11-01T15:26:42Z）paper gate。**

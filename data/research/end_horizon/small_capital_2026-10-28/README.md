@@ -67,6 +67,15 @@ the unit edge is essentially the same.  The `$1K` at-cap OOS is only
 **5.57c / 6.35c**, with b23 4× negative.  The break is therefore capital,
 not a new strategy hypothesis.
 
+The clean-six `$5K` completion was added on 2026-10-28 after this table:
+2× **+$1,324.15 / 6.954c / 638 fills / 5-of-6**, worst last-mid maxDD
+**$427.42 (8.55%)**; 4× **+$1,021.47 / 7.745c / 367 fills / 6-of-6**,
+worst maxDD **$386.85 (7.74%)**.  Relative to `$7.5K` at-cap clean-six,
+`$5K` retains **97.4%/97.1%** of total and **98.5%/98.8%** of unit edge;
+the absolute drawdown is essentially unchanged, so the smaller account has a
+higher percentage drawdown.  See
+`../five_k_clean6_2026-10-28/README.md`; all 12 payloads audit 0 errors.
+
 ## Operational status of the existing `$1K` paper arm
 
 The separate non-at-cap arm

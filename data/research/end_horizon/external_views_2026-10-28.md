@@ -1359,11 +1359,12 @@ CLOB 的 maker 收益。它的核心结论是：maker 的利润不一定来自�
 7.121c**、4× **+$396.36 / 8.974c**），但单位 edge 和 worst maxDD 仍差于
 low85，clean-six 的 b20 事件仍为负，因此不晋级。
 
-还需要保留一个口径警告：low90 的 b23 已用
-`supplement_resolution_20261028` 修正到 coverage 1.0，但 low85 baseline
-的 b22/b23 同口径 supplement 重跑还没有完成；在完成前，不应把两者的
-b22/b23 差异当成最终 apples-to-apples 结论。下一步应先补这项重跑，再
-做首腿/残腿选择实验，而不是继续扫补腿价或新增 merge-heavy 臂。
+low90 的 b23 已用 `supplement_resolution_20261028` 修正到 coverage
+1.0；low85 baseline 的 b22/b23 也已用同一缓存重跑，四个 payload 的
+fill 哈希与旧 cycle baseline 逐笔一致，OOS 仍为 **+$381.33 / 8.463c**
+（2×）和 **+$303.68 / 10.536c**（4×），所以两者现在是比较干净的
+同口径对照。low90 仍因单位 edge 和 worst maxDD 更差而不晋级。下一步
+应做首腿/残腿选择实验，而不是继续扫补腿价或新增 merge-heavy 臂。
 
 **决策不变：不上真钱、不上杠杆、不改主候选参数；继续等 72h/120h
 paper gate。** 任何未来的 merge 增加方案，必须同时在未参与选参的 OOS
@@ -1380,3 +1381,131 @@ fill finality，不能只拿 merge 比例或 maxDD 单项晋级。
 - <https://arxiv.org/abs/2609.20017>
 - <https://news.ycombinator.com/item?id=47486268>
 - <https://news.ycombinator.com/item?id=48461522>
+
+## 16. 第九轮：直接读公开天气做市代码与“配对完成率”反例（2026-10-28 11:xx CST）
+
+这一轮不是继续找“天气做市很赚钱”的标题，而是直接读仓库代码、README
+和公开账本，优先找能推翻当前候选的反例。结论仍然没有变成“可以上
+真钱”，但把“merge 比例更高是否更安全”回答得更具体了。
+
+### 16.1 `fudamuboy/PolySignal`：配对做市必须用完成率覆盖残腿成本
+
+这是一个明确以“扣掉 fee、spread、queue 后是否真的赚钱”为目标的
+Polymarket paper-trading 项目，包含 YES+NO 双边 maker、pair merge、
+未平残腿 unwind 和逐策略归因。作者公开了一个很关键的自我审计：
+
+- 早期模拟器曾显示 **+$2,868 / $50 资本**，但审计发现利润来自模拟器
+  的乐观假设，不是策略；
+- 修正后，模拟器按真实盘口 walk、真实 feeSchedule、tick、最小单和
+  真实 trade print 推进 maker queue；
+- 作者明确写：**“No strategy has yet shown a positive expected value
+  over a long paper run.”**
+- 他们测到的一个 pair 大约锁 **1c/股**，但 unwind 一条卡住的腿要
+  **3–6c/股**，因此大约需要 **5–6 个完成配对** 才能覆盖一次 unwind。
+
+这条证据直接反驳“多 merge 就天然更安全”：如果补腿成功率没有提高，
+只是增加了更多首腿和更多待补库存，merge 比例的上升反而可能意味着
+更大的 unwind 尾部。真正要优化的是 **pair completion rate × pair
+edge − unwind cost**，而不是 merge 占比。
+
+来源：<https://github.com/fudamuboy/PolySignal>
+
+### 16.2 `BallesJr/polymarket-weather-edge`：天气 NO 的方向性 edge 会衰减
+
+这是一个直接交易 Polymarket 日最高温、只做 T+0 BUY_NO、用 METAR +
+Open-Meteo 构造概率的公开 paper bot。README 的 clean-regime 结果：
+
+| 区间 | trades | 实际胜率 vs 盈亏平衡 | realized PnL |
+|---|---:|---:|---:|
+| 2026-06-10–07-10 | 527 | 32.5% vs 29.8% | **+$157** |
+| 2026-07-10–08-12 | 847 | 28.9% vs 31.3% | **−$592** |
+
+作者自己写：早期 clean-regime edge 没有在 OOS 保持，后半段的美元 PnL
+在统计上显著为负（t = −2.79），怀疑是热浪尾部/模型校准而不是执行
+链路；组合总 PnL 还包含更早的 buggy 时期，整体为负。它不是做市策略，
+不能直接外推到我们的 maker，但它证明：**“天气模型 + NO 方向”本身
+不是稳定 edge，样本外会衰减，尾部天气尤其危险。**
+
+来源：<https://github.com/BallesJr/polymarket-weather-edge>
+
+### 16.3 `Darson2004/prediction-market-microstructure`：库存才是 P&L 漏斗
+
+这是一个跨 Kalshi/Polymarket 的微观结构研究工具，公开了可复现的
+数字和限制：
+
+- taker/taker 跨场所套利在 328 个可执行样本里只有 **22%** 费用后为正，
+  均值 **−1.39c/contract**；
+- maker/taker 版本在 **74%** 样本为正、均值 **+1.14c**，但这是上界，
+  因为它假设 resting leg 一定成交；
+- 被动 maker fill 的 5 秒 mark-out 约 **+0.44c**，只有 **6.8%**
+  adverse；但 mark-to-mid 的实现 P&L 只有 **+0.20–0.23c/contract**，
+  且期末仍有 **22%** 成交量留在库存里；
+- 作者的原话是：**“The P&L leaks through inventory, not bad fills.”**
+
+这和我们看到的 target/our decomposition 一致：成交本身可能不差，
+但未配对库存、期末结算和库存出口决定最终 P&L。把 merge 当成“无风险
+出口”会忽略库存路径和残腿成本。
+
+来源：<https://github.com/Darson2004/prediction-market-microstructure>
+
+### 16.4 `let-the-dreamers-rise/brier`：通用争议过滤器不能替代天气结算源审计
+
+这个项目用 3,464 个已结算市场、$26B 成交量、157 个争议做问题措辞与
+UMA dispute 的关系：
+
+- 高成交量（>$6.8M）的 flagged 问题争议率 **16.2% vs 8.1%**
+  （z=3.33）；
+- 但低于 $6.8M 的层没有可测效果，pooled 结果也不显著；
+- 1,192 个开放市场里 **76.1%** 没有可抓取的 resolution source，
+  对应 **89.9%** 的流动性；**72.5%** 依赖“credible reporting”的人类
+  判断。
+
+天气合约的关键风险不是“问题措辞是否含糊”，而是 **结算站点、观测值、
+争议和 UMA 路径**。通用的 wording filter 不能替代对每个城市/站点的
+resolution source 审计；这也解释了为什么我们把 Toronto 17C 缺 print、
+巴黎站点争议和 settlement coverage 作为独立数据问题，而不是策略参数。
+
+来源：<https://github.com/let-the-dreamers-rise/brier>
+
+### 16.5 公开仓库的质量边界
+
+- `janneschoen/market-making-pm`：直接做 Polymarket 天气双边做市，
+  有 inventory skew 和 FOK 强制拉平，但 README 明确写 **merge 尚未
+  实现**，也没有公开 PnL；它只能作为执行结构参考，不能作为盈利证据。
+- `RiekertQuant/polymarket-weather-bot-poc`：明确 paper-only、live
+  broker 未实现，回测还支持 synthetic data；同样不能作为 live edge
+  证据。
+- `spencerfletcher/market-maker`：工程和风险控制很完整，但作者明确
+  说 **results withheld，no claim about profitability**；它的价值是
+  “fill selection / queue / durable state”的检查清单，不是收益证明。
+
+这些仓库共同说明：公开“天气做市 bot”很多只是管道和报价框架，真正
+能回答“长期是否赚钱”的，仍然必须是可审计的 fills、库存、settlement
+和 OOS，而不是代码存在或 README 的收益截图。
+
+### 16.6 本轮结论
+
+外部证据仍然支持当前决策：
+
+1. **merge 是库存出口，不是独立 alpha。** 它的价值取决于首腿质量、
+   补腿完成率、pair cost 和 unwind 成本。
+2. **提高 merge 比例不等于降低风险。** 如果没有提高完成率，只是增加
+   首腿/待补库存，风险会从方向性尾部迁移到执行和库存尾部。
+3. **天气方向性 edge 会 OOS 衰减。** 公开 NO bot 的 +$157 → −$592
+   是一个直接反例；我们的 residual/settlement 结构必须靠前向 fills
+   验证，不能靠历史 7c edge 外推。
+4. **结算源和库存路径是天气市场的独立风险。** 通用的问题措辞过滤器
+   不够，必须继续做站点审计、share conservation、merge dry-run 和
+   ghost-fill 最终性检查。
+5. **当前候选不变：** low85 at-cap 3c（`b250_atcap3c`）；不新增
+   merge-heavy 臂、不为了 merge 比例降 edge、不上真钱、不上杠杆。
+
+### 16.7 本轮新增来源
+
+- <https://github.com/fudamuboy/PolySignal>
+- <https://github.com/BallesJr/polymarket-weather-edge>
+- <https://github.com/Darson2004/prediction-market-microstructure>
+- <https://github.com/let-the-dreamers-rise/brier>
+- <https://github.com/janneschoen/market-making-pm>
+- <https://github.com/RiekertQuant/polymarket-weather-bot-poc>
+- <https://github.com/spencerfletcher/market-maker>

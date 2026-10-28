@@ -61,6 +61,24 @@ Polymarket 天气预测市场的量化研究。参考账户
 > 新增小资金 payload 审计 **28/28**、narrow-q **7/7**，均 0 errors；
 > 运行中的 PID 73832 和所有参数未改，仍 **NO-GO**。
 >
+> **2026-10-28 11:xx CST `$5K` clean-six 补齐：** 此前 `$5K` 只有
+> b22/b23 OOS，clean-six 仍是 `$7.5K`。用同一冻结 tape、补充结算缓存、
+> cycle 口径和 at-cap 3c，补跑 6 窗 × 2×/4× 共 12 份：2×
+> **+$1,324.15 / 6.954c / 638 fills / 5-of-6**，最差 last-mid
+> maxDD **$427.42（8.55%）**；4× **+$1,021.47 / 7.745c / 367 fills /
+> 6-of-6**，最差 maxDD **$386.85（7.74%）**。相对 `$7.5K` at-cap
+> clean-six（+$1,359.66 / 7.063c；4× +$1,052.34 / 7.835c），
+> `$5K` 保留 **97.4%/97.1%** 的 total 和 **98.5%/98.8%** 的单位
+> edge；绝对回撤几乎不变，所以降低资金不会降低美元风险，只提高
+> 百分比回撤。b19 2× edge 只有 **2.895c**，b21 2× 为 **−$74.77**；
+> aggregate 过 3.83c 不等于每个窗口都过。12/12 独立审计 0 errors。
+> 证据：`data/research/end_horizon/five_k_clean6_2026-10-28/`。
+> 第九轮外部检索直接读了 PolySignal、BallesJr、Darson 等公开仓库：
+> 配对完成率、残腿 unwind 成本和库存路径才是关键，单纯提高 merge 比例
+> 不构成风险下降。详见
+> `data/research/end_horizon/external_views_2026-10-28.md` 第 16 节。
+> **仍不上真钱、不上杠杆；主候选和运行参数不变。**
+>
 > 第五轮外部证据：预注册天气回测在 Polymarket 1,283–1,306 city-day/lead
 > 上市场每个 lead 都优于模型；44 天天气做市实盘交易本身仅 **+$4.75**，
 > 其余 +$63.89 来自 rebate/reward；`wxedge` 自己承认回测用 last-trade

@@ -18708,6 +18708,11 @@ maxDD $449.57，保留 **26.3% 利润、92.5% 单位 edge、22.9% 绝对回撤**
 仍 **NO-GO**；首次真钱仍需 72h gate + parity + settlement coverage，
 累计亏损 -$100 或 -10% 即停。
 
+（历史注：这是 2026-10-27 的 `$1K` 烟测计划。2026-10-28 §557/§560
+把 at-cap 最小正式测试资金改为 **$5K**；旧 `$1K` 的 -$100/-10% 止损
+不直接沿用到 `$5K`，需在 gate 后按美元 last-mid 回撤和 30 天尾部重定，
+且不得超过 25% cap。）
+
 ### 旧数据边界
 
 天气结果本身不分新旧，但策略 P&L 来自盘口价格、队列、成交和流动性。
@@ -19516,6 +19521,10 @@ broad/YES 0.30–0.50 OOS 都指向同一结论：merge 增加、maxDD 下降，
    钱包权益曲线；不得据此声称目标“长期稳定盈利”。
 5. 当前仍 **NO-GO，不上真钱、不上杠杆**；首次真钱门槛不变
    （`$1K`、event cap `$67`、累计亏损 `-$100` 或 `-10%` 即停）。
+
+   **历史注：** 这行是 2026-10-27 的 `$1K` 烟测口径。2026-10-28
+   §557/§560 已明确 `$1K` 只作烟测、`$5K` 才是 at-cap 最小正式测试
+   资金；`$5K` 的止损线待 72h/120h gate 后重定，不能直接套用 -$100。
 
 ## 542. at-cap 补腿 edge 剂量：3c 是平台，4c/5c 未证明升级（2026-10-28 03:xx CST）
 
@@ -20371,3 +20380,60 @@ shadow state ledger：
 
 输出：`data/research/end_horizon/data_quality_2026-10-28_1040CST.json`
 和 `.log`。本轮没有发现新的数据错误，也没有修改运行中的 paper state。
+
+## 560. `$5K` at-cap clean-six 补齐：与 `$7.5K` 基本重合，但绝对回撤不缩小（2026-10-28 11:xx CST）
+
+此前 `$5K` 只有 b22/b23 OOS，clean-six 仍是 `$7.5K` profile。本轮用
+同一冻结 tape、`supplement_resolution_20261028`、cycle mid-history 和
+`b250_atcap3c` 配置补跑 6 窗 × 2×/4×，共 12 个 payload。
+
+| scope | total | buy cost | buy shares | edge | fills | merge | settle | 正窗 | worst last-mid maxDD |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `$5K` 2× | **+$1,324.15** | $15,301.80 | 19,042.47 | **6.954c** | 638 | +$36.16 | +$1,287.99 | 5/6 | **$427.42 (8.55%)** |
+| `$5K` 4× | **+$1,021.47** | $10,656.41 | 13,189.59 | **7.745c** | 367 | +$23.34 | +$998.14 | 6/6 | **$386.85 (7.74%)** |
+
+相对 `$7.5K` at-cap clean-six（2× +$1,359.66 / 7.063c；4×
++$1,052.34 / 7.835c），`$5K` 保留 **97.4%/97.1%** total 和
+**98.5%/98.8%** 单位 edge。最差绝对 last-mid 回撤几乎相同
+（$427.42 vs $426.99；$386.85 vs $386.70），所以降低账户不会降低美元
+风险，只会把百分比回撤从约 5.7% 提高到 8.6%。
+
+逐窗风险并不均匀：b19 2× 只有 **2.895c**、4× **0.877c**；b21 2× 为
+**−$74.77**，但 4× 为 +$27.89。aggregate 过 3.83c 不等于每窗都过。
+`$5K` OOS b22+b23 仍为 **+$380.50 / 8.692c** 和
+**+$300.83 / 10.574c**。12/12 payload 通过独立
+`audit_replay.py`（0 errors），settlement coverage 全部 1.0。
+
+**决策：** `$5K` 仍是 at-cap 最小正式测试资金；`$1K` 只作烟测。主候选
+仍为 `b250_atcap3c`，不上真钱、不上杠杆、不改参数、不重启 PID 73832。
+证据：`data/research/end_horizon/five_k_clean6_2026-10-28/`。
+
+## 561. 第九轮外部检索：配对完成率与库存出口的反例（2026-10-28 11:xx CST）
+
+直接读公开仓库/README，不依赖搜索摘要。新增的关键反向证据：
+
+- `fudamuboy/PolySignal`：早期 paper 模拟 +$2,868/$50 被审计为模拟器
+  产物；修正 queue/fee/盘口 walk 后，作者说没有任何策略在长期 paper
+  中取得正 EV。pair 约锁 1c/股，unwind 一条卡住的腿要 3–6c，因此约需
+  **5–6 个完成配对**才覆盖一次 unwind。
+- `BallesJr/polymarket-weather-edge`：天气 T+0 BUY_NO 的 clean-regime
+  从 527 笔 **+$157**（胜率 32.5% vs 29.8%）转为 847 笔 **−$592**
+  （28.9% vs 31.3%，t = −2.79），作者归因于热浪尾部/校准漂移。
+- `Darson2004/prediction-market-microstructure`：taker/taker 跨场所
+  套利均值 **−1.39c/contract**，仅 22% 费用后为正；被动 maker fill
+  markout 不差（+0.44c@5s、6.8% adverse），但 mark-to-mid 仅
+  +0.20–0.23c，期末仍有 22% 成交量在库存里，作者总结 P&L 漏在库存。
+- `let-the-dreamers-rise/brier`：3,464 个已结算市场、157 个争议；
+  >$6.8M 层争议率 16.2% vs 8.1%，但低于该阈值无可测效果；1,192 个
+  开放市场中 76.1% 没有可抓取 resolution source。通用措辞过滤器
+  不能替代天气站点/结算源审计。
+- `janneschoen/market-making-pm`、`RiekertQuant/polymarket-weather-bot-poc`
+  是天气做市/paper 框架，但分别未实现 merge、未实现 live broker；
+  `spencerfletcher/market-maker` 明确不公开结果、不声称盈利。它们不能
+  作为收益证据。
+
+结论仍不变：**merge 是库存出口，不是独立 alpha；提高 merge 比例
+不等于降低风险。** 外部天气方向性 bot 的 OOS 衰减、pair unwind 成本和
+库存路径，都要求我们继续以可成交 edge、完成率、库存/尾部风险和前向
+fill 作为晋级标准。完整材料见
+`data/research/end_horizon/external_views_2026-10-28.md` 第 16 节。
