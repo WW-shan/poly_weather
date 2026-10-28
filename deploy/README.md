@@ -111,7 +111,8 @@ live loop 还会启动第三个只读 user-event websocket client，用来在成
 ```
 
 `--preflight` 对 `cap1000_atcap3c` 要求钱包至少有 **$1,000 pUSD**，低于该
-金额会返回非零；它只读，不会下单。结算会同时 redeem 赢腿和
+金额会返回非零；它还会同时读取 CLOB collateral 和链上 pUSD `balanceOf`，
+CLOB 余额高于链上余额会判失败。preflight 只读，不会下单。结算会同时 redeem 赢腿和
 `REDEEMABLE_LOST` 输腿，失败会在下一轮重试，避免输腿永久残留。
 
 运行账本默认在 `data/live_combined_state_ledger.jsonl`，状态在
@@ -119,6 +120,8 @@ live loop 还会启动第三个只读 user-event websocket client，用来在成
 钱包 position snapshot，再做账本对账；对账错误会拒绝启动。启动还会拒绝
 managed scope 之外的 OPEN 仓位/挂单；未确认的 merge/redeem 会先尝试从钱包
 activity 恢复确认，仍不确认则禁止新报价。
+任何启动阶段失败（scope、成交恢复、结算读取、状态保存或审计）都会先撤销
+本 desk 的 managed 挂单再退出，避免进程未进入 loop 时留下无人保护的订单。
 
 紧急退出先演练，再显式实盘执行：
 

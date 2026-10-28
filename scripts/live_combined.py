@@ -19,6 +19,7 @@ single-sleeve live path is not silently changed.
 """
 import argparse
 import json
+import math
 import os
 import signal
 import sys
@@ -408,26 +409,160 @@ def _record_live_snapshot(client, ledger, st, phase, tokens):
             pass
 
 
-def cap_intents_by_cash(intents, cash_usd):
-    """Keep planner-ordered intents that fit in available pUSD collateral."""
-    if cash_usd is None:
-        return [], 0.0, len(intents)
-    cash = max(0.0, float(cash_usd))
-    kept, used = [], 0.0
-    for intent in intents:
+def _intent_target_notional(intent):
+    try:
+        price = float(intent['price'])
+        size = float(intent['size'])
+    except (KeyError, TypeError, ValueError, OverflowError):
+        return None
+    if (not math.isfinite(price) or not math.isfinite(size)
+            or price < 0.0 or price > 1.0 or size < 0.0):
+        return None
+    return price * size
+
+
+def _intent_reserved_cash(intent, open_orders, preserve_partial, quote_meta):
+    """Cash the reconcile pass will reserve for one target intent.
+
+    An unchanged sticky partial keeps only its residual shares.  A new or
+    replaced target reserves its full target notional; stale managed orders
+    are cancelled first and therefore do not count.  ``None`` means the row
+    cannot be valued safely and must fail closed.
+    """
+    target = _intent_target_notional(intent)
+    if target is None:
+        return None
+    if not preserve_partial:
+        return target
+    key = live._order_key(intent)
+    matches = [o for o in (open_orders or ())
+               if live._is_buy_order(o) and live._order_key(o) == key]
+    if len(matches) != 1:
+        return target
+    order = matches[0]
+    try:
+        desired = float(intent['size'])
+    except (KeyError, TypeError, ValueError, OverflowError):
+        return None
+    meta = (quote_meta or {}).get(live._meta_key(key))
+    meta_ok = False
+    if meta is not None:
         try:
-            cost = float(intent['price']) * float(intent['size'])
-        except (KeyError, TypeError, ValueError, OverflowError):
+            meta_ok = (abs(float(meta.get('size', -1)) - desired) <= 1e-9
+                       and live._sleeve_key(meta.get('sleeve_sizes')) ==
+                       live._sleeve_key(intent.get('sleeve_sizes')))
+        except (TypeError, ValueError):
+            meta_ok = False
+    if (not meta_ok
+            or abs(live._original_size(order) - desired) > 1e-9):
+        return target
+    remaining = live._remaining_strict(order)
+    if remaining is None:
+        return None
+    if remaining <= 1e-9:
+        # reconcile cannot preserve a fully consumed order; it will cancel and
+        # re-place the full target.
+        return target
+    try:
+        price = float(intent['price'])
+    except (KeyError, TypeError, ValueError, OverflowError):
+        return None
+    if not math.isfinite(price) or price < 0.0 or price > 1.0:
+        return None
+    return remaining * price
+
+
+def plan_cash_capped_intents(intents, cash_usd, *, open_orders=None,
+                             managed=None, preserve_partial=False,
+                             quote_meta=None):
+    """Cap planner intents against collateral minus resting BUY reservations.
+
+    ``collateral_usd`` is the CLOB wallet balance.  The exchange treats open
+    BUY orders as reserved: available = balance - sum(remaining * price).
+    Managed orders that are absent from the target set will be cancelled by
+    ``live.reconcile`` and therefore free their reservation; orders outside
+    ``managed`` stay resting and must be deducted here.
+    """
+    intents = list(intents or ())
+    result = dict(kept=[], target_notional=0.0, reserved=0.0,
+                  unmanaged_reserved=0.0, available=0.0,
+                  dropped=len(intents), resting_buy_usd=None,
+                  ok=True, reason=None)
+    if cash_usd is None:
+        result.update(ok=False, reason='cash_unknown')
+        return result
+    try:
+        cash = max(0.0, float(cash_usd))
+    except (TypeError, ValueError, OverflowError):
+        result.update(ok=False, reason='cash_invalid')
+        return result
+    if not math.isfinite(cash):
+        result.update(ok=False, reason='cash_invalid')
+        return result
+    if open_orders is None:
+        # Legacy callers have no resting snapshot.  Preserve the old
+        # target-notional cap rather than pretending reservations are zero.
+        kept, used = [], 0.0
+        for intent in intents:
+            cost = _intent_target_notional(intent)
+            if cost is not None and used + cost <= cash + 1e-9:
+                kept.append(intent)
+                used += cost
+        result.update(kept=kept, target_notional=used, reserved=used,
+                      available=cash, dropped=len(intents) - len(kept),
+                      reason='no_open_order_snapshot')
+        return result
+
+    open_orders = list(open_orders)
+    resting_total = live.resting_buy_collateral(open_orders)
+    if resting_total is None:
+        result.update(ok=False, reason='resting_buy_invalid')
+        return result
+    managed_set = (None if managed is None
+                   else {str(token) for token in managed if token})
+    if managed_set is None:
+        unmanaged = []
+    else:
+        unmanaged = [order for order in open_orders
+                     if live._is_buy_order(order)
+                     and str(live._g(order, 'asset_id', 'token_id',
+                                     default='')) not in managed_set]
+    unmanaged_reserved = live.resting_buy_collateral(unmanaged)
+    if unmanaged_reserved is None:
+        result.update(ok=False, reason='unmanaged_resting_buy_invalid')
+        return result
+    available = max(0.0, cash - unmanaged_reserved)
+    kept, target_notional, reserved = [], 0.0, 0.0
+    invalid = False
+    for intent in intents:
+        cost = _intent_reserved_cash(
+            intent, open_orders, preserve_partial, quote_meta)
+        if cost is None:
+            invalid = True
             continue
-        if used + cost <= cash + 1e-9:
+        if reserved + cost <= available + 1e-9:
             kept.append(intent)
-            used += cost
-    return kept, used, len(intents) - len(kept)
+            target_notional += _intent_target_notional(intent) or 0.0
+            reserved += cost
+    result.update(
+        kept=kept, target_notional=target_notional, reserved=reserved,
+        unmanaged_reserved=unmanaged_reserved, available=available,
+        dropped=len(intents) - len(kept), resting_buy_usd=resting_total,
+        ok=not invalid,
+        reason=('intent_cash_invalid' if invalid else None))
+    return result
+
+
+def cap_intents_by_cash(intents, cash_usd, **kwargs):
+    """Backward-compatible wrapper around ``plan_cash_capped_intents``."""
+    plan = plan_cash_capped_intents(intents, cash_usd, **kwargs)
+    return plan['kept'], plan['target_notional'], plan['dropped']
 
 
 def run_cycle(client, live_mode, st, ctx=None, loader=None, cfg=None,
               do_merge=True, do_redeem=True, redeem_every=40,
-              dry_state_dir=None, ledger=None, placement_allowed=True):
+              dry_state_dir=None, ledger=None, placement_allowed=True,
+              fill_signals=None):
     cfg = cfg or configure_tail5()
     st['cycle'] = int(st.get('cycle') or 0) + 1
     pending_block = False
@@ -471,6 +606,33 @@ def run_cycle(client, live_mode, st, ctx=None, loader=None, cfg=None,
         if ledger is not None:
             ledger.append('settlement_read_guard', cycle=st['cycle'])
 
+    signals = _merge_fill_signals(st.get('_unconfirmed_fill_signals'),
+                                  fill_signals)
+    if live_mode and signals:
+        signal_scope = live.managed_tokens_from_state(st, ledger=ledger)
+        signals = [signal for signal in signals
+                   if str(signal.get('asset_id') or '') in signal_scope]
+    signal_protected = True
+    if signals:
+        st['_unconfirmed_fill_signals'] = signals
+        if not pending_block:
+            pending_block = True
+            pending_reason = 'unconfirmed fill event'
+        print(f'  fill signal guard: {len(signals)} event(s) await REST '
+              'confirmation; placement blocked', flush=True)
+        if ledger is not None:
+            ledger.append(
+                'fill_signal_guard', dict(signals=signals), cycle=st['cycle'],
+                key=('fill_signal_guard', tuple(
+                    (s.get('kind'), s.get('signal_id'), s.get('asset_id'),
+                     s.get('side'), round(float(s.get('size') or 0), 8))
+                    for s in signals)))
+        signal_protected = _protect_fill_signals(
+            client, st, signals, ledger=ledger, cycle=st['cycle'])
+        if not signal_protected:
+            pending_block = True
+            pending_reason = 'fill-signal protection not confirmed'
+
     batch = None
     prior_snapshot = None
     if live_mode:
@@ -512,6 +674,14 @@ def run_cycle(client, live_mode, st, ctx=None, loader=None, cfg=None,
                          trade_keys=[list(live._trade_key(trade))
                                      for trade in batch['pending']]),
                     cycle=st['cycle'])
+        remaining_signals = _remaining_fill_signals(signals, batch)
+        if remaining_signals:
+            st['_unconfirmed_fill_signals'] = remaining_signals
+            if not pending_block:
+                pending_block = True
+                pending_reason = 'unconfirmed fill event'
+        else:
+            st.pop('_unconfirmed_fill_signals', None)
 
     if not live_mode and dry_state_dir:
         # Refresh before inventory is consumed.  The source is the paper
@@ -524,6 +694,7 @@ def run_cycle(client, live_mode, st, ctx=None, loader=None, cfg=None,
         last.update(books)
         st['_books_last'] = last
 
+    open_orders = None
     if live_mode:
         scope = _managed_tokens(st, tok=tok, ledger=ledger)
         if ledger is not None:
@@ -538,10 +709,21 @@ def run_cycle(client, live_mode, st, ctx=None, loader=None, cfg=None,
                 record=record_snapshot)
             position_rows = snapshot['positions']
             collateral_usd = snapshot.get('collateral_usd')
+            open_orders = list(snapshot.get('open_orders') or ())
         else:
             position_rows = live.fetch_positions(
                 client, user=live._funder(client))
-            collateral_usd = None
+            try:
+                _raw, collateral_usd = live.fetch_collateral(client)
+            except Exception:
+                collateral_usd = None
+            if client is not None and hasattr(client, 'list_open_orders'):
+                try:
+                    open_orders = live.sdk_items(client.list_open_orders())
+                except Exception:
+                    open_orders = None
+            else:
+                open_orders = []
         inv = live.inventory_from_positions(position_rows, tokens=scope)
         if merge_pending:
             still = [cond for cond in sorted(merge_pending)
@@ -649,6 +831,28 @@ def run_cycle(client, live_mode, st, ctx=None, loader=None, cfg=None,
             ledger.append('merge_failure_guard',
                           dict(conditions=failed_merge), cycle=st['cycle'])
 
+    if live_mode and not pending_block:
+        # Use one authoritative order snapshot for both the cash reservation
+        # calculation and reconcile.  A merge/protective cancel may have
+        # removed orders since the start-of-cycle snapshot; stale reservations
+        # must not silently reduce (or inflate) the target budget.
+        if client is not None and hasattr(client, 'list_open_orders'):
+            try:
+                open_orders = live.sdk_items(client.list_open_orders())
+            except Exception as exc:
+                open_orders = None
+                pending_block = True
+                pending_reason = 'open-order state is unknown'
+                print('  placement skipped: open-order state is unknown',
+                      flush=True)
+                if ledger is not None:
+                    ledger.append(
+                        'open_order_guard',
+                        dict(error=f'{type(exc).__name__}: {exc}'),
+                        cycle=st['cycle'])
+        elif open_orders is None:
+            open_orders = []
+
     now = time.time()
     shadow.update_mid_hist(st, books, now)
     qstate = preview.prepare_state(st, inv, tok, books)
@@ -656,13 +860,29 @@ def run_cycle(client, live_mode, st, ctx=None, loader=None, cfg=None,
     managed = _managed_tokens(st, tok, ledger=ledger, intents=out['kept'])
     cash_trimmed = 0
     cash_guard_ok = None
-    if live_mode and ledger is not None:
-        kept, used, cash_trimmed = cap_intents_by_cash(
-            out['kept'], collateral_usd)
-        out['kept'] = kept
-        out['kept_notional'] = used
+    cash_plan = None
+    if live_mode:
+        quote_meta = st.setdefault('quote_meta', {})
+        if open_orders is None:
+            cash_plan = dict(
+                kept=[], target_notional=0.0, reserved=0.0,
+                unmanaged_reserved=0.0, available=0.0,
+                dropped=len(out['kept']), resting_buy_usd=None,
+                ok=False, reason='open_orders_unknown')
+        else:
+            cash_plan = plan_cash_capped_intents(
+                out['kept'], collateral_usd, open_orders=open_orders,
+                managed=managed, preserve_partial=True,
+                quote_meta=quote_meta)
+        out['kept'] = cash_plan['kept']
+        out['kept_notional'] = cash_plan['target_notional']
+        cash_trimmed = cash_plan['dropped']
+        cash_reserved = (cash_plan['reserved']
+                         + cash_plan['unmanaged_reserved'])
         cash_guard_ok = (collateral_usd is not None
-                         and used <= float(collateral_usd) + 1e-9
+                         and open_orders is not None
+                         and cash_plan['ok']
+                         and cash_reserved <= float(collateral_usd) + 1e-9
                          and cash_trimmed == 0)
         if cash_trimmed or collateral_usd is None:
             print('  pUSD cash guard:',
@@ -670,14 +890,20 @@ def run_cycle(client, live_mode, st, ctx=None, loader=None, cfg=None,
                   else f'${collateral_usd:.2f} available, '
                        f'${out["kept_notional"]:.2f} kept, '
                        f'{cash_trimmed} intent(s) dropped', flush=True)
-        ledger.append(
-            'collateral_guard',
-            dict(collateral_usd=collateral_usd,
-                 planner_kept=len(out['kept']) + cash_trimmed,
-                 kept=len(out['kept']), kept_notional=out['kept_notional'],
-                 dropped=cash_trimmed, ok=cash_guard_ok,
-                 note='merge/redeem proceeds settle in pUSD; balance is re-read next cycle'),
-            cycle=st['cycle'])
+        if ledger is not None:
+            ledger.append(
+                'collateral_guard',
+                dict(collateral_usd=collateral_usd,
+                     planner_kept=len(out['kept']) + cash_trimmed,
+                     kept=len(out['kept']), kept_notional=out['kept_notional'],
+                     cash_reserved=cash_reserved,
+                     resting_buy_usd=cash_plan['resting_buy_usd'],
+                     unmanaged_resting_usd=cash_plan['unmanaged_reserved'],
+                     available_for_target=cash_plan['available'],
+                     dropped=cash_trimmed, ok=cash_guard_ok,
+                     reason=cash_plan['reason'],
+                     note='merge/redeem proceeds settle in pUSD; balance is re-read next cycle'),
+                cycle=st['cycle'])
 
     sample = ''
     if not live_mode and out['kept']:
@@ -705,14 +931,27 @@ def run_cycle(client, live_mode, st, ctx=None, loader=None, cfg=None,
 
     allow_now = (placement_allowed() if callable(placement_allowed)
                  else placement_allowed)
-    cash_unknown = (live_mode and ledger is not None
-                    and collateral_usd is None)
-    if live_mode and (not protected or not allow_now or pending_block
-                      or cash_unknown):
-        reason = (pending_reason if pending_block
-                  else 'protective cancel not confirmed' if not protected
-                  else 'pUSD balance is unknown' if cash_unknown
-                  else 'order heartbeat is stale')
+    cash_unknown = (live_mode and (collateral_usd is None
+                                   or open_orders is None
+                                   or (cash_plan is not None
+                                       and not cash_plan['ok'])))
+    if live_mode and (not protected or not signal_protected or not allow_now
+                      or pending_block or cash_unknown):
+        if pending_block:
+            reason = pending_reason
+        elif not protected:
+            reason = 'protective cancel not confirmed'
+        elif not signal_protected:
+            reason = 'fill-signal protection not confirmed'
+        elif not allow_now:
+            reason = 'order heartbeat is stale'
+        elif collateral_usd is None:
+            reason = 'pUSD balance is unknown'
+        elif open_orders is None:
+            reason = 'open-order state is unknown'
+        else:
+            reason = (f'cash guard rejected: '
+                      f'{cash_plan.get("reason") if cash_plan else "unknown"}')
         print(f'  placement skipped: {reason}', flush=True)
         placed = 0
         if ledger is not None:
@@ -721,7 +960,8 @@ def run_cycle(client, live_mode, st, ctx=None, loader=None, cfg=None,
                           cycle=st['cycle'])
     else:
         kwargs = dict(managed=managed, preserve_partial=True,
-                      quote_meta=st.setdefault('quote_meta', {}))
+                      quote_meta=st.setdefault('quote_meta', {}),
+                      open_orders=open_orders)
         if ledger is not None:
             kwargs.update(ledger=ledger, cycle=st['cycle'])
         placed = live.reconcile(client, out['kept'], live_mode, **kwargs)
@@ -773,9 +1013,18 @@ def run_cycle(client, live_mode, st, ctx=None, loader=None, cfg=None,
         else:
             live.redeem_resolved(client, dry=True)
     out.update(live_mode=live_mode, placed=placed, cycle=st['cycle'],
+               fill_signals=len(signals),
+               fill_signals_remaining=len(st.get('_unconfirmed_fill_signals') or []),
                pending_block=pending_block)
     out.update(collateral_usd=collateral_usd, cash_guard_ok=cash_guard_ok,
-               cash_trimmed=cash_trimmed)
+               cash_trimmed=cash_trimmed,
+               cash_reserved=(None if cash_plan is None
+                              else cash_plan['reserved']
+                              + cash_plan['unmanaged_reserved']),
+               resting_buy_usd=(None if cash_plan is None
+                                else cash_plan['resting_buy_usd']),
+               available_for_target=(None if cash_plan is None
+                                     else cash_plan['available']))
     if ledger is not None:
         ledger.append('cycle_completed',
                       dict(placed=placed, kept=len(out['kept'])),
@@ -790,7 +1039,9 @@ def summary(out):
             'event_dropped', 'event_resized', 'off_grid', 'undersized',
             'price_snapped',
             'duplicate_merges', 'placed', 'collateral_usd', 'cash_guard_ok',
-            'cash_trimmed', 'pending_block')
+            'cash_trimmed', 'cash_reserved', 'resting_buy_usd',
+            'available_for_target', 'pending_block', 'fill_signals',
+            'fill_signals_remaining')
     result = {k: out.get(k) for k in keys}
     result['rows'] = len(out['rows'])
     result['intents'] = len(out['intents'])
@@ -805,6 +1056,9 @@ def summary(out):
     result['max_event_usage'] = round(float(result['max_event_usage']), 2)
     if result.get('collateral_usd') is not None:
         result['collateral_usd'] = round(float(result['collateral_usd']), 2)
+    for key in ('cash_reserved', 'resting_buy_usd', 'available_for_target'):
+        if result.get(key) is not None:
+            result[key] = round(float(result[key]), 2)
     return result
 
 
@@ -992,6 +1246,131 @@ def _wait_for_fill_or_stop(stop_event, watcher, timeout):
             watcher.consume()
             return True
     return False
+
+
+def _startup_cancel_managed(client, ledger, st, reason='startup_failed'):
+    """Best-effort cancel of this desk's orders after a startup failure."""
+    try:
+        scope = live.managed_tokens_from_state(st, ledger=ledger)
+        n_cancelled, confirmed = live.cancel_open_orders_for_tokens(
+            client, scope, ledger=ledger, cycle=st.get('cycle'), reason=reason)
+        print(f'startup cleanup ({reason}): cancelled={n_cancelled} '
+              f'confirmed={confirmed}', flush=True)
+        return confirmed
+    except Exception as exc:
+        print(f'startup cleanup ({reason}) failed:',
+              type(exc).__name__, str(exc)[:160], flush=True)
+        return False
+
+
+def _merge_fill_signals(existing, incoming):
+    """Deduplicate websocket protection signals across cycles."""
+    out = []
+    seen = set()
+    for signal in list(existing or []) + list(incoming or []):
+        if not isinstance(signal, dict):
+            continue
+        key = (signal.get('kind'), signal.get('signal_id'),
+               signal.get('asset_id'), signal.get('side'),
+               round(float(signal.get('size') or 0.0), 8),
+               signal.get('status'))
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append(dict(signal))
+    return out[-128:]
+
+
+def _protect_fill_signals(client, st, signals, ledger=None, cycle=None):
+    """Cancel opposite quotes from websocket signals before REST confirms."""
+    if not signals:
+        return True
+    protected = True
+    scope = live.managed_tokens_from_state(st, ledger=ledger)
+    for signal in signals:
+        side = str(signal.get('side') or '').upper()
+        result = 0
+        if side == 'BUY':
+            try:
+                result = live.cancel_opposite(
+                    client, {}, signal, st.get('tok_pairs'), pair_cap=None)
+            except Exception as exc:
+                result = -1
+                print('  fill-signal protection raised:',
+                      type(exc).__name__, str(exc)[:120], flush=True)
+            if result == -1 and scope:
+                n, ok = live.cancel_open_orders_for_tokens(
+                    client, scope, ledger=ledger, cycle=cycle,
+                    reason='fill_signal_fallback')
+                if ok:
+                    result = 1
+                    print(f'  fill-signal fallback: cancelled {n} managed order(s)',
+                          flush=True)
+        if result == -1:
+            protected = False
+        if ledger is not None:
+            try:
+                ledger.append(
+                    'fill_signal',
+                    dict(signal=signal, result=result,
+                         protected=result in (0, 1)),
+                    cycle=cycle,
+                    key=('fill_signal', signal.get('kind'),
+                         signal.get('signal_id'), signal.get('asset_id'),
+                         signal.get('side'),
+                         round(float(signal.get('size') or 0), 8),
+                         signal.get('status'), result))
+            except Exception as exc:
+                # The cancel is the safety action.  A ledger write failure must
+                # not turn a completed cancel into an uncaught cycle failure;
+                # keep placement blocked and retry the signal next cycle.
+                protected = False
+                print('  fill-signal ledger append failed:',
+                      type(exc).__name__, str(exc)[:120], flush=True)
+    return protected
+
+
+def _remaining_fill_signals(signals, batch):
+    """Drop signals once REST account trades cover their cumulative size."""
+    if not signals:
+        return []
+    totals = {}
+    id_totals = {}
+    for trade in ((batch or {}).get('fills', [])
+                  + (batch or {}).get('pending', [])):
+        asset = str(live._g(trade, 'asset_id', 'asset', 'token_id',
+                            default='') or '')
+        side = str(live._g(trade, 'side', default='') or '').upper()
+        size = live._num(live._g(trade, 'size', default=0.0))
+        if asset and side:
+            totals[(asset, side)] = totals.get((asset, side), 0.0) + size
+        trade_id = live._text_value(live._g(trade, 'id', 'trade_id',
+                                            default=''))
+        taker_id = live._text_value(live._g(trade, 'taker_order_id',
+                                            'order_id', default=''))
+        if trade_id:
+            id_totals[trade_id] = id_totals.get(trade_id, 0.0) + size
+        if taker_id:
+            id_totals[taker_id] = id_totals.get(taker_id, 0.0) + size
+        for maker in (live._g(trade, 'maker_orders', default=()) or ()):
+            oid = live._text_value(live._g(maker, 'order_id', 'id',
+                                           default=''))
+            amount = live._num(live._g(maker, 'matched_amount', 'size',
+                                       default=size))
+            if oid:
+                id_totals[oid] = id_totals.get(oid, 0.0) + amount
+    out = []
+    for signal in signals:
+        want = float(signal.get('size') or 0.0)
+        signal_id = signal.get('signal_id')
+        if signal_id:
+            have = id_totals.get(str(signal_id), 0.0)
+        else:
+            have = totals.get((str(signal.get('asset_id') or ''),
+                               str(signal.get('side') or '').upper()), 0.0)
+        if have + 1e-9 < want:
+            out.append(signal)
+    return out[-128:]
 
 
 def _shutdown_managed_orders(client, st, ledger, heartbeat=None):
@@ -1261,76 +1640,92 @@ def main(argv=None):
     ledger = None
     if live_mode:
         ledger_path = args.ledger_path or default_ledger_path(args.state_path)
-        ledger = live_ledger.LiveLedger(
-            ledger_path, wallet=live._funder(client), profile=args.profile)
-        ledger.record_run_started(
-            state_path=args.state_path, pid=os.getpid(),
-            executable='live_combined', config=cfg)
-        # Check the raw wallet scope BEFORE establishing a trade baseline or
-        # cancelling/booking anything.  A shared/manual position outside this
-        # desk's token set would otherwise be invisible to the budget and to
-        # protective cancels, while still consuming real account risk.
-        startup_scope = live.managed_tokens_from_state(st, ledger=ledger)
-        startup_snapshot = live.collect_account_snapshot(
-            client, ledger=ledger, cycle=st.get('cycle'), phase='startup')
-        unmanaged = live.unmanaged_wallet_assets(
-            startup_snapshot, startup_scope)
-        if unmanaged['positions'] or unmanaged['orders']:
-            ledger.append(
-                'startup_scope_refused', unmanaged, cycle=st.get('cycle'))
+        try:
+            ledger = live_ledger.LiveLedger(
+                ledger_path, wallet=live._funder(client), profile=args.profile)
+        except BaseException:
+            _startup_cancel_managed(client, None, st,
+                                    reason='ledger_load_failed')
+            raise
+        startup_failure_reason = 'startup_failed'
+        try:
+            ledger.record_run_started(
+                state_path=args.state_path, pid=os.getpid(),
+                executable='live_combined', config=cfg)
+            # Check the raw wallet scope BEFORE establishing a trade baseline
+            # or cancelling/booking anything.  A shared/manual position outside
+            # this desk's token set would otherwise be invisible to the budget
+            # and to protective cancels, while still consuming real account
+            # risk.
+            startup_scope = live.managed_tokens_from_state(st, ledger=ledger)
+            startup_snapshot = live.collect_account_snapshot(
+                client, ledger=ledger, cycle=st.get('cycle'), phase='startup')
+            unmanaged = live.unmanaged_wallet_assets(
+                startup_snapshot, startup_scope)
+            # OPEN positions are not the whole wallet risk: a resolved but
+            # unredeemed leg can still hold capital and will be invisible to
+            # the OPEN inventory path.  Refuse an out-of-scope resolved leg too,
+            # rather than silently leaving it unredeemed forever.
+            resolved_rows = live.fetch_settlement_positions(
+                client, user=startup_snapshot.get('user'))
+            resolved_unmanaged = live.unmanaged_wallet_assets(
+                dict(positions=resolved_rows, open_orders=[]), startup_scope)
+            unmanaged['resolved_positions'] = resolved_unmanaged['positions']
+            if (unmanaged['positions'] or unmanaged['orders']
+                    or unmanaged['resolved_positions']):
+                startup_failure_reason = 'startup_scope_refused'
+                ledger.append(
+                    'startup_scope_refused', unmanaged, cycle=st.get('cycle'))
+                live.save_state(st)
+                print('REFUSED: wallet contains OPEN assets outside this '
+                      'desk\'s managed token set:',
+                      json.dumps(unmanaged, default=str), flush=True)
+                print('Use a dedicated live wallet, recover the matching '
+                      'state, or explicitly flatten/adopt the assets before '
+                      'starting.', flush=True)
+                raise SystemExit(2)
+            live.baseline_trade_cursor(client, ledger, st)
+            recovered = live.process_fill_batch(
+                client, st, tok={}, ledger=ledger,
+                cycle=max(1, int(st.get('cycle') or 0) + 1),
+                pair_cap=1.0 - float(cs.COMBINED_CFG.get('min_edge', 0.02)),
+                commit=False)
+            if recovered['fills'] or recovered['pending']:
+                print('startup fills recovered: confirmed={} pending={}'.format(
+                    len(recovered['fills']), len(recovered['pending'])),
+                    flush=True)
+            startup_scope = live.managed_tokens_from_state(st, ledger=ledger)
+            live.record_live_settlements(
+                client, ledger, user=live._funder(client),
+                cycle=st.get('cycle'), tokens=startup_scope)
             live.save_state(st)
-            print('REFUSED: wallet contains OPEN assets outside this desk\'s '
-                  'managed token set:', json.dumps(unmanaged, default=str),
+            print(f'live ledger: {ledger_path}  events={len(ledger.events())}',
                   flush=True)
-            print('Use a dedicated live wallet, recover the matching state, or '
-                  'explicitly flatten/adopt the assets before starting.',
-                  flush=True)
-            raise SystemExit(2)
-        live.baseline_trade_cursor(client, ledger, st)
-        recovered = live.process_fill_batch(
-            client, st, tok={}, ledger=ledger,
-            cycle=max(1, int(st.get('cycle') or 0) + 1),
-            pair_cap=1.0 - float(cs.COMBINED_CFG.get('min_edge', 0.02)))
-        if recovered['fills'] or recovered['pending']:
-            print('startup fills recovered: confirmed={} pending={}'.format(
-                len(recovered['fills']), len(recovered['pending'])),
-                flush=True)
-        startup_scope = live.managed_tokens_from_state(st, ledger=ledger)
-        live.record_live_settlements(
-            client, ledger, user=live._funder(client), cycle=st.get('cycle'),
-            tokens=startup_scope)
-        live.save_state(st)
-        print(f'live ledger: {ledger_path}  events={len(ledger.events())}',
-              flush=True)
-        audit = live.audit_live_account(
-            client, ledger, st, cycle=st.get('cycle'), recover_pending=True)
-        print('startup audit:', json.dumps(audit, default=str), flush=True)
-        if not audit.get('ok'):
-            live.save_state(st)
-            # The process will not enter the loop, so no heartbeat will be
-            # running to provide the server-side cancel-all backstop.  Cancel
-            # this desk's managed orders before refusing startup; unrelated
-            # wallet assets were already rejected by the scope check above.
-            try:
-                n_cancelled, cancel_ok = live.cancel_open_orders_for_tokens(
-                    client, startup_scope, ledger=ledger,
-                    cycle=st.get('cycle'), reason='startup_audit_failed')
-                print(f'startup audit cleanup: cancelled={n_cancelled} '
-                      f'confirmed={cancel_ok}', flush=True)
-            except Exception as exc:
-                print('startup audit cleanup failed:',
-                      type(exc).__name__, str(exc)[:140], flush=True)
-            print('REFUSED: live ledger/wallet reconciliation failed; '
-                  'fix the errors above before placing orders')
-            raise SystemExit(2)
-        if audit.get('recovered_pending'):
-            # The chain activity proves the tx, but the position view may still
-            # be one API refresh behind.  Give the next cycle a clean inventory
-            # snapshot before merging/redeeming the same condition again.
-            st['_pending_recovery_cooldown'] = 1
-            live.save_state(st)
+            audit = live.audit_live_account(
+                client, ledger, st, cycle=st.get('cycle'), recover_pending=True)
+            print('startup audit:', json.dumps(audit, default=str), flush=True)
+            if not audit.get('ok'):
+                startup_failure_reason = 'startup_audit_failed'
+                live.save_state(st)
+                print('REFUSED: live ledger/wallet reconciliation failed; '
+                      'fix the errors above before placing orders')
+                raise SystemExit(2)
+            if audit.get('recovered_pending'):
+                # The chain activity proves the tx, but the position view may
+                # still be one API refresh behind.  Give the next cycle a clean
+                # inventory snapshot before merging/redeeming the same
+                # condition again.
+                st['_pending_recovery_cooldown'] = 1
+                live.save_state(st)
+        except BaseException:
+            # No heartbeat is running yet and the process will not enter the
+            # loop, so explicitly cancel this desk's managed orders before
+            # re-raising.  Unmanaged assets are never touched.
+            _startup_cancel_managed(client, ledger, st,
+                                    reason=startup_failure_reason)
+            raise
 
-    def one(allow_placement=True):
+    def one(allow_placement=True, fill_signals=None):
         try:
             out = run_cycle(client, live_mode, st, loader=loader, cfg=cfg,
                             do_merge=args.merge, do_redeem=args.redeem,
@@ -1338,7 +1733,8 @@ def main(argv=None):
                             dry_state_dir=(None if live_mode
                                            else args.shadow_state),
                             ledger=ledger,
-                            placement_allowed=allow_placement)
+                            placement_allowed=allow_placement,
+                            fill_signals=fill_signals)
             result = summary(out)
             print(json.dumps(result, indent=1, default=str), flush=True)
             _write_json(args.json_out, result)
@@ -1405,8 +1801,11 @@ def main(argv=None):
             started = time.time()
             allow_placement = (True if heartbeat is None
                                else heartbeat.check)
+            fill_signals = (fill_watcher.drain_signals()
+                            if fill_watcher is not None else [])
             try:
-                one(allow_placement=allow_placement)
+                one(allow_placement=allow_placement,
+                    fill_signals=fill_signals)
             except Exception as exc:
                 print('cycle error:', type(exc).__name__, str(exc)[:160],
                       flush=True)

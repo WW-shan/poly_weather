@@ -313,6 +313,199 @@ def test_cash_guard_preserves_planner_order_and_trims_tail():
     assert lc.cap_intents_by_cash(intents, None) == ([], 0.0, 2)
 
 
+def test_cash_guard_deducts_unmanaged_resting_buy_reservation():
+    intent = dict(token='T1', price=0.5, size=10)
+    open_orders = [dict(id='u1', asset_id='U1', side='BUY', price=0.5,
+                        original_size=10, size_matched=0)]
+    plan = lc.plan_cash_capped_intents(
+        [intent], 6.0, open_orders=open_orders, managed={'T1'})
+    assert plan['unmanaged_reserved'] == 5.0
+    assert plan['available'] == 1.0
+    assert plan['kept'] == []
+    assert plan['dropped'] == 1
+    assert plan['ok'] is True
+
+
+def test_cash_guard_does_not_double_count_managed_target_order():
+    intent = dict(token='T1', price=0.5, size=10)
+    open_orders = [dict(id='t1', asset_id='T1', side='BUY', price=0.5,
+                        original_size=10, size_matched=0)]
+    plan = lc.plan_cash_capped_intents(
+        [intent], 6.0, open_orders=open_orders, managed={'T1'})
+    assert plan['unmanaged_reserved'] == 0.0
+    assert plan['kept'] == [intent]
+    assert plan['reserved'] == 5.0
+    assert plan['available'] == 6.0
+
+
+def test_cash_guard_frees_stale_managed_order_before_replacing_target():
+    intent = dict(token='T2', price=0.5, size=10)
+    open_orders = [dict(id='stale', asset_id='T1', side='BUY', price=0.9,
+                        original_size=10, size_matched=0)]
+    plan = lc.plan_cash_capped_intents(
+        [intent], 5.0, open_orders=open_orders, managed={'T1', 'T2'})
+    assert plan['kept'] == [intent]
+    assert plan['reserved'] == 5.0
+    assert plan['unmanaged_reserved'] == 0.0
+
+
+def test_cash_guard_reserves_sticky_partial_residual_not_full_target():
+    intent = dict(token='T1', price=0.5, size=10,
+                  sleeve_sizes={'low': 10})
+    open_orders = [dict(id='part', asset_id='T1', side='BUY', price=0.5,
+                        original_size=10, size_matched=6)]
+    meta = {'T1|0.50000000': {'size': 10, 'sleeve_sizes': {'low': 10}}}
+    plan = lc.plan_cash_capped_intents(
+        [intent], 2.0, open_orders=open_orders, managed={'T1'},
+        preserve_partial=True, quote_meta=meta)
+    assert plan['kept'] == [intent]
+    assert plan['reserved'] == 2.0
+    without_sticky = lc.plan_cash_capped_intents(
+        [intent], 2.0, open_orders=open_orders, managed={'T1'},
+        preserve_partial=False, quote_meta=meta)
+    assert without_sticky['kept'] == []
+
+
+def test_cash_guard_does_not_preserve_a_fully_consumed_order():
+    intent = dict(token='T1', price=0.5, size=10,
+                  sleeve_sizes={'low': 10})
+    open_orders = [dict(id='gone', asset_id='T1', side='BUY', price=0.5,
+                        original_size=10, size_matched=10)]
+    meta = {'T1|0.50000000': {'size': 10, 'sleeve_sizes': {'low': 10}}}
+    plan = lc.plan_cash_capped_intents(
+        [intent], 4.0, open_orders=open_orders, managed={'T1'},
+        preserve_partial=True, quote_meta=meta)
+    assert plan['kept'] == []
+    assert plan['dropped'] == 1
+
+
+def test_cash_guard_fails_closed_on_unparseable_resting_buy():
+    intent = dict(token='T1', price=0.5, size=10)
+    open_orders = [dict(id='bad', asset_id='U1', side='BUY', price='bad',
+                        original_size=10, size_matched=0)]
+    plan = lc.plan_cash_capped_intents(
+        [intent], 100.0, open_orders=open_orders, managed={'T1'})
+    assert plan['kept'] == []
+    assert plan['ok'] is False
+    assert plan['reason'] == 'resting_buy_invalid'
+
+
+@_isolated_runtime_config
+def test_live_cycle_cash_boundary_includes_unmanaged_resting_buy(monkeypatch,
+                                                                 tmp_path):
+    cfg = lc.configure_profile(p.CAP1000_ATCAP3C)
+    ledger = live_ledger.LiveLedger(tmp_path / 'ledger.jsonl',
+                                    wallet='0xwallet', profile='cap1000_atcap3c')
+    seen = {}
+
+    class Loader:
+        def load(self, _st):
+            return {}, {'_end': {}}, {}, {}, {}
+
+    def snapshot(client, ledger=None, cycle=None, phase='start', record=True):
+        return dict(positions=[],
+                    open_orders=[dict(
+                        id='manual', asset_id='U1', side='BUY', price=0.5,
+                        original_size=10, size_matched=0)],
+                    balance=10_000_000, collateral_usd=10.0)
+
+    def intents():
+        out = _empty_out()
+        out['kept'] = [
+            dict(cond='0xc1', token='T1', leg='no', price=0.5, size=10.0,
+                 tick=0.01, sleeve_sizes={'low': 10.0}),
+            dict(cond='0xc2', token='T2', leg='no', price=0.5, size=10.0,
+                 tick=0.01, sleeve_sizes={'low': 10.0}),
+        ]
+        out['kept_notional'] = 10.0
+        return out
+
+    monkeypatch.setattr(live, 'process_fill_batch', lambda *a, **k: dict(
+        fills=[], pending=[], failed=[], protected=True, ledger_error=None))
+    monkeypatch.setattr(live, 'collect_account_snapshot', snapshot)
+    monkeypatch.setattr(live, 'inventory_from_positions', lambda *a, **k: {})
+    monkeypatch.setattr(live, 'merge_complete_sets', lambda *a, **k: 0)
+    monkeypatch.setattr(live, 'record_live_settlements', lambda *a, **k: {})
+    monkeypatch.setattr(live, 'redeem_resolved', lambda *a, **k: 0)
+
+    def reconcile(client, wanted, live_mode, **kw):
+        seen['intents'] = list(wanted)
+        seen['open_orders'] = list(kw.get('open_orders') or ())
+        return len(wanted)
+
+    monkeypatch.setattr(live, 'reconcile', reconcile)
+    monkeypatch.setattr(p, 'build_intents', lambda *a, **k: intents())
+    st = dict(cycle=0, positions={}, _end={}, _books_last={},
+              quote_meta={}, quoted_tokens=[], tok_pairs={})
+
+    out = lc.run_cycle(None, True, st, loader=Loader(), cfg=cfg,
+                       do_merge=False, do_redeem=False, ledger=ledger)
+
+    assert [row['token'] for row in seen['intents']] == ['T1'], seen
+    assert seen['open_orders'][0]['asset_id'] == 'U1', seen
+    assert out['cash_trimmed'] == 1, out
+    assert out['cash_reserved'] == 10.0, out
+    guard = ledger.events('collateral_guard')[-1]['data']
+    assert guard['unmanaged_resting_usd'] == 5.0, guard
+    assert guard['available_for_target'] == 5.0, guard
+    assert guard['cash_reserved'] == 10.0, guard
+
+
+@_isolated_runtime_config
+def test_live_cycle_blocks_when_open_order_state_is_unknown(monkeypatch,
+                                                            tmp_path):
+    cfg = lc.configure_profile(p.CAP1000_ATCAP3C)
+    ledger = live_ledger.LiveLedger(tmp_path / 'ledger.jsonl',
+                                    wallet='0xwallet', profile='cap1000_atcap3c')
+    calls = []
+
+    class Client:
+        wallet = '0xwallet'
+
+        def list_open_orders(self, **kw):
+            raise RuntimeError('order endpoint unavailable')
+
+    class Loader:
+        def load(self, _st):
+            return {}, {'_end': {}}, {}, {}, {}
+
+    def snapshot(client, ledger=None, cycle=None, phase='start', record=True):
+        return dict(positions=[], open_orders=[], balance=10_000_000,
+                    collateral_usd=10.0)
+
+    def intents():
+        out = _empty_out()
+        out['kept'] = [dict(cond='0xc', token='T1', leg='no', price=0.5,
+                            size=10.0, tick=0.01,
+                            sleeve_sizes={'low': 10.0})]
+        out['kept_notional'] = 5.0
+        return out
+
+    monkeypatch.setattr(live, 'process_fill_batch', lambda *a, **k: dict(
+        fills=[], pending=[], failed=[], protected=True, ledger_error=None))
+    monkeypatch.setattr(live, 'collect_account_snapshot', snapshot)
+    monkeypatch.setattr(live, 'inventory_from_positions', lambda *a, **k: {})
+    monkeypatch.setattr(live, 'merge_complete_sets', lambda *a, **k: 0)
+    monkeypatch.setattr(live, 'record_live_settlements', lambda *a, **k: {})
+    monkeypatch.setattr(live, 'redeem_resolved', lambda *a, **k: 0)
+    monkeypatch.setattr(live, 'reconcile',
+                        lambda *a, **k: calls.append(1) or 0)
+    monkeypatch.setattr(p, 'build_intents', lambda *a, **k: intents())
+    st = dict(cycle=0, positions={}, _end={}, _books_last={},
+              quote_meta={}, quoted_tokens=[], tok_pairs={})
+
+    out = lc.run_cycle(Client(), True, st, loader=Loader(), cfg=cfg,
+                       do_merge=False, do_redeem=False, ledger=ledger)
+
+    assert out['pending_block'] is True, out
+    assert out['cash_guard_ok'] is False, out
+    assert calls == [], calls
+    guard = ledger.events('collateral_guard')[-1]['data']
+    assert guard['reason'] == 'open_orders_unknown', guard
+    assert ledger.events('placement_skipped')[-1]['data']['reason'] == (
+        'open-order state is unknown')
+
+
 def test_row_parity_audit_is_exact_on_same_rows():
     rows = [
         dict(cond='c1', leg='no', price=0.80, size=150.0),
@@ -691,15 +884,18 @@ def test_live_cycle_uses_paper_sticky_partial_fill_semantics():
 
     seen = {}
     saved = (live.detect_new_fills, live.fetch_positions,
-             live.inventory_from_positions, live.reconcile, p.build_intents)
+             live.inventory_from_positions, live.reconcile, p.build_intents,
+             live.fetch_collateral)
     try:
         live.detect_new_fills = lambda *a, **k: []
         live.fetch_positions = lambda *a, **k: []
         live.inventory_from_positions = lambda *a, **k: {}
+        live.fetch_collateral = lambda *a, **k: (1_000_000, 1000.0)
         p.build_intents = lambda *a, **k: _empty_out()
 
         def fake_reconcile(client, intents, live_mode, managed=None,
-                           preserve_partial=False, quote_meta=None):
+                           preserve_partial=False, quote_meta=None,
+                           open_orders=None):
             seen.update(preserve_partial=preserve_partial,
                         quote_meta=quote_meta)
             return 0
@@ -710,7 +906,8 @@ def test_live_cycle_uses_paper_sticky_partial_fill_semantics():
                      do_merge=False, do_redeem=False)
     finally:
         (live.detect_new_fills, live.fetch_positions,
-         live.inventory_from_positions, live.reconcile, p.build_intents) = saved
+         live.inventory_from_positions, live.reconcile, p.build_intents,
+         live.fetch_collateral) = saved
     assert seen['preserve_partial'] is True, seen
     assert seen['quote_meta'] is st['quote_meta'], seen
 
@@ -1119,6 +1316,8 @@ def test_fill_protection_runs_before_the_book_context_load(monkeypatch):
     monkeypatch.setattr(live, 'collect_account_snapshot', lambda *a, **k: dict(
         positions=[], open_orders=[], collateral_usd=1000.0))
     monkeypatch.setattr(live, 'fetch_positions', lambda *a, **k: [])
+    monkeypatch.setattr(live, 'fetch_collateral',
+                        lambda *a, **k: (1_000_000, 1000.0))
     monkeypatch.setattr(live, 'inventory_from_positions', lambda *a, **k: {})
     monkeypatch.setattr(live, 'merge_complete_sets', lambda *a, **k: 0)
     monkeypatch.setattr(live, 'record_live_settlements', lambda *a, **k: {})
@@ -1133,6 +1332,134 @@ def test_fill_protection_runs_before_the_book_context_load(monkeypatch):
 
 
 @_isolated_runtime_config
+def test_fill_signal_blocks_placement_and_persists_until_rest(monkeypatch):
+    cfg = lc.configure_profile(p.CAP1000_ATCAP3C)
+    calls = []
+    signal = dict(kind='trade', signal_id='t1', asset_id='T1',
+                  condition_id='0xc', side='BUY', size=5.0, price=0.8,
+                  status='CONFIRMED', matched_at=100.0)
+
+    class Loader:
+        def load(self, _st):
+            return {}, {'_end': {}}, {}, {}, {}
+
+    monkeypatch.setattr(live, 'process_fill_batch', lambda *a, **k: dict(
+        fills=[], pending=[], failed=[], protected=True, ledger_error=None))
+    monkeypatch.setattr(live, 'cancel_opposite',
+                        lambda *a, **k: calls.append('protect') or 1)
+    monkeypatch.setattr(live, 'fetch_positions', lambda *a, **k: [])
+    monkeypatch.setattr(live, 'inventory_from_positions', lambda *a, **k: {})
+    monkeypatch.setattr(live, 'merge_complete_sets',
+                        lambda *a, **k: calls.append('merge') or 0)
+    monkeypatch.setattr(live, 'redeem_resolved',
+                        lambda *a, **k: calls.append('redeem') or 0)
+    monkeypatch.setattr(live, 'reconcile',
+                        lambda *a, **k: calls.append('place') or 0)
+    monkeypatch.setattr(p, 'build_intents', lambda *a, **k: _empty_out())
+    st = dict(cycle=0, positions={}, _end={}, _books_last={},
+              quote_meta={}, quoted_tokens=['T1', 'T2'],
+              tok_pairs={'T1': 'T2', 'T2': 'T1'})
+
+    out = lc.run_cycle(None, True, st, loader=Loader(), cfg=cfg,
+                       do_merge=True, do_redeem=True,
+                       fill_signals=[signal])
+
+    assert out['pending_block'] is True
+    assert out['placed'] == 0
+    assert calls == ['protect'], calls
+    assert st['_unconfirmed_fill_signals'] == [signal]
+    assert out['fill_signals'] == 1
+    assert out['fill_signals_remaining'] == 1
+
+
+@_isolated_runtime_config
+def test_fill_signal_clears_only_when_rest_trade_covers_size(monkeypatch):
+    cfg = lc.configure_profile(p.CAP1000_ATCAP3C)
+    signal = dict(kind='trade', signal_id='t1', asset_id='T1',
+                  condition_id='0xc', side='BUY', size=5.0, price=0.8,
+                  status='CONFIRMED', matched_at=100.0)
+    trade = dict(id='t1', asset_id='T1', condition_id='0xc', side='BUY',
+                 price='0.8', size='5', matched_at=100,
+                 status='CONFIRMED')
+
+    class Loader:
+        def load(self, _st):
+            return {}, {'_end': {}}, {}, {}, {}
+
+    monkeypatch.setattr(live, 'process_fill_batch', lambda *a, **k: dict(
+        fills=[trade], pending=[], failed=[], protected=True,
+        ledger_error=None))
+    monkeypatch.setattr(live, 'cancel_opposite', lambda *a, **k: 1)
+    monkeypatch.setattr(live, 'fetch_positions', lambda *a, **k: [])
+    monkeypatch.setattr(live, 'inventory_from_positions', lambda *a, **k: {})
+    monkeypatch.setattr(live, 'merge_complete_sets', lambda *a, **k: 0)
+    monkeypatch.setattr(live, 'redeem_resolved', lambda *a, **k: 0)
+    monkeypatch.setattr(live, 'reconcile', lambda *a, **k: 0)
+    monkeypatch.setattr(p, 'build_intents', lambda *a, **k: _empty_out())
+    st = dict(cycle=0, positions={}, _end={}, _books_last={},
+              quote_meta={}, quoted_tokens=['T1', 'T2'],
+              tok_pairs={'T1': 'T2', 'T2': 'T1'},
+              _unconfirmed_fill_signals=[signal])
+
+    out = lc.run_cycle(None, True, st, loader=Loader(), cfg=cfg,
+                       do_merge=False, do_redeem=False)
+
+    assert '_unconfirmed_fill_signals' not in st
+    assert out['fill_signals_remaining'] == 0
+    assert out['pending_block'] is True
+
+
+def test_fill_signal_matching_is_per_order_identity():
+    signals = [
+        dict(kind='order', signal_id='o1', asset_id='T1', side='BUY',
+             size=5.0, price=0.8, status='MATCHED'),
+        dict(kind='order', signal_id='o2', asset_id='T1', side='BUY',
+             size=5.0, price=0.8, status='MATCHED'),
+    ]
+    batch = dict(fills=[dict(id='trade1', asset_id='T1', side='BUY', size='5',
+                             maker_orders=[dict(order_id='o1',
+                                                matched_amount='5')])],
+                 pending=[])
+    remaining = lc._remaining_fill_signals(signals, batch)
+    assert [row['signal_id'] for row in remaining] == ['o2'], remaining
+
+
+@_isolated_runtime_config
+def test_fill_signal_protection_failure_blocks_placement(monkeypatch):
+    cfg = lc.configure_profile(p.CAP1000_ATCAP3C)
+    signal = dict(kind='order', signal_id='o1', asset_id='T1',
+                  condition_id='0xc', side='BUY', size=5.0, price=0.8,
+                  status='MATCHED', matched_at=100.0)
+
+    class Loader:
+        def load(self, _st):
+            return {}, {'_end': {}}, {}, {}, {}
+
+    monkeypatch.setattr(live, 'process_fill_batch', lambda *a, **k: dict(
+        fills=[], pending=[], failed=[], protected=True, ledger_error=None))
+    monkeypatch.setattr(live, 'cancel_opposite', lambda *a, **k: -1)
+    monkeypatch.setattr(live, 'cancel_open_orders_for_tokens',
+                        lambda *a, **k: (0, False))
+    monkeypatch.setattr(live, 'fetch_positions', lambda *a, **k: [])
+    monkeypatch.setattr(live, 'inventory_from_positions', lambda *a, **k: {})
+    monkeypatch.setattr(live, 'merge_complete_sets', lambda *a, **k: 0)
+    monkeypatch.setattr(live, 'redeem_resolved', lambda *a, **k: 0)
+    monkeypatch.setattr(live, 'reconcile', lambda *a, **k: 0)
+    monkeypatch.setattr(p, 'build_intents', lambda *a, **k: _empty_out())
+    st = dict(cycle=0, positions={}, _end={}, _books_last={},
+              quote_meta={}, quoted_tokens=['T1', 'T2'],
+              tok_pairs={'T1': 'T2', 'T2': 'T1'})
+
+    out = lc.run_cycle(None, True, st, loader=Loader(), cfg=cfg,
+                       do_merge=False, do_redeem=False,
+                       fill_signals=[signal])
+
+    assert out['pending_block'] is True
+    assert out['placed'] == 0
+    assert st['_unconfirmed_fill_signals'] == [signal]
+
+
+@_isolated_runtime_config
 def test_redeem_runs_after_quote_reconcile(monkeypatch):
     cfg = lc.configure_profile(p.B)
     order = []
@@ -1144,6 +1471,8 @@ def test_redeem_runs_after_quote_reconcile(monkeypatch):
     monkeypatch.setattr(live, 'detect_new_fills', lambda *a, **k: [])
     monkeypatch.setattr(live, '_funder', lambda _c: '0xwallet')
     monkeypatch.setattr(live, 'fetch_positions', lambda *a, **k: [])
+    monkeypatch.setattr(live, 'fetch_collateral',
+                        lambda *a, **k: (1_000_000, 1000.0))
     monkeypatch.setattr(live, 'inventory_from_positions',
                         lambda _rows, **kw: {})
     monkeypatch.setattr(live, 'merge_complete_sets', lambda *a, **k: 0)
@@ -1890,6 +2219,44 @@ def test_live_cycle_caps_new_orders_to_available_pusd(monkeypatch, tmp_path):
 
 
 @_isolated_runtime_config
+def test_live_cycle_without_ledger_still_blocks_unknown_cash(monkeypatch):
+    cfg = lc.configure_profile(p.CAP1000_ATCAP3C)
+    called = []
+
+    class Loader:
+        def load(self, _st):
+            return {}, {'_end': {}}, {}, {}, {}
+
+    def intents():
+        out = _empty_out()
+        out['kept'] = [dict(cond='0xc', token='T1', leg='no', price=0.8,
+                            size=5.0, tick=0.01, sleeve_sizes={'low': 5.0})]
+        out['kept_notional'] = 4.0
+        return out
+
+    monkeypatch.setattr(live, 'process_fill_batch', lambda *a, **k: dict(
+        fills=[], pending=[], failed=[], protected=True, ledger_error=None))
+    monkeypatch.setattr(live, '_funder', lambda _c: '0xwallet')
+    monkeypatch.setattr(live, 'fetch_positions', lambda *a, **k: [])
+    monkeypatch.setattr(live, 'fetch_collateral',
+                        lambda *a, **k: (None, None))
+    monkeypatch.setattr(live, 'inventory_from_positions', lambda *a, **k: {})
+    monkeypatch.setattr(live, 'merge_complete_sets', lambda *a, **k: 0)
+    monkeypatch.setattr(live, 'redeem_resolved', lambda *a, **k: 0)
+    monkeypatch.setattr(live, 'reconcile',
+                        lambda *a, **k: called.append(1) or 0)
+    monkeypatch.setattr(p, 'build_intents', lambda *a, **k: intents())
+    st = dict(cycle=0, positions={}, _end={}, _books_last={},
+              quote_meta={}, quoted_tokens=[], tok_pairs={})
+    out = lc.run_cycle(None, True, st, loader=Loader(), cfg=cfg,
+                       do_merge=False, do_redeem=False)
+    assert out['cash_guard_ok'] is False
+    assert out['cash_trimmed'] == 1
+    assert out['placed'] == 0
+    assert called == []
+
+
+@_isolated_runtime_config
 def test_live_cycle_unknown_pusd_does_not_cancel_or_replace_orders(
         monkeypatch, tmp_path):
     cfg = lc.configure_profile(p.CAP1000_ATCAP3C)
@@ -2078,13 +2445,18 @@ def test_shutdown_helper_cancels_only_managed_orders_and_stops_heartbeat(tmp_pat
     class Client:
         def __init__(self):
             self.cancelled = []
+            self.open_orders = [
+                dict(id='our1', asset_id='OURS', condition_id='0xc'),
+                dict(id='manual1', asset_id='MANUAL', condition_id='0xd')]
 
         def list_open_orders(self):
-            return [dict(id='our1', asset_id='OURS', condition_id='0xc'),
-                    dict(id='manual1', asset_id='MANUAL', condition_id='0xd')]
+            return list(self.open_orders)
 
         def cancel_orders(self, order_ids):
             self.cancelled.extend(order_ids)
+            wanted = set(order_ids)
+            self.open_orders = [
+                o for o in self.open_orders if o.get('id') not in wanted]
             return dict(canceled=list(order_ids))
 
     class Heartbeat:
@@ -2110,6 +2482,7 @@ def test_live_startup_refuses_unmanaged_wallet_assets_before_recovery(
     state_path = tmp_path / 'live-state.json'
     ledger_path = tmp_path / 'live-ledger.jsonl'
     calls = []
+    cleanup = []
 
     class Client:
         pass
@@ -2124,6 +2497,8 @@ def test_live_startup_refuses_unmanaged_wallet_assets_before_recovery(
     monkeypatch.setattr(live, 'require_live_unlocked', lambda: None)
     monkeypatch.setattr(live, 'build_client', lambda *a, **k: Client())
     monkeypatch.setattr(live, '_funder', lambda _c: '0xwallet')
+    monkeypatch.setattr(live, 'fetch_settlement_positions',
+                        lambda *a, **k: [])
     monkeypatch.setattr(
         live, 'collect_account_snapshot',
         lambda *a, **k: dict(
@@ -2135,6 +2510,10 @@ def test_live_startup_refuses_unmanaged_wallet_assets_before_recovery(
                         lambda *a, **k: calls.append('baseline'))
     monkeypatch.setattr(live, 'process_fill_batch',
                         lambda *a, **k: calls.append('fills'))
+    monkeypatch.setattr(
+        live, 'cancel_open_orders_for_tokens',
+        lambda client, tokens, **kwargs: (
+            cleanup.append(kwargs.get('reason')), 0, True)[1:])
 
     try:
         lc.main(['--profile', 'b', '--state-path', str(state_path),
@@ -2145,6 +2524,7 @@ def test_live_startup_refuses_unmanaged_wallet_assets_before_recovery(
     else:
         raise AssertionError('live startup accepted an unmanaged wallet position')
     assert calls == [], calls
+    assert cleanup == ['startup_scope_refused'], cleanup
     assert ledger_path.exists()
     assert any(event['kind'] == 'startup_scope_refused'
                for event in live_ledger.LiveLedger(
@@ -2153,11 +2533,12 @@ def test_live_startup_refuses_unmanaged_wallet_assets_before_recovery(
 
 
 @_isolated_runtime_config
-def test_live_startup_audit_failure_cancels_managed_orders(
+def test_live_startup_refuses_unmanaged_redeemable_assets(
         monkeypatch, tmp_path):
     state_path = tmp_path / 'live-state.json'
     ledger_path = tmp_path / 'live-ledger.jsonl'
-    cancels = []
+    calls = []
+    cleanup = []
 
     class Client:
         pass
@@ -2172,13 +2553,115 @@ def test_live_startup_audit_failure_cancels_managed_orders(
     monkeypatch.setattr(live, 'require_live_unlocked', lambda: None)
     monkeypatch.setattr(live, 'build_client', lambda *a, **k: Client())
     monkeypatch.setattr(live, '_funder', lambda _c: '0xwallet')
+    monkeypatch.setattr(live, 'fetch_settlement_positions',
+                        lambda *a, **k: [])
+    monkeypatch.setattr(
+        live, 'collect_account_snapshot',
+        lambda *a, **k: dict(user='0xwallet', positions=[], open_orders=[],
+                             balance=1_000_000, collateral_usd=1.0))
+    monkeypatch.setattr(
+        live, 'fetch_settlement_positions',
+        lambda *a, **k: [dict(asset_id='MANUAL', condition_id='0xc',
+                              outcome='Yes', current_size=5, avg_price=0.5)])
+    monkeypatch.setattr(live, 'baseline_trade_cursor',
+                        lambda *a, **k: calls.append('baseline'))
+    monkeypatch.setattr(live, 'process_fill_batch',
+                        lambda *a, **k: calls.append('fills'))
+    monkeypatch.setattr(
+        live, 'cancel_open_orders_for_tokens',
+        lambda client, tokens, **kwargs: (
+            cleanup.append(kwargs.get('reason')), 0, True)[1:])
+
+    try:
+        lc.main(['--profile', 'b', '--state-path', str(state_path),
+                 '--ledger-path', str(ledger_path), '--no-prewarm',
+                 '--live', '--confirm-live'])
+    except SystemExit as exc:
+        assert exc.code == 2
+    else:
+        raise AssertionError('live startup accepted an unmanaged redeemable leg')
+    assert calls == [], calls
+    assert cleanup == ['startup_scope_refused'], cleanup
+
+
+@_isolated_runtime_config
+def test_live_startup_failure_before_audit_cancels_managed_orders(
+        monkeypatch, tmp_path):
+    state_path = tmp_path / 'live-state.json'
+    ledger_path = tmp_path / 'live-ledger.jsonl'
+    cleanup = []
+
+    class Client:
+        pass
+
+    monkeypatch.setattr(lc, 'live_profile_config_status',
+                        lambda *a, **k: (True, ''))
+    monkeypatch.setattr(lc, 'paper_config_status',
+                        lambda *a, **k: (True, ''))
+    monkeypatch.setattr(lc, 'live_forward_gate_status',
+                        lambda *a, **k: (True, ''))
+    monkeypatch.setattr(lc, 'conclusion_ready', lambda *a, **k: (True, ''))
+    monkeypatch.setattr(live, 'require_live_unlocked', lambda: None)
+    monkeypatch.setattr(live, 'build_client', lambda *a, **k: Client())
+    monkeypatch.setattr(live, '_funder', lambda _c: '0xwallet')
+    monkeypatch.setattr(live, 'fetch_settlement_positions',
+                        lambda *a, **k: [])
     monkeypatch.setattr(
         live, 'collect_account_snapshot',
         lambda *a, **k: dict(user='0xwallet', positions=[], open_orders=[],
                              balance=1_000_000, collateral_usd=1000.0))
     monkeypatch.setattr(live, 'baseline_trade_cursor', lambda *a, **k: None)
-    monkeypatch.setattr(live, 'process_fill_batch', lambda *a, **k: dict(
-        fills=[], pending=[], failed=[], protected=True, ledger_error=None))
+    monkeypatch.setattr(
+        live, 'process_fill_batch',
+        lambda *a, **k: (_ for _ in ()).throw(RuntimeError('fill recovery failed')))
+    monkeypatch.setattr(
+        live, 'cancel_open_orders_for_tokens',
+        lambda client, tokens, **kwargs: (
+            cleanup.append(kwargs.get('reason')), 0, True)[1:])
+
+    try:
+        lc.main(['--profile', 'b', '--state-path', str(state_path),
+                 '--ledger-path', str(ledger_path), '--no-prewarm',
+                 '--live', '--confirm-live'])
+    except RuntimeError as exc:
+        assert 'fill recovery failed' in str(exc)
+    else:
+        raise AssertionError('startup failure was swallowed')
+    assert cleanup == ['startup_failed'], cleanup
+
+
+@_isolated_runtime_config
+def test_live_startup_audit_failure_cancels_managed_orders(
+        monkeypatch, tmp_path):
+    state_path = tmp_path / 'live-state.json'
+    ledger_path = tmp_path / 'live-ledger.jsonl'
+    cancels = []
+    fill_calls = []
+
+    class Client:
+        pass
+
+    monkeypatch.setattr(lc, 'live_profile_config_status',
+                        lambda *a, **k: (True, ''))
+    monkeypatch.setattr(lc, 'paper_config_status',
+                        lambda *a, **k: (True, ''))
+    monkeypatch.setattr(lc, 'live_forward_gate_status',
+                        lambda *a, **k: (True, ''))
+    monkeypatch.setattr(lc, 'conclusion_ready', lambda *a, **k: (True, ''))
+    monkeypatch.setattr(live, 'require_live_unlocked', lambda: None)
+    monkeypatch.setattr(live, 'build_client', lambda *a, **k: Client())
+    monkeypatch.setattr(live, '_funder', lambda _c: '0xwallet')
+    monkeypatch.setattr(live, 'fetch_settlement_positions',
+                        lambda *a, **k: [])
+    monkeypatch.setattr(
+        live, 'collect_account_snapshot',
+        lambda *a, **k: dict(user='0xwallet', positions=[], open_orders=[],
+                             balance=1_000_000, collateral_usd=1000.0))
+    monkeypatch.setattr(live, 'baseline_trade_cursor', lambda *a, **k: None)
+    monkeypatch.setattr(live, 'process_fill_batch', lambda *a, **k: (
+        fill_calls.append(dict(k)), dict(
+            fills=[], pending=[], failed=[], protected=True,
+            ledger_error=None))[1])
     monkeypatch.setattr(live, 'record_live_settlements', lambda *a, **k: {})
     monkeypatch.setattr(live, 'audit_live_account', lambda *a, **k: dict(
         ok=False, errors=['synthetic audit failure']))
@@ -2196,6 +2679,7 @@ def test_live_startup_audit_failure_cancels_managed_orders(
     else:
         raise AssertionError('live startup accepted a failed audit')
     assert cancels and cancels[0][1] == 'startup_audit_failed', cancels
+    assert fill_calls and fill_calls[0].get('commit') is False, fill_calls
 
 
 @_isolated_runtime_config
@@ -2222,6 +2706,8 @@ def test_live_single_cycle_starts_heartbeat_and_always_shuts_down(
     monkeypatch.setattr(live, 'require_live_unlocked', lambda: None)
     monkeypatch.setattr(live, 'build_client', lambda *a, **k: Client())
     monkeypatch.setattr(live, '_funder', lambda _c: '0xwallet')
+    monkeypatch.setattr(live, 'fetch_settlement_positions',
+                        lambda *a, **k: [])
     monkeypatch.setattr(
         live, 'collect_account_snapshot',
         lambda *a, **k: dict(user='0xwallet', positions=[], open_orders=[],

@@ -19,7 +19,14 @@ orders are disabled by default and require all operator gates below.
 - if the token-wide protective cancel fails, cancel all managed orders and
   verify the result before advancing the fill cursor; otherwise the cursor is
   held back and placement stays blocked;
+- cancellation is never skipped just because a ledger write fails.  The desk
+  performs the exchange cancel, verifies the affected order ids are no longer
+  in the open-order listing, and keeps placement blocked when the durable
+  evidence could not be written;
 - confirmed-fill detection from the account-trades feed;
+- the account-trades poll uses the official Unix-timestamp `after` filter from
+  the oldest non-terminal cursor; pending rows hold that cursor back, so
+  out-of-order confirmations are not lost as history grows;
 - an authenticated user-stream wake-up (`UserSpec`) shortens fill detection
   latency: a trade event, a `MATCHED` order event, or a positive
   `size_matched` wakes the desk immediately.  Fill protection runs before the
@@ -27,6 +34,11 @@ orders are disabled by default and require all operator gates below.
   local tape.  The websocket is only a wake-up signal: the account-trades feed
   remains authoritative, a dropped stream falls back to the 30-second poll, and
   `--no-fill-ws` disables the stream explicitly;
+- websocket events also carry a protection-only signal (asset, side, size,
+  price, event id).  The desk cancels the opposite quote and blocks placement
+  immediately, then waits for the REST account-trade row to cover that exact
+  order/trade id before clearing the guard.  A websocket event never books P&L;
+  if REST never confirms it, the desk stays blocked instead of guessing;
 - a pending `MATCHED`/`MINED` trade blocks new placement until it reaches
   `CONFIRMED`; opposite orders that would make the pair cost exceed
   `1 - min_edge` are cancelled immediately, while pair-cap-safe opposite orders
@@ -70,16 +82,32 @@ orders are disabled by default and require all operator gates below.
   post-sell position reconciliation;
 - pUSD collateral guard: new BUY intents are capped to the wallet's available
   pUSD, and placement stops rather than relying on paper-only cash reuse;
+- preflight reads both the CLOB collateral balance and the on-chain pUSD
+  `balanceOf(wallet)`; a CLOB balance above the on-chain balance fails the
+  check, so the live cash guard cannot silently overstate usable collateral.
+  For a live profile with a required collateral amount, an RPC/unknown
+  approval or balance read fails closed instead of declaring the account ready;
 - startup and on-demand reconciliation against wallet positions, account
   trades, open orders and activity; startup refuses OPEN positions/orders
   outside the persisted managed-token scope instead of silently ignoring them.
-  If the startup audit itself fails, the desk cancels its managed resting orders
-  before refusing to enter the loop;
+  Resolved `REDEEMABLE`/`REDEEMABLE_LOST` legs are scope-checked too, so a
+  manual resolved leg cannot be left permanently unredeemed while the desk
+  claims live/paper parity;
+  If any startup step fails before the loop begins (scope check, trade
+  baseline, fill recovery, settlement read, state save, or audit), the desk
+  cancels its managed resting orders before re-raising.  Unmanaged wallet
+  assets are never touched;
 - first-run trade baseline starts at the oldest non-terminal
   `MATCHED`/`MINED`/`RETRYING` trade and marks only terminal history as seen;
   an older pending trade can therefore confirm later without being skipped;
+- startup fill recovery deliberately leaves the fill cursor uncommitted; the
+  first loop cycle re-detects the same fill and advances it only after the
+  wallet position view reflects the change;
 - pending merge/redeem transactions are reconciled from wallet activity when
   possible; otherwise new placement stays blocked until confirmation.
+- a terminal on-chain revert is recorded as `*_failed`, not as an eternal
+  pending transaction.  The next cycle can retry from fresh wallet balances;
+  timeouts and unknown submission outcomes remain pending and block placement.
 - order-heartbeat safety on live loops: SDK 0.14+ sends an authenticated
   heartbeat every four seconds; eight seconds without a success blocks new
   placement, and the server-side ten-second deadline is the crash cancel-all
@@ -286,13 +314,24 @@ Do not rely on an old assumption that merge/redeem pays USDC.  The authoritative
 source is the current protocol documentation (Positions & Tokens: merge/redeem
 to pUSD) and the SDK's merge/redeem route, not historical notes in this repo.
 
-`run_cycle` reads the pUSD collateral balance every cycle and caps new BUY
-intents to it.  If the planner wants more than the available pUSD, it drops
-those intents (planner order preserved) and records a `collateral_guard` event.
-If the balance is unknown it places no new BUY orders and does not reconcile
-(cancel/replace) existing orders on a transient read failure.  A known zero
-balance trims the target to zero, so stale managed BUY orders are cancelled.
-Fills, merge, redeem and protective cancels continue in both cases.
+`run_cycle` reads the pUSD collateral balance and the open-order snapshot every
+cycle.  A resting BUY reserves `(original_size - size_matched) * price` against
+that balance.  The cash planner uses the same snapshot as `reconcile`, counts
+open BUY orders outside this desk's managed token set, and does not double-count
+a managed target order that will remain resting.  Stale managed orders are
+cancelled by `reconcile` before placement, so their reservation is freed rather
+than charged to the new target.
+
+If the planner wants more than the remaining pUSD, it drops those intents
+(planner order preserved) and records a `collateral_guard` event with
+`resting_buy_usd`, `unmanaged_resting_usd`, `available_for_target`, and
+`cash_reserved`.  If the balance or open-order snapshot is unknown, it places no
+new BUY orders and does not reconcile (cancel/replace) existing orders on a
+transient read failure.  A known zero balance trims the target to zero, so stale
+managed BUY orders are cancelled.  Fills, merge, redeem and protective cancels
+continue in both cases.  The same guard is applied even when the caller does not
+supply a ledger object; an unknown balance or order snapshot is never treated as
+unlimited cash.
 
 Operationally, watch `collateral_usd` and `cash_guard_ok` in the cycle JSON.
 When `cash_guard_ok` is false, inspect the pUSD balance and any pending

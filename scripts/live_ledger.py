@@ -660,36 +660,52 @@ def _pending_transactions(ledger, activity_txs=None):
     append the confirmation explicitly).
     """
     activity_txs = set(activity_txs or ())
+    all_events = ledger.events()
+    event_index = {event.get('event_id'): i
+                   for i, event in enumerate(all_events)}
     pending = []
     seen = set()
     for base in ('merge', 'redeem'):
-        confirmed_txs, confirmed_conditions = set(), {}
-        for event in ledger.events(base + '_confirmed'):
+        confirmed_txs, confirmed_conditions = {}, {}
+        failed_txs, failed_conditions = {}, {}
+        for idx, event in enumerate(all_events):
+            kind = event.get('kind')
+            if kind not in (base + '_confirmed', base + '_failed'):
+                continue
             data = event.get('data') or {}
-            if data.get('tx_hash'):
-                confirmed_txs.add(data['tx_hash'])
-            if data.get('condition_id'):
-                cond = str(data['condition_id'])
-                confirmed_conditions[cond] = max(
-                    confirmed_conditions.get(cond, 0.0),
-                    float(event.get('ts') or 0.0))
-        for event in (ledger.events(base + '_submitted')
-                      + ledger.events(base + '_pending')):
+            tx = data.get('tx_hash')
+            cond = data.get('condition_id')
+            target_txs = (confirmed_txs if kind == base + '_confirmed'
+                          else failed_txs)
+            target_conditions = (confirmed_conditions
+                                 if kind == base + '_confirmed'
+                                 else failed_conditions)
+            if tx:
+                target_txs[str(tx)] = max(target_txs.get(str(tx), -1), idx)
+            if cond:
+                key = str(cond)
+                target_conditions[key] = max(
+                    target_conditions.get(key, -1), idx)
+        for event in all_events:
+            if event.get('kind') not in (base + '_submitted',
+                                         base + '_pending'):
+                continue
+            idx = event_index.get(event.get('event_id'), -1)
             data = event.get('data') or {}
             tx = data.get('tx_hash')
             condition_id = data.get('condition_id')
-            identity = (base, tx, data.get('condition_id'))
-            event_ts = float(event.get('ts') or 0.0)
+            identity = (base, tx, condition_id)
+            cond_key = str(condition_id) if condition_id else None
             if (identity in seen
-                    or (tx and tx in confirmed_txs)
-                    or (condition_id
-                        and str(condition_id) in confirmed_conditions
-                        and event_ts <= confirmed_conditions[str(condition_id)] + 1e-9)):
+                    or (tx and confirmed_txs.get(str(tx), -1) > idx)
+                    or (cond_key and confirmed_conditions.get(cond_key, -1) > idx)
+                    or (tx and failed_txs.get(str(tx), -1) > idx)
+                    or (cond_key and failed_conditions.get(cond_key, -1) > idx)):
                 continue
             seen.add(identity)
             pending.append(dict(
                 kind=base, tx_hash=tx,
-                condition_id=data.get('condition_id'),
+                condition_id=condition_id,
                 amount=data.get('amount'),
                 extra=data.get('extra') or {},
                 in_wallet_activity=bool(tx and tx in activity_txs)))

@@ -108,6 +108,15 @@ def allowance(token, owner, spender):
     if not res or res == '0x': return None
     return int(res, 16)
 
+
+def erc20_balance(token, owner):
+    """ERC-20 balanceOf(owner) in raw base units, or None on RPC failure."""
+    data = '0x' + _keccak(b"balanceOf(address)").hex()[:8] + \
+           owner[2:].rjust(64, '0')
+    res = rpc("eth_call", [{"to": token, "data": data}, "latest"]).get('result')
+    if not res or res == '0x': return None
+    return int(res, 16)
+
 def is_approved_for_all(owner, operator, ctf=CTF_ADDR):
     """ERC-1155 isApprovedForAll(owner, operator) -> bool, or None on RPC failure."""
     data = '0x' + _keccak(b"isApprovedForAll(address,address)").hex()[:8] + \

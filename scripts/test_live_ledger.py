@@ -314,6 +314,9 @@ class _FlattenClient:
     def cancel_orders(self, *, order_ids):
         self.calls.append(('cancel', list(order_ids)))
         if self.cancel_ok:
+            wanted = {str(x) for x in order_ids}
+            self.open_orders = [o for o in self.open_orders
+                                if str(o.id) not in wanted]
             return dict(canceled=tuple(order_ids), not_canceled={})
         return dict(canceled=(), not_canceled={x: 'refused' for x in order_ids})
 
@@ -1067,6 +1070,56 @@ def test_pending_merge_recovery_uses_activity_amount_for_pnl():
         assert confirmed['amount'] == 6.0
         assert abs(confirmed['extra']['actual_pnl'] - 0.6) < 1e-12
         assert abs(result['realized']['merge_pnl'] - 0.6) < 1e-12
+
+
+def test_terminal_transaction_failure_is_not_pending_and_retry_is_visible():
+    with tempfile.TemporaryDirectory() as td:
+        ledger = ll.LiveLedger(os.path.join(td, 'ledger.jsonl'),
+                               wallet='0xw', profile='p')
+        ledger.record_transaction(
+            'merge_submitted', condition_id='0xc', tx_hash='0xbad',
+            amount=5, cycle=1)
+        ledger.record_transaction(
+            'merge_failed', condition_id='0xc', tx_hash='0xbad',
+            amount=5, cycle=1, error='reverted')
+        assert ll.pending_transactions(ledger) == []
+
+        # A new submission after the terminal failure must be retried, even
+        # though it targets the same condition.
+        ledger.record_transaction(
+            'merge_submitted', condition_id='0xc', tx_hash='0xretry',
+            amount=5, cycle=2)
+        pending = ll.pending_transactions(ledger)
+        assert len(pending) == 1 and pending[0]['tx_hash'] == '0xretry', pending
+
+        ledger.record_transaction(
+            'merge_confirmed', condition_id='0xc', tx_hash='0xretry',
+            amount=5, cycle=2)
+        assert ll.pending_transactions(ledger) == []
+
+
+def test_record_tx_event_classifies_terminal_revert_as_failed():
+    from polymarket.errors import TransactionFailedError
+
+    class RpcRevert(TransactionFailedError):
+        pass
+
+    class Handle:
+        transaction_hash = '0xbad'
+
+        def wait(self):
+            # The class name deliberately differs from TransactionFailedError;
+            # classification must use isinstance(), not a string comparison.
+            raise RpcRevert('reverted on chain')
+
+    with tempfile.TemporaryDirectory() as td:
+        ledger = ll.LiveLedger(os.path.join(td, 'ledger.jsonl'),
+                               wallet='0xw', profile='p')
+        tx, confirmed = live._record_tx_event(
+            ledger, 'merge', '0xc', Handle(), cycle=1, amount=5)
+        assert tx == '0xbad' and confirmed is False
+        assert ledger.events('merge_failed')
+        assert ll.pending_transactions(ledger) == []
 
 
 def test_protective_cancel_fallback_cancels_all_managed_orders():

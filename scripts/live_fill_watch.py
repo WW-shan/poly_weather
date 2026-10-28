@@ -7,6 +7,7 @@ and the next fill-protection pass.  A dropped websocket therefore degrades to
 the existing polling path; it can never create a fill by itself.
 """
 import asyncio
+import contextlib
 import inspect
 import threading
 import time
@@ -38,16 +39,57 @@ def is_fill_signal(event):
     window.  Order events wake when the exchange reports a match or a positive
     matched size.  Other order updates are ignored to avoid a wake-up storm.
     """
+    return normalize_fill_signal(event) is not None
+
+
+def normalize_fill_signal(event):
+    """Convert an SDK user event into a protection-only signal.
+
+    The signal is deliberately not a ledger fill.  It carries enough fields to
+    cancel the opposite quote and block placement until the authoritative
+    account-trades endpoint confirms the trade.
+    """
     kind = str(_field(event, 'type', '') or '').lower()
-    if kind == 'trade':
-        return True
-    if kind != 'order':
-        return False
     payload = _field(event, 'payload', {})
-    status = str(_field(payload, 'status', '') or '').upper()
-    if status in _FILL_ORDER_STATUSES:
-        return True
-    return _number(_field(payload, 'size_matched', 0.0)) > 1e-12
+    asset = _field(payload, 'asset_id', _field(payload, 'token_id'))
+    condition = _field(payload, 'condition_id', _field(payload, 'market'))
+    side = str(_field(payload, 'side', '') or '').upper()
+    price = _number(_field(payload, 'price', 0.0))
+    if kind == 'trade':
+        size = _number(_field(payload, 'size', 0.0))
+        status = str(_field(payload, 'status', '') or '').upper()
+        ident = _field(payload, 'id', _field(payload, 'trade_id'))
+        matched_at = _number(_field(payload, 'matched_at', 0.0))
+        signal_kind = 'trade'
+    elif kind == 'order':
+        status = str(_field(payload, 'status', '') or '').upper()
+        size = _number(_field(payload, 'size_matched', 0.0))
+        if status not in _FILL_ORDER_STATUSES and size <= 1e-12:
+            return None
+        ident = _field(payload, 'id', _field(payload, 'order_id'))
+        matched_at = _number(_field(payload, 'timestamp', 0.0))
+        signal_kind = 'order'
+    else:
+        return None
+    if not asset or not condition or side not in ('BUY', 'SELL'):
+        return None
+    if size < 0.0 or price < 0.0 or price > 1.0:
+        return None
+    if signal_kind == 'order' and status not in _FILL_ORDER_STATUSES and size <= 1e-12:
+        return None
+    if signal_kind == 'trade' and size <= 1e-12:
+        return None
+    return dict(
+        kind=signal_kind,
+        signal_id=None if ident is None else str(ident),
+        asset_id=str(asset),
+        condition_id=str(condition),
+        side=side,
+        size=size,
+        price=price,
+        status=status or None,
+        matched_at=matched_at or None,
+    )
 
 
 class FillWatcher:
@@ -69,10 +111,14 @@ class FillWatcher:
         self._ready = threading.Event()
         self._thread = None
         self._lock = threading.Lock()
+        self._loop = None
+        self._stop_async = None
         self._last_error = None
         self._last_signal_ts = None
         self._signals = 0
         self._connections = 0
+        self._signal_queue = []
+        self._signal_keys = set()
 
     @property
     def ready(self):
@@ -95,6 +141,7 @@ class FillWatcher:
                 running=bool(self._thread and self._thread.is_alive()),
                 signals=self._signals,
                 connections=self._connections,
+                queued=len(self._signal_queue),
                 last_signal_ts=self._last_signal_ts,
                 last_error=self._last_error,
             )
@@ -115,9 +162,41 @@ class FillWatcher:
     def consume(self):
         self._wake.clear()
 
+    def drain_signals(self):
+        """Return and clear pending protection signals."""
+        with self._lock:
+            out = list(self._signal_queue)
+            self._signal_queue.clear()
+        self._wake.clear()
+        return out
+
+    def _push_signal(self, signal):
+        key = (signal['kind'], signal.get('signal_id'),
+               signal.get('asset_id'), round(float(signal['size']), 8),
+               signal.get('status'))
+        with self._lock:
+            if key in self._signal_keys:
+                return
+            self._signal_keys.add(key)
+            if len(self._signal_keys) > 4096:
+                self._signal_keys = set(list(self._signal_keys)[-2048:])
+            self._signal_queue.append(signal)
+            if len(self._signal_queue) > 256:
+                del self._signal_queue[:-256]
+            self._signals += 1
+            self._last_signal_ts = time.time()
+        self._wake.set()
+
     def stop(self, timeout_s=5.0):
         self._stop.set()
         self._wake.set()
+        loop = self._loop
+        stop_async = self._stop_async
+        if loop is not None and stop_async is not None:
+            try:
+                loop.call_soon_threadsafe(stop_async.set)
+            except RuntimeError:
+                pass
         thread = self._thread
         if thread is not None:
             thread.join(timeout=max(0.1, float(timeout_s)))
@@ -160,9 +239,14 @@ class FillWatcher:
 
     async def _main(self):
         backoff = self.reconnect_s
+        self._loop = asyncio.get_running_loop()
+        self._stop_async = asyncio.Event()
+        if self._stop.is_set():
+            self._stop_async.set()
         while not self._stop.is_set():
             client = None
             handle = None
+            close_task = None
             try:
                 client = await self._make_client()
                 handle = client.subscribe(self._make_spec())
@@ -172,15 +256,15 @@ class FillWatcher:
                     self._connections += 1
                     self._last_error = None
                 self._ready.set()
+                close_task = asyncio.create_task(
+                    self._close_on_stop(handle))
                 async for event in handle:
                     if self._stop.is_set():
                         break
-                    if not is_fill_signal(event):
+                    signal = normalize_fill_signal(event)
+                    if signal is None:
                         continue
-                    with self._lock:
-                        self._signals += 1
-                        self._last_signal_ts = time.time()
-                    self._wake.set()
+                    self._push_signal(signal)
                 backoff = self.reconnect_s
             except asyncio.CancelledError:
                 raise
@@ -190,6 +274,10 @@ class FillWatcher:
                             str(exc)[:160])
             finally:
                 self._ready.clear()
+                if close_task is not None:
+                    close_task.cancel()
+                    with contextlib.suppress(asyncio.CancelledError):
+                        await close_task
                 if handle is not None:
                     close = getattr(handle, 'close', None)
                     if callable(close):
@@ -214,3 +302,23 @@ class FillWatcher:
             while not self._stop.is_set() and time.monotonic() < deadline:
                 await asyncio.sleep(min(0.1, max(0.0, deadline - time.monotonic())))
             backoff = min(self.max_reconnect_s, backoff * 2.0)
+
+    async def _close_on_stop(self, handle):
+        """Close the stream as soon as ``stop()`` is requested.
+
+        ``async for`` can otherwise sit in a blocking read forever.  Closing the
+        handle from the same event loop unblocks it without relying on the
+        thread join timeout in ``stop()``.
+        """
+        await self._stop_async.wait()
+        close = getattr(handle, 'close', None)
+        if not callable(close):
+            return
+        try:
+            result = close()
+            if inspect.isawaitable(result):
+                await result
+        except Exception as exc:
+            self._set_error(exc)
+            self.logger('fill websocket close error:', type(exc).__name__,
+                        str(exc)[:160])

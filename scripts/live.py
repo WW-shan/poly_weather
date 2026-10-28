@@ -37,7 +37,7 @@ What it does per cycle (same quoting logic as shadow.py):
 All traffic goes through the SOCKS5 proxy (ALL_PROXY env), because this host
 blackholes *.polymarket.com.
 """
-import os, sys, json, math, time, argparse
+import os, sys, json, math, time, argparse, inspect
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ctf                 # CTF/NegRiskAdapter constants + wcol position ids
 import exchange_v2 as x2   # independent on-chain-verified v2 order reference
@@ -138,6 +138,29 @@ def sdk_items(res):
         else:
             out.append(r)
     return out
+
+
+def _list_account_trades(client, after=None):
+    """List account trades, using the API timestamp filter when supported.
+
+    The live cursor is held at the oldest non-terminal trade.  Querying from
+    ``after - 1`` therefore keeps out-of-order pending confirmations visible
+    while avoiding a full-history download on every 30-second cycle.  Fakes and
+    older clients without the keyword keep the unfiltered behavior.
+    """
+    call = client.list_account_trades
+    kwargs = {}
+    if after is not None:
+        try:
+            params = inspect.signature(call).parameters.values()
+            accepts = ('after' in inspect.signature(call).parameters
+                       or any(p.kind == inspect.Parameter.VAR_KEYWORD
+                              for p in params))
+        except (TypeError, ValueError):
+            accepts = True
+        if accepts:
+            kwargs['after'] = str(int(after))
+    return sdk_items(call(**kwargs))
 
 
 def fetch_positions(client, user=None, page_size=100, tokens=None):
@@ -529,7 +552,7 @@ def baseline_trade_cursor(client, ledger, state):
             or ledger.latest('trade_baseline')):
         return ledger.recover_state(state)
     try:
-        trades = sdk_items(client.list_account_trades())
+        trades = _list_account_trades(client)
     except Exception as exc:
         raise RuntimeError(
             'cannot establish account-trade baseline; refusing to guess '
@@ -572,16 +595,17 @@ def audit_live_account(client, ledger, state, cycle=None, start_ts=None,
     positions = snapshot['positions']
     open_orders = snapshot['open_orders']
     try:
-        trades = sdk_items(client.list_account_trades())
+        if start_ts is None:
+            start_ts = ledger.first_ts()
+        if start_ts is None:
+            # An empty ledger has no live history to audit.  Do not treat the
+            # wallet's entire historical trade feed as missing ledger events.
+            start_ts = time.time()
+        after = max(0, int(float(start_ts)) - 1) if start_ts else None
+        trades = _list_account_trades(client, after=after)
     except Exception as exc:
         raise RuntimeError('audit cannot list account trades') from exc
     activities = None
-    if start_ts is None:
-        start_ts = ledger.first_ts()
-    if start_ts is None:
-        # An empty ledger has no live history to audit.  Do not treat the
-        # wallet's entire historical trade feed as missing ledger events.
-        start_ts = time.time()
     try:
         kwargs = dict(user=user, activity_types=('TRADE', 'MERGE', 'REDEEM'),
                       page_size=100)
@@ -965,7 +989,8 @@ def detect_new_fills(client, st, advance=True, return_pending=False,
         # SDK returns a Paginator whose __iter__ yields Page objects -- unwrap
         # to items, else NO fill is ever seen and §36 (cancel the opposite leg)
         # silently never fires.
-        trades = sdk_items(client.list_account_trades())
+        after = max(0, int(float(since)) - 1) if float(since) > 0 else None
+        trades = _list_account_trades(client, after=after)
     except Exception as e:
         print("  list_account_trades error:", type(e).__name__, str(e)[:120])
         # Returning [] here is indistinguishable from "no new fills" and would
@@ -1320,34 +1345,81 @@ def _order_key(o):
     return (str(tok), round(float(px or 0), 4))
 
 
-def _remaining(o):
-    """Shares still resting on an open order.
+def _remaining_strict(o):
+    """Shares still resting on an open order, or None if the row is unusable.
 
     The SDK's OpenOrder carries ``original_size`` and ``size_matched``; a
     partial fill leaves ``remaining = original - matched``.  Older fakes may
-    carry ``remaining_size`` or ``size`` directly.
+    carry ``remaining_size`` or ``size`` directly.  A malformed field must not
+    be interpreted as zero: doing so could make the desk place a duplicate
+    quote or understate resting collateral.
     """
-    v = getattr(o, 'remaining_size', None)
+    v = _g(o, 'remaining_size', default=None)
     if v is not None:
         try:
-            return max(0.0, float(v))
-        except (TypeError, ValueError):
-            pass
-    orig = getattr(o, 'original_size', None)
-    matched = getattr(o, 'size_matched', None)
+            out = float(v)
+        except (TypeError, ValueError, OverflowError):
+            return None
+        return max(0.0, out) if math.isfinite(out) else None
+    orig = _g(o, 'original_size', default=None)
     if orig is not None:
         try:
-            return max(0.0, float(orig) - float(matched or 0))
-        except (TypeError, ValueError):
-            pass
-    # Older clients expose only `size`; in that shape it IS the remainder.
-    v = getattr(o, 'size', None)
-    if v is not None:
+            orig = float(orig)
+        except (TypeError, ValueError, OverflowError):
+            return None
+        matched = _g(o, 'size_matched', default=None)
         try:
-            return max(0.0, float(v))
-        except (TypeError, ValueError):
-            pass
-    return 0.0
+            matched = 0.0 if matched is None else float(matched)
+        except (TypeError, ValueError, OverflowError):
+            return None
+        if not math.isfinite(orig) or not math.isfinite(matched):
+            return None
+        return max(0.0, orig - matched)
+    # Older clients expose only `size`; in that shape it IS the remainder.
+    v = _g(o, 'size', default=None)
+    if v is None:
+        return None
+    try:
+        out = float(v)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return max(0.0, out) if math.isfinite(out) else None
+
+
+def _remaining(o):
+    """Backward-compatible numeric remainder; unknown rows become zero."""
+    out = _remaining_strict(o)
+    return 0.0 if out is None else out
+
+
+def _is_buy_order(o):
+    return str(_g(o, 'side', default='BUY') or 'BUY').upper() == 'BUY'
+
+
+def resting_buy_collateral(open_orders, tokens=None):
+    """pUSD reserved by resting BUY orders, or None if a row is unusable.
+
+    The CLOB's available-order formula subtracts ``original_size -
+    size_matched`` for every open BUY from the wallet collateral balance.
+    This helper makes that reservation explicit and uses the same SDK fields
+    as ``reconcile``.  ``tokens`` restricts the calculation to a token set.
+    """
+    wanted = None if tokens is None else {str(token) for token in tokens
+                                           if token}
+    total = 0.0
+    for order in open_orders or ():
+        if not _is_buy_order(order):
+            continue
+        asset = _text_value(_g(order, 'asset_id', 'token_id', default=None))
+        if wanted is not None and asset not in wanted:
+            continue
+        price = _num(_g(order, 'price', default=None), None)
+        remaining = _remaining_strict(order)
+        if (price is None or remaining is None or not math.isfinite(price)
+                or price < 0.0 or price > 1.0):
+            return None
+        total += price * remaining
+    return total
 
 
 def _original_size(o):
@@ -1396,8 +1468,12 @@ def _cancel_ambiguous_batch(client, tokens, ledger=None, cycle=None):
     if not ids:
         return True
     if ledger is not None:
-        ledger.record_cancel_request(ids, cycle=cycle,
-                                     reason='ambiguous_order_batch')
+        try:
+            ledger.record_cancel_request(ids, cycle=cycle,
+                                         reason='ambiguous_order_batch')
+        except Exception as exc:
+            print('  ambiguous batch cleanup: ledger request failed:',
+                  type(exc).__name__, str(exc)[:120])
     try:
         response = client.cancel_orders(order_ids=ids)
     except Exception as exc:
@@ -1406,8 +1482,12 @@ def _cancel_ambiguous_batch(client, tokens, ledger=None, cycle=None):
         return False
     n, fails = cancel_result(response, expected=ids)
     if ledger is not None:
-        canceled = _g(response, 'canceled', default=()) or ()
-        ledger.record_cancel_result(ids, canceled, fails, cycle=cycle)
+        try:
+            canceled = _g(response, 'canceled', default=()) or ()
+            ledger.record_cancel_result(ids, canceled, fails, cycle=cycle)
+        except Exception as exc:
+            print('  ambiguous batch cleanup: ledger result failed:',
+                  type(exc).__name__, str(exc)[:120])
     if fails or n < len(ids):
         print('  ambiguous batch cleanup: cancel not confirmed:',
               len(fails), 'failure(s),', n, 'canceled')
@@ -1584,7 +1664,7 @@ def _place_order_intents(client, to_place, ledger=None, cycle=None):
 
 
 def reconcile(client, intents, live, managed=None, preserve_partial=False,
-              quote_meta=None, ledger=None, cycle=None):
+              quote_meta=None, ledger=None, cycle=None, open_orders=None):
     """Cancel unwanted resting orders and keep wanted quotes at full size.
 
     `managed` is the set of token ids this strategy owns.  When given, ONLY stale
@@ -1606,34 +1686,44 @@ def reconcile(client, intents, live, managed=None, preserve_partial=False,
     """
     if not live:
         return len(intents)
-    try:
-        open_orders = sdk_items(client.list_open_orders())
-    except Exception as e:
-        print("  list_open_orders error:", str(e)[:120])
-        # Treat the listing as UNKNOWN, not empty.  Assuming empty would place
-        # a second copy of every quote while the old orders may still be live.
-        print("  placement skipped: open-order state is unknown")
-        return 0
+    if open_orders is None:
+        try:
+            open_orders = sdk_items(client.list_open_orders())
+        except Exception as e:
+            print("  list_open_orders error:", str(e)[:120])
+            # Treat the listing as UNKNOWN, not empty.  Assuming empty would
+            # place a second copy of every quote while the old orders may still
+            # be live.
+            print("  placement skipped: open-order state is unknown")
+            return 0
+    else:
+        open_orders = list(open_orders)
     want = {_order_key(i): float(i['size']) for i in intents}
     min_size = float(CFG.get('min_size', 5) or 5)
-
-    def is_buy(order):
-        return str(_g(order, 'side', default='BUY') or 'BUY').upper() == 'BUY'
 
     stale = [o for o in open_orders
              if (managed is None or str(_g(o, 'asset_id', 'token_id',
                                            default='')) in managed)
-             and (not is_buy(o) or _order_key(o) not in want)]
+             and (not _is_buy_order(o) or _order_key(o) not in want)]
     # Remaining size per wanted quote (stale orders are being cancelled, so they
     # must not count toward the desired size).
     have, by_key = {}, {}
+    unknown_remaining = []
     for o in open_orders:
-        if not is_buy(o):
+        if not _is_buy_order(o):
             continue
         k = _order_key(o)
         if k in want:
-            have[k] = have.get(k, 0.0) + _remaining(o)
+            remaining = _remaining_strict(o)
+            if remaining is None:
+                unknown_remaining.append(o)
+                continue
+            have[k] = have.get(k, 0.0) + remaining
             by_key.setdefault(k, []).append(o)
+
+    if unknown_remaining:
+        print('  placement skipped: an open order has an invalid remaining size')
+        return 0
 
     to_cancel = list(stale)
     to_place = []                      # (intent, size)
@@ -1689,7 +1779,8 @@ def reconcile(client, intents, live, managed=None, preserve_partial=False,
             to_cancel.extend(by_key.get(k, []))
             to_place.append((it, desired))
 
-    unidentified = [o for o in to_cancel if not getattr(o, 'id', None)]
+    unidentified = [o for o in to_cancel
+                    if not _g(o, 'id', 'order_id', default=None)]
     if unidentified:
         print('  placement skipped: an order to cancel has no id')
         return 0
@@ -1697,24 +1788,36 @@ def reconcile(client, intents, live, managed=None, preserve_partial=False,
     # De-duplicate cancellations by order id.
     seen_ids, cancel_ids = set(), []
     for o in to_cancel:
-        oid = getattr(o, 'id', None)
+        oid = _g(o, 'id', 'order_id', default=None)
         if oid is not None and oid not in seen_ids:
             seen_ids.add(oid); cancel_ids.append(oid)
     cancel_failed = False
+    ledger_error = False
     if cancel_ids:
-        try:
-            if ledger is not None:
+        if ledger is not None:
+            try:
                 ledger.record_cancel_request(cancel_ids, cycle=cycle,
                                              reason='reconcile_stale')
+            except Exception as exc:
+                ledger_error = True
+                print('  ledger cancel request failed; cancelling anyway:',
+                      type(exc).__name__, str(exc)[:120])
+        try:
             response = client.cancel_orders(order_ids=cancel_ids)
             n, fails = cancel_result(response, expected=cancel_ids)
             if ledger is not None:
-                canceled = _g(response, 'canceled', default=()) or ()
-                ledger.record_cancel_result(cancel_ids, canceled, fails,
-                                            cycle=cycle)
+                try:
+                    canceled = _g(response, 'canceled', default=()) or ()
+                    ledger.record_cancel_result(cancel_ids, canceled, fails,
+                                                cycle=cycle)
+                except Exception as exc:
+                    ledger_error = True
+                    print('  ledger cancel result failed:',
+                          type(exc).__name__, str(exc)[:120])
             note = f"; {len(fails)} REFUSED ({list(fails.values())[:2]})" if fails else ""
             print(f"  cancelled {n}/{len(cancel_ids)} orders{note}")
-            cancel_failed = bool(fails) or n < len(cancel_ids)
+            cancel_failed = (bool(fails) or n < len(cancel_ids)
+                             or ledger_error)
         except Exception as e:
             print("  cancel error:", str(e)[:120])
             cancel_failed = True
@@ -1926,18 +2029,40 @@ def cancel_orders_for_conditions(client, conditions, ledger=None, cycle=None,
         order_ids.append(str(oid))
     try:
         if ledger is not None:
-            ledger.record_cancel_request(order_ids, cycle=cycle, reason=reason)
+            try:
+                ledger.record_cancel_request(order_ids, cycle=cycle,
+                                             reason=reason)
+            except Exception as ledger_exc:
+                print(f'{reason}: ledger cancel request failed:',
+                      type(ledger_exc).__name__, str(ledger_exc)[:120])
         response = client.cancel_orders(order_ids=order_ids)
         n, fails = cancel_result(response, expected=order_ids)
         if ledger is not None:
-            canceled = _g(response, 'canceled', default=()) or ()
-            ledger.record_cancel_result(order_ids, canceled, fails, cycle=cycle)
+            try:
+                canceled = _g(response, 'canceled', default=()) or ()
+                ledger.record_cancel_result(order_ids, canceled, fails,
+                                            cycle=cycle)
+            except Exception as ledger_exc:
+                print(f'{reason}: ledger cancel result failed:',
+                      type(ledger_exc).__name__, str(ledger_exc)[:120])
     except Exception as e:
         print("merge: pre-merge cancel error:", type(e).__name__, str(e)[:120])
         return 0, False
     if fails or n < len(order_ids):
         print(f"merge: pre-merge cancel not confirmed ({n}/{len(order_ids)}; "
               f"{list(fails.values())[:2]}); NOT merging")
+        return n, False
+    try:
+        remaining = [o for o in sdk_items(client.list_open_orders())
+                     if str(_g(o, 'id', 'order_id', default=''))
+                     in set(order_ids)]
+    except Exception as e:
+        print("merge: pre-merge cancel verification failed:",
+              type(e).__name__, str(e)[:120])
+        return n, False
+    if remaining:
+        print(f"merge: pre-merge cancel not reflected in open orders "
+              f"({len(remaining)} still visible); NOT merging")
         return n, False
     print(f"merge: cancelled {n} resting order(s) on {len(want)} condition(s)")
     return n, True
@@ -1967,18 +2092,45 @@ def cancel_open_orders_for_tokens(client, tokens, ledger=None, cycle=None,
         order_ids.append(str(oid))
     if not order_ids:
         return 0, True
-    try:
-        if ledger is not None:
+    ledger_ok = True
+    if ledger is not None:
+        try:
             ledger.record_cancel_request(order_ids, cycle=cycle, reason=reason)
+        except Exception as exc:
+            ledger_ok = False
+            print(f'{reason}: ledger cancel request failed; cancelling anyway:',
+                  type(exc).__name__, str(exc)[:120])
+    try:
         response = client.cancel_orders(order_ids=order_ids)
-        n, fails = cancel_result(response, expected=order_ids)
-        if ledger is not None:
-            canceled = _g(response, 'canceled', default=()) or ()
-            ledger.record_cancel_result(order_ids, canceled, fails, cycle=cycle)
-        return n, not fails and n == len(order_ids)
     except Exception as exc:
         print(f'{reason}: cancel error:', type(exc).__name__, str(exc)[:120])
         return 0, False
+    n, fails = cancel_result(response, expected=order_ids)
+    if ledger is not None:
+        try:
+            canceled = _g(response, 'canceled', default=()) or ()
+            ledger.record_cancel_result(order_ids, canceled, fails, cycle=cycle)
+        except Exception as exc:
+            ledger_ok = False
+            print(f'{reason}: ledger cancel result failed:',
+                  type(exc).__name__, str(exc)[:120])
+    if fails or n < len(order_ids):
+        print(f'{reason}: cancel not confirmed ({n}/{len(order_ids)}; '
+              f'{list(fails.values())[:2]})')
+        return n, False
+    try:
+        wanted_ids = set(order_ids)
+        remaining = [o for o in sdk_items(client.list_open_orders())
+                     if str(_g(o, 'id', 'order_id', default='')) in wanted_ids]
+    except Exception as exc:
+        print(f'{reason}: cancel verification failed:',
+              type(exc).__name__, str(exc)[:120])
+        return n, False
+    if remaining:
+        print(f'{reason}: cancel not reflected in open orders; '
+              f'{len(remaining)} still visible')
+        return n, False
+    return n, ledger_ok
 
 
 def _tx_hash(value):
@@ -2005,27 +2157,42 @@ def _activity_amount_for_tx(client, activity_type, tx, condition_id=None):
     return None
 
 
+def _is_terminal_tx_error(exc):
+    """True only for the SDK's terminal on-chain transaction failure."""
+    try:
+        from polymarket.errors import TransactionFailedError
+    except ImportError:
+        return False
+    return isinstance(exc, TransactionFailedError)
+
+
 def _record_tx_event(ledger, kind, condition_id, handle, cycle, amount=None,
                      extra=None, client=None):
     """Record submitted and (when available) confirmed transaction evidence."""
-    if ledger is None:
-        return _tx_hash(handle), False
     submitted = _tx_hash(handle)
-    ledger.record_transaction(kind + '_submitted', condition_id=condition_id,
-                              tx_hash=submitted, amount=amount, cycle=cycle,
-                              extra=dict(extra or {}, handle=repr(handle)))
+    if ledger is not None:
+        ledger.record_transaction(
+            kind + '_submitted', condition_id=condition_id,
+            tx_hash=submitted, amount=amount, cycle=cycle,
+            extra=dict(extra or {}, handle=repr(handle)))
     wait = getattr(handle, 'wait', None)
     if not callable(wait):
         return submitted, False
     try:
         outcome = wait()
     except Exception as exc:
+        # A timeout is genuinely unknown and must stay pending.  A terminal
+        # on-chain revert is different: it will never appear in wallet activity,
+        # so recording it as pending would block the desk forever.  Record the
+        # terminal failure and let the next cycle retry from fresh balances.
+        terminal = _is_terminal_tx_error(exc)
+        state = 'failed' if terminal else 'pending'
         if ledger is not None:
             ledger.record_transaction(
-                kind + '_pending', condition_id=condition_id,
+                kind + '_' + state, condition_id=condition_id,
                 tx_hash=submitted, amount=amount, cycle=cycle,
                 error=f'{type(exc).__name__}: {exc}', extra=extra)
-        print(f'{kind} pending {str(condition_id)[:14]}:',
+        print(f'{kind} {state} {str(condition_id)[:14]}:',
               type(exc).__name__, str(exc)[:140])
         return submitted, False
     confirmed = _tx_hash(outcome) or submitted
@@ -2045,9 +2212,11 @@ def _record_tx_event(ledger, kind, condition_id, handle, cycle, amount=None,
                 event_extra['actual_pnl_basis'] = 'wallet_mergeable_avg'
             except (KeyError, TypeError, ValueError):
                 pass
-    ledger.record_transaction(kind + '_confirmed', condition_id=condition_id,
-                              tx_hash=confirmed, amount=event_amount, cycle=cycle,
-                              extra=event_extra)
+    if ledger is not None:
+        ledger.record_transaction(
+            kind + '_confirmed', condition_id=condition_id,
+            tx_hash=confirmed, amount=event_amount, cycle=cycle,
+            extra=event_extra)
     return confirmed, True
 
 
@@ -2194,8 +2363,8 @@ def print_merge_plan(inv, conds=None):
         print(f"  {cond[:14]}  {m:.2f} sets")
 
 
-def _settlement_groups(client, user, tokens=None):
-    """Final redeemable/lost positions grouped by condition."""
+def _settlement_rows(client, user):
+    """Raw REDEEMABLE_LOST/REDEEMABLE rows with their filter status."""
     rows = []
     # The data API's REDEEMABLE_LOST value is a FILTER, not the row status:
     # a zero-payout position still reports status=REDEEMABLE.  Query the lost
@@ -2208,6 +2377,18 @@ def _settlement_groups(client, user, tokens=None):
             raise RuntimeError(
                 f'{status} position listing failed: '
                 f'{type(exc).__name__}: {exc}') from exc
+    return rows
+
+
+def fetch_settlement_positions(client, user=None):
+    """Return all resolved positions that still need settlement/redeem."""
+    user = user or _funder(client)
+    return [row for row, _status in _settlement_rows(client, user)]
+
+
+def _settlement_groups(client, user, tokens=None):
+    """Final redeemable/lost positions grouped by condition."""
+    rows = _settlement_rows(client, user)
     groups = {}
     wanted = None if tokens is None else {str(token) for token in tokens if token}
     seen = set()
@@ -2966,6 +3147,15 @@ def cmd_preflight(client, required_collateral=None):
             ok = False
         print(f"  {label:<18}: {val}{mark}")
 
+    required_collateral = (None if required_collateral is None
+                           else float(required_collateral))
+    if (required_collateral is not None
+            and (not math.isfinite(required_collateral)
+                 or required_collateral < 0)):
+        row("collateral target", f"invalid {required_collateral!r}", False)
+        required_collateral = None
+    strict = required_collateral is not None
+
     row("signer (EOA)", getattr(client, 'signer', None))
     row("trading wallet", getattr(client, 'wallet', None))
     row("wallet type", getattr(client, 'wallet_type', None))
@@ -2983,8 +3173,12 @@ def cmd_preflight(client, required_collateral=None):
     try:
         appr = ctf.weather_approvals(wallet)
         for label, good in appr.items():
-            row(label, "ok" if good else ("RPC ?" if good is None else "MISSING"),
-                None if good is None else good)
+            if good is None and strict:
+                row(label, "RPC ? (required live check)", False)
+            else:
+                row(label, "ok" if good else
+                    ("RPC ?" if good is None else "MISSING"),
+                    None if good is None else good)
     except Exception as e:
         row("on-chain approvals", f"ERROR {type(e).__name__}: {str(e)[:80]}", False)
     try:
@@ -3006,13 +3200,7 @@ def cmd_preflight(client, required_collateral=None):
     except Exception as e:
         print("  SDK approvals     : ERROR", type(e).__name__, str(e)[:80])
 
-    required_collateral = (None if required_collateral is None
-                           else float(required_collateral))
-    if (required_collateral is not None
-            and (not math.isfinite(required_collateral)
-                 or required_collateral < 0)):
-        row("collateral target", f"invalid {required_collateral!r}", False)
-        required_collateral = None
+    usd = None
     try:
         ba = client.get_balance_allowance(asset_type='COLLATERAL')
         raw = float(_g(ba, 'balance', default=0) or 0)
@@ -3032,6 +3220,30 @@ def cmd_preflight(client, required_collateral=None):
     except Exception as e:
         row("collateral (pUSD)", f"ERROR {type(e).__name__}: {str(e)[:80]}", False)
 
+    if usd is not None:
+        try:
+            chain_raw = ctf.erc20_balance(ctf.PUSD_ADDR, wallet)
+        except Exception as e:
+            chain_raw = None
+            print(f"  {'on-chain pUSD':<18}: ERROR {type(e).__name__}: {str(e)[:80]}")
+        if chain_raw is None:
+            if strict:
+                row("on-chain pUSD", "UNKNOWN (RPC unavailable)", False)
+            else:
+                print(f"  {'on-chain pUSD':<18}: UNKNOWN (RPC unavailable; "
+                      "CLOB balance remains the placement guard)")
+        else:
+            chain_usd = chain_raw / 1e6
+            chain_enough = (required_collateral is None
+                            or chain_usd + 1e-6 >= required_collateral)
+            row("on-chain pUSD", f"{chain_usd:,.2f}", chain_enough)
+            if usd > chain_usd + 1e-6:
+                row("CLOB vs chain", f"CLOB {usd:,.2f} > chain {chain_usd:,.2f}",
+                    False)
+            else:
+                print(f"  {'CLOB vs chain':<18}: "
+                      f"CLOB {usd:,.2f} <= chain {chain_usd:,.2f}  OK")
+
     try:
         tok = str(json.load(open('data/tape/universe.json'))[0]['yes'])
         ba = client.get_balance_allowance(asset_type='CONDITIONAL', token_id=tok)
@@ -3043,11 +3255,11 @@ def cmd_preflight(client, required_collateral=None):
     try:
         print(f"  {'open orders':<18}: {len(sdk_items(client.list_open_orders()))}")
     except Exception as e:
-        print("  open orders       : ERROR", type(e).__name__, str(e)[:80])
+        row("open orders", f"ERROR {type(e).__name__}: {str(e)[:80]}", False)
     try:
         print(f"  {'positions':<18}: {len(sdk_items(client.list_positions(user=_funder(client))))}")
     except Exception as e:
-        print("  positions         : ERROR", type(e).__name__, str(e)[:80])
+        row("positions", f"ERROR {type(e).__name__}: {str(e)[:80]}", False)
 
     # settlement side: what this wallet could reclaim right now (read-only)
     for label, status in (("mergeable pairs", 'MERGEABLE'), ("redeemable", 'REDEEMABLE')):
@@ -3062,7 +3274,7 @@ def cmd_preflight(client, required_collateral=None):
                     pass
             print(f"  {label:<18}: {len(rows)} rows, ~${tot:,.2f} reclaimable")
         except Exception as e:
-            print(f"  {label:<18}: ERROR", type(e).__name__, str(e)[:80])
+            row(label, f"ERROR {type(e).__name__}: {str(e)[:80]}", False)
 
     print("=== VERDICT:",
           "READY to place post-only maker orders" if ok

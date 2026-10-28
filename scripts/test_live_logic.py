@@ -60,6 +60,9 @@ class FakeClient:
         return pag(*self.open_orders)
     def cancel_orders(self, *, order_ids):
         self.calls.append(('cancel_orders', list(order_ids)))
+        wanted = {str(x) for x in order_ids}
+        self.open_orders = [o for o in self.open_orders
+                            if str(getattr(o, 'id', '')) not in wanted]
         return {'canceled': tuple(order_ids), 'not_canceled': {}}
     def place_limit_order(self, **kw):
         if self.reject_next is not None:
@@ -278,8 +281,43 @@ def test_preflight_requires_profile_collateral(monkeypatch):
 
     monkeypatch.setattr(live.ctf, 'weather_approvals',
                         lambda wallet: {})
+    monkeypatch.setattr(live.ctf, 'erc20_balance',
+                        lambda token, wallet: 5_000_000_000)
     assert live.cmd_preflight(Client(999.0), required_collateral=1000.0) is False
     assert live.cmd_preflight(Client(1000.0), required_collateral=1000.0) is True
+    monkeypatch.setattr(live.ctf, 'erc20_balance',
+                        lambda token, wallet: 999_000_000)
+    assert live.cmd_preflight(Client(1000.0), required_collateral=1000.0) is False
+
+
+def test_preflight_fails_closed_when_required_rpc_is_unknown(monkeypatch):
+    class Client:
+        signer = '0xsigner'
+        wallet = '0xwallet'
+        wallet_type = 'POLY_PROXY'
+
+        def is_gasless_ready(self):
+            return True
+
+        def get_trading_approvals_state(self):
+            return types.SimpleNamespace(
+                is_fully_approved=True,
+                missing=types.SimpleNamespace(erc20=(), erc1155=()))
+
+        def get_balance_allowance(self, *, asset_type, token_id=None):
+            return dict(balance=1_000_000, allowances={})
+
+        def list_open_orders(self):
+            return pag()
+
+        def list_positions(self, **kw):
+            return pag()
+
+    monkeypatch.setattr(live.ctf, 'weather_approvals',
+                        lambda wallet: {'approval': None})
+    monkeypatch.setattr(live.ctf, 'erc20_balance',
+                        lambda token, wallet: None)
+    assert live.cmd_preflight(Client(), required_collateral=1000.0) is False
 
 
 def test_fill_and_settlement_scope_excludes_manual_wallet_rows():
@@ -438,6 +476,34 @@ def test_shutdown_cancel_is_scoped_to_managed_tokens():
         c, {'OURS'}, reason='shutdown_cancel')
     assert (n, confirmed) == (1, True)
     assert ('cancel_orders', ['our1']) in c.calls, c.calls
+
+
+def test_cancel_still_runs_when_ledger_writes_fail():
+    class BadLedger:
+        def record_cancel_request(self, *a, **k):
+            raise OSError('ledger disk full')
+
+        def record_cancel_result(self, *a, **k):
+            raise OSError('ledger disk full')
+
+    c = FakeClient(open_orders=[Order('OURS', 0.4, id='our1')])
+    n, confirmed = live.cancel_open_orders_for_tokens(
+        c, {'OURS'}, ledger=BadLedger(), reason='shutdown_cancel')
+    assert n == 1 and confirmed is False
+    assert c.open_orders == []
+    assert ('cancel_orders', ['our1']) in c.calls, c.calls
+
+
+def test_tx_waits_and_confirms_without_a_ledger():
+    class Handle:
+        transaction_hash = '0xsubmitted'
+
+        def wait(self):
+            return dict(transaction_hash='0xconfirmed')
+
+    tx, confirmed = live._record_tx_event(
+        None, 'merge', '0xc', Handle(), cycle=1)
+    assert confirmed is True and tx == '0xconfirmed'
 
 
 def test_unmanaged_wallet_scope_blocks_manual_positions_and_orders():
@@ -620,11 +686,11 @@ def test_merge_cancel_first_cancels_before_merge():
     class C(FakeClient):
         wallet = '0xW'
 
+        def __init__(self):
+            super().__init__(open_orders=[O(), OOther()])
+
         def list_positions(self, **kw):
             return pag(P())
-
-        def list_open_orders(self, **kw):
-            return pag(O(), OOther())
 
     c = C()
     n = live.merge_complete_sets(c, {}, cancel_first=True)
@@ -947,6 +1013,43 @@ def test_remaining_prefers_original_minus_matched_over_size():
     print("remaining size precedence          : OK")
 
 
+def test_remaining_and_resting_buy_support_dict_and_sdk_models():
+    from polymarket.models.clob.account import OpenOrder
+
+    sdk = OpenOrder.model_validate(dict(
+        id='sdk1', market='0x' + 'a' * 64, asset_id='T1',
+        owner='0xowner', maker_address='0xmaker', side='BUY',
+        price='0.50', original_size='10', size_matched='3',
+        outcome='No', order_type='GTC', status='LIVE',
+        created_at='1700000000'))
+    assert live._remaining(sdk) == 7
+    assert live.resting_buy_collateral([sdk]) == 3.5
+
+    row = dict(id='dict1', asset_id='T2', side='BUY', price='0.40',
+               original_size='10', size_matched='4')
+    assert live._remaining(row) == 6
+    assert round(live.resting_buy_collateral([row]), 10) == 2.4
+    assert live.resting_buy_collateral([dict(row, price='bad')]) is None
+    print("SDK/dict order reservation parsing   : OK")
+
+
+def test_reconcile_accepts_dict_orders_and_cancels_by_id():
+    class C(FakeClient):
+        def list_open_orders(self, **kw):
+            raise AssertionError('provided snapshot must be used')
+
+    c = C(open_orders=[])
+    snapshot = [dict(id='stale', asset_id='T1', side='BUY', price='0.05',
+                     original_size='5', size_matched='0')]
+    n = live.reconcile(
+        c, [dict(token='T1', price=0.06, size=5)], live=True,
+        managed={'T1'}, open_orders=snapshot)
+    assert n == 1 and c.placed, (n, c.placed)
+    assert ('cancel_orders', ['stale']) in c.calls, c.calls
+    assert c.placed[0]['price'] == 0.06
+    print("reconcile dict orders + snapshot      : OK")
+
+
 def test_reconcile_blocks_when_cancel_target_has_no_order_id():
     class MissingId(FakeClient):
         def cancel_orders(self, *, order_ids):
@@ -969,6 +1072,29 @@ def test_fill_detection():
     assert [t.asset_id for t in got] == ['A', 'B'], got
     assert st['last_trade_ts'] == 200, st
     print("new-fill detection + cursor    : OK")
+
+
+def test_fill_detection_uses_timestamp_filter_when_supported():
+    class T:
+        def __init__(self, mt, asset):
+            self.matched_at = mt
+            self.asset_id = asset
+            self.id = f'{asset}-{mt}'
+
+    class C(FakeClient):
+        def __init__(self):
+            super().__init__()
+            self.after = None
+
+        def list_account_trades(self, after=None):
+            self.after = after
+            return pag(T(101, 'A'), T(102, 'B'))
+
+    client = C()
+    st = {'last_trade_ts': 100}
+    got = live.detect_new_fills(client, st)
+    assert client.after == '99', client.after
+    assert [t.asset_id for t in got] == ['A', 'B'], got
 
 
 def test_fill_detection_does_not_drop_same_second_boundary():
@@ -1281,6 +1407,7 @@ def test_preflight():
     """cmd_preflight returns a GO/NO-GO bool without placing anything."""
     import ctf
     orig = ctf.weather_approvals
+    orig_balance = ctf.erc20_balance
 
     class Good: is_fully_approved = True; missing = None
     class Bad: is_fully_approved = False; missing = type('M', (), {'erc20': (), 'erc1155': ()})()
@@ -1299,6 +1426,7 @@ def test_preflight():
     try:
         ctf.weather_approvals = lambda w: {'pUSD -> neg-risk exchange v2': True,
                                            'CTF -> neg-risk adapter': True}
+        ctf.erc20_balance = lambda token, wallet: 5_000_000_000
         assert live.cmd_preflight(C()) is True
         assert live.cmd_preflight(C(bal='0')) is False           # no pUSD
         # on-chain approvals missing -> NOT READY even if the SDK says otherwise
@@ -1306,6 +1434,7 @@ def test_preflight():
         assert live.cmd_preflight(C()) is False
     finally:
         ctf.weather_approvals = orig
+        ctf.erc20_balance = orig_balance
     print("preflight GO/NO-GO logic       : OK")
 
 
