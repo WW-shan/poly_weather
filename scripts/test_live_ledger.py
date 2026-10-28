@@ -458,6 +458,39 @@ def test_merge_uses_wallet_mergeable_size_for_ledger_pnl():
         assert abs(confirmed['extra']['expected_pnl'] - 0.8) < 1e-12
 
 
+def test_confirmed_merge_overrides_expected_amount_with_wallet_activity():
+    with tempfile.TemporaryDirectory() as td:
+        ledger = ll.LiveLedger(os.path.join(td, 'ledger.jsonl'),
+                               wallet='0xw', profile='p')
+
+        class Client:
+            wallet = '0xw'
+
+            def list_positions(self, *, status=None, **kw):
+                if status == 'MERGEABLE':
+                    return [
+                        dict(condition_id='0xc', asset_id='TY', outcome='Yes',
+                             current_size=10, avg_price=0.4),
+                        dict(condition_id='0xc', asset_id='TN', outcome='No',
+                             current_size=8, avg_price=0.5),
+                    ]
+                return []
+
+            def merge_multiple_positions(self, *, positions):
+                return _Handle('0xmerge')
+
+            def list_activity(self, **kw):
+                return [dict(type='MERGE', transaction_hash='0xmerge-confirmed',
+                             condition_id='0xc', amount=10)]
+
+        assert live.merge_complete_sets(
+            Client(), {}, ledger=ledger, cycle=1, tokens={'TY', 'TN'}) == 1
+        confirmed = ledger.events('merge_confirmed')[0]['data']
+        assert confirmed['amount'] == 10.0
+        assert confirmed['extra']['actual_amount'] == 10.0
+        assert abs(confirmed['extra']['actual_pnl'] - 1.0) < 1e-12
+
+
 def test_audit_account_collects_wallet_endpoints_and_appends_result():
     with tempfile.TemporaryDirectory() as td:
         ledger = ll.LiveLedger(os.path.join(td, 'ledger.jsonl'),
