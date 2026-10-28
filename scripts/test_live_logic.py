@@ -191,6 +191,21 @@ def test_final_settlement_payout_uses_status_not_market_mark():
     print('settlement uses final 0/1 status   : OK')
 
 
+def test_settlement_cost_falls_back_when_total_cost_is_zero():
+    class C(FakeClient):
+        def list_positions(self, *, status=None, **kw):
+            if status == 'REDEEMABLE':
+                return pag(dict(condition_id='0xc', asset_id='WIN',
+                                outcome='Yes', current_size=5,
+                                avg_price=0.8, total_cost_usdc=0,
+                                entry_cost_usdc=4.0, current_value=5.0))
+            return pag()
+
+    groups = live._settlement_groups(C(), '0xw', tokens={'WIN'})
+    assert groups['0xc']['cost'] == 4.0
+    assert groups['0xc']['payout'] == 5.0
+
+
 def test_settlement_listing_failure_never_books_partial_pnl():
     class C(FakeClient):
         def list_positions(self, *, status=None, **kw):

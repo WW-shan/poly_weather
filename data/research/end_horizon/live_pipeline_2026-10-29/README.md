@@ -67,7 +67,7 @@ operator authorization, account preflight and sign/probe checks.
 
 ## Verification performed
 
-- `python3 -m pytest -q`: **767 passed** after the pending-transaction and
+- `python3 -m pytest -q`: **768 passed** after the pending-transaction and
   merge-accounting hardening;
 - `python3 -m py_compile scripts/*.py`;
 - `bash -n deploy/preflight.sh`;

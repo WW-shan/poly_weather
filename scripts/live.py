@@ -1861,9 +1861,7 @@ def _settlement_groups(client, user, tokens=None):
         # REDEEMABLE means the held outcome pays exactly 1/share; LOST pays 0.
         # Do not use a market mark/current_value for final cash accounting.
         value = size if status == 'REDEEMABLE' else 0.0
-        cost = _g(row, 'total_cost_usdc', 'entry_cost_usdc', default=None)
-        if cost is None:
-            cost = size * _num(_g(row, 'avg_price', 'avgPrice', default=0.0))
+        cost = _position_cost(row, size)
         group = groups.setdefault(str(cond), dict(condition_id=str(cond),
                                                   rows=[], cost=0.0,
                                                   payout=0.0))
@@ -1871,6 +1869,16 @@ def _settlement_groups(client, user, tokens=None):
         group['cost'] += _num(cost)
         group['payout'] += value
     return groups
+
+
+def _position_cost(row, size):
+    """Cost basis with fail-safe fallbacks for incomplete data-API rows."""
+    cost = _g(row, 'total_cost_usdc', default=None)
+    if cost is None or _num(cost) <= 0:
+        cost = _g(row, 'entry_cost_usdc', default=None)
+    if cost is None or _num(cost) <= 0:
+        cost = size * _num(_g(row, 'avg_price', 'avgPrice', default=0.0))
+    return _num(cost)
 
 
 def record_live_settlements(client, ledger, user=None, cycle=None, tokens=None):
@@ -2067,10 +2075,7 @@ def flatten_positions(client, conditions=None, tokens=None, dry=True,
                 asset_id=token, size=size,
                 reason='position has no condition id; pre-cancel cannot be proven'))
             continue
-        cost_basis = _g(row, 'total_cost_usdc', 'entry_cost_usdc', default=None)
-        if cost_basis is None:
-            cost_basis = size * _num(_g(row, 'avg_price', 'avgPrice', default=0.0))
-        selected.append((row, cond, token, size, _num(cost_basis)))
+        selected.append((row, cond, token, size, _position_cost(row, size)))
 
     try:
         open_orders = sdk_items(client.list_open_orders())
