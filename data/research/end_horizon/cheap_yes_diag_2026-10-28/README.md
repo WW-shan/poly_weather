@@ -45,3 +45,7 @@ Independent `audit_replay.py`: **3/3 payloads OK, 0 errors** (`audit.json`,
 **Rejected.**  Do not add a cheap-YES sleeve to the live or paper profile.
 The target's cheap-YES residual cannot be copied without its completion rate
 and residual selection; adding the first leg alone loses money.
+
+Follow-up: a six-day b18..b23 2x control that adds at-cap completion is in
+`../cheap_yes_atcap_6d_2026-10-28/`.  It moves merge/buy only 12.11%→12.60%
+and total −$5.57→−$9.52, so the at-cap variant is closed as well.

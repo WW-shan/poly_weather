@@ -32,6 +32,10 @@ Polymarket 天气预测市场的量化研究。参考账户
 > 4/4 审计 0 errors，不新增连续库存臂；cheap YES 0.05–0.10 的 standalone
 > replay 完成率只有约 20%，b18..b23 2× **−$9.67 / −1.171c**、4×
 > **−$8.90 / −1.664c**，3/3 审计 0 errors，**否决**。
+> 追加的 cheap YES + at-cap 6 天 2× 控制也只把 merge/buy 从
+> **12.11% 提到 12.60%**，total 从 **−$5.57 恶化到 −$9.52**；
+> 2/2 审计 0 errors，2× 已为负，不再做 4×。**cheap-YES at-cap 分支关闭。**
+> 证据：`data/research/end_horizon/cheap_yes_atcap_6d_2026-10-28/`。
 >
 > 目标“takes profit as prices move”的卖出行为也已核实：2026-08-05 后
 > 44 个完整 24h 窗口共 **366,673 笔 BUY、0 笔 SELL**；当前是

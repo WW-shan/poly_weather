@@ -1,0 +1,67 @@
+{
+ "generated_utc": "2026-10-28T04:10:58.884581+00:00",
+ "experiment": "cheap_yes_atcap_6d_2026-10-28",
+ "scope": "b18..b23 continuous 6d, cheap YES 0.05-0.10, 2x FIFO",
+ "inputs": {
+  "tape": "data/research/_frozen/tape_20261025T1850Z",
+  "settle": "data/research/end_horizon/target_low90_cycle_2026-10-28/supplement_resolution_20261028",
+  "start": "2026-10-18T12:00:00Z",
+  "end": "2026-10-24T12:00:00Z",
+  "size": 5,
+  "exposure": 7500,
+  "max_leg": 0.85,
+  "yes_mid": [
+   0.05,
+   0.1
+  ],
+  "hours_to_end": [
+   24,
+   48
+  ],
+  "pair_cap": 0.98,
+  "min_edge": 0.01,
+  "queue_mult": 2,
+  "cycle": 30,
+  "book_age": 300
+ },
+ "variants": {
+  "base_2x": {
+   "fills": 214,
+   "buy_cost": 142.02093664799997,
+   "buy_sh": 875.3935889999999,
+   "merged": 106.004047,
+   "merge_pnl": 3.098735598999991,
+   "settle_pnl": -8.665625247000005,
+   "total": -5.566889648000014,
+   "resid_yes_sh": 204.29096900000002,
+   "resid_yes_cost": 12.514450167,
+   "settlement_coverage": 0.9785252058558254,
+   "maxdd_mkt_last_mid": 18.505687971005187,
+   "merge_buy_pct": 12.109301271110864
+  },
+  "atcap_2x": {
+   "fills": 212,
+   "buy_cost": 145.95217749999986,
+   "buy_sh": 881.1206879999997,
+   "merged": 111.0,
+   "merge_pnl": 4.104999999999997,
+   "settle_pnl": -13.6260315,
+   "total": -9.521031500000003,
+   "resid_yes_sh": 210.98464600000003,
+   "resid_yes_cost": 13.0983963,
+   "settlement_coverage": 0.9784930695516848,
+   "maxdd_mkt_last_mid": 18.89595780500491,
+   "merge_buy_pct": 12.597593214154568
+  }
+ },
+ "audit": {
+  "audited": 2,
+  "failed": 0,
+  "log": "audit.log"
+ },
+ "decision": {
+  "promote": false,
+  "run_4x": false,
+  "reason": "at-cap changes merge/buy only 12.1%->12.6% and total -$5.57->-$9.52; it does not reproduce the target completion rate and remains negative. Close the cheap-YES at-cap branch."
+ }
+}

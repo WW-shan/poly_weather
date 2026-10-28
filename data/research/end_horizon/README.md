@@ -77,6 +77,12 @@
 > `continuous_carry_2026-10-28/README.md` and
 > `cheap_yes_diag_2026-10-28/README.md`.
 >
+> **2026-10-28 cheap-YES at-cap follow-up (rejected):** on continuous
+> b18..b23 at 2x, adding at-cap 3c completion moves merge/buy only
+> 12.11%→12.60% and total −$5.57→−$9.52.  The 2x control is already negative,
+> so no 4x expansion is warranted.  See
+> `cheap_yes_atcap_6d_2026-10-28/README.md`.
+>
 > **2026-10-28 target sell regime (no sell sleeve):** across all 79 activity
 > windows the target stopped all SELL trades on 2026-08-05; the 44 complete
 > 24h windows after that contain 366,673 BUY and 0 SELL.  Sampled conditions

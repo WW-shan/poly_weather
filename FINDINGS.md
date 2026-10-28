@@ -20707,3 +20707,21 @@ buy/merge/settlement 的结构性缺口，直接统计全部 79 个
 `data/research/end_horizon/paper_live_parity_atcap_2026-10-28_1205CST.json`、
 `ledger_audit_atcap_2026-10-28_1205CST.json`、
 `fill_audit_atcap_2026-10-28_1205CST.txt`。
+
+## 568. cheap YES 加 at-cap 补腿：完成率 12.1%→12.6%，仍为负，关闭（2026-10-28 12:1x CST）
+
+上一轮 cheap YES standalone 只有约 20% 完成率；本轮只加一个变量，
+检验 at-cap 补腿能否把目标式 83% 完成率补回来。连续 b18..b23、
+cheap YES 0.05–0.10、size 5、24–48h、max init leg 0.85、
+`--allow-single-leg`、pair cap 0.98、min edge 1c、2× FIFO：
+
+| variant | fills | buy shares | merged/buy | merge | settle | total | residual YES | coverage |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| base | 214 | 875.39 | 12.11% | +$3.10 | −$8.67 | **−$5.57** | 204.29 sh | 0.9785 |
+| at-cap 3c | 212 | 881.12 | 12.60% | +$4.11 | −$13.63 | **−$9.52** | 210.98 sh | 0.9785 |
+
+at-cap 只把 merge/buy 提高 **0.49pp**，total 反而少 **−$3.95**；没有
+解决残腿。2× 已经为负，所以不做 4× 扩展，也不进入候选。0.9785
+coverage 只剩 $1 unresolved，不是漏 winner 造成的假象。
+2/2 payload 独立审计 0 errors。**正式关闭 cheap-YES at-cap 分支。**
+证据：`data/research/end_horizon/cheap_yes_atcap_6d_2026-10-28/`。
