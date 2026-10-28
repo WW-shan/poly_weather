@@ -12,6 +12,14 @@
 > `merge_first_2026-10-28/README.md`.  No promotion; current candidate and
 > paper PID 73832 unchanged.
 
+> **2026-10-28 hybrid merge tranche (rejected):** adding a small
+> 0.80–0.90 / 3–48h merge sleeve to the current q+low candidate helped b15
+> (+$358→+$412 at 5/10/20 shares) but failed clean-six at every dose:
+> **+$1,085.95 / 5.265c (5)**, **+$1,050.28 / 4.803c (10)**,
+> **+$1,034.07 / 4.380c (20)** versus base **+$1,322.50 / 6.939c**;
+> worst maxDD rose from $427 to $435/$440/$461.  No OOS/4x expansion.
+> See `hybrid_merge_2026-10-28/README.md`.
+
 > **2026-10-28 target first-leg NO bands:** `scripts/target_no_favorite_band.py`
 > shows the target's own NO 0.80-0.90 first-leg band earns **+$629.2 / 1.73c**
 > with pair lock only **+$33.4** and residual **+$595.8** (7/9 days).  Its

@@ -3002,6 +3002,16 @@ post-fix clean-six 为 **+$1,322.50 / 6.939c（2×）**、**+$1,021.12 /
   symmetric-only 已为 **true**；最新总审计只剩 **120h forward gate**，
   ledger/fills/arms/frozen profile/paper config/supervision 全 PASS。
 
+### 小比例 merge 子仓：否决
+
+用 yes sleeve 给主候选叠加 0.80–0.90 / 3–48h / 3c 的 5/10/20 股
+merge tranche。b15 改善（+$358→+$378/+$392/+$412），但 clean-six
+全部低于 base **+$1,322.50 / 6.939c**：**+$1,085.95 / 5.265c**、
+**+$1,050.28 / 4.803c**、**+$1,034.07 / 4.380c**；worst maxDD
+从 $427 升到 $435/$440/$461。最低剂量已失败，不扩 OOS/4x，
+不注册 paper/live。审计 21/21、0 errors。证据：
+`hybrid_merge_2026-10-28/`。
+
 ## 之后要做（按顺序）
 
 1. [ ] 等 72h gate `2026-10-30T15:26:42Z` 和 120h gate
