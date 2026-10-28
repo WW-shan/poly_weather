@@ -577,9 +577,10 @@ def run_cycle(client, live_mode, st, ctx=None, loader=None, cfg=None,
     # Paper books final settlements every cycle.  Redeem is rate-limited below
     # because it sends an on-chain transaction, but the accounting read must
     # not wait 40 cycles or live P&L/inventory would diverge from paper.
+    settlement_groups = None
     if live_mode and ledger is not None:
         try:
-            live.record_live_settlements(
+            settlement_groups = live.record_live_settlements(
                 client, ledger, cycle=st['cycle'], tokens=managed)
             st.pop('_settlement_read_failed', None)
         except Exception as exc:
@@ -594,7 +595,7 @@ def run_cycle(client, live_mode, st, ctx=None, loader=None, cfg=None,
             if st['cycle'] == 1 or st['cycle'] % max(1, int(redeem_every)) == 0:
                 live.redeem_resolved(client, dry=False,
                                      ledger=ledger, cycle=st['cycle'],
-                                     tokens=managed)
+                                     tokens=managed, groups=settlement_groups)
         else:
             live.redeem_resolved(client, dry=True)
     out.update(live_mode=live_mode, placed=placed, cycle=st['cycle'],

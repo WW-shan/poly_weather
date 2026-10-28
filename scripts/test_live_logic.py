@@ -371,6 +371,35 @@ def test_merge():
     print("merge isolates a reverting cond  : OK")
 
 
+def test_merge_reuses_empty_mergeable_listing():
+    class C(FakeClient):
+        def __init__(self):
+            super().__init__()
+            self.position_calls = 0
+
+        def list_positions(self, **kw):
+            self.position_calls += 1
+            return pag()
+
+    c = C()
+    assert live.merge_complete_sets(c, {}) == 0
+    assert c.position_calls == 1, c.position_calls
+
+
+def test_redeem_reuses_settlement_groups():
+    class C:
+        wallet = '0xw'
+
+        def list_positions(self, **kw):
+            raise AssertionError('redeem should reuse the settlement snapshot')
+
+        def redeem_positions(self, *, condition_id):
+            return type('Handle', (), {'transaction_hash': '0xredeem'})()
+
+    groups = {'0xc': dict(payout=5.0, cost=4.0, rows=[])}
+    assert live.redeem_resolved(C(), dry=False, groups=groups) == 1
+
+
 def test_merge_cancel_first_cancels_before_merge():
     """Live merge must not leave pre-merge quotes resting while the tx settles."""
     class P:

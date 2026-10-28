@@ -1460,7 +1460,13 @@ def run_cycle(client, live, st, do_merge=False, do_redeem=False):
 
 
 # ---------------------------------------------------------------- on-chain ops
-def mergeable_conditions(client, user=None, tokens=None):
+def _mergeable_rows(client, user=None):
+    user = user or _funder(client)
+    return sdk_items(client.list_positions(user=user, status='MERGEABLE',
+                                           page_size=100))
+
+
+def mergeable_conditions(client, user=None, tokens=None, rows=None):
     """Conditions with live complementary pairs, per the exchange's own view.
 
     `status='MERGEABLE'` is the SDK/data-api filter for "live complementary
@@ -1470,8 +1476,7 @@ def mergeable_conditions(client, user=None, tokens=None):
     user = user or _funder(client)
     conds = []
     wanted = None if tokens is None else {str(token) for token in tokens if token}
-    for p in sdk_items(client.list_positions(user=user, status='MERGEABLE',
-                                             page_size=100)):
+    for p in (_mergeable_rows(client, user=user) if rows is None else rows):
         asset = _text_value(_g(p, 'asset_id', 'token_id', default=None))
         if wanted is not None and asset not in wanted:
             continue
@@ -1481,7 +1486,7 @@ def mergeable_conditions(client, user=None, tokens=None):
     return list(dict.fromkeys(conds))
 
 
-def mergeable_inventory(client, user=None, tokens=None):
+def mergeable_inventory(client, user=None, tokens=None, rows=None):
     """Exact MERGEABLE wallet rows -> quote-engine inventory shape.
 
     ``merge_multiple_positions(amount='max')`` resolves the actual size from
@@ -1493,8 +1498,7 @@ def mergeable_inventory(client, user=None, tokens=None):
     user = user or _funder(client)
     wanted = None if tokens is None else {str(token) for token in tokens if token}
     out = {}
-    for row in sdk_items(client.list_positions(user=user, status='MERGEABLE',
-                                               page_size=100)):
+    for row in (_mergeable_rows(client, user=user) if rows is None else rows):
         cond = _g(row, 'condition_id', 'conditionId')
         asset = _text_value(_g(row, 'asset_id', 'token_id', default=None))
         outcome = str(_g(row, 'outcome', default='') or '').lower()
@@ -1700,8 +1704,11 @@ def merge_complete_sets(client, inv=None, cancel_first=False, ledger=None,
     """
     cands = []
     mergeable_inv = {}
+    mergeable_rows = None
     try:
-        mergeable_inv = mergeable_inventory(client, tokens=tokens)
+        mergeable_rows = _mergeable_rows(client, user=_funder(client))
+        mergeable_inv = mergeable_inventory(
+            client, tokens=tokens, rows=mergeable_rows)
         cands = list(mergeable_inv)
     except Exception as e:
         print("merge: MERGEABLE inventory failed:", type(e).__name__, str(e)[:120])
@@ -1709,7 +1716,8 @@ def merge_complete_sets(client, inv=None, cancel_first=False, ledger=None,
         # Fakes/older clients may expose only the condition listing.  Keep the
         # existing wallet-view path, with local inventory supplying cost basis.
         try:
-            cands = mergeable_conditions(client, tokens=tokens)
+            cands = mergeable_conditions(
+                client, tokens=tokens, rows=mergeable_rows)
         except Exception as e:
             print("merge: MERGEABLE listing failed:", type(e).__name__, str(e)[:120])
     for cond, pos in (inv or {}).items():
@@ -1871,7 +1879,7 @@ def record_live_settlements(client, ledger, user=None, cycle=None, tokens=None):
 
 
 def redeem_resolved(client, user=None, dry=False, ledger=None, cycle=None,
-                    tokens=None):
+                    tokens=None, groups=None):
     """Redeem resolved (winning) positions.  data-api marks them `redeemable`;
     the SDK routes neg-risk redemptions through the adapter.
 
@@ -1882,11 +1890,12 @@ def redeem_resolved(client, user=None, dry=False, ledger=None, cycle=None,
         print("redeem plan (dry): set POLY_FUNDER to rehearse against your wallet"
               if dry else "redeem: no wallet known (set POLY_FUNDER)")
         return 0
-    try:
-        groups = _settlement_groups(client, user, tokens=tokens)
-    except Exception as e:
-        print("redeem: listing failed:", type(e).__name__, str(e)[:140])
-        return 0
+    if groups is None:
+        try:
+            groups = _settlement_groups(client, user, tokens=tokens)
+        except Exception as e:
+            print("redeem: listing failed:", type(e).__name__, str(e)[:140])
+            return 0
     if ledger is not None:
         for cond, group in groups.items():
             ledger.record_settlement(
