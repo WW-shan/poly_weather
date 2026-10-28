@@ -81,6 +81,45 @@ def test_audit_rejects_stale_quote_at_cycle_start(tmp_path):
     assert any('stale at cycle start' in e for e in result['errors']), result
 
 
+def test_audit_merges_completion_before_next_maker_fill(tmp_path):
+    """A completed pair must be merged before the next maker fill is checked."""
+    start = '2026-10-14T12:00:00Z'
+    end = '2026-10-15T12:00:00Z'
+    t0 = psr.epoch(start)
+    t1 = t0 + 30
+    fills = [
+        dict(cond='c', leg='no', price=0.70, size=10.0, print_ts=t0 + 1,
+             ts=t0 + 1, cycle_ts=t0, asset='N', wallet='w', side='SELL',
+             cause='maker', tick=0.01, quote_book_ts=t0, quote_bid=0.70,
+             quote_ask=0.72, quote_age=1.0, print_price=0.70,
+             print_side='SELL'),
+        dict(cond='c', leg='yes', price=0.24, size=10.0, ts=t1,
+             cycle_ts=t1, asset='Y', wallet='completion', side='BUY',
+             cause='completion', tick=0.01, quote_book_ts=t1,
+             quote_bid=0.22, quote_ask=0.24, quote_age=0.0),
+        dict(cond='c', leg='no', price=0.76, size=10.0, print_ts=t1 + 1,
+             ts=t1 + 1, cycle_ts=t1, asset='N', wallet='w', side='SELL',
+             cause='maker', tick=0.01, quote_book_ts=t1, quote_bid=0.76,
+             quote_ask=0.78, quote_age=1.0, print_price=0.76,
+             print_side='SELL'),
+    ]
+    summary = dict(
+        fills=3, buy_sh=30.0, buy_cost=17.0, merged=10.0, merge_pnl=0.6,
+        merge_cost=9.4, settle_pnl=0.0, realized_total=0.6,
+        residual_sh=10.0, residual_cost=7.6, settled_cost=0.0,
+        unresolved_cost=7.6, max_inv=9.4, max_event_inv=9.4,
+        positions=1, settle_yes_pnl=0.0, settle_no_pnl=0.0,
+        mark_pnl=0.0, total=0.6)
+    payload = dict(name='completion', start=start, end=end,
+                   config=dict(cycle=30, book_age=300, pair_cap=0.98,
+                               exposure=7500.0, max_event=500.0),
+                   summary=summary, fills=fills, settled={})
+    p = tmp_path / 'completion.json'
+    p.write_text(json.dumps(payload))
+    result = ar.audit_file(str(p), amap={}, event_of={})
+    assert result['errors'] == [], result
+
+
 def test_audit_rejects_cost_closure_break(tmp_path):
     payload = _payload()
     payload['summary']['residual_cost'] = 1.0
@@ -200,8 +239,12 @@ def test_audit_rejects_non_causal_fill_tick():
     fill.pop('cycle_ts', None)
     err = ar.causal_tick_error(fill, hist)
     assert err and 'tick' in err, err
-    # A completion is a taker fill at the displayed ask, not a maker grid fill.
+    # A completion is a taker fill, but its tick metadata must still be the
+    # causal tick at its cycle (otherwise the fill log is internally stale).
     fill['cause'] = 'completion'
+    err = ar.causal_tick_error(fill, hist)
+    assert err and 'tick' in err, err
+    fill['tick'] = 0.01
     assert ar.causal_tick_error(fill, hist) is None
     assert ar.causal_tick_error(dict(cond='x', cause='maker'), hist) is None
 

@@ -1342,6 +1342,18 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                 # do the same instead of using load_meta()'s final tick.
                 tick_now = {c: tick_at(tick_hist, c, t, 0.001)
                             for c in recent}
+            # Live order is process-prints -> merge -> complete -> mount
+            # quotes.  At a replay cycle boundary, ``recent`` is the book the
+            # desk could see at ``t`` and the position state predates prints in
+            # [t, t+cycle).  Completing here prevents a taker leg from using
+            # inventory that only arrives later in the same cycle (a
+            # look-ahead that also made completion timestamps precede their
+            # own maker fills in the audit).
+            if complete_naked:
+                take_completions()
+                refresh_event_peak()
+            merge_all_pairs()
+            refresh_event_peak()
             pys = {}
             if gate and pyes:
                 for c in recent:
@@ -1551,8 +1563,6 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                     for order in orders:
                         if order[1] <= 1e-9:
                             persistent.pop(order[3], None)
-            if complete_naked:
-                take_completions()
             merge_all_pairs()
             refresh_event_peak()
             # Paper/live rebuild the mark from fresh books only (book_keep);

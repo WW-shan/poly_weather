@@ -466,6 +466,90 @@ def test_completion_leg_is_not_capped_by_base_size():
     assert no_fills[0]['wallet'] == 'completion', out['fill_log']
 
 
+def test_completion_waits_for_next_cycle_inventory():
+    """A taker completion cannot consume a fill from later in the same cycle."""
+    cond, yes, no = 'c', 'Y', 'N'
+
+    def quote_fn(books, tok, vol, pys, st, tick, remaining, max_quotes):
+        return [dict(cond=cond, leg='yes', price=0.40, size=10.0,
+                     tick=0.01)]
+
+    books = [
+        dict(ts=1000, cond=cond, slug='x', yes_bid=0.40, yes_ask=0.44,
+             no_bid=0.54, no_ask=0.55, yes_bid_sz=100, no_bid_sz=100,
+             yes_ask_sz=100, no_ask_sz=100),
+        dict(ts=1030, cond=cond, slug='x', yes_bid=0.40, yes_ask=0.44,
+             no_bid=0.54, no_ask=0.55, yes_bid_sz=100, no_bid_sz=100,
+             yes_ask_sz=100, no_ask_sz=100),
+    ]
+    prints = [dict(ts=1001, cond=cond, asset=yes, side='SELL',
+                   price=0.40, size=10.0)]
+    out = pr.simulate(
+        {cond: (yes, no)}, {cond: 1000}, {cond: 0.01}, {cond: 2000},
+        prints, books, {yes: (cond, 'yes'), no: (cond, 'no')},
+        1000, 1060, 0.0, size=200.0, improve=0, queue=False,
+        min_leg=0.80, max_leg=0.95, max_yes_mid=0.97, complete_naked=True,
+        complete_max_cost=0.99, quote_fn=quote_fn)
+    assert [(f['cause'], f['ts']) for f in out['fill_log']] == [
+        ('maker', 1001.0), ('completion', 1030.0)], out['fill_log']
+
+
+def test_completion_updates_event_peak_before_merge():
+    """The transient pair inventory must match the audit's event-cost peak."""
+    cond, yes, no = 'c', 'Y', 'N'
+
+    def quote_fn(books, tok, vol, pys, st, tick, remaining, max_quotes):
+        return [dict(cond=cond, leg='yes', price=0.40, size=10.0,
+                     tick=0.01)]
+
+    books = [
+        dict(ts=1000, cond=cond, slug='x', yes_bid=0.40, yes_ask=0.44,
+             no_bid=0.54, no_ask=0.55, yes_bid_sz=100, no_bid_sz=100,
+             yes_ask_sz=100, no_ask_sz=100),
+        dict(ts=1030, cond=cond, slug='x', yes_bid=0.40, yes_ask=0.44,
+             no_bid=0.54, no_ask=0.55, yes_bid_sz=100, no_bid_sz=100,
+             yes_ask_sz=100, no_ask_sz=100),
+    ]
+    prints = [dict(ts=1001, cond=cond, asset=yes, side='SELL',
+                   price=0.40, size=10.0)]
+    out = pr.simulate(
+        {cond: (yes, no)}, {cond: 1000}, {cond: 0.01}, {cond: 2000},
+        prints, books, {yes: (cond, 'yes'), no: (cond, 'no')},
+        1000, 1060, 0.0, size=200.0, improve=0, queue=False,
+        min_leg=0.80, max_leg=0.95, max_yes_mid=0.97, complete_naked=True,
+        complete_max_cost=0.99, max_event=500.0, quote_fn=quote_fn)
+    assert out['max_event_inv'] == pytest.approx(9.5), out['max_event_inv']
+
+
+def test_completion_uses_current_cycle_tick():
+    """The completion fill must use the tick known at its own cycle."""
+    cond, yes, no = 'c', 'Y', 'N'
+
+    def quote_fn(books, tok, vol, pys, st, tick, remaining, max_quotes):
+        return [dict(cond=cond, leg='yes', price=0.40, size=10.0,
+                     tick=0.01)]
+
+    books = [
+        dict(ts=1000, cond=cond, slug='x', yes_bid=0.40, yes_ask=0.44,
+             no_bid=0.54, no_ask=0.55, yes_bid_sz=100, no_bid_sz=100,
+             yes_ask_sz=100, no_ask_sz=100),
+        dict(ts=1030, cond=cond, slug='x', yes_bid=0.40, yes_ask=0.44,
+             no_bid=0.54, no_ask=0.55, yes_bid_sz=100, no_bid_sz=100,
+             yes_ask_sz=100, no_ask_sz=100),
+    ]
+    prints = [dict(ts=1001, cond=cond, asset=yes, side='SELL',
+                   price=0.40, size=10.0)]
+    out = pr.simulate(
+        {cond: (yes, no)}, {cond: 1000}, {cond: 0.01}, {cond: 2000},
+        prints, books, {yes: (cond, 'yes'), no: (cond, 'no')},
+        1000, 1060, 0.0, size=200.0, improve=0, queue=False,
+        min_leg=0.80, max_leg=0.95, max_yes_mid=0.97, complete_naked=True,
+        complete_max_cost=0.99, tick_hist={cond: [(1000, 0.01), (1030, 0.001)]},
+        quote_fn=quote_fn)
+    completion = [f for f in out['fill_log'] if f['cause'] == 'completion']
+    assert completion and completion[0]['tick'] == 0.001, out['fill_log']
+
+
 def test_completion_skips_stale_book():
     """A taker completion cannot use a book older than ``book_age``."""
     cond, yes, no = 'c', 'Y', 'N'

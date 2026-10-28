@@ -278,6 +278,24 @@ def rebuild_intraday_equity(start, end, cycle, book_age, exposure, fills,
                 if p['no'] <= 1e-9:
                     p['no'] = p['no_cost'] = 0.0
 
+    def apply_fill(fill):
+        nonlocal cash
+        cond = str(fill.get('cond') or '').lower()
+        leg = fill.get('leg')
+        if not cond or leg not in ('yes', 'no'):
+            return
+        try:
+            price = float(fill.get('price'))
+            size = float(fill.get('size'))
+        except (TypeError, ValueError):
+            return
+        if not (math.isfinite(price) and math.isfinite(size)):
+            return
+        p = positions[cond]
+        p[leg] += size
+        p[leg + '_cost'] += size * price
+        cash -= size * price
+
     for now in range(int(start), int(end), cycle):
         # Paper/live settle before the next interval's prints.
         for event in settles_by_cycle.get(now, ()):
@@ -288,22 +306,17 @@ def rebuild_intraday_equity(start, end, cycle, book_age, exposure, fills,
                 continue
             cash += p['yes'] if win.get('yes') else p['no']
             p['yes'] = p['no'] = p['yes_cost'] = p['no_cost'] = 0.0
-        for fill in fills_by_cycle.get(now, ()):
-            cond = str(fill.get('cond') or '').lower()
-            leg = fill.get('leg')
-            if not cond or leg not in ('yes', 'no'):
-                continue
-            try:
-                price = float(fill.get('price'))
-                size = float(fill.get('size'))
-            except (TypeError, ValueError):
-                continue
-            if not (math.isfinite(price) and math.isfinite(size)):
-                continue
-            p = positions[cond]
-            p[leg] += size
-            p[leg + '_cost'] += size * price
-            cash -= size * price
+        cycle_fills = fills_by_cycle.get(now, ())
+        # The replay completes and merges the completion batch before it
+        # processes that cycle's maker prints.  Preserve that ordering so the
+        # cost basis and drawdown path are independently reproducible.
+        for fill in cycle_fills:
+            if fill.get('cause') == 'completion':
+                apply_fill(fill)
+        merge_all()
+        for fill in cycle_fills:
+            if fill.get('cause') != 'completion':
+                apply_fill(fill)
         merge_all()
         marked = last_marked = cost_marked = 0.0
         fresh_cost = stale_cost = nobook_cost = total_cost = 0.0
@@ -547,8 +560,8 @@ def effective_limit_errors(config, effective_config):
 
 
 def causal_tick_error(fill, tick_hist):
-    """Return an error when a maker fill used a tick not known yet."""
-    if fill.get('cause') == 'completion' or fill.get('tick') is None:
+    """Return an error when a fill used a tick not known at its cycle."""
+    if fill.get('tick') is None:
         return None
     cond = str(fill.get('cond') or '')
     raw_ts = fill.get('cycle_ts', fill.get('print_ts', fill.get('ts')))
@@ -791,9 +804,15 @@ def audit_file(path, amap=None, event_of=None, resolution_times=None,
     dirty = set()
     batched_merge = any('cycle_ts' in f for f in fills)
     last_cycle = None
-    for fill in sorted(fills, key=lambda f: (
-            float(f.get('print_ts', f.get('ts', 0))),
-            str(f.get('cond')), str(f.get('leg')))):
+    completion_pending_merge = False
+    def fill_order(f):
+        # Completions run at the cycle boundary, before any maker print from
+        # the same second.  Keep the recorded append order for ties so the
+        # audit follows the engine instead of inventing a cond/leg ordering.
+        return (float(f.get('print_ts', f.get('ts', 0))),
+                0 if f.get('cause') == 'completion' else 1)
+
+    for fill in sorted(fills, key=fill_order):
         cond, leg = fill.get('cond'), fill.get('leg')
         if leg not in ('yes', 'no'):
             errors.append(f'bad leg {leg!r}')
@@ -809,6 +828,7 @@ def audit_file(path, amap=None, event_of=None, resolution_times=None,
             cycle_ts = fill.get('cycle_ts')
             if cycle_ts is not None and last_cycle is not None and cycle_ts != last_cycle:
                 merge_dirty()
+                completion_pending_merge = False
             if cycle_ts is not None:
                 last_cycle = cycle_ts
         while (settle_i < len(settle_events)
@@ -884,6 +904,12 @@ def audit_file(path, amap=None, event_of=None, resolution_times=None,
         cause = fill.get('cause')
         if cause not in ('maker', 'completion'):
             errors.append(f'unknown fill cause {cause!r}')
+        if cause == 'maker' and completion_pending_merge:
+            # All completions in a cycle happen before its maker prints.  The
+            # pair is merged once, after the completion batch and before the
+            # first maker fill, matching shadow.complete_naked -> do_merges.
+            merge_dirty()
+            completion_pending_merge = False
         print_ts = fill.get('print_ts')
         if cause != 'completion' and pair_cap is not None:
             opp = 'no' if leg == 'yes' else 'yes'
@@ -1094,7 +1120,14 @@ def audit_file(path, amap=None, event_of=None, resolution_times=None,
         buy_sh += size
         buy_cost += size * px
         dirty.add(cond)
-        if not batched_merge:
+        if cause == 'completion':
+            # Capture the transient inventory peak before the completion batch
+            # is merged.  Defer the merge until the first maker fill or the
+            # next cycle so multiple completions in one cycle accumulate
+            # exactly as they do in the replay engine.
+            refresh_max()
+            completion_pending_merge = True
+        elif not batched_merge:
             merge_dirty()
         refresh_max()
 
