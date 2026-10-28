@@ -104,9 +104,10 @@ python3 scripts/live.py --probe-order          # dry run
 ```
 
 The parity report also exposes `cash_parity` (live realized settlement +
-merge + sell - fee estimate vs the paper state's realized cash).  Add
-`--strict-cash` to make a cash mismatch exit non-zero; the default remains a
-diagnostic until real fills make the comparison meaningful.
+merge + sell - fee estimate vs paper merge/settle/sell cash recomputed from
+the same ledger start time).  Add `--strict-cash` to make a cash mismatch exit
+non-zero; the default remains a diagnostic until real fills make the
+comparison meaningful.
 
 `--audit-live` needs the authenticated wallet (set `PRIVATE_KEY`; set
 `POLY_FUNDER` when the account uses a proxy/deposit wallet).  It is read-only

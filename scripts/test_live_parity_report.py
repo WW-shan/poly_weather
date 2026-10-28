@@ -31,6 +31,12 @@ def _write_fixture(td, paper_realized):
         fh.write(json.dumps(dict(ev='fill', print_ts=100, cond='0xc', leg='no',
                                  asset='T1', price=0.8, size=5,
                                  side='BUY')) + '\n')
+        fh.write(json.dumps(dict(ev='merge', ts=100, cond='0xm',
+                                 gain=0.5)) + '\n')
+        fh.write(json.dumps(dict(ev='settle', ts=100, cond='0xc',
+                                 pnl=paper_realized - 0.5 - 0.19)) + '\n')
+        fh.write(json.dumps(dict(ev='sell', ts=100, cond='0xs',
+                                 pnl=0.2, fee=0.01)) + '\n')
     with open(os.path.join(state_dir, 'state.json'), 'w') as fh:
         json.dump(dict(positions={}, realized=paper_realized, cash=0,
                        eq_mkt=0), fh)

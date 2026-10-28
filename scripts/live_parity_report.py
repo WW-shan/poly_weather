@@ -85,6 +85,28 @@ def paper_positions(state_dir):
     return out
 
 
+def load_paper_realized(state_dir, since=None):
+    """Paper merge/settle/sell cash P&L since ``since`` from its event log."""
+    path = os.path.join(state_dir, 'events.jsonl')
+    if not os.path.exists(path):
+        raise ValueError(f'paper events file missing: {path}')
+    total = 0.0
+    for _lineno, event in pmlib.iter_jsonl(path, strict=True,
+                                            require_object=True):
+        ev = event.get('ev')
+        if ev not in ('merge', 'settle', 'sell'):
+            continue
+        ts = float(event.get('ts') or event.get('print_ts') or 0.0)
+        if since is not None and ts < float(since) - 1e-6:
+            continue
+        if ev == 'merge':
+            total += float(event.get('gain') or 0.0)
+        else:
+            total += (float(event.get('pnl') or 0.0)
+                      - float(event.get('fee') or event.get('fee_estimate') or 0.0))
+    return total
+
+
 def live_positions(ledger_path):
     ledger = ll.LiveLedger(ledger_path, repair=False)
     event = ledger.latest('position_snapshot')
@@ -180,6 +202,9 @@ def match_fills(live_fills, paper_fills, window_s=300.0,
 
 def compare(ledger_path, state_dir, since=None, window_s=300.0,
             price_tol=0.005, size_tol=0.01, cash_tol=0.01):
+    ledger = ll.LiveLedger(ledger_path, repair=False)
+    if since is None:
+        since = ledger.first_ts()
     live = load_live_fills(ledger_path, since=since)
     paper = load_paper_fills(state_dir, since=since)
     fills = match_fills(live, paper, window_s=window_s,
@@ -195,15 +220,17 @@ def compare(ledger_path, state_dir, since=None, window_s=300.0,
                               live=lp.get(key, 0.0), paper=pp.get(key, 0.0),
                               delta=delta))
     live_realized = realized_summary(ledger_path)
+    paper_realized_since = load_paper_realized(state_dir, since=since)
     paper_realized = dict(
         realized=float(paper_state.get('realized') or 0),
+        realized_since=paper_realized_since,
         cash=float(paper_state.get('cash') or 0),
         equity_mark=float(paper_state.get('eq_mkt') or 0))
     live_cash = (live_realized['settled_pnl'] + live_realized['merge_pnl']
                  + live_realized['sell_realized_pnl']
                  - live_realized['sell_fee_estimate'])
-    cash_diff = live_cash - paper_realized['realized']
-    cash_parity = dict(live=live_cash, paper=paper_realized['realized'],
+    cash_diff = live_cash - paper_realized_since
+    cash_parity = dict(live=live_cash, paper=paper_realized_since,
                        diff=cash_diff, tol=float(cash_tol),
                        ok=abs(cash_diff) <= float(cash_tol) + 1e-12)
     return dict(

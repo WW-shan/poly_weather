@@ -87,8 +87,8 @@ operator authorization, account preflight and sign/probe checks.
 Fill-level live/paper parity is instrumented in
 `scripts/live_parity_report.py`, but cannot be marked proven until the first
 real confirmed fill exists.  The report also emits `cash_parity` (settlement +
-merge + sell - fee estimate vs paper realized cash) and supports
-`--strict-cash`.
+merge + sell - fee estimate vs paper cash recomputed from the same start
+time) and supports `--strict-cash`.
 
 ## Protocol collateral path
 
