@@ -6,11 +6,13 @@ Polymarket 天气预测市场的量化研究。参考账户
 > **2026-10-28 05:xx CST 审计对象修正、补腿延迟否决、第五轮外部检索：**
 > `final_audit.py` 原先仍把旧 s150 当成 B 审计对象，已改为从
 > `live_combined.PAPER_STATES['b250_atcap3c']` 派生并加回归断言；修正后
-> B fill replay 为 **3 fills / 0 violations**，全量审计只剩 **120h 前向
-> gate** 一个失败。当前 atcap paper（PID 73832，cycle 774）为 **3 fills /
-> 2 positions / 255.16 股 NO / cash -$204.1796 / realized $0**；北京
-> 10-29 20C NO 5.16 @0.81，Dallas 10-29 82-83F NO 250 @0.80。只读 parity
-> **17/17 rows、17/17 kept exact**，config v2 / queue_mult 2.0。
+> B fill replay 为 **6 fills / 0 violations**，全量审计只剩 **120h 前向
+> gate** 一个失败。当前 atcap paper（PID 73832，08:05 CST cycle 1041）为
+> **6 fills / 4 positions / 288.16 股 NO / cash -$232.6596 / realized $0 /
+> eq_mkt -$14.18**；北京 10-29 20C NO 5.16 @0.81，Dallas 10-29 82-83F
+> NO 250 @0.80，Busan 10-29 14C NO 28 @0.85，Chongqing 10-28 15C
+> NO 5 @0.936。只读 parity **98/98 rows、98/98 kept exact**，config v2 /
+> queue_mult 2.0；3 笔 fill 的 interval 已剪枝，print provenance 仍通过。
 >
 > 补腿最短持有时间 3h/6h 单变量实验已完成并否决：3h clean-six
 > **+$1,315.13 / 6.949c**（-$44.53，1/6 正，95% CI

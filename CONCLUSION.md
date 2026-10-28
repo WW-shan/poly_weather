@@ -1634,24 +1634,27 @@ edge 和最差事件损失必须同时改善。主候选仍是 low85 at-cap 3c
 - batches 13 / coverage 100% / 12 批现代 6/6 / criterion-1 / deltas /
   prereg / ledger / fills / 51 arms / frozen profile / paper config /
   conclusion ready / supervision 全部 PASS；
-- **B fill replay: checked 3 fills; 0 violations**；
+- **B fill replay: checked 6 fills; 0 violations**；
 - 唯一失败仍是 **live forward gates：120h gate has not passed**。
 
-当前 atcap paper（PID 73832，cycle 774）：
+当前 atcap paper（PID 73832，08:05 CST cycle 1041）：
 
 | 项目 | 值 |
 |---|---:|
-| fills / positions | **3 / 2** |
-| cash | **-$204.1796** |
+| fills / positions | **6 / 4** |
+| cash | **-$232.6596** |
 | realized | **$0** |
-| eq_mkt | **-$13.75** |
-| inventory | **255.16 股 NO** |
+| eq_mkt | **-$14.18** |
+| inventory | **288.16 股 NO** |
 | Beijing 10-29 20C | NO 5.16 @0.81，$4.1796 |
 | Dallas 10-29 82-83F | NO 250 @0.80，$200.00 |
+| Busan 10-29 14C | NO 28 @0.85，$23.80 |
+| Chongqing 10-28 15C | NO 5 @0.936，$4.68 |
 
-`audit_fills.py` 为 **3 fills / 0 violations / 0 unverifiable /
-0 stale**；merged 0、pair-cap 0、fill-size 0。只读 parity：
-rows **17/17**、kept **17/17** exact，budget **$7,295.82**，
+`audit_fills.py` 为 **6 fills / 0 violations / 3 unverifiable /
+0 stale**（3 笔 interval 已剪枝，print_ok=True）；merged 0、pair-cap 0、
+fill-size 0。只读 parity：
+rows **98/98**、kept **98/98** exact，budget **$7,272.02**，
 config_version 2 / queue_mult 2.0。快照：
 `data/research/end_horizon/paper_live_parity_atcap_2026-10-28.json`。
 
@@ -1747,7 +1750,7 @@ b15/b20，不耐悲观队列。2× 24/24、4× 16/16、OOS baseline 4/4 审计
 都提高了 merge、有时降低 maxDD，但 total 和单位 edge 变差；atcap 4c
 的 clean-six 增量也由 b15 单窗主导，OOS 转负。主候选继续是
 **low85 at-cap 3c（b250_atcap3c）**，不设 fraction、不加 hold delay。
-当前 paper 仍是 3 fills / 2 positions / 255.16 股 NO，等 72h/120h gate；
+当前 paper 是 6 fills / 4 positions / 288.16 股 NO，等 72h/120h gate；
 **NO-GO、不上真钱、不上杠杆**。
 
 **最终结论不变：** 主候选仍是 **low85 at-cap 3c

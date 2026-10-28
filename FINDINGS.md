@@ -19997,7 +19997,7 @@ checked 124 fills”，但那 124 笔属于旧 s150 账本；当前 atcap 账本
 | batches / coverage / acceptance | 13 批、100%、12 批现代 6/6 |
 | criterion 1 / batch deltas / verdict | PASS（symmetric-only） |
 | prereg hashes / ledger / fills | PASS |
-| B fill replay | **checked 3 fills; 0 violations** |
+| B fill replay | **checked 6 fills; 0 violations** |
 | arms | 51/51 OK |
 | live frozen profile / paper config / conclusion ready | PASS |
 | live forward gates | **FAIL：120h gate has not passed** |
@@ -20006,20 +20006,23 @@ checked 124 fills”，但那 124 笔属于旧 s150 账本；当前 atcap 账本
 也就是说，修正后只剩一个预期失败：120h 前向 gate 尚未到期。旧 s150 的
 124 笔成交不能再被当作 atcap 的成交级 parity 证据。
 
-### 551.3 当前 atcap paper 快照（05:52 CST）
+### 551.3 当前 atcap paper 快照（08:05 CST）
 
 - PID **73832**，state
   `data/shadow_combined_q200_tail5_low_m3_s250_atcap3c_lowfirst_8095`；
-- cycle **774**，fills **3**，positions **2**；
-- cash **-$204.1796**，realized **$0**，eq_mkt **-$13.75**；
-- inventory **255.16 股 NO**：
+- cycle **1041**，fills **6**，positions **4**；
+- cash **-$232.6596**，realized **$0**，eq_mkt **-$14.18**；
+- inventory **288.16 股 NO**：
   - Beijing 10-29 20C：NO 5.16 @0.81，cost **$4.1796**；
   - Dallas 10-29 82-83F：NO 250 @0.80，cost **$200.00**
     （229.6514 + 20.3486，两笔同 print）；
-- `audit_fills.py`：**3 fills / 0 violations / 0 unverifiable /
-  0 stale-condition**；merged sets 0、pair-cap 0、fill-size 0；
-- 只读 parity：rows **17/17**、kept **17/17** exact，low_rows 17，
-  budget **$7,295.82**，event cap OK，config_version 2 / queue_mult 2.0。
+  - Busan 10-29 14C：NO 28 @0.85，cost **$23.80**；
+  - Chongqing 10-28 15C：NO 5 @0.936，cost **$4.68**；
+- `audit_fills.py`：**6 fills / 0 violations / 3 unverifiable /
+  0 stale-condition**（3 笔 interval 已剪枝，print_ok=True）；
+  merged sets 0、pair-cap 0、fill-size 0；
+- 只读 parity：rows **98/98**、kept **98/98** exact，budget
+  **$7,272.02**，event cap OK，config_version 2 / queue_mult 2.0。
 
 快照文件：`data/research/end_horizon/paper_live_parity_atcap_2026-10-28.json`。
 审计输出：`data/research/end_horizon/final_audit_2026-10-28_atcap.txt`、

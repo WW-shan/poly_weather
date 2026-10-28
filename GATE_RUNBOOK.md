@@ -14,9 +14,9 @@
 > fill/ledger 检查原先仍指向旧 s150，`--symmetric-only` 报出的
 > 124 fills 不是当前 `b250_atcap3c` 的证据。现已从
 > `live_combined.PAPER_STATES[LIVE_PROFILE]` 派生审计目录并加回归
-> 断言；当前 B fill replay 为 **checked 3 fills / 0 violations**。
+> 断言；当前 B fill replay 为 **checked 6 fills / 0 violations**。
 > 修正后审计只剩 **120h 前向 gate** 一个失败；paper parity
-> **17/17 rows、17/17 kept exact**，config v2 / queue_mult 2.0。
+> **98/98 rows、98/98 kept exact**，config v2 / queue_mult 2.0。
 
 > **2026-10-28 05:xx CST 补腿延迟实验（否决）：** 只改
 > `low.pair_complete_min_hold_hours` 的 3h/6h 单变量实验已完成：

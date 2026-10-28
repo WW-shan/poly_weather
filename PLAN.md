@@ -2843,23 +2843,26 @@ maxDD 以及剔除 top1% 条件后的表现。未通过前不进入 live。
 - [x] 重跑 `final_audit.py --symmetric-only`：13 批、100% coverage、
       12 批现代 6/6、prereg、ledger、fills、51 arms、paper config、
       conclusion ready、supervision 全 PASS；B fill replay 为
-      **3 fills / 0 violations**；只剩 **120h 前向 gate** 未过。
+      **6 fills / 0 violations**；只剩 **120h 前向 gate** 未过。
 - [x] 生成 atcap 只读 parity：
       `data/research/end_horizon/paper_live_parity_atcap_2026-10-28.json`；
-      rows/kept **17/17 exact**，config v2 / queue_mult 2.0。
+      rows/kept **98/98 exact**，config v2 / queue_mult 2.0。
 
 ### 当前 paper（不重启 PID 73832）
 
 | 项目 | 值 |
 |---|---:|
-| cycle / fills / positions | 774 / **3** / **2** |
-| cash / realized / eq_mkt | -$204.1796 / $0 / -$13.75 |
-| inventory | **255.16 股 NO** |
+| cycle / fills / positions | 1041 / **6** / **4** |
+| cash / realized / eq_mkt | -$232.6596 / $0 / -$14.18 |
+| inventory | **288.16 股 NO** |
 | Beijing 10-29 20C | NO 5.16 @0.81，$4.1796 |
 | Dallas 10-29 82-83F | NO 250 @0.80，$200.00 |
+| Busan 10-29 14C | NO 28 @0.85，$23.80 |
+| Chongqing 10-28 15C | NO 5 @0.936，$4.68 |
 
-`audit_fills` 为 **3 fills / 0 violations / 0 unverifiable / 0 stale**；
-merged 0、pair-cap 0、fill-size 0。72h gate
+`audit_fills` 为 **6 fills / 0 violations / 3 unverifiable / 0 stale**
+（3 笔 interval 已剪枝，print_ok=True）；merged 0、pair-cap 0、
+fill-size 0。72h gate
 **2026-10-30T15:26:42Z**，120h gate **2026-11-01T15:26:42Z**，
 30d gate **2026-11-26T15:26:42Z**。
 
