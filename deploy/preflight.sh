@@ -29,10 +29,10 @@ echo "== paths =="
 
 echo "== python deps =="
 if [ -x "$PY" ]; then
-  if "$PY" -c 'import polymarket, eth_account' 2>/dev/null; then
-    ok "polymarket + eth_account"
+  if "$PY" -c 'from polymarket import SecureClient; import eth_account; assert hasattr(SecureClient, "send_order_heartbeat")' 2>/dev/null; then
+    ok "polymarket SDK >=0.14 (order heartbeat) + eth_account"
   else
-    bad "runtime dependencies missing; run .venv/bin/pip install -r requirements.txt"
+    bad "runtime dependencies missing/stale; run .venv/bin/pip install -r requirements.txt (needs polymarket-client>=0.14)"
   fi
   if "$PY" -m py_compile "$ROOT"/scripts/*.py 2>/dev/null; then
     ok "scripts compile"
@@ -79,11 +79,11 @@ fi
 
 echo "== quote profile =="
 if [ -x "$PY" ]; then
-  prof="$(cd "$ROOT" && "$PY" scripts/live_combined.py --show-config --profile b --max-exposure 7500 --max-event 500 --max-quotes 300 2>&1 || true)"
+  prof="$(cd "$ROOT" && "$PY" scripts/live_combined.py --show-config --profile cap1000_atcap3c 2>&1 || true)"
   echo "$prof" | tail -8
-  if echo "$prof" | grep -q '"profile": "b"' \
-      && echo "$prof" | grep -q '"q_base_size": 200' \
-      && echo "$prof" | grep -q '"q_premium_size": 67' \
+  if echo "$prof" | grep -q '"profile": "cap1000_atcap3c"' \
+      && echo "$prof" | grep -q '"q_base_size": 25' \
+      && echo "$prof" | grep -q '"q_premium_size": 10' \
       && echo "$prof" | grep -q '"q_premium_size_min": 0.9' \
       && echo "$prof" | grep -q '"q_tail_size": 5' \
       && echo "$prof" | grep -q '"q_tail_size_min": 0.92' \
@@ -91,28 +91,29 @@ if [ -x "$PY" ]; then
       && echo "$prof" | grep -q '"q_max_leg": 0.95' \
       && echo "$prof" | grep -q '"q_min_hours": 3' \
       && echo "$prof" | grep -q '"q_max_hours": 12' \
-      && echo "$prof" | grep -q '"low_size": 150' \
+      && echo "$prof" | grep -q '"low_size": 20' \
       && echo "$prof" | grep -q '"low_min_edge": 0.03' \
       && echo "$prof" | grep -q '"low_min_leg": 0.8' \
       && echo "$prof" | grep -q '"low_max_leg": 0.85' \
       && echo "$prof" | grep -q '"low_min_hours": 24' \
       && echo "$prof" | grep -q '"low_max_hours": 48' \
-      && echo "$prof" | grep -q '"exposure": 7500' \
-      && echo "$prof" | grep -q '"max_event": 500' \
-      && echo "$prof" | grep -q '"max_quotes": 300' \
-      && echo "$prof" | grep -q '"sleeve_priority": "low-q"'; then
-    ok "combined B profile and cash caps match the paper candidate"
+      && echo "$prof" | grep -q '"exposure": 1000' \
+      && echo "$prof" | grep -q '"max_event": 67' \
+      && echo "$prof" | grep -q '"max_quotes": 75' \
+      && echo "$prof" | grep -q '"sleeve_priority": "low-q"' \
+      && echo "$prof" | grep -q '"low_pair_at_cap": true'; then
+    ok "combined 1K at-cap profile and cash caps match the paper candidate"
   else
-    bad "live quote profile check failed: expected combined B, $7.5k cap and $500 event cap"
+    bad "live quote profile check failed: expected 1K at-cap, $1k cap and $67 event cap"
   fi
 fi
 
 echo "== forward gate =="
 if [ -x "$PY" ]; then
-  if (cd "$ROOT" && "$PY" scripts/live_combined.py --profile b --check-live-gates); then
-    ok "B 120h and 30-day forward gates plus conclusion readiness"
+  if (cd "$ROOT" && "$PY" scripts/live_combined.py --profile cap1000_atcap3c --check-live-gates); then
+    ok "1K 120h forward gate plus conclusion readiness"
   else
-    bad "B forward gates or conclusion readiness have not passed"
+    bad "1K forward gate or conclusion readiness has not passed"
   fi
 fi
 

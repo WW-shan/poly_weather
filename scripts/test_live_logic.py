@@ -51,6 +51,10 @@ class FakeClient:
         self.reject_next = None
     def cancel_market_orders(self, **kw):
         self.calls.append(('cancel_market_orders', kw))
+        token = kw.get('token_id')
+        if token:
+            self.open_orders = [o for o in self.open_orders
+                                if getattr(o, 'asset_id', None) != token]
         return self.cancel_response
     def list_open_orders(self, **kw):
         return pag(*self.open_orders)
@@ -81,13 +85,16 @@ class Order:
 
 def test_cancel_opposite():
     tok = {'0xcondA': ('T_A_yes', 'T_A_no'), '0xcondB': ('T_B_yes', 'T_B_no')}
-    c = FakeClient()
+    c = FakeClient(open_orders=[Order('T_A_no', 0.4, id='n1'),
+                                Order('T_B_yes', 0.3, id='y1')])
     assert live.cancel_opposite(c, tok, {'asset_id': 'T_A_yes'}) == 1
     assert c.calls[-1] == ('cancel_market_orders', {'token_id': 'T_A_no'}), c.calls
     print("fill YES -> cancel opposite NO :", c.calls[-1][1])
     assert live.cancel_opposite(c, tok, {'asset_id': 'T_B_no'}) == 1
     assert c.calls[-1] == ('cancel_market_orders', {'token_id': 'T_B_yes'}), c.calls
     print("fill NO  -> cancel opposite YES:", c.calls[-1][1])
+    assert live.cancel_opposite(c, tok, {'asset_id': 'T_B_no'}) == 0
+    print("no opposite order -> protected  : OK")
     assert live.cancel_opposite(c, tok, {'asset_id': 'T_UNKNOWN'}) == -1
     print("unknown asset -> no-op         : OK")
 
@@ -119,6 +126,170 @@ def test_fetch_positions_excludes_resolved_history():
     print("quote inventory uses OPEN positions only: OK")
 
 
+def test_fill_and_settlement_scope_excludes_manual_wallet_rows():
+    class Trade:
+        def __init__(self, ident, asset, ts):
+            self.id = ident
+            self.matched_at = ts
+            self.status = 'CONFIRMED'
+            self.asset_id = asset
+            self.side = 'BUY'
+            self.condition_id = '0xmanual' if asset == 'OTHER' else '0xours'
+            self.outcome = 'No'
+            self.price = 0.8
+            self.size = 5
+
+    class Client(FakeClient):
+        def list_account_trades(self):
+            return pag(Trade('manual', 'OTHER', 99), Trade('ours', 'TY', 100))
+
+        def list_positions(self, *, user=None, status=None, **kw):
+            rows = [
+                dict(condition_id='0xmanual', asset_id='OTHER', outcome='No',
+                     current_size=5, current_value=4, avg_price=0.8),
+                dict(condition_id='0xours', asset_id='TY', outcome='No',
+                     current_size=5, current_value=4, avg_price=0.8),
+            ]
+            return pag(*rows)
+
+    c = Client()
+    st = {'last_trade_ts': 0}
+    fills, pending = live.detect_new_fills(
+        c, st, advance=True, return_pending=True, managed_tokens={'TY'})
+    assert [row.id for row in fills] == ['ours'], fills
+    assert not pending and st['last_trade_ts'] == 100, (pending, st)
+
+    assert live.mergeable_conditions(c, user='0xw', tokens={'TY'}) == ['0xours']
+    groups = live._settlement_groups(c, '0xw', tokens={'TY'})
+    assert set(groups) == {'0xours'}, groups
+
+    inv = live.inventory_from_positions(
+        live.sdk_items(c.list_positions(user='0xw', status='OPEN')), tokens={'TY'})
+    assert set(inv) == {'0xours'}, inv
+    print('managed-token scope excludes manual rows: OK')
+
+
+def test_final_settlement_payout_uses_status_not_market_mark():
+    class C(FakeClient):
+        def list_positions(self, *, status=None, **kw):
+            if status == 'REDEEMABLE':
+                return pag(dict(condition_id='0xc', asset_id='WIN',
+                                outcome='Yes', current_size=5,
+                                avg_price=0.8, total_cost_usdc=4,
+                                current_value=0.02))
+            if status == 'REDEEMABLE_LOST':
+                return pag(dict(condition_id='0xc', asset_id='LOSE',
+                                outcome='No', current_size=5,
+                                avg_price=0.1, total_cost_usdc=0.5,
+                                current_value=0.01))
+            return pag()
+
+    groups = live._settlement_groups(C(), '0xw', tokens={'WIN', 'LOSE'})
+    assert set(groups) == {'0xc'}
+    assert groups['0xc']['payout'] == 5.0
+    assert abs(groups['0xc']['cost'] - 4.5) < 1e-9
+    print('settlement uses final 0/1 status   : OK')
+
+
+def test_settlement_listing_failure_never_books_partial_pnl():
+    class C(FakeClient):
+        def list_positions(self, *, status=None, **kw):
+            if status == 'REDEEMABLE':
+                return pag(dict(condition_id='0xc', asset_id='WIN',
+                                current_size=5, avg_price=0.8))
+            raise RuntimeError('lost listing down')
+
+    try:
+        live._settlement_groups(C(), '0xw', tokens={'WIN'})
+    except RuntimeError as exc:
+        assert 'REDEEMABLE_LOST' in str(exc)
+    else:
+        raise AssertionError('partial settlement listing was accepted')
+
+
+def test_reconcile_batches_signed_orders_at_sdk_limit():
+    class Client(FakeClient):
+        def __init__(self):
+            super().__init__()
+            self.created = []
+            self.batches = []
+
+        def create_limit_order(self, **kw):
+            self.created.append(kw)
+            return ('signed', len(self.created))
+
+        def post_orders(self, orders):
+            self.batches.append(len(orders))
+            return [type('AcceptedOrder', (),
+                         {'ok': True, 'order_id': f'b{len(self.created)}-{i}'})()
+                    for i in range(len(orders))]
+
+    intents = [dict(cond='0xc', leg='no', token=f'T{i}', price=0.5,
+                    size=5.0) for i in range(31)]
+    c = Client()
+    placed = live.reconcile(c, intents, True, managed=set())
+    assert placed == 31
+    assert c.batches == [15, 15, 1], c.batches
+    assert len(c.created) == 31 and all(x['post_only'] for x in c.created)
+    print('batched order submission (15 per request): OK')
+
+
+def test_shutdown_cancel_is_scoped_to_managed_tokens():
+    class C(FakeClient):
+        def __init__(self):
+            super().__init__(open_orders=[
+                Order('OURS', 0.4, id='our1'),
+                Order('MANUAL', 0.6, id='manual1'),
+            ])
+
+    c = C()
+    n, confirmed = live.cancel_open_orders_for_tokens(
+        c, {'OURS'}, reason='shutdown_cancel')
+    assert (n, confirmed) == (1, True)
+    assert ('cancel_orders', ['our1']) in c.calls, c.calls
+
+
+def test_unmanaged_wallet_scope_blocks_manual_positions_and_orders():
+    snapshot = dict(
+        positions=[
+            dict(asset_id='OURS', condition_id='0xc', outcome='No',
+                 current_size=5, avg_price=0.8),
+            dict(asset_id='MANUAL', condition_id='0xd', outcome='Yes',
+                 current_size=3, avg_price=0.5),
+        ],
+        open_orders=[
+            dict(id='ours-o', asset_id='OURS', condition_id='0xc'),
+            dict(id='manual-o', asset_id='MANUAL-ORDER', condition_id='0xe'),
+        ])
+    got = live.unmanaged_wallet_assets(snapshot, {'OURS'})
+    assert [x['asset_id'] for x in got['positions']] == ['MANUAL'], got
+    assert [x['order_id'] for x in got['orders']] == ['manual-o'], got
+    assert live.unmanaged_wallet_assets(snapshot, {'OURS', 'MANUAL',
+                                                   'MANUAL-ORDER'}) == dict(
+        positions=[], orders=[])
+    print('unmanaged wallet scope guard                 : OK')
+
+
+def test_batch_allowance_rejection_retries_safe_single_path():
+    class Rejected:
+        ok = False
+        code = 'not_enough_balance'
+        message = 'refresh allowance'
+
+    class C(FakeClient):
+        def create_limit_order(self, **kw):
+            return 'signed'
+
+        def post_orders(self, orders):
+            return [Rejected()]
+
+    c = C()
+    intents = [dict(cond='0xc', leg='no', token='T1', price=0.5, size=5.0)]
+    placed = live.reconcile(c, intents, True, managed=set())
+    assert placed == 1
+    assert c.placed and c.placed[0]['post_only'] is True
+
+
 def test_sdk_items():
     """sdk_items must unwrap SDK Paginators (and tolerate plain lists)."""
     o1, o2 = Order('T1', 0.1, id='a'), Order('T2', 0.2, id='b')
@@ -130,6 +301,31 @@ def test_sdk_items():
     assert [o.id for o in live.sdk_items(multi)] == ['a', 'b']
     assert [o.id for o in live.sdk_items(list(multi))] == ['a', 'b']
     print("sdk_items unwraps SDK pagination : OK")
+
+
+def test_official_sdk_models_parse_with_live_helpers():
+    from polymarket.models.clob.account import ClobTrade, OpenOrder
+    trade = ClobTrade.model_validate({
+        'id': 't1', 'market': '0x' + 'a' * 64, 'asset_id': '1',
+        'owner': 'x', 'maker_address': '0x' + 'b' * 40,
+        'taker_order_id': 'o', 'side': 'BUY', 'trader_side': 'MAKER',
+        'price': '0.8', 'size': '5', 'outcome': 'No',
+        'status': 'CONFIRMED', 'fee_rate_bps': '0', 'bucket_index': 0,
+        'transaction_hash': None, 'maker_orders': [],
+        'match_time': 100, 'last_update': 101,
+    })
+    order = OpenOrder.model_validate({
+        'id': 'o1', 'market': '0x' + 'a' * 64, 'asset_id': '1',
+        'owner': 'x', 'maker_address': '0x' + 'b' * 40, 'side': 'BUY',
+        'price': '0.5', 'original_size': '10', 'size_matched': '3',
+        'outcome': 'No', 'order_type': 'GTC', 'status': 'LIVE',
+        'associate_trades': [], 'created_at': 100, 'expiration': None,
+    })
+    assert live._trade_status(trade) == 'CONFIRMED'
+    assert live._ts(trade.matched_at) == 100
+    assert live._remaining(order) == 7.0
+    assert live._order_key(order) == ('1', 0.5)
+    print('official SDK 0.14 models parse    : OK')
 
 def test_merge():
     c = FakeClient()
@@ -205,6 +401,31 @@ def test_merge_cancel_first_cancels_before_merge():
     assert [call[0] for call in c.calls] == ['cancel_orders', 'merge'], c.calls
     assert c.calls[0][1] == ['o1'], c.calls
     print("merge cancels condition orders first: OK")
+
+
+def test_pending_merge_blocks_next_placement():
+    class H:
+        transaction_hash = '0xpending'
+
+        def wait(self):
+            raise TimeoutError('not mined')
+
+    class C(FakeClient):
+        def list_positions(self, **kw):
+            return pag(_Pos('0xaa'))
+
+        def merge_multiple_positions(self, *, positions):
+            self.calls.append(('merge', positions))
+            return H()
+
+    c = C()
+    inv = {'0xaa': dict(yes=5.0, no=5.0, yes_cost=4.0, no_cost=4.0)}
+    try:
+        live.merge_complete_sets(c, inv)
+    except RuntimeError as exc:
+        assert 'blocking new placement' in str(exc)
+    else:
+        raise AssertionError('pending merge did not block placement')
 
 
 def test_merge_cancel_first_blocks_merge_on_refused_cancel():
@@ -321,14 +542,17 @@ def test_real_sdk_open_order_exposes_condition_id():
 def test_redeem_dedupes_by_condition():
     """Two redeemable rows for one condition must produce one redeem call."""
     class P:
-        def __init__(self, cond, value):
+        def __init__(self, cond, value, asset):
             self.condition_id = cond
             self.current_value = value
+            self.asset_id = asset
+            self.current_size = value
 
     class C(FakeClient):
         wallet = '0xW'
         def list_positions(self, **kw):
-            return pag(P('0xC', 1.0), P('0xC', 2.0), P('0xD', 3.0))
+            return pag(P('0xC', 1.0, 'C1'), P('0xC', 2.0, 'C2'),
+                       P('0xD', 3.0, 'D1'))
         def redeem_positions(self, condition_id):
             self.calls.append(('redeem', condition_id))
             return 'handle'
@@ -643,12 +867,16 @@ def test_pending_fill_cancels_opposite_without_booking():
 
     class C(FakeClient):
         wallet = '0xW'
+        def __init__(self):
+            super().__init__(open_orders=[Order('TN', 0.5, id='opp')])
         def list_account_trades(self):
             return pag(T())
         def list_positions(self, **kw):
             return pag()
         def cancel_market_orders(self, **kw):
-            self.calls.append(('cancel_market_orders', kw)); return {}
+            self.calls.append(('cancel_market_orders', kw))
+            self.open_orders = []
+            return {}
 
     try:
         c = C()
@@ -733,29 +961,40 @@ def test_run_cycle():
 
     class C(FakeClient):
         wallet = '0xW'          # REDEEMABLE/MERGEABLE listings require a wallet
+        def __init__(self, open_orders=None):
+            super().__init__(open_orders=(
+                [Order('TN', 0.5, id='opp')] if open_orders is None
+                else open_orders))
         def list_account_trades(self):
             return pag(Fill())
         def list_positions(self, *, user=None, status=None, page_size=100, **kw):
             if status == 'REDEEMABLE':
                 return pag(type('P', (), {'current_value': 1.0,
-                                          'condition_id': '0xredeem'})())
+                                          'condition_id': cond,
+                                          'asset_id': 'TN',
+                                          'current_size': 1.0,
+                                          'avg_price': 0.99})())
             if status == 'MERGEABLE':
-                return pag(type('P', (), {'condition_id': '0xmerge'})())
-            return pag(dict(condition_id=cond, outcome='Yes', current_size=10, avg_price=0.30),
-                       dict(condition_id=cond, outcome='No', current_size=10, avg_price=0.66))
+                return pag(type('P', (), {'condition_id': cond,
+                                          'asset_id': 'TY'})())
+            return pag(dict(condition_id=cond, asset_id='TY', outcome='Yes',
+                            current_size=10, avg_price=0.30),
+                       dict(condition_id=cond, asset_id='TN', outcome='No',
+                            current_size=10, avg_price=0.66))
         def redeem_positions(self, *, condition_id=None, **kw):
             self.calls.append(('redeem', condition_id)); return 'Handle'
 
     try:
         c = C()
-        st = {'last_trade_ts': 0}
+        st = {'last_trade_ts': 0, 'quoted_tokens': ['TY', 'TN'],
+              'tok_pairs': {'TY': 'TN', 'TN': 'TY'}}
         intents = live.run_cycle(c, True, st, do_merge=True, do_redeem=True)
         assert ('cancel_market_orders', {'token_id': 'TN'}) in c.calls, c.calls
         assert st['last_trade_ts'] == 1000, st
         assert intents and all(i['token'] in ('TY', 'TN') for i in intents), intents
         assert c.placed and all(o['post_only'] and o['side'] == 'BUY' for o in c.placed)
         assert any(k == 'merge' for k, *_ in c.calls), c.calls
-        assert ('redeem', '0xredeem') in c.calls, c.calls
+        assert ('redeem', cond) in c.calls, c.calls
         # quoted tokens are remembered so a later cycle still manages them
         assert set(st['quoted_tokens']) == {'TY', 'TN'}, st
         print("run_cycle live (fills->cancel->quote->merge->redeem): OK")
@@ -857,7 +1096,7 @@ def test_cancel_opposite_fallbacks():
     tok = {'0xcondA': ('T_A_yes', 'T_A_no')}
 
     # 1) explicit persisted pair map wins (universe may be empty)
-    c = FakeClient()
+    c = FakeClient(open_orders=[Order('X_no', 0.4, id='x1')])
     assert live.cancel_opposite(c, {}, {'asset_id': 'X_yes'}, {'X_yes': 'X_no'}) == 1
     assert ('cancel_market_orders', {'token_id': 'X_no'}) in c.calls, c.calls
     print("cancel via persisted pair map : OK")
@@ -882,7 +1121,7 @@ def test_cancel_opposite_fallbacks():
     print("listing failure -> unprotected : OK")
 
     # 4) universe map still used when pmap is empty
-    c4 = FakeClient()
+    c4 = FakeClient(open_orders=[Order('T_A_yes', 0.4, id='a1')])
     assert live.cancel_opposite(c4, tok, {'asset_id': 'T_A_no'}) == 1
     assert ('cancel_market_orders', {'token_id': 'T_A_yes'}) in c4.calls, c4.calls
     print("cancel via universe map       : OK")
@@ -911,13 +1150,13 @@ def test_cancel_failure_detection():
     assert n == 1 and 'a' in fails, (n, fails)
 
     tok = {'0xcondA': ('T_A_yes', 'T_A_no')}
-    c = FakeClient()
+    c = FakeClient(open_orders=[Order('T_A_no', 0.4, id='ord1')])
     c.cancel_response = {'canceled': (), 'not_canceled': {'ord1': 'ERROR'}}
     assert live.cancel_opposite(c, tok, {'asset_id': 'T_A_yes'}) == -1, "must report failure"
-    c2 = FakeClient()
+    c2 = FakeClient(open_orders=[Order('T_A_no', 0.4, id='ord1')])
     c2.cancel_response = {'canceled': ('ord1',), 'not_canceled': {}}
     assert live.cancel_opposite(c2, tok, {'asset_id': 'T_A_yes'}) == 1
-    c3 = FakeClient()
+    c3 = FakeClient(open_orders=[Order('T_A_no', 0.4, id='ord1')])
     c3.cancel_response = None
     assert live.cancel_opposite(c3, tok, {'asset_id': 'T_A_yes'}) == -1, \
         'missing cancel response must be unprotected'
@@ -953,6 +1192,8 @@ def test_fill_cursor_protection():
     class C(FakeClient):
         wallet = '0xW'
         fail = True
+        def __init__(self):
+            super().__init__(open_orders=[Order('TN', 0.5, id='opp')])
         def list_account_trades(self):
             return pag(T())
         def list_positions(self, **kw):
@@ -960,7 +1201,9 @@ def test_fill_cursor_protection():
         def cancel_market_orders(self, **kw):
             if self.fail:
                 raise RuntimeError('network')
-            self.calls.append(('cancel_market_orders', kw)); return {}
+            self.calls.append(('cancel_market_orders', kw))
+            self.open_orders = []
+            return {}
 
     try:
         st = {'last_trade_ts': 0}
@@ -1144,11 +1387,20 @@ def main():
     test_inventory()
     test_fetch_positions_excludes_resolved_history()
     test_sdk_items()
+    test_official_sdk_models_parse_with_live_helpers()
+    test_fill_and_settlement_scope_excludes_manual_wallet_rows()
+    test_final_settlement_payout_uses_status_not_market_mark()
+    test_settlement_listing_failure_never_books_partial_pnl()
+    test_reconcile_batches_signed_orders_at_sdk_limit()
+    test_shutdown_cancel_is_scoped_to_managed_tokens()
+    test_unmanaged_wallet_scope_blocks_manual_positions_and_orders()
+    test_batch_allowance_rejection_retries_safe_single_path()
     test_merge()
     test_merge_cancel_first_cancels_before_merge()
     test_merge_cancel_first_blocks_merge_on_refused_cancel()
     test_merge_cancel_first_blocks_on_missing_order_id()
     test_merge_cancel_first_blocks_on_missing_condition_id()
+    test_pending_merge_blocks_next_placement()
     test_real_sdk_open_order_exposes_condition_id()
     test_redeem_dedupes_by_condition()
     test_reconcile()

@@ -48,9 +48,9 @@
 | `repair_replay.py` | 按 print 总量封顶重放账本,修正重启导致的旧 print 重复成交 |
 | `cohort_bounds.py` | 枚举未结算条件,给出修正账本下 Δbatch 的方向区间 |
 | `live.py` | 实盘执行层: 默认 dry-run; `--live --confirm-live` + 私钥才真实下单 |
-| `live_combined.py` | q+low 双 sleeve 实盘执行器: 与影子盘共用报价/预算/事件 cap; 默认 dry-run |
+| `live_combined.py` | q+low 双 sleeve 实盘执行器: 与影子盘共用报价/预算/事件 cap; 启动 scope/pending 保护、单次 live 也撤单; 默认 dry-run |
 | `live_heartbeat.py` | 实盘 SDK 订单心跳: 4s 发送、失联禁新单、交易所 10s 超时撤单兜底 |
-| `live_ledger.py` | 实盘 append-only JSONL 账本、fill 去重、重启游标恢复、钱包 trades/positions/orders/activity 对账 |
+| `live_ledger.py` | 实盘 append-only JSONL 账本、fill 去重、重启游标恢复、pending merge/redeem 活动确认、钱包 trades/positions/orders/activity 对账 |
 | `live_parity_report.py` | 实盘 ledger fill 与纸面 events/position 的逐笔价格/数量/时间窗对比(只读诊断) |
 | `combined_live_preview.py` | combined live 共享报价计划与影子快照逐行 parity 审计(只读) |
 | `refresh_paper_live_parity.py` | 可重复地刷新 paper/live 证据快照: 从 state dir 自动推断 profile，拒绝 profile/state mismatch，输出报价 parity、逐笔 fill 审计、前向门禁状态(只读) |

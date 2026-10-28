@@ -560,6 +560,7 @@ python3 scripts/live_combined.py --loop --minutes 1440 --interval 30 \
   --profile cap1000_atcap3c --live --confirm-live    # 还需 120h PASS + CONCLUSION_READY + live unlock/lock
                                                     # 完整实盘/账本/卖出链路见 docs/LIVE_PIPELINE.md
                                                     # live loop 自带 SDK 0.14 订单心跳(4s)；进程失联由交易所超时撤单
+                                                    # 启动会拒绝 unmanaged 仓位/挂单；未确认 merge/redeem 禁止新报价
 python3 scripts/verify_merge_path.py  # 链上验证: 市场用哪种抵押物(决定 MERGE 走哪个合约)
 python3 scripts/verify_merge_path.py --tx 0x...  # 解码真实 merge 交易(relay->proxy->collateral adapter)
 python3 scripts/simulate.py           # P&L 模型 + 敏感性分析

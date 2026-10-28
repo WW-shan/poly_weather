@@ -10,12 +10,13 @@ User=polyweather
 Group=polyweather
 WorkingDirectory=/opt/poly_weather
 EnvironmentFile=/etc/poly-weather.env
-# Paper candidate B: cash only, $7.5k cap. live_combined verifies the
-# candidate's own 120h and 30-day PASS markers before constructing a client.
-ExecStart=/opt/poly_weather/.venv/bin/python3 scripts/live_combined.py --profile b --max-exposure 7500 --max-event 500 --max-quotes 300 --loop --interval 30 --live --confirm-live --merge --redeem
+# $1K at-cap smoke profile: cash only, no leverage. live_combined verifies
+# this profile's own frozen config, 120h PASS marker, paper heartbeat, ledger
+# reconciliation and operator unlock before constructing a trading client.
+ExecStart=/opt/poly_weather/.venv/bin/python3 scripts/live_combined.py --profile cap1000_atcap3c --loop --interval 30 --live --confirm-live --merge --redeem
 Environment=PYTHONUNBUFFERED=1
 Restart=always
-RestartSec=10
+RestartSec=20
 TimeoutStopSec=30
 LimitNOFILE=65536
 NoNewPrivileges=true

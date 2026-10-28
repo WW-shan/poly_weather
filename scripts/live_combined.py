@@ -20,7 +20,9 @@ single-sleeve live path is not silently changed.
 import argparse
 import json
 import os
+import signal
 import sys
+import threading
 import time
 
 
@@ -31,13 +33,17 @@ sys.path.insert(0, os.path.join(ROOT, 'scripts'))
 import combined_live_preview as preview
 import combined_shadow as cs
 import live
+import live_heartbeat
+import live_ledger
 import pmlib
 import shadow
 
 
 DEFAULT_STATE = 'data/live_combined_state.json'
+DEFAULT_LEDGER = 'data/live_combined_state_ledger.jsonl'
 DEFAULT_SEED_BYTES = 8 * 1024 * 1024
 DEFAULT_MAX_LAG_BYTES = 128 * 1024 * 1024
+LEDGER_SNAPSHOT_EVERY = 10
 TAIL5_CONFIG = preview.TAIL5
 FORWARD_ARMS = {
     'b': 'shadow_combined_q200_tail5_low_m3_s150_lowfirst_8095',
@@ -46,6 +52,7 @@ FORWARD_ARMS = {
     'b300': 'shadow_combined_q200_tail5_low_m3_s300_lowfirst_8095',
     'b250_atcap3c': 'shadow_combined_q200_tail5_low_m3_s250_atcap3c_lowfirst_8095',
     'lowonly_s250_atcap3c': 'shadow_combined_lowonly_m3_s250_atcap3c_8095',
+    'cap1000_atcap3c': 'shadow_combined_cap1000_q25_low20_atcap3c_8095',
     'tail5': 'shadow_combined_qbase5_tail5_low_m3_s150_lowfirst_8095',
 }
 PAPER_STATES = {
@@ -55,6 +62,7 @@ PAPER_STATES = {
     'b300': 'data/shadow_combined_q200_tail5_low_m3_s300_lowfirst_8095',
     'b250_atcap3c': 'data/shadow_combined_q200_tail5_low_m3_s250_atcap3c_lowfirst_8095',
     'lowonly_s250_atcap3c': 'data/shadow_combined_lowonly_m3_s250_atcap3c_8095',
+    'cap1000_atcap3c': 'data/shadow_combined_cap1000_q25_low20_atcap3c_8095',
     'tail5': 'data/shadow_combined_qbase5_tail5_low_m3_s150_lowfirst_8095',
 }
 
@@ -355,35 +363,81 @@ def load_shadow_inventory(st, state_dir):
     return src
 
 
-def _managed_tokens(st, tok):
-    managed = set()
-    for cond, pair in (tok or {}).items():
-        if cond == '_end' or not pair:
-            continue
-        managed.add(str(pair[0]))
-        managed.add(str(pair[1]))
-    managed |= {str(token) for token in (st.get('quoted_tokens') or [])}
-    st['quoted_tokens'] = list(dict.fromkeys(managed))[-4000:]
+def _managed_tokens(st, tok=None, ledger=None, intents=None):
+    """Strategy-owned tokens only; never every token in the universe."""
+    managed = live.managed_tokens_from_state(st, ledger=ledger)
+    managed |= {str(intent['token']) for intent in (intents or [])
+                if intent.get('token')}
 
     pair_map = dict(st.get('tok_pairs') or {})
     for cond, pair in (tok or {}).items():
         if cond == '_end' or not pair:
             continue
         a, b = str(pair[0]), str(pair[1])
-        if a in managed and b in managed:
+        if a in managed or b in managed:
+            managed.update((a, b))
             pair_map.setdefault(a, b)
             pair_map.setdefault(b, a)
+
+    st['quoted_tokens'] = list(dict.fromkeys(managed))[-4000:]
     st['tok_pairs'] = {k: v for k, v in pair_map.items()
                        if k in managed or v in managed}
     st['tok_pairs'] = dict(list(st['tok_pairs'].items())[-4000:])
     return managed
 
 
+def cap_intents_by_cash(intents, cash_usd):
+    """Keep planner-ordered intents that fit in available pUSD collateral."""
+    if cash_usd is None:
+        return [], 0.0, len(intents)
+    cash = max(0.0, float(cash_usd))
+    kept, used = [], 0.0
+    for intent in intents:
+        try:
+            cost = float(intent['price']) * float(intent['size'])
+        except (KeyError, TypeError, ValueError, OverflowError):
+            continue
+        if used + cost <= cash + 1e-9:
+            kept.append(intent)
+            used += cost
+    return kept, used, len(intents) - len(kept)
+
+
 def run_cycle(client, live_mode, st, ctx=None, loader=None, cfg=None,
               do_merge=True, do_redeem=True, redeem_every=40,
-              dry_state_dir=None):
+              dry_state_dir=None, ledger=None, placement_allowed=True):
     cfg = cfg or configure_tail5()
     st['cycle'] = int(st.get('cycle') or 0) + 1
+    pending_block = False
+    pending_reason = None
+    cooldown = int(st.pop('_pending_recovery_cooldown', 0) or 0)
+    pending_before = (live_ledger.pending_transactions(ledger)
+                      if ledger is not None else [])
+    pending = list(pending_before)
+    if pending_before and live_mode:
+        live.reconcile_pending_transactions(client, ledger, cycle=st['cycle'])
+        pending = live_ledger.pending_transactions(ledger)
+        if not pending:
+            st['_pending_recovery_cooldown'] = 1
+    if pending_before or pending:
+        pending_block = True
+        pending_reason = 'pending merge/redeem confirmation'
+        print(f'  placement skipped: {len(pending)} pending merge/redeem '
+              f'transaction(s) are not confirmed (recovered this cycle: '
+              f'{len(pending_before) - len(pending)})', flush=True)
+        if ledger is not None:
+            ledger.append('pending_transaction_guard',
+                          dict(pending=pending,
+                               recovered=len(pending_before) - len(pending)),
+                          cycle=st['cycle'])
+    elif cooldown > 0:
+        pending_block = True
+        pending_reason = 'pending transaction recovery cooldown'
+        print('  placement skipped: one-cycle recovery cooldown', flush=True)
+        if ledger is not None:
+            ledger.append('pending_transaction_guard',
+                          dict(pending=[], recovered=0, cooldown=cooldown),
+                          cycle=st['cycle'])
     if not live_mode and dry_state_dir:
         # Refresh before inventory is consumed.  The source is the paper
         # desk's atomic state file, not a startup-only snapshot.
@@ -396,41 +450,44 @@ def run_cycle(client, live_mode, st, ctx=None, loader=None, cfg=None,
         st['_books_last'] = last
 
     if live_mode:
-        detected = live.detect_new_fills(
-            client, st, advance=False, return_pending=True)
-        fills, pending = detected if isinstance(detected, tuple) else (detected, [])
-        protected = True
-        for fill in list(fills) + list(pending):
-            try:
-                if live.cancel_opposite(client, tok, fill,
-                                        st.get('tok_pairs')) == -1:
-                    protected = False
-            except Exception as exc:
-                protected = False
-                print('  cancel_opposite raised:', type(exc).__name__,
-                      str(exc)[:120])
-        if protected:
-            live.commit_fill_cursor(st)
-        else:
-            st.pop('_pending_ts', None)
-            st.pop('_pending_trade_keys', None)
+        batch = live.process_fill_batch(
+            client, st, tok=tok, ledger=ledger, cycle=st['cycle'])
+        protected = batch['protected']
 
     if live_mode:
-        inv = live.inventory_from_positions(
-            live.fetch_positions(client, user=live._funder(client)))
+        scope = _managed_tokens(st, ledger=ledger)
+        if ledger is not None:
+            snapshot = live.collect_account_snapshot(
+                client, ledger=ledger, cycle=st['cycle'], phase='start',
+                record=(st['cycle'] == 1
+                        or st['cycle'] % LEDGER_SNAPSHOT_EVERY == 0))
+            position_rows = snapshot['positions']
+            collateral_usd = snapshot.get('collateral_usd')
+        else:
+            position_rows = live.fetch_positions(
+                client, user=live._funder(client))
+            collateral_usd = None
+        inv = live.inventory_from_positions(position_rows, tokens=scope)
     else:
         inv = st.get('_dry_positions') or {}
+        collateral_usd = None
 
-    if do_merge:
+    if do_merge and not pending_block:
         if live_mode:
             # Cancel pre-merge quotes before the on-chain merge.  The merge
             # transaction can take seconds; leaving completion orders resting
             # during that window can create an unplanned naked leg after the
             # inventory they were hedging has already been burned.
-            merged = live.merge_complete_sets(client, inv, cancel_first=True)
+            merged = live.merge_complete_sets(
+                client, inv, cancel_first=True,
+                ledger=ledger, cycle=st['cycle'], tokens=scope)
             if merged:
-                inv = live.inventory_from_positions(
-                    live.fetch_positions(client, user=live._funder(client)))
+                rows = live.fetch_positions(
+                    client, user=live._funder(client), tokens=scope)
+                if ledger is not None:
+                    ledger.record_position_snapshot(
+                        rows, cycle=st['cycle'], phase='post_merge')
+                inv = live.inventory_from_positions(rows, tokens=scope)
         else:
             live.print_merge_plan(inv)
 
@@ -438,7 +495,31 @@ def run_cycle(client, live_mode, st, ctx=None, loader=None, cfg=None,
     shadow.update_mid_hist(st, books, now)
     qstate = preview.prepare_state(st, inv, tok, books)
     out = preview.build_intents(books, tok, vol, tick, pys, qstate, cfg)
-    managed = _managed_tokens(st, tok)
+    managed = _managed_tokens(st, tok, ledger=ledger, intents=out['kept'])
+    cash_trimmed = 0
+    cash_guard_ok = None
+    if live_mode and ledger is not None:
+        kept, used, cash_trimmed = cap_intents_by_cash(
+            out['kept'], collateral_usd)
+        out['kept'] = kept
+        out['kept_notional'] = used
+        cash_guard_ok = (collateral_usd is not None
+                         and used <= float(collateral_usd) + 1e-9
+                         and cash_trimmed == 0)
+        if cash_trimmed or collateral_usd is None:
+            print('  pUSD cash guard:',
+                  'UNKNOWN balance -> no new quotes' if collateral_usd is None
+                  else f'${collateral_usd:.2f} available, '
+                       f'${out["kept_notional"]:.2f} kept, '
+                       f'{cash_trimmed} intent(s) dropped', flush=True)
+        ledger.append(
+            'collateral_guard',
+            dict(collateral_usd=collateral_usd,
+                 planner_kept=len(out['kept']) + cash_trimmed,
+                 kept=len(out['kept']), kept_notional=out['kept_notional'],
+                 dropped=cash_trimmed, ok=cash_guard_ok,
+                 note='USDC merge/redeem proceeds require manual ramp to pUSD'),
+            cycle=st['cycle'])
 
     sample = ''
     if not live_mode and out['kept']:
@@ -452,27 +533,56 @@ def run_cycle(client, live_mode, st, ctx=None, loader=None, cfg=None,
           f"inv ${out['inventory_cost']:.0f} budget ${out['budget']:.0f} "
           f"resting ${out['kept_notional']:.0f} "
           f"event-max ${out['max_event_usage']:.0f}{sample}", flush=True)
+    if ledger is not None:
+        ledger.append(
+            'quote_plan',
+            dict(rows=len(out['rows']), intents=len(out['intents']),
+                 kept=len(out['kept']), inventory_cost=out['inventory_cost'],
+                 budget=out['budget'], kept_notional=out['kept_notional'],
+                 event_cap=out['event_cap'],
+                 max_event_usage=out['max_event_usage'],
+                 off_grid=len(out['off_grid']),
+                 undersized=len(out['undersized'])),
+            cycle=st['cycle'])
 
-    if live_mode and not protected:
-        print('  placement skipped: protective opposite cancel not confirmed',
-              flush=True)
+    allow_now = (placement_allowed() if callable(placement_allowed)
+                 else placement_allowed)
+    if live_mode and (not protected or not allow_now or pending_block):
+        reason = (pending_reason if pending_block
+                  else 'protective cancel not confirmed' if not protected
+                  else 'order heartbeat is stale')
+        print(f'  placement skipped: {reason}', flush=True)
         placed = 0
+        if ledger is not None:
+            ledger.append('placement_skipped',
+                          dict(reason=reason),
+                          cycle=st['cycle'])
     else:
-        placed = live.reconcile(
-            client, out['kept'], live_mode, managed=managed,
-            preserve_partial=True,
-            quote_meta=st.setdefault('quote_meta', {}))
+        kwargs = dict(managed=managed, preserve_partial=True,
+                      quote_meta=st.setdefault('quote_meta', {}))
+        if ledger is not None:
+            kwargs.update(ledger=ledger, cycle=st['cycle'])
+        placed = live.reconcile(client, out['kept'], live_mode, **kwargs)
     # Paper settles AFTER its quote cycle; redeeming before the quote plan
     # makes the live desk pause on a slow on-chain transaction and use a
     # different inventory snapshot.  Keep the same order here: quote/reconcile
     # first, redeem last, and let the next cycle see the updated inventory.
-    if do_redeem:
+    if do_redeem and not pending_block:
         if live_mode:
             if st['cycle'] == 1 or st['cycle'] % max(1, int(redeem_every)) == 0:
-                live.redeem_resolved(client, dry=False)
+                live.redeem_resolved(client, dry=False,
+                                     ledger=ledger, cycle=st['cycle'],
+                                     tokens=managed)
         else:
             live.redeem_resolved(client, dry=True)
-    out.update(live_mode=live_mode, placed=placed, cycle=st['cycle'])
+    out.update(live_mode=live_mode, placed=placed, cycle=st['cycle'],
+               pending_block=pending_block)
+    out.update(collateral_usd=collateral_usd, cash_guard_ok=cash_guard_ok,
+               cash_trimmed=cash_trimmed)
+    if ledger is not None:
+        ledger.append('cycle_completed',
+                      dict(placed=placed, kept=len(out['kept'])),
+                      cycle=st['cycle'])
     return out
 
 
@@ -482,8 +592,9 @@ def summary(out):
             'max_event_usage', 'event_cap_ok', 'rows', 'intents', 'kept',
             'event_dropped', 'event_resized', 'off_grid', 'undersized',
             'price_snapped',
-            'duplicate_merges', 'placed')
-    result = {k: out[k] for k in keys}
+            'duplicate_merges', 'placed', 'collateral_usd', 'cash_guard_ok',
+            'cash_trimmed', 'pending_block')
+    result = {k: out.get(k) for k in keys}
     result['rows'] = len(out['rows'])
     result['intents'] = len(out['intents'])
     result['kept'] = len(out['kept'])
@@ -495,6 +606,8 @@ def summary(out):
     result['kept_notional'] = round(float(result['kept_notional']), 2)
     result['inventory_cost'] = round(float(result['inventory_cost']), 2)
     result['max_event_usage'] = round(float(result['max_event_usage']), 2)
+    if result.get('collateral_usd') is not None:
+        result['collateral_usd'] = round(float(result['collateral_usd']), 2)
     return result
 
 
@@ -560,6 +673,24 @@ def build_parser(defaults=None):
     ap.add_argument('--live', action='store_true')
     ap.add_argument('--confirm-live', action='store_true')
     ap.add_argument('--state-path', default=DEFAULT_STATE)
+    ap.add_argument('--ledger-path', default=None,
+                    help='append-only live JSONL ledger (default: derived from --state-path)')
+    ap.add_argument('--audit-live', action='store_true',
+                    help='read-only reconciliation of ledger vs wallet trades, positions, orders, activity')
+    ap.add_argument('--flatten', action='store_true',
+                    help='exit the managed/weather positions; with --live --confirm-live, cancel then SELL')
+    ap.add_argument('--flatten-all', action='store_true',
+                    help='flatten every OPEN wallet position (requires --live for orders)')
+    ap.add_argument('--flatten-condition', action='append', default=[],
+                    metavar='CONDITION_ID',
+                    help='limit flatten/audit exit to a condition; repeatable')
+    ap.add_argument('--flatten-slippage', type=float, default=0.02,
+                    help='SELL min-price floor = best bid - this (default 0.02)')
+    ap.add_argument('--flatten-min-price', type=float, default=None,
+                    help='absolute SELL min-price floor (default: bid-slippage only)')
+    ap.add_argument('--flatten-order-type', choices=('FAK', 'FOK'),
+                    default='FAK')
+    ap.add_argument('--flatten-wait-seconds', type=float, default=60.0)
     ap.add_argument('--shadow-state', default=None,
                     help='dry-run inventory source: a combined shadow state directory')
     ap.add_argument('--merge', dest='merge', action='store_true', default=True,
@@ -590,6 +721,150 @@ def _write_json(path, payload):
         os.makedirs(d, exist_ok=True)
     with open(path, 'w') as fh:
         json.dump(payload, fh, indent=1, default=str)
+
+
+def default_ledger_path(state_path):
+    if state_path.endswith('.json'):
+        return state_path[:-5] + '_ledger.jsonl'
+    return state_path + '.ledger.jsonl'
+
+
+def _start_order_heartbeat(ledger, st):
+    """Start the API-key-wide cancel-on-timeout heartbeat."""
+    def heartbeat_event(kind, **data):
+        if kind == 'heartbeat_ok':
+            return
+        try:
+            ledger.append(kind, data, cycle=st.get('cycle'))
+        except Exception as exc:
+            print('heartbeat ledger event failed:', type(exc).__name__,
+                  str(exc)[:120], flush=True)
+
+    heartbeat = live_heartbeat.OrderHeartbeatMonitor(
+        lambda: live.build_client(True), on_event=heartbeat_event)
+    try:
+        heartbeat.start()
+    except Exception as exc:
+        print('REFUSED: live order heartbeat unavailable ->',
+              type(exc).__name__, str(exc)[:160])
+        raise SystemExit(2)
+    ledger.append('heartbeat_started',
+                  dict(heartbeat_id=heartbeat.heartbeat_id,
+                       interval_s=heartbeat.interval_s,
+                       max_age_s=heartbeat.max_age_s),
+                  cycle=st.get('cycle'))
+    return heartbeat
+
+
+def _shutdown_managed_orders(client, st, ledger, heartbeat=None):
+    """Cancel this desk's orders, verify, then stop the heartbeat."""
+    scope = live.managed_tokens_from_state(st, ledger=ledger)
+    n, confirmed = 0, False
+    try:
+        n, confirmed = live.cancel_open_orders_for_tokens(
+            client, scope, ledger=ledger, cycle=st.get('cycle'),
+            reason='shutdown_cancel')
+    except Exception as exc:
+        print('shutdown cancel raised:', type(exc).__name__, str(exc)[:160],
+              flush=True)
+    try:
+        ledger.append(
+            'shutdown_cancel',
+            dict(cancelled=n, confirmed=confirmed, tokens=len(scope)),
+            cycle=st.get('cycle'))
+    except Exception as exc:
+        print('shutdown cancel ledger event failed:', type(exc).__name__,
+              str(exc)[:120], flush=True)
+    finally:
+        if heartbeat is not None:
+            heartbeat.stop()
+    print(f'shutdown: cancelled {n} managed order(s), confirmed={confirmed}; '
+          'heartbeat backup will cancel any residual orders after timeout',
+          flush=True)
+    return n, confirmed
+
+
+def _state_defaults():
+    st = live.load_state(strict=False)
+    st.setdefault('_books_last', {})
+    st.setdefault('tok_pairs', {})
+    st.setdefault('quoted_tokens', [])
+    return st
+
+
+def cmd_audit_live(args):
+    """Reconcile the ledger with wallet endpoints; recover visible tx evidence."""
+    client = live.build_client(True)
+    st = _state_defaults()
+    path = args.ledger_path or default_ledger_path(args.state_path)
+    ledger = live_ledger.LiveLedger(
+        path, wallet=live._funder(client), profile=args.profile,
+        repair=False)
+    ledger.recover_state(st)
+    print(f'ledger: {path}  events={len(ledger.events())}', flush=True)
+    result = live.audit_live_account(
+        client, ledger, st, cycle=st.get('cycle'), recover_pending=True)
+    print(json.dumps(result, indent=1, default=str), flush=True)
+    return 0 if result.get('ok') else 2
+
+
+def cmd_flatten_live(args):
+    """Operator-controlled exit: cancel orders, then FAK/FOK SELL shares."""
+    live_requested = bool(args.live)
+    if live_requested and not args.confirm_live:
+        print('REFUSED: --live --flatten requires --confirm-live')
+        return 2
+    if args.flatten_min_price is not None and not (
+            0.0 <= float(args.flatten_min_price) <= 1.0):
+        print('REFUSED: --flatten-min-price must be in [0, 1]')
+        return 2
+    st = _state_defaults()
+    conditions = [c.lower() for c in args.flatten_condition] or None
+    tokens = None
+    if not conditions and not args.flatten_all:
+        tokens = sorted(live.managed_tokens_from_state(st))
+        if not tokens:
+            print('REFUSED: --flatten has no managed token set; use '
+                  '--flatten-condition or explicit --flatten-all')
+            return 2
+    if live_requested:
+        live.require_live_unlocked()
+    secure = live_requested or bool(os.environ.get('PRIVATE_KEY'))
+    client = live.build_client(secure)
+    lock_handle = None
+    if live_requested:
+        lock_path = os.environ.get('PM_LIVE_COMBINED_LOCK',
+                                   args.state_path + '.lock')
+        lock_handle = acquire_live_lock(lock_path)
+        if lock_handle is None:
+            print('REFUSED: another live_combined process holds', lock_path)
+            return 2
+    path = args.ledger_path or default_ledger_path(args.state_path)
+    ledger = live_ledger.LiveLedger(
+        path, wallet=live._funder(client), profile=args.profile,
+        repair=live_requested)
+    ledger.record_run_started(
+        state_path=args.state_path, pid=os.getpid(), executable='flatten',
+        config=dict(profile=args.profile, dry=not live_requested,
+                    conditions=args.flatten_condition,
+                    slippage=args.flatten_slippage,
+                    min_price=args.flatten_min_price,
+                    order_type=args.flatten_order_type))
+    result = live.flatten_positions(
+        client,
+        conditions=conditions,
+        tokens=tokens,
+        dry=not live_requested,
+        slippage=args.flatten_slippage,
+        min_price=args.flatten_min_price,
+        order_type=args.flatten_order_type,
+        ledger=ledger,
+        cycle=max(1, int(st.get('cycle') or 0) + 1),
+        wait_timeout_s=args.flatten_wait_seconds)
+    if live_requested:
+        ledger.recover_state(st)
+        live.save_state(st)
+    return 0 if result.get('ok') else 2
 
 
 def main(argv=None):
@@ -629,6 +904,15 @@ def main(argv=None):
     if args.show_config:
         show_config(cfg, loader)
         return
+
+    if args.audit_live and (
+            args.flatten or args.flatten_all or args.flatten_condition):
+        print('REFUSED: use --audit-live separately from --flatten')
+        raise SystemExit(2)
+    if args.audit_live:
+        raise SystemExit(cmd_audit_live(args))
+    if args.flatten or args.flatten_all or args.flatten_condition:
+        raise SystemExit(cmd_flatten_live(args))
 
     live_mode = bool(args.live)
     if live_mode:
@@ -692,14 +976,73 @@ def main(argv=None):
             raise SystemExit(2)
 
     client = live.build_client(True) if live_mode else None
+    ledger = None
+    if live_mode:
+        ledger_path = args.ledger_path or default_ledger_path(args.state_path)
+        ledger = live_ledger.LiveLedger(
+            ledger_path, wallet=live._funder(client), profile=args.profile)
+        ledger.record_run_started(
+            state_path=args.state_path, pid=os.getpid(),
+            executable='live_combined', config=cfg)
+        # Check the raw wallet scope BEFORE establishing a trade baseline or
+        # cancelling/booking anything.  A shared/manual position outside this
+        # desk's token set would otherwise be invisible to the budget and to
+        # protective cancels, while still consuming real account risk.
+        startup_scope = live.managed_tokens_from_state(st, ledger=ledger)
+        startup_snapshot = live.collect_account_snapshot(
+            client, ledger=ledger, cycle=st.get('cycle'), phase='startup')
+        unmanaged = live.unmanaged_wallet_assets(
+            startup_snapshot, startup_scope)
+        if unmanaged['positions'] or unmanaged['orders']:
+            ledger.append(
+                'startup_scope_refused', unmanaged, cycle=st.get('cycle'))
+            live.save_state(st)
+            print('REFUSED: wallet contains OPEN assets outside this desk\'s '
+                  'managed token set:', json.dumps(unmanaged, default=str),
+                  flush=True)
+            print('Use a dedicated live wallet, recover the matching state, or '
+                  'explicitly flatten/adopt the assets before starting.',
+                  flush=True)
+            raise SystemExit(2)
+        live.baseline_trade_cursor(client, ledger, st)
+        recovered = live.process_fill_batch(
+            client, st, tok={}, ledger=ledger,
+            cycle=max(1, int(st.get('cycle') or 0) + 1))
+        if recovered['fills'] or recovered['pending']:
+            print('startup fills recovered: confirmed={} pending={}'.format(
+                len(recovered['fills']), len(recovered['pending'])),
+                flush=True)
+        startup_scope = live.managed_tokens_from_state(st, ledger=ledger)
+        live.record_live_settlements(
+            client, ledger, user=live._funder(client), cycle=st.get('cycle'),
+            tokens=startup_scope)
+        live.save_state(st)
+        print(f'live ledger: {ledger_path}  events={len(ledger.events())}',
+              flush=True)
+        audit = live.audit_live_account(
+            client, ledger, st, cycle=st.get('cycle'), recover_pending=True)
+        print('startup audit:', json.dumps(audit, default=str), flush=True)
+        if not audit.get('ok'):
+            live.save_state(st)
+            print('REFUSED: live ledger/wallet reconciliation failed; '
+                  'fix the errors above before placing orders')
+            raise SystemExit(2)
+        if audit.get('recovered_pending'):
+            # The chain activity proves the tx, but the position view may still
+            # be one API refresh behind.  Give the next cycle a clean inventory
+            # snapshot before merging/redeeming the same condition again.
+            st['_pending_recovery_cooldown'] = 1
+            live.save_state(st)
 
-    def one():
+    def one(allow_placement=True):
         try:
             out = run_cycle(client, live_mode, st, loader=loader, cfg=cfg,
                             do_merge=args.merge, do_redeem=args.redeem,
                             redeem_every=args.redeem_every,
                             dry_state_dir=(None if live_mode
-                                           else args.shadow_state))
+                                           else args.shadow_state),
+                            ledger=ledger,
+                            placement_allowed=allow_placement)
             result = summary(out)
             print(json.dumps(result, indent=1, default=str), flush=True)
             _write_json(args.json_out, result)
@@ -711,24 +1054,52 @@ def main(argv=None):
             if live_mode:
                 live.save_state(st)
 
+    heartbeat = None
     if not args.loop:
-        one()
+        if live_mode:
+            heartbeat = _start_order_heartbeat(ledger, st)
+        try:
+            one(allow_placement=(heartbeat.check if heartbeat else True))
+        finally:
+            if live_mode:
+                _n, confirmed = _shutdown_managed_orders(
+                    client, st, ledger, heartbeat=heartbeat)
+                if not confirmed:
+                    raise SystemExit(2)
         if not live_mode:
             print('\nDRY RUN: nothing signed or sent. '
                   'Add --live --confirm-live to trade.')
         return
 
+    if live_mode:
+        heartbeat = _start_order_heartbeat(ledger, st)
+
     end = time.time() + max(0.0, args.minutes) * 60.0
-    while time.time() < end:
-        started = time.time()
-        try:
-            one()
-        except Exception as exc:
-            print('cycle error:', type(exc).__name__, str(exc)[:160],
-                  flush=True)
-        spent = time.time() - started
-        if spent < args.interval:
-            time.sleep(args.interval - spent)
+    stop_requested = threading.Event()
+
+    def request_stop(signum, _frame):
+        print(f'stop requested by signal {signum}; entering cancel/shutdown',
+              flush=True)
+        stop_requested.set()
+
+    signal.signal(signal.SIGTERM, request_stop)
+    signal.signal(signal.SIGINT, request_stop)
+    try:
+        while time.time() < end and not stop_requested.is_set():
+            started = time.time()
+            allow_placement = (True if heartbeat is None
+                               else heartbeat.check)
+            try:
+                one(allow_placement=allow_placement)
+            except Exception as exc:
+                print('cycle error:', type(exc).__name__, str(exc)[:160],
+                      flush=True)
+            spent = time.time() - started
+            if spent < args.interval:
+                stop_requested.wait(timeout=args.interval - spent)
+    finally:
+        if heartbeat is not None:
+            _shutdown_managed_orders(client, st, ledger, heartbeat=heartbeat)
 
 
 if __name__ == '__main__':

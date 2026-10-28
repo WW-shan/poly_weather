@@ -45,6 +45,8 @@ data/weather/pyes_ledger.jsonl
 # A/B shadow runtime + live exec state
 data/shadow_vg/
 data/live_state.json
+data/live_combined_state.json
+data/live_*_ledger.jsonl
 # closed-market resolution cache (regenerable)
 data/settled_cache.json
 data/clob_history/

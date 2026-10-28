@@ -1,0 +1,84 @@
+# Live pipeline implementation audit (2026-10-29)
+
+Status: **implementation complete for dry-run/fake-exchange verification; no
+real order has been sent; 120h forward gate not yet due.**
+
+## Implemented live path
+
+- official `polymarket` SDK signing/posting (not the archived client);
+- post-only maker BUY reconciliation with sticky/partial-fill semantics;
+- protective opposite-leg cancel on every confirmed or pending account trade;
+- confirmed-fill booking only after CLOB `CONFIRMED` status;
+- append-only JSONL ledger (`scripts/live_ledger.py`) with fsync, deterministic
+  event IDs, duplicate suppression and partial-tail recovery;
+- restart recovery of the trade cursor, including retry of fills whose
+  protective cancel previously failed;
+- startup reconciliation against wallet positions, account trades, open orders
+  and activity;
+- merge complete sets with pre-merge cancellation and tx evidence;
+- redeem resolved markets after quoting, matching paper cycle order;
+- settlement P&L recording from `REDEEMABLE` and `REDEEMABLE_LOST` positions;
+- operator SELL/flatten: cancel all selected-condition orders, confirm the
+  cancel, then FAK/FOK SELL with a best-bid-minus-slippage floor;
+- pUSD collateral guard: new BUY intents are capped to the live collateral
+  balance, with `collateral_guard` ledger evidence.
+
+## 1K forward arm
+
+- profile: `cap1000_atcap3c`
+- paper state: `data/shadow_combined_cap1000_q25_low20_atcap3c_8095`
+- paper PID at audit: `61544`
+- official first nonzero quote: `2026-10-28T17:41:30Z`
+- 120h due: `2026-11-02T17:41:30Z` (`2026-11-03 01:41:30 CST`)
+- paper config fingerprint: PASS
+- quote-plan parity at audit: exact 5/5 rows and 5/5 kept
+- parity snapshot: `paper_live_parity.json` (cycle 50, 0 fills, exact rows)
+- current fills at audit: 0 (the arm is quoting 5 low-sleeve conditions)
+
+## Gate status
+
+| gate | status |
+|---|---|
+| frozen profile matches | PASS |
+| paper config/heartbeat | PASS |
+| official forward start recorded | PASS |
+| 120h forward gate | PENDING |
+| `CONCLUSION_READY.symmetric_ready` | true |
+| live unlock marker | absent |
+| PRIVATE_KEY / POLY_FUNDER in this shell | unset |
+
+Real BUY orders remain refused until the 120h marker, live unlock, explicit
+operator authorization, account preflight and sign/probe checks.
+
+## Verification performed
+
+- `python3 -m pytest -q` (see final run in the worktree);
+- `python3 -m py_compile scripts/*.py`;
+- `bash -n deploy/preflight.sh`;
+- `git diff --check`;
+- fake-client tests for order/cancel/fill/restart/merge/redeem/sell;
+- read-only 1K dry run and exact combined-live-preview parity.
+
+Fill-level live/paper parity is instrumented in
+`scripts/live_parity_report.py`, but cannot be marked proven until the first
+real confirmed fill exists.
+
+## Protocol constraint
+
+pUSD is the order collateral. Neg-risk merge/redeem returns USDC, and an
+ordinary user cannot wrap USDC into pUSD; that requires Polymarket's ramp/UI.
+The live desk therefore stops new BUY quotes when pUSD is insufficient instead
+of assuming paper-style cash reuse. See `docs/LIVE_PIPELINE.md`.
+
+## Required next checks after operator credentials are supplied
+
+```bash
+python3 scripts/live.py --sign-check
+python3 scripts/live.py --preflight
+python3 scripts/live.py --probe-order          # dry-run
+python3 scripts/live_combined.py --profile cap1000_atcap3c --audit-live
+python3 scripts/live_combined.py --profile cap1000_atcap3c --check-live-gates
+```
+
+Do not run `--probe-order --live --confirm-live` or the live loop until the
+operator explicitly authorizes the account, amount and start time.

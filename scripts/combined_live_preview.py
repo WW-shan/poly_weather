@@ -96,9 +96,27 @@ LOWONLY_S250_ATCAP3C = dict(
     q_base_size=0, q_fav_size=0, q_min_hours=0, q_max_hours=0,
     q_tail_size=None, q_tail_size_min=None)
 
+# Small-capital smoke profile used by the audited 1K at-cap replays.  This is
+# not a proportional copy of the 5K arm: the archived 1K evidence uses q
+# 25/10/5, low 20, event cap $67 and 75 quote conditions.
+CAP1000_ATCAP3C = dict(
+    TAIL5, profile='cap1000_atcap3c', exposure=1000,
+    max_event=67, max_quotes=75,
+    q_base_size=25, q_fav_size=25, q_fav_size_min=0.80,
+    q_premium_size=10, q_premium_size_min=0.90,
+    q_tail_size=5, q_tail_size_min=0.92,
+    q_min_leg=0.80, q_max_leg=0.95,
+    q_min_hours=3, q_max_hours=12, q_improve=0,
+    low_size=20, low_min_edge=0.03,
+    low_min_leg=0.80, low_max_leg=0.85,
+    low_min_hours=24, low_max_hours=48, low_improve=0,
+    low_pair_at_cap=True, low_pair_min_edge=0.03,
+    sleeve_priority='low-q', queue_mult=2.0, book_keep=300)
+
 PROFILES = {'tail5': TAIL5, 'b': B, 'b200': B200, 'b250': B250, 'b300': B300,
             'b250_atcap3c': B250_ATCAP3C,
-            'lowonly_s250_atcap3c': LOWONLY_S250_ATCAP3C}
+            'lowonly_s250_atcap3c': LOWONLY_S250_ATCAP3C,
+            'cap1000_atcap3c': CAP1000_ATCAP3C}
 
 SIZE_DECIMALS = 2       # v2 order size is floored to 0.01 shares
 

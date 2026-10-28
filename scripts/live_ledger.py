@@ -1,0 +1,829 @@
+#!/usr/bin/env python3
+"""Append-only ledger and reconciliation helpers for the live desk.
+
+The live process must not rely on its atomically-rewritten ``state.json`` as
+the only record of what happened.  A crash between placing an order, receiving
+a fill, and saving the cursor would otherwise lose evidence or double-book the
+same trade on restart.
+
+This module deliberately keeps the accounting primitive small:
+
+* every event is one JSON object on one line, written with a single append and
+  fsync;
+* events that have a stable natural key get a deterministic ``event_id`` and
+  are idempotent across retries/restarts;
+* wallet fills are identified by the CLOB trade id, merge/redeem by tx hash,
+  and order responses by order id;
+* the ledger never marks open positions or estimates settlement P&L.
+
+The audit helper compares the ledger with authoritative wallet endpoints.  It
+does not replace the exchange as the source of truth: position snapshots and
+account trades are used to detect missing/duplicate events, and a failed audit
+must block new real-money orders.
+"""
+import datetime as dt
+import fcntl
+import hashlib
+import json
+import math
+import os
+import threading
+import time
+import uuid
+
+
+SCHEMA = 'poly_weather.live_ledger.v1'
+EPS = 1e-9
+
+
+def _g(row, *names, default=None):
+    for name in names:
+        if isinstance(row, dict):
+            if name in row:
+                return row[name]
+        elif hasattr(row, name):
+            return getattr(row, name)
+    return default
+
+
+def _number(value, default=0.0):
+    try:
+        out = float(value)
+    except (TypeError, ValueError):
+        return default
+    return out if math.isfinite(out) else default
+
+
+def _text(value, default=''):
+    if value is None:
+        return default
+    if hasattr(value, 'value'):
+        value = value.value
+    return str(value)
+
+
+def epoch(value):
+    """Epoch seconds from an SDK timestamp."""
+    if value is None:
+        return 0.0
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        value = float(value)
+        return value if math.isfinite(value) else 0.0
+    if isinstance(value, dt.datetime):
+        if value.tzinfo is None:
+            value = value.replace(tzinfo=dt.timezone.utc)
+        return value.timestamp()
+    try:
+        parsed = dt.datetime.fromisoformat(str(value).replace('Z', '+00:00'))
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=dt.timezone.utc)
+        return parsed.timestamp()
+    except (TypeError, ValueError, OverflowError):
+        return 0.0
+
+
+def iso(ts):
+    if ts is None:
+        return None
+    return dt.datetime.fromtimestamp(float(ts), dt.timezone.utc).isoformat()
+
+
+def _jsonable(value):
+    """Convert SDK models/Decimals/Timestamps into strict JSON values."""
+    if value is None or isinstance(value, (str, int, bool)):
+        return value
+    if isinstance(value, float):
+        if not math.isfinite(value):
+            raise ValueError('non-finite float is not ledger-safe')
+        return value
+    if isinstance(value, dt.datetime):
+        return iso(epoch(value))
+    if hasattr(value, 'value') and not isinstance(value, (dict, list, tuple)):
+        return _jsonable(value.value)
+    if isinstance(value, dict):
+        return {str(k): _jsonable(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_jsonable(v) for v in value]
+    if hasattr(value, 'model_dump'):
+        return _jsonable(value.model_dump(mode='json'))
+    if hasattr(value, '__dict__'):
+        return _jsonable(vars(value))
+    return str(value)
+
+
+def _key_json(key):
+    if isinstance(key, (list, tuple)):
+        key = list(key)
+    return json.dumps(key, sort_keys=True, separators=(',', ':'), default=str)
+
+
+def event_id(kind, wallet, key):
+    raw = f'{kind}\0{wallet or ""}\0{_key_json(key)}'.encode('utf-8')
+    return hashlib.sha256(raw).hexdigest()[:32]
+
+
+def trade_key(trade):
+    """Stable trade identity, matching ``live._trade_key`` semantics."""
+    ident = _g(trade, 'id', 'trade_id', default=None)
+    if ident is not None and str(ident):
+        return ('id', str(ident))
+    return ('row', int(epoch(_g(trade, 'matched_at', 'match_time',
+                                'created_at', 'timestamp'))),
+            _text(_g(trade, 'asset_id', 'asset', default='')),
+            _text(_g(trade, 'side', default='')),
+            _text(_g(trade, 'price', default='')),
+            _text(_g(trade, 'size', default='')),
+            _text(_g(trade, 'transaction_hash', 'tx_hash', default='')))
+
+
+def normalize_trade(trade):
+    status = _g(trade, 'status', default=None)
+    if status is not None:
+        status = _text(status).upper()
+        if status.startswith('TRADE_STATUS_'):
+            status = status[len('TRADE_STATUS_'):]
+    return dict(
+        trade_id=_text(_g(trade, 'id', 'trade_id', default='')) or None,
+        trade_key=list(trade_key(trade)),
+        order_id=_text(_g(trade, 'taker_order_id', 'order_id', default='')) or None,
+        condition_id=_text(_g(trade, 'condition_id', 'conditionId',
+                              'market', default='')) or None,
+        asset_id=_text(_g(trade, 'asset_id', 'asset', 'token_id',
+                          default='')) or None,
+        outcome=_text(_g(trade, 'outcome', default='')) or None,
+        side=_text(_g(trade, 'side', default='')) or None,
+        trader_side=_text(_g(trade, 'trader_side', default='')) or None,
+        status=status,
+        price=_number(_g(trade, 'price', default=0.0)),
+        size=_number(_g(trade, 'size', default=0.0)),
+        fee_rate_bps=_number(_g(trade, 'fee_rate_bps', default=0.0)),
+        tx_hash=_text(_g(trade, 'transaction_hash', 'tx_hash',
+                         default='')) or None,
+        matched_at=epoch(_g(trade, 'matched_at', 'match_time',
+                            'created_at', 'timestamp')),
+    )
+
+
+def normalize_position(row):
+    return dict(
+        asset_id=_text(_g(row, 'asset_id', 'token_id', default='')) or None,
+        condition_id=_text(_g(row, 'condition_id', 'conditionId',
+                              default='')) or None,
+        outcome=_text(_g(row, 'outcome', default='')) or None,
+        size=_number(_g(row, 'current_size', 'size', default=0.0)),
+        avg_price=_number(_g(row, 'avg_price', 'avgPrice', default=0.0)),
+        entry_cost=_number(_g(row, 'entry_cost_usdc', default=0.0)),
+        current_value=_number(_g(row, 'current_value', default=0.0)),
+        redeemable=bool(_g(row, 'redeemable', default=False)),
+        mergeable=bool(_g(row, 'mergeable', default=False)),
+        status=_text(_g(row, 'status', default='')) or None,
+        slug=_text(_g(row, 'slug', default='')) or None,
+        title=_text(_g(row, 'title', default='')) or None,
+    )
+
+
+def normalize_order(row):
+    return dict(
+        order_id=_text(_g(row, 'id', 'order_id', default='')) or None,
+        condition_id=_text(_g(row, 'condition_id', 'conditionId',
+                              'market', default='')) or None,
+        asset_id=_text(_g(row, 'asset_id', 'token_id', default='')) or None,
+        side=_text(_g(row, 'side', default='')) or None,
+        price=_number(_g(row, 'price', default=0.0)),
+        original_size=_number(_g(row, 'original_size', 'size', default=0.0)),
+        size_matched=_number(_g(row, 'size_matched', default=0.0)),
+        remaining=_number(_g(row, 'remaining_size', default=0.0)),
+        outcome=_text(_g(row, 'outcome', default='')) or None,
+        status=_text(_g(row, 'status', default='')) or None,
+        created_at=epoch(_g(row, 'created_at', default=None)),
+    )
+
+
+def normalize_activity(row):
+    return dict(
+        activity_type=_text(_g(row, 'type', default='')).upper() or None,
+        timestamp=epoch(_g(row, 'timestamp', default=None)),
+        tx_hash=_text(_g(row, 'transaction_hash', 'tx_hash',
+                         default='')) or None,
+        condition_id=_text(_g(row, 'condition_id', 'conditionId',
+                              default='')) or None,
+        asset_id=_text(_g(row, 'asset_id', 'token_id', default='')) or None,
+        side=_text(_g(row, 'side', default='')) or None,
+        shares=_number(_g(row, 'shares', 'size', default=0.0)),
+        amount=_number(_g(row, 'amount', 'usdc_size', default=0.0)),
+        price=_number(_g(row, 'price', default=0.0)),
+    )
+
+
+def _bounded(keys, limit=8000):
+    return [list(k) if isinstance(k, tuple) else k
+            for k in list(dict.fromkeys(keys))[-limit:]]
+
+
+def _synchronized(method):
+    def wrapped(self, *args, **kwargs):
+        with self._lock:
+            return method(self, *args, **kwargs)
+    wrapped.__name__ = method.__name__
+    wrapped.__doc__ = method.__doc__
+    return wrapped
+
+
+class LiveLedger:
+    """Strict, append-only JSONL ledger with idempotent event ids."""
+
+    def __init__(self, path, wallet=None, profile=None, run_id=None,
+                 repair=True):
+        self.path = str(path)
+        self.wallet = _text(wallet, '') or None
+        self.profile = _text(profile, '') or None
+        self.run_id = run_id or uuid.uuid4().hex
+        self._events = []
+        self._ids = set()
+        self._lock = threading.RLock()
+        os.makedirs(os.path.dirname(self.path) or '.', exist_ok=True)
+        self._load_and_repair_tail(repair=repair)
+
+    def _load_and_repair_tail(self, repair=True):
+        try:
+            with open(self.path, 'rb') as fh:
+                raw = fh.read()
+        except FileNotFoundError:
+            return
+        if not raw:
+            return
+        complete = raw
+        if not raw.endswith(b'\n'):
+            last_nl = raw.rfind(b'\n')
+            tail = raw[last_nl + 1:]
+            try:
+                json.loads(tail.decode('utf-8'))
+            except (UnicodeDecodeError, ValueError):
+                complete = raw[:last_nl + 1] if last_nl >= 0 else b''
+                if repair:
+                    with open(self.path, 'r+b') as fh:
+                        fh.truncate(len(complete))
+                    print(f'WARN: repaired partial live-ledger tail: {self.path}',
+                          flush=True)
+                else:
+                    print(f'WARN: ignored in-flight live-ledger tail: {self.path}',
+                          flush=True)
+            else:
+                with open(self.path, 'ab') as fh:
+                    fh.write(b'\n')
+                complete = raw + b'\n'
+        for lineno, line in enumerate(complete.splitlines(), 1):
+            if not line.strip():
+                continue
+            try:
+                event = json.loads(line.decode('utf-8'))
+            except (UnicodeDecodeError, ValueError) as exc:
+                raise ValueError(
+                    f'{self.path}:{lineno}: invalid ledger JSON: {exc}') from exc
+            self._validate_event(event, lineno)
+            ident = event['event_id']
+            if ident in self._ids:
+                raise ValueError(
+                    f'{self.path}:{lineno}: duplicate event_id {ident}')
+            self._ids.add(ident)
+            self._events.append(event)
+
+    @staticmethod
+    def _validate_event(event, lineno):
+        if not isinstance(event, dict):
+            raise ValueError(f'ledger line {lineno} is not an object')
+        if event.get('schema') != SCHEMA:
+            raise ValueError(f'ledger line {lineno} has wrong schema')
+        for key in ('event_id', 'kind', 'ts'):
+            if key not in event:
+                raise ValueError(f'ledger line {lineno} has no {key}')
+        if not isinstance(event['event_id'], str) or not event['event_id']:
+            raise ValueError(f'ledger line {lineno} has invalid event_id')
+        if not isinstance(event['kind'], str) or not event['kind']:
+            raise ValueError(f'ledger line {lineno} has invalid kind')
+        ts = event['ts']
+        if (not isinstance(ts, (int, float)) or isinstance(ts, bool)
+                or not math.isfinite(float(ts)) or float(ts) < 0):
+            raise ValueError(f'ledger line {lineno} has invalid ts')
+        if not isinstance(event.get('data', {}), dict):
+            raise ValueError(f'ledger line {lineno} has invalid data')
+
+    @_synchronized
+    def append(self, kind, data=None, *, key=None, ts=None, cycle=None):
+        """Append one event.  A natural ``key`` makes retries idempotent."""
+        now = time.time() if ts is None else float(ts)
+        if not math.isfinite(now) or now < 0:
+            raise ValueError('invalid ledger timestamp')
+        ident = (event_id(kind, self.wallet, key) if key is not None
+                 else uuid.uuid4().hex)
+        if ident in self._ids:
+            return None
+        event = dict(
+            schema=SCHEMA,
+            event_id=ident,
+            ts=now,
+            utc=iso(now),
+            kind=str(kind),
+            profile=self.profile,
+            wallet=self.wallet,
+            run_id=self.run_id,
+            cycle=cycle,
+            key=None if key is None else _key_json(key),
+            data=_jsonable(data or {}),
+        )
+        line = (json.dumps(event, sort_keys=True, separators=(',', ':'))
+                + '\n').encode('utf-8')
+        fd = os.open(self.path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX)
+            view = memoryview(line)
+            while view:
+                wrote = os.write(fd, view)
+                if wrote <= 0:
+                    raise OSError('short write to live ledger')
+                view = view[wrote:]
+            os.fsync(fd)
+        finally:
+            try:
+                fcntl.flock(fd, fcntl.LOCK_UN)
+            finally:
+                os.close(fd)
+        self._ids.add(ident)
+        self._events.append(event)
+        return event
+
+    @_synchronized
+    def events(self, kind=None):
+        if kind is None:
+            return list(self._events)
+        return [event for event in self._events if event['kind'] == kind]
+
+    @_synchronized
+    def has(self, kind, key):
+        return event_id(kind, self.wallet, key) in self._ids
+
+    @_synchronized
+    def first_ts(self):
+        return min((float(event['ts']) for event in self._events), default=None)
+
+    @_synchronized
+    def latest(self, kind):
+        for event in reversed(self._events):
+            if event['kind'] == kind:
+                return event
+        return None
+
+    def record_run_started(self, *, state_path, pid, executable, config):
+        return self.append(
+            'run_started',
+            dict(state_path=state_path, pid=int(pid), executable=executable,
+                 config=_jsonable(config)),
+            key=('run', self.run_id))
+
+    def record_cycle(self, cycle, phase, **data):
+        return self.append(f'cycle_{phase}', data, cycle=cycle,
+                           key=('cycle', cycle, phase,
+                                hash(_key_json(data)) if data else ''))
+
+    def record_fill(self, trade, *, cycle=None, status='CONFIRMED'):
+        norm = normalize_trade(trade)
+        key = ('trade', tuple(norm['trade_key']))
+        norm['recorded_status'] = status
+        event = self.append('fill_confirmed', norm, key=key, cycle=cycle,
+                            ts=norm['matched_at'] or None)
+        return event, norm
+
+    def record_pending_trade(self, trade, *, cycle=None):
+        norm = normalize_trade(trade)
+        key = ('trade_pending', tuple(norm['trade_key']), norm['status'])
+        event = self.append('trade_pending', norm, key=key, cycle=cycle,
+                            ts=norm['matched_at'] or None)
+        return event, norm
+
+    def record_failed_trade(self, trade, *, cycle=None):
+        norm = normalize_trade(trade)
+        key = ('trade_failed', tuple(norm['trade_key']))
+        event = self.append('trade_failed', norm, key=key, cycle=cycle,
+                            ts=norm['matched_at'] or None)
+        return event, norm
+
+    def record_order_intent(self, intent, *, cycle=None, action='place',
+                            reason=None):
+        data = dict(action=action, reason=reason,
+                    condition_id=intent.get('cond') or intent.get('condition_id'),
+                    asset_id=str(intent.get('token') or intent.get('asset_id') or ''),
+                    leg=intent.get('leg'), side=intent.get('side', 'BUY'),
+                    price=_number(intent.get('price')),
+                    size=_number(intent.get('size')),
+                    tick=_number(intent.get('tick')),
+                    post_only=bool(intent.get('post_only', True)),
+                    sleeve_sizes=_jsonable(intent.get('sleeve_sizes') or {}))
+        return self.append('order_intent', data, cycle=cycle)
+
+    def record_order_result(self, intent, response, *, cycle=None):
+        ok = bool(_g(response, 'ok', default=False))
+        data = dict(ok=ok,
+                    condition_id=intent.get('cond') or intent.get('condition_id'),
+                    asset_id=str(intent.get('token') or intent.get('asset_id') or ''),
+                    leg=intent.get('leg'), side=intent.get('side', 'BUY'),
+                    price=_number(intent.get('price')),
+                    size=_number(intent.get('size')),
+                    order_id=_text(_g(response, 'order_id', default='')) or None,
+                    status=_text(_g(response, 'status', default='')) or None,
+                    trade_ids=_jsonable(_g(response, 'trade_ids', default=()) or ()),
+                    tx_hashes=_jsonable(_g(response, 'transactions_hashes',
+                                           'transaction_hashes', default=()) or ()),
+                    code=_text(_g(response, 'code', default='')) or None,
+                    message=_text(_g(response, 'message', default='')) or None)
+        kind = 'order_accepted' if ok else 'order_rejected'
+        key = (('order', str(data['order_id'])) if ok and data['order_id']
+               else ('rejected', cycle, data['asset_id'], data['price'],
+                     data['size'], data['code']))
+        return self.append(kind, data, key=key, cycle=cycle)
+
+    def record_cancel_request(self, order_ids, *, cycle=None, reason=None):
+        ids = [str(x) for x in (order_ids or ())]
+        return self.append('cancel_requested',
+                           dict(order_ids=ids, reason=reason),
+                           cycle=cycle, key=('cancel_request', cycle, tuple(ids)))
+
+    def record_cancel_result(self, order_ids, canceled, failed, *, cycle=None):
+        ids = [str(x) for x in (order_ids or ())]
+        data = dict(order_ids=ids,
+                    canceled=[str(x) for x in (canceled or ())],
+                    not_canceled=_jsonable(failed or {}))
+        return self.append('cancel_result', data, cycle=cycle,
+                           key=('cancel_result', cycle, tuple(ids),
+                                tuple(data['canceled'])))
+
+    def record_position_snapshot(self, rows, *, cycle=None, phase='start',
+                                 balance=None, collateral_usd=None,
+                                 open_orders=None):
+        positions = [normalize_position(row) for row in (rows or ())]
+        by_asset = {}
+        for row in positions:
+            asset = row['asset_id']
+            if not asset:
+                continue
+            if asset not in by_asset:
+                by_asset[asset] = row
+            else:
+                current = by_asset[asset]
+                current['size'] += row['size']
+                current['entry_cost'] += row['entry_cost']
+                current['current_value'] += row['current_value']
+        data = dict(
+            phase=phase,
+            positions=list(by_asset.values()),
+            position_count=len(by_asset),
+            position_shares=sum(row['size'] for row in by_asset.values()),
+            position_value=sum(row['current_value'] for row in by_asset.values()),
+            balance=_jsonable(balance) if balance is not None else None,
+            collateral_usd=(None if collateral_usd is None
+                            else _number(collateral_usd)),
+            open_orders=[normalize_order(row) for row in (open_orders or ())],
+        )
+        return self.append('position_snapshot', data, cycle=cycle,
+                           key=('position_snapshot', self.run_id, cycle, phase))
+
+    def record_transaction(self, kind, *, condition_id=None, tx_hash=None,
+                           amount=None, cycle=None, error=None, extra=None):
+        data = dict(condition_id=condition_id, tx_hash=tx_hash,
+                    amount=None if amount is None else _number(amount),
+                    error=error, extra=_jsonable(extra or {}))
+        key = None
+        if tx_hash:
+            key = ('tx', kind, str(tx_hash), condition_id or '')
+        elif error:
+            key = ('tx_error', kind, cycle, condition_id or '',
+                   str(error)[:200])
+        return self.append(kind, data, key=key, cycle=cycle)
+
+    def record_settlement(self, condition_id, cost, payout, positions,
+                          *, cycle=None):
+        cost = _number(cost)
+        payout = _number(payout)
+        data = dict(condition_id=str(condition_id), cost=cost, payout=payout,
+                    pnl=payout - cost,
+                    positions=[normalize_position(row) for row in positions])
+        return self.append('settlement', data, cycle=cycle,
+                           key=('settlement', str(condition_id)))
+
+    @_synchronized
+    def recover_state(self, state):
+        """Merge durable, protected fill evidence into the live cursor.
+
+        A confirmed fill without a successful ``protective_cancel`` event is
+        deliberately left un-seen and the cursor is held at or before its
+        timestamp.  The next startup pass will therefore re-detect the trade
+        and retry cancelling the opposite leg instead of silently treating the
+        fill as fully processed.
+        """
+        fills = []
+        protected_keys = set()
+        failed_keys = set()
+        pending = []
+        for event in self._events:
+            data = event.get('data') or {}
+            if event['kind'] == 'protective_cancel':
+                key = data.get('trade_key')
+                if (isinstance(key, list)
+                        and (data.get('protected') is True
+                             or data.get('result') in (0, 1))):
+                    protected_keys.add(tuple(key))
+            elif event['kind'] == 'fill_confirmed':
+                key = data.get('trade_key')
+                if isinstance(key, list) and len(key) >= 2:
+                    fills.append((tuple(key),
+                                  _number(data.get('matched_at'), 0.0),
+                                  _text(data.get('side')).upper()))
+            elif event['kind'] == 'trade_pending':
+                key = data.get('trade_key')
+                if isinstance(key, list) and len(key) >= 2:
+                    pending.append((tuple(key),
+                                    _number(data.get('matched_at'), 0.0)))
+            elif event['kind'] == 'trade_failed':
+                key = data.get('trade_key')
+                if isinstance(key, list) and len(key) >= 2:
+                    failed_keys.add(tuple(key))
+        unprotected = [(key, ts) for key, ts, side in fills
+                       if side != 'SELL' and key not in protected_keys]
+        ledger_keys = [key for key, _ts, side in fills
+                       if side == 'SELL' or key in protected_keys]
+        protected_ts = [ts for key, ts, side in fills
+                        if (side == 'SELL' or key in protected_keys) and ts > 0]
+        open_pending = [(key, ts) for key, ts in pending
+                        if key not in protected_keys
+                        and key not in failed_keys and ts > 0]
+        newest = 0.0
+        baseline = self.latest('trade_baseline')
+        if baseline:
+            newest = max(newest, _number(
+                (baseline.get('data') or {}).get('latest_matched_at'), 0.0))
+        if protected_ts:
+            newest = max(newest, max(protected_ts))
+        if open_pending:
+            newest = min(newest, min(ts for _key, ts in open_pending))
+        state_keys = {tuple(k) if isinstance(k, list) else k
+                      for k in (state.get('seen_trade_keys') or [])}
+        if unprotected:
+            blocked = {key for key, _ts in unprotected}
+            state_keys -= blocked
+            newest = min(newest, min(ts for _key, ts in unprotected))
+        merged = _bounded(ledger_keys + list(state_keys))
+        before = state.get('last_trade_ts', 0)
+        state['seen_trade_keys'] = merged
+        state['last_trade_ts'] = max(_number(before, 0.0), newest)
+        if unprotected:
+            state['last_trade_ts'] = min(state['last_trade_ts'],
+                                         min(ts for _key, ts in unprotected))
+        if open_pending:
+            state['last_trade_ts'] = min(state['last_trade_ts'],
+                                         min(ts for _key, ts in open_pending))
+        return dict(ledger_keys=len(ledger_keys), state_keys=len(state_keys),
+                    last_trade_ts=state['last_trade_ts'],
+                    unprotected=len(unprotected),
+                    pending=len(open_pending),
+                    recovered=state['last_trade_ts'] > _number(before, 0.0))
+
+
+def _size_map(rows):
+    out = {}
+    for row in rows or ():
+        norm = normalize_position(row)
+        asset = norm['asset_id']
+        if not asset:
+            continue
+        out[asset] = out.get(asset, 0.0) + norm['size']
+    return {asset: size for asset, size in out.items() if abs(size) > EPS}
+
+
+def _pending_transactions(ledger, activity_txs=None):
+    """Return unconfirmed merge/redeem submissions.
+
+    A submitted tx is not proof that the on-chain operation succeeded.  Keep it
+    visible until a confirmed ledger event exists, even when the wallet
+    activity page already shows the tx (the caller may use that evidence to
+    append the confirmation explicitly).
+    """
+    activity_txs = set(activity_txs or ())
+    pending = []
+    seen = set()
+    for base in ('merge', 'redeem'):
+        confirmed_txs, confirmed_conditions = set(), set()
+        for event in ledger.events(base + '_confirmed'):
+            data = event.get('data') or {}
+            if data.get('tx_hash'):
+                confirmed_txs.add(data['tx_hash'])
+            if data.get('condition_id'):
+                confirmed_conditions.add(str(data['condition_id']))
+        for event in (ledger.events(base + '_submitted')
+                      + ledger.events(base + '_pending')):
+            data = event.get('data') or {}
+            tx = data.get('tx_hash')
+            condition_id = data.get('condition_id')
+            identity = (base, tx, data.get('condition_id'))
+            if (identity in seen
+                    or (tx and tx in confirmed_txs)
+                    or (condition_id
+                        and str(condition_id) in confirmed_conditions)):
+                continue
+            seen.add(identity)
+            pending.append(dict(
+                kind=base, tx_hash=tx,
+                condition_id=data.get('condition_id'),
+                amount=data.get('amount'),
+                extra=data.get('extra') or {},
+                in_wallet_activity=bool(tx and tx in activity_txs)))
+    return pending
+
+
+def pending_transactions(ledger, activity_txs=None):
+    """Public read-only view of unconfirmed merge/redeem submissions."""
+    return _pending_transactions(ledger, activity_txs)
+
+
+def reconcile_pending_transactions(ledger, activities, *, cycle=None):
+    """Append confirmations for pending merge/redeem txs seen in activity.
+
+    This is intentionally conservative: the activity type must match the
+    pending operation and the tx hash must be present.  Anything else remains
+    pending and must continue to block placement.
+    """
+    rows = []
+    for row in activities or ():
+        if isinstance(row, dict) and 'activity_type' in row:
+            rows.append(row)
+        else:
+            rows.append(normalize_activity(row))
+    by_tx = {}
+    for row in rows:
+        tx = row.get('tx_hash')
+        if tx:
+            by_tx.setdefault(tx, []).append(row)
+    reconciled, remaining = [], []
+    for item in _pending_transactions(ledger):
+        tx = item.get('tx_hash')
+        expected = item['kind'].upper()
+        matches = [row for row in by_tx.get(tx, ())
+                   if row.get('activity_type') == expected]
+        if tx and matches:
+            ledger.record_transaction(
+                item['kind'] + '_confirmed',
+                condition_id=item.get('condition_id'), tx_hash=tx,
+                amount=item.get('amount'), cycle=cycle,
+                extra=dict(item.get('extra') or {},
+                           recovered_from='wallet_activity',
+                           activity_type=expected))
+            reconciled.append(dict(item, activity_type=expected))
+        else:
+            remaining.append(item)
+    return dict(reconciled=reconciled, remaining=remaining)
+
+
+def audit_live(ledger, *, positions, trades, open_orders=None, activities=None,
+               managed_tokens=None, start_ts=None, recover_pending=False):
+    """Compare append-only evidence with wallet endpoints.
+
+    ``errors`` block live placement.  Warnings are useful but can be caused by
+    pagination/API lag (for example a newly accepted order not yet visible in
+    an account list).  All comparisons are on normalized fields, never marks.
+    """
+    errors, warnings = [], []
+    fills = {}
+    protected_keys = set()
+    for event in ledger.events('fill_confirmed'):
+        data = event.get('data') or {}
+        key = data.get('trade_key')
+        if isinstance(key, list):
+            fills[tuple(key)] = data
+    for event in ledger.events('protective_cancel'):
+        data = event.get('data') or {}
+        key = data.get('trade_key')
+        if (isinstance(key, list)
+                and (data.get('protected') is True
+                     or data.get('result') in (0, 1))):
+            protected_keys.add(tuple(key))
+    latest_snapshot = ledger.latest('position_snapshot')
+    first_ts = float(start_ts if start_ts is not None
+                     else ledger.first_ts() or 0.0)
+    managed = {str(x) for x in (managed_tokens or ())}
+
+    trade_rows = [normalize_trade(row) for row in (trades or ())]
+    trade_by_key = {tuple(row['trade_key']): row for row in trade_rows}
+    confirmed_on_wallet = {
+        tuple(row['trade_key']) for row in trade_rows
+        if row['status'] in (None, 'CONFIRMED')
+        and row['matched_at'] >= first_ts - 1e-6
+        and bool(managed) and str(row['asset_id']) in managed
+    }
+    for key in sorted(confirmed_on_wallet - set(fills)):
+        row = trade_by_key[key]
+        errors.append('confirmed wallet trade missing from ledger: '
+                      f"{row['trade_id'] or key[1]} {row['asset_id']}")
+    for key in sorted(set(fills) - set(trade_by_key)):
+        errors.append('ledger fill not present in wallet trade history: '
+                      f'{key[1] if len(key) > 1 else key}')
+    for key in sorted(set(fills) & set(trade_by_key)):
+        if trade_by_key[key]['status'] not in (None, 'CONFIRMED'):
+            errors.append('ledger booked a non-confirmed trade: '
+                          f"{trade_by_key[key]['status']} {key[1]}")
+    for key in sorted(set(fills) - protected_keys):
+        if _text(fills[key].get('side')).upper() == 'SELL':
+            continue
+        errors.append('ledger fill has no successful protective cancel: '
+                      f'{key[1] if len(key) > 1 else key}')
+
+    current = _size_map(positions)
+    if latest_snapshot:
+        snap_positions = ((latest_snapshot.get('data') or {})
+                          .get('positions') or [])
+        snap = {}
+        for row in snap_positions:
+            asset = _text(row.get('asset_id'), '')
+            if asset:
+                snap[asset] = snap.get(asset, 0.0) + _number(row.get('size'))
+        for asset in sorted(set(snap) | set(current)):
+            if managed and asset not in managed:
+                continue
+            if abs(snap.get(asset, 0.0) - current.get(asset, 0.0)) > 1e-6:
+                message = ('position changed since last ledger snapshot: '
+                           f'{asset} ledger={snap.get(asset, 0.0):g} '
+                           f'wallet={current.get(asset, 0.0):g}')
+                if confirmed_on_wallet - set(fills):
+                    errors.append(message)
+                else:
+                    warnings.append(message)
+    else:
+        warnings.append('ledger has no position snapshot yet')
+
+    order_rows = [normalize_order(row) for row in (open_orders or ())]
+    ledger_orders = set()
+    for event in ledger.events('order_accepted'):
+        oid = (event.get('data') or {}).get('order_id')
+        if oid:
+            ledger_orders.add(str(oid))
+    for row in order_rows:
+        asset = str(row.get('asset_id') or '')
+        if managed and asset not in managed:
+            continue
+        oid = str(row.get('order_id') or '')
+        if oid and oid not in ledger_orders:
+            warnings.append(f'open order not found in ledger: {oid}')
+
+    if activities is not None:
+        activities = list(activities)
+    activity_rows = [normalize_activity(row) for row in (activities or ())]
+    activity_txs = {row['tx_hash'] for row in activity_rows if row['tx_hash']}
+    recovered_pending = []
+    if recover_pending and activities is not None:
+        recovered_pending = reconcile_pending_transactions(
+            ledger, activities).get('reconciled') or []
+    if activities is not None:
+        for kind in ('merge_confirmed', 'redeem_confirmed', 'sell_settled'):
+            for event in ledger.events(kind):
+                tx = (event.get('data') or {}).get('tx_hash')
+                if tx and tx not in activity_txs:
+                    warnings.append(f'{kind} tx not in activity page: {tx}')
+    pending_transactions = _pending_transactions(ledger, activity_txs)
+    if pending_transactions:
+        errors.append(
+            f'{len(pending_transactions)} merge/redeem transaction(s) '
+            'are not confirmed; placement is blocked')
+
+    counts = dict(
+        ledger_fills=len(fills), wallet_trades=len(trade_rows),
+        confirmed_since_start=len(confirmed_on_wallet),
+        ledger_orders=len(ledger_orders), open_orders=len(order_rows),
+        positions=len(current), activities=len(activity_rows),
+        managed_tokens=len(managed),
+        pending_transactions=len(pending_transactions),
+    )
+    settlements = ledger.events('settlement')
+    merge_confirmed = ledger.events('merge_confirmed')
+    sells = ledger.events('sell_realized')
+    realized = dict(
+        settlement_count=len(settlements),
+        settled_pnl=sum(_number((event.get('data') or {}).get('pnl'))
+                        for event in settlements),
+        merge_count=len(merge_confirmed),
+        merge_estimated_pnl=sum(_number(
+            ((event.get('data') or {}).get('extra') or {}).get('expected_pnl'))
+            for event in merge_confirmed),
+        sell_count=len(sells),
+        sell_realized_pnl=sum(_number((event.get('data') or {}).get('pnl'))
+                              for event in sells),
+        sell_fee_estimate=sum(_number(
+            (event.get('data') or {}).get('fee_estimate')) for event in sells),
+        note=('merge P&L is estimated from the pre-merge cost basis; sell P&L '
+              'is gross of the separately reported fee estimate'),
+    )
+    return dict(ok=not errors, errors=errors, warnings=warnings,
+                counts=counts, realized=realized,
+                pending_transactions=pending_transactions, start_ts=first_ts,
+                recovered_pending=len(recovered_pending),
+                last_snapshot_ts=(latest_snapshot or {}).get('ts'))
+
+
+def load(path, **kwargs):
+    return LiveLedger(path, **kwargs)

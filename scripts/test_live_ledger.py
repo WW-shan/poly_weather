@@ -1,0 +1,688 @@
+#!/usr/bin/env python3
+"""Regression tests for the append-only live ledger and audit."""
+import json
+import os
+import sys
+import tempfile
+import threading
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import live
+import live_ledger as ll
+
+
+def test_trade_key_matches_live_detection_key():
+    trade = dict(id='trade-1', asset_id='T1', side='BUY', price='0.8',
+                 size='5', transaction_hash='0xabc', matched_at=100)
+    assert ll.trade_key(trade) == live._trade_key(trade)
+
+
+def test_concurrent_appends_remain_valid_jsonl():
+    with tempfile.TemporaryDirectory() as td:
+        path = os.path.join(td, 'ledger.jsonl')
+        ledger = ll.LiveLedger(path, wallet='0xw', profile='p')
+        barrier = threading.Barrier(8)
+
+        def writer(index):
+            barrier.wait()
+            for row in range(20):
+                ledger.append('thread_event', dict(index=index, row=row))
+
+        threads = [threading.Thread(target=writer, args=(i,)) for i in range(8)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+        assert len(ledger.events()) == 160
+        with open(path, 'rb') as fh:
+            lines = fh.readlines()
+        assert len(lines) == 160
+        assert all(json.loads(line)['kind'] == 'thread_event' for line in lines)
+
+
+def test_append_is_idempotent_and_repairs_partial_tail():
+    with tempfile.TemporaryDirectory() as td:
+        path = os.path.join(td, 'ledger.jsonl')
+        ledger = ll.LiveLedger(path, wallet='0xw', profile='p')
+        first = ledger.append('x', {'a': 1}, key=('k', 1))
+        second = ledger.append('x', {'a': 2}, key=('k', 1))
+        assert first and second is None
+        assert len(ledger.events()) == 1
+
+        with open(path, 'ab') as fh:
+            fh.write(b'{"partial":')
+        repaired = ll.LiveLedger(path, wallet='0xw', profile='p')
+        assert len(repaired.events()) == 1
+        assert repaired.append('y', {'b': 2}, key=('k', 2))
+        with open(path, encoding='utf-8') as fh:
+            rows = [json.loads(line) for line in fh if line.strip()]
+        assert [row['kind'] for row in rows] == ['x', 'y']
+
+
+def test_read_only_open_never_truncates_an_in_flight_tail():
+    with tempfile.TemporaryDirectory() as td:
+        path = os.path.join(td, 'ledger.jsonl')
+        ledger = ll.LiveLedger(path, wallet='0xw', profile='p')
+        ledger.append('x', {'a': 1}, key=('k', 1))
+        with open(path, 'ab') as fh:
+            fh.write(b'{"partial":')
+        before = os.path.getsize(path)
+        reader = ll.LiveLedger(path, wallet='0xw', profile='p', repair=False)
+        assert len(reader.events()) == 1
+        assert os.path.getsize(path) == before
+
+
+def test_confirmed_fill_is_deduplicated_and_restart_cursor_is_recovered():
+    with tempfile.TemporaryDirectory() as td:
+        path = os.path.join(td, 'ledger.jsonl')
+        ledger = ll.LiveLedger(path, wallet='0xw', profile='p')
+        trade = dict(id='t1', asset_id='T1', side='BUY', price='0.8',
+                     size='5', matched_at=1234, status='CONFIRMED')
+        event, norm = ledger.record_fill(trade, cycle=1)
+        assert event and norm['trade_id'] == 't1'
+        assert ledger.record_fill(trade, cycle=2)[0] is None
+        ledger.append(
+            'protective_cancel',
+            dict(trade_key=list(ll.trade_key(trade)), protected=True,
+                 result=1),
+            key=('protective_cancel', 1, tuple(ll.trade_key(trade))), cycle=1)
+
+        pending = dict(id='t2', asset_id='T2', side='BUY', price='0.9',
+                       size='5', matched_at=1300, status='MINED')
+        ledger.record_pending_trade(pending, cycle=1)
+        state = dict(last_trade_ts=0, seen_trade_keys=[])
+        summary = ledger.recover_state(state)
+        assert summary['ledger_keys'] == 1
+        assert state['last_trade_ts'] == 1234
+        assert [list(x) for x in [ll.trade_key(trade)]] == state['seen_trade_keys']
+
+
+def test_recovery_retries_a_fill_whose_protective_cancel_failed():
+    with tempfile.TemporaryDirectory() as td:
+        path = os.path.join(td, 'ledger.jsonl')
+        ledger = ll.LiveLedger(path, wallet='0xw', profile='p')
+        trade = dict(id='t1', asset_id='T1', side='BUY', price='0.8',
+                     size='5', matched_at=1234, status='CONFIRMED')
+        ledger.record_fill(trade, cycle=1)
+        ledger.append(
+            'protective_cancel',
+            dict(trade_key=list(ll.trade_key(trade)), protected=False,
+                 result=-1),
+            key=('protective_cancel', 1, tuple(ll.trade_key(trade))), cycle=1)
+        state = dict(last_trade_ts=9999, seen_trade_keys=[
+            list(ll.trade_key(trade))])
+        summary = ledger.recover_state(state)
+        assert summary['unprotected'] == 1
+        assert state['last_trade_ts'] <= 1234
+        assert state['seen_trade_keys'] == []
+
+
+def test_recovery_does_not_hold_cursor_on_a_failed_pending_trade():
+    with tempfile.TemporaryDirectory() as td:
+        path = os.path.join(td, 'ledger.jsonl')
+        ledger = ll.LiveLedger(path, wallet='0xw', profile='p')
+        trade = dict(id='t1', asset_id='T1', side='BUY', price='0.8',
+                     size='5', matched_at=1234, status='MATCHED')
+        ledger.record_pending_trade(trade, cycle=1)
+        ledger.record_failed_trade(dict(trade, status='FAILED'), cycle=2)
+        state = dict(last_trade_ts=2000, seen_trade_keys=[])
+        summary = ledger.recover_state(state)
+        assert summary['pending'] == 0
+        assert state['last_trade_ts'] == 2000
+
+
+def test_sell_fill_does_not_require_a_protective_buy_cancel():
+    with tempfile.TemporaryDirectory() as td:
+        ledger = ll.LiveLedger(os.path.join(td, 'ledger.jsonl'),
+                               wallet='0xw', profile='p')
+        trade = dict(id='s1', asset_id='T1', side='SELL', price='0.7',
+                     size='5', matched_at=1234, status='CONFIRMED')
+        ledger.record_fill(trade, cycle=1)
+        state = dict(last_trade_ts=0, seen_trade_keys=[])
+        summary = ledger.recover_state(state)
+        assert summary['ledger_keys'] == 1
+        assert summary['unprotected'] == 0
+        assert state['last_trade_ts'] == 1234
+        audit = ll.audit_live(ledger, positions=[], trades=[trade],
+                              open_orders=[], activities=[],
+                              managed_tokens={'T1'}, start_ts=0)
+        assert audit['ok'], audit
+
+
+def test_audit_blocks_missing_confirmed_trade_and_bad_position():
+    with tempfile.TemporaryDirectory() as td:
+        ledger = ll.LiveLedger(os.path.join(td, 'ledger.jsonl'),
+                               wallet='0xw', profile='p')
+        trade = dict(id='t1', asset_id='T1', side='BUY', price='0.8',
+                     size='5', matched_at=1000, status='CONFIRMED')
+        ledger.record_fill(trade, cycle=1)
+        ledger.append(
+            'protective_cancel',
+            dict(trade_key=list(ll.trade_key(trade)), protected=True,
+                 result=1),
+            key=('protective_cancel', 1, tuple(ll.trade_key(trade))), cycle=1)
+        ledger.record_position_snapshot([
+            dict(asset_id='T1', condition_id='0xc', outcome='Yes',
+                 current_size=5, avg_price=0.8, current_value=4.0)], cycle=1)
+
+        good = ll.audit_live(ledger, positions=[
+            dict(asset_id='T1', condition_id='0xc', outcome='Yes',
+                 current_size=5, avg_price=0.8, current_value=4.0)],
+            trades=[trade], open_orders=[], activities=[], managed_tokens={'T1'})
+        assert good['ok'], good
+
+        extra = dict(id='t2', asset_id='T1', side='BUY', price='0.8',
+                     size='5', matched_at=1001, status='CONFIRMED')
+        bad = ll.audit_live(ledger, positions=[
+            dict(asset_id='T1', condition_id='0xc', outcome='Yes',
+                 current_size=10, avg_price=0.8, current_value=8.0)],
+            trades=[trade, extra], open_orders=[], activities=[], managed_tokens={'T1'})
+        assert not bad['ok']
+        assert any('missing from ledger' in x for x in bad['errors'])
+
+
+def test_audit_blocks_a_nonconfirmed_trade_booked_as_fill():
+    with tempfile.TemporaryDirectory() as td:
+        ledger = ll.LiveLedger(os.path.join(td, 'ledger.jsonl'),
+                               wallet='0xw', profile='p')
+        trade = dict(id='t1', asset_id='T1', side='BUY', price='0.8',
+                     size='5', matched_at=1000, status='CONFIRMED')
+        ledger.record_fill(trade, cycle=1)
+        ledger.append(
+            'protective_cancel',
+            dict(trade_key=list(ll.trade_key(trade)), protected=True,
+                 result=1),
+            key=('protective_cancel', 1, tuple(ll.trade_key(trade))), cycle=1)
+        reverted = dict(trade, status='MATCHED')
+        result = ll.audit_live(ledger, positions=[], trades=[reverted],
+                               open_orders=[], activities=[],
+                               managed_tokens={'T1'})
+        assert not result['ok']
+        assert any('non-confirmed' in x for x in result['errors'])
+
+
+def test_ledger_order_cancel_and_tx_events():
+    with tempfile.TemporaryDirectory() as td:
+        ledger = ll.LiveLedger(os.path.join(td, 'ledger.jsonl'),
+                               wallet='0xw', profile='p')
+        intent = dict(cond='0xc', token='T1', leg='no', price=0.8, size=5)
+        ledger.record_order_intent(intent, cycle=1)
+        accepted = dict(ok=True, order_id='o1', status='live', trade_ids=(),
+                        transactions_hashes=())
+        ledger.record_order_result(intent, accepted, cycle=1)
+        ledger.record_cancel_request(['o1'], cycle=1)
+        ledger.record_cancel_result(['o1'], ['o1'], {}, cycle=1)
+        ledger.record_transaction('merge_confirmed', condition_id='0xc',
+                                  tx_hash='0xt', amount=5, cycle=1)
+        assert [e['kind'] for e in ledger.events()] == [
+            'order_intent', 'order_accepted', 'cancel_requested',
+            'cancel_result', 'merge_confirmed']
+
+
+class _Book:
+    def __init__(self, bid=0.81, tick=0.01, min_size=1):
+        self.bids = [dict(price=bid, size=100)]
+        self.asks = [dict(price=bid + tick, size=100)]
+        self.tick_size = tick
+        self.min_order_size = min_size
+
+
+class _Order:
+    def __init__(self, oid='o1', condition_id='0xc', asset_id='T1',
+                 price=0.8, size=5.0):
+        self.id = oid
+        self.condition_id = condition_id
+        self.asset_id = asset_id
+        self.price = price
+        self.original_size = size
+        self.size_matched = 0.0
+        self.side = 'BUY'
+        self.status = 'live'
+
+
+class _Accepted:
+    ok = True
+
+    def __init__(self, oid='o1', trade_ids=(), tx=()):
+        self.order_id = oid
+        self.status = 'live'
+        self.trade_ids = tuple(trade_ids)
+        self.transactions_hashes = tuple(tx)
+
+
+class _FlattenClient:
+    wallet = '0xw'
+
+    def __init__(self, positions, open_orders=(), cancel_ok=True):
+        self.positions = list(positions)
+        self.open_orders = list(open_orders)
+        self.cancel_ok = cancel_ok
+        self.calls = []
+
+    def list_positions(self, **kw):
+        return list(self.positions)
+
+    def list_open_orders(self):
+        return list(self.open_orders)
+
+    def cancel_orders(self, *, order_ids):
+        self.calls.append(('cancel', list(order_ids)))
+        if self.cancel_ok:
+            return dict(canceled=tuple(order_ids), not_canceled={})
+        return dict(canceled=(), not_canceled={x: 'refused' for x in order_ids})
+
+    def get_order_book(self, *, asset_id):
+        return _Book()
+
+    def place_market_order(self, **kw):
+        self.calls.append(('sell', kw))
+        self.positions = []
+        return _Accepted('sell1', ('tr1',), ('0xsubmitted',))
+
+    def wait_for_order_fill_settlement(self, order, *, timeout_s=60.0):
+        self.calls.append(('wait', order.order_id, timeout_s))
+        return ('0xconfirmed',)
+
+    def list_account_trades(self):
+        return [dict(id='tr1', asset_id='T1', condition_id='0xc', side='SELL',
+                     price='0.79', size='10', matched_at=2000,
+                     status='CONFIRMED')]
+
+
+def test_reconcile_records_order_and_cancel_evidence():
+    with tempfile.TemporaryDirectory() as td:
+        ledger = ll.LiveLedger(os.path.join(td, 'ledger.jsonl'),
+                               wallet='0xw', profile='p')
+
+        class C:
+            def __init__(self):
+                self.calls = []
+                self.open_orders = [_Order(oid='stale', price=0.7)]
+
+            def list_open_orders(self):
+                return list(self.open_orders)
+
+            def cancel_orders(self, *, order_ids):
+                self.calls.append(('cancel', list(order_ids)))
+                return dict(canceled=tuple(order_ids), not_canceled={})
+
+            def place_limit_order(self, **kw):
+                self.calls.append(('place', kw))
+                return _Accepted('new1')
+
+        c = C()
+        intents = [dict(token='T1', cond='0xc', leg='no', price=0.8,
+                        size=5.0, tick=0.01)]
+        assert live.reconcile(c, intents, True, managed={'T1'},
+                              ledger=ledger, cycle=3) == 1
+        kinds = [e['kind'] for e in ledger.events()]
+        assert 'cancel_requested' in kinds and 'cancel_result' in kinds
+        assert kinds[-2:] == ['order_intent', 'order_accepted'], kinds
+        assert c.calls == [('cancel', ['stale']),
+                           ('place', dict(asset_id='T1', price=0.8, size=5.0,
+                                          side='BUY', post_only=True))]
+
+
+def test_flatten_cancels_then_sells_with_floor_and_ledger():
+    with tempfile.TemporaryDirectory() as td:
+        ledger = ll.LiveLedger(os.path.join(td, 'ledger.jsonl'),
+                               wallet='0xw', profile='p')
+        positions = [dict(asset_id='T1', condition_id='0xc', outcome='No',
+                          current_size=10, avg_price=0.8)]
+        orders = [_Order(oid='o1', condition_id='0xc', asset_id='T1')]
+        client = _FlattenClient(positions, orders)
+        result = live.flatten_positions(
+            client, conditions=['0xc'], dry=False, slippage=0.02,
+            ledger=ledger, cycle=1)
+        assert result['ok'], result
+        assert [x[0] for x in client.calls[:2]] == ['cancel', 'sell']
+        sell = client.calls[1][1]
+        assert sell['side'] == 'SELL' and sell['shares'] == 10
+        assert float(sell['min_price']) == 0.79, sell
+        kinds = [e['kind'] for e in ledger.events()]
+        assert 'cancel_result' in kinds
+        assert 'sell_settled' in kinds
+        assert 'fill_confirmed' in kinds
+        assert 'sell_realized' in kinds
+        assert 'flatten_reconciled' in kinds
+        sold = ledger.latest('sell_realized')['data']
+        assert sold['shares'] == 10.0
+        assert abs(sold['pnl'] + 0.1) < 1e-9
+
+
+def test_flatten_aborts_without_sell_when_precancel_is_refused():
+    with tempfile.TemporaryDirectory() as td:
+        ledger = ll.LiveLedger(os.path.join(td, 'ledger.jsonl'),
+                               wallet='0xw', profile='p')
+        positions = [dict(asset_id='T1', condition_id='0xc', outcome='No',
+                          current_size=10, avg_price=0.8)]
+        orders = [_Order(oid='o1', condition_id='0xc', asset_id='T1')]
+        client = _FlattenClient(positions, orders, cancel_ok=False)
+        result = live.flatten_positions(
+            client, conditions=['0xc'], dry=False, ledger=ledger, cycle=1)
+        assert not result['ok']
+        assert not any(x[0] == 'sell' for x in client.calls), client.calls
+        assert any(e['kind'] == 'flatten_aborted' for e in ledger.events())
+
+
+class _Handle:
+    def __init__(self, tx):
+        self.transaction_hash = tx
+
+    def wait(self):
+        return dict(transaction_hash=self.transaction_hash + '-confirmed')
+
+
+def test_merge_and_redeem_record_intent_submit_confirm():
+    with tempfile.TemporaryDirectory() as td:
+        ledger = ll.LiveLedger(os.path.join(td, 'ledger.jsonl'),
+                               wallet='0xw', profile='p')
+
+        class MergeClient:
+            wallet = '0xw'
+
+            def list_positions(self, **kw):
+                return [dict(condition_id='0xabc')]
+
+            def merge_multiple_positions(self, *, positions):
+                return _Handle('0xmerge')
+
+        inv = {'0xabc': dict(yes=5.0, no=5.0, yes_cost=3.8, no_cost=4.0)}
+        assert live.merge_complete_sets(
+            MergeClient(), inv, ledger=ledger, cycle=1) == 1
+        kinds = [e['kind'] for e in ledger.events()]
+        assert 'merge_intent' in kinds
+        assert 'merge_submitted' in kinds
+        assert 'merge_confirmed' in kinds
+
+        class RedeemClient:
+            wallet = '0xw'
+
+            def list_positions(self, **kw):
+                if kw.get('status') == 'REDEEMABLE':
+                    return [dict(condition_id='0xdef', asset_id='D1',
+                                 outcome='Yes', current_size=5,
+                                 avg_price=0.8, total_cost_usdc=4.0,
+                                 current_value=5.0)]
+                if kw.get('status') == 'REDEEMABLE_LOST':
+                    return [dict(condition_id='0xlost', asset_id='L1',
+                                 outcome='No', current_size=5,
+                                 avg_price=0.4, total_cost_usdc=2.0,
+                                 current_value=0.0)]
+                return []
+
+            def redeem_positions(self, *, condition_id):
+                return _Handle('0xredeem')
+
+        assert live.redeem_resolved(
+            RedeemClient(), dry=False, ledger=ledger, cycle=2) == 1
+        kinds = [e['kind'] for e in ledger.events()]
+        assert 'redeem_intent' in kinds
+        assert 'redeem_submitted' in kinds
+        assert 'redeem_confirmed' in kinds
+        settlements = {e['data']['condition_id']: e['data']
+                       for e in ledger.events('settlement')}
+        assert settlements['0xdef']['pnl'] == 1.0
+        assert settlements['0xlost']['pnl'] == -2.0
+
+
+def test_audit_account_collects_wallet_endpoints_and_appends_result():
+    with tempfile.TemporaryDirectory() as td:
+        ledger = ll.LiveLedger(os.path.join(td, 'ledger.jsonl'),
+                               wallet='0xw', profile='p')
+        ledger.record_position_snapshot([], cycle=0)
+
+        class Client:
+            wallet = '0xw'
+
+            def list_positions(self, **kw):
+                return []
+
+            def list_open_orders(self):
+                return []
+
+            def list_account_trades(self):
+                return []
+
+            def get_balance_allowance(self, *, asset_type):
+                return dict(balance=1_000_000)
+
+            def list_activity(self, **kw):
+                assert kw['user'] == '0xw'
+                return []
+
+        result = live.audit_live_account(Client(), ledger, dict(),
+                                         cycle=1)
+        assert result['ok'], result
+        assert ledger.events('audit_result')
+
+
+def test_audit_blocks_unconfirmed_merge_and_redeem_transactions():
+    with tempfile.TemporaryDirectory() as td:
+        ledger = ll.LiveLedger(os.path.join(td, 'ledger.jsonl'),
+                               wallet='0xw', profile='p')
+        ledger.record_transaction('merge_submitted', condition_id='0xc',
+                                  tx_hash='0xmerge', amount=5, cycle=1)
+        ledger.record_transaction('redeem_pending', condition_id='0xd',
+                                  tx_hash='0xredeem', amount=2, cycle=1)
+        result = ll.audit_live(
+            ledger, positions=[], trades=[], open_orders=[], activities=[],
+            managed_tokens=set(), start_ts=0)
+        assert not result['ok'], result
+        assert result['counts']['pending_transactions'] == 2, result
+        assert any('not confirmed' in error for error in result['errors'])
+
+
+def test_audit_recovers_pending_transaction_from_matching_activity():
+    with tempfile.TemporaryDirectory() as td:
+        ledger = ll.LiveLedger(os.path.join(td, 'ledger.jsonl'),
+                               wallet='0xw', profile='p')
+        ledger.record_transaction('merge_submitted', condition_id='0xc',
+                                  tx_hash='0xmerge', amount=5, cycle=1,
+                                  extra=dict(expected_pnl=0.25))
+        activities = [dict(type='MERGE', transaction_hash='0xmerge',
+                           condition_id='0xc', amount=5)]
+        result = ll.audit_live(
+            ledger, positions=[], trades=[], open_orders=[], activities=activities,
+            managed_tokens=set(), start_ts=0, recover_pending=True)
+        assert result['ok'], result
+        assert result['counts']['pending_transactions'] == 0, result
+        assert result['recovered_pending'] == 1
+        assert len(ledger.events('merge_confirmed')) == 1
+        assert ledger.events('merge_confirmed')[0]['data']['extra'][
+            'expected_pnl'] == 0.25
+
+
+def test_pending_activity_of_wrong_type_does_not_confirm():
+    with tempfile.TemporaryDirectory() as td:
+        ledger = ll.LiveLedger(os.path.join(td, 'ledger.jsonl'),
+                               wallet='0xw', profile='p')
+        ledger.record_transaction('merge_submitted', condition_id='0xc',
+                                  tx_hash='0xmerge', amount=5, cycle=1)
+        activities = [dict(type='REDEEM', transaction_hash='0xmerge',
+                           condition_id='0xc', amount=5)]
+        result = ll.audit_live(
+            ledger, positions=[], trades=[], open_orders=[], activities=activities,
+            managed_tokens=set(), start_ts=0, recover_pending=True)
+        assert not result['ok'], result
+        assert result['counts']['pending_transactions'] == 1, result
+
+
+def test_confirmed_condition_clears_submitted_hash_mismatch():
+    with tempfile.TemporaryDirectory() as td:
+        ledger = ll.LiveLedger(os.path.join(td, 'ledger.jsonl'),
+                               wallet='0xw', profile='p')
+        ledger.record_transaction('merge_submitted', condition_id='0xc',
+                                  tx_hash='0xsubmitted', amount=5, cycle=1)
+        ledger.record_transaction('merge_confirmed', condition_id='0xc',
+                                  tx_hash='0xconfirmed', amount=5, cycle=1)
+        assert ll.pending_transactions(ledger) == []
+        result = ll.audit_live(
+            ledger, positions=[], trades=[], open_orders=[], activities=[],
+            managed_tokens=set(), start_ts=0)
+        assert result['ok'], result
+
+
+def test_audit_account_recovers_pending_merge_from_activity():
+    with tempfile.TemporaryDirectory() as td:
+        ledger = ll.LiveLedger(os.path.join(td, 'ledger.jsonl'),
+                               wallet='0xw', profile='p')
+        ledger.record_transaction('merge_submitted', condition_id='0xc',
+                                  tx_hash='0xsubmitted', amount=5, cycle=1)
+
+        class Client:
+            wallet = '0xw'
+
+            def list_positions(self, **kw):
+                return []
+
+            def list_open_orders(self):
+                return []
+
+            def list_account_trades(self):
+                return []
+
+            def get_balance_allowance(self, *, asset_type):
+                return dict(balance=1_000_000)
+
+            def list_activity(self, **kw):
+                return [dict(type='MERGE', transaction_hash='0xsubmitted',
+                             condition_id='0xc', amount=5)]
+
+        result = live.audit_live_account(
+            Client(), ledger, dict(), cycle=1, recover_pending=True)
+        assert result['ok'], result
+        assert result['counts']['pending_transactions'] == 0
+        assert len(ledger.events('merge_confirmed')) == 1
+
+
+def test_fake_exchange_fill_merge_pending_recovery_settlement_redeem_restart():
+    """One end-to-end live lifecycle without network or real signatures."""
+    cond = '0x' + 'a' * 64
+    yes, no = 'YES', 'NO'
+
+    class Handle:
+        def __init__(self, tx, pending=False):
+            self.transaction_hash = tx
+            self.pending = pending
+
+        def wait(self):
+            if self.pending:
+                raise TimeoutError('not mined yet')
+            return dict(transaction_hash=self.transaction_hash + '-confirmed')
+
+    class Client:
+        wallet = '0xw'
+
+        def __init__(self):
+            self.positions = [dict(asset_id=no, condition_id=cond,
+                                   outcome='No', current_size=5,
+                                   avg_price=0.8, total_cost_usdc=4.0)]
+            self.orders = [dict(id='opp', asset_id=yes, condition_id=cond)]
+            self.trades = [dict(id='buy1', asset_id=no, condition_id=cond,
+                                side='BUY', price='0.8', size='5',
+                                matched_at=100, status='CONFIRMED')]
+            self.activities = []
+            self.redeemable = []
+            self.lost = []
+
+        def list_positions(self, **kw):
+            status = kw.get('status', 'OPEN')
+            if status == 'OPEN':
+                return list(self.positions)
+            if status == 'MERGEABLE':
+                return [dict(asset_id=no, condition_id=cond)]
+            if status == 'REDEEMABLE':
+                return list(self.redeemable)
+            if status == 'REDEEMABLE_LOST':
+                return list(self.lost)
+            return []
+
+        def list_open_orders(self, asset_id=None):
+            return [o for o in self.orders
+                    if asset_id is None or o.get('asset_id') == asset_id]
+
+        def list_account_trades(self):
+            return list(self.trades)
+
+        def get_balance_allowance(self, *, asset_type):
+            return dict(balance=1_000_000)
+
+        def list_activity(self, **kw):
+            return list(self.activities)
+
+        def cancel_market_orders(self, token_id):
+            ids = [o['id'] for o in self.orders if o.get('asset_id') == token_id]
+            self.orders = [o for o in self.orders if o.get('asset_id') != token_id]
+            return dict(canceled=ids)
+
+        def cancel_orders(self, order_ids):
+            wanted = set(order_ids)
+            self.orders = [o for o in self.orders if o.get('id') not in wanted]
+            return dict(canceled=list(order_ids))
+
+        def merge_multiple_positions(self, *, positions):
+            return Handle('0xmerge', pending=True)
+
+        def redeem_positions(self, *, condition_id):
+            return Handle('0xredeem')
+
+    with tempfile.TemporaryDirectory() as td:
+        path = os.path.join(td, 'ledger.jsonl')
+        ledger = ll.LiveLedger(path, wallet='0xw', profile='p')
+        client = Client()
+        st = dict(cycle=0, quoted_tokens=[yes, no], tok_pairs={
+            yes: no, no: yes}, _books_last={}, _end={})
+
+        batch = live.process_fill_batch(
+            client, st, tok={cond: (yes, no)}, ledger=ledger, cycle=1)
+        assert len(batch['fills']) == 1 and batch['protected']
+        assert client.orders == []
+        inv = live.inventory_from_positions(client.positions, tokens={yes, no})
+        try:
+            live.merge_complete_sets(client, inv, ledger=ledger, cycle=2)
+        except RuntimeError as exc:
+            assert 'blocking new placement' in str(exc)
+        else:
+            raise AssertionError('pending merge did not block')
+        assert ledger.events('merge_pending')
+
+        live.collect_account_snapshot(client, ledger=ledger, cycle=3,
+                                      phase='startup')
+        blocked = live.audit_live_account(
+            client, ledger, st, cycle=3, recover_pending=True)
+        assert not blocked['ok'], blocked
+
+        client.activities = [dict(type='MERGE', transaction_hash='0xmerge',
+                                  condition_id=cond, amount=5)]
+        recovered = live.audit_live_account(
+            client, ledger, st, cycle=4, recover_pending=True)
+        assert recovered['ok'], recovered
+
+        client.positions = []
+        client.redeemable = [dict(
+            condition_id=cond, asset_id=yes, outcome='Yes', current_size=5,
+            avg_price=0.8, total_cost_usdc=4.0)]
+        client.lost = [dict(
+            condition_id='0xlost', asset_id='LOST', outcome='No',
+            current_size=5, avg_price=0.4, total_cost_usdc=2.0)]
+        live.record_live_settlements(
+            client, ledger, cycle=5, tokens={yes, no})
+        assert live.redeem_resolved(
+            client, dry=False, ledger=ledger, cycle=5, tokens={yes, no}) == 1
+        client.activities.append(dict(
+            type='REDEEM', transaction_hash='0xredeem',
+            condition_id=cond, amount=5))
+
+        restarted = ll.LiveLedger(path, wallet='0xw', profile='p')
+        restarted.recover_state(st)
+        final = live.audit_live_account(
+            client, restarted, st, cycle=6, recover_pending=True)
+        assert final['ok'], final
+        assert restarted.events('merge_confirmed')
+        assert restarted.events('redeem_confirmed')
+
+
+if __name__ == '__main__':
+    raise SystemExit('run with pytest')
