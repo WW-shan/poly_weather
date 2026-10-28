@@ -1,0 +1,22 @@
+sample market: how-many-tropical-cyclones-will-make-landfall-in-china-during-2026-20260805184236864  (0x515c13a79190...)
+SDK context: protocol=ctf neg_risk=True adapter=0xadA2005600Dec949baf300f4C6120000bDB6eAab
+             position ERC1155=0xd91E80cF2E7be2e162c6513ceD06f1dD0dA35296
+  OK   protocol is ctf: ctf
+  OK   market is neg-risk: True
+  OK   merge adapter is NegRiskCollateralAdapter: 0xada2005600dec949baf300f4c6120000bdb6eaab
+  OK   positions live on NegRiskAdapter: 0xd91e80cf2e7be2e162c6513ced06f1dd0da35296
+  built call -> to=0xadA2005600Dec949baf300f4C6120000bDB6eAab selector=0x9e7212ad
+     collateral=0xc011a7e12a19f7b1f670d46f03b03f3342e82dfb parent=0x00000000... cond=0x515c13a7919073... indexSets=(1, 2) amount=1000000
+  OK   selector == mergePositions(address,bytes32,bytes32,uint256[],uint256)
+  OK   collateral is pUSD
+  OK   parentCollectionId == 0x0
+  OK   partition == [1, 2]
+  OK   conditionId matches the market
+  redeem call -> to=0xadA2005600Dec949baf300f4C6120000bDB6eAab selector=0x01b7037c
+     collateral=0xc011a7e12a19f7b1f670d46f03b03f3342e82dfb parent=0x00000000... cond=0xec512dbe346cb1... indexSets=(1, 2)
+  OK   redeem target is the same neg-risk adapter
+  OK   redeemPositions(address,bytes32,bytes32,uint256[])
+  OK   collateral is pUSD
+  OK   indexSets == [1, 2]
+
+SDK MERGE+REDEEM ROUTE VERIFIED

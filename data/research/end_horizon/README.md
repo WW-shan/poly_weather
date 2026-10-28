@@ -16,6 +16,15 @@
 > residual selection, which our one-shot 5-share quote does not replicate.
 > See `cheap_yes_execution_2026-10-28/`.
 
+> **2026-10-28 pre-live read-only checks:** SDK merge+redeem route is
+> verified (`merge_path_sdk_2026-10-28_1315CST.txt`); the current atcap
+> paper ledger has 0 real mismatches / 0 duplicate fills / 0 bad events
+> (`ledger_audit_atcap_2026-10-28_1315CST.json`).  A single target 24h
+> activity window still cannot pass share conservation without opening
+> positions (2,227 negative violations), so target window data is not a
+> complete wallet ledger.  The only live-gate failure remains the 120h
+> forward gate.
+
 > **2026-10-27 settlement-fixed evidence (current):** every `*_2026-10-25`
 > result below predates the clean frozen tape and all paper/live parity fixes.
 > Treat those numbers as historical hypotheses, not valid B evidence.  The

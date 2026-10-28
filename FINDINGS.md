@@ -20916,3 +20916,24 @@ paper（PID 73832，未重启）为 **77 fills**：
 `final_audit` 仍为 **NOT READY (1 failing: live forward gates)**。没有改
 paper/live 配置，也没有把任何 cheap-YES/taker/ladder 分支加入主候选。
 输出：`data/research/end_horizon/final_audit_2026-10-28_1310CST.txt`。
+
+## 572. 13:1x 实盘前只读检查：merge 路由通过，paper 账本干净，目标窗口仍不是完整账本（2026-10-28 13:1x CST）
+
+本轮没有改策略，只补三项实盘前只读证据：
+
+1. `verify_merge_path.py --sdk`：**MERGE + REDEEM ROUTE VERIFIED**。
+   neg-risk adapter、pUSD collateral、conditionId、indexSets=[1,2] 和
+   selector 全部一致；没有发交易。输出：
+   `data/research/end_horizon/merge_path_sdk_2026-10-28_1315CST.txt`。
+2. 当前 atcap paper 的 `ledger_audit.py`：**0 real mismatch / 0 stale
+   replay / 0 duplicate fill / 0 bad event**，12 笔仅浮点舍入。输出：
+   `data/research/end_horizon/ledger_audit_atcap_2026-10-28_1315CST.json`。
+3. 目标 10-22 单个 24h activity 窗口做 share conservation：
+   **2,227 个 negative violations**，主要是 MERGE 前缺少 window opening
+   positions。这个结果不是目标钱包真的负股数，而是窗口本身不是完整账本；
+   不能把单窗口 activity 当成完整 share conservation 证据。输出：
+   `data/research/end_horizon/share_conservation_target_2026-10-22.json`。
+
+实盘前仍不能把目标窗口近似当完整钱包；我们的 paper ledger 是完整的，
+目标只能等完整 activity + opening/current positions 才能做同等审计。
+当前 live gate 仍只有 **120h gate** 未过，主候选和运行参数不变。
