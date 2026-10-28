@@ -31,6 +31,12 @@
 > so it is not a pure hold-same-inventory control.  Keep at-cap 3c
 > completion.  See `no_low_completion_2026-10-28/`.
 
+> **2026-10-28 NO continuation 150 (watchlist):** `cont150_nocomp`
+> adds $106.13 clean-six 2x and +0.757c edge, but is -$4.66 at 4x and
+> -$7.09 OOS 2x.  `cont150_comp` adds $71.51 clean-six 2x but loses on
+> 4x/OOS.  Neither is promoted; the old continuation line is closed.
+> See `no_continuation_2026-10-28/`.
+
 > **2026-10-28 pre-live read-only checks:** SDK merge+redeem route is
 > verified (`merge_path_sdk_2026-10-28_1315CST.txt`); the current atcap
 > paper ledger has 0 real mismatches / 0 duplicate fills / 0 bad events

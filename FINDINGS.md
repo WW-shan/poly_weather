@@ -20999,3 +20999,29 @@ no-completion 只拿到第一笔小 NO。因此结论应写成：**当前 at-cap
 
 **决策：保留 low at-cap 3c completion，不改 PID 73832，不上真钱。**
 证据：`data/research/end_horizon/no_low_completion_2026-10-28/`。
+
+## 575. NO continuation 150：clean-six 2x 有增量，但 4x/OOS 不稳健（2026-10-28 15:xx CST）
+
+补完此前未完全结算的 NO continuation 线索。两个预指定变体，均只改 low
+sleeve：`cont150_nocomp` 继续报 NO 且关闭 YES 补腿；`cont150_comp`
+继续报 NO 并保留 at-cap 3c 补腿。其余配置和冻结输入不变。
+
+| scope | baseline | cont150_nocomp | cont150_comp |
+|---|---:|---:|---:|
+| clean-six 2x | +$1,324.15 / 6.954c / 638 fills | **+$1,430.28 / 7.711c / 603** | +$1,395.66 / 7.342c / 636 |
+| clean-six 4x | +$1,021.47 / 7.745c / 367 | +$1,016.82 / 8.067c / 335 | +$1,011.50 / 7.735c / 370 |
+| OOS 2x | +$380.50 / 8.692c / 169 | +$373.41 / 8.939c / 155 | +$359.95 / 8.433c / 171 |
+| OOS 4x | +$300.83 / 10.574c / 97 | +$302.14 / 11.020c / 85 | +$296.50 / 10.503c / 99 |
+
+`cont150_nocomp` clean-six 2x 增量 **+$106.13**，paired 95% CI
+**[-$5.04, +$40.41]**，t=2.00，6/6 非负；但 4x 为 **-$4.66**，OOS 2x
+**-$7.09**，OOS 4x 只有 **+$1.31**。`cont150_comp` clean-six 2x 增量
+**+$71.51**，CI **[-$10.22, +$34.06]**，4x **-$9.97**、OOS 2x
+**-$20.55**、OOS 4x **-$4.33**。两者都把单位 edge 提高约
+0.3–0.8c，但绝对 P&L 在悲观队列/OOS 不成立；clean-six worst maxDD 均
+保持 **$427.42** 不变。审计：nocomp **18/18**、comp **16/16**，
+均 0 errors。
+
+**决策：两条都只留 watchlist，不晋级、不启动前向臂、不改 PID 73832。**
+旧 NO-continuation 线索正式收口：2x clean-six 的增量不能穿过 4x/OOS。
+证据：`data/research/end_horizon/no_continuation_2026-10-28/`。

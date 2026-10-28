@@ -56,6 +56,17 @@
 > “merge 越多越安全”。**保留 low at-cap 3c，不改 PID 73832。** 证据：
 > `data/research/end_horizon/no_low_completion_2026-10-28/`。
 
+> **2026-10-28 15:xx CST NO continuation 150（watchlist，不晋级）：**
+> `cont150_nocomp` 的 clean-six 2× 为 **+$1,430.28 / 7.711c / 603
+> fills**，比 baseline **+$106.13**，paired 95% CI
+> **[-$5.04, +$40.41]**；但 4× 为 **-$4.66**、OOS 2× **-$7.09**、
+> OOS 4× **+$1.31**。`cont150_comp` clean-six 2× **+$71.51**，4×
+> **-$9.97**、OOS 2× **-$20.55**、OOS 4× **-$4.33**。两者单位 edge
+> 提高但绝对 P&L 不穿过 4×/OOS，clean-six worst maxDD 仍 **$427.42**。
+> 审计 18/18 + 16/16 主 payload，0 errors。**只留 watchlist，不启动
+> 前向臂、不改 PID 73832；旧 NO-continuation 线索收口。** 证据：
+> `data/research/end_horizon/no_continuation_2026-10-28/`。
+
 > **2026-10-27 17:4x CST 当前状态：** low-size 剂量实验已完成并归档：
 > 54/54 窗独立审计 0 errors。120h +72h 的 s150/s200/s250/s300 分别为
 > **+$3,104.88 / 6.105c、+$3,345.29 / 6.387c、+$3,592.90 / 6.683c、

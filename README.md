@@ -42,6 +42,15 @@ Polymarket 天气预测市场的量化研究。参考账户
 > “merge 越多越安全”。**保留 low at-cap 3c，不改 PID 73832，仍 NO-GO。**
 > 证据：`data/research/end_horizon/no_low_completion_2026-10-28/`。
 
+> **2026-10-28 15:xx CST NO continuation 150（watchlist）：**
+> `cont150_nocomp` clean-six 2× **+$1,430.28 / 7.711c / 603 fills**
+>（+$106.13，95% CI **[-$5.04, +$40.41]**），但 4× **-$4.66**、
+> OOS 2× **-$7.09**、OOS 4× **+$1.31**；`cont150_comp` clean-six 2×
+> +$71.51，4×/OOS 均负。单位 edge 提高但绝对 P&L 不稳健，clean-six
+> worst maxDD 仍 **$427.42**。审计 18/18 + 16/16 主 payload，0 errors。
+> **只留 watchlist，不晋级、不改 PID 73832，仍 NO-GO。** 证据：
+> `data/research/end_horizon/no_continuation_2026-10-28/`。
+
 > **2026-10-28 11:4x CST `$5K` q-at-cap 与第十轮外部复核：** 只改 q
 > sleeve 的 held-NO 补腿为 at-cap 3c，其余参数和冻结输入不变。`$5K`
 > clean-six 2× 为 **+$1,408.73 / 7.126c / 693 fills / merge +$44.65**，

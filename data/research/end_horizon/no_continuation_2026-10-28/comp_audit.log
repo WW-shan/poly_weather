@@ -1,0 +1,19 @@
+late-print audit: 32,082 keys from data/research/_frozen/tape_20261025T1850Z/gt.jsonl
+independent book evidence: conditions=281 marks=281 quotes=506 series=281
+[OK] data/research/end_horizon/no_continuation_2026-10-28/b15_comp_2x.json
+[OK] data/research/end_horizon/no_continuation_2026-10-28/b15_comp_4x.json
+[OK] data/research/end_horizon/no_continuation_2026-10-28/b16_comp_2x.json
+[OK] data/research/end_horizon/no_continuation_2026-10-28/b16_comp_4x.json
+[OK] data/research/end_horizon/no_continuation_2026-10-28/b18_comp_2x.json
+[OK] data/research/end_horizon/no_continuation_2026-10-28/b18_comp_4x.json
+[OK] data/research/end_horizon/no_continuation_2026-10-28/b19_comp_2x.json
+[OK] data/research/end_horizon/no_continuation_2026-10-28/b19_comp_4x.json
+[OK] data/research/end_horizon/no_continuation_2026-10-28/b20_comp_2x.json
+[OK] data/research/end_horizon/no_continuation_2026-10-28/b20_comp_4x.json
+[OK] data/research/end_horizon/no_continuation_2026-10-28/b21_comp_2x.json
+[OK] data/research/end_horizon/no_continuation_2026-10-28/b21_comp_4x.json
+[OK] data/research/end_horizon/no_continuation_2026-10-28/b22_comp_2x.json
+[OK] data/research/end_horizon/no_continuation_2026-10-28/b22_comp_4x.json
+[OK] data/research/end_horizon/no_continuation_2026-10-28/b23_comp_2x.json
+[OK] data/research/end_horizon/no_continuation_2026-10-28/b23_comp_4x.json
+audited=16 failed=0
