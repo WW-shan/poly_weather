@@ -61,6 +61,16 @@ Polymarket 天气预测市场的量化研究。参考账户
 > **low85 at-cap 3c（b250_atcap3c）**，当前 **NO-GO**，不上真钱、不上杠杆。
 > 详见 `data/research/end_horizon/external_views_2026-10-28.md` 第 14 节。
 
+> **2026-10-28 10:00 CST 第八轮外部检索：** 公开天气做市仓库
+> `janneschoen/market-making-pm` 明确把 merge 写成尚未实现的资金回收
+> 路径，当前用市价单强制平掉未配对库存；`P0K5/MeteoEdge` 的公开记录
+> 显示天气预测模型没有提供增量信息并关闭实盘；Polymarket 做市 RL 论文
+> 在留出市场没有取得正平均组合价值；另一篇 CLOB 论文则指出 maker 可能
+> 靠 residual/tail rent 而非 spread 获利。外部证据继续支持“merge 是
+> 库存出口，不是风险指标”。主候选仍是 **low85 at-cap 3c
+> （`b250_atcap3c`）**，当前 **NO-GO**，不上真钱、不上杠杆。详见
+> `data/research/end_horizon/external_views_2026-10-28.md` 第 15 节。
+
 > **2026-10-28 01:xx CST 更多 merge 对照（历史，见上方 02:xx 收尾）：** yes24 0.10–0.20
 > 5 股六窗 2× total **+$1,414.87**、merge **+$41.18**、maxDD
 > **$1,003.36**；4× **+$1,061.17 / $689.02**。把 YES 放宽到 0.10–0.50

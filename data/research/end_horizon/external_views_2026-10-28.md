@@ -1226,3 +1226,157 @@ fail-closed”。
 - <https://www.reddit.com/r/defi/comments/1pske8j/is_market_making_on_polymarket_profitable/ooe3fq8/>
 - <https://www.reddit.com/r/PredictionsMarkets/comments/1uju247/reality_of_trading_bots_in_polymarket_ideas/our5l2k/>
 - <https://www.reddit.com/r/PredictionMarkets/comments/1uyu0zm/which_github_prediction_market_strategies_are/oy27ifw/>
+
+## 15. 第八轮：公开天气做市、CLOB maker 收益来源与留出负结果（2026-10-28 10:00 CST）
+
+这一轮不再重复“目标地址是不是靠 merge”这一问，而是检索公开天气做市
+实现、Polymarket 做市研究和另一条更接近我们当前 residual 结构的证据。
+结论先说：**外部证据不但没有证明“merge 比例越高越安全”，反而把风险
+指向了未配对首腿、补腿成功率、库存出口和事件相关性；同时有一条证据
+支持 residual edge 可能真实存在，但它要求更严格的尾部控制，而不是
+提高 merge 比例。**
+
+### 15.1 公开天气做市仓库：merge 往往不是已实现的核心路径
+
+`janneschoen/market-making-pm` 是一个明确面向 Polymarket 天气温度市场的
+公开实现。README 的设计是：扫描 15 个城市，在 `[36h, 12h]` 的结算窗口
+内同时挂 YES/NO 买单（默认每边 `$20`、5 秒刷新），用 inventory skew
+降低单边库存，再在报价周期前后做 neutralisation。
+
+关键细节有三点：
+
+- 它把“YES + NO 同时成交”称为生成一对可赎回的完整仓位；但这句话的
+  前提是**两边都成交**，不是挂出两边就自动无风险。
+- 周期前后如果 YES/NO 数量不等，代码会在当前市场 bid 用 FOK 市价单
+  强制卖出多余的一边，明确接受滑点，理由是“持有到结算等同于没有 edge
+  的二元赌博”。
+- README 明确写着：**“Redeeming equal YES+NO pairs for USDC
+  (Polymarket splitting/merging) is not yet implemented.”** 当前实现只会
+  持有配对 token，尚未把配对仓位 merge 回 USDC；merge 被列为 planned
+  improvement。
+
+这说明，公开的天气做市者首先解决的是**未配对库存和强制退出**，而不是
+自动获得 merge 收益。它只是工程说明，不是盈利证明；但它直接反驳了
+“只要两边都挂单，merge 就会自然提供安全垫”的想法。对这个仓库而言，
+真实风险发生在配对完成之前，以及 neutralisation 的市价滑点上。
+
+来源：<https://github.com/janneschoen/market-making-pm>
+
+### 15.2 另一个天气 bot：预测模型本身可能没有增量信息
+
+`P0K5/MeteoEdge` 的 issue #1073 记录了一个公开天气项目的失败收尾。该项
+目自己写道：预测 thesis 已结束，`M3` 的 `BSS = -0.4123`，`M3b FAIL`、
+`M3c NULL`；把模型概率加入市场价格后，模型系数 `c = 0.0125`，95%
+station-day block CI `[-0.0875, +0.1281]`，`P(c>0)=0.59`，且样本外
+加入模型后组合预测反而更差。作者据此关闭实时交易，把研究转向订单簿
+微观结构。
+
+这条证据的边界很重要：它是一个项目自己的研究记录，不是同行评审论文，
+不能外推成“所有天气模型都无效”。但它和前面第五、第六轮的公开天气
+研究方向一致：**天气预测准确率本身不等于可交易 edge；市场往往已经
+吸收了公共预报信息。**
+
+同一项目的 README 还给了两个执行层参数：`MAX_EDGE_CENTS=20`，理由是
+“更高的 edge 可能意味着 adverse selection”；`MAX_MINUTES_TO_SETTLEMENT=1440`，
+用来避免陈旧数据。它把单笔仓位设得很小，并设置日亏损、持仓数、
+drawdown、流动性下限等硬限制。该 issue 对长期容量的估计也很保守：
+1 contract 约 `$2/day`，50 contracts 约 `$110/day`，对应约 `$12.5k`
+循环资金，且明确说这是容量受限的单一 venue 交易。
+
+来源：
+
+- <https://github.com/P0K5/MeteoEdge/issues/1073>
+- <https://github.com/P0K5/MeteoEdge>
+
+### 15.3 学术负结果：Polymarket 做市 RL 在留出市场没有正平均组合价值
+
+`Cooperative Multi-Agent Reinforcement Learning for Market Making on
+Prediction-Market Order Books`（arXiv:2610.26789）在 417 个真实 Polymarket
+市场上重建 order-level LOB，训练 cooperative quoter + risk manager。论文
+摘要明确说：虽然 redesigned single-agent 比 baseline 更频繁报价、held-out
+亏损更小，但 **“None establishes positive average portfolio value in
+periodic held-out evaluation”**，且每个配置只有一个 seed。
+
+这不是针对 merge 的实验，不能直接回答 pair cost；但它说明两点：
+
+- 即使有复杂的状态特征、库存控制和多智能体分解，做市也不保证在留出
+  市场上取得正的平均组合价值；
+- 回测/训练集上的改善不能替代独立留出评估，单 seed 的正结果尤其不能
+  当作可部署证据。
+
+这和我们坚持 clean-six、b22/b23 OOS、2×/4× FIFO 和独立审计的理由一致。
+
+来源：<https://arxiv.org/abs/2610.26789>
+
+### 15.4 反向证据：CLOB maker 可能赚的是 residual/tail rent，而不是 spread
+
+`Who Aggregates Information? Screening, Rent, and the Coexistence of CLOB
+and AMM Prediction Markets`（arXiv:2609.20017）用交易级证据讨论预测市场
+CLOB 的 maker 收益。它的核心结论是：maker 的利润不一定来自买卖价差，
+而可能来自**持有被低估的一侧直到结算**；这是一种 behavioral tail demand
+带来的 screening rent，而不是经典的、由噪声流支付的 spread。
+
+这条证据对我们很关键，因为它既有支持，也有明确边界：
+
+- **支持：** 目标账户长期 residual 为正、以及我们 low85 的 residual
+  结算收益，可能是真实的 maker 经济来源；不是所有 maker 都必须靠 merge。
+- **限制：** residual/tail rent 本质上承担了结算方向和相关性风险；它不
+  是“高 edge 所以安全”，也不是“多 merge 就能消除”。如果只提高 merge
+  比例，反而可能把 residual 的尾部收益换成更低的单位 edge 和更高的完成
+  率依赖。
+
+论文研究的是主要预测市场 CLOB，不是我们的城市温度桶，不能把系数直接
+搬到天气；它只用于解释机制和提出风险假设。
+
+来源：<https://arxiv.org/abs/2609.20017>
+
+### 15.5 这些观点如何落到我们的策略上
+
+把新证据和之前的链上分解放在一起，回答仍然是：
+
+1. **merge 是库存出口，不是独立 alpha。** 只有首腿成交、补腿成功、
+   pair cost 仍低于 1、链上 merge 成功，merge 才把方向风险换成已实现
+   价差；任何一步失败，风险仍在首腿或补腿库存上。
+2. **merge 比例可以因为不同原因上升。** 可能是 pair cost 改善，也可能
+   是放宽补腿价、降低 edge、增加未配对库存或改变选腿；所以比例本身
+   不能作为风险指标。
+3. **目标地址的长期结果不是纯 merge 年金。** 现有分解是 pair lock
+   + residual，且 residual 与 YES/NO 选腿、尾部事件和 top1% 条件高度
+   相关；clean-six 的 pair lock 可以全正，但 total 仍有负窗。
+4. **residual edge 可能真实存在，但必须按尾部风险定价。** 15.4 的
+   CLOB 证据支持这一点，同时也说明不能把“高单位 edge”误解成低风险。
+5. **公开天气实现和学术负结果都要求更严格的 OOS。** 预测模型可能没有
+   增量信息，做市 RL 也可能在留出市场上没有正收益；不能用训练集或
+   单 seed 的改善替代真实前向验证。
+   另一个公开天气研究仓库 `historysquared/poly-kalshi-weather-copy-bot`
+   也把目标写成“可成交价格、扣除成本和真实延迟后的净 EV”，而不是预测
+   准确率；这是方法论上的同向证据，不是收益结果。
+
+当前候选仍是 **low85 at-cap 3c（`b250_atcap3c`）**：clean-six
+**+$1,359.66 / 7.063c**，其中 merge **+$37.74（2.78%）**、residual
+**+$1,321.92**；OOS b22+b23 **+$381.33 / 8.463c**，4×
+**+$303.68 / 10.536c**。low90 修正后虽然绝对额更高（2× **+$448.43 /
+7.121c**、4× **+$396.36 / 8.974c**），但单位 edge 和 worst maxDD 仍差于
+low85，clean-six 的 b20 事件仍为负，因此不晋级。
+
+还需要保留一个口径警告：low90 的 b23 已用
+`supplement_resolution_20261028` 修正到 coverage 1.0，但 low85 baseline
+的 b22/b23 同口径 supplement 重跑还没有完成；在完成前，不应把两者的
+b22/b23 差异当成最终 apples-to-apples 结论。下一步应先补这项重跑，再
+做首腿/残腿选择实验，而不是继续扫补腿价或新增 merge-heavy 臂。
+
+**决策不变：不上真钱、不上杠杆、不改主候选参数；继续等 72h/120h
+paper gate。** 任何未来的 merge 增加方案，必须同时在未参与选参的 OOS
+上改善 total、单位 edge、merge、residual 库存、maxDD、最差事件损失和
+fill finality，不能只拿 merge 比例或 maxDD 单项晋级。
+
+### 15.6 本轮新增来源
+
+- <https://github.com/janneschoen/market-making-pm>
+- <https://github.com/P0K5/MeteoEdge>
+- <https://github.com/P0K5/MeteoEdge/issues/1073>
+- <https://github.com/historysquared/poly-kalshi-weather-copy-bot>
+- <https://arxiv.org/abs/2610.26789>
+- <https://arxiv.org/abs/2609.20017>
+- <https://news.ycombinator.com/item?id=47486268>
+- <https://news.ycombinator.com/item?id=48461522>
