@@ -1,0 +1,204 @@
+{
+ "state_dir": "data/shadow_combined_lowonly_m3_s250_atcap3c_8095",
+ "snapshot_ts": 1793203724,
+ "state_age_s": 25.9,
+ "books": 957,
+ "inventory_cost": 13.18,
+ "budget": 4986.82,
+ "rows_notional": 1850.0,
+ "kept_notional": 700.0,
+ "budget_ok": true,
+ "event_cap": 500.0,
+ "max_event_usage": 500.0,
+ "event_cap_ok": true,
+ "rows": 4,
+ "intents": 4,
+ "kept": 4,
+ "event_trimmed": 6,
+ "event_dropped": 5,
+ "event_resized": 1,
+ "off_grid": 0,
+ "undersized": 0,
+ "duplicate_merges": 0,
+ "price_snapped": 0,
+ "q_rows": 0,
+ "low_rows": 4,
+ "shadow_active": 4,
+ "row_parity": {
+  "expected": 4,
+  "actual": 4,
+  "missing": 0,
+  "extra": 0,
+  "exact": true,
+  "missing_sample": [],
+  "extra_sample": [],
+  "price_tol": 1e-06,
+  "size_tol": 1e-06
+ },
+ "kept_parity": {
+  "expected": 4,
+  "actual": 4,
+  "missing": 0,
+  "extra": 0,
+  "exact": true,
+  "missing_sample": [],
+  "extra_sample": [],
+  "price_tol": 1e-06,
+  "size_tol": 1e-06
+ },
+ "intents_sample": [
+  {
+   "cond": "0x93234ed875e8434677d8d54db71cba59d4de030661b919460c5c99275696ecf4",
+   "leg": "no",
+   "token": "2469601526310974016045620899061830366950988901174499465488084208952122461567",
+   "price": 0.8,
+   "size": 250.0,
+   "tick": 0.01,
+   "raw_price": 0.8,
+   "price_snapped": false,
+   "sleeves": [
+    "low"
+   ],
+   "sleeve_sizes": {
+    "low": 250.0
+   }
+  },
+  {
+   "cond": "0xbb19dab503d5ee9718c9829b046a0d265ba47cb10bf5e7152e29f97908506ced",
+   "leg": "no",
+   "token": "15596650405311816650993215000320017589615322346074597237489238915755591688856",
+   "price": 0.84,
+   "size": 250.0,
+   "tick": 0.01,
+   "raw_price": 0.84,
+   "price_snapped": false,
+   "sleeves": [
+    "low"
+   ],
+   "sleeve_sizes": {
+    "low": 250.0
+   }
+  },
+  {
+   "cond": "0xe2e5e700071a65660704d691a059b90e309eef15388d1468ced9a8a882bb2f2f",
+   "leg": "no",
+   "token": "46954835138328357782454474981299972603706671065926444269023943920984480259152",
+   "price": 0.84,
+   "size": 250.0,
+   "tick": 0.01,
+   "raw_price": 0.84,
+   "price_snapped": false,
+   "sleeves": [
+    "low"
+   ],
+   "sleeve_sizes": {
+    "low": 250.0
+   }
+  },
+  {
+   "cond": "0xbb19dab503d5ee9718c9829b046a0d265ba47cb10bf5e7152e29f97908506ced",
+   "leg": "no",
+   "token": "15596650405311816650993215000320017589615322346074597237489238915755591688856",
+   "price": 0.83,
+   "size": 96.38,
+   "tick": 0.01,
+   "raw_price": 0.83,
+   "price_snapped": false,
+   "sleeves": [
+    "low"
+   ],
+   "sleeve_sizes": {
+    "low": 96.38
+   }
+  }
+ ],
+ "event_trimmed_sample": [
+  {
+   "cond": "0xbb19dab503d5ee9718c9829b046a0d265ba47cb10bf5e7152e29f97908506ced",
+   "leg": "no",
+   "price": 0.83,
+   "size": 250.0,
+   "tick": 0.01,
+   "score": 0.5043221898746876,
+   "sleeve_sizes": {
+    "low": 250.0
+   },
+   "sleeves": [
+    "low"
+   ],
+   "event": "highest-temperature-in-lucknow-on-october-30-2026",
+   "room": 80.0,
+   "kept_size": 96.38,
+   "reason": "resized"
+  },
+  {
+   "cond": "0xbb19dab503d5ee9718c9829b046a0d265ba47cb10bf5e7152e29f97908506ced",
+   "leg": "no",
+   "price": 0.82,
+   "size": 250.0,
+   "tick": 0.01,
+   "score": 0.5043221898746876,
+   "sleeve_sizes": {
+    "low": 250.0
+   },
+   "sleeves": [
+    "low"
+   ],
+   "event": "highest-temperature-in-lucknow-on-october-30-2026",
+   "room": 0.0046,
+   "reason": "dropped"
+  },
+  {
+   "cond": "0xbb19dab503d5ee9718c9829b046a0d265ba47cb10bf5e7152e29f97908506ced",
+   "leg": "no",
+   "price": 0.81,
+   "size": 250.0,
+   "tick": 0.01,
+   "score": 0.5043221898746876,
+   "sleeve_sizes": {
+    "low": 250.0
+   },
+   "sleeves": [
+    "low"
+   ],
+   "event": "highest-temperature-in-lucknow-on-october-30-2026",
+   "room": 0.0046,
+   "reason": "dropped"
+  },
+  {
+   "cond": "0xe2e5e700071a65660704d691a059b90e309eef15388d1468ced9a8a882bb2f2f",
+   "leg": "no",
+   "price": 0.83,
+   "size": 250.0,
+   "tick": 0.01,
+   "score": 0.4198538713647884,
+   "sleeve_sizes": {
+    "low": 250.0
+   },
+   "sleeves": [
+    "low"
+   ],
+   "event": "highest-temperature-in-lucknow-on-october-30-2026",
+   "room": 0.0046,
+   "reason": "dropped"
+  },
+  {
+   "cond": "0xe2e5e700071a65660704d691a059b90e309eef15388d1468ced9a8a882bb2f2f",
+   "leg": "no",
+   "price": 0.82,
+   "size": 250.0,
+   "tick": 0.01,
+   "score": 0.4198538713647884,
+   "sleeve_sizes": {
+    "low": 250.0
+   },
+   "sleeves": [
+    "low"
+   ],
+   "event": "highest-temperature-in-lucknow-on-october-30-2026",
+   "room": 0.0046,
+   "reason": "dropped"
+  }
+ ],
+ "note": "READ-ONLY preview; no orders placed or signed"
+}

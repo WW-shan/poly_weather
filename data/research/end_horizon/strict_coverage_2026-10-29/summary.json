@@ -1,0 +1,98 @@
+{
+  "generated_cst": "2026-10-29T00:13:00+08:00",
+  "method": "recompute audited replay payloads; include fresh-book coverage >= 90%",
+  "strict_windows": {
+    "strict_5": ["b15", "b16", "b19", "b20", "b21"],
+    "strict_4": ["b15", "b16", "b19", "b21"],
+    "excluded": {
+      "b14": 0.582,
+      "b17": 0.674,
+      "b18": 0.888,
+      "b20_note": "91.9% is included in strict_5 but removed from strict_4 as the borderline window"
+    }
+  },
+  "strict_5_2x": {
+    "lowonly_s250_atcap3c": {
+      "fills": 145,
+      "buy_cost": 5945.04,
+      "buy_shares": 7516.37,
+      "total": 773.07,
+      "edge_c": 10.285,
+      "positive": "5/5",
+      "worst_window_maxdd": 379.72
+    },
+    "combined_b250_atcap3c": {
+      "fills": 552,
+      "buy_cost": 13080.19,
+      "buy_shares": 16295.69,
+      "total": 1032.07,
+      "edge_c": 6.333,
+      "positive": "4/5",
+      "worst_window_maxdd": 1128.10
+    }
+  },
+  "strict_4_2x": {
+    "lowonly_s250_atcap3c": {
+      "fills": 89,
+      "buy_cost": 4641.80,
+      "buy_shares": 5767.18,
+      "total": 512.47,
+      "edge_c": 8.886,
+      "positive": "4/4",
+      "worst_window_maxdd": 379.72
+    },
+    "combined_b250_atcap3c": {
+      "fills": 401,
+      "buy_cost": 10691.88,
+      "buy_shares": 13236.49,
+      "total": 644.29,
+      "edge_c": 4.868,
+      "positive": "3/4",
+      "worst_window_maxdd": 1128.10
+    }
+  },
+  "strict_4x": {
+    "lowonly_s250_atcap3c": {
+      "strict_5_total": 741.17,
+      "strict_5_edge_c": 13.585,
+      "strict_4_total": 625.32,
+      "strict_4_edge_c": 13.517,
+      "positive": "5/5 and 4/4"
+    },
+    "combined_b250_atcap3c": {
+      "strict_5_total": 854.52,
+      "strict_5_edge_c": 7.387,
+      "strict_4_total": 676.48,
+      "strict_4_edge_c": 6.602,
+      "positive": "5/5 and 4/4"
+    }
+  },
+  "oos_b24": {
+    "lowonly_2x": 161.17,
+    "lowonly_4x": 153.71,
+    "combined_2x": -105.96,
+    "combined_4x": -71.26
+  },
+  "paper_live_check": {
+    "checked_cst": "2026-10-29T00:13:00+08:00",
+    "lowonly_rows_expected": 7,
+    "lowonly_rows_actual": 7,
+    "row_parity_exact": true,
+    "off_grid": 0,
+    "undersized": 0,
+    "paper_config_ok": true,
+    "fill_audit": {
+      "checked": 2,
+      "violations": 0,
+      "pair_cap_violations": 0,
+      "unverifiable": 0
+    },
+    "ledger_real_mismatches": 0,
+    "forward_first_quote_utc": "2026-10-28T16:09:56Z",
+    "gate_120h_due_utc": "2026-11-02T16:09:56Z",
+    "gate_30d_due_utc": "2026-11-27T16:09:56Z",
+    "live_forward_gate_ok": false,
+    "live_fill_parity": "not proven; no live fills yet"
+  },
+  "decision": "low-only is the risk-first candidate; combined is the absolute-P&L candidate; neither is approved for real money before forward gates and live fill parity."
+}
