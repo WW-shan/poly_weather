@@ -20351,3 +20351,23 @@ positions / cash -$316.76 / eq_mkt +$6.94；`audit_fills` 38 checked、
 继续等 72h/120h gate。快照：
 `data/research/end_horizon/paper_live_parity_atcap_2026-10-28_1015CST.json`，
 `data/research/end_horizon/final_audit_2026-10-28_1015CST.txt`。
+
+## 559. active data 全树审计（2026-10-28 10:47 CST）
+
+运行 `scripts/audit_active_data.py` 的只读全树扫描，严格解析 JSON、重复
+键、NaN/Infinity、HTTP-200 API error、坏 books、trade tape、p_yes 和
+shadow state ledger：
+
+- raw cache **12,098 files / 597.6 MB / 0 bad / 0 API error**；扫描期间
+  2 个文件被追加写入而消失，属于 append-only 的正常快照变化；
+- tape：books **6,463,179** 行、gt **830,547** 行、trades **147,923**
+  行；weather p_yes **2,313,377** 行；universe snapshots **1,214**；
+- settled cache **19,920** 个 definite winner，0 duplicate key；
+- canonical decision ledger **0 real mismatch / 0 stale mismatch /
+  0 bad event**；B fill 35 笔独立 replay 0 违规；
+- 仅历史 research/quarantine 目录保留重复组（例如旧 `data/shadow`），
+  不属于当前 B 决策路径；两个 quarantine state 目录缺少 events.jsonl，
+  已明确列为非决策历史。
+
+输出：`data/research/end_horizon/data_quality_2026-10-28_1040CST.json`
+和 `.log`。本轮没有发现新的数据错误，也没有修改运行中的 paper state。
