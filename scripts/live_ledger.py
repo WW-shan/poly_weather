@@ -610,23 +610,28 @@ def _pending_transactions(ledger, activity_txs=None):
     pending = []
     seen = set()
     for base in ('merge', 'redeem'):
-        confirmed_txs, confirmed_conditions = set(), set()
+        confirmed_txs, confirmed_conditions = set(), {}
         for event in ledger.events(base + '_confirmed'):
             data = event.get('data') or {}
             if data.get('tx_hash'):
                 confirmed_txs.add(data['tx_hash'])
             if data.get('condition_id'):
-                confirmed_conditions.add(str(data['condition_id']))
+                cond = str(data['condition_id'])
+                confirmed_conditions[cond] = max(
+                    confirmed_conditions.get(cond, 0.0),
+                    float(event.get('ts') or 0.0))
         for event in (ledger.events(base + '_submitted')
                       + ledger.events(base + '_pending')):
             data = event.get('data') or {}
             tx = data.get('tx_hash')
             condition_id = data.get('condition_id')
             identity = (base, tx, data.get('condition_id'))
+            event_ts = float(event.get('ts') or 0.0)
             if (identity in seen
                     or (tx and tx in confirmed_txs)
                     or (condition_id
-                        and str(condition_id) in confirmed_conditions)):
+                        and str(condition_id) in confirmed_conditions
+                        and event_ts <= confirmed_conditions[str(condition_id)] + 1e-9)):
                 continue
             seen.add(identity)
             pending.append(dict(

@@ -509,6 +509,26 @@ def test_pending_activity_of_wrong_type_does_not_confirm():
         assert result['counts']['pending_transactions'] == 1, result
 
 
+def test_old_confirmation_does_not_mask_later_submission_for_same_condition():
+    with tempfile.TemporaryDirectory() as td:
+        ledger = ll.LiveLedger(os.path.join(td, 'ledger.jsonl'),
+                               wallet='0xw', profile='p')
+        ledger.append('merge_confirmed',
+                      dict(condition_id='0xc', tx_hash='0xold', amount=5),
+                      ts=100.0)
+        ledger.append('merge_submitted',
+                      dict(condition_id='0xc', tx_hash='0xnew', amount=5),
+                      ts=200.0)
+
+        pending = ll.pending_transactions(ledger)
+        assert [row['tx_hash'] for row in pending] == ['0xnew']
+
+        ledger.append('merge_confirmed',
+                      dict(condition_id='0xc', tx_hash='0xconfirmed', amount=5),
+                      ts=300.0)
+        assert ll.pending_transactions(ledger) == []
+
+
 def test_confirmed_condition_clears_submitted_hash_mismatch():
     with tempfile.TemporaryDirectory() as td:
         ledger = ll.LiveLedger(os.path.join(td, 'ledger.jsonl'),
