@@ -769,7 +769,7 @@ def audit_live(ledger, *, positions, trades, open_orders=None, activities=None,
             continue
         oid = str(row.get('order_id') or '')
         if oid and oid not in ledger_orders:
-            warnings.append(f'open order not found in ledger: {oid}')
+            errors.append(f'open order not found in ledger: {oid}')
 
     if activities is not None:
         activities = list(activities)

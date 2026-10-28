@@ -155,8 +155,9 @@ activity already proves a pending merge/redeem):
 
 Errors block live placement.  In particular, an unconfirmed merge/redeem is a
 hard error even if it appears in the activity page; startup tries to append the
-matching confirmation from activity first.  API-lag warnings do not block, but
-remain in the ledger as `audit_result` events.
+matching confirmation from activity first.  An OPEN order in the managed scope
+without `order_accepted` ledger evidence is also a hard error.  API-lag
+warnings do not block, but remain in the ledger as `audit_result` events.
 
 ## Order heartbeat and shutdown
 

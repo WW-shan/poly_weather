@@ -557,6 +557,25 @@ def test_audit_account_recovers_pending_merge_from_activity():
         assert len(ledger.events('merge_confirmed')) == 1
 
 
+def test_audit_blocks_open_order_without_ledger_evidence():
+    with tempfile.TemporaryDirectory() as td:
+        ledger = ll.LiveLedger(os.path.join(td, 'ledger.jsonl'),
+                               wallet='0xw', profile='p')
+        order = dict(id='o1', asset_id='T1', condition_id='0xc')
+        blocked = ll.audit_live(
+            ledger, positions=[], trades=[], open_orders=[order],
+            activities=[], managed_tokens={'T1'}, start_ts=0)
+        assert not blocked['ok'], blocked
+        assert any('open order not found in ledger' in error
+                   for error in blocked['errors'])
+        ledger.append('order_accepted', dict(order_id='o1', asset_id='T1'),
+                      key=('order', 'o1'), cycle=1)
+        accepted = ll.audit_live(
+            ledger, positions=[], trades=[], open_orders=[order],
+            activities=[], managed_tokens={'T1'}, start_ts=0)
+        assert accepted['ok'], accepted
+
+
 def test_fake_exchange_fill_merge_pending_recovery_settlement_redeem_restart():
     """One end-to-end live lifecycle without network or real signatures."""
     cond = '0x' + 'a' * 64
