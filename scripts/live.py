@@ -874,11 +874,25 @@ def process_fill_batch(client, st, tok=None, ledger=None, cycle=None):
             # Flatten/exit fills do not create a naked BUY leg to protect.
             continue
         cancel_status = None
+        used_fallback = False
         try:
             cancel_status = cancel_opposite(client, tok or {}, trade,
                                             st.get('tok_pairs'))
             if cancel_status == -1:
-                protected = False
+                # A single token-wide cancel can fail transiently.  Leaving the
+                # stale opposite quote resting would allow a pair above $1.
+                # Fall back to cancelling every managed order and verify the
+                # result before allowing the fill cursor to advance.
+                fallback_n, fallback_ok = cancel_open_orders_for_tokens(
+                    client, scope, ledger=ledger, cycle=cycle,
+                    reason='protective_cancel_fallback')
+                if scope and fallback_ok:
+                    cancel_status = 1
+                    used_fallback = True
+                    print(f'  protective cancel fallback: cancelled '
+                          f'{fallback_n} managed order(s)')
+                else:
+                    protected = False
         except Exception as exc:
             protected = False
             print('  cancel_opposite raised:', type(exc).__name__,
@@ -891,7 +905,8 @@ def process_fill_batch(client, st, tok=None, ledger=None, cycle=None):
                          asset_id=str(_g(trade, 'asset_id', 'asset',
                                           default='') or ''),
                          result=cancel_status,
-                         protected=cancel_status != -1),
+                         protected=cancel_status != -1,
+                         fallback=used_fallback),
                     cycle=cycle,
                     key=('protective_cancel', cycle,
                          tuple(_trade_key(trade)), cancel_status,

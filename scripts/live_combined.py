@@ -554,9 +554,13 @@ def run_cycle(client, live_mode, st, ctx=None, loader=None, cfg=None,
 
     allow_now = (placement_allowed() if callable(placement_allowed)
                  else placement_allowed)
-    if live_mode and (not protected or not allow_now or pending_block):
+    cash_unknown = (live_mode and ledger is not None
+                    and collateral_usd is None)
+    if live_mode and (not protected or not allow_now or pending_block
+                      or cash_unknown):
         reason = (pending_reason if pending_block
                   else 'protective cancel not confirmed' if not protected
+                  else 'pUSD balance is unknown' if cash_unknown
                   else 'order heartbeat is stale')
         print(f'  placement skipped: {reason}', flush=True)
         placed = 0

@@ -127,8 +127,9 @@ order -> 用 best bid-slippage 作为 min_price 的 SELL -> 回读钱包剩余�
 **pUSD 资金路径**：下单抵押物是 pUSD；当前官方协议文档说明 merge/redeem 也返还
 pUSD（CTF 适配器内部处理 USDC.e 包装），因此回收资金可直接用于后续 BUY。实盘
 循环仍会每轮读取 pUSD 余额并把新 BUY intent 限制在余额内；余额不足或读取失败时
-只停止新报价并写 `collateral_guard`。看到 `cash_guard_ok=false` 时先检查余额、
-未确认的 merge/redeem 和链上最终性，不要按旧的“必须手动 ramp”假设操作。
+停止新报价并写 `collateral_guard`。余额读取失败时不会因空目标而撤掉已有挂单；
+确认余额为零时才按目标归零撤单。看到 `cash_guard_ok=false` 时先检查余额、未确认
+的 merge/redeem 和链上最终性，不要按旧的“必须手动 ramp”假设操作。
 
 ## 5. 上线前检查
 

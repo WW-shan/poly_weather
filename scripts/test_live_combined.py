@@ -1081,7 +1081,8 @@ def test_live_cycle_books_confirmed_fill_before_committing_cursor(monkeypatch, t
     def snapshot(client, ledger=None, cycle=None, phase='start', record=True):
         if ledger is not None:
             ledger.record_position_snapshot([], cycle=cycle, phase=phase)
-        return dict(positions=[], open_orders=[], balance=None)
+        return dict(positions=[], open_orders=[], balance=1_000_000,
+                    collateral_usd=1000.0)
 
     def detect(client, st, **kw):
         st['_pending_ts'] = 100
@@ -1199,6 +1200,51 @@ def test_live_cycle_caps_new_orders_to_available_pusd(monkeypatch, tmp_path):
     assert out['cash_guard_ok'] is False
     assert out['collateral_usd'] == 0.0
     assert any(e['kind'] == 'collateral_guard' for e in ledger.events())
+
+
+@_isolated_runtime_config
+def test_live_cycle_unknown_pusd_does_not_cancel_or_replace_orders(
+        monkeypatch, tmp_path):
+    cfg = lc.configure_profile(p.CAP1000_ATCAP3C)
+    ledger = live_ledger.LiveLedger(tmp_path / 'ledger.jsonl',
+                                    wallet='0xwallet', profile='cap1000_atcap3c')
+    calls = []
+
+    class Loader:
+        def load(self, _st):
+            return {}, {'_end': {}}, {}, {}, {}
+
+    def snapshot(client, ledger=None, cycle=None, phase='start', record=True):
+        ledger.record_position_snapshot([], cycle=cycle, phase=phase)
+        return dict(positions=[], open_orders=[], balance=None,
+                    collateral_usd=None)
+
+    def intents():
+        out = _empty_out()
+        out['kept'] = [dict(cond='0xc', token='T1', leg='no', price=0.8,
+                            size=5.0, tick=0.01, sleeve_sizes={'low': 5.0})]
+        return out
+
+    monkeypatch.setattr(live, 'process_fill_batch', lambda *a, **k: dict(
+        fills=[], pending=[], failed=[], protected=True, ledger_error=None))
+    monkeypatch.setattr(live, 'collect_account_snapshot', snapshot)
+    monkeypatch.setattr(live, 'inventory_from_positions', lambda *a, **k: {})
+    monkeypatch.setattr(live, 'merge_complete_sets', lambda *a, **k: 0)
+    monkeypatch.setattr(live, 'redeem_resolved', lambda *a, **k: 0)
+    monkeypatch.setattr(live, 'record_live_settlements', lambda *a, **k: {})
+    monkeypatch.setattr(live, 'reconcile',
+                        lambda *a, **k: calls.append('reconcile') or 0)
+    monkeypatch.setattr(p, 'build_intents', lambda *a, **k: intents())
+    st = dict(cycle=0, positions={}, _end={}, _books_last={},
+              quote_meta={}, quoted_tokens=[], tok_pairs={})
+    out = lc.run_cycle(None, True, st, loader=Loader(), cfg=cfg,
+                       do_merge=False, do_redeem=False, ledger=ledger)
+    assert calls == [], calls
+    assert out['collateral_usd'] is None
+    assert out['cash_guard_ok'] is False
+    assert any(e['kind'] == 'placement_skipped'
+               and 'pUSD balance is unknown' in (e['data'] or {}).get('reason', '')
+               for e in ledger.events())
 
 
 @_isolated_runtime_config

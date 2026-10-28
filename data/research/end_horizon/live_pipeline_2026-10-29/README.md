@@ -8,6 +8,9 @@ real order has been sent; 120h forward gate not yet due.**
 - official `polymarket` SDK signing/posting (not the archived client);
 - post-only maker BUY reconciliation with sticky/partial-fill semantics;
 - protective opposite-leg cancel on every confirmed or pending account trade;
+- fallback to cancel-all-managed-orders with verification when the token-wide
+  opposite-leg cancel fails; the fill cursor advances only after protection is
+  confirmed;
 - confirmed-fill booking only after CLOB `CONFIRMED` status;
 - append-only JSONL ledger (`scripts/live_ledger.py`) with fsync, deterministic
   event IDs, duplicate suppression and partial-tail recovery;
@@ -62,7 +65,7 @@ operator authorization, account preflight and sign/probe checks.
 
 ## Verification performed
 
-- `python3 -m pytest -q`: **762 passed** after the pending-transaction and
+- `python3 -m pytest -q`: **765 passed** after the pending-transaction and
   merge-accounting hardening;
 - `python3 -m py_compile scripts/*.py`;
 - `bash -n deploy/preflight.sh`;
@@ -73,6 +76,8 @@ operator authorization, account preflight and sign/probe checks.
 - regression tests for a later pending merge not being masked by an older
   confirmation, wallet-activity merge amounts, and unledgered managed
   MERGE/REDEEM activity;
+- regression tests for unknown pUSD not cancelling existing orders and for the
+  verified cancel-all fallback after a failed opposite-leg cancel;
 - settlement revisions replace earlier partial snapshots, and an auto-redeem
   without a ledger tx is only a warning when its settlement is already booked;
 - read-only 1K dry run and exact combined-live-preview parity.

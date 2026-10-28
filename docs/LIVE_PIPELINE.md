@@ -16,6 +16,9 @@ orders are disabled by default and require all operator gates below.
   single-order allowance-recovery fallback only for safe `not_enough_balance`
   rejections;
 - protective cancellation of the opposite leg when a trade is detected;
+- if the token-wide protective cancel fails, cancel all managed orders and
+  verify the result before advancing the fill cursor; otherwise the cursor is
+  held back and placement stays blocked;
 - confirmed-fill detection from the account-trades feed;
 - append-only JSONL ledger for intents, order responses, cancels, fills,
   position snapshots, final settlements, merge/redeem, sells and audit
@@ -216,8 +219,10 @@ to pUSD) and the SDK's merge/redeem route, not historical notes in this repo.
 `run_cycle` reads the pUSD collateral balance every cycle and caps new BUY
 intents to it.  If the planner wants more than the available pUSD, it drops
 those intents (planner order preserved) and records a `collateral_guard` event.
-If the balance is unknown or zero it places no new BUY orders.  Fills, merge,
-redeem and protective cancels continue.
+If the balance is unknown it places no new BUY orders and does not reconcile
+(cancel/replace) existing orders on a transient read failure.  A known zero
+balance trims the target to zero, so stale managed BUY orders are cancelled.
+Fills, merge, redeem and protective cancels continue in both cases.
 
 Operationally, watch `collateral_usd` and `cash_guard_ok` in the cycle JSON.
 When `cash_guard_ok` is false, inspect the pUSD balance and any pending

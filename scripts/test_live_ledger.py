@@ -647,6 +647,49 @@ def test_pending_merge_recovery_uses_activity_amount_for_pnl():
         assert abs(result['realized']['merge_pnl'] - 0.6) < 1e-12
 
 
+def test_protective_cancel_fallback_cancels_all_managed_orders():
+    with tempfile.TemporaryDirectory() as td:
+        ledger = ll.LiveLedger(os.path.join(td, 'ledger.jsonl'),
+                               wallet='0xw', profile='p')
+
+        class Client:
+            wallet = '0xw'
+
+            def __init__(self):
+                self.orders = [dict(id='o1', asset_id='NO', condition_id='0xc')]
+
+            def list_account_trades(self):
+                return [dict(id='t1', asset_id='YES', condition_id='0xc',
+                             side='BUY', price='0.8', size='5',
+                             matched_at=100, status='CONFIRMED')]
+
+            def list_open_orders(self, asset_id=None, **kw):
+                return [o for o in self.orders
+                        if asset_id is None or o.get('asset_id') == asset_id]
+
+            def cancel_market_orders(self, token_id):
+                return dict(canceled=(), not_canceled={'o1': 'refused'})
+
+            def cancel_orders(self, *, order_ids):
+                wanted = set(order_ids)
+                self.orders = [o for o in self.orders
+                               if o.get('id') not in wanted]
+                return dict(canceled=list(order_ids), not_canceled={})
+
+        client = Client()
+        st = dict(last_trade_ts=0, seen_trade_keys=[],
+                  quoted_tokens=['YES', 'NO'],
+                  tok_pairs={'YES': 'NO', 'NO': 'YES'})
+        batch = live.process_fill_batch(
+            client, st, tok={'0xc': ('YES', 'NO')}, ledger=ledger, cycle=1)
+        assert batch['protected'] is True, batch
+        assert client.orders == []
+        assert st['last_trade_ts'] == 100
+        event = ledger.events('protective_cancel')[-1]['data']
+        assert event['protected'] is True
+        assert event['fallback'] is True
+
+
 def test_settlement_revision_replaces_earlier_partial_snapshot():
     with tempfile.TemporaryDirectory() as td:
         ledger = ll.LiveLedger(os.path.join(td, 'ledger.jsonl'),
