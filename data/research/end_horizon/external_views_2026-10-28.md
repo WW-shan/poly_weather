@@ -1039,3 +1039,190 @@ merge 只是把已完成配对的方向风险换成 pair cost 和链上执行风
 - <https://www.reddit.com/r/PredictionTrading/comments/1sgs4qy/bot_turned_300_101k_in_2_months_on_polymarket/>
 - <https://www.reddit.com/r/PredictionMarkets/comments/1uyu0zm/which_github_prediction_market_strategies_are/>
 - <https://www.reddit.com/r/PredictionMarkets/comments/1uvya0q/i_tried_to_beat_kalshi_heres_what_failed/>
+
+## 14. 第七轮：执行原子性、转换利润衰减与天气结算争议（2026-10-28）
+
+这一轮只补前面没有覆盖的三类证据：纯配对/组合套利的真实容量、
+conversion/merge 的利润是否可持续、以及天气结算是否真的可以按
+“每单独立归零”来相乘。结论先说：**没有一条外部证据支持“merge
+比例越高越安全”；相反，merge 只是库存出口，真正的风险在首腿选择、
+补腿质量、链上最终性和同一天气事件的相关性。**
+
+### 14.1 纯配对/组合套利的容量很小
+
+`Arbitrage Analysis in Polymarket NBA Markets`（arXiv:2605.00864）用
+75,088,497 个 LOB 快照、173 场 NBA、3,042 个市场（2026-02-04 至
+2026-03-04）测“可执行套利”：
+
+- 单市场 in-game 套利只有 **7 次**，中位持续 **3.6 秒**；
+- 跨市场组合套利有 **290 次**，中位收益 **101 bps**，但 **76.9%**
+  的机会平均只能成交 **14.8 股**；
+- 按每机会 $100 预算， capped profit 只有 **$559.59**，uncapped
+  理论值 **$2,032.75**；深度是硬约束。
+
+这不是天气市场，但二元互补/多市场组合的机制相同。它说明“无风险
+价差”不是可以无限放大的年金；如果目标账户长期有大额 pair lock，
+收益很难主要来自“买 YES + 买 NO < $1”的纯套利，而更可能来自
+先做出一腿、再用补腿把已有库存的价差锁住。
+
+`Combinatorial Arbitrage in Prediction Markets`（arXiv:2610.23517）
+给出更宽的理想上限：42 天、约 745,000 个二元合约、73.22B 条订单簿
+消息，检测到 **491,827** 个套利窗口；一个吃掉全部展示深度、按结算
+回收资金的理想套利者，六周赚 **$2.50M**，在峰值 **$11.1M** 资金上
+约 **3.5%/周**，按结算口径约 **4.8%/周**。但作者明确说真实套利者
+受多腿不同步、部分成交、延迟和关系发现成本约束；这些机会在
+“发现和执行更贵”的地方才持续更久。**这是理想上限，不是我们的
+预期收益，也不能拿来证明 merge 比例越高越好。**
+
+### 14.2 conversion/merge：利润在衰减，而且高度集中
+
+`Executable Arbitrage and Market Efficiency in Prediction Markets`
+（arXiv:2608.00666）把“payoff 等价”与“协议可执行”分开，重建了
+Polymarket neg-risk conversion 和结算篮子：
+
+- 估计机制相关套利利润 **$1.118M**，其中 converter-enabled
+  **$1.086M（约 97%）**，结算篮子只有 **$32,283**；
+- CLOB 样本里正偏差集中在 **YES 侧 2,098 次**，NO 侧只有 **36 次**；
+  NO 侧可精确测持续时间的只有 5 次，中位 **7.99 秒**，YES 侧 253 次、
+  中位 **16.15 秒**（样本太小，不能做强分布比较）；
+- 剔除一个异常集群后，最赚钱的 10 个地址拿走约 **75%** 的
+  converter 利润；完整 NO→collateral 只占 **18.9%（$205,531）**，
+  其余主要来自部分 conversion 和返回 YES 库存的管理；
+- 每笔 conversion 的中位利润从 2024-07 前的约 **$1**，降到
+  2024 末/2025 的约 **$0.20**，再到 2026 初的约 **$0.08**，
+  同时负尾变大。
+
+边界很重要：这篇论文测的是 **neg-risk 多结果 conversion**，不是我们
+二元的 YES+NO merge。但它给出的经济含义直接适用：conversion/merge
+本身不是 alpha，它是把已经拿到的价差和库存换成现金的**出口**；
+竞争会把出口的利润压薄。目标账户的 merge 收入，必须和它的首腿
+成交价、补腿成功率、residual 选择一起看，不能单独当成稳定收益。
+
+社区里有一个对 Bitgod 多区间 conversion + merge 的拆解（未经独立
+审计，只作机制示例）：约 **$70,000** 前置资金、1,113 次操作、
+17 次 conversion、69 次 merge，单个区间净赚约 **$3,616**；评论者
+的总结是“capital + mechanics arbitrage, not market timing”，需要
+复杂精确的计算和快速执行。它同样说明：这类收益的门槛是资金、
+机制和执行力，不是“多点 merge 就自动低风险”。
+
+二元市场还有一个结构事实：YES/NO 订单簿是镜像的，YES bid 0.40
+同时就是 NO ask 0.60。若 `ask_yes + ask_no < 1`，等价于
+`ask_yes < bid_yes`，即订单簿交叉；正常匹配引擎不会长期允许这种
+状态。所以二元 pair 的“同时买两腿锁 $1”本身不是可持续的免费午餐。
+目标式 merge 的真实流程是：先承担首腿风险，再用补腿把风险换成
+pair cost；补腿不到，merge 就不会发生，风险仍在。
+
+### 14.3 天气结算风险不是独立同分布
+
+Fidonis 的 Polymarket resolution integrity 数据（2025-03 至 2026-04）
+按类别统计 UMA 争议率：
+
+| 类别 | 争议市场 / 样本 | 争议率 |
+|---|---:|---:|
+| geopolitics | 75 / 2,065 | 3.588% |
+| entertainment | 39 / 1,508 | 2.546% |
+| politics | 105 / 5,558 | 1.882% |
+| **science_weather** | **105 / 5,962** | **1.755%** |
+| econ | 10 / 865 | 1.136% |
+| sports | 66 / 20,355 | 0.325% |
+| crypto | 101 / 42,340 | 0.239% |
+
+整体有 **8.1%** 的 UMA 结算成交量经过争议；2026-04（临时月）按成交量
+是 **17.5%**，按市场数只有 **0.13%**。这里的“争议”不等于最终判错，
+也可能只是延迟或语义争议；`science_weather` 也不只包含城市温度。
+但天气的争议率明显高于 sports/crypto，且同一城市、同一站点、同一天
+的多个 bucket 会共享同一个物理结果和同一套 resolution 规则。
+
+因此“每个订单都独立，归零概率相乘”不成立：如果多个仓位押的是同一
+站点同一天的温度，它们的方向风险高度相关；一次异常读数、站点迁移、
+规则解释或 UMA 争议可以同时影响一整簇仓位。需要的是事件/城市/站点
+级 cap 和最差事件损失，而不是只看单笔期望。
+
+### 14.4 Ghost fills：撮合成功不等于链上成交
+
+`The Ghosts of Polymarket`（arXiv:2606.16852）分析了 2025-08 至
+2026-08 的 **2,037,304** 笔回滚 `matchOrders`：其中 **994,196**
+可归因于 nonce bump、balance drain、allowance revoke、proxy trap
+四类攻击；最严重一小时 **24.3%** 的 matchOrders 回滚；涉及
+**$1.83B** collateral，攻击者让操作方烧掉约 **$162K** gas。另有
+**167** 个 Polymarket-like 合约分布在 10 条链、至少 **$23M** 用户资金。
+
+这直接说明：CLOB 的 off-chain match 不是 on-chain finality。paper
+账本若把“matched”当成“filled”，会得到 ghost position；live 若在
+成交未最终确认时撤掉反腿或执行 merge，也可能留下未计划裸腿。本轮
+据此检查了 `scripts/live.py` 的成交入口，发现原实现确实没有过滤
+account-trades 的 `status`，已修正为：
+
+- 只有 `CONFIRMED` 才记账；`MATCHED`、`MATCHED_NOT_BROADCASTED`、
+  `MINED`、`RETRYING` 都是非终态，不记账，并把游标压回最早的非终态，
+  防止“较新的已确认成交”把较旧的待确认成交永久跳过；
+- 非终态**仍立即撤反腿**，只是不记账；如果该 match 之后回滚，下一
+  个 cycle 可以重新报价。这样不会把 ghost fill 风险换成“反腿继续挂着”
+  的风险；
+- `FAILED` 是终态，但不作为 fill；未知显式状态 fail-closed；
+- 旧客户端/测试没有 `status` 字段时保留 legacy 行为，避免破坏兼容；
+- merge 路径原本已有 `wait()` 终态检查，失败会抛异常；这次补的是
+  **成交入口**的最终性，而不是 merge 调用本身。
+
+回归：`scripts/test_live_logic.py` **41 passed**，
+`scripts/test_live_combined.py` **30 passed**；新增测试覆盖
+“待确认不记账但撤反腿”“较旧待确认不被较新确认越过”“未知状态
+fail-closed”。
+
+### 14.5 社区观点是分裂的，不能只挑好消息
+
+- `r/PredictionMarkets` 有人说天气是唯一还让他意外的 bucket：默认
+  Polymarket 对短期降水和温度的定价较差，简单 NOAA 模型经常能找到
+  mispricing；但同一评论也指出公开实现普遍缺 inventory management
+  和“什么时候撤报价”的逻辑。
+- 另一个 `r/PredictionsMarkets` 实盘者说：**“I could not reliably get Crypto or Weather
+  markets making money using a bot. Sports, eSports worked ok”**。
+- `r/defi` 一位用户先说做市“deadass profitable”，几天后更新说
+  Polymarket 变得太有效，“not really worth it anymore”，自己开始
+  亏钱；另一位说天气的 edge 更像 mispricing 而不是真正的 MM，
+  informed flow 一多，MM 就更难。
+- 目标钱包 `0x496f...` 的推广帖下面，最有价值的评论不是胜率，而是
+  要求 **realized vs open PnL、max drawdown、fill timestamps 对
+  展示深度、以及退出价是否真的可成交**。这和我们要求逐笔 fill、
+  share conservation、OOS 的口径一致。
+
+这些是匿名/半匿名经验，不是受控实验；正面和负面都有，不能证明天气
+做市一定赚或一定亏。它们共同指向的是：**edge 会衰减，执行和库存
+管理才是长期差异。**
+
+### 14.6 对“merge 多是否更安全”的最终回答
+
+1. **merge 比例不是风险指标。** 已完成配对把方向风险换成 pair cost，
+   但未配对库存、补腿失败、陈旧 quote、链上回滚和资本锁定仍在。
+2. **纯套利容量很小。** NBA 的单市场套利中位只有 3.6 秒，76.9% 的
+   组合套利机会平均只能做 14.8 股；目标账户的长期 P&L 很难主要靠“无风险
+   merge”解释，必须来自首腿选择、补腿价差和 residual 管理。
+3. **更多 merge 可能降低单笔方向风险，但会提高完成率依赖、执行
+   原子性、资金占用和竞争风险。** 如果为了 merge 比例而提高补腿价，
+   等于用 edge 换完成率；我们的 at-cap 3c 只允许补到仍然锁 3c 的
+   价格，不越过这条线。
+4. **评价标准必须同时看 total、单位 edge、merge P&L、residual 库存、
+   maxDD、最差事件损失和 fill finality。** 只看 merge 或只看胜率都会
+   误导。
+5. **当前决策不变：** 主候选仍是 **low85 at-cap 3c（b250_atcap3c）**；
+   不新增 merge-heavy 臂，不为了 merge 比例降 edge，不上真钱、不上
+   杠杆；继续等 72h/120h paper gate。
+6. **下一步优先研究首腿/残腿选择**（side、price band、pair cost、
+   completion delay、hours-to-end、spread/depth），而不是继续扫补腿
+   价或提高 merge 比例。
+
+### 14.7 本轮新增来源
+
+- <https://arxiv.org/abs/2605.00864>
+- <https://arxiv.org/abs/2610.23517>
+- <https://arxiv.org/abs/2608.00666>
+- <https://arxiv.org/abs/2606.16852>
+- <https://fidonis.org/integrity/polymarket/2026-07/>
+- <https://fidonis.org/integrity/polymarket/2026-07/base_rate_category.csv>
+- <https://www.reddit.com/r/Polymarket/comments/1w2mx0d/found_a_polymarket_bot_making_209day_from_weather/p6z5gwk/>
+- <https://www.reddit.com/r/polymarket_bets/comments/1rvz8hh/how_did_bitgod_get_yes_at_4_cents_on_polymarket/ob2c169/>
+- <https://www.reddit.com/r/defi/comments/1pske8j/is_market_making_on_polymarket_profitable/o5il2re/>
+- <https://www.reddit.com/r/defi/comments/1pske8j/is_market_making_on_polymarket_profitable/oa0xt8h/>
+- <https://www.reddit.com/r/defi/comments/1pske8j/is_market_making_on_polymarket_profitable/ooe3fq8/>
+- <https://www.reddit.com/r/PredictionsMarkets/comments/1uju247/reality_of_trading_bots_in_polymarket_ideas/our5l2k/>
+- <https://www.reddit.com/r/PredictionMarkets/comments/1uyu0zm/which_github_prediction_market_strategies_are/oy27ifw/>

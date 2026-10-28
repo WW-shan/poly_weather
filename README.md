@@ -43,6 +43,16 @@ Polymarket 天气预测市场的量化研究。参考账户
 > `data/research/end_horizon/completion_delay_2026-10-28/README.md` 和
 > `data/research/end_horizon/external_views_2026-10-28.md` 第 12 节。
 
+> **2026-10-28 09:30 CST 第七轮外部检索 + live fill finality：** 纯配对/
+> 组合套利的公开容量很小（NBA 单市场中位 3.6 秒、76.9% 的组合机会平均
+> 只能做 14.8 股），neg-risk conversion 利润高度集中且中位单笔从约 $1
+> 降到约 $0.08；天气类 UMA 争议率约 **1.755%**，高于 sports/crypto。
+> 外部证据继续否定“merge 比例越高越安全”。同时按 Ghost Fills 证据修正
+> 了 live 成交入口：只把 `CONFIRMED` 记账，pending 状态仍立即撤反腿但
+> 不记账，未知状态 fail-closed。全量回归 **662 passed**；主候选仍是
+> **low85 at-cap 3c（b250_atcap3c）**，当前 **NO-GO**，不上真钱、不上杠杆。
+> 详见 `data/research/end_horizon/external_views_2026-10-28.md` 第 14 节。
+
 > **2026-10-28 01:xx CST 更多 merge 对照（历史，见上方 02:xx 收尾）：** yes24 0.10–0.20
 > 5 股六窗 2× total **+$1,414.87**、merge **+$41.18**、maxDD
 > **$1,003.36**；4× **+$1,061.17 / $689.02**。把 YES 放宽到 0.10–0.50

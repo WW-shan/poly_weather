@@ -492,8 +492,46 @@ def _bounded_keys(keys, limit=5000):
     return [list(k) for k in list(dict.fromkeys(keys))[-limit:]]
 
 
-def detect_new_fills(client, st, advance=True):
-    """New maker fills since the last cycle, via the SDK account-trades feed.
+_FILL_CONFIRMED = 'CONFIRMED'
+_FILL_FAILED = 'FAILED'
+_FILL_PENDING = frozenset({
+    'MATCHED', 'MATCHED_NOT_BROADCASTED', 'MINED', 'RETRYING',
+})
+
+
+def _trade_status(t):
+    """Normalized trade status, or None for legacy rows without a status."""
+    raw = _g(t, 'status', default=None)
+    if raw is None:
+        return None
+    if hasattr(raw, 'value'):
+        raw = raw.value
+    status = str(raw).strip().upper()
+    if not status:
+        return None
+    prefix = 'TRADE_STATUS_'
+    return status[len(prefix):] if status.startswith(prefix) else status
+
+
+def detect_new_fills(client, st, advance=True, return_pending=False):
+    """New, on-chain-confirmed maker fills since the last cycle.
+
+    The CLOB account-trades feed is not a final-fill feed: ``MATCHED``,
+    ``MATCHED_NOT_BROADCASTED``, ``MINED`` and ``RETRYING`` are still
+    non-terminal, and only ``CONFIRMED`` may be booked as a fill.  Treating a
+    matched-but-not-broadcasted row as final can cancel the opposite quote and
+    leave the desk with a ghost position if settlement later reverts.
+
+    A non-terminal row holds the timestamp cursor back, even when a newer row
+    is already confirmed, so an older trade that confirms out of order is not
+    lost.  ``FAILED`` is terminal and is skipped without being booked.
+    Legacy clients/tests that omit ``status`` keep the old confirmed behavior;
+    an unknown explicit status fails closed instead of guessing.
+
+    With ``return_pending=True`` the result is ``(fills, pending)``.  Callers
+    should cancel the opposite quote for both lists immediately, but only the
+    confirmed list may be booked.  Cancelling on a pending trade is safe: if
+    that match later reverts, the next cycle can re-quote.
 
     `advance=False` leaves the cursor untouched so the caller can move it only
     AFTER every protective cancel succeeded -- advancing first would silently
@@ -501,6 +539,8 @@ def detect_new_fills(client, st, advance=True):
     """
     since = st.get('last_trade_ts', 0)
     out, newest = [], since
+    pending_ts = []
+    pending = []
     seen = {tuple(k) if isinstance(k, list) else k
             for k in (st.get('seen_trade_keys') or [])}
     pending_keys = []
@@ -517,9 +557,20 @@ def detect_new_fills(client, st, advance=True):
         raise RuntimeError('account-trades listing failed; fill state is unknown') from e
     for t in trades:
         mt = _ts(_g(t, 'matched_at', 'match_time', 'created_at'))
-        newest = max(newest, mt)
         if mt <= 0:
             raise ValueError('account trade has no usable timestamp')
+        status = _trade_status(t)
+        if status is None or status == _FILL_CONFIRMED:
+            pass
+        elif status == _FILL_FAILED:
+            newest = max(newest, mt)
+            continue
+        elif status in _FILL_PENDING:
+            pending_ts.append(mt)
+            pending.append(t)
+            continue
+        else:
+            raise ValueError(f'unknown account trade status {status!r}')
         # Include the boundary second.  The previous strict ``>`` cursor
         # silently dropped a second fill that landed in the same second as the
         # cursor, leaving its opposite quote unprotected until another fill.
@@ -527,9 +578,13 @@ def detect_new_fills(client, st, advance=True):
             continue
         key = _trade_key(t)
         if key in seen:
+            newest = max(newest, mt)
             continue
         out.append(t)
         pending_keys.append(key)
+        newest = max(newest, mt)
+    if pending_ts:
+        newest = min(newest, min(pending_ts))
     if advance:
         st['last_trade_ts'] = newest
         st['seen_trade_keys'] = _bounded_keys(seen | set(pending_keys))
@@ -537,6 +592,8 @@ def detect_new_fills(client, st, advance=True):
     else:
         st['_pending_ts'] = newest
         st['_pending_trade_keys'] = _bounded_keys(pending_keys)
+    if return_pending:
+        return out, pending
     return out
 
 
@@ -838,9 +895,14 @@ def reconcile(client, intents, live, managed=None, preserve_partial=False,
 def run_cycle(client, live, st, do_merge=False, do_redeem=False):
     ctx = load_ctx()                       # books, tok, vol, tick, pys (once)
     if live:
-        fills = detect_new_fills(client, st, advance=False)
+        detected = detect_new_fills(
+            client, st, advance=False, return_pending=True)
+        fills, pending = detected if isinstance(detected, tuple) else (detected, [])
         protected = True
-        for t in fills:
+        # Cancel the opposite quote for pending matches too.  They are not
+        # booked yet, but leaving the other leg resting during the finality
+        # window is exactly how a stale completion becomes a naked pair.
+        for t in list(fills) + list(pending):
             try:
                 if cancel_opposite(client, ctx[1], t, st.get('tok_pairs')) == -1:
                     protected = False      # keep the cursor -> retry next cycle

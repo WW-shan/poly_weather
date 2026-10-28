@@ -539,6 +539,130 @@ def test_fill_detection_fails_closed_on_listing_error():
     assert st.get('last_trade_ts', 0) == 0, st
     print("fill listing failure is fail-closed     : OK")
 
+
+def test_fill_detection_ignores_pending_and_failed_trades():
+    class T:
+        def __init__(self, mt, asset, ident, status):
+            self.matched_at = mt
+            self.asset_id = asset
+            self.id = ident
+            self.status = status
+
+    class C(FakeClient):
+        def list_account_trades(self):
+            return pag(T(100, 'A', 'a', 'CONFIRMED'),
+                       T(200, 'B', 'b', 'MATCHED'),
+                       T(300, 'C', 'c', 'FAILED'))
+
+    st = {'last_trade_ts': 60}
+    got = live.detect_new_fills(C(), st)
+    assert [t.asset_id for t in got] == ['A'], got
+    # Do not advance past the still-pending B.  FAILED is terminal, but it
+    # must never be booked as a fill.
+    assert st['last_trade_ts'] == 200, st
+
+    class C2(C):
+        def list_account_trades(self):
+            return pag(T(100, 'A', 'a', 'CONFIRMED'),
+                       T(200, 'B', 'b', 'CONFIRMED'),
+                       T(300, 'C', 'c', 'FAILED'))
+
+    got = live.detect_new_fills(C2(), st)
+    assert [t.asset_id for t in got] == ['B'], got
+    assert st['last_trade_ts'] == 300, st
+    print("fill detection: pending/failed statuses: OK")
+
+
+def test_fill_detection_keeps_older_pending_behind_newer_confirmed():
+    class T:
+        def __init__(self, mt, asset, ident, status):
+            self.matched_at = mt
+            self.asset_id = asset
+            self.id = ident
+            self.status = status
+
+    class C(FakeClient):
+        def list_account_trades(self):
+            return pag(T(200, 'B', 'b', 'CONFIRMED'),
+                       T(100, 'A', 'a', 'MINED'))
+
+    st = {'last_trade_ts': 0}
+    got = live.detect_new_fills(C(), st)
+    assert [t.asset_id for t in got] == ['B'], got
+    # A is older but still non-terminal.  Advancing to 200 would permanently
+    # lose it if it later confirms, so the cursor must stop at A.
+    assert st['last_trade_ts'] == 100, st
+
+    class C2(C):
+        def list_account_trades(self):
+            return pag(T(200, 'B', 'b', 'CONFIRMED'),
+                       T(100, 'A', 'a', 'CONFIRMED'))
+
+    got = live.detect_new_fills(C2(), st)
+    assert [t.asset_id for t in got] == ['A'], got
+    assert st['last_trade_ts'] == 200, st
+    print("fill detection: out-of-order pending  : OK")
+
+
+def test_fill_detection_unknown_status_fails_closed():
+    class T:
+        matched_at = 100
+        asset_id = 'A'
+        id = 'a'
+        status = 'SOMETHING_NEW'
+
+    class C(FakeClient):
+        def list_account_trades(self):
+            return pag(T())
+
+    st = {'last_trade_ts': 0}
+    try:
+        live.detect_new_fills(C(), st)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError('unknown trade status was treated as a fill')
+    assert st.get('last_trade_ts', 0) == 0, st
+    print("fill detection: unknown status fail-closed: OK")
+
+
+def test_pending_fill_cancels_opposite_without_booking():
+    import shadow
+    cond = '0xcondA'
+    ctx = ({}, {cond: ('TY', 'TN'), '_end': {}}, {cond: 1000.0},
+           {cond: 0.01}, {cond: 0.32})
+    orig_ctx, orig_state = live.load_ctx, shadow.load_state
+    live.load_ctx = lambda: ctx
+    shadow.load_state = lambda: dict(positions={})
+
+    class T:
+        matched_at = 1000
+        asset_id = 'TY'
+        id = 'a'
+        status = 'MATCHED'
+
+    class C(FakeClient):
+        wallet = '0xW'
+        def list_account_trades(self):
+            return pag(T())
+        def list_positions(self, **kw):
+            return pag()
+        def cancel_market_orders(self, **kw):
+            self.calls.append(('cancel_market_orders', kw)); return {}
+
+    try:
+        c = C()
+        st = {'last_trade_ts': 0}
+        live.run_cycle(c, True, st)
+        assert ('cancel_market_orders', {'token_id': 'TN'}) in c.calls, c.calls
+        # Protective cancel happens immediately, but the pending trade is not
+        # booked and the cursor must stay put until CONFIRMED.
+        assert st['last_trade_ts'] == 0, st
+        assert not st.get('seen_trade_keys'), st
+        print("pending fill: cancel opposite, no booking: OK")
+    finally:
+        live.load_ctx, shadow.load_state = orig_ctx, orig_state
+
 def test_funder():
     """_funder must prefer the authenticated wallet over the raw signer EOA."""
     class C1: wallet = '0xWALLET'; signer = '0xSIGNER'

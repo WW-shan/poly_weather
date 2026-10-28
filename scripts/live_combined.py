@@ -385,9 +385,11 @@ def run_cycle(client, live_mode, st, ctx=None, loader=None, cfg=None,
         st['_books_last'] = last
 
     if live_mode:
-        fills = live.detect_new_fills(client, st, advance=False)
+        detected = live.detect_new_fills(
+            client, st, advance=False, return_pending=True)
+        fills, pending = detected if isinstance(detected, tuple) else (detected, [])
         protected = True
-        for fill in fills:
+        for fill in list(fills) + list(pending):
             try:
                 if live.cancel_opposite(client, tok, fill,
                                         st.get('tok_pairs')) == -1:

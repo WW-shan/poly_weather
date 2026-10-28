@@ -60,6 +60,17 @@
 > `target_qatcap_cycle_2026-10-28/README.md` and
 > `target_low90_cycle_2026-10-28/README.md`.
 >
+> **2026-10-28 seventh external-evidence round and live fill finality:** the
+> new review in `external_views_2026-10-28.md` section 14 covers pure
+> arbitrage capacity (NBA: median 3.6s, 76.9% of combinatorial opportunities
+> capped at 14.8 shares), decaying converter profit (median about $1 to
+> $0.08 per conversion), weather UMA dispute rates (science_weather 1.755%),
+> and ghost fills.  The live account-trades path now books only `CONFIRMED`
+> fills, still cancels the opposite quote immediately for pending statuses,
+> holds the cursor behind any non-terminal row, and fails closed on unknown
+> explicit statuses.  Full regression: **662 passed**.  Main candidate remains
+> **low85 at-cap 3c**; still **NO-GO**, no real money and no leverage.
+>
 > **Input-mode correction:** current valid A/Bs use the frozen pyes ledger
 > plus `--mid-hist-mode cycle`.  The older OOS values **+$372.98** (2x) and
 > **+$292.79** (4x) are book-mode and must not be mixed with the cycle
