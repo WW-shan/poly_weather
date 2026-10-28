@@ -14,6 +14,12 @@ def test_profile_inferred_from_current_atcap_state():
     assert rpl.resolve_profile(state) == 'b250_atcap3c'
 
 
+def test_profile_inferred_from_lowonly_state():
+    state = 'data/shadow_combined_lowonly_m3_s250_atcap3c_8095'
+    assert rpl.profile_for_state_dir(state) == 'lowonly_s250_atcap3c'
+    assert rpl.resolve_profile(state) == 'lowonly_s250_atcap3c'
+
+
 def test_explicit_profile_must_match_state():
     state = ('data/shadow_combined_q200_tail5_low_m3_s250_atcap3c_'
              'lowfirst_8095')

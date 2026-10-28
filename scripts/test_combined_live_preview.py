@@ -105,6 +105,28 @@ def test_configure_atcap_profile_propagates_to_engine():
     assert cfg['low_pair_min_edge'] == 0.03
 
 
+def test_configure_lowonly_profile_disables_q_without_changing_low():
+    cfg = p.configure_tail5(p.LOWONLY_S250_ATCAP3C)
+    assert cfg['profile'] == 'lowonly_s250_atcap3c'
+    assert cfg['exposure'] == 5000
+    assert p.cs.Q_CFG['size'] == 0.0
+    assert p.cs.Q_CFG['fav_size'] == 0.0
+    assert (p.cs.Q_CFG['min_hours_to_end'],
+            p.cs.Q_CFG['max_hours_to_end']) == (0.0, 0.0)
+    assert p.cs.Q_CFG['tail_size'] is None
+    assert p.cs.Q_CFG['tail_size_min'] is None
+    assert p.cs.Q_CFG['premium_size'] == 67.0
+    assert p.cs.LOW_CFG['size'] == 250.0
+    assert p.cs.LOW_CFG['min_edge'] == 0.03
+    assert (p.cs.LOW_CFG['min_leg_price'],
+            p.cs.LOW_CFG['max_leg_price']) == (0.80, 0.85)
+    assert (p.cs.LOW_CFG['min_hours_to_end'],
+            p.cs.LOW_CFG['max_hours_to_end']) == (24.0, 48.0)
+    assert p.cs.LOW_CFG['pair_complete_at_cap'] is True
+    assert p.cs.LOW_CFG['pair_complete_min_edge'] == 0.03
+    assert p.cs.COMBINED_CFG['max_exposure'] == 5000.0
+
+
 def test_rows_to_intents_maps_tokens_and_filters():
     cond = '0xabc'
     rows = [

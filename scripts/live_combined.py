@@ -45,6 +45,7 @@ FORWARD_ARMS = {
     'b250': 'shadow_combined_q200_tail5_low_m3_s250_lowfirst_8095',
     'b300': 'shadow_combined_q200_tail5_low_m3_s300_lowfirst_8095',
     'b250_atcap3c': 'shadow_combined_q200_tail5_low_m3_s250_atcap3c_lowfirst_8095',
+    'lowonly_s250_atcap3c': 'shadow_combined_lowonly_m3_s250_atcap3c_8095',
     'tail5': 'shadow_combined_qbase5_tail5_low_m3_s150_lowfirst_8095',
 }
 PAPER_STATES = {
@@ -53,6 +54,7 @@ PAPER_STATES = {
     'b250': 'data/shadow_combined_q200_tail5_low_m3_s250_lowfirst_8095',
     'b300': 'data/shadow_combined_q200_tail5_low_m3_s300_lowfirst_8095',
     'b250_atcap3c': 'data/shadow_combined_q200_tail5_low_m3_s250_atcap3c_lowfirst_8095',
+    'lowonly_s250_atcap3c': 'data/shadow_combined_lowonly_m3_s250_atcap3c_8095',
     'tail5': 'data/shadow_combined_qbase5_tail5_low_m3_s150_lowfirst_8095',
 }
 
@@ -188,6 +190,15 @@ def paper_config_status(profile, state_dir=None):
                 same = got is want
             elif isinstance(want, (int, float)):
                 same = abs(float(got) - float(want)) <= 1e-9
+            elif want is None:
+                # state_config_snapshot flattens nullable optional sleeve
+                # fields to 0.0.  The nested v2 snapshot below is authoritative,
+                # so accept that representation here instead of falsely
+                # rejecting a frozen profile with an unset q tail/premium.
+                same = got is None or (
+                    not isinstance(got, bool)
+                    and isinstance(got, (int, float))
+                    and abs(float(got)) <= 1e-9)
             else:
                 same = str(got) == str(want)
         except (TypeError, ValueError):

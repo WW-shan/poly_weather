@@ -30,6 +30,7 @@ LEDGER_STATES = (
     'data/shadow',
     'data/shadow_vg',
     lc.PAPER_STATES['b250_atcap3c'],
+    lc.PAPER_STATES['lowonly_s250_atcap3c'],
 )
 
 

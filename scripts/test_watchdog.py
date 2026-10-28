@@ -43,6 +43,7 @@ def test_identity_check():
     argv = ['python3', 'scripts/shadow.py', '--minutes', '1440']
     cases = {
         f'{PY_EXE} scripts/shadow.py --minutes 1440': True,          # the real thing
+        f'{PY_EXE} -u scripts/shadow.py --minutes 1440': True,       # unbuffered launch
         'sleep 600 scripts/shadow.py --minutes 1440': False,          # decoy
         'zsh -c grep scripts/shadow.py --minutes 1440': False,        # shell/grep
         '/usr/local/bin/python3 scripts/shadow.py --minutes 999': False,  # other flags
@@ -477,6 +478,23 @@ def test_atcap_candidate_is_registered_without_changing_s250():
     print("at-cap A/B registered, s250 unchanged : OK")
 
 
+def test_lowonly_candidate_is_registered_without_changing_combined():
+    combined = 'shadow_combined_q200_tail5_low_m3_s250_atcap3c_lowfirst_8095'
+    cand = 'shadow_combined_lowonly_m3_s250_atcap3c_8095'
+    assert cand in watchdog.PROCS
+    assert cand in watchdog.ACTIVE_DAEMONS
+    assert watchdog.FORWARD_H12[cand] == f'data/{cand}'
+    argv = watchdog.PROCS[cand][1]
+    assert argv[argv.index('--q-size') + 1] == '0'
+    assert argv[argv.index('--q-min-hours') + 1] == '0'
+    assert argv[argv.index('--q-max-hours') + 1] == '0'
+    assert argv[argv.index('--low-size') + 1] == '250'
+    assert argv[argv.index('--max-exposure') + 1] == '5000'
+    assert '--low-pair-at-cap' in argv
+    assert watchdog.PROCS[combined][1][watchdog.PROCS[combined][1].index('--q-size') + 1] == '200'
+    print("low-only registered, combined unchanged : OK")
+
+
 def main():
     test_restart_when_missing()
     test_pids_track_reality()
@@ -493,6 +511,7 @@ def main():
     test_low250_candidate_is_registered_without_changing_b()
     test_low300_candidate_is_registered_without_changing_b()
     test_atcap_candidate_is_registered_without_changing_s250()
+    test_lowonly_candidate_is_registered_without_changing_combined()
     test_preflight_skips_completed_one_shot_jobs()
     test_preflight_reports_noncanonical_argv()
     test_main_desks_are_supervised_with_specific_patterns()

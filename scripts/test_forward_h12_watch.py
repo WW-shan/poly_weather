@@ -307,6 +307,7 @@ def test_all_h12_arm_configs_are_pinned():
         'shadow_combined_q200_tail5_low_m3_s200_lowfirst_8095': (None, None, None, None, None),
         'shadow_combined_q200_tail5_low_m3_s250_lowfirst_8095': (None, None, None, None, None),
         'shadow_combined_q200_tail5_low_m3_s250_atcap3c_lowfirst_8095': (None, None, None, None, None),
+        'shadow_combined_lowonly_m3_s250_atcap3c_8095': (None, None, None, None, None),
         'shadow_combined_q200_tail5_low_m3_s300_lowfirst_8095': (None, None, None, None, None),
     }
     assert set(expected) == set(watchdog.FORWARD_H12)

@@ -138,6 +138,41 @@ def test_canonical_config_matches_active_b200_arm():
     assert cs.Q_CFG['max_event_exposure'] == 500.0
     assert lc.FORWARD_ARMS['b200'] == 'shadow_combined_q200_tail5_low_m3_s200_lowfirst_8095'
     assert lc.PAPER_STATES['b200'] == 'data/shadow_combined_q200_tail5_low_m3_s200_lowfirst_8095'
+
+
+@_isolated_runtime_config
+def test_lowonly_profile_matches_its_paper_config_fingerprint():
+    cfg = lc.configure_profile(p.LOWONLY_S250_ATCAP3C)
+    assert cfg['profile'] == 'lowonly_s250_atcap3c'
+    assert cs.Q_CFG['size'] == 0.0
+    assert cs.Q_CFG['fav_size'] == 0.0
+    assert (cs.Q_CFG['min_hours_to_end'],
+            cs.Q_CFG['max_hours_to_end']) == (0.0, 0.0)
+    assert cs.Q_CFG['tail_size'] is None
+    assert cs.LOW_CFG['size'] == 250.0
+    assert cs.LOW_CFG['pair_complete_at_cap'] is True
+    assert cs.LOW_CFG['pair_complete_min_edge'] == 0.03
+    assert cs.COMBINED_CFG['max_exposure'] == 5000.0
+    assert lc.FORWARD_ARMS['lowonly_s250_atcap3c'] == (
+        'shadow_combined_lowonly_m3_s250_atcap3c_8095')
+    assert lc.PAPER_STATES['lowonly_s250_atcap3c'] == (
+        'data/shadow_combined_lowonly_m3_s250_atcap3c_8095')
+
+
+@_isolated_runtime_config
+def test_paper_config_accepts_nullable_tail_flattened_to_zero():
+    with tempfile.TemporaryDirectory() as td:
+        state = os.path.join(td, 'state.json')
+        heartbeat = os.path.join(td, 'heartbeat.txt')
+        with open(heartbeat, 'w') as fh:
+            fh.write('cycle 1\n')
+        lc.configure_profile(p.LOWONLY_S250_ATCAP3C)
+        snapshot = cs.state_config_snapshot(5000, 500, 300, 30, 300, 40)
+        assert snapshot['q_tail_size'] == 0.0
+        with open(state, 'w') as fh:
+            json.dump({'config': snapshot}, fh)
+        ok, reason = lc.paper_config_status('lowonly_s250_atcap3c', td)
+        assert ok, reason
     print('b200 config/parity profile: OK')
 
 

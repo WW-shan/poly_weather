@@ -86,8 +86,19 @@ B300 = dict(B, profile='b300', low_size=300)
 B250_ATCAP3C = dict(B250, profile='b250_atcap3c',
                     low_pair_at_cap=True, low_pair_min_edge=0.03)
 
+# Risk-first sleeve-isolation candidate.  This is the exact configuration of
+# data/shadow_combined_lowonly_m3_s250_atcap3c_8095: q's base/favourite size is
+# zero and its allowed time window is empty, so only the low sleeve can quote.
+# q premium/tail fields intentionally keep their engine defaults; the nested
+# v2 fingerprint remains authoritative and must match the running paper arm.
+LOWONLY_S250_ATCAP3C = dict(
+    B250_ATCAP3C, profile='lowonly_s250_atcap3c', exposure=5000,
+    q_base_size=0, q_fav_size=0, q_min_hours=0, q_max_hours=0,
+    q_tail_size=None, q_tail_size_min=None)
+
 PROFILES = {'tail5': TAIL5, 'b': B, 'b200': B200, 'b250': B250, 'b300': B300,
-            'b250_atcap3c': B250_ATCAP3C}
+            'b250_atcap3c': B250_ATCAP3C,
+            'lowonly_s250_atcap3c': LOWONLY_S250_ATCAP3C}
 
 SIZE_DECIMALS = 2       # v2 order size is floored to 0.01 shares
 

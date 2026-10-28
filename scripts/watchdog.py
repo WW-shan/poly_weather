@@ -1398,6 +1398,24 @@ PROCS = {
          '--settle-fetch-cycles', '40',
          '--book-keep', '300', '--cycle', '30', '--minutes', '100000'],
         'scripts/combined_shadow.py --state-dir data/shadow_combined_q200_tail5_low_m3_s250_atcap3c_lowfirst_8095'),
+    # 2026-10-28: risk-first sleeve-isolation arm.  q has zero base/favourite
+    # size and an empty time window; the low sleeve is the exact s250 at-cap 3c
+    # configuration.  Nine settled windows: 9/9 positive at 2x and 4x, about
+    # half the drawdown of the combined candidate.  Independent forward gate;
+    # never substitute it for the combined arm's evidence.
+    'shadow_combined_lowonly_m3_s250_atcap3c_8095': (
+        'logs_shadow_combined_lowonly_m3_s250_atcap3c_8095.txt',
+        ['python3', 'scripts/combined_shadow.py',
+         '--state-dir', 'data/shadow_combined_lowonly_m3_s250_atcap3c_8095',
+         '--max-exposure', '5000', '--max-event', '500', '--max-quotes', '300',
+         '--q-size', '0', '--q-min-hours', '0', '--q-max-hours', '0',
+         '--queue-mult', '2.0', '--sleeve-priority', 'low-q',
+         '--low-size', '250', '--low-min-edge', '0.03',
+         '--low-min-leg', '0.80', '--low-max-leg', '0.85',
+         '--low-pair-at-cap', '--low-pair-min-edge', '0.03',
+         '--settle-fetch-cycles', '40',
+         '--book-keep', '300', '--cycle', '30', '--minutes', '100000'],
+        'scripts/combined_shadow.py --state-dir data/shadow_combined_lowonly_m3_s250_atcap3c_8095'),
     # 2026-10-27: upper-dose absolute-P&L A/B.  Same as s250 except
     # --low-size 300.  Frozen 120h (+72h): 1,723 fills / +$3,737.50 /
     # 6.793c / 4-of-4; 4x queue 1,033 fills / 8.364c.  Absolute P&L is the
@@ -1509,6 +1527,7 @@ ACTIVE_DAEMONS = frozenset({
     'shadow_combined_q200_tail5_low_m3_s200_lowfirst_8095',
     'shadow_combined_q200_tail5_low_m3_s250_lowfirst_8095',
     'shadow_combined_q200_tail5_low_m3_s250_atcap3c_lowfirst_8095',
+    'shadow_combined_lowonly_m3_s250_atcap3c_8095',
     'shadow_combined_q200_tail5_low_m3_s300_lowfirst_8095',
 })
 
@@ -1613,6 +1632,26 @@ def is_zombie(pid):
     return out.stdout.strip().startswith('Z')
 
 
+PY_FLAGS_WITHOUT_VALUE = frozenset({
+    '-u', '-B', '-E', '-s', '-S', '-I', '-O', '-OO', '-q', '-v',
+})
+
+
+def _script_index(tokens):
+    """Index of the script path after the Python executable and safe flags.
+
+    Operators sometimes launch a desk with ``python3 -u script.py`` for
+    unbuffered logs.  The identity check must still recognise that process as
+    the same canonical daemon; otherwise a live desk becomes invisible to both
+    supervision and duplicate protection.  Only value-less interpreter flags
+    are skipped.  ``-c``/``-m`` and flags with a separate value remain invalid.
+    """
+    i = 1
+    while i < len(tokens) and tokens[i] in PY_FLAGS_WITHOUT_VALUE:
+        i += 1
+    return i
+
+
 def is_daemon(pid, argv):
     """True only if `pid` really IS this daemon.
 
@@ -1631,9 +1670,10 @@ def is_daemon(pid, argv):
     exe = os.path.basename(toks[0]).lower()
     if not exe.startswith('python'):
         return False
-    if os.path.basename(toks[1]) != os.path.basename(argv[1]):
+    i = _script_index(toks)
+    if i >= len(toks) or os.path.basename(toks[i]) != os.path.basename(argv[1]):
         return False
-    return toks[2:] == list(argv[2:])
+    return toks[i + 1:] == list(argv[2:])
 
 
 def same_script(pid, argv):
@@ -1656,7 +1696,8 @@ def same_script(pid, argv):
         return False
     if not os.path.basename(toks[0]).lower().startswith('python'):
         return False
-    return os.path.basename(toks[1]) == os.path.basename(argv[1])
+    i = _script_index(toks)
+    return i < len(toks) and os.path.basename(toks[i]) == os.path.basename(argv[1])
 
 
 def alive(pattern):
@@ -1889,6 +1930,7 @@ FORWARD_H12 = {
     'shadow_combined_q200_tail5_low_m3_s200_lowfirst_8095': 'data/shadow_combined_q200_tail5_low_m3_s200_lowfirst_8095',
     'shadow_combined_q200_tail5_low_m3_s250_lowfirst_8095': 'data/shadow_combined_q200_tail5_low_m3_s250_lowfirst_8095',
     'shadow_combined_q200_tail5_low_m3_s250_atcap3c_lowfirst_8095': 'data/shadow_combined_q200_tail5_low_m3_s250_atcap3c_lowfirst_8095',
+    'shadow_combined_lowonly_m3_s250_atcap3c_8095': 'data/shadow_combined_lowonly_m3_s250_atcap3c_8095',
     'shadow_combined_q200_tail5_low_m3_s300_lowfirst_8095': 'data/shadow_combined_q200_tail5_low_m3_s300_lowfirst_8095',
 }
 FORWARD_H12_DIR = os.path.join(ROOT, 'data/forward_h12')

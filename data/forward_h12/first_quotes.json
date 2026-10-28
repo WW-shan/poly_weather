@@ -1,4 +1,10 @@
 {
+  "shadow_combined_lowonly_m3_s250_atcap3c_8095": {
+    "first_nonzero_quotes_utc": "2026-10-28T16:09:56Z",
+    "note": "Registered after the arm had already quoted. Clock starts at first official observation; earlier paper cycles are not counted.",
+    "quotes": 4,
+    "state_dir": "data/shadow_combined_lowonly_m3_s250_atcap3c_8095"
+  },
   "shadow_combined_q200_8090_low_m3_s150_8095": {
     "first_nonzero_quotes_utc": "2026-10-24T21:08:38Z",
     "quotes": 4,
