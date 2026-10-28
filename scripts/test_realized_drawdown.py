@@ -116,6 +116,45 @@ def test_missing_resolution_time_is_unresolved_not_a_zero_win():
                for row in result['unresolved'])
 
 
+def test_payload_summary_cannot_create_a_win_without_final_settlement():
+    payload = _payload()
+    payload['settled'] = {}
+    payload['summary'] = dict(settle_pnl=999.0, realized_total=999.0)
+
+    result = rd.summarize_payload(
+        payload, {'a': 200.0, 'b': 100.0}, cutoff=300.0)
+
+    assert result['settlement_wins'] == 0
+    assert result['settlement_losses'] == 0
+    assert result['settle_pnl'] == 0.0
+    assert result['unresolved_cost'] == pytest.approx(25.0)
+    assert result['summary_match'] is False
+
+
+def test_fill_after_final_resolution_fails_closed():
+    payload = _payload()
+    payload['fills'] = [
+        dict(cond='late', leg='no', price=0.80, size=10.0, ts=250.0),
+    ]
+    payload['settled'] = {'late': {'yes': False, 'no': True}}
+    payload['summary'] = {}
+
+    with pytest.raises(ValueError, match='after final resolution'):
+        rd.summarize_payload(payload, {'late': 200.0}, cutoff=300.0)
+
+
+def test_fill_after_settlement_cutoff_fails_closed():
+    payload = _payload()
+    payload['fills'] = [
+        dict(cond='late', leg='no', price=0.80, size=10.0, ts=301.0),
+    ]
+    payload['settled'] = {'late': {'yes': False, 'no': True}}
+    payload['summary'] = {}
+
+    with pytest.raises(ValueError, match='after settlement cutoff'):
+        rd.summarize_payload(payload, {'late': 250.0}, cutoff=300.0)
+
+
 def test_same_timestamp_cashflows_are_netted_before_drawdown():
     events = [
         dict(ts=100.0, kind='settle', cond='win', pnl=10.0),

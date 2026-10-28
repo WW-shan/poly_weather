@@ -4,7 +4,9 @@
 This metric deliberately ignores open-position marks.  It books a position
 only when a definite 0/1 winner exists and its resolution time is at or before
 the payload's settlement cutoff.  Missing or future settlements stay in
-``unresolved_cost`` and are never treated as wins, losses, or zero P&L.
+``unresolved_cost`` and are never treated as wins, losses, or zero P&L.  A
+fill timestamped after its market's resolution is rejected as non-causal
+instead of being allowed to create a retroactive winner.
 
 Both winning and losing settlements are booked.  A completed merge is also
 realized cash, not a mark.  Cashflows sharing a timestamp are netted before
@@ -146,6 +148,24 @@ def summarize_payload(payload, resolution_times=None, cutoff=None):
                 pos['no'] = pos['no_cost'] = 0.0
 
     fills = sorted(payload.get('fills') or [], key=_fill_order)
+    for fill in fills:
+        cond = str(fill.get('cond') or '').lower()
+        ts = _num(fill.get('ts'), float('nan'))
+        cycle = _num(fill.get('cycle_ts'), ts)
+        if not math.isfinite(ts) or ts <= 0.0:
+            raise ValueError(
+                f'fill has invalid timestamp for {cond}: {fill.get("ts")!r}')
+        if ts > cutoff + EPS or cycle > cutoff + EPS:
+            raise ValueError(
+                f'fill after settlement cutoff for {cond}: '
+                f'ts={ts:g} cycle={cycle:g} cutoff={cutoff:g}')
+        resolved = resolution_times.get(cond)
+        if resolved is not None and (ts > float(resolved) + EPS
+                                     or cycle > float(resolved) + EPS):
+            raise ValueError(
+                f'fill after final resolution for {cond}: '
+                f'ts={ts:g} cycle={cycle:g} resolution={float(resolved):g}')
+
     groups = collections.OrderedDict()
     for fill in fills:
         cycle = fill.get('cycle_ts')

@@ -511,7 +511,7 @@ python3 scripts/queue_ab.py           # 同窗口交叉核对 §62 硬过滤 vs 
 python3 scripts/capital_efficiency.py # 资金效率:库存-时间曲线 → ROI/周转/持有时间 + A/B 重叠窗口对比(§65)
 python3 scripts/cohort_mark.py --end 2026-10-14T12:00:00Z   # 结算前的「市场定论」标记(§66)
 python3 scripts/equity_curve.py --clob --clob-history        # 市价计价的诚实权益曲线:tape/flat/CLOB历史/实时订单簿四口径 + 陈旧度(§67)
-python3 scripts/realized_drawdown.py PAYLOAD... --json-out out.json  # 只认最终0/1结算+已完成merge; 浮亏/未决不计
+python3 scripts/realized_drawdown.py PAYLOAD... --json-out out.json  # 只认最终0/1结算+已完成merge; 浮亏/未决不计; 成交晚于结算直接报错
 python3 scripts/post_settle.py --watch
                                       # 结算守望:批次自动发现(两盘 book 里有仓/有结算标记的 end),
                                       #   决议≥80% 自动跑完整 4g 判定链并落盘(§69/§74/§77);

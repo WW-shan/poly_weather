@@ -9,6 +9,8 @@
 > `$86.53 / 8.65%`、OOS `$51.84 / 5.20%` 是跨独立窗口拼接诊断，
 > 不是账户回撤。赢腿和输腿都入账；输腿按 payout=0 记全额剩余成本亏损，
 > 不是只记赢单。缺失或晚于 cutoff 的结算保持 unresolved，浮亏不入账。
+> 成交时间晚于该市场最终 resolution 的 payload 直接 fail closed，不允许
+> 用结算后才知道的结果反推一个赢单。
 > 其中 `settlement_maxdd` 只含最终 settle，`realized_maxdd` 还含已完成
 > merge；正式 forward gate 的 `cashDD` 另外还含 flatten（回放 payload
 > 没有 SELL/flatten 时两者等价）。盘口 `maxDD` 仅作流动性诊断。本文下面
