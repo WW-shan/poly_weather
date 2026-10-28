@@ -1,5 +1,9 @@
 # Strict book-coverage recomputation (2026-10-29)
 
+> **Drawdown note:** the `maxDD` columns in this file use the replay's
+> conservative missing-book mark, not settlement-realized cash.  For the
+> primary realized metric use `../realized_drawdown_2026-10-29/README.md`.
+
 ## Why this file exists
 
 The sleeve-isolation result mixed windows whose frozen book coverage was good

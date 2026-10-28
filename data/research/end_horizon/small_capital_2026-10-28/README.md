@@ -1,5 +1,16 @@
 # Small-capital scaling evidence (2026-10-28)
 
+> **2026-10-29 realized-drawdown correction:** the 6.9% `$68.96` clean-six
+> figure below is mark-to-market.  Booking only definite final settlements,
+> the 1K q25/low20 clean-six 2x worst **single-window** drawdown is
+> **$57.20 / 5.72%**, with 28 losing settled markets; one window went
+> `-$25.50` and was `$45.45` below starting cash intra-window.  OOS b22+b23
+> worst-window drawdown is **$35.92 / 3.59%** at 2x and **$32.91 / 3.29%**
+> at 4x (4x has one negative window).  The old stitched-path values
+> `$86.53 / 8.65%` and `$52.00 / 5.20%` are diagnostics, not account
+> drawdowns.  This profile is a smoke test and is not no-loss.
+> See `../realized_drawdown_2026-10-29/README.md`.
+
 ## Question
 
 Can the current `low85 at-cap 3c` candidate run at `$1K`, or does scaling

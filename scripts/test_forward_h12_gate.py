@@ -83,6 +83,19 @@ def test_lowonly_arm_uses_registered_floor_and_lag():
     print('h12 gate low-only floor/lag            : OK')
 
 
+def test_cap1000_arm_uses_registered_floor_and_lag():
+    name = 'shadow_combined_cap1000_q25_low20_atcap3c_8095'
+    cmd = g.gate_cmd(f'data/{name}', '2026-10-29T00:00:00Z',
+                     g.unit_c_for(name), g.settle_lag_hours_for(name))
+    assert cmd[cmd.index('--min-unit-c') + 1] == '4'
+    assert cmd[cmd.index('--settle-lag-hours') + 1] == '72'
+    assert cmd[cmd.index('--min-fills') + 1] == '200'
+    assert cmd[cmd.index('--min-buy') + 1] == '2000'
+    assert g.unit_c_for(name) == 4.0
+    assert g.settle_lag_hours_for(name) == 72.0
+    print('h12 gate cap1000 floor/lag             : OK')
+
+
 def test_verdict_parser_distinguishes_pass_and_fail():
     pass_row = ('shadow_arm  134.8  250  2500  1.20  '
                 '3.90  975.00  975.00  1000  1.00  0  100.0%  PASS')
@@ -135,6 +148,8 @@ if __name__ == '__main__':
     test_low200_arm_uses_same_registered_floor_and_lag()
     test_low250_arm_uses_same_registered_floor_and_lag()
     test_atcap_arm_uses_same_registered_floor_and_lag()
+    test_lowonly_arm_uses_registered_floor_and_lag()
+    test_cap1000_arm_uses_registered_floor_and_lag()
     test_verdict_parser_distinguishes_pass_and_fail()
     test_band_command_uses_official_start()
     test_gate_marker_updates_remove_stale_opposite_result()

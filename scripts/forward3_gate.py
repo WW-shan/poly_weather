@@ -4,7 +4,7 @@
 forward3 starts at the clean 2026-10-23T12:30:00Z sample recorded in
 ``data/forward3/start.json``.  Unlike the legacy pair/favourite gate, these
 arms use the NO-carry thresholds: 120h unit >=3.83c, fills >=200, buy >=$2K,
-real settlement coverage >=95%, realized/eq_mkt >0, maxDD <25%.
+real settlement coverage >=95%, realized/eq_mkt >0, realized-cash cashDD <25%.
 
 Default is dry-run; --run writes a timestamped carry_gate report and PASS/FAIL
 marker.  A missing start or an arm younger than 120h never triggers a verdict.

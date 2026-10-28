@@ -9,7 +9,7 @@ execute carry_gate and save its output.
 The B arm uses a 72h settlement lag in the coverage test because its low-band
 positions end 24-48h after entry and the observed p99 resolution lag is 46.1h
 (max 63.0h).  This changes only the coverage denominator; the 4c unit edge,
-200-fill, $2K buy, equity and drawdown gates are unchanged.
+200-fill, $2K buy, equity and realized-cash drawdown gates are unchanged.
 """
 import argparse
 import datetime as dt
@@ -32,6 +32,7 @@ UNIT_C_BY_ARM = {
     'shadow_combined_q200_tail5_low_m3_s250_atcap3c_lowfirst_8095': 4.0,
     'shadow_combined_q200_tail5_low_m3_s300_lowfirst_8095': 4.0,
     'shadow_combined_lowonly_m3_s250_atcap3c_8095': 4.0,
+    'shadow_combined_cap1000_q25_low20_atcap3c_8095': 4.0,
 }
 
 # B holds low-band positions for 24-48h.  The observed settlement lag for the
@@ -45,6 +46,7 @@ SETTLE_LAG_H_BY_ARM = {
     'shadow_combined_q200_tail5_low_m3_s250_atcap3c_lowfirst_8095': 72.0,
     'shadow_combined_q200_tail5_low_m3_s300_lowfirst_8095': 72.0,
     'shadow_combined_lowonly_m3_s250_atcap3c_8095': 72.0,
+    'shadow_combined_cap1000_q25_low20_atcap3c_8095': 72.0,
 }
 
 

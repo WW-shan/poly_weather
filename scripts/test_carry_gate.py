@@ -40,6 +40,28 @@ def test_equity_curve_parses_cycle_lines_and_maxdd():
     assert cg.max_drawdown_curve(curve) == 25.0
 
 
+def test_drawdown_curve_counts_a_first_period_loss_from_zero():
+    assert cg.max_drawdown_curve([-10.0, -20.0]) == 20.0
+
+
+def test_cash_curves_ignore_marks_and_net_same_timestamp_events():
+    events = [
+        dict(ev='merge', ts=10.0, gain=10.0),
+        dict(ev='settle', ts=20.0, pnl=-15.0),
+        dict(ev='settle', ts=20.0, pnl=-5.0),
+        dict(ev='flatten', ts=30.0, pnl=2.0),
+    ]
+    realized = cg.cash_drawdown_stats(events)
+    settlement = cg.cash_drawdown_stats(events, settlement_only=True)
+    assert realized['maxdd'] == 20.0
+    assert realized['min'] == -10.0
+    assert realized['loss_from_start'] == 10.0
+    assert realized['events'] == 4
+    assert settlement['maxdd'] == 20.0
+    assert settlement['min'] == -20.0
+    assert settlement['events'] == 2
+
+
 def test_risk_metric_curves_parse_last_mid_cost_and_coverage():
     lines = [
         'cycle 1: eq_mkt -10.00 eq_last_mid -2.00 eq_cost 0.00 book_cov 0.50\n',
@@ -64,8 +86,10 @@ def test_audit_auto_prefers_last_mid_curve(tmp_path, monkeypatch):
         'cycle 2: eq_mkt 5.00 eq_last_mid 1.00 eq_cost 1.00 book_cov 1.00\n'
         'cycle 3: eq_mkt -20.00 eq_last_mid -3.00 eq_cost 0.00 book_cov 0.25\n')
     got = cg.audit(str(state_dir), now=now)
-    assert got['maxdd_basis'] == 'last_mid', got
-    assert got['maxdd'] == 4.0, got
+    assert got['maxdd_basis'] == 'realized_cash', got
+    assert got['maxdd'] == 0.0, got
+    assert got['maxdd_mark_basis'] == 'last_mid', got
+    assert got['maxdd_mark'] == 4.0, got
     assert got['maxdd_flat'] == 25.0, got
     assert got['book_cov_min'] == 0.25, got
 
@@ -83,11 +107,38 @@ def test_audit_reconstructs_mid_when_logs_lack_it(tmp_path, monkeypatch):
     monkeypatch.setattr(equity_curve, 'summary', lambda *a, **k: dict(
         dd_max=12.0, last=dict(stale_frac=0.25, equity_mid=7.0)))
     got = cg.audit(str(state_dir), now=now, reconstruct_mid=True)
-    assert got['maxdd_basis'] == 'last_mid_reconstructed', got
-    assert got['maxdd'] == 12.0, got
+    assert got['maxdd_basis'] == 'realized_cash', got
+    assert got['maxdd'] == 0.0, got
+    assert got['maxdd_mark_basis'] == 'last_mid_reconstructed', got
+    assert got['maxdd_mark'] == 12.0, got
     assert got['maxdd_flat'] == 25.0, got
     assert got['book_cov_min'] == 0.75, got
     assert got['equity'] == 7.0 and got['equity_flat'] == 0.0, got
+
+
+def test_audit_formal_drawdown_uses_cash_not_open_marks(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    state_dir = tmp_path / 'shadow_z'
+    state_dir.mkdir()
+    now = dt.datetime.now(dt.timezone.utc).timestamp()
+    (state_dir / 'state.json').write_text(json.dumps(dict(
+        started=now - 121 * 3600, cash=0.0, realized=10.0, eq_mkt=-900.0,
+        positions={})))
+    (state_dir / 'events.jsonl').write_text('\n'.join([
+        json.dumps(dict(ev='merge', ts=now - 100, gain=10.0)),
+        json.dumps(dict(ev='settle', ts=now - 50, pnl=-20.0)),
+    ]) + '\n')
+    (tmp_path / 'logs_shadow_z.txt').write_text(
+        'max_exposure = $8000.0\n'
+        'cycle 1: eq_mkt -900.00 eq_last_mid -900.00 book_cov 1.00\n')
+
+    got = cg.audit(str(state_dir), now=now)
+    assert got['maxdd'] == 20.0, got
+    assert got['maxdd_basis'] == 'realized_cash', got
+    assert got['maxdd_mark'] == 900.0, got
+    assert got['maxdd_settlement'] == 20.0, got
+    assert got['realized_cash_events'] == 2, got
+    assert got['settlement_cash_events'] == 1, got
 
 
 def test_inventory_curve_and_configured_cap_parse_log():

@@ -4,8 +4,13 @@
 Pair-making gates require a 40% pair rate, which does not apply to a carry
 strategy.  This gate instead requires, after a long enough forward sample:
 
-  realized > 0 ; eq_mkt > 0 ; equity maxDD < 25% of cap ;
+  realized > 0 ; eq_mkt > 0 ; realized-cash maxDD < 25% of cap ;
   settlement coverage of mature due positions >= 95%.
+
+The formal drawdown gate uses only booked cash events (merge, settle and
+flatten).  It never uses an open-position mark.  The mark-to-market curves are
+still printed as diagnostics for liquidation/staleness risk, but they cannot
+change the PASS/FAIL verdict.
 
 The settlement-coverage term is deliberately strict: a carry arm can look
 profitable on realized merges/settles while holding a large unresolved book.
@@ -318,11 +323,70 @@ def configured_cap_from_log(lines):
 
 
 def max_drawdown_curve(values):
-    peak, dd = -float('inf'), 0.0
+    """Peak-to-trough drawdown from a zero starting balance.
+
+    Starting at zero matters: a monotonic first loss is a real drawdown and
+    must not disappear because the first observed point becomes the peak.
+    """
+    peak, dd = 0.0, 0.0
     for v in values:
         peak = max(peak, v)
         dd = max(dd, peak - v)
     return dd
+
+
+CASH_EVENT_FIELDS = {'merge': 'gain', 'settle': 'pnl', 'flatten': 'pnl'}
+
+
+def cash_curve_from_events(events, settlement_only=False):
+    """Return cumulative booked-cash P&L points, grouped by timestamp.
+
+    ``merge`` and ``flatten`` are realized cash too, but they are not final
+    settlement.  ``settlement_only`` excludes both for the stricter diagnostic.
+    No mark-to-market value is read here.
+    """
+    by_ts = collections.defaultdict(float)
+    n_events = 0
+    for event in events:
+        typ = event.get('ev')
+        if typ not in CASH_EVENT_FIELDS:
+            continue
+        if settlement_only and typ != 'settle':
+            continue
+        try:
+            ts = float(event.get('ts'))
+            value = float(event.get(CASH_EVENT_FIELDS[typ]) or 0.0)
+        except (TypeError, ValueError, OverflowError):
+            raise ValueError(f'{typ} event has a non-numeric cash value/timestamp')
+        if not math.isfinite(ts) or ts <= 0 or not math.isfinite(value):
+            raise ValueError(f'{typ} event has an invalid cash value/timestamp')
+        by_ts[ts] += value
+        n_events += 1
+    cum = 0.0
+    points = [(0.0, 0.0)]
+    for ts in sorted(by_ts):
+        cum += by_ts[ts]
+        points.append((ts, cum))
+    return points, n_events
+
+
+def cash_drawdown_stats(events, settlement_only=False):
+    """Realized-cash peak-to-trough statistics, with no open-position marks."""
+    points, n_events = cash_curve_from_events(
+        events, settlement_only=settlement_only)
+    peak = maxdd = 0.0
+    min_cum = 0.0
+    peak_ts = trough_ts = None
+    for ts, value in points:
+        if value > peak:
+            peak, peak_ts = value, ts
+        if peak - value > maxdd:
+            maxdd, trough_ts = peak - value, ts
+        min_cum = min(min_cum, value)
+    return dict(peak=peak, min=min_cum, maxdd=maxdd,
+                loss_from_start=max(0.0, -min_cum),
+                peak_ts=peak_ts, trough_ts=trough_ts,
+                events=n_events)
 
 
 def _finite_metrics(d, keys):
@@ -459,6 +523,9 @@ def audit(state_dir, now=None, cap=None, since=None, settle_lag_hours=0.0,
         except Exception as exc:
             reconstructed = dict(error=f'{type(exc).__name__}: {exc}')
             basis = 'flat_reconstruct_failed'
+    mark_maxdd = (float(reconstructed['dd_max'])
+                  if reconstructed and 'dd_max' in reconstructed
+                  else max_drawdown_curve(chosen))
     log_cap = configured_cap_from_log(lines)
     effective_cap = float(cap if cap is not None else (log_cap or 8000.0))
     positions = st.get('positions') or {}
@@ -473,6 +540,8 @@ def audit(state_dir, now=None, cap=None, since=None, settle_lag_hours=0.0,
                        for e in ev if e.get('ev') in ('merge', 'settle', 'flatten'))
     else:
         realized = float(st.get('realized') or 0)
+    cash_stats = cash_drawdown_stats(ev)
+    settlement_stats = cash_drawdown_stats(ev, settlement_only=True)
     open_cost = sum(float(p.get('yes_cost') or 0) +
                     float(p.get('no_cost') or 0)
                     for p in positions.values())
@@ -493,9 +562,22 @@ def audit(state_dir, now=None, cap=None, since=None, settle_lag_hours=0.0,
                 equity_last_mid=equity_last_mid,
                 open_cost=open_cost, settle_lag_hours=float(settle_lag_hours),
                 max_inv=max(inventory_curve_from_log(lines), default=0.0),
-                maxdd=(float(reconstructed['dd_max'])
-                       if reconstructed and 'dd_max' in reconstructed
-                       else max_drawdown_curve(chosen)),
+                # Formal risk metric: booked cash only.  Mark paths below are
+                # diagnostics and must not drive carry_verdict.
+                maxdd=cash_stats['maxdd'],
+                maxdd_basis='realized_cash',
+                maxdd_mark=mark_maxdd,
+                maxdd_mark_basis=basis,
+                maxdd_realized=cash_stats['maxdd'],
+                maxdd_settlement=settlement_stats['maxdd'],
+                realized_peak=cash_stats['peak'],
+                realized_min=cash_stats['min'],
+                realized_loss_from_start=cash_stats['loss_from_start'],
+                settlement_peak=settlement_stats['peak'],
+                settlement_min=settlement_stats['min'],
+                settlement_loss_from_start=settlement_stats['loss_from_start'],
+                realized_cash_events=cash_stats['events'],
+                settlement_cash_events=settlement_stats['events'],
                 cap=effective_cap,
                 maxdd_flat=max_drawdown_curve(flat_curve),
                 maxdd_last_mid=((float(reconstructed['dd_max'])
@@ -504,7 +586,6 @@ def audit(state_dir, now=None, cap=None, since=None, settle_lag_hours=0.0,
                                 if last_curve or reconstructed else None),
                 maxdd_cost=(max_drawdown_curve(cost_curve)
                             if cost_curve else None),
-                maxdd_basis=basis,
                 book_cov_min=(min(cov_curve) if cov_curve else
                               (1.0 - float(reconstructed['last']['stale_frac'])
                                if reconstructed and reconstructed.get('last')
@@ -538,8 +619,8 @@ def main():
                          'now-lag from coverage (default 0; B uses 72)')
     ap.add_argument('--maxdd-basis', choices=('auto', 'flat', 'last_mid', 'cost'),
                     default='auto',
-                    help='maxDD series: auto uses eq_last_mid when every log '
-                         'line has it, otherwise the legacy eq_mkt flat mark')
+                    help='mark-to-market diagnostic series only; the formal '
+                         'drawdown gate always uses realized cash')
     ap.add_argument('--reconstruct-mid', action='store_true',
                     help='when logs lack eq_last_mid, rebuild the last-known-'
                          'mid curve from state/events/tape (slow but correct)')
@@ -561,10 +642,10 @@ def main():
     print(f"CARRY GATE min_age={a.min_age:.0f}h min_unit={min_unit_c:.2f}c "
           f"min_fills={a.min_fills} min_buy=${a.min_buy:,.0f} "
           f"settle_cov>=95% settle_lag={a.settle_lag_hours:g}h "
-          f"eq>0 realized>0 maxDD<25% "
+          f"eq>0 realized>0 cashDD<25% "
           f"since={a.since or 'state-start'}")
     print(f"{'arm':24s}{'age_h':>6}{'fills':>7}{'buy$':>9}{'edge%':>7}{'c/sh':>7}"
-          f"{'realized':>9}{'eq_mkt':>9}{'maxinv':>8}{'maxDD':>8}"
+          f"{'realized':>9}{'eq_mkt':>9}{'maxinv':>8}{'cashDD':>8}"
           f"{'open$':>8} {'cov':>6}  verdict")
     for d in a.dirs:
         s = audit(d, now=now, cap=a.cap, since=since,
@@ -586,6 +667,12 @@ def main():
               f"{s['open_cost']:>8,.0f} {s['coverage']:>6.1%}  {v}"
               f" [dd={s.get('maxdd_basis')}]"
               f"{('  ' + lv) if lv else ''}")
+        print(f"  markDD={s.get('maxdd_mark', 0.0):.2f} "
+              f"[mark={s.get('maxdd_mark_basis')}] "
+              f"settleDD={s.get('maxdd_settlement', 0.0):.2f} "
+              f"realizedDD={s.get('maxdd_realized', 0.0):.2f} "
+              f"cash_events={s.get('realized_cash_events', 0)} "
+              f"settle_events={s.get('settlement_cash_events', 0)}")
         if s.get('maxdd_reconstruct_error'):
             print(f"  WARN maxDD reconstruction: {s['maxdd_reconstruct_error']}")
         print(f"  longterm  days={s['active_days']}/{s['realized_days']} pos={s['pos_days']} "

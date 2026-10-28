@@ -20,6 +20,7 @@ def main():
     ])
     assert pts == [(1, 2.0), (3, 3.0), (4, -2.0), (5, -1.0)], pts
     assert abs(fg.max_drawdown(pts) - 5.0) < 1e-9, fg.max_drawdown(pts)
+    assert abs(fg.max_drawdown([(1, -10.0), (2, -20.0)]) - 20.0) < 1e-9
     print("realized curve + maxDD: OK")
 
     end = 10 * 3600

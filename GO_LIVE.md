@@ -1,7 +1,12 @@
 # 实盘上线清单(GO-LIVE)
 
+> **2026-10-29 回撤口径（当前）：** 正式 gate 的 `cashDD` 只取已实现现金
+> （merge/settle/flatten），不再使用未结算盘口浮亏；`eq_mkt`/last-mid
+> maxDD 只作流动性诊断。下面的历史 maxDD 数字保留为当时记录，不能与
+> cashDD 直接比较。
+>
 > **2026-10-27 15:xx CST 120h coverage 口径修正（当前）：** B 的 120h gate
-> 仍要求 realized ≥4.0c、≥200 fills、≥$2K buy、eq>0、maxDD<25% cap；
+> 仍要求 realized ≥4.0c、≥200 fills、≥$2K buy、eq>0、cashDD<25% cap；
 > 只把 coverage 分母改为“endDate+1h 已超过 72h 的成熟仓位”。依据：同一批
 > 1,794 fills 的冻结 5 天窗口，baseline realized 4.299c/total 3.485c；
 > 结算截止 +48h 为 **6.009c/4-of-4**，+72h 为 **6.105c/4-of-4 / 最低

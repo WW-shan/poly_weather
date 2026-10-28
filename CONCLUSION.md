@@ -1,5 +1,20 @@
 # CONCLUSION(工作稿)— 天气做市项目最终结论
 
+> **2026-10-29 回撤口径更正：** 下面历史段落里的 `maxDD` 多数是
+> mark-to-market 盘口浮亏，不是持有到结算的现金回撤。只按明确双边
+> 0/1 最终结算和已完成 merge 重算后，最差独立窗口为：1K clean-six 2x
+> **$57.20 / 5.72%**（一窗收 `-$25.50`，盘中最低低于起点 `$45.45`）、
+> OOS 2x **$35.92 / 3.59%**、OOS 4x **$32.91 / 3.29%**；5K low-only
+> 2x **$200.00 / 4.00%**、combined 2x **$299.00 / 5.98%**。旧 1K
+> `$86.53 / 8.65%`、OOS `$51.84 / 5.20%` 是跨独立窗口拼接诊断，
+> 不是账户回撤。缺失或晚于 cutoff 的结算保持 unresolved，浮亏不入账。
+> 其中 `settlement_maxdd` 只含最终 settle，`realized_maxdd` 还含已完成
+> merge/flatten；正式 forward gate 的 `cashDD` 与后者同口径，盘口
+> `maxDD` 仅作流动性诊断。本文下面所有旧 `maxDD` 数字都不再是主风险指标。
+> 8,416 个条件的 Gamma/cache/closedTime/replay 审计 0 errors；连续账户
+> /重叠资金仍需 carry 回放。策略仍 **NO-GO**。证据：
+> `data/research/end_horizon/realized_drawdown_2026-10-29/`。
+
 > **2026-10-28 22:xx CST 第十八轮：真 merge-primary（先 0c，再逐步加 edge）：**
 > 按“先把 merge 跑通、不要一开始卡高 edge”的要求，用双边报价 +
 > 被动 YES hedge + 对手盘 taker 补腿重做。先发现并修复了一个回测顺序

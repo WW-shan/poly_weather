@@ -1,5 +1,18 @@
 # Time-to-end replay (2026-10-23)
 
+> **2026-10-29 realized-drawdown correction:** the `maxDD` values in the
+> 2026-10-28 sleeve-isolation block below are **mark-to-market**, not cash
+> realized loss.  Recomputing only definite final settlements gives low-only
+> 5K 2x **$200.00 (4.00%)** and 4x **$116.47 (2.33%)**; combined 5K 2x is
+> **$299.00 (5.98%)** in its worst single window, not the lower stitched
+> `$256.05`.  The 1K clean-six 2x worst-window value is **$57.20 (5.72%)**,
+> not the stitched `$86.53 (8.65%)`.  Low-only books 60 winning and 10 losing
+> settlements; combined books 278 winning and 40 losing settlements.  The old
+> `settle_log`-only realized metric was empty for these payloads and is
+> superseded.  The formal forward gate now uses the same realized-cash
+> principle for `cashDD`; mark-to-market maxDD is diagnostic only.  See
+> `realized_drawdown_2026-10-29/README.md`.
+
 > **2026-10-28 sleeve isolation (new risk-first candidate):** with the exact
 > current config, clean-six 2x separates sharply: q-only **+$326.68 / 3.337c /
 > 4-of-6**, low-only s250 **+$1,035.84 / 10.716c / 6-of-6 / maxDD $187.64**,

@@ -3,6 +3,22 @@
 Polymarket 天气预测市场的量化研究。参考账户
 `0x496f76BD5Cf4c2819C710aE90Ed1C84B2dc6FA5D`。
 
+> **2026-10-29 CST 回撤口径更正（只认结算现金）：** 旧 headline `maxDD`
+> 是盘口 mark-to-market 浮亏，不能当作持有到结算策略的现金回撤。
+> 新口径只记明确双边 0/1 的最终结算和已完成 merge；缺失/未来结算进
+> `unresolved_cost`，绝不当成赢、零或亏，浮亏完全不进曲线。逐窗口结果为：
+> 1K clean-six 2x 最差 **$57.20 / 5.72%**（其中一窗 `-$25.50`，最低
+> 低于起点 `$45.45`）、OOS 2x **$35.92 / 3.59%**、OOS 4x
+> **$32.91 / 3.29%**；5K low-only 2x **$200.00 / 4.00%**、combined 2x
+> **$299.00 / 5.98%**。此前 1K `$86.53 / 8.65%` 和 OOS `$51.84 /
+> 5.20%` 是把独立窗口按结算时间拼起来的诊断曲线，已撤回为风险主指标。
+> 8,416 个条件的 Gamma/cache/closedTime/replay 交叉审计 **0 errors**，
+> 全部集合 `unresolved_cost=$0`。连续账户/重叠资金仍未做 carry 回放；
+> 策略参数未变，**仍 NO-GO、不上真钱、不上杠杆**。证据：
+> `data/research/end_horizon/realized_drawdown_2026-10-29/`。
+> 正式 forward gate 的 `cashDD` 也只累计 merge/settle/flatten 已实现现金；
+> 盘口 last-mid/flat maxDD 仅作流动性诊断，不参与 PASS/FAIL。
+
 > **2026-10-28 13:1x CST cheap-YES 执行诊断与当前审计：** 目标 cheap-YES
 > 条件完成率约 **83–85%**，我们 maker-only at-cap 只有 **13%**。允许
 > taker 补腿后完成率升到 **65–73%**，但按天气 taker fee 扣费后，c98
@@ -494,6 +510,7 @@ python3 scripts/queue_ab.py           # 同窗口交叉核对 §62 硬过滤 vs 
 python3 scripts/capital_efficiency.py # 资金效率:库存-时间曲线 → ROI/周转/持有时间 + A/B 重叠窗口对比(§65)
 python3 scripts/cohort_mark.py --end 2026-10-14T12:00:00Z   # 结算前的「市场定论」标记(§66)
 python3 scripts/equity_curve.py --clob --clob-history        # 市价计价的诚实权益曲线:tape/flat/CLOB历史/实时订单簿四口径 + 陈旧度(§67)
+python3 scripts/realized_drawdown.py PAYLOAD... --json-out out.json  # 只认最终0/1结算+已完成merge; 浮亏/未决不计
 python3 scripts/post_settle.py --watch
                                       # 结算守望:批次自动发现(两盘 book 里有仓/有结算标记的 end),
                                       #   决议≥80% 自动跑完整 4g 判定链并落盘(§69/§74/§77);
@@ -513,7 +530,7 @@ python3 scripts/report.py             # 影子盘 P&L / 风险报告
 python3 scripts/live.py --check       # 实盘连通性检查(只读; 打印 v2 交易所/pUSD)
 python3 scripts/live.py --sign-check  # 用官方 SDK 签一单并与链上 v2 格式交叉校验(不发单; 仅需 PRIVATE_KEY, 无 POLY_FUNDER 时自动派生代理钱包=实盘路径)
 python3 scripts/live.py --preflight  # 实盘就绪检查(只读): 签名/钱包/approvals/gasless/pUSD 余额 -> GO/NO-GO
-python3 scripts/live.py --probe-order --live --confirm-live  # 仅协议探针；策略真钱单未通过 B 双 gate 前禁止
+python3 scripts/live.py --probe-order --live --confirm-live  # 仅协议探针；策略真钱单未通过 120h gate 前禁止
 python3 scripts/exchange_v2.py --verify  # 链上验证 CTF Exchange v2 订单签名格式
 python3 scripts/verify_merge_path.py --sdk  # 本地构造 SDK 的 merge 调用并核对路由(不发交易; §60.7)
 python3 scripts/test_exchange_v2.py   # 离线回归: v2 订单格式锚定真实链上成交
@@ -521,18 +538,28 @@ python3 scripts/live.py               # 实盘 dry-run(打印将要下的单)
 python3 scripts/live.py --loop        # 实盘循环(dry-run; --live --confirm-live 才真下单)
 python3 scripts/live.py --merge --redeem            # dry-run 排练结算动作; 设 POLY_FUNDER 后按真钱包的
                                                     # MERGEABLE/REDEEMABLE 视图打印计划(只读, 不发交易)
-python3 scripts/live_combined.py --show-config --profile b
-                                                    # B 配置/报价计划(只读)
-python3 scripts/combined_live_preview.py --state-dir data/shadow_combined_q200_tail5_low_m3_s150_lowfirst_8095 --profile b
-                                                    # 与 B 影子快照逐行 parity 审计(只读)
-python3 scripts/live_combined.py --profile b --shadow-state data/shadow_combined_q200_tail5_low_m3_s150_lowfirst_8095 \
-  --no-merge --no-redeem                            # B 实盘 dry-run; 不签名/不发单
+python3 scripts/live_combined.py --show-config --profile cap1000_atcap3c
+                                                    # 1K 配置/报价计划(只读)
+python3 scripts/combined_live_preview.py --state-dir data/shadow_combined_cap1000_q25_low20_atcap3c_8095 --profile cap1000_atcap3c
+                                                    # 与 1K 影子快照逐行 parity 审计(只读)
+python3 scripts/live_combined.py --profile cap1000_atcap3c --shadow-state data/shadow_combined_cap1000_q25_low20_atcap3c_8095 \
+  --no-merge --no-redeem                            # 1K 实盘 dry-run; 不签名/不发单
 python3 scripts/live_combined.py --loop --minutes 60 --interval 30
                                                     # combined 实盘循环 dry-run
-python3 scripts/live_combined.py --profile b --check-live-gates
-                                                    # B 官方 120h 与最终结论门(只读)
+python3 scripts/live_combined.py --profile cap1000_atcap3c --check-live-gates
+                                                    # 1K 官方 120h 与最终结论门(只读)
+python3 scripts/live_combined.py --profile cap1000_atcap3c --check-live-gates
+                                                    # $1K at-cap 独立前向门与 paper 配置(只读)
+python3 scripts/live_combined.py --profile cap1000_atcap3c --audit-live
+                                                    # append-only 账本 vs 钱包 trades/positions/orders/activity
+python3 scripts/live_combined.py --profile cap1000_atcap3c --flatten
+                                                    # 管理持仓卖出演练; 不发单
+POLY_ALLOW_LIVE=1 python3 scripts/live_combined.py --profile cap1000_atcap3c \
+  --live --confirm-live --flatten                  # 紧急退出: 先确认撤单, 再 FAK/FOK SELL
 python3 scripts/live_combined.py --loop --minutes 1440 --interval 30 \
-  --profile b --live --confirm-live                  # 还需 B 双 gate + CONCLUSION_READY + live unlock/lock
+  --profile cap1000_atcap3c --live --confirm-live    # 还需 120h PASS + CONCLUSION_READY + live unlock/lock
+                                                    # 完整实盘/账本/卖出链路见 docs/LIVE_PIPELINE.md
+                                                    # live loop 自带 SDK 0.14 订单心跳(4s)；进程失联由交易所超时撤单
 python3 scripts/verify_merge_path.py  # 链上验证: 市场用哪种抵押物(决定 MERGE 走哪个合约)
 python3 scripts/verify_merge_path.py --tx 0x...  # 解码真实 merge 交易(relay->proxy->collateral adapter)
 python3 scripts/simulate.py           # P&L 模型 + 敏感性分析
@@ -566,6 +593,9 @@ python3 scripts/test_paircap.py       # 回归: 影子盘绝不完成 >$1 的配
 python3 scripts/test_live_logic.py    # 回归: 实盘"成交即撤对侧腿" + 库存聚合 + SDK 分页解包
                                       #       (假客户端镜像真实 SDK 的 Paginator/Page 语义, §61)
 python3 scripts/test_live_combined.py  # 回归: combined live 参数/事件 cap/增量行情/parity/guard
+python3 scripts/test_live_ledger.py    # 回归: append-only 账本/重启恢复/并发写/merge/redeem/sell
+python3 scripts/test_live_heartbeat.py # 回归: SDK 0.14 订单心跳/mismatch/失联 stale
+python3 scripts/test_live_parity_report.py  # 回归: live ledger vs paper fills/positions
 python3 scripts/test_combined_live_preview.py  # 回归: 共享报价计划/tick/最小单/同价去重
 python3 scripts/test_settle.py        # 集成: 结算路径端到端(用已结算市场); 离线部分: 未决不清零 / 结算标记 / rotate 防饿死(§73)
 python3 scripts/test_exchange_v2.py   # 回归: v2 订单格式锚定真实链上成交
@@ -595,6 +625,7 @@ python3 scripts/test_preregister.py   # 回归: 结算事前登记(聚合口径/
 python3 scripts/test_capital_efficiency.py  # 回归: 资金效率重建(库存序列/子窗口起点/持有时间, §65)
 python3 scripts/test_cohort_mark.py    # 回归: 结算前批次的当前 CLOB 标记(赔付数学/分组/无价仓位/未决≠0, §66/§68)
 python3 scripts/test_equity_curve.py   # 回归: 诚实权益曲线(反向退账/四种 mark/陈旧计量/回撤, §67)
+python3 scripts/test_realized_drawdown.py  # 回归: 结算现金回撤/未来结算不泄露/BUY-only fail-closed/最差独立窗口
 python3 scripts/test_edge_ledger.py    # 回归: 模型-vs-市场打分(未决过滤/三要素匹配/Brier, §68)
 python3 scripts/test_post_settle.py    # 回归: 结算守望(去重计数/已结算出队仍计数/阈值门控/流水线顺序, §69/§73)
 python3 scripts/test_settle_rehearsal.py  # 结算彩排: 默认当前 B 账本副本,五路对账(§70); legacy 用 --src data/shadow
@@ -655,7 +686,7 @@ Open-Meteo 与 NOAA 的接口可直连。
 | `scripts/shadow.py` | 影子纸面做市 |
 | `scripts/status.py` | 全局状态面板(含每盘 `ledger:` 一致性一行, §71) |
 | `scripts/audit_fills.py` | 影子盘成交逐笔审计 |
-| `scripts/live.py` | 旧单 sleeve 兼容/只读工具；普通真钱策略执行已锁定，策略单必须走带冻结 profile 与 120h gate 的 `live_combined.py --profile b` |
+| `scripts/live.py` | 旧单 sleeve 兼容/只读工具；普通真钱策略执行已锁定，策略单必须走带冻结 profile 与 120h gate 的 `live_combined.py --profile cap1000_atcap3c` |
 | `scripts/live_combined.py` | base5/tail5 双 sleeve 实盘执行器; 与影子盘共用 `quote_combined`, 共享预算/事件 cap, dry-run 默认 |
 | `scripts/combined_live_preview.py` | combined live 共享报价计划 + 影子快照逐行 parity 审计(只读) |
 | `scripts/exchange_v2.py` | **CTF Exchange v2** 订单格式独立参考 + 链上 `hashOrder`/`validateOrderSignature` 自检 |
@@ -678,8 +709,11 @@ Open-Meteo 与 NOAA 的接口可直连。
 | `scripts/test_shadow_wal.py` | 回归: events WAL 截断/迁移；短文件、中线边界、坏事件均 fail-closed(§71) |
 | `scripts/rebuild_universe.py` | 修盘: 12h hist 快照并集修复被部分页削过的 universe.json(默认干跑; §72) |
 | `scripts/test_universe_merge.py` | 回归: universe 并集保底(部分页/空 fetch/acceptingOrders/48h 宽限) + parse_end UTC 锚定(§72) |
-| `scripts/test_live_logic.py` | 回归: 实盘撤对侧腿 + 库存聚合 |
-| `scripts/test_live_combined.py` | 回归: combined live 配置/预算/事件 cap/增量行情/live guard |
+| `scripts/test_live_logic.py` | 回归: 实盘撤对侧腿 + 库存聚合 + 15 单批量 + managed-token 隔离 |
+| `scripts/test_live_combined.py` | 回归: combined live 配置/预算/事件 cap/增量行情/live guard/heartbeat stale |
+| `scripts/test_live_ledger.py` | 回归: append-only 账本/重启恢复/并发写/merge/redeem/sell |
+| `scripts/test_live_heartbeat.py` | 回归: SDK 订单心跳/mismatch/失联 stale |
+| `scripts/test_live_parity_report.py` | 回归: live ledger vs paper fills/positions |
 | `scripts/test_combined_live_preview.py` | 回归: 共享报价计划/tick snap/min_size/同价去重 |
 | `data/tape/` | 盘口/成交/universe 磁带 |
 | `data/weather/` | 城市表/预报/档位概率 |

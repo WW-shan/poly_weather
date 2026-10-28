@@ -71,7 +71,7 @@ def realized_curve(events):
 
 
 def max_drawdown(pts):
-    peak, dd = -1e18, 0.0
+    peak, dd = 0.0, 0.0
     for _, v in pts:
         peak = max(peak, v)
         dd = max(dd, peak - v)

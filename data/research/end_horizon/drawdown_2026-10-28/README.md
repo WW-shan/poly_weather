@@ -1,5 +1,10 @@
 # Drawdown attribution for the current candidate (2026-10-28)
 
+> **2026-10-29 update:** this file explains the mark-to-market path.  It is
+> not the primary cash-loss metric for a hold-to-settlement book.  The
+> settlement-realized recomputation is in
+> `../realized_drawdown_2026-10-29/README.md`.
+
 ## Question
 
 Why do the b19/b21 windows show large maxDD while the aggregate candidate is

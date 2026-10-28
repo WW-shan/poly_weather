@@ -1,0 +1,20 @@
+{
+ "ok": true,
+ "generated_utc": "2026-10-28T17:03:32Z",
+ "replay_files": 2,
+ "fill_conditions": 4,
+ "settled_conditions": 0,
+ "audited_conditions": 4,
+ "gamma_markets": 8416,
+ "counts": {
+  "conditions": 4,
+  "gamma_definite": 4,
+  "cache_definite": 4,
+  "resolution_times": 4,
+  "gamma_cache_agree": 4,
+  "gamma_time_agree": 4,
+  "universe_end_agree": 4,
+  "replay_settlements_checked": 4
+ },
+ "errors": []
+}

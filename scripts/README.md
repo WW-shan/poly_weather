@@ -43,15 +43,19 @@
 | `shadow.py` | **影子纸面做市**: 真实盘口+真实成交回放, 输出 fills/merges/realized/MTM |
 | `combined_shadow.py` | 两 sleeve 共享库存/敞口/事件上限的前向影子引擎 |
 | `combined_historical_replay.py` | 同口径八窗历史回放，支持 q/low 价格带、队列倍数、真实 0/1 结算、`--resolution-times` 因果 cutoff、cutoff mark 和冻结 tape 路径 |
-| `carry_gate.py` | carry 前向门: realized/unit edge/equity/maxDD/结算覆盖, 并输出逐日、到期 cohort、事件集中度 |
+| `carry_gate.py` | carry 前向门: realized/unit edge/equity/已实现现金 cashDD/结算覆盖, 并输出逐日、到期 cohort、事件集中度；盘口 maxDD 仅诊断 |
 | `audit_fills.py` | 逐笔审计影子盘成交(对照真实成交流与报价区间) |
 | `repair_replay.py` | 按 print 总量封顶重放账本,修正重启导致的旧 print 重复成交 |
 | `cohort_bounds.py` | 枚举未结算条件,给出修正账本下 Δbatch 的方向区间 |
 | `live.py` | 实盘执行层: 默认 dry-run; `--live --confirm-live` + 私钥才真实下单 |
 | `live_combined.py` | q+low 双 sleeve 实盘执行器: 与影子盘共用报价/预算/事件 cap; 默认 dry-run |
+| `live_heartbeat.py` | 实盘 SDK 订单心跳: 4s 发送、失联禁新单、交易所 10s 超时撤单兜底 |
+| `live_ledger.py` | 实盘 append-only JSONL 账本、fill 去重、重启游标恢复、钱包 trades/positions/orders/activity 对账 |
+| `live_parity_report.py` | 实盘 ledger fill 与纸面 events/position 的逐笔价格/数量/时间窗对比(只读诊断) |
 | `combined_live_preview.py` | combined live 共享报价计划与影子快照逐行 parity 审计(只读) |
 | `refresh_paper_live_parity.py` | 可重复地刷新 paper/live 证据快照: 从 state dir 自动推断 profile，拒绝 profile/state mismatch，输出报价 parity、逐笔 fill 审计、前向门禁状态(只读) |
 | `aggregate_replay_evidence.py` | 重新生成 37 窗 scope 汇总，强制窗口唯一性/算术闭合，并显式区分 realized edge 与 total edge |
+| `realized_drawdown.py` | 仅按明确 0/1 最终结算与已完成 merge 重建现金 P&L/回撤；缺失/未来结算保持 unresolved，并输出最差独立窗口而非拼接曲线 |
 | `audit_active_data.py` | 只读扫描活跃 raw/weather cache、gt/trades/books/universe_hist、p_yes、settled cache 和 shadow 账本 |
 | `fetch_resolution_times.py` | 从 Gamma `closedTime` 抓取真实市场关闭时间，生成回放用的结算时间 sidecar；缺失必须保持缺失，不能猜 |
 | `fetch_gamma_markets.py` | 为固定 condition 集合保存紧凑的 Gamma 原始结算证据（closedTime、endDate、outcomes、outcomePrices、UMA 状态），供独立对账 |

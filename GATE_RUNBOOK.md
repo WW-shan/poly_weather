@@ -3,6 +3,11 @@
 这是前向 gate 的操作清单。当前裁决以下节为准；旧臂清单保留为历史记录。
 它不改变任何预注册阈值，也不授权实盘。
 
+> **2026-10-29 回撤口径：** 正式 `cashDD` 只由已实现现金事件
+> （merge/settle/flatten）计算，未结算浮亏和盘口 mark 不进入 gate。
+> `eq_mkt`/last-mid/flat maxDD 只保留为流动性和 stale-book 诊断；历史段落里
+> 未标注的 `maxDD` 不得再当作结算现金回撤。
+
 > **2026-10-28 05:xx CST 结论门禁拆分：** `data/CONCLUSION_READY.json`
 > 现在同时记录 `ready`（legacy symmetric-vs-value-gate A/B）和
 > `symmetric_ready`（B 的 symmetric-only 实盘范围）。当前
@@ -452,7 +457,7 @@ python3 scripts/gate_watch.py --poll 600  # 常驻：自动跑所有到期 120h/
 `data/forward_h12/gate_watch.pid`（运行文件不提交）。
 
 门槛：unit **≥3.83c/股**、fills **≥200**、买入 **≥$2K**、真实结算覆盖
-**≥95%**、realized>0、eq_mkt>0、maxDD<25% cap。
+**≥95%**、realized>0、eq_mkt>0、cashDD<25% cap。
 
 **Live FIFO 校准（2026-10-25 13:0x）：** 匹配 allow-list/print tape 后，
 q200 为历史 1× 的 **1.90×** 队列、d100 为 **2.00×**，不是 4–5×。
@@ -1042,14 +1047,15 @@ python3 scripts/carry_gate.py data/shadow_combined_qbase5_tail5_low_m3_s150_lowf
   --min-fills 200 --min-buy 2000 --long-term-days 30
 ```
 
-> **2026-10-27 maxDD 口径修正：** 旧日志的 `eq_mkt` 在没有 300s 内新鲜
-> 盘口时按 0.5 标记，会把真实约 $230–$470 的盘中回撤放大到 $1.5K–$1.6K。
-> 正式 gate 必须加 `--maxdd-basis auto --reconstruct-mid`；没有
-> `eq_last_mid` 日志时，`carry_gate` 会从 state/events/books 重建最后已知
-> 盘口曲线，并在输出中标注 `[dd=last_mid_reconstructed]`。旧 flat maxDD
-> 只能作为历史对照，不能单独作为 25% 风险门的否决依据。
+> **2026-10-29 cashDD 口径（取代旧 mark maxDD gate）：** `carry_gate`
+> 的正式 `maxDD` 现在是 `realized_cash`：只累计已写入 events 的 merge、
+> settle 和 flatten，且以零为起点计算峰谷。未结算仓位、盘口 mid、flat
+> fallback 都不进入正式判据。`maxdd_mark`、`maxdd_flat`、`maxdd_last_mid`
+> 仍会输出，但只用于 stale-book/流动性诊断；`--maxdd-basis` 和
+> `--reconstruct-mid` 只影响这个诊断值。历史 `[dd=last_mid...]` 数字
+> 不能与新 cashDD 直接比较。
 
-判定必须同时满足：realized>0、`eq_mkt`>0、maxDD<25% cap、settlement
+判定必须同时满足：realized>0、`eq_mkt`>0、cashDD<25% cap、settlement
 coverage≥95%、fills≥200、buy≥$2,000、unit edge≥3.83c；30 天另加
 ≥15 个 realized cohorts、正 cohort≥55%、top event≤25%、unit edge≥4.00c。
 若实际 fills 落在 §431 的 5×/10× 深队列区间，仍不得降低门槛，只能记录
