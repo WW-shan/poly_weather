@@ -1,5 +1,18 @@
 # Time-to-end replay (2026-10-23)
 
+> **2026-10-28 q high-band / tail audit (watchlist only):** the refreshed
+> target closed book still supports the band.  Recent clean single-leg NO
+> 0.90–0.95 is **+$293.90 / +7.198c** (63 rows); the new-only delta is
+> **58 rows / +7.273c**, and 0.92–0.95 is **+6.240c**.  On our frozen tape,
+> `q_max_leg=0.92` is neutral-to-slightly-better: clean-six 2x **+$1,322.55
+> / 7.177c / 496 fills** versus baseline **+$1,322.50 / 6.939c / 640**, 4x
+> **+$1,016.74 / 7.867c** versus **+$1,021.12 / 7.742c**, OOS 2x/4x
+> **+$406.12 / +$315.02** versus **+$380.50 / +$300.83**.  `q_max_leg=0.90`
+> cuts total to +$1,211.99 but lowers worst maxDD from $427.42 to $320.16.
+> `q_tail_size=0` is rejected because it raises the 0.92+ size from 5 to 67.
+> No promotion, no restart; 38/38 payloads audited, 0 errors.  See
+> `q_premium_2026-10-28/`.
+
 > **2026-10-28 both-side pair-engine edge ladder (rejected):** the stronger
 > version of “merge first, add edge later” was tested on the target-like
 > both-side engine.  At size 20 and 2x FIFO, clean-six is **0c +$51.29**

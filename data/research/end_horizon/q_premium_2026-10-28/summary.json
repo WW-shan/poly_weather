@@ -1,0 +1,61 @@
+{
+  "generated_utc": "2026-10-28",
+  "question": "Is the q sleeve's 0.90-0.95 premium/tail still supported, and does cutting it improve the current candidate?",
+  "target_closed": {
+    "method": "clean single-leg NO; curPrice exactly 0/1; shares*(curPrice-avgPrice); exclude open conditions",
+    "cutoff": "2026-10-20",
+    "clean_snapshot": {
+      "n": 325,
+      "shares": 18594.7936,
+      "pnl": 3994.845169,
+      "edge_c": 21.483676
+    },
+    "new_only": {
+      "n": 274,
+      "shares": 16185.7426,
+      "pnl": 3736.656693,
+      "edge_c": 23.0861
+    },
+    "clean_snapshot_by_band": {
+      "0.80-0.90": {"n": 59, "shares": 3536.792, "pnl": 509.651183, "edge_c": 14.409985},
+      "0.90-0.92": {"n": 24, "shares": 1480.6238, "pnl": 131.253517, "edge_c": 8.864744},
+      "0.92-0.95": {"n": 39, "shares": 2602.271, "pnl": 162.648433, "edge_c": 6.25025},
+      "0.90-0.95": {"n": 63, "shares": 4082.8948, "pnl": 293.90195, "edge_c": 7.198372},
+      "0.95-1.00": {"n": 89, "shares": 3398.5555, "pnl": 113.756699, "edge_c": 3.347207}
+    },
+    "new_only_by_band": {
+      "0.80-0.90": {"n": 51, "shares": 3286.8189, "pnl": 475.196399, "edge_c": 14.457639},
+      "0.90-0.92": {"n": 23, "shares": 1475.6238, "pnl": 130.823517, "edge_c": 8.865642},
+      "0.92-0.95": {"n": 35, "shares": 2275.8264, "pnl": 142.001478, "edge_c": 6.239557},
+      "0.90-0.95": {"n": 58, "shares": 3751.4502, "pnl": 272.824995, "edge_c": 7.272521},
+      "0.95-1.00": {"n": 62, "shares": 2122.4948, "pnl": 70.93238, "edge_c": 3.341934}
+    },
+    "limitation": "Refreshed open positions are incomplete; the last complete open snapshot is used only to exclude paired conditions. This is not a lifetime total."
+  },
+  "clean6_2x": {
+    "baseline": {"fills": 640, "buy_cost": 15303.45, "buy_sh": 19058.34, "total": 1322.5, "edge_c": 6.939, "merge_pnl": 37.04, "settle_pnl": 1285.47, "positive_windows": 5, "worst_maxdd": 427.42},
+    "qmax92": {"fills": 496, "buy_cost": 14853.31, "buy_sh": 18428.0, "total": 1322.55, "edge_c": 7.177, "merge_pnl": 35.27, "settle_pnl": 1287.28, "positive_windows": 5, "worst_maxdd": 427.06},
+    "qmax90": {"fills": 401, "buy_cost": 13305.7, "buy_sh": 16531.07, "total": 1211.99, "edge_c": 7.332, "merge_pnl": 31.27, "settle_pnl": 1180.72, "positive_windows": 5, "worst_maxdd": 320.16},
+    "tail0_rejected": {"fills": 640, "buy_cost": 17215.33, "buy_sh": 21146.4, "total": 1289.76, "edge_c": 6.099, "merge_pnl": 42.17, "settle_pnl": 1247.58, "positive_windows": 5, "worst_maxdd": 426.75}
+  },
+  "clean6_4x": {
+    "baseline": {"fills": 365, "buy_cost": 10656.76, "buy_sh": 13189.25, "total": 1021.12, "edge_c": 7.742, "merge_pnl": 23.6, "settle_pnl": 997.51, "positive_windows": 6, "worst_maxdd": 386.85},
+    "qmax92": {"fills": 304, "buy_cost": 10461.03, "buy_sh": 12924.72, "total": 1016.74, "edge_c": 7.867, "merge_pnl": 22.04, "settle_pnl": 994.7, "positive_windows": 6, "worst_maxdd": 386.61},
+    "qmax90": {"fills": 247, "buy_cost": 9379.4, "buy_sh": 11631.63, "total": 919.16, "edge_c": 7.902, "merge_pnl": 19.11, "settle_pnl": 900.05, "positive_windows": 5, "worst_maxdd": 294.51}
+  },
+  "oos_b22_b23": {
+    "baseline_2x": {"fills": 169, "total": 380.5, "edge_c": 8.692, "merge_pnl": 6.56, "settle_pnl": 373.95, "worst_maxdd": 130.49, "coverage": 0.999443},
+    "qmax92_2x": {"fills": 129, "total": 406.12, "edge_c": 9.765, "merge_pnl": 4.83, "settle_pnl": 401.3, "worst_maxdd": 130.9, "coverage": 1.0},
+    "qmax90_2x": {"fills": 91, "total": 376.75, "edge_c": 10.032, "merge_pnl": 3.89, "settle_pnl": 372.86, "worst_maxdd": 117.67, "coverage": 1.0},
+    "baseline_4x": {"fills": 97, "total": 300.83, "edge_c": 10.574, "merge_pnl": 3.55, "settle_pnl": 297.28, "worst_maxdd": 117.87, "coverage": 0.999443},
+    "qmax92_4x": {"fills": 78, "total": 315.02, "edge_c": 11.467, "merge_pnl": 3.28, "settle_pnl": 311.74, "worst_maxdd": 117.86, "coverage": 1.0},
+    "qmax90_4x": {"fills": 61, "total": 293.41, "edge_c": 11.787, "merge_pnl": 3.13, "settle_pnl": 290.27, "worst_maxdd": 110.04, "coverage": 1.0}
+  },
+  "partial_b24": {
+    "status": "not used",
+    "coverage": [0.2623, 0.3269],
+    "reason": "only 26-33% settlement coverage; negative totals are incomplete"
+  },
+  "audit": {"audited": 38, "failed": 0, "json": "audit.json", "log": "audit.log"},
+  "decision": "Keep b250_atcap3c unchanged. qmax92 is a neutral capital-efficiency watchlist (same clean-six total, fewer fills, higher unit edge, slightly better OOS); qmax90 is a lower-drawdown but lower-return control. No promotion, no restart, no real money."
+}

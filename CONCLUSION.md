@@ -1,5 +1,20 @@
 # CONCLUSION(工作稿)— 天气做市项目最终结论
 
+> **2026-10-28 19:xx CST 第十六轮：q 高价带 / 尾部复核：**
+> 先用刷新后的 target closed 做 clean single-leg NO（严格 0/1 结算值，
+> 不用被 MERGE/CONVERSION 污染的 realizedPnl）：近期 0.90–0.95
+> **63 行 / 4,082.89 股 / +$293.90 / +7.198c**；新增 delta 58 行
+> **+7.273c**，其中 0.92–0.95 **+6.240c**。所以目标数据没有转负，
+> 不能把砍高价带说成跟随目标。我们自己的 tape 上只做 `q_max_leg` 单变量：
+> 0.92 clean-six 2x **+$1,322.55 / 7.177c / 496 fills**，基线
+> **+$1,322.50 / 6.939c / 640**；4x +$1,016.74 vs +$1,021.12；OOS
+> 2x/4x **+$406.12 / +$315.02** vs **+$380.50 / +$300.83**。0.90
+> 降到 +$1,211.99，但最差 maxDD 从 $427.42 降到 $320.16，是风险换收益。
+> `q_tail_size=0` 反而把 0.92+ 从 5 股放大到 67 股，已否决。38/38
+> payload 审计 0 errors；**不改变主候选、不重启 PID 73832，qmax92 只进
+> post-gate efficiency watchlist。** 证据：
+> `data/research/end_horizon/q_premium_2026-10-28/`。
+
 > **2026-10-28 18:xx CST 第十五轮：真正双边 merge-first 的 edge ladder：**
 > 用已审计的 target-like 双边配对引擎复现旧 2c 基准（`--hedge-yes` 后
 > 420 fills / +$193.91 逐字段一致），再跑 clean-six：
