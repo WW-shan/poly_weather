@@ -62,7 +62,7 @@ operator authorization, account preflight and sign/probe checks.
 
 ## Verification performed
 
-- `python3 -m pytest -q`: **760 passed** after the pending-transaction and
+- `python3 -m pytest -q`: **762 passed** after the pending-transaction and
   merge-accounting hardening;
 - `python3 -m py_compile scripts/*.py`;
 - `bash -n deploy/preflight.sh`;
@@ -73,6 +73,8 @@ operator authorization, account preflight and sign/probe checks.
 - regression tests for a later pending merge not being masked by an older
   confirmation, wallet-activity merge amounts, and unledgered managed
   MERGE/REDEEM activity;
+- settlement revisions replace earlier partial snapshots, and an auto-redeem
+  without a ledger tx is only a warning when its settlement is already booked;
 - read-only 1K dry run and exact combined-live-preview parity.
 
 Fill-level live/paper parity is instrumented in

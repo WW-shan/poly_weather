@@ -810,11 +810,14 @@ def audit_live(ledger, *, positions, trades, open_orders=None, activities=None,
     activity_txs = {row['tx_hash'] for row in activity_rows if row['tx_hash']}
     known_conditions = set()
     ledger_txs = set()
+    settlement_conditions = set()
     for event in ledger.events():
         data = event.get('data') or {}
         cond = data.get('condition_id')
         if cond:
             known_conditions.add(str(cond).lower())
+        if event.get('kind') == 'settlement' and cond:
+            settlement_conditions.add(str(cond).lower())
         if event.get('kind', '').startswith(('merge_', 'redeem_')):
             tx = data.get('tx_hash')
             if tx:
@@ -826,9 +829,13 @@ def audit_live(ledger, *, positions, trades, open_orders=None, activities=None,
             cond = str(row.get('condition_id') or '').lower()
             tx = row.get('tx_hash')
             if cond and tx and cond in known_conditions and tx not in ledger_txs:
-                errors.append(
-                    f"wallet {row['activity_type']} activity missing from ledger: "
-                    f'{tx} {cond}')
+                message = (f"wallet {row['activity_type']} activity missing "
+                           f'from ledger: {tx} {cond}')
+                if (row['activity_type'] == 'REDEEM'
+                        and cond in settlement_conditions):
+                    warnings.append(message + ' (settlement already booked)')
+                else:
+                    errors.append(message)
     recovered_pending = []
     if recover_pending and activities is not None:
         recovered_pending = reconcile_pending_transactions(

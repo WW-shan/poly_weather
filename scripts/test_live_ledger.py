@@ -575,6 +575,37 @@ def test_unledgered_merge_activity_for_managed_condition_is_an_error():
                    for error in result['errors'])
 
 
+def test_unledgered_redeem_is_warning_when_settlement_is_booked():
+    with tempfile.TemporaryDirectory() as td:
+        ledger = ll.LiveLedger(os.path.join(td, 'ledger.jsonl'),
+                               wallet='0xw', profile='p')
+        ledger.append('order_intent', dict(condition_id='0xc', asset_id='T1'))
+        ledger.record_settlement('0xc', 4, 5, [], cycle=1)
+        result = ll.audit_live(
+            ledger, positions=[], trades=[], open_orders=[],
+            activities=[dict(type='REDEEM', transaction_hash='0xauto',
+                             condition_id='0xc', amount=5)],
+            managed_tokens={'T1'}, start_ts=0)
+        assert result['ok'], result
+        assert any('settlement already booked' in warning
+                   for warning in result['warnings'])
+
+
+def test_unledgered_redeem_without_settlement_is_an_error():
+    with tempfile.TemporaryDirectory() as td:
+        ledger = ll.LiveLedger(os.path.join(td, 'ledger.jsonl'),
+                               wallet='0xw', profile='p')
+        ledger.append('order_intent', dict(condition_id='0xc', asset_id='T1'))
+        result = ll.audit_live(
+            ledger, positions=[], trades=[], open_orders=[],
+            activities=[dict(type='REDEEM', transaction_hash='0xauto',
+                             condition_id='0xc', amount=5)],
+            managed_tokens={'T1'}, start_ts=0)
+        assert not result['ok'], result
+        assert any('activity missing from ledger' in error
+                   for error in result['errors'])
+
+
 def test_audit_prefers_wallet_actual_merge_pnl():
     with tempfile.TemporaryDirectory() as td:
         ledger = ll.LiveLedger(os.path.join(td, 'ledger.jsonl'),
