@@ -1709,7 +1709,9 @@ def merge_complete_sets(client, inv=None, cancel_first=False, ledger=None,
         mergeable_rows = _mergeable_rows(client, user=_funder(client))
         mergeable_inv = mergeable_inventory(
             client, tokens=tokens, rows=mergeable_rows)
-        cands = list(mergeable_inv)
+        cands = [cond for cond, pos in mergeable_inv.items()
+                 if min(float(pos.get('yes') or 0),
+                        float(pos.get('no') or 0)) > 0]
     except Exception as e:
         print("merge: MERGEABLE inventory failed:", type(e).__name__, str(e)[:120])
     if not cands:
@@ -1720,6 +1722,11 @@ def merge_complete_sets(client, inv=None, cancel_first=False, ledger=None,
                 client, tokens=tokens, rows=mergeable_rows)
         except Exception as e:
             print("merge: MERGEABLE listing failed:", type(e).__name__, str(e)[:120])
+    if mergeable_inv:
+        cands = [cond for cond in cands
+                 if cond not in mergeable_inv
+                 or min(float(mergeable_inv[cond].get('yes') or 0),
+                        float(mergeable_inv[cond].get('no') or 0)) > 0]
     for cond, pos in (inv or {}).items():
         if not str(cond).startswith('0x'):
             continue

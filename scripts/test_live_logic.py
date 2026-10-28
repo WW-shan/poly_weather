@@ -386,6 +386,17 @@ def test_merge_reuses_empty_mergeable_listing():
     assert c.position_calls == 1, c.position_calls
 
 
+def test_merge_skips_one_sided_mergeable_rows():
+    class C(FakeClient):
+        def list_positions(self, **kw):
+            return pag(dict(condition_id='0xc', asset_id='TY', outcome='Yes',
+                            current_size=10, avg_price=0.4))
+
+    c = C()
+    assert live.merge_complete_sets(c, {}) == 0
+    assert not any(call[0] == 'merge' for call in c.calls), c.calls
+
+
 def test_redeem_reuses_settlement_groups():
     class C:
         wallet = '0xw'
