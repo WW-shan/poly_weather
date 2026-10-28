@@ -1509,3 +1509,192 @@ resolution source 审计；这也解释了为什么我们把 Toronto 17C 缺 pri
 - <https://github.com/janneschoen/market-making-pm>
 - <https://github.com/RiekertQuant/polymarket-weather-bot-poc>
 - <https://github.com/spencerfletcher/market-maker>
+
+## 17. 第十轮外部复核：目标钱包的公开讨论与“多单=低风险”的反例
+
+这一轮专门核对一个直觉：目标地址下了非常多的单，即使单腿会归零，只要
+单数足够多，组合风险是不是自然就很小，merge 多是不是就可以替代 edge。
+公开讨论和目标的长期链上分布都说明，这个直觉只说对了一半：**分散能降低
+单笔下注的方差，但不能自动消除相关性、执行失败和残腿成本。**
+
+### 17.1 目标钱包被公开识别为一个天气 bot，但社区没有把它当成无风险套利
+
+Reddit 帖子 `Found a Polymarket bot making $209/day from weather markets`
+把目标地址 `0x496f76...` 直接贴了出来，并描述为约 17,332 次预测、
+120 天平均约 `$209/天`、主要买天气 YES/NO 的自动账户：
+
+- 原帖：<https://www.reddit.com/r/Polymarket/comments/1w2mx0d/found_a_polymarket_bot_making_209day_from_weather/>
+- 地址回复：<https://www.reddit.com/r/Polymarket/comments/1w2mx0d/found_a_polymarket_bot_making_209day_from_weather/p6tu9m3/>
+
+最有价值的不是收益截图，而是评论里的审计意见：
+
+> “The useful audit is not its win rate; it is whether the apparent edge
+> survives fees, spreads, partial fills, and the bot's own market impact.
+> I'd want realized vs. open PnL, max drawdown, fill timestamps against the
+> displayed book, and whether exits at the quoted price were actually
+> available at its size. ... a 17k-trade equity curve can also be very good
+> accounting.”
+
+来源：<https://www.reddit.com/r/Polymarket/comments/1w2mx0d/found_a_polymarket_bot_making_209day_from_weather/p6z5gwk/>
+
+这和我们的判断一致：**交易笔数多、UI PnL 平滑，不等于策略在真实成交、
+真实库存和真实结算下低风险。** 必须看 realized/open、max drawdown、
+逐笔时间戳、盘口可成交性、fee/spread 和 size impact。目标地址的链上
+历史正好提供了这种审计样本，而不是它的宣传数字。
+
+### 17.2 公开天气做市测试：wide spread 能赚钱，不等于专用天气模型能稳定赚钱
+
+Kacho（`@b00k13`）公开了另一个天气做市测试。他的 spread-farming 钱包
+曾赚约 `$1,200`，主要来自天气和 mentions 市场的宽价差；但把资金转到
+专用天气做市钱包 `@w34th3r` 后，前两周是 **-$280**，其中一天 **-$80**。
+他同时说天气市场“quite competitive”，并在评论中提到天气市场的结算机制
+和奖励池还可能变化。
+
+- 帖子：<https://www.reddit.com/r/PredictionsMarkets/comments/1va6usk/two_months_running_polymarket_bots_in_public_the/>
+- 评论（奖励/结算变化）：<https://www.reddit.com/r/PredictionsMarkets/comments/1va6usk/two_months_running_polymarket_bots_in_public_the/p0tpqjl/>
+
+这不是受控实验，也不是长期结论；但它是一个重要的现实校准：
+
+1. **宽 spread 本身不是 alpha。** 价差需要覆盖 fill 后的库存、补腿和
+   unwind 成本；把“能挂到宽价差”当成正期望，会把执行风险误当成收益。
+2. **天气做市有竞争和学习曲线。** 同一个作者的运动套利钱包可以赚钱，
+   不代表天气钱包一开始就能复制；市场结构、结算源和参与者都不同。
+3. **短样本可能为负，不能只看宣传的 win rate。** 我们的 `$5K` 回测也
+   有 b19 低 edge、b21 2x 负收益；aggregate 过线不等于每窗都过。
+
+### 17.3 5 分钟加密市场研究：split/merge 是库存工厂，不是免费收益
+
+一份公开的 7 个月、约 170 万根 K 线、4,600 个已结算 5 分钟窗口的研究，
+明确把“leaderboard 钱包如何赚钱”拆成 split/merge、maker rebate 和规模，
+而不是预测：
+
+- 帖子：<https://www.reddit.com/r/PredictionsMarkets/comments/1uoqskg/how_efficient_are_polymarkets_5min_crypto_markets/>
+
+作者的核心机制描述值得直接引用其含义：
+
+- `SPLIT` 是 `$1 -> 1 Up + 1 Down`，`MERGE` 是反向的库存转换；两者本身
+  不产生方向性观点，也不自动产生利润；
+- “split-sell”要求两边都作为 maker 成交；如果先卖出的恰好是后来获胜的
+  腿，留下的就是裸的亏损腿，MERGE 也不能把已经卖掉的赢家腿变回来；
+- merge 窗口会被更快的 bot 在毫秒级拿走；小资金没有库存、延迟和规模，
+  不能假设自己能稳定吃到这些窗口；
+- 作者观察到的大钱包收益来自 spread + rebate + split/merge + scale，
+  同时“pages of total losses”是库存成本的一部分。
+
+这份研究不是天气市场，不能把它的收益率外推到我们；但它精确说明了
+**merge 多并不等于风险低**。merge 只是把“两腿都存在”的库存换成现金；
+真正的风险在于首腿成交后、第二腿成交前的那段裸库存，以及最后没有
+配上的残腿。把 merge 比例做大，如果没有同时提高完成率和降低 unwind
+成本，只是把风险从“方向性归零”迁移到“执行失败/库存路径”。
+
+### 17.4 HN 的同一结论：先管未配对库存，再谈价差
+
+HN 双面套利讨论里，实战者把第一风险定义为 execution imbalance，而不是
+价格方向：一侧瞬间成交、另一侧深度不足时不成交，时间到后会变成全额
+方向风险；建议设置 naked-position tracker，在残腿平掉前停止新增配对。
+
+- 主帖：<https://news.ycombinator.com/item?id=47416315>
+- 评论：<https://news.ycombinator.com/item?id=47486268>
+
+这和目标地址的高完成率并不矛盾：目标不是“没有残腿”，而是用大量小单、
+快速补腿和选腿把残腿的分布压小；它的长期 `yes_only` 仍然大幅亏损。
+没有目标的成交速度、库存和规模，就不能把它的 merge 比例直接当成我们的
+风险上限。
+
+### 17.5 用目标自己的数据检验“单多=风险小”
+
+我们的权威目标快照（截至 2026-10-24，closed + open mark）给出更细的
+结构，而不是只看总收益：
+
+| 目标结构 | 条件数 | P&L |
+|---|---:|---:|
+| paired | 23,465 | **+$165,238** |
+| yes_only | 29,397 | **−$137,749** |
+| no_only | 4,122 | **+$5,995** |
+| 全部 | 56,984 | **+$33,484** |
+
+也就是说，目标确实靠大量小单分散，但它的未配对 YES 腿累计亏损
+**$137,749**，不是“归零也没关系”的小噪声。paired 条件内部再拆：
+
+- pair lock **+$79,595**；
+- residual **+$85,643**；
+
+residual 并不是零；目标在 cheap YES 上的选腿贡献了很大的正残差，同时也
+承担了 yes_only 的大额负残差。把它称为“纯 merge 年金”会漏掉一半的
+收益来源和大部分亏损来源。
+
+再看目标 8 个活动窗口的 clean 样本（`target_pair_selection_8w_2026-10-27`，
+这是已提交的保守样本）：
+
+| 指标 | 数值 |
+|---|---:|
+| 条件数 / 完成数 | 2,447 / 1,825 |
+| 完成率 | **74.58%** |
+| pair lock | **+$1,409.39** |
+| residual | **−$112.90** |
+| total | **+$1,296.49** |
+| pair cost ≤ 1 的配对（仅 paired） | 1,253 个，**+$3,445.63** |
+| pair cost > 1 的配对（仅 paired） | 572 个，**−$2,123.53** |
+
+这个表是关键：目标并不是“只要 merge 就赚”。它同一批配对里，
+pair cost > 1 的 572 个条件亏了 **$2,123.53**，把 pair cost ≤ 1 的
+利润吃掉一大块。**完成率和 pair cost 必须同时成立**；只看 merged/buy
+或只看 merge P&L，会把“配对数量”误当成“配对质量”。
+
+口径说明：上面两行只统计 **paired conditions**，合计为 paired P&L
+**+$1,322.10**；`all` total **+$1,296.49** 还包含未配对条件的净贡献
+**−$25.61**。因此不能用这两行直接反推所有条件的 total。
+
+最后看已提交快照里的 17 个活动窗口（不是完整钱包权益，也不是连续日期；
+部分窗口有缺失条件）：pair lock 合计约 **+$2,482**，residual 合计约
+**+$1,047**，total 约 **+$3,529**；窗口 total 从 **−$477** 到
+**+$1,038**，有 **5/17** 个窗口为负。即使目标有几千个条件、长期月度
+为正，日级路径仍然会有明显的负窗口。多单降低的是单笔下注方差，不是把
+组合方差变成零。
+
+数据口径：这段来自已提交的
+`data/snapshots/target_activity_econ_all_2026-10-23.json`，共 17 个采样
+窗口；窗口并非连续日历日，部分窗口有未决/缺失条件，因此只作为描述性
+现金流，不作为完整钱包权益或统计显著性证据。
+
+此前文档中的 65 窗口分析基于本地 `data/activity_windows/` 集合，未作为
+本轮可复现提交证据；17 窗口快照和 65 窗口样本不是同一个样本，不能把
+两者的绝对额相加或互相校验。
+
+### 17.6 结论：用户直觉中哪部分成立，哪部分不成立
+
+**成立的部分：**
+
+- 在每笔独立、每笔正期望、单笔 size 很小、且不会同时爆掉的条件下，
+  增加单数确实能把单笔归零的方差摊薄；
+- 目标的“大量小单 + 高完成率 + 严格 pair cost”是一种真实的风险管理
+  方式，不是单纯靠预测；
+- merge 能回收资本、降低持有到结算的库存，所以它是有价值的库存出口。
+
+**不成立的部分：**
+
+- 单数多不等于独立性；同一天、同一城市、同一天气事件、同一结算源、
+  同一模型偏差会让很多单同时错；
+- merge 多不等于完成率高；没有第二腿时，merge 帮不上忙；
+- merge 多不等于 pair cost 低；pair cost > 1 的“完成”会直接锁亏；
+- 目标也有未配对 YES 腿的 **−$137,749** 和负的日级窗口，不能把它的
+  UI 曲线当成无风险证明；
+- 降低 edge 去换 merge，只有在新完成率带来的 pair lock 足以覆盖
+  residual/unwind 成本时才成立；我们的 q-at-cap `/5K` 结果正是
+  merge 上升但 total/edge 不稳定，因此不晋级。
+
+因此，当前策略不应“为了 merge 而 merge”。正确的优化目标是：
+
+> **首腿质量 × 补腿完成率 × pair cost 控制 − 残腿/unwind 成本**
+
+这比“merge 比例”更接近目标真正的长期做法。主候选仍是 low85 at-cap 3c
+（`b250_atcap3c`）；q-at-cap 只保留为 watchlist，不上真钱、不上杠杆。
+
+### 17.7 本轮新增来源
+
+- <https://www.reddit.com/r/Polymarket/comments/1w2mx0d/found_a_polymarket_bot_making_209day_from_weather/>
+- <https://www.reddit.com/r/Polymarket/comments/1w2mx0d/found_a_polymarket_bot_making_209day_from_weather/p6z5gwk/>
+- <https://www.reddit.com/r/PredictionsMarkets/comments/1va6usk/two_months_running_polymarket_bots_in_public_the/>
+- <https://www.reddit.com/r/PredictionsMarkets/comments/1uoqskg/how_efficient_are_polymarkets_5min_crypto_markets/>
+- <https://news.ycombinator.com/item?id=47416315>
+- <https://news.ycombinator.com/item?id=47486268>

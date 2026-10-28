@@ -1,0 +1,82 @@
+[
+ {
+  "path": "data/research/end_horizon/continuous_carry_2026-10-28/b15_b16_2x.json",
+  "errors": [],
+  "rebuilt": {
+   "fills": 234,
+   "buy_sh": 7332.8525,
+   "buy_cost": 5799.114212725,
+   "realized": 640.647900275,
+   "merge_pnl": 18.983342647983218,
+   "settle_pnl": 621.6645576270167,
+   "residual_cost": 4470.028620563576,
+   "settled_cost": 5332.7070093729835,
+   "mark_pnl": 0.0,
+   "stale_mark_pnl": 0.0,
+   "unknown_cost": 0.0,
+   "max_inv": 4470.028620563576,
+   "max_event": 499.99561,
+   "cash": 8140.647900275,
+   "equity": {
+    "cash": 8140.647900275002,
+    "peak": 4.492216028002304,
+    "maxdd": 1211.0609506239966,
+    "min_eq": -1206.5687345959943,
+    "peak_last_mid": 640.647900275002,
+    "maxdd_last_mid": 179.56674836949833,
+    "min_eq_last_mid": -115.31863144899944,
+    "peak_cost": 640.647900275002,
+    "maxdd_cost": 0.3410400000000209,
+    "min_eq_cost": 0.0,
+    "fresh_book_coverage_min": 0.0,
+    "fresh_book_coverage_avg": 0.8061635119399447,
+    "fresh_book_coverage_end": 1.0,
+    "eq_end_last_mid": 640.647900275002,
+    "eq_end_cost": 640.647900275002,
+    "stale_book_cost_max": 3193.3929945798036,
+    "nobook_book_cost_max": 0.0,
+    "eq_mkt_end": 640.647900275
+   }
+  }
+ },
+ {
+  "path": "data/research/end_horizon/continuous_carry_2026-10-28/b15_b16_4x.json",
+  "errors": [],
+  "rebuilt": {
+   "fills": 143,
+   "buy_sh": 5695.670093000001,
+   "buy_cost": 4549.193736219998,
+   "realized": 615.48091078,
+   "merge_pnl": 12.223549846906572,
+   "settle_pnl": 603.2573609330934,
+   "residual_cost": 3611.2768980768637,
+   "settled_cost": 4237.341093066907,
+   "mark_pnl": 0.0,
+   "stale_mark_pnl": 0.0,
+   "unknown_cost": 0.0,
+   "max_inv": 3611.2768980768637,
+   "max_event": 499.99561,
+   "cash": 8115.480910780003,
+   "equity": {
+    "cash": 8115.480910779993,
+    "peak": 5.054172754499234,
+    "maxdd": 983.943681337503,
+    "min_eq": -978.8895085830038,
+    "peak_last_mid": 615.4809107799929,
+    "maxdd_last_mid": 191.942047100501,
+    "min_eq_last_mid": -101.37724904450101,
+    "peak_cost": 615.4809107799929,
+    "maxdd_cost": 0.21250000000031832,
+    "min_eq_cost": 0.0,
+    "fresh_book_coverage_min": 0.0,
+    "fresh_book_coverage_avg": 0.7975497852343205,
+    "fresh_book_coverage_end": 1.0,
+    "eq_end_last_mid": 615.4809107799929,
+    "eq_end_cost": 615.4809107799929,
+    "stale_book_cost_max": 2581.4205686334994,
+    "nobook_book_cost_max": 0.0,
+    "eq_mkt_end": 615.48091078
+   }
+  }
+ }
+]

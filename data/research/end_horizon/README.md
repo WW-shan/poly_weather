@@ -60,6 +60,23 @@
 > `target_qatcap_cycle_2026-10-28/README.md` and
 > `target_low90_cycle_2026-10-28/README.md`.
 >
+> **2026-10-28 `$5K` q-at-cap follow-up (watchlist):** the same q-at-cap
+> rule was rerun at the formal `$5K` size on clean-six and OOS.  Merge P&L
+> rises in every scope, but clean-six total deltas (+$84.58/+$60.94) have
+> t=1.43/1.31 and 95% CIs crossing zero; OOS 2x gains total but loses
+> 0.316c unit edge, and OOS 4x loses $7.09 and 0.569c edge.  All 16
+> payloads pass independent audit, but q-at-cap remains **not promoted**.
+> See `q_atcap_5k_2026-10-28/README.md`.
+>
+> **2026-10-28 continuous carry and cheap YES (both rejected):** continuous
+> b18..b23 inventory gives **+$1,066.46 / 6.788c** at 2x and
+> **+$706.13 / 6.785c** at 4x, slightly below the daily-window sums; 4/4
+> audit OK.  The standalone cheap YES 0.05-0.10 replay has only about 20%
+> completion and is negative in every scope (**-$4.88 to -$9.67**); 3/3
+> audit OK.  Neither changes the main candidate.  See
+> `continuous_carry_2026-10-28/README.md` and
+> `cheap_yes_diag_2026-10-28/README.md`.
+>
 > **2026-10-28 low90 b23 settlement correction:** the frozen cache missed
 > four b23 NO winners, all resolved before the cutoff.  With
 > `target_low90_cycle_2026-10-28/supplement_resolution_20261028/`, b23 is

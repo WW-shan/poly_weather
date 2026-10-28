@@ -1,0 +1,8 @@
+late-print audit: 32,082 keys from data/research/_frozen/tape_20261025T1850Z/gt.jsonl
+independent book evidence: conditions=203 marks=203 quotes=347 series=203
+[OK] data/research/end_horizon/continuous_carry_2026-10-28/b18_b23_2x.json
+[OK] data/research/end_horizon/continuous_carry_2026-10-28/b18_b23_4x.json
+audited=2 failed=0
+real 35.08
+user 34.31
+sys 0.73

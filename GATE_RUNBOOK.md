@@ -27,6 +27,22 @@
 > aggregate 过线不代表每窗都过。12/12 独立审计 0 errors。**仍
 > NO-GO；不重启 PID 73832、不改参数、不上真钱。**
 
+> **2026-10-28 11:4x CST `$5K` q-at-cap（watchlist，不晋级）：** 只把
+> q sleeve 的 held-NO 补腿抬到 at-cap 3c。clean-six 2×
+> **+$1,408.73 / 7.126c / 693 fills / merge +$44.65 / worst maxDD
+> $440.19**，4× **+$1,082.41 / 7.910c / merge +$32.55 / worst maxDD
+> $385.99**；相对 baseline +$84.58/+$60.94，但逐窗 t 仅
+> **1.43/1.31**、95% CI 跨零。OOS 2× **+$394.04 / 8.376c**（edge 低于
+> baseline 8.692c），OOS 4× **+$293.74 / 10.005c**（低于 baseline
+> +$300.83 / 10.574c）。merge P&L 虽四个 scope 都上升，但 total/edge
+> 不稳、clean-six 2× maxDD 反而增加，**q-at-cap 不晋级，主候选保持
+> low85 at-cap 3c（b250_atcap3c）**。16/16 payload 独立审计 0 errors。
+> 第十轮外部复核（Reddit/HN/公开 5 分钟 split-merge 研究）也支持
+> “merge 是库存出口，不是风险归零按钮”；目标自己的 yes_only 累计亏损
+> **−$137,749**、8 窗 pair cost > 1 的 572 个条件亏损
+> **−$2,123.53**。不因“更多单/更多 merge”放宽 gate；不新增 delay、
+> fraction、hold 或 merge-heavy 臂，不改 PID 73832，不上真钱、不上杠杆。
+
 > **2026-10-28 05:5x CST 审计对象修正：** `final_audit.py` 的 B
 > fill/ledger 检查原先仍指向旧 s150，`--symmetric-only` 报出的
 > 124 fills 不是当前 `b250_atcap3c` 的证据。现已从

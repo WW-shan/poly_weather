@@ -3,6 +3,43 @@
 Polymarket 天气预测市场的量化研究。参考账户
 `0x496f76BD5Cf4c2819C710aE90Ed1C84B2dc6FA5D`。
 
+> **2026-10-28 11:4x CST `$5K` q-at-cap 与第十轮外部复核：** 只改 q
+> sleeve 的 held-NO 补腿为 at-cap 3c，其余参数和冻结输入不变。`$5K`
+> clean-six 2× 为 **+$1,408.73 / 7.126c / 693 fills / merge +$44.65**，
+> 4× 为 **+$1,082.41 / 7.910c / 406 fills / merge +$32.55**；相对
+> baseline **+$84.58 / +$60.94**，但逐窗 t 仅 **1.43/1.31**、95% CI
+> 跨零。OOS 2× **+$394.04 / 8.376c**（edge 低于 baseline 8.692c），
+> OOS 4× **+$293.74 / 10.005c**（低于 baseline +$300.83 / 10.574c）。
+> merge P&L 四个 scope 都上升，但 total/edge 不稳、clean-six 2× 的
+> worst maxDD 还增加 **$12.76**；**q-at-cap 只留 watchlist，不晋级**。
+> 16/16 payload 独立审计 0 errors。证据：
+> `data/research/end_horizon/q_atcap_5k_2026-10-28/`。
+>
+> 第十轮外部复核补上了目标钱包的公开讨论：Reddit 帖子直接贴出目标
+> `0x496f76...`，称其约 17,332 次预测、120 天平均 `$209/天`，社区强调
+> 要看 realized/open PnL、drawdown、逐笔时间戳和 size impact，而不是
+> win rate。Kacho 的专用天气做市钱包前两周约 **−$280**；公开 5 分钟
+> 加密研究把大钱包收益拆成 split/merge + maker rebate + scale，并指出
+> 两腿不同步会留下裸亏腿、merge 窗口会被毫秒级 bot 抢走。目标自己的
+> 长期数据也显示 paired **+$165,238**，但 yes_only **−$137,749**，
+> 8 窗口 pair cost > 1 的 572 个条件亏 **−$2,123.53**。因此“单多/merge 多
+> = 风险小”只在独立、正期望、完成率和 pair cost 都受控时成立；**merge
+> 是库存出口，不是风险归零按钮**。完整材料：
+> `data/research/end_horizon/external_views_2026-10-28.md` 第 17 节。
+>
+> 另两条“更像目标”的路径也已收口：连续持仓（b18..b23 2×
+> **+$1,066.46 / 6.788c**）没有优于逐日相加（+$1,107.87 / 6.733c），
+> 4/4 审计 0 errors，不新增连续库存臂；cheap YES 0.05–0.10 的 standalone
+> replay 完成率只有约 20%，b18..b23 2× **−$9.67 / −1.171c**、4×
+> **−$8.90 / −1.664c**，3/3 审计 0 errors，**否决**。
+>
+> 当前 atcap paper（PID 73832，11:43 CST cycle 1478）为 **65 fills /
+> 24 positions / cash −$808.03 / eq_mkt −$67.55 / eq_last_mid −$17.08 /
+> realized $0.19 / merged sets 8 / book_cov 0.8878**；未重启、未改参数。
+> 主候选仍是 **low85 at-cap 3c（`b250_atcap3c`）**，当前 **NO-GO：不上
+> 真钱、不上杠杆**；继续等 72h（`2026-10-30T15:26:42Z`）和 120h
+> （`2026-11-01T15:26:42Z`）paper gate。
+
 > **2026-10-28 05:xx CST 审计对象修正、补腿延迟否决、第五轮外部检索：**
 > `final_audit.py` 原先仍把旧 s150 当成 B 审计对象，已改为从
 > `live_combined.PAPER_STATES['b250_atcap3c']` 派生并加回归断言；修正后

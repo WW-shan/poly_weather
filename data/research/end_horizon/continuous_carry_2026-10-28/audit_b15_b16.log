@@ -1,0 +1,5 @@
+late-print audit: 32,082 keys from data/research/_frozen/tape_20261025T1850Z/gt.jsonl
+independent book evidence: conditions=78 marks=78 quotes=149 series=78
+[OK] data/research/end_horizon/continuous_carry_2026-10-28/b15_b16_2x.json
+[OK] data/research/end_horizon/continuous_carry_2026-10-28/b15_b16_4x.json
+audited=2 failed=0
