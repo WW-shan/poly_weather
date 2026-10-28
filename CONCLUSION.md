@@ -2048,3 +2048,11 @@ OOS 2× 的 merge-first total 略高、maxDD 明显更低（$38.87 vs $130.49）
 **决策：不晋级 merge-first；不改主候选、不重启 PID 73832。**
 merge-first 3c 只保留为“低回撤 OOS”观察项；纯 merge-first 明确亏损，
 edge 仍然是必要的。证据：`merge_first_2026-10-28/`。
+
+同一轮 10-27 cohort 已自然结算到 **235/235（100%）**，`CONCLUSION_READY`
+的 symmetric-only 门已刷新为 **true**；最新 `final_audit.py
+--symmetric-only` 只剩 **120h forward gate** 未过，ledger、fills
+（110 笔 / 0 violations）、51 arms、frozen profile、paper config、
+conclusion-ready、supervision 全部 PASS。当前 paper 快照约 **110 fills /
+38 positions**，realized **+$2.63**，eq_mkt **-$158.30**（部分缺新鲜盘口），
+eq_wx **-$84.26**；仍 **NO-GO**。

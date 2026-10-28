@@ -2998,6 +2998,9 @@ post-fix clean-six 为 **+$1,322.50 / 6.939c（2×）**、**+$1,021.12 /
 - merge-first 3c 只作低回撤 OOS 观察项；纯 0c merge 明确亏损。
 - 目标 mid-band 0.50–0.70 关闭。
 - 继续等 72h/120h paper gate；当前仍 **NO-GO，不上真钱、不上杠杆**。
+- 10-27 cohort 已 **235/235（100%）** 结算，`CONCLUSION_READY`
+  symmetric-only 已为 **true**；最新总审计只剩 **120h forward gate**，
+  ledger/fills/arms/frozen profile/paper config/supervision 全 PASS。
 
 ## 之后要做（按顺序）
 
