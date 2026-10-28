@@ -1,0 +1,818 @@
+{
+ "audit": {
+  "four_x": "16/16 OK",
+  "oos_baseline": "4/4 OK",
+  "two_x": "25/25 OK"
+ },
+ "experiment": "cap_fraction_2026-10-28-corrected",
+ "inputs": {
+  "mid_hist_mode": "cycle",
+  "pyes_file": "data/research/_frozen/tape_20261025T1850Z/pyes_ledger.jsonl",
+  "resolution": "data/research/_frozen/resolution_20261026T2042Z/",
+  "settle_cutoff": "2026-10-26T20:42:00Z",
+  "tape": "data/research/_frozen/tape_20261025T1850Z/",
+  "windows": [
+   "b15",
+   "b16",
+   "b18",
+   "b19",
+   "b20",
+   "b21",
+   "b22",
+   "b23"
+  ]
+ },
+ "question": "Does paying less than the full at-cap completion price improve merge/edge?",
+ "variants": {
+  "frac25_2x": {
+   "scopes": {
+    "all8": {
+     "baseline": {
+      "buy_sh": 23757.307158999996,
+      "edge_c": 7.32824041114213,
+      "fills": 849,
+      "maxdd_last_mid": 426.9908760345006,
+      "maxdd_mkt": 1128.1010898370025,
+      "merge_buy_pct": 4.548788849541852,
+      "merge_pnl": 44.40434627407985,
+      "merged_shares": 1080.669739,
+      "min_settlement_coverage": 1.0,
+      "resid_no_sh": 21495.049708,
+      "resid_yes_sh": 100.91797299999999,
+      "residual_shares": 21595.967681,
+      "settle_pnl": 1696.5882375509202,
+      "total": 1740.992583825,
+      "worst_event_pnl": -200.0
+     },
+     "ci95": [
+      -0.14434664975896982,
+      8.269432219758936
+     ],
+     "delta_total": 32.500342279999586,
+     "mean_delta": 4.062542784999984,
+     "n_windows": 8,
+     "per_window_delta": [
+      13.118332320000093,
+      6.865533199999845,
+      0.5535899999999856,
+      0.0,
+      8.997726539999974,
+      0.0,
+      0.0,
+      2.965160219999973
+     ],
+     "positive_windows": 5,
+     "variant": {
+      "buy_sh": 23431.992994,
+      "edge_c": 7.568681531097762,
+      "fills": 823,
+      "maxdd_last_mid": 426.9908760345006,
+      "maxdd_mkt": 1128.1010898370025,
+      "merge_buy_pct": 3.3089612744359296,
+      "merge_pnl": 30.595547346043762,
+      "merged_shares": 775.355574,
+      "min_settlement_coverage": 1.0,
+      "resid_no_sh": 21800.363873000002,
+      "resid_yes_sh": 80.91797299999999,
+      "residual_shares": 21881.281845999998,
+      "settle_pnl": 1742.8973787589562,
+      "total": 1773.4929261049997,
+      "worst_event_pnl": -200.0
+     }
+    },
+    "clean6": {
+     "baseline": {
+      "buy_sh": 19251.675235,
+      "edge_c": 7.0625594658126385,
+      "fills": 662,
+      "maxdd_last_mid": 426.9908760345006,
+      "maxdd_mkt": 1128.1010898370025,
+      "merge_buy_pct": 4.813090729452044,
+      "merge_pnl": 37.73879507947716,
+      "merged_shares": 926.600596,
+      "min_settlement_coverage": 1.0,
+      "resid_no_sh": 17310.507648,
+      "resid_yes_sh": 87.96639499999999,
+      "residual_shares": 17398.474043,
+      "settle_pnl": 1321.922216557523,
+      "total": 1359.661011637,
+      "worst_event_pnl": -200.0
+     },
+     "ci95": [
+      -0.9224381114688205,
+      10.767498798135453
+     ],
+     "delta_total": 29.53518205999967,
+     "mean_delta": 4.9225303433333165,
+     "n_windows": 6,
+     "per_window_delta": [
+      13.118332320000093,
+      6.865533199999845,
+      0.5535899999999856,
+      0.0,
+      8.997726539999974,
+      0.0
+     ],
+     "positive_windows": 4,
+     "variant": {
+      "buy_sh": 18987.598331,
+      "edge_c": 7.3163344277666535,
+      "fills": 645,
+      "maxdd_last_mid": 426.9908760345006,
+      "maxdd_mkt": 1128.1010898370025,
+      "merge_buy_pct": 3.568243230076363,
+      "merge_pnl": 26.862516676624885,
+      "merged_shares": 677.523692,
+      "min_settlement_coverage": 1.0,
+      "resid_no_sh": 17559.584552,
+      "resid_yes_sh": 72.96639499999999,
+      "residual_shares": 17632.550947,
+      "settle_pnl": 1362.333677020375,
+      "total": 1389.1961936969997,
+      "worst_event_pnl": -200.0
+     }
+    },
+    "oos": {
+     "baseline": {
+      "buy_sh": 4505.631923999999,
+      "edge_c": 8.463442611829292,
+      "fills": 187,
+      "maxdd_last_mid": 129.74517612250062,
+      "maxdd_mkt": 737.9649650420041,
+      "merge_buy_pct": 3.41947912299105,
+      "merge_pnl": 6.665551194602694,
+      "merged_shares": 154.06914299999997,
+      "min_settlement_coverage": 1.0,
+      "resid_no_sh": 4184.54206,
+      "resid_yes_sh": 12.951578000000001,
+      "residual_shares": 4197.493638,
+      "settle_pnl": 374.66602099339724,
+      "total": 381.3315721879999,
+      "worst_event_pnl": -75.88430786
+     },
+     "ci95": [
+      -4.896447247586898,
+      7.861607467586871
+     ],
+     "delta_total": 2.9651602200000298,
+     "mean_delta": 1.4825801099999865,
+     "n_windows": 2,
+     "per_window_delta": [
+      0.0,
+      2.965160219999973
+     ],
+     "positive_windows": 1,
+     "variant": {
+      "buy_sh": 4444.394662999999,
+      "edge_c": 8.646773330174886,
+      "fills": 178,
+      "maxdd_last_mid": 129.74517612250062,
+      "maxdd_mkt": 760.6184353220023,
+      "merge_buy_pct": 2.2012420007264324,
+      "merge_pnl": 3.733030669418877,
+      "merged_shares": 97.83188199999998,
+      "min_settlement_coverage": 1.0,
+      "resid_no_sh": 4240.779321,
+      "resid_yes_sh": 7.951578000000001,
+      "residual_shares": 4248.730899,
+      "settle_pnl": 380.563701738581,
+      "total": 384.2967324079999,
+      "worst_event_pnl": -75.88430786
+     }
+    }
+   }
+  },
+  "frac25_4x": {
+   "scopes": {
+    "all8": {
+     "baseline": {
+      "buy_sh": 16314.001832,
+      "edge_c": 8.312018894475996,
+      "fills": 489,
+      "maxdd_last_mid": 386.6968086310028,
+      "maxdd_mkt": 786.4965093860046,
+      "merge_buy_pct": 3.8040014485147324,
+      "merge_pnl": 26.711799381923967,
+      "merged_shares": 620.5848659999999,
+      "min_settlement_coverage": 1.0,
+      "resid_no_sh": 15055.95016,
+      "resid_yes_sh": 16.88194,
+      "residual_shares": 15072.8321,
+      "settle_pnl": 1329.3111153390757,
+      "total": 1356.022914721,
+      "worst_event_pnl": -166.71035388
+     },
+     "ci95": [
+      -6.3256249915492,
+      6.11032554104916
+     ],
+     "delta_total": -0.8611978020001061,
+     "mean_delta": -0.10764972525002037,
+     "n_windows": 8,
+     "per_window_delta": [
+      12.218332319999945,
+      -12.245866800000101,
+      2.6969227999999816,
+      0.0,
+      4.340499999999992,
+      0.0,
+      0.0,
+      -7.87108612199998
+     ],
+     "positive_windows": 3,
+     "variant": {
+      "buy_sh": 15974.789091999999,
+      "edge_c": 8.48312743983362,
+      "fills": 465,
+      "maxdd_last_mid": 386.6968086310028,
+      "maxdd_mkt": 786.4965093860046,
+      "merge_buy_pct": 2.2977114557576033,
+      "merge_pnl": 15.86139697625713,
+      "merged_shares": 367.054559,
+      "min_settlement_coverage": 1.0,
+      "resid_no_sh": 15230.679973999999,
+      "resid_yes_sh": 10.0,
+      "residual_shares": 15240.679973999999,
+      "settle_pnl": 1339.3003199427424,
+      "total": 1355.161716919,
+      "worst_event_pnl": -166.71035388
+     }
+    },
+    "clean6": {
+     "baseline": {
+      "buy_sh": 13431.806378000001,
+      "edge_c": 7.834702544660221,
+      "fills": 385,
+      "maxdd_last_mid": 386.6968086310028,
+      "maxdd_mkt": 786.4965093860046,
+      "merge_buy_pct": 4.104642290727338,
+      "merge_pnl": 23.154276626906565,
+      "merged_shares": 551.327605,
+      "min_settlement_coverage": 1.0,
+      "resid_no_sh": 12312.269228000001,
+      "resid_yes_sh": 16.88194,
+      "residual_shares": 12329.151168,
+      "settle_pnl": 1029.1877994640934,
+      "total": 1052.342076091,
+      "worst_event_pnl": -166.71035388
+     },
+     "ci95": [
+      -7.189996791104125,
+      9.526626231104064
+     ],
+     "delta_total": 7.009888319999845,
+     "mean_delta": 1.1683147199999695,
+     "n_windows": 6,
+     "per_window_delta": [
+      12.218332319999945,
+      -12.245866800000101,
+      2.6969227999999816,
+      0.0,
+      4.340499999999992,
+      0.0
+     ],
+     "positive_windows": 3,
+     "variant": {
+      "buy_sh": 13143.631392,
+      "edge_c": 8.059811880115452,
+      "fills": 367,
+      "maxdd_last_mid": 386.6968086310028,
+      "maxdd_mkt": 786.4965093860046,
+      "merge_buy_pct": 2.693582530133085,
+      "merge_pnl": 15.438262690542842,
+      "merged_shares": 354.034559,
+      "min_settlement_coverage": 1.0,
+      "resid_no_sh": 12425.562274,
+      "resid_yes_sh": 10.0,
+      "residual_shares": 12435.562274,
+      "settle_pnl": 1043.9137017204569,
+      "total": 1059.351964411,
+      "worst_event_pnl": -166.71035388
+     }
+    },
+    "oos": {
+     "baseline": {
+      "buy_sh": 2882.1954539999997,
+      "edge_c": 10.536441524413007,
+      "fills": 104,
+      "maxdd_last_mid": 117.49939436100107,
+      "maxdd_mkt": 463.1603430879994,
+      "merge_buy_pct": 2.4029342251540444,
+      "merge_pnl": 3.557522755017402,
+      "merged_shares": 69.25726099999999,
+      "min_settlement_coverage": 1.0,
+      "resid_no_sh": 2743.680932,
+      "resid_yes_sh": 0.0,
+      "residual_shares": 2743.680932,
+      "settle_pnl": 300.1233158749826,
+      "total": 303.68083863,
+      "worst_event_pnl": -31.08
+     },
+     "ci95": [
+      -20.868818156050597,
+      12.997732034050618
+     ],
+     "delta_total": -7.871086122000008,
+     "mean_delta": -3.93554306099999,
+     "n_windows": 2,
+     "per_window_delta": [
+      0.0,
+      -7.87108612199998
+     ],
+     "positive_windows": 0,
+     "variant": {
+      "buy_sh": 2831.1576999999997,
+      "edge_c": 10.448367200032694,
+      "fills": 98,
+      "maxdd_last_mid": 117.49939436100107,
+      "maxdd_mkt": 486.805163209999,
+      "merge_buy_pct": 0.4598825420427834,
+      "merge_pnl": 0.4231342857142866,
+      "merged_shares": 13.02,
+      "min_settlement_coverage": 1.0,
+      "resid_no_sh": 2805.1177,
+      "resid_yes_sh": 0.0,
+      "residual_shares": 2805.1177,
+      "settle_pnl": 295.38661822228573,
+      "total": 295.809752508,
+      "worst_event_pnl": -31.08
+     }
+    }
+   }
+  },
+  "frac50_2x": {
+   "scopes": {
+    "all8": {
+     "baseline": {
+      "buy_sh": 23757.307158999996,
+      "edge_c": 7.32824041114213,
+      "fills": 849,
+      "maxdd_last_mid": 426.9908760345006,
+      "maxdd_mkt": 1128.1010898370025,
+      "merge_buy_pct": 4.548788849541852,
+      "merge_pnl": 44.40434627407985,
+      "merged_shares": 1080.669739,
+      "min_settlement_coverage": 1.0,
+      "resid_no_sh": 21495.049708,
+      "resid_yes_sh": 100.91797299999999,
+      "residual_shares": 21595.967681,
+      "settle_pnl": 1696.5882375509202,
+      "total": 1740.992583825,
+      "worst_event_pnl": -200.0
+     },
+     "ci95": [
+      -1.0780872604034641,
+      7.385534805403481
+     ],
+     "delta_total": 25.22979017999978,
+     "mean_delta": 3.1537237725000082,
+     "n_windows": 8,
+     "per_window_delta": [
+      13.118332320000093,
+      0.379511100000002,
+      0.3690599999999904,
+      0.0,
+      8.997726539999974,
+      0.0,
+      0.0,
+      2.365160220000007
+     ],
+     "positive_windows": 5,
+     "variant": {
+      "buy_sh": 23501.464104,
+      "edge_c": 7.515371664458918,
+      "fills": 830,
+      "maxdd_last_mid": 426.9908760345006,
+      "maxdd_mkt": 1128.1010898370025,
+      "merge_buy_pct": 3.5096821217177396,
+      "merge_pnl": 33.43994216404262,
+      "merged_shares": 824.826684,
+      "min_settlement_coverage": 1.0,
+      "resid_no_sh": 21750.892763000003,
+      "resid_yes_sh": 100.91797299999999,
+      "residual_shares": 21851.810736,
+      "settle_pnl": 1732.7824318409575,
+      "total": 1766.222374005,
+      "worst_event_pnl": -200.0
+     }
+    },
+    "clean6": {
+     "baseline": {
+      "buy_sh": 19251.675235,
+      "edge_c": 7.0625594658126385,
+      "fills": 662,
+      "maxdd_last_mid": 426.9908760345006,
+      "maxdd_mkt": 1128.1010898370025,
+      "merge_buy_pct": 4.813090729452044,
+      "merge_pnl": 37.73879507947716,
+      "merged_shares": 926.600596,
+      "min_settlement_coverage": 1.0,
+      "resid_no_sh": 17310.507648,
+      "resid_yes_sh": 87.96639499999999,
+      "residual_shares": 17398.474043,
+      "settle_pnl": 1321.922216557523,
+      "total": 1359.661011637,
+      "worst_event_pnl": -200.0
+     },
+     "ci95": [
+      -2.239624376611238,
+      9.861167696611258
+     ],
+     "delta_total": 22.864629959999775,
+     "mean_delta": 3.8107716600000097,
+     "n_windows": 6,
+     "per_window_delta": [
+      13.118332320000093,
+      0.379511100000002,
+      0.3690599999999904,
+      0.0,
+      8.997726539999974,
+      0.0
+     ],
+     "positive_windows": 4,
+     "variant": {
+      "buy_sh": 19052.069441,
+      "edge_c": 7.256564153717646,
+      "fills": 651,
+      "maxdd_last_mid": 426.9908760345006,
+      "maxdd_mkt": 1128.1010898370025,
+      "merge_buy_pct": 3.815831158139227,
+      "merge_pnl": 29.767153604623743,
+      "merged_shares": 726.9948019999999,
+      "min_settlement_coverage": 1.0,
+      "resid_no_sh": 17510.113442,
+      "resid_yes_sh": 87.96639499999999,
+      "residual_shares": 17598.079837,
+      "settle_pnl": 1352.7584879923763,
+      "total": 1382.5256415969998,
+      "worst_event_pnl": -200.0
+     }
+    },
+    "oos": {
+     "baseline": {
+      "buy_sh": 4505.631923999999,
+      "edge_c": 8.463442611829292,
+      "fills": 187,
+      "maxdd_last_mid": 129.74517612250062,
+      "maxdd_mkt": 737.9649650420041,
+      "merge_buy_pct": 3.41947912299105,
+      "merge_pnl": 6.665551194602694,
+      "merged_shares": 154.06914299999997,
+      "min_settlement_coverage": 1.0,
+      "resid_no_sh": 4184.54206,
+      "resid_yes_sh": 12.951578000000001,
+      "residual_shares": 4197.493638,
+      "settle_pnl": 374.66602099339724,
+      "total": 381.3315721879999,
+      "worst_event_pnl": -75.88430786
+     },
+     "ci95": [
+      -3.9056514286169532,
+      6.27081164861696
+     ],
+     "delta_total": 2.365160220000007,
+     "mean_delta": 1.1825801100000035,
+     "n_windows": 2,
+     "per_window_delta": [
+      0.0,
+      2.365160220000007
+     ],
+     "positive_windows": 1,
+     "variant": {
+      "buy_sh": 4449.394662999999,
+      "edge_c": 8.623571552299495,
+      "fills": 179,
+      "maxdd_last_mid": 129.74517612250062,
+      "maxdd_mkt": 758.7184353220026,
+      "merge_buy_pct": 2.198768358616157,
+      "merge_pnl": 3.672788559418878,
+      "merged_shares": 97.83188199999998,
+      "min_settlement_coverage": 1.0,
+      "resid_no_sh": 4240.779321,
+      "resid_yes_sh": 12.951578000000001,
+      "residual_shares": 4253.730899,
+      "settle_pnl": 380.02394384858104,
+      "total": 383.6967324079999,
+      "worst_event_pnl": -75.88430786
+     }
+    }
+   }
+  },
+  "frac50_4x": {
+   "scopes": {
+    "all8": {
+     "baseline": {
+      "buy_sh": 16314.001832,
+      "edge_c": 8.312018894475996,
+      "fills": 489,
+      "maxdd_last_mid": 386.6968086310028,
+      "maxdd_mkt": 786.4965093860046,
+      "merge_buy_pct": 3.8040014485147324,
+      "merge_pnl": 26.711799381923967,
+      "merged_shares": 620.5848659999999,
+      "min_settlement_coverage": 1.0,
+      "resid_no_sh": 15055.95016,
+      "resid_yes_sh": 16.88194,
+      "residual_shares": 15072.8321,
+      "settle_pnl": 1329.3111153390757,
+      "total": 1356.022914721,
+      "worst_event_pnl": -166.71035388
+     },
+     "ci95": [
+      -3.3805413509385716,
+      5.9607317754385605
+     ],
+     "delta_total": 10.32076169800007,
+     "mean_delta": 1.2900952122499945,
+     "n_windows": 8,
+     "per_window_delta": [
+      12.218332319999945,
+      0.379511100000002,
+      1.253504399999997,
+      0.0,
+      4.340499999999992,
+      0.0,
+      0.0,
+      -7.87108612199998
+     ],
+     "positive_windows": 4,
+     "variant": {
+      "buy_sh": 16108.184642,
+      "edge_c": 8.48229460231314,
+      "fills": 477,
+      "maxdd_last_mid": 386.6968086310028,
+      "maxdd_mkt": 786.4965093860046,
+      "merge_buy_pct": 2.5853323528100143,
+      "merge_pnl": 18.79321123262085,
+      "merged_shares": 416.450109,
+      "min_settlement_coverage": 1.0,
+      "resid_no_sh": 15265.284423999998,
+      "resid_yes_sh": 10.0,
+      "residual_shares": 15275.284423999998,
+      "settle_pnl": 1347.5504651863787,
+      "total": 1366.343676419,
+      "worst_event_pnl": -166.71035388
+     }
+    },
+    "clean6": {
+     "baseline": {
+      "buy_sh": 13431.806378000001,
+      "edge_c": 7.834702544660221,
+      "fills": 385,
+      "maxdd_last_mid": 386.6968086310028,
+      "maxdd_mkt": 786.4965093860046,
+      "merge_buy_pct": 4.104642290727338,
+      "merge_pnl": 23.154276626906565,
+      "merged_shares": 551.327605,
+      "min_settlement_coverage": 1.0,
+      "resid_no_sh": 12312.269228000001,
+      "resid_yes_sh": 16.88194,
+      "residual_shares": 12329.151168,
+      "settle_pnl": 1029.1877994640934,
+      "total": 1052.342076091,
+      "worst_event_pnl": -166.71035388
+     },
+     "ci95": [
+      -1.9940588417443608,
+      8.058008115077673
+     ],
+     "delta_total": 18.19184782000002,
+     "mean_delta": 3.031974636666656,
+     "n_windows": 6,
+     "per_window_delta": [
+      12.218332319999945,
+      0.379511100000002,
+      1.253504399999997,
+      0.0,
+      4.340499999999992,
+      0.0
+     ],
+     "positive_windows": 4,
+     "variant": {
+      "buy_sh": 13277.026942,
+      "edge_c": 8.063054542161973,
+      "fills": 379,
+      "maxdd_last_mid": 386.6968086310028,
+      "maxdd_mkt": 786.4965093860046,
+      "merge_buy_pct": 3.038557583428605,
+      "merge_pnl": 18.37007694690656,
+      "merged_shares": 403.430109,
+      "min_settlement_coverage": 1.0,
+      "resid_no_sh": 12460.166723999999,
+      "resid_yes_sh": 10.0,
+      "residual_shares": 12470.166723999999,
+      "settle_pnl": 1052.1638469640932,
+      "total": 1070.533923911,
+      "worst_event_pnl": -166.71035388
+     }
+    },
+    "oos": {
+     "baseline": {
+      "buy_sh": 2882.1954539999997,
+      "edge_c": 10.536441524413007,
+      "fills": 104,
+      "maxdd_last_mid": 117.49939436100107,
+      "maxdd_mkt": 463.1603430879994,
+      "merge_buy_pct": 2.4029342251540444,
+      "merge_pnl": 3.557522755017402,
+      "merged_shares": 69.25726099999999,
+      "min_settlement_coverage": 1.0,
+      "resid_no_sh": 2743.680932,
+      "resid_yes_sh": 0.0,
+      "residual_shares": 2743.680932,
+      "settle_pnl": 300.1233158749826,
+      "total": 303.68083863,
+      "worst_event_pnl": -31.08
+     },
+     "ci95": [
+      -20.868818156050597,
+      12.997732034050618
+     ],
+     "delta_total": -7.871086122000008,
+     "mean_delta": -3.93554306099999,
+     "n_windows": 2,
+     "per_window_delta": [
+      0.0,
+      -7.87108612199998
+     ],
+     "positive_windows": 0,
+     "variant": {
+      "buy_sh": 2831.1576999999997,
+      "edge_c": 10.448367200032694,
+      "fills": 98,
+      "maxdd_last_mid": 117.49939436100107,
+      "maxdd_mkt": 486.805163209999,
+      "merge_buy_pct": 0.4598825420427834,
+      "merge_pnl": 0.4231342857142866,
+      "merged_shares": 13.02,
+      "min_settlement_coverage": 1.0,
+      "resid_no_sh": 2805.1177,
+      "resid_yes_sh": 0.0,
+      "residual_shares": 2805.1177,
+      "settle_pnl": 295.38661822228573,
+      "total": 295.809752508,
+      "worst_event_pnl": -31.08
+     }
+    }
+   }
+  },
+  "frac75_2x": {
+   "scopes": {
+    "all8": {
+     "baseline": {
+      "buy_sh": 23757.307158999996,
+      "edge_c": 7.32824041114213,
+      "fills": 849,
+      "maxdd_last_mid": 426.9908760345006,
+      "maxdd_mkt": 1128.1010898370025,
+      "merge_buy_pct": 4.548788849541852,
+      "merge_pnl": 44.40434627407985,
+      "merged_shares": 1080.669739,
+      "min_settlement_coverage": 1.0,
+      "resid_no_sh": 21495.049708,
+      "resid_yes_sh": 100.91797299999999,
+      "residual_shares": 21595.967681,
+      "settle_pnl": 1696.5882375509202,
+      "total": 1740.992583825,
+      "worst_event_pnl": -200.0
+     },
+     "ci95": [
+      -1.1136107785508313,
+      7.374925823550849
+     ],
+     "delta_total": 25.045260179999786,
+     "mean_delta": 3.130657522500009,
+     "n_windows": 8,
+     "per_window_delta": [
+      13.118332320000093,
+      0.379511100000002,
+      0.1845299999999952,
+      0.0,
+      8.997726539999974,
+      0.0,
+      0.0,
+      2.365160220000007
+     ],
+     "positive_windows": 5,
+     "variant": {
+      "buy_sh": 23501.464104,
+      "edge_c": 7.514586479335203,
+      "fills": 830,
+      "maxdd_last_mid": 426.9908760345006,
+      "maxdd_mkt": 1128.1010898370025,
+      "merge_buy_pct": 3.5096821217177396,
+      "merge_pnl": 33.255412164042625,
+      "merged_shares": 824.826684,
+      "min_settlement_coverage": 1.0,
+      "resid_no_sh": 21750.892763000003,
+      "resid_yes_sh": 100.91797299999999,
+      "residual_shares": 21851.810736,
+      "settle_pnl": 1732.7824318409575,
+      "total": 1766.037844005,
+      "worst_event_pnl": -200.0
+     }
+    },
+    "clean6": {
+     "baseline": {
+      "buy_sh": 19251.675235,
+      "edge_c": 7.0625594658126385,
+      "fills": 662,
+      "maxdd_last_mid": 426.9908760345006,
+      "maxdd_mkt": 1128.1010898370025,
+      "merge_buy_pct": 4.813090729452044,
+      "merge_pnl": 37.73879507947716,
+      "merged_shares": 926.600596,
+      "min_settlement_coverage": 1.0,
+      "resid_no_sh": 17310.507648,
+      "resid_yes_sh": 87.96639499999999,
+      "residual_shares": 17398.474043,
+      "settle_pnl": 1321.922216557523,
+      "total": 1359.661011637,
+      "worst_event_pnl": -200.0
+     },
+     "ci95": [
+      -2.2939705059838764,
+      9.854003825983897
+     ],
+     "delta_total": 22.68009995999978,
+     "mean_delta": 3.7800166600000105,
+     "n_windows": 6,
+     "per_window_delta": [
+      13.118332320000093,
+      0.379511100000002,
+      0.1845299999999952,
+      0.0,
+      8.997726539999974,
+      0.0
+     ],
+     "positive_windows": 4,
+     "variant": {
+      "buy_sh": 19052.069441,
+      "edge_c": 7.255595597516591,
+      "fills": 651,
+      "maxdd_last_mid": 426.9908760345006,
+      "maxdd_mkt": 1128.1010898370025,
+      "merge_buy_pct": 3.815831158139227,
+      "merge_pnl": 29.582623604623745,
+      "merged_shares": 726.9948019999999,
+      "min_settlement_coverage": 1.0,
+      "resid_no_sh": 17510.113442,
+      "resid_yes_sh": 87.96639499999999,
+      "residual_shares": 17598.079837,
+      "settle_pnl": 1352.7584879923763,
+      "total": 1382.3411115969998,
+      "worst_event_pnl": -200.0
+     }
+    },
+    "oos": {
+     "baseline": {
+      "buy_sh": 4505.631923999999,
+      "edge_c": 8.463442611829292,
+      "fills": 187,
+      "maxdd_last_mid": 129.74517612250062,
+      "maxdd_mkt": 737.9649650420041,
+      "merge_buy_pct": 3.41947912299105,
+      "merge_pnl": 6.665551194602694,
+      "merged_shares": 154.06914299999997,
+      "min_settlement_coverage": 1.0,
+      "resid_no_sh": 4184.54206,
+      "resid_yes_sh": 12.951578000000001,
+      "residual_shares": 4197.493638,
+      "settle_pnl": 374.66602099339724,
+      "total": 381.3315721879999,
+      "worst_event_pnl": -75.88430786
+     },
+     "ci95": [
+      -3.9056514286169532,
+      6.27081164861696
+     ],
+     "delta_total": 2.365160220000007,
+     "mean_delta": 1.1825801100000035,
+     "n_windows": 2,
+     "per_window_delta": [
+      0.0,
+      2.365160220000007
+     ],
+     "positive_windows": 1,
+     "variant": {
+      "buy_sh": 4449.394662999999,
+      "edge_c": 8.623571552299495,
+      "fills": 179,
+      "maxdd_last_mid": 129.74517612250062,
+      "maxdd_mkt": 758.7184353220026,
+      "merge_buy_pct": 2.198768358616157,
+      "merge_pnl": 3.672788559418878,
+      "merged_shares": 97.83188199999998,
+      "min_settlement_coverage": 1.0,
+      "resid_no_sh": 4240.779321,
+      "resid_yes_sh": 12.951578000000001,
+      "residual_shares": 4253.730899,
+      "settle_pnl": 380.02394384858104,
+      "total": 383.6967324079999,
+      "worst_event_pnl": -75.88430786
+     }
+    }
+   }
+  }
+ }
+}

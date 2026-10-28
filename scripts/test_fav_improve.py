@@ -124,6 +124,38 @@ def main():
     assert yo8['price'] <= 1 - 0.80 - 0.01 + 1e-9
     print("pair_complete_at_cap: cheap YES moves 0.051 -> %.3f: OK" % yo8['price'])
 
+    # Optional cap fraction: interpolate from the ordinary touch bid (0.05)
+    # toward the same 0.14 hard cap.  This must lower only completion bids,
+    # never an ordinary quote, and must preserve the locked pair edge.
+    for frac, want in ((0.0, 0.051), (0.5, 0.095), (1.0, 0.14)):
+        cfg_frac = dict(cfg8, pair_complete_cap_fraction=frac)
+        yo_frac, no_frac, _ = quote_bucket(
+            b8, cfg_frac, inv=(0.0, 5.0, 0.0, 0.80),
+            p_yes=0.10, p_alt=(b8['yes_bid'] + b8['yes_ask']) / 2)
+        assert yo_frac is not None, (frac, yo_frac, no_frac)
+        assert abs(yo_frac['price'] - want) < 1e-9, (frac, yo_frac['price'], want)
+        assert yo_frac['price'] + 0.80 <= 1 - 0.01 + 1e-9, (frac, yo_frac)
+    yo_plain, no_plain, _ = quote_bucket(
+        b8, dict(cfg8, pair_complete_cap_fraction=0.5), inv=None,
+        p_yes=0.10, p_alt=(b8['yes_bid'] + b8['yes_ask']) / 2)
+    assert yo_plain is None and no_plain is not None, (yo_plain, no_plain)
+    assert abs(no_plain['price'] - 0.851) < 1e-9, no_plain['price']
+    print("pair_complete_cap_fraction: 0/0.5/1 -> 0.05/0.095/0.14; ordinary quote unchanged: OK")
+
+    # Mirror the fraction test for a held YES leg.  The ordinary NO touch is
+    # 0.051; the held YES inventory suppresses the YES improve, so the hard
+    # cap is min(1 - 0.01 - 0.80, 1 - 0.01 - 0.85) = 0.14.
+    b_no = bucket(0.85, 0.95, 0.05, 0.15)
+    cfg_no = dict(cfg8)
+    for frac, want in ((0.0, 0.051), (0.5, 0.095), (1.0, 0.14)):
+        yo_no, no_no, _ = quote_bucket(
+            b_no, dict(cfg_no, pair_complete_cap_fraction=frac),
+            inv=(5.0, 0.0, 0.80, 0.0), p_yes=0.10, p_alt=0.10)
+        assert no_no is not None, (frac, yo_no, no_no)
+        assert abs(no_no['price'] - want) < 1e-9, (frac, no_no['price'], want)
+        assert no_no['price'] + 0.80 <= 1 - 0.01 + 1e-9, (frac, no_no)
+    print("pair_complete_cap_fraction (held YES): 0/0.5/1 -> 0.05/0.095/0.14: OK")
+
     # Optional passive hedge: with NO@0.93, the normal YES bid 0.051 would
     # make pair cost 0.981 and is already allowed; with a higher YES touch
     # (0.08), hedge_yes lowers it to the 0.06 cap and enables a risk-free pair.

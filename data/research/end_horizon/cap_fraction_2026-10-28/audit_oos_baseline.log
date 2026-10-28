@@ -1,0 +1,7 @@
+late-print audit: 32,082 keys from data/research/_frozen/tape_20261025T1850Z/gt.jsonl
+independent book evidence: conditions=60 marks=60 quotes=99 series=60
+[OK] data/research/end_horizon/cap_fraction_2026-10-28/raw/b22_base_2x_cycle.json
+[OK] data/research/end_horizon/cap_fraction_2026-10-28/raw/b22_base_4x_cycle.json
+[OK] data/research/end_horizon/cap_fraction_2026-10-28/raw/b23_base_2x_cycle.json
+[OK] data/research/end_horizon/cap_fraction_2026-10-28/raw/b23_base_4x_cycle.json
+audited=4 failed=0

@@ -37,6 +37,27 @@ def floor_tick(price, tick):
     return round(math.floor(price / tick + 1e-9) * tick, 6)
 
 
+def completion_price(base, cap, fraction, tick):
+    """Interpolate a pair-completion bid from its ordinary touch to the cap.
+
+    ``fraction=1`` is the existing at-cap behaviour.  ``fraction=0`` leaves
+    the completion at the ordinary/touch price.  Intermediate values let the
+    research replay test whether paying less than the maximum still-locking
+    price improves the merge/edge trade-off.  The result is always a valid
+    tick price at or below the hard cap.
+    """
+    try:
+        fraction = float(fraction)
+    except (TypeError, ValueError):
+        fraction = 1.0
+    fraction = min(1.0, max(0.0, fraction))
+    if fraction >= 1.0:
+        return floor_tick(cap, tick)
+    base = min(max(float(base), tick), float(cap))
+    target = base + fraction * (float(cap) - base)
+    return floor_tick(min(float(cap), target), tick)
+
+
 def quote_bucket(b, cfg, inv=None, p_yes=None, p_alt=None):
     """Return (yes_order, no_order, edge) or (None, None, 0).
 
@@ -240,6 +261,9 @@ def quote_bucket(b, cfg, inv=None, p_yes=None, p_alt=None):
     # pair-completion exception: when we already hold one leg, buying the other
     # below (1 - average cost) locks a risk-free merge profit even if the
     # probability gate blocks that side.  Size it to the inventory we hold.
+    # Capture the ordinary touch quote before any completion branch raises it;
+    # the optional cap-fraction experiment interpolates from this price.
+    ordinary_yes, ordinary_no = qy, qn
     fixed = (cfg.get('size_map') or {}).get(b['conditionId'])
     pair_yes = pair_no = 0.0
     # Only the unmatched part of the opposite leg can be completed.  Using the
@@ -437,6 +461,43 @@ def quote_bucket(b, cfg, inv=None, p_yes=None, p_alt=None):
         y_sz = min(y_sz, max(0, int(pair_yes)))
     if pair_no:
         n_sz = min(n_sz, max(0, int(pair_no)))
+
+    # ``need_yes`` and ``need_no`` are mutually exclusive by construction.  If
+    # a future branch ever violates that invariant, emit neither completion
+    # rather than guessing which leg to reprice.
+    if pair_yes and pair_no:
+        allow_yes = allow_no = False
+        pair_yes = pair_no = 0.0
+
+    # Optional research knob: do not always pay the full at-cap completion
+    # price.  This is deliberately applied after all ordinary size tiers and
+    # after the at-cap branch, so it can only lower a completion bid, never
+    # raise an ordinary quote.  The pair edge check is repeated after the
+    # interpolation; a sub-tick result fails closed.
+    cap_fraction = cfg.get('pair_complete_cap_fraction')
+    if cap_fraction is not None and float(cap_fraction) < 1.0:
+        if pair_yes:
+            cap = 1 - pair_edge - inn_avg
+            if allow_no:
+                cap = min(cap, 1 - pair_edge - qn)
+            cap = min(cap, ya - tick)
+            base = ordinary_yes if ordinary_yes >= tick else min(
+                floor_tick(b['yes_bid'], tick), cap)
+            qy = completion_price(base, cap, cap_fraction, tick)
+            if qy < tick or inn_avg + qy > 1 - pair_edge + 1e-12:
+                allow_yes = False
+                pair_yes = 0.0
+        elif pair_no:
+            cap = 1 - pair_edge - iy_avg
+            if allow_yes:
+                cap = min(cap, 1 - pair_edge - qy)
+            cap = min(cap, na - tick)
+            base = ordinary_no if ordinary_no >= tick else min(
+                floor_tick(b['no_bid'], tick), cap)
+            qn = completion_price(base, cap, cap_fraction, tick)
+            if qn < tick or iy_avg + qn > 1 - pair_edge + 1e-12:
+                allow_no = False
+                pair_no = 0.0
 
     # Final invariant: a post-only BUY must be a valid tick price strictly
     # below the ask.  Pair-completion/hedge branches are allowed to re-enable a

@@ -1,0 +1,28 @@
+late-print audit: 32,082 keys from data/research/_frozen/tape_20261025T1850Z/gt.jsonl
+independent book evidence: conditions=286 marks=286 quotes=499 series=286
+[OK] data/research/end_horizon/cap_fraction_2026-10-28/raw/b15_frac100_2x.json
+[OK] data/research/end_horizon/cap_fraction_2026-10-28/raw/b15_frac25_2x.json
+[OK] data/research/end_horizon/cap_fraction_2026-10-28/raw/b15_frac50_2x.json
+[OK] data/research/end_horizon/cap_fraction_2026-10-28/raw/b15_frac75_2x.json
+[OK] data/research/end_horizon/cap_fraction_2026-10-28/raw/b16_frac25_2x.json
+[OK] data/research/end_horizon/cap_fraction_2026-10-28/raw/b16_frac50_2x.json
+[OK] data/research/end_horizon/cap_fraction_2026-10-28/raw/b16_frac75_2x.json
+[OK] data/research/end_horizon/cap_fraction_2026-10-28/raw/b18_frac25_2x.json
+[OK] data/research/end_horizon/cap_fraction_2026-10-28/raw/b18_frac50_2x.json
+[OK] data/research/end_horizon/cap_fraction_2026-10-28/raw/b18_frac75_2x.json
+[OK] data/research/end_horizon/cap_fraction_2026-10-28/raw/b19_frac25_2x.json
+[OK] data/research/end_horizon/cap_fraction_2026-10-28/raw/b19_frac50_2x.json
+[OK] data/research/end_horizon/cap_fraction_2026-10-28/raw/b19_frac75_2x.json
+[OK] data/research/end_horizon/cap_fraction_2026-10-28/raw/b20_frac25_2x.json
+[OK] data/research/end_horizon/cap_fraction_2026-10-28/raw/b20_frac50_2x.json
+[OK] data/research/end_horizon/cap_fraction_2026-10-28/raw/b20_frac75_2x.json
+[OK] data/research/end_horizon/cap_fraction_2026-10-28/raw/b21_frac25_2x.json
+[OK] data/research/end_horizon/cap_fraction_2026-10-28/raw/b21_frac50_2x.json
+[OK] data/research/end_horizon/cap_fraction_2026-10-28/raw/b21_frac75_2x.json
+[OK] data/research/end_horizon/cap_fraction_2026-10-28/raw/b22_frac25_2x.json
+[OK] data/research/end_horizon/cap_fraction_2026-10-28/raw/b22_frac50_2x.json
+[OK] data/research/end_horizon/cap_fraction_2026-10-28/raw/b22_frac75_2x.json
+[OK] data/research/end_horizon/cap_fraction_2026-10-28/raw/b23_frac25_2x.json
+[OK] data/research/end_horizon/cap_fraction_2026-10-28/raw/b23_frac50_2x.json
+[OK] data/research/end_horizon/cap_fraction_2026-10-28/raw/b23_frac75_2x.json
+audited=25 failed=0
