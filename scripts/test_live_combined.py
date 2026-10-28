@@ -1053,6 +1053,28 @@ def test_live_lock_is_exclusive():
         tmp.cleanup()
 
 
+def test_heartbeat_start_failure_cancels_managed_orders(monkeypatch):
+    calls = []
+
+    def fail(*args, **kwargs):
+        raise RuntimeError('heartbeat unavailable')
+
+    monkeypatch.setattr(lc, '_start_order_heartbeat', fail)
+    monkeypatch.setattr(
+        live, 'cancel_open_orders_for_tokens',
+        lambda client, tokens, **kwargs: (
+            calls.append((tokens, kwargs.get('reason'))), 2, True)[1:])
+    st = dict(cycle=4, quoted_tokens=['T1'], tok_pairs={'T1': 'T2'})
+    try:
+        lc._start_heartbeat_or_cancel(object(), None, st)
+    except RuntimeError as exc:
+        assert 'heartbeat unavailable' in str(exc)
+    else:
+        raise AssertionError('heartbeat failure was swallowed')
+    assert calls and calls[0][0] == {'T1', 'T2'}
+    assert calls[0][1] == 'heartbeat_start_failed'
+
+
 @_isolated_runtime_config
 def test_redeem_runs_after_quote_reconcile(monkeypatch):
     cfg = lc.configure_profile(p.B)

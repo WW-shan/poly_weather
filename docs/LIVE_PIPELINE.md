@@ -28,7 +28,8 @@ orders are disabled by default and require all operator gates below.
   the desk does not state-change while an unsafe opposite order may still rest;
 - after a confirmed fill, the desk verifies the fill is visible in the current
   wallet position view before placing the next quote; a lagging data API keeps
-  placement blocked for that cycle instead of recreating the cancelled leg;
+  placement blocked and the fill cursor uncommitted until the position appears,
+  so the same fill is re-checked next cycle instead of being silently skipped;
 - append-only JSONL ledger for intents, order responses, cancels, fills,
   position snapshots, final settlements, merge/redeem, sells and audit
   results;
@@ -65,6 +66,8 @@ orders are disabled by default and require all operator gates below.
 - startup and on-demand reconciliation against wallet positions, account
   trades, open orders and activity; startup refuses OPEN positions/orders
   outside the persisted managed-token scope instead of silently ignoring them.
+  If the startup audit itself fails, the desk cancels its managed resting orders
+  before refusing to enter the loop;
 - first-run trade baseline starts at the oldest non-terminal
   `MATCHED`/`MINED`/`RETRYING` trade and marks only terminal history as seen;
   an older pending trade can therefore confirm later without being skipped;
@@ -74,6 +77,8 @@ orders are disabled by default and require all operator gates below.
   heartbeat every four seconds; eight seconds without a success blocks new
   placement, and the server-side ten-second deadline is the crash cancel-all
   backstop.  Graceful exit also cancels and verifies managed orders explicitly.
+  If the heartbeat cannot be established at startup, managed orders are
+  cancelled before the process exits.
 
 It does not auto-sell positions.  The strategy remains hold-to-settlement; the
 flatten command is an explicit risk-reduction operation.

@@ -951,6 +951,24 @@ def _start_order_heartbeat(ledger, st):
     return heartbeat
 
 
+def _start_heartbeat_or_cancel(client, ledger, st):
+    """Start the API-key-wide heartbeat; if unavailable, cancel our orders."""
+    try:
+        return _start_order_heartbeat(ledger, st)
+    except BaseException:
+        try:
+            n, confirmed = live.cancel_open_orders_for_tokens(
+                client, live.managed_tokens_from_state(st, ledger=ledger),
+                ledger=ledger, cycle=st.get('cycle'),
+                reason='heartbeat_start_failed')
+            print(f'heartbeat startup cleanup: cancelled={n} '
+                  f'confirmed={confirmed}', flush=True)
+        except Exception as exc:
+            print('heartbeat startup cleanup failed:',
+                  type(exc).__name__, str(exc)[:140], flush=True)
+        raise
+
+
 def _shutdown_managed_orders(client, st, ledger, heartbeat=None):
     """Cancel this desk's orders, verify, then stop the heartbeat."""
     scope = live.managed_tokens_from_state(st, ledger=ledger)
@@ -1047,7 +1065,7 @@ def cmd_flatten_live(args):
                     order_type=args.flatten_order_type))
     heartbeat = None
     if live_requested:
-        heartbeat = _start_order_heartbeat(ledger, st)
+        heartbeat = _start_heartbeat_or_cancel(client, ledger, st)
     result = None
     try:
         result = live.flatten_positions(
@@ -1264,6 +1282,19 @@ def main(argv=None):
         print('startup audit:', json.dumps(audit, default=str), flush=True)
         if not audit.get('ok'):
             live.save_state(st)
+            # The process will not enter the loop, so no heartbeat will be
+            # running to provide the server-side cancel-all backstop.  Cancel
+            # this desk's managed orders before refusing startup; unrelated
+            # wallet assets were already rejected by the scope check above.
+            try:
+                n_cancelled, cancel_ok = live.cancel_open_orders_for_tokens(
+                    client, startup_scope, ledger=ledger,
+                    cycle=st.get('cycle'), reason='startup_audit_failed')
+                print(f'startup audit cleanup: cancelled={n_cancelled} '
+                      f'confirmed={cancel_ok}', flush=True)
+            except Exception as exc:
+                print('startup audit cleanup failed:',
+                      type(exc).__name__, str(exc)[:140], flush=True)
             print('REFUSED: live ledger/wallet reconciliation failed; '
                   'fix the errors above before placing orders')
             raise SystemExit(2)
@@ -1297,7 +1328,7 @@ def main(argv=None):
     heartbeat = None
     if not args.loop:
         if live_mode:
-            heartbeat = _start_order_heartbeat(ledger, st)
+            heartbeat = _start_heartbeat_or_cancel(client, ledger, st)
         try:
             one(allow_placement=(heartbeat.check if heartbeat else True))
         finally:
@@ -1312,7 +1343,7 @@ def main(argv=None):
         return
 
     if live_mode:
-        heartbeat = _start_order_heartbeat(ledger, st)
+        heartbeat = _start_heartbeat_or_cancel(client, ledger, st)
 
     end = time.time() + max(0.0, args.minutes) * 60.0
     stop_requested = threading.Event()
