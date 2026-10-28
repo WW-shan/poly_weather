@@ -1,0 +1,387 @@
+{
+  "generated_utc": "2026-10-28T01:06:44Z",
+  "scope": "low90 NO-band widening and q-sleeve at-cap completion; cycle mode; clean-six + b22/b23 OOS; 2x/4x FIFO",
+  "inputs": {
+    "tape": "data/research/_frozen/tape_20261025T1850Z",
+    "resolution": "data/research/_frozen/resolution_20261026T2042Z",
+    "settle_cutoff": "2026-10-26T20:42:00Z",
+    "clean_six": [
+      "b15",
+      "b16",
+      "b18",
+      "b19",
+      "b20",
+      "b21"
+    ],
+    "oos": [
+      "b22",
+      "b23"
+    ],
+    "mid_hist_mode": "cycle",
+    "gate": true
+  },
+  "baseline_low85_atcap3c": {
+    "clean6_2x": {
+      "total": 1359.66,
+      "buy_sh": 19251.68,
+      "merge_pnl": 37.74,
+      "settle_pnl": 1321.92,
+      "edge_c": 7.063,
+      "maxdd_max": 1128.1,
+      "positive": 5,
+      "windows": 6,
+      "merged": 926.6,
+      "resid_yes_sh": 87.97,
+      "resid_no_sh": 17310.51,
+      "fills": 662,
+      "coverage_min": 1.0,
+      "per_window": {
+        "b15.json": 363.18,
+        "b16.json": 269.93,
+        "b18.json": 327.59,
+        "b19.json": 88.9,
+        "b20.json": 387.78,
+        "b21.json": -77.72
+      }
+    },
+    "clean6_4x": {
+      "total": 1052.34,
+      "buy_sh": 13431.81,
+      "merge_pnl": 23.15,
+      "settle_pnl": 1029.19,
+      "edge_c": 7.835,
+      "maxdd_max": 786.5,
+      "positive": null,
+      "windows": 6,
+      "merged": 551.33,
+      "fills": 385,
+      "coverage_min": 1.0
+    },
+    "oos_2x": {
+      "total": 381.33,
+      "buy_sh": 4505.63,
+      "merge_pnl": 6.67,
+      "settle_pnl": 374.67,
+      "edge_c": 8.463,
+      "maxdd_max": 737.96,
+      "positive": 2,
+      "windows": 2,
+      "merged": 154.07,
+      "resid_yes_sh": 12.95,
+      "resid_no_sh": 4184.54,
+      "fills": 187,
+      "coverage_min": 1.0,
+      "per_window": {
+        "b22_base_2x_cycle.json": 139.74,
+        "b23_base_2x_cycle.json": 241.59
+      }
+    },
+    "oos_4x": {
+      "total": 303.68,
+      "buy_sh": 2882.2,
+      "merge_pnl": 3.56,
+      "settle_pnl": 300.12,
+      "edge_c": 10.536,
+      "maxdd_max": 463.16,
+      "positive": 2,
+      "windows": 2,
+      "merged": 69.26,
+      "resid_yes_sh": 0.0,
+      "resid_no_sh": 2743.68,
+      "fills": 104,
+      "coverage_min": 1.0,
+      "per_window": {
+        "b22_base_4x_cycle.json": 159.15,
+        "b23_base_4x_cycle.json": 144.53
+      }
+    },
+    "b22_2x": {
+      "total": 139.74,
+      "buy_sh": 1987.53,
+      "merge_pnl": 0.12,
+      "settle_pnl": 139.62,
+      "edge_c": 7.031,
+      "maxdd_max": 340.73,
+      "positive": 1,
+      "windows": 1,
+      "merged": 5.96,
+      "resid_yes_sh": 0.0,
+      "resid_no_sh": 1975.61,
+      "fills": 61,
+      "coverage_min": 1.0,
+      "per_window": {
+        "b22_base_2x_cycle.json": 139.74
+      }
+    },
+    "b22_4x": {
+      "total": 159.15,
+      "buy_sh": 1374.2,
+      "merge_pnl": 0,
+      "settle_pnl": 159.15,
+      "edge_c": 11.582,
+      "maxdd_max": 245.24,
+      "positive": 1,
+      "windows": 1,
+      "merged": 0.0,
+      "resid_yes_sh": 0.0,
+      "resid_no_sh": 1374.2,
+      "fills": 35,
+      "coverage_min": 1.0,
+      "per_window": {
+        "b22_base_4x_cycle.json": 159.15
+      }
+    }
+  },
+  "low90_atcap3c": {
+    "clean6_2x": {
+      "total": 1467.66,
+      "buy_sh": 28276.5,
+      "merge_pnl": 54.77,
+      "settle_pnl": 1412.89,
+      "edge_c": 5.19,
+      "maxdd_max": 1370.57,
+      "positive": 5,
+      "windows": 6,
+      "merged": 1279.78,
+      "resid_yes_sh": 101.24,
+      "resid_no_sh": 25615.71,
+      "fills": 841,
+      "coverage_min": 1.0,
+      "per_window": {
+        "b15.json": 590.24,
+        "b16.json": 307.08,
+        "b18.json": 511.79,
+        "b19.json": 90.77,
+        "b20.json": -71.09,
+        "b21.json": 38.87
+      }
+    },
+    "clean6_4x": {
+      "total": 1298.44,
+      "buy_sh": 20421.9,
+      "merge_pnl": 30.33,
+      "settle_pnl": 1268.11,
+      "edge_c": 6.358,
+      "maxdd_max": 1014.74,
+      "positive": 5,
+      "windows": 6,
+      "merged": 718.29,
+      "resid_yes_sh": 70.49,
+      "resid_no_sh": 18914.82,
+      "fills": 515,
+      "coverage_min": 1.0,
+      "per_window": {
+        "b15.json": 484.57,
+        "b16.json": 347.32,
+        "b18.json": 443.55,
+        "b19.json": 25.37,
+        "b20.json": -124.4,
+        "b21.json": 122.03
+      }
+    },
+    "oos_2x": {
+      "total": 364.3,
+      "buy_sh": 6297.45,
+      "merge_pnl": 10.0,
+      "settle_pnl": 354.3,
+      "edge_c": 5.785,
+      "maxdd_max": 1096.94,
+      "positive": 2,
+      "windows": 2,
+      "merged": 235.52,
+      "resid_yes_sh": 95.86,
+      "resid_no_sh": 5730.55,
+      "fills": 234,
+      "coverage_min": 0.789,
+      "per_window": {
+        "b22.json": 143.24,
+        "b23.json": 221.06
+      }
+    },
+    "oos_4x": {
+      "total": 321.95,
+      "buy_sh": 4416.82,
+      "merge_pnl": 2.55,
+      "settle_pnl": 319.4,
+      "edge_c": 7.289,
+      "maxdd_max": 800.1,
+      "positive": 2,
+      "windows": 2,
+      "merged": 57.23,
+      "resid_yes_sh": 29.4,
+      "resid_no_sh": 4272.96,
+      "fills": 138,
+      "coverage_min": 0.742,
+      "per_window": {
+        "b22.json": 193.4,
+        "b23.json": 128.56
+      }
+    },
+    "b22_2x": {
+      "total": 143.24,
+      "buy_sh": 2361.82,
+      "merge_pnl": 3.43,
+      "settle_pnl": 139.8,
+      "edge_c": 6.065,
+      "maxdd_max": 367.49,
+      "positive": 1,
+      "windows": 1,
+      "merged": 66.22,
+      "resid_yes_sh": 53.2,
+      "resid_no_sh": 2176.19,
+      "fills": 80,
+      "coverage_min": 1.0,
+      "per_window": {
+        "b22.json": 143.24
+      }
+    },
+    "b22_4x": {
+      "total": 193.4,
+      "buy_sh": 1795.9,
+      "merge_pnl": 1.8,
+      "settle_pnl": 191.59,
+      "edge_c": 10.769,
+      "maxdd_max": 264.66,
+      "positive": 1,
+      "windows": 1,
+      "merged": 33.14,
+      "resid_yes_sh": 29.4,
+      "resid_no_sh": 1700.22,
+      "fills": 52,
+      "coverage_min": 1.0,
+      "per_window": {
+        "b22.json": 193.4
+      }
+    }
+  },
+  "qatcap3c": {
+    "clean6_2x": {
+      "total": 1410.48,
+      "buy_sh": 20185.73,
+      "merge_pnl": 47.19,
+      "settle_pnl": 1363.29,
+      "edge_c": 6.987,
+      "maxdd_max": 1241.74,
+      "positive": 5,
+      "windows": 6,
+      "merged": 1005.96,
+      "resid_yes_sh": 73.47,
+      "resid_no_sh": 18100.34,
+      "fills": 728,
+      "coverage_min": 1.0,
+      "per_window": {
+        "b15.json": 365.19,
+        "b16.json": 333.07,
+        "b18.json": 307.05,
+        "b19.json": 125.61,
+        "b20.json": 359.92,
+        "b21.json": -80.36
+      }
+    },
+    "clean6_4x": {
+      "total": 1112.32,
+      "buy_sh": 13919.93,
+      "merge_pnl": 33.45,
+      "settle_pnl": 1078.88,
+      "edge_c": 7.991,
+      "maxdd_max": 827.34,
+      "positive": 6,
+      "windows": 6,
+      "merged": 654.67,
+      "resid_yes_sh": 49.65,
+      "resid_no_sh": 12560.94,
+      "fills": 427,
+      "coverage_min": 1.0,
+      "per_window": {
+        "b15.json": 307.94,
+        "b16.json": 371.51,
+        "b18.json": 199.62,
+        "b19.json": 34.32,
+        "b20.json": 174.85,
+        "b21.json": 24.08
+      }
+    },
+    "oos_2x": {
+      "total": 446.01,
+      "buy_sh": 4824.82,
+      "merge_pnl": 12.1,
+      "settle_pnl": 433.91,
+      "edge_c": 9.244,
+      "maxdd_max": 782.93,
+      "positive": 2,
+      "windows": 2,
+      "merged": 225.97,
+      "resid_yes_sh": 37.95,
+      "resid_no_sh": 4334.93,
+      "fills": 209,
+      "coverage_min": 1.0,
+      "per_window": {
+        "b22.json": 139.74,
+        "b23.json": 306.28
+      }
+    },
+    "oos_4x": {
+      "total": 299.45,
+      "buy_sh": 2975.39,
+      "merge_pnl": 5.75,
+      "settle_pnl": 293.7,
+      "edge_c": 10.064,
+      "maxdd_max": 459.94,
+      "positive": 2,
+      "windows": 2,
+      "merged": 110.46,
+      "resid_yes_sh": 0.0,
+      "resid_no_sh": 2754.48,
+      "fills": 119,
+      "coverage_min": 1.0,
+      "per_window": {
+        "b22.json": 160.19,
+        "b23.json": 139.26
+      }
+    },
+    "b22_2x": {
+      "total": 139.74,
+      "buy_sh": 2021.43,
+      "merge_pnl": 0.81,
+      "settle_pnl": 138.92,
+      "edge_c": 6.913,
+      "maxdd_max": 338.78,
+      "positive": 1,
+      "windows": 1,
+      "merged": 24.86,
+      "resid_yes_sh": 0.0,
+      "resid_no_sh": 1971.71,
+      "fills": 66,
+      "coverage_min": 1.0,
+      "per_window": {
+        "b22.json": 139.74
+      }
+    },
+    "b22_4x": {
+      "total": 160.19,
+      "buy_sh": 1390.42,
+      "merge_pnl": 0.04,
+      "settle_pnl": 160.16,
+      "edge_c": 11.521,
+      "maxdd_max": 251.09,
+      "positive": 1,
+      "windows": 1,
+      "merged": 1.22,
+      "resid_yes_sh": 0.0,
+      "resid_no_sh": 1387.98,
+      "fills": 39,
+      "coverage_min": 1.0,
+      "per_window": {
+        "b22.json": 160.19
+      }
+    }
+  },
+  "audit": {
+    "low90_2x": "target_low90_cycle_2026-10-28/audit2x.json (8/8 OK)",
+    "low90_4x": "target_low90_cycle_2026-10-28/audit4x.json (8/8 OK)",
+    "qatcap_2x": "target_qatcap_cycle_2026-10-28/audit2x.json (8/8 OK)",
+    "qatcap_4x": "target_qatcap_cycle_2026-10-28/audit4x.json (8/8 OK)"
+  },
+  "coverage_note": "low90 b23 is under-settled: 0.789 at 2x and 0.742 at 4x; aggregate b22+b23 low90 totals are not used for promotion. b22 is fully covered. q-at-cap b22/b23 coverage is 1.0.",
+  "decision": "NOT PROMOTED. Keep low85 at-cap 3c. low90 raises absolute P&L but lowers edge and worsens the b20 tail; its b23 OOS is under-settled and the fully covered b22 OOS edge is lower. q-sleeve at-cap is mixed and fails the 4x OOS sign test."
+}

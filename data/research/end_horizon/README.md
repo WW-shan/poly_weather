@@ -48,6 +48,18 @@
 > $7.87 OOS.  Keep fraction absent / equivalent to 1.0.  See
 > `cap_fraction_2026-10-28/`.
 >
+> **2026-10-28 low90 / q-at-cap recheck (not promoted):** widening only the
+> low sleeve to NO 0.80-0.90 raises clean-six 2x P&L by +$107.99 but lowers
+> edge from 7.063c to 5.190c, raises worst maxDD from $1,128.10 to $1,370.57,
+> and on the fully covered b22 OOS it adds only $3.50 at 2x with edge
+> 6.065c vs 7.031c; b23 is under-settled (0.789/0.742 coverage), so the
+> aggregate OOS total is not used.  Lifting the q-sleeve completion to at-cap
+> 3c is mixed: +$50.82
+> clean-six 2x / +$64.68 OOS 2x, but -$4.23 OOS 4x and lower clean-six 2x
+> edge.  Neither is promoted.  See
+> `target_qatcap_cycle_2026-10-28/README.md` and
+> `target_low90_cycle_2026-10-28/README.md`.
+>
 > **Input-mode correction:** current valid A/Bs use the frozen pyes ledger
 > plus `--mid-hist-mode cycle`.  The older OOS values **+$372.98** (2x) and
 > **+$292.79** (4x) are book-mode and must not be mixed with the cycle
