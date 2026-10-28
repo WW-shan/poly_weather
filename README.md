@@ -34,6 +34,14 @@ Polymarket 天气预测市场的量化研究。参考账户
 > errors**；`low90` 等旧目录仍是 book-mode 历史，不作为有效 A/B。
 > 完整清单：`data/research/end_horizon/input_mode_audit_2026-10-28.md`。
 >
+> **2026-10-28 low90 b23 结算修正：** 冻结缓存漏了 4 个 b23 NO winner，
+> 它们的 resolution 都在 cutoff 之前。补充文件
+> `target_low90_cycle_2026-10-28/supplement_resolution_20261028/` 把 b23
+> 从 **+$221.06/+$128.56** 修正为 **+$305.19/+$202.96**（2×/4×），覆盖率
+> **1.0**；修正后 low90 OOS 为 **+$448.43 / 7.121c**（2×）和
+> **+$396.36 / 8.974c**（4×）。单位 edge 和 worst maxDD 仍差于 low85，
+> 因此 low90 **仍不晋级**。
+>
 > 第五轮外部证据：预注册天气回测在 Polymarket 1,283–1,306 city-day/lead
 > 上市场每个 lead 都优于模型；44 天天气做市实盘交易本身仅 **+$4.75**，
 > 其余 +$63.89 来自 rebate/reward；`wxedge` 自己承认回测用 last-trade

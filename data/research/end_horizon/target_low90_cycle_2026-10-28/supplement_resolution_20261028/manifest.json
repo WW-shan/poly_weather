@@ -1,0 +1,29 @@
+{
+  "source": "data/research/_frozen/resolution_20261026T2042Z + data/settled_cache.json current winner snapshot",
+  "frozen_conditions": 19395,
+  "supplement_conditions": 19399,
+  "added_conditions": [
+    "0x679aa3e9b4a69990072aacd7fb3d85045a2845d0513d40bcbc1d99731e3a3ca1",
+    "0x7d53623b1f053538922617fcfb77f5283cd7441945716312427009ad5be23e2a",
+    "0x802aa12e3292cde892460f95077afd3b8717701ff1b6f9a0e317a85d9e4c4fd4",
+    "0xab9ab139919c8c646323a964ff0de24a1864d59b0fbfde4cc1940f229c31e911"
+  ],
+  "added_winners": {
+    "0x679aa3e9b4a69990072aacd7fb3d85045a2845d0513d40bcbc1d99731e3a3ca1": {
+      "no": true,
+      "yes": false
+    },
+    "0x7d53623b1f053538922617fcfb77f5283cd7441945716312427009ad5be23e2a": {
+      "no": true,
+      "yes": false
+    },
+    "0x802aa12e3292cde892460f95077afd3b8717701ff1b6f9a0e317a85d9e4c4fd4": {
+      "no": true,
+      "yes": false
+    },
+    "0xab9ab139919c8c646323a964ff0de24a1864d59b0fbfde4cc1940f229c31e911": {
+      "no": true,
+      "yes": false
+    }
+  }
+}

@@ -52,13 +52,21 @@
 > low sleeve to NO 0.80-0.90 raises clean-six 2x P&L by +$107.99 but lowers
 > edge from 7.063c to 5.190c, raises worst maxDD from $1,128.10 to $1,370.57,
 > and on the fully covered b22 OOS it adds only $3.50 at 2x with edge
-> 6.065c vs 7.031c; b23 is under-settled (0.789/0.742 coverage), so the
-> aggregate OOS total is not used.  Lifting the q-sleeve completion to at-cap
+> 6.065c vs 7.031c; the original b23 was under-settled (0.789/0.742), later
+> corrected to coverage 1.0 by the supplement below.  Lifting the q-sleeve completion to at-cap
 > 3c is mixed: +$50.82
 > clean-six 2x / +$64.68 OOS 2x, but -$4.23 OOS 4x and lower clean-six 2x
 > edge.  Neither is promoted.  See
 > `target_qatcap_cycle_2026-10-28/README.md` and
 > `target_low90_cycle_2026-10-28/README.md`.
+>
+> **2026-10-28 low90 b23 settlement correction:** the frozen cache missed
+> four b23 NO winners, all resolved before the cutoff.  With
+> `target_low90_cycle_2026-10-28/supplement_resolution_20261028/`, b23 is
+> **+$305.19 / +$202.96** (2x/4x) at coverage **1.0**; corrected OOS
+> b22+b23 is **+$448.43 / 7.121c** (2x) and **+$396.36 / 8.974c** (4x).
+> Low90 still has lower unit edge and worse worst maxDD than low85, so it
+> remains **not promoted**.
 >
 > **2026-10-28 seventh external-evidence round and live fill finality:** the
 > new review in `external_views_2026-10-28.md` section 14 covers pure

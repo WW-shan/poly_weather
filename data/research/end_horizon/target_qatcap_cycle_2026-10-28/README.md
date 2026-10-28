@@ -48,15 +48,26 @@ window, not a combined equity curve).
 | low90 at-cap 3c | clean-six 4x | +$1,298.44 | 20,421.90 | 6.358c | +$30.33 | $1,014.74 | 5/6 |
 | q-at-cap 3c | clean-six 4x | +$1,112.32 | 13,919.93 | 7.991c | +$33.45 | $827.34 | 6/6 |
 | low85 at-cap 3c | OOS b22+b23 2x | +$381.33 | 4,505.63 | 8.463c | +$6.67 | $737.96 | 2/2 |
-| low90 at-cap 3c | OOS b22+b23 2x† | +$364.30 | 6,297.45 | 5.785c | +$10.00 | $1,096.94 | 2/2 |
+| low90 at-cap 3c | OOS b22+b23 2x† | +$448.43 | 6,297.45 | 7.121c | +$10.00 | $1,096.94 | 2/2 |
 | q-at-cap 3c | OOS b22+b23 2x | +$446.01 | 4,824.82 | 9.244c | +$12.10 | $782.93 | 2/2 |
 | low85 at-cap 3c | OOS b22+b23 4x | +$303.68 | 2,882.20 | 10.536c | +$3.56 | $463.16 | 2/2 |
-| low90 at-cap 3c | OOS b22+b23 4x† | +$321.95 | 4,416.82 | 7.289c | +$2.55 | $800.10 | 2/2 |
+| low90 at-cap 3c | OOS b22+b23 4x† | +$396.36 | 4,416.82 | 8.974c | +$2.55 | $800.10 | 2/2 |
 | q-at-cap 3c | OOS b22+b23 4x | +$299.45 | 2,975.39 | 10.064c | +$5.75 | $459.94 | 2/2 |
 
-† low90 b23 coverage is 0.789 at 2x and 0.742 at 4x; the b22+b23 low90
-totals are under-settled and are shown only for completeness.  The promotion
-decision uses clean-six and the fully covered b22 OOS.
+† The original low90 b23 payload was under-settled (coverage 0.789 at 2x and
+0.742 at 4x).  The rows above use the corrected b23 supplement, coverage
+**1.0** at both queue stresses.  The fully covered b22-only comparison is
+shown separately below; the promotion decision does not rely on the
+originally missing outcomes.
+
+> **2026-10-28 settlement correction:** the four missing b23 low90
+> conditions were later resolved NO before the frozen cutoff.  With
+> `target_low90_cycle_2026-10-28/supplement_resolution_20261028/`, corrected
+> b23 is **+$305.19** at 2x and **+$202.96** at 4x, coverage **1.0**;
+> corrected low90 OOS b22+b23 is **+$448.43 / 7.121c** and
+> **+$396.36 / 8.974c**.  This is higher absolute P&L than the low85
+> baseline, but low90 still has lower unit edge and worse maxDD, and its
+> clean-six b20 remains negative.  The decision remains **not promoted**.
 
 ### low90: more absolute P&L, worse edge and tail
 
@@ -69,9 +80,9 @@ clearest warning:
 - low85 2x b20: **+$387.78**; low90 2x b20: **−$71.09**;
 - low85 4x b20: **+$178.04**; low90 4x b20: **−$124.40**.
 
-The b23 leg is not fully settled (coverage **0.789** at 2x and **0.742** at
-4x), so the aggregate b22+b23 totals are not used for promotion.  The fully
-covered b22-only comparison is:
+The original b23 leg was not fully settled (coverage **0.789** at 2x and
+**0.742** at 4x).  The corrected supplement is used in the table above; the
+fully covered b22-only comparison is:
 
 - 2x: low90 **+$143.24** vs baseline **+$139.74**, edge **6.065c** vs
   **7.031c**;
@@ -106,10 +117,10 @@ not a promotion.
 - All payloads use the frozen tape, frozen resolution sidecar, explicit
   `--pyes-file`, cycle mid history, causal settlement, paper-arrival filter,
   and sweep dedup.
-- Settlement coverage is 1.0 for all clean-six and q-at-cap OOS payloads;
-  low90 b23 is **0.789** at 2x and **0.742** at 4x.  The audit verifies all
-  booked fills/settlements, not the completeness of the missing b23 outcomes;
-  low90 b23 totals are therefore excluded from the promotion decision.
+- Settlement coverage is 1.0 for all clean-six and q-at-cap OOS payloads.
+  The original low90 b23 payload was **0.789** at 2x / **0.742** at 4x; the
+  supplemental rerun is **1.0/1.0** and audits **1/1** at each stress.  The
+  original low90 b23 aggregates are excluded; corrected totals are shown.
 
 ## Code change
 
