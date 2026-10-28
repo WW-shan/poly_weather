@@ -44,9 +44,11 @@ real order has been sent; 120h forward gate not yet due.**
 - official first nonzero quote: `2026-10-28T17:41:30Z`
 - 120h due: `2026-11-02T17:41:30Z` (`2026-11-03 01:41:30 CST`)
 - paper config fingerprint: PASS
-- quote-plan parity at audit: exact 5/5 rows and 5/5 kept
-- parity snapshot: `paper_live_parity.json` (cycle 50, 0 fills, exact rows)
-- current fills at audit: 0 (the arm is quoting 5 low-sleeve conditions)
+- quote-plan parity: exact at every recorded snapshot (earlier 5/5 and 13/13;
+  latest snapshot 0/0 because no eligible low-band quote was live at that
+  instant), with missing/extra=0 and off-grid/undersized=0
+- latest parity snapshot: `paper_live_parity_final_live_hardening.json`
+- current fills at audit: 1 paper fill, 0 live fills
 
 ## Gate status
 
@@ -65,7 +67,7 @@ operator authorization, account preflight and sign/probe checks.
 
 ## Verification performed
 
-- `python3 -m pytest -q`: **766 passed** after the pending-transaction and
+- `python3 -m pytest -q`: **764 passed** after the pending-transaction and
   merge-accounting hardening;
 - `python3 -m py_compile scripts/*.py`;
 - `bash -n deploy/preflight.sh`;
@@ -84,7 +86,9 @@ operator authorization, account preflight and sign/probe checks.
 
 Fill-level live/paper parity is instrumented in
 `scripts/live_parity_report.py`, but cannot be marked proven until the first
-real confirmed fill exists.
+real confirmed fill exists.  The report also emits `cash_parity` (settlement +
+merge + sell - fee estimate vs paper realized cash) and supports
+`--strict-cash`.
 
 ## Protocol collateral path
 

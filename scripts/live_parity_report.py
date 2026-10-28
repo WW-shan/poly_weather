@@ -179,7 +179,7 @@ def match_fills(live_fills, paper_fills, window_s=300.0,
 
 
 def compare(ledger_path, state_dir, since=None, window_s=300.0,
-            price_tol=0.005, size_tol=0.01):
+            price_tol=0.005, size_tol=0.01, cash_tol=0.01):
     live = load_live_fills(ledger_path, since=since)
     paper = load_paper_fills(state_dir, since=since)
     fills = match_fills(live, paper, window_s=window_s,
@@ -194,6 +194,18 @@ def compare(ledger_path, state_dir, since=None, window_s=300.0,
             diffs.append(dict(condition_id=key[0], leg=key[1],
                               live=lp.get(key, 0.0), paper=pp.get(key, 0.0),
                               delta=delta))
+    live_realized = realized_summary(ledger_path)
+    paper_realized = dict(
+        realized=float(paper_state.get('realized') or 0),
+        cash=float(paper_state.get('cash') or 0),
+        equity_mark=float(paper_state.get('eq_mkt') or 0))
+    live_cash = (live_realized['settled_pnl'] + live_realized['merge_pnl']
+                 + live_realized['sell_realized_pnl']
+                 - live_realized['sell_fee_estimate'])
+    cash_diff = live_cash - paper_realized['realized']
+    cash_parity = dict(live=live_cash, paper=paper_realized['realized'],
+                       diff=cash_diff, tol=float(cash_tol),
+                       ok=abs(cash_diff) <= float(cash_tol) + 1e-12)
     return dict(
         ledger=ledger_path,
         paper_state_dir=state_dir,
@@ -212,11 +224,9 @@ def compare(ledger_path, state_dir, since=None, window_s=300.0,
         matched=fills['matched'][:200],
         live_snapshot_ts=snapshot_ts,
         position_diff=diffs[:200],
-        live_realized=realized_summary(ledger_path),
-        paper_realized=dict(
-            realized=float(paper_state.get('realized') or 0),
-            cash=float(paper_state.get('cash') or 0),
-            equity_mark=float(paper_state.get('eq_mkt') or 0)),
+        live_realized=live_realized,
+        paper_realized=paper_realized,
+        cash_parity=cash_parity,
         strict_ok=(not fills['price_mismatch']
                    and not fills['size_mismatch'] and not diffs),
     )
@@ -230,17 +240,22 @@ def main(argv=None):
     ap.add_argument('--window-seconds', type=float, default=300.0)
     ap.add_argument('--price-tol', type=float, default=0.005)
     ap.add_argument('--size-tol', type=float, default=0.01)
+    ap.add_argument('--cash-tol', type=float, default=0.01)
     ap.add_argument('--strict', action='store_true')
+    ap.add_argument('--strict-cash', action='store_true')
     ap.add_argument('--json-out')
     args = ap.parse_args(argv)
     result = compare(args.ledger, args.state_dir, since=args.since,
                      window_s=args.window_seconds, price_tol=args.price_tol,
-                     size_tol=args.size_tol)
+                     size_tol=args.size_tol, cash_tol=args.cash_tol)
     text = json.dumps(result, indent=1, default=str)
     if args.json_out:
         pmlib.atomic_write_json(args.json_out, result)
     print(text)
-    return 0 if (result['strict_ok'] or not args.strict) else 2
+    ok = (result['strict_ok'] or not args.strict)
+    if args.strict_cash and not result['cash_parity']['ok']:
+        ok = False
+    return 0 if ok else 2
 
 
 if __name__ == '__main__':
