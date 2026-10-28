@@ -10,8 +10,11 @@
 > **+$1,322.50 / 6.939c / 640**；4x +$1,016.74 vs +$1,021.12；OOS
 > 2x/4x **+$406.12 / +$315.02** vs **+$380.50 / +$300.83**。0.90
 > 降到 +$1,211.99，但最差 maxDD 从 $427.42 降到 $320.16，是风险换收益。
-> `q_tail_size=0` 反而把 0.92+ 从 5 股放大到 67 股，已否决。38/38
-> payload 审计 0 errors；**不改变主候选、不重启 PID 73832，qmax92 只进
+> `q_tail_size=0` 反而把 0.92+ 从 5 股放大到 67 股，已否决。补全 13 个
+> Gamma closedTime 后，b24 2x 以 100% coverage 结算：基线 **-$105.96**、
+> qmax92 **-$84.05**、qmax90 **-$86.13**——qmax92 少亏，但这仍是策略的
+> 真实负 OOS 日，不能把 OOS 写成全胜。38+3 payload 审计 0 errors；
+> **不改变主候选、不重启 PID 73832，qmax92 只进
 > post-gate efficiency watchlist。** 证据：
 > `data/research/end_horizon/q_premium_2026-10-28/`。
 

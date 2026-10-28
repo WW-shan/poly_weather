@@ -51,11 +51,14 @@
     "qmax92_4x": {"fills": 78, "total": 315.02, "edge_c": 11.467, "merge_pnl": 3.28, "settle_pnl": 311.74, "worst_maxdd": 117.86, "coverage": 1.0},
     "qmax90_4x": {"fills": 61, "total": 293.41, "edge_c": 11.787, "merge_pnl": 3.13, "settle_pnl": 290.27, "worst_maxdd": 110.04, "coverage": 1.0}
   },
-  "partial_b24": {
-    "status": "not used",
-    "coverage": [0.2623, 0.3269],
-    "reason": "only 26-33% settlement coverage; negative totals are incomplete"
+  "b24_settled_2x": {
+    "status": "valid negative OOS; not merged into b22+b23",
+    "coverage": 1.0,
+    "baseline": {"fills": 91, "buy_cost": 1700.07, "buy_sh": 2066.99, "total": -105.96, "edge_c": -5.126, "merge_pnl": 2.05, "settle_pnl": -108.02, "worst_maxdd": 465.14},
+    "qmax92": {"fills": 52, "buy_cost": 1557.82, "buy_sh": 1896.53, "total": -84.05, "edge_c": -4.432, "merge_pnl": 1.59, "settle_pnl": -85.64, "worst_maxdd": 430.47},
+    "qmax90": {"fills": 41, "buy_cost": 1418.95, "buy_sh": 1725.58, "total": -86.13, "edge_c": -4.991, "merge_pnl": 1.16, "settle_pnl": -87.28, "worst_maxdd": 416.95},
+    "note": "13 missing closed times fetched from Gamma; settlement cutoff 2026-10-28T12:00:00Z"
   },
-  "audit": {"audited": 38, "failed": 0, "json": "audit.json", "log": "audit.log"},
+  "audit": {"audited": 41, "failed": 0, "json": ["audit.json", "_partial_b24/audit_settled.json"], "log": ["audit.log", "_partial_b24/audit_settled.log"]},
   "decision": "Keep b250_atcap3c unchanged. qmax92 is a neutral capital-efficiency watchlist (same clean-six total, fewer fills, higher unit edge, slightly better OOS); qmax90 is a lower-drawdown but lower-return control. No promotion, no restart, no real money."
 }

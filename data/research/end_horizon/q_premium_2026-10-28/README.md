@@ -68,6 +68,23 @@ for a **25.1% lower worst maxDD** (a risk trade, not a free upgrade).
 | `q_max_leg=0.92` | 4x | 78 | **+$315.02** | **11.467c** | +$3.28 | +$311.74 | $117.86 | 1.0000 |
 | `q_max_leg=0.90` | 4x | 61 | +$293.41 | 11.787c | +$3.13 | +$290.27 | **$110.04** | 1.0000 |
 
+### b24 10-24→25, 2x: fully settled, negative
+
+The first b24 run was incomplete: 13 held conditions had no winner in the
+old sidecar, so coverage was only 26–33%.  The missing closed times were
+fetched from Gamma (latest 10/27 04:24Z); with a legal 10/28 12:00Z
+settlement cutoff, all three variants have **100% coverage**:
+
+| variant | fills | buy$ | total | edge/share | merge$ | settle$ | maxDD |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| baseline | 91 | $1,700.07 | **-$105.96** | -5.126c | +$2.05 | -$108.02 | $465.14 |
+| `q_max_leg=0.92` | 52 | $1,557.82 | **-$84.05** | -4.432c | +$1.59 | -$85.64 | $430.47 |
+| `q_max_leg=0.90` | 41 | $1,418.95 | -$86.13 | -4.991c | +$1.16 | -$87.28 | **$416.95** |
+
+b24 is a genuinely bad day for the whole carry strategy, not just the high
+band.  qmax92 loses less than the baseline, but this is **not** a positive
+OOS window and must not be added to the b22+b23 aggregate.
+
 ### Rejected control: `q_tail_size=0`
 
 Setting `q_tail_size=0` does **not** remove the tail exposure.  The tail is a
@@ -80,20 +97,21 @@ so this is rejected and is not a tail-removal test.
 - The target's 0.92–0.95 clean single-leg NO is still **+6.25c**; cutting it
   would contradict the target prior, so this cannot be promoted as “target-like”.
 - On our tape, `0.92` is a neutral-to-slightly-better capital-efficiency
-  variant: same clean-six total, fewer fills, higher unit edge, slightly
-  better OOS.  `0.90` is a lower-drawdown variant but gives up about 8–10% of
-  total.  Neither is a material profit upgrade.
+  variant: same clean-six total, fewer fills, higher unit edge, better
+  b22+b23, and less bad on the fully settled b24 loss.  `0.90` is a
+  lower-drawdown variant but gives up about 8–10% of total.  Neither is a
+  material profit upgrade, and b24 shows the carry can still have a losing day.
 - Do **not** change the running `b250_atcap3c`, restart PID 73832, or add a
   live gate from this result.  Keep `q_max_leg=0.92` as a post-gate
   efficiency watchlist; keep 0.90 as a risk-first control only.
-- The b24 10-24→25 rerun has only **26–33% settlement coverage**, so its
-  negative totals are incomplete and are quarantined under `_partial_b24/`,
-  not used as OOS evidence.
+- The incomplete b24 first pass is retained only as provenance.  The fully
+  settled b24 runs under `_partial_b24/*_settled_2x.json` are valid negative
+  OOS evidence and are **not** merged into the b22+b23 totals.
 
 ## Audit
 
-`audit_replay.py` audited all **38** new payloads (clean-six 2x/4x and OOS;
-tail0 control): **38/38, 0 errors**.  The b24 partial-coverage runs are not
-part of that count.
+`audit_replay.py` audited **38** new clean-six/OOS payloads (including the
+tail0 control) and **3** fully settled b24 payloads: **41/41, 0 errors**.
+The b24 partial-coverage first pass is not part of that count.
 
 Status: **diagnostic / watchlist only; NO-GO for real money.**

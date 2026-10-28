@@ -10,7 +10,10 @@
 > **+$406.12 / +$315.02** versus **+$380.50 / +$300.83**.  `q_max_leg=0.90`
 > cuts total to +$1,211.99 but lowers worst maxDD from $427.42 to $320.16.
 > `q_tail_size=0` is rejected because it raises the 0.92+ size from 5 to 67.
-> No promotion, no restart; 38/38 payloads audited, 0 errors.  See
+> After fetching 13 missing closed times, b24 2x settles 100% and is a
+> negative OOS day: baseline **-$105.96**, qmax92 **-$84.05**, qmax90
+> **-$86.13**; qmax92 loses less but the carry still has a losing day.
+> No promotion, no restart; 38+3 payloads audited, 0 errors.  See
 > `q_premium_2026-10-28/`.
 
 > **2026-10-28 both-side pair-engine edge ladder (rejected):** the stronger

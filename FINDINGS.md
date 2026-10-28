@@ -21304,9 +21304,15 @@ open 快照里），并要求 `curPrice` 严格为 0/1：
 - `q_tail_size=0` 不是去掉尾部：tail 是一个 5 股上限，清零后 67 股
   premium 会进入 0.92–0.95，buy cost 反而升到 $17,215，total 降到
   +$1,289.76，已否决。
-- b24（10-24→25）重跑只有 **26–33% settlement coverage**；它的负 total
-  不完整，已隔离到 `_partial_b24/`，不进入 OOS。
-- 38 个正式 payload 全部通过 `audit_replay.py`：**38/38，0 errors**。
+- b24（10-24→25）第一次只有 **26–33% settlement coverage**；随后从
+  Gamma 补齐 **13 个 closedTime**（最晚 10/27 04:24Z），用
+  `2026-10-28T12:00:00Z` 合法 cutoff 重跑，三个变体 coverage 全为
+  **1.0**。b24 2x：基线 **-$105.96**、0.92 **-$84.05**、0.90
+  **-$86.13**；qmax92 少亏，但这仍是策略的真实负 OOS 日，不能并入
+  b22+b23 的正 OOS 聚合。
+- 38 个正式 clean-six/OOS payload 加 3 个补全 b24 payload，全部通过
+  `audit_replay.py`：**41/41，0 errors**；首次不完整 b24 仅保留作
+  provenance，不作为收益证据。
 
 **决策：主候选保持 `b250_atcap3c`，不改 q_max_leg、不重启 PID 73832。
 0.92 只作为 120h 后的换手效率 watchlist；0.90 只作为低回撤对照。**
