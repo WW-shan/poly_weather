@@ -928,6 +928,8 @@ def test_redeem_runs_after_quote_reconcile(monkeypatch):
     monkeypatch.setattr(live, 'inventory_from_positions',
                         lambda _rows, **kw: {})
     monkeypatch.setattr(live, 'merge_complete_sets', lambda *a, **k: 0)
+    monkeypatch.setattr(live, 'record_live_settlements',
+                        lambda *a, **k: (order.append('settle'), {})[1])
     monkeypatch.setattr(live, 'reconcile',
                         lambda *a, **k: (order.append('reconcile'), 0)[1])
     monkeypatch.setattr(live, 'redeem_resolved',
@@ -938,6 +940,47 @@ def test_redeem_runs_after_quote_reconcile(monkeypatch):
     lc.run_cycle(None, True, st, loader=Loader(), cfg=cfg,
                  do_merge=True, do_redeem=True, redeem_every=40)
     assert order == ['reconcile', 'redeem'], order
+
+
+@_isolated_runtime_config
+def test_live_settlement_read_runs_every_cycle_but_redeem_is_rate_limited(
+        monkeypatch, tmp_path):
+    cfg = lc.configure_profile(p.CAP1000_ATCAP3C)
+    ledger = live_ledger.LiveLedger(tmp_path / 'ledger.jsonl',
+                                    wallet='0xwallet', profile='cap1000_atcap3c')
+    order = []
+
+    class Loader:
+        def load(self, _st):
+            return {}, {'_end': {}}, {}, {}, {}
+
+    def snapshot(client, ledger=None, cycle=None, phase='start', record=True):
+        if ledger is not None:
+            ledger.record_position_snapshot([], cycle=cycle, phase=phase)
+        return dict(positions=[], open_orders=[], balance=1_000_000,
+                    collateral_usd=1000.0)
+
+    monkeypatch.setattr(live, 'process_fill_batch', lambda *a, **k: dict(
+        fills=[], pending=[], failed=[], protected=True, ledger_error=None))
+    monkeypatch.setattr(live, '_funder', lambda _c: '0xwallet')
+    monkeypatch.setattr(live, 'collect_account_snapshot', snapshot)
+    monkeypatch.setattr(live, 'inventory_from_positions', lambda *a, **k: {})
+    monkeypatch.setattr(live, 'merge_complete_sets', lambda *a, **k: 0)
+    monkeypatch.setattr(live, 'reconcile', lambda *a, **k: 0)
+    monkeypatch.setattr(live, 'record_live_settlements',
+                        lambda *a, **k: (order.append('settle'), {})[1])
+    monkeypatch.setattr(live, 'redeem_resolved',
+                        lambda *a, **k: (order.append('redeem'), 0)[1])
+    monkeypatch.setattr(p, 'build_intents', lambda *a, **k: _empty_out())
+    st = dict(cycle=0, positions={}, _end={}, _books_last={},
+              quote_meta={}, quoted_tokens=[], tok_pairs={})
+    lc.run_cycle(None, True, st, loader=Loader(), cfg=cfg,
+                 do_merge=False, do_redeem=True, redeem_every=40,
+                 ledger=ledger)
+    lc.run_cycle(None, True, st, loader=Loader(), cfg=cfg,
+                 do_merge=False, do_redeem=True, redeem_every=40,
+                 ledger=ledger)
+    assert order == ['settle', 'redeem', 'settle'], order
 
 
 @_isolated_runtime_config
@@ -998,6 +1041,7 @@ def test_live_cycle_books_confirmed_fill_before_committing_cursor(monkeypatch, t
                         lambda _rows, **kw: {})
     monkeypatch.setattr(live, 'merge_complete_sets', lambda *a, **k: 0)
     monkeypatch.setattr(live, 'redeem_resolved', lambda *a, **k: 0)
+    monkeypatch.setattr(live, 'record_live_settlements', lambda *a, **k: {})
 
     def reconcile(client, intents, live_mode, **kw):
         calls.append('place')
@@ -1083,6 +1127,7 @@ def test_live_cycle_caps_new_orders_to_available_pusd(monkeypatch, tmp_path):
                         lambda _r, **kw: {})
     monkeypatch.setattr(live, 'merge_complete_sets', lambda *a, **k: 0)
     monkeypatch.setattr(live, 'redeem_resolved', lambda *a, **k: 0)
+    monkeypatch.setattr(live, 'record_live_settlements', lambda *a, **k: {})
 
     def reconcile(client, wanted, live_mode, **kw):
         seen['intents'] = list(wanted)
@@ -1122,6 +1167,7 @@ def test_live_cycle_stale_heartbeat_blocks_new_orders(monkeypatch, tmp_path):
                         lambda _r, **kw: {})
     monkeypatch.setattr(live, 'merge_complete_sets', lambda *a, **k: 0)
     monkeypatch.setattr(live, 'redeem_resolved', lambda *a, **k: 0)
+    monkeypatch.setattr(live, 'record_live_settlements', lambda *a, **k: {})
     monkeypatch.setattr(p, 'build_intents', lambda *a, **k: _empty_out())
 
     def reconcile(*a, **k):
@@ -1169,6 +1215,7 @@ def test_live_cycle_blocks_placement_while_merge_is_pending(monkeypatch, tmp_pat
                         lambda *a, **k: called.append('merge') or 0)
     monkeypatch.setattr(live, 'redeem_resolved',
                         lambda *a, **k: called.append('redeem') or 0)
+    monkeypatch.setattr(live, 'record_live_settlements', lambda *a, **k: {})
     monkeypatch.setattr(live, 'reconcile',
                         lambda *a, **k: called.append('place') or 0)
     monkeypatch.setattr(p, 'build_intents', lambda *a, **k: _empty_out())
@@ -1213,6 +1260,7 @@ def test_live_cycle_adds_recovery_cooldown_after_activity_confirmation(
     monkeypatch.setattr(live, 'inventory_from_positions', lambda *a, **k: {})
     monkeypatch.setattr(live, 'merge_complete_sets', lambda *a, **k: 0)
     monkeypatch.setattr(live, 'redeem_resolved', lambda *a, **k: 0)
+    monkeypatch.setattr(live, 'record_live_settlements', lambda *a, **k: {})
     monkeypatch.setattr(live, 'reconcile',
                         lambda *a, **k: placed.append(1) or 0)
     monkeypatch.setattr(p, 'build_intents', lambda *a, **k: _empty_out())

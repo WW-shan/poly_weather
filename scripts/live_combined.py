@@ -563,6 +563,12 @@ def run_cycle(client, live_mode, st, ctx=None, loader=None, cfg=None,
         if ledger is not None:
             kwargs.update(ledger=ledger, cycle=st['cycle'])
         placed = live.reconcile(client, out['kept'], live_mode, **kwargs)
+    # Paper books final settlements every cycle.  Redeem is rate-limited below
+    # because it sends an on-chain transaction, but the accounting read must
+    # not wait 40 cycles or live P&L/inventory would diverge from paper.
+    if live_mode and ledger is not None:
+        live.record_live_settlements(
+            client, ledger, cycle=st['cycle'], tokens=managed)
     # Paper settles AFTER its quote cycle; redeeming before the quote plan
     # makes the live desk pause on a slow on-chain transaction and use a
     # different inventory snapshot.  Keep the same order here: quote/reconcile
