@@ -1,5 +1,13 @@
 # Time-to-end replay (2026-10-23)
 
+> **2026-10-28 merge/edge round 11:** HN/GitHub re-check plus a target
+> 8-window tail audit are in `external_views_2026-10-28.md` §18.  The
+> evidence still does not support "more merge = lower portfolio risk":
+> completed pairs lock only a small edge, unwind costs 3-6c, and target's
+> pair-cost > 1 conditions lose $2,123.53.  No new merge-heavy arm was
+> promoted; `b250_atcap3c` remains the paper candidate and the project
+> remains NO-GO for real money.
+
 > **2026-10-27 settlement-fixed evidence (current):** every `*_2026-10-25`
 > result below predates the clean frozen tape and all paper/live parity fixes.
 > Treat those numbers as historical hypotheses, not valid B evidence.  The

@@ -1698,3 +1698,156 @@ pair cost > 1 的 572 个条件亏了 **$2,123.53**，把 pair cost ≤ 1 的
 - <https://www.reddit.com/r/PredictionsMarkets/comments/1uoqskg/how_efficient_are_polymarkets_5min_crypto_markets/>
 - <https://news.ycombinator.com/item?id=47416315>
 - <https://news.ycombinator.com/item?id=47486268>
+
+## 18. 第十一轮：HN/GitHub 复核与目标 8 窗尾部集中度（2026-10-28 12:2x CST）
+
+这一轮只补两类材料：可直接读到原文的 HN/GitHub 实战记录，以及用已提交的
+目标 8 窗条件级数据做一次尾部集中度复核。Reddit 原帖当前返回 403，没有
+重新抓取；第 17 节的 Reddit 摘要仍按已归档材料使用，不把本次未读到的内容
+当成新证据。
+
+### 18.1 HN 的同一结论：风险是 execution imbalance
+
+HN 帖子 *Risk Management and Hedging in a Polymarket Dual-Side Arbitrage
+Bot* 的作者把“买 YES + 买 NO < 1 就锁定利润”拆成真实执行流程，明确写：
+
+> The real risk is not price direction — it's execution imbalance.
+
+同一帖列出的失败路径包括：一腿成交、另一腿没有成交；临近结算时被迫用
+更差价格补腿；深度不足导致看似存在的价差无法成交；以及临近 resolution
+时的流动性消失。作者给出的优先级不是“找更多便宜 pair”，而是
+**限制未配对库存、按时间强制补腿、逐步对冲、最后清掉裸腿**。
+
+评论者 `sharp_runner_84` 补充了更具体的盘口观察：Polymarket CLOB 两侧
+深度可能一侧 5k、另一侧 30k，一腿瞬间成交而另一腿没有；如果没有
+naked-position tracker，并在裸腿关闭前停止新增配对，就会“以为在套利，
+实际在累积方向性风险”。另一个 HN 盘口观察帖也报告 Kalshi/Polymarket
+深度约 30–50k 对 5–10k、一边重定价后另一边 2–3 秒跟随，说明补腿窗口
+本身是竞争性的，不是稳定可吃的无风险收益。
+
+这些是交易者经验，不是受控实验；但它们与我们看到的 pair completion、
+residual inventory 和 merge 路径完全同向。
+
+### 18.2 公开仓库里可核对的数字
+
+本轮重新核对了三个公开仓库的 README/issue，而不是只看标题：
+
+- **Kacho / `polymm`**：公开钱包的已配对套利约 **+$8,293**，被迫留下的
+  方向性残腿约 **−$3,185**，净额约 **+$5k**；作者自己的复盘把亏损归因于
+  adverse selection、补腿延迟和“book of +EV bets still lost money”。
+  这直接说明“配对腿赚钱”不等于“整个策略无风险”。
+- **`fudamuboy/PolySignal`**：完成一对 maker YES+NO 大约锁 **1¢/股**，
+  但 unwind 一条卡住的腿要 **3–6¢/股**，所以约需 **5–6 个完成配对**
+  才能覆盖一次 unwind；README 同时写明，经过真实盘口、fee、queue 修正后，
+  **还没有策略在长期 paper run 中显示正期望**。
+- **`Darson2004/prediction-market-microstructure`**：被动 maker fill 的
+  5 秒 mark-out 约 **+0.44¢**、只有约 **6.8%** adverse，但 mark-to-mid
+  实现 P&L 只有 **+0.20–0.23¢/contract**，期末仍有约 **22%** 成交量留在
+  库存；作者的结论是 **“The P&L leaks through inventory, not bad fills.”**
+  同一仓库还记录：期末一次性 flatten 31k 张合约的跨价成本约 **$439**，
+  足以把正的半边翻负。这正是“多单”不能替代库存管理的量化例子。
+
+### 18.3 工程实现层面的警告
+
+GitHub 上另一个公开 bot 的审计 issue（`ceer-quant/BlitzkriegBot` #461）
+列出了四种会把 merge 误当成无风险收益的工程错误：
+
+1. 本地扣掉 YES+NO 后立刻给现金记账，但没有等待链上/venue 的 merge 确认；
+2. 补腿升级路径没有“首腿成本 + 补腿成本 ≤ 1”的硬约束，pair cost > 1
+   仍然可以发单；
+3. 风险敞口只统计已成交持仓，不统计 resting/live 挂单；
+4. 手动下单路径绕过统一风控。
+
+这不是收益证据，也不代表所有实现都会犯；但它精确说明了为什么
+“merge 成功”必须和**链上确认、pair cost、挂单敞口、统一风控**一起验证。
+另一个公开 issue（`AI-Degen-69/spread-hunter` #699）则把 orphan leg 的
+stop-loss/hedge completion 改成事件驱动，原因是 1 秒轮询窗口内价格就可能
+穿过止损线；这再次说明执行延迟本身就是风险，不是记账细节。
+
+### 18.4 目标 8 窗条件级数据的尾部复核
+
+用已提交的 `target_pair_selection_8w_2026-10-27.json` 重算（不是新的策略
+拟合，只是把已有条件按 P&L 排序）：
+
+| 口径 | 条件数 | total | pair lock | residual |
+|---|---:|---:|---:|---:|
+| all | 2,447 | **+$1,296.49** | +$1,409.39 | −$112.90 |
+| paired | 1,825 | **+$1,322.10** | +$1,409.39 | −$87.29 |
+| pair cost ≤ 1 | 1,253 | **+$3,445.63** | +$2,815.27 | +$630.36 |
+| pair cost > 1 | 572 | **−$2,123.53** | −$1,405.88 | −$717.66 |
+| unpaired | 622 | **−$25.61** | $0 | −$25.61 |
+
+这张表最重要的不是“paired 为正”，而是 **pair cost > 1 的 572 个条件把
+低成本配对的利润吃掉了约 62%**。完成率高并不自动等于赚钱；如果补腿价格
+已经把成本推到 1 以上，完成只是把方向风险换成确定的负 pair lock。
+
+再做一次纯描述性的尾部检查：把 2,447 个条件按 total 从高到低排序，最高的
+**25 个条件（约 1%）合计 +$1,801.00**；去掉这 25 个后，剩余 2,422 个条件
+合计 **−$504.51**。这 25 个里有 24 个是 paired、1 个是 unpaired；说明目标
+的 8 窗正 total 并不是“每一单都很小所以自然稳定”，而是少数大赢家覆盖了
+大量小亏和 pair cost > 1 的损失。该检查是描述性的，不能据此做因果推断，
+也不能外推成完整钱包权益；但它足以反驳“单数多就把归零概率相乘，所以风险
+很小”的直觉。
+
+补充一个容易误读的相关性：在 17 个已提交活动窗口里，merge 比例与 total
+的 Pearson 相关约 **0.51**，与单位 edge 约 **0.76**。这看起来支持
+“merge 多的窗口更好”，但它是横截面相关，不是“把补腿价格放宽”的因果
+效果；高 merge 窗口往往本来就是完成条件更好的窗口。真正能回答策略问题的是
+同输入、只改一个参数的 A/B，而我们的 A/B 结果并不支持为了 merge 牺牲 edge。
+
+### 18.5 为什么“多单相乘”不是组合风险公式
+
+设第 i 条残腿的获胜概率为 `q_i`、买入价为 `p_i`，则它的期望 P&L 是
+`q_i - p_i`，方差是 `p_i(1-p_i)`。N 条腿的组合期望是
+
+> `E[Σ PnL_i] = Σ (q_i - p_i)`
+
+组合方差还要加上协方差：
+
+> `Var(Σ PnL_i) = Σ p_i(1-p_i) + 2 Σ Cov(PnL_i, PnL_j)`
+
+`(1-q)^N` 只是“N 条腿全部归零”的概率，不是“组合亏钱”的概率。组合是
+求和，不是要求每一单都赢；如果每条残腿期望为负，增加 N 只会让期望亏损
+线性变大，亏损概率通常更高。天气残腿尤其不独立：同城同日的温度桶互斥，
+不同城市受同一轮天气系统影响，模型误差和结算源也是共同因子。多单能降低
+单笔下注方差，但不能把相关性、补腿失败和 pair cost > 1 消掉。
+
+merge 的作用是有限的：它只对**已经拥有的等量 YES+NO** 生效，把这对
+份额转成 $1；没有第二腿时 merge 帮不上忙。因此正确的目标不是最大化
+`merged/buy`，而是：
+
+> **首腿质量 × 补腿完成率 × pair cost 控制 − 残腿/unwind 成本**
+
+只有当新增 merge 来自“更高完成率、pair cost 仍 < 1、残腿库存不上升”，
+它才是风险改善；如果来自放宽补腿价格、降低首腿 edge 或增加尝试次数，
+风险只是从方向性尾部转移到库存/执行尾部。
+
+### 18.6 本轮结论
+
+- 外部实战与公开仓库没有支持“merge 为主就一定更安全”；它们更一致地
+  指向 **完成率、pair cost、残腿库存和执行原子性**。
+- 目标不是纯 merge：长期 paired 为正，但 yes_only 累计大幅为负，8 窗
+  pair cost > 1 的子集亏 **−$2,123.53**，且正 total 对少数大赢家高度敏感。
+- 我们的 q-at-cap `$5K` 实验确实提高了 merge P&L（+$8.50），但 total
+  增量只有 +$84.58、t=1.43、95% CI 跨零，worst maxDD 还增加 $12.76；
+  OOS 2× edge 下降 0.316c，OOS 4× total 下降 $7.09。**不晋级。**
+- broad YES 变体把 merge P&L 从 +$41.18 提到 +$62.77、maxDD 从
+  $1,003.36 降到 $945.41，但未配对 YES 从 409 股增到 1,272 股，total
+  从 +$1,414.87 降到 +$1,386.61；这是风险迁移，不是风险消失。
+- cheap YES + at-cap 把 merge/buy 从 12.11% 提到 12.60%，total 反而从
+  −$5.57 恶化到 −$9.52；**正式关闭。**
+
+**当前决策不变：主候选仍是 low85 at-cap 3c（`b250_atcap3c`）；不新增
+merge-heavy 臂，不为了 merge 比例强行降低 edge；继续等 72h/120h paper
+gate，仍为 NO-GO，不上真钱、不上杠杆。**
+
+### 18.7 本轮新增来源
+
+- <https://news.ycombinator.com/item?id=47416315>
+- <https://news.ycombinator.com/item?id=47486268>
+- <https://news.ycombinator.com/item?id=47500591>
+- <https://github.com/kachence/polymm>
+- <https://github.com/fudamuboy/PolySignal>
+- <https://github.com/Darson2004/prediction-market-microstructure>
+- <https://github.com/ceer-quant/BlitzkriegBot/issues/461>
+- <https://github.com/AI-Degen-69/spread-hunter/issues/699>

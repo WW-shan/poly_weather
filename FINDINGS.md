@@ -20725,3 +20725,112 @@ at-cap 只把 merge/buy 提高 **0.49pp**，total 反而少 **−$3.95**；没�
 coverage 只剩 $1 unresolved，不是漏 winner 造成的假象。
 2/2 payload 独立审计 0 errors。**正式关闭 cheap-YES at-cap 分支。**
 证据：`data/research/end_horizon/cheap_yes_atcap_6d_2026-10-28/`。
+
+## 569. 第十一轮外部复核：merge 是库存出口，不是组合风险归零按钮（2026-10-28 12:2x CST）
+
+这一轮补查了可直接读取原文的 HN 和公开 GitHub 仓库，并用已提交的目标
+8 窗条件级数据做尾部复核。Reddit 原帖当前返回 403，未把未读到的内容
+当成新证据；完整材料见
+`data/research/end_horizon/external_views_2026-10-28.md` 第 18 节。
+
+### 569.1 外部实战：执行不平衡比价差更关键
+
+- HN 双面套利帖作者的原话是 **“The real risk is not price direction —
+  it's execution imbalance.”** 他列出的失败路径包括一腿成交另一腿不成交、
+  临近结算被迫追价、深度不足和流动性消失；正确优先级是限制未配对库存、
+  时间强制补腿、逐步对冲和最后清裸腿。
+- HN 评论者报告 Polymarket CLOB 两侧深度可能 **5k vs 30k**，一腿瞬间成交、
+  另一腿没有；没有 naked-position tracker 就会“以为在套利，实际在累积
+  方向性风险”。另一个盘口观察帖报告 Kalshi/Polymarket 深度约
+  **30–50k vs 5–10k**，一边重定价后另一边 **2–3 秒**跟随，补腿窗口本身
+  有竞争性。
+- Kacho 的公开钱包：已配对套利约 **+$8,293**，被迫留下的方向性残腿约
+  **−$3,185**，净额约 **+$5k**；作者自己的复盘把问题归因于 adverse
+  selection、补腿延迟和“book of +EV bets still lost money”。
+- `fudamuboy/PolySignal`：完成一对 maker YES+NO 约锁 **1¢/股**，但 unwind
+  一条卡住的腿要 **3–6¢/股**，约需 **5–6 个完成配对**覆盖一次 unwind；
+  经过真实盘口、fee、queue 修正后，**还没有策略在长期 paper run 中显示
+  正期望**。
+- `Darson2004/prediction-market-microstructure`：被动 maker fill 的 5 秒
+  mark-out 约 **+0.44¢**、约 **6.8%** adverse，但 mark-to-mid 实现 P&L
+  只有 **+0.20–0.23¢/contract**，期末仍有约 **22%** 成交量留在库存；
+  作者结论是 **“The P&L leaks through inventory, not bad fills.”**
+  同一仓库记录期末 flatten 31k 张合约的跨价成本约 **$439**，足以把正的
+  半边翻负。
+
+这些都是经验/公开实现，不是受控实验；但它们和我们的 pair completion、
+residual inventory、merge 路径同向。
+
+### 569.2 目标 8 窗：pair cost > 1 和尾部集中度
+
+用已提交的 `target_pair_selection_8w_2026-10-27.json` 重算：
+
+| 口径 | 条件数 | total | pair lock | residual |
+|---|---:|---:|---:|---:|
+| all | 2,447 | **+$1,296.49** | +$1,409.39 | −$112.90 |
+| paired | 1,825 | **+$1,322.10** | +$1,409.39 | −$87.29 |
+| pair cost ≤ 1 | 1,253 | **+$3,445.63** | +$2,815.27 | +$630.36 |
+| pair cost > 1 | 572 | **−$2,123.53** | −$1,405.88 | −$717.66 |
+| unpaired | 622 | **−$25.61** | $0 | −$25.61 |
+
+pair cost > 1 的 572 个条件把低成本配对的利润吃掉了约 **61.6%**；完成率
+高不等于赚钱，补腿价格把成本推到 1 以上时，完成只是把方向风险换成确定的
+负 pair lock。
+
+按条件 total 排序，最高的 **25 个条件（约 1%）合计 +$1,801.00**；去掉
+这 25 个后，剩余 2,422 个条件合计 **−$504.51**。这 25 个里 24 个是
+paired、1 个是 unpaired。该检查是描述性的，不能外推成完整钱包权益，但
+足以说明目标的 8 窗正 total 不是“每单都很小所以自然稳定”，而是少数大
+赢家覆盖了大量小亏和 pair cost > 1 的损失。
+
+17 个已提交活动窗口里，merge 比例与 total 的 Pearson 相关约 **0.51**、
+与单位 edge 约 **0.76**。这是横截面相关，不是放宽补腿价格的因果效果；
+高 merge 窗口往往本来就是完成条件更好的窗口。能回答策略问题的是同输入、
+只改一个参数的 A/B，而我们的 A/B 并不支持为了 merge 牺牲 edge。
+
+### 569.3 为什么“多单相乘”不是组合风险公式
+
+第 i 条残腿的期望是 `q_i - p_i`，方差是 `p_i(1-p_i)`；N 条腿的组合是
+求和，不是要求每一单都赢：
+
+> `E[Σ PnL_i] = Σ (q_i - p_i)`
+>
+> `Var(Σ PnL_i) = Σ p_i(1-p_i) + 2 Σ Cov(PnL_i, PnL_j)`
+
+`(1-q)^N` 只是“N 条腿全部归零”的概率，不是“组合亏钱”的概率。若每条
+残腿期望为负，增加 N 会让期望亏损线性变大，亏损概率通常更高；若期望为
+正，相关性仍会保留尾部。天气残腿尤其不独立：同城同日的温度桶互斥，
+不同城市受同一轮天气系统影响，模型误差和结算源也是共同因子。多单能降低
+单笔下注方差，但不能消除相关性、补腿失败和 pair cost > 1。
+
+merge 只对已经拥有的等量 YES+NO 生效；没有第二腿时帮不上忙。正确目标
+仍是：
+
+> **首腿质量 × 补腿完成率 × pair cost 控制 − 残腿/unwind 成本**
+
+只有新增 merge 来自“更高完成率、pair cost 仍 < 1、残腿库存不上升”，它
+才是风险改善；如果来自放宽补腿价格、降低首腿 edge 或增加尝试次数，风险
+只是从方向性尾部转移到库存/执行尾部。
+
+### 569.4 与我们 A/B 的对齐
+
+- q-at-cap `$5K`：merge P&L **+$8.50**，但 total 增量 **+$84.58**，
+  t=**1.43**、95% CI **[-$5.20, +$33.40]** 跨零，worst maxDD 增加
+  **$12.76**；OOS 2× edge 下降 **0.316c**，OOS 4× total 下降 **$7.09**。
+  不晋级。
+- broad YES：merge P&L **+$41.18 → +$62.77**、maxDD
+  **$1,003.36 → $945.41**，但未配对 YES **409 → 1,272 股**、total
+  **+$1,414.87 → +$1,386.61**；风险换了位置，不是消失。
+- cheap YES + at-cap：merge/buy **12.11% → 12.60%**，total
+  **−$5.57 → −$9.52**；正式关闭。
+- 主候选 low85 at-cap 3c 的 merge 仍只占 P&L 约 **2.7–3.2%**，收益主要
+  来自 residual/settlement，不是 merge 年金。
+
+### 569.5 决策
+
+**主候选仍是 low85 at-cap 3c（`b250_atcap3c`）。不新增 merge-heavy 臂，
+不为了 merge 比例强行降低 edge；继续等 72h/120h paper gate，当前仍
+NO-GO，不上真钱、不上杠杆。** 下一步只研究可迁移的首腿/残腿选择信号，
+以及实盘前的 merge 链上确认、share conservation、计划外裸腿归因和成交级
+paper/live parity；不再重复 q-at-cap、low90、cheap YES、broad YES、
+yes24、hold delay、cap fraction、continuous carry 和 sell-exit sleeve。
