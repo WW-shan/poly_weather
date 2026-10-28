@@ -439,10 +439,12 @@ AC 下已挂 `caffeinate`(仅防空闲休眠),跨夜/结算窗口请勿合盖。
    - 不要用全新的裸 EOA:那会触发 SDK 的 deposit-wallet 部署流程,需要
      Builder/Relayer API key。
    - 判断方式:`--sign-check` 输出 `signatureType: 1` 即正确。
-3. **pUSD 余额**:在 polymarket.com 用 USDC 经 ramp 兑换(**用户无 WRAPPER_ROLE**,
-   不能自己 wrap)。
-4. 用户计划资金 **$8,000**;对应测试 arm `shadow_c8k`(`max_exposure=8000`)。
-   低于原先建议的 $10k,固定成本占比更高,因此先做极小 probe,不要一次打满。
+3. **pUSD 余额**:通过 Polymarket 充值/ramp，或按官方文档用 CollateralOnramp
+   将 USDC.e 包装为 pUSD。当前 merge/redeem 返还 pUSD，可直接继续交易。
+4. 用户当前计划资金 **$1,000**;对应实盘 profile `cap1000_atcap3c`
+   (`max_exposure=1000`, paper state
+   `data/shadow_combined_cap1000_q25_low20_atcap3c_8095`)。这是小资金烟测,
+   不要按旧 `shadow_c8k`/$8,000 计划启动。
 
 ### 1.1 运行主机:必须用常开 VPS,不要用笔记本
 
@@ -547,7 +549,7 @@ python3 scripts/adjudicate.py
 - **只挂 maker**(`post_only=True`);吃单要付 5% 手续费。
 - **撤单作用域**:只撤「我们报过价的天气 token」;账户里手动单/其它策略单**不动**。
 - **MERGE/REDEEM 全走官方 SDK**(自动选对 adapter + pUSD);
-  **回收的是 USDC**,要再交易需经 ramp 换回 pUSD。
+  当前协议返还的是 **pUSD**,回收后可直接用于后续 BUY。
 
 关键参数(`scripts/live.py` 顶部 `CFG`,与影子盘**完全一致**):
 

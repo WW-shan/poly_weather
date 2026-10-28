@@ -195,18 +195,23 @@ Still requires real fills before it can be called fully proven:
 
 - actual exchange fill price/partial-fill parity against the paper tape;
 - real account-trade finality timing;
-- real merge/redeem and redeem-to-USDC payout latency;
+- real merge/redeem and pUSD payout latency;
 - live cash/allowance reconciliation over a multi-cycle run.
 
 The ledger is the source for that last check; do not claim fill-level parity
 from quote-plan parity alone.
 
-## Important pUSD / USDC constraint
+## pUSD collateral path
 
-Polymarket v2 orders use **pUSD** as collateral, while neg-risk merge/redeem
-returns **USDC**.  The SDK does not let an ordinary user wrap USDC into pUSD;
-that requires Polymarket's ramp/UI.  Therefore the live desk cannot
-automatically compound merge/redeem proceeds the way the paper desk can.
+Polymarket v2 orders use **pUSD** as collateral.  Current Polymarket protocol
+documentation states that merge and redeem return **pUSD** for both Protocol V2
+and CTF/neg-risk positions; the CTF collateral adapter re-wraps released
+USDC.e internally.  The returned collateral is therefore immediately usable
+for new BUY orders and follows the same compounding path as the paper desk.
+
+Do not rely on an old assumption that merge/redeem pays USDC.  The authoritative
+source is the current protocol documentation (Positions & Tokens: merge/redeem
+to pUSD) and the SDK's merge/redeem route, not historical notes in this repo.
 
 `run_cycle` reads the pUSD collateral balance every cycle and caps new BUY
 intents to it.  If the planner wants more than the available pUSD, it drops
@@ -215,6 +220,7 @@ If the balance is unknown or zero it places no new BUY orders.  Fills, merge,
 redeem and protective cancels continue.
 
 Operationally, watch `collateral_usd` and `cash_guard_ok` in the cycle JSON.
-When `cash_guard_ok` is false, ramp USDC back to pUSD on Polymarket before
-expecting new quotes.  This is a hard live/paper difference caused by the
-protocol, not a strategy parameter.
+When `cash_guard_ok` is false, inspect the pUSD balance and any pending
+merge/redeem finality before expecting new quotes.  The guard is a safety check
+against stale or unavailable collateral data, not a permanent live/paper
+strategy difference.

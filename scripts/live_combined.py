@@ -525,7 +525,7 @@ def run_cycle(client, live_mode, st, ctx=None, loader=None, cfg=None,
                  planner_kept=len(out['kept']) + cash_trimmed,
                  kept=len(out['kept']), kept_notional=out['kept_notional'],
                  dropped=cash_trimmed, ok=cash_guard_ok,
-                 note='USDC merge/redeem proceeds require manual ramp to pUSD'),
+                 note='merge/redeem proceeds settle in pUSD; balance is re-read next cycle'),
             cycle=st['cycle'])
 
     sample = ''

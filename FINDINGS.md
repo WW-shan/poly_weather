@@ -1,5 +1,13 @@
 # 阶段性结论 (2026-10-13)
 
+> **2026-10-29 修正（实盘抵押物回路，覆盖旧 §51/§54 的 USDC 说法）：**
+> 当前 Polymarket 官方文档明确写明，Protocol V2 与 CTF/neg-risk 的
+> merge/redeem 都返还 **pUSD**；CTF collateral adapter 会在内部处理
+> USDC.e 的包装。旧记录中“merge/redeem 付 USDC、用户不能自行 wrap、
+> 必须手动 ramp”已过时。实盘仍每轮读取 pUSD 余额并保留
+> `collateral_guard`，但回收资金可直接进入下一轮 BUY，纸面/实盘的复利
+> 路径不再是结构性差异。运行时说明以 `docs/LIVE_PIPELINE.md` 为准。
+
 > **2026-10-27 13:0x CST 严格 fail-closed 收尾（当前）：** 结算/报告链剩余
 > 静默跳过已改为拒绝坏数据。12:56 CST 全量复扫 raw 11,119 / weather
 > 15,249 个 JSON、gt 763,004 / trades 133,258 / books 5,984,075 /

@@ -668,7 +668,8 @@ Open-Meteo 与 NOAA 的接口可直连。
    **`polymarket-client`**(`Polymarket/py-sdk`, `pip install polymarket-client`),
    它同时提供代理/存款钱包的 gasless 执行路径。`scripts/exchange_v2.py` 保留为
    独立、经链上逐字节验证的 v2 订单格式参考,并用 `live.py --sign-check` 与 SDK 交叉校验。
-   注意:merge/redeem 付出的是 USDC,要再交易需经 Polymarket 把 USDC 换成 pUSD。
+   注意:当前官方协议文档说明 merge/redeem 返还 pUSD,回收资金可直接继续下单;
+   实盘仍会每轮重读 pUSD 余额并受 `collateral_guard` 约束。
 
 ## 目录
 

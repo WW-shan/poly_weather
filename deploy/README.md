@@ -124,10 +124,11 @@ POLY_ALLOW_LIVE=1 .venv/bin/python3 scripts/live_combined.py \
 order -> 用 best bid-slippage 作为 min_price 的 SELL -> 回读钱包剩余仓位。
 完整命令和账本字段见 `docs/LIVE_PIPELINE.md`。
 
-**pUSD/USDC 约束**：下单抵押物是 pUSD，merge/redeem 返还 USDC，普通用户不能
-自行 wrap。实盘循环会读取 pUSD 余额并把新 BUY intent 限制在余额内；余额不足时
-只停止新报价并写 `collateral_guard`，不会伪造纸面盘那种自动复利。看到
-`cash_guard_ok=false` 时，先在 Polymarket 把 USDC ramp 成 pUSD。
+**pUSD 资金路径**：下单抵押物是 pUSD；当前官方协议文档说明 merge/redeem 也返还
+pUSD（CTF 适配器内部处理 USDC.e 包装），因此回收资金可直接用于后续 BUY。实盘
+循环仍会每轮读取 pUSD 余额并把新 BUY intent 限制在余额内；余额不足或读取失败时
+只停止新报价并写 `collateral_guard`。看到 `cash_guard_ok=false` 时先检查余额、
+未确认的 merge/redeem 和链上最终性，不要按旧的“必须手动 ramp”假设操作。
 
 ## 5. 上线前检查
 
