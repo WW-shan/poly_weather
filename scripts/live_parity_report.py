@@ -56,11 +56,17 @@ def load_paper_fills(state_dir, since=None):
     out = []
     for _lineno, event in pmlib.iter_jsonl(path, strict=True,
                                             require_object=True):
-        if event.get('ev') != 'fill':
+        ev = event.get('ev')
+        if ev not in ('fill', 'flatten'):
             continue
         ts = float(event.get('print_ts') or event.get('ts') or 0.0)
         if since is not None and ts < float(since) - 1e-6:
             continue
+        # In shadow.py, a maker fill is always a BUY of the quoted leg.  The
+        # event's ``side`` is the incoming print side (a SELL print fills our
+        # BUY quote), so comparing it directly with the live account-trade side
+        # would reject every valid maker match.  Flatten events are our SELLs.
+        side = 'SELL' if ev == 'flatten' else 'BUY'
         out.append(dict(
             ts=ts,
             cond=str(event.get('cond') or '').lower(),
@@ -69,7 +75,7 @@ def load_paper_fills(state_dir, since=None):
             price=float(event.get('price') or 0.0),
             size=float(event.get('size') or 0.0),
             trade_id=None,
-            side=str(event.get('side') or '').upper(),
+            side=side,
         ))
     return out
 
@@ -94,7 +100,7 @@ def load_paper_realized(state_dir, since=None):
     for _lineno, event in pmlib.iter_jsonl(path, strict=True,
                                             require_object=True):
         ev = event.get('ev')
-        if ev not in ('merge', 'settle', 'sell'):
+        if ev not in ('merge', 'settle', 'sell', 'flatten'):
             continue
         ts = float(event.get('ts') or event.get('print_ts') or 0.0)
         if since is not None and ts < float(since) - 1e-6:
@@ -122,11 +128,22 @@ def live_positions(ledger_path):
     return dict(out), event.get('ts')
 
 
-def realized_summary(ledger_path):
+def realized_summary(ledger_path, since=None):
     ledger = ll.LiveLedger(ledger_path, repair=False)
-    settlements = ledger.events('settlement')
-    merges = ledger.events('merge_confirmed')
-    sells = ledger.events('sell_realized')
+    def keep(event):
+        if since is None:
+            return True
+        try:
+            return float(event.get('ts') or 0.0) >= float(since) - 1e-6
+        except (TypeError, ValueError, OverflowError):
+            return False
+
+    settlements = [event for event in ledger.events('settlement')
+                   if keep(event)]
+    merges = [event for event in ledger.events('merge_confirmed')
+              if keep(event)]
+    sells = [event for event in ledger.events('sell_realized')
+             if keep(event)]
     latest_settlements = {}
     for event in settlements:
         data = event.get('data') or {}
@@ -155,6 +172,34 @@ def realized_summary(ledger_path):
         sell_fee_estimate=sum(float((e.get('data') or {}).get('fee_estimate') or 0)
                               for e in sells),
     )
+
+
+def cash_balance_snapshot(ledger_path):
+    """Return pUSD balance movement from the first to latest wallet snapshot.
+
+    Paper's ``cash`` is a cash-flow ledger starting at zero; live collateral is
+    an absolute pUSD balance.  Comparing the *change* in live collateral with
+    paper cash is the meaningful parity check and catches missing merge/redeem
+    or fee accounting even when both sides have different starting balances.
+    """
+    ledger = ll.LiveLedger(ledger_path, repair=False)
+    rows = []
+    for event in ledger.events('position_snapshot'):
+        value = (event.get('data') or {}).get('collateral_usd')
+        if value is None:
+            continue
+        try:
+            value = float(value)
+        except (TypeError, ValueError, OverflowError):
+            continue
+        rows.append((event.get('ts'), value))
+    if not rows:
+        return dict(initial=None, latest=None, delta=None,
+                    initial_ts=None, latest_ts=None)
+    initial_ts, initial = rows[0]
+    latest_ts, latest = rows[-1]
+    return dict(initial=initial, latest=latest, delta=latest - initial,
+                initial_ts=initial_ts, latest_ts=latest_ts)
 
 
 def match_fills(live_fills, paper_fills, window_s=300.0,
@@ -219,7 +264,8 @@ def compare(ledger_path, state_dir, since=None, window_s=300.0,
             diffs.append(dict(condition_id=key[0], leg=key[1],
                               live=lp.get(key, 0.0), paper=pp.get(key, 0.0),
                               delta=delta))
-    live_realized = realized_summary(ledger_path)
+    live_realized = realized_summary(ledger_path, since=since)
+    live_balance = cash_balance_snapshot(ledger_path)
     paper_realized_since = load_paper_realized(state_dir, since=since)
     paper_realized = dict(
         realized=float(paper_state.get('realized') or 0),
@@ -233,6 +279,17 @@ def compare(ledger_path, state_dir, since=None, window_s=300.0,
     cash_parity = dict(live=live_cash, paper=paper_realized_since,
                        diff=cash_diff, tol=float(cash_tol),
                        ok=abs(cash_diff) <= float(cash_tol) + 1e-12)
+    balance_diff = (None if live_balance['delta'] is None
+                    else live_balance['delta'] - paper_realized['cash'])
+    cash_balance_parity = dict(
+        live_initial=live_balance['initial'],
+        live_latest=live_balance['latest'],
+        live_delta=live_balance['delta'],
+        paper_cash=paper_realized['cash'],
+        diff=balance_diff,
+        tol=float(cash_tol),
+        ok=(None if balance_diff is None
+            else abs(balance_diff) <= float(cash_tol) + 1e-12))
     return dict(
         ledger=ledger_path,
         paper_state_dir=state_dir,
@@ -252,8 +309,10 @@ def compare(ledger_path, state_dir, since=None, window_s=300.0,
         live_snapshot_ts=snapshot_ts,
         position_diff=diffs[:200],
         live_realized=live_realized,
+        live_cash_balance=live_balance,
         paper_realized=paper_realized,
         cash_parity=cash_parity,
+        cash_balance_parity=cash_balance_parity,
         strict_ok=(not fills['price_mismatch']
                    and not fills['size_mismatch'] and not diffs),
     )

@@ -102,8 +102,13 @@ live loop 会启动第二个只负责订单心跳的 SDK client，每 4 秒发�
 ```bash
 .venv/bin/python3 scripts/live_combined.py --show-config --profile cap1000_atcap3c
 .venv/bin/python3 scripts/live_combined.py --profile cap1000_atcap3c --check-live-gates
+.venv/bin/python3 scripts/live_combined.py --profile cap1000_atcap3c --preflight
 .venv/bin/python3 scripts/live_combined.py --profile cap1000_atcap3c --audit-live
 ```
+
+`--preflight` 对 `cap1000_atcap3c` 要求钱包至少有 **$1,000 pUSD**，低于该
+金额会返回非零；它只读，不会下单。结算会同时 redeem 赢腿和
+`REDEEMABLE_LOST` 输腿，失败会在下一轮重试，避免输腿永久残留。
 
 运行账本默认在 `data/live_combined_state_ledger.jsonl`，状态在
 `data/live_combined_state.json`。重启时先恢复未处理成交、确认保护撤单、记录

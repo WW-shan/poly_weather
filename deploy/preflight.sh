@@ -29,10 +29,10 @@ echo "== paths =="
 
 echo "== python deps =="
 if [ -x "$PY" ]; then
-  if "$PY" -c 'from polymarket import SecureClient; import eth_account, socksio; assert hasattr(SecureClient, "send_order_heartbeat")' 2>/dev/null; then
-    ok "polymarket SDK >=0.14 (order heartbeat) + eth_account + SOCKS support"
+  if "$PY" -c 'from polymarket import SecureClient; import eth_account, socksio; required=("send_order_heartbeat","create_limit_order","post_orders","place_market_order","merge_multiple_positions","redeem_positions","wait_for_order_fill_settlement"); missing=[m for m in required if not hasattr(SecureClient,m)]; assert not missing, missing' 2>/dev/null; then
+    ok "polymarket SDK live contract (orders/merge/redeem/sell/heartbeat) + eth_account + SOCKS"
   else
-    bad "runtime dependencies missing/stale; run .venv/bin/pip install -r requirements.txt (needs polymarket-client>=0.14 and socksio)"
+    bad "runtime dependencies missing/stale or SDK contract changed; run .venv/bin/pip install -r requirements.txt (needs polymarket-client>=0.14 and socksio)"
   fi
   if "$PY" -m py_compile "$ROOT"/scripts/*.py 2>/dev/null; then
     ok "scripts compile"
@@ -125,9 +125,9 @@ else
 fi
 
 echo "== account =="
-if [ -n "${PRIVATE_KEY:-}" ]; then
-  if (cd "$ROOT" && "$PY" scripts/live.py --preflight); then
-    ok "live account preflight"
+if [ -n "${PRIVATE_KEY:-}" ] || [ -n "${POLYMARKET_PRIVATE_KEY:-}" ]; then
+  if (cd "$ROOT" && "$PY" scripts/live_combined.py --profile cap1000_atcap3c --preflight); then
+    ok "live account preflight (1K profile, >=$1000 pUSD)"
   else
     bad "live account preflight failed"
   fi

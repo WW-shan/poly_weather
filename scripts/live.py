@@ -61,15 +61,28 @@ HIGHEST_ONLY = False
 
 
 # ---------------------------------------------------------------- client
+def _env_private_key():
+    """Accept both this repo's and the official SDK example's env name."""
+    return (os.environ.get('PRIVATE_KEY')
+            or os.environ.get('POLYMARKET_PRIVATE_KEY'))
+
+
+def _env_funder():
+    """Accept the repo alias and the official SDK's deposit-wallet name."""
+    return (os.environ.get('POLY_FUNDER')
+            or os.environ.get('POLYMARKET_DEPOSIT_WALLET'))
+
+
 def build_client(live):
     """PublicClient for read-only; SecureClient (official SDK) for trading."""
     from polymarket import PublicClient, SecureClient
     if not live:
         return PublicClient()
-    key = os.environ.get('PRIVATE_KEY')
+    key = _env_private_key()
     if not key:
-        raise SystemExit("refusing to go live: set PRIVATE_KEY")
-    wallet = os.environ.get('POLY_FUNDER') or None
+        raise SystemExit("refusing to go live: set PRIVATE_KEY "
+                         "(or POLYMARKET_PRIVATE_KEY)")
+    wallet = _env_funder() or None
     if not wallet:
         # SDK default = the signer's DEPOSIT wallet, which triggers a
         # deployment (`_ensure_wallet_ready`) needing a Builder/Relayer key -- the
@@ -99,7 +112,7 @@ def _funder(client):
     Using the signer EOA would be WRONG for a deposit/proxy wallet: positions
     live on the wallet, not on the EOA that controls it.
     """
-    return (os.environ.get('POLY_FUNDER')
+    return (_env_funder()
             or getattr(client, 'wallet', None)
             or getattr(client, 'signer', None))
 
@@ -234,6 +247,52 @@ def inventory_from_positions(rows, tokens=None):
     return inv
 
 
+def _fill_leg_avg(fill, positions=None):
+    """Conservative average of the leg after a BUY fill.
+
+    The live protective-cancel decision must use the same pair-cost invariant as
+    ``shadow.process_prints``: a resting opposite quote may remain only while
+    ``filled_leg_avg + opposite_price <= 1 - min_edge``.  If the prior wallet
+    snapshot is missing or stale, use the fill price.  When both are available,
+    take the larger average so an uncertain snapshot can only cause an extra
+    cancel, never leave an unsafe pair resting.
+    """
+    cond = str(_g(fill, 'condition_id', 'conditionId', 'market',
+                  default='') or '').lower()
+    outcome = str(_g(fill, 'outcome', default='') or '').lower()
+    price = _num(_g(fill, 'price', default=None), None)
+    size = _num(_g(fill, 'size', default=None), None)
+    if not cond or outcome not in ('yes', 'no') or price is None or size is None:
+        return None
+    if not math.isfinite(price) or not math.isfinite(size):
+        return None
+    if price < 0.0 or price > 1.0 or size <= 0.0:
+        return None
+    pos = (positions or {}).get(cond) or {}
+    held = _num(pos.get(outcome), 0.0)
+    cost = _num(pos.get(outcome + '_cost'), 0.0)
+    if held <= 1e-9 or cost <= 0.0:
+        return price
+    return max(price, cost / held)
+
+
+def _apply_fill_to_inventory(positions, fill):
+    """Apply one BUY fill to a local decision inventory (no wallet mutation)."""
+    cond = str(_g(fill, 'condition_id', 'conditionId', 'market',
+                  default='') or '').lower()
+    outcome = str(_g(fill, 'outcome', default='') or '').lower()
+    price = _num(_g(fill, 'price', default=None), None)
+    size = _num(_g(fill, 'size', default=None), None)
+    if (not cond or outcome not in ('yes', 'no') or price is None
+            or size is None or price < 0.0 or price > 1.0 or size <= 0.0):
+        return False
+    pos = positions.setdefault(cond, dict(
+        yes=0.0, no=0.0, yes_cost=0.0, no_cost=0.0))
+    pos[outcome] += size
+    pos[outcome + '_cost'] += size * price
+    return True
+
+
 def managed_tokens_from_state(state, positions=None, tok=None, ledger=None):
     """Tokens this desk actually owns or has tried to quote.
 
@@ -257,6 +316,20 @@ def managed_tokens_from_state(state, positions=None, tok=None, ledger=None):
                 asset = ((event.get('data') or {}).get('asset_id'))
                 if asset:
                     managed.add(str(asset))
+    # Expand only from a token we already own/quote to its binary opposite.
+    # Never seed from the whole universe: this desk may share a wallet with
+    # unrelated manual weather positions.
+    for cond, pair in (tok or {}).items():
+        if cond == '_end' or not pair:
+            continue
+        if not isinstance(pair, (list, tuple)) or len(pair) < 2:
+            continue
+        try:
+            yes, no = str(pair[0]), str(pair[1])
+        except (TypeError, IndexError):
+            continue
+        if yes in managed or no in managed:
+            managed.update((yes, no))
     return managed
 
 
@@ -315,14 +388,7 @@ def collect_account_snapshot(client, ledger=None, cycle=None, phase='start',
     except Exception:
         open_orders = []
         raise
-    balance = None
-    try:
-        balance = _g(client.get_balance_allowance(asset_type='COLLATERAL'),
-                     'balance', default=None)
-    except Exception:
-        balance = None
-    collateral_usd = (None if balance is None
-                      else float(balance) / 1_000_000.0)
+    balance, collateral_usd = fetch_collateral(client)
     if ledger is not None and record:
         ledger.record_position_snapshot(positions, cycle=cycle, phase=phase,
                                         balance=balance,
@@ -330,6 +396,130 @@ def collect_account_snapshot(client, ledger=None, cycle=None, phase='start',
                                         open_orders=open_orders)
     return dict(user=user, positions=positions, open_orders=open_orders,
                 balance=balance, collateral_usd=collateral_usd)
+
+
+def fetch_collateral(client):
+    """Return ``(raw_base_units, pUSD)``; both are None on an unknown balance.
+
+    The live cash guard must fail closed.  A transient balance endpoint error is
+    not zero collateral: returning None blocks new placement without cancelling
+    existing orders, while a real zero is allowed to trim the target set.
+    """
+    try:
+        balance = _g(client.get_balance_allowance(asset_type='COLLATERAL'),
+                     'balance', default=None)
+        if balance is None:
+            return None, None
+        collateral_usd = float(balance) / 1_000_000.0
+        if not math.isfinite(collateral_usd) or collateral_usd < 0:
+            return None, None
+        return balance, collateral_usd
+    except Exception:
+        return None, None
+
+
+def _position_size_map(rows):
+    """Aggregate wallet position rows by asset id."""
+    out = {}
+    for row in rows or ():
+        asset = _text_value(_g(row, 'asset_id', 'token_id', default=None))
+        if not asset:
+            continue
+        size = _num(_g(row, 'current_size', 'size', default=0.0))
+        out[asset] = out.get(asset, 0.0) + size
+    return out
+
+
+def fills_reflected_in_positions(ledger, fills, positions, snapshot=None,
+                                 tol=1e-6):
+    """Prove that confirmed fills are visible in the current wallet view.
+
+    The paper desk applies a fill to inventory immediately.  The data API can
+    lag the CLOB confirmation, so placing the next quote from a stale position
+    snapshot can recreate the opposite leg that was just protectively
+    cancelled.  Use the last position snapshot *before* the fill-detection pass
+    as the baseline, add every ledger fill after it, and compare that expected
+    position with the current wallet rows.
+
+    A buy is reflected when the wallet has at least the expected shares; a sell
+    when it has at most the expected shares.  A net-zero or ambiguous change
+    requires an exact match.  Missing history is a failure, never a pass.
+    """
+    fills = list(fills or ())
+    if not fills:
+        return True, []
+    if ledger is None:
+        return False, [dict(reason='no ledger')]
+    events = ledger.events()
+    if snapshot is None:
+        snapshot = ledger.latest('position_snapshot')
+    if not isinstance(snapshot, dict) or not snapshot:
+        return False, [dict(reason='no prior position snapshot')]
+    snap_id = snapshot.get('event_id')
+    snap_idx = next((i for i, event in enumerate(events)
+                     if event.get('event_id') == snap_id), None)
+    if snap_idx is None:
+        return False, [dict(reason='prior position snapshot is not in ledger')]
+
+    base = _position_size_map(
+        (snapshot.get('data') or {}).get('positions') or ())
+    expected = dict(base)
+    seen = set()
+
+    def apply(data):
+        asset = _text_value(data.get('asset_id'))
+        side = _text_value(data.get('side')).upper()
+        size = _num(data.get('size'))
+        if not asset or size <= 0 or side not in ('BUY', 'SELL'):
+            return False
+        delta = size if side == 'BUY' else -size
+        expected[asset] = expected.get(asset, 0.0) + delta
+        return True
+
+    for event in events[snap_idx + 1:]:
+        if event.get('kind') != 'fill_confirmed':
+            continue
+        data = event.get('data') or {}
+        key = tuple(data.get('trade_key') or ())
+        if key:
+            seen.add(key)
+        if not apply(data):
+            return False, [dict(reason='ledger fill has invalid side/size')]
+    for fill in fills:
+        key = tuple(_trade_key(fill))
+        if key in seen:
+            continue
+        if not apply(dict(asset_id=_g(fill, 'asset_id', 'asset', 'token_id',
+                                      default=None),
+                          side=_g(fill, 'side', default=None),
+                          size=_g(fill, 'size', default=None))):
+            return False, [dict(reason='confirmed fill has invalid side/size')]
+
+    current = _position_size_map(positions)
+    check_assets = {asset for asset in set(base) | set(expected)
+                    if abs(expected.get(asset, 0.0) - base.get(asset, 0.0)) > tol}
+    for fill in fills:
+        asset = _text_value(_g(fill, 'asset_id', 'asset', 'token_id',
+                               default=None))
+        if asset:
+            check_assets.add(asset)
+    mismatches = []
+    for asset in sorted(check_assets):
+        before = base.get(asset, 0.0)
+        want = expected.get(asset, 0.0)
+        have = current.get(asset, 0.0)
+        delta = want - before
+        if delta > tol:
+            reflected = have >= want - tol
+        elif delta < -tol:
+            reflected = have <= want + tol
+        else:
+            reflected = abs(have - want) <= tol
+        if not reflected:
+            mismatches.append(dict(asset_id=asset, baseline=before,
+                                   expected=want, wallet=have,
+                                   delta=delta))
+    return not mismatches, mismatches
 
 
 def baseline_trade_cursor(client, ledger, state):
@@ -344,12 +534,32 @@ def baseline_trade_cursor(client, ledger, state):
         raise RuntimeError(
             'cannot establish account-trade baseline; refusing to guess '
             'which historical fills belong to this run') from exc
-    latest = max((_ts(_g(t, 'matched_at', 'match_time', 'created_at'))
-                  for t in trades), default=0.0)
-    state['last_trade_ts'] = latest
+    timed = [(_ts(_g(t, 'matched_at', 'match_time', 'created_at')), t)
+             for t in trades]
+    pending_ts = [ts for ts, trade in timed
+                  if _trade_status(trade) in _FILL_PENDING and ts > 0]
+    # A first-run baseline must not jump past an older MATCHED/MINED trade.
+    # That trade can still become CONFIRMED later; if the cursor is already at
+    # a newer timestamp, the fill would never be booked or protected.  Start at
+    # the oldest non-terminal trade and explicitly mark only terminal history
+    # at/after that boundary as already seen.
+    baseline_ts = min(pending_ts) if pending_ts else max(
+        (ts for ts, _t in timed), default=0.0)
+    seen_keys = [_trade_key(t) for ts, t in timed
+                 if ts >= baseline_ts
+                 and _trade_status(t) not in _FILL_PENDING]
+    boundary_keys = [_trade_key(t) for ts, t in timed
+                     if ts == baseline_ts
+                     and _trade_status(t) not in _FILL_PENDING]
+    state['last_trade_ts'] = baseline_ts
+    state['seen_trade_keys'] = _bounded_keys(seen_keys)
     ledger.append('trade_baseline',
-                  dict(account_trades=len(trades), latest_matched_at=latest),
-                  key=('trade_baseline', len(trades), latest))
+                  dict(account_trades=len(trades),
+                       latest_matched_at=baseline_ts,
+                       boundary_keys=[list(k) for k in boundary_keys],
+                       seen_keys=[list(k) for k in seen_keys],
+                       pending_at_baseline=len(pending_ts)),
+                  key=('trade_baseline', len(trades), baseline_ts))
     return ledger.recover_state(state)
 
 
@@ -553,6 +763,12 @@ def _validate_live_state(st):
         if (not isinstance(value, int) or isinstance(value, bool)
                 or value < 0):
             raise ValueError('state._pending_recovery_cooldown is invalid')
+
+    if '_merge_reflection_pending' in st:
+        value = st['_merge_reflection_pending']
+        if (not isinstance(value, list)
+                or any(not isinstance(cond, str) or not cond for cond in value)):
+            raise ValueError('state._merge_reflection_pending is invalid')
 
     if 'cycle' in st:
         value = st['cycle']
@@ -822,7 +1038,8 @@ def commit_fill_cursor(st):
         st['last_trade_ts'] = st.pop('_pending_ts')
 
 
-def process_fill_batch(client, st, tok=None, ledger=None, cycle=None):
+def process_fill_batch(client, st, tok=None, ledger=None, cycle=None,
+                       pair_cap=None, positions=None, commit=True):
     """Detect, durably book, and protect a batch of account trades.
 
     The ledger write happens before the cursor is committed.  Protective
@@ -830,6 +1047,10 @@ def process_fill_batch(client, st, tok=None, ledger=None, cycle=None):
     are booked.  Startup recovery calls this same function, so a fill that
     happened while the process was down is booked and its opposite quote is
     cancelled before reconciliation/placement.
+
+    ``commit=False`` lets the combined desk defer the cursor until the wallet
+    position snapshot actually reflects the booked fill.  A lagging data API
+    then keeps the fill re-detectable instead of silently advancing past it.
     """
     scope = managed_tokens_from_state(st, tok=tok, ledger=ledger)
     detected = detect_new_fills(
@@ -869,15 +1090,34 @@ def process_fill_batch(client, st, tok=None, ledger=None, cycle=None):
         except Exception as exc:
             ledger_error = exc
     protected = True
+    decision_positions = None
+    if pair_cap is not None:
+        positions_known = positions is not None
+        if positions is None and ledger is not None:
+            snapshot = ledger.latest('position_snapshot')
+            if snapshot:
+                positions = inventory_from_positions(
+                    (snapshot.get('data') or {}).get('positions') or ())
+                positions_known = True
+        if positions_known:
+            decision_positions = {
+                str(cond).lower(): dict(pos)
+                for cond, pos in (positions or {}).items()
+            }
     for trade in list(fills) + list(pending):
         if str(_g(trade, 'side', default='') or '').upper() == 'SELL':
             # Flatten/exit fills do not create a naked BUY leg to protect.
             continue
+        filled_avg = (_fill_leg_avg(trade, decision_positions)
+                      if pair_cap is not None and decision_positions is not None
+                      else None)
         cancel_status = None
         used_fallback = False
         try:
             cancel_status = cancel_opposite(client, tok or {}, trade,
-                                            st.get('tok_pairs'))
+                                            st.get('tok_pairs'),
+                                            pair_cap=pair_cap,
+                                            filled_avg=filled_avg)
             if cancel_status == -1:
                 # A single token-wide cancel can fail transiently.  Leaving the
                 # stale opposite quote resting would allow a pair above $1.
@@ -895,6 +1135,7 @@ def process_fill_batch(client, st, tok=None, ledger=None, cycle=None):
                     protected = False
         except Exception as exc:
             protected = False
+            cancel_status = -1
             print('  cancel_opposite raised:', type(exc).__name__,
                   str(exc)[:120])
         if ledger is not None:
@@ -905,16 +1146,25 @@ def process_fill_batch(client, st, tok=None, ledger=None, cycle=None):
                          asset_id=str(_g(trade, 'asset_id', 'asset',
                                           default='') or ''),
                          result=cancel_status,
-                         protected=cancel_status != -1,
+                         protected=cancel_status in (0, 1),
                          fallback=used_fallback),
                     cycle=cycle,
                     key=('protective_cancel', cycle,
                          tuple(_trade_key(trade)), cancel_status,
-                         cancel_status != -1))
+                         cancel_status in (0, 1)))
             except Exception as exc:
                 ledger_error = exc
-    if protected and ledger_error is None:
+        if pair_cap is not None and decision_positions is not None:
+            _apply_fill_to_inventory(decision_positions, trade)
+    if protected and ledger_error is None and (commit or not fills):
+        # Pending-only/no-fill passes can safely advance to the held boundary;
+        # pending keys are deliberately not added to ``seen_trade_keys``.
         commit_fill_cursor(st)
+    elif protected and ledger_error is None:
+        # The combined desk defers a confirmed-fill cursor until the wallet
+        # position snapshot reflects it.  Keep ``_pending_ts`` so its later
+        # commit_fill_cursor() call can advance the cursor.
+        pass
     else:
         st.pop('_pending_ts', None)
         st.pop('_pending_trade_keys', None)
@@ -927,10 +1177,16 @@ def process_fill_batch(client, st, tok=None, ledger=None, cycle=None):
                 ledger_error=None)
 
 
-def cancel_opposite(client, tok, fill, pmap=None):
-    """On a fill for one leg, cancel every resting order on the OTHER leg of the
-    same condition -- so a stale opposite quote can never complete a pair > $1
-    (the live half of the §36 invariant).
+def cancel_opposite(client, tok, fill, pmap=None, pair_cap=None,
+                    filled_avg=None):
+    """Protect the opposite leg after a fill.
+
+    The paper fill model accepts an opposite-leg print only while the resulting
+    pair still locks ``min_edge`` (``shadow.process_prints.cap_ok``).  When
+    ``pair_cap`` and ``filled_avg`` are supplied, keep opposite orders that are
+    still pair-cap safe and cancel only the unsafe ones.  Without those
+    arguments, retain the conservative behavior and cancel every opposite
+    order.  Either way a failed or unverifiable cancel returns ``-1``.
 
     Resolution order:
       1. `pmap` / universe pair map  -> cancel by that exact token id;
@@ -958,6 +1214,48 @@ def cancel_opposite(client, tok, fill, pmap=None):
                 print(f"  fill {asset[:12]} -> opposite leg {other[:10]} "
                       "has no resting order")
                 return 0
+            if pair_cap is not None and filled_avg is not None:
+                cap = float(pair_cap)
+                unsafe = []
+                for order in before:
+                    price = _num(_g(order, 'price', default=None), None)
+                    if price is None or not math.isfinite(price):
+                        unsafe.append(order)   # cannot prove it is safe
+                    elif filled_avg + price > cap + 1e-9:
+                        unsafe.append(order)
+                if not unsafe:
+                    print(f"  fill {asset[:12]} -> opposite leg {other[:10]} "
+                          "is still pair-cap safe; left resting")
+                    return 0
+                order_ids = []
+                for order in unsafe:
+                    oid = _g(order, 'id', 'order_id')
+                    if not oid:
+                        print(f"  fill {asset[:12]} -> unsafe opposite order "
+                              "has no id; NOT protected")
+                        return -1
+                    order_ids.append(str(oid))
+                if not callable(getattr(client, 'cancel_orders', None)):
+                    print(f"  fill {asset[:12]} -> client has no cancel_orders; "
+                          "NOT protected")
+                    return -1
+                response = client.cancel_orders(order_ids=order_ids)
+                n, fails = cancel_result(response, expected=order_ids)
+                if fails:
+                    print(f"  fill {asset[:12]} -> opposite-leg cancel REFUSED "
+                          f"for {len(fails)} order(s): "
+                          f"{list(fails.values())[:2]}")
+                    return -1
+                remaining = [o for o in sdk_items(
+                    client.list_open_orders(asset_id=other))
+                    if str(_g(o, 'id', 'order_id', default='')) in order_ids]
+                if remaining:
+                    print(f"  fill {asset[:12]} -> opposite-leg cancel NOT "
+                          f"confirmed; {len(remaining)} unsafe order(s) resting")
+                    return -1
+                print(f"  fill {asset[:12]} -> cancelled {n} unsafe opposite "
+                      f"order(s) on {other[:10]}; safe orders left resting")
+                return 1
             response = client.cancel_market_orders(token_id=other)
             n, fails = cancel_result(response)
             if fails:
@@ -1257,13 +1555,19 @@ def reconcile(client, intents, live, managed=None, preserve_partial=False,
     want = {_order_key(i): float(i['size']) for i in intents}
     min_size = float(CFG.get('min_size', 5) or 5)
 
+    def is_buy(order):
+        return str(_g(order, 'side', default='BUY') or 'BUY').upper() == 'BUY'
+
     stale = [o for o in open_orders
-             if (managed is None or str(o.asset_id) in managed)
-             and _order_key(o) not in want]
+             if (managed is None or str(_g(o, 'asset_id', 'token_id',
+                                           default='')) in managed)
+             and (not is_buy(o) or _order_key(o) not in want)]
     # Remaining size per wanted quote (stale orders are being cancelled, so they
     # must not count toward the desired size).
     have, by_key = {}, {}
     for o in open_orders:
+        if not is_buy(o):
+            continue
         k = _order_key(o)
         if k in want:
             have[k] = have.get(k, 0.0) + _remaining(o)
@@ -1831,7 +2135,10 @@ def print_merge_plan(inv, conds=None):
 def _settlement_groups(client, user, tokens=None):
     """Final redeemable/lost positions grouped by condition."""
     rows = []
-    for status in ('REDEEMABLE', 'REDEEMABLE_LOST'):
+    # The data API's REDEEMABLE_LOST value is a FILTER, not the row status:
+    # a zero-payout position still reports status=REDEEMABLE.  Query the lost
+    # filter first so an overlapping row can never be booked at 1.0/share.
+    for status in ('REDEEMABLE_LOST', 'REDEEMABLE'):
         try:
             rows.extend((row, status) for row in sdk_items(
                 client.list_positions(user=user, status=status, page_size=100)))
@@ -1842,12 +2149,26 @@ def _settlement_groups(client, user, tokens=None):
     groups = {}
     wanted = None if tokens is None else {str(token) for token in tokens if token}
     seen = set()
+    lost_keys = set()
+    for row, status in rows:
+        if status != 'REDEEMABLE_LOST':
+            continue
+        cond = _g(row, 'condition_id', 'conditionId')
+        asset = _text_value(_g(row, 'asset_id', 'token_id', default=None))
+        lost_keys.add(('asset', asset) if asset else (
+            'cond_outcome', str(cond or '').lower(),
+            _text_value(_g(row, 'outcome', default='')).lower()))
     for row, status in rows:
         cond = _g(row, 'condition_id', 'conditionId')
         asset = _text_value(_g(row, 'asset_id', 'token_id', default=None))
         if not cond:
             continue
         if wanted is not None and asset not in wanted:
+            continue
+        key = ('asset', asset) if asset else (
+            'cond_outcome', str(cond).lower(),
+            _text_value(_g(row, 'outcome', default='')).lower())
+        if status == 'REDEEMABLE' and key in lost_keys:
             continue
         identity = (str(cond).lower(), asset or (
             _text_value(_g(row, 'outcome', default='')),
@@ -1864,10 +2185,15 @@ def _settlement_groups(client, user, tokens=None):
         cost = _position_cost(row, size)
         group = groups.setdefault(str(cond), dict(condition_id=str(cond),
                                                   rows=[], cost=0.0,
-                                                  payout=0.0))
+                                                  payout=0.0,
+                                                  row_accounting=[]))
         group['rows'].append(row)
         group['cost'] += _num(cost)
         group['payout'] += value
+        group['row_accounting'].append(dict(
+            asset_id=asset or None, condition_id=str(cond),
+            outcome=_text_value(_g(row, 'outcome', default='')).lower() or None,
+            size=size, cost=_num(cost), payout=value))
     return groups
 
 
@@ -1887,16 +2213,108 @@ def record_live_settlements(client, ledger, user=None, cycle=None, tokens=None):
         return {}
     user = user or _funder(client)
     groups = _settlement_groups(client, user, tokens=tokens)
-    for cond, group in groups.items():
-        ledger.record_settlement(
-            cond, group['cost'], group['payout'], group['rows'], cycle=cycle)
+    _record_settlement_groups(ledger, groups, cycle=cycle)
     return groups
+
+
+def _record_settlement_groups(ledger, groups, cycle=None):
+    """Append cumulative per-leg settlement revisions for each condition.
+
+    A winning leg disappears from the position listing after redemption.  The
+    residual losing leg must not replace the complete final settlement with a
+    smaller cost/payout snapshot.  New leg identities are merged into the
+    prior accounting; a leg that disappears is retained.  A later snapshot is
+    skipped only when its merged leg set is unchanged.
+    """
+    if ledger is None:
+        return
+    import live_ledger
+    previous = {}
+    for event in ledger.events('settlement'):
+        data = event.get('data') or {}
+        cond = data.get('condition_id')
+        if cond:
+            previous[str(cond)] = event
+    for cond, group in (groups or {}).items():
+        prev = previous.get(str(cond))
+        if prev:
+            data = prev.get('data') or {}
+            prior_rows = {
+                live_ledger.settlement_row_key(row): dict(row)
+                for row in (data.get('row_accounting') or ())
+                if isinstance(row, dict)
+            }
+            if prior_rows:
+                merged = dict(prior_rows)
+                for row in (group.get('row_accounting') or ()):
+                    if isinstance(row, dict):
+                        merged[live_ledger.settlement_row_key(row)] = dict(row)
+                if merged == prior_rows:
+                    continue
+                cost = sum(_num(row.get('cost')) for row in merged.values())
+                payout = sum(_num(row.get('payout')) for row in merged.values())
+                ledger.record_settlement(
+                    cond, cost, payout, group['rows'], cycle=cycle,
+                    row_accounting=list(merged.values()))
+                continue
+            # Legacy events did not store per-leg accounting.  Preserve the
+            # old monotonic rule for those ledgers: a smaller residual snapshot
+            # must not replace a complete final settlement.
+            if (group['cost'] <= _num(data.get('cost')) + 1e-9
+                    and group['payout'] <= _num(data.get('payout')) + 1e-9):
+                continue
+        ledger.record_settlement(
+            cond, group['cost'], group['payout'], group['rows'], cycle=cycle,
+            row_accounting=group.get('row_accounting'))
+
+
+def _redeem_event_state(ledger):
+    """Latest ledger positions for each condition's redeem lifecycle.
+
+    Event order is authoritative: a settlement recorded after a prior redeem
+    means a new residual leg became visible and must be redeemed again.  A
+    confirmed redeem after the latest settlement means that condition is done
+    until another settlement revision arrives.
+    """
+    state = {}
+    if ledger is None:
+        return state
+    for idx, event in enumerate(ledger.events()):
+        kind = event.get('kind')
+        data = event.get('data') or {}
+        cond = data.get('condition_id')
+        if not cond:
+            continue
+        key = str(cond).lower()
+        row = state.setdefault(key, {})
+        if kind in ('settlement', 'redeem_confirmed', 'redeem_failed',
+                    'redeem_submitted', 'redeem_pending'):
+            row[kind] = idx
+    return state
+
+
+def _redeem_needs_attempt(cond, event_state, pending_conditions):
+    """Whether a still-held resolved condition needs a redeem submission."""
+    key = str(cond).lower()
+    if key in pending_conditions:
+        return False
+    state = event_state.get(key) or {}
+    confirmed = state.get('redeem_confirmed')
+    settlement = state.get('settlement', -1)
+    if confirmed is not None and confirmed > settlement:
+        return False
+    return True
 
 
 def redeem_resolved(client, user=None, dry=False, ledger=None, cycle=None,
                     tokens=None, groups=None):
-    """Redeem resolved (winning) positions.  data-api marks them `redeemable`;
-    the SDK routes neg-risk redemptions through the adapter.
+    """Redeem every resolved position, including zero-payout losing legs.
+
+    The CTF redeem call burns both outcome tokens for a condition.  A lost leg
+    still has a zero payout, but leaving it unredeemed leaves a ghost position
+    in the wallet and makes live inventory diverge from paper.  The data API's
+    ``REDEEMABLE_LOST`` filter is therefore part of the same due set as
+    ``REDEEMABLE``.
 
     `dry=True` only PRINTS the plan (works with a read-only PublicClient).
     """
@@ -1912,23 +2330,33 @@ def redeem_resolved(client, user=None, dry=False, ledger=None, cycle=None,
             print("redeem: listing failed:", type(e).__name__, str(e)[:140])
             return 0
     if ledger is not None:
-        for cond, group in groups.items():
-            ledger.record_settlement(
-                cond, group['cost'], group['payout'], group['rows'],
-                cycle=cycle)
-    due = [(cond, group['payout']) for cond, group in groups.items()
-           if group['payout'] > 0.05]
+        _record_settlement_groups(ledger, groups, cycle=cycle)
+    event_state = _redeem_event_state(ledger)
+    pending_conditions = set()
+    if ledger is not None:
+        import live_ledger
+        pending_conditions = {
+            str(item.get('condition_id')).lower()
+            for item in live_ledger.pending_transactions(ledger)
+            if item.get('condition_id')
+        }
+    due = [(str(cond), group['payout'], group)
+           for cond, group in groups.items()
+           if _redeem_needs_attempt(cond, event_state, pending_conditions)]
+    due.sort(key=lambda row: (-float(row[1]), row[0]))
     if not due:
         print("redeem: nothing redeemable")
         return 0
     if dry:
-        tot = sum(v for _, v in due)
-        print(f"redeem plan (dry): {len(due)} resolved positions, ~${tot:.2f} value")
-        for cond, v in due[:8]:
+        tot = sum(v for _, v, _group in due)
+        lost = sum(1 for _, v, _group in due if float(v) <= 0.05)
+        print(f"redeem plan (dry): {len(due)} resolved conditions, "
+              f"~${tot:.2f} winning payout, {lost} zero-payout")
+        for cond, v, _group in due[:8]:
             print(f"  {cond[:14]}  ${v:.2f}")
         return 0
     n = 0
-    for cond, _v in due:
+    for cond, _v, _group in due:
         if ledger is not None:
             ledger.record_transaction('redeem_intent', condition_id=cond,
                                       amount=_v, cycle=cycle)
@@ -2275,6 +2703,7 @@ def flatten_positions(client, conditions=None, tokens=None, dry=True,
                                     for t in confirmed_rows), default=0.0)
                 fee_estimate = proceeds * fee_rate_bps / 10000.0
                 entry['realized'] = dict(
+                    condition_id=cond, asset_id=token, leg=outcome.lower() or None,
                     shares=sold_shares, proceeds=proceeds,
                     cost=realized_cost, pnl=pnl,
                     fee_rate_bps=fee_rate_bps,
@@ -2323,6 +2752,7 @@ def flatten_positions(client, conditions=None, tokens=None, dry=True,
 
 # ---------------------------------------------------------------- CLI
 def cmd_check(client, live=False):
+    ok = True
     print("clob host     :", HOST)
     print("exchange      :", x2.EXCHANGE_V2, "(Polymarket CTF Exchange v2)")
     print("  domain      : name=%r version=%r chain=137"
@@ -2341,6 +2771,7 @@ def cmd_check(client, live=False):
               "tick", ob.tick_size, "neg_risk", ob.neg_risk)
     except Exception as e:
         print("sample book   : ERROR", type(e).__name__, str(e)[:120])
+        ok = False
     if live:
         print("signer        :", getattr(client, 'signer', None))
         print("wallet type   :", getattr(client, 'wallet_type', None))
@@ -2352,6 +2783,7 @@ def cmd_check(client, live=False):
                 print(f"  {label}:", fn())
             except Exception as e:
                 print(f"  {label}: ERROR", type(e).__name__, str(e)[:120])
+    return ok
 
 
 def cmd_probe_order(client, live):
@@ -2372,18 +2804,20 @@ def cmd_probe_order(client, live):
             continue
         yb, ya = b.get('yes_bid'), b.get('yes_ask')
         if yb and ya and ya > yb:
-            cand = (cond, b, t)
+            tickv = float(b.get('tick') or (tick or {}).get(cond) or CFG['tick'])
+            price = math.floor((float(yb) - 3 * tickv) / tickv) * tickv
+            price = round(max(tickv, price), 6)
+            # Never let a low-priced book turn the "far below bid" probe into a
+            # bid-crossing order.  Require at least three ticks of clearance.
+            if price >= float(yb) - 1e-9:
+                continue
+            cand = (cond, b, t, tickv, price)
             break
     if not cand:
         print("probe-order: no two-sided weather book found")
         return False
-    cond, b, t = cand
+    cond, b, t, tickv, price = cand
     asset = str(t[0])
-    tickv = float(b.get('tick') or (tick or {}).get(cond) or CFG['tick'])
-    price = math.floor((float(b['yes_bid']) - 3 * tickv) / tickv) * tickv
-    price = round(price, 6)
-    if price < tickv:
-        price = tickv
     size = 5
     try:
         ob = client.get_order_book(asset_id=asset)
@@ -2417,16 +2851,27 @@ def cmd_probe_order(client, live):
         print("  order visible in open orders:", found)
     except Exception as e:
         print("  (list_open_orders:", type(e).__name__, ")")
+    if not oid:
+        print("  PROBE FAILED: accepted response has no order id; cannot prove cancel")
+        return False
     try:
-        if oid:
-            client.cancel_order(order_id=str(oid))
-            print("  cancelled probe order", oid)
+        response = client.cancel_order(order_id=str(oid))
+        _n, fails = cancel_result(response, expected=[str(oid)])
+        remaining = [o for o in sdk_items(client.list_open_orders())
+                     if str(getattr(o, 'id', '')) == str(oid)]
+        if fails or remaining:
+            print("  PROBE FAILED: probe order cancel was not confirmed:",
+                  fails or f'{len(remaining)} order(s) still open')
+            return False
+        print("  cancelled probe order", oid)
     except Exception as e:
-        print("  WARN: could not cancel probe order:", type(e).__name__, str(e)[:120])
+        print("  PROBE FAILED: could not confirm probe-order cancel:",
+              type(e).__name__, str(e)[:120])
+        return False
     return True
 
 
-def cmd_preflight(client):
+def cmd_preflight(client, required_collateral=None):
     """Read-only GO / NO-GO readiness report before trading (places NO orders).
 
     Checks, in the order they bite in practice:
@@ -2490,13 +2935,29 @@ def cmd_preflight(client):
     except Exception as e:
         print("  SDK approvals     : ERROR", type(e).__name__, str(e)[:80])
 
+    required_collateral = (None if required_collateral is None
+                           else float(required_collateral))
+    if (required_collateral is not None
+            and (not math.isfinite(required_collateral)
+                 or required_collateral < 0)):
+        row("collateral target", f"invalid {required_collateral!r}", False)
+        required_collateral = None
     try:
         ba = client.get_balance_allowance(asset_type='COLLATERAL')
         raw = float(_g(ba, 'balance', default=0) or 0)
-        row("collateral (pUSD)", f"{raw/1e6:,.2f}  (raw {raw:g})", raw > 0)
+        usd = raw / 1e6
+        enough = (required_collateral is None
+                  or usd + 1e-6 >= required_collateral)
+        target = ('' if required_collateral is None
+                  else f" / required {required_collateral:,.2f}")
+        row("collateral (pUSD)", f"{usd:,.2f}{target}  (raw {raw:g})",
+            raw > 0 and enough)
         if raw <= 0:
             print("        -> fund the wallet or wrap USDC.e -> pUSD via")
             print("           CollateralOnramp before expecting new BUY quotes.")
+        elif not enough:
+            print(f"        -> fund at least ${required_collateral:,.2f} pUSD "
+                  "for the selected profile's exposure cap.")
     except Exception as e:
         row("collateral (pUSD)", f"ERROR {type(e).__name__}: {str(e)[:80]}", False)
 
@@ -2541,9 +3002,10 @@ def cmd_preflight(client):
 def cmd_sign_check(client):
     """Sign one real weather order with the SDK and cross-check it against the
     independent, on-chain-verified reference in scripts/exchange_v2.py."""
-    key = os.environ.get('PRIVATE_KEY')
+    key = _env_private_key()
     if not key:
-        print("--sign-check needs PRIVATE_KEY (any throwaway key; nothing is sent)")
+        print("--sign-check needs PRIVATE_KEY or POLYMARKET_PRIVATE_KEY "
+              "(any throwaway key; nothing is sent)")
         return
     from eth_account import Account
     from polymarket import SecureClient
@@ -2819,9 +3281,10 @@ def main(argv=None):
         cmd_probe_order(c, live)
         return
     if a.preflight:
-        key = os.environ.get('PRIVATE_KEY')
+        key = _env_private_key()
         if not key:
-            print("--preflight needs PRIVATE_KEY (it checks YOUR account; nothing is sent)")
+            print("--preflight needs PRIVATE_KEY or POLYMARKET_PRIVATE_KEY "
+                  "(it checks YOUR account; nothing is sent)")
             return
         try:
             c = build_client(True)
@@ -2837,7 +3300,8 @@ def main(argv=None):
     print(f"client mode: {'LIVE' if live else 'read-only'}   host={HOST}")
 
     if a.check:
-        cmd_check(c, live)
+        if not cmd_check(c, live):
+            raise SystemExit(2)
         return
 
     if not a.loop:

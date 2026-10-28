@@ -11,7 +11,7 @@ Covers:
   * `reconcile` cancels stale orders and places wanted ones (post_only).
 Run: python3 scripts/test_live_logic.py
 """
-import sys, os
+import sys, os, types
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import live
@@ -78,8 +78,10 @@ class _Pos:
         self.condition_id = cond
 
 class Order:
-    def __init__(self, asset_id, price, id='o1', size=5.0, matched=0.0):
+    def __init__(self, asset_id, price, id='o1', size=5.0, matched=0.0,
+                 side='BUY'):
         self.asset_id = asset_id; self.price = price; self.id = id
+        self.side = side
         # Mirror the SDK OpenOrder: remaining = original_size - size_matched.
         self.original_size = size; self.size_matched = matched
 
@@ -97,6 +99,118 @@ def test_cancel_opposite():
     print("no opposite order -> protected  : OK")
     assert live.cancel_opposite(c, tok, {'asset_id': 'T_UNKNOWN'}) == -1
     print("unknown asset -> no-op         : OK")
+
+
+def test_cancel_opposite_keeps_pair_safe_orders_only():
+    """Live protective cancel must match the paper pair-cap rule."""
+    tok = {'0xcondA': ('T_A_yes', 'T_A_no')}
+    fill = dict(asset_id='T_A_yes', condition_id='0xcondA', outcome='Yes',
+                price=0.70, size=5)
+
+    class C(FakeClient):
+        def cancel_orders(self, *, order_ids):
+            self.calls.append(('cancel_orders', list(order_ids)))
+            wanted = {str(x) for x in order_ids}
+            self.open_orders = [o for o in self.open_orders
+                                if str(o.id) not in wanted]
+            return {'canceled': tuple(order_ids), 'not_canceled': {}}
+
+    safe = C(open_orders=[Order('T_A_no', 0.20, id='safe')])
+    assert live.cancel_opposite(
+        safe, tok, fill, pair_cap=0.98, filled_avg=0.70) == 0
+    assert not any(call[0] == 'cancel_orders' for call in safe.calls)
+    assert [o.id for o in safe.open_orders] == ['safe']
+
+    unsafe = C(open_orders=[Order('T_A_no', 0.40, id='unsafe')])
+    assert live.cancel_opposite(
+        unsafe, tok, fill, pair_cap=0.98, filled_avg=0.70) == 1
+    assert unsafe.open_orders == []
+    assert unsafe.calls[-1] == ('cancel_orders', ['unsafe'])
+
+
+def test_process_fill_batch_uses_pair_cap_for_protective_cancel(tmp_path):
+    """End-to-end fill booking keeps only pair-cap-safe opposite orders."""
+    import live_ledger
+
+    tok = {'0xcondA': ('T_A_yes', 'T_A_no')}
+    trade = dict(id='tr1', condition_id='0xcondA', asset_id='T_A_yes',
+                 outcome='Yes', side='BUY', price='0.70', size='5',
+                 matched_at=100, status='CONFIRMED', transaction_hash='0xt')
+
+    class C(FakeClient):
+        def __init__(self, opposite_price):
+            super().__init__(open_orders=[
+                Order('T_A_no', opposite_price, id='opp')])
+            self.trade = trade
+
+        def list_account_trades(self):
+            return pag(self.trade)
+
+        def cancel_orders(self, *, order_ids):
+            self.calls.append(('cancel_orders', list(order_ids)))
+            wanted = {str(x) for x in order_ids}
+            self.open_orders = [o for o in self.open_orders
+                                if str(o.id) not in wanted]
+            return {'canceled': tuple(order_ids), 'not_canceled': {}}
+
+    safe = C(0.20)
+    ledger = live_ledger.LiveLedger(tmp_path / 'safe.jsonl', wallet='0xw')
+    ledger.record_position_snapshot([], cycle=0, phase='startup')
+    st = dict(last_trade_ts=0, seen_trade_keys=[], tok_pairs={
+        'T_A_yes': 'T_A_no', 'T_A_no': 'T_A_yes'})
+    out = live.process_fill_batch(safe, st, tok=tok, ledger=ledger,
+                                  cycle=1, pair_cap=0.98)
+    assert out['protected'] is True
+    assert len(out['fills']) == 1
+    assert [o.id for o in safe.open_orders] == ['opp']
+    assert ledger.events('protective_cancel')[-1]['data']['result'] == 0
+
+    unsafe = C(0.40)
+    ledger2 = live_ledger.LiveLedger(tmp_path / 'unsafe.jsonl', wallet='0xw')
+    ledger2.record_position_snapshot([], cycle=0, phase='startup')
+    st2 = dict(last_trade_ts=0, seen_trade_keys=[], tok_pairs={
+        'T_A_yes': 'T_A_no', 'T_A_no': 'T_A_yes'})
+    out2 = live.process_fill_batch(unsafe, st2, tok=tok, ledger=ledger2,
+                                   cycle=1, pair_cap=0.98)
+    assert out2['protected'] is True
+    assert unsafe.open_orders == []
+    assert ledger2.events('protective_cancel')[-1]['data']['result'] == 1
+
+
+def test_protective_cancel_exception_is_not_recorded_as_protected(
+        tmp_path, monkeypatch):
+    import live_ledger
+
+    trade = dict(id='tr1', condition_id='0xcondA', asset_id='T_A_yes',
+                 outcome='Yes', side='BUY', price=0.70, size=5,
+                 matched_at=100, status='CONFIRMED', transaction_hash='0xt')
+
+    class C(FakeClient):
+        def list_account_trades(self):
+            return pag(trade)
+
+    ledger = live_ledger.LiveLedger(tmp_path / 'ledger.jsonl', wallet='0xw')
+    ledger.record_position_snapshot([], cycle=0, phase='startup')
+    st = dict(last_trade_ts=0, seen_trade_keys=[],
+              quoted_tokens=['T_A_yes'],
+              tok_pairs={'T_A_yes': 'T_A_no', 'T_A_no': 'T_A_yes'})
+
+    def boom(*args, **kwargs):
+        raise RuntimeError('cancel transport failed')
+
+    monkeypatch.setattr(live, 'cancel_opposite', boom)
+    out = live.process_fill_batch(C(), st, ledger=ledger, cycle=1,
+                                  pair_cap=0.98)
+    assert out['protected'] is False
+    event = ledger.events('protective_cancel')[-1]['data']
+    assert event['result'] == -1
+    assert event['protected'] is False
+
+    restarted = {}
+    ledger.recover_state(restarted)
+    assert restarted['last_trade_ts'] <= 100
+    assert ['id', 'tr1'] not in restarted['seen_trade_keys']
+
 
 def test_inventory():
     rows = [dict(conditionId='0xC', outcome='Yes', size=10, avgPrice=0.4),
@@ -124,6 +238,48 @@ def test_fetch_positions_excludes_resolved_history():
     assert live.fetch_positions(c, user='0xwallet') == []
     assert c.kw['status'] == 'OPEN', c.kw
     print("quote inventory uses OPEN positions only: OK")
+
+
+def test_managed_tokens_expands_only_owned_pairs():
+    st = dict(quoted_tokens=['A_yes'], tok_pairs={})
+    tok = {'0xc1': ('A_yes', 'A_no'), '0xc2': ('B_yes', 'B_no')}
+    got = live.managed_tokens_from_state(st, tok=tok)
+    assert got == {'A_yes', 'A_no'}, got
+
+
+def test_preflight_requires_profile_collateral(monkeypatch):
+    class Client:
+        signer = '0xsigner'
+        wallet = '0xwallet'
+        wallet_type = 'POLY_PROXY'
+
+        def __init__(self, usd):
+            self.usd = usd
+
+        def is_gasless_ready(self):
+            return True
+
+        def get_trading_approvals_state(self):
+            return types.SimpleNamespace(
+                is_fully_approved=True,
+                missing=types.SimpleNamespace(erc20=(), erc1155=()))
+
+        def get_balance_allowance(self, *, asset_type, token_id=None):
+            if asset_type == 'COLLATERAL':
+                return dict(balance=int(round(self.usd * 1_000_000)),
+                            allowances={})
+            return dict(balance=0, allowances={})
+
+        def list_open_orders(self):
+            return pag()
+
+        def list_positions(self, **kw):
+            return pag()
+
+    monkeypatch.setattr(live.ctf, 'weather_approvals',
+                        lambda wallet: {})
+    assert live.cmd_preflight(Client(999.0), required_collateral=1000.0) is False
+    assert live.cmd_preflight(Client(1000.0), required_collateral=1000.0) is True
 
 
 def test_fill_and_settlement_scope_excludes_manual_wallet_rows():
@@ -189,6 +345,26 @@ def test_final_settlement_payout_uses_status_not_market_mark():
     assert groups['0xc']['payout'] == 5.0
     assert abs(groups['0xc']['cost'] - 4.5) < 1e-9
     print('settlement uses final 0/1 status   : OK')
+
+
+def test_lost_position_overlap_is_never_booked_as_a_win():
+    """The lost filter is a view; the same row can appear in both listings."""
+    class C(FakeClient):
+        def list_positions(self, *, status=None, **kw):
+            win = dict(condition_id='0xc', asset_id='WIN', outcome='Yes',
+                       current_size=5, avg_price=0.8, total_cost_usdc=4)
+            lose = dict(condition_id='0xc', asset_id='LOSE', outcome='No',
+                        current_size=5, avg_price=0.1, total_cost_usdc=0.5)
+            if status == 'REDEEMABLE':
+                return pag(win, lose)
+            if status == 'REDEEMABLE_LOST':
+                return pag(lose)
+            return pag()
+
+    groups = live._settlement_groups(C(), '0xw', tokens={'WIN', 'LOSE'})
+    assert set(groups) == {'0xc'}, groups
+    assert groups['0xc']['payout'] == 5.0, groups
+    assert abs(groups['0xc']['cost'] - 4.5) < 1e-9, groups
 
 
 def test_settlement_cost_falls_back_when_total_cost_is_zero():
@@ -605,9 +781,13 @@ def test_redeem_dedupes_by_condition():
 
     class C(FakeClient):
         wallet = '0xW'
-        def list_positions(self, **kw):
-            return pag(P('0xC', 1.0, 'C1'), P('0xC', 2.0, 'C2'),
-                       P('0xD', 3.0, 'D1'))
+        def list_positions(self, *, status=None, **kw):
+            if status == 'REDEEMABLE':
+                return pag(P('0xC', 1.0, 'C1'), P('0xC', 2.0, 'C2'),
+                           P('0xD', 3.0, 'D1'))
+            if status == 'REDEEMABLE_LOST':
+                return pag()
+            return pag()
         def redeem_positions(self, condition_id):
             self.calls.append(('redeem', condition_id))
             return 'handle'
@@ -698,6 +878,15 @@ def test_reconcile_tops_up_partial_fill():
     n = live.reconcile(c, [dict(token='T1', price=0.05, size=5)], live=True)
     assert n == 0 and c.placed == [], (n, c.placed)
     print("reconcile: unknown open orders blocks new orders : OK")
+
+
+def test_reconcile_cancels_managed_sell_at_wanted_price():
+    intents = [dict(token='T1', price=0.05, size=5)]
+    c = FakeClient(open_orders=[Order('T1', 0.05, id='sell1', size=5,
+                                      side='SELL')])
+    n = live.reconcile(c, intents, live=True, managed={'T1'})
+    assert n == 1 and c.placed, (n, c.placed)
+    assert ('cancel_orders', ['sell1']) in c.calls, c.calls
 
 
 def test_reconcile_preserve_partial_matches_paper_sticky():
@@ -801,6 +990,89 @@ def test_fill_detection_does_not_drop_same_second_boundary():
     assert st['last_trade_ts'] == 100, st
     assert live.detect_new_fills(C(), st) == [], st
     print("new-fill detection: same-second boundary : OK")
+
+
+def test_trade_baseline_does_not_book_boundary_history():
+    import tempfile
+    import live_ledger as ll
+
+    class C:
+        def __init__(self, rows):
+            self.rows = rows
+
+        def list_account_trades(self):
+            return pag(*self.rows)
+
+    old = dict(id='old', asset_id='T1', side='BUY', price='0.8', size='5',
+               matched_at=1000, status='CONFIRMED')
+    with tempfile.TemporaryDirectory() as td:
+        ledger = ll.LiveLedger(os.path.join(td, 'ledger.jsonl'),
+                               wallet='0xw', profile='p')
+        st = {}
+        live.baseline_trade_cursor(C([old]), ledger, st)
+        assert st['last_trade_ts'] == 1000
+        assert ['id', 'old'] in st['seen_trade_keys']
+        assert live.detect_new_fills(C([old]), st, managed_tokens={'T1'}) == []
+
+        fresh = dict(old, id='fresh')
+        got = live.detect_new_fills(C([old, fresh]), st,
+                                    managed_tokens={'T1'})
+        assert [t['id'] for t in got] == ['fresh'], got
+
+        restarted = {'last_trade_ts': 1000}
+        ledger.recover_state(restarted)
+        assert ['id', 'old'] in restarted['seen_trade_keys'], restarted
+
+
+def test_trade_baseline_does_not_skip_older_pending_trade():
+    import tempfile
+    import live_ledger as ll
+
+    class C:
+        def __init__(self, rows):
+            self.rows = rows
+
+        def list_account_trades(self):
+            return pag(*self.rows)
+
+    older_pending = dict(
+        id='pending', asset_id='T1', side='BUY', price='0.8', size='5',
+        matched_at=900, status='MATCHED')
+    old_confirmed = dict(
+        id='old', asset_id='T1', side='BUY', price='0.8', size='5',
+        matched_at=1000, status='CONFIRMED')
+    newer_confirmed = dict(
+        id='newer', asset_id='T1', side='BUY', price='0.8', size='5',
+        matched_at=1100, status='CONFIRMED')
+
+    with tempfile.TemporaryDirectory() as td:
+        ledger = ll.LiveLedger(os.path.join(td, 'ledger.jsonl'),
+                               wallet='0xw', profile='p')
+        st = {}
+        live.baseline_trade_cursor(
+            C([older_pending, old_confirmed, newer_confirmed]), ledger, st)
+        assert st['last_trade_ts'] == 900
+        assert ['id', 'old'] in st['seen_trade_keys']
+        assert ['id', 'newer'] in st['seen_trade_keys']
+        assert ['id', 'pending'] not in st['seen_trade_keys']
+
+        fills, pending = live.detect_new_fills(
+            C([older_pending, old_confirmed, newer_confirmed]), st,
+            return_pending=True, managed_tokens={'T1'})
+        assert fills == []
+        assert [row['id'] for row in pending] == ['pending']
+
+        confirmed = dict(older_pending, status='CONFIRMED')
+        fills, pending = live.detect_new_fills(
+            C([confirmed, old_confirmed, newer_confirmed]), st,
+            return_pending=True, managed_tokens={'T1'})
+        assert [row['id'] for row in fills] == ['pending']
+        assert pending == []
+
+        restarted = {}
+        ledger.recover_state(restarted)
+        assert ['id', 'old'] in restarted['seen_trade_keys'], restarted
+        assert ['id', 'newer'] in restarted['seen_trade_keys'], restarted
 
 
 def test_fill_detection_fails_closed_on_listing_error():
@@ -946,6 +1218,48 @@ def test_pending_fill_cancels_opposite_without_booking():
     finally:
         live.load_ctx, shadow.load_state = orig_ctx, orig_state
 
+
+def test_probe_order_never_crosses_a_low_bid_and_verifies_cancel(monkeypatch):
+    class Book:
+        min_order_size = 5
+
+    class Client:
+        def __init__(self):
+            self.placed = []
+            self.cancelled = []
+            self.open = False
+
+        def get_order_book(self, **_kw):
+            return Book()
+
+        def place_limit_order(self, **kw):
+            self.placed.append(kw)
+            self.open = True
+            return type('Accepted', (), {'ok': True, 'order_id': 'probe1'})()
+
+        def list_open_orders(self):
+            return [dict(id='probe1')] if self.open else []
+
+        def cancel_order(self, *, order_id):
+            self.cancelled.append(order_id)
+            self.open = False
+            return dict(canceled=[order_id])
+
+    low = ({'c': dict(yes_bid=0.01, yes_ask=0.02)},
+           {'c': ('Y', 'N')}, {}, {'c': 0.01}, {})
+    monkeypatch.setattr(live, 'load_ctx', lambda: low)
+    client = Client()
+    assert live.cmd_probe_order(client, True) is False
+    assert client.placed == []
+
+    good = ({'c': dict(yes_bid=0.10, yes_ask=0.12)},
+            {'c': ('Y', 'N')}, {}, {'c': 0.01}, {})
+    monkeypatch.setattr(live, 'load_ctx', lambda: good)
+    client = Client()
+    assert live.cmd_probe_order(client, True) is True
+    assert client.placed and client.cancelled == ['probe1']
+
+
 def test_funder():
     """_funder must prefer the authenticated wallet over the raw signer EOA."""
     class C1: wallet = '0xWALLET'; signer = '0xSIGNER'
@@ -1029,6 +1343,8 @@ def test_run_cycle():
                                           'asset_id': 'TN',
                                           'current_size': 1.0,
                                           'avg_price': 0.99})())
+            if status == 'REDEEMABLE_LOST':
+                return pag()
             if status == 'MERGEABLE':
                 return pag(type('P', (), {'condition_id': cond,
                                           'asset_id': 'TY'})())

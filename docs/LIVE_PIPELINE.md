@@ -20,17 +20,43 @@ orders are disabled by default and require all operator gates below.
   verify the result before advancing the fill cursor; otherwise the cursor is
   held back and placement stays blocked;
 - confirmed-fill detection from the account-trades feed;
+- a pending `MATCHED`/`MINED` trade blocks new placement until it reaches
+  `CONFIRMED`; opposite orders that would make the pair cost exceed
+  `1 - min_edge` are cancelled immediately, while pair-cap-safe opposite orders
+  may remain resting exactly as the paper `cap_ok` rule allows;
+- a failed protective cancel blocks placement, merge and redeem for that cycle;
+  the desk does not state-change while an unsafe opposite order may still rest;
+- after a confirmed fill, the desk verifies the fill is visible in the current
+  wallet position view before placing the next quote; a lagging data API keeps
+  placement blocked for that cycle instead of recreating the cancelled leg;
 - append-only JSONL ledger for intents, order responses, cancels, fills,
   position snapshots, final settlements, merge/redeem, sells and audit
   results;
 - restart recovery of the trade cursor and idempotent fill booking;
 - merge complete sets before new quoting, with pre-merge cancellation;
+- merge re-reads pUSD immediately after chain confirmation and verifies the
+  merged pair is gone from the wallet position view; a failed or lagging merge
+  blocks placement rather than quoting from stale inventory;
 - record final settlements every cycle and redeem resolved positions after
-  quoting; redeem transactions remain rate-limited, matching paper ordering;
-  a failed settlement read blocks new quotes until a later read succeeds;
+  quoting; a newly booked settlement is redeemed in the same cycle so returned
+  pUSD is available as soon as the chain confirms it.  The periodic redeem
+  rotation remains a fallback for an earlier failed redeem; a failed settlement
+  read blocks new quotes until a later read succeeds;
 - final settlement books `REDEEMABLE` shares at exactly 1.0/share and
   `REDEEMABLE_LOST` at zero; it never uses an order-book mark or the data API's
-  transient `current_value` as final cash P&L;
+  transient `current_value` as final cash P&L.  The SDK's
+  `REDEEMABLE_LOST` value is a filter, not the row's reported status, so the
+  desk queries the lost filter first and prevents an overlapping row from being
+  booked as a win;
+- every resolved condition is redeemed, including a zero-payout losing leg;
+  otherwise the losing CTF token would remain in the wallet forever and live
+  inventory would never match paper's zeroed position.  A failed redeem is
+  retried on the next cycle; a confirmed redeem is skipped until a later
+  settlement revision proves a new residual leg exists;
+- settlement revisions are tracked per held leg.  A later snapshot with fewer
+  rows after a winning leg is redeemed cannot replace the complete final
+  settlement with a residual-only loss; a genuinely new losing leg is added to
+  the cumulative cost/payout, not substituted for the prior win;
 - operator-controlled `SELL`/flatten with pre-sell cancellation and a
   best-bid-minus-slippage floor, gross realized P&L, fee-rate evidence and
   post-sell position reconciliation;
@@ -39,6 +65,9 @@ orders are disabled by default and require all operator gates below.
 - startup and on-demand reconciliation against wallet positions, account
   trades, open orders and activity; startup refuses OPEN positions/orders
   outside the persisted managed-token scope instead of silently ignoring them.
+- first-run trade baseline starts at the oldest non-terminal
+  `MATCHED`/`MINED`/`RETRYING` trade and marks only terminal history as seen;
+  an older pending trade can therefore confirm later without being skipped;
 - pending merge/redeem transactions are reconciled from wallet activity when
   possible; otherwise new placement stays blocked until confirmation.
 - order-heartbeat safety on live loops: SDK 0.14+ sends an authenticated
@@ -156,7 +185,8 @@ cancel/verify shutdown path on exit; a failed shutdown returns non-zero.
 activity already proves a pending merge/redeem):
 
 - every ledger-confirmed fill exists in the wallet trade feed with
-  `CONFIRMED` status;
+  `CONFIRMED` status, and its asset, condition, side, price, size and tx hash
+  match the wallet row exactly;
 - every confirmed wallet trade in a managed token since the ledger started is
   booked in the ledger;
 - the latest ledger position snapshot matches current OPEN positions;
@@ -211,6 +241,21 @@ Still requires real fills before it can be called fully proven:
 
 The ledger is the source for that last check; do not claim fill-level parity
 from quote-plan parity alone.
+
+The fill-finality, fill-reflection and merge-reflection guards are deliberately
+stricter than the paper desk.  Paper applies fills and merges synchronously;
+live waits for the authoritative wallet view when the data API lags.  This can
+pause live quoting for a cycle, but it prevents a cancelled opposite leg from
+being recreated from stale inventory.  It is a safety difference, not a change
+to the quote strategy.
+
+Dry-run inventory defaults to the selected profile's paper state directory;
+pass `--no-shadow-state` only for an explicit empty-portfolio rehearsal.  Use
+`--preflight` for a read-only account approval/collateral check before live
+startup.  For `cap1000_atcap3c` it requires at least **$1,000 pUSD**, matching
+the profile's exposure cap.  The official SDK env names `POLYMARKET_PRIVATE_KEY` and
+`POLYMARKET_DEPOSIT_WALLET` are accepted as aliases for this repo's
+`PRIVATE_KEY` and `POLY_FUNDER`.
 
 ## pUSD collateral path
 

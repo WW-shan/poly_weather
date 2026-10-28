@@ -182,6 +182,16 @@ def normalize_position(row):
     )
 
 
+def settlement_row_key(row):
+    """Stable identity for one settlement leg, independent of API ordering."""
+    asset = _text(_g(row, 'asset_id', 'token_id', default='')) or ''
+    if asset:
+        return ('asset', asset)
+    return ('cond_outcome',
+            _text(_g(row, 'condition_id', 'conditionId', default='')).lower(),
+            _text(_g(row, 'outcome', default='')).lower())
+
+
 def normalize_order(row):
     return dict(
         order_id=_text(_g(row, 'id', 'order_id', default='')) or None,
@@ -281,6 +291,14 @@ class LiveLedger:
                 raise ValueError(
                     f'{self.path}:{lineno}: invalid ledger JSON: {exc}') from exc
             self._validate_event(event, lineno)
+            if self.wallet and _text(event.get('wallet')).lower() != self.wallet.lower():
+                raise ValueError(
+                    f'{self.path}:{lineno}: ledger wallet '
+                    f'{event.get("wallet")!r} != configured {self.wallet!r}')
+            if self.profile and _text(event.get('profile')) != self.profile:
+                raise ValueError(
+                    f'{self.path}:{lineno}: ledger profile '
+                    f'{event.get("profile")!r} != configured {self.profile!r}')
             ident = event['event_id']
             if ident in self._ids:
                 raise ValueError(
@@ -500,24 +518,41 @@ class LiveLedger:
         return self.append(kind, data, key=key, cycle=cycle)
 
     def record_settlement(self, condition_id, cost, payout, positions,
-                          *, cycle=None):
+                          *, cycle=None, row_accounting=None):
         cost = _number(cost)
         payout = _number(payout)
         rows = [normalize_position(row) for row in positions]
         rows.sort(key=lambda row: json.dumps(row, sort_keys=True,
                                              separators=(',', ':')))
+        accounting = []
+        for entry in row_accounting or ():
+            if not isinstance(entry, dict):
+                continue
+            accounting.append(dict(
+                asset_id=_text(_g(entry, 'asset_id', 'token_id',
+                                  default='')) or None,
+                condition_id=_text(_g(entry, 'condition_id', 'conditionId',
+                                      default='')) or None,
+                outcome=_text(_g(entry, 'outcome', default='')) or None,
+                size=_number(_g(entry, 'size', 'current_size', default=0.0)),
+                cost=_number(_g(entry, 'cost', 'entry_cost', default=0.0)),
+                payout=_number(_g(entry, 'payout', default=0.0))))
+        accounting.sort(key=lambda row: json.dumps(
+            [settlement_row_key(row), row['size'], row['cost'], row['payout']],
+            sort_keys=True, separators=(',', ':')))
         fingerprint_rows = [dict(
             asset_id=row.get('asset_id'), condition_id=row.get('condition_id'),
             outcome=row.get('outcome'), size=row.get('size'),
             avg_price=row.get('avg_price'), entry_cost=row.get('entry_cost'))
             for row in rows]
         snapshot = json.dumps(
-            dict(cost=cost, payout=payout, positions=fingerprint_rows),
+            dict(cost=cost, payout=payout, positions=fingerprint_rows,
+                 row_accounting=accounting),
             sort_keys=True, separators=(',', ':'))
         fingerprint = hashlib.sha256(snapshot.encode('utf-8')).hexdigest()[:16]
         data = dict(condition_id=str(condition_id), cost=cost, payout=payout,
                     pnl=payout - cost,
-                    positions=rows)
+                    positions=rows, row_accounting=accounting)
         return self.append('settlement', data, cycle=cycle,
                            key=('settlement', str(condition_id), fingerprint))
 
@@ -540,8 +575,7 @@ class LiveLedger:
             if event['kind'] == 'protective_cancel':
                 key = data.get('trade_key')
                 if (isinstance(key, list)
-                        and (data.get('protected') is True
-                             or data.get('result') in (0, 1))):
+                        and data.get('result') in (0, 1)):
                     protected_keys.add(tuple(key))
             elif event['kind'] == 'fill_confirmed':
                 key = data.get('trade_key')
@@ -569,15 +603,22 @@ class LiveLedger:
                         and key not in failed_keys and ts > 0]
         newest = 0.0
         baseline = self.latest('trade_baseline')
+        baseline_keys = set()
         if baseline:
+            baseline_data = baseline.get('data') or {}
             newest = max(newest, _number(
-                (baseline.get('data') or {}).get('latest_matched_at'), 0.0))
+                baseline_data.get('latest_matched_at'), 0.0))
+            for key in (list(baseline_data.get('seen_keys') or ())
+                        + list(baseline_data.get('boundary_keys') or ())):
+                if isinstance(key, list):
+                    baseline_keys.add(tuple(key))
         if protected_ts:
             newest = max(newest, max(protected_ts))
         if open_pending:
             newest = min(newest, min(ts for _key, ts in open_pending))
         state_keys = {tuple(k) if isinstance(k, list) else k
                       for k in (state.get('seen_trade_keys') or [])}
+        state_keys |= baseline_keys
         if unprotected:
             blocked = {key for key, _ts in unprotected}
             state_keys -= blocked
@@ -733,9 +774,7 @@ def audit_live(ledger, *, positions, trades, open_orders=None, activities=None,
     for event in ledger.events('protective_cancel'):
         data = event.get('data') or {}
         key = data.get('trade_key')
-        if (isinstance(key, list)
-                and (data.get('protected') is True
-                     or data.get('result') in (0, 1))):
+        if isinstance(key, list) and data.get('result') in (0, 1):
             protected_keys.add(tuple(key))
     latest_snapshot = ledger.latest('position_snapshot')
     first_ts = float(start_ts if start_ts is not None
@@ -761,6 +800,29 @@ def audit_live(ledger, *, positions, trades, open_orders=None, activities=None,
         if trade_by_key[key]['status'] not in (None, 'CONFIRMED'):
             errors.append('ledger booked a non-confirmed trade: '
                           f"{trade_by_key[key]['status']} {key[1]}")
+        else:
+            ledger_row = fills[key]
+            wallet_row = trade_by_key[key]
+            for field in ('asset_id', 'condition_id', 'side', 'tx_hash'):
+                left = _text(ledger_row.get(field), '')
+                right = _text(wallet_row.get(field), '')
+                if field == 'side':
+                    left, right = left.upper(), right.upper()
+                elif field == 'condition_id':
+                    left, right = left.lower(), right.lower()
+                if left != right:
+                    errors.append(
+                        f'ledger fill {field} mismatch for '
+                        f'{key[1] if len(key) > 1 else key}: '
+                        f'ledger={left!r} wallet={right!r}')
+            for field in ('price', 'size'):
+                left = _number(ledger_row.get(field))
+                right = _number(wallet_row.get(field))
+                if abs(left - right) > 1e-9:
+                    errors.append(
+                        f'ledger fill {field} mismatch for '
+                        f'{key[1] if len(key) > 1 else key}: '
+                        f'ledger={left!r} wallet={right!r}')
     for key in sorted(set(fills) - protected_keys):
         if _text(fills[key].get('side')).upper() == 'SELL':
             continue

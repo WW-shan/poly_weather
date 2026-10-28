@@ -32,7 +32,7 @@ def main():
     assert '/opt/poly_weather/.venv/bin/python3' in readme
     preflight = read('deploy/preflight.sh')
     assert 'live.py --check' in preflight
-    assert 'live.py --preflight' in preflight
+    assert 'live_combined.py --profile cap1000_atcap3c --preflight' in preflight
     assert 'live_combined.py --show-config --profile cap1000_atcap3c' in preflight
     assert '"profile": "cap1000_atcap3c"' in preflight
     assert 'live_combined.py --profile cap1000_atcap3c --check-live-gates' in preflight
@@ -52,6 +52,10 @@ def main():
     assert 'PM_PROXY unset; code defaults to local SOCKS5' in preflight
     assert 'import eth_account, socksio' in preflight
     assert 'send_order_heartbeat' in preflight
+    for sdk_method in ('create_limit_order', 'post_orders', 'place_market_order',
+                       'merge_multiple_positions', 'redeem_positions',
+                       'wait_for_order_fill_settlement'):
+        assert sdk_method in preflight, sdk_method
     assert 'socksio' in read('requirements.txt')
     assert 'polymarket_client' not in preflight
     assert 'install -o polyweather -g polyweather -m 600' in readme

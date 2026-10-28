@@ -13,7 +13,7 @@ EnvironmentFile=/etc/poly-weather.env
 # $1K at-cap smoke profile: cash only, no leverage. live_combined verifies
 # this profile's own frozen config, 120h PASS marker, paper heartbeat, ledger
 # reconciliation and operator unlock before constructing a trading client.
-ExecStart=/opt/poly_weather/.venv/bin/python3 scripts/live_combined.py --profile cap1000_atcap3c --loop --interval 30 --live --confirm-live --merge --redeem
+ExecStart=/opt/poly_weather/.venv/bin/python3 scripts/live_combined.py --profile cap1000_atcap3c --loop --minutes 100000 --interval 30 --live --confirm-live --merge --redeem
 Environment=PYTHONUNBUFFERED=1
 Restart=always
 RestartSec=20

@@ -60,6 +60,27 @@ def test_append_is_idempotent_and_repairs_partial_tail():
         assert [row['kind'] for row in rows] == ['x', 'y']
 
 
+def test_ledger_refuses_wallet_or_profile_mismatch():
+    with tempfile.TemporaryDirectory() as td:
+        path = os.path.join(td, 'ledger.jsonl')
+        ledger = ll.LiveLedger(path, wallet='0xw', profile='p')
+        ledger.append('x', {'a': 1})
+
+        try:
+            ll.LiveLedger(path, wallet='0xother', profile='p')
+        except ValueError as exc:
+            assert 'wallet' in str(exc)
+        else:
+            raise AssertionError('wallet mismatch was accepted')
+
+        try:
+            ll.LiveLedger(path, wallet='0xw', profile='other')
+        except ValueError as exc:
+            assert 'profile' in str(exc)
+        else:
+            raise AssertionError('profile mismatch was accepted')
+
+
 def test_read_only_open_never_truncates_an_in_flight_tail():
     with tempfile.TemporaryDirectory() as td:
         path = os.path.join(td, 'ledger.jsonl')
@@ -200,6 +221,30 @@ def test_audit_blocks_a_nonconfirmed_trade_booked_as_fill():
                                managed_tokens={'T1'})
         assert not result['ok']
         assert any('non-confirmed' in x for x in result['errors'])
+
+
+def test_audit_blocks_field_level_fill_mismatch():
+    with tempfile.TemporaryDirectory() as td:
+        ledger = ll.LiveLedger(os.path.join(td, 'ledger.jsonl'),
+                               wallet='0xw', profile='p')
+        trade = dict(id='t1', asset_id='T1', condition_id='0xc', side='BUY',
+                     price='0.8', size='5', matched_at=1000,
+                     status='CONFIRMED')
+        ledger.record_fill(trade, cycle=1)
+        ledger.append(
+            'protective_cancel',
+            dict(trade_key=list(ll.trade_key(trade)), protected=True,
+                 result=1),
+            key=('protective_cancel', 1, tuple(ll.trade_key(trade))), cycle=1)
+        ledger.record_position_snapshot([], cycle=1)
+        wrong = dict(trade, price='0.81')
+
+        result = ll.audit_live(ledger, positions=[], trades=[wrong],
+                               open_orders=[], activities=[],
+                               managed_tokens={'T1'}, start_ts=0)
+
+        assert not result['ok'], result
+        assert any('price mismatch' in x for x in result['errors']), result
 
 
 def test_ledger_order_cancel_and_tx_events():
@@ -399,6 +444,9 @@ def test_merge_and_redeem_record_intent_submit_confirm():
         class RedeemClient:
             wallet = '0xw'
 
+            def __init__(self):
+                self.redeemed = []
+
             def list_positions(self, **kw):
                 if kw.get('status') == 'REDEEMABLE':
                     return [dict(condition_id='0xdef', asset_id='D1',
@@ -413,18 +461,171 @@ def test_merge_and_redeem_record_intent_submit_confirm():
                 return []
 
             def redeem_positions(self, *, condition_id):
+                self.redeemed.append(condition_id)
                 return _Handle('0xredeem')
 
+        client = RedeemClient()
         assert live.redeem_resolved(
-            RedeemClient(), dry=False, ledger=ledger, cycle=2) == 1
+            client, dry=False, ledger=ledger, cycle=2) == 2
+        assert client.redeemed == ['0xdef', '0xlost']
         kinds = [e['kind'] for e in ledger.events()]
         assert 'redeem_intent' in kinds
         assert 'redeem_submitted' in kinds
         assert 'redeem_confirmed' in kinds
+        intents = {e['data']['condition_id']
+                   for e in ledger.events('redeem_intent')}
+        assert intents == {'0xdef', '0xlost'}
         settlements = {e['data']['condition_id']: e['data']
                        for e in ledger.events('settlement')}
         assert settlements['0xdef']['pnl'] == 1.0
         assert settlements['0xlost']['pnl'] == -2.0
+
+
+def test_redeem_lost_retries_after_failure_and_skips_confirmed():
+    with tempfile.TemporaryDirectory() as td:
+        ledger = ll.LiveLedger(os.path.join(td, 'ledger.jsonl'),
+                               wallet='0xw', profile='p')
+
+        class Client:
+            wallet = '0xw'
+
+            def __init__(self):
+                self.attempts = 0
+                self.held = [dict(
+                    condition_id='0xlost', asset_id='L1', outcome='No',
+                    current_size=5, avg_price=0.4, total_cost_usdc=2.0,
+                    current_value=0.0)]
+
+            def list_positions(self, **kw):
+                status = kw.get('status')
+                if status == 'REDEEMABLE_LOST':
+                    return list(self.held)
+                return []
+
+            def redeem_positions(self, *, condition_id):
+                self.attempts += 1
+                if self.attempts == 1:
+                    raise RuntimeError('temporary rpc failure')
+                self.held.clear()
+                return _Handle('0xlost-redeem')
+
+        client = Client()
+        assert live.redeem_resolved(
+            client, dry=False, ledger=ledger, cycle=1) == 0
+        assert client.attempts == 1
+        assert ledger.events('redeem_failed')
+        assert not ledger.events('redeem_confirmed')
+
+        assert live.redeem_resolved(
+            client, dry=False, ledger=ledger, cycle=2) == 1
+        assert client.attempts == 2
+        assert ledger.events('redeem_confirmed')
+
+        # The data API can lag the successful redeem.  A repeated listing must
+        # not send a second on-chain transaction for the same settlement.
+        assert live.redeem_resolved(
+            client, dry=False, ledger=ledger, cycle=3) == 0
+        assert client.attempts == 2
+
+
+def test_late_lost_leg_is_added_to_settlement_and_redeemed():
+    with tempfile.TemporaryDirectory() as td:
+        ledger = ll.LiveLedger(os.path.join(td, 'ledger.jsonl'),
+                               wallet='0xw', profile='p')
+
+        class Client:
+            wallet = '0xw'
+
+            def __init__(self):
+                self.winning = True
+                self.lost = False
+                self.redeemed = []
+
+            def list_positions(self, **kw):
+                status = kw.get('status')
+                if status == 'REDEEMABLE' and self.winning:
+                    return [dict(condition_id='0xc', asset_id='Y1',
+                                 outcome='Yes', current_size=5,
+                                 avg_price=0.8, total_cost_usdc=4.0)]
+                if status == 'REDEEMABLE_LOST' and self.lost:
+                    return [dict(condition_id='0xc', asset_id='N1',
+                                 outcome='No', current_size=5,
+                                 avg_price=0.4, total_cost_usdc=2.0)]
+                return []
+
+            def redeem_positions(self, *, condition_id):
+                self.redeemed.append(condition_id)
+                if self.winning:
+                    self.winning = False
+                elif self.lost:
+                    self.lost = False
+                return _Handle('0xredeem-' + str(len(self.redeemed)))
+
+        client = Client()
+        groups = live.record_live_settlements(
+            client, ledger, cycle=1)
+        assert live.redeem_resolved(
+            client, ledger=ledger, cycle=1, groups=groups) == 1
+        first = ledger.latest('settlement')['data']
+        assert first['cost'] == 4.0 and first['payout'] == 5.0
+
+        # The data API can expose the losing leg only after the winning leg
+        # was already redeemed.  Accounting must add that leg, not replace the
+        # completed win with a zero-payout residual snapshot.
+        client.lost = True
+        groups = live.record_live_settlements(client, ledger, cycle=2)
+        assert live.redeem_resolved(
+            client, ledger=ledger, cycle=2, groups=groups) == 1
+        latest = ledger.latest('settlement')['data']
+        assert latest['cost'] == 6.0
+        assert latest['payout'] == 5.0
+        assert latest['pnl'] == -1.0
+        assert len(latest['row_accounting']) == 2
+        assert client.redeemed == ['0xc', '0xc']
+        assert not client.winning and not client.lost
+
+
+def test_stale_subset_after_redeem_does_not_replace_complete_settlement():
+    with tempfile.TemporaryDirectory() as td:
+        ledger = ll.LiveLedger(os.path.join(td, 'ledger.jsonl'),
+                               wallet='0xw', profile='p')
+
+        class Client:
+            wallet = '0xw'
+
+            def __init__(self):
+                self.calls = 0
+                self.lost_visible = True
+
+            def list_positions(self, **kw):
+                status = kw.get('status')
+                if status == 'REDEEMABLE':
+                    return [dict(condition_id='0xc', asset_id='Y1',
+                                 outcome='Yes', current_size=5,
+                                 avg_price=0.8, total_cost_usdc=4.0)]
+                if status == 'REDEEMABLE_LOST' and self.lost_visible:
+                    return [dict(condition_id='0xc', asset_id='N1',
+                                 outcome='No', current_size=5,
+                                 avg_price=0.4, total_cost_usdc=2.0)]
+                return []
+
+            def redeem_positions(self, *, condition_id):
+                self.calls += 1
+                return _Handle('0xredeem')
+
+        client = Client()
+        groups = live.record_live_settlements(client, ledger, cycle=1)
+        assert live.redeem_resolved(
+            client, ledger=ledger, cycle=1, groups=groups) == 1
+        before = len(ledger.events('settlement'))
+
+        # Simulate the data API still returning the losing row after redeem.
+        groups = live.record_live_settlements(client, ledger, cycle=2)
+        assert live.redeem_resolved(
+            client, ledger=ledger, cycle=2, groups=groups) == 0
+        assert len(ledger.events('settlement')) == before
+        assert ledger.latest('settlement')['data']['pnl'] == -1.0
+        assert client.calls == 1
 
 
 def test_merge_uses_wallet_mergeable_size_for_ledger_pnl():
@@ -741,6 +942,29 @@ def test_settlement_revision_replaces_earlier_partial_snapshot():
         assert result['ok'], result
         assert result['realized']['settlement_count'] == 1
         assert result['realized']['settled_pnl'] == -1.0
+
+
+def test_redeem_removal_does_not_overwrite_complete_settlement(monkeypatch):
+    with tempfile.TemporaryDirectory() as td:
+        ledger = ll.LiveLedger(os.path.join(td, 'ledger.jsonl'),
+                               wallet='0xw', profile='p')
+        win = dict(asset_id='W', outcome='Yes', current_size=5,
+                   avg_price=0.8, total_cost_usdc=4)
+        loss = dict(asset_id='L', outcome='No', current_size=5,
+                    avg_price=0.1, total_cost_usdc=0.5)
+        ledger.record_settlement('0xc', 4.5, 5, [win, loss], cycle=1)
+        monkeypatch.setattr(live, '_funder', lambda _c: '0xw')
+        monkeypatch.setattr(live, '_settlement_groups', lambda *a, **k: {
+            '0xc': dict(cost=0.5, payout=0.0, rows=[loss])})
+
+        live.record_live_settlements(None, ledger, cycle=2)
+        live.redeem_resolved(None, ledger=ledger, cycle=3, dry=True, groups={
+            '0xc': dict(cost=0.5, payout=0.0, rows=[loss])})
+
+        events = ledger.events('settlement')
+        assert len(events) == 1, events
+        assert events[0]['data']['payout'] == 5.0
+        assert events[0]['data']['pnl'] == 0.5
 
 
 def test_confirmed_condition_clears_submitted_hash_mismatch():

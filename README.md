@@ -545,12 +545,14 @@ python3 scripts/combined_live_preview.py --state-dir data/shadow_combined_cap100
                                                     # 与 1K 影子快照逐行 parity 审计(只读)
 python3 scripts/live_combined.py --profile cap1000_atcap3c --shadow-state data/shadow_combined_cap1000_q25_low20_atcap3c_8095 \
   --no-merge --no-redeem                            # 1K 实盘 dry-run; 不签名/不发单
+                                                    # 省略 --shadow-state 时也会自动读取该 profile 的 paper state
+                                                    # 只有 --no-shadow-state 才使用空仓演练
 python3 scripts/live_combined.py --loop --minutes 60 --interval 30
                                                     # combined 实盘循环 dry-run
 python3 scripts/live_combined.py --profile cap1000_atcap3c --check-live-gates
-                                                    # 1K 官方 120h 与最终结论门(只读)
-python3 scripts/live_combined.py --profile cap1000_atcap3c --check-live-gates
-                                                    # $1K at-cap 独立前向门与 paper 配置(只读)
+                                                    # 1K 官方 120h、paper 配置与最终结论门(只读)
+python3 scripts/live_combined.py --profile cap1000_atcap3c --preflight
+                                                    # 只读账户检查: approvals/gasless/pUSD>=1000/仓位
 python3 scripts/live_combined.py --profile cap1000_atcap3c --audit-live
                                                     # append-only 账本 vs 钱包 trades/positions/orders/activity
 python3 scripts/live_combined.py --profile cap1000_atcap3c --flatten
