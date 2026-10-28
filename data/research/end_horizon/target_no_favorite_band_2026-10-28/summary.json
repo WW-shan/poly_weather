@@ -1,5 +1,6 @@
 {
- "source": "target_pair_selection_8w_2026-10-27.json",
+ "source": "data/research/end_horizon/target_pair_selection_8w_2026-10-27.json",
+ "mode": "selection_json",
  "simulations": 10000,
  "seed": 20261028,
  "bands": {
@@ -25,6 +26,11 @@
     "10-20": -40.7567019988485,
     "10-21": 17.421745000437852,
     "10-22": 24.075293000081025
+   },
+   "months": 1,
+   "positive_months": 1,
+   "month_totals": {
+    "2026-10": 629.2046010234349
    },
    "bootstrap": {
     "total": {
@@ -66,6 +72,11 @@
     "10-21": 15.994417000146118,
     "10-22": 28.86539999993011
    },
+   "months": 1,
+   "positive_months": 1,
+   "month_totals": {
+    "2026-10": 177.86487000452004
+   },
    "bootstrap": {
     "total": {
      "events": 94,
@@ -105,6 +116,11 @@
     "10-20": -39.90596399953703,
     "10-21": 1.4273280002917281,
     "10-22": -4.7901069998490895
+   },
+   "months": 1,
+   "positive_months": 1,
+   "month_totals": {
+    "2026-10": 451.33973101891524
    },
    "bootstrap": {
     "total": {
@@ -146,6 +162,11 @@
     "10-21": 70.3158130187473,
     "10-22": 23.396947000195446
    },
+   "months": 1,
+   "positive_months": 1,
+   "month_totals": {
+    "2026-10": 712.603289107323
+   },
    "bootstrap": {
     "total": {
      "events": 307,
@@ -185,6 +206,11 @@
     "10-20": 40.294457000515195,
     "10-21": 2.387480001376094,
     "10-22": -14.211443999813266
+   },
+   "months": 1,
+   "positive_months": 0,
+   "month_totals": {
+    "2026-10": -756.019229992698
    },
    "bootstrap": {
     "total": {
@@ -226,6 +252,11 @@
     "10-21": 13.971745000437853,
     "10-22": 15.077393000179875
    },
+   "months": 1,
+   "positive_months": 1,
+   "month_totals": {
+    "2026-10": 610.1652610224514
+   },
    "bootstrap": {
     "total": {
      "events": 188,
@@ -265,6 +296,11 @@
     "10-21": 3.4500000000000024,
     "10-22": 8.997899999901152
    },
+   "months": 1,
+   "positive_months": 1,
+   "month_totals": {
+    "2026-10": 19.03934000098348
+   },
    "bootstrap": {
     "total": {
      "events": 32,
@@ -287,5 +323,41 @@
   "Activity windows are selected 24h samples, not a continuous wallet ledger.",
   "Pair lock and residual are economic attributions using VWAPs; the target did not necessarily plan the residual as a separate bet.",
   "The eight windows overlap only through the shared 12:00Z boundary; conditions are deduplicated by conditionId upstream, and the boundary produces nine UTC first-trade dates."
+ ],
+ "all_rows": {
+  "conditions": 2447,
+  "paired": 1825,
+  "events": 466,
+  "shares": 304880.64948300004,
+  "total": 1296.4874722159925,
+  "pair_lock": 1409.3920704903699,
+  "residual": -112.90459827438221,
+  "edge_c": 0.4252442634239022,
+  "residual_c": -0.03703239233642399,
+  "days": 9,
+  "positive_days": 6,
+  "day_totals": {
+   "10-14": 525.210858029552,
+   "10-15": 416.80311102337066,
+   "10-16": -206.76673697645387,
+   "10-17": -62.00556197819332,
+   "10-18": 356.69752303294075,
+   "10-19": 139.11922304521465,
+   "10-20": 154.3393890148237,
+   "10-21": 94.82643202330036,
+   "10-22": -121.73676499856629
+  },
+  "months": 1,
+  "positive_months": 1,
+  "month_totals": {
+   "2026-10": 1296.4874722159925
+  }
+ },
+ "read": [
+  "no_080_090: total +629.2, edge +1.73c, pair lock +33.4, residual +595.8, positive months 1/1.",
+  "no_050_070: total -756.0, edge -1.59c, pair lock +374.0, residual -1,130.0, positive months 0/1.",
+  "no_090_100: total +712.6, edge +1.86c, pair lock -226.0, residual +938.6, positive months 1/1.",
+  "In this 8-window sample, NO 0.50-0.70 has positive pair lock but the residual is negative and the total is negative; see the all-24h follow-up before generalizing.",
+  "The target's leg-level sleeve prior is higher than its condition-level total: YES completion/pair lock consumes part of the leg edge.  This supports keeping completion small and judging the strategy on total P&L, not merge ratio alone."
  ]
 }

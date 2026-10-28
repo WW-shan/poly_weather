@@ -19,6 +19,7 @@ Run:
 import argparse
 import collections
 import datetime as dt
+import glob
 import json
 import math
 import os
@@ -46,8 +47,114 @@ def load_rows(path):
     return rows
 
 
+def load_activity_rows(patterns, settled_path, closed_path):
+    """Build condition-level rows from all 24h activity windows.
+
+    The aggregation is intentionally the same as target_activity_econ:
+    deduplicate activity rows, sum BUY shares/cost by condition, cap MERGE at
+    the matched inventory, and use exact 0/1 outcomes only.  The extra field
+    here is the earliest BUY, which defines the observable first-leg band.
+    """
+    import target_activity_econ as tae
+
+    files = []
+    for pattern in patterns:
+        files.extend(glob.glob(pattern))
+    files = sorted({path for path in files if os.path.getsize(path) > 0})
+    if not files:
+        raise ValueError(f"no activity files match {patterns!r}")
+
+    seen = set()
+    conditions = collections.defaultdict(lambda: dict(
+        first_ts=None,
+        first_side=None,
+        first_price=None,
+        yes_shares=0.0,
+        yes_cost=0.0,
+        no_shares=0.0,
+        no_cost=0.0,
+        merge_shares=0.0,
+        event="",
+    ))
+    for path in files:
+        for line in open(path, encoding="utf-8"):
+            try:
+                row = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            key = tae.activity_row_key(row)
+            if key in seen:
+                continue
+            seen.add(key)
+            condition_id = row.get("conditionId")
+            if not condition_id:
+                continue
+            record = conditions[condition_id]
+            record["event"] = (
+                record["event"] or row.get("eventSlug") or
+                row.get("title") or condition_id
+            )
+            typ = row.get("type")
+            if typ == "TRADE" and row.get("side") == "BUY":
+                side = (row.get("outcome") or "").lower()
+                price = float(row.get("price") or 0.0)
+                size = float(row.get("size") or 0.0)
+                timestamp = float(row.get("timestamp") or 0.0)
+                if side not in ("yes", "no") or price <= 0 or size <= 0:
+                    continue
+                if record["first_ts"] is None or timestamp < record["first_ts"]:
+                    record["first_ts"] = timestamp
+                    record["first_side"] = side
+                    record["first_price"] = price
+                if side == "yes":
+                    record["yes_shares"] += size
+                    record["yes_cost"] += price * size
+                else:
+                    record["no_shares"] += size
+                    record["no_cost"] += price * size
+            elif typ == "MERGE":
+                record["merge_shares"] += float(row.get("size") or 0.0)
+
+    outcomes = tae.load_outcomes(settled_path, closed_path)
+    rows = []
+    for condition_id, record in conditions.items():
+        outcome = outcomes.get(condition_id)
+        if record["first_side"] is None or outcome is None:
+            continue
+        yes_shares = record["yes_shares"]
+        no_shares = record["no_shares"]
+        yes_avg = record["yes_cost"] / yes_shares if yes_shares else 0.0
+        no_avg = record["no_cost"] / no_shares if no_shares else 0.0
+        merged = min(record["merge_shares"], yes_shares, no_shares)
+        residual_yes = yes_shares - merged
+        residual_no = no_shares - merged
+        yes_won = bool(outcome[0])
+        pair_lock = merged * (1.0 - yes_avg - no_avg)
+        residual = (
+            residual_yes * ((1.0 if yes_won else 0.0) - yes_avg)
+            + residual_no * ((0.0 if yes_won else 1.0) - no_avg)
+        )
+        rows.append(dict(
+            first_side=record["first_side"],
+            first_price=record["first_price"],
+            first_ts=record["first_ts"],
+            event=record["event"],
+            yes_shares=yes_shares,
+            no_shares=no_shares,
+            both_sides=bool(yes_shares and no_shares),
+            total=pair_lock + residual,
+            pair_lock=pair_lock,
+            residual=residual,
+        ))
+    return rows, files
+
+
 def day_of(row):
     return dt.datetime.utcfromtimestamp(float(row["first_ts"])).strftime("%m-%d")
+
+
+def month_of(row):
+    return dt.datetime.utcfromtimestamp(float(row["first_ts"])).strftime("%Y-%m")
 
 
 def in_band(row, low, high):
@@ -63,8 +170,10 @@ def summarize(rows):
     pair_lock = sum(float(row["pair_lock"]) for row in rows)
     residual = sum(float(row["residual"]) for row in rows)
     by_day = collections.defaultdict(list)
+    by_month = collections.defaultdict(float)
     for row in rows:
         by_day[day_of(row)].append(row)
+        by_month[month_of(row)] += float(row["total"])
     day_totals = {
         day: sum(float(row["total"]) for row in cohort)
         for day, cohort in by_day.items()
@@ -82,6 +191,9 @@ def summarize(rows):
         days=len(day_totals),
         positive_days=sum(value > 0 for value in day_totals.values()),
         day_totals=day_totals,
+        months=len(by_month),
+        positive_months=sum(value > 0 for value in by_month.values()),
+        month_totals=dict(by_month),
     )
 
 
@@ -114,7 +226,7 @@ def fmt_pct(value):
     return "n/a" if value is None else f"{value:.1%}"
 
 
-def build_payload(rows, simulations, seed):
+def build_payload(rows, simulations, seed, source, mode):
     definitions = {
         "no_080_090": lambda row: in_band(row, 0.80, 0.90),
         "no_080_085": lambda row: in_band(row, 0.80, 0.85),
@@ -129,11 +241,26 @@ def build_payload(rows, simulations, seed):
         ),
     }
     payload = dict(
-        source="target_pair_selection_8w_2026-10-27.json",
+        source=source,
+        mode=mode,
         simulations=simulations,
         seed=seed,
         bands={},
-        caveats=[
+    )
+    if mode == "activity":
+        payload["caveats"] = [
+            "All selected 24h activity windows are sampled, not a continuous "
+            "wallet ledger.",
+            "A position that starts before or continues after a sampled window "
+            "can be truncated; the condition-level aggregation is the same as "
+            "target_activity_econ, but it is still not a complete wallet tape.",
+            "Pair lock and residual are economic attributions using VWAPs; the "
+            "target did not necessarily plan the residual as a separate bet.",
+            "Only exact 0/1 outcomes are used; unresolved conditions are "
+            "excluded rather than marked.",
+        ]
+    else:
+        payload["caveats"] = [
             "Activity windows are selected 24h samples, not a continuous "
             "wallet ledger.",
             "Pair lock and residual are economic attributions using VWAPs; the "
@@ -141,8 +268,7 @@ def build_payload(rows, simulations, seed):
             "The eight windows overlap only through the shared 12:00Z boundary; "
             "conditions are deduplicated by conditionId upstream, and the "
             "boundary produces nine UTC first-trade dates.",
-        ],
-    )
+        ]
     for name, predicate in definitions.items():
         cohort = [row for row in rows if predicate(row)]
         if not cohort:
@@ -153,6 +279,39 @@ def build_payload(rows, simulations, seed):
             for metric in ("total", "residual")
         }
         payload["bands"][name] = summary
+    payload["all_rows"] = summarize(rows)
+    read = []
+    for name in ("no_080_090", "no_050_070", "no_090_100"):
+        row = payload["bands"].get(name)
+        if not row:
+            continue
+        read.append(
+            f"{name}: total {fmt_money(row['total'])}, edge "
+            f"{row['edge_c']:+.2f}c, pair lock {fmt_money(row['pair_lock'])}, "
+            f"residual {fmt_money(row['residual'])}, positive months "
+            f"{row['positive_months']}/{row['months']}."
+        )
+    mid = payload["bands"].get("no_050_070")
+    if mid:
+        if mid["total"] < 0:
+            read.append(
+                "In this 8-window sample, NO 0.50-0.70 has positive pair "
+                "lock but the residual is negative and the total is negative; "
+                "see the all-24h follow-up before generalizing."
+            )
+        else:
+            read.append(
+                "Across all 24h windows, NO 0.50-0.70 can be positive, but its "
+                "unit edge is lower and its monthly/CI stability is weaker "
+                "than NO 0.80-0.90; pair lock is doing most of the work."
+            )
+    read.append(
+        "The target's leg-level sleeve prior is higher than its condition-level "
+        "total: YES completion/pair lock consumes part of the leg edge.  This "
+        "supports keeping completion small and judging the strategy on total "
+        "P&L, not merge ratio alone."
+    )
+    payload["read"] = read
     return payload
 
 
@@ -167,10 +326,12 @@ def write_markdown(path, payload):
         "The first-leg price is observable before completion, so this is a "
         "cleaner comparison than looking only at the target's aggregate P&L.",
         "",
+        f"Source: `{payload['source']}`; mode: `{payload['mode']}`.",
+        "",
         "## Bands",
         "",
-        "| band | n | paired | shares | total | edge | pair lock | residual | residual/sh | days+ |",
-        "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
+        "| band | n | paired | shares | total | edge | pair lock | residual | residual/sh | months+ | days+ |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
     ]
     for name, row in payload["bands"].items():
         lines.append(
@@ -178,8 +339,28 @@ def write_markdown(path, payload):
             f"{row['shares']:,.0f} | {fmt_money(row['total'])} | "
             f"{row['edge_c']:+.2f}c | {fmt_money(row['pair_lock'])} | "
             f"{fmt_money(row['residual'])} | {row['residual_c']:+.2f}c | "
+            f"{row['positive_months']}/{row['months']} | "
             f"{row['positive_days']}/{row['days']} |"
         )
+    all_rows = payload["all_rows"]
+    lines.extend([
+        "",
+        "## All first-side rows",
+        "",
+        "| conditions | events | shares | total | pair lock | residual | edge |",
+        "|---:|---:|---:|---:|---:|---:|---:|",
+        f"| {all_rows['conditions']:,} | {all_rows['events']:,} | "
+        f"{all_rows['shares']:,.0f} | {fmt_money(all_rows['total'])} | "
+        f"{fmt_money(all_rows['pair_lock'])} | {fmt_money(all_rows['residual'])} | "
+        f"{all_rows['edge_c']:+.2f}c |",
+    ])
+    if payload["mode"] == "activity":
+        lines.extend([
+            "",
+            "This reconciliation row matches the canonical "
+            "`target_activity_econ.py` total/pair-lock/residual for the same "
+            "65 24h windows; the band tables above are subsets of it.",
+        ])
     lines.extend([
         "",
         "## Event-cluster bootstrap",
@@ -198,18 +379,20 @@ def write_markdown(path, payload):
         "",
         "## Read",
         "",
-        "- The target's own NO 0.80-0.90 first-leg band is positive overall, "
-        "and almost all of it is residual rather than pair lock.",
-        "- The target's NO 0.50-0.70 band has positive pair lock but negative "
-        "residual, and is negative overall.  More merge in that band did not "
-        "make it safe.",
-        "- This supports the current low85 carry direction.  It does not prove "
-        "that our fill rate, queue position, or settlement coverage matches "
-        "the target; those still need forward paper fills.",
-        "",
-        "## Caveats",
-        "",
     ])
+    for item in payload["read"]:
+        lines.append(f"- {item}")
+    if payload["mode"] == "selection_json":
+        lines.extend([
+            "",
+            "## All-24h follow-up",
+            "",
+            "This table is the recent 8-window sample.  The same first-leg "
+            "analysis over all 65 `*_24h.jsonl` windows is in "
+            "`target_activity_band_2026-10-28/`; it changes the sign of the "
+            "0.50-0.70 band and is the primary merge-vs-edge comparison.",
+        ])
+    lines.extend(["", "## Caveats", ""])
     for caveat in payload["caveats"]:
         lines.append(f"- {caveat}")
     lines.append("")
@@ -223,14 +406,30 @@ def main():
         "--rows",
         default="data/research/end_horizon/target_pair_selection_8w_2026-10-27.json",
     )
+    parser.add_argument(
+        "--activity-glob",
+        action="append",
+        default=None,
+        help="Build rows from activity JSONL; repeatable.  When set, --rows is ignored.",
+    )
+    parser.add_argument("--settled", default="data/settled_cache.json")
+    parser.add_argument("--closed", default="data/target_closed.jsonl")
     parser.add_argument("--sims", type=int, default=10000)
     parser.add_argument("--seed", type=int, default=20261028)
     parser.add_argument("--json", default=None)
     parser.add_argument("--markdown", default=None)
     args = parser.parse_args()
 
-    rows = load_rows(args.rows)
-    payload = build_payload(rows, args.sims, args.seed)
+    if args.activity_glob:
+        rows, files = load_activity_rows(
+            args.activity_glob, args.settled, args.closed)
+        source = f"{len(files)} activity files"
+        mode = "activity"
+    else:
+        rows = load_rows(args.rows)
+        source = args.rows
+        mode = "selection_json"
+    payload = build_payload(rows, args.sims, args.seed, source, mode)
     if args.json:
         parent = os.path.dirname(args.json)
         if parent:

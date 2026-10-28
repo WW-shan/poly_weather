@@ -4,17 +4,25 @@
 
 Does the target's own first-leg NO 0.80-0.90 band earn through pair lock, or through residual/settlement like our low85 carry?  The first-leg price is observable before completion, so this is a cleaner comparison than looking only at the target's aggregate P&L.
 
+Source: `data/research/end_horizon/target_pair_selection_8w_2026-10-27.json`; mode: `selection_json`.
+
 ## Bands
 
-| band | n | paired | shares | total | edge | pair lock | residual | residual/sh | days+ |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| no_080_090 | 257 | 221 | 36,458 | +629.2 | +1.73c | +33.4 | +595.8 | +1.63c | 7/9 |
-| no_080_085 | 101 | 89 | 16,004 | +177.9 | +1.11c | -24.1 | +201.9 | +1.26c | 7/9 |
-| no_085_090 | 156 | 132 | 20,454 | +451.3 | +2.21c | +57.5 | +393.9 | +1.93c | 7/9 |
-| no_090_100 | 486 | 207 | 38,300 | +712.6 | +1.86c | -226.0 | +938.6 | +2.45c | 8/9 |
-| no_050_070 | 313 | 293 | 47,628 | -756.0 | -1.59c | +374.0 | -1,130.0 | -2.37c | 3/9 |
-| no_080_090_paired | 221 | 221 | 35,240 | +610.2 | +1.73c | +33.4 | +576.7 | +1.64c | 7/9 |
-| no_080_090_unpaired | 36 | 0 | 1,218 | +19.0 | +1.56c | +0.0 | +19.0 | +1.56c | 6/8 |
+| band | n | paired | shares | total | edge | pair lock | residual | residual/sh | months+ | days+ |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| no_080_090 | 257 | 221 | 36,458 | +629.2 | +1.73c | +33.4 | +595.8 | +1.63c | 1/1 | 7/9 |
+| no_080_085 | 101 | 89 | 16,004 | +177.9 | +1.11c | -24.1 | +201.9 | +1.26c | 1/1 | 7/9 |
+| no_085_090 | 156 | 132 | 20,454 | +451.3 | +2.21c | +57.5 | +393.9 | +1.93c | 1/1 | 7/9 |
+| no_090_100 | 486 | 207 | 38,300 | +712.6 | +1.86c | -226.0 | +938.6 | +2.45c | 1/1 | 8/9 |
+| no_050_070 | 313 | 293 | 47,628 | -756.0 | -1.59c | +374.0 | -1,130.0 | -2.37c | 0/1 | 3/9 |
+| no_080_090_paired | 221 | 221 | 35,240 | +610.2 | +1.73c | +33.4 | +576.7 | +1.64c | 1/1 | 7/9 |
+| no_080_090_unpaired | 36 | 0 | 1,218 | +19.0 | +1.56c | +0.0 | +19.0 | +1.56c | 1/1 | 6/8 |
+
+## All first-side rows
+
+| conditions | events | shares | total | pair lock | residual | edge |
+|---:|---:|---:|---:|---:|---:|---:|
+| 2,447 | 466 | 304,881 | +1,296.5 | +1,409.4 | -112.9 | +0.43c |
 
 ## Event-cluster bootstrap
 
@@ -37,9 +45,15 @@ Does the target's own first-leg NO 0.80-0.90 band earn through pair lock, or thr
 
 ## Read
 
-- The target's own NO 0.80-0.90 first-leg band is positive overall, and almost all of it is residual rather than pair lock.
-- The target's NO 0.50-0.70 band has positive pair lock but negative residual, and is negative overall.  More merge in that band did not make it safe.
-- This supports the current low85 carry direction.  It does not prove that our fill rate, queue position, or settlement coverage matches the target; those still need forward paper fills.
+- no_080_090: total +629.2, edge +1.73c, pair lock +33.4, residual +595.8, positive months 1/1.
+- no_050_070: total -756.0, edge -1.59c, pair lock +374.0, residual -1,130.0, positive months 0/1.
+- no_090_100: total +712.6, edge +1.86c, pair lock -226.0, residual +938.6, positive months 1/1.
+- In this 8-window sample, NO 0.50-0.70 has positive pair lock but the residual is negative and the total is negative; see the all-24h follow-up before generalizing.
+- The target's leg-level sleeve prior is higher than its condition-level total: YES completion/pair lock consumes part of the leg edge.  This supports keeping completion small and judging the strategy on total P&L, not merge ratio alone.
+
+## All-24h follow-up
+
+This table is the recent 8-window sample.  The same first-leg analysis over all 65 `*_24h.jsonl` windows is in `target_activity_band_2026-10-28/`; it changes the sign of the 0.50-0.70 band and is the primary merge-vs-edge comparison.
 
 ## Caveats
 

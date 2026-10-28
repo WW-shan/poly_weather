@@ -8,6 +8,17 @@
 > carry direction, not a merge-heavy mid-price sleeve.  See
 > `target_no_favorite_band_2026-10-28/`.
 
+> **2026-10-28 all-24h first-leg correction:** the 8-window negative
+> 0.50-0.70 result does not extrapolate.  Across 65 `*_24h.jsonl` windows,
+> NO 0.80-0.90 is **+$4,537.3 / 1.706c (6/6 months)**, with 0.85-0.90
+> **+$4,094.4 / 2.904c** and 0.80-0.85 only **+$0.354c**; NO 0.50-0.70
+> is **+$2,381.4 / 0.725c** (5/6 months, event CI crosses zero) with
+> pair lock **+$2,273.0** and residual **+$108.4**.  So 0.50-0.70 is not
+> a guaranteed loser, but its unit edge and stability are clearly lower.
+> Unpaired NO 0.80-0.90 is **+4.061c / 6/6 months**, paired only
+> **+1.047c**; pairing consumes leg edge.  See
+> `target_activity_band_2026-10-28/`.
+
 > **2026-10-28 residual robustness round 13:** `scripts/target_residual_robustness.py`
 > reconstructs 23,465 target paired conditions and splits pair lock from residual.
 > Pair lock is positive in all six monthly cohorts; residual is positive overall

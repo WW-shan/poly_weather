@@ -5,14 +5,22 @@
 > 24h 活动窗。目标自己的 **NO 0.80–0.90** 首腿 total **+$629.2 / 1.73c**，
 > 但 pair lock 只有 **+$33.4**、residual **+$595.8**；paired 子集
 > **+$610.2**，unpaired 只有 **+$19.0**。这说明目标在我们这个价格带也是
-> 靠 residual/结算，不是靠 merge。相反，目标 **NO 0.50–0.70** 首腿
-> pair lock **+$374.0**，residual **−$1,130.0**，total **−$756.0**，
-> 9 天只有 3 天为正；**merge 更多并没有更安全**。目标 NO 0.90–1.00
-> 也正（+$712.6 / 1.86c），但 pair lock **−$226.0**，完全靠 residual，
-> 不作为新 sleeve。**主候选保持 low85 at-cap 3c（`b250_atcap3c`）；
+> 靠 residual/结算，不是靠 merge。8 窗里目标 **NO 0.50–0.70** 是
+> total **−$756.0**，但把样本扩到全部 **65 个 24h 窗**（3,066 个条件）后，
+> 它是 **+$2,381.4 / 0.725c**，pair lock **+$2,273.0**、residual
+> **+$108.4**，5/6 月正但事件 CI **[-$302, +$5,043]** 跨零；所以
+> **0.50–0.70 不是必亏，而是低单位 edge、靠 pair lock/少数月份的结构**。
+> 全 24h 的 NO 0.80–0.90 为 **+$4,537.3 / 1.706c、6/6 月正**；
+> 其中 0.80–0.85 只有 **+0.354c**，真正强的是 0.85–0.90
+> **+$4,094.4 / 2.904c、6/6 月正**；unpaired 0.80–0.90
+> **+4.061c**，paired 只有 **+1.047c**，说明配对/补腿消耗 leg edge。
+> 目标 NO 0.90–1.00 也正（+$3,995.0 / 1.495c），但 pair lock
+> **−$435.2**，完全靠 residual，不作为新 sleeve。**主候选保持
+> low85 at-cap 3c（`b250_atcap3c`）；
 > 不新增 NO 0.50–0.70 配对、NO 0.90–1.00 或 low90 扩带；不改 PID
 > 73832，不上真钱、不上杠杆。** 证据：
-> `data/research/end_horizon/target_no_favorite_band_2026-10-28/`。
+> `data/research/end_horizon/target_no_favorite_band_2026-10-28/`、
+> `data/research/end_horizon/target_activity_band_2026-10-28/`。
 
 > **2026-10-28 16:xx CST 第十三轮：目标 residual 稳健性与外部 walk-forward：**
 > 新增 `scripts/target_residual_robustness.py`，从完整目标快照重建

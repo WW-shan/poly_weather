@@ -2152,7 +2152,23 @@ lock，但 residual 把锁利全部吃回去；这比任何外部观点都更直
 “更多 merge 不等于更安全”。目标 0.80-0.90 的正 total 则主要是
 residual/结算，和我们的 low85 carry 同向，而不是目标式 merge engine。
 
+把同一首腿定义扩到全部 **65 个 24h 活动窗**（21,519 个可定位首腿、
+5,030 个 event）后，结论需要更精确：NO 0.80-0.90 total
+**+$4,537.3 / 1.706c、6/6 月正**，其中 0.85-0.90 **+$4,094.4 /
+2.904c、6/6 月正**，而 0.80-0.85 只有 **+0.354c**；NO 0.50-0.70
+total **+$2,381.4 / 0.725c**、pair lock **+$2,273.0**、residual
+**+$108.4**，5/6 月正但事件 CI **[-$302, +$5,043]** 跨零。也就是说，
+**0.50-0.70 不是必亏**，而是“低单位 edge、靠 pair lock 和少数月份”
+的结构；最近 8 窗的负 total 是样本特例。未配对 NO 0.80-0.90 为
+**+4.061c / 6/6 月正**，配对的同带只有 **+1.047c**，配对/补腿确实
+消耗 leg edge。目标 leg-level sleeve prior 更高（low 0.80-0.85/24-48h
+**+9.61c、6/6 月**；q 0.85-0.90/3-12h **+12.31c**），差额就是补腿、
+pair lock 和库存管理成本；不能把 leg-level edge 当成 merge 策略收益。
+这两个 prior 是 **clean single-leg NO 的逐笔结果**，不是配对条件 P&L，
+不能和上表直接混算。
+
 证据：`data/research/end_horizon/target_no_favorite_band_2026-10-28/`。
+全 24h 证据：`data/research/end_horizon/target_activity_band_2026-10-28/`。
 
 ### 20.6 本轮新增来源
 
@@ -2162,3 +2178,4 @@ residual/结算，和我们的 low85 carry 同向，而不是目标式 merge eng
 - `data/research/end_horizon/target_residual_robustness_2026-10-28/README.md`
 - `scripts/target_no_favorite_band.py`
 - `data/research/end_horizon/target_no_favorite_band_2026-10-28/README.md`
+- `data/research/end_horizon/target_activity_band_2026-10-28/README.md`
