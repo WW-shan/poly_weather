@@ -20637,3 +20637,50 @@ YES 亏损吃掉。0.987/0.986 coverage 的 payload 只剩 $0.44/$0.30 未决成
 
 **决策不变：** 主候选 low85 at-cap 3c；连续库存不新增、cheap YES 不新增、
 q-at-cap 只 watchlist；不上真钱、不上杠杆。
+
+## 565. 目标 SELL 行为：8 月 5 日后完全停卖，没有“卖出套利”缺口（2026-10-28 11:5x CST）
+
+公开描述说目标会“takes profit as prices move”。为了排除我们只做
+buy/merge/settlement 的结构性缺口，直接统计全部 79 个
+`data/activity_windows/*.jsonl`：
+
+| 月份 | TRADE | BUY | SELL | MERGE | CONVERSION | REDEEM |
+|---|---:|---:|---:|---:|---:|---:|
+| 2026-05 | 3,603 | 2,169 | 1,434 | 0 | 0 | 4 |
+| 2026-06 | 5,937 | 3,154 | 2,783 | 0 | 0 | 6 |
+| 2026-07 | 47,220 | 25,126 | 22,094 | 93 | 404 | 2,226 |
+| 2026-08 | 85,770 | 82,856 | 2,914 | 14,263 | 3,144 | 2,538 |
+| 2026-09 | 112,257 | 112,257 | **0** | 25,482 | 6,120 | 4,433 |
+| 2026-10 | 174,711 | 174,711 | **0** | 43,693 | 10,217 | 3,259 |
+
+2026-08-05 之后有 **44 个完整 24h 窗口 / 55 个活动文件**，共
+**366,673 笔 BUY、0 笔 SELL**。目标当前不是“涨了就卖”的引擎，而是
+买入后靠 MERGE/CONVERSION/REDEEM 回收。
+
+活动样本中曾出现 SELL 的条件 4,068 个，closed realized P&L
+**+$13,849.31**（卖出 171,191 股 / $91,231.71）；同期 buy-only 条件
+19,823 个，realized **+$73,126.32**。样本有选择偏差，不能据此证明
+“卖比买差”，但也不支持“目标有一个我们缺失的稳定卖出 alpha”。目标
+自己在 8 月停卖后仍然保持正收益，说明卖出不是当前盈利引擎的必要条件。
+
+**决策：不新增系统性 sell-exit sleeve，也不把提前卖出加入主候选。**
+我们与目标当前 regime 的差异在完成率、pair cost 和 residual 选腿，
+不在缺少卖出按钮。证据：
+`data/research/end_horizon/target_activity_regime_2026-10-28/`。
+
+## 566. 当前 pre-live 只读审计：仅剩 120h 前向 gate（2026-10-28 11:5x CST）
+
+运行 `final_audit.py --symmetric-only`，当前 atcap paper 为
+**66 fills / 25 positions**：
+
+- batches 13、coverage 100%、acceptance 12/12 modern 6/6；
+- criterion 1、batch deltas、verdict rule、prereg hashes 全部 PASS；
+- ledger PASS；B fill replay **66 fills / 0 violations**；
+- arms 51/51、frozen profile、paper config、conclusion ready、supervision
+  全部 PASS；
+- **唯一 FAIL：120h gate has not passed**。
+
+`live_combined --profile b250_atcap3c --check-live-gates` 同样只报
+`forward_gates_ok=false: 120h gate has not passed`。这不改变主候选，
+也不授权真钱。输出：
+`data/research/end_horizon/final_audit_2026-10-28_1155CST.txt`。

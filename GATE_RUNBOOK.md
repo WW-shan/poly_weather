@@ -43,6 +43,15 @@
 > **−$2,123.53**。不因“更多单/更多 merge”放宽 gate；不新增 delay、
 > fraction、hold 或 merge-heavy 臂，不改 PID 73832，不上真钱、不上杠杆。
 
+> **2026-10-28 11:5x CST 目标 SELL regime 与最终只读审计：** 全部
+> activity windows 显示目标在 2026-08-05 后 **0 SELL**；44 个完整 24h
+> 窗口共 366,673 BUY，当前是 buy + MERGE/CONVERSION/REDEEM。早期带
+> SELL 的条件与 buy-only 条件的 realized P&L 有选择偏差，不能证明存在
+> 缺失的卖出 alpha；**不新增 sell-exit sleeve**。`final_audit.py
+> --symmetric-only` 审计快照为 **66 fills / 25 positions**、ledger PASS、
+> B fill replay **66 / 0 violations**、51 arms PASS，唯一失败仍是
+> **120h gate**。不重启、不改参数、不上真钱。
+
 > **2026-10-28 05:5x CST 审计对象修正：** `final_audit.py` 的 B
 > fill/ledger 检查原先仍指向旧 s150，`--symmetric-only` 报出的
 > 124 fills 不是当前 `b250_atcap3c` 的证据。现已从

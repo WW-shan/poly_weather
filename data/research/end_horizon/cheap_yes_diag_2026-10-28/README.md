@@ -31,6 +31,12 @@ in all three scopes.  The 0.987/0.986 coverage payloads leave only $0.44 of
 unresolved cost; there is no missing large winner supporting a positive
 result.
 
+The generated `.log` files predate a display fix: their `settle_cov` line was
+computed as `settled_cost / residual_cost` and can exceed 100%.  It was not
+the gate coverage.  The authoritative field is `summary.settlement_coverage`
+(0.987/0.986/1.000) and the independent `audit_replay.py` result; the logs are
+retained as execution traces, not as settlement-coverage evidence.
+
 ## Audit and decision
 
 Independent `audit_replay.py`: **3/3 payloads OK, 0 errors** (`audit.json`,

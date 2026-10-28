@@ -33,9 +33,22 @@ Polymarket 天气预测市场的量化研究。参考账户
 > replay 完成率只有约 20%，b18..b23 2× **−$9.67 / −1.171c**、4×
 > **−$8.90 / −1.664c**，3/3 审计 0 errors，**否决**。
 >
-> 当前 atcap paper（PID 73832，11:43 CST cycle 1478）为 **65 fills /
-> 24 positions / cash −$808.03 / eq_mkt −$67.55 / eq_last_mid −$17.08 /
-> realized $0.19 / merged sets 8 / book_cov 0.8878**；未重启、未改参数。
+> 目标“takes profit as prices move”的卖出行为也已核实：2026-08-05 后
+> 44 个完整 24h 窗口共 **366,673 笔 BUY、0 笔 SELL**；当前是
+> buy + MERGE/CONVERSION/REDEEM，不是稳定卖出引擎。早期带 SELL 的
+> 4,068 个条件 realized **+$13,849**，buy-only 19,823 个条件
+> **+$73,126**；样本有选择偏差，但不足以支持新增 sell-exit sleeve。
+> **不加入卖出逻辑**，继续以完成率、pair cost 和 residual 选腿为研究重点。
+> 证据：`data/research/end_horizon/target_activity_regime_2026-10-28/`。
+>
+> 最新 pre-live 只读审计：**66 fills / 25 positions**，
+> B fill replay **66 / 0 violations**，ledger、51 arms、frozen profile、
+> paper config、conclusion ready、supervision 全部 PASS；
+> **唯一失败仍是 120h gate**。未重启 PID 73832、未改参数。
+>
+> 当前 atcap paper（PID 73832，11:56 CST cycle 1503）为 **68 fills /
+> 26 positions / cash −$826.54 / eq_mkt −$62.30 / eq_last_mid −$11.83 /
+> realized $0.19 / book_cov 0.8903**；未重启、未改参数。
 > 主候选仍是 **low85 at-cap 3c（`b250_atcap3c`）**，当前 **NO-GO：不上
 > 真钱、不上杠杆**；继续等 72h（`2026-10-30T15:26:42Z`）和 120h
 > （`2026-11-01T15:26:42Z`）paper gate。

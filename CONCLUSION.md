@@ -1866,3 +1866,11 @@ pair cost > 1 的 572 个条件亏 **−$2,123.53**。已提交快照里的 17 �
 0.05–0.10 standalone replay 的完成率仅约 20%，b18..b23 2× / 4× 为
 **−$9.67 / −$8.90**，3/3 审计 0 errors，**明确否决**。这两条都不改变
 主候选和 NO-GO 状态。
+
+目标“涨了就卖”的假设也已排除：2026-08-05 后 44 个完整 24h 窗口共
+**366,673 BUY、0 SELL**，当前是 buy + MERGE/CONVERSION/REDEEM；
+早期带 SELL 条件与 buy-only 条件的 realized 因选择偏差不能作因果比较，
+但目标停卖后仍保持正收益，**不新增 sell-exit sleeve**。最新
+`final_audit.py --symmetric-only` 为 **66 fills / 0 fill violations**，
+ledger、51 arms、frozen profile、paper config、conclusion ready、
+supervision 全部 PASS，**唯一失败仍是 120h forward gate**。

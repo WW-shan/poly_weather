@@ -77,6 +77,14 @@
 > `continuous_carry_2026-10-28/README.md` and
 > `cheap_yes_diag_2026-10-28/README.md`.
 >
+> **2026-10-28 target sell regime (no sell sleeve):** across all 79 activity
+> windows the target stopped all SELL trades on 2026-08-05; the 44 complete
+> 24h windows after that contain 366,673 BUY and 0 SELL.  Sampled conditions
+> with sells total +$13,849 realized versus +$73,126 for buy-only conditions,
+> but selection bias prevents a causal comparison.  The current target is a
+> buy/MERGE/CONVERSION/REDEEM engine, so do not add a sell-exit sleeve.  See
+> `target_activity_regime_2026-10-28/README.md`.
+>
 > **2026-10-28 low90 b23 settlement correction:** the frozen cache missed
 > four b23 NO winners, all resolved before the cutoff.  With
 > `target_low90_cycle_2026-10-28/supplement_resolution_20261028/`, b23 is

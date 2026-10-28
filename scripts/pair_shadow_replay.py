@@ -2054,7 +2054,7 @@ def main():
                   f'neg={sum(x < 0 for x in vals)}/{len(vals)}')
         print(f'  residual YES={s["resid_yes_sh"]:,.0f}sh/${s["resid_yes_cost"]:,.0f} '
               f'NO={s["resid_no_sh"]:,.0f}sh/${s["resid_no_cost"]:,.0f}; '
-              f'settle_cov={s["settled_cost"]/s["residual_cost"] if s["residual_cost"] else 0:.1%} '
+              f'coverage={s["settlement_coverage"]:.1%} '
               f'mark YES=${s["mark_yes_pnl"]:,.0f} NO=${s["mark_no_pnl"]:,.0f}; '
               f'settle YES=${s["settle_yes_pnl"]:,.0f} NO=${s["settle_no_pnl"]:,.0f}')
         if a.fill_size_report:
