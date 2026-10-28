@@ -29,8 +29,8 @@ echo "== paths =="
 
 echo "== python deps =="
 if [ -x "$PY" ]; then
-  if "$PY" -c 'from polymarket import SecureClient; import eth_account, socksio; required=("send_order_heartbeat","create_limit_order","post_orders","place_market_order","merge_multiple_positions","redeem_positions","wait_for_order_fill_settlement"); missing=[m for m in required if not hasattr(SecureClient,m)]; assert not missing, missing' 2>/dev/null; then
-    ok "polymarket SDK live contract (orders/merge/redeem/sell/heartbeat) + eth_account + SOCKS"
+  if "$PY" -c 'from polymarket import AsyncSecureClient, SecureClient; from polymarket.streams import UserSpec; import eth_account, socksio; required=("send_order_heartbeat","create_limit_order","post_orders","place_market_order","merge_multiple_positions","redeem_positions","wait_for_order_fill_settlement"); missing=[m for m in required if not hasattr(SecureClient,m)]; assert not missing, missing; assert hasattr(AsyncSecureClient,"subscribe") and UserSpec' 2>/dev/null; then
+    ok "polymarket SDK live contract (orders/merge/redeem/sell/heartbeat/user-stream) + eth_account + SOCKS"
   else
     bad "runtime dependencies missing/stale or SDK contract changed; run .venv/bin/pip install -r requirements.txt (needs polymarket-client>=0.14 and socksio)"
   fi

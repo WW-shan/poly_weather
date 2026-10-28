@@ -88,6 +88,10 @@ live loop 会启动第二个只负责订单心跳的 SDK client，每 4 秒发�
 心跳是 API-key 级的，因此这个钱包/API key 必须只给本策略使用。unit 的
 `RestartSec=20` 是刻意大于 10 秒撤单窗口，避免旧订单尚未清理时重启抢跑。
 
+live loop 还会启动第三个只读 user-event websocket client，用来在成交/撮合
+事件出现时立刻唤醒保护撤单；账户 trade 列表仍是最终事实源，websocket 断开
+会自动降级到 30 秒轮询。可用 `--no-fill-ws` 显式关闭该加速路径。
+
 旧的 `scripts/live.py --live --confirm-live` 单 sleeve 策略循环已在代码中拒绝；
 不能用它绕过当前 1K profile 的 gate。`--probe-order` 是独立的小额协议验证，
 只应在正式上线步骤明确允许后单独执行。

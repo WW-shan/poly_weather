@@ -51,6 +51,9 @@ def main():
     assert 'PM_PROXY empty (direct)' in preflight
     assert 'PM_PROXY unset; code defaults to local SOCKS5' in preflight
     assert 'import eth_account, socksio' in preflight
+    assert 'AsyncSecureClient' in preflight
+    assert 'UserSpec' in preflight
+    assert 'hasattr(AsyncSecureClient,"subscribe")' in preflight
     assert 'send_order_heartbeat' in preflight
     for sdk_method in ('create_limit_order', 'post_orders', 'place_market_order',
                        'merge_multiple_positions', 'redeem_positions',
