@@ -143,6 +143,10 @@ def configure_replay_from_args(a):
         cs.LOW_CFG['no_continuation_size'] = a.low_continuation_size
     if a.low_no_pair_completion:
         cs.LOW_CFG['no_pair_completion'] = True
+    if getattr(a, 'q_pair_at_cap', False):
+        cs.Q_CFG['pair_complete_at_cap'] = True
+    if getattr(a, 'q_pair_min_edge', None) is not None:
+        cs.Q_CFG['pair_complete_min_edge'] = float(a.q_pair_min_edge)
     cs.apply_shared_limits(a.exposure, a.max_event, a.max_quotes)
 
 
@@ -186,6 +190,12 @@ def main():
                     help='q sleeve minimum hours to expiry (default 3)')
     ap.add_argument('--q-max-hours', type=float, default=12.0,
                     help='q sleeve maximum hours to expiry (default 12)')
+    ap.add_argument('--q-pair-at-cap', action='store_true',
+                    help='research: lift a held-NO q-sleeve YES completion to '
+                         'the highest maker price that still locks the pair edge')
+    ap.add_argument('--q-pair-min-edge', type=float, default=None,
+                    help='pair-completion edge for the q sleeve (defaults to '
+                         'the q initiation min-edge)')
     ap.add_argument('--q-improve', type=int, default=None,
                     help='override q sleeve tick improvement (default 0)')
     ap.add_argument('--sleeve-priority', choices=('q-low', 'low-q'),
@@ -413,6 +423,9 @@ def main():
                     q_min_leg=a.q_min_leg,
                     q_min_hours=a.q_min_hours,
                     q_max_hours=a.q_max_hours,
+                    q_pair_at_cap=bool(
+                        cs.Q_CFG.get('pair_complete_at_cap')),
+                    q_pair_min_edge=cs.Q_CFG.get('pair_complete_min_edge'),
                     q_size=a.q_size, q_base_size=a.q_base_size,
                     q_fav_size=a.q_fav_size,
                     q_fav_size_min=a.q_fav_size_min,

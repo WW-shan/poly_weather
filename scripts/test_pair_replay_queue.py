@@ -806,6 +806,37 @@ def test_replay_yes_pair_completion_flags():
         importlib.reload(chr.cs)
 
 
+def test_replay_q_pair_completion_flags():
+    importlib.reload(chr.cs)
+    try:
+        args = types.SimpleNamespace(
+            q_size=None, q_max_leg=None, q_min_leg=None,
+            q_min_hours=None, q_max_hours=None, q_base_size=None,
+            q_fav_size=None, q_fav_size_min=None, q_tail_size=None,
+            q_tail_size_min=None, q_premium_size=None,
+            q_premium_size_min=None, q_improve=None,
+            q_pair_at_cap=True, q_pair_min_edge=0.025,
+            low_size=None, low_min_edge=None, low_min_hours=None,
+            low_max_hours=None, low_min_leg=None, low_max_leg=None,
+            low_improve=None, low_pair_at_cap=False,
+            low_pair_min_edge=None, low_pair_min_hold_hours=None,
+            low_pair_cap_fraction=None, low_hedge_max_no=None,
+            low_allow_single_leg=False, low_pair_only=False,
+            low_no_continuation=False, low_continuation_max_no=None,
+            low_continuation_size=None, low_no_pair_completion=False,
+            yes_sleeve=False, yes_size=None, yes_min_leg=None,
+            yes_max_leg=None, yes_min_edge=None, yes_min_hours=None,
+            yes_max_hours=None, yes_improve=None, yes_pair_at_cap=False,
+            yes_pair_min_edge=None, sleeve_priority='low-q', queue_mult=2.0,
+            exposure=7500.0, max_event=500.0, max_quotes=300)
+        chr.configure_replay_from_args(args)
+        assert chr.cs.Q_CFG['pair_complete_at_cap']
+        assert chr.cs.Q_CFG['pair_complete_min_edge'] == 0.025
+        assert not chr.cs.LOW_CFG.get('pair_complete_at_cap', False)
+    finally:
+        importlib.reload(chr.cs)
+
+
 def test_replay_gate_requires_explicit_pyes_file(monkeypatch):
     monkeypatch.setattr(sys, 'argv', [
         'combined_historical_replay.py',

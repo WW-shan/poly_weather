@@ -527,6 +527,12 @@ def main():
                     help='override q sleeve minimum hours to expiry (default 3)')
     ap.add_argument('--q-max-hours', type=float, default=None,
                     help='override q sleeve maximum hours to expiry (default 12)')
+    ap.add_argument('--q-pair-at-cap', action='store_true',
+                    help='research: lift a held-NO q-sleeve YES completion to '
+                         'the highest maker price that still locks the pair edge')
+    ap.add_argument('--q-pair-min-edge', type=float, default=None,
+                    help='pair-completion edge for the q sleeve (defaults to '
+                         'the q initiation min-edge)')
     ap.add_argument('--sleeve-priority', choices=('q-low', 'low-q'),
                     default='q-low',
                     help='shared quote/exposure allocation order (default q-low)')
@@ -628,6 +634,10 @@ def main():
                       q_premium_size=a.q_premium_size,
                       q_premium_size_min=a.q_premium_size_min,
                       q_improve=a.q_improve, low_improve=a.low_improve)
+    if a.q_pair_at_cap:
+        Q_CFG['pair_complete_at_cap'] = True
+    if a.q_pair_min_edge is not None:
+        Q_CFG['pair_complete_min_edge'] = float(a.q_pair_min_edge)
     configure_priority(a.sleeve_priority.split('-'))
     configure_queue_mult(a.queue_mult)
     if a.low_pair_at_cap:
