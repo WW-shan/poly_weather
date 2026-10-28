@@ -822,3 +822,219 @@ residual 结算 **+$1,321.92**；OOS b22+b23 **+$381.33 / 8.463c**，
 - <https://www.reddit.com/r/Polymarket/comments/1un85mg/i_spent_7_months_testing_every_strategy_on/>
 - <https://www.reddit.com/r/PolymarketTrading/comments/1qcopmw/trying_to_understand_the_strategy_succesful_bots/>
 - <https://www.reddit.com/r/PredictionsMarkets/comments/1vyp4rf/comment/p5yn8mr/>
+
+## 13. 第六轮：公开负结果、天气价格效率与“高胜率陷阱”（2026-10-28）
+
+这一轮是按“网络上别人怎么看”做的补充检索。重点不是再找一个成功案例，
+而是找独立反例和可复现数字，回答三个问题：
+
+1. 天气市场是否真的能被公共模型或做市稳定打败；
+2. “merge 多 / 胜率高”是否等于低风险；
+3. 公开天气 bot 的收益有多少是记账或 paper 假象。
+
+### 13.1 Shelfware Labs：12 个策略、28,900 个市场、0 个可复制 edge
+
+`shelfwarelabs.com` 是一个专门记录预测市场负结果的公开研究站。作者称
+自己建了 scanner、paper ledger 和链上取证库，系统测试了结构套利、
+sharp book 参考价、复制 leaderboard、做市、天气和跨所价差。站点首页
+给出的汇总是：
+
+- 分析 12 个策略、扫描 28,900 个市场；
+- 找到 293 个“套利”，按真实费用、深度和资金占用复核后为 **0**；
+- 天气五模型回测的 Brier 为 **0.13**，市场为 **0.09**（越低越好）；
+- 尝试天气做市时撞上作者称为 **“37¢ wall”** 的 settlement-variance
+  floor，而不是靠继续加宽 spread 解决；
+- 作者曾找到一个天气 edge，但后来发现它主要来自 7 月破纪录热穹顶，
+  也就是 regime-specific，而不是可长期重复的模型优势。
+
+这些文章是匿名博客、不是同行评审；而且天气专题本身在站点上处于
+“shelved”状态，能读到的是首页摘要而不是完整实验。因此它不能当作
+统计证明，只能作为独立负结果，和 `jattree`、`Shin00b1`、Kacho 的
+实盘复盘互相印证：**天气模型更准、或者做市报价更宽，都不自动等于
+可成交的长期收益。**
+
+来源：
+
+- <https://shelfwarelabs.com/>
+- <https://shelfwarelabs.com/articles/welcome-to-shelfware-labs.html>
+
+### 13.2 arXiv:2610.13593：favorite 在临近结算时被高估，longshot 在远期限被高估
+
+这篇 2026-10 的论文直接研究 Polymarket 日最高温市场，使用 2025-12-05
+至 2026-07-31、10 个城市、2,189 个事件、21,697 个 bucket、854 万笔
+taker 成交。训练/验证/测试按时间切分，测试集是 2026-07 的 310 个事件。
+
+主要结果：
+
+- **longshot**（YES 0–0.10）的高估主要在 30–48 小时；到临近结算时
+  反而接近校准，甚至略低估；
+- **favorite**（YES 0.75–0.95）的高估集中在最后 1–12 小时；6 小时处
+  的事件加权偏差约 **−10¢**，比 48 小时 longshot 偏差大约一个数量级；
+- 7 月 Buy-NO 诊断（每笔 $10 notional，使用 taker 均价）：
+
+| 规则 | 窗口 | 笔数 | NO 胜率 | 扣费前 ROI | 扣费后 ROI |
+|---|---|---:|---:|---:|---:|
+| favorite YES 0.75–0.95 | 1–12h | 184 | 20.7% | +54.96% | +50.71% |
+| longshot YES 0–0.10 | 30–48h | 11,924 | 97.8% | −0.13% | −0.23% |
+
+favorite 规则扣费后单笔约 **+$5.07**，但 95% CI 很宽（每 $1 notional
+约 `[+1.76, +102.98]` 美分）；longshot 规则虽然胜率 97.8%，扣费后仍是
+负的，CI 跨零。作者明确写了三个限制：只测了一个月、只做 taker 均价、
+**没有订单簿深度、bid-ask spread 和滑点**，所以这不是可执行收益证明。
+
+对我们的含义：
+
+- 这篇论文支持“高胜率 ≠ 赚钱”：97.8% 胜率的 longshot Buy-NO 仍然
+  扣费后为负；
+- 它指出的可研究方向是“临近结算的 favorite YES 被高估”，对应的是
+  **买便宜的 NO（0.05–0.25）**，不是我们现在做的 **NO 0.80–0.95**；
+- 因此它不能直接给 low85 背书，也不能据此把当前候选改成 taker
+  Buy-NO。若以后要试，必须作为独立、预注册的 arm，用真实 depth/
+  spread/slippage 和未参与选参的 OOS 验证；当前 gate 前不新增。
+
+来源：
+
+- <https://arxiv.org/abs/2610.13593>
+
+### 13.3 公开天气 bot：edge 会衰减，paper 账本会虚增
+
+#### A. `BallesJr/polymarket-weather-edge`：干净样本先正后负
+
+这是一个只做 paper 的 Polymarket 日最高温 bot，作者在 2026-08-12 的
+README 里公开了 clean-regime 结果：
+
+- 2026-06-10 至 07-10：527 笔，胜率比盈亏平衡高 **+2.7pp**，
+  实现 **+$157**；
+- 2026-07-10 至 08-12：847 笔，胜率比盈亏平衡低 **−2.4pp**，
+  实现 **−$592**，t = −2.79；
+- 组合从 $10,000 降到 $8,696，总 PnL **−$1,196**；
+- 作者把原因指向 Gaussian 模型对热浪尾部的低估，并记录了一个 RF
+  特征镜像 bug，导致线上模型退化成纯价格带规则。
+
+这不是实盘，也不能证明所有天气模型都无效；但它说明“修完数据后
+看起来有 edge”仍可能在下一个 regime 失效，和我们的 OOS/4× 压力
+测试要解决的问题一致。
+
+来源：
+
+- <https://github.com/BallesJr/polymarket-weather-edge>
+
+#### B. 小资金天气实盘：paper 和 live 是两套游戏
+
+Reddit `r/PolymarketProtestClub` 一位运行了不到两周的小资金天气 bot
+作者总结：paper 好看，live 会被 thin liquidity、stale price、slippage、
+partial fill 和重复坏 setup 吃掉；截图胜率 19%，把 Miami 的一簇坏单
+拆开后约 37%；最有用的失败不是“策略全错”，而是“同一个 failure mode
+重复出现”。这和我们在实盘前坚持 fill-level audit、stale quote 隔离、
+按城市/事件归因是同一件事。
+
+来源：
+
+- <https://www.reddit.com/r/PolymarketProtestClub/comments/1srhbgi/my_lessons_from_building_a_small_live_polymarket/>
+
+#### C. “$300 → $101K” 的天气 bot：评论指出 paper 记账会凭空造股
+
+一个高热度帖子声称某个天气 bot 把 $300 做到 $101K。评论区有人复核
+其开源仓库后指出：paper trade 的记账存在舍入 bug，每笔会“凭空”多出
+一点 shares，作者自己承认 49 笔后余额会变成应有的约 **2.5 倍**；该
+仓库后来已不可访问，无法独立复现。这个案例不能证明该 bot 一定亏钱，
+但它精确说明：**没有 share conservation 的 paper PnL 可以非常漂亮，
+同时完全不可用。**
+
+来源：
+
+- <https://www.reddit.com/r/PredictionTrading/comments/1sgs4qy/bot_turned_300_101k_in_2_months_on_polymarket/>
+
+#### D. 公开 repo 的整体评价：多数是教材，不是可部署 edge
+
+`r/PredictionMarkets` 的 “Which GitHub prediction market strategies are
+actually worth taking seriously?” 讨论里，几位实盘者的共识是：
+
+- 公开 repo 更适合当教材；真正的工作是 market-specific rules、数据
+  清洗、暂停条件、sizing 和 fill 验证；
+- 回测如果按 mid 成交，就不是在测策略，而是在测一个更友好的市场；
+- 有人报告自己有盈利 bot，但约 **$20/day**，而且 scaling 很难，
+  需要大量市场特定配置；
+- 天气被反复提到是“数据质量 + 本地预报”问题，不是简单预测问题；
+  也有人直接说 weather 里 insider 很强。
+
+来源：
+
+- <https://www.reddit.com/r/PredictionMarkets/comments/1uyu0zm/which_github_prediction_market_strategies_are/>
+- <https://www.reddit.com/r/PredictionMarkets/comments/1uvya0q/i_tried_to_beat_kalshi_heres_what_failed/>
+
+#### E. 目标地址的公开宣传：UI PnL 不能代替链上 PnL
+
+Reddit 上有一个推广帖声称目标钱包（`0x496f...`）在 120 天里做了
+17,332 笔预测、平均 **$209/day**，并把“自动化天气 bot”作为卖点。
+评论区有人要求看 realized vs open PnL、最大回撤、成交时间戳和
+quote 时可成交的深度；帖子没有给出这些审计数据。这个数字本身不能
+作为目标地址长期盈利的证据，更不能证明我们的策略可以复制它。
+
+我们自己的链上分解（23,465 个 paired、pair lock +$79.6K、residual
++$85.6K、yes_only −$137.7K、总净额约 +$33.5K）比 UI/推广口径更
+接近可归因结果；即便如此，它仍是对活动窗口的近似，不是完整权益
+曲线。结论不变：**看 fill、share conservation 和现金 delta，不看
+截图曲线。**
+
+来源：
+
+- <https://www.reddit.com/r/Polymarket/comments/1w2mx0d/found_a_polymarket_bot_making_209day_from_weather/>
+
+### 13.4 这些外部观点如何回答“merge 多是否更安全”
+
+没有一条独立证据支持“merge 比例高 = 风险低”。相反，证据一致指向：
+
+1. **merge 是库存出口，不是独立 alpha。** 它只在已经持有两腿时可用；
+   单腿时 merge 帮不上忙。真正决定结果的是首腿选择、补腿质量、
+   配对成本、残腿库存和最差事件损失。
+2. **做市 spread 很薄，补贴可能占大头。** 44 天天气做市实盘里交易
+   本身只有 **+$4.75**，rebate/reward 才是 **+$63.89**；Kacho 的天气
+   做市两周 **−$280**；Shelfware 的天气做市撞上 **37¢ wall**。
+3. **高胜率可以亏钱。** 上面 longshot Buy-NO 胜率 97.8%，扣费后仍是
+   −0.23%；目标地址的 pair lock 也有多个负窗口。胜率、merge P&L、
+   UI 曲线都不能单独作为风险指标。
+4. **目标地址的长期净额是薄的。** 我们自己的链上分解是 23,465 个
+   paired、pair lock +$79.6K、residual +$85.6K，但 yes_only −$137.7K、
+   no_only +$6.0K，总净额约 +$33.5K；这不是“靠 merge 把风险乘没”，
+   而是“高完成率 + 选腿 + 尾部收益 − 裸腿成本”。
+5. **我们的 at-cap 3c 已经强制 pair cost ≤ 1−3c。** 继续通过放宽
+   cap、提高 merge fraction 或加补腿延迟来增加 merge，在 corrected
+   cycle 口径下没有改善 OOS；clean-six 的 cap-fraction 小改善也跨零，
+   不构成晋级证据。
+
+因此“edge 高所以危险、merge 高所以安全”这个二分法是错的。正确的
+风险分解是：
+
+> 单位 edge × 可成交容量 − 补腿/滑点/费用 − 残腿尾部损失 − 相关性
+
+merge 只是把已完成配对的方向风险换成 pair cost 和链上执行风险，
+并不会消除未配对库存。
+
+### 13.5 本轮结论与当前动作
+
+外部观点没有推翻、反而强化了当前判断：
+
+1. 天气市场本身很有效；公共天气模型、五模型 ensemble、普通做市
+   都不能仅凭“模型更准”或“spread 更宽”证明长期 edge。
+2. 目标地址的优势主要来自高完成率、首腿/残腿选择和 pair cost 控制，
+   不是单纯的 merge 比例；目标长期净额也很薄，且对 top1% 条件敏感。
+3. 公开天气 bot 的“高收益”经常混有 paper 记账 bug、未实现 PnL、
+   rebate/reward 或单次幸运尾部；必须用链上/逐笔 fill、share
+   conservation 和 OOS 复核。
+4. 当前主候选仍是 **low85 at-cap 3c（`b250_atcap3c`）**；不新增
+   merge-heavy 臂、不加补腿延迟、不上真钱、不上杠杆。
+5. 继续等 72h / 120h paper gate；gate 通过后若要继续研究，优先做
+   “首腿/残腿选择”而不是继续扫补腿价。`arXiv:2610.13593` 的 late
+   favorite NO 只能作为独立待验证假设，不能在当前 gate 前改主策略。
+
+### 13.6 本轮新增来源
+
+- <https://shelfwarelabs.com/>
+- <https://arxiv.org/abs/2610.13593>
+- <https://arxiv.org/abs/2609.23969>
+- <https://github.com/BallesJr/polymarket-weather-edge>
+- <https://www.reddit.com/r/PolymarketProtestClub/comments/1srhbgi/my_lessons_from_building_a_small_live_polymarket/>
+- <https://www.reddit.com/r/PredictionTrading/comments/1sgs4qy/bot_turned_300_101k_in_2_months_on_polymarket/>
+- <https://www.reddit.com/r/PredictionMarkets/comments/1uyu0zm/which_github_prediction_market_strategies_are/>
+- <https://www.reddit.com/r/PredictionMarkets/comments/1uvya0q/i_tried_to_beat_kalshi_heres_what_failed/>
