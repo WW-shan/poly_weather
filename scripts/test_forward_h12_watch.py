@@ -308,6 +308,7 @@ def test_all_h12_arm_configs_are_pinned():
         'shadow_combined_q200_tail5_low_m3_s250_lowfirst_8095': (None, None, None, None, None),
         'shadow_combined_q200_tail5_low_m3_s250_atcap3c_lowfirst_8095': (None, None, None, None, None),
         'shadow_combined_lowonly_m3_s250_atcap3c_8095': (None, None, None, None, None),
+        'shadow_combined_cap1000_q25_low20_atcap3c_8095': (None, None, None, None, None),
         'shadow_combined_q200_tail5_low_m3_s300_lowfirst_8095': (None, None, None, None, None),
     }
     assert set(expected) == set(watchdog.FORWARD_H12)
@@ -321,8 +322,26 @@ def test_all_h12_arm_configs_are_pinned():
         argv = watchdog.PROCS[name][1]
         if name.startswith('shadow_combined_'):
             assert argv[1] == 'scripts/combined_shadow.py'
-            assert argv[argv.index('--max-quotes') + 1] == '300'
-            expected_cap = '1000' if '_c1000_' in name else '500'
+            if name == 'shadow_combined_cap1000_q25_low20_atcap3c_8095':
+                assert argv[argv.index('--max-quotes') + 1] == '75'
+                expected_cap = '67'
+                assert argv[argv.index('--max-exposure') + 1] == '1000'
+                assert argv[argv.index('--q-base-size') + 1] == '25'
+                assert argv[argv.index('--q-fav-size') + 1] == '25'
+                assert argv[argv.index('--q-fav-size-min') + 1] == '0.80'
+                assert argv[argv.index('--q-premium-size') + 1] == '10'
+                assert argv[argv.index('--q-tail-size') + 1] == '5'
+                assert argv[argv.index('--q-min-leg') + 1] == '0.80'
+                assert argv[argv.index('--q-max-leg') + 1] == '0.95'
+                assert argv[argv.index('--q-min-hours') + 1] == '3'
+                assert argv[argv.index('--q-max-hours') + 1] == '12'
+                assert argv[argv.index('--sleeve-priority') + 1] == 'low-q'
+                assert argv[argv.index('--low-size') + 1] == '20'
+                assert argv[argv.index('--low-min-edge') + 1] == '0.03'
+                assert '--low-pair-at-cap' in argv
+            else:
+                assert argv[argv.index('--max-quotes') + 1] == '300'
+                expected_cap = '1000' if '_c1000_' in name else '500'
             assert argv[argv.index('--max-event') + 1] == expected_cap
             if name == 'shadow_combined_q8892_low_s300_c1000_q200_lowfirst_8095':
                 assert argv[argv.index('--q-min-leg') + 1] == '0.88'

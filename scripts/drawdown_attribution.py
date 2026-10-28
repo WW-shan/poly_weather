@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""Attribute a replay payload's intraday marked-equity drawdown."""
+"""Attribute a replay payload's intraday marked-equity drawdown.
+
+``maxdd`` here is a mark-to-market liquidity/path diagnostic.  It is not the
+cash drawdown of a hold-to-settlement book.  Use ``realized_settle`` in the
+output, or ``realized_drawdown.py``, for definite final-settlement cash P&L.
+"""
 
 import argparse
 import bisect
@@ -426,9 +431,44 @@ def group_rows(items, key):
 
 
 def realized_settle_stats(payload):
+    """Realized settlement stats, including final residuals when possible.
+
+    The old implementation read only ``settle_log``.  Replays that settle
+    residual positions in the final accounting pass have an empty
+    ``settle_log``, so that implementation silently reported zero.  Use the
+    independent settled-cash reconstruction when the payload has a causal
+    resolution sidecar; keep the event-log fallback for older payloads.
+    """
+    try:
+        import realized_drawdown as rd
+        rebuilt = rd.summarize_payload(payload)
+        if (rebuilt['settlement_wins'] + rebuilt['settlement_losses']
+                + rebuilt['settlement_flats'] > 0):
+            worst = rebuilt['worst_settlement']
+            return dict(
+                settles=(rebuilt['settlement_wins']
+                         + rebuilt['settlement_losses']
+                         + rebuilt['settlement_flats']),
+                net=rebuilt['settle_pnl'],
+                wins=rebuilt['settlement_wins'],
+                losses=rebuilt['settlement_losses'],
+                loss_sum=rebuilt['gross_settlement_losses'],
+                worst_pnl=worst['pnl'] if worst else None,
+                worst_event=worst,
+                maxdd=rebuilt['realized_maxdd'],
+                settlement_maxdd=rebuilt['settlement_maxdd'],
+                loss_from_start=rebuilt['realized_loss_from_start'],
+                settlement_loss_from_start=rebuilt[
+                    'settlement_loss_from_start'],
+                source='settled_cash',
+            )
+    except Exception as exc:
+        rebuild_error = f'{type(exc).__name__}: {exc}'
+    else:
+        rebuild_error = 'no settled cash events'
     events = sorted(payload.get('settle_log') or [],
                     key=lambda row: float(row.get('ts') or 0.0))
-    cum = peak = maxdd = 0.0
+    cum = peak = maxdd = min_cum = 0.0
     losses = []
     worst = None
     for event in events:
@@ -438,6 +478,7 @@ def realized_settle_stats(payload):
             continue
         cum += pnl
         peak = max(peak, cum)
+        min_cum = min(min_cum, cum)
         if peak - cum > maxdd:
             maxdd = peak - cum
         if pnl < 0:
@@ -453,6 +494,11 @@ def realized_settle_stats(payload):
         worst_pnl=min(losses) if losses else None,
         worst_event=worst,
         maxdd=maxdd,
+        settlement_maxdd=maxdd,
+        loss_from_start=max(0.0, -min_cum),
+        settlement_loss_from_start=max(0.0, -min_cum),
+        source='settle_log',
+        rebuild_error=rebuild_error,
     )
 
 
@@ -505,6 +551,7 @@ def main():
         'end': iso(result['end']), 'peak_ts': iso(result['peak_ts']),
         'trough_ts': iso(result['trough_ts']), 'peak': result['peak'],
         'maxdd': result['maxdd'], 'min_eq': result['min_eq'],
+        'maxdd_kind': 'intraday_mark_to_market_diagnostic',
         'maxdd_flat': result['maxdd'],
         'maxdd_last_mid': result['stale_maxdd'],
         'maxdd_cost_basis': result['basis_maxdd'],

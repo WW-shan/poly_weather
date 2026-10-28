@@ -47,6 +47,8 @@ ARMS = {
         'data/tape/gt.jsonl', 'data/tape/trades.jsonl'],
     'data/shadow_combined_q25_low_s20_c67_lowfirst_8095': [
         'data/tape/gt.jsonl', 'data/tape/trades.jsonl'],
+    'data/shadow_combined_cap1000_q25_low20_atcap3c_8095': [
+        'data/tape/gt.jsonl', 'data/tape/trades.jsonl'],
 }
 UNI = {
     'data/shadow_nw': 'data/tape/nonweather_universe.json',

@@ -1416,6 +1416,29 @@ PROCS = {
          '--settle-fetch-cycles', '40',
          '--book-keep', '300', '--cycle', '30', '--minutes', '100000'],
         'scripts/combined_shadow.py --state-dir data/shadow_combined_lowonly_m3_s250_atcap3c_8095'),
+    # 2026-10-29: exact $1K at-cap smoke profile.  This is the configuration
+    # audited in merge_edge_atcap/raw/cap1000_atcap3c and
+    # small_capital_2026-10-28/atcap_q25_low20, not the older non-at-cap $1K
+    # arm.  It has its own paper state and forward clock; never borrow the
+    # 5K arm's evidence for a live gate.
+    'shadow_combined_cap1000_q25_low20_atcap3c_8095': (
+        'logs_shadow_combined_cap1000_q25_low20_atcap3c_8095.txt',
+        ['python3', 'scripts/combined_shadow.py',
+         '--state-dir', 'data/shadow_combined_cap1000_q25_low20_atcap3c_8095',
+         '--max-exposure', '1000', '--max-event', '67', '--max-quotes', '75',
+         '--q-size', '25', '--q-base-size', '25', '--q-fav-size', '25',
+         '--q-fav-size-min', '0.80',
+         '--q-premium-size', '10', '--q-premium-size-min', '0.90',
+         '--q-tail-size', '5', '--q-tail-size-min', '0.92',
+         '--q-min-leg', '0.80', '--q-max-leg', '0.95',
+         '--q-min-hours', '3', '--q-max-hours', '12',
+         '--queue-mult', '2.0', '--sleeve-priority', 'low-q',
+         '--low-size', '20', '--low-min-edge', '0.03',
+         '--low-min-leg', '0.80', '--low-max-leg', '0.85',
+         '--low-pair-at-cap', '--low-pair-min-edge', '0.03',
+         '--settle-fetch-cycles', '40',
+         '--book-keep', '300', '--cycle', '30', '--minutes', '100000'],
+        'scripts/combined_shadow.py --state-dir data/shadow_combined_cap1000_q25_low20_atcap3c_8095'),
     # 2026-10-27: upper-dose absolute-P&L A/B.  Same as s250 except
     # --low-size 300.  Frozen 120h (+72h): 1,723 fills / +$3,737.50 /
     # 6.793c / 4-of-4; 4x queue 1,033 fills / 8.364c.  Absolute P&L is the
@@ -1528,6 +1551,7 @@ ACTIVE_DAEMONS = frozenset({
     'shadow_combined_q200_tail5_low_m3_s250_lowfirst_8095',
     'shadow_combined_q200_tail5_low_m3_s250_atcap3c_lowfirst_8095',
     'shadow_combined_lowonly_m3_s250_atcap3c_8095',
+    'shadow_combined_cap1000_q25_low20_atcap3c_8095',
     'shadow_combined_q200_tail5_low_m3_s300_lowfirst_8095',
 })
 
@@ -1931,6 +1955,7 @@ FORWARD_H12 = {
     'shadow_combined_q200_tail5_low_m3_s250_lowfirst_8095': 'data/shadow_combined_q200_tail5_low_m3_s250_lowfirst_8095',
     'shadow_combined_q200_tail5_low_m3_s250_atcap3c_lowfirst_8095': 'data/shadow_combined_q200_tail5_low_m3_s250_atcap3c_lowfirst_8095',
     'shadow_combined_lowonly_m3_s250_atcap3c_8095': 'data/shadow_combined_lowonly_m3_s250_atcap3c_8095',
+    'shadow_combined_cap1000_q25_low20_atcap3c_8095': 'data/shadow_combined_cap1000_q25_low20_atcap3c_8095',
     'shadow_combined_q200_tail5_low_m3_s300_lowfirst_8095': 'data/shadow_combined_q200_tail5_low_m3_s300_lowfirst_8095',
 }
 FORWARD_H12_DIR = os.path.join(ROOT, 'data/forward_h12')

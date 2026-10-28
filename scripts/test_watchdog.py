@@ -495,6 +495,24 @@ def test_lowonly_candidate_is_registered_without_changing_combined():
     print("low-only registered, combined unchanged : OK")
 
 
+def test_cap1000_atcap_candidate_is_registered_independently():
+    cand = 'shadow_combined_cap1000_q25_low20_atcap3c_8095'
+    assert cand in watchdog.PROCS
+    assert cand in watchdog.ACTIVE_DAEMONS
+    assert watchdog.FORWARD_H12[cand] == f'data/{cand}'
+    argv = watchdog.PROCS[cand][1]
+    assert argv[argv.index('--max-exposure') + 1] == '1000'
+    assert argv[argv.index('--max-event') + 1] == '67'
+    assert argv[argv.index('--max-quotes') + 1] == '75'
+    assert argv[argv.index('--q-base-size') + 1] == '25'
+    assert argv[argv.index('--q-fav-size') + 1] == '25'
+    assert argv[argv.index('--q-premium-size') + 1] == '10'
+    assert argv[argv.index('--low-size') + 1] == '20'
+    assert argv[argv.index('--queue-mult') + 1] == '2.0'
+    assert '--low-pair-at-cap' in argv
+    print("1K at-cap profile registered            : OK")
+
+
 def main():
     test_restart_when_missing()
     test_pids_track_reality()
@@ -512,6 +530,7 @@ def main():
     test_low300_candidate_is_registered_without_changing_b()
     test_atcap_candidate_is_registered_without_changing_s250()
     test_lowonly_candidate_is_registered_without_changing_combined()
+    test_cap1000_atcap_candidate_is_registered_independently()
     test_preflight_skips_completed_one_shot_jobs()
     test_preflight_reports_noncanonical_argv()
     test_main_desks_are_supervised_with_specific_patterns()
