@@ -20275,3 +20275,79 @@ maxDD $1,096.94**（2×）和 **+$396.36 / 8.974c / maxDD $800.10**（4×），
 **决策不变：** 继续 `low85 at-cap 3c（b250_atcap3c）`，不上真钱、
 不上杠杆、不改 paper/live 参数。证据：
 `data/research/end_horizon/low85_supplement_20261028/`。
+
+## 556. q 价格带收紧否决：0.85–0.90 不是免费增量（2026-10-28 10:xx CST）
+
+目标 9 窗活动样本里 NO 0.85–0.90 是正带，因此测试是否应把 q sleeve
+从 0.80–0.95 收紧到 0.85–0.90，或只去掉 0.80–0.85。low85 at-cap 3c
+完全不变，只改 q 价格带和 q size。
+
+| b22+b23 OOS, 2× | total | edge | fills |
+|---|---:|---:|---:|
+| baseline q 0.80–0.95, 200 | **+$381.3316** | **8.463c** | 187 |
+| q 0.85–0.90, 100 | +$233.2059 | 8.016c | 73 |
+| q 0.85–0.95, 200 | +$243.6791 | 6.353c | 178 |
+
+q 0.85–0.90 在 b22 的 50/100/200 三个尺寸结果完全相同，b22 只有
+24 笔成交；q 0.85–0.95 的 100/200 也完全相同。瓶颈是机会和盘口，
+不是请求股数。收紧价格带减少了成交容量，没有把目标的最强带单独变成
+增量；0.80–0.85 在 b23 OOS 仍然贡献正收益。
+
+7 个新 payload 全部通过独立审计：**7/7、0 errors**。决策：**否决所有
+narrow-q 变体，q 保持 0.80–0.95，不新增 0.85–0.90 sleeve。**
+证据：`data/research/end_horizon/narrow_q_band_2026-10-28/`。
+
+## 557. 小资金缩放：$1K 只作烟测，at-cap 最小建议 $5K（2026-10-28 10:xx CST）
+
+用同一冻结 tape、cycle mid-history 和补充结算缓存，比较 `$1K` 与
+`$5K`：
+
+| profile / scope | total | edge | fills | worst last-mid maxDD |
+|---|---:|---:|---:|---:|
+| `$1K` at-cap q25/low20, clean-six 2× | +$385.04 | 6.378c | 552 | $68.96 (6.9%) |
+| `$1K` at-cap q25/low20, OOS 2× | +$77.01 | 5.567c | 154 | $33.59 (3.4%) |
+| `$1K` at-cap q25/low20, OOS 4× | +$53.36 | 6.346c | 84 | $50.20 (5.0%) |
+| `$5K` at-cap q200/low250, OOS 2× | **+$380.50** | **8.692c** | 169 | $130.49 (2.6%) |
+| `$5K` at-cap q200/low250, OOS 4× | **+$300.83** | **10.574c** | 97 | $117.87 (2.4%) |
+| `$7.5K` baseline OOS 2× / 4× | +$381.33 / +$303.68 | 8.463c / 10.536c | 187 / 97 | $129.75 / $111.02 |
+
+`$1K` 的 b23 4× 为 **−$1.41**，OOS edge 只有 5.57c/6.35c；`$5K` 与
+`$7.5K` 的 OOS total/edge 基本重合。另测的 `$1K q75/low50` 大单剂量
+clean-six 只有 4.413c/5.104c，OOS 8.509c/7.287c，不能替代 q25/low20；
+event cap `$67/$100/$150` 也不是越宽越好（cap150 OOS 5.555c）。
+
+当前独立 `$1K` paper 臂 `shadow_combined_q25_low_s20_c67_lowfirst_8095`
+仍存活（PID 2358），但它是非 at-cap profile，不能用来证明 at-cap `$1K`
+可实盘。小资金 payload 审计 **28/28、0 errors**，归档的 `$1K at-cap`
+clean-six 另审计 **6/6、0 errors**。
+
+**决策：** at-cap 策略的最小正式测试资金为 **$5K**；`$1K` 只用于
+技术/成交/parity 烟测。主候选、paper PID 73832 和所有参数不变；
+120h/30d gate 未过，仍 **NO-GO、不上真钱、不上杠杆**。
+证据：`data/research/end_horizon/small_capital_2026-10-28/`。
+
+## 558. 当前 paper/live parity 与完整 audit（2026-10-28 10:15 CST）
+
+对运行中的 `b250_atcap3c` 做只读刷新（PID 73832，cycle 1299）：
+
+- **35 fills / 14 positions / cash -$669.697 / eq_mkt -$20.86**；
+- quote preview **82/82 rows exact、82/82 kept exact**，`q_rows=76`、
+  `low_rows=6`，off-grid / undersized / price-snapped 全为 0；
+- budget、event cap、config v2、queue_mult 2.0 全部通过；
+- `audit_fills`：35 checked、0 violations、0 pair-cap、0 fill-size、
+  0 stale-condition；11 笔因 interval 已剪枝只能验证 print provenance；
+- `live_combined --check-live-gates`：frozen profile **OK**、paper config
+  **OK**、conclusion ready **OK**，仅 **120h gate 未过**；
+- `final_audit.py`：batches、coverage、acceptance、criterion-1、ledger、
+  fills、B fill replay 35 笔、arms 51 个、supervision 全部 PASS，唯一
+  FAIL 是 **live forward gates（120h）**。
+
+另：独立 `$1K` paper 臂 PID 2358 当前 cycle 1742、38 fills / 19
+positions / cash -$316.76 / eq_mkt +$6.94；`audit_fills` 38 checked、
+0 violations，26 笔仅能验证 print provenance。该臂是非 at-cap profile，
+不能当作 at-cap `$1K` 的实盘等价证据。
+
+**动作不变：** 不重启 PID 73832，不改参数，不上真钱、不上杠杆；
+继续等 72h/120h gate。快照：
+`data/research/end_horizon/paper_live_parity_atcap_2026-10-28_1015CST.json`，
+`data/research/end_horizon/final_audit_2026-10-28_1015CST.txt`。

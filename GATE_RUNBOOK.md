@@ -10,6 +10,13 @@
 > **symmetric_ready=true**；`live_combined` 只读取后者。B 仍因
 > 120h/30d 前向 gate 未过而拒绝真实资金，门槛没有放宽。
 
+> **2026-10-28 价带/资金复核：** q 收紧到 0.85–0.90 或 0.85–0.95
+> 都降低 OOS total/edge（8.016c / 6.353c vs baseline 8.463c），
+> q 0.80–0.95 保持不变。`$1K at-cap` OOS 为 5.567c/6.346c 且 b23
+> 4× 为负；`$5K at-cap` OOS 为 8.692c/10.574c，与 `$7.5K` 基本
+> 重合。**$5K 是 at-cap 最小正式测试资金，$1K 只作烟测。**
+> 120h/30d gate 不变，仍不上真钱。
+
 > **2026-10-28 05:5x CST 审计对象修正：** `final_audit.py` 的 B
 > fill/ledger 检查原先仍指向旧 s150，`--symmetric-only` 报出的
 > 124 fills 不是当前 `b250_atcap3c` 的证据。现已从

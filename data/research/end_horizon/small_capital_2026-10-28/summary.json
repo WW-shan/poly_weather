@@ -1,0 +1,33 @@
+{
+  "experiment": "small_capital_scaling_2026-10-28",
+  "date": "2026-10-28",
+  "inputs": {
+    "tape": "data/research/_frozen/tape_20261025T1850Z",
+    "settled": "data/research/end_horizon/target_low90_cycle_2026-10-28/supplement_resolution_20261028/settled_cache.json",
+    "resolution_times": "data/research/end_horizon/target_low90_cycle_2026-10-28/supplement_resolution_20261028/resolution_times.json",
+    "mid_hist_mode": "cycle",
+    "queue_mult": [2.0, 4.0]
+  },
+  "one_k_q25_low20": {
+    "clean6_2x": {"total": 385.038648697, "buy_sh": 6037.009758, "edge_c": 6.377969626, "fills": 552, "worst_last_mid_maxdd": 68.96445572, "positive_windows": 5},
+    "oos_2x": {"total": 77.01392187, "buy_sh": 1383.403647, "edge_c": 5.566988495, "fills": 154, "merge": 5.212042446, "worst_last_mid_maxdd": 33.585312176, "positive_windows": 2},
+    "oos_4x": {"total": 53.360746032, "buy_sh": 840.87747, "edge_c": 6.345840855, "fills": 84, "merge": 1.960620653, "worst_last_mid_maxdd": 50.20295837, "positive_windows": 1}
+  },
+  "one_k_75_50": {
+    "clean6_cap67_2x": {"total": 287.827062067, "buy_sh": 6522.321591, "edge_c": 4.412954161, "fills": 364, "worst_last_mid_maxdd": 95.716904013},
+    "clean6_cap100_2x": {"total": 342.51641374, "buy_sh": 6711.155819, "edge_c": 5.103687397, "fills": 353, "worst_last_mid_maxdd": 144.980666604},
+    "oos_cap67_2x": {"total": 149.108271052, "buy_sh": 1752.263243, "edge_c": 8.509467493, "fills": 129, "worst_last_mid_maxdd": 35.392586972},
+    "oos_cap100_2x": {"total": 138.636767252, "buy_sh": 1902.416696, "edge_c": 7.287402783, "fills": 126, "worst_last_mid_maxdd": 37.616434692},
+    "oos_cap150_2x": {"total": 109.91129465, "buy_sh": 1978.723238, "edge_c": 5.554657293, "fills": 132, "worst_last_mid_maxdd": 44.766561552}
+  },
+  "five_k_q200_low250": {
+    "oos_2x": {"total": 380.50175935, "buy_sh": 4377.595975, "edge_c": 8.692025521, "fills": 169, "merge": 6.556551195, "worst_last_mid_maxdd": 130.492676122, "positive_windows": 2},
+    "oos_4x": {"total": 300.83217199, "buy_sh": 2845.048372, "edge_c": 10.573886017, "fills": 97, "merge": 3.553624209, "worst_last_mid_maxdd": 117.874394361, "positive_windows": 2}
+  },
+  "seven_point_five_k_baseline": {
+    "oos_2x": {"total": 381.331572188, "buy_sh": 4505.631924, "edge_c": 8.463442612, "worst_last_mid_maxdd": 129.745176123},
+    "oos_4x": {"total": 303.68083863, "buy_sh": 2882.195454, "edge_c": 10.536441524, "worst_last_mid_maxdd": 111.015758846}
+  },
+  "audit": {"small_capital_payloads": 28, "failed": 0, "one_k_atcap_clean6": 6, "one_k_atcap_clean6_failed": 0},
+  "decision": "five_k_minimum_for_atcap_one_k_smoke_only"
+}

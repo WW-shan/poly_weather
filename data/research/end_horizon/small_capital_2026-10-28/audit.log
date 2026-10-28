@@ -1,0 +1,34 @@
+late-print audit: 32,082 keys from data/research/_frozen/tape_20261025T1850Z/gt.jsonl
+independent book evidence: conditions=246 marks=246 quotes=407 series=246
+[OK] data/research/end_horizon/small_capital_2026-10-28/atcap_5k/b22_2x.json
+[OK] data/research/end_horizon/small_capital_2026-10-28/atcap_5k/b22_4x.json
+[OK] data/research/end_horizon/small_capital_2026-10-28/atcap_5k/b23_2x.json
+[OK] data/research/end_horizon/small_capital_2026-10-28/atcap_5k/b23_4x.json
+[OK] data/research/end_horizon/small_capital_2026-10-28/atcap_q25_low20/b22_2x.json
+[OK] data/research/end_horizon/small_capital_2026-10-28/atcap_q25_low20/b22_4x.json
+[OK] data/research/end_horizon/small_capital_2026-10-28/atcap_q25_low20/b23_2x.json
+[OK] data/research/end_horizon/small_capital_2026-10-28/atcap_q25_low20/b23_4x.json
+[OK] data/research/end_horizon/small_capital_2026-10-28/b/b15_b_2x.json
+[OK] data/research/end_horizon/small_capital_2026-10-28/b/b15_b_cap100_2x.json
+[OK] data/research/end_horizon/small_capital_2026-10-28/b/b16_b_2x.json
+[OK] data/research/end_horizon/small_capital_2026-10-28/b/b16_b_cap100_2x.json
+[OK] data/research/end_horizon/small_capital_2026-10-28/b/b18_b_2x.json
+[OK] data/research/end_horizon/small_capital_2026-10-28/b/b18_b_cap100_2x.json
+[OK] data/research/end_horizon/small_capital_2026-10-28/b/b19_b_2x.json
+[OK] data/research/end_horizon/small_capital_2026-10-28/b/b19_b_cap100_2x.json
+[OK] data/research/end_horizon/small_capital_2026-10-28/b/b20_b_2x.json
+[OK] data/research/end_horizon/small_capital_2026-10-28/b/b20_b_cap100_2x.json
+[OK] data/research/end_horizon/small_capital_2026-10-28/b/b21_b_2x.json
+[OK] data/research/end_horizon/small_capital_2026-10-28/b/b21_b_cap100_2x.json
+[OK] data/research/end_horizon/small_capital_2026-10-28/pilot/b22_a_2x.json
+[OK] data/research/end_horizon/small_capital_2026-10-28/pilot/b22_b_2x.json
+[OK] data/research/end_horizon/small_capital_2026-10-28/pilot/b22_b_cap100_2x.json
+[OK] data/research/end_horizon/small_capital_2026-10-28/pilot/b22_b_cap150_2x.json
+[OK] data/research/end_horizon/small_capital_2026-10-28/pilot/b23_a_2x.json
+[OK] data/research/end_horizon/small_capital_2026-10-28/pilot/b23_b_2x.json
+[OK] data/research/end_horizon/small_capital_2026-10-28/pilot/b23_b_cap100_2x.json
+[OK] data/research/end_horizon/small_capital_2026-10-28/pilot/b23_b_cap150_2x.json
+audited=28 failed=0
+real 47.84
+user 46.12
+sys 1.41
