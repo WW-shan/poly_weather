@@ -205,3 +205,39 @@ cohort coverage  family=temperature  cache=19,540
 cohort                      due  resolved  coverage  missing
 2026-10-24T12:00:00Z        657       651     99.1%        6
 2026-10-25T12:00:00Z        664       530     79.8%      134
+=== targeted check 2026-10-27T12:05:00.147311+00:00 ===
+conditions 150 status {'resolved': 103, 'open': 47} resolved 103
+updated cache 19761
+
+=== data/shadow_h12q200m3c500_8095 ===
+fills=731 shares=17,081.3 buy=$13,407.73 settle=$-753.32 merge=$+70.80 fill_settle+merge=$-682.52 unresolved=$3,149.57
+state realized=$-682.52  events=99 pos=85 neg=14 top5=$+214.49 (n/a) reconcile_gap=$-0.00
+band           fills    shares       buy$ settled_sh    settle$  settle_c     unres$
+NO0.80-0.85       41   1,566.6      1,290    1,118.0    +181.75    +16.26     312.22
+NO0.85-0.90       80   2,779.6      2,442    1,272.1     -44.91     -3.53   1,156.31
+NO0.90-0.95      351   9,557.9      8,856    6,001.7    -850.32    -14.17   1,656.64
+NO0.95            21     742.0        706      617.8     -29.27     -4.74      18.43
+YES0.10-0.20      10      93.2         10        3.1      -0.32    -10.13       0.00
+YES<0.10         228   2,342.0        103      207.6     -10.24     -4.93       5.96
+note: settle_c is on post-MERGE remaining shares and excludes MERGE gain; unresolved is cost only, not marked.
+
+wrote /Users/ww/Project/poly_weather/data/research/end_horizon/shadow_h12q200m3c500_8095_targeted_settle_20261027T1205Z.json
+
+=== data/shadow_h12q200m3c500d100_8095 ===
+fills=714 shares=16,708.3 buy=$13,475.93 settle=$-697.29 merge=$+59.79 fill_settle+merge=$-637.50 unresolved=$3,414.48
+state realized=$-637.50  events=95 pos=81 neg=14 top5=$+230.68 (n/a) reconcile_gap=$-0.00
+band           fills    shares       buy$ settled_sh    settle$  settle_c     unres$
+NO0.80-0.85       37   1,601.2      1,320    1,180.1    +191.56    +16.23     289.47
+NO0.85-0.90       79   2,635.9      2,316    1,172.1      +7.15     +0.61   1,102.90
+NO0.90-0.95      350   9,587.3      8,886    6,178.2    -812.09    -13.14   1,887.33
+NO0.95            23     903.0        859      671.5     -74.39    -11.08     129.39
+YES0.10-0.20      15     109.4         12        3.1      -0.32    -10.13       0.96
+YES<0.10         210   1,871.4         83      178.4      -9.21     -5.16       4.42
+note: settle_c is on post-MERGE remaining shares and excludes MERGE gain; unresolved is cost only, not marked.
+
+wrote /Users/ww/Project/poly_weather/data/research/end_horizon/shadow_h12q200m3c500d100_8095_targeted_settle_20261027T1205Z.json
+cohort coverage  family=temperature  cache=19,761
+cohort                      due  resolved  coverage  missing
+2026-10-24T12:00:00Z        657       651     99.1%        6
+2026-10-25T12:00:00Z        664       530     79.8%      134
+targeted watcher finished 2026-10-27T12:07:48.682260+00:00
