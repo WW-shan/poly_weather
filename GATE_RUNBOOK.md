@@ -52,6 +52,14 @@
 > B fill replay **66 / 0 violations**、51 arms PASS，唯一失败仍是
 > **120h gate**。不重启、不改参数、不上真钱。
 
+> **2026-10-28 12:05 CST parity 刷新：** 当前 atcap paper cycle 1521 /
+> 68 fills / 26 positions；quote preview **98/98 exact、98/98 kept exact**，
+> q_rows 82 / low_rows 16，off-grid/undersized/price-snapped 全 0；
+> `audit_fills` **68 / 0 violations**，`ledger_audit` **0 real mismatch /
+> 0 dup fill / 0 bad event**；frozen profile/paper config/conclusion ready
+> 全 OK，**唯一失败仍是 120h gate**。没有 live fills，成交级 parity 仍
+> pending；未重启、未改参数。
+
 > **2026-10-28 05:5x CST 审计对象修正：** `final_audit.py` 的 B
 > fill/ledger 检查原先仍指向旧 s150，`--symmetric-only` 报出的
 > 124 fills 不是当前 `b250_atcap3c` 的证据。现已从

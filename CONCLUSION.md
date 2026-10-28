@@ -1874,3 +1874,9 @@ pair cost > 1 的 572 个条件亏 **−$2,123.53**。已提交快照里的 17 �
 `final_audit.py --symmetric-only` 为 **66 fills / 0 fill violations**，
 ledger、51 arms、frozen profile、paper config、conclusion ready、
 supervision 全部 PASS，**唯一失败仍是 120h forward gate**。
+
+12:05 CST 的 paper/live parity 刷新（cycle 1521，68 fills / 26 positions）
+进一步确认 quote plan **98/98 exact、98/98 kept exact**，`audit_fills`
+**68 / 0 violations**、`ledger_audit` **0 real mismatch / 0 duplicate
+fill / 0 bad event**；仍只有 120h gate 未过。没有 live fills，成交级
+paper/live 对比仍需等实盘发生后验证。

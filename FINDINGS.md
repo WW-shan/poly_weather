@@ -20684,3 +20684,26 @@ buy/merge/settlement 的结构性缺口，直接统计全部 79 个
 `forward_gates_ok=false: 120h gate has not passed`。这不改变主候选，
 也不授权真钱。输出：
 `data/research/end_horizon/final_audit_2026-10-28_1155CST.txt`。
+
+## 567. 12:05 paper/live parity 刷新：98/98 exact，68 fills 0 违规（2026-10-28 12:0x CST）
+
+用 `refresh_paper_live_parity.py` 对当前 atcap paper 做只读刷新
+（PID 73832，cycle 1521，68 fills / 26 positions）：
+
+- quote preview **98/98 rows exact、98/98 kept exact**；
+- 其中 q_rows 82、low_rows 16；off-grid、undersized、price-snapped 全 0；
+- budget **$6,673.27**、budget/event cap OK；config v2、queue_mult 2.0；
+- `audit_fills.py`：**68 checked / 0 violations**，39 笔因 interval pruned
+  只能验证 print provenance，0 stale-condition，pair-cap 0，fill-size 0；
+- `ledger_audit.py`：**0 real mismatches / 0 stale-replay conds /
+  0 dup fill groups / 0 bad event lines**，10 笔仅浮点舍入；
+- `live_combined --profile b250_atcap3c --check-live-gates`：frozen profile、
+  paper config、conclusion ready 全 OK，**唯一失败仍是 120h gate**；
+- 当前还没有 live fills，所以成交级 paper/live 对比仍 pending；quote plan、
+  配置和 fill provenance 已经 exact。
+
+这不是新增门禁，也没有放宽任何阈值。它证明当前 paper 与将用于实盘的
+`b250_atcap3c` 配置和报价计划一致。证据：
+`data/research/end_horizon/paper_live_parity_atcap_2026-10-28_1205CST.json`、
+`ledger_audit_atcap_2026-10-28_1205CST.json`、
+`fill_audit_atcap_2026-10-28_1205CST.txt`。

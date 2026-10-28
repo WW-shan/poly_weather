@@ -46,6 +46,14 @@ Polymarket 天气预测市场的量化研究。参考账户
 > paper config、conclusion ready、supervision 全部 PASS；
 > **唯一失败仍是 120h gate**。未重启 PID 73832、未改参数。
 >
+> 12:05 CST 再刷新 paper/live parity（cycle 1521，68 fills / 26 positions）：
+> quote preview **98/98 rows exact、98/98 kept exact**，q_rows 82 / low_rows 16，
+> off-grid / undersized / price-snapped 全 0；`audit_fills` **68 / 0
+> violations**，`ledger_audit` **0 real mismatch / 0 dup fill / 0 bad event**；
+> 仍只有 **120h gate** 失败。live fills 尚未发生，成交级 paper/live 对比
+> 仍 pending。证据：
+> `data/research/end_horizon/paper_live_parity_atcap_2026-10-28_1205CST.json`。
+>
 > 当前 atcap paper（PID 73832，11:56 CST cycle 1503）为 **68 fills /
 > 26 positions / cash −$826.54 / eq_mkt −$62.30 / eq_last_mid −$11.83 /
 > realized $0.19 / book_cov 0.8903**；未重启、未改参数。

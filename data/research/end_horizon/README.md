@@ -85,6 +85,14 @@
 > buy/MERGE/CONVERSION/REDEEM engine, so do not add a sell-exit sleeve.  See
 > `target_activity_regime_2026-10-28/README.md`.
 >
+> **2026-10-28 12:05 paper/live parity:** at cycle 1521 with 68 fills and 26
+> positions, quote preview is **98/98 exact** (98/98 kept), with 82 q rows
+> and 16 low rows; off-grid/undersized/price-snapped are zero.  `audit_fills`
+> is **68 checked / 0 violations** and `ledger_audit` has 0 real mismatch,
+> 0 duplicate fill and 0 bad event.  Only the 120h forward gate remains.
+> Live fills do not exist yet, so fill-level paper/live comparison is still
+> pending.  See `paper_live_parity_atcap_2026-10-28_1205CST.json`.
+>
 > **2026-10-28 low90 b23 settlement correction:** the frozen cache missed
 > four b23 NO winners, all resolved before the cutoff.  With
 > `target_low90_cycle_2026-10-28/supplement_resolution_20261028/`, b23 is
