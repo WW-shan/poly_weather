@@ -1,0 +1,129 @@
+{
+  "generated_utc": "2026-10-28",
+  "question": "Does a both-side pair engine work if we start with zero edge and a $1.00 pair cap, then add edge?",
+  "control": {
+    "engine": "target-like both-side pair engine with --hedge-yes",
+    "windows": ["b15", "b16", "b18", "b19", "b20", "b21"],
+    "queue_mult": 2.0,
+    "book_age": 300,
+    "cycle": 30,
+    "exposure": 7500,
+    "max_event": 500,
+    "max_quotes": 300,
+    "hours": [24, 48],
+    "size": 20,
+    "frozen_tape": "data/research/_frozen/tape_20261025T1850Z/",
+    "frozen_settlement": "data/research/end_horizon/target_low90_cycle_2026-10-28/supplement_resolution_20261028/"
+  },
+  "reproduction_2c_b15": {
+    "replayed_fills": 420,
+    "old_audited_fills": 420,
+    "replayed_total": 193.91199081800008,
+    "old_audited_total": 193.91199081800008,
+    "exact": true,
+    "note": "The first no-hedge run had 413 fills / +$200.36 and is quarantined; --hedge-yes is required for exact reproduction."
+  },
+  "clean6_edge_ladder": {
+    "e0c": {
+      "edge": 0.0,
+      "pair_cap": 1.0,
+      "fills": 3089,
+      "buy_cost": 13717.87,
+      "buy_sh": 25771.85,
+      "total": 51.29,
+      "edge_c": 0.199,
+      "merge_pnl": 125.57,
+      "settle_pnl": -74.28,
+      "positive_windows": 4,
+      "worst_maxdd": 118.95,
+      "merge_buy_pct": 21.06
+    },
+    "e1c": {
+      "edge": 0.01,
+      "pair_cap": 0.99,
+      "fills": 2922,
+      "buy_cost": 13252.05,
+      "buy_sh": 24439.22,
+      "total": 34.65,
+      "edge_c": 0.142,
+      "merge_pnl": 143.02,
+      "settle_pnl": -108.37,
+      "positive_windows": 3,
+      "worst_maxdd": 116.86,
+      "merge_buy_pct": 18.27
+    },
+    "e2c": {
+      "edge": 0.02,
+      "pair_cap": 0.98,
+      "fills": 2468,
+      "buy_cost": 11602.55,
+      "buy_sh": 20821.76,
+      "total": 31.94,
+      "edge_c": 0.153,
+      "merge_pnl": 128.83,
+      "settle_pnl": -96.88,
+      "positive_windows": 3,
+      "worst_maxdd": 83.84,
+      "merge_buy_pct": 13.4,
+      "source": "target_pair_engine_2026-10-28/raw_ba300/"
+    },
+    "e3c": {
+      "edge": 0.03,
+      "pair_cap": 0.97,
+      "fills": 1799,
+      "buy_cost": 9117.9,
+      "buy_sh": 15234.41,
+      "total": 145.04,
+      "edge_c": 0.952,
+      "merge_pnl": 72.38,
+      "settle_pnl": 72.66,
+      "positive_windows": 3,
+      "worst_maxdd": 73.94,
+      "merge_buy_pct": 8.6
+    }
+  },
+  "b15_size_dose": {
+    "e0c_s20": {"fills": 532, "total": 66.3, "edge_c": 1.469, "merge_pnl": 19.66, "settle_pnl": 46.65, "merge_buy_pct": 21.06, "maxdd": 86.49},
+    "e0c_s50": {"fills": 551, "total": 134.19, "edge_c": 2.039, "merge_pnl": 27.17, "settle_pnl": 107.02, "merge_buy_pct": 18.54, "maxdd": 137.55},
+    "e0c_s100": {"fills": 558, "total": 170.44, "edge_c": 2.184, "merge_pnl": 27.72, "settle_pnl": 142.72, "merge_buy_pct": 15.88, "maxdd": 170.24},
+    "e0c_s250": {"fills": 432, "total": 280.04, "edge_c": 4.37, "merge_pnl": 26.01, "settle_pnl": 254.03, "merge_buy_pct": 12.35, "maxdd": 157.89},
+    "e3c_s20": {"fills": 321, "total": 110.62, "edge_c": 4.061, "merge_pnl": 14.47, "settle_pnl": 96.15, "merge_buy_pct": 7.69, "maxdd": 39.9},
+    "e3c_s50": {"fills": 331, "total": 129.53, "edge_c": 3.278, "merge_pnl": 20.78, "settle_pnl": 108.75, "merge_buy_pct": 8.29, "maxdd": 73.1},
+    "e3c_s100": {"fills": 342, "total": 86.76, "edge_c": 1.836, "merge_pnl": 20.89, "settle_pnl": 65.87, "merge_buy_pct": 6.95, "maxdd": 106.71},
+    "e3c_s250": {"fills": 319, "total": 39.58, "edge_c": 0.821, "merge_pnl": 23.11, "settle_pnl": 16.47, "merge_buy_pct": 7.69, "maxdd": 90.82}
+  },
+  "clean6_e0c_s250": {
+    "windows": 6,
+    "fills": 2421,
+    "buy_cost": 21078.82,
+    "buy_sh": 40522.88,
+    "total": -1364.33,
+    "edge_c": -3.367,
+    "merge_pnl": 156.22,
+    "settle_pnl": -1520.56,
+    "positive_windows": 2,
+    "worst_maxdd": 655.11,
+    "merge_buy_pct": 11.36,
+    "per_window": [
+      {"name": "b15", "total": 280.04, "edge_c": 4.37, "merge_pnl": 26.01, "settle_pnl": 254.03, "maxdd": 157.89},
+      {"name": "b16", "total": 38.34, "edge_c": 0.52, "merge_pnl": 32.91, "settle_pnl": 5.44, "maxdd": 216.0},
+      {"name": "b18", "total": -225.5, "edge_c": -4.068, "merge_pnl": 27.12, "settle_pnl": -252.62, "maxdd": 225.9},
+      {"name": "b19", "total": -164.78, "edge_c": -2.463, "merge_pnl": 22.39, "settle_pnl": -187.17, "maxdd": 223.55},
+      {"name": "b20", "total": -654.11, "edge_c": -8.259, "merge_pnl": 24.17, "settle_pnl": -678.28, "maxdd": 655.11},
+      {"name": "b21", "total": -638.33, "edge_c": -9.693, "merge_pnl": 23.63, "settle_pnl": -661.96, "maxdd": 639.05}
+    ]
+  },
+  "current_candidate_clean6_2x": {
+    "total": 1322.5,
+    "edge_c": 6.939,
+    "positive_windows": 5,
+    "worst_maxdd": 427.42
+  },
+  "audit": {
+    "audited": 30,
+    "failed": 0,
+    "output": "audit.json",
+    "log": "audit.log"
+  },
+  "decision": "Reject the zero-edge pair engine. At size 20 it is only +$51 (4/6) with 0.199c edge; scaling 0c to size 250 loses -$1,364 (2/6, maxDD $655) as residual inventory overwhelms pair lock. Best pair-engine point is 3c, size 20: +$145 / 0.952c / 3-of-6 / maxDD $74, still far below b250_atcap3c. No promotion; no paper/live change."
+}

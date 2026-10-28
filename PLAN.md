@@ -3027,6 +3027,18 @@ target 最新 closed delta 的 lowest 0.80–0.90 为正，近期 lowest 总体
 b16 的 5 笔 -$13.75。容量不足，**不加 lowest sleeve**，只保留
 post-gate watchlist。证据：`lowest_2026-10-28/`。
 
+### 双边 merge-first edge ladder：关闭
+
+用 target-like 双边配对引擎（而非只报 NO 的 low sleeve）补做
+“先 0 edge，再逐步加 edge”。2c 基准在加 `--hedge-yes` 后逐字段复现
+420 fills / +$193.91。clean-six size20：0c **+$51.29 / 0.199c / 4/6**、
+1c +$34.65、2c +$31.94、3c **+$145.04 / 0.952c / 3/6**。最好点仍只有
+主候选（+$1,322.50 / 6.939c / 5/6）的约 11%。0c 放大到 size250 后
+clean-six **-$1,364.33 / 2/6 / maxDD $655.11**，残腿 -$1,520.56，
+merge/buy 仅 11.4%：规模放大的是方向性库存，不是 merge。30/30 payload
+通过 `audit_replay.py`，0 errors。**不晋级、不改主参数、不重启 PID
+73832。** 证据：`pair_engine_ladder_2026-10-28/`。
+
 ## 之后要做（按顺序）
 
 1. [ ] 等 72h gate `2026-10-30T15:26:42Z` 和 120h gate
@@ -3043,4 +3055,5 @@ post-gate watchlist。证据：`lowest_2026-10-28/`。
 6. [ ] 30d gate `2026-11-26T15:26:42Z` 后再讨论 $2.5K/$5K；首次实盘
        仍按 $1K、event cap $67、累计亏损 -$100 或 -10% 即停。
 7. [ ] 不继续扫 at-cap 2c/4c/5c、broad YES、YES 0.30–0.50、yes24、
-       3h/6h hold delay；除非有新的独立预注册假设和未参与选参的 OOS。
+       3h/6h hold delay、双边零 edge pair engine 及其 size 放大；除非有
+       新的独立预注册假设和未参与选参的 OOS。

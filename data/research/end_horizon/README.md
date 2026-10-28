@@ -1,5 +1,18 @@
 # Time-to-end replay (2026-10-23)
 
+> **2026-10-28 both-side pair-engine edge ladder (rejected):** the stronger
+> version of “merge first, add edge later” was tested on the target-like
+> both-side engine.  At size 20 and 2x FIFO, clean-six is **0c +$51.29**
+> (0.199c, 4/6), **1c +$34.65**, **2c +$31.94**, **3c +$145.04** (0.952c,
+> 3/6, maxDD $73.94).  The best point is still only 11% of the current
+> candidate’s total and positive in half the windows.  Scaling the 0c arm to
+> size 250 gives b15 +$280 but clean-six **-$1,364.33** (2/6, maxDD $655.11,
+> residual -$1,520.56, merge/buy 11.4%): the extra P&L was naked residual
+> risk, not more pair lock.  The 2c b15 control reproduces the old audited
+> 420 fills / +$193.91 exactly with `--hedge-yes`; all 30 new payloads pass
+> `audit_replay.py` (30/30, 0 errors).  No promotion; PID 73832 and
+> `b250_atcap3c` unchanged.  See `pair_engine_ladder_2026-10-28/`.
+
 > **2026-10-28 merge-first test (post-tickfix):** a true merge-first arm
 > (quote/fill edge 0, pair cap 1.00, broad NO 0.80–0.95, 3–48h, size 20)
 > loses on clean-six: 0c **-$580.85**, 2c **+$226.50**, 3c **+$564.30**.
@@ -8,7 +21,7 @@
 > 7.742c** at 4x).  Target-like mid-band NO 0.50–0.70 is **-$126.08** on
 > clean-six.  The independent audit caught and we fixed an off-grid tick bug
 > in `shadow.make_quotes`; all final payloads are post-fix and audited
-> 16/16 + 19/19 + 12/12 + 6/6 with 0 errors.  See
+> 16/16 + 19/19 + 18/18 + 6/6 with 0 errors.  See
 > `merge_first_2026-10-28/README.md`.  No promotion; current candidate and
 > paper PID 73832 unchanged.
 

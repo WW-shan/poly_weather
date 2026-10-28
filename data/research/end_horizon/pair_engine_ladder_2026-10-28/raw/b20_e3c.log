@@ -1,0 +1,9 @@
+window 2026-10-20T12:00:00Z .. 2026-10-21T12:00:00Z: 1,791,968 books, 59,474 prints, 7,091 highest conds
+
+h8s5_ym0.1_i0: fills=297 buy=$1,593 sh=2,595 NO$=87.0% merged=230 merge/buy=8.9% pc=0.9642
+  REALIZED merge=$15 settle=$-53 total=$-39 roi=-2.42% closed=$1,593 closed_cov=100.0% unresolved=$0
+  mark=$0 mark_total=$-39 mark_per_buy=+0.00% resid=2,134sh/$1,378 maxinv=$1,386 maxevent=$94 events=49 cash=$7,461 mincash=$6,128 pos=131
+  event_net=$-39 top1%=34 max=$34 min=$-36 neg=21/49
+  residual YES=553sh/$162 NO=1,581sh/$1,215; coverage=100.0% mark YES=$0 NO=$0; settle YES=$-23 NO=$-30
+  wrote data/research/end_horizon/pair_engine_ladder_2026-10-28/raw/b20_e3c.json
+  pc bins: .95-.98:n=17,sh=160,lock=$6 <.95:n=5,sh=70,lock=$9

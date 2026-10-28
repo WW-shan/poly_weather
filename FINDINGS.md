@@ -21226,3 +21226,36 @@ profile；错误的快照已删除，不能当 parity 证据。
   settlement coverage 仍未过，仍 **NO-GO，不上真钱**。
 
 证据：`data/research/end_horizon/paper_live_parity_atcap_2026-10-28_1755CST.json`。
+
+## 579. 双边 merge-first edge ladder：0c 小仓微弱正，放大后裸腿亏损（2026-10-28）
+
+上一轮 merge-first 只用 low sleeve 报 NO。为排除“只测了单边”的质疑，
+本轮用已审计的 target-like 双边配对引擎，先 0 edge + pair cap 1.00，
+再逐级加 edge。基准必须先复现：不加 `--hedge-yes` 的 b15 2c 只有
+413 fills / +$200.36；加上后精确复现旧审计的 420 fills /
+$1,862.5591 buy / +$193.91199 total。前者隔离到 `_diag_pre_hedge/`。
+
+clean-six、size20、2x FIFO：
+
+| edge | fills | total | edge/share | merge | residual | 正窗 | maxDD |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 0c | 3,089 | **+$51.29** | 0.199c | +$125.57 | -$74.28 | **4/6** | $118.95 |
+| 1c | 2,922 | +$34.65 | 0.142c | +$143.02 | -$108.37 | 3/6 | $116.86 |
+| 2c | 2,468 | +$31.94 | 0.153c | +$128.83 | -$96.88 | 3/6 | $83.84 |
+| 3c | 1,799 | **+$145.04** | **0.952c** | +$72.38 | +$72.66 | 3/6 | **$73.94** |
+
+结论不是“0c 必亏”：双边 0c 在小仓是微弱的正收益。但单位 edge 只有
+0.199c，4/6 正窗；加到 3c 才到 0.952c，仍只有主候选
+**+$1,322.50 / 6.939c / 5/6** 的约 11%，且只有 3/6 正窗。
+
+更关键的是 size 放大不能救 0c。b15 从 size20 +$66、size250 +$280，
+但 merge/buy 从 21.1% 降到 12.4%；clean-six size250 结果为
+**-$1,364.33（2/6 正，maxDD $655.11，merge +$156.22，residual
+-$1,520.56，merge/buy 11.36%）**。b20/b21 分别 -$654/-$638，放大的是
+裸腿方向性风险，不是 pair lock。3c 在 size20 是最好点，size 加到
+50/100/250 的 b15 反而为 +$130/+$87/+$40，也没有规模优势。
+
+**决策：关闭双边零 edge pair engine 及 size 放大方向；主候选仍为
+`b250_atcap3c`，不改参数、不重启 PID 73832、不上真钱。** 30 个新
+payload 全部通过 `audit_replay.py`（30/30，0 errors）。证据：
+`data/research/end_horizon/pair_engine_ladder_2026-10-28/`。

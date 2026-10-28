@@ -57,8 +57,14 @@ fallback。回归测试：
 | edge | fills | total$ | edge | merge$ | settle$ | positive | worst maxDD$ |
 |---:|---:|---:|---:|---:|---:|---:|---:|
 | 0c | 6,679 | **-$580.85** | -0.798c | +$432.37 | -$1,013.22 | 1/6 | $338.67 |
+| 1c | 6,103 | **-$336.51** | -0.491c | +$585.77 | -$922.28 | 3/6 | $370.65 |
 | 2c | 4,936 | **+$226.50** | 0.394c | +$638.92 | -$412.42 | 5/6 | $378.06 |
 | 3c | 2,915 | **+$564.30** | 1.546c | +$404.44 | +$159.86 | 5/6 | $393.09 |
+
+The 1c row was added after the first merge-first run to close the edge ladder
+between 0c and 2c.  It increases merge P&L versus 0c (+$586 vs +$432) but
+still has a negative residual (-$922), so the extra pair lock does not make
+the book safer.  All six new payloads pass `audit_replay.py` (6/6, 0 errors).
 
 ### 3c clean-six, 2x/4x, versus current candidate
 
@@ -92,10 +98,12 @@ dominated.  It does **not** transfer to our fill model:
 1. **Pure merge-first loses.** At 0c, clean-six is -$580.85. Merge P&L is
    positive (+$432), but the residual settlement loss (-$1,013) is larger.
    “Ignore edge” is not viable on this tape.
-2. **Edge still matters, but not monotonically in merge volume.** 2c has more
-   merge P&L than 3c (+$639 vs +$404), yet 3c has the best total because its
-   residual turns positive (+$160 vs -$412).  The target's high merge share
-   cannot be copied by simply lowering the edge gate.
+2. **Edge still matters, but not monotonically in merge volume.** 1c already
+   increases merge P&L versus 0c (+$586 vs +$432), yet its residual remains
+   -$922 and total is -$336.51.  2c has more merge P&L than 3c (+$639 vs
+   +$404), but 3c has the best total because its residual turns positive
+   (+$160 vs -$412).  The target's high merge share cannot be copied by
+   simply lowering the edge gate.
 3. **3c is the best merge-first point.** It reaches 71.7% merge share of P&L at
    2x (44.3% at 4x) and 5/6 positive windows, but its clean-six total is only
    42.7% of the current candidate at 2x and 54.1% at 4x; unit edge is 22%/33%
@@ -119,14 +127,15 @@ dominated.  It does **not** transfer to our fill model:
 
 ## Audit and reproduction
 
-- `audit_replay.py`: current **16/16**, merge **19/19**, edge ladder **12/12**,
-  mid-band **6/6**, all **0 errors**.
+- `audit_replay.py`: current **16/16**, merge **19/19**, edge ladder
+  **18/18** (0c/1c/2c), mid-band **6/6**, all **0 errors**.
 - All scopes have settlement coverage 1.0 except b23 merge 2x **0.999443**.
 - Reproduce with `replay_postfix.sh`, `replay_postfix_edge_clean6.sh`, and
   `replay_postfix_mid.sh` in this directory; current candidate with
   `data/research/end_horizon/tickfix_2026-10-28/replay_current.sh`.
 - Aggregate: `summary.json`; audits: `postfix_audit.json`,
-  `postfix_ladder_audit.json`, `postfix_mid_audit.json`,
+  `postfix_ladder_audit.json`, `postfix_ladder_audit_1c.json`,
+  `postfix_mid_audit.json`,
   `data/research/end_horizon/tickfix_2026-10-28/current_audit.json`.
 
 Status: **historical replay evidence only; NO-GO for real money.**

@@ -246,6 +246,66 @@
      }
     ]
    },
+   "e1c": {
+    "windows": 6,
+    "fills": 6103,
+    "buy_cost": 42244.96,
+    "buy_sh": 68556.87,
+    "total": -336.51,
+    "merge_pnl": 585.77,
+    "settle_pnl": -922.28,
+    "edge_c": -0.491,
+    "positive_windows": 3,
+    "worst_maxdd": 370.65,
+    "worst_maxdd_window": "b20_e1c_2x.json",
+    "worst_maxdd_frac": 0.0741,
+    "merge_share_of_total": -174.07,
+    "settlement_coverage_min": 1.0,
+    "per_window": [
+     {
+      "name": "b15_e1c_2x.json",
+      "total": 21.07,
+      "edge_c": 0.15,
+      "maxdd": 271.65,
+      "fills": 1251
+     },
+     {
+      "name": "b16_e1c_2x.json",
+      "total": -90.3,
+      "edge_c": -0.704,
+      "maxdd": 140.81,
+      "fills": 1145
+     },
+     {
+      "name": "b18_e1c_2x.json",
+      "total": 96.71,
+      "edge_c": 0.929,
+      "maxdd": 196.12,
+      "fills": 949
+     },
+     {
+      "name": "b19_e1c_2x.json",
+      "total": -150.4,
+      "edge_c": -1.26,
+      "maxdd": 347.74,
+      "fills": 1051
+     },
+     {
+      "name": "b20_e1c_2x.json",
+      "total": -225.84,
+      "edge_c": -2.041,
+      "maxdd": 370.65,
+      "fills": 979
+     },
+     {
+      "name": "b21_e1c_2x.json",
+      "total": 12.24,
+      "edge_c": 0.147,
+      "maxdd": 210.88,
+      "fills": 728
+     }
+    ]
+   },
    "e2c": {
     "windows": 1,
     "fills": 1061,
@@ -667,7 +727,7 @@
  "audits": {
   "current": "tickfix_2026-10-28/current_audit.json (16/16, 0 errors)",
   "merge": "merge_first_2026-10-28/postfix_audit.json (19/19, 0 errors)",
-  "ladder": "merge_first_2026-10-28/postfix_ladder_audit.json (12/12, 0 errors)",
+  "ladder": "merge_first_2026-10-28/postfix_ladder_audit.json (12/12, 0 errors); postfix_ladder_audit_1c.json (6/6, 0 errors)",
   "mid": "merge_first_2026-10-28/postfix_mid_audit.json (6/6, 0 errors)"
  },
  "decision": "Merge-first is real but inferior: pure 0c loses; 2c/3c improve; 3c clean-six total/edge is far below the current edge-heavy candidate. Mid-band 0.50-0.70 also loses. No promotion."

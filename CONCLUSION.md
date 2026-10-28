@@ -1,5 +1,18 @@
 # CONCLUSION(工作稿)— 天气做市项目最终结论
 
+> **2026-10-28 18:xx CST 第十五轮：真正双边 merge-first 的 edge ladder：**
+> 用已审计的 target-like 双边配对引擎复现旧 2c 基准（`--hedge-yes` 后
+> 420 fills / +$193.91 逐字段一致），再跑 clean-six：
+> **0c +$51.29（0.199c，4/6 正，maxDD $118.95）**、1c +$34.65、
+> 2c +$31.94、**3c +$145.04（0.952c，3/6 正，maxDD $73.94）**。
+> “不管 edge”不是立刻亏，但每单位只有 0.2c，且最好点也只有主候选
+> **+$1,322.50 / 6.939c / 5/6** 的约 11%。把 0c 放大到 size250 后，
+> b15 看似 +$280，clean-six 实际 **-$1,364.33（2/6 正，maxDD $655.11，
+> 残腿结算 -$1,520.56，merge/buy 仅 11.4%）**——放大的是裸腿风险，
+> 不是 merge。所有 30 个新 payload 通过 `audit_replay.py`（30/30，0 errors）。
+> **不晋级 pair engine、不改 `b250_atcap3c`、不重启 PID 73832、不上真钱。**
+> 证据：`data/research/end_horizon/pair_engine_ladder_2026-10-28/`。
+
 > **2026-10-28 parity 工具修正：** `refresh_paper_live_parity.py` 原先用
 > `--profile b` 检查 atcap paper，会拿 s150 计划对比 low250 状态，产生
 > 36 vs 41 的假 mismatch。现在脚本从 `--state-dir` 自动推断 profile，显式
