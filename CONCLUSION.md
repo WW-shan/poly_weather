@@ -10,8 +10,9 @@
 > 不是账户回撤。赢腿和输腿都入账；输腿按 payout=0 记全额剩余成本亏损，
 > 不是只记赢单。缺失或晚于 cutoff 的结算保持 unresolved，浮亏不入账。
 > 其中 `settlement_maxdd` 只含最终 settle，`realized_maxdd` 还含已完成
-> merge/flatten；正式 forward gate 的 `cashDD` 与后者同口径，盘口
-> `maxDD` 仅作流动性诊断。本文下面所有旧 `maxDD` 数字都不再是主风险指标。
+> merge；正式 forward gate 的 `cashDD` 另外还含 flatten（回放 payload
+> 没有 SELL/flatten 时两者等价）。盘口 `maxDD` 仅作流动性诊断。本文下面
+> 所有旧 `maxDD` 数字都不再是主风险指标。
 > 8,416 个条件的 Gamma/cache/closedTime/replay 审计 0 errors；连续账户
 > /重叠资金仍需 carry 回放。策略仍 **NO-GO**。证据：
 > `data/research/end_horizon/realized_drawdown_2026-10-29/`。

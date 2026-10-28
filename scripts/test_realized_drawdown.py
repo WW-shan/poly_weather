@@ -87,6 +87,22 @@ def test_final_settlement_losses_are_booked_on_either_leg():
     assert result['unresolved_cost'] == 0.0
 
 
+def test_mark_to_market_loss_never_enters_realized_drawdown():
+    """Open-position marks are not cash and must not affect the risk curve."""
+    payload = _payload()
+    payload['summary'].update(
+        maxdd_mkt=999.0, total=-999.0, eq_mkt_end=-999.0,
+        mark_pnl=-999.0, maxdd_mkt_frac=0.999)
+
+    result = rd.summarize_payload(
+        payload, {'a': 200.0, 'b': 100.0}, cutoff=300.0)
+
+    assert result['realized_total'] == pytest.approx(-5.5)
+    assert result['realized_maxdd'] == pytest.approx(8.0)
+    assert result['settlement_maxdd'] == pytest.approx(8.0)
+    assert result['unresolved_cost'] == pytest.approx(9.0)
+
+
 def test_missing_resolution_time_is_unresolved_not_a_zero_win():
     payload = _payload()
     result = rd.summarize_payload(payload, {}, cutoff=300.0)
