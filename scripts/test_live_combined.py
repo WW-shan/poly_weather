@@ -984,6 +984,61 @@ def test_live_settlement_read_runs_every_cycle_but_redeem_is_rate_limited(
 
 
 @_isolated_runtime_config
+def test_settlement_read_failure_blocks_next_placement_until_recovery(
+        monkeypatch, tmp_path):
+    cfg = lc.configure_profile(p.CAP1000_ATCAP3C)
+    ledger = live_ledger.LiveLedger(tmp_path / 'ledger.jsonl',
+                                    wallet='0xwallet', profile='cap1000_atcap3c')
+    placed, settle_calls = [], []
+
+    class Loader:
+        def load(self, _st):
+            return {}, {'_end': {}}, {}, {}, {}
+
+    def snapshot(client, ledger=None, cycle=None, phase='start', record=True):
+        if ledger is not None:
+            ledger.record_position_snapshot([], cycle=cycle, phase=phase)
+        return dict(positions=[], open_orders=[], balance=1_000_000,
+                    collateral_usd=1000.0)
+
+    def settle(*a, **k):
+        settle_calls.append(1)
+        if len(settle_calls) == 1:
+            raise RuntimeError('settlement listing unavailable')
+        return {}
+
+    monkeypatch.setattr(live, 'process_fill_batch', lambda *a, **k: dict(
+        fills=[], pending=[], failed=[], protected=True, ledger_error=None))
+    monkeypatch.setattr(live, '_funder', lambda _c: '0xwallet')
+    monkeypatch.setattr(live, 'collect_account_snapshot', snapshot)
+    monkeypatch.setattr(live, 'inventory_from_positions', lambda *a, **k: {})
+    monkeypatch.setattr(live, 'merge_complete_sets', lambda *a, **k: 0)
+    monkeypatch.setattr(live, 'reconcile',
+                        lambda *a, **k: placed.append(1) or 0)
+    monkeypatch.setattr(live, 'redeem_resolved', lambda *a, **k: 0)
+    monkeypatch.setattr(live, 'record_live_settlements', settle)
+    monkeypatch.setattr(p, 'build_intents', lambda *a, **k: _empty_out())
+    st = dict(cycle=0, positions={}, _end={}, _books_last={},
+              quote_meta={}, quoted_tokens=[], tok_pairs={})
+    try:
+        lc.run_cycle(None, True, st, loader=Loader(), cfg=cfg,
+                     do_merge=False, do_redeem=False, ledger=ledger)
+    except RuntimeError as exc:
+        assert 'settlement listing' in str(exc)
+    else:
+        raise AssertionError('settlement failure did not abort the cycle')
+    assert st['_settlement_read_failed']
+    out = lc.run_cycle(None, True, st, loader=Loader(), cfg=cfg,
+                       do_merge=False, do_redeem=False, ledger=ledger)
+    assert out['pending_block'] is True
+    assert placed == [1], placed  # first cycle placed; blocked cycle did not
+    assert '_settlement_read_failed' not in st
+    lc.run_cycle(None, True, st, loader=Loader(), cfg=cfg,
+                 do_merge=False, do_redeem=False, ledger=ledger)
+    assert placed == [1, 1], placed
+
+
+@_isolated_runtime_config
 def test_live_merge_cancels_condition_orders_first(monkeypatch):
     """The combined live path must cancel pre-merge quotes before the tx."""
     cfg = lc.configure_profile(p.B)

@@ -24,6 +24,7 @@ orders are disabled by default and require all operator gates below.
 - merge complete sets before new quoting, with pre-merge cancellation;
 - record final settlements every cycle and redeem resolved positions after
   quoting; redeem transactions remain rate-limited, matching paper ordering;
+  a failed settlement read blocks new quotes until a later read succeeds;
 - final settlement books `REDEEMABLE` shares at exactly 1.0/share and
   `REDEEMABLE_LOST` at zero; it never uses an order-book mark or the data API's
   transient `current_value` as final cash P&L;

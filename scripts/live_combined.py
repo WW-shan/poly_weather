@@ -410,6 +410,7 @@ def run_cycle(client, live_mode, st, ctx=None, loader=None, cfg=None,
     st['cycle'] = int(st.get('cycle') or 0) + 1
     pending_block = False
     pending_reason = None
+    accounting_block = bool(st.get('_settlement_read_failed', False))
     cooldown = int(st.pop('_pending_recovery_cooldown', 0) or 0)
     pending_before = (live_ledger.pending_transactions(ledger)
                       if ledger is not None else [])
@@ -438,6 +439,12 @@ def run_cycle(client, live_mode, st, ctx=None, loader=None, cfg=None,
             ledger.append('pending_transaction_guard',
                           dict(pending=[], recovered=0, cooldown=cooldown),
                           cycle=st['cycle'])
+    elif accounting_block:
+        pending_block = True
+        pending_reason = 'previous settlement read failed'
+        print('  placement skipped: previous settlement read failed', flush=True)
+        if ledger is not None:
+            ledger.append('settlement_read_guard', cycle=st['cycle'])
     if not live_mode and dry_state_dir:
         # Refresh before inventory is consumed.  The source is the paper
         # desk's atomic state file, not a startup-only snapshot.
@@ -567,8 +574,13 @@ def run_cycle(client, live_mode, st, ctx=None, loader=None, cfg=None,
     # because it sends an on-chain transaction, but the accounting read must
     # not wait 40 cycles or live P&L/inventory would diverge from paper.
     if live_mode and ledger is not None:
-        live.record_live_settlements(
-            client, ledger, cycle=st['cycle'], tokens=managed)
+        try:
+            live.record_live_settlements(
+                client, ledger, cycle=st['cycle'], tokens=managed)
+            st.pop('_settlement_read_failed', None)
+        except Exception as exc:
+            st['_settlement_read_failed'] = f'{type(exc).__name__}: {exc}'
+            raise
     # Paper settles AFTER its quote cycle; redeeming before the quote plan
     # makes the live desk pause on a slow on-chain transaction and use a
     # different inventory snapshot.  Keep the same order here: quote/reconcile
