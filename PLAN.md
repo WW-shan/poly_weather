@@ -3056,6 +3056,30 @@ coverage=1.0；2x 基线 **-$105.96**、0.92 **-$84.05**、0.90
 **不改变主候选、不重启 PID 73832；qmax92 只进 120h 后 watchlist。**
 证据：`q_premium_2026-10-28/`。
 
+### 真 merge-primary + completion-order 修正：否决
+
+按“先 0 edge 跑通 merge，再加 edge”重做双边报价 + taker 补腿。先修复
+`pair_shadow_replay.complete_naked` 的顺序 bug：旧实现先处理本周期未来
+30s 成交、再以 `ts=t` 补腿，可能使用同周期刚获得的库存；现已改为
+`merge -> complete -> merge -> maker prints -> merge`，审计同步修复
+completion batch 的 merge/峰值/权益曲线顺序。旧 payload 全部隔离到
+`data/research/_quarantine_2026-10-28/`。
+
+clean-six 2x size20（扣天气 taker fee）：0c **-$193.67 / -0.234c /
+2-of-6**，merge/buy **48.6%**、买入额回收 **97.2%**；1c -$274.80；
+2c **+$94.06 / 0.316c / 4-of-6 / maxDD $91.75**；3c -$89.88。2c 的
+95% CI 跨零，与 0c 的配对差也跨零。4x 2c 费后 **+$40.34 / 0.219c /
+3-of-6**；b15 size 5/20/50/100/250 费后为
++$32.0/+$73.1/+$26.0/+$11.1/-$68.9，size20
+最佳。OOS b22 干净 +$87.08/2.256c，b23 覆盖 79.6%、未决 $234.24，
+严格下界 -$176.96，不能算通过。
+
+对比主候选 `b250_atcap3c` 2x **+$1,322.50 / 6.939c / 5-of-6 /
+ROI 8.642%**：merge-primary 2c 费后只有 +$94.06 / 0.316c / 4-of-6 /
+ROI 0.593%。41/41 payload 审计 0 errors，全量测试 681 passed。
+**不晋级、不改主参数、不重启 PID 73832、不上真钱。** 证据：
+`data/research/end_horizon/merge_primary_2026-10-28/`。
+
 ## 之后要做（按顺序）
 
 1. [ ] 等 72h gate `2026-10-30T15:26:42Z` 和 120h gate

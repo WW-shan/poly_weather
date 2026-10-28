@@ -20837,6 +20837,14 @@ yes24、hold delay、cap fraction、continuous carry 和 sell-exit sleeve。
 
 ## 570. Cheap-YES 完成率差距来自 taker 补腿，但费用后仍不足（2026-10-28 13:xx CST）
 
+> **2026-10-28 22:xx 修正（以此为准）：** 本节最初的 payload 走了
+> `complete_naked` 的同周期库存 look-ahead，旧数字（c98 2× +$8.84 /
+> 费用后 +$4.39 / 0.117c）已隔离到
+> `data/research/_quarantine_2026-10-28/cheap_yes_execution_pre_completion_order_fix/`。
+> 修复 completion 顺序后，c98 2× 为 no-fee **+$6.26**、费用后
+> **+$1.42 / 0.034c**；c99 2× 费用后 **-$4.35**；c98 4× 费用后
+> **+$1.10 / 0.027c**。结论方向不变，但余量比旧结果更薄。
+
 第 569 节确认目标 cheap-YES 的条件完成率约 **83–85%**，而我们的
 maker-only at-cap 只有 **13%**。本轮只问一个问题：这个差距是否来自
 目标使用 taker 补腿；如果是，补腿后的费用后收益是否值得新增 sleeve。
@@ -20855,13 +20863,13 @@ maker-only at-cap 只有 **13%**。本轮只问一个问题：这个差距是否
 
 | variant | queue | fills | buy$ | merged/buy | merge$ | settle$ | total$ | condition completion | taker fee | net after fee | net edge |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| taker c98 | 2× | 843 | 1,509.09 | 40.0% | +41.77 | −32.93 | **+8.84** | **65.1%** | −4.45 | **+4.39** | **0.117c** |
-| taker c99 | 2× | 961 | 1,800.64 | 42.1% | +33.53 | −29.13 | **+4.40** | **72.8%** | −5.48 | **−1.08** | **−0.025c** |
-| taker c98 | 4× | 834 | 1,488.55 | 40.0% | +40.50 | −32.19 | **+8.31** | **64.8%** | −4.37 | **+3.94** | **0.107c** |
+| taker c98 | 2× | 925 | 1,648.06 | 39.5% | +45.79 | −39.53 | **+6.26** | **63.8%** | −4.84 | **+1.42** | **0.034c** |
+| taker c99 | 2× | 1,054 | 1,965.17 | 41.6% | +36.60 | −35.01 | **+1.59** | **70.9%** | −5.94 | **−4.35** | **−0.093c** |
+| taker c98 | 4× | 915 | 1,627.40 | 39.5% | +44.52 | −38.67 | **+5.86** | **63.7%** | −4.76 | **+1.10** | **0.027c** |
 
 taker completion 确实把条件完成率从 **13%** 拉到 **65–73%**，但
-c98 在 2×/4× 都只有费用后 **+$4.39 / +$3.94**，约 **0.11c/share**；
-c99 完成率更高（72.8%），但费用后 **−$1.08**。更多 merge 来自更高
+c98 在 2×/4× 都只有费用后 **+$1.42 / +$1.10**，约 **0.03c/share**；
+c99 完成率更高（70.9%），但费用后 **−$4.35**。更多 merge 来自更高
 补腿价格，费用和 pair cost 会把增量吃掉。
 
 ### 570.2 目标差距不只在补腿价格
@@ -20874,7 +20882,7 @@ c99 完成率更高（72.8%），但费用后 **−$1.08**。更多 merge 来自
 
 因此 taker completion 只解释了“完成率”差距，没有解释目标的收益差距：
 目标 cheap-YES 参考切片约 **+$429.59 / 4.341c**，我们的 c98 费用后
-只有 **0.117c**。目标的正收益仍主要是“重复累积 + winner 选择 − 残腿
+只有 **0.034c**。目标的正收益仍主要是“重复累积 + winner 选择 − 残腿
 成本”，不是无风险 merge。
 
 ### 570.3 审计与代码修正
@@ -20885,8 +20893,9 @@ c99 完成率更高（72.8%），但费用后 **−$1.08**。更多 merge 来自
 - `audit_replay.py` 现在对 `cause=completion` 不要求 tape print
   provenance，但仍检查 quote book、ask、age、cycle 和价格；这是正确的，
   因为 completion 是 taker lift，不是 maker print。
-- 三份 payload 独立审计 **3/3 OK、0 errors**；定向回归
-  `test_audit_replay.py` + `test_pair_replay_queue.py` **122 passed**。
+- 三份 post-fix payload 独立审计 **3/3 OK、0 errors**；定向回归
+  `test_audit_replay.py` + `test_pair_replay_queue.py` **129 passed**；
+  全量 **681 passed**。
 - 另做了两个 5 档 ladder + taker 诊断（双边/单边），但独立审计分别发现
   pair-cap violation / max-event mismatch，payload 已删除，不能作为
   收益证据。
@@ -20894,7 +20903,7 @@ c99 完成率更高（72.8%），但费用后 **−$1.08**。更多 merge 来自
 ### 570.4 决策
 
 **不新增 cheap-YES taker-completion sleeve，不改 paper/live 配置。**
-完成率差距已经解释，但费用后收益只有 0.1c 量级，远低于主候选；目标
+完成率差距已经解释，但费用后收益只有 0.03c 量级，远低于主候选；目标
 真正的优势是重复累积和 residual 选腿，不是“点一下 merge”。
 
 主候选仍是 **low85 at-cap 3c（`b250_atcap3c`）**；继续等 72h/120h
@@ -21317,3 +21326,53 @@ open 快照里），并要求 `curPrice` 严格为 0/1：
 **决策：主候选保持 `b250_atcap3c`，不改 q_max_leg、不重启 PID 73832。
 0.92 只作为 120h 后的换手效率 watchlist；0.90 只作为低回撤对照。**
 证据：`data/research/end_horizon/q_premium_2026-10-28/`。
+
+## 581. 真 merge-primary：先 0c 跑通 merge，再加 edge；并修复 completion 顺序（2026-10-28）
+
+### 581.1 顺序 bug
+
+旧 `complete_naked` 在回放中先处理 `[t, t+cycle)` 的 maker prints，再以
+`ts=t` 执行补腿。这既可能使用同周期刚成交的库存，也会让补腿时间戳早于
+它依赖的 maker fill，审计按时间重建时出现配对越界/成本差异。
+
+修复后顺序与 live 一致：**merge 旧库存 → 在 t 的盘口补腿 → merge 补腿
+batch → 处理本周期 maker prints → 再 merge → mark**。`audit_replay.py`
+同步修复：completion batch 作为一个瞬时库存峰值，补腿后先 merge 再检查
+后续 maker fill；权益曲线也按 completion 先、maker 后重建。旧 payload
+隔离在 `data/research/_quarantine_2026-10-28/`，不作证据。
+
+### 581.2 结果
+
+双边报价 + 被动 YES hedge + 对手盘 taker 补腿，clean-six 2x、size20。
+下表同时给出 no-fee 和扣天气 taker fee 后的结果：
+
+| edge | total no-fee | taker fee | net after fee | net edge | merge P&L | residual P&L | merge/buy | 正窗 | maxDD |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 0c | -$26.36 | -$167.31 | **-$193.67** | **-0.234c** | +$26.61 | -$52.98 | **48.6%** | 2/6 | $48.81 |
+| 1c | -$237.35 | -$37.44 | -$274.80 | -0.768c | +$227.64 | -$465.00 | 32.4% | 2/6 | $190.61 |
+| **2c** | **+$124.34** | **-$30.28** | **+$94.06** | **0.316c** | +$266.10 | -$141.76 | 29.4% | **4/6** | **$91.75** |
+| 3c | -$73.46 | -$16.43 | -$89.88 | -0.439c | +$198.52 | -$271.98 | 24.8% | 3/6 | $96.40 |
+
+0c 把 **48.6%** 的买入股数配成 merge、回收 **97.2%** 买入额，但平均
+pair cost 约 $1.00，merge 只是在回收本金；残腿结算 -$52.98 使其净亏。
+2c 是唯一正聚合点，但费后 95% 均值 CI **[-$59.82,+$91.17]**、与 0c 的
+配对差 CI **[-$63.34,+$113.58]** 都跨零，不是稳定 alpha。
+
+4x FIFO 2c 费后：**+$40.34 / 0.219c / 3-of-6 / maxDD $74.40**。b15 size
+5/20/50/100/250 费后：+$31.96/+$73.10/+$25.95/+$11.07/-$68.90；size20
+最佳，放大只放大残腿风险。OOS b22 干净 **+$87.08 / 2.256c**；b23
+覆盖 79.6%、未决 $234.24，严格下界 **-$176.96**，不能算通过。
+
+### 581.3 对比与决策
+
+主候选 `b250_atcap3c` 2x：**+$1,322.50 / 6.939c / 5-of-6 / ROI 8.642% /
+maxDD $427.42**。merge-primary 2c 费后：**+$94.06 / 0.316c / 4-of-6 /
+ROI 0.593% / maxDD $91.75**。merge 的低回撤是真的，但单位 edge 只有
+约 5%、总收益约 7%；4x 下同样远低于主候选。
+
+**决策：不晋级 merge-primary，不改 `b250_atcap3c`，不重启 PID 73832，
+不上真钱。** 41/41 payload 独立审计 0 errors；全量测试 681 passed。
+同一 completion-order 修复也把 cheap-YES taker 实验的费用后最好结果从
+旧的 +$4.39 降到 **+$1.42 / 0.034c**，方向不变但余量更薄；旧 payload
+已隔离。证据：`cheap_yes_execution_2026-10-28/`。
+证据：`data/research/end_horizon/merge_primary_2026-10-28/`。

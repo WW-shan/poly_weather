@@ -1,5 +1,19 @@
 # Time-to-end replay (2026-10-23)
 
+> **2026-10-28 sleeve isolation (new risk-first candidate):** with the exact
+> current config, clean-six 2x separates sharply: q-only **+$326.68 / 3.337c /
+> 4-of-6**, low-only s250 **+$1,035.84 / 10.716c / 6-of-6 / maxDD $187.64**,
+> combined **+$1,322.50 / 6.939c / 5-of-6 / maxDD $427.42**.  At 4x, low-only
+> is **+$910.69 / 13.080c / 6-of-6** versus combined **+$1,021.12 / 7.742c /
+> 6-of-6 / maxDD $386.85**.  On clean-six+b22+b23+settled-b24, low-only is
+> **9/9 positive at both 2x and 4x**: 2x **+$1,379.30 / 10.591c**, 4x
+> **+$1,225.95 / 13.045c**; combined 4x is +$1,250.69 / 7.057c / 8-of-9 /
+> maxDD $421.05.  Low-only s250 is now an independent paper arm (PID 61802,
+> q disabled, $5K, 2x); it had 0 quotes at cycle 7 because no qualifying
+> low-band touch, so it has no forward result yet.  Core+b24 audit **32/32,
+> 0 errors**.  Keep PID 73832 and `b250_atcap3c` unchanged; no real money.
+> See `sleeve_isolation_2026-10-28/`.
+
 > **2026-10-28 q high-band / tail audit (watchlist only):** the refreshed
 > target closed book still supports the band.  Recent clean single-leg NO
 > 0.90–0.95 is **+$293.90 / +7.198c** (63 rows); the new-only delta is
@@ -102,12 +116,21 @@
 > remains NO-GO for real money.
 
 > **2026-10-28 cheap-YES execution diagnostic (rejected):** allowing
-> taker completion lifts condition completion from 13% to 65-73%, but after
-> the weather taker fee the best c98 variant is only +$4.39 over six days
-> (0.117c/share); c99 is negative.  Target's cheap-YES edge also depends on
+> taker completion lifts condition completion from 13% to 64-71%, but after
+> the weather taker fee the best c98 variant is only +$1.42 over six days
+> (0.034c/share); c99 is negative.  Target's cheap-YES edge also depends on
 > repeated accumulation (median ~8 YES and ~8 NO buys per condition) and
 > residual selection, which our one-shot 5-share quote does not replicate.
-> See `cheap_yes_execution_2026-10-28/`.
+> The pre-fix completion payloads are quarantined.  See
+> `cheap_yes_execution_2026-10-28/`.
+
+> **2026-10-28 true merge-primary (rejected):** after fixing completion
+> ordering, pure 0c both-side merge completes 48.6% of shares and recovers
+> 97.2% of buy notional, but loses -$193.67 after taker fees.  The edge
+> ladder is non-monotonic: 1c -$274.80, 2c +$94.06 (0.316c, 4-of-6), 3c
+> -$89.88; 2c's CI crosses zero.  4x FIFO and size scaling are worse.  The current
+> `b250_atcap3c` remains far ahead.  See
+> `merge_primary_2026-10-28/`.
 
 > **2026-10-28 target 30-42h transfer test (rejected):** target NO-first
 > 30-42h looks positive (+$507.59), but pair lock is only +$189.89 and

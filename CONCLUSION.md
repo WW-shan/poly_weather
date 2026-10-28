@@ -1,5 +1,46 @@
 # CONCLUSION(工作稿)— 天气做市项目最终结论
 
+> **2026-10-28 22:xx CST 第十八轮：真 merge-primary（先 0c，再逐步加 edge）：**
+> 按“先把 merge 跑通、不要一开始卡高 edge”的要求，用双边报价 +
+> 被动 YES hedge + 对手盘 taker 补腿重做。先发现并修复了一个回测顺序
+> bug：`complete_naked` 原先在处理本周期未来 30s 成交之后才补腿，可能
+> 使用同周期刚成交的库存；现已改成“先补腿并 merge，再处理本周期 maker
+> 成交”，审计也按同一顺序重建。修复前 payload 已隔离到
+> `data/research/_quarantine_2026-10-28/`。
+>
+> clean-six 2x size20（以下均扣天气 taker fee）：0c **-$193.67 /
+> -0.234c / 2-of-6**（no-fee -$26.36，fee -$167.31），但
+> merge/buy 达 **48.6%**、买入额回收 **97.2%**，merge +$26.61 被残腿
+> -$52.98 吃掉——**merge 能回收资本，不单独产生利润**。edge ladder：
+> 1c **-$274.80**、2c **+$94.06 / 0.316c / 4-of-6 / maxDD $91.75**、
+> 3c **-$89.88**；2c 是峰值但费后 95% CI **[-$60,+$91]** 跨零，和 0c 的
+> 配对差也跨零。4x 2c 费后只有 **+$40.34 / 0.219c / 3-of-6**；b15 size
+> 5/20/50/100/250 费后为 **+$32.0/+$73.1/+$26.0/+$11.1/-$68.9**，size20
+> 最好，放大只放大残腿风险。OOS b22 干净 **+$87.08 / 2.256c**，
+> b23 覆盖仅 79.6%、未决成本 $234.24，严格下界 -$176.96，不能算通过。
+>
+> 对比主候选 `b250_atcap3c` 2x：**+$1,322.50 / 6.939c / 5-of-6 /
+> ROI 8.642%**；merge-primary 2c 费后只有 +$94.06 / 0.316c / 4-of-6 /
+> ROI 0.593%。它的 maxDD 更低（$91.75 vs $427.42），但单位 edge 只剩
+> 约 5%、总收益约 7%。41/41 payload 独立审计 0 errors，全量测试 680
+> passed。**不晋级 merge-primary，不改 `b250_atcap3c`，不重启 PID
+> 73832，不上真钱。** 证据：
+> `data/research/end_horizon/merge_primary_2026-10-28/`。
+
+> **2026-10-28 21:xx CST 第十七轮：sleeve 隔离发现 low-only 风险优先候选：**
+> 完全同参数隔离后，clean-six 2x：q-only **+$326.68 / 3.337c / 4/6**；
+> low-only s250 **+$1,035.84 / 10.716c / 6/6 / maxDD $187.64**；
+> 组合 **+$1,322.50 / 6.939c / 5/6 / maxDD $427.42**。4x 低带
+> **+$910.69 / 13.080c / 6/6**，组合 +$1,021.12 / 7.742c / 6/6 /
+> maxDD $386.85。把 clean-six、b22、b23、补全 b24 合起来，low-only
+> 2x **+$1,379.30 / 10.591c / 9/9**、4x **+$1,225.95 / 13.045c /
+> 9/9 / maxDD $187.64**；组合 4x +$1,250.69 / 7.057c / 8/9 /
+> maxDD $421.05。低带才是机械 edge 源，q sleeve 主要增加绝对容量但
+> 稀释单位 edge、放大回撤。已启动独立 paper arm（PID 61802，q 关闭，
+> low250 3c，$5K，2x），cycle 7 仍 0 quote，尚无前向结果；PID 73832
+> 和 `b250_atcap3c` 不动，不上真钱。审计 32/32、0 errors。证据：
+> `data/research/end_horizon/sleeve_isolation_2026-10-28/`。
+
 > **2026-10-28 19:xx CST 第十六轮：q 高价带 / 尾部复核：**
 > 先用刷新后的 target closed 做 clean single-leg NO（严格 0/1 结算值，
 > 不用被 MERGE/CONVERSION 污染的 realizedPnl）：近期 0.90–0.95
@@ -105,13 +146,15 @@
 
 > **2026-10-28 13:xx CST cheap-YES 执行诊断（否决）：** 目标 cheap-YES
 > 条件完成率约 **83–85%**，我们 maker-only at-cap 只有 **13%**。允许
-> taker 补腿后完成率升到 **65–73%**，但按天气 taker fee
+> taker 补腿后完成率升到 **64–71%**，但按天气 taker fee
 > `0.05 * p * (1-p) * notional` 扣费后，c98 2×/4× 只有
-> **+$4.39 / +$3.94**（约 **0.11c/share**），c99 为 **−$1.08**。
+> **+$1.42 / +$1.10**（约 **0.03c/share**），c99 为 **−$4.35**。
+> 注：旧版 +$4.39 含 completion 同周期库存 look-ahead，已隔离；
+> 这里是 post-fix 数字。
 > 目标真正的差距还在重复累积（中位约 8 笔 YES + 8 笔 NO/条件、47/44 股）
 > 和 residual 选腿，不是 merge 按钮。**不新增 cheap-YES taker sleeve，
 > 不改 paper/live 配置。** 3/3 payload 独立审计 0 errors，定向回归
-> 122 passed；证据：
+> 129 passed、全量 681 passed；证据：
 > `data/research/end_horizon/cheap_yes_execution_2026-10-28/`。
 
 > **2026-10-28 13:xx CST 目标 30–42h 信号迁移检验（否决）：** 目标

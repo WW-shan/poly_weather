@@ -1,0 +1,9 @@
+window 2026-10-18T12:00:00Z .. 2026-10-24T12:00:00Z: 2,426,342 books, 314,152 prints, 7,091 highest conds
+
+h8s5_ym0.05_i1: fills=1,054 buy=$1,965 sh=4,686 NO$=90.8% merged=1,949 merge/buy=41.6% pc=0.9890
+  REALIZED merge=$37 settle=$-35 total=$2 roi=+0.08% closed=$1,963 closed_cov=99.9% unresolved=$2
+  mark=$0 mark_total=$2 mark_per_buy=+0.00% resid=293sh/$21 maxinv=$43 maxevent=$10 events=244 cash=$7,499 mincash=$7,474 pos=409
+  event_net=$2 top1%=14 max=$5 min=$-1 neg=113/242
+  residual YES=293sh/$21 NO=0sh/$0; coverage=95.7% mark YES=$0 NO=$0; settle YES=$-35 NO=$0
+  wrote data/research/end_horizon/cheap_yes_execution_2026-10-28/taker_c99_2x.json
+  pc bins: .95-.98:n=84,sh=389,lock=$12 .98-1:n=344,sh=1489,lock=$19 <.95:n=15,sh=71,lock=$6
