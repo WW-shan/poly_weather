@@ -503,11 +503,23 @@ class LiveLedger:
                           *, cycle=None):
         cost = _number(cost)
         payout = _number(payout)
+        rows = [normalize_position(row) for row in positions]
+        rows.sort(key=lambda row: json.dumps(row, sort_keys=True,
+                                             separators=(',', ':')))
+        fingerprint_rows = [dict(
+            asset_id=row.get('asset_id'), condition_id=row.get('condition_id'),
+            outcome=row.get('outcome'), size=row.get('size'),
+            avg_price=row.get('avg_price'), entry_cost=row.get('entry_cost'))
+            for row in rows]
+        snapshot = json.dumps(
+            dict(cost=cost, payout=payout, positions=fingerprint_rows),
+            sort_keys=True, separators=(',', ':'))
+        fingerprint = hashlib.sha256(snapshot.encode('utf-8')).hexdigest()[:16]
         data = dict(condition_id=str(condition_id), cost=cost, payout=payout,
                     pnl=payout - cost,
-                    positions=[normalize_position(row) for row in positions])
+                    positions=rows)
         return self.append('settlement', data, cycle=cycle,
-                           key=('settlement', str(condition_id)))
+                           key=('settlement', str(condition_id), fingerprint))
 
     @_synchronized
     def recover_state(self, state):
@@ -673,13 +685,29 @@ def reconcile_pending_transactions(ledger, activities, *, cycle=None):
         matches = [row for row in by_tx.get(tx, ())
                    if row.get('activity_type') == expected]
         if tx and matches:
+            activity_amount = next(
+                (row.get('amount') for row in matches
+                 if _number(row.get('amount')) > 0), None)
+            extra = dict(item.get('extra') or {},
+                         recovered_from='wallet_activity',
+                         activity_type=expected)
+            confirmed_amount = item.get('amount')
+            if activity_amount is not None:
+                confirmed_amount = _number(activity_amount)
+                extra['actual_amount'] = confirmed_amount
+                extra['amount_source'] = 'wallet_activity'
+                if item['kind'] == 'merge':
+                    try:
+                        extra['actual_pnl'] = confirmed_amount * (
+                            1.0 - float(extra['yes_avg'])
+                            - float(extra['no_avg']))
+                        extra['actual_pnl_basis'] = 'wallet_mergeable_avg'
+                    except (KeyError, TypeError, ValueError):
+                        pass
             ledger.record_transaction(
                 item['kind'] + '_confirmed',
                 condition_id=item.get('condition_id'), tx_hash=tx,
-                amount=item.get('amount'), cycle=cycle,
-                extra=dict(item.get('extra') or {},
-                           recovered_from='wallet_activity',
-                           activity_type=expected))
+                amount=confirmed_amount, cycle=cycle, extra=extra)
             reconciled.append(dict(item, activity_type=expected))
         else:
             remaining.append(item)
@@ -780,6 +808,27 @@ def audit_live(ledger, *, positions, trades, open_orders=None, activities=None,
         activities = list(activities)
     activity_rows = [normalize_activity(row) for row in (activities or ())]
     activity_txs = {row['tx_hash'] for row in activity_rows if row['tx_hash']}
+    known_conditions = set()
+    ledger_txs = set()
+    for event in ledger.events():
+        data = event.get('data') or {}
+        cond = data.get('condition_id')
+        if cond:
+            known_conditions.add(str(cond).lower())
+        if event.get('kind', '').startswith(('merge_', 'redeem_')):
+            tx = data.get('tx_hash')
+            if tx:
+                ledger_txs.add(tx)
+    if activities is not None:
+        for row in activity_rows:
+            if row['activity_type'] not in ('MERGE', 'REDEEM'):
+                continue
+            cond = str(row.get('condition_id') or '').lower()
+            tx = row.get('tx_hash')
+            if cond and tx and cond in known_conditions and tx not in ledger_txs:
+                errors.append(
+                    f"wallet {row['activity_type']} activity missing from ledger: "
+                    f'{tx} {cond}')
     recovered_pending = []
     if recover_pending and activities is not None:
         recovered_pending = reconcile_pending_transactions(
@@ -807,11 +856,25 @@ def audit_live(ledger, *, positions, trades, open_orders=None, activities=None,
     settlements = ledger.events('settlement')
     merge_confirmed = ledger.events('merge_confirmed')
     sells = ledger.events('sell_realized')
+    latest_settlements = {}
+    for event in settlements:
+        data = event.get('data') or {}
+        latest_settlements[str(data.get('condition_id')
+                               or event.get('event_id'))] = event
+    merge_actual = [((event.get('data') or {}).get('extra') or {})
+                    for event in merge_confirmed]
+    merge_actual_pnls = [_number(extra.get('actual_pnl'))
+                         for extra in merge_actual if 'actual_pnl' in extra]
     realized = dict(
-        settlement_count=len(settlements),
+        settlement_count=len(latest_settlements),
         settled_pnl=sum(_number((event.get('data') or {}).get('pnl'))
-                        for event in settlements),
+                        for event in latest_settlements.values()),
         merge_count=len(merge_confirmed),
+        merge_actual_count=len(merge_actual_pnls),
+        merge_actual_pnl=sum(merge_actual_pnls),
+        merge_pnl=sum(
+            _number(extra.get('actual_pnl', extra.get('expected_pnl')))
+            for extra in merge_actual),
         merge_estimated_pnl=sum(_number(
             ((event.get('data') or {}).get('extra') or {}).get('expected_pnl'))
             for event in merge_confirmed),
@@ -820,8 +883,9 @@ def audit_live(ledger, *, positions, trades, open_orders=None, activities=None,
                               for event in sells),
         sell_fee_estimate=sum(_number(
             (event.get('data') or {}).get('fee_estimate')) for event in sells),
-        note=('merge P&L is estimated from the pre-merge cost basis; sell P&L '
-              'is gross of the separately reported fee estimate'),
+        note=('merge P&L uses wallet activity when available and otherwise '
+              'falls back to the pre-merge cost basis; sell P&L is gross of '
+              'the separately reported fee estimate'),
     )
     return dict(ok=not errors, errors=errors, warnings=warnings,
                 counts=counts, realized=realized,

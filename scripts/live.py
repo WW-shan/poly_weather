@@ -1466,6 +1466,38 @@ def mergeable_conditions(client, user=None, tokens=None):
     return list(dict.fromkeys(conds))
 
 
+def mergeable_inventory(client, user=None, tokens=None):
+    """Exact MERGEABLE wallet rows -> quote-engine inventory shape.
+
+    ``merge_multiple_positions(amount='max')`` resolves the actual size from
+    on-chain balances.  Local OPEN inventory can be one API refresh behind, so
+    the ledger must prefer the exchange's MERGEABLE view for the amount and
+    cost basis used in merge P&L.  Conditions missing a usable YES/NO row stay
+    out of this map and are handled by the caller's local fallback.
+    """
+    user = user or _funder(client)
+    wanted = None if tokens is None else {str(token) for token in tokens if token}
+    out = {}
+    for row in sdk_items(client.list_positions(user=user, status='MERGEABLE',
+                                               page_size=100)):
+        cond = _g(row, 'condition_id', 'conditionId')
+        asset = _text_value(_g(row, 'asset_id', 'token_id', default=None))
+        outcome = str(_g(row, 'outcome', default='') or '').lower()
+        if not cond or outcome not in ('yes', 'no'):
+            continue
+        if wanted is not None and asset not in wanted:
+            continue
+        size = _num(_g(row, 'current_size', 'size', default=0.0))
+        avg = _num(_g(row, 'avg_price', 'avgPrice', default=0.0))
+        if size <= 0 or avg < 0:
+            continue
+        pos = out.setdefault(str(cond), dict(
+            yes=0.0, no=0.0, yes_cost=0.0, no_cost=0.0))
+        pos[outcome] += size
+        pos[outcome + '_cost'] += size * avg
+    return out
+
+
 def cancel_orders_for_conditions(client, conditions, ledger=None, cycle=None,
                                  reason='condition_cancel'):
     """Cancel resting orders on conditions that are about to be merged.
@@ -1568,8 +1600,28 @@ def _tx_hash(value):
     return _g(value, 'transaction_hash', 'tx_hash', default=None)
 
 
+def _activity_amount_for_tx(client, activity_type, tx, condition_id=None):
+    """Return the wallet-reported pUSD amount for one confirmed tx, if visible."""
+    if client is None or not tx:
+        return None
+    try:
+        kwargs = dict(activity_types=(activity_type,), page_size=100)
+        if condition_id:
+            kwargs['condition_id'] = condition_id
+        rows = sdk_items(client.list_activity(**kwargs))
+    except Exception:
+        return None
+    for row in rows:
+        row_tx = _text_value(_g(row, 'transaction_hash', 'tx_hash', default=None))
+        if row_tx != str(tx):
+            continue
+        amount = _num(_g(row, 'amount', 'usdc_size', default=0.0))
+        return amount if amount > 0 else None
+    return None
+
+
 def _record_tx_event(ledger, kind, condition_id, handle, cycle, amount=None,
-                     extra=None):
+                     extra=None, client=None):
     """Record submitted and (when available) confirmed transaction evidence."""
     if ledger is None:
         return _tx_hash(handle), False
@@ -1592,9 +1644,25 @@ def _record_tx_event(ledger, kind, condition_id, handle, cycle, amount=None,
               type(exc).__name__, str(exc)[:140])
         return submitted, False
     confirmed = _tx_hash(outcome) or submitted
+    event_amount = amount
+    event_extra = dict(extra or {})
+    actual = _activity_amount_for_tx(
+        client, kind.upper(), confirmed, condition_id=condition_id)
+    if actual is not None:
+        event_amount = actual
+        event_extra['actual_amount'] = actual
+        event_extra['amount_source'] = 'wallet_activity'
+        if kind == 'merge':
+            try:
+                event_extra['actual_pnl'] = actual * (
+                    1.0 - float(event_extra['yes_avg'])
+                    - float(event_extra['no_avg']))
+                event_extra['actual_pnl_basis'] = 'wallet_mergeable_avg'
+            except (KeyError, TypeError, ValueError):
+                pass
     ledger.record_transaction(kind + '_confirmed', condition_id=condition_id,
-                              tx_hash=confirmed, amount=amount, cycle=cycle,
-                              extra=extra)
+                              tx_hash=confirmed, amount=event_amount, cycle=cycle,
+                              extra=event_extra)
     return confirmed, True
 
 
@@ -1604,7 +1672,9 @@ def merge_complete_sets(client, inv=None, cancel_first=False, ledger=None,
 
     The SDK resolves the right path per market (weather markets are neg-risk, so
     positions are wcol-collateralised and must go through the NegRiskAdapter).
-    Payout is USDC -- to keep trading you must ramp USDC back to pUSD.
+    Payout is pUSD, so the returned collateral is immediately usable for new
+    BUY orders.  The live cash guard still re-reads the on-chain pUSD balance
+    every cycle because settlement/finality can lag the CLOB fill.
 
     Two live-only hazards this avoids:
       * amounts are `"max"`, resolved by the SDK from ON-CHAIN ERC-1155 balances.
@@ -1614,10 +1684,19 @@ def merge_complete_sets(client, inv=None, cancel_first=False, ledger=None,
         whole batch (the batch API builds ONE relayer tx from all calls).
     """
     cands = []
+    mergeable_inv = {}
     try:
-        cands = mergeable_conditions(client, tokens=tokens)
+        mergeable_inv = mergeable_inventory(client, tokens=tokens)
+        cands = list(mergeable_inv)
     except Exception as e:
-        print("merge: MERGEABLE listing failed:", type(e).__name__, str(e)[:120])
+        print("merge: MERGEABLE inventory failed:", type(e).__name__, str(e)[:120])
+    if not cands:
+        # Fakes/older clients may expose only the condition listing.  Keep the
+        # existing wallet-view path, with local inventory supplying cost basis.
+        try:
+            cands = mergeable_conditions(client, tokens=tokens)
+        except Exception as e:
+            print("merge: MERGEABLE listing failed:", type(e).__name__, str(e)[:120])
     for cond, pos in (inv or {}).items():
         if not str(cond).startswith('0x'):
             continue
@@ -1642,7 +1721,8 @@ def merge_complete_sets(client, inv=None, cancel_first=False, ledger=None,
         expected = None
         merge_meta = {}
         try:
-            pos = (inv or {}).get(cond) or {}
+            pos = (mergeable_inv.get(cond)
+                   or (inv or {}).get(cond) or {})
             expected = min(float(pos.get('yes') or 0),
                            float(pos.get('no') or 0))
             yes_size = float(pos.get('yes') or 0)
@@ -1664,7 +1744,8 @@ def merge_complete_sets(client, inv=None, cancel_first=False, ledger=None,
             print(f"merge {cond[:14]} -> tx {getattr(h, 'transaction_hash', h)}")
             waitable = callable(getattr(h, 'wait', None))
             _tx, confirmed = _record_tx_event(
-                ledger, 'merge', cond, h, cycle, expected, extra=merge_meta)
+                ledger, 'merge', cond, h, cycle, expected, extra=merge_meta,
+                client=client)
             if waitable and not confirmed:
                 pending_cond = cond
             n += 1
@@ -1815,7 +1896,8 @@ def redeem_resolved(client, user=None, dry=False, ledger=None, cycle=None,
         try:
             h = client.redeem_positions(condition_id=cond)
             print(f"redeem {cond[:14]} -> tx {getattr(h, 'transaction_hash', h)}")
-            _record_tx_event(ledger, 'redeem', cond, h, cycle, _v)
+            _record_tx_event(ledger, 'redeem', cond, h, cycle, _v,
+                             client=client)
             n += 1
         except Exception as e:
             print(f"redeem error {cond[:14]}:", type(e).__name__, str(e)[:160])
@@ -2377,8 +2459,8 @@ def cmd_preflight(client):
         raw = float(_g(ba, 'balance', default=0) or 0)
         row("collateral (pUSD)", f"{raw/1e6:,.2f}  (raw {raw:g})", raw > 0)
         if raw <= 0:
-            print("        -> fix: ramp USDC -> pUSD on polymarket.com (pUSD cannot be")
-            print("           wrapped by users; the WRAPPER_ROLE is Polymarket's).")
+            print("        -> fund the wallet or wrap USDC.e -> pUSD via")
+            print("           CollateralOnramp before expecting new BUY quotes.")
     except Exception as e:
         row("collateral (pUSD)", f"ERROR {type(e).__name__}: {str(e)[:80]}", False)
 

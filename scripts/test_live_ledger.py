@@ -427,6 +427,37 @@ def test_merge_and_redeem_record_intent_submit_confirm():
         assert settlements['0xlost']['pnl'] == -2.0
 
 
+def test_merge_uses_wallet_mergeable_size_for_ledger_pnl():
+    with tempfile.TemporaryDirectory() as td:
+        ledger = ll.LiveLedger(os.path.join(td, 'ledger.jsonl'),
+                               wallet='0xw', profile='p')
+
+        class Client:
+            wallet = '0xw'
+
+            def list_positions(self, *, status=None, **kw):
+                if status == 'MERGEABLE':
+                    return [
+                        dict(condition_id='0xc', asset_id='TY', outcome='Yes',
+                             current_size=10, avg_price=0.4),
+                        dict(condition_id='0xc', asset_id='TN', outcome='No',
+                             current_size=8, avg_price=0.5),
+                    ]
+                return []
+
+            def merge_multiple_positions(self, *, positions):
+                return _Handle('0xmerge')
+
+        assert live.merge_complete_sets(
+            Client(), {}, ledger=ledger, cycle=1, tokens={'TY', 'TN'}) == 1
+        intent = ledger.events('merge_intent')[0]['data']
+        confirmed = ledger.events('merge_confirmed')[0]['data']
+        assert intent['amount'] == 8.0
+        assert confirmed['amount'] == 8.0
+        assert confirmed['extra']['expected_amount'] == 8.0
+        assert abs(confirmed['extra']['expected_pnl'] - 0.8) < 1e-12
+
+
 def test_audit_account_collects_wallet_endpoints_and_appends_result():
     with tempfile.TemporaryDirectory() as td:
         ledger = ll.LiveLedger(os.path.join(td, 'ledger.jsonl'),
@@ -527,6 +558,82 @@ def test_old_confirmation_does_not_mask_later_submission_for_same_condition():
                       dict(condition_id='0xc', tx_hash='0xconfirmed', amount=5),
                       ts=300.0)
         assert ll.pending_transactions(ledger) == []
+
+
+def test_unledgered_merge_activity_for_managed_condition_is_an_error():
+    with tempfile.TemporaryDirectory() as td:
+        ledger = ll.LiveLedger(os.path.join(td, 'ledger.jsonl'),
+                               wallet='0xw', profile='p')
+        ledger.append('order_intent', dict(condition_id='0xc', asset_id='T1'))
+        result = ll.audit_live(
+            ledger, positions=[], trades=[], open_orders=[],
+            activities=[dict(type='MERGE', transaction_hash='0xmissing',
+                             condition_id='0xc', amount=5)],
+            managed_tokens={'T1'}, start_ts=0)
+        assert not result['ok'], result
+        assert any('activity missing from ledger' in error
+                   for error in result['errors'])
+
+
+def test_audit_prefers_wallet_actual_merge_pnl():
+    with tempfile.TemporaryDirectory() as td:
+        ledger = ll.LiveLedger(os.path.join(td, 'ledger.jsonl'),
+                               wallet='0xw', profile='p')
+        ledger.append(
+            'merge_confirmed',
+            dict(condition_id='0xc', tx_hash='0xmerge', amount=6,
+                 extra=dict(expected_amount=5, expected_pnl=0.5,
+                            actual_amount=6, actual_pnl=0.6)),
+            ts=100.0)
+        result = ll.audit_live(
+            ledger, positions=[], trades=[], open_orders=[], activities=[],
+            managed_tokens={'T1'}, start_ts=0)
+        assert result['ok'], result
+        assert result['realized']['merge_actual_count'] == 1
+        assert result['realized']['merge_actual_pnl'] == 0.6
+        assert abs(result['realized']['merge_pnl'] - 0.6) < 1e-12
+        assert result['realized']['merge_estimated_pnl'] == 0.5
+
+
+def test_pending_merge_recovery_uses_activity_amount_for_pnl():
+    with tempfile.TemporaryDirectory() as td:
+        ledger = ll.LiveLedger(os.path.join(td, 'ledger.jsonl'),
+                               wallet='0xw', profile='p')
+        ledger.record_transaction(
+            'merge_submitted', condition_id='0xc', tx_hash='0xmerge',
+            amount=5, cycle=1,
+            extra=dict(yes_avg=0.4, no_avg=0.5, expected_pnl=0.5))
+        activities = [dict(type='MERGE', transaction_hash='0xmerge',
+                           condition_id='0xc', amount=6)]
+        result = ll.audit_live(
+            ledger, positions=[], trades=[], open_orders=[],
+            activities=activities, managed_tokens={'T1'}, start_ts=0,
+            recover_pending=True)
+        assert result['ok'], result
+        confirmed = ledger.events('merge_confirmed')[0]['data']
+        assert confirmed['amount'] == 6.0
+        assert abs(confirmed['extra']['actual_pnl'] - 0.6) < 1e-12
+        assert abs(result['realized']['merge_pnl'] - 0.6) < 1e-12
+
+
+def test_settlement_revision_replaces_earlier_partial_snapshot():
+    with tempfile.TemporaryDirectory() as td:
+        ledger = ll.LiveLedger(os.path.join(td, 'ledger.jsonl'),
+                               wallet='0xw', profile='p')
+        win = dict(asset_id='W', outcome='Yes', current_size=5,
+                   avg_price=0.8, total_cost_usdc=4)
+        loss = dict(asset_id='L', outcome='No', current_size=5,
+                    avg_price=0.4, total_cost_usdc=2)
+        ledger.record_settlement('0xc', 4, 5, [win], cycle=1)
+        ledger.record_settlement('0xc', 6, 5, [win, loss], cycle=2)
+        assert ledger.record_settlement('0xc', 6, 5, [loss, win], cycle=3) is None
+        assert len(ledger.events('settlement')) == 2
+        result = ll.audit_live(
+            ledger, positions=[], trades=[], open_orders=[], activities=[],
+            managed_tokens={'W', 'L'}, start_ts=0)
+        assert result['ok'], result
+        assert result['realized']['settlement_count'] == 1
+        assert result['realized']['settled_pnl'] == -1.0
 
 
 def test_confirmed_condition_clears_submitted_hash_mismatch():

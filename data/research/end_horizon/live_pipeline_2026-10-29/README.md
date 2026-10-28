@@ -20,6 +20,8 @@ real order has been sent; 120h forward gate not yet due.**
   or block new placement until confirmed, with a one-cycle post-recovery
   cooldown;
 - merge complete sets with pre-merge cancellation and tx evidence;
+- merge P&L prefers the wallet's `MERGEABLE` rows and then the confirmed
+  wallet-activity amount; local inventory is only the fallback;
 - redeem resolved markets after quoting, matching paper cycle order;
 - settlement P&L recording from `REDEEMABLE` and `REDEEMABLE_LOST` positions
   every cycle; redeem remains rate-limited, and a failed settlement read blocks
@@ -60,25 +62,31 @@ operator authorization, account preflight and sign/probe checks.
 
 ## Verification performed
 
-- `python3 -m pytest -q`: **751 passed** at this audit;
+- `python3 -m pytest -q`: **760 passed** after the pending-transaction and
+  merge-accounting hardening;
 - `python3 -m py_compile scripts/*.py`;
 - `bash -n deploy/preflight.sh`;
 - `git diff --check`;
 - fake-client tests for order/cancel/fill/restart/merge/redeem/sell, pending
   activity recovery, unmanaged wallet scope, settlement-read blocking, and a
   fill→merge-pending→recover→settlement→redeem→restart lifecycle;
+- regression tests for a later pending merge not being masked by an older
+  confirmation, wallet-activity merge amounts, and unledgered managed
+  MERGE/REDEEM activity;
 - read-only 1K dry run and exact combined-live-preview parity.
 
 Fill-level live/paper parity is instrumented in
 `scripts/live_parity_report.py`, but cannot be marked proven until the first
 real confirmed fill exists.
 
-## Protocol constraint
+## Protocol collateral path
 
-pUSD is the order collateral. Neg-risk merge/redeem returns USDC, and an
-ordinary user cannot wrap USDC into pUSD; that requires Polymarket's ramp/UI.
-The live desk therefore stops new BUY quotes when pUSD is insufficient instead
-of assuming paper-style cash reuse. See `docs/LIVE_PIPELINE.md`.
+pUSD is the order collateral. Current Polymarket protocol documentation states
+that merge/redeem also returns pUSD (the CTF adapter re-wraps released USDC.e
+internally), so returned collateral can fund the next BUY cycle. The live desk
+still re-reads the on-chain pUSD balance every cycle and stops new BUY quotes
+when it is insufficient or unreadable; this is a finality/accounting guard, not
+a permanent paper/live difference. See `docs/LIVE_PIPELINE.md`.
 
 ## Required next checks after operator credentials are supplied
 

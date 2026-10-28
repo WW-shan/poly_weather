@@ -105,11 +105,25 @@ def realized_summary(ledger_path):
     settlements = ledger.events('settlement')
     merges = ledger.events('merge_confirmed')
     sells = ledger.events('sell_realized')
+    latest_settlements = {}
+    for event in settlements:
+        data = event.get('data') or {}
+        latest_settlements[str(data.get('condition_id')
+                               or event.get('event_id'))] = event
+    merge_extras = [((e.get('data') or {}).get('extra') or {})
+                    for e in merges]
+    actual_pnls = [float(extra.get('actual_pnl') or 0)
+                   for extra in merge_extras if 'actual_pnl' in extra]
     return dict(
-        settlement_count=len(settlements),
+        settlement_count=len(latest_settlements),
         settled_pnl=sum(float((e.get('data') or {}).get('pnl') or 0)
-                        for e in settlements),
+                        for e in latest_settlements.values()),
         merge_count=len(merges),
+        merge_actual_count=len(actual_pnls),
+        merge_actual_pnl=sum(actual_pnls),
+        merge_pnl=sum(float(extra.get('actual_pnl',
+                                      extra.get('expected_pnl')) or 0)
+                      for extra in merge_extras),
         merge_estimated_pnl=sum(float(
             ((e.get('data') or {}).get('extra') or {}).get('expected_pnl') or 0)
             for e in merges),
