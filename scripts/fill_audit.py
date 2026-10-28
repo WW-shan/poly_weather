@@ -95,6 +95,7 @@ def count_expected(intervals, prints, amap):
     expected fill.  The old count ignored ``ahead`` and therefore flagged a
     correct zero-fill (B: 9.78 shares against 70 shares ahead) as a dead desk.
     """
+    prints = dedupe_prints(prints)
     by = {}
     for iv in intervals:
         by.setdefault((iv['cond'], iv['leg']), []).append(iv)
@@ -118,6 +119,25 @@ def count_expected(intervals, prints, amap):
             hit = _consume_expected(cands, p, 'BUY')
         n += 1 if hit else 0
     return n
+
+
+def dedupe_prints(prints):
+    """Collapse the same economic print read from both tape files.
+
+    The paper desk reads ``gt.jsonl`` and ``trades.jsonl`` and dedups the
+    identical raw row before fill replay.  The audit must use the same
+    identity; otherwise one trade appears as two levels and can look large
+    enough to clear the recorded FIFO depth.
+    """
+    seen, out = set(), []
+    for p in prints:
+        key = (p.get('ts'), p.get('cond'), p.get('asset'), p.get('price'),
+               p.get('size'), p.get('side'), p.get('wallet'))
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append(p)
+    return out
 
 
 def _consume_expected(intervals, print_row, side):

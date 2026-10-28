@@ -121,3 +121,14 @@ def test_booked_fills_rejects_bad_jsonl(tmp_path):
     (tmp_path / 'events.jsonl').write_text('{"ev": "fill", "ev": "merge"}\n')
     with pytest.raises(ValueError):
         fa.booked_fills(str(tmp_path), 0)
+
+
+def test_dedupe_prevents_gt_trades_double_count():
+    # The same trade is present in both tape files.  Its two identical rows
+    # must not turn 60 shares into 120 and clear a 70-share queue ahead.
+    iv = [dict(cond='c1', leg='yes', price=0.30, t0=100, t1=200,
+               ahead=70.0, remaining=150.0)]
+    amap = {'y1': ('c1', 'yes')}
+    p = dict(ts=150, cond='c1', asset='y1', side='SELL', price=0.30,
+             size=60.0, wallet='w1')
+    assert fa.count_expected(iv, [p, dict(p)], amap) == 0

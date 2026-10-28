@@ -478,9 +478,16 @@ def _validate_state(st):
     for key in ('positions', 'offsets'):
         if not isinstance(st.get(key), dict):
             raise ValueError(f'state.{key} is not an object')
-    for key in ('intervals', 'processed_prints', 'recent_keys'):
+    for key in ('intervals', 'processed_prints', 'recent_keys',
+                'pending_prints'):
+        if key == 'pending_prints' and key not in st:
+            continue
         if not isinstance(st.get(key), list):
             raise ValueError(f'state.{key} is not a list')
+    for p in st.get('pending_prints') or []:
+        if not isinstance(p, dict) or not all(
+                k in p for k in ('ts', 'asset', 'side', 'levels', 'total')):
+            raise ValueError('state.pending_prints has a malformed entry')
     for key in ('cash', 'realized'):
         value = st.get(key)
         if (not isinstance(value, (int, float)) or isinstance(value, bool)
@@ -534,7 +541,8 @@ def load_state(strict=True):
     defaults = dict(
         cash=0.0, realized=0.0, positions={}, intervals=[],
         offsets=end_offsets([BOOKS_FILE] + list(PRINTS_FILES)),
-        recent_keys=[], processed_prints=[], merged_sets=0.0,
+        recent_keys=[], processed_prints=[], pending_prints=[],
+        merged_sets=0.0,
         fills_count=0, cycle=0, started=time.time())
     if os.path.exists(p):
         try:
@@ -965,8 +973,37 @@ def process_prints(prints, st, events_fh, now):
     global max_exposure cap is enforced at fill time too: late prints can fill
     intervals quoted before other fills consumed the remaining budget.
     """
+    # A newly listed market can trade before its token reaches the local
+    # asset index.  Do not discard that print permanently: keep it in a small
+    # pending queue and retry it after the index refresh.  The caller's
+    # ``recent_keys`` dedup happens before this function, so a skipped print
+    # would otherwise never be seen again after the tape offset advances.
+    pending = st.get('pending_prints') or []
+    if not isinstance(pending, list):
+        raise ValueError('state.pending_prints is not a list')
     prints = collapse_prints(prints)
     prints = [p for p in prints if p['ts'] >= now - 7200]
+    combined, seen_sweeps = [], set()
+    for p in list(pending) + prints:
+        if not isinstance(p, dict):
+            raise ValueError(f'malformed pending print: {p!r}')
+        if not all(k in p for k in ('ts', 'asset', 'side', 'levels', 'total')):
+            raise ValueError(f'pending print missing fields: {p!r}')
+        try:
+            ts = float(p['ts'])
+            levels = p['levels']
+            total = float(p['total'])
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise ValueError(f'invalid pending print: {p!r}') from exc
+        if (not math.isfinite(ts) or ts < now - 7200 or not levels
+                or not math.isfinite(total) or total <= 0):
+            continue
+        key = print_sweep_key(p)
+        if key in seen_sweeps:
+            continue
+        seen_sweeps.add(key)
+        combined.append(p)
+    prints = combined
     active = [iv for iv in st['intervals'] if iv['t1'] is None or iv['t1'] > min(p['ts'] for p in prints)] \
              if prints else []
     by_cond_leg = {}
@@ -1003,6 +1040,7 @@ def process_prints(prints, st, events_fh, now):
                 return False
         return True
     fills = []
+    unresolved = []
     done = set(tuple(k) for k in st.get('processed_prints', []))
     # Legacy keys were (print_ts, cond) before wallet/asset identity was added.
     # They cannot distinguish two independent wallets trading the same asset in
@@ -1049,7 +1087,11 @@ def process_prints(prints, st, events_fh, now):
         pmin = min(px for px, _sz in levels)
         pmax = max(px for px, _sz in levels)
         cond_leg = st['_amap'].get(asset)
-        if not cond_leg: continue
+        if not cond_leg:
+            # Retry after a later asset-index refresh.  It is not a processed
+            # print: adding it to ``done`` would make the miss permanent.
+            unresolved.append(p)
+            continue
         cond, leg = cond_leg
         pkey = (ts, cond, str(p.get('wallet') or '').lower(),
                 str(side or ''), str(asset or ''))
@@ -1133,6 +1175,9 @@ def process_prints(prints, st, events_fh, now):
                 event['sleeve_alloc'] = alloc
             events_fh.write(json.dumps(event) + '\n')
     st['processed_prints'] = [list(k) for k in _recent_print_keys(done)]
+    # Bound the retry queue; a print older than the two-hour fill window is
+    # already ineligible and must not make state.json grow without limit.
+    st['pending_prints'] = unresolved[-2000:]
     for f in fills:
         pos = st['positions'].setdefault(f['cond'], dict(yes=0.0, no=0.0, yes_cost=0.0, no_cost=0.0))
         # freeze the market's end date now: the universe refresh drops closed
