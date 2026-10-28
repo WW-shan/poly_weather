@@ -128,6 +128,8 @@ def match_fills(live_fills, paper_fills, window_s=300.0,
         for j, paper in enumerate(paper_fills):
             if live['cond'] != paper['cond'] or live['leg'] != paper['leg']:
                 continue
+            if live['side'] != paper['side']:
+                continue
             dt = abs(live['ts'] - paper['ts'])
             if dt > window_s + 1e-9:
                 continue
@@ -201,7 +203,8 @@ def compare(ledger_path, state_dir, since=None, window_s=300.0,
             realized=float(paper_state.get('realized') or 0),
             cash=float(paper_state.get('cash') or 0),
             equity_mark=float(paper_state.get('eq_mkt') or 0)),
-        strict_ok=(not fills['price_mismatch'] and not diffs),
+        strict_ok=(not fills['price_mismatch']
+                   and not fills['size_mismatch'] and not diffs),
     )
 
 
