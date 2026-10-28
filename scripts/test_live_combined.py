@@ -5,6 +5,7 @@ import os
 import sys
 import tempfile
 import time
+import types
 from functools import wraps
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -1513,6 +1514,38 @@ def test_live_single_cycle_starts_heartbeat_and_always_shuts_down(
              '--ledger-path', str(ledger_path), '--no-prewarm',
              '--live', '--confirm-live'])
     assert calls == ['heartbeat', 'shutdown'], calls
+
+
+@_isolated_runtime_config
+def test_live_flatten_starts_heartbeat_and_always_shuts_down(
+        monkeypatch, tmp_path):
+    calls = []
+
+    class Client:
+        pass
+
+    class Heartbeat:
+        pass
+
+    monkeypatch.setattr(live, 'require_live_unlocked', lambda: None)
+    monkeypatch.setattr(live, 'build_client', lambda *a, **k: Client())
+    monkeypatch.setattr(live, '_funder', lambda _c: '0xwallet')
+    monkeypatch.setattr(lc, '_start_order_heartbeat',
+                        lambda ledger, st: (calls.append('heartbeat'), Heartbeat())[1])
+    monkeypatch.setattr(lc, '_shutdown_managed_orders',
+                        lambda *a, **k: (calls.append('shutdown'), (0, True))[1])
+    monkeypatch.setattr(live, 'flatten_positions',
+                        lambda *a, **k: (calls.append('flatten'),
+                                         dict(ok=True, errors=[]))[1])
+    args = types.SimpleNamespace(
+        live=True, confirm_live=True, flatten=True, flatten_all=True,
+        flatten_condition=[], flatten_min_price=None, flatten_slippage=0.02,
+        flatten_order_type='FAK', flatten_wait_seconds=60.0,
+        state_path=str(tmp_path / 'state.json'),
+        ledger_path=str(tmp_path / 'ledger.jsonl'),
+        profile='cap1000_atcap3c')
+    assert lc.cmd_flatten_live(args) == 0
+    assert calls == ['heartbeat', 'flatten', 'shutdown'], calls
 
 
 def main():

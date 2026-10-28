@@ -873,17 +873,30 @@ def cmd_flatten_live(args):
                     slippage=args.flatten_slippage,
                     min_price=args.flatten_min_price,
                     order_type=args.flatten_order_type))
-    result = live.flatten_positions(
-        client,
-        conditions=conditions,
-        tokens=tokens,
-        dry=not live_requested,
-        slippage=args.flatten_slippage,
-        min_price=args.flatten_min_price,
-        order_type=args.flatten_order_type,
-        ledger=ledger,
-        cycle=max(1, int(st.get('cycle') or 0) + 1),
-        wait_timeout_s=args.flatten_wait_seconds)
+    heartbeat = None
+    if live_requested:
+        heartbeat = _start_order_heartbeat(ledger, st)
+    result = None
+    try:
+        result = live.flatten_positions(
+            client,
+            conditions=conditions,
+            tokens=tokens,
+            dry=not live_requested,
+            slippage=args.flatten_slippage,
+            min_price=args.flatten_min_price,
+            order_type=args.flatten_order_type,
+            ledger=ledger,
+            cycle=max(1, int(st.get('cycle') or 0) + 1),
+            wait_timeout_s=args.flatten_wait_seconds)
+    finally:
+        if live_requested:
+            _n, shutdown_ok = _shutdown_managed_orders(
+                client, st, ledger, heartbeat=heartbeat)
+            if not shutdown_ok and result is not None:
+                result = dict(result, ok=False,
+                              errors=list(result.get('errors') or []) +
+                              ['flatten shutdown cancel was not confirmed'])
     if live_requested:
         ledger.recover_state(st)
         live.save_state(st)

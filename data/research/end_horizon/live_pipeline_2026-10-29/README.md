@@ -31,6 +31,8 @@ real order has been sent; 120h forward gate not yet due.**
   the next placement until recovery;
 - operator SELL/flatten: cancel all selected-condition orders, confirm the
   cancel, then FAK/FOK SELL with a best-bid-minus-slippage floor;
+- live flatten starts the order heartbeat and runs managed-order cancel/verify
+  shutdown on exit;
 - pUSD collateral guard: new BUY intents are capped to the live collateral
   balance, with `collateral_guard` ledger evidence.
 - SDK 0.14 order heartbeat for any live mode; single-cycle live runs also
@@ -67,7 +69,7 @@ operator authorization, account preflight and sign/probe checks.
 
 ## Verification performed
 
-- `python3 -m pytest -q`: **768 passed** after the pending-transaction and
+- `python3 -m pytest -q`: **769 passed** after the pending-transaction and
   merge-accounting hardening;
 - `python3 -m py_compile scripts/*.py`;
 - `bash -n deploy/preflight.sh`;

@@ -147,6 +147,8 @@ FAK by default, `shares=position_size`, and
 `min_price=max(tick, best_bid-slippage)`.  It never sells a book with no bid.
 Confirmed SELL fills are booked as `sell_realized` with gross proceeds, cost
 basis, P&L, the exchange-reported fee rate and a transparent fee estimate.
+Live flatten also starts the order heartbeat and runs the same managed-order
+cancel/verify shutdown path on exit; a failed shutdown returns non-zero.
 
 ## Reconciliation
 
