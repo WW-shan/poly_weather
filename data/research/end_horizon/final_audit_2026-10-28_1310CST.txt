@@ -1,0 +1,20 @@
+FINAL AUDIT (read-only)
+======================================================================
+  [PASS] batches          13 reports with .done (need >=8)
+  [PASS] coverage         all 100%
+  [PASS] acceptance       all 12 modern 6/6; legacy exempt: 2026-10-14
+  [PASS] criterion 1      no significant MODEL-better
+  [PASS] batch deltas     all computed
+  [PASS] verdict rule     symmetric-only selected; A/B branch is not a live blocker
+  [PASS] prereg hashes    all OK
+  [PASS] ledger           OK
+  [PASS] fills            no flags
+  [PASS] B fill replay    checked 77 fills; 0 violations
+  [PASS] arms             all 51 OK
+  [PASS] live frozen profile ok
+  [FAIL] live forward gates 120h gate has not passed
+  [PASS] live paper config ok
+  [PASS] live conclusion ready ok
+  [PASS] supervision      all alive
+======================================================================
+FINAL AUDIT: NOT READY (1 failing: live forward gates)

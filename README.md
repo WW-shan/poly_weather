@@ -3,6 +3,19 @@
 Polymarket 天气预测市场的量化研究。参考账户
 `0x496f76BD5Cf4c2819C710aE90Ed1C84B2dc6FA5D`。
 
+> **2026-10-28 13:1x CST cheap-YES 执行诊断与当前审计：** 目标 cheap-YES
+> 条件完成率约 **83–85%**，我们 maker-only at-cap 只有 **13%**。允许
+> taker 补腿后完成率升到 **65–73%**，但按天气 taker fee 扣费后，c98
+> 2×/4× 只有 **+$4.39 / +$3.94**（约 **0.11c/share**），c99 为
+> **−$1.08**；**不新增 cheap-YES taker sleeve**。目标真正的差距还在
+> 重复累积（中位约 8 笔 YES + 8 笔 NO/条件、47/44 股）和 residual 选腿。
+> 两个 ladder 诊断均未通过独立审计，已丢弃。3/3 taker payload 审计
+> 0 errors，全量回归 **664 passed**。最新 `final_audit` 为
+> **77 fills / 0 violations**，除 **120h gate** 外全部 PASS；PID 73832
+> 未重启、未改参数，仍 **NO-GO，不上真钱、不上杠杆**。证据：
+> `data/research/end_horizon/cheap_yes_execution_2026-10-28/`、
+> `data/research/end_horizon/final_audit_2026-10-28_1310CST.txt`。
+
 > **2026-10-28 11:4x CST `$5K` q-at-cap 与第十轮外部复核：** 只改 q
 > sleeve 的 held-NO 补腿为 at-cap 3c，其余参数和冻结输入不变。`$5K`
 > clean-six 2× 为 **+$1,408.73 / 7.126c / 693 fills / merge +$44.65**，

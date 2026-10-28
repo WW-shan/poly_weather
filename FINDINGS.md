@@ -20900,3 +20900,19 @@ c99 完成率更高（72.8%），但费用后 **−$1.08**。更多 merge 来自
 主候选仍是 **low85 at-cap 3c（`b250_atcap3c`）**；继续等 72h/120h
 paper gate，当前仍 **NO-GO，不上真钱、不上杠杆**。
 证据：`data/research/end_horizon/cheap_yes_execution_2026-10-28/`。
+
+## 571. 13:10 只读审计：77 fills / 0 违规，仅剩 120h gate（2026-10-28 13:1x CST）
+
+补腿研究结束后重新运行 `final_audit.py --symmetric-only`，当前 atcap
+paper（PID 73832，未重启）为 **77 fills**：
+
+- batches 13、coverage 100%、acceptance 12/12 modern 6/6；
+- criterion 1、batch deltas、verdict rule、prereg hashes、ledger 全 PASS；
+- B fill replay **77 fills / 0 violations**；
+- arms 51/51、frozen profile、paper config、conclusion ready、supervision
+  全 PASS；
+- **唯一 FAIL：120h gate has not passed**。
+
+`final_audit` 仍为 **NOT READY (1 failing: live forward gates)**。没有改
+paper/live 配置，也没有把任何 cheap-YES/taker/ladder 分支加入主候选。
+输出：`data/research/end_horizon/final_audit_2026-10-28_1310CST.txt`。
