@@ -29,10 +29,10 @@ echo "== paths =="
 
 echo "== python deps =="
 if [ -x "$PY" ]; then
-  if "$PY" -c 'from polymarket import SecureClient; import eth_account; assert hasattr(SecureClient, "send_order_heartbeat")' 2>/dev/null; then
-    ok "polymarket SDK >=0.14 (order heartbeat) + eth_account"
+  if "$PY" -c 'from polymarket import SecureClient; import eth_account, socksio; assert hasattr(SecureClient, "send_order_heartbeat")' 2>/dev/null; then
+    ok "polymarket SDK >=0.14 (order heartbeat) + eth_account + SOCKS support"
   else
-    bad "runtime dependencies missing/stale; run .venv/bin/pip install -r requirements.txt (needs polymarket-client>=0.14)"
+    bad "runtime dependencies missing/stale; run .venv/bin/pip install -r requirements.txt (needs polymarket-client>=0.14 and socksio)"
   fi
   if "$PY" -m py_compile "$ROOT"/scripts/*.py 2>/dev/null; then
     ok "scripts compile"

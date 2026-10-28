@@ -22,10 +22,10 @@ def main():
     assert 'ConditionPathExists=/etc/poly-weather/ALLOW_LIVE' in live
     # The current candidate is the combined paper arm B, not the legacy
     # single-sleeve live.py candidate.
-    assert 'scripts/live_combined.py --profile b' in live
+    assert 'scripts/live_combined.py --profile cap1000_atcap3c' in live
     assert 'scripts/live.py --loop' not in live
-    for flag in ('--max-exposure 7500', '--max-event 500', '--max-quotes 300', '--live',
-                 '--confirm-live'):
+    for flag in ('--profile cap1000_atcap3c', '--interval 30', '--live',
+                 '--confirm-live', '--merge', '--redeem'):
         assert flag in live, f'live.service missing {flag}'
     assert 'python3 -m venv .venv' in readme
     assert '.venv/bin/pip install -r requirements.txt' in readme
@@ -33,24 +33,26 @@ def main():
     preflight = read('deploy/preflight.sh')
     assert 'live.py --check' in preflight
     assert 'live.py --preflight' in preflight
-    assert 'live_combined.py --show-config --profile b' in preflight
-    assert '"profile": "b"' in preflight
-    assert 'live_combined.py --profile b --check-live-gates' in preflight
-    for profile_value in ('"q_base_size": 200', '"q_premium_size": 67',
-                          '"q_tail_size": 5', '"low_size": 150',
+    assert 'live_combined.py --show-config --profile cap1000_atcap3c' in preflight
+    assert '"profile": "cap1000_atcap3c"' in preflight
+    assert 'live_combined.py --profile cap1000_atcap3c --check-live-gates' in preflight
+    for profile_value in ('"q_base_size": 25', '"q_premium_size": 10',
+                          '"q_tail_size": 5', '"low_size": 20',
                           '"low_min_edge": 0.03', '"low_min_hours": 24',
-                          '"low_max_hours": 48', '"exposure": 7500',
+                          '"low_max_hours": 48', '"exposure": 1000',
                           '"low_min_hours": 24', '"low_max_hours": 48',
-                          '"max_event": 500', '"max_quotes": 300',
+                          '"max_event": 67', '"max_quotes": 75',
                           '"sleeve_priority": "low-q"'):
         assert profile_value in preflight, profile_value
     assert 'ALLOW_LIVE' in preflight
     assert 'sudo -u polyweather bash deploy/preflight.sh' in readme
-    assert 'scripts/live_combined.py --profile b' in readme
+    assert 'scripts/live_combined.py --profile cap1000_atcap3c' in readme
     assert 'PM_PROXY=' in readme
     assert 'PM_PROXY empty (direct)' in preflight
     assert 'PM_PROXY unset; code defaults to local SOCKS5' in preflight
-    assert 'import polymarket, eth_account' in preflight
+    assert 'import eth_account, socksio' in preflight
+    assert 'send_order_heartbeat' in preflight
+    assert 'socksio' in read('requirements.txt')
     assert 'polymarket_client' not in preflight
     assert 'install -o polyweather -g polyweather -m 600' in readme
     assert 'sudo -u polyweather bash deploy/preflight.sh' in readme
@@ -61,6 +63,10 @@ def main():
         readme.index('git clone <你的仓库地址> /opt/poly_weather')
     assert 'chown -R polyweather:polyweather /opt/poly_weather' in readme
     print('deploy config: venv + guarded live service : OK')
+
+
+def test_deploy_config():
+    main()
 
 
 if __name__ == '__main__':

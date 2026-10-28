@@ -54,10 +54,10 @@
 > cache、sidecar 和回放 settled map 已逐项对账。前向 gate 和
 > `CONCLUSION_READY` 仍 false，仍 **NO-GO、不上真钱、不上杠杆、不改参数**。
 
-## 0. Combined B 实盘执行层（2026-10-25 审计中；仍 NO-GO）
+## 0. Combined 1K 实盘执行层（2026-10-29；仍 NO-GO）
 
-**代码侧 parity 已完成，但研究 gate 未通过，仍不碰真钱。** 新的
-`scripts/live_combined.py --profile b` 是当前候选的实盘入口；旧的
+**代码侧 parity 已完成，但 120h 前向 gate 未通过，仍不碰真钱。** 当前的
+`scripts/live_combined.py --profile cap1000_atcap3c` 是实盘入口；旧的
 `scripts/live.py` 保留为单 sleeve 兼容路径，不用于 combined 候选。
 `live.py` 的普通真钱循环现在在代码中明确拒绝；下方旧候选章节中的
 `live.py --live` 命令仅作为历史记录，不是可执行的上线指令。`--probe-order`
@@ -66,50 +66,54 @@
 已接通的执行语义：
 
 1. 实盘与影子盘共用 `combined_shadow.quote_combined`，不复制策略公式；
-   canonical 参数在 `combined_live_preview.B`，与 B 影子臂逐项一致。
-2. q sleeve：base/fav 200@0.80、premium 67@0.90、tail 5@0.92、
-   leg 0.80–0.95、3–12h；low sleeve：150 股、min-edge 3c、leg 0.80–0.85、
-   24–48h；`low-q` 分配、$7,500 总 cap、$500 城市-日期 cap、300 条件。
+   canonical 参数在 `combined_live_preview.CAP1000_ATCAP3C`，与 1K 影子臂
+   逐项一致。
+2. q sleeve：base/fav 25@0.80、premium 10@0.90、tail 5@0.92、
+   leg 0.80–0.95、3–12h；low sleeve：20 股、min-edge 3c、leg 0.80–0.85、
+   24–48h；`low-q` 分配、$1,000 总 cap、$67 城市-日期 cap、75 条件。
 3. 实盘每轮加载 3h mid-history 预热并更新中间价历史；行情从 books tape
    增量读取，不再每 30 秒重读 >1GB 文件。
 4. merged rows → intents 保留 tick snap、0.01 股向下取整、5 股最小单、
    同价去重和共享预算；下单前再执行城市-日期 cap。
 5. 保留真实持仓、成交即撤对侧腿、reconcile 补量、MERGE/赎回和 live lock。
 
-**Parity 证据（2026-10-25）：** B 影子快照与实盘 planner 曾有 **12/12 行
-完全一致**、missing/extra=0/0，预算与事件 cap 通过。实盘预览在挂单前预留
-事件额度；多笔同事件订单同时 resting 时，仍依赖逐轮 reconcile 和撤单保护，
-静态 parity 本身不构成实时风控证明。
+**Parity 证据（2026-10-29）：** 1K 影子快照与实盘 planner 的报价行/保留行
+为 exact，missing/extra=0/0，off-grid/undersized=0，预算与事件 cap 通过；
+最新证据在 `data/research/end_horizon/live_pipeline_2026-10-29/`。实盘预览
+在挂单前预留事件额度；多笔同事件订单同时 resting 时，仍依赖逐轮 reconcile
+和撤单保护，静态 parity 本身不构成实时风控证明。
 
 **结论：** combined live parity 已不再是代码阻塞项；当前仍是 **NO-GO**，
-因为 120h/30d 前向 gate、结算覆盖和最终判定尚未通过。真钱模式还必须显式
-指定 `--profile b`，B 的官方 120h 和 30 天 marker 均为 PASS、首报价时间匹配，
-`CONCLUSION_READY` 为 true，并通过 live unlock 和单实例锁；检查在创建交易
-client 前完成。
+因为 `cap1000_atcap3c` 的 120h 前向 gate 尚未到期/通过。真钱模式还必须显式
+指定 `--profile cap1000_atcap3c`，官方首报价时间匹配，120h PASS marker 存在，
+`CONCLUSION_READY.symmetric_ready=true`，并通过 live unlock 和单实例锁；
+检查在创建交易 client 前完成。
 
 ```bash
-# 只读：B 有效配置 + 当前报价计划
-python3 scripts/live_combined.py --show-config --profile b
+# 只读：1K 有效配置 + 当前报价计划
+python3 scripts/live_combined.py --show-config --profile cap1000_atcap3c
 
-# 只读：B 前向 gate 与最终结论 readiness
-python3 scripts/live_combined.py --profile b --check-live-gates
+# 只读：1K 前向 gate 与最终结论 readiness
+python3 scripts/live_combined.py --profile cap1000_atcap3c --check-live-gates
 
 # 只读：对某个影子快照做逐行 parity 审计
 python3 scripts/combined_live_preview.py \
-  --profile b --state-dir data/shadow_combined_q200_tail5_low_m3_s150_lowfirst_8095
+  --profile cap1000_atcap3c \
+  --state-dir data/shadow_combined_cap1000_q25_low20_atcap3c_8095
 
 # dry-run：使用影子库存，不签名/不发单
 python3 scripts/live_combined.py \
-  --profile b \
-  --shadow-state data/shadow_combined_q200_tail5_low_m3_s150_lowfirst_8095 \
+  --profile cap1000_atcap3c \
+  --shadow-state data/shadow_combined_cap1000_q25_low20_atcap3c_8095 \
   --no-merge --no-redeem
 
 # dry-run 循环（仍不发单）
-python3 scripts/live_combined.py --profile b --loop --minutes 60 --interval 30
+python3 scripts/live_combined.py --profile cap1000_atcap3c --loop \
+  --minutes 60 --interval 30
 
 # 真钱入口；只有所有 gate 通过并显式解锁后才可运行
-python3 scripts/live_combined.py --profile b --loop --minutes 1440 --interval 30 \
-  --live --confirm-live
+python3 scripts/live_combined.py --profile cap1000_atcap3c --loop \
+  --minutes 1440 --interval 30 --live --confirm-live
 ```
 
 > **2026-10-23 20:1x 到期宇宙与时距审计（最高优先级）**：旧
@@ -832,9 +836,8 @@ python3 scripts/live.py \
 
 只有以下全部满足后才讨论小额实盘：
 
-1. `live_combined.py --profile b --check-live-gates` 返回 0；
-2. 120h + 30d 两个 PASS marker 的官方首报价一致；
-3. `CONCLUSION_READY.json` 为 true（10-23/24/25 已 159/159、135/135、30/30；
-   当前仍因判据 1 方向不一致而为 false）；
-4. B paper 至少有足够的前向 fills、完整 ledger 对账和已结算样本（新账本当前 34 fills）；
-5. 独立小额 live 演练通过，资金为自有现金且不超过冻结 profile 的 $7.5k cap。
+1. `live_combined.py --profile cap1000_atcap3c --check-live-gates` 返回 0；
+2. `cap1000_atcap3c` 的官方 120h PASS marker 存在且首报价时间一致；
+3. `CONCLUSION_READY.symmetric_ready` 为 true；
+4. 1K paper 有足够的前向 fills、完整 ledger 对账和已结算样本；
+5. 独立小额 live 演练通过，资金为自有现金且不超过冻结 profile 的 $1K cap。

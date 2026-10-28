@@ -10,3 +10,6 @@ polymarket-client>=0.14,<1
 # EIP-712 signing + keccak (scripts/ctf.py, scripts/exchange_v2.py)
 eth-account>=0.13,<1
 eth-hash>=0.8
+
+# Required by httpx for the SOCKS5 proxy path used on restricted hosts.
+socksio>=1.0,<2

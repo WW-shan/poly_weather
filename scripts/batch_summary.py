@@ -522,7 +522,7 @@ def main():
     print(f"FINAL-GATE (LEGACY A/B ONLY; NOT B): {'READY' if fok else 'no'} -- {fwhy}")
     print("  note: this FINAL-GATE is the pre-registered 10-14..10-21 rule on "
           "data/shadow vs data/shadow_vg; it is NOT the B forward gate. "
-          "Use `python3 scripts/live_combined.py --profile b --check-live-gates` "
+          "Use `python3 scripts/live_combined.py --profile cap1000_atcap3c --check-live-gates` "
           "for the live-money gate. "
           "CONCLUSION-READY also requires every completed cohort to settle and "
           "criterion-1 direction to be consistent.")
