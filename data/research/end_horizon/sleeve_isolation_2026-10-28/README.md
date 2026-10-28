@@ -1,11 +1,12 @@
 # Q vs low sleeve isolation (2026-10-28)
 
 > **2026-10-29 correction:** every `maxDD` column below is a mark-to-market
-> drawdown, not a settlement-realized cash drawdown.  The corrected
-> settlement-only drawdowns over the nine-window set are low-only 2x
-> **$200.00 / 4.00% of $5K**, low-only 4x **$116.47 / 2.33%**, and combined
-> 5K 2x **$256.05 / 5.12%**.  The low-only path includes 10 losing settled
-> markets and the combined path includes 40.  See
+> drawdown, not a settlement-realized cash drawdown.  The corrected worst
+> independently funded windows are low-only 2x **$200.00 / 4.00% of $5K**,
+> low-only 4x **$116.47 / 2.33%**, and combined 5K 2x **$299.00 / 5.98%**.
+> The combined `$256.05 / 5.12%` figure is the lower stitched event-path
+> diagnostic, not a single-window risk headline.  The low-only path includes
+> 10 losing settled markets and the combined path includes 40.  See
 > `../realized_drawdown_2026-10-29/README.md`.
 
 ## Question

@@ -58,6 +58,35 @@ def test_realized_drawdown_books_losers_and_ignores_unresolved_cost():
     assert result['summary_match'] is True
 
 
+def test_final_settlement_losses_are_booked_on_either_leg():
+    """A definite winner does not mean our position won.
+
+    Both a held YES that resolves NO and a held NO that resolves YES must be
+    booked at zero payout, with the full position cost charged to cash P&L.
+    """
+    payload = _payload()
+    payload['fills'] = [
+        dict(cond='held_yes', leg='yes', price=0.40, size=10.0, ts=10.0),
+        dict(cond='held_no', leg='no', price=0.40, size=10.0, ts=20.0),
+    ]
+    payload['settled'] = {
+        'held_yes': {'yes': False, 'no': True},
+        'held_no': {'yes': True, 'no': False},
+    }
+    payload['summary'] = {}
+
+    result = rd.summarize_payload(
+        payload, {'held_yes': 100.0, 'held_no': 110.0}, cutoff=300.0)
+
+    assert result['settlement_wins'] == 0
+    assert result['settlement_losses'] == 2
+    assert result['settle_pnl'] == pytest.approx(-8.0)
+    assert result['gross_settlement_losses'] == pytest.approx(-8.0)
+    assert result['realized_total'] == pytest.approx(-8.0)
+    assert result['realized_maxdd'] == pytest.approx(8.0)
+    assert result['unresolved_cost'] == 0.0
+
+
 def test_missing_resolution_time_is_unresolved_not_a_zero_win():
     payload = _payload()
     result = rd.summarize_payload(payload, {}, cutoff=300.0)

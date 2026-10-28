@@ -7,7 +7,8 @@
 > OOS 2x **$35.92 / 3.59%**、OOS 4x **$32.91 / 3.29%**；5K low-only
 > 2x **$200.00 / 4.00%**、combined 2x **$299.00 / 5.98%**。旧 1K
 > `$86.53 / 8.65%`、OOS `$51.84 / 5.20%` 是跨独立窗口拼接诊断，
-> 不是账户回撤。缺失或晚于 cutoff 的结算保持 unresolved，浮亏不入账。
+> 不是账户回撤。赢腿和输腿都入账；输腿按 payout=0 记全额剩余成本亏损，
+> 不是只记赢单。缺失或晚于 cutoff 的结算保持 unresolved，浮亏不入账。
 > 其中 `settlement_maxdd` 只含最终 settle，`realized_maxdd` 还含已完成
 > merge/flatten；正式 forward gate 的 `cashDD` 与后者同口径，盘口
 > `maxDD` 仅作流动性诊断。本文下面所有旧 `maxDD` 数字都不再是主风险指标。
