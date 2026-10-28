@@ -1,0 +1,118 @@
+{
+  "experiment": "low85_b22_b23_supplement_control",
+  "date": "2026-10-28",
+  "inputs": {
+    "tape": "data/research/_frozen/tape_20261025T1850Z",
+    "p_yes": "data/research/_frozen/tape_20261025T1850Z/pyes_ledger.jsonl",
+    "settled": "data/research/end_horizon/target_low90_cycle_2026-10-28/supplement_resolution_20261028/settled_cache.json",
+    "resolution_times": "data/research/end_horizon/target_low90_cycle_2026-10-28/supplement_resolution_20261028/resolution_times.json",
+    "mid_hist_mode": "cycle",
+    "cycle": 30,
+    "book_age": 300,
+    "queue_mult": [
+      2.0,
+      4.0
+    ],
+    "settle_cutoff": "2026-10-26T20:42:00Z"
+  },
+  "b22": {
+    "two_x": {
+      "total": 139.7368575799998,
+      "buy_sh": 1987.5308369999998,
+      "edge_c": 7.030676202786372,
+      "merge_pnl": 0.11967999999999868,
+      "fills": 61,
+      "coverage": 1.0,
+      "maxdd": 340.73038722000047,
+      "resid_no_sh": 1975.610837,
+      "resid_yes_sh": 0.0
+    },
+    "four_x": {
+      "total": 159.15374447800002,
+      "buy_sh": 1374.2011459999997,
+      "edge_c": 11.581546481842336,
+      "merge_pnl": 0,
+      "fills": 35,
+      "coverage": 1.0,
+      "maxdd": 245.24052529200137,
+      "resid_no_sh": 1374.201146,
+      "resid_yes_sh": 0.0
+    }
+  },
+  "b23": {
+    "two_x": {
+      "total": 241.59471460800012,
+      "buy_sh": 2518.1010869999996,
+      "edge_c": 9.594321524868956,
+      "merge_pnl": 6.545871194602695,
+      "fills": 126,
+      "coverage": 1.0,
+      "maxdd": 737.9649650420041,
+      "resid_no_sh": 2208.931223,
+      "resid_yes_sh": 12.951578000000001
+    },
+    "four_x": {
+      "total": 144.52709415199996,
+      "buy_sh": 1507.994308,
+      "edge_c": 9.584060986521969,
+      "merge_pnl": 3.557522755017402,
+      "fills": 69,
+      "coverage": 1.0,
+      "maxdd": 463.1603430879994,
+      "resid_no_sh": 1369.4797859999999,
+      "resid_yes_sh": 0.0
+    }
+  },
+  "oos_b22_b23": {
+    "two_x": {
+      "total": 381.3315721879999,
+      "buy_sh": 4505.631923999999,
+      "edge_c": 8.463442611829292,
+      "merge_pnl": 6.665551194602694,
+      "worst_maxdd": 737.9649650420041
+    },
+    "four_x": {
+      "total": 303.68083863,
+      "buy_sh": 2882.1954539999997,
+      "edge_c": 10.536441524413007,
+      "merge_pnl": 3.557522755017402,
+      "worst_maxdd": 463.1603430879994
+    }
+  },
+  "control": {
+    "b22_2x_fills_identical": true,
+    "b22_4x_fills_identical": true,
+    "b23_2x_fills_identical": true,
+    "b23_4x_fills_identical": true,
+    "supplemental_conditions_in_b22": 0,
+    "supplemental_conditions_in_b23": 0
+  },
+  "comparison": {
+    "low85_2x": {
+      "total": 381.331572188,
+      "edge_c": 8.4634426118,
+      "worst_maxdd": 737.964965042
+    },
+    "low85_4x": {
+      "total": 303.68083863,
+      "edge_c": 10.5364415244,
+      "worst_maxdd": 463.160343088
+    },
+    "low90_2x": {
+      "total": 448.425043775,
+      "edge_c": 7.1207392335,
+      "worst_maxdd": 1096.941288944
+    },
+    "low90_4x": {
+      "total": 396.355280991,
+      "edge_c": 8.9737803425,
+      "worst_maxdd": 800.09717053
+    }
+  },
+  "audit": {
+    "audited": 4,
+    "failed": 0,
+    "log": "audit.log"
+  },
+  "decision": "keep_low85_atcap3c_low90_not_promoted"
+}

@@ -42,6 +42,15 @@ Polymarket 天气预测市场的量化研究。参考账户
 > **+$396.36 / 8.974c**（4×）。单位 edge 和 worst maxDD 仍差于 low85，
 > 因此 low90 **仍不晋级**。
 >
+> **2026-10-28 low85 同口径控制：** 用同一个
+> `supplement_resolution_20261028` 缓存重跑 low85 b22/b23 的 2×/4×，
+> 四个 payload 的 fill 哈希与旧 cycle baseline 完全一致，OOS 仍为
+> **+$381.33 / 8.463c**（2×）和 **+$303.68 / 10.536c**（4×），覆盖率
+> 1.0。那 4 个补充 NO winner 只在 low90 臂中持有，low85 没有命中；
+> 因此 low90 的绝对额增量不能归因于 low85 的同一批结算。low90 仍因
+> 单位 edge 更低、worst maxDD 更差而不晋级。独立审计 **4/4、0 errors**。
+> 证据：`data/research/end_horizon/low85_supplement_20261028/`。
+>
 > 第五轮外部证据：预注册天气回测在 Polymarket 1,283–1,306 city-day/lead
 > 上市场每个 lead 都优于模型；44 天天气做市实盘交易本身仅 **+$4.75**，
 > 其余 +$63.89 来自 rebate/reward；`wxedge` 自己承认回测用 last-trade
