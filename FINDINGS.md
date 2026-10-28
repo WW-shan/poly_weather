@@ -20834,3 +20834,68 @@ NO-GO，不上真钱、不上杠杆。** 下一步只研究可迁移的首腿/�
 以及实盘前的 merge 链上确认、share conservation、计划外裸腿归因和成交级
 paper/live parity；不再重复 q-at-cap、low90、cheap YES、broad YES、
 yes24、hold delay、cap fraction、continuous carry 和 sell-exit sleeve。
+
+## 570. Cheap-YES 完成率差距来自 taker 补腿，但费用后仍不足（2026-10-28 13:xx CST）
+
+第 569 节确认目标 cheap-YES 的条件完成率约 **83–85%**，而我们的
+maker-only at-cap 只有 **13%**。本轮只问一个问题：这个差距是否来自
+目标使用 taker 补腿；如果是，补腿后的费用后收益是否值得新增 sleeve。
+
+### 570.1 配置与结果
+
+- 冻结 tape、补充结算 sidecar、b18..b23 连续 6 天
+- cheap YES mid **0.05–0.10**、size 5、24–48h、max init leg 0.85
+- `--allow-single-leg`、pair cap 0.98、min edge 1c
+- `--complete-naked --complete-max-cost 0.98/0.99`，2×/4× FIFO
+- 不使用 at-cap maker 分支；本实验隔离 taker completion
+
+所有 no-fee 经济字段由 `audit_replay.py` 独立审计。费用列是按天气
+`feeSchedule = {rate: 0.05, takerOnly: true, rebateRate: 0.25}` 做的
+事后估算：`fee = size * price * 0.05 * price * (1 - price)`，maker 为 0。
+
+| variant | queue | fills | buy$ | merged/buy | merge$ | settle$ | total$ | condition completion | taker fee | net after fee | net edge |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| taker c98 | 2× | 843 | 1,509.09 | 40.0% | +41.77 | −32.93 | **+8.84** | **65.1%** | −4.45 | **+4.39** | **0.117c** |
+| taker c99 | 2× | 961 | 1,800.64 | 42.1% | +33.53 | −29.13 | **+4.40** | **72.8%** | −5.48 | **−1.08** | **−0.025c** |
+| taker c98 | 4× | 834 | 1,488.55 | 40.0% | +40.50 | −32.19 | **+8.31** | **64.8%** | −4.37 | **+3.94** | **0.107c** |
+
+taker completion 确实把条件完成率从 **13%** 拉到 **65–73%**，但
+c98 在 2×/4× 都只有费用后 **+$4.39 / +$3.94**，约 **0.11c/share**；
+c99 完成率更高（72.8%），但费用后 **−$1.08**。更多 merge 来自更高
+补腿价格，费用和 pair cost 会把增量吃掉。
+
+### 570.2 目标差距不只在补腿价格
+
+目标 cheap-YES 不是“一单 5 股等一次配对”。在已提交 8 窗样本里，同一
+条件中位约 **8 笔 YES + 8 笔 NO**，中位 **47 YES 股 / 44 NO 股**；
+我们的 replay 中位只有 **5 YES / 5 NO 股**。目标用多档、重复成交累积
+库存，并在少数 winner 上形成较大仓位；我们当前的单一 5 股 quote 即使
+补腿成功，也没有复制这部分累积和 residual 选择。
+
+因此 taker completion 只解释了“完成率”差距，没有解释目标的收益差距：
+目标 cheap-YES 参考切片约 **+$429.59 / 4.341c**，我们的 c98 费用后
+只有 **0.117c**。目标的正收益仍主要是“重复累积 + winner 选择 − 残腿
+成本”，不是无风险 merge。
+
+### 570.3 审计与代码修正
+
+- 首次 audit 发现 completion fill 缺 `asset/side`，导致重复键；已在
+  `pair_shadow_replay.py` 的 completion fill 中写入 `asset`、`side`、
+  `wallet`。
+- `audit_replay.py` 现在对 `cause=completion` 不要求 tape print
+  provenance，但仍检查 quote book、ask、age、cycle 和价格；这是正确的，
+  因为 completion 是 taker lift，不是 maker print。
+- 三份 payload 独立审计 **3/3 OK、0 errors**；定向回归
+  `test_audit_replay.py` + `test_pair_replay_queue.py` **122 passed**。
+- 另做了一个 5 档 ladder + taker 的诊断，但独立审计发现 pair-cap
+  violation / max-event mismatch，payload 已删除，不能作为收益证据。
+
+### 570.4 决策
+
+**不新增 cheap-YES taker-completion sleeve，不改 paper/live 配置。**
+完成率差距已经解释，但费用后收益只有 0.1c 量级，远低于主候选；目标
+真正的优势是重复累积和 residual 选腿，不是“点一下 merge”。
+
+主候选仍是 **low85 at-cap 3c（`b250_atcap3c`）**；继续等 72h/120h
+paper gate，当前仍 **NO-GO，不上真钱、不上杠杆**。
+证据：`data/research/end_horizon/cheap_yes_execution_2026-10-28/`。

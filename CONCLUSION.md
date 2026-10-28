@@ -18,6 +18,17 @@
 > gate，仍为 NO-GO，不上真钱、不上杠杆。** 详细来源见
 > `data/research/end_horizon/external_views_2026-10-28.md` 第 18 节。
 
+> **2026-10-28 13:xx CST cheap-YES 执行诊断（否决）：** 目标 cheap-YES
+> 条件完成率约 **83–85%**，我们 maker-only at-cap 只有 **13%**。允许
+> taker 补腿后完成率升到 **65–73%**，但按天气 taker fee
+> `0.05 * p * (1-p) * notional` 扣费后，c98 2×/4× 只有
+> **+$4.39 / +$3.94**（约 **0.11c/share**），c99 为 **−$1.08**。
+> 目标真正的差距还在重复累积（中位约 8 笔 YES + 8 笔 NO/条件、47/44 股）
+> 和 residual 选腿，不是 merge 按钮。**不新增 cheap-YES taker sleeve，
+> 不改 paper/live 配置。** 3/3 payload 独立审计 0 errors，定向回归
+> 122 passed；证据：
+> `data/research/end_horizon/cheap_yes_execution_2026-10-28/`。
+
 > **2026-10-27 17:4x CST 当前状态：** low-size 剂量实验已完成并归档：
 > 54/54 窗独立审计 0 errors。120h +72h 的 s150/s200/s250/s300 分别为
 > **+$3,104.88 / 6.105c、+$3,345.29 / 6.387c、+$3,592.90 / 6.683c、

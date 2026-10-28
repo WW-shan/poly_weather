@@ -461,6 +461,9 @@ def test_completion_leg_is_not_capped_by_base_size():
         complete_max_cost=0.99, quote_fn=quote_fn)
     no_fills = [f for f in out['fill_log'] if f['leg'] == 'no']
     assert no_fills and no_fills[0]['size'] == 300.0, out['fill_log']
+    assert no_fills[0]['asset'] == no, out['fill_log']
+    assert no_fills[0]['side'] == 'BUY', out['fill_log']
+    assert no_fills[0]['wallet'] == 'completion', out['fill_log']
 
 
 def test_completion_skips_stale_book():

@@ -1286,9 +1286,12 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                 pos[opp + '_cost'] += qty * ask
                 if pos[opp] - qty <= 1e-9:
                     pos[opp + '_ts'] = t
+                yes_token, no_token = tok.get(cond, (None, None))
+                asset = yes_token if opp == 'yes' else no_token
                 fill_log.append(dict(
                     cond=cond, leg=opp, price=ask, size=qty, ts=t,
                     cause='completion',
+                    asset=asset, side='BUY', wallet='completion',
                     tick=float(tick_now.get(cond) or 0.001),
                     cycle_ts=int(t),
                     quote_book_ts=b.get('ts'), quote_bid=b.get(opp + '_bid'),

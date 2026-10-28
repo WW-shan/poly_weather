@@ -8,6 +8,14 @@
 > promoted; `b250_atcap3c` remains the paper candidate and the project
 > remains NO-GO for real money.
 
+> **2026-10-28 cheap-YES execution diagnostic (rejected):** allowing
+> taker completion lifts condition completion from 13% to 65-73%, but after
+> the weather taker fee the best c98 variant is only +$4.39 over six days
+> (0.117c/share); c99 is negative.  Target's cheap-YES edge also depends on
+> repeated accumulation (median ~8 YES and ~8 NO buys per condition) and
+> residual selection, which our one-shot 5-share quote does not replicate.
+> See `cheap_yes_execution_2026-10-28/`.
+
 > **2026-10-27 settlement-fixed evidence (current):** every `*_2026-10-25`
 > result below predates the clean frozen tape and all paper/live parity fixes.
 > Treat those numbers as historical hypotheses, not valid B evidence.  The

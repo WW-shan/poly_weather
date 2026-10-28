@@ -374,6 +374,32 @@ def test_audit_requires_completion_quote_book(tmp_path):
     assert any('lacks quote book ts' in e for e in result['errors']), result
 
 
+def test_audit_completion_does_not_require_print_provenance(tmp_path):
+    payload = _payload()
+    ts = payload['fills'][0]['ts']
+    payload['fills'] = [dict(
+        cond='c', leg='no', price=0.55, size=10.0, ts=ts,
+        cause='completion', asset='N', side='BUY', wallet='completion',
+        quote_ask=0.55, quote_book_ts=ts, quote_age=0.0)]
+    p = tmp_path / 'replay.json'
+    p.write_text(json.dumps(payload))
+    result = ar.audit_file(str(p), amap={}, event_of={}, print_index={})
+    assert not any('print_ts' in e for e in result['errors']), result
+
+
+def test_audit_completion_requires_asset_and_buy_side(tmp_path):
+    payload = _payload()
+    ts = payload['fills'][0]['ts']
+    payload['fills'] = [dict(
+        cond='c', leg='no', price=0.55, size=10.0, ts=ts,
+        cause='completion', quote_ask=0.55, quote_book_ts=ts, quote_age=0.0)]
+    p = tmp_path / 'replay.json'
+    p.write_text(json.dumps(payload))
+    result = ar.audit_file(str(p), amap={}, event_of={})
+    assert any('completion lacks asset' in e for e in result['errors']), result
+    assert any('completion side must be BUY' in e for e in result['errors']), result
+
+
 def test_audit_requires_maker_quote_book_and_bid(tmp_path):
     payload = _payload()
     fill = payload['fills'][0]

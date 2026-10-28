@@ -895,7 +895,7 @@ def audit_file(path, amap=None, event_of=None, resolution_times=None,
                     errors.append(
                         f'pair cap violated {cond}: opposite avg '
                         f'{opp_avg:.9g} + fill {px:.9g} > {pair_cap:.9g}')
-        if print_index is not None and asset:
+        if print_index is not None and asset and cause != 'completion':
             try:
                 pkey = (round(float(print_ts), 9), asset)
             except (TypeError, ValueError):
@@ -1076,6 +1076,10 @@ def audit_file(path, amap=None, event_of=None, resolution_times=None,
             # A completion is a taker lift at the displayed opposite ask.  The
             # recorded ask must be the fill price, and the recorded age must
             # agree with the book timestamp when both are present.
+            if not asset:
+                errors.append(f'completion lacks asset {fill!r}')
+            if fill.get('side') != 'BUY':
+                errors.append(f'completion side must be BUY {fill!r}')
             if qts is None:
                 errors.append(f'completion lacks quote book ts {fill!r}')
             qask = fill.get('quote_ask')
