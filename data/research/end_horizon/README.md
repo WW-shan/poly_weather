@@ -35,12 +35,28 @@
 >
 > **2026-10-28 completion-delay experiment (rejected):** a single-variable
 > test of `low.pair_complete_min_hold_hours=3h/6h` on the frozen at-cap
-> configuration is in `completion_delay_2026-10-28/`.  The 3h arm adds only
-> +$43.30 in clean-six (3/6 positive, 95% CI [-$27.38, +$41.81]) and loses
-> $32.49 OOS; 6h loses $64.05 clean-six and $31.73 OOS; 4x 3h loses $11.08
-> clean-six and $38.06 OOS.  All 24 payloads pass independent audit.  Keep
-> no delay.  The fifth external-evidence round is in
+> configuration is in `completion_delay_2026-10-28/`.  Corrected cycle-mode
+> results: 3h loses **$44.53** in clean-six (1/6 positive, 95% CI
+> [-$21.40, +$6.56]) and **$43.13** OOS; 6h loses **$136.51** clean-six and
+> **$42.37** OOS; 4x 3h loses **$48.35** clean-six and **$52.19** OOS.  All
+> 24 corrected payloads pass independent audit.  Keep no delay.
+>
+> **2026-10-28 cap-fraction experiment (not promoted):** interpolating the
+> low completion bid from the ordinary touch (0) to the at-cap price (1)
+> gives only a weak 2x signal at 0.25 (+$29.54 clean-six, +$2.97 OOS,
+> 95% CI [-$0.92, +$10.77]); 4x 0.25 is -$0.86 all-eight and 0.50 loses
+> $7.87 OOS.  Keep fraction absent / equivalent to 1.0.  See
+> `cap_fraction_2026-10-28/`.
+>
+> **Input-mode correction:** current valid A/Bs use the frozen pyes ledger
+> plus `--mid-hist-mode cycle`.  The older OOS values **+$372.98** (2x) and
+> **+$292.79** (4x) are book-mode and must not be mixed with the cycle
+> baseline **+$381.33 / +$303.68**.  The atcap-dose, yes24 and target-YES
+> cycle reruns are complete and audited **32/32, 0 errors**; the older
+> book-mode payloads and low90 remain historical only.  The fifth
+> external-evidence round is in
 > `external_views_2026-10-28.md` section 12.
+> Full input-mode inventory: `input_mode_audit_2026-10-28.md`.
 > The old B paper ledger (1x, no config fingerprint) is archived under
 > `_quarantine_2026-10-27/pre_queue_mult_1x/`; the clean paper ledger now runs
 > at 2x with `config_version=2` and exact quote-row parity.

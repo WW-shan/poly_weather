@@ -1,0 +1,35 @@
+late-print audit: 32,082 keys from /Users/ww/Project/poly_weather/data/research/_frozen/tape_20261025T1850Z/gt.jsonl
+independent book evidence: conditions=511 marks=511 quotes=912 series=511
+[OK] data/research/end_horizon/atcap_dose_2026-10-28/cycle/b15.json
+[OK] data/research/end_horizon/atcap_dose_2026-10-28/cycle/b16.json
+[OK] data/research/end_horizon/atcap_dose_2026-10-28/cycle/b18.json
+[OK] data/research/end_horizon/atcap_dose_2026-10-28/cycle/b19.json
+[OK] data/research/end_horizon/atcap_dose_2026-10-28/cycle/b20.json
+[OK] data/research/end_horizon/atcap_dose_2026-10-28/cycle/b21.json
+[OK] data/research/end_horizon/atcap_dose_2026-10-28/cycle/b22_atcap2c_2x.json
+[OK] data/research/end_horizon/atcap_dose_2026-10-28/cycle/b22_atcap4c_2x.json
+[OK] data/research/end_horizon/atcap_dose_2026-10-28/cycle/b22_atcap4c_4x.json
+[OK] data/research/end_horizon/atcap_dose_2026-10-28/cycle/b23_atcap2c_2x.json
+[OK] data/research/end_horizon/atcap_dose_2026-10-28/cycle/b23_atcap4c_2x.json
+[OK] data/research/end_horizon/atcap_dose_2026-10-28/cycle/b23_atcap4c_4x.json
+[OK] data/research/end_horizon/target_yes_band_2026-10-28/cycle/b15_yes30_50_atcap2c_2x.json
+[OK] data/research/end_horizon/target_yes_band_2026-10-28/cycle/b15_yes30_50_atcap2c_4x.json
+[OK] data/research/end_horizon/target_yes_band_2026-10-28/cycle/b16_yes30_50_atcap2c_2x.json
+[OK] data/research/end_horizon/target_yes_band_2026-10-28/cycle/b16_yes30_50_atcap2c_4x.json
+[OK] data/research/end_horizon/target_yes_band_2026-10-28/cycle/b18_yes30_50_atcap2c_2x.json
+[OK] data/research/end_horizon/target_yes_band_2026-10-28/cycle/b18_yes30_50_atcap2c_4x.json
+[OK] data/research/end_horizon/target_yes_band_2026-10-28/cycle/b19_yes30_50_atcap2c_2x.json
+[OK] data/research/end_horizon/target_yes_band_2026-10-28/cycle/b19_yes30_50_atcap2c_4x.json
+[OK] data/research/end_horizon/target_yes_band_2026-10-28/cycle/b20_yes30_50_atcap2c_2x.json
+[OK] data/research/end_horizon/target_yes_band_2026-10-28/cycle/b20_yes30_50_atcap2c_4x.json
+[OK] data/research/end_horizon/target_yes_band_2026-10-28/cycle/b21_yes30_50_atcap2c_2x.json
+[OK] data/research/end_horizon/target_yes_band_2026-10-28/cycle/b21_yes30_50_atcap2c_4x.json
+[OK] data/research/end_horizon/target_yes_band_2026-10-28/cycle/b22_yes30_50_atcap2c_2x.json
+[OK] data/research/end_horizon/target_yes_band_2026-10-28/cycle/b22_yes30_50_atcap2c_4x.json
+[OK] data/research/end_horizon/target_yes_band_2026-10-28/cycle/b23_yes30_50_atcap2c_2x.json
+[OK] data/research/end_horizon/target_yes_band_2026-10-28/cycle/b23_yes30_50_atcap2c_4x.json
+[OK] data/research/end_horizon/yes24_oos_2026-10-28/cycle/b22_yes24_2x.json
+[OK] data/research/end_horizon/yes24_oos_2026-10-28/cycle/b22_yes24_4x.json
+[OK] data/research/end_horizon/yes24_oos_2026-10-28/cycle/b23_yes24_2x.json
+[OK] data/research/end_horizon/yes24_oos_2026-10-28/cycle/b23_yes24_4x.json
+audited=32 failed=0

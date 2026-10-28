@@ -1,0 +1,27 @@
+late-print audit: 32,082 keys from data/research/_frozen/tape_20261025T1850Z/gt.jsonl
+independent book evidence: conditions=286 marks=286 quotes=485 series=286
+[OK] data/research/end_horizon/completion_delay_2026-10-28/corrected/b15_hold3_2x.json
+[OK] data/research/end_horizon/completion_delay_2026-10-28/corrected/b15_hold3_4x.json
+[OK] data/research/end_horizon/completion_delay_2026-10-28/corrected/b15_hold6_2x.json
+[OK] data/research/end_horizon/completion_delay_2026-10-28/corrected/b16_hold3_2x.json
+[OK] data/research/end_horizon/completion_delay_2026-10-28/corrected/b16_hold3_4x.json
+[OK] data/research/end_horizon/completion_delay_2026-10-28/corrected/b16_hold6_2x.json
+[OK] data/research/end_horizon/completion_delay_2026-10-28/corrected/b18_hold3_2x.json
+[OK] data/research/end_horizon/completion_delay_2026-10-28/corrected/b18_hold3_4x.json
+[OK] data/research/end_horizon/completion_delay_2026-10-28/corrected/b18_hold6_2x.json
+[OK] data/research/end_horizon/completion_delay_2026-10-28/corrected/b19_hold3_2x.json
+[OK] data/research/end_horizon/completion_delay_2026-10-28/corrected/b19_hold3_4x.json
+[OK] data/research/end_horizon/completion_delay_2026-10-28/corrected/b19_hold6_2x.json
+[OK] data/research/end_horizon/completion_delay_2026-10-28/corrected/b20_hold3_2x.json
+[OK] data/research/end_horizon/completion_delay_2026-10-28/corrected/b20_hold3_4x.json
+[OK] data/research/end_horizon/completion_delay_2026-10-28/corrected/b20_hold6_2x.json
+[OK] data/research/end_horizon/completion_delay_2026-10-28/corrected/b21_hold3_2x.json
+[OK] data/research/end_horizon/completion_delay_2026-10-28/corrected/b21_hold3_4x.json
+[OK] data/research/end_horizon/completion_delay_2026-10-28/corrected/b21_hold6_2x.json
+[OK] data/research/end_horizon/completion_delay_2026-10-28/corrected/b22_hold3_2x.json
+[OK] data/research/end_horizon/completion_delay_2026-10-28/corrected/b22_hold3_4x.json
+[OK] data/research/end_horizon/completion_delay_2026-10-28/corrected/b22_hold6_2x.json
+[OK] data/research/end_horizon/completion_delay_2026-10-28/corrected/b23_hold3_2x.json
+[OK] data/research/end_horizon/completion_delay_2026-10-28/corrected/b23_hold3_4x.json
+[OK] data/research/end_horizon/completion_delay_2026-10-28/corrected/b23_hold6_2x.json
+audited=24 failed=0

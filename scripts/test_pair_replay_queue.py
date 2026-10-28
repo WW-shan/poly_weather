@@ -776,6 +776,7 @@ def test_replay_yes_pair_completion_flags():
             low_max_hours=None, low_min_leg=None, low_max_leg=None,
             low_improve=None, low_pair_at_cap=False,
             low_pair_min_edge=None, low_pair_min_hold_hours=None,
+            low_pair_cap_fraction=None,
             low_hedge_max_no=None, low_allow_single_leg=False,
             low_pair_only=False, low_no_continuation=False,
             low_continuation_max_no=None, low_continuation_size=None,
@@ -791,8 +792,30 @@ def test_replay_yes_pair_completion_flags():
         assert chr.cs.YES_CFG['pair_complete_at_cap']
         assert chr.cs.YES_CFG['pair_complete_min_edge'] == 0.02
         assert list(chr.cs.SLEEVE_ORDER) == ['low', 'q', 'yes']
+        args.low_pair_cap_fraction = 0.5
+        chr.configure_replay_from_args(args)
+        assert chr.cs.LOW_CFG['pair_complete_cap_fraction'] == 0.5
+        args.low_pair_cap_fraction = 1.01
+        try:
+            chr.configure_replay_from_args(args)
+        except SystemExit as exc:
+            assert 'low-pair-cap-fraction' in str(exc)
+        else:
+            raise AssertionError('out-of-range cap fraction was accepted')
     finally:
         importlib.reload(chr.cs)
+
+
+def test_replay_gate_requires_explicit_pyes_file(monkeypatch):
+    monkeypatch.setattr(sys, 'argv', [
+        'combined_historical_replay.py',
+        '--start', '2026-10-15T12:00:00Z',
+        '--end', '2026-10-16T12:00:00Z',
+        '--out', '/tmp/should-not-be-written.json',
+        '--gate',
+    ])
+    with pytest.raises(SystemExit, match='--pyes-file'):
+        chr.main()
 
 
 def test_simulate_rejects_nonpositive_cycle():

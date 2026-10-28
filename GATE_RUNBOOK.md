@@ -20,10 +20,22 @@
 
 > **2026-10-28 05:xx CST 补腿延迟实验（否决）：** 只改
 > `low.pair_complete_min_hold_hours` 的 3h/6h 单变量实验已完成：
-> 3h clean-six +$1,402.96（+$43.30，3/6 正，95% CI
-> [-$27.38, +$41.81]）但 OOS -$32.49；6h clean-six -$64.05、
-> OOS -$31.73；4× 下 3h clean-six -$11.08、OOS -$38.06。24 个新
+> 3h clean-six +$1,315.13（-$44.53，1/6 正，95% CI
+> [-$21.40, +$6.56]）且 OOS -$43.13；6h clean-six -$136.51、
+> OOS -$42.37；4× 下 3h clean-six -$48.35、OOS -$52.19。24 个修正后
 > payload 独立审计 24/24 OK。**不新增 hold-delay 臂，保持无延迟。**
+> 补腿 cap-fraction 0.25/0.50/0.75 也只有弱信号：2× all8 最好 +$32.50，
+> 4× all8 0.25 为 -$0.86、0.50 为 +$10.32，但 OOS 都 -$7.87；不晋级。
+>
+> **2026-10-28 数据口径门禁：** 研究 A/B 必须显式使用冻结
+> `tape_20261025T1850Z/pyes_ledger.jsonl` + `--mid-hist-mode cycle`。
+> `combined_historical_replay.py` 的默认 mid-history 已改为 `cycle`，
+> 且 `--gate` 不再允许省略 `--pyes-file`。旧 OOS
+> **+$372.98 / +$292.79** 是 book-mode，当前 cycle 基线为
+> **+$381.33 / +$303.68**；两者不得混用。`atcap 2c/4c`、`yes24`、
+> `YES 0.30–0.50` 的 cycle 重跑已完成，32 个 payload 审计 **32/32、
+> 0 errors**；`low90` 等旧目录仍是 book-mode 历史，不作为有效 A/B。
+> 完整清单：`data/research/end_horizon/input_mode_audit_2026-10-28.md`。
 
 > **2026-10-27 17:3x CST s250 独立 A/B（当前）：** 剂量实验
 > `low250_300_2026-10-27/` 的 54/54 窗独立审计通过。s250 在 120h +72h

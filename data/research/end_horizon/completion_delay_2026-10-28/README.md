@@ -1,4 +1,4 @@
-# Pair-completion hold delay (2026-10-28)
+# Pair-completion hold delay (2026-10-28, corrected)
 
 ## Question
 
@@ -12,50 +12,56 @@ This is a single-parameter experiment.  Only
 at-cap configuration.  The delay is the age of the held leg, not the delay
 from entering the market.
 
-## Inputs
+## Important data correction
 
-- Frozen tape: `data/research/_frozen/tape_20261025T1850Z/`
-- Frozen resolution: `data/research/_frozen/resolution_20261026T2042Z/`
-- Settlement cutoff: `2026-10-26T20:42:00Z`
-- Clean-six: `b15,b16,b18,b19,b20,b21`
-- OOS: `b22,b23`
-- Baseline 2x: `merge_edge_atcap_2026-10-27/raw/atcap3c/`
-- Baseline 4x: `merge_edge_atcap_2026-10-27/raw/q4_atcap3c/`
+The first run of this experiment used the script defaults
+`data/weather/pyes_ledger.jsonl` and `--mid-hist-mode book`, while the
+archived at-cap baseline uses the frozen
+`data/research/_frozen/tape_20261025T1850Z/pyes_ledger.jsonl` and
+`--mid-hist-mode cycle`.  Those payloads are **invalid for A/B comparison**
+and are quarantined under `invalid_default_pyes_book/`.
+
+The corrected run in `corrected/` uses one consistent configuration for all
+eight windows: frozen pyes, cycle-boundary mid history, 2x/4x FIFO, sweep
+dedup, paper-arrival filter, `--gate --settle-during`.  A `fraction=1.0`
+control reproduces the archived at-cap b15 exactly (98 fills, $363.1844), so
+the corrected comparison is apples-to-apples.
 
 ## Clean-six, 2x FIFO
 
 | variant | total | edge | merged | merge/buy | merge P&L | maxDD | resid NO |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | no delay (baseline) | +$1,359.66 | 7.063c | 926.60 | 4.81% | +$37.74 | $1,128.10 | 17,310.51 |
-| hold 3h | +$1,402.96 | 7.450c | 856.46 | 4.55% | +$35.00 | $1,022.12 | 17,026.43 |
-| hold 6h | +$1,295.62 | 7.204c | 702.14 | 3.90% | +$26.38 | $968.90 | 16,488.03 |
+| hold 3h | +$1,315.13 | 6.949c | 865.51 | 4.57% | +$35.04 | $1,113.71 | 17,124.14 |
+| hold 6h | +$1,223.15 | 6.752c | 690.67 | 3.81% | +$25.62 | $1,066.49 | 16,645.64 |
 
-The 3h point adds **+$43.30** in clean-six, but only **3/6** windows are
-positive and the paired 95% t-CI is **[-$27.38, +$41.81]**.  The 6h point is
-**-$64.05** versus baseline.  More delay reduces merge volume and residual NO,
-but it does not improve the total consistently.
+3h loses **-$44.53** in clean-six (only 1/6 windows positive, paired 95%
+t-CI **[-$21.40, +$6.56]**); 6h loses **-$136.51**.  Delay reduces merge and
+residual NO, but it also removes profitable fills; it does not improve total.
 
 ## Out-of-sample b22+b23
 
+The OOS baseline here is the cycle-mode baseline, not the older book-mode
+payload.  The cycle baseline is **+$381.33** (2x) and **+$303.68** (4x).
+
 | variant | total | edge | merged | merge P&L | maxDD | resid NO |
 |---|---:|---:|---:|---:|---:|---:|
-| no delay (baseline) | +$372.98 | 8.429c | 163.54 | +$6.78 | $720.85 | 4,082.71 |
-| hold 3h | +$340.50 | 8.216c | 154.47 | +$7.39 | $736.68 | 3,827.22 |
-| hold 6h | +$341.25 | 8.265c | 142.42 | +$5.83 | $736.68 | 3,839.27 |
+| no delay (baseline) | +$381.33 | 8.463c | 154.07 | +$6.67 | $737.97 | 4,184.54 |
+| hold 3h | +$338.20 | 8.024c | 143.00 | +$7.17 | $749.44 | 3,921.06 |
+| hold 6h | +$338.96 | 8.070c | 130.95 | +$5.60 | $749.44 | 3,933.10 |
 
-Both delay variants lose **about $32** out of sample.  The 3h clean-six gain
-does not survive the two unselected OOS windows.
+Both delay variants lose about **$42–43** out of sample.  The 3h clean-six
+result does not survive OOS.
 
 ## 4x FIFO stress
 
 | variant | clean-six total | clean-six edge | OOS total | OOS edge |
 |---|---:|---:|---:|---:|
-| no delay (baseline) | +$1,052.34 | 7.835c | +$292.79 | 10.365c |
-| hold 3h | +$1,041.27 | 8.084c | +$254.73 | 9.992c |
+| no delay (baseline) | +$1,052.34 | 7.835c | +$303.68 | 10.536c |
+| hold 3h | +$1,003.99 | 7.693c | +$251.49 | 9.593c |
 
-The 3h delay is **-$11.08** in clean-six and **-$38.06** in OOS at 4x.
-It raises unit edge slightly but loses absolute P&L and capacity.  The 6h
-variant was rejected at 2x and was not expanded.
+The 3h delay is **-$48.35** in clean-six and **-$52.19** in OOS at 4x.  The
+6h variant was rejected at 2x and was not expanded.
 
 ## Target delay is not a control variable
 
@@ -77,8 +83,9 @@ requires pair cost <= `1 - 3c`, so "only do pc<=1" is not a new edge.
 
 ## Audit and decision
 
-All 24 new payloads pass `audit_replay.py` with the frozen books, prints,
-universe, resolution sidecar and settlement cache: **24/24 OK, 0 errors**.
+All 24 corrected payloads pass `audit_replay.py` with the frozen books,
+prints, universe, resolution sidecar and settlement cache: **24/24 OK, 0
+errors**.  The cycle OOS baseline is separately audited **4/4 OK**.
 
 **Decision: do not add a completion hold delay.  Keep
 `low.pair_complete_min_hold_hours = null` (no delay) for `b250_atcap3c`.**
@@ -86,5 +93,7 @@ The target's 6-12h profitability is not transferable as a timer; it is the
 outcome of selection and completion quality.  Do not register a new paper
 arm or change the running PID 73832 from this experiment.
 
-Raw payloads: `raw/`; machine-readable aggregates: `summary.json`; audit
-logs: `audit_hold3.log`, `audit_hold6.log`, `audit_hold3_4x.log`.
+Corrected payloads: `corrected/`; corrected aggregates:
+`corrected/summary.json`; audit: `corrected/audit.log`.  Invalid first-run
+payloads are retained only for provenance under
+`invalid_default_pyes_book/` and must not be used.

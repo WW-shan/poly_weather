@@ -35,6 +35,7 @@ CFG_VIEW_KEYS = (
     'queue', 'queue_mult', 'sticky', 'hedge_yes', 'hedge_yes_max_no',
     'min_yes_mid', 'max_mid', 'min_vol24', 'pair_complete_at_cap',
     'pair_complete_min_edge', 'pair_complete_min_hold_hours',
+    'pair_complete_cap_fraction',
     'no_pair_completion', 'allow_single_leg_init', 'pair_completion_only',
     'no_continuation', 'no_continuation_max_no', 'no_continuation_size',
     'exclude_threshold')
@@ -123,6 +124,11 @@ def configure_replay_from_args(a):
         cs.LOW_CFG['pair_complete_min_edge'] = a.low_pair_min_edge
     if a.low_pair_min_hold_hours is not None:
         cs.LOW_CFG['pair_complete_min_hold_hours'] = a.low_pair_min_hold_hours
+    cap_fraction = getattr(a, 'low_pair_cap_fraction', None)
+    if cap_fraction is not None:
+        if not 0.0 <= cap_fraction <= 1.0:
+            raise SystemExit('--low-pair-cap-fraction must be in [0, 1]')
+        cs.LOW_CFG['pair_complete_cap_fraction'] = cap_fraction
     if a.low_hedge_max_no is not None:
         cs.LOW_CFG['hedge_yes_max_no'] = a.low_hedge_max_no
     if a.low_allow_single_leg:
@@ -202,6 +208,9 @@ def main():
     ap.add_argument('--low-pair-min-hold-hours', type=float, default=None,
                     help='minimum age of a held low-band leg before completing '
                          'the opposite side (default: no delay)')
+    ap.add_argument('--low-pair-cap-fraction', type=float, default=None,
+                    help='research: interpolate a low-sleeve completion bid '
+                         'from the ordinary quote (0) to the at-cap price (1)')
     ap.add_argument('--low-hedge-max-no', type=float, default=None,
                     help='only complete low-sleeve pairs when held NO avg is '
                          'at or below this price')
@@ -257,7 +266,9 @@ def main():
     ap.add_argument('--books-file', default='data/tape/books.jsonl')
     ap.add_argument('--gt-file', default='data/tape/gt.jsonl')
     ap.add_argument('--trades-file', default='data/tape/trades.jsonl')
-    ap.add_argument('--pyes-file', default='data/weather/pyes_ledger.jsonl')
+    ap.add_argument('--pyes-file', default=None,
+                    help='weather p_yes ledger; required with --gate.  Use '
+                         'the frozen tape copy for research A/B runs')
     ap.add_argument('--settled-file', default='data/settled_cache.json')
     ap.add_argument('--universe-file', default='data/tape/universe.json')
     ap.add_argument('--universe-hist-file',
@@ -266,9 +277,10 @@ def main():
     ap.add_argument('--cycle', type=int, default=30)
     ap.add_argument('--queue-mult', type=float, default=1.0,
                     help='stress multiplier for recorded FIFO depth at the touch')
-    ap.add_argument('--mid-hist-mode', choices=('book', 'cycle'), default='book',
-                    help='3h stability sample clock: book timestamp (legacy) or '
-                         'cycle boundary (matches paper/live update_mid_hist)')
+    ap.add_argument('--mid-hist-mode', choices=('book', 'cycle'), default='cycle',
+                    help='3h stability sample clock: cycle boundary (default, '
+                         'matches paper/live update_mid_hist) or book timestamp '
+                         '(legacy research only)')
     ap.add_argument('--settle-during', dest='settle_during', action='store_true',
                     default=None,
                     help='settle due positions inside the window using the '
@@ -302,6 +314,11 @@ def main():
     a = ap.parse_args()
     if int(a.cycle) < 1:
         raise SystemExit('--cycle must be >= 1')
+    if a.gate and not a.pyes_file:
+        raise SystemExit('REFUSED: --gate requires an explicit --pyes-file; '
+                         'research runs must use the frozen tape ledger')
+    if not a.pyes_file:
+        a.pyes_file = 'data/weather/pyes_ledger.jsonl'
 
     start, end = psr.epoch(a.start), psr.epoch(a.end)
     cutoff = psr.epoch(a.settle_cutoff)
@@ -405,6 +422,7 @@ def main():
                     low_pair_at_cap=a.low_pair_at_cap,
                     low_pair_min_edge=a.low_pair_min_edge,
                     low_pair_min_hold_hours=a.low_pair_min_hold_hours,
+                    low_pair_cap_fraction=a.low_pair_cap_fraction,
                     low_hedge_max_no=a.low_hedge_max_no,
                     low_allow_single_leg=a.low_allow_single_leg,
                     low_pair_only=a.low_pair_only,

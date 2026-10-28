@@ -359,13 +359,15 @@ P&L 或 maxDD 会漏掉风险迁移。
 
 - 我们的 low85 at-cap 3c 在 clean-six 2× 为 **+$1,359.66 /
   7.063c / merge +$37.74 / maxDD $1,128.10**；OOS b22+b23 为
-  **+$372.98 / 8.429c / maxDD $720.85**，4× 为 **+$292.79 /
-  10.365c / maxDD $449.76**。这仍是“单位 edge 较高、容量较小、
+  **+$381.33 / 8.463c / maxDD $737.97**，4× 为 **+$303.68 /
+  10.536c / maxDD $463.16**。这仍是“单位 edge 较高、容量较小、
   merge 占比很低”的结构，不是目标式 merge 策略。
-- 三条 merge-heavy 分支（broad YES、YES 0.30–0.50、yes24）都在
-  独立 OOS 上被否决：merge 上升、maxDD 有时下降，但 total/单位
-  edge 或 residual 库存变差。外部证据与这个结果同向：**merge 比例
-  不是风险指标，完成质量才是。**
+- 三条 merge-heavy 分支（broad YES、YES 0.30–0.50、yes24）的
+  cycle 重跑已完成：yes24 OOS 2× 只多 +$1.56、4× -$11.12；
+  YES 0.30–0.50 clean-six 2×/4× -$58.40/-$37.91、OOS
+  -$47.85/-$14.80。merge 上升、maxDD 有时下降，但 total 和单位
+  edge 变差。外部证据仍同向：**merge 比例不是风险指标，完成质量
+  才是。**
 - 目标长期不是“全靠 merge”：9 窗活动样本近似 pair lock 约
   **+$79.6K**、residual 约 **+$85.6K**、仅 YES 约 **−$137.7K**、
   仅 NO 约 **+$6.0K**、总净额约 **+$33.5K**；长期 6 个月的 8–10 月
@@ -662,9 +664,11 @@ Bot` 的作者把双面套利的第一风险定义为 **execution imbalance**：
    只有 +$4.75，rebate/reward 才是 +$63.89；补贴被削减后作者停止。
    我们的回测没有把补贴算入，这是保守的；但实盘也不能依赖补贴。
 3. **目标地址的 6–12h 延迟不是可复制的定时器。** 我们的 3h/6h
-   `pair_complete_min_hold_hours` 实验在 clean-six 只有 3h 略微为正，
-   OOS 两者都约 −$32；4x 下 3h 也变负。目标的高延迟盈利来自其完成
-   质量、选腿和 queue，不是“等 6 小时”本身。
+   `pair_complete_min_hold_hours` 实验在 corrected cycle 口径下
+   clean-six 3h **−$44.53**、6h **−$136.51**；OOS 两者都约
+   −$42～−43；4x 下 3h clean-six **−$48.35**、OOS **−$52.19**。
+   目标的高延迟盈利来自其完成质量、选腿和 queue，不是“等 6 小时”
+   本身。
 4. **merge 比例仍不是风险指标。** 目标 `pc<=1` 为正、`pc>1` 为负，
    而我们的 at-cap 已经强制 pair cost <= 1−3c；继续提高 merge/buy
    或放宽补腿 edge 没有通过 OOS。真正要监控的是 residual、最差事件
@@ -673,6 +677,36 @@ Bot` 的作者把双面套利的第一风险定义为 **execution imbalance**：
 **结论不变：主候选仍是 low85 at-cap 3c（`b250_atcap3c`）；不新增
 merge-heavy 臂、不加补腿延迟、不上真钱、不上杠杆。** 当前只等
 72h/120h paper gate 和实盘前的钱包级执行审计。
+
+### 12.7 2026-10-28 追加网络检索：结算源操纵与强制平仓
+
+这轮补查没有找到“天气做市稳定盈利”的新证据，但找到两个必须纳入
+风险清单的公开材料：
+
+1. **天气结算源本身可能被操纵。** 2026-04 的公开报道称，巴黎机场
+   附近的温度传感器疑似被人为加热，影响了 Polymarket 天气合约；
+   HN 讨论和多家媒体报道使用了“hairdryer”说法，法国方面有调查。
+   这是**指控/调查中的事件，不是已判决事实**，但对策略的含义很直接：
+   天气市场不是只承担预报误差，还承担物理站点、结算源和监管风险。
+   选择市场时应避开站点不透明、流动性过薄、容易被单点影响的城市/
+   合约；不能把“历史结算稳定”当作永久保证。
+2. **天气做市开源实现把残腿强制平仓当默认出口。**
+   `janneschoen/market-making-pm` 是一个天气市场双边做市实现：
+   inventory-skewed quotes、post-only、每轮先撤单再报价；未配对
+   库存用 FOK 市价单强制拉平，README 明确说 merge 尚未实现，也没有
+   公开 PnL/成交样本。它支持我们的判断：**真正的风险不是“有没有
+   merge”，而是残腿能否低成本退出；强制平仓会把 spread 利润变成
+   滑点和逆向选择损失。**
+
+来源：
+
+- <https://news.ycombinator.com/item?id=47878208>
+- <https://www.telegraph.co.uk/business/2026/04/23/hairdryer-used-trick-weather-sensor-34000-polymarket-bet/>
+- <https://www.engadget.com/big-tech/someone-allegedly-used-a-hairdryer-to-rig-polymarket-weather-bets-155312411.html>
+- <https://github.com/janneschoen/market-making-pm>
+
+这两条都不改变当前回测结论，但强化了“先小资金、先 forward、先
+结算源/执行审计”的门槛。
 
 #### E. 成功 bot 的公开拆解：先积累一侧，再平衡
 
@@ -762,8 +796,8 @@ top1% 条件敏感。这是“薄利、分散、带尾部”的生意，不是�
 
 主候选 **low85 at-cap 3c（b250_atcap3c）** 的结构相反：clean-six
 **+$1,359.66 / 7.063c**，其中 merge 只有 **+$37.74（2.78%）**，
-residual 结算 **+$1,321.92**；OOS b22+b23 **+$372.98 / 8.429c**，
-4× **+$292.79 / 10.365c**。它确实更依赖 residual edge，但单位 edge
+residual 结算 **+$1,321.92**；OOS b22+b23 **+$381.33 / 8.463c**，
+4× **+$303.68 / 10.536c**。它确实更依赖 residual edge，但单位 edge
 和 OOS 都更好。风险不在于“edge 高”本身，而在于：
 
 1. residual edge 是否在未参与选参的窗口继续成立；

@@ -17,17 +17,22 @@ Configuration is the frozen `b250_atcap3c` base plus:
 
 Inputs are the same frozen tape and resolution sidecar as the main candidate.
 
+**Data correction:** the original four payloads used `--mid-hist-mode book`
+while the main candidate baseline is cycle-boundary mid history.  The cycle
+reruns are in `cycle/`; the tables below use those reruns and the cycle
+baseline.  The old book-mode payloads are historical only.
+
 ## Results
 
 ### b22+b23, 2× FIFO
 
 | variant | total | edge | merge P&L | merged | resid YES | maxDD |
 |---|---:|---:|---:|---:|---:|---:|
-| **low85 at-cap 3c** | **+$372.98** | **8.429c** | +$6.78 | 163.54 | 14.95 | **$720.85** |
-| yes24 + low85 at-cap 3c | +$384.16 | 8.335c | +$9.81 | 190.54 | 108.10 | $718.34 |
+| **low85 at-cap 3c** | **+$381.33** | **8.463c** | +$6.67 | 154.07 | 12.95 | **$737.97** |
+| yes24 + low85 at-cap 3c | +$382.89 | 8.243c | +$9.58 | 179.07 | 93.10 | $718.15 |
 
-Yes24 adds **+$11.18** total but lowers unit edge by **-0.094c**, raises
-merge P&L by **+$3.03**, and leaves **108.10** residual YES shares vs 14.95.
+Yes24 adds only **+$1.56** total but lowers unit edge by **-0.220c**, raises
+merge P&L by **+$2.91**, and leaves **93.10** residual YES shares vs 12.95.
 The apparent total gain is paid for with residual-leg inventory; with two
 windows it is not a proven upgrade.
 
@@ -35,11 +40,11 @@ windows it is not a proven upgrade.
 
 | variant | total | edge | merge P&L | merged | resid YES | maxDD |
 |---|---:|---:|---:|---:|---:|---:|
-| **low85 at-cap 3c** | **+$292.79** | **10.365c** | +$3.55 | 69.26 | 0.00 | **$449.76** |
-| yes24 + low85 at-cap 3c | +$292.79 | 9.896c | +$5.35 | 85.88 | 69.00 | $447.00 |
+| **low85 at-cap 3c** | **+$303.68** | **10.536c** | +$3.56 | 69.26 | 0.00 | **$463.16** |
+| yes24 + low85 at-cap 3c | +$292.56 | 9.758c | +$5.35 | 85.88 | 59.00 | $455.07 |
 
-Under the pessimistic queue the total is **exactly unchanged**, while edge
-falls **-0.469c**, merge rises, and residual YES rises from 0 to 69 shares.
+Under the pessimistic queue the total falls **-$11.12**, edge falls
+**-0.778c**, merge rises, and residual YES rises from 0 to 59 shares.
 This is the same failure mode as broad and YES 0.30–0.50: more merge is
 offset by residual-leg dilution.
 
@@ -52,8 +57,10 @@ independent OOS rejections: broad 0.10–0.50, YES 0.30–0.50, and yes24
 
 ## Audit
 
-- Four new payloads pass `audit_replay.py`: **4/4, 0 errors**.
+- Four cycle payloads pass `audit_replay.py`: **4/4, 0 errors**.
 - b22 coverage 1.0; b23 coverage 0.9978 (2×) / 0.9970 (4×).
 - Frozen tape/resolution inputs unchanged; no strategy code changed.
 
-Raw payloads and logs: `raw` files in this directory; audit output: `audit.log`.
+Cycle payloads and logs: `cycle/`; aggregate: `cycle_summary.json`; audit output:
+`../cycle_audit_2026-10-28.log` / `.json`.  The
+older book-mode payloads are historical only and must not be used for A/B.

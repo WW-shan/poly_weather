@@ -69,10 +69,12 @@ settlement, and resolution sidecar:
 
 ```text
 combined_historical_replay.py --start ... --end ...
+  --pyes-file data/research/_frozen/tape_20261025T1850Z/pyes_ledger.jsonl
   --settle-cutoff 2026-10-26T20:42:00Z
   --resolution-times data/research/_frozen/resolution_20261026T2042Z/resolution_times.json
   --settled-file data/research/_frozen/resolution_20261026T2042Z/settled_cache.json
-  --gate --settle-during --paper-arrival-filter --sweep-dedup
+  --gate --settle-during --paper-arrival-filter --sweep-dedup \
+  --mid-hist-mode cycle
 ```
 
 All six payloads pass `scripts/audit_replay.py` with the frozen books, prints,

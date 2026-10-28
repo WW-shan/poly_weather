@@ -17,13 +17,21 @@ paper entry points are `combined_historical_replay.py` and
 - Final settlement cutoff: `2026-10-26T20:42:00Z`
 - Windows: clean-six `b15,b16,b18,b19,b20,b21`; each is half-open
   `[12:00Z, next 12:00Z)`.
-- Same flags for every payload: `--gate --settle-during
-  --paper-arrival-filter --sweep-dedup`.
+- Same flags for every payload: frozen
+  `tape_20261025T1850Z/pyes_ledger.jsonl`, `--gate --settle-during
+  --paper-arrival-filter --sweep-dedup --mid-hist-mode cycle`.
 - Baseline is the already-audited s250 replay under
   `data/research/end_horizon/clean6_final_2026-10-27/raw/`.
 - The only changed low-sleeve keys are:
   `pair_complete_at_cap=true` and `pair_complete_min_edge=0.03` (2c and 1c
   sensitivity are also archived).
+
+**Input-mode caveat:** the main at-cap baseline and the s150/s250/s300 dose
+controls are cycle-mode.  The low90, yes24, narrow-YES and broad-YES
+variants in this directory were produced with `--mid-hist-mode book`; their
+numbers are historical and are not a clean A/B against the cycle baseline.
+Use the cycle reruns under `yes24_oos_2026-10-28/cycle/` and
+`target_yes_band_2026-10-28/cycle/` for current comparisons.
 
 ## Headline results
 
@@ -243,10 +251,12 @@ python3 scripts/combined_historical_replay.py \
   --universe-file data/research/_frozen/tape_20261025T1850Z/universe.json \
   --universe-hist-file data/research/_frozen/tape_20261025T1850Z/universe_hist.jsonl \
   --universe-old-file data/research/_frozen/tape_20261025T1850Z/universe_old.json \
+  --pyes-file data/research/_frozen/tape_20261025T1850Z/pyes_ledger.jsonl \
   --settle-cutoff 2026-10-26T20:42:00Z \
   --resolution-times data/research/_frozen/resolution_20261026T2042Z/resolution_times.json \
   --settled-file data/research/_frozen/resolution_20261026T2042Z/settled_cache.json \
   --gate --settle-during --paper-arrival-filter --sweep-dedup \
+  --mid-hist-mode cycle \
   --q-base-size 200 --q-fav-size 200 --q-fav-size-min 0.80 \
   --q-premium-size 67 --q-premium-size-min 0.90 \
   --q-tail-size 5 --q-tail-size-min 0.92 \

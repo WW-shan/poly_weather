@@ -13,11 +13,24 @@ Polymarket 天气预测市场的量化研究。参考账户
 > **17/17 rows、17/17 kept exact**，config v2 / queue_mult 2.0。
 >
 > 补腿最短持有时间 3h/6h 单变量实验已完成并否决：3h clean-six
-> **+$1,402.96 / 7.450c**（+$43.30，3/6 正，95% CI
-> [-$27.38, +$41.81]），但 OOS **+$340.50**（-$32.49）；6h clean-six
-> **+$1,295.62**、OOS **+$341.25**；4× 下 3h clean-six **+$1,041.27**、
-> OOS **+$254.73**。24 个新 payload 独立审计 **24/24、0 errors**。
+> **+$1,315.13 / 6.949c**（-$44.53，1/6 正，95% CI
+> [-$21.40, +$6.56]），OOS **+$338.20**（-$43.13）；6h clean-six
+> **+$1,223.15**、OOS **+$338.96**；4× 下 3h clean-six **+$1,003.99**、
+> OOS **+$251.49**。24 个修正后 payload 独立审计 **24/24、0 errors**。
+> 补腿价从 bid 到 cap 的 fraction 实验也只有弱信号：0.25 的 2× all8
+> +$32.50、4× all8 -$0.86；0.50 的 4× clean-six +$18.19 但 OOS -$7.87，
+> 不晋级。**主候选保持 atcap 1.0（不设 fraction）。**
 > **不新增 hold-delay 臂，`b250_atcap3c` 保持无延迟。**
+>
+> **数据口径修正：** 当前有效 A/B 必须使用冻结
+> `tape_20261025T1850Z/pyes_ledger.jsonl` + `--mid-hist-mode cycle`。
+> 旧 OOS **+$372.98 / 8.429c（2×）** 和 **+$292.79 / 10.365c（4×）**
+> 是 book-mode payload，不能与当前 cycle 基线混用。cycle 基线为
+> **+$381.33 / 8.463c / maxDD $737.97（2×）**、
+> **+$303.68 / 10.536c / maxDD $463.16（4×）**。`atcap 2c/4c`、
+> `yes24`、`YES 0.30–0.50` 的 cycle 重跑已完成并审计 **32/32、0
+> errors**；`low90` 等旧目录仍是 book-mode 历史，不作为有效 A/B。
+> 完整清单：`data/research/end_horizon/input_mode_audit_2026-10-28.md`。
 >
 > 第五轮外部证据：预注册天气回测在 Polymarket 1,283–1,306 city-day/lead
 > 上市场每个 lead 都优于模型；44 天天气做市实盘交易本身仅 **+$4.75**，
@@ -48,24 +61,25 @@ Polymarket 天气预测市场的量化研究。参考账户
 > `data/research/end_horizon/external_views_2026-10-28.md`。
 
 > **2026-10-28 02:xx CST 目标式 YES 0.30–0.50 对照（已否决）：**
-> clean-six 2× total **+$1,374.55**、merge **+$54.74**、maxDD
-> **$971.73**；4× **+$1,053.85 / $671.58**。但未参与选参的
-> b22+b23 OOS 只有 **+$303.81 / 6.600c**，低于 low85 的
-> **+$372.98 / 8.429c**；merge 从 +$6.78 升到 +$12.97，却被残腿
-> edge 稀释。b15 也显示 3c 补腿与 2c 几乎相同、首腿 edge 提到 2c
-> 反而更差。主候选 low85 的 4× OOS b22+b23 仍为
-> **+$292.79 / 10.365c / maxDD $449.76 / 2-of-2**。**不晋级、不新开
-> paper 臂**；主候选仍是 low85 at-cap 3c。22 个新 payload 全部通过
-> 独立审计（22/22，0 errors），冻结输入
+> cycle clean-six 2× total **+$1,301.26**、merge **+$53.51**、maxDD
+> **$1,078.03**（比 3c 基线 -$58.40 / +$15.77 merge / -$50.07 maxDD）；
+> 4× **+$1,014.43 / $761.60**（-$37.91）。未参与选参的 b22+b23
+> OOS 2× **+$333.48 / 7.189c**、4× **+$288.88 / 9.141c**，分别低于
+> cycle baseline **+$381.33 / +$303.68**；merge 上升但 residual YES
+> 从 12.95 升到 189.35 股（2×），edge 被稀释。**不晋级、不新开
+> paper 臂**；主候选仍是 low85 at-cap 3c。旧 book-mode 22 个 payload
+> 保留为历史；新 cycle 32 个 payload 独立审计 **32/32、0 errors**，冻结输入
 > 12/12 OK。详见
 > `data/research/end_horizon/target_yes_band_2026-10-28/README.md`。
 
 > **2026-10-28 03:xx CST at-cap 剂量与 live merge 撤单：** 只改 low
-> 补腿 edge：clean-six 2× 的 2c/3c/4c 分别为 **+$1,342.41 / +$1,359.66
-> / +$1,461.65**，merge 为 **+$39.25 / +$37.74 / +$34.27**；4c-3c
-> 均值 +$17.00、t 1.554、CI 跨零，OOS b22+b23 只多 **+$7.40**（2×）
-> / **+$1.77**（4×），maxDD 还略差。**2c/4c/5c 均不晋级，3c 仍是
-> 平台**。13 个新 payload 审计 **13/13、0 errors**。同时修了 live
+> 补腿 edge。cycle 口径 clean-six 2× 的 2c/3c/4c 为 **+$1,342.41 /
+> +$1,359.66 / +$1,379.25**，merge 为 **+$39.25 / +$37.74 / +$34.81**；
+> 4c-3c 只多 **+$19.59**（均值 +$3.27，t 1.148，95% CI
+> [-$4.05, +$10.58]，b15 贡献 +$17.29），OOS 2× **-$2.93**、4×
+> **-$12.36**；2c OOS **-$11.80**。**2c/4c 均不晋级，3c 仍是平台**。
+> 旧 4c clean-six +$1,461.65 / OOS +$7.40 等数字来自 book-mode，已不采用。
+> 同时修了 live
 > 竞态：combined live 在 merge 前先撤本次 merge 集合内的旧挂单，撤单
 > 未确认则跳过 merge；paper 事件账本严格复核为 **0 笔** merge 后旧
 > quote 成交。03:52 CST 只读 parity：**8/8 exact**、config OK、0 fills，
@@ -75,10 +89,11 @@ Polymarket 天气预测市场的量化研究。参考账户
 > `data/research/end_horizon/atcap_dose_2026-10-28/README.md`。
 
 > **2026-10-28 03:xx CST yes24 OOS 否决：** YES 0.10–0.20 的
-> b22+b23 2× total **+$384.16** 略高于 low85 **+$372.98**，但 edge
-> **8.335c vs 8.429c**、merge **+$9.81 vs +$6.78**、residual YES
-> **108.10 vs 14.95 股**；4× 下 total 完全相同 **+$292.79**，edge
-> **9.896c vs 10.365c**，residual YES 0→69 股。**YES sleeve 继续
+> cycle b22+b23 2× total **+$382.89** 仅高于 low85 **+$381.33** 约
+> +$1.56，但 edge **8.243c vs 8.463c**、merge **+$9.58 vs +$6.67**、
+> residual YES **93.10 vs 12.95 股**；4× 下 total **+$292.56** 低于
+> **+$303.68**，edge **9.758c vs 10.536c**，residual YES 59 vs 0 股。
+> **YES sleeve 继续
 > 关闭**，low85 at-cap 3c 仍是唯一主候选；4/4 audit OK。详见
 > `data/research/end_horizon/yes24_oos_2026-10-28/README.md`。
 

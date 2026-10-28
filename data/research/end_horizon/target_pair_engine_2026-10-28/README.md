@@ -88,7 +88,10 @@ semantics.  Targeted tests: **128 passed**; full regression: **643 passed**;
 **Reject this target-like pair engine.**  It captures positive pair lock but
 does not complete enough pairs, and the residual settlement losses consume
 most of the lock.  It is far below the current low85 at-cap 3c candidate
-(clean-six **+$1,359.66 / 7.063c**, OOS b22+b23 **+$372.98 / 8.429c**).
+(clean-six **+$1,359.66 / 7.063c**, cycle OOS b22+b23
+**+$381.33 / 8.463c**).  This directory's engine payload predates the
+cycle-mode audit and must not be used as a clean A/B against the current
+baseline; its standalone negative result remains a diagnostic only.
 
 Do not register a paper/live profile, do not add a new gate, and do not
 continue tuning this engine.  The result supports the existing conclusion:

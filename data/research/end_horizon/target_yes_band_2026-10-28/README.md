@@ -29,97 +29,89 @@ from `b250_atcap3c`.
 
 ## Clean-six result
 
+**Data correction:** the original 22 payloads used `--mid-hist-mode book`
+while the main candidate baseline is cycle-boundary mid history.  They are
+historical only.  All numbers below use the `cycle/` reruns and the cycle
+baseline; the old clean-six `+$1,374.55` and OOS `+$303.81` are not valid A/B
+evidence.
+
 2× FIFO:
 
 | window | total | merge | settle | merged | buy | resid YES | resid NO | maxDD |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| b15 | +$376.97 | +$11.53 | +$365.44 | 275.31 | 2,930.61 | 143.50 | 2,236.48 | $647.44 |
-| b16 | +$269.02 | +$14.50 | +$254.53 | 371.23 | 5,063.78 | 145.04 | 4,176.28 | $833.55 |
-| b18 | +$284.29 | +$5.06 | +$279.23 | 131.72 | 3,137.26 | 97.36 | 2,776.47 | $761.73 |
-| b19 | +$133.14 | +$4.21 | +$128.94 | 107.92 | 2,959.78 | 170.91 | 2,573.03 | $971.73 |
-| b20 | +$398.81 | +$15.59 | +$383.22 | 293.91 | 3,368.36 | 115.67 | 2,664.87 | $570.07 |
-| b21 | -$87.68 | +$3.86 | -$91.55 | 87.15 | 3,120.27 | 79.67 | 2,866.30 | $466.39 |
-| **total** | **+$1,374.55** | **+$54.74** | **+$1,319.81** | **1,267.23** | **20,580.06** | **752.17** | **17,293.43** | **$971.73** |
+| b15 | +$381.14 | +$12.37 | +$368.77 | 287.36 | 2,253.93 | 136.45 | 2,316.18 | $674.82 |
+| b16 | +$260.90 | +$13.25 | +$247.65 | 332.31 | 3,790.31 | 124.88 | 4,085.45 | $819.61 |
+| b18 | +$293.82 | +$5.06 | +$288.76 | 131.72 | 2,452.67 | 87.36 | 2,781.46 | $764.70 |
+| b19 | +$64.63 | +$2.70 | +$61.93 | 82.92 | 2,554.29 | 155.91 | 2,834.41 | $1,078.03 |
+| b20 | +$388.96 | +$15.97 | +$372.99 | 311.36 | 2,514.89 | 110.67 | 2,604.58 | $553.00 |
+| b21 | -$88.19 | +$4.16 | -$92.34 | 92.15 | 2,483.99 | 74.67 | 2,860.26 | $467.82 |
+| **total** | **+$1,301.26** | **+$53.51** | **+$1,247.75** | **1,237.81** | **16,050.09** | **689.96** | **17,482.34** | **$1,078.03** |
 
-Unit edge **6.679c**, 5/6 positive windows.  Compare:
+Unit edge **6.302c**, 2/6 positive windows.  Compare:
 
 | variant | total | merge | edge | maxDD |
 |---|---:|---:|---:|---:|
 | low85 at-cap 3c | +$1,359.66 | +$37.74 | 7.063c | $1,128.10 |
-| yes24 at-cap 3c | +$1,414.87 | +$41.18 | 7.250c | $1,003.36 |
-| broad 0.10–0.50 at-cap 2c | +$1,386.61 | +$62.77 | 6.438c | $945.41 |
-| **yes 0.30–0.50 at-cap 2c** | **+$1,374.55** | **+$54.74** | **6.679c** | **$971.73** |
+| **yes 0.30–0.50 at-cap 2c** | **+$1,301.26** | **+$53.51** | **6.302c** | **$1,078.03** |
 
-The new band is a middle point: more merge than low85/yes24, less residual
-YES than broad, and lower maxDD than low85/yes24.  But the total gain over
-low85 is only **+$14.89**; paired-window t is 0.21 and the 95% CI crosses
-zero.  It is not a proven upgrade.
+The new band raises merge P&L by **+$15.77** and lowers maxDD by **$50.07**,
+but total falls **-$58.40** and unit edge falls **-0.761c**; only 2/6
+windows are positive.  This is a clear negative control, not an upgrade.
 
 4× FIFO:
 
 | window | total | merge | settle | merged | buy | resid YES | resid NO | maxDD |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| b15 | +$312.25 | +$7.93 | +$304.32 | 207.67 | 2,349.67 | 92.45 | 1,841.87 | $548.89 |
-| b16 | +$328.69 | +$7.37 | +$321.32 | 188.37 | 3,808.55 | 77.95 | 3,353.87 | $648.82 |
-| b18 | +$179.25 | +$2.62 | +$176.63 | 66.38 | 1,968.62 | 47.88 | 1,787.98 | $540.62 |
-| b19 | +$40.72 | +$2.92 | +$37.80 | 76.00 | 1,926.03 | 91.77 | 1,682.26 | $671.58 |
-| b20 | +$178.92 | +$9.38 | +$169.54 | 165.38 | 1,570.92 | 94.95 | 1,145.21 | $203.81 |
-| b21 | +$14.02 | +$1.65 | +$12.37 | 40.00 | 2,581.64 | 51.48 | 2,450.16 | $396.01 |
-| **total** | **+$1,053.85** | **+$31.87** | **+$1,021.98** | **743.80** | **14,205.42** | **456.47** | **12,261.35** | **$671.58** |
+| b15 | +$317.80 | +$7.62 | +$310.19 | 194.72 | 1,790.95 | 85.40 | 1,887.95 | $564.44 |
+| b16 | +$320.46 | +$7.37 | +$313.09 | 188.37 | 2,953.60 | 77.95 | 3,278.38 | $647.56 |
+| b18 | +$177.80 | +$2.43 | +$175.38 | 61.38 | 1,556.75 | 42.88 | 1,797.97 | $544.57 |
+| b19 | +$4.11 | +$1.99 | +$2.11 | 61.00 | 1,718.24 | 81.77 | 1,910.09 | $761.60 |
+| b20 | +$175.84 | +$9.38 | +$166.46 | 165.38 | 1,102.09 | 84.95 | 1,097.44 | $188.70 |
+| b21 | +$18.42 | +$1.65 | +$16.77 | 40.00 | 2,084.17 | 46.48 | 2,455.16 | $396.01 |
+| **total** | **+$1,014.43** | **+$30.44** | **+$984.00** | **710.85** | **11,205.80** | **419.42** | **12,426.98** | **$761.60** |
 
-4× unit edge **7.419c**, 6/6 positive.  It is essentially tied with yes24
-4× (+$1,061.17) and broad 4× (+$1,055.39), while maxDD is between them.
-Again: no dominance, only a different merge/residual mix.
+4× unit edge **7.110c**, 1/6 positive; total is **-$37.91** below the
+4× baseline **+$1,052.34**.  maxDD improves from $786.50 to $761.60, but
+that is bought with residual YES inventory and lower total.
 
-## Out-of-sample b22–b24
+## Out-of-sample b22+b23
 
 These windows were not used to choose the 0.30–0.50 band.  b22/b23 have
-full/near-full settlement coverage; b24 is only 27.1% covered and is shown
-for completeness, not as a decisive sample.
-
-| window | low85 total | new total | low85 merge | new merge | low85 maxDD | new maxDD | new coverage |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| b22 | +$125.15 | +$69.07 | +$0.26 | +$2.50 | $314.17 | $308.25 | 1.0000 |
-| b23 | +$247.83 | +$234.74 | +$6.52 | +$10.47 | $720.85 | $699.50 | 0.9939 |
-| b24 (partial) | -$212.37 | -$209.48 | +$2.55 | +$5.01 | $708.25 | $700.66 | 0.2712 |
+full/near-full settlement coverage.  The old b24 book-mode row is retained
+only as historical provenance and is not used.
 
 Primary OOS b22+b23:
 
 | variant | total | buy | edge | merge | maxDD |
 |---|---:|---:|---:|---:|---:|
-| low85 at-cap 3c | **+$372.98** | $4,424.74 | **8.429c** | +$6.78 | $720.85 |
-| yes 0.30–0.50 at-cap 2c | **+$303.81** | $4,602.98 | **6.600c** | **+$12.97** | $699.50 |
+| low85 at-cap 3c | **+$381.33** | $3,674.84 | **8.463c** | +$6.67 | $737.97 |
+| yes 0.30–0.50 at-cap 2c | **+$333.48** | $3,582.34 | **7.189c** | **+$12.75** | $708.12 |
 
-The new band more than doubles merge P&L but loses **-$69.17** total and
-**-1.83c** unit edge.  This is the same failure mode as broad: more merge is
-not enough when it dilutes the residual edge.  b24 is not decisive because
-only 27.1% of its due cost had a definite winner at the frozen cutoff.
+The new band raises merge P&L but loses **-$47.85** total and **-1.274c**
+unit edge, while residual YES rises from 12.95 to 189.35 shares.  This is
+the same failure mode as broad: more merge is not enough when it dilutes the
+residual edge.
 
-Main-candidate 4× OOS (b22+b23): low85 at-cap 3c is **+$292.79** on
-$2,824.90 buy, **10.365c** unit edge, maxDD **$449.76**, 2/2 positive.
-The 4× queue reduces absolute P&L versus 2× (+$372.98) but raises unit edge;
-the main candidate does not flip negative under the pessimistic queue.
+Main-candidate 4× OOS (b22+b23): low85 at-cap 3c is **+$303.68** on
+$2,379.62 buy, **10.536c** unit edge, maxDD **$463.16**, 2/2 positive.
+The 4× target-YES variant is **+$288.88**, **9.141c**, maxDD **$444.67**,
+with 108.92 residual YES shares vs 0; it loses **-$14.80** total and
+**-1.395c** edge.
 
 ## Dose controls
 
-b15 single-window controls:
-
-| variant | total | merge | merged | resid YES | maxDD |
-|---|---:|---:|---:|---:|---:|
-| at-cap 2c, init edge 1c | +$376.97 | +$11.53 | 275.31 | 143.50 | $647.44 |
-| at-cap 3c, init edge 1c | +$379.02 | +$11.57 | 272.36 | 146.45 | $647.39 |
-| at-cap 2c, init edge 2c | +$367.93 | +$10.57 | 257.36 | 121.45 | $651.51 |
-
-The 3c completion price is economically identical to 2c; raising the
-initiation edge to 2c reduces total and merge.  Do not add either as a new
-gate.  The 2c/1c version is the simplest and closest to the target's observed
-pair-cost median (~0.98).
+The old b15 dose controls are book-mode and are not used for the current
+decision.  The cycle clean-six table above already compares the target band
+against the cycle low85 baseline; no new gate is justified from the old
+single-window controls.
 
 ## Audit
 
 - Frozen tape + final resolution hashes/bytes: **12/12 OK**.
-- New payloads audited with `audit_replay.py`: **22/22, 0 errors**
-  (6 clean-six 2×, 6 clean-six 4×, 2 b15 dose controls, 6 OOS 2×, 2 OOS 4×).
+- New cycle payloads audited with `audit_replay.py`: **16/16, 0 errors**
+  (6 clean-six 2×, 6 clean-six 4×, 2 OOS 2×, 2 OOS 4×).
+- Central audit log: `../cycle_audit_2026-10-28.log` / `.json`.
+- Cycle aggregate: `cycle_summary.json`.
 - `settlement_coverage=1.0` and `unknown_cost=0` for all clean-six payloads;
   b22/b23 OOS coverage 1.0/0.9939; b24 0.2712 is explicitly marked partial.
 - Full test suite was not changed by this experiment; no strategy code was
