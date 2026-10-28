@@ -25,6 +25,12 @@
 > $709.71 at 4x (6/6 worse).  18/18 payloads audit clean.  Keep 24-48h.
 > See `hours_30_42_2026-10-28/`.
 
+> **2026-10-28 low-sleeve completion removal (rejected):** disabling low
+> YES completion loses $310.74 clean-six 2x (5/6 windows worse) and $112.40
+> at 4x; OOS also falls.  The switch also reduces some subsequent NO fills,
+> so it is not a pure hold-same-inventory control.  Keep at-cap 3c
+> completion.  See `no_low_completion_2026-10-28/`.
+
 > **2026-10-28 pre-live read-only checks:** SDK merge+redeem route is
 > verified (`merge_path_sdk_2026-10-28_1315CST.txt`); the current atcap
 > paper ledger has 0 real mismatches / 0 duplicate fills / 0 bad events

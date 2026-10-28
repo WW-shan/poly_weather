@@ -1,0 +1,21 @@
+late-print audit: 32,082 keys from data/research/_frozen/tape_20261025T1850Z/gt.jsonl
+independent book evidence: conditions=281 marks=281 quotes=453 series=281
+[OK] data/research/end_horizon/no_low_completion_2026-10-28/b15_2x.json
+[OK] data/research/end_horizon/no_low_completion_2026-10-28/b15_4x.json
+[OK] data/research/end_horizon/no_low_completion_2026-10-28/b15_control_2x.json
+[OK] data/research/end_horizon/no_low_completion_2026-10-28/b15_control_4x.json
+[OK] data/research/end_horizon/no_low_completion_2026-10-28/b16_2x.json
+[OK] data/research/end_horizon/no_low_completion_2026-10-28/b16_4x.json
+[OK] data/research/end_horizon/no_low_completion_2026-10-28/b18_2x.json
+[OK] data/research/end_horizon/no_low_completion_2026-10-28/b18_4x.json
+[OK] data/research/end_horizon/no_low_completion_2026-10-28/b19_2x.json
+[OK] data/research/end_horizon/no_low_completion_2026-10-28/b19_4x.json
+[OK] data/research/end_horizon/no_low_completion_2026-10-28/b20_2x.json
+[OK] data/research/end_horizon/no_low_completion_2026-10-28/b20_4x.json
+[OK] data/research/end_horizon/no_low_completion_2026-10-28/b21_2x.json
+[OK] data/research/end_horizon/no_low_completion_2026-10-28/b21_4x.json
+[OK] data/research/end_horizon/no_low_completion_2026-10-28/b22_2x.json
+[OK] data/research/end_horizon/no_low_completion_2026-10-28/b22_4x.json
+[OK] data/research/end_horizon/no_low_completion_2026-10-28/b23_2x.json
+[OK] data/research/end_horizon/no_low_completion_2026-10-28/b23_4x.json
+audited=18 failed=0

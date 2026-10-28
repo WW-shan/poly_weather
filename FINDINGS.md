@@ -20974,3 +20974,28 @@ OOS 单位 edge 上升只是成交数减少的“少做”效应，total/merge �
 **决策：否决 30-42h 过滤，保持 low sleeve 24-48h；不新增时间窗臂，不改
 PID 73832，不上真钱、不上杠杆。** 证据：
 `data/research/end_horizon/hours_30_42_2026-10-28/`。
+
+## 574. 关闭 low sleeve 补腿：merge 很小但不是免费，A/B 否决（2026-10-28 14:xx CST）
+
+主候选 clean-six 2x 的 merge 只占 total 约 **2.7%**，low sleeve 条件完成率
+只有 **19–23%**。因此做一个单配置 A/B：只加 `--low-no-pair-completion`，
+让 low sleeve 不再用 YES 补腿、持有 NO 到结算；q sleeve、low 价格带、
+size 250、24–48h、3c edge、exposure/event cap、queue 和冻结结算输入不变。
+
+结果：clean-six 2x 从 **+$1,324.15 / 6.954c / 638 fills** 降到
+**+$1,013.41 / 6.119c / 556 fills**（**-$310.74**，5/6 窗口更差，
+paired 95% CI **[-$107.92, +$4.34]**）；4x 从 **+$1,021.47** 降到
+**+$909.07**（-$112.40）；OOS 2x/4x 也从 **+$380.50 / +$300.83** 降到
+**+$346.47 / +$268.90**。merge P&L 在 clean-six 约减半，fills 也减少。
+18/18 payload 审计 0 errors。
+
+重要解释：这个开关不是“持有完全相同 NO 库存”的纯对照。completion
+exception 还会在 ordinary two-touch edge 低于 3c 时重新启用 held-NO 报价；
+关掉它同时减少了 YES 补腿和部分后续 NO 成交。b20 的
+`0x168053d8...` 就是例子：baseline 累积了较大的 NO 并最终获胜，
+no-completion 只拿到第一笔小 NO。因此结论应写成：**当前 at-cap 3c
+补腿是有用的库存/报价延续机制，不能因为 merge 占比小就直接删掉**；
+不是“merge 越多越安全”。
+
+**决策：保留 low at-cap 3c completion，不改 PID 73832，不上真钱。**
+证据：`data/research/end_horizon/no_low_completion_2026-10-28/`。

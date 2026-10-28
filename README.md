@@ -30,6 +30,18 @@ Polymarket 天气预测市场的量化研究。参考账户
 > 过滤，保持 24–48h；不新增时间窗臂，不改 PID 73832，仍 NO-GO。**
 > 证据：`data/research/end_horizon/hours_30_42_2026-10-28/`。
 
+> **2026-10-28 14:xx CST 关闭 low 补腿 A/B（否决）：** 只加
+> `--low-no-pair-completion`，其余配置不变。clean-six 2× 从
+> **+$1,324.15 / 6.954c / 638 fills** 降到 **+$1,013.41 / 6.119c /
+> 556 fills**（**-$310.74**，5/6 窗口更差，95% CI
+> **[-$107.92, +$4.34]**）；4× 从 **+$1,021.47** 降到 **+$909.07**；
+> OOS 2×/4× 从 **+$380.50 / +$300.83** 降到 **+$346.47 / +$268.90**。
+> 18/18 payload 审计 0 errors。该开关同时减少 YES 补腿和部分后续 NO
+> 报价，不是纯“持有相同 NO”的对照；结论是当前 at-cap 3c completion
+> 是有用的库存/报价延续机制，不能因 merge 占比小就删掉，但也不支持
+> “merge 越多越安全”。**保留 low at-cap 3c，不改 PID 73832，仍 NO-GO。**
+> 证据：`data/research/end_horizon/no_low_completion_2026-10-28/`。
+
 > **2026-10-28 11:4x CST `$5K` q-at-cap 与第十轮外部复核：** 只改 q
 > sleeve 的 held-NO 补腿为 at-cap 3c，其余参数和冻结输入不变。`$5K`
 > clean-six 2× 为 **+$1,408.73 / 7.126c / 693 fills / merge +$44.65**，
