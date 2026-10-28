@@ -20887,8 +20887,9 @@ c99 完成率更高（72.8%），但费用后 **−$1.08**。更多 merge 来自
   因为 completion 是 taker lift，不是 maker print。
 - 三份 payload 独立审计 **3/3 OK、0 errors**；定向回归
   `test_audit_replay.py` + `test_pair_replay_queue.py` **122 passed**。
-- 另做了一个 5 档 ladder + taker 的诊断，但独立审计发现 pair-cap
-  violation / max-event mismatch，payload 已删除，不能作为收益证据。
+- 另做了两个 5 档 ladder + taker 诊断（双边/单边），但独立审计分别发现
+  pair-cap violation / max-event mismatch，payload 已删除，不能作为
+  收益证据。
 
 ### 570.4 决策
 

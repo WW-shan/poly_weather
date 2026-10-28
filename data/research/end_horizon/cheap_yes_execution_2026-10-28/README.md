@@ -74,9 +74,9 @@ requires a tape print for a taker completion.  Targeted regression:
 `python3 -m pytest -q scripts/test_audit_replay.py scripts/test_pair_replay_queue.py`
 -> **122 passed**.
 
-A separate five-level ladder diagnostic was discarded: independent audit
-found a pair-cap violation and a max-event mismatch, so its P&L is not used as
-evidence.
+Two separate five-level ladder diagnostics (two-sided and one-sided) were
+discarded: independent audit found pair-cap and max-event reconciliation
+failures, so their P&L is not used as evidence.
 
 ## Decision
 
