@@ -1,5 +1,13 @@
 # Time-to-end replay (2026-10-23)
 
+> **2026-10-28 target first-leg NO bands:** `scripts/target_no_favorite_band.py`
+> shows the target's own NO 0.80-0.90 first-leg band earns **+$629.2 / 1.73c**
+> with pair lock only **+$33.4** and residual **+$595.8** (7/9 days).  Its
+> NO 0.50-0.70 first leg has positive pair lock **+$374.0** but residual
+> **-$1,130.0** and total **-$756.0** (3/9 days).  This supports the low85
+> carry direction, not a merge-heavy mid-price sleeve.  See
+> `target_no_favorite_band_2026-10-28/`.
+
 > **2026-10-28 residual robustness round 13:** `scripts/target_residual_robustness.py`
 > reconstructs 23,465 target paired conditions and splits pair lock from residual.
 > Pair lock is positive in all six monthly cohorts; residual is positive overall

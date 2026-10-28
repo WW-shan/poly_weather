@@ -1,5 +1,19 @@
 # CONCLUSION(工作稿)— 天气做市项目最终结论
 
+> **2026-10-28 17:xx CST 第十四轮：目标自己的 NO 首腿价带：**
+> 新增 `scripts/target_no_favorite_band.py`，按首腿 side+price 重切目标 8 个
+> 24h 活动窗。目标自己的 **NO 0.80–0.90** 首腿 total **+$629.2 / 1.73c**，
+> 但 pair lock 只有 **+$33.4**、residual **+$595.8**；paired 子集
+> **+$610.2**，unpaired 只有 **+$19.0**。这说明目标在我们这个价格带也是
+> 靠 residual/结算，不是靠 merge。相反，目标 **NO 0.50–0.70** 首腿
+> pair lock **+$374.0**，residual **−$1,130.0**，total **−$756.0**，
+> 9 天只有 3 天为正；**merge 更多并没有更安全**。目标 NO 0.90–1.00
+> 也正（+$712.6 / 1.86c），但 pair lock **−$226.0**，完全靠 residual，
+> 不作为新 sleeve。**主候选保持 low85 at-cap 3c（`b250_atcap3c`）；
+> 不新增 NO 0.50–0.70 配对、NO 0.90–1.00 或 low90 扩带；不改 PID
+> 73832，不上真钱、不上杠杆。** 证据：
+> `data/research/end_horizon/target_no_favorite_band_2026-10-28/`。
+
 > **2026-10-28 16:xx CST 第十三轮：目标 residual 稳健性与外部 walk-forward：**
 > 新增 `scripts/target_residual_robustness.py`，从完整目标快照重建
 > **23,465 个双边条件**。全样本 pair lock **+$79,595**、residual

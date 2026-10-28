@@ -2131,9 +2131,34 @@ matched shares 拆成 pair lock 和 residual；推断只用 exact 0/1 结算的
   找到可在 entry 时观测、按 event 聚类、OOS 仍为正的特征，而不是按
   YES 价带或事后赢家反推。
 
-### 20.5 本轮新增来源
+### 20.5 目标自己的首腿 NO 价带：0.80-0.90 也是 residual 驱动
+
+`scripts/target_no_favorite_band.py` 进一步按首腿 side + price 重切 8 个
+24h 活动窗，避免把目标所有条件混在一起：
+
+| 首腿 band | n | total | edge | pair lock | residual | days+ |
+|---|---:|---:|---:|---:|---:|---:|
+| NO 0.80-0.90 | 257 | **+$629.2** | +1.73c | **+$33.4** | **+$595.8** | 7/9 |
+| NO 0.80-0.85 | 101 | +$177.9 | +1.11c | -$24.1 | +$201.9 | 7/9 |
+| NO 0.85-0.90 | 156 | +$451.3 | +2.21c | +$57.5 | +$393.9 | 7/9 |
+| NO 0.90-1.00 | 486 | +$712.6 | +1.86c | -$226.0 | +$938.6 | 8/9 |
+| NO 0.50-0.70 | 313 | **-$756.0** | **-1.59c** | **+$374.0** | **-$1,130.0** | 3/9 |
+
+事件聚类 bootstrap 也同向：NO 0.80-0.90 的 total 95% CI
+**[+$38.4, +$1,193.8]**、residual **[+$24.8, +$1,150.9]**；
+NO 0.50-0.70 的 total CI **[-$1,501.8, -$7.3]**、residual
+**[-$1,859.6, -$388.0]**。目标自己的 **0.50-0.70** 首腿有正 pair
+lock，但 residual 把锁利全部吃回去；这比任何外部观点都更直接地说明
+“更多 merge 不等于更安全”。目标 0.80-0.90 的正 total 则主要是
+residual/结算，和我们的 low85 carry 同向，而不是目标式 merge engine。
+
+证据：`data/research/end_horizon/target_no_favorite_band_2026-10-28/`。
+
+### 20.6 本轮新增来源
 
 - <https://github.com/abelianbee/isobar>
 - <https://github.com/newprojectspw/pulsearb/pull/122>
 - `scripts/target_residual_robustness.py`
 - `data/research/end_horizon/target_residual_robustness_2026-10-28/README.md`
+- `scripts/target_no_favorite_band.py`
+- `data/research/end_horizon/target_no_favorite_band_2026-10-28/README.md`

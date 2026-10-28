@@ -24,6 +24,7 @@
 | `target_pair_attribution.py` | 拆目标双边条件 P&L 为 pair lock 与 residual，按赢家/YES 价带/月份归因，并列出 open 尾仓 |
 | `target_activity_econ.py` | 从活动流水 + MERGE + 残腿结算重建目标真实 P&L，避免 closed 腿 realizedPnl 的 merge/残腿选择偏差 |
 | `target_residual_robustness.py` | 对目标 pair lock/residual 做月度 cohort、event-cluster bootstrap、top 条件集中度和 regime 拆分的稳健性审计 |
+| `target_no_favorite_band.py` | 按首腿 NO 价格带拆目标活动窗，检查 0.80-0.90 / 0.50-0.70 等带是 pair lock 还是 residual 驱动 |
 | `audit_share_conservation.py` | 独立重建活动流水的每条件 YES/NO 股数，检查负股数、MERGE/REDEEM 超卖、CONVERSION 未归因，并可与当前 positions 对账 |
 | `target_horizon_size.py` | 按距关市时间和成交股数拆目标 clean NO，检查 12–48h 的选桶、胜率与 size 上限 |
 | `target_sleeve_prior.py` | 从全部活动窗口重算目标精确价格带/时距 sleeve，按城市-日期事件做 bootstrap |
