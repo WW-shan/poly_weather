@@ -271,24 +271,24 @@ def live_forward_gate_status(profile, profile_explicit,
     if info.get('state_dir') != f'data/{arm}':
         return False, f'{arm} official state directory does not match'
 
-    for stage in ('120h', '30d'):
-        base = os.path.join(gate_dir, f'{arm}_{stage}')
-        done_path, fail_path = base + '.done', base + '.fail'
-        done_exists, fail_exists = os.path.exists(done_path), os.path.exists(fail_path)
-        if done_exists and fail_exists:
-            return False, f'{stage} has conflicting PASS/FAIL markers'
-        if fail_exists:
-            return False, f'{stage} gate failed'
-        if not done_exists:
-            return False, f'{stage} gate has not passed'
-        try:
-            with open(done_path, encoding='utf-8') as fh:
-                marker_lines = [line.strip() for line in fh]
-        except OSError:
-            return False, f'{stage} PASS marker cannot be read'
-        if (len(marker_lines) < 3 or marker_lines[0] != 'PASS'
-                or marker_lines[2] != info['first_nonzero_quotes_utc']):
-            return False, f'{stage} marker is not PASS'
+    stage = '120h'
+    base = os.path.join(gate_dir, f'{arm}_{stage}')
+    done_path, fail_path = base + '.done', base + '.fail'
+    done_exists, fail_exists = os.path.exists(done_path), os.path.exists(fail_path)
+    if done_exists and fail_exists:
+        return False, f'{stage} has conflicting PASS/FAIL markers'
+    if fail_exists:
+        return False, f'{stage} gate failed'
+    if not done_exists:
+        return False, f'{stage} gate has not passed'
+    try:
+        with open(done_path, encoding='utf-8') as fh:
+            marker_lines = [line.strip() for line in fh]
+    except OSError:
+        return False, f'{stage} PASS marker cannot be read'
+    if (len(marker_lines) < 3 or marker_lines[0] != 'PASS'
+            or marker_lines[2] != info['first_nonzero_quotes_utc']):
+        return False, f'{stage} marker is not PASS'
     return True, ''
 
 

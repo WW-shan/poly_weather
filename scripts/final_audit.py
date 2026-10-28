@@ -15,7 +15,7 @@ not modify anything; it re-derives each requirement from the current state:
   9. fills          no arm flagged by the expected-vs-booked audit
  9b. B fill replay  independent print/interval/size/pair-cap replay for B
  10. arms           every shadow arm passes integrity checks
- 11. live gates     frozen profile, 120h/30d forward gates, paper config,
+  11. live gates     frozen profile, 120h forward gate, paper config,
                      and CONCLUSION_READY for the B live profile
  12. supervision    every watchdog-managed daemon is alive; all operational
                      preflight failures are reported individually

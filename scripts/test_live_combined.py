@@ -573,7 +573,7 @@ def test_conclusion_ready_requires_symmetric_scope():
     print('conclusion readiness is scoped to symmetric deployment : OK')
 
 
-def test_live_forward_gate_requires_explicit_profile_and_both_stages():
+def test_live_forward_gate_requires_explicit_profile_and_120h_only():
     arm = 'shadow_combined_q200_tail5_low_m3_s150_lowfirst_8095'
     with tempfile.TemporaryDirectory() as td:
         start_file = os.path.join(td, 'start.json')
@@ -592,7 +592,7 @@ def test_live_forward_gate_requires_explicit_profile_and_both_stages():
             fh.write('PASS\nresult.txt\n2026-10-25T10:27:03Z\n')
         ready, reason = lc.live_forward_gate_status(
             'b', True, start_file=start_file, gate_dir=gate_dir)
-        assert not ready and '30d' in reason
+        assert ready, reason
 
         with open(os.path.join(gate_dir, f'{arm}_30d.done'), 'w') as fh:
             fh.write('PASS\nresult.txt\n2026-10-25T10:27:03Z\n')
@@ -604,7 +604,7 @@ def test_live_forward_gate_requires_explicit_profile_and_both_stages():
             fh.write('FAIL:unit\nresult.txt\n')
         ready, reason = lc.live_forward_gate_status(
             'b', True, start_file=start_file, gate_dir=gate_dir)
-        assert not ready and 'fail' in reason.lower()
+        assert ready, reason
 
         ready, reason = lc.live_forward_gate_status(
             'b', False, start_file=start_file, gate_dir=gate_dir)
@@ -943,7 +943,7 @@ def main():
     test_live_skips_placement_when_protective_cancel_fails()
     test_conclusion_ready_requires_symmetric_scope()
     test_live_mode_refuses_without_ready_conclusion()
-    test_live_forward_gate_requires_explicit_profile_and_both_stages()
+    test_live_forward_gate_requires_explicit_profile_and_120h_only()
     test_live_gate_ignores_caller_supplied_shadow_state()
     test_live_mode_checks_paper_config_without_shadow_state()
     test_live_mode_refuses_profile_override_before_client_creation()

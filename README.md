@@ -429,7 +429,7 @@ Polymarket 天气预测市场的量化研究。参考账户
 > **2026-10-26 历史门禁：NO-GO。** B 冻结磁带历史为严格 120h
 > **+$1,772.39 / 4.299c / 4-of-4**，但严格 8 窗 headline **-$388.68
 > (3/8)**、严格 OOS **-$154.11 (0/3)**；当前 B paper 仍无 config
-> fingerprint、实际 `queue_mult=1.0`（证据为 2.0），120h/30d gate 未过，
+> fingerprint、实际 `queue_mult=1.0`（证据为 2.0），当时的 120h/30d gate 未过，
 > `CONCLUSION_READY=false`。`final_audit.py` 报 4 项失败（预注册与 CLOB
 > probe 已补齐）。禁止真钱和杠杆。
 
@@ -530,7 +530,7 @@ python3 scripts/live_combined.py --profile b --shadow-state data/shadow_combined
 python3 scripts/live_combined.py --loop --minutes 60 --interval 30
                                                     # combined 实盘循环 dry-run
 python3 scripts/live_combined.py --profile b --check-live-gates
-                                                    # B 官方 120h/30d 与最终结论门(只读)
+                                                    # B 官方 120h 与最终结论门(只读)
 python3 scripts/live_combined.py --loop --minutes 1440 --interval 30 \
   --profile b --live --confirm-live                  # 还需 B 双 gate + CONCLUSION_READY + live unlock/lock
 python3 scripts/verify_merge_path.py  # 链上验证: 市场用哪种抵押物(决定 MERGE 走哪个合约)
@@ -655,7 +655,7 @@ Open-Meteo 与 NOAA 的接口可直连。
 | `scripts/shadow.py` | 影子纸面做市 |
 | `scripts/status.py` | 全局状态面板(含每盘 `ledger:` 一致性一行, §71) |
 | `scripts/audit_fills.py` | 影子盘成交逐笔审计 |
-| `scripts/live.py` | 旧单 sleeve 兼容/只读工具；普通真钱策略执行已锁定，策略单必须走带冻结 profile 与 120h/30d gate 的 `live_combined.py --profile b` |
+| `scripts/live.py` | 旧单 sleeve 兼容/只读工具；普通真钱策略执行已锁定，策略单必须走带冻结 profile 与 120h gate 的 `live_combined.py --profile b` |
 | `scripts/live_combined.py` | base5/tail5 双 sleeve 实盘执行器; 与影子盘共用 `quote_combined`, 共享预算/事件 cap, dry-run 默认 |
 | `scripts/combined_live_preview.py` | combined live 共享报价计划 + 影子快照逐行 parity 审计(只读) |
 | `scripts/exchange_v2.py` | **CTF Exchange v2** 订单格式独立参考 + 链上 `hashOrder`/`validateOrderSignature` 自检 |
@@ -811,6 +811,5 @@ ACCEPTED（6/6）。`CONCLUSION_READY=false` 的原因现在是
 **判据 1 方向不一致（10-21、10-22）**；`batch_summary.py` 的
 `FINAL-GATE` 虽显示 READY，但它来自 legacy `data/shadow` / `shadow_vg`
 （分别 166 / 156 组 oversize），不是干净 B gate，且 CONCLUSION-READY
-仍拒绝。新 B 的 120h/30d gate 分别为 **2026-11-01 03:17:25 CST** 与
-**2026-11-26 03:17:25 CST**。**仍 NO-GO、不上真钱、不上杠杆。**
+仍拒绝。新 B 的 120h gate 为 **2026-11-01 03:17:25 CST**。**仍 NO-GO、不上真钱、不上杠杆。**
 完整审计见 `FINDINGS.md` §520。

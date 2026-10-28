@@ -157,7 +157,7 @@ def main(argv=None):
         historical=hist, live=arms,
         caveat='Early live calibration only. Fill events include YES/NO and '
                'have no settlement verdict. It calibrates the q200/d100 queue, '
-               'not the low-band sleeve, and does not prove base5 120h/30d pass.')
+               'not the low-band sleeve, and does not prove base5 120h pass.')
     print(json.dumps(out, indent=1))
     if a.json:
         with open(a.json, 'w') as fh:

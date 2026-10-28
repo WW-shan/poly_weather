@@ -2,7 +2,7 @@
 """Read-only one-screen status for the official h12 forward arms.
 
 Shows each arm's own first nonzero quote (the gate clock), age, fills, buy,
-realized, open inventory, heartbeat age, and the 120h/30d due times.  It does
+realized, open inventory, heartbeat age, and the 120h due time.  It does
 not replay, place orders, or treat a short sample as a verdict.
 
 Run:
@@ -75,9 +75,8 @@ def main():
         age = (now - parse_utc(first)) / 3600.0 if first else None
         hb = heartbeat_age(state_dir)
         due120 = fmt_due(parse_utc(first) + 120 * 3600) if first else '-'
-        due30 = fmt_due(parse_utc(first) + 30 * 86400) if first else '-'
         row = dict(name=name, first=first, age_h=age, due120=due120,
-                   due30=due30, heartbeat_age_s=hb, **st)
+                   heartbeat_age_s=hb, **st)
         rows.append(row)
         print(f'{name:34} '
               f'{(f"{age:6.2f}" if age is not None else "   -  "):>6} '

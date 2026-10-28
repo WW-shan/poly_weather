@@ -10,7 +10,7 @@ correlation, and scales each band to base5's observed clean-NO shares/day.
 It is a stress test, not a return forecast and not a mark-to-market equity
 simulation.  A day with no target record in a band gets zero edge for that
 band; base5's daily share assumption is held constant.  The result cannot
-authorize real money or replace the 120h/30d forward gate.
+authorize real money or replace the 120h forward gate.
 
 Run:
   python3 scripts/base5_target_prior_risk.py \

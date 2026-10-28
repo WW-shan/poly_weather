@@ -3,7 +3,7 @@
 
 The underlying ``forward_h12_gate.py`` already owns the arm list, start times,
 thresholds and terminal markers.  This wrapper only provides a persistent
-polling loop so a 120h/30d deadline is not missed when nobody is manually
+polling loop so the 120h deadline is not missed when nobody is manually
  watching the clock.  It never changes an arm's parameters or gate thresholds.
 """
 import argparse

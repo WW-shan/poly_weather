@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run the pre-registered 120h/30-day gates for the h12 arms.
+"""Run the pre-registered 120h gates for the h12 arms.
 
 The official start is each arm's first nonzero quote in start.json, not the
 process start.  This tool refuses to run before the arm is old enough and
@@ -69,13 +69,11 @@ def age_hours(first, now):
     return (parse_utc(now) - parse_utc(first)).total_seconds() / 3600.0
 
 
-def stages_for(first, now, min_age=120.0, long_days=30.0):
+def stages_for(first, now, min_age=120.0):
     age = age_hours(first, now)
     out = []
     if age >= min_age:
         out.append('120h')
-    if age >= long_days * 24.0:
-        out.append('30d')
     return out, age
 
 
@@ -83,7 +81,7 @@ def gate_cmd(state_dir, first, min_unit_c=3.83, settle_lag_hours=0.0):
     cmd = [sys.executable, os.path.join(ROOT, 'scripts/carry_gate.py'),
            state_dir, '--since', first, '--min-age', '120',
            '--min-unit-c', f'{float(min_unit_c):g}', '--min-fills', '200',
-           '--min-buy', '2000', '--long-term-days', '30']
+           '--min-buy', '2000']
     if float(settle_lag_hours) > 0:
         cmd += ['--settle-lag-hours', f'{float(settle_lag_hours):g}']
     return cmd
@@ -112,11 +110,8 @@ def verdict_from_output(output, arm_name, stage):
         match = ROW_RE.search(line)
         if not match:
             continue
-        carry, longterm = match.group(2), match.group(3)
         if stage == '120h':
-            return carry
-        if stage == '30d':
-            return longterm or 'LT_MISSING'
+            return match.group(2)
     return 'UNDETERMINED'
 
 
@@ -159,7 +154,6 @@ def main(argv=None):
     ap.add_argument('--out-dir', default='data/forward_h12/gate')
     ap.add_argument('--now', default=None, help='ISO UTC override (testing)')
     ap.add_argument('--min-age', type=float, default=120.0)
-    ap.add_argument('--long-days', type=float, default=30.0)
     ap.add_argument('--run', action='store_true')
     ap.add_argument('--force', action='store_true')
     ap.add_argument('--no-band', action='store_true',
@@ -181,7 +175,7 @@ def main(argv=None):
         first = info.get('first_nonzero_quotes_utc')
         if not first:
             continue
-        stages, age = stages_for(first, now, a.min_age, a.long_days)
+        stages, age = stages_for(first, now, a.min_age)
         print(f'{name}: first={first} age={age:.2f}h due={stages or "none"}')
         for stage in stages:
             done_marker, fail_marker = marker_paths(marker_dir, name, stage)

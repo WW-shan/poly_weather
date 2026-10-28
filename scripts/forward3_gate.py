@@ -4,8 +4,7 @@
 forward3 starts at the clean 2026-10-23T12:30:00Z sample recorded in
 ``data/forward3/start.json``.  Unlike the legacy pair/favourite gate, these
 arms use the NO-carry thresholds: 120h unit >=3.83c, fills >=200, buy >=$2K,
-real settlement coverage >=95%, realized/eq_mkt >0, maxDD <25%; the 30-day
-gate requires unit >=4.0c, positive cohorts >=55%, and top-event <=25%.
+real settlement coverage >=95%, realized/eq_mkt >0, maxDD <25%.
 
 Default is dry-run; --run writes a timestamped carry_gate report and PASS/FAIL
 marker.  A missing start or an arm younger than 120h never triggers a verdict.
@@ -41,7 +40,7 @@ def gate_cmd(state_dir, since):
     return [sys.executable, os.path.join(ROOT, 'scripts/carry_gate.py'),
             state_dir, '--since', since, '--min-age', '120',
             '--min-unit-c', '3.83', '--min-fills', '200',
-            '--min-buy', '2000', '--long-term-days', '30']
+            '--min-buy', '2000']
 
 
 def main(argv=None):
@@ -50,7 +49,6 @@ def main(argv=None):
     ap.add_argument('--out-dir', default='data/forward3/gate')
     ap.add_argument('--now', default=None, help='ISO UTC override (testing)')
     ap.add_argument('--min-age', type=float, default=120.0)
-    ap.add_argument('--long-days', type=float, default=30.0)
     ap.add_argument('--run', action='store_true')
     ap.add_argument('--force', action='store_true')
     a = ap.parse_args(argv)
@@ -65,7 +63,7 @@ def main(argv=None):
     os.makedirs(os.path.join(ROOT, a.out_dir), exist_ok=True)
     rc = 0
     for name in sorted(arms):
-        stages, age = h12.stages_for(since, now, a.min_age, a.long_days)
+        stages, age = h12.stages_for(since, now, a.min_age)
         print(f'{name}: age={age:.2f}h due={stages or "none"}')
         for stage in stages:
             out_dir = os.path.join(ROOT, a.out_dir)

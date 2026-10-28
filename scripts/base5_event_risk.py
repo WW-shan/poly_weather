@@ -163,7 +163,7 @@ def main(argv=None):
         event_bootstrap=summarize(l1),
         day_block_bootstrap=summarize(l2),
         caveat='This is a lower bound on full equity risk. It cannot authorize '
-               'real money and does not replace the 120h/30d forward gate.',
+               'real money and does not replace the 120h forward gate.',
     )
     print(json.dumps(out, indent=1))
     if a.json:

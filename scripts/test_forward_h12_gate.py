@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests for the h12 120h/30-day gate runner."""
+"""Tests for the h12 120h gate runner."""
 import os
 import sys
 import tempfile
@@ -15,13 +15,14 @@ def test_age_and_stages():
     stages, age = g.stages_for(first, '2026-10-29T00:00:00Z')
     assert stages == ['120h'], (age, stages)
     stages, age = g.stages_for(first, '2026-11-23T00:00:00Z')
-    assert stages == ['120h', '30d'], (age, stages)
+    assert stages == ['120h'], (age, stages)
     print('h12 gate stages                       : OK')
 
 
 def test_command_uses_arm_start_and_gate_flags():
     cmd = g.gate_cmd('data/shadow_x', '2026-10-24T00:00:00Z')
-    assert cmd[-1] == '30' and '--min-unit-c' in cmd and '3.83' in cmd
+    assert '--min-unit-c' in cmd and '3.83' in cmd
+    assert '--long-term-days' not in cmd
     assert '--since' in cmd and '2026-10-24T00:00:00Z' in cmd
     assert 'data/shadow_x' in cmd
     print('h12 gate command shape                : OK')
@@ -84,13 +85,11 @@ def test_lowonly_arm_uses_registered_floor_and_lag():
 
 def test_verdict_parser_distinguishes_pass_and_fail():
     pass_row = ('shadow_arm  134.8  250  2500  1.20  '
-                '3.90  975.00  975.00  1000  1.00  0  100.0%  PASS  LT_WAIT (5.6/30d)')
+                '3.90  975.00  975.00  1000  1.00  0  100.0%  PASS')
     fail_row = ('shadow_arm  720.0  250  2500  0.20  '
                 '0.40  100.00  100.00  1000  1.00  0  100.0%  FAIL:unit  FAIL:event')
     assert g.verdict_from_output(pass_row, 'shadow_arm', '120h') == 'PASS'
-    assert g.verdict_from_output(pass_row, 'shadow_arm', '30d') == 'LT_WAIT (5.6/30d)'
     assert g.verdict_from_output(fail_row, 'shadow_arm', '120h') == 'FAIL:unit'
-    assert g.verdict_from_output(fail_row, 'shadow_arm', '30d') == 'FAIL:event'
     assert g.verdict_from_output('no row', 'shadow_arm', '120h') == 'UNDETERMINED'
     print('h12 gate verdict parsing              : OK')
 

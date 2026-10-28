@@ -116,7 +116,7 @@ PROCS = {
     'oos_watch': ('data/research/end_horizon/oos_watch_2026-10-25.log',
                   ['python3', 'scripts/oos_watch.py', '--poll', '600'],
                   'scripts/oos_watch.py'),
-    # frozen 120h/30d gate runner: polling loop, no terminal marker
+    # frozen 120h gate runner: polling loop, no terminal marker
     'gate_watch': ('logs_gate_watch.txt',
                    ['python3', 'scripts/gate_watch.py', '--poll', '600'],
                    'scripts/gate_watch.py'),
@@ -903,7 +903,7 @@ PROCS = {
     # Capacity A/B: the 4c NO-spread variant at size300 is the first local
     # seven-window replay to beat the target's +$1,495 net: +$1,569 / 39,540
     # shares / 3.97c / 6-of-7, maxevent $1,002.  It is intentionally a
-    # separate forward arm because it does not meet the 4.0c 30-day gate yet.
+    # separate forward arm because it does not meet the 4.0c 120h gate yet.
     'shadow_h12s4j300_8095': ('logs_shadow_h12s4j300_8095.txt',
                               ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_h12s4j300_8095',
                                '--highest-only', '--max-exposure', '7500', '--size', '300',

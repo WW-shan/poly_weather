@@ -2,7 +2,7 @@
 """Report quote-cycle gaps from the forward heartbeat archive.
 
 The heartbeat archive stores epoch timestamps and survives log rotation.  This
-tool is read-only and is intended to accompany the 120h/30-day gates: it shows
+tool is read-only and is intended to accompany the 120h gate: it shows
 how much of each arm's wall-clock sample had a live quote loop.
 
 The heartbeat archive began at 2026-10-24 10:57 CST, so an earlier official
