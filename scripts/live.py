@@ -1373,6 +1373,58 @@ def _meta_key(key):
 ORDER_BATCH_SIZE = 15
 
 
+def _cancel_ambiguous_batch(client, tokens, ledger=None, cycle=None):
+    """Cancel orders on tokens whose batch response was lost.
+
+    ``post_orders`` can time out after the exchange accepted some or all of the
+    signed orders.  Waiting for the next open-order listing is unsafe when that
+    listing lags: a retry could place a second copy.  Cancel and verify every
+    order visible on the affected tokens before returning control.
+    """
+    wanted = {str(token) for token in (tokens or ()) if token}
+    if not wanted:
+        return True
+    try:
+        rows = sdk_items(client.list_open_orders())
+    except Exception as exc:
+        print('  ambiguous batch cleanup: open-order listing failed:',
+              type(exc).__name__, str(exc)[:120])
+        return False
+    ids = [str(_g(o, 'id', 'order_id')) for o in rows
+           if str(_g(o, 'asset_id', 'token_id', default='')) in wanted
+           and _g(o, 'id', 'order_id')]
+    if not ids:
+        return True
+    if ledger is not None:
+        ledger.record_cancel_request(ids, cycle=cycle,
+                                     reason='ambiguous_order_batch')
+    try:
+        response = client.cancel_orders(order_ids=ids)
+    except Exception as exc:
+        print('  ambiguous batch cleanup: cancel failed:',
+              type(exc).__name__, str(exc)[:120])
+        return False
+    n, fails = cancel_result(response, expected=ids)
+    if ledger is not None:
+        canceled = _g(response, 'canceled', default=()) or ()
+        ledger.record_cancel_result(ids, canceled, fails, cycle=cycle)
+    if fails or n < len(ids):
+        print('  ambiguous batch cleanup: cancel not confirmed:',
+              len(fails), 'failure(s),', n, 'canceled')
+        return False
+    try:
+        remaining = [o for o in sdk_items(client.list_open_orders())
+                     if str(_g(o, 'id', 'order_id', default='')) in set(ids)]
+    except Exception as exc:
+        print('  ambiguous batch cleanup: verification listing failed:',
+              type(exc).__name__, str(exc)[:120])
+        return False
+    if remaining:
+        print('  ambiguous batch cleanup: orders still visible:', len(remaining))
+        return False
+    return True
+
+
 def _place_order_intents(client, to_place, ledger=None, cycle=None):
     """Submit BUY intents through the official batch endpoint when available.
 
@@ -1467,9 +1519,14 @@ def _place_order_intents(client, to_place, ledger=None, cycle=None):
                     dict(count=len(prepared), error=message,
                          asset_ids=[row[0].get('token') for row in prepared]),
                     cycle=cycle)
+            if not _cancel_ambiguous_batch(
+                    client, [row[0].get('token') for row in prepared],
+                    ledger=ledger, cycle=cycle):
+                raise RuntimeError(
+                    'ambiguous order batch; cleanup was not confirmed')
             # The batch may have been accepted even though the response was
-            # lost.  Never retry this cycle; next cycle's open-order listing is
-            # the authoritative answer and prevents duplicates.
+            # lost.  Cleanup above removed visible orders; never retry this
+            # cycle, and let the next open-order listing re-establish state.
             break
         if len(responses) != len(prepared):
             message = (f'batch response count {len(responses)} != '
@@ -1481,6 +1538,11 @@ def _place_order_intents(client, to_place, ledger=None, cycle=None):
                                    asset_ids=[row[0].get('token')
                                               for row in prepared]),
                               cycle=cycle)
+            if not _cancel_ambiguous_batch(
+                    client, [row[0].get('token') for row in prepared],
+                    ledger=ledger, cycle=cycle):
+                raise RuntimeError(
+                    'ambiguous order batch response; cleanup was not confirmed')
             break
         allowance_retry = []
         for (intent, _signed), response in zip(prepared, responses):
@@ -2735,6 +2797,15 @@ def flatten_positions(client, conditions=None, tokens=None, dry=True,
         if any(value > 1e-6 for value in remaining.values()):
             result['ok'] = False
             result['errors'].append('some shares remain after FAK sells')
+        if ledger is not None:
+            collateral = None
+            try:
+                _raw, collateral = fetch_collateral(client)
+            except Exception:
+                pass
+            ledger.record_position_snapshot(
+                after_rows, cycle=cycle, phase='post_flatten',
+                collateral_usd=collateral)
     except Exception as exc:
         result['ok'] = False
         result['errors'].append(

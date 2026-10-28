@@ -369,6 +369,83 @@ def test_reconcile_records_order_and_cancel_evidence():
                                           side='BUY', post_only=True))]
 
 
+def test_ambiguous_batch_is_cancelled_before_retry():
+    class C:
+        def __init__(self):
+            self.orders = []
+            self.calls = []
+
+        def list_open_orders(self):
+            return list(self.orders)
+
+        def cancel_orders(self, *, order_ids):
+            self.calls.append(('cancel', list(order_ids)))
+            wanted = set(order_ids)
+            self.orders = [o for o in self.orders if o['id'] not in wanted]
+            return dict(canceled=tuple(order_ids), not_canceled={})
+
+        def create_limit_order(self, **kw):
+            return object()
+
+        def post_orders(self, _signed):
+            self.orders.append(dict(id='maybe-accepted', asset_id='T1',
+                                    condition_id='0xc', side='BUY'))
+            raise TimeoutError('response lost')
+
+    with tempfile.TemporaryDirectory() as td:
+        ledger = ll.LiveLedger(os.path.join(td, 'ledger.jsonl'),
+                               wallet='0xw', profile='p')
+        client = C()
+        intents = [dict(token='T1', cond='0xc', leg='no', price=0.8,
+                        size=5.0, tick=0.01)]
+        assert live.reconcile(client, intents, True, managed={'T1'},
+                              ledger=ledger, cycle=4) == 0
+        assert client.orders == []
+        assert client.calls == [('cancel', ['maybe-accepted'])]
+        assert ledger.events('order_batch_error')
+        assert ledger.events('cancel_result')[-1]['data']['order_ids'] == [
+            'maybe-accepted']
+
+
+def test_ambiguous_batch_cleanup_failure_blocks_placement():
+    class Order:
+        id = 'maybe-accepted'
+        asset_id = 'T1'
+        condition_id = '0xc'
+        side = 'BUY'
+
+    class C:
+        def __init__(self):
+            self.orders = []
+
+        def list_open_orders(self):
+            return list(self.orders)
+
+        def cancel_orders(self, *, order_ids):
+            return dict(canceled=(), not_canceled={
+                str(x): 'refused' for x in order_ids})
+
+        def create_limit_order(self, **kw):
+            return object()
+
+        def post_orders(self, _signed):
+            self.orders.append(Order())
+            raise TimeoutError('response lost')
+
+    with tempfile.TemporaryDirectory() as td:
+        ledger = ll.LiveLedger(os.path.join(td, 'ledger.jsonl'),
+                               wallet='0xw', profile='p')
+        intents = [dict(token='T1', cond='0xc', leg='no', price=0.8,
+                        size=5.0, tick=0.01)]
+        try:
+            live.reconcile(C(), intents, True, managed={'T1'},
+                           ledger=ledger, cycle=5)
+        except RuntimeError as exc:
+            assert 'cleanup was not confirmed' in str(exc)
+        else:
+            raise AssertionError('failed ambiguous-batch cleanup was ignored')
+
+
 def test_flatten_cancels_then_sells_with_floor_and_ledger():
     with tempfile.TemporaryDirectory() as td:
         ledger = ll.LiveLedger(os.path.join(td, 'ledger.jsonl'),
@@ -391,6 +468,9 @@ def test_flatten_cancels_then_sells_with_floor_and_ledger():
         assert 'fill_confirmed' in kinds
         assert 'sell_realized' in kinds
         assert 'flatten_reconciled' in kinds
+        snapshot = ledger.latest('position_snapshot')
+        assert snapshot and snapshot['data']['phase'] == 'post_flatten'
+        assert snapshot['data']['positions'] == []
         sold = ledger.latest('sell_realized')['data']
         assert sold['shares'] == 10.0
         assert abs(sold['pnl'] + 0.1) < 1e-9
@@ -409,6 +489,114 @@ def test_flatten_aborts_without_sell_when_precancel_is_refused():
         assert not result['ok']
         assert not any(x[0] == 'sell' for x in client.calls), client.calls
         assert any(e['kind'] == 'flatten_aborted' for e in ledger.events())
+
+
+def test_fake_exchange_buy_place_fill_sell_and_audit_cycle():
+    """Exercise the live BUY -> fill -> SELL path through the real helpers."""
+    cond = '0x' + 'b' * 64
+    yes, no = 'YES', 'NO'
+
+    class Signed:
+        pass
+
+    class Client:
+        wallet = '0xw'
+
+        def __init__(self):
+            self.orders = []
+            self.positions = []
+            self.trades = []
+            self.activities = []
+            self.collateral = 1_000_000
+
+        def list_open_orders(self, asset_id=None):
+            return [o for o in self.orders
+                    if asset_id is None or o.get('asset_id') == asset_id]
+
+        def cancel_orders(self, *, order_ids):
+            wanted = set(order_ids)
+            self.orders = [o for o in self.orders if o['id'] not in wanted]
+            return dict(canceled=tuple(order_ids), not_canceled={})
+
+        def create_limit_order(self, **kw):
+            return Signed()
+
+        def post_orders(self, signed_orders):
+            rows = []
+            for idx, _signed in enumerate(signed_orders):
+                oid = f'o{len(self.orders) + idx + 1}'
+                self.orders.append(dict(
+                    id=oid, asset_id=no, condition_id=cond,
+                    side='BUY', price=0.8, original_size=5.0,
+                    size_matched=0.0))
+                rows.append(_Accepted(oid))
+            return rows
+
+        def list_positions(self, **kw):
+            if kw.get('status') in ('OPEN', 'MERGEABLE'):
+                return list(self.positions)
+            return []
+
+        def list_account_trades(self):
+            return list(self.trades)
+
+        def list_activity(self, **kw):
+            return list(self.activities)
+
+        def get_balance_allowance(self, *, asset_type):
+            return dict(balance=self.collateral)
+
+        def get_order_book(self, *, asset_id):
+            return _Book(bid=0.79, tick=0.01, min_size=5)
+
+        def place_market_order(self, **kw):
+            self.positions = []
+            self.trades.append(dict(
+                id='sell1', asset_id=no, condition_id=cond,
+                side='SELL', price='0.78', size='5', matched_at=200,
+                status='CONFIRMED', tx_hash='0xconfirmed'))
+            return _Accepted('sell-order', ('sell1',), ('0xsubmitted',))
+
+        def wait_for_order_fill_settlement(self, order, *, timeout_s=60.0):
+            return ('0xconfirmed',)
+
+    with tempfile.TemporaryDirectory() as td:
+        ledger = ll.LiveLedger(os.path.join(td, 'ledger.jsonl'),
+                               wallet='0xw', profile='p')
+        client = Client()
+        st = dict(cycle=0, quoted_tokens=[yes, no],
+                  tok_pairs={yes: no, no: yes}, _books_last={}, _end={})
+        intent = dict(token=no, cond=cond, leg='no', price=0.8, size=5.0,
+                      tick=0.01)
+        assert live.reconcile(client, [intent], True, managed={no},
+                              ledger=ledger, cycle=1) == 1
+        assert client.orders and ledger.events('order_accepted')
+
+        # The exchange fills the maker BUY.
+        client.orders = []
+        client.positions = [dict(asset_id=no, condition_id=cond,
+                                 outcome='No', current_size=5.0,
+                                 avg_price=0.8, total_cost_usdc=4.0)]
+        client.trades = [dict(
+            id='buy1', asset_id=no, condition_id=cond, side='BUY',
+            price='0.8', size='5', matched_at=100, status='CONFIRMED')]
+        batch = live.process_fill_batch(
+            client, st, tok={cond: (yes, no)}, ledger=ledger, cycle=2,
+            pair_cap=0.97)
+        assert len(batch['fills']) == 1 and batch['protected']
+        assert ledger.events('fill_confirmed')
+
+        result = live.flatten_positions(
+            client, conditions=[cond], dry=False, slippage=0.02,
+            ledger=ledger, cycle=3)
+        assert result['ok'], result
+        assert ledger.events('sell_realized')
+        snapshot = ledger.latest('position_snapshot')
+        assert snapshot['data']['phase'] == 'post_flatten'
+        assert snapshot['data']['positions'] == []
+
+        audit = live.audit_live_account(client, ledger, st, cycle=4)
+        assert audit['ok'], audit
 
 
 class _Handle:
