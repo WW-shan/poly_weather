@@ -27,6 +27,14 @@
 > one event.  Do not add a mark/city filter from these windows.  See
 > `drawdown_2026-10-28/README.md`.
 
+> **2026-10-28 lowest-temperature check (watchlist only):** the refreshed
+> target closed delta has lowest NO 0.80–0.90 at **+$483.85 / 13.7c**
+> (59 rows, realizedPnl incl. merge), and recent lowest overall
+> **+$1,403.09 / 11.88c**.  But our frozen tape gives **0/5/0 fills** in
+> b15/b16/b18 for the same band; b16's five fills total -$13.75.  Keep lowest
+> as post-gate watchlist; no sleeve, no parameter change.  See
+> `lowest_2026-10-28/README.md`.
+
 > **2026-10-28 target first-leg NO bands:** `scripts/target_no_favorite_band.py`
 > shows the target's own NO 0.80-0.90 first-leg band earns **+$629.2 / 1.73c**
 > with pair lock only **+$33.4** and residual **+$595.8** (7/9 days).  Its

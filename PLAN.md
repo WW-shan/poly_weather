@@ -3020,6 +3020,13 @@ $187.64、cost-basis $76.60，亏损分散在多个城市。**不加标记/城�
 风险控制继续看结算、事件集中和库存成本。证据：
 `drawdown_2026-10-28/`。
 
+### lowest-temperature：target 为正，我们无容量
+
+target 最新 closed delta 的 lowest 0.80–0.90 为正，近期 lowest 总体
++$1,403/11.88c；但冻结 tape 的 b15/b16/b18 只有 **0/5/0 fills**，
+b16 的 5 笔 -$13.75。容量不足，**不加 lowest sleeve**，只保留
+post-gate watchlist。证据：`lowest_2026-10-28/`。
+
 ## 之后要做（按顺序）
 
 1. [ ] 等 72h gate `2026-10-30T15:26:42Z` 和 120h gate

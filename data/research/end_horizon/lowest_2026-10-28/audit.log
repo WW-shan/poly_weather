@@ -1,0 +1,6 @@
+late-print audit: 32,082 keys from data/research/_frozen/tape_20261025T1850Z/gt.jsonl
+independent book evidence: conditions=2 marks=2 quotes=4 series=2
+[OK] data/research/end_horizon/lowest_2026-10-28/diag/b15_lowest_8090_2x.json
+[OK] data/research/end_horizon/lowest_2026-10-28/diag/b16_lowest_8090_2x.json
+[OK] data/research/end_horizon/lowest_2026-10-28/diag/b18_lowest_8090_2x.json
+audited=3 failed=0
