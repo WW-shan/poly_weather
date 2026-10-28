@@ -50,7 +50,7 @@
 | `live.py` | 实盘执行层: 默认 dry-run; `--live --confirm-live` + 私钥才真实下单 |
 | `live_combined.py` | q+low 双 sleeve 实盘执行器: 与影子盘共用报价/预算/事件 cap; 默认 dry-run |
 | `combined_live_preview.py` | combined live 共享报价计划与影子快照逐行 parity 审计(只读) |
-| `refresh_paper_live_parity.py` | 可重复地刷新 paper/live 证据快照: 报价 parity、逐笔 fill 审计、前向门禁状态(只读) |
+| `refresh_paper_live_parity.py` | 可重复地刷新 paper/live 证据快照: 从 state dir 自动推断 profile，拒绝 profile/state mismatch，输出报价 parity、逐笔 fill 审计、前向门禁状态(只读) |
 | `aggregate_replay_evidence.py` | 重新生成 37 窗 scope 汇总，强制窗口唯一性/算术闭合，并显式区分 realized edge 与 total edge |
 | `audit_active_data.py` | 只读扫描活跃 raw/weather cache、gt/trades/books/universe_hist、p_yes、settled cache 和 shadow 账本 |
 | `fetch_resolution_times.py` | 从 Gamma `closedTime` 抓取真实市场关闭时间，生成回放用的结算时间 sidecar；缺失必须保持缺失，不能猜 |

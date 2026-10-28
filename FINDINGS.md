@@ -21197,3 +21197,32 @@ residual **+$10,460.723**，与 `target_activity_econ.py` 的 canonical
 “edge/未配对 carry 的单位收益更高，配对是成本而不是免费收益”；但
 0.50-0.70 配对在完成率高时可以做成正 total，所以不能再写成“必亏”。
 证据：`data/research/end_horizon/target_activity_band_2026-10-28/`。
+
+## 578. Parity 工具的 profile 误用修正：`--profile b` 不能检查 atcap 状态（2026-10-28）
+
+对运行中的 atcap paper 做只读 parity 刷新时，最初沿用了
+`refresh_paper_live_parity.py --profile b`。`b` 是 **s150** profile，而
+当前 paper 是 **b250_atcap3c（low 250）**，所以预览报出 36 行计划对 41 行
+实际、10 extra / 5 missing。这不是 paper 漂移，而是检查工具选错了
+profile；错误的快照已删除，不能当 parity 证据。
+
+修正：
+
+- `refresh_paper_live_parity.py` 现在从 `--state-dir` 反查
+  `live_combined.PAPER_STATES` 自动推断 profile；
+- 如果显式传入的 profile 与 state dir 不一致，脚本直接拒绝，不再生成
+  看似成功的错误快照；
+- 新增 `scripts/test_refresh_paper_live_parity.py`，覆盖自动推断、显式
+  mismatch 拒绝和未知 state 需要显式 profile。
+
+用自动推断重新刷新 atcap paper（PID 73832，cycle 1968）：
+
+- profile **b250_atcap3c**、paper **103 fills / 36 positions**；
+- quote plan **41/41 rows exact、41/41 kept exact**，`off_grid=0`、
+  `undersized=0`、`price_snapped=0`，budget/event cap 通过；
+- `audit_fills` **103 checked / 0 violations / 0 pair-cap / 0 fill-size /
+  0 stale-condition**；89 笔只能验证 print provenance；
+- config v2 / queue_mult 2.0 / frozen profile OK；120h gate 和
+  settlement coverage 仍未过，仍 **NO-GO，不上真钱**。
+
+证据：`data/research/end_horizon/paper_live_parity_atcap_2026-10-28_1755CST.json`。

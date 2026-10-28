@@ -11,8 +11,8 @@ Nothing is placed, cancelled, signed, or written outside the output JSON.
 
 Run:
   python3 scripts/refresh_paper_live_parity.py \
-    --state-dir data/shadow_combined_q200_tail5_low_m3_s150_lowfirst_8095 \
-    --profile b --out data/research/end_horizon/final_audit_2026-10-27_frozen_settlementfix/paper_live_parity.json
+    --state-dir data/shadow_combined_q200_tail5_low_m3_s250_atcap3c_lowfirst_8095 \
+    --out data/research/end_horizon/paper_live_parity_atcap.json
 """
 import argparse
 import datetime as dt
@@ -26,6 +26,37 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.chdir(ROOT)
 sys.path.insert(0, os.path.join(ROOT, 'scripts'))
 import pmlib
+
+
+def profile_for_state_dir(state_dir):
+    """Return the registered profile whose paper state matches state_dir."""
+    cwd = os.getcwd()
+    target = os.path.abspath(state_dir)
+    try:
+        import live_combined as lc
+    finally:
+        os.chdir(cwd)
+    matches = []
+    for profile, path in lc.PAPER_STATES.items():
+        if os.path.abspath(os.path.join(ROOT, path)) == target:
+            matches.append(profile)
+    return matches[0] if len(matches) == 1 else None
+
+
+def resolve_profile(state_dir, requested=None):
+    """Resolve a profile, refusing a state/profile mismatch."""
+    inferred = profile_for_state_dir(state_dir)
+    if requested is None:
+        if inferred is None:
+            raise ValueError(
+                f'cannot infer profile from state dir {state_dir!r}; '
+                'pass --profile explicitly')
+        return inferred
+    if inferred is not None and requested != inferred:
+        raise ValueError(
+            f'profile {requested!r} does not match state dir {state_dir!r}; '
+            f'inferred {inferred!r}')
+    return requested
 
 
 def _run(cmd, timeout=180):
@@ -94,9 +125,16 @@ def _fill_audit(state_dir):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--state-dir', required=True)
-    ap.add_argument('--profile', default='b')
+    ap.add_argument(
+        '--profile', default=None,
+        help='registered paper profile; inferred from --state-dir by default')
     ap.add_argument('--out', required=True)
     args = ap.parse_args(argv)
+
+    try:
+        args.profile = resolve_profile(args.state_dir, args.profile)
+    except ValueError as exc:
+        raise SystemExit(str(exc))
 
     rc, out = _run([sys.executable, 'scripts/combined_live_preview.py',
                     '--state-dir', args.state_dir, '--profile', args.profile],
@@ -135,6 +173,7 @@ def main(argv=None):
     payload = {
         'checked_utc': utc,
         'checked_cst': cst,
+        'profile': args.profile,
         'paper_state_dir': args.state_dir,
         'paper_pid': _pid_for(args.state_dir),
         'paper_started_epoch': started,

@@ -1,5 +1,14 @@
 # CONCLUSION(工作稿)— 天气做市项目最终结论
 
+> **2026-10-28 parity 工具修正：** `refresh_paper_live_parity.py` 原先用
+> `--profile b` 检查 atcap paper，会拿 s150 计划对比 low250 状态，产生
+> 36 vs 41 的假 mismatch。现在脚本从 `--state-dir` 自动推断 profile，显式
+> mismatch 直接拒绝；新增 3 个测试。修正后 atcap paper（PID 73832，
+> cycle 1968）为 **41/41 rows exact、41/41 kept exact、103 fills /
+> 0 violations**，config v2 / queue 2.0；错误快照已删除。120h gate 和
+> settlement coverage 仍未过，仍 **NO-GO，不上真钱**。证据：
+> `data/research/end_horizon/paper_live_parity_atcap_2026-10-28_1755CST.json`。
+
 > **2026-10-28 17:xx CST 第十四轮：目标自己的 NO 首腿价带：**
 > 新增 `scripts/target_no_favorite_band.py`，按首腿 side+price 重切目标 8 个
 > 24h 活动窗。目标自己的 **NO 0.80–0.90** 首腿 total **+$629.2 / 1.73c**，
