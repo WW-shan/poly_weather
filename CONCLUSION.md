@@ -2005,3 +2005,46 @@ supervision 全部 PASS，**唯一失败仍是 120h forward gate**。
 **68 / 0 violations**、`ledger_audit` **0 real mismatch / 0 duplicate
 fill / 0 bad event**；仍只有 120h gate 未过。没有 live fills，成交级
 paper/live 对比仍需等实盘发生后验证。
+
+### 2026-10-28 17:xx CST 真正 merge-first 测试与 tick 修复
+
+此前所谓“增加 merge”仍以 2c/3c quote edge 和 0.98 pair cap 为前提，
+不是严格 merge-first。本轮先跑 quote/fill edge=0、pair cap=1.00、允许
+单腿、pair-at-cap 的 broad NO 0.80–0.95 / 3–48h / size20 臂，再只加
+edge。冻结 tape、cycle mid-history、$5K、2×/4× FIFO、clean-six + OOS。
+
+独立审计在 b21 抓到 2 笔 `0.036` maker fill，而该市场 tick 是 `0.01`。
+根因是 `shadow.make_quotes` 优先使用旧 book tick，而 ladder 又用
+universe tick 标记订单。已修为 universe tick 优先，并加回归测试。修复
+只改变 b15 两笔成交：主候选 clean-six 2× 从 **+$1,324.15** 变为
+**+$1,322.50**，4× 从 **+$1,021.47** 变为 **+$1,021.12**；OOS
+**+$380.50 / +$300.83** 不变。所有最终 payload 均为 post-fix，审计
+**16/16 + 19/19 + 12/12 + 6/6，0 errors**。
+
+merge-first 的 edge 曲线（clean-six 2×）：
+
+| edge | total | unit edge | merge | settle | 正窗 | worst maxDD |
+|---:|---:|---:|---:|---:|---:|---:|
+| 0c | **−$580.85** | −0.798c | +$432.37 | −$1,013.22 | 1/6 | $338.67 |
+| 2c | +$226.50 | 0.394c | +$638.92 | −$412.42 | 5/6 | $378.06 |
+| 3c | **+$564.30** | 1.546c | +$404.44 | +$159.86 | 5/6 | $393.09 |
+
+3c merge-first 的 merge 占 P&L **71.7%**（2×）/ **44.3%**（4×），但
+total/edge 仍远低于主候选：
+
+| scope | current `b250_atcap3c` | merge-first 3c |
+|---|---:|---:|
+| clean-six 2× | **+$1,322.50 / 6.939c** | +$564.30 / 1.546c |
+| clean-six 4× | **+$1,021.12 / 7.742c** | +$552.62 / 2.578c |
+| OOS 2× | +$380.50 / **8.692c** | +$387.14 / 4.733c |
+| OOS 4× | **+$300.83 / 10.574c** | +$248.06 / 5.273c |
+
+OOS 2× 的 merge-first total 略高、maxDD 明显更低（$38.87 vs $130.49），
+但单位 edge 只有一半，4× total 更低；clean-six 只有主候选的 42.7%
+（2×）/ 54.1%（4×）。目标式 mid-band NO 0.50–0.70 在 clean-six 为
+**−$126.08 / −1.111c**，3/6 正；pair lock +$258.77 被 residual
+−$384.85 吃掉，说明目标的 mid-band 配对不能直接迁移。
+
+**决策：不晋级 merge-first；不改主候选、不重启 PID 73832。**
+merge-first 3c 只保留为“低回撤 OOS”观察项；纯 merge-first 明确亏损，
+edge 仍然是必要的。证据：`merge_first_2026-10-28/`。

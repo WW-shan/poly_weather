@@ -1,0 +1,15 @@
+late-print audit: 32,082 keys from data/research/_frozen/tape_20261025T1850Z/gt.jsonl
+independent book evidence: conditions=579 marks=579 quotes=1,959 series=579
+[OK] data/research/end_horizon/merge_first_2026-10-28/clean6/b15_e3c_2x.json
+[OK] data/research/end_horizon/merge_first_2026-10-28/clean6/b16_e3c_2x.json
+[OK] data/research/end_horizon/merge_first_2026-10-28/clean6/b18_e3c_2x.json
+[OK] data/research/end_horizon/merge_first_2026-10-28/clean6/b19_e3c_2x.json
+[OK] data/research/end_horizon/merge_first_2026-10-28/clean6/b20_e3c_2x.json
+[FAIL (2)] data/research/end_horizon/merge_first_2026-10-28/clean6/b21_e3c_2x.json
+    off-tick maker price {'cond': '0x6b3cf63519aae364a433198bb084dfe07db6c86543e81a3633b626f5a8925e5e', 'leg': 'yes', 'price': 0.036, 'size': 5.0, 'ts': 1792656510.0, 'cycle_ts': 1792656510, 'wallet': '0x1387d145aaf01f6e33b66525dda6e1f51f6955f8', 'asset': '2757480312724941597842113060981848548031517268863919360851857298294991375801', 'print_ts': 1792656510.0, 'cause': 'maker', 'print_side': 'BUY', 'print_price': 0.976, 'tick': 0.01, 'universe_tick': 0.01, 'quote_book_ts': 1792656460.0, 'quote_bid': 0.024, 'quote_ask': 0.037, 'quote_age': 50.0, 'sleeves': ['low'], 'sleeve_alloc': {'low': 5.0}}
+    off-tick maker price {'cond': '0x6b3cf63519aae364a433198bb084dfe07db6c86543e81a3633b626f5a8925e5e', 'leg': 'yes', 'price': 0.036, 'size': 5.0, 'ts': 1792656510.0, 'cycle_ts': 1792656510, 'wallet': '0x165512261aff624c2e7c479eb9bd1d399a9e08e1', 'asset': '2757480312724941597842113060981848548031517268863919360851857298294991375801', 'print_ts': 1792656510.0, 'cause': 'maker', 'print_side': 'BUY', 'print_price': 0.976, 'tick': 0.01, 'universe_tick': 0.01, 'quote_book_ts': 1792656460.0, 'quote_bid': 0.024, 'quote_ask': 0.037, 'quote_age': 50.0, 'sleeves': ['low'], 'sleeve_alloc': {'low': 5.0}}
+[OK] data/research/end_horizon/merge_first_2026-10-28/oos/b22_e3c_2x.json
+[OK] data/research/end_horizon/merge_first_2026-10-28/oos/b22_e3c_4x.json
+[OK] data/research/end_horizon/merge_first_2026-10-28/oos/b23_e3c_2x.json
+[OK] data/research/end_horizon/merge_first_2026-10-28/oos/b23_e3c_4x.json
+audited=10 failed=1

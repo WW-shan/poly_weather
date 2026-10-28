@@ -1542,8 +1542,15 @@ def make_quotes(books, tok, vol, pys, st, tick=None, gate=None):
         band = CFG.get('contested_band')
         if gate and band and pys.get(cond) is not None and                 not (band[0] <= pys[cond] <= band[1]):
             continue
+        # The order grid is the exchange/universe tick, not a possibly stale
+        # book tick.  During a tick migration the two can differ; pricing the
+        # base quote on the book tick while ladder_order_rows labels it with
+        # the universe tick produces off-grid maker orders (caught by
+        # audit_replay).  Prefer the causal universe tick and use the book tick
+        # only as a fallback when the universe has no value.
+        order_tick = (tick or {}).get(cond) or b.get('tick') or 0.001
         row = dict(conditionId=cond, bucket=b.get('slug', '')[-24:], yes_token=t[0], no_token=t[1],
-                   tick=b.get('tick') or (tick or {}).get(cond) or 0.001,
+                   tick=order_tick,
                    yes_bid=b['yes_bid'], yes_ask=b['yes_ask'], no_bid=b['no_bid'], no_ask=b['no_ask'],
                    yes_bid_sz=b.get('yes_bid_sz', 0), no_bid_sz=b.get('no_bid_sz', 0),
                    vol24=vol.get(cond, 0), p_yes=pys.get(cond),

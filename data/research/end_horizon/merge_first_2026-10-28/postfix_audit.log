@@ -1,0 +1,22 @@
+late-print audit: 32,082 keys from data/research/_frozen/tape_20261025T1850Z/gt.jsonl
+independent book evidence: conditions=648 marks=648 quotes=2,601 series=648
+[OK] data/research/end_horizon/merge_first_2026-10-28/postfix/b15_e0c_2x.json
+[OK] data/research/end_horizon/merge_first_2026-10-28/postfix/b15_e1c_2x.json
+[OK] data/research/end_horizon/merge_first_2026-10-28/postfix/b15_e2c_2x.json
+[OK] data/research/end_horizon/merge_first_2026-10-28/postfix/b15_e3c_2x.json
+[OK] data/research/end_horizon/merge_first_2026-10-28/postfix/b15_e3c_4x.json
+[OK] data/research/end_horizon/merge_first_2026-10-28/postfix/b16_e3c_2x.json
+[OK] data/research/end_horizon/merge_first_2026-10-28/postfix/b16_e3c_4x.json
+[OK] data/research/end_horizon/merge_first_2026-10-28/postfix/b18_e3c_2x.json
+[OK] data/research/end_horizon/merge_first_2026-10-28/postfix/b18_e3c_4x.json
+[OK] data/research/end_horizon/merge_first_2026-10-28/postfix/b19_e3c_2x.json
+[OK] data/research/end_horizon/merge_first_2026-10-28/postfix/b19_e3c_4x.json
+[OK] data/research/end_horizon/merge_first_2026-10-28/postfix/b20_e3c_2x.json
+[OK] data/research/end_horizon/merge_first_2026-10-28/postfix/b20_e3c_4x.json
+[OK] data/research/end_horizon/merge_first_2026-10-28/postfix/b21_e3c_2x.json
+[OK] data/research/end_horizon/merge_first_2026-10-28/postfix/b21_e3c_4x.json
+[OK] data/research/end_horizon/merge_first_2026-10-28/postfix/b22_e3c_2x.json
+[OK] data/research/end_horizon/merge_first_2026-10-28/postfix/b22_e3c_4x.json
+[OK] data/research/end_horizon/merge_first_2026-10-28/postfix/b23_e3c_2x.json
+[OK] data/research/end_horizon/merge_first_2026-10-28/postfix/b23_e3c_4x.json
+audited=19 failed=0

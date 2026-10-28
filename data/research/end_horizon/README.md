@@ -1,5 +1,17 @@
 # Time-to-end replay (2026-10-23)
 
+> **2026-10-28 merge-first test (post-tickfix):** a true merge-first arm
+> (quote/fill edge 0, pair cap 1.00, broad NO 0.80–0.95, 3–48h, size 20)
+> loses on clean-six: 0c **-$580.85**, 2c **+$226.50**, 3c **+$564.30**.
+> At 3c, merge P&L is +$404.44 but total/unit edge are far below the current
+> `b250_atcap3c` candidate (**+$1,322.50 / 6.939c** at 2x; **+$1,021.12 /
+> 7.742c** at 4x).  Target-like mid-band NO 0.50–0.70 is **-$126.08** on
+> clean-six.  The independent audit caught and we fixed an off-grid tick bug
+> in `shadow.make_quotes`; all final payloads are post-fix and audited
+> 16/16 + 19/19 + 12/12 + 6/6 with 0 errors.  See
+> `merge_first_2026-10-28/README.md`.  No promotion; current candidate and
+> paper PID 73832 unchanged.
+
 > **2026-10-28 target first-leg NO bands:** `scripts/target_no_favorite_band.py`
 > shows the target's own NO 0.80-0.90 first-leg band earns **+$629.2 / 1.73c**
 > with pair lock only **+$33.4** and residual **+$595.8** (7/9 days).  Its

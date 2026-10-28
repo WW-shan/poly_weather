@@ -15,6 +15,7 @@ runs stay reproducible.
 import argparse
 import hashlib
 import json
+import math
 import os
 import sys
 
@@ -71,6 +72,25 @@ def limit_keep(keep, ends, max_end):
             if ends.get(c) is not None and ends[c] <= float(max_end)}
 
 
+def replay_pair_limits(pair_cap, fill_min_edge):
+    """Validate the fill-time pair cap and edge used by the replay engine.
+
+    The defaults (0.98 / 0.02) are the live-compatible values.  A merge-first
+    research arm can explicitly widen the cap to 1.0 and remove the edge gate
+    at fill time without changing any existing payload.
+    """
+    try:
+        pair_cap = float(pair_cap)
+        fill_min_edge = float(fill_min_edge)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise SystemExit(f'invalid replay pair limit: {exc}') from exc
+    if not math.isfinite(pair_cap) or not 0.0 <= pair_cap <= 1.0:
+        raise SystemExit('--pair-cap must be finite and within [0, 1]')
+    if not math.isfinite(fill_min_edge) or fill_min_edge < 0.0:
+        raise SystemExit('--fill-min-edge must be finite and >= 0')
+    return pair_cap, fill_min_edge
+
+
 def configure_replay_from_args(a):
     """Apply one parsed CLI namespace to the shared sleeve configuration.
 
@@ -95,6 +115,9 @@ def configure_replay_from_args(a):
                          q_premium_size=a.q_premium_size,
                          q_premium_size_min=a.q_premium_size_min,
                          q_improve=a.q_improve, low_improve=a.low_improve)
+    q_min_edge = getattr(a, 'q_min_edge', None)
+    if q_min_edge is not None:
+        cs.Q_CFG['min_edge'] = float(q_min_edge)
     if a.yes_sleeve:
         cs.YES_CFG['enabled'] = True
     if a.yes_size is not None:
@@ -186,6 +209,9 @@ def main():
                     help='price floor for q premium size (default 0.90)')
     ap.add_argument('--q-max-leg', type=float, default=0.95)
     ap.add_argument('--q-min-leg', type=float, default=0.80)
+    ap.add_argument('--q-min-edge', type=float, default=None,
+                    help='override q-sleeve initiation/pair edge (default: '
+                         'the live 0.02)')
     ap.add_argument('--q-min-hours', type=float, default=3.0,
                     help='q sleeve minimum hours to expiry (default 3)')
     ap.add_argument('--q-max-hours', type=float, default=12.0,
@@ -240,6 +266,12 @@ def main():
                     help='cap continuation NO size (default: sleeve size)')
     ap.add_argument('--low-no-pair-completion', action='store_true',
                     help='research: disable low-sleeve opposite-leg completion')
+    ap.add_argument('--pair-cap', type=float, default=0.98,
+                    help='fill-time maximum combined pair cost (default 0.98; '
+                         'merge-first research may use 1.0)')
+    ap.add_argument('--fill-min-edge', type=float, default=0.02,
+                    help='fill-time minimum locked pair edge (default 0.02; '
+                         'merge-first research may use 0)')
     ap.add_argument('--yes-sleeve', action='store_true',
                     help='research: enable a small YES initiation sleeve')
     ap.add_argument('--yes-size', type=float, default=None)
@@ -329,6 +361,8 @@ def main():
                          'research runs must use the frozen tape ledger')
     if not a.pyes_file:
         a.pyes_file = 'data/weather/pyes_ledger.jsonl'
+    pair_cap, fill_min_edge = replay_pair_limits(a.pair_cap,
+                                                 a.fill_min_edge)
 
     start, end = psr.epoch(a.start), psr.epoch(a.end)
     cutoff = psr.epoch(a.settle_cutoff)
@@ -382,7 +416,8 @@ def main():
         # (COMBINED_CFG min_edge=0.02).  Low initiation remains 3c where set.
         s = psr.simulate(
             tok, vol, tick, ends, prints, books, amap, start, end, 0.0,
-            size=200.0, exposure=a.exposure, pair_cap=0.98, min_edge=0.02,
+            size=200.0, exposure=a.exposure, pair_cap=pair_cap,
+            min_edge=fill_min_edge,
             improve=0, pyes=pyes, gate=a.gate,
             min_leg=0.80, max_leg=a.q_max_leg,
             max_yes_mid=0.70, fav_size=200, fav_size_min=0.80,
@@ -457,6 +492,7 @@ def main():
                     q_premium_size_min=a.q_premium_size_min,
                     q_improve=a.q_improve, low_improve=a.low_improve,
                     sleeve_priority=a.sleeve_priority,
+                    q_min_edge=cs.Q_CFG.get('min_edge'),
                     low_size=a.low_size, low_min_edge=a.low_min_edge,
                     low_min_leg=a.low_min_leg, low_max_leg=a.low_max_leg,
                     low_min_hours=a.low_min_hours,
@@ -474,7 +510,8 @@ def main():
                     universe_file=a.universe_file,
                     universe_hist_file=a.universe_hist_file,
                     universe_old_file=a.universe_old_file,
-                    cycle=a.cycle, pair_cap=0.98, gate=a.gate,
+                    cycle=a.cycle, pair_cap=pair_cap,
+                    fill_min_edge=fill_min_edge, gate=a.gate,
                     queue_mult=a.queue_mult,
                     mid_hist_mode=a.mid_hist_mode,
                     settle_during=bool(a.settle_during if a.settle_during is not None

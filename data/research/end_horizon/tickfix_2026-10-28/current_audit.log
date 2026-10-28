@@ -1,0 +1,19 @@
+late-print audit: 32,082 keys from data/research/_frozen/tape_20261025T1850Z/gt.jsonl
+independent book evidence: conditions=280 marks=280 quotes=503 series=280
+[OK] data/research/end_horizon/tickfix_2026-10-28/current/b15_2x.json
+[OK] data/research/end_horizon/tickfix_2026-10-28/current/b15_4x.json
+[OK] data/research/end_horizon/tickfix_2026-10-28/current/b16_2x.json
+[OK] data/research/end_horizon/tickfix_2026-10-28/current/b16_4x.json
+[OK] data/research/end_horizon/tickfix_2026-10-28/current/b18_2x.json
+[OK] data/research/end_horizon/tickfix_2026-10-28/current/b18_4x.json
+[OK] data/research/end_horizon/tickfix_2026-10-28/current/b19_2x.json
+[OK] data/research/end_horizon/tickfix_2026-10-28/current/b19_4x.json
+[OK] data/research/end_horizon/tickfix_2026-10-28/current/b20_2x.json
+[OK] data/research/end_horizon/tickfix_2026-10-28/current/b20_4x.json
+[OK] data/research/end_horizon/tickfix_2026-10-28/current/b21_2x.json
+[OK] data/research/end_horizon/tickfix_2026-10-28/current/b21_4x.json
+[OK] data/research/end_horizon/tickfix_2026-10-28/current/b22_2x.json
+[OK] data/research/end_horizon/tickfix_2026-10-28/current/b22_4x.json
+[OK] data/research/end_horizon/tickfix_2026-10-28/current/b23_2x.json
+[OK] data/research/end_horizon/tickfix_2026-10-28/current/b23_4x.json
+audited=16 failed=0

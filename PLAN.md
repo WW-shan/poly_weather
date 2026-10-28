@@ -2965,6 +2965,40 @@ total、单位 edge、residual 和最差事件损失。主候选仍是
 **low85 at-cap 3c（b250_atcap3c）**；不设 fraction、不加 delay；
 当前 **NO-GO，不上真钱、不上杠杆**。
 
+## 2026-10-28 17:xx CST 真正 merge-first 完成，tick 修复
+
+### 实验
+
+先跑 quote/fill edge=0、pair cap=1.00、允许单腿、pair-at-cap 的
+broad NO 0.80–0.95 / 3–48h / size20 臂；再只加 edge。clean-six 2×：
+
+| edge | total | unit edge | merge | settle | 正窗 |
+|---:|---:|---:|---:|---:|---:|
+| 0c | −$580.85 | −0.798c | +$432.37 | −$1,013.22 | 1/6 |
+| 2c | +$226.50 | 0.394c | +$638.92 | −$412.42 | 5/6 |
+| 3c | +$564.30 | 1.546c | +$404.44 | +$159.86 | 5/6 |
+
+3c 4× clean-six +$552.62 / 2.578c / 6-of-6；OOS 2× +$387.14 /
+4.733c，4× +$248.06 / 5.273c。目标式 mid-band 0.50–0.70 的
+clean-six 2× 为 **−$126.08 / −1.111c**，3/6 正，否决。
+
+### Tick 修复
+
+独立审计在 b21 抓到 `0.036` maker fill（市场 tick `0.01`）。根因是
+`shadow.make_quotes` 优先用旧 book tick；已改为 universe tick 优先，
+book tick 仅 fallback。回归测试
+`test_make_quotes_prefers_universe_tick_over_stale_book_tick`。主候选
+post-fix clean-six 为 **+$1,322.50 / 6.939c（2×）**、**+$1,021.12 /
+7.742c（4×）**；OOS +$380.50 / +$300.83 不变。审计
+16/16 + 19/19 + 12/12 + 6/6，0 errors。
+
+### 决策
+
+- 不晋级 merge-first；不改 `b250_atcap3c`、不重启 PID 73832。
+- merge-first 3c 只作低回撤 OOS 观察项；纯 0c merge 明确亏损。
+- 目标 mid-band 0.50–0.70 关闭。
+- 继续等 72h/120h paper gate；当前仍 **NO-GO，不上真钱、不上杠杆**。
+
 ## 之后要做（按顺序）
 
 1. [ ] 等 72h gate `2026-10-30T15:26:42Z` 和 120h gate

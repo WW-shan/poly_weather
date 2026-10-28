@@ -737,6 +737,44 @@ def test_future_settle_cutoff_requires_resolution_times():
         100, 200, None, allow_noncausal=True) is None
 
 
+def test_replay_pair_limits_default_and_merge_first():
+    assert chr.replay_pair_limits(0.98, 0.02) == (0.98, 0.02)
+    assert chr.replay_pair_limits(1.0, 0.0) == (1.0, 0.0)
+    for cap, edge in ((1.01, 0.0), (-0.01, 0.0), (1.0, -0.01),
+                      (float('nan'), 0.0)):
+        with pytest.raises(SystemExit):
+            chr.replay_pair_limits(cap, edge)
+
+
+def test_make_quotes_prefers_universe_tick_over_stale_book_tick():
+    """A tick migration must not produce off-grid maker prices."""
+    saved = dict(pr.shadow.CFG)
+    cond, yes, no = 'c', 'Y', 'N'
+    book = dict(ts=1000, cond=cond, slug='highest-temperature-in-x-on-october-13-2026-20c',
+                tick=0.001, yes_bid=0.024, yes_ask=0.037,
+                no_bid=0.963, no_ask=0.976, yes_bid_sz=100, no_bid_sz=100,
+                yes_ask_sz=100, no_ask_sz=100, vol24=1000)
+    try:
+        pr.shadow.CFG.update(dict(
+            size=5, min_size=5, min_edge=0.0, tick=0.001, improve=0,
+            min_vol24=0, max_spread=0.15, mid_tol=0.02, min_p_side=0.02,
+            max_quotes=250, max_exposure=8000.0, min_leg_price=0.0,
+            max_leg_price=1.0, max_mid=1.0, min_yes_mid=0.0,
+            max_touch_depth=None, stable_3h_tol=None))
+        quotes = pr.shadow.make_quotes(
+            {cond: book}, {cond: (yes, no)}, {cond: 1000.0},
+            {cond: 0.05}, {'positions': {}}, tick={cond: 0.01}, gate=False)
+    finally:
+        pr.shadow.CFG.clear()
+        pr.shadow.CFG.update(saved)
+    assert quotes, 'expected at least one quote'
+    rows = pr.shadow.ladder_order_rows(quotes, {cond: 0.01}, 0)
+    assert rows
+    for order in rows:
+        assert order['tick'] == 0.01, order
+        assert abs(order['price'] / 0.01 - round(order['price'] / 0.01)) < 1e-8, order
+
+
 def test_replay_effective_config_matches_audited_windows():
     """The historical evidence must reproduce the sleeve config it claims."""
     base = ('data/research/end_horizon/'
@@ -817,7 +855,7 @@ def test_replay_q_pair_completion_flags():
             q_min_hours=None, q_max_hours=None, q_base_size=None,
             q_fav_size=None, q_fav_size_min=None, q_tail_size=None,
             q_tail_size_min=None, q_premium_size=None,
-            q_premium_size_min=None, q_improve=None,
+            q_premium_size_min=None, q_improve=None, q_min_edge=0.0,
             q_pair_at_cap=True, q_pair_min_edge=0.025,
             low_size=None, low_min_edge=None, low_min_hours=None,
             low_max_hours=None, low_min_leg=None, low_max_leg=None,
@@ -833,6 +871,7 @@ def test_replay_q_pair_completion_flags():
             yes_pair_min_edge=None, sleeve_priority='low-q', queue_mult=2.0,
             exposure=7500.0, max_event=500.0, max_quotes=300)
         chr.configure_replay_from_args(args)
+        assert chr.cs.Q_CFG['min_edge'] == 0.0
         assert chr.cs.Q_CFG['pair_complete_at_cap']
         assert chr.cs.Q_CFG['pair_complete_min_edge'] == 0.025
         assert not chr.cs.LOW_CFG.get('pair_complete_at_cap', False)

@@ -1,5 +1,13 @@
 # $5K at-cap clean-six replay (2026-10-28)
 
+> **Tickfix correction (2026-10-28):** after fixing the universe-vs-book tick
+> bug in `shadow.make_quotes`, the current candidate clean-six totals are
+> **+$1,322.50 / 6.939c at 2x** and **+$1,021.12 / 7.742c at 4x**.  The
+> original +$1,324.15 / +$1,021.47 differ only in the b15 window and are
+> retained as pre-tickfix historical evidence.  OOS +$380.50 / +$300.83 is
+> unchanged.  See `../tickfix_2026-10-28/` and
+> `../merge_first_2026-10-28/README.md`.
+
 ## Question
 
 The earlier `$5K` at-cap result covered only the b22/b23 out-of-sample
