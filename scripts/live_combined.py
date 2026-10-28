@@ -33,6 +33,7 @@ sys.path.insert(0, os.path.join(ROOT, 'scripts'))
 import combined_live_preview as preview
 import combined_shadow as cs
 import live
+import live_fill_watch
 import live_heartbeat
 import live_ledger
 import pmlib
@@ -469,16 +470,6 @@ def run_cycle(client, live_mode, st, ctx=None, loader=None, cfg=None,
         print('  placement skipped: previous settlement read failed', flush=True)
         if ledger is not None:
             ledger.append('settlement_read_guard', cycle=st['cycle'])
-    if not live_mode and dry_state_dir:
-        # Refresh before inventory is consumed.  The source is the paper
-        # desk's atomic state file, not a startup-only snapshot.
-        load_shadow_inventory(st, dry_state_dir)
-    ctx = ctx or (loader.load(st) if loader is not None else live.load_ctx())
-    books, tok, vol, tick, pys = ctx
-    if books:
-        last = dict(st.get('_books_last') or {})
-        last.update(books)
-        st['_books_last'] = last
 
     batch = None
     prior_snapshot = None
@@ -487,8 +478,12 @@ def run_cycle(client, live_mode, st, ctx=None, loader=None, cfg=None,
             # Capture the baseline before process_fill_batch appends new fill
             # evidence and before the current-cycle snapshot is recorded.
             prior_snapshot = ledger.latest('position_snapshot')
+        # Run fill detection/protection before loading the large book tape.
+        # A websocket wake-up then reaches the protective cancel immediately,
+        # instead of waiting for the incremental context load.  The state pair
+        # map is sufficient here; the universe map is refreshed below.
         batch = live.process_fill_batch(
-            client, st, tok=tok, ledger=ledger, cycle=st['cycle'],
+            client, st, tok={}, ledger=ledger, cycle=st['cycle'],
             pair_cap=1.0 - float(cs.COMBINED_CFG.get('min_edge', 0.02)),
             commit=False)
         protected = batch['protected']
@@ -517,6 +512,17 @@ def run_cycle(client, live_mode, st, ctx=None, loader=None, cfg=None,
                          trade_keys=[list(live._trade_key(trade))
                                      for trade in batch['pending']]),
                     cycle=st['cycle'])
+
+    if not live_mode and dry_state_dir:
+        # Refresh before inventory is consumed.  The source is the paper
+        # desk's atomic state file, not a startup-only snapshot.
+        load_shadow_inventory(st, dry_state_dir)
+    ctx = ctx or (loader.load(st) if loader is not None else live.load_ctx())
+    books, tok, vol, tick, pys = ctx
+    if books:
+        last = dict(st.get('_books_last') or {})
+        last.update(books)
+        st['_books_last'] = last
 
     if live_mode:
         scope = _managed_tokens(st, tok=tok, ledger=ledger)
@@ -896,6 +902,9 @@ def build_parser(defaults=None):
     ap.add_argument('--no-redeem', dest='redeem', action='store_false')
     ap.add_argument('--redeem-every', type=int, default=40,
                     help='redeem listing interval in cycles (default 40)')
+    ap.add_argument('--no-fill-ws', action='store_true',
+                    help='disable the authenticated user-event wake-up; '
+                         'keep the account-trades polling fallback')
     ap.add_argument('--no-prewarm', action='store_true',
                     help='do not load data/state/prewarm_mid_hist.json')
     ap.add_argument('--seed-mb', type=float,
@@ -967,6 +976,22 @@ def _start_heartbeat_or_cancel(client, ledger, st):
             print('heartbeat startup cleanup failed:',
                   type(exc).__name__, str(exc)[:140], flush=True)
         raise
+
+
+def _wait_for_fill_or_stop(stop_event, watcher, timeout):
+    """Wait for a fill wake-up or shutdown, with a short stop poll."""
+    deadline = time.monotonic() + max(0.0, float(timeout))
+    while not stop_event.is_set():
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            return False
+        if watcher is None:
+            stop_event.wait(remaining)
+            return False
+        if watcher.wait(min(0.5, remaining)):
+            watcher.consume()
+            return True
+    return False
 
 
 def _shutdown_managed_orders(client, st, ledger, heartbeat=None):
@@ -1342,8 +1367,28 @@ def main(argv=None):
                   'Add --live --confirm-live to trade.')
         return
 
+    fill_watcher = None
     if live_mode:
         heartbeat = _start_heartbeat_or_cancel(client, ledger, st)
+        if not args.no_fill_ws:
+            try:
+                fill_watcher = live_fill_watch.FillWatcher(
+                    private_key=live._env_private_key(),
+                    wallet=live._funder(client),
+                    credentials=getattr(client, 'credentials', None))
+                fill_watcher.start()
+                print('fill websocket: starting (account-trades polling '
+                      'remains authoritative)', flush=True)
+                try:
+                    ledger.append('fill_ws_started', fill_watcher.status(),
+                                  cycle=st.get('cycle'))
+                except Exception as exc:
+                    print('fill websocket ledger start event failed:',
+                          type(exc).__name__, str(exc)[:120], flush=True)
+            except Exception as exc:
+                fill_watcher = None
+                print('fill websocket unavailable; using polling fallback:',
+                      type(exc).__name__, str(exc)[:160], flush=True)
 
     end = time.time() + max(0.0, args.minutes) * 60.0
     stop_requested = threading.Event()
@@ -1367,8 +1412,22 @@ def main(argv=None):
                       flush=True)
             spent = time.time() - started
             if spent < args.interval:
-                stop_requested.wait(timeout=args.interval - spent)
+                woke = _wait_for_fill_or_stop(
+                    stop_requested, fill_watcher, args.interval - spent)
+                if woke:
+                    print('fill websocket wake: running protective cycle now',
+                          flush=True)
     finally:
+        if fill_watcher is not None:
+            stopped = fill_watcher.stop()
+            try:
+                ledger.append(
+                    'fill_ws_stopped',
+                    dict(stopped=stopped, **fill_watcher.status()),
+                    cycle=st.get('cycle'))
+            except Exception as exc:
+                print('fill websocket ledger stop event failed:',
+                      type(exc).__name__, str(exc)[:120], flush=True)
         if heartbeat is not None:
             _shutdown_managed_orders(client, st, ledger, heartbeat=heartbeat)
 

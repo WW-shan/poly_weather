@@ -598,6 +598,7 @@ python3 scripts/test_live_logic.py    # 回归: 实盘"成交即撤对侧腿" + 
                                       #       (假客户端镜像真实 SDK 的 Paginator/Page 语义, §61)
 python3 scripts/test_live_combined.py  # 回归: combined live 参数/事件 cap/增量行情/parity/guard
 python3 scripts/test_live_ledger.py    # 回归: append-only 账本/重启恢复/并发写/merge/redeem/sell
+python3 scripts/test_live_fill_watch.py # 回归: 认证 user websocket 唤醒/轮询降级
 python3 scripts/test_live_heartbeat.py # 回归: SDK 0.14 订单心跳/mismatch/失联 stale
 python3 scripts/test_live_parity_report.py  # 回归: live ledger vs paper fills/positions
 python3 scripts/test_combined_live_preview.py  # 回归: 共享报价计划/tick/最小单/同价去重
@@ -693,6 +694,7 @@ Open-Meteo 与 NOAA 的接口可直连。
 | `scripts/audit_fills.py` | 影子盘成交逐笔审计 |
 | `scripts/live.py` | 旧单 sleeve 兼容/只读工具；普通真钱策略执行已锁定，策略单必须走带冻结 profile 与 120h gate 的 `live_combined.py --profile cap1000_atcap3c` |
 | `scripts/live_combined.py` | base5/tail5 双 sleeve 实盘执行器; 与影子盘共用 `quote_combined`, 共享预算/事件 cap, dry-run 默认 |
+| `scripts/live_fill_watch.py` | 官方 SDK 认证 user websocket 唤醒; 只缩短成交保护延迟, 账户 trade 列表仍是最终事实源 |
 | `scripts/combined_live_preview.py` | combined live 共享报价计划 + 影子快照逐行 parity 审计(只读) |
 | `scripts/exchange_v2.py` | **CTF Exchange v2** 订单格式独立参考 + 链上 `hashOrder`/`validateOrderSignature` 自检 |
 | `scripts/test_exchange_v2.py` | 离线回归: v2 domain/typehash/结构体锚定真实成交 tx |
@@ -717,6 +719,7 @@ Open-Meteo 与 NOAA 的接口可直连。
 | `scripts/test_live_logic.py` | 回归: 实盘撤对侧腿 + 库存聚合 + 15 单批量 + managed-token 隔离 |
 | `scripts/test_live_combined.py` | 回归: combined live 配置/预算/事件 cap/增量行情/live guard/heartbeat stale |
 | `scripts/test_live_ledger.py` | 回归: append-only 账本/重启恢复/并发写/merge/redeem/sell |
+| `scripts/test_live_fill_watch.py` | 回归: user trade/order 事件唤醒 + 异步流离线测试 |
 | `scripts/test_live_heartbeat.py` | 回归: SDK 订单心跳/mismatch/失联 stale |
 | `scripts/test_live_parity_report.py` | 回归: live ledger vs paper fills/positions |
 | `scripts/test_combined_live_preview.py` | 回归: 共享报价计划/tick snap/min_size/同价去重 |

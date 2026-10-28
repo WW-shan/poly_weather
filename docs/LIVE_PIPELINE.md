@@ -20,6 +20,13 @@ orders are disabled by default and require all operator gates below.
   verify the result before advancing the fill cursor; otherwise the cursor is
   held back and placement stays blocked;
 - confirmed-fill detection from the account-trades feed;
+- an authenticated user-stream wake-up (`UserSpec`) shortens fill detection
+  latency: a trade event, a `MATCHED` order event, or a positive
+  `size_matched` wakes the desk immediately.  Fill protection runs before the
+  book-tape context load, so the protective cancel is not delayed by the large
+  local tape.  The websocket is only a wake-up signal: the account-trades feed
+  remains authoritative, a dropped stream falls back to the 30-second poll, and
+  `--no-fill-ws` disables the stream explicitly;
 - a pending `MATCHED`/`MINED` trade blocks new placement until it reaches
   `CONFIRMED`; opposite orders that would make the pair cost exceed
   `1 - min_edge` are cancelled immediately, while pair-cap-safe opposite orders
@@ -213,6 +220,11 @@ server-side timeout cancellation, so this desk must use a dedicated
 Polymarket account/API key.  If the process is killed, the server attempts to
 cancel all open orders after ten seconds.  Heartbeat timing is best effort and
 is a backstop, not a substitute for explicit exits.
+
+In live loop mode the desk also creates a third authenticated client for the
+user event stream.  That client only subscribes and reads events; all order,
+cancel, merge, redeem and sell calls stay on the main client.  A stream failure
+never blocks the polling path.
 
 The heartbeat thread is serialized on one client.  A stale heartbeat blocks new
 BUY placement but fill protection, merge, redeem and audit still run.  On a

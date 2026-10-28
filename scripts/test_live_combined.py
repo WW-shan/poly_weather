@@ -4,6 +4,7 @@ import json
 import os
 import sys
 import tempfile
+import threading
 import time
 import types
 from functools import wraps
@@ -1075,6 +1076,62 @@ def test_heartbeat_start_failure_cancels_managed_orders(monkeypatch):
     assert calls[0][1] == 'heartbeat_start_failed'
 
 
+def test_fill_wake_helper_returns_without_waiting_for_the_interval():
+    class Watcher:
+        def __init__(self):
+            self.event = threading.Event()
+            self.consumed = 0
+
+        def wait(self, timeout):
+            return self.event.wait(timeout)
+
+        def consume(self):
+            self.consumed += 1
+            self.event.clear()
+
+    watcher = Watcher()
+    watcher.event.set()
+    started = time.monotonic()
+    woke = lc._wait_for_fill_or_stop(threading.Event(), watcher, 5.0)
+    assert woke is True
+    assert watcher.consumed == 1
+    assert time.monotonic() - started < 0.5
+
+
+def test_fill_websocket_can_be_disabled_from_the_cli():
+    assert lc.build_parser().parse_args([]).no_fill_ws is False
+    assert lc.build_parser().parse_args(['--no-fill-ws']).no_fill_ws is True
+
+
+@_isolated_runtime_config
+def test_fill_protection_runs_before_the_book_context_load(monkeypatch):
+    cfg = lc.configure_profile(p.CAP1000_ATCAP3C)
+    order = []
+
+    class Loader:
+        def load(self, _st):
+            order.append('context')
+            return {}, {'_end': {}}, {}, {}, {}
+
+    monkeypatch.setattr(live, 'process_fill_batch', lambda *a, **k: (
+        order.append('fills'), dict(fills=[], pending=[], failed=[],
+                                   protected=True, ledger_error=None))[1])
+    monkeypatch.setattr(live, 'collect_account_snapshot', lambda *a, **k: dict(
+        positions=[], open_orders=[], collateral_usd=1000.0))
+    monkeypatch.setattr(live, 'fetch_positions', lambda *a, **k: [])
+    monkeypatch.setattr(live, 'inventory_from_positions', lambda *a, **k: {})
+    monkeypatch.setattr(live, 'merge_complete_sets', lambda *a, **k: 0)
+    monkeypatch.setattr(live, 'record_live_settlements', lambda *a, **k: {})
+    monkeypatch.setattr(live, 'redeem_resolved', lambda *a, **k: 0)
+    monkeypatch.setattr(live, 'reconcile', lambda *a, **k: 0)
+    monkeypatch.setattr(p, 'build_intents', lambda *a, **k: _empty_out())
+    st = dict(cycle=0, positions={}, _end={}, _books_last={},
+              quote_meta={}, quoted_tokens=[], tok_pairs={})
+    lc.run_cycle(None, True, st, loader=Loader(), cfg=cfg,
+                 do_merge=False, do_redeem=False, ledger=None)
+    assert order[:2] == ['fills', 'context'], order
+
+
 @_isolated_runtime_config
 def test_redeem_runs_after_quote_reconcile(monkeypatch):
     cfg = lc.configure_profile(p.B)
@@ -2093,6 +2150,52 @@ def test_live_startup_refuses_unmanaged_wallet_assets_before_recovery(
                for event in live_ledger.LiveLedger(
                    str(ledger_path), wallet='0xwallet', profile='b',
                    repair=False).events())
+
+
+@_isolated_runtime_config
+def test_live_startup_audit_failure_cancels_managed_orders(
+        monkeypatch, tmp_path):
+    state_path = tmp_path / 'live-state.json'
+    ledger_path = tmp_path / 'live-ledger.jsonl'
+    cancels = []
+
+    class Client:
+        pass
+
+    monkeypatch.setattr(lc, 'live_profile_config_status',
+                        lambda *a, **k: (True, ''))
+    monkeypatch.setattr(lc, 'paper_config_status',
+                        lambda *a, **k: (True, ''))
+    monkeypatch.setattr(lc, 'live_forward_gate_status',
+                        lambda *a, **k: (True, ''))
+    monkeypatch.setattr(lc, 'conclusion_ready', lambda *a, **k: (True, ''))
+    monkeypatch.setattr(live, 'require_live_unlocked', lambda: None)
+    monkeypatch.setattr(live, 'build_client', lambda *a, **k: Client())
+    monkeypatch.setattr(live, '_funder', lambda _c: '0xwallet')
+    monkeypatch.setattr(
+        live, 'collect_account_snapshot',
+        lambda *a, **k: dict(user='0xwallet', positions=[], open_orders=[],
+                             balance=1_000_000, collateral_usd=1000.0))
+    monkeypatch.setattr(live, 'baseline_trade_cursor', lambda *a, **k: None)
+    monkeypatch.setattr(live, 'process_fill_batch', lambda *a, **k: dict(
+        fills=[], pending=[], failed=[], protected=True, ledger_error=None))
+    monkeypatch.setattr(live, 'record_live_settlements', lambda *a, **k: {})
+    monkeypatch.setattr(live, 'audit_live_account', lambda *a, **k: dict(
+        ok=False, errors=['synthetic audit failure']))
+    monkeypatch.setattr(
+        live, 'cancel_open_orders_for_tokens',
+        lambda client, tokens, **kwargs: (
+            cancels.append((set(tokens), kwargs.get('reason'))), 1, True)[1:])
+
+    try:
+        lc.main(['--profile', 'b', '--state-path', str(state_path),
+                 '--ledger-path', str(ledger_path), '--no-prewarm',
+                 '--live', '--confirm-live'])
+    except SystemExit as exc:
+        assert exc.code == 2
+    else:
+        raise AssertionError('live startup accepted a failed audit')
+    assert cancels and cancels[0][1] == 'startup_audit_failed', cancels
 
 
 @_isolated_runtime_config
