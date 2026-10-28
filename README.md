@@ -16,6 +16,20 @@ Polymarket 天气预测市场的量化研究。参考账户
 > `data/research/end_horizon/cheap_yes_execution_2026-10-28/`、
 > `data/research/end_horizon/final_audit_2026-10-28_1310CST.txt`。
 
+> **2026-10-28 13:xx CST 目标 30–42h 信号迁移检验（否决）：** 目标
+> NO-first 30–42h 的 total 为 **+$507.59**，但 pair lock 只有
+> **+$189.89**、residual **+$317.70**；42–48h 的 pair lock 仍为
+> **+$114.76**，亏的是 residual **−$551.06**。这是目标自己的残腿选择，
+> 不是 merge 能力；事件聚类 bootstrap 95% CI 跨零。目标 NO 0.80–0.85
+> 子集没有这个优势（24–30h **+$22.61**、30–42h **−$9.84**、42–48h
+> **−$18.01**）。把 low sleeve 从 24–48h 收到 30–42h 的单变量回测：
+> clean-six 2× **+$1,324.15 → +$543.53**（6/6 窗口变差，95% CI
+> **[−$241.94, −$18.27]**），4× **+$1,021.47 → +$311.76**（6/6 变差，
+> CI **[−$192.37, −$44.20]**）；OOS 2×/4× total 也分别少
+> **$98.29 / $96.83**。18/18 payload 审计 0 errors。**否决 30–42h
+> 过滤，保持 24–48h；不新增时间窗臂，不改 PID 73832，仍 NO-GO。**
+> 证据：`data/research/end_horizon/hours_30_42_2026-10-28/`。
+
 > **2026-10-28 11:4x CST `$5K` q-at-cap 与第十轮外部复核：** 只改 q
 > sleeve 的 held-NO 补腿为 at-cap 3c，其余参数和冻结输入不变。`$5K`
 > clean-six 2× 为 **+$1,408.73 / 7.126c / 693 fills / merge +$44.65**，

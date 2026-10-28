@@ -16,6 +16,15 @@
 > residual selection, which our one-shot 5-share quote does not replicate.
 > See `cheap_yes_execution_2026-10-28/`.
 
+> **2026-10-28 target 30-42h transfer test (rejected):** target NO-first
+> 30-42h looks positive (+$507.59), but pair lock is only +$189.89 and
+> residual is +$317.70; 42-48h still has positive pair lock (+$114.76) and
+> loses on residual (-$551.06).  In the actual NO 0.80-0.85 band, 30-42h is
+> -$9.84 vs +$22.61 at 24-30h.  A single-variable low-sleeve filter loses
+> $780.61 clean-six 2x (6/6 windows worse; 95% CI [-$241.94, -$18.27]) and
+> $709.71 at 4x (6/6 worse).  18/18 payloads audit clean.  Keep 24-48h.
+> See `hours_30_42_2026-10-28/`.
+
 > **2026-10-28 pre-live read-only checks:** SDK merge+redeem route is
 > verified (`merge_path_sdk_2026-10-28_1315CST.txt`); the current atcap
 > paper ledger has 0 real mismatches / 0 duplicate fills / 0 bad events

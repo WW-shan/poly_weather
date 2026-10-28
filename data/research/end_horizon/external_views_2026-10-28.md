@@ -1851,3 +1851,107 @@ gate，仍为 NO-GO，不上真钱、不上杠杆。**
 - <https://github.com/Darson2004/prediction-market-microstructure>
 - <https://github.com/ceer-quant/BlitzkriegBot/issues/461>
 - <https://github.com/AI-Degen-69/spread-hunter/issues/699>
+
+## 19. 第十二轮：天气模型/做市的外部负面结果与 30-42h 迁移检验（2026-10-28 13:xx CST）
+
+这一轮补两类此前没有直接纳入的公开材料：天气温度市场的实测负面结果，
+以及带真实盘口/延迟的预测市场做市回测。随后用目标地址的 8 窗条件数据
+检验“30-42h 更好”是否可以迁移到我们的 low85 sleeve。
+
+### 19.1 天气预测本身：市场通常比公共模型更准
+
+`jattree/weather-edge` 是一个公开的 Polymarket 日最高温交易项目，作者在
+修完数据/结算 bug 后做了 697 个事件的 36h 前向评分：
+
+| 指标（36h before close） | 公共模型 | 市场 |
+|---|---:|---:|
+| 获胜桶概率 | 25.7% | **32.8%** |
+| Log-loss（越低越好） | 1.59 | **1.31** |
+| 最优模型/市场混合权重 | 0% 模型 | **100% 市场** |
+| 模拟交易（5% edge、1c 半价差、taker fee） | — | **-13.9% ± 5.3% / 笔** |
+
+作者的实盘 proving run 从 **$210 亏到 $51.61（-75.4%）**，最终把项目
+标记为 retired，并明确写“市场击败了模型”。`BallesJr/polymarket-weather-edge`
+的 paper 结果也类似：早期 clean-regime **+$157**，随后一段 **-$592**，
+全组合约 **-$1,196**。这些不是受控实验，但和我们的选择一致：不要把
+“比市场更会预测天气”当成主 edge；天气市场本身已经吸收了公共预报和
+站点偏差，执行/库存/配对才是我们可以研究的部分。
+
+### 19.2 做市与配对：外部负面结果同样指向库存，而不是 merge 比例
+
+- `martinjmz97/prediction-markets-research`：50 个 event 的 shadow
+  market-making，按 event 聚类后 **每一轮均值都为负**（t≈-3.4 到 -3.5）；
+  把半价差从 1c 扩到 8c 不能修复，因为 organic fills 改善、forced
+  flatten 同步恶化；用 48,446 笔真实成交校准的 toxic-flow 检测器也几乎
+  没有离散信号。作者的解释是二元市场向已知结果收敛时，未关闭库存要
+  吃完整段移动，股票做市的直觉不能直接迁移。
+- `achillekrtf/polymarket-mm-backtest`：8,640 个 BTC 5 分钟市场、1,290 万
+  笔 taker 成交。maker 在成交瞬间相对 spot fair value 约 **+108bp**，
+  30 秒后 **+57bp**，到 resolution 只剩 **+5.5bp（95% CI -9 到 +20）**；
+  加上 rebate 才约 **+42bp**。带现实延迟的模拟 quoter 在所有配置下都亏。
+  这是对我们回测的直接警告：fill-time edge 会随库存和逆向选择衰减，
+  必须用 live fill 验证，不能只看成交瞬间的价差。
+- `fudamuboy/PolySignal`：README 明确写“还没有任何策略在长期 paper run
+  中显示正期望”，并列出乐观 fill、缺 fee、忽略 queue 会把亏损策略变成
+  漂亮回测；它的 merge 路径也尚未生产化。这个项目和我们的 paper/live
+  parity、fee、queue、merge 路径检查是同向的。
+
+### 19.3 目标 30-42h 信号：是 residual 选择，不是 merge 信号
+
+目标 8 窗的 NO-first 条件按 hours-to-end 分桶（`target_pair_selection_8w`）：
+
+| band | n | paired | completion | total | pair lock | residual |
+|---|---:|---:|---:|---:|---:|---:|
+| 24-30h | 137 | 88 | 64.2% | -$41.93 | +$89.86 | -$131.78 |
+| 30-36h | 184 | 148 | 80.4% | +$267.50 | +$117.21 | +$150.29 |
+| 36-42h | 304 | 244 | 80.3% | +$240.10 | +$72.68 | +$167.41 |
+| 42-48h | 283 | 235 | 83.0% | -$436.29 | +$114.76 | -$551.06 |
+| **30-42h** | **488** | **392** | **80.3%** | **+$507.59** | **+$189.89** | **+$317.70** |
+
+30-42h 的正 total 约 **63% 来自 residual**，pair lock 只占约 37%；而
+42-48h 的 pair lock 仍是正的，亏的是 residual。也就是说，时间桶改变的是
+目标自己的残腿结果，不是 merge 锁价能力。事件聚类 bootstrap 的 30-42h
+total 95% 区间仍跨零，且集中在少数 city-day，不能当成稳定因果信号。
+
+更重要的是，目标自己的 **NO 0.80-0.85**（我们的 low sleeve 实际价格带，
+含 0.85 端点）没有这个优势：
+
+| band | n | paired | total | pair lock | residual |
+|---|---:|---:|---:|---:|---:|
+| 24-30h | 12 | 8 | +$22.61 | -$4.36 | +$26.97 |
+| 30-36h | 16 | 15 | +$3.13 | +$19.20 | -$16.07 |
+| 36-42h | 28 | 28 | -$12.98 | -$23.76 | +$10.79 |
+| 42-48h | 37 | 34 | -$18.01 | -$10.68 | -$7.34 |
+| **30-42h** | **44** | **43** | **-$9.84** | **-$4.56** | **-$5.28** |
+
+把 low sleeve 从 24-48h 收到 30-42h 的单变量回测也否决了它：clean-six
+2x 从 **+$1,324.15 / 6.954c / 638 fills** 降到
+**+$543.53 / 4.089c / 526 fills**，6/6 窗口变差，paired 95% CI
+**[-$241.94, -$18.27]**；4x 从 **+$1,021.47 / 7.745c / 367 fills** 降到
+**+$311.76 / 3.507c / 279 fills**，6/6 窗口变差，95% CI
+**[-$192.37, -$44.20]**。OOS 2x/4x total 也分别少 **$98.29 / $96.83**；
+OOS 单位 edge 上升只是成交数从 169/97 降到 131/66 的“少做”效应，不是
+策略改善。18/18 payload 独立审计 0 errors。
+
+### 19.4 本轮结论
+
+- 外部天气项目的实测结果不支持“用公共模型预测天气就能稳定赚钱”；市场
+  的价格校准通常更好。我们的研究重点应继续放在库存、配对完成和 residual
+  选择，而不是天气方向预测。
+- 外部做市/配对记录一致指向 **execution imbalance、库存和 fee/queue**；
+  没有可信材料支持“merge 比例越高，组合风险越低”。
+- 目标的 30-42h 现象是 **residual 选择**，不是 merge 信号；在我们的
+  0.80-0.85 价格带上不存在，单变量回测显著变差。**否决 30-42h 过滤，
+  保持 24-48h。**
+- 主候选仍是 **low85 at-cap 3c（`b250_atcap3c`）**；不新增时间窗或
+  merge-heavy 臂，不改 PID 73832，不上真钱、不上杠杆。
+
+### 19.5 本轮新增来源
+
+- <https://github.com/jattree/weather-edge>
+- <https://github.com/jattree/weather-edge/blob/main/docs/FINDINGS_2026-09.md>
+- <https://github.com/BallesJr/polymarket-weather-edge>
+- <https://github.com/martinjmz97/prediction-markets-research>
+- <https://github.com/achillekrtf/polymarket-mm-backtest>
+- <https://achillekrtf.github.io/articles/polymarket-btc-5m-market-making/>
+- <https://github.com/fudamuboy/PolySignal>
