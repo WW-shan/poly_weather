@@ -1955,3 +1955,185 @@ OOS 单位 edge 上升只是成交数从 169/97 降到 131/66 的“少做”效
 - <https://github.com/achillekrtf/polymarket-mm-backtest>
 - <https://achillekrtf.github.io/articles/polymarket-btc-5m-market-making/>
 - <https://github.com/fudamuboy/PolySignal>
+
+## 20. 第十三轮：独立天气 walk-forward 正结果、公开配对执行测量与目标 residual 稳健性（2026-10-28）
+
+这一轮补两类材料：一是目前看到的、最接近“严格 walk-forward 且为正”的
+公开天气研究；二是对目标账户 residual 的月度/事件聚类/集中度复核。结论
+不是“天气完全没有 edge”，也不是“目标纯靠 merge”，而是：
+
+1. **天气预测 edge 可以在严格 walk-forward 下存在，但容量小、季节性强，
+   而且跨场馆结算口径会直接破坏可迁移性。**
+2. **目标最近的利润更接近“pair lock 为主、residual 为副产物”；长期样本
+   里 residual 确实为正，但它不是每月稳定、也不是可以按价格带直接复制的
+   规则。**
+3. **多单降低“全部归零”的概率，不等于降低组合期望亏损；残腿的相关性和
+   单笔 sizing 才是尾部来源。**
+
+### 20.1 `abelianbee/isobar`：严格 walk-forward 的天气正结果，但不在 Polymarket
+
+`isobar` 研究 Kalshi 和 Polymarket 的日最高温 bracket。它用 13 个数值天气
+模型做 per-station bias correction，再用一个把市场价保留在模型里的
+three-parameter logistic；所有 blend 权重只用目标年之前的年份，logistic
+每月只用之前月份重新拟合，推断按 city-day event 聚类。
+
+公开结果：
+
+- Kalshi 日高温 bracket：**6,977 笔**，**+4.8c/contract**，
+  event-clustered **t = 9.17**，66% 交易为正，**7.9% return on cost**；
+- 冬季（Nov-Mar）约 **+7.6c/contract**，夏季（Jun-Sep）只有
+  **+2.2c/contract**；
+- 把 blend 在日期之间 shuffle 的 placebo 把系数从 0.41 降到 0.013，
+  剩余 P&L 不显著（t = 1.5）；leave-one-station-out 的 t 仍在 7.7-9.7；
+- Polymarket 跨场馆检验：**1,333 笔 / +2.9c / t = 2.4**，冻结系数后
+  **+2.6c**；但同 station、同 bucket 的合约有 **16%** 在两个场馆结算
+  不同，作者因此撤回了“Kalshi 领先价格发现”的强解释；
+- 作者明确说这是历史模拟，fills 按 quoted bid/ask + Kalshi taker fee
+  建模，不是真实成交；容量 modest，且主要 edge 在一个冬季。
+
+对我们的含义：
+
+- 这是目前最强的反例：**不能因为 `jattree` 的公共模型失败，就断言所有
+  天气策略都没有 edge。** 严格 walk-forward、event 聚类、结算源对齐和
+  模型/市场混合，确实可能留下小而薄的 edge。
+- 但它支持的是 **预测/信息处理 edge**，不是 merge。它也再次说明
+  **event-level 聚类是必须的**：同一 city-day 的多个 bucket 不是独立
+  样本；按 condition 做显著性会严重高估置信度。
+- 16% 的跨场馆结算差异对我们尤其重要：Polymarket 的 station、local day、
+  rounding、resolution source 必须逐项对齐；不能把 Kalshi 的结论直接
+  搬到 Polymarket 天气盘。
+
+来源：<https://github.com/abelianbee/isobar>
+
+### 20.2 `newprojectspw/pulsearb`：公开配对 maker 的实测仍是负的
+
+该项目在 2026-09-13 的 4 小时、160 个 5 分钟加密窗口上，用 20 shares/leg
+测量“双边挂单、等 pair、merge”的公开实现：
+
+- 留下订单在 best bid 下方等待：**−583.54 USDC**；
+- 100ms 内主动收回：**−31.87 USDC**，约 **−95%** 是 adverse selection；
+- 加“pair lock”后更差：111 → 64 pairs，净额没有改善；
+- 双边都成交时，`pUp + pDown` 的实付合计在 **1.05–1.25**，不是 <1；
+- 作者检查的三个公开 bot 没有一个有可信的正结果；唯一公开结果的是
+  **−$15.51**。
+
+限制：这是 5 分钟加密市场，不是天气；不能直接外推到我们的 24-48h
+天气盘。但它精确展示了“很多小单 + 等 merge”为什么不自动等于低风险：
+**pair 成交价、队列位置和被迫 unwind 的成本才是决定项。**
+
+来源：<https://github.com/newprojectspw/pulsearb/pull/122>
+
+### 20.3 目标 residual 稳健性：pair lock 稳定，residual 不是每月稳定
+
+新增可复现脚本 `scripts/target_residual_robustness.py`，从完整
+`target_closed.jsonl` + `target_open.jsonl` 重建 23,465 个双边条件，按
+matched shares 拆成 pair lock 和 residual；推断只用 exact 0/1 结算的
+22,970 个条件，并按 city-day event 聚类。证据：
+`data/research/end_horizon/target_residual_robustness_2026-10-28/`。
+
+全样本：
+
+| scope | conditions | events | total | pair lock | residual |
+|---|---:|---:|---:|---:|---:|
+| all paired | 23,465 | 5,267 | +$165,238 | +$79,595 | +$85,643 |
+| resolved | 22,970 | 5,139 | +$163,360 | +$78,988 | +$84,372 |
+
+关键不是总额，而是月度稳定性：
+
+| month | conditions | total | pair lock | residual |
+|---|---:|---:|---:|---:|
+| 2026-05 | 5 | -$27 | +$15 | -$42 |
+| 2026-06 | 61 | +$95 | +$36 | +$59 |
+| 2026-07 | 2,525 | +$7,964 | +$8,347 | **-$384** |
+| 2026-08 | 6,864 | +$36,706 | +$18,623 | +$18,083 |
+| 2026-09 | 7,750 | +$73,691 | +$33,170 | +$40,521 |
+| 2026-10 | 5,765 | +$44,932 | +$18,796 | +$26,136 |
+
+- **pair lock 6/6 月为正**，但 5/6 月样本很小（5 和 61 个条件），不能把
+  “6/6”当成强统计证据；真正有量的 7-10 月 pair lock 也都是正的。
+- **residual 不是每月为正**：7 月为负；8-10 月为正，但 8-10 月的正
+  residual 与目标停止 SELL、改为 buy/merge 的 regime 变化重叠，不能
+  直接当成因果。
+- 最近 8 个 24h 活动窗（10-14 至 10-22）的单窗汇总则是
+  **pair lock +$1,409、residual -$113、total +$1,296**：在这段样本里，
+  用户直觉“配对为主、residual 是副产物”更接近事实。
+
+按 YES 入场价带拆 residual：
+
+| YES band | n | YES win | edge | total | pair lock | residual |
+|---|---:|---:|---:|---:|---:|---:|
+| 0.00-0.05 | 1,084 | 2.5% | -1.0c | +$3,046 | +$3,569 | -$523 |
+| 0.05-0.10 | 10,395 | 7.3% | -1.1c | -$2,959 | +$18,858 | **-$21,817** |
+| 0.10-0.20 | 4,197 | 20.6% | +6.1c | +$39,866 | +$27,903 | +$11,963 |
+| 0.20-0.30 | 2,641 | 39.5% | +14.8c | +$40,283 | +$19,736 | +$20,547 |
+| 0.30-0.50 | 3,336 | 55.3% | +16.5c | +$58,381 | +$13,366 | **+$45,015** |
+| 0.50-0.70 | 1,211 | 74.7% | +17.4c | +$24,099 | -$2,234 | +$26,332 |
+| 0.70-0.90 | 86 | 83.1% | +1.8c | +$529 | -$1,560 | +$2,089 |
+| 0.90-1.01 | 20 | 95.0% | +1.2c | +$115 | -$651 | +$766 |
+
+这解释了为什么“目标 residual 是副产物”只说对了一半：
+
+- 目标 residual 的主要正贡献来自 **YES 0.20-0.70 的方向性选桶**；
+  0.05-0.10 的 cheap YES 残腿是明确的负贡献（-$21,817）。
+- 这不是“单腿默认归零所以无所谓”，而是目标在部分价格带选对了 YES；
+  这种选桶能力没有被我们复现：target-like YES 0.30-0.50 sleeve 在
+  clean-six 2x 为 +$1,301.26（比 baseline 少 $58.40），OOS 2x/4x 分别
+  少 $47.85 / $14.80，已否决。
+
+事件聚类 bootstrap（按 5,139 个 city-day event 重采样）：
+
+| metric | observed | 95% CI | negative paths |
+|---|---:|---:|---:|
+| total | +$163,360 | [+$158,163, +$168,491] | 0.0% |
+| pair lock | +$78,988 | [+$74,815, +$83,166] | 0.0% |
+| residual | +$84,372 | [+$79,093, +$89,683] | 0.0% |
+
+这个区间说明：在这份目标样本里，residual 不是“纯噪声”。但它仍然是
+**目标已选择库存的事后归因**，不是可迁移规则；而且条件级集中度很高：
+
+- residual 的 top 5% 条件贡献 **+$80,513 / +$84,372**，剔除后只剩
+  **+$3,860**；
+- pair lock 的 top 5% 条件贡献 **+$52,093 / +$78,988**，剔除后剩
+  **+$26,895**；
+- 事件级集中度较低（residual top 5% events 为 +$28,655），说明目标不是
+  只靠一个城市/一天；但单条件 sizing 仍然决定大部分金额。
+
+按 synthetic pair cost 拆：
+
+| pair cost | n | total | pair lock | residual |
+|---|---:|---:|---:|---:|
+| <=0.95 | 8,703 | +$140,861 | +$106,358 | +$34,503 |
+| 0.95-1.00 | 4,166 | +$24,851 | +$5,560 | +$19,291 |
+| 1.00-1.05 | 5,095 | +$2,961 | -$5,860 | +$8,821 |
+| >1.05 | 5,006 | **-$5,312** | **-$27,070** | +$21,758 |
+
+这张表直接回答“merge 多是不是更安全”：**pair cost 超过 1 时，pair lock
+本身已经是负的；如果 residual 不够强，整组就是亏的。** 目标能把
+1.00-1.05 做成小幅正 total，靠的是 residual，不是 merge。
+
+### 20.4 本轮结论
+
+- **不能再说“目标纯靠 merge”**：长期样本里 pair lock 约 +$79.6K，
+  residual 约 +$85.6K；但 residual 集中在少数大条件和 YES 0.20-0.70，
+  不是每月稳定、也不是我们已经复现的规则。
+- **也不能再说“多单所以风险小”**：多单只降低“全部归零”的联合概率；
+  期望亏损仍按仓位线性相加，天气桶之间还相关。目标自己的 pair cost >1.05
+  子集 total 为负；最近 8 窗 residual 为负；这些都说明风险没有被 merge
+  消除，只是换了位置。
+- **我们的主候选仍是 low85 at-cap 3c（`b250_atcap3c`）**：它是 NO
+  favorite carry + 少量 at-cap completion，不是目标式 pair engine；
+  merge 只占约 2.7%，收益主要来自结算。它的优势是单位 edge 和
+  clean-six 4x 6/6 正窗（2x 为 5/6）；劣势是 directional/settlement 尾部、容量小、
+  还没有足够前向 fills。
+- **不新增 merge-heavy / target-residual 臂。** 下一步只做两件事：
+  等 72h/120h paper gate 和 2026-10-27 batch 自然结算；在真实前向 fills
+  上验证 quote/fill/ledger parity。若以后要研究 target residual，必须先
+  找到可在 entry 时观测、按 event 聚类、OOS 仍为正的特征，而不是按
+  YES 价带或事后赢家反推。
+
+### 20.5 本轮新增来源
+
+- <https://github.com/abelianbee/isobar>
+- <https://github.com/newprojectspw/pulsearb/pull/122>
+- `scripts/target_residual_robustness.py`
+- `data/research/end_horizon/target_residual_robustness_2026-10-28/README.md`

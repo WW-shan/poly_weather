@@ -1,0 +1,738 @@
+{
+ "inputs": {
+  "closed": "data/target_closed.jsonl",
+  "open": "data/target_open.jsonl"
+ },
+ "all_paired": {
+  "conditions": 23465,
+  "events": 5267,
+  "buy_shares": 3954744.454100013,
+  "total": 165238.21599999903,
+  "pair_lock": 79595.31895805323,
+  "residual": 85642.89704194601,
+  "edge_c": 4.178227390361245,
+  "positive_conditions": 12061,
+  "negative_conditions": 11396
+ },
+ "resolved": {
+  "conditions": 22970,
+  "events": 5139,
+  "buy_shares": 3907482.25350001,
+  "total": 163360.2977999988,
+  "pair_lock": 78987.97753207873,
+  "residual": 84372.32026792044,
+  "edge_c": 4.180704791523333,
+  "positive_conditions": 11770,
+  "negative_conditions": 11192
+ },
+ "monthly": {
+  "2026-05": {
+   "conditions": 5,
+   "events": 5,
+   "total": -27.072999999999997,
+   "pair_lock": 15.10219888,
+   "residual": -42.17519888,
+   "positive_events": 1,
+   "negative_events": 4,
+   "event_p05": -18.8847,
+   "event_min": -18.8847
+  },
+  "2026-06": {
+   "conditions": 61,
+   "events": 50,
+   "total": 94.85229999999999,
+   "pair_lock": 36.211077190000005,
+   "residual": 58.64122281,
+   "positive_events": 40,
+   "negative_events": 10,
+   "event_p05": -4.2963000000000005,
+   "event_min": -11.0704
+  },
+  "2026-07": {
+   "conditions": 2525,
+   "events": 889,
+   "total": 7963.769200000011,
+   "pair_lock": 8347.283940020003,
+   "residual": -383.51474002000134,
+   "positive_events": 644,
+   "negative_events": 245,
+   "event_p05": -14.116900000000003,
+   "event_min": -52.1755
+  },
+  "2026-08": {
+   "conditions": 6864,
+   "events": 1453,
+   "total": 36706.084200000034,
+   "pair_lock": 18623.37823293009,
+   "residual": 18082.705967069964,
+   "positive_events": 1255,
+   "negative_events": 197,
+   "event_p05": -11.197000000000005,
+   "event_min": -111.36590000000001
+  },
+  "2026-09": {
+   "conditions": 7750,
+   "events": 1516,
+   "total": 73690.88390000047,
+   "pair_lock": 33169.91087250646,
+   "residual": 40520.97302749364,
+   "positive_events": 1379,
+   "negative_events": 137,
+   "event_p05": -7.741300000000003,
+   "event_min": -209.709
+  },
+  "2026-10": {
+   "conditions": 5765,
+   "events": 1226,
+   "total": 44931.781199999736,
+   "pair_lock": 18796.091210552542,
+   "residual": 26135.689989447463,
+   "positive_events": 1094,
+   "negative_events": 132,
+   "event_p05": -9.0487,
+   "event_min": -102.5248
+  }
+ },
+ "yes_bands": {
+  "0.00-0.05": {
+   "conditions": 1084,
+   "yes_shares": 77096.16660000008,
+   "yes_avg": 0.03502730386208336,
+   "yes_win": 0.025235660679398787,
+   "edge_c": -0.9791643182684572,
+   "total": 3046.0172999999972,
+   "pair_lock": 3569.4963082785516,
+   "residual": -523.47900827855,
+   "yes_wins": 22
+  },
+  "0.05-0.10": {
+   "conditions": 10395,
+   "yes_shares": 729294.3175000044,
+   "yes_avg": 0.08422086582968513,
+   "yes_win": 0.07279740610346887,
+   "edge_c": -1.1423459726216265,
+   "total": -2958.5177999999964,
+   "pair_lock": 18858.220946709418,
+   "residual": -21816.73874670933,
+   "yes_wins": 789
+  },
+  "0.10-0.20": {
+   "conditions": 4197,
+   "yes_shares": 395570.2276000005,
+   "yes_avg": 0.14551936783740366,
+   "yes_win": 0.20626361289885883,
+   "edge_c": 6.074424506145518,
+   "total": 39866.14369999995,
+   "pair_lock": 27903.381662240066,
+   "residual": 11962.762037759994,
+   "yes_wins": 658
+  },
+  "0.20-0.30": {
+   "conditions": 2641,
+   "yes_shares": 246656.299,
+   "yes_avg": 0.2470312988604844,
+   "yes_win": 0.3953644771909917,
+   "edge_c": 14.833317833050733,
+   "total": 40283.147,
+   "pair_lock": 19735.8832229523,
+   "residual": 20547.263777047727,
+   "yes_wins": 779
+  },
+  "0.30-0.50": {
+   "conditions": 3336,
+   "yes_shares": 295939.8529000009,
+   "yes_avg": 0.387620996465494,
+   "yes_win": 0.5529893344756729,
+   "edge_c": 16.536833801017885,
+   "total": 58380.73590000002,
+   "pair_lock": 13366.020347688684,
+   "residual": 45014.715552311325,
+   "yes_wins": 1472
+  },
+  "0.50-0.70": {
+   "conditions": 1211,
+   "yes_shares": 97882.28379999993,
+   "yes_avg": 0.5727700307688378,
+   "yes_win": 0.7469007982014413,
+   "edge_c": 17.413076743260348,
+   "total": 24098.73709999999,
+   "pair_lock": -2233.5596329899995,
+   "residual": 26332.29673299005,
+   "yes_wins": 794
+  },
+  "0.70-0.90": {
+   "conditions": 86,
+   "yes_shares": 8263.744600000002,
+   "yes_avg": 0.8135158794029037,
+   "yes_win": 0.8310620103143069,
+   "edge_c": 1.7546130911403224,
+   "total": 528.6703999999999,
+   "pair_lock": -1560.3361425999994,
+   "residual": 2089.0065426,
+   "yes_wins": 66
+  },
+  "0.90-1.01": {
+   "conditions": 20,
+   "yes_shares": 1416.5956999999999,
+   "yes_avg": 0.9379471836247988,
+   "yes_win": 0.9500446740026106,
+   "edge_c": 1.2097490377811826,
+   "total": 115.3642,
+   "pair_lock": -651.1291802000001,
+   "residual": 766.4933802000003,
+   "yes_wins": 19
+  }
+ },
+ "pair_cost": {
+  "<=0.95": {
+   "conditions": 8703,
+   "matched_shares": 586037.9123000024,
+   "total": 140860.8624999996,
+   "pair_lock": 106358.1181516229,
+   "residual": 34502.74434837681
+  },
+  "0.95-1.00": {
+   "conditions": 4166,
+   "matched_shares": 223836.2523999999,
+   "total": 24850.766499999987,
+   "pair_lock": 5559.994670942461,
+   "residual": 19290.771829057456
+  },
+  "1.00-1.05": {
+   "conditions": 5095,
+   "matched_shares": 233722.51679999995,
+   "total": 2960.611500000011,
+   "pair_lock": -5859.934992256213,
+   "residual": 8820.546492256226
+  },
+  ">1.05": {
+   "conditions": 5006,
+   "matched_shares": 234340.2185999995,
+   "total": -5311.942700000004,
+   "pair_lock": -27070.200298230426,
+   "residual": 21758.257598230542
+  }
+ },
+ "bootstrap": {
+  "total": {
+   "events": 5139,
+   "observed": 163360.29780000017,
+   "mean": 163338.2676659002,
+   "p025": 158162.8353000001,
+   "p975": 168491.34900000057,
+   "negative_fraction": 0.0
+  },
+  "pair_lock": {
+   "events": 5139,
+   "observed": 78987.97753207876,
+   "mean": 78964.89949098113,
+   "p025": 74815.16945275743,
+   "p975": 83165.55702413763,
+   "negative_fraction": 0.0
+  },
+  "residual": {
+   "events": 5139,
+   "observed": 84372.32026792095,
+   "mean": 84373.36817491884,
+   "p025": 79093.4333534896,
+   "p975": 89682.96405875997,
+   "negative_fraction": 0.0
+  }
+ },
+ "concentration": {
+  "total": {
+   "total": 163360.2977999988,
+   "conditions": 22970,
+   "events": 5139,
+   "condition_top1": 29652.674500000012,
+   "condition_top5": 93737.69220000008,
+   "condition_rest_after_top1": 133707.62329999878,
+   "condition_rest_after_top5": 69622.60559999873,
+   "event_top1": 9229.700600000004,
+   "event_top5": 33270.323899999996,
+   "event_rest_after_top1": 154130.5971999988,
+   "event_rest_after_top5": 130089.97389999882
+  },
+  "pair_lock": {
+   "total": 78987.97753207873,
+   "conditions": 22970,
+   "events": 5139,
+   "condition_top1": 19590.261061120003,
+   "condition_top5": 52092.83959292635,
+   "condition_rest_after_top1": 59397.71647095872,
+   "condition_rest_after_top5": 26895.13793915238,
+   "event_top1": 8952.98325736,
+   "event_top5": 25854.100252890006,
+   "event_rest_after_top1": 70034.99427471873,
+   "event_rest_after_top5": 53133.877279188724
+  },
+  "residual": {
+   "total": 84372.32026792044,
+   "conditions": 22970,
+   "events": 5139,
+   "condition_top1": 26976.37967042146,
+   "condition_top5": 80512.66547531637,
+   "condition_rest_after_top1": 57395.94059749898,
+   "condition_rest_after_top5": 3859.6547926040657,
+   "event_top1": 9095.913794474585,
+   "event_top5": 28654.907648916014,
+   "event_rest_after_top1": 75276.40647344585,
+   "event_rest_after_top5": 55717.412619004426
+  }
+ },
+ "regime": {
+  "before_2026-08-05": {
+   "conditions": 3258,
+   "events": 1127,
+   "buy_shares": 343422.63369999995,
+   "total": 10183.331699999992,
+   "pair_lock": 11181.287109080038,
+   "residual": -997.9554090800001,
+   "edge_c": 2.9652476862942403,
+   "positive_conditions": 1856,
+   "negative_conditions": 1402
+  },
+  "on_or_after_2026-08-05": {
+   "conditions": 19712,
+   "events": 4012,
+   "buy_shares": 3564059.619800013,
+   "total": 153176.96609999874,
+   "pair_lock": 67806.69042299877,
+   "residual": 85370.27567700027,
+   "edge_c": 4.297822776280993,
+   "positive_conditions": 9914,
+   "negative_conditions": 9790
+  }
+ },
+ "cities": {
+  "seoul": {
+   "conditions": 596,
+   "events": 129,
+   "total": 5266.203000000004,
+   "pair_lock": 2689.026166579999,
+   "residual": 2577.1768334199983,
+   "positive_conditions": 317
+  },
+  "shanghai": {
+   "conditions": 494,
+   "events": 126,
+   "total": 3455.875899999999,
+   "pair_lock": 1533.7941623200002,
+   "residual": 1922.081737680001,
+   "positive_conditions": 270
+  },
+  "hong-kong": {
+   "conditions": 580,
+   "events": 129,
+   "total": 5527.574199999998,
+   "pair_lock": 2497.59145353,
+   "residual": 3029.9827464699993,
+   "positive_conditions": 337
+  },
+  "shenzhen": {
+   "conditions": 543,
+   "events": 109,
+   "total": 3768.299400000002,
+   "pair_lock": 2160.9877968000014,
+   "residual": 1607.3116032,
+   "positive_conditions": 273
+  },
+  "london": {
+   "conditions": 567,
+   "events": 127,
+   "total": 5579.490799999998,
+   "pair_lock": 1949.0506420299996,
+   "residual": 3630.440157970004,
+   "positive_conditions": 306
+  },
+  "madrid": {
+   "conditions": 380,
+   "events": 95,
+   "total": 3170.1555999999996,
+   "pair_lock": 771.9028074200005,
+   "residual": 2398.2527925800014,
+   "positive_conditions": 210
+  },
+  "qingdao": {
+   "conditions": 473,
+   "events": 103,
+   "total": 2696.667700000002,
+   "pair_lock": 1396.8060018199988,
+   "residual": 1299.8616981799994,
+   "positive_conditions": 229
+  },
+  "beijing": {
+   "conditions": 553,
+   "events": 108,
+   "total": 4657.285099999999,
+   "pair_lock": 2374.224976573477,
+   "residual": 2283.060123426521,
+   "positive_conditions": 273
+  },
+  "mexico-city": {
+   "conditions": 425,
+   "events": 101,
+   "total": 2971.981599999997,
+   "pair_lock": 1345.1786338683028,
+   "residual": 1626.802966131697,
+   "positive_conditions": 238
+  },
+  "milan": {
+   "conditions": 414,
+   "events": 100,
+   "total": 3886.719699999998,
+   "pair_lock": 1926.5719270199984,
+   "residual": 1960.1477729800004,
+   "positive_conditions": 239
+  },
+  "san-francisco": {
+   "conditions": 603,
+   "events": 109,
+   "total": 3050.3408,
+   "pair_lock": 3123.679404356303,
+   "residual": -73.33860435630108,
+   "positive_conditions": 264
+  },
+  "denver": {
+   "conditions": 503,
+   "events": 101,
+   "total": 3119.5243999999984,
+   "pair_lock": 1407.0388712800027,
+   "residual": 1712.48552872,
+   "positive_conditions": 223
+  },
+  "los-angeles": {
+   "conditions": 491,
+   "events": 99,
+   "total": 3725.267100000003,
+   "pair_lock": 2970.47002177,
+   "residual": 754.7970782300001,
+   "positive_conditions": 213
+  },
+  "miami": {
+   "conditions": 407,
+   "events": 98,
+   "total": 4382.972,
+   "pair_lock": 1591.84124251,
+   "residual": 2791.13075749,
+   "positive_conditions": 224
+  },
+  "wuhan": {
+   "conditions": 494,
+   "events": 101,
+   "total": 3027.1149000000014,
+   "pair_lock": 2004.006946069999,
+   "residual": 1023.1079539299996,
+   "positive_conditions": 247
+  },
+  "warsaw": {
+   "conditions": 413,
+   "events": 100,
+   "total": 3417.5093000000024,
+   "pair_lock": 923.7907875500007,
+   "residual": 2493.7185124499983,
+   "positive_conditions": 231
+  },
+  "chengdu": {
+   "conditions": 606,
+   "events": 110,
+   "total": 3300.2545,
+   "pair_lock": 2649.018256219999,
+   "residual": 651.2362437799995,
+   "positive_conditions": 283
+  },
+  "cape-town": {
+   "conditions": 523,
+   "events": 102,
+   "total": 3010.8221999999982,
+   "pair_lock": 1722.2069186700005,
+   "residual": 1288.6152813299993,
+   "positive_conditions": 259
+  },
+  "nyc": {
+   "conditions": 535,
+   "events": 119,
+   "total": 4379.056099999995,
+   "pair_lock": 1901.0071708700007,
+   "residual": 2478.048929129999,
+   "positive_conditions": 288
+  },
+  "manila": {
+   "conditions": 430,
+   "events": 97,
+   "total": 2559.8474000000015,
+   "pair_lock": 1156.6475161499993,
+   "residual": 1403.1998838500003,
+   "positive_conditions": 222
+  },
+  "buenos-aires": {
+   "conditions": 471,
+   "events": 98,
+   "total": 3067.793200000001,
+   "pair_lock": 1699.6234942999997,
+   "residual": 1368.1697056999994,
+   "positive_conditions": 245
+  },
+  "chicago": {
+   "conditions": 471,
+   "events": 103,
+   "total": 3268.1801999999993,
+   "pair_lock": 1711.5121102799983,
+   "residual": 1556.6680897199992,
+   "positive_conditions": 242
+  },
+  "toronto": {
+   "conditions": 516,
+   "events": 108,
+   "total": 4396.55909999999,
+   "pair_lock": 1764.6074334899986,
+   "residual": 2631.9516665099964,
+   "positive_conditions": 277
+  },
+  "paris": {
+   "conditions": 547,
+   "events": 121,
+   "total": 5554.476299999996,
+   "pair_lock": 1652.54384375,
+   "residual": 3901.9324562499996,
+   "positive_conditions": 295
+  },
+  "helsinki": {
+   "conditions": 374,
+   "events": 99,
+   "total": 2741.283299999999,
+   "pair_lock": 827.9987586699999,
+   "residual": 1913.2845413299997,
+   "positive_conditions": 217
+  },
+  "chongqing": {
+   "conditions": 546,
+   "events": 107,
+   "total": 3541.6789999999987,
+   "pair_lock": 2206.338158419998,
+   "residual": 1335.3408415799993,
+   "positive_conditions": 268
+  },
+  "moscow": {
+   "conditions": 458,
+   "events": 106,
+   "total": 3002.6049,
+   "pair_lock": 1180.103459939999,
+   "residual": 1822.5014400600005,
+   "positive_conditions": 237
+  },
+  "singapore": {
+   "conditions": 369,
+   "events": 92,
+   "total": 2282.400899999999,
+   "pair_lock": 913.5292275000003,
+   "residual": 1368.871672499999,
+   "positive_conditions": 189
+  },
+  "taipei": {
+   "conditions": 511,
+   "events": 108,
+   "total": 2666.706500000003,
+   "pair_lock": 1777.3959071300014,
+   "residual": 889.3105928700002,
+   "positive_conditions": 236
+  },
+  "atlanta": {
+   "conditions": 456,
+   "events": 104,
+   "total": 3417.311200000002,
+   "pair_lock": 1499.4480384200006,
+   "residual": 1917.8631615800007,
+   "positive_conditions": 220
+  },
+  "tel-aviv": {
+   "conditions": 261,
+   "events": 85,
+   "total": 1226.0385999999999,
+   "pair_lock": 448.72707729000007,
+   "residual": 777.3115227100002,
+   "positive_conditions": 139
+  },
+  "dallas": {
+   "conditions": 420,
+   "events": 105,
+   "total": 3479.729100000001,
+   "pair_lock": 1806.1202920799976,
+   "residual": 1673.6088079200008,
+   "positive_conditions": 217
+  },
+  "tokyo": {
+   "conditions": 600,
+   "events": 124,
+   "total": 4255.6993,
+   "pair_lock": 1985.6746868299995,
+   "residual": 2270.0246131700023,
+   "positive_conditions": 296
+  },
+  "sao-paulo": {
+   "conditions": 554,
+   "events": 104,
+   "total": 2707.390399999998,
+   "pair_lock": 1974.6902212200007,
+   "residual": 732.7001787799985,
+   "positive_conditions": 236
+  },
+  "amsterdam": {
+   "conditions": 401,
+   "events": 103,
+   "total": 3968.3427999999985,
+   "pair_lock": 1560.1750855400003,
+   "residual": 2408.1677144599994,
+   "positive_conditions": 226
+  },
+  "seattle": {
+   "conditions": 526,
+   "events": 104,
+   "total": 4014.481400000004,
+   "pair_lock": 1755.2753612299994,
+   "residual": 2259.2060387700003,
+   "positive_conditions": 247
+  },
+  "busan": {
+   "conditions": 464,
+   "events": 103,
+   "total": 2763.440599999998,
+   "pair_lock": 1254.7794550999995,
+   "residual": 1508.6611449000009,
+   "positive_conditions": 224
+  },
+  "wellington": {
+   "conditions": 366,
+   "events": 88,
+   "total": 2914.1578,
+   "pair_lock": 1220.5000807099998,
+   "residual": 1693.65771929,
+   "positive_conditions": 184
+  },
+  "jeddah": {
+   "conditions": 398,
+   "events": 97,
+   "total": 2118.0968000000007,
+   "pair_lock": 879.1474563300004,
+   "residual": 1238.9493436700004,
+   "positive_conditions": 223
+  },
+  "ankara": {
+   "conditions": 385,
+   "events": 96,
+   "total": 2895.7093999999997,
+   "pair_lock": 1004.5104580999994,
+   "residual": 1891.1989419,
+   "positive_conditions": 217
+  },
+  "zhengzhou": {
+   "conditions": 55,
+   "events": 23,
+   "total": 35.504200000000004,
+   "pair_lock": 112.84836233,
+   "residual": -77.34416233,
+   "positive_conditions": 26
+  },
+  "austin": {
+   "conditions": 432,
+   "events": 104,
+   "total": 2380.5061,
+   "pair_lock": 1319.2298087099994,
+   "residual": 1061.2762912900005,
+   "positive_conditions": 221
+  },
+  "istanbul": {
+   "conditions": 312,
+   "events": 88,
+   "total": 1529.4391999999996,
+   "pair_lock": 285.2978226199998,
+   "residual": 1244.14137738,
+   "positive_conditions": 172
+  },
+  "munich": {
+   "conditions": 501,
+   "events": 104,
+   "total": 4431.6954,
+   "pair_lock": 1926.8556980934018,
+   "residual": 2504.8397019065974,
+   "positive_conditions": 275
+  },
+  "panama-city": {
+   "conditions": 399,
+   "events": 97,
+   "total": 1601.4193,
+   "pair_lock": 1019.5570642088154,
+   "residual": 581.8622357911846,
+   "positive_conditions": 188
+  },
+  "karachi": {
+   "conditions": 367,
+   "events": 90,
+   "total": 2692.9069999999965,
+   "pair_lock": 1125.472245739999,
+   "residual": 1567.4347542599992,
+   "positive_conditions": 196
+  },
+  "kuala-lumpur": {
+   "conditions": 409,
+   "events": 96,
+   "total": 2849.6683000000035,
+   "pair_lock": 1465.8207445100004,
+   "residual": 1383.8475554900008,
+   "positive_conditions": 225
+  },
+  "guangzhou": {
+   "conditions": 522,
+   "events": 108,
+   "total": 3950.5408000000007,
+   "pair_lock": 2606.2887108385494,
+   "residual": 1344.25208916145,
+   "positive_conditions": 281
+  },
+  "jinan": {
+   "conditions": 11,
+   "events": 4,
+   "total": 1.3764000000000003,
+   "pair_lock": 0.17508149000000528,
+   "residual": 1.201318509999993,
+   "positive_conditions": 6
+  },
+  "houston": {
+   "conditions": 418,
+   "events": 102,
+   "total": 2597.4559999999997,
+   "pair_lock": 1062.1458072300002,
+   "residual": 1535.3101927700002,
+   "positive_conditions": 202
+  },
+  "lucknow": {
+   "conditions": 418,
+   "events": 103,
+   "total": 2079.149699999999,
+   "pair_lock": 833.3344106900004,
+   "residual": 1245.8152893099987,
+   "positive_conditions": 197
+  },
+  "jakarta": {
+   "conditions": 2,
+   "events": 2,
+   "total": -24.4071,
+   "pair_lock": 13.409465879999999,
+   "residual": -37.81656588,
+   "positive_conditions": 0
+  }
+ },
+ "caveats": [
+  "Closed/open snapshots are not a continuous wallet ledger; open marks are included only in the all_paired totals and are excluded from the resolved inference.",
+  "Pair lock and residual use VWAPs and matched shares, not individual entry timestamps. The split is an economic attribution, not proof that the target planned a directional residual.",
+  "The 2026-08-05 regime split is by expiry date, not by entry date; conditions can span the switch.",
+  "Event clustering removes condition-level pseudo-replication but does not remove cross-city weather correlation.",
+  "This is descriptive. No feature in this report is a promoted trading signal."
+ ],
+ "read": [
+  "Pair lock is positive in 6/6 monthly cohorts; residual is not positive every month.",
+  "Residual event-cluster 95% CI is [+79,093, +89,683], but this is an in-sample description of the target's selected inventory, not a transferable rule.",
+  "Residual is concentrated in large conditions: top-5% conditions contribute +80,513 of +84,372; excluding them leaves +3,860.",
+  "The target is not pure merge: the long-run paired residual is a directional YES selection term. Pair lock is the more stable component, but it is thin and completion-dependent."
+ ]
+}

@@ -1,5 +1,28 @@
 # CONCLUSION(工作稿)— 天气做市项目最终结论
 
+> **2026-10-28 16:xx CST 第十三轮：目标 residual 稳健性与外部 walk-forward：**
+> 新增 `scripts/target_residual_robustness.py`，从完整目标快照重建
+> **23,465 个双边条件**。全样本 pair lock **+$79,595**、residual
+> **+$85,643**；pair lock 6/6 月为正，residual 只有 4/6 月为正（7 月
+> **−$384**）。最近 8 个 24h 活动窗则是 pair lock **+$1,409**、residual
+> **−$113**、total **+$1,296**，更接近“配对为主、residual 为副产物”。
+> residual 的正贡献集中在 YES 0.20–0.70；cheap YES 0.05–0.10 为
+> **−$21,817**。事件聚类 95% CI 为 **[+$79,093, +$89,683]**，但 top 5%
+> 条件贡献 **+$80,513 / +$84,372**，剔除后只剩 **+$3,860**；pair cost
+> **>1.05** 的 5,006 个条件 total **−$5,312**、pair lock **−$27,070**。
+> 因此目标不是纯 merge，residual 也不是可按价带复制的稳定规则；“多
+> merge 所以低风险”仍不成立。外部新增 `abelianbee/isobar`：Kalshi 日高温
+> 13 模型 walk-forward，6,977 笔 **+4.8c/contract**、event-clustered
+> **t=9.17**、7.9% ROC，但主要是冬季、历史模拟、容量 modest；Polymarket
+> 跨场馆 1,333 笔 **+2.9c / t=2.4**，16% 同 station/bucket 结算不同。
+> `newprojectspw/pulsearb` 的公开配对 maker 仍为负：pair 成交合计
+> **1.05–1.25**，留下订单 **−$583.54**，100ms 收回 **−$31.87**。
+> **主候选保持 low85 at-cap 3c（`b250_atcap3c`）；不新增 merge-heavy、
+> target-residual、YES 0.30–0.50 或 sell-exit 臂；不改 PID 73832，
+> 不上真钱、不上杠杆。** 证据：
+> `data/research/end_horizon/target_residual_robustness_2026-10-28/`、
+> `data/research/end_horizon/external_views_2026-10-28.md` §20。
+
 > **2026-10-28 12:2x CST 第十一轮外部复核：** 补查 HN 和公开 GitHub
 > 实战记录后，外部证据仍不支持“merge 多就一定更安全”。HN 双面套利作者
 > 把首要风险定义为 **execution imbalance**；Kacho 的公开钱包已配对套利

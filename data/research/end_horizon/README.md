@@ -1,5 +1,15 @@
 # Time-to-end replay (2026-10-23)
 
+> **2026-10-28 residual robustness round 13:** `scripts/target_residual_robustness.py`
+> reconstructs 23,465 target paired conditions and splits pair lock from residual.
+> Pair lock is positive in all six monthly cohorts; residual is positive overall
+> but negative in July and concentrated in the top 5% of conditions (+$80,513 of
+> +$84,372; ex-top-5% only +$3,860).  The recent 8-window activity sample is
+> pair-lock dominated (+$1,409 pair lock, -$113 residual, +$1,296 total).  The
+> target is therefore not a pure merge desk, and its residual is not a transferable
+> price-band rule.  See `target_residual_robustness_2026-10-28/` and
+> `external_views_2026-10-28.md` §20.  No new arm was promoted.
+
 > **2026-10-28 merge/edge round 11:** HN/GitHub re-check plus a target
 > 8-window tail audit are in `external_views_2026-10-28.md` §18.  The
 > evidence still does not support "more merge = lower portfolio risk":
