@@ -1,0 +1,691 @@
+{
+  "basis_dd_peak": 3.410605131648481e-13,
+  "basis_dd_peak_ts": "2026-10-20T00:02:30+00:00",
+  "basis_dd_trough_eq": -9.094947017729282e-13,
+  "basis_maxdd": 1.2505552149377763e-12,
+  "basis_peak": 1.3311664265611398,
+  "basis_peak_ts": "2026-10-20T08:18:00+00:00",
+  "basis_trough_ts": "2026-10-20T00:32:30+00:00",
+  "by_band": [
+    [
+      "0.80-0.85",
+      {
+        "cost": 1249.40308026,
+        "n": 13,
+        "pnl": -585.90348476,
+        "shares": 1519.999191,
+        "value": 663.4995955
+      }
+    ],
+    [
+      "0.85-0.90",
+      {
+        "cost": 829.1044213735612,
+        "n": 11,
+        "pnl": -357.7223483735612,
+        "shares": 941.9157460000001,
+        "value": 471.38207300000005
+      }
+    ],
+    [
+      "0.90-0.92",
+      {
+        "cost": 329.84167511000004,
+        "n": 5,
+        "pnl": -148.37943861,
+        "shares": 362.92447300000003,
+        "value": 181.46223650000002
+      }
+    ],
+    [
+      "0.92+",
+      {
+        "cost": 43.006751019999996,
+        "n": 8,
+        "pnl": -17.97273452,
+        "shares": 46.138033,
+        "value": 25.0340165
+      }
+    ]
+  ],
+  "by_city": [
+    [
+      "shanghai",
+      {
+        "cost": 224.80051261200003,
+        "n": 2,
+        "pnl": -184.607130612,
+        "shares": 273.38676399999997,
+        "value": 40.193382000000014
+      }
+    ],
+    [
+      "chicago",
+      {
+        "cost": 279.0364,
+        "n": 1,
+        "pnl": -114.4314,
+        "shares": 329.21000000000004,
+        "value": 164.60500000000002
+      }
+    ],
+    [
+      "denver",
+      {
+        "cost": 249.92000084,
+        "n": 2,
+        "pnl": -105.92000034,
+        "shares": 288.000001,
+        "value": 144.0000005
+      }
+    ],
+    [
+      "wuhan",
+      {
+        "cost": 215.01717762000004,
+        "n": 1,
+        "pnl": -85.63011812000002,
+        "shares": 258.77411900000004,
+        "value": 129.38705950000002
+      }
+    ],
+    [
+      "hong-kong",
+      {
+        "cost": 182.66280965656122,
+        "n": 1,
+        "pnl": -80.2420951565612,
+        "shares": 204.84142900000003,
+        "value": 102.42071450000002
+      }
+    ],
+    [
+      "buenos-aires",
+      {
+        "cost": 174.0,
+        "n": 1,
+        "pnl": -74.0,
+        "shares": 200.0,
+        "value": 100.0
+      }
+    ],
+    [
+      "beijing",
+      {
+        "cost": 182.218652625,
+        "n": 3,
+        "pnl": -72.521659125,
+        "shares": 219.39398699999998,
+        "value": 109.69699349999999
+      }
+    ],
+    [
+      "chongqing",
+      {
+        "cost": 162.208,
+        "n": 2,
+        "pnl": -61.008,
+        "shares": 202.4,
+        "value": 101.2
+      }
+    ],
+    [
+      "dallas",
+      {
+        "cost": 129.89767511,
+        "n": 2,
+        "pnl": -58.435438610000006,
+        "shares": 142.924473,
+        "value": 71.4622365
+      }
+    ],
+    [
+      "taipei",
+      {
+        "cost": 103.74,
+        "n": 1,
+        "pnl": -46.739999999999995,
+        "shares": 114.0,
+        "value": 57.0
+      }
+    ]
+  ],
+  "by_leg": [
+    [
+      "no",
+      {
+        "cost": 2451.3559277635613,
+        "n": 37,
+        "pnl": -1109.9780062635612,
+        "shares": 2870.9774429999993,
+        "value": 1341.3779214999995
+      }
+    ]
+  ],
+  "by_sleeve": [
+    [
+      "q",
+      {
+        "cost": 1775.6558583682122,
+        "n": 32,
+        "pnl": -836.5546766109492,
+        "shares": 2066.423963514526,
+        "value": 939.101181757263
+      }
+    ],
+    [
+      "low",
+      {
+        "cost": 663.89477846,
+        "n": 5,
+        "pnl": -268.14271845999997,
+        "shares": 791.5041200000001,
+        "value": 395.75206000000003
+      }
+    ]
+  ],
+  "cost_dd_peak": 5.730250000000069,
+  "cost_dd_peak_ts": "2026-10-19T19:23:30+00:00",
+  "cost_dd_trough_eq": -443.5650582344397,
+  "cost_maxdd": 449.29530823443974,
+  "cost_peak": 42.516850930561304,
+  "cost_peak_ts": "2026-10-20T10:23:00+00:00",
+  "cost_trough_ts": "2026-10-20T06:31:30+00:00",
+  "dd_peak": 5.730250000000069,
+  "dd_peak_ts": "2026-10-19T19:23:30+00:00",
+  "dd_trough_eq": -1108.646839837001,
+  "end": "2026-10-20T12:00:00+00:00",
+  "maxdd": 1114.377089837001,
+  "maxdd_cost_basis": 1.2505552149377763e-12,
+  "maxdd_flat": 1114.377089837001,
+  "maxdd_fresh_stale_hybrid": 449.29530823443974,
+  "maxdd_last_mid": 427.423951034501,
+  "meta_missing": 0,
+  "min_eq": -1108.646839837001,
+  "payload": "data/research/end_horizon/tickfix_2026-10-28/current/b19_2x.json",
+  "peak": 5.730250000000069,
+  "peak_positions": [
+    {
+      "age": 94.0,
+      "basis_value": 279.0364,
+      "book_ts": 1792437716.0,
+      "city": "chicago",
+      "cond": "0x8600d4f64be5d1c6b286a3b168b2017642ce2f21bbefe5d5255a8a9fefb3a17d",
+      "cost": 279.0364,
+      "cost_value": 284.76665,
+      "end": 1792584000,
+      "entry_band": "0.80-0.85",
+      "entry_no": 0.8475939370006986,
+      "entry_yes": null,
+      "event": "highest-temperature-in-chicago-on-october-21-2026",
+      "fallback_effect": 0.0,
+      "fresh": true,
+      "mid": 0.135,
+      "no": 329.21000000000004,
+      "no_cost": 279.0364,
+      "pnl": 5.730250000000012,
+      "sleeves": {
+        "low": {
+          "cost": 279.0364,
+          "no": 329.21000000000004,
+          "pnl": 5.730250000000012,
+          "value": 284.76665,
+          "yes": 0.0
+        }
+      },
+      "slug": "highest-temperature-in-chicago-on-october-21-2026-72-73f",
+      "stale_value": 284.76665,
+      "value": 284.76665,
+      "yes": 0.0,
+      "yes_cost": 0.0
+    }
+  ],
+  "peak_totals": {
+    "cost": 279.0364,
+    "fresh_cost": 279.0364,
+    "fresh_n": 1.0,
+    "pnl": 5.730250000000012,
+    "value": 284.76665
+  },
+  "peak_ts": "2026-10-19T19:23:30+00:00",
+  "realized_settle": {
+    "loss_sum": 0,
+    "losses": 0,
+    "maxdd": 0.0,
+    "net": 0,
+    "settles": 0,
+    "wins": 0,
+    "worst_event": null,
+    "worst_pnl": null
+  },
+  "stale_dd_peak": 5.730250000000069,
+  "stale_dd_peak_ts": "2026-10-19T19:23:30+00:00",
+  "stale_dd_trough_eq": -421.6937010345009,
+  "stale_maxdd": 427.423951034501,
+  "stale_maxdd_ratio": 0.3835541442233167,
+  "stale_peak": 5.730250000000069,
+  "stale_peak_ts": "2026-10-19T19:23:30+00:00",
+  "stale_trough_ts": "2026-10-20T06:31:30+00:00",
+  "start": "2026-10-19T12:00:00+00:00",
+  "top_positions": [
+    {
+      "age": 62.0,
+      "basis_value": 160.00000000000003,
+      "book_ts": 1792492468.0,
+      "city": "shanghai",
+      "cond": "0xb08b677c5b1f37caec6726089cc8c2491be2ec7b45ef29a187e2b07e5df442fa",
+      "cost": 160.00000000000003,
+      "cost_value": 3.500000000000014,
+      "end": 1792497600,
+      "entry_band": "0.80-0.85",
+      "entry_no": 0.8000000000000002,
+      "entry_yes": null,
+      "event": "highest-temperature-in-shanghai-on-october-20-2026",
+      "fallback_effect": 0.0,
+      "fresh": true,
+      "mid": 0.9824999999999999,
+      "no": 200.0,
+      "no_cost": 160.00000000000003,
+      "pnl": -156.5,
+      "sleeves": {
+        "q": {
+          "cost": 160.00000000000003,
+          "no": 200.0,
+          "pnl": -156.5,
+          "value": 3.500000000000014,
+          "yes": 0.0
+        }
+      },
+      "slug": "highest-temperature-in-shanghai-on-october-20-2026-30c",
+      "stale_value": 3.500000000000014,
+      "value": 3.500000000000014,
+      "yes": 0.0,
+      "yes_cost": 0.0
+    },
+    {
+      "age": 328.0,
+      "basis_value": 279.0364,
+      "book_ts": 1792492202.0,
+      "city": "chicago",
+      "cond": "0x8600d4f64be5d1c6b286a3b168b2017642ce2f21bbefe5d5255a8a9fefb3a17d",
+      "cost": 279.0364,
+      "cost_value": 279.0364,
+      "end": 1792584000,
+      "entry_band": "0.80-0.85",
+      "entry_no": 0.8475939370006986,
+      "entry_yes": null,
+      "event": "highest-temperature-in-chicago-on-october-21-2026",
+      "fallback_effect": 9.876300000000015,
+      "fresh": false,
+      "mid": 0.5,
+      "no": 329.21000000000004,
+      "no_cost": 279.0364,
+      "pnl": -114.4314,
+      "sleeves": {
+        "low": {
+          "cost": 279.0364,
+          "no": 329.21000000000004,
+          "pnl": -114.4314,
+          "value": 164.60500000000002,
+          "yes": 0.0
+        }
+      },
+      "slug": "highest-temperature-in-chicago-on-october-21-2026-72-73f",
+      "stale_value": 154.7287,
+      "value": 164.60500000000002,
+      "yes": 0.0,
+      "yes_cost": 0.0
+    },
+    {
+      "age": 328.0,
+      "basis_value": 215.01717762000004,
+      "book_ts": 1792492202.0,
+      "city": "wuhan",
+      "cond": "0x8fc33d5564c83fd8948905233b82f2df0e3c6cdd9ec2f06b22c94b1fb2e40a4e",
+      "cost": 215.01717762000004,
+      "cost_value": 215.01717762000004,
+      "end": 1792584000,
+      "entry_band": "0.80-0.85",
+      "entry_no": 0.8309068095793614,
+      "entry_yes": null,
+      "event": "highest-temperature-in-wuhan-on-october-21-2026",
+      "fallback_effect": -82.80771808000003,
+      "fresh": false,
+      "mid": 0.5,
+      "no": 258.77411900000004,
+      "no_cost": 215.01717762000004,
+      "pnl": -85.63011812000002,
+      "sleeves": {
+        "low": {
+          "cost": 215.01717762000004,
+          "no": 258.77411900000004,
+          "pnl": -85.63011812000002,
+          "value": 129.38705950000002,
+          "yes": 0.0
+        }
+      },
+      "slug": "highest-temperature-in-wuhan-on-october-21-2026-19c",
+      "stale_value": 212.19477758000005,
+      "value": 129.38705950000002,
+      "yes": 0.0,
+      "yes_cost": 0.0
+    },
+    {
+      "age": 16097.0,
+      "basis_value": 182.66280965656122,
+      "book_ts": 1792476433.0,
+      "city": "hong-kong",
+      "cond": "0x0506b487df508600e3d864418b59a8858f4b56ba880d4410c377383c32c9a34c",
+      "cost": 182.66280965656122,
+      "cost_value": 182.66280965656122,
+      "end": 1792497600,
+      "entry_band": "0.85-0.90",
+      "entry_no": 0.8917278626120168,
+      "entry_yes": null,
+      "event": "highest-temperature-in-hong-kong-on-october-20-2026",
+      "fallback_effect": -102.11345235650002,
+      "fresh": false,
+      "mid": 0.5,
+      "no": 204.84142900000003,
+      "no_cost": 182.66280965656122,
+      "pnl": -80.2420951565612,
+      "sleeves": {
+        "q": {
+          "cost": 181.80880798018234,
+          "no": 203.88551050279645,
+          "pnl": -79.86605272878411,
+          "value": 101.94275525139822,
+          "yes": 0.0
+        }
+      },
+      "slug": "highest-temperature-in-hong-kong-on-october-20-2026-30c",
+      "stale_value": 204.53416685650004,
+      "value": 102.42071450000002,
+      "yes": 0.0,
+      "yes_cost": 0.0
+    },
+    {
+      "age": 328.0,
+      "basis_value": 176.0,
+      "book_ts": 1792492202.0,
+      "city": "denver",
+      "cond": "0x88171cd496fad812f6f7538b8438d7e8e9a2dc6a5821fc0648b317f6933bdc82",
+      "cost": 176.0,
+      "cost_value": 176.0,
+      "end": 1792497600,
+      "entry_band": "0.85-0.90",
+      "entry_no": 0.88,
+      "entry_yes": null,
+      "event": "highest-temperature-in-denver-on-october-20-2026",
+      "fallback_effect": -79.0,
+      "fresh": false,
+      "mid": 0.5,
+      "no": 200.0,
+      "no_cost": 176.0,
+      "pnl": -76.0,
+      "sleeves": {
+        "q": {
+          "cost": 176.0,
+          "no": 200.0,
+          "pnl": -76.0,
+          "value": 100.0,
+          "yes": 0.0
+        }
+      },
+      "slug": "highest-temperature-in-denver-on-october-20-2026-74-75f",
+      "stale_value": 179.0,
+      "value": 100.0,
+      "yes": 0.0,
+      "yes_cost": 0.0
+    },
+    {
+      "age": 328.0,
+      "basis_value": 174.0,
+      "book_ts": 1792492202.0,
+      "city": "buenos-aires",
+      "cond": "0xeb03410333205879125d3fb77e67e8683a707d5db9ef6b59c71b6989512a08bd",
+      "cost": 174.0,
+      "cost_value": 174.0,
+      "end": 1792497600,
+      "entry_band": "0.85-0.90",
+      "entry_no": 0.87,
+      "entry_yes": null,
+      "event": "highest-temperature-in-buenos-aires-on-october-20-2026",
+      "fallback_effect": -68.0,
+      "fresh": false,
+      "mid": 0.5,
+      "no": 200.0,
+      "no_cost": 174.0,
+      "pnl": -74.0,
+      "sleeves": {
+        "q": {
+          "cost": 174.0,
+          "no": 200.0,
+          "pnl": -74.0,
+          "value": 100.0,
+          "yes": 0.0
+        }
+      },
+      "slug": "highest-temperature-in-buenos-aires-on-october-20-2026-20c",
+      "stale_value": 168.0,
+      "value": 100.0,
+      "yes": 0.0,
+      "yes_cost": 0.0
+    },
+    {
+      "age": 328.0,
+      "basis_value": 160.0,
+      "book_ts": 1792492202.0,
+      "city": "chongqing",
+      "cond": "0xdf6fb01d39a05f078e472ffbb192d06f7bbbf996bba2a908d3005ed39e8f470f",
+      "cost": 160.0,
+      "cost_value": 160.0,
+      "end": 1792497600,
+      "entry_band": "0.80-0.85",
+      "entry_no": 0.8,
+      "entry_yes": null,
+      "event": "highest-temperature-in-chongqing-on-october-20-2026",
+      "fallback_effect": -95.79999999999998,
+      "fresh": false,
+      "mid": 0.5,
+      "no": 200.0,
+      "no_cost": 160.0,
+      "pnl": -60.0,
+      "sleeves": {
+        "q": {
+          "cost": 160.0,
+          "no": 200.0,
+          "pnl": -60.0,
+          "value": 100.0,
+          "yes": 0.0
+        }
+      },
+      "slug": "highest-temperature-in-chongqing-on-october-20-2026-21c",
+      "stale_value": 195.79999999999998,
+      "value": 100.0,
+      "yes": 0.0,
+      "yes_cost": 0.0
+    },
+    {
+      "age": 5312.0,
+      "basis_value": 103.74,
+      "book_ts": 1792487218.0,
+      "city": "taipei",
+      "cond": "0xa2d8dea7dcb62e4b4a4c5bd8f1ae23e9dd44a58dac852f9784ee4582c7c8dcf5",
+      "cost": 103.74,
+      "cost_value": 103.74,
+      "end": 1792497600,
+      "entry_band": "0.90-0.92",
+      "entry_no": 0.9099999999999999,
+      "entry_yes": null,
+      "event": "highest-temperature-in-taipei-on-october-20-2026",
+      "fallback_effect": -56.259,
+      "fresh": false,
+      "mid": 0.5,
+      "no": 114.0,
+      "no_cost": 103.74,
+      "pnl": -46.739999999999995,
+      "sleeves": {
+        "q": {
+          "cost": 95.99531914893618,
+          "no": 105.48936170212767,
+          "pnl": -43.25063829787234,
+          "value": 52.74468085106383,
+          "yes": 0.0
+        }
+      },
+      "slug": "highest-temperature-in-taipei-on-october-20-2026-34c",
+      "stale_value": 113.259,
+      "value": 57.0,
+      "yes": 0.0,
+      "yes_cost": 0.0
+    },
+    {
+      "age": 328.0,
+      "basis_value": 95.68223166,
+      "book_ts": 1792492202.0,
+      "city": "dallas",
+      "cond": "0x6f6125799fe6614f7fa6ae90f1b9f4c045d3f9399ad95e268be476c05f555b41",
+      "cost": 95.68223166,
+      "cost_value": 95.68223166,
+      "end": 1792497600,
+      "entry_band": "0.90-0.92",
+      "entry_no": 0.9111433909606342,
+      "entry_yes": null,
+      "event": "highest-temperature-in-dallas-on-october-20-2026",
+      "fallback_effect": -47.25601334999999,
+      "fresh": false,
+      "mid": 0.5,
+      "no": 105.013363,
+      "no_cost": 95.68223166,
+      "pnl": -43.17555016,
+      "sleeves": {
+        "q": {
+          "cost": 95.68223166,
+          "no": 105.013363,
+          "pnl": -43.17555016,
+          "value": 52.5066815,
+          "yes": 0.0
+        }
+      },
+      "slug": "highest-temperature-in-dallas-on-october-20-2026-76-77f",
+      "stale_value": 99.76269484999999,
+      "value": 52.5066815,
+      "yes": 0.0,
+      "yes_cost": 0.0
+    },
+    {
+      "age": 495.0,
+      "basis_value": 89.55440999999999,
+      "book_ts": 1792492035.0,
+      "city": "istanbul",
+      "cond": "0x8bc034e885ed2ed977b2941e3159db8185511f1980335f6a108c26b716008cdc",
+      "cost": 89.55440999999999,
+      "cost_value": 89.55440999999999,
+      "end": 1792497600,
+      "entry_band": "0.85-0.90",
+      "entry_no": 0.891,
+      "entry_yes": null,
+      "event": "highest-temperature-in-istanbul-on-october-20-2026",
+      "fallback_effect": -25.228009999999998,
+      "fresh": false,
+      "mid": 0.5,
+      "no": 100.50999999999999,
+      "no_cost": 89.55440999999999,
+      "pnl": -39.299409999999995,
+      "sleeves": {
+        "q": {
+          "cost": 89.55440999999999,
+          "no": 100.50999999999999,
+          "pnl": -39.299409999999995,
+          "value": 50.254999999999995,
+          "yes": 0.0
+        }
+      },
+      "slug": "highest-temperature-in-istanbul-on-october-20-2026-13corbelow",
+      "stale_value": 75.48301,
+      "value": 50.254999999999995,
+      "yes": 0.0,
+      "yes_cost": 0.0
+    },
+    {
+      "age": 633.0,
+      "basis_value": 93.521984,
+      "book_ts": 1792491897.0,
+      "city": "beijing",
+      "cond": "0x7ba05fa377da74f9c93480a8e9eff47283f8c4280800377f964d62ca6ec84907",
+      "cost": 93.521984,
+      "cost_value": 93.521984,
+      "end": 1792497600,
+      "entry_band": "0.80-0.85",
+      "entry_no": 0.8,
+      "entry_yes": null,
+      "event": "highest-temperature-in-beijing-on-october-20-2026",
+      "fallback_effect": -57.282215199999996,
+      "fresh": false,
+      "mid": 0.5,
+      "no": 116.90248,
+      "no_cost": 93.521984,
+      "pnl": -35.070744000000005,
+      "sleeves": {
+        "q": {
+          "cost": 93.521984,
+          "no": 116.90248,
+          "pnl": -35.070744000000005,
+          "value": 58.45124,
+          "yes": 0.0
+        }
+      },
+      "slug": "highest-temperature-in-beijing-on-october-20-2026-13c",
+      "stale_value": 115.7334552,
+      "value": 58.45124,
+      "yes": 0.0,
+      "yes_cost": 0.0
+    },
+    {
+      "age": 633.0,
+      "basis_value": 73.92000084,
+      "book_ts": 1792491897.0,
+      "city": "denver",
+      "cond": "0x4016eaff46a474f9453f47c6ffc6765e8edb6e4de55ed67ad711781a19564bb9",
+      "cost": 73.92000084,
+      "cost_value": 73.92000084,
+      "end": 1792584000,
+      "entry_band": "0.80-0.85",
+      "entry_no": 0.8400000000000001,
+      "entry_yes": null,
+      "event": "highest-temperature-in-denver-on-october-21-2026",
+      "fallback_effect": -29.040000330000012,
+      "fresh": false,
+      "mid": 0.5,
+      "no": 88.000001,
+      "no_cost": 73.92000084,
+      "pnl": -29.92000034,
+      "sleeves": {
+        "low": {
+          "cost": 73.92000084,
+          "no": 88.000001,
+          "pnl": -29.92000034,
+          "value": 44.0000005,
+          "yes": 0.0
+        }
+      },
+      "slug": "highest-temperature-in-denver-on-october-21-2026-78-79f",
+      "stale_value": 73.04000083000001,
+      "value": 44.0000005,
+      "yes": 0.0,
+      "yes_cost": 0.0
+    }
+  ],
+  "trough_totals": {
+    "cost": 2451.3559277635613,
+    "fallback_cost": 2285.8022277635605,
+    "fallback_effect": -930.4362800624998,
+    "fallback_n": 34.0,
+    "fresh_cost": 165.55370000000005,
+    "fresh_n": 3.0,
+    "pnl": -1109.9780062635612,
+    "value": 1341.3779214999995
+  },
+  "trough_ts": "2026-10-20T10:35:30+00:00"
+}

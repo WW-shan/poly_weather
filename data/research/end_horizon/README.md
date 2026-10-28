@@ -20,6 +20,13 @@
 > worst maxDD rose from $427 to $435/$440/$461.  No OOS/4x expansion.
 > See `hybrid_merge_2026-10-28/README.md`.
 
+> **2026-10-28 drawdown attribution:** the b19 `$427` worst maxDD is a
+> **last-mid mark**, not cost-basis loss: `maxdd_mkt_cost≈0`, and the flat
+> `$1,114` is a stale-book artifact (34/37 positions marked at 0.5).  b21
+> last-mid maxDD is `$187.64` vs flat `$461.64`, with broad city losses, not
+> one event.  Do not add a mark/city filter from these windows.  See
+> `drawdown_2026-10-28/README.md`.
+
 > **2026-10-28 target first-leg NO bands:** `scripts/target_no_favorite_band.py`
 > shows the target's own NO 0.80-0.90 first-leg band earns **+$629.2 / 1.73c**
 > with pair lock only **+$33.4** and residual **+$595.8** (7/9 days).  Its
