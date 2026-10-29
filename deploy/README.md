@@ -36,8 +36,8 @@ sudo -u polyweather .venv/bin/pip install -r requirements.txt
 sudo -u polyweather .venv/bin/python3 scripts/live.py --check
 ```
 
-实盘依赖 **`polymarket-client>=0.14`**。0.13 没有订单心跳接口，预检会直接
-拒绝；不要用旧版 SDK 绕过。
+实盘依赖 **`polymarket-client==0.14.0`**。0.13 没有订单心跳接口，其他版本
+也未经当前实盘契约验证；预检会直接拒绝，不要绕过精确版本约束。
 
 systemd 单元固定使用 `/opt/poly_weather/.venv/bin/python3`;不要依赖系统
 Python 的 site-packages。

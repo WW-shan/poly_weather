@@ -62,6 +62,11 @@ def main():
                        'wait_for_order_fill_settlement'):
         assert sdk_method in preflight, sdk_method
     assert 'socksio' in read('requirements.txt')
+    assert 'polymarket-client==0.14.0' in readme
+    assert 'polymarket-client>=0.14' not in readme
+    assert ('from importlib.metadata import version; '
+            'assert version("polymarket-client") == "0.14.0"') in preflight
+    assert 'polymarket-client>=0.14' not in preflight
     assert 'polymarket_client' not in preflight
     assert 'install -o polyweather -g polyweather -m 600' in readme
     assert 'sudo -u polyweather bash deploy/preflight.sh' in readme
