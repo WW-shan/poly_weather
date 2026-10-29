@@ -36,12 +36,14 @@ def cond_end_map(paths=('data/tape/universe_hist.jsonl', 'data/tape/universe.jso
                 if not isinstance(r, dict):
                     raise ValueError(f'{path}: universe row is not an object')
                 c = r.get('conditionId')
-                if not c:
-                    continue
-                if r.get('end'):
-                    if c in ends and ends[c] != r['end']:
-                        raise ValueError(f'{path}: conflicting end for {c}')
-                    ends[c] = r['end']
+                if not isinstance(c, str) or not c:
+                    raise ValueError(f'{path}: conditionId missing')
+                end = r.get('end')
+                if not isinstance(end, str) or not end or pmlib.utc_epoch(end) is None:
+                    raise ValueError(f'{path}: end missing/invalid for {c}')
+                if c in ends and ends[c] != end:
+                    raise ValueError(f'{path}: conflicting end for {c}')
+                ends[c] = end
                 if r.get('slug'):
                     if c in slugs and slugs[c] != r['slug']:
                         raise ValueError(f'{path}: conflicting slug for {c}')

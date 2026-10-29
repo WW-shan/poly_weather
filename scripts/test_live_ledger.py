@@ -246,6 +246,23 @@ def test_read_only_open_never_truncates_an_in_flight_tail():
         assert os.path.getsize(path) == before
 
 
+def test_read_only_open_never_appends_a_newline_to_a_valid_tail():
+    with tempfile.TemporaryDirectory() as td:
+        path = os.path.join(td, 'ledger.jsonl')
+        ledger = ll.LiveLedger(path, wallet='0xw', profile='p')
+        ledger.append('x', {'a': 1}, key=('k', 1))
+        with open(path, 'rb') as fh:
+            raw = fh.read().rstrip(b'\n')
+        with open(path, 'wb') as fh:
+            fh.write(raw)
+
+        reader = ll.LiveLedger(path, wallet='0xw', profile='p', repair=False)
+
+        assert len(reader.events()) == 1
+        with open(path, 'rb') as fh:
+            assert fh.read() == raw
+
+
 def test_confirmed_fill_is_deduplicated_and_restart_cursor_is_recovered():
     with tempfile.TemporaryDirectory() as td:
         path = os.path.join(td, 'ledger.jsonl')
@@ -695,9 +712,14 @@ class _Accepted:
 class _FlattenClient:
     wallet = '0xw'
 
-    def __init__(self, positions, open_orders=(), cancel_ok=True, book=None):
+    def __init__(self, positions, open_orders=None, cancel_ok=True, book=None):
         self.positions = list(positions)
-        self.open_orders = list(open_orders)
+        # Pre-operation cancellation now fails closed on an empty listing.  The
+        # ordinary sell tests therefore start with one attributable order that
+        # the pre-flatten cancel can verify and remove.
+        self.open_orders = (list(open_orders) if open_orders is not None else
+                            [_Order(oid='precancel', condition_id='0xc',
+                                    asset_id='T1')])
         self.cancel_ok = cancel_ok
         self.book = book or _Book()
         self.calls = []
@@ -770,6 +792,142 @@ def test_reconcile_records_order_and_cancel_evidence():
         assert c.calls == [('cancel', ['stale']),
                            ('place', dict(asset_id='T1', price=0.8, size=5.0,
                                           side='BUY', post_only=True))]
+
+
+def test_reconcile_blocks_when_ledger_accepted_order_is_not_visible(tmp_path):
+    ledger = ll.LiveLedger(tmp_path / 'ledger.jsonl', wallet='0xw', profile='p')
+    intent = dict(cond='0xc', token='T1', leg='no', price=0.8, size=5.0)
+    ledger.record_order_intent(intent, cycle=1)
+    ledger.record_order_result(
+        intent, dict(ok=True, order_id='accepted-1', status='live',
+                     trade_ids=(), transactions_hashes=()), cycle=1)
+
+    class C:
+        def __init__(self):
+            self.placed = []
+
+        def list_open_orders(self):
+            return []
+
+        def place_limit_order(self, **kw):
+            self.placed.append(kw)
+            return _Accepted('duplicate')
+
+    client = C()
+    assert live.reconcile(
+        client, [intent], True, managed={'T1'}, ledger=ledger,
+        cycle=2) == 0
+    assert client.placed == [], client.placed
+
+
+def test_reconcile_blocks_an_unresolved_inflight_intent(tmp_path):
+    ledger = ll.LiveLedger(tmp_path / 'ledger.jsonl', wallet='0xw', profile='p')
+    intent = dict(cond='0xc', token='T1', leg='no', price=0.8, size=5.0)
+    ledger.record_order_intent(intent, cycle=1, inflight_id='inflight-1')
+
+    class C:
+        def list_open_orders(self):
+            return []
+
+        def place_limit_order(self, **_kw):
+            raise AssertionError('unresolved inflight order must block placement')
+
+    assert live.reconcile(
+        C(), [intent], True, managed={'T1'}, ledger=ledger, cycle=2) == 0
+
+
+def test_reconcile_resolves_a_terminal_accepted_order_via_get_order(tmp_path):
+    ledger = ll.LiveLedger(tmp_path / 'ledger.jsonl', wallet='0xw', profile='p')
+    intent = dict(cond='0xc', token='T1', leg='no', price=0.8, size=5.0)
+    ledger.record_order_intent(intent, cycle=1, inflight_id='inflight-1')
+    ledger.record_order_result(
+        intent, dict(ok=True, order_id='accepted-1', status='live',
+                     trade_ids=(), transactions_hashes=()), cycle=1,
+        inflight_id='inflight-1')
+
+    class C:
+        def list_open_orders(self):
+            return []
+
+        def get_order(self, *, order_id):
+            assert order_id == 'accepted-1'
+            return dict(order_id=order_id, asset_id='T1', status='filled',
+                        original_size=5, size_matched=5)
+
+    assert live.reconcile(
+        C(), [], True, managed={'T1'}, ledger=ledger, cycle=2) == 0
+    assert ledger.events('order_terminal')[-1]['data']['order_id'] == 'accepted-1'
+
+
+def test_reconcile_uses_get_order_to_count_an_accepted_live_order(tmp_path):
+    ledger = ll.LiveLedger(tmp_path / 'ledger.jsonl', wallet='0xw', profile='p')
+    intent = dict(cond='0xc', token='T1', leg='no', price=0.8, size=5.0)
+    ledger.record_order_intent(intent, cycle=1, inflight_id='inflight-1')
+    ledger.record_order_result(
+        intent, dict(ok=True, order_id='accepted-1', status='live',
+                     trade_ids=(), transactions_hashes=()), cycle=1,
+        inflight_id='inflight-1')
+
+    class C:
+        def list_open_orders(self):
+            return []
+
+        def get_order(self, *, order_id):
+            return dict(id=order_id, asset_id='T1', condition_id='0xc',
+                        side='BUY', price=0.8, original_size=5,
+                        size_matched=0, status='live')
+
+        def place_limit_order(self, **_kw):
+            raise AssertionError('the live accepted order must be counted')
+
+    assert live.reconcile(
+        C(), [intent], True, managed={'T1'}, ledger=ledger,
+        cycle=2) == 0
+
+
+def test_fully_filled_maker_order_is_terminal_without_get_order(tmp_path):
+    ledger = ll.LiveLedger(tmp_path / 'ledger.jsonl', wallet='0xw', profile='p')
+    intent = dict(cond='0xc', token='T1', leg='no', price=0.8, size=5.0)
+    ledger.record_order_intent(intent, cycle=1, inflight_id='inflight-1')
+    ledger.record_order_result(
+        intent, dict(ok=True, order_id='accepted-1', status='live',
+                     trade_ids=(), transactions_hashes=()), cycle=1,
+        inflight_id='inflight-1')
+    ledger.record_fill(dict(
+        id='fill-1', condition_id='0xc', asset_id='T1', side='BUY',
+        trader_side='MAKER', price=0.8, size=5.0, matched_at=100,
+        status='CONFIRMED', maker_order_ids=['accepted-1'],
+        maker_order_amounts={'accepted-1': 5.0}), cycle=2)
+
+    class C:
+        def list_open_orders(self):
+            return []
+
+        def get_order(self, **_kw):
+            raise AssertionError('full maker fill must not need get_order')
+
+    assert live.reconcile(
+        C(), [], True, managed={'T1'}, ledger=ledger, cycle=3) == 0
+
+
+def test_placement_records_durable_inflight_identity(tmp_path):
+    ledger = ll.LiveLedger(tmp_path / 'ledger.jsonl', wallet='0xw', profile='p')
+
+    class C:
+        def create_limit_order(self, **kw):
+            return ('signed', kw)
+
+        def post_orders(self, _orders):
+            return [_Accepted('accepted-1')]
+
+    intent = dict(cond='0xc', token='T1', leg='no', price=0.8, size=5.0)
+    live._place_order_intents(C(), [(intent, 5.0)], ledger=ledger, cycle=1)
+    intents = ledger.events('order_intent')
+    accepted = ledger.events('order_accepted')
+    assert len(intents) == 1 and len(accepted) == 1
+    inflight_id = intents[0]['data'].get('inflight_id')
+    assert inflight_id
+    assert accepted[0]['data'].get('inflight_id') == inflight_id
 
 
 def test_ambiguous_batch_is_cancelled_before_retry():
@@ -1376,6 +1534,60 @@ def test_flatten_aborts_without_sell_when_precancel_is_refused():
         assert any(e['kind'] == 'flatten_aborted' for e in ledger.events())
 
 
+def test_flatten_aborts_without_sell_when_open_order_listing_is_empty():
+    with tempfile.TemporaryDirectory() as td:
+        ledger = ll.LiveLedger(os.path.join(td, 'ledger.jsonl'),
+                               wallet='0xw', profile='p')
+        positions = [dict(asset_id='T1', condition_id='0xc', outcome='No',
+                          current_size=10, avg_price=0.8)]
+        client = _FlattenClient(positions, open_orders=[])
+        result = live.flatten_positions(
+            client, conditions=['0xc'], dry=False, ledger=ledger, cycle=1)
+        assert not result['ok']
+        assert not any(x[0] == 'sell' for x in client.calls), client.calls
+        assert any(e['kind'] == 'flatten_aborted' for e in ledger.events())
+
+
+def test_flatten_aborts_when_open_position_listing_is_empty():
+    with tempfile.TemporaryDirectory() as td:
+        ledger = ll.LiveLedger(os.path.join(td, 'ledger.jsonl'),
+                               wallet='0xw', profile='p')
+        client = _FlattenClient([], open_orders=[
+            _Order(oid='precancel', condition_id='0xc', asset_id='T1')])
+        result = live.flatten_positions(
+            client, conditions=['0xc'], dry=False, ledger=ledger, cycle=1)
+        assert not result['ok'], result
+        assert not any(x[0] == 'sell' for x in client.calls), client.calls
+        assert 'empty' in result['errors'][0].lower(), result
+
+
+def test_audit_blocks_unexplained_position_disappearance():
+    with tempfile.TemporaryDirectory() as td:
+        ledger = ll.LiveLedger(os.path.join(td, 'ledger.jsonl'),
+                               wallet='0xw', profile='p')
+        ledger.record_position_snapshot([
+            dict(asset_id='T1', condition_id='0xc', outcome='Yes',
+                 current_size=5, avg_price=0.8, current_value=4.0)], cycle=1)
+        result = ll.audit_live(
+            ledger, positions=[], trades=[], open_orders=[], activities=[],
+            managed_tokens={'T1'}, start_ts=0)
+        assert not result['ok'], result
+        assert any('position changed since last ledger snapshot' in error
+                   for error in result['errors']), result
+
+
+def test_position_snapshot_guard_allows_a_confirmed_sell_fill(tmp_path):
+    ledger = ll.LiveLedger(tmp_path / 'ledger.jsonl', wallet='0xw', profile='p')
+    snapshot = ledger.record_position_snapshot([
+        dict(asset_id='T1', condition_id='0xc', outcome='Yes',
+             current_size=5, avg_price=0.8)], cycle=1)
+    ledger.record_fill(dict(
+        id='sell-fill', condition_id='0xc', asset_id='T1', side='SELL',
+        price=0.8, size=5, matched_at=100, status='CONFIRMED'), cycle=2)
+    assert live.position_snapshot_guard(
+        snapshot, [], tokens={'T1'}, ledger=ledger) is None
+
+
 def test_flatten_aborts_when_an_ambiguity_guard_is_unresolved():
     with tempfile.TemporaryDirectory() as td:
         ledger = ll.LiveLedger(os.path.join(td, 'ledger.jsonl'),
@@ -1503,7 +1715,9 @@ def test_fake_exchange_buy_place_fill_sell_and_audit_cycle():
         assert client.orders and ledger.events('order_accepted')
 
         # The exchange fills the maker BUY.
-        client.orders = []
+        client.orders = [dict(
+            id='opp', asset_id=yes, condition_id=cond, side='BUY', price=0.2,
+            original_size=5.0, size_matched=0.0)]
         client.positions = [dict(asset_id=no, condition_id=cond,
                                  outcome='No', current_size=5.0,
                                  avg_price=0.8, total_cost_usdc=4.0)]
@@ -1516,6 +1730,10 @@ def test_fake_exchange_buy_place_fill_sell_and_audit_cycle():
         assert len(batch['fills']) == 1 and batch['protected']
         assert ledger.events('fill_confirmed')
 
+        client.orders = [dict(
+            id='pre-flatten', asset_id=no, condition_id=cond, side='BUY',
+            price=0.7, original_size=5.0, size_matched=0.0)]
+
         result = live.flatten_positions(
             client, conditions=[cond], dry=False, slippage=0.02,
             ledger=ledger, cycle=3)
@@ -1526,7 +1744,12 @@ def test_fake_exchange_buy_place_fill_sell_and_audit_cycle():
         assert snapshot['data']['positions'] == []
 
         audit = live.audit_live_account(client, ledger, st, cycle=4)
-        assert audit['ok'], audit
+        # `pre-flatten` is an unowned order on a shared wallet.  Flatten must
+        # not cancel it, and audit must report it instead of silently claiming
+        # the account is clean.
+        assert not audit['ok'], audit
+        assert any('open order not found in ledger' in error
+                   for error in audit['errors']), audit
 
 
 class _Handle:
@@ -1597,6 +1820,114 @@ def test_merge_and_redeem_record_intent_submit_confirm():
                        for e in ledger.events('settlement')}
         assert settlements['0xdef']['pnl'] == 1.0
         assert settlements['0xlost']['pnl'] == -2.0
+
+
+def test_merge_blocks_before_submit_when_pending_guard_cannot_be_written(
+        tmp_path):
+    class BadLedger(ll.LiveLedger):
+        def record_transaction(self, kind, **kw):
+            if kind == 'merge_pending':
+                raise OSError('ledger disk full')
+            return super().record_transaction(kind, **kw)
+
+    class C:
+        wallet = '0xw'
+
+        def __init__(self):
+            self.merged = []
+            self.orders = [_Order(oid='o1', condition_id='0xc',
+                                  asset_id='T1')]
+
+        def list_open_orders(self):
+            return list(self.orders)
+
+        def cancel_orders(self, *, order_ids):
+            self.orders = []
+            return dict(canceled=tuple(order_ids), not_canceled={})
+
+        def merge_multiple_positions(self, *, positions):
+            self.merged.append(positions)
+            return _Handle('0xmerge')
+
+    ledger = BadLedger(tmp_path / 'ledger.jsonl', wallet='0xw', profile='p')
+    client = C()
+    inv = {'0xc': dict(yes=5.0, no=5.0, yes_cost=4.0, no_cost=4.0)}
+    assert live.merge_complete_sets(
+        client, inv, cancel_first=True, ledger=ledger, cycle=1) == 0
+    assert client.merged == [], client.merged
+
+
+def test_redeem_blocks_before_submit_when_pending_guard_cannot_be_written(
+        tmp_path):
+    class BadLedger(ll.LiveLedger):
+        def record_transaction(self, kind, **kw):
+            if kind == 'redeem_pending':
+                raise OSError('ledger disk full')
+            return super().record_transaction(kind, **kw)
+
+    class C:
+        wallet = '0xw'
+
+        def __init__(self):
+            self.redeemed = []
+            self.orders = [_Order(oid='o1', condition_id='0xc',
+                                  asset_id='T1')]
+
+        def list_open_orders(self):
+            return list(self.orders)
+
+        def cancel_orders(self, *, order_ids):
+            self.orders = []
+            return dict(canceled=tuple(order_ids), not_canceled={})
+
+        def redeem_positions(self, *, condition_id):
+            self.redeemed.append(condition_id)
+            return _Handle('0xredeem')
+
+    ledger = BadLedger(tmp_path / 'ledger.jsonl', wallet='0xw', profile='p')
+    client = C()
+    groups = {'0xc': dict(payout=5.0, cost=4.0, rows=[])}
+    assert live.redeem_resolved(
+        client, dry=False, groups=groups, cancel_first=True, ledger=ledger,
+        cycle=1) == 0
+    assert client.redeemed == [], client.redeemed
+
+
+def test_merge_submitted_ledger_failure_remains_pending_and_blocks_retry(
+        tmp_path):
+    class FlakyLedger(ll.LiveLedger):
+        failed = False
+
+        def record_transaction(self, kind, **kw):
+            if kind == 'merge_submitted' and not self.failed:
+                self.failed = True
+                raise OSError('ledger disk full')
+            return super().record_transaction(kind, **kw)
+
+    class C:
+        wallet = '0xw'
+
+        def __init__(self):
+            self.merged = []
+
+        def merge_multiple_positions(self, *, positions):
+            self.merged.append(positions)
+            return _Handle('0xmerge')
+
+    ledger = FlakyLedger(tmp_path / 'ledger.jsonl', wallet='0xw', profile='p')
+    client = C()
+    inv = {'0xc': dict(yes=5.0, no=5.0, yes_cost=4.0, no_cost=4.0)}
+    try:
+        live.merge_complete_sets(client, inv, ledger=ledger, cycle=1)
+    except RuntimeError as exc:
+        assert 'blocking new placement' in str(exc), exc
+    else:
+        raise AssertionError('lost submitted-event write was accepted')
+    assert len(client.merged) == 1, client.merged
+    assert ll.pending_transactions(ledger), ll.pending_transactions(ledger)
+    assert live.merge_complete_sets(
+        client, inv, ledger=ledger, cycle=2) == 0
+    assert len(client.merged) == 1, client.merged
 
 
 def test_redeem_lost_retries_after_failure_and_skips_confirmed():
@@ -1979,6 +2310,20 @@ def test_audit_prefers_wallet_actual_merge_pnl():
         assert result['realized']['merge_estimated_pnl'] == 0.5
 
 
+def test_audit_live_fails_when_wallet_exposure_has_no_managed_scope(tmp_path):
+    ledger = ll.LiveLedger(tmp_path / 'ledger.jsonl', wallet='0xw', profile='p')
+
+    result = ll.audit_live(
+        ledger,
+        positions=[dict(asset_id='T1', condition_id='0xc', outcome='Yes',
+                        current_size=5, avg_price=0.4)],
+        trades=[], open_orders=[], managed_tokens=set(), start_ts=0)
+
+    assert result['ok'] is False, result
+    assert any('managed token scope is empty' in error
+               for error in result['errors']), result['errors']
+
+
 def test_pending_merge_recovery_uses_activity_amount_for_pnl():
     with tempfile.TemporaryDirectory() as td:
         ledger = ll.LiveLedger(os.path.join(td, 'ledger.jsonl'),
@@ -2024,6 +2369,45 @@ def test_terminal_transaction_failure_is_not_pending_and_retry_is_visible():
             'merge_confirmed', condition_id='0xc', tx_hash='0xretry',
             amount=5, cycle=2)
         assert ll.pending_transactions(ledger) == []
+
+
+def test_same_condition_transaction_with_different_identity_does_not_clear_pending(
+        tmp_path):
+    ledger = ll.LiveLedger(tmp_path / 'ledger.jsonl', wallet='0xw', profile='p')
+    ledger.record_transaction(
+        'merge_pending', condition_id='0xc', amount=5, cycle=1,
+        extra=dict(operation_id='op-a', pre_submit=True))
+    ledger.record_transaction(
+        'merge_confirmed', condition_id='0xc', tx_hash='0xother', amount=5,
+        cycle=2, extra=dict(operation_id='op-b'))
+
+    pending = ll.pending_transactions(ledger)
+
+    assert len(pending) == 1, pending
+    assert pending[0]['extra']['operation_id'] == 'op-a', pending
+
+
+def test_two_ambiguous_operations_on_one_condition_need_two_confirmations(
+        tmp_path):
+    ledger = ll.LiveLedger(tmp_path / 'ledger.jsonl', wallet='0xw', profile='p')
+    for operation_id in ('op-a', 'op-b'):
+        ledger.append(
+            'merge_pending',
+            dict(condition_id='0xc', amount=5,
+                 extra=dict(operation_id=operation_id, pre_submit=True)),
+            cycle=1, ts=1000.0)
+
+    assert len(ll.pending_transactions(ledger)) == 2
+
+    result = ll.reconcile_pending_transactions(
+        ledger,
+        [dict(type='MERGE', transaction_hash='0xone', condition_id='0xc',
+              amount=5, timestamp=1010)],
+        cycle=2)
+
+    assert result['reconciled'] == [], result
+    assert len(result['remaining']) == 2, result
+    assert len(ll.pending_transactions(ledger)) == 2
 
 
 def test_ambiguous_merge_submission_recovers_from_condition_activity():

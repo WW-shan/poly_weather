@@ -39,6 +39,16 @@ def test_cond_end_map_rejects_conflicting_end(tmp_path):
         cp.cond_end_map(paths=(str(path),))
 
 
+def test_cond_end_map_rejects_missing_or_invalid_end(tmp_path):
+    for end in (None, '', 'not-a-date'):
+        path = tmp_path / 'universe.json'
+        path.write_text(json.dumps([
+            dict(conditionId='c1', end=end, slug='s1'),
+        ]))
+        with pytest.raises(ValueError, match='end'):
+            cp.cond_end_map(paths=(str(path),))
+
+
 def test_load_events_rejects_duplicate_keys(tmp_path):
     path = tmp_path / 'events.jsonl'
     path.write_text('{"ev": "merge", "ev": "settle"}\n')

@@ -117,8 +117,8 @@ def _fill_audit(state_dir):
         checked=checked, violations=bad, unverifiable=unverifiable,
         stale_condition=stale, pair_cap_violations=int(pair.group(1)),
         fill_size_violations=int(size.group(1)), returncode=rc,
-        clean=(rc == 0 and bad == 0 and int(pair.group(1)) == 0
-               and int(size.group(1)) == 0),
+        clean=(rc == 0 and bad == 0 and unverifiable == 0 and stale == 0
+               and int(pair.group(1)) == 0 and int(size.group(1)) == 0),
     )
 
 

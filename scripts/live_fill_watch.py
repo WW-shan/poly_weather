@@ -150,6 +150,7 @@ class FillWatcher:
         self._connections = 0
         self._signal_queue = []
         self._signal_keys = set()
+        self._queue_overflow = False
 
     @property
     def ready(self):
@@ -173,6 +174,7 @@ class FillWatcher:
                 signals=self._signals,
                 connections=self._connections,
                 queued=len(self._signal_queue),
+                queue_overflow=self._queue_overflow,
                 last_signal_ts=self._last_signal_ts,
                 last_error=self._last_error,
             )
@@ -214,9 +216,19 @@ class FillWatcher:
             self._signal_keys.add(key)
             if len(self._signal_keys) > 4096:
                 self._signal_keys = set(list(self._signal_keys)[-2048:])
+            if len(self._signal_queue) >= 256:
+                # Keep the oldest unresolved fills and make the degradation
+                # visible.  Polling remains authoritative; silently evicting the
+                # first signal could leave its protective cancel unwoken.
+                self._signal_keys.discard(key)
+                self._queue_overflow = True
+                self._last_error = ('fill-signal queue overflow; '
+                                    'using REST polling fallback')
+                self.logger('fill websocket queue overflow: keeping oldest '
+                            'signals and relying on REST polling')
+                self._wake.set()
+                return
             self._signal_queue.append(signal)
-            if len(self._signal_queue) > 256:
-                del self._signal_queue[:-256]
             self._signals += 1
             self._last_signal_ts = time.time()
         self._wake.set()

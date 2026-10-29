@@ -282,9 +282,18 @@ def main():
         # missing, the marker cannot prove terminal coverage -> rerun.
         run, why = ps.needs_run(178, 178, 0.8, done={'final': True})
         assert run and why == 'final marker missing counts', (run, why)
-        # legacy markers have no `final` key: never re-run a historical batch
-        assert ps.needs_run(178, 178, 0.8,
-                            done={'n_open': 178, 'n_resolved': 151}) == (False, 'done')
+        # A marker without `final` is not terminal, even when its stored counts
+        # happen to be equal.  At 100% coverage it must be rebuilt by new code.
+        run, why = ps.needs_run(
+            178, 178, 0.8,
+            done={'n_open': 178, 'n_resolved': 151})
+        assert run and why == 'legacy marker final freeze', (run, why)
+        # `final=true` is necessary but not sufficient: the frozen counts must
+        # also prove that every held condition was resolved.
+        run, why = ps.needs_run(
+            178, 178, 0.8,
+            done={'n_open': 178, 'n_resolved': 151, 'final': True})
+        assert run and why == 'invalid final marker counts', (run, why)
         # A corrupt/unreadable .done.json must not be treated as a valid final
         # marker.  Wait until the threshold, then rerun and replace it.
         assert ps.needs_run(10, 5, 0.8,
@@ -318,7 +327,12 @@ def main():
         real_accept = ps.acceptance_check
         real_argv = sys.argv
         ps.cohort_status = lambda dirs, end, mem=None: (10, 10, [])
-        ps.run_pipeline = lambda *a, **k: (main_calls.append(a), (mout, []))[1]
+        def fake_marker_pipeline(*args, **kwargs):
+            main_calls.append(args)
+            open(mout, 'w').write('POST-SETTLEMENT VERDICT\nend of report\n')
+            return mout, []
+
+        ps.run_pipeline = fake_marker_pipeline
         ps.acceptance_check = lambda *a, **k: (0, 'ACCEPTED (6/6 acceptance nodes)', [])
         sys.argv = ['post_settle.py', '--cohort', cohort]
         try:
@@ -398,3 +412,96 @@ def main():
 
 if __name__ == '__main__':
     main()
+
+
+def test_acceptance_failure_does_not_write_done(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    os.makedirs('data')
+    monkeypatch.setattr(sys, 'argv', ['post_settle.py', '--cohort', END])
+    monkeypatch.setattr(ps, 'cohort_status', lambda *a, **k: (1, 1, []))
+    tag = END[:10]
+    done = f'data/post_settle_{tag}.done'
+    seen = []
+    def fake_pipeline(cohort, arm_dirs, out_path, prereg=None, python='python3'):
+        open(out_path, 'w').write('POST-SETTLEMENT VERDICT\nend of report\n')
+        return out_path, []
+    def fake_acceptance(cohort, *args, **kwargs):
+        seen.append(os.path.exists(done))
+        return 1, 'NOT ACCEPTED (1 failing node(s))', []
+    monkeypatch.setattr(ps, 'run_pipeline', fake_pipeline)
+    monkeypatch.setattr(ps, 'acceptance_check', fake_acceptance)
+    ps.main()
+    assert seen and seen[0] is False, seen
+    assert not os.path.exists(done)
+    assert not os.path.exists(done + '.json')
+
+
+def test_post_marker_acceptance_failure_removes_done(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    os.makedirs('data')
+    monkeypatch.setattr(sys, 'argv', ['post_settle.py', '--cohort', END])
+    monkeypatch.setattr(ps, 'cohort_status', lambda *a, **k: (1, 1, []))
+    tag = END[:10]
+    done = f'data/post_settle_{tag}.done'
+    calls = []
+    def fake_pipeline(cohort, arm_dirs, out_path, prereg=None, python='python3'):
+        open(out_path, 'w').write('POST-SETTLEMENT VERDICT\nend of report\n')
+        return out_path, []
+    def fake_acceptance(cohort, *args, **kwargs):
+        calls.append(os.path.exists(done))
+        if len(calls) == 1:
+            return 0, 'ACCEPTED (6/6 acceptance nodes)', []
+        return 1, 'NOT ACCEPTED (1 failing node(s))', []
+    monkeypatch.setattr(ps, 'run_pipeline', fake_pipeline)
+    monkeypatch.setattr(ps, 'acceptance_check', fake_acceptance)
+    ps.main()
+    assert calls == [False, True], calls
+    assert not os.path.exists(done)
+    assert not os.path.exists(done + '.json')
+
+
+def test_success_appends_final_acceptance_and_writes_done(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    os.makedirs('data')
+    monkeypatch.setattr(sys, 'argv', ['post_settle.py', '--cohort', END])
+    monkeypatch.setattr(ps, 'cohort_status', lambda *a, **k: (1, 1, []))
+    tag = END[:10]
+    report = f'data/post_settle_{tag}.txt'
+    done = f'data/post_settle_{tag}.done'
+    seen = []
+    marker_final_during_acceptance = []
+    def fake_pipeline(cohort, arm_dirs, out_path, prereg=None, python='python3'):
+        open(out_path, 'w').write('POST-SETTLEMENT VERDICT\nend of report\n')
+        return out_path, []
+    def fake_acceptance(cohort, *args, **kwargs):
+        seen.append(os.path.exists(done))
+        if os.path.exists(done + '.json'):
+            marker_final_during_acceptance.append(
+                json.load(open(done + '.json')).get('final'))
+        return 0, 'ACCEPTED (6/6 acceptance nodes)', []
+    monkeypatch.setattr(ps, 'run_pipeline', fake_pipeline)
+    monkeypatch.setattr(ps, 'acceptance_check', fake_acceptance)
+    ps.main()
+    assert seen[0] is False and seen[-1] is True, seen
+    assert marker_final_during_acceptance == [False], marker_final_during_acceptance
+    assert os.path.exists(done)
+    assert json.load(open(done + '.json'))['final'] is True
+    text = open(report).read()
+    assert 'FINAL ACCEPTANCE: ACCEPTED (6/6 acceptance nodes)' in text
+    assert [line for line in text.splitlines() if line.strip()][-1] == 'end of report'
+
+
+def test_acceptance_check_can_run_in_chain_before_marker(monkeypatch):
+    calls = []
+    class R:
+        returncode = 0
+        stdout = 'ACCEPTED (6/6 acceptance nodes)\n'
+    def fake_run(cmd, **kwargs):
+        calls.append(cmd)
+        return R()
+    monkeypatch.setattr(ps.subprocess, 'run', fake_run)
+    rc, line, _ = ps.acceptance_check(
+        END, in_chain=True, report='data/report.txt')
+    assert rc == 0 and line.startswith('ACCEPTED'), (rc, line)
+    assert '--in-chain' in calls[0]
+    assert calls[0][calls[0].index('--report') + 1] == 'data/report.txt'

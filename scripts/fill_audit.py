@@ -41,6 +41,10 @@ ARMS = {
         'data/tape/gt.jsonl', 'data/tape/trades.jsonl'],
     'data/shadow_combined_q200_tail5_low_m3_s250_lowfirst_8095': [
         'data/tape/gt.jsonl', 'data/tape/trades.jsonl'],
+    # Actual live-gate B profile (at-cap low sleeve).  Keep the exact profile
+    # state directory here; auditing only its non-at-cap sibling is not enough.
+    'data/shadow_combined_q200_tail5_low_m3_s250_atcap3c_lowfirst_8095': [
+        'data/tape/gt.jsonl', 'data/tape/trades.jsonl'],
     'data/shadow_combined_q200_tail5_low_m3_s300_lowfirst_8095': [
         'data/tape/gt.jsonl', 'data/tape/trades.jsonl'],
     'data/shadow_combined_q200_tail5_low_m3_s200_lowfirst_8095': [

@@ -83,6 +83,54 @@ def event_epoch(e):
         return 0.0
 
 
+MAX_GATE_AGE_S = 300.0
+
+
+def gate_freshness(state_dir, st, now=None, max_age_s=MAX_GATE_AGE_S):
+    """Return whether the paper arm has a recent state/heartbeat.
+
+    ``last_cycle_ts`` is the authoritative cycle clock when present.  Legacy
+    arms did not write that field, so the heartbeat mtime is a compatible
+    fallback.  A missing clock is stale rather than silently fresh: otherwise
+    an old state file with good-looking metrics can earn a terminal verdict
+    long after the process stopped.
+    """
+    if now is None:
+        now = dt.datetime.now(dt.timezone.utc).timestamp()
+    now = float(now)
+    candidates = []
+    try:
+        state_ts = float(st.get('last_cycle_ts'))
+    except (TypeError, ValueError, OverflowError):
+        state_ts = None
+    if state_ts is not None and math.isfinite(state_ts) and state_ts > 0:
+        candidates.append(('state', state_ts))
+    try:
+        heartbeat_ts = os.path.getmtime(os.path.join(state_dir, 'heartbeat.txt'))
+    except OSError:
+        heartbeat_ts = None
+    if (heartbeat_ts is not None and math.isfinite(heartbeat_ts)
+            and heartbeat_ts > 0):
+        candidates.append(('heartbeat', heartbeat_ts))
+    if not candidates:
+        return dict(fresh=False, fresh_age_s=None, fresh_source=None)
+    source, latest = max(candidates, key=lambda item: item[1])
+    age_s = now - latest
+    # A future timestamp is not evidence of a live arm; fail closed rather
+    # than allowing a bad clock or hand-edited state to remain fresh forever.
+    fresh = 0.0 <= age_s <= float(max_age_s)
+    return dict(fresh=fresh, fresh_age_s=age_s, fresh_source=source)
+
+
+def freshness_wait(d):
+    """Format a non-terminal freshness wait, preserving old PASS semantics."""
+    age = d.get('fresh_age_s')
+    try:
+        return f'WAIT (stale {float(age):.0f}s)'
+    except (TypeError, ValueError, OverflowError):
+        return 'WAIT (stale)'
+
+
 def events_since(events, since):
     return [e for e in events if event_epoch(e) >= float(since)]
 
@@ -118,6 +166,96 @@ def condition_meta(st):
     return out
 
 
+def inventory_at(events, cutoff):
+    """Reconstruct open shares/cost immediately before ``cutoff``.
+
+    A fill printed before a ``--since`` window can still pair with a fill inside
+    it.  The gate must carry that cost into the unit-edge denominator instead of
+    treating the later fill as an independent purchase.
+    """
+    inv = {}
+
+    def ts_of(e):
+        raw = (e.get('print_ts') if e.get('ev') == 'fill'
+               and e.get('print_ts') is not None else e.get('ts'))
+        try:
+            return float(raw or 0.0)
+        except (TypeError, ValueError, OverflowError):
+            return 0.0
+
+    ordered = sorted(enumerate(events),
+                     key=lambda item: (ts_of(item[1]), item[0]))
+    for _idx, e in ordered:
+        if ts_of(e) >= float(cutoff):
+            continue
+        cond, typ = e.get('cond'), e.get('ev')
+        if not cond or typ not in ('fill', 'complete', 'complete_naked',
+                                   'flatten', 'flatten_naked', 'settle',
+                                   'merge'):
+            continue
+        if typ == 'settle':
+            try:
+                y = float(e.get('yes') or 0.0)
+                n = float(e.get('no') or 0.0)
+                payout = float(e.get('payout') or 0.0)
+            except (TypeError, ValueError, OverflowError):
+                continue
+            if y > 1e-9 and n > 1e-9:
+                tol = max(1e-3, 0.01 * max(y, n, 1.0))
+                matches_yes = abs(payout - y) <= tol
+                matches_no = abs(payout - n) <= tol
+                if matches_yes == matches_no:
+                    continue
+            inv.pop(cond, None)
+            continue
+        pos = inv.setdefault(cond, dict(yes=0.0, no=0.0,
+                                        yes_cost=0.0, no_cost=0.0))
+        if typ == 'fill' or typ in ('complete', 'complete_naked'):
+            leg = e.get('leg')
+            if leg not in ('yes', 'no'):
+                continue
+            try:
+                qty = max(0.0, float(e.get('size') or 0.0))
+                px = float(e.get('price') or 0.0)
+            except (TypeError, ValueError, OverflowError):
+                continue
+            if not (math.isfinite(qty) and math.isfinite(px)
+                    and qty > 0 and 0 <= px <= 1):
+                continue
+            pos[leg] += qty
+            pos[leg + '_cost'] += qty * px
+        elif typ in ('flatten', 'flatten_naked'):
+            leg = e.get('leg')
+            if leg not in ('yes', 'no'):
+                continue
+            try:
+                qty = min(max(0.0, float(e.get('size') or 0.0)),
+                          max(0.0, pos[leg]))
+                avg = float(e.get('avg') or 0.0)
+            except (TypeError, ValueError, OverflowError):
+                continue
+            if qty <= 1e-9:
+                continue
+            if avg <= 0 and pos[leg] > 1e-9:
+                avg = pos[leg + '_cost'] / pos[leg]
+            pos[leg] -= qty
+            pos[leg + '_cost'] -= avg * qty
+            if pos[leg] <= 1e-9:
+                pos[leg] = 0.0
+                pos[leg + '_cost'] = 0.0
+        elif typ == 'merge':
+            matched = min(pos['yes'], pos['no'])
+            if matched > 1e-9:
+                ya = pos['yes_cost'] / pos['yes'] if pos['yes'] else 0.0
+                na = pos['no_cost'] / pos['no'] if pos['no'] else 0.0
+                pos['yes'] -= matched
+                pos['no'] -= matched
+                pos['yes_cost'] -= ya * matched
+                pos['no_cost'] -= na * matched
+    return {c: p for c, p in inv.items()
+            if p['yes'] > 1e-9 or p['no'] > 1e-9}
+
+
 def daily_and_cohort_stats(events, st):
     """Split realized cash into booking-day and expiry-cohort buckets.
 
@@ -129,7 +267,7 @@ def daily_and_cohort_stats(events, st):
     meta = condition_meta(st)
     def blank():
         return dict(fills=0, buy=0.0, shares=0.0, merge=0.0, settle=0.0,
-                    n_real=0)
+                    flatten=0.0, n_real=0)
 
     days = collections.defaultdict(blank)
     cohorts = collections.defaultdict(blank)
@@ -137,7 +275,7 @@ def daily_and_cohort_stats(events, st):
     for e in events:
         typ = e.get('ev')
         cond = e.get('cond')
-        if typ not in ('fill', 'merge', 'settle'):
+        if typ not in ('fill', 'merge', 'settle', 'flatten'):
             continue
         try:
             ts = float(e.get('print_ts') if typ == 'fill' and e.get('print_ts')
@@ -181,7 +319,7 @@ def daily_and_cohort_stats(events, st):
                 x['n_real'] += 1
 
     def realized(x):
-        return x['merge'] + x['settle']
+        return x['merge'] + x['settle'] + x['flatten']
 
     def summarize(bucket):
         vals = list(bucket.values())
@@ -237,6 +375,13 @@ def settle_coverage(positions, events, now=None, grace=3600,
     """
     now = now or dt.datetime.now(dt.timezone.utc).timestamp()
     try:
+        now = float(now)
+        grace = float(grace)
+    except (TypeError, ValueError, OverflowError):
+        raise ValueError('now/grace must be numeric')
+    if not math.isfinite(now) or not math.isfinite(grace) or grace < 0:
+        raise ValueError('now/grace must be finite and grace >= 0')
+    try:
         lag = float(settle_lag_hours)
     except (TypeError, ValueError, OverflowError):
         raise ValueError('settle_lag_hours must be numeric')
@@ -244,14 +389,33 @@ def settle_coverage(positions, events, now=None, grace=3600,
         raise ValueError('settle_lag_hours must be finite and >= 0')
     cutoff = float(now) - lag * 3600.0
     settled_cost = 0.0
+    seen = set()
     for e in events:
         if e.get('ev') != 'settle':
             continue
         try:
-            settled_cost += max(0.0, float(e.get('payout') or 0) -
-                                float(e.get('pnl') or 0))
+            ts = float(e.get('ts')) if e.get('ts') is not None else None
+            payout = float(e.get('payout') or 0.0)
+            pnl = float(e.get('pnl') or 0.0)
+            yes_qty = float(e.get('yes') or 0.0)
+            no_qty = float(e.get('no') or 0.0)
         except (TypeError, ValueError, OverflowError):
             raise ValueError('settle event has a non-numeric payout/pnl')
+        if not math.isfinite(payout) or not math.isfinite(pnl):
+            raise ValueError('settle event has a non-finite payout/pnl')
+        if ts is not None and (not math.isfinite(ts) or ts <= 0):
+            raise ValueError('settle event has an invalid timestamp')
+        # A settle booked after the measurement time cannot make coverage
+        # complete yet.  Events without a timestamp are legacy rows and remain
+        # countable.
+        if ts is not None and ts > now + 1e-9:
+            continue
+        key = (e.get('cond'), ts, round(payout, 6), round(pnl, 6),
+               round(yes_qty, 6), round(no_qty, 6))
+        if key in seen:
+            continue
+        seen.add(key)
+        settled_cost += max(0.0, payout - pnl)
     due_open = future_open = 0.0
     for p in positions.values():
         if (float(p.get('yes') or 0) <= 1e-9 and
@@ -407,6 +571,8 @@ def carry_verdict(d, min_age=120.0, maxdd_frac=0.25, min_cov=0.95,
     if not _finite_metrics(d, ('age', 'realized', 'equity', 'maxdd', 'cap',
                                'coverage', 'unit_c', 'fills', 'buy')):
         return 'FAIL:data'
+    if not d.get('fresh', True):
+        return freshness_wait(d)
     if d['age'] < min_age:
         return f"WAIT ({d['age']:.1f}h)"
     failed = []
@@ -450,6 +616,8 @@ def longterm_verdict(d, days=30.0, min_unit_c=4.0, maxdd_frac=0.25,
                                'coverage', 'unit_c', 'realized_cohorts',
                                'pos_cohort_frac', 'top_event_profit_share')):
         return 'FAIL:data'
+    if not d.get('fresh', True):
+        return freshness_wait(d).replace('WAIT', 'LT_WAIT', 1)
     if d['age'] < days * 24.0:
         return f"LT_WAIT ({d['age'] / 24.0:.1f}/{days:.0f}d)"
     failed = []
@@ -475,6 +643,10 @@ def longterm_verdict(d, days=30.0, min_unit_c=4.0, maxdd_frac=0.25,
 def audit(state_dir, now=None, cap=None, since=None, settle_lag_hours=0.0,
           maxdd_basis='auto', reconstruct_mid=False,
           tape='data/tape/books.jsonl'):
+    if now is None:
+        now = dt.datetime.now(dt.timezone.utc).timestamp()
+    else:
+        now = float(now)
     state_path = os.path.join(state_dir, 'state.json')
     if not os.path.exists(state_path):
         return None
@@ -488,8 +660,7 @@ def audit(state_dir, now=None, cap=None, since=None, settle_lag_hours=0.0,
               for e in fills)
     buy_sh = sum(float(e.get('size') or 0) for e in fills)
     age = ((now - float(since)) / 3600.0 if since is not None else
-           (dt.datetime.now(dt.timezone.utc).timestamp() -
-            float(st.get('started') or dt.datetime.now(dt.timezone.utc).timestamp())) / 3600.0)
+           (now - float(st.get('started') or now)) / 3600.0)
     tag = os.path.basename(state_dir)
     if tag.startswith('shadow_'):
         tag = tag[len('shadow_'):]
@@ -540,6 +711,12 @@ def audit(state_dir, now=None, cap=None, since=None, settle_lag_hours=0.0,
                        for e in ev if e.get('ev') in ('merge', 'settle', 'flatten'))
     else:
         realized = float(st.get('realized') or 0)
+    opening = inventory_at(ev_all, since) if since is not None else {}
+    opening_shares = sum(float(p.get('yes') or 0.0) + float(p.get('no') or 0.0)
+                         for p in opening.values())
+    opening_cost = sum(float(p.get('yes_cost') or 0.0) +
+                       float(p.get('no_cost') or 0.0)
+                       for p in opening.values())
     cash_stats = cash_drawdown_stats(ev)
     settlement_stats = cash_drawdown_stats(ev, settlement_only=True)
     open_cost = sum(float(p.get('yes_cost') or 0) +
@@ -553,10 +730,16 @@ def audit(state_dir, now=None, cap=None, since=None, settle_lag_hours=0.0,
     equity_value = (equity_last_mid
                     if reconstructed and reconstructed.get('last')
                     else equity_flat)
+    freshness = gate_freshness(state_dir, st, now=now)
     return dict(name=os.path.basename(state_dir), age=age, fills=len(fills),
                 buy=buy, buy_sh=buy_sh, realized=realized,
-                edge_pct=(realized / buy * 100.0 if buy > 1e-9 else 0.0),
-                unit_c=(realized / buy_sh * 100.0 if buy_sh > 1e-9 else 0.0),
+                **freshness,
+                edge_pct=(realized / (buy + opening_cost) * 100.0
+                          if buy + opening_cost > 1e-9 else 0.0),
+                opening_shares=opening_shares,
+                opening_cost=opening_cost,
+                unit_c=(realized / (buy_sh + opening_shares) * 100.0
+                        if buy_sh + opening_shares > 1e-9 else 0.0),
                 equity=equity_value,
                 equity_flat=equity_flat,
                 equity_last_mid=equity_last_mid,

@@ -12,7 +12,7 @@ import aggregate_replay_evidence as a
 def payload(*, realized=10.0, mark_override=None, shares=1000.0,
             price=0.8, size=None, due=0.0, future=0.0, unknown=0.0,
             coverage=1.0, maxdd=12.0, stale_mark=3.0,
-            name='strict__b__14.json'):
+            min_eq=-5.0, name='strict__b__14.json'):
     size = shares if size is None else size
     bounds = a.expected_window_bounds(name)
     buy_cost = shares * price
@@ -48,6 +48,7 @@ def payload(*, realized=10.0, mark_override=None, shares=1000.0,
             'stale_mark_conditions': 1,
             'unknown_conditions': 0,
             'maxdd_mkt': maxdd,
+            'min_eq_mkt': min_eq,
             'max_inv': buy_cost,
             'max_event_inv': buy_cost,
             'merge_cost': 0.0,
@@ -141,6 +142,11 @@ def test_validation_rejects_ambiguous_or_unclosed_accounting():
     with pytest.raises(ValueError, match='negative ending cash'):
         a.validate_payload(bad, 'strict__b__14.json')
 
+    bad = payload()
+    bad['summary'].pop('min_eq_mkt')
+    with pytest.raises(ValueError, match='min_eq_mkt'):
+        a.validate_payload(bad, 'strict__b__14.json')
+
 
 def test_validation_rejects_bad_sleeve_allocation():
     bad = payload()
@@ -177,3 +183,12 @@ def test_window_loader_rejects_duplicate_keys(tmp_path):
     path.write_text('{"summary": {}, "fills": [], "summary": {}}')
     with pytest.raises(ValueError, match='cannot load replay JSON'):
         a._load_window(str(path))
+
+
+def test_atomic_writer_rejects_nonfinite_and_cleans_temp(tmp_path):
+    path = tmp_path / 'summary.json'
+    path.write_text('{"old": true}\n')
+    with pytest.raises(ValueError):
+        a._write_json(str(path), {'bad': float('nan')})
+    assert path.read_text() == '{"old": true}\n'
+    assert list(tmp_path.glob('*.tmp')) == []

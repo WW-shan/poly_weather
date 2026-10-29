@@ -16,6 +16,7 @@ import os, sys, json, glob, time, math, argparse
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from tag_persistence import screen
+from pmlib import atomic_write_json
 from recorder import parse_end
 
 OUT = 'data/tape/nonweather_universe.json'
@@ -26,8 +27,18 @@ def cid_of(r):
 
 
 def score_of(r):
-    return ((r.get('postable') or 0) * min(r.get('depth') or 0, 200)
-            * math.sqrt(max(r.get('vol24') or 0, 0)))
+    try:
+        postable = float(r.get('postable') or 0)
+        depth = float(r.get('depth') or 0)
+        vol24 = float(r.get('vol24') or 0)
+    except (TypeError, ValueError, OverflowError):
+        return 0.0
+    if not (math.isfinite(postable) and math.isfinite(depth)
+            and math.isfinite(vol24)):
+        return 0.0
+    if postable <= 0 or depth <= 0 or vol24 <= 0:
+        return 0.0
+    return postable * min(depth, 200) * math.sqrt(vol24)
 
 
 def build_rows(snap, now=None, cap=100, old=None):
@@ -39,7 +50,11 @@ def build_rows(snap, now=None, cap=100, old=None):
             and cid_of(r)]
     cand.sort(key=score_of, reverse=True)
     rows, seen = [], set()
-    for r in (old or []):
+    if not isinstance(old, list):
+        old = []
+    for r in old:
+        if not isinstance(r, dict):
+            continue
         if parse_end(r.get('end') or '') < now or r.get('conditionId') in seen:
             continue
         seen.add(r['conditionId'])
@@ -70,16 +85,18 @@ def main():
     if not files:
         print('no tags_scan snapshots'); return
     snap = json.load(open(files[-1]))
+    if not isinstance(snap, list):
+        raise ValueError(f'{files[-1]}: nonweather snapshot is not a row list')
     old = []
     if os.path.exists(OUT):
         try:
             old = json.load(open(OUT))
-        except Exception:
-            old = []
+        except Exception as exc:
+            raise ValueError(f'{OUT}: unreadable nonweather universe: {exc}') from exc
+        if not isinstance(old, list):
+            raise ValueError(f'{OUT}: nonweather universe is not a row list')
     rows = build_rows(snap, cap=a.cap, old=old)
-    tmp = OUT + '.tmp'
-    json.dump(rows, open(tmp, 'w'), indent=1)
-    os.replace(tmp, OUT)
+    atomic_write_json(OUT, rows)
     print(f"nonweather universe: {len(rows)} markets  (snapshot {files[-1]}, old kept "
           f"{sum(1 for r in rows if 'score' not in r)}) -> {OUT}")
     for r in rows[:12]:

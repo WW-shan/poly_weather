@@ -34,8 +34,18 @@ def collect(hist=HIST, uni=UNI, hours=12, now=None):
                 d = json.loads(ln)
             except Exception:
                 continue
-            if d.get('ts') and now - d['ts'] > hours * 3600: continue
-            snaps.append(d.get('rows') or [])
+            if not isinstance(d, dict):
+                continue
+            try:
+                ts = float(d.get('ts'))
+            except (TypeError, ValueError, OverflowError):
+                continue
+            if not (ts > 0 and now - ts <= hours * 3600):
+                continue
+            rows = d.get('rows')
+            if not isinstance(rows, list):
+                continue
+            snaps.append(rows)
     except FileNotFoundError:
         pass
     for rows in snaps:

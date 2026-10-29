@@ -285,44 +285,99 @@ def needs_run(n_open, n_res, threshold, force=False, done=None):
             if n_res / n_open >= threshold:
                 return True, 'corrupt marker rerun'
             return False, 'corrupt marker; waiting'
-        # Only markers written by the new code carry an explicit `final` flag.
-        # Legacy markers (no key) belong to historical batches that were
-        # already finalized; never re-run them just because the book is at
-        # 100% today.  A marker written at the 80% trigger has final=false,
-        # and that is the only case that promotes itself at 100% coverage.
+        # A marker written at the 80% trigger has final=false.  It is useful
+        # evidence, but it is not terminal: rerun once coverage reaches 100%.
         if n_res >= n_open and done.get('final') is False:
             return True, '100% final freeze'
         if done.get('final') is False:
             return False, 'awaiting final'
-        if done.get('final') is True:
-            # A terminal marker is only valid for the cohort it froze.  If a
-            # late fill reopens a position (or the book composition changes),
-            # rerun instead of letting `final=true` mask a coverage regression.
-            try:
-                frozen_open = int(done.get('n_open'))
-                frozen_res = int(done.get('n_resolved'))
-            except (TypeError, ValueError):
-                return True, 'final marker missing counts'
-            if frozen_open != n_open or frozen_res != n_res:
-                return True, 'final marker stale'
+        # Missing/legacy `final` is also non-terminal.  At 100% coverage the
+        # current code must rewrite it with an explicit final flag.
+        if done.get('final') is not True:
+            if n_res >= n_open:
+                return True, 'legacy marker final freeze'
+            return False, 'awaiting final'
+        # A terminal marker is only valid for the cohort it froze.  If a late
+        # fill reopens a position (or the book composition changes), rerun
+        # instead of letting `final=true` mask a coverage regression.
+        try:
+            frozen_open = int(done.get('n_open'))
+            frozen_res = int(done.get('n_resolved'))
+        except (TypeError, ValueError):
+            return True, 'final marker missing counts'
+        if frozen_open <= 0 or frozen_res != frozen_open:
+            return True, 'invalid final marker counts'
+        if frozen_open != n_open or frozen_res != n_res:
+            return True, 'final marker stale'
         return False, 'done'
     if n_res / n_open >= threshold:
         return True, f'{threshold:.0%} trigger'
     return False, 'waiting'
 
 
-def acceptance_check(cohort, python='python3'):
+def acceptance_check(cohort, python='python3', in_chain=False, report=None):
     """Post-marker acceptance: the BLOCKING six-node check, run as soon as the
     .done lands so this daemon's log alone records whether the verdict passed.
     Returns (rc, last_line, all_lines)."""
+    cmd = [python, 'scripts/verdict_check.py']
+    if in_chain:
+        cmd.append('--in-chain')
+    cmd.extend(['--cohort', cohort])
+    if report:
+        cmd.extend(['--report', report])
     try:
-        r = subprocess.run([python, 'scripts/verdict_check.py', '--cohort', cohort],
-                           capture_output=True, text=True, timeout=900)
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=900)
     except (OSError, subprocess.TimeoutExpired) as exc:
         line = f'acceptance check failed: {type(exc).__name__}'
         return 1, line, [line]
     lines = (r.stdout or '').strip().splitlines()
     return r.returncode, (lines[-1] if lines else '(no output)'), lines
+
+
+def _atomic_write_text(path, text):
+    """Publish a text marker/report atomically; never expose a partial file."""
+    tmp = f'{path}.{os.getpid()}.tmp'
+    try:
+        with open(tmp, 'w', encoding='utf-8') as fh:
+            fh.write(text)
+        os.replace(tmp, path)
+    except Exception:
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+        raise
+
+
+def _record_final_acceptance(path, line):
+    """Put the post-marker result before the report's terminal sentinel."""
+    try:
+        with open(path, encoding='utf-8') as fh:
+            lines = fh.read().splitlines()
+    except (OSError, UnicodeError):
+        return False
+    nonempty = [i for i, line in enumerate(lines) if line.strip()]
+    if not nonempty or lines[nonempty[-1]].strip() != 'end of report':
+        return False
+    kept = [line for line in lines
+            if not line.strip().startswith('FINAL ACCEPTANCE:')]
+    end = max(i for i, line in enumerate(kept) if line.strip())
+    kept.insert(end, 'FINAL ACCEPTANCE: ' + line.strip())
+    try:
+        _atomic_write_text(path, '\n'.join(kept) + '\n')
+    except Exception:
+        return False
+    return True
+
+
+def _remove_done_marker(done_path):
+    # Remove the visible flag first so readers can never observe .done without
+    # its metadata while a failed acceptance is being rolled back.
+    for path in (done_path, done_path + '.json'):
+        try:
+            os.remove(path)
+        except FileNotFoundError:
+            pass
 
 
 def main():
@@ -414,17 +469,49 @@ def main():
                           f"{', '.join(fails)}); NOT marking done, retrying in "
                           f"{a.interval}s", flush=True)
                     continue
-                pmlib.atomic_write_json(done_path + '.json', dict(
+                rc, line, full = acceptance_check(
+                    cohort, in_chain=True, report=path)
+                print("  -> pre-marker acceptance: " + line, flush=True)
+                if rc or not line.startswith('ACCEPTED (6/6 acceptance nodes)'):
+                    print("  -> PRE-MARKER ACCEPTANCE FAILED; .done NOT written; "
+                          "verdict_check said:\n    " + "\n    ".join(full),
+                          flush=True)
+                    continue
+                marker_meta = dict(
                     cohort=cohort, time=int(time.time()),
                     n_open=n_open, n_resolved=n_res,
-                    final=(n_res >= n_open), report=out_path))
-                open(done_path, 'w').write(time.strftime('%Y-%m-%d %H:%M:%S') + '\n')
-                print(f"  -> verdict written: {out_path}", flush=True)
+                    # A terminal flag is published only after the blocking
+                    # post-marker acceptance succeeds.  Until then a crash is
+                    # recoverable: the next tick sees final=false and reruns.
+                    final=False, report=out_path)
+                pmlib.atomic_write_json(done_path + '.json', marker_meta)
+                _atomic_write_text(
+                    done_path, time.strftime('%Y-%m-%d %H:%M:%S') + '\n')
+                print(f"  -> verdict report complete; running final acceptance: "
+                      f"{out_path}", flush=True)
                 rc, line, full = acceptance_check(cohort)
                 print("  -> acceptance: " + line, flush=True)
-                if rc:
+                if rc or not line.startswith('ACCEPTED (6/6 acceptance nodes)'):
                     print("  -> ACCEPTANCE FAILED; verdict_check said:\n    " +
                           "\n    ".join(full), flush=True)
+                    _remove_done_marker(done_path)
+                    print("  -> .done rolled back; retrying in "
+                          f"{a.interval}s", flush=True)
+                    continue
+                if not _record_final_acceptance(path, line):
+                    print("  -> could not record FINAL ACCEPTANCE in the report; "
+                          ".done rolled back", flush=True)
+                    _remove_done_marker(done_path)
+                    continue
+                marker_meta['final'] = (n_res == n_open)
+                try:
+                    pmlib.atomic_write_json(done_path + '.json', marker_meta)
+                except Exception:
+                    _remove_done_marker(done_path)
+                    print("  -> could not publish terminal marker; .done rolled "
+                          "back", flush=True)
+                    continue
+                print("  -> terminal acceptance recorded", flush=True)
             elif why == 'awaiting final':
                 print(f"  awaiting 100% final ({n_res}/{n_open}); "
                       f"re-check in {a.interval}s", flush=True)

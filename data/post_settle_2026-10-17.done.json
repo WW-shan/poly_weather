@@ -1,7 +1,1 @@
-{
- "cohort": "2026-10-17T12:00:00Z",
- "time": 1792486750,
- "n_open": 191,
- "n_resolved": 191,
- "report": "data/post_settle_2026-10-17.txt"
-}
+{"cohort": "2026-10-17T12:00:00Z", "time": 1792486750, "n_open": 191, "n_resolved": 191, "report": "data/post_settle_2026-10-17.txt", "final": true, "finalized_at": 1793281586, "finalized_from": "legacy_100pct_report_6of6"}

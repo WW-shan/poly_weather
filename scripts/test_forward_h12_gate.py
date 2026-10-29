@@ -107,6 +107,13 @@ def test_verdict_parser_distinguishes_pass_and_fail():
     print('h12 gate verdict parsing              : OK')
 
 
+def test_verdict_parser_does_not_terminalize_stale_wait():
+    row = ('shadow_arm  134.8  250  2500  1.20  3.90  975.00  975.00'
+           '  1000  1.00  0  100.0%  WAIT (stale 3600s)')
+    assert g.verdict_from_output(row, 'shadow_arm', '120h') == 'UNDETERMINED'
+    print('h12 stale wait remains undetermined  : OK')
+
+
 def test_verdict_parser_accepts_carry_gate_drawdown_suffix():
     row = ('shadow_h12j100_8095      125.6    830   13,193   0.51   0.38'
            '    66.96  -242.18   2,561  368.75   1,872  95.1%  FAIL:equnit'
@@ -177,6 +184,7 @@ if __name__ == '__main__':
     test_lowonly_arm_uses_registered_floor_and_lag()
     test_cap1000_arm_uses_registered_floor_and_lag()
     test_verdict_parser_distinguishes_pass_and_fail()
+    test_verdict_parser_does_not_terminalize_stale_wait()
     test_band_command_uses_official_start()
     test_gate_marker_updates_remove_stale_opposite_result()
     print('FORWARD H12 GATE TESTS PASSED')

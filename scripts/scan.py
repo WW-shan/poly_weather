@@ -14,28 +14,54 @@ legs of every temperature bucket and measure the executable edge:
 
 Saves a timestamped snapshot under data/snapshots/.
 """
-import sys, os, json, time, random, statistics as st
-from concurrent.futures import ThreadPoolExecutor, as_completed
+import sys, os, json, time, random, math, statistics as st
+from concurrent.futures import (ThreadPoolExecutor, TimeoutError as FutureTimeout,
+                                as_completed)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from pmlib import fetch
+from pmlib import atomic_write_json, fetch
 
 GAMMA = "https://gamma-api.polymarket.com/events"
 CLOB  = "https://clob.polymarket.com"
 BATCH = 100
 
-def get_events(tag='weather', pages=6, force=False):
+def get_events(tag='weather', pages=6, force=False, strict=False):
     out, seen = [], set()
+    final_page_full = False
     for off in range(0, pages*100, 100):
         d = fetch(f"{GAMMA}?tag_slug={tag}&closed=false&limit=100&offset={off}"
                   f"&order=volume24hr&ascending=false", force=force)
-        if not d: break
+        if d is None:
+            if strict:
+                raise RuntimeError(f'event page fetch failed at offset {off}')
+            break
+        if not isinstance(d, list):
+            if strict:
+                raise RuntimeError(
+                    f'event page returned {type(d).__name__} at offset {off}')
+            break
+        if not d:
+            final_page_full = False
+            break
         for e in d:
             if e['slug'] not in seen:
                 seen.add(e['slug']); out.append(e)
-        if len(d) < 100: break
+        final_page_full = len(d) == 100
+        if not final_page_full: break
+    if strict and final_page_full:
+        off = pages * 100
+        d = fetch(f"{GAMMA}?tag_slug={tag}&closed=false&limit=100&offset={off}"
+                  f"&order=volume24hr&ascending=false", force=force)
+        if d is None:
+            raise RuntimeError(f'event page fetch failed at offset {off}')
+        if not isinstance(d, list):
+            raise RuntimeError(
+                f'event page returned {type(d).__name__} at offset {off}')
+        if d:
+            raise RuntimeError(f'event pagination truncated at offset {off}')
     return out
 
-def books(token_ids, budget=None, workers=1, stale_first=None, touch_stale=False):
+def books(token_ids, budget=None, workers=1, stale_first=None, touch_stale=False,
+          strict=False):
     """Fetch books in chunks.
 
     ``budget`` (seconds) bounds the whole pass: a wedged proxy must not turn a
@@ -62,11 +88,19 @@ def books(token_ids, budget=None, workers=1, stale_first=None, touch_stale=False
     def one(i, chunk):
         left = (budget - (time.monotonic() - t0)) if budget is not None else 30
         if budget is not None and left <= 0:
+            if strict:
+                raise RuntimeError('book snapshot incomplete: budget exhausted')
             return None
         d = fetch(f"{CLOB}/books", post=json.dumps([{'token_id': t} for t in chunk]),
                   out=f"/tmp/pm_books_{os.getpid()}_{i}.json", force=True,
                   timeout=max(1, min(10, left)),
                   tries=1 if budget is not None else 3)
+        if d is not None and not isinstance(d, list):
+            if strict:
+                raise RuntimeError(f'book chunk returned {type(d).__name__}')
+            d = None
+        if d is None and strict:
+            raise RuntimeError(f'book chunk fetch failed at index {i}')
         # A failed chunk must not monopolize the stale-first queue forever:
         # record the attempt so the next pass rotates it behind chunks that
         # have not been tried since.  Successful rows are still timestamped
@@ -78,20 +112,29 @@ def books(token_ids, budget=None, workers=1, stale_first=None, touch_stale=False
         return d
 
     if workers > 1 and budget is not None:
-        with ThreadPoolExecutor(max_workers=workers) as ex:
-            futs = [ex.submit(one, i, chunk) for i, chunk in enumerate(chunks)]
-            for fut in as_completed(futs):
-                if time.monotonic() - t0 > budget:
-                    break
+        ex = ThreadPoolExecutor(max_workers=workers)
+        futs = [ex.submit(one, i, chunk) for i, chunk in enumerate(chunks)]
+        timed_out = False
+        try:
+            timeout = max(0.0, budget - (time.monotonic() - t0))
+            for fut in as_completed(futs, timeout=timeout):
                 d = fut.result()
                 if d:
                     res.update({b['asset_id']: b for b in d})
+        except FutureTimeout:
+            timed_out = True
+        finally:
+            ex.shutdown(wait=False, cancel_futures=True)
+        if strict and timed_out:
+            raise RuntimeError('book snapshot incomplete: budget exhausted')
         return res
 
     for i, chunk in enumerate(chunks):
         if budget is not None:
             left = budget - (time.monotonic() - t0)
             if left <= 0:
+                if strict:
+                    raise RuntimeError('book snapshot incomplete: budget exhausted')
                 break
         else:
             left = 30
@@ -99,14 +142,27 @@ def books(token_ids, budget=None, workers=1, stale_first=None, touch_stale=False
         if d: res.update({b['asset_id']: b for b in d})
     return res
 
-def best(levels, side):
+def best(levels, side, strict=False):
     """levels = [{'price','size'}]; side='bid' -> highest price, 'ask' -> lowest."""
     if not levels: return (None, 0.0)
-    lv = sorted(levels, key=lambda x: float(x['price']), reverse=(side == 'bid'))
-    return float(lv[0]['price']), float(lv[0]['size'])
+    try:
+        lv = sorted(levels, key=lambda x: float(x['price']),
+                    reverse=(side == 'bid'))
+        price = float(lv[0]['price'])
+        size = float(lv[0]['size'])
+    except (KeyError, TypeError, ValueError, OverflowError) as exc:
+        if strict:
+            raise ValueError('invalid book level') from exc
+        return (None, 0.0)
+    if not (math.isfinite(price) and 0.0 <= price <= 1.0
+            and math.isfinite(size) and size >= 0.0):
+        if strict:
+            raise ValueError(f'invalid book level price={price!r} size={size!r}')
+        return (None, 0.0)
+    return price, size
 
-def scan():
-    evs = get_events()
+def scan(force=False):
+    evs = get_events(force=force, strict=True)
     todo = []            # (event, market, yes_token, no_token)
     for e in evs:
         for m in e.get('markets', []):
@@ -118,14 +174,14 @@ def scan():
             if len(tids) != 2: continue
             todo.append((e, m, tids[0], tids[1]))
     toks = [t for _,_,a,b in todo for t in (a,b)]
-    bk = books(toks)
+    bk = books(toks, strict=True)
     ts = int(time.time())
     rows = []
     for e, m, ty, tn in todo:
         by, bn = bk.get(ty), bk.get(tn)
         if not by or not bn: continue
-        yb, ybz = best(by['bids'], 'bid');  ya, yaz = best(by['asks'], 'ask')
-        nb, nbz = best(bn['bids'], 'bid');  na, naz = best(bn['asks'], 'ask')
+        yb, ybz = best(by['bids'], 'bid', strict=True);  ya, yaz = best(by['asks'], 'ask', strict=True)
+        nb, nbz = best(bn['bids'], 'bid', strict=True);  na, naz = best(bn['asks'], 'ask', strict=True)
         if None in (yb, ya, nb, na): continue
         rows.append(dict(
             ts=ts, event=e['slug'], bucket=m.get('groupItemTitle') or m['slug'],
@@ -142,10 +198,10 @@ def scan():
             rwd_min=m.get('rewardsMinSize'), rwd_spread=m.get('rewardsMaxSpread'),
             end=m.get('endDate'),
         ))
-    snap = dict(ts=ts, buckets=rows)
+    snap = dict(ts=ts, complete=True, buckets=rows)
     os.makedirs('data/snapshots', exist_ok=True)
     path = f"data/snapshots/snap_{ts}.json"
-    json.dump(snap, open(path, 'w'))
+    atomic_write_json(path, snap)
     return snap, path, len(evs), len(todo), len(bk)
 
 def report(snap, path, n_ev, n_mkt, n_book):

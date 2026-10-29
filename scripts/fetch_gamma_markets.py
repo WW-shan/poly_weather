@@ -75,13 +75,20 @@ def fetch_batch(ids, tries=3, timeout=45):
             last_shape = type(exc).__name__
         if isinstance(payload, list):
             got = {}
+            invalid = False
             for row in payload:
                 if not isinstance(row, dict):
                     continue
                 cond = str(row.get('conditionId') or '').strip().lower()
-                if cond in ids:
+                if cond not in ids:
+                    continue
+                try:
                     got[cond] = compact_market(row)
-            return got, [cond for cond in ids if cond not in got], None
+                except Exception:
+                    # One malformed market must not abort every other batch.
+                    invalid = True
+            return (got, [cond for cond in ids if cond not in got],
+                    'invalid_market' if invalid else None)
         last_shape = type(payload).__name__
         time.sleep(0.4 * (attempt + 1))
     return {}, list(ids), last_shape

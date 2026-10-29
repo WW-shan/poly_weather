@@ -20,6 +20,7 @@ import collections
 import datetime
 import heapq
 import json
+import math
 import os
 import sys
 import time
@@ -31,23 +32,59 @@ import fill_model as fm
 
 def load_window(days):
     since = time.time() - days * 86400
-    books = [b for b in fm.load_books() if b.get('ts', 0) >= since]
+    tape_end = since + days * 86400
+    books = [b for b in fm.load_books()
+             if since <= b.get('ts', 0) < tape_end]
     books = [b for b in books if 'highest-temperature' in (b.get('slug') or '')]
     keep = {b['cond'] for b in books}
     prints = [p for p in fm.load_prints('data/tape/gt.jsonl', 'data/tape/trades.jsonl')
-              if p.get('ts', 0) >= since and p.get('cond') in keep]
+              if since <= p.get('ts', 0) < tape_end and p.get('cond') in keep]
     return prints, books, keep, since
 
 
-def settled_map():
-    raw = json.load(open('data/settled_cache.json'))
-    return {c: bool(v.get('yes')) for c, v in raw.items()
-            if isinstance(v, dict) and 'yes' in v and 'no' in v}
+def _winner_bool(row):
+    if isinstance(row, bool):
+        return row
+    if (isinstance(row, dict)
+            and isinstance(row.get('yes'), bool)
+            and isinstance(row.get('no'), bool)
+            and row['yes'] != row['no']):
+        return bool(row['yes'])
+    return None
 
 
-def end_map():
+def settled_map(path='data/settled_cache.json'):
+    raw = json.load(open(path))
     out = {}
-    for line in open('data/tape/universe_hist.jsonl'):
+    for cond, row in raw.items():
+        winner = _winner_bool(row)
+        if winner is not None:
+            out[cond] = winner
+    return out
+
+
+def load_resolution_times(path):
+    raw = json.load(open(path))
+    if isinstance(raw, dict) and isinstance(raw.get('times'), dict):
+        raw = raw['times']
+    if not isinstance(raw, dict):
+        raise ValueError('resolution-times must be an object')
+    out = {}
+    for cond, value in raw.items():
+        if isinstance(value, dict):
+            value = value.get('closed_ts', value.get('ts'))
+        try:
+            ts = float(value)
+        except (TypeError, ValueError, OverflowError):
+            continue
+        if math.isfinite(ts) and ts > 0:
+            out[str(cond).lower()] = ts
+    return out
+
+
+def end_map(path='data/tape/universe_hist.jsonl'):
+    out = {}
+    for line in open(path):
         try:
             d = json.loads(line)
         except Exception:
@@ -57,22 +94,38 @@ def end_map():
             if not c or not e or c in out:
                 continue
             try:
-                out[c] = datetime.datetime.strptime(
-                    e, '%Y-%m-%dT%H:%M:%SZ').replace(
-                    tzinfo=datetime.timezone.utc).timestamp()
+                text = str(e).strip()
+                if len(text) == 10:
+                    parsed = datetime.datetime.strptime(text, '%Y-%m-%d')
+                    parsed = parsed.replace(tzinfo=datetime.timezone.utc)
+                else:
+                    parsed = datetime.datetime.fromisoformat(
+                        text.replace('Z', '+00:00'))
+                    if parsed.tzinfo is None:
+                        parsed = parsed.replace(tzinfo=datetime.timezone.utc)
+                out[c] = parsed.timestamp()
             except Exception:
                 pass
     return out
 
 
-def mark_map(books):
+def mark_map(books, tape_end=None):
     return {b['cond']: ((float(b['yes_bid']) + float(b['yes_ask'])) / 2.0,
                         (float(b['no_bid']) + float(b['no_ask'])) / 2.0)
-            for b in books}
+            for b in books
+            if tape_end is None or float(b.get('ts', 0)) < float(tape_end)}
 
 
 def simulate(fills_by_leg, settled, ends, marks, size, pair_cap, exposure,
-             min_yes_mid, tape_end):
+             min_yes_mid, tape_end, settle_grace=3600.0, resolution_times=None):
+    try:
+        settle_grace = float(settle_grace)
+    except (TypeError, ValueError, OverflowError):
+        raise ValueError('settle_grace must be numeric')
+    if not math.isfinite(settle_grace) or settle_grace < 0:
+        raise ValueError('settle_grace must be finite and >= 0')
+    resolution_times = (None if resolution_times is None
+                        else dict(resolution_times))
     events = []
     for (cond, leg), rows in fills_by_leg.items():
         for ts, px, sz in rows:
@@ -98,10 +151,11 @@ def simulate(fills_by_leg, settled, ends, marks, size, pair_cap, exposure,
         if qy <= 1e-9 and qn <= 1e-9:
             return
         cost = p['yc'] + p['nc']
-        if cond not in settled:
+        if cond not in settled or _winner_bool(settled[cond]) is None:
             return
-        payout = qy if settled[cond] else 0.0
-        payout += 0.0 if settled[cond] else qn
+        winner = _winner_bool(settled[cond])
+        payout = qy if winner else 0.0
+        payout += 0.0 if winner else qn
         settle_pnl += payout - cost
         settled_sh += qy + qn
         settled_cost += cost
@@ -112,6 +166,9 @@ def simulate(fills_by_leg, settled, ends, marks, size, pair_cap, exposure,
         while due and due[0][0] <= ts:
             _, c = heapq.heappop(due)
             settle_cond(c)
+        end = ends.get(cond)
+        if end is not None and float(ts) >= float(end):
+            continue
         if qty <= 0:
             continue
         p = inv[cond]
@@ -129,7 +186,17 @@ def simulate(fills_by_leg, settled, ends, marks, size, pair_cap, exposure,
             p['_due'] = True
             e = ends.get(cond)
             if e:
-                heapq.heappush(due, (e, cond))
+                rt = (resolution_times.get(cond,
+                                            resolution_times.get(str(cond).lower()))
+                      if resolution_times is not None else None)
+                if resolution_times is None:
+                    due_ts = float(e) + settle_grace
+                elif rt is not None:
+                    due_ts = float(rt)
+                else:
+                    due_ts = float('inf')
+                if math.isfinite(due_ts):
+                    heapq.heappush(due, (due_ts, cond))
         total_cost += qty * px
         buy_cost += qty * px
         buy_sh += qty
@@ -148,7 +215,15 @@ def simulate(fills_by_leg, settled, ends, marks, size, pair_cap, exposure,
             pairs += 1
     while due and due[0][0] <= tape_end:
         _, c = heapq.heappop(due)
-        settle_cond(c)
+        end = ends.get(c)
+        rt = (resolution_times.get(c, resolution_times.get(str(c).lower()))
+              if resolution_times is not None else None)
+        eligible = (float(rt) <= float(tape_end) if resolution_times is not None
+                    and rt is not None
+                    else resolution_times is None and end is not None
+                    and float(end) + settle_grace <= float(tape_end))
+        if eligible:
+            settle_cond(c)
     residual_sh = residual_cost = 0.0
     unknown_sh = unknown_cost = 0.0
     for cond, p in inv.items():
@@ -172,7 +247,8 @@ def simulate(fills_by_leg, settled, ends, marks, size, pair_cap, exposure,
                 settled_sh=settled_sh, settled_cost=settled_cost)
 
 
-def run_config(prints, books, amap, since, min_yes_mid, args, ends, marks):
+def run_config(prints, books, amap, since, min_yes_mid, args, ends, marks,
+               settle_grace=3600.0, resolution_times=None):
     cfg = dict(mid_tol=0.02, min_mid=0.03, max_mid=0.97, max_spread=0.15,
                min_leg_price=0.0, max_leg_price=1.0,
                min_yes_mid=min_yes_mid, max_yes_mid=0.97)
@@ -186,7 +262,9 @@ def run_config(prints, books, amap, since, min_yes_mid, args, ends, marks):
         label = 'cap' if cap <= 1.0 else 'nocap'
         out[label] = simulate(r['fills_by_leg'], settled, ends, marks, args.size,
                               cap, args.exposure, min_yes_mid,
-                              since + args.days * 86400)
+                                  since + args.days * 86400,
+                                  settle_grace=settle_grace,
+                                  resolution_times=resolution_times)
     out['r'] = r
     return out
 
@@ -197,15 +275,22 @@ def main():
     ap.add_argument('--size', type=float, default=5.0)
     ap.add_argument('--pair-cap', type=float, default=0.99)
     ap.add_argument('--exposure', type=float, default=8000.0)
+    ap.add_argument('--settle-grace', type=float, default=3600.0)
+    ap.add_argument('--resolution-times', default=None)
     a = ap.parse_args()
     prints, books, keep, since = load_window(a.days)
     amap = fm.asset_map()
     ends = end_map()
-    marks = mark_map(books)
+    tape_end = since + a.days * 86400
+    marks = mark_map(books, tape_end=tape_end)
+    resolution_times = (load_resolution_times(a.resolution_times)
+                        if a.resolution_times else None)
     print(f'tape: {len(prints):,} prints, {len(books):,} books, {len(keep):,} highest conds, '
           f'{a.days:.2f}d')
     for name, floor in (('h8s5', 0.0), ('h8s5y10', 0.10)):
-        res = run_config(prints, books, amap, since, floor, a, ends, marks)
+        res = run_config(prints, books, amap, since, floor, a, ends, marks,
+                         settle_grace=a.settle_grace,
+                         resolution_times=resolution_times)
         if not res:
             print(name, 'no fills')
             continue

@@ -25,13 +25,70 @@ restored and the script exits non-zero.
 
 Exit code 0 iff no real mismatch remains.
 """
-import argparse, json, os, shutil, sys, time
+import argparse, json, math, os, shutil, sys, time
 from collections import defaultdict
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import pmlib
 
 TOL = 1e-3
+
+
+def _finite(value, label, minimum=None):
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError(f'{label} is not numeric')
+    if not math.isfinite(float(value)):
+        raise ValueError(f'{label} is not finite')
+    if minimum is not None and float(value) < minimum:
+        raise ValueError(f'{label} is below {minimum}')
+
+
+def _validate_event(e):
+    if not isinstance(e, dict):
+        raise ValueError('event row is not an object')
+    ev = e.get('ev')
+    if ev not in ('fill', 'merge', 'complete', 'flatten', 'settle'):
+        raise ValueError(f'event has invalid ev: {ev!r}')
+    _finite(e.get('ts'), 'event ts', minimum=0)
+    if not isinstance(e.get('cond'), str) or not e['cond']:
+        raise ValueError('event cond is missing')
+    if ev == 'fill':
+        if e.get('leg') not in ('yes', 'no'):
+            raise ValueError('fill leg is invalid')
+        _finite(e.get('size'), 'fill size', minimum=0)
+        _finite(e.get('price'), 'fill price', minimum=0)
+        if float(e['price']) > 1.0:
+            raise ValueError('fill price exceeds 1')
+    elif ev == 'merge':
+        _finite(e.get('size'), 'merge size', minimum=0)
+        for key in ('yes_avg', 'no_avg', 'gain'):
+            if key in e and e[key] is not None:
+                _finite(e[key], f'merge {key}')
+    elif ev in ('complete', 'flatten'):
+        if e.get('leg') not in ('yes', 'no'):
+            raise ValueError(f'{ev} leg is invalid')
+        _finite(e.get('size'), f'{ev} size', minimum=0)
+        _finite(e.get('price'), f'{ev} price', minimum=0)
+        if float(e['price']) > 1.0:
+            raise ValueError(f'{ev} price exceeds 1')
+    else:
+        _finite(e.get('yes', 0), 'settle yes', minimum=0)
+        _finite(e.get('no', 0), 'settle no', minimum=0)
+        _finite(e.get('payout', 0), 'settle payout', minimum=0)
+
+
+def _validate_positions(st):
+    positions = st.get('positions', {})
+    if positions is None:
+        positions = {}
+    if not isinstance(positions, dict):
+        raise ValueError('state positions is not an object')
+    for cond, pos in positions.items():
+        if not isinstance(cond, str) or not cond or not isinstance(pos, dict):
+            raise ValueError('state position entry is invalid')
+        for key in ('yes', 'no', 'yes_cost', 'no_cost'):
+            _finite(pos.get(key, 0), f'position {cond} {key}', minimum=-TOL)
+    return positions
 
 def load_events(path, return_bad=False):
     """Read events; return malformed complete lines separately.
@@ -52,6 +109,7 @@ def load_events(path, return_bad=False):
             value = pmlib._loads_strict(raw.decode('utf-8'))
             if not isinstance(value, dict):
                 raise ValueError('event row is not an object')
+            _validate_event(value)
             out.append(value)
         except Exception as e:
             if i == len(lines) and not raw.endswith(b'\n'):
@@ -63,6 +121,7 @@ def replay(events, since):
     """Per-condition leg totals from the event log."""
     pos = defaultdict(lambda: dict(yes=0.0, no=0.0))
     for e in events:
+        _validate_event(e)
         if e.get('ts', 0) < since:
             continue
         c = e.get('cond')
@@ -107,13 +166,14 @@ def audit_dir(d, since=None, tol=TOL, verbose=True):
         raise ValueError(f'{state_path}: state root is not an object')
     events, bad_events = load_events(events_path, return_bad=True)
     anchor = since if since is not None else int(st.get('started', 0))
+    positions = _validate_positions(st)
     pos = replay(events, anchor)
     dups = dup_groups(events, anchor)
 
     real, rounding, stale = [], [], []
-    conds = set(st.get('positions', {})) | set(pos)
+    conds = set(positions) | set(pos)
     for c in sorted(conds):
-        s = st.get('positions', {}).get(c, dict(yes=0.0, no=0.0))
+        s = positions.get(c, dict(yes=0.0, no=0.0))
         r = pos.get(c, dict(yes=0.0, no=0.0))
         held = (s.get('yes', 0) > 1e-9 or s.get('no', 0) > 1e-9)
         dy, dn = r['yes'] - s.get('yes', 0), r['no'] - s.get('no', 0)
@@ -187,10 +247,20 @@ def prune_dups(res):
         return len(res['real']) + len(res['stale'])
     bak = os.path.join(d, 'events.jsonl.bak_%d' % int(time.time()))
     shutil.copy2(os.path.join(d, 'events.jsonl'), bak)
-    with open(os.path.join(d, 'events.jsonl'), 'w') as fh:
-        for e in events:
-            if id(e) not in drop:
-                fh.write(json.dumps(e) + '\n')
+    events_path = os.path.join(d, 'events.jsonl')
+    tmp = f'{events_path}.{os.getpid()}.tmp'
+    try:
+        with open(tmp, 'w') as fh:
+            for e in events:
+                if id(e) not in drop:
+                    fh.write(json.dumps(e) + '\n')
+        os.replace(tmp, events_path)
+    except Exception:
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+        raise
     after = audit_dir(d, since=anchor, verbose=False)
     if after['real'] or after['stale']:
         shutil.copy2(bak, os.path.join(d, 'events.jsonl'))
@@ -211,10 +281,13 @@ def main():
     ap.add_argument('--json', default=None, help='also write the summary here')
     a = ap.parse_args()
     dirs = a.state_dir or ['data/shadow', 'data/shadow_vg']
-    dirs = [d for d in dirs if os.path.exists(os.path.join(d, 'state.json'))]
     fails = 0
     summary = {}
     for d in dirs:
+        if not os.path.exists(os.path.join(d, 'state.json')):
+            print(f'{d}: state.json missing; refusing to skip the requested ledger')
+            fails += 1
+            continue
         res = audit_dir(d, since=a.since, tol=a.tol)
         if a.prune_dups and not res['bad_events'] and (res['real'] or res['stale']):
             fails += prune_dups(res)
@@ -224,7 +297,8 @@ def main():
                           rounding=len(res['rounding']), dups=len(res['dups']),
                           bad_events=len(res['bad_events']), anchor=res['anchor'])
     if a.json:
-        json.dump(dict(ts=int(time.time()), summary=summary), open(a.json, 'w'), indent=1)
+        pmlib.atomic_write_json(
+            a.json, dict(ts=int(time.time()), summary=summary))
     print("ledger audit:", "OK" if fails == 0 else f"{fails} unresolved mismatch(es)")
     return 0 if fails == 0 else 1
 

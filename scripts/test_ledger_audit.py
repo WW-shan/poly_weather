@@ -11,9 +11,33 @@ Synthetic ledgers in a temp dir (never touches production files):
 Run: python3 scripts/test_ledger_audit.py
 """
 import json, os, sys, tempfile
+import pytest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import ledger_audit as la
+
+
+def test_load_events_rejects_invalid_event_schema(tmp_path):
+    path = tmp_path / 'events.jsonl'
+    path.write_text('\n'.join([
+        json.dumps(dict(ev='fill', ts=1, cond='c', leg='up', size=1, price=0.5)),
+        json.dumps(dict(ev='fill', ts='bad', cond='c', leg='yes', size=1, price=0.5)),
+        json.dumps(dict(ev='unknown', ts=1, cond='c')),
+        json.dumps(dict(ev='complete', ts=1, cond='c', leg='no', size=1)),
+    ]) + '\n')
+    events, bad = la.load_events(str(path), return_bad=True)
+    assert events == []
+    assert len(bad) == 4, bad
+
+
+def test_replay_and_audit_reject_invalid_state_schema(tmp_path):
+    with pytest.raises(ValueError, match='fill'):
+        la.replay([dict(ev='fill', ts=1, cond='c', leg='yes')], 0)
+    (tmp_path / 'state.json').write_text(json.dumps(dict(
+        started=0, positions=[dict(yes=1, no=0)])))
+    (tmp_path / 'events.jsonl').write_text('')
+    with pytest.raises(ValueError, match='positions'):
+        la.audit_dir(str(tmp_path), verbose=False)
 
 
 def test_strict_event_and_state_parsing():

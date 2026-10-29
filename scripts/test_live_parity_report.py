@@ -166,5 +166,16 @@ def test_realized_summary_honors_since_boundary():
         assert since_rows['settlement_count'] == 1
 
 
+def test_strict_cash_requires_wallet_cash_balance_parity(monkeypatch):
+    monkeypatch.setattr(lpr, 'compare', lambda *a, **k: dict(
+        strict_ok=True,
+        cash_parity=dict(ok=True),
+        cash_balance_parity=dict(ok=False),
+    ))
+
+    assert lpr.main(['--ledger', 'unused', '--state-dir', 'unused',
+                     '--strict-cash']) == 2
+
+
 if __name__ == '__main__':
     raise SystemExit(__import__('pytest').main([__file__, '-q']))

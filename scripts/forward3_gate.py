@@ -43,6 +43,12 @@ def gate_cmd(state_dir, since):
             '--min-buy', '2000']
 
 
+def write_result_marker(out_dir, name, stage, verdict, output_path, start):
+    """Write one terminal result while removing the stale opposite marker."""
+    return h12.write_terminal_marker(out_dir, name, stage, verdict,
+                                     output_path, start)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument('--start-file', default='data/forward3/start.json')
@@ -87,12 +93,10 @@ def main(argv=None):
             verdict = h12.verdict_from_output(
                 open(out, encoding='utf-8').read(), name, stage)
             if verdict == 'PASS':
-                open(h12.marker_paths(out_dir, name, stage)[0], 'w').write(
-                    f'PASS\n{out}\n')
+                write_result_marker(out_dir, name, stage, verdict, out, since)
                 print(f'  {stage}: PASS; wrote {out}')
             elif verdict.startswith('FAIL:'):
-                open(h12.marker_paths(out_dir, name, stage)[1], 'w').write(
-                    f'{verdict}\n{out}\n')
+                write_result_marker(out_dir, name, stage, verdict, out, since)
                 print(f'  {stage}: {verdict}; wrote {out}')
                 rc = 1
             else:

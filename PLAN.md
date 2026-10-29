@@ -3471,3 +3471,66 @@ paper config、conclusion 与 supervision 全部 PASS。`gate_watch` PID 15760
 
 **先修 gate，再补结算，再等前向；在此之前继续 paper，不上真钱、不上杠杆、
 不因单笔成交调参。**
+
+### 9. 2026-10-29 21:xx CST 四层代码审计收口（当前有效）
+
+**范围：** 数据采集、回测、研究/结算、实盘链路；以当前工作区代码为准，不把
+历史报告中的 PASS 当作本次验证。
+
+**已完成的代码级收口：**
+
+- 数据采集：Gamma/CLOB 分页与预算 strict fail-closed；事件/盘口/天气/缓存/
+  universe 原子写；天气完整性与 pyes ledger 跨进程锁；capture/tape/coverage
+  的 wallet、分页、时间窗口和 schema 检查。
+- 回测：双 tape 权威去重、经济时间排序、窗口内 settle/flatten、tape_end、
+  grace/resolution、单边日期并集、coverage 完整经济 key、gate 新鲜度与 marker
+  互斥、双边/零 payout 不猜 winner。
+- 研究/结算：payload 校验与 `min_eq_mkt`、严格 winner、missing/invalid end、
+  prereg 未登记文件、finalize rc、重复 cohort、同日路径、fill coverage、
+  ledger schema、分页和原子写。
+- 实盘：空撤单列表/共享钱包手工单隔离、accepted inflight 身份、持仓分页与
+  消失守卫、unknown cost fail-closed、merge/redeem 预提交 pending、ambiguous
+  guard 与 read-failure provenance、strict cash/book 顺序、pending 交易身份、
+  原子 ledger/marker 和 fail-closed audit。
+
+**验证（当前工作区）：**
+
+- `python3 -m pytest -q scripts`：**1108 passed**；
+- `python3 -m compileall -q scripts`：通过；
+- `bash -n deploy/preflight.sh`：通过；
+- `git diff --check`：通过；
+- `live_combined.py --profile cap1000_atcap3c --show-config`：0 off-grid /
+  undersized / price-snapped，budget/event cap 通过；
+- `final_audit.py --symmetric-only`（沙箱）：batches、coverage、acceptance、
+  criterion 1、batch deltas、verdict rule、prereg、ledger、fills（含
+  b250_atcap3c live arm）、B replay、arms、frozen profile、paper config、
+  conclusion 均 PASS；仅 **120h gate 未到期**，以及沙箱不可见进程/不可达
+  CLOB 导致 supervision/CLOB 检查失败。非沙箱环境需复跑这两项。
+- 手工进程核对：52/53 个 `.pids` 条目存活；42 个托管 shadow + 1 个已知未托管
+  旧研究臂存活，所有 shadow heartbeat < 300s；`oos_watch` 已按 done marker
+  正常停止；LaunchAgent watchdog running（PID 61459）。
+
+**历史 marker 迁移：** 10-14、10-16、10-17、10-18 原 `.done.json` 缺
+`final` 字段；在确认各自 `n_resolved == n_open`，且 10-16/17/18 原报告已有
+`ACCEPTED (6/6)` 后，写入 `final=true` 并记录 `finalized_from` 来源。10-15
+保持此前重跑后的 final 证据。
+
+**仍未闭合/架构性残余（不得声称绝对零 bug）：**
+
+- `scan.books()` 已启动的 Python 线程无法安全强杀；strict 调用会 fail closed，
+  但超时后线程可能短暂继续。
+- METAR 拉取失败时天气模型仍会回退到网格 forecast；这是既有设计，不是完全
+  fail-closed。
+- capture audit 只能以 wallet 作为稳定跨源 key；tape 未持久化 trade/transaction
+  id 时，同钱包同秒完全同价同量成交仍可能被合并。
+- 若 Gamma/CLOB 返回合法但业务上不完整的空页/缺盘口，传输层无法证明其真实
+  完整性；已对错误、分页截断、NaN、缺失条件 fail closed。
+- 实盘仍有架构性残余：共享钱包人工操作、SDK 私有 API 漂移、进程外手工写
+  ledger、API 可见性滞后和链上最终性无法由本地代码完全消除；必须继续以
+  guard/对账和最小规模 smoke 运行。
+- Task 3 仍需等待 120h：b250 **2026-11-01 23:26:42 CST**、lowonly
+  **2026-11-03 00:09:56 CST**、cap1000 **2026-11-03 01:41:30 CST**。
+- Task 5 仍缺 `PRIVATE_KEY` / `POLY_FUNDER` 和人工授权；不得启动真钱。
+
+**当前决策：NO-GO。** 继续 paper/shadow，不上真钱、不上杠杆、不降低
+120h/30d/coverage/acceptance/maxDD 门槛；不 push。

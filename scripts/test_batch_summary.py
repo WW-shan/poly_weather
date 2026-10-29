@@ -208,10 +208,10 @@ def main():
         for arm, evs in (('a', [
                 dict(ev='fill', ts=10, print_ts=100, cond='0x1', leg='yes', size=5.0, price=0.5),
                 dict(ev='fill', ts=11, print_ts=100, cond='0x1', leg='yes', size=5.0, price=0.5),
-                dict(ev='settle', ts=20, cond='0x1', yes=10.0, no=0.0, payout=10.0)]),
+                dict(ev='settle', ts=200, cond='0x1', yes=10.0, no=0.0, payout=10.0)]),
                 ('b', [
                 dict(ev='fill', ts=12, print_ts=200, cond='0x2', leg='yes', size=1.0, price=0.4),
-                dict(ev='settle', ts=21, cond='0x2', yes=1.0, no=0.0, payout=0.0)])):
+                dict(ev='settle', ts=201, cond='0x2', yes=1.0, no=0.0, payout=0.0)])):
             d = os.path.join(td, arm); os.makedirs(d)
             _json.dump(dict(started=0), open(os.path.join(d, 'state.json'), 'w'))
             with open(os.path.join(d, 'events.jsonl'), 'w') as fh:
@@ -319,3 +319,116 @@ def main():
 
 if __name__ == '__main__':
     main()
+
+
+def test_load_batches_marks_terminal_marker_requirements(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    os.makedirs('data')
+    for tag, final, n_res, n_open in (
+            ('2026-10-15', False, 167, 186),
+            ('2026-10-16', True, 203, 203),
+            ('2026-10-17', True, 167, 186),
+            ('2026-10-18', None, 203, 203)):
+        report = f'data/post_settle_{tag}.txt'
+        open(report, 'w').write('POST-SETTLEMENT VERDICT\nend of report\n')
+        open(f'data/post_settle_{tag}.done', 'w').write('now\n')
+        meta = dict(cohort=f'{tag}T12:00:00Z',
+                    n_resolved=n_res, n_open=n_open)
+        if final is not None:
+            meta['final'] = final
+        json.dump(meta, open(f'data/post_settle_{tag}.done.json', 'w'))
+    rows = {r['cohort']: r for r in bs.load_batches()}
+    assert rows['2026-10-15T12:00:00Z']['marker_terminal'] is False
+    assert rows['2026-10-16T12:00:00Z']['marker_terminal'] is True
+    assert rows['2026-10-17T12:00:00Z']['marker_terminal'] is False
+    assert rows['2026-10-18T12:00:00Z']['marker_terminal'] is False
+
+
+def test_final_gate_rejects_nonterminal_marker():
+    rows = [dict(cohort=f'x{i}', accept='6/6', c1_verdict='MARKET BETTER',
+                 c1_t=0.0, coverage_pct=100.0, batch_delta=10.0,
+                 marker_terminal=False) for i in range(6)]
+    ok, why = bs.final_gate(rows)
+    assert not ok and 'non-terminal' in why, (ok, why)
+
+
+def test_conclusion_ready_rejects_nonterminal_marker():
+    rows = [row(chr(ord('a') + i)) for i in range(4)]
+    rows[-1]['marker_terminal'] = False
+    ok, why = bs.conclusion_ready(rows)
+    assert not ok and 'non-terminal' in why, (ok, why)
+
+
+def test_parse_report_ignores_in_chain_acceptance():
+    text = '''$ python3 scripts/verdict_check.py --in-chain --cohort X --report X
+  [ok  ] 1 done & tail     skipped in-chain
+ACCEPTED (6/6 acceptance nodes)
+$ python3 scripts/verdict_check.py --cohort X
+  [FAIL] 1 done & tail     missing
+NOT ACCEPTED (1 failing node(s))
+end of report
+'''
+    assert bs.parse_report(text).get('accept') == 'no'
+
+
+def test_parse_report_uses_explicit_final_acceptance():
+    text = '''$ python3 scripts/verdict_check.py --in-chain --cohort X --report X
+ACCEPTED (6/6 acceptance nodes)
+FINAL ACCEPTANCE: NOT ACCEPTED (1 failing node(s))
+end of report
+'''
+    assert bs.parse_report(text).get('accept') == 'no'
+
+
+def test_parse_report_accepts_last_post_hoc_acceptance_without_dollar_boundary():
+    text = '''$ python3 scripts/verdict_check.py --in-chain --cohort X --report X
+ACCEPTED (6/6 acceptance nodes)
+(in-chain self-check: node 1 runs post-hoc on the .done marker)
+ACCEPTED (6/6 acceptance nodes)
+end of report
+'''
+    assert bs.parse_report(text).get('accept') == '6/6'
+
+
+def test_parse_report_rejects_lone_in_chain_acceptance():
+    text = '''$ python3 scripts/verdict_check.py --in-chain --cohort X --report X
+  [ok  ] 1 done & tail     skipped in-chain
+ACCEPTED (6/6 acceptance nodes)
+end of report
+'''
+    assert bs.parse_report(text).get('accept') == 'no'
+
+
+def test_gates_reject_duplicate_cohorts():
+    rows = [row(chr(ord('a') + i)) for i in range(4)]
+    rows[-1]['cohort'] = rows[0]['cohort']
+    assert bs.duplicate_cohorts(rows) == [rows[0]['cohort']]
+    ok, why = bs.conclusion_ready(rows)
+    assert not ok and 'duplicate cohort' in why, (ok, why)
+
+    six = [dict(cohort=f'x{i}', accept='6/6', c1_verdict='MARKET BETTER',
+                c1_t=0.0, coverage_pct=100.0, batch_delta=10.0)
+           for i in range(6)]
+    six[-1]['cohort'] = six[0]['cohort']
+    ok, why = bs.final_gate(six)
+    assert not ok and 'duplicate cohort' in why, (ok, why)
+
+
+def test_main_json_preserves_marker_coverage(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    os.makedirs('data')
+    tag = '2026-10-15'
+    txt = f'data/post_settle_{tag}.txt'
+    open(txt, 'w').write('POST-SETTLEMENT VERDICT\nend of report\n')
+    open(txt[:-4] + '.done', 'w').write('now\n')
+    json.dump(dict(cohort=tag + 'T12:00:00Z', final=False,
+                   n_resolved=167, n_open=186),
+              open(txt[:-4] + '.done.json', 'w'))
+    monkeypatch.setattr(bs, 'cohort_batch_pnl', lambda _c: (1.0, 0.0))
+    monkeypatch.setattr(bs, 'cohort_coverage', lambda _c: (186, 186))
+    monkeypatch.setattr(bs, 'live_cumulative', lambda _c, _a: 0.0)
+    monkeypatch.setattr(sys, 'argv', ['batch_summary.py', '--json',
+                                     'data/summary.json'])
+    bs.main()
+    row = json.load(open('data/summary.json'))['batches'][0]
+    assert row['coverage_resolved'] == 167 and row['coverage_total'] == 186, row

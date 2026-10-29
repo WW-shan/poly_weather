@@ -145,9 +145,16 @@ def _iter_jsonl(path, on_bad=None):
                 value = pmlib._loads_strict(raw.decode('utf-8'))
             except Exception as exc:
                 # A writer may append a torn final line between our read and
-                # the next poll.  Tolerate only that exact in-flight case.
-                if not raw.endswith(b'\n') and not fh.peek(1):
-                    continue
+                # the next poll.  Tolerate only that exact in-flight case; an
+                # old, static torn line is corruption and must be counted.
+                torn = not raw.endswith(b'\n') and not fh.peek(1)
+                if torn:
+                    try:
+                        age = time.time() - os.path.getmtime(path)
+                    except OSError:
+                        age = 0.0
+                    if age <= 60.0:
+                        continue
                 if on_bad is not None:
                     on_bad(lineno, exc)
                     continue
@@ -186,6 +193,10 @@ def scan_trade_tape(path, amap, label):
     try:
         for lineno, t in _iter_jsonl(path, on_bad=bad_line):
             out['rows'] += 1
+            if not isinstance(t, dict):
+                out['invalid_fields'] += 1
+                _bad(out['bad'], f'{path}:{lineno}', 'row is not an object')
+                continue
             try:
                 ts = int(t.get('ts') or t.get('timestamp') or 0)
                 cond = str(t.get('cond') or t.get('conditionId') or '')
@@ -246,6 +257,10 @@ def scan_universe_hist(path=UNIVERSE_HIST):
     try:
         for lineno, snap in _iter_jsonl(path, on_bad=bad_line):
             out['snapshots'] += 1
+            if not isinstance(snap, dict):
+                out['bad_ts'] += 1
+                _bad(out['bad'], f'{path}:{lineno}', 'snapshot is not an object')
+                continue
             try:
                 ts = int(snap.get('ts'))
                 rows = snap.get('rows')
@@ -331,6 +346,10 @@ def scan_books(path=BOOKS):
         rows_iter = _iter_jsonl(path, on_bad=bad_line)
         for lineno, b in rows_iter:
             out['rows'] += 1
+            if not isinstance(b, dict):
+                out['invalid_prices'] += 1
+                _bad(out['bad'], f'{path}:{lineno}', 'row is not an object')
+                continue
             try:
                 cond = str(b.get('cond') or '')
                 ts = int(b.get('ts'))

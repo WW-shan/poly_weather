@@ -17,12 +17,13 @@ the reviewable artifact.  Marker = the draft file's existence (--force redo).
 Run: python3 scripts/finalize_watch.py --once
      python3 scripts/finalize_watch.py --watch --interval 1200 --minutes 1440
 """
-import os, sys, json, time, glob, subprocess, argparse
+import os, sys, json, re, time, glob, subprocess, argparse
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.chdir(ROOT)
 sys.path.insert(0, os.path.join(ROOT, 'scripts'))
 import batch_summary as bs  # noqa: E402  (parse_report reuse; import-safe)
+import pmlib  # noqa: E402
 
 BRANCH_SYM = (
     "**对称胜分支(预注册)**:与已判批次同向 → 累计方向;当 `batch_summary.py` "
@@ -47,7 +48,7 @@ def load_done_meta(base):
     if not os.path.exists(p):
         return {}
     try:
-        meta = json.load(open(p))
+        meta = pmlib.load_json_strict(p)
     except Exception:
         return None
     if not isinstance(meta, dict) or not meta.get('cohort'):
@@ -89,6 +90,29 @@ def run(cmd, timeout=1200):
         return 1, f"(failed to run {cmd}: {e})"
 
 
+def snapshot_path(cohort, day=None):
+    """Per-cohort snapshot path so same-day finalizations cannot overwrite."""
+    day = day or time.strftime('%Y-%m-%d')
+    safe = re.sub(r'[^A-Za-z0-9_.-]+', '_', str(cohort)).strip('_')
+    return f'data/snapshots/batch_summary_{day}_{safe}.json'
+
+
+def atomic_write_text(path, text):
+    parent = os.path.dirname(os.path.abspath(path))
+    os.makedirs(parent, exist_ok=True)
+    tmp = f'{path}.{os.getpid()}.tmp'
+    try:
+        with open(tmp, 'w', encoding='utf-8') as fh:
+            fh.write(text)
+        os.replace(tmp, path)
+    except Exception:
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+        raise
+
+
 def choose_branch(r):
     """Mechanical branch pick from the BATCH's own delta.
 
@@ -128,11 +152,27 @@ def compose_draft(tag, txt, r, meta, bs_out, acc_out, prev_out, now):
     br_key, br_text = choose_branch(r)
     acc = r.get('accept', 'no')
     try:
-        res, tot = bs.cohort_coverage(cohort)
-        cov = f"{res}/{tot} ({100.0 * res / tot:.1f}%)" if tot else '(no positions)'
-    except Exception as e:
-        res = tot = None
-        cov = f'(unavailable: {type(e).__name__})'
+        marker_res = int(meta.get('n_resolved'))
+        marker_tot = int(meta.get('n_open'))
+    except (TypeError, ValueError):
+        marker_res = marker_tot = None
+    marker_complete = (marker_res is not None and marker_tot is not None
+                       and marker_tot > 0)
+    if marker_complete:
+        # The draft must describe the batch at report time, not today's state:
+        # an 80% report whose remaining positions settled later is still an
+        # 80% report and must not be presented as a terminal 100% result.
+        res, tot = marker_res, marker_tot
+        cov = f"{res}/{tot} ({100.0 * res / tot:.1f}%)"
+    else:
+        try:
+            res, tot = bs.cohort_coverage(cohort)
+            cov = f"{res}/{tot} ({100.0 * res / tot:.1f}%)" if tot else '(no positions)'
+        except Exception as e:
+            res = tot = None
+            cov = f'(unavailable: {type(e).__name__})'
+    terminal = (meta.get('final') is True and marker_complete
+                and marker_res == marker_tot)
     cap = (f"{r.get('cap_sym_pct')}% vs {r.get('cap_vg_pct')}% → "
            f"{r.get('cap_verdict')}" if 'cap_sym_pct' in r else '(缺失)')
     c1 = (f"n={r.get('c1_n')}, model {r.get('c1_model')}, market {r.get('c1_market')}, "
@@ -145,11 +185,17 @@ def compose_draft(tag, txt, r, meta, bs_out, acc_out, prev_out, now):
     A(f"- cohort: `{meta.get('cohort', '?')}` / report: `{txt}` / generated: {now}")
     A(f"- .done.json: n_resolved={meta.get('n_resolved')} "
       f"n_open={meta.get('n_open')} (写 .done 时刻)")
-    A(f"- 当前结算覆盖: {cov}; **FINAL 需 100%**")
-    if res is not None and tot and res < tot:
-        A(f"> **WARNING: 还有 {tot - res} 个条件未结算;本批数值仍是暂定,"
-          f"不得写 FINAL。**")
-    A(f"- 本批验收(in-chain ACCEPTED): **{acc}**")
+    source = '.done.json' if marker_complete else 'current state (marker counts missing)'
+    A(f"- 报告时结算覆盖({source}): {cov}; "
+      f"**FINAL 需 100% (final=true 且 n_resolved==n_open)**")
+    if not terminal:
+        if res is not None and tot and res < tot:
+            A(f"> **WARNING: marker 仅 {res}/{tot},还有 {tot - res} 个条件未结算;"
+              f"本批数值仍是暂定,不得写 FINAL。**")
+        else:
+            A("> **WARNING: .done marker 不是终态(final=true 且 n_resolved==n_open);"
+              "本批数值仍是暂定,不得写 FINAL。**")
+    A(f"- 本批验收(最终 acceptance): **{acc}**")
     A("")
     A("## 1. CONCLUSION §2 骨架(自动填充值,逐项对照报告原文)")
     A(f"- [x] verdict_check: {acc}  (下方原始输出为准)")
@@ -219,17 +265,35 @@ def read_cohort_coverage(log='logs_post_settle.txt', since=''):
             if m:
                 out[m.group(1)] = dict(res=int(m.group(2)), tot=int(m.group(3)),
                                        pct=int(m.group(4)))
-    # The watch log line is frozen at report-trigger time.  For the status table,
-    # prefer the current local state markers so a settled batch does not keep
-    # showing its old 80% trigger coverage.
     for cohort in list(out):
+        tag = cohort[:10]
+        done = os.path.exists(f'data/post_settle_{tag}.done')
+        marker = {}
+        marker_path = f'data/post_settle_{tag}.done.json'
+        if os.path.exists(marker_path):
+            try:
+                marker = pmlib.load_json_strict(marker_path)
+            except Exception:
+                marker = {}
+        marker_ok = isinstance(marker, dict)
         try:
-            res, tot = bs.cohort_coverage(cohort)
-            if tot:
-                out[cohort].update(res=res, tot=tot,
-                                   pct=int(round(100.0 * res / tot)))
-        except Exception:
-            pass
+            res, tot = int(marker.get('n_resolved')), int(marker.get('n_open'))
+        except (TypeError, ValueError):
+            res = tot = None
+        if done and marker_ok and res is not None and tot and 0 <= res <= tot:
+            out[cohort].update(res=res, tot=tot,
+                               pct=int(round(100.0 * res / tot)),
+                               terminal=(marker.get('final') is True and res == tot))
+        elif not done:
+            try:
+                res, tot = bs.cohort_coverage(cohort)
+                if tot:
+                    out[cohort].update(res=res, tot=tot,
+                                       pct=int(round(100.0 * res / tot)))
+            except Exception:
+                pass
+        else:
+            out[cohort]['terminal'] = False
     for cohort, d in out.items():
         tag = cohort[:10]
         d['done'] = os.path.exists(f'data/post_settle_{tag}.done')
@@ -262,6 +326,8 @@ def compose_status(now, batch_out, cohorts, drafts, ready, why,
         d = cohorts[cohort]
         if not d.get('done'):
             flag = ''
+        elif d.get('terminal') is False:
+            flag = '  [.done ✓;nonterminal marker]'
         elif 'draft' in d:
             if d.get('folded'):
                 flag = '  [.done ✓;已折叠进结论]'
@@ -286,33 +352,36 @@ def write_status(since='2026-10-16'):
     try:
         r = _sp.run(['python3', 'scripts/batch_summary.py'], capture_output=True,
                     text=True, timeout=300)
+        rc = r.returncode
         out = r.stdout or ''
     except Exception as e:
         rc, out = 1, f'(batch_summary failed: {e})'
     lines = out.splitlines()
     m = [l for l in lines if l.startswith('CONCLUSION-READY')]
-    ready = bool(m) and 'YES' in m[0]
-    why = (m[0].split('--', 1)[1].strip() if m and '--' in m[0] else '?')
+    ready = rc == 0 and bool(m) and 'YES' in m[0]
+    why = (f'batch_summary rc={rc}' if rc else
+           (m[0].split('--', 1)[1].strip() if m and '--' in m[0] else '?'))
     sm = [l for l in lines if l.startswith('DEPLOYMENT-READY')]
-    sym_ready = bool(sm) and 'YES' in sm[0]
-    sym_why = (sm[0].split('--', 1)[1].strip() if sm and '--' in sm[0] else '?')
+    sym_ready = rc == 0 and bool(sm) and 'YES' in sm[0]
+    sym_why = (f'batch_summary rc={rc}' if rc else
+               (sm[0].split('--', 1)[1].strip() if sm and '--' in sm[0] else '?'))
     import glob as _g
     drafts = sorted(os.path.basename(f) for f in
                     _g.glob('data/finalize_*') if not f.endswith('STATUS.md'))
     text = compose_status(now, out, read_cohort_coverage(since=since), drafts,
                           ready, why, sym_ready, sym_why)
-    with open(STATUS_PATH, 'w') as fh:
-        fh.write(text)
-    json.dump(dict(ready=ready, reason=why,
-                   symmetric_ready=sym_ready, symmetric_reason=sym_why,
-                   scope='legacy-ab+symmetric-only',
-                   ts=time.strftime('%Y-%m-%d %H:%M:%S')),
-              open(READY_PATH, 'w'), indent=1)
+    atomic_write_text(STATUS_PATH, text)
+    pmlib.atomic_write_json(
+        READY_PATH,
+        dict(ready=ready, reason=why,
+             symmetric_ready=sym_ready, symmetric_reason=sym_why,
+             scope='legacy-ab+symmetric-only',
+             ts=time.strftime('%Y-%m-%d %H:%M:%S')))
     print(f'[{now}] status -> {STATUS_PATH} '
           f'(legacy A/B: {"YES" if ready else "no"}; '
           f'symmetric deployment: {"YES" if sym_ready else "no"})',
           flush=True)
-    return ready
+    return None if rc else ready
 
 
 def finalize_one(tag, txt, draft, now):
@@ -322,20 +391,17 @@ def finalize_one(tag, txt, draft, now):
         return 1, 1, 1
     r = bs.parse_report(open(txt).read())
     r['cohort'] = meta.get('cohort') or tag
-    day = time.strftime('%Y-%m-%d')
-    rc0, bs_out = run(['python3', 'scripts/batch_summary.py', '--json',
-                       f'data/snapshots/batch_summary_{day}.json'])
     cohort = meta.get('cohort') or (tag + 'T12:00:00Z')
+    rc0, bs_out = run(['python3', 'scripts/batch_summary.py', '--json',
+                       snapshot_path(cohort)])
     rc1, acc_out = run(['python3', 'scripts/verdict_check.py',
                         '--cohort', cohort], timeout=900)
     rc2, prev_out = run(['python3', 'scripts/cohort_preview.py',
                          '--cohort', cohort])
+    if rc0 != 0 or rc1 != 0 or rc2 != 0:
+        return rc0, rc1, rc2
     text = compose_draft(tag, txt, r, meta, bs_out, acc_out, prev_out, now)
-    if rc1 != 0:
-        text = (f"> **WARNING: blocking verdict_check rc={rc1} — 验收未过或出错,"
-                f"折叠前先查报告!**\n\n" + text)
-    with open(draft, 'w') as fh:
-        fh.write(text)
+    atomic_write_text(draft, text)
     return rc0, rc1, rc2
 
 
@@ -353,7 +419,8 @@ def main():
 
     print(f"[{time.strftime('%m-%d %H:%M:%S')}] finalize_watch up; since={a.since} "
           f"watch={a.watch} interval={int(a.interval)}s", flush=True)
-    write_status(since=a.since)
+    failed = False
+    failed = failed or write_status(since=a.since) is None
     t_end = time.time() + a.minutes * 60
     while True:
         now = time.strftime('%m-%d %H:%M:%S')
@@ -365,18 +432,21 @@ def main():
         for tag, txt, draft in todo:
             print(f"[{now}] finalizing {tag} -> {draft}", flush=True)
             rc0, rc1, rc2 = finalize_one(tag, txt, draft, now)
-            print(f"[{now}] {tag}: draft written (batch_summary rc={rc0}, "
-                  f"verdict_check rc={rc1}, preview rc={rc2})", flush=True)
+            ok = rc0 == 0 and rc1 == 0 and rc2 == 0
+            failed = failed or not ok
+            print(f"[{now}] {tag}: {'draft written' if ok else 'draft withheld'} "
+                  f"(batch_summary rc={rc0}, verdict_check rc={rc1}, "
+                  f"preview rc={rc2})", flush=True)
         if todo:
             a.force = False
-            write_status(since=a.since)
+            failed = failed or write_status(since=a.since) is None
         if not a.watch or a.once or time.time() > t_end:
             if not todo:
                 print(f"[{now}] nothing to finalize "
                       f"(waiting for post_settle .done; watch={a.watch})", flush=True)
             break
         time.sleep(a.interval)
-    return 0
+    return 1 if failed else 0
 
 
 if __name__ == '__main__':

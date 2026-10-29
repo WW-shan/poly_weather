@@ -45,6 +45,16 @@ def test_parse_end_is_independent_of_dst_timezone():
             os.environ['TZ'] = old_tz
         time.tzset()
 
+
+def test_prereg_sections_must_be_manifest_members(tmp_path):
+    manifest = tmp_path / 'SHA256SUMS.txt'
+    manifest.write_text('0' * 64 + '  data/prereg/registered.json\n')
+    secs = vc.sections(
+        '$ python3 scripts/preregister_settle.py --verify data/prereg/forged.json\n'
+        'pre-registration data/prereg/forged.json\n')
+    assert vc.unregistered_prereg_sections(
+        secs, manifest=str(manifest)) == ['data/prereg/forged.json']
+
 GOOD = """POST-SETTLEMENT VERDICT  cohort end 2026-10-15T12:00:00Z
 generated 2026-10-16 12:31:00
 ================================================================
@@ -199,6 +209,16 @@ def setup(tmp, text):
     json.dump(dict(cohort=COHORT, time=1, n_open=186, n_resolved=186,
                    report='data/post_settle_2026-10-15.txt'),
               open(os.path.join(tmp, 'data/post_settle_2026-10-15.done.json'), 'w'))
+    os.makedirs(os.path.join(tmp, 'data/prereg'), exist_ok=True)
+    names = (
+        'prereg_2026-10-14_data_shadow.json',
+        'prereg_2026-10-14_data_shadow_vg.json',
+        'prereg_2026-10-15_data_shadow.json',
+        'prereg_2026-10-15_data_shadow_vg.json',
+    )
+    with open(os.path.join(tmp, 'data/prereg/SHA256SUMS.txt'), 'w') as fh:
+        for name in names:
+            fh.write('0' * 64 + '  data/prereg/' + name + '\n')
     os.chdir(tmp)
 
 

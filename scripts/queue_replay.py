@@ -44,7 +44,7 @@ Prints: data/tape/gt.jsonl (authoritative).  Quotes: <state-dir>/state.json.
 Run: python3 scripts/queue_replay.py [--state-dir data/shadow] [--validate]
      python3 scripts/queue_replay.py --mode optimistic --validate    # coverage gate
 """
-import os, sys, json, argparse, bisect, time
+import os, sys, json, argparse, bisect, math, time
 from collections import Counter
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -73,8 +73,8 @@ def load_ticks():
     return out
 
 
-def load_prints(conds, t_min):
-    """(cond, asset) -> [(ts, side, price, size)] within the replay window."""
+def load_prints(conds, t_min, t_max=None):
+    """(cond, asset) -> [(ts, side, price, size)] in ``[t_min, t_max)``."""
     canon = {}
     for cond, pair in load_tokens().items():
         if cond == '_end' or not pair:
@@ -87,7 +87,7 @@ def load_prints(conds, t_min):
             p = json.loads(line)
         except Exception:
             continue
-        if p['ts'] < t_min:
+        if p['ts'] < t_min or (t_max is not None and p['ts'] >= t_max):
             continue
         asset = str(p['asset'])
         cond = canon.get(asset) or p.get('cond')
@@ -234,8 +234,85 @@ def level_class(iv, levels):
     return 'join'
 
 
+def _event_ts(event):
+    try:
+        ts = float(event.get('ts') or 0.0)
+    except (TypeError, ValueError, OverflowError):
+        return 0.0
+    return ts if ts > 0 else 0.0
+
+
+def _settle_event_definite(event):
+    """Whether an in-window settle event can safely clear inventory.
+
+    A two-sided zero-payout row (or an equal payout on both held legs) does not
+    identify a winner.  It must remain unresolved rather than being silently
+    treated as a YES or NO settlement.
+    """
+    if isinstance(event.get('winner'), bool):
+        return True
+    try:
+        y = max(0.0, float(event.get('yes') or 0.0))
+        n = max(0.0, float(event.get('no') or 0.0))
+        payout = max(0.0, float(event.get('payout') or 0.0))
+    except (TypeError, ValueError, OverflowError):
+        return False
+    if y > EPS and n > EPS:
+        tol = max(1e-3, 0.01 * max(y, n, 1.0))
+        return (abs(payout - y) <= tol) != (abs(payout - n) <= tol)
+    return True
+
+
+def _apply_window_event(inv, event):
+    """Apply one inventory-changing event to a replay position map."""
+    cond = event.get('cond')
+    typ = event.get('ev')
+    if not cond:
+        return
+    if typ == 'settle':
+        if _settle_event_definite(event):
+            inv.pop(cond, None)
+            return True
+        return False
+    pos = inv.setdefault(cond, dict(yes=0.0, no=0.0,
+                                    yes_cost=0.0, no_cost=0.0))
+    if typ in ('complete', 'complete_naked'):
+        leg = event.get('leg')
+        if leg not in ('yes', 'no'):
+            return False
+        try:
+            qty = max(0.0, float(event.get('size') or 0.0))
+            px = float(event.get('price') or 0.0)
+        except (TypeError, ValueError, OverflowError):
+            return
+        if not (qty > EPS and math.isfinite(px) and 0 <= px <= 1):
+            return False
+        pos[leg] += qty
+        pos[leg + '_cost'] += qty * px
+    elif typ in ('flatten', 'flatten_naked'):
+        leg = event.get('leg')
+        if leg not in ('yes', 'no'):
+            return False
+        try:
+            qty = min(max(0.0, float(event.get('size') or 0.0)),
+                      max(0.0, pos.get(leg, 0.0)))
+            avg = float(event.get('avg') or 0.0)
+        except (TypeError, ValueError, OverflowError):
+            return
+        if qty <= EPS:
+            return False
+        if avg <= 0 and pos.get(leg, 0.0) > EPS:
+            avg = pos.get(leg + '_cost', 0.0) / pos[leg]
+        pos[leg] -= qty
+        pos[leg + '_cost'] -= avg * qty
+        if pos[leg] <= EPS:
+            pos[leg] = 0.0
+            pos[leg + '_cost'] = 0.0
+    return False
+
+
 def simulate(groups, hits, mode='queue', levels=None, inv=None,
-             min_edge=MIN_EDGE):
+             min_edge=MIN_EDGE, window_events=None, t_max=None, t_min=None):
     """Replay every print against the intervals; return (fills, merged, realized).
 
     Intervals start from their FULL size (see module docstring: `remaining` in
@@ -254,6 +331,33 @@ def simulate(groups, hits, mode='queue', levels=None, inv=None,
         inv = {}
     fills, merged, realized, unknown_iv = [], 0.0, 0.0, 0
     stats = dict(ahead_eaten=0.0, reach=0.0, head=0, join=0, behind=0, **{'?': 0})
+
+    events_by_cond = {}
+    for event in window_events or []:
+        if event.get('ev') not in ('settle', 'complete', 'complete_naked',
+                                   'flatten', 'flatten_naked'):
+            continue
+        ts = _event_ts(event)
+        if (ts <= 0 or (t_min is not None and ts < t_min)
+                or (t_max is not None and ts >= t_max)):
+            continue
+        events_by_cond.setdefault(event.get('cond'), []).append((ts, event))
+    for rows in events_by_cond.values():
+        rows.sort(key=lambda pair: pair[0])
+    event_cursor = {cond: 0 for cond in events_by_cond}
+    resolved = set()
+
+    def apply_events(cond, before=None):
+        rows = events_by_cond.get(cond) or []
+        i = event_cursor.get(cond, 0)
+        while i < len(rows):
+            ts, event = rows[i]
+            if before is not None and ts >= before:
+                break
+            if _apply_window_event(inv, event):
+                resolved.add(cond)
+            i += 1
+        event_cursor[cond] = i
 
     def pos_of(cond):
         return inv.setdefault(cond, dict(yes=0.0, no=0.0, yes_cost=0.0, no_cost=0.0))
@@ -288,6 +392,9 @@ def simulate(groups, hits, mode='queue', levels=None, inv=None,
             iv['_ahead'], unk = ahead_of(iv, mode, levels or {})
             unknown_iv += 1 if unk else 0
         for (ts, kind, px, sz) in ev:
+            apply_events(cond, before=ts)
+            if cond in resolved:
+                continue
             cands = []
             for iv in g:
                 t_end = iv.get('t1')
@@ -334,6 +441,8 @@ def simulate(groups, hits, mode='queue', levels=None, inv=None,
                 book(r, iv['leg'], take, iv['price'])
                 fills.append(dict(ts=ts, cond=cond, leg=leg, price=iv['price'],
                                   size=take, cause='sell' if kind == 'sell' else 'mint'))
+    for cond in events_by_cond:
+        apply_events(cond)
     fills.sort(key=lambda f: f['ts'])
     return fills, merged, realized, unknown_iv, stats
 
@@ -402,10 +511,14 @@ def seed_inventory(state_dir, t_min, verbose=False):
     for e in events:
         if e['ev'] == 'settle':
             if e.get('ts', 0) < t_min:
-                inv.pop(e.get('cond'), None)
+                if _settle_event_definite(e):
+                    inv.pop(e.get('cond'), None)
             continue
         if e['ev'] == 'fill':
-            if e.get('print_ts', 0) >= t_min:
+            fill_ts = e.get('print_ts')
+            if fill_ts is None:
+                fill_ts = e.get('ts', 0)
+            if fill_ts >= t_min:
                 continue
             r = inv.setdefault(e['cond'], dict(yes=0.0, no=0.0, yes_cost=0.0, no_cost=0.0))
             r[e['leg']] += e['size']
@@ -449,7 +562,7 @@ def seed_inventory(state_dir, t_min, verbose=False):
     return inv
 
 
-def desk_window_pnl(state_dir, t_min):
+def desk_window_pnl(state_dir, t_min, t_max=None):
     """The desk's OWN realised gain for the same window (merge gains + settle
     pnl), for a like-for-like sanity check of the replay's accounting."""
     gain = 0.0
@@ -461,7 +574,8 @@ def desk_window_pnl(state_dir, t_min):
             e = json.loads(line)
         except Exception:
             continue
-        if e.get('ts', 0) < t_min:
+        ts = e.get('ts', 0)
+        if ts < t_min or (t_max is not None and ts >= t_max):
             continue
         if e['ev'] == 'merge':
             gain += e.get('gain', 0.0)
@@ -472,7 +586,7 @@ def desk_window_pnl(state_dir, t_min):
     return gain
 
 
-def recorded_fills(state_dir, t_min):
+def recorded_fills(state_dir, t_min, t_max=None):
     out = []
     path = os.path.join(state_dir, 'events.jsonl')
     if not os.path.exists(path):
@@ -482,20 +596,47 @@ def recorded_fills(state_dir, t_min):
             e = json.loads(line)
         except Exception:
             continue
-        if e.get('ev') == 'fill' and e.get('print_ts', 0) >= t_min:
+        ts = e.get('print_ts')
+        if ts is None:
+            ts = e.get('ts', 0)
+        if (e.get('ev') == 'fill' and ts >= t_min
+                and (t_max is None or ts < t_max)):
             out.append(e)
     return out
 
 
+def _fill_economic_key(f, recorded=False):
+    """Identity of one economic fill, not just condition/leg/price.
+
+    A partial replay fill must not satisfy a different-sized recorded print,
+    and a fill in another second is not evidence of the same fill.
+    """
+    raw_ts = f.get('print_ts') if recorded else f.get('ts')
+    if raw_ts is None:
+        raw_ts = f.get('ts')
+    try:
+        ts = round(float(raw_ts or 0.0), 6)
+    except (TypeError, ValueError, OverflowError):
+        ts = 0.0
+    try:
+        size = round(float(f.get('size') or 0.0), 6)
+    except (TypeError, ValueError, OverflowError):
+        size = 0.0
+    try:
+        price = round(float(f.get('price') or 0.0), 6)
+    except (TypeError, ValueError, OverflowError):
+        price = 0.0
+    return (f.get('cond'), f.get('leg'), size, price, ts)
+
+
 def coverage(fills, rec):
-    """How many recorded fills the replay reproduces, keyed by (cond, leg, price)."""
-    key = lambda c, l, p: (c, l, round(float(p), 6))
+    """How many recorded fills the replay reproduces, using full economic keys."""
     mine, theirs = {}, {}
     for f in fills:
-        k = key(f['cond'], f['leg'], f['price'])
+        k = _fill_economic_key(f)
         mine[k] = mine.get(k, 0) + 1
     for e in rec:
-        k = key(e['cond'], e['leg'], e['price'])
+        k = _fill_economic_key(e, recorded=True)
         theirs[k] = theirs.get(k, 0) + 1
     matched = sum(min(v, theirs.get(k, 0)) for k, v in mine.items())
     return dict(recorded=len(rec), replayed=len(fills), matched=matched,
@@ -514,7 +655,8 @@ def replay(state_dir, mode='queue', validate=False, quiet=False, seed=True,
     tok = load_tokens()
     t0 = min(iv['t0'] for iv in ivs)
     conds = {iv['cond'] for iv in ivs}
-    prints = load_prints(conds, t0)
+    t_end = max((iv.get('t1') or iv['t0']) for iv in ivs)
+    prints = load_prints(conds, t0, t_end)
     levels = load_levels(ivs, t0)
     shift_info = None
     if shift:
@@ -523,19 +665,32 @@ def replay(state_dir, mode='queue', validate=False, quiet=False, seed=True,
     unmapped = sum(1 for c in conds if c not in tok)
 
     inv0 = seed_inventory(state_dir, t0, verbose=not quiet) if seed else {}
-    fills, merged, realized, _unknown_iv, stats = simulate(groups, hits, mode, levels, inv0)
+    window_events = []
+    path = os.path.join(state_dir, 'events.jsonl')
+    if os.path.exists(path):
+        for line in open(path):
+            try:
+                event = json.loads(line)
+            except Exception:
+                continue
+            if event.get('ev') in ('settle', 'complete', 'complete_naked',
+                                   'flatten', 'flatten_naked'):
+                window_events.append(event)
+    fills, merged, realized, _unknown_iv, stats = simulate(
+        groups, hits, mode, levels, inv0,
+        window_events=window_events, t_max=t_end, t_min=t0)
     for iv in ivs:                       # level classes over ALL window intervals
         stats[level_class(iv, levels)] += 1
     srcs = Counter(v[3] for v in levels.values())
-    desk_gain = desk_window_pnl(state_dir, t0)
+    desk_gain = desk_window_pnl(state_dir, t0, t_end)
 
     out = dict(fills=len(fills), merged=merged, realized=realized, desk_gain=desk_gain,
                intervals=len(ivs), unmapped=unmapped, levels_src=dict(srcs),
                size=sum(f['size'] for f in fills), t0=t0, stats=stats,
                shift=shift_info,
-               window=(max((iv.get('t1') or iv['t0']) for iv in ivs) - t0))
+               window=(t_end - t0))
     if validate:
-        out['validate'] = coverage(fills, recorded_fills(state_dir, t0))
+        out['validate'] = coverage(fills, recorded_fills(state_dir, t0, t_end))
     if not quiet:
         print(f"{state_dir}  mode={mode}  intervals={len(ivs)}  "
               f"window {out['window']/60:.0f}min"

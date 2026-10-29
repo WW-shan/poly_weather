@@ -18,6 +18,7 @@ import os, sys, json, time, argparse, statistics
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import adverse_selection as adv
+import carry_gate as cg
 
 CANDIDATES = [
     ('data/shadow_h8s5', 'highest+$8k+5sh', 8000.0),
@@ -107,20 +108,22 @@ def main():
     print('WARNING: legacy pair/favourite candidate gate; not forward3/h12. '
           'Use forward3_gate.py or forward_h12_gate.py for those samples.')
 
+    now = time.time()
     data = {}
     allconds = set()
     for arm, note, cap in CANDIDATES:
         ev = load_events(arm)
         fills = [e for e in ev if e.get('ev') == 'fill']
         st = json.load(open(os.path.join(arm, 'state.json'))) if os.path.exists(os.path.join(arm, 'state.json')) else {}
-        age = (time.time() - st.get('started', time.time())) / 3600
+        age = (now - st.get('started', now)) / 3600
         pr, pn = pair_rate(fills)
         data[arm] = dict(note=note, cap=cap, age=age, ev=ev, fills=fills, st=st,
                          realized=float(st.get('realized') or 0),
                          equity=float(st.get('eq_mkt') or 0),
                          maxdd=max_drawdown(realized_curve(ev)),
                          pair=pr, pair_n=pn,
-                         fpm=(len(fills) / (age * 60) if age > 0 else 0))
+                         fpm=(len(fills) / (age * 60) if age > 0 else 0),
+                         **cg.gate_freshness(arm, st, now=now))
         allconds |= {f['cond'] for f in fills}
 
     idx = None
@@ -139,19 +142,24 @@ def main():
     for arm, d in data.items():
         if d['age'] < a.min_age:
             verdict = f"WAIT ({d['age']:.1f}h)"
+        elif not d.get('fresh', True):
+            verdict = cg.freshness_wait(d)
         else:
+            labels = ['real', 'eq', 'dd', 'pair']
             checks = [
                 d['realized'] > TH['realized'],
                 equity_ok(d),
                 d['maxdd'] < TH['maxdd_frac'] * d['cap'],
                 (d['pair'] or 0) >= TH['pair'],
-                d['pickoff'] is not None and d['pickoff'] <= TH['pickoff'],
             ]
+            if not a.no_pickoff:
+                labels.append('pick')
+                checks.append(d.get('pickoff') is not None
+                              and d['pickoff'] <= TH['pickoff'])
             ok = all(checks)
             bonus = '' if d['fpm'] < TH['fpm_bonus'] else ' +fpm'
             verdict = ('PASS' if ok else 'FAIL:' + ''.join(
-                n for n, ok2 in zip(('real', 'eq', 'dd', 'pair', 'pick'), checks)
-                if not ok2)) + bonus
+                n for n, ok2 in zip(labels, checks) if not ok2)) + bonus
             any_pass |= ok
         pk = d.get('pickoff')
         print(f"{arm.replace('data/',''):18s}{d['age']:>6.1f}{d['realized']:>9.2f}"

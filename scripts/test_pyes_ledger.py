@@ -21,16 +21,16 @@ def test_last_write_wins_and_filters(tmp_path):
     ]
     path.write_text('\n'.join(
         r if isinstance(r, str) else json.dumps(r) for r in rows) + '\n')
-    out = pmlib.load_pyes_ledger(str(path), conds={'c'})
+    out = pmlib.load_pyes_ledger(str(path), conds={'c'}, strict=False)
     by_ts = {int(r['ts']): r for r in out}
     assert set(by_ts) == {100, 101}, by_ts
     assert by_ts[100]['p'] == 0.10 and by_ts[100]['p_grid'] == 0.1
     assert by_ts[101]['p'] == 0.20
-    assert pmlib.load_pyes_ledger(str(path), conds={'d'}) == [
+    assert pmlib.load_pyes_ledger(str(path), conds={'d'}, strict=False) == [
         dict(cond='d', ts=100, p=0.30)]
     assert [r['ts'] for r in pmlib.load_pyes_ledger(
-        str(path), start=101, end=101)] == [101]
-    assert [(r['ts'], r['cond']) for r in pmlib.load_pyes_ledger(str(path))] == [
+        str(path), start=101, end=101, strict=False)] == [101]
+    assert [(r['ts'], r['cond']) for r in pmlib.load_pyes_ledger(str(path), strict=False)] == [
         (100, 'c'), (100, 'd'), (101, 'c')]
     assert pmlib.load_pyes_ledger(str(tmp_path / 'missing.jsonl')) == []
 
@@ -41,3 +41,11 @@ if __name__ == '__main__':
     with tempfile.TemporaryDirectory() as d:
         test_last_write_wins_and_filters(Path(d))
     print('weather ledger dedupe: OK')
+
+
+def test_strict_mode_rejects_malformed_complete_row(tmp_path):
+    import pytest
+    path = tmp_path / 'bad.jsonl'
+    path.write_text('{"cond":"c","ts":1,"p":0.5}\nnot-json\n')
+    with pytest.raises(ValueError):
+        pmlib.load_pyes_ledger(str(path))

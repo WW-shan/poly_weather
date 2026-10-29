@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import json
 import os
 import sys
 
@@ -29,6 +30,28 @@ def test_compact_market_keeps_resolution_evidence():
     assert got['outcomes'] == ['Yes', 'No']
     assert got['outcome_prices'] == ['0', '1']
     assert got['closed'] is True
+
+
+def test_fetch_batch_isolates_malformed_market_rows(monkeypatch):
+    payload = [
+        {
+            'conditionId': 'valid', 'slug': 'v', 'closed': True,
+            'closedTime': '2026-10-01T00:00:00Z', 'endDate': '2026-10-01T00:00:00Z',
+            'outcomes': json.dumps(['Yes', 'No']),
+            'outcomePrices': json.dumps(['1', '0']),
+        },
+        {'conditionId': 'bad', 'outcomes': 'not-json', 'outcomePrices': 'not-json'},
+    ]
+
+    class Resp:
+        stdout = json.dumps(payload)
+        returncode = 0
+
+    monkeypatch.setattr(fgm.subprocess, 'run', lambda *a, **k: Resp())
+    got, missing, error = fgm.fetch_batch(['valid', 'bad'])
+    assert 'valid' in got
+    assert missing == ['bad']
+    assert error == 'invalid_market'
 
 
 def main():

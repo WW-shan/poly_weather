@@ -21,8 +21,12 @@ TAPE = 'data/tape/nonweather_trades.jsonl'
 
 
 def dedup_key(t):
+    # Distinct wallets can execute the same economic print at the same second.
+    # Dropping wallet here undercounted captured trades and overstated misses.
     return (int(t.get('timestamp') or t.get('ts') or 0), t.get('asset'),
-            float(t.get('price') or 0), float(t.get('size') or 0), t.get('side'))
+            float(t.get('price') or 0), float(t.get('size') or 0),
+            str(t.get('side') or '').upper(),
+            str(t.get('wallet') or t.get('proxyWallet') or '').lower())
 
 
 def captured_keys(path=TAPE):
@@ -37,12 +41,31 @@ def captured_keys(path=TAPE):
     return keys
 
 
-def ground_truth(cond, since, limit=500):
-    d = fetch(f"https://data-api.polymarket.com/trades?market={cond}&limit={limit}",
-              force=True)
-    if not d:
-        return []
-    return [t for t in d if int(t.get('timestamp') or 0) >= since]
+def ground_truth(cond, since, limit=500, max_pages=21):
+    rows, seen = [], set()
+    for page in range(max_pages):
+        d = fetch(
+            f"https://data-api.polymarket.com/trades?market={cond}"
+            f"&limit={limit}&offset={page * limit}", force=True)
+        if d is None:
+            raise RuntimeError(f'ground truth fetch failed for {cond} page {page}')
+        if not isinstance(d, list):
+            raise RuntimeError(
+                f'ground truth returned {type(d).__name__} for {cond} page {page}')
+        for t in d:
+            try:
+                ts = int(t.get('timestamp') or t.get('ts') or 0)
+            except (TypeError, ValueError, OverflowError):
+                continue
+            if ts < since:
+                continue
+            key = dedup_key(t)
+            if key not in seen:
+                seen.add(key)
+                rows.append(t)
+        if len(d) < limit:
+            return rows
+    raise RuntimeError(f'ground truth pagination exceeded for {cond}')
 
 
 def audit(since, limit=200, min_notional=0.0):

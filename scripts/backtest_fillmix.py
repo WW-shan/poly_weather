@@ -15,18 +15,11 @@ os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import fill_model as fm
 
 
-def load_since(since):
-    prints, books = [], []
-    for p in ('data/tape/gt.jsonl', 'data/tape/trades.jsonl'):
-        if not os.path.exists(p):
-            continue
-        for l in open(p):
-            try:
-                t = json.loads(l)
-            except Exception:
-                continue
-            if t.get('ts', 0) >= since and 'asset' in t:
-                prints.append(t)
+def load_since(since, amap=None):
+    paths = ('data/tape/gt.jsonl', 'data/tape/trades.jsonl')
+    prints = [t for t in fm.load_prints(*paths, amap=amap)
+              if t.get('ts', 0) >= since]
+    books = []
     for l in open('data/tape/books.jsonl'):
         try:
             b = json.loads(l)
@@ -45,8 +38,8 @@ def main():
     now = time.time()
     since = now - a.days * 86400
     t0 = time.time()
-    prints, books = load_since(since)
     amap = fm.asset_map()
+    prints, books = load_since(since, amap=amap)
     print(f"tape: {len(prints):,} prints, {len(books):,} books, {a.days:.1f}d "
           f"(loaded {time.time()-t0:.1f}s)")
 

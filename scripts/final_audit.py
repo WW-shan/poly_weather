@@ -22,7 +22,7 @@ not modify anything; it re-derives each requirement from the current state:
 
 Exit 0 only when every item PASSes.  Usage: python3 scripts/final_audit.py
 """
-import os, sys, subprocess, hashlib, json, argparse, re
+import os, sys, subprocess, hashlib, json, argparse, re, glob
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.chdir(ROOT)
@@ -30,6 +30,7 @@ sys.path.insert(0, os.path.join(ROOT, 'scripts'))
 import batch_summary as bs  # noqa: E402
 import pmlib  # noqa: E402
 import live_combined as lc  # noqa: E402
+import watchdog as wd  # noqa: E402
 
 RESULTS = []
 LEGACY_ACCEPTANCE = {'2026-10-14T12:00:00Z'}
@@ -67,6 +68,13 @@ def verdict_check(rows, symmetric_only=False):
     has chosen the symmetric arm.  The historical A/B record stays intact.
     """
     if symmetric_only:
+        duplicate = bs.duplicate_cohorts(rows)
+        if duplicate:
+            return False, f'duplicate cohort ({duplicate})'
+        nonterminal = [r['cohort'] for r in rows
+                       if r.get('marker_terminal') is False]
+        if nonterminal:
+            return False, f'non-terminal .done marker ({nonterminal})'
         return True, 'symmetric-only selected; A/B branch is not a live blocker'
     return bs.final_gate(rows)
 
@@ -212,6 +220,64 @@ def audit_fills_verdict(rc, out):
     return True, f'checked {checked} fills; 0 violations'
 
 
+def fill_audit_verdict(rc, out, expected_arm=None):
+    """Require successful expected-vs-booked coverage, not just no flags."""
+    if rc != 0:
+        return False, f'fill_audit rc={rc}: {(out or "").strip()[-200:]}'
+    if not re.search(r'(?m)^window .*; flagged: none$', out or ''):
+        return False, f'fill_audit did not report flagged: none: {(out or "").strip()[-200:]}'
+    row_re = re.compile(
+        r'^(\S+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\S+)\s+(\d+)s(?:\s+(.*))?$')
+    arms = {}
+    for line in (out or '').splitlines():
+        m = row_re.match(line)
+        if m:
+            arms[m.group(1)] = dict(
+                expected=int(m.group(2)), booked=int(m.group(3)),
+                uncovered=int(m.group(4)), note=(m.group(7) or '').strip())
+    if not arms:
+        return False, 'fill_audit table had no arm rows'
+    if expected_arm and expected_arm not in arms:
+        return False, f'live arm missing from fill coverage: {expected_arm}'
+    # fill_audit intentionally keeps historical arms for reproduction.  Their
+    # state is allowed to be stale; only watchdog-active arms must produce a
+    # current coverage verdict.  The live profile is checked explicitly above.
+    active_arms = {f'data/{name}' for name in wd.ACTIVE_DAEMONS
+                   if name.startswith('shadow')}
+    bad = [(arm, d['uncovered']) for arm, d in arms.items()
+           if arm in active_arms and d['uncovered']]
+    if bad:
+        return False, 'fills outside retained interval coverage: ' + ', '.join(
+            f'{arm} uncovered={n}' for arm, n in bad)
+    bad_note = [(arm, d['note']) for arm, d in arms.items()
+                if arm in active_arms
+                and ('no retained interval coverage' in d['note'].lower()
+                     or 'stale_state' in d['note'].lower()
+                     or 'flag' in d['note'].lower())]
+    if bad_note:
+        return False, f'incomplete fill coverage: {bad_note}'
+    return True, (f'{len(arms)} arms covered; live arm={expected_arm or "-"}; '
+                  'uncovered=0')
+
+
+def unregistered_prereg_files(prereg_dir='data/prereg',
+                              manifest='data/prereg/SHA256SUMS.txt'):
+    """Registration JSON files that are absent from the append-only manifest."""
+    registered = set()
+    with open(manifest, encoding='utf-8') as fh:
+        for line in fh:
+            parts = line.strip().split(None, 1)
+            if len(parts) != 2:
+                continue
+            registered.add(os.path.normpath(os.path.abspath(
+                parts[1].strip().lstrip('*'))))
+    out = []
+    for path in sorted(glob.glob(os.path.join(prereg_dir, '*.json'))):
+        if os.path.normpath(os.path.abspath(path)) not in registered:
+            out.append(os.path.basename(path))
+    return out
+
+
 def coverage_label(row):
     res, tot = row.get('coverage_resolved'), row.get('coverage_total')
     if res is not None and tot is not None:
@@ -268,7 +334,15 @@ def main():
     rc, out = run(['shasum', '-a', '256', '-c', 'data/prereg/SHA256SUMS.txt'])
     if rc != 0 and 'No such file or directory' in out:
         rc, out = run(['sha256sum', '-c', 'data/prereg/SHA256SUMS.txt'])
-    add('prereg hashes', rc == 0, "all OK" if rc == 0 else out.strip()[-200:])
+    try:
+        unregistered = unregistered_prereg_files()
+    except Exception as exc:
+        unregistered = [f'manifest error: {type(exc).__name__}: {exc}']
+    prereg_ok = rc == 0 and not unregistered
+    prereg_detail = ("all OK" if prereg_ok else
+                     (f'unregistered: {unregistered}' if unregistered
+                      else out.strip()[-200:]))
+    add('prereg hashes', prereg_ok, prereg_detail)
 
     # 8. ledger
     rc, out = run(['python3', 'scripts/ledger_audit.py',
@@ -280,8 +354,9 @@ def main():
 
     # 9. fills
     rc, out = run(['python3', 'scripts/fill_audit.py', '--window', '7200'])
-    flagged = 'flagged: none' in out
-    add('fills', rc == 0 and flagged, 'no flags' if flagged else out.strip()[-200:])
+    ok_fill, fill_detail = fill_audit_verdict(
+        rc, out, expected_arm=B_STATE_DIR)
+    add('fills', ok_fill, fill_detail)
 
     # 9b. Independent B replay: print -> interval -> booked size/pair cap.
     rc, out = run(['python3', 'scripts/audit_fills.py',

@@ -17,6 +17,7 @@ import collections
 import datetime as dt
 import glob
 import json
+import math
 import os
 import re
 import sys
@@ -57,7 +58,10 @@ def load_sleeve(pattern, sleeve):
             tagged.append(row)
         fills.extend(tagged)
         _merge_settled(settled, raw_settled, path)
-        windows[day] = dict(fills=tagged, settled=dict(raw_settled))
+        window = windows.setdefault(day, dict(fills=[], settled={}))
+        window['fills'].extend(tagged)
+        _merge_settled(window['settled'], raw_settled,
+                       f'{path} ({day})')
     if not fills:
         raise ValueError(f'no fills matched {pattern}')
     return fills, settled, windows
@@ -86,10 +90,37 @@ def _merge_settled(dst, src, source='settled'):
         dst[cond] = winner
 
 
+def load_resolution_times(path):
+    raw = json.load(open(path, encoding='utf-8'))
+    if isinstance(raw, dict) and isinstance(raw.get('times'), dict):
+        raw = raw['times']
+    if not isinstance(raw, dict):
+        raise ValueError('resolution-times must be an object')
+    out = {}
+    for cond, value in raw.items():
+        if isinstance(value, dict):
+            value = value.get('closed_ts', value.get('ts'))
+        try:
+            ts = float(value)
+        except (TypeError, ValueError, OverflowError):
+            continue
+        if math.isfinite(ts) and ts > 0:
+            out[str(cond).lower()] = ts
+    return out
+
+
 def replay(fills, settled, ends, event_of, cutoff,
            event_cap=None, exposure_cap=None, priority=('q', 'low'),
-           initial_cash=10500.0):
+           initial_cash=10500.0, settle_grace=3600.0, resolution_times=None):
     """Replay tagged buys as one portfolio and return accounting metrics."""
+    try:
+        settle_grace = float(settle_grace)
+    except (TypeError, ValueError, OverflowError):
+        raise ValueError('settle_grace must be numeric')
+    if not math.isfinite(settle_grace) or settle_grace < 0:
+        raise ValueError('settle_grace must be finite and >= 0')
+    resolution_times = (None if resolution_times is None
+                        else dict(resolution_times))
     positions = {}
     cash = float(initial_cash)
     merged_sets = merged_cost = 0.0
@@ -128,7 +159,16 @@ def replay(fills, settled, ends, event_of, cutoff,
                 continue
             end = ends.get(cond)
             winner = settled.get(cond)
-            if end is None or now < end or not psr.definite_winner(winner):
+            if end is None or float(now) < float(end) or not psr.definite_winner(winner):
+                continue
+            rt = (None if resolution_times is None else
+                  resolution_times.get(cond)
+                  or resolution_times.get(str(cond).lower()))
+            if resolution_times is not None:
+                eligible = rt is not None and float(rt) <= float(now)
+            else:
+                eligible = float(end) + settle_grace <= float(now)
+            if not eligible:
                 continue
             cost = pos['yes_cost'] + pos['no_cost']
             payout = pos['yes'] if winner.get('yes') else pos['no']
@@ -164,6 +204,9 @@ def replay(fills, settled, ends, event_of, cutoff,
     for fill in ordered:
         settle_due(fill['ts'])
         cond, leg = fill['cond'], fill['leg']
+        end = ends.get(cond)
+        if end is not None and float(fill['ts']) >= float(end):
+            continue
         qty, price = float(fill['size']), float(fill['price'])
         pos = positions.setdefault(cond, dict(yes=0.0, no=0.0,
                                               yes_cost=0.0, no_cost=0.0))
@@ -233,19 +276,24 @@ def _event_concentration(event_pnl):
 
 def _window_results(q_windows, low_windows, settled, ends, event_of, cutoff,
                     event_cap=None, exposure_cap=None, priority=('q', 'low'),
-                    initial_cash=10500.0):
+                    initial_cash=10500.0, settle_grace=3600.0,
+                    resolution_times=None):
     rows = []
-    for day in sorted(set(q_windows) & set(low_windows)):
+    for day in sorted(set(q_windows) | set(low_windows)):
         merged_settled = {}
-        _merge_settled(merged_settled, q_windows[day]['settled'],
+        qw = q_windows.get(day) or {}
+        lw = low_windows.get(day) or {}
+        _merge_settled(merged_settled, qw.get('settled') or {},
                        f'q {day}')
-        _merge_settled(merged_settled, low_windows[day]['settled'],
+        _merge_settled(merged_settled, lw.get('settled') or {},
                        f'low {day}')
-        result = replay(q_windows[day]['fills'] + low_windows[day]['fills'],
+        result = replay((qw.get('fills') or []) + (lw.get('fills') or []),
                         merged_settled, ends, event_of, cutoff,
                         event_cap=event_cap, exposure_cap=exposure_cap,
                         priority=priority,
-                        initial_cash=initial_cash)
+                        initial_cash=initial_cash,
+                        settle_grace=settle_grace,
+                        resolution_times=resolution_times)
         rows.append(dict(day=day, realized_usd=result['realized_usd'],
                          fills=result['fills'], shares=result['shares'],
                          max_inv=result['max_inv'],
@@ -265,7 +313,8 @@ def _metrics(result):
 
 
 def build_report(q_pattern, low_pattern, label, settle_cutoff,
-                 event_cap=500.0, exposure_cap=None, initial_cash=10500.0):
+                 event_cap=500.0, exposure_cap=None, initial_cash=10500.0,
+                 settle_grace=3600.0, resolution_times=None):
     tok, vol, tick, ends, keep = psr.load_meta('highest')
     event_of = {}
     for line in open('data/tape/universe_hist.jsonl', encoding='utf-8'):
@@ -286,23 +335,32 @@ def build_report(q_pattern, low_pattern, label, settle_cutoff,
     cutoff = psr.epoch(settle_cutoff)
 
     q_result = replay(q_fills, settled, ends, event_of, cutoff,
-                      initial_cash=initial_cash)
+                      initial_cash=initial_cash, settle_grace=settle_grace,
+                      resolution_times=resolution_times)
     low_result = replay(low_fills, settled, ends, event_of, cutoff,
-                        initial_cash=initial_cash)
+                        initial_cash=initial_cash, settle_grace=settle_grace,
+                        resolution_times=resolution_times)
     combined = replay(q_fills + low_fills, settled, ends, event_of, cutoff,
-                      exposure_cap=exposure_cap, initial_cash=initial_cash)
+                      exposure_cap=exposure_cap, initial_cash=initial_cash,
+                      settle_grace=settle_grace,
+                      resolution_times=resolution_times)
     capped = replay(q_fills + low_fills, settled, ends, event_of, cutoff,
                     event_cap=event_cap, exposure_cap=exposure_cap,
-                    initial_cash=initial_cash)
+                    initial_cash=initial_cash, settle_grace=settle_grace,
+                    resolution_times=resolution_times)
 
     uncapped_windows = _window_results(q_windows, low_windows, settled, ends,
                                        event_of, cutoff,
                                        exposure_cap=exposure_cap,
-                                       initial_cash=initial_cash)
+                                       initial_cash=initial_cash,
+                                       settle_grace=settle_grace,
+                                       resolution_times=resolution_times)
     capped_windows = _window_results(q_windows, low_windows, settled, ends,
                                      event_of, cutoff, event_cap=event_cap,
                                      exposure_cap=exposure_cap,
-                                     initial_cash=initial_cash)
+                                     initial_cash=initial_cash,
+                                     settle_grace=settle_grace,
+                                     resolution_times=resolution_times)
     q_events = {event_of.get(f['cond'], f['cond']) for f in q_fills}
     low_events = {event_of.get(f['cond'], f['cond']) for f in low_fills}
     overlap = q_events & low_events
@@ -310,6 +368,8 @@ def build_report(q_pattern, low_pattern, label, settle_cutoff,
         generated_utc=utc_now(), label=label,
         config=dict(settle_cutoff=settle_cutoff, event_cap=event_cap,
                     exposure_cap=exposure_cap, initial_cash=initial_cash,
+                    settle_grace=settle_grace,
+                    resolution_times='provided' if resolution_times else None,
                     q_pattern=q_pattern,
                     low_pattern=low_pattern),
         q=_metrics(q_result), low=_metrics(low_result),
@@ -340,11 +400,16 @@ def main():
                     help='shared total inventory-cost cap across both sleeves; '
                          'post-hoc conservative filter, not a re-quote')
     ap.add_argument('--initial-cash', type=float, default=10500.0)
+    ap.add_argument('--settle-grace', type=float, default=3600.0)
+    ap.add_argument('--resolution-times', default=None)
     ap.add_argument('--out', required=True)
     args = ap.parse_args()
+    resolution_times = (load_resolution_times(args.resolution_times)
+                        if args.resolution_times else None)
     report = build_report(args.q_pattern, args.low_pattern, args.label,
                           args.settle_cutoff, args.event_cap,
-                          args.max_exposure, args.initial_cash)
+                          args.max_exposure, args.initial_cash,
+                          args.settle_grace, resolution_times)
     os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
     tmp = args.out + '.tmp'
     with open(tmp, 'w', encoding='utf-8') as fh:

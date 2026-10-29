@@ -85,6 +85,7 @@ data/research/end_horizon/final_audit_2026-10-26_frozen*/
 data/research/end_horizon/final_audit_*/
 data/DATA_QUALITY.json
 data/*.lock
+data/weather/*.lock
 
 # Task 6b: transient forward-gate reruns; terminal reports are force-added
 data/forward_h12/gate/*.txt

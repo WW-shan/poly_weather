@@ -64,8 +64,19 @@ def replay(events, sizes, since=0, ends=None, asset_sizes=None):
     pos = {}
     cohort = collections.defaultdict(float)
     dropped = 0.0
-    for e in events:
-        if e.get('ts', 0) < since:
+    def economic_time(e):
+        raw = (e.get('print_ts') if e.get('ev') == 'fill'
+               and e.get('print_ts') is not None else e.get('ts'))
+        try:
+            return float(raw or 0)
+        except (TypeError, ValueError, OverflowError):
+            return 0.0
+
+    ordered = sorted(enumerate(events),
+                     key=lambda item: (economic_time(item[1]), item[0]))
+    for _original_pos, e in ordered:
+        event_ts = economic_time(e)
+        if event_ts < since:
             continue
         c = e.get('cond')
         if not c:
@@ -163,10 +174,19 @@ def replay(events, sizes, since=0, ends=None, asset_sizes=None):
             y, n = float(e.get('yes') or 0), float(e.get('no') or 0)
             payout = float(e.get('payout') or 0)
             tol = max(1e-3, 0.01 * max(y, n, 1.0))
-            if payout <= 1e-9:
-                # A zero payout means the held leg lost.  With both legs held
-                # a binary market must pay one side, so this is the one-leg
-                # case; infer the winner from which leg the event held.
+            if y > 1e-9 and n > 1e-9:
+                # A two-sided settle does not identify a winner when the
+                # payout matches both legs (or neither, e.g. payout zero).
+                # Leave it unresolved rather than guessing YES/NO.
+                matches_yes = abs(payout - y) <= tol
+                matches_no = abs(payout - n) <= tol
+                if matches_yes == matches_no:
+                    py = None
+                else:
+                    py = 1.0 if matches_yes else 0.0
+            elif payout <= 1e-9:
+                # A zero payout on a one-sided position means that held leg
+                # lost; the event still identifies the outcome for our book.
                 py = 0.0 if y > 1e-9 and n <= 1e-9 else 1.0
             elif y > 1e-9 and abs(payout - y) <= tol:
                 py = 1.0

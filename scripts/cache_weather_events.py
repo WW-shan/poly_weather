@@ -19,7 +19,7 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from pmlib import fetch
+from pmlib import atomic_write_json, fetch
 
 
 TEMP_RE = re.compile(r'^(highest|lowest)-temperature-in-')
@@ -42,22 +42,19 @@ def compact(event):
                 markets=markets)
 
 
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument('--start', required=True)
-    ap.add_argument('--end', required=True)
-    ap.add_argument('--out', required=True)
-    ap.add_argument('--max-pages', type=int, default=80)
-    ap.add_argument('--timeout', type=int, default=40)
-    a = ap.parse_args()
-
+def collect(start, end, max_pages=80, timeout=40):
     events, seen, pages = {}, set(), 0
-    for page in range(a.max_pages):
+    for page in range(max_pages):
         off = page * 100
-        url = BASE.format(off=off, start=a.start, end=a.end)
-        rows = fetch(url, force=True, timeout=a.timeout, ttl=86400)
+        url = BASE.format(off=off, start=start, end=end)
+        rows = fetch(url, force=True, timeout=timeout, ttl=86400)
         pages += 1
-        if not isinstance(rows, list) or not rows:
+        if rows is None:
+            raise RuntimeError(f'event page fetch failed at offset {off}')
+        if not isinstance(rows, list):
+            raise RuntimeError(
+                f'event page returned {type(rows).__name__} at offset {off}')
+        if not rows:
             break
         for event in rows:
             slug = event.get('slug') or ''
@@ -71,13 +68,26 @@ def main():
               f'temperature events={len(events)}', flush=True)
         if len(rows) < 100:
             break
-    payload = dict(start=a.start, end=a.end, fetched_pages=pages,
-                   event_count=len(events), events=events)
+    else:
+        raise RuntimeError(
+            f'event pagination reached max pages ({max_pages}); result is truncated')
+    return dict(start=start, end=end, fetched_pages=pages, complete=True,
+                event_count=len(events), events=events)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--start', required=True)
+    ap.add_argument('--end', required=True)
+    ap.add_argument('--out', required=True)
+    ap.add_argument('--max-pages', type=int, default=80)
+    ap.add_argument('--timeout', type=int, default=40)
+    a = ap.parse_args()
+    payload = collect(a.start, a.end, max_pages=a.max_pages, timeout=a.timeout)
     os.makedirs(os.path.dirname(a.out) or '.', exist_ok=True)
-    with open(a.out, 'w', encoding='utf-8') as fh:
-        json.dump(payload, fh, indent=1, ensure_ascii=False)
-        fh.write('\n')
-    print(f'wrote {a.out}: {len(events)} events, {pages} pages')
+    atomic_write_json(a.out, payload)
+    print(f'wrote {a.out}: {payload["event_count"]} events, '
+          f'{payload["fetched_pages"]} pages')
 
 
 if __name__ == '__main__':

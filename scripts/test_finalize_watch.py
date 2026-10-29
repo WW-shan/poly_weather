@@ -11,6 +11,7 @@ Pins the pre-registered branch mechanics:
 Run: python3 scripts/test_finalize_watch.py
 """
 import os, sys, json, tempfile, shutil
+import pytest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import finalize_watch as fw
@@ -124,3 +125,109 @@ def main():
 
 if __name__ == '__main__':
     main()
+
+
+def test_compose_draft_uses_marker_counts_for_coverage(monkeypatch):
+    r = dict(sym_realized=100.0, vg_realized=80.0, delta=20.0,
+             delta_verdict='SYMMETRIC WINS', accept='6/6')
+    monkeypatch.setattr(fw.bs, 'cohort_batch_pnl', lambda _c: (10.0, 5.0))
+    monkeypatch.setattr(fw.bs, 'cohort_coverage', lambda _c: (186, 186))
+    text = fw.compose_draft(
+        '2026-10-15', 'data/post_settle_2026-10-15.txt', r,
+        dict(cohort='2026-10-15T12:00:00Z', n_resolved=167, n_open=186,
+             final=False), '', '', '', 'now')
+    assert '167/186' in text and 'WARNING' in text, text
+    text = fw.compose_draft(
+        '2026-10-15', 'data/post_settle_2026-10-15.txt', r,
+        dict(cohort='2026-10-15T12:00:00Z', n_resolved=167, n_open=186,
+             final=True), '', '', '', 'now')
+    assert '167/186' in text and 'WARNING' in text, text
+    text = fw.compose_draft(
+        '2026-10-15', 'data/post_settle_2026-10-15.txt', r,
+        dict(cohort='2026-10-15T12:00:00Z', n_resolved=186, n_open=186,
+             final=True), '', '', '', 'now')
+    assert '186/186' in text and 'WARNING' not in text, text
+    text = fw.compose_draft(
+        '2026-10-15', 'data/post_settle_2026-10-15.txt', r,
+        dict(cohort='2026-10-15T12:00:00Z', final=True), '', '', '', 'now')
+    assert 'WARNING' in text, text
+
+
+def test_finalize_one_does_not_publish_draft_on_command_failure(
+        tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    os.makedirs('data')
+    txt = 'data/post_settle_2026-10-16.txt'
+    draft = 'data/finalize_2026-10-16.md'
+    open(txt, 'w').write('POST-SETTLEMENT VERDICT\nend of report\n')
+    json.dump(dict(cohort='2026-10-16T12:00:00Z', n_resolved=1, n_open=1,
+                   final=True), open(txt[:-4] + '.done.json', 'w'))
+
+    def fake_run(cmd, timeout=1200):
+        if any('batch_summary.py' in part for part in cmd):
+            i = cmd.index('--json')
+            assert '2026-10-16T12_00_00Z' in cmd[i + 1], cmd
+        if any('verdict_check.py' in part for part in cmd):
+            return 1, 'NOT ACCEPTED (1 failing node(s))'
+        return 0, 'ok'
+
+    monkeypatch.setattr(fw, 'run', fake_run)
+    rcs = fw.finalize_one('2026-10-16', txt, draft, 'now')
+    assert rcs == (0, 1, 0), rcs
+    assert not os.path.exists(draft)
+
+
+def test_status_requires_successful_batch_summary_rc(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    os.makedirs('data')
+    class R:
+        returncode = 1
+        stdout = ('CONCLUSION-READY (LEGACY A/B): YES -- forged\n'
+                  'DEPLOYMENT-READY (SYMMETRIC-ONLY): YES -- forged\n')
+        stderr = 'failed'
+    monkeypatch.setattr(fw.subprocess, 'run', lambda *a, **k: R())
+    assert fw.write_status('2026-10-16') is None
+    assert json.load(open('data/CONCLUSION_READY.json'))['ready'] is False
+
+
+def test_same_day_snapshots_are_cohort_scoped():
+    assert fw.snapshot_path('2026-10-16T00:00:00Z', '2026-10-29') != \
+        fw.snapshot_path('2026-10-16T12:00:00Z', '2026-10-29')
+
+
+def test_atomic_text_write_preserves_old_file_on_replace_failure(
+        tmp_path, monkeypatch):
+    path = tmp_path / 'artifact.md'
+    path.write_text('old\n')
+
+    def fail_replace(*args):
+        raise OSError('replace failed')
+
+    monkeypatch.setattr(fw.os, 'replace', fail_replace)
+    with pytest.raises(OSError):
+        fw.atomic_write_text(str(path), 'new\n')
+    assert path.read_text() == 'old\n'
+
+
+def test_main_returns_nonzero_when_finalize_fails(monkeypatch):
+    monkeypatch.setattr(sys, 'argv', ['finalize_watch.py', '--once', '--force'])
+    monkeypatch.setattr(fw, 'write_status', lambda *a, **k: True)
+    monkeypatch.setattr(fw, 'pending', lambda _since: [
+        ('2026-10-16', 'data/post_settle_2026-10-16.txt',
+         'data/finalize_2026-10-16.md')])
+    monkeypatch.setattr(fw, 'finalize_one', lambda *a, **k: (0, 1, 0))
+    assert fw.main() == 1
+
+
+def test_status_coverage_uses_terminal_marker_counts(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    os.makedirs('data')
+    cohort = '2026-10-15T12:00:00Z'
+    open('logs_post_settle.txt', 'w').write(
+        f'cohort {cohort}: 167/186 resolved (90%)\n')
+    open('data/post_settle_2026-10-15.done', 'w').write('now\n')
+    json.dump(dict(cohort=cohort, final=False, n_resolved=167, n_open=186),
+              open('data/post_settle_2026-10-15.done.json', 'w'))
+    monkeypatch.setattr(fw.bs, 'cohort_coverage', lambda _c: (186, 186))
+    row = fw.read_cohort_coverage(since='2026-10-16')[cohort]
+    assert (row['res'], row['tot'], row['terminal']) == (167, 186, False), row

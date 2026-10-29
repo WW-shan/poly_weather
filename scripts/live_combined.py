@@ -110,17 +110,26 @@ class ContextLoader:
                   f'aligned to {aligned}', flush=True)
             off = aligned
         rows, new_off = shadow.tail_jsonl(path, off)
-        st['book_off'] = new_off
         keep = float(live.CFG.get('book_keep') or 300)
-        books = shadow.latest_books(rows, st, keep)
-        st['_tape_latest_ts'] = max(
+        validated = dict(st)
+        validated['_books_last'] = {
+            cond: dict(book)
+            for cond, book in (st.get('_books_last') or {}).items()
+        }
+        books = shadow.latest_books(rows, validated, keep)
+        tape_latest_ts = max(
             (float(b.get('ts') or 0.0) for b in books.values()), default=0.0)
-        st['_tape_books'] = len(books)
 
         uni, tok, vol, tick = shadow.load_universe()
         if live.HIGHEST_ONLY:
             tok, vol, tick = shadow.highest_only_filter(uni, tok, vol, tick)
         pys = shadow.load_pyes()[0] if shadow.GATE else {}
+        # Commit only after every parse/validation step succeeds.  Advancing the
+        # byte offset before book validation would permanently skip corrupt rows.
+        st['book_off'] = new_off
+        st['_books_last'] = validated['_books_last']
+        st['_tape_latest_ts'] = tape_latest_ts
+        st['_tape_books'] = len(books)
         return books, tok, vol, tick, pys
 
 
@@ -417,7 +426,7 @@ def load_paper_mid_history(st, state_dir):
     return src
 
 
-def _managed_tokens(st, tok=None, ledger=None, intents=None):
+def _managed_tokens(st, tok=None, ledger=None, intents=None, persist=True):
     """Strategy-owned tokens only; never every token in the universe."""
     managed = live.managed_tokens_from_state(st, ledger=ledger)
     managed |= {str(intent['token']) for intent in (intents or [])
@@ -433,10 +442,11 @@ def _managed_tokens(st, tok=None, ledger=None, intents=None):
             pair_map.setdefault(a, b)
             pair_map.setdefault(b, a)
 
-    st['quoted_tokens'] = list(dict.fromkeys(managed))[-4000:]
-    st['tok_pairs'] = {k: v for k, v in pair_map.items()
-                       if k in managed or v in managed}
-    st['tok_pairs'] = dict(list(st['tok_pairs'].items())[-4000:])
+    if persist:
+        st['quoted_tokens'] = list(dict.fromkeys(managed))[-4000:]
+        st['tok_pairs'] = {k: v for k, v in pair_map.items()
+                           if k in managed or v in managed}
+        st['tok_pairs'] = dict(list(st['tok_pairs'].items())[-4000:])
     return managed
 
 
@@ -451,11 +461,20 @@ def tape_freshness(st, now=None):
     except (TypeError, ValueError, OverflowError):
         latest = 0.0
     now = time.time() if now is None else float(now)
+    try:
+        keep = float(live.CFG.get('book_keep') or 300.0)
+    except (TypeError, ValueError, OverflowError):
+        keep = 0.0
+    # A freshness claim cannot exceed the cache's retention window: an old row
+    # is discarded before it could be used to price an order.
+    max_age = min(float(MAX_BOOK_AGE_S), keep)
+    if not math.isfinite(max_age) or max_age <= 0:
+        max_age = 0.0
     age = (max(0.0, now - latest) if latest > 0 else None)
     fresh = (latest > 0 and latest <= now + 300
-             and age is not None and age <= MAX_BOOK_AGE_S)
+             and age is not None and age <= max_age)
     return dict(known=True, fresh=fresh, age_s=age, latest_ts=latest,
-                books=st.get('_tape_books'))
+                books=st.get('_tape_books'), max_age_s=max_age)
 
 
 def _record_live_snapshot(client, ledger, st, phase, tokens):
@@ -463,8 +482,16 @@ def _record_live_snapshot(client, ledger, st, phase, tokens):
     if ledger is None:
         return
     try:
+        prior = ledger.latest('position_snapshot')
         rows = live.fetch_positions(
             client, user=live._funder(client), tokens=tokens)
+        guard = live.position_snapshot_guard(
+            prior, rows, tokens=tokens, ledger=ledger)
+        if guard:
+            ledger.append('position_snapshot_guard', guard,
+                          cycle=st['cycle'])
+            print('  snapshot guard:', guard.get('reason'), flush=True)
+            return
         _raw, collateral_usd = live.fetch_collateral(client)
         ledger.record_position_snapshot(
             rows, cycle=st['cycle'], phase=phase,
@@ -632,11 +659,30 @@ def cap_intents_by_cash(intents, cash_usd, **kwargs):
 def run_cycle(client, live_mode, st, ctx=None, loader=None, cfg=None,
               do_merge=True, do_redeem=True, redeem_every=40,
               dry_state_dir=None, ledger=None, placement_allowed=True,
-              fill_signals=None, fill_signal_source=None):
+              fill_signals=None, fill_signal_source=None,
+              runtime_gate=None):
     cfg = cfg or configure_tail5()
     st['cycle'] = int(st.get('cycle') or 0) + 1
     pending_block = False
     pending_reason = None
+    runtime_unlock_ok = True
+    runtime_unlock_reason = None
+
+    def check_runtime_unlock():
+        nonlocal runtime_unlock_ok, runtime_unlock_reason
+        if not live_mode or runtime_gate is None:
+            runtime_unlock_ok = True
+            return True
+        try:
+            runtime_unlock_ok = bool(runtime_gate())
+        except Exception as exc:
+            runtime_unlock_ok = False
+            runtime_unlock_reason = (f'live unlock check failed: '
+                                     f'{type(exc).__name__}: {exc}')
+        else:
+            runtime_unlock_reason = (None if runtime_unlock_ok
+                                     else 'live unlock was revoked')
+        return runtime_unlock_ok
     merge_pending = {str(cond).lower()
                      for cond in (st.get('_merge_reflection_pending') or [])
                      if cond}
@@ -755,7 +801,7 @@ def run_cycle(client, live_mode, st, ctx=None, loader=None, cfg=None,
         signals = _scope_fill_signals(signals, st, ledger)
     signal_protected = True
     if signals:
-        if not pending_block:
+        if live_mode and not pending_block:
             pending_block = True
             pending_reason = 'unconfirmed fill event'
         print(f'  fill signal guard: {len(signals)} event(s) await REST '
@@ -910,6 +956,7 @@ def run_cycle(client, live_mode, st, ctx=None, loader=None, cfg=None,
                 cycle=st['cycle'])
 
     open_orders = None
+    prior_snapshot = None
     if live_mode:
         scope = _managed_tokens(st, tok=tok, ledger=ledger)
         if ledger is not None:
@@ -919,12 +966,34 @@ def run_cycle(client, live_mode, st, ctx=None, loader=None, cfg=None,
                 # Never persist a possibly stale wallet view as the baseline
                 # that a later fill-reflection check will trust.
                 record_snapshot = False
+            prior_snapshot = ledger.latest('position_snapshot')
             snapshot = live.collect_account_snapshot(
                 client, ledger=ledger, cycle=st['cycle'], phase='start',
-                record=record_snapshot)
+                record=False)
             position_rows = snapshot['positions']
             collateral_usd = snapshot.get('collateral_usd')
             open_orders = list(snapshot.get('open_orders') or ())
+            try:
+                snapshot_guard = live.position_snapshot_guard(
+                    prior_snapshot, position_rows, tokens=scope, ledger=ledger)
+            except Exception as exc:
+                snapshot_guard = dict(
+                    reason='position listing could not be validated',
+                    error=f'{type(exc).__name__}: {exc}')
+            if snapshot_guard:
+                if not pending_block:
+                    pending_block = True
+                    pending_reason = snapshot_guard['reason']
+                    print('  placement skipped:', pending_reason, flush=True)
+                if ledger is not None:
+                    ledger.append('position_snapshot_guard', snapshot_guard,
+                                  cycle=st['cycle'])
+                record_snapshot = False
+            elif record_snapshot and ledger is not None:
+                ledger.record_position_snapshot(
+                    position_rows, cycle=st['cycle'], phase='start',
+                    collateral_usd=collateral_usd,
+                    open_orders=open_orders)
         else:
             position_rows = live.fetch_positions(
                 client, user=live._funder(client))
@@ -940,6 +1009,40 @@ def run_cycle(client, live_mode, st, ctx=None, loader=None, cfg=None,
             else:
                 open_orders = []
         inv = live.inventory_from_positions(position_rows, tokens=scope)
+        if live_mode and ledger is not None and not pending_block:
+            try:
+                durable_orders = live_ledger.unresolved_order_state(ledger)
+            except Exception as exc:
+                durable_orders = None
+                pending_block = True
+                pending_reason = 'durable order state is unknown'
+                print('  placement skipped: durable order state is unknown',
+                      type(exc).__name__, str(exc)[:120], flush=True)
+            if durable_orders is not None:
+                visible_order_ids = set()
+                for row in open_orders or ():
+                    if isinstance(row, dict):
+                        order_id = row.get('id') or row.get('order_id') or ''
+                    else:
+                        order_id = (getattr(row, 'id', None)
+                                    or getattr(row, 'order_id', None) or '')
+                    if order_id:
+                        visible_order_ids.add(str(order_id))
+                missing_accepted = [
+                    str(item.get('order_id')) for item in
+                    (durable_orders.get('accepted') or ())
+                    if str(item.get('order_id') or '') not in visible_order_ids]
+                if durable_orders.get('inflight') or missing_accepted:
+                    pending_block = True
+                    pending_reason = ('order submission or accepted order is '
+                                      'not yet reconcilable')
+                    print('  placement skipped:', pending_reason, flush=True)
+                    if ledger is not None:
+                        ledger.append(
+                            'order_lifecycle_guard',
+                            dict(inflight=len(durable_orders.get('inflight') or ()),
+                                 missing_accepted=missing_accepted),
+                            cycle=st['cycle'])
         if merge_pending:
             still = [cond for cond in sorted(merge_pending)
                      if cond in inv
@@ -985,6 +1088,10 @@ def run_cycle(client, live_mode, st, ctx=None, loader=None, cfg=None,
         collateral_usd = None
 
     merge_ran = False
+    if live_mode and not check_runtime_unlock() and not pending_block:
+        pending_block = True
+        pending_reason = runtime_unlock_reason
+        print('  placement skipped:', pending_reason, flush=True)
     if do_merge and not pending_block:
         merge_ran = True
         if live_mode:
@@ -1151,7 +1258,8 @@ def run_cycle(client, live_mode, st, ctx=None, loader=None, cfg=None,
     shadow.update_mid_hist(st, books, now)
     qstate = preview.prepare_state(st, inv, tok, books)
     out = preview.build_intents(books, tok, vol, tick, pys, qstate, cfg)
-    managed = _managed_tokens(st, tok, ledger=ledger, intents=out['kept'])
+    managed = _managed_tokens(st, tok, ledger=ledger, intents=out['kept'],
+                              persist=False)
     cash_trimmed = 0
     cash_guard_ok = None
     cash_plan = None
@@ -1231,11 +1339,13 @@ def run_cycle(client, live_mode, st, ctx=None, loader=None, cfg=None,
 
     allow_now = (placement_allowed() if callable(placement_allowed)
                  else placement_allowed)
+    runtime_unlock_ok = check_runtime_unlock()
     cash_unknown = (live_mode and (collateral_usd is None
                                    or open_orders is None
                                    or (cash_plan is not None
                                        and not cash_plan['ok'])))
     if live_mode and (not protected or not signal_protected or not allow_now
+                      or not runtime_unlock_ok
                       or not tape_fresh or pending_block or cash_unknown):
         if pending_block:
             reason = pending_reason
@@ -1245,6 +1355,8 @@ def run_cycle(client, live_mode, st, ctx=None, loader=None, cfg=None,
             reason = 'fill-signal protection not confirmed'
         elif not allow_now:
             reason = 'order heartbeat is stale'
+        elif not runtime_unlock_ok:
+            reason = runtime_unlock_reason or 'live unlock was revoked'
         elif not tape_fresh:
             reason = 'market tape is stale'
         elif collateral_usd is None:
@@ -1274,6 +1386,11 @@ def run_cycle(client, live_mode, st, ctx=None, loader=None, cfg=None,
                               dict(reason=reason),
                               cycle=st['cycle'])
         else:
+            # Only a reachable placement path may adopt the planned tokens into
+            # this desk's durable managed scope.  Cancelled/blocked planning
+            # cycles must not claim tokens they never attempted to own.
+            managed = _managed_tokens(
+                st, tok, ledger=ledger, intents=out['kept'], persist=True)
             kwargs = dict(managed=managed, preserve_partial=True,
                           quote_meta=st.setdefault('quote_meta', {}),
                           open_orders=open_orders, state=st)
@@ -1301,6 +1418,10 @@ def run_cycle(client, live_mode, st, ctx=None, loader=None, cfg=None,
     # makes the live desk pause on a slow on-chain transaction and use a
     # different inventory snapshot.  Keep the same order here: quote/reconcile
     # first, redeem last, and let the next cycle see the updated inventory.
+    if live_mode and not check_runtime_unlock() and not pending_block:
+        pending_block = True
+        pending_reason = runtime_unlock_reason
+        print('  placement skipped:', pending_reason, flush=True)
     if do_redeem and not pending_block:
         if live_mode:
             # Paper credits a final settlement immediately.  Live cannot spend
@@ -1536,16 +1657,24 @@ def _start_order_heartbeat(ledger, st, credentials=None):
         lambda: live.build_client(True, credentials=credentials),
         on_event=heartbeat_event)
     try:
-        heartbeat.start()
-    except Exception as exc:
-        print('REFUSED: live order heartbeat unavailable ->',
-              type(exc).__name__, str(exc)[:160])
-        raise SystemExit(2)
-    ledger.append('heartbeat_started',
-                  dict(heartbeat_id=heartbeat.heartbeat_id,
-                       interval_s=heartbeat.interval_s,
-                       max_age_s=heartbeat.max_age_s),
-                  cycle=st.get('cycle'))
+        try:
+            heartbeat.start()
+        except Exception as exc:
+            print('REFUSED: live order heartbeat unavailable ->',
+                  type(exc).__name__, str(exc)[:160])
+            raise SystemExit(2)
+        ledger.append('heartbeat_started',
+                      dict(heartbeat_id=heartbeat.heartbeat_id,
+                           interval_s=heartbeat.interval_s,
+                           max_age_s=heartbeat.max_age_s),
+                      cycle=st.get('cycle'))
+    except BaseException:
+        try:
+            heartbeat.stop()
+        except Exception as exc:
+            print('heartbeat cleanup after startup failure failed:',
+                  type(exc).__name__, str(exc)[:120], flush=True)
+        raise
     return heartbeat
 
 
@@ -1762,7 +1891,8 @@ def _remaining_fill_signals(signals, batch):
         side = str(live._g(trade, 'side', default='') or '').upper()
         size = live._num(live._g(trade, 'size', default=0.0))
         trader_side = str(live._g(trade, 'trader_side', default='') or '').upper()
-        if trader_side == 'MAKER' and not trade.get('_own_fill'):
+        if (trader_side == 'MAKER'
+                and not bool(live._g(trade, '_own_fill', default=False))):
             # A raw maker row describes the taker at the top level.  Without
             # own-slice attribution, it cannot prove coverage for any of our
             # order signals, even when the asset/side happen to match.
@@ -2176,8 +2306,32 @@ def main(argv=None):
             # and to protective cancels, while still consuming real account
             # risk.
             startup_scope = live.managed_tokens_from_state(st, ledger=ledger)
+            prior_snapshot = ledger.latest('position_snapshot')
             startup_snapshot = live.collect_account_snapshot(
-                client, ledger=ledger, cycle=st.get('cycle'), phase='startup')
+                client, ledger=ledger, cycle=st.get('cycle'), phase='startup',
+                record=False)
+            try:
+                startup_snapshot_guard = live.position_snapshot_guard(
+                    prior_snapshot, startup_snapshot.get('positions') or (),
+                    tokens=startup_scope, ledger=ledger)
+            except Exception as exc:
+                startup_snapshot_guard = dict(
+                    reason='position listing could not be validated',
+                    error=f'{type(exc).__name__}: {exc}')
+            if startup_snapshot_guard:
+                startup_failure_reason = 'startup_position_snapshot_refused'
+                ledger.append('position_snapshot_guard',
+                              startup_snapshot_guard, cycle=st.get('cycle'))
+                print('REFUSED: position listing is incomplete or lost prior '
+                      'managed inventory:', json.dumps(
+                          startup_snapshot_guard, default=str), flush=True)
+                raise SystemExit(2)
+            ledger.record_position_snapshot(
+                startup_snapshot.get('positions') or (),
+                cycle=st.get('cycle'), phase='startup',
+                balance=startup_snapshot.get('balance'),
+                collateral_usd=startup_snapshot.get('collateral_usd'),
+                open_orders=startup_snapshot.get('open_orders') or ())
             unmanaged = live.unmanaged_wallet_assets(
                 startup_snapshot, startup_scope)
             # OPEN positions are not the whole wallet risk: a resolved but
@@ -2266,7 +2420,9 @@ def main(argv=None):
                             ledger=ledger,
                             placement_allowed=allow_placement,
                             fill_signals=fill_signals,
-                            fill_signal_source=fill_signal_source)
+                            fill_signal_source=fill_signal_source,
+                            runtime_gate=(lambda: live.live_unlocked())
+                            if live_mode else None)
             result = summary(out)
             print(json.dumps(result, indent=1, default=str), flush=True)
             _write_json(args.json_out, result)

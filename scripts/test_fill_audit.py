@@ -132,3 +132,10 @@ def test_dedupe_prevents_gt_trades_double_count():
     p = dict(ts=150, cond='c1', asset='y1', side='SELL', price=0.30,
              size=60.0, wallet='w1')
     assert fa.count_expected(iv, [p, dict(p)], amap) == 0
+
+
+def test_live_gate_profile_is_in_expected_vs_booked_arms():
+    # final_audit expects the actual b250_atcap3c profile to appear in this
+    # producer's output; a missing arm must be a hard configuration failure.
+    assert ('data/shadow_combined_q200_tail5_low_m3_s250_atcap3c_'
+            'lowfirst_8095') in fa.ARMS

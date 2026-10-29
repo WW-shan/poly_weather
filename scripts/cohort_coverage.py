@@ -14,6 +14,10 @@ Run:
 import argparse
 import json
 import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import pmlib
 
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -37,17 +41,28 @@ def family_match(slug, family):
 
 def load_due(universe_path, family):
     due = {}
-    for line in open(universe_path):
-        try:
-            row = json.loads(line)
-        except Exception:
-            continue
-        for r in row.get('rows', []):
-            cond, end, slug = r.get('conditionId'), r.get('end'), r.get('slug') or ''
-            if not cond or not end:
-                continue
+    end_by_cond = {}
+    for lineno, row in pmlib.iter_jsonl(
+            universe_path, strict=True, require_object=True):
+        rows = row.get('rows')
+        if not isinstance(rows, list):
+            raise ValueError(f'{universe_path}:{lineno}: rows is not a list')
+        for r in rows:
+            if not isinstance(r, dict):
+                raise ValueError(f'{universe_path}:{lineno}: row is not an object')
+            slug = str(r.get('slug') or '')
             if not family_match(slug, family):
                 continue
+            cond, end = r.get('conditionId'), r.get('end')
+            if not isinstance(cond, str) or not cond:
+                raise ValueError(f'{universe_path}:{lineno}: conditionId missing')
+            if not isinstance(end, str) or not end or pmlib.utc_epoch(end) is None:
+                raise ValueError(f'{universe_path}:{lineno}: end missing/invalid for {cond}')
+            old_end = end_by_cond.setdefault(cond, end)
+            if old_end != end:
+                raise ValueError(
+                    f'{universe_path}:{lineno}: conflicting end for {cond}: '
+                    f'{old_end!r} != {end!r}')
             due.setdefault((end, cond), r)
     return due
 
@@ -68,10 +83,6 @@ def definite_winner(row):
     if not isinstance(row, dict):
         return False
     yes, no = row.get('yes'), row.get('no')
-    if yes is None and isinstance(no, bool):
-        yes = not no
-    if no is None and isinstance(yes, bool):
-        no = not yes
     return (isinstance(yes, bool) and isinstance(no, bool) and yes != no)
 
 
@@ -85,7 +96,9 @@ def main():
     ap.add_argument('--cache', default='data/settled_cache.json')
     ap.add_argument('--json', default=None)
     a = ap.parse_args()
-    cache = json.load(open(a.cache)) if os.path.exists(a.cache) else {}
+    cache = pmlib.load_json_strict(a.cache) if os.path.exists(a.cache) else {}
+    if not isinstance(cache, dict):
+        raise ValueError(f'{a.cache}: cache root is not an object')
     due = load_due(a.universe, a.family)
     out = []
     print(f'cohort coverage  family={a.family}  cache={len(cache):,}')
@@ -96,7 +109,7 @@ def main():
         print(f'{end:24} {row["due"]:6d} {row["resolved"]:9d} '
               f'{row["coverage"]:9.1%} {row["missing"]:8d}')
     if a.json:
-        json.dump(out, open(a.json, 'w'), indent=1)
+        pmlib.atomic_write_json(a.json, out)
         print('wrote', a.json)
 
 

@@ -1,31 +1,52 @@
-#!/usr/bin/env python3
-"""Offline regression for capture_audit dedup/comparison logic.
+"""Regression tests for capture_audit dedup and ground-truth pagination."""
+import json
 
-Run: python3 scripts/test_capture_audit.py
-"""
-import os, sys, json, tempfile
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import pytest
+
 import capture_audit as ca
 
 
-def main():
-    t = dict(timestamp=100, asset='a1', price=0.5, size=10, side='BUY')
-    assert ca.dedup_key(t) == (100, 'a1', 0.5, 10.0, 'BUY')
-    t2 = dict(ts=100, asset='a1', price='0.5', size='10', side='BUY')   # tape rows use ts
-    assert ca.dedup_key(t2) == ca.dedup_key(t), (ca.dedup_key(t2), ca.dedup_key(t))
-    d = tempfile.mkdtemp()
-    p = os.path.join(d, 'x.jsonl')
-    with open(p, 'w') as fh:
-        fh.write(json.dumps(dict(ts=100, asset='a1', price=0.5, size=10, side='BUY')) + '\n')
-        fh.write('{bad\n')
-    keys = ca.captured_keys(p)
-    assert keys == {(100.0, 'a1', 0.5, 10.0, 'BUY')} or keys == {(100, 'a1', 0.5, 10.0, 'BUY')}, keys
-    assert 100 in {k[0] for k in keys}
-    assert ca.captured_keys(os.path.join(d, 'missing.jsonl')) == set()
-    print("dedup_key + captured_keys                  : OK")
-    print("ALL CAPTURE_AUDIT TESTS PASSED")
+def test_dedup_key_includes_wallet():
+    a = dict(timestamp=100, asset='a1', price=0.5, size=10, side='BUY',
+             wallet='0xA')
+    b = dict(timestamp=100, asset='a1', price=0.5, size=10, side='BUY',
+             wallet='0xB')
+    assert ca.dedup_key(a) != ca.dedup_key(b)
+    assert ca.dedup_key(a)[-1] == '0xa'
 
 
-if __name__ == '__main__':
-    main()
+def test_captured_keys_keep_distinct_wallets(tmp_path):
+    path = tmp_path / 'x.jsonl'
+    path.write_text(
+        json.dumps(dict(ts=100, asset='a1', price=0.5, size=10, side='BUY',
+                        wallet='0xA')) + '\n' +
+        json.dumps(dict(ts=100, asset='a1', price=0.5, size=10, side='BUY',
+                        wallet='0xB')) + '\n' +
+        '{bad\n')
+    keys = ca.captured_keys(str(path))
+    assert len(keys) == 2
+    assert {key[-1] for key in keys} == {'0xa', '0xb'}
+
+
+def test_ground_truth_pages_until_short_page(monkeypatch):
+    calls = []
+
+    def fake_fetch(url, **kwargs):
+        calls.append(url)
+        if len(calls) == 1:
+            return [dict(timestamp=100 + i, asset='a', price=0.5, size=1,
+                         side='BUY', wallet=f'w{i}') for i in range(500)]
+        return [dict(timestamp=700, asset='a', price=0.5, size=1,
+                     side='BUY', wallet='last')]
+
+    monkeypatch.setattr(ca, 'fetch', fake_fetch)
+    rows = ca.ground_truth('cond', since=0, limit=500)
+    assert len(rows) == 501
+    assert len(calls) == 2
+    assert 'offset=500' in calls[1]
+
+
+def test_ground_truth_fails_closed_on_fetch_failure(monkeypatch):
+    monkeypatch.setattr(ca, 'fetch', lambda *a, **k: None)
+    with pytest.raises(RuntimeError, match='ground truth'):
+        ca.ground_truth('cond', since=0, limit=500)

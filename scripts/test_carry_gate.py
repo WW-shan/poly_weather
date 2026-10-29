@@ -141,6 +141,62 @@ def test_audit_formal_drawdown_uses_cash_not_open_marks(tmp_path, monkeypatch):
     assert got['settlement_cash_events'] == 1, got
 
 
+def test_audit_marks_stale_state_without_heartbeat(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    state_dir = tmp_path / 'shadow_stale'
+    state_dir.mkdir()
+    now = 2_000_000_000.0
+    (state_dir / 'state.json').write_text(json.dumps(dict(
+        started=now - 121 * 3600, last_cycle_ts=now - 3600,
+        realized=100.0, eq_mkt=120.0, positions={})))
+    (state_dir / 'events.jsonl').write_text('')
+
+    got = cg.audit(str(state_dir), now=now)
+
+    assert got['fresh'] is False, got
+    good = dict(got, fills=300, buy=5000.0, buy_sh=1250.0,
+                unit_c=4.0, realized=100.0, equity=120.0, maxdd=0.0,
+                cap=8000.0, coverage=1.0)
+    assert cg.carry_verdict(good).startswith('WAIT (stale'), good
+
+
+def test_audit_uses_fresh_heartbeat_when_state_has_no_cycle_time(
+        tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    state_dir = tmp_path / 'shadow_legacy'
+    state_dir.mkdir()
+    now = 2_000_000_000.0
+    (state_dir / 'state.json').write_text(json.dumps(dict(
+        started=now - 121 * 3600, realized=100.0, eq_mkt=120.0,
+        positions={})))
+    (state_dir / 'events.jsonl').write_text('')
+    heartbeat = state_dir / 'heartbeat.txt'
+    heartbeat.write_text('cycle 1: heartbeat\n')
+    os.utime(heartbeat, (now - 30.0, now - 30.0))
+
+    got = cg.audit(str(state_dir), now=now)
+
+    assert got['fresh'] is True, got
+    assert got['fresh_source'] == 'heartbeat', got
+
+
+def test_audit_uses_fresh_state_cycle_time_without_heartbeat(
+        tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    state_dir = tmp_path / 'shadow_state_fresh'
+    state_dir.mkdir()
+    now = 2_000_000_000.0
+    (state_dir / 'state.json').write_text(json.dumps(dict(
+        started=now - 121 * 3600, last_cycle_ts=now - 30,
+        realized=100.0, eq_mkt=120.0, positions={})))
+    (state_dir / 'events.jsonl').write_text('')
+
+    got = cg.audit(str(state_dir), now=now)
+
+    assert got['fresh'] is True, got
+    assert got['fresh_source'] == 'state', got
+
+
 def test_inventory_curve_and_configured_cap_parse_log():
     lines = [
         'max_exposure = $6500.0\n',
@@ -244,6 +300,68 @@ def test_daily_cohort_and_event_attribution():
     assert abs(s['top_event_profit_share'] - 5.0 / 8.0) < 1e-9, s
     assert abs(s['worst_cohort'] - 3.0) < 1e-9, s
     assert abs(s['best_cohort'] - 5.0) < 1e-9, s
+
+
+def test_daily_and_cohort_stats_include_flatten_cash():
+    now = ep('2026-10-23T12:00:00Z')
+    cond = '0x' + 'a' * 64
+    st = dict(positions={cond: dict(
+        end='2026-10-23T12:00:00Z', slug='x-on-october-23-2026-14c')})
+    events = [
+        dict(ev='fill', ts=now - 100, print_ts=now - 100, cond=cond,
+             size=10.0, price=0.4),
+        dict(ev='flatten', ts=now - 50, cond=cond, pnl=-1.0),
+    ]
+    s = cg.daily_and_cohort_stats(events, st)
+    assert s['realized_days'] == 1, s
+    assert s['worst_day'] == -1.0, s
+    assert s['realized_cohorts'] == 1, s
+
+
+def test_settle_coverage_dedupes_and_excludes_future_events():
+    positions = {
+        'due': dict(yes=0.0, no=10.0, yes_cost=0.0, no_cost=100.0,
+                    end='2026-10-20T12:00:00Z'),
+    }
+    now = ep('2026-10-23T12:00:00Z')
+    events = [
+        dict(ev='settle', ts=now - 100, cond='settled', yes=0.0, no=10.0,
+             payout=90.0, pnl=-10.0),
+        dict(ev='settle', ts=now - 100, cond='settled', yes=0.0, no=10.0,
+             payout=90.0, pnl=-10.0),
+        dict(ev='settle', ts=now + 100, cond='due', yes=0.0, no=10.0,
+             payout=90.0, pnl=-10.0),
+    ]
+    out = cg.settle_coverage(positions, events, now=now)
+    assert out['settled_cost'] == 100.0, out
+    assert out['due_open_cost'] == 100.0, out
+    assert abs(out['coverage'] - 0.5) < 1e-9, out
+
+
+def test_since_audit_accounts_for_inventory_carried_into_window(
+        tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    state_dir = tmp_path / 'shadow_since'
+    state_dir.mkdir()
+    since = 1000.0
+    now = 2000.0
+    cond = '0x' + 'a' * 64
+    (state_dir / 'state.json').write_text(json.dumps(dict(
+        started=500.0, last_cycle_ts=now, realized=99.0, eq_mkt=1.0,
+        positions={})))
+    (state_dir / 'events.jsonl').write_text('\n'.join([
+        json.dumps(dict(ev='fill', ts=900, print_ts=900, cond=cond,
+                        leg='yes', price=0.4, size=10.0)),
+        json.dumps(dict(ev='fill', ts=1100, print_ts=1100, cond=cond,
+                        leg='no', price=0.5, size=10.0)),
+        json.dumps(dict(ev='merge', ts=1200, cond=cond, gain=1.0)),
+    ]) + '\n')
+
+    got = cg.audit(str(state_dir), now=now, since=since)
+
+    assert got['opening_shares'] == 10.0, got
+    assert got['buy_sh'] == 10.0, got
+    assert abs(got['unit_c'] - 5.0) < 1e-9, got
 
 
 def test_events_since_uses_fill_print_time():

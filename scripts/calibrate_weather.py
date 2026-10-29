@@ -30,21 +30,31 @@ def closed_events(pages=6, page=PAGE, timeout=PAGE_TIMEOUT, ttl=1800):
     """Recent CLOSED weather events from gamma (newest by 24h volume first).
 
     `pages` counts requests of `page` events each.  A failed page is retried
-    once, then reported on stdout and the scan stops with what it has -- a
-    partial list is still useful, but it must never look complete."""
+    once, then the whole scan fails: a truncated membership set must never be
+    scored as if it were the complete closed-event universe."""
     out, seen = [], set()
     for off in range(0, pages*page, page):
-        d = fetch(f"https://gamma-api.polymarket.com/events?tag_slug=weather&closed=true"
-                  f"&limit={page}&offset={off}&order=volume24hr&ascending=false",
-                  force=True, timeout=timeout, ttl=ttl)
-        if not d:
-            print(f"closed_events: page offset={off} failed (gamma slow/down); "
-                  f"returning {len(out)} event(s) -- coverage may be SHORT",
-                  flush=True)
-            break
+        d = None
+        for attempt in range(2):
+            d = fetch(f"https://gamma-api.polymarket.com/events?tag_slug=weather&closed=true"
+                      f"&limit={page}&offset={off}&order=volume24hr&ascending=false",
+                      force=True, timeout=timeout, ttl=ttl)
+            if isinstance(d, list):
+                break
+            if attempt:
+                raise RuntimeError(
+                    f'closed_events page offset={off} returned '
+                    f'{type(d).__name__} after retry')
         for e in d:
-            if e['slug'] not in seen: seen.add(e['slug']); out.append(e)
+            if not isinstance(e, dict) or not e.get('slug'):
+                raise RuntimeError(f'closed_events page offset={off} has invalid event')
+            if e['slug'] not in seen:
+                seen.add(e['slug']); out.append(e)
         if len(d) < page: break
+    else:
+        raise RuntimeError(
+            f'closed_events reached max pages={pages} page_size={page}; '
+            'result would be truncated')
     return out
 
 def winner_bucket(ev):

@@ -27,6 +27,7 @@ RE_DELTA = r"value-gate minus symmetric: \$([+-][\d.]+)\s+-> (.+)"
 RE_CAP = r"capital view \(overlap window, from ([\d\- :]+)\): ([+-][\d.]+)% vs ([+-][\d.]+)%\s+-> (.+)"
 RE_POOL = r"pooled\s+n=\s*(\d+)\s+model ([\d.]+)\s+market ([\d.]+)\s+diff\(model-market\) ([+-][\d.]+)\s+t=\s*([+-][\d.]+)\s+-> (.+)"
 RE_ACC = r"ACCEPTED \((\d)/6 acceptance nodes\)"
+RE_FINAL_ACC = r"(?im)^\s*FINAL ACCEPTANCE:\s*(.+)$"
 RE_BRIER = r"Brier ([\d.]+)\s+\(uniform-prior baseline"
 RE_MARK = r"data/shadow\s+mid \$ *([+-][\d.]+)"
 LEGACY_C1 = {'2026-10-14T12:00:00Z'}
@@ -73,8 +74,39 @@ def parse_report(text):
         out['c1_diff'] = float(m.group(4))
         out['c1_t'] = float(m.group(5))
         out['c1_verdict'] = m.group(6).strip()
-    m = re.search(RE_ACC, text)
-    out['accept'] = f"{m.group(1)}/6" if m else 'no'
+    def acceptance_value(line):
+        if re.search(r"\bNOT\s+ACCEPTED\b", line, re.I):
+            return 'no'
+        m = re.search(RE_ACC, line, re.I)
+        return f"{m.group(1)}/6" if m else 'no'
+
+    finals = list(re.finditer(RE_FINAL_ACC, text))
+    if finals:
+        # An explicit terminal result is authoritative.  A malformed final
+        # line still means "not accepted"; never fall back to an earlier soft
+        # in-chain ACCEPTED line.
+        out['accept'] = acceptance_value(finals[-1].group(1))
+    else:
+        # Legacy reports predate the explicit final line.  The LAST acceptance
+        # line is authoritative: reports may contain an in-chain ACCEPTED
+        # followed by a post-hoc NOT ACCEPTED, or two ACCEPTED lines without a
+        # shell-command boundary between them.
+        matches = list(re.finditer(
+            r'(?im)^\s*(?:NOT\s+)?ACCEPTED\b.*$', text))
+        if not matches:
+            out['accept'] = 'no'
+        else:
+            in_chain = [m.start() for m in re.finditer(
+                r'(?im)^\s*\$ .*verdict_check\.py.*--in-chain\b.*$', text)]
+            last = matches[-1]
+            lone_in_chain = False
+            if len(matches) == 1 and in_chain:
+                start = in_chain[-1]
+                next_cmd = text.find('\n$ ', start)
+                end = len(text) if next_cmd < 0 else next_cmd
+                lone_in_chain = start <= last.start() < end
+            out['accept'] = ('no' if lone_in_chain
+                             else acceptance_value(last.group(0)))
     m = re.search(RE_BRIER, text)
     if m:
         out['brier'] = float(m.group(1))
@@ -105,7 +137,7 @@ def load_batches():
                 continue
         tag = os.path.basename(base).replace('post_settle_', '')
         cohort = meta.get('cohort') or tag
-        if meta.get('cohort') and not str(meta['cohort']).startswith(tag):
+        if meta.get('cohort') and str(meta['cohort'])[:10] != tag:
             continue
         try:
             with open(txt, encoding='utf-8') as fh:
@@ -122,6 +154,22 @@ def load_batches():
         r['report'] = txt
         r['cohort'] = cohort
         r['n_resolved'] = meta.get('n_resolved')
+        r['n_open'] = meta.get('n_open')
+        r['marker_final'] = meta.get('final') is True
+        try:
+            marker_res = int(meta.get('n_resolved'))
+            marker_open = int(meta.get('n_open'))
+        except (TypeError, ValueError):
+            marker_res = marker_open = None
+        r['marker_terminal'] = (r['marker_final'] and marker_open is not None
+                                and marker_open > 0
+                                and marker_res == marker_open)
+        if marker_res is not None and marker_open is not None and marker_open > 0:
+            # Report-time coverage is frozen in the marker.  Current state may
+            # have advanced since then; gates must not silently substitute it.
+            r['coverage_resolved'] = marker_res
+            r['coverage_total'] = marker_open
+            r['coverage_pct'] = round(100.0 * marker_res / marker_open, 1)
         out.append(r)
     return out
 
@@ -317,6 +365,13 @@ def conclusion_ready(rows, symmetric_only=False):
     enrich_rows(rows)
     if len(rows) < 4:
         return False, f"batches {len(rows)}/4"
+    duplicate = duplicate_cohorts(rows)
+    if duplicate:
+        return False, f"duplicate cohort ({duplicate})"
+    nonterminal = [r['cohort'] for r in rows
+                   if r.get('marker_terminal') is False]
+    if nonterminal:
+        return False, f"non-terminal .done marker ({nonterminal})"
     incomplete = [r['cohort'] for r in rows if not coverage_complete(r)]
     if incomplete:
         return False, f"settlement coverage <100% ({incomplete})"
@@ -398,9 +453,21 @@ def _iso_cohorts(rows):
     return bool(rows) and all(str(r.get('cohort', ''))[:2] == '20' for r in rows)
 
 
+def duplicate_cohorts(rows):
+    """Return cohort keys that occur more than once in the completed set."""
+    counts = {}
+    for row in rows:
+        cohort = str(row.get('cohort') or '')
+        counts[cohort] = counts.get(cohort, 0) + 1
+    return sorted(cohort for cohort, n in counts.items() if n > 1)
+
+
 def final_gate(rows):
     """Apply CONCLUSION §0-A2 mechanically once all eight batches exist."""
     enrich_rows(rows)
+    duplicate = duplicate_cohorts(rows)
+    if duplicate:
+        return False, f"duplicate cohort ({duplicate})"
     if _iso_cohorts(rows):
         by = {r['cohort']: r for r in rows}
         missing = [c for c in DESIGNATED_COHORTS if c not in by]
@@ -410,6 +477,10 @@ def final_gate(rows):
         rows = [by[c] for c in DESIGNATED_COHORTS]
     if len(rows) < 6:
         return False, f"batches {len(rows)}/6"
+    nonterminal = [r['cohort'] for r in rows
+                   if r.get('marker_terminal') is False]
+    if nonterminal:
+        return False, f"non-terminal .done marker ({nonterminal})"
     incomplete = [r['cohort'] for r in rows if not coverage_complete(r)]
     if incomplete:
         return False, f"settlement coverage <100% ({incomplete})"
@@ -472,6 +543,9 @@ def main():
     a = ap.parse_args()
     rows = load_batches()
     print(f"completed batches: {len(rows)}\n")
+    duplicate = duplicate_cohorts(rows)
+    if duplicate:
+        print(f"WARNING: duplicate cohort report(s): {duplicate}; gates fail closed\n")
     hdr = (f"{'cohort':<22}{'symL$':>9}{'vgL$':>9}{'ΔL':>9}{'Δbatch':>9}{'cov':>8}"
            f"{'cap%':>13}{'crit1 pooled (n, model, market, t)':>40}{'acc':>6}")
     print(hdr)
@@ -493,10 +567,14 @@ def main():
             syL = live_cumulative(r['cohort'], 'data/shadow')
             vgL = live_cumulative(r['cohort'], 'data/shadow_vg')
             dL = round(syL - vgL, 2)
-            res, tot = cohort_coverage(r['cohort'])
+            if (r.get('coverage_resolved') is None
+                    or r.get('coverage_total') is None):
+                res, tot = cohort_coverage(r['cohort'])
+                r['coverage_resolved'], r['coverage_total'] = res, tot
+                r['coverage_pct'] = round(100.0 * res / tot, 1) if tot else None
+            else:
+                res, tot = r['coverage_resolved'], r['coverage_total']
             r['sym_live'], r['vg_live'], r['delta_live'] = syL, vgL, dL
-            r['coverage_resolved'], r['coverage_total'] = res, tot
-            r['coverage_pct'] = round(100.0 * res / tot, 1) if tot else None
             live = f"{syL:>+9.2f} {vgL:>+9.2f} {dL:>+9.2f}"
             cov = f"{res}/{tot}" if tot else '-'
         except Exception:
@@ -527,10 +605,11 @@ def main():
           "CONCLUSION-READY also requires every completed cohort to settle and "
           "criterion-1 direction to be consistent.")
     if a.json:
-        json.dump(dict(batches=rows, conclusion_ready=ok, reason=why,
-                       symmetric_ready=sym_ok, symmetric_reason=sym_why,
-                       scope='legacy-ab+symmetric-only'),
-                  open(a.json, 'w'), indent=1)
+        pmlib.atomic_write_json(
+            a.json,
+            dict(batches=rows, conclusion_ready=ok, reason=why,
+                 symmetric_ready=sym_ok, symmetric_reason=sym_why,
+                 scope='legacy-ab+symmetric-only'))
         print(f"-> {a.json}")
 
 

@@ -379,8 +379,10 @@ def main(argv=None):
         pmlib.atomic_write_json(args.json_out, result)
     print(text)
     ok = (result['strict_ok'] or not args.strict)
-    if args.strict_cash and not result['cash_parity']['ok']:
-        ok = False
+    if args.strict_cash:
+        cash_ok = result['cash_parity'].get('ok') is True
+        balance_ok = result['cash_balance_parity'].get('ok') is True
+        ok = bool(ok and cash_ok and balance_ok)
     return 0 if ok else 2
 
 

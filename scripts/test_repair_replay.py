@@ -5,6 +5,35 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import repair_replay as rr
 
 
+def test_replay_orders_fill_by_print_time_before_merge():
+    events = [
+        dict(ev='merge', ts=200, cond='c', size=10.0),
+        dict(ev='fill', ts=201, print_ts=100, cond='c', leg='yes',
+             price=0.4, size=10.0),
+        dict(ev='fill', ts=202, print_ts=101, cond='c', leg='no',
+             price=0.5, size=10.0),
+    ]
+    out = rr.replay(events, {(100, 'c'): 10.0, (101, 'c'): 10.0})
+    assert abs(out['realized'] - 1.0) < 1e-9, out
+    assert out['positions']['c']['yes'] == 0.0, out
+    assert out['positions']['c']['no'] == 0.0, out
+
+
+def test_replay_does_not_guess_winner_for_two_sided_zero_payout():
+    events = [
+        dict(ev='fill', ts=1, print_ts=1, cond='c', leg='yes',
+             price=0.4, size=10.0),
+        dict(ev='fill', ts=2, print_ts=2, cond='c', leg='no',
+             price=0.5, size=10.0),
+        dict(ev='settle', ts=3, cond='c', yes=10.0, no=10.0,
+             payout=0.0, pnl=-9.0),
+    ]
+    out = rr.replay(events, {(1, 'c'): 10.0, (2, 'c'): 10.0})
+    assert out['realized'] == 0.0, out
+    assert out['positions']['c']['yes'] == 10.0, out
+    assert out['positions']['c']['no'] == 10.0, out
+
+
 def main():
     sizes = {(1, 'c'): 10.0}
     ev = [
@@ -47,6 +76,10 @@ def main():
     assert abs(out['cohort']['COH'] - 1.0) < 1e-9, out
     assert abs(out['cohort']['COH2'] + 0.2) < 1e-9, out
     print("replay applies complete/flatten            : OK")
+    test_replay_orders_fill_by_print_time_before_merge()
+    print("replay orders delayed fill by print time    : OK")
+    test_replay_does_not_guess_winner_for_two_sided_zero_payout()
+    print("replay rejects ambiguous zero payout        : OK")
     print("ALL REPAIR_REPLAY TESTS PASSED")
 
 

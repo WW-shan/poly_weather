@@ -11,6 +11,7 @@ import os, sys, json
 from collections import defaultdict
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import pmlib
 
 
 def settle_rate_by_bucket(arm='data/shadow'):
@@ -26,14 +27,28 @@ def settle_rate_by_bucket(arm='data/shadow'):
 
 
 def residual_by_bucket(arm):
-    st = json.load(open(os.path.join(arm, 'state.json')))
+    st = pmlib.load_json_strict(os.path.join(arm, 'state.json'))
+    if not isinstance(st, dict):
+        raise ValueError(f'{arm}: state root is not an object')
+    positions = st.get('positions') or {}
+    if not isinstance(positions, dict):
+        raise ValueError(f'{arm}: positions is not an object')
     buckets = defaultdict(lambda: [0.0, 0.0])
-    for p in st.get('positions', {}).values():
-        if p.get('settled'):
-            continue
+    for cond, p in positions.items():
+        if not isinstance(p, dict):
+            raise ValueError(f'{arm}: position {cond} is not an object')
+        end = p.get('end')
+        if not isinstance(end, str) or not end or pmlib.utc_epoch(end) is None:
+            raise ValueError(f'{arm}: position {cond} end missing/invalid')
         for leg in ('yes', 'no'):
-            sh = p.get(leg, 0.0); cost = p.get(leg + '_cost', 0.0)
+            try:
+                sh = float(p.get(leg, 0.0))
+                cost = float(p.get(leg + '_cost', 0.0))
+            except (TypeError, ValueError) as exc:
+                raise ValueError(f'{arm}: position {cond} has invalid {leg} amounts') from exc
             if sh > 1e-9:
+                if cost < -1e-9:
+                    raise ValueError(f'{arm}: position {cond} has negative {leg} cost')
                 b = int((cost / sh) * 10) / 10
                 buckets[b][0] += sh; buckets[b][1] += cost
     return buckets

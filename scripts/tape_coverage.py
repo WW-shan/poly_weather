@@ -14,6 +14,17 @@ import os
 import sys
 import time
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import pmlib
+
+
+def _same_timestamp(left, right):
+    if left == right:
+        return True
+    a = pmlib.utc_epoch(str(left or ''))
+    b = pmlib.utc_epoch(str(right or ''))
+    return a is not None and b is not None and a == b
+
 
 def cohort_conditions(paths, cohort):
     out = set()
@@ -27,16 +38,22 @@ def cohort_conditions(paths, cohort):
                 except Exception:
                     continue
                 rows = d.get('rows') if isinstance(d, dict) else d
+                if not isinstance(rows, list):
+                    continue
                 for r in rows or []:
-                    if r.get('end') == cohort and r.get('conditionId'):
+                    if (isinstance(r, dict) and _same_timestamp(r.get('end'), cohort)
+                            and r.get('conditionId')):
                         out.add(r['conditionId'])
         else:
             try:
                 rows = json.load(open(path))
             except Exception:
                 continue
+            if not isinstance(rows, list):
+                continue
             for r in rows or []:
-                if r.get('end') == cohort and r.get('conditionId'):
+                if (isinstance(r, dict) and _same_timestamp(r.get('end'), cohort)
+                        and r.get('conditionId')):
                     out.add(r['conditionId'])
     return out
 
@@ -52,7 +69,7 @@ def held_conditions(cohort, arms=('data/shadow', 'data/shadow_vg')):
         except Exception:
             continue
         for c, pos in st.get('positions', {}).items():
-            if pos.get('end') != cohort:
+            if not _same_timestamp(pos.get('end'), cohort):
                 continue
             if pos.get('yes', 0) > 0 or pos.get('no', 0) > 0 or pos.get('settled'):
                 out.add(c)
@@ -62,20 +79,40 @@ def held_conditions(cohort, arms=('data/shadow', 'data/shadow_vg')):
 def compute(rows, conds, max_gap=1800):
     ts = {}
     n_rows = 0
+    all_ts = []
     for d in rows:
+        if not isinstance(d, dict):
+            continue
         n_rows += 1
         c = d.get('cond')
-        if c in conds:
-            ts.setdefault(c, []).append(int(d.get('ts') or 0))
+        try:
+            value = int(d.get('ts') or 0)
+        except (TypeError, ValueError, OverflowError):
+            continue
+        if value >= 0:
+            all_ts.append(value)
+            if c in conds:
+                ts.setdefault(c, []).append(value)
     span = silence = 0.0
     worst = 0
     per = []
-    for c, vals in ts.items():
-        vals = sorted(set(vals))
-        if len(vals) < 2:
-            continue
-        sp = vals[-1] - vals[0]
-        gaps = [b - a for a, b in zip(vals, vals[1:]) if b - a > max_gap]
+    with_books = single = 0
+    window_start = min(all_ts) if all_ts else None
+    window_end = max(all_ts) if all_ts else None
+    window = (window_end - window_start) if all_ts else 0
+    for c in conds:
+        vals = sorted(set(ts.get(c, [])))
+        if vals:
+            with_books += 1
+        if len(vals) == 1:
+            single += 1
+        if all_ts:
+            points = [window_start] + vals + [window_end]
+            gaps = [b - a for a, b in zip(points, points[1:])
+                    if b - a > max_gap]
+        else:
+            points, gaps = [], []
+        sp = window
         sil = sum(gaps)
         span += sp
         silence += sil
@@ -83,7 +120,12 @@ def compute(rows, conds, max_gap=1800):
         per.append(dict(cond=c, n=len(vals), span_min=round(sp / 60.0, 1),
                         silence_min=round(sil / 60.0, 1),
                         max_gap_min=round(max(gaps, default=0) / 60.0, 1)))
-    return dict(conditions=len(conds), conditions_with_books=len(per),
+    return dict(conditions=len(conds), conditions_with_books=with_books,
+                conditions_missing=max(0, len(conds) - with_books),
+                conditions_single_book=single,
+                coverage_complete=bool(conds and with_books == len(conds)
+                                       and single == 0),
+                window_start=window_start, window_end=window_end,
                 book_rows=n_rows, span_hours=round(span / 3600.0, 2),
                 silence_minutes=round(silence / 60.0, 1),
                 silence_pct=(round(100.0 * silence / span, 2) if span else None),
@@ -116,7 +158,7 @@ def main():
     print(f"  span {out['span_hours']:.2f} cond-h; silence {out['silence_minutes']:.1f} "
           f"cond-min ({out['silence_pct']}%); max gap {out['max_gap_minutes']:.1f} min")
     if a.json:
-        json.dump(out, open(a.json, 'w'), indent=1)
+        pmlib.atomic_write_json(a.json, out)
         print(f'  -> {a.json}')
     return 0
 

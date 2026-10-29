@@ -10,6 +10,21 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import scan
 
 
+def test_books_threaded_budget_is_hard_deadline(monkeypatch):
+    monkeypatch.setattr(scan, 'BATCH', 1)
+
+    def slow_fetch(url, **kwargs):
+        time.sleep(0.25)
+        return []
+
+    monkeypatch.setattr(scan, 'fetch', slow_fetch)
+    started = time.monotonic()
+    out = scan.books(['a', 'b'], budget=0.02, workers=2)
+    elapsed = time.monotonic() - started
+    assert out == {}
+    assert elapsed < 0.15, elapsed
+
+
 def main():
     toks = [str(i) for i in range(1000)]
     calls = []

@@ -45,6 +45,7 @@ POOLED_RE = re.compile(r'^\s*(?:freeze \S+ \S+ \(lead [\d.]+h\)|pooled)\s+n=\s*(
                        r'(?:\s+t=([+-][\d.]+))?\s*->\s*(.+)$', re.M)
 FROZEN_RE = re.compile(r'frozen (\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)')
 TOTAL_RE = re.compile(r'---> REALIZED TOTAL \(merges\+settled\) \$([+-]?[\d.]+)')
+PREREG_MANIFEST = 'data/prereg/SHA256SUMS.txt'
 
 
 def sections(text):
@@ -64,6 +65,30 @@ def sections(text):
 
 def with_cmd(secs, needle):
     return [b for c, b in secs if needle in c]
+
+
+def unregistered_prereg_sections(secs, manifest=PREREG_MANIFEST):
+    """Prereg files used by the report that are absent from SHA256SUMS."""
+    registered = set()
+    with open(manifest, encoding='utf-8') as fh:
+        for line in fh:
+            parts = line.strip().split(None, 1)
+            if len(parts) != 2:
+                continue
+            rel = parts[1].strip().lstrip('*')
+            registered.add(os.path.normpath(os.path.abspath(rel)))
+    out = []
+    for cmd, _body in secs:
+        if 'preregister_settle.py --verify' not in cmd:
+            continue
+        m = re.search(r'--verify\s+(\S+)', cmd)
+        if not m:
+            out.append('?')
+            continue
+        path = m.group(1)
+        if os.path.normpath(os.path.abspath(path)) not in registered:
+            out.append(path)
+    return out
 
 
 def parse_end(iso):
@@ -138,6 +163,12 @@ def check_prereg(secs, cohort):
     bodies = with_cmd(secs, 'preregister_settle.py --verify')
     if not bodies:
         return False, "no preregister_settle --verify section"
+    try:
+        unregistered = unregistered_prereg_sections(secs)
+    except Exception as exc:
+        return False, f'prereg manifest unreadable: {type(exc).__name__}: {exc}'
+    if unregistered:
+        return False, f'unregistered prereg file(s): {unregistered}'
     end_ts = parse_end(cohort)
     tot_n = tot_model = tot_market = tot_actual = tot_brier_n = 0
     scored, excluded = [], []

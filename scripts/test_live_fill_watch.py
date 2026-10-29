@@ -140,6 +140,20 @@ def test_watcher_queues_one_signal_per_event_identity():
     assert watcher.drain_signals() == []
 
 
+def test_queue_overflow_keeps_oldest_signal_and_is_not_silent():
+    watcher = lfw.FillWatcher(logger=lambda *_a, **_k: None)
+    for index in range(257):
+        watcher._push_signal(dict(
+            kind='trade', signal_id=str(index), asset_id='A', side='BUY',
+            size=5.0, price=0.8, status='MATCHED'))
+
+    drained = watcher.drain_signals()
+
+    assert len(drained) == 256
+    assert drained[0]['signal_id'] == '0'
+    assert watcher.status()['queue_overflow'] is True
+
+
 def test_default_subscription_is_the_official_user_spec():
     from polymarket.streams import UserSpec
     assert isinstance(lfw.FillWatcher()._make_spec(), UserSpec)

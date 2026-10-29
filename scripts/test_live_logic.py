@@ -105,10 +105,340 @@ def test_cancel_opposite():
     assert live.cancel_opposite(c, tok, {'asset_id': 'T_B_no'}) == 1
     assert c.calls[-1] == ('cancel_market_orders', {'token_id': 'T_B_yes'}), c.calls
     print("fill NO  -> cancel opposite YES:", c.calls[-1][1])
-    assert live.cancel_opposite(c, tok, {'asset_id': 'T_B_no'}) == 0
-    print("no opposite order -> protected  : OK")
+    assert live.cancel_opposite(c, tok, {'asset_id': 'T_B_no'}) == -1
+    print("no opposite order -> NOT protected: OK")
     assert live.cancel_opposite(c, tok, {'asset_id': 'T_UNKNOWN'}) == -1
     print("unknown asset -> no-op         : OK")
+
+
+def test_cancel_opposite_empty_listing_is_not_protected():
+    c = FakeClient(open_orders=[])
+    tok = {'0xcondA': ('T_A_yes', 'T_A_no')}
+    assert live.cancel_opposite(
+        c, tok, {'asset_id': 'T_A_yes'}) == -1
+
+
+def test_condition_and_token_cancel_empty_listing_is_not_confirmed(tmp_path):
+    import live_ledger
+
+    class Empty:
+        def list_open_orders(self):
+            return []
+
+    ledger = live_ledger.LiveLedger(tmp_path / 'ledger.jsonl',
+                                    wallet='0xw', profile='p')
+    state = {'quoted_tokens': ['T1']}
+    assert live.cancel_orders_for_conditions(
+        Empty(), {'0xc'}, ledger=ledger, cycle=1,
+        reason='pre_merge', state=state) == (0, False)
+    assert live_ledger.open_order_ambiguities(ledger) == {'T1': []}
+    assert live.cancel_open_orders_for_tokens(
+        Empty(), {'T1'}, ledger=ledger, cycle=2,
+        reason='pre_flatten', state=state) == (0, False)
+
+
+def _record_active_order(ledger, order_id, token, condition_id):
+    intent = dict(token=token, cond=condition_id, leg='no', price=0.4,
+                  size=5.0, tick=0.01)
+    inflight_id = 'inflight-' + order_id
+    ledger.record_order_intent(intent, cycle=1, inflight_id=inflight_id)
+    response = types.SimpleNamespace(
+        ok=True, order_id=order_id, status='LIVE', code=None, message=None,
+        trade_ids=(), transactions_hashes=())
+    ledger.record_order_result(
+        intent, response, cycle=1, inflight_id=inflight_id)
+
+
+def test_shared_wallet_cancels_only_ledger_owned_orders(tmp_path):
+    import live_ledger
+
+    ledger = live_ledger.LiveLedger(tmp_path / 'ledger.jsonl',
+                                    wallet='0xw', profile='p')
+    _record_active_order(ledger, 'o-token', 'T1', '0xc1')
+    _record_active_order(ledger, 'o-cond', 'T2', '0xc2')
+
+    class C:
+        def __init__(self):
+            self.orders = [
+                Order('T1', 0.4, id='o-token'),
+                Order('T1', 0.4, id='manual-token'),
+                Order('T2', 0.4, id='o-cond'),
+                Order('T2', 0.4, id='manual-cond'),
+            ]
+            for order in self.orders:
+                order.condition_id = (
+                    '0xc1' if order.asset_id == 'T1' else '0xc2')
+            self.cancelled = []
+
+        def list_open_orders(self, **_kwargs):
+            return list(self.orders)
+
+        def cancel_orders(self, *, order_ids):
+            self.cancelled.extend(order_ids)
+            wanted = {str(order_id) for order_id in order_ids}
+            self.orders = [order for order in self.orders
+                           if str(order.id) not in wanted]
+            return dict(canceled=tuple(order_ids), not_canceled={})
+
+    client = C()
+    assert live.cancel_open_orders_for_tokens(
+        client, {'T1'}, ledger=ledger, cycle=2,
+        reason='shared_token') == (1, True)
+    assert client.cancelled == ['o-token'], client.cancelled
+
+    assert live.cancel_orders_for_conditions(
+        client, {'0xc2'}, ledger=ledger, cycle=3,
+        reason='shared_condition') == (1, True)
+    assert client.cancelled == ['o-token', 'o-cond'], client.cancelled
+    assert {str(order.id) for order in client.orders} == {
+        'manual-token', 'manual-cond'}
+
+
+def test_shared_wallet_protective_cancel_uses_exact_owned_order_id(tmp_path):
+    import live_ledger
+
+    ledger = live_ledger.LiveLedger(tmp_path / 'ledger.jsonl',
+                                    wallet='0xw', profile='p')
+    _record_active_order(ledger, 'owned-opposite', 'T_NO', '0xc')
+
+    class C:
+        def __init__(self):
+            self.orders = [Order('T_NO', 0.4, id='owned-opposite'),
+                           Order('T_NO', 0.4, id='manual-opposite')]
+            self.cancelled = []
+
+        def list_open_orders(self, **kwargs):
+            token = kwargs.get('asset_id')
+            return [order for order in self.orders
+                    if token is None or order.asset_id == token]
+
+        def cancel_orders(self, *, order_ids):
+            self.cancelled.extend(order_ids)
+            wanted = {str(order_id) for order_id in order_ids}
+            self.orders = [order for order in self.orders
+                           if str(order.id) not in wanted]
+            return dict(canceled=tuple(order_ids), not_canceled={})
+
+        def cancel_market_orders(self, **_kwargs):
+            raise AssertionError('token-wide cancel would touch the shared wallet')
+
+    client = C()
+    tok = {'0xc': ('T_YES', 'T_NO')}
+    assert live.cancel_opposite(
+        client, tok, {'asset_id': 'T_YES'}, ledger=ledger) == 1
+    assert client.cancelled == ['owned-opposite'], client.cancelled
+    assert [order.id for order in client.orders] == ['manual-opposite']
+
+
+def test_reconcile_never_cancels_manual_order_on_a_managed_token(tmp_path):
+    import live_ledger
+
+    ledger = live_ledger.LiveLedger(tmp_path / 'ledger.jsonl',
+                                    wallet='0xw', profile='p')
+    _record_active_order(ledger, 'historical', 'T0', '0x0')
+    ledger.record_cancel_result(
+        ['historical'], ['historical'], {}, cycle=1)
+
+    class C(FakeClient):
+        def __init__(self):
+            super().__init__(open_orders=[
+                Order('T1', 0.40, id='manual-same-token', size=5)])
+            self.cancel_calls = []
+
+        def cancel_orders(self, *, order_ids):
+            self.cancel_calls.append(list(order_ids))
+            return super().cancel_orders(order_ids=order_ids)
+
+    client = C()
+    intent = dict(token='T1', cond='0xc', leg='yes', price=0.50,
+                  size=5.0, tick=0.01)
+    placed = live.reconcile(
+        client, [intent], True, managed={'T1'}, ledger=ledger,
+        cycle=1, state={})
+
+    assert placed == 1, placed
+    assert client.cancel_calls == [], client.cancel_calls
+    assert [order.id for order in client.open_orders] == ['manual-same-token']
+
+
+def test_reconcile_cancels_partial_remainder_without_replacing_same_cycle(
+        tmp_path):
+    import live_ledger
+
+    ledger = live_ledger.LiveLedger(tmp_path / 'ledger.jsonl',
+                                    wallet='0xw', profile='p')
+    _record_active_order(ledger, 'part', 'T1', '0xc')
+
+    class C(FakeClient):
+        def __init__(self):
+            super().__init__(open_orders=[
+                Order('T1', 0.40, id='part', size=5, matched=3)])
+
+        def get_order(self, *, order_id):
+            assert order_id == 'part'
+            row = Order('T1', 0.40, id='part', size=5, matched=3)
+            row.status = 'CANCELED'
+            return row
+
+    client = C()
+    intent = dict(token='T1', cond='0xc', leg='yes', price=0.60,
+                  size=5.0, tick=0.01)
+    state = {}
+    placed = live.reconcile(
+        client, [intent], True, managed={'T1'}, ledger=ledger,
+        cycle=1, state=state)
+
+    assert placed == 0, placed
+    assert client.placed == [], client.placed
+    assert client.open_orders == [], client.open_orders
+    assert state.get('_partial_fill_guards'), state
+    assert live_ledger.partial_fill_guards(ledger, state=state)
+
+    ledger.record_fill(dict(
+        id='partial-fill', asset_id='T1', condition_id='0xc', outcome='Yes',
+        side='BUY', price='0.40', size='3', matched_at=100,
+        status='CONFIRMED', order_id='part'), cycle=2)
+
+    placed = live.reconcile(
+        client, [intent], True, managed={'T1'}, ledger=ledger,
+        cycle=2, state=state, open_orders=[])
+
+    assert placed == 1, placed
+    assert live_ledger.partial_fill_guards(ledger, state=state) == []
+
+
+def test_reconcile_rechecks_partial_fill_immediately_before_cancel(tmp_path):
+    import live_ledger
+
+    ledger = live_ledger.LiveLedger(tmp_path / 'ledger.jsonl',
+                                    wallet='0xw', profile='p')
+    _record_active_order(ledger, 'part', 'T1', '0xc')
+
+    class C:
+        def __init__(self):
+            self.open_orders = [Order('T1', 0.40, id='part', size=5, matched=0)]
+            self.list_calls = 0
+            self.cancel_calls = []
+
+        def list_open_orders(self):
+            self.list_calls += 1
+            if not self.cancel_calls:
+                return [Order('T1', 0.40, id='part', size=5, matched=3)]
+            return list(self.open_orders)
+
+        def cancel_orders(self, *, order_ids):
+            self.cancel_calls.append(list(order_ids))
+            self.open_orders = []
+            return dict(canceled=tuple(order_ids), not_canceled={})
+
+        def place_limit_order(self, **_kwargs):
+            return types.SimpleNamespace(ok=True, order_id='replacement')
+
+    client = C()
+    snapshot = [Order('T1', 0.40, id='part', size=5, matched=0)]
+    intent = dict(token='T1', cond='0xc', leg='yes', price=0.60,
+                  size=5.0, tick=0.01)
+    state = {}
+    placed = live.reconcile(
+        client, [intent], True, managed={'T1'}, ledger=ledger,
+        cycle=1, state=state, open_orders=snapshot)
+
+    assert placed == 0, placed
+    assert client.list_calls >= 1, client.list_calls
+    assert client.cancel_calls == [['part']], client.cancel_calls
+    assert client.open_orders == []
+    assert live_ledger.partial_fill_guards(ledger, state=state)
+
+
+def test_reconcile_checks_final_order_status_after_cancel_for_fill_race(
+        tmp_path):
+    import live_ledger
+
+    ledger = live_ledger.LiveLedger(tmp_path / 'ledger.jsonl',
+                                    wallet='0xw', profile='p')
+    _record_active_order(ledger, 'part', 'T1', '0xc')
+
+    class C:
+        def __init__(self):
+            self.open_orders = [Order('T1', 0.40, id='part', size=5, matched=0)]
+            self.cancelled = False
+            self.placed = []
+
+        def list_open_orders(self):
+            return [] if self.cancelled else list(self.open_orders)
+
+        def cancel_orders(self, *, order_ids):
+            self.cancelled = True
+            self.open_orders = []
+            return dict(canceled=tuple(order_ids), not_canceled={})
+
+        def get_order(self, *, order_id):
+            assert order_id == 'part'
+            row = Order('T1', 0.40, id='part', size=5, matched=3)
+            row.status = 'CANCELED'
+            return row
+
+        def place_limit_order(self, **kwargs):
+            self.placed.append(kwargs)
+            return types.SimpleNamespace(ok=True, order_id='replacement')
+
+    client = C()
+    snapshot = [Order('T1', 0.40, id='part', size=5, matched=0)]
+    intent = dict(token='T1', cond='0xc', leg='yes', price=0.60,
+                  size=5.0, tick=0.01)
+    state = {}
+    placed = live.reconcile(
+        client, [intent], True, managed={'T1'}, ledger=ledger,
+        cycle=1, state=state, open_orders=snapshot)
+
+    assert placed == 0, placed
+    assert client.placed == [], client.placed
+    assert live_ledger.partial_fill_guards(ledger, state=state)
+
+
+def test_unknown_inventory_cost_does_not_fall_back_to_fill_price():
+    fill = dict(asset_id='T_A_yes', condition_id='0xc', outcome='Yes',
+                price=0.70, size=5)
+    positions = {'0xc': dict(yes=5.0, no=0.0,
+                             yes_cost=0.0, no_cost=0.0)}
+    assert live._fill_leg_avg(fill, positions) is None
+
+
+def test_merge_cancel_first_blocks_on_empty_open_order_listing():
+    class P:
+        condition_id = '0xaa'
+
+    class C(FakeClient):
+        wallet = '0xW'
+
+        def list_positions(self, **kw):
+            return pag(P())
+
+        def list_open_orders(self, **kw):
+            return []
+
+        def merge_multiple_positions(self, *, positions):
+            self.calls.append(('merge', positions))
+            return ConfirmedHandle()
+
+    c = C()
+    assert live.merge_complete_sets(c, {}, cancel_first=True) == 0
+    assert not any(call[0] == 'merge' for call in c.calls), c.calls
+
+
+def test_redeem_cancel_first_blocks_on_empty_open_order_listing():
+    class C:
+        wallet = '0xw'
+
+        def list_open_orders(self):
+            return []
+
+        def redeem_positions(self, *, condition_id):
+            raise AssertionError('redeem must be blocked on an empty listing')
+
+    groups = {'0xc': dict(payout=5.0, cost=4.0, rows=[])}
+    assert live.redeem_resolved(
+        C(), dry=False, groups=groups, cancel_first=True) == 0
 
 
 def test_cancel_opposite_keeps_pair_safe_orders_only():
@@ -165,7 +495,9 @@ def test_process_fill_batch_uses_pair_cap_for_protective_cancel(tmp_path):
 
     safe = C(0.20)
     ledger = live_ledger.LiveLedger(tmp_path / 'safe.jsonl', wallet='0xw')
-    ledger.record_position_snapshot([], cycle=0, phase='startup')
+    ledger.record_position_snapshot([
+        dict(asset_id='T_A_yes', condition_id='0xcondA', outcome='Yes',
+             current_size=5, avg_price=0.70)], cycle=0, phase='startup')
     st = dict(last_trade_ts=0, seen_trade_keys=[], tok_pairs={
         'T_A_yes': 'T_A_no', 'T_A_no': 'T_A_yes'})
     out = live.process_fill_batch(safe, st, tok=tok, ledger=ledger,
@@ -177,7 +509,9 @@ def test_process_fill_batch_uses_pair_cap_for_protective_cancel(tmp_path):
 
     unsafe = C(0.40)
     ledger2 = live_ledger.LiveLedger(tmp_path / 'unsafe.jsonl', wallet='0xw')
-    ledger2.record_position_snapshot([], cycle=0, phase='startup')
+    ledger2.record_position_snapshot([
+        dict(asset_id='T_A_yes', condition_id='0xcondA', outcome='Yes',
+             current_size=5, avg_price=0.70)], cycle=0, phase='startup')
     st2 = dict(last_trade_ts=0, seen_trade_keys=[], tok_pairs={
         'T_A_yes': 'T_A_no', 'T_A_no': 'T_A_yes'})
     out2 = live.process_fill_batch(unsafe, st2, tok=tok, ledger=ledger2,
@@ -236,6 +570,50 @@ def test_inventory():
     p2 = live.inventory_from_positions([P()])['0xD']
     assert abs(p2['yes'] - 7) < 1e-9 and abs(p2['yes_cost'] - 2.1) < 1e-9
     print("inventory aggregation (models) : OK ->", {k: round(v, 3) for k, v in p2.items()})
+
+
+def test_inventory_rejects_missing_cost_for_a_held_position():
+    try:
+        live.inventory_from_positions([
+            dict(condition_id='0xC', asset_id='T1', outcome='Yes',
+                 current_size=5, avg_price=None),
+        ])
+    except ValueError as exc:
+        assert 'cost' in str(exc).lower(), exc
+    else:
+        raise AssertionError('unknown position cost was accepted as zero')
+
+
+def test_fetch_positions_rejects_an_incomplete_paginator():
+    class IncompletePage:
+        items = (dict(asset_id='T1'),)
+        has_more = True
+        next_cursor = None
+        limit_reached = True
+
+    class Incomplete:
+        def __iter__(self):
+            yield IncompletePage()
+
+        def list_positions(self, **_kw):
+            return self
+
+    try:
+        live.fetch_positions(Incomplete())
+    except ValueError as exc:
+        assert 'complete' in str(exc).lower(), exc
+    else:
+        raise AssertionError('incomplete position listing was accepted')
+
+
+def test_position_snapshot_guard_rejects_partial_size_shrink():
+    prior = dict(data=dict(positions=[
+        dict(asset_id='T1', condition_id='0xc', outcome='Yes',
+             current_size=10, avg_price=0.5)]))
+    current = [dict(asset_id='T1', condition_id='0xc', outcome='Yes',
+                    current_size=5, avg_price=0.5)]
+    guard = live.position_snapshot_guard(prior, current)
+    assert guard and guard['changed_assets'][0]['asset_id'] == 'T1', guard
 
 
 def test_fetch_positions_excludes_resolved_history():
@@ -441,6 +819,21 @@ def test_settlement_listing_failure_never_books_partial_pnl():
         assert 'REDEEMABLE_LOST' in str(exc)
     else:
         raise AssertionError('partial settlement listing was accepted')
+
+
+def test_settlement_accounting_rejects_missing_position_cost(monkeypatch):
+    row = dict(condition_id='0xc', asset_id='T1', outcome='Yes',
+               current_size=5, current_value=5, avg_price=None)
+    assert live._position_cost(row, 5) is None
+    monkeypatch.setattr(live, '_settlement_rows',
+                        lambda *_a, **_k: [(row, 'REDEEMABLE')])
+
+    try:
+        live._settlement_groups(object(), user='0xw')
+    except ValueError as exc:
+        assert 'cost' in str(exc).lower(), exc
+    else:
+        raise AssertionError('unknown settlement cost was booked as zero')
 
 
 def test_reconcile_batches_signed_orders_at_sdk_limit():
@@ -1023,10 +1416,24 @@ def test_empty_ambiguous_sentinel_survives_known_order_resolution(
     ok, remaining = live.resolve_ambiguous_order_guards(
         client, ledger, cycle=3, state=state)
 
-    assert ok is True, remaining
-    assert remaining == {}, remaining
-    assert '_ambiguous_order_guards' not in state, state
-    assert live_ledger.open_order_ambiguities(ledger) == {}
+    assert ok is False, remaining
+    assert remaining == {'T1': []}, remaining
+    assert state['_ambiguous_order_guards'] == {'T1': []}, state
+    assert live_ledger.open_order_ambiguities(ledger) == {'T1': []}
+
+
+def test_empty_ambiguous_sentinel_is_not_cleared_by_repeated_empty_lists():
+    class Empty:
+        def list_open_orders(self):
+            return []
+
+    state = {'_ambiguous_order_guards': {'T1': []}}
+    for cycle in (1, 2, 3):
+        ok, remaining = live.resolve_ambiguous_order_guards(
+            Empty(), None, cycle=cycle, state=state)
+        assert ok is False, remaining
+        assert remaining == {'T1': []}, remaining
+        assert state['_ambiguous_order_guards'] == {'T1': []}, state
 
 
 def test_reconcile_blocks_on_persisted_ambiguous_state_guard():
@@ -1747,6 +2154,9 @@ def test_redeem_dedupes_by_condition():
             self.current_value = value
             self.asset_id = asset
             self.current_size = value
+            # Settlement accounting must have a real cost basis; missing cost
+            # is now a hard error rather than an inferred zero.
+            self.avg_price = 0.99
 
     class C(FakeClient):
         wallet = '0xW'
@@ -1790,29 +2200,25 @@ def test_reconcile():
     print("reconcile managed guard: keep other-market orders  : OK")
 
 def test_reconcile_tops_up_partial_fill():
-    """A partially filled resting order must be restored to full size.
-
-    Regression: reconcile keyed only on (token, price), so a 5-share order with
-    3 shares matched was treated as "quote present" and left at 2 shares.
-    """
-    # 5-share quote, 3 matched -> 2 left.  Deficit 3 < min_size(5), so the
-    # remainder is cancelled and a fresh 5-share order is placed.
+    """A partial cancel stops before replacing until its fill is reconciled."""
+    # 5-share quote, 3 matched -> 2 left.  The residual is cancelled, but the
+    # replacement waits for the matched shares to appear in fill evidence.
     intents = [dict(token='T1', price=0.05, size=5)]
     c = FakeClient(open_orders=[Order('T1', 0.05, id='part', size=5, matched=3)])
     n = live.reconcile(c, intents, live=True)
-    assert n == 1, n
-    assert c.placed and abs(c.placed[0]['size'] - 5.0) < 1e-9, c.placed
+    assert n == 0, n
+    assert c.placed == [], c.placed
     assert ('cancel_orders', ['part']) in c.calls, c.calls
-    print("reconcile: shrink<min -> cancel remainder, re-place full : OK")
+    print("reconcile: shrink<min -> cancel remainder, defer replacement : OK")
 
-    # 10-share quote, 8 matched -> 2 left.  Deficit 8 >= min_size, so place an
-    # 8-share increment and keep the 2-share remainder's queue position.
+    # 10-share quote, 8 matched -> 2 left.  Even a valid-size increment waits for
+    # the observed partial fill to be booked first.
     intents10 = [dict(token='T2', price=0.05, size=10)]
     c = FakeClient(open_orders=[Order('T2', 0.05, id='big', size=10, matched=8)])
     n = live.reconcile(c, intents10, live=True)
-    assert n == 1 and abs(c.placed[0]['size'] - 8.0) < 1e-9, c.placed
-    assert c.calls == [], c.calls            # no cancel -> keeps queue
-    print("reconcile: deficit>=min -> incremental top-up, keep queue : OK")
+    assert n == 0 and c.placed == [], c.placed
+    assert c.calls == [], c.calls
+    print("reconcile: deficit>=min -> defer incremental top-up : OK")
 
     # Fully resting order -> nothing placed.
     c = FakeClient(open_orders=[Order('T1', 0.05, id='full', size=5, matched=0)])
@@ -1881,8 +2287,9 @@ def test_reconcile_preserve_partial_matches_paper_sticky():
     n2 = live.reconcile(c2, [dict(token='T1', price=0.05, size=5,
                                  sleeve_sizes={'low': 5})],
                         live=True, preserve_partial=True, quote_meta=meta2)
-    assert n2 == 1 and c2.placed and ('cancel_orders', ['part']) in c2.calls
-    assert meta2['T1|0.05000000']['sleeve_sizes'] == {'low': 5}, meta2
+    assert n2 == 0 and c2.placed == []
+    assert ('cancel_orders', ['part']) in c2.calls
+    assert meta2['T1|0.05000000']['sleeve_sizes'] == {'q': 5}, meta2
 
     # A changed target size still replaces the order, even when preserving
     # partial fills.
@@ -1898,7 +2305,8 @@ def test_reconcile_preserve_partial_matches_paper_sticky():
     n4 = live.reconcile(c4, [dict(token='T1', price=0.05, size=5,
                                  sleeve_sizes={'q': 5})],
                         live=True, preserve_partial=True, quote_meta={})
-    assert n4 == 1 and c4.placed and ('cancel_orders', ['part']) in c4.calls
+    assert n4 == 0 and c4.placed == []
+    assert ('cancel_orders', ['part']) in c4.calls
     print("reconcile: combined sticky preserves residual size : OK")
 
 
@@ -2257,6 +2665,32 @@ def test_fill_detection_fails_closed_on_listing_error():
     print("fill listing failure is fail-closed     : OK")
 
 
+def test_future_trade_cursor_is_rebased_instead_of_skipping_fills():
+    now = int(live.time.time())
+    trade = dict(id='future-recovery', asset_id='T1', condition_id='0xc',
+                 side='BUY', price='0.4', size='5', status='CONFIRMED',
+                 matched_at=now - 10)
+
+    class C(FakeClient):
+        def list_account_trades(self):
+            return pag(trade)
+
+    st = {'last_trade_ts': now + 3600}
+    fills = live.detect_new_fills(C(), st)
+
+    assert [row['id'] for row in fills] == ['future-recovery'], fills
+    assert st['last_trade_ts'] == now - 10, st
+
+
+def test_naive_datetime_is_interpreted_as_utc_not_host_local_time():
+    import datetime as dt
+    naive = dt.datetime(2026, 10, 29, 2, 3, 4)
+    aware = naive.replace(tzinfo=dt.timezone.utc)
+
+    assert live._ts(naive) == int(aware.timestamp())
+    assert live._ts('2026-10-29T02:03:04') == int(aware.timestamp())
+
+
 def test_fill_detection_ignores_pending_and_failed_trades():
     class T:
         def __init__(self, mt, asset, ident, status):
@@ -2498,7 +2932,8 @@ def test_preflight():
 
 def test_run_cycle():
     """Integration: run_cycle detects fills BEFORE quoting, cancels the opposite
-    leg, places post-only quotes, and (when asked) merges + redeems."""
+    leg, and places post-only quotes.  Merge/redeem must fail closed when the
+    open-order view is empty and no durable ledger can prove cancellation."""
     import shadow
     cond = '0xcondA'
     ctx = ({cond: dict(slug='x', tick=0.01, yes_bid=0.30, yes_ask=0.34,
@@ -2552,11 +2987,13 @@ def test_run_cycle():
         assert st['last_trade_ts'] == 1000, st
         assert intents and all(i['token'] in ('TY', 'TN') for i in intents), intents
         assert c.placed and all(o['post_only'] and o['side'] == 'BUY' for o in c.placed)
-        assert any(k == 'merge' for k, *_ in c.calls), c.calls
-        assert ('redeem', cond) in c.calls, c.calls
+        # No ledger was supplied and the post-fill open-order listing is empty;
+        # an empty listing is not proof that pre-merge cancellation succeeded.
+        assert not any(k == 'merge' for k, *_ in c.calls), c.calls
+        assert not any(k == 'redeem' for k, *_ in c.calls), c.calls
         # quoted tokens are remembered so a later cycle still manages them
         assert set(st['quoted_tokens']) == {'TY', 'TN'}, st
-        print("run_cycle live (fills->cancel->quote->merge->redeem): OK")
+        print("run_cycle live (fills->cancel->quote, merge/redeem fail closed): OK")
         # a market that DROPS OUT of the universe must still be managed: a stale
         # order on its token has to be cancelled, not orphaned.
         live.load_ctx = lambda: ({}, {}, {}, {}, {})      # empty universe
@@ -2701,9 +3138,9 @@ def test_cancel_opposite_fallbacks():
         c2b, tok, {'asset_id': 'Z_yes', 'condition_id': '0xC9'}) == -1
     print("condition fallback verifies book: OK")
 
-    # 2b) unknown token, condition known but no open orders -> nothing to do
+    # 2b) unknown token, condition known but no open orders -> unproven
     c3 = FakeClient()
-    assert live.cancel_opposite(c3, tok, {'asset_id': 'Z_yes', 'condition_id': '0xC9'}) == 0
+    assert live.cancel_opposite(c3, tok, {'asset_id': 'Z_yes', 'condition_id': '0xC9'}) == -1
     print("unknown pair, no resting orders: OK")
 
     # 3) listing failure must report UNPROTECTED (-1), not success
@@ -2955,6 +3392,28 @@ def test_legacy_cycle_resolves_guards_before_reconcile(monkeypatch):
     live.run_cycle(None, True, state)
 
     assert calls == [('resolve', None, state), ('reconcile', state)], calls
+
+
+def test_legacy_live_merge_precancels_condition_orders(monkeypatch):
+    state = {'last_trade_ts': 0}
+    calls = []
+    monkeypatch.setattr(live, 'load_ctx',
+                        lambda: ({}, {}, {}, 0.01, {}))
+    monkeypatch.setattr(live, 'detect_new_fills', lambda *a, **k: [])
+    monkeypatch.setattr(live, 'fetch_positions', lambda *a, **k: [])
+    monkeypatch.setattr(live, 'inventory_from_positions', lambda *a, **k: {})
+    monkeypatch.setattr(live, 'target_quotes', lambda *a, **k: ([], {}))
+    monkeypatch.setattr(live, 'intents_from', lambda *a, **k: [])
+    monkeypatch.setattr(live, 'resolve_ambiguous_order_guards',
+                        lambda *a, **k: (True, {}))
+    monkeypatch.setattr(live, 'reconcile', lambda *a, **k: 0)
+    monkeypatch.setattr(
+        live, 'merge_complete_sets',
+        lambda *a, **k: calls.append(k) or 0)
+
+    live.run_cycle(None, True, state, do_merge=True)
+
+    assert calls and calls[0]['cancel_first'] is True, calls
 
 
 def test_legacy_one_shot_persists_state_when_cycle_raises(monkeypatch):

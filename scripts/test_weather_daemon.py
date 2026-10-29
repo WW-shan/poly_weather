@@ -55,3 +55,14 @@ def test_bias_cache_rejects_duplicate_keys(tmp_path, monkeypatch):
 
 if __name__ == '__main__':
     raise SystemExit('run with pytest')
+
+
+def test_refresh_once_rejects_zero_bucket_success_output():
+    class Empty:
+        returncode = 0
+        stdout = 'annotated 0 buckets\n'
+        stderr = ''
+
+    ok, _ = weather_daemon.refresh_once(
+        timeout=12, runner=lambda cmd, **kwargs: Empty())
+    assert ok is False

@@ -20,6 +20,7 @@ import collections
 import datetime as dt
 import glob
 import json
+import math
 import os
 import statistics
 import sys
@@ -33,6 +34,62 @@ import fill_model as fm
 def epoch(s):
     return int(dt.datetime.strptime(s, '%Y-%m-%dT%H:%M:%SZ').replace(
         tzinfo=dt.timezone.utc).timestamp())
+
+
+def settlement_winner(settled, cond):
+    """Return a strict two-sided cache row, never a one-sided guess."""
+    if not isinstance(settled, dict):
+        return None
+    row = settled.get(cond)
+    if row is None:
+        row = settled.get(str(cond).lower())
+    return row if pr.definite_winner(row) else None
+
+
+def settlement_eligible(cond, ended, settled, cutoff, settle_grace=3600.0,
+                        resolution_times=None):
+    """Whether a strict winner was knowable by ``cutoff``.
+
+    With real closedTime data, that timestamp is authoritative.  Without it,
+    endDate plus a conservative grace period is the only causal fallback.
+    """
+    winner = settlement_winner(settled, cond)
+    if winner is None or ended is None:
+        return False
+    try:
+        cutoff = float(cutoff)
+        settle_grace = float(settle_grace)
+    except (TypeError, ValueError, OverflowError):
+        return False
+    if not (math.isfinite(cutoff) and math.isfinite(settle_grace)
+            and settle_grace >= 0):
+        return False
+    if resolution_times is not None:
+        rt = resolution_times.get(cond, resolution_times.get(str(cond).lower()))
+        try:
+            return float(rt) <= cutoff
+        except (TypeError, ValueError, OverflowError):
+            return False
+    return float(ended) + settle_grace <= cutoff + 1e-9
+
+
+def load_resolution_times(path):
+    raw = json.load(open(path, encoding='utf-8'))
+    if isinstance(raw, dict) and isinstance(raw.get('times'), dict):
+        raw = raw['times']
+    if not isinstance(raw, dict):
+        raise ValueError('resolution-times must be an object')
+    out = {}
+    for cond, value in raw.items():
+        if isinstance(value, dict):
+            value = value.get('closed_ts', value.get('ts'))
+        try:
+            ts = float(value)
+        except (TypeError, ValueError, OverflowError):
+            continue
+        if math.isfinite(ts) and ts > 0:
+            out[str(cond).lower()] = ts
+    return out
 
 
 def load_events(keep, ends):
@@ -53,9 +110,10 @@ def load_events(keep, ends):
             continue
         if slug in seen or not all(c in keep for c in cs):
             continue
-        e = ends.get(cs[0])
-        if not e:
+        event_ends = {ends.get(c) for c in cs}
+        if len(event_ends) != 1 or None in event_ends:
             continue
+        e = event_ends.pop()
         out.append(dict(slug=slug, conds=cs, end=e, n=len(cs)))
         seen.add(slug)
     return out
@@ -73,6 +131,8 @@ def main():
     ap.add_argument('--sticky', action='store_true')
     ap.add_argument('--min-hours', type=float, default=0.0)
     ap.add_argument('--max-hours', type=float, default=48.0)
+    ap.add_argument('--settle-grace', type=float, default=3600.0)
+    ap.add_argument('--resolution-times', default=None)
     a = ap.parse_args()
     start, end = epoch(a.start), epoch(a.end)
 
@@ -211,6 +271,8 @@ def main():
                 convert(ev)
 
     settled = json.load(open('data/settled_cache.json'))
+    resolution_times = (load_resolution_times(a.resolution_times)
+                        if a.resolution_times else None)
     settle_pnl = mark_pnl = 0.0
     resid_sh = resid_cost = 0.0
     settled_cost = mark_cost = 0.0
@@ -221,8 +283,10 @@ def main():
             continue
         resid_sh += p['sh']
         resid_cost += p['cost']
-        s = settled.get(c)
-        if s is not None and ends.get(c, end + 1) <= end:
+        s = settlement_winner(settled, c)
+        if s is not None and settlement_eligible(
+                c, ends.get(c), settled, end, a.settle_grace,
+                resolution_times):
             settled_cost += p['cost']
             settle_pnl += (0.0 if s.get('yes') else p['sh']) - p['cost']
         elif c in marks:

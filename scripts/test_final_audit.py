@@ -125,3 +125,58 @@ def main():
 
 if __name__ == '__main__':
     main()
+
+
+def test_prereg_manifest_rejects_unregistered_json(tmp_path):
+    prereg = tmp_path / 'prereg'
+    prereg.mkdir()
+    (prereg / 'registered.json').write_text('{}')
+    (prereg / 'unregistered.json').write_text('{}')
+    manifest = prereg / 'SHA256SUMS.txt'
+    manifest.write_text(
+        '0' * 64 + '  ' + str(prereg / 'registered.json') + '\n')
+    assert fa.unregistered_prereg_files(
+        str(prereg), str(manifest)) == ['unregistered.json']
+
+
+def test_fill_audit_requires_live_arm_and_full_interval_coverage():
+    live = fa.B_STATE_DIR
+    good = (
+        f'data/shadow 10 2 0 0.20 5s ok\n'
+        f'{live} 10 2 0 0.20 5s ok\n'
+        'window 2.0h; flagged: none\n')
+    ok, why = fa.fill_audit_verdict(0, good, expected_arm=live)
+    assert ok, why
+    bad = good.replace(f'{live} 10 2 0 0.20 5s ok\n', '')
+    ok, why = fa.fill_audit_verdict(0, bad, expected_arm=live)
+    assert not ok and 'live arm missing' in why, (ok, why)
+    bad = good.replace(f'{live} 10 2 0 0.20 5s ok',
+                       f'{live} 10 2 3 0.20 5s ok')
+    ok, why = fa.fill_audit_verdict(0, bad, expected_arm=live)
+    assert not ok and 'uncovered=3' in why, (ok, why)
+    bad = good.replace(f'{live} 10 2 0 0.20 5s ok',
+                       f'{live} 0 0 0 - 5s no retained interval coverage')
+    ok, why = fa.fill_audit_verdict(0, bad, expected_arm=live)
+    assert not ok and 'coverage' in why, (ok, why)
+
+
+def test_symmetric_only_still_rejects_duplicate_cohorts():
+    rows = [dict(cohort='same', accept='6/6') for _ in range(2)]
+    ok, why = fa.verdict_check(rows, symmetric_only=True)
+    assert not ok and 'duplicate cohort' in why, (ok, why)
+
+
+def test_fill_audit_ignores_archived_stale_arms_but_rejects_active_stale_arm():
+    live = fa.B_STATE_DIR
+    out = (
+        'data/shadow_nc 0 0 0 - 337090s STALE_STATE: not a current fill verdict\n'
+        f'{live} 10 2 0 0.20 5s ok\n'
+        'window 2.0h; flagged: none\n')
+    ok, why = fa.fill_audit_verdict(0, out, expected_arm=live)
+    assert ok, why
+    out = (
+        'data/shadow 0 0 0 - 337090s STALE_STATE: not a current fill verdict\n'
+        f'{live} 10 2 0 0.20 5s ok\n'
+        'window 2.0h; flagged: none\n')
+    ok, why = fa.fill_audit_verdict(0, out, expected_arm=live)
+    assert not ok and 'incomplete fill coverage' in why, (ok, why)

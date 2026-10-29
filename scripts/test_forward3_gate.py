@@ -38,8 +38,24 @@ def test_forward3_waits_until_120h():
     assert stages == ['120h'], stages
 
 
+def test_forward3_marker_replaces_opposite_result():
+    with tempfile.TemporaryDirectory() as td:
+        done, fail = h12.marker_paths(td, 'arm', '120h')
+        with open(fail, 'w') as fh:
+            fh.write('FAIL:unit\nold.txt\n')
+        g.write_result_marker(td, 'arm', '120h', 'PASS', 'new.txt',
+                              '2026-10-24T00:00:00Z')
+        assert os.path.exists(done) and not os.path.exists(fail)
+        with open(done, 'w') as fh:
+            fh.write('PASS\nold.txt\n')
+        g.write_result_marker(td, 'arm', '120h', 'FAIL:unit', 'new.txt',
+                              '2026-10-24T00:00:00Z')
+        assert os.path.exists(fail) and not os.path.exists(done)
+
+
 if __name__ == '__main__':
     test_load_start_reads_list_and_since()
     test_forward3_uses_since_and_carry_thresholds()
     test_forward3_waits_until_120h()
+    test_forward3_marker_replaces_opposite_result()
     print('forward3 gate                           : OK')

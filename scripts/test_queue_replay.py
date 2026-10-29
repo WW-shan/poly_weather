@@ -41,11 +41,14 @@ def PRINTS(yes=(), no=()):
     return {('0xC', 'YES'): list(yes), ('0xC', 'NO'): list(no)}
 
 
-def run(ivs, prints, mode='queue', inv=None):
+def run(ivs, prints, mode='queue', inv=None, window_events=None, t_max=None,
+        t_min=None):
     groups, hits = qr.build_hits(ivs, TOK, prints)
     levels = {id(iv): (iv['q_bid'], float(iv.get('q_bid_sz') or 0.0), iv.get('q_ask'), 'quote')
               for iv in ivs}
-    return qr.simulate(groups, hits, mode, levels, inv if inv is not None else {})
+    return qr.simulate(groups, hits, mode, levels,
+                       inv if inv is not None else {},
+                       window_events=window_events, t_max=t_max, t_min=t_min)
 
 
 def test_rebuild_ignores_state_remaining():
@@ -148,13 +151,100 @@ def test_shift_joins_counterfactual():
 
 
 def test_coverage_matches_only_recorded():
-    fills = [dict(cond='0xC', leg='yes', price=0.4), dict(cond='0xC', leg='yes', price=0.4),
-             dict(cond='0xC', leg='no', price=0.6)]
-    rec = [dict(ev='fill', cond='0xC', leg='yes', price=0.4, print_ts=1)]
+    fills = [dict(cond='0xC', leg='yes', price=0.4, size=5, ts=1),
+             dict(cond='0xC', leg='yes', price=0.4, size=5, ts=1),
+             dict(cond='0xC', leg='no', price=0.6, size=5, ts=1)]
+    rec = [dict(ev='fill', cond='0xC', leg='yes', price=0.4, size=5, print_ts=1)]
     v = qr.coverage(fills, rec)
     assert v['recorded'] == 1 and v['matched'] == 1 and v['replay_only'] == 2, v
     assert abs(v['coverage'] - 1.0) < 1e-9
     print("coverage counts recorded only     : OK")
+
+
+def test_coverage_uses_full_economic_fill_key():
+    fills = [dict(cond='0xC', leg='yes', price=0.4, size=5.0, ts=100.0)]
+    rec = [dict(ev='fill', cond='0xC', leg='yes', price=0.4, size=10.0,
+                print_ts=100.0)]
+    v = qr.coverage(fills, rec)
+    assert v['matched'] == 0 and v['missed'] == 1, v
+    rec[0]['size'] = 5.0
+    rec[0]['print_ts'] = 101.0
+    v = qr.coverage(fills, rec)
+    assert v['matched'] == 0 and v['missed'] == 1, v
+    rec[0]['print_ts'] = 100.0
+    v = qr.coverage(fills, rec)
+    assert v['matched'] == 1 and v['missed'] == 0, v
+    print("coverage uses full economic key   : OK")
+
+
+def test_window_helpers_use_half_open_end_and_tape_limit():
+    d = tempfile.mkdtemp(prefix='qr_window_')
+    try:
+        rows = [
+            dict(ev='merge', ts=999, gain=99.0),
+            dict(ev='merge', ts=1000, gain=1.0),
+            dict(ev='settle', ts=1099, pnl=2.0),
+            dict(ev='flatten', ts=1100, pnl=99.0),
+        ]
+        with open(os.path.join(d, 'events.jsonl'), 'w') as fh:
+            for row in rows:
+                fh.write(json.dumps(row) + '\n')
+        assert qr.desk_window_pnl(d, 1000, 1100) == 3.0
+        rec = qr.recorded_fills(d, 1000, 1100)
+        assert rec == []
+    finally:
+        shutil.rmtree(d)
+    print("window cash helpers are bounded   : OK")
+
+
+def test_window_settlement_and_flatten_update_seeded_inventory():
+    iv = IV(price=0.50, size=20, t0=1000, t1=1100)
+    inv = {'0xC': dict(yes=10.0, no=0.0, yes_cost=4.0, no_cost=0.0)}
+    settle = dict(ev='settle', ts=1050, cond='0xC', yes=10.0, no=0.0,
+                  payout=0.0, pnl=-4.0)
+    fills, *_ = run([iv], PRINTS(yes=[(1060, 'SELL', 0.50, 10)]),
+                    inv=inv, window_events=[settle], t_max=1100)
+    assert fills == [], fills
+
+    inv = {'0xC': dict(yes=10.0, no=0.0, yes_cost=4.0, no_cost=0.0)}
+    flatten = dict(ev='flatten', ts=1050, cond='0xC', leg='yes',
+                   size=10.0, price=0.3, avg=0.4, pnl=-1.0)
+    fills, *_ = run([iv], PRINTS(yes=[(1060, 'SELL', 0.50, 10)]),
+                    inv=inv, window_events=[flatten], t_max=1100)
+    assert len(fills) == 1 and abs(fills[0]['size'] - 10.0) < 1e-9, fills
+    print("window settle/flatten inventory   : OK")
+
+
+def test_prewindow_inventory_event_is_not_reapplied():
+    iv = IV(price=0.50, size=20, t0=1000, t1=1100)
+    inv = {'0xC': dict(yes=10.0, no=0.0, yes_cost=4.0, no_cost=0.0)}
+    old_settle = dict(ev='settle', ts=900, cond='0xC', yes=10.0, no=0.0,
+                      payout=0.0, pnl=-4.0)
+    fills, *_ = run([iv], PRINTS(yes=[(1060, 'SELL', 0.50, 10)]),
+                    inv=inv, window_events=[old_settle], t_min=1000,
+                    t_max=1100)
+    assert len(fills) == 1 and abs(fills[0]['size'] - 10.0) < 1e-9, fills
+    print("pre-window events stay in seed    : OK")
+
+
+def test_load_prints_respects_tape_end():
+    d = tempfile.mkdtemp(prefix='qr_prints_end_')
+    real_path, real_tokens = qr.PRINTS, qr.load_tokens
+    try:
+        path = os.path.join(d, 'gt.jsonl')
+        with open(path, 'w') as fh:
+            for ts in (1000, 1050, 1100):
+                fh.write(json.dumps(dict(
+                    ts=ts, cond='0xC', asset='YES', price=0.5, size=5,
+                    side='SELL', wallet='w1')) + '\n')
+        qr.PRINTS = path
+        qr.load_tokens = lambda: {'0xC': ('YES', 'NO')}
+        got = qr.load_prints({'0xC'}, 1000, 1100)
+        assert [x[0] for x in got[('0xC', 'YES')]] == [1000, 1050], got
+    finally:
+        qr.PRINTS, qr.load_tokens = real_path, real_tokens
+        shutil.rmtree(d)
+    print("print loader respects tape end    : OK")
 
 
 def test_seed_inventory_and_desk_gain():
@@ -213,6 +303,38 @@ def test_seed_inventory_uses_print_time_not_booking_order():
     print("seed inventory uses print time   : OK")
 
 
+def test_seed_inventory_does_not_clear_ambiguous_settlement():
+    d = tempfile.mkdtemp(prefix='qr_seed_ambiguous_')
+    try:
+        rows = [
+            dict(ev='fill', ts=100, print_ts=100, cond='0xC', leg='yes',
+                 price=0.4, size=10),
+            dict(ev='settle', ts=200, cond='0xC', yes=10, no=10,
+                 payout=0, pnl=-9),
+        ]
+        with open(os.path.join(d, 'events.jsonl'), 'w') as fh:
+            for row in rows:
+                fh.write(json.dumps(row) + '\n')
+        inv = qr.seed_inventory(d, 1000)
+        assert abs(inv['0xC']['yes'] - 10) < 1e-9, inv
+    finally:
+        shutil.rmtree(d)
+    print("seed inventory keeps ambiguous settle : OK")
+
+
+def test_seed_inventory_falls_back_to_booking_time_without_print_ts():
+    d = tempfile.mkdtemp(prefix='qr_seed_fallback_')
+    try:
+        with open(os.path.join(d, 'events.jsonl'), 'w') as fh:
+            fh.write(json.dumps(dict(
+                ev='fill', ts=1100, cond='0xC', leg='yes', price=0.4,
+                size=10)) + '\n')
+        assert qr.seed_inventory(d, 1000) == {}
+    finally:
+        shutil.rmtree(d)
+    print("seed inventory falls back to booking time : OK")
+
+
 def test_load_prints_uses_canonical_asset_condition():
     d = tempfile.mkdtemp(prefix='qr_asset_cond_')
     real_path, real_tokens = qr.PRINTS, qr.load_tokens
@@ -242,8 +364,15 @@ def main():
     test_window_is_closed()
     test_shift_joins_counterfactual()
     test_coverage_matches_only_recorded()
+    test_coverage_uses_full_economic_fill_key()
+    test_window_helpers_use_half_open_end_and_tape_limit()
+    test_window_settlement_and_flatten_update_seeded_inventory()
+    test_prewindow_inventory_event_is_not_reapplied()
+    test_load_prints_respects_tape_end()
     test_seed_inventory_and_desk_gain()
     test_seed_inventory_uses_print_time_not_booking_order()
+    test_seed_inventory_does_not_clear_ambiguous_settlement()
+    test_seed_inventory_falls_back_to_booking_time_without_print_ts()
     test_load_prints_uses_canonical_asset_condition()
     print("\nALL QUEUE-REPLAY TESTS PASSED")
 

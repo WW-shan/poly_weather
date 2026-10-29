@@ -65,9 +65,20 @@ def geocode(city_slug):
     """city slug (e.g. 'hong-kong') -> best-match entry."""
     name = city_slug.replace('-', ' ')
     out = os.path.join(WDIR, f"geo_{city_slug.replace(' ','_')}.json")
-    d = http_json(f"{GEO}?name={name.replace(' ','+')}&count=10&language=en", out)
+    url = f"{GEO}?name={name.replace(' ','+')}&count=10&language=en"
+    d = http_json(url, out)
     res = (d or {}).get('results') or []
-    if not res: return None
+    if not res:
+        # The first response may be a cached empty result or a transient
+        # failure.  Do not turn that into a permanent negative cache.
+        try: os.remove(out)
+        except OSError: pass
+        d = http_json(url, out, force=True)
+        res = (d or {}).get('results') or []
+        if not res:
+            try: os.remove(out)
+            except OSError: pass
+            return None
     # prefer capitals / biggest population with a sane name match
     res = sorted(res, key=lambda x: (-(x.get('population') or 0)))
     top = res[0]
@@ -93,16 +104,24 @@ def city_table():
         if not isinstance(tab, dict):
             raise ValueError(f'{path}: city table is not an object')
     else:
-        uni = load_json_strict('data/tape/universe.json')
-        if not isinstance(uni, list):
-            raise ValueError('data/tape/universe.json: not a row list')
-        pat = re.compile(r'^(highest|lowest)-temperature-in-(.+?)-on-([a-z]+-\d+-\d{4})$')
-        slugs = sorted({m.group(2) for e in {r['event'] for r in uni} if (m := pat.match(e))})
         tab = {}
-        for s in slugs:
-            g = geocode(s)
-            if g: tab[s] = g
-            else: print("  !! geocode failed:", s, flush=True)
+    uni = load_json_strict('data/tape/universe.json')
+    if not isinstance(uni, list):
+        raise ValueError('data/tape/universe.json: not a row list')
+    pat = re.compile(r'^(highest|lowest)-temperature-in-(.+?)-on-([a-z]+-\d+-\d{4})$')
+    slugs = sorted({m.group(2) for e in {r['event'] for r in uni}
+                    if (m := pat.match(e))})
+    changed = False
+    for s in slugs:
+        if s in tab:
+            continue
+        g = geocode(s)
+        if g:
+            tab[s] = g
+            changed = True
+        else:
+            print("  !! geocode failed:", s, flush=True)
+    if changed:
         atomic_write_json(path, tab)
     # override with the actual resolution-station coordinates
     for c, v in station_table().items():
@@ -348,6 +367,33 @@ def day_frac_left(tz, date_str):
     end = datetime(now.year, now.month, now.day, 23, 59, 59, tzinfo=z)
     return max(0.0, (end - now).total_seconds() / 86400.0)
 
+
+def _append_pyes_ledger(path, rows, ts):
+    """Append one weather prediction batch under an inter-process lock."""
+    path = os.fspath(path)
+    try:
+        import fcntl
+    except ImportError:
+        fcntl = None
+    lock = None
+    if fcntl is not None:
+        lock = open(path + '.lock', 'a+')
+        fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
+    try:
+        with open(path, 'a', encoding='utf-8') as lf:
+            for r in rows:
+                lf.write(json.dumps(dict(ts=ts, cond=r['cond'], p=r['p_yes'],
+                                         p_grid=r.get('p_grid'), p_none=r.get('p_none'),
+                                         lead=r.get('lead')),
+                                    allow_nan=False) + chr(10))
+    finally:
+        if lock is not None:
+            try:
+                fcntl.flock(lock.fileno(), fcntl.LOCK_UN)
+            finally:
+                lock.close()
+
+
 def annotate(sigma=None):
     uni = load_json_strict('data/tape/universe.json')
     if not isinstance(uni, list):
@@ -406,6 +452,12 @@ def annotate(sigma=None):
                          sigma=sg, fc_sigma=round(fc_sig, 3), lead=lead_days, dv=dv,
                          p_grid=(None if p_grid is None else round(p_grid, 4)),
                          p_none=(None if p_none is None else round(p_none, 4))))
+    expected = {str(r.get('conditionId')) for r in uni
+                if r.get('conditionId') and event_date(r.get('event') or '')[0]}
+    actual = {str(r['cond']) for r in rows}
+    if (not expected or len(rows) != len(expected) or actual != expected):
+        raise RuntimeError(
+            f'weather annotation incomplete: {len(rows)}/{len(expected)} buckets')
     ts = int(time.time())
     # atomic: shadow (symmetric) and shadow_vg both call annotate() and read the
     # newest probs_*.json; a torn write here would crash the desk mid-cycle.
@@ -414,12 +466,7 @@ def annotate(sigma=None):
     # append-only prediction ledger: probs_*.json only keeps the last 3 snapshots,
     # but we need the FULL history of our live (forecast-based) p_yes to later score
     # it against the market price and the eventual outcome at matched times.
-    with open(os.path.join(WDIR, 'pyes_ledger.jsonl'), 'a') as lf:
-        for r in rows:
-            lf.write(json.dumps(dict(ts=ts, cond=r['cond'], p=r['p_yes'],
-                                     p_grid=r.get('p_grid'), p_none=r.get('p_none'),
-                                     lead=r.get('lead')),
-                                allow_nan=False) + chr(10))
+    _append_pyes_ledger(os.path.join(WDIR, 'pyes_ledger.jsonl'), rows, ts)
     for f in sorted(glob.glob(os.path.join(WDIR, 'probs_*.json')))[:-3]:
         try: os.remove(f)
         except OSError: pass

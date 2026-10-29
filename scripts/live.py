@@ -37,7 +37,7 @@ What it does per cycle (same quoting logic as shadow.py):
 All traffic goes through the SOCKS5 proxy (ALL_PROXY env), because this host
 blackholes *.polymarket.com.
 """
-import os, sys, json, math, time, argparse, inspect
+import os, sys, json, math, time, argparse, inspect, uuid
 from decimal import Decimal, ROUND_CEILING, ROUND_DOWN
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ctf                 # CTF/NegRiskAdapter constants + wcol position ids
@@ -179,6 +179,33 @@ def sdk_items(res):
     return out
 
 
+def sdk_items_complete(res):
+    """Flatten a paginator and reject a listing whose completeness is unknown.
+
+    ``sdk_items`` intentionally tolerates ``None`` and truncated paginators for
+    legacy callers.  Position inventory is different: a partial page looks like
+    missing exposure.  The official SDK marks a depth-limited walk with
+    ``limit_reached=True``; treat that as unknown rather than zero.
+    """
+    if res is None:
+        raise ValueError('position listing returned no data')
+    if isinstance(res, (list, tuple)):
+        return list(res)
+    try:
+        pages = list(res)
+    except TypeError as exc:
+        raise ValueError('position listing is not iterable') from exc
+    out = []
+    for row in pages:
+        if hasattr(row, 'items') and hasattr(row, 'has_more'):
+            if getattr(row, 'limit_reached', False):
+                raise ValueError('position listing is incomplete')
+            out.extend(row.items)
+        else:
+            out.append(row)
+    return out
+
+
 def _list_account_trades(client, after=None):
     """List account trades, using the API timestamp filter when supported.
 
@@ -211,13 +238,19 @@ def fetch_positions(client, user=None, page_size=100, tokens=None):
     next on-chain redeem.  Mergeable positions are still reported as OPEN, so
     they remain available to the merge path.
     """
-    rows = sdk_items(client.list_positions(user=user, status='OPEN',
-                                           page_size=page_size))
+    rows = sdk_items_complete(client.list_positions(
+        user=user, status='OPEN', page_size=page_size))
     if tokens is None:
         return rows
     wanted = {str(token) for token in tokens if token}
-    return [row for row in rows
-            if _text_value(_g(row, 'asset_id', 'token_id', default=None)) in wanted]
+    out = []
+    for row in rows:
+        asset = _text_value(_g(row, 'asset_id', 'token_id', default=None))
+        if not asset:
+            raise ValueError('position has no asset id for scoped inventory')
+        if asset in wanted:
+            out.append(row)
+    return out
 
 
 def _g(row, *names, default=None):
@@ -286,7 +319,9 @@ def inventory_from_positions(rows, tokens=None):
     """Position rows -> {cond: dict(yes,no,yes_cost,no_cost)} for quote_engine.
 
     Accepts SDK Position models or plain dicts (condition_id/conditionId,
-    current_size/size, avg_price/avgPrice).
+    current_size/size, avg_price/avgPrice).  A positive-size row whose cost or
+    identity is missing raises instead of being silently treated as zero
+    exposure.
     """
     inv = {}
     wanted = None if tokens is None else {str(token) for token in tokens if token}
@@ -294,15 +329,27 @@ def inventory_from_positions(rows, tokens=None):
         cond = _g(r, 'condition_id', 'conditionId')
         oc = str(_g(r, 'outcome', default='') or '').lower()
         asset = _text_value(_g(r, 'asset_id', 'token_id', default=None))
-        if wanted is not None and asset not in wanted:
+        if wanted is not None:
+            if not asset:
+                raise ValueError('position has no asset id for scoped inventory')
+            if asset not in wanted:
+                continue
+        try:
+            sz = float(_g(r, 'current_size', 'size', default=None))
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise ValueError('position has an invalid size') from exc
+        if not math.isfinite(sz) or sz < 0:
+            raise ValueError('position has an invalid size')
+        if sz <= 0:
             continue
         try:
-            sz = float(_g(r, 'current_size', 'size', default=0) or 0)
-            avg = float(_g(r, 'avg_price', 'avgPrice', default=0) or 0)
-        except Exception:
-            continue
-        if not cond or oc not in ('yes', 'no') or sz <= 0:
-            continue
+            avg = float(_g(r, 'avg_price', 'avgPrice', default=None))
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise ValueError('position has an invalid cost') from exc
+        if not math.isfinite(avg) or avg < 0:
+            raise ValueError('position has an invalid cost')
+        if not cond or oc not in ('yes', 'no'):
+            raise ValueError('position has no usable condition/outcome')
         p = inv.setdefault(cond, dict(yes=0.0, no=0.0, yes_cost=0.0, no_cost=0.0))
         p[oc] += sz
         p[oc + '_cost'] += sz * avg
@@ -315,9 +362,9 @@ def _fill_leg_avg(fill, positions=None):
     The live protective-cancel decision must use the same pair-cost invariant as
     ``shadow.process_prints``: a resting opposite quote may remain only while
     ``filled_leg_avg + opposite_price <= 1 - min_edge``.  If the prior wallet
-    snapshot is missing or stale, use the fill price.  When both are available,
-    take the larger average so an uncertain snapshot can only cause an extra
-    cancel, never leave an unsafe pair resting.
+    snapshot or its cost basis is unknown, return ``None`` so the caller cancels
+    the opposite leg unconditionally rather than inferring safety from the fill
+    price alone.
     """
     cond = str(_g(fill, 'condition_id', 'conditionId', 'market',
                   default='') or '').lower()
@@ -334,7 +381,7 @@ def _fill_leg_avg(fill, positions=None):
     held = _num(pos.get(outcome), 0.0)
     cost = _num(pos.get(outcome + '_cost'), 0.0)
     if held <= 1e-9 or cost <= 0.0:
-        return price
+        return None
     return max(price, cost / held)
 
 
@@ -406,6 +453,48 @@ def managed_tokens_from_state(state, positions=None, tok=None, ledger=None):
     return managed
 
 
+def _ledger_owned_orders(ledger):
+    """Return active order id -> identity for orders this desk submitted.
+
+    ``None`` means no ledger evidence is available (legacy/test callers).  A
+    populated ledger with no active accepted orders returns an empty map, which
+    lets live cancellation distinguish this desk's orders from manual orders in
+    a shared wallet instead of treating every order on a token as ours.
+    """
+    if ledger is None or not hasattr(ledger, 'events'):
+        return None
+    import live_ledger
+    events = ledger.events()
+    lifecycle_kinds = {
+        'order_intent', 'order_accepted', 'order_rejected',
+        'order_inflight_resolved', 'order_terminal',
+        'cancel_requested', 'cancel_result', 'ambiguous_order_guard',
+        'ambiguous_order_cleared'}
+    if not any(event.get('kind') in lifecycle_kinds for event in events):
+        # An empty/read-only ledger cannot distinguish a manual order from an
+        # invisible strategy order.  Retain legacy fail-closed behavior until
+        # this ledger has recorded at least one order lifecycle event.
+        return None
+    owned = {}
+    state = live_ledger.unresolved_order_state(ledger)
+    if state.get('inflight'):
+        raise RuntimeError('an order submission is still in-flight')
+    for row in state.get('accepted') or ():
+        order_id = str(row.get('order_id') or '')
+        if not order_id:
+            continue
+        owned[order_id] = dict(
+            asset_id=str(row.get('asset_id') or ''),
+            condition_id=str(row.get('condition_id') or ''))
+    for token, order_ids in live_ledger.open_order_ambiguities(ledger).items():
+        for order_id in order_ids or ():
+            order_id = str(order_id or '')
+            if order_id:
+                owned.setdefault(order_id, dict(
+                    asset_id=str(token or ''), condition_id=''))
+    return owned
+
+
 def unmanaged_wallet_assets(snapshot, managed_tokens):
     """Find OPEN wallet positions/orders outside this desk's managed scope.
 
@@ -454,8 +543,8 @@ def collect_account_snapshot(client, ledger=None, cycle=None, phase='start',
                              record=True):
     """Read-only wallet snapshot used for restart/audit reconciliation."""
     user = _funder(client)
-    positions = sdk_items(client.list_positions(user=user, status='OPEN',
-                                                page_size=100))
+    positions = fetch_positions(client, user=user)
+    validate_position_rows(positions)
     try:
         open_orders = sdk_items(client.list_open_orders())
     except Exception:
@@ -501,6 +590,118 @@ def _position_size_map(rows):
         size = _num(_g(row, 'current_size', 'size', default=0.0))
         out[asset] = out.get(asset, 0.0) + size
     return out
+
+
+def validate_position_rows(rows, tokens=None):
+    """Reject a position row that cannot be safely included in inventory.
+
+    A malformed row with positive size is not equivalent to no position.  The
+    old parser skipped it, which made a partial API response look like reduced
+    exposure.  Keep zero-size historical rows harmless, but fail closed for any
+    held row that cannot be attributed or costed.
+    """
+    wanted = None if tokens is None else {str(token) for token in tokens if token}
+    for row in rows or ():
+        asset = _text_value(_g(row, 'asset_id', 'token_id', default=None))
+        if wanted is not None:
+            if not asset:
+                raise ValueError('position has no asset id for scoped inventory')
+            if asset not in wanted:
+                continue
+        try:
+            size = float(_g(row, 'current_size', 'size', default=None))
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise ValueError('position has an invalid size') from exc
+        if not math.isfinite(size) or size < 0:
+            raise ValueError('position has an invalid size')
+        if size <= 1e-9:
+            continue
+        cond = _g(row, 'condition_id', 'conditionId', default=None)
+        outcome = str(_g(row, 'outcome', default='') or '').lower()
+        try:
+            avg = float(_g(row, 'avg_price', 'avgPrice', default=None))
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise ValueError('position has an invalid cost') from exc
+        if not cond or outcome not in ('yes', 'no'):
+            raise ValueError('position has no usable condition/outcome')
+        if not math.isfinite(avg) or avg < 0:
+            raise ValueError('position has an invalid cost')
+    return True
+
+
+def position_snapshot_guard(prior_snapshot, rows, tokens=None, ledger=None):
+    """Return a guard reason when a snapshot loses prior scoped inventory.
+
+    An empty or partial listing is not proof that a position disappeared.  Only
+    callers that have an explicit terminal event may record a new zero snapshot;
+    the normal cycle path keeps the previous snapshot as its baseline and blocks
+    placement instead.
+    """
+    validate_position_rows(rows, tokens=tokens)
+    if not prior_snapshot:
+        return None
+    prior_rows = (prior_snapshot.get('data') or {}).get('positions') or ()
+    wanted = None if tokens is None else {str(token) for token in tokens if token}
+    prior = _position_size_map(prior_rows)
+    current = _position_size_map(rows)
+    meta = {}
+    for row in prior_rows:
+        asset = _text_value(_g(row, 'asset_id', 'token_id', default=None))
+        if asset:
+            meta[asset] = row
+    terminal_conditions, terminal_assets = set(), set()
+    fill_delta = {}
+    if ledger is not None:
+        try:
+            events = ledger.events()
+        except Exception as exc:
+            return dict(reason='position history could not be read',
+                        error=f'{type(exc).__name__}: {exc}')
+        snapshot_id = prior_snapshot.get('event_id')
+        snapshot_idx = next(
+            (i for i, event in enumerate(events)
+             if event.get('event_id') == snapshot_id), None)
+        if snapshot_idx is not None:
+            for event in events[snapshot_idx + 1:]:
+                if event.get('kind') == 'fill_confirmed':
+                    data = event.get('data') or {}
+                    asset = _text_value(
+                        _g(data, 'asset_id', 'asset', default=''))
+                    side = _text_value(data.get('side')).upper()
+                    size = _num(data.get('size'))
+                    if asset and side in ('BUY', 'SELL') and size > 0:
+                        fill_delta[asset] = fill_delta.get(asset, 0.0) + (
+                            size if side == 'BUY' else -size)
+                    continue
+                if event.get('kind') not in (
+                        'merge_confirmed', 'redeem_confirmed', 'sell_realized'):
+                    continue
+                data = event.get('data') or {}
+                cond = _text_value(data.get('condition_id')).lower()
+                asset = _text_value(data.get('asset_id'))
+                if cond:
+                    terminal_conditions.add(cond)
+                if asset:
+                    terminal_assets.add(asset)
+    decreased = []
+    for asset, size in prior.items():
+        if size <= 1e-9 or (wanted is not None and asset not in wanted):
+            continue
+        now = current.get(asset, 0.0)
+        expected = size + fill_delta.get(asset, 0.0)
+        if now >= expected - 1e-6:
+            continue
+        row = meta.get(asset) or {}
+        cond = _text_value(row.get('condition_id')).lower()
+        explained = (asset in terminal_assets
+                     or (cond and cond in terminal_conditions))
+        if not explained:
+            decreased.append(dict(asset_id=asset, prior=size, current=now))
+    if decreased:
+        return dict(reason='prior position disappeared or shrank without a '
+                           'terminal ledger event',
+                    changed_assets=decreased)
+    return None
 
 
 def fills_reflected_in_positions(ledger, fills, positions, snapshot=None,
@@ -979,9 +1180,14 @@ def _ts(x):
     try:
         import datetime as _dt
         if isinstance(x, _dt.datetime):
+            if x.tzinfo is None:
+                x = x.replace(tzinfo=_dt.timezone.utc)
             return int(x.timestamp())
         s = str(x).replace('Z', '+00:00')
-        return int(_dt.datetime.fromisoformat(s).timestamp())
+        parsed = _dt.datetime.fromisoformat(s)
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=_dt.timezone.utc)
+        return int(parsed.timestamp())
     except Exception:
         return 0
 
@@ -1056,7 +1262,18 @@ def detect_new_fills(client, st, advance=True, return_pending=False,
     AFTER every protective cancel succeeded -- advancing first would silently
     drop the §36 cancel if the process died mid-cycle.
     """
-    since = st.get('last_trade_ts', 0)
+    try:
+        since = float(st.get('last_trade_ts', 0) or 0.0)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError('fill cursor is not a valid timestamp') from exc
+    if not math.isfinite(since) or since < 0:
+        raise ValueError('fill cursor is not a valid timestamp')
+    if since > time.time() + 300:
+        # A clock rollback or corrupt state would otherwise query with a future
+        # ``after`` filter forever and silently skip every real fill.  Re-scan;
+        # the durable trade keys/ledger still deduplicate already booked rows.
+        print('  fill cursor is in the future; rebuilding from full trade history')
+        since = 0.0
     out, newest = [], since
     pending_ts = []
     pending = []
@@ -1272,7 +1489,8 @@ def process_fill_batch(client, st, tok=None, ledger=None, cycle=None,
             cancel_status = cancel_opposite(client, tok or {}, trade,
                                             st.get('tok_pairs'),
                                             pair_cap=pair_cap,
-                                            filled_avg=filled_avg)
+                                            filled_avg=filled_avg,
+                                            ledger=ledger)
             if cancel_status == -1:
                 # A single token-wide cancel can fail transiently.  Leaving the
                 # stale opposite quote resting would allow a pair above $1.
@@ -1333,7 +1551,7 @@ def process_fill_batch(client, st, tok=None, ledger=None, cycle=None,
 
 
 def cancel_opposite(client, tok, fill, pmap=None, pair_cap=None,
-                    filled_avg=None):
+                    filled_avg=None, ledger=None):
     """Protect the opposite leg after a fill.
 
     The paper fill model accepts an opposite-leg print only while the resulting
@@ -1348,9 +1566,17 @@ def cancel_opposite(client, tok, fill, pmap=None, pair_cap=None,
       2. fallback: the CLOB gives every order AND trade a `condition_id`, so we
          can still find the market's other leg even when it dropped out of the
          universe (the §60.6 hazard, now on the fill side).
-    Returns 1 = protected, 0 = nothing to protect, -1 = NOT protected.
+    Returns 1 = protected by cancellation (or the resting orders are proven
+    pair-cap safe), 0 = no cancellation was needed for a proven-safe pair, and
+    -1 = protection could not be proven (including an empty order listing).
     """
     asset = str(_g(fill, 'asset_id', 'asset', default='') or '')
+    try:
+        owned = _ledger_owned_orders(ledger)
+    except Exception as exc:
+        print('  cancel_opposite: order ownership is unknown:',
+              type(exc).__name__, str(exc)[:120])
+        return -1
     other = None
     pairs = dict(pmap or {})
     for cond, t in (tok or {}).items():
@@ -1367,8 +1593,28 @@ def cancel_opposite(client, tok, fill, pmap=None, pair_cap=None,
                 if str(_g(o, 'asset_id', 'token_id', default='')) == str(other)]
             if not before:
                 print(f"  fill {asset[:12]} -> opposite leg {other[:10]} "
-                      "has no resting order")
-                return 0
+                      "listing is empty; protection is NOT proven")
+                return -1
+            if owned is not None:
+                expected_ids = {
+                    order_id for order_id, meta in owned.items()
+                    if meta.get('asset_id') == str(other)}
+                visible_ids = {
+                    str(_g(order, 'id', 'order_id', default=''))
+                    for order in before
+                    if _g(order, 'id', 'order_id', default=None)}
+                missing = expected_ids - visible_ids
+                if missing:
+                    print(f"  fill {asset[:12]} -> owned opposite order(s) "
+                          f"are not visible ({len(missing)}); NOT protected")
+                    return -1
+                before = [order for order in before
+                          if str(_g(order, 'id', 'order_id', default=''))
+                          in expected_ids]
+                if not before:
+                    print(f"  fill {asset[:12]} -> no strategy-owned opposite "
+                          "orders on the shared wallet; manual orders left alone")
+                    return 0
             if pair_cap is not None and filled_avg is not None:
                 cap = float(pair_cap)
                 unsafe = []
@@ -1411,8 +1657,14 @@ def cancel_opposite(client, tok, fill, pmap=None, pair_cap=None,
                 print(f"  fill {asset[:12]} -> cancelled {n} unsafe opposite "
                       f"order(s) on {other[:10]}; safe orders left resting")
                 return 1
-            response = client.cancel_market_orders(token_id=other)
-            n, fails = cancel_result(response)
+            if owned is None:
+                response = client.cancel_market_orders(token_id=other)
+                n, fails = cancel_result(response)
+            else:
+                order_ids = [str(_g(order, 'id', 'order_id'))
+                             for order in before]
+                response = client.cancel_orders(order_ids=order_ids)
+                n, fails = cancel_result(response, expected=order_ids)
             if fails:
                 print(f"  fill {asset[:12]} -> opposite-leg cancel REFUSED for "
                       f"{len(fails)} order(s): {list(fails.values())[:2]}")
@@ -1420,6 +1672,11 @@ def cancel_opposite(client, tok, fill, pmap=None, pair_cap=None,
             remaining = [o for o in sdk_items(
                 client.list_open_orders(asset_id=other))
                 if str(_g(o, 'asset_id', 'token_id', default='')) == str(other)]
+            if owned is not None:
+                remaining = [order for order in remaining
+                             if str(_g(order, 'id', 'order_id', default=''))
+                             in {str(_g(order, 'id', 'order_id'))
+                                 for order in before}]
             if remaining:
                 print(f"  fill {asset[:12]} -> opposite-leg cancel NOT "
                       f"confirmed; {len(remaining)} order(s) still resting")
@@ -1438,13 +1695,42 @@ def cancel_opposite(client, tok, fill, pmap=None, pair_cap=None,
               "opposite leg cannot be proven protected")
         return -1
     try:
-        orders = [o for o in sdk_items(client.list_open_orders())
-                  if str(_g(o, 'condition_id', 'conditionId', default='')) == str(cond)]
+        all_orders = list(sdk_items(client.list_open_orders()))
     except Exception as e:
         print("  cancel_opposite: list_open_orders failed:", type(e).__name__, str(e)[:120])
         return -1
-    if not orders:
-        return 0
+    if not all_orders:
+        print(f"  fill {asset[:12]} -> condition order listing is empty; "
+              "protection is NOT proven")
+        return -1
+    if owned is not None:
+        expected_ids = {
+            order_id for order_id, meta in owned.items()
+            if str(meta.get('condition_id') or '').lower() == str(cond).lower()}
+        visible_ids = {
+            str(_g(order, 'id', 'order_id', default=''))
+            for order in all_orders
+            if _g(order, 'id', 'order_id', default=None)}
+        if expected_ids - visible_ids:
+            print(f"  fill {asset[:12]} -> owned condition order(s) are not "
+                  "visible; NOT protected")
+            return -1
+        orders = [order for order in all_orders
+                  if str(_g(order, 'id', 'order_id', default=''))
+                  in expected_ids]
+        if not orders:
+            print(f"  fill {asset[:12]} -> no strategy-owned condition orders; "
+                  "manual orders left alone")
+            return 0
+    else:
+        orders = [
+            order for order in all_orders
+            if str(_g(order, 'condition_id', 'conditionId', default=''))
+            == str(cond)]
+        if not orders:
+            print(f"  fill {asset[:12]} -> condition order listing is empty; "
+                  "protection is NOT proven")
+            return -1
     if any(not _g(o, 'id', 'order_id') for o in orders):
         print(f"  fill {asset[:12]} -> condition cancel has an order without id; "
               "NOT protected")
@@ -1528,6 +1814,64 @@ def _remaining_strict(o):
     except (TypeError, ValueError, OverflowError):
         return None
     return max(0.0, out) if math.isfinite(out) else None
+
+
+def _matched_size_strict(o):
+    """Known matched shares on an open order, or None when malformed."""
+    raw = _g(o, 'size_matched', default=None)
+    if raw is None:
+        return 0.0
+    try:
+        out = float(raw)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return out if math.isfinite(out) and out >= 0.0 else None
+
+
+def _record_partial_fill_guards(ledger, state, orders, cycle=None):
+    rows = {}
+    for order in orders:
+        order_id = str(_g(order, 'id', 'order_id', default='') or '')
+        matched = _matched_size_strict(order)
+        if not order_id or matched is None or matched <= 1e-9:
+            continue
+        rows[order_id] = dict(
+            order_id=order_id,
+            asset_id=_text_value(_g(order, 'asset_id', 'token_id',
+                                   default='')) or None,
+            condition_id=_text_value(_g(order, 'condition_id', 'conditionId',
+                                        default='')) or None,
+            matched=matched)
+    if not rows:
+        return True
+    if state is not None:
+        active = {
+            str(row.get('order_id')): dict(row)
+            for row in (state.get('_partial_fill_guards') or ())
+            if isinstance(row, dict) and row.get('order_id')}
+        active.update(rows)
+        state['_partial_fill_guards'] = list(active.values())
+    if ledger is None:
+        return False
+    try:
+        ledger.append('partial_fill_guard', dict(guards=list(rows.values())),
+                      cycle=cycle)
+        return True
+    except Exception as exc:
+        print('  partial-fill guard ledger append failed:',
+              type(exc).__name__, str(exc)[:120])
+        return False
+
+
+def _order_is_terminal(o):
+    """Whether an order-status response proves the order can no longer rest."""
+    status = str(_g(o, 'status', default='') or '').upper()
+    if status in ('CANCELED', 'CANCELLED', 'FILLED', 'CLOSED', 'EXPIRED'):
+        return True
+    if status in ('MATCHED', 'COMPLETED'):
+        remaining = _remaining_strict(o)
+        return remaining is not None and remaining <= 1e-9
+    return False
 
 
 def _remaining(o):
@@ -1711,6 +2055,37 @@ def _active_ambiguous_guards(state):
     return active
 
 
+def _ambiguous_guard_read_failures(state):
+    raw = (state or {}).get('_ambiguous_guard_read_failures')
+    if not isinstance(raw, dict):
+        return set()
+    return {str(token) for token, failed in raw.items() if failed}
+
+
+def _mark_ambiguous_guard_read_failures(state, tokens):
+    if state is None:
+        return
+    failed = _ambiguous_guard_read_failures(state)
+    failed.update(str(token) for token in (tokens or ()) if token)
+    if failed:
+        state['_ambiguous_guard_read_failures'] = {
+            token: True for token in sorted(failed)}
+    else:
+        state.pop('_ambiguous_guard_read_failures', None)
+
+
+def _clear_ambiguous_guard_read_failures(state, tokens):
+    if state is None:
+        return
+    failed = _ambiguous_guard_read_failures(state)
+    failed.difference_update(str(token) for token in (tokens or ()) if token)
+    if failed:
+        state['_ambiguous_guard_read_failures'] = {
+            token: True for token in sorted(failed)}
+    else:
+        state.pop('_ambiguous_guard_read_failures', None)
+
+
 def _merge_ambiguous_guards(*maps):
     merged = {}
     for guards in maps:
@@ -1795,6 +2170,8 @@ def resolve_ambiguous_order_guards(client, ledger, cycle=None, state=None):
     if not active:
         return not guard_read_failed, {}
     wanted = set(active)
+    if guard_read_failed:
+        _mark_ambiguous_guard_read_failures(state, wanted)
     try:
         raw = client.list_open_orders()
         if raw is None:
@@ -1828,9 +2205,10 @@ def resolve_ambiguous_order_guards(client, ledger, cycle=None, state=None):
                 require_visible=True, required_order_id=required_order_id,
                 guarded_order_ids=order_ids)
     else:
-        # An empty guarded-token view is the later absence proof required by the
-        # earlier settle window.  Clear one token at a time so a ledger failure
-        # for one guard cannot erase another token's state.
+        # An empty listing cannot prove whether a timed-out submission was never
+        # accepted or is merely invisible due to API lag.  Retain the guard
+        # until a later non-empty view lets us cancel and verify an exact order.
+        read_failures = _ambiguous_guard_read_failures(state)
         for token in sorted(wanted):
             if guard_read_failed:
                 # We cannot know whether the ledger contains an order-id guard
@@ -1839,15 +2217,21 @@ def resolve_ambiguous_order_guards(client, ledger, cycle=None, state=None):
                 _record_ambiguous_order_guard(
                     ledger, {token}, cycle=cycle, state=state)
                 continue
-            known, _unknown = _ambiguous_guard_parts(active.get(token))
-            if known:
-                # A known order id that vanished from the listing may simply be
-                # lagging.  Only a visible cancel/verification pass can clear it.
-                _record_ambiguous_order_guard(
-                    ledger, {token}, cycle=cycle, order_ids=known, state=state)
+            known, unknown = _ambiguous_guard_parts(active.get(token))
+            # A sentinel caused solely by an unreadable guard history can be
+            # cleared after a later authoritative empty listing; a genuine
+            # unknown order sentinel must survive until a visible order is
+            # cancelled and verified.
+            if unknown and not known and token in read_failures:
+                if _clear_ambiguous_order_guard(
+                        ledger, {token}, cycle=cycle, state=state):
+                    _clear_ambiguous_guard_read_failures(state, {token})
                 continue
-            _clear_ambiguous_order_guard(
-                ledger, {token}, cycle=cycle, state=state)
+            # A known id that vanished may simply be lagging; an empty sentinel
+            # means even the order id is unknown.  Only a visible
+            # cancel/verification pass can clear either guard.
+            _record_ambiguous_order_guard(
+                ledger, {token}, cycle=cycle, order_ids=known, state=state)
 
     remaining_state = _active_ambiguous_guards(state)
     remaining_ledger = {}
@@ -2122,6 +2506,20 @@ def _cleanup_accepted_order(client, intent, response, ledger=None, cycle=None, *
         required_order_id=order_id)
 
 
+def _resolve_order_inflight(ledger, inflight_id, cycle, reason):
+    """Durably close a pre-submit marker after a proven safe outcome."""
+    if ledger is None or not inflight_id:
+        return True
+    try:
+        ledger.record_order_inflight_resolved(
+            inflight_id, cycle=cycle, reason=reason)
+        return True
+    except Exception as exc:
+        print('  order inflight resolution failed:',
+              type(exc).__name__, str(exc)[:120])
+        return False
+
+
 def _place_order_intents(client, to_place, ledger=None, cycle=None, state=None):
     """Submit BUY intents through the official batch endpoint when available.
 
@@ -2133,17 +2531,30 @@ def _place_order_intents(client, to_place, ledger=None, cycle=None, state=None):
     placed = 0
     can_batch = (callable(getattr(client, 'create_limit_order', None))
                  and callable(getattr(client, 'post_orders', None)))
+
+    def record_intent(intent, inflight_id):
+        if ledger is None:
+            return
+        try:
+            ledger.record_order_intent(
+                intent, cycle=cycle, inflight_id=inflight_id)
+        except Exception as ledger_exc:
+            print('  ledger order_intent append failed; placement blocked:',
+                  type(ledger_exc).__name__, str(ledger_exc)[:120])
+            raise RuntimeError(
+                'order intent could not be durably recorded') from ledger_exc
+
+    def resolve_many(rows, reason):
+        for _intent, _signed, inflight_id in rows:
+            if not _resolve_order_inflight(ledger, inflight_id, cycle, reason):
+                return False
+        return True
+
     if not can_batch:
         for it, size in to_place:
             intent = dict(it, size=size, side='BUY', post_only=True)
-            if ledger is not None:
-                try:
-                    ledger.record_order_intent(intent, cycle=cycle)
-                except Exception as ledger_exc:
-                    print('  ledger order_intent append failed; placement blocked:',
-                          type(ledger_exc).__name__, str(ledger_exc)[:120])
-                    raise RuntimeError(
-                        'order intent could not be durably recorded') from ledger_exc
+            inflight_id = uuid.uuid4().hex
+            record_intent(intent, inflight_id)
             try:
                 response = client.place_limit_order(
                     asset_id=str(it['token']), price=it['price'], size=size,
@@ -2170,6 +2581,12 @@ def _place_order_intents(client, to_place, ledger=None, cycle=None, state=None):
                         state=state):
                     raise RuntimeError(
                         'ambiguous single order; cleanup was not confirmed')
+                if not _resolve_order_inflight(
+                        ledger, inflight_id, cycle,
+                        'single order cleanup confirmed'):
+                    raise RuntimeError(
+                        'single-order cleanup completed, but its inflight '
+                        'marker could not be durably resolved')
                 if ledger_error is not None:
                     raise RuntimeError(
                         'single-order error cleanup completed, but the error '
@@ -2177,7 +2594,9 @@ def _place_order_intents(client, to_place, ledger=None, cycle=None, state=None):
                 continue
             if ledger is not None:
                 try:
-                    ledger.record_order_result(intent, response, cycle=cycle)
+                    ledger.record_order_result(
+                        intent, response, cycle=cycle,
+                        inflight_id=inflight_id)
                 except Exception as ledger_exc:
                     cleaned = True
                     if getattr(response, 'ok', False):
@@ -2188,6 +2607,12 @@ def _place_order_intents(client, to_place, ledger=None, cycle=None, state=None):
                         raise RuntimeError(
                             'order response could not be durably recorded; '
                             'cleanup was not confirmed') from ledger_exc
+                    if not _resolve_order_inflight(
+                            ledger, inflight_id, cycle,
+                            'result ledger failure cleanup confirmed'):
+                        raise RuntimeError(
+                            'order response cleanup confirmed, but the inflight '
+                            'marker could not be durably resolved') from ledger_exc
                     raise RuntimeError(
                         'order response could not be durably recorded; '
                         'cleanup confirmed, placement blocked') from ledger_exc
@@ -2204,8 +2629,6 @@ def _place_order_intents(client, to_place, ledger=None, cycle=None, state=None):
         prepared = []
         for it, size in chunk:
             intent = dict(it, size=size, side='BUY', post_only=True)
-            if ledger is not None:
-                ledger.record_order_intent(intent, cycle=cycle)
             try:
                 signed = client.create_limit_order(
                     asset_id=str(it['token']), price=it['price'], size=size,
@@ -2223,7 +2646,9 @@ def _place_order_intents(client, to_place, ledger=None, cycle=None, state=None):
                              error=f'{type(exc).__name__}: {exc}'),
                         cycle=cycle)
                 continue
-            prepared.append((intent, signed))
+            inflight_id = uuid.uuid4().hex
+            record_intent(intent, inflight_id)
+            prepared.append((intent, signed, inflight_id))
         if not prepared:
             continue
         try:
@@ -2248,13 +2673,14 @@ def _place_order_intents(client, to_place, ledger=None, cycle=None, state=None):
                     ledger=ledger, cycle=cycle, state=state):
                 raise RuntimeError(
                     'ambiguous order batch; cleanup was not confirmed')
+            if not resolve_many(prepared, 'ambiguous batch cleanup confirmed'):
+                raise RuntimeError(
+                    'ambiguous order batch cleanup completed, but an inflight '
+                    'marker could not be durably resolved')
             if ledger_error is not None:
                 raise RuntimeError(
                     'ambiguous order batch cleanup completed, but the error '
                     'ledger evidence could not be durably recorded') from ledger_error
-            # The batch may have been accepted even though the response was
-            # lost.  Cleanup above removed visible orders; never retry this
-            # cycle, and let the next open-order listing re-establish state.
             break
         if len(responses) != len(prepared):
             message = (f'batch response count {len(responses)} != '
@@ -2277,6 +2703,10 @@ def _place_order_intents(client, to_place, ledger=None, cycle=None, state=None):
                     ledger=ledger, cycle=cycle, state=state):
                 raise RuntimeError(
                     'ambiguous order batch response; cleanup was not confirmed')
+            if not resolve_many(prepared, 'ambiguous batch response cleanup confirmed'):
+                raise RuntimeError(
+                    'ambiguous order batch response cleanup completed, but an '
+                    'inflight marker could not be durably resolved')
             if ledger_error is not None:
                 raise RuntimeError(
                     'ambiguous order batch response cleanup completed, but '
@@ -2284,12 +2714,15 @@ def _place_order_intents(client, to_place, ledger=None, cycle=None, state=None):
             break
         allowance_retry = []
         result_failures = []
-        for (intent, _signed), response in zip(prepared, responses):
+        for (intent, _signed, inflight_id), response in zip(prepared, responses):
             if ledger is not None:
                 try:
-                    ledger.record_order_result(intent, response, cycle=cycle)
+                    ledger.record_order_result(
+                        intent, response, cycle=cycle,
+                        inflight_id=inflight_id)
                 except Exception as ledger_exc:
-                    result_failures.append((intent, response, ledger_exc))
+                    result_failures.append(
+                        (intent, response, inflight_id, ledger_exc))
                     continue
             if getattr(response, 'ok', False):
                 placed += 1
@@ -2299,20 +2732,21 @@ def _place_order_intents(client, to_place, ledger=None, cycle=None, state=None):
                       f"@{intent['price']}: {code or '?'} "
                       f"{str(getattr(response, 'message', '') or '')[:90]}")
                 if code == 'not_enough_balance':
-                    # Batch posting does not run the SDK's per-order allowance
-                    # recovery.  A rejection is safe to retry through the
-                    # single-order path, which refreshes allowances once.
                     allowance_retry.append(intent)
         if result_failures:
             cleanup_ok = True
-            for intent, response, _ledger_exc in result_failures:
-                if not getattr(response, 'ok', False):
-                    continue
-                if not _cleanup_accepted_order(
-                        client, intent, response, ledger=ledger, cycle=cycle,
-                        state=state):
+            for intent, response, inflight_id, _ledger_exc in result_failures:
+                if getattr(response, 'ok', False):
+                    if not _cleanup_accepted_order(
+                            client, intent, response, ledger=ledger, cycle=cycle,
+                            state=state):
+                        cleanup_ok = False
+                        continue
+                if not _resolve_order_inflight(
+                        ledger, inflight_id, cycle,
+                        'result ledger failure cleanup confirmed'):
                     cleanup_ok = False
-            first_error = result_failures[0][2]
+            first_error = result_failures[0][3]
             if not cleanup_ok:
                 raise RuntimeError(
                     'order response could not be durably recorded; '
@@ -2321,6 +2755,8 @@ def _place_order_intents(client, to_place, ledger=None, cycle=None, state=None):
                 'order response could not be durably recorded; '
                 'cleanup confirmed, placement blocked') from first_error
         for intent in allowance_retry:
+            inflight_id = uuid.uuid4().hex
+            record_intent(intent, inflight_id)
             try:
                 response = client.place_limit_order(
                     asset_id=str(intent['token']), price=intent['price'],
@@ -2346,6 +2782,12 @@ def _place_order_intents(client, to_place, ledger=None, cycle=None, state=None):
                         state=state):
                     raise RuntimeError(
                         'ambiguous allowance-retry order; cleanup was not confirmed')
+                if not _resolve_order_inflight(
+                        ledger, inflight_id, cycle,
+                        'allowance retry cleanup confirmed'):
+                    raise RuntimeError(
+                        'allowance-retry cleanup completed, but its inflight '
+                        'marker could not be durably resolved')
                 if ledger_error is not None:
                     raise RuntimeError(
                         'allowance-retry error cleanup completed, but the error '
@@ -2353,7 +2795,9 @@ def _place_order_intents(client, to_place, ledger=None, cycle=None, state=None):
                 continue
             if ledger is not None:
                 try:
-                    ledger.record_order_result(intent, response, cycle=cycle)
+                    ledger.record_order_result(
+                        intent, response, cycle=cycle,
+                        inflight_id=inflight_id)
                 except Exception as ledger_exc:
                     cleaned = True
                     if getattr(response, 'ok', False):
@@ -2364,6 +2808,12 @@ def _place_order_intents(client, to_place, ledger=None, cycle=None, state=None):
                         raise RuntimeError(
                             'allowance-retry response could not be durably '
                             'recorded; cleanup was not confirmed') from ledger_exc
+                    if not _resolve_order_inflight(
+                            ledger, inflight_id, cycle,
+                            'allowance retry result cleanup confirmed'):
+                        raise RuntimeError(
+                            'allowance-retry cleanup confirmed, but its inflight '
+                            'marker could not be durably resolved') from ledger_exc
                     raise RuntimeError(
                         'allowance-retry response could not be durably '
                         'recorded; cleanup confirmed, placement blocked') from ledger_exc
@@ -2411,10 +2861,82 @@ def reconcile(client, intents, live, managed=None, preserve_partial=False,
             return 0
     else:
         open_orders = list(open_orders)
+    owned_orders = None
+    active_partial_guards = []
+    if ledger is not None and hasattr(ledger, 'events'):
+        try:
+            durable_orders = live_ledger.unresolved_order_state(ledger)
+            owned_orders = _ledger_owned_orders(ledger)
+            active_partial_guards = live_ledger.partial_fill_guards(
+                ledger, state=state)
+        except Exception as exc:
+            print('  order lifecycle ledger read failed:',
+                  type(exc).__name__, str(exc)[:120])
+            print('  placement skipped: durable order state is unknown')
+            return 0
+        if state is not None:
+            if active_partial_guards:
+                state['_partial_fill_guards'] = list(active_partial_guards)
+            else:
+                state.pop('_partial_fill_guards', None)
+        if durable_orders.get('inflight'):
+            print('  placement skipped: an order submission is still in-flight')
+            return 0
+        visible_ids = {
+            str(_g(o, 'id', 'order_id', default='')) for o in open_orders
+            if _g(o, 'id', 'order_id', default=None)
+        }
+        for accepted in durable_orders.get('accepted') or ():
+            order_id = str(accepted.get('order_id') or '')
+            if order_id and order_id in visible_ids:
+                continue
+            get_order = getattr(client, 'get_order', None)
+            if not callable(get_order):
+                print('  placement skipped: accepted order is not visible and '
+                      'cannot be status-checked:', order_id[:12])
+                return 0
+            try:
+                status_row = get_order(order_id=order_id)
+            except Exception as exc:
+                print('  accepted-order status check failed:',
+                      type(exc).__name__, str(exc)[:120])
+                return 0
+            if status_row is None:
+                print('  placement skipped: accepted order status is unknown')
+                return 0
+            if _order_is_terminal(status_row):
+                try:
+                    ledger.record_order_terminal(
+                        order_id, cycle=cycle, reason='get_order_terminal')
+                except Exception as exc:
+                    print('  order terminal ledger append failed:',
+                          type(exc).__name__, str(exc)[:120])
+                    return 0
+                continue
+            if not _g(status_row, 'asset_id', 'token_id', default=None):
+                print('  placement skipped: live accepted order has no asset id')
+                return 0
+            open_orders.append(status_row)
+    planning_orders = open_orders
+    if owned_orders is not None:
+        planning_orders = [
+            order for order in open_orders
+            if str(_g(order, 'id', 'order_id', default='')) in owned_orders]
     want = {_order_key(i): float(i['size']) for i in intents}
     min_size = float(CFG.get('min_size', 5) or 5)
+    active_partial_ids = {
+        str(row.get('order_id')) for row in active_partial_guards
+        if row.get('order_id')}
+    partial_orders = [order for order in planning_orders
+                      if (_matched_size_strict(order) or 0.0) > 1e-9]
+    partial_block = bool(active_partial_ids)
+    if partial_orders:
+        partial_block = True
+        if not _record_partial_fill_guards(
+                ledger, state, partial_orders, cycle=cycle):
+            print('  partial-fill guard is in-memory only; placement remains blocked')
 
-    stale = [o for o in open_orders
+    stale = [o for o in planning_orders
              if (managed is None or str(_g(o, 'asset_id', 'token_id',
                                            default='')) in managed)
              and (not _is_buy_order(o) or _order_key(o) not in want)]
@@ -2422,7 +2944,7 @@ def reconcile(client, intents, live, managed=None, preserve_partial=False,
     # must not count toward the desired size).
     have, by_key = {}, {}
     unknown_remaining = []
-    for o in open_orders:
+    for o in planning_orders:
         if not _is_buy_order(o):
             continue
         k = _order_key(o)
@@ -2439,6 +2961,11 @@ def reconcile(client, intents, live, managed=None, preserve_partial=False,
         return 0
 
     to_cancel = list(stale)
+    # Any previously guarded partial order must be cancelled before a later
+    # cycle may replace it, even if its quote interval otherwise looks sticky.
+    to_cancel.extend(
+        order for order in planning_orders
+        if str(_g(order, 'id', 'order_id', default='')) in active_partial_ids)
     to_place = []                      # (intent, size)
     for it in intents:
         k = _order_key(it)
@@ -2515,6 +3042,59 @@ def reconcile(client, intents, live, managed=None, preserve_partial=False,
             seen_ids.add(oid); cancel_ids.append(oid)
     cancel_failed = False
     ledger_error = False
+    cancel_orders_by_id = {
+        str(_g(order, 'id', 'order_id', default='')): order
+        for order in to_cancel
+        if _g(order, 'id', 'order_id', default=None)}
+    if cancel_ids and owned_orders is not None:
+        # The planning snapshot can age while merge/cash checks run.  Re-read
+        # immediately before cancel so matched shares that appeared in between
+        # are durably guarded instead of being replaced as if they were zero.
+        try:
+            fresh_rows = list(sdk_items(client.list_open_orders()))
+        except Exception as exc:
+            print('  pre-cancel fresh listing failed:',
+                  type(exc).__name__, str(exc)[:120])
+            cancel_failed = True
+            fresh_rows = None
+        if fresh_rows is not None:
+            fresh_by_id = {
+                str(_g(row, 'id', 'order_id', default='')): row
+                for row in fresh_rows
+                if _g(row, 'id', 'order_id', default=None)}
+            missing_ids = [order_id for order_id in cancel_ids
+                           if order_id not in fresh_by_id]
+            if missing_ids:
+                missing_rows = []
+                for order_id in missing_ids:
+                    original = cancel_orders_by_id[order_id]
+                    original_size = _g(original, 'original_size', 'size',
+                                       default=0.0)
+                    missing_rows.append(dict(
+                        id=order_id,
+                        asset_id=_text_value(_g(
+                            original, 'asset_id', 'token_id', default='')),
+                        condition_id=_text_value(_g(
+                            original, 'condition_id', 'conditionId',
+                            default='')),
+                        size_matched=original_size))
+                _record_partial_fill_guards(
+                    ledger, state, missing_rows, cycle=cycle)
+                partial_orders.extend(missing_rows)
+                partial_block = True
+                cancel_failed = True
+            fresh_targets = [fresh_by_id[order_id] for order_id in cancel_ids
+                             if order_id in fresh_by_id]
+            fresh_partial = [
+                order for order in fresh_targets
+                if (_matched_size_strict(order) or 0.0) > 1e-9]
+            if fresh_partial:
+                _record_partial_fill_guards(
+                    ledger, state, fresh_partial, cycle=cycle)
+                partial_orders.extend(fresh_partial)
+                partial_block = True
+            cancel_ids = [str(_g(order, 'id', 'order_id'))
+                          for order in fresh_targets]
     if cancel_ids:
         if ledger is not None:
             try:
@@ -2560,6 +3140,43 @@ def reconcile(client, intents, live, managed=None, preserve_partial=False,
                     print('  cancel not reflected in open orders;',
                           len(remaining), 'order(s) still visible')
                     cancel_failed = True
+            if owned_orders is not None:
+                get_order = getattr(client, 'get_order', None)
+                final_partial = []
+                for order_id in cancel_ids:
+                    status_row = None
+                    if callable(get_order):
+                        try:
+                            status_row = get_order(order_id=order_id)
+                        except Exception as exc:
+                            print('  post-cancel order status check failed:',
+                                  type(exc).__name__, str(exc)[:120])
+                    matched = (_matched_size_strict(status_row)
+                               if status_row is not None else None)
+                    if status_row is None or matched is None:
+                        original = cancel_orders_by_id.get(order_id) or {}
+                        matched = _g(original, 'original_size', 'size',
+                                     default=0.0)
+                    try:
+                        matched = float(matched)
+                    except (TypeError, ValueError, OverflowError):
+                        matched = 0.0
+                    if matched <= 1e-9:
+                        continue
+                    source = status_row if status_row is not None else original
+                    final_partial.append(dict(
+                        id=order_id,
+                        asset_id=_text_value(_g(
+                            source, 'asset_id', 'token_id', default='')),
+                        condition_id=_text_value(_g(
+                            source, 'condition_id', 'conditionId',
+                            default='')),
+                        size_matched=matched))
+                if final_partial:
+                    _record_partial_fill_guards(
+                        ledger, state, final_partial, cycle=cycle)
+                    partial_orders.extend(final_partial)
+                    partial_block = True
     if cancel_failed:
         # Never place a new order while an old one may still be resting: that is
         # exactly how a desk can exceed its budget or shared event cap.  Leave
@@ -2570,6 +3187,25 @@ def reconcile(client, intents, live, managed=None, preserve_partial=False,
              if _g(o, 'asset_id', 'token_id', default='')},
             cycle=cycle, order_ids=cancel_ids, state=state)
         print("  placement skipped: cancellation was not fully confirmed")
+        return 0
+
+    if partial_block:
+        print("  placement skipped: partial-fill reconciliation is pending",
+              flush=True)
+        if ledger is not None:
+            try:
+                ledger.append(
+                    'placement_skipped',
+                    dict(reason='partial-fill reconciliation is pending',
+                         orders=sorted({
+                             str(_g(order, 'id', 'order_id', default=''))
+                             for order in partial_orders
+                             if _g(order, 'id', 'order_id', default=None)} |
+                             active_partial_ids)),
+                    cycle=cycle)
+            except Exception as exc:
+                print('  partial-fill guard ledger append failed:',
+                      type(exc).__name__, str(exc)[:120])
         return 0
 
     placed = _place_order_intents(
@@ -2667,7 +3303,8 @@ def run_cycle(client, live, st, do_merge=False, do_redeem=False):
     placed = reconcile(client, intents, live, managed=managed, state=st)
     if do_merge:
         if live:
-            merge_complete_sets(client, inv, tokens=managed, state=st)
+            merge_complete_sets(client, inv, cancel_first=True,
+                                tokens=managed, state=st)
         else:
             try:
                 wconds = mergeable_conditions(client)
@@ -2675,16 +3312,17 @@ def run_cycle(client, live, st, do_merge=False, do_redeem=False):
                 wconds = None
             print_merge_plan(inv, conds=wconds)
     if do_redeem:
-        redeem_resolved(client, dry=not live, tokens=managed if live else None,
-                        state=st)
+        redeem_resolved(client, dry=not live,
+                        tokens=managed if live else None,
+                        cancel_first=live, state=st)
     return intents
 
 
 # ---------------------------------------------------------------- on-chain ops
 def _mergeable_rows(client, user=None):
     user = user or _funder(client)
-    return sdk_items(client.list_positions(user=user, status='MERGEABLE',
-                                           page_size=100))
+    return sdk_items_complete(client.list_positions(
+        user=user, status='MERGEABLE', page_size=100))
 
 
 def mergeable_conditions(client, user=None, tokens=None, rows=None):
@@ -2723,14 +3361,36 @@ def mergeable_inventory(client, user=None, tokens=None, rows=None):
         cond = _g(row, 'condition_id', 'conditionId')
         asset = _text_value(_g(row, 'asset_id', 'token_id', default=None))
         outcome = str(_g(row, 'outcome', default='') or '').lower()
+        if wanted is not None:
+            if not asset:
+                raise ValueError('mergeable position has no asset id')
+            if asset not in wanted:
+                continue
+        missing = object()
+        raw_size = _g(row, 'current_size', 'size', default=missing)
+        raw_avg = _g(row, 'avg_price', 'avgPrice', default=missing)
+        if raw_size is missing and raw_avg is missing:
+            # Older fakes expose only a condition listing here.  It carries no
+            # position fields and is handled by the caller's fallback path.
+            continue
+        if raw_size is missing or raw_size is None or raw_avg is missing or raw_avg is None:
+            raise ValueError('mergeable position has incomplete size/cost')
+        try:
+            size = float(raw_size)
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise ValueError('mergeable position has an invalid size') from exc
+        if not math.isfinite(size) or size < 0:
+            raise ValueError('mergeable position has an invalid size')
+        if size <= 0:
+            continue
         if not cond or outcome not in ('yes', 'no'):
-            continue
-        if wanted is not None and asset not in wanted:
-            continue
-        size = _num(_g(row, 'current_size', 'size', default=0.0))
-        avg = _num(_g(row, 'avg_price', 'avgPrice', default=0.0))
-        if size <= 0 or avg < 0:
-            continue
+            raise ValueError('mergeable position has no condition/outcome')
+        try:
+            avg = float(raw_avg)
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise ValueError('mergeable position has an invalid cost') from exc
+        if not math.isfinite(avg) or avg < 0:
+            raise ValueError('mergeable position has an invalid cost')
         pos = out.setdefault(str(cond), dict(
             yes=0.0, no=0.0, yes_cost=0.0, no_cost=0.0))
         pos[outcome] += size
@@ -2755,6 +3415,12 @@ def cancel_orders_for_conditions(client, conditions, ledger=None, cycle=None,
     want = {str(c).lower() for c in (conditions or ()) if c}
     if not want:
         return 0, True
+    try:
+        owned = _ledger_owned_orders(ledger)
+    except Exception as exc:
+        print('merge: order ownership is unknown:',
+              type(exc).__name__, str(exc)[:120])
+        return 0, False
     state_tokens = (managed_tokens_from_state(state)
                     if state is not None else set())
     try:
@@ -2766,9 +3432,18 @@ def cancel_orders_for_conditions(client, conditions, ledger=None, cycle=None,
             ledger, state_tokens, cycle=cycle, state=state)
         return 0, False
     orders = []
+    external_without_id = False
     for o in open_orders:
+        oid = _g(o, 'id', 'order_id', default=None)
+        if owned is not None and oid and str(oid) not in owned:
+            # Another actor's order in the shared wallet.  It is outside this
+            # desk's cancellation scope even when the condition matches.
+            continue
         cond = _g(o, 'condition_id', 'conditionId')
         if cond is None or not str(cond):
+            if owned is not None and not oid:
+                external_without_id = True
+                continue
             print("merge: open order has no condition id; cannot prove it is "
                   "outside the merge set; NOT merging")
             asset = _text_value(_g(o, 'asset_id', 'token_id', default=''))
@@ -2778,8 +3453,37 @@ def cancel_orders_for_conditions(client, conditions, ledger=None, cycle=None,
             return 0, False
         if str(cond).lower() in want:
             orders.append(o)
+    if external_without_id:
+        print("merge: an unowned order without an id may belong to this desk; "
+              "cancellation cannot be proven")
+        _record_ambiguous_order_guard(
+            ledger, state_tokens, cycle=cycle, state=state)
+        return 0, False
+    if owned is not None:
+        expected_ids = {
+            order_id for order_id, meta in owned.items()
+            if str(meta.get('condition_id') or '').lower() in want}
+        visible_ids = {
+            str(_g(o, 'id', 'order_id', default=''))
+            for o in open_orders
+            if _g(o, 'id', 'order_id', default=None)}
+        missing = expected_ids - visible_ids
+        if missing:
+            print("merge: an owned order in the merge set is not visible; "
+                  "cancellation cannot be confirmed")
+            _record_ambiguous_order_guard(
+                ledger, state_tokens, cycle=cycle,
+                order_ids=sorted(missing), state=state)
+            return 0, False
+        if not orders:
+            print("merge: no strategy-owned orders remain on the merge set")
+            return 0, True
     if not orders:
-        return 0, True
+        print("merge: open-order listing is empty; cancellation cannot be "
+              "confirmed")
+        _record_ambiguous_order_guard(
+            ledger, state_tokens, cycle=cycle, state=state)
+        return 0, False
     guard_tokens = state_tokens | {
         str(_g(o, 'asset_id', 'token_id', default='')) for o in orders
         if _g(o, 'asset_id', 'token_id', default='')}
@@ -2857,6 +3561,12 @@ def cancel_open_orders_for_tokens(client, tokens, ledger=None, cycle=None,
     if not wanted:
         return 0, True
     try:
+        owned = _ledger_owned_orders(ledger)
+    except Exception as exc:
+        print(f'{reason}: order ownership is unknown:',
+              type(exc).__name__, str(exc)[:120])
+        return 0, False
+    try:
         open_orders = sdk_items(client.list_open_orders())
     except Exception as exc:
         print(f'{reason}: open-order listing failed:',
@@ -2864,20 +3574,55 @@ def cancel_open_orders_for_tokens(client, tokens, ledger=None, cycle=None,
         _record_ambiguous_order_guard(
             ledger, wanted, cycle=cycle, state=state)
         return 0, False
+    if not open_orders:
+        print(f'{reason}: open-order listing is empty; cancellation cannot be '
+              'confirmed')
+        _record_ambiguous_order_guard(
+            ledger, wanted, cycle=cycle, state=state)
+        return 0, False
     order_ids = []
+    missing_id = False
     for order in open_orders:
         asset = _text_value(_g(order, 'asset_id', 'token_id', default=None))
         if asset not in wanted:
             continue
         oid = _g(order, 'id', 'order_id')
+        if owned is not None and oid and str(oid) not in owned:
+            continue
         if not oid:
-            print(f'{reason}: managed order has no id; cannot prove cancel')
-            _record_ambiguous_order_guard(
-                ledger, wanted, cycle=cycle, state=state)
-            return 0, False
+            missing_id = True
+            continue
         order_ids.append(str(oid))
+    if missing_id:
+        print(f'{reason}: managed order has no id; cannot prove cancel')
+        _record_ambiguous_order_guard(
+            ledger, wanted, cycle=cycle, state=state)
+        return 0, False
+    if owned is not None:
+        expected_ids = {
+            order_id for order_id, meta in owned.items()
+            if meta.get('asset_id') in wanted}
+        visible_ids = {
+            str(_g(order, 'id', 'order_id', default=''))
+            for order in open_orders
+            if _g(order, 'id', 'order_id', default=None)}
+        missing = expected_ids - visible_ids
+        if missing:
+            print(f'{reason}: an owned order in scope is not visible; '
+                  'cancellation cannot be confirmed')
+            _record_ambiguous_order_guard(
+                ledger, wanted, cycle=cycle, order_ids=sorted(missing),
+                state=state)
+            return 0, False
+        if not order_ids:
+            print(f'{reason}: no strategy-owned orders remain in scope')
+            return 0, True
     if not order_ids:
-        return 0, True
+        print(f'{reason}: open-order listing is empty; cancellation cannot be '
+              'confirmed')
+        _record_ambiguous_order_guard(
+            ledger, wanted, cycle=cycle, state=state)
+        return 0, False
     ledger_ok = True
     if ledger is not None:
         try:
@@ -3000,6 +3745,29 @@ def _is_ambiguous_tx_error(exc):
     return True
 
 
+def _record_tx_pre_submit(ledger, kind, condition_id, amount, cycle, extra=None):
+    """Persist an unknown-outcome marker before an on-chain submission.
+
+    The SDK call can return a handle and then the process can die before the
+    submitted event is written.  A pre-submit pending event makes that crash
+    block retries until wallet activity or a terminal failure resolves it.
+    """
+    operation_id = uuid.uuid4().hex
+    if ledger is None:
+        return operation_id
+    try:
+        ledger.record_transaction(
+            kind + '_pending', condition_id=condition_id, amount=amount,
+            cycle=cycle, error='submission started; outcome not yet recorded',
+            extra=dict(extra or {}, pre_submit=True,
+                       operation_id=operation_id))
+        return operation_id
+    except Exception as exc:
+        print(f'  {kind} pre-submit ledger write failed:',
+              type(exc).__name__, str(exc)[:120])
+        return False
+
+
 def _record_tx_submission_error(ledger, kind, condition_id, amount, exc,
                                 cycle, extra=None):
     """Record a terminal tx-submit failure or an unknown-outcome submission."""
@@ -3119,6 +3887,10 @@ def merge_complete_sets(client, inv=None, cancel_first=False, ledger=None,
         cands = [cond for cond, pos in mergeable_inv.items()
                  if min(float(pos.get('yes') or 0),
                         float(pos.get('no') or 0)) > 0]
+    except ValueError as e:
+        print("merge: MERGEABLE inventory is unsafe:",
+              type(e).__name__, str(e)[:120])
+        return 0
     except Exception as e:
         print("merge: MERGEABLE inventory failed:", type(e).__name__, str(e)[:120])
     if not cands:
@@ -3146,6 +3918,19 @@ def merge_complete_sets(client, inv=None, cancel_first=False, ledger=None,
     if not cands:
         print("merge: nothing to merge")
         return 0
+    pending_read_failed = False
+    if ledger is not None:
+        try:
+            pending_tx = live_ledger.pending_transactions(ledger)
+        except Exception as exc:
+            print('merge: pending transaction read failed:',
+                  type(exc).__name__, str(exc)[:120])
+            pending_tx = []
+            pending_read_failed = True
+        if any(item.get('kind') in ('merge', 'redeem') for item in pending_tx):
+            print('merge: an earlier merge/redeem is still unconfirmed; '
+                  'blocking a new chain submission')
+            return 0
     if cancel_first:
         _n_cancelled, confirmed = cancel_orders_for_conditions(
             client, cands, ledger=ledger, cycle=cycle, reason='pre_merge',
@@ -3158,6 +3943,10 @@ def merge_complete_sets(client, inv=None, cancel_first=False, ledger=None,
                     error='pre-merge cancellation not confirmed',
                     extra=dict(conditions=cands))
             return 0
+    if pending_read_failed:
+        print('merge: pending transaction state is unknown; blocking the '
+              'chain submission after protective cancellation')
+        return 0
     n = 0
     pending_cond = None
     for cond in cands:
@@ -3181,12 +3970,17 @@ def merge_complete_sets(client, inv=None, cancel_first=False, ledger=None,
         if ledger is not None:
             ledger.record_transaction('merge_intent', condition_id=cond,
                                       amount=expected, cycle=cycle)
+        operation_id = _record_tx_pre_submit(
+            ledger, 'merge', cond, expected, cycle, extra=merge_meta)
+        if not operation_id:
+            return 0
+        tx_meta = dict(merge_meta, operation_id=operation_id)
         try:
             h = client.merge_multiple_positions(
                 positions=[{"condition_id": cond, "amount": "max"}])
             print(f"merge {cond[:14]} -> tx {getattr(h, 'transaction_hash', h)}")
             _tx, confirmed = _record_tx_event(
-                ledger, 'merge', cond, h, cycle, expected, extra=merge_meta,
+                ledger, 'merge', cond, h, cycle, expected, extra=tx_meta,
                 client=client)
             if not confirmed:
                 pending_cond = cond
@@ -3196,7 +3990,7 @@ def merge_complete_sets(client, inv=None, cancel_first=False, ledger=None,
             print(f"merge error {cond[:14]}:", type(e).__name__, str(e)[:160])
             if _record_tx_submission_error(
                     ledger, 'merge', cond, expected, e, cycle,
-                    extra=merge_meta):
+                    extra=tx_meta):
                 pending_cond = cond
                 break
     if pending_cond is not None:
@@ -3250,7 +4044,7 @@ def _settlement_rows(client, user):
     # filter first so an overlapping row can never be booked at 1.0/share.
     for status in ('REDEEMABLE_LOST', 'REDEEMABLE'):
         try:
-            rows.extend((row, status) for row in sdk_items(
+            rows.extend((row, status) for row in sdk_items_complete(
                 client.list_positions(user=user, status=status, page_size=100)))
         except Exception as exc:
             raise RuntimeError(
@@ -3305,28 +4099,53 @@ def _settlement_groups(client, user, tokens=None):
         # Do not use a market mark/current_value for final cash accounting.
         value = size if status == 'REDEEMABLE' else 0.0
         cost = _position_cost(row, size)
+        if cost is None:
+            raise ValueError(
+                f'settlement cost is unknown for {cond} {asset or ""}')
         group = groups.setdefault(str(cond), dict(condition_id=str(cond),
                                                   rows=[], cost=0.0,
                                                   payout=0.0,
                                                   row_accounting=[]))
         group['rows'].append(row)
-        group['cost'] += _num(cost)
+        group['cost'] += cost
         group['payout'] += value
         group['row_accounting'].append(dict(
             asset_id=asset or None, condition_id=str(cond),
             outcome=_text_value(_g(row, 'outcome', default='')).lower() or None,
-            size=size, cost=_num(cost), payout=value))
+            size=size, cost=cost, payout=value))
     return groups
 
 
 def _position_cost(row, size):
-    """Cost basis with fail-safe fallbacks for incomplete data-API rows."""
-    cost = _g(row, 'total_cost_usdc', default=None)
-    if cost is None or _num(cost) <= 0:
-        cost = _g(row, 'entry_cost_usdc', default=None)
-    if cost is None or _num(cost) <= 0:
-        cost = size * _num(_g(row, 'avg_price', 'avgPrice', default=0.0))
-    return _num(cost)
+    """Cost basis; unknown cost is ``None``, never an inferred zero.
+
+    ``total_cost_usdc``/``entry_cost_usdc`` are authoritative when positive.
+    A zero total can be a missing-field sentinel, so fall back to the reported
+    average price.  If no usable cost or average exists, callers must fail
+    closed rather than treating the position as free.
+    """
+    for field in ('total_cost_usdc', 'entry_cost_usdc'):
+        raw = _g(row, field, default=None)
+        try:
+            cost = float(raw)
+        except (TypeError, ValueError, OverflowError):
+            continue
+        if math.isfinite(cost) and cost > 0:
+            return cost
+    raw_avg = _g(row, 'avg_price', 'avgPrice', default=None)
+    try:
+        avg = float(raw_avg)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    if not math.isfinite(avg) or avg < 0:
+        return None
+    try:
+        shares = float(size)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    if not math.isfinite(shares) or shares < 0:
+        return None
+    return shares * avg
 
 
 def record_live_settlements(client, ledger, user=None, cycle=None, tokens=None):
@@ -3459,13 +4278,19 @@ def redeem_resolved(client, user=None, dry=False, ledger=None, cycle=None,
         _record_settlement_groups(ledger, groups, cycle=cycle)
     event_state = _redeem_event_state(ledger)
     pending_conditions = set()
+    pending_all = []
     if ledger is not None:
         import live_ledger
+        pending_all = live_ledger.pending_transactions(ledger)
         pending_conditions = {
             str(item.get('condition_id')).lower()
-            for item in live_ledger.pending_transactions(ledger)
+            for item in pending_all
             if item.get('condition_id')
         }
+    if any(item.get('kind') in ('merge', 'redeem') for item in pending_all):
+        print('redeem: an earlier merge/redeem is still unconfirmed; '
+              'blocking a new chain submission')
+        return 0
     due = [(str(cond), group['payout'], group)
            for cond, group in groups.items()
            if _redeem_needs_attempt(cond, event_state, pending_conditions)]
@@ -3501,11 +4326,17 @@ def redeem_resolved(client, user=None, dry=False, ledger=None, cycle=None,
         if ledger is not None:
             ledger.record_transaction('redeem_intent', condition_id=cond,
                                       amount=_v, cycle=cycle)
+        operation_id = _record_tx_pre_submit(
+            ledger, 'redeem', cond, _v, cycle)
+        if not operation_id:
+            return 0
+        tx_meta = dict(operation_id=operation_id)
         try:
             h = client.redeem_positions(condition_id=cond)
             print(f"redeem {cond[:14]} -> tx {getattr(h, 'transaction_hash', h)}")
             _tx, confirmed = _record_tx_event(
-                ledger, 'redeem', cond, h, cycle, _v, client=client)
+                ledger, 'redeem', cond, h, cycle, _v, extra=tx_meta,
+                client=client)
             if not confirmed:
                 ambiguous_cond = cond
                 break
@@ -3513,7 +4344,7 @@ def redeem_resolved(client, user=None, dry=False, ledger=None, cycle=None,
         except Exception as e:
             print(f"redeem error {cond[:14]}:", type(e).__name__, str(e)[:160])
             if _record_tx_submission_error(
-                    ledger, 'redeem', cond, _v, e, cycle):
+                    ledger, 'redeem', cond, _v, e, cycle, extra=tx_meta):
                 ambiguous_cond = cond
                 break
     if ambiguous_cond is not None:
@@ -3688,12 +4519,27 @@ def flatten_positions(client, conditions=None, tokens=None, dry=True,
     wanted_conditions = {str(c).lower() for c in (conditions or ()) if c}
     wanted_tokens = {str(t) for t in (tokens or ()) if t}
     try:
-        rows = sdk_items(client.list_positions(user=user, status='OPEN',
-                                               page_size=100))
+        rows = sdk_items_complete(client.list_positions(
+            user=user, status='OPEN', page_size=100))
     except Exception as exc:
         return dict(ok=False, dry=dry, sold=[], skipped=[],
                     errors=[f'position listing failed: '
                             f'{type(exc).__name__}: {exc}'])
+    if not rows:
+        error = ('OPEN position listing is empty; cannot prove there are no '
+                 'positions to flatten')
+        result = dict(ok=False, dry=dry, sold=[], skipped=[], errors=[error],
+                      cancelled=0, conditions=sorted(
+                          str(c) for c in (conditions or ()) if c))
+        if ledger is not None:
+            try:
+                ledger.record_transaction(
+                    'flatten_aborted', cycle=cycle, error=error)
+            except Exception as exc:
+                print('flatten abort ledger write failed:',
+                      type(exc).__name__, str(exc)[:120])
+        print(json.dumps(result, indent=1, default=str))
+        return result
     selected = []
     selected_by_token = {}
     pre_skipped = []
@@ -4066,8 +4912,8 @@ def flatten_positions(client, conditions=None, tokens=None, dry=True,
         result['errors'].append(
             f"{len(result['skipped'])} position(s) were not sold; see skipped")
     try:
-        after_rows = sdk_items(client.list_positions(user=user, status='OPEN',
-                                                     page_size=100))
+        after_rows = sdk_items_complete(client.list_positions(
+            user=user, status='OPEN', page_size=100))
         after = {}
         for row in after_rows:
             token = _position_token(row)

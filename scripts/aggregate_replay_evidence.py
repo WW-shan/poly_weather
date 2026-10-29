@@ -65,11 +65,12 @@ OPTIONAL_MAX_FIELDS = {
 }
 OPTIONAL_MIN_FIELDS = {
     'fresh_book_coverage_min': 'fresh_book_coverage_min',
+    'min_eq_mkt': 'min_eq_mkt',
 }
 REQUIRED_SUMMARY = SUM_FIELDS + tuple(MAX_FIELDS.values()) + (
     'merge_pnl', 'settle_pnl', 'merge_cost', 'settled_cost', 'closed_cost',
     'cash', 'min_cash', 'settlement_coverage', 'mark_age_med',
-    'mark_age_max', 'stale_mark_age_med', 'stale_mark_age_max',
+    'mark_age_max', 'stale_mark_age_med', 'stale_mark_age_max', 'min_eq_mkt',
 )
 PER_WINDOW_FIELDS = (
     'fills', 'buy_sh', 'buy_cost', 'merge_pnl', 'settle_pnl',
@@ -416,10 +417,17 @@ def _write_json(path, value):
     parent = os.path.dirname(os.path.abspath(path))
     os.makedirs(parent, exist_ok=True)
     tmp = f'{path}.{os.getpid()}.tmp'
-    with open(tmp, 'w', encoding='utf-8') as fh:
-        json.dump(value, fh, indent=1, sort_keys=True)
-        fh.write('\n')
-    os.replace(tmp, path)
+    try:
+        with open(tmp, 'w', encoding='utf-8') as fh:
+            json.dump(value, fh, indent=1, sort_keys=True, allow_nan=False)
+            fh.write('\n')
+        os.replace(tmp, path)
+    except Exception:
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+        raise
 
 
 def main(argv=None):

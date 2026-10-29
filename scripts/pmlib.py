@@ -129,7 +129,7 @@ def load_json(path):
     return _loads(open(path, encoding='utf-8').read())
 
 
-def load_pyes_ledger(path, conds=None, start=None, end=None, strict=False):
+def load_pyes_ledger(path, conds=None, start=None, end=None, strict=True):
     """Load the append-only weather ledger with last-write-wins semantics.
 
     Several quote desks used to call ``weather.annotate()`` in the same
@@ -248,16 +248,19 @@ def fetch(url, out=None, post=None, tries=3, pause=1.0, force=False, timeout=30,
         out = os.path.join(CACHE, key + '.json')
     fresh = (ttl is not None and os.path.exists(out)
              and time.time() - os.path.getmtime(out) < ttl)
-    if os.path.exists(out) and os.path.getsize(out) > 2 and (not force or fresh):
+    cache_valid = False
+    if os.path.exists(out) and os.path.getsize(out) > 2:
         try:
             cached = _loads(open(out, encoding='utf-8').read())
-            if not is_error_payload(cached):
+            cache_valid = not is_error_payload(cached)
+            if cache_valid and (not force or fresh):
                 return cached
         except Exception:
-            pass
-        # A cache entry that parses but is an API failure must not be reused.
-        try: os.remove(out)
-        except OSError: pass
+            cache_valid = False
+        if not cache_valid:
+            # A corrupt/API-error cache entry must never be reused.
+            try: os.remove(out)
+            except OSError: pass
     # Circuit breaker: while the network/proxy is wedged, a fetch pass that
     # makes hundreds of calls would grind through 30s timeouts for hours and
     # freeze the whole daemon (observed 2026-10-15: a post-wake wedge stalled
@@ -267,29 +270,27 @@ def fetch(url, out=None, post=None, tries=3, pause=1.0, force=False, timeout=30,
     if time.time() < _BREAKER['until']:
         return None
     for i in range(tries):
-        if os.path.exists(out):
-            try: os.remove(out)
-            except OSError: pass
+        # Fetch into a private path and publish only after strict validation.
+        # A forced refresh must not destroy the last known-good cache when the
+        # network is temporarily down.
+        attempt_out = f'{out}.{os.getpid()}.{secrets.token_hex(4)}.fetch.tmp'
         try:
-            ok = (_curl(url, out, post=post, timeout=timeout) or
-                  _via_smartsearch(url, out, timeout=timeout))
+            ok = (_curl(url, attempt_out, post=post, timeout=timeout) or
+                  _via_smartsearch(url, attempt_out, timeout=timeout))
         except Exception:
             ok = False    # a broken fallback path must never kill a daemon
         if ok:
             try:
-                parsed = _loads(open(out, encoding='utf-8').read())
+                parsed = _loads(open(attempt_out, encoding='utf-8').read())
                 if not is_error_payload(parsed):
+                    os.replace(attempt_out, out)
                     _BREAKER['fails'] = 0
                     return parsed
             except Exception:
                 pass
-        time.sleep(pause * (i + 1))
-    # Never leave a 404 page / truncated body behind as a *.json cache entry:
-    # the next caller would treat it as a cache hit, fail to parse it, and
-    # repeat the same doomed read before finally removing it.
-    if os.path.exists(out):
-        try: os.remove(out)
+        try: os.remove(attempt_out)
         except OSError: pass
+        time.sleep(pause * (i + 1))
     _BREAKER['fails'] += 1
     if _BREAKER['fails'] >= _BREAK_AFTER:
         _BREAKER['fails'] = 0
@@ -311,11 +312,23 @@ def breaker_cooldown():
 
 
 def utc_epoch(iso):
-    """Parse an ISO UTC timestamp without consulting the host timezone/DST."""
+    """Parse an ISO timestamp as UTC without consulting the host timezone/DST.
+
+    Accepts ``Z``, fractional seconds and explicit offsets.  Gamma/CLOB emit
+    all three shapes; treating a valid offset or millisecond timestamp as
+    invalid silently expired live markets.
+    """
+    if not isinstance(iso, str) or not iso.strip():
+        return None
+    value = iso.strip()
+    if value.endswith(('Z', 'z')):
+        value = value[:-1] + '+00:00'
     try:
-        return dt.datetime.strptime(iso, '%Y-%m-%dT%H:%M:%SZ').replace(
-            tzinfo=dt.timezone.utc).timestamp()
-    except (TypeError, ValueError, OverflowError):
+        parsed = dt.datetime.fromisoformat(value)
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=dt.timezone.utc)
+        return parsed.astimezone(dt.timezone.utc).timestamp()
+    except (TypeError, ValueError, OverflowError, OSError):
         return None
 
 

@@ -22,10 +22,11 @@ def main():
     while a.count == 0 or i < a.count:
         t0 = time.time()
         try:
-            snap, path, n_ev, skipped = scan()
+            snap, path, n_ev, n_mkt, n_book = scan(force=True)
             sp = [b['spread'] for b in snap['buckets']]
-            print(f"[{time.strftime('%H:%M:%S')}] {path}  events {len(snap['events'])}  "
-                  f"buckets {len(sp)}  median spread {st.median(sp)*100:.2f}%" if sp else "no buckets",
+            print(f"[{time.strftime('%H:%M:%S')}] {path}  events {n_ev}  "
+                  f"markets {n_mkt}  books {n_book}  buckets {len(sp)}  "
+                  f"median spread {st.median(sp)*100:.2f}%" if sp else "no buckets",
                   flush=True)
         except Exception as e:
             print(f"[{time.strftime('%H:%M:%S')}] ERROR {e}", flush=True)

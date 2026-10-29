@@ -332,3 +332,20 @@ def main():
 
 if __name__ == '__main__':
     main()
+
+
+def test_force_refresh_failure_preserves_previous_cache(tmp_path, monkeypatch):
+    out = tmp_path / 'cache.json'
+    out.write_text('{"v": 1}')
+    pmlib._BREAKER.update(fails=0, until=0.0)
+    monkeypatch.setattr(pmlib, '_curl', lambda *a, **k: False)
+    monkeypatch.setattr(pmlib, '_via_smartsearch', lambda *a, **k: False)
+    assert pmlib.fetch('https://x/refresh', out=str(out), force=True,
+                       tries=1, pause=0) is None
+    assert json.loads(out.read_text()) == {'v': 1}
+
+
+def test_utc_epoch_accepts_fractional_and_offset_timestamps():
+    assert pmlib.utc_epoch('2026-10-01T00:00:00Z') == 1790812800
+    assert pmlib.utc_epoch('2026-10-01T00:00:00.500Z') == 1790812800.5
+    assert pmlib.utc_epoch('2026-10-01T08:00:00+08:00') == 1790812800

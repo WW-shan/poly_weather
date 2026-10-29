@@ -283,6 +283,9 @@ def normalize_trade(trade):
                          default='')) or None,
         matched_at=epoch(_g(trade, 'matched_at', 'match_time',
                             'created_at', 'timestamp')),
+        maker_order_ids=_jsonable(_g(trade, 'maker_order_ids', default=()) or ()),
+        maker_order_amounts=_jsonable(
+            _g(trade, 'maker_order_amounts', default={}) or {}),
     )
 
 
@@ -401,8 +404,9 @@ class LiveLedger:
                     print(f'WARN: ignored in-flight live-ledger tail: {self.path}',
                           flush=True)
             else:
-                with open(self.path, 'ab') as fh:
-                    fh.write(b'\n')
+                if repair:
+                    with open(self.path, 'ab') as fh:
+                        fh.write(b'\n')
                 complete = raw + b'\n'
         for lineno, line in enumerate(complete.splitlines(), 1):
             if not line.strip():
@@ -548,7 +552,7 @@ class LiveLedger:
         return event, norm
 
     def record_order_intent(self, intent, *, cycle=None, action='place',
-                            reason=None):
+                            reason=None, inflight_id=None):
         data = dict(action=action, reason=reason,
                     condition_id=intent.get('cond') or intent.get('condition_id'),
                     asset_id=str(intent.get('token') or intent.get('asset_id') or ''),
@@ -557,10 +561,12 @@ class LiveLedger:
                     size=_number(intent.get('size')),
                     tick=_number(intent.get('tick')),
                     post_only=bool(intent.get('post_only', True)),
-                    sleeve_sizes=_jsonable(intent.get('sleeve_sizes') or {}))
+                    sleeve_sizes=_jsonable(intent.get('sleeve_sizes') or {}),
+                    inflight_id=str(inflight_id) if inflight_id else None)
         return self.append('order_intent', data, cycle=cycle)
 
-    def record_order_result(self, intent, response, *, cycle=None):
+    def record_order_result(self, intent, response, *, cycle=None,
+                            inflight_id=None):
         ok = bool(_g(response, 'ok', default=False))
         data = dict(ok=ok,
                     condition_id=intent.get('cond') or intent.get('condition_id'),
@@ -574,12 +580,32 @@ class LiveLedger:
                     tx_hashes=_jsonable(_g(response, 'transactions_hashes',
                                            'transaction_hashes', default=()) or ()),
                     code=_text(_g(response, 'code', default='')) or None,
-                    message=_text(_g(response, 'message', default='')) or None)
+                    message=_text(_g(response, 'message', default='')) or None,
+                    inflight_id=(str(inflight_id) if inflight_id else
+                                 intent.get('inflight_id')))
         kind = 'order_accepted' if ok else 'order_rejected'
         key = (('order', str(data['order_id'])) if ok and data['order_id']
                else ('rejected', cycle, data['asset_id'], data['price'],
                      data['size'], data['code']))
         return self.append(kind, data, key=key, cycle=cycle)
+
+    def record_order_inflight_resolved(self, inflight_id, *, cycle=None,
+                                       reason=None):
+        ident = str(inflight_id or '')
+        if not ident:
+            raise ValueError('order inflight id is required')
+        return self.append(
+            'order_inflight_resolved',
+            dict(inflight_id=ident, reason=reason), cycle=cycle,
+            key=('order_inflight_resolved', ident))
+
+    def record_order_terminal(self, order_id, *, cycle=None, reason=None):
+        ident = str(order_id or '')
+        if not ident:
+            raise ValueError('order id is required')
+        return self.append(
+            'order_terminal', dict(order_id=ident, reason=reason), cycle=cycle,
+            key=('order_terminal', ident))
 
     def record_cancel_request(self, order_ids, *, cycle=None, reason=None):
         ids = [str(x) for x in (order_ids or ())]
@@ -791,55 +817,110 @@ def _pending_transactions(ledger, activity_txs=None):
     all_events = ledger.events()
     event_index = {event.get('event_id'): i
                    for i, event in enumerate(all_events)}
-    pending = []
-    seen = set()
+    pending = {}
     for base in ('merge', 'redeem'):
-        confirmed_txs, confirmed_conditions = {}, {}
-        failed_txs, failed_conditions = {}, {}
+        terminal_txs = {}
+        terminal_ops = {}
+        terminal_pending_events = {}
+        terminal_condition_amounts = {}
         for idx, event in enumerate(all_events):
             kind = event.get('kind')
             if kind not in (base + '_confirmed', base + '_failed'):
                 continue
             data = event.get('data') or {}
+            extra = data.get('extra') or {}
             tx = data.get('tx_hash')
-            cond = data.get('condition_id')
-            target_txs = (confirmed_txs if kind == base + '_confirmed'
-                          else failed_txs)
-            target_conditions = (confirmed_conditions
-                                 if kind == base + '_confirmed'
-                                 else failed_conditions)
             if tx:
-                target_txs[str(tx)] = max(target_txs.get(str(tx), -1), idx)
-            if cond:
-                key = str(cond)
-                target_conditions[key] = max(
-                    target_conditions.get(key, -1), idx)
+                terminal_txs[str(tx)] = max(
+                    terminal_txs.get(str(tx), -1), idx)
+            operation_id = extra.get('operation_id')
+            if operation_id:
+                terminal_ops[str(operation_id)] = max(
+                    terminal_ops.get(str(operation_id), -1), idx)
+            pending_event_id = extra.get('pending_event_id')
+            if pending_event_id:
+                terminal_pending_events[str(pending_event_id)] = max(
+                    terminal_pending_events.get(str(pending_event_id), -1), idx)
+            condition_id = data.get('condition_id')
+            amount = _number(data.get('amount'), None)
+            if condition_id and amount is not None:
+                terminal_condition_amounts.setdefault(
+                    (str(condition_id), round(amount, 8)), []).append(idx)
+        # Legacy submitted events have no operation id.  A later terminal event
+        # with the same condition and amount is the only available identity in
+        # that format.  Use it only when exactly one legacy submission shares
+        # that key, so one confirmation can never clear two ambiguous calls.
+        legacy_pending_keys = {}
+        for idx, event in enumerate(all_events):
+            if event.get('kind') not in (base + '_submitted', base + '_pending'):
+                continue
+            data = event.get('data') or {}
+            extra = data.get('extra') or {}
+            if extra.get('operation_id'):
+                continue
+            condition_id = data.get('condition_id')
+            amount = _number(data.get('amount'), None)
+            if condition_id and amount is not None:
+                key = (str(condition_id), round(amount, 8))
+                legacy_pending_keys[key] = legacy_pending_keys.get(key, 0) + 1
         for event in all_events:
             if event.get('kind') not in (base + '_submitted',
                                          base + '_pending'):
                 continue
             idx = event_index.get(event.get('event_id'), -1)
             data = event.get('data') or {}
+            extra = data.get('extra') or {}
             tx = data.get('tx_hash')
             condition_id = data.get('condition_id')
-            identity = (base, tx, condition_id)
-            cond_key = str(condition_id) if condition_id else None
-            if (identity in seen
-                    or (tx and confirmed_txs.get(str(tx), -1) > idx)
-                    or (cond_key and confirmed_conditions.get(cond_key, -1) > idx)
-                    or (tx and failed_txs.get(str(tx), -1) > idx)
-                    or (cond_key and failed_conditions.get(cond_key, -1) > idx)):
+            event_id = event.get('event_id')
+            operation_id = extra.get('operation_id')
+            operation_id = str(operation_id) if operation_id else None
+            condition_amount = (
+                (str(condition_id), round(_number(data.get('amount'), None), 8))
+                if condition_id and _number(data.get('amount'), None) is not None
+                else None)
+            legacy_confirmed = bool(
+                not operation_id and condition_amount
+                and legacy_pending_keys.get(condition_amount) == 1
+                and any(candidate > idx for candidate in
+                        terminal_condition_amounts.get(condition_amount, ())))
+            if ((operation_id
+                 and terminal_ops.get(operation_id, -1) > idx)
+                    or (tx and terminal_txs.get(str(tx), -1) > idx)
+                    or (event_id
+                        and terminal_pending_events.get(str(event_id), -1) > idx)
+                    or legacy_confirmed):
                 continue
-            seen.add(identity)
-            pending.append(dict(
+            # Identity must be operation-specific.  Using condition_id alone lets
+            # a later unrelated merge/redeem on the same market erase an earlier
+            # ambiguous submission and permits a duplicate chain call.
+            if operation_id:
+                identity = (base, 'operation', operation_id)
+            elif tx:
+                identity = (base, 'tx', str(tx), str(condition_id or ''))
+            else:
+                identity = (base, 'legacy_event', str(event_id or ''))
+            row = dict(
                 kind=base, tx_hash=tx,
                 condition_id=condition_id,
                 amount=data.get('amount'),
-                extra=data.get('extra') or {},
+                extra=extra,
                 recorded_at=_number(event.get('ts'), 0.0),
-                event_id=event.get('event_id'),
-                in_wallet_activity=bool(tx and tx in activity_txs)))
-    return pending
+                event_id=event_id,
+                in_wallet_activity=bool(tx and tx in activity_txs))
+            existing = pending.get(identity)
+            if existing is None:
+                pending[identity] = row
+            else:
+                # Pre-submit and later timeout/pending events for one operation
+                # share its operation identity.  Keep the earliest recovery
+                # timestamp but the latest outcome metadata.
+                recorded_at = min(
+                    _number(existing.get('recorded_at'), 0.0),
+                    _number(row.get('recorded_at'), 0.0))
+                existing.update(row)
+                existing['recorded_at'] = recorded_at
+    return list(pending.values())
 
 
 def pending_transactions(ledger, activity_txs=None):
@@ -921,6 +1002,164 @@ def open_order_ambiguities(ledger):
     for token, (order_ids, unknown) in active.items():
         order_ids = sorted(order_ids)
         out[token] = (['', *order_ids] if unknown and order_ids else order_ids)
+    return out
+
+
+def unresolved_order_state(ledger):
+    """Return durable order submissions that are not safely terminal.
+
+    ``order_intent`` is written before the HTTP submission.  An intent with an
+    ``inflight_id`` but no accepted/rejected/resolved result means the process
+    may have crashed after the exchange accepted the order and before its
+    response was durable.  Such an intent must block every new placement.
+
+    Accepted orders remain active until a cancel result or explicit terminal
+    status is recorded.  Reconcile may resolve an accepted order through
+    ``get_order``; if it cannot, it must fail closed rather than assume an empty
+    open-order listing proves the order is gone.
+    """
+    intents = {}
+    accepted = {}
+    resolved = set()
+    canceled = set()
+    terminal = set()
+    filled = {}
+    fill_by_asset_side = {}
+    for event in ledger.events():
+        kind = event.get('kind')
+        data = event.get('data') or {}
+        inflight_id = data.get('inflight_id')
+        if kind == 'order_intent' and inflight_id:
+            intents[str(inflight_id)] = dict(data)
+        elif kind in ('order_accepted', 'order_rejected') and inflight_id:
+            if kind == 'order_accepted':
+                accepted[str(inflight_id)] = dict(data)
+            else:
+                resolved.add(str(inflight_id))
+        elif kind == 'order_inflight_resolved' and inflight_id:
+            resolved.add(str(inflight_id))
+        elif kind == 'fill_confirmed':
+            order_id = data.get('order_id')
+            own_fill = (not data.get('maker_order_ids')
+                        and _text(data.get('trader_side')).upper() != 'MAKER')
+            if own_fill:
+                if order_id:
+                    filled[str(order_id)] = filled.get(
+                        str(order_id), 0.0) + _number(data.get('size'))
+                asset = _text(data.get('asset_id'), '')
+                side = _text(data.get('side'), '').upper()
+                if asset and side in ('BUY', 'SELL'):
+                    key = (asset, side)
+                    fill_by_asset_side[key] = (
+                        fill_by_asset_side.get(key, 0.0) + _number(
+                            data.get('size')))
+            amounts = data.get('maker_order_amounts')
+            if isinstance(amounts, dict):
+                for maker_id, amount in amounts.items():
+                    if maker_id:
+                        filled[str(maker_id)] = filled.get(
+                            str(maker_id), 0.0) + _number(amount)
+        elif kind == 'cancel_result':
+            canceled.update(str(order_id) for order_id in
+                            (data.get('canceled') or ()) if order_id)
+        elif kind == 'order_terminal':
+            order_id = data.get('order_id')
+            if order_id:
+                terminal.add(str(order_id))
+
+    # Legacy accepted rows have no inflight id.  They still matter because a
+    # restart can lose the in-memory open-order view while the exchange order is
+    # live.
+    for event in ledger.events('order_accepted'):
+        data = event.get('data') or {}
+        order_id = data.get('order_id')
+        if order_id and not data.get('inflight_id'):
+            accepted.setdefault('legacy:' + str(order_id), dict(data))
+
+    pending_inflight = [
+        data for ident, data in intents.items()
+        if ident not in accepted and ident not in resolved
+    ]
+    accepted_by_asset_side = {}
+    for data in accepted.values():
+        asset = _text(data.get('asset_id'), '')
+        side = _text(data.get('side'), '').upper()
+        if asset and side in ('BUY', 'SELL'):
+            accepted_by_asset_side.setdefault((asset, side), []).append(data)
+    active_accepted = []
+    for data in accepted.values():
+        order_id = str(data.get('order_id') or '')
+        if not order_id:
+            continue
+        if order_id in canceled or order_id in terminal:
+            continue
+        size = _number(data.get('size'))
+        if size > EPS and filled.get(order_id, 0.0) >= size - EPS:
+            continue
+        # Some account-trade payloads do not carry the maker order id.  If
+        # there is exactly one accepted order for this asset/side and the
+        # confirmed fill fully covers it, the order is no longer live.  Do not
+        # apply this fallback when the association is ambiguous.
+        asset = _text(data.get('asset_id'), '')
+        side = _text(data.get('side'), '').upper()
+        group = accepted_by_asset_side.get((asset, side), ())
+        if (size > EPS and len(group) == 1
+                and fill_by_asset_side.get((asset, side), 0.0) >= size - EPS):
+            continue
+        active_accepted.append(dict(data, order_id=order_id))
+    return dict(inflight=pending_inflight, accepted=active_accepted)
+
+
+def partial_fill_guards(ledger, state=None):
+    """Open guards for matched shares observed on an order before cancellation.
+
+    The account-trades feed is authoritative but may lag the open-order view.  A
+    cancelled residual must not be replaced until every already-matched share is
+    visible in durable fill evidence, otherwise a crash/restart can book the
+    partial fill and quote the full target a second time.
+    """
+    active = {}
+    for row in (state or {}).get('_partial_fill_guards') or ():
+        if not isinstance(row, dict):
+            continue
+        order_id = str(row.get('order_id') or '')
+        if order_id:
+            active[order_id] = dict(row)
+    for event in ledger.events():
+        kind = event.get('kind')
+        data = event.get('data') or {}
+        if kind == 'partial_fill_guard':
+            for row in data.get('guards') or ():
+                if not isinstance(row, dict):
+                    continue
+                order_id = str(row.get('order_id') or '')
+                if order_id:
+                    active[order_id] = dict(row)
+        elif kind == 'partial_fill_resolved':
+            order_id = str(data.get('order_id') or '')
+            if order_id:
+                active.pop(order_id, None)
+    filled = {}
+    for event in ledger.events('fill_confirmed'):
+        data = event.get('data') or {}
+        order_id = _text(data.get('order_id'), '')
+        if order_id:
+            filled[order_id] = filled.get(order_id, 0.0) + _number(
+                data.get('size'))
+        amounts = data.get('maker_order_amounts')
+        if isinstance(amounts, dict):
+            for maker_id, amount in amounts.items():
+                maker_id = str(maker_id or '')
+                if maker_id:
+                    filled[maker_id] = filled.get(maker_id, 0.0) + _number(
+                        amount)
+    out = []
+    for order_id, row in active.items():
+        matched = _number(row.get('matched'))
+        if matched > EPS and filled.get(order_id, 0.0) + EPS >= matched:
+            continue
+        out.append(dict(row))
+    out.sort(key=lambda row: str(row.get('order_id') or ''))
     return out
 
 
@@ -1025,21 +1264,44 @@ def reconcile_pending_transactions(ledger, activities, *, cycle=None):
         condition_id = row.get('condition_id')
         if condition_id:
             by_condition.setdefault(str(condition_id).lower(), []).append(row)
+    pending_items = _pending_transactions(ledger)
+    ambiguous_conditions = {}
+    for item in pending_items:
+        if item.get('tx_hash'):
+            continue
+        key = (item['kind'], str(item.get('condition_id') or '').lower())
+        ambiguous_conditions[key] = ambiguous_conditions.get(key, 0) + 1
+    known_pending_txs = {
+        str(item.get('tx_hash')) for item in pending_items
+        if item.get('tx_hash')
+    }
     reconciled, remaining = [], []
-    for item in _pending_transactions(ledger):
+    for item in pending_items:
         tx = item.get('tx_hash')
         expected = item['kind'].upper()
         matches = []
         matched_tx = tx
         if tx:
             matches = [row for row in by_tx.get(tx, ())
-                       if row.get('activity_type') == expected]
+                       if row.get('activity_type') == expected
+                       and (not item.get('condition_id')
+                            or str(row.get('condition_id') or '').lower()
+                            == str(item.get('condition_id')).lower())]
         else:
             condition_id = item.get('condition_id')
+            group_key = (item['kind'], str(condition_id or '').lower())
+            if ambiguous_conditions.get(group_key, 0) > 1:
+                # One wallet activity cannot identify which ambiguous submission
+                # it belongs to.  Require tx-specific or operator evidence.
+                remaining.append(item)
+                continue
             recorded_at = _number(item.get('recorded_at'), 0.0)
             candidates = []
             for row in by_condition.get(str(condition_id or '').lower(), ()):
                 if row.get('activity_type') != expected:
+                    continue
+                row_tx = str(row.get('tx_hash') or '')
+                if row_tx and row_tx in known_pending_txs:
                     continue
                 stamp = _number(row.get('timestamp'), 0.0)
                 if recorded_at > 0 and (stamp <= 0
@@ -1060,7 +1322,10 @@ def reconcile_pending_transactions(ledger, activities, *, cycle=None):
                  if _number(row.get('amount')) > 0), None)
             extra = dict(item.get('extra') or {},
                          recovered_from='wallet_activity',
-                         activity_type=expected)
+                         activity_type=expected,
+                         pending_event_id=item.get('event_id'))
+            if extra.get('operation_id'):
+                extra['operation_id'] = str(extra['operation_id'])
             confirmed_amount = item.get('amount')
             if activity_amount is not None:
                 confirmed_amount = _number(activity_amount)
@@ -1082,6 +1347,7 @@ def reconcile_pending_transactions(ledger, activities, *, cycle=None):
                                    activity_type=expected))
         else:
             remaining.append(item)
+    remaining = _pending_transactions(ledger)
     return dict(reconciled=reconciled, remaining=remaining)
 
 
@@ -1107,9 +1373,20 @@ def audit_live(ledger, *, positions, trades, open_orders=None, activities=None,
         if isinstance(key, list) and data.get('result') in (0, 1):
             protected_keys.add(tuple(key))
     latest_snapshot = ledger.latest('position_snapshot')
+    ledger_events = ledger.events()
+    snapshot_idx = None
+    if latest_snapshot:
+        snapshot_id = latest_snapshot.get('event_id')
+        snapshot_idx = next(
+            (i for i, event in enumerate(ledger_events)
+             if event.get('event_id') == snapshot_id), None)
     first_ts = float(start_ts if start_ts is not None
                      else ledger.first_ts() or 0.0)
     managed = {str(x) for x in (managed_tokens or ())}
+    if not managed and (any(True for _ in (positions or ()))
+                        or any(True for _ in (open_orders or ()))):
+        errors.append('managed token scope is empty while the wallet has OPEN '
+                      'positions or orders; exposure cannot be attributed')
 
     trade_rows = []
     for row in (trades or ()):
@@ -1178,21 +1455,58 @@ def audit_live(ledger, *, positions, trades, open_orders=None, activities=None,
         snap_positions = ((latest_snapshot.get('data') or {})
                           .get('positions') or [])
         snap = {}
+        snap_meta = {}
         for row in snap_positions:
             asset = _text(row.get('asset_id'), '')
             if asset:
                 snap[asset] = snap.get(asset, 0.0) + _number(row.get('size'))
+                snap_meta[asset] = row
+        terminal_conditions, terminal_assets = set(), set()
+        fill_delta = {}
+        if snapshot_idx is not None:
+            for event in ledger_events[snapshot_idx + 1:]:
+                if event.get('kind') == 'fill_confirmed':
+                    data = event.get('data') or {}
+                    asset = _text(data.get('asset_id'), '')
+                    side = _text(data.get('side'), '').upper()
+                    size = _number(data.get('size'))
+                    if asset and side in ('BUY', 'SELL') and size > 0:
+                        sign = 1.0 if side == 'BUY' else -1.0
+                        fill_delta[asset] = fill_delta.get(asset, 0.0) + sign * size
+                    continue
+                if event.get('kind') not in (
+                        'merge_confirmed', 'redeem_confirmed', 'sell_realized'):
+                    continue
+                data = event.get('data') or {}
+                cond = _text(data.get('condition_id'), '').lower()
+                asset = _text(data.get('asset_id'), '')
+                if cond:
+                    terminal_conditions.add(cond)
+                if asset:
+                    terminal_assets.add(asset)
         for asset in sorted(set(snap) | set(current)):
             if managed and asset not in managed:
                 continue
             if abs(snap.get(asset, 0.0) - current.get(asset, 0.0)) > 1e-6:
+                expected = snap.get(asset, 0.0) + fill_delta.get(asset, 0.0)
+                if abs(expected - current.get(asset, 0.0)) <= 1e-6:
+                    continue
                 message = ('position changed since last ledger snapshot: '
                            f'{asset} ledger={snap.get(asset, 0.0):g} '
                            f'wallet={current.get(asset, 0.0):g}')
-                if confirmed_on_wallet - set(fills):
-                    errors.append(message)
+                # A missing position row is not proof that exposure vanished.
+                # Treat any unexplained change as a hard reconciliation error;
+                # otherwise an empty/partial wallet listing can make a later
+                # placement size from zero inventory.
+                meta = snap_meta.get(asset) or {}
+                cond = _text(meta.get('condition_id'), '').lower()
+                explained = (current.get(asset, 0.0) <= snap.get(asset, 0.0)
+                             and (asset in terminal_assets
+                                  or (cond and cond in terminal_conditions)))
+                if explained:
+                    warnings.append(message + ' (explained by terminal event)')
                 else:
-                    warnings.append(message)
+                    errors.append(message)
     else:
         warnings.append('ledger has no position snapshot yet')
 

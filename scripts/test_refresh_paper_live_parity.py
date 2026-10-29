@@ -40,5 +40,17 @@ def test_unknown_state_requires_explicit_profile():
         raise AssertionError('unknown state was accepted without a profile')
 
 
+def test_fill_audit_is_not_clean_when_any_fill_is_unverifiable(monkeypatch):
+    monkeypatch.setattr(rpl, '_run', lambda *a, **k: (
+        0,
+        'checked 1 fills: 0 violations, 1 unverifiable, 0 stale-condition\n'
+        'pair-cap violations: 0\nfill-size violations: 0\n'))
+
+    audit = rpl._fill_audit('unused')
+
+    assert audit['unverifiable'] == 1
+    assert audit['clean'] is False
+
+
 if __name__ == '__main__':
     raise SystemExit('run with pytest')

@@ -11,6 +11,7 @@ data.
 """
 import argparse
 import os
+import re
 import subprocess
 import sys
 import time
@@ -38,6 +39,10 @@ def refresh_once(timeout=900, runner=None):
     if res.returncode != 0:
         print(f'weather refresh FAILED rc={res.returncode}: '
               f'{(err[-1] if err else "no stderr")[:300]}', flush=True)
+        return False, elapsed
+    match = re.search(r'annotated\s+(\d+)\s+buckets', res.stdout or '')
+    if match and int(match.group(1)) <= 0:
+        print('weather refresh FAILED: zero buckets annotated', flush=True)
         return False, elapsed
     return True, elapsed
 

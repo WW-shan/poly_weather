@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Focused regressions for the active-data scanner."""
 import json
+import time
 import os
 import sys
 
@@ -150,3 +151,41 @@ def test_extra_asset_map_corruption_fails_closed(tmp_path):
 def test_default_parity_is_current_when_available():
     assert os.path.basename(aad.DEFAULT_PARITY).startswith(
         'paper_live_parity_current_')
+
+
+def test_non_object_jsonl_rows_are_counted_without_stopping_scan(tmp_path):
+    trade = tmp_path / 'trades.jsonl'
+    trade.write_text('\n'.join([
+        '{"ts":1,"cond":"c","asset":"a","price":0.5,"size":1,"side":"BUY"}',
+        '[]',
+        '{"ts":2,"cond":"c","asset":"a","price":0.5,"size":1,"side":"BUY"}',
+    ]) + '\n')
+    out = aad.scan_trade_tape(str(trade), {}, 'trades')
+    assert out['rows'] == 3 and out['invalid_fields'] == 1, out
+
+    hist = tmp_path / 'hist.jsonl'
+    hist.write_text('\n'.join([
+        '{"ts":1,"rows":[]}',
+        '[]',
+        '{"ts":2,"rows":[]}',
+    ]) + '\n')
+    out, _ = aad.scan_universe_hist(str(hist))
+    assert out['snapshots'] == 3 and out['bad_ts'] == 1, out
+
+    books = tmp_path / 'books.jsonl'
+    books.write_text('\n'.join([
+        '{"ts":1,"cond":"c","yes_bid":0.4,"yes_ask":0.5,"no_bid":0.4,"no_ask":0.5}',
+        '[]',
+        '{"ts":2,"cond":"c","yes_bid":0.4,"yes_ask":0.5,"no_bid":0.4,"no_ask":0.5}',
+    ]) + '\n')
+    out = aad.scan_books(str(books))
+    assert out['rows'] == 3 and out['invalid_prices'] == 1, out
+
+
+def test_jsonl_rejects_old_torn_final_line(tmp_path):
+    path = tmp_path / 'old.jsonl'
+    path.write_bytes(b'{"a": 1}\n{"torn"')
+    old = time.time() - 120
+    os.utime(path, (old, old))
+    with pytest.raises(ValueError):
+        list(aad._iter_jsonl(str(path)))
