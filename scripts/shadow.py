@@ -813,6 +813,16 @@ def latest_books(new_rows, state, keep):
     must stop the desk instead of producing an off-grid or impossible quote.
     """
     last = state.setdefault('_books_last', {})
+    ts_now = time.time()
+    for cond in list(last):
+        try:
+            existing_ts = float(last[cond].get('ts'))
+        except (AttributeError, TypeError, ValueError, OverflowError):
+            last.pop(cond, None)
+            continue
+        if (not math.isfinite(existing_ts) or existing_ts <= 0
+                or existing_ts > ts_now + 300):
+            last.pop(cond, None)
     for b in new_rows:
         try:
             c = str(b['cond'])
@@ -837,6 +847,7 @@ def latest_books(new_rows, state, keep):
             except (TypeError, ValueError, OverflowError):
                 sizes.append(-1.0)
         if (not c or not math.isfinite(ts) or ts <= 0
+                or ts > ts_now + 300
                 or any(not math.isfinite(p) or not (0.0 <= p <= 1.0)
                        for p in prices)
                 or prices[0] > prices[1] or prices[2] > prices[3]
@@ -847,8 +858,8 @@ def latest_books(new_rows, state, keep):
         b['yes_bid'], b['yes_ask'], b['no_bid'], b['no_ask'] = prices
         if c not in last or b['ts'] >= last[c]['ts']:
             last[c] = b
-    ts_now = time.time()
-    return {c: b for c, b in last.items() if ts_now - b['ts'] <= keep}
+    return {c: b for c, b in last.items()
+            if ts_now - b['ts'] <= keep and b['ts'] <= ts_now + 300}
 
 _UNI_LAST = {'uni': None}
 

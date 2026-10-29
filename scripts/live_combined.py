@@ -452,7 +452,8 @@ def tape_freshness(st, now=None):
         latest = 0.0
     now = time.time() if now is None else float(now)
     age = (max(0.0, now - latest) if latest > 0 else None)
-    fresh = (latest > 0 and age is not None and age <= MAX_BOOK_AGE_S)
+    fresh = (latest > 0 and latest <= now + 300
+             and age is not None and age <= MAX_BOOK_AGE_S)
     return dict(known=True, fresh=fresh, age_s=age, latest_ts=latest,
                 books=st.get('_tape_books'))
 

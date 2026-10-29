@@ -573,6 +573,7 @@ def test_context_loader_is_incremental_and_keeps_latest_book():
         loader = lc.ContextLoader(seed_bytes=1024, max_lag_bytes=1024 * 1024)
         books, tok, _vol, _tick, _pys = loader.load(st)
         assert books['c1']['yes_bid'] == 0.4
+        assert st['_tape_latest_ts'] == now and st['_tape_books'] == 1
         first_off = st['book_off']
 
         with open(path, 'a') as fh:
@@ -582,6 +583,7 @@ def test_context_loader_is_incremental_and_keeps_latest_book():
                                      yes_bid_sz=1, no_bid_sz=1)) + '\n')
         books, tok, _vol, _tick, _pys = loader.load(st)
         assert books['c1']['yes_bid'] == 0.5
+        assert st['_tape_latest_ts'] == now + 1 and st['_tape_books'] == 1
         assert st['book_off'] > first_off
         assert tok['c1'] == ('y1', 'n1')
     finally:
@@ -2424,6 +2426,8 @@ def test_tape_freshness_rejects_missing_or_old_books():
     assert lc.tape_freshness(
         {'_tape_latest_ts': now - lc.MAX_BOOK_AGE_S + 1},
         now=now)['fresh'] is True
+    assert lc.tape_freshness(
+        {'_tape_latest_ts': now + 3600}, now=now)['fresh'] is False
 
 
 def test_live_cycle_stale_tape_cancels_quotes_and_blocks_placement(

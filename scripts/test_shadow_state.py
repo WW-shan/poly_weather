@@ -417,6 +417,10 @@ def test_latest_books_refuses_invalid_rows():
     books = shadow.latest_books([dict(good)], state, keep=300)
     assert books['c1']['yes_bid'] == 0.4 and state['_books_last']['c1']['ts'] == now
 
+    future_state = {'_books_last': {'c1': dict(good, ts=now + 3600)}}
+    books = shadow.latest_books([dict(good)], future_state, keep=300)
+    assert books['c1']['ts'] == now, books
+
     bad_rows = [
         dict(good, cond=''),
         dict(good, ts=float('nan')),
@@ -427,6 +431,7 @@ def test_latest_books_refuses_invalid_rows():
         dict(good, tick=0),
         dict(good, tick=float('inf')),
         dict(good, yes_bid_sz=-1),
+        dict(good, ts=now + 3600),
     ]
     missing = dict(good)
     missing.pop('no_ask')
