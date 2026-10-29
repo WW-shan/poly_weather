@@ -874,6 +874,32 @@ def open_pending_trades(ledger):
     return rows
 
 
+def open_order_ambiguities(ledger):
+    """Tokens whose ambiguous order cleanup still needs exchange confirmation.
+
+    A bounded empty open-order listing is not proof that a timed-out order was
+    never accepted.  The live layer persists a guard and clears it only after a
+    later listing shows the token has no resting order (or the visible order was
+    cancelled and verified).
+    """
+    active = {}
+    for event in ledger.events():
+        data = event.get('data') or {}
+        tokens = data.get('tokens')
+        if not isinstance(tokens, (list, tuple)):
+            continue
+        tokens = [str(token) for token in tokens if token]
+        if event.get('kind') == 'ambiguous_order_guard':
+            order_ids = [str(order_id) for order_id in
+                         (data.get('order_ids') or ()) if order_id]
+            for token in tokens:
+                active[token] = order_ids
+        elif event.get('kind') == 'ambiguous_order_cleared':
+            for token in tokens:
+                active.pop(token, None)
+    return active
+
+
 def reconcile_pending_transactions(ledger, activities, *, cycle=None):
     """Append confirmations for pending merge/redeem txs seen in activity.
 
@@ -986,6 +1012,13 @@ def audit_live(ledger, *, positions, trades, open_orders=None, activities=None,
 
     trade_rows = []
     for row in (trades or ()):
+        normalized = normalize_trade(row)
+        if normalized.get('status') == 'FAILED':
+            # FAILED is terminal and never creates a position.  Maker rows
+            # may omit maker_orders, so do not require own-slice attribution
+            # merely to audit a trade that cannot contribute inventory.
+            trade_rows.append(normalized)
+            continue
         try:
             row = attribute_own_fill(row, ledger.wallet)
         except ValueError as exc:

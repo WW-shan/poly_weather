@@ -632,7 +632,7 @@ def cap_intents_by_cash(intents, cash_usd, **kwargs):
 def run_cycle(client, live_mode, st, ctx=None, loader=None, cfg=None,
               do_merge=True, do_redeem=True, redeem_every=40,
               dry_state_dir=None, ledger=None, placement_allowed=True,
-              fill_signals=None):
+              fill_signals=None, fill_signal_source=None):
     cfg = cfg or configure_tail5()
     st['cycle'] = int(st.get('cycle') or 0) + 1
     pending_block = False
@@ -711,39 +711,24 @@ def run_cycle(client, live_mode, st, ctx=None, loader=None, cfg=None,
                 print('  settlement-read guard ledger append failed:',
                       type(exc).__name__, str(exc)[:120], flush=True)
 
-    signals = _merge_fill_signals(st.get('_unconfirmed_fill_signals'),
-                                  fill_signals)
-    if live_mode and signals:
-        signal_scope = live.managed_tokens_from_state(st, ledger=ledger)
-        signals = [signal for signal in signals
-                   if str(signal.get('asset_id') or '') in signal_scope]
+    source_signals, source_known = _drain_fill_signal_source(fill_signal_source)
+    if not source_known:
+        pending_block = True
+        pending_reason = 'fill-signal source unavailable'
+    signals = _merge_fill_signals(
+        st.get('_unconfirmed_fill_signals'),
+        _merge_fill_signals(fill_signals, source_signals))
+    if live_mode:
+        signals = _scope_fill_signals(signals, st, ledger)
     signal_protected = True
     if signals:
-        st['_unconfirmed_fill_signals'] = signals
         if not pending_block:
             pending_block = True
             pending_reason = 'unconfirmed fill event'
         print(f'  fill signal guard: {len(signals)} event(s) await REST '
               'confirmation; placement blocked', flush=True)
-        guard_ledger_ok = True
-        if ledger is not None:
-            try:
-                ledger.append(
-                    'fill_signal_guard', dict(signals=signals),
-                    cycle=st['cycle'],
-                    key=('fill_signal_guard', tuple(
-                        (s.get('kind'), s.get('signal_id'), s.get('asset_id'),
-                         s.get('side'), round(float(s.get('size') or 0), 8))
-                        for s in signals)))
-            except Exception as exc:
-                # The exchange cancel is the safety action.  A failed guard
-                # append must not skip it; protect first and keep placement
-                # blocked until REST resolves the signal.
-                guard_ledger_ok = False
-                print('  fill-signal guard ledger append failed:',
-                      type(exc).__name__, str(exc)[:120], flush=True)
-        signal_protected = _protect_fill_signals(
-            client, st, signals, ledger=ledger, cycle=st['cycle'])
+        signal_protected, guard_ledger_ok = _protect_signal_set(
+            client, st, signals, ledger, st['cycle'])
         if not signal_protected:
             pending_block = True
             pending_reason = 'fill-signal protection not confirmed'
@@ -752,6 +737,44 @@ def run_cycle(client, live_mode, st, ctx=None, loader=None, cfg=None,
             pending_reason = 'fill-signal guard ledger write failed'
 
     cursor_before = float(st.get('last_trade_ts') or 0.0)
+
+    def absorb_late_signals(batch=None):
+        """Drain signals that arrived after the initial cycle snapshot."""
+        nonlocal signals, signal_protected, pending_block, pending_reason
+        incoming, source_known = _drain_fill_signal_source(fill_signal_source)
+        if not source_known:
+            pending_block = True
+            pending_reason = 'fill-signal source unavailable'
+        signals = _merge_fill_signals(signals, incoming)
+        active = _merge_fill_signals(
+            st.get('_unconfirmed_fill_signals'), incoming)
+        if live_mode:
+            active = _scope_fill_signals(active, st, ledger)
+        if active:
+            st['_unconfirmed_fill_signals'] = active
+            if not pending_block:
+                pending_block = True
+                pending_reason = 'unconfirmed fill event'
+            if incoming:
+                protected, guard_ok = _protect_signal_set(
+                    client, st, active, ledger, st['cycle'])
+                signal_protected = signal_protected and protected
+                if not protected:
+                    pending_block = True
+                    pending_reason = 'fill-signal protection not confirmed'
+                elif not guard_ok:
+                    pending_block = True
+                    pending_reason = 'fill-signal guard ledger write failed'
+            remaining = (_remaining_fill_signals(active, batch)
+                         if batch is not None else active)
+            if remaining:
+                st['_unconfirmed_fill_signals'] = remaining
+                _hold_fill_cursor_for_signals(st, remaining, cursor_before)
+            else:
+                st.pop('_unconfirmed_fill_signals', None)
+        elif batch is not None:
+            st.pop('_unconfirmed_fill_signals', None)
+
     batch = None
     prior_snapshot = None
     if live_mode:
@@ -802,6 +825,16 @@ def run_cycle(client, live_mode, st, ctx=None, loader=None, cfg=None,
                 pending_reason = 'unconfirmed fill event'
         else:
             st.pop('_unconfirmed_fill_signals', None)
+
+    if live_mode and ledger is not None:
+        ambiguous_ok, _ambiguous_remaining = live.resolve_ambiguous_order_guards(
+            client, ledger, cycle=st['cycle'])
+        if not ambiguous_ok:
+            if not pending_block:
+                pending_block = True
+                pending_reason = 'ambiguous order cleanup not confirmed'
+            print('  placement skipped: ambiguous order cleanup not confirmed',
+                  flush=True)
 
     if not live_mode and dry_state_dir:
         # Refresh before inventory is consumed.  The source is the paper
@@ -996,6 +1029,7 @@ def run_cycle(client, live_mode, st, ctx=None, loader=None, cfg=None,
     # fill pass after the merge and before the next placement, so a trade that
     # arrived while the chain transaction was pending cannot leave an unsafe
     # opposite quote resting through the next reconciliation window.
+    late_batch = None
     if live_mode and merge_ran and not pending_block:
         try:
             late_batch = live.process_fill_batch(
@@ -1051,6 +1085,9 @@ def run_cycle(client, live_mode, st, ctx=None, loader=None, cfg=None,
                         ledger.record_position_snapshot(
                             rows, cycle=st['cycle'], phase='post_late_fill',
                             collateral_usd=collateral_usd)
+
+    if live_mode and merge_ran:
+        absorb_late_signals(late_batch)
 
     if live_mode and not pending_block:
         # Use one authoritative order snapshot for both the cash reservation
@@ -1150,6 +1187,12 @@ def run_cycle(client, live_mode, st, ctx=None, loader=None, cfg=None,
                  undersized=len(out['undersized'])),
             cycle=st['cycle'])
 
+    if live_mode:
+        # The merge wait and quote planning can both take seconds.  Re-drain
+        # immediately before reconciliation so a websocket signal cannot slip
+        # between the last REST pass and a new BUY.
+        absorb_late_signals(None)
+
     allow_now = (placement_allowed() if callable(placement_allowed)
                  else placement_allowed)
     cash_unknown = (live_mode and (collateral_usd is None
@@ -1182,12 +1225,25 @@ def run_cycle(client, live_mode, st, ctx=None, loader=None, cfg=None,
                           dict(reason=reason),
                           cycle=st['cycle'])
     else:
-        kwargs = dict(managed=managed, preserve_partial=True,
-                      quote_meta=st.setdefault('quote_meta', {}),
-                      open_orders=open_orders)
-        if ledger is not None:
-            kwargs.update(ledger=ledger, cycle=st['cycle'])
-        placed = live.reconcile(client, out['kept'], live_mode, **kwargs)
+        if live_mode:
+            # Close the final race between the pre-check and the actual
+            # reconcile call.  A newly drained signal must suppress the call.
+            absorb_late_signals(None)
+        if live_mode and pending_block:
+            reason = pending_reason or 'unconfirmed fill event'
+            print(f'  placement skipped: {reason}', flush=True)
+            placed = 0
+            if ledger is not None:
+                ledger.append('placement_skipped',
+                              dict(reason=reason),
+                              cycle=st['cycle'])
+        else:
+            kwargs = dict(managed=managed, preserve_partial=True,
+                          quote_meta=st.setdefault('quote_meta', {}),
+                          open_orders=open_orders)
+            if ledger is not None:
+                kwargs.update(ledger=ledger, cycle=st['cycle'])
+            placed = live.reconcile(client, out['kept'], live_mode, **kwargs)
     # Paper books final settlements every cycle.  Redeem is rate-limited below
     # because it sends an on-chain transaction, but the accounting read must
     # not wait 40 cycles or live P&L/inventory would diverge from paper.
@@ -1236,6 +1292,11 @@ def run_cycle(client, live_mode, st, ctx=None, loader=None, cfg=None,
                                           'post_redeem', managed)
         else:
             live.redeem_resolved(client, dry=True)
+    if live_mode:
+        # Redeem runs last, but a fill during that wait must still be persisted
+        # and protected before the cycle returns; the next cycle must start
+        # blocked on the unresolved signal.
+        absorb_late_signals(None)
     out.update(live_mode=live_mode, placed=placed, cycle=st['cycle'],
                fill_signals=len(signals),
                fill_signals_remaining=len(st.get('_unconfirmed_fill_signals') or []),
@@ -1518,6 +1579,53 @@ def _merge_fill_signals(existing, incoming):
         seen.add(key)
         out.append(dict(signal))
     return out[-128:]
+
+
+def _drain_fill_signal_source(source):
+    """Drain a live signal source, returning ``(signals, known)``."""
+    if source is None:
+        return [], True
+    try:
+        return list(source() or []), True
+    except Exception as exc:
+        print('  fill-signal source failed:', type(exc).__name__,
+              str(exc)[:120], flush=True)
+        return [], False
+
+
+def _scope_fill_signals(signals, st, ledger):
+    if not signals:
+        return []
+    scope = live.managed_tokens_from_state(st, ledger=ledger)
+    return [signal for signal in signals
+            if str(signal.get('asset_id') or '') in scope]
+
+
+def _protect_signal_set(client, st, signals, ledger, cycle):
+    """Persist and protect a merged signal set.
+
+    Returns ``(protected, guard_ledger_ok)``.  The caller decides whether the
+    signal set remains unresolved after the current REST pass.
+    """
+    if not signals:
+        return True, True
+    st['_unconfirmed_fill_signals'] = signals
+    guard_ledger_ok = True
+    if ledger is not None:
+        try:
+            ledger.append(
+                'fill_signal_guard', dict(signals=signals), cycle=cycle,
+                key=('fill_signal_guard', tuple(
+                    (s.get('kind'), s.get('signal_id'), s.get('asset_id'),
+                     s.get('side'), round(float(s.get('size') or 0), 8))
+                    for s in signals)))
+        except Exception as exc:
+            guard_ledger_ok = False
+            print('  fill-signal guard ledger append failed:',
+                  type(exc).__name__, str(exc)[:120], flush=True)
+    protected = _protect_fill_signals(
+        client, st, signals, ledger=ledger, cycle=cycle)
+    return protected, guard_ledger_ok
 
 
 def _protect_fill_signals(client, st, signals, ledger=None, cycle=None):
@@ -2088,7 +2196,8 @@ def main(argv=None):
                 heartbeat.stop()
             raise
 
-    def one(allow_placement=True, fill_signals=None):
+    def one(allow_placement=True, fill_signals=None,
+            fill_signal_source=None):
         try:
             out = run_cycle(client, live_mode, st, loader=loader, cfg=cfg,
                             do_merge=args.merge, do_redeem=args.redeem,
@@ -2097,7 +2206,8 @@ def main(argv=None):
                                            else args.shadow_state),
                             ledger=ledger,
                             placement_allowed=allow_placement,
-                            fill_signals=fill_signals)
+                            fill_signals=fill_signals,
+                            fill_signal_source=fill_signal_source)
             result = summary(out)
             print(json.dumps(result, indent=1, default=str), flush=True)
             _write_json(args.json_out, result)
@@ -2164,7 +2274,9 @@ def main(argv=None):
                             if fill_watcher is not None else [])
             try:
                 one(allow_placement=allow_placement,
-                    fill_signals=fill_signals)
+                    fill_signals=fill_signals,
+                    fill_signal_source=(fill_watcher.drain_signals
+                                        if fill_watcher is not None else None))
             except Exception as exc:
                 print('cycle error:', type(exc).__name__, str(exc)[:160],
                       flush=True)

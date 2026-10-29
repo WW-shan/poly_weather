@@ -2165,6 +2165,116 @@ def test_live_cycle_rechecks_fills_after_merge_before_placement(
 
 
 @_isolated_runtime_config
+def test_fill_signal_during_merge_blocks_placement_when_rest_lags(
+        monkeypatch, tmp_path):
+    cfg = lc.configure_profile(p.CAP1000_ATCAP3C)
+    ledger = live_ledger.LiveLedger(tmp_path / 'ledger.jsonl',
+                                    wallet='0xwallet', profile='cap1000_atcap3c')
+    signal = dict(kind='trade', signal_id='late-signal', asset_id='T1',
+                  condition_id='0xc', side='BUY', size=5.0, price=0.8,
+                  status='MATCHED', matched_at=100.0)
+    queued = []
+    calls = []
+
+    class Loader:
+        def load(self, _st):
+            return {}, {'_end': {}}, {}, {}, {}
+
+    def drain():
+        return list(queued.pop()) if queued else []
+
+    def merge(client, inv, **kw):
+        calls.append('merge')
+        queued.append([signal])
+        return 0
+
+    def snapshot(client, ledger=None, cycle=None, phase='start', record=True):
+        return dict(positions=[], open_orders=[], balance=1_000_000,
+                    collateral_usd=1000.0)
+
+    def reconcile(client, intents, live_mode, **kw):
+        calls.append('place')
+        return 0
+
+    monkeypatch.setattr(live, 'process_fill_batch', lambda *a, **k: dict(
+        fills=[], pending=[], failed=[], protected=True, ledger_error=None))
+    monkeypatch.setattr(live, 'collect_account_snapshot', snapshot)
+    monkeypatch.setattr(live, 'inventory_from_positions', lambda *a, **k: {})
+    monkeypatch.setattr(live, 'fetch_positions', lambda *a, **k: [])
+    monkeypatch.setattr(live, 'fetch_collateral',
+                        lambda *a, **k: (1_000_000, 1000.0))
+    monkeypatch.setattr(live, 'merge_complete_sets', merge)
+    monkeypatch.setattr(live, 'redeem_resolved', lambda *a, **k: 0)
+    monkeypatch.setattr(live, 'record_live_settlements', lambda *a, **k: {})
+    monkeypatch.setattr(live, 'cancel_opposite',
+                        lambda *a, **k: calls.append('protect') or 1)
+    monkeypatch.setattr(live, 'reconcile', reconcile)
+    monkeypatch.setattr(p, 'build_intents', lambda *a, **k: _empty_out())
+    st = dict(cycle=0, positions={}, _end={}, _books_last={},
+              quote_meta={}, quoted_tokens=['T1', 'OPP'],
+              tok_pairs={'T1': 'OPP', 'OPP': 'T1'})
+
+    out = lc.run_cycle(None, True, st, loader=Loader(), cfg=cfg,
+                       do_merge=True, do_redeem=False, ledger=ledger,
+                       fill_signal_source=drain)
+
+    assert calls == ['merge', 'protect'], calls
+    assert out['placed'] == 0
+    assert out['pending_block'] is True
+    assert st['_unconfirmed_fill_signals'] == [signal]
+
+
+@_isolated_runtime_config
+def test_live_cycle_blocks_on_persisted_ambiguous_order_guard(
+        monkeypatch, tmp_path):
+    cfg = lc.configure_profile(p.CAP1000_ATCAP3C)
+    ledger = live_ledger.LiveLedger(tmp_path / 'ledger.jsonl',
+                                    wallet='0xwallet', profile='cap1000_atcap3c')
+    live._record_ambiguous_order_guard(ledger, {'T1'}, cycle=0)
+    calls = []
+
+    class Client:
+        wallet = '0xwallet'
+
+        def list_open_orders(self, **_kw):
+            return [Order('T1', 0.40, id='late-ambiguous')]
+
+        def cancel_orders(self, *, order_ids):
+            return dict(canceled=(), not_canceled={
+                str(order_id): 'refused' for order_id in order_ids})
+
+    class Loader:
+        def load(self, _st):
+            return {}, {'_end': {}}, {}, {}, {}
+
+    def snapshot(client, ledger=None, cycle=None, phase='start', record=True):
+        return dict(positions=[], open_orders=[], balance=1_000_000,
+                    collateral_usd=1000.0)
+
+    monkeypatch.setattr(live, 'process_fill_batch', lambda *a, **k: dict(
+        fills=[], pending=[], failed=[], protected=True, ledger_error=None))
+    monkeypatch.setattr(live, 'collect_account_snapshot', snapshot)
+    monkeypatch.setattr(live, 'inventory_from_positions', lambda *a, **k: {})
+    monkeypatch.setattr(live, 'fetch_positions', lambda *a, **k: [])
+    monkeypatch.setattr(live, 'fetch_collateral',
+                        lambda *a, **k: (1_000_000, 1000.0))
+    monkeypatch.setattr(live, 'record_live_settlements', lambda *a, **k: {})
+    monkeypatch.setattr(live, 'reconcile',
+                        lambda *a, **k: calls.append('place') or 0)
+    monkeypatch.setattr(p, 'build_intents', lambda *a, **k: _empty_out())
+    st = dict(cycle=0, positions={}, _end={}, _books_last={},
+              quote_meta={}, quoted_tokens=['T1'], tok_pairs={})
+
+    out = lc.run_cycle(Client(), True, st, loader=Loader(), cfg=cfg,
+                       do_merge=False, do_redeem=False, ledger=ledger)
+
+    assert calls == [], calls
+    assert out['placed'] == 0
+    assert out['pending_block'] is True
+    assert live_ledger.open_order_ambiguities(ledger) == {'T1': []}
+
+
+@_isolated_runtime_config
 def test_live_cycle_blocks_placement_on_pending_trade(monkeypatch, tmp_path):
     cfg = lc.configure_profile(p.CAP1000_ATCAP3C)
     ledger = live_ledger.LiveLedger(tmp_path / 'ledger.jsonl',

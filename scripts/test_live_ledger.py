@@ -97,6 +97,21 @@ def test_maker_trade_without_own_slice_fails_closed():
         ll.attribute_own_fill(trade, '0x' + 'c' * 40)
 
 
+def test_audit_accepts_failed_maker_trade_without_maker_orders(tmp_path):
+    ledger = ll.LiveLedger(tmp_path / 'ledger.jsonl', wallet='0xw', profile='p')
+    failed = dict(
+        id='failed-maker', condition_id='0xc', asset_id='T1',
+        trader_side='MAKER', side='SELL', price='0.80', size='20',
+        status='FAILED', matched_at=100, maker_orders=[])
+
+    result = ll.audit_live(
+        ledger, positions=[], trades=[failed], open_orders=[],
+        activities=[], managed_tokens={'T1'}, start_ts=0)
+
+    assert result['ok'], result
+    assert result['counts']['wallet_trades'] == 1
+
+
 def test_taker_trade_is_not_rewritten():
     trade = dict(id='t1', trader_side='TAKER', side='BUY', size='5',
                  price='0.8')
@@ -416,6 +431,37 @@ def test_fill_batch_accepts_an_official_sdk_pending_trade(tmp_path):
                                     commit=False)
 
     assert [trade.id for trade in batch['pending']] == ['pending-sdk']
+
+
+def test_scoped_failed_maker_row_clears_pending_by_trade_key(tmp_path):
+    wallet = '0x' + 'c' * 40
+    ledger = ll.LiveLedger(tmp_path / 'ledger.jsonl', wallet=wallet,
+                           profile='p')
+    pending = dict(
+        id='failed-maker', condition_id='0xc', asset_id='NO',
+        trader_side='MAKER', side='BUY', price='0.8', size='5',
+        matched_at=100, status='MATCHED', maker_orders=[])
+    ledger.record_pending_trade(pending, cycle=1)
+    failed = dict(pending, asset_id='YES', status='FAILED')
+
+    class C:
+        def __init__(self):
+            self.wallet = wallet
+
+        def list_account_trades(self, **_kw):
+            return [failed]
+
+        def list_open_orders(self, asset_id=None, **_kw):
+            return []
+
+    st = dict(last_trade_ts=0, seen_trade_keys=[], quoted_tokens=['NO'],
+              tok_pairs={})
+    batch = live.process_fill_batch(C(), st, ledger=ledger, cycle=2,
+                                    commit=False)
+
+    assert batch['pending'] == []
+    assert [trade['id'] for trade in batch['failed']] == ['failed-maker']
+    assert ll.open_pending_trades(ledger) == []
 
 
 def test_sell_fill_does_not_require_a_protective_buy_cancel():

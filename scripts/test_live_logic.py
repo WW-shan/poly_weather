@@ -661,6 +661,49 @@ def test_ambiguous_cleanup_fails_closed_when_order_listing_is_unknown():
         UnknownListing(), {'T1'}, sleep_fn=lambda _delay: None) is False
 
 
+def test_ambiguous_empty_listing_stays_guarded_until_later_order_visible(
+        tmp_path, monkeypatch):
+    import live_ledger
+    monkeypatch.setattr(live.time, 'sleep', lambda _seconds: None)
+    ledger = live_ledger.LiveLedger(tmp_path / 'ledger.jsonl',
+                                    wallet='0xw', profile='p')
+
+    class C:
+        def __init__(self):
+            self.visible = False
+            self.appeared = False
+            self.orders = []
+
+        def list_open_orders(self):
+            if not self.visible:
+                return []
+            if not self.appeared:
+                self.appeared = True
+                self.orders = [Order('T1', 0.40, id='late')]
+            return list(self.orders)
+
+        def cancel_orders(self, *, order_ids):
+            wanted = {str(x) for x in order_ids}
+            self.orders = [o for o in self.orders
+                           if str(o.id) not in wanted]
+            return dict(canceled=tuple(order_ids), not_canceled={})
+
+    client = C()
+    assert live._cancel_ambiguous_batch(
+        client, {'T1'}, ledger=ledger, cycle=1,
+        sleep_fn=lambda _delay: None) is False
+    assert live_ledger.open_order_ambiguities(ledger) == {'T1': []}
+
+    client.visible = True
+    ok, remaining = live.resolve_ambiguous_order_guards(
+        client, ledger, cycle=2)
+
+    assert ok, remaining
+    assert remaining == {}
+    assert client.orders == []
+    assert live_ledger.open_order_ambiguities(ledger) == {}
+
+
 def test_cancel_still_runs_when_ledger_writes_fail():
     class BadLedger:
         def record_cancel_request(self, *a, **k):
