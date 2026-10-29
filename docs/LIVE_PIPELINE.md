@@ -298,6 +298,16 @@ warnings do not block, but remain in the ledger as `audit_result` events.
 Reviewed on 2026-10-29 against the installed official `polymarket==0.14.0`
 SDK, public GitHub repositories and their actual source/tests:
 
+The full source-level review, including newer low-latency clients and
+weather-specific projects, is in
+[`docs/EXTERNAL_PROJECT_REVIEW.md`](EXTERNAL_PROJECT_REVIEW.md).  In
+particular, the official SDK's activity pagination was verified, NautilusTrader
+was reviewed for snapshot-gated book recovery, `polymm` was reviewed as a
+real-money post-mortem on adverse selection and residual legs, and
+`polyfill-rs` was reviewed for exchange timestamp/hash provenance.  The
+weather-only projects were used as research checks, not as live-execution
+references.
+
 - [`jake-owen-p/polymarket-boilerplate`](https://github.com/jake-owen-p/polymarket-boilerplate)
   (MIT): confirmed that a maker trade's top-level size is the taker total and
   that fills must be read from our own `maker_orders` slice; also reviewed its
