@@ -312,6 +312,27 @@ def live_profile_config_status(profile, cfg):
     return True, ''
 
 
+def live_runtime_config_status(interval, redeem_every, merge, redeem):
+    """Reject live runtime switches that would diverge from the paper arm."""
+    try:
+        interval_ok = abs(float(interval) - 30.0) <= 1e-9
+    except (TypeError, ValueError, OverflowError):
+        interval_ok = False
+    if not interval_ok:
+        return False, 'live interval must be 30s to match paper'
+    try:
+        redeem_ok = int(redeem_every) == 40
+    except (TypeError, ValueError, OverflowError):
+        redeem_ok = False
+    if not redeem_ok:
+        return False, 'live redeem-every must be 40 to match paper'
+    if not merge:
+        return False, 'live merge must stay enabled to match paper'
+    if not redeem:
+        return False, 'live redeem must stay enabled to match paper settlement'
+    return True, ''
+
+
 def acquire_live_lock(path):
     """Hold an exclusive process lock for the lifetime of the live desk."""
     import fcntl
@@ -1513,12 +1534,18 @@ def _state_defaults():
 
 def cmd_audit_live(args):
     """Reconcile the ledger with wallet endpoints; recover visible tx evidence."""
+    lock_path = os.environ.get('PM_LIVE_COMBINED_LOCK',
+                               args.state_path + '.lock')
+    lock_handle = acquire_live_lock(lock_path)
+    if lock_handle is None:
+        print('REFUSED: another live_combined process holds', lock_path)
+        return 2
     client = live.build_client(True)
     st = _state_defaults()
     path = args.ledger_path or default_ledger_path(args.state_path)
     ledger = live_ledger.LiveLedger(
         path, wallet=live._funder(client), profile=args.profile,
-        repair=False)
+        repair=True)
     ledger.recover_state(st)
     print(f'ledger: {path}  events={len(ledger.events())}', flush=True)
     result = live.audit_live_account(
@@ -1682,10 +1709,11 @@ def main(argv=None):
         if not paper_ok:
             print('REFUSED: paper config is not aligned ->', paper_reason)
             raise SystemExit(2)
-        if (abs(float(args.interval) - 30.0) > 1e-9
-                or int(args.redeem_every) != 40):
-            print('REFUSED: live cadence must match the frozen paper profile '
-                  '(interval=30s, redeem-every=40)')
+        runtime_ok, runtime_reason = live_runtime_config_status(
+            args.interval, args.redeem_every, args.merge, args.redeem)
+        if not runtime_ok:
+            print('REFUSED: live runtime does not match paper ->',
+                  runtime_reason)
             raise SystemExit(2)
         profile_explicit = any(
             item == '--profile' or item.startswith('--profile=')

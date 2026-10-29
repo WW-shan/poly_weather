@@ -163,6 +163,9 @@ Replaying the same event returns without appending a duplicate.
 8. the single-process live lock;
 9. a clean startup ledger/wallet reconciliation, no unmanaged OPEN wallet
    assets, and no unconfirmed merge/redeem transaction.
+10. the paper runtime cadence and operations: 30s cycle, redeem rotation 40,
+    and merge/redeem both enabled.  `--no-merge`/`--no-redeem` are rejected in
+    live mode because they would silently diverge from the paper arm.
 
 The 1K profile is `cap1000_atcap3c` and its paper state is
 `data/shadow_combined_cap1000_q25_low20_atcap3c_8095`.

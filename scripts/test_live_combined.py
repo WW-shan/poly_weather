@@ -2874,6 +2874,27 @@ def test_loop_shutdown_failure_must_exit_nonzero(monkeypatch):
     assert calls == ['shutdown'], calls
 
 
+def test_live_runtime_rejects_paper_parity_breaking_switches():
+    assert lc.live_runtime_config_status(30, 40, True, True)[0]
+    for args in ((29, 40, True, True), (30, 39, True, True),
+                 (30, 40, False, True), (30, 40, True, False)):
+        ok, reason = lc.live_runtime_config_status(*args)
+        assert not ok, (args, reason)
+
+
+def test_audit_live_refuses_when_live_lock_is_held(monkeypatch):
+    monkeypatch.setattr(lc, 'acquire_live_lock', lambda _path: None)
+    monkeypatch.setattr(
+        live, 'build_client',
+        lambda *a, **k: (_ for _ in ()).throw(
+            AssertionError('audit must not open a client while live holds the lock')))
+    args = types.SimpleNamespace(
+        state_path='data/live_combined_state.json',
+        ledger_path='data/live_combined_state_ledger.jsonl',
+        profile='cap1000_atcap3c')
+    assert lc.cmd_audit_live(args) == 2
+
+
 @_isolated_runtime_config
 def test_live_flatten_starts_heartbeat_and_always_shuts_down(
         monkeypatch, tmp_path):
