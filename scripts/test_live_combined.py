@@ -2415,6 +2415,63 @@ def test_live_cycle_stale_heartbeat_blocks_new_orders(monkeypatch, tmp_path):
     assert skipped and skipped[-1]['data']['reason'] == 'order heartbeat is stale'
 
 
+def test_tape_freshness_rejects_missing_or_old_books():
+    now = 1_000_000.0
+    assert lc.tape_freshness({}, now=now)['fresh'] is True
+    assert lc.tape_freshness(
+        {'_tape_latest_ts': now - lc.MAX_BOOK_AGE_S - 1},
+        now=now)['fresh'] is False
+    assert lc.tape_freshness(
+        {'_tape_latest_ts': now - lc.MAX_BOOK_AGE_S + 1},
+        now=now)['fresh'] is True
+
+
+def test_live_cycle_stale_tape_cancels_quotes_and_blocks_placement(
+        monkeypatch, tmp_path):
+    cfg = lc.configure_profile(p.CAP1000_ATCAP3C)
+    ledger = live_ledger.LiveLedger(tmp_path / 'ledger.jsonl',
+                                    wallet='0xwallet', profile='cap1000_atcap3c')
+    seen = dict(cancelled=0, placed=False)
+
+    class Loader:
+        def load(self, st):
+            st['_tape_latest_ts'] = time.time() - lc.MAX_BOOK_AGE_S - 60
+            st['_tape_books'] = 0
+            return {}, {'_end': {}}, {}, {}, {}
+
+    def snapshot(client, ledger=None, cycle=None, phase='start', record=True):
+        return dict(positions=[], open_orders=[], balance=0,
+                    collateral_usd=1000.0)
+
+    def cancel(_client, _tokens, **kwargs):
+        seen['cancelled'] += 1
+        return 0, True
+
+    monkeypatch.setattr(live, 'detect_new_fills', lambda *a, **k: [])
+    monkeypatch.setattr(live, 'collect_account_snapshot', snapshot)
+    monkeypatch.setattr(live, 'inventory_from_positions', lambda _r, **kw: {})
+    monkeypatch.setattr(live, 'managed_tokens_from_state',
+                        lambda *a, **k: {'T1'})
+    monkeypatch.setattr(live, 'cancel_open_orders_for_tokens', cancel)
+    monkeypatch.setattr(live, 'merge_complete_sets', lambda *a, **k: 0)
+    monkeypatch.setattr(live, 'redeem_resolved', lambda *a, **k: 0)
+    monkeypatch.setattr(live, 'record_live_settlements', lambda *a, **k: {})
+    monkeypatch.setattr(p, 'build_intents', lambda *a, **k: _empty_out())
+    monkeypatch.setattr(live, 'reconcile', lambda *a, **k: seen.update(
+        placed=True) or 1)
+
+    st = dict(cycle=0, positions={}, _end={}, _books_last={},
+              quote_meta={}, quoted_tokens=['T1'], tok_pairs={})
+    out = lc.run_cycle(None, True, st, loader=Loader(), cfg=cfg,
+                       do_merge=False, do_redeem=False, ledger=ledger,
+                       placement_allowed=True)
+
+    assert out['placed'] == 0 and not seen['placed']
+    assert out['tape_fresh'] is False
+    assert seen['cancelled'] == 1
+    assert ledger.events('tape_stale_guard')
+
+
 @_isolated_runtime_config
 def test_live_cycle_blocks_placement_while_merge_is_pending(monkeypatch, tmp_path):
     cfg = lc.configure_profile(p.CAP1000_ATCAP3C)

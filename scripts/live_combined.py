@@ -45,6 +45,13 @@ DEFAULT_STATE = 'data/live_combined_state.json'
 DEFAULT_LEDGER = 'data/live_combined_state_ledger.jsonl'
 DEFAULT_SEED_BYTES = 8 * 1024 * 1024
 DEFAULT_MAX_LAG_BYTES = 128 * 1024 * 1024
+# The recorder emits a full weather-book snapshot roughly every 140-160s and
+# has observed gaps just above 300s.  Ten minutes tolerates one missed sweep;
+# anything older means the live desk must stop pricing off the local tape.
+try:
+    MAX_BOOK_AGE_S = float(os.environ.get('PM_MAX_BOOK_AGE_S') or 600)
+except ValueError:
+    MAX_BOOK_AGE_S = 600.0
 LEDGER_SNAPSHOT_EVERY = 10
 TAIL5_CONFIG = preview.TAIL5
 FORWARD_ARMS = {
@@ -106,6 +113,9 @@ class ContextLoader:
         st['book_off'] = new_off
         keep = float(live.CFG.get('book_keep') or 300)
         books = shadow.latest_books(rows, st, keep)
+        st['_tape_latest_ts'] = max(
+            (float(b.get('ts') or 0.0) for b in books.values()), default=0.0)
+        st['_tape_books'] = len(books)
 
         uni, tok, vol, tick = shadow.load_universe()
         if live.HIGHEST_ONLY:
@@ -430,6 +440,23 @@ def _managed_tokens(st, tok=None, ledger=None, intents=None):
     return managed
 
 
+def tape_freshness(st, now=None):
+    """Whether the local book tape is fresh enough to price real orders."""
+    latest = st.get('_tape_latest_ts')
+    if latest is None:
+        return dict(known=False, fresh=True, age_s=None, latest_ts=None,
+                    books=st.get('_tape_books'))
+    try:
+        latest = float(latest)
+    except (TypeError, ValueError, OverflowError):
+        latest = 0.0
+    now = time.time() if now is None else float(now)
+    age = (max(0.0, now - latest) if latest > 0 else None)
+    fresh = (latest > 0 and age is not None and age <= MAX_BOOK_AGE_S)
+    return dict(known=True, fresh=fresh, age_s=age, latest_ts=latest,
+                books=st.get('_tape_books'))
+
+
 def _record_live_snapshot(client, ledger, st, phase, tokens):
     """Record a post-event wallet snapshot without making it a hard failure."""
     if ledger is None:
@@ -737,6 +764,32 @@ def run_cycle(client, live_mode, st, ctx=None, loader=None, cfg=None,
         last = dict(st.get('_books_last') or {})
         last.update(books)
         st['_books_last'] = last
+    tape = tape_freshness(st)
+    tape_fresh = (not tape['known']) or tape['fresh']
+    if live_mode and not tape_fresh:
+        age = ('never observed' if tape['age_s'] is None
+               else f'{tape["age_s"]:.0f}s old')
+        print(f'  placement skipped: market tape is stale ({age})',
+              flush=True)
+        stale_scope = live.managed_tokens_from_state(st, tok=tok,
+                                                     ledger=ledger)
+        try:
+            n, confirmed = live.cancel_open_orders_for_tokens(
+                client, stale_scope, ledger=ledger, cycle=st['cycle'],
+                reason='stale_market_tape')
+        except Exception as exc:
+            n, confirmed = 0, False
+            print('  stale-tape cancel raised:',
+                  type(exc).__name__, str(exc)[:120], flush=True)
+        if not confirmed and not pending_block:
+            pending_block = True
+            pending_reason = 'stale-tape cancellation not confirmed'
+        if ledger is not None:
+            ledger.append(
+                'tape_stale_guard',
+                dict(age_s=tape['age_s'], latest_ts=tape['latest_ts'],
+                     books=tape['books'], cancelled=n, confirmed=confirmed),
+                cycle=st['cycle'])
 
     open_orders = None
     if live_mode:
@@ -992,7 +1045,7 @@ def run_cycle(client, live_mode, st, ctx=None, loader=None, cfg=None,
                                    or (cash_plan is not None
                                        and not cash_plan['ok'])))
     if live_mode and (not protected or not signal_protected or not allow_now
-                      or pending_block or cash_unknown):
+                      or not tape_fresh or pending_block or cash_unknown):
         if pending_block:
             reason = pending_reason
         elif not protected:
@@ -1001,6 +1054,8 @@ def run_cycle(client, live_mode, st, ctx=None, loader=None, cfg=None,
             reason = 'fill-signal protection not confirmed'
         elif not allow_now:
             reason = 'order heartbeat is stale'
+        elif not tape_fresh:
+            reason = 'market tape is stale'
         elif collateral_usd is None:
             reason = 'pUSD balance is unknown'
         elif open_orders is None:
@@ -1075,6 +1130,8 @@ def run_cycle(client, live_mode, st, ctx=None, loader=None, cfg=None,
                pending_block=pending_block)
     out.update(collateral_usd=collateral_usd, cash_guard_ok=cash_guard_ok,
                cash_trimmed=cash_trimmed,
+               tape_fresh=tape_fresh, tape_age_s=tape.get('age_s'),
+               tape_latest_ts=tape.get('latest_ts'),
                cash_reserved=(None if cash_plan is None
                               else cash_plan['reserved']
                               + cash_plan['unmanaged_reserved']),
@@ -1098,7 +1155,8 @@ def summary(out):
             'duplicate_merges', 'placed', 'collateral_usd', 'cash_guard_ok',
             'cash_trimmed', 'cash_reserved', 'resting_buy_usd',
             'available_for_target', 'pending_block', 'fill_signals',
-            'fill_signals_remaining')
+            'fill_signals_remaining', 'tape_fresh', 'tape_age_s',
+            'tape_latest_ts')
     result = {k: out.get(k) for k in keys}
     result['rows'] = len(out['rows'])
     result['intents'] = len(out['intents'])
@@ -1113,6 +1171,8 @@ def summary(out):
     result['max_event_usage'] = round(float(result['max_event_usage']), 2)
     if result.get('collateral_usd') is not None:
         result['collateral_usd'] = round(float(result['collateral_usd']), 2)
+    if result.get('tape_age_s') is not None:
+        result['tape_age_s'] = round(float(result['tape_age_s']), 1)
     for key in ('cash_reserved', 'resting_buy_usd', 'available_for_target'):
         if result.get(key) is not None:
             result[key] = round(float(result[key]), 2)

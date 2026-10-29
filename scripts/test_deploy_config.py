@@ -36,6 +36,8 @@ def main():
     assert 'live_combined.py --show-config --profile cap1000_atcap3c' in preflight
     assert '"profile": "cap1000_atcap3c"' in preflight
     assert 'live_combined.py --profile cap1000_atcap3c --check-live-gates' in preflight
+    assert 'tape_check' in preflight and 'latest weather book age' in preflight
+    assert "PM_MAX_BOOK_AGE_S" in preflight
     for profile_value in ('"q_base_size": 25', '"q_premium_size": 10',
                           '"q_tail_size": 5', '"low_size": 20',
                           '"low_min_edge": 0.03', '"low_min_hours": 24',

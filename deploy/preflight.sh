@@ -11,6 +11,45 @@ ok()   { printf '  [ok]   %s\n' "$*"; }
 warn() { printf '  [warn] %s\n' "$*"; }
 bad()  { printf '  [FAIL] %s\n' "$*"; FAIL=1; }
 
+tape_check() {
+  "$PY" - "$ROOT" <<'PY'
+import json
+import os
+import sys
+import time
+
+root = sys.argv[1]
+path = os.path.join(root, 'data/tape/books.jsonl')
+try:
+    max_age = float(os.environ.get('PM_MAX_BOOK_AGE_S') or 600)
+except ValueError:
+    max_age = 600.0
+try:
+    size = os.path.getsize(path)
+    with open(path, 'rb') as fh:
+        fh.seek(max(0, size - 2_000_000))
+        rows = fh.read().splitlines()
+    latest = None
+    for line in rows:
+        if not line.strip():
+            continue
+        try:
+            stamp = float(json.loads(line)['ts'])
+        except Exception:
+            continue
+        if latest is None or stamp > latest:
+            latest = stamp
+    if latest is None:
+        raise ValueError('no complete book rows with ts')
+except Exception as exc:
+    print(f'cannot read {path}: {type(exc).__name__}: {exc}')
+    raise SystemExit(1)
+age = time.time() - latest
+print(f'latest weather book age {age:.0f}s (limit {max_age:.0f}s)')
+raise SystemExit(0 if age <= max_age else 1)
+PY
+}
+
 # Avoid creating root-owned cache/state files. The service runs as
 # polyweather, and the env file is owned by that user in the deployment guide.
 if [ "$(id -u)" -eq 0 ]; then
@@ -75,6 +114,13 @@ if [ -x "$PY" ] && (cd "$ROOT" && "$PY" scripts/live.py --check); then
   ok "CLOB protocol constants reachable"
 else
   bad "live.py --check failed"
+fi
+
+echo "== market tape =="
+if tape_out="$(tape_check)"; then
+  ok "$tape_out"
+else
+  bad "market tape stale/unavailable: $tape_out"
 fi
 
 echo "== quote profile =="

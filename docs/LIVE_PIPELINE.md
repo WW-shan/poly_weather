@@ -39,6 +39,12 @@ orders are disabled by default and require all operator gates below.
   slice's `matched_amount`, `price`, `side`, `asset_id` and `outcome` are used
   because a mint can fill our maker order on the opposite outcome.  Missing,
   malformed or conflicting owned slices fail closed; they are never guessed;
+- every incremental context load stamps the newest local book timestamp.  In
+  live mode a tape older than `PM_MAX_BOOK_AGE_S` (default 600s, based on the
+  recorder's observed 140-300s cadence) cancels this desk's managed orders and
+  blocks new placement.  A failed stale-tape cancel blocks merge/redeem as
+  well.  The cycle JSON reports `tape_fresh`, `tape_age_s` and
+  `tape_latest_ts`; dry-run reports the same values without sending anything;
 - an authenticated user-stream wake-up (`UserSpec`) shortens fill detection
   latency: a trade event, a `MATCHED` order event, or a positive
   `size_matched` wakes the desk immediately.  Fill protection runs before the
