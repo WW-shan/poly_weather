@@ -769,6 +769,49 @@ def test_ambiguous_guard_append_failure_persists_state_across_cycle(
     assert state['_ambiguous_order_guards'] == {'T1': []}
 
 
+def test_same_token_ambiguous_guard_keeps_unseen_order_guarded(
+        tmp_path, monkeypatch):
+    import live_ledger
+    monkeypatch.setattr(live.time, 'sleep', lambda _seconds: None)
+    ledger = live_ledger.LiveLedger(tmp_path / 'ledger.jsonl',
+                                    wallet='0xw', profile='p')
+    state = {'_ambiguous_order_guards': {'T1': ['o1', 'o2']}}
+
+    class C:
+        def __init__(self):
+            self.orders = [Order('T1', 0.40, id='o1')]
+
+        def list_open_orders(self):
+            return list(self.orders)
+
+        def cancel_orders(self, *, order_ids):
+            wanted = {str(x) for x in order_ids}
+            self.orders = [o for o in self.orders
+                           if str(o.id) not in wanted]
+            return dict(canceled=tuple(order_ids), not_canceled={})
+
+    client = C()
+    ok, remaining = live.resolve_ambiguous_order_guards(
+        client, ledger, cycle=2, state=state)
+
+    assert ok is False, remaining
+    assert client.orders == []
+    assert remaining == {'T1': ['o2']}, remaining
+    assert state['_ambiguous_order_guards'] == {'T1': ['o2']}
+
+
+def test_reconcile_blocks_on_persisted_ambiguous_state_guard():
+    client = FakeClient()
+    state = {'_ambiguous_order_guards': {'T1': ['o1']}}
+    intents = [dict(token='T1', cond='0xc', leg='yes', price=0.40,
+                    size=5.0, tick=0.01)]
+
+    placed = live.reconcile(client, intents, True, managed={'T1'}, state=state)
+
+    assert placed == 0
+    assert client.placed == []
+
+
 def test_cancel_still_runs_when_ledger_writes_fail():
     class BadLedger:
         def record_cancel_request(self, *a, **k):
@@ -2459,6 +2502,60 @@ def test_config_plumbing():
         shadow.CFG.clear(); shadow.CFG.update(orig_shadow)
         live.HIGHEST_ONLY = orig_highest
     print("config plumbing: overrides reach shadow.CFG : OK")
+
+
+def test_legacy_cycle_resolves_guards_before_reconcile(monkeypatch):
+    calls = []
+    state = {'_ambiguous_order_guards': {'T1': ['o1']}}
+
+    monkeypatch.setattr(live, 'load_ctx',
+                        lambda: ({}, {}, {}, 0.01, {}))
+    monkeypatch.setattr(live, 'detect_new_fills', lambda *a, **k: [])
+    monkeypatch.setattr(live, 'fetch_positions', lambda *a, **k: [])
+    monkeypatch.setattr(live, 'inventory_from_positions', lambda *a, **k: {})
+    monkeypatch.setattr(live, 'target_quotes', lambda *a, **k: ([], {}))
+    monkeypatch.setattr(live, 'intents_from', lambda *a, **k: [])
+
+    def resolve(client, ledger, cycle=None, state=None):
+        calls.append(('resolve', ledger, state))
+        return True, {}
+
+    monkeypatch.setattr(live, 'resolve_ambiguous_order_guards', resolve)
+    monkeypatch.setattr(
+        live, 'reconcile',
+        lambda *a, **k: calls.append(('reconcile', k.get('state'))) or 0)
+
+    live.run_cycle(None, True, state)
+
+    assert calls == [('resolve', None, state), ('reconcile', state)], calls
+
+
+def test_legacy_one_shot_persists_state_when_cycle_raises(monkeypatch):
+    state = {'last_trade_ts': 0}
+    saved = []
+
+    monkeypatch.setattr(live, 'build_client', lambda *a, **k: object())
+    monkeypatch.setattr(live, 'load_state', lambda: state)
+
+    def fail_cycle(*_args, **_kwargs):
+        state['_ambiguous_order_guards'] = {'T1': ['o1']}
+        raise RuntimeError('cycle failed')
+
+    monkeypatch.setattr(live, 'run_cycle', fail_cycle)
+    monkeypatch.setattr(live, 'save_state',
+                        lambda value: saved.append(dict(value)))
+
+    try:
+        live.main([])
+    except RuntimeError as exc:
+        assert str(exc) == 'cycle failed'
+    else:
+        raise AssertionError('legacy one-shot cycle should propagate failure')
+
+    assert saved == [{
+        'last_trade_ts': 0,
+        '_ambiguous_order_guards': {'T1': ['o1']},
+    }], saved
 
 
 def test_live_guard():

@@ -880,7 +880,8 @@ def open_order_ambiguities(ledger):
     A bounded empty open-order listing is not proof that a timed-out order was
     never accepted.  The live layer persists a guard and clears it only after a
     later listing shows the token has no resting order (or the visible order was
-    cancelled and verified).
+    cancelled and verified).  Repeated guard events accumulate order ids for a
+    token; a clear event with ``order_ids`` removes only those proven ids.
     """
     active = {}
     for event in ledger.events():
@@ -890,14 +891,27 @@ def open_order_ambiguities(ledger):
             continue
         tokens = [str(token) for token in tokens if token]
         if event.get('kind') == 'ambiguous_order_guard':
-            order_ids = [str(order_id) for order_id in
-                         (data.get('order_ids') or ()) if order_id]
+            order_ids = {str(order_id) for order_id in
+                         (data.get('order_ids') or ()) if order_id}
             for token in tokens:
-                active[token] = order_ids
+                active.setdefault(token, set()).update(order_ids)
         elif event.get('kind') == 'ambiguous_order_cleared':
+            clear_ids = data.get('order_ids')
+            partial = isinstance(clear_ids, (list, tuple)) and bool(clear_ids)
+            clear_ids = {str(order_id) for order_id in (clear_ids or ())
+                         if order_id} if partial else set()
             for token in tokens:
-                active.pop(token, None)
-    return active
+                if not partial:
+                    active.pop(token, None)
+                    continue
+                remaining = active.get(token)
+                if remaining is None:
+                    continue
+                remaining.difference_update(clear_ids)
+                if not remaining:
+                    active.pop(token, None)
+    return {token: sorted(order_ids)
+            for token, order_ids in active.items()}
 
 
 def reconcile_pending_transactions(ledger, activities, *, cycle=None):

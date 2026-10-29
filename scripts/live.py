@@ -1611,13 +1611,26 @@ def _remember_ambiguous_order_guard(state, tokens, order_ids=()):
             {str(order_id) for order_id in existing if order_id} | ids)
 
 
-def _forget_ambiguous_order_guard(state, tokens):
+def _forget_ambiguous_order_guard(state, tokens, order_ids=None):
     guards = _ambiguous_guard_state(state)
     if guards is None:
         return
     wanted = {str(token) for token in (tokens or ()) if token}
+    clear_ids = (None if order_ids is None else
+                 {str(order_id) for order_id in order_ids if order_id})
     for token in wanted:
-        guards.pop(token, None)
+        if clear_ids is None:
+            guards.pop(token, None)
+            continue
+        existing = guards.get(token)
+        if not isinstance(existing, (list, tuple, set)):
+            existing = ()
+        remaining = ({str(order_id) for order_id in existing if order_id}
+                     - clear_ids)
+        if remaining:
+            guards[token] = sorted(remaining)
+        else:
+            guards.pop(token, None)
     if not guards:
         state.pop('_ambiguous_order_guards', None)
 
@@ -1674,18 +1687,29 @@ def _record_ambiguous_order_guard(ledger, tokens, cycle=None, order_ids=(),
         return False
 
 
-def _clear_ambiguous_order_guard(ledger, tokens, cycle=None, state=None):
+def _clear_ambiguous_order_guard(ledger, tokens, cycle=None, state=None,
+                                 order_ids=None):
     wanted = sorted({str(token) for token in (tokens or ()) if token})
     if not wanted:
         return True
+    clear_ids = None
+    if order_ids is not None:
+        clear_ids = (sorted({str(order_id) for order_id in order_ids
+                             if order_id}) or None)
     if ledger is None:
-        _forget_ambiguous_order_guard(state, wanted)
+        _forget_ambiguous_order_guard(state, wanted, clear_ids)
         return True
     try:
+        data = dict(tokens=wanted)
+        if clear_ids is not None:
+            data['order_ids'] = clear_ids
+        key = ('ambiguous_order_cleared', tuple(wanted), cycle)
+        if clear_ids is not None:
+            key = ('ambiguous_order_cleared', tuple(wanted),
+                   tuple(clear_ids), cycle)
         ledger.append(
-            'ambiguous_order_cleared', dict(tokens=wanted), cycle=cycle,
-            key=('ambiguous_order_cleared', tuple(wanted), cycle))
-        _forget_ambiguous_order_guard(state, wanted)
+            'ambiguous_order_cleared', data, cycle=cycle, key=key)
+        _forget_ambiguous_order_guard(state, wanted, clear_ids)
         return True
     except Exception as exc:
         print('  ambiguous order guard clear failed:',
@@ -1737,7 +1761,8 @@ def resolve_ambiguous_order_guards(client, ledger, cycle=None, state=None):
             required_order_id = (order_ids[0] if len(order_ids) == 1 else None)
             _cancel_ambiguous_batch(
                 client, {token}, ledger=ledger, cycle=cycle, state=state,
-                require_visible=True, required_order_id=required_order_id)
+                require_visible=True, required_order_id=required_order_id,
+                guarded_order_ids=order_ids)
     else:
         # An empty guarded-token view is the later absence proof required by the
         # earlier settle window.  Clear one token at a time so a ledger failure
@@ -1761,7 +1786,7 @@ def resolve_ambiguous_order_guards(client, ledger, cycle=None, state=None):
 
 def _cancel_ambiguous_batch(client, tokens, ledger=None, cycle=None, *, state=None,
                             sleep_fn=None, require_visible=False,
-                            required_order_id=None):
+                            required_order_id=None, guarded_order_ids=()):
     """Cancel orders on tokens whose batch response was lost.
 
     ``post_orders`` can time out after the exchange accepted some or all of the
@@ -1772,22 +1797,28 @@ def _cancel_ambiguous_batch(client, tokens, ledger=None, cycle=None, *, state=No
     later open-order listing must clear that guard before placement resumes.
     When ``required_order_id`` is supplied, that exact id must be present in
     the token view before the fallback may cancel and claim cleanup.
+    ``guarded_order_ids`` tracks same-token ambiguity per order: resolved ids
+    are cleared individually and any unseen id keeps the token guarded.
     """
     wanted = {str(token) for token in (tokens or ()) if token}
     if not wanted:
         return True
+    guarded_ids = {str(order_id) for order_id in (guarded_order_ids or ())
+                   if order_id}
+    guard_ids = (tuple(sorted(guarded_ids)) if guarded_ids else
+                 (required_order_id,))
     ids, malformed = _ambiguous_visible_order_ids(
         client, wanted, sleep_fn=sleep_fn)
     if ids is None:
         print('  ambiguous batch cleanup: open-order listing failed')
         _record_ambiguous_order_guard(
-            ledger, wanted, cycle=cycle, order_ids=(required_order_id,),
+            ledger, wanted, cycle=cycle, order_ids=guard_ids,
             state=state)
         return False
     if malformed:
         print('  ambiguous batch cleanup: an order on the target token has no id')
         _record_ambiguous_order_guard(
-            ledger, wanted, cycle=cycle, order_ids=(required_order_id,),
+            ledger, wanted, cycle=cycle, order_ids=guard_ids,
             state=state)
         return False
     if not ids:
@@ -1796,13 +1827,18 @@ def _cancel_ambiguous_batch(client, tokens, ledger=None, cycle=None, *, state=No
         # accepted.  Persist the ambiguity and require a later listing before
         # placement can resume.
         _record_ambiguous_order_guard(
-            ledger, wanted, cycle=cycle, order_ids=(required_order_id,),
+            ledger, wanted, cycle=cycle, order_ids=guard_ids,
             state=state)
+        return False
+    if guarded_ids and not (guarded_ids & set(ids)):
+        print('  ambiguous batch cleanup: no guarded order id is visible')
+        _record_ambiguous_order_guard(
+            ledger, wanted, cycle=cycle, order_ids=guard_ids, state=state)
         return False
     if required_order_id is not None and str(required_order_id) not in ids:
         print('  ambiguous batch cleanup: accepted order id is not visible')
         _record_ambiguous_order_guard(
-            ledger, wanted, cycle=cycle, order_ids=(required_order_id,),
+            ledger, wanted, cycle=cycle, order_ids=guard_ids,
             state=state)
         return False
     ledger_ok = True
@@ -1820,7 +1856,7 @@ def _cancel_ambiguous_batch(client, tokens, ledger=None, cycle=None, *, state=No
         print('  ambiguous batch cleanup: cancel failed:',
               type(exc).__name__, str(exc)[:120])
         _record_ambiguous_order_guard(
-            ledger, wanted, cycle=cycle, order_ids=(required_order_id,),
+            ledger, wanted, cycle=cycle, order_ids=guard_ids,
             state=state)
         return False
     n, fails = cancel_result(response, expected=ids)
@@ -1836,7 +1872,7 @@ def _cancel_ambiguous_batch(client, tokens, ledger=None, cycle=None, *, state=No
         print('  ambiguous batch cleanup: cancel not confirmed:',
               len(fails), 'failure(s),', n, 'canceled')
         _record_ambiguous_order_guard(
-            ledger, wanted, cycle=cycle, order_ids=(required_order_id,),
+            ledger, wanted, cycle=cycle, order_ids=guard_ids,
             state=state)
         return False
     remaining, malformed = _ambiguous_visible_order_ids(
@@ -1844,29 +1880,37 @@ def _cancel_ambiguous_batch(client, tokens, ledger=None, cycle=None, *, state=No
     if remaining is None:
         print('  ambiguous batch cleanup: verification listing failed')
         _record_ambiguous_order_guard(
-            ledger, wanted, cycle=cycle, order_ids=(required_order_id,),
+            ledger, wanted, cycle=cycle, order_ids=guard_ids,
             state=state)
         return False
     if malformed:
         print('  ambiguous batch cleanup: an order on the target token has no id')
         _record_ambiguous_order_guard(
-            ledger, wanted, cycle=cycle, order_ids=(required_order_id,),
+            ledger, wanted, cycle=cycle, order_ids=guard_ids,
             state=state)
         return False
     if remaining:
         print('  ambiguous batch cleanup: orders still visible:', len(remaining))
         _record_ambiguous_order_guard(
-            ledger, wanted, cycle=cycle, order_ids=(required_order_id,),
+            ledger, wanted, cycle=cycle, order_ids=guard_ids,
             state=state)
         return False
     if not ledger_ok:
         print('  ambiguous batch cleanup: cancel confirmed but ledger evidence '
               'is incomplete')
         _record_ambiguous_order_guard(
-            ledger, wanted, cycle=cycle, order_ids=(required_order_id,),
+            ledger, wanted, cycle=cycle, order_ids=guard_ids,
             state=state)
         return False
-    if not _clear_ambiguous_order_guard(
+    if guarded_ids:
+        resolved_ids = sorted(guarded_ids & set(ids))
+        if not _clear_ambiguous_order_guard(
+                ledger, wanted, cycle=cycle, state=state,
+                order_ids=resolved_ids):
+            return False
+        if guarded_ids - set(resolved_ids):
+            return False
+    elif not _clear_ambiguous_order_guard(
             ledger, wanted, cycle=cycle, state=state):
         return False
     return True
@@ -2238,6 +2282,9 @@ def reconcile(client, intents, live, managed=None, preserve_partial=False,
     """
     if not live:
         return len(intents)
+    if _active_ambiguous_guards(state):
+        print("  placement skipped: persisted ambiguous order guard")
+        return 0
     if open_orders is None:
         try:
             open_orders = sdk_items(client.list_open_orders())
@@ -2483,6 +2530,12 @@ def run_cycle(client, live, st, do_merge=False, do_redeem=False):
         for i in intents[:5]:
             print(f"    {i['cond'][:10]}… {i['leg']:<3} px {i['price']:.3f} sz {i['size']:g}"
                   f" tick {i['tick']:g} token {str(i['token'])[:12]}…")
+    if live:
+        ambiguous_ok, ambiguous = resolve_ambiguous_order_guards(
+            client, None, cycle=st.get('cycle'), state=st)
+        if not ambiguous_ok:
+            print('  placement skipped: ambiguous order cleanup not confirmed:',
+                  len(ambiguous))
     placed = reconcile(client, intents, live, managed=managed, state=st)
     if do_merge:
         if live:
@@ -3617,10 +3670,11 @@ def flatten_positions(client, conditions=None, tokens=None, dry=True,
                 ledger, 'sell', cond, sell_size, exc, cycle,
                 extra=dict(asset_id=token, order_type=order_type,
                            min_price=floor, position_size=size))
-            state = 'outcome unknown' if ambiguous else 'failed'
+            submission_status = 'outcome unknown' if ambiguous else 'failed'
             result['ok'] = False
             result['errors'].append(
-                f'sell {token[:12]} {state}: {type(exc).__name__}: {exc}')
+                f'sell {token[:12]} {submission_status}: '
+                f'{type(exc).__name__}: {exc}')
             if ambiguous:
                 result.setdefault('pending', []).append(dict(
                     condition_id=cond, asset_id=token, size=sell_size,
@@ -4363,7 +4417,11 @@ def main(argv=None):
         return
 
     if not a.loop:
-        run_cycle(c, live, load_state(), do_merge=a.merge, do_redeem=a.redeem)
+        st = load_state()
+        try:
+            run_cycle(c, live, st, do_merge=a.merge, do_redeem=a.redeem)
+        finally:
+            save_state(st)
         if not live:
             print("\nDRY RUN: nothing signed or sent.  Add --live --confirm-live to trade.")
         return
@@ -4376,7 +4434,8 @@ def main(argv=None):
             run_cycle(c, live, st, do_merge=a.merge, do_redeem=a.redeem)
         except Exception as e:
             print("cycle error:", type(e).__name__, str(e)[:160])
-        save_state(st)
+        finally:
+            save_state(st)
         dt = time.time() - t0
         if dt < a.interval:
             time.sleep(a.interval - dt)

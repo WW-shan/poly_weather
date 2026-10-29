@@ -20,6 +20,21 @@ def test_trade_key_matches_live_detection_key():
     assert ll.trade_key(trade) == live._trade_key(trade)
 
 
+def test_open_order_ambiguities_merges_same_token_order_ids(tmp_path):
+    ledger = ll.LiveLedger(tmp_path / 'ledger.jsonl', wallet='0xw', profile='p')
+    live._record_ambiguous_order_guard(
+        ledger, {'T1'}, cycle=1, order_ids=('o1',))
+    live._record_ambiguous_order_guard(
+        ledger, {'T1'}, cycle=2, order_ids=('o2',))
+
+    assert ll.open_order_ambiguities(ledger) == {'T1': ['o1', 'o2']}
+
+    live._clear_ambiguous_order_guard(
+        ledger, {'T1'}, cycle=3, order_ids=('o1',))
+
+    assert ll.open_order_ambiguities(ledger) == {'T1': ['o2']}
+
+
 def test_maker_trade_uses_only_own_wallet_slice():
     from polymarket.models.clob.account import ClobTrade
 
@@ -1038,6 +1053,32 @@ def test_flatten_cleans_up_a_sell_whose_submission_outcome_is_unknown():
         assert not ledger.events('sell_failed')
         assert result['pending'][0]['asset_id'] == 'T1'
         assert any('outcome unknown' in error for error in result['errors'])
+
+
+def test_flatten_ambiguous_empty_listing_preserves_state_guard():
+    class NoVisibleAmbiguousSellClient(_FlattenClient):
+        def place_market_order(self, **kw):
+            self.calls.append(('sell', kw))
+            raise TimeoutError('response lost after submit')
+
+    with tempfile.TemporaryDirectory() as td:
+        ledger = ll.LiveLedger(os.path.join(td, 'ledger.jsonl'),
+                               wallet='0xw', profile='p')
+        positions = [dict(asset_id='T1', condition_id='0xc', outcome='No',
+                          current_size=10, avg_price=0.8)]
+        client = NoVisibleAmbiguousSellClient(positions)
+        state = {}
+
+        try:
+            result = live.flatten_positions(
+                client, conditions=['0xc'], dry=False, slippage=0.02,
+                ledger=ledger, cycle=1, state=state)
+        except AttributeError as exc:
+            raise AssertionError('flatten state parameter was shadowed') from exc
+
+        assert result['ok'] is False
+        assert state['_ambiguous_order_guards'] == {'T1': []}
+        assert ledger.events('ambiguous_order_guard')
 
 
 def test_flatten_records_a_pre_submit_sell_rejection_as_failed():
