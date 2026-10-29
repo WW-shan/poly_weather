@@ -1620,6 +1620,95 @@ def test_merge_cancel_first_blocks_on_missing_condition_id():
     print("merge blocked on missing condition id: OK")
 
 
+def test_condition_cancel_listing_failure_persists_guard(tmp_path):
+    import live_ledger as ll
+
+    class C:
+        def list_open_orders(self):
+            raise OSError('listing unavailable')
+
+    ledger = ll.LiveLedger(tmp_path / 'ledger.jsonl', wallet='0xW', profile='p')
+    n, confirmed = live.cancel_orders_for_conditions(
+        C(), {'0xaa'}, ledger=ledger, cycle=1,
+        state={'quoted_tokens': ['T1']})
+
+    assert (n, confirmed) == (0, False)
+    assert ll.open_order_ambiguities(ledger) == {'T1': []}
+
+
+def test_token_cancel_listing_failure_persists_guard(tmp_path):
+    import live_ledger as ll
+
+    class C:
+        def list_open_orders(self):
+            raise OSError('listing unavailable')
+
+    ledger = ll.LiveLedger(tmp_path / 'ledger.jsonl', wallet='0xW', profile='p')
+    n, confirmed = live.cancel_open_orders_for_tokens(
+        C(), {'T1'}, ledger=ledger, cycle=1, state={})
+
+    assert (n, confirmed) == (0, False)
+    assert ll.open_order_ambiguities(ledger) == {'T1': []}
+
+
+def test_condition_cancel_missing_order_id_persists_guard(tmp_path):
+    import live_ledger as ll
+
+    class O:
+        condition_id = '0xaa'
+        asset_id = 'T1'
+
+    class C:
+        def list_open_orders(self):
+            return pag(O())
+
+    ledger = ll.LiveLedger(tmp_path / 'ledger.jsonl', wallet='0xW', profile='p')
+    n, confirmed = live.cancel_orders_for_conditions(
+        C(), {'0xaa'}, ledger=ledger, cycle=1,
+        state={'quoted_tokens': ['T1']})
+
+    assert (n, confirmed) == (0, False)
+    assert ll.open_order_ambiguities(ledger) == {'T1': []}
+
+
+def test_condition_cancel_missing_condition_id_persists_guard(tmp_path):
+    import live_ledger as ll
+
+    class O:
+        id = 'o1'
+        asset_id = 'T1'
+
+    class C:
+        def list_open_orders(self):
+            return pag(O())
+
+    ledger = ll.LiveLedger(tmp_path / 'ledger.jsonl', wallet='0xW', profile='p')
+    n, confirmed = live.cancel_orders_for_conditions(
+        C(), {'0xaa'}, ledger=ledger, cycle=1,
+        state={'quoted_tokens': ['T1']})
+
+    assert (n, confirmed) == (0, False)
+    assert ll.open_order_ambiguities(ledger) == {'T1': []}
+
+
+def test_token_cancel_missing_order_id_persists_guard(tmp_path):
+    import live_ledger as ll
+
+    class O:
+        asset_id = 'T1'
+
+    class C:
+        def list_open_orders(self):
+            return pag(O())
+
+    ledger = ll.LiveLedger(tmp_path / 'ledger.jsonl', wallet='0xW', profile='p')
+    n, confirmed = live.cancel_open_orders_for_tokens(
+        C(), {'T1'}, ledger=ledger, cycle=1, state={})
+
+    assert (n, confirmed) == (0, False)
+    assert ll.open_order_ambiguities(ledger) == {'T1': []}
+
+
 def test_real_sdk_open_order_exposes_condition_id():
     """The live merge cancel path must work with the real SDK model.
 

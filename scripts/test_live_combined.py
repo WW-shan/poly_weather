@@ -1569,6 +1569,24 @@ def test_recovered_fill_signal_guard_clears_after_rest_confirmation(
     assert '_unconfirmed_fill_signals' not in st, st
 
 
+def test_fill_signal_guard_can_be_rewritten_after_clear(
+        monkeypatch, tmp_path):
+    signal = dict(kind='order', signal_id='o1', asset_id='T1',
+                  condition_id='0xc', side='BUY', size=5.0, price=0.8,
+                  status='MATCHED', matched_at=100.0)
+    ledger = live_ledger.LiveLedger(tmp_path / 'ledger.jsonl',
+                                    wallet='0xwallet', profile='cap1000_atcap3c')
+    monkeypatch.setattr(lc, '_protect_fill_signals', lambda *a, **k: True)
+    st = dict(cycle=1, quoted_tokens=['T1'])
+
+    lc._protect_signal_set(None, st, [signal], ledger, 1)
+    lc._clear_fill_signal_guard(ledger, 2, [signal])
+    assert live_ledger.open_fill_signal_guards(ledger) == []
+
+    lc._protect_signal_set(None, st, [signal], ledger, 3)
+    assert live_ledger.open_fill_signal_guards(ledger) == [signal]
+
+
 @_isolated_runtime_config
 def test_fill_signal_clears_only_when_rest_trade_covers_size(monkeypatch):
     cfg = lc.configure_profile(p.CAP1000_ATCAP3C)

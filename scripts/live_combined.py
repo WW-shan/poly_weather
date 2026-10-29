@@ -1673,7 +1673,7 @@ def _protect_signal_set(client, st, signals, ledger, cycle):
                 key=('fill_signal_guard', tuple(
                     (s.get('kind'), s.get('signal_id'), s.get('asset_id'),
                      s.get('side'), round(float(s.get('size') or 0), 8))
-                    for s in signals)))
+                for s in signals), cycle))
         except Exception as exc:
             guard_ledger_ok = False
             print('  fill-signal guard ledger append failed:',

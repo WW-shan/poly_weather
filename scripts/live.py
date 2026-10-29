@@ -2755,11 +2755,15 @@ def cancel_orders_for_conditions(client, conditions, ledger=None, cycle=None,
     want = {str(c).lower() for c in (conditions or ()) if c}
     if not want:
         return 0, True
+    state_tokens = (managed_tokens_from_state(state)
+                    if state is not None else set())
     try:
         open_orders = sdk_items(client.list_open_orders())
     except Exception as e:
         print("merge: pre-merge open-order listing failed:",
               type(e).__name__, str(e)[:120])
+        _record_ambiguous_order_guard(
+            ledger, state_tokens, cycle=cycle, state=state)
         return 0, False
     orders = []
     for o in open_orders:
@@ -2767,22 +2771,28 @@ def cancel_orders_for_conditions(client, conditions, ledger=None, cycle=None,
         if cond is None or not str(cond):
             print("merge: open order has no condition id; cannot prove it is "
                   "outside the merge set; NOT merging")
+            asset = _text_value(_g(o, 'asset_id', 'token_id', default=''))
+            _record_ambiguous_order_guard(
+                ledger, state_tokens | ({asset} if asset else set()),
+                cycle=cycle, state=state)
             return 0, False
         if str(cond).lower() in want:
             orders.append(o)
     if not orders:
         return 0, True
+    guard_tokens = state_tokens | {
+        str(_g(o, 'asset_id', 'token_id', default='')) for o in orders
+        if _g(o, 'asset_id', 'token_id', default='')}
     order_ids = []
     for o in orders:
         oid = _g(o, 'id', 'order_id')
         if not oid:
             print("merge: pre-merge cancel has an order without id; NOT merging")
+            _record_ambiguous_order_guard(
+                ledger, guard_tokens, cycle=cycle, state=state)
             return 0, False
         order_ids.append(str(oid))
     ledger_ok = True
-    guard_tokens = {
-        str(_g(o, 'asset_id', 'token_id', default='')) for o in orders
-        if _g(o, 'asset_id', 'token_id', default='')}
     try:
         if ledger is not None:
             try:
@@ -2851,6 +2861,8 @@ def cancel_open_orders_for_tokens(client, tokens, ledger=None, cycle=None,
     except Exception as exc:
         print(f'{reason}: open-order listing failed:',
               type(exc).__name__, str(exc)[:120])
+        _record_ambiguous_order_guard(
+            ledger, wanted, cycle=cycle, state=state)
         return 0, False
     order_ids = []
     for order in open_orders:
@@ -2860,6 +2872,8 @@ def cancel_open_orders_for_tokens(client, tokens, ledger=None, cycle=None,
         oid = _g(order, 'id', 'order_id')
         if not oid:
             print(f'{reason}: managed order has no id; cannot prove cancel')
+            _record_ambiguous_order_guard(
+                ledger, wanted, cycle=cycle, state=state)
             return 0, False
         order_ids.append(str(oid))
     if not order_ids:
