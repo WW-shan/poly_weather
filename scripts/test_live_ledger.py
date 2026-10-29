@@ -1499,6 +1499,33 @@ def test_ambiguous_merge_submission_recovers_from_condition_activity():
         assert confirmed['tx_hash'] == '0xlate'
 
 
+def test_pending_reconciliation_queries_from_the_oldest_pending_event():
+    class Client:
+        wallet = '0xw'
+
+        def __init__(self):
+            self.kwargs = None
+
+        def list_activity(self, **kwargs):
+            self.kwargs = kwargs
+            return [dict(type='MERGE', transaction_hash='0xlate',
+                         condition_id='0xabc', amount=5, timestamp=1010)]
+
+    with tempfile.TemporaryDirectory() as td:
+        ledger = ll.LiveLedger(os.path.join(td, 'ledger.jsonl'),
+                               wallet='0xw', profile='p')
+        ledger.append('merge_pending',
+                      dict(condition_id='0xabc', amount=5,
+                           extra={'submission_ambiguous': True}),
+                      ts=1000.0, cycle=1)
+        client = Client()
+        result = live.reconcile_pending_transactions(client, ledger)
+
+        assert client.kwargs['start'] == 880
+        assert result['reconciled'] and not result['remaining']
+        assert ll.pending_transactions(ledger) == []
+
+
 def test_ambiguous_redeem_submission_is_pending_not_failed():
     from polymarket.errors import ConnectionLostError
 

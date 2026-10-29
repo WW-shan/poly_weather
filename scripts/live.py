@@ -643,11 +643,18 @@ def reconcile_pending_transactions(client, ledger, cycle=None, user=None):
     """
     import live_ledger
     user = user or _funder(client)
+    pending = live_ledger.pending_transactions(ledger)
+    if not pending:
+        return dict(reconciled=[], remaining=[])
+    recorded = [float(item.get('recorded_at') or 0.0) for item in pending
+                if item.get('recorded_at')]
+    kwargs = dict(user=user, activity_types=('MERGE', 'REDEEM'), page_size=100)
+    if recorded:
+        kwargs['start'] = max(0, int(min(recorded)) - 120)
     try:
-        activities = sdk_items(client.list_activity(
-            user=user, activity_types=('MERGE', 'REDEEM'), page_size=100))
+        activities = sdk_items(client.list_activity(**kwargs))
     except Exception as exc:
-        return dict(reconciled=[], remaining=live_ledger.pending_transactions(ledger),
+        return dict(reconciled=[], remaining=pending,
                     error=f'{type(exc).__name__}: {exc}')
     return live_ledger.reconcile_pending_transactions(
         ledger, activities, cycle=cycle)
