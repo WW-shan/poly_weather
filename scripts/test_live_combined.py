@@ -420,8 +420,14 @@ def test_live_cycle_cash_boundary_includes_unmanaged_resting_buy(monkeypatch,
         out['kept_notional'] = 10.0
         return out
 
-    monkeypatch.setattr(live, 'process_fill_batch', lambda *a, **k: dict(
-        fills=[], pending=[], failed=[], protected=True, ledger_error=None))
+    def process_fill_batch(_client, state, **kw):
+        # Simulate a cycle that advances the REST cursor before the websocket
+        # signal has a matching account-trades row.
+        state['last_trade_ts'] = 200
+        return dict(fills=[], pending=[], failed=[], protected=True,
+                    ledger_error=None)
+
+    monkeypatch.setattr(live, 'process_fill_batch', process_fill_batch)
     monkeypatch.setattr(live, 'collect_account_snapshot', snapshot)
     monkeypatch.setattr(live, 'inventory_from_positions', lambda *a, **k: {})
     monkeypatch.setattr(live, 'merge_complete_sets', lambda *a, **k: 0)
@@ -1356,7 +1362,8 @@ def test_fill_signal_blocks_placement_and_persists_until_rest(monkeypatch):
     monkeypatch.setattr(live, 'reconcile',
                         lambda *a, **k: calls.append('place') or 0)
     monkeypatch.setattr(p, 'build_intents', lambda *a, **k: _empty_out())
-    st = dict(cycle=0, positions={}, _end={}, _books_last={},
+    st = dict(cycle=0, last_trade_ts=200, positions={}, _end={},
+              _books_last={},
               quote_meta={}, quoted_tokens=['T1', 'T2'],
               tok_pairs={'T1': 'T2', 'T2': 'T1'})
 
@@ -1368,6 +1375,7 @@ def test_fill_signal_blocks_placement_and_persists_until_rest(monkeypatch):
     assert out['placed'] == 0
     assert calls == ['protect'], calls
     assert st['_unconfirmed_fill_signals'] == [signal]
+    assert st['last_trade_ts'] == 100, st
     assert out['fill_signals'] == 1
     assert out['fill_signals_remaining'] == 1
 
@@ -1422,6 +1430,22 @@ def test_fill_signal_matching_is_per_order_identity():
                  pending=[])
     remaining = lc._remaining_fill_signals(signals, batch)
     assert [row['signal_id'] for row in remaining] == ['o2'], remaining
+
+
+def test_fill_signal_clears_when_rest_trade_is_terminal_failed():
+    signals = [dict(kind='trade', signal_id='t1', asset_id='T1', side='BUY',
+                    size=5.0, price=0.8, status='MATCHED')]
+    batch = dict(fills=[], pending=[], failed=[dict(
+        id='t1', asset_id='T1', side='BUY', size='5', status='FAILED')])
+    assert lc._remaining_fill_signals(signals, batch) == []
+
+
+def test_order_signal_clears_on_failed_trade_without_maker_mapping():
+    signals = [dict(kind='order', signal_id='o1', asset_id='T1', side='BUY',
+                    size=5.0, price=0.8, status='MATCHED')]
+    batch = dict(fills=[], pending=[], failed=[dict(
+        id='trade1', asset_id='T1', side='BUY', size='5', status='FAILED')])
+    assert lc._remaining_fill_signals(signals, batch) == []
 
 
 @_isolated_runtime_config
@@ -2764,6 +2788,38 @@ def test_live_flatten_starts_heartbeat_and_always_shuts_down(
         profile='cap1000_atcap3c')
     assert lc.cmd_flatten_live(args) == 0
     assert calls == ['heartbeat', 'flatten', 'shutdown'], calls
+
+
+@_isolated_runtime_config
+def test_flatten_recovers_managed_tokens_from_ledger_when_state_is_empty(
+        monkeypatch, tmp_path):
+    ledger_path = tmp_path / 'ledger.jsonl'
+    ledger = live_ledger.LiveLedger(
+        ledger_path, wallet='0xwallet', profile='cap1000_atcap3c')
+    ledger.record_order_intent(dict(
+        token='T1', cond='0xc', leg='no', price=0.5, size=5.0,
+        tick=0.01), cycle=1)
+    seen = {}
+
+    class Client:
+        pass
+
+    monkeypatch.setattr(live, 'build_client', lambda *a, **k: Client())
+    monkeypatch.setattr(live, '_funder', lambda _c: '0xwallet')
+    monkeypatch.setattr(live, 'load_state', lambda strict=False: {})
+    monkeypatch.setattr(
+        live, 'flatten_positions',
+        lambda *a, **k: (seen.update(tokens=k.get('tokens')),
+                         dict(ok=True, errors=[]))[1])
+    args = types.SimpleNamespace(
+        live=False, confirm_live=False, flatten=True, flatten_all=False,
+        flatten_condition=[], flatten_min_price=None, flatten_slippage=0.02,
+        flatten_order_type='FAK', flatten_wait_seconds=60.0,
+        state_path=str(tmp_path / 'state.json'),
+        ledger_path=str(ledger_path), profile='cap1000_atcap3c')
+
+    assert lc.cmd_flatten_live(args) == 0
+    assert seen['tokens'] == ['T1'], seen
 
 
 def main():

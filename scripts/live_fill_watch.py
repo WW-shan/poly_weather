@@ -79,6 +79,10 @@ def normalize_fill_signal(event):
         return None
     if signal_kind == 'trade' and size <= 1e-12:
         return None
+    if signal_kind == 'trade' and status == 'FAILED':
+        # A failed trade is terminal and creates no position.  Do not queue a
+        # protection signal that REST can never clear as a fill.
+        return None
     return dict(
         kind=signal_kind,
         signal_id=None if ident is None else str(ident),
@@ -164,10 +168,13 @@ class FillWatcher:
 
     def drain_signals(self):
         """Return and clear pending protection signals."""
+        # Clear before taking the queue.  If a signal arrives between the two
+        # operations it will either be included below or leave the wake flag
+        # set for the next wait; the old order could lose that wake-up.
+        self._wake.clear()
         with self._lock:
             out = list(self._signal_queue)
             self._signal_queue.clear()
-        self._wake.clear()
         return out
 
     def _push_signal(self, signal):

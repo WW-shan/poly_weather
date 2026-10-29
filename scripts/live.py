@@ -557,23 +557,29 @@ def baseline_trade_cursor(client, ledger, state):
         raise RuntimeError(
             'cannot establish account-trade baseline; refusing to guess '
             'which historical fills belong to this run') from exc
-    timed = [(_ts(_g(t, 'matched_at', 'match_time', 'created_at')), t)
-             for t in trades]
-    pending_ts = [ts for ts, trade in timed
-                  if _trade_status(trade) in _FILL_PENDING and ts > 0]
+    timed = []
+    for trade in trades:
+        ts = _ts(_g(trade, 'matched_at', 'match_time', 'created_at'))
+        if ts <= 0:
+            raise ValueError('account trade has no usable timestamp')
+        status = _trade_status(trade)
+        if (status is not None and status not in (_FILL_CONFIRMED, _FILL_FAILED)
+                and status not in _FILL_PENDING):
+            raise ValueError(f'unknown account trade status {status!r}')
+        timed.append((ts, trade, status))
+    pending_ts = [ts for ts, _trade, status in timed
+                  if status in _FILL_PENDING]
     # A first-run baseline must not jump past an older MATCHED/MINED trade.
     # That trade can still become CONFIRMED later; if the cursor is already at
     # a newer timestamp, the fill would never be booked or protected.  Start at
     # the oldest non-terminal trade and explicitly mark only terminal history
     # at/after that boundary as already seen.
     baseline_ts = min(pending_ts) if pending_ts else max(
-        (ts for ts, _t in timed), default=0.0)
-    seen_keys = [_trade_key(t) for ts, t in timed
-                 if ts >= baseline_ts
-                 and _trade_status(t) not in _FILL_PENDING]
-    boundary_keys = [_trade_key(t) for ts, t in timed
-                     if ts == baseline_ts
-                     and _trade_status(t) not in _FILL_PENDING]
+        (ts for ts, _t, _status in timed), default=0.0)
+    seen_keys = [_trade_key(t) for ts, t, status in timed
+                 if ts >= baseline_ts and status not in _FILL_PENDING]
+    boundary_keys = [_trade_key(t) for ts, t, status in timed
+                     if ts == baseline_ts and status not in _FILL_PENDING]
     state['last_trade_ts'] = baseline_ts
     state['seen_trade_keys'] = _bounded_keys(seen_keys)
     ledger.append('trade_baseline',
@@ -1327,6 +1333,20 @@ def cancel_opposite(client, tok, fill, pmap=None, pair_cap=None,
             print(f"  fill {asset[:12]} -> condition cancel REFUSED for {len(fails)} "
                   f"order(s): {list(fails.values())[:2]}")
             return -1
+        # The response is not proof that the book has caught up.  Re-list the
+        # condition and fail closed if any supposedly cancelled order remains.
+        try:
+            remaining = [o for o in sdk_items(client.list_open_orders())
+                         if str(_g(o, 'id', 'order_id', default=''))
+                         in set(order_ids)]
+        except Exception as e:
+            print(f"  fill {asset[:12]} -> condition cancel verification failed:",
+                  type(e).__name__, str(e)[:120])
+            return -1
+        if remaining:
+            print(f"  fill {asset[:12]} -> condition cancel NOT confirmed; "
+                  f"{len(remaining)} order(s) still resting")
+            return -1
         print(f"  fill {asset[:12]} -> cancelled {n} order(s) on the same condition")
         return 1
     except Exception as e:
@@ -1821,6 +1841,23 @@ def reconcile(client, intents, live, managed=None, preserve_partial=False,
         except Exception as e:
             print("  cancel error:", str(e)[:120])
             cancel_failed = True
+        if cancel_ids and not cancel_failed:
+            # The cancel response is not proof that the open-order view has
+            # converged.  Re-list before placing anything; otherwise a stale
+            # order plus a new one can exceed the target/cash cap.
+            try:
+                remaining = [o for o in sdk_items(client.list_open_orders())
+                             if str(_g(o, 'id', 'order_id', default=''))
+                             in set(cancel_ids)]
+            except Exception as exc:
+                print('  cancel verification listing failed:',
+                      type(exc).__name__, str(exc)[:120])
+                cancel_failed = True
+            else:
+                if remaining:
+                    print('  cancel not reflected in open orders;',
+                          len(remaining), 'order(s) still visible')
+                    cancel_failed = True
     if cancel_failed:
         # Never place a new order while an old one may still be resting: that is
         # exactly how a desk can exceed its budget or shared event cap.  Leave

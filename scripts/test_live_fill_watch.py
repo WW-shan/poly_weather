@@ -24,6 +24,8 @@ def test_trade_event_and_matched_order_wake_the_desk():
                                    id='o3')))
     assert not lfw.is_fill_signal(dict(
         type='order', payload=dict(base, status='CANCELED', id='o4')))
+    assert not lfw.is_fill_signal(dict(
+        type='trade', payload=dict(base, size='5', status='FAILED', id='t5')))
 
 
 def test_signal_normalization_and_drain_are_bounded():

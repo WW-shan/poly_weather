@@ -633,6 +633,7 @@ def run_cycle(client, live_mode, st, ctx=None, loader=None, cfg=None,
             pending_block = True
             pending_reason = 'fill-signal protection not confirmed'
 
+    cursor_before = float(st.get('last_trade_ts') or 0.0)
     batch = None
     prior_snapshot = None
     if live_mode:
@@ -677,6 +678,7 @@ def run_cycle(client, live_mode, st, ctx=None, loader=None, cfg=None,
         remaining_signals = _remaining_fill_signals(signals, batch)
         if remaining_signals:
             st['_unconfirmed_fill_signals'] = remaining_signals
+            _hold_fill_cursor_for_signals(st, remaining_signals, cursor_before)
             if not pending_block:
                 pending_block = True
                 pending_reason = 'unconfirmed fill event'
@@ -1334,43 +1336,92 @@ def _remaining_fill_signals(signals, batch):
     """Drop signals once REST account trades cover their cumulative size."""
     if not signals:
         return []
-    totals = {}
-    id_totals = {}
-    for trade in ((batch or {}).get('fills', [])
-                  + (batch or {}).get('pending', [])):
+    totals, id_totals = {}, {}
+    failed_totals, failed_id_totals = {}, {}
+
+    def add_trade(trade, by_asset, by_id):
         asset = str(live._g(trade, 'asset_id', 'asset', 'token_id',
                             default='') or '')
         side = str(live._g(trade, 'side', default='') or '').upper()
         size = live._num(live._g(trade, 'size', default=0.0))
         if asset and side:
-            totals[(asset, side)] = totals.get((asset, side), 0.0) + size
+            by_asset[(asset, side)] = by_asset.get((asset, side), 0.0) + size
         trade_id = live._text_value(live._g(trade, 'id', 'trade_id',
                                             default=''))
         taker_id = live._text_value(live._g(trade, 'taker_order_id',
                                             'order_id', default=''))
         if trade_id:
-            id_totals[trade_id] = id_totals.get(trade_id, 0.0) + size
+            by_id[trade_id] = by_id.get(trade_id, 0.0) + size
         if taker_id:
-            id_totals[taker_id] = id_totals.get(taker_id, 0.0) + size
+            by_id[taker_id] = by_id.get(taker_id, 0.0) + size
         for maker in (live._g(trade, 'maker_orders', default=()) or ()):
             oid = live._text_value(live._g(maker, 'order_id', 'id',
                                            default=''))
             amount = live._num(live._g(maker, 'matched_amount', 'size',
                                        default=size))
             if oid:
-                id_totals[oid] = id_totals.get(oid, 0.0) + amount
+                by_id[oid] = by_id.get(oid, 0.0) + amount
+
+    for trade in ((batch or {}).get('fills', [])
+                  + (batch or {}).get('pending', [])):
+        add_trade(trade, totals, id_totals)
+    # FAILED is terminal: it creates no position, but it must still cover and
+    # clear a protection signal queued while the trade was only MATCHED.
+    for trade in (batch or {}).get('failed', []):
+        add_trade(trade, failed_totals, failed_id_totals)
     out = []
     for signal in signals:
         want = float(signal.get('size') or 0.0)
         signal_id = signal.get('signal_id')
         if signal_id:
-            have = id_totals.get(str(signal_id), 0.0)
+            have = (id_totals.get(str(signal_id), 0.0)
+                    + failed_id_totals.get(str(signal_id), 0.0))
+            if (have + 1e-9 < want and signal.get('kind') == 'order'):
+                # A failed trade may omit maker_orders, so an order-event
+                # signal has no id mapping.  Terminal failure still proves the
+                # order did not create a position.
+                have = max(have, failed_totals.get((
+                    str(signal.get('asset_id') or ''),
+                    str(signal.get('side') or '').upper()), 0.0))
         else:
-            have = totals.get((str(signal.get('asset_id') or ''),
-                               str(signal.get('side') or '').upper()), 0.0)
+            key = (str(signal.get('asset_id') or ''),
+                   str(signal.get('side') or '').upper())
+            have = totals.get(key, 0.0) + failed_totals.get(key, 0.0)
         if have + 1e-9 < want:
             out.append(signal)
     return out[-128:]
+
+
+def _hold_fill_cursor_for_signals(st, signals, cursor_before):
+    """Keep REST fill discovery behind an unresolved websocket signal.
+
+    The websocket can report a match before the account-trades feed exposes
+    it.  If the cycle commits a newer cursor in that window, the later REST row
+    can fall behind the cursor and never be booked.  Hold at the earliest
+    signal timestamp until REST covers it (or reports FAILED).
+    """
+    if not signals:
+        return
+    floors = []
+    for signal in signals:
+        try:
+            ts = float(signal.get('matched_at') or 0.0)
+        except (TypeError, ValueError, OverflowError):
+            ts = 0.0
+        if math.isfinite(ts) and ts > 0:
+            floors.append(ts)
+    if floors:
+        floor = min(floors)
+        st['last_trade_ts'] = (floor if cursor_before <= 0
+                               else min(cursor_before, floor))
+        if '_pending_ts' in st:
+            st['_pending_ts'] = min(float(st['_pending_ts']), floor)
+    else:
+        # A signal without a timestamp cannot prove where it belongs.  Keep the
+        # cursor where this cycle started rather than silently skipping it.
+        st['last_trade_ts'] = cursor_before
+        if '_pending_ts' in st:
+            st['_pending_ts'] = min(float(st['_pending_ts']), cursor_before)
 
 
 def _shutdown_managed_orders(client, st, ledger, heartbeat=None):
@@ -1438,12 +1489,6 @@ def cmd_flatten_live(args):
     st = _state_defaults()
     conditions = [c.lower() for c in args.flatten_condition] or None
     tokens = None
-    if not conditions and not args.flatten_all:
-        tokens = sorted(live.managed_tokens_from_state(st))
-        if not tokens:
-            print('REFUSED: --flatten has no managed token set; use '
-                  '--flatten-condition or explicit --flatten-all')
-            return 2
     if live_requested:
         live.require_live_unlocked()
     secure = live_requested or bool(live._env_private_key())
@@ -1467,6 +1512,15 @@ def cmd_flatten_live(args):
                     slippage=args.flatten_slippage,
                     min_price=args.flatten_min_price,
                     order_type=args.flatten_order_type))
+    if not conditions and not args.flatten_all:
+        # The state file can be lost or stale after a crash while the ledger
+        # still proves which tokens this desk owns.  Use both sources for the
+        # emergency flatten scope instead of refusing to exit.
+        tokens = sorted(live.managed_tokens_from_state(st, ledger=ledger))
+        if not tokens:
+            print('REFUSED: --flatten has no managed token set; use '
+                  '--flatten-condition or explicit --flatten-all')
+            return 2
     heartbeat = None
     if live_requested:
         heartbeat = _start_heartbeat_or_cancel(client, ledger, st)

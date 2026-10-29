@@ -1036,7 +1036,10 @@ def test_remaining_and_resting_buy_support_dict_and_sdk_models():
 def test_reconcile_accepts_dict_orders_and_cancels_by_id():
     class C(FakeClient):
         def list_open_orders(self, **kw):
-            raise AssertionError('provided snapshot must be used')
+            # The caller-provided snapshot is used for planning; this listing
+            # is the post-cancel convergence check and must show it is gone.
+            self.calls.append(('list_open_orders', kw))
+            return pag()
 
     c = C(open_orders=[])
     snapshot = [dict(id='stale', asset_id='T1', side='BUY', price='0.05',
@@ -1046,6 +1049,7 @@ def test_reconcile_accepts_dict_orders_and_cancels_by_id():
         managed={'T1'}, open_orders=snapshot)
     assert n == 1 and c.placed, (n, c.placed)
     assert ('cancel_orders', ['stale']) in c.calls, c.calls
+    assert c.calls[0] == ('cancel_orders', ['stale']), c.calls
     assert c.placed[0]['price'] == 0.06
     print("reconcile dict orders + snapshot      : OK")
 
@@ -1060,6 +1064,21 @@ def test_reconcile_blocks_when_cancel_target_has_no_order_id():
         client, [dict(token='T2', price=0.05, size=5)], live=True,
         managed={'T1', 'T2'})
     assert placed == 0 and client.placed == []
+
+
+def test_reconcile_blocks_when_cancel_is_not_reflected_in_open_orders():
+    class StickyCancel(FakeClient):
+        def cancel_orders(self, *, order_ids):
+            self.calls.append(('cancel_orders', list(order_ids)))
+            return {'canceled': tuple(order_ids), 'not_canceled': {}}
+
+    client = StickyCancel(open_orders=[Order('T1', 0.05, id='stale', size=5)])
+    placed = live.reconcile(
+        client, [dict(token='T1', price=0.06, size=5)], live=True,
+        managed={'T1'})
+    assert placed == 0 and client.placed == [], (placed, client.placed)
+    assert ('cancel_orders', ['stale']) in client.calls, client.calls
+    print("reconcile cancel convergence check   : OK")
 
 
 def test_fill_detection():
@@ -1199,6 +1218,29 @@ def test_trade_baseline_does_not_skip_older_pending_trade():
         ledger.recover_state(restarted)
         assert ['id', 'old'] in restarted['seen_trade_keys'], restarted
         assert ['id', 'newer'] in restarted['seen_trade_keys'], restarted
+
+
+def test_trade_baseline_fails_closed_on_unknown_status():
+    import tempfile
+    import live_ledger as ll
+
+    class C:
+        def list_account_trades(self):
+            return pag(dict(id='bad', asset_id='T1', side='BUY', price='0.8',
+                            size='5', matched_at=1000, status='MYSTERY'))
+
+    with tempfile.TemporaryDirectory() as td:
+        ledger = ll.LiveLedger(os.path.join(td, 'ledger.jsonl'),
+                               wallet='0xw', profile='p')
+        st = {}
+        try:
+            live.baseline_trade_cursor(C(), ledger, st)
+        except ValueError as exc:
+            assert 'unknown account trade status' in str(exc), exc
+        else:
+            raise AssertionError('unknown baseline status was accepted')
+        assert not ledger.events('trade_baseline')
+        assert st == {}, st
 
 
 def test_fill_detection_fails_closed_on_listing_error():
@@ -1608,6 +1650,18 @@ def test_cancel_opposite_fallbacks():
     n = live.cancel_opposite(c2, tok, {'asset_id': 'Z_yes', 'condition_id': '0xC9'})
     assert n == 1 and ('cancel_orders', ['o9']) in c2.calls, c2.calls
     print("cancel via condition fallback: OK")
+
+    # 2a) a response saying "canceled" is not proof the order left the book.
+    class StickyCancel(FakeClient):
+        def cancel_orders(self, *, order_ids):
+            self.calls.append(('cancel_orders', list(order_ids)))
+            return {'canceled': tuple(order_ids), 'not_canceled': {}}
+
+    c2b = StickyCancel(open_orders=[Order('OTHER', 0.5, id='o9')])
+    c2b.open_orders[0].condition_id = '0xC9'
+    assert live.cancel_opposite(
+        c2b, tok, {'asset_id': 'Z_yes', 'condition_id': '0xC9'}) == -1
+    print("condition fallback verifies book: OK")
 
     # 2b) unknown token, condition known but no open orders -> nothing to do
     c3 = FakeClient()

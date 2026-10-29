@@ -353,6 +353,9 @@ def test_reconcile_records_order_and_cancel_evidence():
 
             def cancel_orders(self, *, order_ids):
                 self.calls.append(('cancel', list(order_ids)))
+                wanted = {str(x) for x in order_ids}
+                self.open_orders = [o for o in self.open_orders
+                                    if str(o.id) not in wanted]
                 return dict(canceled=tuple(order_ids), not_canceled={})
 
             def place_limit_order(self, **kw):
