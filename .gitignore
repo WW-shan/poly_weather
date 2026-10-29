@@ -85,3 +85,16 @@ data/research/end_horizon/final_audit_2026-10-26_frozen*/
 data/research/end_horizon/final_audit_*/
 data/DATA_QUALITY.json
 data/*.lock
+
+# Task 6b: transient forward-gate reruns; terminal reports are force-added
+data/forward_h12/gate/*.txt
+
+# Task 6b: large regenerable replay payloads; summaries/audits stay tracked
+data/research/end_horizon/sleeve_isolation_2026-10-28/b*.json
+data/research/end_horizon/sleeve_isolation_2026-10-28/lowonly_s250_risk_5k_4x.json
+data/research/end_horizon/sleeve_isolation_2026-10-28/*.log
+data/research/end_horizon/sleeve_isolation_2026-10-28/_diag_audit/
+data/research/end_horizon/realized_drawdown_2026-10-29/gamma_all_plus4_markets.json
+
+# exact duplicate of batch_summary_2026-10-29.json
+data/snapshots/batch_summary_2026-10-29_1843.json

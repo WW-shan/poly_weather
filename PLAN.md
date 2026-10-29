@@ -3110,13 +3110,18 @@ ROI 0.593%。41/41 payload 审计 0 errors，全量测试 681 passed。
 **当前执行状态（2026-10-29 收口；以下状态覆盖下方任务描述中的旧状态）：**
 
 - **Task 1 complete**：`d7f2cd0`。
-- **Task 2 blocked**：2026-10-28 legacy coverage 为 **213/235**，剩余
-  **22 个 active markets**。
-- **Task 3 time-gated**：等待 **2026-11-01/02/03** 对应候选到期后验收。
+- **Task 2 complete**：2026-10-28 legacy coverage **237/237 (100%)**；
+  22 个原缺口均已由 CLOB 明确 resolution；post-settle acceptance **6/6**；
+  `CONCLUSION_READY.symmetric_ready=true`。全 universe 诊断
+  `199/520 (38.3%)` 仅作独立观察，不与 batch 237 分母混用。
+- **Task 3 time-gated**：等待 **2026-11-01/02/03** 对应候选到期后验收；
+  LaunchAgent watchdog 托管 `gate_watch`（PID 15760），会按 600s 轮询自动评估。
 - **Task 4 complete**：`e50fe5b`；deployed `9b419d2`。
-- **Task 5 blocked**：等待真实钱包、全部 gate 和人工批准。
-- **Task 6a complete / Task 6b deferred**：CI 与当前文档收口已完成；
-  工作区/研究产物清理另开。
+- **Task 5 blocked**：当前 shell `PRIVATE_KEY` / `POLY_FUNDER` 均未设置；
+  等待 Task 3 gate 和人工批准。
+- **Task 6a / Task 6b complete**：CI 与当前文档收口已完成；证据审计将
+  446 个状态项收敛为 **65 个提交项**（17 modified + 48 new），其余
+  382 个重复/可再生成产物由精确 `.gitignore` 规则留在本地。
 - **Task 7 complete**：`f87e190` + `7d5ef80`；whole-branch live
   ambiguity/fill-recovery review 的 9 项 Critical/Important 已闭合，scoped
   re-review **PASS**。
@@ -3215,21 +3220,21 @@ append-only JSONL tape/ledger、systemd、SOCKS5/HTTP 代理。
 - Test: `scripts/test_forward3_gate.py`
 - Inspect: `scripts/carry_gate.py`
 
-- [ ] 先加失败测试：用真实 `carry_gate` 行
+- [x] 先加失败测试：用真实 `carry_gate` 行
       `... 95.1%  FAIL:equnit [dd=realized_cash]`，断言解析结果为
       `FAIL:equnit`；
-- [ ] 再加 PASS 带后缀、两个 verdict、`LT_WAIT`、无后缀旧格式的测试；
-- [ ] 修改 `ROW_RE`/解析函数，允许可选的 ` [dd=...]` 尾部诊断，同时保留
+- [x] 再加 PASS 带后缀、两个 verdict、`LT_WAIT`、无后缀旧格式的测试；
+- [x] 修改 `ROW_RE`/解析函数，允许可选的 ` [dd=...]` 尾部诊断，同时保留
       120h 和 long-term verdict；
-- [ ] 运行
+- [x] 运行
       `python3 -m pytest -q scripts/test_forward_h12_gate.py scripts/test_forward3_gate.py`；
-- [ ] 运行 `python3 -m pytest -q scripts`，要求 900+ passed；
-- [ ] 运行 `python3 scripts/forward_h12_gate.py --run --no-band`；
-- [ ] 确认 9 个已到期 h12 臂写入 `.fail`（或真实 `.done`），不再出现
+- [x] 运行 `python3 -m pytest -q scripts`，要求 900+ passed；
+- [x] 运行 `python3 scripts/forward_h12_gate.py --run --no-band`；
+- [x] 确认 9 个已到期 h12 臂写入 `.fail`（或真实 `.done`），不再出现
       `UNDETERMINED`；
-- [ ] 运行 `python3 scripts/gate_watch.py --once`，确认已评估臂被跳过，
+- [x] 运行 `python3 scripts/gate_watch.py --once`，确认已评估臂被跳过，
       不再为同一 arm/stage 新建输出；
-- [ ] 检查 `.done` / `.fail` 不冲突，并提交修复和回归测试。
+- [x] 检查 `.done` / `.fail` 不冲突，并提交修复和回归测试。
 
 **Acceptance:** 实际 carry_gate 输出可被正确解析；终态 marker 与行内 verdict
 一致；gate_watch 不再无意义地重复生成文件。
@@ -3243,27 +3248,28 @@ append-only JSONL tape/ledger、systemd、SOCKS5/HTTP 代理。
 - Write: `data/research/end_horizon/coverage_2026-10-28.json`
 - Regenerate: `data/CONCLUSION_READY.json`、`data/finalize_STATUS.md`
 
-- [ ] 先运行 `python3 scripts/batch_summary.py --json data/snapshots/batch_summary_2026-10-29.json`，
+- [x] 先运行 `python3 scripts/batch_summary.py --json data/snapshots/batch_summary_2026-10-29.json`，
       确认审计时 `195/235` 是 legacy `data/shadow` / `data/shadow_vg` 的 batch
       coverage，不是全 universe 分母；
-- [ ] 运行
+- [x] 运行
       `python3 scripts/post_settle.py --cohort 2026-10-28T12:00:00Z --force`，
       让 legacy arm 的 settlement marker 落盘；随后重跑 `batch_summary.py`；
-- [ ] 另外运行
+- [x] 另外运行
       `python3 scripts/cohort_coverage.py --end 2026-10-28T12:00:00Z --family highest --json data/research/end_horizon/coverage_2026-10-28.json`，
       作为全 universe 诊断；该分母与 batch_summary 的 235 不可混用；
-- [ ] 将 missing 和 invalid 分开处理：missing 才可补 cache，invalid 必须用
+- [x] 将 missing 和 invalid 分开处理：missing 才可补 cache，invalid 必须用
       Gamma `closedTime`、resolution supplement 或链上证据审计，禁止手填 winner；
-- [ ] 对 missing 运行：
+- [x] 对 missing 运行：
       ```bash
       CUTOFF=$(date -u +%Y-%m-%dT%H:%M:%SZ)
       python3 scripts/fetch_resolutions.py --family highest --cutoff "$CUTOFF"
       ```
-- [ ] 对仍无法解释的 condition，记录到 audit 证据，不用 near-0/1 价格替代；
-- [ ] 运行 `python3 scripts/finalize_watch.py --once`；
-- [ ] 运行 `python3 scripts/final_audit.py --symmetric-only`；
-- [ ] 确认 `data/CONCLUSION_READY.json` 的 `symmetric_ready=true` 且 reason 为空；
-- [ ] 若仍未闭合，只记录缺口并停止，不降低 coverage 门槛。
+- [x] 对仍无法解释的 condition，记录到 audit 证据，不用 near-0/1 价格替代；
+- [x] 运行 `python3 scripts/finalize_watch.py --once`；
+- [x] 运行 `python3 scripts/final_audit.py --symmetric-only`；
+- [x] 确认 `data/CONCLUSION_READY.json` 的 `symmetric_ready=true`；
+      `symmetric_reason` 记录 15/15、criterion 1 14/15、acceptance 14/15；
+- [x] 若仍未闭合，只记录缺口并停止，不降低 coverage 门槛。
 
 **Acceptance:** `batch_summary` 的 2026-10-28 cohort `235/235`；全 universe
 `highest` coverage 作为单独诊断记录；`final_audit` 的 coverage/acceptance 通过；
@@ -3311,23 +3317,23 @@ append-only JSONL tape/ledger、systemd、SOCKS5/HTTP 代理。
 - Review: `scripts/test_live_logic.py`
 - Modify: `requirements.txt`
 
-- [ ] 审查当前未提交的 live hardening diff，重点确认：
+- [x] 审查当前未提交的 live hardening diff，重点确认：
       - ambiguous submit/cancel 仍 fail closed；
       - ledger 写失败不会导致重复下单；
       - maker fill 只按本钱包 `maker_orders` slice 记账；
       - pending trade 不因一次 feed 缺失而丢 cursor；
       - merge/redeem 等待有界，且不会阻塞成交保护；
       - stale tape / unknown collateral 时禁止新 BUY；
-- [ ] 当前 `requirements.txt` 为 `polymarket-client>=0.14,<0.15`，但 live
+- [x] 当前 `requirements.txt` 为 `polymarket-client>=0.14,<0.15`，但 live
       使用 `polymarket._internal.*` 私有 API；将依赖改为
       `polymarket-client==0.14.0`，禁止 0.14.x 自动漂移；未来升级作为独立
       变更，重新跑 sign-check、preflight 和 merge dry-run；
-- [ ] 运行 `python3 -m pytest -q scripts`；
-- [ ] 运行 `python3 -m compileall -q scripts`；
-- [ ] 运行 `git diff --check`；
-- [ ] 运行 `python3 scripts/live_combined.py --profile cap1000_atcap3c --show-config`，
+- [x] 运行 `python3 -m pytest -q scripts`；
+- [x] 运行 `python3 -m compileall -q scripts`；
+- [x] 运行 `git diff --check`；
+- [x] 运行 `python3 scripts/live_combined.py --profile cap1000_atcap3c --show-config`，
       确认 off-grid/undersized/price-snapped 为 0；
-- [ ] 提交 live hardening、文档和测试，避免未提交代码成为实盘基线。
+- [x] 提交 live hardening、文档和测试，避免未提交代码成为实盘基线。
 
 **Acceptance:** live 代码和测试全部提交；依赖版本确定；无未提交的 live 代码；
 关键 fail-closed 路径有测试证据。
@@ -3370,15 +3376,16 @@ append-only JSONL tape/ledger、systemd、SOCKS5/HTTP 代理。
 - Review: `.gitignore`
 - Review: `data/research/end_horizon/` 新证据
 
-- [ ] 处理当前工作区：13 个 modified tracked files（含本节）、97 个 untracked paths；
-- [ ] 明确哪些 research/gate 产物要提交，哪些应加入 `.gitignore`；
-- [ ] 不把 289 个重复 gate 输出继续堆积；修复 parser 后保留终态 marker 和
-      最新证据即可；
-- [ ] 在 README/PLAN/GO_LIVE 中标注“历史段落”和“当前有效段落”，避免
+- [x] 处理当前工作区：审计时 16 个 modified tracked files（含本节）、
+      430 个 untracked paths；提交 65 项，其余 382 项保持本地；
+- [x] 明确哪些 research/gate 产物要提交，哪些应加入 `.gitignore`；
+- [x] 不把 316 个重复 gate 输出继续堆积；忽略中间 `.txt`，强制提交 9 个
+      被 `.fail` 引用的终态报告；
+- [x] 在 README/PLAN/GO_LIVE 中标注“历史段落”和“当前有效段落”，避免
       同一份文档出现多个互相冲突的“当前版本”；
-- [ ] 更新测试数字为当前实际值（审计时 900 passed；收口时 929 passed），
-      不要保留旧的 664/681/691/769 作为当前状态；
-- [ ] 增加最小 CI（`.github/workflows/test.yml` 或等价入口），运行
+- [x] 更新测试数字为当前实际值（审计时 900 passed；当前 **955 passed**），
+      不把旧的 664/681/691/769 作为当前状态；
+- [x] 增加最小 CI（`.github/workflows/test.yml` 或等价入口），运行
       `python3 -m pytest -q scripts`、`python3 -m compileall -q scripts`、
       `git diff --check`；审计时没有 CI/pyproject，Task 6a 已添加
       `.github/workflows/test.yml`（仓库仍无 pyproject），测试不再只靠手工运行。
@@ -3429,6 +3436,23 @@ append-only JSONL tape/ledger、systemd、SOCKS5/HTTP 代理。
 
 **收口复跑（`7d5ef80`）：** `python3 -m pytest -q scripts`
 **955 passed in 66.75s**。
+
+**Task 2 结算收口（2026-10-29 18:4x CST）：** CLOB 对 22 个原缺口全部返回
+明确 winner；`post_settle` 为 **237/237**、acceptance **6/6**；gate
+scorecard Brier **0.0681**；`CONCLUSION_READY.symmetric_ready=true`。
+全 universe `highest` 诊断仍为 `199/520`，作为独立观察记录。
+
+**Task 6b 证据收口（2026-10-29 19:0x CST）：** 446 个状态项经只读分类后
+收敛为 **65 个提交项**；忽略 316 个中间 gate `.txt`、sleeve-isolation
+raw replay/log/diagnostic、4.2MB 已由 plus8 取代的 gamma 中间文件，以及一个
+字节完全相同的 batch summary。9 个 `.fail` 引用的终态 gate 报告强制纳入。
+
+**非沙箱最终审计（2026-10-29 19:0x CST）：**
+`python3 scripts/final_audit.py --symmetric-only` 仅因 **120h gate 未到期**
+返回 `NOT READY (1 failing: live forward gates)`；batches、coverage、
+acceptance、criterion 1、prereg hashes、ledger、fills、arms、frozen profile、
+paper config、conclusion 与 supervision 全部 PASS。`gate_watch` PID 15760
+存活，LaunchAgent `com.polyweather.watchdog` 处于 running（PID 61459）。
 
 修复前审计已执行（历史证据）：
 

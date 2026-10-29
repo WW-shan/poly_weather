@@ -1,0 +1,3 @@
+=== data/shadow_combined_q200_tail5_low_m3_s250_atcap3c_lowfirst_8095: events since 10-27 23:23:53 (state cycle 1874, ev_size 48180)
+    real mismatches: 0   stale-replay conds: 0   rounding-only: 16   dup fill groups: 0   bad event lines: 0
+ledger audit: OK

@@ -1,0 +1,5 @@
+CARRY GATE min_age=120h min_unit=3.83c min_fills=200 min_buy=$2,000 settle_cov>=95% settle_lag=0h eq>0 realized>0 cashDD<25% since=2026-10-24T00:00:34Z
+arm                      age_h  fills     buy$  edge%   c/sh realized   eq_mkt  maxinv  cashDD   open$    cov  verdict
+shadow_h12j100_8095      126.4    841   13,467  -0.01  -0.01    -1.30  -326.42   2,561  368.75   1,905  97.7%  FAIL:realequnit [dd=realized_cash]
+  markDD=1126.01 [mark=flat] settleDD=371.40 realizedDD=368.75 cash_events=254 settle_events=141
+  longterm  days=6/6 pos=3 (50%) worst=$-252 best=$+157  cohorts=6/6 pos=3 (50%) worst=$-76 best=$+70  events=131/123 pos=106 (86%) worst=$-193 best=$+61 top_event_profit=7%

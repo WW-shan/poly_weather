@@ -1,0 +1,69 @@
+{
+ "ts": 1793099120,
+ "window": 86400.0,
+ "arms": {
+  "data/shadow": {
+   "expected": 200,
+   "booked": 3017,
+   "ratio": 15.085,
+   "state_age_s": 21.0,
+   "flag": null
+  },
+  "data/shadow_vg": {
+   "expected": 196,
+   "booked": 3185,
+   "ratio": 16.25,
+   "state_age_s": 30.1,
+   "flag": null
+  },
+  "data/shadow_nc": {
+   "expected": 0,
+   "booked": 0,
+   "ratio": null,
+   "state_age_s": 154284.2,
+   "flag": "STALE_STATE: not a current fill verdict"
+  },
+  "data/shadow_rs": {
+   "expected": 0,
+   "booked": 0,
+   "ratio": null,
+   "state_age_s": 154308.6,
+   "flag": "STALE_STATE: not a current fill verdict"
+  },
+  "data/shadow_ct": {
+   "expected": 0,
+   "booked": 0,
+   "ratio": null,
+   "state_age_s": 154316.9,
+   "flag": "STALE_STATE: not a current fill verdict"
+  },
+  "data/shadow_e2": {
+   "expected": 0,
+   "booked": 0,
+   "ratio": null,
+   "state_age_s": 154325.1,
+   "flag": "STALE_STATE: not a current fill verdict"
+  },
+  "data/shadow_c1k": {
+   "expected": 0,
+   "booked": 0,
+   "ratio": null,
+   "state_age_s": 154338.1,
+   "flag": "STALE_STATE: not a current fill verdict"
+  },
+  "data/shadow_nw": {
+   "expected": 0,
+   "booked": 0,
+   "ratio": null,
+   "state_age_s": 158072.4,
+   "flag": "STALE_STATE: not a current fill verdict"
+  },
+  "data/shadow_combined_q200_tail5_low_m3_s150_lowfirst_8095": {
+   "expected": 0,
+   "booked": 122,
+   "ratio": null,
+   "state_age_s": 15.5,
+   "flag": null
+  }
+ }
+}

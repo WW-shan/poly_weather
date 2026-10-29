@@ -1,0 +1,162 @@
+{
+ "ts": 1793185956,
+ "window": 86400.0,
+ "arms": {
+  "data/shadow": {
+   "expected": 59,
+   "booked": 237,
+   "requested_booked": 2900,
+   "uncovered_booked": 2663,
+   "coverage_start": 1793178609.0,
+   "coverage_end": 1793185516.992,
+   "coverage_s": 6907.992,
+   "ratio": 4.017,
+   "state_age_s": 1.5,
+   "flag": null
+  },
+  "data/shadow_vg": {
+   "expected": 54,
+   "booked": 201,
+   "requested_booked": 2836,
+   "uncovered_booked": 2635,
+   "coverage_start": 1793178610.0,
+   "coverage_end": 1793185518.204,
+   "coverage_s": 6908.204,
+   "ratio": 3.722,
+   "state_age_s": 11.8,
+   "flag": null
+  },
+  "data/shadow_nc": {
+   "expected": 0,
+   "booked": 0,
+   "requested_booked": 0,
+   "uncovered_booked": 0,
+   "coverage_start": null,
+   "coverage_end": null,
+   "coverage_s": null,
+   "ratio": null,
+   "state_age_s": 241065.8,
+   "flag": "STALE_STATE: not a current fill verdict"
+  },
+  "data/shadow_rs": {
+   "expected": 0,
+   "booked": 0,
+   "requested_booked": 0,
+   "uncovered_booked": 0,
+   "coverage_start": null,
+   "coverage_end": null,
+   "coverage_s": null,
+   "ratio": null,
+   "state_age_s": 241091.0,
+   "flag": "STALE_STATE: not a current fill verdict"
+  },
+  "data/shadow_ct": {
+   "expected": 0,
+   "booked": 0,
+   "requested_booked": 0,
+   "uncovered_booked": 0,
+   "coverage_start": null,
+   "coverage_end": null,
+   "coverage_s": null,
+   "ratio": null,
+   "state_age_s": 241100.8,
+   "flag": "STALE_STATE: not a current fill verdict"
+  },
+  "data/shadow_e2": {
+   "expected": 0,
+   "booked": 0,
+   "requested_booked": 0,
+   "uncovered_booked": 0,
+   "coverage_start": null,
+   "coverage_end": null,
+   "coverage_s": null,
+   "ratio": null,
+   "state_age_s": 241110.8,
+   "flag": "STALE_STATE: not a current fill verdict"
+  },
+  "data/shadow_c1k": {
+   "expected": 0,
+   "booked": 0,
+   "requested_booked": 0,
+   "uncovered_booked": 0,
+   "coverage_start": null,
+   "coverage_end": null,
+   "coverage_s": null,
+   "ratio": null,
+   "state_age_s": 241124.7,
+   "flag": "STALE_STATE: not a current fill verdict"
+  },
+  "data/shadow_nw": {
+   "expected": 0,
+   "booked": 0,
+   "requested_booked": 0,
+   "uncovered_booked": 0,
+   "coverage_start": null,
+   "coverage_end": null,
+   "coverage_s": null,
+   "ratio": null,
+   "state_age_s": 244861.2,
+   "flag": "STALE_STATE: not a current fill verdict"
+  },
+  "data/shadow_combined_q200_tail5_low_m3_s150_lowfirst_8095": {
+   "expected": 0,
+   "booked": 1,
+   "requested_booked": 96,
+   "uncovered_booked": 95,
+   "coverage_start": 1793178675.0,
+   "coverage_end": 1793185595.085,
+   "coverage_s": 6920.085,
+   "ratio": null,
+   "state_age_s": 5.0,
+   "flag": null
+  },
+  "data/shadow_combined_q200_tail5_low_m3_s250_lowfirst_8095": {
+   "expected": 1,
+   "booked": 1,
+   "requested_booked": 107,
+   "uncovered_booked": 106,
+   "coverage_start": 1793178693.0,
+   "coverage_end": 1793185603.707,
+   "coverage_s": 6910.707,
+   "ratio": 1.0,
+   "state_age_s": 7.0,
+   "flag": null
+  },
+  "data/shadow_combined_q200_tail5_low_m3_s300_lowfirst_8095": {
+   "expected": 1,
+   "booked": 2,
+   "requested_booked": 99,
+   "uncovered_booked": 97,
+   "coverage_start": 1793178692.0,
+   "coverage_end": 1793185598.313,
+   "coverage_s": 6906.313,
+   "ratio": 2.0,
+   "state_age_s": 23.2,
+   "flag": null
+  },
+  "data/shadow_combined_q200_tail5_low_m3_s200_lowfirst_8095": {
+   "expected": 1,
+   "booked": 1,
+   "requested_booked": 94,
+   "uncovered_booked": 93,
+   "coverage_start": 1793178690.0,
+   "coverage_end": 1793185609.78,
+   "coverage_s": 6919.78,
+   "ratio": 1.0,
+   "state_age_s": 23.2,
+   "flag": null
+  },
+  "data/shadow_combined_q25_low_s20_c67_lowfirst_8095": {
+   "expected": 1,
+   "booked": 1,
+   "requested_booked": 93,
+   "uncovered_booked": 92,
+   "coverage_start": 1793178848.0,
+   "coverage_end": 1793185630.921,
+   "coverage_s": 6782.921,
+   "ratio": 1.0,
+   "state_age_s": 14.4,
+   "flag": null
+  }
+ }
+}
