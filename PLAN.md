@@ -3447,12 +3447,14 @@ scorecard Brier **0.0681**；`CONCLUSION_READY.symmetric_ready=true`。
 raw replay/log/diagnostic、4.2MB 已由 plus8 取代的 gamma 中间文件，以及一个
 字节完全相同的 batch summary。9 个 `.fail` 引用的终态 gate 报告强制纳入。
 
-**非沙箱最终审计（2026-10-29 19:0x CST）：**
-`python3 scripts/final_audit.py --symmetric-only` 仅因 **120h gate 未到期**
-返回 `NOT READY (1 failing: live forward gates)`；batches、coverage、
-acceptance、criterion 1、prereg hashes、ledger、fills、arms、frozen profile、
-paper config、conclusion 与 supervision 全部 PASS。`gate_watch` PID 15760
-存活，LaunchAgent `com.polyweather.watchdog` 处于 running（PID 61459）。
+**最终审计状态（2026-10-29 22:xx CST 复核）：**
+`final_audit.py --symmetric-only` 在沙箱内为 NOT READY（当前 4 项：120h 未到期、
+2h fill audit 仍包含修复前历史漏单、sandbox supervision、sandbox CLOB preflight）；
+非沙箱复跑两次因自动审批
+超时未完成。手工 `ps` 已确认 52/53 个 `.pids` 存活（`oos_watch` 正常结束），
+非沙箱 CLOB 探测拿到 HTTP 200 但响应慢；外部 supervision/CLOB 的最终证据
+仍未闭合，不能写成全部 PASS。`gate_watch` PID 15760 存活，LaunchAgent
+`com.polyweather.watchdog` 处于 running（PID 61459）。
 
 修复前审计已执行（历史证据）：
 
@@ -3495,7 +3497,7 @@ paper config、conclusion 与 supervision 全部 PASS。`gate_watch` PID 15760
 
 **验证（当前工作区）：**
 
-- `python3 -m pytest -q scripts`：**1108 passed**；
+- `python3 -m pytest -q scripts`：**1112 passed**；
 - `python3 -m compileall -q scripts`：通过；
 - `bash -n deploy/preflight.sh`：通过；
 - `git diff --check`：通过；
@@ -3534,3 +3536,24 @@ paper config、conclusion 与 supervision 全部 PASS。`gate_watch` PID 15760
 
 **当前决策：NO-GO。** 继续 paper/shadow，不上真钱、不上杠杆、不降低
 120h/30d/coverage/acceptance/maxDD 门槛；不 push。
+
+
+### 10. 2026-10-29 22:xx CST 追加收口
+
+- 数据采集：`recorder.snap_books()` 对不完整 book fetch fail-closed，
+  只要求未到期市场；已受控重启 recorder，旧残缺 snapshot 不再继续写入。
+  23:20/23:23 已成功写入 774/773 个完整 bucket，proxy 仍间歇超时。
+- 审计：`fill_audit` 修复按时间递减 `ahead` 的假阳性；`process_prints`
+  修复“已映射但无 time-eligible interval 的 late print 被永久丢弃”，改为
+  进入 pending 重试。10 分钟窗口 `flagged: none`；2 小时窗口仍会保留修复前
+  的历史漏单，不能回填。全量回归 **1112 passed**。
+- 回测口径：strict coverage 的 combined 改为 5K tickfix current；
+  realized combined 2x/4x 重算为 **+$1,597.05 / +$1,250.69**；
+  b15 s250 edge 修正为 **15.343c**；s300 maxDD 不低于 s250。
+- 清理：删除已退出进程的 `/private/tmp/pm_books_*`（首轮 377 个，后续
+  继续清理旧组）、43 个测试/编译临时目录和仓库缓存；保留 `_frozen`、
+  `_quarantine`、终态 gate、运行锁、当前 recorder（PID 22433）临时文件和
+  审计证据。
+- 当前仍 NO-GO：120h gate 未到期；proxy/CLOB 间歇超时；2h fill audit
+  仍含修复前历史漏单；live fill parity 未证明；非沙箱最终审计仍缺
+  supervision/CLOB 证据。

@@ -20448,6 +20448,10 @@ fill 作为晋级标准。完整材料见
 
 ## 562. `$5K` q-at-cap：merge 上升，但 total/edge 不稳，只留 watchlist（2026-10-28 11:4x CST）
 
+> **Historical note:** the baseline rows below predate the universe-tick
+> fix.  The current tickfix numbers are in §582; do not quote the
+> 1,324.15 / 1,021.47 baseline as the latest result.
+
 ### 562.1 单变量与输入
 
 目标地址的 q sleeve 也可能通过 held-NO 补腿回收更多资本。只改一个
@@ -21384,3 +21388,68 @@ ROI 0.593% / maxDD $91.75**。merge 的低回撤是真的，但单位 edge 只�
 旧的 +$4.39 降到 **+$1.42 / 0.034c**，方向不变但余量更薄；旧 payload
 已隔离。证据：`cheap_yes_execution_2026-10-28/`。
 证据：`data/research/end_horizon/merge_primary_2026-10-28/`。
+
+
+## 582. 2026-10-29 回测口径校正与数据采集 fail-closed
+
+### 582.1 最新 5K 回测数字
+
+以 `tickfix_2026-10-28/current` 的冻结 tape 重放为准（16/16 payload
+审计，0 errors），主候选 `b250_atcap3c`：
+
+| scope | queue | total | edge | fills | positive | worst last-mid DD |
+|---|---:|---:|---:|---:|---:|---:|
+| clean-six | 2x | +$1,322.50 | 6.939c | 640 | 5/6 | $427.42 |
+| clean-six | 4x | +$1,021.12 | 7.742c | 365 | 6/6 | $386.85 |
+| OOS b22+b23 | 2x | +$380.50 | 8.692c | 169 | 2/2 | $130.49 |
+| OOS b22+b23 | 4x | +$300.83 | 10.574c | 97 | 2/2 | $117.87 |
+
+low-only s250 2x：clean-six **+$1,035.84 / 10.716c / 6-of-6 /
+$187.64**；九窗 **+$1,379.30 / 10.591c / 9-of-9 / $189.90**。
+combined 九窗 2x **+$1,597.05 / 6.262c / 7-of-9 / $465.14**，
+4x **+$1,250.69 / 7.057c / 8-of-9 / $421.05**。b24 OOS 仍是
+combined 的负窗：2x **-$105.96**、4x **-$71.26**；low-only b24
+2x/4x 分别为 **+$161.17 / +$153.71**。
+
+### 582.2 口径修正
+
+- `strict_coverage_2026-10-29` 的 combined 旧值混用了 **7.5K** 回放；
+  已改为与 low-only 同为 **5K** 的 tickfix current：strict5 2x
+  **+$1,012.84 / 6.278c / 4-of-5**，strict4 2x
+  **+$621.42 / 4.746c / 3-of-4**；strict5/4 4x 为
+  **+$825.19 / 7.251c** 和 **+$648.84 / 6.434c**。
+- `realized_drawdown` 的 combined 2x 旧总收益是 tickfix 前的
+  **+$1,598.69**；同口径重算为 **+$1,597.05 / merge +$45.65 /
+  settle +$1,551.40**，worst-window realized maxDD 仍为
+  **$299.00 / 5.98%**。combined 4x 重算为 **+$1,250.69**，
+  worst-window realized maxDD **$247.95 / 4.96%**。
+- `sleeve_isolation` 的 b15 s250 edge 旧值 10.72c 是串行；按
+  `total=228.2439 / buy_sh=1487.6359` 应为 **15.343c**。s300 的
+  clean-six maxDD **$197.72** 高于 s250 的 **$187.64**，不能写成
+  低回撤优势。
+- 600s fresh-book coverage 的可复现值为 b15 **98.4%**、b16
+  **96.2%**、b19 **100%**、b20 **91.9%**、b21 **99.1%**；strict
+  选窗结果不变，但 README 不再把它们写成 100%。
+
+### 582.3 代码与运行态
+
+- `recorder.snap_books()` 现要求完整 book fetch（`strict=True`），并对
+  返回 token 集合做完整性检查；不完整时抛错、绝不写入残缺 snapshot。
+  已到期但仍在 universe 中等待结算的 bucket 不参与 book 完整性要求。
+- `fill_audit` 现按时间顺序递减 interval 的 `ahead`；此前用 state 的
+  最终队列深度回放早期 print，会把正确的零成交误报为“有 print 无 fill”。
+  `process_prints` 也改为：已映射但当时没有 time-eligible interval 的 late
+  print 进入 pending，等 quote 出现后重试，而不是永久标记 processed。
+  `fill_audit --window 600` 为 **flagged: none**；2h 窗口仍保留修复前的
+  历史漏单，不能回填。
+- 回归：**1112 passed**；compileall、preflight shell syntax、diff check
+  均通过。`final_audit --symmetric-only` 沙箱当前为 4 项：120h 未到期、
+  `fills`（2h 窗口仍包含修复前的历史漏单）、sandbox supervision、
+  sandbox CLOB；`fill_audit --window 600` 已为 flagged: none。非沙箱最终
+  审计仍因审批超时未完成，不能把外部 supervision/CLOB 写成已验证 PASS。
+- 2026-10-29 23:1x recorder 已受控重启到最新代码；23:20/23:23 已写入
+  **774/773** 个完整 bucket。proxy/CLOB 仍有间歇超时，strict 模式会
+  拒绝残缺 books，后续快照需等待下一次完整抓取。
+
+**决策不变：NO-GO。** low-only 是风险优先候选，combined 是绝对收益
+候选；历史回放不是前向证据，不上真钱、不上杠杆、不降低 120h/30d 门槛。

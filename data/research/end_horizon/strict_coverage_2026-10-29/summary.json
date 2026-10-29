@@ -1,6 +1,6 @@
 {
   "generated_cst": "2026-10-29T00:13:00+08:00",
-  "method": "recompute audited replay payloads; include fresh-book coverage >= 90%",
+  "method": "recompute audited 5K replay payloads; low-only from sleeve_isolation, combined from tickfix current; include fresh-book coverage >= 90%",
   "strict_windows": {
     "strict_5": ["b15", "b16", "b19", "b20", "b21"],
     "strict_4": ["b15", "b16", "b19", "b21"],
@@ -22,13 +22,13 @@
       "worst_window_maxdd": 379.72
     },
     "combined_b250_atcap3c": {
-      "fills": 552,
-      "buy_cost": 13080.19,
-      "buy_shares": 16295.69,
-      "total": 1032.07,
-      "edge_c": 6.333,
+      "fills": 532,
+      "buy_cost": 12952.07,
+      "buy_shares": 16132.92,
+      "total": 1012.84,
+      "edge_c": 6.278,
       "positive": "4/5",
-      "worst_window_maxdd": 1128.10
+      "worst_window_maxdd": 1114.38
     }
   },
   "strict_4_2x": {
@@ -42,13 +42,13 @@
       "worst_window_maxdd": 379.72
     },
     "combined_b250_atcap3c": {
-      "fills": 401,
-      "buy_cost": 10691.88,
-      "buy_shares": 13236.49,
-      "total": 644.29,
-      "edge_c": 4.868,
+      "fills": 389,
+      "buy_cost": 10584.43,
+      "buy_shares": 13092.76,
+      "total": 621.42,
+      "edge_c": 4.746,
       "positive": "3/4",
-      "worst_window_maxdd": 1128.10
+      "worst_window_maxdd": 1114.38
     }
   },
   "strict_4x": {
@@ -60,10 +60,10 @@
       "positive": "5/5 and 4/4"
     },
     "combined_b250_atcap3c": {
-      "strict_5_total": 854.52,
-      "strict_5_edge_c": 7.387,
-      "strict_4_total": 676.48,
-      "strict_4_edge_c": 6.602,
+      "strict_5_total": 825.19,
+      "strict_5_edge_c": 7.251,
+      "strict_4_total": 648.84,
+      "strict_4_edge_c": 6.434,
       "positive": "5/5 and 4/4"
     }
   },

@@ -43,6 +43,27 @@ def test_unmapped_print_is_retried_after_asset_index_update(monkeypatch):
     assert len(st['processed_prints']) == 1
 
 
+def test_print_without_active_interval_is_retried(monkeypatch):
+    old = dict(shadow.CFG)
+    monkeypatch.setattr(shadow, 'CFG', dict(old, queue=False,
+                                            max_exposure=1e9))
+    st = _state({'yes1': ('c1', 'yes')})
+    st['intervals'] = [dict(cond='c1', leg='no', price=0.90, size=10.0,
+                            remaining=10.0, t0=200, t1=300)]
+    p = dict(ts=150, side='BUY', asset='yes1', price=0.10, size=6.0)
+
+    assert shadow.process_prints([p], st, io.StringIO(), now=150) == []
+    assert st['processed_prints'] == []
+    assert len(st['pending_prints']) == 1
+
+    st['intervals'] = [dict(cond='c1', leg='no', price=0.90, size=10.0,
+                            remaining=10.0, t0=100, t1=200)]
+    fills = shadow.process_prints([], st, io.StringIO(), now=160)
+    assert len(fills) == 1, fills
+    assert fills[0]['size'] == 6.0
+    assert st['pending_prints'] == []
+
+
 def test_pending_print_expires_without_fill(monkeypatch):
     old = dict(shadow.CFG)
     monkeypatch.setattr(shadow, 'CFG', dict(old, queue=False,

@@ -134,6 +134,20 @@ def test_dedupe_prevents_gt_trades_double_count():
     assert fa.count_expected(iv, [p, dict(p)], amap) == 0
 
 
+def test_count_expected_consumes_ahead_across_prints():
+    # The state stores the queue depth after all processed prints.  Replaying
+    # the same final depth for every print double-counts queue consumption and
+    # turns a correct zero fill into a false audit alarm.
+    iv = [dict(cond='c1', leg='yes', price=0.30, t0=100, t1=200,
+               ahead=10.0, remaining=250.0)]
+    amap = {'y1': ('c1', 'yes')}
+    prints = [
+        dict(ts=150, asset='y1', side='SELL', price=0.30, size=5.25),
+        dict(ts=151, asset='y1', side='SELL', price=0.30, size=5.25),
+    ]
+    assert fa.count_expected(iv, prints, amap) == 1
+
+
 def test_live_gate_profile_is_in_expected_vs_booked_arms():
     # final_audit expects the actual b250_atcap3c profile to appear in this
     # producer's output; a missing arm must be a hard configuration failure.

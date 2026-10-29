@@ -26,8 +26,9 @@ and OOS at 2x/4x.  All 16 payloads pass `audit_replay.py` with 0 errors.
 | OOS 2x | +$380.50 | 8.692c | 169 | +$6.56 | +$373.95 | 2/2 | $130.49 |
 | OOS 4x | +$300.83 | 10.574c | 97 | +$3.55 | +$297.28 | 2/2 | $117.87 |
 
-The old clean-six numbers (+$1,324.15 / +$1,021.47) differ only in b15 and are
-pre-tickfix historical evidence.  OOS is unchanged.
+The old clean-six numbers (+$1,324.15 / +$1,021.47) are pre-tickfix historical
+evidence.  Besides b15, 4x also changes b21 (+$27.8852 / 52 fills to
++$28.0652 / 49 fills); OOS is unchanged.
 
 Read-only paper/live parity after the fix is
 `paper_live_parity_atcap_tickfix.json`: 7/7 quote rows exact, 7/7 kept exact,

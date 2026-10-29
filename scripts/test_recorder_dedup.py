@@ -4,6 +4,7 @@ import io
 import json
 import os
 import sys
+import pytest
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -147,6 +148,50 @@ def test_snap_books_rejects_crossed_and_nonfinite(monkeypatch):
     nan['Y']['bids'][0]['price'] = 'nan'
     monkeypatch.setattr(recorder, 'books', lambda *a, **k: nan)
     assert recorder.snap_books(uni, io.StringIO()) == 0
+
+
+def test_snap_books_ignores_expired_markets(monkeypatch):
+    uni = [
+        dict(conditionId='ACTIVE', yes='Y', no='N', slug='active',
+             tick=0.001, end='2999-01-01T00:00:00Z'),
+        dict(conditionId='EXPIRED', yes='Y2', no='N2', slug='expired',
+             tick=0.001, end='2000-01-01T00:00:00Z'),
+    ]
+    seen = []
+
+    def fake_books(toks, **kwargs):
+        seen.extend(toks)
+        return {
+            'Y': {'bids': [dict(price='0.10', size='10')],
+                  'asks': [dict(price='0.20', size='10')]},
+            'N': {'bids': [dict(price='0.80', size='10')],
+                  'asks': [dict(price='0.90', size='10')]},
+        }
+
+    monkeypatch.setattr(recorder, 'books', fake_books)
+    fh = io.StringIO()
+    assert recorder.snap_books(uni, fh) == 1
+    assert set(seen) == {'Y', 'N'}
+    assert json.loads(fh.getvalue())['cond'] == 'ACTIVE'
+
+
+def test_snap_books_fails_closed_on_incomplete_fetch(monkeypatch):
+    uni = [dict(conditionId='C1', yes='Y', no='N', slug='s', tick=0.001)]
+    calls = {}
+
+    def partial_books(_toks, **kwargs):
+        calls.update(kwargs)
+        return {
+            'Y': {'bids': [dict(price='0.10', size='10')],
+                  'asks': [dict(price='0.20', size='10')]},
+        }
+
+    monkeypatch.setattr(recorder, 'books', partial_books)
+    fh = io.StringIO()
+    with pytest.raises(RuntimeError, match='incomplete'):
+        recorder.snap_books(uni, fh)
+    assert calls.get('strict') is True
+    assert fh.getvalue() == ''
 
 
 if __name__ == '__main__':

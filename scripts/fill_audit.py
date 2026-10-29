@@ -183,6 +183,7 @@ def _consume_expected(intervals, print_row, side):
         ahead = max(0.0, float(iv.get('ahead') or 0.0))
         if ahead > 0:
             eaten = min(left, ahead)
+            iv['ahead'] = ahead - eaten
             left -= eaten
             used += eaten
         if left <= eps:

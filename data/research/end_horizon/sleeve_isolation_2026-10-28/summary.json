@@ -12,7 +12,7 @@
     "combined": {"fills": 640, "buy_cost": 15303.45, "buy_sh": 19058.34, "total": 1322.5, "edge_c": 6.939, "merge_pnl": 37.04, "settle_pnl": 1285.47, "positive_windows": 5, "worst_maxdd": 427.42}
   },
   "low_only_dose_b15_2x": {
-    "s250": {"total": 228.24, "edge_c": 10.72, "fills": 29, "maxdd": 55.75},
+    "s250": {"total": 228.24, "edge_c": 15.343, "fills": 29, "maxdd": 55.75},
     "s300": {"total": 233.24, "edge_c": 15.347, "fills": 30, "maxdd": 58.11},
     "s400": {"total": 208.77, "edge_c": 14.93, "fills": 30, "maxdd": 52.82},
     "s500": {"total": 193.98, "edge_c": 14.658, "fills": 26, "maxdd": 48.56},

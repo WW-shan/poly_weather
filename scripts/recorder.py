@@ -188,7 +188,15 @@ def snap_books(uni, fh, budget=None, workers=1, state=None):
     to books() as ``stale_first`` so a budgeted pass always starts with the
     least recently covered chunk (10-19: a slow chunk starved 512 minutes).
     """
-    toks = [t for r in uni for t in (r['yes'], r['no'])]
+    now = time.time()
+    # `merge_universe` deliberately keeps recently ended markets for
+    # settlement, but CLOB no longer returns their books.  They are not part
+    # of a live book snapshot; including them would make every complete fetch
+    # look partial forever.
+    active_uni = [r for r in uni
+                  if not r.get('end') or parse_end(r['end']) == 0
+                  or parse_end(r['end']) > now]
+    toks = [t for r in active_uni for t in (r['yes'], r['no'])]
     seen = None
     if state is not None:
         seen = state.setdefault('book_seen', {})
@@ -198,9 +206,15 @@ def snap_books(uni, fh, budget=None, workers=1, state=None):
             keep = set(toks)
             state['book_seen'] = seen = {k: v for k, v in seen.items() if k in keep}
     bk = books(toks, budget=budget, workers=workers, stale_first=seen,
-               touch_stale=True)
+               touch_stale=True, strict=True)
+    expected = set(toks)
+    missing = expected - set(bk)
+    if missing:
+        raise RuntimeError(
+            f'book snapshot incomplete: {len(expected) - len(missing)}/'
+            f'{len(expected)} tokens returned')
     ts = int(time.time()); n = 0
-    for r in uni:
+    for r in active_uni:
         by, bn = bk.get(r['yes']), bk.get(r['no'])
         if not by or not bn: continue
         # Mark the tokens as fetched even when one side has no bids/asks: such

@@ -1109,21 +1109,33 @@ def process_prints(prints, st, events_fh, now):
         if (pkey in done
                 or (ts <= legacy_cutoff and (ts, cond) in legacy_done)):
             continue
-        done.add(pkey)
         other = 'no' if leg == 'yes' else 'yes'
         r = inv_of(cond)
         if side == 'SELL':
-            cands = by_cond_leg.get((cond, leg), [])
+            candidates = by_cond_leg.get((cond, leg), [])
             # Quote intervals are half-open [t0, t1).  A replacement closes
             # the old interval at the same second that the new one opens; an
             # inclusive end made one print fill both copies (2026-10-24 HK
             # 33C: 25 shares booked twice at t1=t0=1792802030).
-            cands = [iv for iv in cands if iv['t0'] <= ts and (iv['t1'] is None or ts < iv['t1'])
-                     and pmin <= iv['price'] + 1e-9]
+            time_cands = [iv for iv in candidates
+                          if iv['t0'] <= ts and (iv['t1'] is None or ts < iv['t1'])]
+            cands = [iv for iv in time_cands if pmin <= iv['price'] + 1e-9]
         else:
-            cands = by_cond_leg.get((cond, other), [])
-            cands = [iv for iv in cands if iv['t0'] <= ts and (iv['t1'] is None or ts < iv['t1'])
-                     and iv['price'] >= (1 - pmax) - 1e-9]
+            candidates = by_cond_leg.get((cond, other), [])
+            time_cands = [iv for iv in candidates
+                          if iv['t0'] <= ts and (iv['t1'] is None or ts < iv['t1'])]
+            cands = [iv for iv in time_cands if iv['price'] >= (1 - pmax) - 1e-9]
+        # A late print can arrive before the matching interval is visible in
+        # this process's state snapshot.  Do not mark it processed when no
+        # time-eligible interval exists for a condition the desk is quoting;
+        # retry it on a later cycle instead.
+        if not time_cands:
+            if any(iv.get('cond') == cond for iv in st['intervals']):
+                unresolved.append(p)
+            else:
+                done.add(pkey)
+            continue
+        done.add(pkey)
         cands = [iv for iv in cands if cap_ok(r, iv['leg'], iv['price'])]
         if not cands: continue
         # A taker sweep hits the most attractive resting bid first: highest

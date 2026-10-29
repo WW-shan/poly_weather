@@ -33,7 +33,8 @@ not a curve that stitches windows together after the fact.
 |---|---:|---:|---:|---:|---:|---:|---:|
 | low-only s250, 5K, 2x | 9 | +$1,379.30 | +$23.99 | +$1,355.31 | 60 / 10 | -$663.57 | 0 / 9 |
 | low-only s250, 5K, 4x | 9 | +$1,225.95 | +$18.20 | +$1,207.75 | 47 / 6 | -$288.66 | 0 / 9 |
-| combined b250, 5K, 2x | 9 | +$1,598.69 | +$44.77 | +$1,553.92 | 278 / 40 | -$1,761.41 | 2 / 9 |
+| combined b250, 5K, 2x | 9 | +$1,597.05 | +$45.65 | +$1,551.40 | 278 / 40 | -$1,761.41 | 2 / 9 |
+| combined b250, 5K, 4x | 9 | +$1,250.69 | +$28.08 | +$1,222.61 | 196 / 20 | -$1,166.40 | 1 / 9 |
 | 1K q25/low20, all-eight, 2x | 8 | +$462.05 | +$29.04 | +$433.01 | 245 / 36 | -$356.81 | 1 / 8 |
 | 1K q25/low20, clean-six, 2x | 6 | +$385.04 | +$23.83 | +$361.21 | 194 / 28 | -$280.62 | 1 / 6 |
 | 1K q25/low20, OOS b22+b23, 2x | 2 | +$77.01 | +$5.21 | +$71.80 | 51 / 8 | -$76.19 | 0 / 2 |
@@ -44,36 +45,44 @@ not a curve that stitches windows together after the fact.
 | low-only s250, 5K, 2x | **$200.00 (4.00%)** | $200.00 | $99.39 (1.99%) | $99.39 | $200.00 |
 | low-only s250, 5K, 4x | **$116.47 (2.33%)** | $116.47 | $27.95 (0.56%) | $31.08 | $116.47 |
 | combined b250, 5K, 2x | **$299.00 (5.98%)** | $299.00 | $296.95 (5.94%) | $299.00 | $256.05 |
+| combined b250, 5K, 4x | **$247.95 (4.96%)** | $247.95 | $247.03 (4.94%) | $247.95 | $271.99 |
 | 1K q25/low20, all-eight, 2x | **$57.20 (5.72%)** | $57.20 | $45.45 (4.55%) | $47.45 | $86.41 |
 | 1K q25/low20, clean-six, 2x | **$57.20 (5.72%)** | $57.20 | $45.45 (4.55%) | $47.45 | $86.53 |
 | 1K q25/low20, OOS b22+b23, 2x | **$35.92 (3.59%)** | $35.92 | $27.60 (2.76%) | $32.69 | $51.84 |
 | 1K q25/low20, OOS b22+b23, 4x | **$32.91 (3.29%)** | $32.91 | $26.31 (2.63%) | $28.27 | $32.91 |
 
-The low-only sample contains **10 losing settled markets** and the combined
-sample contains **40 losing settled markets**.  A losing market reduces
-realized P&L by its full residual cost when its NO side loses.  For example,
-the largest low-only settlement loss is `-$200.00`, not zero and not ignored.
+The low-only sample contains **10 losing settled markets**; the combined 2x
+sample contains **40** and the combined 4x sample contains **20**.  A losing
+market reduces realized P&L by its full residual cost when its NO side loses.
+For example, the largest low-only settlement loss is `-$200.00`, not zero and
+not ignored.
 
 The 1K clean-six headline is **$57.20 / 5.72%** in its worst single window.
 That window also went **$45.45** below its starting cash before finishing at
 `-$25.50`; it is not a no-loss profile.  The previous **8.65%** figure was the
 stitched event path and is withdrawn as a risk headline.  OOS 2x is
 **$35.92 / 3.59%** worst-window; OOS 4x is **$32.91 / 3.29%** and has one
-negative window.  The combined 5K profile is **$299.00 / 5.98%**, not the
-lower stitched `$256.05`.  The low-only profile's worst window is
+negative window.  The combined 5K 2x profile is **$299.00 / 5.98%**, not the lower stitched
+`$256.05`; combined 4x is **$247.95 / 4.96%** (stitched `$271.99`).  The
+low-only profile's worst window is
 **$200.00 / 4.00%** and its within-window loss vs start is **$99.39**; it is
 lower-risk in this sample, not risk-free.
 
 ## Verification
 
-- All 9 low-only 2x payloads, all 9 low-only 4x payloads, the combined 2x
-  set, and the 1K sets reproduce `realized_total`, `merge_pnl`, `settle_pnl`,
+- All 9 low-only 2x/4x payloads, the combined 2x/4x tickfix sets, and the 1K
+  sets reproduce `realized_total`, `merge_pnl`, `settle_pnl`,
   `unresolved_cost`, and settlement coverage from their payload summaries.
+  The combined corrected outputs are
+  `realized_drawdown_combined_2x_tickfix_2026-10-29.json` and
+  `realized_drawdown_combined_4x_tickfix_2026-10-29.json`.
 - The four new extreme fields in `aggregate_results` are computed directly
   from per-window results; a regression test proves a stitched drawdown cannot
   hide a worse independent window.
 - `audit_all_core.json` covers the core payloads **30/30, 0 errors**; the b24
-  supplemental payloads are **2/2, 0 errors**.
+  supplemental payloads are **2/2, 0 errors**, and the previously missing
+  combined b24 4x payload is now **1/1, 0 errors**
+  (`audit_b24_combined_4x.json`).
 - Fresh Gamma/cache/time/replay cross-check: **8,416 conditions, 0 errors**.
   The 8,408-condition frozen set plus four b23 supplement conditions and four
   b24 fill conditions all have definite winners and agree across Gamma,

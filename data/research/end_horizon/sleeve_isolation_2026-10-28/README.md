@@ -3,7 +3,8 @@
 > **2026-10-29 correction:** every `maxDD` column below is a mark-to-market
 > drawdown, not a settlement-realized cash drawdown.  The corrected worst
 > independently funded windows are low-only 2x **$200.00 / 4.00% of $5K**,
-> low-only 4x **$116.47 / 2.33%**, and combined 5K 2x **$299.00 / 5.98%**.
+> low-only 4x **$116.47 / 2.33%**, combined 5K 2x **$299.00 / 5.98%**,
+> and combined 5K 4x **$247.95 / 4.96%**.
 > The combined `$256.05 / 5.12%` figure is the lower stitched event-path
 > diagnostic, not a single-window risk headline.  The low-only path includes
 > 10 losing settled markets and the combined path includes 40.  See
@@ -47,13 +48,14 @@ b15 only, 2x:
 
 | low size | total | edge/share | fills | maxDD |
 |---:|---:|---:|---:|---:|
-| 250 | +$228.24 | 10.72c | 29 | $55.75 |
+| 250 | +$228.24 | 15.34c | 29 | $55.75 |
 | 300 | +$233.24 | 15.35c | 30 | $58.11 |
 | 400 | +$208.77 | 14.93c | 30 | $52.82 |
 | 500 | +$193.98 | 14.66c | 26 | $48.56 |
 
 Clean-six s300 is **+$1,016.42 / 10.335c / 6-of-6 / maxDD $197.72**, below
-s250 on total, edge and drawdown.  s250 is the selected low-only dose;
+s250 on total and unit edge, but **above** s250's $187.64 mark-to-market
+drawdown.  s250 is the selected low-only dose;
 s400/500 are rejected.
 
 ## 4x queue stress

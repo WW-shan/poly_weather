@@ -1,0 +1,42 @@
+[
+ {
+  "path": "data/research/end_horizon/sleeve_isolation_2026-10-28/b24_combined_base_4x.json",
+  "errors": [],
+  "rebuilt": {
+   "fills": 57,
+   "buy_sh": 1689.3015019999998,
+   "buy_cost": 1412.9459943990005,
+   "realized": -71.26430639899989,
+   "merge_pnl": 0.9165250607691018,
+   "settle_pnl": -72.180831459769,
+   "residual_cost": 1386.862519459769,
+   "settled_cost": 1386.862519459769,
+   "mark_pnl": 0.0,
+   "stale_mark_pnl": 0.0,
+   "unknown_cost": 0.0,
+   "max_inv": 1386.862519459769,
+   "max_event": 279.49938225999995,
+   "cash": 4928.735693600999,
+   "equity": {
+    "cash": 4928.735693601004,
+    "peak": 3.1649166799996067,
+    "maxdd": 571.4601600789965,
+    "min_eq": -568.295243398997,
+    "peak_last_mid": 3.1649166799996067,
+    "maxdd_last_mid": 421.0450061179963,
+    "min_eq_last_mid": -417.88008943799673,
+    "peak_cost": 0.9165250607720736,
+    "maxdd_cost": 72.18083145976834,
+    "min_eq_cost": -71.26430639899627,
+    "fresh_book_coverage_min": 0.0,
+    "fresh_book_coverage_avg": 0.9917182470555265,
+    "fresh_book_coverage_end": 1.0,
+    "eq_end_last_mid": -71.26430639899627,
+    "eq_end_cost": -71.26430639899627,
+    "stale_book_cost_max": 1386.862519459769,
+    "nobook_book_cost_max": 0.0,
+    "eq_mkt_end": -71.26430639899989
+   }
+  }
+ }
+]
