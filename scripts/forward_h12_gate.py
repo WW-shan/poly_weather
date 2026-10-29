@@ -96,6 +96,7 @@ def band_cmd(state_dir, first, out_json):
 
 ROW_RE = re.compile(
     r'\s(\d+(?:\.\d+)?%)\s+(PASS|FAIL:\S+)'
+    r'(?:\s+\[dd=[^\]]+\])?'
     r'(?:\s+(PASS|FAIL:\S+|LT_WAIT \([^)]*\)))?\s*$')
 
 

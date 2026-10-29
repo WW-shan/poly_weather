@@ -107,6 +107,32 @@ def test_verdict_parser_distinguishes_pass_and_fail():
     print('h12 gate verdict parsing              : OK')
 
 
+def test_verdict_parser_accepts_carry_gate_drawdown_suffix():
+    row = ('shadow_h12j100_8095      125.6    830   13,193   0.51   0.38'
+           '    66.96  -242.18   2,561  368.75   1,872  95.1%  FAIL:equnit'
+           ' [dd=realized_cash]')
+    assert g.verdict_from_output(row, 'shadow_h12j100_8095', '120h') == 'FAIL:equnit'
+
+
+def test_verdict_parser_accepts_pass_with_drawdown_suffix():
+    row = ('shadow_arm  134.8  250  2500  1.20  3.90  975.00  975.00'
+           '  1000  1.00  0  100.0%  PASS [dd=realized_cash]')
+    assert g.verdict_from_output(row, 'shadow_arm', '120h') == 'PASS'
+
+
+def test_verdict_parser_accepts_second_verdict_after_drawdown_suffix():
+    row = ('shadow_arm  720.0  250  2500  0.20  0.40  100.00  100.00'
+           '  1000  1.00  0  100.0%  FAIL:unit [dd=realized_cash]  FAIL:event')
+    assert g.verdict_from_output(row, 'shadow_arm', '120h') == 'FAIL:unit'
+
+
+def test_verdict_parser_accepts_longterm_wait_after_drawdown_suffix():
+    row = ('shadow_arm  134.8  250  2500  1.20  3.90  975.00  975.00'
+           '  1000  1.00  0  100.0%  PASS [dd=realized_cash]'
+           '  LT_WAIT (5.0/30d)')
+    assert g.verdict_from_output(row, 'shadow_arm', '120h') == 'PASS'
+
+
 def test_band_command_uses_official_start():
     cmd = g.band_cmd('data/shadow_x', '2026-10-24T02:09:43Z',
                      'data/out/x_120h_bands.json')
