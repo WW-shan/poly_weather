@@ -82,6 +82,100 @@ minimum behavior to implement before using deltas for orders:
 4. fail closed if recovery does not complete;
 5. never let a stale book drive a cancel/replace decision.
 
+### spork30 five-minute maker: the strongest recent execution reference
+
+[`0xbrutusdev/polymarket-5min-crypto-trading-bot`](https://github.com/0xbrutusdev/polymarket-5min-crypto-trading-bot),
+no license declared.  We inspected commit `b63e299` (2026-10-23); it contains
+about 8.5k lines of Python and 147 test functions, so it is more useful than
+the usual README-only "HFT bot".
+
+Verified in source and tests:
+
+- a one-second strategy loop, but all SPLIT/MERGE/REDEEM calls run on a
+  separate serialized `ChainWorker`; the loop keeps quoting while a relayer
+  transaction is pending;
+- a failed chain transaction marks that market failed, and later transactions
+  queued for the same market are skipped rather than racing a REDEEM behind a
+  failed MERGE;
+- fills are reconciled from cumulative `size_matched`; a fill that arrives
+  after a cancel was requested is still booked, and an order whose state cannot
+  be read after five attempts is cancelled and reconciled instead of being
+  treated as success;
+- the user WebSocket is a wake-up hint.  REST order reads remain authoritative,
+  with slower polling when the feed is healthy and full polling when it is not;
+- resolution readiness is checked against the on-chain CTF
+  `payoutDenominator`, because the venue's `winner` flag can lag;
+- preflight checks that the signing key owns the deposit wallet and that the
+  funder has enough collateral before a split is sent;
+- explicit tests cover late fills on cancelled orders, chain failure ordering,
+  stale/missing books, partial fills, restart state and shutdown cancellation.
+
+Adoption: use its failure semantics as a test oracle, especially "unknown is
+not failed" and "a later chain action must not run after an earlier one on the
+same condition failed".  Do not copy code because there is no license.  Do not
+change the weather desk to a one-second asynchronous architecture now: the
+strategy holds for hours, and an async chain worker would change paper/live
+ordering before real-wallet latency has been measured.  Revisit only after the
+real 1K test shows chain confirmation is blocking quote maintenance.
+
+### Official CLOB v2 CLI and unified SDK
+
+[`Polymarket/polymarket-cli`](https://github.com/Polymarket/polymarket-cli),
+Rust, official, commit `9b18b5f` (2026-05-26).  It exposes CLOB v2 order,
+cancel, trade, balance and CTF split/merge/redeem commands with JSON output.
+Its README explicitly calls it early experimental software, not a trading
+strategy or a production bot.
+
+Adoption: keep it as an independent, read-only/manual operator check for the
+same wallet and condition ids.  Do not put it in the live execution path.
+
+The older [`Polymarket/py-builder-relayer-client`](https://github.com/Polymarket/py-builder-relayer-client)
+and `real-time-data-client` now carry prominent deprecation notices pointing
+to the unified SDK.  This confirms that staying on `polymarket-client==0.14.0`
+is the right direction.  In that SDK:
+
+- a gasless transaction handle's `wait()` returns only a terminal outcome,
+  raises `TransactionFailedError` for a terminal revert, and raises
+  `TimeoutError` when polling expires;
+- a confirmed outcome without a transaction hash raises
+  `UnexpectedResponseError`, so it cannot be treated as settled;
+- order-fill settlement polls account trades and only reaches a result when
+  every trade is `CONFIRMED` or `FAILED`.
+
+The live desk now mirrors those distinctions.  An ambiguous SELL submission is
+recorded as `sell_pending`, never `sell_failed`; a terminal on-chain SELL
+failure is recorded as `sell_settlement_failed`, not as still pending.
+
+### GhostGuard: on-chain fill verification
+
+[`OrderBookTrade/GhostGuard`](https://github.com/OrderBookTrade/GhostGuard),
+MIT, commit `19b33b2` (2026-05-01).  It polls `eth_getTransactionReceipt` for a
+CLOB fill transaction and classifies `status=1` as real, `status=0` as a ghost
+fill, and no receipt before the deadline as unknown.  Its own `defense.rs`
+states that automatic cancel/blacklist defence is still a TODO, so it is a
+detector, not a complete protection layer.
+
+Adoption: no sidecar dependency.  The useful invariant is already in the live
+desk: a trade is booked only after the SDK reports terminal `CONFIRMED`, and
+`MATCHED`/`MINED`/`RETRYING` rows only trigger protective cancellation.  If a
+real ghost fill ever appears in wallet evidence, the audit trail will show a
+trade that never became `CONFIRMED`; at that point an RPC receipt check can be
+added as a separate read-only verifier.
+
+### Official poly-market-maker: official is not the same as current
+
+[`Polymarket/poly-market-maker`](https://github.com/Polymarket/poly-market-maker),
+MIT, is an official keeper, but its last code commit is from 2024-03-11.  Open
+issues include unsupported proxy/deposit wallets, a refresh thread that can die
+on an API error, and dependency breakage.  It should not be used as a live
+execution reference.
+
+The bands/AMM strategy documents are still useful conceptually: buy and sell
+orders on complementary outcomes are equivalent liquidity, and inventory
+bands can express a maximum net exposure.  We will only adopt such a change
+after replaying it against this desk's settled cohort; the current weather
+strategy is deliberately simpler and already has its own pair/merge lifecycle.
+
 ### polymm: real-money market-making post-mortem
 
 [`kachence/polymm`](https://github.com/kachence/polymm), MIT.  The author
@@ -184,6 +278,17 @@ treat a positive markout or a last-trade backtest as proof of fillability.
   the README claims a complete market maker, but `merge_positions` logs
   "would execute here" and returns `True`; it uses the older
   `py-clob-client` and has no live lifecycle tests.
+- [`HarrierOnChain/Prediction-Markets-Trading-Bot-Toolkits`](https://github.com/HarrierOnChain/Prediction-Markets-Trading-Bot-Toolkits):
+  high star count and a polished "one execution core" README, but the source
+  says only copy trading is production-ready and the other strategies are
+  `run(cfg)` stubs.  Not evidence of a complete live lifecycle.
+- [`NagiPoly/poly-maker`](https://github.com/NagiPoly/poly-maker): the
+  repository contains a README and a screenshot, not a live order path.
+- [`suislanchez/polymarket-kalshi-weather-bot`](https://github.com/suislanchez/polymarket-kalshi-weather-bot):
+  a popular weather dashboard/bot repository, but the last code commit is from
+  2026-03-01 and there are no tests.  Its validation document checks that APIs
+  answer; it does not prove executable fills, partial fills, merge/redeem or
+  wallet reconciliation.
 - repositories that only print signals, backtest last-trade prices, or have a
   "live" mode without cancel/partial-fill/reconnect/redeem evidence are not
   suitable references for this desk.
@@ -205,4 +310,16 @@ treat a positive markout or a last-trade backtest as proof of fillability.
 6. Do not adopt a weather price band, city filter or forecast feature solely
    because another repository reports it.  Re-run it against this repository's
    point-in-time data and settled cohort.
+7. Keep the 30-second synchronous execution loop and official Python SDK.
+   Add a chain worker only if measured live latency blocks quote maintenance;
+   do not rewrite in Rust or WebSocket-delta mode for weather markets.
+8. Use `spork30`'s lifecycle tests as a regression checklist: late fills,
+   cumulative partial fills, cancel confirmation, chain-action ordering,
+   restart recovery, and shutdown cancellation.  Do not copy unlicensed code.
+9. If real wallet tests show redeems racing a lagging resolution API, add a
+   read-only on-chain `payoutDenominator` readiness check.  Do not replace
+   settlement accounting with a mark or last-trade price.
+10. Keep external CLIs and detectors out of the live path.  They may be used
+    for manual cross-checks after a real position exists, but our own ledger,
+    REST trade reconciliation and fail-closed guards remain authoritative.
 
