@@ -83,6 +83,26 @@ def test_maker_trade_uses_only_own_wallet_slice():
     assert own['raw_side'] == 'SELL' and float(own['raw_size']) == 20.0
 
 
+def test_maker_trade_records_per_order_matched_amounts():
+    wallet = '0x' + 'c' * 40
+    trade = dict(
+        id='t-maker-two', condition_id='0xc', asset_id='YES',
+        outcome='Yes', trader_side='MAKER', side='BUY', price='0.50',
+        size='20', status='CONFIRMED', matched_at=100,
+        maker_orders=[
+            dict(order_id='o1', asset_id='NO', outcome='No',
+                 maker_address=wallet, owner=wallet, side='BUY',
+                 price='0.49', matched_amount='2', fee_rate_bps='0'),
+            dict(order_id='o2', asset_id='NO', outcome='No',
+                 maker_address=wallet, owner=wallet, side='BUY',
+                 price='0.49', matched_amount='3', fee_rate_bps='0'),
+        ])
+
+    own = ll.attribute_own_fill(trade, wallet)
+
+    assert own['maker_order_amounts'] == {'o1': 2.0, 'o2': 3.0}
+
+
 def test_maker_trade_uses_own_outcome_even_when_taker_is_on_the_other_token():
     wallet = '0x' + 'c' * 40
     trade = dict(
@@ -995,6 +1015,38 @@ def test_flatten_reports_unsellable_dust_without_false_failure():
         assert any('dust below' in warning for warning in result['warnings'])
 
 
+def test_open_sell_settlements_tracks_pending_until_terminal_event():
+    with tempfile.TemporaryDirectory() as td:
+        ledger = ll.LiveLedger(os.path.join(td, 'ledger.jsonl'),
+                               wallet='0xw', profile='p')
+        ledger.record_transaction(
+            'sell_settlement_pending', condition_id='0xc', amount=10,
+            cycle=1, error='not confirmed', extra={'order_id': 'o1'})
+
+        pending = ll.open_sell_settlements(ledger)
+        assert len(pending) == 1, pending
+        assert pending[0]['extra']['order_id'] == 'o1'
+
+        ledger.record_transaction(
+            'sell_settled', condition_id='0xc', tx_hash='0xt', amount=10,
+            cycle=2, extra={'order_id': 'o1'})
+        assert ll.open_sell_settlements(ledger) == []
+
+
+def test_open_fill_signal_guards_clears_on_explicit_clear_event():
+    with tempfile.TemporaryDirectory() as td:
+        ledger = ll.LiveLedger(os.path.join(td, 'ledger.jsonl'),
+                               wallet='0xw', profile='p')
+        signal = dict(kind='order', signal_id='o1', asset_id='T1',
+                      side='BUY', size=5, price=0.8, status='MATCHED')
+        ledger.append('fill_signal_guard', dict(signals=[signal]), cycle=1)
+        assert ll.open_fill_signal_guards(ledger) == [signal]
+
+        ledger.append('fill_signal_guard_cleared', dict(signals=[signal]),
+                      cycle=2)
+        assert ll.open_fill_signal_guards(ledger) == []
+
+
 def test_flatten_does_not_report_success_when_sell_settlement_is_pending():
     class PendingSettlementClient(_FlattenClient):
         def wait_for_order_fill_settlement(self, order, *, timeout_s=60.0):
@@ -1070,6 +1122,129 @@ def test_flatten_cleans_up_a_sell_whose_submission_outcome_is_unknown():
         assert not ledger.events('sell_failed')
         assert result['pending'][0]['asset_id'] == 'T1'
         assert any('outcome unknown' in error for error in result['errors'])
+
+
+def test_flatten_cleans_up_ambiguous_sell_when_submission_ledger_write_fails():
+    class BadPendingLedger(ll.LiveLedger):
+        def record_transaction(self, kind, *args, **kwargs):
+            if kind == 'sell_pending':
+                raise OSError('ledger disk full')
+            return super().record_transaction(kind, *args, **kwargs)
+
+    class UnknownSellClient(_FlattenClient):
+        def place_market_order(self, **kw):
+            self.calls.append(('sell', kw))
+            self.open_orders.append(_Order(
+                oid='ambiguous-sell', condition_id='0xc', asset_id='T1'))
+            raise TimeoutError('response lost after submit')
+
+    with tempfile.TemporaryDirectory() as td:
+        ledger = BadPendingLedger(os.path.join(td, 'ledger.jsonl'),
+                                  wallet='0xw', profile='p')
+        positions = [dict(asset_id='T1', condition_id='0xc', outcome='No',
+                          current_size=10, avg_price=0.8)]
+        client = UnknownSellClient(positions)
+
+        result = live.flatten_positions(
+            client, conditions=['0xc'], dry=False, slippage=0.02,
+            ledger=ledger, cycle=1, state={})
+
+        assert result['ok'] is False
+        assert not client.open_orders
+        assert any(call[0] == 'cancel' and 'ambiguous-sell' in call[1]
+                   for call in client.calls), client.calls
+        assert any('outcome unknown' in error for error in result['errors'])
+
+
+def test_flatten_cleans_up_accepted_sell_when_result_ledger_write_fails():
+    class BadResultLedger(ll.LiveLedger):
+        def record_order_result(self, intent, response, *, cycle=None):
+            raise OSError('ledger disk full')
+
+    class AcceptedSellClient(_FlattenClient):
+        def place_market_order(self, **kw):
+            self.calls.append(('sell', kw))
+            self.open_orders.append(_Order(
+                oid='accepted-sell', condition_id='0xc', asset_id='T1'))
+            return _Accepted('accepted-sell', ('tr1',), ('0xsubmitted',))
+
+    with tempfile.TemporaryDirectory() as td:
+        ledger = BadResultLedger(os.path.join(td, 'ledger.jsonl'),
+                                 wallet='0xw', profile='p')
+        positions = [dict(asset_id='T1', condition_id='0xc', outcome='No',
+                          current_size=10, avg_price=0.8)]
+        client = AcceptedSellClient(positions)
+
+        result = live.flatten_positions(
+            client, conditions=['0xc'], dry=False, slippage=0.02,
+            ledger=ledger, cycle=1, state={})
+
+        assert result['ok'] is False
+        assert not client.open_orders
+        assert any(call[0] == 'cancel' and 'accepted-sell' in call[1]
+                   for call in client.calls), client.calls
+        assert any('could not be durably recorded' in error
+                   for error in result['errors']), result
+
+
+def test_flatten_cleans_up_sell_when_trade_id_ledger_write_fails():
+    class BadFillLedger(ll.LiveLedger):
+        def record_fill(self, trade, *, cycle=None, status='CONFIRMED'):
+            raise OSError('ledger disk full')
+
+    class AcceptedSellClient(_FlattenClient):
+        def place_market_order(self, **kw):
+            self.calls.append(('sell', kw))
+            self.open_orders.append(_Order(
+                oid='accepted-sell', condition_id='0xc', asset_id='T1'))
+            return _Accepted('accepted-sell', ('tr1',), ('0xsubmitted',))
+
+    with tempfile.TemporaryDirectory() as td:
+        ledger = BadFillLedger(os.path.join(td, 'ledger.jsonl'),
+                               wallet='0xw', profile='p')
+        positions = [dict(asset_id='T1', condition_id='0xc', outcome='No',
+                          current_size=10, avg_price=0.8)]
+        client = AcceptedSellClient(positions)
+
+        result = live.flatten_positions(
+            client, conditions=['0xc'], dry=False, slippage=0.02,
+            ledger=ledger, cycle=1, state={})
+
+        assert result['ok'] is False
+        assert not client.open_orders
+        assert any(call[0] == 'cancel' and 'accepted-sell' in call[1]
+                   for call in client.calls), client.calls
+        assert any('trade ledger reconciliation failed' in error
+                   for error in result['errors']), result
+
+
+def test_flatten_guards_accepted_sell_without_trade_ids():
+    class NoTradeIdsClient(_FlattenClient):
+        def place_market_order(self, **kw):
+            self.calls.append(('sell', kw))
+            self.open_orders.append(_Order(
+                oid='sell-no-ids', condition_id='0xc', asset_id='T1'))
+            return _Accepted('sell-no-ids', (), ())
+
+    with tempfile.TemporaryDirectory() as td:
+        ledger = ll.LiveLedger(os.path.join(td, 'ledger.jsonl'),
+                               wallet='0xw', profile='p')
+        positions = [dict(asset_id='T1', condition_id='0xc', outcome='No',
+                          current_size=10, avg_price=0.8)]
+        client = NoTradeIdsClient(positions)
+        state = {}
+
+        result = live.flatten_positions(
+            client, conditions=['0xc'], dry=False, slippage=0.02,
+            ledger=ledger, cycle=1, state=state)
+
+        assert result['ok'] is False, result
+        assert not client.open_orders, client.open_orders
+        assert any(call[0] == 'cancel' and 'sell-no-ids' in call[1]
+                   for call in client.calls), client.calls
+        assert result['pending'][0]['order_id'] == 'sell-no-ids', result
+        assert ledger.events('sell_settlement_pending')
+        assert any('no trade ids' in error for error in result['errors'])
 
 
 def test_flatten_ambiguous_empty_listing_preserves_state_guard():
@@ -1199,6 +1374,51 @@ def test_flatten_aborts_without_sell_when_precancel_is_refused():
         assert not result['ok']
         assert not any(x[0] == 'sell' for x in client.calls), client.calls
         assert any(e['kind'] == 'flatten_aborted' for e in ledger.events())
+
+
+def test_flatten_aborts_when_an_ambiguity_guard_is_unresolved():
+    with tempfile.TemporaryDirectory() as td:
+        ledger = ll.LiveLedger(os.path.join(td, 'ledger.jsonl'),
+                               wallet='0xw', profile='p')
+        live._record_ambiguous_order_guard(
+            ledger, {'T1'}, cycle=1, order_ids=('guarded-order',))
+        positions = [dict(asset_id='T1', condition_id='0xc', outcome='No',
+                          current_size=10, avg_price=0.8)]
+        client = _FlattenClient(positions)
+        state = {}
+
+        result = live.flatten_positions(
+            client, conditions=['0xc'], dry=False, ledger=ledger, cycle=2,
+            state=state)
+
+        assert result['ok'] is False, result
+        assert not any(call[0] == 'sell' for call in client.calls), client.calls
+        assert state['_ambiguous_order_guards'] == {
+            'T1': ['guarded-order']}, state
+        assert ll.open_order_ambiguities(ledger) == {
+            'T1': ['guarded-order']}
+
+
+def test_flatten_dry_run_does_not_cancel_an_ambiguity_guard():
+    with tempfile.TemporaryDirectory() as td:
+        ledger = ll.LiveLedger(os.path.join(td, 'ledger.jsonl'),
+                               wallet='0xw', profile='p')
+        live._record_ambiguous_order_guard(
+            ledger, {'T1'}, cycle=1, order_ids=('guarded-order',))
+        positions = [dict(asset_id='T1', condition_id='0xc', outcome='No',
+                          current_size=10, avg_price=0.8)]
+        client = _FlattenClient(
+            positions, [_Order(oid='guarded-order', condition_id='0xc',
+                               asset_id='T1')])
+
+        result = live.flatten_positions(
+            client, conditions=['0xc'], dry=True, ledger=ledger, cycle=2,
+            state={})
+
+        assert result['dry'] is True, result
+        assert not any(call[0] == 'cancel' for call in client.calls), client.calls
+        assert ll.open_order_ambiguities(ledger) == {
+            'T1': ['guarded-order']}
 
 
 def test_fake_exchange_buy_place_fill_sell_and_audit_cycle():

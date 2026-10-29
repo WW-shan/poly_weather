@@ -185,6 +185,7 @@ def attribute_own_fill(trade, wallet=None):
     asset_id = None
     outcome = None
     order_ids = []
+    order_amounts = {}
     for maker in ours:
         qty = _number(_g(maker, 'matched_amount', 'size', default=None), None)
         price = _number(_g(maker, 'price', default=None), None)
@@ -222,6 +223,7 @@ def attribute_own_fill(trade, wallet=None):
         order_id = _text(_g(maker, 'order_id', 'id', default=''), '')
         if order_id:
             order_ids.append(order_id)
+            order_amounts[order_id] = order_amounts.get(order_id, 0.0) + qty
     if size <= EPS:
         raise ValueError('maker trade has no positive own matched size')
     if outcome is None and asset_id == top_asset:
@@ -248,6 +250,7 @@ def attribute_own_fill(trade, wallet=None):
         'matched_at': _g(trade, 'matched_at', 'match_time', 'created_at', default=None),
         'taker_order_id': _g(trade, 'taker_order_id', 'order_id', default=None),
         'maker_order_ids': order_ids,
+        'maker_order_amounts': order_amounts,
         'raw_side': _g(trade, 'side', default=None),
         'raw_size': _g(trade, 'size', default=None),
         'raw_price': _g(trade, 'price', default=None),
@@ -919,6 +922,83 @@ def open_order_ambiguities(ledger):
         order_ids = sorted(order_ids)
         out[token] = (['', *order_ids] if unknown and order_ids else order_ids)
     return out
+
+
+def fill_signal_key(signal):
+    """Stable identity for a websocket fill signal guard."""
+    if not isinstance(signal, dict):
+        return None
+    return (
+        str(signal.get('kind') or ''),
+        str(signal.get('signal_id') or ''),
+        str(signal.get('asset_id') or ''),
+        str(signal.get('side') or '').upper(),
+        round(_number(signal.get('size'), 0.0), 8),
+        str(signal.get('price') or ''),
+        str(signal.get('status') or ''),
+    )
+
+
+def open_fill_signal_guards(ledger):
+    """Return fill signals that were persisted but not explicitly cleared.
+
+    A crash can happen after ``fill_signal_guard`` is appended and before the
+    in-memory state is saved.  Reconstructing the guard from the append-only
+    ledger keeps the next process fail-closed until REST confirms the fill.
+    """
+    active = {}
+    for event in ledger.events():
+        kind = event.get('kind')
+        data = event.get('data') or {}
+        signals = data.get('signals')
+        if not isinstance(signals, (list, tuple)):
+            continue
+        for signal in signals:
+            key = fill_signal_key(signal)
+            if key is None:
+                continue
+            if kind == 'fill_signal_guard':
+                active[key] = dict(signal)
+            elif kind == 'fill_signal_guard_cleared':
+                active.pop(key, None)
+    return list(active.values())[-128:]
+
+
+def _sell_settlement_key(data):
+    extra = data.get('extra')
+    if not isinstance(extra, dict):
+        extra = {}
+    order_id = extra.get('order_id') or data.get('order_id')
+    if order_id:
+        return ('order', str(order_id))
+    trade_ids = extra.get('trade_ids') or data.get('trade_ids') or ()
+    if isinstance(trade_ids, (list, tuple)) and trade_ids:
+        return ('trades', tuple(sorted(str(value) for value in trade_ids)))
+    return ('condition', str(data.get('condition_id') or ''),
+            round(_number(data.get('amount'), 0.0), 8))
+
+
+def open_sell_settlements(ledger):
+    """Return accepted SELLs whose settlement is not yet confirmed.
+
+    These rows are deliberately separate from merge/redeem pending
+    transactions: the latter have an on-chain recovery path, while an
+    unconfirmed SELL must keep the live placement guard closed until a
+    terminal settlement event arrives.
+    """
+    active = {}
+    for event in ledger.events():
+        kind = event.get('kind')
+        if kind not in ('sell_settlement_pending', 'sell_settled',
+                        'sell_settlement_failed'):
+            continue
+        data = event.get('data') or {}
+        key = _sell_settlement_key(data)
+        if kind == 'sell_settlement_pending':
+            active[key] = dict(data)
+        else:
+            active.pop(key, None)
+    return list(active.values())
 
 
 def reconcile_pending_transactions(ledger, activities, *, cycle=None):

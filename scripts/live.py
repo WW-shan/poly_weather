@@ -363,6 +363,7 @@ def managed_tokens_from_state(state, positions=None, tok=None, ledger=None):
     only from this desk's persisted quote set and immutable ledger evidence.
     """
     managed = {str(x) for x in (state.get('quoted_tokens') or []) if x}
+    managed.update(_active_ambiguous_guards(state))
     for key, value in (state.get('tok_pairs') or {}).items():
         if key:
             managed.add(str(key))
@@ -378,6 +379,16 @@ def managed_tokens_from_state(state, positions=None, tok=None, ledger=None):
                 asset = ((event.get('data') or {}).get('asset_id'))
                 if asset:
                     managed.add(str(asset))
+        try:
+            import live_ledger
+            managed.update(live_ledger.open_order_ambiguities(ledger))
+            for signal in live_ledger.open_fill_signal_guards(ledger):
+                asset = str(signal.get('asset_id') or '')
+                if asset:
+                    managed.add(asset)
+        except Exception as exc:
+            print('managed token guard read failed:',
+                  type(exc).__name__, str(exc)[:120])
     # Expand only from a token we already own/quote to its binary opposite.
     # Never seed from the whole universe: this desk may share a wallet with
     # unrelated manual weather positions.
@@ -1083,6 +1094,18 @@ def detect_new_fills(client, st, advance=True, return_pending=False,
             # cursor indefinitely.  Do not token-scope it first: a maker row's
             # top-level asset is the taker's token, while the ledger pending key
             # belongs to our own maker slice and must be cleared by trade id.
+            trader_side = str(_g(t, 'trader_side', default='') or '').upper()
+            if (trader_side == 'MAKER'
+                    and isinstance(_g(t, 'maker_orders', default=None),
+                                   (list, tuple))
+                    and _g(t, 'maker_orders', default=None)):
+                try:
+                    t = live_ledger.attribute_own_fill(t, wallet)
+                except ValueError:
+                    # Keep the terminal row for trade-id cleanup.  It has no
+                    # trusted own-order mapping, so it must not clear an order
+                    # signal by the taker's asset/side.
+                    pass
             newest = max(newest, mt)
             failed.append(t)
             continue
@@ -1257,7 +1280,7 @@ def process_fill_batch(client, st, tok=None, ledger=None, cycle=None,
                 # result before allowing the fill cursor to advance.
                 fallback_n, fallback_ok = cancel_open_orders_for_tokens(
                     client, scope, ledger=ledger, cycle=cycle,
-                    reason='protective_cancel_fallback')
+                    reason='protective_cancel_fallback', state=st)
                 if scope and fallback_ok:
                     cancel_status = 1
                     used_fallback = True
@@ -1809,6 +1832,20 @@ def resolve_ambiguous_order_guards(client, ledger, cycle=None, state=None):
         # earlier settle window.  Clear one token at a time so a ledger failure
         # for one guard cannot erase another token's state.
         for token in sorted(wanted):
+            if guard_read_failed:
+                # We cannot know whether the ledger contains an order-id guard
+                # that state does not.  Keep an unknown sentinel durable rather
+                # than treating an unreadable history as a clean listing.
+                _record_ambiguous_order_guard(
+                    ledger, {token}, cycle=cycle, state=state)
+                continue
+            known, _unknown = _ambiguous_guard_parts(active.get(token))
+            if known:
+                # A known order id that vanished from the listing may simply be
+                # lagging.  Only a visible cancel/verification pass can clear it.
+                _record_ambiguous_order_guard(
+                    ledger, {token}, cycle=cycle, order_ids=known, state=state)
+                continue
             _clear_ambiguous_order_guard(
                 ledger, {token}, cycle=cycle, state=state)
 
@@ -2459,6 +2496,15 @@ def reconcile(client, intents, live, managed=None, preserve_partial=False,
                     if not _g(o, 'id', 'order_id', default=None)]
     if unidentified:
         print('  placement skipped: an order to cancel has no id')
+        _record_ambiguous_order_guard(
+            ledger,
+            {str(_g(o, 'asset_id', 'token_id', default='')) for o in to_cancel
+             if _g(o, 'asset_id', 'token_id', default='')},
+            cycle=cycle,
+            order_ids=[_g(o, 'id', 'order_id', default=None)
+                       for o in to_cancel
+                       if _g(o, 'id', 'order_id', default=None)],
+            state=state)
         return 0
 
     # De-duplicate cancellations by order id.
@@ -2518,6 +2564,11 @@ def reconcile(client, intents, live, managed=None, preserve_partial=False,
         # Never place a new order while an old one may still be resting: that is
         # exactly how a desk can exceed its budget or shared event cap.  Leave
         # the target set unchanged and retry on the next cycle.
+        _record_ambiguous_order_guard(
+            ledger,
+            {str(_g(o, 'asset_id', 'token_id', default='')) for o in to_cancel
+             if _g(o, 'asset_id', 'token_id', default='')},
+            cycle=cycle, order_ids=cancel_ids, state=state)
         print("  placement skipped: cancellation was not fully confirmed")
         return 0
 
@@ -2616,7 +2667,7 @@ def run_cycle(client, live, st, do_merge=False, do_redeem=False):
     placed = reconcile(client, intents, live, managed=managed, state=st)
     if do_merge:
         if live:
-            merge_complete_sets(client, inv, tokens=managed)
+            merge_complete_sets(client, inv, tokens=managed, state=st)
         else:
             try:
                 wconds = mergeable_conditions(client)
@@ -2624,7 +2675,8 @@ def run_cycle(client, live, st, do_merge=False, do_redeem=False):
                 wconds = None
             print_merge_plan(inv, conds=wconds)
     if do_redeem:
-        redeem_resolved(client, dry=not live, tokens=managed if live else None)
+        redeem_resolved(client, dry=not live, tokens=managed if live else None,
+                        state=st)
     return intents
 
 
@@ -2687,7 +2739,7 @@ def mergeable_inventory(client, user=None, tokens=None, rows=None):
 
 
 def cancel_orders_for_conditions(client, conditions, ledger=None, cycle=None,
-                                 reason='condition_cancel'):
+                                 reason='condition_cancel', state=None):
     """Cancel resting orders on conditions that are about to be merged.
 
     A merge transaction can take seconds to confirm.  If an old completion
@@ -2728,6 +2780,9 @@ def cancel_orders_for_conditions(client, conditions, ledger=None, cycle=None,
             return 0, False
         order_ids.append(str(oid))
     ledger_ok = True
+    guard_tokens = {
+        str(_g(o, 'asset_id', 'token_id', default='')) for o in orders
+        if _g(o, 'asset_id', 'token_id', default='')}
     try:
         if ledger is not None:
             try:
@@ -2750,10 +2805,14 @@ def cancel_orders_for_conditions(client, conditions, ledger=None, cycle=None,
                       type(ledger_exc).__name__, str(ledger_exc)[:120])
     except Exception as e:
         print("merge: pre-merge cancel error:", type(e).__name__, str(e)[:120])
+        _record_ambiguous_order_guard(
+            ledger, guard_tokens, cycle=cycle, order_ids=order_ids, state=state)
         return 0, False
     if fails or n < len(order_ids):
         print(f"merge: pre-merge cancel not confirmed ({n}/{len(order_ids)}; "
               f"{list(fails.values())[:2]}); NOT merging")
+        _record_ambiguous_order_guard(
+            ledger, guard_tokens, cycle=cycle, order_ids=order_ids, state=state)
         return n, False
     try:
         remaining = [o for o in sdk_items(client.list_open_orders())
@@ -2762,21 +2821,27 @@ def cancel_orders_for_conditions(client, conditions, ledger=None, cycle=None,
     except Exception as e:
         print("merge: pre-merge cancel verification failed:",
               type(e).__name__, str(e)[:120])
+        _record_ambiguous_order_guard(
+            ledger, guard_tokens, cycle=cycle, order_ids=order_ids, state=state)
         return n, False
     if remaining:
         print(f"merge: pre-merge cancel not reflected in open orders "
               f"({len(remaining)} still visible); NOT merging")
+        _record_ambiguous_order_guard(
+            ledger, guard_tokens, cycle=cycle, order_ids=order_ids, state=state)
         return n, False
     if not ledger_ok:
         print(f'{reason}: cancel confirmed but ledger evidence is incomplete; '
               'blocking the dependent on-chain operation')
+        _record_ambiguous_order_guard(
+            ledger, guard_tokens, cycle=cycle, order_ids=order_ids, state=state)
         return n, False
     print(f"merge: cancelled {n} resting order(s) on {len(want)} condition(s)")
     return n, True
 
 
 def cancel_open_orders_for_tokens(client, tokens, ledger=None, cycle=None,
-                                  reason='token_cancel'):
+                                  reason='token_cancel', state=None):
     """Cancel only resting orders whose asset is in this desk's token scope."""
     wanted = {str(token) for token in (tokens or ()) if token}
     if not wanted:
@@ -2811,6 +2876,8 @@ def cancel_open_orders_for_tokens(client, tokens, ledger=None, cycle=None,
         response = client.cancel_orders(order_ids=order_ids)
     except Exception as exc:
         print(f'{reason}: cancel error:', type(exc).__name__, str(exc)[:120])
+        _record_ambiguous_order_guard(
+            ledger, wanted, cycle=cycle, order_ids=order_ids, state=state)
         return 0, False
     n, fails = cancel_result(response, expected=order_ids)
     if ledger is not None:
@@ -2824,6 +2891,8 @@ def cancel_open_orders_for_tokens(client, tokens, ledger=None, cycle=None,
     if fails or n < len(order_ids):
         print(f'{reason}: cancel not confirmed ({n}/{len(order_ids)}; '
               f'{list(fails.values())[:2]})')
+        _record_ambiguous_order_guard(
+            ledger, wanted, cycle=cycle, order_ids=order_ids, state=state)
         return n, False
     try:
         wanted_ids = set(order_ids)
@@ -2832,10 +2901,18 @@ def cancel_open_orders_for_tokens(client, tokens, ledger=None, cycle=None,
     except Exception as exc:
         print(f'{reason}: cancel verification failed:',
               type(exc).__name__, str(exc)[:120])
+        _record_ambiguous_order_guard(
+            ledger, wanted, cycle=cycle, order_ids=order_ids, state=state)
         return n, False
     if remaining:
         print(f'{reason}: cancel not reflected in open orders; '
               f'{len(remaining)} still visible')
+        _record_ambiguous_order_guard(
+            ledger, wanted, cycle=cycle, order_ids=order_ids, state=state)
+        return n, False
+    if not ledger_ok:
+        _record_ambiguous_order_guard(
+            ledger, wanted, cycle=cycle, order_ids=order_ids, state=state)
         return n, False
     return n, ledger_ok
 
@@ -2915,11 +2992,17 @@ def _record_tx_submission_error(ledger, kind, condition_id, amount, exc,
     ambiguous = _is_ambiguous_tx_error(exc)
     state = 'pending' if ambiguous else 'failed'
     if ledger is not None:
-        ledger.record_transaction(
-            kind + '_' + state, condition_id=condition_id, amount=amount,
-            cycle=cycle, error=f'{type(exc).__name__}: {exc}',
-            extra=dict(extra or {}, submission_ambiguous=ambiguous,
-                       submission_error=type(exc).__name__))
+        try:
+            ledger.record_transaction(
+                kind + '_' + state, condition_id=condition_id, amount=amount,
+                cycle=cycle, error=f'{type(exc).__name__}: {exc}',
+                extra=dict(extra or {}, submission_ambiguous=ambiguous,
+                           submission_error=type(exc).__name__))
+        except Exception as ledger_exc:
+            # The exchange outcome, not the ledger, determines whether a retry
+            # is safe.  Callers still run exchange cleanup and persist a guard.
+            print('  tx submission-error ledger write failed:',
+                  type(ledger_exc).__name__, str(ledger_exc)[:120])
     return ambiguous
 
 
@@ -2996,7 +3079,7 @@ def _record_tx_event(ledger, kind, condition_id, handle, cycle, amount=None,
 
 
 def merge_complete_sets(client, inv=None, cancel_first=False, ledger=None,
-                        cycle=None, tokens=None):
+                        cycle=None, tokens=None, state=None):
     """Merge complementary pairs (1 Yes + 1 No -> collateral) via the SDK.
 
     The SDK resolves the right path per market (weather markets are neg-risk, so
@@ -3051,7 +3134,8 @@ def merge_complete_sets(client, inv=None, cancel_first=False, ledger=None,
         return 0
     if cancel_first:
         _n_cancelled, confirmed = cancel_orders_for_conditions(
-            client, cands, ledger=ledger, cycle=cycle, reason='pre_merge')
+            client, cands, ledger=ledger, cycle=cycle, reason='pre_merge',
+            state=state)
         if not confirmed:
             print("merge: pre-merge cancellation was not confirmed; retry next cycle")
             if ledger is not None:
@@ -3331,7 +3415,7 @@ def _redeem_needs_attempt(cond, event_state, pending_conditions):
 
 
 def redeem_resolved(client, user=None, dry=False, ledger=None, cycle=None,
-                    tokens=None, groups=None, cancel_first=False):
+                    tokens=None, groups=None, cancel_first=False, state=None):
     """Redeem every resolved position, including zero-payout losing legs.
 
     The CTF redeem call burns both outcome tokens for a condition.  A lost leg
@@ -3387,7 +3471,7 @@ def redeem_resolved(client, user=None, dry=False, ledger=None, cycle=None,
         due_conditions = [cond for cond, _v, _group in due]
         _n, confirmed = cancel_orders_for_conditions(
             client, due_conditions, ledger=ledger, cycle=cycle,
-            reason='pre_redeem')
+            reason='pre_redeem', state=state)
         if not confirmed:
             print('redeem: pre-redeem cancellation was not confirmed; '
                   'NOT redeeming this cycle')
@@ -3547,6 +3631,41 @@ def flatten_positions(client, conditions=None, tokens=None, dry=True,
     ``dry=True`` only reads books/positions and prints the plan.  Live callers
     must require ``--live --confirm-live`` and the global live unlock.
     """
+    guard_ok, guard_remaining = True, {}
+    if not dry:
+        guard_ok, guard_remaining = resolve_ambiguous_order_guards(
+            client, ledger, cycle=cycle, state=state)
+    else:
+        # A dry run must report the guard without cancelling anything.  The
+        # live path above resolves it with exchange-side verification.
+        try:
+            state_guards = _active_ambiguous_guards(state)
+            ledger_guards = (live_ledger.open_order_ambiguities(ledger)
+                             if ledger is not None else {})
+            guard_remaining = _merge_ambiguous_guards(
+                state_guards, ledger_guards)
+            guard_ok = not guard_remaining
+        except Exception as exc:
+            print('flatten guard read failed:',
+                  type(exc).__name__, str(exc)[:120])
+            guard_ok = False
+            guard_remaining = {}
+    if not guard_ok:
+        result = dict(ok=False, dry=dry, sold=[], skipped=[], errors=[
+            'ambiguity guard is unresolved; no pre-cancel or sell sent'],
+            cancelled=0, conditions=sorted(
+                str(c) for c in (conditions or ()) if c),
+            ambiguous_guards=guard_remaining)
+        if ledger is not None:
+            try:
+                ledger.record_transaction(
+                    'flatten_aborted', cycle=cycle,
+                    error=result['errors'][0], extra=guard_remaining)
+            except Exception as exc:
+                print('flatten abort ledger write failed:',
+                      type(exc).__name__, str(exc)[:120])
+        print(json.dumps(result, indent=1, default=str))
+        return result
     user = _funder(client)
     if not user:
         return dict(ok=False, dry=dry, sold=[], skipped=[],
@@ -3676,7 +3795,7 @@ def flatten_positions(client, conditions=None, tokens=None, dry=True,
     if cancel_conditions:
         n, confirmed = cancel_orders_for_conditions(
             client, cancel_conditions, ledger=ledger, cycle=cycle,
-            reason='pre_flatten')
+            reason='pre_flatten', state=state)
         result['cancelled'] = n
         if not confirmed:
             result['ok'] = False
@@ -3763,7 +3882,34 @@ def flatten_positions(client, conditions=None, tokens=None, dry=True,
                         f'sell {token[:12]} ambiguous-order cleanup was not confirmed')
             continue
         if ledger is not None:
-            ledger.record_order_result(intent, response, cycle=cycle)
+            try:
+                ledger.record_order_result(intent, response, cycle=cycle)
+            except Exception as exc:
+                result['ok'] = False
+                result['errors'].append(
+                    f'sell {token[:12]} accepted but its result could not be '
+                    f'durably recorded: {type(exc).__name__}: {exc}')
+                pending_entry = dict(
+                    condition_id=cond, asset_id=token, size=sell_size,
+                    order_id=getattr(response, 'order_id', None),
+                    trade_ids=list(getattr(response, 'trade_ids', ()) or ()),
+                    error=f'{type(exc).__name__}: {exc}')
+                result.setdefault('pending', []).append(pending_entry)
+                try:
+                    ledger.record_transaction(
+                        'sell_settlement_pending', condition_id=cond,
+                        amount=sell_size, cycle=cycle,
+                        error=pending_entry['error'], extra=pending_entry)
+                except Exception as ledger_exc:
+                    print('  accepted sell pending ledger write failed:',
+                          type(ledger_exc).__name__, str(ledger_exc)[:120])
+                if not _cancel_ambiguous_batch(
+                        client, [token], ledger=ledger, cycle=cycle,
+                        state=state):
+                    result['errors'].append(
+                        f'sell {token[:12]} accepted-result cleanup was not '
+                        'confirmed')
+                continue
         if not getattr(response, 'ok', False):
             result['ok'] = False
             result['errors'].append(
@@ -3784,6 +3930,30 @@ def flatten_positions(client, conditions=None, tokens=None, dry=True,
             result['errors'].append(
                 f'sell {token[:12]} accepted but returned no trade ids; '
                 'fill is not yet proven')
+            pending_entry = dict(
+                condition_id=cond, asset_id=token, size=sell_size,
+                order_id=getattr(response, 'order_id', None),
+                trade_ids=[], error='accepted sell returned no trade ids')
+            result.setdefault('pending', []).append(pending_entry)
+            if ledger is not None:
+                try:
+                    ledger.record_transaction(
+                        'sell_settlement_pending', condition_id=cond,
+                        amount=sell_size, cycle=cycle,
+                        error=pending_entry['error'], extra=pending_entry)
+                except Exception as exc:
+                    print('  accepted sell pending ledger write failed:',
+                          type(exc).__name__, str(exc)[:120])
+            order_id = pending_entry['order_id']
+            if not _cancel_ambiguous_batch(
+                    client, [token], ledger=ledger, cycle=cycle, state=state,
+                    required_order_id=order_id,
+                    guarded_order_ids=((order_id,) if order_id else ())):
+                result['errors'].append(
+                    f'sell {token[:12]} accepted-order cleanup was not '
+                    'confirmed')
+            result['sold'].append(entry)
+            continue
         if trade_ids and hasattr(client, 'wait_for_order_fill_settlement'):
             try:
                 txs = client.wait_for_order_fill_settlement(
@@ -3817,8 +3987,35 @@ def flatten_positions(client, conditions=None, tokens=None, dry=True,
             result['errors'].append(
                 f'sell {token[:12]} accepted but settlement cannot be proven')
         if ledger is not None and trade_ids:
-            entry['trade_lookup'] = record_trade_ids(
-                client, ledger, trade_ids, cycle=cycle)
+            try:
+                entry['trade_lookup'] = record_trade_ids(
+                    client, ledger, trade_ids, cycle=cycle)
+            except Exception as exc:
+                entry['trade_lookup_error'] = f'{type(exc).__name__}: {exc}'
+                result['ok'] = False
+                result['errors'].append(
+                    f'sell {token[:12]} trade ledger reconciliation failed: '
+                    f'{entry["trade_lookup_error"]}')
+                result.setdefault('pending', []).append(dict(
+                    condition_id=cond, asset_id=token, size=sell_size,
+                    order_id=entry.get('order_id'), trade_ids=trade_ids,
+                    error=entry['trade_lookup_error']))
+                try:
+                    ledger.record_transaction(
+                        'sell_settlement_pending', condition_id=cond,
+                        amount=sell_size, cycle=cycle,
+                        error=entry['trade_lookup_error'], extra=entry)
+                except Exception as ledger_exc:
+                    print('  sell trade-id pending ledger write failed:',
+                          type(ledger_exc).__name__, str(ledger_exc)[:120])
+                if not _cancel_ambiguous_batch(
+                        client, [token], ledger=ledger, cycle=cycle,
+                        state=state):
+                    result['errors'].append(
+                        f'sell {token[:12]} trade-ledger cleanup was not '
+                        'confirmed')
+                result['sold'].append(entry)
+                continue
             lookup = entry['trade_lookup']
             if (lookup.get('missing') or lookup.get('pending')
                     or lookup.get('failed') or lookup.get('error')):

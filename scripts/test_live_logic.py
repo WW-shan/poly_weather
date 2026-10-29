@@ -793,6 +793,59 @@ def test_resolve_ambiguity_cancels_state_guard_when_history_read_fails(
     assert real_open_order_ambiguities(ledger) == {'T1': []}
 
 
+def test_resolve_guard_read_failure_does_not_erase_guard_on_empty_listing(
+        tmp_path, monkeypatch):
+    import live_ledger
+    monkeypatch.setattr(live.time, 'sleep', lambda _seconds: None)
+    ledger = live_ledger.LiveLedger(tmp_path / 'ledger.jsonl',
+                                    wallet='0xw', profile='p')
+    live._record_ambiguous_order_guard(
+        ledger, {'T1'}, cycle=1, order_ids=('o1',))
+    real_open_order_ambiguities = live_ledger.open_order_ambiguities
+
+    def fail_guard_read(_ledger):
+        raise OSError('guard history unreadable')
+
+    monkeypatch.setattr(live_ledger, 'open_order_ambiguities', fail_guard_read)
+    state = {'_ambiguous_order_guards': {'T1': ['o1']}}
+
+    class C:
+        def __init__(self):
+            self.orders = []
+
+        def list_open_orders(self):
+            return list(self.orders)
+
+        def cancel_orders(self, *, order_ids):
+            wanted = {str(x) for x in order_ids}
+            self.orders = [o for o in self.orders
+                           if str(o.id) not in wanted]
+            return dict(canceled=tuple(order_ids), not_canceled={})
+
+    client = C()
+    for cycle in (2, 3):
+        ok, remaining = live.resolve_ambiguous_order_guards(
+            client, ledger, cycle=cycle, state=state)
+        assert ok is False, (cycle, remaining)
+        assert state['_ambiguous_order_guards'].get('T1'), (cycle, state)
+        assert remaining == {'T1': ['', 'o1']}, (cycle, remaining)
+
+    monkeypatch.setattr(live_ledger, 'open_order_ambiguities',
+                        real_open_order_ambiguities)
+    client.orders = [Order('T1', 0.40, id='o1')]
+    ok, remaining = live.resolve_ambiguous_order_guards(
+        client, ledger, cycle=4, state=state)
+    assert ok is False, remaining
+    assert remaining == {'T1': []}, remaining
+    assert client.orders == []
+
+    ok, remaining = live.resolve_ambiguous_order_guards(
+        client, ledger, cycle=5, state=state)
+    assert ok is True, remaining
+    assert remaining == {}, remaining
+    assert live_ledger.open_order_ambiguities(ledger) == {}
+
+
 def test_ambiguous_cleanup_preserves_unread_ledger_guard_without_state_ids(
         tmp_path, monkeypatch):
     import live_ledger
@@ -1002,6 +1055,94 @@ def test_cancel_still_runs_when_ledger_writes_fail():
     assert n == 1 and confirmed is False
     assert c.open_orders == []
     assert ('cancel_orders', ['our1']) in c.calls, c.calls
+
+
+def test_reconcile_cancel_timeout_persists_guard_across_empty_cycle(tmp_path):
+    import live_ledger
+    ledger = live_ledger.LiveLedger(tmp_path / 'ledger.jsonl',
+                                    wallet='0xw', profile='p')
+
+    class C(FakeClient):
+        def cancel_orders(self, *, order_ids):
+            self.calls.append(('cancel_orders', list(order_ids)))
+            raise TimeoutError('cancel response lost')
+
+    client = C(open_orders=[Order('T1', 0.05, id='stale', size=10)])
+    placed = live.reconcile(
+        client, [dict(token='T1', price='0.06', size=5)], live=True,
+        managed={'T1'}, ledger=ledger, cycle=1, state={})
+
+    assert placed == 0
+    assert live_ledger.open_order_ambiguities(ledger) == {'T1': ['stale']}
+
+    class Empty:
+        def list_open_orders(self):
+            return []
+
+    ok, remaining = live.resolve_ambiguous_order_guards(
+        Empty(), ledger, cycle=2)
+    assert ok is False, remaining
+    assert remaining == {'T1': ['stale']}, remaining
+
+
+def test_condition_cancel_refusal_persists_guard_across_empty_cycle(tmp_path):
+    import live_ledger
+    ledger = live_ledger.LiveLedger(tmp_path / 'ledger.jsonl',
+                                    wallet='0xw', profile='p')
+
+    class C:
+        def list_open_orders(self):
+            order = Order('T1', 0.5, id='o1')
+            order.condition_id = '0xc'
+            return pag(order)
+
+        def cancel_orders(self, *, order_ids):
+            return dict(canceled=(), not_canceled={
+                str(order_id): 'refused' for order_id in order_ids})
+
+    n, confirmed = live.cancel_orders_for_conditions(
+        C(), {'0xc'}, ledger=ledger, cycle=1, reason='pre_merge')
+
+    assert (n, confirmed) == (0, False)
+    assert live_ledger.open_order_ambiguities(ledger) == {'T1': ['o1']}
+
+    class Empty:
+        def list_open_orders(self):
+            return []
+
+    ok, remaining = live.resolve_ambiguous_order_guards(
+        Empty(), ledger, cycle=2)
+    assert ok is False, remaining
+    assert remaining == {'T1': ['o1']}, remaining
+
+
+def test_token_cancel_connection_loss_persists_guard_across_empty_cycle(
+        tmp_path):
+    import live_ledger
+    ledger = live_ledger.LiveLedger(tmp_path / 'ledger.jsonl',
+                                    wallet='0xw', profile='p')
+
+    class C:
+        def list_open_orders(self):
+            return pag(Order('T1', 0.5, id='o1'))
+
+        def cancel_orders(self, *, order_ids):
+            raise ConnectionError('cancel transport lost')
+
+    n, confirmed = live.cancel_open_orders_for_tokens(
+        C(), {'T1'}, ledger=ledger, cycle=1, reason='shutdown_cancel')
+
+    assert (n, confirmed) == (0, False)
+    assert live_ledger.open_order_ambiguities(ledger) == {'T1': ['o1']}
+
+    class Empty:
+        def list_open_orders(self):
+            return []
+
+    ok, remaining = live.resolve_ambiguous_order_guards(
+        Empty(), ledger, cycle=2)
+    assert ok is False, remaining
+    assert remaining == {'T1': ['o1']}, remaining
 
 
 def test_condition_cancel_ledger_failure_blocks_follow_on_merge():

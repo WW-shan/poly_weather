@@ -711,13 +711,46 @@ def run_cycle(client, live_mode, st, ctx=None, loader=None, cfg=None,
                 print('  settlement-read guard ledger append failed:',
                       type(exc).__name__, str(exc)[:120], flush=True)
 
+    sell_settlements = []
+    if live_mode and ledger is not None:
+        try:
+            sell_settlements = live_ledger.open_sell_settlements(ledger)
+        except Exception as exc:
+            pending_block = True
+            pending_reason = 'pending sell settlement state is unknown'
+            print('  sell settlement state read failed:',
+                  type(exc).__name__, str(exc)[:120], flush=True)
+        if sell_settlements:
+            pending_block = True
+            pending_reason = 'pending sell settlement'
+            print(f'  placement skipped: {len(sell_settlements)} accepted '
+                  'sell settlement(s) are not confirmed', flush=True)
+            try:
+                ledger.append('pending_sell_settlement_guard',
+                              dict(pending=sell_settlements),
+                              cycle=st['cycle'])
+            except Exception as exc:
+                print('  pending sell settlement guard append failed:',
+                      type(exc).__name__, str(exc)[:120], flush=True)
+
+    ledger_signals = []
+    if live_mode and ledger is not None:
+        try:
+            ledger_signals = live_ledger.open_fill_signal_guards(ledger)
+        except Exception as exc:
+            pending_block = True
+            pending_reason = 'fill-signal guard state is unknown'
+            print('  fill-signal guard read failed:',
+                  type(exc).__name__, str(exc)[:120], flush=True)
+
     source_signals, source_known = _drain_fill_signal_source(fill_signal_source)
     if not source_known:
         pending_block = True
         pending_reason = 'fill-signal source unavailable'
     signals = _merge_fill_signals(
         st.get('_unconfirmed_fill_signals'),
-        _merge_fill_signals(fill_signals, source_signals))
+        _merge_fill_signals(ledger_signals,
+                            _merge_fill_signals(fill_signals, source_signals)))
     if live_mode:
         signals = _scope_fill_signals(signals, st, ledger)
     signal_protected = True
@@ -772,8 +805,10 @@ def run_cycle(client, live_mode, st, ctx=None, loader=None, cfg=None,
                 _hold_fill_cursor_for_signals(st, remaining, cursor_before)
             else:
                 st.pop('_unconfirmed_fill_signals', None)
+                _clear_fill_signal_guard(ledger, st['cycle'], active)
         elif batch is not None:
             st.pop('_unconfirmed_fill_signals', None)
+            _clear_fill_signal_guard(ledger, st['cycle'], signals)
 
     batch = None
     prior_snapshot = None
@@ -825,6 +860,7 @@ def run_cycle(client, live_mode, st, ctx=None, loader=None, cfg=None,
                 pending_reason = 'unconfirmed fill event'
         else:
             st.pop('_unconfirmed_fill_signals', None)
+            _clear_fill_signal_guard(ledger, st['cycle'], signals)
 
     if live_mode and ledger is not None:
         ambiguous_ok, _ambiguous_remaining = live.resolve_ambiguous_order_guards(
@@ -858,7 +894,7 @@ def run_cycle(client, live_mode, st, ctx=None, loader=None, cfg=None,
         try:
             n, confirmed = live.cancel_open_orders_for_tokens(
                 client, stale_scope, ledger=ledger, cycle=st['cycle'],
-                reason='stale_market_tape')
+                reason='stale_market_tape', state=st)
         except Exception as exc:
             n, confirmed = 0, False
             print('  stale-tape cancel raised:',
@@ -958,7 +994,7 @@ def run_cycle(client, live_mode, st, ctx=None, loader=None, cfg=None,
             # inventory they were hedging has already been burned.
             merged = live.merge_complete_sets(
                 client, inv, cancel_first=True,
-                ledger=ledger, cycle=st['cycle'], tokens=scope)
+                ledger=ledger, cycle=st['cycle'], tokens=scope, state=st)
             if merged:
                 rows = live.fetch_positions(
                     client, user=live._funder(client), tokens=scope)
@@ -1278,7 +1314,7 @@ def run_cycle(client, live_mode, st, ctx=None, loader=None, cfg=None,
                 redeemed = live.redeem_resolved(
                     client, dry=False, ledger=ledger, cycle=st['cycle'],
                     tokens=managed, groups=settlement_groups,
-                    cancel_first=(client is not None))
+                    cancel_first=(client is not None), state=st)
                 if redeemed:
                     _record_live_snapshot(client, ledger, st,
                                           'post_redeem', managed)
@@ -1286,7 +1322,7 @@ def run_cycle(client, live_mode, st, ctx=None, loader=None, cfg=None,
                   or st['cycle'] % max(1, int(redeem_every)) == 0):
                 redeemed = live.redeem_resolved(
                     client, dry=False, ledger=ledger, cycle=st['cycle'],
-                    tokens=managed, cancel_first=(client is not None))
+                    tokens=managed, cancel_first=(client is not None), state=st)
                 if redeemed:
                     _record_live_snapshot(client, ledger, st,
                                           'post_redeem', managed)
@@ -1523,7 +1559,7 @@ def _start_heartbeat_or_cancel(client, ledger, st):
             n, confirmed = live.cancel_open_orders_for_tokens(
                 client, live.managed_tokens_from_state(st, ledger=ledger),
                 ledger=ledger, cycle=st.get('cycle'),
-                reason='heartbeat_start_failed')
+                reason='heartbeat_start_failed', state=st)
             print(f'heartbeat startup cleanup: cancelled={n} '
                   f'confirmed={confirmed}', flush=True)
         except Exception as exc:
@@ -1553,7 +1589,8 @@ def _startup_cancel_managed(client, ledger, st, reason='startup_failed'):
     try:
         scope = live.managed_tokens_from_state(st, ledger=ledger)
         n_cancelled, confirmed = live.cancel_open_orders_for_tokens(
-            client, scope, ledger=ledger, cycle=st.get('cycle'), reason=reason)
+            client, scope, ledger=ledger, cycle=st.get('cycle'), reason=reason,
+            state=st)
         print(f'startup cleanup ({reason}): cancelled={n_cancelled} '
               f'confirmed={confirmed}', flush=True)
         return confirmed
@@ -1599,6 +1636,24 @@ def _scope_fill_signals(signals, st, ledger):
     scope = live.managed_tokens_from_state(st, ledger=ledger)
     return [signal for signal in signals
             if str(signal.get('asset_id') or '') in scope]
+
+
+def _clear_fill_signal_guard(ledger, cycle, signals):
+    """Durably clear fill signals after REST proves they are covered."""
+    if ledger is None or not signals:
+        return True
+    try:
+        keys = tuple(key for key in
+                     (live_ledger.fill_signal_key(signal)
+                      for signal in signals) if key)
+        ledger.append(
+            'fill_signal_guard_cleared', dict(signals=list(signals)),
+            cycle=cycle, key=('fill_signal_guard_cleared', keys, cycle))
+        return True
+    except Exception as exc:
+        print('  fill-signal clear ledger append failed:',
+              type(exc).__name__, str(exc)[:120], flush=True)
+        return False
 
 
 def _protect_signal_set(client, st, signals, ledger, cycle):
@@ -1653,7 +1708,7 @@ def _protect_fill_signals(client, st, signals, ledger=None, cycle=None):
                 try:
                     n, ok = live.cancel_orders_for_conditions(
                         client, [condition], ledger=ledger, cycle=cycle,
-                        reason='fill_signal_unattributed')
+                        reason='fill_signal_unattributed', state=st)
                 except Exception as exc:
                     n, ok = 0, False
                     print('  fill-signal unattributed protection raised:',
@@ -1665,7 +1720,7 @@ def _protect_fill_signals(client, st, signals, ledger=None, cycle=None):
         if result == -1 and scope:
             n, ok = live.cancel_open_orders_for_tokens(
                 client, scope, ledger=ledger, cycle=cycle,
-                reason='fill_signal_fallback')
+                reason='fill_signal_fallback', state=st)
             if ok:
                 result = 1
                 print(f'  fill-signal fallback: cancelled {n} managed order(s)',
@@ -1706,6 +1761,12 @@ def _remaining_fill_signals(signals, batch):
                             default='') or '')
         side = str(live._g(trade, 'side', default='') or '').upper()
         size = live._num(live._g(trade, 'size', default=0.0))
+        trader_side = str(live._g(trade, 'trader_side', default='') or '').upper()
+        if trader_side == 'MAKER' and not trade.get('_own_fill'):
+            # A raw maker row describes the taker at the top level.  Without
+            # own-slice attribution, it cannot prove coverage for any of our
+            # order signals, even when the asset/side happen to match.
+            return
         if asset and side:
             by_asset[(asset, side)] = by_asset.get((asset, side), 0.0) + size
         trade_id = live._text_value(live._g(trade, 'id', 'trade_id',
@@ -1725,13 +1786,17 @@ def _remaining_fill_signals(signals, batch):
             if oid:
                 by_id[oid] = by_id.get(oid, 0.0) + amount
         if not maker_orders:
-            # ``attribute_own_fill`` returns the own-slice size but not the
-            # raw maker rows.  Keep the attributed maker order ids available
-            # so an order-level websocket signal can be cleared by REST.
-            for oid in (live._g(trade, 'maker_order_ids', default=()) or ()):
-                oid = live._text_value(oid)
-                if oid:
-                    by_id[oid] = by_id.get(oid, 0.0) + size
+            # ``attribute_own_fill`` returns per-order matched amounts, not
+            # just the aggregate own slice.  Never credit the aggregate size
+            # to every order id: one trade can fill several maker orders and
+            # only the per-order amount proves each signal is covered.
+            amounts = live._g(trade, 'maker_order_amounts', default={}) or {}
+            if isinstance(amounts, dict):
+                for oid, amount in amounts.items():
+                    oid = live._text_value(oid)
+                    amount = live._num(amount)
+                    if oid and amount > 0:
+                        by_id[oid] = by_id.get(oid, 0.0) + amount
 
     for trade in ((batch or {}).get('fills', [])
                   + (batch or {}).get('pending', [])):
@@ -1756,13 +1821,6 @@ def _remaining_fill_signals(signals, batch):
         elif signal_id:
             have = (id_totals.get(str(signal_id), 0.0)
                     + failed_id_totals.get(str(signal_id), 0.0))
-            if (have + 1e-9 < want and signal.get('kind') == 'order'):
-                # A failed trade may omit maker_orders, so an order-event
-                # signal has no id mapping.  Terminal failure still proves the
-                # order did not create a position.
-                have = max(have, failed_totals.get((
-                    str(signal.get('asset_id') or ''),
-                    str(signal.get('side') or '').upper()), 0.0))
         else:
             key = (str(signal.get('asset_id') or ''),
                    str(signal.get('side') or '').upper())
@@ -1811,7 +1869,7 @@ def _shutdown_managed_orders(client, st, ledger, heartbeat=None):
     try:
         n, confirmed = live.cancel_open_orders_for_tokens(
             client, scope, ledger=ledger, cycle=st.get('cycle'),
-            reason='shutdown_cancel')
+            reason='shutdown_cancel', state=st)
     except Exception as exc:
         print('shutdown cancel raised:', type(exc).__name__, str(exc)[:160],
               flush=True)
