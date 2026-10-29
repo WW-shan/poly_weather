@@ -2587,7 +2587,7 @@ def _redeem_needs_attempt(cond, event_state, pending_conditions):
 
 
 def redeem_resolved(client, user=None, dry=False, ledger=None, cycle=None,
-                    tokens=None, groups=None):
+                    tokens=None, groups=None, cancel_first=False):
     """Redeem every resolved position, including zero-payout losing legs.
 
     The CTF redeem call burns both outcome tokens for a condition.  A lost leg
@@ -2597,6 +2597,10 @@ def redeem_resolved(client, user=None, dry=False, ledger=None, cycle=None,
     ``REDEEMABLE``.
 
     `dry=True` only PRINTS the plan (works with a read-only PublicClient).
+    With ``cancel_first=True`` the live executor cancels and verifies every
+    resting order on a condition before burning its resolved positions.  A
+    merge already does this; redeem needs the same protection against a stale
+    quote filling while the position is being burned.
     """
     user = user or _funder(client)
     if not user:
@@ -2635,6 +2639,20 @@ def redeem_resolved(client, user=None, dry=False, ledger=None, cycle=None,
         for cond, v, _group in due[:8]:
             print(f"  {cond[:14]}  ${v:.2f}")
         return 0
+    if cancel_first:
+        due_conditions = [cond for cond, _v, _group in due]
+        _n, confirmed = cancel_orders_for_conditions(
+            client, due_conditions, ledger=ledger, cycle=cycle,
+            reason='pre_redeem')
+        if not confirmed:
+            print('redeem: pre-redeem cancellation was not confirmed; '
+                  'NOT redeeming this cycle')
+            if ledger is not None:
+                ledger.record_transaction(
+                    'redeem_precancel_failed', cycle=cycle,
+                    error='pre-redeem cancellation not confirmed',
+                    extra=dict(conditions=due_conditions))
+            return 0
     n = 0
     for cond, _v, _group in due:
         if ledger is not None:

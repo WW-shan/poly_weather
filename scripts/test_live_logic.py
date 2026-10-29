@@ -668,6 +668,45 @@ def test_redeem_reuses_settlement_groups():
     assert live.redeem_resolved(C(), dry=False, groups=groups) == 1
 
 
+def test_redeem_cancel_first_verifies_before_burning_positions():
+    class C:
+        wallet = '0xw'
+
+        def __init__(self, ok):
+            self.ok = ok
+            self.open_orders = [dict(
+                id='stale', asset_id='Y1', condition_id='0xc', side='BUY',
+                price='0.9', original_size='5', size_matched='0')]
+            self.calls = []
+            self.redeemed = []
+
+        def list_open_orders(self, **kw):
+            return list(self.open_orders)
+
+        def cancel_orders(self, *, order_ids):
+            self.calls.append(('cancel_orders', list(order_ids)))
+            if not self.ok:
+                return {'canceled': (), 'not_canceled': {'stale': 'ERROR'}}
+            self.open_orders = []
+            return {'canceled': tuple(order_ids), 'not_canceled': {}}
+
+        def redeem_positions(self, *, condition_id):
+            self.redeemed.append(condition_id)
+            return 'handle'
+
+    groups = {'0xc': dict(payout=5.0, cost=4.0, rows=[])}
+    bad = C(False)
+    assert live.redeem_resolved(
+        bad, dry=False, groups=groups, cancel_first=True) == 0
+    assert bad.redeemed == []
+
+    good = C(True)
+    assert live.redeem_resolved(
+        good, dry=False, groups=groups, cancel_first=True) == 1
+    assert good.redeemed == ['0xc']
+    assert good.calls[0] == ('cancel_orders', ['stale']), good.calls
+
+
 def test_merge_cancel_first_cancels_before_merge():
     """Live merge must not leave pre-merge quotes resting while the tx settles."""
     class P:

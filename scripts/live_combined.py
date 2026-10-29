@@ -1000,7 +1000,8 @@ def run_cycle(client, live_mode, st, ctx=None, loader=None, cfg=None,
             if settlement_groups:
                 redeemed = live.redeem_resolved(
                     client, dry=False, ledger=ledger, cycle=st['cycle'],
-                    tokens=managed, groups=settlement_groups)
+                    tokens=managed, groups=settlement_groups,
+                    cancel_first=(client is not None))
                 if redeemed:
                     _record_live_snapshot(client, ledger, st,
                                           'post_redeem', managed)
@@ -1008,7 +1009,7 @@ def run_cycle(client, live_mode, st, ctx=None, loader=None, cfg=None,
                   or st['cycle'] % max(1, int(redeem_every)) == 0):
                 redeemed = live.redeem_resolved(
                     client, dry=False, ledger=ledger, cycle=st['cycle'],
-                    tokens=managed)
+                    tokens=managed, cancel_first=(client is not None))
                 if redeemed:
                     _record_live_snapshot(client, ledger, st,
                                           'post_redeem', managed)
