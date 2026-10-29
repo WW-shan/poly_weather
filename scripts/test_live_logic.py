@@ -795,6 +795,40 @@ def test_merge_cancel_first_blocks_merge_on_refused_cancel():
     print("merge blocked on refused pre-cancel : OK")
 
 
+def test_merge_precancel_failure_is_recorded():
+    import tempfile
+    import live_ledger as ll
+
+    class P:
+        condition_id = '0xaa'
+
+    class O:
+        id = 'o1'
+        condition_id = '0xaa'
+        asset_id = 'T1'
+
+    class C(FakeClient):
+        wallet = '0xW'
+
+        def list_positions(self, **kw):
+            return pag(P())
+
+        def list_open_orders(self, **kw):
+            return pag(O())
+
+        def cancel_orders(self, *, order_ids):
+            self.calls.append(('cancel_orders', list(order_ids)))
+            return {'canceled': (), 'not_canceled': {'o1': 'refused'}}
+
+    with tempfile.TemporaryDirectory() as td:
+        ledger = ll.LiveLedger(os.path.join(td, 'ledger.jsonl'),
+                               wallet='0xW', profile='p')
+        assert live.merge_complete_sets(
+            C(), {}, cancel_first=True, ledger=ledger, cycle=1) == 0
+        event = ledger.events('merge_precancel_failed')[-1]['data']
+        assert event['extra']['conditions'] == ['0xaa'], event
+
+
 def test_merge_cancel_first_blocks_on_missing_order_id():
     """An order with no id cannot be cancelled, so the merge must not proceed."""
     class P:

@@ -2316,6 +2316,11 @@ def merge_complete_sets(client, inv=None, cancel_first=False, ledger=None,
             client, cands, ledger=ledger, cycle=cycle, reason='pre_merge')
         if not confirmed:
             print("merge: pre-merge cancellation was not confirmed; retry next cycle")
+            if ledger is not None:
+                ledger.record_transaction(
+                    'merge_precancel_failed', cycle=cycle,
+                    error='pre-merge cancellation not confirmed',
+                    extra=dict(conditions=cands))
             return 0
     n = 0
     pending_cond = None

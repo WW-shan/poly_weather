@@ -832,6 +832,18 @@ def run_cycle(client, live_mode, st, ctx=None, loader=None, cfg=None,
                 print('  placement skipped: merge failed this cycle', flush=True)
             ledger.append('merge_failure_guard',
                           dict(conditions=failed_merge), cycle=st['cycle'])
+        precancel_failed = [
+            event for event in ledger.events('merge_precancel_failed')
+            if event.get('cycle') == st['cycle']]
+        if precancel_failed:
+            if not pending_block:
+                pending_block = True
+                pending_reason = 'pre-merge cancellation not confirmed'
+                print('  placement skipped: pre-merge cancellation was not '
+                      'confirmed', flush=True)
+            ledger.append(
+                'merge_precancel_guard',
+                dict(events=len(precancel_failed)), cycle=st['cycle'])
 
     if live_mode and not pending_block:
         # Use one authoritative order snapshot for both the cash reservation

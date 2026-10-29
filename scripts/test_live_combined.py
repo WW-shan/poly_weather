@@ -2131,6 +2131,10 @@ def test_live_cycle_blocks_placement_when_merge_fails(monkeypatch, tmp_path):
     def merge(client, inv, **kwargs):
         ledger.record_transaction('merge_failed', condition_id='0xc',
                                   cycle=kwargs['cycle'], error='reverted')
+        ledger.record_transaction(
+            'merge_precancel_failed', cycle=kwargs['cycle'],
+            error='pre-merge cancellation not confirmed',
+            extra=dict(conditions=['0xc']))
         return 0
 
     monkeypatch.setattr(live, 'process_fill_batch', lambda *a, **k: dict(
@@ -2154,6 +2158,7 @@ def test_live_cycle_blocks_placement_when_merge_fails(monkeypatch, tmp_path):
     assert out['placed'] == 0
     assert calls == [], calls
     assert ledger.events('merge_failure_guard')
+    assert ledger.events('merge_precancel_guard')
     assert ledger.events('placement_skipped')[-1]['data']['reason'] == (
         'merge failed; inventory is uncertain')
 
