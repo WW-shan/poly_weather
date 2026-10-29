@@ -24,6 +24,7 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import shadow
+import book_tape
 from asset_index import open_index
 
 
@@ -594,12 +595,16 @@ def main():
     ap.add_argument('--settle-fetch-cycles', type=int, default=40,
                     help='fetch real resolutions every N cycles; 0 disables')
     ap.add_argument('--books-file', default=shadow.BOOKS_FILE)
+    ap.add_argument('--empty-books-file', default=None,
+                    help='tombstone sidecar; defaults next to --books-file')
     ap.add_argument('--prints-files', default=','.join(shadow.PRINTS_FILES))
     ap.add_argument('--no-weather-gate', action='store_true')
     a = ap.parse_args()
 
     shadow.SHADOW = a.state_dir
     shadow.BOOKS_FILE = a.books_file
+    shadow.EMPTY_BOOKS_FILE = book_tape.resolve_empty_path(
+        a.books_file, a.empty_books_file)
     shadow.PRINTS_FILES = [x.strip() for x in a.prints_files.split(',') if x.strip()]
     shadow.GATE = not a.no_weather_gate
     apply_shared_limits(a.max_exposure, a.max_event, a.max_quotes)
@@ -667,6 +672,7 @@ def main():
     state_path = os.path.join(shadow.SHADOW, 'state.json')
     state_exists = os.path.exists(state_path)
     st = shadow.load_state()
+    shadow.mark_generation_start(st)
     state_config = state_config_snapshot(
         a.max_exposure, a.max_event, a.max_quotes, a.cycle, a.book_keep,
         a.settle_fetch_cycles)
@@ -709,9 +715,7 @@ def main():
     while time.time() < t_end and not STOP:
         t0 = time.time()
         st['cycle'] = int(st.get('cycle', 0)) + 1
-        books_new, st['offsets'][os.path.basename(shadow.BOOKS_FILE)] = shadow.tail_jsonl(
-            shadow.BOOKS_FILE,
-            st['offsets'].get(os.path.basename(shadow.BOOKS_FILE), 0))
+        books_new = shadow.tail_book_rows(st)
         print_rows = []
         for pf in shadow.PRINTS_FILES:
             key = os.path.basename(pf)

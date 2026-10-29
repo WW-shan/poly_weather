@@ -306,6 +306,8 @@ def main():
                          'are reported as stale and excluded from total '
                          '(default: --book-age)')
     ap.add_argument('--books-file', default='data/tape/books.jsonl')
+    ap.add_argument('--empty-books-file', default=None,
+                    help='tombstone sidecar; defaults next to --books-file')
     ap.add_argument('--gt-file', default='data/tape/gt.jsonl')
     ap.add_argument('--trades-file', default='data/tape/trades.jsonl')
     ap.add_argument('--pyes-file', default=None,
@@ -389,7 +391,7 @@ def main():
         print(f'allow-file: {len(allow):,} conditions, matched universe '
               f'{len(keep):,}')
     books = psr.load_books(start, end, keep, mark_cutoff=cutoff,
-                           path=a.books_file)
+                           path=a.books_file, empty_path=a.empty_books_file)
     amap = fm.asset_map(paths=(a.universe_file, a.universe_hist_file,
                                a.universe_old_file))
     prints = psr.load_prints(

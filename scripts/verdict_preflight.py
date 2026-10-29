@@ -71,17 +71,23 @@ def check_ledger():
     return ok, "; ".join(out)
 
 
-def check_freshness():
+def check_freshness(gt_path='data/tape/gt.jsonl'):
     now = time.time()
     msgs, ok = [], True
-    for f, warn_min in (('data/tape/books.jsonl', 15), ('data/tape/gt.jsonl', 45)):
-        if not os.path.exists(f):
-            ok = False; msgs.append(f"{f} missing"); continue
-        age = (now - os.path.getmtime(f)) / 60
-        if age > warn_min:
-            ok = False; msgs.append(f"{os.path.basename(f)} {age:.0f}min old")
+    problem = watchdog.book_receipt_problem(max_age=15 * 60, now=now)
+    if problem:
+        ok = False
+        msgs.append(problem)
+    else:
+        msgs.append('book receipt ok')
+    if not os.path.exists(gt_path):
+        ok = False; msgs.append(f"{gt_path} missing")
+    else:
+        age = (now - os.path.getmtime(gt_path)) / 60
+        if age > 45:
+            ok = False; msgs.append(f"{os.path.basename(gt_path)} {age:.0f}min old")
         else:
-            msgs.append(f"{os.path.basename(f)} {age:.0f}min")
+            msgs.append(f"{os.path.basename(gt_path)} {age:.0f}min")
     return ok, ", ".join(msgs)
 
 

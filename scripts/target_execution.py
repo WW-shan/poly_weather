@@ -18,6 +18,8 @@ import json
 import os
 import statistics
 
+import book_tape
+
 
 CATS = ('below_bid', 'at_bid', 'bid_mid', 'mid_ask', 'at_ask', 'above_ask')
 
@@ -71,13 +73,10 @@ def load_shadow(path):
                 t1=max(r['timestamp'] for r in fills))
 
 
-def load_books(needed, lo, hi, path):
+def load_books(needed, lo, hi, path, empty_path=None):
     out = collections.defaultdict(list)
-    for line in open(path):
-        try:
-            b = json.loads(line)
-        except Exception:
-            continue
+    for _source, _lineno, b in book_tape.iter_rows(
+            path, empty_path=empty_path, strict=False):
         c, ts = b.get('cond'), b.get('ts', 0)
         if c in needed and lo <= ts <= hi:
             out[c].append(b)
@@ -103,6 +102,9 @@ def match(window, books, max_age):
                 missing += 1
                 continue
             b = bs[i]
+            if b.get('empty') is True:
+                missing += 1
+                continue
             side = (r.get('outcome') or '').lower()
             if side not in ('yes', 'no'):
                 missing += 1

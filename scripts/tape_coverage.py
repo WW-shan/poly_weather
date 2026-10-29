@@ -15,6 +15,7 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import book_tape
 import pmlib
 
 
@@ -76,8 +77,52 @@ def held_conditions(cohort, arms=('data/shadow', 'data/shadow_vg')):
     return out
 
 
+def _coverage_gaps(normals, empties, window_start, window_end, max_gap):
+    """Gaps between snapshots plus the entire interval after a tombstone."""
+    normals = sorted(set(normals))
+    by_ts = {ts: False for ts in normals}
+    for ts in set(empties):
+        by_ts[ts] = True
+    events = sorted(by_ts.items())
+    if not events:
+        if window_end - window_start > max_gap:
+            return [window_end - window_start]
+        return []
+
+    gaps = []
+    first_ts = events[0][0]
+    if first_ts - window_start > max_gap:
+        gaps.append(first_ts - window_start)
+
+    last_normal = None
+    clear_start = None
+    for ts, is_empty in events:
+        if is_empty:
+            if last_normal is not None and ts - last_normal > max_gap:
+                gaps.append(ts - last_normal)
+            last_normal = None
+            if clear_start is None:
+                clear_start = ts
+            continue
+        if clear_start is not None:
+            if ts - clear_start > 0:
+                gaps.append(ts - clear_start)
+            clear_start = None
+        elif last_normal is not None and ts - last_normal > max_gap:
+            gaps.append(ts - last_normal)
+        last_normal = ts
+
+    if clear_start is not None:
+        if window_end - clear_start > 0:
+            gaps.append(window_end - clear_start)
+    elif last_normal is not None and window_end - last_normal > max_gap:
+        gaps.append(window_end - last_normal)
+    return gaps
+
+
 def compute(rows, conds, max_gap=1800):
-    ts = {}
+    normals = {}
+    empties = {}
     n_rows = 0
     all_ts = []
     for d in rows:
@@ -92,7 +137,8 @@ def compute(rows, conds, max_gap=1800):
         if value >= 0:
             all_ts.append(value)
             if c in conds:
-                ts.setdefault(c, []).append(value)
+                target = empties if d.get('empty') is True else normals
+                target.setdefault(c, []).append(value)
     span = silence = 0.0
     worst = 0
     per = []
@@ -101,17 +147,16 @@ def compute(rows, conds, max_gap=1800):
     window_end = max(all_ts) if all_ts else None
     window = (window_end - window_start) if all_ts else 0
     for c in conds:
-        vals = sorted(set(ts.get(c, [])))
+        vals = sorted(set(normals.get(c, [])))
         if vals:
             with_books += 1
         if len(vals) == 1:
             single += 1
         if all_ts:
-            points = [window_start] + vals + [window_end]
-            gaps = [b - a for a, b in zip(points, points[1:])
-                    if b - a > max_gap]
+            gaps = _coverage_gaps(
+                vals, empties.get(c, []), window_start, window_end, max_gap)
         else:
-            points, gaps = [], []
+            gaps = []
         sp = window
         sil = sum(gaps)
         span += sp
@@ -148,9 +193,9 @@ def main():
     if not os.path.exists(a.books):
         print(f'books file not found: {a.books}', file=sys.stderr)
         return 1
-    with open(a.books) as fh:
-        out = compute((json.loads(line) for line in fh if line.strip()), conds,
-                      max_gap=a.max_gap)
+    rows = (row for _source, _lineno, row in book_tape.iter_rows(
+        a.books, strict=False))
+    out = compute(rows, conds, max_gap=a.max_gap)
     out.update(cohort=a.cohort, generated=time.strftime('%Y-%m-%d %H:%M:%S'),
                books=a.books, max_gap_seconds=a.max_gap)
     print(f"cohort {a.cohort}  held_only={a.held_only}")

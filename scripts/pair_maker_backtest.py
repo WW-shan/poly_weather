@@ -33,10 +33,16 @@ import fill_model as fm
 def load_window(days):
     since = time.time() - days * 86400
     tape_end = since + days * 86400
-    books = [b for b in fm.load_books()
-             if since <= b.get('ts', 0) < tape_end]
-    books = [b for b in books if 'highest-temperature' in (b.get('slug') or '')]
-    keep = {b['cond'] for b in books}
+    rows = [b for b in fm.load_books()
+            if since <= b.get('ts', 0) < tape_end]
+    keep = {
+        b['cond'] for b in rows
+        if b.get('empty') is not True
+        and 'highest-temperature' in (b.get('slug') or '')
+    }
+    # Keep tombstones for the selected conditions even when a legacy sidecar
+    # row omitted the slug; otherwise fill_model can reuse a quote across a gap.
+    books = [b for b in rows if b.get('cond') in keep]
     prints = [p for p in fm.load_prints('data/tape/gt.jsonl', 'data/tape/trades.jsonl')
               if since <= p.get('ts', 0) < tape_end and p.get('cond') in keep]
     return prints, books, keep, since
@@ -110,10 +116,36 @@ def end_map(path='data/tape/universe_hist.jsonl'):
 
 
 def mark_map(books, tape_end=None):
-    return {b['cond']: ((float(b['yes_bid']) + float(b['yes_ask'])) / 2.0,
-                        (float(b['no_bid']) + float(b['no_ask'])) / 2.0)
-            for b in books
-            if tape_end is None or float(b.get('ts', 0)) < float(tape_end)}
+    """Latest numeric marks; a tombstone clears the condition until restored."""
+    ordered = []
+    for b in books:
+        cond = b.get('cond')
+        if not cond:
+            continue
+        try:
+            ts = float(b.get('ts', 0))
+        except (TypeError, ValueError, OverflowError):
+            continue
+        if tape_end is not None and ts >= float(tape_end):
+            continue
+        ordered.append((ts, 1 if b.get('empty') is True else 0, b))
+    ordered.sort(key=lambda item: (item[0], item[1]))
+
+    out = {}
+    for _ts, _empty_order, b in ordered:
+        cond = b['cond']
+        if b.get('empty') is True:
+            out.pop(cond, None)
+            continue
+        try:
+            mark = ((float(b['yes_bid']) + float(b['yes_ask'])) / 2.0,
+                    (float(b['no_bid']) + float(b['no_ask'])) / 2.0)
+        except (KeyError, TypeError, ValueError, OverflowError):
+            # A malformed numeric row cannot safely inherit an older quote.
+            out.pop(cond, None)
+            continue
+        out[cond] = mark
+    return out
 
 
 def simulate(fills_by_leg, settled, ends, marks, size, pair_cap, exposure,

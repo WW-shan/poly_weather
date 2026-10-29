@@ -119,6 +119,17 @@ def load_events(keep, ends):
     return out
 
 
+def apply_book_update(latest, book):
+    """Apply one merged tape row without ever retaining a non-quotable tombstone."""
+    cond = book.get('cond')
+    if not cond:
+        return
+    if book.get('empty') is True:
+        latest.pop(cond, None)
+    else:
+        latest[cond] = book
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--start', required=True)
@@ -196,8 +207,7 @@ def main():
 
     for t in range(start, end, 30):
         while bi < len(books) and books[bi]['ts'] <= t:
-            b = books[bi]
-            latest[b['cond']] = b
+            apply_book_update(latest, books[bi])
             bi += 1
         desired = {}
         for ev in events:
@@ -206,7 +216,9 @@ def main():
             event_cost = 0.0
             cur = {}
             for c in ev['conds']:
-                b = latest[c]
+                b = latest.get(c)
+                if not b or b.get('empty') is True:
+                    break
                 tk = float((tick or {}).get(c) or 0.001)
                 px = round(float(b['no_bid']) + a.improve * tk, 4)
                 px = max(tk, px)

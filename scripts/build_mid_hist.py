@@ -18,10 +18,57 @@ sys_path = os.path.dirname(os.path.abspath(__file__))
 if sys_path not in sys.path:
     sys.path.insert(0, sys_path)
 import pmlib
+import book_tape
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.chdir(ROOT)
 OUT = 'data/state/prewarm_mid_hist.json'
+
+
+def build_history(rows, cutoff, step):
+    """Build only the post-tombstone history segment for each condition.
+
+    The stable-3h gate compares the current book with a sample three hours old.
+    Keeping points from before an unquotable gap would let that comparison span
+    a cleared book, so a tombstone resets the segment.
+    """
+    raw = collections.defaultdict(list)
+
+    def row_key(b):
+        try:
+            ts = float(b.get('ts'))
+        except (TypeError, ValueError, OverflowError):
+            ts = float('-inf')
+        return ts, 1 if b.get('empty') is True else 0
+
+    for b in sorted(rows, key=row_key):
+        cond = b.get('cond')
+        try:
+            ts = int(float(b['ts']))
+        except (KeyError, TypeError, ValueError, OverflowError):
+            continue
+        if not cond or ts < cutoff:
+            continue
+        if b.get('empty') is True:
+            raw.pop(cond, None)
+            continue
+        try:
+            mid = (float(b['no_bid']) + float(b['no_ask'])) / 2.0
+        except (KeyError, TypeError, ValueError, OverflowError):
+            raw.pop(cond, None)
+            continue
+        raw[cond].append([ts, round(mid, 4)])
+
+    hist = {}
+    for cond, values in raw.items():
+        values.sort(key=lambda point: point[0])
+        keep = []
+        for ts, mid in values:
+            if not keep or ts - keep[-1][0] >= step:
+                keep.append([ts, mid])
+        if keep:
+            hist[cond] = keep[-24:]
+    return hist
 
 
 def main():
@@ -29,32 +76,17 @@ def main():
     ap.add_argument('--hours', type=float, default=4.0)
     ap.add_argument('--step', type=int, default=600)
     ap.add_argument('--out', default=OUT)
+    ap.add_argument('--books', default='data/tape/books.jsonl')
+    ap.add_argument('--empty-books-file', default=None)
     a = ap.parse_args()
     now = time.time()
     cutoff = now - a.hours * 3600
     conds = {r['conditionId'] for r in json.load(open('data/tape/universe.json'))
              if r.get('conditionId')}
-    raw = collections.defaultdict(list)
-    for line in open('data/tape/books.jsonl'):
-        try:
-            b = json.loads(line)
-        except Exception:
-            continue
-        if b.get('ts', 0) < cutoff or b.get('cond') not in conds:
-            continue
-        try:
-            mid = (float(b['no_bid']) + float(b['no_ask'])) / 2.0
-        except Exception:
-            continue
-        raw[b['cond']].append([int(b['ts']), round(mid, 4)])
-    hist = {}
-    for c, rows in raw.items():
-        rows.sort()
-        keep = []
-        for ts, mid in rows:
-            if not keep or ts - keep[-1][0] >= a.step:
-                keep.append([ts, mid])
-        hist[c] = keep[-24:]
+    rows = (b for _source, _lineno, b in book_tape.iter_rows(
+                a.books, empty_path=a.empty_books_file, strict=False)
+            if b.get('cond') in conds)
+    hist = build_history(rows, cutoff, a.step)
     os.makedirs(os.path.dirname(a.out), exist_ok=True)
     # The watchdog and multiple shadow arms read this file while it is being
     # refreshed.  A truncating write exposes an empty/partial history and can

@@ -7,6 +7,7 @@ Entry prices compared: ask (conservative taker), mid (fair), bid (maker, optimis
 Run: python3 scripts/fav_carry_taker.py
 """
 import json, os, sys, collections, statistics, datetime, math
+import book_tape
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.chdir(ROOT)
@@ -32,32 +33,87 @@ def f(x):
     try: return float(x)
     except Exception: return None
 
+
+def load_horizon_books(end, horizons=None, tol=TOL,
+                       path='data/tape/books.jsonl', empty_path=None,
+                       stats=None):
+    """Nearest live book per (condition, horizon), segmented by clears."""
+    horizons = tuple(HORIZONS if horizons is None else horizons)
+    targets = {}
+    by_cond = collections.defaultdict(list)
+    for cond, end_ts in end.items():
+        if not end_ts:
+            continue
+        for hours in horizons:
+            key = (cond, hours)
+            targets[key] = float(end_ts) - float(hours) * 3600
+            by_cond[cond].append(key)
+    states = {
+        key: dict(left_ts=None, left=None, left_empty=False,
+                  right_seen=False, right_ts=None, right=None,
+                  right_empty=False)
+        for key in targets
+    }
+    tolerance = float(tol) * 3600
+    seen = 0
+    for _, _, b in book_tape.iter_rows(path, empty_path=empty_path,
+                                        strict=False):
+        seen += 1
+        cond = b.get('cond')
+        keys = by_cond.get(cond)
+        if not keys:
+            continue
+        try:
+            ts = float(b.get('ts'))
+        except (TypeError, ValueError, OverflowError):
+            continue
+        for key in keys:
+            target = targets[key]
+            state = states[key]
+            if ts <= target:
+                if state['left_ts'] is None or ts > state['left_ts']:
+                    state.update(left_ts=ts, left=b,
+                                 left_empty=b.get('empty') is True)
+                elif ts == state['left_ts'] and b.get('empty') is True:
+                    state.update(left_empty=True)
+            elif not state['right_seen'] and ts <= target + tolerance:
+                state.update(right_seen=True, right_ts=ts, right=b,
+                             right_empty=b.get('empty') is True)
+            elif ts == state['right_ts'] and b.get('empty') is True:
+                state.update(right_empty=True)
+
+    best = {}
+    for key, state in states.items():
+        cond, hours = key
+        target = targets[key]
+        if state['left_ts'] is not None and state['left_empty']:
+            continue
+        candidates = []
+        if (state['left_ts'] is not None
+                and target - state['left_ts'] <= tolerance):
+            candidates.append((target - state['left_ts'], state['left']))
+        if (state['right_seen'] and not state['right_empty']
+                and state['right_ts'] - target <= tolerance):
+            candidates.append((state['right_ts'] - target, state['right']))
+        if not candidates:
+            continue
+        dist, book = min(candidates, key=lambda item: item[0])
+        actual_hours = (float(end[cond]) - float(book['ts'])) / 3600.0
+        best[key] = (dist, actual_hours, book)
+    if stats is not None:
+        stats['rows'] = seen
+    return best
+
+
 def main():
     end = load_end()
     settled = json.load(open('data/settled_cache.json'))
     print(f'conds with end={len(end)}, settled={len(settled)}')
     # best snapshot per (cond, horizon)
-    best = {}
-    seen = 0
-    with open('data/tape/books.jsonl') as fh:
-        for line in fh:
-            seen += 1
-            try: b = json.loads(line)
-            except Exception: continue
-            c = b.get('cond')
-            e = end.get(c)
-            if not e: continue
-            ts = b.get('ts')
-            if not ts: continue
-            h = (e - ts) / 3600.0
-            if not (0 < h <= max(HORIZONS) + 1): continue
-            for H in HORIZONS:
-                if abs(h - H) > TOL: continue
-                key = (c, H)
-                old = best.get(key)
-                if old is None or abs(h - H) < old[0]:
-                    best[key] = (abs(h - H), h, b)
-    print(f'read {seen:,} book rows, horizon samples {len(best):,}')
+    load_stats = {}
+    best = load_horizon_books(end, stats=load_stats)
+    print(f'read {load_stats.get("rows", 0):,} book rows, '
+          f'horizon samples {len(best):,}')
 
     # outcome per settled condition
     out = {}

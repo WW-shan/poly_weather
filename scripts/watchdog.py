@@ -9,7 +9,7 @@ survive the parent shell.
 
   python3 scripts/watchdog.py --interval 60 --minutes 1440
 """
-import os, sys, time, subprocess, argparse, signal, fcntl, shutil, json, re
+import os, sys, time, subprocess, argparse, signal, fcntl, shutil, json, re, math
 import record_h12_start
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -494,6 +494,7 @@ PROCS = {
                   ['python3', 'scripts/shadow.py', '--state-dir', 'data/shadow_nw',
                    '--universe-file', 'data/tape/nonweather_universe.json',
                    '--books-file', 'data/tape/nonweather_books.jsonl',
+                   '--empty-books-file', 'data/tape/nonweather_books_empty.jsonl',
                    '--prints-files', 'data/tape/nonweather_trades.jsonl',
                    '--no-weather-gate', '--minutes', '1440', '--cycle', '90'],
                   'scripts/shadow.py --state-dir data/shadow_nw'),
@@ -1571,8 +1572,16 @@ def supervision_done(name, markers=None):
 # recorder writes books every 120s, the sweeper at least every few minutes --
 # so these thresholds only fire on a genuine stall.
 TAPE_WATCH = {
-    'data/tape/books.jsonl': ('recorder', 1200),
     'data/tape/gt.jsonl': ('sweeper', 1800),
+}
+BOOK_COMMIT_FILE = 'data/tape/books_commit.json'
+BOOK_MAIN_TAPE = 'data/tape/books.jsonl'
+BOOK_EMPTY_TAPE = 'data/tape/books_empty.jsonl'
+# A receipt is written only after both book streams are flushed+fsynced.  It
+# is stronger than mtime alone: a receipt proves the sidecar rows and numeric
+# rows from one snapshot were both durably published.
+BOOK_COMMIT_WATCH = {
+    BOOK_COMMIT_FILE: ('recorder', 1200),
 }
 STALE_COOLDOWN = 1800
 STARTUP_GRACE = 300
@@ -1596,11 +1605,108 @@ def stale_tape(path, max_age, now=None):
         return False
 
 
+def _nonneg_int(value):
+    return isinstance(value, int) and not isinstance(value, bool) and value >= 0
+
+
+def book_receipt_problem(path=BOOK_COMMIT_FILE, now=None, max_age=1200,
+                         main_path=None, empty_path=None):
+    """Return a human-readable health problem for a book commit receipt.
+
+    The receipt is the recorder's transactional proof: row counts must match
+    the universe, and the stream sizes must cover the bytes reported after the
+    sidecar-first/main-second commit.  ``None`` means the receipt is healthy.
+    """
+    now = time.time() if now is None else float(now)
+    main_path = BOOK_MAIN_TAPE if main_path is None else main_path
+    empty_path = BOOK_EMPTY_TAPE if empty_path is None else empty_path
+    try:
+        with open(path, encoding='utf-8') as fh:
+            receipt = json.load(fh)
+    except FileNotFoundError:
+        return 'book commit receipt missing'
+    except Exception as exc:
+        return f'book commit receipt unreadable: {type(exc).__name__}: {exc}'
+    if not isinstance(receipt, dict):
+        return 'book commit receipt is not an object'
+    try:
+        committed_at = float(receipt['committed_at'])
+        snapshot_ts = float(receipt['snapshot_ts'])
+    except (KeyError, TypeError, ValueError, OverflowError):
+        return 'book commit receipt has invalid timestamps'
+    if (not math.isfinite(committed_at) or not math.isfinite(snapshot_ts)
+            or committed_at <= 0 or snapshot_ts <= 0):
+        return 'book commit receipt has invalid timestamps'
+    age = now - committed_at
+    if age > max_age:
+        return f'book commit receipt stale ({age:.0f}s)'
+    if age < -300:
+        return 'book commit receipt timestamp is in the future'
+    fields = ('expected_conditions', 'normal_rows', 'tombstone_rows',
+              'main_before', 'main_after', 'sidecar_before', 'sidecar_after')
+    if any(not _nonneg_int(receipt.get(key)) for key in fields):
+        return 'book commit receipt has invalid counters or sizes'
+    expected = receipt['expected_conditions']
+    normal = receipt['normal_rows']
+    tombstone = receipt['tombstone_rows']
+    if expected <= 0:
+        return 'book commit receipt has empty universe'
+    if normal + tombstone != expected:
+        return ('book commit receipt row count mismatch: '
+                f'{normal}+{tombstone} != {expected}')
+    if normal and receipt['main_after'] <= receipt['main_before']:
+        return 'book commit receipt says main tape did not grow'
+    if tombstone and receipt['sidecar_after'] <= receipt['sidecar_before']:
+        return 'book commit receipt says tombstone sidecar did not grow'
+    if not normal and receipt['main_after'] < receipt['main_before']:
+        return 'book commit receipt says main tape shrank'
+    if not tombstone and receipt['sidecar_after'] < receipt['sidecar_before']:
+        return 'book commit receipt says tombstone sidecar shrank'
+    try:
+        main_size = os.path.getsize(main_path)
+    except OSError:
+        return 'book commit receipt main tape missing'
+    if main_size < receipt['main_after']:
+        return (f'book commit receipt main tape short: {main_size} < '
+                f"{receipt['main_after']}")
+    if tombstone:
+        try:
+            sidecar_size = os.path.getsize(empty_path)
+        except OSError:
+            return 'book commit receipt tombstone sidecar missing'
+        if sidecar_size < receipt['sidecar_after']:
+            return (f'book commit receipt tombstone sidecar short: '
+                    f"{sidecar_size} < {receipt['sidecar_after']}")
+    return None
+
+
 def check_tape_freshness(pids, stamp, cooldowns, now=None):
     """Restart any daemon that is alive but whose tape has gone stale.
     Cooldowns prevent a restart loop while the upstream is still down."""
     now = time.time() if now is None else now
     acted = False
+    for path, (name, max_age) in BOOK_COMMIT_WATCH.items():
+        problem = book_receipt_problem(path, now=now, max_age=max_age)
+        if not problem:
+            continue
+        if now - cooldowns.get(name, -1e18) < STALE_COOLDOWN:
+            continue
+        if in_startup_grace(name, now):
+            continue
+        spec = PROCS.get(name)
+        if not spec:
+            continue
+        _log, argv, pattern = spec
+        real = [p for p in pgrep_pids(pattern) if p != os.getpid()
+                and is_daemon(p, argv)]
+        if not real:
+            continue
+        for pid in real:
+            print(f"[{stamp}] UNHEALTHY {path}: {problem} with {name} pid "
+                  f"{pid} alive -> restarting", flush=True)
+            terminate(pid)
+        cooldowns[name] = now
+        acted = True
     for path, (name, max_age) in TAPE_WATCH.items():
         if not stale_tape(path, max_age, now):
             continue

@@ -26,6 +26,7 @@ import os, sys, json, time, bisect, argparse
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import pmlib
+import book_tape
 
 EPS = 1e-9
 DEFAULT_TAPE = 'data/tape/books.jsonl'
@@ -55,24 +56,26 @@ def load_events(arm_dir):
     return out
 
 
-def load_book_index(path=DEFAULT_TAPE):
+def load_book_index(path=DEFAULT_TAPE, empty_path=None):
     """cond -> (ts[], yes_bid[], yes_ask[], no_bid[], no_ask[]) sorted by ts."""
     rows = {}
-    if not os.path.exists(path):
-        return {}
-    for lineno, r in pmlib.iter_jsonl(path, strict=True, require_object=True):
+    for source, lineno, r in book_tape.iter_rows(
+            path, empty_path=empty_path, strict=True):
         c = r.get('cond')
         if not c:
             continue
         try:
             ts = int(r['ts'])
         except (KeyError, TypeError, ValueError, OverflowError):
-            raise ValueError(f'{path}:{lineno}: invalid book ts')
+            raise ValueError(f'{source}:{lineno}: invalid book ts')
         key = (c, ts)
         if key in rows:
-            raise ValueError(f'{path}:{lineno}: duplicate book condition/ts')
-        rows[key] = (r.get('yes_bid'), r.get('yes_ask'),
-                     r.get('no_bid'), r.get('no_ask'))
+            raise ValueError(f'{source}:{lineno}: duplicate book condition/ts')
+        if r.get('empty') is True:
+            rows[key] = (None, None, None, None)
+        else:
+            rows[key] = (r.get('yes_bid'), r.get('yes_ask'),
+                         r.get('no_bid'), r.get('no_ask'))
     per = {}
     for (c, ts) in sorted(rows):
         per.setdefault(c, []).append((ts,) + rows[(c, ts)])
@@ -208,11 +211,12 @@ def mark_at(idx, cond, t, max_stale):
     yb, ya, nb, na = d[1][i], d[2][i], d[3][i], d[4][i]
     age = t - ts[i]
     stale = (not pre) or (age > max_stale)
-    ym = (yb + ya) / 2.0 if yb is not None and ya is not None else 0.5
-    nm = (nb + na) / 2.0 if nb is not None and na is not None else 0.5
+    nobook = any(v is None for v in (yb, ya, nb, na))
+    ym = (yb + ya) / 2.0 if not nobook else 0.5
+    nm = (nb + na) / 2.0 if not nobook else 0.5
     ybid = yb if yb is not None else 0.5
     nbid = nb if nb is not None else 0.5
-    return ym, nm, ybid, nbid, age, stale, False
+    return ym, nm, ybid, nbid, age, stale or nobook, nobook
 
 
 def build_series(state, events, idx, t_from=None, t_to=None, grid=300,
@@ -478,11 +482,12 @@ def open_positions(state):
     return pos, state.get('cash', 0.0)
 
 
-def summary(arm_dir, tape=DEFAULT_TAPE, t_from=None, t_to=None, grid=300,
-            max_stale=600, label=None, use_clob=False, use_clob_history=False):
+def summary(arm_dir, tape=DEFAULT_TAPE, empty_tape=None, t_from=None,
+            t_to=None, grid=300, max_stale=600, label=None, use_clob=False,
+            use_clob_history=False):
     state = load_state(arm_dir)
     events = load_events(arm_dir)
-    idx = load_book_index(tape)
+    idx = load_book_index(tape, empty_path=empty_tape)
     px_idx = None
     if use_clob_history:
         pos, _ = open_positions(state)
@@ -596,6 +601,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--dirs', nargs='+', default=['data/shadow', 'data/shadow_vg'])
     ap.add_argument('--tape', default=DEFAULT_TAPE)
+    ap.add_argument('--empty-books-file', default=None,
+                    help='tombstone sidecar; defaults next to --tape')
     ap.add_argument('--grid', type=int, default=300)
     ap.add_argument('--max-stale', type=int, default=600)
     ap.add_argument('--from', dest='t_from', type=int, default=None)
@@ -612,7 +619,8 @@ def main():
 
     res = []
     for d in a.dirs:
-        an = summary(d, tape=a.tape, t_from=a.t_from, t_to=a.t_to,
+        an = summary(d, tape=a.tape, empty_tape=a.empty_books_file,
+                     t_from=a.t_from, t_to=a.t_to,
                      grid=a.grid, max_stale=a.max_stale, use_clob=a.clob,
                      use_clob_history=a.clob_history)
         print_report(an)

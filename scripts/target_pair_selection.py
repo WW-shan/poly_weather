@@ -28,6 +28,7 @@ os.chdir(ROOT)
 sys.path.insert(0, os.path.join(ROOT, 'scripts'))
 
 import pmlib
+import book_tape
 import target_first_leg as tfl
 
 
@@ -277,7 +278,7 @@ def book_features(book, side, trade_price, trade_ts):
     )
 
 
-def attach_books(rows, books_path, max_age=300.0):
+def attach_books(rows, books_path, max_age=300.0, empty_path=None):
     """Attach the last book at/before each leg to every row.
 
     The frozen tape is append-ordered.  A decreasing timestamp is a data
@@ -298,20 +299,23 @@ def attach_books(rows, books_path, max_age=300.0):
     ei = 0
     prev_book_ts = None
     attached = stale = 0
-    for lineno, book in pmlib.iter_jsonl(books_path, strict=True,
-                                         require_object=True):
+    for source, lineno, book in book_tape.iter_rows(
+            books_path, empty_path=empty_path, strict=True):
         ts = int(_f(book.get('ts'), 0))
         if ts <= 0:
-            raise ValueError(f'{books_path}:{lineno}: invalid book timestamp')
+            raise ValueError(f'{source}:{lineno}: invalid book timestamp')
         if prev_book_ts is not None and ts < prev_book_ts:
-            raise ValueError(f'{books_path}:{lineno}: book timestamps decrease')
+            raise ValueError(f'{source}:{lineno}: book timestamps decrease')
         prev_book_ts = ts
         while ei < len(events) and events[ei][0] < ts:
             _attach_one(events[ei], last, max_age)
             ei += 1
         cond = str(book.get('cond') or '').lower()
         if cond:
-            last[cond] = book
+            if book.get('empty') is True:
+                last.pop(cond, None)
+            else:
+                last[cond] = book
         if ts > max_ts and ei >= len(events):
             break
     while ei < len(events):

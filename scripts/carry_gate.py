@@ -150,7 +150,8 @@ def condition_meta(st):
     """
     out = {}
     for cond, b in (st.get('_books_last') or {}).items():
-        if isinstance(b, dict) and b.get('slug'):
+        if (isinstance(b, dict) and b.get('empty') is not True
+                and b.get('slug')):
             out[cond] = dict(event=event_key(b['slug']))
     for cond, p in (st.get('positions') or {}).items():
         if not isinstance(p, dict):

@@ -24,7 +24,7 @@ Usage:
   python3 scripts/rewards_yield.py                 # both arms' states, full universe
   python3 scripts/rewards_yield.py --json data/snapshots/rewards_2026-10-17.json
 """
-import os, sys, json, glob, time, argparse
+import os, sys, json, glob, time, argparse, math
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from quote_engine import quote_bucket
@@ -108,6 +108,19 @@ def q_min(q_one, q_two, mid):
     return min(q_one, q_two)
 
 
+def is_quote_book(book):
+    """Return True only for a normal numeric book, never a tombstone."""
+    if not isinstance(book, dict) or book.get('empty') is True:
+        return False
+    try:
+        prices = [float(book[k]) for k in
+                  ('yes_bid', 'yes_ask', 'no_bid', 'no_ask')]
+    except (KeyError, TypeError, ValueError, OverflowError):
+        return False
+    return (all(math.isfinite(p) and 0.0 <= p <= 1.0 for p in prices)
+            and prices[0] <= prices[1] and prices[2] <= prices[3])
+
+
 # ------------------------------------------------------------------ inputs
 def latest_probs():
     fs = sorted(glob.glob('data/weather/probs_*.json'))
@@ -135,9 +148,16 @@ def books_from_states(arms, keep=300):
         except Exception:
             continue
         for c, b in (st.get('_books_last') or {}).items():
-            if now - b.get('ts', 0) > keep:
+            if not is_quote_book(b):
                 continue
-            if c not in books or b['ts'] > books[c]['ts']:
+            try:
+                ts = float(b.get('ts'))
+            except (TypeError, ValueError, OverflowError):
+                continue
+            if (not math.isfinite(ts) or ts <= 0
+                    or ts > now + 300 or now - ts > keep):
+                continue
+            if c not in books or ts > float(books[c]['ts']):
                 books[c] = b
     return books
 
@@ -271,7 +291,7 @@ def main():
         for iv in op:
             m = meta.get(iv['cond'])
             b = (st.get('_books_last') or {}).get(iv['cond'])
-            if not m or not b:
+            if not m or not is_quote_book(b):
                 continue
             mid = (b['yes_bid'] + b['yes_ask']) / 2
             price = iv['price'] if iv['leg'] == 'yes' else iv['price']

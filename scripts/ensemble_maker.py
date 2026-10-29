@@ -22,6 +22,7 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.chdir(ROOT)
 sys.path.insert(0, os.path.join(ROOT, 'scripts'))
+import book_tape
 from ensemble_forecast import (daily_maxima, bucket_probability, load_conditions,
                                event_date, fetch_city, EVENT_RE, MODELS)
 from weather import bucket_bounds
@@ -47,29 +48,41 @@ def price_band(side, px):
     return 'NO>=0.95'
 
 
-def load_signal_books(signals, max_age=300):
-    """Latest book at or before each signal time, keyed by condition."""
-    wanted = {s['cond'] for s in signals}
+def load_signal_books(signals, max_age=300, path='data/tape/books.jsonl',
+                      empty_path=None):
+    """Latest live book at or before each signal time, keyed by condition."""
     targets = {s['cond']: s['ts'] for s in signals}
-    best = {}
+    if not targets:
+        return {}
+    states = {c: dict(ts=None, book=None, empty=False) for c in targets}
     lo = min(targets.values()) - max_age
-    hi = max(targets.values()) + 1
-    for line in open('data/tape/books.jsonl', encoding='utf-8'):
-        try:
-            b = json.loads(line)
-        except Exception:
-            continue
+    hi = max(targets.values())
+    for _, _, b in book_tape.iter_rows(path, empty_path=empty_path,
+                                        strict=False):
         c = b.get('cond')
-        if c not in wanted:
+        if c not in targets:
             continue
-        ts = int(b.get('ts') or 0)
-        if ts < lo or ts > hi or ts > targets[c]:
+        try:
+            ts = float(b.get('ts'))
+        except (TypeError, ValueError, OverflowError):
             continue
-        age = targets[c] - ts
-        if age > max_age:
+        if ts < lo or ts > hi:
             continue
-        if c not in best or ts > best[c][0]:
-            best[c] = (ts, b)
+        target = targets[c]
+        if ts <= target:
+            state = states[c]
+            if state['ts'] is None or ts > state['ts']:
+                state.update(ts=ts, book=b,
+                             empty=b.get('empty') is True)
+            elif ts == state['ts'] and b.get('empty') is True:
+                state.update(empty=True)
+
+    best = {}
+    for c, state in states.items():
+        if state['ts'] is None or state['empty']:
+            continue
+        if targets[c] - state['ts'] <= max_age:
+            best[c] = (state['book'].get('ts'), state['book'])
     return best
 
 

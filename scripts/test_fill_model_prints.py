@@ -95,6 +95,45 @@ def test_tick_history_is_causal():
     assert fm.tick_at(hist, 'c', 200) == 0.01
 
 
+def test_book_loader_merges_empty_sidecar():
+    with tempfile.TemporaryDirectory() as td:
+        books = os.path.join(td, 'books.jsonl')
+        empty = os.path.join(td, 'books_empty.jsonl')
+        normal = dict(cond='c1', ts=100, yes_bid=0.1, yes_ask=0.12,
+                      no_bid=0.88, no_ask=0.90)
+        write(books, [normal, dict(normal, ts=300)])
+        write(empty, [dict(cond='c1', ts=200, empty=True)])
+        got = fm.load_books(path=books)
+        assert [(b['ts'], b.get('empty', False)) for b in got] == [
+            (100, False), (200, True), (300, False)]
+
+
+def test_tombstone_blocks_fills_and_live_coverage():
+    books = [
+        dict(cond='c1', ts=100, yes_bid=0.1, yes_ask=0.12,
+             no_bid=0.88, no_ask=0.90),
+        dict(cond='c1', ts=150, empty=True),
+        dict(cond='c1', ts=250, yes_bid=0.1, yes_ask=0.12,
+             no_bid=0.88, no_ask=0.90),
+        dict(cond='c1', ts=400, yes_bid=0.1, yes_ask=0.12,
+             no_bid=0.88, no_ask=0.90),
+    ]
+    prints = [
+        dict(ts=120, cond='c1', asset='yes-token', price=0.09, size=1,
+             side='SELL', wallet='a'),
+        dict(ts=200, cond='c1', asset='yes-token', price=0.09, size=1,
+             side='SELL', wallet='b'),
+        dict(ts=300, cond='c1', asset='yes-token', price=0.09, size=1,
+             side='SELL', wallet='c'),
+    ]
+    result = fm.run(books=books, prints=prints,
+                    amap={'yes-token': ('c1', 'yes')}, tick_hist={},
+                    return_fills=True)
+    fills = result['fills_by_leg'][('c1', 'yes')]
+    assert [fill[0] for fill in fills] == [120, 300], fills
+    assert abs(result['span_h'] - 200.0 / 3600.0) < 1e-12, result['span_h']
+
+
 if __name__ == '__main__':
     test_wallet_collisions_and_source_authority()
     test_supplement_rows_survive_when_authority_has_no_key()
@@ -102,4 +141,6 @@ if __name__ == '__main__':
     test_asset_map_refuses_conflicting_token_ownership()
     test_strict_print_loader_rejects_complete_bad_row()
     test_tick_history_is_causal()
+    test_book_loader_merges_empty_sidecar()
+    test_tombstone_blocks_fills_and_live_coverage()
     print('fill_model print de-dup                  : OK')

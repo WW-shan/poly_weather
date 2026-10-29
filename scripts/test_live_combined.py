@@ -596,12 +596,14 @@ def test_summary_reports_counts_not_quote_lists():
 
 def test_context_loader_is_incremental_and_keeps_latest_book():
     old_books = shadow.BOOKS_FILE
+    old_empty = shadow.EMPTY_BOOKS_FILE
     old_uni = shadow.load_universe
     old_pyes = shadow.load_pyes
     old_gate = shadow.GATE
     old_highest = live.HIGHEST_ONLY
     tmp = tempfile.TemporaryDirectory()
     path = os.path.join(tmp.name, 'books.jsonl')
+    empty_path = os.path.join(tmp.name, 'books_empty.jsonl')
     try:
         now = int(time.time())
         with open(path, 'w') as fh:
@@ -610,6 +612,7 @@ def test_context_loader_is_incremental_and_keeps_latest_book():
                                      no_bid=0.58, no_ask=0.60,
                                      yes_bid_sz=1, no_bid_sz=1)) + '\n')
         shadow.BOOKS_FILE = path
+        shadow.EMPTY_BOOKS_FILE = empty_path
         shadow.GATE = False
         live.HIGHEST_ONLY = False
         uni = [dict(conditionId='c1', yes='y1', no='n1', tick=0.01,
@@ -637,8 +640,23 @@ def test_context_loader_is_incremental_and_keeps_latest_book():
         assert st['_tape_latest_ts'] == now + 1 and st['_tape_books'] == 1
         assert st['book_off'] > first_off
         assert tok['c1'] == ('y1', 'n1')
+
+        with open(empty_path, 'a') as fh:
+            fh.write(json.dumps(dict(cond='c1', ts=now + 2, empty=True)) + '\n')
+        books, *_ = loader.load(st)
+        assert books == {}, books
+        assert st['empty_book_off'] > 0
+
+        with open(path, 'a') as fh:
+            fh.write(json.dumps(dict(cond='c1', ts=now + 3, slug=SLUG,
+                                     yes_bid=0.6, yes_ask=0.62,
+                                     no_bid=0.38, no_ask=0.40,
+                                     yes_bid_sz=1, no_bid_sz=1)) + '\n')
+        books, *_ = loader.load(st)
+        assert books['c1']['yes_bid'] == 0.6
     finally:
         shadow.BOOKS_FILE = old_books
+        shadow.EMPTY_BOOKS_FILE = old_empty
         shadow.load_universe = old_uni
         shadow.load_pyes = old_pyes
         shadow.GATE = old_gate

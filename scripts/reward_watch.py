@@ -40,7 +40,7 @@ def arm_rewards(arm, meta, now=None):
         if not m or not m.get('active') or m.get('daily', 0) <= 0:
             continue
         b = books.get(cond)
-        if not b:
+        if not ry.is_quote_book(b):
             continue
         mid = (b['yes_bid'] + b['yes_ask']) / 2
         v = m['rew_spread']; rew_min = m['rew_min']

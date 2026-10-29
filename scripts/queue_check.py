@@ -24,6 +24,7 @@ Run: python3 scripts/queue_check.py [--state-dir data/shadow] [--max-stale 300]
 import os, sys, json, argparse, bisect
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import book_tape
 
 BOOKS = 'data/tape/books.jsonl'
 
@@ -42,25 +43,34 @@ def load_fills(state_dir):
     return fills, events
 
 
-def load_books(conds):
+def load_books(conds, path=None, empty_path=None):
     """cond -> {'yes': [(ts,bid,sz)], 'no': [...]} for the conditions we filled."""
     idx = {}
-    for line in open(BOOKS):
+    for source, lineno, b in book_tape.iter_rows(
+            path or BOOKS, empty_path=empty_path, strict=True):
         try:
-            b = json.loads(line)
-        except Exception:
-            continue
-        c = b.get('cond')
+            c = b['cond']
+            ts = float(b['ts'])
+        except (KeyError, TypeError, ValueError, OverflowError) as exc:
+            raise ValueError(f'{source}:{lineno}: malformed book row') from exc
         if c not in conds:
             continue
         d = idx.setdefault(c, {'yes': [], 'no': []})
-        if b.get('yes_bid'):
-            d['yes'].append((b['ts'], b['yes_bid'], b.get('yes_bid_sz') or 0.0))
-        if b.get('no_bid'):
-            d['no'].append((b['ts'], b['no_bid'], b.get('no_bid_sz') or 0.0))
-    for d in idx.values():
-        for k in d:
-            d[k].sort()
+        if b.get('empty') is True:
+            # The tombstone is condition-level, matching shadow.latest_books:
+            # neither leg may fall back to a quote from before the clear.
+            d['yes'].append((ts, -1.0, 0.0))
+            d['no'].append((ts, -1.0, 0.0))
+            continue
+        try:
+            yb = float(b['yes_bid'])
+            nb = float(b['no_bid'])
+            ysz = float(b.get('yes_bid_sz') or 0.0)
+            nsz = float(b.get('no_bid_sz') or 0.0)
+        except (KeyError, TypeError, ValueError, OverflowError) as exc:
+            raise ValueError(f'{source}:{lineno}: malformed book row') from exc
+        d['yes'].append((ts, yb, ysz))
+        d['no'].append((ts, nb, nsz))
     return idx
 
 
@@ -69,7 +79,8 @@ def book_before(idx, cond, leg, ts):
     i = bisect.bisect_right([r[0] for r in rows], ts) - 1
     if i < 0:
         return None
-    return rows[i]
+    snap = rows[i]
+    return None if snap[1] < 0 else snap
 
 
 def classify(fill, idx, max_stale):
@@ -136,6 +147,9 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--state-dir', default='data/shadow')
     ap.add_argument('--max-stale', type=float, default=300.0)
+    ap.add_argument('--books', default=BOOKS)
+    ap.add_argument('--empty-books-file', default=None,
+                    help='tombstone sidecar; defaults next to --books')
     ap.add_argument('--quiet', action='store_true')
     ap.add_argument('--no-align', action='store_true',
                     help='do not trim the event log to the current state era')
@@ -159,7 +173,8 @@ def main():
             if not a.quiet:
                 print(f"(aligned to the state era: last {len(fills)} fills; "
                       f"use --no-align for the whole log)")
-    idx = load_books({f['cond'] for f in fills})
+    idx = load_books({f['cond'] for f in fills}, path=a.books,
+                     empty_path=a.empty_books_file)
     counts, sizes, notional, classes, cohort = {}, {}, {}, {}, {}
     for f in fills:
         k, _ahead, method = classify(f, idx, a.max_stale)

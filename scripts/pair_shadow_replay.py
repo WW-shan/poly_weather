@@ -25,6 +25,7 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import fill_model as fm
+import book_tape
 import pmlib
 from pmlib import load_pyes_ledger
 import shadow
@@ -42,7 +43,7 @@ def event_key(slug):
 def fresh_books(latest, now, max_age):
     """Latest book per condition, excluding quotes older than max_age seconds."""
     return {c: b for c, b in latest.items()
-            if now - b.get('ts', 0) <= max_age}
+            if not b.get('empty') and now - b.get('ts', 0) <= max_age}
 
 
 def expand_ladder_quotes(quotes, tick=None, ladder=0, budget=None, hybrid=False,
@@ -402,7 +403,7 @@ def tick_at(tick_hist, cond, ts, default=0.001):
     return arr[i][1] if i >= 0 else float(default)
 
 
-def load_books(start, end, keep, mark_cutoff=None, path=None):
+def load_books(start, end, keep, mark_cutoff=None, path=None, empty_path=None):
     """Load warm-up books through the later of window end and mark cutoff.
 
     Fills still stop at ``end`` inside ``simulate()``.  The extra tail is used
@@ -413,42 +414,55 @@ def load_books(start, end, keep, mark_cutoff=None, path=None):
     stop = max(end, mark_cutoff if mark_cutoff is not None else end)
     out = []
     path = path or 'data/tape/books.jsonl'
-    for lineno, b in pmlib.iter_jsonl(path, strict=True, require_object=True):
+    empty_path = (book_tape.empty_path_for(path)
+                  if empty_path is None else empty_path)
+    for src, lineno, b in book_tape.iter_rows(path, empty_path, strict=True):
+        if b.get('empty') is True:
+            try:
+                cond = str(b.get('cond') or '')
+                ts = float(b.get('ts'))
+            except (TypeError, ValueError, OverflowError) as exc:
+                raise ValueError(f'{src}:{lineno}: malformed empty book row') from exc
+            if not cond or not math.isfinite(ts) or ts <= 0:
+                raise ValueError(f'{src}:{lineno}: invalid empty book row')
+            if not (ts < start - 4 * 3600 - 1800 or ts > stop):
+                out.append(dict(b, cond=cond, ts=ts, empty=True))
+            continue
         try:
             cond = str(b.get('cond') or '')
             ts = float(b.get('ts'))
             prices = tuple(float(b[k]) for k in
                            ('yes_bid', 'yes_ask', 'no_bid', 'no_ask'))
         except (KeyError, TypeError, ValueError, OverflowError) as exc:
-            raise ValueError(f'{path}:{lineno}: malformed book row') from exc
+            raise ValueError(f'{src}:{lineno}: malformed book row') from exc
         if (not cond or not math.isfinite(ts) or ts <= 0
                 or any(not math.isfinite(p) or not 0.0 <= p <= 1.0
                        for p in prices)
                 or prices[0] > prices[1] or prices[2] > prices[3]):
-            raise ValueError(f'{path}:{lineno}: invalid book row')
+            raise ValueError(f'{src}:{lineno}: invalid book row')
         if b.get('tick') is not None:
             try:
                 tick = float(b['tick'])
             except (TypeError, ValueError, OverflowError) as exc:
-                raise ValueError(f'{path}:{lineno}: bad book tick') from exc
+                raise ValueError(f'{src}:{lineno}: bad book tick') from exc
             if not math.isfinite(tick) or tick <= 0:
-                raise ValueError(f'{path}:{lineno}: bad book tick')
+                raise ValueError(f'{src}:{lineno}: bad book tick')
         for key in ('yes_bid_sz', 'no_bid_sz', 'yes_ask_sz', 'no_ask_sz'):
             if b.get(key) is None:
                 continue
             try:
                 size = float(b[key])
             except (TypeError, ValueError, OverflowError) as exc:
-                raise ValueError(f'{path}:{lineno}: bad book size {key}') from exc
+                raise ValueError(f'{src}:{lineno}: bad book size {key}') from exc
             if not math.isfinite(size) or size < 0:
-                raise ValueError(f'{path}:{lineno}: bad book size {key}')
+                raise ValueError(f'{src}:{lineno}: bad book size {key}')
         if ts < start - 4 * 3600 - 1800 or ts > stop:
             continue
         if cond in keep:
             out.append(dict(b, cond=cond, ts=ts,
                             yes_bid=prices[0], yes_ask=prices[1],
                             no_bid=prices[2], no_ask=prices[3]))
-    out.sort(key=lambda b: b['ts'])
+    out.sort(key=lambda b: (b['ts'], 1 if b.get('empty') else 0))
     return out
 
 
@@ -458,7 +472,10 @@ def latest_books_at(books, cutoff):
     for b in books:
         if b.get('ts', 0) > cutoff:
             break
-        out[b['cond']] = b
+        if b.get('empty'):
+            out.pop(b['cond'], None)
+        else:
+            out[b['cond']] = b
     return out
 
 
@@ -1041,7 +1058,10 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
         for wt in range(warm_start, start, cycle):
             while warm_bi < len(books) and books[warm_bi]['ts'] <= wt:
                 b = books[warm_bi]
-                warm_latest[b['cond']] = b
+                if b.get('empty'):
+                    warm_latest.pop(b['cond'], None)
+                else:
+                    warm_latest[b['cond']] = b
                 warm_bi += 1
             shadow.update_mid_hist(st, fresh_books(warm_latest, wt, book_age), wt)
         bi = warm_bi
@@ -1308,7 +1328,12 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
 
         for t in range(start, end, cycle):
             while bi < len(books) and books[bi]['ts'] <= t:
-                b = books[bi]; latest[b['cond']] = b; bi += 1
+                b = books[bi]
+                if b.get('empty'):
+                    latest.pop(b['cond'], None)
+                else:
+                    latest[b['cond']] = b
+                bi += 1
                 c = b['cond']
                 try:
                     mid = (float(b['no_bid']) + float(b['no_ask'])) / 2.0
@@ -1933,6 +1958,8 @@ def main():
                          'are reported as stale and excluded from total '
                          '(default: --book-age)')
     ap.add_argument('--books-file', default='data/tape/books.jsonl')
+    ap.add_argument('--empty-books-file', default=None,
+                    help='tombstone sidecar; defaults next to --books-file')
     ap.add_argument('--gt-file', default='data/tape/gt.jsonl')
     ap.add_argument('--trades-file', default='data/tape/trades.jsonl')
     ap.add_argument('--pyes-file', default='data/weather/pyes_ledger.jsonl')
@@ -1970,7 +1997,7 @@ def main():
         print(f'allow-file: {len(allow):,} conditions, matched universe '
               f'{len(keep):,}')
     books = load_books(start, end, keep, mark_cutoff=settle_cutoff,
-                       path=a.books_file)
+                       path=a.books_file, empty_path=a.empty_books_file)
     amap = fm.asset_map(paths=(a.universe_file, a.universe_hist_file,
                                a.universe_old_file))
     prints = load_prints(start, end, keep, amap,

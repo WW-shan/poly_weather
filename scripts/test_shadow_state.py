@@ -207,29 +207,45 @@ def test_load_state_backfills_missing_offsets_to_eof():
     d = tempfile.mkdtemp()
     real = shadow.SHADOW
     realcwd = os.getcwd()
-    real_books, real_prints = shadow.BOOKS_FILE, shadow.PRINTS_FILES
+    real_books = shadow.BOOKS_FILE
+    real_empty = shadow.EMPTY_BOOKS_FILE
+    real_prints = shadow.PRINTS_FILES
     try:
         os.chdir(d)
         os.makedirs('data/tape')
-        for name in ('books.jsonl', 'gt.jsonl', 'trades.jsonl'):
+        for name in ('books.jsonl', 'books_empty.jsonl', 'gt.jsonl',
+                     'trades.jsonl'):
             with open('data/tape/' + name, 'w') as fh:
                 fh.write('{"old": true}\n')
         shadow.SHADOW = d
         shadow.BOOKS_FILE = 'data/tape/books.jsonl'
+        shadow.EMPTY_BOOKS_FILE = 'data/tape/books_empty.jsonl'
         shadow.PRINTS_FILES = ['data/tape/gt.jsonl', 'data/tape/trades.jsonl']
         atomic_write_json(os.path.join(d, 'state.json'), {
             'offsets': {'books.jsonl': 0, 'gt.jsonl': -3}})
         st = shadow.load_state()
         sizes = {os.path.basename(p): os.path.getsize(p)
-                 for p in [shadow.BOOKS_FILE] + shadow.PRINTS_FILES}
+                 for p in [shadow.BOOKS_FILE, shadow.EMPTY_BOOKS_FILE]
+                 + shadow.PRINTS_FILES}
         assert st['offsets']['books.jsonl'] == 0, st['offsets']
+        assert st['offsets']['books_empty.jsonl'] == sizes['books_empty.jsonl']
         assert st['offsets']['gt.jsonl'] == sizes['gt.jsonl'], st['offsets']
         assert st['offsets']['trades.jsonl'] == sizes['trades.jsonl'], st['offsets']
     finally:
         os.chdir(realcwd)
         shadow.SHADOW = real
-        shadow.BOOKS_FILE, shadow.PRINTS_FILES = real_books, real_prints
+        shadow.BOOKS_FILE = real_books
+        shadow.EMPTY_BOOKS_FILE = real_empty
+        shadow.PRINTS_FILES = real_prints
     print("missing/invalid tape offsets start at EOF      : OK")
+
+
+def test_mark_generation_start_persists_restart_boundary():
+    st = {'started': 100, 'cycle': 9}
+    shadow.mark_generation_start(st, now=1234.5)
+    assert st['generation_started'] == 1234
+    assert st['started'] == 100
+    assert st['cycle'] == 9
 
 
 def test_load_state_corruption_fails_closed():
@@ -446,6 +462,46 @@ def test_latest_books_refuses_invalid_rows():
     print('invalid book rows refused                 : OK')
 
 
+def test_latest_books_tombstone_clears_stale_quote():
+    now = int(time.time())
+    good = dict(cond='c1', ts=now, yes_bid=0.4, yes_ask=0.42,
+                no_bid=0.58, no_ask=0.60, yes_bid_sz=1, no_bid_sz=1)
+    state = {}
+    assert shadow.latest_books([good], state, keep=300)['c1']
+    assert shadow.latest_books([dict(cond='c1', ts=now + 1, empty=True)],
+                                state, keep=300) == {}
+    assert state['_books_last']['c1']['empty'] is True
+    # A new valid snapshot may restore the condition; an older one may not.
+    assert shadow.latest_books([dict(good, ts=now - 1)], state,
+                                keep=300) == {}
+    assert shadow.latest_books([dict(good, ts=now + 2)], state,
+                                keep=300)['c1']['ts'] == now + 2
+    print('book tombstones clear stale quotes       : OK')
+
+
+def test_tail_book_rows_merges_tombstone_sidecar():
+    d = tempfile.mkdtemp()
+    try:
+        books = os.path.join(d, 'books.jsonl')
+        empty = os.path.join(d, 'books_empty.jsonl')
+        now = int(time.time())
+        with open(books, 'w') as fh:
+            fh.write(json.dumps(dict(cond='c1', ts=now, yes_bid=0.4,
+                yes_ask=0.42, no_bid=0.58, no_ask=0.60)) + '\n')
+        with open(empty, 'w') as fh:
+            fh.write(json.dumps(dict(cond='c1', ts=now + 1, empty=True)) + '\n')
+        st = {'offsets': {}}
+        rows = shadow.tail_book_rows(st, books_file=books, empty_file=empty)
+        assert [r.get('empty', False) for r in rows] == [False, True]
+        assert st['offsets']['books.jsonl'] == os.path.getsize(books)
+        assert st['offsets']['books_empty.jsonl'] == os.path.getsize(empty)
+        assert shadow.tail_book_rows(st, books_file=books, empty_file=empty) == []
+    finally:
+        import shutil
+        shutil.rmtree(d)
+    print('book sidecar tombstones merge by offset   : OK')
+
+
 def test_load_prewarm_hist_sanitizes_and_expires():
     d = tempfile.mkdtemp()
     p = os.path.join(d, 'prewarm.json')
@@ -483,6 +539,7 @@ def main():
     test_mid_hist_persisted_across_restart()
     test_load_state_backfills_legacy_defaults()
     test_load_state_backfills_missing_offsets_to_eof()
+    test_mark_generation_start_persists_restart_boundary()
     test_load_state_corruption_fails_closed()
     test_atomic_write()
     test_state_dir_lock_is_exclusive()
@@ -490,6 +547,8 @@ def main():
     test_tail_jsonl_never_replays_a_truncated_tape()
     test_tail_jsonl_refuses_malformed_complete_rows()
     test_latest_books_refuses_invalid_rows()
+    test_latest_books_tombstone_clears_stale_quote()
+    test_tail_book_rows_merges_tombstone_sidecar()
     test_load_prewarm_hist_sanitizes_and_expires()
     print("\nALL SHADOW-STATE TESTS PASSED")
 

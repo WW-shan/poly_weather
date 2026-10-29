@@ -3,7 +3,7 @@
 ## 采集层 (常驻, 后台存活)
 | 脚本 | 作用 |
 |---|---|
-| `recorder.py` | 盘口快照(默认 120s) + 全局成交流头(实时层)。30min 滚动刷新 universe, 写入 `data/tape/books.jsonl` / `trades.jsonl` |
+| `recorder.py` | 盘口快照(默认 120s) + 全局成交流头(实时层)。主/extra book 默认预算 90s/8 workers 与 60s/4 workers；不可报价盘口写独立 `books_empty.jsonl` / `nonweather_books_empty.jsonl` sidecar，不改变主 tape schema。每个快照先 fsync tombstone sidecar、再 fsync 主 tape、最后原子写 `books_commit.json` 回执；30min 滚动刷新 universe, 写入 `data/tape/books.jsonl` / `trades.jsonl` |
 | `sweeper.py` | **权威成交层**: 逐市场拉完整历史(`?market=`), 并集即完整磁带 → `data/tape/gt.jsonl` |
 | `pmlib.py` | 数据访问层: 经 SOCKS5 代理访问 gamma/clob/data-api, 带缓存与容错 JSON |
 
@@ -12,6 +12,7 @@
 |---|---|
 | `scan.py` | 扫描活跃天气市场, 用真实 CLOB 盘口算 maker edge, 存快照 |
 | `fill_model.py` | **双渠道填充模型**(直接砸买价 + 互补铸币) → 成交率 r (盈亏平衡 1/3) |
+| `book_tape.py` | 主数值 tape + tombstone sidecar 的统一时间序 reader；所有回放/研究/估值读取器必须通过它清旧报价 |
 | `weather.py` | 天气层: 49 城坐标/预报/档位 p_yes (含逐城市偏差校正) |
 | `calibrate_weather.py` | 用已结算市场回归站点-网格偏差与 σ → `data/weather/bias.json` |
 | `simulate.py` | P&L 模型与敏感性分析 |

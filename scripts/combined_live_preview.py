@@ -392,14 +392,25 @@ def prepare_state(st, positions, tok, books=None):
         qstate['_end'] = shadow.merge_ends(
             qstate['_end'], shadow.historical_ends(missing))
     shadow.freeze_ends(qstate, qstate['_end'])
-    if books:
-        last = dict(st.get('_books_last') or {})
-        last.update(books)
-        qstate['_books_last'] = last
+    last = {
+        cond: book
+        for cond, book in (st.get('_books_last') or {}).items()
+        if isinstance(book, dict) and book.get('empty') is not True
+    }
+    last.update({
+        cond: book for cond, book in (books or {}).items()
+        if isinstance(book, dict) and book.get('empty') is not True
+    })
+    qstate['_books_last'] = last
     return qstate
 
 
 def build_intents(books, tok, vol, tick, pys, st, cfg):
+    books_last = {
+        cond: book
+        for cond, book in (st.get('_books_last') or {}).items()
+        if isinstance(book, dict) and book.get('empty') is not True
+    }
     positions = st.get('positions') or {}
     inv_cost = sum(float(pos.get('yes_cost', 0.0))
                    + float(pos.get('no_cost', 0.0))
@@ -410,17 +421,17 @@ def build_intents(books, tok, vol, tick, pys, st, cfg):
         max_quotes=cfg['max_quotes'])
     rows, row_trimmed = shadow.cap_rows_by_event(
         rows, positions, books, cfg['max_event'],
-        min_size=5.0, books_last=st.get('_books_last'),
+        min_size=5.0, books_last=books_last,
         size_decimals=SIZE_DECIMALS)
     intents, off_grid, undersized, duplicates = rows_to_intents(
         rows, tick, tok)
     kept, intent_trimmed = cap_intents_by_event(
         intents, positions, books, cfg['max_event'],
-        books_last=st.get('_books_last'))
+        books_last=books_last)
     trimmed = row_trimmed + intent_trimmed
     kept_notional = sum(float(intent['price']) * float(intent['size'])
                         for intent in kept)
-    costs = event_costs(kept, positions, books, st.get('_books_last'))
+    costs = event_costs(kept, positions, books, books_last)
     max_event_usage = max(costs.values(), default=0.0)
     event_dropped = sum(1 for row in trimmed
                         if row.get('reason') == 'dropped')
@@ -471,7 +482,7 @@ def books_as_of(state, snapshot_ts, keep):
     """
     out = {}
     for cond, book in (state.get('_books_last') or {}).items():
-        if not isinstance(book, dict):
+        if not isinstance(book, dict) or book.get('empty') is True:
             continue
         try:
             ts = float(book.get('ts'))

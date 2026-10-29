@@ -14,7 +14,7 @@ Output:
 This is the raw material for measuring the maker fill rate `r`, the one
 parameter the P&L model is most sensitive to.
 """
-import sys, os, json, time, argparse, signal, random, math
+import sys, os, io, json, time, argparse, signal, random, math
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import datetime
 from pmlib import fetch, atomic_write_json, utc_epoch
@@ -27,8 +27,71 @@ DATA = "https://data-api.polymarket.com"
 EXTRA_UNI = 'data/tape/nonweather_universe.json'
 EXTRA_BOOKS = 'data/tape/nonweather_books.jsonl'
 EXTRA_TRADES = 'data/tape/nonweather_trades.jsonl'
+MAIN_EMPTY_BOOKS = 'data/tape/books_empty.jsonl'
+EXTRA_EMPTY_BOOKS = 'data/tape/nonweather_books_empty.jsonl'
+MAIN_BOOK_COMMIT = 'data/tape/books_commit.json'
+EXTRA_BOOK_COMMIT = 'data/tape/nonweather_books_commit.json'
 STOP = False
 signal.signal(signal.SIGINT, lambda *a: globals().__setitem__('STOP', True))
+
+
+class BookCommitError(RuntimeError):
+    """A book snapshot could not be published durably; fail the recorder."""
+
+
+def _flush_fsync(fh):
+    """Flush a real tape handle and force it to stable storage.
+
+    In-memory StringIO is used only by focused unit tests; production always
+    passes regular append handles and therefore takes the fsync path.
+    """
+    fh.flush()
+    if isinstance(fh, io.StringIO):
+        return
+    os.fsync(fh.fileno())
+
+
+def _handle_size(fh):
+    try:
+        return os.fstat(fh.fileno()).st_size
+    except (AttributeError, OSError, ValueError):
+        return None
+
+
+def _commit_book_snapshot(normal_rows, tombstone_rows, fh, tombstone_fh):
+    """Publish tombstones before normal rows.
+
+    A reader must never observe a new normal quote while a tombstone from the
+    same snapshot is still missing.  The sidecar is therefore flushed and
+    fsynced first.  Any sidecar or main-tape failure aborts the whole commit;
+    the caller must treat it as fatal rather than continue on ambiguous data.
+    """
+    if tombstone_fh is not None:
+        if tombstone_fh is fh:
+            raise BookCommitError(
+                'tombstone sidecar is required and must be a separate handle')
+        try:
+            if tombstone_rows:
+                tombstone_fh.write(''.join(
+                    json.dumps(row) + '\n' for row in tombstone_rows))
+            _flush_fsync(tombstone_fh)
+            side_path = getattr(tombstone_fh, 'name', None)
+            if side_path and not isinstance(tombstone_fh, io.StringIO):
+                # Heartbeat even when this snapshot has no tombstones, so the
+                # watchdog can distinguish "nothing empty" from a dead writer.
+                os.utime(side_path, None)
+        except Exception as exc:
+            raise BookCommitError(
+                f'tombstone sidecar commit failed: {exc}') from exc
+    elif tombstone_rows:
+        raise BookCommitError(
+            'tombstone sidecar is required and must be a separate handle')
+    try:
+        if normal_rows:
+            fh.write(''.join(json.dumps(row) + '\n' for row in normal_rows))
+        _flush_fsync(fh)
+    except Exception as exc:
+        raise BookCommitError(f'book tape commit failed: {exc}') from exc
 
 # Gamma endDate is a market-date boundary, not the CLOB trading cutoff.  Some
 # markets (notably Hong Kong weather) remain accepting orders well after it.
@@ -181,14 +244,42 @@ def load_extra(path=EXTRA_UNI):
             and parse_end(r.get('end') or '') > now]
 
 
-def snap_books(uni, fh, budget=None, workers=1, state=None):
+def snap_books(uni, fh, budget=None, workers=1, state=None,
+               allow_empty=False, write_tombstones=None, tombstone_fh=None,
+               commit_path=None):
     """One book snapshot pass.
 
     When ``state`` is given, per-token last-seen timestamps are kept and passed
     to books() as ``stale_first`` so a budgeted pass always starts with the
     least recently covered chunk (10-19: a slow chunk starved 512 minutes).
+
+    ``allow_empty`` is for the non-weather feed, whose universe contains
+    markets with genuinely empty books.  Missing tokens are first retried in
+    a small batch, then verified one-by-one; only a successful empty response
+    is accepted.  A fetch error still fails closed.
+
+    ``write_tombstones`` persists a clearing row for a returned book with no
+    usable top-of-book.  It defaults to on for ``allow_empty`` feeds; the
+    weather main feed opts in explicitly.
     """
+    if write_tombstones is None:
+        write_tombstones = allow_empty
+    if budget is not None and (not math.isfinite(float(budget)) or budget <= 0):
+        raise ValueError('book budget must be finite and positive')
+    started_mono = time.monotonic()
     now = time.time()
+    snapshot_ts = int(now)
+    main_before = _handle_size(fh)
+    sidecar_before = _handle_size(tombstone_fh)
+
+    def take_budget():
+        """Remaining time in this snapshot, or raise when it is exhausted."""
+        if budget is None:
+            return None
+        left = budget - (time.monotonic() - started_mono)
+        if left <= 0:
+            raise RuntimeError('book snapshot incomplete: budget exhausted')
+        return left
     # `merge_universe` deliberately keeps recently ended markets for
     # settlement, but CLOB no longer returns their books.  They are not part
     # of a live book snapshot; including them would make every complete fetch
@@ -205,18 +296,90 @@ def snap_books(uni, fh, budget=None, workers=1, state=None):
         if len(seen) > 4 * len(toks):
             keep = set(toks)
             state['book_seen'] = seen = {k: v for k, v in seen.items() if k in keep}
-    bk = books(toks, budget=budget, workers=workers, stale_first=seen,
-               touch_stale=True, strict=True)
     expected = set(toks)
-    missing = expected - set(bk)
-    if missing:
+    bk = books(toks, budget=take_budget(), workers=workers, stale_first=seen,
+               touch_stale=True, strict=True)
+    if not isinstance(bk, dict):
+        raise RuntimeError('book snapshot incomplete: non-object response')
+    foreign = set(bk) - expected
+    if foreign:
         raise RuntimeError(
-            f'book snapshot incomplete: {len(expected) - len(missing)}/'
-            f'{len(expected)} tokens returned')
-    ts = int(time.time()); n = 0
+            f'book snapshot incomplete: foreign token(s) {sorted(foreign)}')
+    missing = expected - set(bk)
+    confirmed_empty = set()
+    if missing:
+        # CLOB occasionally returns a short list for a valid multi-token
+        # request.  Retry only the missing tokens once before failing closed;
+        # this keeps a transient truncation from discarding the whole snapshot
+        # without ever publishing a partial one.
+        retry = books(sorted(missing), budget=take_budget(), workers=workers,
+                      strict=True)
+        if not isinstance(retry, dict):
+            raise RuntimeError('book snapshot incomplete: non-object retry')
+        foreign = set(retry) - set(missing)
+        if foreign:
+            raise RuntimeError(
+                f'book snapshot incomplete: foreign token(s) {sorted(foreign)}')
+        bk.update(retry)
+        missing = expected - set(bk)
+        if missing and allow_empty:
+            # A multi-token /books response omits tokens with no resting
+            # orders.  Verify each omission with a single-token request so a
+            # transient truncated batch is not mistaken for an empty book.
+            tokens = sorted(missing)
+            for i, token in enumerate(tokens):
+                left = take_budget()
+                if left is None:
+                    probe_budget = None
+                else:
+                    # Leave time for the remaining probes.  scan.fetch caps
+                    # its call timeout at 10s; refuse a sub-second slice rather
+                    # than silently exceeding the snapshot deadline.
+                    share = left / max(1, len(tokens) - i)
+                    if share < 1.0:
+                        raise RuntimeError(
+                            'book snapshot incomplete: budget exhausted')
+                    probe_budget = min(10.0, share)
+                one = books([token], budget=probe_budget, workers=1,
+                            strict=True)
+                if not isinstance(one, dict):
+                    raise RuntimeError(
+                        'book snapshot incomplete: non-object probe')
+                foreign = set(one) - {token}
+                if foreign:
+                    raise RuntimeError(
+                        f'book snapshot incomplete: foreign probe token(s) '
+                        f'{sorted(foreign)}')
+                if token in one:
+                    bk.update(one)
+                elif not one:
+                    confirmed_empty.add(token)
+                else:
+                    raise RuntimeError(
+                        f'book snapshot incomplete: probe did not return {token}')
+            missing = expected - set(bk)
+            unconfirmed = missing - confirmed_empty
+            if unconfirmed:
+                raise RuntimeError(
+                    f'book snapshot incomplete: unconfirmed empty token(s) '
+                    f'{sorted(unconfirmed)}')
+        if missing and not allow_empty:
+            raise RuntimeError(
+                f'book snapshot incomplete: {len(expected) - len(missing)}/'
+                f'{len(expected)} tokens returned')
+    if budget is not None and time.monotonic() - started_mono > budget:
+        raise RuntimeError('book snapshot incomplete: budget exhausted')
+    ts = snapshot_ts; n = 0
+    normal_rows, tombstone_rows = [], []
+
+    def write_tombstone(row, tokens):
+        tombstone_rows.append(dict(
+            ts=ts, cond=row['conditionId'], slug=row['slug'],
+            tick=row.get('tick') or 0.001, empty=True,
+            empty_tokens=tokens))
+
     for r in active_uni:
         by, bn = bk.get(r['yes']), bk.get(r['no'])
-        if not by or not bn: continue
         # Mark the tokens as fetched even when one side has no bids/asks: such
         # a bucket is not quotable, but leaving it permanently "oldest" made
         # stale_first spend every budget retrying it and starve healthy chunks
@@ -224,24 +387,65 @@ def snap_books(uni, fh, budget=None, workers=1, state=None):
         if seen is not None:
             seen[r['yes']] = ts
             seen[r['no']] = ts
-        yb, ybz = best(by['bids'], 'bid'); ya, yaz = best(by['asks'], 'ask')
-        nb, nbz = best(bn['bids'], 'bid'); na, naz = best(bn['asks'], 'ask')
-        if None in (yb, ya, nb, na): continue
+        yb, ybz = best(by['bids'], 'bid') if by else (None, 0.0)
+        ya, yaz = best(by['asks'], 'ask') if by else (None, 0.0)
+        nb, nbz = best(bn['bids'], 'bid') if bn else (None, 0.0)
+        na, naz = best(bn['asks'], 'ask') if bn else (None, 0.0)
+        empty_tokens = []
+        if by is None or yb is None or ya is None:
+            empty_tokens.append(r['yes'])
+        if bn is None or nb is None or na is None:
+            empty_tokens.append(r['no'])
+        if empty_tokens:
+            # A returned book with no usable top of book is as unquotable as
+            # an omitted token.  Persist a tombstone for the extra feed so a
+            # consumer cannot keep using the prior non-empty quote.
+            if write_tombstones:
+                write_tombstone(r, empty_tokens)
+            continue
         try:
             prices = (float(yb), float(ya), float(nb), float(na))
         except (TypeError, ValueError, OverflowError):
+            if write_tombstones:
+                write_tombstone(r, [r['yes'], r['no']])
             continue
         if any(not math.isfinite(p) or not (0.0 <= p <= 1.0) for p in prices):
+            if write_tombstones:
+                write_tombstone(r, [r['yes'], r['no']])
             continue
         yb, ya, nb, na = prices
         if yb > ya or nb > na:          # crossed / corrupt book
+            if write_tombstones:
+                write_tombstone(r, [r['yes'], r['no']])
             continue
-        fh.write(json.dumps(dict(ts=ts, cond=r['conditionId'], slug=r['slug'],
+        normal_rows.append(dict(
+            ts=ts, cond=r['conditionId'], slug=r['slug'],
             tick=r.get('tick') or 0.001,
             yes_bid=yb, yes_ask=ya, no_bid=nb, no_ask=na,
-            yes_bid_sz=ybz, no_bid_sz=nbz, yes_ask_sz=yaz, no_ask_sz=naz)) + '\n')
+            yes_bid_sz=ybz, no_bid_sz=nbz, yes_ask_sz=yaz,
+            no_ask_sz=naz))
         n += 1
-    fh.flush()
+    _commit_book_snapshot(normal_rows, tombstone_rows, fh, tombstone_fh)
+    if commit_path:
+        if len(normal_rows) + len(tombstone_rows) != len(active_uni):
+            raise BookCommitError(
+                'book commit receipt row count does not match universe')
+        receipt = dict(
+            version=1,
+            snapshot_ts=snapshot_ts,
+            committed_at=time.time(),
+            expected_conditions=len(active_uni),
+            normal_rows=len(normal_rows),
+            tombstone_rows=len(tombstone_rows),
+            main_before=main_before,
+            main_after=_handle_size(fh),
+            sidecar_before=sidecar_before,
+            sidecar_after=_handle_size(tombstone_fh),
+        )
+        try:
+            atomic_write_json(commit_path, receipt)
+        except Exception as exc:
+            raise BookCommitError(f'book commit receipt failed: {exc}') from exc
     return n
 
 
@@ -420,15 +624,36 @@ def poll_trades(uni, fh, state, max_pages=2, window=1800, extra=None,
         extra_fh.flush()
     return added
 
-def main():
+def parse_args(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument('--minutes', type=float, default=30)
     ap.add_argument('--book-every', type=int, default=60)
+    ap.add_argument('--book-budget', type=float, default=90,
+                    help='seconds allowed for one complete book snapshot')
+    ap.add_argument('--book-workers', type=int, default=8,
+                    help='parallel CLOB book requests per snapshot')
+    ap.add_argument('--extra-book-budget', type=float, default=60,
+                    help='seconds allowed for one non-weather book snapshot')
+    ap.add_argument('--extra-book-workers', type=int, default=4,
+                    help='parallel CLOB requests for non-weather books')
     ap.add_argument('--trade-every', type=int, default=4)
     ap.add_argument('--refresh-every', type=int, default=1800)
     ap.add_argument('--extra-trade-every', type=int, default=60,
                     help='per-market trades poll for the non-weather universe')
-    a = ap.parse_args()
+    a = ap.parse_args(argv)
+    if not math.isfinite(a.book_budget) or a.book_budget <= 0:
+        ap.error('--book-budget must be positive')
+    if a.book_workers <= 0:
+        ap.error('--book-workers must be positive')
+    if not math.isfinite(a.extra_book_budget) or a.extra_book_budget <= 0:
+        ap.error('--extra-book-budget must be positive')
+    if a.extra_book_workers <= 0:
+        ap.error('--extra-book-workers must be positive')
+    return a
+
+
+def main():
+    a = parse_args()
     # Start from the on-disk universe: a gamma refresh can take minutes on a
     # slow proxy and used to delay the FIRST books snapshot (and trip the
     # watchdog's stale-tape check).  Only fetch at startup when there is no
@@ -451,10 +676,12 @@ def main():
     uni_ts = time.time()
     print(f"universe: {len(uni)} buckets ({len(fresh)} fresh)", flush=True)
     bf = open('data/tape/books.jsonl', 'a')
+    ebf = open(MAIN_EMPTY_BOOKS, 'a')
     tf = open('data/tape/trades.jsonl', 'a')
     extra = load_extra()
     ef = open(EXTRA_BOOKS, 'a') if extra else None
     et = open(EXTRA_TRADES, 'a') if extra else None
+    eef = open(EXTRA_EMPTY_BOOKS, 'a') if extra else None
     if extra:
         print(f"non-weather tracking: {len(extra)} markets -> {EXTRA_BOOKS}", flush=True)
     state = {
@@ -486,10 +713,11 @@ def main():
                       f"{old_n} -> {len(extra)} markets", flush=True)
             if extra and ef is None:
                 ef = open(EXTRA_BOOKS, 'a'); et = open(EXTRA_TRADES, 'a')
+                eef = open(EXTRA_EMPTY_BOOKS, 'a')
                 print(f"[{time.strftime('%H:%M:%S')}] non-weather tracking ON: "
                       f"{len(extra)} markets", flush=True)
             elif not extra and ef is not None:
-                ef.close(); et.close(); ef = et = None
+                ef.close(); et.close(); eef.close(); ef = et = eef = None
                 print(f"[{time.strftime('%H:%M:%S')}] non-weather tracking OFF", flush=True)
         if now - last_trade >= a.trade_every:
             try:
@@ -506,19 +734,40 @@ def main():
             last_xtrade = now
         if now - last_book >= a.book_every:
             try:
-                n = snap_books(uni, bf, budget=30, workers=4, state=state)
+                n = snap_books(uni, bf, budget=a.book_budget,
+                               workers=a.book_workers, state=state,
+                               write_tombstones=True, tombstone_fh=ebf,
+                               commit_path=MAIN_BOOK_COMMIT)
                 if extra and ef is not None:
-                    ne = snap_books(extra, ef, budget=10, workers=2)
-                    print(f"[{time.strftime('%H:%M:%S')}] books {n} buckets (+{ne} non-weather)",
-                          flush=True)
+                    # The non-weather feed is independent of the weather tape.
+                    # A failed extra snapshot must not hide a successful main
+                    # snapshot or make the main feed look stale in the logs.
+                    try:
+                        ne = snap_books(extra, ef, budget=a.extra_book_budget,
+                                        workers=a.extra_book_workers,
+                                        allow_empty=True,
+                                        write_tombstones=True,
+                                        tombstone_fh=eef,
+                                        commit_path=EXTRA_BOOK_COMMIT)
+                    except BookCommitError:
+                        raise
+                    except Exception as e:
+                        print(f"[{time.strftime('%H:%M:%S')}] books {n} buckets "
+                              f"(non-weather err: {e})", flush=True)
+                    else:
+                        print(f"[{time.strftime('%H:%M:%S')}] books {n} buckets "
+                              f"(+{ne} non-weather)", flush=True)
                 else:
                     print(f"[{time.strftime('%H:%M:%S')}] books {n} buckets", flush=True)
+            except BookCommitError:
+                raise
             except Exception as e: print("book err", e, flush=True)
             last_book = time.time()
         time.sleep(1)
-    bf.close(); tf.close()
+    bf.close(); ebf.close(); tf.close()
     if ef is not None: ef.close()
     if et is not None: et.close()
+    if eef is not None: eef.close()
     print("done", flush=True)
 
 if __name__ == '__main__':

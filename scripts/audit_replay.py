@@ -28,6 +28,7 @@ sys.path.insert(0, os.path.join(ROOT, 'scripts'))
 import fill_model as fm
 import pair_shadow_replay as psr
 import pmlib
+import book_tape
 
 
 TOL = 2e-5
@@ -82,22 +83,23 @@ def load_mark_books(path, requests):
     latest = {}
     out = {}
     last_ts = None
-    for lineno, b in pmlib.iter_jsonl(path, strict=True, require_object=True):
-        normalized = _normalized_book(b)
-        if normalized is None:
-            raise ValueError(f'{path}:{lineno}: invalid book row')
+    for source, lineno, b in book_tape.iter_rows(path, strict=True):
+        normalized = _normalized_tape_row(b, source, lineno)
         cond, ts, _prices = normalized
         if last_ts is not None and ts < last_ts:
-            raise ValueError(f'{path}: books not sorted at ts={ts}')
+            raise ValueError(f'{source}: books not sorted at ts={ts}')
         last_ts = ts
         while pending and pending[0][0] < ts:
             cutoff, wanted = heapq.heappop(pending)
             if wanted in latest:
                 out[(wanted, cutoff)] = latest[wanted]
         if cond in requests:
-            latest[cond] = dict(
-                cond=cond, ts=ts,
-                **dict(zip(BOOK_FIELDS, _prices)))
+            if _prices is None:
+                latest.pop(cond, None)
+            else:
+                latest[cond] = dict(
+                    cond=cond, ts=ts,
+                    **dict(zip(BOOK_FIELDS, _prices)))
         if ts > max_cutoff and not pending:
             break
     while pending:
@@ -126,8 +128,25 @@ def _normalized_book(row):
     return cond, ts, prices
 
 
+def _normalized_tape_row(row, source, lineno):
+    """Return a numeric book or an explicit ``prices=None`` tombstone."""
+    if row.get('empty') is True:
+        cond = str(row.get('cond') or '').lower()
+        try:
+            ts = float(row.get('ts'))
+        except (TypeError, ValueError, OverflowError):
+            ts = None
+        if not cond or ts is None or not math.isfinite(ts):
+            raise ValueError(f'{source}:{lineno}: invalid empty book row')
+        return cond, ts, None
+    normalized = _normalized_book(row)
+    if normalized is None:
+        raise ValueError(f'{source}:{lineno}: invalid book row')
+    return normalized
+
+
 def load_book_evidence(path, mark_requests, quote_requests=None,
-                       series_conds=None):
+                       series_conds=None, empty_path=None):
     """Load cutoff marks, exact quote rows and per-condition book series.
 
     One pass over the tape supplies all three independent checks.  The quote
@@ -152,31 +171,36 @@ def load_book_evidence(path, mark_requests, quote_requests=None,
     quote_books = {}
     quote_conflicts = set()
     last_ts = None
-    for lineno, row in pmlib.iter_jsonl(path, strict=True, require_object=True):
-        normalized = _normalized_book(row)
-        if normalized is None:
-            raise ValueError(f'{path}:{lineno}: invalid book row')
-        ts = normalized[1]
+    for source, lineno, row in book_tape.iter_rows(
+            path, empty_path=empty_path, strict=True):
+        normalized = _normalized_tape_row(row, source, lineno)
+        cond, ts, prices = normalized
         if last_ts is not None and ts < last_ts:
-            raise ValueError(f'{path}: books not sorted at ts={ts}')
+            raise ValueError(f'{source}: books not sorted at ts={ts}')
         last_ts = ts
         while pending and pending[0][0] < ts:
             cutoff, wanted = heapq.heappop(pending)
             if wanted in latest:
                 marks[(wanted, cutoff)] = latest[wanted]
-        cond = normalized[0]
         if cond in series_conds:
-            series[cond].append((normalized[1],) + normalized[2])
-        key = (cond, round(normalized[1], 9))
+            values = prices if prices is not None else (None,) * len(BOOK_FIELDS)
+            series[cond].append((ts,) + values)
+        key = (cond, round(ts, 9))
+        if prices is None:
+            if key in quote_requests:
+                quote_books.pop(key, None)
+            if cond in mark_requests:
+                latest.pop(cond, None)
+            continue
         if key in quote_requests:
-            quote_book = (normalized[1],) + normalized[2]
+            quote_book = (ts,) + prices
             if key in quote_books and quote_books[key] != quote_book:
                 quote_conflicts.add(key)
             quote_books[key] = quote_book
         if cond in mark_requests:
             latest[cond] = dict(
-                cond=cond, ts=normalized[1],
-                **dict(zip(BOOK_FIELDS, normalized[2])))
+                cond=cond, ts=ts,
+                **dict(zip(BOOK_FIELDS, prices)))
         if ts > max_cutoff and not pending:
             break
     while pending:
@@ -191,10 +215,13 @@ def latest_book_from_series(series, cond, cutoff, max_age=None):
     rows = (series or {}).get(str(cond).lower()) or []
     if not rows:
         return None
-    i = bisect.bisect_right(rows, (float(cutoff), float('inf'))) - 1
+    i = bisect.bisect_right(
+        rows, float(cutoff), key=lambda row: row[0]) - 1
     if i < 0:
         return None
     row = rows[i]
+    if len(row) < 2 or row[1] is None:
+        return None
     if max_age is not None and float(cutoff) - row[0] > float(max_age) + 1e-9:
         return None
     return row

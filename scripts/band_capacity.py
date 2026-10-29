@@ -12,6 +12,7 @@ import os, sys, json, datetime, bisect, collections, argparse
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import fill_model as fm
+from band_features import book_at, book_mid_series
 
 
 def main():
@@ -43,21 +44,10 @@ def main():
         for ts, px, sz in rows:
             fills.append((c, ts, px, sz))
     conds = {c for c, _, _, _ in fills}
-    series = collections.defaultdict(list)
-    for b in books:
-        c = b.get('cond')
-        if c not in conds: continue
-        try:
-            series[c].append((b['ts'], (b['no_bid'] + b['no_ask']) / 2,
-                              b['no_ask'] - b['no_bid']))
-        except Exception: pass
-    for c in series: series[c].sort()
+    series = book_mid_series(books, conds)
 
     def at(c, ts):
-        s = series.get(c)
-        if not s: return None
-        i = bisect.bisect_right(s, (ts, 2, 2)) - 1
-        return s[i] if i >= 0 and ts - s[i][0] <= 900 else None
+        return book_at(series, c, ts)
 
     rows = []
     for c, ts, px, sz in fills:

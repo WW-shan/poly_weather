@@ -9,22 +9,59 @@ merge-minus-naked structure (FINDINGS §139/§140).
 Usage: python3 scripts/arm_net.py [arm ...]
 """
 import json, os, sys, glob, collections, argparse
+import book_tape
+
+TAIL_BYTES = 8_000_000
 
 def f(x):
     try: return float(x or 0)
     except Exception: return 0.0
 
-def latest_books():
+def _tail_rows(path, limit=TAIL_BYTES):
+    """Parse object rows from the final ``limit`` bytes of one JSONL tape."""
+    if not path or not os.path.exists(path):
+        return []
+    with open(path, 'rb') as fh:
+        fh.seek(0, 2)
+        size = fh.tell()
+        start = max(0, size - int(limit))
+        fh.seek(start)
+        lines = fh.read().decode('utf-8', 'ignore').splitlines()
+    if start:
+        lines = lines[1:]             # discard a possibly partial first line
+    out = []
+    for line in lines:
+        try:
+            row = json.loads(line)
+        except Exception:
+            continue
+        if isinstance(row, dict):
+            out.append(row)
+    return out
+
+
+def latest_books(path='data/tape/books.jsonl', empty_path=None):
+    """Latest numeric book per condition after applying sidecar tombstones."""
+    empty_path = (book_tape.empty_path_for(path)
+                  if empty_path is None else empty_path)
+    rows = _tail_rows(path) + _tail_rows(empty_path)
+
+    def key(row):
+        try:
+            ts = float(row.get('ts'))
+        except (TypeError, ValueError, OverflowError):
+            ts = float('-inf')
+        return ts, 1 if row.get('empty') is True else 0
+
     books = {}
-    p = 'data/tape/books.jsonl'
-    if not os.path.exists(p): return books
-    with open(p, 'rb') as fh:
-        fh.seek(0, 2); size = fh.tell(); fh.seek(max(0, size - 8_000_000))
-        for line in fh.read().decode('utf-8', 'ignore').splitlines()[1:]:
-            try: b = json.loads(line)
-            except Exception: continue
-            c = b.get('conditionId') or b.get('cond')
-            if c: books[c] = b
+    for b in sorted(rows, key=key):
+        c = b.get('conditionId') or b.get('cond')
+        if not c:
+            continue
+        if b.get('empty') is True:
+            books.pop(c, None)
+        else:
+            books[c] = b
     return books
 
 def mid(b, leg):

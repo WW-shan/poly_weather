@@ -42,6 +42,9 @@ TAPE = 'data/tape'
 GT = os.path.join(TAPE, 'gt.jsonl')
 TRADES = os.path.join(TAPE, 'trades.jsonl')
 BOOKS = os.path.join(TAPE, 'books.jsonl')
+EMPTY_BOOKS = os.path.join(TAPE, 'books_empty.jsonl')
+EXTRA_BOOKS = os.path.join(TAPE, 'nonweather_books.jsonl')
+EXTRA_EMPTY_BOOKS = os.path.join(TAPE, 'nonweather_books_empty.jsonl')
 UNIVERSE = os.path.join(TAPE, 'universe.json')
 UNIVERSE_HIST = os.path.join(TAPE, 'universe_hist.jsonl')
 UNIVERSE_OLD = os.path.join(TAPE, 'universe_old.json')
@@ -333,6 +336,7 @@ def load_extra_asset_map(paths=(UNIVERSE, UNIVERSE_OLD, NONWEATHER)):
 
 def scan_books(path=BOOKS):
     out = dict(rows=0, snapshot_bytes=0, bad_json=0, invalid_prices=0,
+               empty_rows=0,
                crossed_book=0, duplicate_condition_ts=0, bad=[])
     if not os.path.exists(path):
         return out
@@ -349,6 +353,12 @@ def scan_books(path=BOOKS):
             if not isinstance(b, dict):
                 out['invalid_prices'] += 1
                 _bad(out['bad'], f'{path}:{lineno}', 'row is not an object')
+                continue
+            if b.get('empty') is True:
+                out['empty_rows'] += 1
+                out['invalid_prices'] += 1
+                _bad(out['bad'], f'{path}:{lineno}',
+                     'tombstone row in numeric main tape')
                 continue
             try:
                 cond = str(b.get('cond') or '')
@@ -368,6 +378,55 @@ def scan_books(path=BOOKS):
             if prices[0] > prices[1] or prices[2] > prices[3]:
                 out['crossed_book'] += 1
                 _bad(out['bad'], f'{path}:{lineno}', 'crossed book')
+            key = (cond, ts)
+            if key in seen:
+                out['duplicate_condition_ts'] += 1
+                _bad(out['bad'], f'{path}:{lineno}', 'duplicate condition/ts')
+            seen.add(key)
+    except Exception as exc:
+        out['bad_json'] += 1
+        _bad(out['bad'], path, f'{type(exc).__name__}: {exc}')
+    return out
+
+
+def scan_empty_books(path=EMPTY_BOOKS):
+    """Validate the tombstone sidecar without merging it into the main tape."""
+    out = dict(rows=0, snapshot_bytes=0, bad_json=0, bad_fields=0,
+               duplicate_condition_ts=0, bad=[])
+    if not os.path.exists(path):
+        return out
+    out['snapshot_bytes'] = os.path.getsize(path)
+    seen = set()
+
+    def bad_line(lineno, exc):
+        out['bad_json'] += 1
+        _bad(out['bad'], f'{path}:{lineno}', f'{type(exc).__name__}: {exc}')
+
+    try:
+        for lineno, row in _iter_jsonl(path, on_bad=bad_line):
+            out['rows'] += 1
+            if not isinstance(row, dict):
+                out['bad_json'] += 1
+                _bad(out['bad'], f'{path}:{lineno}', 'row is not an object')
+                continue
+            try:
+                cond = str(row.get('cond') or '')
+                slug = str(row.get('slug') or '')
+                ts = int(row.get('ts'))
+                tick = float(row.get('tick'))
+                tokens = row.get('empty_tokens')
+            except (TypeError, ValueError, OverflowError):
+                out['bad_fields'] += 1
+                _bad(out['bad'], f'{path}:{lineno}', 'invalid field type')
+                continue
+            if (row.get('empty') is not True or not cond or not slug
+                    or ts <= 0 or not math.isfinite(tick) or tick <= 0
+                    or not isinstance(tokens, list) or not tokens
+                    or any(not isinstance(token, str) or not token
+                           for token in tokens)):
+                out['bad_fields'] += 1
+                _bad(out['bad'], f'{path}:{lineno}', 'invalid tombstone fields')
+                continue
             key = (cond, ts)
             if key in seen:
                 out['duplicate_condition_ts'] += 1
@@ -576,6 +635,9 @@ def build_snapshot(skip_state=False, paper_parity=DEFAULT_PARITY):
             'gt': scan_trade_tape(GT, amap, 'gt'),
             'trades': scan_trade_tape(TRADES, amap, 'trades'),
             'books': scan_books(),
+            'books_empty': scan_empty_books(),
+            'nonweather_books': scan_books(EXTRA_BOOKS),
+            'nonweather_books_empty': scan_empty_books(EXTRA_EMPTY_BOOKS),
             'universe_hist': universe_hist,
             'pyes_ledger': scan_pyes(),
         },

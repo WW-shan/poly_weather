@@ -25,6 +25,8 @@ import json
 import os
 import re
 
+import book_tape
+
 
 EVENT_RE = re.compile(r'^(.*?-on-[a-z]+-\d+-\d{4})')
 
@@ -123,7 +125,8 @@ def add_candidate(store, key, event, ts, stats, side):
 
 
 def scan(books_path, members, start, end, bucket_s=300, fee=0.0,
-         min_size=0.01, edge_min=0.0, strict_events=None):
+         min_size=0.01, edge_min=0.0, strict_events=None,
+         empty_path=None):
     """Stream books and return aggregate + best candidates."""
     summary = dict(books=0, in_range=0, events=0, snapshots=0, complete=0,
                    yes_positive=0, no_positive=0, pair_positive=0,
@@ -161,51 +164,61 @@ def scan(books_path, members, start, end, bucket_s=300, fee=0.0,
                 summary['no_share'] += st['no_size'] * st['n']
                 add_candidate(best, ('no', ev), ev, ts, st, 'no')
 
-    with open(books_path, encoding='utf-8') as fh:
-        for line in fh:
-            summary['books'] += 1
-            try:
-                b = json.loads(line)
-            except Exception:
-                continue
-            ts = int(b.get('ts') or 0)
-            if ts < start or ts > end:
-                continue
-            ev = event_key(b.get('slug'))
-            if not ev or ev not in members:
-                continue
-            summary['in_range'] += 1
-            if ts < last_ts:
-                out_of_order += 1
-            last_ts = ts
-            try:
-                ya, na = float(b['yes_ask']), float(b['no_ask'])
-                ysz, nsz = float(b.get('yes_ask_sz') or 0), float(b.get('no_ask_sz') or 0)
-            except (KeyError, TypeError, ValueError):
-                continue
-            pair_edge = 1.0 - ya - na - 2.0 * fee
-            pair_size = min(ysz, nsz)
-            if pair_edge > edge_min and pair_size >= min_size:
-                summary['pair_positive'] += 1
-                summary['pair_gross'] += pair_edge * pair_size
-                summary['pair_share'] += pair_size
-                rec = dict(event=ev, ts=ts, side='pair',
-                           edge_c=round(pair_edge * 100, 3),
-                           size=round(pair_size, 3),
-                           gross=round(pair_edge * pair_size, 2),
-                           n=2, cost=round(ya + na, 6))
-                key = ('pair', b.get('cond'))
-                old = best.get(key)
-                if old is None or rec['gross'] > old['gross']:
-                    best[key] = rec
+    for _source, _lineno, b in book_tape.iter_rows(
+            books_path, empty_path=empty_path, strict=False):
+        summary['books'] += 1
+        ts = int(b.get('ts') or 0)
+        if ts < start or ts > end:
+            continue
+        ev = event_key(b.get('slug'))
+        if not ev or ev not in members:
+            continue
+        summary['in_range'] += 1
+        if ts < last_ts:
+            out_of_order += 1
+        last_ts = ts
+        if b.get('empty') is True:
             bucket = ts // bucket_s
             if cur_bucket is None:
                 cur_bucket = bucket
-            if bucket != cur_bucket:
+            elif bucket != cur_bucket:
                 flush(cur_bucket, snap)
                 snap = collections.defaultdict(dict)
                 cur_bucket = bucket
-            snap[ev][b.get('cond')] = b
+            seen = snap.get(ev)
+            if seen is not None:
+                seen.pop(b.get('cond'), None)
+                if not seen:
+                    snap.pop(ev, None)
+            continue
+        try:
+            ya, na = float(b['yes_ask']), float(b['no_ask'])
+            ysz, nsz = float(b.get('yes_ask_sz') or 0), float(b.get('no_ask_sz') or 0)
+        except (KeyError, TypeError, ValueError):
+            continue
+        pair_edge = 1.0 - ya - na - 2.0 * fee
+        pair_size = min(ysz, nsz)
+        if pair_edge > edge_min and pair_size >= min_size:
+            summary['pair_positive'] += 1
+            summary['pair_gross'] += pair_edge * pair_size
+            summary['pair_share'] += pair_size
+            rec = dict(event=ev, ts=ts, side='pair',
+                       edge_c=round(pair_edge * 100, 3),
+                       size=round(pair_size, 3),
+                       gross=round(pair_edge * pair_size, 2),
+                       n=2, cost=round(ya + na, 6))
+            key = ('pair', b.get('cond'))
+            old = best.get(key)
+            if old is None or rec['gross'] > old['gross']:
+                best[key] = rec
+        bucket = ts // bucket_s
+        if cur_bucket is None:
+            cur_bucket = bucket
+        if bucket != cur_bucket:
+            flush(cur_bucket, snap)
+            snap = collections.defaultdict(dict)
+            cur_bucket = bucket
+        snap[ev][b.get('cond')] = b
     flush(cur_bucket, snap)
     summary['events'] = len(members)
     summary['out_of_order'] = out_of_order

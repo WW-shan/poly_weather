@@ -20,23 +20,29 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from calibrate_weather import closed_events
 from pmlib import utc_epoch, load_pyes_ledger
+import book_tape
 
 def load_ledger():
     p = 'data/weather/pyes_ledger.jsonl'
     return [(int(e['ts']), e['cond'], float(e['p']))
             for e in load_pyes_ledger(p)]
 
-def load_book_mids():
-    """cond -> sorted [(ts, yes_mid)]"""
+def load_book_mids(path='data/tape/books.jsonl', empty_path=None):
+    """cond -> sorted [(ts, yes_mid-or-None)] with clears preserved."""
     d = {}
-    if not os.path.exists('data/tape/books.jsonl'): return d
-    for l in open('data/tape/books.jsonl'):
-        try: b = json.loads(l)
-        except Exception: continue
+    if not os.path.exists(path): return d
+    for _, _, b in book_tape.iter_rows(path, empty_path=empty_path,
+                                        strict=False):
+        cond = b.get('cond')
+        ts = b.get('ts')
+        if not cond or ts is None: continue
+        if b.get('empty') is True:
+            d.setdefault(cond, []).append((ts, None))
+            continue
         try: mid = (float(b['yes_bid']) + float(b['yes_ask'])) / 2
         except Exception: continue
-        d.setdefault(b['cond'], []).append((b['ts'], mid))
-    for c in d: d[c].sort()
+        d.setdefault(cond, []).append((ts, mid))
+    for c in d: d[c].sort(key=lambda row: row[0])
     return d
 
 def winners():
@@ -64,13 +70,20 @@ def winners():
 def mid_at(series, ts, tol):
     import bisect
     if not series: return None
-    i = bisect.bisect_left(series, (ts, -1))
-    best, bd = None, 1e18
-    for j in (i-1, i):
-        if 0 <= j < len(series):
-            d = abs(series[j][0] - ts)
-            if d < bd: bd, best = d, series[j][1]
-    return best if bd <= tol else None
+    i = bisect.bisect_right([r[0] for r in series], ts) - 1
+    # At the query instant, the latest event must be a live numeric quote.
+    # A tombstone here means the whole gap is unquotable; do not jump to a
+    # numeric row on the other side of that clear.
+    if i >= 0 and series[i][1] is None: return None
+    candidates = []
+    if i >= 0:
+        candidates.append(series[i])
+    j = i + 1
+    if j < len(series) and series[j][1] is not None:
+        candidates.append(series[j])
+    if not candidates: return None
+    best = min(candidates, key=lambda r: abs(r[0] - ts))
+    return best[1] if abs(best[0] - ts) <= tol else None
 
 def main():
     ap = argparse.ArgumentParser()

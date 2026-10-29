@@ -7,6 +7,7 @@ Run: python3 scripts/model_vs_market.py --lead 6
 """
 import json, os, sys, bisect, math, argparse, collections, datetime
 from pmlib import load_pyes_ledger
+import book_tape
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.chdir(ROOT)
@@ -25,6 +26,61 @@ def load_end():
                 try: m[r['conditionId']] = epoch(r['end'])
                 except Exception: pass
     return m
+
+
+def load_nearest_books(targets, path='data/tape/books.jsonl', empty_path=None,
+                       tol=3600):
+    """Nearest live book for each target, without crossing a clear."""
+    targets = {c: float(ts) for c, ts in targets.items()}
+    if not targets:
+        return {}
+    states = {
+        c: dict(left_ts=None, left=None, left_empty=False,
+                right_seen=False, right_ts=None, right=None, right_empty=False)
+        for c in targets
+    }
+    lo = min(targets.values()) - tol
+    hi = max(targets.values()) + tol
+    for _, _, b in book_tape.iter_rows(path, empty_path=empty_path,
+                                        strict=False):
+        c = b.get('cond')
+        if c not in targets:
+            continue
+        try:
+            ts = float(b.get('ts'))
+        except (TypeError, ValueError, OverflowError):
+            continue
+        if ts < lo or ts > hi:
+            continue
+        state = states[c]
+        if ts <= targets[c]:
+            if state['left_ts'] is None or ts > state['left_ts']:
+                state.update(left_ts=ts, left=b,
+                             left_empty=b.get('empty') is True)
+            elif ts == state['left_ts'] and b.get('empty') is True:
+                state.update(left_empty=True)
+        elif not state['right_seen']:
+            state.update(right_seen=True, right_ts=ts, right=b,
+                         right_empty=b.get('empty') is True)
+        elif ts == state['right_ts'] and b.get('empty') is True:
+            state.update(right_empty=True)
+
+    best = {}
+    for c, state in states.items():
+        target = targets[c]
+        if state['left_ts'] is not None and state['left_empty']:
+            continue
+        candidates = []
+        if (state['left_ts'] is not None
+                and target - state['left_ts'] <= tol):
+            candidates.append((target - state['left_ts'], state['left']))
+        if (state['right_seen'] and not state['right_empty']
+                and state['right_ts'] - target <= tol):
+            candidates.append((state['right_ts'] - target, state['right']))
+        if candidates:
+            dist, b = min(candidates, key=lambda item: item[0])
+            best[c] = (dist, b)
+    return best
 
 def main():
     ap = argparse.ArgumentParser()
@@ -50,19 +106,15 @@ def main():
     print(f'ledger unique rows={n:,} matched p_yes={len(pt):,}')
 
     bt = {}
-    with open('data/tape/books.jsonl') as fh:
-        for line in fh:
-            try: b = json.loads(line)
-            except Exception: continue
-            c = b.get('cond')
-            if c not in pt: continue
-            ts = b.get('ts'); target = end[c] - a.lead*3600
-            d = abs(ts - target)
-            if d > a.tol*3600: continue
-            try: mid = (float(b['yes_bid']) + float(b['yes_ask']))/2
-            except Exception: continue
-            old = bt.get(c)
-            if old is None or d < old[0]: bt[c] = (d, mid, float(b['yes_ask']), float(b['no_ask']), ts)
+    targets = {c: end[c] - a.lead*3600 for c in pt}
+    for c, (d, b) in load_nearest_books(
+            targets, tol=a.tol*3600).items():
+        try:
+            mid = (float(b['yes_bid']) + float(b['yes_ask']))/2
+            bt[c] = (d, mid, float(b['yes_ask']), float(b['no_ask']),
+                     b['ts'])
+        except (KeyError, TypeError, ValueError, OverflowError):
+            continue
     print(f'matched books={len(bt):,}')
     cs = sorted(set(pt) & set(bt))
     print(f'paired sample={len(cs):,}')

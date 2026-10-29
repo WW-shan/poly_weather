@@ -26,6 +26,7 @@ import urllib.request
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.chdir(ROOT)
 sys.path.insert(0, os.path.join(ROOT, 'scripts'))
+import book_tape
 from weather import bucket_bounds
 
 WDIR = 'data/weather'
@@ -139,33 +140,76 @@ def load_conditions(lo, hi):
     return out
 
 
-def load_books(needed, starts, ends, path='data/tape/books.jsonl', tol=3600):
-    """Nearest YES book per condition around its requested comparison time."""
+def load_books(needed, starts, ends, path='data/tape/books.jsonl', tol=3600,
+               empty_path=None):
+    """Nearest live YES book per condition around its comparison time.
+
+    Book clears split the tape into quote epochs.  A target inside a clear may
+    not borrow a numeric row from the next epoch, and an older quote may not be
+    reused after its clear.
+    """
     wanted = set(needed)
-    best = {}
-    lo, hi = min(starts.values()), max(ends.values())
-    for line in open(path, encoding='utf-8'):
-        try:
-            b = json.loads(line)
-        except Exception:
-            continue
+    targets = {c: float(starts[c]) for c in wanted if c in starts}
+    if not targets:
+        return {}
+    states = {
+        c: dict(left_ts=None, left=None, left_empty=False,
+                right_seen=False, right_ts=None, right=None, right_empty=False)
+        for c in targets
+    }
+    lo = min(targets.values()) - tol
+    hi = max(targets.values()) + tol
+    for _, _, b in book_tape.iter_rows(path, empty_path=empty_path,
+                                        strict=False):
         cond = b.get('cond')
-        if cond not in wanted:
+        if cond not in targets:
             continue
-        ts = int(b.get('ts') or 0)
+        try:
+            ts = float(b.get('ts'))
+        except (TypeError, ValueError, OverflowError):
+            continue
         if ts < lo or ts > hi:
             continue
-        target = starts[cond]
-        dist = abs(ts - target)
-        if dist > tol:
+        target = targets[cond]
+        window_hi = min(float(ends.get(cond, target + tol)), target + tol)
+        if ts > window_hi:
             continue
-        if cond not in best or dist < best[cond][0]:
-            try:
-                mid = (float(b['yes_bid']) + float(b['yes_ask'])) / 2.0
-                ya, na = float(b['yes_ask']), float(b['no_ask'])
-            except Exception:
-                continue
-            best[cond] = (dist, mid, ya, na)
+        state = states[cond]
+        if ts <= target:
+            if state['left_ts'] is None or ts > state['left_ts']:
+                state.update(left_ts=ts, left=b,
+                             left_empty=b.get('empty') is True)
+            elif ts == state['left_ts'] and b.get('empty') is True:
+                state.update(left_empty=True)
+        elif not state['right_seen']:
+            state.update(right_seen=True, right_ts=ts, right=b,
+                         right_empty=b.get('empty') is True)
+        elif ts == state['right_ts'] and b.get('empty') is True:
+            state.update(right_empty=True)
+
+    best = {}
+    for cond, state in states.items():
+        target = targets[cond]
+        candidates = []
+        # If the latest event at the target is a clear, the target is inside
+        # an unobservable gap; even a later numeric row is a different epoch.
+        if state['left_ts'] is not None and state['left_empty']:
+            continue
+        if (state['left_ts'] is not None
+                and target - state['left_ts'] <= tol):
+            candidates.append((target - state['left_ts'], state['left']))
+        if (state['right_seen'] and not state['right_empty']
+                and state['right_ts'] - target <= tol):
+            candidates.append((state['right_ts'] - target, state['right']))
+        if not candidates:
+            continue
+        dist, b = min(candidates, key=lambda item: item[0])
+        try:
+            mid = (float(b['yes_bid']) + float(b['yes_ask'])) / 2.0
+            ya, na = float(b['yes_ask']), float(b['no_ask'])
+        except (KeyError, TypeError, ValueError, OverflowError):
+            continue
+        best[cond] = (dist, mid, ya, na)
     return best
 
 

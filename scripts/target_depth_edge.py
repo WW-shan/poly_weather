@@ -23,6 +23,8 @@ import json
 import os
 import statistics
 
+import book_tape
+
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.chdir(ROOT)
@@ -104,15 +106,19 @@ def load_paired_conditions(closed_path, open_path):
     return {cond for cond, vals in sides.items() if len(vals) == 2}
 
 
-def load_book_series(books_path, conditions):
+def load_book_series(books_path, conditions, empty_path=None):
     series = collections.defaultdict(list)
-    for line in open(books_path):
-        try:
-            row = json.loads(line)
-        except Exception:
-            continue
+    for _source, _lineno, row in book_tape.iter_rows(
+            books_path, empty_path=empty_path, strict=False):
         cond = row.get('cond')
         if cond not in conditions:
+            continue
+        if row.get('empty') is True:
+            try:
+                series[cond].append(
+                    (int(row['ts']), None, None, None, None))
+            except (KeyError, TypeError, ValueError):
+                continue
             continue
         try:
             series[cond].append((int(row['ts']), fnum(row.get('no_bid')),
@@ -122,7 +128,7 @@ def load_book_series(books_path, conditions):
         except (KeyError, TypeError, ValueError):
             continue
     for rows in series.values():
-        rows.sort()
+        rows.sort(key=lambda row: row[0])
     return series
 
 
@@ -130,8 +136,10 @@ def last_book(series, cond, ts, max_age):
     rows = series.get(cond)
     if not rows:
         return None
-    i = bisect.bisect_right(rows, (ts, 2.0, 2.0, 2.0, 2.0)) - 1
+    i = bisect.bisect_right(rows, ts, key=lambda row: row[0]) - 1
     if i < 0 or ts - rows[i][0] > max_age:
+        return None
+    if len(rows[i]) < 2 or rows[i][1] is None:
         return None
     return rows[i]
 

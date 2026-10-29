@@ -109,6 +109,14 @@ def main():
         'STALE_STATE: not a current fill verdict'
     assert fa.classify(5, 0, 0.05, True, state_age=30) == \
         'FLAG: zero fills despite qualifying prints'
+    assert fa.classify(5, 0, 0.05, True, coverage_s=120,
+                       warmup_s=900).startswith('WARMUP:')
+    assert fa.classify(5, 0, 0.05, True, coverage_s=901,
+                       warmup_s=900) == \
+        'FLAG: zero fills despite qualifying prints'
+    assert fa.audit_warmup_age(
+        {'generation_started': 1000}, coverage_s=7200, state_mtime=1300) == 300
+    assert fa.audit_warmup_age({}, coverage_s=7200, state_mtime=1300) == 7200
     print("classify: idle arm (no live quotes) skipped  : OK")
     print("ALL FILL_AUDIT TESTS PASSED")
 

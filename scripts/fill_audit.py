@@ -20,7 +20,7 @@ for the opposite failure: quotes rested but nothing was booked.
 
 Run: python3 scripts/fill_audit.py [--window 7200]
 """
-import os, sys, json, time, argparse
+import os, sys, json, time, argparse, math
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import pmlib
@@ -102,6 +102,10 @@ def count_expected(intervals, prints, amap):
     correct zero-fill (B: 9.78 shares against 70 shares ahead) as a dead desk.
     """
     prints = dedupe_prints(prints)
+    # Queue-ahead consumption is stateful across prints within one audit, but
+    # the caller's retained intervals must stay immutable across repeated
+    # audits/tests.
+    intervals = [dict(iv) for iv in intervals]
     by = {}
     for iv in intervals:
         by.setdefault((iv['cond'], iv['leg']), []).append(iv)
@@ -215,13 +219,17 @@ def interval_coverage(intervals, requested_since, state_mtime, lag_grace):
 
 
 def classify(exp, got, min_ratio, has_open, state_age=None,
-             stale_after=600.0):
+             stale_after=600.0, coverage_s=None, warmup_s=900.0):
     """Flag string for one arm.  An arm that is not currently resting any
     quotes (e.g. pinned at its exposure cap) cannot fill by design: its old,
     closed intervals must not be reported as a fill bug. Stale state is also
     not a current fill verdict; process supervision owns that failure class."""
     if state_age is not None and state_age > stale_after:
         return 'STALE_STATE: not a current fill verdict'
+    if (exp > 0 and got == 0 and coverage_s is not None
+            and float(coverage_s) < float(warmup_s)):
+        return (f'WARMUP: insufficient post-restart coverage '
+                f'({float(coverage_s):.0f}s < {float(warmup_s):.0f}s)')
     if exp > 0 and got == 0:
         if not has_open:
             return ''
@@ -229,6 +237,18 @@ def classify(exp, got, min_ratio, has_open, state_age=None,
     if exp and (got / exp) < min_ratio:
         return f'low ratio (<{min_ratio:.0%})'
     return ''
+
+
+def audit_warmup_age(st, coverage_s, state_mtime):
+    """Seconds since this process generation began, with legacy fallback."""
+    try:
+        started = float((st or {}).get('generation_started'))
+    except (TypeError, ValueError, OverflowError):
+        return coverage_s
+    if (not math.isfinite(started) or started <= 0
+            or not math.isfinite(float(state_mtime))):
+        return coverage_s
+    return max(0.0, float(state_mtime) - started)
 
 
 def booked_fills(arm, since, until=None):
@@ -280,6 +300,9 @@ def main():
                     help='suppress fill verdicts when state.json is older than this many seconds')
     ap.add_argument('--lag-grace', type=float, default=300.0,
                     help='ignore prints newer than state_mtime - this many seconds')
+    ap.add_argument('--warmup', type=float, default=900.0,
+                    help='do not issue a zero-fill verdict before this much '
+                         'post-restart interval coverage')
     ap.add_argument('--json', default=None)
     a = ap.parse_args()
     requested_since = int(time.time() - a.window)
@@ -325,9 +348,13 @@ def main():
         uncovered = max(0, requested_got - got)
         ratio = (got / exp) if exp else float('nan')
         has_open = any(iv.get('t1') is None for iv in all_intervals)
+        coverage_s = (None if coverage_since is None
+                      else max(0.0, coverage_until - coverage_since))
+        warmup_age = audit_warmup_age(st, coverage_s, state_mtime)
         flag = classify(exp, got, a.min_ratio, has_open, state_age,
-                        a.stale_after)
-        if flag and not flag.startswith('STALE_STATE:'):
+                        a.stale_after, coverage_s=warmup_age,
+                        warmup_s=a.warmup)
+        if flag and not flag.startswith(('STALE_STATE:', 'WARMUP:')):
             bad.append(arm)
         note = flag or ('ok' if has_open or got else 'idle')
         if coverage_since is None:
@@ -344,6 +371,8 @@ def main():
                                       else round(coverage_until, 3)),
                         coverage_s=(None if coverage_since is None
                                     else round(coverage_until - coverage_since, 3)),
+                        warmup_age_s=(None if warmup_age is None
+                                      else round(warmup_age, 3)),
                         ratio=(None if not exp else round(ratio, 3)),
                         state_age_s=round(state_age, 1), flag=flag or None)
     print(f"\nwindow {a.window/3600:.1f}h; flagged: {bad if bad else 'none'}")

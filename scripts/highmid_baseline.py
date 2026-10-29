@@ -28,6 +28,7 @@ import sys
 import os
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import book_tape
 from event_arb_scan import event_key
 
 
@@ -104,7 +105,7 @@ def summarize(rows):
 
 
 def scan(books_path, members, outcomes, start, end, leads,
-         bucket_s=300, tol=900, require_complete=True):
+         bucket_s=300, tol=900, require_complete=True, empty_path=None):
     events = {}
     for ev, meta in members.items():
         end_ts = parse_epoch(meta.get('endDate'))
@@ -151,26 +152,29 @@ def scan(books_path, members, outcomes, start, end, leads,
                 if prev is None or dist < prev[0]:
                     best[(ev, lead)] = (dist, rec)
 
-    with open(books_path, encoding='utf-8') as fh:
-        for line in fh:
-            try:
-                b = json.loads(line)
-            except Exception:
-                continue
-            ts = int(b.get('ts') or 0)
-            if ts < start or ts > end:
-                continue
-            ev = event_key(b.get('slug'))
-            if not ev or ev not in events:
-                continue
-            bucket = ts // bucket_s
-            if cur is None:
-                cur = bucket
-            if bucket != cur:
-                flush(cur, snap)
-                snap = collections.defaultdict(dict)
-                cur = bucket
-            snap[ev][b.get('cond')] = b
+    for _source, _lineno, b in book_tape.iter_rows(
+            books_path, empty_path=empty_path, strict=False):
+        ts = int(b.get('ts') or 0)
+        if ts < start or ts > end:
+            continue
+        ev = event_key(b.get('slug'))
+        if not ev or ev not in events:
+            continue
+        bucket = ts // bucket_s
+        if cur is None:
+            cur = bucket
+        if bucket != cur:
+            flush(cur, snap)
+            snap = collections.defaultdict(dict)
+            cur = bucket
+        if b.get('empty') is True:
+            seen = snap.get(ev)
+            if seen is not None:
+                seen.pop(b.get('cond'), None)
+                if not seen:
+                    snap.pop(ev, None)
+            continue
+        snap[ev][b.get('cond')] = b
     flush(cur, snap)
     return [v[1] for v in best.values()]
 

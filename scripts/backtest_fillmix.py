@@ -19,15 +19,19 @@ def load_since(since, amap=None):
     paths = ('data/tape/gt.jsonl', 'data/tape/trades.jsonl')
     prints = [t for t in fm.load_prints(*paths, amap=amap)
               if t.get('ts', 0) >= since]
-    books = []
-    for l in open('data/tape/books.jsonl'):
-        try:
-            b = json.loads(l)
-        except Exception:
-            continue
-        if b.get('ts', 0) >= since:
-            books.append(b)
+    books = [b for b in fm.load_books() if b.get('ts', 0) >= since]
     return prints, books
+
+
+def select_books(books, predicate):
+    """Filter numeric rows by metadata while retaining their tombstones."""
+    if predicate is None:
+        return books
+    keep = {
+        b['cond'] for b in books
+        if b.get('empty') is not True and predicate(b)
+    }
+    return [b for b in books if b.get('cond') in keep]
 
 
 def main():
@@ -46,8 +50,8 @@ def main():
     def sub(cond_filter):
         if cond_filter is None:
             return prints, books
-        b = [x for x in books if cond_filter(x)]
-        keep = {x['cond'] for x in b}
+        b = select_books(books, cond_filter)
+        keep = {x['cond'] for x in b if x.get('empty') is not True}
         p = [x for x in prints if amap.get(x.get('asset'), (None,))[0] in keep]
         return p, b
 

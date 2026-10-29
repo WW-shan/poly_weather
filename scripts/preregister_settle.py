@@ -111,6 +111,8 @@ def snapshot(state_path, use_clob=False, quiet=False):
         if size <= 0:
             continue
         b = books.get(cond) or {}
+        if not isinstance(b, dict) or b.get('empty') is True:
+            b = {}
         mid = None
         if b.get('yes_bid') is not None and b.get('yes_ask') is not None:
             mid = (float(b['yes_bid']) + float(b['yes_ask'])) / 2

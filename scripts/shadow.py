@@ -26,6 +26,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from quote_engine import quote_bucket
 from weather import WDIR as WDIR_
 import pmlib
+import book_tape
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.chdir(ROOT)
@@ -35,6 +36,7 @@ _STATE_LOCK = None
 # C1 step 2: the same desk loop can run a NON-weather universe (its own tape
 # files, no weather gate).  Defaults reproduce the weather behaviour exactly.
 BOOKS_FILE = 'data/tape/books.jsonl'
+EMPTY_BOOKS_FILE = 'data/tape/books_empty.jsonl'
 PRINTS_FILES = ['data/tape/gt.jsonl', 'data/tape/trades.jsonl']
 UNI_FILE = 'data/tape/universe.json'
 GATE = True
@@ -452,7 +454,9 @@ def backfill_offsets(st):
     if not isinstance(offsets, dict):
         offsets = {}
     changed = 0
-    for path in [BOOKS_FILE] + list(PRINTS_FILES):
+    for path in [BOOKS_FILE, EMPTY_BOOKS_FILE] + list(PRINTS_FILES):
+        if not path:
+            continue
         key = os.path.basename(path)
         value = offsets.get(key)
         if (not isinstance(value, int) or isinstance(value, bool) or value < 0):
@@ -570,6 +574,14 @@ def load_state(strict=True):
                   f"{str(e)[:80]}) -> moved to {bad}; starting empty "
                   "(explicit non-strict load)", flush=True)
     return defaults
+
+
+def mark_generation_start(st, now=None):
+    """Persist the boundary of the current process generation."""
+    if not isinstance(st, dict):
+        raise ValueError('state is not an object')
+    st['generation_started'] = int(time.time() if now is None else float(now))
+    return st['generation_started']
 
 
 def expire_stale_intervals(st, now=None, cycle=90, min_gap=180):
@@ -805,6 +817,21 @@ def tail_jsonl(path, off):
         row_off += len(raw) + 1
     return rows, new_off
 
+
+def tail_book_rows(st, books_file=None, empty_file=None):
+    """Read normal books plus the tombstone sidecar with independent offsets."""
+    books_file = BOOKS_FILE if books_file is None else books_file
+    empty_file = EMPTY_BOOKS_FILE if empty_file is None else empty_file
+    offsets = st.setdefault('offsets', {})
+    rows = []
+    for path in (books_file, empty_file):
+        if not path:
+            continue
+        key = os.path.basename(path)
+        new, offsets[key] = tail_jsonl(path, offsets.get(key, 0))
+        rows.extend(new)
+    return rows
+
 def latest_books(new_rows, state, keep):
     """new_rows: freshly tailed book rows. state['_books_last'] holds latest per cond.
 
@@ -824,6 +851,18 @@ def latest_books(new_rows, state, keep):
                 or existing_ts > ts_now + 300):
             last.pop(cond, None)
     for b in new_rows:
+        if b.get('empty') is True:
+            try:
+                c = str(b['cond'])
+                ts = float(b['ts'])
+            except (KeyError, TypeError, ValueError, OverflowError) as exc:
+                raise ValueError(f'malformed empty-book row: {b!r}') from exc
+            if (not c or not math.isfinite(ts) or ts <= 0
+                    or ts > ts_now + 300):
+                raise ValueError(f'invalid empty-book row: {b!r}')
+            if c not in last or ts >= float(last[c].get('ts', 0.0)):
+                last[c] = dict(cond=c, ts=ts, empty=True)
+            continue
         try:
             c = str(b['cond'])
             ts = float(b['ts'])
@@ -859,7 +898,8 @@ def latest_books(new_rows, state, keep):
         if c not in last or b['ts'] >= last[c]['ts']:
             last[c] = b
     return {c: b for c, b in last.items()
-            if ts_now - b['ts'] <= keep and b['ts'] <= ts_now + 300}
+            if not b.get('empty')
+            and ts_now - b['ts'] <= keep and b['ts'] <= ts_now + 300}
 
 _UNI_LAST = {'uni': None}
 
@@ -1651,7 +1691,7 @@ def make_quotes(books, tok, vol, pys, st, tick=None, gate=None):
     return kept
 
 def main():
-    global SHADOW, BOOKS_FILE, PRINTS_FILES, UNI_FILE, GATE
+    global SHADOW, BOOKS_FILE, EMPTY_BOOKS_FILE, PRINTS_FILES, UNI_FILE, GATE
     ap = argparse.ArgumentParser()
     ap.add_argument('--minutes', type=float, default=1440)
     ap.add_argument('--cycle', type=int, default=90)
@@ -1666,6 +1706,9 @@ def main():
     ap.add_argument('--reward-size-max', type=float, default=200)
     ap.add_argument('--books-file', default=BOOKS_FILE,
                     help='book tape (non-weather arms point at their own file)')
+    ap.add_argument('--empty-books-file', default=None,
+                    help='sidecar of empty/unquotable book tombstones; '
+                         'defaults next to --books-file')
     ap.add_argument('--prints-files', default=','.join(PRINTS_FILES),
                     help='comma list of print tapes to replay fills from')
     ap.add_argument('--universe-file', default=UNI_FILE)
@@ -1814,6 +1857,8 @@ def main():
     a = ap.parse_args()
     SHADOW = a.state_dir
     BOOKS_FILE = a.books_file
+    EMPTY_BOOKS_FILE = book_tape.resolve_empty_path(
+        a.books_file, a.empty_books_file)
     PRINTS_FILES = [f.strip() for f in a.prints_files.split(',') if f.strip()]
     UNI_FILE = a.universe_file
     GATE = not a.no_weather_gate
@@ -1971,6 +2016,7 @@ def main():
         print(f"reward_size ON: {len(CFG['size_map'])} markets get size=rewardsMinSize")
 
     st = load_state()
+    mark_generation_start(st)
     stale = expire_stale_intervals(st, cycle=a.cycle)
     if stale:
         print(f'stale intervals expired after gap: {stale} '
@@ -1999,8 +2045,7 @@ def main():
     while time.time() < t_end and not STOP:
         t0 = time.time()
         st['cycle'] += 1
-        books_new, st['offsets'][os.path.basename(BOOKS_FILE)] = tail_jsonl(
-            BOOKS_FILE, st['offsets'].get(os.path.basename(BOOKS_FILE), 0))
+        books_new = tail_book_rows(st)
         print_rows = []
         for pf in PRINTS_FILES:
             key = os.path.basename(pf)

@@ -93,6 +93,28 @@ def test_book_index_rejects_duplicate_condition_ts(tmp_path):
         ec.load_book_index(str(path))
 
 
+def test_book_index_applies_tombstone_and_never_reuses_old_quote(tmp_path):
+    path = tmp_path / 'books.jsonl'
+    side = tmp_path / 'books_empty.jsonl'
+    rows = [
+        dict(cond='c1', ts=100, yes_bid=0.4, yes_ask=0.5,
+             no_bid=0.5, no_ask=0.6),
+        dict(cond='c1', ts=300, yes_bid=0.6, yes_ask=0.8,
+             no_bid=0.2, no_ask=0.4),
+    ]
+    path.write_text(''.join(json.dumps(row) + '\n' for row in rows))
+    side.write_text(json.dumps(dict(cond='c1', ts=200, empty=True)) + '\n')
+
+    idx = ec.load_book_index(str(path))
+    assert ec.mark_at(idx, 'c1', 150, 300)[-1] is False
+    tomb = ec.mark_at(idx, 'c1', 250, 300)
+    assert approx(tomb[0], 0.5) and approx(tomb[1], 0.5)
+    assert tomb[4] == 50 and tomb[5] is True and tomb[6] is True
+    fresh = ec.mark_at(idx, 'c1', 350, 300)
+    assert approx(fresh[0], 0.7) and approx(fresh[1], 0.3)
+    assert fresh[5] is False and fresh[6] is False
+
+
 def main():
     d = tempfile.mkdtemp(prefix='equity_curve_test_')
     try:

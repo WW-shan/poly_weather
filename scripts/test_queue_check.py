@@ -12,7 +12,7 @@ rules are pinned here:
   (book-snapshot fallback for older fills: same shape, size = level size)
 Run: python3 scripts/test_queue_check.py
 """
-import os, sys
+import json, os, sys, tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import queue_check as qc
@@ -66,11 +66,33 @@ def test_alignment_trims_to_state_era():
     print("state-era alignment            : OK")
 
 
+def test_tombstone_blocks_old_book_snapshot():
+    with tempfile.TemporaryDirectory() as td:
+        books = os.path.join(td, 'books.jsonl')
+        empty = os.path.join(td, 'books_empty.jsonl')
+        rows = [
+            dict(cond='0xC', ts=100, yes_bid=0.40, no_bid=0.60),
+            dict(cond='0xC', ts=300, yes_bid=0.50, no_bid=0.50),
+        ]
+        with open(books, 'w') as fh:
+            for row in rows:
+                fh.write(json.dumps(row) + '\n')
+        with open(empty, 'w') as fh:
+            fh.write(json.dumps(dict(cond='0xC', ts=200, empty=True)) + '\n')
+        idx = qc.load_books({'0xC'}, path=books)
+        assert qc.book_before(idx, '0xC', 'yes', 150)[1] == 0.40
+        assert qc.book_before(idx, '0xC', 'yes', 250) is None
+        assert qc.book_before(idx, '0xC', 'no', 250) is None
+        assert qc.book_before(idx, '0xC', 'yes', 350)[1] == 0.50
+    print("tombstone clears queue snapshot: OK")
+
+
 def main():
     test_quote_time_method()
     test_book_snapshot_fallback()
     test_replay_drops_optimistic_fills()
     test_alignment_trims_to_state_era()
+    test_tombstone_blocks_old_book_snapshot()
     print("\nALL QUEUE-CHECK TESTS PASSED")
 
 

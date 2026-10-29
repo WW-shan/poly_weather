@@ -93,6 +93,34 @@ def test_books_reject_crossed_and_duplicate_rows(tmp_path):
     assert out['crossed_book'] == 1
 
 
+def test_main_book_tape_rejects_tombstone_schema(tmp_path):
+    path = tmp_path / 'books.jsonl'
+    path.write_text(json.dumps(dict(
+        ts=1, cond='c', slug='s', tick=0.01, empty=True,
+        empty_tokens=['y'])) + '\n')
+    out = aad.scan_books(str(path))
+    assert out['empty_rows'] == 1
+    assert out['invalid_prices'] == 1
+
+
+def test_empty_book_sidecar_validates_and_deduplicates(tmp_path):
+    path = tmp_path / 'books_empty.jsonl'
+    row = dict(ts=1, cond='c', slug='s', tick=0.01, empty=True,
+               empty_tokens=['y'])
+    path.write_text('\n'.join([
+        json.dumps(row),
+        json.dumps(row),
+        json.dumps(dict(row, ts=2, empty=False)),
+        json.dumps(dict(row, ts=3, empty_tokens=[])),
+        '[]',
+    ]) + '\n')
+    out = aad.scan_empty_books(str(path))
+    assert out['rows'] == 5
+    assert out['duplicate_condition_ts'] == 1
+    assert out['bad_fields'] == 2
+    assert out['bad_json'] == 1
+
+
 def test_state_ledger_separates_decision_research_and_quarantine(tmp_path):
     decision = tmp_path / 'decision'
     research = tmp_path / 'research'

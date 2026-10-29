@@ -25,6 +25,7 @@ import bisect, json, math, sys, os, statistics as st
 from collections import defaultdict
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import pmlib
+import book_tape
 
 TICK = 0.001
 
@@ -88,25 +89,31 @@ def load_prints(*paths, amap=None, strict=False):
         authoritative_keys |= source_keys
     return out
 
-def load_books(path='data/tape/books.jsonl', strict=True):
-    if not os.path.exists(path): return []
+def load_books(path='data/tape/books.jsonl', empty_path=None, strict=True):
+    """Load numeric books plus tombstone rows from the conventional sidecar."""
     out = []
-    for lineno, b in pmlib.iter_jsonl(path, strict=strict, require_object=True):
+    for source, lineno, b in book_tape.iter_rows(
+            path, empty_path=empty_path, strict=strict):
         try:
             cond = str(b.get('cond') or '')
             ts = float(b.get('ts'))
+            if b.get('empty') is True:
+                if not cond or not math.isfinite(ts) or ts <= 0:
+                    raise ValueError('invalid empty-book row')
+                out.append(dict(b, cond=cond, ts=ts))
+                continue
             prices = tuple(float(b[k]) for k in
                            ('yes_bid', 'yes_ask', 'no_bid', 'no_ask'))
         except (KeyError, TypeError, ValueError, OverflowError) as exc:
             if strict:
-                raise ValueError(f'{path}:{lineno}: malformed book') from exc
+                raise ValueError(f'{source}:{lineno}: malformed book') from exc
             continue
         if (not cond or not math.isfinite(ts) or ts <= 0
                 or any(not math.isfinite(p) or not 0.0 <= p <= 1.0
                        for p in prices)
                 or prices[0] > prices[1] or prices[2] > prices[3]):
             if strict:
-                raise ValueError(f'{path}:{lineno}: invalid book')
+                raise ValueError(f'{source}:{lineno}: invalid book')
             continue
         row = dict(b, cond=cond, ts=ts,
                    yes_bid=prices[0], yes_ask=prices[1],
@@ -116,11 +123,11 @@ def load_books(path='data/tape/books.jsonl', strict=True):
                 tick = float(b['tick'])
             except (TypeError, ValueError, OverflowError) as exc:
                 if strict:
-                    raise ValueError(f'{path}:{lineno}: bad book tick') from exc
+                    raise ValueError(f'{source}:{lineno}: bad book tick') from exc
                 continue
             if not math.isfinite(tick) or tick <= 0:
                 if strict:
-                    raise ValueError(f'{path}:{lineno}: bad book tick')
+                    raise ValueError(f'{source}:{lineno}: bad book tick')
                 continue
             row['tick'] = tick
         out.append(row)
@@ -266,7 +273,8 @@ def run(ticks=0, pair_window=3600, max_book_age=600, cfg=CFG, prints=None,
     if not prints or not books: return None
 
     import bisect
-    bk = sorted(books, key=lambda x: x['ts'])
+    bk = sorted(books, key=lambda x: (
+        x['ts'], 1 if x.get('empty') is True else 0))
     rows_by_cond = defaultdict(list)              # cond -> [book rows] (time-sorted)
     for b in bk:
         rows_by_cond[b['cond']].append(b)
@@ -289,7 +297,9 @@ def run(ticks=0, pair_window=3600, max_book_age=600, cfg=CFG, prints=None,
         v = rows_by_cond.get(cond); ts = cts.get(cond)
         if not v: return None
         i = bisect.bisect_right(ts, t) - 1
-        if i < 0 or (t - v[i]['ts']) > max_book_age: return None
+        if (i < 0 or v[i].get('empty') is True
+                or (t - v[i]['ts']) > max_book_age):
+            return None
         return v[i]
 
     fills = defaultdict(list)      # (cond,leg) -> [(ts, px_we_pay, sz)]
@@ -338,11 +348,15 @@ def run(ticks=0, pair_window=3600, max_book_age=600, cfg=CFG, prints=None,
     # coverage = seconds during which we actually had a live book for a bucket
     cov = 0.0
     for c, rows in rows_by_cond.items():
-        ts = sorted({r['ts'] for r in rows})
-        for a2, b2 in zip(ts, ts[1:]):
-            if b2 - a2 <= max_book_age: cov += b2 - a2
+        # A tombstone ends the live interval.  The next normal snapshot starts
+        # a new interval; never count the unobservable gap as coverage.
+        for a2, b2 in zip(rows, rows[1:]):
+            if (a2.get('empty') is not True
+                    and b2['ts'] - a2['ts'] <= max_book_age):
+                cov += b2['ts'] - a2['ts']
     span_h = max(cov / 3600.0, 1e-9)   # covered bucket-hours denominator
-    buckets = set(rows_by_cond)
+    buckets = {c for c, rows in rows_by_cond.items()
+               if any(r.get('empty') is not True for r in rows)}
     n_buckets = len(buckets)
     n_fills = sum(len(v) for v in fills.values())
     shares  = sum(s for v in fills.values() for _, _, s in v)

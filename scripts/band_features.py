@@ -11,6 +11,107 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import fill_model as fm
 
+
+def book_mid_series(books, conds=None):
+    """NO mid/spread series with tombstones kept as explicit gaps."""
+    wanted = None if conds is None else set(conds)
+    series = collections.defaultdict(list)
+    for b in books:
+        if not isinstance(b, dict):
+            continue
+        c = b.get('cond')
+        if not c or (wanted is not None and c not in wanted):
+            continue
+        ts = b.get('ts')
+        if ts is None:
+            continue
+        if b.get('empty') is True:
+            series[c].append((ts, None, None))
+            continue
+        try:
+            mid = (float(b['no_bid']) + float(b['no_ask'])) / 2
+            spread = float(b['no_ask']) - float(b['no_bid'])
+        except (KeyError, TypeError, ValueError, OverflowError):
+            continue
+        series[c].append((ts, mid, spread))
+    for rows in series.values():
+        rows.sort(key=lambda row: row[0])
+    return series
+
+
+def book_at(series, cond, ts, max_age=900):
+    """Latest live quote at/before ``ts``; a clear invalidates older rows."""
+    rows = series.get(cond)
+    if not rows:
+        return None
+    i = bisect.bisect_right([row[0] for row in rows], ts) - 1
+    if i < 0:
+        return None
+    row = rows[i]
+    if row[1] is None or ts - row[0] > max_age:
+        return None
+    return row
+
+
+def book_mid_history(books, conds=None, step=600):
+    """Sampled mid history split into quote epochs by clears."""
+    wanted = None if conds is None else set(conds)
+    hist = collections.defaultdict(list)
+    current = {}
+    for b in books:
+        if not isinstance(b, dict):
+            continue
+        c = b.get('cond')
+        if not c or (wanted is not None and c not in wanted):
+            continue
+        ts = b.get('ts')
+        if ts is None:
+            continue
+        if b.get('empty') is True:
+            segment = current.pop(c, None)
+            if segment is not None and segment['rows']:
+                segment['end'] = ts
+                hist[c].append(segment)
+            continue
+        try:
+            mid = (float(b['no_bid']) + float(b['no_ask'])) / 2
+        except (KeyError, TypeError, ValueError, OverflowError):
+            continue
+        segment = current.get(c)
+        if segment is None:
+            segment = dict(start=ts, end=None, rows=[])
+            current[c] = segment
+        rows = segment['rows']
+        if not rows or ts - rows[-1][0] >= step:
+            rows.append([ts, mid])
+    for c, segment in current.items():
+        if segment['rows']:
+            hist[c].append(segment)
+    return hist
+
+
+def history_at(history, cond, ts, maxlen=24):
+    """Return the live epoch's samples at ``ts``, or [] inside a clear."""
+    for segment in history.get(cond, []):
+        if segment['start'] <= ts and (segment['end'] is None or ts < segment['end']):
+            return [row for row in segment['rows'] if row[0] <= ts][-maxlen:]
+    return []
+
+
+def update_live_book(latest, book):
+    """Apply one merged tape event to a latest-book map."""
+    if not isinstance(book, dict):
+        return False
+    cond = book.get('cond')
+    if not cond:
+        return False
+    if book.get('empty') is True:
+        latest.pop(cond, None)
+        return False
+    latest[cond] = book
+    return True
+
+
 def main():
     settled = json.load(open('data/settled_cache.json'))
     prints = fm.load_prints('data/tape/gt.jsonl', 'data/tape/trades.jsonl')
@@ -25,22 +126,10 @@ def main():
             fills.append((c, ts, px, sz))
     print('fills', len(fills))
     conds = {c for c, _, _, _ in fills}
-    series = collections.defaultdict(list)
-    for b in books:
-        c = b.get('cond')
-        if c not in conds: continue
-        try:
-            series[c].append((b['ts'], (b['no_bid'] + b['no_ask']) / 2,
-                              b['no_ask'] - b['no_bid']))
-        except Exception:
-            continue
-    for c in series: series[c].sort()
+    series = book_mid_series(books, conds)
 
     def at(c, ts):
-        s = series.get(c)
-        if not s: return None
-        i = bisect.bisect_right(s, (ts, 2, 2)) - 1
-        return s[i] if i >= 0 and ts - s[i][0] <= 900 else None
+        return book_at(series, c, ts)
 
     agg = collections.defaultdict(lambda: [0.0, 0.0, 0.0, 0])
     for c, ts, px, sz in fills:

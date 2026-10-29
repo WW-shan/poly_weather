@@ -68,5 +68,21 @@ def test_check_markers_reports_pending_for_preliminary(tmp_path, monkeypatch):
     assert '2026-10-25: pending (correct)' in msg
 
 
+def test_freshness_requires_a_healthy_book_commit_receipt(tmp_path, monkeypatch):
+    gt = tmp_path / 'gt.jsonl'
+    gt.write_text('')
+    monkeypatch.setattr(
+        vp.watchdog, 'book_receipt_problem',
+        lambda *a, **k: 'book commit receipt missing')
+    ok, msg = vp.check_freshness(gt_path=str(gt))
+    assert ok is False
+    assert 'book commit receipt missing' in msg
+    monkeypatch.setattr(vp.watchdog, 'book_receipt_problem',
+                        lambda *a, **k: None)
+    ok, msg = vp.check_freshness(gt_path=str(gt))
+    assert ok is True
+    assert 'book receipt ok' in msg
+
+
 if __name__ == '__main__':
     raise SystemExit('run with pytest')

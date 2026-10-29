@@ -122,6 +122,23 @@ def test_fresh_books_filters_stale_quotes():
     print('fresh_books age gate                          : OK')
 
 
+def test_load_books_applies_tombstone_sidecar(tmp_path):
+    main = tmp_path / 'books.jsonl'
+    side = tmp_path / 'books_empty.jsonl'
+    main.write_text(
+        json.dumps(dict(cond='c1', ts=100, yes_bid=0.4, yes_ask=0.42,
+                        no_bid=0.58, no_ask=0.60)) + '\n' +
+        json.dumps(dict(cond='c1', ts=300, yes_bid=0.5, yes_ask=0.52,
+                        no_bid=0.48, no_ask=0.50)) + '\n')
+    side.write_text(json.dumps(dict(cond='c1', ts=200, empty=True)) + '\n')
+    books = pr.load_books(1, 400, {'c1'}, mark_cutoff=400,
+                          path=str(main), empty_path=str(side))
+    assert [b.get('empty', False) for b in books] == [False, True, False]
+    assert 'c1' in pr.latest_books_at(books, 150)
+    assert 'c1' not in pr.latest_books_at(books, 250)
+    assert 'c1' in pr.latest_books_at(books, 350)
+
+
 def test_mark_uses_cutoff_book_not_window_end(monkeypatch):
     """A post-end book may mark inventory, but must never create fills."""
     cond, yes, no = 'c', 'Y', 'N'

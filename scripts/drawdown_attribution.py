@@ -61,18 +61,26 @@ def load_series(path, start, end, conditions):
                           path=path)
     series = collections.defaultdict(list)
     for row in rows:
+        ts = float(row['ts'])
+        if row.get('empty') is True:
+            series[row['cond']].append((ts, None, None, None, None))
+            continue
         series[row['cond']].append((
-            float(row['ts']), float(row['yes_bid']), float(row['yes_ask']),
+            ts, float(row['yes_bid']), float(row['yes_ask']),
             float(row['no_bid']), float(row['no_ask'])))
     return series
 
 
 def latest(series, cond, now, max_age=None):
     rows = series.get(cond) or ()
-    i = bisect.bisect_right(rows, (float(now), float('inf'))) - 1
+    i = bisect.bisect_right([row[0] for row in rows], float(now)) - 1
     if i < 0:
         return None
     row = rows[i]
+    # The newest event wins.  A tombstone means no book; never fall through to
+    # an older numeric row just because the current state is unquotable.
+    if len(row) < 5 or any(value is None for value in row[1:5]):
+        return None
     if max_age is not None and float(now) - row[0] > float(max_age) + 1e-9:
         return None
     return row

@@ -48,6 +48,7 @@ import os, sys, json, argparse, bisect, math, time
 from collections import Counter
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import book_tape
 
 PRINTS = 'data/tape/gt.jsonl'
 UNIVERSE = 'data/tape/universe.json'
@@ -128,7 +129,7 @@ def build_hits(ivs, tok, prints):
     return groups, hits
 
 
-def load_levels(ivs, t_min, snaps=None):
+def load_levels(ivs, t_min, snaps=None, books_path=None, empty_path=None):
     """Best bid / size (+ ask) at our leg's price level when we quoted.
 
     bid/size source 1 (decisive, §62 instrumentation): q_bid/q_bid_sz captured at
@@ -142,26 +143,35 @@ def load_levels(ivs, t_min, snaps=None):
     conds = {iv['cond'] for iv in ivs}
     if snaps is None:
         snaps = {}
-        for line in open(BOOKS):
+        path = books_path or BOOKS
+        for _source, _lineno, b in book_tape.iter_rows(
+                path, empty_path=empty_path, strict=False):
             try:
-                b = json.loads(line)
-            except Exception:
+                ts = float(b['ts'])
+                cond = str(b.get('cond') or '')
+            except (KeyError, TypeError, ValueError, OverflowError):
                 continue
-            if b['ts'] < t_min - 600 or b['cond'] not in conds:
+            if ts < t_min - 600 or cond not in conds:
                 continue
-            snaps.setdefault(b['cond'], []).append(b)
+            snaps.setdefault(cond, []).append(dict(b, ts=ts, cond=cond))
         for v in snaps.values():
-            v.sort(key=lambda b: b['ts'])
+            v.sort(key=lambda b: (float(b['ts']),
+                                  1 if b.get('empty') is True else 0))
     out = {}
     for iv in ivs:
         rows = snaps.get(iv['cond']) or []
-        i = bisect.bisect_right([b['ts'] for b in rows], iv['t0']) - 1
+        i = bisect.bisect_right([float(b['ts']) for b in rows], iv['t0']) - 1
         snap = rows[i] if i >= 0 else None
+        if snap is not None and snap.get('empty') is True:
+            # A tombstone makes the fallback snapshot unknown.  A quote-time
+            # q_bid remains decisive below, but no old ask may cross the gap.
+            snap = None
         bid_s = sz_s = ask = None
         if snap is not None:
             bid_s, sz_s = snap.get(iv['leg'] + '_bid'), (snap.get(iv['leg'] + '_bid_sz') or 0.0)
             ask = snap.get(iv['leg'] + '_ask')
-        ask = iv.get('q_ask', ask)          # quote-time ask wins once recorded
+        if iv.get('q_ask') is not None:       # quote-time ask wins once recorded
+            ask = float(iv['q_ask'])
         if iv.get('q_bid') is not None:
             out[id(iv)] = (float(iv['q_bid']), float(iv.get('q_bid_sz') or 0.0),
                            None if ask is None else float(ask), 'quote')

@@ -203,7 +203,9 @@ def main():
         if not os.path.exists(d):
             continue
         st, inv, open_iv = load_arm(arm)
-        slug_of = {c: b.get('slug', '') for c, b in (st.get('_books_last') or {}).items()}
+        slug_of = {c: b.get('slug', '') for c, b in
+                   (st.get('_books_last') or {}).items()
+                   if isinstance(b, dict) and b.get('empty') is not True}
         issues = []
         if 'cap' in pol:
             on = sum(iv['price'] * iv['size'] for iv in open_iv)

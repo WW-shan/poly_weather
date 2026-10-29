@@ -3557,3 +3557,126 @@ raw replay/log/diagnostic、4.2MB 已由 plus8 取代的 gamma 中间文件，�
 - 当前仍 NO-GO：120h gate 未到期；proxy/CLOB 间歇超时；2h fill audit
   仍含修复前历史漏单；live fill parity 未证明；非沙箱最终审计仍缺
   supervision/CLOB 证据。
+
+
+### 11. 2026-10-30 00:xx CST 运行态与最终审计收口（当前有效）
+
+- 数据采集根因已定位：反复出现的 `188/200 tokens returned` 来自
+  **non-weather extra feed**，不是天气主 tape。12 个缺失 token 的单独
+  `/books` 请求均返回合法空数组；主 feed 同期持续写入 **849-850** 个
+  bucket，extra feed 修复后写入 **94** 个 bucket。
+- `recorder.snap_books()` 现在先对缺失 token 做一次小批量重试；仅
+  non-weather feed 使用 `allow_empty=True`，并对每个仍缺失 token 做
+  单 token 验证，只有成功返回空 book 才接受；返回 foreign token 或
+  non-object 直接失败。天气主 feed 仍严格 fail-closed，不写残缺 snapshot。
+  主/extra 快照错误已解耦，extra 失败不再掩盖主 feed 成功。
+- recorder 新增 `--book-budget/--book-workers`（默认 **90s/8**）和
+  `--extra-book-budget/--extra-book-workers`（默认 **60s/4**）。已受控
+  重启；重试和逐 token 验证共享一个 monotonic deadline，盘口行使用
+  snapshot 开始时间而非结束时间。00:40 快照为 **841** 个可报价主 bucket
+  + **280** 个 sidecar tombstone，以及 **94** 个可报价 non-weather
+  bucket + **6** 个 extra sidecar tombstone（共 12 个空 token）。
+- confirmed-empty 或返回但不可报价的条件现在写成 `empty=True`
+  sidecar tombstone：主 feed 写 `data/tape/books_empty.jsonl`，extra 写
+  `data/tape/nonweather_books_empty.jsonl`；`shadow.tail_book_rows()` 合并
+  两边 offset，`shadow.latest_books()` 清掉旧报价。主 `books.jsonl` 保持
+  纯数值 schema，回测/研究 reader 不被破坏。旧代码未托管 q25 研究臂在首个
+  main tombstone 上按预期崩溃，已重启到 sidecar-aware 代码并继续推进。
+  现有 tombstone 已迁移出主 tape（main **1,697** 行，extra **48** 行）；
+  主/extra tape 校验为 0 个 empty、0 个 malformed，临时 backup 已清理。
+- 42 个活跃 paper/shadow 臂已逐个优雅滚动重启，加载 late-print pending
+  修复；重启前后 state/WAL 摘要已记录，所有进程 `is_daemon=true`，关键
+  候选周期继续推进，未回填历史 fill。
+- 非沙箱 `verdict_preflight.py`：**READY**（supervision、ledger、tape
+  freshness、prereg、markers、CLOB、disk 全部 ok）。
+- 非沙箱 `final_audit.py --symmetric-only`：batches、coverage、acceptance、
+  criterion 1、batch deltas、verdict rule、prereg、ledger、fills、
+  B fill replay、arms、frozen profile、paper config、conclusion、
+  supervision 全部 PASS；唯一失败为 **120h forward gate 未到期**。
+- `fill_audit.py --window 7200`：**flagged: none**；全量回归
+  **1127 passed**；compileall、preflight shell syntax、diff check 通过。
+- 额外 forward gate：`shadow_low24_48_8085_8095` 已到 120h，判定
+  **FAIL:realeqcovunit**（408 fills、-1.77c、coverage 85.3%）；fail
+  marker/report 保留，不删除、不晋级。它不是 b250/lowonly/cap1000
+  目标 profile，不影响那三个尚未到期的 120h gate。
+- 仍不可提前解决：b250 120h gate **2026-11-01 23:26:42 CST**、lowonly
+  **2026-11-03 00:09:56 CST**、cap1000 **2026-11-03 01:41:30 CST**；
+  live fill parity 尚未证明；Task 5 仍缺 `PRIVATE_KEY` / `POLY_FUNDER`
+  和人工授权。架构性残余（线程不可强杀、METAR forecast fallback、tape
+  trade id、共享钱包/SDK/链上最终性）继续保留为显式风险。
+
+**决策不变：NO-GO。** 继续 paper/shadow，不上真钱、不上杠杆、不降低
+120h/30d/coverage/acceptance/maxDD 门槛；不 push。
+
+证据：`data/research/end_horizon/runtime_closeout_2026-10-30/README.md`。
+
+
+### 12. 2026-10-30 02:3x CST sidecar 全链路、提交回执与最终运行态（当前有效）
+
+**代码收口：**
+
+- 新增共享 `scripts/book_tape.py`，按时间合并主数值 tape 与
+  `<books_stem>_empty.jsonl`。`fill_model`、`pair_shadow_replay`、
+  `queue_check`、`equity_curve`、`audit_replay`、`tape_coverage`、
+  `basket_replay`、`pair_maker_backtest`、`backtest_fillmix`、
+  `queue_replay`、`arm_net`、`build_mid_hist`、`drawdown_attribution`、
+  `low_band_queue_lower`、`adverse_selection`、`edge_ledger`、点查研究、
+  target execution/depth、event/high-mid scan 等读取器均已改为
+  tombstone-aware：清除后不可复用旧报价，后续正常行可恢复。
+- recorder 的每个 snapshot 现在按 **sidecar tombstone 写入/flush/fsync →
+  主 tape 写入/flush/fsync → 原子 `books_commit.json` 回执** 提交。
+  sidecar 或主 tape 持久化失败会抛 `BookCommitError`，recorder 不再吞错继续。
+  watchdog 校验回执行数、expected_conditions、主/extra 文件增长和 sidecar
+  增长；无 tombstone 的快照也刷新 sidecar 心跳。
+- 自定义 `--books-file` 且未显式传 `--empty-books-file` 时，shadow/combined
+  现在从主文件名推导 sidecar，不再误配默认天气 sidecar。
+- shadow/combined 每次启动持久化 `generation_started`。`fill_audit` 对重启后
+  **不足 15 分钟且零成交** 的样本给 `WARMUP`，超过 15 分钟仍严格 FLAG；
+  同时修复 `count_expected()` 修改调用方 interval 的测试/重复审计副作用。
+- `audit_active_data` 现在同时审计主 tape 与两个 sidecar；主 tape 出现
+  `empty=True` 会直接计为 schema 违规。
+- `_books_last` 的直接消费方也统一过滤 tombstone：`combined_live_preview`
+  不把空 book 传给报价引擎，`rewards_yield` / `reward_watch` 不把空 book
+  当数值盘口，`preregister_settle`、`carry_gate`、`arms_readout` 显式
+  视为无 book。`test_book_consumers_state.py` 覆盖清除、恢复和跨状态合并。
+
+**验证：**
+
+- `python3 -m pytest -q`：**1181 passed in 90.09s**。
+- `python3 scripts/test_fill_audit.py`、`test_queue_check.py`、
+  `test_equity_curve.py`、`test_shadow_state.py`、`test_watchdog.py`、
+  `test_tape_watch.py`、`test_live_combined.py` 的 standalone 主体均通过。
+- `python3 scripts/audit_active_data.py`：主 books **7,272,015** 行，
+  0 empty / 0 bad / 0 crossed / 0 duplicate；主 sidecar **14,376** 行，
+  0 bad / 0 duplicate；extra books **496,611** 行、extra sidecar **294** 行，
+  均 0 bad / 0 duplicate。
+- 非沙箱 `verdict_preflight.py`：**READY**。
+- `fill_audit.py --window 7200`：最新复核 **flagged: none**，目标臂为
+  `ok`；一次早先扫描命中 state 更新窗口，同窗口复核已清除。
+- 非沙箱 `final_audit.py --symmetric-only`：除
+  **120h forward gate 未到期** 外全部 PASS；fills 15 arms/uncovered=0，
+  B fill replay **265 fills / 0 violations**，arms **51 OK**。
+- compileall、`bash -n deploy/preflight.sh`、`git diff --check`：通过。
+
+**运行态：**
+
+- watchdog PID **90073**，recorder PID **91992**；42 个 watchdog 托管 shadow
+  + 独立 q25（PID **4403**）共 43 个，全部有
+  `generation_started`、sidecar offset，heartbeat 最新检查最大约 62s。
+- 主/extra commit receipt 持续更新；主 snapshot 最近为 903 个正常 book +
+  298 个 tombstone，共 1,201 个条件。
+- 额外 forward gate：`shadow_low24_48_8085_8095` 与
+  `shadow_low24_48_8085_h2_8095` 均已 120h 到期并失败
+  （`FAIL:realeqcovunit`）；后者 230 fills、-7.43c、coverage 86.3%、
+  realized -$158.93。`shadow_low24_48_8085_h2_s30_8095` 也以
+  222 fills、-6.48c、coverage 86.8%、realized -$238.64 失败；
+  `shadow_low24_48_8085_h2_s100_8095` 以 228 fills、-11.65c、coverage
+  88.7%、realized -$707.71 失败。
+  marker/report 保留，不晋级、不删除。
+
+**仍未闭合：** b250 120h **2026-11-01 23:26:42 CST**、lowonly
+**2026-11-03 00:09:56 CST**、cap1000 **2026-11-03 01:41:30 CST**；
+真实 live fill parity 仍无样本，Task 5 仍缺密钥/资金地址与人工授权。
+
+**决策不变：NO-GO。** 继续 paper/shadow；不上真钱、不上杠杆、不降低
+120h/30d/coverage/acceptance/maxDD 门槛；不 push。

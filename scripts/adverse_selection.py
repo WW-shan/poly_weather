@@ -20,45 +20,58 @@ import os, sys, json, re, argparse, bisect, statistics
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import queue_check as qc
+import book_tape
 
 CITY_RE = re.compile(r'temperature-in-([a-z0-9-]+?)-on-')
 HORIZONS = (600, 3600)          # seconds: +10 min, +1 h
 
 
-def load_mid_index(conds, books_path='data/tape/books.jsonl'):
-    """(cond, leg) -> [(ts, mid)] sorted."""
+def load_mid_index(conds, books_path='data/tape/books.jsonl', empty_path=None):
+    """(cond, leg) -> [(ts, mid-or-None)] sorted, including clears."""
     idx = {}
-    for line in open(books_path):
-        try:
-            b = json.loads(line)
-        except Exception:
-            continue
+    for _, _, b in book_tape.iter_rows(
+            books_path, empty_path=empty_path, strict=False):
         c = b.get('cond')
         if c not in conds:
+            continue
+        ts = b.get('ts')
+        if ts is None:
+            continue
+        if b.get('empty') is True:
+            for leg in ('yes', 'no'):
+                idx.setdefault((c, leg), []).append((ts, None))
             continue
         for leg in ('yes', 'no'):
             bid, ask = b.get(f'{leg}_bid'), b.get(f'{leg}_ask')
             if bid is None or ask is None:
                 continue
-            idx.setdefault((c, leg), []).append((b['ts'], (bid + ask) / 2))
+            try:
+                mid = (float(bid) + float(ask)) / 2
+            except (TypeError, ValueError, OverflowError):
+                continue
+            idx.setdefault((c, leg), []).append((ts, mid))
     for v in idx.values():
-        v.sort()
+        v.sort(key=lambda row: row[0])
     return idx
 
 
 def mid_before(idx, cond, leg, ts):
     rows = idx.get((cond, leg)) or []
     i = bisect.bisect_right([r[0] for r in rows], ts) - 1
-    return rows[i] if i >= 0 else None
+    return rows[i] if i >= 0 and rows[i][1] is not None else None
 
 
 def mid_at(idx, cond, leg, t0, horizon, slack=600):
     rows = idx.get((cond, leg)) or []
-    i = bisect.bisect_left([r[0] for r in rows], t0 + horizon)
+    target = t0 + horizon
+    left = bisect.bisect_right([r[0] for r in rows], target) - 1
+    if left >= 0 and rows[left][1] is None:
+        return None
+    i = bisect.bisect_left([r[0] for r in rows], target)
     if i >= len(rows):
         return None
     ts, mid = rows[i]
-    if ts > t0 + horizon + slack:
+    if mid is None or ts > target + slack:
         return None
     return ts, mid
 

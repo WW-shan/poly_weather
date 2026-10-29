@@ -14,6 +14,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import fill_model as fm
 import shadow
+from band_features import (book_at, book_mid_history, book_mid_series,
+                           history_at, update_live_book)
 
 def main():
     ap = argparse.ArgumentParser()
@@ -54,33 +56,13 @@ def main():
             raw.append((c, ts, px, sz))
     conds = {c for c, _, _, _ in raw}
     # per-cond 10-min NO mid history; latest book is advanced per fill below
-    hist = collections.defaultdict(list)
     books_sorted = sorted(books, key=lambda x: x.get('ts', 0))
-    for b in books_sorted:
-        c = b.get('cond')
-        if c not in conds: continue
-        try:
-            mid = (b['no_bid'] + b['no_ask']) / 2
-        except Exception:
-            continue
-        arr = hist[c]
-        if not arr or b['ts'] - arr[-1][0] >= 600:
-            arr.append([b['ts'], mid])
+    hist = book_mid_history(books_sorted, conds, step=600)
     # m3t filter on the raw fills (spread/mom3 at fill time)
-    series = collections.defaultdict(list)
-    for b in books:
-        c = b.get('cond')
-        if c in conds:
-            try: series[c].append((b['ts'], (b['no_bid'] + b['no_ask']) / 2,
-                                   b['no_ask'] - b['no_bid']))
-            except Exception: pass
-    for c in series: series[c].sort()
+    series = book_mid_series(books, conds)
 
     def at(c, ts):
-        s = series.get(c)
-        if not s: return None
-        i = bisect.bisect_right(s, (ts, 2, 2)) - 1
-        return s[i] if i >= 0 and ts - s[i][0] <= 900 else None
+        return book_at(series, c, ts)
 
     m3 = []
     for c, ts, px, sz in raw:
@@ -112,11 +94,11 @@ def main():
             for c, ts, px, sz in sorted(m3, key=lambda x: x[1]):
                 while bi < len(books_sorted) and books_sorted[bi]['ts'] <= ts:
                     b = books_sorted[bi]; bi += 1
-                    latest[b.get('cond')] = b
+                    update_live_book(latest, b)
                 recent = {k: v for k, v in latest.items()
                           if k in tok and ts - v['ts'] <= 900}
-                st = {'positions': {}, '_mid_hist': {k: [x for x in v if x[0] <= ts][-24:]
-                                                    for k, v in hist.items() if k in tok},
+                st = {'positions': {}, '_mid_hist': {k: history_at(hist, k, ts)
+                                                    for k in hist if k in tok},
                       '_end': end}
                 shadow.time.time = lambda ts=ts: ts
                 out = shadow.make_quotes(recent, tok, vol, pys, st, tick, gate=False)

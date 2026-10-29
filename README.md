@@ -3,6 +3,19 @@
 Polymarket 天气预测市场的量化研究。参考账户
 `0x496f76BD5Cf4c2819C710aE90Ed1C84B2dc6FA5D`。
 
+> **2026-10-30 02:3x CST 当前状态：** 数据采集、回测、研究读取器和
+> paper/live 行情链已统一消费 `books_empty.jsonl` sidecar；主
+> `books.jsonl` 保持纯数值 schema。recorder 采用
+> **tombstone-first → sidecar fsync → normal tape fsync → 原子 commit
+> receipt**，watchdog 校验 receipt 的行数/文件增长，而不是只看 mtime。
+> 43 个 shadow（42 托管 + 1 个独立 q25）均加载新代码并持久化
+> `generation_started`；`fill_audit` 对重启后不足 15 分钟的样本标
+> `WARMUP`，之后仍严格判 FLAG。非沙箱 `verdict_preflight` 为 **READY**；
+> `final_audit --symmetric-only` 只剩 **120h 前向 gate 未到期**。
+> `_books_last` 的预览/奖励/结算消费方也已显式过滤 tombstone，新增状态
+> 消费方回归；全量 **1181 passed**。仍 **NO-GO、不上真钱、不上杠杆、不 push**。
+> 证据：`data/research/end_horizon/runtime_closeout_2026-10-30/`。
+
 > **2026-10-29 CST 回撤口径更正（只认结算现金）：** 旧 headline `maxDD`
 > 是盘口 mark-to-market 浮亏，不能当作持有到结算策略的现金回撤。
 > 新口径只记明确双边 0/1 的最终结算和已完成 merge；缺失/未来结算进
@@ -484,7 +497,10 @@ Polymarket 天气预测市场的量化研究。参考账户
 python3 scripts/status.py             # 一条命令看全局(进程/磁带/天气/影子盘/r)
 
 # 常驻采集(后台, 跨轮存活)
-python3 scripts/recorder.py --minutes 1440 --book-every 120   # 盘口 + 实时成交
+python3 scripts/recorder.py --minutes 1440 --book-every 120 \
+  --book-budget 90 --book-workers 8 --extra-book-budget 60 \
+  --extra-book-workers 4                              # 盘口 + 实时成交
+                                      # 成功提交后原子写 data/tape/books_commit.json
 python3 scripts/sweeper.py  --minutes 1440 --workers 4        # 权威成交(逐市场全量)
 
 python3 scripts/weather.py            # 49 城预报 + 档位 p_yes

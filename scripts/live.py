@@ -910,7 +910,10 @@ def reconcile_pending_transactions(client, ledger, cycle=None, user=None):
 def load_ctx():
     import shadow
     books_new, _ = shadow.tail_jsonl('data/tape/books.jsonl', 0)
-    books = shadow.latest_books(books_new, {'_books_last': {}},
+    empty_path = getattr(shadow, 'EMPTY_BOOKS_FILE', '')
+    empty_rows, _ = (shadow.tail_jsonl(empty_path, 0)
+                     if empty_path and os.path.exists(empty_path) else ([], 0))
+    books = shadow.latest_books(books_new + empty_rows, {'_books_last': {}},
                                 CFG.get('book_keep', 300))
     uni, tok, vol, tick = shadow.load_universe()
     if HIGHEST_ONLY:

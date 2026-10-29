@@ -20,6 +20,7 @@ import datetime as dt
 import json
 import os
 import sqlite3
+import book_tape
 
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -120,25 +121,31 @@ def load_prints(path, start, end, event_info, outcomes, tokens,
     return prints, needed
 
 
-def load_books(path, needed):
+def load_books(path, needed, empty_path=None):
     series = collections.defaultdict(list)
-    for line in open(path, errors='ignore'):
-        try:
-            book = json.loads(line)
-        except Exception:
-            continue
+    for _source, _lineno, book in book_tape.iter_rows(
+            path, empty_path=empty_path, strict=False):
         cond = book.get('cond')
         if cond not in needed:
             continue
         try:
+            ts = int(float(book['ts']))
+        except (KeyError, TypeError, ValueError, OverflowError):
+            continue
+        if book.get('empty') is True:
+            # Explicit non-numeric sentinel: it ends the quotable segment but
+            # remains in the series so lookups cannot fall back across it.
+            series[cond].append((ts, None, None, None, None))
+            continue
+        try:
             series[cond].append((
-                int(book['ts']), float(book['no_bid']),
+                ts, float(book['no_bid']),
                 float(book['no_bid_sz']), float(book['no_ask']),
                 float(book['no_ask_sz'])))
-        except (KeyError, TypeError, ValueError):
+        except (KeyError, TypeError, ValueError, OverflowError):
             continue
     for rows in series.values():
-        rows.sort()
+        rows.sort(key=lambda row: row[0])
     return series
 
 
@@ -146,10 +153,15 @@ def last_book(series, cond, ts, max_age):
     rows = series.get(cond) or []
     if not rows:
         return None
-    idx = bisect.bisect_right(rows, (ts, 2.0, 2.0, 2.0, 2.0)) - 1
-    if idx < 0 or ts - rows[idx][0] > max_age:
+    idx = bisect.bisect_right([row[0] for row in rows], ts) - 1
+    if idx < 0:
         return None
-    return rows[idx]
+    row = rows[idx]
+    if any(value is None for value in row[1:]):
+        return None
+    if ts - row[0] > max_age:
+        return None
+    return row
 
 
 def evaluate(prints, series, start, days, size_cap=20.0,
@@ -323,6 +335,7 @@ def main(argv=None):
     ap.add_argument('--asset-index', default='data/tape/asset_index.sqlite')
     ap.add_argument('--prints', default='data/tape/gt.jsonl')
     ap.add_argument('--books', default='data/tape/books.jsonl')
+    ap.add_argument('--empty-books-file', default=None)
     ap.add_argument('--allow-file', default=None,
                     help='optional point-in-time condition allow-list JSON')
     ap.add_argument('--json', default=None)
@@ -338,7 +351,8 @@ def main(argv=None):
     prints, needed = load_prints(
         args.prints, start, end, info, outcomes, tokens,
         args.price_lo, args.price_hi)
-    series = load_books(args.books, needed)
+    series = load_books(args.books, needed,
+                        empty_path=args.empty_books_file)
     allow = set(json.load(open(args.allow_file))) if args.allow_file else None
     result = evaluate(
         prints, series, start, days, args.size_cap, args.max_spread,

@@ -8,12 +8,15 @@ data/raw/[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]*.json
 
 # live tapes (grow continuously; regenerable)
 data/tape/books.jsonl
+data/tape/books_empty.jsonl
+data/tape/books_commit.json
 data/tape/gt.jsonl
 data/tape/trades*.jsonl
 data/tape/universe_hist.jsonl
 data/tape/universe.json
 data/tape/universe.json.bak*
 data/tape/nonweather_*.jsonl
+data/tape/nonweather_books_commit.json
 data/tape/nonweather_universe.json
 data/tape/asset_index.sqlite*
 

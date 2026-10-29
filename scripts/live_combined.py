@@ -33,6 +33,7 @@ sys.path.insert(0, os.path.join(ROOT, 'scripts'))
 
 import combined_live_preview as preview
 import combined_shadow as cs
+import book_tape
 import live
 import live_fill_watch
 import live_heartbeat
@@ -93,14 +94,23 @@ class ContextLoader:
 
     def load(self, st):
         path = shadow.BOOKS_FILE
+        empty_path = getattr(shadow, 'EMPTY_BOOKS_FILE', '') or ''
         try:
             size = os.path.getsize(path)
         except OSError:
             size = 0
+        try:
+            empty_size = os.path.getsize(empty_path) if empty_path else 0
+        except OSError:
+            empty_size = 0
         off = int(st.get('book_off') or 0)
         if (off <= 0 or off > size
                 or size - off > self.max_lag_bytes):
             off = max(0, size - self.seed_bytes)
+        empty_off = int(st.get('empty_book_off') or 0)
+        if (empty_off <= 0 or empty_off > empty_size
+                or empty_size - empty_off > self.max_lag_bytes):
+            empty_off = max(0, empty_size - self.seed_bytes)
         # A byte-bounded cold seed (or an offset written by an old loader) can
         # land in the middle of a JSONL row.  Never feed that partial row to the
         # strict parser; start at the next complete line instead.
@@ -109,14 +119,22 @@ class ContextLoader:
             print(f'WARNING: {path} book_off {off} was mid-line; '
                   f'aligned to {aligned}', flush=True)
             off = aligned
+        empty_aligned = (align_jsonl_offset(empty_path, empty_off)
+                         if empty_path else empty_off)
+        if empty_aligned != empty_off:
+            print(f'WARNING: {empty_path} empty_book_off {empty_off} was '
+                  f'mid-line; aligned to {empty_aligned}', flush=True)
+            empty_off = empty_aligned
         rows, new_off = shadow.tail_jsonl(path, off)
+        empty_rows, new_empty_off = (shadow.tail_jsonl(empty_path, empty_off)
+                                     if empty_path else ([], empty_off))
         keep = float(live.CFG.get('book_keep') or 300)
         validated = dict(st)
         validated['_books_last'] = {
             cond: dict(book)
             for cond, book in (st.get('_books_last') or {}).items()
         }
-        books = shadow.latest_books(rows, validated, keep)
+        books = shadow.latest_books(rows + empty_rows, validated, keep)
         tape_latest_ts = max(
             (float(b.get('ts') or 0.0) for b in books.values()), default=0.0)
 
@@ -127,6 +145,7 @@ class ContextLoader:
         # Commit only after every parse/validation step succeeds.  Advancing the
         # byte offset before book validation would permanently skip corrupt rows.
         st['book_off'] = new_off
+        st['empty_book_off'] = new_empty_off
         st['_books_last'] = validated['_books_last']
         st['_tape_latest_ts'] = tape_latest_ts
         st['_tape_books'] = len(books)
