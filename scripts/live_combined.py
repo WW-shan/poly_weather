@@ -1616,6 +1616,7 @@ def main(argv=None):
         raise SystemExit(cmd_flatten_live(args))
 
     live_mode = bool(args.live)
+    heartbeat = None
     if live_mode:
         if not args.confirm_live:
             print('REFUSED: --live requires --confirm-live')
@@ -1739,6 +1740,11 @@ def main(argv=None):
                       'state, or explicitly flatten/adopt the assets before '
                       'starting.', flush=True)
                 raise SystemExit(2)
+            # Scope is clean, so an API-key-wide cancel-on-timeout can only
+            # affect this desk.  Start it before fill recovery/audit; if either
+            # fails and the immediate cancel also fails, the server heartbeat
+            # remains the final cancel-all backstop.
+            heartbeat = _start_heartbeat_or_cancel(client, ledger, st)
             live.baseline_trade_cursor(client, ledger, st)
             recovered = live.process_fill_batch(
                 client, st, tok={}, ledger=ledger,
@@ -1773,11 +1779,14 @@ def main(argv=None):
                 st['_pending_recovery_cooldown'] = 1
                 live.save_state(st)
         except BaseException:
-            # No heartbeat is running yet and the process will not enter the
-            # loop, so explicitly cancel this desk's managed orders before
-            # re-raising.  Unmanaged assets are never touched.
+            # Cancel this desk's managed orders before re-raising.  If the
+            # heartbeat was already started, stop it afterwards so the server
+            # cancel-all deadline remains as the final backstop.  Unmanaged
+            # assets are never touched by the scoped cancel.
             _startup_cancel_managed(client, ledger, st,
                                     reason=startup_failure_reason)
+            if heartbeat is not None:
+                heartbeat.stop()
             raise
 
     def one(allow_placement=True, fill_signals=None):
@@ -1801,10 +1810,7 @@ def main(argv=None):
             if live_mode:
                 live.save_state(st)
 
-    heartbeat = None
     if not args.loop:
-        if live_mode:
-            heartbeat = _start_heartbeat_or_cancel(client, ledger, st)
         try:
             one(allow_placement=(heartbeat.check if heartbeat else True))
         finally:
@@ -1820,7 +1826,6 @@ def main(argv=None):
 
     fill_watcher = None
     if live_mode:
-        heartbeat = _start_heartbeat_or_cancel(client, ledger, st)
         if not args.no_fill_ws:
             try:
                 fill_watcher = live_fill_watch.FillWatcher(

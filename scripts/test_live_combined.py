@@ -2614,9 +2614,14 @@ def test_live_startup_failure_before_audit_cancels_managed_orders(
     state_path = tmp_path / 'live-state.json'
     ledger_path = tmp_path / 'live-ledger.jsonl'
     cleanup = []
+    stopped = []
 
     class Client:
         pass
+
+    class Heartbeat:
+        def stop(self):
+            stopped.append(True)
 
     monkeypatch.setattr(lc, 'live_profile_config_status',
                         lambda *a, **k: (True, ''))
@@ -2628,6 +2633,8 @@ def test_live_startup_failure_before_audit_cancels_managed_orders(
     monkeypatch.setattr(live, 'require_live_unlocked', lambda: None)
     monkeypatch.setattr(live, 'build_client', lambda *a, **k: Client())
     monkeypatch.setattr(live, '_funder', lambda _c: '0xwallet')
+    monkeypatch.setattr(lc, '_start_heartbeat_or_cancel',
+                        lambda *a, **k: Heartbeat())
     monkeypatch.setattr(live, 'fetch_settlement_positions',
                         lambda *a, **k: [])
     monkeypatch.setattr(
@@ -2652,6 +2659,7 @@ def test_live_startup_failure_before_audit_cancels_managed_orders(
     else:
         raise AssertionError('startup failure was swallowed')
     assert cleanup == ['startup_failed'], cleanup
+    assert stopped == [True], stopped
 
 
 @_isolated_runtime_config
@@ -2661,9 +2669,14 @@ def test_live_startup_audit_failure_cancels_managed_orders(
     ledger_path = tmp_path / 'live-ledger.jsonl'
     cancels = []
     fill_calls = []
+    stopped = []
 
     class Client:
         pass
+
+    class Heartbeat:
+        def stop(self):
+            stopped.append(True)
 
     monkeypatch.setattr(lc, 'live_profile_config_status',
                         lambda *a, **k: (True, ''))
@@ -2675,6 +2688,8 @@ def test_live_startup_audit_failure_cancels_managed_orders(
     monkeypatch.setattr(live, 'require_live_unlocked', lambda: None)
     monkeypatch.setattr(live, 'build_client', lambda *a, **k: Client())
     monkeypatch.setattr(live, '_funder', lambda _c: '0xwallet')
+    monkeypatch.setattr(lc, '_start_heartbeat_or_cancel',
+                        lambda *a, **k: Heartbeat())
     monkeypatch.setattr(live, 'fetch_settlement_positions',
                         lambda *a, **k: [])
     monkeypatch.setattr(
@@ -2704,6 +2719,7 @@ def test_live_startup_audit_failure_cancels_managed_orders(
         raise AssertionError('live startup accepted a failed audit')
     assert cancels and cancels[0][1] == 'startup_audit_failed', cancels
     assert fill_calls and fill_calls[0].get('commit') is False, fill_calls
+    assert stopped == [True], stopped
 
 
 @_isolated_runtime_config
@@ -2717,6 +2733,10 @@ def test_live_single_cycle_starts_heartbeat_and_always_shuts_down(
         pass
 
     class Heartbeat:
+        heartbeat_id = 'test-heartbeat'
+        interval_s = 4.0
+        max_age_s = 8.0
+
         def check(self):
             return True
 
