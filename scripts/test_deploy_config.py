@@ -1,12 +1,47 @@
 #!/usr/bin/env python3
-"""Static checks for the VPS deployment units and instructions."""
+"""Static and behavioral checks for the VPS deployment configuration."""
 import os
+import re
+import subprocess
+import sys
+import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 def read(path):
     return open(os.path.join(ROOT, path)).read()
+
+
+def sdk_version_command(preflight):
+    match = re.search(
+        r'"\$PY" -c \'([^\']*importlib\.metadata[^\']*)\'', preflight)
+    assert match, 'preflight missing polymarket-client version command'
+    return match.group(1)
+
+
+def run_sdk_version_check(command, installed_version, optimize):
+    with tempfile.TemporaryDirectory() as tmp:
+        with open(os.path.join(tmp, 'sitecustomize.py'), 'w') as fh:
+            fh.write(
+                'import importlib.metadata\n'
+                'import os\n'
+                '_real_version = importlib.metadata.version\n'
+                'def version(name):\n'
+                '    if name == "polymarket-client":\n'
+                '        return os.environ["TEST_POLYMARKET_VERSION"]\n'
+                '    return _real_version(name)\n'
+                'importlib.metadata.version = version\n')
+        env = os.environ.copy()
+        env['PYTHONPATH'] = os.pathsep.join(
+            [tmp, env.get('PYTHONPATH', '')]).rstrip(os.pathsep)
+        env['TEST_POLYMARKET_VERSION'] = installed_version
+        env.pop('PYTHONOPTIMIZE', None)
+        if optimize:
+            env['PYTHONOPTIMIZE'] = '1'
+        return subprocess.run(
+            [sys.executable, '-c', command], env=env, text=True,
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE)
 
 
 def main():
@@ -64,8 +99,6 @@ def main():
     assert 'socksio' in read('requirements.txt')
     assert 'polymarket-client==0.14.0' in readme
     assert 'polymarket-client>=0.14' not in readme
-    assert ('from importlib.metadata import version; '
-            'assert version("polymarket-client") == "0.14.0"') in preflight
     assert 'polymarket-client>=0.14' not in preflight
     assert 'polymarket_client' not in preflight
     assert 'install -o polyweather -g polyweather -m 600' in readme
@@ -81,6 +114,17 @@ def main():
 
 def test_deploy_config():
     main()
+
+
+def test_sdk_version_gate_rejects_mismatch_with_optimized_python():
+    command = sdk_version_command(read('deploy/preflight.sh'))
+    for optimize in (False, True):
+        mode = 'PYTHONOPTIMIZE=1' if optimize else 'normal'
+        matching = run_sdk_version_check(command, '0.14.0', optimize)
+        assert matching.returncode == 0, (mode, matching.stderr)
+        mismatching = run_sdk_version_check(command, '0.14.1', optimize)
+        assert mismatching.returncode != 0, \
+            f'{mode}: 0.14.1 passed the SDK version gate'
 
 
 if __name__ == '__main__':

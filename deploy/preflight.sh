@@ -68,7 +68,7 @@ echo "== paths =="
 
 echo "== python deps =="
 if [ -x "$PY" ]; then
-  if "$PY" -c 'from importlib.metadata import version; assert version("polymarket-client") == "0.14.0"' 2>/dev/null; then
+  if "$PY" -c 'import sys; from importlib.metadata import version; sys.exit(0 if version("polymarket-client") == "0.14.0" else 1)' 2>/dev/null; then
     ok "polymarket-client==0.14.0"
   else
     bad "polymarket-client must be exactly 0.14.0; run .venv/bin/pip install -r requirements.txt"
