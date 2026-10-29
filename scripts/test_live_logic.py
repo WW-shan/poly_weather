@@ -494,6 +494,43 @@ def test_cancel_still_runs_when_ledger_writes_fail():
     assert ('cancel_orders', ['our1']) in c.calls, c.calls
 
 
+def test_condition_cancel_ledger_failure_blocks_follow_on_merge():
+    """A verified cancel is not enough if its durable evidence was lost.
+
+    The exchange cancel must still happen, but a merge/redeem/flatten that
+    depends on the condition-wide pre-cancel must not proceed when the ledger
+    cannot prove the cancel result after a crash.
+    """
+    class BadLedger:
+        def record_cancel_request(self, *a, **k):
+            raise OSError('ledger disk full')
+
+        def record_cancel_result(self, *a, **k):
+            raise OSError('ledger disk full')
+
+        def record_transaction(self, kind, *a, **k):
+            if kind == 'merge_intent':
+                raise AssertionError(
+                    'merge intent must not be written after lost cancel evidence')
+
+    class C(FakeClient):
+        def __init__(self):
+            super().__init__(open_orders=[Order('T1', 0.5, id='o1')])
+            self.open_orders[0].condition_id = '0xc'
+            self.merged = []
+
+        def merge_multiple_positions(self, *, positions):
+            self.merged.append(positions)
+            raise AssertionError('merge must be blocked without cancel evidence')
+
+    c = C()
+    inv = {'0xc': dict(yes=5.0, no=5.0, yes_cost=4.0, no_cost=4.0)}
+    n = live.merge_complete_sets(
+        c, inv, cancel_first=True, ledger=BadLedger(), cycle=1)
+    assert n == 0 and c.merged == [], c.merged
+    assert c.open_orders == [], c.open_orders
+
+
 def test_tx_waits_and_confirms_without_a_ledger():
     class Handle:
         transaction_hash = '0xsubmitted'

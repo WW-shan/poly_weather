@@ -413,6 +413,95 @@ def test_ambiguous_batch_is_cancelled_before_retry():
             'maybe-accepted']
 
 
+def test_ambiguous_batch_cleanup_runs_when_error_ledger_append_fails():
+    """A lost batch response must be cancelled even if the error cannot be logged.
+
+    The exchange may have accepted the batch.  A ledger write failure while
+    recording that ambiguity must never skip the cleanup cancel; after cleanup
+    the cycle still has to fail closed because the evidence is missing.
+    """
+    class C:
+        def __init__(self):
+            self.orders = []
+            self.calls = []
+
+        def list_open_orders(self):
+            return list(self.orders)
+
+        def cancel_orders(self, *, order_ids):
+            self.calls.append(('cancel', list(order_ids)))
+            wanted = set(order_ids)
+            self.orders = [o for o in self.orders if o['id'] not in wanted]
+            return dict(canceled=tuple(order_ids), not_canceled={})
+
+        def create_limit_order(self, **kw):
+            return object()
+
+        def post_orders(self, _signed):
+            self.orders.append(dict(id='maybe-accepted', asset_id='T1',
+                                    condition_id='0xc', side='BUY'))
+            raise TimeoutError('response lost')
+
+    class BadLedger:
+        def record_order_intent(self, *a, **k):
+            return None
+
+        def append(self, *a, **k):
+            raise OSError('ledger disk full')
+
+        def record_cancel_request(self, *a, **k):
+            raise OSError('ledger disk full')
+
+        def record_cancel_result(self, *a, **k):
+            raise OSError('ledger disk full')
+
+    client = C()
+    intents = [dict(token='T1', cond='0xc', leg='no', price=0.8,
+                    size=5.0, tick=0.01)]
+    try:
+        live.reconcile(client, intents, True, managed={'T1'},
+                       ledger=BadLedger(), cycle=6)
+    except RuntimeError as exc:
+        assert 'cleanup' in str(exc).lower(), exc
+    else:
+        raise AssertionError('missing ledger evidence did not fail closed')
+    assert client.orders == [], client.orders
+    assert client.calls == [('cancel', ['maybe-accepted'])], client.calls
+
+
+def test_ambiguous_single_order_is_cancelled_before_retry():
+    """The single-order fallback has the same ambiguous-send hazard as batch."""
+    class C:
+        def __init__(self):
+            self.orders = []
+            self.calls = []
+
+        def list_open_orders(self):
+            return list(self.orders)
+
+        def cancel_orders(self, *, order_ids):
+            self.calls.append(('cancel', list(order_ids)))
+            wanted = set(order_ids)
+            self.orders = [o for o in self.orders if o['id'] not in wanted]
+            return dict(canceled=tuple(order_ids), not_canceled={})
+
+        def place_limit_order(self, **kw):
+            self.orders.append(dict(id='maybe-accepted', asset_id='T1',
+                                    condition_id='0xc', side='BUY'))
+            raise TimeoutError('response lost')
+
+    with tempfile.TemporaryDirectory() as td:
+        ledger = ll.LiveLedger(os.path.join(td, 'ledger.jsonl'),
+                               wallet='0xw', profile='p')
+        client = C()
+        intents = [dict(token='T1', cond='0xc', leg='no', price=0.8,
+                        size=5.0, tick=0.01)]
+        assert live.reconcile(client, intents, True, managed={'T1'},
+                              ledger=ledger, cycle=7) == 0
+        assert client.orders == [], client.orders
+        assert client.calls == [('cancel', ['maybe-accepted'])], client.calls
+
+
 def test_ambiguous_batch_cleanup_failure_blocks_placement():
     class Order:
         id = 'maybe-accepted'

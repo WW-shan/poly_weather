@@ -32,8 +32,9 @@ def _write_fixture(td, paper_realized):
                                  asset='T1', price=0.8, size=5,
                                  side='BUY')) + '\n')
         fh.write(json.dumps(dict(ev='merge', ts=100, cond='0xm',
-                                 gain=0.5)) + '\n')
+                                 size=5, gain=0.5)) + '\n')
         fh.write(json.dumps(dict(ev='settle', ts=100, cond='0xc',
+                                 payout=0.69,
                                  pnl=paper_realized - 0.5 - 0.19)) + '\n')
         fh.write(json.dumps(dict(ev='sell', ts=100, cond='0xs',
                                  pnl=0.2, fee=0.01)) + '\n')
@@ -78,6 +79,40 @@ def test_cash_balance_parity_compares_balance_delta_not_absolute():
         assert abs(result['cash_balance_parity']['live_delta'] - 1.69) < 1e-9
         assert abs(result['cash_balance_parity']['diff']) < 1e-9
         assert result['cash_balance_parity']['ok'] is True
+
+
+def test_cash_balance_parity_uses_paper_cash_delta_since_start():
+    """Live may start mid-paper-run; prior paper buys must not poison parity."""
+    with tempfile.TemporaryDirectory() as td:
+        ledger_path = os.path.join(td, 'ledger.jsonl')
+        state_dir = os.path.join(td, 'paper')
+        os.makedirs(state_dir)
+        ledger = ll.LiveLedger(ledger_path, wallet='0xw', profile='p')
+        ledger.record_position_snapshot([], cycle=1, phase='startup',
+                                        collateral_usd=1000.0)
+        ledger.record_position_snapshot([], cycle=2, phase='end',
+                                        collateral_usd=1002.8)
+        with open(os.path.join(state_dir, 'events.jsonl'), 'w') as fh:
+            # Old buy is before the live start and must be excluded.
+            fh.write(json.dumps(dict(ev='fill', print_ts=50, cond='0xold',
+                                     leg='no', price=0.5, size=10)) + '\n')
+            fh.write(json.dumps(dict(ev='fill', print_ts=150, cond='0xnew',
+                                     leg='no', price=0.5, size=4)) + '\n')
+            fh.write(json.dumps(dict(ev='merge', ts=160, cond='0xnew',
+                                     size=3, gain=0.5)) + '\n')
+            fh.write(json.dumps(dict(ev='settle', ts=170, cond='0xnew',
+                                     payout=1.0, pnl=0.2)) + '\n')
+            fh.write(json.dumps(dict(ev='flatten', ts=180, cond='0xnew',
+                                     size=2, price=0.4, pnl=0.1)) + '\n')
+        with open(os.path.join(state_dir, 'state.json'), 'w') as fh:
+            json.dump(dict(positions={}, realized=-1.7, cash=-2.2,
+                           eq_mkt=0), fh)
+
+        result = lpr.compare(ledger_path, state_dir, since=100)
+        parity = result['cash_balance_parity']
+        assert abs(parity['paper_cash_delta'] - 2.8) < 1e-9, parity
+        assert abs(parity['diff']) < 1e-9, parity
+        assert parity['ok'] is True, parity
 
 
 def test_paper_maker_fill_side_and_flatten_are_compared_to_live_orders():

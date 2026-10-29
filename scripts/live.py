@@ -1487,11 +1487,13 @@ def _cancel_ambiguous_batch(client, tokens, ledger=None, cycle=None):
            and _g(o, 'id', 'order_id')]
     if not ids:
         return True
+    ledger_ok = True
     if ledger is not None:
         try:
             ledger.record_cancel_request(ids, cycle=cycle,
                                          reason='ambiguous_order_batch')
         except Exception as exc:
+            ledger_ok = False
             print('  ambiguous batch cleanup: ledger request failed:',
                   type(exc).__name__, str(exc)[:120])
     try:
@@ -1506,6 +1508,7 @@ def _cancel_ambiguous_batch(client, tokens, ledger=None, cycle=None):
             canceled = _g(response, 'canceled', default=()) or ()
             ledger.record_cancel_result(ids, canceled, fails, cycle=cycle)
         except Exception as exc:
+            ledger_ok = False
             print('  ambiguous batch cleanup: ledger result failed:',
                   type(exc).__name__, str(exc)[:120])
     if fails or n < len(ids):
@@ -1521,6 +1524,10 @@ def _cancel_ambiguous_batch(client, tokens, ledger=None, cycle=None):
         return False
     if remaining:
         print('  ambiguous batch cleanup: orders still visible:', len(remaining))
+        return False
+    if not ledger_ok:
+        print('  ambiguous batch cleanup: cancel confirmed but ledger evidence '
+              'is incomplete')
         return False
     return True
 
@@ -1553,6 +1560,7 @@ def _place_order_intents(client, to_place, ledger=None, cycle=None):
                     side='BUY', post_only=True)
             except Exception as exc:
                 print('  order error:', type(exc).__name__, str(exc)[:140])
+                ledger_error = None
                 if ledger is not None:
                     try:
                         ledger.append(
@@ -1564,8 +1572,17 @@ def _place_order_intents(client, to_place, ledger=None, cycle=None):
                                  error=f'{type(exc).__name__}: {exc}'),
                             cycle=cycle)
                     except Exception as ledger_exc:
-                        raise RuntimeError(
-                            'order error could not be durably recorded') from ledger_exc
+                        ledger_error = ledger_exc
+                        print('  order error ledger append failed:',
+                              type(ledger_exc).__name__, str(ledger_exc)[:120])
+                if not _cancel_ambiguous_batch(
+                        client, [it.get('token')], ledger=ledger, cycle=cycle):
+                    raise RuntimeError(
+                        'ambiguous single order; cleanup was not confirmed')
+                if ledger_error is not None:
+                    raise RuntimeError(
+                        'single-order error cleanup completed, but the error '
+                        'evidence could not be durably recorded') from ledger_error
                 continue
             if ledger is not None:
                 try:
@@ -1613,17 +1630,27 @@ def _place_order_intents(client, to_place, ledger=None, cycle=None):
         except Exception as exc:
             message = f'{type(exc).__name__}: {exc}'
             print('  order batch error:', message[:160])
+            ledger_error = None
             if ledger is not None:
-                ledger.append(
-                    'order_batch_error',
-                    dict(count=len(prepared), error=message,
-                         asset_ids=[row[0].get('token') for row in prepared]),
-                    cycle=cycle)
+                try:
+                    ledger.append(
+                        'order_batch_error',
+                        dict(count=len(prepared), error=message,
+                             asset_ids=[row[0].get('token') for row in prepared]),
+                        cycle=cycle)
+                except Exception as ledger_exc:
+                    ledger_error = ledger_exc
+                    print('  order batch error ledger append failed:',
+                          type(ledger_exc).__name__, str(ledger_exc)[:120])
             if not _cancel_ambiguous_batch(
                     client, [row[0].get('token') for row in prepared],
                     ledger=ledger, cycle=cycle):
                 raise RuntimeError(
                     'ambiguous order batch; cleanup was not confirmed')
+            if ledger_error is not None:
+                raise RuntimeError(
+                    'ambiguous order batch cleanup completed, but the error '
+                    'ledger evidence could not be durably recorded') from ledger_error
             # The batch may have been accepted even though the response was
             # lost.  Cleanup above removed visible orders; never retry this
             # cycle, and let the next open-order listing re-establish state.
@@ -1632,17 +1659,27 @@ def _place_order_intents(client, to_place, ledger=None, cycle=None):
             message = (f'batch response count {len(responses)} != '
                        f'request count {len(prepared)}')
             print('  order batch error:', message)
+            ledger_error = None
             if ledger is not None:
-                ledger.append('order_batch_error',
-                              dict(count=len(prepared), error=message,
-                                   asset_ids=[row[0].get('token')
-                                              for row in prepared]),
-                              cycle=cycle)
+                try:
+                    ledger.append('order_batch_error',
+                                  dict(count=len(prepared), error=message,
+                                       asset_ids=[row[0].get('token')
+                                                  for row in prepared]),
+                                  cycle=cycle)
+                except Exception as ledger_exc:
+                    ledger_error = ledger_exc
+                    print('  order batch error ledger append failed:',
+                          type(ledger_exc).__name__, str(ledger_exc)[:120])
             if not _cancel_ambiguous_batch(
                     client, [row[0].get('token') for row in prepared],
                     ledger=ledger, cycle=cycle):
                 raise RuntimeError(
                     'ambiguous order batch response; cleanup was not confirmed')
+            if ledger_error is not None:
+                raise RuntimeError(
+                    'ambiguous order batch response cleanup completed, but '
+                    'the error ledger evidence could not be durably recorded') from ledger_error
             break
         allowance_retry = []
         for (intent, _signed), response in zip(prepared, responses):
@@ -1666,15 +1703,29 @@ def _place_order_intents(client, to_place, ledger=None, cycle=None):
                     asset_id=str(intent['token']), price=intent['price'],
                     size=intent['size'], side='BUY', post_only=True)
             except Exception as exc:
+                ledger_error = None
                 if ledger is not None:
-                    ledger.append(
-                        'order_error',
-                        dict(condition_id=intent.get('cond'),
-                             asset_id=intent.get('token'),
-                             leg=intent.get('leg'), side='BUY',
-                             price=intent.get('price'), size=intent['size'],
-                             error=f'{type(exc).__name__}: {exc}'),
-                        cycle=cycle)
+                    try:
+                        ledger.append(
+                            'order_error',
+                            dict(condition_id=intent.get('cond'),
+                                 asset_id=intent.get('token'),
+                                 leg=intent.get('leg'), side='BUY',
+                                 price=intent.get('price'), size=intent['size'],
+                                 error=f'{type(exc).__name__}: {exc}'),
+                            cycle=cycle)
+                    except Exception as ledger_exc:
+                        ledger_error = ledger_exc
+                        print('  allowance retry error ledger append failed:',
+                              type(ledger_exc).__name__, str(ledger_exc)[:120])
+                if not _cancel_ambiguous_batch(
+                        client, [intent.get('token')], ledger=ledger, cycle=cycle):
+                    raise RuntimeError(
+                        'ambiguous allowance-retry order; cleanup was not confirmed')
+                if ledger_error is not None:
+                    raise RuntimeError(
+                        'allowance-retry error cleanup completed, but the error '
+                        'ledger evidence could not be durably recorded') from ledger_error
                 continue
             if ledger is not None:
                 ledger.record_order_result(intent, response, cycle=cycle)
@@ -2064,12 +2115,14 @@ def cancel_orders_for_conditions(client, conditions, ledger=None, cycle=None,
             print("merge: pre-merge cancel has an order without id; NOT merging")
             return 0, False
         order_ids.append(str(oid))
+    ledger_ok = True
     try:
         if ledger is not None:
             try:
                 ledger.record_cancel_request(order_ids, cycle=cycle,
                                              reason=reason)
             except Exception as ledger_exc:
+                ledger_ok = False
                 print(f'{reason}: ledger cancel request failed:',
                       type(ledger_exc).__name__, str(ledger_exc)[:120])
         response = client.cancel_orders(order_ids=order_ids)
@@ -2080,6 +2133,7 @@ def cancel_orders_for_conditions(client, conditions, ledger=None, cycle=None,
                 ledger.record_cancel_result(order_ids, canceled, fails,
                                             cycle=cycle)
             except Exception as ledger_exc:
+                ledger_ok = False
                 print(f'{reason}: ledger cancel result failed:',
                       type(ledger_exc).__name__, str(ledger_exc)[:120])
     except Exception as e:
@@ -2100,6 +2154,10 @@ def cancel_orders_for_conditions(client, conditions, ledger=None, cycle=None,
     if remaining:
         print(f"merge: pre-merge cancel not reflected in open orders "
               f"({len(remaining)} still visible); NOT merging")
+        return n, False
+    if not ledger_ok:
+        print(f'{reason}: cancel confirmed but ledger evidence is incomplete; '
+              'blocking the dependent on-chain operation')
         return n, False
     print(f"merge: cancelled {n} resting order(s) on {len(want)} condition(s)")
     return n, True

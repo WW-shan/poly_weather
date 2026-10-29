@@ -365,6 +365,27 @@ def load_shadow_inventory(st, state_dir):
     return src
 
 
+def load_paper_mid_history(st, state_dir):
+    """Copy only paper's 3h NO-mid history into a live startup state.
+
+    The quote planner's stable-3h gate is stateful.  A live process that starts
+    from a fresh prewarm can quote differently from the paper arm that has been
+    running continuously.  The history is market data, not inventory, so it is
+    safe to inherit it while leaving every paper position/order untouched.
+    """
+    path = os.path.join(state_dir, 'state.json')
+    src = pmlib.load_json_strict(path)
+    shadow._validate_state(src)
+    mid_hist = src.get('_mid_hist')
+    if mid_hist is not None and not isinstance(mid_hist, dict):
+        raise ValueError('paper state._mid_hist is not an object')
+    if mid_hist is not None:
+        # An empty dict is meaningful: paper has no stable-3h evidence yet, so
+        # live must not silently replace it with a different prewarm history.
+        st['_mid_hist'] = dict(mid_hist)
+    return src
+
+
 def _managed_tokens(st, tok=None, ledger=None, intents=None):
     """Strategy-owned tokens only; never every token in the universe."""
     managed = live.managed_tokens_from_state(st, ledger=ledger)
@@ -1080,6 +1101,13 @@ def summary(out):
 def show_config(cfg, loader):
     st = dict(positions={}, _end={}, _books_last={})
     prewarm = cs.load_prewarm(st)
+    paper_state = PAPER_STATES.get(cfg.get('profile'))
+    if paper_state and os.path.isdir(paper_state):
+        try:
+            load_paper_mid_history(st, paper_state)
+        except Exception as exc:
+            print(f'WARNING: cannot seed show-config mid history from '
+                  f'{paper_state}: {type(exc).__name__}: {exc}', flush=True)
     books, tok, vol, tick, pys = loader.load(st)
     shadow.update_mid_hist(st, books, time.time())
     st['_end'] = shadow.merge_ends(st.get('_end'), tok.get('_end'))
@@ -1109,6 +1137,7 @@ def show_config(cfg, loader):
                  pair_min_edge=cs.LOW_CFG.get('pair_complete_min_edge')),
         priority=list(cs.SLEEVE_ORDER),
         prewarm_conditions=prewarm,
+        mid_hist_conditions=len(st.get('_mid_hist') or {}),
         universe_conditions=len(tok),
         books=len(books),
         rows=len(out['rows']), intents=len(out['intents']),
@@ -1465,6 +1494,15 @@ def _shutdown_managed_orders(client, st, ledger, heartbeat=None):
     return n, confirmed
 
 
+def _shutdown_or_exit(client, st, ledger, heartbeat=None):
+    """Shut down the live loop; an unconfirmed cancel is a nonzero exit."""
+    n, confirmed = _shutdown_managed_orders(client, st, ledger, heartbeat)
+    if not confirmed:
+        print('shutdown cancel was not confirmed; exiting nonzero', flush=True)
+        raise SystemExit(2)
+    return n, confirmed
+
+
 def _state_defaults():
     st = live.load_state(strict=False)
     st.setdefault('_books_last', {})
@@ -1681,6 +1719,14 @@ def main(argv=None):
         n = cs.load_prewarm(st)
         if n:
             print(f'prewarm_mid: {n} conditions loaded', flush=True)
+    if live_mode:
+        # Seed the stateful stable-3h gate from the canonical paper arm.  This
+        # is read-only market history; positions and orders still come from the
+        # authenticated live wallet below.
+        paper_state = PAPER_STATES.get(args.profile)
+        if paper_state and os.path.isdir(paper_state):
+            load_paper_mid_history(st, paper_state)
+            print(f'live mid history seeded from paper: {paper_state}', flush=True)
     if args.shadow_state:
         if live_mode:
             print('note: --shadow-state ignored in live mode')
@@ -1903,8 +1949,8 @@ def main(argv=None):
             except Exception as exc:
                 print('fill websocket ledger stop event failed:',
                       type(exc).__name__, str(exc)[:120], flush=True)
-        if heartbeat is not None:
-            _shutdown_managed_orders(client, st, ledger, heartbeat=heartbeat)
+        if live_mode:
+            _shutdown_or_exit(client, st, ledger, heartbeat=heartbeat)
 
 
 if __name__ == '__main__':

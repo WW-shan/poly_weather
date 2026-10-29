@@ -717,6 +717,23 @@ def test_dry_run_reuses_paper_mid_history():
         assert st['_mid_hist'] == hist, st.get('_mid_hist')
 
 
+def test_live_startup_can_seed_only_paper_mid_history():
+    """Live must inherit paper's 3h history without copying paper positions."""
+    with tempfile.TemporaryDirectory() as td:
+        hist = {'c1': [[1000, 0.91], [1600, 0.92]]}
+        with open(os.path.join(td, 'state.json'), 'w') as fh:
+            json.dump(dict(cash=0.0, realized=0.0,
+                           positions={'c1': dict(
+                               yes=5.0, no=0.0, yes_cost=4.0, no_cost=0.0,
+                               end='2026-10-27T12:00:00Z')},
+                           intervals=[], offsets={}, recent_keys=[],
+                           processed_prints=[], _mid_hist=hist), fh)
+        st = {}
+        lc.load_paper_mid_history(st, td)
+        assert st['_mid_hist'] == hist, st.get('_mid_hist')
+        assert 'positions' not in st and '_dry_positions' not in st, st
+
+
 def test_live_skips_placement_when_protective_cancel_fails():
     cfg = p.configure_tail5()
 
@@ -2835,6 +2852,26 @@ def test_live_single_cycle_starts_heartbeat_and_always_shuts_down(
              '--ledger-path', str(ledger_path), '--no-prewarm',
              '--live', '--confirm-live'])
     assert calls == ['heartbeat', 'shutdown'], calls
+
+
+def test_loop_shutdown_failure_must_exit_nonzero(monkeypatch):
+    """A loop exit with unconfirmed cancels must not look successful."""
+    calls = []
+
+    class Heartbeat:
+        def stop(self):
+            calls.append('heartbeat_stop')
+
+    monkeypatch.setattr(
+        lc, '_shutdown_managed_orders',
+        lambda *a, **k: (calls.append('shutdown'), (0, False))[1])
+    try:
+        lc._shutdown_or_exit(None, {}, None, Heartbeat())
+    except SystemExit as exc:
+        assert exc.code == 2, exc
+    else:
+        raise AssertionError('unconfirmed loop shutdown exited successfully')
+    assert calls == ['shutdown'], calls
 
 
 @_isolated_runtime_config

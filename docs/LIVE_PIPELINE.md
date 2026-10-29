@@ -23,6 +23,11 @@ orders are disabled by default and require all operator gates below.
   performs the exchange cancel, verifies the affected order ids are no longer
   in the open-order listing, and keeps placement blocked when the durable
   evidence could not be written;
+- an ambiguous batch (lost/timeout/short response) always runs the
+  token-scoped cleanup cancel even when the `order_batch_error` ledger append
+  fails.  The same cleanup applies to the single-order fallback and the
+  allowance-retry path.  If cleanup or its ledger evidence cannot be confirmed,
+  the cycle fails closed instead of retrying and risking a duplicate order;
 - confirmed-fill detection from the account-trades feed;
 - the account-trades poll uses the official Unix-timestamp `after` filter from
   the oldest non-terminal cursor; pending rows hold that cursor back, so
@@ -54,6 +59,10 @@ orders are disabled by default and require all operator gates below.
   results;
 - restart recovery of the trade cursor and idempotent fill booking;
 - merge complete sets before new quoting, with pre-merge cancellation;
+- condition-wide pre-cancel for merge, redeem and flatten is not considered
+  confirmed unless both the exchange cancel and its ledger request/result are
+  durable.  A confirmed exchange cancel with a failed ledger write blocks the
+  dependent on-chain operation; the cancel itself is still performed;
 - merge re-reads pUSD immediately after chain confirmation and verifies the
   merged pair is gone from the wallet position view; a failed or lagging merge
   blocks placement rather than quoting from stale inventory;
@@ -82,6 +91,10 @@ orders are disabled by default and require all operator gates below.
   post-sell position reconciliation;
 - pUSD collateral guard: new BUY intents are capped to the wallet's available
   pUSD, and placement stops rather than relying on paper-only cash reuse;
+- live startup seeds only the paper arm's `_mid_hist` market history (not its
+  positions/orders), so the stable-3h q gate starts from the same evidence as
+  the continuously running paper arm.  An empty paper history remains empty
+  rather than being replaced by a different prewarm;
 - preflight reads both the CLOB collateral balance and the on-chain pUSD
   `balanceOf(wallet)`; a CLOB balance above the on-chain balance fails the
   check, so the live cash guard cannot silently overstate usable collateral.
@@ -178,6 +191,11 @@ the same ledger start time).  Add `--strict-cash` to make a cash mismatch exit
 non-zero; the default remains a diagnostic until real fills make the
 comparison meaningful.
 
+`cash_balance_parity` compares the live pUSD balance delta with the paper cash
+flow delta over the same `--since` interval, not with paper's absolute
+cumulative cash.  This matters when live starts after the paper arm has already
+bought inventory.
+
 `--audit-live` needs the authenticated wallet (set `PRIVATE_KEY`; set
 `POLY_FUNDER` when the account uses a proxy/deposit wallet).  It is read-only
 with respect to orders and appends only an `audit_result` event to the ledger.
@@ -264,6 +282,10 @@ final protection.  Deployment restarts wait 20 seconds, longer than the
 10-second server cancel window.  A single-cycle `--live` run also performs the
 same cancel/verify shutdown before returning; it cannot leave resting orders
 behind merely because `--loop` was omitted.
+
+Loop-mode shutdown uses the same nonzero-exit rule as a single cycle: if the
+managed cancel is not confirmed, the process exits with status 2 even though
+the heartbeat remains the final server-side backstop.
 
 ## Paper/live parity status
 

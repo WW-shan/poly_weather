@@ -113,6 +113,44 @@ def load_paper_realized(state_dir, since=None):
     return total
 
 
+def load_paper_cash_delta(state_dir, since=None):
+    """Paper cash-flow delta since ``since`` (buys negative, payouts positive).
+
+    Paper's ``state.cash`` is cumulative from its own start.  A live process
+    can start later, so its collateral delta must be compared with the paper
+    cash flow over the same interval, not with paper's absolute cash balance.
+    """
+    path = os.path.join(state_dir, 'events.jsonl')
+    if not os.path.exists(path):
+        raise ValueError(f'paper events file missing: {path}')
+    total = 0.0
+    for _lineno, event in pmlib.iter_jsonl(path, strict=True,
+                                            require_object=True):
+        ev = event.get('ev')
+        if ev not in ('fill', 'merge', 'settle', 'sell', 'flatten'):
+            continue
+        ts = float(event.get('print_ts') or event.get('ts') or 0.0)
+        if since is not None and ts < float(since) - 1e-6:
+            continue
+        if ev == 'fill':
+            total -= float(event.get('size') or 0.0) * float(
+                event.get('price') or 0.0)
+        elif ev == 'merge':
+            total += float(event.get('size') or 0.0)
+        elif ev == 'settle':
+            # Real paper settle rows carry the gross payout.  Legacy/synthetic
+            # rows may only carry P&L; use it as a conservative fallback rather
+            # than silently treating the settlement as zero cash.
+            if 'payout' in event:
+                total += float(event.get('payout') or 0.0)
+            else:
+                total += float(event.get('pnl') or 0.0)
+        else:
+            total += float(event.get('size') or 0.0) * float(
+                event.get('price') or 0.0)
+    return total
+
+
 def live_positions(ledger_path):
     ledger = ll.LiveLedger(ledger_path, repair=False)
     event = ledger.latest('position_snapshot')
@@ -267,6 +305,7 @@ def compare(ledger_path, state_dir, since=None, window_s=300.0,
     live_realized = realized_summary(ledger_path, since=since)
     live_balance = cash_balance_snapshot(ledger_path)
     paper_realized_since = load_paper_realized(state_dir, since=since)
+    paper_cash_delta = load_paper_cash_delta(state_dir, since=since)
     paper_realized = dict(
         realized=float(paper_state.get('realized') or 0),
         realized_since=paper_realized_since,
@@ -280,12 +319,13 @@ def compare(ledger_path, state_dir, since=None, window_s=300.0,
                        diff=cash_diff, tol=float(cash_tol),
                        ok=abs(cash_diff) <= float(cash_tol) + 1e-12)
     balance_diff = (None if live_balance['delta'] is None
-                    else live_balance['delta'] - paper_realized['cash'])
+                    else live_balance['delta'] - paper_cash_delta)
     cash_balance_parity = dict(
         live_initial=live_balance['initial'],
         live_latest=live_balance['latest'],
         live_delta=live_balance['delta'],
         paper_cash=paper_realized['cash'],
+        paper_cash_delta=paper_cash_delta,
         diff=balance_diff,
         tol=float(cash_tol),
         ok=(None if balance_diff is None
