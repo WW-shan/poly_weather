@@ -240,8 +240,14 @@ POLY_ALLOW_LIVE=1 python3 scripts/live_combined.py \
 targets every OPEN wallet position.  `--flatten` without a condition uses the
 persisted managed-token set.  Every selected condition is cancelled and the
 cancel response must be fully confirmed before any SELL is sent.  SELL uses
-FAK by default, `shares=position_size`, and
-`min_price=max(tick, best_bid-slippage)`.  It never sells a book with no bid.
+FAK by default, floors the share quantity to the CLOB's 2-decimal precision,
+and uses an on-grid minimum price derived from
+`max(tick, best_bid-slippage[, explicit_min_price])`.  The minimum is rounded
+up to the market tick so an explicit user floor is never violated; a floor
+above the best bid aborts that leg instead of dumping below the requested
+price.  It never sells a book with no bid.  Post-sell reconciliation treats a
+remainder smaller than the exchange minimum as unsellable dust (reported in
+`dust_remaining`) and still fails when a sellable remainder exists.
 Confirmed SELL fills are booked as `sell_realized` with gross proceeds, cost
 basis, P&L, the exchange-reported fee rate and a transparent fee estimate.
 Live flatten also starts the order heartbeat and runs the same managed-order
@@ -295,6 +301,15 @@ SDK, public GitHub repositories and their actual source/tests:
   its ghost-first deployment posture, 50ms decision loop and multi-strategy
   isolation.  It is a useful architecture reference, but its code is not
   copied; this repository is not relicensed.
+- [`WW-shan/PolyHermes`](https://github.com/WW-shan/PolyHermes) (MIT): reviewed
+  the existing Kotlin real-money path for SELL FAK pricing, tick validation,
+  2-decimal share flooring, position revalidation, relayer-based redeem and
+  on-chain receipt checks.  Its SELL precision/tick rules are reflected in the
+  Python flatten path; its multi-wallet/UI architecture is not imported.
+- [`WW-shan/poly_strategy`](https://github.com/WW-shan/poly_strategy) (MIT):
+  reviewed the CLOB v2 order submission and partial/unknown-fill
+  reconciliation.  It is useful as an independent signing cross-check, but it
+  does not contain the full cancel/merge/redeem live lifecycle.
 
 One community claim is deliberately **not** adopted: `get_orders_scoring`
 reports reward eligibility, not whether an order is still live.  A legitimate

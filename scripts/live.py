@@ -38,6 +38,7 @@ All traffic goes through the SOCKS5 proxy (ALL_PROXY env), because this host
 blackholes *.polymarket.com.
 """
 import os, sys, json, math, time, argparse, inspect
+from decimal import Decimal, ROUND_CEILING, ROUND_DOWN
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ctf                 # CTF/NegRiskAdapter constants + wcol position ids
 import exchange_v2 as x2   # independent on-chain-verified v2 order reference
@@ -2773,6 +2774,32 @@ def _best_bid(book):
     return best
 
 
+def _sell_shares(size, places=2):
+    """Floor a SELL size to the CLOB's share precision (never oversell)."""
+    try:
+        quantum = Decimal(1).scaleb(-int(places))
+        return float(Decimal(str(size)).quantize(quantum,
+                                                 rounding=ROUND_DOWN))
+    except Exception:
+        return 0.0
+
+
+def _sell_floor(best_bid, slippage, tick, min_price=None):
+    """On-grid SELL minimum price, conservative for explicit min_price."""
+    try:
+        tick_d = Decimal(str(tick))
+        raw = max(Decimal(str(tick)),
+                  Decimal(str(best_bid)) - Decimal(str(max(0.0, slippage))))
+        if min_price is not None:
+            raw = max(raw, Decimal(str(min_price)))
+        if tick_d <= 0:
+            return float(raw)
+        return float((raw / tick_d).to_integral_value(
+            rounding=ROUND_CEILING) * tick_d)
+    except Exception:
+        return None
+
+
 def record_trade_ids(client, ledger, trade_ids, cycle=None):
     """Book actual trade rows for already-submitted order trade ids."""
     wanted = {str(x) for x in (trade_ids or ()) if x}
@@ -2919,6 +2946,12 @@ def flatten_positions(client, conditions=None, tokens=None, dry=True,
                                              min_price=min_price))
     if dry:
         for row, cond, token, size, cost_basis in selected:
+            sell_size = _sell_shares(size)
+            if sell_size <= 0:
+                result['skipped'].append(dict(
+                    condition_id=cond, asset_id=token, size=size,
+                    reason='position is below SELL share precision'))
+                continue
             try:
                 book = client.get_order_book(asset_id=token)
                 bid = _best_bid(book)
@@ -2935,14 +2968,19 @@ def flatten_positions(client, conditions=None, tokens=None, dry=True,
                     condition_id=cond, asset_id=token, size=size,
                     reason='no bid'))
                 continue
-            floor = max(float(tick or 0.0),
-                        round(float(bid) - max(0.0, float(slippage)), 6))
-            if min_price is not None:
-                floor = max(floor, float(min_price))
+            floor = _sell_floor(bid, slippage, tick, min_price=min_price)
+            if floor is None or not math.isfinite(floor):
+                result['skipped'].append(dict(
+                    condition_id=cond, asset_id=token, size=size,
+                    reason='invalid SELL tick/price'))
+                continue
+            sell_cost_basis = (cost_basis * sell_size / size
+                               if size > 0 else 0.0)
             result['sold'].append(dict(
-                condition_id=cond, asset_id=token, size=size,
+                condition_id=cond, asset_id=token, size=sell_size,
+                position_size=size, entry_cost=sell_cost_basis,
                 best_bid=bid, min_price=floor, dry=True,
-                entry_cost=cost_basis))
+                dust=size - sell_size))
         print(json.dumps(result, indent=1, default=str))
         return result
 
@@ -2962,6 +3000,12 @@ def flatten_positions(client, conditions=None, tokens=None, dry=True,
 
     min_floor = 0.0 if min_price is None else float(min_price)
     for row, cond, token, size, cost_basis in selected:
+        sell_size = _sell_shares(size)
+        if sell_size <= 0:
+            result['skipped'].append(dict(
+                condition_id=cond, asset_id=token, size=size,
+                reason='position is below SELL share precision'))
+            continue
         outcome = _text_value(_g(row, 'outcome', default=''))
         try:
             book = client.get_order_book(asset_id=token)
@@ -2981,27 +3025,33 @@ def flatten_positions(client, conditions=None, tokens=None, dry=True,
                 condition_id=cond, asset_id=token, size=size,
                 reason='no bid; refusing to dump at zero'))
             continue
-        if size + 1e-9 < min_order:
+        if sell_size + 1e-9 < min_order:
             result['skipped'].append(dict(
-                condition_id=cond, asset_id=token, size=size,
+                condition_id=cond, asset_id=token, size=sell_size,
                 reason=f'below exchange min order size {min_order:g}'))
             continue
-        floor = max(float(tick or 0.0),
-                    round(float(bid) - max(0.0, float(slippage)), 6),
-                    min_floor)
+        floor = _sell_floor(bid, slippage, tick,
+                            min_price=min_floor if min_price is not None
+                            else None)
+        if floor is None or not math.isfinite(floor):
+            result['skipped'].append(dict(
+                condition_id=cond, asset_id=token, size=sell_size,
+                reason='invalid SELL tick/price'))
+            continue
         if floor > float(bid) + 1e-9:
             result['skipped'].append(dict(
-                condition_id=cond, asset_id=token, size=size,
+                condition_id=cond, asset_id=token, size=sell_size,
                 reason=f'min-price floor {floor:g} above best bid {bid:g}'))
             continue
+        sell_cost_basis = cost_basis * sell_size / size if size > 0 else 0.0
         intent = dict(cond=cond, token=token, leg=outcome.lower() or None,
-                      side='SELL', post_only=False, price=floor, size=size,
+                      side='SELL', post_only=False, price=floor, size=sell_size,
                       tick=tick)
         if ledger is not None:
             ledger.record_order_intent(intent, cycle=cycle, action='sell')
         try:
             response = client.place_market_order(
-                asset_id=token, side='SELL', shares=size,
+                asset_id=token, side='SELL', shares=sell_size,
                 min_price=str(floor), order_type=order_type)
         except Exception as exc:
             result['ok'] = False
@@ -3009,7 +3059,7 @@ def flatten_positions(client, conditions=None, tokens=None, dry=True,
                 f'sell {token[:12]} failed: {type(exc).__name__}: {exc}')
             if ledger is not None:
                 ledger.record_transaction('sell_failed', condition_id=cond,
-                                          amount=size, cycle=cycle,
+                                          amount=sell_size, cycle=cycle,
                                           error=f'{type(exc).__name__}: {exc}')
             continue
         if ledger is not None:
@@ -3021,8 +3071,9 @@ def flatten_positions(client, conditions=None, tokens=None, dry=True,
                 f'{getattr(response, "code", "?")} '
                 f'{getattr(response, "message", "")}')
             continue
-        entry = dict(condition_id=cond, asset_id=token, size=size,
-                     best_bid=bid, min_price=floor, entry_cost=cost_basis,
+        entry = dict(condition_id=cond, asset_id=token, size=sell_size,
+                     position_size=size, best_bid=bid, min_price=floor,
+                     entry_cost=sell_cost_basis, min_order_size=min_order,
                      order_id=getattr(response, 'order_id', None),
                      trade_ids=list(getattr(response, 'trade_ids', ()) or ()),
                      tx_hashes=list(getattr(response, 'transactions_hashes', ())
@@ -3043,14 +3094,14 @@ def flatten_positions(client, conditions=None, tokens=None, dry=True,
                         ledger.record_transaction('sell_settled',
                                                   condition_id=cond,
                                                   tx_hash=str(tx),
-                                                  amount=size, cycle=cycle,
+                                                  amount=sell_size, cycle=cycle,
                                                   extra=entry)
             except Exception as exc:
                 entry['settlement_error'] = f'{type(exc).__name__}: {exc}'
                 if ledger is not None:
                     ledger.record_transaction(
                         'sell_settlement_pending', condition_id=cond,
-                        amount=size, cycle=cycle,
+                        amount=sell_size, cycle=cycle,
                         error=entry['settlement_error'], extra=entry)
         if ledger is not None and trade_ids:
             entry['trade_lookup'] = record_trade_ids(
@@ -3063,8 +3114,8 @@ def flatten_positions(client, conditions=None, tokens=None, dry=True,
                     f'{lookup}')
             confirmed_rows = lookup.get('confirmed_trades') or []
             sold_shares = sum(_num(t.get('size')) for t in confirmed_rows)
-            if sold_shares > 0 and size > 0:
-                avg_cost = cost_basis / size
+            if sold_shares > 0 and sell_size > 0:
+                avg_cost = sell_cost_basis / sell_size
                 proceeds = sum(_num(t.get('size')) * _num(t.get('price'))
                                for t in confirmed_rows)
                 realized_cost = sold_shares * avg_cost
@@ -3099,9 +3150,22 @@ def flatten_positions(client, conditions=None, tokens=None, dry=True,
                 continue
             after[token] = after.get(token, 0.0) + float(
                 _g(row, 'current_size', 'size', default=0.0) or 0.0)
-        remaining = {entry['asset_id']: after.get(entry['asset_id'], 0.0)
-                     for entry in result['sold']}
+        remaining = {}
+        dust = {}
+        for entry in result['sold']:
+            token = entry['asset_id']
+            held = after.get(token, 0.0)
+            minimum = float(entry.get('min_order_size')
+                            or CFG.get('min_size', 5) or 5)
+            if 1e-6 < held < minimum - 1e-9:
+                dust[token] = held
+                held = 0.0
+            remaining[token] = held
         result['remaining'] = remaining
+        if dust:
+            result['dust_remaining'] = dust
+            result['warnings'] = list(result.get('warnings') or ()) + [
+                f'{len(dust)} token(s) retain dust below the exchange minimum']
         if any(value > 1e-6 for value in remaining.values()):
             result['ok'] = False
             result['errors'].append('some shares remain after FAK sells')
@@ -3124,7 +3188,8 @@ def flatten_positions(client, conditions=None, tokens=None, dry=True,
             cycle=cycle,
             error='; '.join(result['errors']) or None,
             extra=dict(sold=result['sold'], skipped=result['skipped'],
-                       remaining=result.get('remaining')))
+                       remaining=result.get('remaining'),
+                       dust_remaining=result.get('dust_remaining')))
     print(json.dumps(result, indent=1, default=str))
     return result
 

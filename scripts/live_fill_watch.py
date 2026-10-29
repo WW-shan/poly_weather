@@ -33,6 +33,14 @@ def _number(value, default=0.0):
         return default
 
 
+def _timestamp(value, default=0.0):
+    """Epoch seconds from an SDK datetime, ISO string or numeric timestamp."""
+    number = _number(value, 0.0)
+    if number > 0:
+        return number
+    return live_ledger.epoch(value) or default
+
+
 def is_fill_signal(event, wallet=None):
     """Whether a user event should wake the fill-protection loop.
 
@@ -71,7 +79,7 @@ def normalize_fill_signal(event, wallet=None):
         price = _number(_field(own, 'price', 0.0))
         status = str(_field(payload, 'status', '') or '').upper()
         ident = _field(payload, 'id', _field(payload, 'trade_id'))
-        matched_at = _number(_field(payload, 'matched_at', 0.0))
+        matched_at = _timestamp(_field(payload, 'matched_at', None))
         signal_kind = 'trade'
         if attribution_error is not None:
             side = 'UNKNOWN'
@@ -81,7 +89,7 @@ def normalize_fill_signal(event, wallet=None):
         if status not in _FILL_ORDER_STATUSES and size <= 1e-12:
             return None
         ident = _field(payload, 'id', _field(payload, 'order_id'))
-        matched_at = _number(_field(payload, 'timestamp', 0.0))
+        matched_at = _timestamp(_field(payload, 'timestamp', None))
         signal_kind = 'order'
     else:
         return None

@@ -417,10 +417,11 @@ class _Accepted:
 class _FlattenClient:
     wallet = '0xw'
 
-    def __init__(self, positions, open_orders=(), cancel_ok=True):
+    def __init__(self, positions, open_orders=(), cancel_ok=True, book=None):
         self.positions = list(positions)
         self.open_orders = list(open_orders)
         self.cancel_ok = cancel_ok
+        self.book = book or _Book()
         self.calls = []
 
     def list_positions(self, **kw):
@@ -439,7 +440,7 @@ class _FlattenClient:
         return dict(canceled=(), not_canceled={x: 'refused' for x in order_ids})
 
     def get_order_book(self, *, asset_id):
-        return _Book()
+        return self.book
 
     def place_market_order(self, **kw):
         self.calls.append(('sell', kw))
@@ -687,6 +688,53 @@ def test_flatten_cancels_then_sells_with_floor_and_ledger():
         sold = ledger.latest('sell_realized')['data']
         assert sold['shares'] == 10.0
         assert abs(sold['pnl'] + 0.1) < 1e-9
+
+
+def test_flatten_floors_share_precision_and_price_to_tick():
+    with tempfile.TemporaryDirectory() as td:
+        ledger = ll.LiveLedger(os.path.join(td, 'ledger.jsonl'),
+                               wallet='0xw', profile='p')
+        positions = [dict(asset_id='T1', condition_id='0xc', outcome='No',
+                          current_size=10.009, avg_price=0.8,
+                          total_cost_usdc=8.0072)]
+        client = _FlattenClient(positions, book=_Book(bid=0.815))
+
+        result = live.flatten_positions(
+            client, conditions=['0xc'], dry=False, slippage=0.02,
+            min_price=0.805, ledger=ledger, cycle=1)
+
+        assert result['ok'], result
+        sell = next(call[1] for call in client.calls if call[0] == 'sell')
+        assert sell['shares'] == 10.0
+        assert sell['min_price'] == '0.81'
+        sold = ledger.latest('sell_realized')['data']
+        assert sold['shares'] == 10.0
+
+
+def test_flatten_reports_unsellable_dust_without_false_failure():
+    class DustClient(_FlattenClient):
+        def place_market_order(self, **kw):
+            self.calls.append(('sell', kw))
+            self.positions = [dict(
+                asset_id='T1', condition_id='0xc', outcome='No',
+                current_size=0.009, avg_price=0.8)]
+            return _Accepted('sell1', ('tr1',), ('0xsubmitted',))
+
+    with tempfile.TemporaryDirectory() as td:
+        ledger = ll.LiveLedger(os.path.join(td, 'ledger.jsonl'),
+                               wallet='0xw', profile='p')
+        positions = [dict(asset_id='T1', condition_id='0xc', outcome='No',
+                          current_size=10.009, avg_price=0.8)]
+        client = DustClient(positions)
+
+        result = live.flatten_positions(
+            client, conditions=['0xc'], dry=False, slippage=0.02,
+            ledger=ledger, cycle=1)
+
+        assert result['ok'], result
+        assert result['remaining'] == {'T1': 0.0}
+        assert result['dust_remaining'] == {'T1': 0.009}
+        assert any('dust below' in warning for warning in result['warnings'])
 
 
 def test_flatten_aborts_without_sell_when_precancel_is_refused():

@@ -4,6 +4,7 @@ import asyncio
 import os
 import sys
 import time
+from datetime import datetime, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import live_fill_watch as lfw
@@ -84,6 +85,47 @@ def test_maker_trade_signal_uses_our_asset_for_the_opposite_outcome():
     assert signal['asset_id'] == 'NO'
     assert signal['side'] == 'BUY'
     assert signal['size'] == 5.0
+
+
+def test_trade_signal_parses_sdk_datetime_for_cursor_floor():
+    wallet = '0x' + 'c' * 40
+    event = dict(type='trade', payload=dict(
+        id='t1', condition_id='0xc', asset_id='T1', outcome='No',
+        trader_side='MAKER', side='SELL', size='20', price='0.80',
+        status='CONFIRMED',
+        matched_at=datetime(2026, 10, 29, 2, 3, 4, tzinfo=timezone.utc),
+        maker_orders=[
+            dict(order_id='o1', asset_id='T1', outcome='No',
+                 maker_address=wallet, owner=wallet, side='BUY',
+                 price='0.79', matched_amount='5', fee_rate_bps='0')]))
+
+    signal = lfw.normalize_fill_signal(event, wallet=wallet)
+
+    assert signal['matched_at'] == datetime(
+        2026, 10, 29, 2, 3, 4, tzinfo=timezone.utc).timestamp()
+
+
+def test_official_user_trade_event_normalizes_with_own_maker_slice():
+    from polymarket.models.clob.user_events import parse_user_event
+
+    wallet = '0x' + 'c' * 40
+    event = parse_user_event(dict(
+        event_type='trade', id='t1', taker_order_id='taker-o',
+        market='0x' + 'a' * 64, asset_id='YES', outcome='Yes',
+        owner=wallet, trader_side='MAKER', side='BUY', size='20',
+        price='0.50', status='CONFIRMED', timestamp=100,
+        maker_orders=[dict(
+            order_id='o1', asset_id='NO', outcome='No',
+            maker_address=wallet, owner=wallet, side='BUY', price='0.49',
+            matched_amount='5', fee_rate_bps='0')]))
+
+    signal = lfw.normalize_fill_signal(event, wallet=wallet)
+
+    assert signal['asset_id'] == 'NO'
+    assert signal['condition_id'] == '0x' + 'a' * 64
+    assert signal['side'] == 'BUY'
+    assert signal['size'] == 5.0
+    assert abs(signal['price'] - 0.49) < 1e-12
 
 
 def test_watcher_queues_one_signal_per_event_identity():
