@@ -34,6 +34,7 @@ import uuid
 
 SCHEMA = 'poly_weather.live_ledger.v1'
 EPS = 1e-9
+TX_RECOVERY_WINDOW_S = 3600.0
 
 
 def _g(row, *names, default=None):
@@ -826,6 +827,8 @@ def _pending_transactions(ledger, activity_txs=None):
                 condition_id=condition_id,
                 amount=data.get('amount'),
                 extra=data.get('extra') or {},
+                recorded_at=_number(event.get('ts'), 0.0),
+                event_id=event.get('event_id'),
                 in_wallet_activity=bool(tx and tx in activity_txs)))
     return pending
 
@@ -839,8 +842,10 @@ def reconcile_pending_transactions(ledger, activities, *, cycle=None):
     """Append confirmations for pending merge/redeem txs seen in activity.
 
     This is intentionally conservative: the activity type must match the
-    pending operation and the tx hash must be present.  Anything else remains
-    pending and must continue to block placement.
+    pending operation.  A pending row with no tx hash (ambiguous submission)
+    is resolved only when exactly one later activity of the same type and
+    condition carries a tx hash.  Anything else remains pending and must
+    continue to block placement.
     """
     rows = []
     for row in activities or ():
@@ -849,17 +854,44 @@ def reconcile_pending_transactions(ledger, activities, *, cycle=None):
         else:
             rows.append(normalize_activity(row))
     by_tx = {}
+    by_condition = {}
     for row in rows:
         tx = row.get('tx_hash')
         if tx:
             by_tx.setdefault(tx, []).append(row)
+        condition_id = row.get('condition_id')
+        if condition_id:
+            by_condition.setdefault(str(condition_id).lower(), []).append(row)
     reconciled, remaining = [], []
     for item in _pending_transactions(ledger):
         tx = item.get('tx_hash')
         expected = item['kind'].upper()
-        matches = [row for row in by_tx.get(tx, ())
-                   if row.get('activity_type') == expected]
-        if tx and matches:
+        matches = []
+        matched_tx = tx
+        if tx:
+            matches = [row for row in by_tx.get(tx, ())
+                       if row.get('activity_type') == expected]
+        else:
+            condition_id = item.get('condition_id')
+            recorded_at = _number(item.get('recorded_at'), 0.0)
+            candidates = []
+            for row in by_condition.get(str(condition_id or '').lower(), ()):
+                if row.get('activity_type') != expected:
+                    continue
+                stamp = _number(row.get('timestamp'), 0.0)
+                if recorded_at > 0 and (stamp <= 0
+                                        or stamp < recorded_at - 120
+                                        or stamp > recorded_at
+                                        + TX_RECOVERY_WINDOW_S):
+                    continue
+                candidates.append(row)
+            candidate_txs = {str(row['tx_hash']) for row in candidates
+                             if row.get('tx_hash')}
+            if len(candidate_txs) == 1:
+                matched_tx = next(iter(candidate_txs))
+                matches = [row for row in candidates
+                           if str(row.get('tx_hash')) == matched_tx]
+        if matched_tx and matches:
             activity_amount = next(
                 (row.get('amount') for row in matches
                  if _number(row.get('amount')) > 0), None)
@@ -881,9 +913,10 @@ def reconcile_pending_transactions(ledger, activities, *, cycle=None):
                         pass
             ledger.record_transaction(
                 item['kind'] + '_confirmed',
-                condition_id=item.get('condition_id'), tx_hash=tx,
+                condition_id=item.get('condition_id'), tx_hash=matched_tx,
                 amount=confirmed_amount, cycle=cycle, extra=extra)
-            reconciled.append(dict(item, activity_type=expected))
+            reconciled.append(dict(item, tx_hash=matched_tx,
+                                   activity_type=expected))
         else:
             remaining.append(item)
     return dict(reconciled=reconciled, remaining=remaining)

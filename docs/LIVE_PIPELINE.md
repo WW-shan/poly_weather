@@ -131,6 +131,14 @@ orders are disabled by default and require all operator gates below.
   wallet position view reflects the change;
 - pending merge/redeem transactions are reconciled from wallet activity when
   possible; otherwise new placement stays blocked until confirmation.
+- an ambiguous merge/redeem SDK submission (transport loss, connection loss,
+  timeout, 408/409 or 5xx) is recorded as pending, not failed.  Because no tx
+  hash is available, it is auto-recovered only when wallet activity shows
+  exactly one later MERGE/REDEEM for the same condition within one hour with
+  a tx hash;
+  otherwise it keeps placement blocked for operator audit.  Clear 4xx,
+  signing, input-validation and terminal on-chain failures remain terminal
+  and retryable;
 - a terminal on-chain revert is recorded as `*_failed`, not as an eternal
   pending transaction.  The next cycle can retry from fresh wallet balances;
   timeouts and unknown submission outcomes remain pending and block placement.
@@ -333,7 +341,10 @@ than treating a scoring boolean as proof of cancellation.
 ## Order heartbeat and shutdown
 
 In any `--live` mode, including a single non-loop cycle, the desk creates a
-second authenticated SDK client for heartbeat traffic only.  The first accepted heartbeat enables API-key-wide
+second authenticated SDK client for heartbeat traffic only.  It explicitly
+reuses the main client's `ApiKeyCreds`; creating a second client without those
+credentials could mint or derive a different L2 key and leave the heartbeat
+cancel-all outside the order-owning key.  The first accepted heartbeat enables API-key-wide
 server-side timeout cancellation, so this desk must use a dedicated
 Polymarket account/API key.  If the process is killed, the server attempts to
 cancel all open orders after ten seconds.  Heartbeat timing is best effort and

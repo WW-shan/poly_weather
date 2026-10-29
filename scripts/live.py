@@ -75,7 +75,7 @@ def _env_funder():
             or os.environ.get('POLYMARKET_DEPOSIT_WALLET'))
 
 
-def build_client(live):
+def build_client(live, credentials=None):
     """PublicClient for read-only; SecureClient (official SDK) for trading."""
     from polymarket import PublicClient, SecureClient
     if not live:
@@ -103,7 +103,10 @@ def build_client(live):
         except Exception as e:
             print("POLY_FUNDER not set and proxy derivation failed:",
                   type(e).__name__, str(e)[:120])
-    return SecureClient.create(private_key=key, wallet=wallet)
+    kwargs = dict(private_key=key, wallet=wallet)
+    if credentials is not None:
+        kwargs['credentials'] = credentials
+    return SecureClient.create(**kwargs)
 
 
 def _funder(client):
@@ -2271,6 +2274,39 @@ def _is_terminal_tx_error(exc):
     return isinstance(exc, TransactionFailedError)
 
 
+def _is_ambiguous_tx_error(exc):
+    """Whether an exception may conceal an already-submitted transaction."""
+    try:
+        from polymarket.errors import (
+            ConnectionLostError, RequestRejectedError, TimeoutError as SdkTimeoutError,
+            TransportError, UnexpectedResponseError,
+        )
+    except ImportError:
+        return False
+    if isinstance(exc, (TransportError, ConnectionLostError,
+                        UnexpectedResponseError, SdkTimeoutError,
+                        TimeoutError, OSError)):
+        return True
+    if isinstance(exc, RequestRejectedError):
+        status = int(getattr(exc, 'status', 0) or 0)
+        return status in (408, 409) or status >= 500
+    return False
+
+
+def _record_tx_submission_error(ledger, kind, condition_id, amount, exc,
+                                cycle, extra=None):
+    """Record a terminal tx-submit failure or an unknown-outcome submission."""
+    ambiguous = _is_ambiguous_tx_error(exc)
+    state = 'pending' if ambiguous else 'failed'
+    if ledger is not None:
+        ledger.record_transaction(
+            kind + '_' + state, condition_id=condition_id, amount=amount,
+            cycle=cycle, error=f'{type(exc).__name__}: {exc}',
+            extra=dict(extra or {}, submission_ambiguous=ambiguous,
+                       submission_error=type(exc).__name__))
+    return ambiguous
+
+
 def _record_tx_event(ledger, kind, condition_id, handle, cycle, amount=None,
                      extra=None, client=None):
     """Record submitted and (when available) confirmed transaction evidence."""
@@ -2426,10 +2462,11 @@ def merge_complete_sets(client, inv=None, cancel_first=False, ledger=None,
             n += 1
         except Exception as e:
             print(f"merge error {cond[:14]}:", type(e).__name__, str(e)[:160])
-            if ledger is not None:
-                ledger.record_transaction('merge_failed', condition_id=cond,
-                                          amount=expected, cycle=cycle,
-                                          error=f'{type(e).__name__}: {e}')
+            if _record_tx_submission_error(
+                    ledger, 'merge', cond, expected, e, cycle,
+                    extra=merge_meta):
+                pending_cond = cond
+                break
     if pending_cond is not None:
         raise RuntimeError(
             f'merge submitted but not confirmed for {pending_cond}; '
@@ -2727,6 +2764,7 @@ def redeem_resolved(client, user=None, dry=False, ledger=None, cycle=None,
                     extra=dict(conditions=due_conditions))
             return 0
     n = 0
+    ambiguous_cond = None
     for cond, _v, _group in due:
         if ledger is not None:
             ledger.record_transaction('redeem_intent', condition_id=cond,
@@ -2739,10 +2777,14 @@ def redeem_resolved(client, user=None, dry=False, ledger=None, cycle=None,
             n += 1
         except Exception as e:
             print(f"redeem error {cond[:14]}:", type(e).__name__, str(e)[:160])
-            if ledger is not None:
-                ledger.record_transaction('redeem_failed', condition_id=cond,
-                                          amount=_v, cycle=cycle,
-                                          error=f'{type(e).__name__}: {e}')
+            if _record_tx_submission_error(
+                    ledger, 'redeem', cond, _v, e, cycle):
+                ambiguous_cond = cond
+                break
+    if ambiguous_cond is not None:
+        raise RuntimeError(
+            f'redeem submission outcome is unknown for {ambiguous_cond}; '
+            'blocking new placement until wallet activity resolves it')
     return n
 
 

@@ -1298,6 +1298,41 @@ def test_heartbeat_start_failure_cancels_managed_orders(monkeypatch):
     assert calls[0][1] == 'heartbeat_start_failed'
 
 
+def test_heartbeat_reuses_the_main_client_credentials(monkeypatch):
+    seen = {}
+
+    class Heartbeat:
+        pass
+
+    def start(ledger, st, credentials=None):
+        seen['credentials'] = credentials
+        return Heartbeat()
+
+    monkeypatch.setattr(lc, '_start_order_heartbeat', start)
+    main = types.SimpleNamespace(credentials='main-api-creds')
+    assert isinstance(lc._start_heartbeat_or_cancel(main, None, {}), Heartbeat)
+    assert seen['credentials'] == 'main-api-creds'
+
+
+def test_build_client_forwards_existing_api_credentials(monkeypatch):
+    import polymarket
+
+    seen = {}
+
+    class FakeSecure:
+        @classmethod
+        def create(cls, **kwargs):
+            seen.update(kwargs)
+            return object()
+
+    monkeypatch.setattr(polymarket, 'SecureClient', FakeSecure)
+    monkeypatch.setenv('PRIVATE_KEY', 'test-key')
+    monkeypatch.setenv('POLY_FUNDER', '0x' + 'a' * 40)
+    live.build_client(True, credentials='main-api-creds')
+    assert seen['credentials'] == 'main-api-creds'
+    assert seen['wallet'] == '0x' + 'a' * 40
+
+
 def test_fill_wake_helper_returns_without_waiting_for_the_interval():
     class Watcher:
         def __init__(self):
@@ -2932,7 +2967,8 @@ def test_live_single_cycle_starts_heartbeat_and_always_shuts_down(
         live, 'audit_live_account', lambda *a, **k: dict(ok=True))
     monkeypatch.setattr(
         lc, '_start_order_heartbeat',
-        lambda ledger, st: (calls.append('heartbeat'), Heartbeat())[1])
+        lambda ledger, st, **kwargs: (
+            calls.append('heartbeat'), Heartbeat())[1])
     monkeypatch.setattr(
         lc, '_shutdown_managed_orders',
         lambda *a, **k: (calls.append('shutdown'), (0, True))[1])
@@ -3000,7 +3036,8 @@ def test_live_flatten_starts_heartbeat_and_always_shuts_down(
     monkeypatch.setattr(live, 'build_client', lambda *a, **k: Client())
     monkeypatch.setattr(live, '_funder', lambda _c: '0xwallet')
     monkeypatch.setattr(lc, '_start_order_heartbeat',
-                        lambda ledger, st: (calls.append('heartbeat'), Heartbeat())[1])
+                        lambda ledger, st, **kwargs: (
+                            calls.append('heartbeat'), Heartbeat())[1])
     monkeypatch.setattr(lc, '_shutdown_managed_orders',
                         lambda *a, **k: (calls.append('shutdown'), (0, True))[1])
     monkeypatch.setattr(live, 'flatten_positions',

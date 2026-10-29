@@ -1464,6 +1464,82 @@ def test_terminal_transaction_failure_is_not_pending_and_retry_is_visible():
         assert ll.pending_transactions(ledger) == []
 
 
+def test_ambiguous_merge_submission_recovers_from_condition_activity():
+    from polymarket.errors import TransportError
+
+    class Client:
+        wallet = '0xw'
+
+        def list_positions(self, **kw):
+            return [dict(condition_id='0xabc')]
+
+        def merge_multiple_positions(self, *, positions):
+            raise TransportError('response lost after submit')
+
+    with tempfile.TemporaryDirectory() as td:
+        ledger = ll.LiveLedger(os.path.join(td, 'ledger.jsonl'),
+                               wallet='0xw', profile='p')
+        inv = {'0xabc': dict(yes=5.0, no=5.0, yes_cost=3.8, no_cost=4.0)}
+        with pytest.raises(RuntimeError, match='chain finality'):
+            live.merge_complete_sets(Client(), inv, ledger=ledger, cycle=1)
+
+        pending = ll.pending_transactions(ledger)
+        assert len(pending) == 1, pending
+        assert pending[0]['tx_hash'] is None
+        assert pending[0]['extra']['submission_ambiguous'] is True
+
+        activities = [dict(
+            type='MERGE', transaction_hash='0xlate', condition_id='0xabc',
+            amount=5, timestamp=pending[0]['recorded_at'] + 10)]
+        result = ll.reconcile_pending_transactions(
+            ledger, activities, cycle=2)
+        assert len(result['reconciled']) == 1, result
+        assert ll.pending_transactions(ledger) == []
+        confirmed = ledger.events('merge_confirmed')[-1]['data']
+        assert confirmed['tx_hash'] == '0xlate'
+
+
+def test_ambiguous_redeem_submission_is_pending_not_failed():
+    from polymarket.errors import ConnectionLostError
+
+    class Client:
+        wallet = '0xw'
+
+        def redeem_positions(self, *, condition_id):
+            raise ConnectionLostError(
+                'connection lost', code=1006, reason='')
+
+    with tempfile.TemporaryDirectory() as td:
+        ledger = ll.LiveLedger(os.path.join(td, 'ledger.jsonl'),
+                               wallet='0xw', profile='p')
+        groups = {'0xdef': dict(
+            payout=5.0, cost=4.0, rows=[],
+            row_accounting=[dict(asset_id='D1', condition_id='0xdef',
+                                 outcome='yes', size=5, cost=4, payout=5)])}
+        with pytest.raises(RuntimeError, match='outcome is unknown'):
+            live.redeem_resolved(Client(), dry=False, ledger=ledger, cycle=1,
+                                 groups=groups)
+
+        pending = ll.pending_transactions(ledger)
+        assert len(pending) == 1 and pending[0]['tx_hash'] is None, pending
+        assert ledger.events('redeem_pending')
+        assert not ledger.events('redeem_failed')
+
+
+def test_tx_submission_error_classification_is_conservative():
+    from polymarket.errors import (
+        RequestRejectedError, TransportError, UserInputError,
+    )
+    assert live._is_ambiguous_tx_error(TransportError('lost'))
+    assert live._is_ambiguous_tx_error(
+        RequestRejectedError('server', status=503))
+    assert live._is_ambiguous_tx_error(
+        RequestRejectedError('timeout', status=408))
+    assert not live._is_ambiguous_tx_error(
+        RequestRejectedError('bad request', status=400))
+    assert not live._is_ambiguous_tx_error(UserInputError('bad input'))
+
+
 def test_record_tx_event_classifies_terminal_revert_as_failed():
     from polymarket.errors import TransactionFailedError
 

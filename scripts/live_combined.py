@@ -1313,7 +1313,7 @@ def default_ledger_path(state_path):
     return state_path + '.ledger.jsonl'
 
 
-def _start_order_heartbeat(ledger, st):
+def _start_order_heartbeat(ledger, st, credentials=None):
     """Start the API-key-wide cancel-on-timeout heartbeat."""
     def heartbeat_event(kind, **data):
         if kind == 'heartbeat_ok':
@@ -1325,7 +1325,8 @@ def _start_order_heartbeat(ledger, st):
                   str(exc)[:120], flush=True)
 
     heartbeat = live_heartbeat.OrderHeartbeatMonitor(
-        lambda: live.build_client(True), on_event=heartbeat_event)
+        lambda: live.build_client(True, credentials=credentials),
+        on_event=heartbeat_event)
     try:
         heartbeat.start()
     except Exception as exc:
@@ -1343,7 +1344,8 @@ def _start_order_heartbeat(ledger, st):
 def _start_heartbeat_or_cancel(client, ledger, st):
     """Start the API-key-wide heartbeat; if unavailable, cancel our orders."""
     try:
-        return _start_order_heartbeat(ledger, st)
+        return _start_order_heartbeat(
+            ledger, st, credentials=getattr(client, 'credentials', None))
     except BaseException:
         try:
             n, confirmed = live.cancel_open_orders_for_tokens(
