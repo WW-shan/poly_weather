@@ -3117,8 +3117,11 @@ ROI 0.593%。41/41 payload 审计 0 errors，全量测试 681 passed。
 - **Task 5 blocked**：等待真实钱包、全部 gate 和人工批准。
 - **Task 6a complete / Task 6b deferred**：CI 与当前文档收口已完成；
   工作区/研究产物清理另开。
-- 当前测试基线：`python3 -m pytest -q scripts` **929 passed** at
-  `e50fe5b`。
+- **Task 7 complete**：`f87e190` + `7d5ef80`；whole-branch live
+  ambiguity/fill-recovery review 的 9 项 Critical/Important 已闭合，scoped
+  re-review **PASS**。
+- 当前测试基线：`python3 -m pytest -q scripts` **955 passed** at
+  `7d5ef80`。
 
 > **下方为修复前审计快照（仅保留历史证据）：** `195/235`、`900 passed`、
 > `UNDETERMINED` 和“没有 CI”均记录修复前状态，不得当作当前状态或完成依据；
@@ -3383,6 +3386,23 @@ append-only JSONL tape/ledger、systemd、SOCKS5/HTTP 代理。
 **Acceptance:** 当前计划、状态和证据只有一个清晰入口；新研究产物可追踪；
 工作区不再有大量来源不明的 untracked 文件。
 
+#### Task 7: Whole-branch live fail-closed closure（Complete）
+
+- [x] 修复 ambiguity guard 在 ledger read failure + empty listing 下被清除；
+- [x] flatten 在 pre-cancel/SELL 前解析 guard，dry-run 只读不撤单；
+- [x] ambiguous SELL 的 submission/result/trade-ID ledger 写失败仍执行清理并
+      fail closed；
+- [x] reconcile、condition cancel、token cancel 的不可验证路径持久化 guard；
+- [x] failed maker row 只按本钱包 maker slice/order 映射归因；
+- [x] fill-signal guard 可从 ledger 恢复，并在 REST 覆盖后写显式 clear；
+- [x] maker fill 按 per-order `matched_amount` 清 signal，不用 aggregate size；
+- [x] accepted SELL without trade IDs 持久化 pending 并阻止成功/后续下单；
+- [x] pending SELL settlement 纳入 live placement guard。
+
+**Commits:** `f87e190`、`7d5ef80`。**Verification:** focused live tests
+`295 passed`；full suite `955 passed`；compileall、preflight syntax 和
+`git diff --check` 均通过。**Scoped review:** PASS。
+
 ### 5. Review Focus
 
 - **真实 gate 输出格式漂移**：`carry_gate` 增加 `[dd=...]` 后，runner 仍用旧
@@ -3407,8 +3427,8 @@ append-only JSONL tape/ledger、systemd、SOCKS5/HTTP 代理。
 
 ### 7. 验证基线（审计与收口）
 
-**收口复跑（`e50fe5b`）：** `python3 -m pytest -q scripts`
-**929 passed in 60.92s**。
+**收口复跑（`7d5ef80`）：** `python3 -m pytest -q scripts`
+**955 passed in 66.75s**。
 
 修复前审计已执行（历史证据）：
 
