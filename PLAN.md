@@ -3098,3 +3098,324 @@ ROI 0.593%。41/41 payload 审计 0 errors，全量测试 681 passed。
 7. [ ] 不继续扫 at-cap 2c/4c/5c、broad YES、YES 0.30–0.50、yes24、
        3h/6h hold delay、双边零 edge pair engine 及其 size 放大、q 高价带
        的进一步细分；除非有新的独立预注册假设和未参与选参的 OOS。
+
+---
+
+## 2026-10-29 全项目审计后的执行计划（当前唯一有效版本）
+
+> **本节优先于上方所有历史“之后要做”、旧候选状态和旧门禁时间。**
+> 历史内容保留作研究证据，但当前执行只以本节、`data/CONCLUSION_READY.json`、
+> `data/forward_h12/start.json` 和最新 gate marker 为准。
+
+**当前执行状态（2026-10-29 收口；以下状态覆盖下方任务描述中的旧状态）：**
+
+- **Task 1 complete**：`d7f2cd0`。
+- **Task 2 blocked**：2026-10-28 legacy coverage 为 **213/235**，剩余
+  **22 个 active markets**。
+- **Task 3 time-gated**：等待 **2026-11-01/02/03** 对应候选到期后验收。
+- **Task 4 complete**：`e50fe5b`；deployed `9b419d2`。
+- **Task 5 blocked**：等待真实钱包、全部 gate 和人工批准。
+- **Task 6a complete / Task 6b deferred**：CI 与当前文档收口已完成；
+  工作区/研究产物清理另开。
+- 当前测试基线：`python3 -m pytest -q scripts` **929 passed** at
+  `e50fe5b`。
+
+**Goal:** 在不修改策略参数、不重启当前 paper 进程、不上真钱的前提下，
+修复自动 120h gate 的解析/落盘链路，闭合 2026-10-28 结算覆盖，完成当前候选的
+前向验收，并建立最小规模实盘前可复现的 dry-run、fill parity 和现金对账链。
+
+**Architecture:** 保持 paper/live 共用 `combined_shadow.quote_combined` 的现有架构；
+先修 gate 与审计基础设施，再等冻结配置的前向样本，最后才讨论 live smoke。
+不新增策略变体来“救援”失败样本。
+
+**Tech Stack:** Python 3.11、pytest、官方 `polymarket-client` 0.14.x、
+append-only JSONL tape/ledger、systemd、SOCKS5/HTTP 代理。
+
+### 0. 审计范围与当前结论
+
+本次审计覆盖：
+
+- 全部顶层研究文档：`README.md`、`ANALYSIS.md`、`FINDINGS.md`、
+  `CONCLUSION.md`、`PLAN.md`、`STRATEGY.md`、`GO_LIVE.md`、
+  `GATE_RUNBOOK.md`、`TARGET_*`；
+- `docs/` 下的 live pipeline、external review 和部署说明；
+- `data/research/end_horizon/` 下 2026-10-28/29 的主要实验目录；
+- `scripts/` 下 313 个 Python 文件、约 77k 行的入口、关键实现和测试；
+- 当前 tape、paper 状态、gate marker、`CONCLUSION_READY` 和工作区状态。
+
+**当前结论：NO-GO。**
+
+- 研究链路和审计工具已经比较完整；
+- 实盘执行层有较完善的 fail-closed 设计；
+- 但 2026-10-28 结算覆盖未闭合；
+- 当前候选的 120h 前向 gate 未到期；
+- 已有 120h h12 臂全部失败；
+- 没有真实 live fill 样本，fill-level paper/live parity 未证明；
+- 当前 shell 没有 `PRIVATE_KEY` / `POLY_FUNDER`，不具备真实下单条件。
+
+### 1. 当前候选与证据快照
+
+| 角色 | 配置 | 历史回放 | 当前状态 |
+|---|---|---|---|
+| **风险优先：low-only s250** | NO 0.80–0.85，24–48h，at-cap 3c，5K | 9/9 严格窗口为正；2x +$1,379.30 / 10.591c；最差 realized cashDD $200 / 4% | 120h 未到；未获实盘批准 |
+| **绝对收益：combined b250_atcap3c** | q NO 0.80–0.95，3–12h；low NO 0.80–0.85，24–48h；5K/7.5K | clean-six 2x +$1,322.50 / 6.939c；9 窗口 2 个负；cashDD $299 / 5.98% | 120h 未到；未获实盘批准 |
+| **$1K 烟测：cap1000_atcap3c** | q25 / low20，$1K，event cap $67，75 quotes | 1K clean-six 2x +$385.04；最差 cashDD $57.20 / 5.72%；OOS 2x +$77.01 | 120h 未到；仅用于最小规模验证 |
+
+以上均为冻结 tape 历史回放，不是实盘收益。
+
+当前机器状态：
+
+- `data/CONCLUSION_READY.json`：`ready=false`、`symmetric_ready=false`；
+- 原因：2026-10-28 cohort 结算覆盖 `195/235`；
+- `cap1000_atcap3c` 只读预览：59 intents、notional **$771.33**，
+  budget/event cap 通过，off-grid/undersized/price-snapped 均为 0；
+- 最新 9 个 h12 120h 输出行全部为 FAIL，但 runner 目前解析成
+  `UNDETERMINED`，没有写终态 marker。
+
+### 2. 明确不做什么
+
+- [ ] 不重启当前 paper 进程，不因单笔成交调参；
+- [ ] 不降低 120h / 30d 门槛，不把 mark-to-market 当结算；
+- [ ] 不把缺失 winner 猜成赢、零或亏；
+- [ ] 不上真钱、不上杠杆，直到本文所有 P0 完成；
+- [ ] 不继续扫 at-cap 2c/4c/5c、broad YES、YES 0.30–0.50、yes24、
+      3h/6h hold delay、merge-heavy、零 edge pair engine、q 高价带细分；
+- [ ] 除非有新的独立预注册假设和未参与选参的 OOS，否则不新增策略臂。
+
+### 3. P0 任务
+
+#### Task 1: 修复 120h gate 解析器与终态 marker
+
+**问题证据：**
+
+- `scripts/carry_gate.py` 实际输出行末为：
+  `... 95.1%  FAIL:equnit [dd=realized_cash]`；
+- `scripts/forward_h12_gate.py:97` 的 `ROW_RE` 只允许 verdict 在行末；
+- 当前实际结果：
+  `verdict_from_output(...) -> UNDETERMINED`；
+- 后果：
+  - 不写 `.done` / `.fail`；
+  - `gate_watch` 每 10 分钟重复跑；
+  - 当前已生成 289 个 gate 输出；
+  - `live_combined.live_forward_gate_status()` 只认 `.done`，未来真实 PASS
+    也可能无法解锁；
+  - `forward3_gate.py` 复用同一解析器，同样受影响。
+
+**Files:**
+
+- Modify: `scripts/forward_h12_gate.py`
+- Modify/Test: `scripts/test_forward_h12_gate.py`
+- Test: `scripts/test_forward3_gate.py`
+- Inspect: `scripts/carry_gate.py`
+
+- [ ] 先加失败测试：用真实 `carry_gate` 行
+      `... 95.1%  FAIL:equnit [dd=realized_cash]`，断言解析结果为
+      `FAIL:equnit`；
+- [ ] 再加 PASS 带后缀、两个 verdict、`LT_WAIT`、无后缀旧格式的测试；
+- [ ] 修改 `ROW_RE`/解析函数，允许可选的 ` [dd=...]` 尾部诊断，同时保留
+      120h 和 long-term verdict；
+- [ ] 运行
+      `python3 -m pytest -q scripts/test_forward_h12_gate.py scripts/test_forward3_gate.py`；
+- [ ] 运行 `python3 -m pytest -q scripts`，要求 900+ passed；
+- [ ] 运行 `python3 scripts/forward_h12_gate.py --run --no-band`；
+- [ ] 确认 9 个已到期 h12 臂写入 `.fail`（或真实 `.done`），不再出现
+      `UNDETERMINED`；
+- [ ] 运行 `python3 scripts/gate_watch.py --once`，确认已评估臂被跳过，
+      不再为同一 arm/stage 新建输出；
+- [ ] 检查 `.done` / `.fail` 不冲突，并提交修复和回归测试。
+
+**Acceptance:** 实际 carry_gate 输出可被正确解析；终态 marker 与行内 verdict
+一致；gate_watch 不再无意义地重复生成文件。
+
+#### Task 2: 闭合 2026-10-28 结算覆盖
+
+**Files/Data:**
+
+- Modify: `data/settled_cache.json`
+- Inspect: `data/tape/universe_hist.jsonl`
+- Write: `data/research/end_horizon/coverage_2026-10-28.json`
+- Regenerate: `data/CONCLUSION_READY.json`、`data/finalize_STATUS.md`
+
+- [ ] 先运行 `python3 scripts/batch_summary.py --json data/snapshots/batch_summary_2026-10-29.json`，
+      确认当前 `195/235` 是 legacy `data/shadow` / `data/shadow_vg` 的 batch
+      coverage，不是全 universe 分母；
+- [ ] 运行
+      `python3 scripts/post_settle.py --cohort 2026-10-28T12:00:00Z --force`，
+      让 legacy arm 的 settlement marker 落盘；随后重跑 `batch_summary.py`；
+- [ ] 另外运行
+      `python3 scripts/cohort_coverage.py --end 2026-10-28T12:00:00Z --family highest --json data/research/end_horizon/coverage_2026-10-28.json`，
+      作为全 universe 诊断；该分母与 batch_summary 的 235 不可混用；
+- [ ] 将 missing 和 invalid 分开处理：missing 才可补 cache，invalid 必须用
+      Gamma `closedTime`、resolution supplement 或链上证据审计，禁止手填 winner；
+- [ ] 对 missing 运行：
+      ```bash
+      CUTOFF=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+      python3 scripts/fetch_resolutions.py --family highest --cutoff "$CUTOFF"
+      ```
+- [ ] 对仍无法解释的 condition，记录到 audit 证据，不用 near-0/1 价格替代；
+- [ ] 运行 `python3 scripts/finalize_watch.py --once`；
+- [ ] 运行 `python3 scripts/final_audit.py --symmetric-only`；
+- [ ] 确认 `data/CONCLUSION_READY.json` 的 `symmetric_ready=true` 且 reason 为空；
+- [ ] 若仍未闭合，只记录缺口并停止，不降低 coverage 门槛。
+
+**Acceptance:** `batch_summary` 的 2026-10-28 cohort `235/235`；全 universe
+`highest` coverage 作为单独诊断记录；`final_audit` 的 coverage/acceptance 通过；
+`CONCLUSION_READY.symmetric_ready=true`。
+
+#### Task 3: 等待并验收 120h 前向 gate
+
+**Files/Data:**
+
+- Read: `data/forward_h12/start.json`
+- Read/Write: `data/forward_h12/gate/`
+- Read: `data/CONCLUSION_READY.json`
+
+- [ ] 不重启当前 paper PID，不改 profile 参数；
+- [ ] 在到期时间运行对应 profile 的
+      `python3 scripts/live_combined.py --profile <profile> --check-live-gates`；
+- [ ] 对 h12 臂运行一次
+      `python3 scripts/forward_h12_gate.py --run --no-band`；
+- [ ] 逐臂记录 PASS/FAIL 和 marker 路径；
+- [ ] 任何候选 FAIL：标记 rejected，不通过改门槛、重启或换参数救援；
+- [ ] 任何候选 PASS：仍必须先完成 Task 4 和 Task 5 的 dry-run，不可直接实盘。
+
+当前 120h 到期时间（北京时间）：
+
+| profile | 官方起点 UTC | 120h 到期 UTC | 到期北京时间 |
+|---|---|---|---|
+| `b250_atcap3c` | 2026-10-27 15:26:42Z | 2026-11-01 15:26:42Z | **2026-11-01 23:26:42** |
+| `lowonly_s250_atcap3c` | 2026-10-28 16:09:56Z | 2026-11-02 16:09:56Z | **2026-11-03 00:09:56** |
+| `cap1000_atcap3c` | 2026-10-28 17:41:30Z | 2026-11-02 17:41:30Z | **2026-11-03 01:41:30** |
+
+**Acceptance:** 每个候选有且只有一个与真实 verdict 一致的终态 marker；
+`live_forward_gate_status()` 能正确读取 PASS；失败样本有明确 rejected 记录。
+
+### 4. P1 任务
+
+#### Task 4: 实盘 hardening 审查与依赖固定
+
+**Files:**
+
+- Review: `scripts/live.py`
+- Review: `scripts/live_combined.py`
+- Review: `scripts/live_ledger.py`
+- Review: `scripts/test_live_combined.py`
+- Review: `scripts/test_live_ledger.py`
+- Review: `scripts/test_live_logic.py`
+- Modify: `requirements.txt`
+
+- [ ] 审查当前未提交的 live hardening diff，重点确认：
+      - ambiguous submit/cancel 仍 fail closed；
+      - ledger 写失败不会导致重复下单；
+      - maker fill 只按本钱包 `maker_orders` slice 记账；
+      - pending trade 不因一次 feed 缺失而丢 cursor；
+      - merge/redeem 等待有界，且不会阻塞成交保护；
+      - stale tape / unknown collateral 时禁止新 BUY；
+- [ ] 当前 `requirements.txt` 为 `polymarket-client>=0.14,<0.15`，但 live
+      使用 `polymarket._internal.*` 私有 API；将依赖改为
+      `polymarket-client==0.14.0`，禁止 0.14.x 自动漂移；未来升级作为独立
+      变更，重新跑 sign-check、preflight 和 merge dry-run；
+- [ ] 运行 `python3 -m pytest -q scripts`；
+- [ ] 运行 `python3 -m compileall -q scripts`；
+- [ ] 运行 `git diff --check`；
+- [ ] 运行 `python3 scripts/live_combined.py --profile cap1000_atcap3c --show-config`，
+      确认 off-grid/undersized/price-snapped 为 0；
+- [ ] 提交 live hardening、文档和测试，避免未提交代码成为实盘基线。
+
+**Acceptance:** live 代码和测试全部提交；依赖版本确定；无未提交的 live 代码；
+关键 fail-closed 路径有测试证据。
+
+#### Task 5: 最小规模实盘前的 dry-run / smoke（Blocked）
+
+> 只有 Task 2、Task 3、Task 4 全部完成，且操作员显式批准后才能开始。
+> 当前没有 `PRIVATE_KEY` / `POLY_FUNDER`，本任务保持 blocked。
+
+- [ ] 运行 `python3 scripts/live.py --sign-check`；
+- [ ] 运行 `python3 scripts/live.py --preflight`；
+- [ ] 运行
+      `python3 scripts/live_combined.py --profile cap1000_atcap3c --audit-live`；
+- [ ] 运行
+      `python3 scripts/live_combined.py --profile cap1000_atcap3c --check-live-gates`；
+- [ ] 运行
+      `python3 scripts/live_combined.py --profile cap1000_atcap3c --preflight`；
+- [ ] 只在全部通过后，按 $1K、event cap $67、30s cycle、merge/redeem
+      启动最小 live smoke；
+- [ ] 首次实盘停止条件：累计亏损 **-$100** 或 **-10%**，任一触发即停；
+- [ ] 验证第一笔真实 fill：
+      - own maker slice attribution；
+      - 对侧保护撤单；
+      - ledger 与 wallet trade 对账；
+      - position reflection；
+      - merge/redeem 现金；
+      - fill-level paper/live parity；
+- [ ] 未通过前不得放大到 $2.5K/$5K。
+
+**Acceptance:** 真实 fill、保护撤单、merge/redeem、现金对账和 ledger 全部可复现；
+没有 unmanaged orders/positions；fill-level parity 有证据。
+
+#### Task 6: 工作区、文档和证据收口
+
+**Files:**
+
+- Modify: `README.md`（必要时）
+- Modify: `PLAN.md`（本节）
+- Modify: `GO_LIVE.md`（仅更新当前 gate 入口，不覆盖历史）
+- Review: `.gitignore`
+- Review: `data/research/end_horizon/` 新证据
+
+- [ ] 处理当前工作区：13 个 modified tracked files（含本节）、97 个 untracked paths；
+- [ ] 明确哪些 research/gate 产物要提交，哪些应加入 `.gitignore`；
+- [ ] 不把 289 个重复 gate 输出继续堆积；修复 parser 后保留终态 marker 和
+      最新证据即可；
+- [ ] 在 README/PLAN/GO_LIVE 中标注“历史段落”和“当前有效段落”，避免
+      同一份文档出现多个互相冲突的“当前版本”；
+- [ ] 更新测试数字为当前实际值（本次为 900 passed），不要保留旧的
+      664/681/691/769 作为当前状态；
+- [ ] 增加最小 CI（`.github/workflows/test.yml` 或等价入口），运行
+      `python3 -m pytest -q scripts`、`python3 -m compileall -q scripts`、
+      `git diff --check`；当前仓库没有 CI/pyproject，测试仍主要靠手工运行。
+
+**Acceptance:** 当前计划、状态和证据只有一个清晰入口；新研究产物可追踪；
+工作区不再有大量来源不明的 untracked 文件。
+
+### 5. Review Focus
+
+- **真实 gate 输出格式漂移**：`carry_gate` 增加 `[dd=...]` 后，runner 仍用旧
+  regex，导致 `UNDETERMINED` 和重复 gate 输出；
+- **结算缺失/无效**：missing 和 invalid 必须分开处理，不能用 near-0/1 价格
+  或手填 winner 闭合 coverage；
+- **PASS/FAIL marker 冲突**：同一 arm/stage 同时存在 `.done` 和 `.fail` 时
+  必须 fail closed；
+- **live 私有 SDK API 变化**：`polymarket._internal.*` 可能在 0.14.x 小版本
+  变化，必须锁定版本或做兼容检查；
+- **paper/live fill 不一致**：quote-plan parity 不等于 fill parity，必须有
+  真实 fill、partial fill、保护撤单和 wallet reflection 证据。
+
+### 6. 执行顺序
+
+1. **Task 1**：修 gate parser，这是当前最确定的 P0。
+2. **Task 2**：闭合 2026-10-28 settlement coverage。
+3. **Task 3**：等到期后验收 120h，不提前、不调门槛。
+4. **Task 4**：审查并提交 live hardening，固定 SDK 依赖。
+5. **Task 5**：只有前三项和 Task 4 全通过，才做最小 live smoke。
+6. **Task 6**：收口文档、证据、忽略规则和 CI。
+
+### 7. 当前验证基线
+
+本次审计已执行：
+
+- `python3 -m pytest -q scripts`：**900 passed in 57.37s**；
+- `python3 -m compileall -q scripts`：通过；
+- `git diff --check`：通过；
+- `cap1000_atcap3c --show-config`：59 intents、$771.33 notional、
+  budget/event cap 通过、0 off-grid/undersized/price-snapped；
+- `live_combined --check-live-gates`：当前仍 exit 2，原因是 120h 未过和
+  `CONCLUSION_READY=false`；
+- `final_audit --symmetric-only`：核心失败为 coverage、acceptance、
+  live forward gate、live conclusion；supervision/CLOB 在沙箱中因进程可见性
+  和网络限制失败，最终判定需在 VPS/非沙箱环境复跑。
+
+### 8. 一句话当前决策
+
+**先修 gate，再补结算，再等前向；在此之前继续 paper，不上真钱、不上杠杆、
+不因单笔成交调参。**
