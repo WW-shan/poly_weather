@@ -828,7 +828,7 @@ def run_cycle(client, live_mode, st, ctx=None, loader=None, cfg=None,
 
     if live_mode and ledger is not None:
         ambiguous_ok, _ambiguous_remaining = live.resolve_ambiguous_order_guards(
-            client, ledger, cycle=st['cycle'])
+            client, ledger, cycle=st['cycle'], state=st)
         if not ambiguous_ok:
             if not pending_block:
                 pending_block = True
@@ -1240,7 +1240,7 @@ def run_cycle(client, live_mode, st, ctx=None, loader=None, cfg=None,
         else:
             kwargs = dict(managed=managed, preserve_partial=True,
                           quote_meta=st.setdefault('quote_meta', {}),
-                          open_orders=open_orders)
+                          open_orders=open_orders, state=st)
             if ledger is not None:
                 kwargs.update(ledger=ledger, cycle=st['cycle'])
             placed = live.reconcile(client, out['kept'], live_mode, **kwargs)
@@ -1931,7 +1931,8 @@ def cmd_flatten_live(args):
             order_type=args.flatten_order_type,
             ledger=ledger,
             cycle=max(1, int(st.get('cycle') or 0) + 1),
-            wait_timeout_s=args.flatten_wait_seconds)
+            wait_timeout_s=args.flatten_wait_seconds,
+            state=st)
     finally:
         if live_requested:
             _n, shutdown_ok = _shutdown_managed_orders(

@@ -920,9 +920,9 @@ def test_live_cycle_uses_paper_sticky_partial_fill_semantics():
 
         def fake_reconcile(client, intents, live_mode, managed=None,
                            preserve_partial=False, quote_meta=None,
-                           open_orders=None):
+                           open_orders=None, state=None):
             seen.update(preserve_partial=preserve_partial,
-                        quote_meta=quote_meta)
+                        quote_meta=quote_meta, state=state)
             return 0
 
         live.reconcile = fake_reconcile
@@ -935,6 +935,7 @@ def test_live_cycle_uses_paper_sticky_partial_fill_semantics():
          live.fetch_collateral) = saved
     assert seen['preserve_partial'] is True, seen
     assert seen['quote_meta'] is st['quote_meta'], seen
+    assert seen['state'] is st, seen
 
 
 def test_live_mode_refuses_without_ready_conclusion():
