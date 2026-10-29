@@ -35,6 +35,23 @@ def test_open_order_ambiguities_merges_same_token_order_ids(tmp_path):
     assert ll.open_order_ambiguities(ledger) == {'T1': ['o2']}
 
 
+def test_open_order_ambiguities_keeps_empty_sentinel_after_partial_clear(
+        tmp_path):
+    ledger = ll.LiveLedger(tmp_path / 'ledger.jsonl', wallet='0xw', profile='p')
+    live._record_ambiguous_order_guard(ledger, {'T1'}, cycle=1)
+    live._record_ambiguous_order_guard(
+        ledger, {'T1'}, cycle=2, order_ids=('o1',))
+
+    live._clear_ambiguous_order_guard(
+        ledger, {'T1'}, cycle=3, order_ids=('o1',))
+
+    assert ll.open_order_ambiguities(ledger) == {'T1': []}
+
+    live._clear_ambiguous_order_guard(ledger, {'T1'}, cycle=4)
+
+    assert ll.open_order_ambiguities(ledger) == {}
+
+
 def test_maker_trade_uses_only_own_wallet_slice():
     from polymarket.models.clob.account import ClobTrade
 

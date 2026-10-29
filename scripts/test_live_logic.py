@@ -704,6 +704,51 @@ def test_ambiguous_empty_listing_stays_guarded_until_later_order_visible(
     assert live_ledger.open_order_ambiguities(ledger) == {}
 
 
+def test_direct_ambiguous_cleanup_preserves_existing_unseen_guard(tmp_path):
+    import live_ledger
+
+    class C:
+        def __init__(self):
+            self.orders = [Order('T1', 0.40, id='o2')]
+            self.cancel_calls = []
+
+        def list_open_orders(self):
+            return list(self.orders)
+
+        def cancel_orders(self, *, order_ids):
+            self.cancel_calls.append(list(order_ids))
+            wanted = {str(x) for x in order_ids}
+            self.orders = [o for o in self.orders
+                           if str(o.id) not in wanted]
+            return dict(canceled=tuple(order_ids), not_canceled={})
+
+    cases = (
+        ('state', True, False),
+        ('ledger', False, True),
+        ('state_and_ledger', True, True),
+    )
+    for name, seed_state, seed_ledger in cases:
+        ledger = live_ledger.LiveLedger(
+            tmp_path / f'{name}.jsonl', wallet='0xw', profile='p')
+        state = ({'_ambiguous_order_guards': {'T1': ['o1']}}
+                 if seed_state else {})
+        if seed_ledger:
+            live._record_ambiguous_order_guard(
+                ledger, {'T1'}, cycle=1, order_ids=('o1',))
+
+        client = C()
+        ok = live._cancel_ambiguous_batch(
+            client, {'T1'}, ledger=ledger, cycle=2, state=state,
+            sleep_fn=lambda _delay: None)
+
+        assert ok is False, name
+        assert client.cancel_calls == [], (name, client.cancel_calls)
+        assert state['_ambiguous_order_guards'] == {'T1': ['o1']}, (name, state)
+        assert live_ledger.open_order_ambiguities(ledger) == {
+            'T1': ['o1']}, (
+                name, live_ledger.open_order_ambiguities(ledger))
+
+
 def test_multi_token_ambiguous_guards_resolve_only_visible_token(
         tmp_path, monkeypatch):
     import live_ledger
@@ -798,6 +843,48 @@ def test_same_token_ambiguous_guard_keeps_unseen_order_guarded(
     assert client.orders == []
     assert remaining == {'T1': ['o2']}, remaining
     assert state['_ambiguous_order_guards'] == {'T1': ['o2']}
+
+
+def test_empty_ambiguous_sentinel_survives_known_order_resolution(
+        tmp_path, monkeypatch):
+    import live_ledger
+    monkeypatch.setattr(live.time, 'sleep', lambda _seconds: None)
+    ledger = live_ledger.LiveLedger(tmp_path / 'ledger.jsonl',
+                                    wallet='0xw', profile='p')
+    live._record_ambiguous_order_guard(
+        ledger, {'T1'}, cycle=1, order_ids=('o1',))
+    state = {'_ambiguous_order_guards': {'T1': []}}
+
+    class C:
+        def __init__(self):
+            self.orders = [Order('T1', 0.40, id='o1')]
+
+        def list_open_orders(self):
+            return list(self.orders)
+
+        def cancel_orders(self, *, order_ids):
+            wanted = {str(x) for x in order_ids}
+            self.orders = [o for o in self.orders
+                           if str(o.id) not in wanted]
+            return dict(canceled=tuple(order_ids), not_canceled={})
+
+    client = C()
+    ok, remaining = live.resolve_ambiguous_order_guards(
+        client, ledger, cycle=2, state=state)
+
+    assert ok is False, remaining
+    assert client.orders == []
+    assert remaining == {'T1': []}, remaining
+    assert state['_ambiguous_order_guards'] == {'T1': []}, state
+    assert live_ledger.open_order_ambiguities(ledger) == {'T1': []}
+
+    ok, remaining = live.resolve_ambiguous_order_guards(
+        client, ledger, cycle=3, state=state)
+
+    assert ok is True, remaining
+    assert remaining == {}, remaining
+    assert '_ambiguous_order_guards' not in state, state
+    assert live_ledger.open_order_ambiguities(ledger) == {}
 
 
 def test_reconcile_blocks_on_persisted_ambiguous_state_guard():
@@ -2238,6 +2325,27 @@ def test_state_structure_fails_closed():
         print("live state structure: fail closed + quarantine : OK")
     finally:
         live.STATE_PATH = keep
+
+
+def test_state_validation_rejects_malformed_ambiguity_guards():
+    live._validate_live_state({'_ambiguous_order_guards': {'T1': []}})
+    live._validate_live_state({'_ambiguous_order_guards': {'T1': ['o1']}})
+
+    malformed = (
+        [],
+        {'T1': 'o1'},
+        {'': ['o1']},
+        {'T1': [None]},
+        {'T1': [object()]},
+    )
+    for guards in malformed:
+        try:
+            live._validate_live_state({'_ambiguous_order_guards': guards})
+        except ValueError as exc:
+            assert '_ambiguous_order_guards' in str(exc), exc
+        else:
+            raise AssertionError(
+                f'malformed ambiguity guard state was accepted: {guards!r}')
 
 
 def test_cancel_opposite_fallbacks():

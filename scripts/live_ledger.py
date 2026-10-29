@@ -894,7 +894,10 @@ def open_order_ambiguities(ledger):
             order_ids = {str(order_id) for order_id in
                          (data.get('order_ids') or ()) if order_id}
             for token in tokens:
-                active.setdefault(token, set()).update(order_ids)
+                entry = active.setdefault(token, [set(), False])
+                entry[0].update(order_ids)
+                if not order_ids:
+                    entry[1] = True
         elif event.get('kind') == 'ambiguous_order_cleared':
             clear_ids = data.get('order_ids')
             partial = isinstance(clear_ids, (list, tuple)) and bool(clear_ids)
@@ -904,14 +907,18 @@ def open_order_ambiguities(ledger):
                 if not partial:
                     active.pop(token, None)
                     continue
-                remaining = active.get(token)
-                if remaining is None:
+                entry = active.get(token)
+                if entry is None:
                     continue
+                remaining, unknown = entry
                 remaining.difference_update(clear_ids)
-                if not remaining:
+                if not remaining and not unknown:
                     active.pop(token, None)
-    return {token: sorted(order_ids)
-            for token, order_ids in active.items()}
+    out = {}
+    for token, (order_ids, unknown) in active.items():
+        order_ids = sorted(order_ids)
+        out[token] = (['', *order_ids] if unknown and order_ids else order_ids)
+    return out
 
 
 def reconcile_pending_transactions(ledger, activities, *, cycle=None):

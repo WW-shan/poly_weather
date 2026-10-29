@@ -786,6 +786,9 @@ def intents_from(quotes, tick=None, ladder=0, budget=None):
 
 
 # ---------------------------------------------------------------- live bits
+_AMBIGUOUS_UNKNOWN_ORDER_ID = ''
+
+
 def _live_scalar(value):
     return isinstance(value, (str, int, float)) and not isinstance(value, bool)
 
@@ -867,6 +870,21 @@ def _validate_live_state(st):
         value = st['quoted_tokens']
         if not isinstance(value, list) or not all(_live_scalar(v) for v in value):
             raise ValueError('state.quoted_tokens is invalid')
+
+    if '_ambiguous_order_guards' in st:
+        guards = st['_ambiguous_order_guards']
+        if not isinstance(guards, dict):
+            raise ValueError('state._ambiguous_order_guards is not an object')
+        for token, order_ids in guards.items():
+            if not isinstance(token, str) or not token:
+                raise ValueError(
+                    'state._ambiguous_order_guards has an invalid token')
+            if not isinstance(order_ids, list):
+                raise ValueError(
+                    'state._ambiguous_order_guards has invalid order ids')
+            if any(not isinstance(order_id, str) for order_id in order_ids):
+                raise ValueError(
+                    'state._ambiguous_order_guards has invalid order ids')
 
     if '_mid_hist' in st:
         _clean_mid_hist(st['_mid_hist'])
@@ -1597,6 +1615,27 @@ def _ambiguous_guard_state(state):
     return guards
 
 
+def _ambiguous_guard_parts(order_ids):
+    """Split a guard value into known ids and its unknown-order sentinel."""
+    if not isinstance(order_ids, (list, tuple, set)):
+        return set(), True
+    values = list(order_ids)
+    known = {str(order_id) for order_id in values
+             if order_id is not None and str(order_id)}
+    unknown = (not values or any(
+        order_id is None or str(order_id) == _AMBIGUOUS_UNKNOWN_ORDER_ID
+        for order_id in values))
+    return known, unknown
+
+
+def _encode_ambiguous_guard(order_ids, unknown=False):
+    order_ids = sorted({str(order_id) for order_id in (order_ids or ())
+                        if order_id})
+    if unknown and order_ids:
+        return [_AMBIGUOUS_UNKNOWN_ORDER_ID, *order_ids]
+    return order_ids
+
+
 def _remember_ambiguous_order_guard(state, tokens, order_ids=()):
     """Keep an ambiguity guard in state even when its ledger append fails."""
     guards = _ambiguous_guard_state(state)
@@ -1604,11 +1643,13 @@ def _remember_ambiguous_order_guard(state, tokens, order_ids=()):
         return
     ids = {str(order_id) for order_id in (order_ids or ()) if order_id}
     for token in {str(token) for token in (tokens or ()) if token}:
-        existing = guards.get(token)
-        if not isinstance(existing, (list, tuple, set)):
-            existing = ()
-        guards[token] = sorted(
-            {str(order_id) for order_id in existing if order_id} | ids)
+        if token in guards:
+            existing, unknown = _ambiguous_guard_parts(guards[token])
+        else:
+            existing, unknown = set(), False
+        if not ids:
+            unknown = True
+        guards[token] = _encode_ambiguous_guard(existing | ids, unknown)
 
 
 def _forget_ambiguous_order_guard(state, tokens, order_ids=None):
@@ -1622,13 +1663,12 @@ def _forget_ambiguous_order_guard(state, tokens, order_ids=None):
         if clear_ids is None:
             guards.pop(token, None)
             continue
-        existing = guards.get(token)
-        if not isinstance(existing, (list, tuple, set)):
-            existing = ()
-        remaining = ({str(order_id) for order_id in existing if order_id}
-                     - clear_ids)
-        if remaining:
-            guards[token] = sorted(remaining)
+        if token not in guards:
+            continue
+        existing, unknown = _ambiguous_guard_parts(guards.get(token))
+        remaining = existing - clear_ids
+        if remaining or unknown:
+            guards[token] = _encode_ambiguous_guard(remaining, unknown)
         else:
             guards.pop(token, None)
     if not guards:
@@ -1643,10 +1683,8 @@ def _active_ambiguous_guards(state):
     for token, order_ids in guards.items():
         if not token:
             continue
-        if not isinstance(order_ids, (list, tuple, set)):
-            order_ids = ()
-        active[str(token)] = sorted(
-            {str(order_id) for order_id in order_ids if order_id})
+        known, unknown = _ambiguous_guard_parts(order_ids)
+        active[str(token)] = _encode_ambiguous_guard(known, unknown)
     return active
 
 
@@ -1655,11 +1693,11 @@ def _merge_ambiguous_guards(*maps):
     for guards in maps:
         for token, order_ids in (guards or {}).items():
             token = str(token)
-            existing = set(merged.get(token) or ())
-            existing.update(str(order_id) for order_id in (order_ids or ())
-                            if order_id)
-            merged[token] = sorted(existing)
-    return merged
+            known, unknown = _ambiguous_guard_parts(order_ids)
+            existing, existing_unknown = merged.get(token, (set(), False))
+            merged[token] = (existing | known, existing_unknown or unknown)
+    return {token: _encode_ambiguous_guard(known, unknown)
+            for token, (known, unknown) in merged.items()}
 
 
 def _record_ambiguous_order_guard(ledger, tokens, cycle=None, order_ids=(),
@@ -1803,10 +1841,33 @@ def _cancel_ambiguous_batch(client, tokens, ledger=None, cycle=None, *, state=No
     wanted = {str(token) for token in (tokens or ()) if token}
     if not wanted:
         return True
-    guarded_ids = {str(order_id) for order_id in (guarded_order_ids or ())
-                   if order_id}
-    guard_ids = (tuple(sorted(guarded_ids)) if guarded_ids else
-                 (required_order_id,))
+    guarded_ids = set()
+    guard_unknown = False
+    if guarded_order_ids:
+        guarded_ids, guard_unknown = _ambiguous_guard_parts(
+            guarded_order_ids)
+    state_guards = _active_ambiguous_guards(state)
+    ledger_guards = {}
+    guard_read_failed = False
+    if ledger is not None:
+        import live_ledger
+        try:
+            ledger_guards = live_ledger.open_order_ambiguities(ledger)
+        except Exception as exc:
+            print('  ambiguous batch cleanup: guard read failed:',
+                  type(exc).__name__, str(exc)[:120])
+            guard_read_failed = True
+    guard_unknown = guard_unknown or guard_read_failed
+    existing = _merge_ambiguous_guards(state_guards, ledger_guards)
+    for token in wanted:
+        if token not in existing:
+            continue
+        known, unknown = _ambiguous_guard_parts(existing[token])
+        guarded_ids.update(known)
+        guard_unknown = guard_unknown or unknown
+    if required_order_id is not None and str(required_order_id):
+        guarded_ids.add(str(required_order_id))
+    guard_ids = tuple(sorted(guarded_ids))
     ids, malformed = _ambiguous_visible_order_ids(
         client, wanted, sleep_fn=sleep_fn)
     if ids is None:
@@ -1901,6 +1962,19 @@ def _cancel_ambiguous_batch(client, tokens, ledger=None, cycle=None, *, state=No
         _record_ambiguous_order_guard(
             ledger, wanted, cycle=cycle, order_ids=guard_ids,
             state=state)
+        return False
+    if guard_unknown and guarded_ids:
+        if ledger is not None:
+            if not _record_ambiguous_order_guard(
+                    ledger, wanted, cycle=cycle, order_ids=(), state=state):
+                return False
+        else:
+            _remember_ambiguous_order_guard(state, wanted)
+        resolved_ids = sorted(guarded_ids & set(ids))
+        if resolved_ids and not _clear_ambiguous_order_guard(
+                ledger, wanted, cycle=cycle, state=state,
+                order_ids=resolved_ids):
+            return False
         return False
     if guarded_ids:
         resolved_ids = sorted(guarded_ids & set(ids))
