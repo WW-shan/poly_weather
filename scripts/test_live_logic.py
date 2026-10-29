@@ -41,6 +41,13 @@ def pag(*items, has_more=False):
     return Paginator(Page(items, has_more=has_more))
 
 
+class ConfirmedHandle:
+    transaction_hash = '0xconfirmed'
+
+    def wait(self):
+        return dict(transaction_hash=self.transaction_hash)
+
+
 class FakeClient:
     def __init__(self, open_orders=None):
         self.calls = []
@@ -72,7 +79,7 @@ class FakeClient:
         self.placed.append(kw)
         return type('AcceptedOrder', (), {'ok': True, 'order_id': 'x'})()
     def merge_multiple_positions(self, *, positions):
-        self.calls.append(('merge', positions)); return 'Handle'
+        self.calls.append(('merge', positions)); return ConfirmedHandle()
     def list_account_trades(self):
         return []
 
@@ -543,6 +550,23 @@ def test_tx_waits_and_confirms_without_a_ledger():
     assert confirmed is True and tx == '0xconfirmed'
 
 
+def test_tx_handle_without_waiter_is_pending_not_success():
+    import tempfile
+    import live_ledger
+
+    class Handle:
+        transaction_hash = '0xsubmitted'
+
+    with tempfile.TemporaryDirectory() as td:
+        ledger = live_ledger.LiveLedger(os.path.join(td, 'ledger.jsonl'),
+                                        wallet='0xw', profile='p')
+        tx, confirmed = live._record_tx_event(
+            ledger, 'merge', '0xc', Handle(), cycle=1, amount=5)
+        assert tx == '0xsubmitted' and confirmed is False
+        assert ledger.events('merge_pending')
+        assert live_ledger.pending_transactions(ledger)
+
+
 def test_unmanaged_wallet_scope_blocks_manual_positions_and_orders():
     snapshot = dict(
         positions=[
@@ -655,14 +679,32 @@ def test_merge():
     # a reverting condition must not stop the others (one call per condition)
     class Flaky(FakeClient):
         def merge_multiple_positions(self, *, positions):
+            from polymarket.errors import UserInputError
             self.calls.append(('merge', positions))
             if positions[0]['condition_id'] == '0xaa':
-                raise RuntimeError('revert')
-            return 'Handle'
+                # A pre-submit input rejection is safe to skip; an
+                # unclassified exception must instead block the desk.
+                raise UserInputError('revert')
+            return ConfirmedHandle()
     c3 = Flaky()
     c3.list_positions = lambda **kw: pag(_Pos('0xaa'), _Pos('0xbb'))
     assert live.merge_complete_sets(c3, {'0xaa': inv['0xaa'], '0xbb': inv['0xbb']}) == 1, c3.calls
-    print("merge isolates a reverting cond  : OK")
+    print("merge isolates a pre-submit reject: OK")
+
+    class Unknown(FakeClient):
+        def merge_multiple_positions(self, *, positions):
+            self.calls.append(('merge', positions))
+            raise RuntimeError('unknown post-submit failure')
+
+    c4 = Unknown()
+    c4.list_positions = lambda **kw: pag(_Pos('0xaa'))
+    try:
+        live.merge_complete_sets(c4, {})
+    except RuntimeError:
+        pass
+    else:
+        raise AssertionError('unknown merge failure must block placement')
+    print("merge blocks on unknown failure   : OK")
 
 
 def test_merge_reuses_empty_mergeable_listing():
@@ -699,7 +741,7 @@ def test_redeem_reuses_settlement_groups():
             raise AssertionError('redeem should reuse the settlement snapshot')
 
         def redeem_positions(self, *, condition_id):
-            return type('Handle', (), {'transaction_hash': '0xredeem'})()
+            return ConfirmedHandle()
 
     groups = {'0xc': dict(payout=5.0, cost=4.0, rows=[])}
     assert live.redeem_resolved(C(), dry=False, groups=groups) == 1
@@ -729,7 +771,7 @@ def test_redeem_cancel_first_verifies_before_burning_positions():
 
         def redeem_positions(self, *, condition_id):
             self.redeemed.append(condition_id)
-            return 'handle'
+            return ConfirmedHandle()
 
     groups = {'0xc': dict(payout=5.0, cost=4.0, rows=[])}
     bad = C(False)
@@ -966,7 +1008,7 @@ def test_redeem_dedupes_by_condition():
             return pag()
         def redeem_positions(self, condition_id):
             self.calls.append(('redeem', condition_id))
-            return 'handle'
+            return ConfirmedHandle()
 
     c = C()
     assert live.redeem_resolved(c) == 2, c.calls
@@ -1729,7 +1771,8 @@ def test_run_cycle():
                        dict(condition_id=cond, asset_id='TN', outcome='No',
                             current_size=10, avg_price=0.66))
         def redeem_positions(self, *, condition_id=None, **kw):
-            self.calls.append(('redeem', condition_id)); return 'Handle'
+            self.calls.append(('redeem', condition_id))
+            return ConfirmedHandle()
 
     try:
         c = C()

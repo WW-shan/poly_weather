@@ -2285,19 +2285,36 @@ def _is_ambiguous_tx_error(exc):
     """Whether an exception may conceal an already-submitted transaction."""
     try:
         from polymarket.errors import (
-            ConnectionLostError, RequestRejectedError, TimeoutError as SdkTimeoutError,
-            TransportError, UnexpectedResponseError,
+            AutoCancelDailyLimitError, CancelledSigningError,
+            ConnectionLostError, InsufficientAllowanceError,
+            InsufficientLiquidityError, RateLimitError, RequestRejectedError,
+            SigningError, TimeoutError as SdkTimeoutError, TransportError,
+            TransactionFailedError, UnexpectedResponseError, UserInputError,
         )
     except ImportError:
-        return False
+        # An unknown SDK may have submitted the transaction before raising.
+        # Without its exception taxonomy there is no safe basis for retrying.
+        return True
     if isinstance(exc, (TransportError, ConnectionLostError,
                         UnexpectedResponseError, SdkTimeoutError,
                         TimeoutError, OSError)):
         return True
+    if isinstance(exc, TransactionFailedError):
+        # A terminal on-chain revert is handled separately and will not appear
+        # in activity.
+        return False
+    if isinstance(exc, (UserInputError, SigningError, CancelledSigningError,
+                        InsufficientAllowanceError,
+                        InsufficientLiquidityError, RateLimitError,
+                        AutoCancelDailyLimitError)):
+        # These are rejected before a transaction can be broadcast.
+        return False
     if isinstance(exc, RequestRejectedError):
         status = int(getattr(exc, 'status', 0) or 0)
         return status in (408, 409) or status >= 500
-    return False
+    # Never guess that an unclassified exception happened before submission.
+    # A false "failed" record permits a retry and can double a merge/redeem.
+    return True
 
 
 def _record_tx_submission_error(ledger, kind, condition_id, amount, exc,
@@ -2325,6 +2342,14 @@ def _record_tx_event(ledger, kind, condition_id, handle, cycle, amount=None,
             extra=dict(extra or {}, handle=repr(handle)))
     wait = getattr(handle, 'wait', None)
     if not callable(wait):
+        if ledger is not None:
+            ledger.record_transaction(
+                kind + '_pending', condition_id=condition_id,
+                tx_hash=submitted, amount=amount, cycle=cycle,
+                error='transaction handle cannot be awaited',
+                extra=extra)
+        print(f'{kind} pending {str(condition_id)[:14]}: '
+              'transaction handle has no wait()')
         return submitted, False
     try:
         outcome = wait()
@@ -2344,6 +2369,16 @@ def _record_tx_event(ledger, kind, condition_id, handle, cycle, amount=None,
               type(exc).__name__, str(exc)[:140])
         return submitted, False
     confirmed = _tx_hash(outcome) or submitted
+    if not confirmed:
+        if ledger is not None:
+            ledger.record_transaction(
+                kind + '_pending', condition_id=condition_id,
+                tx_hash=submitted, amount=amount, cycle=cycle,
+                error='terminal outcome has no transaction hash',
+                extra=extra)
+        print(f'{kind} pending {str(condition_id)[:14]}: '
+              'terminal outcome has no transaction hash')
+        return submitted, False
     event_amount = amount
     event_extra = dict(extra or {})
     actual = _activity_amount_for_tx(
@@ -2460,12 +2495,12 @@ def merge_complete_sets(client, inv=None, cancel_first=False, ledger=None,
             h = client.merge_multiple_positions(
                 positions=[{"condition_id": cond, "amount": "max"}])
             print(f"merge {cond[:14]} -> tx {getattr(h, 'transaction_hash', h)}")
-            waitable = callable(getattr(h, 'wait', None))
             _tx, confirmed = _record_tx_event(
                 ledger, 'merge', cond, h, cycle, expected, extra=merge_meta,
                 client=client)
-            if waitable and not confirmed:
+            if not confirmed:
                 pending_cond = cond
+                break
             n += 1
         except Exception as e:
             print(f"merge error {cond[:14]}:", type(e).__name__, str(e)[:160])
@@ -2779,8 +2814,11 @@ def redeem_resolved(client, user=None, dry=False, ledger=None, cycle=None,
         try:
             h = client.redeem_positions(condition_id=cond)
             print(f"redeem {cond[:14]} -> tx {getattr(h, 'transaction_hash', h)}")
-            _record_tx_event(ledger, 'redeem', cond, h, cycle, _v,
-                             client=client)
+            _tx, confirmed = _record_tx_event(
+                ledger, 'redeem', cond, h, cycle, _v, client=client)
+            if not confirmed:
+                ambiguous_cond = cond
+                break
             n += 1
         except Exception as e:
             print(f"redeem error {cond[:14]}:", type(e).__name__, str(e)[:160])
@@ -3112,17 +3150,22 @@ def flatten_positions(client, conditions=None, tokens=None, dry=True,
                 asset_id=token, side='SELL', shares=sell_size,
                 min_price=str(floor), order_type=order_type)
         except Exception as exc:
+            ambiguous = _record_tx_submission_error(
+                ledger, 'sell', cond, sell_size, exc, cycle,
+                extra=dict(asset_id=token, order_type=order_type,
+                           min_price=floor, position_size=size))
+            state = 'outcome unknown' if ambiguous else 'failed'
             result['ok'] = False
             result['errors'].append(
-                f'sell {token[:12]} failed: {type(exc).__name__}: {exc}')
-            if ledger is not None:
-                ledger.record_transaction('sell_failed', condition_id=cond,
-                                          amount=sell_size, cycle=cycle,
-                                          error=f'{type(exc).__name__}: {exc}')
-            if not _cancel_ambiguous_batch(
-                    client, [token], ledger=ledger, cycle=cycle):
-                result['errors'].append(
-                    f'sell {token[:12]} ambiguous-order cleanup was not confirmed')
+                f'sell {token[:12]} {state}: {type(exc).__name__}: {exc}')
+            if ambiguous:
+                result.setdefault('pending', []).append(dict(
+                    condition_id=cond, asset_id=token, size=sell_size,
+                    error=f'{type(exc).__name__}: {exc}'))
+                if not _cancel_ambiguous_batch(
+                        client, [token], ledger=ledger, cycle=cycle):
+                    result['errors'].append(
+                        f'sell {token[:12]} ambiguous-order cleanup was not confirmed')
             continue
         if ledger is not None:
             ledger.record_order_result(intent, response, cycle=cycle)
@@ -3160,13 +3203,17 @@ def flatten_positions(client, conditions=None, tokens=None, dry=True,
                                                   extra=entry)
             except Exception as exc:
                 entry['settlement_error'] = f'{type(exc).__name__}: {exc}'
+                terminal = _is_terminal_tx_error(exc)
+                entry['settlement_terminal'] = terminal
                 result['ok'] = False
                 result['errors'].append(
-                    f'sell {token[:12]} settlement is not confirmed: '
+                    f'sell {token[:12]} settlement '
+                    f'{"failed" if terminal else "is not confirmed"}: '
                     f'{entry["settlement_error"]}')
                 if ledger is not None:
                     ledger.record_transaction(
-                        'sell_settlement_pending', condition_id=cond,
+                        ('sell_settlement_failed' if terminal
+                         else 'sell_settlement_pending'), condition_id=cond,
                         amount=sell_size, cycle=cycle,
                         error=entry['settlement_error'], extra=entry)
         elif trade_ids:

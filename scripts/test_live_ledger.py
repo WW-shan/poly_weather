@@ -808,7 +808,64 @@ def test_flatten_cleans_up_a_sell_whose_submission_outcome_is_unknown():
         assert not client.open_orders
         assert any(call[0] == 'cancel' and 'ambiguous-sell' in call[1]
                    for call in client.calls)
+        assert ledger.events('sell_pending')
+        assert not ledger.events('sell_failed')
+        assert result['pending'][0]['asset_id'] == 'T1'
+        assert any('outcome unknown' in error for error in result['errors'])
+
+
+def test_flatten_records_a_pre_submit_sell_rejection_as_failed():
+    from polymarket.errors import InsufficientLiquidityError
+
+    class RejectedSellClient(_FlattenClient):
+        def place_market_order(self, **kw):
+            self.calls.append(('sell', kw))
+            raise InsufficientLiquidityError('no executable bid')
+
+    with tempfile.TemporaryDirectory() as td:
+        ledger = ll.LiveLedger(os.path.join(td, 'ledger.jsonl'),
+                               wallet='0xw', profile='p')
+        positions = [dict(asset_id='T1', condition_id='0xc', outcome='No',
+                          current_size=10, avg_price=0.8)]
+        client = RejectedSellClient(positions)
+
+        result = live.flatten_positions(
+            client, conditions=['0xc'], dry=False, slippage=0.02,
+            ledger=ledger, cycle=1)
+
+        assert result['ok'] is False
         assert ledger.events('sell_failed')
+        assert not ledger.events('sell_pending')
+        assert not any(call[0] == 'cancel' for call in client.calls[1:])
+
+
+def test_flatten_records_a_terminal_sell_settlement_failure():
+    from polymarket.errors import TransactionFailedError
+
+    class TerminalSettlementClient(_FlattenClient):
+        def wait_for_order_fill_settlement(self, order, *, timeout_s=60.0):
+            raise TransactionFailedError('on-chain settlement reverted')
+
+        def list_account_trades(self):
+            return [dict(id='tr1', asset_id='T1', condition_id='0xc',
+                         side='SELL', price='0.79', size='10',
+                         matched_at=2000, status='FAILED')]
+
+    with tempfile.TemporaryDirectory() as td:
+        ledger = ll.LiveLedger(os.path.join(td, 'ledger.jsonl'),
+                               wallet='0xw', profile='p')
+        positions = [dict(asset_id='T1', condition_id='0xc', outcome='No',
+                          current_size=10, avg_price=0.8)]
+        client = TerminalSettlementClient(positions)
+
+        result = live.flatten_positions(
+            client, conditions=['0xc'], dry=False, slippage=0.02,
+            ledger=ledger, cycle=1)
+
+        assert result['ok'] is False
+        assert ledger.events('sell_settlement_failed')
+        assert not ledger.events('sell_settlement_pending')
+        assert ledger.events('trade_failed')
 
 
 def test_flatten_aggregates_duplicate_position_rows_before_selling():
@@ -1060,9 +1117,10 @@ def test_redeem_lost_retries_after_failure_and_skips_confirmed():
                 return []
 
             def redeem_positions(self, *, condition_id):
+                from polymarket.errors import InsufficientAllowanceError
                 self.attempts += 1
                 if self.attempts == 1:
-                    raise RuntimeError('temporary rpc failure')
+                    raise InsufficientAllowanceError('missing allowance')
                 self.held.clear()
                 return _Handle('0xlost-redeem')
 
@@ -1555,9 +1613,11 @@ def test_ambiguous_redeem_submission_is_pending_not_failed():
 
 def test_tx_submission_error_classification_is_conservative():
     from polymarket.errors import (
-        RequestRejectedError, TransportError, UserInputError,
+        InsufficientAllowanceError, RequestRejectedError, TransportError,
+        UserInputError,
     )
     assert live._is_ambiguous_tx_error(TransportError('lost'))
+    assert live._is_ambiguous_tx_error(RuntimeError('post-processing failed'))
     assert live._is_ambiguous_tx_error(
         RequestRejectedError('server', status=503))
     assert live._is_ambiguous_tx_error(
@@ -1565,6 +1625,8 @@ def test_tx_submission_error_classification_is_conservative():
     assert not live._is_ambiguous_tx_error(
         RequestRejectedError('bad request', status=400))
     assert not live._is_ambiguous_tx_error(UserInputError('bad input'))
+    assert not live._is_ambiguous_tx_error(
+        InsufficientAllowanceError('missing allowance'))
 
 
 def test_record_tx_event_classifies_terminal_revert_as_failed():
