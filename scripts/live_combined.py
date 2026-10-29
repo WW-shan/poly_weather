@@ -642,12 +642,35 @@ def run_cycle(client, live_mode, st, ctx=None, loader=None, cfg=None,
                      if cond}
     accounting_block = bool(st.get('_settlement_read_failed', False))
     cooldown = int(st.pop('_pending_recovery_cooldown', 0) or 0)
-    pending_before = (live_ledger.pending_transactions(ledger)
-                      if ledger is not None else [])
+    pending_read_failed = False
+    try:
+        pending_before = (live_ledger.pending_transactions(ledger)
+                          if ledger is not None else [])
+    except Exception as exc:
+        pending_before = []
+        pending_read_failed = True
+        print('  pending transaction state read failed:',
+              type(exc).__name__, str(exc)[:120], flush=True)
     pending = list(pending_before)
+    if pending_read_failed:
+        pending_block = True
+        pending_reason = 'pending transaction state is unknown'
     if pending_before and live_mode:
-        live.reconcile_pending_transactions(client, ledger, cycle=st['cycle'])
-        pending = live_ledger.pending_transactions(ledger)
+        try:
+            live.reconcile_pending_transactions(
+                client, ledger, cycle=st['cycle'])
+        except Exception as exc:
+            # Recovery evidence is best-effort here.  Never let a ledger write
+            # failure skip the fill-protection pass below; keep the pending
+            # block and let the next cycle retry.
+            print('  pending transaction recovery failed:',
+                  type(exc).__name__, str(exc)[:120], flush=True)
+        try:
+            pending = live_ledger.pending_transactions(ledger)
+        except Exception as exc:
+            pending = list(pending_before)
+            print('  pending transaction re-read failed:',
+                  type(exc).__name__, str(exc)[:120], flush=True)
         if not pending:
             st['_pending_recovery_cooldown'] = 1
     if pending_before or pending:
@@ -657,24 +680,36 @@ def run_cycle(client, live_mode, st, ctx=None, loader=None, cfg=None,
               f'transaction(s) are not confirmed (recovered this cycle: '
               f'{len(pending_before) - len(pending)})', flush=True)
         if ledger is not None:
-            ledger.append('pending_transaction_guard',
-                          dict(pending=pending,
-                               recovered=len(pending_before) - len(pending)),
-                          cycle=st['cycle'])
+            try:
+                ledger.append('pending_transaction_guard',
+                              dict(pending=pending,
+                                   recovered=len(pending_before) - len(pending)),
+                              cycle=st['cycle'])
+            except Exception as exc:
+                print('  pending transaction guard ledger append failed:',
+                      type(exc).__name__, str(exc)[:120], flush=True)
     elif cooldown > 0:
         pending_block = True
         pending_reason = 'pending transaction recovery cooldown'
         print('  placement skipped: one-cycle recovery cooldown', flush=True)
         if ledger is not None:
-            ledger.append('pending_transaction_guard',
-                          dict(pending=[], recovered=0, cooldown=cooldown),
-                          cycle=st['cycle'])
+            try:
+                ledger.append('pending_transaction_guard',
+                              dict(pending=[], recovered=0, cooldown=cooldown),
+                              cycle=st['cycle'])
+            except Exception as exc:
+                print('  cooldown guard ledger append failed:',
+                      type(exc).__name__, str(exc)[:120], flush=True)
     elif accounting_block:
         pending_block = True
         pending_reason = 'previous settlement read failed'
         print('  placement skipped: previous settlement read failed', flush=True)
         if ledger is not None:
-            ledger.append('settlement_read_guard', cycle=st['cycle'])
+            try:
+                ledger.append('settlement_read_guard', cycle=st['cycle'])
+            except Exception as exc:
+                print('  settlement-read guard ledger append failed:',
+                      type(exc).__name__, str(exc)[:120], flush=True)
 
     signals = _merge_fill_signals(st.get('_unconfirmed_fill_signals'),
                                   fill_signals)
@@ -690,18 +725,31 @@ def run_cycle(client, live_mode, st, ctx=None, loader=None, cfg=None,
             pending_reason = 'unconfirmed fill event'
         print(f'  fill signal guard: {len(signals)} event(s) await REST '
               'confirmation; placement blocked', flush=True)
+        guard_ledger_ok = True
         if ledger is not None:
-            ledger.append(
-                'fill_signal_guard', dict(signals=signals), cycle=st['cycle'],
-                key=('fill_signal_guard', tuple(
-                    (s.get('kind'), s.get('signal_id'), s.get('asset_id'),
-                     s.get('side'), round(float(s.get('size') or 0), 8))
-                    for s in signals)))
+            try:
+                ledger.append(
+                    'fill_signal_guard', dict(signals=signals),
+                    cycle=st['cycle'],
+                    key=('fill_signal_guard', tuple(
+                        (s.get('kind'), s.get('signal_id'), s.get('asset_id'),
+                         s.get('side'), round(float(s.get('size') or 0), 8))
+                        for s in signals)))
+            except Exception as exc:
+                # The exchange cancel is the safety action.  A failed guard
+                # append must not skip it; protect first and keep placement
+                # blocked until REST resolves the signal.
+                guard_ledger_ok = False
+                print('  fill-signal guard ledger append failed:',
+                      type(exc).__name__, str(exc)[:120], flush=True)
         signal_protected = _protect_fill_signals(
             client, st, signals, ledger=ledger, cycle=st['cycle'])
         if not signal_protected:
             pending_block = True
             pending_reason = 'fill-signal protection not confirmed'
+        elif not guard_ledger_ok:
+            pending_block = True
+            pending_reason = 'fill-signal guard ledger write failed'
 
     cursor_before = float(st.get('last_trade_ts') or 0.0)
     batch = None
@@ -867,7 +915,9 @@ def run_cycle(client, live_mode, st, ctx=None, loader=None, cfg=None,
         inv = st.get('_dry_positions') or {}
         collateral_usd = None
 
+    merge_ran = False
     if do_merge and not pending_block:
+        merge_ran = True
         if live_mode:
             # Cancel pre-merge quotes before the on-chain merge.  The merge
             # transaction can take seconds; leaving completion orders resting
@@ -940,6 +990,67 @@ def run_cycle(client, live_mode, st, ctx=None, loader=None, cfg=None,
             ledger.append(
                 'merge_precancel_guard',
                 dict(events=len(precancel_failed)), cycle=st['cycle'])
+
+    # A merge/redeem wait can block this loop for several seconds (the SDK
+    # environment caps it, but it is still non-zero).  Re-run the authoritative
+    # fill pass after the merge and before the next placement, so a trade that
+    # arrived while the chain transaction was pending cannot leave an unsafe
+    # opposite quote resting through the next reconciliation window.
+    if live_mode and merge_ran and not pending_block:
+        try:
+            late_batch = live.process_fill_batch(
+                client, st, tok=tok, ledger=ledger, cycle=st['cycle'],
+                pair_cap=1.0 - float(cs.COMBINED_CFG.get('min_edge', 0.02)),
+                positions=inv, commit=False)
+        except Exception as exc:
+            pending_block = True
+            pending_reason = 'post-merge fill detection failed'
+            print('  placement skipped: post-merge fill detection failed:',
+                  type(exc).__name__, str(exc)[:120], flush=True)
+            if ledger is not None:
+                ledger.append(
+                    'post_merge_fill_guard',
+                    dict(error=f'{type(exc).__name__}: {exc}'),
+                    cycle=st['cycle'])
+        else:
+            if not late_batch.get('protected'):
+                pending_block = True
+                pending_reason = 'post-merge protective cancel not confirmed'
+            if late_batch.get('pending'):
+                pending_block = True
+                pending_reason = 'post-merge fill is not CONFIRMED'
+                if ledger is not None:
+                    ledger.append(
+                        'post_merge_fill_guard',
+                        dict(pending=len(late_batch['pending']),
+                             trade_keys=[list(live._trade_key(trade))
+                                         for trade in late_batch['pending']]),
+                        cycle=st['cycle'])
+            late_fills = list(late_batch.get('fills') or ())
+            if late_fills and not pending_block:
+                rows = live.fetch_positions(
+                    client, user=live._funder(client), tokens=scope)
+                reflected, mismatches = live.fills_reflected_in_positions(
+                    ledger, late_fills, rows, snapshot=prior_snapshot)
+                if not reflected:
+                    pending_block = True
+                    pending_reason = ('post-merge fill not reflected in '
+                                      'wallet positions')
+                    print('  placement skipped: post-merge fill is not yet '
+                          'visible in wallet positions', flush=True)
+                    if ledger is not None:
+                        ledger.append(
+                            'post_merge_fill_guard',
+                            dict(mismatches=mismatches[:20]),
+                            cycle=st['cycle'])
+                else:
+                    live.commit_fill_cursor(st)
+                    inv = live.inventory_from_positions(rows, tokens=scope)
+                    _raw_balance, collateral_usd = live.fetch_collateral(client)
+                    if ledger is not None:
+                        ledger.record_position_snapshot(
+                            rows, cycle=st['cycle'], phase='post_late_fill',
+                            collateral_usd=collateral_usd)
 
     if live_mode and not pending_block:
         # Use one authoritative order snapshot for both the cash reservation
@@ -1497,13 +1608,22 @@ def _remaining_fill_signals(signals, batch):
             by_id[trade_id] = by_id.get(trade_id, 0.0) + size
         if taker_id:
             by_id[taker_id] = by_id.get(taker_id, 0.0) + size
-        for maker in (live._g(trade, 'maker_orders', default=()) or ()):
+        maker_orders = live._g(trade, 'maker_orders', default=()) or ()
+        for maker in maker_orders:
             oid = live._text_value(live._g(maker, 'order_id', 'id',
                                            default=''))
             amount = live._num(live._g(maker, 'matched_amount', 'size',
                                        default=size))
             if oid:
                 by_id[oid] = by_id.get(oid, 0.0) + amount
+        if not maker_orders:
+            # ``attribute_own_fill`` returns the own-slice size but not the
+            # raw maker rows.  Keep the attributed maker order ids available
+            # so an order-level websocket signal can be cleared by REST.
+            for oid in (live._g(trade, 'maker_order_ids', default=()) or ()):
+                oid = live._text_value(oid)
+                if oid:
+                    by_id[oid] = by_id.get(oid, 0.0) + size
 
     for trade in ((batch or {}).get('fills', [])
                   + (batch or {}).get('pending', [])):

@@ -5,7 +5,7 @@
 # goes through the official `polymarket-client` SDK instead.
 
 # Official Polymarket SDK (CTF Exchange v2: signing, posting, merge, redeem)
-polymarket-client>=0.14,<1
+polymarket-client==0.14.0
 
 # EIP-712 signing + keccak (scripts/ctf.py, scripts/exchange_v2.py)
 eth-account>=0.13,<1

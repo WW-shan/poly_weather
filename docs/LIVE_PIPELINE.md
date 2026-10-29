@@ -15,6 +15,11 @@ orders are disabled by default and require all operator gates below.
 - official SDK batch submission (15 signed orders per HTTP request) with a
   single-order allowance-recovery fallback only for safe `not_enough_balance`
   rejections;
+- an order accepted by the exchange is never treated as absent merely because
+  the local ledger could not persist its result.  The desk cancels that exact
+  `order_id`, verifies it left the open-order view across the settle window,
+  and falls back to a token-scoped cleanup only if the exact-id cancel cannot
+  be proven.  The cycle still fails closed even when cleanup succeeds;
 - protective cancellation of the opposite leg when a trade is detected;
 - if the token-wide protective cancel fails, cancel all managed orders and
   verify the result before advancing the fill cursor; otherwise the cursor is
@@ -27,11 +32,22 @@ orders are disabled by default and require all operator gates below.
   token-scoped cleanup cancel even when the `order_batch_error` ledger append
   fails.  The same cleanup applies to the single-order fallback and the
   allowance-retry path.  If cleanup or its ledger evidence cannot be confirmed,
-  the cycle fails closed instead of retrying and risking a duplicate order;
+  the cycle fails closed instead of retrying and risking a duplicate order.
+  Because open-order visibility can lag the POST response, the cleanup checks
+  a short settle window (up to about two seconds) before concluding that no
+  accepted order exists, then rechecks after cancellation;
 - confirmed-fill detection from the account-trades feed;
 - the account-trades poll uses the official Unix-timestamp `after` filter from
   the oldest non-terminal cursor; pending rows hold that cursor back, so
   out-of-order confirmations are not lost as history grows;
+- the ledger is also a cursor floor for a pending trade that disappears from
+  one account-trades poll.  Its normalized row is replayed idempotently, its
+  opposite quote is protected again, and placement stays blocked until the
+  feed shows `CONFIRMED` or `FAILED`;
+- pre-fill guard writes and the pending-transaction read are not allowed to
+  skip the authoritative fill pass.  A failed guard append or unknown pending
+  state keeps the block in memory, prints the failure, and still runs fill
+  detection and protective cancellation before the cycle exits;
 - maker fills are attributed to this wallet's own `maker_orders` slice before
   token scoping or ledger booking.  On a maker row the top-level `size`,
   `side`, `asset_id` and `outcome` describe the taker; the owned economic fill
@@ -57,10 +73,17 @@ orders are disabled by default and require all operator gates below.
   immediately, then waits for the REST account-trade row to cover that exact
   order/trade id before clearing the guard.  A websocket event never books P&L;
   if REST never confirms it, the desk stays blocked instead of guessing;
+  a failure to append the `fill_signal_guard` ledger event does not skip the
+  protective cancel; the desk performs the cancel first, then stays blocked;
 - a pending `MATCHED`/`MINED` trade blocks new placement until it reaches
   `CONFIRMED`; opposite orders that would make the pair cost exceed
   `1 - min_edge` are cancelled immediately, while pair-cap-safe opposite orders
   may remain resting exactly as the paper `cap_ok` rule allows;
+- a protective cancel does not itself prove a pending trade is finished.  On
+  restart the fill cursor remains pinned at that pending trade until a later
+  `fill_confirmed` or `trade_failed` event exists; once the trade confirms, the
+  pending event no longer pins the cursor and the normal out-of-order recovery
+  path can book it;
 - a failed protective cancel blocks placement, merge and redeem for that cycle;
   the desk does not state-change while an unsafe opposite order may still rest;
 - after a confirmed fill, the desk verifies the fill is visible in the current
@@ -72,6 +95,14 @@ orders are disabled by default and require all operator gates below.
   results;
 - restart recovery of the trade cursor and idempotent fill booking;
 - merge complete sets before new quoting, with pre-merge cancellation;
+- on-chain relayer waits are bounded to 15 seconds instead of the SDK default
+  of 200 seconds (`100 x 2s`).  A slower merge/redeem remains a pending ledger
+  event, blocks new placement, and is recovered from wallet activity on a
+  later cycle rather than freezing fill protection for minutes;
+- after a merge attempt and before the next placement, the authoritative
+  account-trades pass runs again.  A fill that arrived while the chain
+  transaction was pending therefore gets its protective opposite-leg cancel
+  and wallet-position reflection check before any new quote is sent;
 - condition-wide pre-cancel for merge, redeem and flatten is not considered
   confirmed unless both the exchange cancel and its ledger request/result are
   durable.  A confirmed exchange cancel with a failed ledger write blocks the
@@ -192,7 +223,7 @@ The 1K profile is `cap1000_atcap3c` and its paper state is
 `data/shadow_combined_cap1000_q25_low20_atcap3c_8095`.
 
 Live mode (loop or single cycle) requires the official
-`polymarket-client>=0.14`; 0.13 lacks the order-heartbeat endpoint and is
+`polymarket-client==0.14.0`; 0.13 lacks the order-heartbeat endpoint and is
 refused by the deployment preflight.
 
 ## Read-only checks

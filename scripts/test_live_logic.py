@@ -470,6 +470,147 @@ def test_reconcile_batches_signed_orders_at_sdk_limit():
     print('batched order submission (15 per request): OK')
 
 
+def test_accepted_batch_order_is_cancelled_when_result_ledger_write_fails(
+        tmp_path, monkeypatch):
+    """An accepted order must not outlive a failed durable result append."""
+    import live_ledger
+    monkeypatch.setattr(live.time, 'sleep', lambda _seconds: None)
+
+    class C(FakeClient):
+        def __init__(self):
+            super().__init__(open_orders=[
+                Order('T1', 0.55, id='unrelated'),
+            ])
+
+        def create_limit_order(self, **kw):
+            return ('signed', kw)
+
+        def post_orders(self, orders):
+            self.open_orders.append(Order('T1', 0.40, id='accepted-1'))
+            return [type('AcceptedOrder', (),
+                         {'ok': True, 'order_id': 'accepted-1'})()]
+
+    class BadResultLedger(live_ledger.LiveLedger):
+        def record_order_result(self, intent, response, *, cycle=None):
+            raise OSError('ledger disk full')
+
+    client = C()
+    ledger = BadResultLedger(tmp_path / 'ledger.jsonl', wallet='0xw',
+                             profile='p')
+    intent = dict(cond='0xc', leg='yes', token='T1', price=0.40, size=5.0)
+
+    try:
+        live._place_order_intents(
+            client, [(intent, 5.0)], ledger=ledger, cycle=1)
+    except RuntimeError as exc:
+        assert 'durably recorded' in str(exc)
+    else:
+        raise AssertionError('accepted order without a result record was accepted')
+
+    visible = {str(order.id) for order in client.open_orders}
+    assert 'accepted-1' not in visible, visible
+    assert 'unrelated' in visible, visible
+    assert ('cancel_orders', ['accepted-1']) in client.calls, client.calls
+    assert ledger.events('cancel_requested')
+    assert ledger.events('cancel_result')
+
+
+def test_accepted_order_falls_back_to_token_cleanup_when_exact_cancel_fails(
+        tmp_path, monkeypatch):
+    import live_ledger
+    monkeypatch.setattr(live.time, 'sleep', lambda _seconds: None)
+
+    class C(FakeClient):
+        def __init__(self):
+            super().__init__()
+            self.cancel_calls = 0
+
+        def create_limit_order(self, **kw):
+            return ('signed', kw)
+
+        def post_orders(self, orders):
+            self.open_orders.append(Order('T1', 0.40, id='accepted-1'))
+            return [type('AcceptedOrder', (),
+                         {'ok': True, 'order_id': 'accepted-1'})()]
+
+        def cancel_orders(self, *, order_ids):
+            self.calls.append(('cancel_orders', list(order_ids)))
+            self.cancel_calls += 1
+            if self.cancel_calls == 1:
+                raise RuntimeError('exact-id cancel unavailable')
+            wanted = {str(x) for x in order_ids}
+            self.open_orders = [o for o in self.open_orders
+                                if str(o.id) not in wanted]
+            return {'canceled': tuple(order_ids), 'not_canceled': {}}
+
+    class BadResultLedger(live_ledger.LiveLedger):
+        def record_order_result(self, intent, response, *, cycle=None):
+            raise OSError('ledger disk full')
+
+    client = C()
+    ledger = BadResultLedger(tmp_path / 'ledger.jsonl', wallet='0xw',
+                             profile='p')
+    intent = dict(cond='0xc', leg='yes', token='T1', price=0.40, size=5.0)
+
+    try:
+        live._place_order_intents(
+            client, [(intent, 5.0)], ledger=ledger, cycle=1)
+    except RuntimeError as exc:
+        assert 'cleanup confirmed' in str(exc)
+    else:
+        raise AssertionError('accepted order survived a failed result append')
+
+    assert client.open_orders == [], client.open_orders
+    assert ('cancel_orders', ['accepted-1']) in client.calls, client.calls
+    assert any(call[0] == 'cancel_orders' and 'accepted-1' in call[1]
+               for call in client.calls[1:]), client.calls
+
+
+def test_accepted_order_cleanup_needs_visible_evidence_after_exact_failure(
+        tmp_path, monkeypatch):
+    import live_ledger
+    monkeypatch.setattr(live.time, 'sleep', lambda _seconds: None)
+
+    class C(FakeClient):
+        def __init__(self):
+            super().__init__(open_orders=[Order('T1', 0.55, id='unrelated')])
+            self.cancel_calls = 0
+
+        def create_limit_order(self, **kw):
+            return ('signed', kw)
+
+        def post_orders(self, orders):
+            return [type('AcceptedOrder', (),
+                         {'ok': True, 'order_id': 'accepted-1'})()]
+
+        def cancel_orders(self, *, order_ids):
+            self.cancel_calls += 1
+            if 'accepted-1' in order_ids:
+                raise RuntimeError('cancel endpoint unavailable')
+            wanted = {str(x) for x in order_ids}
+            self.open_orders = [o for o in self.open_orders
+                                if str(o.id) not in wanted]
+            return dict(canceled=tuple(order_ids), not_canceled={})
+
+    class BadResultLedger(live_ledger.LiveLedger):
+        def record_order_result(self, intent, response, *, cycle=None):
+            raise OSError('ledger disk full')
+
+    client = C()
+    ledger = BadResultLedger(tmp_path / 'ledger.jsonl', wallet='0xw',
+                             profile='p')
+    intent = dict(cond='0xc', leg='yes', token='T1', price=0.40, size=5.0)
+
+    try:
+        live._place_order_intents(
+            client, [(intent, 5.0)], ledger=ledger, cycle=1)
+    except RuntimeError as exc:
+        assert 'cleanup was not confirmed' in str(exc), exc
+    else:
+        raise AssertionError('missing cleanup evidence was treated as success')
+    assert client.cancel_calls == 1, client.cancel_calls
+
+
 def test_shutdown_cancel_is_scoped_to_managed_tokens():
     class C(FakeClient):
         def __init__(self):
@@ -483,6 +624,41 @@ def test_shutdown_cancel_is_scoped_to_managed_tokens():
         c, {'OURS'}, reason='shutdown_cancel')
     assert (n, confirmed) == (1, True)
     assert ('cancel_orders', ['our1']) in c.calls, c.calls
+
+
+def test_ambiguous_batch_waits_for_delayed_order_visibility():
+    class DelayedVisibility:
+        def __init__(self):
+            self.reads = 0
+            self.orders = []
+            self.cancelled = []
+
+        def list_open_orders(self):
+            self.reads += 1
+            if self.reads == 3:
+                self.orders = [Order('T1', 0.4, id='late')]
+            return list(self.orders)
+
+        def cancel_orders(self, *, order_ids):
+            self.cancelled.append(list(order_ids))
+            wanted = {str(x) for x in order_ids}
+            self.orders = [o for o in self.orders if str(o.id) not in wanted]
+            return dict(canceled=tuple(order_ids), not_canceled={})
+
+    client = DelayedVisibility()
+    assert live._cancel_ambiguous_batch(
+        client, {'T1'}, sleep_fn=lambda _delay: None) is True
+    assert client.cancelled == [['late']], client.cancelled
+    assert client.orders == []
+
+
+def test_ambiguous_cleanup_fails_closed_when_order_listing_is_unknown():
+    class UnknownListing:
+        def list_open_orders(self):
+            return None
+
+    assert live._cancel_ambiguous_batch(
+        UnknownListing(), {'T1'}, sleep_fn=lambda _delay: None) is False
 
 
 def test_cancel_still_runs_when_ledger_writes_fail():
@@ -644,6 +820,24 @@ def test_official_sdk_models_parse_with_live_helpers():
     assert live._remaining(order) == 7.0
     assert live._order_key(order) == ('1', 0.5)
     print('official SDK 0.14 models parse    : OK')
+
+
+def test_live_environment_caps_onchain_wait_below_one_cycle():
+    from polymarket._internal.environment import get_environment_config
+    from polymarket.environments import PRODUCTION
+
+    env = live.live_environment()
+    cfg = get_environment_config(env)
+    production = get_environment_config(PRODUCTION)
+
+    wait_s = (cfg.relayer_max_polls * cfg.relayer_poll_frequency_ms) / 1000.0
+    assert wait_s <= live.LIVE_TX_MAX_WAIT_S + 1e-9, wait_s
+    assert wait_s < 30.0, wait_s
+    assert cfg.chain_id == production.chain_id == 137
+    assert cfg.clob_url == production.clob_url
+    assert cfg.relayer_url == production.relayer_url
+    print('live SDK on-chain wait capped     : OK')
+
 
 def test_merge():
     c = FakeClient()
@@ -1537,6 +1731,24 @@ def test_fill_detection_ignores_pending_and_failed_trades():
     assert [t.asset_id for t in got] == ['B'], got
     assert st['last_trade_ts'] == 300, st
     print("fill detection: pending/failed statuses: OK")
+
+
+def test_failed_maker_trade_without_maker_orders_is_terminal():
+    class C(FakeClient):
+        def list_account_trades(self):
+            return pag(dict(
+                id='failed-maker', condition_id='0xc', asset_id='T1',
+                trader_side='MAKER', side='SELL', price='0.80', size='20',
+                status='FAILED', matched_at=100, maker_orders=[]))
+
+    st = {'last_trade_ts': 0, 'seen_trade_keys': []}
+    fills, pending, failed = live.detect_new_fills(
+        C(), st, return_pending=True, return_failed=True)
+
+    assert fills == []
+    assert pending == []
+    assert [trade['id'] for trade in failed] == ['failed-maker']
+    assert st['last_trade_ts'] == 100
 
 
 def test_fill_detection_keeps_older_pending_behind_newer_confirmed():

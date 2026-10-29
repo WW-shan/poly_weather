@@ -713,13 +713,19 @@ class LiveLedger:
                     failed_keys.add(tuple(key))
         unprotected = [(key, ts) for key, ts, side in fills
                        if side != 'SELL' and key not in protected_keys]
+        confirmed_keys = {key for key, _ts, _side in fills}
         ledger_keys = [key for key, _ts, side in fills
                        if side == 'SELL' or key in protected_keys]
         protected_ts = [ts for key, ts, side in fills
                         if (side == 'SELL' or key in protected_keys) and ts > 0]
+        # A pending trade must hold the cursor even after its opposite quote
+        # has been protected.  Protection only prevents a new naked leg; it
+        # does not prove that the pending trade will never become CONFIRMED.
+        # Advancing past it here would make a later confirmation invisible to
+        # detect_new_fills() after a restart, losing the fill and its P&L.
         open_pending = [(key, ts) for key, ts in pending
-                        if key not in protected_keys
-                        and key not in failed_keys and ts > 0]
+                        if key not in failed_keys and key not in confirmed_keys
+                        and ts > 0]
         newest = 0.0
         baseline = self.latest('trade_baseline')
         baseline_keys = set()
@@ -836,6 +842,36 @@ def _pending_transactions(ledger, activity_txs=None):
 def pending_transactions(ledger, activity_txs=None):
     """Public read-only view of unconfirmed merge/redeem submissions."""
     return _pending_transactions(ledger, activity_txs)
+
+
+def open_pending_trades(ledger):
+    """Latest pending account-trade rows with no later terminal event.
+
+    The account-trades feed can omit a still-pending row for one poll.  The
+    ledger is the durable memory in that window: a pending trade must keep the
+    fill cursor pinned and placement blocked until a later CONFIRMED/FAILED row
+    is observed.  Returning the normalized event data lets the live layer
+    re-run its protective-cancel path idempotently.
+    """
+    pending = {}
+    confirmed = set()
+    failed = set()
+    for event in ledger.events():
+        data = event.get('data') or {}
+        key = data.get('trade_key')
+        if not isinstance(key, list) or len(key) < 2:
+            continue
+        key = tuple(key)
+        if event.get('kind') == 'trade_pending':
+            pending[key] = dict(data)
+        elif event.get('kind') == 'fill_confirmed':
+            confirmed.add(key)
+        elif event.get('kind') == 'trade_failed':
+            failed.add(key)
+    rows = [row for key, row in pending.items()
+            if key not in confirmed and key not in failed]
+    rows.sort(key=lambda row: _number(row.get('matched_at'), 0.0))
+    return rows
 
 
 def reconcile_pending_transactions(ledger, activities, *, cycle=None):

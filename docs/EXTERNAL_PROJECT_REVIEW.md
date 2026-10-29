@@ -118,6 +118,12 @@ strategy holds for hours, and an async chain worker would change paper/live
 ordering before real-wallet latency has been measured.  Revisit only after the
 real 1K test shows chain confirmation is blocking quote maintenance.
 
+Two concrete pieces were adopted without the async rewrite: the SDK relayer
+wait is capped at 15 seconds (the SDK default is 200 seconds), and the
+authoritative account-trades pass is repeated after a merge and before the
+next placement.  A fill during the chain wait therefore still gets its
+protective cancel and wallet-reflection check before a new quote is sent.
+
 ### Official CLOB v2 CLI and unified SDK
 
 [`Polymarket/polymarket-cli`](https://github.com/Polymarket/polymarket-cli),

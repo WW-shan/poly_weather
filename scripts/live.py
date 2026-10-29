@@ -48,6 +48,8 @@ import pmlib               # unique-tmp atomic JSON writes
 HOST = "https://clob.polymarket.com"
 DATA_API = "https://data-api.polymarket.com"
 PROXY = os.environ.get('PM_PROXY', 'socks5h://127.0.0.1:10808')
+LIVE_TX_POLL_S = 1.0
+LIVE_TX_MAX_WAIT_S = 15.0
 for _k in ('ALL_PROXY', 'all_proxy', 'HTTPS_PROXY', 'https_proxy'):
     os.environ.setdefault(_k, PROXY)
 
@@ -73,6 +75,37 @@ def _env_funder():
     """Accept the repo alias and the official SDK's deposit-wallet name."""
     return (os.environ.get('POLY_FUNDER')
             or os.environ.get('POLYMARKET_DEPOSIT_WALLET'))
+
+
+def live_environment():
+    """Production SDK environment with a bounded on-chain wait.
+
+    The SDK default is ``100 polls x 2s = 200s`` for a relayer transaction.
+    A merge/redeem in that window would stop the 30-second cycle from running
+    fill protection and quote maintenance.  Cap the wait at 15 seconds; a
+    slower transaction becomes a pending ledger event and is recovered from
+    wallet activity on a later cycle instead of being retried blindly.
+    """
+    from dataclasses import replace
+    try:
+        from polymarket._internal.environment import (
+            get_environment_config, with_environment_config,
+        )
+        from polymarket.environments import PRODUCTION
+    except ImportError as exc:
+        raise RuntimeError(
+            'installed polymarket-client does not expose the bounded relayer '
+            'environment needed by the live desk; install 0.14.0'
+        ) from exc
+
+    config = get_environment_config(PRODUCTION)
+    polls = max(1, int(round(LIVE_TX_MAX_WAIT_S / LIVE_TX_POLL_S)))
+    bounded = replace(
+        config,
+        relayer_max_polls=polls,
+        relayer_poll_frequency_ms=int(LIVE_TX_POLL_S * 1000),
+    )
+    return with_environment_config(PRODUCTION, config=bounded)
 
 
 def build_client(live, credentials=None):
@@ -106,6 +139,7 @@ def build_client(live, credentials=None):
     kwargs = dict(private_key=key, wallet=wallet)
     if credentials is not None:
         kwargs['credentials'] = credentials
+    kwargs['environment'] = live_environment()
     return SecureClient.create(**kwargs)
 
 
@@ -1024,6 +1058,18 @@ def detect_new_fills(client, st, advance=True, return_pending=False,
         if (status is not None and status not in (_FILL_CONFIRMED, _FILL_FAILED)
                 and status not in _FILL_PENDING):
             raise ValueError(f'unknown account trade status {status!r}')
+        if status == _FILL_FAILED:
+            # FAILED is terminal and never creates a position.  A failed maker
+            # row may omit maker_orders, so it must be handled before wallet
+            # attribution; otherwise one malformed failed row can pin the
+            # cursor indefinitely.
+            asset = str(_g(t, 'asset_id', 'asset', 'token_id', default='') or '')
+            if scope is not None and asset not in scope:
+                newest = max(newest, mt)
+                continue
+            newest = max(newest, mt)
+            failed.append(t)
+            continue
         # A maker row's top-level asset is the taker's token.  Attribute our
         # own slice before scoping; otherwise a mint match on the opposite
         # outcome can be mistaken for an unrelated manual trade.
@@ -1038,10 +1084,6 @@ def detect_new_fills(client, st, advance=True, return_pending=False,
             # unrelated manual trade pin our cursor or trigger a protective
             # cancel against a market we do not manage.
             newest = max(newest, mt)
-            continue
-        if status == _FILL_FAILED:
-            newest = max(newest, mt)
-            failed.append(t)
             continue
         if status in _FILL_PENDING:
             pending_ts.append(mt)
@@ -1114,6 +1156,29 @@ def process_fill_batch(client, st, tok=None, ledger=None, cycle=None,
         failed = []
     else:
         fills, pending, failed = detected, [], []
+    if ledger is not None:
+        import live_ledger
+        known = {tuple(_trade_key(trade))
+                 for trade in list(fills) + list(pending) + list(failed)}
+        for trade in live_ledger.open_pending_trades(ledger):
+            key = tuple(trade.get('trade_key') or ())
+            if key and key not in known:
+                pending.append(trade)
+                known.add(key)
+        if pending:
+            pending_ts = []
+            for trade in pending:
+                ts = _ts(_g(trade, 'matched_at', 'match_time', 'created_at',
+                            'timestamp'))
+                if ts > 0:
+                    pending_ts.append(float(ts))
+            if pending_ts:
+                floor = min(pending_ts)
+                if '_pending_ts' in st:
+                    st['_pending_ts'] = min(float(st['_pending_ts']), floor)
+                else:
+                    st['_pending_ts'] = min(
+                        float(st.get('last_trade_ts') or floor), floor)
     ledger_error = None
     if ledger is not None:
         for trade in pending:
@@ -1483,30 +1548,80 @@ def _meta_key(key):
 
 
 ORDER_BATCH_SIZE = 15
+AMBIGUOUS_ORDER_SETTLE_DELAYS = (0.0, 0.25, 0.5, 1.0)
 
 
-def _cancel_ambiguous_batch(client, tokens, ledger=None, cycle=None):
+def _ambiguous_visible_order_ids(client, tokens, *, delays=None, sleep_fn=None):
+    """Order ids visible on ``tokens`` over a short settle window.
+
+    Returns ``(ids, malformed)``.  ``malformed`` is True when an order on a
+    target token has no id, because that order cannot be cancelled safely.
+    A listing error is represented by ``ids=None`` and must fail closed.
+    """
+    wanted = {str(token) for token in (tokens or ()) if token}
+    if not wanted:
+        return [], False
+    sleep_fn = sleep_fn or time.sleep
+    for delay in delays or AMBIGUOUS_ORDER_SETTLE_DELAYS:
+        if delay > 0:
+            sleep_fn(delay)
+        try:
+            raw = client.list_open_orders()
+            if raw is None:
+                print('  ambiguous order visible check returned no listing')
+                return None, False
+            rows = sdk_items(raw)
+        except Exception as exc:
+            print('  ambiguous order visible check failed:',
+                  type(exc).__name__, str(exc)[:120])
+            return None, False
+        matching = [
+            row for row in rows
+            if str(_g(row, 'asset_id', 'token_id', default='')) in wanted
+        ]
+        if any(not _g(row, 'id', 'order_id', default=None) for row in matching):
+            return [], True
+        ids = [str(_g(row, 'id', 'order_id')) for row in matching
+               if _g(row, 'id', 'order_id', default=None)]
+        if ids:
+            return ids, False
+    return [], False
+
+
+def _cancel_ambiguous_batch(client, tokens, ledger=None, cycle=None, *,
+                            sleep_fn=None, require_visible=False,
+                            required_order_id=None):
     """Cancel orders on tokens whose batch response was lost.
 
     ``post_orders`` can time out after the exchange accepted some or all of the
     signed orders.  Waiting for the next open-order listing is unsafe when that
     listing lags: a retry could place a second copy.  Cancel and verify every
-    order visible on the affected tokens before returning control.
+    order visible on the affected tokens before returning control.  With
+    ``require_visible=True`` an empty token view is not accepted as proof that
+    a previously identified accepted order was cleaned up.  When
+    ``required_order_id`` is supplied, that exact id must be present in the
+    token view before the fallback may cancel and claim cleanup.
     """
     wanted = {str(token) for token in (tokens or ()) if token}
     if not wanted:
         return True
-    try:
-        rows = sdk_items(client.list_open_orders())
-    except Exception as exc:
-        print('  ambiguous batch cleanup: open-order listing failed:',
-              type(exc).__name__, str(exc)[:120])
+    ids, malformed = _ambiguous_visible_order_ids(
+        client, wanted, sleep_fn=sleep_fn)
+    if ids is None:
+        print('  ambiguous batch cleanup: open-order listing failed')
         return False
-    ids = [str(_g(o, 'id', 'order_id')) for o in rows
-           if str(_g(o, 'asset_id', 'token_id', default='')) in wanted
-           and _g(o, 'id', 'order_id')]
+    if malformed:
+        print('  ambiguous batch cleanup: an order on the target token has no id')
+        return False
     if not ids:
-        return True
+        # An exact-id cleanup that failed must find the accepted order in the
+        # token view before we can call cleanup proven.  A plain ambiguous
+        # submit may legitimately have produced no order, so its caller can
+        # still use the bounded settle window as the absence proof.
+        return not (require_visible or required_order_id)
+    if required_order_id is not None and str(required_order_id) not in ids:
+        print('  ambiguous batch cleanup: accepted order id is not visible')
+        return False
     ledger_ok = True
     if ledger is not None:
         try:
@@ -1535,12 +1650,13 @@ def _cancel_ambiguous_batch(client, tokens, ledger=None, cycle=None):
         print('  ambiguous batch cleanup: cancel not confirmed:',
               len(fails), 'failure(s),', n, 'canceled')
         return False
-    try:
-        remaining = [o for o in sdk_items(client.list_open_orders())
-                     if str(_g(o, 'id', 'order_id', default='')) in set(ids)]
-    except Exception as exc:
-        print('  ambiguous batch cleanup: verification listing failed:',
-              type(exc).__name__, str(exc)[:120])
+    remaining, malformed = _ambiguous_visible_order_ids(
+        client, wanted, sleep_fn=sleep_fn)
+    if remaining is None:
+        print('  ambiguous batch cleanup: verification listing failed')
+        return False
+    if malformed:
+        print('  ambiguous batch cleanup: an order on the target token has no id')
         return False
     if remaining:
         print('  ambiguous batch cleanup: orders still visible:', len(remaining))
@@ -1550,6 +1666,98 @@ def _cancel_ambiguous_batch(client, tokens, ledger=None, cycle=None):
               'is incomplete')
         return False
     return True
+
+
+def _cancel_order_ids_and_verify(client, order_ids, ledger=None, cycle=None, *,
+                                 reason='order_result_ledger_failure',
+                                 sleep_fn=None):
+    """Cancel exact order ids and prove they left the open-order view.
+
+    This is used when the exchange accepted an order but its result could not
+    be durably recorded.  Exact ids are cancelled first so unrelated resting
+    orders on the same token are not disturbed.
+    """
+    ids = list(dict.fromkeys(str(x) for x in (order_ids or ()) if x))
+    if not ids:
+        return False
+    ledger_ok = True
+    if ledger is not None:
+        try:
+            ledger.record_cancel_request(ids, cycle=cycle, reason=reason)
+        except Exception as exc:
+            ledger_ok = False
+            print('  accepted-order cleanup: ledger request failed:',
+                  type(exc).__name__, str(exc)[:120])
+    try:
+        response = client.cancel_orders(order_ids=ids)
+    except Exception as exc:
+        print('  accepted-order cleanup: cancel failed:',
+              type(exc).__name__, str(exc)[:120])
+        return False
+    n, fails = cancel_result(response, expected=ids)
+    if ledger is not None:
+        try:
+            canceled = _g(response, 'canceled', default=()) or ()
+            ledger.record_cancel_result(ids, canceled, fails, cycle=cycle)
+        except Exception as exc:
+            ledger_ok = False
+            print('  accepted-order cleanup: ledger result failed:',
+                  type(exc).__name__, str(exc)[:120])
+    if fails or n < len(ids):
+        print('  accepted-order cleanup: cancel not confirmed:',
+              len(fails), 'failure(s),', n, 'canceled')
+        return False
+
+    sleep_fn = sleep_fn or time.sleep
+    last_visible = set()
+    for delay in AMBIGUOUS_ORDER_SETTLE_DELAYS:
+        if delay > 0:
+            sleep_fn(delay)
+        try:
+            raw = client.list_open_orders()
+            if raw is None:
+                print('  accepted-order cleanup: verification returned no '
+                      'listing')
+                return False
+            rows = sdk_items(raw)
+        except Exception as exc:
+            print('  accepted-order cleanup: verification listing failed:',
+                  type(exc).__name__, str(exc)[:120])
+            return False
+        last_visible = {
+            str(_g(row, 'id', 'order_id', default='')) for row in rows
+            if _g(row, 'id', 'order_id', default=None)
+        } & set(ids)
+    if last_visible:
+        print('  accepted-order cleanup: orders still visible:', len(last_visible))
+        return False
+    if not ledger_ok:
+        print('  accepted-order cleanup: cancel confirmed but ledger evidence '
+              'is incomplete')
+        return False
+    return True
+
+
+def _cleanup_accepted_order(client, intent, response, ledger=None, cycle=None, *,
+                            sleep_fn=None):
+    """Fail-closed cleanup for an accepted order whose result write failed."""
+    order_id = _g(response, 'order_id', default=None)
+    if order_id:
+        if _cancel_order_ids_and_verify(
+                client, [order_id], ledger=ledger, cycle=cycle,
+                sleep_fn=sleep_fn):
+            return True
+        print('  accepted-order cleanup: exact-id cancel failed; '
+              'falling back to token scope')
+    token = intent.get('token')
+    if not token:
+        print('  accepted-order cleanup: accepted order has neither a usable '
+              'order id nor a token id')
+        return False
+    return _cancel_ambiguous_batch(
+        client, [token], ledger=ledger, cycle=cycle,
+        sleep_fn=sleep_fn, require_visible=bool(order_id),
+        required_order_id=order_id)
 
 
 def _place_order_intents(client, to_place, ledger=None, cycle=None):
@@ -1608,8 +1816,17 @@ def _place_order_intents(client, to_place, ledger=None, cycle=None):
                 try:
                     ledger.record_order_result(intent, response, cycle=cycle)
                 except Exception as ledger_exc:
+                    cleaned = True
+                    if getattr(response, 'ok', False):
+                        cleaned = _cleanup_accepted_order(
+                            client, intent, response, ledger=ledger, cycle=cycle)
+                    if not cleaned:
+                        raise RuntimeError(
+                            'order response could not be durably recorded; '
+                            'cleanup was not confirmed') from ledger_exc
                     raise RuntimeError(
-                        'order response could not be durably recorded') from ledger_exc
+                        'order response could not be durably recorded; '
+                        'cleanup confirmed, placement blocked') from ledger_exc
             if getattr(response, 'ok', False):
                 placed += 1
             else:
@@ -1702,9 +1919,14 @@ def _place_order_intents(client, to_place, ledger=None, cycle=None):
                     'the error ledger evidence could not be durably recorded') from ledger_error
             break
         allowance_retry = []
+        result_failures = []
         for (intent, _signed), response in zip(prepared, responses):
             if ledger is not None:
-                ledger.record_order_result(intent, response, cycle=cycle)
+                try:
+                    ledger.record_order_result(intent, response, cycle=cycle)
+                except Exception as ledger_exc:
+                    result_failures.append((intent, response, ledger_exc))
+                    continue
             if getattr(response, 'ok', False):
                 placed += 1
             else:
@@ -1717,6 +1939,22 @@ def _place_order_intents(client, to_place, ledger=None, cycle=None):
                     # recovery.  A rejection is safe to retry through the
                     # single-order path, which refreshes allowances once.
                     allowance_retry.append(intent)
+        if result_failures:
+            cleanup_ok = True
+            for intent, response, _ledger_exc in result_failures:
+                if not getattr(response, 'ok', False):
+                    continue
+                if not _cleanup_accepted_order(
+                        client, intent, response, ledger=ledger, cycle=cycle):
+                    cleanup_ok = False
+            first_error = result_failures[0][2]
+            if not cleanup_ok:
+                raise RuntimeError(
+                    'order response could not be durably recorded; '
+                    'cleanup was not confirmed') from first_error
+            raise RuntimeError(
+                'order response could not be durably recorded; '
+                'cleanup confirmed, placement blocked') from first_error
         for intent in allowance_retry:
             try:
                 response = client.place_limit_order(
@@ -1748,7 +1986,20 @@ def _place_order_intents(client, to_place, ledger=None, cycle=None):
                         'ledger evidence could not be durably recorded') from ledger_error
                 continue
             if ledger is not None:
-                ledger.record_order_result(intent, response, cycle=cycle)
+                try:
+                    ledger.record_order_result(intent, response, cycle=cycle)
+                except Exception as ledger_exc:
+                    cleaned = True
+                    if getattr(response, 'ok', False):
+                        cleaned = _cleanup_accepted_order(
+                            client, intent, response, ledger=ledger, cycle=cycle)
+                    if not cleaned:
+                        raise RuntimeError(
+                            'allowance-retry response could not be durably '
+                            'recorded; cleanup was not confirmed') from ledger_exc
+                    raise RuntimeError(
+                        'allowance-retry response could not be durably '
+                        'recorded; cleanup confirmed, placement blocked') from ledger_exc
             if getattr(response, 'ok', False):
                 placed += 1
     return placed

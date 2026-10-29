@@ -238,6 +238,186 @@ def test_recovery_does_not_hold_cursor_on_a_failed_pending_trade():
         assert state['last_trade_ts'] == 2000
 
 
+def test_recovery_holds_cursor_for_a_protected_pending_trade():
+    with tempfile.TemporaryDirectory() as td:
+        ledger = ll.LiveLedger(os.path.join(td, 'ledger.jsonl'),
+                               wallet='0xw', profile='p')
+        pending = dict(id='pending-1', asset_id='T1', side='BUY',
+                       price='0.8', size='5', matched_at=1000,
+                       status='MATCHED')
+        ledger.record_pending_trade(pending, cycle=1)
+        ledger.append(
+            'protective_cancel',
+            dict(trade_key=list(ll.trade_key(pending)), protected=True,
+                 result=1),
+            key=('protective_cancel', 1, tuple(ll.trade_key(pending))),
+            cycle=1)
+        later = dict(id='later-1', asset_id='T2', side='BUY', price='0.9',
+                     size='5', matched_at=2000, status='CONFIRMED')
+        ledger.record_fill(later, cycle=2)
+        ledger.append(
+            'protective_cancel',
+            dict(trade_key=list(ll.trade_key(later)), protected=True,
+                 result=1),
+            key=('protective_cancel', 2, tuple(ll.trade_key(later))),
+            cycle=2)
+
+        state = dict(last_trade_ts=2000, seen_trade_keys=[])
+        summary = ledger.recover_state(state)
+
+        assert summary['pending'] == 1
+        assert state['last_trade_ts'] <= 1000
+        assert list(ll.trade_key(pending)) not in state['seen_trade_keys']
+
+
+def test_restart_books_a_protected_pending_trade_after_it_confirms(tmp_path):
+    path = tmp_path / 'ledger.jsonl'
+    ledger = ll.LiveLedger(path, wallet='0xw', profile='p')
+    pending = dict(
+        id='pending-1', condition_id='0xc', asset_id='T1', outcome='Yes',
+        side='BUY', price='0.8', size='5', matched_at=100, status='MATCHED')
+    ledger.record_pending_trade(pending, cycle=1)
+    ledger.append(
+        'protective_cancel',
+        dict(trade_key=list(ll.trade_key(pending)), protected=True, result=1),
+        key=('protective_cancel', 1, tuple(ll.trade_key(pending))), cycle=1)
+
+    later = dict(
+        id='later-1', condition_id='0xd', asset_id='T2', outcome='Yes',
+        side='BUY', price='0.9', size='5', matched_at=200, status='CONFIRMED')
+    ledger.record_fill(later, cycle=2)
+    ledger.append(
+        'protective_cancel',
+        dict(trade_key=list(ll.trade_key(later)), protected=True, result=1),
+        key=('protective_cancel', 2, tuple(ll.trade_key(later))), cycle=2)
+
+    class C:
+        wallet = '0xw'
+
+        def list_account_trades(self):
+            return [dict(pending, status='CONFIRMED'), later]
+
+        def list_open_orders(self, asset_id=None, **kw):
+            return []
+
+    restarted = ll.LiveLedger(path, wallet='0xw', profile='p')
+    st = dict(
+        last_trade_ts=200, seen_trade_keys=[],
+        quoted_tokens=['T1', 'T2'],
+        tok_pairs={'T1': 'T1_opp', 'T1_opp': 'T1',
+                   'T2': 'T2_opp', 'T2_opp': 'T2'})
+    restarted.recover_state(st)
+    assert st['last_trade_ts'] <= 100
+
+    batch = live.process_fill_batch(C(), st, ledger=restarted, cycle=3)
+
+    assert [trade['id'] for trade in batch['fills']] == ['pending-1']
+    confirmed = restarted.events('fill_confirmed')
+    assert any(event['data']['trade_key'] == list(ll.trade_key(pending))
+               for event in confirmed)
+
+
+def test_recovery_does_not_hold_cursor_after_pending_trade_confirms(tmp_path):
+    path = tmp_path / 'ledger.jsonl'
+    ledger = ll.LiveLedger(path, wallet='0xw', profile='p')
+    pending = dict(
+        id='pending-1', asset_id='T1', side='BUY', price='0.8', size='5',
+        matched_at=100, status='MATCHED')
+    ledger.record_pending_trade(pending, cycle=1)
+    ledger.record_fill(dict(pending, status='CONFIRMED'), cycle=2)
+    ledger.append(
+        'protective_cancel',
+        dict(trade_key=list(ll.trade_key(pending)), protected=True, result=1),
+        key=('protective_cancel', 2, tuple(ll.trade_key(pending))), cycle=2)
+    later = dict(
+        id='later-1', asset_id='T2', side='BUY', price='0.9', size='5',
+        matched_at=200, status='CONFIRMED')
+    ledger.record_fill(later, cycle=3)
+    ledger.append(
+        'protective_cancel',
+        dict(trade_key=list(ll.trade_key(later)), protected=True, result=1),
+        key=('protective_cancel', 3, tuple(ll.trade_key(later))), cycle=3)
+
+    restarted = ll.LiveLedger(path, wallet='0xw', profile='p')
+    state = dict(last_trade_ts=0, seen_trade_keys=[])
+    summary = restarted.recover_state(state)
+
+    assert summary['pending'] == 0, summary
+    assert state['last_trade_ts'] == 200, state
+
+
+def test_fill_batch_holds_cursor_for_ledger_pending_omitted_from_feed(tmp_path):
+    path = tmp_path / 'ledger.jsonl'
+    ledger = ll.LiveLedger(path, wallet='0xw', profile='p')
+    pending = dict(
+        id='pending-1', condition_id='0xc', asset_id='T1', outcome='Yes',
+        side='BUY', price='0.8', size='5', matched_at=100, status='MATCHED')
+    ledger.record_pending_trade(pending, cycle=1)
+    ledger.append(
+        'protective_cancel',
+        dict(trade_key=list(ll.trade_key(pending)), protected=True, result=1),
+        key=('protective_cancel', 1, tuple(ll.trade_key(pending))), cycle=1)
+    later = dict(
+        id='later-1', condition_id='0xd', asset_id='T2', outcome='Yes',
+        side='BUY', price='0.9', size='5', matched_at=200, status='CONFIRMED')
+
+    class C:
+        wallet = '0xw'
+
+        def list_account_trades(self):
+            return [later]
+
+        def list_open_orders(self, asset_id=None, **kw):
+            return []
+
+    st = dict(last_trade_ts=0, seen_trade_keys=[],
+              quoted_tokens=['T1', 'T2'],
+              tok_pairs={'T1': 'T1_opp', 'T1_opp': 'T1',
+                         'T2': 'T2_opp', 'T2_opp': 'T2'})
+    batch = live.process_fill_batch(C(), st, ledger=ledger, cycle=2)
+
+    assert [trade['id'] for trade in batch['fills']] == ['later-1']
+    assert any(list(live._trade_key(trade)) == list(ll.trade_key(pending))
+               for trade in batch['pending'])
+    assert st['last_trade_ts'] <= 100, st
+
+
+def test_fill_batch_accepts_an_official_sdk_pending_trade(tmp_path):
+    from polymarket.models.clob.account import ClobTrade
+
+    wallet = '0x' + 'c' * 40
+    pending = ClobTrade.model_validate({
+        'id': 'pending-sdk', 'market': '0x' + 'a' * 64,
+        'asset_id': 'T1', 'owner': wallet, 'maker_address': wallet,
+        'taker_order_id': 'taker-o', 'side': 'BUY', 'trader_side': 'TAKER',
+        'price': '0.80', 'size': '5', 'outcome': 'Yes',
+        'status': 'MATCHED', 'fee_rate_bps': '0', 'bucket_index': 0,
+        'transaction_hash': '0xtx', 'match_time': 100, 'last_update': 101,
+        'maker_orders': [],
+    })
+
+    class C:
+        def __init__(self):
+            self.wallet = wallet
+
+        def list_account_trades(self, **_kw):
+            return [pending]
+
+        def list_open_orders(self, asset_id=None, **_kw):
+            return []
+
+    ledger = ll.LiveLedger(tmp_path / 'ledger.jsonl', wallet=wallet,
+                           profile='p')
+    st = dict(last_trade_ts=0, seen_trade_keys=[],
+              quoted_tokens=['T1', 'T2'],
+              tok_pairs={'T1': 'T2', 'T2': 'T1'})
+
+    batch = live.process_fill_batch(C(), st, ledger=ledger, cycle=1,
+                                    commit=False)
+
+    assert [trade.id for trade in batch['pending']] == ['pending-sdk']
+
+
 def test_sell_fill_does_not_require_a_protective_buy_cancel():
     with tempfile.TemporaryDirectory() as td:
         ledger = ll.LiveLedger(os.path.join(td, 'ledger.jsonl'),
