@@ -3120,6 +3120,10 @@ ROI 0.593%。41/41 payload 审计 0 errors，全量测试 681 passed。
 - 当前测试基线：`python3 -m pytest -q scripts` **929 passed** at
   `e50fe5b`。
 
+> **下方为修复前审计快照（仅保留历史证据）：** `195/235`、`900 passed`、
+> `UNDETERMINED` 和“没有 CI”均记录修复前状态，不得当作当前状态或完成依据；
+> 当前状态以上方为准。
+
 **Goal:** 在不修改策略参数、不重启当前 paper 进程、不上真钱的前提下，
 修复自动 120h gate 的解析/落盘链路，闭合 2026-10-28 结算覆盖，完成当前候选的
 前向验收，并建立最小规模实盘前可复现的 dry-run、fill parity 和现金对账链。
@@ -3163,13 +3167,13 @@ append-only JSONL tape/ledger、systemd、SOCKS5/HTTP 代理。
 
 以上均为冻结 tape 历史回放，不是实盘收益。
 
-当前机器状态：
+审计时机器状态（修复前）：
 
 - `data/CONCLUSION_READY.json`：`ready=false`、`symmetric_ready=false`；
 - 原因：2026-10-28 cohort 结算覆盖 `195/235`；
 - `cap1000_atcap3c` 只读预览：59 intents、notional **$771.33**，
   budget/event cap 通过，off-grid/undersized/price-snapped 均为 0；
-- 最新 9 个 h12 120h 输出行全部为 FAIL，但 runner 目前解析成
+- 最新 9 个 h12 120h 输出行全部为 FAIL，但修复前 runner 解析成
   `UNDETERMINED`，没有写终态 marker。
 
 ### 2. 明确不做什么
@@ -3191,12 +3195,12 @@ append-only JSONL tape/ledger、systemd、SOCKS5/HTTP 代理。
 - `scripts/carry_gate.py` 实际输出行末为：
   `... 95.1%  FAIL:equnit [dd=realized_cash]`；
 - `scripts/forward_h12_gate.py:97` 的 `ROW_RE` 只允许 verdict 在行末；
-- 当前实际结果：
+- 修复前实际结果：
   `verdict_from_output(...) -> UNDETERMINED`；
 - 后果：
   - 不写 `.done` / `.fail`；
   - `gate_watch` 每 10 分钟重复跑；
-  - 当前已生成 289 个 gate 输出；
+  - 修复前已生成 289 个 gate 输出；
   - `live_combined.live_forward_gate_status()` 只认 `.done`，未来真实 PASS
     也可能无法解锁；
   - `forward3_gate.py` 复用同一解析器，同样受影响。
@@ -3237,7 +3241,7 @@ append-only JSONL tape/ledger、systemd、SOCKS5/HTTP 代理。
 - Regenerate: `data/CONCLUSION_READY.json`、`data/finalize_STATUS.md`
 
 - [ ] 先运行 `python3 scripts/batch_summary.py --json data/snapshots/batch_summary_2026-10-29.json`，
-      确认当前 `195/235` 是 legacy `data/shadow` / `data/shadow_vg` 的 batch
+      确认审计时 `195/235` 是 legacy `data/shadow` / `data/shadow_vg` 的 batch
       coverage，不是全 universe 分母；
 - [ ] 运行
       `python3 scripts/post_settle.py --cohort 2026-10-28T12:00:00Z --force`，
@@ -3369,11 +3373,12 @@ append-only JSONL tape/ledger、systemd、SOCKS5/HTTP 代理。
       最新证据即可；
 - [ ] 在 README/PLAN/GO_LIVE 中标注“历史段落”和“当前有效段落”，避免
       同一份文档出现多个互相冲突的“当前版本”；
-- [ ] 更新测试数字为当前实际值（本次为 900 passed），不要保留旧的
-      664/681/691/769 作为当前状态；
+- [ ] 更新测试数字为当前实际值（审计时 900 passed；收口时 929 passed），
+      不要保留旧的 664/681/691/769 作为当前状态；
 - [ ] 增加最小 CI（`.github/workflows/test.yml` 或等价入口），运行
       `python3 -m pytest -q scripts`、`python3 -m compileall -q scripts`、
-      `git diff --check`；当前仓库没有 CI/pyproject，测试仍主要靠手工运行。
+      `git diff --check`；审计时没有 CI/pyproject，Task 6a 已添加
+      `.github/workflows/test.yml`（仓库仍无 pyproject），测试不再只靠手工运行。
 
 **Acceptance:** 当前计划、状态和证据只有一个清晰入口；新研究产物可追踪；
 工作区不再有大量来源不明的 untracked 文件。
@@ -3400,9 +3405,12 @@ append-only JSONL tape/ledger、systemd、SOCKS5/HTTP 代理。
 5. **Task 5**：只有前三项和 Task 4 全通过，才做最小 live smoke。
 6. **Task 6**：收口文档、证据、忽略规则和 CI。
 
-### 7. 当前验证基线
+### 7. 验证基线（审计与收口）
 
-本次审计已执行：
+**收口复跑（`e50fe5b`）：** `python3 -m pytest -q scripts`
+**929 passed in 60.92s**。
+
+修复前审计已执行（历史证据）：
 
 - `python3 -m pytest -q scripts`：**900 passed in 57.37s**；
 - `python3 -m compileall -q scripts`：通过；
