@@ -2804,16 +2804,16 @@ def record_trade_ids(client, ledger, trade_ids, cycle=None):
     """Book actual trade rows for already-submitted order trade ids."""
     wanted = {str(x) for x in (trade_ids or ()) if x}
     if ledger is None or not wanted:
-        return dict(found=[], pending=[], missing=sorted(wanted))
+        return dict(found=[], pending=[], failed=[], missing=sorted(wanted))
     try:
         trades = sdk_items(client.list_account_trades())
     except Exception as exc:
         ledger.record_transaction('trade_lookup_failed', cycle=cycle,
                                   error=f'{type(exc).__name__}: {exc}',
                                   extra=dict(trade_ids=sorted(wanted)))
-        return dict(found=[], pending=[], missing=sorted(wanted),
+        return dict(found=[], pending=[], failed=[], missing=sorted(wanted),
                     error=f'{type(exc).__name__}: {exc}')
-    found, pending = [], []
+    found, pending, failed = [], [], []
     confirmed_rows, pending_rows = [], []
     seen = set()
     for trade in trades:
@@ -2828,6 +2828,7 @@ def record_trade_ids(client, ledger, trade_ids, cycle=None):
             confirmed_rows.append(normalize_trade_text(trade))
         elif status == _FILL_FAILED:
             ledger.record_failed_trade(trade, cycle=cycle)
+            failed.append(tid)
         else:
             ledger.record_pending_trade(trade, cycle=cycle)
             pending.append(tid)
@@ -2837,7 +2838,7 @@ def record_trade_ids(client, ledger, trade_ids, cycle=None):
         ledger.record_transaction(
             'trade_lookup_pending', cycle=cycle,
             extra=dict(trade_ids=missing))
-    return dict(found=found, pending=pending, missing=missing,
+    return dict(found=found, pending=pending, failed=failed, missing=missing,
                 confirmed_trades=confirmed_rows,
                 pending_trades=pending_rows)
 
@@ -2881,6 +2882,7 @@ def flatten_positions(client, conditions=None, tokens=None, dry=True,
                     errors=[f'position listing failed: '
                             f'{type(exc).__name__}: {exc}'])
     selected = []
+    selected_by_token = {}
     pre_skipped = []
     for row in rows:
         cond = _position_condition(row)
@@ -2900,7 +2902,14 @@ def flatten_positions(client, conditions=None, tokens=None, dry=True,
                 asset_id=token, size=size,
                 reason='position has no condition id; pre-cancel cannot be proven'))
             continue
-        selected.append((row, cond, token, size, _position_cost(row, size)))
+        cost = _position_cost(row, size)
+        prior = selected_by_token.get(token)
+        if prior is not None:
+            selected_by_token[token] = (
+                prior[0], prior[1], token, prior[3] + size, prior[4] + cost)
+        else:
+            selected_by_token[token] = (row, cond, token, size, cost)
+    selected = list(selected_by_token.values())
 
     try:
         open_orders = sdk_items(client.list_open_orders())
@@ -3061,6 +3070,10 @@ def flatten_positions(client, conditions=None, tokens=None, dry=True,
                 ledger.record_transaction('sell_failed', condition_id=cond,
                                           amount=sell_size, cycle=cycle,
                                           error=f'{type(exc).__name__}: {exc}')
+            if not _cancel_ambiguous_batch(
+                    client, [token], ledger=ledger, cycle=cycle):
+                result['errors'].append(
+                    f'sell {token[:12]} ambiguous-order cleanup was not confirmed')
             continue
         if ledger is not None:
             ledger.record_order_result(intent, response, cycle=cycle)
@@ -3098,16 +3111,26 @@ def flatten_positions(client, conditions=None, tokens=None, dry=True,
                                                   extra=entry)
             except Exception as exc:
                 entry['settlement_error'] = f'{type(exc).__name__}: {exc}'
+                result['ok'] = False
+                result['errors'].append(
+                    f'sell {token[:12]} settlement is not confirmed: '
+                    f'{entry["settlement_error"]}')
                 if ledger is not None:
                     ledger.record_transaction(
                         'sell_settlement_pending', condition_id=cond,
                         amount=sell_size, cycle=cycle,
                         error=entry['settlement_error'], extra=entry)
+        elif trade_ids:
+            entry['settlement_error'] = 'client has no settlement waiter'
+            result['ok'] = False
+            result['errors'].append(
+                f'sell {token[:12]} accepted but settlement cannot be proven')
         if ledger is not None and trade_ids:
             entry['trade_lookup'] = record_trade_ids(
                 client, ledger, trade_ids, cycle=cycle)
             lookup = entry['trade_lookup']
-            if lookup.get('missing') or lookup.get('pending') or lookup.get('error'):
+            if (lookup.get('missing') or lookup.get('pending')
+                    or lookup.get('failed') or lookup.get('error')):
                 result['ok'] = False
                 result['errors'].append(
                     f'sell {token[:12]} trade ledger reconciliation is incomplete: '

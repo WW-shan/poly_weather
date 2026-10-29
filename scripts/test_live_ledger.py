@@ -737,6 +737,114 @@ def test_flatten_reports_unsellable_dust_without_false_failure():
         assert any('dust below' in warning for warning in result['warnings'])
 
 
+def test_flatten_does_not_report_success_when_sell_settlement_is_pending():
+    class PendingSettlementClient(_FlattenClient):
+        def wait_for_order_fill_settlement(self, order, *, timeout_s=60.0):
+            raise TimeoutError('settlement still pending')
+
+    with tempfile.TemporaryDirectory() as td:
+        ledger = ll.LiveLedger(os.path.join(td, 'ledger.jsonl'),
+                               wallet='0xw', profile='p')
+        positions = [dict(asset_id='T1', condition_id='0xc', outcome='No',
+                          current_size=10, avg_price=0.8)]
+        client = PendingSettlementClient(positions)
+
+        result = live.flatten_positions(
+            client, conditions=['0xc'], dry=False, slippage=0.02,
+            ledger=ledger, cycle=1)
+
+        assert result['ok'] is False
+        assert any('settlement is not confirmed' in error
+                   for error in result['errors'])
+        assert ledger.events('sell_settlement_pending')
+
+
+def test_flatten_does_not_report_success_when_sell_trade_failed():
+    class FailedTradeClient(_FlattenClient):
+        def list_account_trades(self):
+            return [dict(id='tr1', asset_id='T1', condition_id='0xc',
+                         side='SELL', price='0.79', size='10',
+                         matched_at=2000, status='FAILED')]
+
+        def wait_for_order_fill_settlement(self, order, *, timeout_s=60.0):
+            return ()
+
+    with tempfile.TemporaryDirectory() as td:
+        ledger = ll.LiveLedger(os.path.join(td, 'ledger.jsonl'),
+                               wallet='0xw', profile='p')
+        positions = [dict(asset_id='T1', condition_id='0xc', outcome='No',
+                          current_size=10, avg_price=0.8)]
+        client = FailedTradeClient(positions)
+
+        result = live.flatten_positions(
+            client, conditions=['0xc'], dry=False, slippage=0.02,
+            ledger=ledger, cycle=1)
+
+        assert result['ok'] is False
+        assert result['sold'][0]['trade_lookup']['failed'] == ['tr1']
+        assert ledger.events('trade_failed')
+
+
+def test_flatten_cleans_up_a_sell_whose_submission_outcome_is_unknown():
+    class UnknownSellClient(_FlattenClient):
+        def place_market_order(self, **kw):
+            self.calls.append(('sell', kw))
+            self.open_orders.append(_Order(
+                oid='ambiguous-sell', condition_id='0xc', asset_id='T1'))
+            raise TimeoutError('response lost after submit')
+
+    with tempfile.TemporaryDirectory() as td:
+        ledger = ll.LiveLedger(os.path.join(td, 'ledger.jsonl'),
+                               wallet='0xw', profile='p')
+        positions = [dict(asset_id='T1', condition_id='0xc', outcome='No',
+                          current_size=10, avg_price=0.8)]
+        client = UnknownSellClient(positions)
+
+        result = live.flatten_positions(
+            client, conditions=['0xc'], dry=False, slippage=0.02,
+            ledger=ledger, cycle=1)
+
+        assert result['ok'] is False
+        assert not client.open_orders
+        assert any(call[0] == 'cancel' and 'ambiguous-sell' in call[1]
+                   for call in client.calls)
+        assert ledger.events('sell_failed')
+
+
+def test_flatten_aggregates_duplicate_position_rows_before_selling():
+    class AggregateClient(_FlattenClient):
+        def place_market_order(self, **kw):
+            self.calls.append(('sell', kw))
+            self.positions = []
+            return _Accepted('sell1', ('tr1',), ('0xsubmitted',))
+
+        def list_account_trades(self):
+            shares = next(call[1]['shares'] for call in self.calls
+                          if call[0] == 'sell')
+            return [dict(id='tr1', asset_id='T1', condition_id='0xc',
+                         side='SELL', price='0.79', size=str(shares),
+                         matched_at=2000, status='CONFIRMED')]
+
+    with tempfile.TemporaryDirectory() as td:
+        ledger = ll.LiveLedger(os.path.join(td, 'ledger.jsonl'),
+                               wallet='0xw', profile='p')
+        positions = [
+            dict(asset_id='T1', condition_id='0xc', outcome='No',
+                 current_size=4, avg_price=0.8, total_cost_usdc=3.2),
+            dict(asset_id='T1', condition_id='0xc', outcome='No',
+                 current_size=6, avg_price=0.8, total_cost_usdc=4.8),
+        ]
+        client = AggregateClient(positions)
+
+        result = live.flatten_positions(
+            client, conditions=['0xc'], dry=False, slippage=0.02,
+            ledger=ledger, cycle=1)
+
+        assert result['ok'], result
+        sells = [call[1] for call in client.calls if call[0] == 'sell']
+        assert len(sells) == 1 and sells[0]['shares'] == 10.0
+
+
 def test_flatten_aborts_without_sell_when_precancel_is_refused():
     with tempfile.TemporaryDirectory() as td:
         ledger = ll.LiveLedger(os.path.join(td, 'ledger.jsonl'),

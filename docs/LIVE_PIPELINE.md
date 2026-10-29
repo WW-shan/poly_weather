@@ -256,6 +256,11 @@ remainder smaller than the exchange minimum as unsellable dust (reported in
 `dust_remaining`) and still fails when a sellable remainder exists.
 Confirmed SELL fills are booked as `sell_realized` with gross proceeds, cost
 basis, P&L, the exchange-reported fee rate and a transparent fee estimate.
+An ambiguous SELL submission (for example a transport timeout after the SDK
+may already have posted it) triggers the same token-scoped cleanup/verification
+used by BUY placement and never reports success.  A matched SELL whose
+on-chain settlement waiter times out, or whose trade row is still
+`pending`/`failed`, also makes the command return non-zero.
 Live flatten also starts the order heartbeat and runs the same managed-order
 cancel/verify shutdown path on exit; a failed shutdown returns non-zero.
 
