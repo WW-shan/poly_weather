@@ -2663,6 +2663,60 @@ def test_live_startup_failure_before_audit_cancels_managed_orders(
 
 
 @_isolated_runtime_config
+def test_live_startup_refuses_when_fill_protection_fails(monkeypatch,
+                                                          tmp_path):
+    state_path = tmp_path / 'live-state.json'
+    ledger_path = tmp_path / 'live-ledger.jsonl'
+    cleanup = []
+    stopped = []
+
+    class Client:
+        pass
+
+    class Heartbeat:
+        def stop(self):
+            stopped.append(True)
+
+    monkeypatch.setattr(lc, 'live_profile_config_status',
+                        lambda *a, **k: (True, ''))
+    monkeypatch.setattr(lc, 'paper_config_status',
+                        lambda *a, **k: (True, ''))
+    monkeypatch.setattr(lc, 'live_forward_gate_status',
+                        lambda *a, **k: (True, ''))
+    monkeypatch.setattr(lc, 'conclusion_ready', lambda *a, **k: (True, ''))
+    monkeypatch.setattr(live, 'require_live_unlocked', lambda: None)
+    monkeypatch.setattr(live, 'build_client', lambda *a, **k: Client())
+    monkeypatch.setattr(live, '_funder', lambda _c: '0xwallet')
+    monkeypatch.setattr(lc, '_start_heartbeat_or_cancel',
+                        lambda *a, **k: Heartbeat())
+    monkeypatch.setattr(live, 'fetch_settlement_positions',
+                        lambda *a, **k: [])
+    monkeypatch.setattr(
+        live, 'collect_account_snapshot',
+        lambda *a, **k: dict(user='0xwallet', positions=[], open_orders=[],
+                             balance=1_000_000, collateral_usd=1000.0))
+    monkeypatch.setattr(live, 'baseline_trade_cursor', lambda *a, **k: None)
+    monkeypatch.setattr(live, 'process_fill_batch', lambda *a, **k: dict(
+        fills=[], pending=[], failed=[], protected=False,
+        ledger_error=None))
+    monkeypatch.setattr(
+        live, 'cancel_open_orders_for_tokens',
+        lambda client, tokens, **kwargs: (
+            cleanup.append(kwargs.get('reason')), 0, True)[1:])
+
+    try:
+        lc.main(['--profile', 'b', '--state-path', str(state_path),
+                 '--ledger-path', str(ledger_path), '--no-prewarm',
+                 '--live', '--confirm-live'])
+    except RuntimeError as exc:
+        assert 'fill protection failed' in str(exc)
+    else:
+        raise AssertionError('startup accepted an unprotected fill')
+    assert cleanup == ['startup_protective_cancel_failed'], cleanup
+    assert stopped == [True], stopped
+
+
+@_isolated_runtime_config
 def test_live_startup_audit_failure_cancels_managed_orders(
         monkeypatch, tmp_path):
     state_path = tmp_path / 'live-state.json'

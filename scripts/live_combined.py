@@ -1751,6 +1751,10 @@ def main(argv=None):
                 cycle=max(1, int(st.get('cycle') or 0) + 1),
                 pair_cap=1.0 - float(cs.COMBINED_CFG.get('min_edge', 0.02)),
                 commit=False)
+            if not recovered.get('protected', True):
+                startup_failure_reason = 'startup_protective_cancel_failed'
+                raise RuntimeError(
+                    'startup fill protection failed; refusing to trade')
             if recovered['fills'] or recovered['pending']:
                 print('startup fills recovered: confirmed={} pending={}'.format(
                     len(recovered['fills']), len(recovered['pending'])),
