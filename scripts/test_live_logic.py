@@ -749,6 +749,95 @@ def test_direct_ambiguous_cleanup_preserves_existing_unseen_guard(tmp_path):
                 name, live_ledger.open_order_ambiguities(ledger))
 
 
+def test_resolve_ambiguity_cancels_state_guard_when_history_read_fails(
+        tmp_path, monkeypatch):
+    import live_ledger
+    monkeypatch.setattr(live.time, 'sleep', lambda _seconds: None)
+    ledger = live_ledger.LiveLedger(tmp_path / 'ledger.jsonl',
+                                    wallet='0xw', profile='p')
+    real_open_order_ambiguities = live_ledger.open_order_ambiguities
+
+    def fail_guard_read(_ledger):
+        raise OSError('guard history unreadable')
+
+    monkeypatch.setattr(live_ledger, 'open_order_ambiguities', fail_guard_read)
+    state = {'_ambiguous_order_guards': {'T1': ['o1']}}
+
+    class C:
+        def __init__(self):
+            self.orders = [Order('T1', 0.40, id='o1')]
+            self.cancel_calls = []
+
+        def list_open_orders(self):
+            return list(self.orders)
+
+        def cancel_orders(self, *, order_ids):
+            self.cancel_calls.append(list(order_ids))
+            wanted = {str(x) for x in order_ids}
+            self.orders = [o for o in self.orders
+                           if str(o.id) not in wanted]
+            return dict(canceled=tuple(order_ids), not_canceled={})
+
+    client = C()
+    ok, remaining = live.resolve_ambiguous_order_guards(
+        client, ledger, cycle=2, state=state)
+
+    assert ok is False
+    assert remaining
+    assert client.cancel_calls == [['o1']], client.cancel_calls
+    assert client.orders == []
+    assert state['_ambiguous_order_guards'] == {'T1': []}, state
+
+    monkeypatch.setattr(live_ledger, 'open_order_ambiguities',
+                        real_open_order_ambiguities)
+    assert real_open_order_ambiguities(ledger) == {'T1': []}
+
+
+def test_ambiguous_cleanup_preserves_unread_ledger_guard_without_state_ids(
+        tmp_path, monkeypatch):
+    import live_ledger
+    monkeypatch.setattr(live.time, 'sleep', lambda _seconds: None)
+    ledger = live_ledger.LiveLedger(tmp_path / 'ledger.jsonl',
+                                    wallet='0xw', profile='p')
+    live._record_ambiguous_order_guard(
+        ledger, {'T1'}, cycle=1, order_ids=('o1',))
+    real_open_order_ambiguities = live_ledger.open_order_ambiguities
+
+    def fail_guard_read(_ledger):
+        raise OSError('guard history unreadable')
+
+    monkeypatch.setattr(live_ledger, 'open_order_ambiguities', fail_guard_read)
+
+    class C:
+        def __init__(self):
+            self.orders = [Order('T1', 0.40, id='o2')]
+            self.cancel_calls = []
+
+        def list_open_orders(self):
+            return list(self.orders)
+
+        def cancel_orders(self, *, order_ids):
+            self.cancel_calls.append(list(order_ids))
+            wanted = {str(x) for x in order_ids}
+            self.orders = [o for o in self.orders
+                           if str(o.id) not in wanted]
+            return dict(canceled=tuple(order_ids), not_canceled={})
+
+    client = C()
+    state = {}
+    ok = live._cancel_ambiguous_batch(
+        client, {'T1'}, ledger=ledger, cycle=2, state=state,
+        sleep_fn=lambda _delay: None)
+
+    assert ok is False
+    assert client.cancel_calls == [['o2']], client.cancel_calls
+    assert state['_ambiguous_order_guards'] == {'T1': []}, state
+
+    monkeypatch.setattr(live_ledger, 'open_order_ambiguities',
+                        real_open_order_ambiguities)
+    assert real_open_order_ambiguities(ledger) == {'T1': ['', 'o1']}
+
+
 def test_multi_token_ambiguous_guards_resolve_only_visible_token(
         tmp_path, monkeypatch):
     import live_ledger

@@ -1760,16 +1760,17 @@ def resolve_ambiguous_order_guards(client, ledger, cycle=None, state=None):
     import live_ledger
     state_active = _active_ambiguous_guards(state)
     ledger_active = {}
+    guard_read_failed = False
     if ledger is not None:
         try:
             ledger_active = live_ledger.open_order_ambiguities(ledger)
         except Exception as exc:
             print('  ambiguous order guard read failed:',
                   type(exc).__name__, str(exc)[:120])
-            return False, state_active
+            guard_read_failed = True
     active = _merge_ambiguous_guards(state_active, ledger_active)
     if not active:
-        return True, {}
+        return not guard_read_failed, {}
     wanted = set(active)
     try:
         raw = client.list_open_orders()
@@ -1797,6 +1798,8 @@ def resolve_ambiguous_order_guards(client, ledger, cycle=None, state=None):
         for token in sorted(visible):
             order_ids = list(active.get(token) or ())
             required_order_id = (order_ids[0] if len(order_ids) == 1 else None)
+            if guard_read_failed:
+                order_ids.append(_AMBIGUOUS_UNKNOWN_ORDER_ID)
             _cancel_ambiguous_batch(
                 client, {token}, ledger=ledger, cycle=cycle, state=state,
                 require_visible=True, required_order_id=required_order_id,
@@ -1819,7 +1822,7 @@ def resolve_ambiguous_order_guards(client, ledger, cycle=None, state=None):
                   type(exc).__name__, str(exc)[:120])
             return False, _merge_ambiguous_guards(remaining_state, active)
     remaining = _merge_ambiguous_guards(remaining_state, remaining_ledger)
-    return not remaining, remaining
+    return not remaining and not guard_read_failed, remaining
 
 
 def _cancel_ambiguous_batch(client, tokens, ledger=None, cycle=None, *, state=None,
@@ -1963,7 +1966,7 @@ def _cancel_ambiguous_batch(client, tokens, ledger=None, cycle=None, *, state=No
             ledger, wanted, cycle=cycle, order_ids=guard_ids,
             state=state)
         return False
-    if guard_unknown and guarded_ids:
+    if guard_unknown and (guarded_ids or guard_read_failed):
         if ledger is not None:
             if not _record_ambiguous_order_guard(
                     ledger, wanted, cycle=cycle, order_ids=(), state=state):
