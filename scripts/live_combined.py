@@ -1363,14 +1363,31 @@ def _protect_fill_signals(client, st, signals, ledger=None, cycle=None):
                 result = -1
                 print('  fill-signal protection raised:',
                       type(exc).__name__, str(exc)[:120], flush=True)
-            if result == -1 and scope:
-                n, ok = live.cancel_open_orders_for_tokens(
-                    client, scope, ledger=ledger, cycle=cycle,
-                    reason='fill_signal_fallback')
+        elif side == 'UNKNOWN':
+            condition = str(signal.get('condition_id') or '')
+            if not condition:
+                result = -1
+            else:
+                try:
+                    n, ok = live.cancel_orders_for_conditions(
+                        client, [condition], ledger=ledger, cycle=cycle,
+                        reason='fill_signal_unattributed')
+                except Exception as exc:
+                    n, ok = 0, False
+                    print('  fill-signal unattributed protection raised:',
+                          type(exc).__name__, str(exc)[:120], flush=True)
+                result = 1 if ok else -1
                 if ok:
-                    result = 1
-                    print(f'  fill-signal fallback: cancelled {n} managed order(s)',
-                          flush=True)
+                    print(f'  fill-signal unattributed: cancelled {n} order(s) '
+                          f'on {condition[:12]}', flush=True)
+        if result == -1 and scope:
+            n, ok = live.cancel_open_orders_for_tokens(
+                client, scope, ledger=ledger, cycle=cycle,
+                reason='fill_signal_fallback')
+            if ok:
+                result = 1
+                print(f'  fill-signal fallback: cancelled {n} managed order(s)',
+                      flush=True)
         if result == -1:
             protected = False
         if ledger is not None:
@@ -1436,7 +1453,16 @@ def _remaining_fill_signals(signals, batch):
     for signal in signals:
         want = float(signal.get('size') or 0.0)
         signal_id = signal.get('signal_id')
-        if signal_id:
+        if signal_id and signal.get('kind') == 'trade':
+            if (str(signal_id) in id_totals
+                    or str(signal_id) in failed_id_totals):
+                continue
+            # A trade signal is tied to one exchange trade id.  Its REST row
+            # is authoritative once it appears, regardless of whether the
+            # maker's own slice is smaller than the taker's top-level size.
+            out.append(signal)
+            continue
+        elif signal_id:
             have = (id_totals.get(str(signal_id), 0.0)
                     + failed_id_totals.get(str(signal_id), 0.0))
             if (have + 1e-9 < want and signal.get('kind') == 'order'):

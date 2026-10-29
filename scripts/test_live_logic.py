@@ -1203,6 +1203,101 @@ def test_fill_detection():
     print("new-fill detection + cursor    : OK")
 
 
+def test_fill_detection_attributes_a_maker_trade_to_our_own_slice():
+    wallet = '0x' + 'c' * 40
+
+    class C(FakeClient):
+        def __init__(self):
+            super().__init__()
+            self.wallet = wallet
+
+        def list_account_trades(self):
+            return pag(dict(
+                id='maker-trade', condition_id='0xc', asset_id='T1',
+                outcome='No', trader_side='MAKER', side='SELL',
+                price='0.80', size='20', status='CONFIRMED',
+                matched_at=200, transaction_hash='0xtx',
+                maker_orders=[
+                    dict(order_id='other', asset_id='T1', outcome='No',
+                         maker_address='0x' + 'd' * 40,
+                         owner='0x' + 'd' * 40, side='BUY', price='0.79',
+                         matched_amount='15', fee_rate_bps='0'),
+                    dict(order_id='ours', asset_id='T1', outcome='No',
+                         maker_address=wallet, owner=wallet, side='BUY',
+                         price='0.82', matched_amount='5',
+                         fee_rate_bps='0'),
+                ]))
+
+    st = {'last_trade_ts': 0, 'seen_trade_keys': []}
+    got = live.detect_new_fills(C(), st)
+
+    assert len(got) == 1
+    assert got[0]['side'] == 'BUY'
+    assert got[0]['size'] == 5.0
+    assert got[0]['price'] == 0.82
+    assert got[0]['maker_order_ids'] == ['ours']
+    assert st['last_trade_ts'] == 200
+
+
+def test_fill_detection_uses_our_maker_slice_on_a_different_outcome():
+    wallet = '0x' + 'c' * 40
+
+    class C(FakeClient):
+        def __init__(self):
+            super().__init__()
+            self.wallet = wallet
+
+        def list_account_trades(self):
+            return pag(dict(
+                id='maker-mint', condition_id='0xc', asset_id='YES',
+                outcome='Yes', trader_side='MAKER', side='BUY',
+                price='0.50', size='20', status='CONFIRMED',
+                matched_at=210, transaction_hash='0xtx',
+                maker_orders=[
+                    dict(order_id='ours', asset_id='NO', outcome='No',
+                         maker_address=wallet, owner=wallet, side='BUY',
+                         price='0.49', matched_amount='5',
+                         fee_rate_bps='0'),
+                ]))
+
+    st = {'last_trade_ts': 0, 'seen_trade_keys': []}
+    got = live.detect_new_fills(C(), st)
+
+    assert len(got) == 1
+    assert got[0]['asset_id'] == 'NO'
+    assert got[0]['outcome'] == 'No'
+    assert got[0]['side'] == 'BUY'
+    assert got[0]['size'] == 5.0
+
+
+def test_fill_scope_uses_our_maker_slice_not_the_taker_token():
+    wallet = '0x' + 'c' * 40
+
+    class C(FakeClient):
+        def __init__(self):
+            super().__init__()
+            self.wallet = wallet
+
+        def list_account_trades(self):
+            return pag(dict(
+                id='maker-mint-scoped', condition_id='0xc', asset_id='YES',
+                outcome='Yes', trader_side='MAKER', side='BUY',
+                price='0.50', size='20', status='CONFIRMED',
+                matched_at=220, transaction_hash='0xtx',
+                maker_orders=[
+                    dict(order_id='ours', asset_id='NO', outcome='No',
+                         maker_address=wallet, owner=wallet, side='BUY',
+                         price='0.49', matched_amount='5',
+                         fee_rate_bps='0'),
+                ]))
+
+    st = {'last_trade_ts': 0, 'seen_trade_keys': []}
+    got = live.detect_new_fills(C(), st, managed_tokens={'NO'})
+
+    assert len(got) == 1
+    assert got[0]['asset_id'] == 'NO'
+
+
 def test_fill_detection_uses_timestamp_filter_when_supported():
     class T:
         def __init__(self, mt, asset):

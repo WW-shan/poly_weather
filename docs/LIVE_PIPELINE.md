@@ -32,6 +32,13 @@ orders are disabled by default and require all operator gates below.
 - the account-trades poll uses the official Unix-timestamp `after` filter from
   the oldest non-terminal cursor; pending rows hold that cursor back, so
   out-of-order confirmations are not lost as history grows;
+- maker fills are attributed to this wallet's own `maker_orders` slice before
+  token scoping or ledger booking.  On a maker row the top-level `size`,
+  `side`, `asset_id` and `outcome` describe the taker; the owned economic fill
+  comes from slices whose `maker_address` or `owner` matches the funder.  The
+  slice's `matched_amount`, `price`, `side`, `asset_id` and `outcome` are used
+  because a mint can fill our maker order on the opposite outcome.  Missing,
+  malformed or conflicting owned slices fail closed; they are never guessed;
 - an authenticated user-stream wake-up (`UserSpec`) shortens fill detection
   latency: a trade event, a `MATCHED` order event, or a positive
   `size_matched` wakes the desk immediately.  Fill protection runs before the
@@ -261,6 +268,42 @@ matching confirmation from activity first.  An OPEN order in the managed scope
 without `order_accepted` ledger evidence is also a hard error.  API-lag
 warnings do not block, but remain in the ledger as `audit_result` events.
 
+## External implementation review
+
+Reviewed on 2026-10-29 against the installed official `polymarket==0.14.0`
+SDK, public GitHub repositories and their actual source/tests:
+
+- [`jake-owen-p/polymarket-boilerplate`](https://github.com/jake-owen-p/polymarket-boilerplate)
+  (MIT): confirmed that a maker trade's top-level size is the taker total and
+  that fills must be read from our own `maker_orders` slice; also reviewed its
+  heartbeat and explicit quote-rail/kill-switch patterns.
+- [`axsxyz/polymarket-lp-bot`](https://github.com/axsxyz/polymarket-lp-bot)
+  (MIT): reviewed its async SDK facade, smart order diff, fill watermark,
+  scoring monitor and inventory reconciliation.  The async transport is useful
+  for scale, but the current 30s desk cadence is not latency-bound; the
+  existing synchronous SDK calls remain simpler and safer.
+- [`warproxxx/poly-maker`](https://github.com/warproxxx/poly-maker) (MIT,
+  actively used): reviewed heartbeat handling, REST reconciliation, quote
+  sizing and shutdown behavior.
+- [`tfrmma/prediction-market-maker`](https://github.com/tfrmma/prediction-market-maker)
+  (MIT): reviewed EIP-712 signing, startup cancel, reconciliation and
+  kill-switch structure.
+- [`tosmart01/poly-web3`](https://github.com/tosmart01/poly-web3): reviewed
+  proxy/deposit-wallet split/merge/redeem handling.  The implementation
+  confirms that proxy-wallet operations must not be sent as EOA contract calls.
+- [`mbordash/DRADIS`](https://github.com/mbordash/DRADIS) (AGPL-3.0): reviewed
+  its ghost-first deployment posture, 50ms decision loop and multi-strategy
+  isolation.  It is a useful architecture reference, but its code is not
+  copied; this repository is not relicensed.
+
+One community claim is deliberately **not** adopted: `get_orders_scoring`
+reports reward eligibility, not whether an order is still live.  A legitimate
+order can be non-scoring because of spread, size or reward-program rules.  Live
+cancel verification therefore continues to use a successful cancel response
+plus the authenticated open-order view, and any unresolved/unknown state blocks
+new placement.  If the open-order view is stale, the desk fails closed rather
+than treating a scoring boolean as proof of cancellation.
+
 ## Order heartbeat and shutdown
 
 In any `--live` mode, including a single non-loop cycle, the desk creates a
@@ -297,6 +340,7 @@ Proven offline:
 - identical tick, price, size, sleeve split and shared event-cap quote plan;
 - identical post-only BUY intent and partial-fill sticky semantics;
 - protective cancel happens before placement after a detected fill;
+- maker fills use only our own wallet slice, including opposite-outcome mints;
 - merge/redeem ordering matches the paper cycle;
 - deterministic fake-exchange order, cancel, fill, restart and flatten tests.
 - startup scope refusal, pending merge/redeem placement blocking, and

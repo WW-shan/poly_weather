@@ -12,6 +12,8 @@ import inspect
 import threading
 import time
 
+import live_ledger
+
 
 _FILL_ORDER_STATUSES = frozenset({
     'MATCHED', 'FILLED', 'PARTIALLY_FILLED',
@@ -31,7 +33,7 @@ def _number(value, default=0.0):
         return default
 
 
-def is_fill_signal(event):
+def is_fill_signal(event, wallet=None):
     """Whether a user event should wake the fill-protection loop.
 
     Trade events wake immediately, including pending statuses: cancelling an
@@ -39,10 +41,10 @@ def is_fill_signal(event):
     window.  Order events wake when the exchange reports a match or a positive
     matched size.  Other order updates are ignored to avoid a wake-up storm.
     """
-    return normalize_fill_signal(event) is not None
+    return normalize_fill_signal(event, wallet=wallet) is not None
 
 
-def normalize_fill_signal(event):
+def normalize_fill_signal(event, wallet=None):
     """Convert an SDK user event into a protection-only signal.
 
     The signal is deliberately not a ledger fill.  It carries enough fields to
@@ -55,12 +57,24 @@ def normalize_fill_signal(event):
     condition = _field(payload, 'condition_id', _field(payload, 'market'))
     side = str(_field(payload, 'side', '') or '').upper()
     price = _number(_field(payload, 'price', 0.0))
+    attribution_error = None
     if kind == 'trade':
-        size = _number(_field(payload, 'size', 0.0))
+        try:
+            own = live_ledger.attribute_own_fill(payload, wallet)
+        except ValueError as exc:
+            attribution_error = str(exc)
+            own = payload
+        asset = _field(own, 'asset_id', _field(own, 'token_id'))
+        condition = _field(own, 'condition_id', _field(own, 'market'))
+        side = str(_field(own, 'side', '') or '').upper()
+        size = _number(_field(own, 'size', 0.0))
+        price = _number(_field(own, 'price', 0.0))
         status = str(_field(payload, 'status', '') or '').upper()
         ident = _field(payload, 'id', _field(payload, 'trade_id'))
         matched_at = _number(_field(payload, 'matched_at', 0.0))
         signal_kind = 'trade'
+        if attribution_error is not None:
+            side = 'UNKNOWN'
     elif kind == 'order':
         status = str(_field(payload, 'status', '') or '').upper()
         size = _number(_field(payload, 'size_matched', 0.0))
@@ -71,7 +85,9 @@ def normalize_fill_signal(event):
         signal_kind = 'order'
     else:
         return None
-    if not asset or not condition or side not in ('BUY', 'SELL'):
+    if (not asset or not condition
+            or side not in ('BUY', 'SELL', 'UNKNOWN')
+            or (side == 'UNKNOWN' and attribution_error is None)):
         return None
     if size < 0.0 or price < 0.0 or price > 1.0:
         return None
@@ -83,7 +99,7 @@ def normalize_fill_signal(event):
         # A failed trade is terminal and creates no position.  Do not queue a
         # protection signal that REST can never clear as a fill.
         return None
-    return dict(
+    signal = dict(
         kind=signal_kind,
         signal_id=None if ident is None else str(ident),
         asset_id=str(asset),
@@ -94,6 +110,9 @@ def normalize_fill_signal(event):
         status=status or None,
         matched_at=matched_at or None,
     )
+    if attribution_error is not None:
+        signal['attribution_error'] = attribution_error
+    return signal
 
 
 class FillWatcher:
@@ -268,7 +287,7 @@ class FillWatcher:
                 async for event in handle:
                     if self._stop.is_set():
                         break
-                    signal = normalize_fill_signal(event)
+                    signal = normalize_fill_signal(event, wallet=self.wallet)
                     if signal is None:
                         continue
                     self._push_signal(signal)

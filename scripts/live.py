@@ -41,6 +41,7 @@ import os, sys, json, math, time, argparse, inspect
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ctf                 # CTF/NegRiskAdapter constants + wcol position ids
 import exchange_v2 as x2   # independent on-chain-verified v2 order reference
+import live_ledger
 import pmlib               # unique-tmp atomic JSON writes
 
 HOST = "https://clob.polymarket.com"
@@ -988,6 +989,7 @@ def detect_new_fills(client, st, advance=True, return_pending=False,
     failed = []
     seen = {tuple(k) if isinstance(k, list) else k
             for k in (st.get('seen_trade_keys') or [])}
+    wallet = _funder(client)
     scope = (None if managed_tokens is None
              else {str(token) for token in managed_tokens if token})
     pending_keys = []
@@ -1007,6 +1009,18 @@ def detect_new_fills(client, st, advance=True, return_pending=False,
         mt = _ts(_g(t, 'matched_at', 'match_time', 'created_at'))
         if mt <= 0:
             raise ValueError('account trade has no usable timestamp')
+        status = _trade_status(t)
+        if (status is not None and status not in (_FILL_CONFIRMED, _FILL_FAILED)
+                and status not in _FILL_PENDING):
+            raise ValueError(f'unknown account trade status {status!r}')
+        # A maker row's top-level asset is the taker's token.  Attribute our
+        # own slice before scoping; otherwise a mint match on the opposite
+        # outcome can be mistaken for an unrelated manual trade.
+        try:
+            t = live_ledger.attribute_own_fill(t, wallet)
+        except ValueError as exc:
+            raise RuntimeError(
+                f'account-trade maker attribution failed: {exc}') from exc
         asset = str(_g(t, 'asset_id', 'asset', 'token_id', default='') or '')
         if scope is not None and asset not in scope:
             # Not this desk's token.  Advance over it instead of letting an
@@ -1014,19 +1028,14 @@ def detect_new_fills(client, st, advance=True, return_pending=False,
             # cancel against a market we do not manage.
             newest = max(newest, mt)
             continue
-        status = _trade_status(t)
-        if status is None or status == _FILL_CONFIRMED:
-            pass
-        elif status == _FILL_FAILED:
+        if status == _FILL_FAILED:
             newest = max(newest, mt)
             failed.append(t)
             continue
-        elif status in _FILL_PENDING:
+        if status in _FILL_PENDING:
             pending_ts.append(mt)
             pending.append(t)
             continue
-        else:
-            raise ValueError(f'unknown account trade status {status!r}')
         # Include the boundary second.  The previous strict ``>`` cursor
         # silently dropped a second fill that landed in the same second as the
         # cursor, leaving its opposite quote unprotected until another fill.

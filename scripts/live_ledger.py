@@ -136,6 +136,124 @@ def trade_key(trade):
             _text(_g(trade, 'transaction_hash', 'tx_hash', default='')))
 
 
+def attribute_own_fill(trade, wallet=None):
+    """Return a maker trade with only this wallet's own matched slice.
+
+    The CLOB account-trades row for a maker reports the taker's total ``size``
+    and the taker's side.  The maker's economic fill is the sum of the
+    ``maker_orders`` entries whose maker address (or owner) is this wallet.
+    The side, price, asset and outcome must come from those entries, not from
+    the taker fields: a mint can fill our maker order on the opposite token.
+    Taker rows already describe our own fill and are returned unchanged.
+    """
+    if isinstance(trade, dict) and trade.get('_own_fill') is True:
+        return trade
+    trader_side = _text(_g(trade, 'trader_side', default=''), '').strip().upper()
+    if trader_side in ('', 'TAKER'):
+        return trade
+    if trader_side != 'MAKER':
+        raise ValueError(f'unknown trader_side {trader_side!r}')
+    makers = _g(trade, 'maker_orders', default=None)
+    if not isinstance(makers, (list, tuple)) or not makers:
+        raise ValueError('maker trade has no maker_orders')
+    wallet_l = _text(wallet, '').strip().lower()
+    if not wallet_l:
+        raise ValueError('maker trade attribution requires the trading wallet')
+
+    ours = []
+    for maker in makers:
+        addresses = {
+            _text(_g(maker, 'maker_address', default=''), '').strip().lower(),
+            _text(_g(maker, 'owner', default=''), '').strip().lower(),
+        }
+        if wallet_l in addresses:
+            ours.append(maker)
+    if not ours:
+        raise ValueError(
+            f'maker trade has no maker slice for wallet {wallet_l}')
+
+    condition_id = _g(trade, 'condition_id', 'conditionId', 'market', default=None)
+    condition_l = _text(condition_id, '').strip().lower()
+    top_asset = _text(
+        _g(trade, 'asset_id', 'token_id', default=''), '').strip()
+    top_outcome = _text(_g(trade, 'outcome', default=''), '').strip()
+    size = 0.0
+    notional = 0.0
+    fee_weighted = 0.0
+    side = None
+    asset_id = None
+    outcome = None
+    order_ids = []
+    for maker in ours:
+        qty = _number(_g(maker, 'matched_amount', 'size', default=None), None)
+        price = _number(_g(maker, 'price', default=None), None)
+        maker_side = _text(_g(maker, 'side', default=''), '').strip().upper()
+        maker_asset = _text(
+            _g(maker, 'asset_id', 'token_id', default=''), '').strip()
+        maker_condition = _text(
+            _g(maker, 'condition_id', 'conditionId', 'market', default=''),
+            '').strip()
+        maker_outcome = _text(_g(maker, 'outcome', default=''), '').strip()
+        if (qty is None or not math.isfinite(qty) or qty <= EPS
+                or price is None or not math.isfinite(price)
+                or not 0.0 <= price <= 1.0
+                or maker_side not in ('BUY', 'SELL')
+                or not maker_asset):
+            raise ValueError('maker trade has an invalid own maker slice')
+        if side is not None and maker_side != side:
+            raise ValueError('maker trade has conflicting own sides')
+        if asset_id is not None and maker_asset != asset_id:
+            raise ValueError('maker trade has conflicting own assets')
+        if (maker_condition and condition_l
+                and maker_condition.lower() != condition_l):
+            raise ValueError('maker slice condition does not match trade')
+        if maker_outcome:
+            if (outcome is not None
+                    and maker_outcome.lower() != outcome.lower()):
+                raise ValueError('maker trade has conflicting own outcomes')
+            outcome = maker_outcome
+        side = maker_side
+        asset_id = maker_asset
+        size += qty
+        notional += qty * price
+        fee = _number(_g(maker, 'fee_rate_bps', default=0.0), 0.0)
+        fee_weighted += qty * max(0.0, fee)
+        order_id = _text(_g(maker, 'order_id', 'id', default=''), '')
+        if order_id:
+            order_ids.append(order_id)
+    if size <= EPS:
+        raise ValueError('maker trade has no positive own matched size')
+    if outcome is None and asset_id == top_asset:
+        # The top-level outcome belongs to the taker.  It is only safe to use
+        # as a fallback when our fill is on the same token.
+        outcome = top_outcome
+
+    return {
+        'id': _g(trade, 'id', 'trade_id', default=None),
+        'trade_id': _g(trade, 'id', 'trade_id', default=None),
+        'condition_id': condition_id,
+        'market': condition_id,
+        'asset_id': asset_id,
+        'token_id': asset_id,
+        'outcome': outcome or None,
+        'side': side,
+        'trader_side': 'MAKER',
+        'price': notional / size,
+        'size': size,
+        'fee_rate_bps': fee_weighted / size,
+        'status': _g(trade, 'status', default=None),
+        'transaction_hash': _g(trade, 'transaction_hash', 'tx_hash', default=None),
+        'tx_hash': _g(trade, 'transaction_hash', 'tx_hash', default=None),
+        'matched_at': _g(trade, 'matched_at', 'match_time', 'created_at', default=None),
+        'taker_order_id': _g(trade, 'taker_order_id', 'order_id', default=None),
+        'maker_order_ids': order_ids,
+        'raw_side': _g(trade, 'side', default=None),
+        'raw_size': _g(trade, 'size', default=None),
+        'raw_price': _g(trade, 'price', default=None),
+        '_own_fill': True,
+    }
+
+
 def normalize_trade(trade):
     status = _g(trade, 'status', default=None)
     if status is not None:
@@ -797,7 +915,14 @@ def audit_live(ledger, *, positions, trades, open_orders=None, activities=None,
                      else ledger.first_ts() or 0.0)
     managed = {str(x) for x in (managed_tokens or ())}
 
-    trade_rows = [normalize_trade(row) for row in (trades or ())]
+    trade_rows = []
+    for row in (trades or ()):
+        try:
+            row = attribute_own_fill(row, ledger.wallet)
+        except ValueError as exc:
+            errors.append(f'wallet trade attribution failed: {exc}')
+            continue
+        trade_rows.append(normalize_trade(row))
     trade_by_key = {tuple(row['trade_key']): row for row in trade_rows}
     confirmed_on_wallet = {
         tuple(row['trade_key']) for row in trade_rows

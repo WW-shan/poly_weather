@@ -38,6 +38,54 @@ def test_signal_normalization_and_drain_are_bounded():
                           price=0.8, status='CONFIRMED', matched_at=100.0)
 
 
+def test_maker_trade_signal_uses_our_own_maker_slice():
+    wallet = '0x' + 'c' * 40
+    event = dict(type='trade', payload=dict(
+        id='t1', condition_id='0xc', asset_id='T1', trader_side='MAKER',
+        side='SELL', size='20', price='0.80', status='CONFIRMED',
+        matched_at='100', maker_orders=[
+            dict(order_id='o1', asset_id='T1', outcome='No',
+                 maker_address=wallet, owner=wallet, side='BUY',
+                 price='0.82', matched_amount='5',
+                 fee_rate_bps='0')]))
+
+    signal = lfw.normalize_fill_signal(event, wallet=wallet)
+
+    assert signal['side'] == 'BUY'
+    assert signal['size'] == 5.0
+    assert signal['price'] == 0.82
+    assert 'attribution_error' not in signal
+
+
+def test_maker_trade_signal_without_wallet_is_conservatively_unattributed():
+    event = dict(type='trade', payload=dict(
+        id='t1', condition_id='0xc', asset_id='T1', trader_side='MAKER',
+        side='SELL', size='20', price='0.80', status='CONFIRMED',
+        matched_at='100', maker_orders=[]))
+
+    signal = lfw.normalize_fill_signal(event)
+
+    assert signal['side'] == 'UNKNOWN'
+    assert 'attribution_error' in signal
+
+
+def test_maker_trade_signal_uses_our_asset_for_the_opposite_outcome():
+    wallet = '0x' + 'c' * 40
+    event = dict(type='trade', payload=dict(
+        id='t1', condition_id='0xc', asset_id='YES', outcome='Yes',
+        trader_side='MAKER', side='BUY', size='20', price='0.50',
+        status='CONFIRMED', matched_at='100', maker_orders=[
+            dict(order_id='o1', asset_id='NO', outcome='No',
+                 maker_address=wallet, owner=wallet, side='BUY',
+                 price='0.49', matched_amount='5', fee_rate_bps='0')]))
+
+    signal = lfw.normalize_fill_signal(event, wallet=wallet)
+
+    assert signal['asset_id'] == 'NO'
+    assert signal['side'] == 'BUY'
+    assert signal['size'] == 5.0
+
+
 def test_watcher_queues_one_signal_per_event_identity():
     watcher = lfw.FillWatcher()
     event = dict(type='trade', payload=dict(

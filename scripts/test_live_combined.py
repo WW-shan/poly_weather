@@ -1449,6 +1449,35 @@ def test_fill_signal_matching_is_per_order_identity():
     assert [row['signal_id'] for row in remaining] == ['o2'], remaining
 
 
+def test_maker_trade_signal_clears_by_trade_id_not_taker_size():
+    signals = [dict(kind='trade', signal_id='trade1', asset_id='T1',
+                    side='SELL', size=20.0, price=0.8, status='MATCHED')]
+    batch = dict(fills=[dict(id='trade1', asset_id='T1', side='BUY',
+                             size='5', price='0.82')], pending=[])
+
+    assert lc._remaining_fill_signals(signals, batch) == []
+
+
+def test_unattributed_trade_signal_cancels_the_condition(monkeypatch):
+    calls = []
+
+    def cancel(_client, conditions, **kwargs):
+        calls.append((conditions, kwargs))
+        return 2, True
+
+    monkeypatch.setattr(live, 'managed_tokens_from_state',
+                        lambda *_a, **_k: set())
+    monkeypatch.setattr(live, 'cancel_orders_for_conditions', cancel)
+    signal = dict(kind='trade', signal_id='t1', condition_id='0xc',
+                  asset_id='T1', side='UNKNOWN', size=20.0, price=0.8,
+                  status='MATCHED', attribution_error='no own maker slice')
+
+    assert lc._protect_fill_signals(object(), {}, [signal])
+    assert calls
+    assert calls[0][0] == ['0xc']
+    assert calls[0][1]['reason'] == 'fill_signal_unattributed'
+
+
 def test_fill_signal_clears_when_rest_trade_is_terminal_failed():
     signals = [dict(kind='trade', signal_id='t1', asset_id='T1', side='BUY',
                     size=5.0, price=0.8, status='MATCHED')]

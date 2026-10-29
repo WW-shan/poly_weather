@@ -6,6 +6,8 @@ import sys
 import tempfile
 import threading
 
+import pytest
+
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import live
@@ -16,6 +18,89 @@ def test_trade_key_matches_live_detection_key():
     trade = dict(id='trade-1', asset_id='T1', side='BUY', price='0.8',
                  size='5', transaction_hash='0xabc', matched_at=100)
     assert ll.trade_key(trade) == live._trade_key(trade)
+
+
+def test_maker_trade_uses_only_own_wallet_slice():
+    from polymarket.models.clob.account import ClobTrade
+
+    wallet = '0x' + 'c' * 40
+    other = '0x' + 'd' * 40
+    trade = ClobTrade.model_validate({
+        'id': 't-maker', 'market': '0x' + 'a' * 64, 'asset_id': '1',
+        'owner': wallet, 'maker_address': wallet,
+        'taker_order_id': 'taker-o', 'side': 'SELL', 'trader_side': 'MAKER',
+        'price': '0.80', 'size': '20', 'outcome': 'No',
+        'status': 'CONFIRMED', 'fee_rate_bps': '0', 'bucket_index': 0,
+        'transaction_hash': '0xtx', 'match_time': 100, 'last_update': 101,
+        'maker_orders': [
+            dict(order_id='o-other', asset_id='1', maker_address=other,
+                 owner=other, side='BUY', price='0.79',
+                 matched_amount='15', outcome='No', fee_rate_bps='0'),
+            dict(order_id='o-ours', asset_id='1', maker_address=wallet,
+                 owner=wallet, side='BUY', price='0.82',
+                 matched_amount='5', outcome='No', fee_rate_bps='0'),
+        ],
+    })
+
+    own = ll.attribute_own_fill(trade, wallet)
+
+    assert own['side'] == 'BUY'
+    assert own['size'] == 5.0
+    assert own['price'] == pytest.approx(0.82)
+    assert own['maker_order_ids'] == ['o-ours']
+    assert own['raw_side'] == 'SELL' and float(own['raw_size']) == 20.0
+
+
+def test_maker_trade_uses_own_outcome_even_when_taker_is_on_the_other_token():
+    wallet = '0x' + 'c' * 40
+    trade = dict(
+        id='t-maker-mint', condition_id='0xc', asset_id='YES',
+        outcome='Yes', trader_side='MAKER', side='BUY', price='0.50',
+        size='20', status='CONFIRMED', matched_at=100,
+        maker_orders=[dict(order_id='o1', asset_id='NO', outcome='No',
+                           maker_address=wallet, owner=wallet, side='BUY',
+                           price='0.49', matched_amount='5',
+                           fee_rate_bps='0')])
+
+    own = ll.attribute_own_fill(trade, wallet)
+
+    assert own['asset_id'] == 'NO'
+    assert own['token_id'] == 'NO'
+    assert own['outcome'] == 'No'
+    assert own['side'] == 'BUY'
+
+
+def test_maker_trade_with_conflicting_own_assets_fails_closed():
+    wallet = '0x' + 'c' * 40
+    trade = dict(
+        id='t1', condition_id='0xc', asset_id='YES',
+        trader_side='MAKER', side='BUY', status='CONFIRMED',
+        maker_orders=[
+            dict(order_id='o1', asset_id='YES', maker_address=wallet,
+                 owner=wallet, side='BUY', price='0.49',
+                 matched_amount='5'),
+            dict(order_id='o2', asset_id='NO', maker_address=wallet,
+                 owner=wallet, side='BUY', price='0.51',
+                 matched_amount='5'),
+        ])
+
+    with pytest.raises(ValueError, match='conflicting own assets'):
+        ll.attribute_own_fill(trade, wallet)
+
+
+def test_maker_trade_without_own_slice_fails_closed():
+    trade = dict(id='t1', trader_side='MAKER', side='SELL', size='20',
+                 maker_orders=[dict(maker_address='0xother', owner='0xother',
+                                    side='BUY', matched_amount='20',
+                                    price='0.8')])
+    with pytest.raises(ValueError, match='no maker slice'):
+        ll.attribute_own_fill(trade, '0x' + 'c' * 40)
+
+
+def test_taker_trade_is_not_rewritten():
+    trade = dict(id='t1', trader_side='TAKER', side='BUY', size='5',
+                 price='0.8')
+    assert ll.attribute_own_fill(trade, '0x' + 'c' * 40) is trade
 
 
 def test_concurrent_appends_remain_valid_jsonl():
@@ -245,6 +330,39 @@ def test_audit_blocks_field_level_fill_mismatch():
 
         assert not result['ok'], result
         assert any('price mismatch' in x for x in result['errors']), result
+
+
+def test_audit_attributes_maker_trade_before_ledger_comparison():
+    wallet = '0x' + 'c' * 40
+    raw = dict(
+        id='t-maker', condition_id='0xc', asset_id='T1', outcome='No',
+        trader_side='MAKER', side='SELL', price='0.80', size='20',
+        status='CONFIRMED', matched_at=1000, transaction_hash='0xtx',
+        maker_orders=[dict(order_id='o1', asset_id='T1', outcome='No',
+                           maker_address=wallet, owner=wallet, side='BUY',
+                           price='0.82', matched_amount='5',
+                           fee_rate_bps='0')])
+    with tempfile.TemporaryDirectory() as td:
+        ledger = ll.LiveLedger(os.path.join(td, 'ledger.jsonl'),
+                               wallet=wallet, profile='p')
+        own = ll.attribute_own_fill(raw, wallet)
+        ledger.record_fill(own, cycle=1)
+        ledger.append('protective_cancel', dict(
+            trade_key=list(ll.trade_key(own)), protected=True, result=1),
+            key=('protective_cancel', 1, tuple(ll.trade_key(own))), cycle=1)
+        ledger.record_position_snapshot([
+            dict(asset_id='T1', condition_id='0xc', outcome='No',
+                 current_size=5, avg_price=0.82, current_value=4.1)],
+            cycle=1)
+
+        result = ll.audit_live(
+            ledger, positions=[dict(asset_id='T1', condition_id='0xc',
+                                    outcome='No', current_size=5,
+                                    avg_price=0.82, current_value=4.1)],
+            trades=[raw], open_orders=[], activities=[],
+            managed_tokens={'T1'}, start_ts=0)
+
+        assert result['ok'], result
 
 
 def test_ledger_order_cancel_and_tx_events():
