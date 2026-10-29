@@ -1,0 +1,46 @@
+{
+ "units": 406989,
+ "strata": {
+  "lead 0-1": {
+   "n": 296370,
+   "brier_p": 0.0803,
+   "brier_p_n": 296370,
+   "brier_p_grid": 0.0835,
+   "brier_p_grid_n": 296370,
+   "brier_p_none": 0.0832,
+   "brier_p_none_n": 296370,
+   "pair_pure": {
+    "diff": -0.0029,
+    "t": -45.81,
+    "n": 296370
+   },
+   "pair_grid": {
+    "diff": -0.0032,
+    "t": -47.88,
+    "n": 296370
+   }
+  },
+  "lead 2+": {
+   "n": 110619,
+   "brier_p": 0.0895,
+   "brier_p_n": 110619,
+   "brier_p_grid": 0.0895,
+   "brier_p_grid_n": 110619,
+   "brier_p_none": 0.0895,
+   "brier_p_none_n": 110619,
+   "pair_pure": {
+    "diff": 0.0,
+    "t": null,
+    "n": 110619
+   },
+   "pair_grid": {
+    "diff": 0.0,
+    "t": null,
+    "n": 110619
+   }
+  }
+ },
+ "metar_moved": 14908,
+ "comparable": 406989,
+ "ts": 1793272720
+}
