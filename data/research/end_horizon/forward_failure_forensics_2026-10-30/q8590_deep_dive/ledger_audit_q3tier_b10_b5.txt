@@ -1,0 +1,5 @@
+=== data/shadow_combined_q3tier_b10_low_s300_c1000_lowfirst_8095: events since 10-25 10:55:22 (state cycle 13574, ev_size 252420)
+    real mismatches: 0   stale-replay conds: 0   rounding-only: 69   dup fill groups: 0   bad event lines: 0
+=== data/shadow_combined_q3tier_b5_low_s300_c1000_lowfirst_8095: events since 10-25 11:23:43 (state cycle 13517, ev_size 234906)
+    real mismatches: 0   stale-replay conds: 0   rounding-only: 67   dup fill groups: 0   bad event lines: 0
+ledger audit: OK

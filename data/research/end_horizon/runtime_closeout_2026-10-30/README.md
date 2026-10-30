@@ -3,6 +3,46 @@
 Read-only evidence for the final paper/shadow runtime pass. No live-money
 orders were placed and no historical fills were backfilled.
 
+## 2026-10-30 11:4x CST update
+
+- A second legal-empty-book incident was found on the **main weather feed**:
+  a 2,648/2,652 token snapshot failed because four tokens returned valid
+  empty books `{}`. The main feed had been using `allow_empty=False`.
+- Fix: `recorder.snap_main_books()` now uses the same individually verified
+  empty-token path as the extra feed, writes tombstones to
+  `data/tape/books_empty.jsonl`, and still fails closed on API errors,
+  foreign tokens or non-object responses. Regression:
+  `test_snap_main_books_accepts_confirmed_empty_weather_tokens`.
+- Controlled restart: old recorder PID 87151 stopped with SIGINT; watchdog
+  started recorder PID **97117**. Watchdog remains PID **90073**.
+- The 11:13:49 CST snapshot recovered **903 normal + 423 tombstone = 1,326
+  conditions**. `verdict_preflight.py` returned READY; `fill_audit --window
+  7200` remained `flagged: none`.
+- Terminal h12 gate registry is now **27 FAIL / 0 PASS**. The 26th failure is
+  `shadow_combined_q3tier_b5_low_s300_c1000_lowfirst_8095`: 439 fills,
+  -4.52c, realized -$523.85, eq_mkt -$839.47, coverage 92.7%,
+  `FAIL:realeqcovunit`. The 27th is
+  `shadow_combined_qbase5_tail5_low_m3_s150_lowfirst_8095`: 877 fills,
+  -4.59c, realized -$574.49, eq_mkt -$662.91, coverage 99.0%,
+  `FAIL:realequnit`.
+- Deep-cause evidence is in
+  `data/research/end_horizon/forward_failure_forensics_2026-10-30/REPORT_DEEP_CAUSE_20261030.md`.
+  Strict arrival proof collapses the q8590 historical edge from +8.33c to
+  +0.97c; the historical positive was driven by realised outcomes beating the
+  weather model, not by entry prices below model fair value.
+- The three target-profile gates remain pending:
+  b250 2026-11-01 23:26:42 CST, lowonly 2026-11-03 00:09:56 CST,
+  cap1000 2026-11-03 01:41:30 CST.
+- Final verification: `pytest -q` **1182 passed**; compileall,
+  `bash -n deploy/preflight.sh`, `git diff --check` and evidence SHA sums
+  pass. `fill_audit --window 7200` reports `flagged: none`.
+- Non-sandbox `verdict_preflight.py`: **READY**. Non-sandbox
+  `final_audit.py --symmetric-only`: **NOT READY, only 1 failing item:
+  120h forward gate not passed**. The earlier sandbox-run fill-coverage
+  boundary failure did not reproduce; the non-sandbox fill audit covered
+  15 arms with `uncovered=0`, and B replay checked 353 fills with 0
+  violations.
+
 ## Book tape and sidecars
 
 - Repeated `book snapshot incomplete: 188/200 tokens returned` was the

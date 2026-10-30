@@ -1,5 +1,20 @@
 # 天气市场量化 —— 路线图
 
+> **2026-10-30 11:4x CST 当前状态：** h12 terminal gate
+> **27 FAIL / 0 PASS**。§585–586 的深挖确认历史正收益不能当可执行
+> alpha：q8590 当前连续 8 天 baseline 为 **456 fills / +$1,575.18 /
+> +8.33c**，`--require-arrival-proof` 后仅 **82 fills / +$44.73 /
+> +0.97c**。历史 prereg fills 的模型预期 P&L 为 **-$370.60**，最终实际
+> **+$2,174.05**；正收益来自有利 0/1 结果，而非报价低于天气 fair value。
+> 前向已结算 fill set 模型预期约 -$275、实际约 -$677；q sleeve 输/赢
+> 成交 size 比 **1.59x**。27 个终态臂的 all-win upper bound 无一达到
+> 3.83c，结算延迟不能救。全量回归 **1182 passed**；非沙箱 `verdict_preflight`
+> 为 **READY**，`final_audit` 只剩 **120h gate 未到期**。继续等 b250
+> （11-01 23:26 CST）、lowonly
+> （11-03 00:09 CST）、cap1000（11-03 01:41 CST）原定 120h gate；
+> 不改运行参数、不降门槛、不上真钱、不加杠杆、不 push。证据：
+> `data/research/end_horizon/forward_failure_forensics_2026-10-30/REPORT_DEEP_CAUSE_20261030.md`。
+
 > **2026-10-27 16:3x CST 当前状态：** low200 历史证据已归档并通过独立
 > **27/27 窗、0 errors** 审计：120h +72h **1,768 fills / +$3,345.29 /
 > 6.387c / 4-of-4**，4× queue **1,034 / +$2,834.33 / 7.585c / 4-of-4**；

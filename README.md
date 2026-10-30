@@ -3,6 +3,23 @@
 Polymarket 天气预测市场的量化研究。参考账户
 `0x496f76BD5Cf4c2819C710aE90Ed1C84B2dc6FA5D`。
 
+> **2026-10-30 11:4x CST 当前状态：** h12 terminal gate 为
+> **27 FAIL / 0 PASS**。深挖“历史正、前向负”后确认：不是单一账本/结算
+> bug，而是历史 headline 不干净。q8590 同一冻结 tape、同一配置、当前代码
+> 连续 8 天为 **456 fills / +$1,575.18 / +8.33c**；加
+> `--require-arrival-proof` 后只剩 **82 fills / +$44.73 / +0.97c**。
+> 用策略自己的 `q_pyes` 对账，历史 prereg fills 的模型预期为
+> **-$370.60（-1.78c）**，最终实际却为 **+$2,174.05（+10.49c）**：正收益
+> 主要来自有利的 0/1 结算结果，不是报价低于模型 fair value。前向则相反，
+> 已结算 fill set 模型预期约 -$275、实际约 -$677，且输的条件拿到更大成交
+> （q sleeve 输/赢 size **1.59x**）。27 个终态臂即使假设所有未结算仓位
+> 全赢，也无一达到 3.83c。全量回归 **1182 passed**；非沙箱 `verdict_preflight`
+> 为 **READY**，`final_audit --symmetric-only` 只剩 **120h gate 未到期**。
+> 三只目标 profile 继续等原定 120h gate；不改参数、不降门槛、不上真钱、
+> 不加杠杆、不 push。证据：
+> `data/research/end_horizon/forward_failure_forensics_2026-10-30/REPORT_DEEP_CAUSE_20261030.md`、
+> `FINDINGS.md` §586。
+
 > **2026-10-30 02:3x CST 当前状态：** 数据采集、回测、研究读取器和
 > paper/live 行情链已统一消费 `books_empty.jsonl` sidecar；主
 > `books.jsonl` 保持纯数值 schema。recorder 采用

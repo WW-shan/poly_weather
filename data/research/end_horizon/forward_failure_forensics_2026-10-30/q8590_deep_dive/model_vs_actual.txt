@@ -1,0 +1,2 @@
+HIST {"actual_c": 10.487, "actual_pnl": 2174.05, "model_c": -1.781, "model_pnl": -370.6, "outcome_minus_model": 2544.65, "resolved_shares": 20731.502, "total_shares": 20810.502, "unresolved_share_frac": 0.0038}
+FWD {"actual_c": -8.122, "actual_pnl": -677.34, "model_c": -2.52, "model_pnl": -275.03, "outcome_minus_model": -402.31, "resolved_shares": 8339.618, "total_shares": 10913.984, "unresolved_share_frac": 0.2359}

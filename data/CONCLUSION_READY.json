@@ -1,8 +1,1 @@
-{
- "ready": false,
- "reason": "symmetric does not win the batch delta (['2026-10-17T12:00:00Z', '2026-10-18T12:00:00Z', '2026-10-21T12:00:00Z', '2026-10-28T12:00:00Z'])",
- "symmetric_ready": true,
- "symmetric_reason": "15/15 batches completed; criterion 1 MARKET BETTER in 14; acceptance 6/6 in 14; symmetric-only selected (legacy A/B delta not evaluated)",
- "scope": "legacy-ab+symmetric-only",
- "ts": "2026-10-29 18:52:09"
-}
+{"ready": false, "reason": "symmetric does not win the batch delta (['2026-10-17T12:00:00Z', '2026-10-18T12:00:00Z', '2026-10-21T12:00:00Z', '2026-10-28T12:00:00Z'])", "symmetric_ready": true, "symmetric_reason": "15/15 batches completed; criterion 1 MARKET BETTER in 14; acceptance 6/6 in 14; symmetric-only selected (legacy A/B delta not evaluated)", "scope": "legacy-ab+symmetric-only", "ts": "2026-10-30 05:11:49"}

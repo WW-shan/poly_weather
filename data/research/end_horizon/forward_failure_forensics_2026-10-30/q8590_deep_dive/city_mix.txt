@@ -1,0 +1,90 @@
+conds 277 mapped 277 missing 0
+
+ HIST total sh 20211.463936000004
+{"avgpx": 0.8213, "c": 17.87, "city": "tokyo", "conds": 3, "pnl": 364.6, "share_frac": 0.101, "shares": 2040.0, "winrate": 1.0}
+{"avgpx": 0.828, "c": 14.33, "city": "chicago", "conds": 7, "pnl": 200.32, "share_frac": 0.069, "shares": 1397.5, "winrate": 0.9714}
+{"avgpx": 0.8504, "c": 14.96, "city": "munich", "conds": 10, "pnl": 170.14, "share_frac": 0.056, "shares": 1137.2, "winrate": 1.0}
+{"avgpx": 0.8352, "c": 16.48, "city": "paris", "conds": 3, "pnl": 161.86, "share_frac": 0.049, "shares": 982.2, "winrate": 1.0}
+{"avgpx": 0.8336, "c": 16.64, "city": "guangzhou", "conds": 5, "pnl": 151.45, "share_frac": 0.045, "shares": 910.0, "winrate": 1.0}
+{"avgpx": 0.8274, "c": 6.21, "city": "milan", "conds": 4, "pnl": 44.57, "share_frac": 0.035, "shares": 717.2, "winrate": 0.8896}
+{"avgpx": 0.8667, "c": 13.33, "city": "shanghai", "conds": 7, "pnl": 93.87, "share_frac": 0.035, "shares": 704.0, "winrate": 1.0}
+{"avgpx": 0.8626, "c": -49.67, "city": "madrid", "conds": 5, "pnl": -338.29, "share_frac": 0.034, "shares": 681.1, "winrate": 0.3659}
+{"avgpx": 0.8702, "c": 12.98, "city": "nyc", "conds": 5, "pnl": 86.22, "share_frac": 0.033, "shares": 664.4, "winrate": 1.0}
+{"avgpx": 0.8253, "c": -15.15, "city": "chongqing", "conds": 5, "pnl": -94.67, "share_frac": 0.031, "shares": 625.0, "winrate": 0.6739}
+{"avgpx": 0.8634, "c": 12.81, "city": "hong kong", "conds": 6, "pnl": 75.22, "share_frac": 0.029, "shares": 587.3, "winrate": 0.9915}
+{"avgpx": 0.8873, "c": 11.27, "city": "kuala lumpur", "conds": 4, "pnl": 65.31, "share_frac": 0.029, "shares": 579.7, "winrate": 1.0}
+{"avgpx": 0.8214, "c": 17.86, "city": "london", "conds": 3, "pnl": 100.45, "share_frac": 0.028, "shares": 562.5, "winrate": 1.0}
+{"avgpx": 0.8377, "c": 5.5, "city": "amsterdam", "conds": 4, "pnl": 30.77, "share_frac": 0.028, "shares": 559.4, "winrate": 0.8927}
+{"avgpx": 0.8552, "c": 5.38, "city": "moscow", "conds": 5, "pnl": 29.19, "share_frac": 0.027, "shares": 542.2, "winrate": 0.9091}
+{"avgpx": 0.846, "c": 15.4, "city": "los angeles", "conds": 4, "pnl": 80.88, "share_frac": 0.026, "shares": 525.1, "winrate": 1.0}
+{"avgpx": 0.89, "c": 11.0, "city": "san francisco", "conds": 1, "pnl": 55.23, "share_frac": 0.025, "shares": 502.1, "winrate": 1.0}
+{"avgpx": 0.8435, "c": 15.65, "city": "sao paulo", "conds": 5, "pnl": 77.2, "share_frac": 0.024, "shares": 493.3, "winrate": 1.0}
+{"avgpx": 0.8357, "c": 16.43, "city": "cape town", "conds": 3, "pnl": 75.35, "share_frac": 0.023, "shares": 458.7, "winrate": 1.0}
+{"avgpx": 0.8276, "c": 17.16, "city": "houston", "conds": 5, "pnl": 74.51, "share_frac": 0.021, "shares": 434.4, "winrate": 0.9992}
+{"avgpx": 0.8645, "c": 13.55, "city": "buenos aires", "conds": 2, "pnl": 55.04, "share_frac": 0.02, "shares": 406.1, "winrate": 1.0}
+{"avgpx": 0.827, "c": 17.3, "city": "istanbul", "conds": 4, "pnl": 64.9, "share_frac": 0.019, "shares": 375.2, "winrate": 1.0}
+{"avgpx": 0.878, "c": 12.2, "city": "miami", "conds": 3, "pnl": 45.18, "share_frac": 0.018, "shares": 370.5, "winrate": 1.0}
+{"avgpx": 0.8165, "c": 8.16, "city": "atlanta", "conds": 3, "pnl": 27.4, "share_frac": 0.017, "shares": 335.7, "winrate": 0.8981}
+{"avgpx": 0.8816, "c": 11.84, "city": "dallas", "conds": 6, "pnl": 38.93, "share_frac": 0.016, "shares": 328.9, "winrate": 1.0}
+{"avgpx": 0.8662, "c": 13.38, "city": "denver", "conds": 2, "pnl": 43.87, "share_frac": 0.016, "shares": 327.9, "winrate": 1.0}
+{"avgpx": 0.8422, "c": 15.78, "city": "manila", "conds": 4, "pnl": 51.75, "share_frac": 0.016, "shares": 327.9, "winrate": 1.0}
+{"avgpx": 0.8309, "c": 16.91, "city": "warsaw", "conds": 4, "pnl": 48.9, "share_frac": 0.014, "shares": 289.2, "winrate": 1.0}
+{"avgpx": 0.8113, "c": 18.87, "city": "mexico city", "conds": 5, "pnl": 52.3, "share_frac": 0.014, "shares": 277.2, "winrate": 1.0}
+{"avgpx": 0.8415, "c": 15.85, "city": "tel aviv", "conds": 3, "pnl": 40.25, "share_frac": 0.013, "shares": 253.9, "winrate": 1.0}
+{"avgpx": 0.8391, "c": 16.09, "city": "panama city", "conds": 4, "pnl": 37.9, "share_frac": 0.012, "shares": 235.6, "winrate": 1.0}
+{"avgpx": 0.8461, "c": 4.69, "city": "beijing", "conds": 6, "pnl": 9.47, "share_frac": 0.01, "shares": 202.1, "winrate": 0.893}
+{"avgpx": 0.8651, "c": 13.49, "city": "qingdao", "conds": 4, "pnl": 26.93, "share_frac": 0.01, "shares": 199.6, "winrate": 1.0}
+{"avgpx": 0.8587, "c": 14.13, "city": "wuhan", "conds": 4, "pnl": 26.02, "share_frac": 0.009, "shares": 184.1, "winrate": 1.0}
+{"avgpx": 0.8785, "c": 8.8, "city": "chengdu", "conds": 3, "pnl": 13.11, "share_frac": 0.007, "shares": 149.0, "winrate": 0.9664}
+{"avgpx": 0.8768, "c": 12.32, "city": "helsinki", "conds": 4, "pnl": 18.09, "share_frac": 0.007, "shares": 146.9, "winrate": 1.0}
+{"avgpx": 0.8988, "c": 10.12, "city": "singapore", "conds": 2, "pnl": 14.55, "share_frac": 0.007, "shares": 143.9, "winrate": 1.0}
+{"avgpx": 0.8215, "c": 17.85, "city": "ankara", "conds": 2, "pnl": 23.83, "share_frac": 0.007, "shares": 133.5, "winrate": 1.0}
+{"avgpx": 0.84, "c": 16.0, "city": "wellington", "conds": 1, "pnl": 16.81, "share_frac": 0.005, "shares": 105.1, "winrate": 1.0}
+{"avgpx": 0.8498, "c": 15.02, "city": "karachi", "conds": 2, "pnl": 13.55, "share_frac": 0.004, "shares": 90.2, "winrate": 1.0}
+{"avgpx": 0.8823, "c": 11.77, "city": "seoul", "conds": 3, "pnl": 8.05, "share_frac": 0.003, "shares": 68.4, "winrate": 1.0}
+{"avgpx": 0.8617, "c": 13.83, "city": "seattle", "conds": 2, "pnl": 6.88, "share_frac": 0.002, "shares": 49.7, "winrate": 1.0}
+{"avgpx": 0.84, "c": 16.0, "city": "taipei", "conds": 1, "pnl": 6.4, "share_frac": 0.002, "shares": 40.0, "winrate": 1.0}
+{"avgpx": 0.8696, "c": 13.04, "city": "austin", "conds": 2, "pnl": 2.78, "share_frac": 0.001, "shares": 21.3, "winrate": 1.0}
+{"avgpx": 0.872, "c": -20.9, "city": "jeddah", "conds": 4, "pnl": -3.88, "share_frac": 0.001, "shares": 18.6, "winrate": 0.6631}
+{"avgpx": 0.9, "c": 10.0, "city": "busan", "conds": 1, "pnl": 1.52, "share_frac": 0.001, "shares": 15.2, "winrate": 1.0}
+{"avgpx": 0.85, "c": 15.0, "city": "lucknow", "conds": 1, "pnl": 1.36, "share_frac": 0.0, "shares": 9.1, "winrate": 1.0}
+{"avgpx": 0.88, "c": 12.0, "city": "toronto", "conds": 1, "pnl": 0.4, "share_frac": 0.0, "shares": 3.3, "winrate": 1.0}
+
+ FWD total sh 7812.8273
+{"avgpx": 0.8443, "c": 15.57, "city": "singapore", "conds": 2, "pnl": 107.63, "share_frac": 0.088, "shares": 691.4, "winrate": 1.0}
+{"avgpx": 0.8874, "c": 11.26, "city": "denver", "conds": 5, "pnl": 56.68, "share_frac": 0.064, "shares": 503.3, "winrate": 1.0}
+{"avgpx": 0.8733, "c": 12.67, "city": "houston", "conds": 2, "pnl": 60.22, "share_frac": 0.061, "shares": 475.3, "winrate": 1.0}
+{"avgpx": 0.8876, "c": -64.22, "city": "munich", "conds": 2, "pnl": -287.43, "share_frac": 0.057, "shares": 447.6, "winrate": 0.2454}
+{"avgpx": 0.8071, "c": 19.29, "city": "tokyo", "conds": 1, "pnl": 81.74, "share_frac": 0.054, "shares": 423.7, "winrate": 1.0}
+{"avgpx": 0.8332, "c": 16.68, "city": "toronto", "conds": 3, "pnl": 68.51, "share_frac": 0.053, "shares": 410.7, "winrate": 1.0}
+{"avgpx": 0.8857, "c": -70.92, "city": "tel aviv", "conds": 3, "pnl": -287.94, "share_frac": 0.052, "shares": 406.0, "winrate": 0.1765}
+{"avgpx": 0.8741, "c": 12.59, "city": "cape town", "conds": 3, "pnl": 44.49, "share_frac": 0.045, "shares": 353.4, "winrate": 1.0}
+{"avgpx": 0.8328, "c": -51.52, "city": "guangzhou", "conds": 4, "pnl": -160.89, "share_frac": 0.04, "shares": 312.3, "winrate": 0.3176}
+{"avgpx": 0.8101, "c": 18.99, "city": "lucknow", "conds": 2, "pnl": 53.24, "share_frac": 0.036, "shares": 280.3, "winrate": 1.0}
+{"avgpx": 0.8476, "c": 15.24, "city": "chongqing", "conds": 2, "pnl": 42.63, "share_frac": 0.036, "shares": 279.7, "winrate": 1.0}
+{"avgpx": 0.8762, "c": 12.38, "city": "hong kong", "conds": 3, "pnl": 34.05, "share_frac": 0.035, "shares": 275.0, "winrate": 1.0}
+{"avgpx": 0.82, "c": -82.0, "city": "amsterdam", "conds": 1, "pnl": -194.34, "share_frac": 0.03, "shares": 237.0, "winrate": 0.0}
+{"avgpx": 0.8751, "c": 12.49, "city": "shanghai", "conds": 2, "pnl": 28.79, "share_frac": 0.029, "shares": 230.4, "winrate": 1.0}
+{"avgpx": 0.87, "c": 13.0, "city": "buenos aires", "conds": 1, "pnl": 28.73, "share_frac": 0.028, "shares": 221.0, "winrate": 1.0}
+{"avgpx": 0.8745, "c": 12.55, "city": "austin", "conds": 3, "pnl": 25.32, "share_frac": 0.026, "shares": 201.7, "winrate": 1.0}
+{"avgpx": 0.87, "c": 13.0, "city": "istanbul", "conds": 1, "pnl": 26.0, "share_frac": 0.026, "shares": 200.0, "winrate": 1.0}
+{"avgpx": 0.8567, "c": -34.02, "city": "seoul", "conds": 3, "pnl": -64.73, "share_frac": 0.024, "shares": 190.3, "winrate": 0.5165}
+{"avgpx": 0.8604, "c": -37.32, "city": "moscow", "conds": 3, "pnl": -63.86, "share_frac": 0.022, "shares": 171.1, "winrate": 0.4872}
+{"avgpx": 0.8, "c": -80.0, "city": "nyc", "conds": 1, "pnl": -135.24, "share_frac": 0.022, "shares": 169.0, "winrate": 0.0}
+{"avgpx": 0.873, "c": -6.07, "city": "beijing", "conds": 3, "pnl": -9.56, "share_frac": 0.02, "shares": 157.4, "winrate": 0.8122}
+{"avgpx": 0.8731, "c": 12.69, "city": "wuhan", "conds": 2, "pnl": 16.99, "share_frac": 0.017, "shares": 133.9, "winrate": 1.0}
+{"avgpx": 0.876, "c": 12.4, "city": "manila", "conds": 1, "pnl": 16.47, "share_frac": 0.017, "shares": 132.8, "winrate": 1.0}
+{"avgpx": 0.8833, "c": -48.81, "city": "warsaw", "conds": 2, "pnl": -54.07, "share_frac": 0.014, "shares": 110.8, "winrate": 0.3952}
+{"avgpx": 0.8741, "c": -28.16, "city": "panama city", "conds": 2, "pnl": -28.34, "share_frac": 0.013, "shares": 100.7, "winrate": 0.5925}
+{"avgpx": 0.8935, "c": -85.41, "city": "ankara", "conds": 2, "pnl": -83.47, "share_frac": 0.013, "shares": 97.7, "winrate": 0.0394}
+{"avgpx": 0.875, "c": 12.5, "city": "jeddah", "conds": 1, "pnl": 11.25, "share_frac": 0.012, "shares": 90.0, "winrate": 1.0}
+{"avgpx": 0.8582, "c": 14.18, "city": "chengdu", "conds": 2, "pnl": 12.02, "share_frac": 0.011, "shares": 84.8, "winrate": 1.0}
+{"avgpx": 0.8984, "c": -89.84, "city": "san francisco", "conds": 1, "pnl": -66.45, "share_frac": 0.009, "shares": 74.0, "winrate": 0.0}
+{"avgpx": 0.899, "c": 10.1, "city": "los angeles", "conds": 2, "pnl": 7.3, "share_frac": 0.009, "shares": 72.3, "winrate": 1.0}
+{"avgpx": 0.9, "c": 10.0, "city": "kuala lumpur", "conds": 2, "pnl": 6.73, "share_frac": 0.009, "shares": 67.3, "winrate": 1.0}
+{"avgpx": 0.8739, "c": 12.61, "city": "london", "conds": 2, "pnl": 6.86, "share_frac": 0.007, "shares": 54.4, "winrate": 1.0}
+{"avgpx": 0.85, "c": -8.34, "city": "busan", "conds": 2, "pnl": -3.59, "share_frac": 0.006, "shares": 43.0, "winrate": 0.7666}
+{"avgpx": 0.88, "c": -88.0, "city": "seattle", "conds": 1, "pnl": -29.56, "share_frac": 0.004, "shares": 33.6, "winrate": 0.0}
+{"avgpx": 0.87, "c": 13.0, "city": "shenzhen", "conds": 1, "pnl": 4.07, "share_frac": 0.004, "shares": 31.3, "winrate": 1.0}
+{"avgpx": 0.8866, "c": 11.34, "city": "dallas", "conds": 1, "pnl": 3.28, "share_frac": 0.004, "shares": 28.9, "winrate": 1.0}
+{"avgpx": 0.8644, "c": 13.56, "city": "miami", "conds": 1, "pnl": 2.83, "share_frac": 0.003, "shares": 20.9, "winrate": 1.0}

@@ -268,6 +268,28 @@ def test_snap_books_can_accept_confirmed_empty_extra_books(monkeypatch):
     assert tombstone['empty_tokens'] == ['N']
 
 
+def test_snap_main_books_accepts_confirmed_empty_weather_tokens(monkeypatch):
+    uni = [dict(conditionId='C1', yes='Y', no='N', slug='s', tick=0.001)]
+    responses = [
+        {'Y': {'bids': [dict(price='0.10', size='10')],
+               'asks': [dict(price='0.20', size='10')]}},
+        {},
+        {},
+    ]
+
+    def books_with_empty_side(toks, **kwargs):
+        return responses.pop(0)
+
+    monkeypatch.setattr(recorder, 'books', books_with_empty_side)
+    fh = io.StringIO()
+    side = io.StringIO()
+    assert recorder.snap_main_books(uni, fh, tombstone_fh=side) == 0
+    assert fh.getvalue() == ''
+    tombstone = json.loads(side.getvalue())
+    assert tombstone['cond'] == 'C1' and tombstone['empty'] is True
+    assert tombstone['empty_tokens'] == ['N']
+
+
 def test_snap_books_tombstones_returned_but_unquotable_side(monkeypatch):
     uni = [dict(conditionId='C1', yes='Y', no='N', slug='s', tick=0.001)]
     books = {

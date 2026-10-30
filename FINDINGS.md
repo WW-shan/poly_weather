@@ -21616,3 +21616,295 @@ b250 120h **2026-11-01 23:26:42 CST**、lowonly **2026-11-03
 
 **决策不变：NO-GO。** 继续 paper/shadow，不上真钱、不上杠杆、不降低
 120h/30d/coverage/acceptance/maxDD 门槛；不 push。
+
+## 585. 前向全失败归因：历史正收益不可当作可成交证据；recorder 空盘口卡死已修复（2026-10-30 11:1x CST）
+
+### 585.1 终结 gate 状态
+
+截至 **2026-10-30 11:04:56 CST**，h12 terminal gate 为
+**25 FAIL / 0 PASS**。第 25 个到期臂
+`shadow_combined_q3tier_b10_low_s300_c1000_lowfirst_8095` 为
+476 fills / **-3.97c** / realized **-$489.42** / eq_mkt
+**-$1,491.19** / coverage 92.7%，`FAIL:realeqcovunit`。前 24 个终结臂的
+完整审计快照在
+`data/research/end_horizon/forward_failure_forensics_2026-10-30/`：
+23/24 realized < 0、**24/24 eq_mkt < 0、24/24 unit edge < 3.83c**；
+16/24 还低于 95% coverage。
+
+这不是 24 个独立策略测试：它们共享 392 个已结算条件，只对应 233 个
+city-date 事件；同族 event-set 的 median Jaccard 为 0.54–0.81。失败在
+不同 sleeve/参数上高度相关。
+
+### 585.2 为什么历史回测普遍为正
+
+**第一层：历史 headline 不是可执行成交证明。** 历史路径是 tape print
+穿透虚拟 bid，只扣 quote-time 的 top-touch depth；没有 exchange order
+lifecycle、真实 FIFO 前序撤单/加入、post-only 拒绝、partial fill 或
+confirmed trade。`low_band_queue_lower.py` 自己声明是 capacity bound，
+不是 fill replay。
+
+**第二层：历史正收益对 arrival proof 很敏感。** 用同一冻结 tape、
+同一 b250 配置，只把历史 clean-six 改为 `--require-arrival-proof`：
+
+| scope | 原 headline | proof-only | fills |
+|---|---:|---:|---:|
+| clean-six 2x | **+$1,322.50** | **-$49.66** | 640 → 113 |
+| all-eight 2x | **+$1,703.01** | **+$102.81** | 809 → 153 |
+| OOS b22+b23 | **+$380.50** | **+$152.47** | 169 → 40 |
+
+这不能证明被丢掉的每一笔 print 都不可见，但它证明历史强正结果依赖
+大量没有独立实时到达证据的 gt-only fills。历史值只能当上限，不能当
+前向对照的干净真值。此前的 paper-arrival filter 只排除“已证明迟到”的
+print；`require-arrival-proof` 要求正向证明，结论因此差很多。
+
+**第三层：历史与 forward 的结算/mark 口径不同。** 历史 prereg 常把
+后续 48h/72h 结算都算入；forward gate 冻结在 120h。同一组 B fills 的
+实现在 exact cutoff 为 total **-$388.68**，+48h 为 +$1,015.40，+72h
+为 +$1,168.96。结算窗口本身就能翻转符号。不过高 coverage 的 forward
+臂也普遍亏钱，所以结算延迟只是原因之一。
+
+**第四层：前向成交选择是明显逆向选择。** 低带成交时模型给的
+P(NO) 约 83%，但实际胜率随 size 上升而下降：
+
+| low24 h2 | model P(NO) | realized NO wins | avg entry | forward edge |
+|---|---:|---:|---:|---:|
+| size 20 base | 82.8% | 75.6% | 0.818 | -1.77c |
+| size 30 | 83.2% | 70.2% | 0.821 | -6.48c |
+| size 100 | 83.5% | 65.4% | 0.820 | -9.22c |
+
+size100 的亏损条件平均成交 41.8 股，赢的条件只有 34.7 股；被打到的
+成交更大、更差。按成交时 `q_pyes` 做仅诊断的反事实拆分：价格不高于
+模型 NO fair value 的成交多数为正（q8590 **+5.45c**；low s100
+**+0.48c**），高于 fair value 的成交为 q8590 **-17.69c**、low s100
+**-23.29c**。这不是已验证的新 gate，但说明“为了 pair 成交而报在
+fair value 之上”是主要亏损来源。
+
+**第五层：高胜率、负偏度和共同尾部。** 前 24 臂的 event 胜率为
+74–86%，但平均赢事件只有平均输事件的 0.09–0.27 倍；剔除 top-3
+输事件后 18/24 变正。q8590 有 49 个正事件、16 个负事件，正事件总
+PnL +$748.11，负事件总 -$1,457.82；top-5 亏损 **-$1,013.38**，相当于
+全部正事件的 135.5%。Munich 10/29、Tel Aviv 10/29、Amsterdam 10/27、
+Guangzhou 10/28、NYC 10/27 等尾部共同打穿多个变体。0.90–0.95 NO
+在所有交易过它的 20 个臂中均为负。
+
+**第六层：参数搜索/有利窗口。** watchdog 配置有 115 个命名 shadow；
+research JSON 至少有 76 个不同配置签名和 43 个 strategy prereg。
+一组 curated 的 120 个研究结果单元中 96.7% 为正、median edge 4.34c；
+这更像同一有利 6–8 天窗口的多种表达，而不是 120 个独立发现。多个
+“OOS”只有 10–27 fills 或极端集中：q8090 的 10-13 检查 top-5 event 占
+98.72%。保守地看，历史 headline 至少应扣 30–50% 的 selection/winner's
+curse，不能直接拿来和 forward 比。
+
+### 585.3 同窗 replay 证实前向亏损不是 paper 记账假象
+
+用当前 `combined_historical_replay.py`、同一参数重放已经失败的
+q8590 5 天窗口：
+
+| 口径 | paper forward | 同窗 replay |
+|---|---:|---:|
+| fills | 311 | 290 |
+| buy | $8,694 | $7,892 |
+| realized | -$709.80 | -$664.05 |
+| edge | -6.65c | **-6.79c** |
+| coverage | 89.2% | 93.3% |
+
+replay 同样亏钱，排除了“paper 账本单独坏了”的主要解释。真实 live
+仍没有 account-confirmed fills，因此 live execution 仍未被证明；但
+120h paper 的负经济结果本身是真的。
+
+### 585.4 账本与数据审计
+
+`ledger_audit.py` 对 34 个官方前向臂：0 real mismatch、0 stale replay、
+0 bad event；5 个 h12 s4j 臂有 17 个 duplicate fill groups，最大影响约
+$5.85，不改变判断。`audit_active_data.py` 扫描 main books
+**7,433,835** 行、sidecar/extra/交易/结算均 0 bad；`fill_audit --window
+7200` 为 **flagged: none**。
+
+历史/前向仍有运行态 caveat：旧 combined 臂约有 4 个 >10min 断档、
+累计 7.33h；h12/low24 有约 3 个断档、累计 2.34h。断档会污染精确 fill
+数和 PnL，但剩余已结算现金仍普遍为负。旧 gate 样本还跨越多个代码
+generation，不能当作当前代码下的干净 120h 样本。
+
+### 585.5 recorder 空盘口 bug 与修复
+
+审计期间发现主 book receipt 从 **10:31:48 CST** 起 stale。recorder
+持续报 `book snapshot incomplete: 2648/2652 tokens returned`。单 token
+只读探测确认缺失的 4 个 token 都返回合法空 book `{}`；主 feed 当时仍
+使用 `allow_empty=False`，因此合法空盘口会让所有后续 snapshot 永久
+fail-closed。
+
+修复：
+
+- 新增 `recorder.snap_main_books()`，主天气 feed 允许 **逐个单独验证**
+  的空 token，并写入既有 `books_empty.jsonl` tombstone；错误、foreign、
+  非对象响应仍 fail-closed；
+- 新增回归
+  `test_snap_main_books_accepts_confirmed_empty_weather_tokens`；
+- recorder 测试 **30 passed**，相关 data/book 测试 **37 passed**；
+- 受控 SIGINT 由 watchdog 拉起新进程；11:13:49 恢复完整 commit：
+  903 normal + 423 tombstone / 1,326 conditions；
+- `verdict_preflight.py` 恢复 **READY**；`fill_audit --window 7200`
+  继续 **flagged: none**。
+
+### 585.6 当前判断
+
+- 前向现金亏损：**已确认**。
+- 历史正收益是干净 alpha：**不能确认**；arrival-proof 敏感性使其只能
+  当上限。
+- 全部亏损失败是单一代码 bug：**否**；同窗 replay、event tail、size
+  dose-response 都指向策略/执行选择问题。
+- 当前目标三臂仍只有中间样本：b250 约 59.7h、lowonly 约 35h、
+  cap1000 约 33.5h，继续等到正式 120h；不改参数、不降门槛。
+- **决策不变：NO-GO；不上真钱、不上杠杆、不 push。**
+
+证据：`data/research/end_horizon/forward_failure_forensics_2026-10-30/`；
+`scripts/recorder.py`；`scripts/test_recorder_dedup.py`；
+`data/forward_h12/gate/`。
+
+## 586. 深挖“历史正、前向负”：正收益主要来自未证明到达的成交 + 有利结算结果，不是模型 edge（2026-10-30 16:0x CST）
+
+§585 之后又做了一次同代码、同冻结 tape、同参数的逐层复核。结论更明确：
+**不是某一个账本/结算 bug，而是历史 headline 本身不干净。**
+
+### 586.1 终结 gate 更新为 27 FAIL / 0 PASS
+
+第 26 个到期臂
+`shadow_combined_q3tier_b5_low_s300_c1000_lowfirst_8095`：
+
+- 439 fills / buy $9,762 / **-4.52c**；
+- realized **-$523.85** / eq_mkt **-$839.47**；
+- coverage **92.7%**；
+- `FAIL:realeqcovunit`。
+
+第 27 个到期臂
+`shadow_combined_qbase5_tail5_low_m3_s150_lowfirst_8095`：
+
+- 877 fills / buy $10,278 / **-4.59c**；
+- realized **-$574.49** / eq_mkt **-$662.91**；
+- coverage **99.0%**；
+- `FAIL:realequnit`。
+
+27 个终态臂中，按当前已知最终结算重算：25/27 final realized < 0；
+两个为正的臂也只有 **+$1.76 / +0.01c** 和 **+$458.51 / +2.83c**，
+均低于 3.83c。即使假设所有仍未结算仓位全部获胜，27 个臂的
+all-win upper bound 仍无一达到 3.83c。**结算延迟不能解释这些 FAIL。**
+
+### 586.2 q8590 的同口径 A/B
+
+冻结 tape、q8590 s300/c1000、8 天连续账户、当前
+`combined_historical_replay.py`：
+
+| 口径 | fills | buy | shares | realized | unit edge |
+|---|---:|---:|---:|---:|---:|
+| 旧 prereg headline | 521 | $17,181 | 20,810.5 | **+$2,174.05** | **+10.45c** |
+| 当前连续 8d baseline | 456 | $15,470.45 | 18,919.1 | **+$1,575.18** | **+8.33c** |
+| `--require-arrival-proof` | 82 | $3,900.46 | 4,601.0 | **+$44.73** | **+0.97c** |
+| arrival proof + `--sweep-dedup` | 82 | $3,900.46 | 4,601.0 | **+$44.73** | **+0.97c** |
+| 前向 q8590 120h paper | 311 | $8,694 | 10,676.7 | **-$709.80** | **-6.65c** |
+| 同一前向窗 replay | 290 | $7,892.43 | 9,781.1 | **-$664.05** | **-6.79c** |
+
+到达证明把历史 fills 去掉 **82%**、edge 从 8.33c 压到 **0.97c**。
+这不能证明每个被丢掉的 gt-only print 都晚到；它证明历史正收益依赖
+**没有独立实时到达证据**的成交。严格口径下连 3.83c 都不到。
+
+### 586.3 用策略自己的天气模型对账：历史正收益不是“买得便宜”
+
+把每笔 NO fill 的当时 `q_pyes` 与最终 0/1 结果对齐，fair NO =
+`1 - q_pyes`，模型预期 P&L = 成交股数加权 `(1-p_yes) - entry`。
+历史 prereg fill set 的实际 P&L 精确复现 ledger `+$2,174.05`：
+
+| 数据集 | 模型预期 | 模型 c/sh | 最终实际 | 实际 c/sh | 实际-模型 |
+|---|---:|---:|---:|---:|---:|
+| 历史 prereg fills | **-$370.60** | -1.78c | **+$2,174.05** | +10.49c | **+$2,544.65** |
+| 当前 8d baseline | **-$344.48** | -1.82c | **+$1,575.18** | +8.33c | **+$1,919.66** |
+| 当前 8d arrival proof | **-$181.05** | -3.94c | **+$44.73** | +0.97c | **+$225.78** |
+| 前向最终已结算 fills | **-$275.03** | -2.52c | **-$677.34** | -8.12c | **-$402.31** |
+
+历史 NO 实际胜率约 **95.4%（按成交股数）**，而天气模型隐含 NO
+概率约 **82%**；前向 q8590 的事件胜率降到 **75%**。历史正收益主要是
+**实际 NO 结果远好于模型**，不是报价低于 fair value。到达证明后，
+这部分超额结果也大幅缩小。
+
+### 586.4 前向逆向选择：输的条件拿到更大的成交
+
+| 数据集 / sleeve | 输条件平均股数 | 赢条件平均股数 | 输/赢 |
+|---|---:|---:|---:|
+| 历史 low 0.80–0.85 | 44.5 | 169.0 | **0.26x** |
+| 历史 q 0.85–0.90 | 81.9 | 79.2 | 1.03x |
+| 前向 low | 124.4 | 107.5 | **1.16x** |
+| 前向 q | 134.2 | 84.4 | **1.59x** |
+
+前向 low 亏损成交在成交前 15 分钟平均 `p_yes` 上升 **+0.63pp**，
+赢的成交只有 **+0.05pp**；亏损股中 **35.7%** 有正修订，赢的只有
+**4.0%**。这符合“天气预报变差、知情流先打掉我们的 NO bid”的机制。
+
+### 586.5 模型 fair-value 分带与缺失的 value gate
+
+前向 q sleeve：
+
+- 模型 edge `<= -10c`：44 fills / 1,825 股 / **-34.25c** / NO 胜率 54.4%；
+- 模型 edge `> +5c`：40 fills / 1,451 股 / **+9.30c** / NO 胜率 97.2%。
+
+前向 low sleeve：
+
+- 模型 edge `<= -5c`：33 fills / 1,978 股 / **-10.74c** / NO 胜率 72.2%；
+- 模型 edge `> +5c`：17 fills / 798 股 / **+14.87c** / NO 胜率 96.3%。
+
+当前 `shadow.py --value-gate` 存在但**未开启**。事后反事实（不是已验证
+策略）：
+
+- 前向只留 price <= 模型 fair value：76 fills / 2,772 股 /
+  **+$167.88 / +6.06c** / NO 胜率 91.4%；
+- 历史 prereg 同过滤：181 fills / 8,449 股 /
+  **+$1,106.92 / +13.10c** / NO 胜率 96.5%。
+
+前向样本只有 76 fills，低于 200-fill gate；这是**下一项可预注册研究
+假设**，不能直接改运行参数，更不能据此上真钱。
+
+### 586.6 共同尾部与搜索偏差
+
+历史 q8590 为 **143/157 正 city-date events（91.1%）**；前向为
+**48/64（75.0%）**。同样城市出现完全反转：
+
+| 城市 | 历史 NO 胜率 | 前向 NO 胜率 |
+|---|---:|---:|
+| Munich | 100% | 24.5% |
+| Tel Aviv | 100% | 17.7% |
+| Amsterdam | 89.3% | 0% |
+| Guangzhou | 100% | 31.8% |
+| NYC | 100% | 0% |
+
+watchdog 有 **115 个唯一命名 shadow 配置**，研究期有 **43 个 prereg**，
+多数共用同一个 **10-14..21 八天窗口**；q8590 的 10-13 OOS 只有
+**21 fills**，q8090 的 10-13 OOS 只有 **26 fills** 且 top-5 event
+占 P&L **98.72%**。不同配置的正收益不是独立验证，而是同一批天气结果
+的不同价带/尺寸表达。
+
+### 586.7 判断与动作
+
+- 前向现金亏损：**已确认**。
+- 历史正收益是干净 alpha：**否**；到达证明后 q8590 只剩 +0.97c。
+- 单一账本/结算 bug：**否**；26 臂 final/all-win upper bound 仍不过 gate。
+- 主要机制排序：**未证明到达的成交 > 有利结算结果/天气 regime >
+  逆向选择与报价高于 fair value > 结算窗口/参数搜索**。
+- 不修改运行中策略；三个目标臂继续等到原定 120h gate；不上真钱、
+  不加杠杆、不降门槛、不 push。
+
+证据：`data/research/end_horizon/forward_failure_forensics_2026-10-30/REPORT_DEEP_CAUSE_20261030.md`、
+`.../q8590_deep_dive/`、`.../arrival_proof/`。
+
+### 586.8 本轮验证
+
+- `python3 -m pytest -q`：**1182 passed**；
+- `python3 -m compileall -q scripts`、`bash -n deploy/preflight.sh`、
+  `git diff --check`：通过；
+- `fill_audit.py --window 7200`：**flagged: none**；
+- 非沙箱 `verdict_preflight.py`：**READY**；
+- 非沙箱 `final_audit.py --symmetric-only`：**NOT READY，仅剩
+  `live forward gates: 120h gate has not passed`**；fills 15 arms /
+  uncovered=0，B replay 353 fills / 0 violations；
+- 证据目录 SHA256 **58/58 OK**（排除 `SHA256SUMS` 自身）。
+
+之前的沙箱内 final_audit 曾报两个活跃臂 `uncovered=1`，非沙箱复跑与
+后续同窗 fill audit 均未复现；这是审计窗口边界/状态更新竞态，不是账本
+mismatch，仍保留 strict 口径不放松。

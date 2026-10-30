@@ -1,6 +1,6 @@
 # PROJECT STATUS — 自动聚合(报告 -> 结论草稿的机器状态)
 
-- generated: 10-29 18:51:48
+- generated: 10-30 05:11:25
 - CONCLUSION-READY (LEGACY A/B): no — symmetric does not win the batch delta (['2026-10-17T12:00:00Z', '2026-10-18T12:00:00Z', '2026-10-21T12:00:00Z', '2026-10-28T12:00:00Z'])
 - DEPLOYMENT-READY (SYMMETRIC-ONLY): **YES** — 15/15 batches completed; criterion 1 MARKET BETTER in 14; acceptance 6/6 in 14; symmetric-only selected (legacy A/B delta not evaluated)
 - 已有 fold-in 草稿: finalize_2026-10-16.folded, finalize_2026-10-16.md, finalize_2026-10-17.folded, finalize_2026-10-17.md, finalize_2026-10-18.folded, finalize_2026-10-18.md, finalize_2026-10-19.folded, finalize_2026-10-19.md, finalize_2026-10-20.md, finalize_2026-10-21.md, finalize_2026-10-22.md, finalize_2026-10-23.md, finalize_2026-10-24.md, finalize_2026-10-25.md, finalize_2026-10-26.md, finalize_2026-10-27.md, finalize_2026-10-28.md
@@ -12,7 +12,7 @@ completed batches: 15
 cohort                    symL$     vgL$       ΔL   Δbatch     cov         cap%      crit1 pooled (n, model, market, t)   acc
 (symL$/vgL$/ΔL/Δbatch = live at one read, state-anchored, cohorts <= row; cov = settled/total.  Report-time realized is kept in --json only.)
 2026-10-14T12:00:00Z    +112.55    +75.65    +36.90   +37.40  136/136   11.96v14.14                                       -    no
-2026-10-15T12:00:00Z     +42.99   -151.88   +194.87  +146.33  186/186    13.49v8.84              n=228 0.2144v0.1559 t=4.77   6/6
+2026-10-15T12:00:00Z     +42.99   -151.88   +194.87  +146.33  186/186 -69.77v-103.74               n=251 0.208v0.1551 t=4.65   6/6
 2026-10-16T12:00:00Z     -19.73   -320.08   +300.35  +119.02  203/203 -15.58v-18.65               n=60 0.2156v0.1283 t=3.25   6/6
 2026-10-17T12:00:00Z    +165.26    +37.79   +127.47  -181.89  191/191  -15.5v-18.48               n=43 0.2126v0.1644 t=1.42   6/6
 2026-10-18T12:00:00Z    -472.16   -405.82    -66.34  -183.89  186/186  -15.5v-18.48               n=59 0.1688v0.1461 t=0.98   6/6
@@ -27,7 +27,7 @@ cohort                    symL$     vgL$       ΔL   Δbatch     cov         cap
 2026-10-27T12:00:00Z   -2095.33  -2370.21   +274.88   +89.62  235/235 -64.83v-116.35               n=51 0.2137v0.1626 t=1.82   6/6
 2026-10-28T12:00:00Z   -2431.59  -2355.61    -75.98  -350.86  237/237 -71.08v-105.41                 n=39 0.175v0.159 t=0.56   6/6
   2026-10-14T12:00:00Z: VALUE GATE WINS ON CAPITAL
-  2026-10-15T12:00:00Z: Brier 0.0623; dead-won@0.02 4/2509 locked-lost 0; SYMMETRIC WINS ON CAPITAL
+  2026-10-15T12:00:00Z: Brier 0.0681; dead-won@0.02 14/3383 locked-lost 0; SYMMETRIC WINS ON CAPITAL
   2026-10-16T12:00:00Z: Brier 0.0665; dead-won@0.02 2/609 locked-lost 0; SYMMETRIC WINS ON CAPITAL
   2026-10-17T12:00:00Z: Brier 0.0665; dead-won@0.02 2/609 locked-lost 0; SYMMETRIC WINS ON CAPITAL
   2026-10-18T12:00:00Z: Brier 0.0665; dead-won@0.02 2/609 locked-lost 0; SYMMETRIC WINS ON CAPITAL
@@ -64,9 +64,9 @@ FINAL-GATE (LEGACY A/B ONLY; NOT B): READY -- 6/6 batches; cohort sym 4 / vg 2; 
 - 2026-10-26T12:00:00Z: 219/219 (100%)  [.done ✓;草稿待人工折叠]
 - 2026-10-27T12:00:00Z: 235/235 (100%)  [.done ✓;草稿待人工折叠]
 - 2026-10-28T12:00:00Z: 237/237 (100%)  [.done ✓;草稿待人工折叠]
-- 2026-10-29T12:00:00Z: 0/205 (0%)
-- 2026-10-30T12:00:00Z: 0/56 (0%)
-- 2026-10-31T12:00:00Z: 0/4 (0%)
+- 2026-10-29T12:00:00Z: 96/217 (44%)
+- 2026-10-30T12:00:00Z: 0/119 (0%)
+- 2026-10-31T12:00:00Z: 0/34 (0%)
 
 ## 待办读数日程
 - 10-16 报告(自动,80% 结算触发)→ finalize 草稿 → 人工折叠 CONCLUSION §1/§2 + FINDINGS

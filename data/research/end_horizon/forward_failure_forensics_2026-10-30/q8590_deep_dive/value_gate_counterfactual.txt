@@ -1,0 +1,10 @@
+HIST
+-0.05 {"c": 12.35, "conds": 99, "fills": 276, "pnl": 1557.1, "shares": 12611.6, "winrate": 0.9668}
+0 {"c": 13.1, "conds": 69, "fills": 181, "pnl": 1106.92, "shares": 8449.3, "winrate": 0.9646}
+0.02 {"c": 12.68, "conds": 56, "fills": 138, "pnl": 836.71, "shares": 6600.3, "winrate": 0.9608}
+0.05 {"c": 16.1, "conds": 37, "fills": 95, "pnl": 700.63, "shares": 4351.6, "winrate": 0.9987}
+FWD
+-0.05 {"c": -0.52, "conds": 42, "fills": 109, "pnl": -23.9, "shares": 4559.7, "winrate": 0.8407}
+0 {"c": 6.06, "conds": 28, "fills": 76, "pnl": 167.88, "shares": 2772.2, "winrate": 0.9136}
+0.02 {"c": 5.99, "conds": 26, "fills": 73, "pnl": 164.74, "shares": 2751.4, "winrate": 0.9129}
+0.05 {"c": 11.28, "conds": 22, "fills": 57, "pnl": 253.58, "shares": 2248.9, "winrate": 0.9686}

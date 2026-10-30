@@ -253,10 +253,10 @@ def snap_books(uni, fh, budget=None, workers=1, state=None,
     to books() as ``stale_first`` so a budgeted pass always starts with the
     least recently covered chunk (10-19: a slow chunk starved 512 minutes).
 
-    ``allow_empty`` is for the non-weather feed, whose universe contains
-    markets with genuinely empty books.  Missing tokens are first retried in
-    a small batch, then verified one-by-one; only a successful empty response
-    is accepted.  A fetch error still fails closed.
+    ``allow_empty`` permits markets with genuinely empty books in either feed.
+    Missing tokens are first retried in a small batch, then verified
+    one-by-one; only a successful empty response is accepted.  A fetch error
+    still fails closed.
 
     ``write_tombstones`` persists a clearing row for a returned book with no
     usable top-of-book.  It defaults to on for ``allow_empty`` feeds; the
@@ -447,6 +447,15 @@ def snap_books(uni, fh, budget=None, workers=1, state=None,
         except Exception as exc:
             raise BookCommitError(f'book commit receipt failed: {exc}') from exc
     return n
+
+
+def snap_main_books(uni, fh, *, budget=None, workers=1, state=None,
+                    tombstone_fh=None, commit_path=None):
+    """Snapshot the weather feed, accepting only individually verified empties."""
+    return snap_books(
+        uni, fh, budget=budget, workers=workers, state=state,
+        allow_empty=True, write_tombstones=True,
+        tombstone_fh=tombstone_fh, commit_path=commit_path)
 
 
 def _head_key(t, include_cond=True):
@@ -734,10 +743,10 @@ def main():
             last_xtrade = now
         if now - last_book >= a.book_every:
             try:
-                n = snap_books(uni, bf, budget=a.book_budget,
-                               workers=a.book_workers, state=state,
-                               write_tombstones=True, tombstone_fh=ebf,
-                               commit_path=MAIN_BOOK_COMMIT)
+                n = snap_main_books(
+                    uni, bf, budget=a.book_budget,
+                    workers=a.book_workers, state=state,
+                    tombstone_fh=ebf, commit_path=MAIN_BOOK_COMMIT)
                 if extra and ef is not None:
                     # The non-weather feed is independent of the weather tape.
                     # A failed extra snapshot must not hide a successful main

@@ -1,0 +1,31 @@
+wrote /tmp/poly_weather_terminal_due_audit.json/.csv
+arms 27 since_match 27
+due flags Counter({'real+eq+cov+unit': 23, 'eq+cov+unit': 2, 'real+eq+unit': 2})
+all-known flags Counter({'real+eq+unit': 25, 'eq+unit': 2})
+shadow_h12j100_8095	open=$1244	due=$1244	future=$0	Rdue=+1.76	Udue=+0.01c	Rall=+1.76	Uall=+0.01c	cov=86.4%	flags=eq,cov,unit	all=eq,unit
+shadow_h12j20_8095	open=$569	due=$569	future=$0	Rdue=-47.50	Udue=-0.66c	Rall=-47.50	Uall=-0.66c	cov=84.6%	flags=real,eq,cov,unit	all=real,eq,unit
+shadow_h12s4j200m3c500_8090	open=$1137	due=$1137	future=$0	Rdue=+458.51	Udue=+2.83c	Rall=+458.51	Uall=+2.83c	cov=88.5%	flags=eq,cov,unit	all=eq,unit
+shadow_h12s4j200m3c500_8095	open=$2107	due=$2107	future=$0	Rdue=-453.40	Udue=-1.01c	Rall=-453.40	Uall=-1.01c	cov=90.4%	flags=real,eq,cov,unit	all=real,eq,unit
+shadow_h12s4j300_8095	open=$4538	due=$4538	future=$0	Rdue=-946.73	Udue=-1.57c	Rall=-946.73	Uall=-1.57c	cov=83.9%	flags=real,eq,cov,unit	all=real,eq,unit
+shadow_h12s4j300c500_8095	open=$3960	due=$3960	future=$0	Rdue=-863.53	Udue=-1.52c	Rall=-863.53	Uall=-1.52c	cov=85.6%	flags=real,eq,cov,unit	all=real,eq,unit
+shadow_h12s4j300m3c500_8095	open=$2131	due=$2131	future=$0	Rdue=-197.45	Udue=-0.45c	Rall=-197.45	Uall=-0.45c	cov=90.4%	flags=real,eq,cov,unit	all=real,eq,unit
+shadow_h12q200m3c500_8095	open=$2864	due=$986	future=$1878	Rdue=-518.89	Udue=-2.14c	Rall=-785.85	Uall=-3.23c	cov=93.3%	flags=real,eq,cov,unit	all=real,eq,unit
+shadow_h12q200m3c500d100_8095	open=$3119	due=$715	future=$2404	Rdue=-438.98	Udue=-1.78c	Rall=-930.36	Uall=-3.78c	cov=95.3%	flags=real,eq,unit	all=real,eq,unit
+shadow_low24_48_8085_8095	open=$1206	due=$379	future=$826	Rdue=-214.84	Udue=-4.33c	Rall=-214.84	Uall=-4.33c	cov=85.3%	flags=real,eq,cov,unit	all=real,eq,unit
+shadow_low24_48_8085_h2_8095	open=$776	due=$197	future=$579	Rdue=-165.71	Udue=-5.97c	Rall=-165.71	Uall=-5.97c	cov=86.3%	flags=real,eq,cov,unit	all=real,eq,unit
+shadow_low24_48_8085_h2_s30_8095	open=$1051	due=$254	future=$797	Rdue=-246.15	Udue=-6.68c	Rall=-246.15	Uall=-6.68c	cov=86.8%	flags=real,eq,cov,unit	all=real,eq,unit
+shadow_low24_48_8085_h2_s100_8095	open=$2255	due=$462	future=$1793	Rdue=-689.36	Udue=-8.98c	Rall=-689.36	Uall=-8.98c	cov=88.7%	flags=real,eq,cov,unit	all=real,eq,unit
+shadow_combined_q200h2_low_s100_8095	open=$3968	due=$2494	future=$1473	Rdue=-1561.77	Udue=-6.27c	Rall=-1561.77	Uall=-6.27c	cov=84.8%	flags=real,eq,cov,unit	all=real,eq,unit
+shadow_combined_q200h2_low_m3_s150_8095	open=$2969	due=$2329	future=$640	Rdue=-1252.89	Udue=-5.63c	Rall=-1252.89	Uall=-5.63c	cov=85.2%	flags=real,eq,cov,unit	all=real,eq,unit
+shadow_combined_q200_8090_low_m3_s150_8095	open=$2497	due=$1612	future=$885	Rdue=-593.49	Udue=-5.18c	Rall=-593.49	Uall=-5.18c	cov=79.4%	flags=real,eq,cov,unit	all=real,eq,unit
+shadow_combined_q200_8090_low_s300_c1000_8095	open=$2446	due=$1036	future=$1410	Rdue=-606.99	Udue=-4.88c	Rall=-606.99	Uall=-4.88c	cov=87.3%	flags=real,eq,cov,unit	all=real,eq,unit
+shadow_combined_q200h2_low_s300_c1000_8095	open=$2947	due=$1610	future=$1337	Rdue=-1282.49	Udue=-5.50c	Rall=-1282.49	Uall=-5.50c	cov=89.8%	flags=real,eq,cov,unit	all=real,eq,unit
+shadow_combined_q8590_low_s300_c1000_8095	open=$2144	due=$735	future=$1410	Rdue=-633.39	Udue=-5.93c	Rall=-633.39	Uall=-5.93c	cov=89.2%	flags=real,eq,cov,unit	all=real,eq,unit
+shadow_h12q200m3c500h2_8095	open=$863	due=$863	future=$0	Rdue=-952.55	Udue=-4.91c	Rall=-952.55	Uall=-4.91c	cov=93.8%	flags=real,eq,cov,unit	all=real,eq,unit
+shadow_h12q200m3c500h3_8095	open=$469	due=$469	future=$0	Rdue=-322.62	Udue=-3.67c	Rall=-322.62	Uall=-3.67c	cov=93.7%	flags=real,eq,cov,unit	all=real,eq,unit
+shadow_combined_q8590_low_s300_c1000_q25_lowfirst_8095	open=$1708	due=$301	future=$1407	Rdue=-420.08	Udue=-5.04c	Rall=-420.08	Uall=-5.04c	cov=94.0%	flags=real,eq,cov,unit	all=real,eq,unit
+shadow_combined_q8590_low_s300_c1000_q200_lowfirst_8095	open=$2313	due=$737	future=$1576	Rdue=-547.38	Udue=-5.27c	Rall=-547.38	Uall=-5.27c	cov=88.5%	flags=real,eq,cov,unit	all=real,eq,unit
+shadow_combined_q8892_low_s300_c1000_q200_lowfirst_8095	open=$2268	due=$575	future=$1693	Rdue=-461.98	Udue=-3.84c	Rall=-461.98	Uall=-3.84c	cov=92.0%	flags=real,eq,cov,unit	all=real,eq,unit
+shadow_combined_q3tier_b10_low_s300_c1000_lowfirst_8095	open=$2421	due=$568	future=$1853	Rdue=-430.33	Udue=-3.49c	Rall=-430.33	Uall=-3.49c	cov=92.7%	flags=real,eq,cov,unit	all=real,eq,unit
+shadow_combined_q3tier_b5_low_s300_c1000_lowfirst_8095	open=$2443	due=$548	future=$1895	Rdue=-466.73	Udue=-4.02c	Rall=-466.73	Uall=-4.02c	cov=92.7%	flags=real,eq,cov,unit	all=real,eq,unit
+shadow_combined_qbase5_tail5_low_m3_s150_lowfirst_8095	open=$2249	due=$85	future=$2163	Rdue=-574.49	Udue=-4.59c	Rall=-574.49	Uall=-4.59c	cov=98.9%	flags=real,eq,unit	all=real,eq,unit

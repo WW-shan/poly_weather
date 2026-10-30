@@ -1,0 +1,20 @@
+arm                prints   fills uncovered fills/print  state_age  status
+data/shadow            69     231         0        3.35        45s  ok
+data/shadow_vg         51     192         0        3.76        51s  ok
+data/shadow_nc          0       0         0           -    387055s  STALE_STATE: not a current fill verdict
+data/shadow_rs          0       0         0           -    387074s  STALE_STATE: not a current fill verdict
+data/shadow_ct          0       0         0           -    387078s  STALE_STATE: not a current fill verdict
+data/shadow_e2          0       0         0           -    387083s  STALE_STATE: not a current fill verdict
+data/shadow_c1k         0       0         0           -    387091s  STALE_STATE: not a current fill verdict
+data/shadow_nw          0       0         0           -    390821s  STALE_STATE: not a current fill verdict
+data/shadow_combined_q200_tail5_low_m3_s150_lowfirst_8095       22      20         0        0.91        26s  ok
+data/shadow_combined_q200_tail5_low_m3_s250_lowfirst_8095       21      19         0        0.90         3s  ok
+data/shadow_combined_q200_tail5_low_m3_s250_atcap3c_lowfirst_8095       21      21         0        1.00         7s  ok
+data/shadow_combined_q200_tail5_low_m3_s300_lowfirst_8095       21      21         0        1.00        13s  ok
+data/shadow_combined_q200_tail5_low_m3_s200_lowfirst_8095       21      20         0        0.95        18s  ok
+data/shadow_combined_q25_low_s20_c67_lowfirst_8095       18      16         0        0.89         2s  ok
+data/shadow_combined_cap1000_q25_low20_atcap3c_8095       17      17         0        1.00         2s  ok
+
+window 2.0h; flagged: none
+fills/print > 1 is normal (one print can sweep multiple intervals).
+-> /tmp/poly_weather_fill_audit_1120.json
