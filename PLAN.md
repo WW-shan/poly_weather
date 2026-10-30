@@ -3695,3 +3695,59 @@ raw replay/log/diagnostic、4.2MB 已由 plus8 取代的 gamma 中间文件，�
 
 **决策不变：NO-GO。** 继续 paper/shadow；不上真钱、不上杠杆、不降低
 120h/30d/coverage/acceptance/maxDD 门槛；不 push。
+
+
+### 13. 2026-10-30 目标地址复核后的研究计划（当前有效）
+
+**结论：** 目标地址长期盈利，但核心不是高价 NO 预测，而是薄利、小单、
+双边配对、merge 回收和库存周转；headline 仍依赖有利尾部。现有生产门禁
+不变，继续 **NO-GO / 不上真钱 / 不加杠杆 / 不 push**。
+
+**必须遵守：**
+
+- 不修改运行中的 b250_atcap3c / lowonly / cap1000 参数；
+- 不降低 120h / 30d / coverage / acceptance / maxDD / 3.83c 生产门；
+- 不删除任何 fail/evidence；
+- 不把 target-replication 研究基准当成生产门绕过路径。
+
+- [ ] **P0 同一时点目标账本**
+  - 网络恢复后同一时刻抓 closed/open/activity；
+  - 记录 asset/condition 重叠、分页空洞和 API cap；
+  - 重建 BUY / SELL / MERGE / CONVERSION / REDEEM / rebate / reward /
+    deposit / withdrawal 连续现金账；
+  - 未决资产只记 mark，不默认 0/1；
+  - 验收：所有组件对账到余额残差可解释，重叠资产不重复计 P&L。
+
+- [ ] **P1 只拆两个可能的真实引擎**
+  - cheap-pair merge：pair cost ≤1、完成率、未配对库存、真实 merge 现金；
+  - 低价 NO carry：目标实际 0.70–0.85 附近，小仓、被动、长期；
+  - residual YES 只做尾部诊断；conversion 不当作 alpha；
+  - 验收：各自 30 天前向，pair completion、top-1 event 集中度、
+    cashDD 和 markout 全部报告。
+
+- [ ] **P2 target-like paper arm（单臂，不做参数扫）**
+  - 5–20 股小单，同条件允许重复成交；
+  - 双向报价，只选完成概率高的条件；
+  - pair cost >1 禁止追；
+  - merge 后立即回收资金；
+  - 单事件/单城市/单残腿硬上限；
+  - 不追 cheap-YES 尾部，不用 model fair value 直接 veto；
+  - 验收：先跑 120h，再跑完整 30 天；不满足研究门不扩臂。
+
+- [ ] **P3 target-replication 研究门（先预注册再启用）**
+  - 30 天连续前向，≥500 fills、≥100 个 city-date events；
+  - settlement coverage ≥95%；
+  - 净 realized 为正，top-1 event 贡献 <25%；
+  - 至少 20/30 天为正，cashDD 有硬上限；
+  - pair completion ≥50%，merge / buy shares ≥15%；
+  - 10m post-fill markout ≥0，1h markout 不低于 −0.5c；
+  - 单城市、单事件、残腿库存均有硬上限。
+
+- [ ] **P4 真钱前证据**
+  - account-confirmed fills / order IDs / partial fills / rejects；
+  - 真实队列位置、cancel/replace 延迟、fee/rebate；
+  - 小额实盘烟测与 paper 差异可解释；
+  - 未完成前不进入生产资金。
+
+证据：`data/research/target_truth_2026-10-30/SYNTHESIS.md`、A/B/C/D 四份
+并行审计报告、`scripts/target_fair_edge.py`、`FINDINGS.md` §587。

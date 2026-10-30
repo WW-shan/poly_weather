@@ -21908,3 +21908,89 @@ watchdog 有 **115 个唯一命名 shadow 配置**，研究期有 **43 个 prere
 之前的沙箱内 final_audit 曾报两个活跃臂 `uncovered=1`，非沙箱复跑与
 后续同窗 fill audit 均未复现；这是审计窗口边界/状态更新竞态，不是账本
 mismatch，仍保留 strict 口径不放松。
+
+## 587. 目标地址复核：薄利多腿库存 desk，不是高价 NO 预测机；下一步转向低价成交/配对率/资本周转（2026-10-30）
+
+### 587.1 目标真实盈利口径
+
+并行复核 `closed` / `open` / 65 个完整 24h 活动窗口后：
+
+- 目标经济 P&L 的可复核范围约 **+$31.7K 到 +$33.6K**；
+  `+$38K` 未复现，`+$265K` 已被完整数据推翻。
+- 新 closed 快照与旧 open 快照有 **6,650 个 asset 重叠**；直接相加得到的
+  `+$47.5K` 是时间错配，不可用。
+- 5–10 月整体每月为正，但 8–10 月剔除每月 top 1% 条件后整体转负；
+  六个月 `+$33.6K` 在 top-1% 剔除后为 **−$21.8K**。
+- 稳定基底是 pair lock **+$78,988（6/6 月正）** 与 clean single-leg
+  NO 0.80–0.95 严格结算 **+$8,220.80 / +7.23c（6/6 月正）**。
+- paired residual **+$84,372** 中约 95% 来自 top 5% 条件，属于尾部放大器。
+- cheap YES 约 **−$49,146**；pair cost >1 锁价约 **−$32,930**；
+  rebate+reward 仅 **$3,674**；MERGE 是回收资金，CONVERSION 是价值中性的
+  库存转换。
+
+目标 best classified as **multi-leg inventory-conversion desk with a small
+favorite-carry core and tail-amplified residual**，不是 cheap-YES maker，
+也不是单纯 merge 套利。
+
+### 587.2 我们的真实执行差在成交价、配对和周转
+
+同一可比样本：
+
+| 指标 | 目标 | 我们 q8590 前向 |
+|---|---:|---:|
+| NO 成交均价 | 约 **0.742–0.746** | 约 **0.860** |
+| NO 结算胜率 | 约 **74.8–75.7%** | **76.7%** |
+| 10m / 1h post-fill markout | **+0.80c / +0.40c** | **−0.94c / −2.03c** |
+| 条件配对率 | **61.6–74.6%** | **20.8%** |
+| merge / buy shares | **23.5–28.3%** | **4.6%** |
+| conversion | 4h **71 次** | **0** |
+
+核心事实不是“目标更会猜结果”，而是：
+
+> 我们花约 0.86 买了一个约 76.7% 胜率的 NO；目标花约 0.74–0.75
+> 买了一个约 75% 胜率的 NO。我们为高胜率支付了过高价格。
+
+### 587.3 我们的天气模型不能单独解释目标
+
+新增 `scripts/target_fair_edge.py`，把目标 65 个 24h 窗口的 BUY 成交对齐到
+decision-time `q_pyes` 与最终 0/1 结果：
+
+| 口径 | fills | 实际持有到期 | 模型预期 |
+|---|---:|---:|---:|
+| 全部匹配 | 58,143 | **+$1,681.91 / +0.56c** | **+$5,304.63 / +1.76c** |
+| NO | 33,008 | **+$530.37 / +0.32c** | **+$11,382.88 / +6.91c** |
+| YES | 25,135 | **+$1,151.54 / +0.84c** | **−$6,078.25 / −4.45c** |
+
+目标 NO 实际低于模型预期，YES 实际高于模型预期；因此不能把我们的模型
+概率当 fair-value 真值，也不能据此直接重开 value-gate 前向臂。
+
+### 587.4 3.83c 生产门与目标复制的错位
+
+目标最近 8 窗自身 edge 约 **+0.425c**；全账本约 **0.8–1.5c/股**。
+现有生产门要求 3.83c/股，本质上是在要求“比目标高 4–9 倍”，不是复制目标。
+
+生产门不变，仍 **NO-GO**。另建 target-replication 研究基准，重点看：
+
+- pair completion ≥50%，merge / buy shares ≥15%；
+- 10m markout ≥0，1h markout 不低于 −0.5c；
+- 30 天、≥500 fills、≥100 events、coverage ≥95%；
+- 净 realized 为正，top-1 event 贡献 <25%，20/30 天为正；
+- cashDD、单城市、单事件、残腿库存均有硬上限；
+- 任何一项失败，不进入真钱阶段。
+
+### 587.5 下一步
+
+1. 网络恢复后，同一时点抓取目标 `closed` / `open` / `activity`，补齐连续
+   现金账与真实回撤；
+2. 只研究目标真正赚钱的两块：cheap-pair merge 与低价 NO carry；
+3. 做一个 target-like paper arm：5–20 股小单、重复成交、严格 pair cap、
+   merge 回收、残腿硬上限；
+4. 不再在 0.80–0.95 NO 内部扫边界，不再把 residual/conversion 当 alpha；
+5. 真钱前必须有 account-confirmed fills、真实队列/滑点和 fee/rebate。
+
+**决策不变：NO-GO，不上真钱、不加杠杆、不改运行参数、不 push。**
+
+证据：`data/research/target_truth_2026-10-30/SYNTHESIS.md` 及
+`A_TARGET_ECONOMIC_LEDGER.md`、`B_TARGET_MECHANISM.md`、
+`C_EXECUTION_GAP.md`、`D_RESEARCH_LEAK_AUDIT.md`、
+`target_fair_edge_65w.txt`。

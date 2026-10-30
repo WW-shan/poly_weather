@@ -22,6 +22,7 @@
 | `target_conversions.py` | 解码目标 373 笔 neg-risk CONVERSION 的 indexSet/amount，证明是公平价值中性调仓 |
 | `target_ops.py` / `compare_target.py` | 目标 vs 我们的成交节奏、size、pair/merge 延迟对比 |
 | `target_execution_pnl.py` | 把目标成交按 book 相对位置分类，并连到已结算 NO 结果，检验深挂是否有 edge |
+| `target_fair_edge.py` | 把目标 BUY 成交对齐到 decision-time `q_pyes` 与最终 0/1，比较目标实际持有到期和模型预期，按 side/价格/模型 edge 拆解 |
 | `target_pair_attribution.py` | 拆目标双边条件 P&L 为 pair lock 与 residual，按赢家/YES 价带/月份归因，并列出 open 尾仓 |
 | `target_activity_econ.py` | 从活动流水 + MERGE + 残腿结算重建目标真实 P&L，避免 closed 腿 realizedPnl 的 merge/残腿选择偏差 |
 | `target_residual_robustness.py` | 对目标 pair lock/residual 做月度 cohort、event-cluster bootstrap、top 条件集中度和 regime 拆分的稳健性审计 |
