@@ -165,9 +165,42 @@
    "won_shares": 30092.885750000027
   }
  },
+ "coverage": {
+  "loaded": 377154,
+  "loaded_by_month": {
+   "2026-05": 749,
+   "2026-06": 3154,
+   "2026-07": 25126,
+   "2026-08": 82856,
+   "2026-09": 115782,
+   "2026-10": 149487
+  },
+  "match_rate": 0.15416249065368523,
+  "matched": 58143,
+  "matched_by_month": {
+   "2026-10": 58143
+  },
+  "matched_date_range": [
+   "2026-10-14",
+   "2026-10-24"
+  ],
+  "month_match_rate": {
+   "2026-05": 0.0,
+   "2026-06": 0.0,
+   "2026-07": 0.0,
+   "2026-08": 0.0,
+   "2026-09": 0.0,
+   "2026-10": 0.38895020971723293
+  },
+  "unmatched_reasons": {
+   "no_final_outcome": 291099,
+   "no_ledger_snapshot": 7545,
+   "stale_ledger_snapshot": 20367
+  }
+ },
  "ledger": "data/weather/pyes_ledger.jsonl",
- "loaded_fills": 377154,
  "max_age": 3600.0,
+ "min_match_rate": 0.1,
  "settled": "data/settled_cache.json",
  "source_globs": [
   "data/activity_windows/*_24h.jsonl"

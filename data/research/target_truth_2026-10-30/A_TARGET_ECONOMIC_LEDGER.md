@@ -35,7 +35,7 @@ All three position files have one JSON schema each, zero malformed JSON lines, z
 | Closed union used here | 66,256 | 66,256 | 47,270 | computed, no file written | Fresh row preferred for common assets; older-only rows retained |
 | `data/target_open.jsonl` | 21,998 | 21,998 | 21,947 | `596f85ed62cb69ae96c29173adb19071ce67d99eaad8cc3b0e81b2eff76ddb8c` | Last complete open snapshot, approximately 2026-10-24/25 CST |
 | `data/research/_quarantine_2026-10-28/target_open_2026-10-28.incomplete.jsonl` | 17,649 | 17,649 | — | `b923858ec959309a9a49cea2048891c48887e0e9f38b0e08afc0c85b4a6d01d8` | Fresh but incomplete; sensitivity only, never a total |
-| `data/settled_cache.json` | 20,498 entries | — | — | current `8da99cdf63aaadd6e9d5f52dd935d1b9c0a563d88ed7ae6cfad4131e1f847a22`; manifest says `8cbb7d9e9fbe909f8eea4591ffd531988804966d48c7a8cdef884e7d84c44d16` | **Manifest mismatch:** file mtime 2026-10-30 16:21 CST is after the 16:18 manifest; activity results are not reproducible against the listed manifest hash |
+| `data/settled_cache.json` | 20,498 entries | — | — | current `8da99cdf63aaadd6e9d5f52dd935d1b9c0a563d88ed7ae6cfad4131e1f847a22` | Audit began when the live cache was `8cbb...`; the committed manifest now records `8da9...`, and settlement-dependent numbers in this report were reproduced against that current hash |
 
 The fresh closed file is not a superset of the older closed file:
 

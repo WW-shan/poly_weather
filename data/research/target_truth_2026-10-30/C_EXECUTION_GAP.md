@@ -262,6 +262,11 @@ merge completion **98.5% of paired shares**; pair cost median **0.9806**;
 68.7% of pairs cost <=1; pair lock **+$1,409.39**; residual **-$112.90**;
 total **+$1,296.49 / +0.425c/share**.
 
+B's activity cash reconstruction reports pair lock **+$1,304.99** for the same
+total and buy shares. C uses per-condition VWAP synthetic locking; B uses
+activity cash flows. The totals reconcile, but the lock/residual split is
+method-dependent and must not be mixed across reports.
+
 ### 4.2 Our forward inventory
 
 Reconstructing q8590 events through the official 120h cutoff:

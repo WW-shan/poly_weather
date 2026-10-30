@@ -10,15 +10,22 @@ included.
 The useful question is whether the target's fills are systematically below
 our model's fair value, or whether its apparent edge comes from condition
 selection, queue position, and inventory turnover that this join cannot see.
+Matched coverage is reported explicitly because unresolved conditions and
+conditions outside our model ledger are excluded.
 """
 import argparse
 import bisect
 import collections
+import datetime
 import glob
 import json
+import math
 import os
 
+import pmlib
 
+
+TARGET_WALLET = '0x496f76bd5cf4c2819c710ae90ed1c84b2dc6fa5d'
 PRICE_BANDS = (
     (0.00, 0.10, '0.00-0.10'),
     (0.10, 0.30, '0.10-0.30'),
@@ -35,80 +42,93 @@ MODEL_EDGE_BANDS = (
     (-0.05, 0.00, '-5..0c'),
     (0.00, 0.05, '0..5c'),
     (0.05, 0.10, '5..10c'),
-    (0.10, 1.00, '>10c'),
+    (0.10, 1.01, '>10c'),
 )
 
 
-def load_target_fills(patterns):
-    """Load unique target BUY fills from one or more JSONL globs."""
+def _utc_date(ts):
+    return datetime.datetime.fromtimestamp(
+        int(ts), tz=datetime.timezone.utc).strftime('%Y-%m-%d')
+
+
+def _utc_month(ts):
+    return datetime.datetime.fromtimestamp(
+        int(ts), tz=datetime.timezone.utc).strftime('%Y-%m')
+
+
+def load_target_fills(patterns, expected_wallet=TARGET_WALLET):
+    """Load unique target BUY fills, failing closed on malformed input."""
     paths = []
     for pattern in patterns:
         paths.extend(sorted(glob.glob(pattern)))
     if not paths:
         raise FileNotFoundError(f'no target activity files matched: {patterns}')
+    expected_wallet = expected_wallet.lower()
     rows = []
     seen = set()
     for path in paths:
         with open(path) as fh:
-            for line in fh:
+            for lineno, line in enumerate(fh, 1):
+                if not line.strip():
+                    continue
                 try:
                     row = json.loads(line)
-                except (TypeError, ValueError):
+                except (TypeError, ValueError) as exc:
+                    raise ValueError(f'{path}:{lineno}: bad JSON') from exc
+                if not isinstance(row, dict):
+                    raise ValueError(f'{path}:{lineno}: activity row is not an object')
+                if row.get('type') != 'TRADE':
                     continue
-                if row.get('type') != 'TRADE' or row.get('side') != 'BUY':
+                wallet = str(row.get('proxyWallet') or '').lower()
+                if wallet != expected_wallet:
+                    raise ValueError(f'{path}:{lineno}: wrong target wallet')
+                if row.get('side') != 'BUY':
                     continue
                 side = str(row.get('outcome') or '').lower()
                 if side not in ('yes', 'no'):
                     continue
                 cond = row.get('conditionId')
-                if not cond:
-                    continue
+                if not isinstance(cond, str) or not cond:
+                    raise ValueError(f'{path}:{lineno}: missing conditionId')
+                try:
+                    size = float(row.get('size') or 0)
+                    price = float(row.get('price') or 0)
+                    raw_ts = float(row.get('timestamp') or 0)
+                except (TypeError, ValueError, OverflowError) as exc:
+                    raise ValueError(f'{path}:{lineno}: non-numeric trade fields') from exc
+                if not math.isfinite(size) or size <= 0:
+                    raise ValueError(f'{path}:{lineno}: invalid size')
+                if not math.isfinite(price) or not 0.0 <= price <= 1.0:
+                    raise ValueError(f'{path}:{lineno}: invalid price')
+                if (not math.isfinite(raw_ts) or raw_ts <= 0 or
+                        not raw_ts.is_integer()):
+                    raise ValueError(f'{path}:{lineno}: invalid timestamp')
+                ts = int(raw_ts)
                 key = (
-                    row.get('transactionHash'), row.get('asset'),
-                    row.get('timestamp'), row.get('size'),
-                    row.get('price'), side,
+                    row.get('transactionHash'), row.get('asset'), ts,
+                    row.get('size'), row.get('price'), side,
                 )
                 if key in seen:
                     continue
                 seen.add(key)
-                try:
-                    size = float(row.get('size') or 0)
-                    price = float(row.get('price') or 0)
-                    ts = int(row.get('timestamp') or 0)
-                except (TypeError, ValueError):
-                    continue
-                if size <= 0 or not 0 <= price <= 1 or ts <= 0:
-                    continue
                 rows.append(dict(
-                    cond=str(cond), side=side, ts=ts, size=size,
-                    price=price, event=row.get('eventSlug'),
-                    asset=row.get('asset'),
+                    cond=cond, side=side, ts=ts, size=size, price=price,
+                    event=row.get('eventSlug'), asset=row.get('asset'),
                 ))
     rows.sort(key=lambda row: (row['ts'], row['cond'], row['side']))
     return rows
 
 
 def load_ledger(path, conditions):
-    """Stream a pyes ledger and retain snapshots for requested conditions."""
-    wanted = set(conditions)
+    """Load strict, last-write-wins point-in-time probabilities."""
+    if not os.path.exists(path):
+        raise FileNotFoundError(path)
+    rows = pmlib.load_pyes_ledger(path, conds=set(conditions), strict=True)
     ledger = collections.defaultdict(list)
-    with open(path) as fh:
-        for line in fh:
-            if '"cond"' not in line:
-                continue
-            try:
-                row = json.loads(line)
-            except (TypeError, ValueError):
-                continue
-            cond = row.get('cond')
-            if cond not in wanted:
-                continue
-            try:
-                ledger[cond].append((float(row['ts']), float(row['p'])))
-            except (KeyError, TypeError, ValueError):
-                continue
+    for row in rows:
+        ledger[str(row['cond'])].append((float(row['ts']), float(row['p'])))
     for cond in ledger:
-        ledger[cond].sort()
+        ledger[cond].sort(key=lambda item: item[0])
     return dict(ledger)
 
 
@@ -135,7 +155,7 @@ def point_in_time(ledger, cond, ts, max_age):
     snapshots = ledger.get(cond)
     if not snapshots:
         return None
-    i = bisect.bisect_right(snapshots, (float(ts) + 1e-9, 2.0)) - 1
+    i = bisect.bisect_right(snapshots, (float(ts), float('inf'))) - 1
     if i < 0:
         return None
     snap_ts, p_yes = snapshots[i]
@@ -172,6 +192,48 @@ def match_fill(fill, ledger, outcomes, max_age=3600.0):
     return row
 
 
+def match_fills(fills, ledger, outcomes, max_age=3600.0):
+    """Match fills and return explicit coverage/unmatched diagnostics."""
+    matched = []
+    reasons = collections.Counter()
+    loaded_month = collections.Counter()
+    matched_month = collections.Counter()
+    for fill in fills:
+        month = _utc_month(fill['ts'])
+        loaded_month[month] += 1
+        if fill['cond'] not in outcomes:
+            reasons['no_final_outcome'] += 1
+            continue
+        if fill['cond'] not in ledger:
+            reasons['no_ledger_snapshot'] += 1
+            continue
+        row = match_fill(fill, ledger, outcomes, max_age=max_age)
+        if row is None:
+            reasons['stale_ledger_snapshot'] += 1
+            continue
+        matched.append(row)
+        matched_month[month] += 1
+    loaded = len(fills)
+    matched_n = len(matched)
+    date_range = None
+    if matched:
+        date_range = [_utc_date(matched[0]['ts']), _utc_date(matched[-1]['ts'])]
+    coverage = dict(
+        loaded=loaded,
+        matched=matched_n,
+        match_rate=(matched_n / loaded if loaded else 0.0),
+        matched_date_range=date_range,
+        loaded_by_month=dict(sorted(loaded_month.items())),
+        matched_by_month=dict(sorted(matched_month.items())),
+        month_match_rate={
+            month: (matched_month[month] / count if count else 0.0)
+            for month, count in sorted(loaded_month.items())
+        },
+        unmatched_reasons=dict(sorted(reasons.items())),
+    )
+    return matched, coverage
+
+
 def summarize(rows):
     shares = sum(row['size'] for row in rows)
     wins = sum(row['size'] for row in rows if row['won'])
@@ -195,8 +257,10 @@ def band_name(value, bands):
 def grouped_summary(rows, key, bands):
     groups = collections.defaultdict(list)
     for row in rows:
-        value = row[key] if key in ('side', 'cond', 'event') else row[key]
-        name = value if key in ('side', 'cond', 'event') else band_name(value, bands)
+        if key in ('side', 'cond', 'event'):
+            name = row[key]
+        else:
+            name = band_name(row[key], bands)
         if name is not None:
             groups[str(name)].append(row)
     return {name: summarize(group) for name, group in groups.items()}
@@ -219,17 +283,20 @@ def fmt_cents(value):
     return 'n/a' if value is None else f'{value:+.2f}c'
 
 
+def fmt_pct(value):
+    return 'n/a' if value is None else f'{value:.1%}'
+
+
 def print_group(title, groups):
     print(f'\n== {title} ==')
     print(f'{"bucket":12}{"fills":>8}{"shares":>11}{"actual$":>11}'
           f'{"actual":>10}{"model$":>11}{"model":>10}{"win":>9}')
     for name in sorted(groups):
         row = groups[name]
-        win = 'n/a' if row['win_rate'] is None else f'{row["win_rate"]:.1%}'
         print(f'{name:12}{row["fills"]:8d}{row["shares"]:11,.1f}'
               f'{fmt_money(row["actual"]):>11}{fmt_cents(row["actual_c"]):>10}'
               f'{fmt_money(row["model"]):>11}{fmt_cents(row["model_c"]):>10}'
-              f'{win:>9}')
+              f'{fmt_pct(row["win_rate"]):>9}')
 
 
 def main():
@@ -239,6 +306,8 @@ def main():
     ap.add_argument('--ledger', default='data/weather/pyes_ledger.jsonl')
     ap.add_argument('--settled', default='data/settled_cache.json')
     ap.add_argument('--max-age', type=float, default=3600.0)
+    ap.add_argument('--min-match-rate', type=float, default=0.10)
+    ap.add_argument('--allow-incomplete', action='store_true')
     ap.add_argument('--json', default=None)
     args = ap.parse_args()
 
@@ -247,26 +316,33 @@ def main():
     outcomes = load_outcomes(args.settled)
     conds = {row['cond'] for row in fills if row['cond'] in outcomes}
     ledger = load_ledger(args.ledger, conds)
-    rows = []
-    for fill in fills:
-        matched = match_fill(fill, ledger, outcomes, max_age=args.max_age)
-        if matched is not None:
-            rows.append(matched)
+    rows, coverage = match_fills(
+        fills, ledger, outcomes, max_age=args.max_age)
     summary = build_summary(rows)
     summary.update(
         source_globs=patterns, ledger=args.ledger, settled=args.settled,
-        max_age=args.max_age, loaded_fills=len(fills),
+        max_age=args.max_age, coverage=coverage,
+        min_match_rate=args.min_match_rate,
     )
 
     total = summary['total']
-    print(f'loaded BUY fills {len(fills):,}  matched settled {total["fills"]:,}  '
+    print(f'loaded BUY fills {coverage["loaded"]:,}  matched settled '
+          f'{coverage["matched"]:,} ({coverage["match_rate"]:.1%})  '
           f'shares {total["shares"]:,.1f}')
+    print(f'matched date range {coverage["matched_date_range"]}')
+    print(f'unmatched reasons {coverage["unmatched_reasons"]}')
     print(f'hold-to-resolution actual {fmt_money(total["actual"])} '
           f'({fmt_cents(total["actual_c"])})  model {fmt_money(total["model"])} '
-          f'({fmt_cents(total["model_c"])})  win {total["win_rate"]:.1%}')
+          f'({fmt_cents(total["model_c"])})  win {fmt_pct(total["win_rate"])}')
     print_group('by side', summary['by_side'])
     print_group('by buy price', summary['by_price'])
     print_group('by model edge', summary['by_model_edge'])
+
+    if coverage['match_rate'] < args.min_match_rate and not args.allow_incomplete:
+        raise SystemExit(
+            f'matched coverage {coverage["match_rate"]:.1%} below required '
+            f'{args.min_match_rate:.1%}; rerun with --allow-incomplete only '
+            'for an explicitly partial diagnostic')
 
     if args.json:
         with open(args.json, 'w') as fh:

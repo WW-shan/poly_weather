@@ -7,9 +7,9 @@
 
 **Best single classification: a multi-leg inventory-conversion desk with a real but small weather-favorite-carry core, whose headline net profit is materially amplified by a concentrated directional YES/tail residual.**
 
-This is **not** best described as a cheap-YES market maker. Cheap YES is a large persistent loss. It is also **not purely** a favorite-carry desk: clean single-leg NO 0.80-0.95 is durable but contributes only about 22% of the all-book net. The operation is genuinely multi-leg and conversion-heavy, but MERGE and CONVERSION themselves are not independent alpha:
+This is **not** best described as a cheap-YES market maker. Cheap YES is a large persistent loss. It is also **not purely** a favorite-carry desk: clean single-leg NO 0.80-0.95 persisted in the observed six-month sample but contributes only about 22% of the all-book net; its durability and transferability are unproven. The operation is genuinely multi-leg and conversion-heavy, but MERGE and CONVERSION themselves are not independent alpha:
 
-- pair lock is the stable multi-leg component;
+- pair lock is the most persistent observed multi-leg component (6/6 months), with durability unproven;
 - residual/outcome selection supplies the large upside and most of the tail dependence;
 - MERGE recycles matched capital;
 - CONVERSION is value-neutral inventory rebalancing;
@@ -31,7 +31,7 @@ Current input hashes:
 8da99cdf63aaadd6e9d5f52dd935d1b9c0a563d88ed7ae6cfad4131e1f847a22  data/settled_cache.json
 ```
 
-`data/research/target_truth_2026-10-30/input_sha256.txt` records an older `settled_cache` hash (`8cbb...`). The current cache is `8da9...`; settlement-dependent reruns can therefore move slightly. Snapshot-position counts below use the current files.
+The audit began with `settled_cache` hash `8cbb...`; the committed manifest now records the current `8da9...` hash, and settlement-dependent figures were reproduced against it. Snapshot-position counts below use the current files.
 
 Three accounting bases are kept separate:
 
@@ -94,9 +94,14 @@ In the clean 8-window activity accounting (`target_8w.json`):
 - 304,881 buy shares;
 - 74,301 merged shares;
 - **merge/buy share ratio 24.37%**;
-- pair lock **+$1,304.99**;
+- pair lock **+$1,304.99** (activity cash reconstruction);
 - residual **-$8.50**;
 - total **+$1,296.49**, or **0.425c/share**.
+
+The C execution-gap report's **+$1,409.39** pair lock for the same total comes
+from per-condition VWAP synthetic locking, not the activity cash reconstruction.
+The two components are not directly comparable; both preserve the same
+`+$1,296.49` total and `304,881` buy shares.
 
 Thus MERGE recycles about a quarter of gross buy shares, but most shares still become residual inventory. `merged_pct = 98.5%` in the 9w selection file means nearly every already-paired condition eventually had a MERGE event; it does **not** mean 98.5% of purchased shares were matched.
 
@@ -310,7 +315,7 @@ The earlier 22-window rebate study measured maker rebate at about **29.5bp** of 
 
 **Yes, materially.** There are two layers:
 
-1. **Thin broad base:** pair lock +$78,988 and clean NO carry +$7.47K are real repeated small-edge components. Pair lock is about 2.0c per paired buy share; clean NO carry is about 7c per share but only on 106K shares. These require many small positions to matter.
+1. **Thin broad base:** pair lock +$78,988 and clean NO carry +$7.47K persisted in the observed sample; their durability and transferability remain unproven. Pair lock is about 2.0c per paired buy share; clean NO carry is about 7c per share but only on 106K shares. These require many small positions to matter.
 2. **Directional/tail layer:** paired residual +$84,372, with top 5% conditions contributing +$80,513. YES-win conditions are only 20% of paired conditions but produce 96.6% of paired P&L. All-book ex-top-5% conditions are **-$129,783**.
 
 So the target is **not** a risk-free merge arbitrage. Its current 8-window accounting is close to pair-lock-only (+$1,305 lock, -$8.5 residual), but its lifetime headline requires repeated non-risk-free residual exposure and favorable tail outcomes. The broad pair lock keeps the strategy alive; the tail explains the size of the reported profit.

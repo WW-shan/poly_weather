@@ -1,7 +1,7 @@
-# as_of_utc 2026-10-30T09:11:51Z
+# as_of_utc 2026-10-30T09:24:37Z (pyes_ledger is append-only and may advance after this snapshot)
 448774a5f8b61612faea67d3daa92aefbcdd68c2dfe78957a3b4bb838c610473  data/target_closed.jsonl
 5ca3061fcf1d8e7c6086d2dee6e0d9fcbc3566bf40f8e9e72d5c49216da17962  data/target_closed_2026-10-28.jsonl
 596f85ed62cb69ae96c29173adb19071ce67d99eaad8cc3b0e81b2eff76ddb8c  data/target_open.jsonl
 8da99cdf63aaadd6e9d5f52dd935d1b9c0a563d88ed7ae6cfad4131e1f847a22  data/settled_cache.json
-415193d505108112ed026b91c28ea66b81e1c38d56493fd0ceab3fea2fcd996f  data/weather/pyes_ledger.jsonl
-5c5c3fa59c2e013f54e266c39b8292d3f2423e9eb47b863c81c62eb23ce8c6b6  -  # aggregate activity_24h manifest
+5ea198178a2d3fb6aac9bd6dc79d0779f716f214e1d3b0d15e7ee842cc8f1d1a  data/weather/pyes_ledger.jsonl
+# aggregate_sha256_of_activity_24h_manifest 5c5c3fa59c2e013f54e266c39b8292d3f2423e9eb47b863c81c62eb23ce8c6b6

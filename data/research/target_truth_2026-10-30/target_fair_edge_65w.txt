@@ -1,4 +1,6 @@
-loaded BUY fills 377,154  matched settled 58,143  shares 301,376.2
+loaded BUY fills 377,154  matched settled 58,143 (15.4%)  shares 301,376.2
+matched date range ['2026-10-14', '2026-10-24']
+unmatched reasons {'no_final_outcome': 291099, 'no_ledger_snapshot': 7545, 'stale_ledger_snapshot': 20367}
 hold-to-resolution actual +1681.91 (+0.56c)  model +5304.63 (+1.76c)  win 51.3%
 
 == by side ==
