@@ -1,0 +1,259 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<feed xmlns:opensearch="http://a9.com/-/spec/opensearch/1.1/" xmlns:arxiv="http://arxiv.org/schemas/atom" xmlns="http://www.w3.org/2005/Atom">
+  <id>https://arxiv.org/api/0rzMlDUWKyBr9J/Ge36hW0TU1w0</id>
+  <title>arXiv Query: search_query=all:"inventory risk" AND all:"market making"&amp;id_list=&amp;start=0&amp;max_results=12</title>
+  <updated>2026-10-31T16:37:44Z</updated>
+  <link href="https://arxiv.org/api/query?search_query=all:%22inventory+risk%22+AND+all:%22market+making%22&amp;start=0&amp;max_results=12&amp;id_list=" type="application/atom+xml"/>
+  <opensearch:itemsPerPage>12</opensearch:itemsPerPage>
+  <opensearch:totalResults>22</opensearch:totalResults>
+  <opensearch:startIndex>0</opensearch:startIndex>
+  <entry>
+    <id>http://arxiv.org/abs/2505.12465v1</id>
+    <title>Resolving Latency and Inventory Risk in Market Making with Reinforcement Learning</title>
+    <updated>2025-05-18T15:43:41Z</updated>
+    <link href="https://arxiv.org/abs/2505.12465v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2505.12465v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>The latency of the exchanges in Market Making (MM) is inevitable due to hardware limitations, system processing times, delays in receiving data from exchanges, the time required for order transmission to reach the market, etc. Existing reinforcement learning (RL) methods for Market Making (MM) overlook the impact of these latency, which can lead to unintended order cancellations due to price discrepancies between decision and execution times and result in undesired inventory accumulation, exposing MM traders to increased market risk. Therefore, these methods cannot be applied in real MM scenarios. To address these issues, we first build a realistic MM environment with random delays of 30-100 milliseconds for order placement and market information reception, and implement a batch matching mechanism that collects orders within every 500 milliseconds before matching them all at once, simulating the batch auction mechanisms adopted by some exchanges. Then, we propose Relaver, an RL-based method for MM to tackle the latency and inventory risk issues. The three main contributions of Relaver are: i) we introduce an augmented state-action space that incorporates order hold time alongside price and volume, enabling Relaver to optimize execution strategies under latency constraints and time-priority matching mechanisms, ii) we leverage dynamic programming (DP) to guide the exploration of RL training for better policies, iii) we train a market trend predictor, which can guide the agent to intelligently adjust the inventory to reduce the risk. Extensive experiments and ablation studies on four real-world datasets demonstrate that \textsc{Relaver} significantly improves the performance of state-of-the-art RL-based MM strategies across multiple metrics.</summary>
+    <category term="cs.LG" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2025-05-18T15:43:41Z</published>
+    <arxiv:primary_category term="cs.LG"/>
+    <author>
+      <name>Junzhe Jiang</name>
+    </author>
+    <author>
+      <name>Chang Yang</name>
+    </author>
+    <author>
+      <name>Xinrun Wang</name>
+    </author>
+    <author>
+      <name>Zhiming Li</name>
+    </author>
+    <author>
+      <name>Xiao Huang</name>
+    </author>
+    <author>
+      <name>Bo Li</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/1804.04216v1</id>
+    <title>Market Making via Reinforcement Learning</title>
+    <updated>2018-04-11T20:46:33Z</updated>
+    <link href="https://arxiv.org/abs/1804.04216v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/1804.04216v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Market making is a fundamental trading problem in which an agent provides liquidity by continually offering to buy and sell a security. The problem is challenging due to inventory risk, the risk of accumulating an unfavourable position and ultimately losing money. In this paper, we develop a high-fidelity simulation of limit order book markets, and use it to design a market making agent using temporal-difference reinforcement learning. We use a linear combination of tile codings as a value function approximator, and design a custom reward function that controls inventory risk. We demonstrate the effectiveness of our approach by showing that our agent outperforms both simple benchmark strategies and a recent online learning approach from the literature.</summary>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="q-fin.TR" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2018-04-11T20:46:33Z</published>
+    <arxiv:comment>10 pages, 5 figures, AAMAS2018 Conference Proceedings</arxiv:comment>
+    <arxiv:primary_category term="cs.AI"/>
+    <author>
+      <name>Thomas Spooner</name>
+    </author>
+    <author>
+      <name>John Fearnley</name>
+    </author>
+    <author>
+      <name>Rahul Savani</name>
+    </author>
+    <author>
+      <name>Andreas Koukorinis</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2404.15478v5</id>
+    <title>Market Making in Spot Precious Metals</title>
+    <updated>2026-01-18T09:09:34Z</updated>
+    <link href="https://arxiv.org/abs/2404.15478v5" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2404.15478v5" rel="related" type="application/pdf" title="pdf"/>
+    <summary>The primary challenge of market making in spot precious metals is navigating the liquidity that is mainly provided by futures contracts. The Exchange for Physical (EFP) spread, which is the price difference between futures and spot, plays a pivotal role and exhibits multiple modes of relaxation corresponding to the diverse trading horizons of market participants. In this paper, we model the EFP spread using a nested Ornstein-Uhlenbeck process, in the spirit of the two-factor Hull-White model for interest rates. We demonstrate the suitability of the framework for maximizing the expected P\&amp;L of a market maker while minimizing inventory risk across both spot and futures. Using a computationally efficient technique to approximate the solution of the Hamilton-Jacobi-Bellman equation associated with the corresponding stochastic optimal control problem, our methodology facilitates strategy optimization on demand in near real-time, paving the way for advanced algorithmic market making that capitalizes on the co-integration properties intrinsic to the precious metals sector.</summary>
+    <category term="q-fin.TR" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="q-fin.RM" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="q-fin.ST" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2024-04-23T19:34:52Z</published>
+    <arxiv:primary_category term="q-fin.TR"/>
+    <author>
+      <name>Alexander Barzykin</name>
+    </author>
+    <author>
+      <name>Philippe Bergault</name>
+    </author>
+    <author>
+      <name>Olivier Guéant</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2109.15110v1</id>
+    <title>Deep Hawkes Process for High-Frequency Market Making</title>
+    <updated>2021-09-30T13:26:39Z</updated>
+    <link href="https://arxiv.org/abs/2109.15110v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2109.15110v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>High-frequency market making is a liquidity-providing trading strategy that simultaneously generates many bids and asks for a security at ultra-low latency while maintaining a relatively neutral position. The strategy makes a profit from the bid-ask spread for every buy and sell transaction, against the risk of adverse selection, uncertain execution and inventory risk. We design realistic simulations of limit order markets and develop a high-frequency market making strategy in which agents process order book information to post the optimal price, order type and execution time. By introducing the Deep Hawkes process to the high-frequency market making strategy, we allow a feedback loop to be created between order arrival and the state of the limit order book, together with self- and cross-excitation effects. Our high-frequency market making strategy accounts for the cancellation of orders that influence order queue position, profitability, bid-ask spread and the value of the order. The experimental results show that our trading agent outperforms the baseline strategy, which uses a probability density estimate of the fundamental price. We investigate the effect of cancellations on market quality and the agent's profitability. We validate how closely the simulation framework approximates reality by reproducing stylised facts from the empirical analysis of the simulated order book data.</summary>
+    <category term="cs.CE" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="q-fin.TR" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2021-09-30T13:26:39Z</published>
+    <arxiv:comment>49 Pages, 10 figures</arxiv:comment>
+    <arxiv:primary_category term="cs.CE"/>
+    <author>
+      <name>Pankaj Kumar</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2212.10164v1</id>
+    <title>Multi-asset market making under the quadratic rough Heston</title>
+    <updated>2022-12-20T11:07:54Z</updated>
+    <link href="https://arxiv.org/abs/2212.10164v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2212.10164v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Given the promising results on joint modeling of SPX/VIX smiles of the recently introduced quadratic rough Heston model, we consider a multi-asset market making problem on SPX and its derivatives, e.g. VIX futures, SPX and VIX options. The market maker tries to maximize its profit from spread capturing while controlling the portfolio's inventory risk, which can be fully explained by the value change of SPX under the particular setting of the quadratic rough Heston model. The high dimensionality of the resulting optimization problem is relaxed by several approximations. An asymptotic closed-form solution can be obtained. The accuracy and relevance of the approximations are illustrated through numerical experiments.</summary>
+    <category term="q-fin.MF" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="q-fin.CP" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="q-fin.RM" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="q-fin.TR" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2022-12-20T11:07:54Z</published>
+    <arxiv:primary_category term="q-fin.MF"/>
+    <author>
+      <name>Mathieu Rosenbaum</name>
+    </author>
+    <author>
+      <name>Jianfei Zhang</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/1303.7177v2</id>
+    <title>High-frequency market-making for multi-dimensional Markov processes</title>
+    <updated>2013-04-02T06:50:38Z</updated>
+    <link href="https://arxiv.org/abs/1303.7177v2" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/1303.7177v2" rel="related" type="application/pdf" title="pdf"/>
+    <summary>In this paper we complete and extend our previous work on stochastic control applied to high frequency market-making with inventory constraints and directional bets. Our new model admits several state variables (e.g. market spread, stochastic volatility and intensities of market orders) provided the full system is Markov. The solution of the corresponding HJB equation is exact in the case of zero inventory risk. The inventory risk enters into play in two ways: a path-dependent penalty based on the volatility and a penalty at expiry based on the market spread. We perform perturbation methods on the inventory risk parameter and obtain explicitly the solution and its controls up to first order. We also include transaction costs; we show that the spread of the market-maker is widened to compensate the transaction costs, but the expected gain per traded spread remains constant. We perform several numerical simulations to assess the effect of the parameters on the PNL, showing in particular how the directional bet and the inventory risk change the shape of the PNL density. Finally, we extend our results to the case of multi-aset market-making strategies; we show that the correct notion of inventory risk is the L2-norm of the (multi-dimensional) inventory with respect to the inventory penalties.</summary>
+    <category term="q-fin.TR" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2013-03-28T16:59:04Z</published>
+    <arxiv:primary_category term="q-fin.TR"/>
+    <author>
+      <name>Pietro Fodra</name>
+    </author>
+    <author>
+      <name>Mauricio Labadie</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2511.02518v2</id>
+    <title>Option market making with hedging-induced market impact</title>
+    <updated>2026-04-29T08:32:09Z</updated>
+    <link href="https://arxiv.org/abs/2511.02518v2" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2511.02518v2" rel="related" type="application/pdf" title="pdf"/>
+    <summary>This paper develops a model for option market making in which the hedging activity of the market maker generates price impact on the underlying asset. The option order flow is modeled by Cox processes, with intensities depending on the state of the underlying and on the market maker's quoted prices. The resulting dynamics combine stochastic option demand with both permanent and transient impact on the underlying, leading to a coupled evolution of inventory and price. We first study market manipulation and arbitrage phenomena that may arise from the feedback between option trading and underlying impact. We then establish the well-posedness of the mixed control problem, which involves continuous quoting decisions and impulsive hedging actions. Finally, we implement a numerical method based on policy optimization to approximate optimal strategies and illustrate the interplay between option market liquidity, inventory risk, and underlying impact.</summary>
+    <category term="q-fin.TR" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="math.PR" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2025-11-04T12:13:44Z</published>
+    <arxiv:primary_category term="q-fin.TR"/>
+    <arxiv:journal_ref>Applied Mathematical Finance (2026)</arxiv:journal_ref>
+    <author>
+      <name>Paulin Aubert</name>
+    </author>
+    <author>
+      <name>Etienne Chevalier</name>
+    </author>
+    <author>
+      <name>Vathana Ly Vath</name>
+    </author>
+    <arxiv:doi>10.1080/1350486X.2026.2671725</arxiv:doi>
+    <link rel="related" href="https://doi.org/10.1080/1350486X.2026.2671725" title="doi"/>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/1105.3115v5</id>
+    <title>Dealing with the Inventory Risk. A solution to the market making problem</title>
+    <updated>2012-08-03T15:52:43Z</updated>
+    <link href="https://arxiv.org/abs/1105.3115v5" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/1105.3115v5" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Market makers continuously set bid and ask quotes for the stocks they have under consideration. Hence they face a complex optimization problem in which their return, based on the bid-ask spread they quote and the frequency at which they indeed provide liquidity, is challenged by the price risk they bear due to their inventory. In this paper, we consider a stochastic control problem similar to the one introduced by Ho and Stoll and formalized mathematically by Avellaneda and Stoikov. The market is modeled using a reference price $S_t$ following a Brownian motion with standard deviation $σ$, arrival rates of buy or sell liquidity-consuming orders depend on the distance to the reference price $S_t$ and a market maker maximizes the expected utility of its P&amp;L over a finite time horizon. We show that the Hamilton-Jacobi-Bellman equations associated to the stochastic optimal control problem can be transformed into a system of linear ordinary differential equations and we solve the market making problem under inventory constraints. We also shed light on the asymptotic behavior of the optimal quotes and propose closed-form approximations based on a spectral characterization of the optimal quotes.</summary>
+    <category term="q-fin.TR" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2011-05-16T15:05:54Z</published>
+    <arxiv:primary_category term="q-fin.TR"/>
+    <author>
+      <name>Olivier Guéant</name>
+    </author>
+    <author>
+      <name>Charles-Albert Lehalle</name>
+    </author>
+    <author>
+      <name>Joaquin Fernandez Tapia</name>
+    </author>
+    <arxiv:doi>10.1007/s11579-012-0087-0</arxiv:doi>
+    <link rel="related" href="https://doi.org/10.1007/s11579-012-0087-0" title="doi"/>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2211.00496v1</id>
+    <title>Can maker-taker fees prevent algorithmic cooperation in market making?</title>
+    <updated>2022-11-01T14:39:49Z</updated>
+    <link href="https://arxiv.org/abs/2211.00496v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2211.00496v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>In a semi-realistic market simulator, independent reinforcement learning algorithms may facilitate market makers to maintain wide spreads even without communication. This unexpected outcome challenges the current antitrust law framework. We study the effectiveness of maker-taker fee models in preventing cooperation via algorithms. After modeling market making as a repeated general-sum game, we experimentally show that the relation between net transaction costs and maker rebates is not necessarily monotone. Besides an upper bound on taker fees, we may also need a lower bound on maker rebates to destabilize the cooperation. We also consider the taker-maker model and the effects of mid-price volatility, inventory risk, and the number of agents.</summary>
+    <category term="q-fin.TR" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.MA" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2022-11-01T14:39:49Z</published>
+    <arxiv:primary_category term="q-fin.TR"/>
+    <arxiv:journal_ref>3rd ACM International Conference on AI in Finance (ICAIF'22), November 2--4, 2022, New York, NY, USA</arxiv:journal_ref>
+    <author>
+      <name>Bingyan Han</name>
+    </author>
+    <arxiv:doi>10.1145/3533271.3561685</arxiv:doi>
+    <link rel="related" href="https://doi.org/10.1145/3533271.3561685" title="doi"/>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2607.17991v1</id>
+    <title>Optimal Market Making in Prediction Markets</title>
+    <updated>2026-07-20T14:22:52Z</updated>
+    <link href="https://arxiv.org/abs/2607.17991v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2607.17991v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Prediction markets are attracting growing attention as trading volumes rise and their practical relevance increases. To ensure efficient price discovery, liquidity provision becomes ever more important. Due to the binary settlement structure in prediction markets, optimal market making leads to an optimization problem that is fundamentally different from the ones studied in classical settings. In this paper, we develop a stochastic control framework for prediction markets in which the market price is modeled as a conditional probability of the outcome that is generated by a transformed latent belief diffusion. A market maker selects bid and ask quotes to maximize expected terminal wealth while controlling both mark-to-market inventory risk and the settlement risk of remaining positions at resolution. We derive the associated Hamilton--Jacobi--Bellman equation and characterize the unique optimal bid and ask quotes. By transforming the equation to the latent belief space and using a fixed-point argument, we prove existence and uniqueness of a classical solution and verify the resulting optimal quoting strategy. In addition, we provide a numerical analysis, which reveals how optimal liquidity provision in prediction markets depends on inventory, market beliefs, time to resolution, and risk aversion. Further, we demonstrate that the optimal quoting strategy substantially improves downside protection while preserving most of its expected profit relative to a myopic benchmark that maximizes the instantaneous expected mark-to-market profit.</summary>
+    <category term="q-fin.TR" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="math.OC" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="q-fin.MF" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-07-20T14:22:52Z</published>
+    <arxiv:primary_category term="q-fin.TR"/>
+    <author>
+      <name>Dominik Feil</name>
+    </author>
+    <author>
+      <name>Max Nendel</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2507.18680v1</id>
+    <title>Market Making Strategies with Reinforcement Learning</title>
+    <updated>2025-07-24T16:17:49Z</updated>
+    <link href="https://arxiv.org/abs/2507.18680v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2507.18680v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>This thesis presents the results of a comprehensive research project focused on applying Reinforcement Learning (RL) to the problem of market making in financial markets. Market makers (MMs) play a fundamental role in providing liquidity, yet face significant challenges arising from inventory risk, competition, and non-stationary market dynamics. This research explores how RL, particularly Deep Reinforcement Learning (DRL), can be employed to develop autonomous, adaptive, and profitable market making strategies.
+  The study begins by formulating the MM task as a reinforcement learning problem, designing agents capable of operating in both single-agent and multi-agent settings within a simulated financial environment. It then addresses the complex issue of inventory management using two complementary approaches: reward engineering and Multi-Objective Reinforcement Learning (MORL). While the former uses dynamic reward shaping to guide behavior, the latter leverages Pareto front optimization to explicitly balance competing objectives.
+  To address the problem of non-stationarity, the research introduces POW-dTS, a novel policy weighting algorithm based on Discounted Thompson Sampling. This method allows agents to dynamically select and combine pretrained policies, enabling continual adaptation to shifting market conditions.
+  The experimental results demonstrate that the proposed RL-based approaches significantly outperform traditional and baseline algorithmic strategies across various performance metrics. Overall, this research thesis contributes new methodologies and insights for the design of robust, efficient, and adaptive market making agents, reinforcing the potential of RL to transform algorithmic trading in complex financial systems.</summary>
+    <category term="cs.LG" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2025-07-24T16:17:49Z</published>
+    <arxiv:primary_category term="cs.LG"/>
+    <author>
+      <name>Óscar Fernández Vicente</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/1502.02863v1</id>
+    <title>Dark-Pool Perspective of Optimal Market Making</title>
+    <updated>2015-02-10T11:14:30Z</updated>
+    <link href="https://arxiv.org/abs/1502.02863v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/1502.02863v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>We consider a finite-horizon market-making problem faced by a dark pool that executes incoming buy and sell orders. The arrival flow of such orders is assumed to be random and, for each transaction, the dark pool earns a per-share commission no greater than the half bid-ask spread. Throughout the entire period, the main concern is inventory risk, which increases as the number of held positions becomes critically small or large. The dark pool can control its inventory by choosing the size of the commission for each transaction, so to encourage, e.g., buy orders instead of sell orders. Furthermore, it can submit lit-pool limit orders, of which execution is uncertain, and market orders, which are expensive. In either case, the dark pool risks an information leakage, which we model via a fixed penalty for trading in the lit pool. We solve a double-obstacle impulse-control problem associated with the optimal management of the inventory, and we show that the value function is the unique viscosity solution of the associated system of quasi variational inequalities. We explore various numerical examples of the proposed model, including one that admits a semi-explicit solution.</summary>
+    <category term="q-fin.MF" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="q-fin.TR" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2015-02-10T11:14:30Z</published>
+    <arxiv:comment>27 pages, 5 figures</arxiv:comment>
+    <arxiv:primary_category term="q-fin.MF"/>
+    <author>
+      <name>M. Alessandra Crisafi</name>
+    </author>
+    <author>
+      <name>Andrea Macrina</name>
+    </author>
+  </entry>
+</feed>

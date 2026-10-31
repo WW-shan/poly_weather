@@ -1,0 +1,4982 @@
+[
+  {
+    "event": "highest-temperature-in-busan-on-october-24-2026",
+    "end": "2026-10-24T12:00:00Z",
+    "decision": 1792713600.0,
+    "n": 11,
+    "k": 11,
+    "frac": 1.0,
+    "markets": [
+      {
+        "conditionId": "0x959f18c3cdc5791de800471782215c07d0602df2436a27c590ac26bef6bd70c3",
+        "title": "13\u00b0C or below"
+      },
+      {
+        "conditionId": "0x726ce61c2c3b081c6ea1c9073774d389c540c31ae757fa224c4791eaafc13abe",
+        "title": "14\u00b0C"
+      },
+      {
+        "conditionId": "0xe15b86ddb8706bcffba9f142e873be7e16b104c3b1882bfcdd5513920c6f10ed",
+        "title": "15\u00b0C"
+      },
+      {
+        "conditionId": "0xf91b0993867fe5c9a23247b5bba6ece95fa9ce6b67ed905078ed92a9d381594c",
+        "title": "16\u00b0C"
+      },
+      {
+        "conditionId": "0xc0407c222c618f032eb7003b3a2b6f1b507bceeb5395b49ef35a36f2feaf8df6",
+        "title": "17\u00b0C"
+      },
+      {
+        "conditionId": "0xd766cc066d9c3db1505d92c5122bd6c6b78c5cb4659e5c4bcb66b06947613a5b",
+        "title": "18\u00b0C"
+      },
+      {
+        "conditionId": "0xdd2f6a49fcef800145005e4a9e778745da07be30eb34281bc18a7e912c64a0b5",
+        "title": "19\u00b0C"
+      },
+      {
+        "conditionId": "0x73f5d67c9eb91f01c277a53db262dfd434a1d9f671291891448180d9df355dbe",
+        "title": "20\u00b0C"
+      },
+      {
+        "conditionId": "0x47bd4ae7e0d1c0c34d57d7eaa362b607d959ed3374080ac58887f5cfe7c3465e",
+        "title": "21\u00b0C"
+      },
+      {
+        "conditionId": "0x5e4c563aad972e9dcb5017d40dcb4e79ef01c6b4de29c83a20e415cffd630ed2",
+        "title": "22\u00b0C"
+      },
+      {
+        "conditionId": "0x31c1c9974a2d609a156b959ab2ea8a2ddcdcaf3e4e5585ecfea51033cdeee9ee",
+        "title": "23\u00b0C or higher"
+      }
+    ]
+  },
+  {
+    "event": "highest-temperature-in-istanbul-on-october-24-2026",
+    "end": "2026-10-24T12:00:00Z",
+    "decision": 1792713600.0,
+    "n": 11,
+    "k": 11,
+    "frac": 1.0,
+    "markets": [
+      {
+        "conditionId": "0x6c0ee6e1d1e201e8f8a3c31af943159714b8bc7b3bdd26383d9f75c1c76305c5",
+        "title": "12\u00b0C or below"
+      },
+      {
+        "conditionId": "0xf8779d151c785646e296965fab832345776678bd50e2d481fc043a4644db4768",
+        "title": "13\u00b0C"
+      },
+      {
+        "conditionId": "0x05e10f574b155f71c52af4a9d600847835c9965ae5d06c255247e10e1aa30f62",
+        "title": "14\u00b0C"
+      },
+      {
+        "conditionId": "0x3ada80377fa8198fee9f54df5fd2c4ef05b48c130925a455e7d3d742ffcba2a1",
+        "title": "15\u00b0C"
+      },
+      {
+        "conditionId": "0x1aecd4f8794ce5cfc3505884962aeba53ac62f360006265bd8429fa8011221fc",
+        "title": "16\u00b0C"
+      },
+      {
+        "conditionId": "0xb81e8398ce202c2d673fec5c09c3449ec37c66a7859069ef1f7c901132c02ec7",
+        "title": "17\u00b0C"
+      },
+      {
+        "conditionId": "0xe3ffa53a3b3d4df2e22f29dcdfd94750f5383e6be281d50194d16d866ea4d390",
+        "title": "18\u00b0C"
+      },
+      {
+        "conditionId": "0x2a4113d5b7cb5f9d166219f5bbcf670105d0aa9f705ff34828ac8f4544914a31",
+        "title": "19\u00b0C"
+      },
+      {
+        "conditionId": "0x1d53d6b4ed28066c35399d4450dd5926d2b7619e3f064db617f3e1f3f406f594",
+        "title": "20\u00b0C"
+      },
+      {
+        "conditionId": "0xb6b0ac61dce587e2ae5fb4ab658764c7f6161759948d7cb0885f229bb5ad41d2",
+        "title": "21\u00b0C"
+      },
+      {
+        "conditionId": "0xcbb9fb4e51a4a580441399b7f0c89bb3347681c48374f411c3d739a01030d7b1",
+        "title": "22\u00b0C or higher"
+      }
+    ]
+  },
+  {
+    "event": "highest-temperature-in-tokyo-on-october-24-2026",
+    "end": "2026-10-24T12:00:00Z",
+    "decision": 1792713600.0,
+    "n": 11,
+    "k": 11,
+    "frac": 1.0,
+    "markets": [
+      {
+        "conditionId": "0xb3813ee73459b36d09f14786bc98185989b4e612bd8e62186273d3d187c21a8b",
+        "title": "14\u00b0C or below"
+      },
+      {
+        "conditionId": "0xc6eec93dec9686ebf42b2689fdc62f7d2b2a4fbbb6c5e81a1b43c477a691e4c8",
+        "title": "15\u00b0C"
+      },
+      {
+        "conditionId": "0x853fdd4dfd23b718e1c981ccc802578d67e6fcff31b02a8944b1995715d87bb0",
+        "title": "16\u00b0C"
+      },
+      {
+        "conditionId": "0x8cdfbb005e5c2c3bd9f3d168cf7fc564cb6e3876d0212f5e20bef35b80e2db2d",
+        "title": "17\u00b0C"
+      },
+      {
+        "conditionId": "0x8318082fc010db6fd9792f41d79e277b3a728f379b8293aacf2e6ec4b6b2a680",
+        "title": "18\u00b0C"
+      },
+      {
+        "conditionId": "0x7e0ca97beb4d4f556b069e80355f67d8fcdf3605e3bd7d41ea48b98a97d872ce",
+        "title": "19\u00b0C"
+      },
+      {
+        "conditionId": "0xdb4d6ac110cb2881c809c5cca76a8ddccfbd2c4496e61b4420a89655d879c8c0",
+        "title": "20\u00b0C"
+      },
+      {
+        "conditionId": "0x5b70b8adacc999c4cf8bb215b0e261927a526f8f3f08ec015c9f96d0e3fa04d5",
+        "title": "21\u00b0C"
+      },
+      {
+        "conditionId": "0x455c1bd8b6311f01bd1313b0898f17d7f48a3e30f2b4b7d20f216327487df302",
+        "title": "22\u00b0C"
+      },
+      {
+        "conditionId": "0x1976936facec0f1c0703cbb3c6bf3bfa546681e44a6cb1bb3502a8201b533d7a",
+        "title": "23\u00b0C"
+      },
+      {
+        "conditionId": "0xc8d0b9f614b0cd6956901554b4c4ab68688270e3187db5c3395bd8a3cc4c143d",
+        "title": "24\u00b0C or higher"
+      }
+    ]
+  },
+  {
+    "event": "highest-temperature-in-amsterdam-on-october-23-2026",
+    "end": "2026-10-23T12:00:00Z",
+    "decision": 1792627200.0,
+    "n": 11,
+    "k": 10,
+    "frac": 0.9090909090909091,
+    "markets": [
+      {
+        "conditionId": "0x71dc8aa671d2f8eadf07aeba79bf537afc9408c540a7588fb3bcab0a60058a59",
+        "title": "7\u00b0C or below"
+      },
+      {
+        "conditionId": "0x4903e875e70f42e8e59d889985004dd42f076b906fa447e5e0e28b1ef708fa43",
+        "title": "8\u00b0C"
+      },
+      {
+        "conditionId": "0xc69f95fef584e3083144a6a7e38586bf31ebe023c3cf9219b33aed3345076483",
+        "title": "9\u00b0C"
+      },
+      {
+        "conditionId": "0x1890815128afdbc13f15f8dca2098f63ee2a86080637b97ce9b7a9327585318f",
+        "title": "10\u00b0C"
+      },
+      {
+        "conditionId": "0x21adefb226ed0e2f491d9c383ce9e515425a7cbc14c625bcd71fe13918e17ba8",
+        "title": "11\u00b0C"
+      },
+      {
+        "conditionId": "0x3a1887c96b1e494eff39657d45e53b92ba8dbc9a88f8aad7653552e30b4c1d83",
+        "title": "12\u00b0C"
+      },
+      {
+        "conditionId": "0xfb9943af41d623d0626235b7c7dfcbaa0ebb25b455da98e059c2a0a5f466fd77",
+        "title": "13\u00b0C"
+      },
+      {
+        "conditionId": "0x7f6a7e30bf3b9868c538faff9359757a44f93a56e0c036f756cc5de58620e7a4",
+        "title": "14\u00b0C"
+      },
+      {
+        "conditionId": "0x3351a3bc6b648d199c59c20169dc366cced4636a34c82b4c79f3ead6f2193802",
+        "title": "15\u00b0C"
+      },
+      {
+        "conditionId": "0x90e029706683d41d449dc4745f347cb30c4bcc23eac62653c650c14c7d6b43e0",
+        "title": "16\u00b0C"
+      },
+      {
+        "conditionId": "0x740c4a41e90ed7fbabe43f12bda62adff777af0e9e71ce1651e2baa7a4291501",
+        "title": "17\u00b0C or higher"
+      }
+    ]
+  },
+  {
+    "event": "highest-temperature-in-dallas-on-october-24-2026",
+    "end": "2026-10-24T12:00:00Z",
+    "decision": 1792713600.0,
+    "n": 11,
+    "k": 10,
+    "frac": 0.9090909090909091,
+    "markets": [
+      {
+        "conditionId": "0x3e4caf8a14ca8494881cd86d6cc285499a1afb7633c4d27102416801561d299d",
+        "title": "75\u00b0F or below"
+      },
+      {
+        "conditionId": "0x06247931f82292b8936577085d6984fab65c098afeaa5018c14e9e3c89c5e8ba",
+        "title": "76-77\u00b0F"
+      },
+      {
+        "conditionId": "0xa64d325c1770f464bf6095149b7560b013bd561d9452eeaa6e59f265c2dbb5c4",
+        "title": "78-79\u00b0F"
+      },
+      {
+        "conditionId": "0x568edee2cc74e187cff46e48d5d06a1b2d1c9d171c4c57df7193e650016c6df4",
+        "title": "80-81\u00b0F"
+      },
+      {
+        "conditionId": "0xd3d2052b39bf3d40a03f5ca16d77f0f5658a2c05974f65f94607fa4073c45a9b",
+        "title": "82-83\u00b0F"
+      },
+      {
+        "conditionId": "0xc3488fecc425190e2fb31a3ebbbae45baf7cdd8cf5eab036d99460058ade2752",
+        "title": "84-85\u00b0F"
+      },
+      {
+        "conditionId": "0x67aaf0042bc1b880ab07e28f91cb7dbbd2d1a60157cb354738b44e9442c46898",
+        "title": "86-87\u00b0F"
+      },
+      {
+        "conditionId": "0xbf330a8f6975d9520a56e78f18eff3fea9fc4b55c844b9d9b64832c28394a41f",
+        "title": "88-89\u00b0F"
+      },
+      {
+        "conditionId": "0xdda0823810591d8ebb0cb423be01841412c597c6065e344ab39e7007b0fa05e5",
+        "title": "90-91\u00b0F"
+      },
+      {
+        "conditionId": "0x54ff846f27e83de84c5bf67a75c59c425f40d1aceef551d274ae8997d94b94e0",
+        "title": "92-93\u00b0F"
+      },
+      {
+        "conditionId": "0xa2bbd82a97eb59e015e3707826d6cc79e31ab9e1987db8f57ef53d1585ea9e02",
+        "title": "94\u00b0F or higher"
+      }
+    ]
+  },
+  {
+    "event": "highest-temperature-in-helsinki-on-october-23-2026",
+    "end": "2026-10-23T12:00:00Z",
+    "decision": 1792627200.0,
+    "n": 11,
+    "k": 10,
+    "frac": 0.9090909090909091,
+    "markets": [
+      {
+        "conditionId": "0xa4824a9e4ad0a8608e2cc5e820fda7f7b69bb8e85f9573bf1d92973a454e03e1",
+        "title": "5\u00b0C or below"
+      },
+      {
+        "conditionId": "0xaa3c853759e2d58b38b83011678e66bdc7f23c50b4e0ab5272954e85d1dac400",
+        "title": "6\u00b0C"
+      },
+      {
+        "conditionId": "0xa5c0d3dadc8e589528dad8acff3b8edbd937206243542eb660218a8ad1bed8ca",
+        "title": "7\u00b0C"
+      },
+      {
+        "conditionId": "0x761e15f38cfe041112991ec2a8a0731dc2db18cfaf267b42b660f5fb5a45349a",
+        "title": "8\u00b0C"
+      },
+      {
+        "conditionId": "0x56f715f2338d5e924686eef8c0c94c78c07b3af419a1b0bd49c924f122e4333a",
+        "title": "9\u00b0C"
+      },
+      {
+        "conditionId": "0x91b17901fc39e1f1e551462e7ee9fbd56af5f2e4c3fc4ea837a5702e11a2bf82",
+        "title": "10\u00b0C"
+      },
+      {
+        "conditionId": "0x46228bedd863bfee0f556194dc01ff641d598923f90d796dedbeb31c76e535f6",
+        "title": "11\u00b0C"
+      },
+      {
+        "conditionId": "0x8bbb76906f604f56ced6846edc9b04221ba91c11331680d40438b25588afeb42",
+        "title": "12\u00b0C"
+      },
+      {
+        "conditionId": "0xc826252b1b7c2d14746b260535f07c617a3dfdb547f760a31b0998b03848ee2c",
+        "title": "13\u00b0C"
+      },
+      {
+        "conditionId": "0x65ab389b4a021ab349161c1e338a5a849bbba6ba137dfe145bb3382d8e92cf42",
+        "title": "14\u00b0C"
+      },
+      {
+        "conditionId": "0xf58f91a3e016d7c6cca4e0318c8ee814c21a557f19690bc1c930b5aae3825b66",
+        "title": "15\u00b0C or higher"
+      }
+    ]
+  },
+  {
+    "event": "highest-temperature-in-paris-on-october-23-2026",
+    "end": "2026-10-23T12:00:00Z",
+    "decision": 1792627200.0,
+    "n": 11,
+    "k": 10,
+    "frac": 0.9090909090909091,
+    "markets": [
+      {
+        "conditionId": "0xb000de3c513b30cb5de68f5836a92f10826b9c108f6c2834f66d339a419fc329",
+        "title": "8\u00b0C or below"
+      },
+      {
+        "conditionId": "0x9be4f6d9d2eb2811a3cf0ebe0d0230ed50de72e986dcbc455dd3bc9442cd5bc9",
+        "title": "9\u00b0C"
+      },
+      {
+        "conditionId": "0xa964093d2624c392dc0c0de97ddfe663ec7f8171409d169277a7b44cdbd90251",
+        "title": "10\u00b0C"
+      },
+      {
+        "conditionId": "0x8ce3eba0829213e45a35bbcc6adef3252ebb60721963d05f47eccbe5551b8670",
+        "title": "11\u00b0C"
+      },
+      {
+        "conditionId": "0x92726680e0b281d52728e6edd1786f1399f15bd6720b0023f542a0da82eb24e0",
+        "title": "12\u00b0C"
+      },
+      {
+        "conditionId": "0xda1dae2f75123def96f15cafb015c5f7afb63660df4791d8210115946d40017c",
+        "title": "13\u00b0C"
+      },
+      {
+        "conditionId": "0x54d2d30467e9dbcbca518485725eaa8dc016ddf7e35c04b93514d43b292b6fd4",
+        "title": "14\u00b0C"
+      },
+      {
+        "conditionId": "0x5a1394f93254527b312e0daf221ec38f46df5eb13912d60aa26c5ca996e59179",
+        "title": "15\u00b0C"
+      },
+      {
+        "conditionId": "0xd3987063cd067d730af29c1ab99155c7626469c14e3d22611b022471fcd7fc7f",
+        "title": "16\u00b0C"
+      },
+      {
+        "conditionId": "0xfc59467a5376bd1b8e7b2529ad004a7f6077b494a46d558f122b4f2fb64c83cd",
+        "title": "17\u00b0C"
+      },
+      {
+        "conditionId": "0x17ee701f26a7b1beff1d1c9e24db6fc14c80ff3ab9c82a217b48fa0471bac9ef",
+        "title": "18\u00b0C or higher"
+      }
+    ]
+  },
+  {
+    "event": "highest-temperature-in-seattle-on-october-24-2026",
+    "end": "2026-10-24T12:00:00Z",
+    "decision": 1792713600.0,
+    "n": 11,
+    "k": 10,
+    "frac": 0.9090909090909091,
+    "markets": [
+      {
+        "conditionId": "0x1ede388788bfc80e6ed459c5208e42ab0734f72c4f74a8394f7328a00cca52e1",
+        "title": "45\u00b0F or below"
+      },
+      {
+        "conditionId": "0xe67592c537d1441186a2c2bf6422a66baadd9650a450ea4bbf662ee6450b2cc1",
+        "title": "46-47\u00b0F"
+      },
+      {
+        "conditionId": "0x75bd3a1365a3eb8e5e6819de91bd2efaeac2d101aace146d26d0ad6a629c22a6",
+        "title": "48-49\u00b0F"
+      },
+      {
+        "conditionId": "0xdc413bd601d2d1ca17fefc7ac30cd10d673bcd2a784e62aac44500d0682bb2f3",
+        "title": "50-51\u00b0F"
+      },
+      {
+        "conditionId": "0xe8449984567f3389dc4af0e71ceac765fbc2d186b8bbf13bbf83625a59f13abf",
+        "title": "52-53\u00b0F"
+      },
+      {
+        "conditionId": "0xbaf5d940e5900a0a7d99e478d274755bdae4cc915173c643d8a1160679ca2186",
+        "title": "54-55\u00b0F"
+      },
+      {
+        "conditionId": "0x8a9ac94e2d0ebd6bf105eacc52224f19af266d4bfd7e0b5f6545b40076e4aaa5",
+        "title": "56-57\u00b0F"
+      },
+      {
+        "conditionId": "0x90d2e78ba3c9b7c21bdf35f77a704b48c27c2e3014c6f5a9a1fdaeaf9af323c7",
+        "title": "58-59\u00b0F"
+      },
+      {
+        "conditionId": "0x0fac55328a03d874be0963525dc078167f96b2d40336357f9443e2477ca6d613",
+        "title": "60-61\u00b0F"
+      },
+      {
+        "conditionId": "0x28d67649a4b485821020baab57d80de1a303479c87fc15e1696ca7c512859f22",
+        "title": "62-63\u00b0F"
+      },
+      {
+        "conditionId": "0x0b1f4e96d0934db39135cccae0b59dbe271023410ea0322bcd6da6b91b3635ec",
+        "title": "64\u00b0F or higher"
+      }
+    ]
+  },
+  {
+    "event": "highest-temperature-in-taipei-on-october-23-2026",
+    "end": "2026-10-23T12:00:00Z",
+    "decision": 1792627200.0,
+    "n": 11,
+    "k": 10,
+    "frac": 0.9090909090909091,
+    "markets": [
+      {
+        "conditionId": "0xf7a3296839906e7f621c12940157fcd01123d5fb53bc1b51c8333dea1012b6e1",
+        "title": "21\u00b0C or below"
+      },
+      {
+        "conditionId": "0xdf5270deb9fe047d2992ed5364232f4c9df61a193cae2f56eaa239c88293ece2",
+        "title": "22\u00b0C"
+      },
+      {
+        "conditionId": "0x52d1de5cf1b21d8fa0618ca0473a3585bfaba00638127b4c34baa14b86d22f2d",
+        "title": "23\u00b0C"
+      },
+      {
+        "conditionId": "0x32bd15e22f8534b97a1ddba967987eb99eb8c11db55e2242b159cd7dd58e08ea",
+        "title": "24\u00b0C"
+      },
+      {
+        "conditionId": "0x7768a208855fa4ef4a2d237013a7601176763f360caa5b5b2fc7161eea5fac36",
+        "title": "25\u00b0C"
+      },
+      {
+        "conditionId": "0xdf0e65483e2889bc2b1b27f56f85af3a79cbeee825278b6c9461eac4df17e7c3",
+        "title": "26\u00b0C"
+      },
+      {
+        "conditionId": "0x64f9dce25fd32f113574eadd469d3a0be5e2037c691ed8d824041873271e26f9",
+        "title": "27\u00b0C"
+      },
+      {
+        "conditionId": "0x410dafe90f49240f4bbed89f983cf5123c67ed7459c91ab18ce6a726d45cd93e",
+        "title": "28\u00b0C"
+      },
+      {
+        "conditionId": "0x3dcc2d67d9ff806372398a9c10484fec294fcc0b2f0666bc7a6c485adbac337e",
+        "title": "29\u00b0C"
+      },
+      {
+        "conditionId": "0x4e09177381464eaf4c1abb270a9ffb76d213c95cf1716a0eed5f73b463dd1d52",
+        "title": "30\u00b0C"
+      },
+      {
+        "conditionId": "0xcff0955d8cd68a73866ed71e5272d2cd2a4f765082d988c150094ac9f85146ce",
+        "title": "31\u00b0C or higher"
+      }
+    ]
+  },
+  {
+    "event": "highest-temperature-in-taipei-on-october-24-2026",
+    "end": "2026-10-24T12:00:00Z",
+    "decision": 1792713600.0,
+    "n": 11,
+    "k": 10,
+    "frac": 0.9090909090909091,
+    "markets": [
+      {
+        "conditionId": "0xa60329c02cfa7a0fbb90cdd176bd6f0c20284266b7313103620da92213fde14f",
+        "title": "22\u00b0C or below"
+      },
+      {
+        "conditionId": "0xfa2f68e5fb6fd6b12e2b806c7eb4bc8ce1aabc2f4abcc9fd31cdcb3c7cea5620",
+        "title": "23\u00b0C"
+      },
+      {
+        "conditionId": "0xd6168fea567ebed984258347f8cfb16c811076548b60409799ca35537509238a",
+        "title": "24\u00b0C"
+      },
+      {
+        "conditionId": "0xb49c8cdcb4b67da34a9dad64243ed01994819264bb91a0213dab77b29719f138",
+        "title": "25\u00b0C"
+      },
+      {
+        "conditionId": "0x299fa654273aaf65351f46b71013b17ea893854881afa973dcc78c5c710c72b0",
+        "title": "26\u00b0C"
+      },
+      {
+        "conditionId": "0x8fed8a7d79e9acbaf986c64670be4e5524fe236fcf44f1e7d1fdc5e619c040ff",
+        "title": "27\u00b0C"
+      },
+      {
+        "conditionId": "0x9a8182dfc1da8cca57645e64072f4aaeaaa9dda76f4f7c42ca75345d090872d2",
+        "title": "28\u00b0C"
+      },
+      {
+        "conditionId": "0xc4a2d3e56fb8b2f62cba66670b80979aeceb3119a21a96ed0bd629c81f765849",
+        "title": "29\u00b0C"
+      },
+      {
+        "conditionId": "0x14f9cfc876c09c7b8f2893e94f1caf4d06d1ece39107a5d53f8bf241f72d7931",
+        "title": "30\u00b0C"
+      },
+      {
+        "conditionId": "0x9cb874c66a8bb3c45046c91081af290afd00f307e72c53ca901631df001280f7",
+        "title": "31\u00b0C"
+      },
+      {
+        "conditionId": "0x7a4f9bdd722d48d590860419a20f439b8fe9540afb596944dac584aa37ecccd3",
+        "title": "32\u00b0C or higher"
+      }
+    ]
+  },
+  {
+    "event": "highest-temperature-in-chongqing-on-october-24-2026",
+    "end": "2026-10-24T12:00:00Z",
+    "decision": 1792713600.0,
+    "n": 11,
+    "k": 9,
+    "frac": 0.8181818181818182,
+    "markets": [
+      {
+        "conditionId": "0xb1dd94c7b4da5f4e77849b4839500283a8c1971c19a58d02122635537534a3e4",
+        "title": "17\u00b0C or below"
+      },
+      {
+        "conditionId": "0xfbe4bd035af6fcbeeb7e25c6c72a3545faff9fee02228c0c2e90cd28b5fc302d",
+        "title": "18\u00b0C"
+      },
+      {
+        "conditionId": "0x540c8f31a3c42f836c89767ad0c7adeeaff1993fecba1dbd3b8c7fc40f231955",
+        "title": "19\u00b0C"
+      },
+      {
+        "conditionId": "0x14661644022203e80ec2f68617b99e1483014d2d07b4584bdcf96346006a41f0",
+        "title": "20\u00b0C"
+      },
+      {
+        "conditionId": "0x89de7ccc835ddc72724baf69c4526ae9b125802fcaddecfdf3b7db23e88ccdeb",
+        "title": "21\u00b0C"
+      },
+      {
+        "conditionId": "0x99b5bd2179737310383f5f25d2819284142ed279b58d3cff2f18a49a7a42d99c",
+        "title": "22\u00b0C"
+      },
+      {
+        "conditionId": "0x68ead0c18225542e0f479fffa6753409eea8fc0af3000ee9322c148138463e6b",
+        "title": "23\u00b0C"
+      },
+      {
+        "conditionId": "0x12c4a441a512cc7363c9182aa98c84908c447e5d030d81981bda511975bc47e2",
+        "title": "24\u00b0C"
+      },
+      {
+        "conditionId": "0xfddba38c06a49a6657ff0b57759d572931c4df7704d004712094ad8f86857014",
+        "title": "25\u00b0C"
+      },
+      {
+        "conditionId": "0xcb43d8d1d22bf0888aa858bd2909047938875bf276c7b111d249638074c45fe8",
+        "title": "26\u00b0C"
+      },
+      {
+        "conditionId": "0xf56d2e7aa6336ad7191f19b8e6f3bafb9d8cd6f49fd4c2ab556e8b3a47898fb3",
+        "title": "27\u00b0C or higher"
+      }
+    ]
+  },
+  {
+    "event": "highest-temperature-in-helsinki-on-october-24-2026",
+    "end": "2026-10-24T12:00:00Z",
+    "decision": 1792713600.0,
+    "n": 11,
+    "k": 9,
+    "frac": 0.8181818181818182,
+    "markets": [
+      {
+        "conditionId": "0x905928c951e754721e717f5ca26137db607c16a6a8fb60f19644f19e9401c0bb",
+        "title": "6\u00b0C or below"
+      },
+      {
+        "conditionId": "0x9a1d7ba3b24222c2dbe1abfb73c116250b7260779fc6f21afa69b1c1ded88f83",
+        "title": "7\u00b0C"
+      },
+      {
+        "conditionId": "0x6d5c240dd38c40c1eff274f072b76ff9cad13cd237bae9d0cf2cb41e1be191ab",
+        "title": "8\u00b0C"
+      },
+      {
+        "conditionId": "0x97b3f20c511977ea2485b1ef833cd21459ecd6deae3ba8af193edf7c656b1297",
+        "title": "9\u00b0C"
+      },
+      {
+        "conditionId": "0x88effbdc784938e7b94d7b8a6cd2dc3b2563b93e453ea7ff05521719f8202633",
+        "title": "10\u00b0C"
+      },
+      {
+        "conditionId": "0xc9f9f56a2704ffcca4c95b7d444d8527973e877a0987303f69145ab86d260664",
+        "title": "11\u00b0C"
+      },
+      {
+        "conditionId": "0x37fc02989835ae3081a1c488de95f88e8e373bb29c08b909676409bfff889cfc",
+        "title": "12\u00b0C"
+      },
+      {
+        "conditionId": "0xf8d1fc82c2e1215e8dea8cbfd75959fbb33aaed51a773fd74c989de95cd345f1",
+        "title": "13\u00b0C"
+      },
+      {
+        "conditionId": "0x9e47c7c45860287028be98e9d9a337ea1843ad93b3b4db8e072d4bae1bcf8100",
+        "title": "14\u00b0C"
+      },
+      {
+        "conditionId": "0xb20d879fb7b2d0776556d5beaead5a1f60e1d63eab83c1992d51e7913335a328",
+        "title": "15\u00b0C"
+      },
+      {
+        "conditionId": "0x7779a7a963673c6a76519e30ddb220e4c3bb28eb93f1b94b74fae4077d9b38ec",
+        "title": "16\u00b0C or higher"
+      }
+    ]
+  },
+  {
+    "event": "highest-temperature-in-london-on-october-24-2026",
+    "end": "2026-10-24T12:00:00Z",
+    "decision": 1792713600.0,
+    "n": 11,
+    "k": 9,
+    "frac": 0.8181818181818182,
+    "markets": [
+      {
+        "conditionId": "0x1f07095d52edd900b5319e0eb71aa194d51c9edce17c00e3889c52bfba4d96d5",
+        "title": "11\u00b0C or below"
+      },
+      {
+        "conditionId": "0xa14c57a1553f58ae544a5891d94e850e54d6c7f180b72abf4b489eb791650e82",
+        "title": "12\u00b0C"
+      },
+      {
+        "conditionId": "0xb823ff428a793fde3b3225ef40b22595ff9a71f8973d527163e72396b553bdd9",
+        "title": "13\u00b0C"
+      },
+      {
+        "conditionId": "0x68fa136947edc8ad9ea2c60a1b8d4bb47500de5c5fb140a1dddc017964b640b7",
+        "title": "14\u00b0C"
+      },
+      {
+        "conditionId": "0x302e08115bee38e5a36112d735b83ca43d395d030bf2e07e72334a155456f182",
+        "title": "15\u00b0C"
+      },
+      {
+        "conditionId": "0x8c796c86612080fb9aba00d54d7e8acb0e7c00e6364defbe9921ec3060dac40c",
+        "title": "16\u00b0C"
+      },
+      {
+        "conditionId": "0x5ba6eea4fb8e64bcbe3ef16d92ac4fbcfe165b78a5e2ae1a0484db01d1f3d889",
+        "title": "17\u00b0C"
+      },
+      {
+        "conditionId": "0x836647b51bcf837d4a2984620803ad353575709f324a1c79d49371672112f64b",
+        "title": "18\u00b0C"
+      },
+      {
+        "conditionId": "0xcd7596902e984208b1d75f3422d73aeded0d98f2b75fb80810ea7b4bb9172fea",
+        "title": "19\u00b0C"
+      },
+      {
+        "conditionId": "0x1efb0b65ea7f804d834f5294f04a370dfefe913e983938822cc068b0e2871e88",
+        "title": "20\u00b0C"
+      },
+      {
+        "conditionId": "0x10704da2c32c5c9d43005871994d58de05b79a8937305d1973a94ff510b0eace",
+        "title": "21\u00b0C or higher"
+      }
+    ]
+  },
+  {
+    "event": "highest-temperature-in-madrid-on-october-23-2026",
+    "end": "2026-10-23T12:00:00Z",
+    "decision": 1792627200.0,
+    "n": 11,
+    "k": 9,
+    "frac": 0.8181818181818182,
+    "markets": [
+      {
+        "conditionId": "0xc6560165f1f55ace8dc0fe3413d2c7cb0fff068c40a55f4c70372a48ae2dc69c",
+        "title": "15\u00b0C or below"
+      },
+      {
+        "conditionId": "0x89408f828ac32b77e1676fdb8ce53f70f98de8908e0fb0af745d5d5c2af93f21",
+        "title": "16\u00b0C"
+      },
+      {
+        "conditionId": "0xca92d1c29602ccfcd35c27f76b00245e888d70a2533079fc3b14ef944bf9b65c",
+        "title": "17\u00b0C"
+      },
+      {
+        "conditionId": "0x1b43f812f3dadf375b43593b0ed26f2e6be46ffb4a12247cc41639f53d764df6",
+        "title": "18\u00b0C"
+      },
+      {
+        "conditionId": "0x342ca59cbb327f973a0e2075438241729bbba1c750fb0642b26ce5788a4fe454",
+        "title": "19\u00b0C"
+      },
+      {
+        "conditionId": "0x75b99c8866cd82989c4cff4e3f98396a43b3eec9f3c208097ba442f34e7ee264",
+        "title": "20\u00b0C"
+      },
+      {
+        "conditionId": "0xaa975163e1cc9825d69d41e9857094fd186d1f2d1480067b3b9bddbe2ccabfda",
+        "title": "21\u00b0C"
+      },
+      {
+        "conditionId": "0xc7177857a66ccd4a88f06852e91fffd1c6f63db8f7580cf93db8564567d03299",
+        "title": "22\u00b0C"
+      },
+      {
+        "conditionId": "0x1a5c9e49d228289858103848fa814e8e6180b7cc6c68b44d2a430b11d31f1bb1",
+        "title": "23\u00b0C"
+      },
+      {
+        "conditionId": "0xb130c6022fcf254adf8909415b139cb49d28442101d727b5e3e015f9d4913f7f",
+        "title": "24\u00b0C"
+      },
+      {
+        "conditionId": "0x07b13914e44281fabfa657b88c02991d71ef9f77c3a7d258cd301705d0668c5d",
+        "title": "25\u00b0C or higher"
+      }
+    ]
+  },
+  {
+    "event": "highest-temperature-in-paris-on-october-24-2026",
+    "end": "2026-10-24T12:00:00Z",
+    "decision": 1792713600.0,
+    "n": 11,
+    "k": 9,
+    "frac": 0.8181818181818182,
+    "markets": [
+      {
+        "conditionId": "0xb57a6fd0b3bdb8555dd544562c56690bb53f351c86bf263e706e3916d5080891",
+        "title": "7\u00b0C or below"
+      },
+      {
+        "conditionId": "0x395b0fec5e0e6535846919e6dafdf2c98eb453aad9c0b28c23754f1bb4dc6ebc",
+        "title": "8\u00b0C"
+      },
+      {
+        "conditionId": "0xfa355084484df8ebe16b4677d446ea3d4a1782c1f39b0f43c314db73f57bed5a",
+        "title": "9\u00b0C"
+      },
+      {
+        "conditionId": "0xe3dc90a6fab0f50267c3ee462d1659bb1ef99037e52c411c0723bbe559e08c3e",
+        "title": "10\u00b0C"
+      },
+      {
+        "conditionId": "0x299676f6dab3d52bef7641b7cad999b37cf54100511b2f281112855a98c76935",
+        "title": "11\u00b0C"
+      },
+      {
+        "conditionId": "0x424fe21c711ae63dfce512369ca915ae8e8750eb93cbb934a55f457b2bec96d2",
+        "title": "12\u00b0C"
+      },
+      {
+        "conditionId": "0x4e77a0b3b520bbc29ad3ebd895f97a19fc588896bb5852f3c5007c3d43527ce1",
+        "title": "13\u00b0C"
+      },
+      {
+        "conditionId": "0x87e4287c5164af8257892363d557fdee345be9d3930f51d368b81c3d03891f2e",
+        "title": "14\u00b0C"
+      },
+      {
+        "conditionId": "0xd7f0d916f40b9ccc59b435648c07c3c123566cf596df17ffa2e285ac2f0ba040",
+        "title": "15\u00b0C"
+      },
+      {
+        "conditionId": "0xca85405ead38987f859a70075cd1762880ee691c43ac4d01df6171370be6cbdc",
+        "title": "16\u00b0C"
+      },
+      {
+        "conditionId": "0xab6b7ac75afd838aef20a826e2147eacca18aec9522f7a11eb13264ea5d37e86",
+        "title": "17\u00b0C or higher"
+      }
+    ]
+  },
+  {
+    "event": "highest-temperature-in-shanghai-on-october-23-2026",
+    "end": "2026-10-23T12:00:00Z",
+    "decision": 1792627200.0,
+    "n": 11,
+    "k": 9,
+    "frac": 0.8181818181818182,
+    "markets": [
+      {
+        "conditionId": "0xfeb53c76e51d8778b4a270dd608803278c4a7a32d133fe745a91f2f9fd863697",
+        "title": "19\u00b0C or below"
+      },
+      {
+        "conditionId": "0x2b81c7f0d231dd6faa886ddf5096d4aa480708b32ab2d80439c5f34d8d3ebd03",
+        "title": "20\u00b0C"
+      },
+      {
+        "conditionId": "0x894fd984b6f1e249dfadedc8d636a976f37357ba673a299e662065c74fa071a5",
+        "title": "21\u00b0C"
+      },
+      {
+        "conditionId": "0x2f3c14283de378c6776bd4a9e7e7855b9b54607d08d2994da9068ba500d14890",
+        "title": "22\u00b0C"
+      },
+      {
+        "conditionId": "0xd9e00bf82f89a3eda55ffa0dd273ee2a2418355423eed3d9d8830232561b0bbe",
+        "title": "23\u00b0C"
+      },
+      {
+        "conditionId": "0xceefaf123e938ac717d455c60433333ae969b47f4b3c2ffa28cb09f44f7d4008",
+        "title": "24\u00b0C"
+      },
+      {
+        "conditionId": "0x8a9f780549b0cc9de012429bbdbcaf996894fb5a2a45001a341b7b1f53d037db",
+        "title": "25\u00b0C"
+      },
+      {
+        "conditionId": "0x96b1f69408562fe938b28c3e490469d141e6820bb7c6ebe5cc0930ffeda42b1a",
+        "title": "26\u00b0C"
+      },
+      {
+        "conditionId": "0x10038958e49dda69310f4c50606b834db31ef147efda445da61fdc4bb59a6602",
+        "title": "27\u00b0C"
+      },
+      {
+        "conditionId": "0x32c8d86843e67c46f4b695ed39db8547623c621e6a1aa80e4866e0da274fa9a8",
+        "title": "28\u00b0C"
+      },
+      {
+        "conditionId": "0xd18ec732396315c22b55408d36be33b774929c0b5dde16b365e081b51ecdc18f",
+        "title": "29\u00b0C or higher"
+      }
+    ]
+  },
+  {
+    "event": "highest-temperature-in-tel-aviv-on-october-24-2026",
+    "end": "2026-10-24T12:00:00Z",
+    "decision": 1792713600.0,
+    "n": 11,
+    "k": 9,
+    "frac": 0.8181818181818182,
+    "markets": [
+      {
+        "conditionId": "0x41a7dbe57f04c111bc7f568ae01dafa26c7e1c1141266ea55a5e6e1392ea0d58",
+        "title": "27\u00b0C or below"
+      },
+      {
+        "conditionId": "0xb328f7e64f9ef0f01fda503736471f14e2a0b13b71d3060770b50e99cf8dadc0",
+        "title": "28\u00b0C"
+      },
+      {
+        "conditionId": "0x0d146cfb6de1a0e9e4be631e3e82449117a880a4a57298bb3dd8ddd792b8e331",
+        "title": "29\u00b0C"
+      },
+      {
+        "conditionId": "0xbd504b8b10b8ad09ffa3bdbb5bf05ed799c51f0aee50fcdc46aaefba87b96c68",
+        "title": "30\u00b0C"
+      },
+      {
+        "conditionId": "0xf74ec82ff1dce7c7d5b8c14cf1c059a6eb5123a711ab28222b31b7f2b2aed21d",
+        "title": "31\u00b0C"
+      },
+      {
+        "conditionId": "0x9d680d44a75ad7a749a004ce3e6fd625ad4f5f6660e9dc552f790407e9237f2f",
+        "title": "32\u00b0C"
+      },
+      {
+        "conditionId": "0x9733aa27072ab680145189e7cdec9468f3462122aeff4e6448681f6f4aae06df",
+        "title": "33\u00b0C"
+      },
+      {
+        "conditionId": "0x10fac1ba373339d8a587ce8b17277bf50df749e7ecb71c4a580e29cb134419ff",
+        "title": "34\u00b0C"
+      },
+      {
+        "conditionId": "0xff2236c0aa32eb36448b8c4d726a770fb5964186bdc62776c268f7cbd2352834",
+        "title": "35\u00b0C"
+      },
+      {
+        "conditionId": "0x325986ab2cf1c2c2fecd8d6923092ca6a8aaafd72c4aa537e92b59e7e183ffb6",
+        "title": "36\u00b0C"
+      },
+      {
+        "conditionId": "0xa28cfd8046c4b4cdf6b297ba0960532ec66d54fff150aa581e605d694c909b99",
+        "title": "37\u00b0C or higher"
+      }
+    ]
+  },
+  {
+    "event": "highest-temperature-in-ankara-on-october-24-2026",
+    "end": "2026-10-24T12:00:00Z",
+    "decision": 1792713600.0,
+    "n": 11,
+    "k": 8,
+    "frac": 0.7272727272727273,
+    "markets": [
+      {
+        "conditionId": "0x3e9c4d44c97100c86cbd8f844ca5d64182801f8de70d20319191e7814ed00dc6",
+        "title": "14\u00b0C or below"
+      },
+      {
+        "conditionId": "0x7b4ddd7183860c154e23496c129a13c4d679f9e740f57d8bd648cc1be5727b34",
+        "title": "15\u00b0C"
+      },
+      {
+        "conditionId": "0x2f5df43de8c8a146d2509067d4677bbadf285acb6d81e27bb371b5fdbc834ce7",
+        "title": "16\u00b0C"
+      },
+      {
+        "conditionId": "0xcf08019e31f439c866f4a1dde9fc4cab9a2631a0c3c44b47d6e0bf77d506bf43",
+        "title": "17\u00b0C"
+      },
+      {
+        "conditionId": "0x4964c1ff822a5d9f7ae620990a5feb9191e1bc3bfa01517c232b42a9354fc897",
+        "title": "18\u00b0C"
+      },
+      {
+        "conditionId": "0x9155398fee7175e8ee9eae56f9a5e4326779601dc241577c194efea18cbf0961",
+        "title": "19\u00b0C"
+      },
+      {
+        "conditionId": "0x5b2991c24a70480aeffc762eb4584e91649cb606f4218ae6afacdc1908126bf2",
+        "title": "20\u00b0C"
+      },
+      {
+        "conditionId": "0x66e858339eed0cd2d76f7aa43e4bbcdb52f981b9b5eb589e50556b4f78f493ea",
+        "title": "21\u00b0C"
+      },
+      {
+        "conditionId": "0x0053f399b161b8e64aeb32172fcd7664cb602fa08df0467d96f34d576dee12dd",
+        "title": "22\u00b0C"
+      },
+      {
+        "conditionId": "0x4822d5ba4feef13dfa8b3dfcd1c315f6a6741fd4afc3c49cc40365a503df73c0",
+        "title": "23\u00b0C"
+      },
+      {
+        "conditionId": "0x724abd8f2a4002a6760743d09c660175aaf86d3c14ecaeb7684821ea509afece",
+        "title": "24\u00b0C or higher"
+      }
+    ]
+  },
+  {
+    "event": "highest-temperature-in-beijing-on-october-23-2026",
+    "end": "2026-10-23T12:00:00Z",
+    "decision": 1792627200.0,
+    "n": 11,
+    "k": 8,
+    "frac": 0.7272727272727273,
+    "markets": [
+      {
+        "conditionId": "0x98ef2aafff4dd32d6ebb8c617002aa33a9a7143ad6c277d2c9fcede5cde2313e",
+        "title": "11\u00b0C or below"
+      },
+      {
+        "conditionId": "0x5baffc1023791dc9471463c9c22dede0bbc3a7d40f40156e9b528ef1a72f54a3",
+        "title": "12\u00b0C"
+      },
+      {
+        "conditionId": "0xb5f5ada4202bff0451b36d7830997e2830decb78920310a157f04853bc244093",
+        "title": "13\u00b0C"
+      },
+      {
+        "conditionId": "0x70434062c98f0bf21aafd34f6c5cd32925381300db1eed87b085b42db5544f30",
+        "title": "14\u00b0C"
+      },
+      {
+        "conditionId": "0x2e806c5a6a5fd7f9cd4856066b2ba61ab9275ccbc6fa871844703e97b64941e3",
+        "title": "15\u00b0C"
+      },
+      {
+        "conditionId": "0xe568891dc45e22d91d583c0d7c81ec55160a6116b84cebd772cf4bf60df03e4d",
+        "title": "16\u00b0C"
+      },
+      {
+        "conditionId": "0x32f97045e4a6619a833bc5bcbaaf93b158cec3db46f4672e12ad32379cf41ea1",
+        "title": "17\u00b0C"
+      },
+      {
+        "conditionId": "0x46d9aca01c16215fefe151df21a11944a12767801e0fca373bd94b8e9590b520",
+        "title": "18\u00b0C"
+      },
+      {
+        "conditionId": "0x11d4907b1629e327ea56e6f9ae80016714554473050c2bd167dcfe2c614bb714",
+        "title": "19\u00b0C"
+      },
+      {
+        "conditionId": "0x6757617f533d7581a13be01fb0cb653addea6ab052ddc8fcbcce967f4fbdebd1",
+        "title": "20\u00b0C"
+      },
+      {
+        "conditionId": "0xa10d8c2ef8d521bbf7e88641326d537ea95c02798c1ebaffec968a842eab3706",
+        "title": "21\u00b0C or higher"
+      }
+    ]
+  },
+  {
+    "event": "highest-temperature-in-beijing-on-october-24-2026",
+    "end": "2026-10-24T12:00:00Z",
+    "decision": 1792713600.0,
+    "n": 11,
+    "k": 8,
+    "frac": 0.7272727272727273,
+    "markets": [
+      {
+        "conditionId": "0xfdfe4943c7fb869c42574d620b00b51a83fea4cea2e50ebc0472614857f82f6b",
+        "title": "14\u00b0C or below"
+      },
+      {
+        "conditionId": "0xca9698381ec6ccb565f372847248a2601ad1361fc693036bb3bf2ceb468351d1",
+        "title": "15\u00b0C"
+      },
+      {
+        "conditionId": "0x753c514ef3f0f7ba302c27d2d741019379a964dbb7856830f682205bd9e22f8b",
+        "title": "16\u00b0C"
+      },
+      {
+        "conditionId": "0xb684afa11d4034988f58771e546ee7c1ed4d9361fb4f4d05ea6617b8903cf70b",
+        "title": "17\u00b0C"
+      },
+      {
+        "conditionId": "0xd8dc77c9b039ea29c5b2e5f17b27acb24067849024f1e528253583c1529b63f2",
+        "title": "18\u00b0C"
+      },
+      {
+        "conditionId": "0x89d72f2d0d9cf23cf2e30d65c743850270b2f8af3200fe79f57ce432c224d1a8",
+        "title": "19\u00b0C"
+      },
+      {
+        "conditionId": "0xf2fa3e23846fb830fe8c6971a73c7fdc90c2bc81dc24f84c358804dfe46f6720",
+        "title": "20\u00b0C"
+      },
+      {
+        "conditionId": "0x793e9c73082845547e5d14ac445f11d50acb848b40dfccc8e1a2879c8567edcd",
+        "title": "21\u00b0C"
+      },
+      {
+        "conditionId": "0x84921c8b448d1486d0155e5562070c8fc5c44bf32d5b589a28c022ab285de322",
+        "title": "22\u00b0C"
+      },
+      {
+        "conditionId": "0x6fcaabdedd5edad70f000c614b25af2177377c8f46b5573bddc231e29e44a3a7",
+        "title": "23\u00b0C"
+      },
+      {
+        "conditionId": "0xa9bd7c21f4bc4392b99643ec307f3ad5fbabc53cea824fdc38e66fd39c825689",
+        "title": "24\u00b0C or higher"
+      }
+    ]
+  },
+  {
+    "event": "highest-temperature-in-guangzhou-on-october-24-2026",
+    "end": "2026-10-24T12:00:00Z",
+    "decision": 1792713600.0,
+    "n": 11,
+    "k": 8,
+    "frac": 0.7272727272727273,
+    "markets": [
+      {
+        "conditionId": "0x62bad51cfd47af56d38f382b944f82a47e6d52bdeba9ee75c60e18210469f658",
+        "title": "25\u00b0C or below"
+      },
+      {
+        "conditionId": "0x0c4b711124347fd49d8739542c79c123a75d0bd28ee142e4c9a4ebb3e148ffff",
+        "title": "26\u00b0C"
+      },
+      {
+        "conditionId": "0x3b3595cd08a0040eebad84c8d5a4723fb130d3211734d0429b767b52f12aef7b",
+        "title": "27\u00b0C"
+      },
+      {
+        "conditionId": "0x92dbca316346c2c0d98b1506bb8b40b5bd17dc8d176366367eaae2ec54b3caa3",
+        "title": "28\u00b0C"
+      },
+      {
+        "conditionId": "0xf7b756413602680da5e6c0c37afaae26b17b333c8804b77a38c903d933a7430c",
+        "title": "29\u00b0C"
+      },
+      {
+        "conditionId": "0x58620052489bd4ed6a215a8132116e1628682ace2fc790a31edb4c4a22c6323b",
+        "title": "30\u00b0C"
+      },
+      {
+        "conditionId": "0xea574ffa1befde996e918a34227f7cf721d5839923d53677322d51f9e27a5dbc",
+        "title": "31\u00b0C"
+      },
+      {
+        "conditionId": "0x077b2b044793ab08addcad5a0e4ae8b3e9a5a061dfb2d3b30990d4659aeffbfc",
+        "title": "32\u00b0C"
+      },
+      {
+        "conditionId": "0xf817734a1071d8058d98694f1ab2ff44c21d725cf972f7eca3aebddd2d1bbd15",
+        "title": "33\u00b0C"
+      },
+      {
+        "conditionId": "0xe5c75d3d5f168db419c6d1c04aa6d2e9133c42c42a311ccd326afb2b4bc94c57",
+        "title": "34\u00b0C"
+      },
+      {
+        "conditionId": "0x3f200e1dc9408308ba91e39093462a806e60daeb71a827a36accefc21b18fb37",
+        "title": "35\u00b0C or higher"
+      }
+    ]
+  },
+  {
+    "event": "highest-temperature-in-hong-kong-on-october-24-2026",
+    "end": "2026-10-24T12:00:00Z",
+    "decision": 1792713600.0,
+    "n": 11,
+    "k": 8,
+    "frac": 0.7272727272727273,
+    "markets": [
+      {
+        "conditionId": "0xebe422641e01201623876420131b1d9c56bff7c17afd16362fd6e4076a379c39",
+        "title": "26\u00b0C or below"
+      },
+      {
+        "conditionId": "0x9841e22f66dbdbcdf30e3e21159cc03a62656859f3fd921336fd573fa9650530",
+        "title": "27\u00b0C"
+      },
+      {
+        "conditionId": "0x2a21462194ea2129404975353fda6589a0ead98d73349017a98827cf94ea3708",
+        "title": "28\u00b0C"
+      },
+      {
+        "conditionId": "0xec65910bc286ca11ffe5f3ac08e81b7500c3be95f5d5a8f48ebfdc8e92b16119",
+        "title": "29\u00b0C"
+      },
+      {
+        "conditionId": "0x08c6b1240b6f468e7efe867e2fbe7280f9c8e160cf701eb699e7fca0f0ed77bd",
+        "title": "30\u00b0C"
+      },
+      {
+        "conditionId": "0xedda2e27566aa6f9c7a2c00142c24c4acbe55f40da74051a7b2e0ed4da443fce",
+        "title": "31\u00b0C"
+      },
+      {
+        "conditionId": "0xaa1a11302e47c96acbe586c7705224e1c3139631912414d025a00ff6aaba8eac",
+        "title": "32\u00b0C"
+      },
+      {
+        "conditionId": "0xa4a1cc02525e2aa28ed2c6978b83070cf7f759b6cc0288763ce42b47978daa82",
+        "title": "33\u00b0C"
+      },
+      {
+        "conditionId": "0x83d3600935ad17178efaf8f0bb37674cc238f6b41dbddb2ef1bf70563b7fa3f3",
+        "title": "34\u00b0C"
+      },
+      {
+        "conditionId": "0x0f41a96592067c854afb1f7f9ccbd140c28498a28aef1099e198136997073f23",
+        "title": "35\u00b0C"
+      },
+      {
+        "conditionId": "0x546fdc9309fe0d9f7b10611e0e521cd59d3cf6169a486d0751a847b940c872dd",
+        "title": "36\u00b0C or higher"
+      }
+    ]
+  },
+  {
+    "event": "highest-temperature-in-manila-on-october-23-2026",
+    "end": "2026-10-23T12:00:00Z",
+    "decision": 1792627200.0,
+    "n": 11,
+    "k": 8,
+    "frac": 0.7272727272727273,
+    "markets": [
+      {
+        "conditionId": "0xa69ff098d297d0009f14206f51593a2587b75ca1d1e45c91345bcb2a6c14c381",
+        "title": "26\u00b0C or below"
+      },
+      {
+        "conditionId": "0x5600c4e34906b6d7711d8625fb10792682d23116177af162fded874026627757",
+        "title": "27\u00b0C"
+      },
+      {
+        "conditionId": "0x0334c31ebf3d25e0a0eaa29e1ca6d13baf477bc7bcb525bcd12902dc9eee4fee",
+        "title": "28\u00b0C"
+      },
+      {
+        "conditionId": "0x796c38a3c277676cc34d029c61d9ddece79ade567984aa7b19acc7956c4fc46f",
+        "title": "29\u00b0C"
+      },
+      {
+        "conditionId": "0x1087eadbbefb0ff8e8d45d4b2137b16fd8ecb56d4b418b6dfe5326ec6f66afc1",
+        "title": "30\u00b0C"
+      },
+      {
+        "conditionId": "0xe58478e1fba4ab7a06ff7e32b57e06b05023776b55307b65aedc006c978dc5c4",
+        "title": "31\u00b0C"
+      },
+      {
+        "conditionId": "0xb98aa61daa21cd958096a60dfe04dae239c94fe09ab955f398430d0f3b3d8377",
+        "title": "32\u00b0C"
+      },
+      {
+        "conditionId": "0xea5735dfe871f01171ac5aab8adc735fe160c1d02a56321ac43792f9f312d85e",
+        "title": "33\u00b0C"
+      },
+      {
+        "conditionId": "0x802d7deb9be11892bfe199ca6758625177f13dee4d8a6fccccd1b02647b6efff",
+        "title": "34\u00b0C"
+      },
+      {
+        "conditionId": "0x5241f411da8f202592ebd123728d0bc43525d977d81218a9ae8440c796743172",
+        "title": "35\u00b0C"
+      },
+      {
+        "conditionId": "0x3d287d854e22e17fb715d6fafaa4395d33d22c2c5dc1e6d885e6c9314bb91845",
+        "title": "36\u00b0C or higher"
+      }
+    ]
+  },
+  {
+    "event": "highest-temperature-in-manila-on-october-24-2026",
+    "end": "2026-10-24T12:00:00Z",
+    "decision": 1792713600.0,
+    "n": 11,
+    "k": 8,
+    "frac": 0.7272727272727273,
+    "markets": [
+      {
+        "conditionId": "0x5154c8a5792e9bfec9a3568f7fde75979ed9770a4d3f3a72cf8609da2c91bca9",
+        "title": "27\u00b0C or below"
+      },
+      {
+        "conditionId": "0xe7c98e22552962ca286832ad6fdc962cffa7d01b5226647d50c67fa02136056e",
+        "title": "28\u00b0C"
+      },
+      {
+        "conditionId": "0x275dddb22ea4f4021cfa8ae8d050ee58865fe55e00bbf50234ae0b1568ef2539",
+        "title": "29\u00b0C"
+      },
+      {
+        "conditionId": "0x40903b0dcfb45a652cb686bb803723596ca923ddefd10732c239b81a5c81fec0",
+        "title": "30\u00b0C"
+      },
+      {
+        "conditionId": "0x73e762900aa4c27e5192d98ee0a8a919a349523cb7d3a820199489218504957b",
+        "title": "31\u00b0C"
+      },
+      {
+        "conditionId": "0x12a21b91c16f82e6588c727ffca2898dcd32d74ef4f2fb13bcc5c693f7a9bfa4",
+        "title": "32\u00b0C"
+      },
+      {
+        "conditionId": "0x4a367857103469a9792661314f7273cddaa50b8772c8624e011320228b4914e3",
+        "title": "33\u00b0C"
+      },
+      {
+        "conditionId": "0xdb8631fb04dcbf4e25c4514811e89984b8b545b355057ee4c153a71c1dc823c2",
+        "title": "34\u00b0C"
+      },
+      {
+        "conditionId": "0x548e0a3d8b3a7a1a7aed93bfb7bab43b158cb906c4fd102f53e2f0874e440514",
+        "title": "35\u00b0C"
+      },
+      {
+        "conditionId": "0x95486520efc94b29ac093dd3f98b34592ed71883cef2bcd629bbc8a5be9a68a0",
+        "title": "36\u00b0C"
+      },
+      {
+        "conditionId": "0x9f8b1c19ae7dc596a2ffc46a65f486ca8b0bbe5607f44efbd3ee90c59c5fdb88",
+        "title": "37\u00b0C or higher"
+      }
+    ]
+  },
+  {
+    "event": "highest-temperature-in-nyc-on-october-24-2026",
+    "end": "2026-10-24T12:00:00Z",
+    "decision": 1792713600.0,
+    "n": 11,
+    "k": 8,
+    "frac": 0.7272727272727273,
+    "markets": [
+      {
+        "conditionId": "0x55169b28e2d51834b4e1e04afb907925d6e08b04249b5fcba3a27a3f7a94e8e2",
+        "title": "51\u00b0F or below"
+      },
+      {
+        "conditionId": "0x7da4f579275259ef35edecfb058ba2e75e2fe0edee9368f7da078d58bfcad56d",
+        "title": "52-53\u00b0F"
+      },
+      {
+        "conditionId": "0xaccdda2c77169a9585c76e9dd90b27b1b7daa3e1ba631a55e13ce56b5f43f025",
+        "title": "54-55\u00b0F"
+      },
+      {
+        "conditionId": "0x8c3fd29126e8b9a2cf0c81b549ef1f0f517f52a99602fcf430dbd95a9f8037e6",
+        "title": "56-57\u00b0F"
+      },
+      {
+        "conditionId": "0xdabee2549d8ec010729be44acfb9c39eb53ab6477aaeb7bd6d045f15907d22df",
+        "title": "58-59\u00b0F"
+      },
+      {
+        "conditionId": "0xde58cc51968a5400bcacf2cc834ba8daf70c40ca7e3a4f791f7a1a706639433b",
+        "title": "60-61\u00b0F"
+      },
+      {
+        "conditionId": "0x102ad571245a20208390e116055ea8924f73c541567eb7b8ea1d520ef4879814",
+        "title": "62-63\u00b0F"
+      },
+      {
+        "conditionId": "0x89982e24378608120c3df7a9edcd4059d4eddcc150821c8a1f6613cffa214604",
+        "title": "64-65\u00b0F"
+      },
+      {
+        "conditionId": "0xb0674f90de783f0d9a19e4be438691d3d05c6b852db114a251d646b33e0d4b8f",
+        "title": "66-67\u00b0F"
+      },
+      {
+        "conditionId": "0x517e5da0837d0aaacec1fcac25de639828f1e30e4881c5a71e91a9befe6376c8",
+        "title": "68-69\u00b0F"
+      },
+      {
+        "conditionId": "0x08e725abce11e24904ac9478baba40b17e71e805f49c37c6535f6e5681a55faf",
+        "title": "70\u00b0F or higher"
+      }
+    ]
+  },
+  {
+    "event": "highest-temperature-in-shanghai-on-october-24-2026",
+    "end": "2026-10-24T12:00:00Z",
+    "decision": 1792713600.0,
+    "n": 11,
+    "k": 8,
+    "frac": 0.7272727272727273,
+    "markets": [
+      {
+        "conditionId": "0x05627cbd88c6b03edcca07dcc261d22c51840f0fdc0dbc324491877926e4049d",
+        "title": "18\u00b0C or below"
+      },
+      {
+        "conditionId": "0x715d3b19e86c87884a2609763846094665651a32dc35080354fcf3bba8fc0441",
+        "title": "19\u00b0C"
+      },
+      {
+        "conditionId": "0xbaa9733b365772af1f924f2eb05df47f3d4b2337d811d15197235f87c67e9a3c",
+        "title": "20\u00b0C"
+      },
+      {
+        "conditionId": "0x6c8aa652f1700ce716362b6747dede2b5ca773311af2b78377743fc772bf671c",
+        "title": "21\u00b0C"
+      },
+      {
+        "conditionId": "0xfb12ed5c2dad1ad725c27cd064088eb7d7abf2c57af53bdb0ef36af8605cf338",
+        "title": "22\u00b0C"
+      },
+      {
+        "conditionId": "0x0842a04a0a10fd2ed3486c65d8f76847bf7d1cfed42f4174cf23b8b2a3155c60",
+        "title": "23\u00b0C"
+      },
+      {
+        "conditionId": "0x64849682f38e25c18d924625c6855c3b5ad2b7abaa5c6cfc48887ee9fdbdbfac",
+        "title": "24\u00b0C"
+      },
+      {
+        "conditionId": "0xe0c7bc49b40abd2b06dfc4868b610233a01c94ef0e8f81252306bddebc37c084",
+        "title": "25\u00b0C"
+      },
+      {
+        "conditionId": "0x09a86138751da6152c2b6873a243e735fe2844b7dcc40b3fc5a3fb5eb42c7e46",
+        "title": "26\u00b0C"
+      },
+      {
+        "conditionId": "0xfd31dad19897e6731d236f3f5772b87585213f3f52f674a5a92dbcde9eb1a370",
+        "title": "27\u00b0C"
+      },
+      {
+        "conditionId": "0x561d952909e675283a23cb5e2b2997e7ff62aa5310f22afd7cdd1bd163d312d4",
+        "title": "28\u00b0C or higher"
+      }
+    ]
+  },
+  {
+    "event": "highest-temperature-in-tel-aviv-on-october-23-2026",
+    "end": "2026-10-23T12:00:00Z",
+    "decision": 1792627200.0,
+    "n": 11,
+    "k": 8,
+    "frac": 0.7272727272727273,
+    "markets": [
+      {
+        "conditionId": "0x630adb475c7578b5e1f6c9328d6889d160b1f7f5f22340d55cf84ebde7b2ddcb",
+        "title": "28\u00b0C or below"
+      },
+      {
+        "conditionId": "0x71ffac3d77b9d9fe48d4f33e7947740d7849ca5f297a91214e294f4779dcd6c3",
+        "title": "29\u00b0C"
+      },
+      {
+        "conditionId": "0x54ba8abc98fd4c2569068693ee5d9e9a1b341cf61f84e8cb861541bf30358218",
+        "title": "30\u00b0C"
+      },
+      {
+        "conditionId": "0x11e7782993dd10ab8ad3a73adb299c879ddf6d449d5194c738585a419105e888",
+        "title": "31\u00b0C"
+      },
+      {
+        "conditionId": "0x70f43fb2c9b907e21b5f1fd3fa23489af3d6e8054454040fd5956888b7e2f64a",
+        "title": "32\u00b0C"
+      },
+      {
+        "conditionId": "0x9e3e1f913950648ee9bef0c5bcd0fa12bfd0ddadeb4e7f79126ff34d6d87bd13",
+        "title": "33\u00b0C"
+      },
+      {
+        "conditionId": "0xd394f98f8bf0239880bc9b8bba9dbf85cce95bfafa0dcd96ea2ac6a70aeefd09",
+        "title": "34\u00b0C"
+      },
+      {
+        "conditionId": "0x3b0c01f550cb191564883f829502cf7be914e05f9cdbcec5149c27bb15153dec",
+        "title": "35\u00b0C"
+      },
+      {
+        "conditionId": "0x88d957bc7c9edd5440d63588d8b6b9e9fced15dea4c3584649f983e7c057f517",
+        "title": "36\u00b0C"
+      },
+      {
+        "conditionId": "0x0b65ea43e7ae27c89bdf8b4c5fb8a79fc5b6a806eb22d99f460174dbf01f06d4",
+        "title": "37\u00b0C"
+      },
+      {
+        "conditionId": "0xc9946b98f42bb7638c8ea046c2e50a8948e8108ca4fa98cfb7e4ffe8cbd3523c",
+        "title": "38\u00b0C or higher"
+      }
+    ]
+  },
+  {
+    "event": "highest-temperature-in-tokyo-on-october-23-2026",
+    "end": "2026-10-23T12:00:00Z",
+    "decision": 1792627200.0,
+    "n": 11,
+    "k": 8,
+    "frac": 0.7272727272727273,
+    "markets": [
+      {
+        "conditionId": "0x5ccde0a7be1cf6f28a38329970bc1d6cdaac913e0bcbb8db69254a8b6bbed27d",
+        "title": "17\u00b0C or below"
+      },
+      {
+        "conditionId": "0xdb568e9b8afd75bbc856e0486e4b7ff3f0a04e72b2d50289fee0c92f909158cf",
+        "title": "18\u00b0C"
+      },
+      {
+        "conditionId": "0x5d7315862850215548ce6095ee69ef719b4be14058cea37b46e42c56eca7d6ed",
+        "title": "19\u00b0C"
+      },
+      {
+        "conditionId": "0xd07972bb2e97ecb0ff41c6cf4fa660ebfbdd1a11d01eaa11daeeace18b3998d1",
+        "title": "20\u00b0C"
+      },
+      {
+        "conditionId": "0x659bee064ff2b4de13e93fbd5bd50dd86a3c61b9f42f5ab74e8ec59581a4404b",
+        "title": "21\u00b0C"
+      },
+      {
+        "conditionId": "0x4af335fd5cf501b2a6715f896690bc846e1382c6866f9d3f9476df84ca750a60",
+        "title": "22\u00b0C"
+      },
+      {
+        "conditionId": "0x1c7516e5710bcc6bcfc7e6e83d76edb103d42edc77974a9366ea5002b00a04af",
+        "title": "23\u00b0C"
+      },
+      {
+        "conditionId": "0xf481edb5622fb1aad104d8bb858b695bfa23f5a850300afb0631dffe920ede59",
+        "title": "24\u00b0C"
+      },
+      {
+        "conditionId": "0x6b8ad0a946956e228c95bae9aac64bb93ce12592f5cb658792f2820b37f8fcf7",
+        "title": "25\u00b0C"
+      },
+      {
+        "conditionId": "0x98d302f108fc2c19aa195b8fd751979d741eb3750f7e9eca3813f1eedac9aef7",
+        "title": "26\u00b0C"
+      },
+      {
+        "conditionId": "0xf03e1fc768e6fff8dd221b8823456d3dd274716b9ec930a2c21ca048a8f8e085",
+        "title": "27\u00b0C or higher"
+      }
+    ]
+  },
+  {
+    "event": "highest-temperature-in-chicago-on-october-23-2026",
+    "end": "2026-10-23T12:00:00Z",
+    "decision": 1792627200.0,
+    "n": 11,
+    "k": 7,
+    "frac": 0.6363636363636364,
+    "markets": [
+      {
+        "conditionId": "0x0685596e6d60995102f5b3b264dbc9c83849e63a06d695aa2a9f4a11a40be70d",
+        "title": "61\u00b0F or below"
+      },
+      {
+        "conditionId": "0x8309d538bcfbcda7ab86c3ce0d7b342fad29a246c0bd90956ac8db8e62394767",
+        "title": "62-63\u00b0F"
+      },
+      {
+        "conditionId": "0x4a128bada2496aa91315341290f542752b745d2008a5529bb751170eb11a57d3",
+        "title": "64-65\u00b0F"
+      },
+      {
+        "conditionId": "0xd9117352376fd42e02921719fe28d3bf2daa37d6b11a1f4fdb69036b00298adf",
+        "title": "66-67\u00b0F"
+      },
+      {
+        "conditionId": "0x176044aba8d999cff2b6afc19cf96f35f9c9c62c6cafaf9eb230c96ddb42702c",
+        "title": "68-69\u00b0F"
+      },
+      {
+        "conditionId": "0xc279fa00a2272ad12c68ed571e91cb4648d59519034a40ca2bb684f1547ce8aa",
+        "title": "70-71\u00b0F"
+      },
+      {
+        "conditionId": "0x432a97ed1bbd39dd2df50ea0f8949a45f913e2f5340b05dd7908d5df58f82d37",
+        "title": "72-73\u00b0F"
+      },
+      {
+        "conditionId": "0x174a956a94db924fba70a7214a1679cd18c24765dae87f3be6603bcc095768e9",
+        "title": "74-75\u00b0F"
+      },
+      {
+        "conditionId": "0x63bc31c398698533228f21dcb0bf605c2cca51ffb0035e9ea455d76e894e8308",
+        "title": "76-77\u00b0F"
+      },
+      {
+        "conditionId": "0xe47ff6f409884703f24bdbe709699bff115b78985498bc63bb1d5e6d213fb1f6",
+        "title": "78-79\u00b0F"
+      },
+      {
+        "conditionId": "0x993d317f403cbbf7b8aaee7e867ec10447cbba34655675d3036bb68ff723383d",
+        "title": "80\u00b0F or higher"
+      }
+    ]
+  },
+  {
+    "event": "highest-temperature-in-jeddah-on-october-24-2026",
+    "end": "2026-10-24T12:00:00Z",
+    "decision": 1792713600.0,
+    "n": 11,
+    "k": 7,
+    "frac": 0.6363636363636364,
+    "markets": [
+      {
+        "conditionId": "0xc79c0a8d7b616fbb13b9666e5cad78a42d2a05348a99f69b1082189645796502",
+        "title": "28\u00b0C or below"
+      },
+      {
+        "conditionId": "0x3042d337ffe5224e07690c073b39df8f9aedff9ce992d0a65efd778e4e8906c6",
+        "title": "29\u00b0C"
+      },
+      {
+        "conditionId": "0x9408a5a8be03d264ebed643f91af8f0521d540884613dc337b00f90681c13790",
+        "title": "30\u00b0C"
+      },
+      {
+        "conditionId": "0x28aca7956ccbb45d482bbca436c6543534934a2e568b04a9445f52a7783c6ebc",
+        "title": "31\u00b0C"
+      },
+      {
+        "conditionId": "0x52ce201930adb7d3f07a1e517a6cb1ea67da3fed170b88ea8afce54b077835dc",
+        "title": "32\u00b0C"
+      },
+      {
+        "conditionId": "0xce6c6c5d9a4ed66bb230ec02527c3d37716ae98cf697268d83a59b62822d005b",
+        "title": "33\u00b0C"
+      },
+      {
+        "conditionId": "0x441c0e608a8b3c0c0f49fe2bea3a41f1cbbe23fa8acd86abdece47e63e1cf24f",
+        "title": "34\u00b0C"
+      },
+      {
+        "conditionId": "0x11ce28689faed29ee2a23e47c1634b074b713de181f3aeb0caa691789418a36e",
+        "title": "35\u00b0C"
+      },
+      {
+        "conditionId": "0xcdb11a7be170dc4898d737ec36489c675c0361f7ed104d605bbd0125b6497dbe",
+        "title": "36\u00b0C"
+      },
+      {
+        "conditionId": "0x63ecb0490ddd4c596515355f2be1f6575874abb93f1945b3e2a118627df65a94",
+        "title": "37\u00b0C"
+      },
+      {
+        "conditionId": "0x70b9bba224f4ea95779792e047696a86c9f7f11d3db98a3de63ba043d5c9bd90",
+        "title": "38\u00b0C or higher"
+      }
+    ]
+  },
+  {
+    "event": "highest-temperature-in-london-on-october-23-2026",
+    "end": "2026-10-23T12:00:00Z",
+    "decision": 1792627200.0,
+    "n": 11,
+    "k": 7,
+    "frac": 0.6363636363636364,
+    "markets": [
+      {
+        "conditionId": "0x3cbd304ea335606ba7894f27129913199ab01f2661aec7d5e068ef957d860586",
+        "title": "9\u00b0C or below"
+      },
+      {
+        "conditionId": "0x9a7817e00a852f7957eb88e59cb54eb6da14868e3082d06c19bed0fcc338fa2e",
+        "title": "10\u00b0C"
+      },
+      {
+        "conditionId": "0xb5061ed561cf1f15eb70d3c4d9ad98e4d758ea3d0a3c774d28aa18b459b26d31",
+        "title": "11\u00b0C"
+      },
+      {
+        "conditionId": "0xe87316b3d5a8d973e5d7c517fc0b2b70337c9fa3696969d753d28bc275f9c50a",
+        "title": "12\u00b0C"
+      },
+      {
+        "conditionId": "0x208e7ea044d61b04d413ce12d142689c1dc537f03c21e390bdbc6defe2aa3856",
+        "title": "13\u00b0C"
+      },
+      {
+        "conditionId": "0x863734d3e703d009a87030ca8ee0042aa9e12087ed394b3abafc0e322932f703",
+        "title": "14\u00b0C"
+      },
+      {
+        "conditionId": "0x66f10459418653f554040fcce343954ce3e731a86c143be4dfdb6a38293e1047",
+        "title": "15\u00b0C"
+      },
+      {
+        "conditionId": "0xe0ba78863d24dbb1148303677675ef91a5b887f994cc194fd26b39fdc56b9bd9",
+        "title": "16\u00b0C"
+      },
+      {
+        "conditionId": "0xab03b69536eccf3bc51a14b686a346cfd0fdaccd7196e9e4c879a1ab85e42469",
+        "title": "17\u00b0C"
+      },
+      {
+        "conditionId": "0xd7e3e165930c358f5e117dd2307e7930374ff02fc8ece0b03797c7f8f8bd8f04",
+        "title": "18\u00b0C"
+      },
+      {
+        "conditionId": "0xa688d0450c26b316d6ea280d5b718423e6e37501fc317f0c1432dcb9f12c75f0",
+        "title": "19\u00b0C or higher"
+      }
+    ]
+  },
+  {
+    "event": "highest-temperature-in-munich-on-october-23-2026",
+    "end": "2026-10-23T12:00:00Z",
+    "decision": 1792627200.0,
+    "n": 11,
+    "k": 7,
+    "frac": 0.6363636363636364,
+    "markets": [
+      {
+        "conditionId": "0x514957e724685025ab9e888ffd5c4fd0b23e0cc1c7272b89ca2ef5c5dfa62f45",
+        "title": "6\u00b0C or below"
+      },
+      {
+        "conditionId": "0xa2d296fcb8f37798aae5079230ec2cb0a98379e51438b2714dcac937e61e5ece",
+        "title": "7\u00b0C"
+      },
+      {
+        "conditionId": "0xc2854e1b258a2e3ba1aedcd266043e3ffe15842b93b35a90e96c9d7663bf770e",
+        "title": "8\u00b0C"
+      },
+      {
+        "conditionId": "0x84ca0f9cd6f624287d1a609f8c56e2f0ba0dfca3ec0c7d2010cd11913c83f5bc",
+        "title": "9\u00b0C"
+      },
+      {
+        "conditionId": "0x703301bbf033248dc0f765cc1fc0bab58423f02dd67cf4544e3087a183d248f9",
+        "title": "10\u00b0C"
+      },
+      {
+        "conditionId": "0x39dc2c94d4c1c52c480add2e6af449bb3f98f6fa29293681e5fb07ad84ea9a37",
+        "title": "11\u00b0C"
+      },
+      {
+        "conditionId": "0x9d5fa02746e1399c425a2ce33a2fe6c7abfc5356b6417fc9ea4b8b1731e4911c",
+        "title": "12\u00b0C"
+      },
+      {
+        "conditionId": "0xdc042692a495426e206bab7baccf428798da16c5b03629ae880be089170f9f8c",
+        "title": "13\u00b0C"
+      },
+      {
+        "conditionId": "0xeb5642516fc2dcbd74932e233c092c0541ee13f89d4cd994e056185507559136",
+        "title": "14\u00b0C"
+      },
+      {
+        "conditionId": "0xe6bfc64f907ece37f15c81557b91bb248104414560b8425b5b67d26b7d2fc991",
+        "title": "15\u00b0C"
+      },
+      {
+        "conditionId": "0xbdb0a1325ea3c6d84a109bb24fed9946e73600b695a82dfefd972d6ad70b9d38",
+        "title": "16\u00b0C or higher"
+      }
+    ]
+  },
+  {
+    "event": "highest-temperature-in-munich-on-october-24-2026",
+    "end": "2026-10-24T12:00:00Z",
+    "decision": 1792713600.0,
+    "n": 11,
+    "k": 7,
+    "frac": 0.6363636363636364,
+    "markets": [
+      {
+        "conditionId": "0xdbbafdf957368ccd0a7bfd73c49a008a4557dc2a38e590b4c2c6c90681c4b8fe",
+        "title": "6\u00b0C or below"
+      },
+      {
+        "conditionId": "0x4fb334291bba93c66dc741f43a42c0ef3e63164b108efe5328bf2c714ce38b96",
+        "title": "7\u00b0C"
+      },
+      {
+        "conditionId": "0x943924bd81abd95058d94480c37f0f8ceb785ceca6b72f9ddb6910279fcc34a8",
+        "title": "8\u00b0C"
+      },
+      {
+        "conditionId": "0x13b7c35caf21205fe2e1ca2d73ae5ca0d89141e82af6e07525116067860b5e61",
+        "title": "9\u00b0C"
+      },
+      {
+        "conditionId": "0xdc33c3f60ec468f7bb34638e3e29e6accc1b70f43c377dbde00ffa15901c999a",
+        "title": "10\u00b0C"
+      },
+      {
+        "conditionId": "0xfa44030e1366920f7db172fbe0b5433d4cfe347233ac65a4ca792b42027e691a",
+        "title": "11\u00b0C"
+      },
+      {
+        "conditionId": "0x5b58729055a8b8f7a778a94853bd17f85c9bc27168539a184fd2247586943acd",
+        "title": "12\u00b0C"
+      },
+      {
+        "conditionId": "0x64990b101d9b4ba1d2df3dc17d5f4ca79e98373e14735cf59bbbf3d253ae6485",
+        "title": "13\u00b0C"
+      },
+      {
+        "conditionId": "0x906b78b19271c60610122e579bd170466ade0b4161cda85eddc940d3a6254165",
+        "title": "14\u00b0C"
+      },
+      {
+        "conditionId": "0x7b8afc8fca5b75c8a9109cc875e2e03f4d4f0860f38317aafdc88676b24afa18",
+        "title": "15\u00b0C"
+      },
+      {
+        "conditionId": "0x7d55e75ba6307f85b065975dc834055bec9640c8b92e14dceb8788c4303dcb86",
+        "title": "16\u00b0C or higher"
+      }
+    ]
+  },
+  {
+    "event": "highest-temperature-in-nyc-on-october-23-2026",
+    "end": "2026-10-23T12:00:00Z",
+    "decision": 1792627200.0,
+    "n": 11,
+    "k": 7,
+    "frac": 0.6363636363636364,
+    "markets": [
+      {
+        "conditionId": "0xd200ca0923add776acbd2433f92c030516866fb2940d88fcc267428d981c84d7",
+        "title": "47\u00b0F or below"
+      },
+      {
+        "conditionId": "0x34ea826ad15ab323e03fd134b7917c0b5b0abfb3196a54ece12be44534141b47",
+        "title": "48-49\u00b0F"
+      },
+      {
+        "conditionId": "0xd7f9625b147c123cef6dc984083e82945bb2ced19baa2b6b5af570bf2a8ddc80",
+        "title": "50-51\u00b0F"
+      },
+      {
+        "conditionId": "0x6094b09fde8c3c5d9d80eda6cb8348fc2e04914b845a47a93315eb184c4f87f3",
+        "title": "52-53\u00b0F"
+      },
+      {
+        "conditionId": "0xa03c6362f109dee68ca91907d16abb8d84f0251386e98b9721e00451b6bc82a4",
+        "title": "54-55\u00b0F"
+      },
+      {
+        "conditionId": "0xc02cd14936f0290171178146892b77f8da05aff867b1ca28a2be56e4ad499247",
+        "title": "56-57\u00b0F"
+      },
+      {
+        "conditionId": "0x12b6ba1b8ad147449bdbf68caf48c8f5d3f072f09ebd259e462c1d522206496a",
+        "title": "58-59\u00b0F"
+      },
+      {
+        "conditionId": "0x73d69c34dc83dc5ac1c6d2108d6e06aca5d36a3a62cccf1ba08bdc5a35e6503b",
+        "title": "60-61\u00b0F"
+      },
+      {
+        "conditionId": "0xb2539f39a138c1c5486635ec831787074a3073e269876e671e6a95fc2d384907",
+        "title": "62-63\u00b0F"
+      },
+      {
+        "conditionId": "0x4a83a7e26419f5bafb12c6b99b4bf7b993208713f7bfdb0013d776330b69c118",
+        "title": "64-65\u00b0F"
+      },
+      {
+        "conditionId": "0x271bedf8dd2eeeec77c31579ad6ab93484bc1c65757ec54f2c098a23f5a3d44a",
+        "title": "66\u00b0F or higher"
+      }
+    ]
+  },
+  {
+    "event": "highest-temperature-in-seoul-on-october-24-2026",
+    "end": "2026-10-24T12:00:00Z",
+    "decision": 1792713600.0,
+    "n": 11,
+    "k": 7,
+    "frac": 0.6363636363636364,
+    "markets": [
+      {
+        "conditionId": "0xf05429e2b81955815aff8cf584ba0b3359f917b1333f92795a604b9092aa2457",
+        "title": "15\u00b0C or below"
+      },
+      {
+        "conditionId": "0xb209ee3239b4a64c11ca8df5abaf608e3a15f757a2a5877eb050dfdc6635d3f9",
+        "title": "16\u00b0C"
+      },
+      {
+        "conditionId": "0x1d10410ffedd7bda5e653e043477c902f71d106c0c471bf7643b6b4dfe757964",
+        "title": "17\u00b0C"
+      },
+      {
+        "conditionId": "0x3e68bb6ffd8018fd92c572e1bdd403ddd03b37507300000405f7e885deb0319d",
+        "title": "18\u00b0C"
+      },
+      {
+        "conditionId": "0x8d6b9dd87ddc054f4287bcbd4d37fc02b618a5b1d4458b4bebd4dccd529b4cba",
+        "title": "19\u00b0C"
+      },
+      {
+        "conditionId": "0xe11b47a789a149e7c5586d1a6d9c6140abecb4b628ca513f760ec9c5de6460a9",
+        "title": "20\u00b0C"
+      },
+      {
+        "conditionId": "0xf538c2f3a10db19584af9e6a68b71f86bf326b348977b6886c25cb6c10003c4c",
+        "title": "21\u00b0C"
+      },
+      {
+        "conditionId": "0x83feed5d9e93decc26023c620b8e49612362cbc65899431c193edb0b99fc18c3",
+        "title": "22\u00b0C"
+      },
+      {
+        "conditionId": "0xd41a0b976db2ead3e8436e27eb968df7d066cf77fbd9ffc6319a44395751e8bb",
+        "title": "23\u00b0C"
+      },
+      {
+        "conditionId": "0x6964e1086cefa53685de5ffb30a8cb925e60be0e07d15fbcff4217046918c47b",
+        "title": "24\u00b0C"
+      },
+      {
+        "conditionId": "0x281d1f88b691444eb70fdffefb6fbe35e4a8d5d5652edaa9228bde2b0f121169",
+        "title": "25\u00b0C or higher"
+      }
+    ]
+  },
+  {
+    "event": "highest-temperature-in-shenzhen-on-october-24-2026",
+    "end": "2026-10-24T12:00:00Z",
+    "decision": 1792713600.0,
+    "n": 11,
+    "k": 7,
+    "frac": 0.6363636363636364,
+    "markets": [
+      {
+        "conditionId": "0xfdf4ec99e483578dfb4b6b65bbe6efbb195bf1d5bea10aea69c4c08a42ef9df5",
+        "title": "25\u00b0C or below"
+      },
+      {
+        "conditionId": "0x2083cef564cc9f6939a47dc8ac15b7e91b4170b3eba487966fed61c311f26542",
+        "title": "26\u00b0C"
+      },
+      {
+        "conditionId": "0xc4c18efe0c4840baeeac845e8e132813b1df2d3c6dcd53fe8830736d98d17b60",
+        "title": "27\u00b0C"
+      },
+      {
+        "conditionId": "0x0846d2a97c1d898206417f0998513543cdceab1e47f91043c0407e2945e6920b",
+        "title": "28\u00b0C"
+      },
+      {
+        "conditionId": "0x3f150034a70a1401eee8b16e5b249c9422b1a83483c4f82fb47a964f25614dc2",
+        "title": "29\u00b0C"
+      },
+      {
+        "conditionId": "0x87b0071442c6cf3983dd6af0ca2d9cd476af3c6c40a123371e21a01347493786",
+        "title": "30\u00b0C"
+      },
+      {
+        "conditionId": "0x8da9b52ad6fda72b55ad9a470df368cec0ddcb348e5363856ef15eb2eb2a7fcd",
+        "title": "31\u00b0C"
+      },
+      {
+        "conditionId": "0x2d28097d520e497a4cd2a0986fd2281d771081924aaf6b46c335e659e9d3b0cf",
+        "title": "32\u00b0C"
+      },
+      {
+        "conditionId": "0x96062dd26c68815fe3b7072e1baf5fe9fc9cd1b6062ce803b449b6b38b7ce144",
+        "title": "33\u00b0C"
+      },
+      {
+        "conditionId": "0x92ba6cc4ce0ae9501923dcab5725840e024564ecfaf3f16a0cd044d36f1bef1d",
+        "title": "34\u00b0C"
+      },
+      {
+        "conditionId": "0x037d4c4bb17abf55d472aea1b66cfa24200dc1e7383cfc9f581d1bd055bcb893",
+        "title": "35\u00b0C or higher"
+      }
+    ]
+  },
+  {
+    "event": "highest-temperature-in-singapore-on-october-24-2026",
+    "end": "2026-10-24T12:00:00Z",
+    "decision": 1792713600.0,
+    "n": 11,
+    "k": 7,
+    "frac": 0.6363636363636364,
+    "markets": [
+      {
+        "conditionId": "0x34f23ee89539614f5439b4335025ce9ba5c83873a290b0cc9ea210c4f054b28c",
+        "title": "26\u00b0C or below"
+      },
+      {
+        "conditionId": "0xa0146d6bec99a3b41616e0e53bc638969c5311af43b9bbdb63935600fc91e74b",
+        "title": "27\u00b0C"
+      },
+      {
+        "conditionId": "0xe2a53ceef3b845efe55388c2c80dc58f402b8e891b327601f553c8dec2dc0cb2",
+        "title": "28\u00b0C"
+      },
+      {
+        "conditionId": "0x7115609cdc3cf01dbaf762b6975e7a63302f6afdd2b73f5221605eeaedbf657f",
+        "title": "29\u00b0C"
+      },
+      {
+        "conditionId": "0x7b9750d2ef3922c4736562c08d28da71c193ea6521dc6dfb4402cf1bf1fe9d30",
+        "title": "30\u00b0C"
+      },
+      {
+        "conditionId": "0x5860222f9529b18a10451a9a1350079e5c38b81ec8b01f88e133f8adcb2c50c2",
+        "title": "31\u00b0C"
+      },
+      {
+        "conditionId": "0xb608e8386ee46b47478cf85d3014645d86d7ea9515f688c3837a461d017007d3",
+        "title": "32\u00b0C"
+      },
+      {
+        "conditionId": "0x219a42667462599c9f517a67ad92165542b83e14ab1cb48e87944b65fd67c021",
+        "title": "33\u00b0C"
+      },
+      {
+        "conditionId": "0x98a9dcd277a95e90df67a0b15dda07a044561f9bb9bdf258b8c50452791957c8",
+        "title": "34\u00b0C"
+      },
+      {
+        "conditionId": "0x5ec1d740f62dc3fc0abe19579dd5c0fa222b681649871b9d34ccdc98243e18fc",
+        "title": "35\u00b0C"
+      },
+      {
+        "conditionId": "0x25189cc6af217a3d962b2ace9fe8f7d0dae4a4dbb613f4bcffa04117f2eb1cf7",
+        "title": "36\u00b0C or higher"
+      }
+    ]
+  },
+  {
+    "event": "highest-temperature-in-atlanta-on-october-23-2026",
+    "end": "2026-10-23T12:00:00Z",
+    "decision": 1792627200.0,
+    "n": 11,
+    "k": 6,
+    "frac": 0.5454545454545454,
+    "markets": [
+      {
+        "conditionId": "0x3769f50bc5384ba8fedd9b28f49ecb8d79a8d93e339a3d6a22b1097c2ee5c5a9",
+        "title": "61\u00b0F or below"
+      },
+      {
+        "conditionId": "0x7b315be59444e11c152ae4da3fa3dd7a6e881093b08b5de6e2fe7256fa0cfce5",
+        "title": "62-63\u00b0F"
+      },
+      {
+        "conditionId": "0x05d89d0506dfda3ba7011d18df2d6e370edf21a5ade069d638a3062e16e4f87b",
+        "title": "64-65\u00b0F"
+      },
+      {
+        "conditionId": "0xcb441c22d0b8d2bd7bbacbf29d0fd416959c626937c3462d5396d210ec34444a",
+        "title": "66-67\u00b0F"
+      },
+      {
+        "conditionId": "0xc29cefb7b940e46fa74aaef5776c2191f9d1ff5e8abc6e03805789bde02e4061",
+        "title": "68-69\u00b0F"
+      },
+      {
+        "conditionId": "0x8c4c321e3260afcb818904252fc8e567b83d7c2d664cd7767fdb2aaab9093008",
+        "title": "70-71\u00b0F"
+      },
+      {
+        "conditionId": "0x9174e27ccbc89e2328867b74f0dc450b8499907186d764d93700125a3f2a917d",
+        "title": "72-73\u00b0F"
+      },
+      {
+        "conditionId": "0x71d3432a39f28805fab49d67e198fd64928335b3449f7f96e8bff7eb2bfcf6e6",
+        "title": "74-75\u00b0F"
+      },
+      {
+        "conditionId": "0xdcb7e470268139bdde7ce2f95990655cdf020409daa651b39c8c2e3acf57f15f",
+        "title": "76-77\u00b0F"
+      },
+      {
+        "conditionId": "0x131eed6b1d1e2b496669767f9481c9cfaa0f55b50eefbbba2b741157699bb87e",
+        "title": "78-79\u00b0F"
+      },
+      {
+        "conditionId": "0x70952b2c23c10bd293b27a46f8b0460c532c01676577acf06eaaff6edd3e2af2",
+        "title": "80\u00b0F or higher"
+      }
+    ]
+  },
+  {
+    "event": "highest-temperature-in-chicago-on-october-24-2026",
+    "end": "2026-10-24T12:00:00Z",
+    "decision": 1792713600.0,
+    "n": 11,
+    "k": 6,
+    "frac": 0.5454545454545454,
+    "markets": [
+      {
+        "conditionId": "0x4b6344556d040a5f0820e6ab73057974630fd92c3d3f651b4da8b49193202289",
+        "title": "61\u00b0F or below"
+      },
+      {
+        "conditionId": "0x9fa941174b79ef1c417e9c9abebf3fdb7e977c3bf8bf744cb3868e49bb5d04ac",
+        "title": "62-63\u00b0F"
+      },
+      {
+        "conditionId": "0xdd9559b3a3960ee2804885669c5911b54f59831f94c759dd9e0f6b931f5ffbaf",
+        "title": "64-65\u00b0F"
+      },
+      {
+        "conditionId": "0x31bf1f946dff99fca1519cb980114beb8e5037c109f38f3c76da56740414dec5",
+        "title": "66-67\u00b0F"
+      },
+      {
+        "conditionId": "0x5f09f509af7528fb244c8515cc24018a2dc62d4821b5f0a937b7b1efefd3f5cd",
+        "title": "68-69\u00b0F"
+      },
+      {
+        "conditionId": "0x93fed2bd468feab5f4f01558ae7751ad3b859862b47421f136b0b30a5f2f37e1",
+        "title": "70-71\u00b0F"
+      },
+      {
+        "conditionId": "0xb5b82167e34d013824dfa98e331a5ae6766f5442334ad173d49cbb1a5da5ac61",
+        "title": "72-73\u00b0F"
+      },
+      {
+        "conditionId": "0x11ee67228bf95e2bebe3fd781489d3069437dfa271d3e2382c926209746e310d",
+        "title": "74-75\u00b0F"
+      },
+      {
+        "conditionId": "0x1e7a42431c5cdbbab27f4779610a6bb0cdaaf069eb329e9db697615a222b3bed",
+        "title": "76-77\u00b0F"
+      },
+      {
+        "conditionId": "0x72a631c5967e2a12e4f5521336df452c48f96e916a50758f73983f0e70250867",
+        "title": "78-79\u00b0F"
+      },
+      {
+        "conditionId": "0xf8ff6d229d9d093c60b9a014aa1ca305a8719aec64cc92d1e54eb4099e115f37",
+        "title": "80\u00b0F or higher"
+      }
+    ]
+  },
+  {
+    "event": "highest-temperature-in-guangzhou-on-october-23-2026",
+    "end": "2026-10-23T12:00:00Z",
+    "decision": 1792627200.0,
+    "n": 11,
+    "k": 6,
+    "frac": 0.5454545454545454,
+    "markets": [
+      {
+        "conditionId": "0xdbead2787c88d3a3b6242fabf0d01cc8f668a49fe1f8c589bcde439f5b65a213",
+        "title": "25\u00b0C or below"
+      },
+      {
+        "conditionId": "0xa87c0bfa2af27249147e4f164bffea813586cc6045ae0261f4effcc17d2eb4f1",
+        "title": "26\u00b0C"
+      },
+      {
+        "conditionId": "0x4c462cbb2aa28da363a53f927954a0a7d0fdfbd7f002d77b183d2f8501f36369",
+        "title": "27\u00b0C"
+      },
+      {
+        "conditionId": "0x3d72b0687ab740c257d9634abb69f98b8397faef4ab560956ea4675c55702f8d",
+        "title": "28\u00b0C"
+      },
+      {
+        "conditionId": "0xe63872dde571037be0b0d0cca04e1833ed2376a8c0764c6686ee5565a67bf97c",
+        "title": "29\u00b0C"
+      },
+      {
+        "conditionId": "0x73124a911ab1478ab124cd41de8691bd3a8445a26a43d7828c4c58777758990f",
+        "title": "30\u00b0C"
+      },
+      {
+        "conditionId": "0x90c7d26c808f48395bb6fb7124f7cba356124088c4330de45033530def1cd921",
+        "title": "31\u00b0C"
+      },
+      {
+        "conditionId": "0x2d2c27e60461907f7c79274810c272a49933ab9a7250d0d765c82cd3831088ca",
+        "title": "32\u00b0C"
+      },
+      {
+        "conditionId": "0x2a65c78447f83b406600de44b5042e61d36d1c1f31bbf8a37b10df1d65d00d9b",
+        "title": "33\u00b0C"
+      },
+      {
+        "conditionId": "0x4c85cb537848b2a22e1cb12a8fbf16b3b946a5e0649343577b8edbaeaea31672",
+        "title": "34\u00b0C"
+      },
+      {
+        "conditionId": "0x89d8276d347a1736fdca52830a33da443ff5d3c2ac1b7c54000b45b07c79a818",
+        "title": "35\u00b0C or higher"
+      }
+    ]
+  },
+  {
+    "event": "highest-temperature-in-karachi-on-october-24-2026",
+    "end": "2026-10-24T12:00:00Z",
+    "decision": 1792713600.0,
+    "n": 11,
+    "k": 6,
+    "frac": 0.5454545454545454,
+    "markets": [
+      {
+        "conditionId": "0x4707aaa0f590911381de7df8e2843714122a017be76ee133035b63fb93bd96fd",
+        "title": "31\u00b0C or below"
+      },
+      {
+        "conditionId": "0xb07510ad3d8921cd940abf43a1f395279e4eea1085763c00cec5ec21aad8d629",
+        "title": "32\u00b0C"
+      },
+      {
+        "conditionId": "0x7c6836dd4037a5315461460f6f03779813bd66af086b4f3d8a9259a4ebcafa2e",
+        "title": "33\u00b0C"
+      },
+      {
+        "conditionId": "0xd399617ad3c9895bbdf1ef540e1fe2e5178a13dc91366ab052edaa818e171102",
+        "title": "34\u00b0C"
+      },
+      {
+        "conditionId": "0xf33bb2fc6d33d32ea4cce0d88558fab1a85ae3e8058fa44e1af70c8cc6e72ec2",
+        "title": "35\u00b0C"
+      },
+      {
+        "conditionId": "0x00024cf08d34cb31e89a4eaac8781e49836cd23c18be119e2825727f16728573",
+        "title": "36\u00b0C"
+      },
+      {
+        "conditionId": "0x4ef030c6ad4c8f80db850a36913d3fe2cf8b7e9bf2c488edd56ef6758ee58997",
+        "title": "37\u00b0C"
+      },
+      {
+        "conditionId": "0xa83524a2aa44b9bf97d9f42c80470fd41b53b253928a1f14ac38b52f0f1eda44",
+        "title": "38\u00b0C"
+      },
+      {
+        "conditionId": "0x78ef185d20113aa0b7a9b8bfa2d409ed09207849503feb830a2a021ae337ebd7",
+        "title": "39\u00b0C"
+      },
+      {
+        "conditionId": "0x7c619ae6cded9b22e73ab6044b114ff3135c5e9563bace991e1816ef0f343e74",
+        "title": "40\u00b0C"
+      },
+      {
+        "conditionId": "0x6bb9b7f1e88fbda41910575d3eabff9cb7c04107e16b6e57afc744c4d4cb43a8",
+        "title": "41\u00b0C or higher"
+      }
+    ]
+  },
+  {
+    "event": "highest-temperature-in-los-angeles-on-october-23-2026",
+    "end": "2026-10-23T12:00:00Z",
+    "decision": 1792627200.0,
+    "n": 11,
+    "k": 6,
+    "frac": 0.5454545454545454,
+    "markets": [
+      {
+        "conditionId": "0xe50fe8f6409f613e00c776c56c2ac2af4e9c24cf7c505b7375ed04fe7d0e2458",
+        "title": "57\u00b0F or below"
+      },
+      {
+        "conditionId": "0x67a3b506bc9d0d17cbeb1cd322da39d4befae9f5a87449a92704c9376600f82f",
+        "title": "58-59\u00b0F"
+      },
+      {
+        "conditionId": "0x317167ec25c26ce87d2459c2f85622a1bb6e68d6109245f8ccdba2f11a9e8025",
+        "title": "60-61\u00b0F"
+      },
+      {
+        "conditionId": "0x8bb71d5ff74d72da44bce9b36cc6914bba9230c5333c015248a88308cc6fde35",
+        "title": "62-63\u00b0F"
+      },
+      {
+        "conditionId": "0x6d65645f848f6834a0ac62bd3a8db36e8c98c515d2b1e05bf24b55f73add61ee",
+        "title": "64-65\u00b0F"
+      },
+      {
+        "conditionId": "0x0634673d626ff2f2716def1c6948681b204db02df637e23e7d62c1bef5b21d44",
+        "title": "66-67\u00b0F"
+      },
+      {
+        "conditionId": "0xd16eb4bb41ec401712ae4953cc615d51757768aa176921a6e5ec6ae7b427404c",
+        "title": "68-69\u00b0F"
+      },
+      {
+        "conditionId": "0x4350d57dba7cf868fbb7d150cef82be3b479a41542686bacaf8c059fd7be42bd",
+        "title": "70-71\u00b0F"
+      },
+      {
+        "conditionId": "0x2382035252780e634e716334ed4b8cd45db33619c617a9825b60cec3a049fe10",
+        "title": "72-73\u00b0F"
+      },
+      {
+        "conditionId": "0x2ef3f67294cf295acfffdbaf33d68f8db1cbc5eb8675f3e4c6d1586f3f09ab18",
+        "title": "74-75\u00b0F"
+      },
+      {
+        "conditionId": "0x11ce0ef2669926a62316c851a43d1659b6e6ec109987e6e97434d672f4a98f3e",
+        "title": "76\u00b0F or higher"
+      }
+    ]
+  },
+  {
+    "event": "highest-temperature-in-miami-on-october-23-2026",
+    "end": "2026-10-23T12:00:00Z",
+    "decision": 1792627200.0,
+    "n": 11,
+    "k": 6,
+    "frac": 0.5454545454545454,
+    "markets": [
+      {
+        "conditionId": "0xe6a680c5507bc5c7bb689c74ba65dfb8b831dddf900ffc9bd648ec90e90685b6",
+        "title": "71\u00b0F or below"
+      },
+      {
+        "conditionId": "0x4fa8987d0082cd4c865c15a234c802cb6d41aa3c1b32eaf83de90a8aad06cf50",
+        "title": "72-73\u00b0F"
+      },
+      {
+        "conditionId": "0x18cc8155e56dc5d5734ac090c550eb64eb8e3c882c422c649b6f33264be07ad7",
+        "title": "74-75\u00b0F"
+      },
+      {
+        "conditionId": "0x9a011b7113021d841373e44418b2871156b74a01a0e288cc05d347b3ce22ed3d",
+        "title": "76-77\u00b0F"
+      },
+      {
+        "conditionId": "0x9b37b74c11dd24f6ba5a1cbe186a02b61a274864265259044dde6239001fa724",
+        "title": "78-79\u00b0F"
+      },
+      {
+        "conditionId": "0x4244f54beb15d171ce06ecba3645b0b18bb173c64b723884c397beae86ad5b8a",
+        "title": "80-81\u00b0F"
+      },
+      {
+        "conditionId": "0x32e6280e228d3187edb552319f05579b1fb6fe38402b41ad05266d61b94b633e",
+        "title": "82-83\u00b0F"
+      },
+      {
+        "conditionId": "0x7818e86c3f6f6b44cc6c98f1c1ada13ff291218d9460970f38850e43b129e9ba",
+        "title": "84-85\u00b0F"
+      },
+      {
+        "conditionId": "0x3ab0c4248b854a74b925e2621ef656ba6123c75ddc9c2bd65f96854ce0bca293",
+        "title": "86-87\u00b0F"
+      },
+      {
+        "conditionId": "0x67b85f73f4f1bb0ec00d5e29f88feb29456a5c50030c153c74c06e50bb3bda95",
+        "title": "88-89\u00b0F"
+      },
+      {
+        "conditionId": "0x5e77f2a9004e92472d63bf2c28ec44461804351c7bda350426edec31598b9abf",
+        "title": "90\u00b0F or higher"
+      }
+    ]
+  },
+  {
+    "event": "highest-temperature-in-miami-on-october-24-2026",
+    "end": "2026-10-24T12:00:00Z",
+    "decision": 1792713600.0,
+    "n": 11,
+    "k": 6,
+    "frac": 0.5454545454545454,
+    "markets": [
+      {
+        "conditionId": "0x38d592c595d12c8aee85a8eaa91f81a2f9514cea1251b4c417a50172c8958d9f",
+        "title": "71\u00b0F or below"
+      },
+      {
+        "conditionId": "0x52d78774c210770add38b2e03a4667df47657d8ce5fd62bfdbaa2f6e46d9baa1",
+        "title": "72-73\u00b0F"
+      },
+      {
+        "conditionId": "0x181082e1a055f40027c9259b0c7469dcf3c03d0f987b19dadd4215dd4497885d",
+        "title": "74-75\u00b0F"
+      },
+      {
+        "conditionId": "0x769260b0327d6411ba69a52974154d0df998c3b684a8f5696b1d5335e23f3131",
+        "title": "76-77\u00b0F"
+      },
+      {
+        "conditionId": "0xd894b53c1391bd30120810e185d2578ebca10628be67a4270f0f96bbf6132808",
+        "title": "78-79\u00b0F"
+      },
+      {
+        "conditionId": "0x83b19d371e9213a3a4db7401ad240655215c6174626b7d7b2c3612a448230c0d",
+        "title": "80-81\u00b0F"
+      },
+      {
+        "conditionId": "0xb292d025700777949860c0d69cd12e39dc61cefe2e69097b2083865972bed84b",
+        "title": "82-83\u00b0F"
+      },
+      {
+        "conditionId": "0x094181ab24d40342b6c0e58e5cefd870e4fd9667906499e1cf8956198576564b",
+        "title": "84-85\u00b0F"
+      },
+      {
+        "conditionId": "0x958c4ed544f53362e610ad0c00c2a7173516a7cedbdd26042f3c279f30fc8f5c",
+        "title": "86-87\u00b0F"
+      },
+      {
+        "conditionId": "0x1198a46f394612c5719ed97ab88c1c5c75192900fbd753b6e24fac5c53288018",
+        "title": "88-89\u00b0F"
+      },
+      {
+        "conditionId": "0x058716b089a736184214bda26b9288f1d65c0c7fdbba41288e6e050278042ed8",
+        "title": "90\u00b0F or higher"
+      }
+    ]
+  },
+  {
+    "event": "highest-temperature-in-milan-on-october-23-2026",
+    "end": "2026-10-23T12:00:00Z",
+    "decision": 1792627200.0,
+    "n": 11,
+    "k": 6,
+    "frac": 0.5454545454545454,
+    "markets": [
+      {
+        "conditionId": "0x56fa4065ff07721e962a6bdf584711dd89bc066ea0517ed749a09fd5985e5b5c",
+        "title": "8\u00b0C or below"
+      },
+      {
+        "conditionId": "0x365e2ded47b420192f570447a091df0e1cc4aa248a922e82198f5b5d00ef11b9",
+        "title": "9\u00b0C"
+      },
+      {
+        "conditionId": "0xd0573677b2cdf1476159b1607f08ac6c6328491d09b4869d849065e674e790d2",
+        "title": "10\u00b0C"
+      },
+      {
+        "conditionId": "0x156fff5c6d9f7cd0c305daa3526ff0f964372300c2a8733cbe877ce809f3e110",
+        "title": "11\u00b0C"
+      },
+      {
+        "conditionId": "0x374761c26fef0176cc8ffe44bf08f8debc3398bd37a53e068df25a45772f1031",
+        "title": "12\u00b0C"
+      },
+      {
+        "conditionId": "0xe30bf7974ecf07df9c062e87aadb41c58dfd8426a5d764e09dffc0d4cfb1efd6",
+        "title": "13\u00b0C"
+      },
+      {
+        "conditionId": "0x1c7e6c2b008a412a273838a7535c3d4ed7dd7128e9761b7c502439e91b7d9a37",
+        "title": "14\u00b0C"
+      },
+      {
+        "conditionId": "0x33e59b60ca0e7bdde8c6937f8e973c3b0ff331b9da1205fa0444659d754dbda5",
+        "title": "15\u00b0C"
+      },
+      {
+        "conditionId": "0xea4a2a0ea773fa210ba471b2e1caa5edac45be03543631632f7fa3d4547c1eb8",
+        "title": "16\u00b0C"
+      },
+      {
+        "conditionId": "0xb070181de73ea65062ee24b608bf9690d868b7c46a0a2b61c859b846299b4b8f",
+        "title": "17\u00b0C"
+      },
+      {
+        "conditionId": "0x0a07e20774b87d00de21efd2b3be18f8801c43ce1935662f30a64c5656d5fcdf",
+        "title": "18\u00b0C or higher"
+      }
+    ]
+  },
+  {
+    "event": "highest-temperature-in-moscow-on-october-23-2026",
+    "end": "2026-10-23T12:00:00Z",
+    "decision": 1792627200.0,
+    "n": 11,
+    "k": 6,
+    "frac": 0.5454545454545454,
+    "markets": [
+      {
+        "conditionId": "0x6e17dc9357804e9934d201cd39efe50d667b317a8c1d5ca687756d566ee6d61b",
+        "title": "5\u00b0C or below"
+      },
+      {
+        "conditionId": "0x633f8e246c6f28501583840344b86560a6a90d30b6afac096accdb4a2609ea6e",
+        "title": "6\u00b0C"
+      },
+      {
+        "conditionId": "0xc591334a11271e04f02d8f5e42a4c4377276a168f115912b34c15c86538bf0c5",
+        "title": "7\u00b0C"
+      },
+      {
+        "conditionId": "0x574ca3d2c97cd280703d7676fee19b6d3e2b504000265957cc1fcf2ce57dc753",
+        "title": "8\u00b0C"
+      },
+      {
+        "conditionId": "0x83a2b3fce7c5c90d5351b9499a77a7e02b764bd5fd24fb11d0f0ab2ad730f4f9",
+        "title": "9\u00b0C"
+      },
+      {
+        "conditionId": "0x663b47547fd8880dc9606a129136cea4496dd07bddcdf3f073745504b73c88df",
+        "title": "10\u00b0C"
+      },
+      {
+        "conditionId": "0x8a4841abcf5923929e00bea2d59f672a2f3a357d86bff18f8209566075793ef6",
+        "title": "11\u00b0C"
+      },
+      {
+        "conditionId": "0x4f7c7481f662fee4c1eeb3307c079df3ca4eea834971ae9cccdb2e725352ca25",
+        "title": "12\u00b0C"
+      },
+      {
+        "conditionId": "0x88881fdf425cbffa424631837f6f517fb41a556ff33108f70836fd4f87c9fbdc",
+        "title": "13\u00b0C"
+      },
+      {
+        "conditionId": "0x351c0b19c3fece0438f854e55e83bc0047a3ba71c06590e9979d3a1a4b1f73f5",
+        "title": "14\u00b0C"
+      },
+      {
+        "conditionId": "0xcdf69adefdf95df4aacbe7122ef2b78ed79ac0d68e277446384b5764d9b4624a",
+        "title": "15\u00b0C or higher"
+      }
+    ]
+  },
+  {
+    "event": "highest-temperature-in-shenzhen-on-october-23-2026",
+    "end": "2026-10-23T12:00:00Z",
+    "decision": 1792627200.0,
+    "n": 11,
+    "k": 6,
+    "frac": 0.5454545454545454,
+    "markets": [
+      {
+        "conditionId": "0xc08526ff132bb643150f69dad6cbd99e65ce844e48192621901a18f5ce066541",
+        "title": "26\u00b0C or below"
+      },
+      {
+        "conditionId": "0x0e45c45ebb48b516406359c23cff99276ed5f9cef8bd94e9cfb5f87a7fd0cae1",
+        "title": "27\u00b0C"
+      },
+      {
+        "conditionId": "0xa91d581db2a20f447609c8d6d49588d4134648b3aafd8cb2f05bafb0bd273d15",
+        "title": "28\u00b0C"
+      },
+      {
+        "conditionId": "0xf6e60ec6e75787a74ab60ffe274d975e0173ba53bb7ba8f6d091334358d97650",
+        "title": "29\u00b0C"
+      },
+      {
+        "conditionId": "0x7b9aa735a91403924bce57e38e01d920df48c37af5232fdf8e10e558c57828ce",
+        "title": "30\u00b0C"
+      },
+      {
+        "conditionId": "0xac95344de6e32f9f19f209b0a386d69e618487fad7c8c7fb2a284fa7772310e4",
+        "title": "31\u00b0C"
+      },
+      {
+        "conditionId": "0x5d2da93d05ee2f5c0790ed35b2c7b01a4633d157bab60980f43034c4e7f686ad",
+        "title": "32\u00b0C"
+      },
+      {
+        "conditionId": "0x8a6d11253becdd1d80e23081c243ef431c4637e352e86f4e61853a3ed97fcda9",
+        "title": "33\u00b0C"
+      },
+      {
+        "conditionId": "0x7621724a5aa3a0b6ab7fb6883952482e85d64ad8acaef371752a4226889723b5",
+        "title": "34\u00b0C"
+      },
+      {
+        "conditionId": "0x78c0150cdf270fc3f6817dd2f626ebfd7b76fe1c609ff46adeba6564dc33cd41",
+        "title": "35\u00b0C"
+      },
+      {
+        "conditionId": "0x24f85caede6133bf1ca71a3a28289498e4ef7d9bd186db8bfb49bdee7d9ebe30",
+        "title": "36\u00b0C or higher"
+      }
+    ]
+  },
+  {
+    "event": "highest-temperature-in-warsaw-on-october-23-2026",
+    "end": "2026-10-23T12:00:00Z",
+    "decision": 1792627200.0,
+    "n": 11,
+    "k": 6,
+    "frac": 0.5454545454545454,
+    "markets": [
+      {
+        "conditionId": "0x14f0b17641efbe26c888785427cfbe3ca74d1af73b17d0bedf088b9220005e17",
+        "title": "7\u00b0C or below"
+      },
+      {
+        "conditionId": "0x381e1c2629c851a51adf2148d45e064c5e352cebd4d24776ff699baceb9df1d8",
+        "title": "8\u00b0C"
+      },
+      {
+        "conditionId": "0x84a2a68876e52b75ddc91b7310f5a712f42a4c3da6fd3ae8901f7a215c0b5b06",
+        "title": "9\u00b0C"
+      },
+      {
+        "conditionId": "0x10ffefe4ff780c3a42bb70378e7533f0728bd68f8a82a7635301673aee70e91a",
+        "title": "10\u00b0C"
+      },
+      {
+        "conditionId": "0xb0dc52a9bdbc45cee3c17f6e29a3409facc9ccbcb276756bbbcc58dd46642b56",
+        "title": "11\u00b0C"
+      },
+      {
+        "conditionId": "0xdf8913979aa834b085b636125ef4f27f0113ad034ac90490c54640e56b9dddfd",
+        "title": "12\u00b0C"
+      },
+      {
+        "conditionId": "0xc1bab2605387717220c1b4f84e81d33c7d70c23c821555ff389071af00161dde",
+        "title": "13\u00b0C"
+      },
+      {
+        "conditionId": "0x0cd5d86583dc239d44f99939c3654be96cb8fea7ac71bb0f0fe9c531f6cef64f",
+        "title": "14\u00b0C"
+      },
+      {
+        "conditionId": "0x335f25bac123c67dbb80bc9d03938e54796cf36449766bdad4b9b7235310938d",
+        "title": "15\u00b0C"
+      },
+      {
+        "conditionId": "0x3b42ccb595f9d367d34b1d8b7fdfe78cb3bf0099119332fb8fd4d6d178a89efd",
+        "title": "16\u00b0C"
+      },
+      {
+        "conditionId": "0x0dc68fb1fbf765850639f59ec147638843d60cf9e46b42d89bfbda26aebff512",
+        "title": "17\u00b0C or higher"
+      }
+    ]
+  },
+  {
+    "event": "highest-temperature-in-wellington-on-october-23-2026",
+    "end": "2026-10-23T12:00:00Z",
+    "decision": 1792627200.0,
+    "n": 11,
+    "k": 6,
+    "frac": 0.5454545454545454,
+    "markets": [
+      {
+        "conditionId": "0xa253f4561bd9a5e5b0ef81556da362e6f9f27529dfccbfe3c5891aea9a1f2187",
+        "title": "14\u00b0C or below"
+      },
+      {
+        "conditionId": "0xe52606d8547c757dac9b02322f1a6dd231c0267f4beec30db5e266ee2c1fbb9a",
+        "title": "15\u00b0C"
+      },
+      {
+        "conditionId": "0x73310470974cc0753f225c26534b27666b339ce24205459705f26aaae2476f38",
+        "title": "16\u00b0C"
+      },
+      {
+        "conditionId": "0xb2b7d5a6662eda52e31458bb1ba9ac905e04bafb980358fbc73d721ae8cd043e",
+        "title": "17\u00b0C"
+      },
+      {
+        "conditionId": "0xcc6cb339678b837585341c7d869b1acc10871133ceaf4495f489ed06affe88c1",
+        "title": "18\u00b0C"
+      },
+      {
+        "conditionId": "0xb851c6f9b3294328c7cd8f4514c4297da78c71cd50d701db25c3693190265ef5",
+        "title": "19\u00b0C"
+      },
+      {
+        "conditionId": "0xf6f4dc3d018242e88cc2dccd8ec364b9982e57fc3fc1de7c3f6e878cd7920090",
+        "title": "20\u00b0C"
+      },
+      {
+        "conditionId": "0xc0b8c17f78b77e248eb5fe64cdb1bed1078876e1797a130141e19424dbf4fdf7",
+        "title": "21\u00b0C"
+      },
+      {
+        "conditionId": "0x89b7678728cc7c66449ff94185fbb723f275e269e88398ae63b85880a423e2ae",
+        "title": "22\u00b0C"
+      },
+      {
+        "conditionId": "0xc663057947ba19483cc74d43156c26c2e1b846059234ca5c950f857f807b6773",
+        "title": "23\u00b0C"
+      },
+      {
+        "conditionId": "0x3f3f5db10e3bc5c64dcb0836867282bf7d42fb9ca47a83aaa76250d56af73bb7",
+        "title": "24\u00b0C or higher"
+      }
+    ]
+  },
+  {
+    "event": "highest-temperature-in-wellington-on-october-24-2026",
+    "end": "2026-10-24T12:00:00Z",
+    "decision": 1792713600.0,
+    "n": 11,
+    "k": 6,
+    "frac": 0.5454545454545454,
+    "markets": [
+      {
+        "conditionId": "0x1d5e761098f7fa3bd9c093f3406722216e6d175af451801b5da8673ea799dd8d",
+        "title": "12\u00b0C or below"
+      },
+      {
+        "conditionId": "0x36be9a0a17d68ada17f1971e83e2f0440744e048edb3865e3de3917f46a1703c",
+        "title": "13\u00b0C"
+      },
+      {
+        "conditionId": "0xf9b94c53e8c7e7f589b92aa9643ef332de69ce318a5f8c72fd2916264bcfa399",
+        "title": "14\u00b0C"
+      },
+      {
+        "conditionId": "0x1aa67007241c92e190b21a59da6ad3b7b15c805e0a6d31afd20cd8840d787f78",
+        "title": "15\u00b0C"
+      },
+      {
+        "conditionId": "0xf0bf8225e70d23b15f02d093ecb54bf26481bdc7488cb138ad98b04f112c5705",
+        "title": "16\u00b0C"
+      },
+      {
+        "conditionId": "0xb775965dfe635aecf41910c7c847b44f8c7e7064328c971433b35d648f08d107",
+        "title": "17\u00b0C"
+      },
+      {
+        "conditionId": "0x5eaa1460c5cbff5ba415e257be9a6bb50b85dda8c78da44a8e8b10e2f9cda89d",
+        "title": "18\u00b0C"
+      },
+      {
+        "conditionId": "0x14e61a14710cfcab62d97644b6444df157a2993befee0098a1025f891ce35c52",
+        "title": "19\u00b0C"
+      },
+      {
+        "conditionId": "0x3646a8516ff8b45b1fe66ccd7dd005b9111b5012632e72084261946796bdea43",
+        "title": "20\u00b0C"
+      },
+      {
+        "conditionId": "0x5d0af93df8576eaf411e84dfdac34221dd13b631c1523c5cb5618d7b2269dfe9",
+        "title": "21\u00b0C"
+      },
+      {
+        "conditionId": "0x80846e8bfac3d775264bfc3721da1b8284fb8528d4e1ad0d359719503bd5b773",
+        "title": "22\u00b0C or higher"
+      }
+    ]
+  },
+  {
+    "event": "highest-temperature-in-wuhan-on-october-24-2026",
+    "end": "2026-10-24T12:00:00Z",
+    "decision": 1792713600.0,
+    "n": 11,
+    "k": 6,
+    "frac": 0.5454545454545454,
+    "markets": [
+      {
+        "conditionId": "0x07f46039c3e27ec5b37b90d1a416ec81fb1885407ab56ed228fb7412f1cc8ef7",
+        "title": "17\u00b0C or below"
+      },
+      {
+        "conditionId": "0xd6efd28ece37ae451cf9ba275feb34b84afa275d2f200dde2b33a3941f1c201b",
+        "title": "18\u00b0C"
+      },
+      {
+        "conditionId": "0x3292b4e933e86da7f538e3c5a6b550be1879d1a8b5dc387fd728b0d656c4ed43",
+        "title": "19\u00b0C"
+      },
+      {
+        "conditionId": "0x8e189d3e6393fe9afd9d58355db70458382d63607a0e00a2c6b2d9962d300322",
+        "title": "20\u00b0C"
+      },
+      {
+        "conditionId": "0x26fb3e0ec4062dc9cf4421884b4e4391b68d6a894a5a23b4725712685f1b422f",
+        "title": "21\u00b0C"
+      },
+      {
+        "conditionId": "0x6f6debe01597186f0610c4f692769ffcae2ea9483d811460c3597040eb1035ec",
+        "title": "22\u00b0C"
+      },
+      {
+        "conditionId": "0x496899c8c31e8e37fd4c2da0fcf92591f31891ce53d9ea52436b159aceb741e0",
+        "title": "23\u00b0C"
+      },
+      {
+        "conditionId": "0xd36c1336ec2de417eb3cc5ad9f742d7146edd7189212dbf3480b159a3f4684e2",
+        "title": "24\u00b0C"
+      },
+      {
+        "conditionId": "0xcf1d148b0263d9c6396ff78774f3b7318fec53c0cf8d76d5ebe5e62b621564b1",
+        "title": "25\u00b0C"
+      },
+      {
+        "conditionId": "0x5ea77231a7387610b3b47a01bad0d04086c57f1d0cdc8fd949c8b8eb63ce2933",
+        "title": "26\u00b0C"
+      },
+      {
+        "conditionId": "0x7bcd52358bab4534e99a2da323b41aef9c2e846a483df888dc13911aa61b626b",
+        "title": "27\u00b0C or higher"
+      }
+    ]
+  },
+  {
+    "event": "highest-temperature-in-amsterdam-on-october-24-2026",
+    "end": "2026-10-24T12:00:00Z",
+    "decision": 1792713600.0,
+    "n": 11,
+    "k": 5,
+    "frac": 0.45454545454545453,
+    "markets": [
+      {
+        "conditionId": "0x2ae2c5e80a95e21b4267b0082070c019f71113d949bb5c5fe9f5075fb4e520ba",
+        "title": "7\u00b0C or below"
+      },
+      {
+        "conditionId": "0xfa04ebe11a118e8508b9582cb361d194a93454f26e864c0d8919360d31e3d63a",
+        "title": "8\u00b0C"
+      },
+      {
+        "conditionId": "0x0cd68d3b531b172c551b8f762bf7cef75889325ed93ed3ead2202a832ecd3cbc",
+        "title": "9\u00b0C"
+      },
+      {
+        "conditionId": "0x1eccf334e0f62423f798577dd70da32846d12b352a84bff9c196f5c6034d4efb",
+        "title": "10\u00b0C"
+      },
+      {
+        "conditionId": "0xa2afcf1fc5bea667629ef5c7671c89d886ad62ba32188e01134cb78438e88206",
+        "title": "11\u00b0C"
+      },
+      {
+        "conditionId": "0x03d1411daced1f079fc3fc9d70a8832941e680f31072376f0ed920c54fba7a4c",
+        "title": "12\u00b0C"
+      },
+      {
+        "conditionId": "0x657d5ed799fd238806fd3c33904a1610cb2840582100655da1d051356df1407a",
+        "title": "13\u00b0C"
+      },
+      {
+        "conditionId": "0xfc7f8f8a7b3ae732fa987aa6fb1fbe58b3c0cb09a55eab3d145f3f329b140fb9",
+        "title": "14\u00b0C"
+      },
+      {
+        "conditionId": "0xa569943a35c9b74b676adc92c31a3c5fc03a15955b75700f032f871f60c60491",
+        "title": "15\u00b0C"
+      },
+      {
+        "conditionId": "0x179027e3af562e100a1393cace0d967153880721e4116ead5e8aaf74a46fcd3c",
+        "title": "16\u00b0C"
+      },
+      {
+        "conditionId": "0x63ef36af7913905891660745f31be516a4372978df244eb8bf5db57e75b73c0d",
+        "title": "17\u00b0C or higher"
+      }
+    ]
+  },
+  {
+    "event": "highest-temperature-in-ankara-on-october-23-2026",
+    "end": "2026-10-23T12:00:00Z",
+    "decision": 1792627200.0,
+    "n": 11,
+    "k": 5,
+    "frac": 0.45454545454545453,
+    "markets": [
+      {
+        "conditionId": "0x20456ce8cdab86527add049bfeb06b3dc8283961fdaf241081a2decf445ca258",
+        "title": "13\u00b0C or below"
+      },
+      {
+        "conditionId": "0x4138d897cd7ca9edd4a539d65319a6eb6427917926282d6311e08746c7699bf0",
+        "title": "14\u00b0C"
+      },
+      {
+        "conditionId": "0xa875269f6af885e3ff56aea10919227f2dc3d0ff6847634066138390c3a3e08d",
+        "title": "15\u00b0C"
+      },
+      {
+        "conditionId": "0x3550b6dda8a115f08080652ee90566987e154c73e6d44817f1b30fd2a64d4929",
+        "title": "16\u00b0C"
+      },
+      {
+        "conditionId": "0xc091e444e30b5bdcbd038679c493fb664b3281768dc4d14593d09bc029e8173e",
+        "title": "17\u00b0C"
+      },
+      {
+        "conditionId": "0x77a7fc8e4f768d6014e11a8394e20eaa74a0acb682b17a93a9edf937d0886eb5",
+        "title": "18\u00b0C"
+      },
+      {
+        "conditionId": "0x6dadebec601e08625c3eccd38afc47eda7a08c8c15ff22f041ea47e5e99b8941",
+        "title": "19\u00b0C"
+      },
+      {
+        "conditionId": "0xe0cdfe94f961c8b67eb1681a9e82702f7f7b841b8d6b4ad12a4bcd04f00fc3a7",
+        "title": "20\u00b0C"
+      },
+      {
+        "conditionId": "0x227a2ae94d01f8f95a38ae530fd608efb714c4c94824ba5a50c2b567dfde35b2",
+        "title": "21\u00b0C"
+      },
+      {
+        "conditionId": "0x98f62080bd82418ae539eb3bbef157bd171703517d69df1d05848804c6cfe73a",
+        "title": "22\u00b0C"
+      },
+      {
+        "conditionId": "0x417c93bb322fc43ae3a56bae2aac21ca9e936b2a4bee2c4a493ac0fb9a8f98ac",
+        "title": "23\u00b0C or higher"
+      }
+    ]
+  },
+  {
+    "event": "highest-temperature-in-atlanta-on-october-24-2026",
+    "end": "2026-10-24T12:00:00Z",
+    "decision": 1792713600.0,
+    "n": 11,
+    "k": 5,
+    "frac": 0.45454545454545453,
+    "markets": [
+      {
+        "conditionId": "0xe6d40dcaef41172c96319d9d47d9571676a9604f2c2cee7a920e7808c0e44a49",
+        "title": "59\u00b0F or below"
+      },
+      {
+        "conditionId": "0x160b43c59ccd7bb063f9baff6894b02a122062408e375f427ccebb60e08e8e05",
+        "title": "60-61\u00b0F"
+      },
+      {
+        "conditionId": "0xcaf660e4323ed0337eab43cc7128e73fcc86c92268f111a1dcd5b85400af812a",
+        "title": "62-63\u00b0F"
+      },
+      {
+        "conditionId": "0x75977c2d870076b6b86c6badfce0c334d7a60c2a93fe678b956ebc9ec0be8b8a",
+        "title": "64-65\u00b0F"
+      },
+      {
+        "conditionId": "0x1eee1f72b4442c05c829f09d01406d949f718c7b302079a2d72f87a36d93be6e",
+        "title": "66-67\u00b0F"
+      },
+      {
+        "conditionId": "0xddb0d00946021b1736ea53002f16db22693bf6fee5a002862d5d1ce691a976c7",
+        "title": "68-69\u00b0F"
+      },
+      {
+        "conditionId": "0x1d04eeaaef15b9188253611e5496f20e703727617b3a00abdee471355fb5f486",
+        "title": "70-71\u00b0F"
+      },
+      {
+        "conditionId": "0x8c71f091b82315ea26a62e23dd3152ea555ab5178b0ec8ed039e7830b7b6d6a3",
+        "title": "72-73\u00b0F"
+      },
+      {
+        "conditionId": "0x5e270f1fdbd6512db1bf331f6114eea3bf9a969286be3bb651430ef13ee1bbc5",
+        "title": "74-75\u00b0F"
+      },
+      {
+        "conditionId": "0x0cfa6078d4782e4658b5a877c45b492ab83df56e6450bc59a7587c079f79e00b",
+        "title": "76-77\u00b0F"
+      },
+      {
+        "conditionId": "0x06118a3046fe40ee589579b58e6604e09a21058ec3f634d5026aa184eb8fcfce",
+        "title": "78\u00b0F or higher"
+      }
+    ]
+  },
+  {
+    "event": "highest-temperature-in-austin-on-october-24-2026",
+    "end": "2026-10-24T12:00:00Z",
+    "decision": 1792713600.0,
+    "n": 11,
+    "k": 5,
+    "frac": 0.45454545454545453,
+    "markets": [
+      {
+        "conditionId": "0xe0fa4c6364a0c394de9c421187e00be7d04c28baa7b519431a3c1a8c28696516",
+        "title": "77\u00b0F or below"
+      },
+      {
+        "conditionId": "0xcddaaaf96ad56e28acb5b6de5986962e4ce319a92492e8ae6730db463475299d",
+        "title": "78-79\u00b0F"
+      },
+      {
+        "conditionId": "0x7a865c03065ce0e01868abb263cc873c9d66a1d97d10a8075403dfc5e45c3b4a",
+        "title": "80-81\u00b0F"
+      },
+      {
+        "conditionId": "0xec7c4a997920258f0df7b62171161a5206e01a5413879da8bb93548f12f11362",
+        "title": "82-83\u00b0F"
+      },
+      {
+        "conditionId": "0x4f9b26bc5dac55c9fefb6cbbaf377b5cde6e43080e469cd0d6f1b7b2202243b2",
+        "title": "84-85\u00b0F"
+      },
+      {
+        "conditionId": "0xc680563df39687d1036705d3cea4ef5d83512c89c211bf9ce52e80885572d57d",
+        "title": "86-87\u00b0F"
+      },
+      {
+        "conditionId": "0x64cb375b0de3d8ec44e6b73729c3e24b574c47540a194b95d213ae7d56a2cdfa",
+        "title": "88-89\u00b0F"
+      },
+      {
+        "conditionId": "0x2b4567be009b5f1ba1880c6133177718e4466e655ec623db485085d5c8e49aed",
+        "title": "90-91\u00b0F"
+      },
+      {
+        "conditionId": "0xaadba7cdfb2cba8bf708c4e16d825b449a60746fc27d47a493c85616d1f32a56",
+        "title": "92-93\u00b0F"
+      },
+      {
+        "conditionId": "0xb7994a3bda27cf553732e31e4e2cbacc8994194d65b25daab9c8d7d9214ca4de",
+        "title": "94-95\u00b0F"
+      },
+      {
+        "conditionId": "0x721baa005b7d96e8d59b00be86c96e85a4a44c314b7ea8c83bef279a9f6894bc",
+        "title": "96\u00b0F or higher"
+      }
+    ]
+  },
+  {
+    "event": "highest-temperature-in-busan-on-october-23-2026",
+    "end": "2026-10-23T12:00:00Z",
+    "decision": 1792627200.0,
+    "n": 11,
+    "k": 5,
+    "frac": 0.45454545454545453,
+    "markets": [
+      {
+        "conditionId": "0xac63f193226f18d73e09ed30c91b25665753e9ac164bd7755ba8471aa29aa1a0",
+        "title": "16\u00b0C or below"
+      },
+      {
+        "conditionId": "0x045c95aa2b685dd565d4f8f91fb339b4369f0695947b480a2e5e946b5178d600",
+        "title": "17\u00b0C"
+      },
+      {
+        "conditionId": "0xdaada42f3334307457d3ba8d55ecea6992ef33ca02ba69b1b452ef4094d91705",
+        "title": "18\u00b0C"
+      },
+      {
+        "conditionId": "0x3680d4f38d3b054f6fc136f7b951fecb4dc3f04ddb2894e8fbc87ec258dc5154",
+        "title": "19\u00b0C"
+      },
+      {
+        "conditionId": "0x1661e882f6fec7199578bdd7ef1e09d5d649170a9efd4f0130c219e97f9584f0",
+        "title": "20\u00b0C"
+      },
+      {
+        "conditionId": "0x2ddcf13e8d3794e62f7e3a014b92a7397a50b959032ec40db24368c6221224ec",
+        "title": "21\u00b0C"
+      },
+      {
+        "conditionId": "0x450f82e1e598a2fd45d9d880ebb85cfe41ca421025b2584b37a98a1b26b32b0f",
+        "title": "22\u00b0C"
+      },
+      {
+        "conditionId": "0x5695aaa4fecfd66c30c1ee478ba6c028f2c7e9525b190e9bad1f1cb774107a12",
+        "title": "23\u00b0C"
+      },
+      {
+        "conditionId": "0xd27478fa0fd193a2a11a93359c0aab52a75a14f8ce9358ff2dfc898098649fdd",
+        "title": "24\u00b0C"
+      },
+      {
+        "conditionId": "0x51736fdafee4756104d7edad0030003f99ac9cdb5c41db57b425bd3e0ed73d82",
+        "title": "25\u00b0C"
+      },
+      {
+        "conditionId": "0x6de6219f286bd7fd449a15a843ec4dc5ae97b05f037bbe7210c312ce14aeec02",
+        "title": "26\u00b0C or higher"
+      }
+    ]
+  },
+  {
+    "event": "highest-temperature-in-cape-town-on-october-24-2026",
+    "end": "2026-10-24T12:00:00Z",
+    "decision": 1792713600.0,
+    "n": 11,
+    "k": 5,
+    "frac": 0.45454545454545453,
+    "markets": [
+      {
+        "conditionId": "0x7ef8cd9de45cf7571dc0fa167b36d73ea4a4bc97ac551c0358523728ccb34752",
+        "title": "18\u00b0C or below"
+      },
+      {
+        "conditionId": "0x53ac7efcc3f7c95a8765e45714b942010a0635d432db7d8bc388ecec567be8cf",
+        "title": "19\u00b0C"
+      },
+      {
+        "conditionId": "0xd939e0b309cfadf26c74d03156f0ebbc7adcb6242cc034c1733725d1d4370100",
+        "title": "20\u00b0C"
+      },
+      {
+        "conditionId": "0x574d7b67a843c083e5d98a5ef35802cb395373d460e4f4cde18b1c77ae6d4543",
+        "title": "21\u00b0C"
+      },
+      {
+        "conditionId": "0x57300807fcd0f2bfa13e93a67afd310d6a54fb44f606a9574778c5509928dbec",
+        "title": "22\u00b0C"
+      },
+      {
+        "conditionId": "0x88f22f46f4e6deecfc235b63bec38ee606dcd9af1ba43771ba04968c4e331e36",
+        "title": "23\u00b0C"
+      },
+      {
+        "conditionId": "0xd8ab74ed8482cafaa21ed5f0cbfea77b7cac1e6896b76d659b2b871a47dd1b65",
+        "title": "24\u00b0C"
+      },
+      {
+        "conditionId": "0x03fa1be78bbedacb8aa94272279e8f85b33b39c551efb2d8f8b11c5777a2c17b",
+        "title": "25\u00b0C"
+      },
+      {
+        "conditionId": "0x5304acadc4fc5f415004e37eb14a4ee82e027a9c1271b9ec36b1a94ce1005963",
+        "title": "26\u00b0C"
+      },
+      {
+        "conditionId": "0xbdbab865803b3011f6f86204b28219ac1fd70a87cbb9c5c0461ac1393811c39d",
+        "title": "27\u00b0C"
+      },
+      {
+        "conditionId": "0x33d30b5cabbc4a1b6537b22f0633fbbad6d62a78612c2b92baf05537ae083f81",
+        "title": "28\u00b0C or higher"
+      }
+    ]
+  },
+  {
+    "event": "highest-temperature-in-houston-on-october-23-2026",
+    "end": "2026-10-23T12:00:00Z",
+    "decision": 1792627200.0,
+    "n": 11,
+    "k": 5,
+    "frac": 0.45454545454545453,
+    "markets": [
+      {
+        "conditionId": "0xa04d3f289beb7cfa6da1fa2e6d50a94f48a70f9594d771df1915d7d9afe2274f",
+        "title": "75\u00b0F or below"
+      },
+      {
+        "conditionId": "0x5a0a8a95a925f620970c3951c0c7f0e7e913f4d6bf455bb176e3809395c07c36",
+        "title": "76-77\u00b0F"
+      },
+      {
+        "conditionId": "0x395efa9def61ffb2c6530cec03e75bc449edca338c0b1a7d4a94cd68ce8f3a0a",
+        "title": "78-79\u00b0F"
+      },
+      {
+        "conditionId": "0x941a0a8ff0dc06d4637a854472b00eaacf49baf5648ddbf779661a99b35c01a0",
+        "title": "80-81\u00b0F"
+      },
+      {
+        "conditionId": "0xb15123bd7b0d419027eaf591a2df58aab6e71b8f36b24a896574bd135c8991d9",
+        "title": "82-83\u00b0F"
+      },
+      {
+        "conditionId": "0x139a1cbd931ffdac8f9409b3990fb508534d587aa9d9df4573a215c09e55cab4",
+        "title": "84-85\u00b0F"
+      },
+      {
+        "conditionId": "0xe84f1ec54ff982aa821143b8bc569999a78c10d9ab2b75446a681c4f5cc516da",
+        "title": "86-87\u00b0F"
+      },
+      {
+        "conditionId": "0x4b66e3f54828907f64ef7a74683c91a4610d07b315be28881fc284781e4cca00",
+        "title": "88-89\u00b0F"
+      },
+      {
+        "conditionId": "0x030cb7373d7f5253532b369d631c773bae1001c9b77f44edce9786ac7a87845e",
+        "title": "90-91\u00b0F"
+      },
+      {
+        "conditionId": "0xde2c4a117a312ddc8a7ef0cc05a82a951e97fa59773edc0c6d547dca36e91638",
+        "title": "92-93\u00b0F"
+      },
+      {
+        "conditionId": "0xb6bfce1a4574704ff660170ec5d21ca52f8760daa62a83ffe01951735530409f",
+        "title": "94\u00b0F or higher"
+      }
+    ]
+  },
+  {
+    "event": "highest-temperature-in-houston-on-october-24-2026",
+    "end": "2026-10-24T12:00:00Z",
+    "decision": 1792713600.0,
+    "n": 11,
+    "k": 5,
+    "frac": 0.45454545454545453,
+    "markets": [
+      {
+        "conditionId": "0x28b6aab63bfc245783f08bff391cec646733511d0909c70d94be9633e3e675f1",
+        "title": "75\u00b0F or below"
+      },
+      {
+        "conditionId": "0x4cde32a319a791e4fb04d3fa32e06545e5f3861b67c6d46ebdc3b9ea6bb44a30",
+        "title": "76-77\u00b0F"
+      },
+      {
+        "conditionId": "0x722fdca53cf3e58797905094309797fff05298ab369d1d81903b8c65491b98ac",
+        "title": "78-79\u00b0F"
+      },
+      {
+        "conditionId": "0x57b23f8dff3d4f9807acafa63b86712a952d583d22a546c8875cf0a218c69ddb",
+        "title": "80-81\u00b0F"
+      },
+      {
+        "conditionId": "0xd953424dab5f365b05c010f7773a8295e394c7e66464292719b7351a485a49ce",
+        "title": "82-83\u00b0F"
+      },
+      {
+        "conditionId": "0x13d7ebcf0a1b227b18942bf36bf9b5de0c088d17fbc6d386aeb0161c06e099fb",
+        "title": "84-85\u00b0F"
+      },
+      {
+        "conditionId": "0x15131cf0eb6f0a6ce730408167601c6ff0472eb0923f022b46d66d311b41ac3d",
+        "title": "86-87\u00b0F"
+      },
+      {
+        "conditionId": "0x3c449b188412577744665565edba2f45793ac8c5683d69f203eb2bd4ddfe5553",
+        "title": "88-89\u00b0F"
+      },
+      {
+        "conditionId": "0xe6810a52a38143f80ed19199282cda2e4a5cc6aed44d8c54ec35ecc678578ca5",
+        "title": "90-91\u00b0F"
+      },
+      {
+        "conditionId": "0x2dbb0f4824c0fa1498a60e246653e476534173873cd5b91104b1ffdac7c39596",
+        "title": "92-93\u00b0F"
+      },
+      {
+        "conditionId": "0x1dec3378607ea5b42050ec0793bef944ada235455ef3e49445a2ee67fc9bc4f2",
+        "title": "94\u00b0F or higher"
+      }
+    ]
+  },
+  {
+    "event": "highest-temperature-in-kuala-lumpur-on-october-23-2026",
+    "end": "2026-10-23T12:00:00Z",
+    "decision": 1792627200.0,
+    "n": 11,
+    "k": 5,
+    "frac": 0.45454545454545453,
+    "markets": [
+      {
+        "conditionId": "0xc076c80648982fab4a9720942b9555b005b62eb200c90f1dc90712f10afd229f",
+        "title": "25\u00b0C or below"
+      },
+      {
+        "conditionId": "0x9f1b6a6e2a978f123e27525ad4c6f58713589a9c16bb4398636943521f63782c",
+        "title": "26\u00b0C"
+      },
+      {
+        "conditionId": "0x25f630ad9824932f973bd009cafe5396be3457d2d64d6b79112210554d86bc2c",
+        "title": "27\u00b0C"
+      },
+      {
+        "conditionId": "0x5c2de060c33af9bdd10e308dabb93f936a52731d04073c3f3e6a6e566625478f",
+        "title": "28\u00b0C"
+      },
+      {
+        "conditionId": "0x16750ae2a1d8665fe2b41647f0053bd8f83d8e1d81e5f2ced0039e66b8f80e76",
+        "title": "29\u00b0C"
+      },
+      {
+        "conditionId": "0x18522cbab7037182dd4371e9ab07414c195a43127919d224e7c0e4f21b403a6c",
+        "title": "30\u00b0C"
+      },
+      {
+        "conditionId": "0x9e9f00fc3c69120461d8d54b7c01eddd921a796d382b213ff93dca26a0301aee",
+        "title": "31\u00b0C"
+      },
+      {
+        "conditionId": "0x0c7bdd4b273770a5877042e066dcbc12d67193cf0fe3822d62e1ce05957032cc",
+        "title": "32\u00b0C"
+      },
+      {
+        "conditionId": "0x56f6639f7ddc9163dcc80cbab245c925ca1ac8e582fe9c54d1d3274f16a811bd",
+        "title": "33\u00b0C"
+      },
+      {
+        "conditionId": "0x44a11d04f28d2beaec166a1240870bf312b5193f16af8892d7e5df24711e174f",
+        "title": "34\u00b0C"
+      },
+      {
+        "conditionId": "0x2265e7ec0669a22a2a24479cee32718409a17b73dcd582eb0785b42a8c197883",
+        "title": "35\u00b0C or higher"
+      }
+    ]
+  },
+  {
+    "event": "highest-temperature-in-kuala-lumpur-on-october-24-2026",
+    "end": "2026-10-24T12:00:00Z",
+    "decision": 1792713600.0,
+    "n": 11,
+    "k": 5,
+    "frac": 0.45454545454545453,
+    "markets": [
+      {
+        "conditionId": "0x95aa42342c3e6baf3a703b9aee05789979c3c22dc88e05e04baaa30ea670cea6",
+        "title": "24\u00b0C or below"
+      },
+      {
+        "conditionId": "0x3db9442341245e549f5baa51c65f6e981d3240b33e064cf0f8240d4c5174d9c5",
+        "title": "25\u00b0C"
+      },
+      {
+        "conditionId": "0xe9d8806ecb29f21efd6d450f1eceb8142f31145c8c04df57f456a31527569ba2",
+        "title": "26\u00b0C"
+      },
+      {
+        "conditionId": "0xc04e2de8a35952d52739932384fdec6b3335e633d80de0c9c50a14d68e16f10a",
+        "title": "27\u00b0C"
+      },
+      {
+        "conditionId": "0xfe57ebe104b36dd04a7c389ea80cb45d4c34d3bd172bdd18605ae2a59fd347df",
+        "title": "28\u00b0C"
+      },
+      {
+        "conditionId": "0x10922f2f755be8c9ea46d97c38bfd0ab1c0f80ee8f6eb2428584c56a3ee69a75",
+        "title": "29\u00b0C"
+      },
+      {
+        "conditionId": "0xd96b29ce57d80a72753fd3895ba9d6e33c0d51f9e665444c8a96ce6b89fb3a44",
+        "title": "30\u00b0C"
+      },
+      {
+        "conditionId": "0x1466b5637d9325cca4939aa9f62e83a76fa88e30c29afc4e059cdb39818c3dc6",
+        "title": "31\u00b0C"
+      },
+      {
+        "conditionId": "0x06cb1bb157e00184fc391d0c8a043223fe169b813c113fac760859c3e804f71e",
+        "title": "32\u00b0C"
+      },
+      {
+        "conditionId": "0xb2bef2d283c3f4fb13b9b1d5b8ffb5226932cdd1d790fa719968a7356d232f06",
+        "title": "33\u00b0C"
+      },
+      {
+        "conditionId": "0xd19407f527b43e68a8f548147043791f53f78dfd5d4587469affc2ab9556da4a",
+        "title": "34\u00b0C or higher"
+      }
+    ]
+  },
+  {
+    "event": "highest-temperature-in-lucknow-on-october-24-2026",
+    "end": "2026-10-24T12:00:00Z",
+    "decision": 1792713600.0,
+    "n": 11,
+    "k": 5,
+    "frac": 0.45454545454545453,
+    "markets": [
+      {
+        "conditionId": "0xa4ad8d9d62e534c7ce9d1f19cf76524a1183e031fb50a9e5ae97c26905f4da23",
+        "title": "25\u00b0C or below"
+      },
+      {
+        "conditionId": "0x047d39525eb68f57346d6658b4961bdb4a95786e22e3a70ea15d0087ffb3c9c6",
+        "title": "26\u00b0C"
+      },
+      {
+        "conditionId": "0x8a672bfcb7253c36e392de4d23fa0f26cab16faf620d2913e99223da9ced504e",
+        "title": "27\u00b0C"
+      },
+      {
+        "conditionId": "0x446edc2e03c471628c6ddffaf4270cbeeb65169bf3148e0867e8ea4bac332cea",
+        "title": "28\u00b0C"
+      },
+      {
+        "conditionId": "0xcb5c14a039e93910c27ac76920e20c0c932fb1208a12dc9d356b617b0c0c3a77",
+        "title": "29\u00b0C"
+      },
+      {
+        "conditionId": "0x920f5f53f95b5c95fa179e695c595f90fa4445d0b6e5aef44c36ec8687cd8778",
+        "title": "30\u00b0C"
+      },
+      {
+        "conditionId": "0x3f66029a4260e10718bf15bb5c72dc527342526970e9d3879d281946ab5d2eee",
+        "title": "31\u00b0C"
+      },
+      {
+        "conditionId": "0x2b1c43484d2fbd08bc4ac734c6b41828f08e1db4ff23f5becd3cba5419c575b4",
+        "title": "32\u00b0C"
+      },
+      {
+        "conditionId": "0xcc7952c125f0a578c610427c61df2efeacd97eab77fc96a6bf9a8cc94220bfdc",
+        "title": "33\u00b0C"
+      },
+      {
+        "conditionId": "0x5b1f17b93a6063a702ed094d2250f2c21cfa8ffced224eabca4ac31096c83859",
+        "title": "34\u00b0C"
+      },
+      {
+        "conditionId": "0x432be45b3f4b4aae853ba35532bb4c6c7ea157a93b50aa76db70b50854f724cf",
+        "title": "35\u00b0C or higher"
+      }
+    ]
+  },
+  {
+    "event": "highest-temperature-in-mexico-city-on-october-23-2026",
+    "end": "2026-10-23T12:00:00Z",
+    "decision": 1792627200.0,
+    "n": 11,
+    "k": 5,
+    "frac": 0.45454545454545453,
+    "markets": [
+      {
+        "conditionId": "0x47235ce01be2b50fff4df2530bd40b3a0f03a09e369f96ff3491eeba6c8d9807",
+        "title": "14\u00b0C or below"
+      },
+      {
+        "conditionId": "0xafa1ae255819f68be47001356472331b904b19b84a7c79aa754224a67c36d0de",
+        "title": "15\u00b0C"
+      },
+      {
+        "conditionId": "0x2982fef428184d458b94c0a338b13b1921c58f4549ed64b0fbf955d76d4377b9",
+        "title": "16\u00b0C"
+      },
+      {
+        "conditionId": "0xb312923be8e179c80a6a2246f4d288d97584f057308e5e824d0fdc1d6bccf8bb",
+        "title": "17\u00b0C"
+      },
+      {
+        "conditionId": "0x5d2885390dc125480230a19587f8abaa1615f6d7c41047cb4df5a7409a3b2310",
+        "title": "18\u00b0C"
+      },
+      {
+        "conditionId": "0xc4d313fc85cacfbce5e82522f2539c38b01cc3d1ebbc0f589a9af0c0a8726f4c",
+        "title": "19\u00b0C"
+      },
+      {
+        "conditionId": "0x807f4d4b635df32fab53c86ce699b3759edc65d144bfe14b44b8aa5fcc77131e",
+        "title": "20\u00b0C"
+      },
+      {
+        "conditionId": "0x953ff3253dcc2bad74ed224e5b9d91037d8e0ddb3bb0b4a8f264c3967187bd79",
+        "title": "21\u00b0C"
+      },
+      {
+        "conditionId": "0x47721cc7b713c650b3867a3fab1334e6369dc0040e863786f654ba0fa8b593f0",
+        "title": "22\u00b0C"
+      },
+      {
+        "conditionId": "0x0591387a09bc5f04f02a9cb0c7c607a6deea23265cdff0647f86d53e83051124",
+        "title": "23\u00b0C"
+      },
+      {
+        "conditionId": "0xcbcf39b16d4c3db11205304dd6c68bd1d9eadb4ca4ed60e033b371844d27a2d6",
+        "title": "24\u00b0C or higher"
+      }
+    ]
+  },
+  {
+    "event": "highest-temperature-in-seoul-on-october-23-2026",
+    "end": "2026-10-23T12:00:00Z",
+    "decision": 1792627200.0,
+    "n": 11,
+    "k": 5,
+    "frac": 0.45454545454545453,
+    "markets": [
+      {
+        "conditionId": "0x8a83a4f21bd28495afec173560e0c86576baea5f8bdea470bbc5fe4c6058d745",
+        "title": "13\u00b0C or below"
+      },
+      {
+        "conditionId": "0x582e1a55ba3707862d28624bf232b6e931ebc47620ce7d7d090637d367d61261",
+        "title": "14\u00b0C"
+      },
+      {
+        "conditionId": "0x1d6afcfb52d056984eb711ecc0175f6bf9d335216b71a996ab03d63068fe1717",
+        "title": "15\u00b0C"
+      },
+      {
+        "conditionId": "0x9e70710d427858cbb5cc78960f4a7a9ba02fc277f73c718619ad4ddba94ff4b8",
+        "title": "16\u00b0C"
+      },
+      {
+        "conditionId": "0xb8378f41d54aaa5eeb95b7b977e10e3e59c8f7d81d8d3266025653cac10eef12",
+        "title": "17\u00b0C"
+      },
+      {
+        "conditionId": "0xd141ac5cc20e262772cf9c582250aba4db4e76e6d63380d27fa3b50f9475cf3f",
+        "title": "18\u00b0C"
+      },
+      {
+        "conditionId": "0xe8db588c5a2b2ff095588f20f0741ca7bcd5fb41fd895fe9231ba5a72ad33800",
+        "title": "19\u00b0C"
+      },
+      {
+        "conditionId": "0xf695811365bfc6872f0ad5b57cb0bee3cadd4d75c012c41c0c8364442ab45bb8",
+        "title": "20\u00b0C"
+      },
+      {
+        "conditionId": "0x49b5f63152b4c77e3758ca358af062cad62e53c1e8dbe24201928996dbdd0b24",
+        "title": "21\u00b0C"
+      },
+      {
+        "conditionId": "0x3ebb44b1ed79c7ac947291ff039ea8b9af7f8483c38175947e34fbec1f8c1170",
+        "title": "22\u00b0C"
+      },
+      {
+        "conditionId": "0xf72ec0f65bf7527dd560b7bcd3447473755561c124440123601c10db2c26015a",
+        "title": "23\u00b0C or higher"
+      }
+    ]
+  },
+  {
+    "event": "highest-temperature-in-singapore-on-october-23-2026",
+    "end": "2026-10-23T12:00:00Z",
+    "decision": 1792627200.0,
+    "n": 11,
+    "k": 5,
+    "frac": 0.45454545454545453,
+    "markets": [
+      {
+        "conditionId": "0x9bbf9a8a4492a475608dd089304fbefc54d4afd9e956426baab0b919fc2c0289",
+        "title": "27\u00b0C or below"
+      },
+      {
+        "conditionId": "0x870f38014bb78cbac33c81a483f8339f9f7afcf5e20a1932c75d01013506a564",
+        "title": "28\u00b0C"
+      },
+      {
+        "conditionId": "0x5b0124012c425ee859861ba762d12457311a0e148984babaf63fc0c7d57e5f5e",
+        "title": "29\u00b0C"
+      },
+      {
+        "conditionId": "0xb74887be0ad75921f836017d26ff683bfa6558635917f7affa07cdc4400506b6",
+        "title": "30\u00b0C"
+      },
+      {
+        "conditionId": "0xec21069925e0e60ba4a18c5d3ab4227febd719adb9f8039fc6d4a2d1e9e9e8d2",
+        "title": "31\u00b0C"
+      },
+      {
+        "conditionId": "0x1f555fe31aacd85a2879a4d67432c486087e0dfefcf436b68f34ba8dbe389a63",
+        "title": "32\u00b0C"
+      },
+      {
+        "conditionId": "0x48fb38c5870abf84c23f282ded022464f1c4be4eec1997225ad420ac95ed941f",
+        "title": "33\u00b0C"
+      },
+      {
+        "conditionId": "0x6783f429a74321ca298aa213eb47d48e22432bfdf1127ef77018dfa83ec88b78",
+        "title": "34\u00b0C"
+      },
+      {
+        "conditionId": "0x74a62a529a0061dfdd291eb6c4f8768a35aa8dc316384145f349f200774df3db",
+        "title": "35\u00b0C"
+      },
+      {
+        "conditionId": "0x102f88dd098f1e289737b113da843a4e35cf0f774e0e819c52bada1b113bafba",
+        "title": "36\u00b0C"
+      },
+      {
+        "conditionId": "0xbadafb7ba0464e64a9ff8c680bc8322e59c4048bfc045b582d4f2a9e4282c9ab",
+        "title": "37\u00b0C or higher"
+      }
+    ]
+  },
+  {
+    "event": "highest-temperature-in-toronto-on-october-24-2026",
+    "end": "2026-10-24T12:00:00Z",
+    "decision": 1792713600.0,
+    "n": 11,
+    "k": 5,
+    "frac": 0.45454545454545453,
+    "markets": [
+      {
+        "conditionId": "0xb8c62babd4708a0433b0d75e42c359b7091d1819578ba1115b3be44f77babff2",
+        "title": "9\u00b0C or below"
+      },
+      {
+        "conditionId": "0x781b37c6de2d88538f5667f6d4ae893824f0a37956c26f7c2724464600819023",
+        "title": "10\u00b0C"
+      },
+      {
+        "conditionId": "0xa4cf47922705642ca1baea3d1044c3c1537d8e06d9a88ed091813ae8dc09e3c1",
+        "title": "11\u00b0C"
+      },
+      {
+        "conditionId": "0x2e40a58418207220f18e5ccbe9b546844bb21b1c3f42ee2d0bb6e8d7924e8a02",
+        "title": "12\u00b0C"
+      },
+      {
+        "conditionId": "0x466c133498eb834f5541e72bb9880cde6a1cd216e2f86c209f6df6172ce70da7",
+        "title": "13\u00b0C"
+      },
+      {
+        "conditionId": "0x7621bd031d4bc0fcb62a109ed4896ac451cec16e8c47997efd3605661578f05f",
+        "title": "14\u00b0C"
+      },
+      {
+        "conditionId": "0xcec851d93d6ce34f7caac3a23e26deb5898a78c567320ce9a33b96e1c62fab67",
+        "title": "15\u00b0C"
+      },
+      {
+        "conditionId": "0x2b5cddd297dd1587bd65e72fd107b7fb5e2a7c4268fd4a75357a7fe03b2b3b5a",
+        "title": "16\u00b0C"
+      },
+      {
+        "conditionId": "0xaf2dc512b36fc8ce6b9404f05d087b999a9851bdfff8ef8ad11ef8bcc7f92fac",
+        "title": "17\u00b0C"
+      },
+      {
+        "conditionId": "0xc780b24a102774646c0acf1d09230c60f6206e906983db80d254ba2f6dac5029",
+        "title": "18\u00b0C"
+      },
+      {
+        "conditionId": "0xd2b4e12e796a0a4164d856b7e38b424bc29e3b407236fcc6a7e221cd53e57680",
+        "title": "19\u00b0C or higher"
+      }
+    ]
+  },
+  {
+    "event": "highest-temperature-in-cape-town-on-october-23-2026",
+    "end": "2026-10-23T12:00:00Z",
+    "decision": 1792627200.0,
+    "n": 11,
+    "k": 4,
+    "frac": 0.36363636363636365,
+    "markets": [
+      {
+        "conditionId": "0xeb20c26455beb1eb9332e9148fd37db1e0b21ef25043e905433d32c8fe70d95b",
+        "title": "17\u00b0C or below"
+      },
+      {
+        "conditionId": "0xfe1750d0ff3edf36a79e5c2cb661fc4ac1c37bf66fc275462c97516907711b8f",
+        "title": "18\u00b0C"
+      },
+      {
+        "conditionId": "0xaccd4c8e9f65997210aeaba1ce2ffc633e1974629697a7e1296963a836d59b6f",
+        "title": "19\u00b0C"
+      },
+      {
+        "conditionId": "0x625db8d597f8e202825492028574310e1d9bc0e2a010a2d2ba739d5e9dbd048e",
+        "title": "20\u00b0C"
+      },
+      {
+        "conditionId": "0xd430d0a91a6493f0091463a38efb17915ba20a399462581f7abe9d1b7e7e368c",
+        "title": "21\u00b0C"
+      },
+      {
+        "conditionId": "0xb66eecb32445cd8ca918358124ad9224c2bd10d136398bc9569b6f3a5a6f1d59",
+        "title": "22\u00b0C"
+      },
+      {
+        "conditionId": "0x92834bf50c94b63d8cd752b89e2586a1f46f3a228c67930080c158b03a0e12f5",
+        "title": "23\u00b0C"
+      },
+      {
+        "conditionId": "0x3904b3ef490111cabe613088dfb5913853d8900eab8ef04aa25bdf54f6f04e53",
+        "title": "24\u00b0C"
+      },
+      {
+        "conditionId": "0xd373392dcb8641811251cccad8db503ea5a2c26ddf41d6afed22b58e96c7aaff",
+        "title": "25\u00b0C"
+      },
+      {
+        "conditionId": "0x480a22f41a849b1f560f0a1b13be91a21acca213a4485fbffbafb964e65ee385",
+        "title": "26\u00b0C"
+      },
+      {
+        "conditionId": "0xc181a816ca98f77427cbf4fa52308c33086614df06f4c2d7a6f8d1b0a1191891",
+        "title": "27\u00b0C or higher"
+      }
+    ]
+  },
+  {
+    "event": "highest-temperature-in-chongqing-on-october-23-2026",
+    "end": "2026-10-23T12:00:00Z",
+    "decision": 1792627200.0,
+    "n": 11,
+    "k": 4,
+    "frac": 0.36363636363636365,
+    "markets": [
+      {
+        "conditionId": "0xa91b30ce0de75163471a91504eb154d7175a90236351cee1ce4a3bbda930f0ba",
+        "title": "15\u00b0C or below"
+      },
+      {
+        "conditionId": "0xcd415733569da5f5f3f7f1d94bbf277926184c67d876d57e9e19072194881bc1",
+        "title": "16\u00b0C"
+      },
+      {
+        "conditionId": "0xab293ec7c186ea4865879012a7d8e26f9fcc96e64bd4d825b1acee7686475b76",
+        "title": "17\u00b0C"
+      },
+      {
+        "conditionId": "0xc16b4daf2752ec9d24c46d6ebe2aa5f2158806fbb66117b4144dbae43483106e",
+        "title": "18\u00b0C"
+      },
+      {
+        "conditionId": "0xb880d091daadb5cb0c1532e01a2a3d77c7e81057cb29b44dd8d3771b1b871b7e",
+        "title": "19\u00b0C"
+      },
+      {
+        "conditionId": "0x1b21ee62af2dccc944c289f7f208239592baafb1250e4c43005bdbca72cb1ffa",
+        "title": "20\u00b0C"
+      },
+      {
+        "conditionId": "0xb9744146240bb97805c79979441f0e1fda4a4c3bb04b57ed9b857e1b1bb6ca3f",
+        "title": "21\u00b0C"
+      },
+      {
+        "conditionId": "0x833b59151c014924d169a84521716325e76d73007e75756b595c85409816ceb5",
+        "title": "22\u00b0C"
+      },
+      {
+        "conditionId": "0x5519dd08841c509d4064a439827ca860a7f10ecce6f1161a7583805581e926de",
+        "title": "23\u00b0C"
+      },
+      {
+        "conditionId": "0xe63ef8cbfdadcf90ee18e404684ce6b121ef687b10d04a09bd6b0812b6293a07",
+        "title": "24\u00b0C"
+      },
+      {
+        "conditionId": "0x5ab93ba4f8090c54e6fa70bb6a65308b5bfb4577743bf61b1f43706d696fab88",
+        "title": "25\u00b0C or higher"
+      }
+    ]
+  },
+  {
+    "event": "highest-temperature-in-dallas-on-october-23-2026",
+    "end": "2026-10-23T12:00:00Z",
+    "decision": 1792627200.0,
+    "n": 11,
+    "k": 4,
+    "frac": 0.36363636363636365,
+    "markets": [
+      {
+        "conditionId": "0xffd7bb131b5266dbdcdae53cdf8835fb2991a64a5b69af127bd552395192340f",
+        "title": "73\u00b0F or below"
+      },
+      {
+        "conditionId": "0x74e3b7d871f9dc1b5a3aafbefcf5ab6bb5fd5fec4af4a4a74e56eb166faa36ac",
+        "title": "74-75\u00b0F"
+      },
+      {
+        "conditionId": "0x0704a98c4b277fcf6ff4cb5fa237ccad83c06663eb9572ac861559ec27805044",
+        "title": "76-77\u00b0F"
+      },
+      {
+        "conditionId": "0x965d21d7a72877346d7c42f55db04fb18390839bf0502bb2e6cd4f3b02c6365f",
+        "title": "78-79\u00b0F"
+      },
+      {
+        "conditionId": "0xb55c9d3c7cb9cd8ca7d280d590b55a7e93c7b3665f47d502c53e6437bb0ba579",
+        "title": "80-81\u00b0F"
+      },
+      {
+        "conditionId": "0xfe47849b9db3d27d024332090b25d219ef617f693f593795b677d7d7fe550265",
+        "title": "82-83\u00b0F"
+      },
+      {
+        "conditionId": "0x820001d15deab8a15a4619d2b0e63c09bffcea2545e7843ca36b03d8e41ff033",
+        "title": "84-85\u00b0F"
+      },
+      {
+        "conditionId": "0xb0abf15b2f00390e197e1cc8fa6a655f69fadbda2ea0d0afe553d2e18a143d1e",
+        "title": "86-87\u00b0F"
+      },
+      {
+        "conditionId": "0xf0e09e8d60ff8a14e1c99c9b9152bdd1d97808ef055a8d3d25ec59bf95ce7fca",
+        "title": "88-89\u00b0F"
+      },
+      {
+        "conditionId": "0x6e1697434cddec8ff653f79a39adeeca156a8eeb952c9cc67a3090bdf019157c",
+        "title": "90-91\u00b0F"
+      },
+      {
+        "conditionId": "0x7ae9e7fca4d4dbd127cf0900bf95ae852e7ecea591584320a5ce50761903bff7",
+        "title": "92\u00b0F or higher"
+      }
+    ]
+  },
+  {
+    "event": "highest-temperature-in-istanbul-on-october-23-2026",
+    "end": "2026-10-23T12:00:00Z",
+    "decision": 1792627200.0,
+    "n": 11,
+    "k": 4,
+    "frac": 0.36363636363636365,
+    "markets": [
+      {
+        "conditionId": "0xdcc27a70f9951746b5cc7eb2d8e273751e696fc6099073633f8717c5e30fc334",
+        "title": "13\u00b0C or below"
+      },
+      {
+        "conditionId": "0x4d5f9bb8eef79618ea1c800a148a052c2fa32469d1073851553cfb678d907a2b",
+        "title": "14\u00b0C"
+      },
+      {
+        "conditionId": "0xa31594d5b9d0834a9b82b9ce8632d9928b5b418cf7b78821fa2e1e4be792e401",
+        "title": "15\u00b0C"
+      },
+      {
+        "conditionId": "0x9479dada882d9b2016b5ea9a4eff4859e96c2ed5028c03e800cf9034b4411a88",
+        "title": "16\u00b0C"
+      },
+      {
+        "conditionId": "0x74561fedf6de8f0dcb60b3e2bd6e024ee1fc6b5c46cee4acb946beb544d3d175",
+        "title": "17\u00b0C"
+      },
+      {
+        "conditionId": "0xc44d6c809d9cdcc1ebca8585054f5bed374f32725ce0b0d9b3417ec168fbca33",
+        "title": "18\u00b0C"
+      },
+      {
+        "conditionId": "0x0073800c01752a3556c80f685e2e097274b65898fd423839c1017526ecf46271",
+        "title": "19\u00b0C"
+      },
+      {
+        "conditionId": "0x765c2f1e71ea7538cc1997eaf99e867be5dc1b1c473633840cf12728d519ec83",
+        "title": "20\u00b0C"
+      },
+      {
+        "conditionId": "0x83321002db066cbc6d560ac83168e3ac32bb101b05f366c3c535cb54a8aee4cd",
+        "title": "21\u00b0C"
+      },
+      {
+        "conditionId": "0x82f3a52ca2a2e490a1db8a5d35cde815924f9883d9bff892e8cda90a5dc3281d",
+        "title": "22\u00b0C"
+      },
+      {
+        "conditionId": "0xd96c148fa6d71da5ccf920b83e53cc0e422fb2f01fa7faefbc0a9126216f1083",
+        "title": "23\u00b0C or higher"
+      }
+    ]
+  },
+  {
+    "event": "highest-temperature-in-jeddah-on-october-23-2026",
+    "end": "2026-10-23T12:00:00Z",
+    "decision": 1792627200.0,
+    "n": 11,
+    "k": 4,
+    "frac": 0.36363636363636365,
+    "markets": [
+      {
+        "conditionId": "0x30c3e8d60a51bfd82b8d2761a68c3ea672183f97fa7be6bebab5e0a6c6aa31f8",
+        "title": "28\u00b0C or below"
+      },
+      {
+        "conditionId": "0xb6572a19748bc1d9c9c6ed32122bb09428b588dc6f6bb5992eff01184091d2a1",
+        "title": "29\u00b0C"
+      },
+      {
+        "conditionId": "0x58bec59723be55ec916bd51f35583b55212de0b7bc3f23b6c22a2575a8d01aa5",
+        "title": "30\u00b0C"
+      },
+      {
+        "conditionId": "0xdcda4c7b495622ed98b509ccd7ce4e51f02656dc2e806a23c89e86ad29ef4894",
+        "title": "31\u00b0C"
+      },
+      {
+        "conditionId": "0xfd06b7a3c6935259efa418aeacda67efdd94810b03cc9433ceb3c840818d4a8c",
+        "title": "32\u00b0C"
+      },
+      {
+        "conditionId": "0x3d82391999c98214d5d3eb308b14fd8007fa42f4ceef8c8bd30ae3eb9739d85f",
+        "title": "33\u00b0C"
+      },
+      {
+        "conditionId": "0x55f184508fedd8f9cfd05a2bb2400f1ee6739fc702a3dc40ef03064832372096",
+        "title": "34\u00b0C"
+      },
+      {
+        "conditionId": "0xb8faf1082db2f898f076c70ef7c7b8ce47f07674f7bc4b34a6c83fa906cc9a68",
+        "title": "35\u00b0C"
+      },
+      {
+        "conditionId": "0x0e60f0b1dfbe99da1680f65cf22b49bb57e9d309861b1978e7c43e67ca6f98c3",
+        "title": "36\u00b0C"
+      },
+      {
+        "conditionId": "0x6612b95a7e8bd3ce4b7ff5e35e57ea4b32358b05b289b18e4024a7f4be26db32",
+        "title": "37\u00b0C"
+      },
+      {
+        "conditionId": "0x50562b6e23a8828641dd22fb9ef9bb6a3f424219f778b67514507de2a8ac4a10",
+        "title": "38\u00b0C or higher"
+      }
+    ]
+  },
+  {
+    "event": "highest-temperature-in-karachi-on-october-23-2026",
+    "end": "2026-10-23T12:00:00Z",
+    "decision": 1792627200.0,
+    "n": 11,
+    "k": 4,
+    "frac": 0.36363636363636365,
+    "markets": [
+      {
+        "conditionId": "0xbf1128014f8e0da6ceea1ebbdef814261292a3cf0d39df02e15e17a2cc2b24fd",
+        "title": "28\u00b0C or below"
+      },
+      {
+        "conditionId": "0xb125028ad585c209c6501518aa53661b186be86fcd274b6ab74e587cc17a9246",
+        "title": "29\u00b0C"
+      },
+      {
+        "conditionId": "0xc914ad1cd079b8d430699f40303c99b644935a3bf7559d2713854d5283922f98",
+        "title": "30\u00b0C"
+      },
+      {
+        "conditionId": "0x6ae5ec8453cd620c20edcabcac24e3a9b795f2a902e378249b022c9ca76b400b",
+        "title": "31\u00b0C"
+      },
+      {
+        "conditionId": "0x06a607417ae431c02285ea4851541a9203728bf3a1c112e9ebb904ddfc259fc0",
+        "title": "32\u00b0C"
+      },
+      {
+        "conditionId": "0xd6c0b9568032864e34817ac6dc12ebd10ce75620da5f780896814d7bc5ccac32",
+        "title": "33\u00b0C"
+      },
+      {
+        "conditionId": "0x899a32c89537a549e74f4df2ec79d3bfc0303023fe7bb39e755a8206999eea64",
+        "title": "34\u00b0C"
+      },
+      {
+        "conditionId": "0xb0cd79a6e68d54b91c70862e6cb8361adac7261c62b390f3706a7a3438be543e",
+        "title": "35\u00b0C"
+      },
+      {
+        "conditionId": "0xee9900c7ca8462bf3fa73d741394b5bafce41a503de0ac0849124873800ce8b5",
+        "title": "36\u00b0C"
+      },
+      {
+        "conditionId": "0xa9c30cd91ad87ff439a35146374e0b3768c0f58f3a3076cc4c76877cafd357e1",
+        "title": "37\u00b0C"
+      },
+      {
+        "conditionId": "0x9719b0f7b5bd498869e8db58652ebaa6f7727ff6fffbe8e1ec9773a10259fc93",
+        "title": "38\u00b0C or higher"
+      }
+    ]
+  },
+  {
+    "event": "highest-temperature-in-toronto-on-october-23-2026",
+    "end": "2026-10-23T12:00:00Z",
+    "decision": 1792627200.0,
+    "n": 11,
+    "k": 4,
+    "frac": 0.36363636363636365,
+    "markets": [
+      {
+        "conditionId": "0x70f76f82fb58fa783298337d57e0d02f005e7347671744aae77077ca77c6c5f8",
+        "title": "7\u00b0C or below"
+      },
+      {
+        "conditionId": "0x9ddb4201e6adf73c82970277941b071f2e4375d2f623629429d16a2274f434df",
+        "title": "8\u00b0C"
+      },
+      {
+        "conditionId": "0x7ba0bc1f1174d33ab1bd79777ed88bf9090280f2122d3328d5c4f109b368da27",
+        "title": "9\u00b0C"
+      },
+      {
+        "conditionId": "0xeaf9c47dbf168554f7e84836516c6db9428698aa1bda3bd0eb84fa983a305c45",
+        "title": "10\u00b0C"
+      },
+      {
+        "conditionId": "0x2513ffa5bf4327e24cda6e9eaece6729e1a1ba7eb0c3a1f33aca7ca63d58cffa",
+        "title": "11\u00b0C"
+      },
+      {
+        "conditionId": "0x999b92b57242b6df45b6780075b6867d95042c632c284f02de16aa81ae41505e",
+        "title": "12\u00b0C"
+      },
+      {
+        "conditionId": "0x130f9e7f2bf1dbbe4fe22e5ab32ec7cbe984e9168d75768f9c0de0ad6ebe31c0",
+        "title": "13\u00b0C"
+      },
+      {
+        "conditionId": "0x80426d657d14f4c2315e35851a8f9e219201141c5575ce51490aae03c72dbca2",
+        "title": "14\u00b0C"
+      },
+      {
+        "conditionId": "0xf1f29c481f6cd0b6102d22dee9041c68fec51d8a5e88877c112915a1fb2b3cde",
+        "title": "15\u00b0C"
+      },
+      {
+        "conditionId": "0x80407dc5aca2aa363c6b9610d3b7d221e83506568b1ac3223268cad2553ac2d7",
+        "title": "16\u00b0C"
+      },
+      {
+        "conditionId": "0x5e4e72e51f2994604c8b90fce4c921ca9844684b4c0f1adc27a752b1a0723591",
+        "title": "17\u00b0C or higher"
+      }
+    ]
+  },
+  {
+    "event": "highest-temperature-in-wuhan-on-october-23-2026",
+    "end": "2026-10-23T12:00:00Z",
+    "decision": 1792627200.0,
+    "n": 11,
+    "k": 4,
+    "frac": 0.36363636363636365,
+    "markets": [
+      {
+        "conditionId": "0x31ccefbdd69994ea20461161fe662c69d2c247781cc73b104751ba802822e849",
+        "title": "17\u00b0C or below"
+      },
+      {
+        "conditionId": "0x90d7518085d2115837ea67e3b689d578eef9bc8899c3373ee2f2966a7afa712a",
+        "title": "18\u00b0C"
+      },
+      {
+        "conditionId": "0x8dd0871602cdf9762f6b32fb0be9e42070bf16c531557e3c60ce6c9324e7580a",
+        "title": "19\u00b0C"
+      },
+      {
+        "conditionId": "0xb0be8df067da5a55f14721c19d227e2efa9f7d2a8ba2854b0534143d3f400f66",
+        "title": "20\u00b0C"
+      },
+      {
+        "conditionId": "0x68c354d05d9bcd7e09c68757695bdf9af20a72fb3dec9487622a94303d3e2cf7",
+        "title": "21\u00b0C"
+      },
+      {
+        "conditionId": "0x463b885ab4f35f5cae5303ded67adda05e85d1e4f279c7b3317f5737900067f6",
+        "title": "22\u00b0C"
+      },
+      {
+        "conditionId": "0x4b67f459f9e01fcb708c8ef1e2a2d2e2ae654ea6bbedd63dc56cf608f8af06c5",
+        "title": "23\u00b0C"
+      },
+      {
+        "conditionId": "0x8c438fabf992e78a57a51bebc38f8d1a4b1e0cda52e32e3d66ccf37a87622846",
+        "title": "24\u00b0C"
+      },
+      {
+        "conditionId": "0xfcd46b8d61ca36f8c8ee57ba4d4c322ae964418ddc07fe12d75042752920bcf5",
+        "title": "25\u00b0C"
+      },
+      {
+        "conditionId": "0x287f62fe4caa30fe93418e1a850b780d0c5ce4305e317b17ac8eb3a1cb87a1a1",
+        "title": "26\u00b0C"
+      },
+      {
+        "conditionId": "0x95dbf81b85755dde734fd3ff0b41265afa11ad6f1cbeaa1f4f898e88eed6de79",
+        "title": "27\u00b0C or higher"
+      }
+    ]
+  },
+  {
+    "event": "highest-temperature-in-chengdu-on-october-23-2026",
+    "end": "2026-10-23T12:00:00Z",
+    "decision": 1792627200.0,
+    "n": 11,
+    "k": 3,
+    "frac": 0.2727272727272727,
+    "markets": [
+      {
+        "conditionId": "0x20f50a2149c95178a6a315cbf3b37d99285672a2df7d405c104631b6df46de78",
+        "title": "16\u00b0C or below"
+      },
+      {
+        "conditionId": "0xac780fd10ae5cb641276402613cda185da425e9d961f8e9f1073985f7ee31611",
+        "title": "17\u00b0C"
+      },
+      {
+        "conditionId": "0xcef5b747888369e440fedf6fe314c85b9aad0c645e2442e2583cf2ca9a9f6884",
+        "title": "18\u00b0C"
+      },
+      {
+        "conditionId": "0xf6ac1d13cd47a4814c1ce4ba76e87fedd2859c28184832544367df466a8ea2ba",
+        "title": "19\u00b0C"
+      },
+      {
+        "conditionId": "0x8645b0b986eb15327acd616b30742a38d2a51175d06f2c5e372ac7d1cc19cbfc",
+        "title": "20\u00b0C"
+      },
+      {
+        "conditionId": "0x4a6ecb8a4c10469594f35c39877981ff46fb15a2dbe135d7b3ca629918b64c6c",
+        "title": "21\u00b0C"
+      },
+      {
+        "conditionId": "0xde2571dfe35d6fa45eaa35bb80080653b07b457d03fa63e3b4b962ce2707e289",
+        "title": "22\u00b0C"
+      },
+      {
+        "conditionId": "0xbf6b00f68fc4ce2a72c5dac1320c3fa83847c9ec2946d39c7d73bced4cb4e3ff",
+        "title": "23\u00b0C"
+      },
+      {
+        "conditionId": "0x219bdb3a6c8a2044c0ca723bb50af330b62673b7702975298734f703e8e2b7f3",
+        "title": "24\u00b0C"
+      },
+      {
+        "conditionId": "0xe97ff79e51be37398554897ee03af507236a8468874907aba8273c00d712f590",
+        "title": "25\u00b0C"
+      },
+      {
+        "conditionId": "0x536f87cef3dd6b298f1ec38736bb9120cbd14339a731ba303d00fd9bb65a5ba4",
+        "title": "26\u00b0C or higher"
+      }
+    ]
+  },
+  {
+    "event": "highest-temperature-in-denver-on-october-23-2026",
+    "end": "2026-10-23T12:00:00Z",
+    "decision": 1792627200.0,
+    "n": 11,
+    "k": 3,
+    "frac": 0.2727272727272727,
+    "markets": [
+      {
+        "conditionId": "0xaa01504087827d5b91d0a75900562bb3ea083df6b62fd860fb9aca04349b175c",
+        "title": "71\u00b0F or below"
+      },
+      {
+        "conditionId": "0x9d75f36a56bb7eab73d25fa3bc7cd8a8c561fd3f242de43f454e7ff7321ee65c",
+        "title": "72-73\u00b0F"
+      },
+      {
+        "conditionId": "0xf9018c2b20ca81e57837ce44053993d275dd2fd48fd74af5052b8a7ea88ae145",
+        "title": "74-75\u00b0F"
+      },
+      {
+        "conditionId": "0xa4347733718d68505140c8d5b5e37908a4dc01eac9a8e4c29c1552b48c4fc17c",
+        "title": "76-77\u00b0F"
+      },
+      {
+        "conditionId": "0x327029494c22c9b085944f61e52923e29f1db3cafde54a655ed0eca7b51b8a2d",
+        "title": "78-79\u00b0F"
+      },
+      {
+        "conditionId": "0x5dc9b70dc0f31340c6398addb2012108faa4f583a6e81848f25dc179a267c4bc",
+        "title": "80-81\u00b0F"
+      },
+      {
+        "conditionId": "0x40c9bec075fddec44b07c010cef565ef55cb949e9f9612b9d15c207a5f36d47e",
+        "title": "82-83\u00b0F"
+      },
+      {
+        "conditionId": "0x1d89ccea12974aeed5850ff258703b29687feba6205104ec78bec460cf4696db",
+        "title": "84-85\u00b0F"
+      },
+      {
+        "conditionId": "0xbd03f374c521a08ca0c6238c7d7b186d08c6d543fde54a6c6e56e5f2f5955264",
+        "title": "86-87\u00b0F"
+      },
+      {
+        "conditionId": "0x12ff370fbb4863ae21d892434c1c0fbb4b3339ceca04bf3b8781f3be6f240b45",
+        "title": "88-89\u00b0F"
+      },
+      {
+        "conditionId": "0x68224984a92b0519d244d27282bf80579bedd00234ec8c9dbee21ec431f7fee3",
+        "title": "90\u00b0F or higher"
+      }
+    ]
+  },
+  {
+    "event": "highest-temperature-in-lucknow-on-october-23-2026",
+    "end": "2026-10-23T12:00:00Z",
+    "decision": 1792627200.0,
+    "n": 11,
+    "k": 3,
+    "frac": 0.2727272727272727,
+    "markets": [
+      {
+        "conditionId": "0x820af349295b753b52ff81dd3775561020dc3d4d4ae94e1217aa5f558591f32f",
+        "title": "26\u00b0C or below"
+      },
+      {
+        "conditionId": "0x7ed01939d94e8b322ad4cdba083c8b10cba24325a9ab3444b9eac03c980bac70",
+        "title": "27\u00b0C"
+      },
+      {
+        "conditionId": "0x8f1a475bd988295791d674f16ff0caf77074af3f9c06d802b9fe9495ddba372a",
+        "title": "28\u00b0C"
+      },
+      {
+        "conditionId": "0xe2dffbeb6a49b6086c7e3986b1da170c60e756f3f345df6fc2e56106eda9af4b",
+        "title": "29\u00b0C"
+      },
+      {
+        "conditionId": "0xa9e6fa109576d05c931c1fbef37e03ad1c6fc4844b5c96ed71907c23697e39f4",
+        "title": "30\u00b0C"
+      },
+      {
+        "conditionId": "0x2b5302f9ef7b232ff3afb6e482ce6551620d04015e7bf008a1b804a1b2c6f4cd",
+        "title": "31\u00b0C"
+      },
+      {
+        "conditionId": "0x117f0618fa689afb4d638ef63db031c16ae6bbf89f858072b7c09ed8f27435ae",
+        "title": "32\u00b0C"
+      },
+      {
+        "conditionId": "0x01d919932ff64bcf3f82b7c10672bc1f0659987501b593aad1fe2be4f57f5586",
+        "title": "33\u00b0C"
+      },
+      {
+        "conditionId": "0xff9e6a101275ebc04ee6de70e0a4ebfa803d4027cde6588db37f80f1094b87d7",
+        "title": "34\u00b0C"
+      },
+      {
+        "conditionId": "0xb45bc1fbf5c88a3f108fcd4ee23e3ebf1140279a2bdb631209ebb88dd64f0131",
+        "title": "35\u00b0C"
+      },
+      {
+        "conditionId": "0x0d7a2a597ee8fdfffc305fbfb5511302244d375b0d1d1a05004e7a098fdbea55",
+        "title": "36\u00b0C or higher"
+      }
+    ]
+  },
+  {
+    "event": "highest-temperature-in-sao-paulo-on-october-23-2026",
+    "end": "2026-10-23T12:00:00Z",
+    "decision": 1792627200.0,
+    "n": 11,
+    "k": 3,
+    "frac": 0.2727272727272727,
+    "markets": [
+      {
+        "conditionId": "0xa386362b79ae758ed822679ac56face54a57c2951e8ab15b11d358900c964de5",
+        "title": "17\u00b0C or below"
+      },
+      {
+        "conditionId": "0xb6b7bb4694c0bc2e688e224e94aa0dfc10a9b37b954b1fab7e0f25670e251660",
+        "title": "18\u00b0C"
+      },
+      {
+        "conditionId": "0x09db54f5c1da6b18a54e3b455c99f2a4399949d21d144027bded53b0f3172bcb",
+        "title": "19\u00b0C"
+      },
+      {
+        "conditionId": "0x6c98eb957994a022b2c34a06f2913e4d9da5f40632100cd4a677af2a40108226",
+        "title": "20\u00b0C"
+      },
+      {
+        "conditionId": "0xdf50bf0d2bc76d6ab99c4036d55f3980a317822248af7af7c764a6e89b87f76e",
+        "title": "21\u00b0C"
+      },
+      {
+        "conditionId": "0x8891d3c30e5195a84a844a33b8955a5e25f45f48ca58bbec9006f69235bd2ab3",
+        "title": "22\u00b0C"
+      },
+      {
+        "conditionId": "0xfe7ba3341668e37bcf74fe1e0578bdaa0c6b76a68b62ee3d08871b2820045659",
+        "title": "23\u00b0C"
+      },
+      {
+        "conditionId": "0x5de2cf8fa010f79b0dbadd2400b3dbb65a8459a632f382fdd1ee200a67f9d3ba",
+        "title": "24\u00b0C"
+      },
+      {
+        "conditionId": "0x92e3176d9af6083bb6e636c13cc9030e073c21cb69eb93d92659af36a92e02da",
+        "title": "25\u00b0C"
+      },
+      {
+        "conditionId": "0x02f4bb80f79708a5d06268f1d60b4dcf07efc71b0841fd7d6c165ecf9f8596cf",
+        "title": "26\u00b0C"
+      },
+      {
+        "conditionId": "0x51302cddcacf68f4a52f4e79d6338b53e7fc438ba294ef47ed5eaf8facb69394",
+        "title": "27\u00b0C or higher"
+      }
+    ]
+  },
+  {
+    "event": "highest-temperature-in-seattle-on-october-23-2026",
+    "end": "2026-10-23T12:00:00Z",
+    "decision": 1792627200.0,
+    "n": 11,
+    "k": 3,
+    "frac": 0.2727272727272727,
+    "markets": [
+      {
+        "conditionId": "0x881851b2b3edf22ac53d99e8ba21b548474cc5c8de44224f882e789ce3020993",
+        "title": "47\u00b0F or below"
+      },
+      {
+        "conditionId": "0xdaaddc11263d6e5adb704c54a1cccd38b442c94804660dc3fabf122303a6cc0d",
+        "title": "48-49\u00b0F"
+      },
+      {
+        "conditionId": "0x7bed8200f115e3feec77250274a10ee3c579dff71b90914c3142a65d69a32dad",
+        "title": "50-51\u00b0F"
+      },
+      {
+        "conditionId": "0x18f499c27a1f568efee723bfd26d5f64abfc26acca32d3acc044f7ac878a47d1",
+        "title": "52-53\u00b0F"
+      },
+      {
+        "conditionId": "0x80847d6fe798a5b45bc685b07a6bc0315b0997aceb33cd2e3368bab1b849751d",
+        "title": "54-55\u00b0F"
+      },
+      {
+        "conditionId": "0xb3340d098a7e42719fe447e2988e850e401437a02a041c1bcb1ec8e0932c97cb",
+        "title": "56-57\u00b0F"
+      },
+      {
+        "conditionId": "0x769991a15d845e97064c95878556a40960ba90872dd5f4ff4f566939e352094f",
+        "title": "58-59\u00b0F"
+      },
+      {
+        "conditionId": "0x64cf8ef06c79658ab4608790a7690f63d8b00373db75b0582c2cdc9a87b3e0fa",
+        "title": "60-61\u00b0F"
+      },
+      {
+        "conditionId": "0x373f41dc0c1eaa9b5c36131dce00415b02b31cf99d89469e488cde8f14b573db",
+        "title": "62-63\u00b0F"
+      },
+      {
+        "conditionId": "0x93515992e1cec34f792949989e1139c7bd7b6f6c809e8183214d3fee8d630502",
+        "title": "64-65\u00b0F"
+      },
+      {
+        "conditionId": "0xd8177311ded9968bbaefc4ede81ab41167f5d5e766c89a5824b16e30ceec4ae2",
+        "title": "66\u00b0F or higher"
+      }
+    ]
+  },
+  {
+    "event": "highest-temperature-in-austin-on-october-23-2026",
+    "end": "2026-10-23T12:00:00Z",
+    "decision": 1792627200.0,
+    "n": 11,
+    "k": 2,
+    "frac": 0.18181818181818182,
+    "markets": [
+      {
+        "conditionId": "0x0f420d06d5a0234180aaba08895bb9db47f4f475ccfc0a9912dac36ad1c20a7f",
+        "title": "75\u00b0F or below"
+      },
+      {
+        "conditionId": "0xf846f0af21f4196c1f83bc1070054401b467248b05c21763511da2ad61d702aa",
+        "title": "76-77\u00b0F"
+      },
+      {
+        "conditionId": "0x1172f26c050bfbe39fc412ad3449ec735cc5eccead6137344da80cc9d2019cc8",
+        "title": "78-79\u00b0F"
+      },
+      {
+        "conditionId": "0x072e713f66b7b572fb6630549bccca21d6b27ce086e1a4a20b603f5d9a79a65b",
+        "title": "80-81\u00b0F"
+      },
+      {
+        "conditionId": "0x506ab8b6986fdd663c794d167c19ac909b6cf4828193d26249fd278cfad4c086",
+        "title": "82-83\u00b0F"
+      },
+      {
+        "conditionId": "0x4a2925f3d430c7d995a09ef9aeee657f2889b7dc168a982bb47b2c0fb9f32b2e",
+        "title": "84-85\u00b0F"
+      },
+      {
+        "conditionId": "0x1f18f120c9a309b1c3f74b8fbd2f54492d06761656204f46e7103c2648642506",
+        "title": "86-87\u00b0F"
+      },
+      {
+        "conditionId": "0xfdb7965b95c22fb5eee7ea9af0e5fb5959ae3b5e00da35f4b3aa573a965892cf",
+        "title": "88-89\u00b0F"
+      },
+      {
+        "conditionId": "0xde3403703ab3fd4bb1cd445dbb45c54fd7671011ae5acf94b17d27e60c812588",
+        "title": "90-91\u00b0F"
+      },
+      {
+        "conditionId": "0x360f1b32bfabe5f187bda3ad504f26d55571054252d96d8897d03604b558fa98",
+        "title": "92-93\u00b0F"
+      },
+      {
+        "conditionId": "0x815d787fb7277f293e7ad5c2870ff81ca2fae34ed801d3616e502f668eb4e2ff",
+        "title": "94\u00b0F or higher"
+      }
+    ]
+  },
+  {
+    "event": "highest-temperature-in-buenos-aires-on-october-23-2026",
+    "end": "2026-10-23T12:00:00Z",
+    "decision": 1792627200.0,
+    "n": 11,
+    "k": 2,
+    "frac": 0.18181818181818182,
+    "markets": [
+      {
+        "conditionId": "0xfb93323fc904549cd41727ed49c100e00dff19d91b244a36ca8fef0d2bd9280b",
+        "title": "15\u00b0C or below"
+      },
+      {
+        "conditionId": "0x084a02c1b0c3bdc4ea0e20070402005b7725983eec37ba280cc3b498b74d2411",
+        "title": "16\u00b0C"
+      },
+      {
+        "conditionId": "0x9d80fcbbdbbf25f27e336544469a8b0b350dc490e928c7573d864a6fafb57e88",
+        "title": "17\u00b0C"
+      },
+      {
+        "conditionId": "0xe105bd32f7dc8fda9de0408fe012ca653fa400558779e6d9ba6d8e45fbe7d61d",
+        "title": "18\u00b0C"
+      },
+      {
+        "conditionId": "0x73314e549689b4cf726dd9cd318258fa610feac5e5aaa8695073f8e5dd308e41",
+        "title": "19\u00b0C"
+      },
+      {
+        "conditionId": "0x101a9b5b224e93aa87209fb6b17b562988c81f8150daef6c9ee514f2993c06af",
+        "title": "20\u00b0C"
+      },
+      {
+        "conditionId": "0x04cc4665681ef0edf724183191d35c4013e01a346c3c5c31bb98da9ca1a82881",
+        "title": "21\u00b0C"
+      },
+      {
+        "conditionId": "0x8c516d8f14ea9d9f068212c7c1ba0c3b1abd438e26e222098ae23de7c712ef29",
+        "title": "22\u00b0C"
+      },
+      {
+        "conditionId": "0x4005c3138334040ee35f295f5c95b906e49ea4ab9b41d11bdec9135e5895196b",
+        "title": "23\u00b0C"
+      },
+      {
+        "conditionId": "0xf30bb663ec3742d48b02e6309908500004c1ecdd55c3d0557ee128e06778405d",
+        "title": "24\u00b0C"
+      },
+      {
+        "conditionId": "0x871a9699369e9296236cee77a8dfc246770aa0e1543830394475b06c35970d92",
+        "title": "25\u00b0C or higher"
+      }
+    ]
+  },
+  {
+    "event": "highest-temperature-in-hong-kong-on-october-23-2026",
+    "end": "2026-10-23T12:00:00Z",
+    "decision": 1792627200.0,
+    "n": 11,
+    "k": 2,
+    "frac": 0.18181818181818182,
+    "markets": [
+      {
+        "conditionId": "0x64d369d58ce9e174145b959e4c6a4fdda9aa8f05d0a54b650c72d068aac197ab",
+        "title": "27\u00b0C or below"
+      },
+      {
+        "conditionId": "0x8e536ffab8b43c068faafa39634c2ddcba8b580029703c5f0ad2e63d7afb364e",
+        "title": "28\u00b0C"
+      },
+      {
+        "conditionId": "0x379c2061b8db63e32909f82a073bc4f4adc5a42a8c52c65f7708c5b0c6c05d9e",
+        "title": "29\u00b0C"
+      },
+      {
+        "conditionId": "0xb705b5f923adefa2d324f7f6ee4192e321ea8d8ae3815aacb555789920217851",
+        "title": "30\u00b0C"
+      },
+      {
+        "conditionId": "0xed49c432722898edae36a0af28e673b52d91917cb6945b7175fa0689406a3957",
+        "title": "31\u00b0C"
+      },
+      {
+        "conditionId": "0x379d9c9853b0eae82356fc5fe974e71ce9f3fb92e0e035f6bde268b9f2d2ee0e",
+        "title": "32\u00b0C"
+      },
+      {
+        "conditionId": "0xfb38fed83dbde5a0e86c9a5899a39bd77f41838320a518f5caf33eaa6e028cc9",
+        "title": "33\u00b0C"
+      },
+      {
+        "conditionId": "0xb542f4a4ccb04884dbf63a8f9a7e7c001705877f3d19f9bf556ac2fce1f9b702",
+        "title": "34\u00b0C"
+      },
+      {
+        "conditionId": "0x6d2b94f4a2077bbc4db5f8ca09f16b099c5efeec225c885a10d080ac0d1e36e1",
+        "title": "35\u00b0C"
+      },
+      {
+        "conditionId": "0x806a194594efe779624f1aec4db1eabc51ff003a6eb2d4337c512523e7398345",
+        "title": "36\u00b0C"
+      },
+      {
+        "conditionId": "0xc9da67ec4807eb98f1e8a25241ccaa6f5e7944622dc507e8320775ffc38e0c43",
+        "title": "37\u00b0C or higher"
+      }
+    ]
+  },
+  {
+    "event": "highest-temperature-in-qingdao-on-october-23-2026",
+    "end": "2026-10-23T12:00:00Z",
+    "decision": 1792627200.0,
+    "n": 11,
+    "k": 2,
+    "frac": 0.18181818181818182,
+    "markets": [
+      {
+        "conditionId": "0xca6ea58402f67198cfe71cf67b42b5e817b38d230a448f65ec0f58c4f724fe76",
+        "title": "13\u00b0C or below"
+      },
+      {
+        "conditionId": "0xa57b4e6accd605adc5996b84e43e6920152beceffe74cf4c7339c9bca6c5c8aa",
+        "title": "14\u00b0C"
+      },
+      {
+        "conditionId": "0x4b6741a4c3cc27e371b574e735412227f9d67459740b56bc7d5295bfd139b18d",
+        "title": "15\u00b0C"
+      },
+      {
+        "conditionId": "0x06a320e4961343b45c8d43becca8d0ae4d318f42d5792426282b1d9630bf560a",
+        "title": "16\u00b0C"
+      },
+      {
+        "conditionId": "0xbe4e7375b7f3f610e771f2a798230b2b40bf63e8f78e0241a0c3b79fb9e03837",
+        "title": "17\u00b0C"
+      },
+      {
+        "conditionId": "0x4097b6302c2081e52283f8becaaa4478819b5f803d3d43a5fdd34e0863cf184f",
+        "title": "18\u00b0C"
+      },
+      {
+        "conditionId": "0x61ab81219eed1df8e6c59102f919016a029e3cdb74a4abc17f5334f7422b16d5",
+        "title": "19\u00b0C"
+      },
+      {
+        "conditionId": "0x6117fe1d3b9b62016f33f938eb1fa54266e095af5f65934ceb6ae616120535b2",
+        "title": "20\u00b0C"
+      },
+      {
+        "conditionId": "0xa0cd309465b3efdb3a53839b4c10e612729770457abf6e24e27ce5c74620c6f9",
+        "title": "21\u00b0C"
+      },
+      {
+        "conditionId": "0xbbe3e531b6eb0da192f0e67c207c9279e65329bcd906e093c084ab79d10816cc",
+        "title": "22\u00b0C"
+      },
+      {
+        "conditionId": "0x62f93100ccc8a779ea3c633193e4318a3e41c76a4bf8d9eb9794a2f5dd277814",
+        "title": "23\u00b0C or higher"
+      }
+    ]
+  },
+  {
+    "event": "highest-temperature-in-san-francisco-on-october-23-2026",
+    "end": "2026-10-23T12:00:00Z",
+    "decision": 1792627200.0,
+    "n": 11,
+    "k": 2,
+    "frac": 0.18181818181818182,
+    "markets": [
+      {
+        "conditionId": "0x4f29690626f663ba5aec593335c1fbf0f8dd9efe1454169ccc4be90937210d12",
+        "title": "59\u00b0F or below"
+      },
+      {
+        "conditionId": "0xfe5414b45de5194cbf2773154ba70070c906b3c6c78fb4ad080380cf9ec45d4b",
+        "title": "60-61\u00b0F"
+      },
+      {
+        "conditionId": "0xbb5b102617bbaba2bf22bb126b02a4648df30d40e369c5ddf48c9143947f2327",
+        "title": "62-63\u00b0F"
+      },
+      {
+        "conditionId": "0xe5013a4046b44f2c75871f470a4596197dcbdcd733f1c5540942a0fdcf4057cb",
+        "title": "64-65\u00b0F"
+      },
+      {
+        "conditionId": "0x6970ffeed9b8083e056dbb80ca95ec4b0d886bb69e212ff158d8d353b68ca643",
+        "title": "66-67\u00b0F"
+      },
+      {
+        "conditionId": "0x0c56e6dbb2beaa223d4916be82e3d916d6ece5aef82eb50c770021ecb38d505a",
+        "title": "68-69\u00b0F"
+      },
+      {
+        "conditionId": "0xf439549b222b30125cb59837cc9b5e309ae075f96150ea4421d42f56f3416fc1",
+        "title": "70-71\u00b0F"
+      },
+      {
+        "conditionId": "0xc7379ebda2f920c68640b27c3c1635db434c2986d8b3f42300e39fd2d4708326",
+        "title": "72-73\u00b0F"
+      },
+      {
+        "conditionId": "0x0a9d0d201335ad0404d289683468226d5a467bfc9406ff33bfd34d404fbb5844",
+        "title": "74-75\u00b0F"
+      },
+      {
+        "conditionId": "0x7ba259f29f043025d19d07fae767cc387d809d503e866baf5bbe08bd754f7f69",
+        "title": "76-77\u00b0F"
+      },
+      {
+        "conditionId": "0x12348acecd1e7604e6e83ba0155b08a9411fce1d50731eb097228c77c43dd0d0",
+        "title": "78\u00b0F or higher"
+      }
+    ]
+  },
+  {
+    "event": "highest-temperature-in-beijing-on-october-15-2026",
+    "end": "2026-10-15T12:00:00Z",
+    "decision": 1791936000.0,
+    "n": 11,
+    "k": 0,
+    "frac": 0.0,
+    "markets": [
+      {
+        "idx": 0,
+        "title": "19\u00b0C or below",
+        "conditionId": "0xd5c799b8b90fe033c1d4d0ba6d1a2b29510025eee8678df97a05bfb87971325d"
+      },
+      {
+        "idx": 1,
+        "title": "20\u00b0C",
+        "conditionId": "0xb170c38ba88f3484a28524cc134be7e31df7d703ec7d7220baa543c84e60c695"
+      },
+      {
+        "idx": 2,
+        "title": "21\u00b0C",
+        "conditionId": "0x6e2bd629933595b89c29209258ab51e0293eff39b5f97a74c2f1234d3aa3edce"
+      },
+      {
+        "idx": 3,
+        "title": "22\u00b0C",
+        "conditionId": "0x7a3d6a19018ad84372cd7d74a5ff711f1b0552a7872c8be8db80eb7f98477592"
+      },
+      {
+        "idx": 4,
+        "title": "23\u00b0C",
+        "conditionId": "0x9e5e35902aa5bf0230c8313fc72cf4df83b90024ef2ba6bb7b15051af1c10631"
+      },
+      {
+        "idx": 5,
+        "title": "24\u00b0C",
+        "conditionId": "0x0136a27c39f5d200df6d98e9fa5f90f08a75f9005d9d2462d27afe869e016341"
+      },
+      {
+        "idx": 6,
+        "title": "25\u00b0C",
+        "conditionId": "0x388ecfb03db9c3fd6715aaa5c3e0503bbbc87bdc76a7abfaa8dace4e0fc173d7"
+      },
+      {
+        "idx": 7,
+        "title": "26\u00b0C",
+        "conditionId": "0x00754193e0ea7e23d41e8d2640f446905c5a6f5a6363c81a55ad10aad08eb545"
+      },
+      {
+        "idx": 8,
+        "title": "27\u00b0C",
+        "conditionId": "0x4cf37ceb48349e44fb9f955c91ff030776fad7c65d72453e65694b7f74386036"
+      },
+      {
+        "idx": 9,
+        "title": "28\u00b0C",
+        "conditionId": "0x095e02faa0e252070c779af250686498c03bee49a30dfabf88220a934e1c2c5e"
+      },
+      {
+        "idx": 10,
+        "title": "29\u00b0C or higher",
+        "conditionId": "0xeda7f4167cc5321a6dd6fabe678b5fc8ae939967bde8aa88393500b9d5b33e44"
+      }
+    ]
+  },
+  {
+    "event": "highest-temperature-in-helsinki-on-october-15-2026",
+    "end": "2026-10-15T12:00:00Z",
+    "decision": 1791936000.0,
+    "n": 11,
+    "k": 0,
+    "frac": 0.0,
+    "markets": [
+      {
+        "idx": 0,
+        "title": "5\u00b0C or below",
+        "conditionId": "0x177764072a4f8a147a21d07ed5f1e85ac24b3746fb8aa793e9fba75841128972"
+      },
+      {
+        "idx": 1,
+        "title": "6\u00b0C",
+        "conditionId": "0x265221ed5301cda54e801bb06528e17a752a651ac63656b7202a1119fec659b3"
+      },
+      {
+        "idx": 2,
+        "title": "7\u00b0C",
+        "conditionId": "0xc7684665df0c770dc9b5938a6eda3ceb5df4b01b18b214522a97753bf2a11f55"
+      },
+      {
+        "idx": 3,
+        "title": "8\u00b0C",
+        "conditionId": "0x72dc94d25b2aaeb61864c3c255cb50649a383b1702946ee4e08de89bbf562681"
+      },
+      {
+        "idx": 4,
+        "title": "9\u00b0C",
+        "conditionId": "0x6a2dd953f4c20d9fd40cf34c9a8a2ce3e7512c222ff22e303cede7077995d893"
+      },
+      {
+        "idx": 5,
+        "title": "10\u00b0C",
+        "conditionId": "0x1422601de65f8c7d0ef9075d14e0e24c59041d6b6af5c716d1c4dde37b25fdb5"
+      },
+      {
+        "idx": 6,
+        "title": "11\u00b0C",
+        "conditionId": "0x368172eacf17c2682bd76b65c513e9e073c796565b8ff256f2b6af428802e229"
+      },
+      {
+        "idx": 7,
+        "title": "12\u00b0C",
+        "conditionId": "0xc2643a2725afd0dabbe05780556a63eb570abc0fb0d45a34220fb57a199b06d8"
+      },
+      {
+        "idx": 8,
+        "title": "13\u00b0C",
+        "conditionId": "0xd779ab39a2ae570df07edd600d21922df75904cd565016477bfb6dfca9e7db2f"
+      },
+      {
+        "idx": 9,
+        "title": "14\u00b0C",
+        "conditionId": "0x77bf82500e3f0c14b8693f91f13169c8fd03d3ccdf5401f6179982e7f363a9cf"
+      },
+      {
+        "idx": 10,
+        "title": "15\u00b0C or higher",
+        "conditionId": "0xe48326f6e31f88ae6095b21db9365227f74b9b302e583b2e7e20bfd395308051"
+      }
+    ]
+  },
+  {
+    "event": "highest-temperature-in-panama-city-on-october-23-2026",
+    "end": "2026-10-23T12:00:00Z",
+    "decision": 1792627200.0,
+    "n": 11,
+    "k": 0,
+    "frac": 0.0,
+    "markets": [
+      {
+        "conditionId": "0x67a26d1d97c7090119f5e8585fd3e5425e628585e689c6ea45440c7b2dc9b0de",
+        "title": "24\u00b0C or below"
+      },
+      {
+        "conditionId": "0x9ce4962d464d60294e0a26f62e110c74626b68715e04641b49a65826e097a1c3",
+        "title": "25\u00b0C"
+      },
+      {
+        "conditionId": "0x6f00041ba917500aea4725e07903fc923ccee75069ce8b258699823410c212be",
+        "title": "26\u00b0C"
+      },
+      {
+        "conditionId": "0xd49475c800b14f93bb2340250eea81216343811f6ada5f3df37b620dd088485c",
+        "title": "27\u00b0C"
+      },
+      {
+        "conditionId": "0x9d3af99ef6d184424f762971f505e24ae5127a1aafbbe13f5870c0e2c13ffef2",
+        "title": "28\u00b0C"
+      },
+      {
+        "conditionId": "0x72174efa96ecfa519a3425a9f767b273ed15ea42562e909d5ec74ce4df9bea2b",
+        "title": "29\u00b0C"
+      },
+      {
+        "conditionId": "0x0ade9e17845866fa5232c2a3f581a97e33159cefa655183df39e9d6e848d3d86",
+        "title": "30\u00b0C"
+      },
+      {
+        "conditionId": "0x40e52704128b2d734f8b22ef05a7ce4884cec864b7404793cb183cf01984a60c",
+        "title": "31\u00b0C"
+      },
+      {
+        "conditionId": "0x52f8af37aef874559fd76a14a8e79e3a191e7d22fff2cd0ee8af050c1abf7654",
+        "title": "32\u00b0C"
+      },
+      {
+        "conditionId": "0x879f3f9cae48c78b0ce9916d9594dc31779709a0e5476254a6adf1d39da8b652",
+        "title": "33\u00b0C"
+      },
+      {
+        "conditionId": "0xe4f5c5470c6b2efed5085f2995eeae46a0da6be4e8f189fafcc8a973d3f81191",
+        "title": "34\u00b0C or higher"
+      }
+    ]
+  },
+  {
+    "event": "highest-temperature-in-shenzhen-on-october-15-2026",
+    "end": "2026-10-15T12:00:00Z",
+    "decision": 1791936000.0,
+    "n": 11,
+    "k": 0,
+    "frac": 0.0,
+    "markets": [
+      {
+        "idx": 0,
+        "title": "25\u00b0C or below",
+        "conditionId": "0x2450cf4fade756e5936431f13ec2fddbc2ec47dee6faaded4d935ba05c455bdc"
+      },
+      {
+        "idx": 1,
+        "title": "26\u00b0C",
+        "conditionId": "0xf37d8ff1c29f890427a7e423bd8c41089a80a2623540100e65259d4691cb4b33"
+      },
+      {
+        "idx": 2,
+        "title": "27\u00b0C",
+        "conditionId": "0x66cb43d012a60d32eaf93f0b242106461c875ca4332833ced1a86d9b9f97e6bc"
+      },
+      {
+        "idx": 3,
+        "title": "28\u00b0C",
+        "conditionId": "0x5bc12c10e14d1eb9d36bb6afe3ea94690bef0dda61994df4139aeb4b4bf9ef95"
+      },
+      {
+        "idx": 4,
+        "title": "29\u00b0C",
+        "conditionId": "0x7b18da5a4e17adbc9e46836bb26b84539d308d134dcaa8150eb4f674fb3b1982"
+      },
+      {
+        "idx": 5,
+        "title": "30\u00b0C",
+        "conditionId": "0xdb238641770af72367232be4add338e5f0326212e4a72679a7fa21619ebbacd1"
+      },
+      {
+        "idx": 6,
+        "title": "31\u00b0C",
+        "conditionId": "0x1d514f6ca398a22c8dfb5fdf5b141f51c7d97481a12a53d2ec7b049606f19c3b"
+      },
+      {
+        "idx": 7,
+        "title": "32\u00b0C",
+        "conditionId": "0x18b1263ea1854492f277469ee416bb8e20837f5f663c2bae57defb6679f71efd"
+      },
+      {
+        "idx": 8,
+        "title": "33\u00b0C",
+        "conditionId": "0x2469791c5529b107bc6edae2a34ea90eb7e49c7fe1ca977a9947a61bb21a4546"
+      },
+      {
+        "idx": 9,
+        "title": "34\u00b0C",
+        "conditionId": "0x900bfed9356d88fe6bd6521527b7bf13af27b3783eb26795076cc8accb1b305a"
+      },
+      {
+        "idx": 10,
+        "title": "35\u00b0C or higher",
+        "conditionId": "0x09c632c0d450e1fb3e3d0d43fbfc794e8f6fcf825672b85a723b58481f76d62b"
+      }
+    ]
+  },
+  {
+    "event": "highest-temperature-in-singapore-on-october-15-2026",
+    "end": "2026-10-15T12:00:00Z",
+    "decision": 1791936000.0,
+    "n": 11,
+    "k": 0,
+    "frac": 0.0,
+    "markets": [
+      {
+        "idx": 0,
+        "title": "25\u00b0C or below",
+        "conditionId": "0xc1ad298907bbd5497487a0f282c6fdbada8f47367b78918a32762c013b8d30e0"
+      },
+      {
+        "idx": 1,
+        "title": "26\u00b0C",
+        "conditionId": "0xe3132e776155ec721741ddc4de75f577758be0f468501d5da44dcd1514bbd2fb"
+      },
+      {
+        "idx": 2,
+        "title": "27\u00b0C",
+        "conditionId": "0xc058ea3964f3f86284f8fb80efe473490083d8da87f9116db4c788b25d2ce5c8"
+      },
+      {
+        "idx": 3,
+        "title": "28\u00b0C",
+        "conditionId": "0x8a2658882532dff5060f2f927c866a3815bc6c4cdfc1f38290ffc6e6874aa4cf"
+      },
+      {
+        "idx": 4,
+        "title": "29\u00b0C",
+        "conditionId": "0xd336185c7aefe209109241ddb2e505f94ddc177ad1fcb5faeca9c4ef816ef983"
+      },
+      {
+        "idx": 5,
+        "title": "30\u00b0C",
+        "conditionId": "0x66fe6664e1bb4bcc4bcd5f0c1618e3954c2de16cc1417b6f137f555b4569426f"
+      },
+      {
+        "idx": 6,
+        "title": "31\u00b0C",
+        "conditionId": "0x9a5ef4f7b78756c5ac8b20f5e90c0aef9e863ae34a1fc98350908924d115abd4"
+      },
+      {
+        "idx": 7,
+        "title": "32\u00b0C",
+        "conditionId": "0xb3c258aa57438c8653855061733beb6396b3f4f893623d43ad987d625b85b179"
+      },
+      {
+        "idx": 8,
+        "title": "33\u00b0C",
+        "conditionId": "0x8e3a140087ae46357b65c9bc59588e05db5c372040d6afc7f252e9481b68c440"
+      },
+      {
+        "idx": 9,
+        "title": "34\u00b0C",
+        "conditionId": "0xb45092578ed4d0a7ef77d57cc4ea89fb2072d19e92764ec09f44e02dadedbdf5"
+      },
+      {
+        "idx": 10,
+        "title": "35\u00b0C or higher",
+        "conditionId": "0x02d6dcd178ca7b56796e84f216a98314c30a48e22c9cc58f1ec13a53e5b5fb71"
+      }
+    ]
+  },
+  {
+    "event": "highest-temperature-in-tokyo-on-october-15-2026",
+    "end": "2026-10-15T12:00:00Z",
+    "decision": 1791936000.0,
+    "n": 11,
+    "k": 0,
+    "frac": 0.0,
+    "markets": [
+      {
+        "idx": 0,
+        "title": "17\u00b0C or below",
+        "conditionId": "0xac2c8745e974deeb4bca1a5bed980b4a717bf8292913e9794d72e3fe929cc661"
+      },
+      {
+        "idx": 1,
+        "title": "18\u00b0C",
+        "conditionId": "0x3848998ad870aaee8141af12218bd34b6b7a2ae44f71eb5d61f07e05746e7641"
+      },
+      {
+        "idx": 2,
+        "title": "19\u00b0C",
+        "conditionId": "0x90ee741032cfa8fb6ac82f444d049d89ffdc37c943a091a4527b4e651662939d"
+      },
+      {
+        "idx": 3,
+        "title": "20\u00b0C",
+        "conditionId": "0xb5f0ee141ba0923d0b6770f1dd432ced246384c22551cf1d46d6492a20a6d603"
+      },
+      {
+        "idx": 4,
+        "title": "21\u00b0C",
+        "conditionId": "0x85db9e5b5e91dfbb762a4907d6d7be12800223e3d25de07e7011f71e47ee7bf2"
+      },
+      {
+        "idx": 5,
+        "title": "22\u00b0C",
+        "conditionId": "0xddd040778260f30f30984d63446acd3038547e61c194c152e7a45ad7521984d7"
+      },
+      {
+        "idx": 6,
+        "title": "23\u00b0C",
+        "conditionId": "0x1a25b7bc7c467dbad2c0e5dfd282c0f416175fa01474d9e157ce5fa155bd9d3e"
+      },
+      {
+        "idx": 7,
+        "title": "24\u00b0C",
+        "conditionId": "0x4d68f465170d0bc75c7209f7823b3a63aa80f9cb1bf2a226c582e5a5bfe28aa1"
+      },
+      {
+        "idx": 8,
+        "title": "25\u00b0C",
+        "conditionId": "0x2e3180a59f116ab9359d7ef18be12eb4222de12073337a58b957a686723e4d5a"
+      },
+      {
+        "idx": 9,
+        "title": "26\u00b0C",
+        "conditionId": "0xffb21b3d805a7014b76dd96113115d0ddca106b6d67fd4d10c879bdef1c0ebc9"
+      },
+      {
+        "idx": 10,
+        "title": "27\u00b0C or higher",
+        "conditionId": "0x031e29cbf2c8e1727fc67a2baab5ff13193bb2a1b30fd38d40fa1976bb431f34"
+      }
+    ]
+  },
+  {
+    "event": "highest-temperature-in-wellington-on-october-15-2026",
+    "end": "2026-10-15T12:00:00Z",
+    "decision": 1791936000.0,
+    "n": 11,
+    "k": 0,
+    "frac": 0.0,
+    "markets": [
+      {
+        "idx": 0,
+        "title": "11\u00b0C or below",
+        "conditionId": "0x4706ada0b1594501414aef0ef029dfbf968430f2b5f07d1089920361d5b3d6d0"
+      },
+      {
+        "idx": 1,
+        "title": "12\u00b0C",
+        "conditionId": "0x338e2550a02825394f42e20adb1360ee608444ff02e1308c4f2b2bec736fd914"
+      },
+      {
+        "idx": 2,
+        "title": "13\u00b0C",
+        "conditionId": "0x7690ecf7835222aaa0ca020946fcf04873d6941b12c65d26dd1a6b442b10bf99"
+      },
+      {
+        "idx": 3,
+        "title": "14\u00b0C",
+        "conditionId": "0x3d1031d79c7cd1945a19b99b93adab41ab50b9afb44c5970ba53ee068195ecc2"
+      },
+      {
+        "idx": 4,
+        "title": "15\u00b0C",
+        "conditionId": "0xbf610b218925b43cf493299e8346f11aeacd5fdb22293e61e57425c614291672"
+      },
+      {
+        "idx": 5,
+        "title": "16\u00b0C",
+        "conditionId": "0x8e7c8805d412d03f4bcfac99271c1c1e95dd83005cb18de5fcb8fcae627c3485"
+      },
+      {
+        "idx": 6,
+        "title": "17\u00b0C",
+        "conditionId": "0x4eed3907f182b38e821e0254dc261fc745757eaa9d7d97579be7cc915357a362"
+      },
+      {
+        "idx": 7,
+        "title": "18\u00b0C",
+        "conditionId": "0xfe983e7574ac0ce67cfa7f09c79709ac4f78f719afbb9b8df50e946326d87043"
+      },
+      {
+        "idx": 8,
+        "title": "19\u00b0C",
+        "conditionId": "0xa6f91d22fc7907487bf9f42d3166210b5f4826a450e926c9b8416d24f662aabd"
+      },
+      {
+        "idx": 9,
+        "title": "20\u00b0C",
+        "conditionId": "0xc4b6f608a3bc606d9494abc1a2e1a4e5040fbf3ec5a36ed806febddc43b6f148"
+      },
+      {
+        "idx": 10,
+        "title": "21\u00b0C or higher",
+        "conditionId": "0xf3e42df031e6be7f902c91451e3e5069ab390913a4d0f0a06ec5e058c6140bd5"
+      }
+    ]
+  }
+]
