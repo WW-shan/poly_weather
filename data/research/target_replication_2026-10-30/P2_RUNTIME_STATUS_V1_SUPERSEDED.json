@@ -1,0 +1,13 @@
+{
+ "active_intervals": 1146,
+ "arm": "shadow_target_like_q8090_low5070_v1",
+ "cash": 0.0,
+ "checked_at_utc": "2026-10-30T13:16:44Z",
+ "config_version": 2,
+ "cycle": 29,
+ "fills_count": 0,
+ "heartbeat": "[21:16:14] cycle 29: prints 34 fills 0 merged 0.0sets quotes 55 quote_notional 187 cash 0.00 realized 0.00 inv 0.00 inv_sz 0.0 eq_mkt 0.00 eq_wx 0.00 eq_last_mid 0.00 eq_cost 0.00 book_cov 1.0000 shares 0.0 settled 0",
+ "last_cycle_age_s": 30.6,
+ "open_conditions": 0,
+ "realized": 0.0
+}

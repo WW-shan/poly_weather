@@ -1,0 +1,31 @@
+{
+ "arm": "shadow_target_like_q8090_low5070_v3",
+ "assertions": {
+  "all_initiations_no": true,
+  "has_quotes": true,
+  "no_live_orders": true,
+  "residual_cap_ok": true
+ },
+ "by_sleeve": {
+  "low": 34
+ },
+ "cycles_observed": 2,
+ "fills": 0,
+ "fresh_yes_quotes": 0,
+ "generated_at": "2026-10-30T14:26:43Z",
+ "legs": {
+  "no": 34
+ },
+ "log_temporary": "/private/tmp/p2_v3_dry_run_20261030T142543Z.log",
+ "notes": [
+  "Two-cycle offline simulation against current book tape; no exchange order was created.",
+  "The formal v3 state and clock were not used."
+ ],
+ "open_cost_usd": 0,
+ "open_positions": 0,
+ "quote_notional_usd": 98.32,
+ "quotes": 34,
+ "residual_peak_usd": 0.0,
+ "source_books": "data/tape/books.jsonl",
+ "state_dir_temporary": "/private/tmp/p2_v3_dry_run_20261030T142543Z"
+}

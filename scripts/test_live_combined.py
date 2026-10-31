@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Regression tests for the combined live executor (no network, no auth)."""
+import datetime as dt
 import json
 import os
 import sys
@@ -13,6 +14,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import combined_live_preview as p
 import combined_shadow as cs
+import forward_h12_gate as fg
 import live
 import live_combined as lc
 import live_ledger
@@ -74,6 +76,82 @@ def _empty_out():
                 event_dropped=0, event_resized=0,
                 off_grid=[], undersized=[], duplicate_merges=0,
                 price_snapped=0)
+
+
+def _write_gate_report(gate_dir, arm, first, *, unit='4.00',
+                       min_fills=200, min_buy=2000, verdict='PASS', row=None):
+    report = os.path.join(gate_dir, f'{arm}_report.txt')
+    with open(report, 'w') as fh:
+        fh.write(
+            f'CARRY GATE min_age=120h min_unit={unit}c '
+            f'min_fills={min_fills} min_buy=${min_buy:,} '
+            f'settle_cov>=95% settle_lag=72h eq>0 realized>0 '
+            f'cashDD<25% since={first}\n')
+        if row is None:
+            row = (f'{arm}  134.8  250  2500  1.20  4.20  975.00  975.00  '
+                   f'1000  1.00  0  100.0%  {verdict}')
+        fh.write(row.rstrip('\n') + '\n')
+    return report
+
+
+def _write_canonical_gate_source(root, arm, first, *, fills=250,
+                                 size=10.0, price=0.8, realized=975.0,
+                                 equity=975.0):
+    """Write the state/event tape that the independent gate must re-audit."""
+    first_ts = dt.datetime.fromisoformat(
+        first.replace('Z', '+00:00')).timestamp()
+    now_ts = time.time()
+    state_dir = os.path.join(root, 'data', arm)
+    os.makedirs(state_dir, exist_ok=True)
+    events = []
+    remaining = fills
+    batch_index = 0
+    ends = {}
+    while remaining:
+        count = min(50, remaining)
+        cond = f'condition-{batch_index}'
+        batch_start = first_ts + 1 + batch_index * 120
+        ts = batch_start
+        for _ in range(count):
+            events.append(dict(
+                ev='fill', ts=ts, print_ts=ts, cond=cond,
+                leg='no', size=size, price=price))
+            ts += 1
+        end_ts = batch_start + 60
+        ends[cond] = dt.datetime.fromtimestamp(
+            end_ts, dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+        shares = count * size
+        payout = shares
+        pnl = payout - shares * price
+        events.append(dict(
+            ev='settle', ts=end_ts + 1, cond=cond, yes=0.0, no=shares,
+            payout=payout, pnl=pnl))
+        remaining -= count
+        batch_index += 1
+    events_path = os.path.join(state_dir, 'events.jsonl')
+    with open(events_path, 'w') as fh:
+        for event in events:
+            fh.write(json.dumps(event) + '\n')
+    with open(os.path.join(state_dir, 'state.json'), 'w') as fh:
+        json.dump(dict(
+            started=first_ts, last_cycle_ts=now_ts, cash=-2000.0,
+            realized=realized, eq_mkt=equity, positions={},
+            _end=ends, _books_last={},
+            ev_size=os.path.getsize(events_path)), fh)
+    return state_dir
+
+
+def _write_identity(tmp_path, profile='cap1000_atcap3c', wallet='0xwallet'):
+    state_path = tmp_path / 'live-state.json'
+    state_path.write_text(json.dumps({
+        'profile': profile, 'last_trade_ts': 0, 'tok_pairs': {},
+        '_books_last': {}, 'quoted_tokens': [],
+    }))
+    ledger_path = tmp_path / 'live-ledger.jsonl'
+    ledger = live_ledger.LiveLedger(
+        str(ledger_path), wallet=wallet, profile=profile)
+    ledger.append('run_started', dict(executable='test'))
+    return state_path, ledger_path
 
 
 @_isolated_runtime_config
@@ -1034,23 +1112,26 @@ def test_live_cycle_uses_paper_sticky_partial_fill_semantics():
 
 
 def test_live_mode_refuses_without_ready_conclusion():
-    old = lc.conclusion_ready
-    old_forward = lc.live_forward_gate_status
+    saved = (lc.live_profile_config_status, lc.paper_config_status,
+             lc.live_forward_gate_status, lc.conclusion_ready)
     try:
+        lc.live_profile_config_status = lambda *a, **k: (True, '')
+        lc.paper_config_status = lambda *a, **k: (True, '')
         lc.live_forward_gate_status = lambda *a, **k: (True, '')
         lc.conclusion_ready = lambda *a, **k: (False, 'test gate')
         try:
-            lc.main(['--profile', 'b', '--live', '--confirm-live'])
+            lc.main(['--profile', 'cap1000_atcap3c', '--live',
+                     '--confirm-live'])
         except SystemExit as exc:
             assert exc.code == 2
         else:
             raise AssertionError('live mode accepted a non-ready conclusion')
     finally:
-        lc.conclusion_ready = old
-        lc.live_forward_gate_status = old_forward
+        (lc.live_profile_config_status, lc.paper_config_status,
+         lc.live_forward_gate_status, lc.conclusion_ready) = saved
 
 
-def test_conclusion_ready_requires_symmetric_scope():
+def test_conclusion_ready_requires_both_ready_and_symmetric_scope():
     with tempfile.TemporaryDirectory() as td:
         path = os.path.join(td, 'ready.json')
         with open(path, 'w') as fh:
@@ -1066,46 +1147,183 @@ def test_conclusion_ready_requires_symmetric_scope():
 
         with open(path, 'w') as fh:
             json.dump(dict(ready=False, symmetric_ready=True), fh)
+        ok, why = lc.conclusion_ready(path)
+        assert not ok and 'ready' in why.lower(), why
+
+        with open(path, 'w') as fh:
+            json.dump(dict(ready=True, symmetric_ready=True), fh)
         assert lc.conclusion_ready(path) == (True, '')
-    print('conclusion readiness is scoped to symmetric deployment : OK')
+
+        with open(path, 'w') as fh:
+            json.dump(dict(ready=True, symmetric_ready='true'), fh)
+        ok, why = lc.conclusion_ready(path)
+        assert not ok and 'symmetric' in why.lower(), why
+    print('conclusion readiness requires both flags : OK')
 
 
-def test_live_forward_gate_requires_explicit_profile_and_120h_only():
-    arm = 'shadow_combined_q200_tail5_low_m3_s150_lowfirst_8095'
+def test_live_forward_gate_rejects_forged_marker_without_canonical_source(
+        monkeypatch):
+    arm = 'shadow_combined_cap1000_q25_low20_atcap3c_8095'
+    first = '2026-10-20T00:00:00Z'
     with tempfile.TemporaryDirectory() as td:
+        monkeypatch.setattr(fg, 'ROOT', td)
         start_file = os.path.join(td, 'start.json')
         gate_dir = os.path.join(td, 'gate')
         os.makedirs(gate_dir)
         with open(start_file, 'w') as fh:
             json.dump({'arms': {arm: {
-                'first_nonzero_quotes_utc': '2026-10-25T10:27:03Z',
+                'first_nonzero_quotes_utc': first,
+                'state_dir': f'data/{arm}'}}}, fh)
+
+        # The marker writer is intentionally local.  A hash over a fabricated
+        # report cannot substitute for a canonical state/event tape.
+        truncated = (f'{arm[:24]}  134.8  250  2500  1.20  4.20  975.00  '
+                     '975.00  1000  1.00  0  100.0%  PASS')
+        report = _write_gate_report(gate_dir, arm, first, row=truncated)
+        fg.write_terminal_marker(gate_dir, arm, '120h', 'PASS', report, first)
+        ready, reason = lc.live_forward_gate_status(
+            'cap1000_atcap3c', True, start_file=start_file, gate_dir=gate_dir)
+        assert not ready, reason
+        assert any(word in reason.lower() for word in (
+            'canonical', 'state', 'source', 'tape')), reason
+
+
+def test_live_forward_gate_requires_explicit_profile_and_verified_report(
+        monkeypatch):
+    arm = 'shadow_combined_cap1000_q25_low20_atcap3c_8095'
+    first = '2026-10-20T00:00:00Z'
+    with tempfile.TemporaryDirectory() as td:
+        monkeypatch.setattr(fg, 'ROOT', td)
+        start_file = os.path.join(td, 'start.json')
+        gate_dir = os.path.join(td, 'gate')
+        os.makedirs(gate_dir)
+        with open(start_file, 'w') as fh:
+            json.dump({'arms': {arm: {
+                'first_nonzero_quotes_utc': first,
                 'state_dir': f'data/{arm}'}}}, fh)
 
         ready, reason = lc.live_forward_gate_status(
             'b', True, start_file=start_file, gate_dir=gate_dir)
+        assert not ready and 'authorized' in reason.lower(), reason
+
+        ready, reason = lc.live_forward_gate_status(
+            'cap1000_atcap3c', True, start_file=start_file, gate_dir=gate_dir)
         assert not ready and '120h' in reason
 
+        _write_canonical_gate_source(td, arm, first)
+        # A hand-written three-line marker is not proof.
         with open(os.path.join(gate_dir, f'{arm}_120h.done'), 'w') as fh:
-            fh.write('PASS\nresult.txt\n2026-10-25T10:27:03Z\n')
+            fh.write(f'PASS\nresult.txt\n{first}\n')
         ready, reason = lc.live_forward_gate_status(
-            'b', True, start_file=start_file, gate_dir=gate_dir)
+            'cap1000_atcap3c', True, start_file=start_file, gate_dir=gate_dir)
+        assert not ready and 'metadata' in reason.lower(), reason
+        os.unlink(os.path.join(gate_dir, f'{arm}_120h.done'))
+
+        report = _write_gate_report(gate_dir, arm, first)
+        fg.write_terminal_marker(gate_dir, arm, '120h', 'PASS', report, first)
+        ready, reason = lc.live_forward_gate_status(
+            'cap1000_atcap3c', True, start_file=start_file, gate_dir=gate_dir)
         assert ready, reason
 
-        with open(os.path.join(gate_dir, f'{arm}_30d.done'), 'w') as fh:
-            fh.write('PASS\nresult.txt\n2026-10-25T10:27:03Z\n')
+        with open(report, 'a') as fh:
+            fh.write('tampered\n')
         ready, reason = lc.live_forward_gate_status(
-            'b', True, start_file=start_file, gate_dir=gate_dir)
-        assert ready, reason
+            'cap1000_atcap3c', True, start_file=start_file, gate_dir=gate_dir)
+        assert not ready and 'hash' in reason.lower(), reason
+        os.unlink(os.path.join(gate_dir, f'{arm}_120h.done'))
 
+        report = _write_gate_report(gate_dir, arm, first)
+        fg.write_terminal_marker(gate_dir, arm, '120h', 'PASS', report, first)
         with open(os.path.join(gate_dir, f'{arm}_30d.fail'), 'w') as fh:
             fh.write('FAIL:unit\nresult.txt\n')
         ready, reason = lc.live_forward_gate_status(
-            'b', True, start_file=start_file, gate_dir=gate_dir)
-        assert ready, reason
+            'cap1000_atcap3c', True, start_file=start_file, gate_dir=gate_dir)
+        assert not ready and '30d' in reason.lower(), reason
 
         ready, reason = lc.live_forward_gate_status(
-            'b', False, start_file=start_file, gate_dir=gate_dir)
+            'cap1000_atcap3c', False, start_file=start_file, gate_dir=gate_dir)
         assert not ready and 'explicit' in reason.lower()
+
+
+
+def test_120h_gate_rejects_zero_metric_pass_row(monkeypatch):
+    arm = 'shadow_combined_cap1000_q25_low20_atcap3c_8095'
+    first = '2026-10-20T00:00:00Z'
+    with tempfile.TemporaryDirectory() as td:
+        monkeypatch.setattr(fg, 'ROOT', td)
+        start_file = os.path.join(td, 'start.json')
+        gate_dir = os.path.join(td, 'gate')
+        os.makedirs(gate_dir)
+        with open(start_file, 'w') as fh:
+            json.dump({'arms': {arm: {
+                'first_nonzero_quotes_utc': first,
+                'state_dir': f'data/{arm}'}}}, fh)
+        _write_canonical_gate_source(
+            td, arm, first, fills=0, realized=0.0, equity=0.0)
+        zero = (f'{arm}  0.0  0  0  0.00  0.00  0.00  0.00  '
+                '0  0.00  0  0.0%  PASS')
+        report = _write_gate_report(gate_dir, arm, first, row=zero)
+        fg.write_terminal_marker(gate_dir, arm, '120h', 'PASS', report, first)
+        ready, reason = lc.live_forward_gate_status(
+            'cap1000_atcap3c', True, start_file=start_file, gate_dir=gate_dir)
+        assert not ready, reason
+        lowered = reason.lower()
+        assert any(word in lowered for word in (
+            'metric', 'age', 'fill', 'realized', 'equity')), reason
+
+
+def test_120h_gate_rejects_mixed_wait_good_and_pass_zero_rows(monkeypatch):
+    arm = 'shadow_combined_cap1000_q25_low20_atcap3c_8095'
+    first = '2026-10-20T00:00:00Z'
+    with tempfile.TemporaryDirectory() as td:
+        monkeypatch.setattr(fg, 'ROOT', td)
+        start_file = os.path.join(td, 'start.json')
+        gate_dir = os.path.join(td, 'gate')
+        os.makedirs(gate_dir)
+        with open(start_file, 'w') as fh:
+            json.dump({'arms': {arm: {
+                'first_nonzero_quotes_utc': first,
+                'state_dir': f'data/{arm}'}}}, fh)
+        _write_canonical_gate_source(
+            td, arm, first, fills=0, realized=0.0, equity=0.0)
+        wait_good = (
+            f'{arm}  134.8  250  2500  1.20  4.20  975.00  975.00  '
+            '1000  1.00  0  100.0%  WAIT (stale 60s)')
+        pass_zero = (
+            f'{arm}  0.0  0  0  0.00  0.00  0.00  0.00  '
+            '0  0.00  0  0.0%  PASS')
+        report = _write_gate_report(
+            gate_dir, arm, first, row=wait_good + '\n' + pass_zero)
+        fg.write_terminal_marker(gate_dir, arm, '120h', 'PASS', report, first)
+        ready, reason = lc.live_forward_gate_status(
+            'cap1000_atcap3c', True, start_file=start_file, gate_dir=gate_dir)
+        assert not ready, reason
+        assert any(word in reason.lower()
+                   for word in ('canonical', 'multiple', 'metric', 'wait')), reason
+
+
+def test_120h_gate_rejects_pass_with_in_row_longterm_failure(monkeypatch):
+    arm = 'shadow_combined_cap1000_q25_low20_atcap3c_8095'
+    first = '2026-10-20T00:00:00Z'
+    with tempfile.TemporaryDirectory() as td:
+        monkeypatch.setattr(fg, 'ROOT', td)
+        start_file = os.path.join(td, 'start.json')
+        gate_dir = os.path.join(td, 'gate')
+        os.makedirs(gate_dir)
+        with open(start_file, 'w') as fh:
+            json.dump({'arms': {arm: {
+                'first_nonzero_quotes_utc': first,
+                'state_dir': f'data/{arm}'}}}, fh)
+        _write_canonical_gate_source(td, arm, first)
+        row = (
+            f'{arm}  134.8  250  2500  1.20  4.20  975.00  975.00  '
+            '1000  1.00  0  100.0%  PASS [dd=realized_cash]  FAIL:real')
+        report = _write_gate_report(gate_dir, arm, first, row=row)
+        fg.write_terminal_marker(gate_dir, arm, '120h', 'PASS', report, first)
+        ready, reason = lc.live_forward_gate_status(
+            'cap1000_atcap3c', True, start_file=start_file, gate_dir=gate_dir)
+        assert not ready, reason
+        assert 'fail' in reason.lower(), reason
 
 
 def test_live_profile_config_must_match_the_frozen_profile():
@@ -1151,7 +1369,7 @@ def test_paper_config_status_requires_matching_queue_fingerprint():
         with open(state, 'w') as fh:
             json.dump({'config': cfg}, fh)
         ok, reason = lc.paper_config_status('b', td)
-        assert ok, reason
+        assert not ok and 'config_version' in reason, reason
 
         with open(state, 'w') as fh:
             json.dump({'config': dict(cfg, exposure=10000.0)}, fh)
@@ -1180,12 +1398,37 @@ def test_paper_config_status_requires_matching_queue_fingerprint():
         ok, reason = lc.paper_config_status('b', td)
         assert not ok and 'low sleeve config' in reason, reason
 
+        for sleeve in ('q', 'yes', 'combined'):
+            v2_bad = json.loads(json.dumps(v2))
+            v2_bad[sleeve]['__nested_mismatch__'] = True
+            with open(state, 'w') as fh:
+                json.dump({'config': v2_bad}, fh)
+            ok, reason = lc.paper_config_status('b', td)
+            assert not ok and f'{sleeve} sleeve config' in reason, reason
+
         v2_bad = json.loads(json.dumps(v2))
         v2_bad['config_version'] = 'bad'
         with open(state, 'w') as fh:
             json.dump({'config': v2_bad}, fh)
         ok, reason = lc.paper_config_status('b', td)
         assert not ok and 'config_version' in reason, reason
+
+        v2_bad = json.loads(json.dumps(v2))
+        v2_bad.pop('config_version')
+        with open(state, 'w') as fh:
+            json.dump({'config': v2_bad}, fh)
+        ok, reason = lc.paper_config_status('b', td)
+        assert not ok and 'config_version' in reason.lower(), reason
+
+        v2_bad = json.loads(json.dumps(v2))
+        v2_bad.pop('config_version')
+        v2_bad['low']['no_continuation'] = True
+        with open(state, 'w') as fh:
+            json.dump({'config': v2_bad}, fh)
+        ok, reason = lc.paper_config_status('b', td)
+        assert not ok, reason
+        assert ('config_version' in reason.lower()
+                or 'low sleeve config' in reason.lower()), reason
 
         v2_bad = json.loads(json.dumps(v2))
         v2_bad['cycle'] = 90
@@ -1197,7 +1440,16 @@ def test_paper_config_status_requires_matching_queue_fingerprint():
         with open(state, 'w') as fh:
             json.dump({'config': tail_cfg}, fh)
         ok, reason = lc.paper_config_status('tail5', td)
-        assert ok and 'no queue_mult pin' in reason
+        assert not ok and 'config_version' in reason, reason
+
+        lc.configure_profile(p.TAIL5)
+        tail_v2 = cs.state_config_snapshot(
+            tail_cfg['exposure'], tail_cfg['max_event'],
+            tail_cfg['max_quotes'], 30, tail_cfg['book_keep'])
+        with open(state, 'w') as fh:
+            json.dump({'config': tail_v2}, fh)
+        ok, reason = lc.paper_config_status('tail5', td)
+        assert ok and 'no queue_mult pin' in reason, reason
 
         with open(state, 'w') as fh:
             json.dump({}, fh)
@@ -1211,7 +1463,8 @@ def test_paper_config_status_requires_matching_queue_fingerprint():
         ok, reason = lc.paper_config_status('b', td)
         assert not ok and 'cannot read paper state' in reason, reason
         with open(state, 'w') as fh:
-            json.dump({'config': cfg}, fh)
+            lc.configure_profile(p.B)
+            json.dump({'config': v2}, fh)
         old = time.time() - 301
         os.utime(heartbeat, (old, old))
         ok, reason = lc.paper_config_status('b', td)
@@ -1234,7 +1487,7 @@ def test_live_gate_ignores_caller_supplied_shadow_state():
 
         lc.paper_config_status = fake_paper
         try:
-            lc.main(['--profile', 'b', '--check-live-gates',
+            lc.main(['--profile', 'cap1000_atcap3c', '--check-live-gates',
                      '--shadow-state', '/tmp/not-canonical'])
         except SystemExit as exc:
             assert exc.code == 2
@@ -1243,7 +1496,7 @@ def test_live_gate_ignores_caller_supplied_shadow_state():
     finally:
         (lc.live_profile_config_status, lc.live_forward_gate_status,
          lc.paper_config_status, lc.conclusion_ready) = saved
-    assert seen == [('b', None)], seen
+    assert seen == [('cap1000_atcap3c', None)], seen
     print('live gate ignores caller shadow state : OK')
 
 
@@ -1261,7 +1514,8 @@ def test_live_mode_checks_paper_config_without_shadow_state():
         live.require_live_unlocked = lambda: None
         live.build_client = lambda *a, **k: clients.append(1)
         try:
-            lc.main(['--profile', 'b', '--live', '--confirm-live'])
+            lc.main(['--profile', 'cap1000_atcap3c', '--live',
+                     '--confirm-live'])
         except SystemExit as exc:
             assert exc.code == 2
         else:
@@ -1285,7 +1539,7 @@ def test_live_mode_refuses_profile_override_before_client_creation():
         live.require_live_unlocked = lambda: None
         live.build_client = lambda *a, **k: clients.append(1)
         try:
-            lc.main(['--profile', 'b', '--low-size', '300',
+            lc.main(['--profile', 'cap1000_atcap3c', '--low-size', '300',
                      '--live', '--confirm-live'])
         except SystemExit as exc:
             assert exc.code == 2
@@ -1304,23 +1558,28 @@ def test_live_mode_refuses_corrupt_state_before_client_creation():
         with open(state_path, 'w') as fh:
             fh.write('{broken json')
 
-        saved = (lc.live_forward_gate_status, lc.conclusion_ready,
+        saved = (lc.live_profile_config_status, lc.paper_config_status,
+                 lc.live_forward_gate_status, lc.conclusion_ready,
                  live.require_live_unlocked, live.build_client)
         clients = []
         try:
+            lc.live_profile_config_status = lambda *a, **k: (True, '')
+            lc.paper_config_status = lambda *a, **k: (True, '')
             lc.live_forward_gate_status = lambda *a, **k: (True, '')
             lc.conclusion_ready = lambda *a, **k: (True, '')
             live.require_live_unlocked = lambda: None
             live.build_client = lambda *a, **k: clients.append(1)
             try:
-                lc.main(['--profile', 'b', '--state-path', state_path,
+                lc.main(['--profile', 'cap1000_atcap3c',
+                         '--state-path', state_path,
                          '--live', '--confirm-live'])
             except SystemExit as exc:
                 assert exc.code == 2
             else:
                 raise AssertionError('live mode accepted a corrupt state file')
         finally:
-            (lc.live_forward_gate_status, lc.conclusion_ready,
+            (lc.live_profile_config_status, lc.paper_config_status,
+             lc.live_forward_gate_status, lc.conclusion_ready,
              live.require_live_unlocked, live.build_client) = saved
 
         assert clients == []
@@ -1334,23 +1593,28 @@ def test_live_mode_refuses_structurally_invalid_state_before_client_creation():
         with open(state_path, 'w') as fh:
             json.dump(dict(last_trade_ts=0, tok_pairs=['not-a-map']), fh)
 
-        saved = (lc.live_forward_gate_status, lc.conclusion_ready,
+        saved = (lc.live_profile_config_status, lc.paper_config_status,
+                 lc.live_forward_gate_status, lc.conclusion_ready,
                  live.require_live_unlocked, live.build_client)
         clients = []
         try:
+            lc.live_profile_config_status = lambda *a, **k: (True, '')
+            lc.paper_config_status = lambda *a, **k: (True, '')
             lc.live_forward_gate_status = lambda *a, **k: (True, '')
             lc.conclusion_ready = lambda *a, **k: (True, '')
             live.require_live_unlocked = lambda: None
             live.build_client = lambda *a, **k: clients.append(1)
             try:
-                lc.main(['--profile', 'b', '--state-path', state_path,
+                lc.main(['--profile', 'cap1000_atcap3c',
+                         '--state-path', state_path,
                          '--live', '--confirm-live'])
             except SystemExit as exc:
                 assert exc.code == 2
             else:
                 raise AssertionError('live mode accepted invalid state structure')
         finally:
-            (lc.live_forward_gate_status, lc.conclusion_ready,
+            (lc.live_profile_config_status, lc.paper_config_status,
+             lc.live_forward_gate_status, lc.conclusion_ready,
              live.require_live_unlocked, live.build_client) = saved
 
         assert clients == []
@@ -1448,20 +1712,45 @@ def test_build_client_forwards_existing_api_credentials(monkeypatch):
 
     seen = {}
 
+    from eth_account import Account
+
     class FakeSecure:
         @classmethod
         def create(cls, **kwargs):
             seen.update(kwargs)
-            return object()
+            client = object.__new__(cls)
+            client.wallet = kwargs['wallet']
+            client.signer = Account.from_key(kwargs['private_key']).address
+            client.close = lambda: None
+            return client
 
     monkeypatch.setattr(polymarket, 'SecureClient', FakeSecure)
-    monkeypatch.setenv('PRIVATE_KEY', 'test-key')
+    monkeypatch.setenv('PRIVATE_KEY', '0x' + 'b' * 64)
     monkeypatch.setenv('POLY_FUNDER', '0x' + 'a' * 40)
     live.build_client(True, credentials='main-api-creds')
     assert seen['credentials'] == 'main-api-creds'
     assert seen['wallet'] == '0x' + 'a' * 40
     env = get_environment_config(seen['environment'])
     assert env.relayer_max_polls * env.relayer_poll_frequency_ms <= 15_000
+
+
+def test_build_client_rejects_malformed_credentials(monkeypatch):
+    import polymarket
+
+    class FakeSecure:
+        @classmethod
+        def create(cls, **kwargs):
+            raise AssertionError('malformed credentials reached the SDK')
+
+    monkeypatch.setattr(polymarket, 'SecureClient', FakeSecure)
+    monkeypatch.setenv('PRIVATE_KEY', 'not-a-private-key')
+    monkeypatch.setenv('POLY_FUNDER', '0x' + 'a' * 40)
+    try:
+        live.build_client(True)
+    except SystemExit as exc:
+        assert 'format' in str(exc).lower(), exc
+    else:
+        raise AssertionError('malformed private key was accepted')
 
 
 def test_fill_wake_helper_returns_without_waiting_for_the_interval():
@@ -3390,15 +3679,236 @@ def test_shutdown_helper_cancels_only_managed_orders_and_stops_heartbeat(tmp_pat
 
 
 @_isolated_runtime_config
+def test_live_startup_requires_existing_state_and_ledger(
+        monkeypatch, tmp_path):
+    state_path = tmp_path / 'missing-state.json'
+    ledger_path = tmp_path / 'missing-ledger.jsonl'
+    clients = []
+
+    monkeypatch.setattr(lc, 'live_profile_config_status', lambda *a, **k: (True, ''))
+    monkeypatch.setattr(lc, 'paper_config_status', lambda *a, **k: (True, ''))
+    monkeypatch.setattr(lc, 'live_forward_gate_status', lambda *a, **k: (True, ''))
+    monkeypatch.setattr(lc, 'conclusion_ready', lambda *a, **k: (True, ''))
+    monkeypatch.setattr(lc, 'live_p4_evidence_status', lambda *a, **k: (True, ''))
+    monkeypatch.setattr(live, 'require_live_unlocked', lambda: None)
+    monkeypatch.setattr(live, 'build_client', lambda *a, **k: clients.append(1))
+
+    try:
+        lc.main(['--profile', 'cap1000_atcap3c', '--state-path', str(state_path),
+                 '--ledger-path', str(ledger_path), '--live', '--confirm-live'])
+    except SystemExit as exc:
+        assert exc.code == 2
+    else:
+        raise AssertionError('live startup accepted missing canonical files')
+    assert clients == []
+    assert not ledger_path.exists()
+
+
+@_isolated_runtime_config
+def test_live_startup_requires_ready_p4_evidence(monkeypatch, tmp_path):
+    state_path, ledger_path = _write_identity(tmp_path)
+    clients = []
+    monkeypatch.setattr(lc, 'live_profile_config_status', lambda *a, **k: (True, ''))
+    monkeypatch.setattr(lc, 'paper_config_status', lambda *a, **k: (True, ''))
+    monkeypatch.setattr(lc, 'live_forward_gate_status', lambda *a, **k: (True, ''))
+    monkeypatch.setattr(lc, 'conclusion_ready', lambda *a, **k: (True, ''))
+    monkeypatch.setattr(lc, 'live_p4_evidence_status',
+                        lambda *a, **k: (False, 'BLOCKED / NOT READY'))
+    monkeypatch.setattr(live, 'require_live_unlocked', lambda: None)
+    monkeypatch.setattr(live, 'build_client', lambda *a, **k: clients.append(1))
+
+    try:
+        lc.main(['--profile', 'cap1000_atcap3c', '--state-path', str(state_path),
+                 '--ledger-path', str(ledger_path), '--live', '--confirm-live'])
+    except SystemExit as exc:
+        assert exc.code == 2
+    else:
+        raise AssertionError('live startup accepted blocked P4 evidence')
+    assert clients == []
+
+
+def test_live_p4_gate_blocks_missing_canonical_identity(tmp_path):
+    ok, reason = lc.live_p4_evidence_status(
+        str(tmp_path / 'missing-state.json'),
+        str(tmp_path / 'missing-ledger.jsonl'),
+        'cap1000_atcap3c')
+    assert not ok
+    assert 'BLOCKED' in reason
+
+
+@_isolated_runtime_config
+def test_live_startup_profile_allowlist_is_cap1000(monkeypatch, tmp_path):
+    state_path, ledger_path = _write_identity(tmp_path, profile='b')
+    clients = []
+    monkeypatch.setattr(lc, 'live_profile_config_status', lambda *a, **k: (True, ''))
+    monkeypatch.setattr(lc, 'paper_config_status', lambda *a, **k: (True, ''))
+    monkeypatch.setattr(lc, 'live_forward_gate_status', lambda *a, **k: (True, ''))
+    monkeypatch.setattr(lc, 'conclusion_ready', lambda *a, **k: (True, ''))
+    monkeypatch.setattr(lc, 'live_p4_evidence_status', lambda *a, **k: (True, ''))
+    monkeypatch.setattr(live, 'require_live_unlocked', lambda: None)
+    monkeypatch.setattr(live, 'build_client', lambda *a, **k: clients.append(1))
+
+    try:
+        lc.main(['--profile', 'b', '--state-path', str(state_path),
+                 '--ledger-path', str(ledger_path), '--live', '--confirm-live'])
+    except SystemExit as exc:
+        assert exc.code == 2
+    else:
+        raise AssertionError('live startup accepted a non-cap1000 profile')
+    assert clients == []
+
+
+@_isolated_runtime_config
+def test_audit_live_fails_closed_on_partial_tail_without_writes(
+        monkeypatch, tmp_path):
+    state_path, ledger_path = _write_identity(tmp_path)
+    state_before = state_path.read_bytes()
+    before = ledger_path.read_bytes()
+    with open(ledger_path, 'ab') as fh:
+        fh.write(b'{"partial":')
+    partial = ledger_path.read_bytes()
+    seen = {}
+
+    class Client:
+        pass
+
+    monkeypatch.setattr(live, 'build_client', lambda *a, **k: Client())
+    monkeypatch.setattr(live, '_funder', lambda _c: '0xwallet')
+    monkeypatch.setattr(live, 'audit_live_account',
+                        lambda *a, **k: (seen.update(k), dict(ok=True, errors=[]))[1])
+    args = types.SimpleNamespace(
+        state_path=str(state_path), ledger_path=str(ledger_path),
+        profile='cap1000_atcap3c')
+
+    assert lc.cmd_audit_live(args) == 2
+    assert ledger_path.read_bytes() == partial
+    assert state_path.read_bytes() == state_before
+    assert seen == {}
+
+
+def test_audit_live_valid_run_is_read_only(monkeypatch, tmp_path):
+    state_path, ledger_path = _write_identity(tmp_path)
+    lock_path = state_path.with_suffix(state_path.suffix + '.lock')
+    state_before = state_path.read_bytes()
+    ledger_before = ledger_path.read_bytes()
+    seen = {}
+
+    class Client:
+        pass
+
+    monkeypatch.setattr(live, 'build_client', lambda *a, **k: Client())
+    monkeypatch.setattr(live, '_funder', lambda _c: '0xwallet')
+    monkeypatch.setattr(
+        live, 'audit_live_account',
+        lambda *a, **k: (seen.update(k), dict(ok=True, errors=[]))[1])
+    args = types.SimpleNamespace(
+        state_path=str(state_path), ledger_path=str(ledger_path),
+        profile='cap1000_atcap3c')
+    assert lc.cmd_audit_live(args) == 0
+    assert state_path.read_bytes() == state_before
+    assert ledger_path.read_bytes() == ledger_before
+    assert not lock_path.exists()
+    assert seen.get('record_result') is False
+    assert seen.get('recover_pending') is False
+
+
+def test_audit_live_does_not_truncate_existing_lock_file(monkeypatch, tmp_path):
+    state_path, ledger_path = _write_identity(tmp_path)
+    lock_path = state_path.with_suffix(state_path.suffix + '.lock')
+    lock_path.write_bytes(b'72911')
+
+    class Client:
+        pass
+
+    monkeypatch.setattr(live, 'build_client', lambda *a, **k: Client())
+    monkeypatch.setattr(live, '_funder', lambda _c: '0xwallet')
+    monkeypatch.setattr(
+        live, 'audit_live_account',
+        lambda *a, **k: dict(ok=True, errors=[]))
+    args = types.SimpleNamespace(
+        state_path=str(state_path), ledger_path=str(ledger_path),
+        profile='cap1000_atcap3c')
+    assert lc.cmd_audit_live(args) == 0
+    assert lock_path.read_bytes() == b'72911'
+
+
+def test_audit_live_refuses_missing_identity_before_client(monkeypatch, tmp_path):
+    monkeypatch.setattr(
+        live, 'build_client',
+        lambda *a, **k: (_ for _ in ()).throw(
+            AssertionError('audit opened a client without canonical files')))
+    args = types.SimpleNamespace(
+        state_path=str(tmp_path / 'missing-state.json'),
+        ledger_path=str(tmp_path / 'missing-ledger.jsonl'),
+        profile='cap1000_atcap3c')
+    assert lc.cmd_audit_live(args) == 2
+
+
+def test_audit_live_profile_allowlist_is_cap1000(monkeypatch, tmp_path):
+    state_path, ledger_path = _write_identity(tmp_path)
+    monkeypatch.setattr(
+        live, 'build_client',
+        lambda *a, **k: (_ for _ in ()).throw(
+            AssertionError('audit accepted a non-authorized profile')))
+    args = types.SimpleNamespace(
+        state_path=str(state_path), ledger_path=str(ledger_path),
+        profile='b')
+    assert lc.cmd_audit_live(args) == 2
+
+
+def test_audit_live_endpoint_failure_is_fail_closed_and_read_only(
+        monkeypatch, tmp_path):
+    state_path, ledger_path = _write_identity(tmp_path)
+    state_before = state_path.read_bytes()
+    ledger_before = ledger_path.read_bytes()
+
+    class Client:
+        pass
+
+    monkeypatch.setattr(live, 'build_client', lambda *a, **k: Client())
+    monkeypatch.setattr(live, '_funder', lambda _c: '0xwallet')
+    monkeypatch.setattr(
+        live, 'audit_live_account',
+        lambda *a, **k: (_ for _ in ()).throw(
+            RuntimeError('activity pagination truncated')))
+    args = types.SimpleNamespace(
+        state_path=str(state_path), ledger_path=str(ledger_path),
+        profile='cap1000_atcap3c')
+    assert lc.cmd_audit_live(args) == 2
+    assert state_path.read_bytes() == state_before
+    assert ledger_path.read_bytes() == ledger_before
+
+
+def test_audit_live_rejects_signer_wallet_identity_mismatch(
+        monkeypatch, tmp_path):
+    state_path, ledger_path = _write_identity(tmp_path)
+    state_before = state_path.read_bytes()
+    ledger_before = ledger_path.read_bytes()
+
+    class Client:
+        pass
+
+    monkeypatch.setattr(live, 'build_client', lambda *a, **k: Client())
+    monkeypatch.setattr(live, '_funder', lambda _c: '0xdifferent')
+    args = types.SimpleNamespace(
+        state_path=str(state_path), ledger_path=str(ledger_path),
+        profile='cap1000_atcap3c')
+    assert lc.cmd_audit_live(args) == 2
+    assert state_path.read_bytes() == state_before
+    assert ledger_path.read_bytes() == ledger_before
+
+
+@_isolated_runtime_config
 def test_live_startup_refuses_unmanaged_wallet_assets_before_recovery(
         monkeypatch, tmp_path):
-    state_path = tmp_path / 'live-state.json'
-    ledger_path = tmp_path / 'live-ledger.jsonl'
+    state_path, ledger_path = _write_identity(tmp_path)
     calls = []
     cleanup = []
 
     class Client:
-        pass
+        _poly_weather_identity_evidence = dict(
+            verified=True, wallet='0xwallet', signer='0xsigner',
+            source='secureclient_create')
 
     monkeypatch.setattr(lc, 'live_profile_config_status',
                         lambda *a, **k: (True, ''))
@@ -3407,6 +3917,7 @@ def test_live_startup_refuses_unmanaged_wallet_assets_before_recovery(
     monkeypatch.setattr(lc, 'live_forward_gate_status',
                         lambda *a, **k: (True, ''))
     monkeypatch.setattr(lc, 'conclusion_ready', lambda *a, **k: (True, ''))
+    monkeypatch.setattr(lc, 'live_p4_evidence_status', lambda *a, **k: (True, ''))
     monkeypatch.setattr(live, 'require_live_unlocked', lambda: None)
     monkeypatch.setattr(live, 'build_client', lambda *a, **k: Client())
     monkeypatch.setattr(live, '_funder', lambda _c: '0xwallet')
@@ -3429,7 +3940,7 @@ def test_live_startup_refuses_unmanaged_wallet_assets_before_recovery(
             cleanup.append(kwargs.get('reason')), 0, True)[1:])
 
     try:
-        lc.main(['--profile', 'b', '--state-path', str(state_path),
+        lc.main(['--profile', 'cap1000_atcap3c', '--state-path', str(state_path),
                  '--ledger-path', str(ledger_path), '--no-prewarm',
                  '--live', '--confirm-live'])
     except SystemExit as exc:
@@ -3441,20 +3952,22 @@ def test_live_startup_refuses_unmanaged_wallet_assets_before_recovery(
     assert ledger_path.exists()
     assert any(event['kind'] == 'startup_scope_refused'
                for event in live_ledger.LiveLedger(
-                   str(ledger_path), wallet='0xwallet', profile='b',
+                   str(ledger_path), wallet='0xwallet',
+                   profile='cap1000_atcap3c',
                    repair=False).events())
 
 
 @_isolated_runtime_config
 def test_live_startup_refuses_unmanaged_redeemable_assets(
         monkeypatch, tmp_path):
-    state_path = tmp_path / 'live-state.json'
-    ledger_path = tmp_path / 'live-ledger.jsonl'
+    state_path, ledger_path = _write_identity(tmp_path)
     calls = []
     cleanup = []
 
     class Client:
-        pass
+        _poly_weather_identity_evidence = dict(
+            verified=True, wallet='0xwallet', signer='0xsigner',
+            source='secureclient_create')
 
     monkeypatch.setattr(lc, 'live_profile_config_status',
                         lambda *a, **k: (True, ''))
@@ -3463,6 +3976,7 @@ def test_live_startup_refuses_unmanaged_redeemable_assets(
     monkeypatch.setattr(lc, 'live_forward_gate_status',
                         lambda *a, **k: (True, ''))
     monkeypatch.setattr(lc, 'conclusion_ready', lambda *a, **k: (True, ''))
+    monkeypatch.setattr(lc, 'live_p4_evidence_status', lambda *a, **k: (True, ''))
     monkeypatch.setattr(live, 'require_live_unlocked', lambda: None)
     monkeypatch.setattr(live, 'build_client', lambda *a, **k: Client())
     monkeypatch.setattr(live, '_funder', lambda _c: '0xwallet')
@@ -3486,7 +4000,7 @@ def test_live_startup_refuses_unmanaged_redeemable_assets(
             cleanup.append(kwargs.get('reason')), 0, True)[1:])
 
     try:
-        lc.main(['--profile', 'b', '--state-path', str(state_path),
+        lc.main(['--profile', 'cap1000_atcap3c', '--state-path', str(state_path),
                  '--ledger-path', str(ledger_path), '--no-prewarm',
                  '--live', '--confirm-live'])
     except SystemExit as exc:
@@ -3500,13 +4014,14 @@ def test_live_startup_refuses_unmanaged_redeemable_assets(
 @_isolated_runtime_config
 def test_live_startup_failure_before_audit_cancels_managed_orders(
         monkeypatch, tmp_path):
-    state_path = tmp_path / 'live-state.json'
-    ledger_path = tmp_path / 'live-ledger.jsonl'
+    state_path, ledger_path = _write_identity(tmp_path)
     cleanup = []
     stopped = []
 
     class Client:
-        pass
+        _poly_weather_identity_evidence = dict(
+            verified=True, wallet='0xwallet', signer='0xsigner',
+            source='secureclient_create')
 
     class Heartbeat:
         def stop(self):
@@ -3519,6 +4034,7 @@ def test_live_startup_failure_before_audit_cancels_managed_orders(
     monkeypatch.setattr(lc, 'live_forward_gate_status',
                         lambda *a, **k: (True, ''))
     monkeypatch.setattr(lc, 'conclusion_ready', lambda *a, **k: (True, ''))
+    monkeypatch.setattr(lc, 'live_p4_evidence_status', lambda *a, **k: (True, ''))
     monkeypatch.setattr(live, 'require_live_unlocked', lambda: None)
     monkeypatch.setattr(live, 'build_client', lambda *a, **k: Client())
     monkeypatch.setattr(live, '_funder', lambda _c: '0xwallet')
@@ -3540,7 +4056,7 @@ def test_live_startup_failure_before_audit_cancels_managed_orders(
             cleanup.append(kwargs.get('reason')), 0, True)[1:])
 
     try:
-        lc.main(['--profile', 'b', '--state-path', str(state_path),
+        lc.main(['--profile', 'cap1000_atcap3c', '--state-path', str(state_path),
                  '--ledger-path', str(ledger_path), '--no-prewarm',
                  '--live', '--confirm-live'])
     except RuntimeError as exc:
@@ -3554,13 +4070,14 @@ def test_live_startup_failure_before_audit_cancels_managed_orders(
 @_isolated_runtime_config
 def test_live_startup_refuses_when_fill_protection_fails(monkeypatch,
                                                           tmp_path):
-    state_path = tmp_path / 'live-state.json'
-    ledger_path = tmp_path / 'live-ledger.jsonl'
+    state_path, ledger_path = _write_identity(tmp_path)
     cleanup = []
     stopped = []
 
     class Client:
-        pass
+        _poly_weather_identity_evidence = dict(
+            verified=True, wallet='0xwallet', signer='0xsigner',
+            source='secureclient_create')
 
     class Heartbeat:
         def stop(self):
@@ -3573,6 +4090,7 @@ def test_live_startup_refuses_when_fill_protection_fails(monkeypatch,
     monkeypatch.setattr(lc, 'live_forward_gate_status',
                         lambda *a, **k: (True, ''))
     monkeypatch.setattr(lc, 'conclusion_ready', lambda *a, **k: (True, ''))
+    monkeypatch.setattr(lc, 'live_p4_evidence_status', lambda *a, **k: (True, ''))
     monkeypatch.setattr(live, 'require_live_unlocked', lambda: None)
     monkeypatch.setattr(live, 'build_client', lambda *a, **k: Client())
     monkeypatch.setattr(live, '_funder', lambda _c: '0xwallet')
@@ -3594,7 +4112,7 @@ def test_live_startup_refuses_when_fill_protection_fails(monkeypatch,
             cleanup.append(kwargs.get('reason')), 0, True)[1:])
 
     try:
-        lc.main(['--profile', 'b', '--state-path', str(state_path),
+        lc.main(['--profile', 'cap1000_atcap3c', '--state-path', str(state_path),
                  '--ledger-path', str(ledger_path), '--no-prewarm',
                  '--live', '--confirm-live'])
     except RuntimeError as exc:
@@ -3608,14 +4126,15 @@ def test_live_startup_refuses_when_fill_protection_fails(monkeypatch,
 @_isolated_runtime_config
 def test_live_startup_audit_failure_cancels_managed_orders(
         monkeypatch, tmp_path):
-    state_path = tmp_path / 'live-state.json'
-    ledger_path = tmp_path / 'live-ledger.jsonl'
+    state_path, ledger_path = _write_identity(tmp_path)
     cancels = []
     fill_calls = []
     stopped = []
 
     class Client:
-        pass
+        _poly_weather_identity_evidence = dict(
+            verified=True, wallet='0xwallet', signer='0xsigner',
+            source='secureclient_create')
 
     class Heartbeat:
         def stop(self):
@@ -3628,6 +4147,7 @@ def test_live_startup_audit_failure_cancels_managed_orders(
     monkeypatch.setattr(lc, 'live_forward_gate_status',
                         lambda *a, **k: (True, ''))
     monkeypatch.setattr(lc, 'conclusion_ready', lambda *a, **k: (True, ''))
+    monkeypatch.setattr(lc, 'live_p4_evidence_status', lambda *a, **k: (True, ''))
     monkeypatch.setattr(live, 'require_live_unlocked', lambda: None)
     monkeypatch.setattr(live, 'build_client', lambda *a, **k: Client())
     monkeypatch.setattr(live, '_funder', lambda _c: '0xwallet')
@@ -3653,7 +4173,7 @@ def test_live_startup_audit_failure_cancels_managed_orders(
             cancels.append((set(tokens), kwargs.get('reason'))), 1, True)[1:])
 
     try:
-        lc.main(['--profile', 'b', '--state-path', str(state_path),
+        lc.main(['--profile', 'cap1000_atcap3c', '--state-path', str(state_path),
                  '--ledger-path', str(ledger_path), '--no-prewarm',
                  '--live', '--confirm-live'])
     except SystemExit as exc:
@@ -3668,13 +4188,14 @@ def test_live_startup_audit_failure_cancels_managed_orders(
 @_isolated_runtime_config
 def test_live_single_cycle_starts_heartbeat_and_always_shuts_down(
         monkeypatch, tmp_path):
-    state_path = tmp_path / 'live-state.json'
-    ledger_path = tmp_path / 'live-ledger.jsonl'
+    state_path, ledger_path = _write_identity(tmp_path)
     calls = []
     cycle_kwargs = {}
 
     class Client:
-        pass
+        _poly_weather_identity_evidence = dict(
+            verified=True, wallet='0xwallet', signer='0xsigner',
+            source='secureclient_create')
 
     class Heartbeat:
         heartbeat_id = 'test-heartbeat'
@@ -3691,6 +4212,7 @@ def test_live_single_cycle_starts_heartbeat_and_always_shuts_down(
     monkeypatch.setattr(lc, 'live_forward_gate_status',
                         lambda *a, **k: (True, ''))
     monkeypatch.setattr(lc, 'conclusion_ready', lambda *a, **k: (True, ''))
+    monkeypatch.setattr(lc, 'live_p4_evidence_status', lambda *a, **k: (True, ''))
     monkeypatch.setattr(live, 'require_live_unlocked', lambda: None)
     monkeypatch.setattr(live, 'live_unlocked', lambda: False)
     monkeypatch.setattr(live, 'build_client', lambda *a, **k: Client())
@@ -3722,7 +4244,7 @@ def test_live_single_cycle_starts_heartbeat_and_always_shuts_down(
 
     monkeypatch.setattr(lc, 'run_cycle', run_cycle)
 
-    lc.main(['--profile', 'b', '--state-path', str(state_path),
+    lc.main(['--profile', 'cap1000_atcap3c', '--state-path', str(state_path),
              '--ledger-path', str(ledger_path), '--no-prewarm',
              '--live', '--confirm-live'])
     assert calls == ['heartbeat', 'shutdown'], calls
@@ -3758,15 +4280,17 @@ def test_live_runtime_rejects_paper_parity_breaking_switches():
         assert not ok, (args, reason)
 
 
-def test_audit_live_refuses_when_live_lock_is_held(monkeypatch):
-    monkeypatch.setattr(lc, 'acquire_live_lock', lambda _path: None)
+def test_audit_live_refuses_when_live_lock_is_held(monkeypatch, tmp_path):
+    state_path, ledger_path = _write_identity(tmp_path)
+    state_path.with_suffix(state_path.suffix + '.lock').write_bytes(b'other-pid')
+    monkeypatch.setattr(lc, 'acquire_live_lock', lambda _path, **_kw: None)
     monkeypatch.setattr(
         live, 'build_client',
         lambda *a, **k: (_ for _ in ()).throw(
             AssertionError('audit must not open a client while live holds the lock')))
     args = types.SimpleNamespace(
-        state_path='data/live_combined_state.json',
-        ledger_path='data/live_combined_state_ledger.jsonl',
+        state_path=str(state_path),
+        ledger_path=str(ledger_path),
         profile='cap1000_atcap3c')
     assert lc.cmd_audit_live(args) == 2
 
@@ -3775,9 +4299,12 @@ def test_audit_live_refuses_when_live_lock_is_held(monkeypatch):
 def test_live_flatten_starts_heartbeat_and_always_shuts_down(
         monkeypatch, tmp_path):
     calls = []
+    state_path, ledger_path = _write_identity(tmp_path)
 
     class Client:
-        pass
+        _poly_weather_identity_evidence = dict(
+            verified=True, wallet='0xwallet', signer='0xsigner',
+            source='secureclient_create')
 
     class Heartbeat:
         pass
@@ -3794,14 +4321,35 @@ def test_live_flatten_starts_heartbeat_and_always_shuts_down(
                         lambda *a, **k: (calls.append('flatten'),
                                          dict(ok=True, errors=[]))[1])
     args = types.SimpleNamespace(
-        live=True, confirm_live=True, flatten=True, flatten_all=True,
+        live=True, confirm_live=True, emergency_flatten_confirm=True,
+        flatten=True, flatten_all=True,
+        flatten_condition=[], flatten_min_price=None, flatten_slippage=0.02,
+        flatten_order_type='FAK', flatten_wait_seconds=60.0,
+        state_path=str(state_path), ledger_path=str(ledger_path),
+        profile='cap1000_atcap3c')
+    assert lc.cmd_flatten_live(args) == 0
+    assert calls == ['heartbeat', 'flatten', 'shutdown'], calls
+    ledger = live_ledger.LiveLedger(
+        ledger_path, wallet='0xwallet', profile='cap1000_atcap3c',
+        repair=False)
+    assert ledger.events('flatten_authorization'), [e['kind'] for e in ledger.events()]
+
+
+def test_live_flatten_rejects_non_authorized_profile_before_client(
+        monkeypatch, tmp_path):
+    monkeypatch.setattr(
+        live, 'build_client',
+        lambda *a, **k: (_ for _ in ()).throw(
+            AssertionError('flatten accepted a non-authorized profile')))
+    args = types.SimpleNamespace(
+        live=True, confirm_live=True, emergency_flatten_confirm=True,
+        flatten=True, flatten_all=True,
         flatten_condition=[], flatten_min_price=None, flatten_slippage=0.02,
         flatten_order_type='FAK', flatten_wait_seconds=60.0,
         state_path=str(tmp_path / 'state.json'),
         ledger_path=str(tmp_path / 'ledger.jsonl'),
-        profile='cap1000_atcap3c')
-    assert lc.cmd_flatten_live(args) == 0
-    assert calls == ['heartbeat', 'flatten', 'shutdown'], calls
+        profile='b')
+    assert lc.cmd_flatten_live(args) == 2
 
 
 @_isolated_runtime_config
@@ -3894,6 +4442,132 @@ def test_flatten_combined_blocks_on_ledger_only_ambiguity_guard(
     assert seen['sells'] == [], seen
 
 
+
+def test_live_flatten_requires_explicit_emergency_authorization_before_client(
+        monkeypatch, tmp_path):
+    calls = []
+    monkeypatch.setattr(live, 'require_live_unlocked', lambda: None)
+    monkeypatch.setattr(
+        live, 'build_client',
+        lambda *a, **k: (calls.append('client'),
+                         (_ for _ in ()).throw(AssertionError('client opened')))[1])
+    args = types.SimpleNamespace(
+        live=True, confirm_live=True, emergency_flatten_confirm=False,
+        flatten=True, flatten_all=True, flatten_condition=[],
+        flatten_min_price=None, flatten_slippage=0.02,
+        flatten_order_type='FAK', flatten_wait_seconds=60.0,
+        state_path=str(tmp_path / 'state.json'),
+        ledger_path=str(tmp_path / 'ledger.jsonl'),
+        profile='cap1000_atcap3c')
+    assert lc.cmd_flatten_live(args) == 2
+    assert calls == []
+
+
+def test_dry_run_flatten_is_read_only_and_creates_no_canonical_files(
+        monkeypatch, tmp_path):
+    state_path = tmp_path / 'missing-state.json'
+    ledger_path = tmp_path / 'missing-ledger.jsonl'
+    seen = {}
+
+    class Client:
+        pass
+
+    monkeypatch.setattr(live, 'build_client', lambda *a, **k: Client())
+    monkeypatch.setattr(live, '_funder', lambda _c: '0x' + 'b' * 40)
+    monkeypatch.setattr(
+        live, 'flatten_positions',
+        lambda *a, **k: (seen.update(k), dict(ok=True, errors=[]))[1])
+    args = types.SimpleNamespace(
+        live=False, confirm_live=False, emergency_flatten_confirm=False,
+        flatten=True, flatten_all=True, flatten_condition=[],
+        flatten_min_price=None, flatten_slippage=0.02,
+        flatten_order_type='FAK', flatten_wait_seconds=60.0,
+        state_path=str(state_path), ledger_path=str(ledger_path),
+        profile='cap1000_atcap3c')
+    assert lc.cmd_flatten_live(args) == 0
+    assert seen.get('ledger') is None, seen
+    assert not state_path.exists(), state_path
+    assert not ledger_path.exists(), ledger_path
+
+
+@_isolated_runtime_config
+def test_loop_state_save_failure_is_fatal_and_cancels_managed_orders(
+        monkeypatch, tmp_path):
+    wallet = '0x' + 'a' * 40
+    state_path, ledger_path = _write_identity(tmp_path, wallet=wallet)
+    calls = []
+    cycles = []
+    save_calls = []
+
+    class Client:
+        _poly_weather_identity_evidence = dict(
+            verified=True, wallet=wallet, signer='0x' + 'b' * 40,
+            source='secureclient_create')
+
+    class Heartbeat:
+        check = True
+
+        def stop(self):
+            calls.append('heartbeat_stop')
+
+    def save_state(_st):
+        save_calls.append(1)
+        if len(save_calls) == 1:
+            return
+        calls.append('state_save_failed')
+        raise OSError('injected state write failure')
+
+    def run_cycle(*_a, **_k):
+        cycles.append(1)
+        if len(cycles) > 1:
+            raise SystemExit(0)
+        return _empty_out()
+
+    monkeypatch.setattr(lc, 'live_profile_config_status',
+                        lambda *a, **k: (True, ''))
+    monkeypatch.setattr(lc, 'paper_config_status',
+                        lambda *a, **k: (True, ''))
+    monkeypatch.setattr(lc, 'live_forward_gate_status',
+                        lambda *a, **k: (True, ''))
+    monkeypatch.setattr(lc, 'conclusion_ready', lambda *a, **k: (True, ''))
+    monkeypatch.setattr(lc, 'live_p4_evidence_status', lambda *a, **k: (True, ''))
+    monkeypatch.setattr(lc, 'live_runtime_config_status', lambda *a, **k: (True, ''))
+    monkeypatch.setattr(live, 'require_live_unlocked', lambda: None)
+    monkeypatch.setattr(live, 'build_client', lambda *a, **k: Client())
+    monkeypatch.setattr(live, '_funder', lambda _c: wallet)
+    monkeypatch.setattr(lc, '_start_order_heartbeat',
+                        lambda *a, **k: Heartbeat())
+    monkeypatch.setattr(live, 'collect_account_snapshot',
+                        lambda *a, **k: dict(
+                            user=wallet, positions=[], open_orders=[],
+                            balance=1_000_000, collateral_usd=1000.0))
+    monkeypatch.setattr(live, 'fetch_settlement_positions', lambda *a, **k: [])
+    monkeypatch.setattr(live, 'baseline_trade_cursor', lambda *a, **k: None)
+    monkeypatch.setattr(live, 'process_fill_batch', lambda *a, **k: dict(
+        fills=[], pending=[], failed=[], protected=True, ledger_error=None))
+    monkeypatch.setattr(live, 'record_live_settlements', lambda *a, **k: {})
+    monkeypatch.setattr(live, 'audit_live_account', lambda *a, **k: dict(ok=True))
+    monkeypatch.setattr(live, 'save_state', save_state)
+    monkeypatch.setattr(lc, 'run_cycle', run_cycle)
+    monkeypatch.setattr(lc, '_shutdown_managed_orders',
+                        lambda *a, **k: (calls.append('shutdown'), (0, True))[1])
+
+    try:
+        lc.main(['--profile', 'cap1000_atcap3c', '--state-path', str(state_path),
+                 '--ledger-path', str(ledger_path), '--no-prewarm',
+                 '--live', '--confirm-live', '--loop', '--minutes', '1',
+                 '--interval', '0', '--no-fill-ws'])
+    except SystemExit as exc:
+        assert exc.code not in (None, 0), exc
+    else:
+        raise AssertionError('state-save failure exited successfully')
+    assert len(cycles) == 1, cycles
+    assert 'shutdown' in calls, calls
+    ledger = live_ledger.LiveLedger(
+        ledger_path, wallet=wallet, profile='cap1000_atcap3c',
+        repair=False)
+    assert ledger.events('state_save_failed'), [e['kind'] for e in ledger.events()]
+
 def main():
     test_canonical_config_matches_active_tail5_arm()
     test_canonical_config_matches_active_b200_arm()
@@ -3912,6 +4586,8 @@ def main():
     test_conclusion_ready_requires_symmetric_scope()
     test_live_mode_refuses_without_ready_conclusion()
     test_live_forward_gate_requires_explicit_profile_and_120h_only()
+    test_120h_gate_rejects_zero_metric_pass_row()
+    test_120h_gate_rejects_mixed_wait_good_and_pass_zero_rows()
     test_live_gate_ignores_caller_supplied_shadow_state()
     test_live_mode_checks_paper_config_without_shadow_state()
     test_live_mode_refuses_profile_override_before_client_creation()

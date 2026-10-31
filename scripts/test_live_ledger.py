@@ -233,6 +233,44 @@ def test_ledger_refuses_wallet_or_profile_mismatch():
             raise AssertionError('profile mismatch was accepted')
 
 
+@pytest.mark.parametrize('stale_identity,error_field', [
+    (dict(wallet='0xother', profile='p'), 'wallet'),
+    (dict(wallet='0xw', profile='other'), 'profile'),
+])
+def test_stale_writer_refuses_append_after_foreign_identity_created_file(
+        tmp_path, stale_identity, error_field):
+    path = tmp_path / 'ledger.jsonl'
+    stale = ll.LiveLedger(path, **stale_identity)
+    owner = ll.LiveLedger(path, wallet='0xw', profile='p')
+    owner.append('owner_event', dict(ok=True))
+    before = path.read_bytes()
+
+    with pytest.raises(ValueError, match=error_field):
+        stale.append('foreign_event', dict(ok=False))
+
+    assert path.read_bytes() == before
+
+
+def test_append_checks_full_file_identity_not_only_the_tail(tmp_path):
+    path = tmp_path / 'ledger.jsonl'
+    stale = ll.LiveLedger(path, wallet='0xb', profile='p')
+    owner = ll.LiveLedger(path, wallet='0xa', profile='p')
+    owner.append('owner_event', dict(ok=True))
+
+    foreign_path = tmp_path / 'foreign.jsonl'
+    foreign = ll.LiveLedger(foreign_path, wallet='0xb', profile='p')
+    foreign.append('foreign_tail_event', dict(ok=True))
+    with open(path, 'ab') as fh:
+        fh.write(foreign_path.read_bytes())
+    before = path.read_bytes()
+
+    # The final row matches the stale writer, but the earlier row does not.
+    with pytest.raises(ValueError, match='wallet'):
+        stale.append('must_not_append', dict(ok=False))
+
+    assert path.read_bytes() == before
+
+
 def test_read_only_open_never_truncates_an_in_flight_tail():
     with tempfile.TemporaryDirectory() as td:
         path = os.path.join(td, 'ledger.jsonl')
@@ -241,12 +279,12 @@ def test_read_only_open_never_truncates_an_in_flight_tail():
         with open(path, 'ab') as fh:
             fh.write(b'{"partial":')
         before = os.path.getsize(path)
-        reader = ll.LiveLedger(path, wallet='0xw', profile='p', repair=False)
-        assert len(reader.events()) == 1
+        with pytest.raises(ValueError, match='newline|tail'):
+            ll.LiveLedger(path, wallet='0xw', profile='p', repair=False)
         assert os.path.getsize(path) == before
 
 
-def test_read_only_open_never_appends_a_newline_to_a_valid_tail():
+def test_read_only_open_rejects_a_valid_tail_without_newline():
     with tempfile.TemporaryDirectory() as td:
         path = os.path.join(td, 'ledger.jsonl')
         ledger = ll.LiveLedger(path, wallet='0xw', profile='p')
@@ -256,11 +294,55 @@ def test_read_only_open_never_appends_a_newline_to_a_valid_tail():
         with open(path, 'wb') as fh:
             fh.write(raw)
 
-        reader = ll.LiveLedger(path, wallet='0xw', profile='p', repair=False)
-
-        assert len(reader.events()) == 1
+        with pytest.raises(ValueError, match='newline'):
+            ll.LiveLedger(path, wallet='0xw', profile='p', repair=False)
         with open(path, 'rb') as fh:
             assert fh.read() == raw
+
+
+
+def test_append_rejects_a_torn_tail_added_after_construction():
+    with tempfile.TemporaryDirectory() as td:
+        path = os.path.join(td, 'ledger.jsonl')
+        writer = ll.LiveLedger(path, wallet='0xw', profile='p', repair=False)
+        writer.append('x', {'a': 1}, key=('k', 1))
+        with open(path, 'ab') as fh:
+            fh.write(b'{"partial":')
+        before = open(path, 'rb').read()
+        with pytest.raises(ValueError, match='newline|tail'):
+            writer.append('y', {'b': 2}, key=('k', 2))
+        assert open(path, 'rb').read() == before
+
+
+def test_append_rejects_a_malformed_complete_tail_added_after_construction():
+    with tempfile.TemporaryDirectory() as td:
+        path = os.path.join(td, 'ledger.jsonl')
+        writer = ll.LiveLedger(path, wallet='0xw', profile='p', repair=False)
+        writer.append('x', {'a': 1}, key=('k', 1))
+        with open(path, 'ab') as fh:
+            fh.write(b'{"not":"an-event"}\n')
+        before = open(path, 'rb').read()
+        with pytest.raises(ValueError, match='tail|schema|event'):
+            writer.append('y', {'b': 2}, key=('k', 2))
+        assert open(path, 'rb').read() == before
+
+
+def test_repairing_no_newline_tail_then_append_is_reloadable():
+    with tempfile.TemporaryDirectory() as td:
+        path = os.path.join(td, 'ledger.jsonl')
+        ledger = ll.LiveLedger(path, wallet='0xw', profile='p')
+        ledger.append('x', {'a': 1}, key=('k', 1))
+        with open(path, 'rb') as fh:
+            raw = fh.read().rstrip(b'\n')
+        with open(path, 'wb') as fh:
+            fh.write(raw)
+
+        writer = ll.LiveLedger(path, wallet='0xw', profile='p', repair=True)
+        assert writer.append('y', {'b': 2}, key=('k', 2))
+        reloaded = ll.LiveLedger(path, wallet='0xw', profile='p', repair=False)
+        assert [event['kind'] for event in reloaded.events()] == ['x', 'y']
+        with open(path, 'rb') as fh:
+            assert fh.read().endswith(b'\n')
 
 
 def test_confirmed_fill_is_deduplicated_and_restart_cursor_is_recovered():
@@ -601,6 +683,26 @@ def test_audit_blocks_a_nonconfirmed_trade_booked_as_fill():
                                managed_tokens={'T1'})
         assert not result['ok']
         assert any('non-confirmed' in x for x in result['errors'])
+
+
+def test_strict_audit_blocks_ledger_fill_without_account_status(tmp_path):
+    ledger = ll.LiveLedger(tmp_path / 'ledger.jsonl',
+                           wallet='0xw', profile='p')
+    trade = dict(id='t1', asset_id='T1', side='BUY', price='0.8',
+                 size='5', matched_at=1000)
+    ledger.record_fill(trade, cycle=1)
+    ledger.append(
+        'protective_cancel',
+        dict(trade_key=list(ll.trade_key(trade)), protected=True, result=1),
+        key=('protective_cancel', 1, tuple(ll.trade_key(trade))), cycle=1)
+    ledger.record_position_snapshot([], cycle=1)
+    wallet_trade = dict(trade, status='CONFIRMED')
+    result = ll.audit_live(
+        ledger, positions=[], trades=[wallet_trade], open_orders=[],
+        activities=[], managed_tokens={'T1'}, start_ts=0, strict=True)
+    assert not result['ok']
+    assert any('ledger fill' in error.lower() and 'status' in error.lower()
+               for error in result['errors']), result
 
 
 def test_audit_blocks_field_level_fill_mismatch():
@@ -1732,7 +1834,8 @@ def test_fake_exchange_buy_place_fill_sell_and_audit_cycle():
 
         client.orders = [dict(
             id='pre-flatten', asset_id=no, condition_id=cond, side='BUY',
-            price=0.7, original_size=5.0, size_matched=0.0)]
+            price=0.7, original_size=5.0, size_matched=0.0,
+            status='LIVE', created_at=150)]
 
         result = live.flatten_positions(
             client, conditions=[cond], dry=False, slippage=0.02,
@@ -2646,6 +2749,7 @@ def test_audit_account_recovers_pending_merge_from_activity():
     with tempfile.TemporaryDirectory() as td:
         ledger = ll.LiveLedger(os.path.join(td, 'ledger.jsonl'),
                                wallet='0xw', profile='p')
+        ledger.record_position_snapshot([], cycle=0, phase='startup')
         ledger.record_transaction('merge_submitted', condition_id='0xc',
                                   tx_hash='0xsubmitted', amount=5, cycle=1)
 
@@ -2666,7 +2770,8 @@ def test_audit_account_recovers_pending_merge_from_activity():
 
             def list_activity(self, **kw):
                 return [dict(type='MERGE', transaction_hash='0xsubmitted',
-                             condition_id='0xc', amount=5)]
+                             condition_id='0xc', amount=5, wallet='0xw',
+                             timestamp=100)]
 
         result = live.audit_live_account(
             Client(), ledger, dict(), cycle=1, recover_pending=True)
@@ -2792,7 +2897,8 @@ def test_fake_exchange_fill_merge_pending_recovery_settlement_redeem_restart():
         assert not blocked['ok'], blocked
 
         client.activities = [dict(type='MERGE', transaction_hash='0xmerge',
-                                  condition_id=cond, amount=5)]
+                                  condition_id=cond, amount=5, wallet='0xw',
+                                  timestamp=100)]
         recovered = live.audit_live_account(
             client, ledger, st, cycle=4, recover_pending=True)
         assert recovered['ok'], recovered
@@ -2810,7 +2916,7 @@ def test_fake_exchange_fill_merge_pending_recovery_settlement_redeem_restart():
             client, dry=False, ledger=ledger, cycle=5, tokens={yes, no}) == 1
         client.activities.append(dict(
             type='REDEEM', transaction_hash='0xredeem',
-            condition_id=cond, amount=5))
+            condition_id=cond, amount=5, wallet='0xw', timestamp=200))
 
         restarted = ll.LiveLedger(path, wallet='0xw', profile='p')
         restarted.recover_state(st)
@@ -2821,5 +2927,91 @@ def test_fake_exchange_fill_merge_pending_recovery_settlement_redeem_restart():
         assert restarted.events('redeem_confirmed')
 
 
+
+@pytest.mark.parametrize('payload', [
+    {'positions': [{}], 'trades': [], 'open_orders': [], 'activities': []},
+    {'positions': [], 'trades': [{}], 'open_orders': [], 'activities': []},
+    {'positions': [], 'trades': [], 'open_orders': [{}], 'activities': []},
+    {'positions': [], 'trades': [], 'open_orders': [], 'activities': [{}]},
+])
+def test_strict_audit_rejects_empty_row_objects(tmp_path, payload):
+    ledger = ll.LiveLedger(tmp_path / 'ledger.jsonl', wallet='0x0', profile='p')
+    ledger.record_position_snapshot([], cycle=0, phase='startup')
+    result = ll.audit_live(
+        ledger, managed_tokens=set(), start_ts=0, strict=True, **payload)
+    assert not result['ok'], result
+    assert any('malformed' in error.lower() or 'invalid' in error.lower()
+               for error in result['errors']), result
+
+
 if __name__ == '__main__':
     raise SystemExit('run with pytest')
+
+
+def test_record_fill_preserves_account_provenance_and_actual_fee(tmp_path):
+    ledger = ll.LiveLedger(tmp_path / 'ledger.jsonl', wallet='0xw', profile='p')
+    trade = dict(
+        id='t1', condition_id='0xc', asset_id='A1', outcome='Yes',
+        side='BUY', price='0.4', size='5', status='CONFIRMED',
+        matched_at=100, fee_rate_bps='10', fee_usdc='0.01',
+        transaction_hash='0xtx')
+    event, _ = ledger.record_fill(trade, cycle=1)
+    data = event['data']
+    assert data['provenance'] == 'account_trade'
+    assert data['status'] == 'CONFIRMED'
+    assert data['actual_fee_usdc'] == 0.01
+
+
+def test_audit_live_strict_requires_activity_and_position_snapshot(tmp_path):
+    ledger = ll.LiveLedger(tmp_path / 'ledger.jsonl', wallet='0xw', profile='p')
+    result = ll.audit_live(
+        ledger, positions=[], trades=[], open_orders=[], activities=None,
+        managed_tokens=set(), start_ts=0, strict=True)
+    assert not result['ok']
+    joined = ' '.join(result['errors']).lower()
+    assert 'activity' in joined
+    assert 'snapshot' in joined
+
+
+def test_audit_live_strict_rejects_trade_without_status(tmp_path):
+    ledger = ll.LiveLedger(tmp_path / 'ledger.jsonl', wallet='0xw', profile='p')
+    ledger.record_position_snapshot([], cycle=0, phase='startup')
+    trade = dict(id='t1', asset_id='A1', condition_id='0xc', outcome='Yes',
+                 side='BUY', price='0.4', size='5', matched_at=100)
+    result = ll.audit_live(
+        ledger, positions=[], trades=[trade], open_orders=[], activities=[],
+        managed_tokens={'A1'}, start_ts=0, strict=True)
+    assert not result['ok']
+    assert any('status' in error.lower() for error in result['errors'])
+
+
+def test_audit_live_strict_rejects_malformed_position_snapshot(tmp_path):
+    ledger = ll.LiveLedger(tmp_path / 'ledger.jsonl',
+                           wallet='0xw', profile='p')
+    ledger.append('position_snapshot', dict(
+        balance=10.0, provenance='account_snapshot'))
+    result = ll.audit_live(
+        ledger, positions=[], trades=[], open_orders=[], activities=[],
+        managed_tokens=set(), start_ts=0, strict=True)
+    assert not result['ok']
+    joined = ' '.join(result['errors']).lower()
+    assert 'position snapshot' in joined
+
+
+def test_audit_live_strict_rejects_fill_without_account_provenance(tmp_path):
+    ledger = ll.LiveLedger(tmp_path / 'ledger.jsonl',
+                           wallet='0xw', profile='p')
+    trade = dict(id='t1', asset_id='T1', side='BUY', price='0.8',
+                 size='5', matched_at=1000, status='CONFIRMED')
+    ledger.append('fill_confirmed', dict(
+        trade_id='t1', trade_key=list(ll.trade_key(trade)), status='CONFIRMED',
+        asset_id='T1', side='BUY', price=0.8, size=5, matched_at=1000))
+    ledger.append('protective_cancel', dict(
+        trade_key=list(ll.trade_key(trade)), protected=True, result=1),
+        key=('protective_cancel', 1, tuple(ll.trade_key(trade))), cycle=1)
+    ledger.record_position_snapshot([], cycle=1)
+    result = ll.audit_live(
+        ledger, positions=[], trades=[trade], open_orders=[], activities=[],
+        managed_tokens={'T1'}, start_ts=0, strict=True)
+    assert not result['ok']
+    assert any('provenance' in error.lower() for error in result['errors'])

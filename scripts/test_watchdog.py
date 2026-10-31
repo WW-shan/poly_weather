@@ -495,6 +495,63 @@ def test_lowonly_candidate_is_registered_without_changing_combined():
     print("low-only registered, combined unchanged : OK")
 
 
+def test_target_like_candidate_is_registered_once_with_frozen_limits():
+    cand = 'shadow_target_like_q8090_low5070_v4'
+    assert cand in watchdog.PROCS
+    assert cand in watchdog.ACTIVE_DAEMONS
+    argv = watchdog.PROCS[cand][1]
+    expected = {
+        '--max-exposure': '500', '--max-event': '20', '--max-city': '100',
+        '--max-residual': '100', '--max-quotes': '200', '--q-size': '5',
+        '--q-min-leg': '0.80', '--q-max-leg': '0.90',
+        '--q-min-hours': '24', '--q-max-hours': '48',
+        '--low-size': '5', '--low-min-leg': '0.50',
+        '--low-max-leg': '0.70', '--low-pair-min-edge': '0',
+        '--q-pair-min-edge': '0', '--combined-min-edge': '0',
+        '--queue-mult': '2.0', '--books-file': 'data/tape/books.jsonl',
+        '--empty-books-file': 'data/tape/books_empty.jsonl',
+        '--prints-files': 'data/tape/gt.jsonl,data/tape/trades.jsonl',
+    }
+    for flag, value in expected.items():
+        assert argv[argv.index(flag) + 1] == value, flag
+    for flag in ('--q-single-leg', '--q-no-only', '--q-pair-at-cap',
+                 '--low-single-leg', '--low-no-only', '--low-pair-at-cap',
+                 '--no-weather-gate'):
+        assert flag in argv, flag
+
+
+def test_target_like_v4_argv_binds_state_config_without_prereg():
+    import target_replication_gate as gate
+    cand = 'shadow_target_like_q8090_low5070_v4'
+    argv = watchdog.PROCS[cand][1]
+    with open('data/research/target_replication_2026-10-30/'
+              'P2_STATE_CONFIG_V4.json') as fh:
+        config = json.load(fh)
+    limits = gate._validate_hard_limits(dict(
+        total_exposure_usd=500.0, residual_peak_usd=100.0,
+        city_cost_usd=100.0, city_date_event_cost_usd=20.0,
+        pair_completion_max_cost=1.0, fresh_yes_initiation=False,
+        max_quotes=200))
+    gate._verify_argv_risk_bindings(argv, config, limits)
+    assert argv[argv.index('--prints-files') + 1] == (
+        'data/tape/gt.jsonl,data/tape/trades.jsonl')
+
+
+def test_target_like_prereg_is_byte_locked_to_watchdog_argv():
+    import target_replication_gate as gate
+    cand = 'shadow_target_like_q8090_low5070_v4'
+    prereg_path = ('data/research/target_replication_2026-10-30/'
+                   'P2_PREREG.json')
+    prereg = json.load(open(prereg_path))
+    assert prereg['name'] == cand
+    assert prereg['argv'] == watchdog.PROCS[cand][1]
+    assert prereg['gate_sha256'] == gate.file_sha256(
+        'scripts/target_replication_gate.py')
+    config = json.load(open('data/research/target_replication_2026-10-30/'
+                            'P2_STATE_CONFIG_V4.json'))
+    assert prereg['state_config_sha256'] == gate.config_sha256(config)
+
+
 def test_cap1000_atcap_candidate_is_registered_independently():
     cand = 'shadow_combined_cap1000_q25_low20_atcap3c_8095'
     assert cand in watchdog.PROCS

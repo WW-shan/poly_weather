@@ -1,0 +1,39 @@
+{
+ "cycle": 6,
+ "events_size": 0,
+ "files": {
+  "events.jsonl": {
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "size": 0
+  },
+  "heartbeat.txt": {
+   "sha256": "2986f76ec366acb2b13d2414ab2277eea68db8d1a4e180de41bedf986cd45580",
+   "size": 215
+  },
+  "quote_audit.jsonl": {
+   "sha256": "ec8beae7242616f61e2c6ffc139e3d726de81cbf23c2f7ff3f0daa9aecab0ecf",
+   "size": 2196
+  },
+  "state.json": {
+   "sha256": "89b327304a13a449a8d12520ef751c6a90baed78039407902c58db49601b67d2",
+   "size": 1246145
+  },
+  "state.lock": {
+   "sha256": "6551be53b208d0356d0d4cfa3e80602d2fc93e17313b99eb3a024d56e57c9743",
+   "size": 5
+  }
+ },
+ "fills_count": 0,
+ "formal_study_included": false,
+ "forward_heartbeat_prestart": {
+  "sha256": "7dc50f30a2fb6e60db0eafe19e135defe6e33123dbd3920a6ed8e0b8d7b25b37",
+  "size": 642
+ },
+ "last_cycle_epoch": 1793458606,
+ "positions": 0,
+ "prereg_since": "2026-10-31T15:00:00Z",
+ "reason": "LaunchAgent KeepAlive restarted the new watchdog before the preregistered since; the process was stopped and this state is preserved as excluded evidence.",
+ "shadow_log_sha256": "62f3c3a3b074ce63f6f3e13a112fb5f5f9ea2bd4dc732511859510fbcc4be691",
+ "state_started_epoch": 1793458455.460872,
+ "status": "EXCLUDED_PRE_START_PROCESS"
+}

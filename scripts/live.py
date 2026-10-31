@@ -5,8 +5,8 @@ SAFETY
 ------
 * Default mode is `--dry-run`: it builds the exact order intents and prints
   them; it never signs or sends anything.
-* `--live` additionally requires `--confirm-live` AND the env var PRIVATE_KEY
-  (+ optional POLY_FUNDER for a proxy/deposit wallet).  Without them it refuses.
+* `--live` additionally requires `--confirm-live` AND explicit PRIVATE_KEY and
+  POLY_FUNDER (or their official aliases).  Without them it refuses.
 * Orders are posted `post_only=True`: never cross the spread, so we always earn
   the maker side (takers pay 5% on these markets; makers pay 0).
 
@@ -37,7 +37,7 @@ What it does per cycle (same quoting logic as shadow.py):
 All traffic goes through the SOCKS5 proxy (ALL_PROXY env), because this host
 blackholes *.polymarket.com.
 """
-import os, sys, json, math, time, argparse, inspect, uuid
+import os, sys, json, math, time, argparse, inspect, uuid, re
 from decimal import Decimal, ROUND_CEILING, ROUND_DOWN
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ctf                 # CTF/NegRiskAdapter constants + wcol position ids
@@ -110,37 +110,78 @@ def live_environment():
 
 def build_client(live, credentials=None):
     """PublicClient for read-only; SecureClient (official SDK) for trading."""
+    from eth_account import Account
     from polymarket import PublicClient, SecureClient
     if not live:
         return PublicClient()
-    key = _env_private_key()
+    key = (_env_private_key() or '').strip()
     if not key:
         raise SystemExit("refusing to go live: set PRIVATE_KEY "
                          "(or POLYMARKET_PRIVATE_KEY)")
-    wallet = _env_funder() or None
+    if not re.fullmatch(r'(?:0x)?[0-9a-fA-F]{64}', key):
+        raise SystemExit('refusing to go live: private key format is invalid')
+    wallet = (_env_funder() or '').strip()
     if not wallet:
-        # SDK default = the signer's DEPOSIT wallet, which triggers a
-        # deployment (`_ensure_wallet_ready`) needing a Builder/Relayer key -- the
-        # standard Polymarket web account is a POLY_PROXY wallet instead.  Derive
-        # that (same path `--sign-check` exercises) and say so loudly.
-        try:
-            from eth_account import Account
-            from polymarket._internal.wallet import derive_proxy_wallet_address
-            from polymarket._internal.environment import get_environment_config
-            from polymarket.environments import PRODUCTION
-            wallet = derive_proxy_wallet_address(
-                Account.from_key(key).address,
-                get_environment_config(PRODUCTION).wallet_derivation)
-            print(f"POLY_FUNDER not set -> using derived POLY_PROXY wallet {wallet}")
-            print("  (set POLY_FUNDER explicitly if your funds live on another wallet)")
-        except Exception as e:
-            print("POLY_FUNDER not set and proxy derivation failed:",
-                  type(e).__name__, str(e)[:120])
+        raise SystemExit(
+            'refusing to go live: set POLY_FUNDER (or '
+            'POLYMARKET_DEPOSIT_WALLET) explicitly')
+    if not re.fullmatch(r'0x[0-9a-fA-F]{40}', wallet):
+        raise SystemExit('refusing to go live: funder address format is invalid')
     kwargs = dict(private_key=key, wallet=wallet)
     if credentials is not None:
         kwargs['credentials'] = credentials
     kwargs['environment'] = live_environment()
-    return SecureClient.create(**kwargs)
+    client = SecureClient.create(**kwargs)
+    expected_signer = Account.from_key(key).address
+    actual_wallet = str(getattr(client, 'wallet', '') or '').strip()
+    actual_signer = str(getattr(client, 'signer', '') or '').strip()
+    if (not re.fullmatch(r'0x[0-9a-fA-F]{40}', actual_wallet)
+            or actual_wallet.lower() != wallet.lower()):
+        close = getattr(client, 'close', None)
+        if callable(close):
+            close()
+        raise SystemExit(
+            'refusing to go live: SDK client wallet does not match explicit '
+            'POLY_FUNDER')
+    if (not re.fullmatch(r'0x[0-9a-fA-F]{40}', actual_signer)
+            or actual_signer.lower() != expected_signer.lower()):
+        close = getattr(client, 'close', None)
+        if callable(close):
+            close()
+        raise SystemExit(
+            'refusing to go live: SDK client signer does not match the '
+            'supplied private key')
+    client._poly_weather_identity_evidence = dict(
+        verified=True,
+        wallet=actual_wallet.lower(),
+        signer=actual_signer.lower(),
+        expected_funder=wallet.lower(),
+        expected_signer=expected_signer.lower(),
+        source='secureclient_create',
+    )
+    return client
+
+
+def client_identity_evidence(client):
+    evidence = getattr(client, '_poly_weather_identity_evidence', None)
+    if not isinstance(evidence, dict) or evidence.get('verified') is not True:
+        raise ValueError('verified SDK client identity evidence is missing')
+    for field in ('wallet', 'signer'):
+        value = str(evidence.get(field) or '').strip()
+        if not value:
+            raise ValueError(f'SDK client identity {field} is invalid')
+        evidence[field] = value.lower()
+    return dict(evidence)
+
+
+def record_client_identity(ledger, client):
+    evidence = client_identity_evidence(client)
+    wallet = str(getattr(ledger, 'wallet', '') or '').strip().lower()
+    if wallet and evidence['wallet'] != wallet:
+        raise ValueError('SDK client wallet does not match ledger wallet')
+    return ledger.append(
+        'client_identity', evidence,
+        key=('client_identity', evidence['wallet'], evidence['signer']))
 
 
 def _funder(client):
@@ -151,9 +192,10 @@ def _funder(client):
     Using the signer EOA would be WRONG for a deposit/proxy wallet: positions
     live on the wallet, not on the EOA that controls it.
     """
-    return (_env_funder()
-            or getattr(client, 'wallet', None)
-            or getattr(client, 'signer', None))
+    value = (_env_funder()
+             or getattr(client, 'wallet', None)
+             or getattr(client, 'signer', None))
+    return str(value).strip() if value is not None else None
 
 
 # ---------------------------------------------------------------- inventory
@@ -188,21 +230,36 @@ def sdk_items_complete(res):
     ``limit_reached=True``; treat that as unknown rather than zero.
     """
     if res is None:
-        raise ValueError('position listing returned no data')
+        raise ValueError('paginated listing returned no data')
     if isinstance(res, (list, tuple)):
-        return list(res)
-    try:
         pages = list(res)
-    except TypeError as exc:
-        raise ValueError('position listing is not iterable') from exc
+    else:
+        try:
+            pages = list(res)
+        except TypeError as exc:
+            raise ValueError('paginated listing is not iterable') from exc
     out = []
+    page_count = 0
     for row in pages:
         if hasattr(row, 'items') and hasattr(row, 'has_more'):
+            page_count += 1
             if getattr(row, 'limit_reached', False):
-                raise ValueError('position listing is incomplete')
+                raise ValueError('paginated listing is incomplete')
+            # A page that still advertises another page cannot be the final
+            # page.  Treating it as complete would silently omit exposure or
+            # activity and let the desk trade from an incomplete snapshot.
+            if getattr(row, 'has_more', False) and row is pages[-1]:
+                raise ValueError('paginated listing is incomplete')
             out.extend(row.items)
         else:
             out.append(row)
+    # Some SDK paginator implementations expose exhaustion metadata on the
+    # paginator rather than each Page.  A depth-limited walk is not a complete
+    # account listing even when the page objects themselves look terminal.
+    if getattr(res, 'limit_reached', False):
+        raise ValueError('paginated listing is incomplete')
+    if getattr(res, 'has_more', False) and page_count:
+        raise ValueError('paginated listing is incomplete')
     return out
 
 
@@ -226,7 +283,7 @@ def _list_account_trades(client, after=None):
             accepts = True
         if accepts:
             kwargs['after'] = str(int(after))
-    return sdk_items(call(**kwargs))
+    return sdk_items_complete(call(**kwargs))
 
 
 def fetch_positions(client, user=None, page_size=100, tokens=None):
@@ -546,7 +603,7 @@ def collect_account_snapshot(client, ledger=None, cycle=None, phase='start',
     positions = fetch_positions(client, user=user)
     validate_position_rows(positions)
     try:
-        open_orders = sdk_items(client.list_open_orders())
+        open_orders = sdk_items_complete(client.list_open_orders())
     except Exception:
         open_orders = []
         raise
@@ -810,11 +867,17 @@ def baseline_trade_cursor(client, ledger, state):
             'which historical fills belong to this run') from exc
     timed = []
     for trade in trades:
+        try:
+            live_ledger.validate_trade_row(trade)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f'account-trade row validation failed: {exc}') from exc
         ts = _ts(_g(trade, 'matched_at', 'match_time', 'created_at'))
         if ts <= 0:
             raise ValueError('account trade has no usable timestamp')
         status = _trade_status(trade)
-        if (status is not None and status not in (_FILL_CONFIRMED, _FILL_FAILED)
+        if status is None:
+            raise ValueError('account trade has no status')
+        if (status not in (_FILL_CONFIRMED, _FILL_FAILED)
                 and status not in _FILL_PENDING):
             raise ValueError(f'unknown account trade status {status!r}')
         timed.append((ts, trade, status))
@@ -844,7 +907,7 @@ def baseline_trade_cursor(client, ledger, state):
 
 
 def audit_live_account(client, ledger, state, cycle=None, start_ts=None,
-                       recover_pending=False):
+                       recover_pending=False, record_result=True):
     """Read wallet state and compare it with the append-only ledger."""
     import live_ledger
     snapshot = collect_account_snapshot(client, ledger=None, cycle=cycle)
@@ -862,22 +925,24 @@ def audit_live_account(client, ledger, state, cycle=None, start_ts=None,
         trades = _list_account_trades(client, after=after)
     except Exception as exc:
         raise RuntimeError('audit cannot list account trades') from exc
-    activities = None
     try:
         kwargs = dict(user=user, activity_types=('TRADE', 'MERGE', 'REDEEM'),
                       page_size=100)
         if start_ts is not None and float(start_ts) > 0:
             kwargs['start'] = int(float(start_ts))
-        activities = sdk_items(client.list_activity(**kwargs))
+        activities = sdk_items_complete(client.list_activity(**kwargs))
     except Exception as exc:
-        print('audit: activity listing unavailable:', type(exc).__name__,
-              str(exc)[:140], flush=True)
+        raise RuntimeError('audit cannot list account activity') from exc
+    if record_result:
+        ledger.record_activity_snapshot(
+            activities, cycle=cycle, phase='audit', account=user)
     result = live_ledger.audit_live(
         ledger, positions=positions, trades=trades,
         open_orders=open_orders, activities=activities,
         managed_tokens=managed_tokens_from_state(state, ledger=ledger),
-        start_ts=start_ts, recover_pending=recover_pending)
-    ledger.append('audit_result', result, cycle=cycle)
+        start_ts=start_ts, recover_pending=recover_pending, strict=True)
+    if record_result:
+        ledger.append('audit_result', result, cycle=cycle)
     return result
 
 
@@ -898,7 +963,7 @@ def reconcile_pending_transactions(client, ledger, cycle=None, user=None):
     if recorded:
         kwargs['start'] = max(0, int(min(recorded)) - 120)
     try:
-        activities = sdk_items(client.list_activity(**kwargs))
+        activities = sdk_items_complete(client.list_activity(**kwargs))
     except Exception as exc:
         return dict(reconciled=[], remaining=pending,
                     error=f'{type(exc).__name__}: {exc}')
@@ -1253,8 +1318,8 @@ def detect_new_fills(client, st, advance=True, return_pending=False,
     A non-terminal row holds the timestamp cursor back, even when a newer row
     is already confirmed, so an older trade that confirms out of order is not
     lost.  ``FAILED`` is terminal and is skipped without being booked.
-    Legacy clients/tests that omit ``status`` keep the old confirmed behavior;
-    an unknown explicit status fails closed instead of guessing.
+    A row without ``status`` fails closed; only an explicit terminal status may
+    advance the cursor or book a fill.
 
     With ``return_pending=True`` the result is ``(fills, pending)``.  Callers
     should cancel the opposite quote for both lists immediately, but only the
@@ -1300,11 +1365,17 @@ def detect_new_fills(client, st, advance=True, return_pending=False,
         # caller must skip placement and retry the whole cycle.
         raise RuntimeError('account-trades listing failed; fill state is unknown') from e
     for t in trades:
+        try:
+            live_ledger.validate_trade_row(t)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f'account-trade row validation failed: {exc}') from exc
         mt = _ts(_g(t, 'matched_at', 'match_time', 'created_at'))
         if mt <= 0:
             raise ValueError('account trade has no usable timestamp')
         status = _trade_status(t)
-        if (status is not None and status not in (_FILL_CONFIRMED, _FILL_FAILED)
+        if status is None:
+            raise ValueError('account trade has no status')
+        if (status not in (_FILL_CONFIRMED, _FILL_FAILED)
                 and status not in _FILL_PENDING):
             raise ValueError(f'unknown account trade status {status!r}')
         if status == _FILL_FAILED:
@@ -1334,6 +1405,7 @@ def detect_new_fills(client, st, advance=True, return_pending=False,
         # outcome can be mistaken for an unrelated manual trade.
         try:
             t = live_ledger.attribute_own_fill(t, wallet)
+            live_ledger.validate_trade_row(t)
         except ValueError as exc:
             raise RuntimeError(
                 f'account-trade maker attribution failed: {exc}') from exc
@@ -1591,7 +1663,7 @@ def cancel_opposite(client, tok, fill, pmap=None, pair_cap=None,
 
     if other:
         try:
-            before = [o for o in sdk_items(
+            before = [o for o in sdk_items_complete(
                 client.list_open_orders(asset_id=other))
                 if str(_g(o, 'asset_id', 'token_id', default='')) == str(other)]
             if not before:
@@ -1650,7 +1722,7 @@ def cancel_opposite(client, tok, fill, pmap=None, pair_cap=None,
                           f"for {len(fails)} order(s): "
                           f"{list(fails.values())[:2]}")
                     return -1
-                remaining = [o for o in sdk_items(
+                remaining = [o for o in sdk_items_complete(
                     client.list_open_orders(asset_id=other))
                     if str(_g(o, 'id', 'order_id', default='')) in order_ids]
                 if remaining:
@@ -1672,7 +1744,7 @@ def cancel_opposite(client, tok, fill, pmap=None, pair_cap=None,
                 print(f"  fill {asset[:12]} -> opposite-leg cancel REFUSED for "
                       f"{len(fails)} order(s): {list(fails.values())[:2]}")
                 return -1
-            remaining = [o for o in sdk_items(
+            remaining = [o for o in sdk_items_complete(
                 client.list_open_orders(asset_id=other))
                 if str(_g(o, 'asset_id', 'token_id', default='')) == str(other)]
             if owned is not None:
@@ -1698,7 +1770,7 @@ def cancel_opposite(client, tok, fill, pmap=None, pair_cap=None,
               "opposite leg cannot be proven protected")
         return -1
     try:
-        all_orders = list(sdk_items(client.list_open_orders()))
+        all_orders = list(sdk_items_complete(client.list_open_orders()))
     except Exception as e:
         print("  cancel_opposite: list_open_orders failed:", type(e).__name__, str(e)[:120])
         return -1
@@ -1749,7 +1821,7 @@ def cancel_opposite(client, tok, fill, pmap=None, pair_cap=None,
         # The response is not proof that the book has caught up.  Re-list the
         # condition and fail closed if any supposedly cancelled order remains.
         try:
-            remaining = [o for o in sdk_items(client.list_open_orders())
+            remaining = [o for o in sdk_items_complete(client.list_open_orders())
                          if str(_g(o, 'id', 'order_id', default=''))
                          in set(order_ids)]
         except Exception as e:
@@ -1956,7 +2028,7 @@ def _ambiguous_visible_order_ids(client, tokens, *, delays=None, sleep_fn=None):
             if raw is None:
                 print('  ambiguous order visible check returned no listing')
                 return None, False
-            rows = sdk_items(raw)
+            rows = sdk_items_complete(raw)
         except Exception as exc:
             print('  ambiguous order visible check failed:',
                   type(exc).__name__, str(exc)[:120])
@@ -2179,7 +2251,7 @@ def resolve_ambiguous_order_guards(client, ledger, cycle=None, state=None):
         raw = client.list_open_orders()
         if raw is None:
             raise RuntimeError('open-order listing returned no data')
-        rows = sdk_items(raw)
+        rows = sdk_items_complete(raw)
     except Exception as exc:
         print('  ambiguous order guard listing failed:',
               type(exc).__name__, str(exc)[:120])
@@ -2468,7 +2540,7 @@ def _cancel_order_ids_and_verify(client, order_ids, ledger=None, cycle=None, *,
                 print('  accepted-order cleanup: verification returned no '
                       'listing')
                 return False
-            rows = sdk_items(raw)
+            rows = sdk_items_complete(raw)
         except Exception as exc:
             print('  accepted-order cleanup: verification listing failed:',
                   type(exc).__name__, str(exc)[:120])
@@ -2854,7 +2926,7 @@ def reconcile(client, intents, live, managed=None, preserve_partial=False,
         return 0
     if open_orders is None:
         try:
-            open_orders = sdk_items(client.list_open_orders())
+            open_orders = sdk_items_complete(client.list_open_orders())
         except Exception as e:
             print("  list_open_orders error:", str(e)[:120])
             # Treat the listing as UNKNOWN, not empty.  Assuming empty would
@@ -3054,7 +3126,7 @@ def reconcile(client, intents, live, managed=None, preserve_partial=False,
         # immediately before cancel so matched shares that appeared in between
         # are durably guarded instead of being replaced as if they were zero.
         try:
-            fresh_rows = list(sdk_items(client.list_open_orders()))
+            fresh_rows = list(sdk_items_complete(client.list_open_orders()))
         except Exception as exc:
             print('  pre-cancel fresh listing failed:',
                   type(exc).__name__, str(exc)[:120])
@@ -3131,7 +3203,7 @@ def reconcile(client, intents, live, managed=None, preserve_partial=False,
             # converged.  Re-list before placing anything; otherwise a stale
             # order plus a new one can exceed the target/cash cap.
             try:
-                remaining = [o for o in sdk_items(client.list_open_orders())
+                remaining = [o for o in sdk_items_complete(client.list_open_orders())
                              if str(_g(o, 'id', 'order_id', default=''))
                              in set(cancel_ids)]
             except Exception as exc:
@@ -3427,7 +3499,7 @@ def cancel_orders_for_conditions(client, conditions, ledger=None, cycle=None,
     state_tokens = (managed_tokens_from_state(state)
                     if state is not None else set())
     try:
-        open_orders = sdk_items(client.list_open_orders())
+        open_orders = sdk_items_complete(client.list_open_orders())
     except Exception as e:
         print("merge: pre-merge open-order listing failed:",
               type(e).__name__, str(e)[:120])
@@ -3532,7 +3604,7 @@ def cancel_orders_for_conditions(client, conditions, ledger=None, cycle=None,
             ledger, guard_tokens, cycle=cycle, order_ids=order_ids, state=state)
         return n, False
     try:
-        remaining = [o for o in sdk_items(client.list_open_orders())
+        remaining = [o for o in sdk_items_complete(client.list_open_orders())
                      if str(_g(o, 'id', 'order_id', default=''))
                      in set(order_ids)]
     except Exception as e:
@@ -3570,7 +3642,7 @@ def cancel_open_orders_for_tokens(client, tokens, ledger=None, cycle=None,
               type(exc).__name__, str(exc)[:120])
         return 0, False
     try:
-        open_orders = sdk_items(client.list_open_orders())
+        open_orders = sdk_items_complete(client.list_open_orders())
     except Exception as exc:
         print(f'{reason}: open-order listing failed:',
               type(exc).__name__, str(exc)[:120])
@@ -3658,7 +3730,7 @@ def cancel_open_orders_for_tokens(client, tokens, ledger=None, cycle=None,
         return n, False
     try:
         wanted_ids = set(order_ids)
-        remaining = [o for o in sdk_items(client.list_open_orders())
+        remaining = [o for o in sdk_items_complete(client.list_open_orders())
                      if str(_g(o, 'id', 'order_id', default='')) in wanted_ids]
     except Exception as exc:
         print(f'{reason}: cancel verification failed:',
@@ -3691,7 +3763,7 @@ def _activity_amount_for_tx(client, activity_type, tx, condition_id=None):
         kwargs = dict(activity_types=(activity_type,), page_size=100)
         if condition_id:
             kwargs['condition_id'] = condition_id
-        rows = sdk_items(client.list_activity(**kwargs))
+        rows = sdk_items_complete(client.list_activity(**kwargs))
     except Exception:
         return None
     for row in rows:
@@ -4417,7 +4489,7 @@ def record_trade_ids(client, ledger, trade_ids, cycle=None):
     if ledger is None or not wanted:
         return dict(found=[], pending=[], failed=[], missing=sorted(wanted))
     try:
-        trades = sdk_items(client.list_account_trades())
+        trades = sdk_items_complete(client.list_account_trades())
     except Exception as exc:
         ledger.record_transaction('trade_lookup_failed', cycle=cycle,
                                   error=f'{type(exc).__name__}: {exc}',
@@ -4432,8 +4504,15 @@ def record_trade_ids(client, ledger, trade_ids, cycle=None):
         if tid not in wanted:
             continue
         seen.add(tid)
+        try:
+            live_ledger.validate_trade_row(trade)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(
+                f'account trade {tid!r} validation failed: {exc}') from exc
         status = _trade_status(trade)
-        if status in (None, _FILL_CONFIRMED):
+        if status is None:
+            raise ValueError(f'account trade {tid!r} has no status')
+        if status == _FILL_CONFIRMED:
             ledger.record_fill(trade, cycle=cycle)
             found.append(tid)
             confirmed_rows.append(normalize_trade_text(trade))
@@ -4504,7 +4583,7 @@ def flatten_positions(client, conditions=None, tokens=None, dry=True,
             cancelled=0, conditions=sorted(
                 str(c) for c in (conditions or ()) if c),
             ambiguous_guards=guard_remaining)
-        if ledger is not None:
+        if not dry and ledger is not None:
             try:
                 ledger.record_transaction(
                     'flatten_aborted', cycle=cycle,
@@ -4534,7 +4613,7 @@ def flatten_positions(client, conditions=None, tokens=None, dry=True,
         result = dict(ok=False, dry=dry, sold=[], skipped=[], errors=[error],
                       cancelled=0, conditions=sorted(
                           str(c) for c in (conditions or ()) if c))
-        if ledger is not None:
+        if not dry and ledger is not None:
             try:
                 ledger.record_transaction(
                     'flatten_aborted', cycle=cycle, error=error)
@@ -4574,7 +4653,7 @@ def flatten_positions(client, conditions=None, tokens=None, dry=True,
     selected = list(selected_by_token.values())
 
     try:
-        open_orders = sdk_items(client.list_open_orders())
+        open_orders = sdk_items_complete(client.list_open_orders())
     except Exception as exc:
         message = (f'open-order listing failed before flatten: '
                    f'{type(exc).__name__}: {exc}')
@@ -4607,7 +4686,7 @@ def flatten_positions(client, conditions=None, tokens=None, dry=True,
                   user=user, order_type=order_type)
     if listing_warning:
         result['warnings'] = [listing_warning]
-    if ledger is not None:
+    if not dry and ledger is not None:
         ledger.record_transaction('flatten_started', cycle=cycle,
                                   extra=dict(dry=dry, conditions=cancel_conditions,
                                              tokens=sorted(
@@ -4664,7 +4743,7 @@ def flatten_positions(client, conditions=None, tokens=None, dry=True,
             result['ok'] = False
             result['errors'].append(
                 'pre-flatten cancellation was not confirmed; no sell sent')
-            if ledger is not None:
+            if not dry and ledger is not None:
                 ledger.record_transaction('flatten_aborted', cycle=cycle,
                                           error=result['errors'][0])
             return result
@@ -4718,7 +4797,7 @@ def flatten_positions(client, conditions=None, tokens=None, dry=True,
         intent = dict(cond=cond, token=token, leg=outcome.lower() or None,
                       side='SELL', post_only=False, price=floor, size=sell_size,
                       tick=tick)
-        if ledger is not None:
+        if not dry and ledger is not None:
             ledger.record_order_intent(intent, cycle=cycle, action='sell')
         try:
             response = client.place_market_order(
@@ -4744,7 +4823,7 @@ def flatten_positions(client, conditions=None, tokens=None, dry=True,
                     result['errors'].append(
                         f'sell {token[:12]} ambiguous-order cleanup was not confirmed')
             continue
-        if ledger is not None:
+        if not dry and ledger is not None:
             try:
                 ledger.record_order_result(intent, response, cycle=cycle)
             except Exception as exc:
@@ -4798,7 +4877,7 @@ def flatten_positions(client, conditions=None, tokens=None, dry=True,
                 order_id=getattr(response, 'order_id', None),
                 trade_ids=[], error='accepted sell returned no trade ids')
             result.setdefault('pending', []).append(pending_entry)
-            if ledger is not None:
+            if not dry and ledger is not None:
                 try:
                     ledger.record_transaction(
                         'sell_settlement_pending', condition_id=cond,
@@ -4822,7 +4901,7 @@ def flatten_positions(client, conditions=None, tokens=None, dry=True,
                 txs = client.wait_for_order_fill_settlement(
                     response, timeout_s=wait_timeout_s)
                 entry['tx_hashes'] = list(txs or ())
-                if ledger is not None:
+                if not dry and ledger is not None:
                     for tx in entry['tx_hashes']:
                         ledger.record_transaction('sell_settled',
                                                   condition_id=cond,
@@ -4838,7 +4917,7 @@ def flatten_positions(client, conditions=None, tokens=None, dry=True,
                     f'sell {token[:12]} settlement '
                     f'{"failed" if terminal else "is not confirmed"}: '
                     f'{entry["settlement_error"]}')
-                if ledger is not None:
+                if not dry and ledger is not None:
                     ledger.record_transaction(
                         ('sell_settlement_failed' if terminal
                          else 'sell_settlement_pending'), condition_id=cond,
@@ -4849,7 +4928,7 @@ def flatten_positions(client, conditions=None, tokens=None, dry=True,
             result['ok'] = False
             result['errors'].append(
                 f'sell {token[:12]} accepted but settlement cannot be proven')
-        if ledger is not None and trade_ids:
+        if not dry and ledger is not None and trade_ids:
             try:
                 entry['trade_lookup'] = record_trade_ids(
                     client, ledger, trade_ids, cycle=cycle)
@@ -4943,7 +5022,7 @@ def flatten_positions(client, conditions=None, tokens=None, dry=True,
         if any(value > 1e-6 for value in remaining.values()):
             result['ok'] = False
             result['errors'].append('some shares remain after FAK sells')
-        if ledger is not None:
+        if not dry and ledger is not None:
             collateral = None
             try:
                 _raw, collateral = fetch_collateral(client)
@@ -4956,7 +5035,7 @@ def flatten_positions(client, conditions=None, tokens=None, dry=True,
         result['ok'] = False
         result['errors'].append(
             f'post-sell reconciliation failed: {type(exc).__name__}: {exc}')
-    if ledger is not None:
+    if not dry and ledger is not None:
         ledger.record_transaction(
             'flatten_reconciled' if result['ok'] else 'flatten_incomplete',
             cycle=cycle,
@@ -5011,8 +5090,13 @@ def cmd_probe_order(client, live):
     post-only BUY can never cross/fill), places a minimum-size order, confirms
     the CLOB ACCEPTED it, then cancels it.  This is the one link that cannot be
     proven offline: that the live /order endpoint accepts our CTF-Exchange-v2
-    signed order.  Risk ~ 0 (never crosses, immediately cancelled).
+    signed order.  Live execution is currently disabled until a dedicated
+    one-shot authorization and durable ledger protocol exists; the dry-run
+    planning path remains available.
     """
+    if live:
+        print('PROBE FAILED: live probe protocol is disabled; no order was sent')
+        return False
     import math
     books, tok, vol, tick, pys = load_ctx()
     cand = None
@@ -5065,7 +5149,7 @@ def cmd_probe_order(client, live):
     print("  CLOB ACCEPTED the CTF-Exchange-v2 order  <-- key result")
     try:
         found = any(str(getattr(o, 'id', '')) == str(oid)
-                    for o in sdk_items(client.list_open_orders()))
+                    for o in sdk_items_complete(client.list_open_orders()))
         print("  order visible in open orders:", found)
     except Exception as e:
         print("  (list_open_orders:", type(e).__name__, ")")
@@ -5075,7 +5159,7 @@ def cmd_probe_order(client, live):
     try:
         response = client.cancel_order(order_id=str(oid))
         _n, fails = cancel_result(response, expected=[str(oid)])
-        remaining = [o for o in sdk_items(client.list_open_orders())
+        remaining = [o for o in sdk_items_complete(client.list_open_orders())
                      if str(getattr(o, 'id', '')) == str(oid)]
         if fails or remaining:
             print("  PROBE FAILED: probe order cancel was not confirmed:",
@@ -5219,18 +5303,18 @@ def cmd_preflight(client, required_collateral=None):
         print("  sample cond bal   : ERROR", type(e).__name__, str(e)[:80])
 
     try:
-        print(f"  {'open orders':<18}: {len(sdk_items(client.list_open_orders()))}")
+        print(f"  {'open orders':<18}: {len(sdk_items_complete(client.list_open_orders()))}")
     except Exception as e:
         row("open orders", f"ERROR {type(e).__name__}: {str(e)[:80]}", False)
     try:
-        print(f"  {'positions':<18}: {len(sdk_items(client.list_positions(user=_funder(client))))}")
+        print(f"  {'positions':<18}: {len(sdk_items_complete(client.list_positions(user=_funder(client))))}")
     except Exception as e:
         row("positions", f"ERROR {type(e).__name__}: {str(e)[:80]}", False)
 
     # settlement side: what this wallet could reclaim right now (read-only)
     for label, status in (("mergeable pairs", 'MERGEABLE'), ("redeemable", 'REDEEMABLE')):
         try:
-            rows = sdk_items(client.list_positions(user=_funder(client), status=status,
+            rows = sdk_items_complete(client.list_positions(user=_funder(client), status=status,
                                                    page_size=100))
             tot = 0.0
             for r in rows:
@@ -5514,6 +5598,10 @@ def main(argv=None):
         return
 
     live = a.live and a.confirm_live
+    if a.probe_order and live:
+        print('REFUSED: live --probe-order is disabled until it has a dedicated '
+              'one-shot authorization and durable ledger protocol; no order was sent')
+        raise SystemExit(2)
     if live and not (a.probe_order or a.check or a.preflight or a.sign_check):
         print("REFUSED: the legacy single-sleeve live strategy is disabled; "
               "use live_combined.py --profile cap1000_atcap3c after its "

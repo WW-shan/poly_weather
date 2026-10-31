@@ -1440,6 +1440,35 @@ PROCS = {
          '--settle-fetch-cycles', '40',
          '--book-keep', '300', '--cycle', '30', '--minutes', '100000'],
         'scripts/combined_shadow.py --state-dir data/shadow_combined_cap1000_q25_low20_atcap3c_8095'),
+    # 2026-10-31: target-replication research arm v4 (v1/v2/v3 were superseded before their
+    # evaluators could support a fixed-cutoff 30d verdict). Frozen mechanism
+    # reproduction, not a production candidate: NO-only initiation in the
+    # target's two positive bands, held-NO YES completion at <= $1, a $500
+    # total cap, and explicit event/city/residual caps.  It has its own state
+    # directory and 30d research clock; never use it to bypass 3.83c production.
+    'shadow_target_like_q8090_low5070_v4': (
+        'logs_shadow_target_like_q8090_low5070_v4.txt',
+        ['python3', 'scripts/combined_shadow.py',
+         '--state-dir', 'data/shadow_target_like_q8090_low5070_v4',
+         '--max-exposure', '500', '--max-event', '20', '--max-city', '100',
+         '--max-residual', '100', '--max-quotes', '200',
+         '--q-size', '5', '--q-fav-size', '5', '--q-fav-size-min', '0.80',
+         '--q-min-leg', '0.80', '--q-max-leg', '0.90',
+         '--q-min-hours', '24', '--q-max-hours', '48',
+         '--q-single-leg', '--q-no-only',
+         '--q-pair-at-cap', '--q-pair-min-edge', '0',
+         '--low-size', '5', '--low-min-edge', '0.005',
+         '--low-min-leg', '0.50', '--low-max-leg', '0.70',
+         '--low-single-leg', '--low-no-only',
+         '--low-pair-at-cap', '--low-pair-min-edge', '0',
+         '--sleeve-priority', 'low-q', '--queue-mult', '2.0',
+         '--combined-min-edge', '0',
+         '--settle-fetch-cycles', '10', '--book-keep', '300',
+         '--books-file', 'data/tape/books.jsonl',
+         '--empty-books-file', 'data/tape/books_empty.jsonl',
+         '--prints-files', 'data/tape/gt.jsonl,data/tape/trades.jsonl',
+         '--cycle', '30', '--minutes', '100000', '--no-weather-gate'],
+        'scripts/combined_shadow.py --state-dir data/shadow_target_like_q8090_low5070_v4'),
     # 2026-10-27: upper-dose absolute-P&L A/B.  Same as s250 except
     # --low-size 300.  Frozen 120h (+72h): 1,723 fills / +$3,737.50 /
     # 6.793c / 4-of-4; 4x queue 1,033 fills / 8.364c.  Absolute P&L is the
@@ -1554,6 +1583,7 @@ ACTIVE_DAEMONS = frozenset({
     'shadow_combined_lowonly_m3_s250_atcap3c_8095',
     'shadow_combined_cap1000_q25_low20_atcap3c_8095',
     'shadow_combined_q200_tail5_low_m3_s300_lowfirst_8095',
+    'shadow_target_like_q8090_low5070_v4',
 })
 
 # One-shot research jobs write a completion marker; do not restart after it.

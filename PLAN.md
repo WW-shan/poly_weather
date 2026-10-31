@@ -3704,6 +3704,30 @@ raw replay/log/diagnostic、4.2MB 已由 plus8 取代的 gamma 中间文件，�
 仍依赖有利尾部。现有生产门禁
 不变，继续 **NO-GO / 不上真钱 / 不加杠杆 / 不 push**。
 
+**2026-10-31 23:06 CST 执行状态：**
+
+- P0：原子 snapshot + ledger audit 的窄口径已通过独立复审，**narrow
+  capture-complete**；真实 closed/open/activity 仍缺共同 cutoff、>10k open
+  精确总量证明和现金余额对账，完整账本仍是 **PARTIAL / OPEN**。不伪造
+  snapshot，不把 partial 当 PASS。
+- P1：**历史归因完成，前向验收未完成**。65 窗去重后 total
+  **+$18,814.9 / +0.99c**；NO 0.50–0.70 的 pair lock **+$2,271.7**；
+  NO 0.80–0.90 **+$4,458.5 / +1.68c**，但其中 residual **+$4,309.7**，
+  因此是 carry/residual sleeve，不是 pair-lock sleeve。
+- P2：v4 已预注册并在 **2026-10-31T15:00:00Z** 从空 state 启动
+  `shadow_target_like_q8090_low5070_v4`（$500 / $20 event / $100 city /
+  5 股 NO-only / held-NO YES completion ≤$1 / 2x FIFO）；截止
+  **2026-11-30T15:00:00Z**。launchd 托管 watchdog，正式 state 初始
+  positions 为空。一次 launchd 抢跑产生的同版本 state **0 fills / 0
+  positions** 已完整归档并排除在正式研究之外。
+- P3：研究门已实装；当前 verdict **WAIT (0.0/30d)**，continuity true，
+  未提前写 terminal marker。终态必须在截止后等待 1h markout + 10m slack。
+- P4：只读证据审计已实装；credentials、live state、account-confirmed
+  fills 均不存在，**BLOCKED / NOT READY**，未运行 `--live`。
+- 候选 gate 已通过双模型独立复审（一个 FREEZE，一个 FREEZE WITH MINOR，
+  仅保留终态 markout 成熟时间的人工运行约束）；不改三条原生产 profile，
+  不降门，不上真钱。
+
 **必须遵守：**
 
 - 不修改运行中的 b250_atcap3c / lowonly / cap1000 参数；
@@ -3711,7 +3735,7 @@ raw replay/log/diagnostic、4.2MB 已由 plus8 取代的 gamma 中间文件，�
 - 不删除任何 fail/evidence；
 - 不把 target-replication 研究基准当成生产门绕过路径。
 
-- [ ] **P0 同一时点目标账本**
+- [ ] **P0 同一时点目标账本** — narrow capture-complete；完整账本 PARTIAL / OPEN
   - 网络恢复后同一时刻抓 closed/open/activity；
   - 记录 asset/condition 重叠、分页空洞和 API cap；
   - 重建 BUY / SELL / MERGE / CONVERSION / REDEEM / rebate / reward /
@@ -3719,14 +3743,14 @@ raw replay/log/diagnostic、4.2MB 已由 plus8 取代的 gamma 中间文件，�
   - 未决资产只记 mark，不默认 0/1；
   - 验收：所有组件对账到余额残差可解释，重叠资产不重复计 P&L。
 
-- [ ] **P1 只拆两个可能的真实引擎**
+- [ ] **P1 只拆两个可能的真实引擎** — 历史归因完成，30d 前向 sleeve 验收未完成
   - cheap-pair merge：pair cost ≤1、完成率、未配对库存、真实 merge 现金；
   - 低价 NO carry：目标实际 0.70–0.85 附近，小仓、被动、长期；
   - residual YES 只做尾部诊断；conversion 不当作 alpha；
   - 验收：各自 30 天前向，pair completion、top-1 event 集中度、
     cashDD 和 markout 全部报告。
 
-- [ ] **P2 target-like paper arm（单臂，不做参数扫）**
+- [ ] **P2 target-like paper arm（单臂，不做参数扫）** — v4 已启动，等待 30d
   - 5–20 股小单，同条件允许重复成交；
   - 双向报价，只选完成概率高的条件；
   - pair cost >1 禁止追；
@@ -3735,20 +3759,21 @@ raw replay/log/diagnostic、4.2MB 已由 plus8 取代的 gamma 中间文件，�
   - 不追 cheap-YES 尾部，不用 model fair value 直接 veto；
   - 验收：先跑 120h，再跑完整 30 天；不满足研究门不扩臂。
 
-- [ ] **P3 target-replication 研究门（先预注册再启用）**
+- [ ] **P3 target-replication 研究门（先预注册再启用）** — v4 WAIT 0.0/30d
   - 30 天连续前向，≥500 fills、≥100 个 city-date events；
   - settlement coverage ≥95%；
   - 净 realized 为正，top-1 event 贡献 <25%；
   - 至少 20/30 天为正，cashDD 有硬上限；
-  - pair completion ≥50%，merge / buy shares ≥15%；
+  - condition-level pair completion ≥50%，merge / buy shares ≥15%；
   - 10m post-fill markout ≥0，1h markout 不低于 −0.5c；
   - 单城市、单事件、残腿库存均有硬上限。
 
-- [ ] **P4 真钱前证据**
+- [ ] **P4 真钱前证据** — 只读审计完成；证据 BLOCKED / NOT READY
   - account-confirmed fills / order IDs / partial fills / rejects；
   - 真实队列位置、cancel/replace 延迟、fee/rebate；
   - 小额实盘烟测与 paper 差异可解释；
   - 未完成前不进入生产资金。
 
 证据：`data/research/target_truth_2026-10-30/SYNTHESIS.md`、A/B/C/D 四份
-并行审计报告、`scripts/target_fair_edge.py`、`FINDINGS.md` §587。
+并行审计报告、`scripts/target_fair_edge.py`、`FINDINGS.md` §587、
+`data/research/target_replication_2026-10-30/`、`FINDINGS.md` §589。

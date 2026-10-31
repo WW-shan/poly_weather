@@ -1,0 +1,218 @@
+{
+ "assertions": {
+  "all_no_initiation": true,
+  "budget_ok": true,
+  "city_cap_ok": true,
+  "event_cap_ok": true,
+  "has_quotes": true,
+  "residual_cap_ok": true
+ },
+ "book_rows_scanned": 24198,
+ "city_trimmed_rows": 0,
+ "event_trimmed_rows": 1,
+ "generated_at": "2026-10-30T13:58:04Z",
+ "legs": {
+  "no": 26
+ },
+ "live_books_in_window": 806,
+ "max_city_cost_usd": 20.0,
+ "max_event_cost_usd": 20.0,
+ "net_order_actions": 0,
+ "notes": [
+  "Offline simulation against current book tape; no exchange order was created.",
+  "v2 adds the $100 unmatched-leg cap."
+ ],
+ "quote_notional_usd": 76.95,
+ "quotes": 26,
+ "residual_cost_usd": 0.0,
+ "residual_trimmed_rows": 0,
+ "sample_quotes": [
+  {
+   "cond": "0x1ed12ebcebd236fef4b00afa4176e73d1e9b34af33b57233aa9e6b346c281f1c",
+   "leg": "no",
+   "price": 0.56,
+   "size": 5.0,
+   "sleeves": [
+    "low"
+   ]
+  },
+  {
+   "cond": "0x8f33c44793e82ca3cdeafb4afe7e13e178f8622beba35158121e6a8b498544da",
+   "leg": "no",
+   "price": 0.62,
+   "size": 5.0,
+   "sleeves": [
+    "low"
+   ]
+  },
+  {
+   "cond": "0x848f928b6b7ac69da69a9f2ecf1bda2038231f3f1f20d9d5592161fb4344e0fd",
+   "leg": "no",
+   "price": 0.51,
+   "size": 5.0,
+   "sleeves": [
+    "low"
+   ]
+  },
+  {
+   "cond": "0x90086c301c676cb9a6e030b5bc48993caf46c2c31a76b0fa75f125a26cf84e3b",
+   "leg": "no",
+   "price": 0.58,
+   "size": 5.0,
+   "sleeves": [
+    "low"
+   ]
+  },
+  {
+   "cond": "0x5f3a1f100091b66e2a4c8cc8b711bb1f6d642ab8977307b80c25ddce7f03434e",
+   "leg": "no",
+   "price": 0.58,
+   "size": 5.0,
+   "sleeves": [
+    "low"
+   ]
+  },
+  {
+   "cond": "0x25f1cd2d559a7f5f1cd2966025f8dbece3c2c1d6872aa5c572976846cefb4d4c",
+   "leg": "no",
+   "price": 0.7,
+   "size": 5.0,
+   "sleeves": [
+    "low"
+   ]
+  },
+  {
+   "cond": "0xdfacb51dccbbba41944eefda840bf42dedf012fb0ad3c66a019e109b4ef04474",
+   "leg": "no",
+   "price": 0.5,
+   "size": 5.0,
+   "sleeves": [
+    "low"
+   ]
+  },
+  {
+   "cond": "0xef762dfd6df38e84f1f79c1634ced97b4770ba10bd57797827ed201a85928530",
+   "leg": "no",
+   "price": 0.67,
+   "size": 5.0,
+   "sleeves": [
+    "low"
+   ]
+  },
+  {
+   "cond": "0x1ed12ebcebd236fef4b00afa4176e73d1e9b34af33b57233aa9e6b346c281f1c",
+   "leg": "no",
+   "price": 0.55,
+   "size": 5.0,
+   "sleeves": [
+    "low"
+   ]
+  },
+  {
+   "cond": "0x1ed12ebcebd236fef4b00afa4176e73d1e9b34af33b57233aa9e6b346c281f1c",
+   "leg": "no",
+   "price": 0.54,
+   "size": 5.0,
+   "sleeves": [
+    "low"
+   ]
+  },
+  {
+   "cond": "0x1ed12ebcebd236fef4b00afa4176e73d1e9b34af33b57233aa9e6b346c281f1c",
+   "leg": "no",
+   "price": 0.53,
+   "size": 5.0,
+   "sleeves": [
+    "low"
+   ]
+  },
+  {
+   "cond": "0x8f33c44793e82ca3cdeafb4afe7e13e178f8622beba35158121e6a8b498544da",
+   "leg": "no",
+   "price": 0.61,
+   "size": 5.0,
+   "sleeves": [
+    "low"
+   ]
+  },
+  {
+   "cond": "0x8f33c44793e82ca3cdeafb4afe7e13e178f8622beba35158121e6a8b498544da",
+   "leg": "no",
+   "price": 0.59,
+   "size": 5.0,
+   "sleeves": [
+    "low"
+   ]
+  },
+  {
+   "cond": "0x848f928b6b7ac69da69a9f2ecf1bda2038231f3f1f20d9d5592161fb4344e0fd",
+   "leg": "no",
+   "price": 0.5,
+   "size": 5.0,
+   "sleeves": [
+    "low"
+   ]
+  },
+  {
+   "cond": "0x90086c301c676cb9a6e030b5bc48993caf46c2c31a76b0fa75f125a26cf84e3b",
+   "leg": "no",
+   "price": 0.57,
+   "size": 5.0,
+   "sleeves": [
+    "low"
+   ]
+  },
+  {
+   "cond": "0x90086c301c676cb9a6e030b5bc48993caf46c2c31a76b0fa75f125a26cf84e3b",
+   "leg": "no",
+   "price": 0.56,
+   "size": 5.0,
+   "sleeves": [
+    "low"
+   ]
+  },
+  {
+   "cond": "0x90086c301c676cb9a6e030b5bc48993caf46c2c31a76b0fa75f125a26cf84e3b",
+   "leg": "no",
+   "price": 0.55,
+   "size": 5.0,
+   "sleeves": [
+    "low"
+   ]
+  },
+  {
+   "cond": "0x5f3a1f100091b66e2a4c8cc8b711bb1f6d642ab8977307b80c25ddce7f03434e",
+   "leg": "no",
+   "price": 0.57,
+   "size": 5.0,
+   "sleeves": [
+    "low"
+   ]
+  },
+  {
+   "cond": "0x5f3a1f100091b66e2a4c8cc8b711bb1f6d642ab8977307b80c25ddce7f03434e",
+   "leg": "no",
+   "price": 0.56,
+   "size": 5.0,
+   "sleeves": [
+    "low"
+   ]
+  },
+  {
+   "cond": "0x5f3a1f100091b66e2a4c8cc8b711bb1f6d642ab8977307b80c25ddce7f03434e",
+   "leg": "no",
+   "price": 0.55,
+   "size": 5.0,
+   "sleeves": [
+    "low"
+   ]
+  }
+ ],
+ "sleeves": {
+  "low": 26
+ },
+ "source_books": "data/tape/books.jsonl",
+ "source_sha256_tail8mb": "e4c80e7a6e6adaac67fc468be94931e9e8dc66058adc707b48f7565d141ac25e",
+ "source_size_bytes": 2504802596,
+ "version": 2
+}

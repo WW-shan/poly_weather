@@ -25,6 +25,9 @@
 | `target_fair_edge.py` | 把目标 BUY 成交对齐到 decision-time `q_pyes` 与最终 0/1，比较目标实际持有到期和模型预期，按 side/价格/模型 edge 拆解 |
 | `target_pair_attribution.py` | 拆目标双边条件 P&L 为 pair lock 与 residual，按赢家/YES 价带/月份归因，并列出 open 尾仓 |
 | `target_activity_econ.py` | 从活动流水 + MERGE + 残腿结算重建目标真实 P&L，避免 closed 腿 realizedPnl 的 merge/残腿选择偏差 |
+| `target_snapshot.py` | 并发抓取目标 closed/open/activity，三路全部校验成功后才原子发布同一时点快照；失败不保留半成品 |
+| `target_ledger_audit.py` | 审计同一时点快照的 overlap、marks、activity 现金流与 manifest 哈希；现金/结构性转换分离，只能给出 `PARTIAL` 而非伪完整对账 |
+| `adverse_selection.py` | 成交后 10m/1h mid markout 与按城市逆向选择统计，输出 target-replication gate 消费的 `overall` JSON |
 | `target_residual_robustness.py` | 对目标 pair lock/residual 做月度 cohort、event-cluster bootstrap、top 条件集中度和 regime 拆分的稳健性审计 |
 | `target_no_favorite_band.py` | 按首腿 NO 价格带拆目标活动窗（支持 8 窗 JSON 或全部 24h activity），检查 0.80-0.90 / 0.50-0.70 等带是 pair lock 还是 residual 驱动 |
 | `audit_share_conservation.py` | 独立重建活动流水的每条件 YES/NO 股数，检查负股数、MERGE/REDEEM 超卖、CONVERSION 未归因，并可与当前 positions 对账 |
@@ -43,7 +46,7 @@
 |---|---|
 | `quote_engine.py` | 报价引擎: edge 过滤 + 天气门控(只挂胜方腿) + 配对补全 + 库存偏斜 + 敞口上限; 最终不变量保证合法 tick、严格低于卖一、禁止 0 价 |
 | `shadow.py` | **影子纸面做市**: 真实盘口+真实成交回放, 输出 fills/merges/realized/MTM |
-| `combined_shadow.py` | 两 sleeve 共享库存/敞口/事件上限的前向影子引擎 |
+| `combined_shadow.py` | 两 sleeve 共享库存/敞口/事件/城市上限的前向影子引擎；支持 NO-only initiation、held-NO pair completion、冻结 research config 指纹 |
 | `combined_historical_replay.py` | 同口径八窗历史回放，支持 q/low 价格带、队列倍数、真实 0/1 结算、`--resolution-times` 因果 cutoff、cutoff mark 和冻结 tape 路径 |
 | `carry_gate.py` | carry 前向门: realized/unit edge/equity/已实现现金 cashDD/结算覆盖, 并输出逐日、到期 cohort、事件集中度；盘口 maxDD 仅诊断 |
 | `audit_fills.py` | 逐笔审计影子盘成交(对照真实成交流与报价区间) |
@@ -53,6 +56,8 @@
 | `live_combined.py` | q+low 双 sleeve 实盘执行器: 与影子盘共用报价/预算/事件 cap; 启动 scope/pending 保护、单次 live 也撤单; 默认 dry-run |
 | `live_heartbeat.py` | 实盘 SDK 订单心跳: 4s 发送、失联禁新单、交易所 10s 超时撤单兜底 |
 | `live_ledger.py` | 实盘 append-only JSONL 账本、fill 去重、重启游标恢复、pending merge/redeem 活动确认、钱包 trades/positions/orders/activity 对账 |
+| `live_evidence_audit.py` | 真钱前只读证据审计：只报告 credential presence、account-confirmed fills/order IDs/partial/reject/fee/queue 缺失，不读取/打印 secret，不下单 |
+| `target_replication_gate.py` | 独立的 30 天 target-replication 研究门：cutoff booking-time 重放、positions/cash/realized 对账、fills/events/coverage/realized-cash drawdown/condition-level pair/merge/residual/markout、prereg/start/code/tape 字节绑定；终态 JSON/marker 只用于 PASS/FAIL，不是生产门绕过路径 |
 | `live_parity_report.py` | 实盘 ledger fill 与纸面 events/position 的逐笔价格/数量/时间窗对比(只读诊断) |
 | `combined_live_preview.py` | combined live 共享报价计划与影子快照逐行 parity 审计(只读) |
 | `refresh_paper_live_parity.py` | 可重复地刷新 paper/live 证据快照: 从 state dir 自动推断 profile，拒绝 profile/state mismatch，输出报价 parity、逐笔 fill 审计、前向门禁状态(只读) |

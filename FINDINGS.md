@@ -22000,3 +22000,177 @@ decision-time `q_pyes` 与最终 0/1 结果。匹配覆盖仅
 `A_TARGET_ECONOMIC_LEDGER.md`、`B_TARGET_MECHANISM.md`、
 `C_EXECUTION_GAP.md`、`D_RESEARCH_LEAK_AUDIT.md`、
 `target_fair_edge_65w.txt`。
+
+## 588. §13 执行：单臂目标复制已启动，P0/P4 仍被证据阻断（2026-10-30）
+
+### 588.1 P1 历史机制拆分（前向验收未完成）
+
+65 个 24h 目标活动窗去重后：
+
+- 21,445 conditions / 1,895,832 buy shares / buy cost **$1,046,476**；
+- pair lock **+$8,872.0**，residual **+$9,942.9**；
+- total **+$18,814.9 / +0.99c**，coverage 98.9%；
+- 4,965 events，2,726 正；top-1 event **1.08%**，top-5 **5.01%**；
+- 45/52 城市为正。
+
+两个可验证 sleeve：
+
+- NO 0.50–0.70：**+$2,384.6 / +0.73c**，其中 pair lock
+  **+$2,271.7**、residual 仅 **+$113.0**；event bootstrap 95% CI
+  `[-$231.7, +$5,108.5]`。
+- NO 0.80–0.90：**+$4,458.5 / +1.68c**，5/5 月正；0.80–0.85
+  单独较弱且 CI 过零，0.85–0.90 较强。该 sleeve 的 residual 为
+  **+$4,309.7**、pair lock 仅 **+$148.7**，因此它是 carry/residual
+  sleeve，不是 pair-lock sleeve。历史归因不等于 30d 前向验收。
+
+residual/conversion 不作为 alpha；3.83c 生产门不变。
+
+### 588.2 P2 冻结单臂
+
+`shadow_target_like_q8090_low5070_v1` 于 **2026-10-30T13:02:11Z**
+启动，研究期到 **2026-11-29T13:02:11Z**：
+
+- q：5 股 NO-only initiation，NO 0.80–0.90，24–48h；
+- low：5 股 NO-only initiation，NO 0.50–0.70，24–48h；
+- 两 sleeve 的 fresh YES 全部禁止；已持有 NO 时只允许 cap 内 YES
+  completion，且 pair cost 必须 ≤$1；
+- `low-q`、2x FIFO、30s cycle、无 weather value veto；
+- $500 total、$20 city-date event、$100 city、200 conditions 硬上限；
+- 同一周期 merge 回收资金，允许同条件后续重复成交。
+
+启动前真实 tape dry-run：736 个有效盘口 → **52 个 NO 报价 /
+$173.13**，event 最大 **$18.10**、city 最大 **$18.10**，无 fresh YES。
+启动后实际 shadow 已稳定产出约 **40–55 个 NO 报价**，由 LaunchAgent
+watchdog 托管；未触碰既有 b250/lowonly/cap1000 三臂。
+
+### 588.3 P3 研究门
+
+预注册并实装独立的 30 天 target-replication gate。启动检查为
+**WAIT (0.0/30d)**，因为年龄门先于性能数据门；markout 缺失不会被当成
+零收益，也不能提前生成终态 marker。30 天时必须同时满足 fills/events/
+coverage/realized/cashDD/top-event/positive-days/pair/merge/residual/
+city/event/markout 全部门槛。
+
+### 588.4 P0 同一时点账本仍 open
+
+新增并发 closed/open/activity 原子快照与 offline ledger audit。首次真实
+抓取发现默认 runner 的 `cwd` 关键字签名错误，测试 fake runner 覆盖了该
+边界；已用 RED→GREEN 回归修复。随后沙箱和 escalated 重试均失败：
+
+- closed/open 90s timeout；
+- activity 无法连接 `127.0.0.1:10808`；
+- direct DNS 对 Polymarket 域名返回 `gaierror`。
+
+原子发布器未留下半成品，未伪造任何 snapshot。P0 保持
+**BLOCKED BY NETWORK / OPEN**；单快照 audit 也只会标 `PARTIAL`，
+不把 closed realized 与 open marks 直接相加。
+
+### 588.5 P4 真钱前证据
+
+新增只读 `live_evidence_audit.py`，只报告 credential presence，不读取或
+打印 secret，不下单。当前 canonical live state/ledger 均不存在：
+
+- `PRIVATE_KEY` / `POLY_FUNDER` / `POLY_ALLOW_LIVE=1` 均 absent；
+- account-confirmed fills / order IDs / partial / reject / fee / queue
+  evidence 全部为 **0**。
+
+状态 **BLOCKED / NOT READY**。早期 `live_fill_calibration_2026-10-25`
+是 paper shadow 对历史 print 的队列校准，不是真钱证据。
+
+### 588.6 验证
+
+- `python3 -m pytest -q`：**1225 passed in 85.27s**；
+- P0 snapshot tests：**7 passed**；ledger audit：**3 passed**；
+- target-replication gate：**7 passed**；live evidence audit：**4 passed**；
+- combined shadow/event/city/single-leg focused regressions：通过。
+
+**决策不变：NO-GO，不上真钱、不加杠杆、不降生产门、不 push。**
+证据：`data/research/target_replication_2026-10-30/`。
+
+## 589. v4 目标复制正式启动：双模型冻结、早期抢跑隔离、P3 进入 30 天 WAIT（2026-10-31 23:0x CST）
+
+### 589.1 冻结前修复的 fail-open / false-fail
+
+独立复审共发现并修复了以下问题，全部按 RED→GREEN 增加回归：
+
+- 非布尔 book tombstone（如 `empty: 1`）会被忽略，可能把本应缺失的
+  markout 变成有利样本。现在 `adverse_selection` 与 gate 重算均严格拒绝。
+- `state.cash` / `state.realized` 原先未与 cutoff ledger 重放对账。现在
+  购买、merge、flatten、settle 的结构和现金必须与 state 一致。
+- `collect_metrics` 把去重后的 purchase 事件传给 markout，却传原始 selected
+  count，合法重复行会 false-fail。现在分开传递 raw selected 与 semantic
+  unique。
+- gate 与 markout 生成器对 booking `ts` 的去重身份不一致；现在有
+  `print_ts` 时双方都忽略可变 booking `ts`。
+- adverse 生成器未拒绝 pre-study `print_ts`；现在与 gate 一致 fail-closed。
+- 零样本 markout 使用 `None`，与 gate 数值 schema 不一致；现在用 `0.0`
+  哨兵，覆盖率仍为零，不能误 PASS。
+- `sys.modules['carry_gate']` / `pmlib` 污染可绕过源码 hash 绑定。现在
+  `carry_gate` 和 `pmlib` 从仓库源码字节隔离加载，并把 loaded-source hash
+  与 prereg 绑定。
+
+冻结代码哈希：
+
+- `scripts/target_replication_gate.py`:
+  `03376d3b8de053aaef68221d991b29734f2103702c00c8438d0aa2ef066a289e`
+- `scripts/test_target_replication_gate.py`:
+  `3b76eafce4479b53790d12c2a6c6af96cfe9cff1978bfd2d421a3266e52fce41`
+- `scripts/adverse_selection.py`:
+  `c1ed4c31d93acc1caab8a72b2de6277de0bc0953f978759b54ab78b476abaa28`
+
+DeepSeek 与第二模型在完全相同字节上独立复审：一个 `FREEZE`，一个
+`FREEZE WITH MINOR`。唯一 Minor 是终态运行手册必须等待最后 1h markout
+成熟；这不是代码 false-PASS 路径。
+
+### 589.2 正式 v4 预注册与启动
+
+- Prereg: `P2_PREREG.json`，SHA-256
+  `0ccdc28f377db5d615b3b52b275141a9073b8484fc2306ade47ab93c2b2aed65`
+- Start record: `P2_START_V4.json`，SHA-256
+  `d6a88a393cd80b6baf51552d41445e9827431dbb5e49483ec9c725c0753e9cd2`
+- 正式 since: **2026-10-31T15:00:00Z**
+- 固定 deadline: **2026-11-30T15:00:00Z**
+- 正式 state 的 `started` 为 `2026-10-31T15:00:00.887181Z`
+- initial positions: **empty**
+- config hash: `e7b6db0997109fe5d2a0242bfb0d45fbe1cba7cca5a9783f2353c9e6415a2479`
+- 运行方式：research-only、cash-only、无杠杆；5 股 NO-only initiation，
+  held-NO YES completion ≤$1，$500 total / $20 event / $100 city /
+  $100 residual / 200 quotes / 2x FIFO。
+
+启动时发现 launchd KeepAlive 在旧 watchdog 被停止后自动重载新代码，并在
+正式 since 前抢先启动 v4。该进程只有 **0 fills、0 positions、0-byte event
+ledger**；已停止并把 state、heartbeat、quote audit、forward heartbeat、
+空 ledger、log 和 manifest 完整归档到
+`P2_EARLY_START_V4_20261031T145415Z/`，标记为
+**EXCLUDED_PRE_START_PROCESS**。正式 state 在 since 前恢复为不存在。
+
+### 589.3 当前运行态与 P3
+
+- watchdog 由 launchd 托管，v4 PID/state 写入
+  `P2_RUNTIME_STATUS_V4.json`。
+- 首个正式 gate 检查为 **WAIT (0.0/30d)**，continuity true，无 terminal
+  marker；详见 `P3_GATE_WAIT_V4.json` / `.log`。
+- `--json` 是终态报告接口，WAIT 不会写 terminal JSON；当前 WAIT 文件是
+  非终态状态快照，不能当 marker。
+- 终态必须在 deadline 停止/冻结臂，保持 tape 运行，等待至少
+  **2026-11-30T16:10:00Z**，再生成 markout 和唯一 PASS/FAIL marker。
+
+### 589.4 当前策略结论
+
+- P1 历史归因仍只是历史，不是前向验收。
+- P2 v4 是当前唯一正式 target-like 研究臂，仍在 0/30d。
+- P3 当前没有 30 天通过结果。
+- P0 仍只是 narrow capture-complete，完整 ledger PARTIAL / OPEN。
+- P4 仍 BLOCKED / NOT READY。
+- 生产仍 **NO-GO**；没有 120h/30d 已通过策略，不上真钱、不加杠杆。
+
+### 589.5 验证
+
+- `python3 -m pytest -q`: **1861 passed**；
+- target gate focused: **275 passed**；
+- adverse selection focused: **17 passed**；
+- `compileall` 与 `git diff --check`: pass。
+
+证据：`data/research/target_replication_2026-10-30/`、
+`P2_RUNTIME_STATUS_V4.json`、`P3_GATE_WAIT_V4.json`、
+`P2_EARLY_START_V4_20261031T145415Z/manifest.json`。

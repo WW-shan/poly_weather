@@ -1,0 +1,48 @@
+P0 live v5 capture attempt — 2026-10-31 05:45:47Z–06:15:47Z
+
+Command:
+  python3 scripts/target_snapshot.py --out-root data/target_snapshots --timeout 1800
+
+Environment:
+  SOCKS5 proxy 127.0.0.1:10808 returned HTTP 200 on a read-only API probe.
+  This was a real upstream attempt, not a sandbox-only failure.
+
+Outcome: FAILED / NO SNAPSHOT PUBLISHED
+
+closed.jsonl
+  fetched=70618
+  unique=70595
+  last_page=70617
+  complete=False
+  holes=0
+  unresolved=[]
+  Reason: duplicate assets across a changing live pagination; no terminal
+  completeness proof. The atomic publisher did not publish the partial data.
+
+open.jsonl
+  The child process exceeded the 1800s timeout.
+  A separate open-only retry observed CURRENT unique=11664 with proof=False
+  before it was stopped. The account now exceeds the API's 10000-row capped
+  scan, so two capped directions cannot prove the full open universe without
+  an independent exact-total proof.
+
+activity.jsonl (24h)
+  The API returned HTTP 400 at offset 5500:
+  {"error":"max historical activity offset of 5000 exceeded"}
+  The receipt remained incomplete and was not published.
+
+activity.jsonl (8h validation)
+  A bounded 8h retry completed:
+  rows=2482, pages_fetched=6, reached_floor=True,
+  floor_boundary_exhausted=True, next_offset_proof=below_floor,
+  cap_hit=False, complete=True.
+  This validates the v5 activity receipt path but is not a three-source
+  snapshot and is not cash reconciliation evidence.
+
+The capture staging directory was removed by the atomic publisher after the
+bundle failed. No partial bundle was promoted to a canonical snapshot and no
+data was fabricated.
+
+P0 remains PARTIAL / OPEN. Full completion still requires a provably complete
+open/closed bundle, two bracketed snapshots, cash balances, deposits and
+withdrawals, and residual reconciliation. Production remains NO-GO.

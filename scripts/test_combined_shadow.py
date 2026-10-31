@@ -3,7 +3,9 @@
 import io
 import json
 import os
+import subprocess
 import sys
+import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -22,18 +24,45 @@ def _state(intervals, amap, slugs=None):
                 _books_last=slugs or {}, _end={})
 
 
-def _run_process(prints, st, max_exposure=7500.0, max_event=500.0):
+def _run_process(prints, st, max_exposure=7500.0, max_event=500.0,
+                 max_city=None, max_residual=None):
     saved = dict(shadow.CFG)
     events = io.StringIO()
     try:
         shadow.CFG.clear()
         shadow.CFG.update(dict(min_edge=0.02, max_exposure=max_exposure,
-                               max_event_exposure=max_event, queue=False))
+                               max_event_exposure=max_event,
+                               max_city_exposure=max_city,
+                               max_residual_exposure=max_residual,
+                               queue=False))
         fills = shadow.process_prints(prints, st, events, now=10)
     finally:
         shadow.CFG.clear()
         shadow.CFG.update(saved)
     return fills, events.getvalue()
+
+
+def test_dump_config_writes_fingerprint_without_state(tmp_path):
+    out = tmp_path / 'config.json'
+    state_dir = tmp_path / 'never-created'
+    cmd = [
+        sys.executable, 'scripts/combined_shadow.py',
+        '--state-dir', str(state_dir), '--dump-config', str(out),
+        '--max-exposure', '500', '--max-event', '20',
+        '--max-city', '100', '--max-residual', '100',
+        '--max-quotes', '200', '--q-single-leg', '--q-no-only',
+        '--q-pair-at-cap', '--q-pair-min-edge', '0',
+        '--low-single-leg', '--low-no-only',
+        '--low-pair-at-cap', '--low-pair-min-edge', '0',
+        '--combined-min-edge', '0', '--queue-mult', '2.0',
+        '--sleeve-priority', 'low-q', '--no-weather-gate',
+    ]
+    proc = subprocess.run(cmd, cwd=os.getcwd(), capture_output=True, text=True)
+    assert proc.returncode == 0, proc.stderr
+    payload = json.loads(out.read_text())
+    assert payload['config_version'] == 2
+    assert payload['combined']['max_residual_exposure'] == 100.0
+    assert not state_dir.exists()
 
 
 def test_same_price_rows_merge_and_keep_sleeve_sizes():
@@ -305,15 +334,104 @@ def test_configure_queue_mult_applies_to_all_sleeves_and_validates():
             cfg.update(old[name])
 
 
+def test_sleeve_overrides_can_enable_single_leg_initiation():
+    q0 = dict(cs.Q_CFG)
+    low0 = dict(cs.LOW_CFG)
+    try:
+        cs.configure_sleeves(q_single_leg=True, low_single_leg=True)
+        assert cs.Q_CFG['allow_single_leg_init'] is True
+        assert cs.LOW_CFG['allow_single_leg_init'] is True
+        cs.Q_CFG.pop('allow_single_leg_init', None)
+        cs.LOW_CFG.pop('allow_single_leg_init', None)
+        cs.configure_sleeves()
+        assert 'allow_single_leg_init' not in cs.Q_CFG
+        assert 'allow_single_leg_init' not in cs.LOW_CFG
+    finally:
+        cs.Q_CFG.clear(); cs.Q_CFG.update(q0)
+        cs.LOW_CFG.clear(); cs.LOW_CFG.update(low0)
+
+
+def test_sleeve_overrides_can_block_fresh_yes_initiation():
+    q0 = dict(cs.Q_CFG)
+    low0 = dict(cs.LOW_CFG)
+    try:
+        cs.configure_sleeves(q_no_only=True, low_no_only=True)
+        assert cs.Q_CFG['min_yes_mid'] == 1.0
+        assert cs.LOW_CFG['min_yes_mid'] == 1.0
+        cs.Q_CFG['min_yes_mid'] = 0.0
+        cs.LOW_CFG['min_yes_mid'] = 0.0
+        cs.configure_sleeves()
+        assert cs.Q_CFG['min_yes_mid'] == 0.0
+        assert cs.LOW_CFG['min_yes_mid'] == 0.0
+    finally:
+        cs.Q_CFG.clear(); cs.Q_CFG.update(q0)
+        cs.LOW_CFG.clear(); cs.LOW_CFG.update(low0)
+
+
+def test_no_only_still_completes_held_no_only_below_one():
+    q0 = dict(cs.Q_CFG)
+    try:
+        cs.configure_sleeves(q_no_only=True)
+        c = dict(cs.Q_CFG)
+        c.update(min_edge=0.005, min_vol24=0, min_yes_mid=1.0,
+                 min_leg_price=0.80, max_leg_price=0.90,
+                 allow_single_leg_init=True, pair_complete_at_cap=True,
+                 pair_complete_min_edge=0.0)
+        fresh = dict(conditionId='c1', yes_token='y1', no_token='n1',
+                     yes_bid=0.15, yes_ask=0.16,
+                     no_bid=0.84, no_ask=0.85, yes_bid_sz=100,
+                     no_bid_sz=100, vol24=1000, tick=0.001)
+        yo, no, _ = shadow.quote_bucket(fresh, c, p_yes=0.15, p_alt=0.155)
+        assert yo is None and no is not None, (yo, no)
+
+        held = dict(fresh, yes_bid=0.17, yes_ask=0.18,
+                    no_bid=0.81, no_ask=0.82)
+        yo, no, _ = shadow.quote_bucket(
+            held, c, inv=(0.0, 5.0, 0.0, 0.80), p_yes=0.17, p_alt=0.175)
+        assert yo is not None and no is not None, (yo, no)
+        assert yo['price'] + 0.80 <= 1.0 + 1e-9, yo
+
+        too_expensive = dict(conditionId='c2', yes_token='y2', no_token='n2',
+                             yes_bid=0.02, yes_ask=0.021,
+                             no_bid=0.979, no_ask=0.980, yes_bid_sz=100,
+                             no_bid_sz=100, vol24=1000, tick=0.001)
+        yo, no, _ = shadow.quote_bucket(
+            too_expensive, c, inv=(0.0, 5.0, 0.0, 0.995),
+            p_yes=0.02, p_alt=0.0205)
+        assert yo is None, yo
+    finally:
+        cs.Q_CFG.clear(); cs.Q_CFG.update(q0)
+
+
+def test_configure_combined_min_edge_is_opt_in_and_validated():
+    old = dict(cs.COMBINED_CFG)
+    try:
+        cs.configure_combined_min_edge()
+        assert cs.COMBINED_CFG['min_edge'] == old['min_edge']
+        cs.configure_combined_min_edge(0.0)
+        assert cs.COMBINED_CFG['min_edge'] == 0.0
+        for bad in (-0.001, 1.0, float('nan'), float('inf')):
+            try:
+                cs.configure_combined_min_edge(bad)
+            except ValueError:
+                pass
+            else:
+                raise AssertionError(f'accepted invalid combined min_edge {bad!r}')
+    finally:
+        cs.COMBINED_CFG.clear(); cs.COMBINED_CFG.update(old)
+
+
 def test_shared_limits_apply_to_every_sleeve():
     saved = {name: dict(cfg) for name, cfg in (
         ('q', cs.Q_CFG), ('low', cs.LOW_CFG), ('yes', cs.YES_CFG),
         ('combined', cs.COMBINED_CFG))}
     try:
-        assert cs.apply_shared_limits(1234, 56, 78) == 78
+        assert cs.apply_shared_limits(1234, 56, 78, 90, 55) == 78
         for cfg in (cs.Q_CFG, cs.LOW_CFG, cs.YES_CFG, cs.COMBINED_CFG):
             assert cfg['max_exposure'] == 1234.0
             assert cfg['max_event_exposure'] == 56.0
+            assert cfg['max_city_exposure'] == 90.0
+            assert cfg['max_residual_exposure'] == 55.0
             assert cfg['max_quotes'] == 78
         try:
             cs.apply_shared_limits(1234, 56, 0)
@@ -403,6 +521,110 @@ def test_state_config_fingerprints_research_flags():
         cs.Q_CFG.clear(); cs.Q_CFG.update(old_q)
         cs.LOW_CFG.clear(); cs.LOW_CFG.update(old_low)
     print('paper state fingerprints research flags    : OK')
+
+
+def test_state_config_snapshot_emits_q_size_and_empty_books_path():
+    old_q = dict(cs.Q_CFG)
+    old_books = shadow.BOOKS_FILE
+    old_empty = shadow.EMPTY_BOOKS_FILE
+    try:
+        cs.Q_CFG['size'] = 5.0
+        cs.Q_CFG['fav_size'] = 7.0
+        shadow.BOOKS_FILE = 'data/tape/books.jsonl'
+        shadow.EMPTY_BOOKS_FILE = 'data/tape/books_empty.jsonl'
+        snapshot = cs.state_config_snapshot(500, 20, 200, 30, 300, 10)
+
+        assert snapshot['q_size'] == 5.0
+        assert snapshot['q_base_size'] == 5.0
+        assert snapshot['q_fav_size'] == 7.0
+        assert snapshot['empty_books_file'] == 'data/tape/books_empty.jsonl'
+    finally:
+        cs.Q_CFG.clear()
+        cs.Q_CFG.update(old_q)
+        shadow.BOOKS_FILE = old_books
+        shadow.EMPTY_BOOKS_FILE = old_empty
+
+
+def test_residual_cost_counts_only_unmatched_leg():
+    positions = {
+        'paired': dict(yes=5.0, no=5.0, yes_cost=2.0, no_cost=3.0),
+        'long_no': dict(yes=0.0, no=10.0, yes_cost=0.0, no_cost=8.0),
+        'long_yes': dict(yes=20.0, no=5.0, yes_cost=6.0, no_cost=4.0),
+    }
+    assert abs(shadow.residual_cost(positions) - (8.0 + 4.5)) < 1e-9
+
+
+def test_combined_quotes_respect_shared_residual_cap():
+    rows = [
+        _row('c1', 'no', 0.50, 200.0),
+        _row('c2', 'no', 0.50, 150.0),
+    ]
+    kept, trimmed = shadow.cap_rows_by_residual(rows, {}, 100.0)
+    assert [r['cond'] for r in kept] == ['c1']
+    assert kept[0]['size'] == 200.0
+    assert [r['reason'] for r in trimmed] == ['dropped']
+
+
+def test_residual_cap_never_blocks_risk_reducing_completion():
+    rows = [_row('c1', 'yes', 0.10, 50.0)]
+    positions = {'c1': dict(yes=0.0, no=200.0, yes_cost=0.0, no_cost=200.0)}
+    kept, trimmed = shadow.cap_rows_by_residual(rows, positions, 100.0)
+    assert [r['cond'] for r in kept] == ['c1']
+    assert not trimmed
+
+
+def test_combined_fill_respects_shared_residual_cap():
+    intervals = [
+        dict(cond='c1', leg='no', price=0.80, size=100.0, remaining=100.0,
+             t0=0, t1=None),
+        dict(cond='c2', leg='no', price=0.80, size=100.0, remaining=100.0,
+             t0=0, t1=None),
+    ]
+    st = _state(intervals, {'n1': ('c1', 'no'), 'n2': ('c2', 'no')})
+    fills, _raw = _run_process([
+        dict(ts=1, side='SELL', asset='n1', price=0.80, size=100.0),
+        dict(ts=2, side='SELL', asset='n2', price=0.80, size=100.0),
+    ], st, max_exposure=10000.0, max_event=10000.0, max_residual=100.0)
+    assert len(fills) == 2
+    assert round(sum(f['size'] for f in fills), 6) == 125.0
+    assert shadow.residual_cost(st['positions']) <= 100.0 + 1e-9
+    assert st['residual_peak'] <= 100.0 + 1e-9
+
+
+def test_combined_quotes_respect_shared_city_cap():
+    slug_hi = 'highest-temperature-in-x-on-october-13-2026-20c'
+    slug_lo = 'lowest-temperature-in-x-on-october-13-2026-20c'
+    rows = [
+        _row('c1', 'no', 0.50, 200.0),
+        _row('c2', 'no', 0.50, 150.0),
+    ]
+    kept, trimmed = shadow.cap_rows_by_city(
+        rows, {}, {'c1': {'slug': slug_hi}, 'c2': {'slug': slug_lo}},
+        100.0)
+    assert [r['cond'] for r in kept] == ['c1']
+    assert kept[0]['size'] == 200.0
+    assert [r['reason'] for r in trimmed] == ['dropped']
+
+
+def test_combined_fill_respects_shared_city_cap():
+    slug_hi = 'highest-temperature-in-x-on-october-13-2026-20c'
+    slug_lo = 'lowest-temperature-in-x-on-october-13-2026-20c'
+    intervals = [
+        dict(cond='c1', leg='no', price=0.80, size=100.0, remaining=100.0,
+             t0=0, t1=None),
+        dict(cond='c2', leg='no', price=0.80, size=100.0, remaining=100.0,
+             t0=0, t1=None),
+    ]
+    st = _state(intervals, {'n1': ('c1', 'no'), 'n2': ('c2', 'no')},
+                {'c1': {'slug': slug_hi}, 'c2': {'slug': slug_lo}})
+    fills, _raw = _run_process([
+        dict(ts=1, side='SELL', asset='n1', price=0.80, size=100.0),
+        dict(ts=2, side='SELL', asset='n2', price=0.80, size=100.0),
+    ], st, max_exposure=10000.0, max_event=10000.0, max_city=100.0)
+    assert len(fills) == 2
+    assert round(sum(f['size'] for f in fills), 6) == 125.0
+    assert sum(p['yes_cost'] + p['no_cost']
+               for p in st['positions'].values()) <= 100.0 + 1e-9
 
 
 def test_combined_fill_respects_shared_event_cap():

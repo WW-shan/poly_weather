@@ -44,7 +44,7 @@ def gate_cmd(state_dir, since):
 
 
 def write_result_marker(out_dir, name, stage, verdict, output_path, start):
-    """Write one terminal result while removing the stale opposite marker."""
+    """Write one immutable terminal result."""
     return h12.write_terminal_marker(out_dir, name, stage, verdict,
                                      output_path, start)
 
@@ -56,7 +56,6 @@ def main(argv=None):
     ap.add_argument('--now', default=None, help='ISO UTC override (testing)')
     ap.add_argument('--min-age', type=float, default=120.0)
     ap.add_argument('--run', action='store_true')
-    ap.add_argument('--force', action='store_true')
     a = ap.parse_args(argv)
     start_file = os.path.join(ROOT, a.start_file)
     if not os.path.exists(start_file):
@@ -74,7 +73,7 @@ def main(argv=None):
         for stage in stages:
             out_dir = os.path.join(ROOT, a.out_dir)
             marker = h12.terminal_marker(out_dir, name, stage)
-            if marker and not a.force:
+            if marker:
                 print(f'  {stage}: already evaluated ({marker})')
                 continue
             cmd = gate_cmd(f'data/{name}', since)

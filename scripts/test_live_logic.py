@@ -11,7 +11,7 @@ Covers:
   * `reconcile` cancels stale orders and places wanted ones (post_only).
 Run: python3 scripts/test_live_logic.py
 """
-import sys, os, types
+import sys, os, types, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import live
@@ -2394,7 +2394,19 @@ def test_reconcile_blocks_when_cancel_is_not_reflected_in_open_orders():
 
 def test_fill_detection():
     class T:
-        def __init__(self, mt, asset): self.matched_at = mt; self.asset_id = asset
+        status = 'CONFIRMED'
+        def __init__(self, mt, asset):
+            self.matched_at = mt
+            self.asset_id = asset
+            self.id = f'{asset}-{mt}'
+            self.condition_id = f'c-{asset}'
+            self.side = 'BUY'
+            self.price = 0.5
+            self.size = 1.0
+            self.condition_id = f'c-{asset}'
+            self.side = 'BUY'
+            self.price = 0.5
+            self.size = 1.0
     class C(FakeClient):
         def list_account_trades(self): return pag(T(100, 'A'), T(200, 'B'), T(50, 'C'))
     st = {'last_trade_ts': 60}
@@ -2501,10 +2513,15 @@ def test_fill_scope_uses_our_maker_slice_not_the_taker_token():
 
 def test_fill_detection_uses_timestamp_filter_when_supported():
     class T:
+        status = 'CONFIRMED'
         def __init__(self, mt, asset):
             self.matched_at = mt
             self.asset_id = asset
             self.id = f'{asset}-{mt}'
+            self.condition_id = f'c-{asset}'
+            self.side = 'BUY'
+            self.price = 0.5
+            self.size = 1.0
 
     class C(FakeClient):
         def __init__(self):
@@ -2524,10 +2541,15 @@ def test_fill_detection_uses_timestamp_filter_when_supported():
 
 def test_fill_detection_does_not_drop_same_second_boundary():
     class T:
+        status = 'CONFIRMED'
         def __init__(self, mt, asset, ident):
             self.matched_at = mt
             self.asset_id = asset
             self.id = ident
+            self.condition_id = f'c-{asset}'
+            self.side = 'BUY'
+            self.price = 0.5
+            self.size = 1.0
 
     class C(FakeClient):
         def list_account_trades(self):
@@ -2554,8 +2576,9 @@ def test_trade_baseline_does_not_book_boundary_history():
         def list_account_trades(self):
             return pag(*self.rows)
 
-    old = dict(id='old', asset_id='T1', side='BUY', price='0.8', size='5',
-               matched_at=1000, status='CONFIRMED')
+    old = dict(id='old', asset_id='T1', condition_id='0xc', side='BUY',
+               price='0.8', size='5', matched_at=1000,
+               status='CONFIRMED')
     with tempfile.TemporaryDirectory() as td:
         ledger = ll.LiveLedger(os.path.join(td, 'ledger.jsonl'),
                                wallet='0xw', profile='p')
@@ -2587,14 +2610,14 @@ def test_trade_baseline_does_not_skip_older_pending_trade():
             return pag(*self.rows)
 
     older_pending = dict(
-        id='pending', asset_id='T1', side='BUY', price='0.8', size='5',
-        matched_at=900, status='MATCHED')
+        id='pending', asset_id='T1', condition_id='0xc', side='BUY',
+        price='0.8', size='5', matched_at=900, status='MATCHED')
     old_confirmed = dict(
-        id='old', asset_id='T1', side='BUY', price='0.8', size='5',
-        matched_at=1000, status='CONFIRMED')
+        id='old', asset_id='T1', condition_id='0xc', side='BUY',
+        price='0.8', size='5', matched_at=1000, status='CONFIRMED')
     newer_confirmed = dict(
-        id='newer', asset_id='T1', side='BUY', price='0.8', size='5',
-        matched_at=1100, status='CONFIRMED')
+        id='newer', asset_id='T1', condition_id='0xc', side='BUY',
+        price='0.8', size='5', matched_at=1100, status='CONFIRMED')
 
     with tempfile.TemporaryDirectory() as td:
         ledger = ll.LiveLedger(os.path.join(td, 'ledger.jsonl'),
@@ -2632,8 +2655,9 @@ def test_trade_baseline_fails_closed_on_unknown_status():
 
     class C:
         def list_account_trades(self):
-            return pag(dict(id='bad', asset_id='T1', side='BUY', price='0.8',
-                            size='5', matched_at=1000, status='MYSTERY'))
+            return pag(dict(id='bad', asset_id='T1', condition_id='0xc',
+                            side='BUY', price='0.8', size='5',
+                            matched_at=1000, status='MYSTERY'))
 
     with tempfile.TemporaryDirectory() as td:
         ledger = ll.LiveLedger(os.path.join(td, 'ledger.jsonl'),
@@ -2642,7 +2666,7 @@ def test_trade_baseline_fails_closed_on_unknown_status():
         try:
             live.baseline_trade_cursor(C(), ledger, st)
         except ValueError as exc:
-            assert 'unknown account trade status' in str(exc), exc
+            assert 'status' in str(exc).lower(), exc
         else:
             raise AssertionError('unknown baseline status was accepted')
         assert not ledger.events('trade_baseline')
@@ -2698,6 +2722,10 @@ def test_fill_detection_ignores_pending_and_failed_trades():
             self.asset_id = asset
             self.id = ident
             self.status = status
+            self.condition_id = f'c-{asset}'
+            self.side = 'BUY'
+            self.price = 0.5
+            self.size = 1.0
 
     class C(FakeClient):
         def list_account_trades(self):
@@ -2749,6 +2777,10 @@ def test_fill_detection_keeps_older_pending_behind_newer_confirmed():
             self.asset_id = asset
             self.id = ident
             self.status = status
+            self.condition_id = f'c-{asset}'
+            self.side = 'BUY'
+            self.price = 0.5
+            self.size = 1.0
 
     class C(FakeClient):
         def list_account_trades(self):
@@ -2777,6 +2809,10 @@ def test_fill_detection_unknown_status_fails_closed():
     class T:
         matched_at = 100
         asset_id = 'A'
+        condition_id = '0xc'
+        side = 'BUY'
+        price = 0.5
+        size = 1.0
         id = 'a'
         status = 'SOMETHING_NEW'
 
@@ -2807,6 +2843,10 @@ def test_pending_fill_cancels_opposite_without_booking():
     class T:
         matched_at = 1000
         asset_id = 'TY'
+        condition_id = cond
+        side = 'BUY'
+        price = 0.5
+        size = 5.0
         id = 'a'
         status = 'MATCHED'
 
@@ -2837,7 +2877,7 @@ def test_pending_fill_cancels_opposite_without_booking():
         live.load_ctx, shadow.load_state = orig_ctx, orig_state
 
 
-def test_probe_order_never_crosses_a_low_bid_and_verifies_cancel(monkeypatch):
+def test_probe_order_dry_run_never_crosses_and_live_is_disabled(monkeypatch):
     class Book:
         min_order_size = 5
 
@@ -2867,15 +2907,17 @@ def test_probe_order_never_crosses_a_low_bid_and_verifies_cancel(monkeypatch):
            {'c': ('Y', 'N')}, {}, {'c': 0.01}, {})
     monkeypatch.setattr(live, 'load_ctx', lambda: low)
     client = Client()
-    assert live.cmd_probe_order(client, True) is False
+    assert live.cmd_probe_order(client, False) is False
     assert client.placed == []
 
     good = ({'c': dict(yes_bid=0.10, yes_ask=0.12)},
             {'c': ('Y', 'N')}, {}, {'c': 0.01}, {})
     monkeypatch.setattr(live, 'load_ctx', lambda: good)
     client = Client()
-    assert live.cmd_probe_order(client, True) is True
-    assert client.placed and client.cancelled == ['probe1']
+    assert live.cmd_probe_order(client, False) is True
+    assert client.placed == [] and client.cancelled == []
+    assert live.cmd_probe_order(client, True) is False
+    assert client.placed == []
 
 
 def test_funder():
@@ -2949,6 +2991,12 @@ def test_run_cycle():
         # unwrapped means the opposite leg is never cancelled.
         matched_at = 1000
         asset_id = 'TY'
+        condition_id = cond
+        side = 'BUY'
+        price = 0.5
+        size = 5.0
+        id = 'fill-a'
+        status = 'CONFIRMED'
 
     class C(FakeClient):
         wallet = '0xW'          # REDEEMABLE/MERGEABLE listings require a wallet
@@ -3217,6 +3265,12 @@ def test_fill_cursor_protection():
     class T:
         matched_at = 1000
         asset_id = 'TY'
+        condition_id = cond
+        side = 'BUY'
+        price = 0.5
+        size = 5.0
+        id = 'fill-a'
+        status = 'CONFIRMED'
 
     class C(FakeClient):
         wallet = '0xW'
@@ -3487,6 +3541,300 @@ def test_legacy_live_strategy_refuses_unmatched_execution_path():
     assert calls == []
 
 
+def test_paginated_account_reads_fail_closed_on_truncation():
+    class TruncatedPage:
+        items = (dict(id='truncated'),)
+        has_more = True
+        limit_reached = True
+
+    class TruncatedPaginator:
+        def __iter__(self):
+            yield TruncatedPage()
+
+    class Client(FakeClient):
+        wallet = '0xW'
+
+        def list_account_trades(self):
+            return TruncatedPaginator()
+
+        def list_positions(self, **_kw):
+            return pag()
+
+        def list_open_orders(self):
+            return TruncatedPaginator()
+
+        def get_balance_allowance(self, *, asset_type):
+            return dict(balance=1_000_000)
+
+    try:
+        live._list_account_trades(Client())
+    except ValueError as exc:
+        assert 'incomplete' in str(exc).lower(), exc
+    else:
+        raise AssertionError('truncated account trades were accepted')
+
+    try:
+        live.collect_account_snapshot(Client(), record=False)
+    except ValueError as exc:
+        assert 'incomplete' in str(exc).lower(), exc
+    else:
+        raise AssertionError('truncated open orders were accepted')
+
+    class HasMoreOnlyPaginator:
+        def __iter__(self):
+            yield Page((dict(id='truncated'),), has_more=True)
+
+    try:
+        live.sdk_items_complete(HasMoreOnlyPaginator())
+    except ValueError as exc:
+        assert 'incomplete' in str(exc).lower(), exc
+    else:
+        raise AssertionError('a terminal has_more page was accepted')
+
+
+def test_detect_new_fills_rejects_missing_status():
+    class Trade:
+        matched_at = 100
+        asset_id = 'A'
+        condition_id = 'C'
+        side = 'BUY'
+        price = 0.4
+        size = 5
+        id = 'a'
+
+    class Client(FakeClient):
+        def list_account_trades(self):
+            return pag(Trade())
+
+    try:
+        live.detect_new_fills(Client(), {'last_trade_ts': 0})
+    except ValueError as exc:
+        assert 'status' in str(exc).lower(), exc
+    else:
+        raise AssertionError('trade without status was treated as confirmed')
+
+
+def test_live_probe_order_cli_is_disabled_before_client_creation():
+    calls = []
+    old_guard = live.require_live_unlocked
+    old_client = live.build_client
+    try:
+        live.require_live_unlocked = lambda: None
+        live.build_client = lambda *a, **k: calls.append('client')
+        try:
+            live.main(['--probe-order', '--live', '--confirm-live'])
+        except SystemExit as exc:
+            assert exc.code == 2
+        else:
+            raise AssertionError('live probe order CLI was accepted')
+    finally:
+        live.require_live_unlocked = old_guard
+        live.build_client = old_client
+    assert calls == []
+
+
+def test_build_client_requires_explicit_funder(monkeypatch):
+    monkeypatch.setenv('PRIVATE_KEY', '0x' + 'a' * 64)
+    monkeypatch.delenv('POLY_FUNDER', raising=False)
+    monkeypatch.delenv('POLYMARKET_DEPOSIT_WALLET', raising=False)
+    try:
+        live.build_client(True)
+    except SystemExit as exc:
+        assert 'POLY_FUNDER' in str(exc) or 'DEPOSIT_WALLET' in str(exc)
+    else:
+        raise AssertionError('live client was built without a funder')
+
+
+
+def test_detect_new_fills_does_not_advance_on_malformed_confirmed_trade():
+    trade = dict(
+        id='bad', asset_id='A1', side='BUY', price=0.4, size=5,
+        matched_at=200, status='CONFIRMED')  # no condition_id
+
+    class Client(FakeClient):
+        def list_account_trades(self):
+            return pag(trade)
+
+    st = {'last_trade_ts': 0, 'seen_trade_keys': []}
+    try:
+        live.detect_new_fills(Client(), st)
+    except ValueError as exc:
+        assert 'condition' in str(exc).lower(), exc
+    else:
+        raise AssertionError('malformed confirmed trade was booked')
+    assert st['last_trade_ts'] == 0, st
+    assert st['seen_trade_keys'] == [], st
+
+
+def test_build_client_verifies_sdk_wallet_and_signer(monkeypatch):
+    import polymarket
+    from eth_account import Account
+
+    funder = '0x' + 'b' * 40
+    key = '0x' + 'a' * 64
+    signer = Account.from_key(key).address
+    monkeypatch.setenv('PRIVATE_KEY', key)
+    monkeypatch.setenv('POLY_FUNDER', funder)
+    monkeypatch.setattr(live, 'live_environment', lambda: 'production')
+    made = []
+
+    class Client:
+        def __init__(self, wallet=funder, signer_address=signer):
+            self.wallet = wallet
+            self.signer = signer_address
+            self.closed = False
+
+        def close(self):
+            self.closed = True
+
+    def create(_cls, **kwargs):
+        client = Client(**made_client_kwargs)
+        made.append((client, kwargs))
+        return client
+
+    made_client_kwargs = {}
+    monkeypatch.setattr(polymarket.SecureClient, 'create', classmethod(create))
+    client = live.build_client(True)
+    evidence = live.client_identity_evidence(client)
+    assert evidence['wallet'] == funder.lower()
+    assert evidence['signer'] == signer.lower()
+    assert evidence['verified'] is True
+
+
+def test_build_client_rejects_wallet_mismatch_and_closes(monkeypatch):
+    import polymarket
+    from eth_account import Account
+
+    funder = '0x' + 'b' * 40
+    key = '0x' + 'a' * 64
+    expected_signer = Account.from_key(key).address
+    monkeypatch.setenv('PRIVATE_KEY', key)
+    monkeypatch.setenv('POLY_FUNDER', funder)
+    monkeypatch.setattr(live, 'live_environment', lambda: 'production')
+    clients = []
+
+    class Client:
+        wallet = '0x' + 'c' * 40
+
+        def __init__(self):
+            self.signer = expected_signer
+
+        def close(self):
+            self.closed = True
+
+    def create(_cls, **_kwargs):
+        client = Client()
+        client.closed = False
+        clients.append(client)
+        return client
+
+    monkeypatch.setattr(polymarket.SecureClient, 'create', classmethod(create))
+    try:
+        live.build_client(True)
+    except SystemExit as exc:
+        assert 'wallet' in str(exc).lower(), exc
+    else:
+        raise AssertionError('SDK wallet mismatch was accepted')
+    assert clients and clients[0].closed
+
+
+def test_build_client_rejects_signer_mismatch_and_closes(monkeypatch):
+    import polymarket
+
+    funder = '0x' + 'b' * 40
+    key = '0x' + 'a' * 64
+    monkeypatch.setenv('PRIVATE_KEY', key)
+    monkeypatch.setenv('POLY_FUNDER', funder)
+    monkeypatch.setattr(live, 'live_environment', lambda: 'production')
+    clients = []
+
+    class Client:
+        wallet = funder
+        signer = '0x' + 'c' * 40
+
+        def close(self):
+            self.closed = True
+
+    def create(_cls, **_kwargs):
+        client = Client()
+        client.closed = False
+        clients.append(client)
+        return client
+
+    monkeypatch.setattr(polymarket.SecureClient, 'create', classmethod(create))
+    try:
+        live.build_client(True)
+    except SystemExit as exc:
+        assert 'signer' in str(exc).lower(), exc
+    else:
+        raise AssertionError('SDK signer mismatch was accepted')
+    assert clients and clients[0].closed
+
+
+def test_record_client_identity_persists_only_address_evidence(tmp_path):
+    import live_ledger
+    ledger = live_ledger.LiveLedger(
+        tmp_path / 'ledger.jsonl', wallet='0x' + 'b' * 40, profile='p')
+
+    class Client:
+        _poly_weather_identity_evidence = dict(
+            verified=True,
+            wallet='0x' + 'b' * 40,
+            signer='0x' + 'd' * 40,
+            source='secureclient_create')
+
+    live.record_client_identity(ledger, Client())
+    event = ledger.events('client_identity')[0]
+    assert event['data']['verified'] is True
+    assert event['data']['wallet'] == '0x' + 'b' * 40
+    assert 'private' not in json.dumps(event).lower()
+
+
+
+def test_trade_baseline_rejects_malformed_trade_without_advancing(tmp_path):
+    import live_ledger
+    ledger = live_ledger.LiveLedger(
+        tmp_path / 'ledger.jsonl', wallet='0xw', profile='p')
+    bad = dict(id='bad', asset_id='A1', side='BUY', price=0.4, size=5,
+               matched_at=200, status='CONFIRMED')  # no condition_id
+
+    class Client:
+        def list_account_trades(self):
+            return pag(bad)
+
+    st = {}
+    try:
+        live.baseline_trade_cursor(Client(), ledger, st)
+    except ValueError as exc:
+        assert 'condition' in str(exc).lower(), exc
+    else:
+        raise AssertionError('malformed baseline trade was accepted')
+    assert st == {}, st
+    assert not ledger.events('trade_baseline')
+
+
+
+def test_record_trade_ids_rejects_malformed_confirmed_trade(tmp_path):
+    import live_ledger
+    bad = dict(
+        id='tr-bad', asset_id='A1', side='BUY', price=0.4, size=5,
+        matched_at=200, status='CONFIRMED')  # no condition_id
+
+    class Client:
+        def list_account_trades(self):
+            return pag(bad)
+
+    ledger = live_ledger.LiveLedger(
+        tmp_path / 'ledger.jsonl', wallet='0xw', profile='p')
+    try:
+        live.record_trade_ids(Client(), ledger, ['tr-bad'], cycle=1)
+    except ValueError as exc:
+        assert 'condition' in str(exc).lower(), exc
+    else:
+        raise AssertionError('malformed confirmed trade was booked')
+    assert ledger.events('fill_confirmed') == []
+
+
 def main():
     test_cancel_opposite()
     test_inventory()
@@ -3528,6 +3876,17 @@ def main():
     test_config_plumbing()
     test_live_guard()
     test_legacy_live_strategy_refuses_unmatched_execution_path()
+    test_paginated_account_reads_fail_closed_on_truncation()
+    test_detect_new_fills_rejects_missing_status()
+    test_live_probe_order_cli_is_disabled_before_client_creation()
+    test_build_client_requires_explicit_funder()
+    test_detect_new_fills_does_not_advance_on_malformed_confirmed_trade()
+    test_trade_baseline_rejects_malformed_trade_without_advancing()
+    test_record_trade_ids_rejects_malformed_confirmed_trade()
+    test_build_client_verifies_sdk_wallet_and_signer()
+    test_build_client_rejects_wallet_mismatch_and_closes()
+    test_build_client_rejects_signer_mismatch_and_closes()
+    test_record_client_identity_persists_only_address_evidence()
     print("\nALL LIVE-LOGIC TESTS PASSED")
 
 if __name__ == '__main__':

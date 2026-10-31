@@ -1,0 +1,33 @@
+2026-10-31T09:51:29Z
+status: BLOCKED / NOT READY
+credentials: private_key_present=false, funder_present=false, private_key_format_ok=false, funder_format_ok=false, live_unlock_present=false, live_credentials_complete=false
+ledger events: 0  receipt-backed fills: 0  exchange-confirmed fills: 0  orders: 0  partial: 0  rejects: 0  fees: 0  cancels: 0  replacements: 0  queue: 0
+run: None  window_s: None  receipt evidence complete: false
+GAP PRIVATE_KEY/POLY_FUNDER credentials are missing or malformed
+GAP POLY_ALLOW_LIVE=1 authorization unlock is absent
+GAP canonical live state file is missing
+GAP canonical live ledger file is missing
+GAP no receipt-backed fill evidence
+GAP no non-empty account activity evidence
+GAP no account activity linked to a receipt-backed fill
+GAP no independently validated account receipts
+GAP no non-empty row-valid position snapshot
+GAP no exchange order IDs
+GAP no receipt-backed partial-fill evidence
+GAP no exchange reject/failure evidence
+GAP no actual fee/rebate amount evidence
+GAP state/ledger wallet/profile identity is missing or inconsistent
+GAP ledger wallet does not match the explicit funder credential
+GAP client wallet/signer identity is missing or inconsistent
+GAP local receipts and client_identity are not exchange-signed; exchange attestation is unavailable
+GAP no confirmed exchange cancel evidence
+GAP no linked cancel+new-order replacement evidence
+GAP no account queue position evidence
+GAP small live smoke evidence is not within one bounded run window
+GAP no fill ordered after its accepted order
+GAP no position snapshot after the fill
+GAP no cancel ordered after its accepted order
+GAP no account activity after the fill
+GAP small live smoke receipt evidence is incomplete or absent
+GAP small live smoke is not exchange-attested
+wrote data/research/target_replication_2026-10-30/P4_LIVE_EVIDENCE.json

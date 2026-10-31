@@ -253,6 +253,19 @@ def test_carry_verdict_requires_equity_and_settlement_coverage():
     assert 'buy' in cg.carry_verdict(dict(good, buy=1000.0), min_buy=2000.0)
 
 
+def test_events_until_is_half_open_and_rejects_bad_timestamps():
+    events = [dict(ev='fill', ts=10), dict(ev='fill', ts=20),
+              dict(ev='fill', ts=30)]
+    cut = cg.events_until(events, 20)
+    assert [e['ts'] for e in cut] == [10]
+    try:
+        cg.events_until([dict(ev='fill', ts='bad')], 20)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError('bad event timestamp was silently accepted')
+
+
 def test_survival_gate_requires_explicit_unit_threshold():
     assert cg.resolve_min_unit_c(None) == 0.0
     assert cg.resolve_min_unit_c(3.83, min_fills=200, min_buy=2000.0) == 3.83
@@ -300,6 +313,28 @@ def test_daily_cohort_and_event_attribution():
     assert abs(s['top_event_profit_share'] - 5.0 / 8.0) < 1e-9, s
     assert abs(s['worst_cohort'] - 3.0) < 1e-9, s
     assert abs(s['best_cohort'] - 5.0) < 1e-9, s
+
+
+def test_top_event_share_uses_net_realized_denominator():
+    a = '0x' + 'a' * 64
+    b = '0x' + 'b' * 64
+    c = '0x' + 'c' * 64
+    slugs = {
+        a: 'highest-temperature-in-london-on-october-23-2026-14c',
+        b: 'highest-temperature-in-paris-on-october-24-2026-16c',
+        c: 'highest-temperature-in-berlin-on-october-24-2026-16c',
+    }
+    st = dict(_books_last={k: dict(slug=v) for k, v in slugs.items()},
+              positions={k: dict(slug=v) for k, v in slugs.items()})
+    events = [
+        dict(ev='settle', ts=ep('2026-10-24T14:00:00Z'), cond=a, pnl=5.0),
+        dict(ev='settle', ts=ep('2026-10-24T14:01:00Z'), cond=b, pnl=3.0),
+        dict(ev='settle', ts=ep('2026-10-24T14:02:00Z'), cond=c, pnl=-2.0),
+    ]
+    s = cg.daily_and_cohort_stats(events, st)
+    # Net profit is 6; the best event contributes 5/6, not 5/8 of positive
+    # events only.
+    assert abs(s['top_event_profit_share'] - 5.0 / 6.0) < 1e-9, s
 
 
 def test_daily_and_cohort_stats_include_flatten_cash():
@@ -376,6 +411,16 @@ def test_events_since_uses_fill_print_time():
     assert [e['ev'] for e in out] == ['fill', 'merge'], out
     assert out[0]['cond'] == 'b', out
     print('carry_gate --since filters on print time       : OK')
+
+
+def test_inventory_at_can_use_booking_time_for_canonical_cutoffs():
+    event = dict(ev='fill', ts=200, print_ts=100, cond='a', leg='no',
+                 size=5.0, price=0.4)
+    assert cg.inventory_at([event], 150)['a']['no'] == 5.0
+    assert cg.inventory_at(
+        [event], 150, booking_time=True) == {}
+    assert cg.inventory_at(
+        [event], 250, booking_time=True)['a']['no'] == 5.0
 
 
 def test_longterm_verdict_requires_30d_and_cohort_breadth():

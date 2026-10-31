@@ -1,6 +1,6 @@
 # PROJECT STATUS — 自动聚合(报告 -> 结论草稿的机器状态)
 
-- generated: 10-30 05:11:25
+- generated: 10-31 23:00:00
 - CONCLUSION-READY (LEGACY A/B): no — symmetric does not win the batch delta (['2026-10-17T12:00:00Z', '2026-10-18T12:00:00Z', '2026-10-21T12:00:00Z', '2026-10-28T12:00:00Z'])
 - DEPLOYMENT-READY (SYMMETRIC-ONLY): **YES** — 15/15 batches completed; criterion 1 MARKET BETTER in 14; acceptance 6/6 in 14; symmetric-only selected (legacy A/B delta not evaluated)
 - 已有 fold-in 草稿: finalize_2026-10-16.folded, finalize_2026-10-16.md, finalize_2026-10-17.folded, finalize_2026-10-17.md, finalize_2026-10-18.folded, finalize_2026-10-18.md, finalize_2026-10-19.folded, finalize_2026-10-19.md, finalize_2026-10-20.md, finalize_2026-10-21.md, finalize_2026-10-22.md, finalize_2026-10-23.md, finalize_2026-10-24.md, finalize_2026-10-25.md, finalize_2026-10-26.md, finalize_2026-10-27.md, finalize_2026-10-28.md
@@ -64,9 +64,11 @@ FINAL-GATE (LEGACY A/B ONLY; NOT B): READY -- 6/6 batches; cohort sym 4 / vg 2; 
 - 2026-10-26T12:00:00Z: 219/219 (100%)  [.done ✓;草稿待人工折叠]
 - 2026-10-27T12:00:00Z: 235/235 (100%)  [.done ✓;草稿待人工折叠]
 - 2026-10-28T12:00:00Z: 237/237 (100%)  [.done ✓;草稿待人工折叠]
-- 2026-10-29T12:00:00Z: 96/217 (44%)
-- 2026-10-30T12:00:00Z: 0/119 (0%)
-- 2026-10-31T12:00:00Z: 0/34 (0%)
+- 2026-10-29T12:00:00Z: 217/217 (100%)
+- 2026-10-30T12:00:00Z: 186/194 (96%)
+- 2026-10-31T12:00:00Z: 3/186 (2%)
+- 2026-11-01T12:00:00Z: 0/51 (0%)
+- 2026-11-02T12:00:00Z: 0/8 (0%)
 
 ## 待办读数日程
 - 10-16 报告(自动,80% 结算触发)→ finalize 草稿 → 人工折叠 CONCLUSION §1/§2 + FINDINGS

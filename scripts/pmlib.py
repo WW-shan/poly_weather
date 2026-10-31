@@ -49,6 +49,13 @@ def _loads_strict(raw):
                       parse_constant=_reject_constant)
 
 
+def canonical_json_sha256(value):
+    """Stable SHA-256 over a JSON value, rejecting non-finite numbers."""
+    raw = json.dumps(value, sort_keys=True, separators=(',', ':'),
+                     allow_nan=False).encode('utf-8')
+    return hashlib.sha256(raw).hexdigest()
+
+
 def load_json_strict(path):
     """Read one JSON document with duplicate-key/non-finite rejection."""
     with open(path, encoding='utf-8') as fh:
@@ -394,12 +401,26 @@ def _load_resolved():
             if valid_condition_id(k) and definite_winner(v)}
 
 
-def resolved_cache():
+def resolved_cache(with_provenance=False):
     """Snapshot of the permanent resolution cache (cond -> winner dict).
 
     Exposed as a seam so callers/tests can read the cache without triggering a
     fetch, and so a caller that discovered a resolution on its own (shadow's
     settle loop) can share it back via remember_resolution()."""
+    rows = _load_resolved()
+    if with_provenance:
+        return rows
+    return {cond: {'yes': row['yes'], 'no': row['no']}
+            for cond, row in rows.items()}
+
+
+def resolved_cache_with_provenance():
+    """Snapshot including optional raw CLOB response evidence.
+
+    Formal settlement evaluation must use this view and reject entries without
+    a valid raw response commitment.  ``resolved_cache()`` intentionally keeps
+    returning the legacy winner-only shape for existing consumers.
+    """
     return _load_resolved()
 
 
@@ -418,7 +439,7 @@ def cached_winner(cond, mem=None):
     return w
 
 
-def remember_resolution(cond, win):
+def remember_resolution(cond, win, raw_market=None):
     """Persist a definite winner discovered outside resolved_winner().
 
     shadow.settle() fetches CLOB directly (short timeout, own budget); without
@@ -431,15 +452,40 @@ def remember_resolution(cond, win):
         return
     if not definite_winner(win):
         return          # closed-but-unresolved / split payout: never cache
+    if raw_market is None and isinstance(win.get('raw_market'), dict):
+        raw_market = win.get('raw_market')
+    entry = {'yes': win['yes'], 'no': win['no']}
+    if raw_market is not None:
+        if not isinstance(raw_market, dict):
+            return
+        try:
+            raw_sha = canonical_json_sha256(raw_market)
+        except (TypeError, ValueError, OverflowError):
+            return
+        entry.update(
+            raw_market=raw_market,
+            raw_market_sha256=raw_sha,
+            provenance='clob_market_response',
+        )
     lock = _resolution_lock()
     try:
         # Re-read under the lock: another desk may have written a different
         # resolution between our first read and this update.  Never overwrite
         # an existing definite winner.
         cache = _load_resolved()
-        if cond in cache:
-            return
-        cache[cond] = win
+        existing = cache.get(cond)
+        if existing is not None:
+            # Never overwrite a definite winner.  A legacy winner-only row may
+            # be upgraded in place once the same winner is backed by a raw
+            # CLOB response; this preserves old caches without claiming proof
+            # for rows that have not been upgraded.
+            if (not isinstance(existing, dict)
+                    or existing.get('yes') != entry['yes']
+                    or existing.get('no') != entry['no']
+                    or existing.get('raw_market') is not None
+                    or raw_market is None):
+                return
+        cache[cond] = entry
         try:
             atomic_write_json(_RESOLVED_CACHE, cache)
         except OSError:
@@ -456,9 +502,10 @@ def resolved_winner(cond, mem=None):
     """
     if mem is not None and cond in mem:
         return mem[cond]
-    cache = resolved_cache()
+    cache = resolved_cache_with_provenance()
     if cond in cache:
-        w = cache[cond]
+        row = cache[cond]
+        w = {'yes': row['yes'], 'no': row['no']}
         if mem is not None:
             mem[cond] = w
         return w
@@ -475,7 +522,7 @@ def resolved_winner(cond, mem=None):
         if definite_winner(win):
             w = win
             if valid_condition_id(cond):
-                remember_resolution(cond, w)
+                remember_resolution(cond, w, raw_market=d)
                 # If another process won the race, use its persisted value.
                 w = cached_winner(cond, mem) or w
     if mem is not None:

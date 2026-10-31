@@ -21,6 +21,7 @@ import argparse
 import json
 import math
 import os
+import re
 import signal
 import sys
 import threading
@@ -34,7 +35,9 @@ sys.path.insert(0, os.path.join(ROOT, 'scripts'))
 import combined_live_preview as preview
 import combined_shadow as cs
 import book_tape
+import forward_h12_gate as forward_gate
 import live
+import live_evidence_audit
 import live_fill_watch
 import live_heartbeat
 import live_ledger
@@ -55,6 +58,11 @@ except ValueError:
     MAX_BOOK_AGE_S = 600.0
 LEDGER_SNAPSHOT_EVERY = 10
 TAIL5_CONFIG = preview.TAIL5
+LIVE_PROFILE = 'cap1000_atcap3c'
+
+
+class LiveStatePersistenceError(RuntimeError):
+    """A live cycle cannot safely continue without durable state."""
 FORWARD_ARMS = {
     'b': 'shadow_combined_q200_tail5_low_m3_s150_lowfirst_8095',
     'b200': 'shadow_combined_q200_tail5_low_m3_s200_lowfirst_8095',
@@ -191,16 +199,133 @@ def conclusion_ready(path='data/CONCLUSION_READY.json'):
         payload = pmlib.load_json_strict(path)
     except Exception as exc:
         return False, f'cannot read {path}: {type(exc).__name__}'
-    # B is deployed symmetric-only by explicit operator decision.  A legacy
-    # A/B batch-delta loss must remain visible in the file, but it is not a
-    # blocker for the symmetric desk.  Fail closed if the status file predates
-    # the scope split, so an old marker cannot silently authorize live money.
+    if payload.get('ready') is not True:
+        return False, (payload.get('reason')
+                       or payload.get('symmetric_reason')
+                       or 'CONCLUSION_READY is false')
+    # The symmetric scope is still required; a legacy file without the split
+    # must not silently authorize the live desk.
     if 'symmetric_ready' not in payload:
         return False, ('CONCLUSION_READY has no symmetric_ready field; '
                        'rerun finalize_watch/batch_summary')
-    if not payload.get('symmetric_ready'):
+    if payload.get('symmetric_ready') is not True:
         return False, (payload.get('symmetric_reason')
                        or 'symmetric deployment is not ready')
+    return True, ''
+
+
+GATE_HEADER_RE = re.compile(
+    r'CARRY GATE\s+min_age=([0-9.]+)h\s+min_unit=([0-9.]+)c\s+'
+    r'min_fills=(\d+)\s+min_buy=\$([0-9,]+).*?'
+    r'settle_cov>=([0-9.]+)%\s+settle_lag=([0-9.]+)h.*?\bsince=(\S+)')
+
+
+def _verified_pass_marker(marker_path, arm, stage, first_quote, gate_dir):
+    """Validate a terminal marker against its immutable report and thresholds."""
+    try:
+        with open(marker_path, encoding='utf-8') as fh:
+            lines = [line.strip() for line in fh]
+    except OSError:
+        return False, 'marker cannot be read'
+    if len(lines) < 4 or lines[0] != 'PASS':
+        return False, 'marker has no verified metadata'
+    report_path = lines[1]
+    if lines[2] != first_quote:
+        return False, 'marker first-quote does not match the official start'
+    try:
+        meta = json.loads(lines[3])
+    except (TypeError, ValueError):
+        return False, 'marker metadata is invalid JSON'
+    if not isinstance(meta, dict):
+        return False, 'marker metadata is not an object'
+    if (meta.get('arm') != arm or meta.get('stage') != stage
+            or meta.get('verdict') != 'PASS'
+            or meta.get('first_quote') != first_quote):
+        return False, 'marker metadata identity does not match'
+    if meta.get('report_path') != report_path:
+        return False, 'marker report path does not match metadata'
+    report_real = os.path.realpath(os.path.abspath(report_path))
+    gate_real = os.path.realpath(os.path.abspath(gate_dir))
+    if os.path.commonpath([report_real, gate_real]) != gate_real:
+        return False, 'marker report is outside the gate directory'
+    actual_hash = forward_gate.sha256_file(report_real)
+    if not actual_hash or meta.get('report_sha256') != actual_hash:
+        return False, 'marker report hash does not match'
+    try:
+        with open(report_real, encoding='utf-8') as fh:
+            report = fh.read()
+    except OSError:
+        return False, 'marker report cannot be read'
+    canonical_row, row_error = forward_gate.parse_canonical_gate_row(report, arm)
+    if canonical_row is None:
+        return False, f'canonical report row rejected: {row_error}'
+    if canonical_row.get('verdict') != 'PASS':
+        return False, 'canonical report row does not own a PASS verdict'
+    if any(str(token).startswith('FAIL:')
+           for token in canonical_row.get('verdict_tokens', [])[1:]):
+        return False, 'canonical report row contains a failing verdict'
+    header = GATE_HEADER_RE.search(report)
+    if not header:
+        return False, 'report has no threshold header'
+    try:
+        min_age = float(header.group(1))
+        min_unit = float(header.group(2))
+        min_fills = int(header.group(3))
+        min_buy = float(header.group(4).replace(',', ''))
+        header_cov = float(header.group(5)) / 100.0
+        settle_lag = float(header.group(6))
+    except (TypeError, ValueError):
+        return False, 'report threshold header is malformed'
+    expected_unit = max(3.83, float(forward_gate.unit_c_for(arm)))
+    expected_lag = float(forward_gate.settle_lag_hours_for(arm))
+    expected_cap = forward_gate.cap_for(arm)
+    if expected_cap is None:
+        return False, 'report arm has no explicit capital cap'
+    if min_age < 120.0 or min_unit + 1e-9 < expected_unit:
+        return False, 'report age/unit threshold is below the production gate'
+    if min_fills < 200 or min_buy < 2000:
+        return False, 'report fills/buy threshold is below the production gate'
+    if header_cov + 1e-9 < 0.95:
+        return False, 'report settlement-coverage threshold is below production'
+    if abs(settle_lag - expected_lag) > 1e-9:
+        return False, 'report settlement-lag threshold does not match the registered gate'
+    if header.group(7) != first_quote:
+        return False, 'report since does not match the official start'
+    try:
+        marker_unit = float(meta.get('unit_c'))
+        marker_age = float(meta.get('min_age'))
+        marker_fills = int(meta.get('min_fills'))
+        marker_buy = float(meta.get('min_buy'))
+        marker_cov = float(meta.get('min_cov'))
+        marker_maxdd = float(meta.get('maxdd_frac'))
+        marker_lag = float(meta.get('settle_lag_hours'))
+        marker_cap_value = meta.get('cap')
+        marker_cap = None if marker_cap_value is None else float(marker_cap_value)
+    except (TypeError, ValueError):
+        return False, 'marker threshold metadata is malformed'
+    if (marker_age + 1e-9 < 120.0
+            or marker_unit + 1e-9 < expected_unit
+            or marker_fills < 200 or marker_buy < 2000
+            or marker_cov + 1e-9 < 0.95
+            or not 0.0 < marker_maxdd <= 0.25):
+        return False, 'marker threshold metadata is below the production gate'
+    if abs(marker_lag - expected_lag) > 1e-9:
+        return False, 'marker settlement-lag metadata does not match the gate'
+    if expected_cap is not None and (
+            marker_cap is None or abs(marker_cap - expected_cap) > 1e-9):
+        return False, 'marker capital-cap metadata does not match the production profile'
+    metric_failures = forward_gate.gate_metric_failures(
+        canonical_row, arm,
+        min_age=max(120.0, min_age, marker_age),
+        min_unit_c=max(expected_unit, min_unit, marker_unit),
+        min_fills=max(200, min_fills, marker_fills),
+        min_buy=max(2000.0, min_buy, marker_buy),
+        min_cov=max(0.95, header_cov, marker_cov),
+        maxdd_frac=marker_maxdd,
+        cap=expected_cap)
+    if metric_failures:
+        return False, 'report metrics fail the frozen gate: ' + ', '.join(
+            metric_failures)
     return True, ''
 
 
@@ -253,42 +378,43 @@ def paper_config_status(profile, state_dir=None):
             same = False
         if not same:
             return False, f'paper {key}={got!r} != frozen {want!r}'
-    # New paper states persist the complete sleeve config.  If present, it is
-    # authoritative: a flat-key match is not enough to prove that research
-    # flags (pair-at-cap, continuation, hedge limits, etc.) match the frozen
-    # profile.
-    if cfg.get('config_version') is not None:
+    # New paper states persist the complete sleeve config.  The version marker
+    # is mandatory: without it, a legacy flat fingerprint could omit nested
+    # research flags (pair-at-cap, continuation, hedge limits, etc.).
+    raw_version = cfg.get('config_version')
+    if raw_version is None:
+        return False, 'paper config_version is missing; restart required'
+    try:
+        version = int(raw_version)
+    except (TypeError, ValueError):
+        return False, f"invalid paper config_version={raw_version!r}"
+    if version != 2:
+        return False, f"unsupported paper config_version={raw_version!r}"
+    for sleeve, current in (('q', cs.Q_CFG), ('low', cs.LOW_CFG),
+                            ('yes', cs.YES_CFG),
+                            ('combined', cs.COMBINED_CFG)):
+        got = cfg.get(sleeve)
+        want = cs._canonical_cfg(current)
+        if got != want:
+            return False, f'paper {sleeve} sleeve config differs from live profile'
+    for key, want in (
+            ('weather_gate', bool(shadow.GATE)),
+            ('books_file', str(shadow.BOOKS_FILE)),
+            ('prints_files', list(shadow.PRINTS_FILES))):
+        if cfg.get(key) != want:
+            return False, f'paper {key} differs from live data source'
+    # The live loop cadence and redemption rotation are part of the fill /
+    # settlement model, not cosmetic runtime knobs.  A v2 state proves
+    # these fields exist; legacy states cannot, so the explicit live gate
+    # still requires the matching CLI cadence below.
+    for key, want in (('cycle', 30), ('settle_fetch_cycles', 40)):
+        got = cfg.get(key)
         try:
-            version = int(cfg.get('config_version'))
+            same = int(got) == int(want)
         except (TypeError, ValueError):
-            return False, f"invalid paper config_version={cfg.get('config_version')!r}"
-        if version != 2:
-            return False, f"unsupported paper config_version={cfg.get('config_version')!r}"
-        for sleeve, current in (('q', cs.Q_CFG), ('low', cs.LOW_CFG),
-                                ('yes', cs.YES_CFG),
-                                ('combined', cs.COMBINED_CFG)):
-            got = cfg.get(sleeve)
-            want = cs._canonical_cfg(current)
-            if got != want:
-                return False, f'paper {sleeve} sleeve config differs from live profile'
-        for key, want in (
-                ('weather_gate', bool(shadow.GATE)),
-                ('books_file', str(shadow.BOOKS_FILE)),
-                ('prints_files', list(shadow.PRINTS_FILES))):
-            if cfg.get(key) != want:
-                return False, f'paper {key} differs from live data source'
-        # The live loop cadence and redemption rotation are part of the fill /
-        # settlement model, not cosmetic runtime knobs.  A v2 state proves
-        # these fields exist; legacy states cannot, so the explicit live gate
-        # still requires the matching CLI cadence below.
-        for key, want in (('cycle', 30), ('settle_fetch_cycles', 40)):
-            got = cfg.get(key)
-            try:
-                same = int(got) == int(want)
-            except (TypeError, ValueError):
-                same = False
-            if not same:
-                return False, f'paper {key}={got!r} != frozen {want!r}'
+            same = False
+        if not same:
+            return False, f'paper {key}={got!r} != frozen {want!r}'
     heartbeat = os.path.join(state_dir, 'heartbeat.txt')
     try:
         age = time.time() - os.path.getmtime(heartbeat)
@@ -306,6 +432,9 @@ def live_forward_gate_status(profile, profile_explicit,
                              gate_dir='data/forward_h12/gate'):
     if not profile_explicit:
         return False, 'real trading requires an explicit --profile'
+    if str(profile) != LIVE_PROFILE:
+        return False, (f'profile {profile!r} is not the authorized live profile '
+                       f'{LIVE_PROFILE!r}')
     arm = FORWARD_ARMS.get(profile)
     if not arm:
         return False, f'profile {profile!r} has no registered forward gate'
@@ -329,14 +458,28 @@ def live_forward_gate_status(profile, profile_explicit,
         return False, f'{stage} gate failed'
     if not done_exists:
         return False, f'{stage} gate has not passed'
-    try:
-        with open(done_path, encoding='utf-8') as fh:
-            marker_lines = [line.strip() for line in fh]
-    except OSError:
-        return False, f'{stage} PASS marker cannot be read'
-    if (len(marker_lines) < 3 or marker_lines[0] != 'PASS'
-            or marker_lines[2] != info['first_nonzero_quotes_utc']):
-        return False, f'{stage} marker is not PASS'
+
+    # A 30d failure is terminal even when the 120h marker exists.  This is a
+    # blocker, not a diagnostic; the live desk must not start after it.
+    long_fail = os.path.join(gate_dir, f'{arm}_30d.fail')
+    if os.path.exists(long_fail):
+        return False, '30d gate failed'
+
+    # The marker/report pair is a local audit artifact.  It can be generated
+    # by the public writer for arbitrary text, so it is never sufficient for a
+    # live unlock.  Recompute the verdict from the canonical paper state/event
+    # tape under fixed production thresholds, then use the marker only as an
+    # integrity-checked consistency artifact below.
+    canonical_ok, canonical_reason, _metrics = (
+        forward_gate.canonical_gate_status(
+            arm, info['first_nonzero_quotes_utc'], info['state_dir']))
+    if not canonical_ok:
+        return False, f'{stage} canonical gate rejected: {canonical_reason}'
+
+    ok, reason = _verified_pass_marker(
+        done_path, arm, stage, info['first_nonzero_quotes_utc'], gate_dir)
+    if not ok:
+        return False, f'{stage} marker rejected: {reason}'
     return True, ''
 
 
@@ -348,6 +491,86 @@ def live_profile_config_status(profile, cfg):
     if dict(cfg) != frozen:
         return False, 'live parameters differ from the frozen profile'
     return True, ''
+
+
+def live_profile_allowlist_status(profile):
+    """The only production live profile is the registered cap1000 arm."""
+    if str(profile) != LIVE_PROFILE:
+        return False, (f'profile {profile!r} is not the authorized live profile '
+                       f'{LIVE_PROFILE!r}')
+    return True, ''
+
+
+def _load_existing_live_state(path, profile):
+    """Load canonical state without creating or renaming it."""
+    if not os.path.isfile(path) or os.path.getsize(path) <= 0:
+        raise ValueError('canonical live state is missing or empty')
+    state = pmlib.load_json_strict(path)
+    live._validate_live_state(state)
+    if not isinstance(state.get('profile'), str) or not state['profile'].strip():
+        raise ValueError('live state has no profile identity')
+    if state['profile'] != profile:
+        raise ValueError(
+            f'live state profile {state["profile"]!r} != {profile!r}')
+    if 'last_trade_ts' not in state:
+        raise ValueError('live state has no last_trade_ts')
+    for field in ('tok_pairs', '_books_last', 'quoted_tokens'):
+        if field not in state:
+            raise ValueError(f'live state has no {field}')
+    return state
+
+
+def _existing_live_identity_status(state_path, ledger_path, profile,
+                                   strict_tail=True):
+    """Validate pre-existing state/ledger identity without opening the SDK."""
+    try:
+        _load_existing_live_state(state_path, profile)
+    except Exception as exc:
+        return False, f'canonical live state rejected: {type(exc).__name__}: {exc}'
+    if not os.path.isfile(ledger_path) or os.path.getsize(ledger_path) <= 0:
+        return False, 'canonical live ledger is missing or empty'
+    try:
+        if strict_tail:
+            live_evidence_audit.load_ledger_events(ledger_path)
+        ledger = live_ledger.LiveLedger(
+            ledger_path, wallet=None, profile=profile, repair=False)
+        events = ledger.events()
+    except Exception as exc:
+        return False, f'canonical live ledger rejected: {type(exc).__name__}: {exc}'
+    if not events:
+        return False, 'canonical live ledger has no events'
+    wallets = {str(event.get('wallet') or '').strip().lower()
+               for event in events}
+    if len(wallets) != 1 or '' in wallets:
+        return False, 'canonical live ledger wallet identity is missing or inconsistent'
+    return True, ''
+
+
+def live_p4_evidence_status(state_path, ledger_path,
+                            profile=LIVE_PROFILE):
+    """Strict local-evidence gate required before production live startup."""
+    profile_ok, profile_reason = live_profile_allowlist_status(profile)
+    if not profile_ok:
+        return False, profile_reason
+    identity_ok, identity_reason = _existing_live_identity_status(
+        state_path, ledger_path, profile, strict_tail=True)
+    if not identity_ok:
+        return False, f'BLOCKED / NOT READY: {identity_reason}'
+    try:
+        result = live_evidence_audit.audit_live_evidence(
+            state_path, ledger_path)
+    except Exception as exc:
+        return False, (f'BLOCKED / INVALID EVIDENCE: P4 audit failed '
+                       f'({type(exc).__name__}: {str(exc)[:160]})')
+    status = str(result.get('status') or 'BLOCKED / NOT READY')
+    if status == 'READY FOR SMALL LIVE SMOKE REVIEW':
+        return True, ''
+    details = list(result.get('errors') or ())
+    details.extend(result.get('evidence_gaps') or ())
+    reason = status
+    if details:
+        reason += ': ' + '; '.join(str(item) for item in details[:4])
+    return False, reason
 
 
 def live_runtime_config_status(interval, redeem_every, merge, redeem):
@@ -371,20 +594,28 @@ def live_runtime_config_status(interval, redeem_every, merge, redeem):
     return True, ''
 
 
-def acquire_live_lock(path):
+def acquire_live_lock(path, write_pid=True):
     """Hold an exclusive process lock for the lifetime of the live desk."""
     import fcntl
     d = os.path.dirname(path)
     if d:
         os.makedirs(d, exist_ok=True)
-    fh = open(path, 'w')
+    # Audit callers pass write_pid=False so a read-only reconciliation never
+    # truncates or rewrites an existing lock file.
+    if not write_pid and os.path.exists(path):
+        fh = open(path, 'rb')
+    else:
+        fh = open(path, 'a+')
     try:
         fcntl.flock(fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
     except OSError:
         fh.close()
         return None
-    fh.write(str(os.getpid()))
-    fh.flush()
+    if write_pid:
+        fh.seek(0)
+        fh.truncate()
+        fh.write(str(os.getpid()))
+        fh.flush()
     return fh
 
 
@@ -1022,7 +1253,7 @@ def run_cycle(client, live_mode, st, ctx=None, loader=None, cfg=None,
                 collateral_usd = None
             if client is not None and hasattr(client, 'list_open_orders'):
                 try:
-                    open_orders = live.sdk_items(client.list_open_orders())
+                    open_orders = live.sdk_items_complete(client.list_open_orders())
                 except Exception:
                     open_orders = None
             else:
@@ -1258,7 +1489,7 @@ def run_cycle(client, live_mode, st, ctx=None, loader=None, cfg=None,
         # must not silently reduce (or inflate) the target budget.
         if client is not None and hasattr(client, 'list_open_orders'):
             try:
-                open_orders = live.sdk_items(client.list_open_orders())
+                open_orders = live.sdk_items_complete(client.list_open_orders())
             except Exception as exc:
                 open_orders = None
                 pending_block = True
@@ -1599,6 +1830,8 @@ def build_parser(defaults=None):
     ap.add_argument('--interval', type=float, default=30)
     ap.add_argument('--live', action='store_true')
     ap.add_argument('--confirm-live', action='store_true')
+    ap.add_argument('--emergency-flatten-confirm', action='store_true',
+                    help='explicitly authorize the isolated emergency flatten path')
     ap.add_argument('--state-path', default=DEFAULT_STATE)
     ap.add_argument('--ledger-path', default=None,
                     help='append-only live JSONL ledger (default: derived from --state-path)')
@@ -2056,102 +2289,269 @@ def _state_defaults():
     return st
 
 
+def _record_verified_client_identity(ledger, client):
+    """Persist SDK wallet/signer evidence and fail closed when it is absent."""
+    evidence = getattr(client, '_poly_weather_identity_evidence', None)
+    if not isinstance(evidence, dict) or evidence.get('verified') is not True:
+        raise RuntimeError('verified SDK client identity evidence is missing')
+    return live.record_client_identity(ledger, client)
+
+
+def _load_flatten_read_state(path, profile):
+    """Read flatten state without creating, repairing, or renaming it."""
+    if not os.path.exists(path):
+        return {}
+    if not os.path.isfile(path) or os.path.getsize(path) <= 0:
+        raise ValueError('flatten state path is not a non-empty file')
+    state = pmlib.load_json_strict(path)
+    live._validate_live_state(state)
+    if state.get('profile') not in (None, profile):
+        raise ValueError(
+            f'flatten state profile {state.get("profile")!r} != {profile!r}')
+    for field, default in (('_books_last', {}), ('tok_pairs', {}),
+                           ('quoted_tokens', [])):
+        state.setdefault(field, default)
+    return state
+
+
 def cmd_audit_live(args):
-    """Reconcile the ledger with wallet endpoints; recover visible tx evidence."""
-    lock_path = os.environ.get('PM_LIVE_COMBINED_LOCK',
-                               args.state_path + '.lock')
-    lock_handle = acquire_live_lock(lock_path)
-    if lock_handle is None:
-        print('REFUSED: another live_combined process holds', lock_path)
+    """Read-only reconciliation of the ledger with wallet endpoints."""
+    state_path = str(args.state_path)
+    profile_ok, profile_reason = live_profile_allowlist_status(args.profile)
+    if not profile_ok:
+        print('REFUSED: audit-live profile is not authorized ->', profile_reason)
         return 2
-    client = live.build_client(True)
-    st = _state_defaults()
-    path = args.ledger_path or default_ledger_path(args.state_path)
-    ledger = live_ledger.LiveLedger(
-        path, wallet=live._funder(client), profile=args.profile,
-        repair=True)
-    ledger.recover_state(st)
-    print(f'ledger: {path}  events={len(ledger.events())}', flush=True)
-    result = live.audit_live_account(
-        client, ledger, st, cycle=st.get('cycle'), recover_pending=True)
-    print(json.dumps(result, indent=1, default=str), flush=True)
-    return 0 if result.get('ok') else 2
+    path = str(args.ledger_path or default_ledger_path(state_path))
+    identity_ok, identity_reason = _existing_live_identity_status(
+        state_path, path, args.profile, strict_tail=True)
+    if not identity_ok:
+        print('REFUSED: audit-live canonical identity is invalid ->',
+              identity_reason)
+        return 2
+    try:
+        st = _load_existing_live_state(state_path, args.profile)
+    except Exception as exc:
+        print('REFUSED: audit-live state is invalid ->',
+              type(exc).__name__, str(exc)[:160])
+        return 2
+    lock_path = os.environ.get('PM_LIVE_COMBINED_LOCK',
+                               state_path + '.lock')
+    lock_handle = None
+    if os.path.exists(lock_path):
+        lock_handle = acquire_live_lock(lock_path, write_pid=False)
+        if lock_handle is None:
+            print('REFUSED: another live_combined process holds', lock_path)
+            return 2
+    client = None
+    try:
+        client = live.build_client(True)
+        funder = live._funder(client)
+        if not funder:
+            print('REFUSED: audit-live has no authenticated funder')
+            return 2
+        # repair=False is deliberate: audit-live must never truncate a partial
+        # tail, append an audit result, or recover state.  It only reads.
+        try:
+            ledger = live_ledger.LiveLedger(
+                path, wallet=funder, profile=args.profile, repair=False)
+        except Exception as exc:
+            print('audit-live ledger identity rejected:', type(exc).__name__,
+                  str(exc)[:200], flush=True)
+            return 2
+        print(f'ledger: {path}  events={len(ledger.events())}', flush=True)
+        try:
+            result = live.audit_live_account(
+                client, ledger, st, cycle=st.get('cycle'),
+                recover_pending=False, record_result=False)
+        except Exception as exc:
+            print('audit-live failed closed:', type(exc).__name__,
+                  str(exc)[:200], flush=True)
+            return 2
+        print(json.dumps(result, indent=1, default=str), flush=True)
+        return 0 if result.get('ok') else 2
+    finally:
+        close = getattr(client, 'close', None)
+        if callable(close):
+            close()
+        if lock_handle is not None:
+            lock_handle.close()
 
 
 def cmd_flatten_live(args):
-    """Operator-controlled exit: cancel orders, then FAK/FOK SELL shares."""
-    live_requested = bool(args.live)
-    if live_requested and not args.confirm_live:
+    """Isolated emergency exit: cancel orders, then SELL open shares.
+
+    This path intentionally bypasses strategy profitability gates, so live use
+    requires a separate one-shot emergency confirmation plus the normal live
+    unlock.  It never creates canonical state/ledger files, and dry-run is
+    strictly read-only.
+    """
+    live_requested = bool(getattr(args, 'live', False))
+    emergency_confirmed = bool(
+        getattr(args, 'emergency_flatten_confirm', False))
+    if live_requested and not getattr(args, 'confirm_live', False):
         print('REFUSED: --live --flatten requires --confirm-live')
         return 2
+    if live_requested and not emergency_confirmed:
+        print('REFUSED: live flatten requires --emergency-flatten-confirm; '
+              'this bypasses strategy gates but still needs explicit unlock')
+        return 2
+    if live_requested:
+        profile_ok, profile_reason = live_profile_allowlist_status(args.profile)
+        if not profile_ok:
+            print('REFUSED: live flatten profile is not authorized ->',
+                  profile_reason)
+            return 2
     if args.flatten_min_price is not None and not (
             0.0 <= float(args.flatten_min_price) <= 1.0):
         print('REFUSED: --flatten-min-price must be in [0, 1]')
         return 2
-    st = _state_defaults()
-    conditions = [c.lower() for c in args.flatten_condition] or None
-    tokens = None
+
+    state_path = str(args.state_path)
+    path = str(args.ledger_path or default_ledger_path(state_path))
     if live_requested:
         live.require_live_unlocked()
-    secure = live_requested or bool(live._env_private_key())
-    client = live.build_client(secure)
+        identity_ok, identity_reason = _existing_live_identity_status(
+            state_path, path, args.profile, strict_tail=True)
+        if not identity_ok:
+            print('REFUSED: emergency flatten canonical identity is invalid ->',
+                  identity_reason)
+            return 2
+        try:
+            st = _load_existing_live_state(state_path, args.profile)
+        except Exception as exc:
+            print('REFUSED: emergency flatten state is invalid ->',
+                  type(exc).__name__, str(exc)[:160])
+            return 2
+    else:
+        try:
+            st = _load_flatten_read_state(state_path, args.profile)
+        except Exception as exc:
+            print('REFUSED: dry-run flatten state is invalid ->',
+                  type(exc).__name__, str(exc)[:160])
+            return 2
+
+    client = live.build_client(live_requested)
     lock_handle = None
-    if live_requested:
-        lock_path = os.environ.get('PM_LIVE_COMBINED_LOCK',
-                                   args.state_path + '.lock')
-        lock_handle = acquire_live_lock(lock_path)
-        if lock_handle is None:
-            print('REFUSED: another live_combined process holds', lock_path)
-            return 2
-    path = args.ledger_path or default_ledger_path(args.state_path)
-    ledger = live_ledger.LiveLedger(
-        path, wallet=live._funder(client), profile=args.profile,
-        repair=live_requested)
-    ledger.record_run_started(
-        state_path=args.state_path, pid=os.getpid(), executable='flatten',
-        config=dict(profile=args.profile, dry=not live_requested,
-                    conditions=args.flatten_condition,
-                    slippage=args.flatten_slippage,
-                    min_price=args.flatten_min_price,
-                    order_type=args.flatten_order_type))
-    if not conditions and not args.flatten_all:
-        # The state file can be lost or stale after a crash while the ledger
-        # still proves which tokens this desk owns.  Use both sources for the
-        # emergency flatten scope instead of refusing to exit.
-        tokens = sorted(live.managed_tokens_from_state(st, ledger=ledger))
-        if not tokens:
-            print('REFUSED: --flatten has no managed token set; use '
-                  '--flatten-condition or explicit --flatten-all')
-            return 2
-    heartbeat = None
-    if live_requested:
-        heartbeat = _start_heartbeat_or_cancel(client, ledger, st)
-    result = None
+    ledger = None
     try:
-        result = live.flatten_positions(
-            client,
-            conditions=conditions,
-            tokens=tokens,
-            dry=not live_requested,
-            slippage=args.flatten_slippage,
-            min_price=args.flatten_min_price,
-            order_type=args.flatten_order_type,
-            ledger=ledger,
-            cycle=max(1, int(st.get('cycle') or 0) + 1),
-            wait_timeout_s=args.flatten_wait_seconds,
-            state=st)
-    finally:
         if live_requested:
-            _n, shutdown_ok = _shutdown_managed_orders(
-                client, st, ledger, heartbeat=heartbeat)
-            if not shutdown_ok and result is not None:
-                result = dict(result, ok=False,
-                              errors=list(result.get('errors') or []) +
-                              ['flatten shutdown cancel was not confirmed'])
-    if live_requested:
-        ledger.recover_state(st)
-        live.save_state(st)
-    return 0 if result.get('ok') else 2
+            lock_path = os.environ.get('PM_LIVE_COMBINED_LOCK',
+                                       state_path + '.lock')
+            lock_handle = acquire_live_lock(lock_path)
+            if lock_handle is None:
+                print('REFUSED: another live_combined process holds', lock_path)
+                return 2
+            funder = live._funder(client)
+            if not funder:
+                print('REFUSED: emergency flatten has no authenticated funder')
+                return 2
+            try:
+                ledger = live_ledger.LiveLedger(
+                    path, wallet=funder, profile=args.profile, repair=False)
+            except Exception as exc:
+                print('REFUSED: emergency flatten ledger is invalid ->',
+                      type(exc).__name__, str(exc)[:200])
+                return 2
+            try:
+                _record_verified_client_identity(ledger, client)
+                ledger.record_run_started(
+                    state_path=state_path, pid=os.getpid(),
+                    executable='emergency_flatten',
+                    config=dict(profile=args.profile, dry=False,
+                                conditions=args.flatten_condition,
+                                flatten_all=args.flatten_all,
+                                slippage=args.flatten_slippage,
+                                min_price=args.flatten_min_price,
+                                order_type=args.flatten_order_type))
+            except Exception as exc:
+                print('REFUSED: emergency flatten authorization evidence '
+                      'could not be recorded ->', type(exc).__name__,
+                      str(exc)[:160])
+                return 2
+        else:
+            # A dry-run may read an existing ledger for managed-token scope,
+            # but it is never passed to the flatten helper and cannot write.
+            if os.path.exists(path):
+                try:
+                    ledger = live_ledger.LiveLedger(
+                        path, wallet=live._funder(client),
+                        profile=args.profile, repair=False)
+                except Exception as exc:
+                    print('REFUSED: dry-run flatten ledger is invalid ->',
+                          type(exc).__name__, str(exc)[:160])
+                    return 2
+
+        conditions = [c.lower() for c in args.flatten_condition] or None
+        tokens = None
+        if not conditions and not args.flatten_all:
+            tokens = sorted(live.managed_tokens_from_state(st, ledger=ledger))
+            if not tokens:
+                print('REFUSED: --flatten has no managed token set; use '
+                      '--flatten-condition or explicit --flatten-all')
+                return 2
+        if live_requested:
+            ledger.append(
+                'flatten_authorization',
+                dict(
+                    authorized=True,
+                    mode='live_emergency_flatten',
+                    confirm_live=True,
+                    emergency_confirm=True,
+                    live_unlock_verified=True,
+                    profile=args.profile,
+                    pid=os.getpid(),
+                    flatten_all=bool(args.flatten_all),
+                    conditions=args.flatten_condition,
+                    token_scope_count=len(tokens or ()),
+                    slippage=float(args.flatten_slippage),
+                    min_price=(None if args.flatten_min_price is None
+                               else float(args.flatten_min_price)),
+                    order_type=args.flatten_order_type,
+                    state_path=state_path,
+                    ledger_path=path,
+                    strategy_gates_exempt=True,
+                ),
+                key=('flatten_authorization', args.profile, os.getpid()))
+
+        heartbeat = None
+        if live_requested:
+            heartbeat = _start_heartbeat_or_cancel(client, ledger, st)
+        result = None
+        try:
+            result = live.flatten_positions(
+                client,
+                conditions=conditions,
+                tokens=tokens,
+                dry=not live_requested,
+                slippage=args.flatten_slippage,
+                min_price=args.flatten_min_price,
+                order_type=args.flatten_order_type,
+                ledger=ledger,
+                cycle=max(1, int(st.get('cycle') or 0) + 1),
+                wait_timeout_s=args.flatten_wait_seconds,
+                state=st)
+        finally:
+            if live_requested:
+                _n, shutdown_ok = _shutdown_managed_orders(
+                    client, st, ledger, heartbeat=heartbeat)
+                if not shutdown_ok and result is not None:
+                    result = dict(
+                        result, ok=False,
+                        errors=list(result.get('errors') or []) + [
+                            'flatten shutdown cancel was not confirmed'])
+        if result is None:
+            return 2
+        if live_requested:
+            ledger.recover_state(st)
+            live.STATE_PATH = state_path
+            live.save_state(st)
+        return 0 if result.get('ok') else 2
+    finally:
+        close = getattr(client, 'close', None)
+        if callable(close):
+            close()
+        if lock_handle is not None:
+            lock_handle.close()
 
 
 def main(argv=None):
@@ -2160,12 +2560,14 @@ def main(argv=None):
     args = build_parser(defaults).parse_args(argv)
     cfg = configure_profile(preview.config_from_args(args, base=defaults))
     live.STATE_PATH = args.state_path
+    ledger_path = args.ledger_path or default_ledger_path(args.state_path)
     loader = ContextLoader(seed_bytes=max(1, int(args.seed_mb * 1024 * 1024)))
 
     if args.check_live_gates:
         profile_explicit = any(
             item == '--profile' or item.startswith('--profile=')
             for item in argv)
+        profile_ready, profile_reason = live_profile_allowlist_status(args.profile)
         config_ready, config_reason = live_profile_config_status(
             args.profile, cfg)
         forward_ready, forward_reason = live_forward_gate_status(
@@ -2173,8 +2575,12 @@ def main(argv=None):
         # A caller-supplied dry-run state must never satisfy a live gate.
         paper_ok, paper_reason = paper_config_status(args.profile)
         conclusion_ok, conclusion_reason = conclusion_ready()
+        p4_ok, p4_reason = live_p4_evidence_status(
+            args.state_path, ledger_path, args.profile)
         print(json.dumps(dict(
             profile=args.profile,
+            profile_allowlist_ok=profile_ready,
+            profile_allowlist_reason=profile_reason,
             frozen_profile_ok=config_ready,
             frozen_profile_reason=config_reason,
             forward_gates_ok=forward_ready,
@@ -2182,9 +2588,11 @@ def main(argv=None):
             paper_config_ok=paper_ok,
             paper_config_reason=paper_reason,
             conclusion_ready=conclusion_ok,
-            conclusion_reason=conclusion_reason), indent=1))
-        if (not config_ready or not forward_ready or not paper_ok
-                or not conclusion_ok):
+            conclusion_reason=conclusion_reason,
+            p4_evidence_ok=p4_ok,
+            p4_evidence_reason=p4_reason), indent=1))
+        if (not profile_ready or not config_ready or not forward_ready
+                or not paper_ok or not conclusion_ok or not p4_ok):
             raise SystemExit(2)
         return
 
@@ -2193,6 +2601,11 @@ def main(argv=None):
         return
 
     if args.preflight:
+        profile_ok, profile_reason = live_profile_allowlist_status(args.profile)
+        if not profile_ok:
+            print('REFUSED: preflight profile is not authorized ->',
+                  profile_reason)
+            raise SystemExit(2)
         key = live._env_private_key()
         if not key:
             print('REFUSED: --preflight needs PRIVATE_KEY or '
@@ -2222,6 +2635,10 @@ def main(argv=None):
     if live_mode:
         if not args.confirm_live:
             print('REFUSED: --live requires --confirm-live')
+            raise SystemExit(2)
+        profile_ready, profile_reason = live_profile_allowlist_status(args.profile)
+        if not profile_ready:
+            print('REFUSED: live profile is not authorized ->', profile_reason)
             raise SystemExit(2)
         config_ready, config_reason = live_profile_config_status(
             args.profile, cfg)
@@ -2254,10 +2671,29 @@ def main(argv=None):
             print('REFUSED: conclusion is not ready ->', reason)
             raise SystemExit(2)
         live.require_live_unlocked()
+        identity_ok, identity_reason = _existing_live_identity_status(
+            args.state_path, ledger_path, args.profile, strict_tail=True)
+        if not identity_ok:
+            print('REFUSED: canonical live state/ledger identity is invalid ->',
+                  identity_reason)
+            raise SystemExit(2)
+        p4_ok, p4_reason = live_p4_evidence_status(
+            args.state_path, ledger_path, args.profile)
+        if not p4_ok:
+            print('REFUSED: P4 live evidence audit is not ready ->', p4_reason)
+            raise SystemExit(2)
     elif args.confirm_live:
         print('note: --confirm-live ignored without --live (dry-run)')
 
-    st = live.load_state(strict=live_mode)
+    if live_mode:
+        try:
+            st = _load_existing_live_state(args.state_path, args.profile)
+        except Exception as exc:
+            print('REFUSED: live state cannot be loaded ->',
+                  type(exc).__name__, str(exc)[:160])
+            raise SystemExit(2)
+    else:
+        st = live.load_state(strict=False)
     if live_mode:
         prior_profile = st.get('profile')
         if prior_profile and str(prior_profile) != args.profile:
@@ -2306,10 +2742,14 @@ def main(argv=None):
     client = live.build_client(True) if live_mode else None
     ledger = None
     if live_mode:
-        ledger_path = args.ledger_path or default_ledger_path(args.state_path)
         try:
+            funder = live._funder(client)
+            if not funder:
+                print('REFUSED: live client has no authenticated funder')
+                raise SystemExit(2)
             ledger = live_ledger.LiveLedger(
-                ledger_path, wallet=live._funder(client), profile=args.profile)
+                ledger_path, wallet=funder, profile=args.profile,
+                repair=False)
         except BaseException:
             _startup_cancel_managed(client, None, st,
                                     reason='ledger_load_failed')
@@ -2319,6 +2759,7 @@ def main(argv=None):
             ledger.record_run_started(
                 state_path=args.state_path, pid=os.getpid(),
                 executable='live_combined', config=cfg)
+            _record_verified_client_identity(ledger, client)
             # Check the raw wallet scope BEFORE establishing a trade baseline
             # or cancelling/booking anything.  A shared/manual position outside
             # this desk's token set would otherwise be invisible to the budget
@@ -2451,11 +2892,29 @@ def main(argv=None):
             # cycle raises.  Otherwise a placed order or a successful protective
             # cancel could be forgotten and replayed next cycle.
             if live_mode:
-                live.save_state(st)
+                try:
+                    live.save_state(st)
+                except Exception as exc:
+                    message = (
+                        f'fatal live state-save failure: {type(exc).__name__}: '
+                        f'{str(exc)[:160]}')
+                    try:
+                        ledger.append(
+                            'state_save_failed',
+                            dict(error=message, cycle=st.get('cycle')),
+                            cycle=st.get('cycle'))
+                    except Exception as ledger_exc:
+                        print('state-save failure evidence could not be written:',
+                              type(ledger_exc).__name__,
+                              str(ledger_exc)[:120], flush=True)
+                    raise LiveStatePersistenceError(message) from exc
 
     if not args.loop:
         try:
             one(allow_placement=(heartbeat.check if heartbeat else True))
+        except LiveStatePersistenceError as exc:
+            print(str(exc), '; cancelling managed orders and stopping', flush=True)
+            raise SystemExit(2)
         finally:
             if live_mode:
                 _n, confirmed = _shutdown_managed_orders(
@@ -2511,6 +2970,10 @@ def main(argv=None):
                     fill_signals=fill_signals,
                     fill_signal_source=(fill_watcher.drain_signals
                                         if fill_watcher is not None else None))
+            except LiveStatePersistenceError as exc:
+                print(str(exc), '; stopping and cancelling managed orders',
+                      flush=True)
+                raise SystemExit(2)
             except Exception as exc:
                 print('cycle error:', type(exc).__name__, str(exc)[:160],
                       flush=True)

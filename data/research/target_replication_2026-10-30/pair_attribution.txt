@@ -1,0 +1,54 @@
+paired conditions=23,614  pnl=$+209,594  pair_lock=$+92,121  residual=$+117,474
+resolved=23,210  pnl=$+210,379  pair_lock=$+91,565  residual=$+118,814
+
+== resolved paired conditions by winner ==
+winner    n   pnl$    pair_lock$  residual$   yes_shares  no_shares
+YES   4,775  +164,526      +46,451   +118,075     499,662    510,024
+NO   18,435   +45,854      +45,114       +740   1,780,869  1,585,278
+
+== resolved paired conditions by YES entry band ==
+band          n   yes_avg  yes_win    edge  pnl$    pair_lock$  residual$
+0.00-0.05     1,107   0.035     3.1%   -0.4c   +5,103      +3,886     +1,216
+0.05-0.10    10,444   0.084     6.3%   -2.2c  +11,503     +20,589     -9,086
+0.10-0.20     4,227   0.145    16.4%   +1.9c  +58,096     +32,475    +25,621
+0.20-0.30     2,672   0.247    32.2%   +7.6c  +47,789     +23,181    +24,608
+0.30-0.50     3,407   0.387    47.7%   +9.1c  +63,447     +16,100    +47,347
+0.50-0.70     1,247   0.572    68.6%  +11.4c  +23,798      -2,455    +26,253
+0.70-0.90        86   0.814    83.1%   +1.8c     +529      -1,560     +2,089
+0.90-1.01        20   0.938    95.0%   +1.2c     +115        -651       +766
+
+== resolved paired conditions by expiry month ==
+month      n      pnl$    pair_lock$  residual$   yes_win$   no_win$
+2026-05      1        -6          +11        -17         -6         +0
+2026-06     18       +16          +13         +2        +17         -1
+2026-07  2,497    +7,867       +8,329       -462     +7,348       +519
+2026-08  6,861   +36,681      +18,594    +18,086    +32,575     +4,106
+2026-09  7,741  +112,333      +43,975    +68,358    +69,424    +42,909
+2026-10  6,092   +53,488      +20,642    +32,846    +55,167     -1,679
+
+== top 20 paired conditions by actual P&L ==
+  +402.5 YES 2026-10-21 YES    450.5@0.091 (  +404.5)  NO     26.6@0.827 (    -2.1)  lock=   +2.2  Will the highest temperature in Istanbul be 22°C on October 21?
+  +275.3 YES 2026-09-23 YES    306.5@0.099 (  +268.0)  NO     93.1@0.820 (    +7.3)  lock=   +7.6  Will the highest temperature in Los Angeles be between 76-77°F on September 23?
+  +264.1 YES 2026-08-24 YES    331.6@0.050 (  +287.7)  NO     54.8@0.945 (   -23.6)  lock=   +0.3  Will the highest temperature in Toronto be 22°C on August 24?
+  +262.8 YES 2026-10-24 YES    338.7@0.154 (  +277.1)  NO     79.8@0.640 (   -14.4)  lock=  +16.5  Will the highest temperature in Kuala Lumpur be 31°C on October 24?
+  +249.8 YES 2026-09-16 YES    428.9@0.248 (  +265.1)  NO    110.5@0.510 (   -15.3)  lock=  +26.8  Will the highest temperature in Panama City be 31°C on September 16?
+  +237.6 YES 2026-10-08 YES    276.6@0.055 (  +243.4)  NO     71.9@0.908 (    -5.8)  lock=   +2.6  Will the highest temperature in Sao Paulo be 33°C on October 8?
+  +221.7 YES 2026-10-24 YES    235.1@0.041 (  +224.6)  NO      8.0@0.852 (    -2.8)  lock=   +0.9  Will the highest temperature in Warsaw be 11°C on October 24?
+  +211.6 YES 2026-10-10 YES    403.8@0.206 (  +229.6)  NO    236.5@0.610 (   -18.0)  lock=  +43.6  Will the highest temperature in Wellington be 20°C on October 10?
+  +205.2 YES 2026-10-06 YES    483.2@0.127 (  +294.8)  NO    261.5@0.410 (   -89.5)  lock= +121.1  Will the highest temperature in San Francisco be between 80-81°F on October 6?
+  +203.5 YES 2026-09-20 YES    411.2@0.192 (  +208.8)  NO    263.3@0.370 (    -5.3)  lock= +115.3  Will the highest temperature in San Francisco be between 64-65°F on September 20?
+  +203.2  NO 2026-09-21 YES    598.6@0.195 (  +320.2)  NO    581.6@0.410 (  -117.0)  lock= +229.8  Will the highest temperature in Tokyo be 24°C on September 21?
+  +202.0 YES 2026-09-02 YES    483.2@0.151 (  +270.5)  NO    275.7@0.515 (   -68.5)  lock=  +92.0  Will the highest temperature in Toronto be 28°C on September 2?
+  +201.7  NO 2026-09-21 YES    286.4@0.091 (  +176.2)  NO    286.0@0.433 (   +25.5)  lock= +136.1  Will the highest temperature in Milan be 29°C on September 21?
+  +199.3  NO 2026-09-17 YES    459.8@0.094 (  +245.8)  NO    402.2@0.790 (   -46.5)  lock=  +46.9  Will the highest temperature in Milan be 26°C or higher on September 17?
+  +190.7 YES 2026-10-21 YES    231.7@0.061 (  +202.9)  NO     28.5@0.938 (   -12.1)  lock=   +0.0  Will the highest temperature in Ankara be 20°C or higher on October 21?
+  +189.9  NO 2026-09-27 YES    281.0@0.156 (  +183.4)  NO    253.9@0.351 (    +6.5)  lock= +125.2  Will the highest temperature in Paris be 27°C on September 27?
+  +184.8   ? 2026-10-25 YES    234.1@0.045 (  +195.0)  NO     80.1@0.964 (   -10.3)  lock=   -0.7  Will the highest temperature in Kuala Lumpur be 32°C on October 25?
+  +184.7 YES 2026-09-10 YES    490.6@0.365 (  +230.5)  NO    255.8@0.560 (   -45.8)  lock=  +19.2  Will the highest temperature in Seattle be between 70-71°F on September 10?
+  +184.6 YES 2026-10-24 YES    266.6@0.155 (  +209.4)  NO     92.7@0.740 (   -24.7)  lock=   +9.7  Will the lowest temperature in New York City be between 48-49°F on October 24?
+  +182.8 YES 2026-10-24 YES    249.0@0.191 (  +200.4)  NO     73.0@0.893 (   -17.7)  lock=   -6.2  Will the highest temperature in Beijing be 16°C on October 24?
+
+== open-position tail (mark, not realized) ==
+side       n      cost$      value$     realized$       net$
+yes   21,550     162,670      4,470      145,581    -12,618
+no       448       6,067      3,112         -463     -3,417

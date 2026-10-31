@@ -135,6 +135,19 @@ def events_since(events, since):
     return [e for e in events if event_epoch(e) >= float(since)]
 
 
+def events_until(events, until):
+    """Keep events strictly before a fixed research cutoff."""
+    cutoff = float(until)
+    out = []
+    for event in events:
+        ts = event_epoch(event)
+        if not math.isfinite(ts) or ts <= 0:
+            raise ValueError('event has an invalid timestamp')
+        if ts < cutoff:
+            out.append(event)
+    return out
+
+
 def event_key(slug):
     """City-date key for a weather slug, dropping the bucket suffix."""
     m = EVENT_RE.match(slug or '')
@@ -167,17 +180,21 @@ def condition_meta(st):
     return out
 
 
-def inventory_at(events, cutoff):
+def inventory_at(events, cutoff, booking_time=False):
     """Reconstruct open shares/cost immediately before ``cutoff``.
 
     A fill printed before a ``--since`` window can still pair with a fill inside
     it.  The gate must carry that cost into the unit-edge denominator instead of
     treating the later fill as an independent purchase.
+
+    ``booking_time=True`` is for gates whose cutoff is defined on when a result
+    was booked, not when the source print was observed.  The legacy default
+    preserves print-time inventory reconstruction for historical research.
     """
     inv = {}
 
     def ts_of(e):
-        raw = (e.get('print_ts') if e.get('ev') == 'fill'
+        raw = (e.get('print_ts') if not booking_time and e.get('ev') == 'fill'
                and e.get('print_ts') is not None else e.get('ts'))
         try:
             return float(raw or 0.0)
@@ -341,9 +358,14 @@ def daily_and_cohort_stats(events, st):
     pos_days = sum(x['realized'] > 0 for x in realized_days)
     pos_cohorts = sum(x['realized'] > 0 for x in realized_cohorts)
     pos_events = sum(x['realized'] > 0 for x in realized_events)
-    profits = [x['realized'] for x in realized_events if x['realized'] > 0]
-    top_event_share = (max(profits) / sum(profits)
-                       if profits and sum(profits) > 1e-9 else 0.0)
+    event_realized = [x['realized'] for x in realized_events]
+    net_event_profit = sum(event_realized)
+    profits = [value for value in event_realized if value > 0]
+    # Concentration must use net realized profit, not only winning events.
+    # Otherwise losing events enlarge the apparent denominator and allow an
+    # over-concentrated book to pass.
+    top_event_share = (max(profits) / net_event_profit
+                       if profits and net_event_profit > 1e-9 else 0.0)
     return dict(
         active_days=len(active_days), realized_days=len(realized_days),
         pos_days=pos_days,
@@ -643,7 +665,7 @@ def longterm_verdict(d, days=30.0, min_unit_c=4.0, maxdd_frac=0.25,
 
 def audit(state_dir, now=None, cap=None, since=None, settle_lag_hours=0.0,
           maxdd_basis='auto', reconstruct_mid=False,
-          tape='data/tape/books.jsonl'):
+          tape='data/tape/books.jsonl', until=None):
     if now is None:
         now = dt.datetime.now(dt.timezone.utc).timestamp()
     else:
@@ -655,6 +677,8 @@ def audit(state_dir, now=None, cap=None, since=None, settle_lag_hours=0.0,
     if not isinstance(st, dict):
         raise ValueError(f'{state_path}: state is not an object')
     ev_all = load_events(state_dir)
+    if until is not None:
+        ev_all = events_until(ev_all, until)
     ev = events_since(ev_all, since) if since is not None else ev_all
     fills = [e for e in ev if e.get('ev') == 'fill']
     buy = sum(float(e.get('size') or 0) * float(e.get('price') or 0)
@@ -845,7 +869,9 @@ def main():
         lv = (longterm_verdict(s, days=a.long_term_days,
                                min_unit_c=4.0)
               if a.long_term_days > 0 else None)
-        print(f"{s['name'][:24]:24s}{s['age']:>6.1f}{s['fills']:>7d}"
+        # Keep the full arm identity.  Truncating here made distinct arms that
+        # shared a 24-character prefix indistinguishable to downstream gates.
+        print(f"{s['name']:24s}{s['age']:>6.1f}{s['fills']:>7d}"
               f"{s['buy']:>9,.0f}{s['edge_pct']:>7.2f}{s['unit_c']:>7.2f}{s['realized']:>9.2f}"
               f"{s['equity']:>9.2f}{s['max_inv']:>8,.0f}{s['maxdd']:>8.2f}"
               f"{s['open_cost']:>8,.0f} {s['coverage']:>6.1%}  {v}"

@@ -222,7 +222,9 @@ def configure_sleeves(q_size=None, q_max_leg=None, q_min_leg=None,
                       q_tail_size_min=None, q_premium_size=None,
                       q_premium_size_min=None, q_improve=None,
                       low_improve=None, low_min_hours=None,
-                      low_max_hours=None):
+                      low_max_hours=None, q_single_leg=None,
+                      low_single_leg=None, q_no_only=None,
+                      low_no_only=None):
     """Apply optional research overrides without changing the default arm.
 
     The low sleeve's min-edge is also its initiation edge.  Raising it from
@@ -258,6 +260,11 @@ def configure_sleeves(q_size=None, q_max_leg=None, q_min_leg=None,
         Q_CFG['max_hours_to_end'] = float(q_max_hours)
     if q_improve is not None:
         Q_CFG['improve'] = int(q_improve)
+    if q_single_leg is not None:
+        Q_CFG['allow_single_leg_init'] = bool(q_single_leg)
+    if q_no_only is not None:
+        # Pair completion below can still re-enable YES against held NO.
+        Q_CFG['min_yes_mid'] = 1.0 if q_no_only else 0.0
     if low_size is not None:
         LOW_CFG['size'] = float(low_size)
         LOW_CFG['fav_size'] = float(low_size)
@@ -275,6 +282,11 @@ def configure_sleeves(q_size=None, q_max_leg=None, q_min_leg=None,
         LOW_CFG['max_hours_to_end'] = float(low_max_hours)
     if low_improve is not None:
         LOW_CFG['improve'] = int(low_improve)
+    if low_single_leg is not None:
+        LOW_CFG['allow_single_leg_init'] = bool(low_single_leg)
+    if low_no_only is not None:
+        # Pair completion below can still re-enable YES against held NO.
+        LOW_CFG['min_yes_mid'] = 1.0 if low_no_only else 0.0
 
 
 def configure_priority(priority):
@@ -298,7 +310,21 @@ def configure_queue_mult(value):
     return qm
 
 
-def apply_shared_limits(max_exposure, max_event, max_quotes):
+def configure_combined_min_edge(value=None):
+    """Set the fill-time pair floor for a research arm without changing peers."""
+    if value is None:
+        return
+    try:
+        edge = float(value)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError('combined min_edge must be finite and in [0, 1)') from exc
+    if not math.isfinite(edge) or not (0.0 <= edge < 1.0):
+        raise ValueError('combined min_edge must be finite and in [0, 1)')
+    COMBINED_CFG['min_edge'] = edge
+
+
+def apply_shared_limits(max_exposure, max_event, max_quotes, max_city=None,
+                        max_residual=None):
     """Apply portfolio limits to every sleeve and the combined allocator.
 
     ``limit_conditions`` caps the union at ``max_quotes``, but each sleeve's
@@ -314,6 +340,12 @@ def apply_shared_limits(max_exposure, max_event, max_quotes):
         sleeve_cfg['max_exposure'] = float(max_exposure)
         sleeve_cfg['max_event_exposure'] = float(max_event)
         sleeve_cfg['max_quotes'] = mq
+        # Preserve legacy state fingerprints unless this arm explicitly opts
+        # into the city cap.
+        if max_city is not None:
+            sleeve_cfg['max_city_exposure'] = float(max_city)
+        if max_residual is not None:
+            sleeve_cfg['max_residual_exposure'] = float(max_residual)
     return mq
 
 
@@ -353,8 +385,10 @@ def state_config_snapshot(max_exposure, max_event, max_quotes, cycle, book_keep,
         settle_fetch_cycles=int(settle_fetch_cycles),
         weather_gate=bool(shadow.GATE),
         books_file=str(shadow.BOOKS_FILE),
+        empty_books_file=str(shadow.EMPTY_BOOKS_FILE),
         prints_files=list(shadow.PRINTS_FILES),
         sleeve_priority='-'.join(SLEEVE_ORDER),
+        q_size=float(Q_CFG['size']),
         q_base_size=float(Q_CFG['size']),
         q_fav_size=float(Q_CFG['fav_size']),
         q_fav_size_min=float(Q_CFG['fav_size_min']),
@@ -497,11 +531,19 @@ def mark_equity(st, books, pys):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--state-dir', default='data/shadow_combined_h2_s100_8095')
+    ap.add_argument('--dump-config', default=None,
+                    help='write the exact state-config fingerprint and exit without creating state')
     ap.add_argument('--minutes', type=float, default=1440)
     ap.add_argument('--cycle', type=int, default=30)
     ap.add_argument('--book-keep', type=float, default=300)
     ap.add_argument('--max-exposure', type=float, default=7500)
     ap.add_argument('--max-event', type=float, default=500)
+    ap.add_argument('--max-city', type=float, default=None,
+                    help='optional hard cap on resting/filled cost per city')
+    ap.add_argument('--max-residual', type=float, default=None,
+                    help='optional hard cap on unmatched-leg cost across the book')
+    ap.add_argument('--combined-min-edge', type=float, default=None,
+                    help='fill-time pair floor for this research arm')
     ap.add_argument('--max-quotes', type=int, default=300,
                     help='combined cap on unique quoted conditions (default 300)')
     ap.add_argument('--q-size', type=float, default=None,
@@ -528,6 +570,12 @@ def main():
                     help='override q sleeve minimum hours to expiry (default 3)')
     ap.add_argument('--q-max-hours', type=float, default=None,
                     help='override q sleeve maximum hours to expiry (default 12)')
+    ap.add_argument('--q-single-leg', action='store_true',
+                    help='allow q sleeve NO-only initiation when its YES leg is '
+                         'outside the configured leg band')
+    ap.add_argument('--q-no-only', action='store_true',
+                    help='block fresh q-sleeve YES initiation; held-NO pair '
+                         'completion remains enabled')
     ap.add_argument('--q-pair-at-cap', action='store_true',
                     help='research: lift a held-NO q-sleeve YES completion to '
                          'the highest maker price that still locks the pair edge')
@@ -545,6 +593,12 @@ def main():
                     help='override low sleeve minimum leg price (default 0.80)')
     ap.add_argument('--low-max-leg', type=float, default=None,
                     help='override low sleeve maximum leg price (default 0.85)')
+    ap.add_argument('--low-single-leg', action='store_true',
+                    help='allow low sleeve NO-only initiation when its YES leg '
+                         'is outside the configured leg band')
+    ap.add_argument('--low-no-only', action='store_true',
+                    help='block fresh low-sleeve YES initiation; held-NO pair '
+                         'completion remains enabled')
     ap.add_argument('--low-pair-at-cap', action='store_true',
                     help='lift a held-NO low-sleeve YES completion to the '
                          'highest maker price that still locks the pair edge')
@@ -607,7 +661,9 @@ def main():
         a.books_file, a.empty_books_file)
     shadow.PRINTS_FILES = [x.strip() for x in a.prints_files.split(',') if x.strip()]
     shadow.GATE = not a.no_weather_gate
-    apply_shared_limits(a.max_exposure, a.max_event, a.max_quotes)
+    apply_shared_limits(a.max_exposure, a.max_event, a.max_quotes,
+                        a.max_city, a.max_residual)
+    configure_combined_min_edge(a.combined_min_edge)
     if a.yes_sleeve:
         YES_CFG['enabled'] = True
     if a.yes_size is not None:
@@ -638,7 +694,11 @@ def main():
                       q_tail_size_min=a.q_tail_size_min,
                       q_premium_size=a.q_premium_size,
                       q_premium_size_min=a.q_premium_size_min,
-                      q_improve=a.q_improve, low_improve=a.low_improve)
+                      q_improve=a.q_improve, low_improve=a.low_improve,
+                      q_single_leg=(True if a.q_single_leg else None),
+                      low_single_leg=(True if a.low_single_leg else None),
+                      q_no_only=(True if a.q_no_only else None),
+                      low_no_only=(True if a.low_no_only else None))
     if a.q_pair_at_cap:
         Q_CFG['pair_complete_at_cap'] = True
     if a.q_pair_min_edge is not None:
@@ -663,6 +723,19 @@ def main():
         LOW_CFG['no_continuation_size'] = a.low_continuation_size
     if a.low_no_pair_completion:
         LOW_CFG['no_pair_completion'] = True
+    if a.dump_config:
+        config = state_config_snapshot(
+            a.max_exposure, a.max_event, a.max_quotes, a.cycle, a.book_keep,
+            a.settle_fetch_cycles)
+        parent = os.path.dirname(os.path.abspath(a.dump_config))
+        os.makedirs(parent, exist_ok=True)
+        tmp = a.dump_config + '.tmp'
+        with open(tmp, 'w') as fh:
+            json.dump(config, fh, indent=1, sort_keys=True)
+            fh.write('\n')
+        os.replace(tmp, a.dump_config)
+        print(a.dump_config)
+        return
     os.makedirs(shadow.SHADOW, exist_ok=True)
     if shadow.acquire_state_lock() is None:
         print(f'REFUSED: another paper process holds '
@@ -691,7 +764,9 @@ def main():
         print(f'processed_prints seeded: {seeded}', flush=True)
     print(f'combined shadow starting: prewarm={pre} quote_conds '
           f'q={len(Q_CFG)} low={len(LOW_CFG)} max_quotes={a.max_quotes} '
-          f'max_exposure = ${a.max_exposure:g} max_event = ${a.max_event:g}',
+          f'max_exposure = ${a.max_exposure:g} max_event = ${a.max_event:g} '
+          f'max_city = ${COMBINED_CFG.get("max_city_exposure") or 0:g} '
+          f'max_residual = ${COMBINED_CFG.get("max_residual_exposure") or 0:g}',
           flush=True)
     print(f'sleeves: q_size={Q_CFG["size"]:g} '
           f'q_fav={Q_CFG["fav_size"]:g}@{Q_CFG["fav_size_min"]:g} '
@@ -780,6 +855,17 @@ def main():
             rows, st.get('positions'), books, a.max_event,
             min_size=shadow.CFG.get('min_size', 5),
             books_last=st.get('_books_last'))
+        max_city = COMBINED_CFG.get('max_city_exposure')
+        if max_city is not None:
+            rows, _city_trimmed = shadow.cap_rows_by_city(
+                rows, st.get('positions'), books, max_city,
+                min_size=shadow.CFG.get('min_size', 5),
+                books_last=st.get('_books_last'))
+        max_residual = COMBINED_CFG.get('max_residual_exposure')
+        if max_residual is not None:
+            rows, _residual_trimmed = shadow.cap_rows_by_residual(
+                rows, st.get('positions'), max_residual,
+                min_size=shadow.CFG.get('min_size', 5))
         used = sum(float(row['price']) * float(row['size']) for row in rows)
         nq = 0
         for row in rows:

@@ -1,0 +1,364 @@
+
+== 2026-05-10_24h.jsonl ==
+conditions=38 unresolved=8 buy_shares=1,707 buy_cost=$387 covered=89.3%
+unresolved buy_cost=$47 shares=213 (excluded, not marked)
+merged=0sh  residual YES/NO=1,707/0sh
+pair_lock=$+0  resid_yes=$+78  resid_no=$+0  total=$+78  unit=+4.59c/sh
+
+== 2026-05-30_24h.jsonl ==
+conditions=36 unresolved=15 buy_shares=1,750 buy_cost=$594 covered=81.7%
+unresolved buy_cost=$133 shares=283 (excluded, not marked)
+merged=0sh  residual YES/NO=1,621/129sh
+pair_lock=$+0  resid_yes=$-13  resid_no=$+46  total=$+32  unit=+1.85c/sh
+
+== 2026-06-05_24h.jsonl ==
+conditions=17 unresolved=8 buy_shares=611 buy_cost=$222 covered=75.3%
+unresolved buy_cost=$73 shares=120 (excluded, not marked)
+merged=0sh  residual YES/NO=529/81sh
+pair_lock=$+0  resid_yes=$+6  resid_no=$+16  total=$+22  unit=+3.58c/sh
+
+== 2026-06-10_24h.jsonl ==
+conditions=29 unresolved=21 buy_shares=1,339 buy_cost=$441 covered=78.8%
+unresolved buy_cost=$118 shares=441 (excluded, not marked)
+merged=0sh  residual YES/NO=1,141/198sh
+pair_lock=$+0  resid_yes=$+167  resid_no=$+19  total=$+185  unit=+13.85c/sh
+
+== 2026-06-15_24h.jsonl ==
+conditions=34 unresolved=16 buy_shares=1,318 buy_cost=$394 covered=85.3%
+unresolved buy_cost=$68 shares=182 (excluded, not marked)
+merged=0sh  residual YES/NO=1,244/74sh
+pair_lock=$+0  resid_yes=$-109  resid_no=$+7  total=$-102  unit=-7.77c/sh
+
+== 2026-06-20_24h.jsonl ==
+conditions=48 unresolved=39 buy_shares=1,783 buy_cost=$595 covered=67.4%
+unresolved buy_cost=$288 shares=810 (excluded, not marked)
+merged=0sh  residual YES/NO=1,545/238sh
+pair_lock=$+0  resid_yes=$-27  resid_no=$-23  total=$-49  unit=-2.77c/sh
+
+== 2026-06-25_24h.jsonl ==
+conditions=103 unresolved=52 buy_shares=4,466 buy_cost=$1,497 covered=72.6%
+unresolved buy_cost=$564 shares=1,420 (excluded, not marked)
+merged=0sh  residual YES/NO=3,797/669sh
+pair_lock=$+0  resid_yes=$+316  resid_no=$+70  total=$+386  unit=+8.65c/sh
+
+== 2026-06-30_24h.jsonl ==
+conditions=91 unresolved=71 buy_shares=3,534 buy_cost=$1,696 covered=67.9%
+unresolved buy_cost=$800 shares=1,507 (excluded, not marked)
+merged=0sh  residual YES/NO=2,118/1,416sh
+pair_lock=$+0  resid_yes=$-1  resid_no=$+39  total=$+38  unit=+1.08c/sh
+
+== 2026-07-02_00Z_24h.jsonl ==
+conditions=66 unresolved=39 buy_shares=3,508 buy_cost=$1,452 covered=73.7%
+unresolved buy_cost=$518 shares=828 (excluded, not marked)
+merged=0sh  residual YES/NO=2,387/1,121sh
+pair_lock=$+0  resid_yes=$+357  resid_no=$+171  total=$+528  unit=+15.06c/sh
+
+== 2026-07-05_24h.jsonl ==
+conditions=116 unresolved=0 buy_shares=4,083 buy_cost=$1,861 covered=100.0%
+merged=0sh  residual YES/NO=2,673/1,410sh
+pair_lock=$+0  resid_yes=$-13  resid_no=$+105  total=$+92  unit=+2.25c/sh
+
+== 2026-07-07_00Z_24h.jsonl ==
+conditions=117 unresolved=0 buy_shares=5,164 buy_cost=$2,182 covered=100.0%
+merged=0sh  residual YES/NO=3,803/1,361sh
+pair_lock=$+0  resid_yes=$-221  resid_no=$-123  total=$-344  unit=-6.67c/sh
+
+== 2026-07-10_24h.jsonl ==
+conditions=219 unresolved=0 buy_shares=6,645 buy_cost=$3,418 covered=100.0%
+merged=0sh  residual YES/NO=3,237/3,407sh
+pair_lock=$+0  resid_yes=$-100  resid_no=$-18  total=$-118  unit=-1.78c/sh
+
+== 2026-07-12_00Z_24h.jsonl ==
+conditions=179 unresolved=0 buy_shares=6,299 buy_cost=$3,047 covered=100.0%
+merged=0sh  residual YES/NO=3,345/2,954sh
+pair_lock=$+0  resid_yes=$-247  resid_no=$+57  total=$-190  unit=-3.02c/sh
+
+== 2026-07-15_24h.jsonl ==
+conditions=337 unresolved=0 buy_shares=12,309 buy_cost=$6,798 covered=100.0%
+merged=0sh  residual YES/NO=5,169/7,140sh
+pair_lock=$+0  resid_yes=$-227  resid_no=$+127  total=$-100  unit=-0.81c/sh
+
+== 2026-07-17_00Z_24h.jsonl ==
+conditions=470 unresolved=0 buy_shares=16,113 buy_cost=$9,752 covered=100.0%
+merged=0sh  residual YES/NO=5,365/10,748sh
+pair_lock=$+0  resid_yes=$+15  resid_no=$+189  total=$+204  unit=+1.27c/sh
+
+== 2026-07-20_24h.jsonl ==
+conditions=490 unresolved=1 buy_shares=16,452 buy_cost=$10,945 covered=99.8%
+unresolved buy_cost=$22 shares=25 (excluded, not marked)
+merged=0sh  residual YES/NO=4,019/12,433sh
+pair_lock=$+0  resid_yes=$-4  resid_no=$-476  total=$-479  unit=-2.91c/sh
+
+== 2026-07-22_00Z_24h.jsonl ==
+conditions=519 unresolved=0 buy_shares=18,027 buy_cost=$12,024 covered=100.0%
+merged=75sh  residual YES/NO=4,476/13,400sh
+pair_lock=$+4  resid_yes=$+58  resid_no=$+524  total=$+587  unit=+3.26c/sh
+
+== 2026-07-25_24h.jsonl ==
+conditions=459 unresolved=0 buy_shares=19,849 buy_cost=$13,007 covered=100.0%
+merged=0sh  residual YES/NO=4,026/15,823sh
+pair_lock=$+0  resid_yes=$+354  resid_no=$-40  total=$+314  unit=+1.58c/sh
+
+== 2026-07-27_00Z_24h.jsonl ==
+conditions=440 unresolved=0 buy_shares=19,494 buy_cost=$13,056 covered=100.0%
+merged=0sh  residual YES/NO=3,911/15,583sh
+pair_lock=$+0  resid_yes=$+193  resid_no=$+470  total=$+663  unit=+3.40c/sh
+
+== 2026-07-30_24h.jsonl ==
+conditions=471 unresolved=0 buy_shares=17,331 buy_cost=$12,067 covered=100.0%
+merged=0sh  residual YES/NO=2,414/14,917sh
+pair_lock=$+0  resid_yes=$-35  resid_no=$+242  total=$+207  unit=+1.19c/sh
+
+== 2026-08-02_00Z_24h.jsonl ==
+conditions=456 unresolved=0 buy_shares=16,636 buy_cost=$11,698 covered=100.0%
+merged=0sh  residual YES/NO=2,000/14,636sh
+pair_lock=$+0  resid_yes=$-115  resid_no=$+208  total=$+93  unit=+0.56c/sh
+
+== 2026-08-05_24h.jsonl ==
+conditions=559 unresolved=0 buy_shares=24,524 buy_cost=$13,187 covered=100.0%
+merged=3,716sh  residual YES/NO=6,920/10,173sh
+pair_lock=$+45  resid_yes=$+80  resid_no=$+377  total=$+502  unit=+2.05c/sh
+
+== 2026-08-07_00Z_24h.jsonl ==
+conditions=560 unresolved=0 buy_shares=27,551 buy_cost=$15,690 covered=100.0%
+merged=2,864sh  residual YES/NO=7,437/14,386sh
+pair_lock=$-17  resid_yes=$+39  resid_no=$+94  total=$+117  unit=+0.42c/sh
+
+== 2026-08-10_24h.jsonl ==
+conditions=359 unresolved=219 buy_shares=16,935 buy_cost=$9,620 covered=53.4%
+unresolved buy_cost=$8,386 shares=15,267 (excluded, not marked)
+merged=2,678sh  residual YES/NO=3,188/8,392sh
+pair_lock=$+67  resid_yes=$+276  resid_no=$+64  total=$+406  unit=+2.40c/sh
+
+== 2026-08-12_00Z_24h.jsonl ==
+conditions=580 unresolved=0 buy_shares=34,659 buy_cost=$18,985 covered=100.0%
+merged=7,784sh  residual YES/NO=6,166/12,926sh
+pair_lock=$+86  resid_yes=$-68  resid_no=$+649  total=$+668  unit=+1.93c/sh
+
+== 2026-08-15_24h.jsonl ==
+conditions=484 unresolved=0 buy_shares=38,529 buy_cost=$21,468 covered=100.0%
+merged=9,322sh  residual YES/NO=6,440/13,444sh
+pair_lock=$+152  resid_yes=$+372  resid_no=$+512  total=$+1,037  unit=+2.69c/sh
+
+== 2026-08-17_00Z_24h.jsonl ==
+conditions=619 unresolved=0 buy_shares=46,761 buy_cost=$26,735 covered=100.0%
+merged=10,783sh  residual YES/NO=6,814/18,381sh
+pair_lock=$+170  resid_yes=$-24  resid_no=$+724  total=$+870  unit=+1.86c/sh
+
+== 2026-08-20_24h.jsonl ==
+conditions=585 unresolved=0 buy_shares=37,243 buy_cost=$22,019 covered=100.0%
+merged=7,877sh  residual YES/NO=5,160/16,328sh
+pair_lock=$+58  resid_yes=$+51  resid_no=$+324  total=$+433  unit=+1.16c/sh
+
+== 2026-08-22_00Z_24h.jsonl ==
+conditions=546 unresolved=0 buy_shares=34,878 buy_cost=$18,678 covered=100.0%
+merged=8,148sh  residual YES/NO=6,517/12,066sh
+pair_lock=$+179  resid_yes=$+137  resid_no=$-27  total=$+289  unit=+0.83c/sh
+
+== 2026-08-25_24h.jsonl ==
+conditions=528 unresolved=0 buy_shares=32,142 buy_cost=$16,523 covered=100.0%
+merged=6,997sh  residual YES/NO=6,171/11,976sh
+pair_lock=$+346  resid_yes=$-300  resid_no=$+191  total=$+238  unit=+0.74c/sh
+
+== 2026-08-27_00Z_24h.jsonl ==
+conditions=572 unresolved=0 buy_shares=35,673 buy_cost=$18,439 covered=100.0%
+merged=7,551sh  residual YES/NO=6,944/13,627sh
+pair_lock=$+356  resid_yes=$-107  resid_no=$+623  total=$+873  unit=+2.45c/sh
+
+== 2026-08-30_24h.jsonl ==
+conditions=557 unresolved=3 buy_shares=39,584 buy_cost=$19,844 covered=100.0%
+unresolved buy_cost=$5 shares=75 (excluded, not marked)
+merged=8,789sh  residual YES/NO=8,538/13,468sh
+pair_lock=$+323  resid_yes=$-212  resid_no=$+197  total=$+308  unit=+0.78c/sh
+
+== 2026-09-02_00Z_24h.jsonl ==
+conditions=594 unresolved=0 buy_shares=39,696 buy_cost=$20,139 covered=100.0%
+merged=9,950sh  residual YES/NO=7,866/11,929sh
+pair_lock=$+355  resid_yes=$-306  resid_no=$+185  total=$+234  unit=+0.59c/sh
+
+== 2026-09-05_24h.jsonl ==
+conditions=524 unresolved=0 buy_shares=34,954 buy_cost=$19,112 covered=100.0%
+merged=7,454sh  residual YES/NO=6,059/13,987sh
+pair_lock=$+266  resid_yes=$-220  resid_no=$+426  total=$+472  unit=+1.35c/sh
+
+== 2026-09-07_00Z_24h.jsonl ==
+conditions=589 unresolved=0 buy_shares=37,858 buy_cost=$20,302 covered=100.0%
+merged=8,223sh  residual YES/NO=7,039/14,374sh
+pair_lock=$+293  resid_yes=$-89  resid_no=$-105  total=$+100  unit=+0.26c/sh
+
+== 2026-09-10_24h.jsonl ==
+conditions=566 unresolved=0 buy_shares=48,845 buy_cost=$26,572 covered=100.0%
+merged=11,445sh  residual YES/NO=8,110/17,844sh
+pair_lock=$+303  resid_yes=$-98  resid_no=$-1  total=$+203  unit=+0.42c/sh
+
+== 2026-09-12_00Z_24h.jsonl ==
+conditions=568 unresolved=0 buy_shares=41,168 buy_cost=$21,187 covered=100.0%
+merged=9,508sh  residual YES/NO=8,393/13,760sh
+pair_lock=$+386  resid_yes=$-190  resid_no=$+507  total=$+703  unit=+1.71c/sh
+
+== 2026-09-15_24h.jsonl ==
+conditions=575 unresolved=0 buy_shares=55,819 buy_cost=$28,854 covered=100.0%
+merged=14,243sh  residual YES/NO=12,690/14,642sh
+pair_lock=$+594  resid_yes=$-240  resid_no=$+196  total=$+550  unit=+0.98c/sh
+
+== 2026-09-17_00Z_24h.jsonl ==
+conditions=601 unresolved=0 buy_shares=54,901 buy_cost=$31,479 covered=100.0%
+merged=13,494sh  residual YES/NO=5,617/22,296sh
+pair_lock=$+397  resid_yes=$-287  resid_no=$+357  total=$+467  unit=+0.85c/sh
+
+== 2026-09-20_24h.jsonl ==
+conditions=551 unresolved=10 buy_shares=48,495 buy_cost=$29,051 covered=99.9%
+unresolved buy_cost=$27 shares=737 (excluded, not marked)
+merged=10,458sh  residual YES/NO=5,051/22,528sh
+pair_lock=$+265  resid_yes=$+153  resid_no=$+617  total=$+1,034  unit=+2.13c/sh
+
+== 2026-09-22_00Z_24h.jsonl ==
+conditions=613 unresolved=17 buy_shares=52,124 buy_cost=$31,971 covered=100.0%
+unresolved buy_cost=$9 shares=237 (excluded, not marked)
+merged=10,726sh  residual YES/NO=4,272/26,400sh
+pair_lock=$+198  resid_yes=$+14  resid_no=$+703  total=$+915  unit=+1.76c/sh
+
+== 2026-09-25_24h.jsonl ==
+conditions=594 unresolved=27 buy_shares=43,387 buy_cost=$25,815 covered=99.6%
+unresolved buy_cost=$115 shares=850 (excluded, not marked)
+merged=8,253sh  residual YES/NO=5,956/20,925sh
+pair_lock=$+225  resid_yes=$-234  resid_no=$+311  total=$+302  unit=+0.70c/sh
+
+== 2026-09-27_00Z_24h.jsonl ==
+conditions=614 unresolved=14 buy_shares=44,351 buy_cost=$26,047 covered=99.9%
+unresolved buy_cost=$22 shares=357 (excluded, not marked)
+merged=10,035sh  residual YES/NO=5,074/19,207sh
+pair_lock=$+185  resid_yes=$-183  resid_no=$+392  total=$+395  unit=+0.89c/sh
+
+== 2026-09-30_24h.jsonl ==
+conditions=602 unresolved=16 buy_shares=53,705 buy_cost=$31,973 covered=99.9%
+unresolved buy_cost=$39 shares=303 (excluded, not marked)
+merged=11,520sh  residual YES/NO=5,871/24,794sh
+pair_lock=$+62  resid_yes=$+29  resid_no=$+465  total=$+555  unit=+1.03c/sh
+
+== 2026-10-01_24h.jsonl ==
+conditions=542 unresolved=26 buy_shares=43,615 buy_cost=$26,082 covered=99.8%
+unresolved buy_cost=$59 shares=599 (excluded, not marked)
+merged=8,523sh  residual YES/NO=6,017/20,551sh
+pair_lock=$+82  resid_yes=$-321  resid_no=$-54  total=$-293  unit=-0.67c/sh
+
+== 2026-10-05_24h.jsonl ==
+conditions=503 unresolved=24 buy_shares=33,259 buy_cost=$18,606 covered=99.9%
+unresolved buy_cost=$26 shares=493 (excluded, not marked)
+merged=6,310sh  residual YES/NO=6,697/13,942sh
+pair_lock=$+165  resid_yes=$+249  resid_no=$+399  total=$+813  unit=+2.45c/sh
+
+== 2026-10-06_24h.jsonl ==
+conditions=506 unresolved=25 buy_shares=32,114 buy_cost=$18,732 covered=99.6%
+unresolved buy_cost=$68 shares=904 (excluded, not marked)
+merged=6,459sh  residual YES/NO=5,162/14,033sh
+pair_lock=$+123  resid_yes=$-116  resid_no=$+155  total=$+162  unit=+0.50c/sh
+
+== 2026-10-07_24h.jsonl ==
+conditions=528 unresolved=20 buy_shares=35,606 buy_cost=$19,899 covered=99.9%
+unresolved buy_cost=$11 shares=271 (excluded, not marked)
+merged=8,430sh  residual YES/NO=5,490/13,256sh
+pair_lock=$+234  resid_yes=$-103  resid_no=$+591  total=$+721  unit=+2.03c/sh
+
+== 2026-10-08_24h.jsonl ==
+conditions=523 unresolved=21 buy_shares=38,245 buy_cost=$22,258 covered=99.9%
+unresolved buy_cost=$19 shares=391 (excluded, not marked)
+merged=8,473sh  residual YES/NO=5,403/15,897sh
+pair_lock=$+123  resid_yes=$+26  resid_no=$+91  total=$+240  unit=+0.63c/sh
+
+== 2026-10-09_24h.jsonl ==
+conditions=515 unresolved=22 buy_shares=37,321 buy_cost=$21,695 covered=99.9%
+unresolved buy_cost=$27 shares=446 (excluded, not marked)
+merged=7,962sh  residual YES/NO=5,251/16,145sh
+pair_lock=$+129  resid_yes=$-190  resid_no=$-98  total=$-160  unit=-0.43c/sh
+
+== 2026-10-10_24h.jsonl ==
+conditions=537 unresolved=20 buy_shares=40,481 buy_cost=$23,734 covered=99.9%
+unresolved buy_cost=$20 shares=719 (excluded, not marked)
+merged=8,640sh  residual YES/NO=5,290/17,912sh
+pair_lock=$+160  resid_yes=$+68  resid_no=$-113  total=$+115  unit=+0.28c/sh
+
+== 2026-10-11_24h.jsonl ==
+conditions=526 unresolved=18 buy_shares=37,982 buy_cost=$22,012 covered=99.9%
+unresolved buy_cost=$18 shares=408 (excluded, not marked)
+merged=7,939sh  residual YES/NO=5,204/16,900sh
+pair_lock=$+150  resid_yes=$-99  resid_no=$+436  total=$+487  unit=+1.28c/sh
+
+== 2026-10-12_24h.jsonl ==
+conditions=586 unresolved=20 buy_shares=49,625 buy_cost=$25,299 covered=99.8%
+unresolved buy_cost=$44 shares=1,445 (excluded, not marked)
+merged=11,819sh  residual YES/NO=10,730/15,257sh
+pair_lock=$+175  resid_yes=$+101  resid_no=$+16  total=$+293  unit=+0.59c/sh
+
+== 2026-10-13_24h.jsonl ==
+conditions=622 unresolved=5 buy_shares=39,671 buy_cost=$20,998 covered=100.0%
+unresolved buy_cost=$9 shares=364 (excluded, not marked)
+merged=8,936sh  residual YES/NO=7,508/14,291sh
+pair_lock=$+144  resid_yes=$+131  resid_no=$+283  total=$+558  unit=+1.41c/sh
+
+== 2026-10-14_24h.jsonl ==
+conditions=583 unresolved=0 buy_shares=37,599 buy_cost=$19,896 covered=100.0%
+merged=8,119sh  residual YES/NO=7,562/13,798sh
+pair_lock=$+201  resid_yes=$-112  resid_no=$+157  total=$+246  unit=+0.66c/sh
+
+== 2026-10-15_24h.jsonl ==
+conditions=613 unresolved=0 buy_shares=40,185 buy_cost=$20,573 covered=100.0%
+merged=9,448sh  residual YES/NO=8,618/12,671sh
+pair_lock=$+215  resid_yes=$-44  resid_no=$+52  total=$+222  unit=+0.55c/sh
+
+== 2026-10-16_24h.jsonl ==
+conditions=590 unresolved=0 buy_shares=40,955 buy_cost=$20,951 covered=100.0%
+merged=10,594sh  residual YES/NO=7,925/11,841sh
+pair_lock=$+172  resid_yes=$+73  resid_no=$+227  total=$+472  unit=+1.15c/sh
+
+== 2026-10-17_24h.jsonl ==
+conditions=573 unresolved=0 buy_shares=38,455 buy_cost=$20,211 covered=100.0%
+merged=9,671sh  residual YES/NO=6,452/12,662sh
+pair_lock=$+130  resid_yes=$+191  resid_no=$-129  total=$+192  unit=+0.50c/sh
+
+== 2026-10-18_24h.jsonl ==
+conditions=603 unresolved=0 buy_shares=39,432 buy_cost=$19,532 covered=100.0%
+merged=9,753sh  residual YES/NO=8,262/11,664sh
+pair_lock=$+108  resid_yes=$+18  resid_no=$+144  total=$+271  unit=+0.69c/sh
+
+== 2026-10-19_24h.jsonl ==
+conditions=594 unresolved=0 buy_shares=36,120 buy_cost=$18,599 covered=100.0%
+merged=8,154sh  residual YES/NO=7,343/12,468sh
+pair_lock=$+28  resid_yes=$-42  resid_no=$-46  total=$-60  unit=-0.17c/sh
+
+== 2026-10-20_24h.jsonl ==
+conditions=584 unresolved=0 buy_shares=38,067 buy_cost=$19,386 covered=100.0%
+merged=8,919sh  residual YES/NO=8,191/12,038sh
+pair_lock=$+251  resid_yes=$+174  resid_no=$-258  total=$+167  unit=+0.44c/sh
+
+== 2026-10-21_24h.jsonl ==
+conditions=579 unresolved=0 buy_shares=35,796 buy_cost=$17,939 covered=100.0%
+merged=8,915sh  residual YES/NO=8,541/9,424sh
+pair_lock=$+243  resid_yes=$-188  resid_no=$-115  total=$-60  unit=-0.17c/sh
+
+== 2026-10-22_24h.jsonl ==
+conditions=582 unresolved=0 buy_shares=44,213 buy_cost=$23,138 covered=100.0%
+merged=10,200sh  residual YES/NO=11,683/12,130sh
+pair_lock=$+175  resid_yes=$+13  resid_no=$+66  total=$+255  unit=+0.58c/sh
+
+== 2026-10-24_1100_24h.jsonl ==
+conditions=558 unresolved=5 buy_shares=39,525 buy_cost=$18,815 covered=99.9%
+unresolved buy_cost=$25 shares=260 (excluded, not marked)
+merged=9,329sh  residual YES/NO=11,473/9,393sh
+pair_lock=$+142  resid_yes=$-208  resid_no=$+62  total=$-4  unit=-0.01c/sh
+
+== 2026-10-24_2130_24h.jsonl ==
+conditions=406 unresolved=12 buy_shares=15,368 buy_cost=$7,297 covered=99.8%
+unresolved buy_cost=$17 shares=530 (excluded, not marked)
+merged=2,628sh  residual YES/NO=4,933/5,180sh
+pair_lock=$+61  resid_yes=$+165  resid_no=$+236  total=$+462  unit=+3.01c/sh
+
+== TOTAL (deduplicated by condition) ==
+conditions=21,445 unresolved=749 buy_shares=1,895,832 buy_cost=$1,046,476 covered=98.9%
+unresolved buy_cost=$11,578 shares=30,483 (excluded, not marked)
+merged=438,984sh  residual YES/NO=308,686/709,178sh
+pair_lock=$+8,872  resid_yes=$-1,798  resid_no=$+11,741  total=$+18,815  unit=+0.99c/sh
+unresolved event bounds=$+13,801 .. $+31,771 (one YES per event; not a mark)
+events=4,965 positive=2,726 top1=$204 top5=$943 cities+=45/52
+closed rows for the same conditions: 34,774  realized=$+116,198 (includes merge proceeds; not a directional leg edge)
+-> data/research/target_replication_2026-10-30/activity_econ_all24h.json

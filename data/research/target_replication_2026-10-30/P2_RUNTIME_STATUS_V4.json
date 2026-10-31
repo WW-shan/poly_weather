@@ -1,0 +1,85 @@
+{
+ "arm": "shadow_target_like_q8090_low5070_v4",
+ "boundaries": [
+  "Research-only paper state; no exchange order can be submitted by this arm.",
+  "Do not use the excluded pre-start state or log in gate evaluation.",
+  "Production gates and 3.83c threshold are unchanged."
+ ],
+ "events": {
+  "path": "data/shadow_target_like_q8090_low5070_v4/events.jsonl",
+  "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "size": 0
+ },
+ "excluded_prestart_evidence": {
+  "events_size": 0,
+  "fills": 0,
+  "path": "data/research/target_replication_2026-10-30/P2_EARLY_START_V4_20261031T145415Z",
+  "positions": 0,
+  "status": "EXCLUDED_PRE_START_PROCESS"
+ },
+ "forward_heartbeat": {
+  "path": "data/forward_h12/heartbeats/shadow_target_like_q8090_low5070_v4.jsonl",
+  "sha256": "2d876381c14fa403e9e25a5cffd7600d2e430d919b4f52957a2ed2270bc2f256",
+  "size": 4832
+ },
+ "gate_metrics": {
+  "audited_peak_open_exposure": 97.99999999999999,
+  "audited_peak_quotes": 16,
+  "audited_peak_residual": 97.99999999999999,
+  "continuity_ok": true,
+  "fills": 0,
+  "quote_audit_cycles": 40,
+  "realized": 0,
+  "verdict": "WAIT (0.0/30d)"
+ },
+ "generated_utc": "2026-10-31T15:19:56Z",
+ "heartbeat": {
+  "path": "data/shadow_target_like_q8090_low5070_v4/heartbeat.txt",
+  "sha256": "b59ea43d73efc3922ebd81db31997e4250e2d1c01613d54075d740d90ae55d06",
+  "size": 213
+ },
+ "kind": "target_replication_runtime_status_v1",
+ "prereg": {
+  "path": "data/research/target_replication_2026-10-30/P2_PREREG.json",
+  "sha256": "0ccdc28f377db5d615b3b52b275141a9073b8484fc2306ade47ab93c2b2aed65",
+  "size": 12504
+ },
+ "production_decision": "NO-GO",
+ "quote_audit": {
+  "path": "data/shadow_target_like_q8090_low5070_v4/quote_audit.jsonl",
+  "sha256": "d89015c96068f12fe5e7d466e801fc19f8e090e2ead9db404a211c22cf53e725",
+  "size": 16011
+ },
+ "runtime": {
+  "arm_pid": "36141",
+  "cash": 0.0,
+  "cycle": 40,
+  "ev_size": 0,
+  "fills_count": 0,
+  "last_cycle_epoch": 1793459971,
+  "live_orders_submitted": 0,
+  "positions": 0,
+  "realized": 0.0,
+  "residual_peak": 0.0,
+  "state_config_sha256": "e7b6db0997109fe5d2a0242bfb0d45fbe1cba7cca5a9783f2353c9e6415a2479",
+  "state_started_epoch": 1793458800.887181,
+  "watchdog_pid": "37927"
+ },
+ "schema_version": 1,
+ "start_record": {
+  "path": "data/research/target_replication_2026-10-30/P2_START_V4.json",
+  "sha256": "d6a88a393cd80b6baf51552d41445e9827431dbb5e49483ec9c725c0753e9cd2",
+  "size": 646
+ },
+ "state": {
+  "path": "data/shadow_target_like_q8090_low5070_v4/state.json",
+  "sha256": "4360bf4d8a548c7fadac63b5cdaa04697b03efee154fa0ea84887cd8f18e978b",
+  "size": 1358885
+ },
+ "status": "ACTIVE_RESEARCH_ONLY",
+ "wait_status": {
+  "path": "data/research/target_replication_2026-10-30/P3_GATE_WAIT_V4.json",
+  "sha256": "fd5d2ec3cf673ed78345fb97cbf2fb254d26a59a0d5861745e5b7bc87d2bf017",
+  "size": 5616
+ }
+}

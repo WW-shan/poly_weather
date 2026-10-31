@@ -3,6 +3,24 @@
 Polymarket 天气预测市场的量化研究。参考账户
 `0x496f76BD5Cf4c2819C710aE90Ed1C84B2dc6FA5D`。
 
+> **2026-10-31 23:06 CST §13 执行状态：** 目标机制仍拆成两个可验证
+> sleeve：NO 0.50–0.70 的 cheap-pair completion 与 NO 0.80–0.90 的
+> 低价 NO carry。65 个 24h 活动窗去重后历史归因为
+> **+$18,814.9 / +0.99c**；P1 前向验收尚未完成。正式 v4 单臂已从
+> **空 state** 于 **2026-10-31T15:00:00Z** 启动，截止
+> **2026-11-30T15:00:00Z**：5 股 NO-only initiation、held-NO YES
+> completion ≤$1、$500 总 cap、$20 event cap、$100 city cap、2x FIFO。
+> 当前研究门为 **WAIT (0.0/30d)**，continuity 已通过；launchd 托管
+> watchdog，正式 state 的初始 positions 为空。早期 launchd 抢跑产生的
+> 同版本 state **0 fills / 0 positions**，已完整归档并明确排除在正式研究
+> 之外。P0 为 **narrow capture-complete / full ledger PARTIAL OPEN**；
+> 真钱证据仍为 **BLOCKED / NOT READY**（无 credentials、无
+> account-confirmed fills）。全量回归 **1861 passed**。生产决策仍是
+> **NO-GO / 不上真钱 / 不加杠杆 / 不 push**。证据：
+> `data/research/target_replication_2026-10-30/`、`P2_PREREG.json`、
+> `P2_RUNTIME_STATUS_V4.json`、`P3_GATE_STATUS.md`、
+> `P0_CAPTURE_STATUS.md`、`P4_LIVE_EVIDENCE.md`。
+
 > **2026-10-30 目标地址复核（最新研究结论）：** 目标六个月观测经济 P&L
 > 可复核为约 **+$31.7K–$33.6K**，但持久性未证明、利润高度依赖尾部；六个月在剔除每月
 > top 1% 条件后为 **−$21.8K**。真正重复出现的是 pair lock **+$78,988**

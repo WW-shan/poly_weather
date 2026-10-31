@@ -24,6 +24,7 @@ must block new real-money orders.
 import datetime as dt
 import fcntl
 import hashlib
+import hmac
 import json
 import math
 import os
@@ -33,6 +34,7 @@ import uuid
 
 
 SCHEMA = 'poly_weather.live_ledger.v1'
+ACCOUNT_RECEIPT_SCHEMA = 'poly_weather.account_receipt.v1'
 EPS = 1e-9
 TX_RECOVERY_WINDOW_S = 3600.0
 
@@ -123,6 +125,84 @@ def event_id(kind, wallet, key):
     return hashlib.sha256(raw).hexdigest()[:32]
 
 
+def _canonical_payload(payload):
+    return json.dumps(
+        _jsonable(payload), sort_keys=True, separators=(',', ':'),
+        ensure_ascii=False).encode('utf-8')
+
+
+def make_account_receipt(endpoint, account, payload, observed_at=None):
+    """Bind normalized account evidence to an immutable raw-payload digest.
+
+    This proves that the ledger record and its embedded account payload agree.
+    An offline ledger cannot cryptographically prove who authored the file; the
+    audit therefore also cross-checks every derived field and exchange identity
+    instead of trusting the presence of a provenance string alone.
+    """
+    endpoint = _text(endpoint, '').strip()
+    account = _text(account, '').strip().lower()
+    if not endpoint:
+        raise ValueError('account receipt endpoint is required')
+    if not account:
+        raise ValueError('account receipt account is required')
+    stamp = time.time() if observed_at is None else float(observed_at)
+    if not math.isfinite(stamp) or stamp <= 0:
+        raise ValueError('account receipt observed_at is invalid')
+    normalized = _jsonable(payload)
+    if not isinstance(normalized, (dict, list)):
+        raise ValueError('account receipt payload must be an object or list')
+    return dict(
+        schema=ACCOUNT_RECEIPT_SCHEMA,
+        source='polymarket_sdk',
+        endpoint=endpoint,
+        account=account,
+        observed_at=stamp,
+        payload=normalized,
+        payload_sha256=hashlib.sha256(
+            _canonical_payload(normalized)).hexdigest(),
+    )
+
+
+def validate_account_receipt(receipt, *, expected_endpoint=None,
+                             expected_account=None, expected_payload=None):
+    """Validate receipt structure, digest, endpoint/account, and payload.
+
+    Returns the embedded payload.  Raises ``ValueError`` on any mismatch so
+    callers fail closed rather than counting self-asserted provenance.
+    """
+    if not isinstance(receipt, dict):
+        raise ValueError('account receipt is missing or not an object')
+    if receipt.get('schema') != ACCOUNT_RECEIPT_SCHEMA:
+        raise ValueError('account receipt schema is invalid')
+    if receipt.get('source') != 'polymarket_sdk':
+        raise ValueError('account receipt source is not the exchange SDK')
+    endpoint = _text(receipt.get('endpoint'), '').strip()
+    if not endpoint or (expected_endpoint and endpoint != expected_endpoint):
+        raise ValueError('account receipt endpoint does not match')
+    account = _text(receipt.get('account'), '').strip().lower()
+    expected = _text(expected_account, '').strip().lower()
+    if not account or (expected and account != expected):
+        raise ValueError('account receipt account does not match')
+    stamp = _number(receipt.get('observed_at'), None)
+    if stamp is None or stamp <= 0:
+        raise ValueError('account receipt observed_at is invalid')
+    payload = receipt.get('payload')
+    if not isinstance(payload, (dict, list)):
+        raise ValueError('account receipt payload is invalid')
+    digest = _text(receipt.get('payload_sha256'), '').strip().lower()
+    if not digest or len(digest) != 64 or any(
+            ch not in '0123456789abcdef' for ch in digest):
+        raise ValueError('account receipt payload hash is malformed')
+    actual = hashlib.sha256(_canonical_payload(payload)).hexdigest()
+    if not hmac.compare_digest(digest, actual):
+        raise ValueError('account receipt payload hash does not match')
+    if expected_payload is not None:
+        if (_canonical_payload(payload)
+                != _canonical_payload(expected_payload)):
+            raise ValueError('account receipt payload does not match event fields')
+    return payload
+
+
 def trade_key(trade):
     """Stable trade identity, matching ``live._trade_key`` semantics."""
     ident = _g(trade, 'id', 'trade_id', default=None)
@@ -181,6 +261,9 @@ def attribute_own_fill(trade, wallet=None):
     size = 0.0
     notional = 0.0
     fee_weighted = 0.0
+    fee_rate_seen = False
+    actual_fee = 0.0
+    actual_fee_seen = False
     side = None
     asset_id = None
     outcome = None
@@ -218,8 +301,15 @@ def attribute_own_fill(trade, wallet=None):
         asset_id = maker_asset
         size += qty
         notional += qty * price
-        fee = _number(_g(maker, 'fee_rate_bps', default=0.0), 0.0)
-        fee_weighted += qty * max(0.0, fee)
+        fee = _number(_g(maker, 'fee_rate_bps', default=None), None)
+        if fee is not None:
+            fee_rate_seen = True
+            fee_weighted += qty * max(0.0, fee)
+        fee_amount = _g(maker, 'fee_usdc', 'fee_amount', 'fee_paid',
+                        default=None)
+        if fee_amount is not None:
+            actual_fee += _number(fee_amount, 0.0)
+            actual_fee_seen = True
         order_id = _text(_g(maker, 'order_id', 'id', default=''), '')
         if order_id:
             order_ids.append(order_id)
@@ -243,7 +333,10 @@ def attribute_own_fill(trade, wallet=None):
         'trader_side': 'MAKER',
         'price': notional / size,
         'size': size,
-        'fee_rate_bps': fee_weighted / size,
+        'fee_rate_bps': (fee_weighted / size) if fee_rate_seen else None,
+        'actual_fee_usdc': (actual_fee if actual_fee_seen else
+                            _number(_g(trade, 'fee_usdc', 'fee_amount',
+                                       'fee_paid', default=None), None)),
         'status': _g(trade, 'status', default=None),
         'transaction_hash': _g(trade, 'transaction_hash', 'tx_hash', default=None),
         'tx_hash': _g(trade, 'transaction_hash', 'tx_hash', default=None),
@@ -267,7 +360,9 @@ def normalize_trade(trade):
     return dict(
         trade_id=_text(_g(trade, 'id', 'trade_id', default='')) or None,
         trade_key=list(trade_key(trade)),
-        order_id=_text(_g(trade, 'taker_order_id', 'order_id', default='')) or None,
+        order_id=_text(
+            _g(trade, 'taker_order_id', default=None)
+            or _g(trade, 'order_id', default=None)) or None,
         condition_id=_text(_g(trade, 'condition_id', 'conditionId',
                               'market', default='')) or None,
         asset_id=_text(_g(trade, 'asset_id', 'asset', 'token_id',
@@ -278,7 +373,11 @@ def normalize_trade(trade):
         status=status,
         price=_number(_g(trade, 'price', default=0.0)),
         size=_number(_g(trade, 'size', default=0.0)),
-        fee_rate_bps=_number(_g(trade, 'fee_rate_bps', default=0.0)),
+        fee_rate_bps=_number(
+            _g(trade, 'fee_rate_bps', default=None), None),
+        actual_fee_usdc=_number(
+            _g(trade, 'fee_usdc', 'fee_amount', 'fee_paid', default=None),
+            None),
         tx_hash=_text(_g(trade, 'transaction_hash', 'tx_hash',
                          default='')) or None,
         matched_at=epoch(_g(trade, 'matched_at', 'match_time',
@@ -291,6 +390,8 @@ def normalize_trade(trade):
 
 def normalize_position(row):
     return dict(
+        wallet=_text(_g(row, 'wallet', 'proxy_wallet', 'proxyWallet',
+                        default='')) or None,
         asset_id=_text(_g(row, 'asset_id', 'token_id', default='')) or None,
         condition_id=_text(_g(row, 'condition_id', 'conditionId',
                               default='')) or None,
@@ -319,6 +420,8 @@ def settlement_row_key(row):
 
 def normalize_order(row):
     return dict(
+        wallet=_text(_g(row, 'owner', 'maker_address', 'wallet',
+                        default='')) or None,
         order_id=_text(_g(row, 'id', 'order_id', default='')) or None,
         condition_id=_text(_g(row, 'condition_id', 'conditionId',
                               'market', default='')) or None,
@@ -330,13 +433,18 @@ def normalize_order(row):
         remaining=_number(_g(row, 'remaining_size', default=0.0)),
         outcome=_text(_g(row, 'outcome', default='')) or None,
         status=_text(_g(row, 'status', default='')) or None,
+        queue_position=_number(
+            _g(row, 'queue_position', 'queue_pos', default=None), None),
         created_at=epoch(_g(row, 'created_at', default=None)),
     )
 
 
 def normalize_activity(row):
     return dict(
-        activity_type=_text(_g(row, 'type', default='')).upper() or None,
+        wallet=_text(_g(row, 'wallet', 'proxy_wallet', 'proxyWallet',
+                        'user', 'account', default='')) or None,
+        activity_type=_text(
+            _g(row, 'type', 'activity_type', default='')).upper() or None,
         timestamp=epoch(_g(row, 'timestamp', default=None)),
         tx_hash=_text(_g(row, 'transaction_hash', 'tx_hash',
                          default='')) or None,
@@ -348,6 +456,146 @@ def normalize_activity(row):
         amount=_number(_g(row, 'amount', 'usdc_size', default=0.0)),
         price=_number(_g(row, 'price', default=0.0)),
     )
+
+
+
+TRADE_STATUSES = frozenset({
+    'MATCHED', 'MATCHED_NOT_BROADCASTED', 'MINED', 'RETRYING',
+    'CONFIRMED', 'FAILED',
+})
+
+
+def _valid_price(value):
+    number = _number(value, None)
+    return number is not None and 0.0 < number <= 1.0
+
+
+def validate_trade_row(row, *, require_status=True):
+    """Reject an account trade lacking the fields required for reconciliation."""
+    ident = _text(_g(row, 'id', 'trade_id', default='')).strip()
+    asset = _text(_g(row, 'asset_id', 'asset', 'token_id', default='')).strip()
+    condition = _text(_g(row, 'condition_id', 'conditionId', 'market',
+                         default='')).strip()
+    side = _text(_g(row, 'side', default='')).strip().upper()
+    price = _number(_g(row, 'price', default=None), None)
+    size = _number(_g(row, 'size', default=None), None)
+    matched_at = epoch(_g(row, 'matched_at', 'match_time', 'created_at',
+                          'timestamp'))
+    if not ident:
+        raise ValueError('malformed account trade: missing trade id')
+    if not asset:
+        raise ValueError('malformed account trade: missing asset id')
+    if not condition:
+        raise ValueError('malformed account trade: missing condition id')
+    if side not in ('BUY', 'SELL'):
+        raise ValueError('malformed account trade: invalid side')
+    if price is None or not math.isfinite(price) or not 0.0 < price <= 1.0:
+        raise ValueError('malformed account trade: invalid price')
+    if size is None or not math.isfinite(size) or size <= 0:
+        raise ValueError('malformed account trade: invalid size')
+    if matched_at <= 0:
+        raise ValueError('malformed account trade: invalid timestamp')
+    status = _text(_g(row, 'status', default='')).strip().upper()
+    if status.startswith('TRADE_STATUS_'):
+        status = status[len('TRADE_STATUS_'):]
+    if require_status and status not in TRADE_STATUSES:
+        raise ValueError('malformed account trade: invalid status')
+    return True
+
+
+def validate_order_row(row):
+    """Reject an open-order row that cannot prove authenticated exposure."""
+    oid = _text(_g(row, 'id', 'order_id', default='')).strip()
+    asset = _text(_g(row, 'asset_id', 'asset', 'token_id', default='')).strip()
+    condition = _text(_g(row, 'condition_id', 'conditionId', 'market',
+                         default='')).strip()
+    side = _text(_g(row, 'side', default='')).strip().upper()
+    price = _number(_g(row, 'price', default=None), None)
+    size = _number(_g(row, 'original_size', 'size', default=None), None)
+    status = _text(_g(row, 'status', default='')).strip()
+    created_at = epoch(_g(row, 'created_at', 'timestamp'))
+    if not oid:
+        raise ValueError('malformed open order: missing order id')
+    if not asset:
+        raise ValueError('malformed open order: missing asset id')
+    if not condition:
+        raise ValueError('malformed open order: missing condition id')
+    if side not in ('BUY', 'SELL'):
+        raise ValueError('malformed open order: invalid side')
+    if price is None or not math.isfinite(price) or not 0.0 < price <= 1.0:
+        raise ValueError('malformed open order: invalid price')
+    if size is None or not math.isfinite(size) or size <= 0:
+        raise ValueError('malformed open order: invalid size')
+    if not status:
+        raise ValueError('malformed open order: missing status')
+    if created_at <= 0:
+        raise ValueError('malformed open order: invalid timestamp')
+    return True
+
+
+def validate_position_row(row):
+    """Reject a held-position row without usable attribution or cost."""
+    asset = _text(_g(row, 'asset_id', 'asset', 'token_id', default='')).strip()
+    condition = _text(_g(row, 'condition_id', 'conditionId', 'market',
+                         default='')).strip()
+    outcome = _text(_g(row, 'outcome', 'leg', default='')).strip().lower()
+    size = _number(_g(row, 'current_size', 'size', default=None), None)
+    avg_price = _number(_g(row, 'avg_price', 'avgPrice', default=None), None)
+    if not asset:
+        raise ValueError('malformed position: missing asset id')
+    if not condition:
+        raise ValueError('malformed position: missing condition id')
+    if outcome not in ('yes', 'no'):
+        raise ValueError('malformed position: invalid outcome/leg')
+    if size is None or not math.isfinite(size) or size <= 0:
+        raise ValueError('malformed position: invalid size')
+    if (avg_price is None or not math.isfinite(avg_price)
+            or not 0.0 < avg_price <= 1.0):
+        raise ValueError('malformed position: invalid avg price')
+    return True
+
+
+def validate_activity_row(row):
+    """Reject account activity without identity, timestamp, tx, or amounts."""
+    activity_type = _text(_g(row, 'type', 'activity_type', default='')).upper()
+    account = _text(_g(row, 'wallet', 'proxy_wallet', 'proxyWallet', 'user',
+                       'account', default='')).strip()
+    timestamp = epoch(_g(row, 'timestamp', 'created_at'))
+    tx_hash = _text(_g(row, 'transaction_hash', 'tx_hash', default='')).strip()
+    amount = _number(_g(row, 'amount', 'usdc_size', default=None), None)
+    shares = _number(_g(row, 'shares', 'size', default=None), None)
+    price = _number(_g(row, 'price', default=None), None)
+    if not activity_type:
+        raise ValueError('malformed account activity: missing type')
+    if not account:
+        raise ValueError('malformed account activity: missing account identity')
+    if timestamp <= 0:
+        raise ValueError('malformed account activity: invalid timestamp')
+    if not tx_hash:
+        raise ValueError('malformed account activity: missing transaction hash')
+    if amount is not None and (not math.isfinite(amount) or amount < 0):
+        raise ValueError('malformed account activity: invalid amount')
+    if shares is not None and (not math.isfinite(shares) or shares < 0):
+        raise ValueError('malformed account activity: invalid shares')
+    if price is not None and (not math.isfinite(price)
+                              or not 0.0 <= price <= 1.0):
+        raise ValueError('malformed account activity: invalid price')
+    if activity_type == 'TRADE':
+        if (shares is None or shares <= 0 or price is None
+                or not 0.0 < price <= 1.0):
+            raise ValueError('malformed account activity: incomplete trade')
+        asset = _text(_g(row, 'asset_id', 'token_id', default='')).strip()
+        condition = _text(_g(row, 'condition_id', 'conditionId',
+                             default='')).strip()
+        side = _text(_g(row, 'side', default='')).strip().upper()
+        if not asset or not condition or side not in ('BUY', 'SELL'):
+            raise ValueError('malformed account activity: incomplete trade identity')
+    elif activity_type in ('MERGE', 'REDEEM', 'SPLIT', 'CONVERSION'):
+        if amount is None or amount <= 0:
+            raise ValueError('malformed account activity: non-positive amount')
+    elif (amount is None or amount <= 0) and (shares is None or shares <= 0):
+        raise ValueError('malformed account activity: missing positive amount')
+    return True
 
 
 def _bounded(keys, limit=8000):
@@ -401,13 +649,17 @@ class LiveLedger:
                     print(f'WARN: repaired partial live-ledger tail: {self.path}',
                           flush=True)
                 else:
-                    print(f'WARN: ignored in-flight live-ledger tail: {self.path}',
-                          flush=True)
+                    raise ValueError(
+                        f'{self.path}: final ledger row is torn or lacks a newline; '
+                        'repair=False refuses to append or audit')
             else:
-                if repair:
-                    with open(self.path, 'ab') as fh:
-                        fh.write(b'\n')
-                complete = raw + b'\n'
+                if not repair:
+                    raise ValueError(
+                        f'{self.path}: valid final ledger row has no newline; '
+                        'refusing read-only append/audit ambiguity')
+                self._append_missing_newline_locked()
+                with open(self.path, 'rb') as fh:
+                    complete = fh.read()
         for lineno, line in enumerate(complete.splitlines(), 1):
             if not line.strip():
                 continue
@@ -432,6 +684,32 @@ class LiveLedger:
             self._ids.add(ident)
             self._events.append(event)
 
+    def _append_missing_newline_locked(self):
+        """Repair a valid final row under the same lock used by append()."""
+        fd = os.open(self.path, os.O_RDWR | os.O_APPEND)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX)
+            size = os.fstat(fd).st_size
+            raw = os.pread(fd, size, 0)
+            if not raw or raw.endswith(b'\n'):
+                return
+            last_nl = raw.rfind(b'\n')
+            tail = raw[last_nl + 1:]
+            try:
+                json.loads(tail.decode('utf-8'))
+            except (UnicodeDecodeError, ValueError) as exc:
+                raise ValueError(
+                    f'{self.path}: refusing to repair an invalid ledger tail') from exc
+            wrote = os.write(fd, b'\n')
+            if wrote != 1:
+                raise OSError('short write while repairing ledger tail newline')
+            os.fsync(fd)
+        finally:
+            try:
+                fcntl.flock(fd, fcntl.LOCK_UN)
+            finally:
+                os.close(fd)
+
     @staticmethod
     def _validate_event(event, lineno):
         if not isinstance(event, dict):
@@ -451,6 +729,65 @@ class LiveLedger:
             raise ValueError(f'ledger line {lineno} has invalid ts')
         if not isinstance(event.get('data', {}), dict):
             raise ValueError(f'ledger line {lineno} has invalid data')
+
+    def _validate_append_file_locked(self, fd):
+        """Validate every existing row before appending to the shared file.
+
+        A writer may have been constructed while the ledger was empty and then
+        another wallet/profile may create or extend the file.  Checking only the
+        final row would let that stale writer append foreign identity records
+        that are rejected only on the next full reload.  Scan the complete file
+        under the append lock and fail closed before writing anything.
+        """
+        size = os.fstat(fd).st_size
+        if size <= 0:
+            return
+        if os.pread(fd, 1, size - 1) != b'\n':
+            raise ValueError(
+                f'{self.path}: ledger tail is not newline-terminated; refusing append')
+        pending = b''
+        pos = 0
+        lineno = 0
+        while pos < size:
+            chunk = os.pread(fd, min(1024 * 1024, size - pos), pos)
+            if not chunk:
+                raise OSError(f'{self.path}: short read while validating ledger')
+            pos += len(chunk)
+            pending += chunk
+            while b'\n' in pending:
+                line, pending = pending.split(b'\n', 1)
+                lineno += 1
+                if not line.strip():
+                    continue
+                try:
+                    event = json.loads(line.decode('utf-8'))
+                except (UnicodeDecodeError, ValueError) as exc:
+                    raise ValueError(
+                        f'{self.path}:{lineno}: invalid ledger JSON; '
+                        'refusing append') from exc
+                try:
+                    self._validate_event(event, lineno)
+                except ValueError as exc:
+                    raise ValueError(
+                        f'{self.path}:{lineno}: invalid ledger event; '
+                        f'refusing append: {exc}') from exc
+                if (self.wallet
+                        and _text(event.get('wallet')).lower()
+                        != self.wallet.lower()):
+                    raise ValueError(
+                        f'{self.path}:{lineno}: ledger wallet '
+                        f'{event.get("wallet")!r} != configured '
+                        f'{self.wallet!r}; refusing append')
+                if (self.profile
+                        and _text(event.get('profile')) != self.profile):
+                    raise ValueError(
+                        f'{self.path}:{lineno}: ledger profile '
+                        f'{event.get("profile")!r} != configured '
+                        f'{self.profile!r}; refusing append')
+        if pending:
+            raise ValueError(
+                f'{self.path}: ledger tail has an incomplete final row; '
+                'refusing append')
 
     @_synchronized
     def append(self, kind, data=None, *, key=None, ts=None, cycle=None):
@@ -477,9 +814,10 @@ class LiveLedger:
         )
         line = (json.dumps(event, sort_keys=True, separators=(',', ':'))
                 + '\n').encode('utf-8')
-        fd = os.open(self.path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+        fd = os.open(self.path, os.O_RDWR | os.O_CREAT | os.O_APPEND, 0o600)
         try:
             fcntl.flock(fd, fcntl.LOCK_EX)
+            self._validate_append_file_locked(fd)
             view = memoryview(line)
             while view:
                 wrote = os.write(fd, view)
@@ -532,7 +870,18 @@ class LiveLedger:
     def record_fill(self, trade, *, cycle=None, status='CONFIRMED'):
         norm = normalize_trade(trade)
         key = ('trade', tuple(norm['trade_key']))
+        receipt_payload = {
+            field: norm.get(field) for field in (
+                'trade_id', 'trade_key', 'order_id', 'condition_id',
+                'asset_id', 'outcome', 'side', 'trader_side', 'status',
+                'price', 'size', 'fee_rate_bps', 'actual_fee_usdc', 'tx_hash',
+                'matched_at', 'maker_order_ids', 'maker_order_amounts')
+        }
         norm['recorded_status'] = status
+        norm['provenance'] = 'account_trade'
+        norm['account_receipt'] = make_account_receipt(
+            'account_trades', self.wallet, receipt_payload,
+            observed_at=norm['matched_at'] or None)
         event = self.append('fill_confirmed', norm, key=key, cycle=cycle,
                             ts=norm['matched_at'] or None)
         return event, norm
@@ -568,6 +917,10 @@ class LiveLedger:
     def record_order_result(self, intent, response, *, cycle=None,
                             inflight_id=None):
         ok = bool(_g(response, 'ok', default=False))
+        queue_position = _number(_g(
+            response, 'queue_position', 'queue_pos', default=None), None)
+        if queue_position is not None and queue_position < 0:
+            queue_position = None
         data = dict(ok=ok,
                     condition_id=intent.get('cond') or intent.get('condition_id'),
                     asset_id=str(intent.get('token') or intent.get('asset_id') or ''),
@@ -581,8 +934,26 @@ class LiveLedger:
                                            'transaction_hashes', default=()) or ()),
                     code=_text(_g(response, 'code', default='')) or None,
                     message=_text(_g(response, 'message', default='')) or None,
+                    provenance='exchange_order_response',
                     inflight_id=(str(inflight_id) if inflight_id else
                                  intent.get('inflight_id')))
+        if queue_position is not None:
+            data['queue_position'] = queue_position
+        receipt_response = dict(
+            ok=ok, order_id=data.get('order_id'), status=data.get('status'),
+            trade_ids=data.get('trade_ids'), tx_hashes=data.get('tx_hashes'),
+            code=data.get('code'), message=data.get('message'))
+        if queue_position is not None:
+            receipt_response['queue_position'] = queue_position
+        receipt_payload = dict(
+            request=dict(
+                asset_id=data['asset_id'], condition_id=data['condition_id'],
+                side=data['side'], price=data['price'], size=data['size'],
+                inflight_id=data.get('inflight_id')),
+            response=receipt_response,
+        )
+        data['account_receipt'] = make_account_receipt(
+            'order_submit', self.wallet, receipt_payload)
         kind = 'order_accepted' if ok else 'order_rejected'
         key = (('order', str(data['order_id'])) if ok and data['order_id']
                else ('rejected', cycle, data['asset_id'], data['price'],
@@ -617,7 +988,13 @@ class LiveLedger:
         ids = [str(x) for x in (order_ids or ())]
         data = dict(order_ids=ids,
                     canceled=[str(x) for x in (canceled or ())],
-                    not_canceled=_jsonable(failed or {}))
+                    not_canceled=_jsonable(failed or {}),
+                    provenance='exchange_cancel_response')
+        receipt_payload = dict(
+            order_ids=list(ids), canceled=list(data['canceled']),
+            not_canceled=dict(data['not_canceled']))
+        data['account_receipt'] = make_account_receipt(
+            'cancel_orders', self.wallet, receipt_payload)
         return self.append('cancel_result', data, cycle=cycle,
                            key=('cancel_result', cycle, tuple(ids),
                                 tuple(data['canceled'])))
@@ -648,15 +1025,46 @@ class LiveLedger:
             collateral_usd=(None if collateral_usd is None
                             else _number(collateral_usd)),
             open_orders=[normalize_order(row) for row in (open_orders or ())],
+            provenance='account_snapshot',
         )
+        receipt_payload = dict(
+            positions=data['positions'], open_orders=data['open_orders'],
+            balance=data['balance'], collateral_usd=data['collateral_usd'])
+        data['account_receipt'] = make_account_receipt(
+            'account_snapshot', self.wallet, receipt_payload)
         return self.append('position_snapshot', data, cycle=cycle,
                            key=('position_snapshot', self.run_id, cycle, phase))
+
+    def record_activity_snapshot(self, rows, *, cycle=None, phase='audit',
+                                 account=None):
+        """Persist one complete account-activity page with a receipt."""
+        account = _text(account or self.wallet, '').strip()
+        if not account:
+            raise ValueError('activity snapshot requires an account')
+        activities = [normalize_activity(row) for row in (rows or ())]
+        data = dict(
+            phase=phase,
+            rows=activities,
+            activity_count=len(activities),
+            provenance='account_activity',
+        )
+        data['account_receipt'] = make_account_receipt(
+            'account_activity', account, dict(rows=activities))
+        return self.append(
+            'activity_snapshot', data, cycle=cycle,
+            key=('activity_snapshot', self.run_id, cycle, phase))
 
     def record_transaction(self, kind, *, condition_id=None, tx_hash=None,
                            amount=None, cycle=None, error=None, extra=None):
         data = dict(condition_id=condition_id, tx_hash=tx_hash,
                     amount=None if amount is None else _number(amount),
-                    error=error, extra=_jsonable(extra or {}))
+                    error=error, extra=_jsonable(extra or {}),
+                    provenance=('account_activity' if tx_hash else 'local'))
+        if tx_hash:
+            data['account_receipt'] = make_account_receipt(
+                'account_activity', self.wallet,
+                dict(kind=kind, condition_id=condition_id, tx_hash=tx_hash,
+                     amount=data['amount'], extra=data['extra']))
         key = None
         if tx_hash:
             key = ('tx', kind, str(tx_hash), condition_id or '')
@@ -664,6 +1072,26 @@ class LiveLedger:
             key = ('tx_error', kind, cycle, condition_id or '',
                    str(error)[:200])
         return self.append(kind, data, key=key, cycle=cycle)
+
+    def record_rebate(self, amount, *, tx_hash, cycle=None, extra=None):
+        """Record an account-activity rebate with durable provenance."""
+        if not tx_hash:
+            raise ValueError('rebate requires an account activity tx hash')
+        value = _number(amount, None)
+        if value is None or value < 0:
+            raise ValueError('rebate amount is invalid')
+        data = dict(
+            amount=value,
+            tx_hash=str(tx_hash),
+            provenance='account_activity',
+            extra=_jsonable(extra or {}),
+        )
+        data['account_receipt'] = make_account_receipt(
+            'account_activity', self.wallet,
+            dict(amount=value, tx_hash=str(tx_hash), extra=data['extra']))
+        return self.append(
+            'rebate_confirmed', data, cycle=cycle,
+            key=('rebate', str(tx_hash), value))
 
     def record_settlement(self, condition_id, cost, payout, positions,
                           *, cycle=None, row_accounting=None):
@@ -1352,7 +1780,8 @@ def reconcile_pending_transactions(ledger, activities, *, cycle=None):
 
 
 def audit_live(ledger, *, positions, trades, open_orders=None, activities=None,
-               managed_tokens=None, start_ts=None, recover_pending=False):
+               managed_tokens=None, start_ts=None, recover_pending=False,
+               strict=False):
     """Compare append-only evidence with wallet endpoints.
 
     ``errors`` block live placement.  Warnings are useful but can be caused by
@@ -1360,10 +1789,34 @@ def audit_live(ledger, *, positions, trades, open_orders=None, activities=None,
     an account list).  All comparisons are on normalized fields, never marks.
     """
     errors, warnings = [], []
+    position_rows = list(positions or ())
+    if strict:
+        if positions is None:
+            errors.append('wallet positions are unavailable')
+        if trades is None:
+            errors.append('wallet trades are unavailable')
+        if open_orders is None:
+            errors.append('open orders are unavailable')
+        if activities is None:
+            errors.append('wallet activity is unavailable')
+        checked = []
+        for index, row in enumerate(position_rows, 1):
+            try:
+                validate_position_row(row)
+                checked.append(row)
+            except (TypeError, ValueError) as exc:
+                errors.append(f'wallet position row {index}: {exc}')
+        position_rows = checked
     fills = {}
     protected_keys = set()
     for event in ledger.events('fill_confirmed'):
         data = event.get('data') or {}
+        if strict and _text(data.get('status')).upper() != 'CONFIRMED':
+            errors.append('ledger fill has no CONFIRMED account status: '
+                          f"{data.get('trade_id') or '?'}")
+        if strict and _text(data.get('provenance')) != 'account_trade':
+            errors.append('ledger fill has no account provenance: '
+                          f"{data.get('trade_id') or '?'}")
         key = data.get('trade_key')
         if isinstance(key, list):
             fills[tuple(key)] = data
@@ -1373,6 +1826,13 @@ def audit_live(ledger, *, positions, trades, open_orders=None, activities=None,
         if isinstance(key, list) and data.get('result') in (0, 1):
             protected_keys.add(tuple(key))
     latest_snapshot = ledger.latest('position_snapshot')
+    if latest_snapshot:
+        snapshot_data = latest_snapshot.get('data') or {}
+        if not (isinstance(snapshot_data.get('positions'), list)
+                and snapshot_data.get('provenance') == 'account_snapshot'):
+            if strict:
+                errors.append('ledger position snapshot is malformed or has no account provenance')
+            latest_snapshot = None
     ledger_events = ledger.events()
     snapshot_idx = None
     if latest_snapshot:
@@ -1389,8 +1849,18 @@ def audit_live(ledger, *, positions, trades, open_orders=None, activities=None,
                       'positions or orders; exposure cannot be attributed')
 
     trade_rows = []
-    for row in (trades or ()):
+    for index, row in enumerate(trades or (), 1):
+        if strict:
+            try:
+                validate_trade_row(row)
+            except (TypeError, ValueError) as exc:
+                errors.append(f'wallet trade row {index}: {exc}')
+                continue
         normalized = normalize_trade(row)
+        if strict and normalized.get('status') is None:
+            errors.append(
+                f"wallet trade has no status: {normalized.get('trade_id') or '?'}")
+            continue
         if normalized.get('status') == 'FAILED':
             # FAILED is terminal and never creates a position.  Maker rows
             # may omit maker_orders, so do not require own-slice attribution
@@ -1406,7 +1876,7 @@ def audit_live(ledger, *, positions, trades, open_orders=None, activities=None,
     trade_by_key = {tuple(row['trade_key']): row for row in trade_rows}
     confirmed_on_wallet = {
         tuple(row['trade_key']) for row in trade_rows
-        if row['status'] in (None, 'CONFIRMED')
+        if row['status'] == 'CONFIRMED'
         and row['matched_at'] >= first_ts - 1e-6
         and bool(managed) and str(row['asset_id']) in managed
     }
@@ -1418,7 +1888,7 @@ def audit_live(ledger, *, positions, trades, open_orders=None, activities=None,
         errors.append('ledger fill not present in wallet trade history: '
                       f'{key[1] if len(key) > 1 else key}')
     for key in sorted(set(fills) & set(trade_by_key)):
-        if trade_by_key[key]['status'] not in (None, 'CONFIRMED'):
+        if trade_by_key[key]['status'] != 'CONFIRMED':
             errors.append('ledger booked a non-confirmed trade: '
                           f"{trade_by_key[key]['status']} {key[1]}")
         else:
@@ -1450,13 +1920,19 @@ def audit_live(ledger, *, positions, trades, open_orders=None, activities=None,
         errors.append('ledger fill has no successful protective cancel: '
                       f'{key[1] if len(key) > 1 else key}')
 
-    current = _size_map(positions)
+    current = _size_map(position_rows)
     if latest_snapshot:
         snap_positions = ((latest_snapshot.get('data') or {})
                           .get('positions') or [])
         snap = {}
         snap_meta = {}
-        for row in snap_positions:
+        for index, row in enumerate(snap_positions, 1):
+            if strict:
+                try:
+                    validate_position_row(row)
+                except (TypeError, ValueError) as exc:
+                    errors.append(f'ledger position snapshot row {index}: {exc}')
+                    continue
             asset = _text(row.get('asset_id'), '')
             if asset:
                 snap[asset] = snap.get(asset, 0.0) + _number(row.get('size'))
@@ -1507,10 +1983,20 @@ def audit_live(ledger, *, positions, trades, open_orders=None, activities=None,
                     warnings.append(message + ' (explained by terminal event)')
                 else:
                     errors.append(message)
+    elif strict:
+        errors.append('ledger has no position snapshot')
     else:
         warnings.append('ledger has no position snapshot yet')
 
-    order_rows = [normalize_order(row) for row in (open_orders or ())]
+    order_rows = []
+    for index, row in enumerate(open_orders or (), 1):
+        if strict:
+            try:
+                validate_order_row(row)
+            except (TypeError, ValueError) as exc:
+                errors.append(f'wallet open-order row {index}: {exc}')
+                continue
+        order_rows.append(normalize_order(row))
     ledger_orders = set()
     for event in ledger.events('order_accepted'):
         oid = (event.get('data') or {}).get('order_id')
@@ -1526,7 +2012,22 @@ def audit_live(ledger, *, positions, trades, open_orders=None, activities=None,
 
     if activities is not None:
         activities = list(activities)
-    activity_rows = [normalize_activity(row) for row in (activities or ())]
+    activity_rows = []
+    for index, row in enumerate(activities or (), 1):
+        if strict:
+            try:
+                validate_activity_row(row)
+            except (TypeError, ValueError) as exc:
+                errors.append(f'wallet activity row {index}: {exc}')
+                continue
+        normalized_activity = normalize_activity(row)
+        if strict and ledger.wallet and normalized_activity.get('wallet'):
+            if (str(normalized_activity['wallet']).lower()
+                    != str(ledger.wallet).lower()):
+                errors.append(
+                    f'wallet activity row {index}: account identity mismatch')
+                continue
+        activity_rows.append(normalized_activity)
     activity_txs = {row['tx_hash'] for row in activity_rows if row['tx_hash']}
     known_conditions = set()
     ledger_txs = set()

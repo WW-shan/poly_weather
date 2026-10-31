@@ -1,0 +1,24 @@
+{
+ "deadline_utc": "2026-11-29T13:02:11Z",
+ "dry_run": "data/research/target_replication_2026-10-30/P2_DRY_RUN.json",
+ "dry_run_sha256": "bd389bae13e14573e81bc6aa1cb9c1812f6883995d475a7f7b14fe8b1ce6c3f9",
+ "first_heartbeat": "[21:02:11] cycle 1: prints 0 fills 0 merged 0.0sets quotes 0 quote_notional 0 cash 0.00 realized 0.00 inv 0.00 inv_sz 0.0 eq_mkt 0.00 eq_wx 0.00 eq_last_mid 0.00 eq_cost 0.00 book_cov 1.0000 shares 0.0 settled 0",
+ "generation_started_epoch": 1793365331,
+ "live_orders_submitted": 0,
+ "name": "shadow_target_like_q8090_low5070_v1",
+ "notes": [
+  "Paper/shadow only; no credential or order path was touched.",
+  "Research PASS cannot override production NO-GO or 3.83c gate."
+ ],
+ "pid_at_start": 3053,
+ "prereg": "data/research/target_replication_2026-10-30/P2_PREREG.json",
+ "prereg_sha256": "8f76ff26a04d618b14276c840a8fe21c67b5229c6e58479f0bf15f7f10f77b89",
+ "started_epoch": 1793365331.0,
+ "started_local": "2026-10-30T21:02:11+08:00",
+ "started_utc": "2026-10-30T13:02:11Z",
+ "state_config_version": 2,
+ "state_dir": "data/shadow_target_like_q8090_low5070_v1/state.json",
+ "state_sha256_at_start": "5af1861c987a5fad259510ecbdb7e4e01de0be20950061f2fc40cdf830cc828e",
+ "status": "RUNNING_RESEARCH_ONLY",
+ "supervisor": "com.polyweather.watchdog"
+}

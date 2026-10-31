@@ -1,83 +1,439 @@
 #!/usr/bin/env python3
 """Fetch one contiguous window of the target wallet's activity.
 
-Example (the local SOCKS proxy is required because direct Polymarket is blocked):
-  ALL_PROXY=socks5h://127.0.0.1:10808 \
-    python3 scripts/fetch_activity_window.py \
-    --end 2026-10-20T12:00:00Z --hours 24 --out data/activity_windows/2026-10-20_24h.jsonl
+Pagination uses a fixed inclusive end timestamp plus a row offset.  The fixed
+end prevents newly arriving activity from shifting the result set, and the
+offset keeps multiple fills at the same timestamp from being skipped.
 """
 import argparse
 import datetime as dt
+import fcntl
+import hashlib
 import json
 import os
 import subprocess
+import tempfile
 import time
 
 USER = '0x496f76bd5cf4c2819c710ae90ed1c84b2dc6fa5d'
 BASE = ('https://data-api.polymarket.com/activity?user=' + USER +
-        '&limit=500&end=')
+        '&limit=500')
+SORT_BY = 'TIMESTAMP'
+SORT_DIRECTION = 'DESC'
 PROXY = os.environ.get('PM_PROXY', 'socks5h://127.0.0.1:10808')
+PAGE_LIMIT = 500
+DEFAULT_PAGES = 100
+EMPTY_CONFIRMATIONS = 3
+PAGE_RETRIES = 4
+KIND = 'activity_window'
+RECEIPT_SCHEMA_VERSION = 5
 
 
-def fetch(end, tries=4):
+def fetch(end, offset=0, tries=4):
     last = None
+    url = (f'{BASE}&end={int(end)}&offset={int(offset)}'
+           f'&sortBy={SORT_BY}&sortDirection={SORT_DIRECTION}')
     for attempt in range(tries):
-        p = subprocess.run(['curl', '-sS', '--max-time', '30', '-x', PROXY,
-                            BASE + str(end)],
-                           capture_output=True, text=True)
-        if p.returncode == 0 and p.stdout.strip():
+        proc = subprocess.run(
+            ['curl', '-sS', '--max-time', '30', '-x', PROXY,
+             '--write-out', '\n%{http_code}', url],
+            capture_output=True, text=True)
+        body, sep, status = proc.stdout.rpartition('\n')
+        if (proc.returncode == 0 and sep and status.strip().isdigit()
+                and 200 <= int(status.strip()) < 300):
             try:
-                rows = json.loads(p.stdout)
+                rows = json.loads(body)
+            except Exception as exc:
+                last = str(exc)
+            else:
                 if isinstance(rows, list):
                     return rows
                 last = rows
-            except Exception as exc:
-                last = str(exc)
         else:
-            last = p.stderr.strip()
+            last = (proc.stderr.strip() or
+                    f'curl rc={proc.returncode} http={status.strip() or None}')
         time.sleep(1 + attempt)
-    raise RuntimeError(f'fetch {end} failed: {last}')
+    raise RuntimeError(f'fetch {url} failed: {last}')
 
+
+def _key(row):
+    return (row.get('transactionHash'), row.get('timestamp'), row.get('type'),
+            row.get('asset'), row.get('side'), row.get('outcome'),
+            row.get('size'), row.get('price'), row.get('usdcSize'))
+
+
+def _batch_error(batch):
+    if len(batch) > PAGE_LIMIT:
+        return f'page returned {len(batch)} rows > limit {PAGE_LIMIT}'
+    return None
+
+
+def _read_page(end, offset, fetch_fn, sleep_fn, tries, empty_confirmations):
+    """Read one logical page and account for every request made."""
+    empty_confirmations = int(empty_confirmations)
+    if empty_confirmations <= 0:
+        raise ValueError('empty_confirmations must be positive')
+    last_error = None
+    requests = 0
+    empty_responses = 0
+    for _attempt in range(PAGE_RETRIES):
+        try:
+            batch = fetch_fn(end, offset, tries=tries)
+        except Exception as exc:
+            requests += 1
+            last_error = f'{type(exc).__name__}: {exc}'
+            sleep_fn(0.2)
+            continue
+        requests += 1
+        if not isinstance(batch, list):
+            last_error = 'response was not a list'
+            sleep_fn(0.2)
+            continue
+        error = _batch_error(batch)
+        if error:
+            return None, error, requests, requests, empty_responses
+        if batch:
+            return batch, None, requests, requests - 1, empty_responses
+
+        empty_responses += 1
+        confirmed = True
+        for _confirm in range(empty_confirmations - 1):
+            sleep_fn(0.2)
+            try:
+                probe = fetch_fn(end, offset, tries=tries)
+            except Exception as exc:
+                requests += 1
+                last_error = f'{type(exc).__name__}: {exc}'
+                confirmed = False
+                break
+            requests += 1
+            if not isinstance(probe, list):
+                last_error = 'empty confirmation was not a list'
+                confirmed = False
+                break
+            error = _batch_error(probe)
+            if error:
+                return None, error, requests, requests, empty_responses
+            if probe:
+                return probe, None, requests, requests - 1, empty_responses
+            empty_responses += 1
+        if confirmed:
+            return [], None, requests, requests - 1, empty_responses
+    return None, last_error or 'page unavailable', requests, requests, empty_responses
+
+
+
+def _stage_bytes(path, payload):
+    directory = os.path.dirname(os.path.abspath(path))
+    os.makedirs(directory, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(prefix='.' + os.path.basename(path) + '.',
+                              dir=directory)
+    with os.fdopen(fd, 'wb') as fh:
+        fh.write(payload)
+        fh.flush()
+        os.fsync(fh.fileno())
+    return tmp
+
+
+def _atomic_write_bytes(path, payload):
+    tmp = _stage_bytes(path, payload)
+    try:
+        os.replace(tmp, path)
+        tmp = None
+    finally:
+        if tmp and os.path.exists(tmp):
+            os.unlink(tmp)
+
+
+def _jsonl_bytes(rows):
+    return ''.join(json.dumps(row, separators=(',', ':')) + '\n'
+                   for row in rows).encode('utf-8')
+
+
+def publish_output(out, receipt_path, rows, receipt, complete):
+    """Publish activity data and receipt under one writer lock.
+
+    The receipt is the commit marker and is replaced after data.  Canonical
+    publication requires both a complete result and a receipt path; otherwise
+    both files use ``.partial`` names and the previous canonical pair is kept.
+    """
+    canonical = bool(complete and receipt_path)
+    data_path = out if canonical else out + '.partial'
+    receipt_target = (receipt_path if canonical else
+                      (receipt_path + '.partial' if receipt_path else None))
+    payload = _jsonl_bytes(rows)
+    updated = dict(receipt)
+    updated['data_path'] = os.path.basename(data_path)
+    updated['data_sha256'] = hashlib.sha256(payload).hexdigest()
+    updated['published'] = canonical
+    receipt_payload = None
+    if receipt_target:
+        receipt_payload = (
+            json.dumps(updated, indent=1, sort_keys=True) + '\n').encode('utf-8')
+
+    lock_path = out + '.publish.lock'
+    os.makedirs(os.path.dirname(os.path.abspath(lock_path)), exist_ok=True)
+    with open(lock_path, 'a+') as lock:
+        fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
+        data_tmp = receipt_tmp = None
+        try:
+            data_tmp = _stage_bytes(data_path, payload)
+            if receipt_target:
+                receipt_tmp = _stage_bytes(receipt_target, receipt_payload)
+            os.replace(data_tmp, data_path)
+            data_tmp = None
+            if receipt_target:
+                os.replace(receipt_tmp, receipt_target)
+                receipt_tmp = None
+        finally:
+            for tmp in (data_tmp, receipt_tmp):
+                if tmp and os.path.exists(tmp):
+                    os.unlink(tmp)
+    return data_path, updated
+
+
+def fetch_window(end, floor, pages, out, receipt_path=None, fetch_fn=None,
+                 sleep_fn=None, empty_confirmations=EMPTY_CONFIRMATIONS):
+    """Fetch one window with ordered, confirmation-backed terminal proof."""
+    fetch_fn = fetch_fn or fetch
+    sleep_fn = sleep_fn or time.sleep
+    end, floor, pages = int(end), int(floor), int(pages)
+    empty_confirmations = int(empty_confirmations)
+    if end <= floor:
+        raise ValueError('end must be greater than floor')
+    if pages <= 0 or PAGE_RETRIES <= 0 or PAGE_LIMIT <= 0:
+        raise ValueError('pages, PAGE_RETRIES, and PAGE_LIMIT must be positive')
+    if empty_confirmations <= 0:
+        raise ValueError('empty_confirmations must be positive')
+
+    rows = []
+    page_offsets = []
+    page_sizes = []
+    page_timestamps = []
+    page_row_keys = []
+    offset_evidence = []
+    page_first_ts = []
+    page_last_ts = []
+    seen_keys = set()
+    cross_page_duplicate_count = 0
+    errors = []
+    reached_floor = False
+    floor_boundary_exhausted = False
+    floor_probe_required = False
+    terminal_empty_confirmed = False
+    oldest_seen_ts = None
+    floor_rows = 0
+    cap_hit = False
+    offset = 0
+    logical_pages = 0
+    pages_fetched = 0
+    retry_requests = 0
+    terminal_confirmations = 0
+    empty_responses = 0
+    short_page_continued_count = 0
+    page_timestamps_descending = True
+    global_timestamps_descending = True
+    previous_page_last_ts = None
+    next_offset = 0
+    next_offset_size = 0
+    next_offset_empty_confirmations = 0
+    next_offset_first_ts = None
+    next_offset_last_ts = None
+    next_offset_proof = None
+
+    for page_index in range(pages):
+        batch, error, requests, retries, page_empty_responses = _read_page(
+            end, offset, fetch_fn, sleep_fn, PAGE_RETRIES, empty_confirmations)
+        pages_fetched += requests
+        retry_requests += retries
+        empty_responses += page_empty_responses
+        offset_evidence.append(dict(
+            offset=offset,
+            size=len(batch) if isinstance(batch, list) else 0,
+            requests=requests,
+            retries=retries,
+            empty_responses=page_empty_responses,
+            terminal_confirmation=bool(
+                not error and isinstance(batch, list) and not batch),
+        ))
+        if error:
+            errors.append(f'offset {offset}: {error}')
+            next_offset = offset
+            break
+        logical_pages += 1
+        if not batch:
+            terminal_empty_confirmed = True
+            terminal_confirmations = page_empty_responses
+            reached_floor = True
+            floor_boundary_exhausted = True
+            next_offset = offset
+            next_offset_size = 0
+            next_offset_empty_confirmations = page_empty_responses
+            next_offset_first_ts = None
+            next_offset_last_ts = None
+            next_offset_proof = 'empty_confirmed'
+            break
+
+        page_offsets.append(offset)
+        page_sizes.append(len(batch))
+        try:
+            timestamps = [int(row['timestamp']) for row in batch]
+        except (KeyError, TypeError, ValueError, OverflowError) as exc:
+            errors.append(f'invalid batch timestamp at offset {offset}: {exc}')
+            next_offset = offset
+            break
+        if any(ts > end for ts in timestamps):
+            errors.append(f'batch at offset {offset} contains timestamp after end')
+            next_offset = offset
+            break
+        page_timestamps.append(timestamps)
+        page_row_keys.append([list(_key(row)) for row in batch])
+        page_first_ts.append(timestamps[0])
+        page_last_ts.append(timestamps[-1])
+
+        within_page_descending = all(
+            timestamps[i] >= timestamps[i + 1]
+            for i in range(len(timestamps) - 1))
+        if not within_page_descending:
+            page_timestamps_descending = False
+            errors.append(
+                f'batch at offset {offset} timestamps are not descending')
+        if (previous_page_last_ts is not None and
+                previous_page_last_ts < timestamps[0]):
+            global_timestamps_descending = False
+            errors.append(
+                f'page at offset {offset} is newer than the previous page tail')
+        previous_page_last_ts = timestamps[-1]
+
+        page_keys = [_key(row) for row in batch]
+        page_key_set = set(page_keys)
+        overlap = page_key_set & seen_keys
+        if overlap:
+            cross_page_duplicate_count += sum(
+                1 for key in page_keys if key in seen_keys)
+            errors.append(f'cross-page duplicate activity at offset {offset}')
+        seen_keys.update(page_key_set)
+        rows.extend(batch)
+        floor_rows += sum(1 for ts in timestamps if ts == floor)
+        oldest = min(timestamps)
+        oldest_seen_ts = (oldest if oldest_seen_ts is None
+                          else min(oldest_seen_ts, oldest))
+        offset += len(batch)
+        next_offset = offset
+
+        if oldest < floor:
+            reached_floor = True
+            if floor_probe_required:
+                if any(ts >= floor for ts in timestamps):
+                    errors.append(
+                        f'boundary probe at offset {offset} contains window rows')
+                else:
+                    floor_boundary_exhausted = True
+                    next_offset = page_offsets[-1]
+                    next_offset_size = len(batch)
+                    next_offset_empty_confirmations = 0
+                    next_offset_first_ts = timestamps[0]
+                    next_offset_last_ts = timestamps[-1]
+                    next_offset_proof = 'below_floor'
+                    break
+            else:
+                floor_probe_required = True
+        elif floor_probe_required:
+            errors.append(
+                f'boundary probe at offset {offset} contains window rows')
+        if oldest <= floor:
+            reached_floor = True
+        if len(batch) < PAGE_LIMIT:
+            # A short page is not a terminal proof.  Continue at the fixed
+            # next offset until emptiness or a strictly below-floor row.
+            short_page_continued_count += 1
+
+        if page_index + 1 >= pages:
+            cap_hit = True
+    else:
+        cap_hit = True
+
+    filtered = [row for row in rows if floor <= int(row['timestamp']) <= end]
+    filtered.sort(key=lambda row: int(row['timestamp']))
+    row_count = len(filtered)
+    empty_view = bool(
+        row_count == 0 and floor_boundary_exhausted and not cap_hit and not errors)
+    oldest_ts = min((int(row['timestamp']) for row in filtered), default=None)
+    newest_ts = max((int(row['timestamp']) for row in filtered), default=None)
+    complete = bool(
+        next_offset_proof is not None and floor_boundary_exhausted and
+        not cap_hit and not errors and cross_page_duplicate_count == 0 and
+        page_timestamps_descending and global_timestamps_descending)
+
+    receipt = dict(
+        schema_version=RECEIPT_SCHEMA_VERSION,
+        kind=KIND,
+        end=end,
+        floor=floor,
+        sort_by=SORT_BY,
+        sort_direction=SORT_DIRECTION,
+        page_limit=PAGE_LIMIT,
+        page_retries=PAGE_RETRIES,
+        empty_confirmations=empty_confirmations,
+        pages_requested=pages,
+        pages_fetched=pages_fetched,
+        logical_pages=logical_pages,
+        retry_requests=retry_requests,
+        terminal_confirmations=terminal_confirmations,
+        empty_responses=empty_responses,
+        page_offsets=page_offsets,
+        page_sizes=page_sizes,
+        page_timestamps=page_timestamps,
+        page_row_keys=page_row_keys,
+        page_first_ts=page_first_ts,
+        page_last_ts=page_last_ts,
+        rows_fetched=sum(page_sizes),
+        row_count=row_count,
+        oldest_seen_ts=oldest_seen_ts,
+        oldest_ts=oldest_ts,
+        newest_ts=newest_ts,
+        reached_floor=reached_floor,
+        floor_rows=floor_rows,
+        floor_boundary_exhausted=floor_boundary_exhausted,
+        short_page_terminal=False,
+        short_page_continued_count=short_page_continued_count,
+        terminal_empty_confirmed=terminal_empty_confirmed,
+        next_offset=next_offset,
+        next_offset_size=next_offset_size,
+        next_offset_empty_confirmations=next_offset_empty_confirmations,
+        next_offset_first_ts=next_offset_first_ts,
+        next_offset_last_ts=next_offset_last_ts,
+        next_offset_proof=next_offset_proof,
+        offset_evidence=offset_evidence,
+        page_timestamps_descending=page_timestamps_descending,
+        global_timestamps_descending=global_timestamps_descending,
+        empty_view=empty_view,
+        cap_hit=cap_hit,
+        cross_page_duplicate_count=cross_page_duplicate_count,
+        errors=errors,
+        complete=complete,
+    )
+    _data_path, receipt = publish_output(
+        out, receipt_path, filtered, receipt, complete)
+    return receipt
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--end', required=True, help='ISO UTC end, inclusive')
     ap.add_argument('--hours', type=float, default=24.0)
     ap.add_argument('--out', required=True)
-    ap.add_argument('--pages', type=int, default=80)
+    ap.add_argument('--receipt', default=None,
+                    help='machine-readable pagination completeness receipt')
+    ap.add_argument('--pages', type=int, default=DEFAULT_PAGES)
     a = ap.parse_args()
     end = int(dt.datetime.strptime(a.end, '%Y-%m-%dT%H:%M:%SZ').replace(
         tzinfo=dt.timezone.utc).timestamp())
     floor = end - int(a.hours * 3600)
-    os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
-    seen, rows = set(), []
-    cur = end
-    for page in range(a.pages):
-        batch = fetch(cur)
-        if not batch:
-            break
-        for r in batch:
-            k = (r.get('transactionHash'), r.get('timestamp'), r.get('type'),
-                 r.get('asset'), r.get('size'), r.get('price'))
-            if k in seen:
-                continue
-            seen.add(k)
-            rows.append(r)
-        oldest = min(int(r['timestamp']) for r in batch)
-        print(f'{page + 1}: {len(batch)} rows; oldest={oldest} '
-              f'({(end - oldest) / 3600:.2f}h back)', flush=True)
-        if oldest <= floor:
-            break
-        cur = oldest - 1 if oldest >= cur else oldest
-        if len(batch) < 500:
-            break
-        time.sleep(0.12)
-    rows = [r for r in rows if floor <= int(r['timestamp']) <= end]
-    rows.sort(key=lambda r: r['timestamp'])
-    with open(a.out, 'w') as fh:
-        for r in rows:
-            fh.write(json.dumps(r, separators=(',', ':')) + '\n')
-    print(f'wrote {len(rows)} rows to {a.out}', flush=True)
+    receipt = fetch_window(end, floor, a.pages, a.out, a.receipt)
+    if not receipt['published']:
+        print(f'INCOMPLETE activity window: {receipt}', flush=True)
+        raise SystemExit(2)
+    print(f"wrote {receipt['row_count']} rows to {a.out}", flush=True)
 
 
 if __name__ == '__main__':

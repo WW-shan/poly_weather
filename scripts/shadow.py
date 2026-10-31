@@ -21,7 +21,7 @@ Honest limitations (documented): queue position at our price is ignored
 (assume fill), and our replacement cadence (one cycle) differs from a real
 desk's re-quoting behaviour.
 """
-import sys, os, json, re, time, glob, argparse, signal, random, math, shutil
+import sys, os, json, re, time, glob, argparse, signal, random, math, shutil, hashlib
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from quote_engine import quote_bucket
 from weather import WDIR as WDIR_
@@ -30,6 +30,7 @@ import book_tape
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.chdir(ROOT)
+QUOTE_AUDIT_GENESIS_SHA256 = hashlib.sha256(b'').hexdigest()
 SHADOW = 'data/shadow'
 os.makedirs(SHADOW, exist_ok=True)
 _STATE_LOCK = None
@@ -273,6 +274,7 @@ def is_threshold_slug(slug):
 
 
 EVENT_RE = re.compile(r'^(.*?-on-[a-z]+-\d+-\d{4})')
+CITY_RE = re.compile(r'temperature-in-([a-z0-9-]+?)-on-')
 
 
 def event_key(slug):
@@ -286,6 +288,83 @@ def condition_event(cond, books=None, positions=None, books_last=None):
     b = ((books or {}).get(cond) or (books_last or {}).get(cond) or {})
     slug = b.get('slug') or ((positions or {}).get(cond) or {}).get('slug')
     return event_key(slug) if slug else cond
+
+
+def event_market_meta(st, cond, pos=None, book=None):
+    """Immutable market metadata embedded in every new ledger event."""
+    pos = pos if isinstance(pos, dict) else ((st.get('positions') or {}).get(cond) or {})
+    book = (book if isinstance(book, dict)
+            else ((st.get('_books_last') or {}).get(cond) or {}))
+    meta = {}
+    slug = pos.get('slug') or book.get('slug')
+    end = pos.get('end') or book.get('end') or (st.get('_end') or {}).get(cond)
+    if slug:
+        meta['slug'] = slug
+    if end:
+        meta['end'] = end
+    return meta
+
+
+def condition_city(cond, books=None, positions=None, books_last=None):
+    """City key for a condition, using the same fallbacks as event grouping."""
+    b = ((books or {}).get(cond) or (books_last or {}).get(cond) or {})
+    slug = b.get('slug') or ((positions or {}).get(cond) or {}).get('slug')
+    m = CITY_RE.search(slug or '')
+    return m.group(1) if m else cond
+
+
+def _cap_rows_by_group(rows, positions, group_for, max_cost, group_name,
+                       min_size=5.0, size_decimals=2):
+    rows = list(rows or ())
+    if max_cost is None:
+        return rows, []
+    costs = {}
+    for cond, pos in (positions or {}).items():
+        group = group_for(cond)
+        costs[group] = costs.get(group, 0.0) + \
+            float(pos.get('yes_cost', 0.0)) + float(pos.get('no_cost', 0.0))
+
+    kept, trimmed = [], []
+    factor = 10 ** int(size_decimals)
+    for row in rows:
+        group = group_for(row['cond'])
+        try:
+            price = float(row.get('price'))
+            size = float(row.get('size'))
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise ValueError(f'invalid quote row price/size: {row!r}') from exc
+        if (not math.isfinite(price) or not 0.0 < price < 1.0
+                or not math.isfinite(size) or size <= 0):
+            raise ValueError(f'invalid quote row price/size: {row!r}')
+        room = max(0.0, float(max_cost) - costs.get(group, 0.0))
+        if size < float(min_size) - 1e-9:
+            trimmed.append(dict(row, **{group_name: group}, room=round(room, 6),
+                                reason='below_min_size'))
+            continue
+        cost = price * size
+        if cost <= room + 1e-9:
+            kept.append(row)
+            costs[group] = costs.get(group, 0.0) + cost
+            continue
+
+        fit = (math.floor((room / price if price > 1e-12 else 0.0)
+                          * factor + 1e-9) / factor)
+        if fit >= float(min_size) - 1e-9:
+            adjusted = dict(row)
+            adjusted['size'] = fit
+            ratio = fit / size if size > 1e-12 else 0.0
+            if row.get('sleeve_sizes'):
+                adjusted['sleeve_sizes'] = {
+                    str(k): float(v) * ratio
+                    for k, v in row['sleeve_sizes'].items()}
+            kept.append(adjusted)
+            costs[group] = costs.get(group, 0.0) + price * fit
+            trimmed.append(dict(row, **{group_name: group}, room=round(room, 6),
+                                kept_size=fit, reason='resized'))
+        else:
+            trimmed.append(dict(row, **{group_name: group}, room=round(room, 6),
+                                reason='dropped'))
+    return kept, trimmed
 
 
 def cap_rows_by_event(rows, positions, books, max_event, min_size=5.0,
@@ -302,19 +381,109 @@ def cap_rows_by_event(rows, positions, books, max_event, min_size=5.0,
     When a merged row is trimmed, ``sleeve_sizes`` is scaled by the same ratio so
     ownership still sums to the executable size.
     """
-    rows = list(rows or ())
-    if max_event is None:
-        return rows, []
-    costs = {}
-    for cond, pos in (positions or {}).items():
-        ev = condition_event(cond, books, positions, books_last)
-        costs[ev] = costs.get(ev, 0.0) + \
-            float(pos.get('yes_cost', 0.0)) + float(pos.get('no_cost', 0.0))
+    return _cap_rows_by_group(
+        rows, positions,
+        lambda cond: condition_event(cond, books, positions, books_last),
+        max_event, 'event', min_size=min_size, size_decimals=size_decimals)
 
-    kept, trimmed = [], []
+
+def cap_rows_by_city(rows, positions, books, max_city, min_size=5.0,
+                     books_last=None, size_decimals=2):
+    """Reserve an optional per-city exposure cap before quotes rest."""
+    return _cap_rows_by_group(
+        rows, positions,
+        lambda cond: condition_city(cond, books, positions, books_last),
+        max_city, 'city', min_size=min_size, size_decimals=size_decimals)
+
+
+def residual_cost(positions):
+    """Cost of the unmatched share on each condition, not the whole pair."""
+    total = 0.0
+    for pos in (positions or {}).values():
+        if not isinstance(pos, dict):
+            continue
+        try:
+            y = max(0.0, float(pos.get('yes') or 0.0))
+            n = max(0.0, float(pos.get('no') or 0.0))
+            yc = max(0.0, float(pos.get('yes_cost') or 0.0))
+            nc = max(0.0, float(pos.get('no_cost') or 0.0))
+        except (TypeError, ValueError, OverflowError):
+            continue
+        if not all(math.isfinite(v) for v in (y, n, yc, nc)):
+            continue
+        if y > n + 1e-12:
+            total += (y - n) * (yc / y if y > 1e-12 else 0.0)
+        elif n > y + 1e-12:
+            total += (n - y) * (nc / n if n > 1e-12 else 0.0)
+    return total
+
+
+def _add_leg(state, leg, price, size):
+    out = dict(state)
+    out['yes'] = float(state.get('yes') or 0.0)
+    out['no'] = float(state.get('no') or 0.0)
+    out['yes_cost'] = float(state.get('yes_cost') or 0.0)
+    out['no_cost'] = float(state.get('no_cost') or 0.0)
+    out[leg] += float(size)
+    out[leg + '_cost'] += float(size) * float(price)
+    return out
+
+
+def _residual_after(state, leg, price, size):
+    return residual_cost({'candidate': _add_leg(state, leg, price, size)})
+
+
+def _residual_fit(state_by_cond, cond, leg, price, size, max_residual):
+    """Largest executable size that keeps total unmatched cost under cap."""
+    base = dict(state_by_cond.get(cond) or {})
+    before_total = residual_cost(state_by_cond)
+    before_cond = _residual_after(base, leg, price, 0.0)
+    def allowed(qty):
+        after_total = before_total - before_cond + _residual_after(
+            base, leg, price, qty)
+        return after_total <= float(max_residual) + 1e-9
+    after_total = before_total - before_cond + _residual_after(
+        base, leg, price, size)
+    if allowed(size) or after_total < before_total - 1e-9:
+        return float(size), before_total
+    if not allowed(0.0):
+        return 0.0, before_total
+    lo, hi = 0.0, float(size)
+    for _ in range(40):
+        mid = (lo + hi) / 2.0
+        if allowed(mid):
+            lo = mid
+        else:
+            hi = mid
+    return math.floor(lo * 100.0 + 1e-9) / 100.0, before_total
+
+
+def cap_rows_by_residual(rows, positions, max_residual, min_size=5.0,
+                         size_decimals=2):
+    """Reserve the unmatched-leg hard cap before quotes are allowed to rest.
+
+    Held opposite legs make a completion row reduce residual; such rows pass.
+    Fresh same-side rows consume the remaining room and may be trimmed or
+    dropped below exchange minimum size.
+    """
+    rows = list(rows or ())
+    if max_residual is None:
+        return rows, []
     factor = 10 ** int(size_decimals)
+    state = {}
+    for cond, pos in (positions or {}).items():
+        if isinstance(pos, dict):
+            state[cond] = dict(
+                yes=float(pos.get('yes') or 0.0),
+                no=float(pos.get('no') or 0.0),
+                yes_cost=float(pos.get('yes_cost') or 0.0),
+                no_cost=float(pos.get('no_cost') or 0.0))
+    kept, trimmed = [], []
     for row in rows:
-        ev = condition_event(row['cond'], books, positions, books_last)
+        cond = row['cond']
+        leg = row.get('leg')
+        if leg not in ('yes', 'no'):
+            raise ValueError(f'invalid residual-cap quote leg: {row!r}')
         try:
             price = float(row.get('price'))
             size = float(row.get('size'))
@@ -323,19 +492,15 @@ def cap_rows_by_event(rows, positions, books, max_event, min_size=5.0,
         if (not math.isfinite(price) or not 0.0 < price < 1.0
                 or not math.isfinite(size) or size <= 0):
             raise ValueError(f'invalid quote row price/size: {row!r}')
-        room = max(0.0, float(max_event) - costs.get(ev, 0.0))
-        if size < float(min_size) - 1e-9:
-            trimmed.append(dict(row, event=ev, room=round(room, 6),
-                                reason='below_min_size'))
-            continue
-        cost = price * size
-        if size > 0 and cost <= room + 1e-9:
+        before = state.get(cond) or dict(yes=0.0, no=0.0,
+                                        yes_cost=0.0, no_cost=0.0)
+        fit, _b = _residual_fit(
+            state, cond, leg, price, size, max_residual)
+        if fit >= size - 1e-9:
             kept.append(row)
-            costs[ev] = costs.get(ev, 0.0) + cost
+            state[cond] = _add_leg(before, leg, price, size)
             continue
-
-        fit = (math.floor((room / price if price > 1e-12 else 0.0)
-                          * factor + 1e-9) / factor)
+        fit = math.floor(fit * factor + 1e-9) / factor
         if fit >= float(min_size) - 1e-9:
             adjusted = dict(row)
             adjusted['size'] = fit
@@ -345,11 +510,11 @@ def cap_rows_by_event(rows, positions, books, max_event, min_size=5.0,
                     str(k): float(v) * ratio
                     for k, v in row['sleeve_sizes'].items()}
             kept.append(adjusted)
-            costs[ev] = costs.get(ev, 0.0) + price * fit
-            trimmed.append(dict(row, event=ev, room=round(room, 6),
+            state[cond] = _add_leg(before, leg, price, fit)
+            trimmed.append(dict(row, residual_cap=float(max_residual),
                                 kept_size=fit, reason='resized'))
         else:
-            trimmed.append(dict(row, event=ev, room=round(room, 6),
+            trimmed.append(dict(row, residual_cap=float(max_residual),
                                 reason='dropped'))
     return kept, trimmed
 
@@ -523,6 +688,26 @@ def _validate_state(st):
             if (not isinstance(value, (int, float)) or isinstance(value, bool)
                     or not math.isfinite(float(value))):
                 raise ValueError('state interval has invalid t1')
+    audit = st.get('quote_audit')
+    if audit is not None:
+        if (not isinstance(audit, dict)
+                or isinstance(audit.get('version'), bool)
+                or not isinstance(audit.get('version'), int)
+                or audit.get('version') != 1):
+            raise ValueError('state.quote_audit is invalid')
+        for key in ('peak_quotes', 'cycles'):
+            value = audit.get(key)
+            if (isinstance(value, bool) or not isinstance(value, int)
+                    or value < 0):
+                raise ValueError(f'state.quote_audit.{key} is invalid')
+        for key in ('peak_quoted_cost', 'peak_open_exposure',
+                    'peak_residual_exposure', 'peak_city_cost',
+                    'peak_event_cost', 'first_ts', 'last_ts'):
+            value = audit.get(key)
+            if (isinstance(value, bool)
+                    or not isinstance(value, (int, float))
+                    or not math.isfinite(float(value)) or float(value) < 0):
+                raise ValueError(f'state.quote_audit.{key} is invalid')
 
 
 def _preserve_corrupt_state(path):
@@ -628,6 +813,100 @@ def close_open_intervals(st, now=None):
     return n
 
 def save_state(st):
+    positions = st.get('positions') or {}
+    intervals = st.get('intervals') or []
+    active = [iv for iv in intervals
+              if isinstance(iv, dict) and iv.get('t1') is None]
+    quoted_cost = sum(float(iv.get('price') or 0.0)
+                      * float(iv.get('remaining') or 0.0) for iv in active)
+    quoted_positions = {
+        cond: dict(pos) for cond, pos in positions.items()
+        if isinstance(pos, dict)}
+    for iv in active:
+        cond = iv.get('cond')
+        leg = iv.get('leg')
+        if not isinstance(cond, str) or leg not in ('yes', 'no'):
+            continue
+        pos = quoted_positions.setdefault(
+            cond, dict(yes=0.0, no=0.0, yes_cost=0.0, no_cost=0.0))
+        size = float(iv.get('remaining') or 0.0)
+        price = float(iv.get('price') or 0.0)
+        pos[leg] = float(pos.get(leg) or 0.0) + size
+        pos[leg + '_cost'] = float(pos.get(leg + '_cost') or 0.0) + size * price
+        book = ((st.get('_books_last') or {}).get(cond) or {})
+        if pos.get('slug') is None and book.get('slug'):
+            pos['slug'] = book['slug']
+    city_costs = {}
+    event_costs = {}
+    for cond, pos in quoted_positions.items():
+        cost = float(pos.get('yes_cost') or 0.0) + float(pos.get('no_cost') or 0.0)
+        slug = pos.get('slug') or ''
+        match = CITY_RE.search(slug)
+        city = match.group(1) if match else '?'
+        event = event_key(slug)
+        city_costs[city] = city_costs.get(city, 0.0) + cost
+        event_costs[event] = event_costs.get(event, 0.0) + cost
+    quoted_exposure = sum(
+        float(pos.get('yes_cost') or 0.0) + float(pos.get('no_cost') or 0.0)
+        for pos in quoted_positions.values())
+    last_ts = int(float(st.get('last_cycle_ts') or time.time()))
+    cycle = int(st.get('cycle') or 0)
+    audit = st.get('quote_audit')
+    if not isinstance(audit, dict):
+        audit = dict(version=1, first_ts=last_ts, last_ts=last_ts,
+                     cycles=0, peak_quotes=0, peak_quoted_cost=0.0,
+                     peak_open_exposure=0.0, peak_residual_exposure=0.0,
+                     peak_city_cost=0.0, peak_event_cost=0.0)
+    audit['version'] = 1
+    audit['first_ts'] = min(float(audit.get('first_ts', last_ts)), last_ts)
+    audit['last_ts'] = max(float(audit.get('last_ts', last_ts)), last_ts)
+    audit['cycles'] = max(int(audit.get('cycles') or 0), cycle)
+    active_conditions = {
+        iv.get('cond') for iv in active if isinstance(iv.get('cond'), str)}
+    audit['peak_quotes'] = max(
+        int(audit.get('peak_quotes') or 0), len(active_conditions))
+    audit['peak_quoted_cost'] = max(
+        float(audit.get('peak_quoted_cost') or 0.0), quoted_cost)
+    audit['peak_open_exposure'] = max(
+        float(audit.get('peak_open_exposure') or 0.0),
+        quoted_exposure)
+    audit['peak_residual_exposure'] = max(
+        float(audit.get('peak_residual_exposure') or 0.0),
+        residual_cost(quoted_positions))
+    audit['peak_city_cost'] = max(
+        float(audit.get('peak_city_cost') or 0.0),
+        max(city_costs.values(), default=0.0))
+    audit['peak_event_cost'] = max(
+        float(audit.get('peak_event_cost') or 0.0),
+        max(event_costs.values(), default=0.0))
+    audit_fields = dict(
+        version=1, cycle=cycle, peak_quotes=audit['peak_quotes'],
+        peak_quoted_cost=audit['peak_quoted_cost'],
+        peak_open_exposure=audit['peak_open_exposure'],
+        peak_residual_exposure=audit['peak_residual_exposure'],
+        peak_city_cost=audit['peak_city_cost'],
+        peak_event_cost=audit['peak_event_cost'])
+    prior_signature = audit.get('last_event_signature')
+    signature = json.dumps(audit_fields, sort_keys=True,
+                           separators=(',', ':'), allow_nan=False)
+    if signature != prior_signature:
+        event = dict(ev='quote_audit', ts=last_ts, **audit_fields)
+        event['prev_sha256'] = (audit.get('last_event_sha256')
+                                or QUOTE_AUDIT_GENESIS_SHA256)
+        raw_event = json.dumps(event, sort_keys=True, separators=(',', ':'),
+                               allow_nan=False).encode('utf-8')
+        event['record_sha256'] = hashlib.sha256(raw_event).hexdigest()
+        with open(quote_audit_path(), 'a', encoding='utf-8') as event_fh:
+            event_fh.write(json.dumps(
+                event, sort_keys=True, separators=(',', ':'),
+                allow_nan=False) + '\n')
+            event_fh.flush()
+            os.fsync(event_fh.fileno())
+        audit['last_event_signature'] = signature
+        audit['last_event_sha256'] = event['record_sha256']
+        audit['last_event_ts'] = last_ts
+        audit['last_event_cycle'] = cycle
+    st['quote_audit'] = audit
     st['recent_keys'] = [list(k) for k in
                          _recent_print_keys(st.get('recent_keys', []), 4000)]
     st['processed_prints'] = [list(k) for k in
@@ -644,6 +923,10 @@ def save_state(st):
 
 def events_path():
     return os.path.join(SHADOW, 'events.jsonl')
+
+
+def quote_audit_path():
+    return os.path.join(SHADOW, 'quote_audit.jsonl')
 
 
 def acquire_state_lock(path=None):
@@ -1064,6 +1347,10 @@ def process_prints(prints, st, events_fh, now):
     max_exposure = float(CFG.get('max_exposure', 1e9))
     max_event = (float(CFG['max_event_exposure'])
                  if CFG.get('max_event_exposure') is not None else None)
+    max_city = (float(CFG['max_city_exposure'])
+                if CFG.get('max_city_exposure') is not None else None)
+    max_residual = (float(CFG['max_residual_exposure'])
+                    if CFG.get('max_residual_exposure') is not None else None)
     total_cost = sum(p['yes_cost'] + p['no_cost'] for p in st['positions'].values())
     def cond_event(cond):
         slug = ((st.get('_books_last') or {}).get(cond) or {}).get('slug')
@@ -1075,6 +1362,23 @@ def process_prints(prints, st, events_fh, now):
         for c, p in st.get('positions', {}).items():
             ev = cond_event(c)
             event_cost[ev] = event_cost.get(ev, 0.0) + p['yes_cost'] + p['no_cost']
+    city_cost = {}
+    if max_city is not None:
+        for c, p in st.get('positions', {}).items():
+            city = condition_city(c, positions=st.get('positions'),
+                                  books_last=st.get('_books_last'))
+            city_cost[city] = city_cost.get(city, 0.0) + \
+                p['yes_cost'] + p['no_cost']
+    residual_state = {
+        c: dict(yes=float(p.get('yes') or 0.0),
+                no=float(p.get('no') or 0.0),
+                yes_cost=float(p.get('yes_cost') or 0.0),
+                no_cost=float(p.get('no_cost') or 0.0))
+        for c, p in st.get('positions', {}).items() if isinstance(p, dict)}
+    if max_residual is not None:
+        st['residual_peak'] = max(
+            float(st.get('residual_peak') or 0.0),
+            residual_cost(residual_state))
     run = {}
     def inv_of(cond):
         if cond not in run:
@@ -1209,6 +1513,20 @@ def process_prints(prints, st, events_fh, now):
                     continue
                 if iv['price'] > 1e-12:
                     take = min(take, room / iv['price'])
+            city = (condition_city(cond, positions=st.get('positions'),
+                                   books_last=st.get('_books_last'))
+                    if max_city is not None else None)
+            if max_city is not None:
+                room = max_city - city_cost.get(city, 0.0)
+                if room <= 1e-9:
+                    continue
+                if iv['price'] > 1e-12:
+                    take = min(take, room / iv['price'])
+            if max_residual is not None:
+                fit, _before = _residual_fit(
+                    residual_state, cond, iv['leg'], iv['price'], take,
+                    max_residual)
+                take = min(take, fit)
             if take <= 1e-9: continue
             iv['remaining'] -= take; left -= take
             used += take
@@ -1217,6 +1535,16 @@ def process_prints(prints, st, events_fh, now):
             total_cost += take * iv['price']
             if max_event is not None:
                 event_cost[ev] = event_cost.get(ev, 0.0) + take * iv['price']
+            if max_city is not None:
+                city_cost[city] = city_cost.get(city, 0.0) + take * iv['price']
+            if max_residual is not None:
+                residual_state[cond] = _add_leg(
+                    residual_state.get(cond) or dict(
+                        yes=0.0, no=0.0, yes_cost=0.0, no_cost=0.0),
+                    iv['leg'], iv['price'], take)
+                st['residual_peak'] = max(
+                    float(st.get('residual_peak') or 0.0),
+                    residual_cost(residual_state))
             alloc = sleeve_alloc(iv, take)
             fill = dict(ts=ts, cond=cond, leg=iv['leg'], price=iv['price'], size=take,
                         cause='sell' if side == 'SELL' else 'mint',
@@ -1227,11 +1555,11 @@ def process_prints(prints, st, events_fh, now):
                 fill['sleeve_alloc'] = alloc
             fills.append(fill)
             event = dict(ev='fill', ts=int(time.time()), print_ts=ts,
-                cond=cond, leg=iv['leg'], price=iv['price'], size=round(take, 4),
+                cond=cond, leg=iv['leg'], price=iv['price'], size=take,
                 cause='sell' if side == 'SELL' else 'mint',
                 wallet=p.get('wallet'), side=side, asset=asset,
                 q_bid=iv.get('q_bid'), q_bid_sz=iv.get('q_bid_sz'), q_pyes=iv.get('q_pyes'),
-                t0=iv.get('t0'))
+                t0=iv.get('t0'), **event_market_meta(st, cond))
             if iv.get('sleeves'):
                 event['sleeves'] = list(iv['sleeves'])
             if alloc is not None:
@@ -1282,9 +1610,10 @@ def do_merges(st, events_fh, min_pair=0.0):
         if pos['no'] <= 1e-9:
             pos.pop('no_ts', None)
         n += m
-        events_fh.write(json.dumps(dict(ev='merge', ts=int(time.time()), cond=cond, size=round(m, 4),
-                                        yes_avg=round(yes_avg, 4), no_avg=round(no_avg, 4),
-                                        gain=round(gain, 4))) + '\n')
+        events_fh.write(json.dumps(dict(
+            ev='merge', ts=int(time.time()), cond=cond, size=m,
+            yes_avg=yes_avg, no_avg=no_avg, gain=gain,
+            **event_market_meta(st, cond, pos))) + '\n')
     return n
 
 
@@ -1336,9 +1665,11 @@ def complete_naked(st, events_fh, books, cfg, now=None):
         pos[opp] = pos.get(opp, 0.0) + qty
         pos[opp + '_cost'] = pos.get(opp + '_cost', 0.0) + cost
         done += qty
-        events_fh.write(json.dumps(dict(ev='complete', ts=int(time.time()), cond=cond,
-            leg=opp, price=round(opp_ask, 4), size=round(qty, 4), held_avg=round(held_avg, 4),
-            lock=round(1 - held_avg - opp_ask, 4))) + '\n')
+        event_ts = int(time.time())
+        events_fh.write(json.dumps(dict(ev='complete', ts=event_ts, print_ts=event_ts, cond=cond,
+            leg=opp, price=opp_ask, size=qty, held_avg=held_avg,
+            lock=1 - held_avg - opp_ask,
+            **event_market_meta(st, cond, pos, book=b))) + '\n')
     return done
 
 
@@ -1406,8 +1737,8 @@ def flatten_naked(st, events_fh, books, cfg, now=None):
         pos.pop('naked_since', None)
         sold += qty
         events_fh.write(json.dumps(dict(ev='flatten', ts=int(time.time()), cond=cond,
-            leg=leg, price=round(bid, 4), size=round(qty, 4), avg=round(avg, 4),
-            pnl=round(pnl, 4))) + '\n')
+            leg=leg, price=bid, size=qty, avg=avg, pnl=pnl,
+            **event_market_meta(st, cond, pos, book=b))) + '\n')
     return sold
 
 
@@ -1484,7 +1815,7 @@ def settle(st, events_fh, universe_end, fetch=True):
     desk calls it every cycle so a settled cohort converges in minutes; the
     network pass stays on its slower 40-cycle rotation.
     """
-    from pmlib import fetch as pmfetch, resolved_cache, remember_resolution, utc_epoch
+    from pmlib import fetch as pmfetch, remember_resolution, utc_epoch
     now = time.time()
     due = []
     for cond, pos in list(st['positions'].items()):
@@ -1494,7 +1825,13 @@ def settle(st, events_fh, universe_end, fetch=True):
         end_ts = utc_epoch(end_iso)
         if end_ts is None: continue
         if now > end_ts + 3600: due.append(cond)
-    cache = resolved_cache()
+    try:
+        cache = pmlib.resolved_cache(with_provenance=True)
+    except TypeError:
+        # Compatibility with callers/tests that stub the legacy zero-argument
+        # cache seam.  Such rows are legacy evidence and the formal gate will
+        # reject their settle events rather than treating them as raw proof.
+        cache = pmlib.resolved_cache()
     got = 0
     # Pass 1: cache hits.  A resolution never changes, so these need no
     # network and must NOT be capped by the fetch budget -- a mature cohort
@@ -1535,13 +1872,59 @@ def settle(st, events_fh, universe_end, fetch=True):
             # false on BOTH tokens.  Settling here would zero the position
             # for $0 -- wait until the CLOB names exactly one winner.
             continue
-        remember_resolution(cond, win)
+        try:
+            remember_resolution(cond, win, raw_market=d)
+        except TypeError:
+            # Backward-compatible test/caller seam; the resulting cache row is
+            # legacy and formal gate evaluation rejects it as raw proof.
+            remember_resolution(cond, win)
         cache[cond] = win
         got += _book_settle(st, events_fh, cond, win)
     return got
 
 
-def _book_settle(st, events_fh, cond, win):
+def _resolution_sha256(cond, resolution_yes, resolution_no, source, end=None,
+                       raw_market_sha256=None):
+    payload = dict(
+        cond=cond, yes=bool(resolution_yes), no=bool(resolution_no),
+        source=source, closed=True, endDate=end,
+        tokens=[dict(outcome='yes', winner=bool(resolution_yes)),
+                dict(outcome='no', winner=bool(resolution_no))])
+    if raw_market_sha256 is not None:
+        payload['raw_market_sha256'] = raw_market_sha256
+    return hashlib.sha256(json.dumps(
+        payload, sort_keys=True, separators=(',', ':'),
+        allow_nan=False).encode('utf-8')).hexdigest()
+
+
+def _raw_market_end(raw):
+    for key in ('endDate', 'end_date', 'endDateIso', 'end_date_iso'):
+        value = raw.get(key)
+        if value is not None:
+            return value
+    return None
+
+
+def _raw_market_winners(raw):
+    tokens = raw.get('tokens') if isinstance(raw, dict) else None
+    if not isinstance(tokens, list):
+        raise ValueError('settlement raw market tokens are missing')
+    winners = {}
+    for token in tokens:
+        if not isinstance(token, dict):
+            raise ValueError('settlement raw market token is invalid')
+        outcome = str(token.get('outcome') or '').lower()
+        if outcome not in ('yes', 'no') or outcome in winners:
+            raise ValueError('settlement raw market token outcomes are invalid')
+        if not isinstance(token.get('winner'), bool):
+            raise ValueError('settlement raw market token winner is invalid')
+        winners[outcome] = token['winner']
+    if set(winners) != {'yes', 'no'} or winners['yes'] == winners['no']:
+        raise ValueError('settlement raw market has no definite winner')
+    return winners
+
+
+def _book_settle(st, events_fh, cond, win, raw_market=None):
     """Book one resolved condition: cash, realized, event, zeroed position.
 
     Shared by the cache-hit and fetched paths so both leave identical state
@@ -1550,14 +1933,64 @@ def _book_settle(st, events_fh, cond, win):
     pos = st['positions'][cond]
     if pos['yes'] <= 0 and pos['no'] <= 0:
         return 0
+    if raw_market is None and isinstance(win, dict):
+        raw_market = win.get('raw_market')
+    raw_sha256 = None
+    if raw_market is not None:
+        if not isinstance(raw_market, dict):
+            raise ValueError('settlement raw market response is invalid')
+        raw_sha256 = pmlib.canonical_json_sha256(raw_market)
+        stored_sha256 = win.get('raw_market_sha256')
+        if stored_sha256 is not None and stored_sha256 != raw_sha256:
+            raise ValueError('settlement cached raw market hash mismatch')
+        if raw_market.get('closed') is not True:
+            raise ValueError('settlement raw market is not closed')
+        raw_cond = raw_market.get('conditionId', raw_market.get('condition_id'))
+        if raw_cond is not None and raw_cond != cond:
+            raise ValueError('settlement raw market condition mismatch')
+        if _raw_market_winners(raw_market) != {
+                'yes': bool(win['yes']), 'no': bool(win['no'])}:
+            raise ValueError('settlement raw market winner mismatch')
     py, pn = (1.0 if win['yes'] else 0.0), (1.0 if win['no'] else 0.0)
     payout = pos['yes']*py + pos['no']*pn
     cost = pos['yes_cost'] + pos['no_cost']
+    meta = event_market_meta(st, cond, pos)
+    raw_end = _raw_market_end(raw_market) if raw_market is not None else None
+    if raw_end is not None:
+        if meta.get('end') not in (None, raw_end):
+            raise ValueError('settlement raw market end conflicts with position')
+        meta['end'] = raw_end
+    end = meta.get('end')
+    resolution = dict(
+        cond=cond, yes=bool(win['yes']), no=bool(win['no']),
+        source='polymarket_clob_markets', closed=True,
+        endDate=end,
+        tokens=[dict(outcome='yes', winner=bool(win['yes'])),
+                dict(outcome='no', winner=bool(win['no']))])
+    if raw_sha256 is not None:
+        resolution['raw_market_sha256'] = raw_sha256
+    resolution_sha256 = _resolution_sha256(
+        cond, bool(win['yes']), bool(win['no']),
+        'polymarket_clob_markets', end=end,
+        raw_market_sha256=raw_sha256)
+    winner = 'yes' if win['yes'] else 'no'
     st['cash'] += payout
     st['realized'] += payout - cost
-    events_fh.write(json.dumps(dict(ev='settle', ts=int(time.time()), cond=cond,
-        yes=pos['yes'], no=pos['no'], payout=round(payout, 4),
-        pnl=round(payout - cost, 4))) + '\n')
+    event_ts = int(time.time())
+    event = dict(ev='settle', ts=event_ts, cond=cond,
+        yes=pos['yes'], no=pos['no'], payout=payout,
+        pnl=payout - cost, winner=winner,
+        resolution_yes=bool(win['yes']), resolution_no=bool(win['no']),
+        resolution_source='polymarket_clob_markets',
+        resolution_sha256=resolution_sha256,
+        resolution_tokens=resolution['tokens'],
+        resolution_provenance=('clob_market_response' if raw_market is not None
+                               else 'legacy_cache'),
+        **meta)
+    if raw_market is not None:
+        event['resolution_raw_market'] = raw_market
+        event['resolution_raw_market_sha256'] = raw_sha256
+    events_fh.write(json.dumps(event) + '\n')
     pos['yes'] = pos['no'] = pos['yes_cost'] = pos['no_cost'] = 0.0
     # Mark the condition as resolved-and-settled HERE.  A zeroed position
     # otherwise disappears from every position scan -- including

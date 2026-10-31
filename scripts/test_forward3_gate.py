@@ -5,6 +5,8 @@ import os
 import sys
 import tempfile
 
+import pytest
+
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import forward3_gate as g
 import forward_h12_gate as h12
@@ -38,24 +40,41 @@ def test_forward3_waits_until_120h():
     assert stages == ['120h'], stages
 
 
-def test_forward3_marker_replaces_opposite_result():
+def test_forward3_markers_are_immutable_one_shot():
     with tempfile.TemporaryDirectory() as td:
         done, fail = h12.marker_paths(td, 'arm', '120h')
         with open(fail, 'w') as fh:
             fh.write('FAIL:unit\nold.txt\n')
-        g.write_result_marker(td, 'arm', '120h', 'PASS', 'new.txt',
-                              '2026-10-24T00:00:00Z')
-        assert os.path.exists(done) and not os.path.exists(fail)
+        original = open(fail, 'rb').read()
+        with pytest.raises(ValueError, match='already|immutable'):
+            g.write_result_marker(td, 'arm', '120h', 'PASS', 'new.txt',
+                                  '2026-10-24T00:00:00Z')
+        assert open(fail, 'rb').read() == original
+        assert not os.path.exists(done)
+
+        os.unlink(fail)
         with open(done, 'w') as fh:
             fh.write('PASS\nold.txt\n')
-        g.write_result_marker(td, 'arm', '120h', 'FAIL:unit', 'new.txt',
-                              '2026-10-24T00:00:00Z')
-        assert os.path.exists(fail) and not os.path.exists(done)
+        original = open(done, 'rb').read()
+        with pytest.raises(ValueError, match='already|immutable'):
+            g.write_result_marker(td, 'arm', '120h', 'FAIL:unit', 'new.txt',
+                                  '2026-10-24T00:00:00Z')
+        assert open(done, 'rb').read() == original
+        assert not os.path.exists(fail)
+
+
+def test_forward3_has_no_force_overwrite_flag(tmp_path):
+    with pytest.raises(SystemExit):
+        g.main([
+            '--start-file', str(tmp_path / 'missing-start.json'),
+            '--out-dir', str(tmp_path / 'gate'), '--force',
+        ])
 
 
 if __name__ == '__main__':
     test_load_start_reads_list_and_since()
     test_forward3_uses_since_and_carry_thresholds()
     test_forward3_waits_until_120h()
-    test_forward3_marker_replaces_opposite_result()
+    test_forward3_markers_are_immutable_one_shot()
+    test_forward3_has_no_force_overwrite_flag()
     print('forward3 gate                           : OK')

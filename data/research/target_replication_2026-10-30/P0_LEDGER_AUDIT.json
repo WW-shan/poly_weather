@@ -1,0 +1,79 @@
+{
+ "activity": {
+  "buy_usdc": 15141.166938000031,
+  "conversion_usdc": 2446.5894,
+  "merge_usdc": 10565.104700000009,
+  "net_cash_flow": -1938.8313070000204,
+  "net_structural_flow": 507.75809299997945,
+  "rebate_usdc": 0.0,
+  "redeem_usdc": 2637.2309310000014,
+  "reward_usdc": 0.0,
+  "sell_usdc": 0.0
+ },
+ "activity_types": {
+  "CONVERSION": 363,
+  "MERGE": 1638,
+  "REDEEM": 113,
+  "TRADE": 5749
+ },
+ "best_effort_total": 32304.28769999973,
+ "capture": {
+  "end_utc": "2026-10-30T13:22:36Z",
+  "finished_utc": "2026-10-30T13:32:22Z",
+  "started_utc": "2026-10-30T13:22:36Z",
+  "window_hours": 24.0
+ },
+ "closed": {
+  "final_0_1_rows": 69459,
+  "nonfinal_marks": 489,
+  "realized": 45019.05930000031,
+  "rows": 69948,
+  "unique_assets": 69948
+ },
+ "files": {
+  "activity": {
+   "path": "activity.jsonl",
+   "rows": 7863,
+   "sha256": "8c4512478d7b9710de0e8708f3644a0ad782c298c9883f9d0397a1c2619a43af"
+  },
+  "closed": {
+   "path": "closed.jsonl",
+   "rows": 69948,
+   "sha256": "8678fa4f2f83f11c428b034f92aca1df9ab1413d2785b690829320033d5d3ec0"
+  },
+  "open": {
+   "path": "open.jsonl",
+   "rows": 15416,
+   "sha256": "08834d7fbfe9cb61d177803482d2cbcfce6928ed6c2e4877a12fe0559f6aafe0"
+  }
+ },
+ "manifest_sha256": "b2c97c62cf2db09d9768f0c9b232c6d1e4d5b0501658fb80890c60609351e127",
+ "naive_additive_total": 32807.66999999973,
+ "open": {
+  "cash_pnl": -90716.03660000034,
+  "final_0_1_rows": 14229,
+  "net_mark": -12211.389300000577,
+  "nonfinal_marks": 1187,
+  "realized": 78504.64729999976,
+  "rows": 15416,
+  "unique_assets": 15416
+ },
+ "open_nonoverlap_net": -12714.771600000577,
+ "overlap": {
+  "assets": 304,
+  "conditions": 5233,
+  "open_net": 503.3822999999999
+ },
+ "reconciliation_status": "PARTIAL",
+ "snapshot_dir": "/Users/ww/Project/poly_weather/data/target_snapshots/20261030T132236Z",
+ "target_wallet": "0x496f76bd5cf4c2819c710ae90ed1c84b2dc6fa5d",
+ "unreconciled": null,
+ "warnings": [
+  "single-snapshot accounting only; cash reconciliation requires a second same-time snapshot and deposits/withdrawals",
+  "open rows are marks, not final settlement",
+  "activity window is intentionally bounded; it is not lifetime history",
+  "304 open assets also appear in closed history; open overlap net is excluded from the conservative total",
+  "1187 open rows have non-final marks",
+  "activity has no DEPOSIT/WITHDRAWAL rows; wallet cash reconciliation is unavailable"
+ ]
+}
