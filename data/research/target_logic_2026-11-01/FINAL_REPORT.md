@@ -415,3 +415,74 @@ on untouched post-study dates, with decoded conversion data and
 account-confirmed fills. Do not keep tuning top-edge on the same samples.
 
 Production remains **NO-GO**.
+
+### 9.7 Existing low85 candidate fails a new post-study date
+
+The repository's strongest pre-existing static candidate was `low85 at-cap 3c`
+(NO 0.80–0.85, 24–48h, 250 shares, pair completion at 3c). Its historical
+clean-six result was **+$1,359.66 / +7.063c**, and its OOS b22+b23 result was
+**+$381.33 / +8.463c**.
+
+A new b25 test was frozen before running:
+
+- window: `2026-10-24T12:00:00Z` through `2026-10-25T12:00:00Z`;
+- frozen tape: `data/research/_frozen/tape_20261025T1850Z`;
+- frozen resolution times: `data/research/_frozen/resolution_20261026T2042Z/resolution_times.json`;
+- current settled cache: `data/settled_cache.json`, covering 520/520 b25 conditions;
+- queue stress: 2× and 4×.
+
+| metric | 2× | 4× |
+|---|---:|---:|
+| fills | 107 | 70 |
+| buy cost | $1,804.03 | $1,477.68 |
+| realized total | **-$207.30** | **-$178.96** |
+| unit edge | **-9.389c** | **-10.009c** |
+| settlement coverage | 75.09% | 71.70% |
+| unresolved cost | $430.30 | $406.10 |
+| all-unresolved-win total | **-$107.38** | **-$84.84** |
+| all-unresolved-win unit edge | **-4.863c** | **-4.745c** |
+
+The all-unresolved-win bound is decisive: even if every unresolved NO position
+wins, the candidate remains negative and below the 3.83c production threshold.
+The rejection does not depend on the unresolved 10/26 Toronto/Hong Kong
+positions.
+
+The first b25 attempt used a stale resolution cache with only 27.17% coverage;
+it is preserved as `low85_b25_2x_stale_resolution.json` and is not valid
+evidence.
+
+This rejects the static low85 band on a new date. It also confirms that the
+historical clean-six/OOS result was regime/sample dependent and cannot be used
+as a durable strategy. The running v4 paper arm is a different q8090/low5070
+configuration and remains under its own 30-day gate; it is not validated by
+this result.
+
+Detailed evidence:
+
+- `holdout/LOW85_B25_RESULTS.md`
+- `holdout/LOW85_B25_PREREG.json`
+- `holdout/low85_b25_summary.json`
+- `holdout/low85_b25_2x.json`
+- `holdout/low85_b25_4x.json`
+
+
+### 9.8 b25 settlement and replay audit closure
+
+The final b25 runs use `holdout/b25_settled_filtered.json`, not the live
+`data/settled_cache.json` directly. The filtered cache is the current settlement
+cache intersected with the frozen resolution-time universe, contains 8,635
+condition outcomes, covers all 520 b25 conditions, and has SHA-256
+`fc06bd0641ecffe875973b8e92e44ecb77e4fa53ab1be0ddf2451b3c2332816e`.
+
+Both final runs pass `scripts/audit_replay.py` with zero errors:
+
+| run | audit status | errors | independently rebuilt realized |
+|---|---|---:|---:|
+| 2× | **PASS** | 0 | -$207.30 |
+| 4× | **PASS** | 0 | -$178.96 |
+
+The two unfiltered runs are retained as
+`low85_b25_2x_unfiltered.json` and `low85_b25_4x_unfiltered.json`; they are
+superseded because they fail the resolution-time check. The stale-resolution
+run remains archived as invalid evidence. The audited filtered results therefore
+strengthen, rather than weaken, the rejection of low85.

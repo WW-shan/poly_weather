@@ -61,3 +61,19 @@ validated. No strategy is currently feasible or promotable.
 200 of 208 pilot conversion transactions lack decoded index sets. No local
 calldata/receipt cache exists, and live network/RPC access failed. Conversion
 was not modeled, and no index sets were inferred or fabricated.
+
+
+## b25 post-study rejection and audit closure
+
+- Frozen protocol: `holdout/LOW85_B25_PREREG.json`, SHA-256
+  `19719bbc95a6c30268f4c2bb7b2f47c51493c52791c7cb6dbfc451dc4c560668`.
+- Final settlement input: `holdout/b25_settled_filtered.json`, SHA-256
+  `fc06bd0641ecffe875973b8e92e44ecb77e4fa53ab1be0ddf2451b3c2332816e`.
+- 2x queue: 107 fills, realized **-$207.30**, unit edge **-9.389c**.
+- 4x queue: 70 fills, realized **-$178.96**, unit edge **-10.009c**.
+- Both final runs pass `scripts/audit_replay.py` with zero errors and identical
+  independently rebuilt realized P&L.
+- Even the all-unresolved-win bound is negative: **-$107.38** at 2x and
+  **-$84.84** at 4x. The rejection does not depend on unresolved positions.
+- The unfiltered runs are preserved but superseded by the fail-closed resolution
+  check. The stale-resolution run is preserved as invalid evidence.

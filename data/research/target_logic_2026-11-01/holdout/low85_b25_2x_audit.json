@@ -1,0 +1,42 @@
+[
+ {
+  "path": "data/research/target_logic_2026-11-01/holdout/low85_b25_2x.json",
+  "errors": [],
+  "rebuilt": {
+   "fills": 107,
+   "buy_sh": 2207.816566,
+   "buy_cost": 1804.0327428759992,
+   "realized": -207.30032141599995,
+   "merge_pnl": 2.55371086982188,
+   "settle_pnl": -209.85403228582183,
+   "residual_cost": 1727.2864537458215,
+   "settled_cost": 1296.990404285822,
+   "mark_pnl": 0.0,
+   "stale_mark_pnl": -68.01306115999998,
+   "unknown_cost": 0.0,
+   "max_inv": 1733.532264268864,
+   "max_event": 295.69938226,
+   "cash": 6862.403629124002,
+   "equity": {
+    "cash": 6862.4036291240045,
+    "peak": 3.3649166799995953,
+    "maxdd": 703.489376555995,
+    "min_eq": -700.1244598759954,
+    "peak_last_mid": 3.3649166799995953,
+    "maxdd_last_mid": 465.2466339139951,
+    "min_eq_last_mid": -461.88171723399546,
+    "peak_cost": 2.5537108698265456,
+    "maxdd_cost": 209.85403228582203,
+    "min_eq_cost": -207.30032141599548,
+    "fresh_book_coverage_min": 0.0,
+    "fresh_book_coverage_avg": 0.987880445639317,
+    "fresh_book_coverage_end": 0.0,
+    "eq_end_last_mid": -275.31338257599543,
+    "eq_end_cost": -207.30032141599548,
+    "stale_book_cost_max": 1727.2864537458215,
+    "nobook_book_cost_max": 0.0,
+    "eq_mkt_end": -207.30032141599995
+   }
+  }
+ }
+]
