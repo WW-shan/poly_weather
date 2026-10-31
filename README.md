@@ -13,13 +13,16 @@ Polymarket 天气预测市场的量化研究。参考账户
 > 当前研究门为 **WAIT (0.0/30d)**，continuity 已通过；launchd 托管
 > watchdog，正式 state 的初始 positions 为空。早期 launchd 抢跑产生的
 > 同版本 state **0 fills / 0 positions**，已完整归档并明确排除在正式研究
-> 之外。P0 为 **narrow capture-complete / full ledger PARTIAL OPEN**；
+> 之外。另设独立的 **24h 预警 / 72h+10m 初步验收**：72h 报告会先短暂冻结
+> v4、生成 markout 并套用预注册早期阈值；`HARD_STOP` 会暂停 v4，不再默认
+> 消耗完整 30 天。该 pilot 不修改也不替代正式 30 天 gate。P0 为
+> **narrow capture-complete / full ledger PARTIAL OPEN**；
 > 真钱证据仍为 **BLOCKED / NOT READY**（无 credentials、无
-> account-confirmed fills）。全量回归 **1861 passed**。生产决策仍是
+> account-confirmed fills）。全量回归 **1868 passed**。生产决策仍是
 > **NO-GO / 不上真钱 / 不加杠杆 / 不 push**。证据：
 > `data/research/target_replication_2026-10-30/`、`P2_PREREG.json`、
 > `P2_RUNTIME_STATUS_V4.json`、`P3_GATE_STATUS.md`、
-> `P0_CAPTURE_STATUS.md`、`P4_LIVE_EVIDENCE.md`。
+> `P2_PILOT_V4_72H.json`、`P0_CAPTURE_STATUS.md`、`P4_LIVE_EVIDENCE.md`。
 
 > **2026-10-30 目标地址复核（最新研究结论）：** 目标六个月观测经济 P&L
 > 可复核为约 **+$31.7K–$33.6K**，但持久性未证明、利润高度依赖尾部；六个月在剔除每月

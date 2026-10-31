@@ -3722,6 +3722,9 @@ raw replay/log/diagnostic、4.2MB 已由 plus8 取代的 gamma 中间文件，�
   positions** 已完整归档并排除在正式研究之外。
 - P3：研究门已实装；当前 verdict **WAIT (0.0/30d)**，continuity true，
   未提前写 terminal marker。终态必须在截止后等待 1h markout + 10m slack。
+- 3 天 pilot：独立预注册 `P2_PILOT_V4_72H.json`，24h 出预警，72h+10m
+  短暂冻结 v4、生成 markout 并给 `HARD_STOP / WATCH / CONTINUE`。硬失败
+  会暂停 v4，不默认消耗完整 30 天；不改变正式 30d gate。
 - P4：只读证据审计已实装；credentials、live state、account-confirmed
   fills 均不存在，**BLOCKED / NOT READY**，未运行 `--live`。
 - 候选 gate 已通过双模型独立复审（一个 FREEZE，一个 FREEZE WITH MINOR，
@@ -3758,6 +3761,8 @@ raw replay/log/diagnostic、4.2MB 已由 plus8 取代的 gamma 中间文件，�
   - 单事件/单城市/单残腿硬上限；
   - 不追 cheap-YES 尾部，不用 model fair value 直接 veto；
   - 验收：先跑 120h，再跑完整 30 天；不满足研究门不扩臂。
+  - 早期读数：24h 预警、72h+10m pilot；pilot 只决定是否继续投入，不替代
+    正式 30 天验收。
 
 - [ ] **P3 target-replication 研究门（先预注册再启用）** — v4 WAIT 0.0/30d
   - 30 天连续前向，≥500 fills、≥100 个 city-date events；

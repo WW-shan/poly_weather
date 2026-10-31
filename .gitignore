@@ -75,6 +75,7 @@ data/target_events/
 # raw target snapshot bundles are large/local-only; reviewed manifests live in
 # data/research/target_replication_2026-10-30/
 data/target_snapshots/
+data/research/target_replication_2026-10-30/.target_v4_checkpoint.lock
 
 # forward-arm runtime heartbeat archive (epoch+cycle, regenerated live)
 data/forward_h12/heartbeats/

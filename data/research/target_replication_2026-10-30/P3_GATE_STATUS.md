@@ -11,6 +11,21 @@ Updated: `2026-10-31T15:06Z`
 - Current fills / positions: **0 / 0**
 - Production status: unchanged **NO-GO**
 
+## 24h / 72h pilot checkpoint
+
+The formal 30-day gate is unchanged. An independent pilot checkpoint is
+scheduled to produce an early readout:
+
+- 24h early report: **2026-11-01T15:05:00Z**
+- 72h report: **2026-11-03T15:10:00Z** (72h + 10m markout grace)
+- policy: `P2_PILOT_V4_72H.json`
+- runner: `scripts/target_v4_checkpoint.py`
+
+At 72h the runner briefly freezes v4, generates a markout, applies the
+predeclared early thresholds, then resumes v4 unless the verdict is
+`HARD_STOP`. A hard stop leaves v4 paused and preserved; it never creates a
+production authorization or a formal 30-day PASS.
+
 ## Version history
 
 | version | status | reason |

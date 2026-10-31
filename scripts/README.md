@@ -58,6 +58,7 @@
 | `live_ledger.py` | 实盘 append-only JSONL 账本、fill 去重、重启游标恢复、pending merge/redeem 活动确认、钱包 trades/positions/orders/activity 对账 |
 | `live_evidence_audit.py` | 真钱前只读证据审计：只报告 credential presence、account-confirmed fills/order IDs/partial/reject/fee/queue 缺失，不读取/打印 secret，不下单 |
 | `target_replication_gate.py` | 独立的 30 天 target-replication 研究门：cutoff booking-time 重放、positions/cash/realized 对账、fills/events/coverage/realized-cash drawdown/condition-level pair/merge/residual/markout、prereg/start/code/tape 字节绑定；终态 JSON/marker 只用于 PASS/FAIL，不是生产门绕过路径 |
+| `target_v4_checkpoint.py` | v4 的 24h/72h 初步验收：预注册早期阈值、短暂 SIGSTOP 冻结、生成 markout、`HARD_STOP/WATCH/CONTINUE`；硬失败暂停 v4，不改变正式 30 天 gate |
 | `live_parity_report.py` | 实盘 ledger fill 与纸面 events/position 的逐笔价格/数量/时间窗对比(只读诊断) |
 | `combined_live_preview.py` | combined live 共享报价计划与影子快照逐行 parity 审计(只读) |
 | `refresh_paper_live_parity.py` | 可重复地刷新 paper/live 证据快照: 从 state dir 自动推断 profile，拒绝 profile/state mismatch，输出报价 parity、逐笔 fill 审计、前向门禁状态(只读) |

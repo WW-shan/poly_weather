@@ -6,8 +6,8 @@ Updated: `2026-10-31T15:06Z`
 |---|---|---|---|
 | P0 same-time target ledger | fail-closed concurrent snapshot + v5 receipts + offline audit | narrow capture path reviewed; real closed/open/activity snapshot still lacks atomic cutoff, >10k open proof, and cash reconciliation | **NARROW CAPTURE-COMPLETE / FULL LEDGER PARTIAL OPEN** |
 | P1 split mechanisms | cheap-pair merge vs low-price NO carry | 65 deduplicated windows, historical total **+$18,814.9 / +0.99c**; forward acceptance is now delegated to v4 | **HISTORICAL ATTRIBUTION COMPLETE; FORWARD OPEN** |
-| P2 target-like paper arm | one frozen arm, no sweep | v4 preregistered and started from an empty state at **2026-10-31T15:00:00Z**; deadline **2026-11-30T15:00:00Z** | **ACTIVE / RESEARCH-ONLY** |
-| P3 30-day research gate | cutoff-only gate + markout provenance + one-shot markers | **WAIT (0.0/30d)**; continuity true; no terminal marker | **ACTIVE CLOCK / NOT YET ELIGIBLE** |
+| P2 target-like paper arm | one frozen arm, no sweep; 24h/72h pilot checkpoint | v4 preregistered and started from an empty state at **2026-10-31T15:00:00Z**; deadline **2026-11-30T15:00:00Z** | **ACTIVE / RESEARCH-ONLY; 72h CHECKPOINT SCHEDULED** |
+| P3 30-day research gate | cutoff-only gate + markout provenance + one-shot markers | **WAIT (0.0/30d)**; continuity true; no terminal marker; early pilot report due **2026-11-01T15:05:00Z** and 72h report due **2026-11-03T15:10:00Z** | **ACTIVE CLOCK / NOT YET ELIGIBLE** |
 | P4 pre-live evidence | strict read-only evidence audit | credentials/state/ledger/account-confirmed fills absent | **BLOCKED / NOT READY** |
 
 ## v4 launch record
@@ -23,6 +23,9 @@ Updated: `2026-10-31T15:06Z`
 - Current runtime snapshot: `P2_RUNTIME_STATUS_V4.json`.
 - Current non-terminal gate status: `P3_GATE_WAIT_V4.json` and
   `P3_GATE_WAIT_V4.log`.
+- Early pilot policy: `P2_PILOT_V4_72H.json` and
+  `P2_PILOT_V4_72H.md`; independent launchd runner
+  `scripts/target_v4_checkpoint.py`.
 
 An accidental launchd restart started v4 at **22:53:40 CST**, before the
 preregistered start, after the old watchdog was stopped. It produced **0

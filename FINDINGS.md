@@ -22174,3 +22174,28 @@ ledger**；已停止并把 state、heartbeat、quote audit、forward heartbeat�
 证据：`data/research/target_replication_2026-10-30/`、
 `P2_RUNTIME_STATUS_V4.json`、`P3_GATE_WAIT_V4.json`、
 `P2_EARLY_START_V4_20261031T145415Z/manifest.json`。
+
+## 590. v4 改成 3 天先验反馈：24h 预警、72h+10m pilot（2026-10-31 23:4x CST）
+
+用户不接受“只能等 30 天”。正式 30 天 gate 保持不变，但新增独立的
+`P2_PILOT_V4_72H.json`：
+
+- 24h 预警：**2026-11-01T15:05:00Z**，只报 `RED_FLAG / WATCH / ON_PACE`；
+- 72h 初步验收：**2026-11-03T15:10:00Z**（72h + 10m markout grace）；
+- 72h 时短暂 `SIGSTOP` v4，生成 markout，按预注册阈值给
+  `HARD_STOP / WATCH / CONTINUE`，然后恢复或保持暂停；
+- `HARD_STOP` 条件包括：硬上限违规、continuity 失败、fills <20、
+  realized events <5、realized < -$25、realized drawdown >$125、
+  10m markout coverage <50%、10m median < -1c 或 1h median < -2c；
+- `CONTINUE` 需要至少 50 fills、10 个 realized events、realized >0、
+  condition-level pair completion ≥50%、merge/buy ≥15%、至少 2 个正收益日，
+  且 markout 覆盖和收益达标；
+- 两者之间为 `WATCH`，继续研究但不算成功。
+
+该 pilot 不会降低或替代正式 30 天门槛，也不会产生生产授权。它只回答
+“这个实验值不值得继续消耗完整 30 天”。
+
+实现与调度：`scripts/target_v4_checkpoint.py`、
+`scripts/com.polyweather.target-v4-checkpoint.plist`，当前由独立 launchd
+每 5 分钟检查一次。相关回归 7 个，target/adverse/watchdog 组合回归 331 个；
+全仓回归 **1868 passed**。

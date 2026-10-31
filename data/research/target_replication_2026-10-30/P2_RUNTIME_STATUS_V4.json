@@ -7,8 +7,8 @@
  ],
  "events": {
   "path": "data/shadow_target_like_q8090_low5070_v4/events.jsonl",
-  "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-  "size": 0
+  "sha256": "e01a15e67e46e62f93aeb7461dd5c100b0e6aa03f147e4bfbe9b6728158183c0",
+  "size": 1137
  },
  "excluded_prestart_evidence": {
   "events_size": 0,
@@ -19,26 +19,37 @@
  },
  "forward_heartbeat": {
   "path": "data/forward_h12/heartbeats/shadow_target_like_q8090_low5070_v4.jsonl",
-  "sha256": "2d876381c14fa403e9e25a5cffd7600d2e430d919b4f52957a2ed2270bc2f256",
-  "size": 4832
+  "sha256": "adfb5356eff97a9a50f76bde3a4c180c9e4e0af8ebfe72a793825342390d72fe",
+  "size": 13935
  },
  "gate_metrics": {
-  "audited_peak_open_exposure": 97.99999999999999,
-  "audited_peak_quotes": 16,
-  "audited_peak_residual": 97.99999999999999,
+  "audited_peak_open_exposure": 99.99999999999999,
+  "audited_peak_quotes": 17,
+  "audited_peak_residual": 99.99999999999999,
   "continuity_ok": true,
-  "fills": 0,
-  "quote_audit_cycles": 40,
+  "fills": 2,
+  "quote_audit_cycles": 98,
   "realized": 0,
+  "realized_events": 0,
   "verdict": "WAIT (0.0/30d)"
  },
- "generated_utc": "2026-10-31T15:19:56Z",
+ "generated_utc": "2026-10-31T15:48:41Z",
  "heartbeat": {
   "path": "data/shadow_target_like_q8090_low5070_v4/heartbeat.txt",
-  "sha256": "b59ea43d73efc3922ebd81db31997e4250e2d1c01613d54075d740d90ae55d06",
-  "size": 213
+  "sha256": "dafa46d9c7490103f1f73228d44ccf1040e60cb2df9f9e3347ba2ce034543ecf",
+  "size": 223
  },
  "kind": "target_replication_runtime_status_v1",
+ "pilot": {
+  "early_report_at": "2026-11-01T15:05:00Z",
+  "report_at": "2026-11-03T15:10:00Z",
+  "status": "SCHEDULED"
+ },
+ "pilot_policy": {
+  "path": "data/research/target_replication_2026-10-30/P2_PILOT_V4_72H.json",
+  "sha256": "1b34f69034a962c150708b70c0a676d11ac401dbb5aef0e032b5a610e8afe5e5",
+  "size": 2175
+ },
  "prereg": {
   "path": "data/research/target_replication_2026-10-30/P2_PREREG.json",
   "sha256": "0ccdc28f377db5d615b3b52b275141a9073b8484fc2306ade47ab93c2b2aed65",
@@ -47,20 +58,20 @@
  "production_decision": "NO-GO",
  "quote_audit": {
   "path": "data/shadow_target_like_q8090_low5070_v4/quote_audit.jsonl",
-  "sha256": "d89015c96068f12fe5e7d466e801fc19f8e090e2ead9db404a211c22cf53e725",
-  "size": 16011
+  "sha256": "36c644ed03cdc739adcadc36dd656b658e92d32bfdd18c442d08b77e32326370",
+  "size": 38690
  },
  "runtime": {
   "arm_pid": "36141",
-  "cash": 0.0,
-  "cycle": 40,
-  "ev_size": 0,
-  "fills_count": 0,
-  "last_cycle_epoch": 1793459971,
+  "cash": -6.7,
+  "cycle": 98,
+  "ev_size": 1137,
+  "fills_count": 2,
+  "last_cycle_epoch": 1793461711,
   "live_orders_submitted": 0,
-  "positions": 0,
+  "positions": 2,
   "realized": 0.0,
-  "residual_peak": 0.0,
+  "residual_peak": 6.7,
   "state_config_sha256": "e7b6db0997109fe5d2a0242bfb0d45fbe1cba7cca5a9783f2353c9e6415a2479",
   "state_started_epoch": 1793458800.887181,
   "watchdog_pid": "37927"
@@ -73,13 +84,13 @@
  },
  "state": {
   "path": "data/shadow_target_like_q8090_low5070_v4/state.json",
-  "sha256": "4360bf4d8a548c7fadac63b5cdaa04697b03efee154fa0ea84887cd8f18e978b",
-  "size": 1358885
+  "sha256": "9bbfe22d3762fc8f241fc86aaf44cc85dbfd27697a1b2dc84c362f00a85ee028",
+  "size": 3266106
  },
  "status": "ACTIVE_RESEARCH_ONLY",
  "wait_status": {
   "path": "data/research/target_replication_2026-10-30/P3_GATE_WAIT_V4.json",
-  "sha256": "fd5d2ec3cf673ed78345fb97cbf2fb254d26a59a0d5861745e5b7bc87d2bf017",
-  "size": 5616
+  "sha256": "f4095339067916c4774c75ee3ca41e1f8f0a055eaec90f2108f6eb3a1a1906fc",
+  "size": 5789
  }
 }
