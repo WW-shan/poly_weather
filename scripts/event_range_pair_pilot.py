@@ -295,6 +295,7 @@ def simulate_event(
     fill_fraction: float = 1.0,
     entry_min_hours_before_end: float | None = None,
     entry_max_hours_before_end: float | None = None,
+    allowed_first_sides: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     fee_per_share = float(fee_per_share)
     fill_fraction = float(fill_fraction)
@@ -312,6 +313,13 @@ def simulate_event(
         raise ValueError('entry_max_hours_before_end must be finite and >= 0')
     if entry_min is not None and entry_max is not None and entry_min > entry_max:
         raise ValueError('entry_min_hours_before_end must be <= entry_max_hours_before_end')
+    if allowed_first_sides is not None:
+        allowed_first_sides = {
+            str(cond).lower(): str(side).lower()
+            for cond, side in allowed_first_sides.items()
+        }
+        if any(side not in ('yes', 'no') for side in allowed_first_sides.values()):
+            raise ValueError('allowed_first_sides values must be yes or no')
     selected_conds = {row['cond'] for row in selected['selected']}
     bucket_by_cond = {row['cond']: row for row in selected['selected']}
     positions = {cond: _empty_position() for cond in selected_conds}
@@ -358,6 +366,9 @@ def simulate_event(
             if fill_price is None or float(print_row['price']) < 1.0 - fill_price - EPS:
                 continue
         pos = positions[cond]
+        if (allowed_first_sides is not None and pos['first_side'] is None
+                and allowed_first_sides.get(cond) not in (None, fill_leg)):
+            continue
         side_qty = float(pos[fill_leg])
         if side_qty >= size_shares - EPS:
             continue
