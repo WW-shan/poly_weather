@@ -291,7 +291,27 @@ def simulate_event(
     min_pair_edge: float,
     event_cap: float,
     max_book_age: float,
+    fee_per_share: float = 0.0,
+    fill_fraction: float = 1.0,
+    entry_min_hours_before_end: float | None = None,
+    entry_max_hours_before_end: float | None = None,
 ) -> dict[str, Any]:
+    fee_per_share = float(fee_per_share)
+    fill_fraction = float(fill_fraction)
+    entry_min = (None if entry_min_hours_before_end is None
+                 else float(entry_min_hours_before_end))
+    entry_max = (None if entry_max_hours_before_end is None
+                 else float(entry_max_hours_before_end))
+    if not math.isfinite(fee_per_share) or fee_per_share < 0:
+        raise ValueError('fee_per_share must be finite and >= 0')
+    if not math.isfinite(fill_fraction) or not 0.0 <= fill_fraction <= 1.0:
+        raise ValueError('fill_fraction must be finite and in [0, 1]')
+    if entry_min is not None and (not math.isfinite(entry_min) or entry_min < 0):
+        raise ValueError('entry_min_hours_before_end must be finite and >= 0')
+    if entry_max is not None and (not math.isfinite(entry_max) or entry_max < 0):
+        raise ValueError('entry_max_hours_before_end must be finite and >= 0')
+    if entry_min is not None and entry_max is not None and entry_min > entry_max:
+        raise ValueError('entry_min_hours_before_end must be <= entry_max_hours_before_end')
     selected_conds = {row['cond'] for row in selected['selected']}
     bucket_by_cond = {row['cond']: row for row in selected['selected']}
     positions = {cond: _empty_position() for cond in selected_conds}
@@ -299,6 +319,7 @@ def simulate_event(
     merges: list[dict[str, Any]] = []
     gross_buy_cost = 0.0
     gross_buy_shares = 0.0
+    fees = 0.0
     open_cost = 0.0
     peak_open_cost = 0.0
     rejected_pair_cost = 0
@@ -309,6 +330,11 @@ def simulate_event(
         except (KeyError, TypeError, ValueError, OverflowError):
             continue
         if ts < selected['decision_ts'] - EPS or ts > event['end_ts'] + EPS:
+            continue
+        hours_to_end = (float(event['end_ts']) - ts) / 3600.0
+        if entry_min is not None and hours_to_end < entry_min - EPS:
+            continue
+        if entry_max is not None and hours_to_end > entry_max + EPS:
             continue
         key = asset_map.get(str(print_row.get('asset') or ''))
         if not key:
@@ -341,18 +367,22 @@ def simulate_event(
             continue
         if print_size <= EPS:
             continue
-        fill_qty = min(print_size, size_shares - side_qty)
+        fill_qty = min(print_size * fill_fraction, size_shares - side_qty)
+        if fill_qty <= EPS:
+            continue
         opp_leg = 'no' if fill_leg == 'yes' else 'yes'
         opp_qty = float(pos[opp_leg])
         if opp_qty > EPS:
             opp_avg = float(pos[f'{opp_leg}_cost']) / opp_qty
-            if opp_avg + fill_price > pair_cap - min_pair_edge + EPS:
+            if opp_avg + fill_price + fee_per_share > pair_cap - min_pair_edge + EPS:
                 rejected_pair_cost += 1
                 continue
             fill_qty = min(fill_qty, opp_qty - side_qty)
             if fill_qty <= EPS:
                 continue
-        added_cost = fill_qty * fill_price
+        added_notional = fill_qty * fill_price
+        added_fee = fill_qty * fee_per_share
+        added_cost = added_notional + added_fee
         if open_cost + added_cost > event_cap + EPS:
             rejected_cap += 1
             continue
@@ -363,14 +393,17 @@ def simulate_event(
             pos['first_side'] = fill_leg
             pos['first_ts'] = ts
         open_cost += added_cost
-        gross_buy_cost += added_cost
+        gross_buy_cost += added_notional
         gross_buy_shares += fill_qty
+        fees += added_fee
         peak_open_cost = max(peak_open_cost, open_cost)
         fills.append({
             'ts': ts, 'cond': cond, 'leg': fill_leg,
             'price': fill_price, 'size': fill_qty,
+            'fee': added_fee,
             'print_price': float(print_row['price']),
             'print_size': print_size,
+            'effective_print_size': print_size * fill_fraction,
         })
         if opp_qty > EPS:
             merged = min(float(pos['yes']), float(pos['no']))
@@ -441,6 +474,7 @@ def simulate_event(
         'fills': len(fills),
         'buy_shares': gross_buy_shares,
         'buy_cost': gross_buy_cost,
+        'fees': fees,
         'merge_shares': sum(row['merged'] for row in merges),
         'merge_lock': pair_lock,
         'residual_shares': residual_shares,
@@ -488,7 +522,10 @@ def aggregate(event_results: list[dict[str, Any]]) -> dict[str, Any]:
     changes: dict[float, float] = collections.defaultdict(float)
     for row in with_fills:
         for fill in row['fills_detail']:
-            changes[float(fill['ts'])] += float(fill['price']) * float(fill['size'])
+            changes[float(fill['ts'])] += (
+                float(fill['price']) * float(fill['size'])
+                + float(fill.get('fee') or 0.0)
+            )
         for merge in row['merges']:
             changes[float(merge['ts'])] -= float(merge['merged']) - float(merge['lock'])
         if row['residual_cost']:
@@ -505,6 +542,7 @@ def aggregate(event_results: list[dict[str, Any]]) -> dict[str, Any]:
         'fills': sum(row['fills'] for row in with_fills),
         'buy_shares': total_shares,
         'buy_cost': total_buy,
+        'fees': sum(float(row.get('fees') or 0.0) for row in with_fills),
         'merge_shares': total_merge,
         'merge_buy': (total_merge / total_shares) if total_shares else 0.0,
         'pair_completion': (total_completed / total_traded) if total_traded else 0.0,
@@ -598,6 +636,22 @@ def render_markdown(result: dict[str, Any]) -> str:
     return '\n'.join(lines)
 
 
+def prereg_simulation_kwargs(prereg: dict[str, Any]) -> dict[str, Any]:
+    """Build simulator arguments directly from the frozen preregistration."""
+    quote_rule = prereg['quote_rule']
+    caps = prereg['caps']
+    entry = quote_rule['entry_window_hours']
+    return {
+        'size_shares': float(quote_rule['size_shares']),
+        'pair_cap': float(quote_rule['pair_cap']),
+        'min_pair_edge': float(quote_rule['min_pair_edge']),
+        'event_cap': float(caps['event_exposure_usd']),
+        'max_book_age': float(prereg['decision_rule']['max_book_age_seconds']),
+        'entry_min_hours_before_end': float(entry[0]),
+        'entry_max_hours_before_end': float(entry[1]),
+    }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--prereg', default=str(DEFAULT_PREREG))
@@ -648,6 +702,7 @@ def main() -> None:
     settled = json.loads((ROOT / 'data/settled_cache.json').read_text(encoding='utf-8'))
     asset_map = fm.asset_map()
     results = []
+    sim_kwargs = prereg_simulation_kwargs(prereg)
     for event, selected in selected_events:
         result = simulate_event(
             event,
@@ -657,11 +712,7 @@ def main() -> None:
             prints,
             settled,
             asset_map,
-            size_shares=float(quote_rule['size_shares']),
-            pair_cap=float(quote_rule['pair_cap']),
-            min_pair_edge=float(quote_rule['min_pair_edge']),
-            event_cap=float(caps['event_exposure_usd']),
-            max_book_age=300.0,
+            **sim_kwargs,
         )
         results.append(result)
         print(f"{event['event']}: fills={result['fills']} net=${result['net_pnl']:.2f}", flush=True)

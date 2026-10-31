@@ -1,3 +1,5 @@
+> **Correction (2026-11-01):** this run did not enforce the frozen 24-hour entry window and used a 300s book age. It is preserved as historical evidence. The prereg-consistent rerun is in `RESULTS_ENTRY_GATE_BOOKAGE_FIX.md` and gives net **+$4.84**, not the value below. See `CORRECTION_README.md`.
+
 # Event-Range Pair-Assembly Pilot
 
 > Research-only, partial-coverage pilot. Conversion is not modeled.

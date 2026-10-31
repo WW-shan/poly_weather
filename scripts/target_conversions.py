@@ -27,7 +27,6 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from load_all import load_all
 from verify_merge_path import decode_calls
 from eth_abi import decode as abi_decode
 
@@ -40,6 +39,62 @@ def curl_json(url, timeout=30):
     r = subprocess.run(['curl', '-sL', '--max-time', str(timeout), '--proxy', PROXY, url],
                        capture_output=True, text=True)
     return json.loads(r.stdout)
+
+
+def _iter_records(path):
+    text = str(path)
+    if text.endswith('.jsonl'):
+        with open(path, encoding='utf-8') as handle:
+            for line in handle:
+                if not line.strip():
+                    continue
+                try:
+                    row = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                if isinstance(row, dict):
+                    yield row
+        return
+    with open(path, encoding='utf-8') as handle:
+        doc = json.load(handle)
+    if isinstance(doc, list):
+        rows = doc
+    elif isinstance(doc, dict) and isinstance(doc.get('data'), list):
+        rows = doc['data']
+    else:
+        rows = []
+    for row in rows:
+        if isinstance(row, dict):
+            yield row
+
+
+def load_conversion_rows(paths):
+    """Load CONVERSION rows from activity JSON and activity-window JSONL.
+
+    The original decoder used ``load_all()`` and silently omitted
+    ``data/activity_windows/*.jsonl``, missing most later conversions.  Merge
+    both sources and de-duplicate overlapping windows before decoding.
+    """
+    records = {}
+    for path in paths:
+        if not os.path.exists(path):
+            continue
+        for row in _iter_records(path):
+            if str(row.get('type') or '').upper() != 'CONVERSION':
+                continue
+            key = (
+                str(row.get('transactionHash') or '').lower(),
+                row.get('timestamp'),
+                str(row.get('conditionId') or '').lower(),
+                row.get('eventSlug'),
+                row.get('size'),
+                row.get('usdcSize'),
+            )
+            records[key] = row
+    return sorted(records.values(), key=lambda row: (
+        float(row.get('timestamp') or 0),
+        str(row.get('transactionHash') or ''),
+    ))
 
 
 def event_meta(slug):
@@ -93,10 +148,20 @@ def popcount(x):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--json', default=None)
+    ap.add_argument('--limit', type=int, default=None,
+                    help='decode only the first N conversion rows (smoke tests)')
     a = ap.parse_args()
 
-    rows = [r for r in load_all() if r.get('type') == 'CONVERSION']
-    rows.sort(key=lambda r: r['timestamp'])
+    paths = sorted(set(
+        glob.glob('data/activity_*.json')
+        + glob.glob('data/win_*.json')
+        + glob.glob('data/tr_*.json')
+        + glob.glob('data/trades_probe.json')
+        + glob.glob('data/activity_windows/*.jsonl')
+    ))
+    rows = load_conversion_rows(paths)
+    if a.limit is not None:
+        rows = rows[:a.limit]
     slugs = sorted({r['eventSlug'] for r in rows if r.get('eventSlug')})
     print(f'CONVERSION rows {len(rows)}  events {len(slugs)}  span '
           f'{time.strftime("%F %T", time.gmtime(rows[0]["timestamp"]))} -> '

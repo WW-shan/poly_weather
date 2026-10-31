@@ -279,3 +279,139 @@ target-faithful 30-day replay yet.
 **Bottom line:** the target is a real pair-assembly/conversion desk, but the
 mechanism is not yet a net-positive strategy for us. The next honest step is
 conversion-aware inventory research, not another price-band sweep.
+
+---
+
+## 9. Addendum: execution-gate corrections and post-study holdout
+
+**Date:** 2026-11-01
+**Status:** supersedes the pilot inference only; all prior evidence is preserved.
+
+### 9.1 Code defects found during the final audit
+
+Three defects were found and fixed with regression tests:
+
+1. The simulator accepted prints after the frozen 24-hour entry cutoff.
+2. The pilot runner hardcoded `max_book_age=300s` even though its preregistration
+   specified `3600s`.
+3. The aggregate peak-open-cost calculation omitted per-fill fees.
+
+These are material: the original pilot result is not a valid estimate of the
+frozen strategy, and the first “gate-only” rerun is also not valid because it
+still used the wrong book age.
+
+### 9.2 Corrected pilot results
+
+| run | gate | book age | fills | net P&L | 95% CI | top-5 share |
+|---|---|---:|---:|---:|---:|---:|
+| original archived pilot | none | 300s | 1,895 | **-$4.52** | [-$53.34, +$45.67] | n/a (net < 0) |
+| intermediate gate-only fix | 24h | 300s | 540 | **+$17.37** | [-$30.38, +$65.19] | 176.4% |
+| prereg-consistent correction | 24h | 3600s | 572 | **+$4.84** | [-$40.87, +$52.44] | 641.3% |
+
+The prereg-consistent corrected pilot is **+$4.84**, not -$4.52 and not
++$17.37. It remains statistically inconclusive. Under the full-5 control:
+
+- 0.5c fee stress: **-$2.16**;
+- 1c fee stress: **-$26.92**;
+- 50% print-fill stress: **-$2.49**.
+
+The mechanical pair-assembly conclusion survives, but the net-profit
+hypothesis still does not.
+
+### 9.3 Corrected post-hoc edge split
+
+The archived post-hoc top-edge result was computed without the entry gate. The
+prereg-consistent correction is:
+
+| slice | net P&L | 95% CI | top-5 share |
+|---|---:|---:|---:|
+| top edge | **+$5.42** | [-$1.77, +$16.61] | 135.3% |
+| edges {0,4} | **+$5.73** | [-$2.82, +$17.67] | 133.1% |
+| middle3 | **-$0.89** | [-$45.62, +$42.93] | n/a |
+| bottom edge | **+$0.31** | [-$2.91, +$3.59] | 736.4% |
+
+The old top-edge `+$12.92` is therefore **superseded for inference**. The
+corrected signal is smaller and not distinguishable from zero.
+
+### 9.4 Primary post-study holdout: 2026-10-25
+
+The 10/16–10/22 sample was audited before P&L and found to overlap the broader
+392-event lifecycle and 515-event research panel. It was demoted to a
+replication sample. The primary holdout is **2026-10-25**, which has:
+
+- 49 highest-temperature events;
+- 30 coverage-feasible events;
+- 30/30 resolved top-edge outcomes;
+- zero overlap with the pilot, lifecycle sample, or research panel.
+
+Top-edge result:
+
+| metric | value |
+|---|---:|
+| eligible events | 30 |
+| fills | 71 |
+| buy cost | $108.32 |
+| pair completion | 35.7% |
+| merge lock | +$2.16 |
+| residual P&L | -$1.61 |
+| net P&L | **+$0.55** |
+| unit edge | +0.201c/share |
+| 95% CI | **[-$12.93, +$14.53]** |
+| top-5 event share | 1361.1% |
+| 0.5c fee stress | +$1.22 |
+| 1c fee stress | **-$0.23** |
+| 50% fill stress | +$1.07 |
+| verdict | **INCONCLUSIVE** |
+
+The candidate failed the fill-count, confidence-interval, concentration, and
+1c-fee robustness conditions. It is not a validated strategy.
+
+The full-5 control was positive on the same date:
+
+- base: **+$28.68**, CI **[-$15.17, +$73.02]**;
+- 0.5c fee: **+$13.64**;
+- 1c fee: **+$5.17**;
+- 50% fill: **+$22.64**.
+
+Its confidence interval still crosses zero. It is a research lead, not a
+promotable strategy.
+
+### 9.5 Replication: 2026-10-16 through 2026-10-22
+
+This sample is pilot-disjoint but research-overlapping. It is **not**
+confirmatory.
+
+| variant | net P&L | 95% CI | positive dates | 0.5c fee |
+|---|---:|---:|---:|---:|
+| top edge | **+$0.97** | [-$19.80, +$22.25] | 3/7 | **-$2.38** |
+| full5 | **+$10.71** | [-$84.11, +$105.40] | n/a | **+$6.53** |
+| edges {0,4} | **+$10.00** | [-$18.36, +$38.00] | n/a | not run |
+| bottom edge | **+$9.04** | [-$8.73, +$27.69] | n/a | not run |
+| top-edge NO carry | **+$8.56** | [-$18.60, +$31.24] | n/a | not run |
+
+Top-edge replication verdict: **REPLICATION_INCONCLUSIVE**. Full5 at 1c fee is
+**-$43.80**. No variant clears the required confidence and robustness gates.
+
+### 9.6 Current research conclusion
+
+- **Validated live/paper strategies: 0.**
+- **Feasible production strategies: 0.**
+- **Validated profitable strategies: 0.**
+- **Strongest remaining research lead:** full-5 pair assembly with the 24-hour
+  entry gate, but its confidence intervals cross zero and its fee sensitivity is
+  inconsistent across samples.
+- **Top-edge-only candidate:** not supported; the corrected pilot, primary
+  holdout, and replication all fail the robustness gates.
+- **Conversion-aware replication:** blocked by missing decoded `indexSet`
+  calldata for 200/208 pilot conversion transactions.
+
+A fresh live literature search was attempted on 2026-11-01, but DNS and
+RPC access failed. The external evidence base therefore remains the
+archived 17-source review in `literature/LITERATURE_REVIEW.md`; no new
+live search result is claimed.
+
+The next honest experiment is a new preregistered test of full-5 pair assembly
+on untouched post-study dates, with decoded conversion data and
+account-confirmed fills. Do not keep tuning top-edge on the same samples.
+
+Production remains **NO-GO**.

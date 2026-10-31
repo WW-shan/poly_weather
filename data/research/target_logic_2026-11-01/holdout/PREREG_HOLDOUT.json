@@ -1,0 +1,133 @@
+{
+  "name": "top_edge_pair_assembly_holdout_v1",
+  "status": "FROZEN_BEFORE_HOLDOUT_PNL",
+  "research_only": true,
+  "production_decision": "NO-GO",
+  "candidate_origin": "post-hoc split of the 41-event pilot; not preregistered discovery",
+  "design_path": "data/research/target_logic_2026-11-01/holdout/STRATEGY_DESIGN.md",
+  "design_sha256": "01429dce9e20718447aeeb3d7be533cac90137a3c0b2c9b4ae55c5104d0ed443",
+  "holdout": {
+    "start_date": "2026-10-16",
+    "end_date": "2026-10-22",
+    "excluded_pilot_dates": [
+      "2026-10-15",
+      "2026-10-23",
+      "2026-10-24"
+    ],
+    "event_family": "highest-temperature",
+    "catalog_path": "data/research/end_horizon/weather_event_members_1014_1022.json"
+  },
+  "decision_rule": {
+    "decision_hours_before_end": 30,
+    "range_size": 5,
+    "min_book_coverage": 0.7,
+    "max_book_age_seconds": 3600,
+    "range_score": "sum of YES mids in contiguous 5-bucket window",
+    "tie_break": "lexicographically smaller start index",
+    "uses_eventual_winner": false,
+    "uses_target_activity": false
+  },
+  "primary_variant": "top_edge",
+  "variants": {
+    "top_edge": [
+      4
+    ],
+    "full5": [
+      0,
+      1,
+      2,
+      3,
+      4
+    ],
+    "edges": [
+      0,
+      4
+    ],
+    "middle3": [
+      1,
+      2,
+      3
+    ],
+    "bottom_edge": [
+      0
+    ],
+    "top_edge_no_carry": [
+      4
+    ]
+  },
+  "quote_rule": {
+    "quote_side": "both",
+    "quote_price": "best_bid_plus_1_tick",
+    "size_shares": 5,
+    "entry_window_hours": [
+      24,
+      48
+    ],
+    "pair_cap": 1.0,
+    "min_pair_edge": 0.01,
+    "merge": "immediate",
+    "sell_after_entry": false,
+    "conversion_modeled": false,
+    "weather_fair_value_veto": false
+  },
+  "caps": {
+    "event_open_cost_usd": 20,
+    "total_open_cost_per_date_usd": 500,
+    "max_quotes": 200,
+    "leverage": false
+  },
+  "stress": {
+    "fee_per_share_per_leg": [
+      0.0,
+      0.005,
+      0.01
+    ],
+    "fill_fraction": [
+      1.0,
+      0.5
+    ],
+    "bootstrap_seed": 42,
+    "bootstrap_draws": 10000
+  },
+  "pass_rule": {
+    "min_eligible_events": 30,
+    "min_fills": 100,
+    "max_unresolved_cost_usd": 0.0,
+    "min_base_net_pnl_usd_exclusive": 0.0,
+    "min_bootstrap_ci95_low_usd_exclusive": 0.0,
+    "max_top5_event_share_exclusive": 0.5,
+    "max_single_positive_date_share_exclusive": 0.5,
+    "min_positive_dates": 4,
+    "fee_0_5c_net_pnl_usd_exclusive": 0.0,
+    "fill_fraction_0_5_net_pnl_usd_exclusive": 0.0,
+    "max_capacity_adjusted_peak_open_cost_usd": 500.0
+  },
+  "verdict_rules": {
+    "base_negative": "REJECTED",
+    "base_positive_but_robustness_failed": "INCONCLUSIVE",
+    "all_pass": "SUPPORTED_FOR_FORWARD_PAPER_ONLY",
+    "data_or_settlement_gap": "INCONCLUSIVE_DATA_BLOCKED"
+  },
+  "conversion_blocker": {
+    "modeled": false,
+    "reason": "decoded indexSet values are not available locally for the holdout, and live network/RPC access failed",
+    "forbidden_substitutes": [
+      "API usdcSize",
+      "aggregate conversion cash",
+      "assumed zero-cost conversion"
+    ]
+  },
+  "search": {
+    "fresh_live_search_attempted_utc": "2026-11-01",
+    "fresh_live_search_status": "BLOCKED_BY_DNS_AND_RPC_ACCESS",
+    "evidence_base": "archived 17-source literature review"
+  },
+  "limitations": [
+    "post-hoc candidate, not a discovery preregistration",
+    "direct-BUY only; conversion not modeled",
+    "print-through fills, not queue-accurate",
+    "no account-confirmed fills",
+    "no causal weather skill",
+    "temporal holdout is not prospective"
+  ]
+}

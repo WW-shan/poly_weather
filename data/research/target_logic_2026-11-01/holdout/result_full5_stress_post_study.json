@@ -1,0 +1,220 @@
+{
+  "kind": "post_hoc_full5_stress",
+  "research_only": true,
+  "production_decision": "NO-GO",
+  "dataset": "post_study_2026-10-25",
+  "runs": {
+    "base": {
+      "eligible_events": 30,
+      "aggregate": {
+        "eligible_events": 30,
+        "events_with_fills": 30,
+        "events_without_fills": 0,
+        "fills": 396,
+        "buy_shares": 1616.818428,
+        "buy_cost": 744.659086267,
+        "fees": 0.0,
+        "merge_shares": 481.426558,
+        "merge_buy": 0.29776167172681434,
+        "pair_completion": 0.46853146853146854,
+        "pair_cost_median": 0.98,
+        "pair_cost_le1": 1.0,
+        "merge_lock": 13.048085763999993,
+        "residual_pnl": 15.634435969,
+        "residual_cost": 276.28061403099997,
+        "unresolved_cost": 0.0,
+        "net_pnl": 28.682521732999994,
+        "unit_edge_c": 1.7740100704121857,
+        "net_pnl_event_ci95": [
+          -15.173897583000006,
+          73.01895241000001
+        ],
+        "top5_event_share": 1.1229299034381386,
+        "max_event_open_cost": 19.049999999999997,
+        "peak_aggregate_open_cost": 288.10066341086736,
+        "mean_coverage": 0.8001767676767677,
+        "winner_in_range": 0.9666666666666667,
+        "rejected_pair_cost": 679,
+        "rejected_cap": 2,
+        "candidate_events": 49,
+        "top1_event_share": 0.23097690160128997
+      },
+      "dates": {
+        "2026-10-25": {
+          "eligible_events": 30,
+          "events_with_fills": 30,
+          "fills": 396,
+          "buy_cost": 744.659086267,
+          "fees": 0.0,
+          "merge_lock": 13.048085763999993,
+          "residual_pnl": 15.634435969,
+          "unresolved_cost": 0.0,
+          "net_pnl": 28.682521732999994,
+          "peak_open_cost": 288.10066341086736
+        }
+      },
+      "positive_dates": 1,
+      "date_count": 1,
+      "max_positive_date_share": 1.0
+    },
+    "fee_0.005": {
+      "eligible_events": 30,
+      "aggregate": {
+        "eligible_events": 30,
+        "events_with_fills": 30,
+        "events_without_fills": 0,
+        "fills": 346,
+        "buy_shares": 1396.258605,
+        "buy_cost": 625.9943399179999,
+        "fees": 6.981293025,
+        "merge_shares": 354.975529,
+        "merge_buy": 0.25423336889658776,
+        "pair_completion": 0.3916083916083916,
+        "pair_cost_median": 0.98,
+        "pair_cost_le1": 1.0,
+        "merge_lock": 10.565021036,
+        "residual_pnl": 3.072147020999994,
+        "residual_cost": 288.5651249790001,
+        "unresolved_cost": 0.0,
+        "net_pnl": 13.637168056999997,
+        "unit_edge_c": 0.9766935729645868,
+        "net_pnl_event_ci95": [
+          -34.231768648000006,
+          62.36605227899999
+        ],
+        "top5_event_share": 2.2825337663872425,
+        "max_event_open_cost": 19.164443384000002,
+        "peak_aggregate_open_cost": 290.78816798755344,
+        "mean_coverage": 0.8001767676767677,
+        "winner_in_range": 0.9666666666666667,
+        "rejected_pair_cost": 729,
+        "rejected_cap": 9,
+        "candidate_events": 49,
+        "top1_event_share": 0.4652725531781573
+      },
+      "dates": {
+        "2026-10-25": {
+          "eligible_events": 30,
+          "events_with_fills": 30,
+          "fills": 346,
+          "buy_cost": 625.9943399179999,
+          "fees": 6.981293025,
+          "merge_lock": 10.565021036,
+          "residual_pnl": 3.072147020999994,
+          "unresolved_cost": 0.0,
+          "net_pnl": 13.637168056999997,
+          "peak_open_cost": 290.78816798755344
+        }
+      },
+      "positive_dates": 1,
+      "date_count": 1,
+      "max_positive_date_share": 1.0
+    },
+    "fee_0.01": {
+      "eligible_events": 30,
+      "aggregate": {
+        "eligible_events": 30,
+        "events_with_fills": 30,
+        "events_without_fills": 0,
+        "fills": 298,
+        "buy_shares": 1189.0454049999998,
+        "buy_cost": 531.228014548,
+        "fees": 11.890454049999997,
+        "merge_shares": 252.232278,
+        "merge_buy": 0.212130064116433,
+        "pair_completion": 0.3146853146853147,
+        "pair_cost_median": 0.9759393919999999,
+        "pair_cost_le1": 1.0,
+        "merge_lock": 7.436126068553593,
+        "residual_pnl": -2.262316666553576,
+        "residual_cost": 298.3223166665536,
+        "unresolved_cost": 0.0,
+        "net_pnl": 5.173809402000019,
+        "unit_edge_c": 0.4351229465455123,
+        "net_pnl_event_ci95": [
+          -45.773304218999975,
+          55.473940312000046
+        ],
+        "top5_event_share": 5.986751864501692,
+        "max_event_open_cost": 19.73095439,
+        "peak_aggregate_open_cost": 303.6404615075537,
+        "mean_coverage": 0.8001767676767677,
+        "winner_in_range": 0.9666666666666667,
+        "rejected_pair_cost": 815,
+        "rejected_cap": 14,
+        "candidate_events": 49,
+        "top1_event_share": 1.2335823576208298
+      },
+      "dates": {
+        "2026-10-25": {
+          "eligible_events": 30,
+          "events_with_fills": 30,
+          "fills": 298,
+          "buy_cost": 531.228014548,
+          "fees": 11.890454049999997,
+          "merge_lock": 7.436126068553593,
+          "residual_pnl": -2.262316666553576,
+          "unresolved_cost": 0.0,
+          "net_pnl": 5.173809402000019,
+          "peak_open_cost": 303.6404615075537
+        }
+      },
+      "positive_dates": 1,
+      "date_count": 1,
+      "max_positive_date_share": 1.0
+    },
+    "fill_fraction_0.5": {
+      "eligible_events": 30,
+      "aggregate": {
+        "eligible_events": 30,
+        "events_with_fills": 30,
+        "events_without_fills": 0,
+        "fills": 479,
+        "buy_shares": 1413.5066064999999,
+        "buy_cost": 648.7236544675001,
+        "fees": 0.0,
+        "merge_shares": 392.3383495,
+        "merge_buy": 0.2775638597625472,
+        "pair_completion": 0.46853146853146854,
+        "pair_cost_median": 0.9799999999999999,
+        "pair_cost_le1": 1.0,
+        "merge_lock": 10.492647178675,
+        "residual_pnl": 12.144572853825002,
+        "residual_cost": 266.87795214617495,
+        "unresolved_cost": 0.0,
+        "net_pnl": 22.637220032500004,
+        "unit_edge_c": 1.601493755204462,
+        "net_pnl_event_ci95": [
+          -21.836102827499996,
+          67.66666732600001
+        ],
+        "top5_event_share": 1.4074421050490353,
+        "max_event_open_cost": 19.55084,
+        "peak_aggregate_open_cost": 275.69844266336673,
+        "mean_coverage": 0.8001767676767677,
+        "winner_in_range": 0.9666666666666667,
+        "rejected_pair_cost": 680,
+        "rejected_cap": 2,
+        "candidate_events": 49,
+        "top1_event_share": 0.2874388742371296
+      },
+      "dates": {
+        "2026-10-25": {
+          "eligible_events": 30,
+          "events_with_fills": 30,
+          "fills": 479,
+          "buy_cost": 648.7236544675001,
+          "fees": 0.0,
+          "merge_lock": 10.492647178675,
+          "residual_pnl": 12.144572853825002,
+          "unresolved_cost": 0.0,
+          "net_pnl": 22.637220032500004,
+          "peak_open_cost": 275.69844266336673
+        }
+      },
+      "positive_dates": 1,
+      "date_count": 1,
+      "max_positive_date_share": 1.0
+    }
+  }
+}

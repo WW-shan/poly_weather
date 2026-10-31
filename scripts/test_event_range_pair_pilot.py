@@ -73,7 +73,7 @@ def test_simulate_event_accepts_pair_and_merges():
         {'ts': 120.0, 'asset': 'A', 'price': 0.90, 'size': 5, 'side': 'BUY'},
     ]
     # asset A=YES; SELL YES at 0.10 fills our YES bid; BUY YES at 0.90 is
-    # the complement that fills our NO bid at 0.10, giving pair cost 0.20.
+    # the complement that fills our NO bid near 0.881, giving pair cost < 1.
     out = pilot.simulate_event(
         event, selected, series, times, prints, {'a': {'yes': True, 'no': False}},
         {'A': ('a', 'yes'), 'B': ('a', 'no')},
@@ -114,3 +114,141 @@ def test_simulate_event_rejects_pair_above_cap():
 def test_bootstrap_ci_is_bounded():
     low, high = pilot.bootstrap_ci([1.0, 2.0, 3.0], draws=1000)
     assert low <= high
+
+
+def test_simulate_event_fee_reduces_completed_pair_net_by_fee_times_shares():
+    event = {'event': 'e', 'city': 'c', 'end': '2026-10-01T12:00:00Z', 'end_ts': 1000.0}
+    selected = {
+        'decision_ts': 100.0,
+        'coverage': 1.0,
+        'range_start': 0,
+        'range_score': 0.1,
+        'selected': [{'cond': 'a', 'bucket': '1°C'}],
+    }
+    series = {'a': [(0.0, book(0.10, 0.15))]}
+    times = {'a': [0.0]}
+    prints = [
+        {'ts': 110.0, 'asset': 'A', 'price': 0.10, 'size': 5, 'side': 'SELL'},
+        {'ts': 120.0, 'asset': 'A', 'price': 0.90, 'size': 5, 'side': 'BUY'},
+    ]
+    # Keep the pair-cap gate out of this accounting test so the 1c fee
+    # itself is measured rather than causing the second leg to be rejected.
+    kwargs = dict(
+        size_shares=5, pair_cap=1.0, min_pair_edge=0.0, event_cap=20.0,
+        max_book_age=300.0,
+    )
+    base = pilot.simulate_event(
+        event, selected, series, times, prints, {'a': {'yes': True, 'no': False}},
+        {'A': ('a', 'yes'), 'B': ('a', 'no')}, **kwargs,
+    )
+    with_fee = pilot.simulate_event(
+        event, selected, series, times, prints, {'a': {'yes': True, 'no': False}},
+        {'A': ('a', 'yes'), 'B': ('a', 'no')}, fee_per_share=0.01, **kwargs,
+    )
+    assert with_fee['fees'] == pytest.approx(0.10)
+    assert with_fee['net_pnl'] == pytest.approx(base['net_pnl'] - 0.10)
+
+
+def test_simulate_event_fill_fraction_scales_accepted_quantities():
+    event = {'event': 'e', 'city': 'c', 'end': '2026-10-01T12:00:00Z', 'end_ts': 1000.0}
+    selected = {
+        'decision_ts': 100.0,
+        'coverage': 1.0,
+        'range_start': 0,
+        'range_score': 0.1,
+        'selected': [{'cond': 'a', 'bucket': '1°C'}],
+    }
+    series = {'a': [(0.0, book(0.10, 0.12))]}
+    times = {'a': [0.0]}
+    prints = [
+        {'ts': 110.0, 'asset': 'A', 'price': 0.10, 'size': 5, 'side': 'SELL'},
+        {'ts': 120.0, 'asset': 'A', 'price': 0.90, 'size': 5, 'side': 'BUY'},
+    ]
+    kwargs = dict(
+        size_shares=5, pair_cap=1.0, min_pair_edge=0.01, event_cap=20.0,
+        max_book_age=300.0,
+    )
+    base = pilot.simulate_event(
+        event, selected, series, times, prints, {'a': {'yes': True, 'no': False}},
+        {'A': ('a', 'yes'), 'B': ('a', 'no')}, **kwargs,
+    )
+    stressed = pilot.simulate_event(
+        event, selected, series, times, prints, {'a': {'yes': True, 'no': False}},
+        {'A': ('a', 'yes'), 'B': ('a', 'no')}, fill_fraction=0.5, **kwargs,
+    )
+    assert stressed['buy_shares'] == pytest.approx(base['buy_shares'] * 0.5)
+    assert stressed['merge_shares'] == pytest.approx(base['merge_shares'] * 0.5)
+
+
+def test_aggregate_peak_open_cost_includes_fill_fees():
+    row = {
+        'fills': 1,
+        'net_pnl': -0.05,
+        'buy_cost': 2.5,
+        'buy_shares': 5.0,
+        'merge_shares': 0.0,
+        'merge_lock': 0.0,
+        'residual_pnl': -0.05,
+        'unresolved_cost': 0.0,
+        'completed_conditions': 0,
+        'traded_conditions': 1,
+        'merges': [],
+        'fills_detail': [{'ts': 10.0, 'price': 0.5, 'size': 5.0, 'fee': 0.05}],
+        'residual_cost': 2.55,
+        'end': '2026-10-01T12:00:00Z',
+        'coverage': 1.0,
+        'winner_in_range': False,
+        'rejected_pair_cost': 0,
+        'rejected_cap': 0,
+        'peak_open_cost': 2.55,
+    }
+    out = pilot.aggregate([row])
+    assert out['peak_aggregate_open_cost'] == pytest.approx(2.55)
+
+
+def test_simulate_event_enforces_entry_window_before_end():
+    end_ts = 200000.0
+    event = {'event': 'e', 'city': 'c', 'end': '2026-10-01T12:00:00Z', 'end_ts': end_ts}
+    selected = {
+        'decision_ts': end_ts - 30 * 3600,
+        'coverage': 1.0,
+        'range_start': 0,
+        'range_score': 0.1,
+        'selected': [{'cond': 'a', 'bucket': '1°C'}],
+    }
+    series = {'a': [(90000.0, book(0.10, 0.15))]}
+    times = {'a': [90000.0]}
+    prints = [
+        # 25h before end: inside [24h, 48h].
+        {'ts': end_ts - 25 * 3600, 'asset': 'A', 'price': 0.10, 'size': 5, 'side': 'SELL'},
+        # 23h before end: outside the frozen entry window.
+        {'ts': end_ts - 23 * 3600, 'asset': 'A', 'price': 0.90, 'size': 5, 'side': 'BUY'},
+    ]
+    out = pilot.simulate_event(
+        event, selected, series, times, prints, {'a': {'yes': True, 'no': False}},
+        {'A': ('a', 'yes'), 'B': ('a', 'no')},
+        size_shares=5, pair_cap=1.0, min_pair_edge=0.01, event_cap=20.0,
+        max_book_age=100000.0,
+        entry_min_hours_before_end=24.0,
+        entry_max_hours_before_end=48.0,
+    )
+    assert out['fills'] == 1
+    assert out['merge_shares'] == 0.0
+
+
+def test_prereg_simulation_kwargs_uses_frozen_values():
+    prereg = {
+        'decision_rule': {'max_book_age_seconds': 3600},
+        'quote_rule': {
+            'size_shares': 5,
+            'pair_cap': 1.0,
+            'min_pair_edge': 0.01,
+            'entry_window_hours': [24, 48],
+        },
+        'caps': {'event_exposure_usd': 20},
+    }
+    kwargs = pilot.prereg_simulation_kwargs(prereg)
+    assert kwargs['max_book_age'] == 3600.0
+    assert kwargs['entry_min_hours_before_end'] == 24.0
+    assert kwargs['entry_max_hours_before_end'] == 48.0
+    assert kwargs['event_cap'] == 20.0
