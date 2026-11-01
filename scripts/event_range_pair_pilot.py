@@ -258,6 +258,7 @@ def _empty_position() -> dict[str, Any]:
         'ever_no': False,
         'first_side': None,
         'first_ts': None,
+        'cycles': 0,
     }
 
 
@@ -296,6 +297,8 @@ def simulate_event(
     entry_min_hours_before_end: float | None = None,
     entry_max_hours_before_end: float | None = None,
     allowed_first_sides: dict[str, str] | None = None,
+    cycle_reset: bool = False,
+    max_cycles: int | None = None,
 ) -> dict[str, Any]:
     fee_per_share = float(fee_per_share)
     fill_fraction = float(fill_fraction)
@@ -313,6 +316,8 @@ def simulate_event(
         raise ValueError('entry_max_hours_before_end must be finite and >= 0')
     if entry_min is not None and entry_max is not None and entry_min > entry_max:
         raise ValueError('entry_min_hours_before_end must be <= entry_max_hours_before_end')
+    if max_cycles is not None and (not isinstance(max_cycles, int) or max_cycles <= 0):
+        raise ValueError('max_cycles must be a positive integer or None')
     if allowed_first_sides is not None:
         allowed_first_sides = {
             str(cond).lower(): str(side).lower()
@@ -366,6 +371,8 @@ def simulate_event(
             if fill_price is None or float(print_row['price']) < 1.0 - fill_price - EPS:
                 continue
         pos = positions[cond]
+        if cycle_reset and max_cycles is not None and int(pos['cycles']) >= max_cycles:
+            continue
         if (allowed_first_sides is not None and pos['first_side'] is None
                 and allowed_first_sides.get(cond) not in (None, fill_leg)):
             continue
@@ -434,10 +441,18 @@ def simulate_event(
                 'yes_avg': yes_avg, 'no_avg': no_avg,
                 'pair_cost': yes_avg + no_avg, 'lock': lock,
             })
+            if cycle_reset and float(pos['yes']) <= EPS and float(pos['no']) <= EPS:
+                pos['cycles'] = int(pos['cycles']) + 1
+                pos['first_side'] = None
+                pos['first_ts'] = None
     residual_pnl = 0.0
     residual_cost = 0.0
     residual_shares = 0.0
     unresolved_cost = 0.0
+    unresolved_shares = 0.0
+    unresolved_yes_shares = 0.0
+    unresolved_no_shares = 0.0
+    condition_results = []
     for cond, pos in positions.items():
         qy, qn = float(pos['yes']), float(pos['no'])
         if qy <= EPS and qn <= EPS:
@@ -446,11 +461,52 @@ def simulate_event(
         winner = _settled_winner(settled, cond)
         if winner is None:
             unresolved_cost += cost
+            unresolved_shares += qy + qn
+            unresolved_yes_shares += qy
+            unresolved_no_shares += qn
+            condition_results.append({
+                'cond': cond,
+                'bucket': bucket_by_cond[cond]['bucket'],
+                'decision_yes_mid': bucket_by_cond[cond].get('decision_yes_mid'),
+                'first_side': pos['first_side'],
+                'first_ts': pos['first_ts'],
+                'cycles': int(pos['cycles']),
+                'yes_shares': qy,
+                'no_shares': qn,
+                'yes_cost': float(pos['yes_cost']),
+                'no_cost': float(pos['no_cost']),
+                'cost': cost,
+                'winner': None,
+                'unresolved': True,
+                'unresolved_yes_shares': qy,
+                'unresolved_no_shares': qn,
+                'payout': 0.0,
+                'pnl': 0.0,
+            })
             continue
         payout = qy if winner else qn
         residual_pnl += payout - cost
         residual_cost += cost
         residual_shares += qy + qn
+        condition_results.append({
+            'cond': cond,
+            'bucket': bucket_by_cond[cond]['bucket'],
+            'decision_yes_mid': bucket_by_cond[cond].get('decision_yes_mid'),
+            'first_side': pos['first_side'],
+            'first_ts': pos['first_ts'],
+            'cycles': int(pos['cycles']),
+            'yes_shares': qy,
+            'no_shares': qn,
+            'yes_cost': float(pos['yes_cost']),
+            'no_cost': float(pos['no_cost']),
+            'cost': cost,
+            'winner': winner,
+            'unresolved': False,
+            'unresolved_yes_shares': 0.0,
+            'unresolved_no_shares': 0.0,
+            'payout': payout,
+            'pnl': payout - cost,
+        })
     pair_lock = sum(row['lock'] for row in merges)
     winner_in_range = None
     for cond in selected_conds:
@@ -492,6 +548,11 @@ def simulate_event(
         'residual_cost': residual_cost,
         'residual_pnl': residual_pnl,
         'unresolved_cost': unresolved_cost,
+        'unresolved_shares': unresolved_shares,
+        'unresolved_yes_shares': unresolved_yes_shares,
+        'unresolved_no_shares': unresolved_no_shares,
+        'completed_cycles': sum(int(pos['cycles']) for pos in positions.values()),
+        'condition_results': condition_results,
         'net_pnl': pair_lock + residual_pnl,
         'peak_open_cost': peak_open_cost,
         'pair_cost_median': statistics.median(pair_costs) if pair_costs else None,

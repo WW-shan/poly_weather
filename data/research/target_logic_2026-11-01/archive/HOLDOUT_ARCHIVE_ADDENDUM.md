@@ -77,3 +77,26 @@ was not modeled, and no index sets were inferred or fabricated.
   **-$84.84** at 4x. The rejection does not depend on unresolved positions.
 - The unfiltered runs are preserved but superseded by the fail-closed resolution
   check. The stale-resolution run is preserved as invalid evidence.
+
+
+## Probability-side event pair research
+
+A new event-level family was tested on 2026-10-26..30. It selected a
+market-implied contiguous five-bucket range, took a state-dependent first leg,
+completed only at a sub-one pair cost, merged, and held residual inventory.
+
+- v1 exposed a post-merge state-machine bug and is preserved as invalid.
+- v2 corrected the cycle state: +$12.31 resolved net, but 0.5c fee -$27.65,
+  all-unresolved-loss -$22.62, top-5 share 276.2%.
+- v3 added a causal `pyes_ledger` fair-value veto: +$7.04 resolved net, but
+  0.5c fee -$14.99, all-unresolved-loss -$27.31, top-5 share 596.4%, and only
+  one positive date.
+- The all-YES control beats both policies (+$26.77 in v2, +$28.74 in v3).
+- 2026-10-31 is data-blocked for confirmation at 34.6% selected settlement
+  coverage and zero fully settled events.
+
+Full archive: `data/research/probability_side_pair_2026-10-26_30/`.
+Large frozen tapes and result JSONs are local-only; byte counts and SHA-256
+values are in that directory's `ARCHIVE_MANIFEST.tsv`.
+
+Production remains **NO-GO**.

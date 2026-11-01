@@ -486,3 +486,49 @@ The two unfiltered runs are retained as
 superseded because they fail the resolution-time check. The stale-resolution
 run remains archived as invalid evidence. The audited filtered results therefore
 strengthen, rather than weaken, the rejection of low85.
+
+
+### 9.9 Probability-side event pair research: no viable candidate
+
+A new event-level experiment tested a target-like mechanism rather than another
+static price band. At 30 hours before event end, it selected the contiguous
+five-bucket window with the largest sum of decision-time YES mids, took one
+side first, completed the opposite side only at a sub-one pair cost, merged
+matched shares, and held residual inventory to settlement. The sample was
+2026-10-26 through 2026-10-30.
+
+The first run exposed a state-machine bug: after a full merge, the simulator
+could accept an opposite-side fill without a new first leg. That version is
+preserved as invalid evidence. The corrected version resets after every full
+merge and caps each condition at five cycles.
+
+| version | net P&L | 0.5c fee | all-unresolved-loss | top-5 share | verdict |
+|---|---:|---:|---:|---:|---|
+| v1 (buggy) | +$22.14 | +$7.88 | -$35.05 | 164.0% | INVALID |
+| v2 (cycle reset) | **+$12.31** | **-$27.65** | **-$22.62** | **276.2%** | INCONCLUSIVE |
+| v3 (fair-value veto) | **+$7.04** | **-$14.99** | **-$27.31** | **596.4%** | INCONCLUSIVE |
+
+The corrected result is not viable:
+
+- pair lock is **+$63.08**, but residual P&L is **-$50.77**;
+- unresolved inventory is **862.43 YES / 0 NO shares**;
+- all-unresolved-win is +$839.80, but all-unresolved-loss is -$22.62;
+- the all-YES control earns **+$26.77**, more than the probability-side policy;
+- v3's fair-value veto reduces net P&L and shifts the book toward losing NO
+  trades; only one date is positive;
+- 0.5c per-share-per-leg stress is negative in both v2 and v3.
+
+The 2026-10-31 sample is data-blocked for confirmation: 37 eligible events and
+185 selected conditions, but only 64 resolved (34.6%) and zero fully settled
+events. Do not tune this family on the 10/26-30 sample.
+
+Detailed evidence:
+
+- `data/research/probability_side_pair_2026-10-26_30/README.md`
+- `data/research/probability_side_pair_2026-10-26_30/SUMMARY.json`
+- `data/research/probability_side_pair_2026-10-26_30/RESULT_V2.md`
+- `data/research/probability_side_pair_2026-10-26_30/RESULT_V3.md`
+- `data/research/target_logic_2026-11-01/analysis/PROBABILITY_SIDE_PAIR_RESEARCH.md`
+- `data/research/probability_side_pair_2026-10-26_30/ARCHIVE_MANIFEST.tsv`
+
+Production remains **NO-GO**.

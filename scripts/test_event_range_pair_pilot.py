@@ -282,3 +282,59 @@ def test_simulate_event_restricts_first_fill_to_allowed_side_then_allows_opposit
     assert [row['leg'] for row in out['fills_detail']] == ['no', 'yes']
     assert out['merge_shares'] == pytest.approx(5.0)
     assert out['net_pnl'] > 0
+
+
+def test_simulate_event_reports_unresolved_shares_and_cost():
+    event = {'event': 'e', 'city': 'c', 'end': '2026-10-01T12:00:00Z', 'end_ts': 1000.0}
+    selected = {
+        'decision_ts': 100.0,
+        'coverage': 1.0,
+        'range_start': 0,
+        'range_score': 0.1,
+        'selected': [{'cond': 'a', 'bucket': '1°C'}],
+    }
+    series = {'a': [(0.0, book(0.10, 0.12))]}
+    times = {'a': [0.0]}
+    prints = [{'ts': 110.0, 'asset': 'A', 'price': 0.10, 'size': 5, 'side': 'SELL'}]
+    out = pilot.simulate_event(
+        event, selected, series, times, prints, {},
+        {'A': ('a', 'yes'), 'B': ('a', 'no')},
+        size_shares=5, pair_cap=1.0, min_pair_edge=0.01, event_cap=20.0,
+        max_book_age=300.0,
+    )
+    assert out['unresolved_shares'] == pytest.approx(5.0)
+    assert out['unresolved_yes_shares'] == pytest.approx(5.0)
+    assert out['unresolved_no_shares'] == pytest.approx(0.0)
+    assert out['unresolved_cost'] == pytest.approx(0.505)
+    assert out['condition_results'][0]['unresolved_yes_shares'] == pytest.approx(5.0)
+    assert out['net_pnl'] == pytest.approx(0.0)
+
+
+def test_simulate_event_cycle_reset_requires_new_first_leg_after_merge():
+    event = {'event': 'e', 'city': 'c', 'end': '2026-10-01T12:00:00Z', 'end_ts': 1000.0}
+    selected = {
+        'decision_ts': 100.0,
+        'coverage': 1.0,
+        'range_start': 0,
+        'range_score': 0.1,
+        'selected': [{'cond': 'a', 'bucket': '1°C'}],
+    }
+    series = {'a': [(0.0, book(0.10, 0.12))]}
+    times = {'a': [0.0]}
+    prints = [
+        {'ts': 110.0, 'asset': 'A', 'price': 0.10, 'size': 5, 'side': 'SELL'},
+        {'ts': 120.0, 'asset': 'A', 'price': 0.90, 'size': 5, 'side': 'BUY'},
+        # After the merge, a new NO fill must not be accepted without a new YES first leg.
+        {'ts': 130.0, 'asset': 'A', 'price': 0.90, 'size': 5, 'side': 'BUY'},
+    ]
+    out = pilot.simulate_event(
+        event, selected, series, times, prints, {'a': {'yes': True, 'no': False}},
+        {'A': ('a', 'yes'), 'B': ('a', 'no')},
+        size_shares=5, pair_cap=1.0, min_pair_edge=0.01, event_cap=20.0,
+        max_book_age=300.0, allowed_first_sides={'a': 'yes'},
+        cycle_reset=True, max_cycles=1,
+    )
+    assert out['fills'] == 2
+    assert out['merge_shares'] == pytest.approx(5.0)
+    assert out['unresolved_shares'] == pytest.approx(0.0)
+    assert out['completed_cycles'] == 1

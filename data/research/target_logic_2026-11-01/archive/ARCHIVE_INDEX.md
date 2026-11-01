@@ -201,3 +201,28 @@ new event-range pair-assembly pilot produce net edge?
 **Scope note:** The pilot found positive pair lock but negative residual P&L;
 net was slightly negative and inconclusive. Conversion was not modeled. This
 is not a production result.
+
+
+## 12. Probability-side event pair study (2026-11-01)
+
+**Question:** Can a causal event-level range, probability-side first leg, and
+pair-cost completion survive fees, unresolved risk, concentration, and a
+fair-value veto?
+
+| Artifact | What it answers | Evidence level | Status |
+|---|---|---|---|
+| `data/research/probability_side_pair_2026-10-26_30/README.md` | Experiment charter, results, bug history, and decision. | `META` | `valid` |
+| `data/research/probability_side_pair_2026-10-26_30/SUMMARY.json` | Compact v1/v2/v3 metrics, gates, controls, and stress. | `E2-historical` | `valid` |
+| `data/research/probability_side_pair_2026-10-26_30/RESULT_V2.md` | Corrected cycle-reset backtest. | `E2-historical` | `historical-only` |
+| `data/research/probability_side_pair_2026-10-26_30/RESULT_V3.md` | Fair-value-veto diagnostic. | `E2-historical` | `historical-only` |
+| `data/research/probability_side_pair_2026-10-26_30/RESULT_v1_buggy.md` | Invalid v1 result retained to document the post-merge state-machine bug. | `E0-excluded` | `invalid` |
+| `data/research/probability_side_pair_2026-10-26_30/ARCHIVE_MANIFEST.tsv` | Byte counts and SHA-256 for reports, code, and local-only frozen data. | `META` | `valid` |
+| `data/research/target_logic_2026-11-01/analysis/PROBABILITY_SIDE_PAIR_RESEARCH.md` | Deep failure analysis and next-step constraints. | `E2-historical` | `valid` |
+| `scripts/probability_side_pair_backtest.py` | Causal event-range runner with cycle reset and optional fair-value veto. | `CODE` | `valid` |
+| `scripts/test_probability_side_pair_backtest.py` | Regression tests for causality, side selection, unresolved bounds, and gates. | `CODE` | `valid` |
+
+**Scope note:** No version is viable. v2 is +$12.31 resolved net but turns
+negative at 0.5c fee stress, has a negative all-unresolved-loss bound, and is
+highly event-concentrated. v3 is worse and only one date is positive. The
+2026-10-31 confirmation sample is data-blocked at 34.6% selected settlement
+coverage. Production remains **NO-GO**.

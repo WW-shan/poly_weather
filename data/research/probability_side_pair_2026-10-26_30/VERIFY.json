@@ -1,0 +1,71 @@
+{
+  "v2": {
+    "checks": {
+      "net_matches": true,
+      "unresolved_cost_matches": true,
+      "unresolved_shares_matches": true,
+      "all_win_matches": true,
+      "all_loss_matches": true,
+      "top5_matches": true,
+      "fills_match": true,
+      "entry_window_ok": true,
+      "pair_cap_ok": true,
+      "settlement_coverage_matches": true,
+      "prereg_hash_matches": true
+    },
+    "net": 12.307421108000014,
+    "all_win": 839.8039086739999,
+    "all_loss": -22.62389932599997,
+    "top5_share": 2.761857479460511,
+    "fills": 2057,
+    "selected_total": 850,
+    "selected_resolved": 647,
+    "all_checks_pass": true
+  },
+  "v3": {
+    "checks": {
+      "net_matches": true,
+      "unresolved_cost_matches": true,
+      "unresolved_shares_matches": true,
+      "all_win_matches": true,
+      "all_loss_matches": true,
+      "top5_matches": true,
+      "fills_match": true,
+      "entry_window_ok": true,
+      "pair_cap_ok": true,
+      "settlement_coverage_matches": true,
+      "prereg_hash_matches": true
+    },
+    "net": 7.035914624000017,
+    "all_win": 443.09845559000007,
+    "all_loss": -27.308352409999987,
+    "top5_share": 5.963564626960417,
+    "fills": 1484,
+    "selected_total": 620,
+    "selected_resolved": 503,
+    "all_checks_pass": true
+  },
+  "frozen_hash_check": {
+    "files": 6,
+    "ok": true
+  },
+  "frozen_v3_hash_check": {
+    "files": 7,
+    "ok": true
+  },
+  "v1": {
+    "status": "invalid",
+    "reason": "post-merge opposite fills without a new first leg",
+    "result": "result_v1_buggy.json"
+  },
+  "sample_2026_10_31": {
+    "status": "DATA_BLOCKED_FOR_CONFIRMATION",
+    "causal_events": 47,
+    "eligible_events": 37,
+    "selected_conditions": 185,
+    "resolved_selected_conditions": 64,
+    "selected_settlement_coverage": 0.34594594594594597,
+    "events_with_full_selected_settlement": 0
+  },
+  "all_checks_pass": true
+}

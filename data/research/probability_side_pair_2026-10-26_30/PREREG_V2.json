@@ -1,0 +1,139 @@
+{
+  "name": "probability_side_pair_v2_cycle_reset",
+  "status": "FROZEN_BEFORE_RUN",
+  "research_only": true,
+  "production_decision": "NO-GO",
+  "hypothesis": "A causal market-implied contiguous range, with a fresh first leg required after every merge and at most five pair cycles per condition, has positive settlement P&L after conservative unresolved and fee stress.",
+  "sample": {
+    "label": "p1_2026-10-26_30",
+    "role": "POST_RUN_CORRECTED_DIAGNOSTIC_SAME_SAMPLE",
+    "start_date": "2026-10-26",
+    "end_date": "2026-10-30",
+    "note": "The same 2026-10-26..30 sample was already used by v1. This corrected state-machine result is diagnostic, not an independent confirmation."
+  },
+  "data": {
+    "catalog_source": "data/tape/universe_hist.jsonl",
+    "books_source": "data/tape/books.jsonl",
+    "empty_books_source": "data/tape/books_empty.jsonl",
+    "gt_source": "data/tape/gt.jsonl",
+    "trades_source": "data/tape/trades.jsonl",
+    "settled_source": "data/settled_cache.json",
+    "frozen_dir": "data/research/probability_side_pair_2026-10-26_30/frozen"
+  },
+  "decision_rule": {
+    "decision_hours_before_end": 30.0,
+    "range_size": 5,
+    "min_book_coverage": 0.7,
+    "min_valid_books": 5,
+    "max_book_age_seconds": 3600.0,
+    "range_score": "sum_yes_mid",
+    "catalog_cutoff": "latest universe snapshot at or before decision time",
+    "tie_break": "lexicographically smaller starting bucket"
+  },
+  "first_leg_rule": {
+    "side_threshold_yes_mid": 0.5,
+    "tie": "yes",
+    "size_shares": 5.0,
+    "quote_rule": "best_bid_plus_one_tick",
+    "entry_window_hours": [
+      24.0,
+      48.0
+    ],
+    "sell_after_entry": false
+  },
+  "pair_rule": {
+    "pair_cap": 1.0,
+    "min_pair_edge": 0.01,
+    "opposite_side": "only after first fill",
+    "merge": "immediate when matched shares exist",
+    "conversion_modeled": false,
+    "cycle_reset": true,
+    "max_cycles": 5,
+    "cycle_rule": "after a fully merged position, require a new allowed first leg before any opposite fill"
+  },
+  "caps": {
+    "event_open_cost_usd": 20.0,
+    "total_open_cost_per_date_usd": 500.0,
+    "leverage": false
+  },
+  "controls": [
+    "both_sides_first",
+    "no_pair_completion",
+    "all_yes_first",
+    "all_no_first"
+  ],
+  "stress": {
+    "fee_per_share_per_leg": [
+      0.0,
+      0.005,
+      0.01
+    ],
+    "fill_fraction": [
+      1.0,
+      0.5
+    ]
+  },
+  "metrics": [
+    "eligible_events",
+    "fills",
+    "buy_cost",
+    "buy_shares",
+    "pair_completion",
+    "merge_buy",
+    "pair_cost_median",
+    "merge_lock",
+    "residual_pnl",
+    "unresolved_cost",
+    "unresolved_shares",
+    "net_pnl",
+    "unit_edge_c",
+    "event_bootstrap_ci95",
+    "top5_event_share",
+    "selected_settlement_coverage",
+    "all_unresolved_win_total",
+    "all_unresolved_loss_total",
+    "date_split",
+    "fee_stress",
+    "fill_stress"
+  ],
+  "pass_rule": {
+    "min_eligible_events": 30,
+    "min_events_with_fills": 30,
+    "min_fills": 100,
+    "min_selected_settlement_coverage": 0.7,
+    "min_base_net_pnl_usd_exclusive": 0.0,
+    "min_all_unresolved_win_net_pnl_usd_exclusive": 0.0,
+    "min_event_bootstrap_ci95_low_usd_exclusive": 0.0,
+    "max_top5_event_share_exclusive": 0.5,
+    "max_unresolved_cost_fraction_of_buy_cost": 0.25,
+    "min_fee_0_5c_net_pnl_usd_exclusive": 0.0,
+    "min_fill_fraction_0_5_net_pnl_usd_exclusive": 0.0,
+    "min_positive_dates": 3,
+    "max_single_positive_date_share_exclusive": 0.5,
+    "min_all_unresolved_loss_net_pnl_usd_exclusive": 0.0,
+    "min_fee_1c_net_pnl_usd_exclusive": 0.0
+  },
+  "verdicts": [
+    "REJECTED",
+    "INCONCLUSIVE",
+    "SUPPORTED_FOR_FORWARD_PAPER_ONLY",
+    "DATA_BLOCKED"
+  ],
+  "limitations": [
+    "No conversion modeling; conversion index sets are unavailable for this sample.",
+    "Print-through fills are not account-confirmed fills.",
+    "Top-of-book queue position is unobserved.",
+    "The sample is new for this hypothesis but not globally pristine.",
+    "No weather-model fair-value veto; range selection is market-implied.",
+    "No live or forward paper evidence in this run.",
+    "The tape replay counts fills, not resting quote count; no quote-count cap is claimed.",
+    "v1 exposed a state-machine bug: after a full merge, opposite-side fills could occur without a new first leg. v2 fixes that bug.",
+    "v2 reuses the v1 sample and is therefore a corrected diagnostic, not a fresh holdout.",
+    "The five-cycle cap is based on the target median of roughly four merges per condition, not tuned on v2 P&L."
+  ],
+  "supersedes": "PREREG.json (v1 buggy state machine)",
+  "v1_evidence": [
+    "result_v1_buggy.json",
+    "RESULT_v1_buggy.md"
+  ]
+}

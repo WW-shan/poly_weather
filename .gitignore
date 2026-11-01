@@ -107,3 +107,9 @@ data/research/end_horizon/realized_drawdown_2026-10-29/gamma_all_plus4_markets.j
 
 # exact duplicate of batch_summary_2026-10-29.json
 data/snapshots/batch_summary_2026-10-29_1843.json
+
+# probability-side pair large local-only frozen evidence
+# compact reports and ARCHIVE_MANIFEST.tsv stay tracked
+data/research/probability_side_pair_2026-10-26_30/frozen/
+data/research/probability_side_pair_2026-10-26_30/frozen_v3/
+data/research/probability_side_pair_2026-10-26_30/result*.json
