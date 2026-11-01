@@ -113,3 +113,13 @@ data/snapshots/batch_summary_2026-10-29_1843.json
 data/research/probability_side_pair_2026-10-26_30/frozen/
 data/research/probability_side_pair_2026-10-26_30/frozen_v3/
 data/research/probability_side_pair_2026-10-26_30/result*.json
+
+# conversion-aware inventory large local-only captures and replay payloads
+# compact protocols, audits, reports, and ARCHIVE_MANIFEST.tsv stay tracked
+data/research/conversion_inventory_2026-11-01/tx_inputs*.jsonl
+data/research/conversion_inventory_2026-11-01/decoded_conversions*.json
+data/research/conversion_inventory_2026-11-01/decoded_conversions*.jsonl
+data/research/conversion_inventory_2026-11-01/ledger_v1/
+data/research/conversion_inventory_2026-11-01/ledger_all/
+data/research/conversion_inventory_2026-11-01/backtest/stress_results.json
+data/research/conversion_inventory_2026-11-01/backtest/result_primary.json

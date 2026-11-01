@@ -226,3 +226,29 @@ negative at 0.5c fee stress, has a negative all-unresolved-loss bound, and is
 highly event-concentrated. v3 is worse and only one date is positive. The
 2026-10-31 confirmation sample is data-blocked at 34.6% selected settlement
 coverage. Production remains **NO-GO**.
+
+
+## 13. Conversion-aware inventory research (2026-11-01)
+
+**Question:** Can the target's conversion-heavy inventory logic be decoded and
+used to define a strategy that survives causal, fee, queue, and unresolved-risk
+gates?
+
+| Artifact | What it answers | Evidence level | Status |
+|---|---|---|---|
+| `docs/superpowers/plans/2026-11-01-conversion-aware-inventory-research.md` | Frozen plan for conversion capture, inventory ledger, policy analysis, and one new backtest. | `META` | `valid` |
+| `data/research/conversion_inventory_2026-11-01/README.md` | Conversion-aware study charter and results index. | `META` | `valid` |
+| `data/research/conversion_inventory_2026-11-01/CAPTURE_AUDIT.json` | 10/14–22 transaction-capture coverage and missing-label audit. | `E1-raw` | `valid` |
+| `data/research/conversion_inventory_2026-11-01/CAPTURE_AUDIT_FULL.json` | Full 19,474-transaction calldata coverage. | `E1-raw` | `valid` |
+| `data/research/conversion_inventory_2026-11-01/CONVERSION_FEE_AUDIT.json` | 152/152 sampled event markets have `feeBips=0`. | `E1-raw` | `valid` |
+| `data/research/conversion_inventory_2026-11-01/RECEIPT_AUDIT.json` | 893/893 receipts succeed and `amountOut == amount`. | `E3-audited-replay` | `valid` |
+| `data/research/conversion_inventory_2026-11-01/VERIFY.json` | Independent capture, receipt, ledger, and backtest consistency checks. | `E3-audited-replay` | `valid` |
+| `data/research/conversion_inventory_2026-11-01/DECISION.md` | Explicit rejection and NO-GO decision. | `META` | `valid` |
+| `data/research/conversion_inventory_2026-11-01/analysis/CONVERSION_POLICY.md` | Target conversion policy evidence and hypotheses. | `E2-historical` | `historical-only` |
+| `data/research/conversion_inventory_2026-11-01/backtest/RESULTS.md` | Frozen conversion-aware backtest outcome. | `E2-historical` | `historical-only` |
+
+**Scope note:** This line of work is not a promotion. The full local
+activity-window population has 19,474/19,474 decoded conversions; the 10/14–22
+sample has 3,616/3,616. The frozen 10/22–25 strategy is **REJECTED** (-$16.11;
+0.5c fee -$32.53; 50% fill -$19.61). Conversion is inventory reshaping under
+the NegRisk identity, not free profit. Production remains **NO-GO**.

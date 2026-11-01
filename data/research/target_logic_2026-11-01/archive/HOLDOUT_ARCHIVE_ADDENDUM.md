@@ -100,3 +100,40 @@ Large frozen tapes and result JSONs are local-only; byte counts and SHA-256
 values are in that directory's `ARCHIVE_MANIFEST.tsv`.
 
 Production remains **NO-GO**.
+
+
+## Markout, rebate, and all-YES control
+
+The corrected probability-side versions do not show immediate negative
+markout: first-leg +10m mean is **+0.131c** (v2) and **+0.163c** (v3), with a
++0.4c median. The entire gross edge is only **0.118-0.150c/share**, so a small
+queue/latency haircut can eliminate it.
+
+At a target-derived 30bp maker rebate, v2 reaches +$21.39 but its
+all-unresolved-loss bound is **-$13.54**; v3 reaches +$15.01 with an
+all-unresolved-loss bound of **-$19.33**. Rebates do not fix residual tail risk.
+
+The all-YES control is the strongest simple result: +$28.74, all-loss +$3.53,
+CI [-$19.00, +$75.78], top-5 share 68.2%, but 0.5c fee stress is **-$3.10**.
+It is a diagnostic, not a promotable strategy. No candidate clears the gates.
+
+
+## Conversion-aware inventory research
+
+- Full local activity-window conversion population: **19,474 / 19,474** unique
+transactions decoded across 3,249 events.
+- Frozen 10/14–22 sample: **3,616 / 3,616** decoded across 490 events.
+- 10/22–25 receipt audit: **893 / 893** successful conversions, one
+`PositionsConverted` log each, `amountOut == amount`; **152 / 152** sampled
+event markets have `feeBips=0`.
+- 10/14–21 policy panel: **3,581** conversion contexts; **100%** of bits are
+inside the target's traded bucket set; **100%** of post-conversion merges are on
+selected buckets; the unselected YES tail has **$0.00** settlement value.
+- Frozen 10/22–25 strategy: **REJECTED**, net **-$16.11**, unit edge
+**-0.712c/share**, event CI **[-$32.59, +$1.85]**, 0.5c fee **-$32.53**, 50%
+fill **-$19.61**. Direct-pair control +$56.50 but CI crosses zero and top-5
+share is 62.2%; not promotable.
+
+Full archive: `data/research/conversion_inventory_2026-11-01/`.
+
+Production remains **NO-GO**.

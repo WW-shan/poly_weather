@@ -532,3 +532,104 @@ Detailed evidence:
 - `data/research/probability_side_pair_2026-10-26_30/ARCHIVE_MANIFEST.tsv`
 
 Production remains **NO-GO**.
+
+
+### 9.10 Markout, rebate, and all-YES control
+
+A frozen-tape markout check was added to separate immediate adverse selection
+from the strategy's longer-horizon residual risk. The first-leg mean markout was
+positive in both corrected versions:
+
+| version | +10m mean | +1h mean | +10m median |
+|---|---:|---:|---:|
+| v2 | +0.131c | +0.006c | +0.400c |
+| v3 | +0.163c | +0.245c | +0.400c |
+
+This does not validate the strategy. The entire gross edge is only **0.118c**
+to **0.150c per share**, almost exactly the size of the observed +10m markout.
+A small queue or latency haircut can erase it. The pickoff fraction is still
+16-25%, so the absence of a negative average markout is not evidence of safe
+fills.
+
+A target-derived **30bp maker rebate** improves headline P&L but does not fix
+the unresolved tail:
+
+| version | base net | +30bp rebate | all-unresolved-loss after rebate |
+|---|---:|---:|---:|
+| v2 | +$12.31 | +$21.39 | **-$13.54** |
+| v3 | +$7.04 | +$15.01 | **-$19.33** |
+
+The strongest simple control is **all-YES-first** on the v3 fair-value-filtered
+conditions:
+
+| metric | value |
+|---|---:|
+| fills | 1,575 |
+| buy cost | $2,486.13 |
+| net P&L | **+$28.74** |
+| all-unresolved-loss | **+$3.53** |
+| unit edge | +0.456c/share |
+| event-bootstrap 95% CI | **[-$19.00, +$75.78]** |
+| top-5 event share | **68.2%** |
+| 0.5c fee stress | **-$3.10** |
+| 50% fill stress | +$20.24 |
+| 50% fill + all-loss | -$4.41 |
+| +30bp rebate | +$36.20 |
+
+The all-YES control still fails the fee, confidence-interval, and concentration
+gates. It is a diagnostic, not an independent strategy. The correct conclusion
+is that the probability-side policy did not beat a simpler directional control;
+the target's residual-selection logic has not been replicated.
+
+Artifacts: `MARKOUT.json`, `ECONOMICS.json`, `ALL_YES_STRESS.json` in
+`data/research/probability_side_pair_2026-10-26_30/`.
+
+Production remains **NO-GO**.
+
+
+### 9.11 Conversion-aware inventory research: rejected candidate
+
+The next study decoded the missing conversion primitive and tested whether the
+target's conversion shape creates an executable edge. The full local activity-
+window population contains **19,474 unique CONVERSION transactions / 3,249
+events**; all **19,474 / 19,474** were decoded from persisted Polygon calldata.
+The frozen 10/14–22 sample contains **3,616 / 3,616** decoded transactions
+across 490 events. A 10/22–25 receipt audit covers **893 / 893** conversions:
+every receipt succeeded, every transaction emitted exactly one
+`PositionsConverted` log, and `amountOut == amount`; all 152 sampled event
+markets have `feeBips=0`.
+
+On the 431-event 10/14–21 policy panel:
+
+- **3,581** conversion contexts; 3,349 are `k=2` (93.5%);
+- **3,581 / 3,581** conversion bits are inside the target's traded bucket set;
+- **3,581 / 3,581** have enough selected NO inventory before conversion;
+- every post-conversion merge is on another selected bucket (100%);
+- the unselected YES tail has **$0.00** settlement value in this sample;
+- residual value is concentrated in selected conversion bits and selected
+  non-bit buckets.
+
+This supports **selected-bucket inventory reshaping**, not a generic tail-carry
+strategy. A frozen strategy copied that shape on 10/22–25: buy NO on the
+market-implied top five buckets, convert two selected NO legs, merge the other
+three, and hold the unselected YES tail. It is **REJECTED**:
+
+| metric | conversion basket | direct-pair control |
+|---|---:|---:|
+| eligible events | 107 | 107 |
+| completed baskets | 51 | n/a |
+| net P&L | **-$16.11** | **+$56.50** |
+| unit edge | **-0.712c/share** | +0.765c/share |
+| event 95% CI | **[-$32.59, +$1.85]** | [-$24.82, +$138.10] |
+| 0.5c fee | **-$32.53** | not promoted |
+| 50% fill | **-$19.61** | not promoted |
+
+The conversion basket lost because its five NO legs cost more than the four
+units of cash released by conversion + three merges, and the unselected YES
+tail paid zero in every completed basket. The direct-pair control was positive
+but its CI crosses zero and its top-5 event share is 62.2%; it is also not
+promotable.
+
+Detailed evidence: `data/research/conversion_inventory_2026-11-01/`.
+
+Production remains **NO-GO**.

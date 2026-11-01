@@ -116,3 +116,15 @@ Artifacts:
 - `data/research/probability_side_pair_2026-10-26_30/SUMMARY.json`
 - `data/research/probability_side_pair_2026-10-26_30/ARCHIVE_MANIFEST.tsv`
 - `data/research/target_logic_2026-11-01/analysis/PROBABILITY_SIDE_PAIR_RESEARCH.md`
+
+
+Markout/rebate/all-YES addendum:
+
+- first-leg +10m markout is positive but only 0.13-0.16c/share;
+- v2/v3 remain unresolved-loss-negative even after a 30bp maker rebate;
+- the all-YES control is the strongest simple result (+$28.74) but fails 0.5c
+  fees, the event-bootstrap interval, and the top-5 concentration gate;
+- 2026-10-31 remains data-blocked at 34.6% selected settlement coverage.
+
+The next phase is conversion-aware inventory research, not another tuning pass
+on this sample.

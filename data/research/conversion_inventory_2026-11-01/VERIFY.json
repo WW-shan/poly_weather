@@ -1,0 +1,39 @@
+{
+  "generated_at": "2026-11-01T09:26:18.918465+00:00",
+  "evidence_integrity_pass": true,
+  "candidate_pass": false,
+  "checks": {
+    "sample_calldata_complete": true,
+    "full_calldata_complete": true,
+    "full_decode_complete": true,
+    "receipt_audit_complete": true,
+    "receipt_amount_out_matches": true,
+    "fee_audit_zero": true,
+    "policy_bits_in_selected": true,
+    "policy_merges_selected_only": true,
+    "policy_unselected_tail_zero": true,
+    "prereg_hash_matches": true,
+    "base_net_recomputed": true,
+    "completed_count_recomputed": true,
+    "stress_present": true,
+    "candidate_rejected": true
+  },
+  "prereg_sha256": "bfac13c51ac158b23e6e4094f52e25cd6f12d4678e44c04741344a8260b7927b",
+  "base_net": -16.112811094,
+  "direct_pair_net": 56.501277253999994,
+  "verdict": "REJECTED",
+  "hashes": {
+    "backtest/PREREG.json": "bfac13c51ac158b23e6e4094f52e25cd6f12d4678e44c04741344a8260b7927b",
+    "backtest/result.json": "266a11ef5677e443c734115274c7cbe9f67ad68192d6167bd79a72d126c96ae5",
+    "analysis/ledger_metrics.json": "4b03ef2e7a1f22d0b541df1ee786f1537342042b259cfd745c36ed3e3a99302b",
+    "CAPTURE_AUDIT.json": "a27e18dfed67adbfcf4417642eed542f96b8db3f0d9c20ac892cc991b1a77aba",
+    "CAPTURE_AUDIT_FULL.json": "2bec6f2803efb7f39d670c6fed36ff89a12e76e5bf09f8fe13399adabf865a35",
+    "RECEIPT_AUDIT.json": "97f3c487423eebba4548322226d8d6569e13641fbf7591fe4b6b94a9c3f9e025",
+    "CONVERSION_FEE_AUDIT.json": "05a9fba7f3072adbadf2e032330fd3f2c4c0d5766204a9afc83f8ce878e2e282"
+  },
+  "tests": {
+    "full_suite": "1926 passed in 328.65s",
+    "targeted": "20 passed",
+    "compileall": "ok"
+  }
+}
