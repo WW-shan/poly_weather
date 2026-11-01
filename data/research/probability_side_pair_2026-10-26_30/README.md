@@ -86,3 +86,7 @@ PYTHONDONTWRITEBYTECODE=1 python3 scripts/probability_side_pair_backtest.py \
 ## Decision
 
 Do **not** promote this family to paper or live. Do not tune bands, cycle caps, or fair-edge thresholds on the same 10/26-30 sample. The next useful step is a new settlement-complete sample plus conversion-aware residual data and queue/adverse-selection evidence.
+
+## External search
+
+Fresh arXiv search addendum: `data/research/target_logic_2026-11-01/literature/SEARCH_ADDENDUM_2026-11-01.md`.

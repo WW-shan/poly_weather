@@ -188,3 +188,33 @@ The missing pieces are not another band:
 - Do not tune cycle caps, price bands, or fair-edge thresholds on the 10/26-30 sample.
 - Keep production **NO-GO**.
 - The next experiment must be conversion-aware and settlement-complete, with a new independent sample and a queue/adverse-selection stress. The direct-BUY approximation has reached its useful limit.
+
+
+## 9. External search addendum (2026-11-01)
+
+A fresh arXiv search was completed and archived under
+`data/research/target_logic_2026-11-01/literature/search_2026-11-01/`.
+The most relevant new sources reinforce the NO-GO:
+
+- **2610.26789** trains market-making agents on reconstructed Polymarket order-level data
+  and still finds **no configuration with positive average held-out portfolio value**.
+  It names adverse selection, delayed credit assignment, and unobservable individual
+  orders as central problems.
+- **2608.00666** shows that NegRisk conversion is the main executable inventory primitive:
+  $1.086M of the estimated $1.12M arbitrage profit is converter-enabled. Our direct-BUY
+  model omits the core recycling path.
+- **2508.03474** and **2605.00864** show that combinatorial arbitrage is real but rare and
+  short-lived; the NBA study finds single-market anomalies with a median duration of only
+  **3.6 seconds**. Print-through fills are not a credible latency model.
+- **2609.20017** finds CLOB makers profiting less from classical spread capture than from
+  carrying an under-priced side to settlement — behavioral tail demand. This matches our
+  residual-heavy decomposition and explains why pair lock alone is thin.
+- **2610.13593** finds time-varying favorite-longshot bias: longshot overpricing at distant
+  horizons and stronger favorite overpricing in the final 1-12 hours. A fixed 5c fair-edge
+  threshold and a fixed 24-48h entry window are too coarse.
+
+The external evidence therefore does not rescue the strategy. It raises the bar for the
+next experiment: conversion-aware inventory, time-to-resolution state, and a queue/adverse-
+selection model are mandatory.
+
+Full addendum: `data/research/target_logic_2026-11-01/literature/SEARCH_ADDENDUM_2026-11-01.md`.

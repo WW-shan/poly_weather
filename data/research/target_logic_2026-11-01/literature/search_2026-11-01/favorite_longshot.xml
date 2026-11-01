@@ -1,0 +1,45 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<feed xmlns:opensearch="http://a9.com/-/spec/opensearch/1.1/" xmlns:arxiv="http://arxiv.org/schemas/atom" xmlns="http://www.w3.org/2005/Atom">
+  <id>https://arxiv.org/api/oymRck1dQuTinkN9v7L1s3sCj4U</id>
+  <title>arXiv Query: search_query=all:"favorite-longshot bias" AND all:"Polymarket"&amp;id_list=&amp;start=0&amp;max_results=20</title>
+  <updated>2026-11-01T07:57:42Z</updated>
+  <link href="https://arxiv.org/api/query?search_query=all:%22favorite-longshot+bias%22+AND+all:%22Polymarket%22&amp;start=0&amp;max_results=20&amp;id_list=" type="application/atom+xml"/>
+  <opensearch:itemsPerPage>20</opensearch:itemsPerPage>
+  <opensearch:totalResults>2</opensearch:totalResults>
+  <opensearch:startIndex>0</opensearch:startIndex>
+  <entry>
+    <id>http://arxiv.org/abs/2609.12878v1</id>
+    <title>The Favorite-Longshot Bias in Prediction Markets: Evidence from Polymarket</title>
+    <updated>2026-09-11T14:05:21Z</updated>
+    <link href="https://arxiv.org/abs/2609.12878v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2609.12878v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>The favorite--longshot bias (FLB) is one of the most persistent return patterns in betting markets, but its prevalence in modern prediction markets and its relation to recurrent longshot demand remain unclear. We study these questions in Polymarket, a large and increasingly important prediction market, using 588 million trades by 2.48 million accounts. In observed transaction flows, purchases below 10 cents lose 19.3 cents per dollar, while purchases at or above 90 cents earn 0.83 cents. How contracts are grouped changes the result: longshots lose 6.3 cents per dollar when each contract is weighted equally but gain 4.1 cents when related contracts are first grouped by parent event; the two-sided pattern is robust in Crypto and Politics but surprisingly absent in Sports. The top decile of accounts with the strongest past tendency to buy longshots accounts for 26.6 percent of next-month low-price purchases, but earns similar returns to others. The top decile of accounts with the strongest past tendency to buy favorites accounts for 15.1 percent of next-month high-price purchases but earns less than others. These findings provide evidence of an aggregate FLB on Polymarket, but its magnitude depends on how contracts are grouped.</summary>
+    <category term="econ.GN" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-09-11T14:05:21Z</published>
+    <arxiv:primary_category term="econ.GN"/>
+    <author>
+      <name>Marcos Cardozo</name>
+    </author>
+    <author>
+      <name>José Ignacio Rivero-Wildemauwe</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2610.13593v1</id>
+    <title>Time-Varying Favorite-Longshot Bias in Polymarket Weather Markets</title>
+    <updated>2026-10-09T13:43:10Z</updated>
+    <link href="https://arxiv.org/abs/2610.13593v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2610.13593v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Prediction-market prices combine traders' judgments about future outcomes, but their errors may be concentrated in particular price ranges and change as settlement approaches. Prior cross-category evidence shows that Polymarket weather markets have larger pricing bias than other major categories, without separating low-price longshots from high-price favorites. This study compares the two ranges at different horizons in daily maximum-temperature markets. Event-level probability scores, cubic B-spline recalibration, and Buy-NO tests are used to examine the form and effect of the bias. Longshot overpricing mainly occurs at distant horizons, whereas favorite overpricing becomes much stronger during the final 1-12 hours and is nearly one order of magnitude larger. Event-level scores improve toward the daily temperature peak, while simple recalibration yields no statistically significant gains. The Buy-NO results in the corresponding time windows also show that the main pricing error is concentrated at the favorite end.</summary>
+    <category term="cs.DB" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-10-09T13:43:10Z</published>
+    <arxiv:comment>5 pages, 4 figures, 3 tables. Accepted at the IEEE ICDM 2026 Teen Research Symposium (Teen Track), Shenyang, China, November 2026. Code available at https://github.com/ShouchenQiu/PolyWeatherData</arxiv:comment>
+    <arxiv:primary_category term="cs.DB"/>
+    <author>
+      <name>Shouchen Qiu</name>
+    </author>
+    <author>
+      <name>Huaijun Qiu</name>
+    </author>
+  </entry>
+</feed>
