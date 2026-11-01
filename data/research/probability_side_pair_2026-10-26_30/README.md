@@ -83,6 +83,53 @@ PYTHONDONTWRITEBYTECODE=1 python3 scripts/probability_side_pair_backtest.py \
   --markdown data/research/probability_side_pair_2026-10-26_30/RESULT_V3.md
 ```
 
+
+## Markout and maker rebate
+
+Using the frozen book tape and `scripts/adverse_selection.py`:
+
+| version | first-leg +10m mean | first-leg +1h mean | first-leg +10m median |
+|---|---:|---:|---:|
+| v2 | +0.131c | +0.006c | +0.400c |
+| v3 | +0.163c | +0.245c | +0.400c |
+
+The sample does **not** show immediate adverse selection: mean markout is positive
+at both horizons, and the median is +0.4c. However, the strategy's entire gross
+edge is only **0.150c/share** (v2) and **0.118c/share** (v3), almost exactly the
+size of the observed +10m markout. Any queue loss or execution haircut can erase it.
+
+Maker rebates help but do not fix the tail:
+
+- target-derived maker rebate: roughly **30bp of buy notional**;
+- v2 +30bp: net +$21.39, all-unresolved-loss **-$13.54**;
+- v3 +30bp: net +$15.01, all-unresolved-loss **-$19.33**.
+
+The strategy remains concentrated and unresolved-loss-negative even after rebates.
+
+
+### All-YES control stress
+
+The strongest simple control was all-YES-first on the fair-value-filtered
+conditions:
+
+| metric | value |
+|---|---:|
+| fills | 1,575 |
+| buy cost | $2,486.13 |
+| net P&L | **+$28.74** |
+| all-unresolved-loss | **+$3.53** |
+| unit edge | +0.456c/share |
+| event-bootstrap 95% CI | [-$19.00, +$75.78] |
+| top-5 event share | **68.2%** |
+| 0.5c fee stress | **-$3.10** |
+| 50% fill stress | +$20.24 |
+| 50% fill all-loss | -$4.41 |
+
+Even the best control fails the 0.5c fee gate, the event-bootstrap gate, and the
+top-5 concentration gate. At a 30bp maker rebate it reaches +$36.20 and
+all-loss +$10.98, but top-5 remains about 54% and the CI still crosses zero.
+This is not a viable candidate.
+
 ## Decision
 
 Do **not** promote this family to paper or live. Do not tune bands, cycle caps, or fair-edge thresholds on the same 10/26-30 sample. The next useful step is a new settlement-complete sample plus conversion-aware residual data and queue/adverse-selection evidence.

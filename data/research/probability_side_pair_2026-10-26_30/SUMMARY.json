@@ -260,7 +260,10 @@
     "v1_issue": "After a full merge the simulator did not require a new first leg, allowing unpaired opposite-side fills. v1 is preserved as buggy evidence and is not valid.",
     "v2_result": "Cycle reset reduces the bug but net +$12.31 is not robust: 0.5c fee -$27.65, all-loss -$22.62, top-5 276%.",
     "v3_result": "Fair-value veto does not help: net +$7.04, 0.5c fee -$14.99, top-5 596%, only 1 positive date; all-YES control +$28.74.",
-    "next_valid_step": "Do not tune on this sample. Obtain a new independent settlement-complete sample and conversion-aware residual data; 2026-10-31 is data-blocked at 34.6% selected settlement coverage."
+    "next_valid_step": "Do not tune on this sample. Obtain a new independent settlement-complete sample and conversion-aware residual data; 2026-10-31 is data-blocked at 34.6% selected settlement coverage.",
+    "markout": "Positive mean markout at 10m/1h for first legs; no immediate adverse-selection signature in this sample, but gross edge is only ~0.12-0.15c/share, almost exactly the markout size.",
+    "rebate": "At a 30bp maker rebate, v2 net +$21.39 but all-unresolved-loss -$13.54; v3 net +$15.01 but all-unresolved-loss -$19.33. Rebates do not fix the unresolved tail or concentration.",
+    "best_control": "All-YES-first on fair-value-filtered conditions: base +$28.74, all-loss +$3.53, 0.5c fee -$3.10, CI [-$19.00,+$75.78], top-5 68.2%. Still not viable."
   },
   "inputs": {
     "frozen_v2_manifest_sha256": "47ff36ef66fd8b3e5f54e4c971b41c35bfd26940df450efea0b62b596248b51d",
@@ -293,7 +296,10 @@
       "frozen/",
       "frozen_v3/"
     ],
-    "verification": "VERIFY.json"
+    "verification": "VERIFY.json",
+    "markout": "MARKOUT.json",
+    "economics": "ECONOMICS.json",
+    "all_yes_stress": "ALL_YES_STRESS.json"
   },
   "generated": "2026-11-01T07:44:13.763158+00:00"
 }

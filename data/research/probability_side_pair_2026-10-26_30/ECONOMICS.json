@@ -1,0 +1,205 @@
+{
+  "rebate_source": "target_rebates_22w_2026-10-24.json: median maker rebate ~30bp of buy notional",
+  "versions": {
+    "v2": {
+      "buy_cost": 3027.204252325998,
+      "buy_shares": 8217.786272999998,
+      "base_net": 12.307421108000014,
+      "base_all_loss": -22.62389932599997,
+      "breakeven_cost_per_share_c": 0.14976565098117414,
+      "rebate_sensitivity": [
+        {
+          "rebate_bp": 0,
+          "rebate_usd": 0.0,
+          "net_pnl": 12.307421108000014,
+          "all_unresolved_win_total": 839.8039086739999,
+          "all_unresolved_loss_total": -22.62389932599997,
+          "unit_edge_c": 0.14976565098117414,
+          "top5_event_share": 2.761857479460511
+        },
+        {
+          "rebate_bp": 10,
+          "rebate_usd": 3.027204252325998,
+          "net_pnl": 15.334625360326012,
+          "all_unresolved_win_total": 842.8311129263259,
+          "all_unresolved_loss_total": -19.596695073673974,
+          "unit_edge_c": 0.18660287394804598,
+          "top5_event_share": 2.21663994008898
+        },
+        {
+          "rebate_bp": 20,
+          "rebate_usd": 6.054408504651996,
+          "net_pnl": 18.36182961265201,
+          "all_unresolved_win_total": 845.858317178652,
+          "all_unresolved_loss_total": -16.569490821347976,
+          "unit_edge_c": 0.22344009691491784,
+          "top5_event_share": 1.8511958643042117
+        },
+        {
+          "rebate_bp": 30,
+          "rebate_usd": 9.081612756977995,
+          "net_pnl": 21.38903386497801,
+          "all_unresolved_win_total": 848.885521430978,
+          "all_unresolved_loss_total": -13.542286569021975,
+          "unit_edge_c": 0.2602773198817897,
+          "top5_event_share": 1.5891948768970239
+        },
+        {
+          "rebate_bp": 40,
+          "rebate_usd": 12.108817009303992,
+          "net_pnl": 24.416238117304005,
+          "all_unresolved_win_total": 851.912725683304,
+          "all_unresolved_loss_total": -10.515082316695981,
+          "unit_edge_c": 0.29711454284866157,
+          "top5_event_share": 1.3921613508474935
+        },
+        {
+          "rebate_bp": 50,
+          "rebate_usd": 15.136021261629988,
+          "net_pnl": 27.443442369630002,
+          "all_unresolved_win_total": 854.93992993563,
+          "all_unresolved_loss_total": -7.487878064369983,
+          "unit_edge_c": 0.3339517658155334,
+          "top5_event_share": 1.238596185645288
+        }
+      ]
+    },
+    "v3": {
+      "buy_cost": 2659.1551954100005,
+      "buy_shares": 5964.485213999998,
+      "base_net": 7.035914624000017,
+      "base_all_loss": -27.308352409999987,
+      "breakeven_cost_per_share_c": 0.11796348505458829,
+      "rebate_sensitivity": [
+        {
+          "rebate_bp": 0,
+          "rebate_usd": 0.0,
+          "net_pnl": 7.035914624000017,
+          "all_unresolved_win_total": 443.09845559000007,
+          "all_unresolved_loss_total": -27.308352409999987,
+          "unit_edge_c": 0.11796348505458829,
+          "top5_event_share": 5.963564626960417
+        },
+        {
+          "rebate_bp": 10,
+          "rebate_usd": 2.6591551954100003,
+          "net_pnl": 9.695069819410017,
+          "all_unresolved_win_total": 445.75761078541007,
+          "all_unresolved_loss_total": -24.64919721458999,
+          "unit_edge_c": 0.1625466317973845,
+          "top5_event_share": 4.327883383159935
+        },
+        {
+          "rebate_bp": 20,
+          "rebate_usd": 5.318310390820001,
+          "net_pnl": 12.354225014820017,
+          "all_unresolved_win_total": 448.41676598082006,
+          "all_unresolved_loss_total": -21.990042019179988,
+          "unit_edge_c": 0.20712977854018066,
+          "top5_event_share": 3.3963386225899406
+        },
+        {
+          "rebate_bp": 30,
+          "rebate_usd": 7.977465586230002,
+          "net_pnl": 15.013380210230018,
+          "all_unresolved_win_total": 451.07592117623005,
+          "all_unresolved_loss_total": -19.330886823769987,
+          "unit_edge_c": 0.25171292528297684,
+          "top5_event_share": 2.7947824528822185
+        },
+        {
+          "rebate_bp": 40,
+          "rebate_usd": 10.636620781640001,
+          "net_pnl": 17.67253540564002,
+          "all_unresolved_win_total": 453.73507637164005,
+          "all_unresolved_loss_total": -16.671731628359986,
+          "unit_edge_c": 0.29629607202577307,
+          "top5_event_share": 2.3742564723683706
+        },
+        {
+          "rebate_bp": 50,
+          "rebate_usd": 13.295775977050004,
+          "net_pnl": 20.33169060105002,
+          "all_unresolved_win_total": 456.39423156705004,
+          "all_unresolved_loss_total": -14.012576432949984,
+          "unit_edge_c": 0.34087921876856925,
+          "top5_event_share": 2.0637305767299567
+        }
+      ]
+    }
+  },
+  "markout": {
+    "v2_all_fills": {
+      "purchases": 2057,
+      "samples": 2056,
+      "overall": {
+        "600": {
+          "n": 2044,
+          "mean_drift": 0.0016922700587084143,
+          "median_drift": 0.0040000000000000036,
+          "pickoff_frac": 0.18493150684931506
+        },
+        "3600": {
+          "n": 2022,
+          "mean_drift": 0.0013340751730959446,
+          "median_drift": 0.0040000000000000036,
+          "pickoff_frac": 0.24678536102868448
+        }
+      }
+    },
+    "v2_first_legs": {
+      "purchases": 788,
+      "samples": 788,
+      "overall": {
+        "600": {
+          "n": 782,
+          "mean_drift": 0.0013069053708439904,
+          "median_drift": 0.0040000000000000036,
+          "pickoff_frac": 0.16112531969309463
+        },
+        "3600": {
+          "n": 780,
+          "mean_drift": 6.282051282051365e-05,
+          "median_drift": 0.002749999999999999,
+          "pickoff_frac": 0.23717948717948717
+        }
+      }
+    },
+    "v3_all_fills": {
+      "purchases": 1484,
+      "samples": 1483,
+      "overall": {
+        "600": {
+          "n": 1475,
+          "mean_drift": 0.0018999999999999987,
+          "median_drift": 0.0040000000000000036,
+          "pickoff_frac": 0.19050847457627118
+        },
+        "3600": {
+          "n": 1465,
+          "mean_drift": 0.0028293515358361766,
+          "median_drift": 0.0040000000000000036,
+          "pickoff_frac": 0.2477815699658703
+        }
+      }
+    },
+    "v3_first_legs": {
+      "purchases": 575,
+      "samples": 575,
+      "overall": {
+        "600": {
+          "n": 573,
+          "mean_drift": 0.0016326352530541006,
+          "median_drift": 0.0040000000000000036,
+          "pickoff_frac": 0.1849912739965096
+        },
+        "3600": {
+          "n": 571,
+          "mean_drift": 0.0024544658493870397,
+          "median_drift": 0.0040000000000000036,
+          "pickoff_frac": 0.2469352014010508
+        }
+      }
+    }
+  }
+}

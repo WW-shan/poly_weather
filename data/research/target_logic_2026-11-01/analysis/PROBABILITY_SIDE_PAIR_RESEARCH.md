@@ -190,6 +190,56 @@ The missing pieces are not another band:
 - The next experiment must be conversion-aware and settlement-complete, with a new independent sample and a queue/adverse-selection stress. The direct-BUY approximation has reached its useful limit.
 
 
+## 8.1 Markout and maker rebate
+
+A direct markout test using the frozen books and `scripts/adverse_selection.py`
+shows that the simulated first-leg fills were **not immediately picked off**:
+
+| version | +10m mean drift | +1h mean drift | +10m median |
+|---|---:|---:|---:|
+| v2 first legs | +0.131c | +0.006c | +0.400c |
+| v3 first legs | +0.163c | +0.245c | +0.400c |
+
+This is a genuinely positive diagnostic. It means the sample does not show the
+classic immediate adverse-selection signature. But the gross edge is only
+**0.150c/share** (v2) and **0.118c/share** (v3), almost exactly the +10m
+markout. A small queue-position or execution haircut would erase the result.
+
+Maker rebates are real but insufficient:
+
+- target-derived rebate is roughly **30bp of buy notional**;
+- v2 +30bp: net **+$21.39**, all-unresolved-loss **-$13.54**;
+- v3 +30bp: net **+$15.01**, all-unresolved-loss **-$19.33**.
+
+Rebates improve the headline but do not fix the unresolved tail or the
+concentration. The corrected conclusion is therefore not “the fills are
+adverse”; it is “the gross edge is too thin relative to its residual risk.”
+
+## 8.2 Best control: all-YES-first
+
+The strongest simple control was all-YES-first on the fair-value-filtered
+conditions. It deserves separate reporting because it beat both the
+probability-side policy and the fair-value policy:
+
+| metric | all-YES control |
+|---|---:|
+| fills | 1,575 |
+| buy cost | $2,486.13 |
+| net P&L | **+$28.74** |
+| all-unresolved-loss | **+$3.53** |
+| unit edge | +0.456c/share |
+| event-bootstrap 95% CI | **[-$19.00, +$75.78]** |
+| top-5 event share | **68.2%** |
+| 0.5c fee stress | **-$3.10** |
+| 50% fill stress | +$20.24 |
+| 50% fill all-loss | -$4.41 |
+
+Even this control fails the 0.5c fee gate, the event-bootstrap gate, and the
+top-5 concentration gate. At a 30bp maker rebate it reaches +$36.20 and
+all-loss +$10.98, but top-5 remains about 54% and the CI still crosses zero.
+The all-YES result is therefore a useful directional lead, not a viable
+strategy.
+
 ## 9. External search addendum (2026-11-01)
 
 A fresh arXiv search was completed and archived under
