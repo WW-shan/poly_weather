@@ -1,0 +1,86 @@
+{
+ "cap_hit": false,
+ "complete": true,
+ "cross_page_duplicate_count": 0,
+ "data_path": "activity_1794290620_1794291522.jsonl",
+ "data_sha256": "bbb61642855b06b4517860dfc820d9d54e081ec7e71db1a6b6d57612ac7551df",
+ "empty_confirmations": 3,
+ "empty_responses": 0,
+ "empty_view": false,
+ "end": 1794291522,
+ "errors": [],
+ "floor": 1794290620,
+ "floor_boundary_exhausted": true,
+ "floor_rows": 0,
+ "global_timestamps_descending": true,
+ "kind": "activity_window",
+ "logical_pages": 1,
+ "newest_ts": 1794291148,
+ "next_offset": 1,
+ "next_offset_empty_confirmations": 0,
+ "next_offset_first_ts": null,
+ "next_offset_last_ts": null,
+ "next_offset_proof": "cursor_exhausted",
+ "next_offset_size": 0,
+ "offset_evidence": [
+  {
+   "empty_responses": 0,
+   "offset": 0,
+   "requests": 1,
+   "retries": 0,
+   "size": 1,
+   "terminal_confirmation": false
+  }
+ ],
+ "oldest_seen_ts": 1794291148,
+ "oldest_ts": 1794291148,
+ "page_first_ts": [
+  1794291148
+ ],
+ "page_last_ts": [
+  1794291148
+ ],
+ "page_limit": 500,
+ "page_offsets": [
+  0
+ ],
+ "page_retries": 4,
+ "page_row_keys": [
+  [
+   [
+    "0xb23c1f1a9d67614a668d5fd1d62f6ef11d3292111fd57f0543633db9479fe7ca",
+    1794291148,
+    "REDEEM",
+    "94540869957757679194120612545392021499822521367654343419460593525047581355209",
+    "",
+    "Yes",
+    18.43,
+    0.0,
+    18.43
+   ]
+  ]
+ ],
+ "page_sizes": [
+  1
+ ],
+ "page_timestamps": [
+  [
+   1794291148
+  ]
+ ],
+ "page_timestamps_descending": true,
+ "pages_fetched": 1,
+ "pages_requested": 20,
+ "published": true,
+ "reached_floor": true,
+ "retry_requests": 0,
+ "row_count": 1,
+ "rows_fetched": 1,
+ "schema_version": 6,
+ "short_page_continued_count": 1,
+ "short_page_terminal": false,
+ "sort_by": "TIMESTAMP",
+ "sort_direction": "DESC",
+ "terminal_confirmations": 0,
+ "terminal_empty_confirmed": false
+}

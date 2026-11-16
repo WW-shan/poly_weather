@@ -1,0 +1,16 @@
+{
+  "credentials_read": 0,
+  "finished_utc": "2026-11-16T11:40:00Z",
+  "h073_outcomes_inspected": false,
+  "h082_evaluator_runs_after_close": 0,
+  "lifecycle": "COMPLETE",
+  "live_account_orders_signed": 0,
+  "next_action": "Keep H-073 running to 2026-11-18T20:00:00Z; then execute POST_CLOSE_RUNBOOK.md in order.",
+  "observer_pid": 80905,
+  "observer_status_at_close": "RUNNING",
+  "orders_submitted": 0,
+  "production": "NO-GO",
+  "schema": "poly_weather.stage_do_run_status.v1",
+  "started_utc": "2026-11-16T11:25:40Z",
+  "verdict": "OFFLINE_REVALIDATION_HARNESS_SUPPORTED_PENDING_POST_CLOSE_EXECUTION"
+}

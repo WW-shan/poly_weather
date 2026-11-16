@@ -1,0 +1,146 @@
+{
+ "cap_hit": false,
+ "complete": true,
+ "cross_page_duplicate_count": 0,
+ "data_path": "activity_1794267591_1794269376.jsonl",
+ "data_sha256": "4e6e9eb81b623bcec48a2435ee5c13ec220baaa87965b87bdf3f94074bfaef80",
+ "empty_confirmations": 3,
+ "empty_responses": 0,
+ "empty_view": false,
+ "end": 1794269376,
+ "errors": [],
+ "floor": 1794267591,
+ "floor_boundary_exhausted": true,
+ "floor_rows": 0,
+ "global_timestamps_descending": true,
+ "kind": "activity_window",
+ "logical_pages": 1,
+ "newest_ts": 1794267834,
+ "next_offset": 6,
+ "next_offset_empty_confirmations": 0,
+ "next_offset_first_ts": null,
+ "next_offset_last_ts": null,
+ "next_offset_proof": "cursor_exhausted",
+ "next_offset_size": 0,
+ "offset_evidence": [
+  {
+   "empty_responses": 0,
+   "offset": 0,
+   "requests": 1,
+   "retries": 0,
+   "size": 6,
+   "terminal_confirmation": false
+  }
+ ],
+ "oldest_seen_ts": 1794267652,
+ "oldest_ts": 1794267652,
+ "page_first_ts": [
+  1794267834
+ ],
+ "page_last_ts": [
+  1794267652
+ ],
+ "page_limit": 500,
+ "page_offsets": [
+  0
+ ],
+ "page_retries": 4,
+ "page_row_keys": [
+  [
+   [
+    "0x1c41b27e06b18ca465ff6814dc39b153e6f9f41b6cf1399ca0218a5b3f28513d",
+    1794267834,
+    "REDEEM",
+    "54909336250461110022415964525658672911725710243187931015680696392177997328093",
+    "",
+    "No",
+    1.4e-05,
+    0.0,
+    0.0
+   ],
+   [
+    "0x1c41b27e06b18ca465ff6814dc39b153e6f9f41b6cf1399ca0218a5b3f28513d",
+    1794267834,
+    "REDEEM",
+    "27748264202659952878934602806984082439088803915185295647078281446315069814843",
+    "",
+    "Yes",
+    39.0388,
+    0.0,
+    39.0388
+   ],
+   [
+    "0x7a0e4130bcc244ca2a9144e6e14c28ba0fdcb290bb7036d2f5fb1548a60b4428",
+    1794267750,
+    "REDEEM",
+    "16568622249586696512812085539939344525848666277633314527214541001820347298442",
+    "",
+    "No",
+    9.8e-05,
+    0.0,
+    0.0
+   ],
+   [
+    "0x7a0e4130bcc244ca2a9144e6e14c28ba0fdcb290bb7036d2f5fb1548a60b4428",
+    1794267750,
+    "REDEEM",
+    "91495265569323175009122332701895890844711563992293093835158397255188558346453",
+    "",
+    "Yes",
+    13.416662,
+    0.0,
+    13.416662
+   ],
+   [
+    "0xa5eaf2d49829c4d100391bc2f18d8ea9e44626ec581bc034aa5a9b6fc622a7eb",
+    1794267652,
+    "REDEEM",
+    "115246728575884972255354059309092609032313984117033953811878103467783612777394",
+    "",
+    "No",
+    6.8e-05,
+    0.0,
+    0.0
+   ],
+   [
+    "0xa5eaf2d49829c4d100391bc2f18d8ea9e44626ec581bc034aa5a9b6fc622a7eb",
+    1794267652,
+    "REDEEM",
+    "18579044528281342683682286361150095936990295223931938311538103742549803422056",
+    "",
+    "Yes",
+    67.770771,
+    0.0,
+    67.770771
+   ]
+  ]
+ ],
+ "page_sizes": [
+  6
+ ],
+ "page_timestamps": [
+  [
+   1794267834,
+   1794267834,
+   1794267750,
+   1794267750,
+   1794267652,
+   1794267652
+  ]
+ ],
+ "page_timestamps_descending": true,
+ "pages_fetched": 1,
+ "pages_requested": 20,
+ "published": true,
+ "reached_floor": true,
+ "retry_requests": 0,
+ "row_count": 6,
+ "rows_fetched": 6,
+ "schema_version": 6,
+ "short_page_continued_count": 1,
+ "short_page_terminal": false,
+ "sort_by": "TIMESTAMP",
+ "sort_direction": "DESC",
+ "terminal_confirmations": 0,
+ "terminal_empty_confirmed": false
+}

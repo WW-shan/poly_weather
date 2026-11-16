@@ -1,0 +1,19 @@
+{
+  "attempt": 5,
+  "command": [
+    "/usr/bin/python3",
+    "/Users/ww/Project/poly_weather/data/research/target_behavior_replication_2026-11-04/continuous/target_behavior_replication_20261108T1224Z/artifacts/stage_dk_h073_post_stage_cj_forward_observer_20261115T1941Z/observer.py"
+  ],
+  "created_utc": "2026-11-16T18:19:21Z",
+  "credentials_read": false,
+  "data_mutated": false,
+  "failure": "input hash mismatch: scripts/fetch_activity_window.py",
+  "forward_outcomes_inspected": false,
+  "launchd_label": "com.polyweather.stage-dk-h073-a5",
+  "live_account_orders_signed": 0,
+  "orders_submitted": 0,
+  "process_exit_code": 1,
+  "repair": "PREREG_AMENDMENT_3.json and observer_resume.py",
+  "schema": "poly_weather.h073_launch_attempt.v1",
+  "status": "REFUSED_INPUT_HASH_GUARD"
+}

@@ -1,0 +1,13 @@
+{
+  "credentials_read": 0,
+  "finished_utc": "2026-11-16T12:12:30Z",
+  "h073_activity_rows_read": false,
+  "h082_evaluator_runs": 0,
+  "lifecycle": "COMPLETE",
+  "live_account_orders_signed": 0,
+  "orders_submitted": 0,
+  "production": "NO-GO",
+  "schema": "poly_weather.stage_dq_run_status.v1",
+  "started_utc": "2026-11-16T12:07:46Z",
+  "verdict": "METADATA_PREFLIGHT_TOOL_COMPLETE_CURRENT_H073_CORRECTLY_BLOCKED"
+}

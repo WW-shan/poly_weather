@@ -1,0 +1,463 @@
+{
+  "child_peak_rss_bytes": 129892352,
+  "child_peak_rss_mib": 123.875,
+  "child_pid": 98836,
+  "child_returncode": 0,
+  "ended_utc": "2026-11-16T10:15:38Z",
+  "executed_case_count": 74,
+  "external_status": {
+    "X01_FUNDED_ACCOUNT_AND_SCOPED_CREDENTIALS": "EXTERNAL_BLOCKED",
+    "X02_LIVE_EXCHANGE_CONNECTIVITY_CLOCK_RTT_RATE_LIMITS": "EXTERNAL_BLOCKED",
+    "X03_ACCOUNT_ATTESTED_FILLS_AND_FEES": "EXTERNAL_BLOCKED",
+    "X04_MAKER_QUEUE_PRIORITY_AND_CANCEL_REPLACE_ACK": "DATA_BLOCKED",
+    "X05_WALLET_FINAL_POSITIONS_AND_FUNDED_CHAIN_RECEIPTS": "EXTERNAL_BLOCKED",
+    "X06_OFFICIAL_SETTLEMENT_OUTCOME_AND_CASH_RECEIPT": "EXTERNAL_BLOCKED"
+  },
+  "gates": {
+    "all_required_scenarios_present": true,
+    "all_scenarios_have_tests": true,
+    "all_scenarios_pass": true,
+    "all_selected_tests_executed": true,
+    "no_failed_or_errored_tests": true,
+    "no_network_attempts": true,
+    "no_skipped_tests": true,
+    "pytest_exit_zero": true,
+    "source_hashes_match": true
+  },
+  "hypothesis": "H-070",
+  "network_attempts": [],
+  "ok": true,
+  "runner_pid": 98835,
+  "scenario_count": 12,
+  "scenario_pass_count": 12,
+  "scenarios": [
+    {
+      "failed_test_count": 0,
+      "id": "S01_DRYRUN_FAIL_CLOSED",
+      "passed": true,
+      "test_count": 6,
+      "tests": [
+        {
+          "node_id": "scripts/test_live_bootstrap_smoke.py::test_main_dry_run_creates_no_client",
+          "status": "passed"
+        },
+        {
+          "node_id": "scripts/test_live_bootstrap_smoke.py::test_main_dry_run_rejects_cli_wallet_mismatch",
+          "status": "passed"
+        },
+        {
+          "node_id": "scripts/test_live_bootstrap_smoke.py::test_main_live_rejects_cli_wallet_mismatch_before_client_build",
+          "status": "passed"
+        },
+        {
+          "node_id": "scripts/test_live_bootstrap_smoke.py::test_main_live_requires_confirm_unlock_and_auth_file",
+          "status": "passed"
+        },
+        {
+          "node_id": "scripts/test_live_combined.py::test_dry_run_flatten_is_read_only_and_creates_no_canonical_files",
+          "status": "passed"
+        },
+        {
+          "node_id": "scripts/test_live_combined.py::test_dry_run_reloads_paper_inventory_each_cycle",
+          "status": "passed"
+        }
+      ]
+    },
+    {
+      "failed_test_count": 0,
+      "id": "S02_SUBMIT",
+      "passed": true,
+      "test_count": 3,
+      "tests": [
+        {
+          "node_id": "scripts/test_live_bootstrap_smoke.py::test_phase1_fake_exchange_accepts_cancels_and_replaces",
+          "status": "passed"
+        },
+        {
+          "node_id": "scripts/test_live_combined.py::test_live_cycle_books_confirmed_fill_before_committing_cursor",
+          "status": "passed"
+        },
+        {
+          "node_id": "scripts/test_live_recovery_e2e.py::test_fake_exchange_full_recovery_scenario",
+          "status": "passed"
+        }
+      ]
+    },
+    {
+      "failed_test_count": 0,
+      "id": "S03_CANCEL_REPLACE",
+      "passed": true,
+      "test_count": 7,
+      "tests": [
+        {
+          "node_id": "scripts/test_live_bootstrap_smoke.py::test_phase1_exception_cancels_any_placed_order",
+          "status": "passed"
+        },
+        {
+          "node_id": "scripts/test_live_bootstrap_smoke.py::test_phase1_fake_exchange_accepts_cancels_and_replaces",
+          "status": "passed"
+        },
+        {
+          "node_id": "scripts/test_live_bootstrap_smoke.py::test_phase1_transient_cancel_failure_is_retried_and_cleaned",
+          "status": "passed"
+        },
+        {
+          "node_id": "scripts/test_live_combined.py::test_full_live_cycle_keeps_safe_opposite_and_replaces_unsafe_one",
+          "status": "passed"
+        },
+        {
+          "node_id": "scripts/test_live_combined.py::test_live_protective_cancel_failure_blocks_merge_and_redeem",
+          "status": "passed"
+        },
+        {
+          "node_id": "scripts/test_live_combined.py::test_live_skips_placement_when_protective_cancel_fails",
+          "status": "passed"
+        },
+        {
+          "node_id": "scripts/test_live_combined.py::test_shutdown_helper_cancels_only_managed_orders_and_stops_heartbeat",
+          "status": "passed"
+        }
+      ]
+    },
+    {
+      "failed_test_count": 0,
+      "id": "S04_PARTIAL_FILL_ORDER_STATE",
+      "passed": true,
+      "test_count": 6,
+      "tests": [
+        {
+          "node_id": "scripts/test_live_combined.py::test_fill_signal_clears_only_when_rest_trade_covers_size",
+          "status": "passed"
+        },
+        {
+          "node_id": "scripts/test_live_combined.py::test_fill_signal_matching_is_per_order_identity",
+          "status": "passed"
+        },
+        {
+          "node_id": "scripts/test_live_combined.py::test_live_cycle_uses_paper_sticky_partial_fill_semantics",
+          "status": "passed"
+        },
+        {
+          "node_id": "scripts/test_live_logic.py::test_reconcile_preserve_partial_matches_paper_sticky",
+          "status": "passed"
+        },
+        {
+          "node_id": "scripts/test_live_logic.py::test_reconcile_tops_up_partial_fill",
+          "status": "passed"
+        },
+        {
+          "node_id": "scripts/test_live_logic.py::test_remaining_prefers_original_minus_matched_over_size",
+          "status": "passed"
+        }
+      ]
+    },
+    {
+      "failed_test_count": 0,
+      "id": "S05_CONVERSION",
+      "passed": true,
+      "test_count": 5,
+      "tests": [
+        {
+          "node_id": "scripts/test_live_combined_conversion_integration.py::test_explicit_conversion_runs_before_quotes_and_blocks_replay",
+          "status": "passed"
+        },
+        {
+          "node_id": "scripts/test_live_combined_conversion_integration.py::test_explicit_conversion_without_live_confirmation_is_blocked",
+          "status": "passed"
+        },
+        {
+          "node_id": "scripts/test_live_combined_conversion_integration.py::test_parser_exposes_explicit_conversion_plan",
+          "status": "passed"
+        },
+        {
+          "node_id": "scripts/test_live_combined_conversion_merge.py::test_conversion_minted_yes_is_merged_in_same_cycle",
+          "status": "passed"
+        },
+        {
+          "node_id": "scripts/test_live_combined_conversion_restart_merge.py::test_ambiguous_conversion_restart_cooldown_then_merge",
+          "status": "passed"
+        }
+      ]
+    },
+    {
+      "failed_test_count": 0,
+      "id": "S06_MERGE_REDEEM_INVENTORY_CASH",
+      "passed": true,
+      "test_count": 6,
+      "tests": [
+        {
+          "node_id": "scripts/test_live_combined.py::test_fake_exchange_settlement_redeem_clears_positions_and_matches_cash",
+          "status": "passed"
+        },
+        {
+          "node_id": "scripts/test_live_combined.py::test_live_cycle_refreshes_pusd_after_merge",
+          "status": "passed"
+        },
+        {
+          "node_id": "scripts/test_live_combined.py::test_live_merge_cancels_condition_orders_first",
+          "status": "passed"
+        },
+        {
+          "node_id": "scripts/test_live_ledger.py::test_fake_exchange_fill_merge_pending_recovery_settlement_redeem_restart",
+          "status": "passed"
+        },
+        {
+          "node_id": "scripts/test_live_ledger.py::test_merge_and_redeem_record_intent_submit_confirm",
+          "status": "passed"
+        },
+        {
+          "node_id": "scripts/test_live_recovery_e2e.py::test_fake_exchange_full_recovery_scenario",
+          "status": "passed"
+        }
+      ]
+    },
+    {
+      "failed_test_count": 0,
+      "id": "S07_RECONCILIATION_PARITY",
+      "passed": true,
+      "test_count": 8,
+      "tests": [
+        {
+          "node_id": "scripts/test_live_combined.py::test_audit_live_fails_closed_on_partial_tail_without_writes",
+          "status": "passed"
+        },
+        {
+          "node_id": "scripts/test_live_ledger.py::test_audit_blocks_unconfirmed_merge_and_redeem_transactions",
+          "status": "passed"
+        },
+        {
+          "node_id": "scripts/test_live_ledger.py::test_audit_recovers_pending_transaction_from_matching_activity",
+          "status": "passed"
+        },
+        {
+          "node_id": "scripts/test_live_ledger.py::test_fake_exchange_fill_merge_pending_recovery_settlement_redeem_restart",
+          "status": "passed"
+        },
+        {
+          "node_id": "scripts/test_live_parity_report.py::test_cash_balance_parity_uses_paper_cash_delta_since_start",
+          "status": "passed"
+        },
+        {
+          "node_id": "scripts/test_live_parity_report.py::test_cash_parity_uses_latest_realized_events",
+          "status": "passed"
+        },
+        {
+          "node_id": "scripts/test_live_parity_report.py::test_paper_maker_fill_side_and_flatten_are_compared_to_live_orders",
+          "status": "passed"
+        },
+        {
+          "node_id": "scripts/test_live_recovery_e2e.py::test_fake_exchange_full_recovery_scenario",
+          "status": "passed"
+        }
+      ]
+    },
+    {
+      "failed_test_count": 0,
+      "id": "S08_PRICE_SIZE_TICK_ROUNDING",
+      "passed": true,
+      "test_count": 6,
+      "tests": [
+        {
+          "node_id": "scripts/test_live_bootstrap_smoke.py::test_phase1_rejects_intent_tick_mismatch_with_fresh_book",
+          "status": "passed"
+        },
+        {
+          "node_id": "scripts/test_live_bootstrap_smoke.py::test_phase1_rejects_post_only_order_not_below_best_bid",
+          "status": "passed"
+        },
+        {
+          "node_id": "scripts/test_live_bootstrap_smoke.py::test_validate_intent_enforces_asset_grid_cap_and_post_only",
+          "status": "passed"
+        },
+        {
+          "node_id": "scripts/test_live_combined.py::test_cash_guard_reserves_sticky_partial_residual_not_full_target",
+          "status": "passed"
+        },
+        {
+          "node_id": "scripts/test_live_ledger.py::test_flatten_floors_share_precision_and_price_to_tick",
+          "status": "passed"
+        },
+        {
+          "node_id": "scripts/test_live_logic.py::test_remaining_prefers_original_minus_matched_over_size",
+          "status": "passed"
+        }
+      ]
+    },
+    {
+      "failed_test_count": 0,
+      "id": "S09_FEE_SOURCE_UNRESOLVED",
+      "passed": true,
+      "test_count": 8,
+      "tests": [
+        {
+          "node_id": "scripts/test_live_ledger.py::test_audit_realized_marks_missing_sell_fee_blocked",
+          "status": "passed"
+        },
+        {
+          "node_id": "scripts/test_live_ledger.py::test_audit_realized_uses_account_attested_sell_fee",
+          "status": "passed"
+        },
+        {
+          "node_id": "scripts/test_live_ledger.py::test_flatten_marks_fee_unknown_when_account_trade_lacks_actual_fee",
+          "status": "passed"
+        },
+        {
+          "node_id": "scripts/test_live_ledger.py::test_flatten_prefers_account_attested_fee_over_bps_proxy",
+          "status": "passed"
+        },
+        {
+          "node_id": "scripts/test_live_ledger.py::test_record_fill_preserves_account_provenance_and_actual_fee",
+          "status": "passed"
+        },
+        {
+          "node_id": "scripts/test_live_parity_report.py::test_cash_parity_is_blocked_when_sell_fee_is_not_attested",
+          "status": "passed"
+        },
+        {
+          "node_id": "scripts/test_live_parity_report.py::test_realized_summary_marks_missing_attested_fee_blocked",
+          "status": "passed"
+        },
+        {
+          "node_id": "scripts/test_live_parity_report.py::test_realized_summary_prefers_account_attested_fee",
+          "status": "passed"
+        }
+      ]
+    },
+    {
+      "failed_test_count": 0,
+      "id": "S10_RISK_CAPS",
+      "passed": true,
+      "test_count": 7,
+      "tests": [
+        {
+          "node_id": "scripts/test_live_bootstrap_smoke.py::test_load_authorization_rejects_expired_and_over_cap",
+          "status": "passed"
+        },
+        {
+          "node_id": "scripts/test_live_bootstrap_smoke.py::test_phase1_rejects_and_records_non_open_inventory",
+          "status": "passed"
+        },
+        {
+          "node_id": "scripts/test_live_combined.py::test_cash_guard_fails_closed_on_unparseable_resting_buy",
+          "status": "passed"
+        },
+        {
+          "node_id": "scripts/test_live_combined.py::test_live_cycle_caps_new_orders_to_available_pusd",
+          "status": "passed"
+        },
+        {
+          "node_id": "scripts/test_live_combined.py::test_live_cycle_cash_boundary_includes_unmanaged_resting_buy",
+          "status": "passed"
+        },
+        {
+          "node_id": "scripts/test_live_combined.py::test_live_cycle_unknown_pusd_does_not_cancel_or_replace_orders",
+          "status": "passed"
+        },
+        {
+          "node_id": "scripts/test_live_combined.py::test_live_startup_refuses_unmanaged_wallet_assets_before_recovery",
+          "status": "passed"
+        }
+      ]
+    },
+    {
+      "failed_test_count": 0,
+      "id": "S11_MONITORING_ALERTS",
+      "passed": true,
+      "test_count": 8,
+      "tests": [
+        {
+          "node_id": "scripts/test_live_combined.py::test_heartbeat_reuses_the_main_client_credentials",
+          "status": "passed"
+        },
+        {
+          "node_id": "scripts/test_live_combined.py::test_heartbeat_start_failure_cancels_managed_orders",
+          "status": "passed"
+        },
+        {
+          "node_id": "scripts/test_live_combined.py::test_live_cycle_stale_heartbeat_blocks_new_orders",
+          "status": "passed"
+        },
+        {
+          "node_id": "scripts/test_live_combined.py::test_live_cycle_stale_tape_cancels_quotes_and_blocks_placement",
+          "status": "passed"
+        },
+        {
+          "node_id": "scripts/test_live_combined.py::test_loop_state_save_failure_is_fatal_and_cancels_managed_orders",
+          "status": "passed"
+        },
+        {
+          "node_id": "scripts/test_live_combined.py::test_settlement_read_failure_blocks_next_placement_until_recovery",
+          "status": "passed"
+        },
+        {
+          "node_id": "scripts/test_live_heartbeat.py::test_heartbeat_retries_mismatch_and_tracks_health",
+          "status": "passed"
+        },
+        {
+          "node_id": "scripts/test_live_heartbeat.py::test_heartbeat_start_fails_closed_and_staleness_blocks_placement",
+          "status": "passed"
+        }
+      ]
+    },
+    {
+      "failed_test_count": 0,
+      "id": "S12_RESTART_RECONNECT_AMBIGUOUS_DUPLICATE_RECOVERY",
+      "passed": true,
+      "test_count": 10,
+      "tests": [
+        {
+          "node_id": "scripts/test_live_combined.py::test_fill_signal_guard_recovers_from_ledger_after_restart",
+          "status": "passed"
+        },
+        {
+          "node_id": "scripts/test_live_combined.py::test_live_cycle_adds_recovery_cooldown_after_activity_confirmation",
+          "status": "passed"
+        },
+        {
+          "node_id": "scripts/test_live_combined.py::test_live_cycle_blocks_on_persisted_ambiguous_order_guard",
+          "status": "passed"
+        },
+        {
+          "node_id": "scripts/test_live_combined.py::test_pending_sell_settlement_blocks_placement_after_restart",
+          "status": "passed"
+        },
+        {
+          "node_id": "scripts/test_live_combined_conversion_restart_merge.py::test_ambiguous_conversion_restart_cooldown_then_merge",
+          "status": "passed"
+        },
+        {
+          "node_id": "scripts/test_live_ledger.py::test_ambiguous_batch_is_cancelled_before_retry",
+          "status": "passed"
+        },
+        {
+          "node_id": "scripts/test_live_ledger.py::test_ambiguous_single_order_is_cancelled_before_retry",
+          "status": "passed"
+        },
+        {
+          "node_id": "scripts/test_live_ledger.py::test_confirmed_fill_is_deduplicated_and_restart_cursor_is_recovered",
+          "status": "passed"
+        },
+        {
+          "node_id": "scripts/test_live_ledger.py::test_second_instance_deduplicates_same_natural_key_under_file_lock",
+          "status": "passed"
+        },
+        {
+          "node_id": "scripts/test_live_logic.py::test_token_cancel_connection_loss_persists_guard_across_empty_cycle",
+          "status": "passed"
+        }
+      ]
+    }
+  ],
+  "schema": "poly_weather.h070.summary.v1",
+  "scope_boundary": {
+    "credential_values_read_by_runner": 0,
+    "live_account_orders_signed": 0,
+    "offline_fake_exchange_only": true,
+    "pnl_computed": false,
+    "real_orders_submitted": 0
+  },
+  "started_utc": "2026-11-16T10:15:06Z",
+  "timed_out": false,
+  "unique_node_count": 74,
+  "verdict": "OFFLINE_EXECUTION_SEMANTICS_SUPPORTED_EXTERNAL_E2E_BLOCKED"
+}

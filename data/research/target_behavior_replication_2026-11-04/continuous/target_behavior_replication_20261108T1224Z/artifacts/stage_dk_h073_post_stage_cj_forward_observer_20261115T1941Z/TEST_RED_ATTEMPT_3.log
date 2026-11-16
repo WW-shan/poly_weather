@@ -1,0 +1,22 @@
+.......FF                                                                [100%]
+=================================== FAILURES ===================================
+________________ test_boot_windows_are_chunked_at_the_boundary _________________
+
+    def test_boot_windows_are_chunked_at_the_boundary():
+>       assert observer.next_boot_end(100, 1000, 36000) == 1000
+               ^^^^^^^^^^^^^^^^^^^^^^
+E       AttributeError: module 'observer' has no attribute 'next_boot_end'
+
+test_observer.py:106: AttributeError
+___________ test_forward_is_blocked_until_start_and_boot_completion ____________
+
+    def test_forward_is_blocked_until_start_and_boot_completion():
+>       assert observer.forward_ready(now=999, start=1000, boot_complete=True) is False
+               ^^^^^^^^^^^^^^^^^^^^^^
+E       AttributeError: module 'observer' has no attribute 'forward_ready'
+
+test_observer.py:112: AttributeError
+=========================== short test summary info ============================
+FAILED test_observer.py::test_boot_windows_are_chunked_at_the_boundary - Attr...
+FAILED test_observer.py::test_forward_is_blocked_until_start_and_boot_completion
+2 failed, 7 passed in 0.04s

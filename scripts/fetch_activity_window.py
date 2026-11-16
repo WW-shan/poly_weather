@@ -14,47 +14,174 @@ import os
 import subprocess
 import tempfile
 import time
+from urllib.parse import urlencode
 
 USER = '0x496f76bd5cf4c2819c710ae90ed1c84b2dc6fa5d'
-BASE = ('https://data-api.polymarket.com/activity?user=' + USER +
-        '&limit=500')
+BASE = 'https://data-api.polymarket.com/v2/activity'
 SORT_BY = 'TIMESTAMP'
 SORT_DIRECTION = 'DESC'
+_V2_STATE = {}
+_V2_WINDOW_START = None
 PROXY = os.environ.get('PM_PROXY', 'socks5h://127.0.0.1:10808')
 PAGE_LIMIT = 500
 DEFAULT_PAGES = 100
 EMPTY_CONFIRMATIONS = 3
 PAGE_RETRIES = 4
 KIND = 'activity_window'
-RECEIPT_SCHEMA_VERSION = 5
+RECEIPT_SCHEMA_VERSION = 6
+
+
+def _normalize_v2_row(row):
+    """Convert the v2 snake_case activity row to the existing local schema."""
+    if not isinstance(row, dict):
+        raise ValueError('activity row is not an object')
+    if 'proxy_wallet' not in row:
+        return row
+    return {
+        'proxyWallet': row.get('proxy_wallet'),
+        'timestamp': row.get('timestamp'),
+        'conditionId': row.get('condition_id'),
+        'type': row.get('type'),
+        'size': row.get('size'),
+        'usdcSize': row.get('usdc_size'),
+        'transactionHash': row.get('transaction_hash'),
+        'price': row.get('price'),
+        'asset': row.get('token_id'),
+        'side': row.get('side'),
+        'outcomeIndex': row.get('outcome_index'),
+        'title': row.get('title', ''),
+        'slug': row.get('slug', ''),
+        'icon': row.get('icon', ''),
+        'eventSlug': row.get('event_slug', ''),
+        'outcome': row.get('outcome', ''),
+        'name': row.get('name', ''),
+        'pseudonym': row.get('pseudonym', ''),
+        'bio': row.get('bio', ''),
+        'profileImage': row.get('profile_image', ''),
+        'profileImageOptimized': row.get('profile_image_optimized', ''),
+    }
+
+
+def _parse_v2_payload(payload):
+    if isinstance(payload, list):
+        # A bare list carries no cursor/has_more proof.  Treating it as a
+        # terminal page would silently truncate the window if the endpoint
+        # shape ever changes.
+        raise ValueError('activity response has no pagination object')
+    if not isinstance(payload, dict):
+        raise ValueError('activity response is not an object')
+    rows = payload.get('data')
+    if not isinstance(rows, list):
+        raise ValueError('activity response has no data list')
+    pagination = payload.get('pagination')
+    if not isinstance(pagination, dict):
+        raise ValueError('activity response pagination is not an object')
+    has_more = pagination.get('has_more')
+    next_cursor = pagination.get('next_cursor')
+    if not isinstance(has_more, bool):
+        raise ValueError('activity pagination has_more is not boolean')
+    if has_more and (not isinstance(next_cursor, str) or not next_cursor):
+        raise ValueError('activity pagination is missing next_cursor')
+    if not has_more and next_cursor is not None:
+        raise ValueError('terminal activity page has a next_cursor')
+    if not rows and has_more:
+        raise ValueError('empty activity page claims more rows')
+    # The v2 contract echoes the requested limit and absolute row offset.
+    # Validate them instead of silently accepting a server-side coercion.
+    for field in ('limit', 'offset'):
+        value = pagination.get(field)
+        if not isinstance(value, int) or isinstance(value, bool) or value < 0:
+            raise ValueError(f'activity pagination {field} is invalid')
+    if not (0 < pagination.get('limit') <= int(PAGE_LIMIT)):
+        raise ValueError('activity pagination limit exceeds request')
+    return [_normalize_v2_row(row) for row in rows], pagination
+
+
+class _CursorExhausted(Exception):
+    """The server declared has_more=false on the last real page.
+
+    This is a terminal proof, not an empty page.  It must not be counted as a
+    request and must not be cached as if the server had returned three
+    independent empty responses.
+    """
 
 
 def fetch(end, offset=0, tries=4):
+    """Fetch one v2 keyset page through the legacy sequential-offset adapter.
+
+    The v2 API uses an opaque cursor. ``fetch_window`` already requests pages in
+    order, so this adapter maps its offset sequence onto the cursor sequence.
+    Repeating an empty offset re-requests the same cursor so that
+    empty-confirmation probes are real independent HTTP requests, never cached
+    copies of one response.
+    """
     last = None
-    url = (f'{BASE}&end={int(end)}&offset={int(offset)}'
-           f'&sortBy={SORT_BY}&sortDirection={SORT_DIRECTION}')
+    key = (int(end), _V2_WINDOW_START)
+    state = _V2_STATE.get(key)
+    if state is None:
+        state = {
+            'last_offset': None,
+            'last_cursor': None,
+            'next_offset': 0,
+            'next_cursor': None,
+            'rows': [],
+            'exhausted': False,
+        }
+        _V2_STATE[key] = state
+    if offset == 0:
+        cursor = None
+    elif offset == state.get('last_offset'):
+        # Re-probe the exact page whose response was empty.
+        cursor = state.get('last_cursor')
+    elif offset == state.get('next_offset'):
+        if state.get('exhausted'):
+            raise _CursorExhausted()
+        cursor = state.get('next_cursor')
+        if not cursor:
+            raise _CursorExhausted()
+    else:
+        # Direct callers that did not walk from page zero start from the first
+        # page rather than inventing a cursor.
+        cursor = None
+    params = {
+        'user': USER,
+        'limit': int(PAGE_LIMIT),
+        'sort_by': SORT_BY,
+        'sort_direction': SORT_DIRECTION,
+        'end': int(end),
+    }
+    if _V2_WINDOW_START is not None:
+        params['start'] = int(_V2_WINDOW_START)
+    if cursor:
+        params['cursor'] = cursor
+    url = f'{BASE}?{urlencode(params)}'
     for attempt in range(tries):
         proc = subprocess.run(
-            ['curl', '-sS', '--max-time', '30', '-x', PROXY,
+            ['/usr/bin/curl', '-sS', '--max-time', '30', '-x', PROXY,
              '--write-out', '\n%{http_code}', url],
             capture_output=True, text=True)
         body, sep, status = proc.stdout.rpartition('\n')
         if (proc.returncode == 0 and sep and status.strip().isdigit()
                 and 200 <= int(status.strip()) < 300):
             try:
-                rows = json.loads(body)
+                raw = json.loads(body)
+                rows, pagination = _parse_v2_payload(raw)
             except Exception as exc:
                 last = str(exc)
             else:
-                if isinstance(rows, list):
-                    return rows
-                last = rows
+                state['last_offset'] = int(offset)
+                state['last_cursor'] = cursor
+                state['rows'] = rows
+                state['next_offset'] = int(offset) + len(rows)
+                state['next_cursor'] = pagination.get('next_cursor')
+                state['exhausted'] = not bool(
+                    pagination.get('has_more') and state['next_cursor'])
+                return list(rows)
         else:
             last = (proc.stderr.strip() or
                     f'curl rc={proc.returncode} http={status.strip() or None}')
         time.sleep(1 + attempt)
     raise RuntimeError(f'fetch {url} failed: {last}')
-
 
 def _key(row):
     return (row.get('transactionHash'), row.get('timestamp'), row.get('type'),
@@ -69,7 +196,12 @@ def _batch_error(batch):
 
 
 def _read_page(end, offset, fetch_fn, sleep_fn, tries, empty_confirmations):
-    """Read one logical page and account for every request made."""
+    """Read one logical page and account for every request made.
+
+    Returns six values; the final flag is True only when the cursor adapter
+    proved terminality from the server's own ``has_more=false`` declaration.
+    That path makes no HTTP request and must not claim empty confirmations.
+    """
     empty_confirmations = int(empty_confirmations)
     if empty_confirmations <= 0:
         raise ValueError('empty_confirmations must be positive')
@@ -79,6 +211,8 @@ def _read_page(end, offset, fetch_fn, sleep_fn, tries, empty_confirmations):
     for _attempt in range(PAGE_RETRIES):
         try:
             batch = fetch_fn(end, offset, tries=tries)
+        except _CursorExhausted:
+            return [], None, requests, requests, empty_responses, True
         except Exception as exc:
             requests += 1
             last_error = f'{type(exc).__name__}: {exc}'
@@ -91,9 +225,9 @@ def _read_page(end, offset, fetch_fn, sleep_fn, tries, empty_confirmations):
             continue
         error = _batch_error(batch)
         if error:
-            return None, error, requests, requests, empty_responses
+            return None, error, requests, requests, empty_responses, False
         if batch:
-            return batch, None, requests, requests - 1, empty_responses
+            return batch, None, requests, requests - 1, empty_responses, False
 
         empty_responses += 1
         confirmed = True
@@ -113,13 +247,14 @@ def _read_page(end, offset, fetch_fn, sleep_fn, tries, empty_confirmations):
                 break
             error = _batch_error(probe)
             if error:
-                return None, error, requests, requests, empty_responses
+                return None, error, requests, requests, empty_responses, False
             if probe:
-                return probe, None, requests, requests - 1, empty_responses
+                return probe, None, requests, requests - 1, empty_responses, False
             empty_responses += 1
         if confirmed:
-            return [], None, requests, requests - 1, empty_responses
-    return None, last_error or 'page unavailable', requests, requests, empty_responses
+            return [], None, requests, requests - 1, empty_responses, False
+    return (None, last_error or 'page unavailable', requests, requests,
+            empty_responses, False)
 
 
 
@@ -195,6 +330,9 @@ def publish_output(out, receipt_path, rows, receipt, complete):
 def fetch_window(end, floor, pages, out, receipt_path=None, fetch_fn=None,
                  sleep_fn=None, empty_confirmations=EMPTY_CONFIRMATIONS):
     """Fetch one window with ordered, confirmation-backed terminal proof."""
+    global _V2_WINDOW_START
+    _V2_WINDOW_START = int(floor)
+    _V2_STATE.clear()
     fetch_fn = fetch_fn or fetch
     sleep_fn = sleep_fn or time.sleep
     end, floor, pages = int(end), int(floor), int(pages)
@@ -242,23 +380,39 @@ def fetch_window(end, floor, pages, out, receipt_path=None, fetch_fn=None,
     next_offset_proof = None
 
     for page_index in range(pages):
-        batch, error, requests, retries, page_empty_responses = _read_page(
+        (batch, error, requests, retries, page_empty_responses,
+         cursor_exhausted) = _read_page(
             end, offset, fetch_fn, sleep_fn, PAGE_RETRIES, empty_confirmations)
         pages_fetched += requests
         retry_requests += retries
         empty_responses += page_empty_responses
-        offset_evidence.append(dict(
-            offset=offset,
-            size=len(batch) if isinstance(batch, list) else 0,
-            requests=requests,
-            retries=retries,
-            empty_responses=page_empty_responses,
-            terminal_confirmation=bool(
-                not error and isinstance(batch, list) and not batch),
-        ))
+        if not cursor_exhausted:
+            offset_evidence.append(dict(
+                offset=offset,
+                size=len(batch) if isinstance(batch, list) else 0,
+                requests=requests,
+                retries=retries,
+                empty_responses=page_empty_responses,
+                terminal_confirmation=bool(
+                    not error and isinstance(batch, list) and not batch),
+            ))
         if error:
             errors.append(f'offset {offset}: {error}')
             next_offset = offset
+            break
+        if cursor_exhausted:
+            # The server declared has_more=false on the previous real page.
+            # No empty page was fetched, so the receipt must say exactly that.
+            terminal_empty_confirmed = False
+            terminal_confirmations = 0
+            reached_floor = True
+            floor_boundary_exhausted = True
+            next_offset = offset
+            next_offset_size = 0
+            next_offset_empty_confirmations = 0
+            next_offset_first_ts = None
+            next_offset_last_ts = None
+            next_offset_proof = 'cursor_exhausted'
             break
         logical_pages += 1
         if not batch:

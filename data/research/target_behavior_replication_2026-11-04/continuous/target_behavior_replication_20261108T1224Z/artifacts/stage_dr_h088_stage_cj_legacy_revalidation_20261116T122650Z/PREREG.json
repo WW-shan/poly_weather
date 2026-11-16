@@ -1,0 +1,39 @@
+{
+  "created_utc": "2026-11-16T18:24:00Z",
+  "credentials_read": 0,
+  "execution_started_utc": "2026-11-16T12:26:50Z",
+  "first_analysis_finished_utc": "2026-11-16T13:11:55Z",
+  "h082_evaluator_runs": 0,
+  "hypothesis": "H-088",
+  "layer": "data integrity / prior-activity anchor",
+  "live_account_orders_signed": 0,
+  "not_frozen_before_execution": true,
+  "orders_submitted": 0,
+  "pnl_used": false,
+  "prohibitions": [
+    "no PnL or settlement outcome",
+    "no H-082 evaluator execution",
+    "no live orders or signatures",
+    "no credential reads",
+    "no byte-identity claim when hashes differ",
+    "no overwrite of frozen Stage CJ or Stage BL source bytes"
+  ],
+  "schema": "poly_weather.h088_execution_identity.v1",
+  "settlement_outcome_used": false,
+  "source_hashes": {
+    "stage_bl_activity_all": "7f63d9e84152a096831ff5b67ae6f2169c4ff3ff92aef0559eb35ab1e1a53d5c",
+    "stage_cj_activity_all": "cb88359be81dd7da6d5b309bd9397c90288ceedc25fc912f5e3d61dc9b658a16"
+  },
+  "status": "RETROSPECTIVE_IDENTITY_RECORD_NOT_A_PREREGISTRATION",
+  "success_criteria": [
+    "all selected windows attempted",
+    "anchor-key sets equal",
+    "zero unpaired anchor rows",
+    "all field drift classified",
+    "H-082 original ACTIVITY_ALL hash remains mandatory",
+    "focused and full tests pass",
+    "manifest verifies"
+  ],
+  "target_wallet": "0x496f76BD5cf4c2819C710aE90Ed1C84B2dc6FA5D",
+  "trial": "T-148"
+}

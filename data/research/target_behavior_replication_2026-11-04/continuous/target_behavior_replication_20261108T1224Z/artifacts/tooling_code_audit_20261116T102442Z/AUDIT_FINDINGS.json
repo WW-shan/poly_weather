@@ -1,0 +1,128 @@
+{
+  "changed_files": {
+    "scripts/audit_replay.py": "785d7a75d8caba1f86679e22185062f0825b4cad32cbaceb353d36d9c999b791",
+    "scripts/fetch_activity_window.py": "b660d2f8ae4c7e2825e6212d36f89939a70d22b45bad996e727bf0cfd7671138",
+    "scripts/fetch_target_full.py": "f3d095aaea1f5655be6e51b213fcbb05824bfb304a0b7af31bbe2e05b9793cb6",
+    "scripts/fetch_target_open.py": "d38921e79bcc4b5c14b5b736719ce1386dc9524e347f6ad7f69996a38dece94b",
+    "scripts/live.py": "20f58ece87bd018c9211d9adaef88e1712092df4c4ad7ac57785a12aaa3ea0b4",
+    "scripts/live_combined.py": "361a127cd2ea771b26351032c95f2c9135463b634efa2adb8cca05995a8bbd08",
+    "scripts/live_ledger.py": "9820905a6ea153657a92f55a8a5b0cdd215f6a2dc755e4953b20589a30769118",
+    "scripts/target_conversions.py": "e776b49278840873bbb6365127bb7af0f12995164237954f743d33fcfb7ce67b",
+    "scripts/target_h073_forward_evaluator.py": "8e12f782bab89ab259ce1699f751298485feb9d257db3c95a1131cc0c2373dea",
+    "scripts/target_snapshot.py": "4210745da4061fe507531a84ae2b5b523e7a0b32cdd6521d3ade379434c11d48",
+    "scripts/test_audit_replay.py": "3c32786179428250b52d743b0999a3cea1f714ce1eb9974f611f9875d53ccb21",
+    "scripts/test_book_consumers_audit.py": "98d9ebd3675e85f45869cb8d74b5ad03567ff6ea550dde51f22fe06444e3e4b4",
+    "scripts/test_fetch_activity_window.py": "34f65a0d825ecc2edc0681a773dcf2414bce5249df44498b8a0589ab439c4396",
+    "scripts/test_live_combined.py": "1c81cfa8c30cba62c13f48731c02c0496681aaad6bdc29b076c3145bc0ea73c1",
+    "scripts/test_live_ledger.py": "85836df647ebd0c41a17f4aa57277f1fafedafdfbea5bba784b06138d71c3f48",
+    "scripts/test_live_logic.py": "426ca79bdf9ff86e620dd16bb5375edf1ba605a096e1c58c801fd6c24cbeb795",
+    "scripts/test_target_conversions.py": "8236cd867d21649a207eab4833c974a44bd12c8c76427cd6b97f5f4e84a2a145",
+    "scripts/test_target_h073_forward_evaluator.py": "19add58bc9a2c0f16efc03c8cc25f3bb7de819deac50bc26ed5ad637ff29d594"
+  },
+  "created_utc": "2026-11-16T10:20:00Z",
+  "credentials_read": 0,
+  "evidence_refs": {
+    "h070_amendment": "artifacts/stage_dh_h070_execution_readiness_matrix_amendment_20261116T101431Z",
+    "h070_amendment_sha256sums_sha256": "59601268cdc52eaded795c32379a59701e4eec18588c6f47e9dcb2903df6f814",
+    "h082_amendment": "artifacts/stage_dl_h082_h073_forward_evaluator_amendment_2_20261116T103533Z",
+    "h082_amendment_sha256sums_sha256": "0b281121c6adc001581977e45ca4a91843ee5d1cea669ff51962892ba734ed83"
+  },
+  "findings": [
+    {
+      "area": "H-073 activity coverage",
+      "evidence": "ACTIVITY_WINDOWS.jsonl: 558 COMPLETE windows; 357 empty_confirmed (legacy), 201 cursor_exhausted after fix, 4 DATA_INCOMPLETE.",
+      "finding": "The pre-2026-11-16 v2 cursor adapter fabricated terminal empty confirmations. A real page with has_more=false led the adapter to return a cached empty list for the next offset without HTTP; _read_page counted three empty responses and two retries. Every pre-fix H-073 window therefore overstated terminal proof.",
+      "fix": "fetch_activity_window.py: strict has_more/next_cursor/limit/offset validation; _CursorExhausted terminal proof; real re-requests for empty probes; cursor_exhausted receipts make no confirmation claim.",
+      "id": "A-01",
+      "severity": "critical",
+      "status": "FIXED_FUTURE_WINDOWS_LEGACY_WINDOWS_REQUIRE_POST_CLOSE_REVALIDATION"
+    },
+    {
+      "area": "target snapshot receipts",
+      "evidence": "target_snapshot.py _validate_v2_cursor_receipt; fetch_target_full.py _parse_v2_closed_page; fetch_target_open.py _parse_v2_positions; fetch_activity_window.py _parse_v2_payload",
+      "finding": "v2 cursor receipts did not bound rows_fetched by max_rows; closed/open/activity pagination parsers did not validate pagination limit/offset types.",
+      "fix": "Added fail-closed contract checks and tests.",
+      "id": "A-02",
+      "severity": "high",
+      "status": "FIXED"
+    },
+    {
+      "area": "H-073 evaluator conversion binding",
+      "evidence": "target_h073_forward_evaluator.py inventory_path",
+      "finding": "inventory_path accepted decoded conversion rows keyed only by tx; it did not independently check the row event slug or negRiskMarketID against the evaluated ladder.",
+      "fix": "Bind decoded row to event_slug and neg_risk_market_id; parse negRiskMarketID from universe snapshots; regression tests.",
+      "id": "A-03",
+      "severity": "high",
+      "status": "FIXED_IN_H082_AMENDMENT_1"
+    },
+    {
+      "area": "backtest equity audit",
+      "evidence": "audit_replay.py rebuild_intraday_equity",
+      "finding": "rebuild_intraday_equity keyed settle_log by exact wall-clock timestamp against cycle boundaries; shadow._book_settle writes time.time(), so off-cycle settlements were omitted from cash/equity.",
+      "fix": "Map each settlement to the first cycle boundary at or after its timestamp; regression test.",
+      "id": "A-04",
+      "severity": "high",
+      "status": "FIXED"
+    },
+    {
+      "area": "live inventory reconciliation",
+      "evidence": "live.py position_snapshot_guard; live_ledger.py audit_live",
+      "finding": "position_snapshot_guard and audit_live treated an unreflected BUY as an inventory shrink, and audit_live did not recognize conversion_position_reconciled ladder conditions.",
+      "fix": "Directional delta logic; conversion ladder explanation in audit_live; regression tests.",
+      "id": "A-05",
+      "severity": "high",
+      "status": "FIXED"
+    },
+    {
+      "area": "live order response durability",
+      "evidence": "live_ledger.py record_order_result",
+      "finding": "record_order_result coerced a non-boolean ok field with bool(); a malformed string such as \"false\" would be recorded as an accepted order.",
+      "fix": "Require an actual boolean; malformed response raises into the existing cleanup path.",
+      "id": "A-06",
+      "severity": "medium",
+      "status": "FIXED"
+    },
+    {
+      "area": "live cycle baseline",
+      "evidence": "live_combined.py run_cycle",
+      "finding": "run_cycle re-read prior_snapshot after process_fill_batch, defeating the documented pre-fill baseline ordering.",
+      "fix": "Keep the baseline captured before fill evidence; removed dead re-read.",
+      "id": "A-07",
+      "severity": "medium",
+      "status": "FIXED"
+    },
+    {
+      "area": "live preflight",
+      "evidence": "live.py cmd_preflight",
+      "finding": "cmd_preflight printed signer/wallet/type but did not fail when identity fields were missing.",
+      "fix": "Missing signer, trading wallet or wallet type now makes the verdict NOT READY.",
+      "id": "A-08",
+      "severity": "medium",
+      "status": "FIXED"
+    }
+  ],
+  "live_account_orders_signed": 0,
+  "orders_submitted": 0,
+  "production": "NO-GO",
+  "residual_unknowns": [
+    "Pre-fix H-073 activity windows need a post-close re-fetch/hash revalidation; do not claim their terminal empty confirmations as independent server proof.",
+    "Conversion-minted YES cost basis from the public position API is not independently attested; live/paper cost-basis parity remains DATA_BLOCKED until observed.",
+    "target_cached_paper_copy.run_probe_async does not wrap market_stream.stop in try/finally; CLI asyncio.run cancels tasks, but direct library callers must manage cancellation.",
+    "Empty open-order/position listings are still treated as unproven cancellation/flatten evidence by the live safety paths; this is deliberate fail-closed behavior."
+  ],
+  "schema": "poly_weather.code_audit.v1",
+  "scope": "Node-by-node audit of target_snapshot.py, fetch_target_full.py, fetch_target_open.py, fetch_activity_window.py, target_cached_paper_copy.py, live_combined.py, live.py, shadow.py, watchdog.py, audit_replay.py, pair_shadow_replay.py, live_ledger.py, live_conversion.py, target_h073_forward_evaluator.py.",
+  "test_results": {
+    "focused_evaluator_decoder_passed": 39,
+    "full_suite_passed": 3229,
+    "full_suite_peak_rss_bytes": 1768570880,
+    "full_suite_skipped": 5,
+    "full_suite_wall_s": 177.39,
+    "h070_amendment_tests": 74,
+    "h070_audit_checks": "24/24",
+    "h070_peak_rss_mib": 123.875,
+    "h070_scenarios": 12,
+    "note": "Final counts after H-082 amendment 2 and post-cleanup focused smoke 250 passed.",
+    "swaps": 0
+  }
+}

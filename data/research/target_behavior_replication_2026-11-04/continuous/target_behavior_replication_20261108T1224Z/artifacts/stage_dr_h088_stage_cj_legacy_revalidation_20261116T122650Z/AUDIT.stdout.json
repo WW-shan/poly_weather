@@ -1,0 +1,289 @@
+{
+  "all_pass": true,
+  "checks": [
+    {
+      "detail": {
+        "h088_anchor_audit": true,
+        "stage_bl": true,
+        "stage_bl_revalidation": true,
+        "stage_bl_union_audit": true,
+        "stage_bl_window_events": true,
+        "stage_cj": true,
+        "stage_cj_revalidation": true,
+        "stage_cj_union_audit": true,
+        "stage_cj_window_events": true
+      },
+      "name": "all_declared_source_hashes_match",
+      "ok": true
+    },
+    {
+      "detail": {
+        "scripts/audit_stage_cj_revalidation_union.py": true,
+        "scripts/build_h088_anchor_audit.py": true,
+        "scripts/preflight_h082_inputs.py": true,
+        "scripts/revalidate_stage_cj_windows.py": true
+      },
+      "name": "all_declared_code_hashes_match",
+      "ok": true
+    },
+    {
+      "detail": "cb88359be81dd7da6d5b309bd9397c90288ceedc25fc912f5e3d61dc9b658a16",
+      "name": "h088_binds_stage_cj_source",
+      "ok": true
+    },
+    {
+      "detail": "7f63d9e84152a096831ff5b67ae6f2169c4ff3ff92aef0559eb35ab1e1a53d5c",
+      "name": "h088_binds_stage_bl_source",
+      "ok": true
+    },
+    {
+      "detail": 224,
+      "name": "stage_cj_journal_window_count",
+      "ok": true
+    },
+    {
+      "detail": 224,
+      "name": "stage_cj_journal_keys_unique",
+      "ok": true
+    },
+    {
+      "detail": 224,
+      "name": "stage_cj_summary_window_count",
+      "ok": true
+    },
+    {
+      "detail": {
+        "MATCH": 209,
+        "MISMATCH_SHA": 10,
+        "MISMATCH_SHA_AND_ROWS": 5
+      },
+      "name": "stage_cj_status_counts_recomputed",
+      "ok": true
+    },
+    {
+      "detail": {
+        "MATCH": 209,
+        "MISMATCH_SHA": 10,
+        "MISMATCH_SHA_AND_ROWS": 5
+      },
+      "name": "stage_cj_summary_status_counts_match",
+      "ok": true
+    },
+    {
+      "detail": 19242,
+      "name": "stage_cj_raw_unique_rows",
+      "ok": true
+    },
+    {
+      "detail": 19242,
+      "name": "stage_cj_aggregate_unique_rows",
+      "ok": true
+    },
+    {
+      "detail": 19242,
+      "name": "stage_cj_aggregate_raw_rows",
+      "ok": true
+    },
+    {
+      "detail": {
+        "anchor_key_multiset_equal": true,
+        "anchor_keys_only_aggregate": 0,
+        "anchor_keys_only_new": 0,
+        "anchor_keys_without_pair": 0
+      },
+      "name": "stage_cj_anchor_keys_equal",
+      "ok": true
+    },
+    {
+      "detail": 12,
+      "name": "stage_cj_review_field_count",
+      "ok": true
+    },
+    {
+      "detail": {
+        "different_windows_sha_and_rows": 5,
+        "different_windows_sha_only": 10,
+        "raw_not_in_aggregate_rows": 35,
+        "raw_not_in_revalidation_rows": 12
+      },
+      "name": "stage_cj_byte_counters_derived",
+      "ok": true
+    },
+    {
+      "detail": 26,
+      "name": "stage_bl_journal_window_count",
+      "ok": true
+    },
+    {
+      "detail": 26,
+      "name": "stage_bl_journal_keys_unique",
+      "ok": true
+    },
+    {
+      "detail": 26,
+      "name": "stage_bl_summary_window_count",
+      "ok": true
+    },
+    {
+      "detail": {
+        "MATCH": 24,
+        "MISMATCH_SHA": 2
+      },
+      "name": "stage_bl_status_counts_recomputed",
+      "ok": true
+    },
+    {
+      "detail": {
+        "MATCH": 24,
+        "MISMATCH_SHA": 2
+      },
+      "name": "stage_bl_summary_status_counts_match",
+      "ok": true
+    },
+    {
+      "detail": 7541,
+      "name": "stage_bl_raw_unique_rows",
+      "ok": true
+    },
+    {
+      "detail": 7541,
+      "name": "stage_bl_aggregate_unique_rows",
+      "ok": true
+    },
+    {
+      "detail": 7542,
+      "name": "stage_bl_aggregate_raw_rows",
+      "ok": true
+    },
+    {
+      "detail": {
+        "anchor_key_multiset_equal": true,
+        "anchor_keys_only_aggregate": 0,
+        "anchor_keys_only_new": 0,
+        "anchor_keys_without_pair": 0
+      },
+      "name": "stage_bl_anchor_keys_equal",
+      "ok": true
+    },
+    {
+      "detail": 2,
+      "name": "stage_bl_review_field_count",
+      "ok": true
+    },
+    {
+      "detail": {
+        "different_windows_sha_and_rows": 0,
+        "different_windows_sha_only": 2,
+        "raw_not_in_aggregate_rows": 3,
+        "raw_not_in_revalidation_rows": 2
+      },
+      "name": "stage_bl_byte_counters_derived",
+      "ok": true
+    },
+    {
+      "detail": {
+        "semantic_anchor_complete": true,
+        "status": "SEMANTIC_MATCH_WITH_REVIEW_FIELDS",
+        "unpaired_anchor_rows": 0
+      },
+      "name": "overall_semantic_anchor_complete",
+      "ok": true
+    },
+    {
+      "detail": "SEMANTIC_MATCH_WITH_REVIEW_FIELDS",
+      "name": "not_byte_identical",
+      "ok": true
+    },
+    {
+      "detail": {
+        "merge_outcome_drift": 2,
+        "metadata_enrichment": 3,
+        "outcome_index_drift": 10
+      },
+      "name": "field_difference_totals",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "merge_outcome_drift_visible",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "h082_preflight_metadata_only",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "h082_preflight_anchor_check_passes",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "h082_preflight_source_binding_passes",
+      "ok": true
+    },
+    {
+      "detail": {
+        "failed": [
+          "forward_coverage_complete",
+          "forward_terminal_proof_complete",
+          "lookback_terminal_proof_complete"
+        ],
+        "passed": 11,
+        "ready": false,
+        "total": 14
+      },
+      "name": "h082_preflight_currently_blocked_for_expected_reasons",
+      "ok": true
+    },
+    {
+      "detail": "87 passed in 5.39s",
+      "name": "focused_h088_tests_87_passed",
+      "ok": true
+    },
+    {
+      "detail": "12 passed in 0.04s",
+      "name": "h073_resume_tests_12_passed",
+      "ok": true
+    },
+    {
+      "detail": "3263 passed, 5 skipped in 172.14s (0:02:52)",
+      "name": "full_suite_complete_green",
+      "ok": true
+    },
+    {
+      "detail": {
+        "passed": 3263,
+        "skipped": 5
+      },
+      "name": "full_suite_expected_counts",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "h088_no_orders_or_credentials",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "preflight_no_orders_or_credentials",
+      "ok": true
+    },
+    {
+      "detail": null,
+      "name": "sources_no_orders_or_credentials",
+      "ok": true
+    }
+  ],
+  "checks_passed": 41,
+  "checks_total": 41,
+  "credentials_read": 0,
+  "live_account_orders_signed": 0,
+  "orders_submitted": 0,
+  "pnl_used": false,
+  "schema": "poly_weather.h088_audit.v1",
+  "settlement_outcome_used": false,
+  "status": "PASS",
+  "verdict": "SEMANTIC_ANCHOR_COMPLETE_NOT_BYTE_IDENTICAL"
+}

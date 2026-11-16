@@ -1,0 +1,39 @@
+{
+  "boundaries": [
+    "No H-073 activity row contents parsed.",
+    "No H-082 evaluator run.",
+    "No PnL or settlement outcome used.",
+    "Current H-073 artifact is not evaluator-ready until close and revalidation."
+  ],
+  "created_utc": "2026-11-16T12:07:46Z",
+  "credentials_read": 0,
+  "current_h073_preflight": {
+    "checks_passed": 9,
+    "checks_total": 12,
+    "failed_checks": [
+      "forward_coverage_complete",
+      "forward_terminal_proof_complete",
+      "lookback_terminal_proof_complete"
+    ],
+    "reads_activity_rows": false,
+    "ready": false
+  },
+  "finished_utc": "2026-11-16T12:12:30Z",
+  "hypothesis": "H-087",
+  "live_account_orders_signed": 0,
+  "orders_submitted": 0,
+  "production": "NO-GO",
+  "schema": "poly_weather.stage_dq_h087_input_preflight_summary.v1",
+  "stage": "Stage DQ",
+  "status": "COMPLETE",
+  "tests": {
+    "focused_passed": 3,
+    "full_passed": 3251,
+    "full_peak_rss_bytes": 1754759168,
+    "full_skipped": 5,
+    "full_wall_s": 194.8,
+    "swaps": 0
+  },
+  "trial": "T-147",
+  "verdict": "METADATA_PREFLIGHT_TOOL_COMPLETE_CURRENT_H073_CORRECTLY_BLOCKED"
+}

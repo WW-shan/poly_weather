@@ -1,0 +1,32 @@
+{
+  "disk_usage": {
+    "free": 353389912064,
+    "total": 494332366848,
+    "used": 140942454784
+  },
+  "maxrss_bytes_self": 15990784,
+  "notes": [
+    "No active poly_weather observer, collector, paper, maker or strategy process observed before launch.",
+    "Disk floor is 50 GiB; observed free space is above it.",
+    "Observer is one long-lived Python process with sequential curl children."
+  ],
+  "observed_utc": "2026-11-15T19:42:50Z",
+  "project_processes": [],
+  "schema": "poly_weather.h073_resource_before.v1",
+  "vm_stat_head": [
+    "Mach Virtual Memory Statistics: (page size of 16384 bytes)",
+    "Pages free:                                     8802.",
+    "Pages active:                                 400620.",
+    "Pages inactive:                               400106.",
+    "Pages speculative:                               455.",
+    "Pages throttled:                                   0.",
+    "Pages wired down:                             129468.",
+    "Pages purgeable:                               18180.",
+    "\"Translation faults\":                      178787226.",
+    "Pages copy-on-write:                         8338925.",
+    "Pages zero filled:                         128397945.",
+    "Pages reactivated:                           2884041.",
+    "Pages purged:                                1144269.",
+    "File-backed pages:                            419362."
+  ]
+}

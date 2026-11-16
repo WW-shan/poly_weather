@@ -1,0 +1,18 @@
+{
+  "credentials_read": 0,
+  "data_incomplete_conversions": 0,
+  "decoded_conversions": 1021,
+  "finished_utc": "2026-11-16T11:58:00Z",
+  "inventory_reconciliation": "176/176",
+  "lifecycle": "COMPLETE",
+  "live_account_orders_signed": 0,
+  "next_action": "Keep H-073 running; live/paper cost-basis parity remains DATA_BLOCKED until an observed account position/ledger pair exists.",
+  "orders_submitted": 0,
+  "pnl_used": false,
+  "production": "NO-GO",
+  "schema": "poly_weather.stage_dp_run_status.v1",
+  "settlement_outcome_used": false,
+  "stage_cj_cohort": 176,
+  "started_utc": "2026-11-16T11:46:12Z",
+  "verdict": "CONVERSION_COST_BASIS_DESCRIPTIVE_COMPLETE_INVENTORY_RECONCILED"
+}

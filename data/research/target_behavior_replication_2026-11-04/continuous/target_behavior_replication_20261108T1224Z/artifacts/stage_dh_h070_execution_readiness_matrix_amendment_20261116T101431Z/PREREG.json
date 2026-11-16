@@ -1,0 +1,102 @@
+{
+  "amendment": {
+    "amendment_number": 1,
+    "changes": [
+      "live.py position_snapshot_guard and audit_live buy-lag/ conversion handling",
+      "live_ledger.py order response boolean validation",
+      "live_combined.py duplicate prior_snapshot read removal",
+      "test_live_ledger.py appended regression tests"
+    ],
+    "prior_artifact_verdict": "INVALIDATED_BY_SOURCE_CHANGE",
+    "reason": "SOURCE_CHANGED_AFTER_H070",
+    "scope": "Execution-readiness matrix only; no scenario, gate, fixture or threshold changed.",
+    "supersedes": "data/research/target_behavior_replication_2026-11-04/continuous/target_behavior_replication_20261108T1224Z/artifacts/stage_dh_h070_execution_readiness_matrix_20261115T190049Z"
+  },
+  "commands": {
+    "audit": "python3 audit_matrix.py",
+    "contract_green": "python3 -m pytest -q -p no:cacheprovider test_matrix_contract.py",
+    "contract_red": "python3 -m pytest -q -p no:cacheprovider test_matrix_contract.py",
+    "matrix": "python3 run_matrix.py"
+  },
+  "created_utc": "2026-11-16T10:14:31Z",
+  "decision_on_fail": "OFFLINE_EXECUTION_SEMANTICS_REJECTED",
+  "decision_on_pass": "OFFLINE_EXECUTION_SEMANTICS_SUPPORTED_EXTERNAL_E2E_BLOCKED",
+  "external_prerequisites": [
+    "X01_FUNDED_ACCOUNT_AND_SCOPED_CREDENTIALS",
+    "X02_LIVE_EXCHANGE_CONNECTIVITY_CLOCK_RTT_RATE_LIMITS",
+    "X03_ACCOUNT_ATTESTED_FILLS_AND_FEES",
+    "X04_MAKER_QUEUE_PRIORITY_AND_CANCEL_REPLACE_ACK",
+    "X05_WALLET_FINAL_POSITIONS_AND_FUNDED_CHAIN_RECEIPTS",
+    "X06_OFFICIAL_SETTLEMENT_OUTCOME_AND_CASH_RECEIPT"
+  ],
+  "falsifier": "any required scenario lacks an executed passing node, any selected test fails/errors/skips, source identity changes, or audit mismatch occurs",
+  "hypothesis": "H-070",
+  "locked_sources_sha256": {
+    "pytest.ini": "17ed571315ac88cc383ccc7ba9a80e31a37b271abe3a68cceefe566f93915807",
+    "scripts/combined_live_preview.py": "a3c715aef5ffe298570eea58954525382d92ce1be52ee059db0ed235713884ab",
+    "scripts/combined_shadow.py": "dcdf9728e2bf5a38529ed433a545d9c33d28de891717ceeae1cb93c4b771d081",
+    "scripts/live.py": "20f58ece87bd018c9211d9adaef88e1712092df4c4ad7ac57785a12aaa3ea0b4",
+    "scripts/live_bootstrap_smoke.py": "c70efa1ed12e5fdb2987a862d3171199c271aecb8a887daba4a96be8bad230e8",
+    "scripts/live_combined.py": "361a127cd2ea771b26351032c95f2c9135463b634efa2adb8cca05995a8bbd08",
+    "scripts/live_conversion.py": "eedeccbda77886656cfa958c389f5610456c6506d93899e7d59f5b41b14d269c",
+    "scripts/live_heartbeat.py": "2b5d8cea21030405678c6f9be1c7befc4ac9e7a1c408a5a77f29dabbb0158b02",
+    "scripts/live_ledger.py": "9820905a6ea153657a92f55a8a5b0cdd215f6a2dc755e4953b20589a30769118",
+    "scripts/live_parity_report.py": "cfd9b6d628e9aa945b61ad981a167c84e51262eaf47e939573638868e1d9bd59",
+    "scripts/shadow.py": "345360f4a1882aff87b0c6d418a9ef65379eb67724b88802384b20ac3352fdac",
+    "scripts/test_live_bootstrap_smoke.py": "1246b77cdaf785babfebb549077af0dcbaca46c447d8791d8bdbce0adb123658",
+    "scripts/test_live_combined.py": "1c81cfa8c30cba62c13f48731c02c0496681aaad6bdc29b076c3145bc0ea73c1",
+    "scripts/test_live_combined_conversion_integration.py": "53f9917d577d1b42dbf410ca3685eb60c28b3ab6e1a742b573da59244ac70990",
+    "scripts/test_live_combined_conversion_merge.py": "538265ca1b2f612ca29e77891e553cd7a5617841359b2967183348126c003c89",
+    "scripts/test_live_combined_conversion_restart_merge.py": "b4588d0d4611d47706e43bd1a538736df1bf45dbc5a58c8ebc65531d40ca0c87",
+    "scripts/test_live_conversion.py": "5f1eb8e9b55c8699d6c33518ea86db188d5b4de0ef2a1c5492fadda1eb5f4c70",
+    "scripts/test_live_heartbeat.py": "a6da38cd050ff9b3bfe2dacdcd20ed984e39136921b24220f3c1af052949820a",
+    "scripts/test_live_ledger.py": "85836df647ebd0c41a17f4aa57277f1fafedafdfbea5bba784b06138d71c3f48",
+    "scripts/test_live_logic.py": "426ca79bdf9ff86e620dd16bb5375edf1ba605a096e1c58c801fd6c24cbeb795",
+    "scripts/test_live_parity_report.py": "6862a731bf2e5fa89cc3a30602755f0de91b49fb2b24ebb8821f97e4a2ac2bb7",
+    "scripts/test_live_recovery_e2e.py": "6fbee02d6c3cc7f4dfb39f11ab9c4d01d837dfe82bc2c5e1483d0a7954493aba"
+  },
+  "primary_gate": "all required scenarios pass, independent audit passes, and no prohibited route or skipped test is present",
+  "prohibited_tokens": [
+    "27-arm",
+    "target-v4",
+    "merge-only",
+    "conversion-only",
+    "static-maker",
+    "dynamic-maker"
+  ],
+  "question": "Can the current live_combined and support code be verified as an offline fail-closed execution path without credentials, signing, network or orders?",
+  "required_scenarios": [
+    "S01_DRYRUN_FAIL_CLOSED",
+    "S02_SUBMIT",
+    "S03_CANCEL_REPLACE",
+    "S04_PARTIAL_FILL_ORDER_STATE",
+    "S05_CONVERSION",
+    "S06_MERGE_REDEEM_INVENTORY_CASH",
+    "S07_RECONCILIATION_PARITY",
+    "S08_PRICE_SIZE_TICK_ROUNDING",
+    "S09_FEE_SOURCE_UNRESOLVED",
+    "S10_RISK_CAPS",
+    "S11_MONITORING_ALERTS",
+    "S12_RESTART_RECONNECT_AMBIGUOUS_DUPLICATE_RECOVERY"
+  ],
+  "resource_budget": {
+    "disk_bytes_lt": 5242880,
+    "expected_peak_rss_mib_lt": 1024,
+    "matrix_timeout_s": 300,
+    "swaps_allowed": 0
+  },
+  "schema": "poly_weather.h070.prereg.v1",
+  "scope_assertions": {
+    "credentials": "selected tests use synthetic clients; sensitive env vars removed",
+    "network": "denied in child process and attempts logged",
+    "orders": "no real client or exchange submission",
+    "pnl": "not computed"
+  },
+  "stage": "Stage DH",
+  "trial_budget": {
+    "audits": 1,
+    "contract_green_runs": 1,
+    "contract_red_runs": 1,
+    "matrix_runs": 1
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "created_utc": "2026-11-16T12:07:46Z",
+  "credentials_read": 0,
+  "frozen_code": {
+    "code_preflight": {
+      "path": "scripts/preflight_h082_freeze.py",
+      "sha256": "071a824197aeddb7c739a8cab3a88b2762804c5e38a50b7df0053980c936b78e"
+    },
+    "preflight": {
+      "path": "scripts/preflight_h082_inputs.py",
+      "sha256": "e4592cb35ad102e086e8d24200f61ae3736e486ca2bb91cb6e804733d89ec20a"
+    },
+    "preflight_test": {
+      "path": "scripts/test_preflight_h082_inputs.py",
+      "sha256": "26913885378a47123dae6cc3f4a5fd207160e8639f354bb0dc157ffb431d8730"
+    }
+  },
+  "hypothesis": "H-087",
+  "layer": "tooling/data integrity",
+  "live_account_orders_signed": 0,
+  "orders_submitted": 0,
+  "pnl_used": false,
+  "prohibitions": [
+    "no activity row parsing",
+    "no evaluator run",
+    "no orders/credentials",
+    "no PnL or settlement outcome"
+  ],
+  "reads_activity_rows": false,
+  "schema": "poly_weather.stage_dq_h087_input_preflight_prereg.v1",
+  "settlement_outcome_used": false,
+  "status": "FROZEN_BEFORE_PREFLIGHT_RUN",
+  "success_criteria": [
+    "synthetic complete artifact ready",
+    "legacy window blocked",
+    "missing universe page blocked",
+    "current H-073 blocked with named reasons",
+    "focused tests pass",
+    "full suite passes"
+  ],
+  "trial": "T-147"
+}

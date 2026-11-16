@@ -1,0 +1,16 @@
+{
+  "aggregate_rows_in_coverage": 19242,
+  "aggregate_unique_rows": 19242,
+  "coverage_end_ts": 1794495900,
+  "coverage_start_ts": 1794236700,
+  "exact_byte_identity": false,
+  "material_field_difference_count": 1,
+  "missing_window_files": [],
+  "new_union_rows": 19265,
+  "new_union_unique_rows": 19242,
+  "only_aggregate_rows_not_in_union": 0,
+  "only_new_rows_not_in_aggregate": 0,
+  "paired_field_difference_count": 12,
+  "status": "SEMANTIC_MATCH_WITH_REVIEW_FIELDS",
+  "windows": 224
+}

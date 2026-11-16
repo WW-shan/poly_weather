@@ -1,0 +1,26 @@
+{
+  "complete_conversions": 1021,
+  "conversions": 1021,
+  "data_incomplete_conversions": 0,
+  "events": 176,
+  "events_without_metadata": 0,
+  "inventory_reconciliation": {
+    "events": 176,
+    "matches": 176,
+    "mismatches": 0,
+    "missing_events": 0
+  },
+  "live_account_orders_signed": 0,
+  "negative_net_cost_conversions": 16,
+  "orders_submitted": 0,
+  "pnl_used": false,
+  "schema": "poly_weather.conversion_cost_basis.v1",
+  "settlement_outcome_used": false,
+  "total_amount_shares": 5891.9687,
+  "total_burned_no_cost_basis": 8999.839884311,
+  "total_cash_returned": 5997.0892,
+  "total_minted_yes_shares": 52922.5978,
+  "total_net_cost_basis": 3002.750684311,
+  "weighted_unit_cost_basis": 0.056738535316,
+  "zero_minted_share_conversions": 0
+}

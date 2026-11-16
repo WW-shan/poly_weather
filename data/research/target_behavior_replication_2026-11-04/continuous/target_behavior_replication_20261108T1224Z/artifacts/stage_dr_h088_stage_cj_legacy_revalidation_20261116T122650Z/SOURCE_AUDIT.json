@@ -1,0 +1,91 @@
+{
+  "code": {
+    "scripts/audit_stage_cj_revalidation_union.py": {
+      "bytes": 10109,
+      "path": "/Users/ww/Project/poly_weather/scripts/audit_stage_cj_revalidation_union.py",
+      "sha256": "7471c027f1bd70a38416b9b6a5fa791eb8213046f28aa25969fae2482a651b39"
+    },
+    "scripts/build_h088_anchor_audit.py": {
+      "bytes": 8213,
+      "path": "/Users/ww/Project/poly_weather/scripts/build_h088_anchor_audit.py",
+      "sha256": "28c89c42e82bd9e1e59a811fd72286ebf1b80785969f6618f2cf3ff53c575799"
+    },
+    "scripts/preflight_h082_inputs.py": {
+      "bytes": 14167,
+      "path": "/Users/ww/Project/poly_weather/scripts/preflight_h082_inputs.py",
+      "sha256": "6b9e03fdf0850828c3cc812039f96c3b4e5bb0f8654e3671b4b6d3f02b2cbaa5"
+    },
+    "scripts/revalidate_stage_cj_windows.py": {
+      "bytes": 11488,
+      "path": "/Users/ww/Project/poly_weather/scripts/revalidate_stage_cj_windows.py",
+      "sha256": "c88a33be9c4421e8b4b166a956d279b162b73be829fe703c3c21f7ec9e8b0a60"
+    }
+  },
+  "created_utc": "2026-11-16T18:21:49Z",
+  "credentials_read": 0,
+  "inputs": {
+    "h088_anchor_audit": {
+      "bytes": 15211,
+      "path": "/Users/ww/Project/poly_weather/data/research/target_behavior_replication_2026-11-04/continuous/target_behavior_replication_20261108T1224Z/artifacts/stage_dr_h088_stage_cj_legacy_revalidation_20261116T122650Z/H088_ANCHOR_AUDIT.json",
+      "sha256": "178f11446623e6f4a212bebbea1a90b050adc9011afe6ceaa449de29540140e2"
+    },
+    "stage_bl": {
+      "bytes": 29073710,
+      "path": "/Users/ww/Project/poly_weather/data/research/target_behavior_replication_2026-11-04/continuous/target_behavior_replication_20261108T1224Z/artifacts/stage_bl_h021_pipeline_correction_2_20261109T1533Z/ACTIVITY_ALL.jsonl",
+      "sha256": "7f63d9e84152a096831ff5b67ae6f2169c4ff3ff92aef0559eb35ab1e1a53d5c"
+    },
+    "stage_bl_revalidation": {
+      "bytes": 1553214,
+      "path": "/Users/ww/Project/poly_weather/data/research/target_behavior_replication_2026-11-04/continuous/target_behavior_replication_20261108T1224Z/artifacts/stage_dr_h088_stage_cj_legacy_revalidation_20261116T122650Z/stage_bl/REVALIDATION.jsonl",
+      "sha256": "b7941ce3d06690a674e2b6eb1c963aa4c5390396c80336d85a4c74e715cf6467"
+    },
+    "stage_bl_union_audit": {
+      "bytes": 3340,
+      "path": "/Users/ww/Project/poly_weather/data/research/target_behavior_replication_2026-11-04/continuous/target_behavior_replication_20261108T1224Z/artifacts/stage_dr_h088_stage_cj_legacy_revalidation_20261116T122650Z/stage_bl/UNION_AUDIT.json",
+      "sha256": "3a716b2f8eb6d82f017f62b0becb819bd5e8a83126f47bd50eff524f70cd2ac2"
+    },
+    "stage_bl_window_events": {
+      "bytes": 37823,
+      "path": "/Users/ww/Project/poly_weather/data/research/target_behavior_replication_2026-11-04/continuous/target_behavior_replication_20261108T1224Z/artifacts/stage_bl_h021_pipeline_correction_2_20261109T1533Z/WINDOW_EVENTS.jsonl",
+      "sha256": "39eb78d1b074f488ea7c3434b0db3e01394d3f60560c690eb8875c5a8526f591"
+    },
+    "stage_cj": {
+      "bytes": 38834929,
+      "path": "/Users/ww/Project/poly_weather/data/research/target_behavior_replication_2026-11-04/continuous/target_behavior_replication_20261108T1224Z/artifacts/stage_cj_h041_h021_forward_inventory_20261115T1825Z/ACTIVITY_ALL.jsonl",
+      "sha256": "cb88359be81dd7da6d5b309bd9397c90288ceedc25fc912f5e3d61dc9b658a16"
+    },
+    "stage_cj_revalidation": {
+      "bytes": 4407426,
+      "path": "/Users/ww/Project/poly_weather/data/research/target_behavior_replication_2026-11-04/continuous/target_behavior_replication_20261108T1224Z/artifacts/stage_dr_h088_stage_cj_legacy_revalidation_20261116T122650Z/stage_cj/REVALIDATION.jsonl",
+      "sha256": "da7e17edd7bcfb890e7cd2f0eebcf4132604d44cb9f8e0453d47405fe81da13a"
+    },
+    "stage_cj_union_audit": {
+      "bytes": 8960,
+      "path": "/Users/ww/Project/poly_weather/data/research/target_behavior_replication_2026-11-04/continuous/target_behavior_replication_20261108T1224Z/artifacts/stage_dr_h088_stage_cj_legacy_revalidation_20261116T122650Z/stage_cj/UNION_AUDIT.json",
+      "sha256": "ed6cca696a5e6a0b0b08ac930a6a50242a78601f3d5b981cdd133f883f1633c0"
+    },
+    "stage_cj_window_events": {
+      "bytes": 323931,
+      "path": "/Users/ww/Project/poly_weather/data/research/target_behavior_replication_2026-11-04/continuous/target_behavior_replication_20261108T1224Z/artifacts/stage_cj_h021_forward_confirmation_72h_20261109T1540Z/WINDOW_EVENTS.jsonl",
+      "sha256": "2102d4d8ce9628d1106f010b80300fe8bdf01afd96e4a74c318d1bf6fbdf9573"
+    }
+  },
+  "live_account_orders_signed": 0,
+  "orders_submitted": 0,
+  "pnl_used": false,
+  "schema": "poly_weather.h088_source_audit.v1",
+  "settlement_outcome_used": false,
+  "target_wallet": "0x496f76BD5cf4c2819C710aE90Ed1C84B2dc6FA5D",
+  "window_scope": {
+    "stage_bl": {
+      "coverage_end_ts": 1794236700,
+      "coverage_start_ts": 1794150300,
+      "windows": 26
+    },
+    "stage_cj": {
+      "coverage_end_ts": 1794495900,
+      "coverage_start_ts": 1794236700,
+      "windows": 224
+    }
+  }
+}

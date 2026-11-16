@@ -1,0 +1,24 @@
+{
+  "files": {
+    "conversion_decoder": {
+      "path": "scripts/target_conversions.py",
+      "sha256": "61e463e401f9b0ac7e664ed0c5b5316877029e01f3d18c08a3f5d2021f09d4e4"
+    },
+    "conversion_decoder_test": {
+      "path": "scripts/test_target_conversions.py",
+      "sha256": "5d08f74da08da0be73b5523c72750c4a7e08366135bdcfdfcf3b47b60b4861d2"
+    },
+    "evaluator": {
+      "path": "scripts/target_h073_forward_evaluator.py",
+      "sha256": "480c16be5caeea84ab0ac9d468be4d202e663190e21859e36f36ddfcb0682a8c"
+    },
+    "evaluator_test": {
+      "path": "scripts/test_target_h073_forward_evaluator.py",
+      "sha256": "fefeba8c0a3254b9ca0bda1bd7d7abbbbe0a465e064afef508def45200e7fd1c"
+    }
+  },
+  "test_log": {
+    "path": "TEST_FULL_SUITE.log",
+    "sha256": "33e6dd98dbb43b620d01c7a9991bd41360b231d598d23b2307c538f0f593019c"
+  }
+}

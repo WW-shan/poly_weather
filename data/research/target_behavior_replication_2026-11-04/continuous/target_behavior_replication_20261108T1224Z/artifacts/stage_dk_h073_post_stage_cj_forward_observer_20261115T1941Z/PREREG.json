@@ -1,0 +1,123 @@
+{
+  "budget": {
+    "activity_pages_per_window": 30,
+    "activity_poll_seconds": 60,
+    "activity_trigger_min_seconds": 900,
+    "book_batch_tokens": 100,
+    "book_snapshot_seconds": 900,
+    "boot_chunk_seconds": 43200,
+    "estimated_book_snapshots_72h": 288,
+    "estimated_universe_refreshes_72h": 72,
+    "max_concurrent_curl_children": 1,
+    "max_long_lived_processes": 1,
+    "max_retained_disk_gib": 8,
+    "min_disk_free_gib": 50,
+    "network_request_ceiling": 60000,
+    "peak_rss_mib_ceiling": 1024,
+    "poll_wall_clock": true,
+    "universe_refresh_seconds": 3600
+  },
+  "collection": {
+    "activity": "independent contiguous windows from frozen floor to bounded end; publish only complete receipts",
+    "book_depth": "all returned bid/ask levels retained in raw JSON and normalized rows",
+    "books": "independent periodic and activity-triggered snapshots of active temperature ladder tokens; missing books are explicit",
+    "queue": "DATA_BLOCKED; public L2 snapshots do not identify target order priority",
+    "universe": "Gamma weather events filtered to active highest/lowest temperature ladders; no volume or spread gate",
+    "wallet_inventory": "not attested; initialization is LOOKBACK_CLEAN_NOT_WALLET_ATTESTED unless a separate wallet snapshot is supplied"
+  },
+  "created_utc": "2026-11-15T19:44:00Z",
+  "credentials_read": false,
+  "future_evaluation": {
+    "cohort": "complete weather events whose first target BUY occurs in the forward window and whose condition has no target inventory-changing activity in the combined Stage CJ + boot lookback",
+    "economics": "not evaluated by this collector; PnL requires official settlement, actual fees, queue/inventory assumptions and independent confirmation",
+    "exact_k_metrics": {
+      "adjacent_final_set": "fraction of final sets contiguous in Gamma ladder order",
+      "baselines": [
+        "constant k=4",
+        "first observed timestamp set"
+      ],
+      "exact_set_match": "first_30m_set == final_buy_set",
+      "final_k_distribution": "counts/quantiles of distinct directly bought conditions by event end",
+      "first_30m_set": "distinct conditions with target BUY fills within 1800s of first BUY",
+      "mean_iou": "intersection/union against final_buy_set",
+      "mean_target_coverage": "intersection/final_buy_set",
+      "post_30m_additions": "count and timing of final conditions absent from first_30m_set"
+    },
+    "execution_metrics": {
+      "book_snapshot_coverage": "returned/requested tokens and missingness by snapshot",
+      "decision_time_top_of_book": "best bid/ask, size, tick and receive timestamp",
+      "depth": "full returned levels; queue priority remains DATA_BLOCKED",
+      "latency": "request-to-receive wall-clock duration",
+      "no_lookahead": "books are timestamped before outcome evaluation; no future book substitution"
+    },
+    "first_leg_metrics": {
+      "first_size": "row size and same-timestamp aggregate size",
+      "observed_side_distribution": "YES/NO by first fill row; not causal",
+      "side_identifiability": "DATA_BLOCKED if only fills and no account-side/order lifecycle evidence",
+      "timing": "seconds/hours from first BUY to Gamma event end"
+    },
+    "initialization_states": [
+      "LOOKBACK_CLEAN_NOT_WALLET_ATTESTED",
+      "DATA_INCOMPLETE"
+    ],
+    "outcome_inspection_before_freeze": false
+  },
+  "hypothesis": "H-073",
+  "inputs": {
+    "fetch_activity_window": {
+      "path": "scripts/fetch_activity_window.py",
+      "sha256": "ce820318174a66c449d613aa22312e5946d1aaf53a536d458aac6e59c3b32953"
+    },
+    "observer": {
+      "path": "data/research/target_behavior_replication_2026-11-04/continuous/target_behavior_replication_20261108T1224Z/artifacts/stage_dk_h073_post_stage_cj_forward_observer_20261115T1941Z/observer.py",
+      "sha256": "f904c972a1ad60a419449cc9c3f8d05459bcd76aa582f4e43b179add1772585e"
+    },
+    "observer_test": {
+      "path": "data/research/target_behavior_replication_2026-11-04/continuous/target_behavior_replication_20261108T1224Z/artifacts/stage_dk_h073_post_stage_cj_forward_observer_20261115T1941Z/test_observer.py",
+      "sha256": "381e3a763830f7111957c6c06d4b649c504c473db53dfe58f269d6249ec7ce0d"
+    },
+    "stage_cj_activity": {
+      "path": "data/research/target_behavior_replication_2026-11-04/continuous/target_behavior_replication_20261108T1224Z/artifacts/stage_cj_h041_h021_forward_inventory_20261115T1825Z/ACTIVITY_ALL.jsonl",
+      "role": "frozen 72h prior-history anchor through Stage CJ end; not an H-073 outcome",
+      "sha256": "cb88359be81dd7da6d5b309bd9397c90288ceedc25fc912f5e3d61dc9b658a16"
+    },
+    "stage_cj_activity_manifest": {
+      "path": "data/research/target_behavior_replication_2026-11-04/continuous/target_behavior_replication_20261108T1224Z/artifacts/stage_cj_h041_h021_forward_inventory_20261115T1825Z/ACTIVITY_MANIFEST.json",
+      "sha256": "cddf86d6d943b45603bb4fd8a645f64b935aa50fb4bf588ea166d17177af2a79"
+    }
+  },
+  "live_account_orders_signed": 0,
+  "orders_submitted": 0,
+  "prohibitions": [
+    "no live order signing or submission",
+    "no credential reads",
+    "no PnL tuning or outcome-based parameter selection",
+    "no promotion of same-cohort sensitivity to independent confirmation",
+    "no invention of maker queue position or wallet inventory",
+    "no pruning of failed, partial or invalid observations"
+  ],
+  "schema": "poly_weather.h073_post_stage_cj_forward_observer_prereg.v1",
+  "stage": "Stage DK",
+  "status": "FROZEN_BEFORE_FORWARD_BOOK_OR_OUTCOME_INSPECTION",
+  "stop_conditions": {
+    "partial_activity_window": "retained as DATA_INCOMPLETE; never promoted",
+    "resource_guard": [
+      "disk below 50 GiB",
+      "RSS above 1024 MiB"
+    ],
+    "signal": "SIGTERM or SIGINT",
+    "time_limit": "max_end_utc"
+  },
+  "target_wallet": "0x496f76BD5cf4c2819C710aE90Ed1C84B2dc6FA5D",
+  "window": {
+    "duration_hours": 72,
+    "lookback_start_ts": 1794495900,
+    "lookback_start_utc": "2026-11-12T15:05:00Z",
+    "max_end_ts": 1795032000,
+    "max_end_utc": "2026-11-18T20:00:00Z",
+    "stage_cj_end_utc": "2026-11-12T15:05:00Z",
+    "start_ts": 1794772800,
+    "start_utc": "2026-11-15T20:00:00Z",
+    "strict_after_stage_cj_end": true
+  }
+}

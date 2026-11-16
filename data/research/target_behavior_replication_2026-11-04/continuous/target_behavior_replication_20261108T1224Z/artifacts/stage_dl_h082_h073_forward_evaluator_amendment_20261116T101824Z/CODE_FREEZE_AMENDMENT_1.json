@@ -1,0 +1,49 @@
+{
+  "created_utc": "2026-11-16T10:30:00Z",
+  "files": {
+    "conversion_decoder": {
+      "path": "scripts/target_conversions.py",
+      "sha256": "e776b49278840873bbb6365127bb7af0f12995164237954f743d33fcfb7ce67b"
+    },
+    "conversion_decoder_test": {
+      "path": "scripts/test_target_conversions.py",
+      "sha256": "8236cd867d21649a207eab4833c974a44bd12c8c76427cd6b97f5f4e84a2a145"
+    },
+    "evaluator": {
+      "path": "scripts/target_h073_forward_evaluator.py",
+      "sha256": "e8304c1feb75c0704b371cbf2181af11c23eb4de2da50fac69a356a93dac4641"
+    },
+    "evaluator_test": {
+      "path": "scripts/test_target_h073_forward_evaluator.py",
+      "sha256": "1d4d7663e9ffd802a37818fd2cd649a0477a5c9323ff2d9f0a859dfdcc729e08"
+    }
+  },
+  "focused_test_log": {
+    "path": "TEST_FOCUSED.log",
+    "sha256": "f1d02f578784ae26c484a53402bfb6126c32b1346d44e349b68aa969fa8e59f0"
+  },
+  "forward_outcomes_inspected": false,
+  "prior_code_freeze": {
+    "conversion_decoder": {
+      "path": "scripts/target_conversions.py",
+      "sha256": "61e463e401f9b0ac7e664ed0c5b5316877029e01f3d18c08a3f5d2021f09d4e4"
+    },
+    "conversion_decoder_test": {
+      "path": "scripts/test_target_conversions.py",
+      "sha256": "5d08f74da08da0be73b5523c72750c4a7e08366135bdcfdfcf3b47b60b4861d2"
+    },
+    "evaluator": {
+      "path": "scripts/target_h073_forward_evaluator.py",
+      "sha256": "480c16be5caeea84ab0ac9d468be4d202e663190e21859e36f36ddfcb0682a8c"
+    },
+    "evaluator_test": {
+      "path": "scripts/test_target_h073_forward_evaluator.py",
+      "sha256": "fefeba8c0a3254b9ca0bda1bd7d7abbbbe0a465e064afef508def45200e7fd1c"
+    }
+  },
+  "schema": "poly_weather.h082.code_freeze_amendment.v1",
+  "test_log": {
+    "path": "TEST_FULL_SUITE.log",
+    "sha256": "3ad8a8f9693d676555e03be89d0ef8c4b0a448eb38befbb8bf7a2abe355b93c3"
+  }
+}

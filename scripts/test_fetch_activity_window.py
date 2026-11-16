@@ -13,12 +13,37 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import fetch_activity_window as faw
 
 
-def test_fetch_uses_socks_proxy_and_end_timestamp(monkeypatch):
+def test_fetch_uses_v2_activity_and_normalizes_rows(monkeypatch):
     seen = {}
 
     class Result:
         returncode = 0
-        stdout = '[]\n200'
+        stdout = json.dumps({
+            'data': [{
+                'proxy_wallet': '0x496f76bd5cf4c2819c710ae90ed1c84b2dc6fa5d',
+                'timestamp': 1792829808,
+                'condition_id': '0xcond',
+                'type': 'TRADE',
+                'size': 5,
+                'usdc_size': 0.5,
+                'transaction_hash': '0xtx',
+                'price': 0.1,
+                'token_id': '123',
+                'side': 'BUY',
+                'outcome_index': 0,
+                'title': 'title',
+                'slug': 'slug',
+                'icon': '',
+                'event_slug': 'event',
+                'outcome': 'Yes',
+                'name': 'name',
+                'pseudonym': 'p',
+                'bio': '',
+                'profile_image': '',
+                'profile_image_optimized': '',
+            }],
+            'pagination': {'limit': 1, 'offset': 0, 'has_more': False},
+        }) + '\n200'
         stderr = ''
 
     def fake_run(cmd, capture_output, text):
@@ -26,14 +51,70 @@ def test_fetch_uses_socks_proxy_and_end_timestamp(monkeypatch):
         return Result()
 
     monkeypatch.setattr(faw.subprocess, 'run', fake_run)
-    assert faw.fetch(1792829808, 500) == []
+    rows = faw.fetch(1792829808, 0)
+    assert rows[0]['proxyWallet'] == '0x496f76bd5cf4c2819c710ae90ed1c84b2dc6fa5d'
+    assert rows[0]['conditionId'] == '0xcond'
+    assert rows[0]['transactionHash'] == '0xtx'
+    assert rows[0]['asset'] == '123'
+    assert rows[0]['usdcSize'] == 0.5
     cmd = seen['cmd']
     assert '-x' in cmd
     assert cmd[cmd.index('-x') + 1] == faw.PROXY
+    assert '/v2/activity' in cmd[-1]
     assert 'end=1792829808' in cmd[-1]
-    assert 'offset=500' in cmd[-1]
-    assert 'sortBy=TIMESTAMP' in cmd[-1]
-    assert 'sortDirection=DESC' in cmd[-1]
+    assert 'sort_by=TIMESTAMP' in cmd[-1]
+    assert 'sort_direction=DESC' in cmd[-1]
+    assert 'offset=' not in cmd[-1]
+
+
+def test_fetch_v2_uses_cursor_for_next_page(monkeypatch):
+    calls = []
+    payloads = [
+        {
+            'data': [{
+                'proxy_wallet': '0x496f76bd5cf4c2819c710ae90ed1c84b2dc6fa5d',
+                'timestamp': 1000 - i,
+                'condition_id': f'c{i}', 'type': 'TRADE', 'size': 1,
+                'usdc_size': .5, 'transaction_hash': f't{i}', 'price': .5,
+                'token_id': str(i), 'side': 'BUY', 'outcome_index': 0,
+                'title': '', 'slug': '', 'icon': '', 'event_slug': '',
+                'outcome': 'Yes', 'name': '', 'pseudonym': '', 'bio': '',
+                'profile_image': '', 'profile_image_optimized': '',
+            } for i in range(2)],
+            'pagination': {'limit': 2, 'offset': 0, 'has_more': True,
+                           'next_cursor': 'cursor-1'},
+        },
+        {
+            'data': [{
+                'proxy_wallet': '0x496f76bd5cf4c2819c710ae90ed1c84b2dc6fa5d',
+                'timestamp': 998, 'condition_id': 'c2', 'type': 'TRADE',
+                'size': 1, 'usdc_size': .5, 'transaction_hash': 't2',
+                'price': .5, 'token_id': '2', 'side': 'BUY',
+                'outcome_index': 0, 'title': '', 'slug': '', 'icon': '',
+                'event_slug': '', 'outcome': 'Yes', 'name': '',
+                'pseudonym': '', 'bio': '', 'profile_image': '',
+                'profile_image_optimized': '',
+            }],
+            'pagination': {'limit': 1, 'offset': 0, 'has_more': False},
+        },
+    ]
+
+    class Result:
+        returncode = 0
+        stderr = ''
+        def __init__(self, payload):
+            self.stdout = json.dumps(payload) + '\n200'
+
+    def fake_run(cmd, capture_output, text):
+        calls.append(cmd[-1])
+        return Result(payloads[len(calls)-1])
+
+    monkeypatch.setattr(faw.subprocess, 'run', fake_run)
+    first = faw.fetch(2000, 0)
+    second = faw.fetch(2000, 2)
+    assert [r['timestamp'] for r in first] == [1000, 999]
+    assert [r['timestamp'] for r in second] == [998]
+    assert 'cursor=cursor-1' in calls[1]
 
 
 def test_fetch_fails_loudly_after_retries(monkeypatch):
@@ -524,3 +605,66 @@ def test_activity_rejects_nonpositive_page_retries(tmp_path, monkeypatch):
             1000, 100, 1, out=str(tmp_path / 'activity.jsonl'),
             receipt_path=str(tmp_path / 'activity.receipt.json'),
             fetch_fn=lambda end, offset, tries=4: [])
+
+
+def _v2_row(ts, token='1', tx='t1'):
+    return {
+        'proxy_wallet': '0x496f76bd5cf4c2819c710ae90ed1c84b2dc6fa5d',
+        'timestamp': ts, 'condition_id': 'c1', 'type': 'TRADE', 'size': 1,
+        'usdc_size': .5, 'transaction_hash': tx, 'price': .5,
+        'token_id': token, 'side': 'BUY', 'outcome_index': 0,
+        'title': '', 'slug': '', 'icon': '', 'event_slug': '',
+        'outcome': 'Yes', 'name': '', 'pseudonym': '', 'bio': '',
+        'profile_image': '', 'profile_image_optimized': '',
+    }
+
+
+def test_v2_cursor_exhaustion_is_terminal_without_fake_empty_requests(
+        monkeypatch, tmp_path):
+    calls = []
+    payload = {
+        'data': [_v2_row(1990, '1', 't1'), _v2_row(1980, '2', 't2')],
+        'pagination': {'limit': faw.PAGE_LIMIT, 'offset': 0,
+                       'has_more': False, 'next_cursor': None},
+    }
+
+    class Result:
+        returncode = 0
+        stderr = ''
+        stdout = json.dumps(payload) + '\n200'
+
+    def fake_run(cmd, capture_output, text):
+        calls.append(cmd)
+        return Result()
+
+    monkeypatch.setattr(faw.subprocess, 'run', fake_run)
+    out = tmp_path / 'activity.jsonl'
+    receipt_path = tmp_path / 'receipt.json'
+    receipt = faw.fetch_window(
+        2000, 1900, 10, str(out), str(receipt_path),
+        empty_confirmations=3)
+    assert len(calls) == 1
+    assert receipt['next_offset_proof'] == 'cursor_exhausted'
+    assert receipt['terminal_confirmations'] == 0
+    assert receipt['next_offset_empty_confirmations'] == 0
+    assert receipt['pages_fetched'] == 1
+    assert receipt['retry_requests'] == 0
+    assert receipt['logical_pages'] == 1
+    assert receipt['complete'] is True
+
+
+def test_v2_pagination_missing_has_more_is_rejected():
+    with pytest.raises(ValueError, match='has_more'):
+        faw._parse_v2_payload({
+            'data': [_v2_row(1)],
+            'pagination': {'limit': 500, 'offset': 0},
+        })
+
+
+def test_v2_empty_page_with_has_more_is_rejected():
+    with pytest.raises(ValueError, match='claims more rows'):
+        faw._parse_v2_payload({
+            'data': [],
+            'pagination': {'limit': 500, 'offset': 0, 'has_more': True,
+                           'next_cursor': 'c1'},
+        })

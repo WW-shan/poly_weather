@@ -1,0 +1,250 @@
+{
+  "audited_utc": "2026-11-16T10:16:13Z",
+  "checks": [
+    {
+      "detail": 22,
+      "name": "locked_source_count_matches",
+      "passed": true
+    },
+    {
+      "detail": {},
+      "name": "locked_source_hashes_match",
+      "passed": true
+    },
+    {
+      "detail": 74,
+      "name": "junit_raw_case_count",
+      "passed": true
+    },
+    {
+      "detail": {
+        "extra": [],
+        "missing": []
+      },
+      "name": "junit_raw_case_set_matches_manifest",
+      "passed": true
+    },
+    {
+      "detail": {
+        "passed": 74
+      },
+      "name": "junit_all_cases_passed",
+      "passed": true
+    },
+    {
+      "detail": null,
+      "name": "junit_no_skips",
+      "passed": true
+    },
+    {
+      "detail": null,
+      "name": "junit_no_failures_or_errors",
+      "passed": true
+    },
+    {
+      "detail": [
+        {
+          "id": "S01_DRYRUN_FAIL_CLOSED",
+          "missing_count": 0,
+          "nonpass_count": 0,
+          "passed": true,
+          "test_count": 6
+        },
+        {
+          "id": "S02_SUBMIT",
+          "missing_count": 0,
+          "nonpass_count": 0,
+          "passed": true,
+          "test_count": 3
+        },
+        {
+          "id": "S03_CANCEL_REPLACE",
+          "missing_count": 0,
+          "nonpass_count": 0,
+          "passed": true,
+          "test_count": 7
+        },
+        {
+          "id": "S04_PARTIAL_FILL_ORDER_STATE",
+          "missing_count": 0,
+          "nonpass_count": 0,
+          "passed": true,
+          "test_count": 6
+        },
+        {
+          "id": "S05_CONVERSION",
+          "missing_count": 0,
+          "nonpass_count": 0,
+          "passed": true,
+          "test_count": 5
+        },
+        {
+          "id": "S06_MERGE_REDEEM_INVENTORY_CASH",
+          "missing_count": 0,
+          "nonpass_count": 0,
+          "passed": true,
+          "test_count": 6
+        },
+        {
+          "id": "S07_RECONCILIATION_PARITY",
+          "missing_count": 0,
+          "nonpass_count": 0,
+          "passed": true,
+          "test_count": 8
+        },
+        {
+          "id": "S08_PRICE_SIZE_TICK_ROUNDING",
+          "missing_count": 0,
+          "nonpass_count": 0,
+          "passed": true,
+          "test_count": 6
+        },
+        {
+          "id": "S09_FEE_SOURCE_UNRESOLVED",
+          "missing_count": 0,
+          "nonpass_count": 0,
+          "passed": true,
+          "test_count": 8
+        },
+        {
+          "id": "S10_RISK_CAPS",
+          "missing_count": 0,
+          "nonpass_count": 0,
+          "passed": true,
+          "test_count": 7
+        },
+        {
+          "id": "S11_MONITORING_ALERTS",
+          "missing_count": 0,
+          "nonpass_count": 0,
+          "passed": true,
+          "test_count": 8
+        },
+        {
+          "id": "S12_RESTART_RECONNECT_AMBIGUOUS_DUPLICATE_RECOVERY",
+          "missing_count": 0,
+          "nonpass_count": 0,
+          "passed": true,
+          "test_count": 10
+        }
+      ],
+      "name": "all_scenarios_recomputed_pass",
+      "passed": true
+    },
+    {
+      "detail": null,
+      "name": "scenario_results_tsv_matches",
+      "passed": true
+    },
+    {
+      "detail": [],
+      "name": "network_attempt_log_empty",
+      "passed": true
+    },
+    {
+      "detail": "OFFLINE_EXECUTION_SEMANTICS_SUPPORTED_EXTERNAL_E2E_BLOCKED",
+      "name": "summary_ok_and_verdict",
+      "passed": true
+    },
+    {
+      "detail": "COMPLETE",
+      "name": "run_status_complete",
+      "passed": true
+    },
+    {
+      "detail": {
+        "all_required_scenarios_present": true,
+        "all_scenarios_have_tests": true,
+        "all_scenarios_pass": true,
+        "all_selected_tests_executed": true,
+        "no_failed_or_errored_tests": true,
+        "no_network_attempts": true,
+        "no_skipped_tests": true,
+        "pytest_exit_zero": true,
+        "source_hashes_match": true
+      },
+      "name": "all_summary_gates_true",
+      "passed": true
+    },
+    {
+      "detail": null,
+      "name": "no_network_attempts_in_summary",
+      "passed": true
+    },
+    {
+      "detail": null,
+      "name": "matrix_unique_nodes_74",
+      "passed": true
+    },
+    {
+      "detail": null,
+      "name": "matrix_executed_cases_74",
+      "passed": true
+    },
+    {
+      "detail": null,
+      "name": "matrix_scenario_count_12",
+      "passed": true
+    },
+    {
+      "detail": null,
+      "name": "matrix_scenario_pass_count_12",
+      "passed": true
+    },
+    {
+      "detail": null,
+      "name": "external_prerequisites_complete",
+      "passed": true
+    },
+    {
+      "detail": {
+        "X01_FUNDED_ACCOUNT_AND_SCOPED_CREDENTIALS": "EXTERNAL_BLOCKED",
+        "X02_LIVE_EXCHANGE_CONNECTIVITY_CLOCK_RTT_RATE_LIMITS": "EXTERNAL_BLOCKED",
+        "X03_ACCOUNT_ATTESTED_FILLS_AND_FEES": "EXTERNAL_BLOCKED",
+        "X04_MAKER_QUEUE_PRIORITY_AND_CANCEL_REPLACE_ACK": "DATA_BLOCKED",
+        "X05_WALLET_FINAL_POSITIONS_AND_FUNDED_CHAIN_RECEIPTS": "EXTERNAL_BLOCKED",
+        "X06_OFFICIAL_SETTLEMENT_OUTCOME_AND_CASH_RECEIPT": "EXTERNAL_BLOCKED"
+      },
+      "name": "external_statuses_are_blocked",
+      "passed": true
+    },
+    {
+      "detail": 129892352,
+      "name": "child_peak_rss_within_budget",
+      "passed": true
+    },
+    {
+      "detail": 41290,
+      "name": "artifact_disk_growth_within_budget",
+      "passed": true
+    },
+    {
+      "detail": [],
+      "name": "no_prohibited_route_in_manifest",
+      "passed": true
+    },
+    {
+      "detail": {
+        "credential_values_read_by_runner": 0,
+        "live_account_orders_signed": 0,
+        "offline_fake_exchange_only": true,
+        "pnl_computed": false,
+        "real_orders_submitted": 0
+      },
+      "name": "scope_no_real_orders",
+      "passed": true
+    }
+  ],
+  "checks_passed": 24,
+  "checks_total": 24,
+  "independent_inputs": {
+    "junit_sha256": "5d2766d33ce4836bb9f813c11a56ab5612684ea8394b2443ea867d42bba2190a",
+    "manifest_sha256": "440a2678ee4397c7b3826de5d29d0311e1e28644fe92c9e549475807043efbcd",
+    "network_attempts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "prereg_sha256": "9ec139f6f1a3f95ccd134462d5c9e4e1dc99347cce77046cbaa93bf0d048b085",
+    "run_status_sha256": "2f23ba26d759a9c6d05f0dc992010a632e8847bd666d2626acaf13849ed5ddc2",
+    "summary_sha256": "7386be6261d3bc2fde9f76f36a4f3739b0ffe94cfa804b76781d95e704e25070"
+  },
+  "ok": true,
+  "schema": "poly_weather.h070.audit.v1"
+}

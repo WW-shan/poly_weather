@@ -1,0 +1,35 @@
+{
+  "amendment": 2,
+  "budget_math": {
+    "activity_and_metadata_estimate_gib": "<0.2",
+    "books_raw_plus_normalized_estimate_gib": "~5.0",
+    "hard_artifact_ceiling_gib": 8,
+    "universe_raw_estimate_gib": "~1.5"
+  },
+  "changes": {
+    "activity_trigger_min_seconds": {
+      "new": 900,
+      "old": 60
+    },
+    "book_snapshot_seconds": {
+      "new": 900,
+      "old": 300
+    },
+    "estimated_book_snapshots_72h": 288,
+    "estimated_universe_refreshes_72h": 72,
+    "universe_refresh_seconds": {
+      "new": 3600,
+      "old": 600
+    }
+  },
+  "created_utc": "2026-11-15T19:53:55Z",
+  "hypothesis": "H-073",
+  "outcome_boundary": {
+    "credentials_read": false,
+    "forward_outcomes_inspected": false,
+    "orders_submitted": 0
+  },
+  "preserved_invalid_prestart_books": "raw/books/1794771938_1794771938529_CHUNK_*.json",
+  "reason": "Pre-outcome retention budget rebalance. The complete active-temperature universe is 4,730 tokens; 5-minute books and 10-minute raw Gamma pages would exceed the 8 GiB artifact estimate. No forward activity or book snapshot was produced after the frozen start.",
+  "schema": "poly_weather.h073_prereg_amendment.v1"
+}

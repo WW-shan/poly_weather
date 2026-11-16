@@ -1,0 +1,47 @@
+{
+  "created_utc": "2026-11-16T11:46:12Z",
+  "credentials_read": 0,
+  "data_slice": "Stage CJ 176 events, 16058 activity rows, 1021 decoded conversions",
+  "frozen_code": {
+    "analyzer": {
+      "path": "scripts/analyze_conversion_cost_basis.py",
+      "sha256": "8aa2ad26fc54c78922b2a3b25d429dfe841d87b1656d027d9f9750f16063de82"
+    },
+    "analyzer_test": {
+      "path": "scripts/test_analyze_conversion_cost_basis.py",
+      "sha256": "69dcf47c915bc14a19eb57b89af843ebbab0adcd862361e1cba47be52514b589"
+    },
+    "conversion_inventory_ledger": {
+      "path": "scripts/conversion_inventory_ledger.py",
+      "sha256": "bc12a2228af3744a55fc1219d8431985c12d4fc2b9e12f2659fba2e16de20dab"
+    },
+    "target_conversions": {
+      "path": "scripts/target_conversions.py",
+      "sha256": "e776b49278840873bbb6365127bb7af0f12995164237954f743d33fcfb7ce67b"
+    }
+  },
+  "hypothesis": "H-086",
+  "layer": "accounting/inventory reconciliation",
+  "live_account_orders_signed": 0,
+  "orders_submitted": 0,
+  "pnl_used": false,
+  "prohibitions": [
+    "no live order/signing/credential",
+    "no PnL or settlement outcome",
+    "no public avgPrice inference",
+    "no live/paper parity claim"
+  ],
+  "schema": "poly_weather.stage_dp_h086_conversion_cost_basis_prereg.v1",
+  "settlement_outcome_used": false,
+  "status": "FROZEN_BEFORE_STAGE_CJ_COST_BASIS_REPLAY",
+  "success_criteria": [
+    "1021/1021 conversions complete",
+    "176/176 events with metadata",
+    "0 DATA_INCOMPLETE conversions",
+    "176/176 final inventory matches ledger",
+    "focused tests pass",
+    "full suite passes",
+    "no PnL or settlement outcome used"
+  ],
+  "trial": "T-146"
+}

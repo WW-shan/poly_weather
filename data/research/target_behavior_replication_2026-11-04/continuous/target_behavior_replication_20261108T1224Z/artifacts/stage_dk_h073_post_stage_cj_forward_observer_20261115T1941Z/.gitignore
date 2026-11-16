@@ -1,0 +1,13 @@
+# Runtime streams remain local evidence; reviewed summaries/manifests are tracked.
+raw/
+logs/
+ACTIVITY_WINDOWS.jsonl
+BOOK_SNAPSHOTS.jsonl
+BOOK_SNAPSHOT_ATTEMPTS.jsonl
+LATEST_UNIVERSE.json
+UNIVERSE_SNAPSHOTS.jsonl
+OBSERVER_EVENTS.jsonl
+OBSERVER_STATE.json
+OBSERVER_PID
+LAUNCHD_LABEL
+LAUNCHED_UTC

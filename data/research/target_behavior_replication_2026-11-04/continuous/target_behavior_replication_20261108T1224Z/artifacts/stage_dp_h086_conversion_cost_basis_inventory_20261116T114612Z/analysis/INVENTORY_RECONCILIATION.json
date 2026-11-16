@@ -1,0 +1,888 @@
+{
+  "events": 176,
+  "matches": 176,
+  "mismatches": 0,
+  "missing_events": 0,
+  "rows": [
+    {
+      "event": "highest-temperature-in-amsterdam-on-november-11-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-amsterdam-on-november-12-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-amsterdam-on-november-13-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-amsterdam-on-november-14-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-ankara-on-november-11-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-ankara-on-november-12-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-ankara-on-november-13-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-ankara-on-november-14-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-atlanta-on-november-11-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-atlanta-on-november-12-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-atlanta-on-november-13-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-austin-on-november-11-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-austin-on-november-12-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-austin-on-november-13-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-beijing-on-november-11-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-beijing-on-november-12-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-beijing-on-november-13-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-buenos-aires-on-november-11-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-buenos-aires-on-november-12-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-buenos-aires-on-november-13-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-busan-on-november-11-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-busan-on-november-12-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-busan-on-november-13-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-busan-on-november-14-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-cape-town-on-november-11-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-cape-town-on-november-12-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-cape-town-on-november-13-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-chengdu-on-november-11-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-chengdu-on-november-12-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-chengdu-on-november-13-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-chengdu-on-november-14-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-chicago-on-november-11-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-chicago-on-november-12-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-chicago-on-november-13-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-chongqing-on-november-11-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-chongqing-on-november-12-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-chongqing-on-november-13-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-chongqing-on-november-14-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-dallas-on-november-11-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-dallas-on-november-12-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-dallas-on-november-13-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-denver-on-november-11-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-denver-on-november-12-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-denver-on-november-13-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-guangzhou-on-november-11-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-guangzhou-on-november-12-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-guangzhou-on-november-13-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-helsinki-on-november-12-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-helsinki-on-november-13-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-helsinki-on-november-14-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-hong-kong-on-november-11-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-hong-kong-on-november-12-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-hong-kong-on-november-13-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-hong-kong-on-november-14-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-houston-on-november-11-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-houston-on-november-12-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-houston-on-november-13-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-istanbul-on-november-11-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-istanbul-on-november-12-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-istanbul-on-november-13-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-jeddah-on-november-11-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-jeddah-on-november-12-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-jeddah-on-november-13-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-jeddah-on-november-14-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-karachi-on-november-11-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-karachi-on-november-12-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-karachi-on-november-13-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-karachi-on-november-14-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-kuala-lumpur-on-november-11-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-kuala-lumpur-on-november-12-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-kuala-lumpur-on-november-13-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-kuala-lumpur-on-november-14-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-london-on-november-11-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-london-on-november-12-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-london-on-november-13-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-los-angeles-on-november-11-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-los-angeles-on-november-12-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-los-angeles-on-november-13-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-lucknow-on-november-11-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-lucknow-on-november-12-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-lucknow-on-november-13-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-lucknow-on-november-14-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-madrid-on-november-12-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-madrid-on-november-13-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-manila-on-november-10-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-manila-on-november-11-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-manila-on-november-12-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-manila-on-november-13-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-manila-on-november-14-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-mexico-city-on-november-11-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-mexico-city-on-november-12-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-mexico-city-on-november-13-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-miami-on-november-11-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-miami-on-november-12-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-miami-on-november-13-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-milan-on-november-11-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-milan-on-november-12-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-milan-on-november-13-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-milan-on-november-14-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-moscow-on-november-11-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-moscow-on-november-12-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-moscow-on-november-13-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-munich-on-november-11-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-munich-on-november-12-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-munich-on-november-13-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-munich-on-november-14-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-nyc-on-november-11-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-nyc-on-november-12-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-nyc-on-november-13-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-panama-city-on-november-11-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-panama-city-on-november-12-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-panama-city-on-november-13-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-paris-on-november-12-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-paris-on-november-13-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-qingdao-on-november-11-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-qingdao-on-november-12-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-qingdao-on-november-13-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-san-francisco-on-november-11-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-san-francisco-on-november-12-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-san-francisco-on-november-13-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-sao-paulo-on-november-11-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-sao-paulo-on-november-12-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-sao-paulo-on-november-13-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-seattle-on-november-11-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-seattle-on-november-12-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-seattle-on-november-13-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-seoul-on-november-11-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-seoul-on-november-12-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-seoul-on-november-13-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-seoul-on-november-14-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-shanghai-on-november-11-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-shanghai-on-november-12-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-shanghai-on-november-13-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-shanghai-on-november-14-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-shenzhen-on-november-11-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-shenzhen-on-november-12-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-shenzhen-on-november-13-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-singapore-on-november-11-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-singapore-on-november-12-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-singapore-on-november-13-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-singapore-on-november-14-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-taipei-on-november-11-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-taipei-on-november-12-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-taipei-on-november-13-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-tel-aviv-on-november-11-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-tel-aviv-on-november-12-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-tel-aviv-on-november-13-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-tel-aviv-on-november-14-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-tokyo-on-november-12-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-tokyo-on-november-13-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-toronto-on-november-11-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-toronto-on-november-12-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-toronto-on-november-13-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-warsaw-on-november-11-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-warsaw-on-november-12-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-warsaw-on-november-13-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-warsaw-on-november-14-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-wellington-on-november-11-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-wellington-on-november-12-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-wellington-on-november-13-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-wellington-on-november-14-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-wuhan-on-november-11-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-wuhan-on-november-12-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "highest-temperature-in-wuhan-on-november-13-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "lowest-temperature-in-beijing-on-november-11-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "lowest-temperature-in-hong-kong-on-november-11-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "lowest-temperature-in-hong-kong-on-november-12-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "lowest-temperature-in-hong-kong-on-november-13-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "lowest-temperature-in-hong-kong-on-november-14-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "lowest-temperature-in-london-on-november-11-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "lowest-temperature-in-miami-on-november-12-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "lowest-temperature-in-nyc-on-november-12-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "lowest-temperature-in-seoul-on-november-12-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "lowest-temperature-in-shanghai-on-november-11-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "lowest-temperature-in-tokyo-on-november-12-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    },
+    {
+      "event": "lowest-temperature-in-tokyo-on-november-13-2026",
+      "mismatches": [],
+      "status": "MATCH"
+    }
+  ]
+}

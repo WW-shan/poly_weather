@@ -1,0 +1,115 @@
+{
+  "aggregate_raw_rows": 7542,
+  "aggregate_rows_in_coverage": 7542,
+  "aggregate_unique_anchor_rows": 7541,
+  "aggregate_unique_rows": 7541,
+  "anchor_key_multiset_equal": true,
+  "anchor_keys_only_aggregate": 0,
+  "anchor_keys_only_new": 0,
+  "anchor_keys_without_pair": 0,
+  "anchor_keys_without_pair_aggregate": 0,
+  "anchor_keys_without_pair_new": 0,
+  "coverage_end_ts": 1794236700,
+  "coverage_start_ts": 1794150300,
+  "exact_byte_identity": false,
+  "exact_unique_rows_only_aggregate": 2,
+  "exact_unique_rows_only_new": 3,
+  "live_account_orders_signed": 0,
+  "material_field_difference_count": 1,
+  "material_field_differences": [
+    {
+      "asset": "",
+      "conditionId": "0x24615e602e0ad85d78e42cecc4d8279c5cb31e1812565cfafccc1fb517b5b9b8",
+      "differences": {
+        "eventSlug": [
+          "",
+          "highest-temperature-in-austin-on-november-8-2026"
+        ],
+        "outcome": [
+          "Yes",
+          ""
+        ]
+      },
+      "material": false,
+      "material_fields": [],
+      "review_required": true,
+      "side": "",
+      "size": 5.0,
+      "timestamp": 1794155854,
+      "transactionHash": "0xa3d6cfdf8f1c59797761cd5e3085f21be3d85eafa8cc9bbe76e25cabac91dd5b",
+      "type": "MERGE",
+      "usdcSize": 5.0
+    }
+  ],
+  "missing_window_files": [],
+  "new_duplicate_extra_rows": 2,
+  "new_raw_rows": 7543,
+  "new_union_rows": 7543,
+  "new_union_unique_rows": 7541,
+  "new_unique_anchor_rows": 7541,
+  "only_aggregate_rows_not_in_union": 0,
+  "only_new_rows_not_in_aggregate": 0,
+  "orders_submitted": 0,
+  "paired_field_difference_count": 2,
+  "paired_field_differences": [
+    {
+      "asset": "",
+      "conditionId": "0x4c21d438f021731f16743161d467583d6e254c0870dc8a1c7a3e68743f17a200",
+      "differences": {
+        "eventSlug": [
+          "",
+          "highest-temperature-in-cape-town-on-november-9-2026"
+        ],
+        "slug": [
+          "",
+          "highest-temperature-in-cape-town-on-november-9-2026"
+        ],
+        "title": [
+          "",
+          "Highest temperature in Cape Town on November 9?"
+        ]
+      },
+      "material": false,
+      "material_fields": [],
+      "review_required": false,
+      "side": "",
+      "size": 10.0,
+      "timestamp": 1794190378,
+      "transactionHash": "0x148f1807935e304404053e84693cc4b08add373a828293d7b864fc2091658b67",
+      "type": "CONVERSION",
+      "usdcSize": 10.0
+    },
+    {
+      "asset": "",
+      "conditionId": "0x24615e602e0ad85d78e42cecc4d8279c5cb31e1812565cfafccc1fb517b5b9b8",
+      "differences": {
+        "eventSlug": [
+          "",
+          "highest-temperature-in-austin-on-november-8-2026"
+        ],
+        "outcome": [
+          "Yes",
+          ""
+        ]
+      },
+      "material": false,
+      "material_fields": [],
+      "review_required": true,
+      "side": "",
+      "size": 5.0,
+      "timestamp": 1794155854,
+      "transactionHash": "0xa3d6cfdf8f1c59797761cd5e3085f21be3d85eafa8cc9bbe76e25cabac91dd5b",
+      "type": "MERGE",
+      "usdcSize": 5.0
+    }
+  ],
+  "pnl_used": false,
+  "raw_rows_only_aggregate": 2,
+  "raw_rows_only_new": 3,
+  "review_field_difference_count": 2,
+  "schema": "poly_weather.stage_cj_revalidation_union_audit.v2",
+  "semantic_anchor_complete": true,
+  "settlement_outcome_used": false,
+  "status": "SEMANTIC_MATCH_WITH_REVIEW_FIELDS",
+  "windows": 26
+}
