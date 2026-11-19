@@ -1,0 +1,277 @@
+{
+  "filters": {
+    "max_entry_price": null,
+    "min_entry_price": 0.97,
+    "outcomes": [
+      "no"
+    ],
+    "weather_only": false
+  },
+  "kind": "wallet_copy_replay",
+  "market_condition_count": 5037,
+  "results": [
+    {
+      "buy_fills": 2454,
+      "buy_notional": 323039.5079590055,
+      "completed_exits": 0,
+      "copy_fraction": 1.0,
+      "entry_delay": 0.0,
+      "entry_slippage": 0.0,
+      "exit_delay": 0.0,
+      "exit_details_sample": [],
+      "exit_slippage": 0.0,
+      "fee_bps": 0.0,
+      "fees": 0.0,
+      "losing_exits": 0,
+      "max_stake": null,
+      "net_pnl": 4079.3065249945503,
+      "net_pnl_lower": 4079.3065249945503,
+      "net_pnl_upper": 4780.3165249945505,
+      "open_shares_at_end": 330653.6644629983,
+      "peak_capital": 323039.5079590055,
+      "peak_inventory_cost": 323039.50795900554,
+      "realized_pnl": 0.0,
+      "residual_shares": 701.01,
+      "return_on_buy_notional": 0.01262788737751614,
+      "sell_fills": 0,
+      "sell_notional": 0.0,
+      "settled_shares": 329952.6544630001,
+      "settlement_payout": 327118.81448400003,
+      "signal_buys": 2454,
+      "signal_sells": 7263,
+      "skipped_sells": 0,
+      "strategy": "hold",
+      "unresolved_cost": 681.74749,
+      "unresolved_positions": [
+        {
+          "asset": "15499821203069028612012734153562972099919450665511794667975131386930677222002",
+          "cost": 9.76218,
+          "shares": 10.0
+        },
+        {
+          "asset": "77478796316234450489285374027442627526295185322679763162804515247458519810792",
+          "cost": 575.28242,
+          "shares": 592.0
+        },
+        {
+          "asset": "79964290257193134903798169951085648991475421782614338336341811906813803021325",
+          "cost": 96.70289,
+          "shares": 99.01
+        }
+      ],
+      "unresolved_shares": 701.01,
+      "winning_exits": 0
+    },
+    {
+      "buy_fills": 2454,
+      "buy_notional": 323370.1616234691,
+      "completed_exits": 0,
+      "copy_fraction": 1.0,
+      "entry_delay": 0.0,
+      "entry_slippage": 0.001,
+      "exit_delay": 0.0,
+      "exit_details_sample": [],
+      "exit_slippage": 0.001,
+      "fee_bps": 0.0,
+      "fees": 0.0,
+      "losing_exits": 0,
+      "max_stake": null,
+      "net_pnl": 3748.652860530943,
+      "net_pnl_lower": 3748.652860530943,
+      "net_pnl_upper": 4449.662860530943,
+      "open_shares_at_end": 330653.6644629983,
+      "peak_capital": 323370.1616234691,
+      "peak_inventory_cost": 323370.1616234691,
+      "realized_pnl": 0.0,
+      "residual_shares": 701.01,
+      "return_on_buy_notional": 0.011592451331041049,
+      "sell_fills": 0,
+      "sell_notional": 0.0,
+      "settled_shares": 329952.6544630001,
+      "settlement_payout": 327118.81448400003,
+      "signal_buys": 2454,
+      "signal_sells": 7263,
+      "skipped_sells": 0,
+      "strategy": "hold",
+      "unresolved_cost": 682.4485000000001,
+      "unresolved_positions": [
+        {
+          "asset": "15499821203069028612012734153562972099919450665511794667975131386930677222002",
+          "cost": 9.77218,
+          "shares": 10.0
+        },
+        {
+          "asset": "77478796316234450489285374027442627526295185322679763162804515247458519810792",
+          "cost": 575.87442,
+          "shares": 592.0
+        },
+        {
+          "asset": "79964290257193134903798169951085648991475421782614338336341811906813803021325",
+          "cost": 96.8019,
+          "shares": 99.01
+        }
+      ],
+      "unresolved_shares": 701.01,
+      "winning_exits": 0
+    },
+    {
+      "buy_fills": 2454,
+      "buy_notional": 324692.7762813137,
+      "completed_exits": 0,
+      "copy_fraction": 1.0,
+      "entry_delay": 0.0,
+      "entry_slippage": 0.005,
+      "exit_delay": 0.0,
+      "exit_details_sample": [],
+      "exit_slippage": 0.005,
+      "fee_bps": 0.0,
+      "fees": 0.0,
+      "losing_exits": 0,
+      "max_stake": null,
+      "net_pnl": 2426.0382026863517,
+      "net_pnl_lower": 2426.0382026863517,
+      "net_pnl_upper": 3127.048202686352,
+      "open_shares_at_end": 330653.6644629983,
+      "peak_capital": 324692.7762813137,
+      "peak_inventory_cost": 324692.7762813137,
+      "realized_pnl": 0.0,
+      "residual_shares": 701.01,
+      "return_on_buy_notional": 0.007471796048164722,
+      "sell_fills": 0,
+      "sell_notional": 0.0,
+      "settled_shares": 329952.6544630001,
+      "settlement_payout": 327118.81448400003,
+      "signal_buys": 2454,
+      "signal_sells": 7263,
+      "skipped_sells": 0,
+      "strategy": "hold",
+      "unresolved_cost": 685.25254,
+      "unresolved_positions": [
+        {
+          "asset": "15499821203069028612012734153562972099919450665511794667975131386930677222002",
+          "cost": 9.81218,
+          "shares": 10.0
+        },
+        {
+          "asset": "77478796316234450489285374027442627526295185322679763162804515247458519810792",
+          "cost": 578.2424199999999,
+          "shares": 592.0
+        },
+        {
+          "asset": "79964290257193134903798169951085648991475421782614338336341811906813803021325",
+          "cost": 97.19794,
+          "shares": 99.01
+        }
+      ],
+      "unresolved_shares": 701.01,
+      "winning_exits": 0
+    },
+    {
+      "buy_fills": 2454,
+      "buy_notional": 326345.336713633,
+      "completed_exits": 0,
+      "copy_fraction": 1.0,
+      "entry_delay": 0.0,
+      "entry_slippage": 0.01,
+      "exit_delay": 0.0,
+      "exit_details_sample": [],
+      "exit_slippage": 0.01,
+      "fee_bps": 0.0,
+      "fees": 0.0,
+      "losing_exits": 0,
+      "max_stake": null,
+      "net_pnl": 773.4777703670552,
+      "net_pnl_lower": 773.4777703670552,
+      "net_pnl_upper": 1474.4877703670552,
+      "open_shares_at_end": 330653.6644629983,
+      "peak_capital": 326345.336713633,
+      "peak_inventory_cost": 326345.336713633,
+      "realized_pnl": 0.0,
+      "residual_shares": 701.01,
+      "return_on_buy_notional": 0.0023701204930830053,
+      "sell_fills": 0,
+      "sell_notional": 0.0,
+      "settled_shares": 329952.6544630001,
+      "settlement_payout": 327118.81448400003,
+      "signal_buys": 2454,
+      "signal_sells": 7263,
+      "skipped_sells": 0,
+      "strategy": "hold",
+      "unresolved_cost": 688.7575899999999,
+      "unresolved_positions": [
+        {
+          "asset": "15499821203069028612012734153562972099919450665511794667975131386930677222002",
+          "cost": 9.86218,
+          "shares": 10.0
+        },
+        {
+          "asset": "77478796316234450489285374027442627526295185322679763162804515247458519810792",
+          "cost": 581.20242,
+          "shares": 592.0
+        },
+        {
+          "asset": "79964290257193134903798169951085648991475421782614338336341811906813803021325",
+          "cost": 97.69299000000001,
+          "shares": 99.01
+        }
+      ],
+      "unresolved_shares": 701.01,
+      "winning_exits": 0
+    },
+    {
+      "buy_fills": 2454,
+      "buy_notional": 329439.2419294593,
+      "completed_exits": 0,
+      "copy_fraction": 1.0,
+      "entry_delay": 0.0,
+      "entry_slippage": 0.02,
+      "exit_delay": 0.0,
+      "exit_details_sample": [],
+      "exit_slippage": 0.02,
+      "fee_bps": 0.0,
+      "fees": 0.0,
+      "losing_exits": 0,
+      "max_stake": null,
+      "net_pnl": -2320.427445459296,
+      "net_pnl_lower": -2320.427445459296,
+      "net_pnl_upper": -1619.417445459296,
+      "open_shares_at_end": 330653.6644629983,
+      "peak_capital": 329439.2419294593,
+      "peak_inventory_cost": 329439.2419294594,
+      "realized_pnl": 0.0,
+      "residual_shares": 701.01,
+      "return_on_buy_notional": -0.007043567220070747,
+      "sell_fills": 0,
+      "sell_notional": 0.0,
+      "settled_shares": 329952.6544630001,
+      "settlement_payout": 327118.81448400003,
+      "signal_buys": 2454,
+      "signal_sells": 7263,
+      "skipped_sells": 0,
+      "strategy": "hold",
+      "unresolved_cost": 695.76769,
+      "unresolved_positions": [
+        {
+          "asset": "15499821203069028612012734153562972099919450665511794667975131386930677222002",
+          "cost": 9.96218,
+          "shares": 10.0
+        },
+        {
+          "asset": "77478796316234450489285374027442627526295185322679763162804515247458519810792",
+          "cost": 587.12242,
+          "shares": 592.0
+        },
+        {
+          "asset": "79964290257193134903798169951085648991475421782614338336341811906813803021325",
+          "cost": 98.68309,
+          "shares": 99.01
+        }
+      ],
+      "unresolved_shares": 701.01,
+      "winning_exits": 0
+    }
+  ],
+  "scenario_count": 5,
+  "schema_version": 1,
+  "trade_count": 9717
+}

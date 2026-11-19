@@ -1,0 +1,56 @@
+{
+  "activity": {
+    "complete": true,
+    "pages": 26,
+    "proof": "cursor_exhausted",
+    "row_count": 12724,
+    "sha256": "7a1d64c3ad77343724bc4b2701138a002f8321945ea4d924a9b2f898328f38be"
+  },
+  "controller_wallet": "0xb9eac8fb6c5f6dbf0ccff8b7fe6dcea625b8bb74",
+  "controls": {
+    "credentials_read": 0,
+    "live_account_orders_signed": 0,
+    "orders_submitted": 0,
+    "read_only_public_data": true
+  },
+  "generated_at_utc": "2026-11-19T15:45:58Z",
+  "kind": "wallet_source_audit",
+  "limitations": [
+    "public print tapes do not expose maker/taker role, hidden queue, or full L2 depth",
+    "start/end filters on the v2 trades feed were observed to be ignored; windows were collected by descending cursor scans and client-side filtering",
+    "target attribution is public fill data, not wallet-signed order intent"
+  ],
+  "markets": {
+    "complete": true,
+    "condition_count": 5037,
+    "failed_count": 0,
+    "sha256": "462a349a75ad46da9c8550fb0d5d49dcc520a5a8d1f4acbfa12add4cdda269cc"
+  },
+  "profile": "https://polymarket.com/@hightemptation",
+  "proxy_wallet": "0x6011655c4afb76f36dd1b08a137a1ba73466b31e",
+  "public_prints_no_le95_w300": {
+    "complete": true,
+    "condition_count": 1483,
+    "failed_count": 0,
+    "row_count": 32707,
+    "sha256": "8b9213d55fda61cb958e4cb68807acb149308ef3562bd5e60e398fc5c1bad411"
+  },
+  "resolution_times": {
+    "condition_count": 5037,
+    "resolved": 5032,
+    "sha256": "50c58d73a88021399ffca94edfcab5d7cde13eb5e542d3256405ddb9a808d60b",
+    "unresolved": 5,
+    "unresolved_conditions": [
+      "0x386b87c7f5deccfd5393e4b60f9672528a72d30657c695dd3e47e6ce42a43d5f",
+      "0x3af2cee334074d919b9ba2aee58ecd3d3d8e0cd1794c6576c0b7fb70364cabfa",
+      "0x4a78b027a3e6eda67612092fc4bd8a2ec8ee61b90fe0cbb78a3ec75fdbd72e27",
+      "0x9a9353a73d214791f122dde63e7749c44985eab9c12f2d6914ae35866770e329",
+      "0xcc3b64233f4c4bb2ecbc4e725045c9fbb9d247956b2a1912a568d8c9ea8a8e9c"
+    ]
+  },
+  "schema_version": 1,
+  "scope": {
+    "end": "2026-11-19T12:28:40Z",
+    "start": "2026-03-05T03:24:47Z"
+  }
+}

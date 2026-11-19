@@ -1,0 +1,23 @@
+{
+ "complete": true,
+ "data_path": "activity.jsonl",
+ "data_sha256": "7a1d64c3ad77343724bc4b2701138a002f8321945ea4d924a9b2f898328f38be",
+ "end": 1795131000,
+ "errors": [],
+ "exact_duplicate_count": 0,
+ "kind": "wallet_activity_cursor",
+ "newest_ts": 1795091320,
+ "next_cursor": "eyJkYXRhIjp7InR5cGUiOiJhY3Rpdml0eSIsInBhcmFtcyI6eyJsIjo1MDAsInRzIjoxNzc5NzIyMTM2LCJzcSI6Ijg3NDE4NTMwMDAxMzAyMDA5MCIsImQiOjEyNTAwfX0sInNpZyI6Ijg0ZWMxMWRhODIwYjlmOGVjMTI5YjdkOWE3MzMyYmNjIn0",
+ "next_offset_proof": "cursor_exhausted",
+ "oldest_ts": 1772681087,
+ "page_limit": 500,
+ "pages_fetched": 26,
+ "published": true,
+ "row_count": 12724,
+ "rows_fetched": 12724,
+ "rows_outside_start": 0,
+ "schema_version": 1,
+ "start": 1772323200,
+ "unique_row_count": 12724,
+ "user": "0x6011655c4afb76f36dd1b08a137a1ba73466b31e"
+}

@@ -1,0 +1,1942 @@
+{
+  "capacity_ladder": [
+    {
+      "buy_notional": 50385.20139114563,
+      "completed_exits": 5230,
+      "max_stake_per_signal": 10,
+      "net_pnl": 3542.001389984131,
+      "peak_inventory_cost": 196.9022558159994,
+      "return_on_buy_notional": 0.0702984466110833,
+      "slippage_each_side": 0.005
+    },
+    {
+      "buy_notional": 217229.80901500717,
+      "completed_exits": 5589,
+      "max_stake_per_signal": 50,
+      "net_pnl": 14434.227785073555,
+      "peak_inventory_cost": 596.760723071332,
+      "return_on_buy_notional": 0.0664468097197304,
+      "slippage_each_side": 0.005
+    },
+    {
+      "buy_notional": 376532.3384038586,
+      "completed_exits": 5916,
+      "max_stake_per_signal": 100,
+      "net_pnl": 24906.300971093413,
+      "peak_inventory_cost": 1032.294572761055,
+      "return_on_buy_notional": 0.06614651234651611,
+      "slippage_each_side": 0.005
+    },
+    {
+      "buy_notional": 706190.3426499774,
+      "completed_exits": 6471,
+      "max_stake_per_signal": 250,
+      "net_pnl": 46429.427027482554,
+      "peak_inventory_cost": 1959.1159448890967,
+      "return_on_buy_notional": 0.065746335263176,
+      "slippage_each_side": 0.005
+    },
+    {
+      "buy_notional": 1153771.7554975154,
+      "completed_exits": 7128,
+      "max_stake_per_signal": 1000,
+      "net_pnl": 80509.94821180128,
+      "peak_inventory_cost": 5215.747567656861,
+      "return_on_buy_notional": 0.06977978775107453,
+      "slippage_each_side": 0.005
+    }
+  ],
+  "kind": "wallet_backtest_summary",
+  "profile": "https://polymarket.com/@hightemptation",
+  "scenarios": [
+    {
+      "buy_fills": 5271,
+      "buy_notional": 1236402.6222189881,
+      "completed_exits": 7263,
+      "entry_delay": 0.0,
+      "entry_slippage": 0.0,
+      "exit_delay": 0.0,
+      "filters": {
+        "max_entry_price": null,
+        "min_entry_price": null,
+        "outcomes": null,
+        "weather_only": false
+      },
+      "max_stake": null,
+      "net_pnl_lower": 100094.10621100191,
+      "net_pnl_upper": 100094.10621100191,
+      "peak_inventory_cost": 8114.75896119908,
+      "return_on_buy_notional": 0.0809559155021539,
+      "sell_fills": 7263,
+      "sell_notional": 1336390.7043679894,
+      "skipped_sells": 0,
+      "strategy": "follow",
+      "unresolved_shares": 0.0,
+      "variant": "base"
+    },
+    {
+      "buy_fills": 5271,
+      "buy_notional": 1237763.151997067,
+      "completed_exits": 7263,
+      "entry_delay": 0.0,
+      "entry_slippage": 0.001,
+      "exit_delay": 0.0,
+      "filters": {
+        "max_entry_price": null,
+        "min_entry_price": null,
+        "outcomes": null,
+        "weather_only": false
+      },
+      "max_stake": null,
+      "net_pnl_lower": 97379.73388948849,
+      "net_pnl_upper": 97379.73388948849,
+      "peak_inventory_cost": 8126.030870221078,
+      "return_on_buy_notional": 0.0786739641848049,
+      "sell_fills": 7263,
+      "sell_notional": 1335036.861824516,
+      "skipped_sells": 0,
+      "strategy": "follow",
+      "unresolved_shares": 0.0,
+      "variant": "base"
+    },
+    {
+      "buy_fills": 5271,
+      "buy_notional": 1243205.271109243,
+      "completed_exits": 7263,
+      "entry_delay": 0.0,
+      "entry_slippage": 0.005,
+      "exit_delay": 0.0,
+      "filters": {
+        "max_entry_price": null,
+        "min_entry_price": null,
+        "outcomes": null,
+        "weather_only": false
+      },
+      "max_stake": null,
+      "net_pnl_lower": 86525.07618344018,
+      "net_pnl_upper": 86525.07618344018,
+      "peak_inventory_cost": 8171.118506309076,
+      "return_on_buy_notional": 0.06959838265987939,
+      "sell_fills": 7263,
+      "sell_notional": 1329624.3232306843,
+      "skipped_sells": 0,
+      "strategy": "follow",
+      "unresolved_shares": 0.0,
+      "variant": "base"
+    },
+    {
+      "buy_fills": 5271,
+      "buy_notional": 1250007.2121094512,
+      "completed_exits": 7263,
+      "entry_delay": 0.0,
+      "entry_slippage": 0.01,
+      "exit_delay": 0.0,
+      "filters": {
+        "max_entry_price": null,
+        "min_entry_price": null,
+        "outcomes": null,
+        "weather_only": false
+      },
+      "max_stake": null,
+      "net_pnl_lower": 72960.64742588042,
+      "net_pnl_upper": 72960.64742588042,
+      "peak_inventory_cost": 8227.475961419077,
+      "return_on_buy_notional": 0.05836818117453546,
+      "sell_fills": 7263,
+      "sell_notional": 1322861.835473312,
+      "skipped_sells": 0,
+      "strategy": "follow",
+      "unresolved_shares": 0.0,
+      "variant": "base"
+    },
+    {
+      "buy_fills": 5271,
+      "buy_notional": 1263399.7519711033,
+      "completed_exits": 7263,
+      "entry_delay": 0.0,
+      "entry_slippage": 0.02,
+      "exit_delay": 0.0,
+      "filters": {
+        "max_entry_price": null,
+        "min_entry_price": null,
+        "outcomes": null,
+        "weather_only": false
+      },
+      "max_stake": null,
+      "net_pnl_lower": 46048.16063956027,
+      "net_pnl_upper": 46048.16063956027,
+      "peak_inventory_cost": 8335.740207876475,
+      "return_on_buy_notional": 0.036447815165166736,
+      "sell_fills": 7263,
+      "sell_notional": 1309341.8885486485,
+      "skipped_sells": 0,
+      "strategy": "follow",
+      "unresolved_shares": 0.0,
+      "variant": "base"
+    },
+    {
+      "buy_fills": 5271,
+      "buy_notional": 1236402.6222189881,
+      "completed_exits": 0,
+      "entry_delay": 0.0,
+      "entry_slippage": 0.0,
+      "exit_delay": 0.0,
+      "filters": {
+        "max_entry_price": null,
+        "min_entry_price": null,
+        "outcomes": null,
+        "weather_only": false
+      },
+      "max_stake": null,
+      "net_pnl_lower": 105384.57335701352,
+      "net_pnl_upper": 106494.94335701352,
+      "peak_inventory_cost": 1236402.6222189884,
+      "return_on_buy_notional": 0.08523483488564464,
+      "sell_fills": 0,
+      "sell_notional": 0.0,
+      "skipped_sells": 0,
+      "strategy": "hold",
+      "unresolved_shares": 1110.3700000000001,
+      "variant": "base"
+    },
+    {
+      "buy_fills": 5271,
+      "buy_notional": 1237763.151997067,
+      "completed_exits": 0,
+      "entry_delay": 0.0,
+      "entry_slippage": 0.001,
+      "exit_delay": 0.0,
+      "filters": {
+        "max_entry_price": null,
+        "min_entry_price": null,
+        "outcomes": null,
+        "weather_only": false
+      },
+      "max_stake": null,
+      "net_pnl_lower": 104024.04357893462,
+      "net_pnl_upper": 105134.41357893462,
+      "peak_inventory_cost": 1237763.1519970666,
+      "return_on_buy_notional": 0.08404196183340665,
+      "sell_fills": 0,
+      "sell_notional": 0.0,
+      "skipped_sells": 0,
+      "strategy": "hold",
+      "unresolved_shares": 1110.3700000000001,
+      "variant": "base"
+    },
+    {
+      "buy_fills": 5271,
+      "buy_notional": 1243205.271109243,
+      "completed_exits": 0,
+      "entry_delay": 0.0,
+      "entry_slippage": 0.005,
+      "exit_delay": 0.0,
+      "filters": {
+        "max_entry_price": null,
+        "min_entry_price": null,
+        "outcomes": null,
+        "weather_only": false
+      },
+      "max_stake": null,
+      "net_pnl_lower": 98581.92446675873,
+      "net_pnl_upper": 99692.29446675873,
+      "peak_inventory_cost": 1243205.2711092422,
+      "return_on_buy_notional": 0.07929657857611846,
+      "sell_fills": 0,
+      "sell_notional": 0.0,
+      "skipped_sells": 0,
+      "strategy": "hold",
+      "unresolved_shares": 1110.3700000000001,
+      "variant": "base"
+    },
+    {
+      "buy_fills": 5271,
+      "buy_notional": 1250007.2121094512,
+      "completed_exits": 0,
+      "entry_delay": 0.0,
+      "entry_slippage": 0.01,
+      "exit_delay": 0.0,
+      "filters": {
+        "max_entry_price": null,
+        "min_entry_price": null,
+        "outcomes": null,
+        "weather_only": false
+      },
+      "max_stake": null,
+      "net_pnl_lower": 91779.98346655047,
+      "net_pnl_upper": 92890.35346655047,
+      "peak_inventory_cost": 1250007.2121094516,
+      "return_on_buy_notional": 0.07342356314222144,
+      "sell_fills": 0,
+      "sell_notional": 0.0,
+      "skipped_sells": 0,
+      "strategy": "hold",
+      "unresolved_shares": 1110.3700000000001,
+      "variant": "base"
+    },
+    {
+      "buy_fills": 5271,
+      "buy_notional": 1263399.7519711033,
+      "completed_exits": 0,
+      "entry_delay": 0.0,
+      "entry_slippage": 0.02,
+      "exit_delay": 0.0,
+      "filters": {
+        "max_entry_price": null,
+        "min_entry_price": null,
+        "outcomes": null,
+        "weather_only": false
+      },
+      "max_stake": null,
+      "net_pnl_lower": 78387.4436048984,
+      "net_pnl_upper": 79497.8136048984,
+      "peak_inventory_cost": 1263399.751971103,
+      "return_on_buy_notional": 0.0620448464412009,
+      "sell_fills": 0,
+      "sell_notional": 0.0,
+      "skipped_sells": 0,
+      "strategy": "hold",
+      "unresolved_shares": 1110.3700000000001,
+      "variant": "base"
+    },
+    {
+      "buy_fills": 5271,
+      "buy_notional": 50385.20139114563,
+      "completed_exits": 5230,
+      "entry_delay": 0.0,
+      "entry_slippage": 0.005,
+      "exit_delay": 0.0,
+      "filters": {
+        "max_entry_price": null,
+        "min_entry_price": null,
+        "outcomes": null,
+        "weather_only": false
+      },
+      "max_stake": 10.0,
+      "net_pnl_lower": 3542.001389984131,
+      "net_pnl_upper": 3542.001389984131,
+      "peak_inventory_cost": 196.9022558159994,
+      "return_on_buy_notional": 0.0702984466110833,
+      "sell_fills": 5230,
+      "sell_notional": 53831.514251130226,
+      "skipped_sells": 2033,
+      "strategy": "follow",
+      "unresolved_shares": 0.0,
+      "variant": "cap10"
+    },
+    {
+      "buy_fills": 5271,
+      "buy_notional": 376532.3384038586,
+      "completed_exits": 5916,
+      "entry_delay": 0.0,
+      "entry_slippage": 0.005,
+      "exit_delay": 0.0,
+      "filters": {
+        "max_entry_price": null,
+        "min_entry_price": null,
+        "outcomes": null,
+        "weather_only": false
+      },
+      "max_stake": 100.0,
+      "net_pnl_lower": 24906.300971093413,
+      "net_pnl_upper": 24906.300971093413,
+      "peak_inventory_cost": 1032.294572761055,
+      "return_on_buy_notional": 0.06614651234651611,
+      "sell_fills": 5916,
+      "sell_notional": 401341.93532295007,
+      "skipped_sells": 1347,
+      "strategy": "follow",
+      "unresolved_shares": 0.0,
+      "variant": "cap100"
+    },
+    {
+      "buy_fills": 5271,
+      "buy_notional": 1153771.7554975154,
+      "completed_exits": 7128,
+      "entry_delay": 0.0,
+      "entry_slippage": 0.005,
+      "exit_delay": 0.0,
+      "filters": {
+        "max_entry_price": null,
+        "min_entry_price": null,
+        "outcomes": null,
+        "weather_only": false
+      },
+      "max_stake": 1000.0,
+      "net_pnl_lower": 80509.94821180128,
+      "net_pnl_upper": 80509.94821180128,
+      "peak_inventory_cost": 5215.747567656861,
+      "return_on_buy_notional": 0.06977978775107453,
+      "sell_fills": 7128,
+      "sell_notional": 1234176.8885273323,
+      "skipped_sells": 135,
+      "strategy": "follow",
+      "unresolved_shares": 0.0,
+      "variant": "cap1000"
+    },
+    {
+      "buy_fills": 5271,
+      "buy_notional": 706190.3426499774,
+      "completed_exits": 6471,
+      "entry_delay": 0.0,
+      "entry_slippage": 0.005,
+      "exit_delay": 0.0,
+      "filters": {
+        "max_entry_price": null,
+        "min_entry_price": null,
+        "outcomes": null,
+        "weather_only": false
+      },
+      "max_stake": 250.0,
+      "net_pnl_lower": 46429.427027482554,
+      "net_pnl_upper": 46429.427027482554,
+      "peak_inventory_cost": 1959.1159448890967,
+      "return_on_buy_notional": 0.065746335263176,
+      "sell_fills": 6471,
+      "sell_notional": 752522.2060674658,
+      "skipped_sells": 792,
+      "strategy": "follow",
+      "unresolved_shares": 0.0,
+      "variant": "cap250"
+    },
+    {
+      "buy_fills": 5271,
+      "buy_notional": 217229.80901500717,
+      "completed_exits": 5589,
+      "entry_delay": 0.0,
+      "entry_slippage": 0.005,
+      "exit_delay": 0.0,
+      "filters": {
+        "max_entry_price": null,
+        "min_entry_price": null,
+        "outcomes": null,
+        "weather_only": false
+      },
+      "max_stake": 50.0,
+      "net_pnl_lower": 14434.227785073555,
+      "net_pnl_upper": 14434.227785073555,
+      "peak_inventory_cost": 596.760723071332,
+      "return_on_buy_notional": 0.0664468097197304,
+      "sell_fills": 5589,
+      "sell_notional": 231568.04176708587,
+      "skipped_sells": 1674,
+      "strategy": "follow",
+      "unresolved_shares": 0.0,
+      "variant": "cap50"
+    },
+    {
+      "buy_fills": 5066,
+      "buy_notional": 1205574.3497489886,
+      "completed_exits": 6732,
+      "entry_delay": 0.0,
+      "entry_slippage": 0.0,
+      "exit_delay": 0.0,
+      "filters": {
+        "max_entry_price": null,
+        "min_entry_price": null,
+        "outcomes": [
+          "no"
+        ],
+        "weather_only": false
+      },
+      "max_stake": null,
+      "net_pnl_lower": 87609.3374260016,
+      "net_pnl_upper": 87609.3374260016,
+      "peak_inventory_cost": 7610.070798672595,
+      "return_on_buy_notional": 0.07267020689702186,
+      "sell_fills": 6732,
+      "sell_notional": 1293083.3900649939,
+      "skipped_sells": 531,
+      "strategy": "follow",
+      "unresolved_shares": 0.0,
+      "variant": "no_follow"
+    },
+    {
+      "buy_fills": 5066,
+      "buy_notional": 1206887.8499622429,
+      "completed_exits": 6732,
+      "entry_delay": 0.0,
+      "entry_slippage": 0.001,
+      "exit_delay": 0.0,
+      "filters": {
+        "max_entry_price": null,
+        "min_entry_price": null,
+        "outcomes": [
+          "no"
+        ],
+        "weather_only": false
+      },
+      "max_stake": null,
+      "net_pnl_lower": 84986.71209963688,
+      "net_pnl_upper": 84986.71209963688,
+      "peak_inventory_cost": 7619.035211190591,
+      "return_on_buy_notional": 0.07041806917046656,
+      "sell_fills": 6732,
+      "sell_notional": 1291774.2649518438,
+      "skipped_sells": 531,
+      "strategy": "follow",
+      "unresolved_shares": 0.0,
+      "variant": "no_follow"
+    },
+    {
+      "buy_fills": 5066,
+      "buy_notional": 1212141.85081514,
+      "completed_exits": 6732,
+      "entry_delay": 0.0,
+      "entry_slippage": 0.005,
+      "exit_delay": 0.0,
+      "filters": {
+        "max_entry_price": null,
+        "min_entry_price": null,
+        "outcomes": [
+          "no"
+        ],
+        "weather_only": false
+      },
+      "max_stake": null,
+      "net_pnl_lower": 74498.69085418024,
+      "net_pnl_upper": 74498.69085418024,
+      "peak_inventory_cost": 7654.892861262593,
+      "return_on_buy_notional": 0.06146037347368333,
+      "sell_fills": 6732,
+      "sell_notional": 1286540.2445593283,
+      "skipped_sells": 531,
+      "strategy": "follow",
+      "unresolved_shares": 0.0,
+      "variant": "no_follow"
+    },
+    {
+      "buy_fills": 5066,
+      "buy_notional": 1218708.6439912508,
+      "completed_exits": 6732,
+      "entry_delay": 0.0,
+      "entry_slippage": 0.01,
+      "exit_delay": 0.0,
+      "filters": {
+        "max_entry_price": null,
+        "min_entry_price": null,
+        "outcomes": [
+          "no"
+        ],
+        "weather_only": false
+      },
+      "max_stake": null,
+      "net_pnl_lower": 61390.88046236123,
+      "net_pnl_upper": 61390.88046236123,
+      "peak_inventory_cost": 7699.712833852595,
+      "return_on_buy_notional": 0.050373713819988265,
+      "sell_fills": 6732,
+      "sell_notional": 1279999.227343594,
+      "skipped_sells": 531,
+      "strategy": "follow",
+      "unresolved_shares": 0.0,
+      "variant": "no_follow"
+    },
+    {
+      "buy_fills": 5066,
+      "buy_notional": 1231631.0146947033,
+      "completed_exits": 6732,
+      "entry_delay": 0.0,
+      "entry_slippage": 0.02,
+      "exit_delay": 0.0,
+      "filters": {
+        "max_entry_price": null,
+        "min_entry_price": null,
+        "outcomes": [
+          "no"
+        ],
+        "weather_only": false
+      },
+      "max_stake": null,
+      "net_pnl_lower": 35388.10132751963,
+      "net_pnl_upper": 35388.10132751963,
+      "peak_inventory_cost": 7784.9028354658485,
+      "return_on_buy_notional": 0.028732713698584177,
+      "sell_fills": 6732,
+      "sell_notional": 1266918.8189122116,
+      "skipped_sells": 531,
+      "strategy": "follow",
+      "unresolved_shares": 0.0,
+      "variant": "no_follow"
+    },
+    {
+      "buy_fills": 3503,
+      "buy_notional": 603510.8138589988,
+      "completed_exits": 4355,
+      "entry_delay": 0.0,
+      "entry_slippage": 0.0,
+      "exit_delay": 0.0,
+      "filters": {
+        "max_entry_price": null,
+        "min_entry_price": 0.95,
+        "outcomes": [
+          "no"
+        ],
+        "weather_only": false
+      },
+      "max_stake": null,
+      "net_pnl_lower": 11359.645639736545,
+      "net_pnl_upper": 11359.645639736545,
+      "peak_inventory_cost": 4896.613378446941,
+      "return_on_buy_notional": 0.01882260496228748,
+      "sell_fills": 4355,
+      "sell_notional": 614777.4201397337,
+      "skipped_sells": 2908,
+      "strategy": "follow",
+      "unresolved_shares": 0.0,
+      "variant": "no_follow_ge95"
+    },
+    {
+      "buy_fills": 3503,
+      "buy_notional": 604133.2839717453,
+      "completed_exits": 4355,
+      "entry_delay": 0.0,
+      "entry_slippage": 0.001,
+      "exit_delay": 0.0,
+      "filters": {
+        "max_entry_price": null,
+        "min_entry_price": 0.95,
+        "outcomes": [
+          "no"
+        ],
+        "weather_only": false
+      },
+      "max_stake": null,
+      "net_pnl_lower": 10114.83476287443,
+      "net_pnl_upper": 10114.83476287443,
+      "peak_inventory_cost": 4901.688868974942,
+      "return_on_buy_notional": 0.016742720573805516,
+      "sell_fills": 4355,
+      "sell_notional": 614155.0793756179,
+      "skipped_sells": 2908,
+      "strategy": "follow",
+      "unresolved_shares": 0.0,
+      "variant": "no_follow_ge95"
+    },
+    {
+      "buy_fills": 3503,
+      "buy_notional": 606623.1644227287,
+      "completed_exits": 4355,
+      "entry_delay": 0.0,
+      "entry_slippage": 0.005,
+      "exit_delay": 0.0,
+      "filters": {
+        "max_entry_price": null,
+        "min_entry_price": 0.95,
+        "outcomes": [
+          "no"
+        ],
+        "weather_only": false
+      },
+      "max_stake": null,
+      "net_pnl_lower": 5135.591255426459,
+      "net_pnl_upper": 5135.591255426459,
+      "peak_inventory_cost": 4921.990831086941,
+      "return_on_buy_notional": 0.008465867373056156,
+      "sell_fills": 4355,
+      "sell_notional": 611665.7163191587,
+      "skipped_sells": 2908,
+      "strategy": "follow",
+      "unresolved_shares": 0.0,
+      "variant": "no_follow_ge95"
+    },
+    {
+      "buy_fills": 3503,
+      "buy_notional": 609734.8070964641,
+      "completed_exits": 4355,
+      "entry_delay": 0.0,
+      "entry_slippage": 0.01,
+      "exit_delay": 0.0,
+      "filters": {
+        "max_entry_price": null,
+        "min_entry_price": 0.95,
+        "outcomes": [
+          "no"
+        ],
+        "weather_only": false
+      },
+      "max_stake": null,
+      "net_pnl_lower": -1087.7552388834513,
+      "net_pnl_upper": -1087.7552388834513,
+      "peak_inventory_cost": 4947.366193726942,
+      "return_on_buy_notional": -0.0017839808818907745,
+      "sell_fills": 4355,
+      "sell_notional": 608554.0124985728,
+      "skipped_sells": 2908,
+      "strategy": "follow",
+      "unresolved_shares": 0.0,
+      "variant": "no_follow_ge95"
+    },
+    {
+      "buy_fills": 3503,
+      "buy_notional": 615746.8767951215,
+      "completed_exits": 4355,
+      "entry_delay": 0.0,
+      "entry_slippage": 0.02,
+      "exit_delay": 0.0,
+      "filters": {
+        "max_entry_price": null,
+        "min_entry_price": 0.95,
+        "outcomes": [
+          "no"
+        ],
+        "weather_only": false
+      },
+      "max_stake": null,
+      "net_pnl_lower": -13323.232578703593,
+      "net_pnl_upper": -13323.232578703593,
+      "peak_inventory_cost": 4993.66697877227,
+      "return_on_buy_notional": -0.021637515480466912,
+      "sell_fills": 4355,
+      "sell_notional": 602330.6048574199,
+      "skipped_sells": 2908,
+      "strategy": "follow",
+      "unresolved_shares": 0.0,
+      "variant": "no_follow_ge95"
+    },
+    {
+      "buy_fills": 2454,
+      "buy_notional": 323039.5079590055,
+      "completed_exits": 2898,
+      "entry_delay": 0.0,
+      "entry_slippage": 0.0,
+      "exit_delay": 0.0,
+      "filters": {
+        "max_entry_price": null,
+        "min_entry_price": 0.97,
+        "outcomes": [
+          "no"
+        ],
+        "weather_only": false
+      },
+      "max_stake": null,
+      "net_pnl_lower": 2885.5835067187004,
+      "net_pnl_upper": 2885.5835067187004,
+      "peak_inventory_cost": 2801.5293381128954,
+      "return_on_buy_notional": 0.008932602470051088,
+      "sell_fills": 2898,
+      "sell_notional": 325841.96357172076,
+      "skipped_sells": 4365,
+      "strategy": "follow",
+      "unresolved_shares": 0.0,
+      "variant": "no_follow_ge97"
+    },
+    {
+      "buy_fills": 2454,
+      "buy_notional": 323370.1616234691,
+      "completed_exits": 2898,
+      "entry_delay": 0.0,
+      "entry_slippage": 0.001,
+      "exit_delay": 0.0,
+      "filters": {
+        "max_entry_price": null,
+        "min_entry_price": 0.97,
+        "outcomes": [
+          "no"
+        ],
+        "weather_only": false
+      },
+      "max_stake": null,
+      "net_pnl_lower": 2224.3593156656725,
+      "net_pnl_upper": 2224.3593156656725,
+      "peak_inventory_cost": 2804.3664002838955,
+      "return_on_buy_notional": 0.00687867830630492,
+      "sell_fills": 2898,
+      "sell_notional": 325511.3930451312,
+      "skipped_sells": 4365,
+      "strategy": "follow",
+      "unresolved_shares": 0.0,
+      "variant": "no_follow_ge97"
+    },
+    {
+      "buy_fills": 2454,
+      "buy_notional": 324692.7762813137,
+      "completed_exits": 2898,
+      "entry_delay": 0.0,
+      "entry_slippage": 0.005,
+      "exit_delay": 0.0,
+      "filters": {
+        "max_entry_price": null,
+        "min_entry_price": 0.97,
+        "outcomes": [
+          "no"
+        ],
+        "weather_only": false
+      },
+      "max_stake": null,
+      "net_pnl_lower": -420.5374485462868,
+      "net_pnl_upper": -420.5374485462868,
+      "peak_inventory_cost": 2815.714648967896,
+      "return_on_buy_notional": -0.0012951857240640714,
+      "sell_fills": 2898,
+      "sell_notional": 324189.11093876476,
+      "skipped_sells": 4365,
+      "strategy": "follow",
+      "unresolved_shares": 0.0,
+      "variant": "no_follow_ge97"
+    },
+    {
+      "buy_fills": 2454,
+      "buy_notional": 326345.336713633,
+      "completed_exits": 2898,
+      "entry_delay": 0.0,
+      "entry_slippage": 0.01,
+      "exit_delay": 0.0,
+      "filters": {
+        "max_entry_price": null,
+        "min_entry_price": 0.97,
+        "outcomes": [
+          "no"
+        ],
+        "weather_only": false
+      },
+      "max_stake": null,
+      "net_pnl_lower": -3725.9505138112795,
+      "net_pnl_upper": -3725.9505138112795,
+      "peak_inventory_cost": 2829.8999598228947,
+      "return_on_buy_notional": -0.01141720164085197,
+      "sell_fills": 2898,
+      "sell_notional": 322536.258305823,
+      "skipped_sells": 4365,
+      "strategy": "follow",
+      "unresolved_shares": 0.0,
+      "variant": "no_follow_ge97"
+    },
+    {
+      "buy_fills": 2454,
+      "buy_notional": 329439.2419294593,
+      "completed_exits": 2898,
+      "entry_delay": 0.0,
+      "entry_slippage": 0.02,
+      "exit_delay": 0.0,
+      "filters": {
+        "max_entry_price": null,
+        "min_entry_price": 0.97,
+        "outcomes": [
+          "no"
+        ],
+        "weather_only": false
+      },
+      "max_stake": null,
+      "net_pnl_lower": -10125.56099554145,
+      "net_pnl_upper": -10125.56099554145,
+      "peak_inventory_cost": 2836.734840614396,
+      "return_on_buy_notional": -0.03073574640421729,
+      "sell_fills": 2898,
+      "sell_notional": 319230.5530399214,
+      "skipped_sells": 4365,
+      "strategy": "follow",
+      "unresolved_shares": 0.0,
+      "variant": "no_follow_ge97"
+    },
+    {
+      "buy_fills": 1563,
+      "buy_notional": 602063.5358899998,
+      "completed_exits": 2446,
+      "entry_delay": 0.0,
+      "entry_slippage": 0.0,
+      "exit_delay": 0.0,
+      "filters": {
+        "max_entry_price": 0.95,
+        "min_entry_price": null,
+        "outcomes": [
+          "no"
+        ],
+        "weather_only": false
+      },
+      "max_stake": null,
+      "net_pnl_lower": 76249.34669490231,
+      "net_pnl_upper": 76249.34669490231,
+      "peak_inventory_cost": 6699.947342742344,
+      "return_on_buy_notional": 0.12664667788290282,
+      "sell_fills": 2446,
+      "sell_notional": 678305.8180159018,
+      "skipped_sells": 4817,
+      "strategy": "follow",
+      "unresolved_shares": 0.0,
+      "variant": "no_follow_le95"
+    },
+    {
+      "buy_fills": 1563,
+      "buy_notional": 602754.5659904797,
+      "completed_exits": 2446,
+      "entry_delay": 0.0,
+      "entry_slippage": 0.001,
+      "exit_delay": 0.0,
+      "filters": {
+        "max_entry_price": 0.95,
+        "min_entry_price": null,
+        "outcomes": [
+          "no"
+        ],
+        "weather_only": false
+      },
+      "max_stake": null,
+      "net_pnl_lower": 74871.5320522189,
+      "net_pnl_upper": 74871.5320522189,
+      "peak_inventory_cost": 6708.439702209347,
+      "return_on_buy_notional": 0.12421561988366833,
+      "sell_fills": 2446,
+      "sell_notional": 677619.0334736962,
+      "skipped_sells": 4817,
+      "strategy": "follow",
+      "unresolved_shares": 0.0,
+      "variant": "no_follow_le95"
+    },
+    {
+      "buy_fills": 1563,
+      "buy_notional": 605518.6863923955,
+      "completed_exits": 2446,
+      "entry_delay": 0.0,
+      "entry_slippage": 0.005,
+      "exit_delay": 0.0,
+      "filters": {
+        "max_entry_price": 0.95,
+        "min_entry_price": null,
+        "outcomes": [
+          "no"
+        ],
+        "weather_only": false
+      },
+      "max_stake": null,
+      "net_pnl_lower": 69362.75354148306,
+      "net_pnl_upper": 69362.75354148306,
+      "peak_inventory_cost": 6742.409140077347,
+      "return_on_buy_notional": 0.11455097109345652,
+      "sell_fills": 2446,
+      "sell_notional": 674874.3753648795,
+      "skipped_sells": 4817,
+      "strategy": "follow",
+      "unresolved_shares": 0.0,
+      "variant": "no_follow_le95"
+    },
+    {
+      "buy_fills": 1563,
+      "buy_notional": 608973.8368947904,
+      "completed_exits": 2446,
+      "entry_delay": 0.0,
+      "entry_slippage": 0.01,
+      "exit_delay": 0.0,
+      "filters": {
+        "max_entry_price": 0.95,
+        "min_entry_price": null,
+        "outcomes": [
+          "no"
+        ],
+        "weather_only": false
+      },
+      "max_stake": null,
+      "net_pnl_lower": 62478.28867806262,
+      "net_pnl_upper": 62478.28867806262,
+      "peak_inventory_cost": 6784.870937412348,
+      "return_on_buy_notional": 0.10259601462789394,
+      "sell_fills": 2446,
+      "sell_notional": 671445.0610038518,
+      "skipped_sells": 4817,
+      "strategy": "follow",
+      "unresolved_shares": 0.0,
+      "variant": "no_follow_le95"
+    },
+    {
+      "buy_fills": 1563,
+      "buy_notional": 615884.1378995792,
+      "completed_exits": 2446,
+      "entry_delay": 0.0,
+      "entry_slippage": 0.02,
+      "exit_delay": 0.0,
+      "filters": {
+        "max_entry_price": 0.95,
+        "min_entry_price": null,
+        "outcomes": [
+          "no"
+        ],
+        "weather_only": false
+      },
+      "max_stake": null,
+      "net_pnl_lower": 48710.984951222694,
+      "net_pnl_upper": 48710.984951222694,
+      "peak_inventory_cost": 6869.7945320823455,
+      "return_on_buy_notional": 0.07909115035394057,
+      "sell_fills": 2446,
+      "sell_notional": 664588.0582818013,
+      "skipped_sells": 4817,
+      "strategy": "follow",
+      "unresolved_shares": 0.0,
+      "variant": "no_follow_le95"
+    },
+    {
+      "buy_fills": 1563,
+      "buy_notional": 136380.43305003003,
+      "completed_exits": 1783,
+      "entry_delay": 0.0,
+      "entry_slippage": 0.005,
+      "exit_delay": 0.0,
+      "filters": {
+        "max_entry_price": 0.95,
+        "min_entry_price": null,
+        "outcomes": [
+          "no"
+        ],
+        "weather_only": false
+      },
+      "max_stake": 100.0,
+      "net_pnl_lower": 14781.038610942634,
+      "net_pnl_upper": 14781.038610942634,
+      "peak_inventory_cost": 437.6454301855584,
+      "return_on_buy_notional": 0.10838093324956911,
+      "sell_fills": 1783,
+      "sell_notional": 151157.1426499728,
+      "skipped_sells": 5480,
+      "strategy": "follow",
+      "unresolved_shares": 0.0,
+      "variant": "no_follow_le95_cap100"
+    },
+    {
+      "buy_fills": 5066,
+      "buy_notional": 1205574.3497489886,
+      "completed_exits": 0,
+      "entry_delay": 0.0,
+      "entry_slippage": 0.0,
+      "exit_delay": 0.0,
+      "filters": {
+        "max_entry_price": null,
+        "min_entry_price": null,
+        "outcomes": [
+          "no"
+        ],
+        "weather_only": false
+      },
+      "max_stake": null,
+      "net_pnl_lower": 93795.38103401358,
+      "net_pnl_upper": 94905.75103401358,
+      "peak_inventory_cost": 1205574.3497489889,
+      "return_on_buy_notional": 0.07780140731556094,
+      "sell_fills": 0,
+      "sell_notional": 0.0,
+      "skipped_sells": 0,
+      "strategy": "hold",
+      "unresolved_shares": 1110.3700000000001,
+      "variant": "no_hold"
+    },
+    {
+      "buy_fills": 5066,
+      "buy_notional": 1206887.8499622429,
+      "completed_exits": 0,
+      "entry_delay": 0.0,
+      "entry_slippage": 0.001,
+      "exit_delay": 0.0,
+      "filters": {
+        "max_entry_price": null,
+        "min_entry_price": null,
+        "outcomes": [
+          "no"
+        ],
+        "weather_only": false
+      },
+      "max_stake": null,
+      "net_pnl_lower": 92481.88082075934,
+      "net_pnl_upper": 93592.25082075933,
+      "peak_inventory_cost": 1206887.8499622426,
+      "return_on_buy_notional": 0.07662839660176594,
+      "sell_fills": 0,
+      "sell_notional": 0.0,
+      "skipped_sells": 0,
+      "strategy": "hold",
+      "unresolved_shares": 1110.3700000000001,
+      "variant": "no_hold"
+    },
+    {
+      "buy_fills": 5066,
+      "buy_notional": 1212141.85081514,
+      "completed_exits": 0,
+      "entry_delay": 0.0,
+      "entry_slippage": 0.005,
+      "exit_delay": 0.0,
+      "filters": {
+        "max_entry_price": null,
+        "min_entry_price": null,
+        "outcomes": [
+          "no"
+        ],
+        "weather_only": false
+      },
+      "max_stake": null,
+      "net_pnl_lower": 87227.87996786227,
+      "net_pnl_upper": 88338.24996786227,
+      "peak_inventory_cost": 1212141.8508151392,
+      "return_on_buy_notional": 0.0719617756859095,
+      "sell_fills": 0,
+      "sell_notional": 0.0,
+      "skipped_sells": 0,
+      "strategy": "hold",
+      "unresolved_shares": 1110.3700000000001,
+      "variant": "no_hold"
+    },
+    {
+      "buy_fills": 5066,
+      "buy_notional": 1218708.6439912508,
+      "completed_exits": 0,
+      "entry_delay": 0.0,
+      "entry_slippage": 0.01,
+      "exit_delay": 0.0,
+      "filters": {
+        "max_entry_price": null,
+        "min_entry_price": null,
+        "outcomes": [
+          "no"
+        ],
+        "weather_only": false
+      },
+      "max_stake": null,
+      "net_pnl_lower": 80661.08679175144,
+      "net_pnl_upper": 81771.45679175144,
+      "peak_inventory_cost": 1218708.6439912508,
+      "return_on_buy_notional": 0.06618570171750625,
+      "sell_fills": 0,
+      "sell_notional": 0.0,
+      "skipped_sells": 0,
+      "strategy": "hold",
+      "unresolved_shares": 1110.3700000000001,
+      "variant": "no_hold"
+    },
+    {
+      "buy_fills": 5066,
+      "buy_notional": 1231631.0146947033,
+      "completed_exits": 0,
+      "entry_delay": 0.0,
+      "entry_slippage": 0.02,
+      "exit_delay": 0.0,
+      "filters": {
+        "max_entry_price": null,
+        "min_entry_price": null,
+        "outcomes": [
+          "no"
+        ],
+        "weather_only": false
+      },
+      "max_stake": null,
+      "net_pnl_lower": 67738.71608829894,
+      "net_pnl_upper": 68849.08608829894,
+      "peak_inventory_cost": 1231631.014694703,
+      "return_on_buy_notional": 0.05499919641524293,
+      "sell_fills": 0,
+      "sell_notional": 0.0,
+      "skipped_sells": 0,
+      "strategy": "hold",
+      "unresolved_shares": 1110.3700000000001,
+      "variant": "no_hold"
+    },
+    {
+      "buy_fills": 3503,
+      "buy_notional": 603510.8138589988,
+      "completed_exits": 0,
+      "entry_delay": 0.0,
+      "entry_slippage": 0.0,
+      "exit_delay": 0.0,
+      "filters": {
+        "max_entry_price": null,
+        "min_entry_price": 0.95,
+        "outcomes": [
+          "no"
+        ],
+        "weather_only": false
+      },
+      "max_stake": null,
+      "net_pnl_lower": 14306.8589080011,
+      "net_pnl_upper": 15392.228908001101,
+      "peak_inventory_cost": 603510.8138589988,
+      "return_on_buy_notional": 0.02370605228516035,
+      "sell_fills": 0,
+      "sell_notional": 0.0,
+      "skipped_sells": 0,
+      "strategy": "hold",
+      "unresolved_shares": 1085.3700000000001,
+      "variant": "no_hold_ge95"
+    },
+    {
+      "buy_fills": 3503,
+      "buy_notional": 604133.2839717453,
+      "completed_exits": 0,
+      "entry_delay": 0.0,
+      "entry_slippage": 0.001,
+      "exit_delay": 0.0,
+      "filters": {
+        "max_entry_price": null,
+        "min_entry_price": 0.95,
+        "outcomes": [
+          "no"
+        ],
+        "weather_only": false
+      },
+      "max_stake": null,
+      "net_pnl_lower": 13684.388795254636,
+      "net_pnl_upper": 14769.758795254636,
+      "peak_inventory_cost": 604133.283971745,
+      "return_on_buy_notional": 0.022651274409662622,
+      "sell_fills": 0,
+      "sell_notional": 0.0,
+      "skipped_sells": 0,
+      "strategy": "hold",
+      "unresolved_shares": 1085.3700000000001,
+      "variant": "no_hold_ge95"
+    },
+    {
+      "buy_fills": 3503,
+      "buy_notional": 606623.1644227287,
+      "completed_exits": 0,
+      "entry_delay": 0.0,
+      "entry_slippage": 0.005,
+      "exit_delay": 0.0,
+      "filters": {
+        "max_entry_price": null,
+        "min_entry_price": 0.95,
+        "outcomes": [
+          "no"
+        ],
+        "weather_only": false
+      },
+      "max_stake": null,
+      "net_pnl_lower": 11194.50834427122,
+      "net_pnl_upper": 12279.878344271221,
+      "peak_inventory_cost": 606623.1644227288,
+      "return_on_buy_notional": 0.018453809549004076,
+      "sell_fills": 0,
+      "sell_notional": 0.0,
+      "skipped_sells": 0,
+      "strategy": "hold",
+      "unresolved_shares": 1085.3700000000001,
+      "variant": "no_hold_ge95"
+    },
+    {
+      "buy_fills": 3503,
+      "buy_notional": 609734.8070964641,
+      "completed_exits": 0,
+      "entry_delay": 0.0,
+      "entry_slippage": 0.01,
+      "exit_delay": 0.0,
+      "filters": {
+        "max_entry_price": null,
+        "min_entry_price": 0.95,
+        "outcomes": [
+          "no"
+        ],
+        "weather_only": false
+      },
+      "max_stake": null,
+      "net_pnl_lower": 8082.86567053583,
+      "net_pnl_upper": 9168.23567053583,
+      "peak_inventory_cost": 609734.8070964641,
+      "return_on_buy_notional": 0.01325636256363017,
+      "sell_fills": 0,
+      "sell_notional": 0.0,
+      "skipped_sells": 0,
+      "strategy": "hold",
+      "unresolved_shares": 1085.3700000000001,
+      "variant": "no_hold_ge95"
+    },
+    {
+      "buy_fills": 3503,
+      "buy_notional": 615746.8767951215,
+      "completed_exits": 0,
+      "entry_delay": 0.0,
+      "entry_slippage": 0.02,
+      "exit_delay": 0.0,
+      "filters": {
+        "max_entry_price": null,
+        "min_entry_price": 0.95,
+        "outcomes": [
+          "no"
+        ],
+        "weather_only": false
+      },
+      "max_stake": null,
+      "net_pnl_lower": 2070.795971878455,
+      "net_pnl_upper": 3156.165971878455,
+      "peak_inventory_cost": 615746.8767951218,
+      "return_on_buy_notional": 0.0033630637034761193,
+      "sell_fills": 0,
+      "sell_notional": 0.0,
+      "skipped_sells": 0,
+      "strategy": "hold",
+      "unresolved_shares": 1085.3700000000001,
+      "variant": "no_hold_ge95"
+    },
+    {
+      "buy_fills": 2454,
+      "buy_notional": 323039.5079590055,
+      "completed_exits": 0,
+      "entry_delay": 0.0,
+      "entry_slippage": 0.0,
+      "exit_delay": 0.0,
+      "filters": {
+        "max_entry_price": null,
+        "min_entry_price": 0.97,
+        "outcomes": [
+          "no"
+        ],
+        "weather_only": false
+      },
+      "max_stake": null,
+      "net_pnl_lower": 4079.3065249945503,
+      "net_pnl_upper": 4780.3165249945505,
+      "peak_inventory_cost": 323039.50795900554,
+      "return_on_buy_notional": 0.01262788737751614,
+      "sell_fills": 0,
+      "sell_notional": 0.0,
+      "skipped_sells": 0,
+      "strategy": "hold",
+      "unresolved_shares": 701.01,
+      "variant": "no_hold_ge97"
+    },
+    {
+      "buy_fills": 2454,
+      "buy_notional": 323370.1616234691,
+      "completed_exits": 0,
+      "entry_delay": 0.0,
+      "entry_slippage": 0.001,
+      "exit_delay": 0.0,
+      "filters": {
+        "max_entry_price": null,
+        "min_entry_price": 0.97,
+        "outcomes": [
+          "no"
+        ],
+        "weather_only": false
+      },
+      "max_stake": null,
+      "net_pnl_lower": 3748.652860530943,
+      "net_pnl_upper": 4449.662860530943,
+      "peak_inventory_cost": 323370.1616234691,
+      "return_on_buy_notional": 0.011592451331041049,
+      "sell_fills": 0,
+      "sell_notional": 0.0,
+      "skipped_sells": 0,
+      "strategy": "hold",
+      "unresolved_shares": 701.01,
+      "variant": "no_hold_ge97"
+    },
+    {
+      "buy_fills": 2454,
+      "buy_notional": 324692.7762813137,
+      "completed_exits": 0,
+      "entry_delay": 0.0,
+      "entry_slippage": 0.005,
+      "exit_delay": 0.0,
+      "filters": {
+        "max_entry_price": null,
+        "min_entry_price": 0.97,
+        "outcomes": [
+          "no"
+        ],
+        "weather_only": false
+      },
+      "max_stake": null,
+      "net_pnl_lower": 2426.0382026863517,
+      "net_pnl_upper": 3127.048202686352,
+      "peak_inventory_cost": 324692.7762813137,
+      "return_on_buy_notional": 0.007471796048164722,
+      "sell_fills": 0,
+      "sell_notional": 0.0,
+      "skipped_sells": 0,
+      "strategy": "hold",
+      "unresolved_shares": 701.01,
+      "variant": "no_hold_ge97"
+    },
+    {
+      "buy_fills": 2454,
+      "buy_notional": 326345.336713633,
+      "completed_exits": 0,
+      "entry_delay": 0.0,
+      "entry_slippage": 0.01,
+      "exit_delay": 0.0,
+      "filters": {
+        "max_entry_price": null,
+        "min_entry_price": 0.97,
+        "outcomes": [
+          "no"
+        ],
+        "weather_only": false
+      },
+      "max_stake": null,
+      "net_pnl_lower": 773.4777703670552,
+      "net_pnl_upper": 1474.4877703670552,
+      "peak_inventory_cost": 326345.336713633,
+      "return_on_buy_notional": 0.0023701204930830053,
+      "sell_fills": 0,
+      "sell_notional": 0.0,
+      "skipped_sells": 0,
+      "strategy": "hold",
+      "unresolved_shares": 701.01,
+      "variant": "no_hold_ge97"
+    },
+    {
+      "buy_fills": 2454,
+      "buy_notional": 329439.2419294593,
+      "completed_exits": 0,
+      "entry_delay": 0.0,
+      "entry_slippage": 0.02,
+      "exit_delay": 0.0,
+      "filters": {
+        "max_entry_price": null,
+        "min_entry_price": 0.97,
+        "outcomes": [
+          "no"
+        ],
+        "weather_only": false
+      },
+      "max_stake": null,
+      "net_pnl_lower": -2320.427445459296,
+      "net_pnl_upper": -1619.417445459296,
+      "peak_inventory_cost": 329439.2419294594,
+      "return_on_buy_notional": -0.007043567220070747,
+      "sell_fills": 0,
+      "sell_notional": 0.0,
+      "skipped_sells": 0,
+      "strategy": "hold",
+      "unresolved_shares": 701.01,
+      "variant": "no_hold_ge97"
+    },
+    {
+      "buy_fills": 1176,
+      "buy_notional": 104682.07719999859,
+      "completed_exits": 0,
+      "entry_delay": 0.0,
+      "entry_slippage": 0.0,
+      "exit_delay": 0.0,
+      "filters": {
+        "max_entry_price": null,
+        "min_entry_price": 0.98,
+        "outcomes": [
+          "no"
+        ],
+        "weather_only": false
+      },
+      "max_stake": null,
+      "net_pnl_lower": -159.9207599986985,
+      "net_pnl_upper": -159.9207599986985,
+      "peak_inventory_cost": 104682.07719999859,
+      "return_on_buy_notional": -0.0015276804232033394,
+      "sell_fills": 0,
+      "sell_notional": 0.0,
+      "skipped_sells": 0,
+      "strategy": "hold",
+      "unresolved_shares": 0.0,
+      "variant": "no_hold_ge98"
+    },
+    {
+      "buy_fills": 1176,
+      "buy_notional": 104788.67795293956,
+      "completed_exits": 0,
+      "entry_delay": 0.0,
+      "entry_slippage": 0.001,
+      "exit_delay": 0.0,
+      "filters": {
+        "max_entry_price": null,
+        "min_entry_price": 0.98,
+        "outcomes": [
+          "no"
+        ],
+        "weather_only": false
+      },
+      "max_stake": null,
+      "net_pnl_lower": -266.52151293966745,
+      "net_pnl_upper": -266.52151293966745,
+      "peak_inventory_cost": 104788.67795293954,
+      "return_on_buy_notional": -0.0025434189852014534,
+      "sell_fills": 0,
+      "sell_notional": 0.0,
+      "skipped_sells": 0,
+      "strategy": "hold",
+      "unresolved_shares": 0.0,
+      "variant": "no_hold_ge98"
+    },
+    {
+      "buy_fills": 1176,
+      "buy_notional": 105215.08096470068,
+      "completed_exits": 0,
+      "entry_delay": 0.0,
+      "entry_slippage": 0.005,
+      "exit_delay": 0.0,
+      "filters": {
+        "max_entry_price": null,
+        "min_entry_price": 0.98,
+        "outcomes": [
+          "no"
+        ],
+        "weather_only": false
+      },
+      "max_stake": null,
+      "net_pnl_lower": -692.924524700793,
+      "net_pnl_upper": -692.924524700793,
+      "peak_inventory_cost": 105215.08096470068,
+      "return_on_buy_notional": -0.006585790918445113,
+      "sell_fills": 0,
+      "sell_notional": 0.0,
+      "skipped_sells": 0,
+      "strategy": "hold",
+      "unresolved_shares": 0.0,
+      "variant": "no_hold_ge98"
+    },
+    {
+      "buy_fills": 1176,
+      "buy_notional": 105747.3768393993,
+      "completed_exits": 0,
+      "entry_delay": 0.0,
+      "entry_slippage": 0.01,
+      "exit_delay": 0.0,
+      "filters": {
+        "max_entry_price": null,
+        "min_entry_price": 0.98,
+        "outcomes": [
+          "no"
+        ],
+        "weather_only": false
+      },
+      "max_stake": null,
+      "net_pnl_lower": -1225.2203993994044,
+      "net_pnl_upper": -1225.2203993994044,
+      "peak_inventory_cost": 105747.37683939932,
+      "return_on_buy_notional": -0.01158629590651853,
+      "sell_fills": 0,
+      "sell_notional": 0.0,
+      "skipped_sells": 0,
+      "strategy": "hold",
+      "unresolved_shares": 0.0,
+      "variant": "no_hold_ge98"
+    },
+    {
+      "buy_fills": 1176,
+      "buy_notional": 106600.75293999982,
+      "completed_exits": 0,
+      "entry_delay": 0.0,
+      "entry_slippage": 0.02,
+      "exit_delay": 0.0,
+      "filters": {
+        "max_entry_price": null,
+        "min_entry_price": 0.98,
+        "outcomes": [
+          "no"
+        ],
+        "weather_only": false
+      },
+      "max_stake": null,
+      "net_pnl_lower": -2078.596499999927,
+      "net_pnl_upper": -2078.596499999927,
+      "peak_inventory_cost": 106600.75293999982,
+      "return_on_buy_notional": -0.019498891355578547,
+      "sell_fills": 0,
+      "sell_notional": 0.0,
+      "skipped_sells": 0,
+      "strategy": "hold",
+      "unresolved_shares": 0.0,
+      "variant": "no_hold_ge98"
+    },
+    {
+      "buy_fills": 1563,
+      "buy_notional": 602063.5358899998,
+      "completed_exits": 0,
+      "entry_delay": 0.0,
+      "entry_slippage": 0.0,
+      "exit_delay": 0.0,
+      "filters": {
+        "max_entry_price": 0.95,
+        "min_entry_price": null,
+        "outcomes": [
+          "no"
+        ],
+        "weather_only": false
+      },
+      "max_stake": null,
+      "net_pnl_lower": 79488.52212599898,
+      "net_pnl_upper": 79513.52212599898,
+      "peak_inventory_cost": 602063.5358899999,
+      "return_on_buy_notional": 0.1320268001424387,
+      "sell_fills": 0,
+      "sell_notional": 0.0,
+      "skipped_sells": 0,
+      "strategy": "hold",
+      "unresolved_shares": 25.0,
+      "variant": "no_hold_le95"
+    },
+    {
+      "buy_fills": 1563,
+      "buy_notional": 602754.5659904797,
+      "completed_exits": 0,
+      "entry_delay": 0.0,
+      "entry_slippage": 0.001,
+      "exit_delay": 0.0,
+      "filters": {
+        "max_entry_price": 0.95,
+        "min_entry_price": null,
+        "outcomes": [
+          "no"
+        ],
+        "weather_only": false
+      },
+      "max_stake": null,
+      "net_pnl_lower": 78797.49202551914,
+      "net_pnl_upper": 78822.49202551914,
+      "peak_inventory_cost": 602754.5659904794,
+      "return_on_buy_notional": 0.13072898402027822,
+      "sell_fills": 0,
+      "sell_notional": 0.0,
+      "skipped_sells": 0,
+      "strategy": "hold",
+      "unresolved_shares": 25.0,
+      "variant": "no_hold_le95"
+    },
+    {
+      "buy_fills": 1563,
+      "buy_notional": 605518.6863923955,
+      "completed_exits": 0,
+      "entry_delay": 0.0,
+      "entry_slippage": 0.005,
+      "exit_delay": 0.0,
+      "filters": {
+        "max_entry_price": 0.95,
+        "min_entry_price": null,
+        "outcomes": [
+          "no"
+        ],
+        "weather_only": false
+      },
+      "max_stake": null,
+      "net_pnl_lower": 76033.37162360328,
+      "net_pnl_upper": 76058.37162360328,
+      "peak_inventory_cost": 605518.6863923956,
+      "return_on_buy_notional": 0.12556734140873602,
+      "sell_fills": 0,
+      "sell_notional": 0.0,
+      "skipped_sells": 0,
+      "strategy": "hold",
+      "unresolved_shares": 25.0,
+      "variant": "no_hold_le95"
+    },
+    {
+      "buy_fills": 1563,
+      "buy_notional": 608973.8368947904,
+      "completed_exits": 0,
+      "entry_delay": 0.0,
+      "entry_slippage": 0.01,
+      "exit_delay": 0.0,
+      "filters": {
+        "max_entry_price": 0.95,
+        "min_entry_price": null,
+        "outcomes": [
+          "no"
+        ],
+        "weather_only": false
+      },
+      "max_stake": null,
+      "net_pnl_lower": 72578.2211212084,
+      "net_pnl_upper": 72603.2211212084,
+      "peak_inventory_cost": 608973.8368947905,
+      "return_on_buy_notional": 0.11918118106894532,
+      "sell_fills": 0,
+      "sell_notional": 0.0,
+      "skipped_sells": 0,
+      "strategy": "hold",
+      "unresolved_shares": 25.0,
+      "variant": "no_hold_le95"
+    },
+    {
+      "buy_fills": 1563,
+      "buy_notional": 615884.1378995792,
+      "completed_exits": 0,
+      "entry_delay": 0.0,
+      "entry_slippage": 0.02,
+      "exit_delay": 0.0,
+      "filters": {
+        "max_entry_price": 0.95,
+        "min_entry_price": null,
+        "outcomes": [
+          "no"
+        ],
+        "weather_only": false
+      },
+      "max_stake": null,
+      "net_pnl_lower": 65667.92011641955,
+      "net_pnl_upper": 65692.92011641955,
+      "peak_inventory_cost": 615884.1378995792,
+      "return_on_buy_notional": 0.1066238210653946,
+      "sell_fills": 0,
+      "sell_notional": 0.0,
+      "skipped_sells": 0,
+      "strategy": "hold",
+      "unresolved_shares": 25.0,
+      "variant": "no_hold_le95"
+    },
+    {
+      "buy_fills": 195,
+      "buy_notional": 30812.652489999982,
+      "completed_exits": 530,
+      "entry_delay": 0.0,
+      "entry_slippage": 0.0,
+      "exit_delay": 0.0,
+      "filters": {
+        "max_entry_price": null,
+        "min_entry_price": null,
+        "outcomes": [
+          "yes"
+        ],
+        "weather_only": false
+      },
+      "max_stake": null,
+      "net_pnl_lower": 12495.089369999972,
+      "net_pnl_upper": 12495.089369999972,
+      "peak_inventory_cost": 2433.0070406072114,
+      "return_on_buy_notional": 0.40551813493029076,
+      "sell_fills": 530,
+      "sell_notional": 43306.31440300003,
+      "skipped_sells": 6733,
+      "strategy": "follow",
+      "unresolved_shares": 0.0,
+      "variant": "yes_follow"
+    },
+    {
+      "buy_fills": 195,
+      "buy_notional": 30859.655168677007,
+      "completed_exits": 530,
+      "entry_delay": 0.0,
+      "entry_slippage": 0.001,
+      "exit_delay": 0.0,
+      "filters": {
+        "max_entry_price": null,
+        "min_entry_price": null,
+        "outcomes": [
+          "yes"
+        ],
+        "weather_only": false
+      },
+      "max_stake": null,
+      "net_pnl_lower": 12403.372290995014,
+      "net_pnl_upper": 12403.372290995014,
+      "peak_inventory_cost": 2437.6408299592117,
+      "return_on_buy_notional": 0.4019284150519159,
+      "sell_fills": 530,
+      "sell_notional": 43261.60000267194,
+      "skipped_sells": 6733,
+      "strategy": "follow",
+      "unresolved_shares": 0.0,
+      "variant": "yes_follow"
+    },
+    {
+      "buy_fills": 195,
+      "buy_notional": 31047.665883385005,
+      "completed_exits": 530,
+      "entry_delay": 0.0,
+      "entry_slippage": 0.005,
+      "exit_delay": 0.0,
+      "filters": {
+        "max_entry_price": null,
+        "min_entry_price": null,
+        "outcomes": [
+          "yes"
+        ],
+        "weather_only": false
+      },
+      "max_stake": null,
+      "net_pnl_lower": 12036.85549497498,
+      "net_pnl_upper": 12036.85549497498,
+      "peak_inventory_cost": 2456.1759873672117,
+      "return_on_buy_notional": 0.387689546138038,
+      "sell_fills": 530,
+      "sell_notional": 43083.09392135997,
+      "skipped_sells": 6733,
+      "strategy": "follow",
+      "unresolved_shares": 0.0,
+      "variant": "yes_follow"
+    },
+    {
+      "buy_fills": 195,
+      "buy_notional": 31282.67927677002,
+      "completed_exits": 530,
+      "entry_delay": 0.0,
+      "entry_slippage": 0.01,
+      "exit_delay": 0.0,
+      "filters": {
+        "max_entry_price": null,
+        "min_entry_price": null,
+        "outcomes": [
+          "yes"
+        ],
+        "weather_only": false
+      },
+      "max_stake": null,
+      "net_pnl_lower": 11580.386709949982,
+      "net_pnl_upper": 11580.386709949982,
+      "peak_inventory_cost": 2479.3449341272117,
+      "return_on_buy_notional": 0.3701852583499578,
+      "sell_fills": 530,
+      "sell_notional": 42861.63852972,
+      "skipped_sells": 6733,
+      "strategy": "follow",
+      "unresolved_shares": 0.0,
+      "variant": "yes_follow"
+    },
+    {
+      "buy_fills": 195,
+      "buy_notional": 31752.57957353999,
+      "completed_exits": 530,
+      "entry_delay": 0.0,
+      "entry_slippage": 0.02,
+      "exit_delay": 0.0,
+      "filters": {
+        "max_entry_price": null,
+        "min_entry_price": null,
+        "outcomes": [
+          "yes"
+        ],
+        "weather_only": false
+      },
+      "max_stake": null,
+      "net_pnl_lower": 10670.978219899998,
+      "net_pnl_upper": 10670.978219899998,
+      "peak_inventory_cost": 2525.682827451358,
+      "return_on_buy_notional": 0.3360664980048525,
+      "sell_fills": 530,
+      "sell_notional": 42422.13033643997,
+      "skipped_sells": 6733,
+      "strategy": "follow",
+      "unresolved_shares": 0.0,
+      "variant": "yes_follow"
+    },
+    {
+      "buy_fills": 195,
+      "buy_notional": 30812.652489999982,
+      "completed_exits": 0,
+      "entry_delay": 0.0,
+      "entry_slippage": 0.0,
+      "exit_delay": 0.0,
+      "filters": {
+        "max_entry_price": null,
+        "min_entry_price": null,
+        "outcomes": [
+          "yes"
+        ],
+        "weather_only": false
+      },
+      "max_stake": null,
+      "net_pnl_lower": 11600.51280800001,
+      "net_pnl_upper": 11600.51280800001,
+      "peak_inventory_cost": 30812.652489999982,
+      "return_on_buy_notional": 0.37648536787817505,
+      "sell_fills": 0,
+      "sell_notional": 0.0,
+      "skipped_sells": 0,
+      "strategy": "hold",
+      "unresolved_shares": 0.0,
+      "variant": "yes_hold"
+    },
+    {
+      "buy_fills": 195,
+      "buy_notional": 30859.655168677007,
+      "completed_exits": 0,
+      "entry_delay": 0.0,
+      "entry_slippage": 0.001,
+      "exit_delay": 0.0,
+      "filters": {
+        "max_entry_price": null,
+        "min_entry_price": null,
+        "outcomes": [
+          "yes"
+        ],
+        "weather_only": false
+      },
+      "max_stake": null,
+      "net_pnl_lower": 11553.510129322985,
+      "net_pnl_upper": 11553.510129322985,
+      "peak_inventory_cost": 30859.655168677004,
+      "return_on_buy_notional": 0.3743888279428982,
+      "sell_fills": 0,
+      "sell_notional": 0.0,
+      "skipped_sells": 0,
+      "strategy": "hold",
+      "unresolved_shares": 0.0,
+      "variant": "yes_hold"
+    },
+    {
+      "buy_fills": 195,
+      "buy_notional": 31047.665883385005,
+      "completed_exits": 0,
+      "entry_delay": 0.0,
+      "entry_slippage": 0.005,
+      "exit_delay": 0.0,
+      "filters": {
+        "max_entry_price": null,
+        "min_entry_price": null,
+        "outcomes": [
+          "yes"
+        ],
+        "weather_only": false
+      },
+      "max_stake": null,
+      "net_pnl_lower": 11365.499414614987,
+      "net_pnl_upper": 11365.499414614987,
+      "peak_inventory_cost": 31047.665883385005,
+      "return_on_buy_notional": 0.3660661467211026,
+      "sell_fills": 0,
+      "sell_notional": 0.0,
+      "skipped_sells": 0,
+      "strategy": "hold",
+      "unresolved_shares": 0.0,
+      "variant": "yes_hold"
+    },
+    {
+      "buy_fills": 195,
+      "buy_notional": 31282.67927677002,
+      "completed_exits": 0,
+      "entry_delay": 0.0,
+      "entry_slippage": 0.01,
+      "exit_delay": 0.0,
+      "filters": {
+        "max_entry_price": null,
+        "min_entry_price": null,
+        "outcomes": [
+          "yes"
+        ],
+        "weather_only": false
+      },
+      "max_stake": null,
+      "net_pnl_lower": 11130.486021229972,
+      "net_pnl_upper": 11130.486021229972,
+      "peak_inventory_cost": 31282.67927677002,
+      "return_on_buy_notional": 0.35580347587092004,
+      "sell_fills": 0,
+      "sell_notional": 0.0,
+      "skipped_sells": 0,
+      "strategy": "hold",
+      "unresolved_shares": 0.0,
+      "variant": "yes_hold"
+    },
+    {
+      "buy_fills": 195,
+      "buy_notional": 31752.57957353999,
+      "completed_exits": 0,
+      "entry_delay": 0.0,
+      "entry_slippage": 0.02,
+      "exit_delay": 0.0,
+      "filters": {
+        "max_entry_price": null,
+        "min_entry_price": null,
+        "outcomes": [
+          "yes"
+        ],
+        "weather_only": false
+      },
+      "max_stake": null,
+      "net_pnl_lower": 10660.585724460001,
+      "net_pnl_upper": 10660.585724460001,
+      "peak_inventory_cost": 31752.57957353999,
+      "return_on_buy_notional": 0.3357392019054623,
+      "sell_fills": 0,
+      "sell_notional": 0.0,
+      "skipped_sells": 0,
+      "strategy": "hold",
+      "unresolved_shares": 0.0,
+      "variant": "yes_hold"
+    }
+  ],
+  "schema_version": 1,
+  "wallet": "0x6011655c4afb76f36dd1b08a137a1ba73466b31e"
+}

@@ -1,0 +1,99 @@
+{
+  "filters": {
+    "max_entry_price": 0.95,
+    "min_entry_price": null,
+    "outcomes": [
+      "no"
+    ],
+    "weather_only": false
+  },
+  "kind": "wallet_copy_replay",
+  "market_condition_count": 5037,
+  "results": [
+    {
+      "buy_fills": 1563,
+      "buy_notional": 136380.43305003003,
+      "completed_exits": 1783,
+      "copy_fraction": 1.0,
+      "entry_delay": 0.0,
+      "entry_slippage": 0.005,
+      "exit_delay": 0.0,
+      "exit_details_sample": [
+        {
+          "asset": "40895792113499768719542996237344905789373653679130547202941798924965534680357",
+          "condition": "0x6faa656fe8b32761a793200718b37f986244ee1bab611d836b584d01fd4828fa",
+          "pnl": 1.8981001968400317,
+          "price": 0.975,
+          "shares": 7.03,
+          "target_tx": "0x10cde27f9516bc900d5ba9af22ce1aaa8c99062983590e19d07c67d89ddb7a92",
+          "ts": 1775168667.0
+        },
+        {
+          "asset": "100554653498141148499723552116628397635380823799748461647058054967283889272482",
+          "condition": "0x4fcd814c967ad00a80f4d0d706eedd7467c409006ed6361c447dc1c66bdb5292",
+          "pnl": 0.506100196656031,
+          "price": 0.7549999999999999,
+          "shares": 7.23,
+          "target_tx": "0x28d5d4f4cdfce3a3f7cccbc4a29c1f31d9c4bf10504ff871afa6248f52198dba",
+          "ts": 1775168795.0
+        },
+        {
+          "asset": "73234896668750228354277079280797650933644825482258781917512773105718295704350",
+          "condition": "0x9996ba14a699d29370c9ac866d61e1dd3ff860b5a051bc8de6190a80c8efb7d3",
+          "pnl": 3.3426193939999997,
+          "price": 0.045,
+          "shares": 160.54,
+          "target_tx": "0xc02ee895dc34ba406259a6874375f19125cb1d9f33bb69e97296954042621503",
+          "ts": 1775302419.0
+        },
+        {
+          "asset": "73234896668750228354277079280797650933644825482258781917512773105718295704350",
+          "condition": "0x9996ba14a699d29370c9ac866d61e1dd3ff860b5a051bc8de6190a80c8efb7d3",
+          "pnl": -0.4262615,
+          "price": 0.011999999999999997,
+          "shares": 35.0,
+          "target_tx": "0x0989a3bffbbd44c803e0b9d398862690280099f1c8336db583e4aa031e0daa9d",
+          "ts": 1775302455.0
+        },
+        {
+          "asset": "73234896668750228354277079280797650933644825482258781917512773105718295704350",
+          "condition": "0x9996ba14a699d29370c9ac866d61e1dd3ff860b5a051bc8de6190a80c8efb7d3",
+          "pnl": -2.9171106899999995,
+          "price": 0.005,
+          "shares": 152.1,
+          "target_tx": "0xde2e6412140f131aa7b350518bdbbe4f70ce5fc9f3247e8887f6b9cdee3325c1",
+          "ts": 1775302523.0
+        }
+      ],
+      "exit_slippage": 0.005,
+      "fee_bps": 0.0,
+      "fees": 0.0,
+      "losing_exits": 21,
+      "max_stake": 100.0,
+      "net_pnl": 14781.038610942634,
+      "net_pnl_lower": 14781.038610942634,
+      "net_pnl_upper": 14781.038610942634,
+      "open_shares_at_end": 213.25764781413358,
+      "peak_capital": 41.400270840000005,
+      "peak_inventory_cost": 437.6454301855584,
+      "realized_pnl": 14881.840348341524,
+      "residual_shares": 0.0,
+      "return_on_buy_notional": 0.10838093324956911,
+      "sell_fills": 1783,
+      "sell_notional": 151157.1426499728,
+      "settled_shares": 213.25764781413358,
+      "settlement_payout": 4.3290109999999835,
+      "signal_buys": 1563,
+      "signal_sells": 7263,
+      "skipped_sells": 5480,
+      "strategy": "follow",
+      "unresolved_cost": 0.0,
+      "unresolved_positions": [],
+      "unresolved_shares": 0.0,
+      "winning_exits": 1762
+    }
+  ],
+  "scenario_count": 1,
+  "schema_version": 1,
+  "trade_count": 8826
+}
