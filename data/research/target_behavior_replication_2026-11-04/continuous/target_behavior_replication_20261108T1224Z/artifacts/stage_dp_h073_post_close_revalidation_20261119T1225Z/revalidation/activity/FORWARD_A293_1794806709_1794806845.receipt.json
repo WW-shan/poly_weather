@@ -1,0 +1,194 @@
+{
+ "cap_hit": false,
+ "complete": true,
+ "cross_page_duplicate_count": 0,
+ "data_path": "FORWARD_A293_1794806709_1794806845.jsonl",
+ "data_sha256": "1f5158ca5c36186a6fb8b848758b49d974fac1555bd3eae7d7bef506aa152fe3",
+ "empty_confirmations": 3,
+ "empty_responses": 0,
+ "empty_view": false,
+ "end": 1794806845,
+ "errors": [],
+ "floor": 1794806709,
+ "floor_boundary_exhausted": true,
+ "floor_rows": 0,
+ "global_timestamps_descending": true,
+ "kind": "activity_window",
+ "logical_pages": 1,
+ "newest_ts": 1794806837,
+ "next_offset": 10,
+ "next_offset_empty_confirmations": 0,
+ "next_offset_first_ts": null,
+ "next_offset_last_ts": null,
+ "next_offset_proof": "cursor_exhausted",
+ "next_offset_size": 0,
+ "offset_evidence": [
+  {
+   "empty_responses": 0,
+   "offset": 0,
+   "requests": 1,
+   "retries": 0,
+   "size": 10,
+   "terminal_confirmation": false
+  }
+ ],
+ "oldest_seen_ts": 1794806714,
+ "oldest_ts": 1794806714,
+ "page_first_ts": [
+  1794806837
+ ],
+ "page_last_ts": [
+  1794806714
+ ],
+ "page_limit": 500,
+ "page_offsets": [
+  0
+ ],
+ "page_retries": 4,
+ "page_row_keys": [
+  [
+   [
+    "0x66e633f9e92dd8a0dd4f26087a738b023f68aa6ed14aef20334a35befdbdb363",
+    1794806837,
+    "MERGE",
+    "",
+    "",
+    "",
+    3.7037,
+    0.0,
+    3.7037
+   ],
+   [
+    "0x903c83c933c0b4bc0a0e93d1fdb49fb2163dc895bf81e418dc00c4c866504a30",
+    1794806831,
+    "CONVERSION",
+    "",
+    "",
+    "",
+    5.0,
+    0.0,
+    5.0
+   ],
+   [
+    "0xc5914ca0eb60aae12f8077e4c47e1d8aeb71474331ac43c9c49c573ae7a985c2",
+    1794806822,
+    "MERGE",
+    "",
+    "",
+    "",
+    5.0,
+    0.0,
+    5.0
+   ],
+   [
+    "0xb0905ce2ebc9e5e260b2712bc5e4128e466420786c87e2c5f92c3b85de91d68e",
+    1794806786,
+    "TRADE",
+    "64494638530207645675439862419055656982078004301531787441778399228082162884886",
+    "BUY",
+    "No",
+    3.703704,
+    0.4600000432,
+    1.703704
+   ],
+   [
+    "0x76176392395c9e423fdbb63188e0c52a1559a3d7716e3d04016a8af04d542b34",
+    1794806786,
+    "TRADE",
+    "104190630855113845409079561388460281240313357587821622998095307706530566843237",
+    "BUY",
+    "Yes",
+    5.0,
+    0.3,
+    1.5
+   ],
+   [
+    "0x86590083a312863d94bc240a68dfe42d2fc99e4f68d42e38c212c6354b0a1e6f",
+    1794806786,
+    "TRADE",
+    "105284720911818686548749116767239126675329280156329837680262938331501992981708",
+    "BUY",
+    "No",
+    5.0,
+    0.851,
+    4.255
+   ],
+   [
+    "0xcfc80dc906e4ac2c1a7cb1b8711bff4a7e92f24d26e553f04e6b824fb5367910",
+    1794806776,
+    "TRADE",
+    "97297660330459306756491017007811047309806290655018481851345934285721693869231",
+    "BUY",
+    "No",
+    5.0,
+    0.63,
+    3.15
+   ],
+   [
+    "0xc3e2ecc3ee98e30d577631c0508ed0a0dde81bdaf79cdd63a24aebd8b00c6505",
+    1794806764,
+    "TRADE",
+    "38457966337525743879449217063867762169804163536554446174181450201606954084747",
+    "BUY",
+    "No",
+    5.0,
+    0.51,
+    2.55
+   ],
+   [
+    "0x0d61333d51cc36690325df9defa7a8173123548e75cd114d850e9afe08b1e155",
+    1794806750,
+    "MERGE",
+    "",
+    "",
+    "",
+    3.36,
+    0.0,
+    3.36
+   ],
+   [
+    "0x82140c28a103ac5fed6eaa552d42ab800c46e32ad6f1600e38af2c186912330a",
+    1794806714,
+    "TRADE",
+    "99889451479508568927102181286914507782998498374954843642949224969524335434973",
+    "BUY",
+    "No",
+    3.36,
+    0.388,
+    1.30368
+   ]
+  ]
+ ],
+ "page_sizes": [
+  10
+ ],
+ "page_timestamps": [
+  [
+   1794806837,
+   1794806831,
+   1794806822,
+   1794806786,
+   1794806786,
+   1794806786,
+   1794806776,
+   1794806764,
+   1794806750,
+   1794806714
+  ]
+ ],
+ "page_timestamps_descending": true,
+ "pages_fetched": 1,
+ "pages_requested": 30,
+ "published": true,
+ "reached_floor": true,
+ "retry_requests": 0,
+ "row_count": 10,
+ "rows_fetched": 10,
+ "schema_version": 6,
+ "short_page_continued_count": 1,
+ "short_page_terminal": false,
+ "sort_by": "TIMESTAMP",
+ "sort_direction": "DESC",
+ "terminal_confirmations": 0,
+ "terminal_empty_confirmed": false
+}

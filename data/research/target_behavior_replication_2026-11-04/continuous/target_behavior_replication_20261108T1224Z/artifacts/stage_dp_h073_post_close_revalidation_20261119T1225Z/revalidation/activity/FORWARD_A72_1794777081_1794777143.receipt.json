@@ -1,0 +1,110 @@
+{
+ "cap_hit": false,
+ "complete": true,
+ "cross_page_duplicate_count": 0,
+ "data_path": "FORWARD_A72_1794777081_1794777143.jsonl",
+ "data_sha256": "c2990503b606c4b4f128e4f9e593ae5c64986b4a281a5dd47be2fbf68def5365",
+ "empty_confirmations": 3,
+ "empty_responses": 0,
+ "empty_view": false,
+ "end": 1794777143,
+ "errors": [],
+ "floor": 1794777081,
+ "floor_boundary_exhausted": true,
+ "floor_rows": 0,
+ "global_timestamps_descending": true,
+ "kind": "activity_window",
+ "logical_pages": 1,
+ "newest_ts": 1794777095,
+ "next_offset": 3,
+ "next_offset_empty_confirmations": 0,
+ "next_offset_first_ts": null,
+ "next_offset_last_ts": null,
+ "next_offset_proof": "cursor_exhausted",
+ "next_offset_size": 0,
+ "offset_evidence": [
+  {
+   "empty_responses": 0,
+   "offset": 0,
+   "requests": 1,
+   "retries": 0,
+   "size": 3,
+   "terminal_confirmation": false
+  }
+ ],
+ "oldest_seen_ts": 1794777082,
+ "oldest_ts": 1794777082,
+ "page_first_ts": [
+  1794777095
+ ],
+ "page_last_ts": [
+  1794777082
+ ],
+ "page_limit": 500,
+ "page_offsets": [
+  0
+ ],
+ "page_retries": 4,
+ "page_row_keys": [
+  [
+   [
+    "0x13f9f9bfb3a2e1e5f12e21cf71486540c2e46fa69444d8586e636a61d0eb1b60",
+    1794777095,
+    "CONVERSION",
+    "",
+    "",
+    "",
+    1.7586,
+    0.0,
+    1.7586
+   ],
+   [
+    "0x8166576d8a62271ca66e7c571c7c84a8a5bca2a76bba8d4b7c16ce540bc9831f",
+    1794777088,
+    "MERGE",
+    "",
+    "",
+    "",
+    5.0,
+    0.0,
+    5.0
+   ],
+   [
+    "0x8db0206f3234590a2ea8cb1686613c6e642629dbf091b08570fbcd05ec4ebff8",
+    1794777082,
+    "MERGE",
+    "",
+    "",
+    "",
+    18.1818,
+    0.0,
+    18.1818
+   ]
+  ]
+ ],
+ "page_sizes": [
+  3
+ ],
+ "page_timestamps": [
+  [
+   1794777095,
+   1794777088,
+   1794777082
+  ]
+ ],
+ "page_timestamps_descending": true,
+ "pages_fetched": 1,
+ "pages_requested": 30,
+ "published": true,
+ "reached_floor": true,
+ "retry_requests": 0,
+ "row_count": 3,
+ "rows_fetched": 3,
+ "schema_version": 6,
+ "short_page_continued_count": 1,
+ "short_page_terminal": false,
+ "sort_by": "TIMESTAMP",
+ "sort_direction": "DESC",
+ "terminal_confirmations": 0,
+ "terminal_empty_confirmed": false
+}

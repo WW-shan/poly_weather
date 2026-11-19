@@ -1,0 +1,110 @@
+{
+ "cap_hit": false,
+ "complete": true,
+ "cross_page_duplicate_count": 0,
+ "data_path": "FORWARD_A58_1794776140_1794776203.jsonl",
+ "data_sha256": "1ad071f9e1bf6a9bcb3b15e3d2b3b53abe57a46a0186b75d6937cef166d65d74",
+ "empty_confirmations": 3,
+ "empty_responses": 0,
+ "empty_view": false,
+ "end": 1794776203,
+ "errors": [],
+ "floor": 1794776140,
+ "floor_boundary_exhausted": true,
+ "floor_rows": 0,
+ "global_timestamps_descending": true,
+ "kind": "activity_window",
+ "logical_pages": 1,
+ "newest_ts": 1794776182,
+ "next_offset": 3,
+ "next_offset_empty_confirmations": 0,
+ "next_offset_first_ts": null,
+ "next_offset_last_ts": null,
+ "next_offset_proof": "cursor_exhausted",
+ "next_offset_size": 0,
+ "offset_evidence": [
+  {
+   "empty_responses": 0,
+   "offset": 0,
+   "requests": 1,
+   "retries": 0,
+   "size": 3,
+   "terminal_confirmation": false
+  }
+ ],
+ "oldest_seen_ts": 1794776165,
+ "oldest_ts": 1794776165,
+ "page_first_ts": [
+  1794776182
+ ],
+ "page_last_ts": [
+  1794776165
+ ],
+ "page_limit": 500,
+ "page_offsets": [
+  0
+ ],
+ "page_retries": 4,
+ "page_row_keys": [
+  [
+   [
+    "0xb22c58e9d756c90fb83a67215a633457b6ae681f16b9028a7500197a3c0a1d1e",
+    1794776182,
+    "MERGE",
+    "",
+    "",
+    "",
+    5.0,
+    0.0,
+    5.0
+   ],
+   [
+    "0x326affe9a06ccca433b24193fd9ea0df7939e11567eb10b0d8c4d0332d05edf8",
+    1794776182,
+    "TRADE",
+    "100386481170669932513818469569410254849076959416492594671534551303345169569897",
+    "BUY",
+    "Yes",
+    5.0,
+    0.32,
+    1.6
+   ],
+   [
+    "0xe7cc79755f6923a7b67699bec440564b00ab3987ed534ad9ef437fb36c0c3cc3",
+    1794776165,
+    "TRADE",
+    "27027842238897383783617983394747176935224667946193196229403042209980359508540",
+    "BUY",
+    "Yes",
+    5.0,
+    0.31,
+    1.55
+   ]
+  ]
+ ],
+ "page_sizes": [
+  3
+ ],
+ "page_timestamps": [
+  [
+   1794776182,
+   1794776182,
+   1794776165
+  ]
+ ],
+ "page_timestamps_descending": true,
+ "pages_fetched": 1,
+ "pages_requested": 30,
+ "published": true,
+ "reached_floor": true,
+ "retry_requests": 0,
+ "row_count": 3,
+ "rows_fetched": 3,
+ "schema_version": 6,
+ "short_page_continued_count": 1,
+ "short_page_terminal": false,
+ "sort_by": "TIMESTAMP",
+ "sort_direction": "DESC",
+ "terminal_confirmations": 0,
+ "terminal_empty_confirmed": false
+}

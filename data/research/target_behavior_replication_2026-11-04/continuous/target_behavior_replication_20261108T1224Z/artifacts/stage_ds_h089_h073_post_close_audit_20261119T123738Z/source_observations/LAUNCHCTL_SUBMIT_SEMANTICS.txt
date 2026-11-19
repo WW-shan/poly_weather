@@ -1,0 +1,23 @@
+Usage: launchctl submit -l <label> [-p <program>] [-o <stdout-path>] [-e <stderr-path>] -- <command> [arg0, arg1, ...]
+
+     submit -l label [-p executable] [-o stdout-path] [-e stderr-path] --
+	      command [arg0] [arg1] [...]
+	      A simple way of submitting a program to run without a
+	      configuration file. This mechanism also tells launchd to keep
+	      the program alive in the event of failure.
+
+	      -l label
+		       What unique label to assign this job to launchd.
+
+	      -p program
+		       What program to really execute, regardless of what
+		       follows the -- in the submit sub-command.
+
+	      -o stdout-path
+		       Where to send the stdout of the program.
+
+	      -e stderr-path
+		       Where to send the stderr of the program.
+
+     remove label
+	      Remove the job from launchd by label. This subcommand will

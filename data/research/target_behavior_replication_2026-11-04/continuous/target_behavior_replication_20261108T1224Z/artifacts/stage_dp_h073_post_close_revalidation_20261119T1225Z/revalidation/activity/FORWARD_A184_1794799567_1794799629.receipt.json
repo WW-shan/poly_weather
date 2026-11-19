@@ -1,0 +1,98 @@
+{
+ "cap_hit": false,
+ "complete": true,
+ "cross_page_duplicate_count": 0,
+ "data_path": "FORWARD_A184_1794799567_1794799629.jsonl",
+ "data_sha256": "db8422065b43e50c17cb0ab5b8dc713e3db89b569238d148526e3c09ab935c59",
+ "empty_confirmations": 3,
+ "empty_responses": 0,
+ "empty_view": false,
+ "end": 1794799629,
+ "errors": [],
+ "floor": 1794799567,
+ "floor_boundary_exhausted": true,
+ "floor_rows": 0,
+ "global_timestamps_descending": true,
+ "kind": "activity_window",
+ "logical_pages": 1,
+ "newest_ts": 1794799601,
+ "next_offset": 2,
+ "next_offset_empty_confirmations": 0,
+ "next_offset_first_ts": null,
+ "next_offset_last_ts": null,
+ "next_offset_proof": "cursor_exhausted",
+ "next_offset_size": 0,
+ "offset_evidence": [
+  {
+   "empty_responses": 0,
+   "offset": 0,
+   "requests": 1,
+   "retries": 0,
+   "size": 2,
+   "terminal_confirmation": false
+  }
+ ],
+ "oldest_seen_ts": 1794799598,
+ "oldest_ts": 1794799598,
+ "page_first_ts": [
+  1794799601
+ ],
+ "page_last_ts": [
+  1794799598
+ ],
+ "page_limit": 500,
+ "page_offsets": [
+  0
+ ],
+ "page_retries": 4,
+ "page_row_keys": [
+  [
+   [
+    "0xa64a7a46dc8ea8a81139fea492a25ff34ff3269bc81bc4a471fc1c0bcea2e46e",
+    1794799601,
+    "TRADE",
+    "12876387328223402241157378660376955498699237714648753091237030204237973053223",
+    "BUY",
+    "Yes",
+    5.0,
+    0.364,
+    1.82
+   ],
+   [
+    "0x5fadc49363f580553aae389bf5c2199508a785ed369d7d965e0e58c405223f2d",
+    1794799598,
+    "TRADE",
+    "10796725578804355894320221114998654858161898340793398717780365642259531412772",
+    "BUY",
+    "Yes",
+    5.0,
+    0.14,
+    0.7
+   ]
+  ]
+ ],
+ "page_sizes": [
+  2
+ ],
+ "page_timestamps": [
+  [
+   1794799601,
+   1794799598
+  ]
+ ],
+ "page_timestamps_descending": true,
+ "pages_fetched": 1,
+ "pages_requested": 30,
+ "published": true,
+ "reached_floor": true,
+ "retry_requests": 0,
+ "row_count": 2,
+ "rows_fetched": 2,
+ "schema_version": 6,
+ "short_page_continued_count": 1,
+ "short_page_terminal": false,
+ "sort_by": "TIMESTAMP",
+ "sort_direction": "DESC",
+ "terminal_confirmations": 0,
+ "terminal_empty_confirmed": false
+}

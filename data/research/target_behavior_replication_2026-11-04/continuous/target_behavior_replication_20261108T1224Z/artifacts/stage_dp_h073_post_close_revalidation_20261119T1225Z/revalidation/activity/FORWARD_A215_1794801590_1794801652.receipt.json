@@ -1,0 +1,122 @@
+{
+ "cap_hit": false,
+ "complete": true,
+ "cross_page_duplicate_count": 0,
+ "data_path": "FORWARD_A215_1794801590_1794801652.jsonl",
+ "data_sha256": "a0e8d6ffe208a039334fdf3a566613c89966e8767c331d28fe9e4d507068a76f",
+ "empty_confirmations": 3,
+ "empty_responses": 0,
+ "empty_view": false,
+ "end": 1794801652,
+ "errors": [],
+ "floor": 1794801590,
+ "floor_boundary_exhausted": true,
+ "floor_rows": 0,
+ "global_timestamps_descending": true,
+ "kind": "activity_window",
+ "logical_pages": 1,
+ "newest_ts": 1794801649,
+ "next_offset": 4,
+ "next_offset_empty_confirmations": 0,
+ "next_offset_first_ts": null,
+ "next_offset_last_ts": null,
+ "next_offset_proof": "cursor_exhausted",
+ "next_offset_size": 0,
+ "offset_evidence": [
+  {
+   "empty_responses": 0,
+   "offset": 0,
+   "requests": 1,
+   "retries": 0,
+   "size": 4,
+   "terminal_confirmation": false
+  }
+ ],
+ "oldest_seen_ts": 1794801626,
+ "oldest_ts": 1794801626,
+ "page_first_ts": [
+  1794801649
+ ],
+ "page_last_ts": [
+  1794801626
+ ],
+ "page_limit": 500,
+ "page_offsets": [
+  0
+ ],
+ "page_retries": 4,
+ "page_row_keys": [
+  [
+   [
+    "0x317d510fa2f6706a3de93fdf51ed7b2794185dfa37ac9a7bb16d96511d8df590",
+    1794801649,
+    "CONVERSION",
+    "",
+    "",
+    "",
+    4.32,
+    0.0,
+    4.32
+   ],
+   [
+    "0x0cb1f0f06801bbc7051ac3ba06deb10ad8fccb66f9f01fe8348dac3387b8b3cc",
+    1794801643,
+    "CONVERSION",
+    "",
+    "",
+    "",
+    5.0,
+    0.0,
+    5.0
+   ],
+   [
+    "0x51daaf78cb1259081a439eb9f4789a4164db69e11281ee324911e469dfdc8868",
+    1794801631,
+    "TRADE",
+    "4781497202167918292503897421797137922109608418095696072514766286929775511653",
+    "BUY",
+    "No",
+    4.32,
+    0.97,
+    4.19668
+   ],
+   [
+    "0x984f030ae845926680b0ecd31a995b3bf0e4cd8c85714e3dd32997b768f413a9",
+    1794801626,
+    "TRADE",
+    "43358522887688952789726940492660504457205968129993480619247404286621081995094",
+    "BUY",
+    "No",
+    5.0,
+    0.57,
+    2.85
+   ]
+  ]
+ ],
+ "page_sizes": [
+  4
+ ],
+ "page_timestamps": [
+  [
+   1794801649,
+   1794801643,
+   1794801631,
+   1794801626
+  ]
+ ],
+ "page_timestamps_descending": true,
+ "pages_fetched": 1,
+ "pages_requested": 30,
+ "published": true,
+ "reached_floor": true,
+ "retry_requests": 0,
+ "row_count": 4,
+ "rows_fetched": 4,
+ "schema_version": 6,
+ "short_page_continued_count": 1,
+ "short_page_terminal": false,
+ "sort_by": "TIMESTAMP",
+ "sort_direction": "DESC",
+ "terminal_confirmations": 0,
+ "terminal_empty_confirmed": false
+}

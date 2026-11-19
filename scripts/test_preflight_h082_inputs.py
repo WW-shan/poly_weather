@@ -2,6 +2,8 @@ import hashlib
 import json
 from pathlib import Path
 
+import pytest
+
 import preflight_h082_inputs as pf
 
 REPO = Path(__file__).resolve().parent.parent
@@ -40,9 +42,13 @@ def _artifact(tmp_path):
         'status': 'COMPLETE', 'snapshot_ts': 900,
         'pages': [{'raw_path': 'raw/universe/page0.json', 'raw_sha256': _sha(page)}],
     }) + '\n', encoding='utf-8')
-    (artifact / 'BOOK_SNAPSHOTS.jsonl').write_text('{"book": {}}\n', encoding='utf-8')
+    (artifact / 'BOOK_SNAPSHOTS.jsonl').write_text(
+        json.dumps({'snapshot_ts': 950, 'snapshot_id': 'snap-950',
+                    'book': {}}) + '\n', encoding='utf-8')
     (artifact / 'BOOK_SNAPSHOT_ATTEMPTS.jsonl').write_text(
-        '{"status": "COMPLETE", "requested": 1, "returned": 1}\n', encoding='utf-8')
+        json.dumps({'snapshot_ts': 950, 'snapshot_id': 'snap-950',
+                    'status': 'COMPLETE',
+                    'requested': 1, 'returned': 1}) + '\n', encoding='utf-8')
     windows = [_window(artifact, 'BOOT', 900, 1000),
                _window(artifact, 'FORWARD', 1000, 200000)]
     (artifact / 'ACTIVITY_WINDOWS.jsonl').write_text(
@@ -168,3 +174,120 @@ def test_prior_anchor_audit_must_bind_frozen_activity_hash(tmp_path):
     assert result['ready'] is False
     failed = {row['name'] for row in result['checks'] if not row['ok']}
     assert 'stage_cj_prior_anchor_audit' in failed
+
+
+def test_book_snapshots_are_streamed_without_whole_file_json_loading(tmp_path, monkeypatch):
+    artifact, prior = _artifact(tmp_path)
+    anchor = _anchor_audit(tmp_path, prior)
+    original = pf.ev._read_jsonl
+
+    def guarded(path):
+        if Path(path).name == 'BOOK_SNAPSHOTS.jsonl':
+            raise AssertionError('BOOK_SNAPSHOTS must not be loaded as one list')
+        return original(path)
+
+    monkeypatch.setattr(pf.ev, '_read_jsonl', guarded)
+    result = pf.check_artifact(artifact, prior, PREREG,
+                               start_ts=1000, end_ts=200000,
+                               lookback_start_ts=900,
+                               prior_anchor_audit=anchor)
+    assert result['ready'] is True, result
+
+
+def test_post_freeze_book_rows_block_preflight(tmp_path):
+    artifact, prior = _artifact(tmp_path)
+    anchor = _anchor_audit(tmp_path, prior)
+    with (artifact / 'BOOK_SNAPSHOTS.jsonl').open('a', encoding='utf-8') as handle:
+        handle.write(json.dumps({'snapshot_ts': 200001, 'book': {}}) + '\n')
+    with (artifact / 'BOOK_SNAPSHOT_ATTEMPTS.jsonl').open('a', encoding='utf-8') as handle:
+        handle.write(json.dumps({'snapshot_ts': 200001, 'status': 'PARTIAL_DATA_INCOMPLETE',
+                                 'requested': 1, 'returned': 0}) + '\n')
+    result = pf.check_artifact(artifact, prior, PREREG,
+                               start_ts=1000, end_ts=200000,
+                               lookback_start_ts=900,
+                               prior_anchor_audit=anchor)
+    assert result['ready'] is False
+    check = next(row for row in result['checks'] if row['name'] == 'book_snapshots')
+    assert check['ok'] is False
+    assert check['detail']['post_end_rows'] == 1
+    assert check['detail']['post_end_attempts'] == 1
+
+
+def test_in_range_partial_book_attempts_block_preflight(tmp_path):
+    artifact, prior = _artifact(tmp_path)
+    anchor = _anchor_audit(tmp_path, prior)
+    (artifact / 'BOOK_SNAPSHOT_ATTEMPTS.jsonl').write_text(json.dumps({
+        'snapshot_ts': 950, 'snapshot_id': 'snap-950',
+        'status': 'PARTIAL_DATA_INCOMPLETE', 'requested': 1, 'returned': 1,
+    }) + '\n', encoding='utf-8')
+
+    result = pf.check_artifact(artifact, prior, PREREG,
+                               start_ts=1000, end_ts=200000,
+                               lookback_start_ts=900,
+                               prior_anchor_audit=anchor)
+
+    assert result['ready'] is False
+    check = next(row for row in result['checks'] if row['name'] == 'book_snapshots')
+    assert check['ok'] is False
+    assert check['detail']['attempt_in_range_status_counts'] == {
+        'PARTIAL_DATA_INCOMPLETE': 1,
+    }
+
+
+def test_complete_book_attempt_without_matching_rows_blocks_preflight(tmp_path):
+    artifact, prior = _artifact(tmp_path)
+    anchor = _anchor_audit(tmp_path, prior)
+    (artifact / 'BOOK_SNAPSHOT_ATTEMPTS.jsonl').write_text(json.dumps({
+        'snapshot_ts': 950, 'snapshot_id': 'snap-950',
+        'status': 'COMPLETE', 'requested': 1, 'returned': 1,
+    }) + '\n', encoding='utf-8')
+    (artifact / 'BOOK_SNAPSHOTS.jsonl').write_text(json.dumps({
+        'snapshot_ts': 950, 'snapshot_id': 'different-snapshot', 'book': {},
+    }) + '\n', encoding='utf-8')
+
+    result = pf.check_artifact(artifact, prior, PREREG,
+                               start_ts=1000, end_ts=200000,
+                               lookback_start_ts=900,
+                               prior_anchor_audit=anchor)
+
+    assert result['ready'] is False
+    check = next(row for row in result['checks'] if row['name'] == 'book_snapshots')
+    assert check['ok'] is False
+    assert check['detail']['complete_snapshot_ids_expected'] == 1
+    assert check['detail']['complete_snapshot_ids_present'] == 0
+
+
+def test_malformed_book_row_blocks_preflight(tmp_path):
+    artifact, prior = _artifact(tmp_path)
+    anchor = _anchor_audit(tmp_path, prior)
+    with (artifact / 'BOOK_SNAPSHOTS.jsonl').open('a', encoding='utf-8') as handle:
+        handle.write('{not-json}\n')
+
+    result = pf.check_artifact(artifact, prior, PREREG,
+                               start_ts=1000, end_ts=200000,
+                               lookback_start_ts=900,
+                               prior_anchor_audit=anchor)
+
+    assert result['ready'] is False
+    check = next(row for row in result['checks'] if row['name'] == 'book_snapshots')
+    assert check['ok'] is False
+    assert check['detail']['snapshot_malformed_rows'] == 1
+
+
+def test_complete_attempt_without_snapshot_id_blocks_preflight(tmp_path):
+    artifact, prior = _artifact(tmp_path)
+    anchor = _anchor_audit(tmp_path, prior)
+    (artifact / 'BOOK_SNAPSHOT_ATTEMPTS.jsonl').write_text(json.dumps({
+        'snapshot_ts': 950, 'status': 'COMPLETE',
+        'requested': 1, 'returned': 1,
+    }) + '\n', encoding='utf-8')
+
+    result = pf.check_artifact(artifact, prior, PREREG,
+                               start_ts=1000, end_ts=200000,
+                               lookback_start_ts=900,
+                               prior_anchor_audit=anchor)
+
+    assert result['ready'] is False
+    check = next(row for row in result['checks'] if row['name'] == 'book_snapshots')
+    assert check['ok'] is False
+    assert check['detail']['complete_attempts_without_snapshot_id'] == 1

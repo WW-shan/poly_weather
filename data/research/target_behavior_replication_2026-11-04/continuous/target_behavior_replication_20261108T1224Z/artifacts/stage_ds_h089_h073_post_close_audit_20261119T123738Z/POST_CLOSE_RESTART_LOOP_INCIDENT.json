@@ -1,0 +1,62 @@
+{
+  "created_utc": "2026-11-19T12:38:30Z",
+  "credentials_read": 0,
+  "hypothesis": "H-073",
+  "impact": {
+    "derived_book_isolation_required": true,
+    "h082_evaluator_runs": 0,
+    "post_end_activity_rows": 0,
+    "post_end_activity_windows": 0,
+    "post_end_book_attempts": 59,
+    "post_end_book_rows": 224957,
+    "raw_source_bytes_preserved": true
+  },
+  "live_account_orders_signed": 0,
+  "mitigation": {
+    "action": "launchctl remove com.polyweather.stage-dk-h073-a6",
+    "launchd_matches_after_remove": 0,
+    "observer_processes_after_remove": 0,
+    "removal_utc": null,
+    "removal_utc_reason": "The remove action occurred before this audit turn; only post-removal state was re-observed.",
+    "verification_artifact": "source_observations/PROCESS_CHECK.txt",
+    "verification_utc": "2026-11-19T12:37:50Z"
+  },
+  "next_control": "Filter every snapshot_ts > 1795032000 row and attempt in the derived artifact and require the H-082 input preflight to report zero post-end rows before the one-use evaluator.",
+  "orders_submitted": 0,
+  "production": "NO-GO",
+  "restart_loop": {
+    "completions_after_first_complete": 58,
+    "event_counts": {
+      "COMPLETE": 59,
+      "START": 64,
+      "STOP": 2
+    },
+    "final_event": {
+      "kind": "START",
+      "max_end_ts": 1795032000,
+      "pid": 26520,
+      "start_ts": 1794772800,
+      "utc": "2026-11-19T12:22:35Z"
+    },
+    "final_event_has_matching_complete": false,
+    "first_complete_utc": "2026-11-18T20:31:06Z",
+    "last_complete_utc": "2026-11-19T12:22:35Z",
+    "launchd_label": "com.polyweather.stage-dk-h073-a6",
+    "restarts_after_first_complete": 59
+  },
+  "root_cause": {
+    "confidence": "supported",
+    "description": "The job was submitted with `launchctl submit`, whose documented simple-submission path tells launchd to keep the program alive. The observer correctly wrote COMPLETE and exited at the frozen end, but the job was never removed, so launchd relaunched it.",
+    "evidence": "The launchctl man page documents submit as keeping the program alive; the event log shows 59 new START events after the first COMPLETE, 58 further COMPLETE events and a final unmatched START.",
+    "exact_submit_flags_persisted": false,
+    "limitation": "The original submit invocation is not available as a durable plist; the relaunch behavior and documented submit semantics are directly observed.",
+    "submit_semantics_artifact": "source_observations/LAUNCHCTL_SUBMIT_SEMANTICS.txt"
+  },
+  "schema": "poly_weather.h073_post_close_restart_loop_incident.v1",
+  "source_activity_sha256": "5d6ebf17d162dc45e627c903125fa28a3affb502ed25439ef83c39685f75cc0f",
+  "source_activity_sha256_matches_selection": true,
+  "source_artifact": "/Users/ww/Project/poly_weather/data/research/target_behavior_replication_2026-11-04/continuous/target_behavior_replication_20261108T1224Z/artifacts/stage_dk_h073_post_stage_cj_forward_observer_20261115T1941Z",
+  "stage": "Stage DK / H-089 audit",
+  "status": "MITIGATED",
+  "summary": "The launchd-submitted H-073 observer repeatedly restarted after its successful frozen-end completion, appending post-end book attempts and rows until the job was removed."
+}

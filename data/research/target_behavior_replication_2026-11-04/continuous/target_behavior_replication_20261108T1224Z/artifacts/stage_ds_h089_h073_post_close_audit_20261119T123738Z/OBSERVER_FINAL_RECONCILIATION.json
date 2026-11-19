@@ -1,0 +1,92 @@
+{
+  "activity_windows": {
+    "frozen_end_reached": true,
+    "max_end_ts": 1795032000,
+    "max_end_utc": "2026-11-18T20:00:00Z",
+    "post_end_rows": 0,
+    "rows": 1102,
+    "status_counts": {
+      "COMPLETE": 1098,
+      "DATA_INCOMPLETE": 4
+    }
+  },
+  "authoritative_interpretation": [
+    "H-073 reached the frozen activity end at 1795032000 with zero post-end activity rows.",
+    "The source OBSERVER_STATE.json is stale at file level because the final restart overwrote terminal fields with status RUNNING.",
+    "The job is not currently running; the observer was stopped by unloading launchd, not by an observed STOP event.",
+    "Post-end book bytes are preserved as incident evidence and must be excluded from the derived evaluator artifact.",
+    "No claim of valid H-082 evaluation is made until legacy windows are revalidated, conversions decode, book rows are frozen, and all preflight checks pass."
+  ],
+  "book_attempts": {
+    "first_snapshot_ts": 1794772803,
+    "in_range_rows": 180,
+    "in_range_status_counts": {
+      "COMPLETE": 59,
+      "PARTIAL_DATA_INCOMPLETE": 102,
+      "PARTIAL_EMPTY_OR_MISSING": 19
+    },
+    "last_snapshot_ts": 1795090857,
+    "malformed_rows": 0,
+    "post_end_rows": 59,
+    "post_end_status_counts": {
+      "PARTIAL_DATA_INCOMPLETE": 51,
+      "PARTIAL_EMPTY_OR_MISSING": 8
+    },
+    "rows": 239
+  },
+  "book_snapshots": {
+    "first_snapshot_ts": 1794772803,
+    "in_range_rows": 771518,
+    "last_snapshot_ts": 1795090857,
+    "malformed_rows": 0,
+    "post_end_rows": 224957,
+    "rows": 996475
+  },
+  "created_utc": "2026-11-19T12:38:30Z",
+  "credentials_read": 0,
+  "event_log": {
+    "counts": {
+      "COMPLETE": 59,
+      "START": 64,
+      "STOP": 2
+    },
+    "final_event": {
+      "kind": "START",
+      "max_end_ts": 1795032000,
+      "pid": 26520,
+      "start_ts": 1794772800,
+      "utc": "2026-11-19T12:22:35Z"
+    },
+    "first_complete_utc": "2026-11-18T20:31:06Z",
+    "last_complete_utc": "2026-11-19T12:22:35Z",
+    "rows": 125,
+    "terminal_sequence": "COMPLETE at 2026-11-19T12:22:35Z immediately followed by START pid 26520; external unload produced no final event."
+  },
+  "hypothesis": "H-073",
+  "live_account_orders_signed": 0,
+  "observer_hashes": {
+    "book_attempts_sha256": "732a25dd239c8bb822be6af453c8e73464a254fc7d392957b1aab0adcf889ed4",
+    "book_snapshots_sha256": "ac814dc3e32bbfedb552a88c5c5cf8fd752a98bbc1632e2c698cf2426ff943ce",
+    "events_sha256": "606a6796f6299fd2ec8c720c550bff6a600b398119ed5dcca116a1802098ab34",
+    "state_sha256": "a40da2a89029d98fff135f81ad68fa1c8de3cc308b33eb2dacefea87bf32362c"
+  },
+  "orders_submitted": 0,
+  "process_state": {
+    "launchd_matches_after_remove": 0,
+    "observer_processes_after_remove": 0,
+    "observer_state_file_is_current_runtime_truth": false,
+    "observer_state_file_pid": 26520,
+    "observer_state_file_status": "RUNNING",
+    "observer_state_file_stop_reason": "TIME_LIMIT_REACHED",
+    "observer_state_file_stopped_utc": "2026-11-19T12:22:35Z",
+    "reason": "The final launchd restart wrote START/status RUNNING after the preceding COMPLETE. The job was then unloaded; no matching COMPLETE or STOP followed, and no process remains.",
+    "verification_utc": "2026-11-19T12:37:50Z"
+  },
+  "production": "NO-GO",
+  "schema": "poly_weather.h073_observer_final_reconciliation.v1",
+  "source_activity_sha256": "5d6ebf17d162dc45e627c903125fa28a3affb502ed25439ef83c39685f75cc0f",
+  "source_activity_sha256_matches_selection": true,
+  "source_artifact": "/Users/ww/Project/poly_weather/data/research/target_behavior_replication_2026-11-04/continuous/target_behavior_replication_20261108T1224Z/artifacts/stage_dk_h073_post_stage_cj_forward_observer_20261115T1941Z",
+  "stage": "Stage DK / H-089 audit",
+  "status": "TERMINAL_BY_EXTERNAL_UNLOAD_WITH_STALE_STATE_FILE"
+}

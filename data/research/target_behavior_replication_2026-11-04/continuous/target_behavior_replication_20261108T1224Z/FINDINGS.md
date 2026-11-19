@@ -1948,3 +1948,52 @@ windows remain subject to the same H-084 post-close revalidation.
 
 Artifact: `artifacts/stage_dr_h088_stage_cj_legacy_revalidation_20261116T122650Z`;
 SHA256SUMS `552df0f82f6d42634ba93f6b7b990d3fcc42341dcdcd6e23663bb88099c3923b`.
+
+
+## Cycle 103 — H-073 post-close audit ends DATA_INCOMPLETE
+
+H-073 reached the frozen activity end at `1795032000` with **1,102** activity
+window records and zero post-end activity rows. The launchd-submitted observer
+did not stop cleanly at the process boundary: after its first `COMPLETE` at
+`2026-11-18T20:31:06Z`, launchd relaunched it repeatedly. The preserved event log
+ends with **64 START / 59 COMPLETE / 2 STOP**; the final START for PID 26520 has
+no matching COMPLETE. `launchctl remove` left zero matching jobs and zero
+observer processes. `OBSERVER_STATE.json` remains stale at `status=RUNNING`.
+
+The restarts appended **224,957** post-end book rows and **59** post-end
+attempts. All post-end attempts were partial. The new book preflight uses a
+line-streaming scan: on the 1.8GB source file it peaked at **70,238,208 bytes**
+RSS and correctly blocked the source artifact. The derived-only book-freeze tool
+is tested but was not run because no derived artifact was built.
+
+Post-close revalidation attempted all **358** legacy windows with the fixed
+schema-v6 fetcher. Results: **340 MATCH / 11 MISMATCH_SHA / 7
+MISMATCH_SHA_AND_ROWS**. The source activity hash stayed
+`5d6ebf17d162dc45e627c903125fa28a3affb502ed25439ef83c39685f75cc0f`, and the
+harness refused to create `revalidated_artifact/`.
+
+Row-level diagnostics found **51 added core-row occurrences and zero removals**.
+**45 added core keys are absent from the original union**, including 28 TRADE,
+9 MERGE and 8 CONVERSION rows in `BOOT_A7` from
+`2026-11-16T22:29:04Z` through `2026-11-16T22:39:52Z`. Six other added rows are
+window-boundary duplicates already present elsewhere in the original union.
+Fifteen rows differ only in metadata fields: `eventSlug` (15), `outcomeIndex`
+(12), `outcome` (2), `slug` (1) and `title` (1).
+
+This is an activity-completeness failure, not a permissible repair or tuning
+window. No derived artifact, conversion decode, final input preflight or
+H-082/T-137 evaluator run followed. The evaluator count remains **0**.
+
+Verification: focused tests **96 passed**; full suite **3,272 passed / 5
+skipped** in 172.79 s; full-suite peak RSS **1,754,595,328 bytes**, swaps **0**;
+independent H-089 audit **18/18 PASS**; H-082 code freeze **all_match=true**.
+The source preflight is **11/14**, with the book gate correctly rejecting the
+post-end data, and the legacy terminal-proof gate correctly rejecting the 18
+mismatches. Production remains **NO-GO**.
+
+Artifacts: `artifacts/stage_dp_h073_post_close_revalidation_20261119T1225Z`
+(`SHA256SUMS` `ae9dfc7555c2d570497617e57f80580e3f287ee0299cd13e1f15d01ac6997021`)
+and `artifacts/stage_ds_h089_h073_post_close_audit_20261119T123738Z`
+(`SHA256SUMS` `9b88f967ec951fc4399daede37c24c0f1cbda9e980d091446dcfb159ea7e13cd`).
+Next: a new independent forward observation is required; H-073 must not feed
+the frozen H-082 evaluator.

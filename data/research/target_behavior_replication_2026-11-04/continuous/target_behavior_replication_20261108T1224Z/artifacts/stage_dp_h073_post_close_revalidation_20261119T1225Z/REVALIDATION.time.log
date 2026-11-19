@@ -1,0 +1,28 @@
+Traceback (most recent call last):
+  File "/Users/ww/Project/poly_weather/scripts/revalidate_h073_windows.py", line 532, in <module>
+    raise SystemExit(main())
+                     ^^^^^^
+  File "/Users/ww/Project/poly_weather/scripts/revalidate_h073_windows.py", line 523, in main
+    summary = run_revalidation(
+              ^^^^^^^^^^^^^^^^^
+  File "/Users/ww/Project/poly_weather/scripts/revalidate_h073_windows.py", line 469, in run_revalidation
+    raise RuntimeError('refusing to build artifact: not all legacy windows match')
+RuntimeError: refusing to build artifact: not all legacy windows match
+     1365.54 real         7.49 user         4.80 sys
+           120700928  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+              500147  page reclaims
+                1618  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                4443  messages sent
+               21720  messages received
+                   0  signals received
+                7580  voluntary context switches
+               25705  involuntary context switches
+         16091250910  instructions retired
+          8498397344  cycles elapsed
+           102318608  peak memory footprint

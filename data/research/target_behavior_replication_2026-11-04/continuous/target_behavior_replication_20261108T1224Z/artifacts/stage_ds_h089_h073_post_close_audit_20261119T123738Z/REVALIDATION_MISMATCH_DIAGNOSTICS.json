@@ -1,0 +1,765 @@
+{
+  "aggregate": {
+    "added_core_keys_absent_from_original_union": 45,
+    "added_core_keys_present_elsewhere_in_original_union": 6,
+    "added_core_row_occurrences": 51,
+    "added_type_counts": {
+      "CONVERSION": 9,
+      "MERGE": 12,
+      "TRADE": 30
+    },
+    "metadata_changed_field_counts": {
+      "eventSlug": 15,
+      "outcome": 2,
+      "outcomeIndex": 12,
+      "slug": 1,
+      "title": 1
+    },
+    "metadata_changed_rows": 15,
+    "removed_core_row_occurrences": 0
+  },
+  "artifact": "/Users/ww/Project/poly_weather/data/research/target_behavior_replication_2026-11-04/continuous/target_behavior_replication_20261108T1224Z/artifacts/stage_dk_h073_post_stage_cj_forward_observer_20261115T1941Z",
+  "credentials_read": 0,
+  "interpretation_boundary": "Core-key identity here is an audit diagnostic only. It does not upgrade any mismatched window to MATCH and does not authorize a derived artifact or the one-use H-082 evaluator.",
+  "live_account_orders_signed": 0,
+  "matched_windows": 340,
+  "mismatched_windows": 18,
+  "mismatches": [
+    {
+      "added_at_window_end": 0,
+      "added_core_keys_absent_from_original_union": 45,
+      "added_core_keys_present_elsewhere_in_original_union": 0,
+      "added_core_row_occurrences": 45,
+      "added_timestamp_max": 1794772792,
+      "added_timestamp_min": 1794772144,
+      "data_path": "raw/activity/BOOT_A7_1794755100_1794772800.jsonl",
+      "end": 1794772800,
+      "floor": 1794755100,
+      "metadata_change_examples": [],
+      "metadata_changed_fields": {},
+      "metadata_changed_rows": 0,
+      "new_row_count": 1319,
+      "new_sha256": "5cf1faec2a0f944263742ed2d30c07e926f2afb05b487d25538c48871416a8dc",
+      "original_row_count": 1274,
+      "original_sha256": "d1559fed6412f6e41cb627676edf5bd734080321bba3896d1b8d1b3538742032",
+      "removed_core_row_occurrences": 0,
+      "row_count_delta": 45,
+      "status": "MISMATCH_SHA_AND_ROWS"
+    },
+    {
+      "added_at_window_end": 0,
+      "added_core_keys_absent_from_original_union": 0,
+      "added_core_keys_present_elsewhere_in_original_union": 0,
+      "added_core_row_occurrences": 0,
+      "added_timestamp_max": null,
+      "added_timestamp_min": null,
+      "data_path": "raw/activity/FORWARD_A28_1794774119_1794774181.jsonl",
+      "end": 1794774181,
+      "floor": 1794774119,
+      "metadata_change_examples": [
+        {
+          "changed_fields": {
+            "eventSlug": {
+              "new": "highest-temperature-in-wellington-on-november-17-2026",
+              "old": ""
+            },
+            "outcomeIndex": {
+              "new": 1,
+              "old": 999
+            }
+          },
+          "core_key": [
+            1794774181,
+            "0x77be25da9c0671e58e84b4b85d42f63f389e44040ff93b443e735981bbe1334c",
+            "0x86c35d56f9649d34e0137e918acd5e25d095892d5d7fc1d7eba96062d3e66318",
+            "TRADE",
+            "70840483596066581446888446040338147502202550686304769089007971162656883504949",
+            "BUY"
+          ]
+        }
+      ],
+      "metadata_changed_fields": {
+        "eventSlug": 1,
+        "outcomeIndex": 1
+      },
+      "metadata_changed_rows": 1,
+      "new_row_count": 3,
+      "new_sha256": "920d4f28a82361824df078f9169658b40f0868744c454ede31dad2beaf493a5a",
+      "original_row_count": 3,
+      "original_sha256": "a1807ad43f5231299be43930e0fe9cda2afaeb53d0f0aad0ea78c3134b4c5632",
+      "removed_core_row_occurrences": 0,
+      "row_count_delta": 0,
+      "status": "MISMATCH_SHA"
+    },
+    {
+      "added_at_window_end": 0,
+      "added_core_keys_absent_from_original_union": 0,
+      "added_core_keys_present_elsewhere_in_original_union": 0,
+      "added_core_row_occurrences": 0,
+      "added_timestamp_max": null,
+      "added_timestamp_min": null,
+      "data_path": "raw/activity/FORWARD_A30_1794774243_1794774305.jsonl",
+      "end": 1794774305,
+      "floor": 1794774243,
+      "metadata_change_examples": [
+        {
+          "changed_fields": {
+            "eventSlug": {
+              "new": "highest-temperature-in-toronto-on-november-16-2026",
+              "old": ""
+            },
+            "slug": {
+              "new": "highest-temperature-in-toronto-on-november-16-2026",
+              "old": ""
+            },
+            "title": {
+              "new": "Highest temperature in Toronto on November 16?",
+              "old": ""
+            }
+          },
+          "core_key": [
+            1794774302,
+            "0x5a0634559ba03495f0b6b0d0fa2737c671e6e2ccc42a5def6fd721ec703c3ee1",
+            "0x0cb7dcc06dcb5df12e891fc10b0a38259102cc2d19527693fb5072071de99500",
+            "CONVERSION",
+            "",
+            ""
+          ]
+        }
+      ],
+      "metadata_changed_fields": {
+        "eventSlug": 1,
+        "slug": 1,
+        "title": 1
+      },
+      "metadata_changed_rows": 1,
+      "new_row_count": 6,
+      "new_sha256": "d83117534b686e07db23488e28f84e7d56e4d456fe44c05d08a614003db328f3",
+      "original_row_count": 6,
+      "original_sha256": "164c31cc7675d9128c7c09dca14803d93f9db6bf3582468d6468376f3a335624",
+      "removed_core_row_occurrences": 0,
+      "row_count_delta": 0,
+      "status": "MISMATCH_SHA"
+    },
+    {
+      "added_at_window_end": 1,
+      "added_core_keys_absent_from_original_union": 0,
+      "added_core_keys_present_elsewhere_in_original_union": 1,
+      "added_core_row_occurrences": 1,
+      "added_timestamp_max": 1794774614,
+      "added_timestamp_min": 1794774614,
+      "data_path": "raw/activity/FORWARD_A35_1794774552_1794774614.jsonl",
+      "end": 1794774614,
+      "floor": 1794774552,
+      "metadata_change_examples": [],
+      "metadata_changed_fields": {},
+      "metadata_changed_rows": 0,
+      "new_row_count": 5,
+      "new_sha256": "38abfa8d42f36a4381069d9a3483929c42c56943f6d53731bb45030d7d4d57fd",
+      "original_row_count": 4,
+      "original_sha256": "944516313471623e6f11f498584694a235a006f44b19279c3c7e1fc94dda33ba",
+      "removed_core_row_occurrences": 0,
+      "row_count_delta": 1,
+      "status": "MISMATCH_SHA_AND_ROWS"
+    },
+    {
+      "added_at_window_end": 0,
+      "added_core_keys_absent_from_original_union": 0,
+      "added_core_keys_present_elsewhere_in_original_union": 0,
+      "added_core_row_occurrences": 0,
+      "added_timestamp_max": null,
+      "added_timestamp_min": null,
+      "data_path": "raw/activity/FORWARD_A111_1794779735_1794779797.jsonl",
+      "end": 1794779797,
+      "floor": 1794779735,
+      "metadata_change_examples": [
+        {
+          "changed_fields": {
+            "eventSlug": {
+              "new": "highest-temperature-in-atlanta-on-november-17-2026",
+              "old": ""
+            },
+            "outcomeIndex": {
+              "new": 1,
+              "old": 999
+            }
+          },
+          "core_key": [
+            1794779797,
+            "0xa0826e321dee891d0493c969a23334945fb36371f4f97ba458df50932a5961ae",
+            "0xc84778379304ddbb0d71789c6066e646c874d577330ad16d493a874cb3b9eb66",
+            "TRADE",
+            "85319486377886305517207173718348686929119742345583709534208916885990952285005",
+            "BUY"
+          ]
+        }
+      ],
+      "metadata_changed_fields": {
+        "eventSlug": 1,
+        "outcomeIndex": 1
+      },
+      "metadata_changed_rows": 1,
+      "new_row_count": 2,
+      "new_sha256": "111ec6acd1b23b4620ca96b17dc5fe78352f24ab72407cf679e598fa0d52a33d",
+      "original_row_count": 2,
+      "original_sha256": "4577c34e44088751aea75809e763d155145bd08d4fc39ed7b40be2585db70c37",
+      "removed_core_row_occurrences": 0,
+      "row_count_delta": 0,
+      "status": "MISMATCH_SHA"
+    },
+    {
+      "added_at_window_end": 1,
+      "added_core_keys_absent_from_original_union": 0,
+      "added_core_keys_present_elsewhere_in_original_union": 1,
+      "added_core_row_occurrences": 1,
+      "added_timestamp_max": 1794796354,
+      "added_timestamp_min": 1794796354,
+      "data_path": "raw/activity/FORWARD_A135_1794796292_1794796354.jsonl",
+      "end": 1794796354,
+      "floor": 1794796292,
+      "metadata_change_examples": [],
+      "metadata_changed_fields": {},
+      "metadata_changed_rows": 0,
+      "new_row_count": 12,
+      "new_sha256": "807c6877d76553f68fd8530a3b4471abb220e27745bfa9d978f06ab376d7d3ae",
+      "original_row_count": 11,
+      "original_sha256": "b0f298902387819c8c705278c338ae355173cf5d8df93a115ecf67d95e4ad428",
+      "removed_core_row_occurrences": 0,
+      "row_count_delta": 1,
+      "status": "MISMATCH_SHA_AND_ROWS"
+    },
+    {
+      "added_at_window_end": 0,
+      "added_core_keys_absent_from_original_union": 0,
+      "added_core_keys_present_elsewhere_in_original_union": 0,
+      "added_core_row_occurrences": 0,
+      "added_timestamp_max": null,
+      "added_timestamp_min": null,
+      "data_path": "raw/activity/FORWARD_A137_1794796416_1794796478.jsonl",
+      "end": 1794796478,
+      "floor": 1794796416,
+      "metadata_change_examples": [
+        {
+          "changed_fields": {
+            "eventSlug": {
+              "new": "highest-temperature-in-moscow-on-november-16-2026",
+              "old": ""
+            },
+            "outcomeIndex": {
+              "new": 1,
+              "old": 999
+            }
+          },
+          "core_key": [
+            1794796478,
+            "0xc502529762010b7185d6aa74e3c912d0fe83a537c28f1bcb3102d92093f6dee2",
+            "0x608e54d40a6a58fb7b6801435501c8bbed6de7318f17a3f7dae9777d7e7822c1",
+            "TRADE",
+            "42397337229081967910283776821804660542984832493632523888410683442351453047447",
+            "BUY"
+          ]
+        },
+        {
+          "changed_fields": {
+            "eventSlug": {
+              "new": "highest-temperature-in-moscow-on-november-16-2026",
+              "old": ""
+            },
+            "outcomeIndex": {
+              "new": 1,
+              "old": 999
+            }
+          },
+          "core_key": [
+            1794796478,
+            "0xc502529762010b7185d6aa74e3c912d0fe83a537c28f1bcb3102d92093f6dee2",
+            "0x608e54d40a6a58fb7b6801435501c8bbed6de7318f17a3f7dae9777d7e7822c1",
+            "TRADE",
+            "42397337229081967910283776821804660542984832493632523888410683442351453047447",
+            "BUY"
+          ]
+        }
+      ],
+      "metadata_changed_fields": {
+        "eventSlug": 2,
+        "outcomeIndex": 2
+      },
+      "metadata_changed_rows": 2,
+      "new_row_count": 8,
+      "new_sha256": "81e3aa942b58e54a95cb4ec2f44ed30dfe6db2832cbca782abf853389359f38d",
+      "original_row_count": 8,
+      "original_sha256": "7e1f3f9a37b78bbd2b7e86d8f442a36cbff55490ac05ce5adf2700a91333ba1d",
+      "removed_core_row_occurrences": 0,
+      "row_count_delta": 0,
+      "status": "MISMATCH_SHA"
+    },
+    {
+      "added_at_window_end": 1,
+      "added_core_keys_absent_from_original_union": 0,
+      "added_core_keys_present_elsewhere_in_original_union": 1,
+      "added_core_row_occurrences": 1,
+      "added_timestamp_max": 1794797222,
+      "added_timestamp_min": 1794797222,
+      "data_path": "raw/activity/FORWARD_A148_1794797159_1794797222.jsonl",
+      "end": 1794797222,
+      "floor": 1794797159,
+      "metadata_change_examples": [],
+      "metadata_changed_fields": {},
+      "metadata_changed_rows": 0,
+      "new_row_count": 9,
+      "new_sha256": "592038eeded30fdb0124c58fcff2235c4a1b9379682c17f6c3fcc40d9b22f431",
+      "original_row_count": 8,
+      "original_sha256": "6ca858d7cf33a0b6605b92ac1b47b6cf1e38173887118022071541678d61a2db",
+      "removed_core_row_occurrences": 0,
+      "row_count_delta": 1,
+      "status": "MISMATCH_SHA_AND_ROWS"
+    },
+    {
+      "added_at_window_end": 0,
+      "added_core_keys_absent_from_original_union": 0,
+      "added_core_keys_present_elsewhere_in_original_union": 0,
+      "added_core_row_occurrences": 0,
+      "added_timestamp_max": null,
+      "added_timestamp_min": null,
+      "data_path": "raw/activity/FORWARD_A150_1794797284_1794797346.jsonl",
+      "end": 1794797346,
+      "floor": 1794797284,
+      "metadata_change_examples": [
+        {
+          "changed_fields": {
+            "eventSlug": {
+              "new": "highest-temperature-in-busan-on-november-16-2026",
+              "old": ""
+            },
+            "outcomeIndex": {
+              "new": 1,
+              "old": 999
+            }
+          },
+          "core_key": [
+            1794797345,
+            "0xdb06984815a2455e0465e9fd4fcdd0c3003c26f8274ca6d9b679a8fa8ce86169",
+            "0x34829c43db3ab13b84a85ebbfc7113602a386899f354b3018f8f910f457125bc",
+            "TRADE",
+            "44442050025827969576816402757736855714400908109621882435855299945884669688345",
+            "BUY"
+          ]
+        }
+      ],
+      "metadata_changed_fields": {
+        "eventSlug": 1,
+        "outcomeIndex": 1
+      },
+      "metadata_changed_rows": 1,
+      "new_row_count": 6,
+      "new_sha256": "836baf7a3981bfad6685c7c72ac24e3c7a93b4bf2991075b2b088140ae06c0e8",
+      "original_row_count": 6,
+      "original_sha256": "ea719f6c4209e772b39547ed84cba35a38a9019a42dfa027243ffac11acb8e62",
+      "removed_core_row_occurrences": 0,
+      "row_count_delta": 0,
+      "status": "MISMATCH_SHA"
+    },
+    {
+      "added_at_window_end": 0,
+      "added_core_keys_absent_from_original_union": 0,
+      "added_core_keys_present_elsewhere_in_original_union": 0,
+      "added_core_row_occurrences": 0,
+      "added_timestamp_max": null,
+      "added_timestamp_min": null,
+      "data_path": "raw/activity/FORWARD_A160_1794797963_1794798025.jsonl",
+      "end": 1794798025,
+      "floor": 1794797963,
+      "metadata_change_examples": [
+        {
+          "changed_fields": {
+            "eventSlug": {
+              "new": "highest-temperature-in-wuhan-on-november-16-2026",
+              "old": ""
+            },
+            "outcomeIndex": {
+              "new": 0,
+              "old": 999
+            }
+          },
+          "core_key": [
+            1794798025,
+            "0x5a61de3736a266ccc19707692aca9c8b7ff268af5325d6f115f547752a541f29",
+            "0xa8c1f28c6db517db977f694fcad109e8ee051a2d794525835c4717e150afe6aa",
+            "TRADE",
+            "42774190941423952413089912765468701027900681496890858158549700346513877141550",
+            "BUY"
+          ]
+        }
+      ],
+      "metadata_changed_fields": {
+        "eventSlug": 1,
+        "outcomeIndex": 1
+      },
+      "metadata_changed_rows": 1,
+      "new_row_count": 11,
+      "new_sha256": "23f8090cab0af6d57e431016be5fe4816e83163e68a2b2cfe3fee29757dc995e",
+      "original_row_count": 11,
+      "original_sha256": "877207c178907fca8e6e141dfb0a1c4f8503dd17378c46ede30822c5b44de352",
+      "removed_core_row_occurrences": 0,
+      "row_count_delta": 0,
+      "status": "MISMATCH_SHA"
+    },
+    {
+      "added_at_window_end": 0,
+      "added_core_keys_absent_from_original_union": 0,
+      "added_core_keys_present_elsewhere_in_original_union": 0,
+      "added_core_row_occurrences": 0,
+      "added_timestamp_max": null,
+      "added_timestamp_min": null,
+      "data_path": "raw/activity/FORWARD_A176_1794799015_1794799077.jsonl",
+      "end": 1794799077,
+      "floor": 1794799015,
+      "metadata_change_examples": [
+        {
+          "changed_fields": {
+            "eventSlug": {
+              "new": "highest-temperature-in-shenzhen-on-november-16-2026",
+              "old": ""
+            },
+            "outcomeIndex": {
+              "new": 0,
+              "old": 999
+            }
+          },
+          "core_key": [
+            1794799076,
+            "0xd22245890fc0d9834a2cccd97250867167d4af7170712eee38e140e4d8385092",
+            "0xacf6e84f0f51d1e0752369b26778f58ee22581a369869624e76e6c26107727c1",
+            "TRADE",
+            "93343066298045037938939166911119175872525677863550067186739734697587849856687",
+            "BUY"
+          ]
+        },
+        {
+          "changed_fields": {
+            "eventSlug": {
+              "new": "highest-temperature-in-shenzhen-on-november-16-2026",
+              "old": ""
+            },
+            "outcomeIndex": {
+              "new": 0,
+              "old": 999
+            }
+          },
+          "core_key": [
+            1794799076,
+            "0xe4f4e15fa7d80841b11ab0f3dfa07a8ea593ab6b46d1155c7074d15f5273a56f",
+            "0xacf6e84f0f51d1e0752369b26778f58ee22581a369869624e76e6c26107727c1",
+            "TRADE",
+            "93343066298045037938939166911119175872525677863550067186739734697587849856687",
+            "BUY"
+          ]
+        },
+        {
+          "changed_fields": {
+            "eventSlug": {
+              "new": "highest-temperature-in-shenzhen-on-november-16-2026",
+              "old": ""
+            },
+            "outcomeIndex": {
+              "new": 0,
+              "old": 999
+            }
+          },
+          "core_key": [
+            1794799076,
+            "0x5ac9cdcd75842a676e8d60258aedcf37cdadd0d0e8dd33f02ae8b3483c96d560",
+            "0x9805c14fd73dff3f7915f93860481b83943e2543f12cd82bcf2f09d3e818cf7a",
+            "TRADE",
+            "66355431869477525487667566094969386212425110241785610796750969818907899889979",
+            "BUY"
+          ]
+        },
+        {
+          "changed_fields": {
+            "eventSlug": {
+              "new": "highest-temperature-in-shenzhen-on-november-16-2026",
+              "old": ""
+            },
+            "outcomeIndex": {
+              "new": 0,
+              "old": 999
+            }
+          },
+          "core_key": [
+            1794799076,
+            "0x1f6a95364ffcede1542373b65f030f3c341cf26fd0e4503fe4e85a3fc215026f",
+            "0x9805c14fd73dff3f7915f93860481b83943e2543f12cd82bcf2f09d3e818cf7a",
+            "TRADE",
+            "66355431869477525487667566094969386212425110241785610796750969818907899889979",
+            "BUY"
+          ]
+        }
+      ],
+      "metadata_changed_fields": {
+        "eventSlug": 4,
+        "outcomeIndex": 4
+      },
+      "metadata_changed_rows": 4,
+      "new_row_count": 9,
+      "new_sha256": "22e0bb9fb9c62f8349d586a46f4b4e03d110adb21fd8ac950eebc461126876cc",
+      "original_row_count": 9,
+      "original_sha256": "0dd8fcc538f21fc187f75ed4c63ad5342ba3af7f00d9f39e217125ca0fe630ad",
+      "removed_core_row_occurrences": 0,
+      "row_count_delta": 0,
+      "status": "MISMATCH_SHA"
+    },
+    {
+      "added_at_window_end": 1,
+      "added_core_keys_absent_from_original_union": 0,
+      "added_core_keys_present_elsewhere_in_original_union": 1,
+      "added_core_row_occurrences": 1,
+      "added_timestamp_max": 1794800000,
+      "added_timestamp_min": 1794800000,
+      "data_path": "raw/activity/FORWARD_A190_1794799938_1794800000.jsonl",
+      "end": 1794800000,
+      "floor": 1794799938,
+      "metadata_change_examples": [],
+      "metadata_changed_fields": {},
+      "metadata_changed_rows": 0,
+      "new_row_count": 5,
+      "new_sha256": "936ef9d725bd0e66018182f8320f8ec5e7fab68695113536a3029e12e0e687c4",
+      "original_row_count": 4,
+      "original_sha256": "61f05d9e722020f8521684dd2f13b98ba7c141c60a7882f0d1cf3b90071f717c",
+      "removed_core_row_occurrences": 0,
+      "row_count_delta": 1,
+      "status": "MISMATCH_SHA_AND_ROWS"
+    },
+    {
+      "added_at_window_end": 0,
+      "added_core_keys_absent_from_original_union": 0,
+      "added_core_keys_present_elsewhere_in_original_union": 0,
+      "added_core_row_occurrences": 0,
+      "added_timestamp_max": null,
+      "added_timestamp_min": null,
+      "data_path": "raw/activity/FORWARD_A200_1794800609_1794800670.jsonl",
+      "end": 1794800670,
+      "floor": 1794800609,
+      "metadata_change_examples": [
+        {
+          "changed_fields": {
+            "eventSlug": {
+              "new": "highest-temperature-in-karachi-on-november-17-2026",
+              "old": ""
+            },
+            "outcomeIndex": {
+              "new": 1,
+              "old": 999
+            }
+          },
+          "core_key": [
+            1794800669,
+            "0x5441b7e7610be0c57ed500c6dc1f1f5c1ade2a1ac430c3d7971cde6ae8123492",
+            "0xb89d46815167ef57406ef5b989a2bfb7b0a10c74d2cfc9bfae3bd1607c0fb7cf",
+            "TRADE",
+            "96218650734514664372772463589925555320937502730570920634228708250809934098057",
+            "BUY"
+          ]
+        }
+      ],
+      "metadata_changed_fields": {
+        "eventSlug": 1,
+        "outcomeIndex": 1
+      },
+      "metadata_changed_rows": 1,
+      "new_row_count": 5,
+      "new_sha256": "db218fad328db1914a4d4cd8a61d1756974fa0d2622322259f3ffb4f08b45c1c",
+      "original_row_count": 5,
+      "original_sha256": "2c13969602fab3ed90b6fa8aee27ec826240ae8c81c25d1d10d4d8e98dc31efe",
+      "removed_core_row_occurrences": 0,
+      "row_count_delta": 0,
+      "status": "MISMATCH_SHA"
+    },
+    {
+      "added_at_window_end": 0,
+      "added_core_keys_absent_from_original_union": 0,
+      "added_core_keys_present_elsewhere_in_original_union": 0,
+      "added_core_row_occurrences": 0,
+      "added_timestamp_max": null,
+      "added_timestamp_min": null,
+      "data_path": "raw/activity/FORWARD_A241_1794803309_1794803371.jsonl",
+      "end": 1794803371,
+      "floor": 1794803309,
+      "metadata_change_examples": [
+        {
+          "changed_fields": {
+            "eventSlug": {
+              "new": "highest-temperature-in-kuala-lumpur-on-november-16-2026",
+              "old": ""
+            },
+            "outcomeIndex": {
+              "new": 1,
+              "old": 999
+            }
+          },
+          "core_key": [
+            1794803371,
+            "0xf4e0962e352b7cbcec1ecba9e4854d90e583860bf52a4a04a1c591c9b10cc6fb",
+            "0x8d01ba4629e7a51749efb6d0397b798d3f6acbf46b2510062a7e05ee1eca8e1e",
+            "TRADE",
+            "56380796921554867145244292642292510912461279285696156354191831857946766291608",
+            "BUY"
+          ]
+        }
+      ],
+      "metadata_changed_fields": {
+        "eventSlug": 1,
+        "outcomeIndex": 1
+      },
+      "metadata_changed_rows": 1,
+      "new_row_count": 9,
+      "new_sha256": "2b64000e1cd7c2a74f545bc8afa29e14c56a4de46cdb87aac79a70a64e78b447",
+      "original_row_count": 9,
+      "original_sha256": "8904b302a6fb7205994956f5815566758c9e633ab7f9c209a19bd0f298774c12",
+      "removed_core_row_occurrences": 0,
+      "row_count_delta": 0,
+      "status": "MISMATCH_SHA"
+    },
+    {
+      "added_at_window_end": 0,
+      "added_core_keys_absent_from_original_union": 0,
+      "added_core_keys_present_elsewhere_in_original_union": 0,
+      "added_core_row_occurrences": 0,
+      "added_timestamp_max": null,
+      "added_timestamp_min": null,
+      "data_path": "raw/activity/FORWARD_A242_1794803371_1794803433.jsonl",
+      "end": 1794803433,
+      "floor": 1794803371,
+      "metadata_change_examples": [
+        {
+          "changed_fields": {
+            "eventSlug": {
+              "new": "lowest-temperature-in-london-on-november-17-2026",
+              "old": ""
+            },
+            "outcome": {
+              "new": "",
+              "old": "Yes"
+            }
+          },
+          "core_key": [
+            1794803432,
+            "0xaebe72920055e5051fc2eb5642c3b827d67f23b2976413c978f3edb12bb93a96",
+            "0xe7aa3022f8506006e2f4254cd06311f65b4cbd35cfe4a8d785494527329d71e0",
+            "MERGE",
+            "",
+            ""
+          ]
+        }
+      ],
+      "metadata_changed_fields": {
+        "eventSlug": 1,
+        "outcome": 1
+      },
+      "metadata_changed_rows": 1,
+      "new_row_count": 9,
+      "new_sha256": "f240e2bf2477c214b7bc6a8ee6c994ff659b7e47cacda0a64cec8aac7b9158f4",
+      "original_row_count": 9,
+      "original_sha256": "d6def0cd905d876a31573268d7e53c014851565c89876ea325d0a23475c44047",
+      "removed_core_row_occurrences": 0,
+      "row_count_delta": 0,
+      "status": "MISMATCH_SHA"
+    },
+    {
+      "added_at_window_end": 1,
+      "added_core_keys_absent_from_original_union": 0,
+      "added_core_keys_present_elsewhere_in_original_union": 1,
+      "added_core_row_occurrences": 1,
+      "added_timestamp_max": 1794804419,
+      "added_timestamp_min": 1794804419,
+      "data_path": "raw/activity/FORWARD_A257_1794804357_1794804419.jsonl",
+      "end": 1794804419,
+      "floor": 1794804357,
+      "metadata_change_examples": [],
+      "metadata_changed_fields": {},
+      "metadata_changed_rows": 0,
+      "new_row_count": 8,
+      "new_sha256": "0832dfec8476b8d1f791c05d254f275cb11c4dfff744b2427e50e6da9e30220c",
+      "original_row_count": 7,
+      "original_sha256": "4430b3f07ef1a85bc186c0e7ef9028b690758df1ad4d2c4659525258627be468",
+      "removed_core_row_occurrences": 0,
+      "row_count_delta": 1,
+      "status": "MISMATCH_SHA_AND_ROWS"
+    },
+    {
+      "added_at_window_end": 1,
+      "added_core_keys_absent_from_original_union": 0,
+      "added_core_keys_present_elsewhere_in_original_union": 1,
+      "added_core_row_occurrences": 1,
+      "added_timestamp_max": 1794804971,
+      "added_timestamp_min": 1794804971,
+      "data_path": "raw/activity/FORWARD_A265_1794804855_1794804971.jsonl",
+      "end": 1794804971,
+      "floor": 1794804855,
+      "metadata_change_examples": [],
+      "metadata_changed_fields": {},
+      "metadata_changed_rows": 0,
+      "new_row_count": 12,
+      "new_sha256": "93825afe34d573519941b7f9ed9f680248979cd05b3e81db81014a2964f6bfad",
+      "original_row_count": 11,
+      "original_sha256": "ca34de5b2a3299d1948deff4f3ffbe090958d3eb5cae1b82e10e4d6a69bbc2d7",
+      "removed_core_row_occurrences": 0,
+      "row_count_delta": 1,
+      "status": "MISMATCH_SHA_AND_ROWS"
+    },
+    {
+      "added_at_window_end": 0,
+      "added_core_keys_absent_from_original_union": 0,
+      "added_core_keys_present_elsewhere_in_original_union": 0,
+      "added_core_row_occurrences": 0,
+      "added_timestamp_max": null,
+      "added_timestamp_min": null,
+      "data_path": "raw/activity/FORWARD_A332_1794809342_1794809404.jsonl",
+      "end": 1794809404,
+      "floor": 1794809342,
+      "metadata_change_examples": [
+        {
+          "changed_fields": {
+            "eventSlug": {
+              "new": "highest-temperature-in-panama-city-on-november-16-2026",
+              "old": ""
+            },
+            "outcome": {
+              "new": "",
+              "old": "Yes"
+            }
+          },
+          "core_key": [
+            1794809404,
+            "0xe1bc537a36a61147e477b146d485c6a511b5f46d71cb9f167c538a1bf73fd851",
+            "0x23c33536c12651dc9d6747ad8265f524a674c6927ab093a03460a9779de5dd39",
+            "MERGE",
+            "",
+            ""
+          ]
+        }
+      ],
+      "metadata_changed_fields": {
+        "eventSlug": 1,
+        "outcome": 1
+      },
+      "metadata_changed_rows": 1,
+      "new_row_count": 4,
+      "new_sha256": "f15fe36042ad19581534f74e8709b79010f7f2057ad46a4972e6ae00c1270b79",
+      "original_row_count": 4,
+      "original_sha256": "f48ddca358b9a640ad0b0ef3930c28d9cfaa33ef8f75437a997da0fa1cfcd652",
+      "removed_core_row_occurrences": 0,
+      "row_count_delta": 0,
+      "status": "MISMATCH_SHA"
+    }
+  ],
+  "orders_submitted": 0,
+  "revalidation": "/Users/ww/Project/poly_weather/data/research/target_behavior_replication_2026-11-04/continuous/target_behavior_replication_20261108T1224Z/artifacts/stage_dp_h073_post_close_revalidation_20261119T1225Z/revalidation",
+  "schema": "poly_weather.h073_revalidation_mismatch_diagnostics.v1",
+  "selected_windows": 358,
+  "status_counts": {
+    "MATCH": 340,
+    "MISMATCH_SHA": 11,
+    "MISMATCH_SHA_AND_ROWS": 7
+  }
+}

@@ -1,45 +1,52 @@
-# Next Action — Cycle 102
+# Next Action — Cycle 103
 
-**As of:** 2026-11-16T18:30:00Z  
-**Production:** **NO-GO**  
-**H-073:** RUNNING (PID 3595), frozen end `2026-11-18T20:00:00Z`  
-**H-082/T-137 evaluator runs:** 0
+**As of:** 2026-11-19T13:03:00Z
+**Production:** **NO-GO**
+**H-073:** CLOSED, `DATA_INCOMPLETE`
+**H-082/T-137 evaluator runs:** **0**
 
-## Completed
+## Result
 
-- H-088 revalidated 224 Stage CJ and 26 Stage BL legacy windows.
-- Both semantic anchors are complete with zero unpaired anchor rows.
-- The result is **not byte-identical**: 10 Stage CJ `outcomeIndex` backfills,
-  3 metadata enrichments and 2 MERGE `outcome` drifts remain review fields.
-- H-088 focused **87 passed**; H-073 observer/resume **12 passed**; full suite
-  **3,263 passed / 5 skipped**; independent audit **41/41**.
-- Current pre-close H-082 input preflight is **11/14**, as expected.  The
-  evaluator has not run.
+All 358 legacy H-073 windows were re-fetched. **340 matched**; **18 did not**:
+11 SHA-only and 7 SHA plus row-count mismatches. Row-level audit found 45 added
+core keys absent from the original activity union, including actions immediately
+before the forward start. The source stayed stable and the revalidation harness
+correctly refused to build a derived artifact.
+
+The observer restart loop was separately stopped. It had produced 224,957
+post-end book rows and 59 post-end attempts. Those bytes remain preserved as
+incident evidence.
 
 ## Exact next action
 
-Keep H-073 running to `2026-11-18T20:00:00Z` with launchd label
-`com.polyweather.stage-dk-h073-a6`. Do not inspect forward outcomes early.
+Do **not** run the H-082/T-137 evaluator on H-073. Do not repair H-073 by
+filtering, replacing or unioning rows after these rows have been inspected.
 
-At close:
+Start a new independent forward observation with:
 
-1. Snapshot the final `ACTIVITY_WINDOWS.jsonl` and confirm the observer is
-   terminal.
-2. Follow
-   `artifacts/stage_do_h084_h085_offline_revalidation_harness_20261116T112540Z/POST_CLOSE_RUNBOOK.md`.
-3. Revalidate every selected legacy H-073 window with the fixed fetcher.
-4. Run the H-082 input preflight with both H-088 arguments:
-   `--prior-anchor-audit .../H088_ANCHOR_AUDIT.json` and
-   `--prior-anchor-audit-dir .../stage_dr_h088_stage_cj_legacy_revalidation_20261116T122650Z`.
-5. Require `ready=true` and all 14 checks to pass.
-6. Run the frozen H-082/T-137 evaluator exactly once only if every gate passes.
-   Record `DATA_INCOMPLETE` and do not retune or rerun if any gate fails.
+1. the same public-data-only and no-live-order boundaries;
+2. an observer lifecycle that atomically unloads its launchd job at the frozen
+   end and writes one unambiguous terminal event;
+3. an activity collector that proves a complete union over the full lookback
+   and forward range, not only per-window terminal receipts;
+4. an explicit boundary-deduplication rule;
+5. a post-close completeness audit that passes before any one-use evaluator is
+   frozen or run.
 
-## Remaining data blocks
+Until that new sample exists and passes the gates, production remains **NO-GO**.
 
-- Live/paper conversion cost-basis parity: `DATA_BLOCKED`.
-- Maker placement/cancel/queue and wallet-attested final positions:
-  `DATA_BLOCKED`.
-- Funded E2E: `EXTERNAL_BLOCKED`.
+## Evidence
 
-Production remains **NO-GO**.
+- Stage DP:
+  `artifacts/stage_dp_h073_post_close_revalidation_20261119T1225Z`
+  (`SHA256SUMS`
+  `ae9dfc7555c2d570497617e57f80580e3f287ee0299cd13e1f15d01ac6997021`)
+- Stage DS/H-089:
+  `artifacts/stage_ds_h089_h073_post_close_audit_20261119T123738Z`
+  (`SHA256SUMS`
+  `9b88f967ec951fc4399daede37c24c0f1cbda9e980d091446dcfb159ea7e13cd`)
+- Revalidation: 340 MATCH / 11 SHA-only / 7 SHA+rows
+- Missing original-union rows: 45
+- Post-end book rows / attempts: 224,957 / 59
+- Focused: 96 passed; full suite: 3,272 passed / 5 skipped
+- H-089 audit: 18/18

@@ -1,0 +1,29 @@
+{
+  "aggregate": {
+    "added_core_keys_absent_from_original_union": 45,
+    "added_core_keys_present_elsewhere_in_original_union": 6,
+    "added_core_row_occurrences": 51,
+    "added_type_counts": {
+      "CONVERSION": 9,
+      "MERGE": 12,
+      "TRADE": 30
+    },
+    "metadata_changed_field_counts": {
+      "eventSlug": 15,
+      "outcome": 2,
+      "outcomeIndex": 12,
+      "slug": 1,
+      "title": 1
+    },
+    "metadata_changed_rows": 15,
+    "removed_core_row_occurrences": 0
+  },
+  "matched_windows": 340,
+  "mismatched_windows": 18,
+  "selected_windows": 358,
+  "status_counts": {
+    "MATCH": 340,
+    "MISMATCH_SHA": 11,
+    "MISMATCH_SHA_AND_ROWS": 7
+  }
+}

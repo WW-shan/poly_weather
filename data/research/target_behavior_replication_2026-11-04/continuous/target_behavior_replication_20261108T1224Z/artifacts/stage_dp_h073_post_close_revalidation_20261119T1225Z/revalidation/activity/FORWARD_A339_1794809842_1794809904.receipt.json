@@ -1,0 +1,194 @@
+{
+ "cap_hit": false,
+ "complete": true,
+ "cross_page_duplicate_count": 0,
+ "data_path": "FORWARD_A339_1794809842_1794809904.jsonl",
+ "data_sha256": "97860a69181bf2a203ca9ed426062f1c87fcf5ef77c343b793a14769572e6dd8",
+ "empty_confirmations": 3,
+ "empty_responses": 0,
+ "empty_view": false,
+ "end": 1794809904,
+ "errors": [],
+ "floor": 1794809842,
+ "floor_boundary_exhausted": true,
+ "floor_rows": 0,
+ "global_timestamps_descending": true,
+ "kind": "activity_window",
+ "logical_pages": 1,
+ "newest_ts": 1794809899,
+ "next_offset": 10,
+ "next_offset_empty_confirmations": 0,
+ "next_offset_first_ts": null,
+ "next_offset_last_ts": null,
+ "next_offset_proof": "cursor_exhausted",
+ "next_offset_size": 0,
+ "offset_evidence": [
+  {
+   "empty_responses": 0,
+   "offset": 0,
+   "requests": 1,
+   "retries": 0,
+   "size": 10,
+   "terminal_confirmation": false
+  }
+ ],
+ "oldest_seen_ts": 1794809852,
+ "oldest_ts": 1794809852,
+ "page_first_ts": [
+  1794809899
+ ],
+ "page_last_ts": [
+  1794809852
+ ],
+ "page_limit": 500,
+ "page_offsets": [
+  0
+ ],
+ "page_retries": 4,
+ "page_row_keys": [
+  [
+   [
+    "0x50c254413660b8171cf8ac15c55b8e77623c75ede542cb0c895038924e2634ad",
+    1794809899,
+    "MERGE",
+    "",
+    "",
+    "",
+    5.0,
+    0.0,
+    5.0
+   ],
+   [
+    "0x7a3b442a59185e7501f1e5d2ec8c026717499b4a1175bcfbe9dcae64a3ab2ae9",
+    1794809891,
+    "MERGE",
+    "",
+    "",
+    "",
+    3.0292,
+    0.0,
+    3.0292
+   ],
+   [
+    "0xde8447818293b792014dcc53fef143c981047c6cef160e4f9399df233d752390",
+    1794809876,
+    "TRADE",
+    "69033086899943196951794817442460234956145625601549518626500567259048539074578",
+    "BUY",
+    "No",
+    4.982,
+    0.9,
+    4.4838
+   ],
+   [
+    "0xde8447818293b792014dcc53fef143c981047c6cef160e4f9399df233d752390",
+    1794809876,
+    "TRADE",
+    "69033086899943196951794817442460234956145625601549518626500567259048539074578",
+    "BUY",
+    "No",
+    5.0,
+    0.91,
+    4.55
+   ],
+   [
+    "0x90e57a3778b1971350e370ee04155addac0aedf7ceb42718dd712daea730614b",
+    1794809875,
+    "TRADE",
+    "8211322119668246813039522518761876504196021265661405747839962040197955173960",
+    "BUY",
+    "Yes",
+    3.02926,
+    0.4190000198,
+    1.26926
+   ],
+   [
+    "0xebb63802503a40360f7a39c41d1f28f821527c11e254992401cdccf1e6ca1f98",
+    1794809867,
+    "TRADE",
+    "13179650481930435975926887531941260218291652047849710112924506088487674327167",
+    "BUY",
+    "Yes",
+    0.79,
+    0.48,
+    0.3792
+   ],
+   [
+    "0x8ffb7d7ce7e246db37a3359c500d56c13f82a45b2276eccc2da1e52dc433a365",
+    1794809867,
+    "TRADE",
+    "13179650481930435975926887531941260218291652047849710112924506088487674327167",
+    "BUY",
+    "Yes",
+    4.21,
+    0.48,
+    2.0208
+   ],
+   [
+    "0xd4379e91bc1ffc09c3176207771b21c0a633490bd966ea8ca35d81aa40c29a26",
+    1794809861,
+    "TRADE",
+    "91476117248549544840102924093304395462057666633644078209844240079278059781036",
+    "BUY",
+    "Yes",
+    5.0,
+    0.4,
+    2.0
+   ],
+   [
+    "0xd3b632d9591080a0b4dd0279e247183a93b87da0f7ef92acd0bbf9c1a9d95cc1",
+    1794809852,
+    "TRADE",
+    "13633548590550317837511856143498701473127638072748458863466695294349903818384",
+    "BUY",
+    "No",
+    5.0,
+    0.44,
+    2.2
+   ],
+   [
+    "0xd3b632d9591080a0b4dd0279e247183a93b87da0f7ef92acd0bbf9c1a9d95cc1",
+    1794809852,
+    "TRADE",
+    "13633548590550317837511856143498701473127638072748458863466695294349903818384",
+    "BUY",
+    "No",
+    5.0,
+    0.46,
+    2.3
+   ]
+  ]
+ ],
+ "page_sizes": [
+  10
+ ],
+ "page_timestamps": [
+  [
+   1794809899,
+   1794809891,
+   1794809876,
+   1794809876,
+   1794809875,
+   1794809867,
+   1794809867,
+   1794809861,
+   1794809852,
+   1794809852
+  ]
+ ],
+ "page_timestamps_descending": true,
+ "pages_fetched": 1,
+ "pages_requested": 30,
+ "published": true,
+ "reached_floor": true,
+ "retry_requests": 0,
+ "row_count": 10,
+ "rows_fetched": 10,
+ "schema_version": 6,
+ "short_page_continued_count": 1,
+ "short_page_terminal": false,
+ "sort_by": "TIMESTAMP",
+ "sort_direction": "DESC",
+ "terminal_confirmations": 0,
+ "terminal_empty_confirmed": false
+}

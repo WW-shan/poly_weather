@@ -1,55 +1,53 @@
-# HANDOFF — Cycle 102 (2026-11-16)
+# HANDOFF — Cycle 103 (2026-11-19)
 
 ## Status
 
-- Mission `target_behavior_replication_20261108T1224Z` — **RUNNING**
+- Mission `target_behavior_replication_20261108T1224Z` remains **RUNNING**
 - Production **NO-GO**
 - Orders / signatures / credential reads: **0 / 0 / 0**
-- H-073 observer PID **3595**, launchd label
-  `com.polyweather.stage-dk-h073-a6`, frozen end **2026-11-18T20:00:00Z**
+- H-073 observer: **closed**, no launchd job and no process
 - H-082/T-137 evaluator runs: **0**
 
 ## Latest result
 
-H-088 re-fetched **224 Stage CJ** and **26 Stage BL** legacy activity windows.
-The anchors are semantically complete with **zero unpaired rows**, but they are
-**not byte-identical**: Stage CJ `209 MATCH + 10 SHA-only + 5 SHA+rows`; Stage
-BL `24 MATCH + 2 SHA-only`.  The review set contains 10 `outcomeIndex`
-backfills, 3 metadata enrichments and 2 MERGE `outcome` drifts.  H-082 preflight
-must require the original frozen Stage CJ ACTIVITY_ALL hash
-`cb88359be81dd7da6d5b309bd9397c90288ceedc25fc912f5e3d61dc9b658a16`.
+H-073 reached the frozen activity end but launchd repeatedly relaunched the
+observer after its first COMPLETE. The source log contains 64 START / 59 COMPLETE
+/ 2 STOP and ends with an unmatched START. Removal left zero jobs and zero
+processes; `OBSERVER_STATE.json` is stale at `status=RUNNING`.
 
-Verification: focused H-088 **87 passed**; H-073 resume **12 passed**; full suite
-**3,263 passed / 5 skipped**; independent audit **41/41**.  The current
-pre-close H-082 input preflight is **11/14**, `ready=false`, and the evaluator
-has not run.
+The restarts added 224,957 post-end book rows and 59 post-end attempts. The new
+streaming preflight detects both without materializing the 1.8GB file (peak RSS
+70,238,208 bytes).
 
-The observer was interrupted by SIGTERM at `2026-11-16T18:09:12Z`; attempt 5
-was correctly refused by the frozen input-hash guard.  Amendment 3 plus
-`observer_resume.py` binds the fixed fetcher hash without changing
-`observer.py`.  Attempt 6 is running.  The activity gap was backfilled; the book
-gap was not synthesized.
+Post-close revalidation of all 358 legacy windows produced **340 MATCH**, **11
+SHA-only mismatches** and **7 SHA+row mismatches**. Row-level audit found 51 added
+core-row occurrences, 45 absent from the original union, zero removals and 15
+metadata-only changes. The source remained stable and no derived artifact was
+built.
 
 ## Exact next action
 
-Keep H-073 running to its frozen end. Then execute the Stage DO runbook and the
-H-088 input preflight exactly as recorded in `NEXT_ACTION.md`. Run the H-082
-evaluator exactly once only if all 14 input-preflight checks pass. Record every
-failure; no retune or rerun.
+Do not run the H-082 evaluator on H-073. Do not repair this sample by post-hoc
+union/filtering. Define a new independent forward observer with atomic launchd
+unload at the frozen end and a full-union completeness/deduplication proof, then
+run its post-close audit before freezing any evaluator.
 
 ## Evidence
 
-- H-088: `artifacts/stage_dr_h088_stage_cj_legacy_revalidation_20261116T122650Z`
-  (`SHA256SUMS`: `552df0f82f6d42634ba93f6b7b990d3fcc42341dcdcd6e23663bb88099c3923b`)
-- Stage DO: `artifacts/stage_do_h084_h085_offline_revalidation_harness_20261116T112540Z`
-- Stage DQ: `artifacts/stage_dq_h087_h082_input_preflight_20261116T120746Z`
-- H-082 Amendment 2: `artifacts/stage_dl_h082_h073_forward_evaluator_amendment_2_20261116T103533Z`
+- Stage DP: `artifacts/stage_dp_h073_post_close_revalidation_20261119T1225Z`
+  (`SHA256SUMS` `ae9dfc7555c2d570497617e57f80580e3f287ee0299cd13e1f15d01ac6997021`)
+- Stage DS: `artifacts/stage_ds_h089_h073_post_close_audit_20261119T123738Z`
+  (`SHA256SUMS` `9b88f967ec951fc4399daede37c24c0f1cbda9e980d091446dcfb159ea7e13cd`)
+- Revalidation: 340/358 exact, 18 mismatches
+- Missing original-union rows: 45
+- Tests: focused 96 passed; full 3,272 passed / 5 skipped
+- Audit: 18/18
 
 ## Boundaries
 
-- Byte identity: **false**; semantic anchor completeness: **true**.
-- Live/paper conversion cost-basis parity: `DATA_BLOCKED`.
-- Maker placement/cancel/queue and wallet-attested final positions:
-  `DATA_BLOCKED`.
-- Funded E2E: `EXTERNAL_BLOCKED`.
-- Worktree intentionally dirty; no clean/reset/broad rollback.
+- H-073 is `DATA_INCOMPLETE`, not a failed behavioral verdict.
+- No H-082 behavior, PnL or settlement result exists.
+- Live/paper conversion cost-basis parity remains `DATA_BLOCKED`.
+- Maker queue and wallet-attested final positions remain `DATA_BLOCKED`.
+- Funded E2E remains `EXTERNAL_BLOCKED`.
+- Worktree is intentionally dirty; no reset/clean/broad rollback.

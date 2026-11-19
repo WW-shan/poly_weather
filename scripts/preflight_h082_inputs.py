@@ -52,6 +52,76 @@ def _check_window_files(artifact: Path, records: list[dict]) -> dict:
     return {'checked': checked, 'failures': failures}
 
 
+def _book_file_stats(path: Path, max_end_ts: int, *,
+                     expected_snapshot_ids: set[str] | None = None) -> dict:
+    """Stream a book file without materializing its potentially huge row list."""
+    expected_snapshot_ids = set(expected_snapshot_ids or ())
+    stats = {
+        'rows': 0, 'in_range_rows': 0, 'post_end_rows': 0,
+        'malformed_rows': 0, 'first_snapshot_ts': None,
+        'last_snapshot_ts': None,
+        'in_range_status_counts': {},
+        'post_end_status_counts': {},
+        'complete_without_snapshot_id': 0,
+        'complete_returned_rows': 0,
+        'complete_snapshot_ids': set(),
+        'matching_snapshot_ids_present': 0,
+        'matching_snapshot_rows': 0,
+    }
+    if not path.is_file():
+        stats['status'] = 'MISSING'
+        stats['complete_snapshot_ids'] = set()
+        return stats
+    stats['status'] = 'PRESENT'
+    matching_snapshot_ids: set[str] = set()
+    with path.open(encoding='utf-8') as handle:
+        for line_number, line in enumerate(handle, 1):
+            if not line.strip():
+                continue
+            stats['rows'] += 1
+            try:
+                row = json.loads(line)
+                if not isinstance(row, dict):
+                    raise ValueError('row is not an object')
+                snapshot_ts = int(row['snapshot_ts'])
+            except (KeyError, TypeError, ValueError, json.JSONDecodeError):
+                stats['malformed_rows'] += 1
+                continue
+            if snapshot_ts > int(max_end_ts):
+                stats['post_end_rows'] += 1
+                range_key = 'post_end_status_counts'
+            else:
+                stats['in_range_rows'] += 1
+                range_key = 'in_range_status_counts'
+            first = stats['first_snapshot_ts']
+            stats['first_snapshot_ts'] = (
+                snapshot_ts if first is None else min(first, snapshot_ts))
+            last = stats['last_snapshot_ts']
+            stats['last_snapshot_ts'] = (
+                snapshot_ts if last is None else max(last, snapshot_ts))
+            status = str(row.get('status') or '') if 'status' in row else None
+            if status:
+                status_counts = stats[range_key]
+                status_counts[status] = status_counts.get(status, 0) + 1
+            if range_key == 'in_range_status_counts' and status == 'COMPLETE':
+                snapshot_id = row.get('snapshot_id')
+                try:
+                    returned = int(row.get('returned') or 0)
+                except (TypeError, ValueError):
+                    returned = 0
+                if snapshot_id is None:
+                    stats['complete_without_snapshot_id'] += 1
+                elif returned > 0:
+                    stats['complete_returned_rows'] += returned
+                    stats['complete_snapshot_ids'].add(str(snapshot_id))
+            snapshot_id = row.get('snapshot_id')
+            if snapshot_id is not None and str(snapshot_id) in expected_snapshot_ids:
+                matching_snapshot_ids.add(str(snapshot_id))
+                stats['matching_snapshot_rows'] += 1
+    stats['matching_snapshot_ids_present'] = len(matching_snapshot_ids)
+    return stats
+
+
 def _check_prior_anchor(path: Path, prior_activity: Path,
                         prereg_expected: str | None) -> dict:
     """Verify the H-088 semantic anchor without parsing prior-activity rows."""
@@ -240,16 +310,45 @@ def check_artifact(artifact: Path, prior_activity: Path, prereg: Path, *,
         universe_detail = 'MISSING'
     add('universe_snapshots', universe_ok, universe_detail)
 
-    book_rows = 0
-    book_status = 'MISSING'
-    if (artifact / 'BOOK_SNAPSHOTS.jsonl').is_file():
-        book_rows = len(ev._read_jsonl(artifact / 'BOOK_SNAPSHOTS.jsonl'))
-        book_status = 'PRESENT'
-    attempts = []
-    if (artifact / 'BOOK_SNAPSHOT_ATTEMPTS.jsonl').is_file():
-        attempts = ev._read_jsonl(artifact / 'BOOK_SNAPSHOT_ATTEMPTS.jsonl')
-    add('book_snapshots', book_rows > 0 and bool(attempts),
-        {'rows': book_rows, 'attempts': len(attempts), 'status': book_status})
+    attempt_stats = _book_file_stats(
+        artifact / 'BOOK_SNAPSHOT_ATTEMPTS.jsonl', end_ts)
+    complete_snapshot_ids = set(attempt_stats.pop('complete_snapshot_ids'))
+    book_stats = _book_file_stats(
+        artifact / 'BOOK_SNAPSHOTS.jsonl', end_ts,
+        expected_snapshot_ids=complete_snapshot_ids)
+    book_ok = bool(
+        book_stats['status'] == 'PRESENT'
+        and attempt_stats['status'] == 'PRESENT'
+        and book_stats['in_range_rows'] > 0
+        and attempt_stats['in_range_rows'] > 0
+        and book_stats['post_end_rows'] == 0
+        and attempt_stats['post_end_rows'] == 0
+        and book_stats['malformed_rows'] == 0
+        and attempt_stats['malformed_rows'] == 0
+        and attempt_stats['in_range_status_counts'].get('COMPLETE', 0) > 0
+        and attempt_stats['complete_without_snapshot_id'] == 0
+        and complete_snapshot_ids
+        and book_stats['matching_snapshot_ids_present'] == len(complete_snapshot_ids))
+    add('book_snapshots', book_ok, {
+        'snapshot_rows': book_stats['rows'],
+        'snapshot_in_range_rows': book_stats['in_range_rows'],
+        'post_end_rows': book_stats['post_end_rows'],
+        'snapshot_malformed_rows': book_stats['malformed_rows'],
+        'attempts': attempt_stats['rows'],
+        'attempts_in_range': attempt_stats['in_range_rows'],
+        'post_end_attempts': attempt_stats['post_end_rows'],
+        'attempt_malformed_rows': attempt_stats['malformed_rows'],
+        'attempt_in_range_status_counts': attempt_stats['in_range_status_counts'],
+        'attempt_post_end_status_counts': attempt_stats['post_end_status_counts'],
+        'complete_attempts_without_snapshot_id': attempt_stats['complete_without_snapshot_id'],
+        'complete_attempt_returned_rows': attempt_stats['complete_returned_rows'],
+        'complete_snapshot_ids_expected': len(complete_snapshot_ids),
+        'complete_snapshot_ids_present': book_stats['matching_snapshot_ids_present'],
+        'complete_snapshot_rows': book_stats['matching_snapshot_rows'],
+        'first_snapshot_ts': book_stats['first_snapshot_ts'],
+        'last_snapshot_ts': book_stats['last_snapshot_ts'],
+        'max_end_ts': int(end_ts),
+    })
 
     if conversions is not None:
         add('conversions_file', Path(conversions).is_file(), str(conversions))
