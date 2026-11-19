@@ -1,0 +1,127 @@
+{
+  "after": {
+    "bytes": 14394085071,
+    "files": 36774
+  },
+  "before": {
+    "bytes": 14565828580,
+    "files": 37401
+  },
+  "created_utc": "2026-11-19T14:20:00Z",
+  "credentials_read": 0,
+  "live_account_orders_signed": 0,
+  "orders_submitted": 0,
+  "policy": "Only regenerable caches/bytecode, one redundant derived stdout log, and /tmp audit probes were removed. H-073 events/state/book bytes, raw evidence, partial failures, data/tape, current uncommitted work, and H-090 running state were preserved.",
+  "removed": [
+    {
+      "bytes": 325336,
+      "category": "regenerable_cache",
+      "file_count": 5,
+      "inventory_sha256": "238436fb4c664df7c61eac87d00316f400458d1b77e2d37a6b145305ab9012e8",
+      "path": ".pytest_cache",
+      "rationale": "Python/pytest generated cache; safely regenerable"
+    },
+    {
+      "bytes": 32769,
+      "category": "regenerable_cache",
+      "file_count": 1,
+      "inventory_sha256": "dcaba2439f2c37f1060e22d3227845d5f4b094d141ea50e1b6e99354ccedd102",
+      "path": "data/research/strategy_search_2026-11-01/polymarket_nba_espn_opening_odds_2024_25_2026-11-04/__pycache__",
+      "rationale": "Python/pytest generated cache; safely regenerable"
+    },
+    {
+      "bytes": 35955,
+      "category": "regenerable_cache",
+      "file_count": 1,
+      "inventory_sha256": "8bfa086b2d5ef917e0b63fcdf3ae07c912c8499375ea971c45e2906a73201376",
+      "path": "data/research/strategy_search_2026-11-01/polymarket_nba_espn_wp_2026-11-04/__pycache__",
+      "rationale": "Python/pytest generated cache; safely regenerable"
+    },
+    {
+      "bytes": 25370,
+      "category": "regenerable_cache",
+      "file_count": 1,
+      "inventory_sha256": "8661e20cffd72abd82633a5da0cd370af5778e099b60bf6b8a41e956bc31eaf6",
+      "path": "data/research/strategy_search_2026-11-01/polymarket_nba_espn_wp_opening_agreement_2026-11-04/__pycache__",
+      "rationale": "Python/pytest generated cache; safely regenerable"
+    },
+    {
+      "bytes": 31926,
+      "category": "regenerable_cache",
+      "file_count": 1,
+      "inventory_sha256": "363c36dec709ad601be588077de980e7cda795b47e65231763762f85b15e31ec",
+      "path": "data/research/strategy_search_2026-11-01/polymarket_nba_espn_wp_shock_2026-11-04/__pycache__",
+      "rationale": "Python/pytest generated cache; safely regenerable"
+    },
+    {
+      "bytes": 54323,
+      "category": "regenerable_cache",
+      "file_count": 2,
+      "inventory_sha256": "2f0b79e7b306ef3cd10c66e15f13fa8724e1b53de7e9088a5b53a48933ee4d1d",
+      "path": "data/research/target_behavior_replication_2026-11-04/continuous/target_behavior_replication_20261108T1224Z/artifacts/stage_dk_h073_post_stage_cj_forward_observer_20261115T1941Z/__pycache__",
+      "rationale": "Python/pytest generated cache; safely regenerable"
+    },
+    {
+      "bytes": 71202,
+      "category": "regenerable_cache",
+      "file_count": 2,
+      "inventory_sha256": "022d1e6502204b6cc7c1f9c8642d49bca8393cfbe53d96f5440c09a42fc10d80",
+      "path": "data/research/target_behavior_replication_2026-11-04/continuous/target_behavior_replication_20261108T1224Z/artifacts/stage_dt_h090_independent_forward_observer_20261119T135809Z/__pycache__",
+      "rationale": "Python/pytest generated cache; safely regenerable"
+    },
+    {
+      "bytes": 23502365,
+      "category": "regenerable_cache",
+      "file_count": 613,
+      "inventory_sha256": "9870f2f6162569845800d77f0419d0cf7f2e466be4c40222e4fbd79b332b133e",
+      "path": "scripts/__pycache__",
+      "rationale": "Python/pytest generated cache; safely regenerable"
+    },
+    {
+      "bytes": 147664263,
+      "category": "derived_runtime_log",
+      "file_count": 1,
+      "lines": 3320048,
+      "path": "data/research/target_behavior_replication_2026-11-04/continuous/target_behavior_replication_20261108T1224Z/artifacts/stage_dk_h073_post_stage_cj_forward_observer_20261115T1941Z/logs/observer_resume.stdout.log",
+      "rationale": "Repeated full OBSERVER_STATE dumps from launchd restarts; canonical state/events/book bytes remain preserved in the H-073 artifact and H-089 incident records",
+      "sha256": "5156f1d5a4e90e832714b1f5c04d308fb15f6c08176c7ddf205439075218bb97"
+    },
+    {
+      "bytes": 28308,
+      "category": "ephemeral_tmp",
+      "file_count": 1,
+      "path": "/tmp/h090_probe.json",
+      "rationale": "Temporary audit probe/output; not research evidence",
+      "sha256": "0abeef987a2a65e660c492a7ee0f701a79e995a159310ed88a8558dbb774e3c0"
+    },
+    {
+      "bytes": 1432,
+      "category": "ephemeral_tmp",
+      "file_count": 1,
+      "path": "/tmp/h089_ds_verify.log",
+      "rationale": "Temporary audit probe/output; not research evidence",
+      "sha256": "287c808e4dbbf05ddd9b1418e374b950b2880a3301780f0792b577470fdcb050"
+    },
+    {
+      "bytes": 81307,
+      "category": "ephemeral_tmp",
+      "file_count": 1,
+      "path": "/tmp/h089_dp_verify.log",
+      "rationale": "Temporary audit probe/output; not research evidence",
+      "sha256": "0e3e5418ac1e0fa90637c3e2364be516933f67730393b3528c7d9b16b117312f"
+    },
+    {
+      "bytes": 289,
+      "category": "ephemeral_tmp",
+      "file_count": 1,
+      "path": "/tmp/h089_validate_records.json",
+      "rationale": "Temporary audit probe/output; not research evidence",
+      "sha256": "53e761cc569f65b364191c6c7f0bc70beb7e037ed942dfa05ee12243f0849283"
+    }
+  ],
+  "removed_bytes": 171854845,
+  "removed_files": 631,
+  "removed_items": 13,
+  "schema": "poly_weather.research_cleanup.v1",
+  "status": "COMPLETE"
+}

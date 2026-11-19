@@ -1,53 +1,42 @@
-# HANDOFF — Cycle 103 (2026-11-19)
+# HANDOFF — Cycle 105 (2026-11-19)
 
 ## Status
 
 - Mission `target_behavior_replication_20261108T1224Z` remains **RUNNING**
 - Production **NO-GO**
 - Orders / signatures / credential reads: **0 / 0 / 0**
-- H-073 observer: **closed**, no launchd job and no process
+- H-073 observer: **closed**, `DATA_INCOMPLETE`; do not reuse
+- H-090 observer: **RUNNING**, PID `49918`, no launchd supervisor
 - H-082/T-137 evaluator runs: **0**
+- H-090 evaluator runs: **0**
 
 ## Latest result
 
-H-073 reached the frozen activity end but launchd repeatedly relaunched the
-observer after its first COMPLETE. The source log contains 64 START / 59 COMPLETE
-/ 2 STOP and ends with an unmatched START. Removal left zero jobs and zero
-processes; `OBSERVER_STATE.json` is stale at `status=RUNNING`.
+H-090 completed the 15-window lookback with **46,758 raw occurrences** and
+**46,757 unique rows** under the corrected evaluator action identity. The
+pre-amendment six-field key was rejected because it collapsed distinct
+same-second fills. Amendment 1 was recorded before the forward start, the old
+PID was stopped without a terminal marker, and the replacement PID was launched
+from the amended prereg. The lookback audit has one exact boundary duplicate and
+zero metadata conflicts.
 
-The restarts added 224,957 post-end book rows and 59 post-end attempts. The new
-streaming preflight detects both without materializing the 1.8GB file (peak RSS
-70,238,208 bytes).
-
-Post-close revalidation of all 358 legacy windows produced **340 MATCH**, **11
-SHA-only mismatches** and **7 SHA+row mismatches**. Row-level audit found 51 added
-core-row occurrences, 45 absent from the original union, zero removals and 15
-metadata-only changes. The source remained stable and no derived artifact was
-built.
+The fail-closed closeout harness is ready in `post_close.py`: it checks terminal
+completion, observer lock release, two-pass settle identity, a zero-exclusion
+derived book freeze, conversion output, exact 14/14 H-082 preflight, and an
+exclusive evaluator claim. Focused H-090 tests are **36 passed**; closeout tests
+are **15 passed**; full suite is **3,275 passed / 5 skipped** with swaps 0.
 
 ## Exact next action
 
-Do not run the H-082 evaluator on H-073. Do not repair this sample by post-hoc
-union/filtering. Define a new independent forward observer with atomic launchd
-unload at the frozen end and a full-union completeness/deduplication proof, then
-run its post-close audit before freezing any evaluator.
-
-## Evidence
-
-- Stage DP: `artifacts/stage_dp_h073_post_close_revalidation_20261119T1225Z`
-  (`SHA256SUMS` `ae9dfc7555c2d570497617e57f80580e3f287ee0299cd13e1f15d01ac6997021`)
-- Stage DS: `artifacts/stage_ds_h089_h073_post_close_audit_20261119T123738Z`
-  (`SHA256SUMS` `9b88f967ec951fc4399daede37c24c0f1cbda9e980d091446dcfb159ea7e13cd`)
-- Revalidation: 340/358 exact, 18 mismatches
-- Missing original-union rows: 45
-- Tests: focused 96 passed; full 3,272 passed / 5 skipped
-- Audit: 18/18
+Wait for `2026-11-22T20:00:00Z` and a `TERMINAL.json` status of `COMPLETE`.
+Follow `POST_CLOSE_RUNBOOK.md`; do not run the evaluator before all gates pass.
+If any gate fails, preserve the failure and keep the sample `DATA_INCOMPLETE`.
 
 ## Boundaries
 
-- H-073 is `DATA_INCOMPLETE`, not a failed behavioral verdict.
-- No H-082 behavior, PnL or settlement result exists.
-- Live/paper conversion cost-basis parity remains `DATA_BLOCKED`.
-- Maker queue and wallet-attested final positions remain `DATA_BLOCKED`.
-- Funded E2E remains `EXTERNAL_BLOCKED`.
-- Worktree is intentionally dirty; no reset/clean/broad rollback.
+- H-073 remains invalid for the H-082 evaluator.
+- No behavior, PnL, settlement, queue or live-readiness claim exists for H-090.
+- Worktree is intentionally dirty; only scoped H-090 and mission-record changes
+  should be committed.
+- Raw H-090 evidence, H-073 incident bytes and pre-amendment snapshots are
+  preserved on disk.

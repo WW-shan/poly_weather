@@ -1,0 +1,14 @@
+{
+  "cleanup_id": "tooling_cleanup_20261119T144200Z",
+  "full_suite_evidence": "stage_dt_h090_independent_forward_observer_20261119T135809Z/TEST_FULL_SUITE.log",
+  "full_suite_result": "3275 passed, 5 skipped",
+  "policy": "remove only regenerable pytest/pycache outputs; preserve all research evidence, raw bytes, H-073 incident bytes, committed/untracked work, and agent state",
+  "removed_bytes": 11660,
+  "removed_files": 5,
+  "removed_items": 1,
+  "removed_paths": [
+    ".pytest_cache"
+  ],
+  "schema": "poly_weather.research_cleanup.v1",
+  "status": "COMPLETE"
+}

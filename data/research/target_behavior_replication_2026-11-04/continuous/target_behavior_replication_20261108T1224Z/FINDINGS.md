@@ -1997,3 +1997,54 @@ and `artifacts/stage_ds_h089_h073_post_close_audit_20261119T123738Z`
 (`SHA256SUMS` `9b88f967ec951fc4399daede37c24c0f1cbda9e980d091446dcfb159ea7e13cd`).
 Next: a new independent forward observation is required; H-073 must not feed
 the frozen H-082 evaluator.
+
+
+## Cycle 104 — H-090 independent observer launched
+
+A new independent temporal holdout was frozen at
+`2026-11-19T20:00:00Z..2026-11-22T20:00:00Z`, strictly after H-073's frozen
+end. Its lookback starts at the Stage CJ end `2026-11-12T15:05:00Z`; H-073
+activity is not reused.
+
+The new collector uses a detached Python process, not launchd. It has a
+single-instance lock, a terminal marker that blocks every later start, no
+post-end book writes, and a boundary-deduplicated activity union. The evaluator
+prereg was frozen before the forward start and before any H-090 outcome
+inspection.
+
+Focused verification: H-090 observer/launcher **20 passed**; settle tool
+**3 passed**. Observer PID **49159** is bootstrapping the lookback. The
+two-pass settle audit is frozen in `SETTLE_PREREG.json`; no evaluator has run.
+Production remains **NO-GO**.
+
+## Cycle 105 — H-090 pre-forward dedup amendment and closeout harness
+
+The H-090 lookback audit exposed a semantic defect in the initial union key: the
+coarse tuple `(timestamp, transactionHash, conditionId, type, asset, side)` is
+not unique. Preserved boot data contained 234–376 conflicting same-tuple groups
+per 12-hour window; those rows differ in fill size, price, USDC size and other
+action fields. Collapsing them would lose inventory and trade evidence before
+the forward interval began.
+
+Before `2026-11-19T20:00:00Z`, the observer was changed to the frozen evaluator
+action identity: `(timestamp, type, transactionHash, conditionId, asset, side,
+size, usdcSize, eventSlug, outcome, outcomeIndex)`. The original observer,
+prereg, state and pre-amendment activity-window bytes are preserved. The old
+detached PID 49159 was stopped with SIGKILL before forward start; it wrote no
+terminal marker. The replacement PID 49918 was launched from the amended
+prereg and is sleeping after completing the lookback.
+
+The corrected lookback-only union audit is complete: **15/15 boot windows**,
+**46,758 raw occurrences**, **46,757 deduplicated rows**, **one exact boundary
+duplicate**, and **zero metadata conflicts**. The forward sample was not started
+and no forward outcome was inspected.
+
+The manual closeout harness `post_close.py` is now tested for terminal status,
+observer lock release, two-pass settle, derived book freeze, conversion output,
+exact 14/14 H-082 preflight, and an exclusive one-use evaluator claim. Focused
+H-090 tests: **36 passed**; closeout tests: **15 passed**. Full suite: **3,275
+passed / 5 skipped**, peak RSS **1,770,569,728 bytes**, swaps **0**. The H-082
+and H-090 evaluator counts remain **0**.
+
+Artifact: `artifacts/stage_dt_h090_independent_forward_observer_20261119T135809Z`;
+amendment: `AMENDMENT_1.json`; runbook: `POST_CLOSE_RUNBOOK.md`.

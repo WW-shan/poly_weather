@@ -1,52 +1,36 @@
-# Next Action — Cycle 103
+# Next Action — Cycle 105
 
-**As of:** 2026-11-19T13:03:00Z
+**As of:** 2026-11-19T14:45:00Z
 **Production:** **NO-GO**
 **H-073:** CLOSED, `DATA_INCOMPLETE`
+**H-090:** RUNNING, boot lookback complete
 **H-082/T-137 evaluator runs:** **0**
 
-## Result
+## Current state
 
-All 358 legacy H-073 windows were re-fetched. **340 matched**; **18 did not**:
-11 SHA-only and 7 SHA plus row-count mismatches. Row-level audit found 45 added
-core keys absent from the original activity union, including actions immediately
-before the forward start. The source stayed stable and the revalidation harness
-correctly refused to build a derived artifact.
-
-The observer restart loop was separately stopped. It had produced 224,957
-post-end book rows and 59 post-end attempts. Those bytes remain preserved as
-incident evidence.
+H-090 PID `49918` is the detached, non-launchd observer. It has completed
+15/15 boot windows (46,758 raw occurrences; 46,757 unique after the corrected
+action-identity dedup) and is waiting for the frozen forward start at
+`2026-11-19T20:00:00Z`. No forward outcome has been inspected. The pre-forward
+amendment and old/new hashes are in
+`artifacts/stage_dt_h090_independent_forward_observer_20261119T135809Z/AMENDMENT_1.json`.
 
 ## Exact next action
 
-Do **not** run the H-082/T-137 evaluator on H-073. Do not repair H-073 by
-filtering, replacing or unioning rows after these rows have been inspected.
-
-Start a new independent forward observation with:
-
-1. the same public-data-only and no-live-order boundaries;
-2. an observer lifecycle that atomically unloads its launchd job at the frozen
-   end and writes one unambiguous terminal event;
-3. an activity collector that proves a complete union over the full lookback
-   and forward range, not only per-window terminal receipts;
-4. an explicit boundary-deduplication rule;
-5. a post-close completeness audit that passes before any one-use evaluator is
-   frozen or run.
-
-Until that new sample exists and passes the gates, production remains **NO-GO**.
+Do not run any evaluator now. Wait for the observer to reach
+`2026-11-22T20:00:00Z`, write `TERMINAL.json` with `status=COMPLETE`, and release
+`OBSERVER.lock`. Then follow `POST_CLOSE_RUNBOOK.md`: run the two-pass settle,
+freeze books on the settled derived artifact, decode conversions, require the
+H-082 preflight to be exactly 14/14 with `ready=true`, and only then allow the
+single claimed evaluator run. Any failed gate must remain a data-incomplete
+result; never repair or retune the sample.
 
 ## Evidence
 
-- Stage DP:
-  `artifacts/stage_dp_h073_post_close_revalidation_20261119T1225Z`
-  (`SHA256SUMS`
-  `ae9dfc7555c2d570497617e57f80580e3f287ee0299cd13e1f15d01ac6997021`)
-- Stage DS/H-089:
-  `artifacts/stage_ds_h089_h073_post_close_audit_20261119T123738Z`
-  (`SHA256SUMS`
-  `9b88f967ec951fc4399daede37c24c0f1cbda9e980d091446dcfb159ea7e13cd`)
-- Revalidation: 340 MATCH / 11 SHA-only / 7 SHA+rows
-- Missing original-union rows: 45
-- Post-end book rows / attempts: 224,957 / 59
-- Focused: 96 passed; full suite: 3,272 passed / 5 skipped
-- H-089 audit: 18/18
+- H-090 artifact:
+  `artifacts/stage_dt_h090_independent_forward_observer_20261119T135809Z`
+- Pre-forward amendment: `AMENDMENT_1.json`
+- Corrected lookback audit: `PRE_FORWARD_LOOKBACK_UNION_AUDIT.json`
+- Closeout harness: `post_close.py`; tests: `test_post_close.py`
+- Focused H-090 tests: **36 passed**; full suite: **3,275 passed / 5 skipped**
+- H-082/T-137 evaluator: **0 runs**

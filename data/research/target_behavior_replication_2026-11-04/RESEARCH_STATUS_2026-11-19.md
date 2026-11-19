@@ -1,6 +1,6 @@
 # Target Behavior Replication — Authoritative Status
 
-- **As of:** 2026-11-19T13:03:00Z
+- **As of:** 2026-11-19T14:45:00Z
 - **Target:** `0x496f76BD5cf4c2819C710aE90Ed1C84B2dc6FA5D`
 - **Active mission:** `continuous/target_behavior_replication_20261108T1224Z`
 - **Production:** **NO-GO**
@@ -102,3 +102,20 @@ observation with:
 - Maker placement/cancel/queue and wallet-attested final positions remain
   `DATA_BLOCKED`.
 - Funded E2E remains `EXTERNAL_BLOCKED`.
+
+## H-090 pre-forward amendment — RUNNING
+
+H-090 is a new independent forward sample strictly after H-073. Its detached
+observer PID `49918` has completed the 15-window lookback and is waiting for
+`2026-11-19T20:00:00Z`. The pre-forward dedup audit found that the original
+six-field identity collapsed distinct same-second fills. Amendment 1 replaced
+it with the frozen evaluator action identity before the forward interval began.
+The preserved lookback is 46,758 raw occurrences, 46,757 unique rows, one exact
+boundary duplicate and zero metadata conflicts. No forward outcome was
+inspected.
+
+The closeout harness `post_close.py` enforces the terminal, settle, book-freeze,
+conversion, exact 14/14 preflight and one-use claim gates. Focused H-090 tests
+are **36 passed**; closeout tests are **15 passed**; full suite is **3,275
+passed / 5 skipped** with peak RSS **1,770,569,728 bytes** and swaps **0**. The
+H-082/T-137 evaluator and H-090 evaluator remain at **0 runs**.
