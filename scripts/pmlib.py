@@ -182,12 +182,21 @@ def load_pyes_ledger(path, conds=None, start=None, end=None, strict=True):
 
 
 def _curl(url, out, post=None, timeout=30):
-    cmd = ['curl', '-s', '-f', '--max-time', str(timeout), '-x', PROXY,
-           '-H', 'Accept: application/json']
+    cmd = ['curl', '-s', '-f', '--compressed', '--max-time', str(timeout),
+           '-x', PROXY, '-H', 'Accept: application/json',
+           '-H', 'Accept-Encoding: gzip']
     if post is not None:
         cmd += ['-X', 'POST', '-H', 'Content-Type: application/json', '--data', post]
     cmd += [url]
-    r = subprocess.run(cmd, capture_output=True)
+    try:
+        # curl's --max-time is not a process-level guarantee (DNS/proxy
+        # pathology can leave the child wedged).  The OS timeout is the hard
+        # bound that keeps a daemon cycle responsive and prevents hung fetch
+        # workers from accumulating across retries.
+        r = subprocess.run(cmd, capture_output=True,
+                           timeout=float(timeout) + 5.0)
+    except (OSError, subprocess.TimeoutExpired):
+        return False
     if r.returncode != 0 or not r.stdout:
         return False
     # Publish only a validated JSON body.  A killed/retrying fetch must not
@@ -241,8 +250,15 @@ def _via_smartsearch(url, out, timeout=30):
         return False
 
 
+def cache_path(url, post=None, cache_dir=None):
+    """Return the deterministic raw-cache path for a fetch URL."""
+    directory = CACHE if cache_dir is None else str(cache_dir)
+    key = hashlib.sha1((url + (post or '')).encode()).hexdigest()[:16]
+    return os.path.join(directory, key + '.json')
+
+
 def fetch(url, out=None, post=None, tries=3, pause=1.0, force=False, timeout=30,
-          ttl=None):
+          ttl=None, breaker=True):
     """Return parsed JSON for `url`, cached. `post` = JSON body for POST.
 
     `ttl` (seconds): a cached copy younger than that is good enough even when
@@ -251,8 +267,7 @@ def fetch(url, out=None, post=None, tries=3, pause=1.0, force=False, timeout=30,
     chain) costs minutes on a slow link, while the content changes on the
     hour scale.  Freshness-sensitive callers simply leave `ttl` unset."""
     if out is None:
-        key = hashlib.sha1((url + (post or '')).encode()).hexdigest()[:16]
-        out = os.path.join(CACHE, key + '.json')
+        out = cache_path(url, post=post)
     fresh = (ttl is not None and os.path.exists(out)
              and time.time() - os.path.getmtime(out) < ttl)
     cache_valid = False
@@ -274,7 +289,7 @@ def fetch(url, out=None, post=None, tries=3, pause=1.0, force=False, timeout=30,
     # cycles for 2681s/9418s, FINDINGS §76).  After a few consecutive failed
     # calls, short-circuit for a cool-down, then probe again -- callers already
     # treat None as "fetch failed" and retry, so this only changes timing.
-    if time.time() < _BREAKER['until']:
+    if breaker and time.time() < _BREAKER['until']:
         return None
     for i in range(tries):
         # Fetch into a private path and publish only after strict validation.
@@ -292,19 +307,21 @@ def fetch(url, out=None, post=None, tries=3, pause=1.0, force=False, timeout=30,
                 if not is_error_payload(parsed):
                     os.replace(attempt_out, out)
                     _BREAKER['fails'] = 0
+                    _BREAKER['until'] = 0.0
                     return parsed
             except Exception:
                 pass
         try: os.remove(attempt_out)
         except OSError: pass
         time.sleep(pause * (i + 1))
-    _BREAKER['fails'] += 1
-    if _BREAKER['fails'] >= _BREAK_AFTER:
-        _BREAKER['fails'] = 0
-        _BREAKER['until'] = time.time() + _BREAK_SECONDS
-        print(f"pmlib.fetch: {_BREAK_AFTER} consecutive failed fetches -> "
-              f"short-circuiting for {_BREAK_SECONDS}s (network/proxy down?)",
-              flush=True)
+    if breaker:
+        _BREAKER['fails'] += 1
+        if _BREAKER['fails'] >= _BREAK_AFTER:
+            _BREAKER['fails'] = 0
+            _BREAKER['until'] = time.time() + _BREAK_SECONDS
+            print(f"pmlib.fetch: {_BREAK_AFTER} consecutive failed fetches -> "
+                  f"short-circuiting for {_BREAK_SECONDS}s (network/proxy down?)",
+                  flush=True)
     return None
 
 
@@ -417,11 +434,88 @@ def resolved_cache(with_provenance=False):
 def resolved_cache_with_provenance():
     """Snapshot including optional raw CLOB response evidence.
 
-    Formal settlement evaluation must use this view and reject entries without
-    a valid raw response commitment.  ``resolved_cache()`` intentionally keeps
-    returning the legacy winner-only shape for existing consumers.
+    This remains the legacy-compatible view: rows without a raw commitment are
+    still returned so existing settlement plumbing can continue operating.
+    Formal evidence checks must use :func:`strict_resolved_cache` or inspect
+    :func:`resolution_provenance`; the winner-only shape alone is not proof of
+    a verified CLOB settlement.
     """
     return _load_resolved()
+
+
+def resolution_provenance(cond, row):
+    """Classify one resolution row as verified, legacy, or invalid evidence.
+
+    ``verified`` requires a definite winner, the matching condition id, an
+    exactly-one-winner token payload, a matching canonical SHA-256 commitment,
+    and the explicit CLOB provenance marker.  ``legacy`` is a definite winner
+    without any raw-market commitment.  Anything that looks committed but does
+    not verify is ``invalid`` and must never be treated as strict evidence.
+    """
+    if not valid_condition_id(cond) or not definite_winner(row):
+        return {'status': 'invalid', 'reason': 'invalid condition or winner'}
+    raw = row.get('raw_market')
+    raw_sha = row.get('raw_market_sha256')
+    provenance = row.get('provenance')
+    if raw is None and raw_sha is None and provenance is None:
+        return {'status': 'legacy', 'reason': 'winner-only cache row'}
+    if not isinstance(raw, dict):
+        return {'status': 'invalid', 'reason': 'raw_market is not an object'}
+    if provenance != 'clob_market_response':
+        return {'status': 'invalid', 'reason': 'missing CLOB provenance marker'}
+    if (not isinstance(raw_sha, str) or len(raw_sha) != 64):
+        return {'status': 'invalid', 'reason': 'invalid raw_market_sha256'}
+    try:
+        actual_sha = canonical_json_sha256(raw)
+    except (TypeError, ValueError, OverflowError) as exc:
+        return {'status': 'invalid', 'reason': f'unhashable raw_market: {exc}'}
+    if not secrets.compare_digest(actual_sha, raw_sha.lower()):
+        return {'status': 'invalid', 'reason': 'raw_market_sha256 mismatch'}
+    raw_cond = raw.get('condition_id', raw.get('conditionId'))
+    if (not valid_condition_id(raw_cond)
+            or raw_cond.lower() != cond.lower()):
+        return {'status': 'invalid', 'reason': 'raw condition id mismatch'}
+    tokens = raw.get('tokens')
+    if not isinstance(tokens, list):
+        return {'status': 'invalid', 'reason': 'raw tokens missing'}
+    token_winners = {}
+    for token in tokens:
+        if not isinstance(token, dict) or 'winner' not in token:
+            continue
+        outcome = str(token.get('outcome', '')).strip().lower()
+        if outcome in ('yes', 'no'):
+            token_winners[outcome] = bool(token['winner'])
+    expected = {'yes': row['yes'], 'no': row['no']}
+    if token_winners != expected or not definite_winner(token_winners):
+        return {'status': 'invalid', 'reason': 'raw token winners mismatch'}
+    return {'status': 'verified', 'reason': None}
+
+
+def resolution_provenance_summary(cache=None):
+    """Count verified, legacy, and invalid entries in a resolution cache."""
+    rows = _load_resolved() if cache is None else cache
+    counts = {'verified': 0, 'legacy': 0, 'invalid': 0}
+    reasons = {}
+    for cond, row in (rows or {}).items():
+        result = resolution_provenance(cond, row)
+        counts[result['status']] += 1
+        if result['reason']:
+            reasons[result['reason']] = reasons.get(result['reason'], 0) + 1
+    total = sum(counts.values())
+    return {
+        **counts,
+        'total': total,
+        'verified_fraction': counts['verified'] / total if total else 0.0,
+        'reasons': dict(sorted(reasons.items())),
+    }
+
+
+def strict_resolved_cache():
+    """Return only resolutions backed by a valid raw CLOB commitment."""
+    return {
+        cond: row for cond, row in _load_resolved().items()
+        if resolution_provenance(cond, row)['status'] == 'verified'
+    }
 
 
 def cached_winner(cond, mem=None):

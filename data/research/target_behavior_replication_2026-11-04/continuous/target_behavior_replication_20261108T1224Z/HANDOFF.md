@@ -1,4 +1,4 @@
-# HANDOFF — Cycle 105 (2026-11-19)
+# HANDOFF — Historical-Only Research
 
 ## Status
 
@@ -6,37 +6,42 @@
 - Production **NO-GO**
 - Orders / signatures / credential reads: **0 / 0 / 0**
 - H-073 observer: **closed**, `DATA_INCOMPLETE`; do not reuse
-- H-090 observer: **RUNNING**, PID `49918`, no launchd supervisor
+- H-090 observer: **STOPPED_BY_SIGNAL** before forward start; do not restart
 - H-082/T-137 evaluator runs: **0**
 - H-090 evaluator runs: **0**
 
+## Current infrastructure
+
+Only one long-running collector should exist:
+
+```text
+launchd: com.polyweather.research-collector
+entry:   scripts/research_collector.py run
+```
+
+It supervises the recorder and sweeper and periodically syncs weather,
+resolution times and both research wallets. No forward observer is part of the
+strategy loop.
+
 ## Latest result
 
-H-090 completed the 15-window lookback with **46,758 raw occurrences** and
-**46,757 unique rows** under the corrected evaluator action identity. The
-pre-amendment six-field key was rejected because it collapsed distinct
-same-second fills. Amendment 1 was recorded before the forward start, the old
-PID was stopped without a terminal marker, and the replacement PID was launched
-from the amended prereg. The lookback audit has one exact boundary duplicate and
-zero metadata conflicts.
+V4 run `data/research/strategy_lab/runs/strategy_lab_20261119T173006Z` tested
+two pure-NO scenarios with 3x queue stress across three historical windows.
+Both failed the frozen rule: core was negative in validation; dual was negative
+in development and validation and had only 93.81% latest settlement coverage.
+There is no live-ready strategy claim.
 
-The fail-closed closeout harness is ready in `post_close.py`: it checks terminal
-completion, observer lock release, two-pass settle identity, a zero-exclusion
-derived book freeze, conversion output, exact 14/14 H-082 preflight, and an
-exclusive evaluator claim. Focused H-090 tests are **36 passed**; closeout tests
-are **15 passed**; full suite is **3,275 passed / 5 skipped** with swaps 0.
+See `data/research/strategy_lab/V4_CONCLUSION.md`.
 
 ## Exact next action
 
-Wait for `2026-11-22T20:00:00Z` and a `TERMINAL.json` status of `COMPLETE`.
-Follow `POST_CLOSE_RUNBOOK.md`; do not run the evaluator before all gates pass.
-If any gate fails, preserve the failure and keep the sample `DATA_INCOMPLETE`.
+Keep the collector running. After a strategy change, run the local historical
+matrix immediately, for example:
 
-## Boundaries
+```bash
+python3 scripts/research_backtest.py --all-windows
+```
 
-- H-073 remains invalid for the H-082 evaluator.
-- No behavior, PnL, settlement, queue or live-readiness claim exists for H-090.
-- Worktree is intentionally dirty; only scoped H-090 and mission-record changes
-  should be committed.
-- Raw H-090 evidence, H-073 incident bytes and pre-amendment snapshots are
-  preserved on disk.
+Do not wait for H-090, do not start a new forward observer, and do not tune the
+same inspected windows. Freeze the next mechanism question on a new disjoint
+historical slice first.

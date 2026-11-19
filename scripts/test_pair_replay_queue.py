@@ -884,11 +884,21 @@ def test_replay_effective_config_matches_audited_windows():
     if not os.path.exists(configs_path):
         pytest.skip('local frozen replay evidence is not present')
     windows = json.load(open(configs_path, encoding='utf-8'))
+    payload_paths = {name: os.path.join(base, name) for name in windows}
+    missing = [name for name, path in payload_paths.items()
+               if not os.path.exists(path)]
+    if len(missing) == len(payload_paths):
+        pytest.skip(
+            f'local frozen replay payloads retired by cleanup: '
+            f'{len(missing)}/{len(payload_paths)} missing')
+    if missing:
+        pytest.fail(
+            f'partial local frozen replay evidence: {len(missing)}/'
+            f'{len(payload_paths)} payloads missing: {sorted(missing)[:5]}')
     try:
         for name, meta in sorted(windows.items()):
             importlib.reload(chr.cs)
-            payload = json.load(open(os.path.join(base, name),
-                                     encoding='utf-8'))
+            payload = json.load(open(payload_paths[name], encoding='utf-8'))
             want = payload['effective_config']
             chr.configure_replay_from_args(types.SimpleNamespace(**meta['config']))
             got = dict(
@@ -976,6 +986,65 @@ def test_replay_q_pair_completion_flags():
         assert chr.cs.Q_CFG['pair_complete_at_cap']
         assert chr.cs.Q_CFG['pair_complete_min_edge'] == 0.025
         assert not chr.cs.LOW_CFG.get('pair_complete_at_cap', False)
+    finally:
+        importlib.reload(chr.cs)
+
+
+def test_replay_q_no_only_blocks_fresh_yes_initiation():
+    importlib.reload(chr.cs)
+    try:
+        args = types.SimpleNamespace(
+            q_size=None, q_max_leg=None, q_min_leg=None,
+            q_min_hours=None, q_max_hours=None, q_base_size=None,
+            q_fav_size=None, q_fav_size_min=None, q_tail_size=None,
+            q_tail_size_min=None, q_premium_size=None,
+            q_premium_size_min=None, q_improve=None, q_min_edge=None,
+            q_pair_at_cap=False, q_pair_min_edge=None, q_no_only=True,
+            low_size=None, low_min_edge=None, low_min_hours=None,
+            low_max_hours=None, low_min_leg=None, low_max_leg=None,
+            low_improve=None, low_pair_at_cap=False,
+            low_pair_min_edge=None, low_pair_min_hold_hours=None,
+            low_pair_cap_fraction=None, low_hedge_max_no=None,
+            low_allow_single_leg=False, low_pair_only=False,
+            low_no_continuation=False, low_continuation_max_no=None,
+            low_continuation_size=None, low_no_pair_completion=False,
+            yes_sleeve=False, yes_size=None, yes_min_leg=None,
+            yes_max_leg=None, yes_min_edge=None, yes_min_hours=None,
+            yes_max_hours=None, yes_improve=None, yes_pair_at_cap=False,
+            yes_pair_min_edge=None, sleeve_priority='q-low', queue_mult=1.0,
+            exposure=7500.0, max_event=500.0, max_quotes=300)
+        chr.configure_replay_from_args(args)
+        assert chr.cs.Q_CFG['min_yes_mid'] == 1.0
+    finally:
+        importlib.reload(chr.cs)
+
+
+def test_replay_low_no_only_blocks_fresh_yes_initiation():
+    importlib.reload(chr.cs)
+    try:
+        args = types.SimpleNamespace(
+            q_size=None, q_max_leg=None, q_min_leg=None,
+            q_min_hours=None, q_max_hours=None, q_base_size=None,
+            q_fav_size=None, q_fav_size_min=None, q_tail_size=None,
+            q_tail_size_min=None, q_premium_size=None,
+            q_premium_size_min=None, q_improve=None, q_min_edge=None,
+            q_pair_at_cap=False, q_pair_min_edge=None, q_no_only=False,
+            low_size=None, low_min_edge=None, low_min_hours=None,
+            low_max_hours=None, low_min_leg=None, low_max_leg=None,
+            low_improve=None, low_pair_at_cap=False,
+            low_pair_min_edge=None, low_pair_min_hold_hours=None,
+            low_pair_cap_fraction=None, low_hedge_max_no=None,
+            low_allow_single_leg=False, low_pair_only=False,
+            low_no_continuation=False, low_continuation_max_no=None,
+            low_continuation_size=None, low_no_pair_completion=False,
+            low_no_only=True,
+            yes_sleeve=False, yes_size=None, yes_min_leg=None,
+            yes_max_leg=None, yes_min_edge=None, yes_min_hours=None,
+            yes_max_hours=None, yes_improve=None, yes_pair_at_cap=False,
+            yes_pair_min_edge=None, sleeve_priority='q-low', queue_mult=1.0,
+            exposure=7500.0, max_event=500.0, max_quotes=300)
+        chr.configure_replay_from_args(args)
+        assert chr.cs.LOW_CFG['min_yes_mid'] == 1.0
     finally:
         importlib.reload(chr.cs)
 

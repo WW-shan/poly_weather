@@ -123,3 +123,31 @@ data/research/conversion_inventory_2026-11-01/ledger_v1/
 data/research/conversion_inventory_2026-11-01/ledger_all/
 data/research/conversion_inventory_2026-11-01/backtest/stress_results.json
 data/research/conversion_inventory_2026-11-01/backtest/result_primary.json
+
+# 2026-11-01 corrected probability-side reruns: compact reports stay tracked,
+# full per-fill JSONs remain local-only like the original result*.json files.
+data/research/probability_side_pair_2026-10-26_30/correction_2026-11-01/result_*.json
+
+# Derived v2 diagnostic binding: README + manifest are tracked; symlinks point
+# at the local-only frozen tape and must not become broken committed artifacts.
+data/research/probability_side_pair_2026-10-26_30/frozen_v2_diagnostic_rebound/books.jsonl
+data/research/probability_side_pair_2026-10-26_30/frozen_v2_diagnostic_rebound/books_empty.jsonl
+data/research/probability_side_pair_2026-10-26_30/frozen_v2_diagnostic_rebound/catalog.json
+data/research/probability_side_pair_2026-10-26_30/frozen_v2_diagnostic_rebound/gt.jsonl
+data/research/probability_side_pair_2026-10-26_30/frozen_v2_diagnostic_rebound/settled.json
+data/research/probability_side_pair_2026-10-26_30/frozen_v2_diagnostic_rebound/trades.jsonl
+
+# unified research collector runtime state
+data/lake/COLLECTOR.lock
+data/lake/HEARTBEAT
+data/lake/STATE.json
+data/lake/MANIFEST.json
+data/lake/collector.out
+data/lake/logs/
+data/lake/wallets/
+data/lake/resolution_times.json
+data/lake/conditions.json
+data/research/strategy_lab/runs/*/raw/
+data/research/strategy_lab/runs/*/logs/
+data/lake/launchd-collector.err.log
+data/lake/launchd-collector.out.log

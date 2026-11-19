@@ -1,0 +1,107 @@
+# Weather research collector and local backtest loop
+
+## The operating rule
+
+There is exactly **one** long-running collector entry point:
+
+```bash
+python3 scripts/research_collector.py run
+```
+
+It owns supervision and lifecycle for:
+
+- `scripts/recorder.py` — CLOB books, real-time trades, weather universe;
+- `scripts/sweeper.py` — authoritative per-condition public print history;
+- point-in-time weather annotations (`scripts/weather.py`);
+- official Gamma resolution timestamps;
+- incremental public activity for the two research wallets.
+
+`data/tape/*` remains the canonical multi-GB tape. The collector catalogues it
+in place in `data/lake/MANIFEST.json`; it does not copy the tape into a second
+data lake.
+
+There is no forward-observer process in the strategy loop. A strategy change is
+validated by a local historical replay against the frozen tape, not by waiting
+for a fixed forward window. Old research artifacts are retained as evidence;
+only stale process supervisors and the collector's own bounded logs are
+runtime state.
+
+## Status and health
+
+```bash
+python3 scripts/research_collector.py status
+```
+
+Every source has its own status. A failed wallet, weather or resolution source
+does not make the book/trade tape look fresh. The main runtime files are:
+
+```text
+data/lake/STATE.json
+data/lake/HEARTBEAT
+data/lake/MANIFEST.json
+data/lake/logs/recorder.log
+data/lake/logs/sweeper.log
+data/lake/wallets/<name>/activity.jsonl
+data/lake/wallets/<name>/activity.receipt.json
+```
+
+Incremental wallet sync uses the last complete timestamp with a one-hour
+overlap, follows opaque cursors, deduplicates exact rows and atomically publishes
+canonical files. A page-cap or interrupted walk writes only `.partial` files and
+does not replace the last complete store.
+
+## Immediate historical backtest
+
+There is no three-day forward wait in this loop. After changing a strategy,
+run the frozen historical matrix locally:
+
+```bash
+# Quick current-window matrix (five fixed scenarios)
+python3 scripts/research_backtest.py --window latest
+
+# Inspect commands without running them
+python3 scripts/research_backtest.py --window latest --dry-run
+
+# Full chronological development / validation / latest matrix
+python3 scripts/research_backtest.py --all-windows
+
+# One scenario only
+python3 scripts/research_backtest.py \
+  --scenario layered_080_095_q3 --window validation
+```
+
+The fixed scenarios are:
+
+| Scenario | NO band | Size | Pair completion | Queue stress |
+|---|---|---:|---|---:|
+| `core_080_090_q1` | 0.80–0.90 | 300 | on | 1x |
+| `core_080_090_q3` | 0.80–0.90 | 300 | on | 3x |
+| `layered_080_095_q1` | 0.80–0.90 / 0.90–0.95 | 300 / 100 | on | 1x |
+| `layered_080_095_q3` | 0.80–0.90 / 0.90–0.95 | 300 / 100 | on | 3x |
+| `layered_no_pair_q3` | 0.80–0.90 / 0.90–0.95 | 300 / 100 | off | 3x |
+
+Each run writes compact auditable results to:
+
+```text
+data/research/strategy_lab/runs/<UTC>/
+  RESULTS.json
+  REPORT.md
+  raw/<window>__<scenario>.json
+  logs/<window>__<scenario>.log
+```
+
+The runner rejects a requested window outside the locally available tape. It
+records input file sizes/mtimes, replay-code hash, scenario hash, all failures
+and a settlement-coverage field. Without exact resolution timestamps, settlement
+uses the existing coarse causal fallback and the report says so explicitly.
+
+## Current data-quality fixes
+
+- `sweeper.py --reuse-universe` consumes the recorder-owned universe without
+  rescanning or rewriting it, preventing two collectors from shrinking the
+  shared weather universe.
+- `pmlib._curl` requests gzip. Gamma now requires gzip for large `/events`
+  pages; without it, the weather universe silently returned zero events.
+- Settlement windows are extended beyond the quote window (three historical
+  days in the default runner) so the replay can book resolutions without using
+  a future cutoff.

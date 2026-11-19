@@ -114,7 +114,10 @@ def configure_replay_from_args(a):
                          q_tail_size_min=a.q_tail_size_min,
                          q_premium_size=a.q_premium_size,
                          q_premium_size_min=a.q_premium_size_min,
-                         q_improve=a.q_improve, low_improve=a.low_improve)
+                         q_improve=a.q_improve,
+                         q_no_only=getattr(a, 'q_no_only', False),
+                         low_no_only=getattr(a, 'low_no_only', False),
+                         low_improve=a.low_improve)
     q_min_edge = getattr(a, 'q_min_edge', None)
     if q_min_edge is not None:
         cs.Q_CFG['min_edge'] = float(q_min_edge)
@@ -224,9 +227,15 @@ def main():
                          'the q initiation min-edge)')
     ap.add_argument('--q-improve', type=int, default=None,
                     help='override q sleeve tick improvement (default 0)')
+    ap.add_argument('--q-no-only', action='store_true',
+                    help='block fresh q-sleeve YES initiation; held-NO pair '
+                         'completion remains enabled')
     ap.add_argument('--sleeve-priority', choices=('q-low', 'low-q'),
                     default='q-low',
                     help='shared quote/exposure allocation order')
+    ap.add_argument('--low-no-only', action='store_true',
+                    help='block fresh low-sleeve YES initiation; held-NO pair '
+                         'completion remains enabled')
     ap.add_argument('--low-size', type=float, default=100.0)
     ap.add_argument('--low-min-edge', type=float, default=0.02)
     ap.add_argument('--low-min-hours', type=float, default=24.0,
@@ -492,7 +501,9 @@ def main():
                         cs.YES_CFG.get('pair_complete_at_cap')),
                     yes_pair_min_edge=cs.YES_CFG.get('pair_complete_min_edge'),
                     q_premium_size_min=a.q_premium_size_min,
-                    q_improve=a.q_improve, low_improve=a.low_improve,
+                    q_improve=a.q_improve, q_no_only=a.q_no_only,
+                    low_no_only=a.low_no_only,
+                    low_improve=a.low_improve,
                     sleeve_priority=a.sleeve_priority,
                     q_min_edge=cs.Q_CFG.get('min_edge'),
                     low_size=a.low_size, low_min_edge=a.low_min_edge,

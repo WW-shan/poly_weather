@@ -1,36 +1,38 @@
-# Next Action — Cycle 105
+# Next Action — Historical-Only Research
 
-**As of:** 2026-11-19T14:45:00Z
+**As of:** 2026-11-19T17:48:36Z
 **Production:** **NO-GO**
-**H-073:** CLOSED, `DATA_INCOMPLETE`
-**H-090:** RUNNING, boot lookback complete
-**H-082/T-137 evaluator runs:** **0**
+**H-090:** STOPPED_BY_SIGNAL before forward start; no forward outcome inspected
+**Backtest mode:** local historical tape only; no three-day wait
 
-## Current state
+## Current operating rule
 
-H-090 PID `49918` is the detached, non-launchd observer. It has completed
-15/15 boot windows (46,758 raw occurrences; 46,757 unique after the corrected
-action-identity dedup) and is waiting for the frozen forward start at
-`2026-11-19T20:00:00Z`. No forward outcome has been inspected. The pre-forward
-amendment and old/new hashes are in
-`artifacts/stage_dt_h090_independent_forward_observer_20261119T135809Z/AMENDMENT_1.json`.
+Keep one collector alive:
+
+```bash
+launchctl print gui/501/com.polyweather.research-collector
+python3 scripts/research_collector.py status
+```
+
+Every new strategy hypothesis is frozen and evaluated immediately with
+`scripts/research_backtest.py` against local tape. Do not launch a forward
+observer for this loop.
+
+## Latest verified result
+
+V4 pure-NO matrix `strategy_lab_20261119T173006Z` tested core and dual sleeves
+across development, validation and latest:
+
+- Core failed validation (`-126.01` net PnL, `-10.16%` ROI).
+- Dual failed development and validation, and latest settlement coverage was
+  only `93.81%`.
+- No scenario passed the pre-registered gate; production remains NO-GO.
+
+See `data/research/strategy_lab/V4_CONCLUSION.md` and the run's `REPORT.md`.
 
 ## Exact next action
 
-Do not run any evaluator now. Wait for the observer to reach
-`2026-11-22T20:00:00Z`, write `TERMINAL.json` with `status=COMPLETE`, and release
-`OBSERVER.lock`. Then follow `POST_CLOSE_RUNBOOK.md`: run the two-pass settle,
-freeze books on the settled derived artifact, decode conversions, require the
-H-082 preflight to be exactly 14/14 with `ready=true`, and only then allow the
-single claimed evaluator run. Any failed gate must remain a data-incomplete
-result; never repair or retune the sample.
-
-## Evidence
-
-- H-090 artifact:
-  `artifacts/stage_dt_h090_independent_forward_observer_20261119T135809Z`
-- Pre-forward amendment: `AMENDMENT_1.json`
-- Corrected lookback audit: `PRE_FORWARD_LOOKBACK_UNION_AUDIT.json`
-- Closeout harness: `post_close.py`; tests: `test_post_close.py`
-- Focused H-090 tests: **36 passed**; full suite: **3,275 passed / 5 skipped**
-- H-082/T-137 evaluator: **0 runs**
+Do not wait for H-090 and do not run its evaluator. Continue accumulating tape
+through the single collector. The next research question is whether isolated
+single-bucket events are materially worse than contiguous temperature ladders;
+freeze that question on a new disjoint historical slice before running it.

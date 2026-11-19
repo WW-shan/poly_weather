@@ -1,6 +1,6 @@
 # Target Behavior Replication — Authoritative Status
 
-- **As of:** 2026-11-19T14:45:00Z
+- **As of:** 2026-11-19T17:50:45Z
 - **Target:** `0x496f76BD5cf4c2819C710aE90Ed1C84B2dc6FA5D`
 - **Active mission:** `continuous/target_behavior_replication_20261108T1224Z`
 - **Production:** **NO-GO**
@@ -81,18 +81,17 @@ full-suite peak RSS **1,754,595,328 bytes**, swaps **0**; H-089 audit
   (`SHA256SUMS`
   `9b88f967ec951fc4399daede37c24c0f1cbda9e980d091446dcfb159ea7e13cd`)
 
-## Exact next action
+## Current loop policy — historical-only
 
-Do not run the H-082/T-137 evaluator on H-073 and do not repair H-073 by
-post-hoc filtering, replacement or unioning. Start a new independent forward
-observation with:
+The user has removed the forward-wait requirement from the strategy loop. The
+only long-running process is the single research collector; strategy changes
+are evaluated immediately against local historical tape. Do not start a new
+three-day forward observer, and do not wait for H-090.
 
-1. atomic launchd unload at the frozen end;
-2. one unambiguous terminal event;
-3. a complete-union activity proof over both lookback and forward ranges;
-4. an explicit boundary-deduplication rule;
-5. a post-close completeness audit that passes before any evaluator is frozen
-   or run.
+The H-090 observer was stopped by signal before its forward interval began.
+Its terminal record is `STOPPED_BY_SIGNAL`, the forward outcome was not
+inspected, and the observer lock is released. Its lookback evidence remains
+preserved, but it is not an evaluation sample.
 
 ## Residual unknowns
 
@@ -103,16 +102,13 @@ observation with:
   `DATA_BLOCKED`.
 - Funded E2E remains `EXTERNAL_BLOCKED`.
 
-## H-090 pre-forward amendment — RUNNING
+## H-090 pre-forward amendment — STOPPED_BY_SIGNAL
 
-H-090 is a new independent forward sample strictly after H-073. Its detached
-observer PID `49918` has completed the 15-window lookback and is waiting for
-`2026-11-19T20:00:00Z`. The pre-forward dedup audit found that the original
-six-field identity collapsed distinct same-second fills. Amendment 1 replaced
-it with the frozen evaluator action identity before the forward interval began.
-The preserved lookback is 46,758 raw occurrences, 46,757 unique rows, one exact
-boundary duplicate and zero metadata conflicts. No forward outcome was
-inspected.
+H-090 completed the 15-window lookback, then was stopped by signal before the
+frozen forward start. The preserved lookback is 46,758 raw occurrences, 46,757
+unique rows, one exact boundary duplicate and zero metadata conflicts. No
+forward outcome was inspected. It must not be restarted or treated as a
+completed forward sample.
 
 The closeout harness `post_close.py` enforces the terminal, settle, book-freeze,
 conversion, exact 14/14 preflight and one-use claim gates. Focused H-090 tests

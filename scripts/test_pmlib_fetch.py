@@ -345,7 +345,77 @@ def test_force_refresh_failure_preserves_previous_cache(tmp_path, monkeypatch):
     assert json.loads(out.read_text()) == {'v': 1}
 
 
+def test_curl_has_os_level_timeout_and_degrades_to_false(tmp_path, monkeypatch):
+    """A hung curl process must not defeat the caller's timeout budget."""
+    seen = {}
+
+    def hang(cmd, **kwargs):
+        seen.update(kwargs)
+        raise sp.TimeoutExpired(cmd=cmd, timeout=kwargs.get('timeout'))
+
+    monkeypatch.setattr(pmlib.subprocess, 'run', hang)
+    out = tmp_path / 'hung.json'
+    assert pmlib._curl('https://example.invalid/hang', str(out),
+                       timeout=3) is False
+    assert seen['timeout'] == 8.0, seen
+    assert not out.exists()
+
+
+def test_resolution_backfill_process_timeout_is_fail_closed(monkeypatch):
+    import fetch_resolutions
+
+    def hang(*args, **kwargs):
+        raise sp.TimeoutExpired(cmd=args[0], timeout=kwargs.get('timeout'))
+
+    monkeypatch.setattr(fetch_resolutions.subprocess, 'run', hang)
+    cond, winner, status = fetch_resolutions.fetch_winner('0x' + 'a' * 64,
+                                                           tries=1)
+    assert cond == '0x' + 'a' * 64
+    assert winner is None and status == 'error'
+
+
 def test_utc_epoch_accepts_fractional_and_offset_timestamps():
     assert pmlib.utc_epoch('2026-10-01T00:00:00Z') == 1790812800
     assert pmlib.utc_epoch('2026-10-01T00:00:00.500Z') == 1790812800.5
     assert pmlib.utc_epoch('2026-10-01T08:00:00+08:00') == 1790812800
+
+
+def test_fetch_can_bypass_open_breaker_without_incrementing_it(
+        monkeypatch, tmp_path):
+    pmlib._BREAKER.update(fails=2, until=time.time() + 60)
+    calls = []
+    monkeypatch.setattr(
+        pmlib, '_curl',
+        lambda *args, **kwargs: (calls.append(1), False)[1])
+    monkeypatch.setattr(pmlib, '_via_smartsearch', lambda *args, **kwargs: False)
+    try:
+        result = pmlib.fetch(
+            'http://example.invalid/book',
+            out=str(tmp_path / 'book.json'), tries=1, pause=0,
+            breaker=False)
+        assert result is None
+        assert len(calls) == 1
+        assert pmlib._BREAKER['fails'] == 2
+    finally:
+        pmlib._BREAKER.update(fails=0, until=0.0)
+
+
+def test_curl_requests_compressed_gamma_pages(monkeypatch, tmp_path):
+    seen = []
+
+    class Resp:
+        returncode = 0
+        stdout = b'{"ok": true}'
+
+    def run(cmd, **kwargs):
+        seen.append(cmd)
+        return Resp()
+
+    monkeypatch.setattr(pmlib.subprocess, 'run', run)
+    out = tmp_path / 'gamma.json'
+
+    assert pmlib._curl(
+        'https://gamma-api.polymarket.com/events?limit=100',
+        str(out), timeout=5) is True
+    assert '--compressed' in seen[0], seen[0]
+    assert json.loads(out.read_text()) == {'ok': True}
