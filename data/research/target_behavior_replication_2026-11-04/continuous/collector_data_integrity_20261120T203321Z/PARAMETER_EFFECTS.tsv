@@ -1,0 +1,18 @@
+parameter	effect	status
+max_buffered_events_total=100000	Constrained pre-book cache to 100,000 events; 200k-event test peaked at ~135 MiB RSS	HELPFUL
+structural_preflight_before_enrich_rows	Structural rejection and both-arm validation run before replay-map construction; final full suite max RSS 724,156,416 bytes with 0 swaps	HELPFUL
+SHUTDOWN_BUDGET_SECONDS=4.0	Real launchd SIGTERM exit completed in 3.272s with no old children	HELPFUL
+content_addressed_manifest_payloads	61 v2 sessions share one token set, one universe snapshot and one shard layout; v2 manifest median 1,104 bytes vs v1 353,572 bytes (99.688% lower)	HELPFUL
+missing_tokens_status_bound	Store a count plus first 20 sorted tokens and normalize legacy full lists; 3-minute live status stayed <=3,790 bytes for 2,204 missing tokens, with 0 drops/pending	HELPFUL
+await fetch_missing_books_bounded in run_period
+	Eliminates thread-owned event loop during startup; 187 focused tests pass; live family remained bounded through 60 samples	HELPFUL
+receive-order timestamp regression policy
+	Apply causal deltas without server-watermark rewind while retaining session anomaly evidence; focused replay tests pass	HELPFUL
+P-C7	retry_backoff 2s->300s + deferred session creation	manifest/tape growth per failed connection	STOPPED	120s soak: manifests 3515 constant, tape 14855394863 constant, 4-process family stable, upstream reset retained
+server_time_depth_watermark	Server-clock alignment alone changed available 21426->21380 and mismatches 1614->1660; not an acceptance improvement	HARMFUL_OR_NULL
+scope=highest-temperature and vol24>=500	Current universe narrowed to 375 conditions/750 tokens with min vol24 503.63; removes non-V4 market ingestion	HELPFUL_SCOPE_REDUCTION
+pair-preserving shards	YES/NO co-located; current universe 434 conditions / 868 tokens / 9 shards; 0 split pairs	HELPFUL
+connect_timeout=max(60, ready_timeout)	removes 20s handshake cutoff; first full 868-token session completed cleanly	HELPFUL
+heartbeat_timeout=60s + fixed PING cadence	avoids closing quiet shards on a delayed PONG; no false gaps in verified session	HELPFUL
+shutdown stop-boundary-before-cleanup	verified SIGTERM now emits stop boundary even when socket close is slow	HELPFUL
+v3 exact shard membership manifest	replay verifies digest and exact token coverage for non-contiguous pair shards	HELPFUL

@@ -1,0 +1,377 @@
+{
+ "active_session": {
+  "gaps": 0,
+  "note": "successor of verified 03ca session; verify natural stop before use",
+  "ready_tokens": 868,
+  "reconnects": 0,
+  "registered_tokens": 868,
+  "session_id": "3ab0ec8c6bfe4aebab45bd22d7b5c732",
+  "shards": 9,
+  "status": "running"
+ },
+ "blocker": "Public L2 collection is locally fixed and one full 868-token session is verified. Remaining blockers: server-book provenance below the 95% gate (21,380/39,663 available, 1,660 top mismatches) and unavailable authenticated own-order queue/fill/role/fee evidence. Private own-order evidence is required for exact personal queue and fee replay; public L2 remains sufficient for public placement/fill simulation only.",
+ "budget_used": {
+  "d45_replay_max_rss_bytes": 75661312,
+  "full_suite_max_rss_bytes": 705036288,
+  "research_gate_peak_footprint_bytes": 64406056
+ },
+ "cache_policy": {
+  "decision": "retain transient raw cache for current audit; not part of replay tape; can be regenerated",
+  "future_cleanup": "delete only entries older than the active session window after confirming no reader needs them",
+  "older_than_60m_bytes": 11534336,
+  "older_than_60m_files": 30,
+  "raw_cache_bytes_at_check": 41943040,
+  "raw_cache_files": 69
+ },
+ "cleanup": {
+  "additional_failed_tape_deleted_bytes": 2003242297,
+  "all_recorded_logical_reclaimed_bytes": 81057571936,
+  "batch_1_bytes": 49490006270,
+  "batch_2_bytes": 1234465794,
+  "cleanroom_summary": "data/research/cleanroom_20261123T035700Z/FINAL_SUMMARY.json",
+  "cleanup_ledger": "data/research/cleanroom_20261123T035700Z/CLEANUP_LEDGER.json",
+  "disk_after": "114 GiB used / 319 GiB free (2026-11-24T00:12Z)",
+  "disk_after_latest": "107 GiB used / 326 GiB free",
+  "failed_tape_deleted_bytes": 11008686419,
+  "failed_tape_deleted_sessions": 9,
+  "latest_cleanroom": "data/research/cleanroom_20261123T061200Z",
+  "latest_cleanup_summary": "data/research/cleanroom_20261123T061200Z/FAILED_L2_FINAL_20261123.json",
+  "latest_reclaimed_bytes": 6562527235,
+  "latest_reclaimed_bytes_approx": 6562527235,
+  "latest_reclaimed_bytes_exact": 6562527235,
+  "latest_reclaimed_components": {
+   "failed_l2_batch_bytes": 3418878633,
+   "failed_l2_tape_bytes": 1607653603,
+   "pytest_cache_bytes": 357166,
+   "python_cache_bytes": 32163791,
+   "raw_cache_bytes": 94104054,
+   "superseded_verified_l2_bytes": 1408951961,
+   "tmp_residue_bytes": 14428,
+   "unreferenced_manifest_objects_bytes": 403599
+  },
+  "latest_session_index": "data/research/cleanroom_20261123T061200Z/SESSION_RETENTION_20261123.json",
+  "launchd_stale_marker": "com.polyweather.target-v4-checkpoint (enabled marker, no plist/service; not editable safely)",
+  "legacy_l2_deleted_bytes": 30311195606,
+  "legacy_l2_sha256": "34751c8cfee58923ed501250c442a56839c61deebd59e4f324ce017e6fc0ffd4",
+  "legacy_l2_shas": [
+   "34751c8cfee58923ed501250c442a56839c61deebd59e4f324ce017e6fc0ffd4",
+   "038379c1363105d6ee3c13aac602b6988216a9c712168a29a6da99dc19d7d723"
+  ],
+  "raw_cache_bytes": 21904266,
+  "removed_total_bytes": 87620099171,
+  "total_bytes": 87620099171,
+  "total_bytes_scope": "legacy batch_1 + batch_2 + legacy L2 + current cleanroom latest components"
+ },
+ "cleanup_latest": {
+  "disk_after": "13 GiB used / 326 GiB free",
+  "failed_audit": "data/research/cleanroom_20261123T061200Z/FAILED_L2_CLEANUP_AUDIT_20261124.json",
+  "failed_bytes_deleted": 5677668625,
+  "failed_delete": "data/research/cleanroom_20261123T061200Z/FAILED_L2_DELETE_20261124.json",
+  "superseded_cleanup": "data/research/cleanroom_20261123T061200Z/SUPERSEDED_VERIFIED_L2_CLEANUP_20261124.json",
+  "superseded_verified_bytes_deleted": 8474939691,
+  "total_bytes_deleted": 14152608316
+ },
+ "completed_clean_sessions": [
+  {
+   "coverage_complete": true,
+   "events_bytes": 1567950996,
+   "events_sha256": "4188c55ddbbdd9b8b03c6af33f46b58515787df3dfe201b8fa40ce64206e5c61",
+   "gaps": 0,
+   "manifest_sha256": "adcabadf20258b4c3b78ba31cdf9fabfb3e794436b8b42c0f0e13fbeb2470891",
+   "ready_tokens": 826,
+   "reconnects": 0,
+   "registered_tokens": 826,
+   "session_id": "9196b892797c41b88617e09b67f600be"
+  },
+  {
+   "coverage_complete": true,
+   "events_bytes": 1783613119,
+   "gaps": 0,
+   "ready_tokens": 846,
+   "reconnects": 0,
+   "registered_tokens": 846,
+   "session_id": "59836c8a447c44c69f8dd879e2610a3a"
+  },
+  {
+   "coverage_complete": true,
+   "events_bytes": 1421255321,
+   "gaps": 0,
+   "ready_tokens": 846,
+   "reconnects": 0,
+   "registered_tokens": 846,
+   "session_id": "eaaa57205d9145a482eb18fdb4f58955"
+  },
+  {
+   "coverage_complete": true,
+   "events_bytes": 1664746362,
+   "gaps": 0,
+   "ready_tokens": 854,
+   "reconnects": 0,
+   "registered_tokens": 854,
+   "session_id": "7b9652ed75914a0cb419dda2e9e8b242"
+  },
+  {
+   "coverage_complete": true,
+   "events_bytes": 2037373893,
+   "gaps": 0,
+   "ready_tokens": 842,
+   "reconnects": 0,
+   "registered_tokens": 842,
+   "session_id": "593987a0974846ebabf4e162fa804fe7"
+  }
+ ],
+ "current_hypothesis": "Pair-preserving shards, 60-second quiet-socket grace, and stop-boundary-first shutdown resolve the local full-universe collector defects. The current 868-token universe completed a natural 30-minute session with session_complete=true and replay coverage_complete=true.",
+ "current_session_boundary": {
+  "current_successor": "427fdcb064c3466fb9e73d36606d76c8",
+  "post_stop_universe": {
+   "conditions": 391,
+   "extra_in_session": 2,
+   "min_vol24": 501.479234,
+   "missing_from_stopped_session": 18,
+   "non_family": 0,
+   "tokens": 782,
+   "under_500": 0
+  },
+  "ready_tokens": 766,
+  "registered_tokens": 766,
+  "result": "BOUNDED_SESSION_COMPLETE",
+  "session_complete": true,
+  "session_id": "8babb8b60b6d4846a538432fe68a80a8"
+ },
+ "cycle": 22,
+ "d45_replay": {
+  "bad_json": 0,
+  "coverage_complete": true,
+  "deltas_without_book": 445,
+  "invalid_events": 0,
+  "pending_deltas_dropped": 0,
+  "ready_tokens": 0,
+  "server_time_regressions": 15
+ },
+ "data_state": "DATA_INCOMPLETE",
+ "depth_experiment_553d": {
+  "legacy": {
+   "available": 21426,
+   "missing": 1614,
+   "top_mismatches": 1614
+  },
+  "server_time": {
+   "available": 21380,
+   "empty_rows": 16623,
+   "missing": 1660,
+   "rows": 39663,
+   "top_mismatches": 1660
+  }
+ },
+ "depth_tape": {
+  "depth_available": 20034,
+  "depth_missing": 2720,
+  "depth_top_mismatches": 1849,
+  "empty_rows": 15042,
+  "rows": 37796,
+  "session": "d45a752e7dda436faebc2146477d6717"
+ },
+ "failed_sessions_recent": [
+  {
+   "gaps": 12,
+   "ready_tokens": 976,
+   "reason": "failed clean-session boundary",
+   "session_id": "2d914806d2784fdab800fcaa24ce6d9b",
+   "tokens": 978
+  },
+  {
+   "gaps": 10,
+   "ready_tokens": 952,
+   "reason": "connection storm",
+   "session_id": "0bcf6dc5ce684073b1b7a50da7a34be3",
+   "tokens": 978
+  },
+  {
+   "gaps": 3,
+   "ready_tokens": 980,
+   "reason": "connection storm",
+   "session_id": "6c8dbd3ab5ea4ce68c4a04b0fb4a7fb0",
+   "tokens": 992
+  },
+  {
+   "gaps": 16,
+   "reason": "connection storm",
+   "session_id": "6bc40c5882fd4800ae2b15d989ba91d4",
+   "tokens": 1026
+  },
+  {
+   "gaps": 13,
+   "reason": "connection storm",
+   "session_id": "c37d58058d4c47a794e774713a90435c",
+   "tokens": 1002
+  }
+ ],
+ "focused_collector_suite": {
+  "failed": 0,
+  "passed": 147,
+  "seconds": 15.7
+ },
+ "full_suite": {
+  "failed": 0,
+  "passed": 3657,
+  "seconds": 111.86,
+  "skipped": 52
+ },
+ "goal_id": "01a1fa80-b1f3-71b0-b963-bf14b29b7cd7",
+ "goal_status": "blocked",
+ "health_gate_fixes": [
+  "latest_l2_event_file selects by mtime_ns, not random session-id filename ordering",
+  "l2_status_health exposes and fails closed on explicit missing_token_count > 0",
+  "status events always carry session_id so a session cannot split into a legacy daily file"
+ ],
+ "incumbent": null,
+ "last_checkpoint_utc": "2026-11-23T18:54:59Z",
+ "latest_l2_event_selection": {
+  "health": "fresh",
+  "implementation": "max st_mtime_ns",
+  "last_event_type": "price_change",
+  "regression": "scripts/test_research_collector.py::test_latest_l2_event_file_uses_mtime_across_session_files",
+  "result_path": "data/tape/l2/events_20261123_8babb8b60b6d4846a538432fe68a80a8.jsonl"
+ },
+ "live_l2": {
+  "errors": 0,
+  "gaps": 0,
+  "note": "natural boundary pending",
+  "observed_at_utc": "2026-11-23T07:13:58Z",
+  "ready_tokens": 844,
+  "reconnects": 0,
+  "registered_tokens": 844,
+  "session_id": "9e5073fd5cad4736bd481743a9f1614a"
+ },
+ "mission_id": "collector_data_integrity_20261120T203321Z",
+ "network_probe": {
+  "clob_direct": "timeout after 8s",
+  "clob_proxy": "HTTP 451",
+  "data_api_proxy": "HTTP 451",
+  "gamma_proxy": "HTTP 200 on HEAD probe; subsequent bounded GET failed with empty body/SSL_ERROR_SYSCALL",
+  "websocket": "ConnectionResetError on both shards"
+ },
+ "next_action": "Keep the verified public tape. Resolve the 95% server-book provenance gate and the private own-order lifecycle evidence. The >1000-token universe remains untested after the local fixes; do not claim it clean without a natural-boundary replay.",
+ "no_progress_cycles": 0,
+ "post_test_live_verification": {
+  "captured_at_utc": "2026-11-22T18:04:15Z",
+  "checks": {
+   "error_present": true,
+   "family_same": true,
+   "manifest_frozen": true,
+   "no_manifest_ref": true,
+   "status_bounded": true,
+   "tape_frozen": true,
+   "unconfirmed": true
+  },
+  "family_pids": [
+   82218,
+   82220,
+   82221,
+   82222
+  ],
+  "manifest_count": 3515,
+  "status_bytes": 3371,
+  "tape_size": 14855394863
+ },
+ "production": "NO-GO",
+ "progress_signature": "Commit 5328430: pair-preserving v3 shards; exact shard membership replay verification; heartbeat PONG grace 60s with PING cadence; bounded concurrent socket close; stop boundary before cleanup; startup handshake allowance 60s. Full suite 3657 passed, 52 skipped. Verified session 03ca0550de71484d9ab5933f5ae6622a: 868/868 ready, 0 gaps, 0 reconnects, session_complete=true, coverage_complete=true.",
+ "research_gate": {
+  "completed": 0,
+  "error": "server book provenance 0.828929 < 0.95 (eligible d45 subset 617/717)",
+  "failed": 5,
+  "run": "strategy_lab_20261122T012746Z",
+  "status": "partial"
+ },
+ "resource": {
+  "disk_avail_gib": 325,
+  "disk_used_gib": 108,
+  "family_rss_kib": 291872,
+  "family_rss_mib": 285,
+  "source": "live ps + vm.swapusage + df at 2026-11-23T02:32Z",
+  "swap_used_mib": 1193
+ },
+ "same_blocker_cycles": 0,
+ "schema": "target_research_state_v1",
+ "server_time_depth_failure": {
+  "conclusion": "REST snapshots are systematically older than the observation/replay state (median REST-to-server age about 3s); this is a genuine sampling-window/source-reconciliation issue, not a timestamp parser bug. Do not treat the 553d artifact as clean depth evidence.",
+  "depth_available": 21380,
+  "depth_missing": 1660,
+  "depth_top_mismatches": 1660,
+  "diagnostic": "audits/depth_server_time_553d_20261123T001500Z/MISMATCH_DIAGNOSTIC.json",
+  "empty_rows": 16623,
+  "mismatch_age_s": {
+   "max": 658.182,
+   "median": 2.992,
+   "min": 0.176
+  },
+  "rows": 39663,
+  "session_id": "553d55e2fe824bfebd9e86bf8f0ae8ed"
+ },
+ "session_storm_fix": {
+  "audit": "audits/session_storm_fix_20261122T174656Z",
+  "family_pids": [
+   82218,
+   82220,
+   82221,
+   82222
+  ],
+  "family_size": 4,
+  "manifest_count_before_after": 3515,
+  "note": "Pre-fix empty manifests remain immutable historical evidence and are not deleted or rewritten.",
+  "rss_kb_range": [
+   31328,
+   86192
+  ],
+  "session_confirmed_values": [
+   false
+  ],
+  "soak_samples": 9,
+  "soak_seconds": 120,
+  "status_bytes_range": [
+   3370,
+   4200
+  ],
+  "tape_size_before_after": 14855394863
+ },
+ "status": "DATA_INCOMPLETE_PUBLIC_VALIDATED",
+ "stream_integrity": {
+  "active_session_id": "59836c8a447c44c69f8dd879e2610a3a",
+  "active_sessions": 1,
+  "note": "100-token shards passed a full natural 30-minute clean boundary: 9196b892 completed with 826/826, zero reconnects/gaps/errors and positive PING/PONG. The clean tape and replay are retained; superseded verified tape 0a9165 was purged after compact evidence.",
+  "shard_cap": 100
+ },
+ "target_selection_shift_diagnostics": {
+  "failed": 0,
+  "passed": 18,
+  "real_cli_seconds": 4.83,
+  "root_cause": "_bootstrap_ci rebuilt a Python index list per replicate; now uses random.Random.choices with the same event-level bootstrap definition",
+  "seconds": 9.46
+ },
+ "test_adjudicate": {
+  "failed": 0,
+  "passed": 10,
+  "root_cause": "equity_curve.summary defaulted to scanning live 3.8GB books.jsonl; accounting test now supplies empty book_index",
+  "seconds": 2.14
+ },
+ "universe": {
+  "conditions": 422,
+  "min_vol24": 500.0296,
+  "non_family": 0,
+  "policy": "highest-temperature>=500",
+  "tokens": 844,
+  "under_500": 0
+ },
+ "verified_full_universe_session": {
+  "coverage_complete": true,
+  "evidence": "data/research/cleanroom_20261123T061200Z/VERIFIED_L2_03CA_PAIR_20261123.json",
+  "gaps": 0,
+  "manifest_sha256": "044c263d4405d0ac3c0e4004587da0a9729436b819a4dc5986c1acfd627a3a18",
+  "ready_tokens": 868,
+  "reconnects": 0,
+  "registered_tokens": 868,
+  "session_complete": true,
+  "session_id": "03ca0550de71484d9ab5933f5ae6622a",
+  "tape_sha256": "4e37af120f6a39d0e499f39b3f326acfe27450d972563295656685deff9cc49d"
+ }
+}
