@@ -1,0 +1,46 @@
+{
+  "rows": [
+    {
+      "bytes": 1567950996,
+      "reason": "superseded by verified full-universe 868-token v3 session 03ca0550de71484d9ab5933f5ae6622a; compact replay and manifest retained",
+      "replay_coverage_complete": true,
+      "replay_path": "data/research/cleanroom_20261123T061200Z/L2_9196b892797c41b88617e09b67f600be_REPLAY.json",
+      "session_id": "9196b892797c41b88617e09b67f600be",
+      "sha256": "4188c55ddbbdd9b8b03c6af33f46b58515787df3dfe201b8fa40ce64206e5c61"
+    },
+    {
+      "bytes": 1783613119,
+      "reason": "superseded by verified full-universe 868-token v3 session 03ca0550de71484d9ab5933f5ae6622a; compact replay and manifest retained",
+      "replay_coverage_complete": true,
+      "replay_path": "data/research/cleanroom_20261123T061200Z/L2_59836c8a447c44c69f8dd879e2610a3a_REPLAY.json",
+      "session_id": "59836c8a447c44c69f8dd879e2610a3a",
+      "sha256": "87f80b67a62e171a2c0d4f4154a450b7e4610cf46e55fa7781c8d405b6505b02"
+    },
+    {
+      "bytes": 1421255321,
+      "reason": "superseded by verified full-universe 868-token v3 session 03ca0550de71484d9ab5933f5ae6622a; compact replay and manifest retained",
+      "replay_coverage_complete": true,
+      "replay_path": "data/research/cleanroom_20261123T061200Z/L2_eaaa57205d9145a482eb18fdb4f58955_REPLAY.json",
+      "session_id": "eaaa57205d9145a482eb18fdb4f58955",
+      "sha256": "7e98e03d1be2498bd773a31aa076a86cb63f89bbea1934373ed82994f0d5034e"
+    },
+    {
+      "bytes": 1664746362,
+      "reason": "superseded by verified full-universe 868-token v3 session 03ca0550de71484d9ab5933f5ae6622a; compact replay and manifest retained",
+      "replay_coverage_complete": true,
+      "replay_path": "data/research/cleanroom_20261123T061200Z/L2_7b9652ed75914a0cb419dda2e9e8b242_REPLAY.json",
+      "session_id": "7b9652ed75914a0cb419dda2e9e8b242",
+      "sha256": "180183b894dc555ac178a4941a34a9c9029f8d2232b7d27d9be3286b3113c116"
+    },
+    {
+      "bytes": 2037373893,
+      "reason": "superseded by verified full-universe 868-token v3 session 03ca0550de71484d9ab5933f5ae6622a; compact replay and manifest retained",
+      "replay_coverage_complete": true,
+      "replay_path": "data/research/cleanroom_20261123T061200Z/L2_593987a0974846ebabf4e162fa804fe7_REPLAY.json",
+      "session_id": "593987a0974846ebabf4e162fa804fe7",
+      "sha256": "9be65827aa11ce9738fb0038bf5b139d922db86050098403114595aea479c387"
+    }
+  ],
+  "schema": "poly_weather_superseded_verified_l2_cleanup_v1",
+  "total_bytes": 8474939691
+}

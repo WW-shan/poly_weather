@@ -1,0 +1,89 @@
+{
+  "rows": [
+    {
+      "gaps": 13,
+      "manifest_exists": true,
+      "ready_tokens": 836,
+      "reconnects": 13,
+      "registered_tokens": 836,
+      "session_complete": false,
+      "session_id": "02654738a01147df9a573dd493d7acec",
+      "start": true,
+      "stop": true,
+      "tape_bytes": 1712176083,
+      "tape_exists": true,
+      "tape_sha256": "316e733ddcfc2f09b64a87d716f039eed95cf4199a958535818cb40c6fd3a277"
+    },
+    {
+      "gaps": 1,
+      "manifest_exists": true,
+      "ready_tokens": 868,
+      "reconnects": 1,
+      "registered_tokens": 868,
+      "session_complete": false,
+      "session_id": "058525aac070406083008862b017e3ec",
+      "start": true,
+      "stop": true,
+      "tape_bytes": 76644359,
+      "tape_exists": true,
+      "tape_sha256": "8bd0d53091a04172a5b75d9129c5a8180c56d44c2ce95364f61d128ce560a0dd"
+    },
+    {
+      "gaps": 15,
+      "manifest_exists": true,
+      "ready_tokens": 992,
+      "reconnects": 15,
+      "registered_tokens": 992,
+      "session_complete": false,
+      "session_id": "16e80795aedc478fbe7b14c13c8e0cfa",
+      "start": true,
+      "stop": true,
+      "tape_bytes": 1182566401,
+      "tape_exists": true,
+      "tape_sha256": "fadba4f3cbb5d5e15075aceb631ba1051aa72901d556e5dea2f028242264f42b"
+    },
+    {
+      "gaps": 1,
+      "manifest_exists": true,
+      "ready_tokens": 868,
+      "reconnects": 2,
+      "registered_tokens": 868,
+      "session_complete": false,
+      "session_id": "860b026174c148b5a3cd2c6f1640abc9",
+      "start": true,
+      "stop": true,
+      "tape_bytes": 101886601,
+      "tape_exists": true,
+      "tape_sha256": "52e1db5eb46448ed0e12989d21df268893646885a4581f1b6fddfbb490b9284d"
+    },
+    {
+      "gaps": null,
+      "manifest_exists": true,
+      "ready_tokens": null,
+      "reconnects": null,
+      "registered_tokens": null,
+      "session_complete": null,
+      "session_id": "a16a401544e842c596bad07d74f2850c",
+      "start": true,
+      "stop": false,
+      "tape_bytes": 324097765,
+      "tape_exists": true,
+      "tape_sha256": "bd099d8347741692c98a394267131cc2933f4bae8addd3ff65a9d3a8f7a3e613"
+    },
+    {
+      "gaps": null,
+      "manifest_exists": true,
+      "ready_tokens": null,
+      "reconnects": null,
+      "registered_tokens": null,
+      "session_complete": null,
+      "session_id": "de2114e0812c4ee7871995c69d80e5b2",
+      "start": true,
+      "stop": false,
+      "tape_bytes": 2280297416,
+      "tape_exists": true,
+      "tape_sha256": "aa16aeec2298fddbea7d62058303a631f5b4840d9b4d7175b07f75c804d96f1e"
+    }
+  ],
+  "schema": "poly_weather_failed_l2_cleanup_audit_v1"
+}

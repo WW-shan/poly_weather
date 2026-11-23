@@ -1,0 +1,42 @@
+{
+  "deleted": [
+    {
+      "bytes": 1712176083,
+      "reason": "failed/incomplete session; compact audit and manifest retained",
+      "session_id": "02654738a01147df9a573dd493d7acec",
+      "sha256": "316e733ddcfc2f09b64a87d716f039eed95cf4199a958535818cb40c6fd3a277"
+    },
+    {
+      "bytes": 76644359,
+      "reason": "failed/incomplete session; compact audit and manifest retained",
+      "session_id": "058525aac070406083008862b017e3ec",
+      "sha256": "8bd0d53091a04172a5b75d9129c5a8180c56d44c2ce95364f61d128ce560a0dd"
+    },
+    {
+      "bytes": 1182566401,
+      "reason": "failed/incomplete session; compact audit and manifest retained",
+      "session_id": "16e80795aedc478fbe7b14c13c8e0cfa",
+      "sha256": "fadba4f3cbb5d5e15075aceb631ba1051aa72901d556e5dea2f028242264f42b"
+    },
+    {
+      "bytes": 101886601,
+      "reason": "failed/incomplete session; compact audit and manifest retained",
+      "session_id": "860b026174c148b5a3cd2c6f1640abc9",
+      "sha256": "52e1db5eb46448ed0e12989d21df268893646885a4581f1b6fddfbb490b9284d"
+    },
+    {
+      "bytes": 324097765,
+      "reason": "failed/incomplete session; compact audit and manifest retained",
+      "session_id": "a16a401544e842c596bad07d74f2850c",
+      "sha256": "bd099d8347741692c98a394267131cc2933f4bae8addd3ff65a9d3a8f7a3e613"
+    },
+    {
+      "bytes": 2280297416,
+      "reason": "failed/incomplete session; compact audit and manifest retained",
+      "session_id": "de2114e0812c4ee7871995c69d80e5b2",
+      "sha256": "aa16aeec2298fddbea7d62058303a631f5b4840d9b4d7175b07f75c804d96f1e"
+    }
+  ],
+  "schema": "poly_weather_failed_l2_delete_v1",
+  "total_bytes": 5677668625
+}

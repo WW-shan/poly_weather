@@ -1,0 +1,2444 @@
+from __future__ import annotations
+
+import hashlib
+import json
+import time
+
+import pytest
+
+import clob_l2_recorder as l2
+
+FEE = {'rate': 0.01, 'exponent': 1, 'takerOnly': True, 'rebateRate': 0.25}
+
+
+
+def test_active_tokens_include_both_legs_and_skip_closed_rows(tmp_path):
+    path = tmp_path / 'universe.json'
+    path.write_text(json.dumps([
+        {'conditionId': 'a', 'slug': 'highest-temperature-in-a-on-november-23-2026-20c',
+         'vol24': 500, 'yes': 'y1', 'no': 'n1', 'accepting': True,
+         'end': '2026-11-21T00:00:00Z'},
+        {'conditionId': 'b', 'slug': 'highest-temperature-in-b-on-november-23-2026-20c',
+         'vol24': 500, 'yes': 'y2', 'no': 'n2', 'accepting': False,
+         'end': '2026-11-21T00:00:00Z'},
+    ]))
+
+    tokens = l2.load_active_tokens(path, now=1795112000)
+
+    assert tokens == ['n1', 'y1']
+
+
+def test_active_fee_schedules_cover_both_legs(tmp_path):
+    path = tmp_path / 'universe.json'
+    path.write_text(json.dumps([{
+        'conditionId': 'a',
+        'slug': 'highest-temperature-in-a-on-november-23-2026-20c',
+        'vol24': 500, 'yes': 'y1', 'no': 'n1', 'accepting': True,
+        'end': '2026-11-21T00:00:00Z', 'feesEnabled': True,
+        'feeSchedule': {
+            'rate': 0.01, 'exponent': 1,
+            'takerOnly': True, 'rebateRate': 0.25,
+        },
+    }]))
+
+    schedules = l2.load_fee_schedules(path, now=1795112000)
+
+    assert schedules['y1']['rate'] == pytest.approx(0.01)
+    assert schedules['n1']['rate'] == pytest.approx(0.01)
+
+
+def test_build_shards_is_deterministic_and_bounded():
+    tokens = ['b', 'a', 'c', 'd', 'e']
+    assert l2.build_shards(tokens, max_assets_per_shard=2) == [
+        ['a', 'b'], ['c', 'd'], ['e']]
+    assert l2.build_shards([], max_assets_per_shard=2) == []
+
+
+def test_build_pair_shards_keeps_both_legs_of_each_condition_together():
+    markets = [
+        {'conditionId': 'c-a', 'yes': 'a-yes', 'no': 'a-no'},
+        {'conditionId': 'c-b', 'yes': 'b-yes', 'no': 'b-no'},
+        {'conditionId': 'c-c', 'yes': 'c-yes', 'no': 'c-no'},
+    ]
+
+    shards = l2.build_pair_shards(markets, max_assets_per_shard=4)
+
+    assert len(shards) == 2
+    assert all(len(shard) <= 4 for shard in shards)
+    assigned = {
+        token: index for index, shard in enumerate(shards) for token in shard}
+    assert assigned == {
+        'a-yes': 0, 'a-no': 0,
+        'b-yes': 0, 'b-no': 0,
+        'c-yes': 1, 'c-no': 1,
+    }
+    assert [token for shard in shards for token in shard] == sorted(assigned)
+
+
+def test_session_manifests_content_address_repeated_universe(tmp_path):
+    tokens = [f'token-{index:04d}' for index in range(120)]
+    shards = l2.build_shards(tokens, max_assets_per_shard=50)
+    universe_raw = json.dumps([
+        {'conditionId': f'c-{index}', 'yes': token, 'no': f'no-{token}',
+         'accepting': True}
+        for index, token in enumerate(tokens)
+    ], sort_keys=True).encode()
+
+    first = l2.write_session_manifest(
+        tmp_path, session_id='session-a', tokens=tokens, shards=shards,
+        max_assets_per_shard=50, universe_raw=universe_raw,
+        universe_metadata={'exists': True, 'mtime_epoch': 900.0},
+        created_at=1000.0)
+    second = l2.write_session_manifest(
+        tmp_path, session_id='session-b', tokens=tokens, shards=shards,
+        max_assets_per_shard=50, universe_raw=universe_raw,
+        universe_metadata={'exists': True}, created_at=2000.0)
+
+    first_manifest = json.loads((tmp_path / first['path']).read_text())
+    second_manifest = json.loads((tmp_path / second['path']).read_text())
+    assert first_manifest['schema'] == 'poly_weather.clob_l2_session_manifest_v2'
+    assert 'tokens' not in first_manifest
+    assert 'shards' not in first_manifest
+    assert first_manifest['token_universe'] == second_manifest['token_universe']
+    assert (first_manifest['universe_snapshot']
+            == second_manifest['universe_snapshot'])
+    assert first_manifest['shard_ranges'] == [[0, 50], [50, 100], [100, 120]]
+    assert first_manifest['universe_age_seconds'] == 100.0
+    assert first_manifest['universe_max_age_seconds'] == 3600.0
+    assert first_manifest['universe_fresh'] is True
+    assert len(list((tmp_path / 'session_manifests' / 'token_sets').iterdir())) == 1
+    assert len(list((tmp_path / 'session_manifests' / 'universe_snapshots').iterdir())) == 1
+    assert (tmp_path / first['path']).stat().st_size < 5000
+    assert (tmp_path / second['path']).stat().st_size < 5000
+    token_ref = first_manifest['token_universe']
+    token_set = json.loads((tmp_path / token_ref['path']).read_text())
+    assert token_set['tokens'] == tokens
+    assert token_ref['sha256'] == hashlib.sha256(
+        (tmp_path / token_ref['path']).read_bytes()).hexdigest()
+
+
+def test_session_manifest_v3_persists_exact_pair_shard_membership(tmp_path):
+    markets = [
+        {'conditionId': 'c-a', 'yes': 'a-yes', 'no': 'a-no'},
+        {'conditionId': 'c-b', 'yes': 'b-yes', 'no': 'b-no'},
+        {'conditionId': 'c-c', 'yes': 'c-yes', 'no': 'c-no'},
+    ]
+    shards = l2.build_pair_shards(markets, max_assets_per_shard=4)
+    tokens = sorted(token for shard in shards for token in shard)
+    # Force a layout that is not representable by contiguous sorted ranges.
+    shards = [[shards[0][0], shards[0][2]], [shards[0][1], shards[0][3]], shards[1]]
+
+    ref = l2.write_session_manifest(
+        tmp_path, session_id='pairs', tokens=tokens, shards=shards,
+        max_assets_per_shard=4,
+        universe_metadata={'exists': True, 'mtime_epoch': 990.0},
+        created_at=1000.0)
+    manifest = json.loads((tmp_path / ref['path']).read_text())
+
+    assert manifest['schema'] == 'poly_weather.clob_l2_session_manifest_v3'
+    assert manifest['shard_ranges'] == [[0, 2], [2, 4], [4, len(tokens)]]
+    shard_ref = manifest['shard_membership']
+    assert shard_ref['sha256'] == hashlib.sha256(
+        (tmp_path / shard_ref['path']).read_bytes()).hexdigest()
+    membership = json.loads((tmp_path / shard_ref['path']).read_text())
+    assert membership == {
+        'schema': 'poly_weather.clob_l2_shard_membership_v1',
+        'shards': [['a-no', 'b-no'], ['a-yes', 'b-yes'], ['c-no', 'c-yes']],
+    }
+
+
+def test_session_manifest_marks_stale_universe(tmp_path):
+    manifest_ref = l2.write_session_manifest(
+        tmp_path, session_id='stale', tokens=['token'], shards=[['token']],
+        max_assets_per_shard=10,
+        universe_metadata={'exists': True, 'mtime_epoch': 1_000.0},
+        created_at=4_700.0)
+    manifest = json.loads((tmp_path / manifest_ref['path']).read_text())
+    assert manifest['universe_age_seconds'] == 3_700.0
+    assert manifest['universe_max_age_seconds'] == 3_600.0
+    assert manifest['universe_fresh'] is False
+
+
+def test_jsonl_event_sink_rotates_at_midnight_within_one_session(tmp_path):
+    clock = {'value': 1795112000.0}
+    sink = l2.JsonlEventSink(tmp_path, clock=lambda: clock['value'],
+                             fsync_every=10_000)
+    common = {'schema': 'x', 'session_id': 'session-a'}
+    sink({**common, 'event': {'event_type': 'book'}})
+    clock['value'] += 86400
+    sink({**common, 'event': {'event_type': 'price_change'}})
+    sink.close()
+
+    files = sorted(tmp_path.glob('events_*.jsonl'))
+    assert len(files) == 2
+    assert all('session-a' in path.name for path in files)
+    for path in files:
+        rows = [json.loads(line) for line in path.read_text().splitlines()]
+        assert len(rows) == 1
+        assert rows[0]['written_ts'] in (1795112000.0, 1795198400.0)
+    assert sink.events == 2
+
+
+def test_jsonl_event_sink_never_mixes_sessions_in_one_file(tmp_path):
+    clock = {'value': 1795112000.0}
+    sink = l2.JsonlEventSink(tmp_path, clock=lambda: clock['value'],
+                             fsync_every=10_000)
+    sink({'schema': 'x', 'session_id': 'session-a',
+          'event': {'event_type': 'book'}})
+    clock['value'] += 60
+    sink({'schema': 'x', 'session_id': 'session-b',
+          'event': {'event_type': 'book'}})
+    sink.close()
+
+    files = sorted(tmp_path.glob('events_*.jsonl'))
+    assert len(files) == 2
+    by_session = {}
+    for path in files:
+        rows = [json.loads(line) for line in path.read_text().splitlines()]
+        assert len(rows) == 1
+        by_session[rows[0]['session_id']] = path.name
+    assert set(by_session) == {'session-a', 'session-b'}
+    assert by_session['session-a'] != by_session['session-b']
+
+
+def test_confirmed_empty_books_are_separate_from_missing_live_books():
+    import asyncio
+
+    class Response:
+        def __init__(self, rows):
+            self.rows = rows
+        def raise_for_status(self):
+            return None
+        def json(self):
+            return self.rows
+
+    async def fake_post(url, *, json, timeout):
+        ids = [row['token_id'] for row in json]
+        if len(ids) == 2:
+            return Response([])
+        if ids == ['empty']:
+            return Response([])
+        if ids == ['live']:
+            return Response([{
+                'asset_id': 'live',
+                'timestamp': '1700000000000',
+                'hash': 'a' * 40,
+                'bids': [{'price': '0.4', 'size': '1'}],
+                'asks': [],
+            }])
+        raise AssertionError(ids)
+
+    empty, live = asyncio.run(l2.confirm_empty_books(
+        ['empty', 'live'], post=fake_post, batch_size=2))
+    assert empty == {'empty'}
+    assert live == {'live'}
+
+
+def test_fetch_missing_books_preserves_full_rows_and_omissions():
+    import asyncio
+
+    class Response:
+        def __init__(self, rows):
+            self.rows = rows
+        def raise_for_status(self):
+            return None
+        def json(self):
+            return self.rows
+
+    live_row = {
+        'asset_id': 'live',
+        'timestamp': '1700000000000',
+        'hash': 'b' * 40,
+        'bids': [{'price': '0.4', 'size': '1'}],
+        'asks': [{'price': '0.5', 'size': '2'}],
+    }
+
+    async def fake_post(url, *, json, timeout):
+        ids = [row['token_id'] for row in json]
+        if len(ids) == 2:
+            return Response([])
+        if ids == ['empty']:
+            return Response([])
+        if ids == ['live']:
+            return Response([live_row])
+        raise AssertionError(ids)
+
+    confirmed, unavailable = asyncio.run(l2.fetch_missing_books(
+        ['empty', 'live'], post=fake_post, batch_size=2))
+    assert confirmed == {'empty': None, 'live': live_row}
+    assert unavailable == set()
+
+
+def test_fetch_missing_books_rejects_full_rows_without_provenance():
+    import asyncio
+
+    class Response:
+        def raise_for_status(self):
+            return None
+        def json(self):
+            return [{
+                'asset_id': 'live',
+                'bids': [{'price': '0.4', 'size': '1'}],
+                'asks': [],
+            }]
+
+    async def fake_post(url, *, json, timeout):
+        return Response()
+
+    confirmed, unavailable = asyncio.run(l2.fetch_missing_books(
+        ['live'], post=fake_post, batch_size=1))
+    assert confirmed == {}
+    assert unavailable == {'live'}
+
+def test_bounded_bootstrap_batch_failure_does_not_fan_out_per_token():
+    import asyncio
+
+    calls = []
+
+    class FailedResponse:
+        def raise_for_status(self):
+            raise RuntimeError('451')
+
+    async def fake_post(url, *, json, timeout):
+        calls.append([row['token_id'] for row in json])
+        return FailedResponse()
+
+    confirmed, unavailable, skipped = asyncio.run(
+        l2.fetch_missing_books_bounded(
+            ['a', 'b', 'c'], post=fake_post, batch_size=3,
+            max_requests=512))
+
+    assert calls == [['a', 'b', 'c']]
+    assert confirmed == {}
+    assert unavailable == {'a', 'b', 'c'}
+    assert skipped == set()
+
+
+def test_bounded_bootstrap_respects_request_budget():
+    import asyncio
+
+    calls = []
+
+    class EmptyResponse:
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return []
+
+    async def fake_post(url, *, json, timeout):
+        calls.append([row['token_id'] for row in json])
+        return EmptyResponse()
+
+    confirmed, unavailable, skipped = asyncio.run(
+        l2.fetch_missing_books_bounded(
+            ['a', 'b', 'c', 'd', 'e'], post=fake_post, batch_size=5,
+            max_requests=2))
+
+    assert calls == [['a', 'b', 'c', 'd', 'e']]
+    assert confirmed == {}
+    assert unavailable == {'a', 'b', 'c', 'd', 'e'}
+    assert skipped == {'a', 'b', 'c', 'd', 'e'}
+
+
+
+def test_empty_book_events_make_cache_ready_with_explicit_provenance(tmp_path):
+    cache = l2.BookCache()
+    cache.register_tokens(['a'], shard=0, generation=1)
+    sink = l2.JsonlEventSink(tmp_path, clock=lambda: 1795112000.0)
+    l2.apply_rest_books(
+        cache, {'a': 0}, {'a': None}, sink, now=1000.0,
+        tick_by_token={'a': 0.001}, session_id='session-a')
+
+    assert cache.ready_tokens() == ['a']
+    row = json.loads(next(tmp_path.glob('events_20261119_*.jsonl')).read_text())
+    assert row['session_id'] == 'session-a'
+    assert row['event']['event_type'] == 'book_empty'
+    assert row['event']['asset_id'] == 'a'
+    assert row['event']['synthetic'] is True
+    assert row['event']['proof'] == 'rest_omitted_empty_confirmation'
+    sink.close()
+
+
+def test_rest_full_book_bootstraps_cache_and_applies_buffered_delta(tmp_path):
+    cache = l2.BookCache()
+    cache.register_tokens(['a'], shard=0, generation=1)
+    cache.apply_price_change({
+        'timestamp': '1700000001000',
+        'price_changes': [{
+            'asset_id': 'a', 'price': '0.5', 'size': '8', 'side': 'SELL',
+        }],
+    }, shard=0, generation=1, received_ts=900.0)
+    sink = l2.JsonlEventSink(tmp_path, clock=lambda: 1795112000.0)
+    row = {
+        'asset_id': 'a',
+        'market': '0x' + 'ab' * 32,
+        'timestamp': '1700000000000',
+        'hash': 'c' * 40,
+        'tick_size': '0.01',
+        'min_order_size': '5',
+        'bids': [{'price': '0.4', 'size': '1'}],
+        'asks': [{'price': '0.5', 'size': '7'}],
+    }
+
+    l2.apply_rest_books(
+        cache, {'a': 0}, {'a': row}, sink, now=1000.0,
+        tick_by_token={'a': 0.001}, session_id='session-a')
+
+    snap = cache.snapshot('a')
+    assert snap['ready'] is True
+    assert snap['book_hash'] == 'c' * 40
+    assert snap['synthetic'] is True
+    assert snap['proof'] == 'rest_initial_book'
+    assert snap['asks'][0] == {'price': '0.5', 'size': '8'}
+    event_row = json.loads(next(tmp_path.glob('events_20261119_*.jsonl')).read_text())
+    assert event_row['session_id'] == 'session-a'
+    assert event_row['event']['event_type'] == 'book'
+    assert event_row['event']['synthetic'] is True
+    assert event_row['event']['proof'] == 'rest_initial_book'
+    assert event_row['event']['hash'] == 'c' * 40
+    sink.close()
+
+    cache.invalidate_shard(0, reason='socket closed')
+    invalidated = cache.snapshot('a')
+    assert invalidated['synthetic'] is False
+    assert invalidated['proof'] is None
+
+
+def test_cli_uses_pm_proxy_by_default(monkeypatch):
+    monkeypatch.setenv('PM_PROXY', 'socks5h://127.0.0.1:10808')
+    args = l2.parse_args([])
+    assert args.proxy == 'socks5h://127.0.0.1:10808'
+
+
+def test_cache_health_status_treats_stale_rejection_as_audit_evidence():
+    cache = l2.BookCache()
+    cache.register_tokens(['token'], shard=0, generation=1)
+    cache.apply_book({
+        'asset_id': 'token', 'timestamp': '1700000001000',
+        'bids': [{'price': '0.4', 'size': '1'}],
+        'asks': [{'price': '0.5', 'size': '1'}],
+    }, shard=0, generation=1, received_ts=10.0)
+    cache.apply_price_change({
+        'timestamp': '1700000000000',
+        'price_changes': [{
+            'asset_id': 'token', 'price': '0.5', 'size': '2', 'side': 'SELL',
+        }],
+    }, shard=0, generation=1, received_ts=9.0)
+
+    # Receive-order violations are retained as audit evidence, but they do
+    # not invalidate the current usable book.
+    assert cache.stats()['stale_changes'] == 1
+    assert cache.stats()['repair_required_tokens'] == 0
+    assert l2._cache_health_status(cache, 1) == 'running'
+
+
+def test_cache_health_status_degrades_after_capacity_drop():
+    cache = l2.BookCache(
+        max_buffered_events_per_token=10,
+        max_buffered_events_total=1,
+    )
+    cache.register_tokens(['token'], shard=0, generation=1)
+    for offset in (1, 2):
+        cache.apply_price_change({
+            'timestamp': str(1_700_000_000_000 + offset),
+            'price_changes': [{
+                'asset_id': 'token',
+                'price': '0.5',
+                'size': '1',
+                'side': 'SELL',
+            }],
+        }, shard=0, generation=1, received_ts=float(offset))
+    cache.apply_book({
+        'asset_id': 'token',
+        'timestamp': '1700000000000',
+        'bids': [{'price': '0.4', 'size': '1'}],
+        'asks': [{'price': '0.5', 'size': '1'}],
+    }, shard=0, generation=1, received_ts=10.0)
+
+    assert cache.ready_tokens() == ['token']
+    assert l2._cache_health_status(cache, 1) == 'degraded'
+
+
+def test_run_period_writes_explicit_start_and_stop_boundaries(tmp_path, monkeypatch):
+    import asyncio
+
+    class FakeStream:
+        def __init__(self, cache, shards, **kwargs):
+            self.cache = cache
+            self.shards = shards
+            self.sink = kwargs['event_sink']
+            self.session_id = kwargs['session_id']
+
+        async def start(self, wait_for_ready=True):
+            token = self.shards[0][0]
+            self.cache.register_tokens([token], shard=0, generation=1)
+            self.cache.apply_book({
+                'asset_id': token,
+                'bids': [{'price': '0.4', 'size': '1'}],
+                'asks': [{'price': '0.5', 'size': '1'}],
+                'timestamp': '1700000000000',
+                'tick_size': '0.01',
+            }, shard=0, generation=1, received_ts=1000.0)
+            self.sink({
+                'schema': 'poly_weather.clob_market_event_v1',
+                'received_ts': 1000.0, 'shard': 0, 'generation': 1,
+                'session_id': self.session_id,
+                'event': {'event_type': 'book', 'asset_id': token},
+            })
+            return {'shards': [], 'ready_tokens': 1, 'errors': []}
+
+        def health(self):
+            return {'shards': [], 'ready_tokens': 1, 'errors': [],
+                    'event_types': {'book': 1}}
+
+        async def stop(self):
+            return self.health()
+
+    monkeypatch.setattr(l2, 'ClobMarketCacheStream', FakeStream)
+    sink = l2.JsonlEventSink(tmp_path, clock=lambda: 1795112000.0)
+    asyncio.run(l2.run_period(
+        ['token'], sink=sink, status_path=tmp_path / 'status.json',
+        period_seconds=0.01, max_assets_per_shard=10, ready_timeout=1.0,
+        fee_schedules={'token': FEE}))
+    sink.close()
+    rows = [json.loads(line) for path in sorted(tmp_path.glob('events_*.jsonl'))
+            for line in path.read_text().splitlines()]
+    boundaries = [(row.get('boundary'), row.get('session_id')) for row in rows
+                  if row.get('boundary')]
+    assert [item[0] for item in boundaries] == ['start', 'stop']
+    assert len({item[1] for item in boundaries}) == 1
+    assert boundaries[0][1]
+    assert all(row.get('session_id') == boundaries[0][1]
+               for row in rows if row.get('event'))
+    status = json.loads((tmp_path / 'status.json').read_text())
+    assert status['session_confirmed'] is True
+    # This fixture has no fresh universe metadata, so the session must remain
+    # closed but incomplete; the boundary lifecycle itself is what is tested.
+    assert status['session_complete'] is False
+    assert status['status'] == 'stopped'
+    assert status.get('error') is None
+    assert status['cache_stats']['buffer_pending_total'] == 0
+    assert status['cache_stats']['max_buffered_events_total'] == 100_000
+
+
+def test_run_period_uses_pair_preserving_shards(tmp_path, monkeypatch):
+    import asyncio
+
+    seen = {}
+
+    class PairStream:
+        def __init__(self, cache, shards, **kwargs):
+            self.cache = cache
+            self.shards = shards
+            seen['shards'] = [list(shard) for shard in shards]
+
+        async def start(self, wait_for_ready=True):
+            raise RuntimeError('stop after shard construction')
+
+        def health(self):
+            return {'shards': [{'connected': False} for _ in self.shards],
+                    'ready_tokens': 0, 'errors': []}
+
+        async def stop(self):
+            return self.health()
+
+    monkeypatch.setattr(l2, 'ClobMarketCacheStream', PairStream)
+    markets = [
+        {'conditionId': 'c-a', 'yes': 'a-yes', 'no': 'a-no'},
+        {'conditionId': 'c-b', 'yes': 'b-yes', 'no': 'b-no'},
+        {'conditionId': 'c-c', 'yes': 'c-yes', 'no': 'c-no'},
+    ]
+    tokens = sorted(token for row in markets for token in (row['yes'], row['no']))
+    sink = l2.JsonlEventSink(tmp_path, clock=lambda: 1795112000.0)
+    with pytest.raises(RuntimeError, match='stop after shard construction'):
+        asyncio.run(l2.run_period(
+            tokens, markets=markets, sink=sink,
+            status_path=tmp_path / 'status.json', period_seconds=0.01,
+            max_assets_per_shard=4, ready_timeout=1.0,
+            fee_schedules={token: FEE for token in tokens}))
+    sink.close()
+
+    assert seen['shards'] == l2.build_pair_shards(
+        markets, max_assets_per_shard=4)
+    assigned = {token: i for i, shard in enumerate(seen['shards'])
+                for token in shard}
+    assert assigned['a-yes'] == assigned['a-no'] == 0
+    assert assigned['b-yes'] == assigned['b-no'] == 0
+    assert assigned['c-yes'] == assigned['c-no'] == 1
+
+
+def test_stop_boundary_is_written_before_slow_stream_cleanup(tmp_path, monkeypatch):
+    import asyncio
+
+    order = []
+
+    class SlowStopStream:
+        def __new__(cls, *args, **kwargs):
+            return super().__new__(cls)
+
+        def __init__(self, cache, shards, **kwargs):
+            self.cache = cache
+            self.shards = shards
+            self.sink = kwargs['event_sink']
+            self.session_id = kwargs['session_id']
+
+        async def start(self, wait_for_ready=True):
+            token = self.shards[0][0]
+            self.cache.register_tokens([token], shard=0, generation=1)
+            self.cache.apply_book({
+                'asset_id': token,
+                'bids': [{'price': '0.4', 'size': '1'}],
+                'asks': [{'price': '0.5', 'size': '1'}],
+                'timestamp': '1700000000000',
+            }, shard=0, generation=1, received_ts=1000.0)
+            return {'shards': [{'connected': True}], 'ready_tokens': 1,
+                    'errors': [], 'event_types': {}}
+
+        def health(self):
+            return {'shards': [{'connected': True}], 'ready_tokens': 1,
+                    'errors': [], 'event_types': {}}
+
+        async def stop(self):
+            order.append('stop-enter')
+            await asyncio.sleep(10)
+            order.append('stop-exit')
+            return self.health()
+
+    monkeypatch.setattr(l2, 'ClobMarketCacheStream', SlowStopStream)
+    monkeypatch.setattr(l2, 'STOP', True)
+    monkeypatch.setattr(l2, 'SHUTDOWN_DEADLINE', __import__('time').monotonic() + 0.1)
+    sink = l2.JsonlEventSink(tmp_path, clock=lambda: 1795112000.0)
+
+    async def scenario():
+        return await asyncio.wait_for(l2.run_period(
+            ['token'], sink=sink, status_path=tmp_path / 'status.json',
+            period_seconds=0.01, max_assets_per_shard=10, ready_timeout=1.0,
+            fee_schedules={'token': FEE}), timeout=1.0)
+
+    asyncio.run(scenario())
+    sink.close()
+    rows = [json.loads(line) for path in sorted(tmp_path.glob('events_*.jsonl'))
+            for line in path.read_text().splitlines()]
+    assert [row.get('boundary') for row in rows if row.get('boundary')] == [
+        'start', 'stop']
+    assert order and order[0] == 'stop-enter'
+
+
+def test_run_period_sigterm_deadline_still_writes_stop_boundary(tmp_path, monkeypatch):
+    import asyncio
+
+    class HangingStream:
+        def __init__(self, cache, shards, **kwargs):
+            self.cache = cache
+            self.shards = shards
+            self.sink = kwargs['event_sink']
+            self.session_id = kwargs['session_id']
+
+        async def start(self, wait_for_ready=True):
+            self.cache.register_tokens([self.shards[0][0]], shard=0, generation=1)
+            self.cache.apply_book({
+                'asset_id': self.shards[0][0],
+                'bids': [{'price': '0.4', 'size': '1'}],
+                'asks': [{'price': '0.5', 'size': '1'}],
+                'timestamp': '1700000000000',
+            }, shard=0, generation=1, received_ts=1000.0)
+            return {'shards': [{'connected': True}], 'ready_tokens': 1,
+                    'errors': [], 'event_types': {}}
+
+        def health(self):
+            return {'shards': [{'connected': True}], 'ready_tokens': 1,
+                    'errors': [], 'event_types': {}}
+
+        async def stop(self):
+            await asyncio.sleep(10)
+            return self.health()
+
+    monkeypatch.setattr(l2, 'ClobMarketCacheStream', HangingStream)
+    monkeypatch.setattr(l2, 'STOP', False)
+    monkeypatch.setattr(l2, 'SHUTDOWN_DEADLINE', None)
+    sink = l2.JsonlEventSink(tmp_path, clock=lambda: 1795112000.0)
+    original_sleep = asyncio.sleep
+
+    async def fast_sleep(seconds, *args, **kwargs):
+        return await original_sleep(min(float(seconds), 0.01))
+
+    monkeypatch.setattr(l2.asyncio, 'sleep', fast_sleep)
+    async def trigger_stop():
+        await original_sleep(0.02)
+        l2._stop(signal.SIGTERM, None)
+
+    import signal
+
+    async def scenario():
+        task = asyncio.create_task(l2.run_period(
+            ['token'], sink=sink, status_path=tmp_path / 'status.json',
+            period_seconds=60, max_assets_per_shard=10, ready_timeout=1.0,
+            fee_schedules={'token': FEE}))
+        await trigger_stop()
+        return await asyncio.wait_for(task, timeout=2.0)
+
+    asyncio.run(scenario())
+    sink.close()
+    rows = [json.loads(line) for path in sorted(tmp_path.glob('events_*.jsonl'))
+            for line in path.read_text().splitlines()]
+    assert [row.get('boundary') for row in rows if row.get('boundary')] == [
+        'start', 'stop']
+
+
+def test_run_period_status_events_never_create_daily_file(tmp_path, monkeypatch):
+    """Status rows emitted during startup must stay in the session file."""
+    import asyncio
+
+    class StatusStream:
+        def __init__(self, cache, shards, **kwargs):
+            self.cache = cache
+            self.shards = shards
+            self.status_sink = kwargs['status_sink']
+
+        async def start(self, wait_for_ready=True):
+            token = self.shards[0][0]
+            self.cache.register_tokens([token], shard=0, generation=1)
+            self.cache.apply_book({
+                'asset_id': token,
+                'bids': [{'price': '0.4', 'size': '1'}],
+                'asks': [{'price': '0.5', 'size': '1'}],
+                'timestamp': '1700000000000',
+                'tick_size': '0.01',
+            }, shard=0, generation=1, received_ts=1000.0)
+            # This happens before confirm_session(), so it is buffered and then
+            # replayed after the start boundary.
+            self.status_sink({
+                'event': 'connected', 'shard': 0, 'generation': 1,
+                'received_ts': 1000.0,
+            })
+            return self.health()
+
+        def health(self):
+            return {
+                'shards': [{'connected': True}], 'ready_tokens': 1,
+                'errors': [], 'event_types': {'book': 1},
+                'gaps': 0, 'reconnects': 0, 'parse_errors': 0,
+                'heartbeats_sent': 1, 'pongs_received': 1,
+                'cache_rejections': 0, 'persistence_errors': 0,
+            }
+
+        async def stop(self):
+            return self.health()
+
+    monkeypatch.setattr(l2, 'ClobMarketCacheStream', StatusStream)
+    sink = l2.JsonlEventSink(tmp_path, clock=lambda: 1795112000.0)
+    asyncio.run(l2.run_period(
+        ['token'], sink=sink, status_path=tmp_path / 'status.json',
+        period_seconds=0.01, max_assets_per_shard=10, ready_timeout=1.0,
+        fee_schedules={'token': FEE}))
+    sink.close()
+
+    files = sorted(tmp_path.glob('events_*.jsonl'))
+    assert len(files) == 1
+    assert '1795112000' not in files[0].name
+    rows = [json.loads(line) for line in files[0].read_text().splitlines()]
+    assert rows
+    assert all(row.get('session_id') for row in rows)
+    assert any(row.get('status_event', {}).get('event') == 'connected'
+               for row in rows)
+
+
+def test_run_period_buffers_startup_market_event_until_start_boundary(
+        tmp_path, monkeypatch):
+    import asyncio
+
+    class FakeStream:
+        def __init__(self, cache, shards, **kwargs):
+            self.cache = cache
+            self.shards = shards
+            self.sink = kwargs['event_sink']
+            self.session_id = kwargs['session_id']
+
+        async def start(self, wait_for_ready=True):
+            token = self.shards[0][0]
+            self.cache.register_tokens([token], shard=0, generation=1)
+            # A live websocket can deliver the initial dump before start()
+            # returns.  That event must be retained and ordered after the
+            # session start boundary.
+            self.sink({
+                'schema': 'poly_weather.clob_market_event_v1',
+                'received_ts': 1000.0, 'shard': 0, 'generation': 1,
+                'session_id': self.session_id,
+                'event': {'event_type': 'book', 'asset_id': token,
+                          'timestamp': '1700000000000',
+                          'bids': [{'price': '0.4', 'size': '1'}],
+                          'asks': [{'price': '0.5', 'size': '1'}]},
+            })
+            self.cache.apply_book({
+                'asset_id': token,
+                'bids': [{'price': '0.4', 'size': '1'}],
+                'asks': [{'price': '0.5', 'size': '1'}],
+                'timestamp': '1700000000000',
+                'tick_size': '0.01',
+            }, shard=0, generation=1, received_ts=1000.0)
+            return {
+                'shards': [{'connected': True}], 'ready_tokens': 1,
+                'errors': [], 'event_types': {'book': 1},
+                'gaps': 0, 'reconnects': 0, 'parse_errors': 0,
+                'heartbeats_sent': 1, 'pongs_received': 1,
+                'cache_rejections': 0, 'persistence_errors': 0,
+            }
+
+        def health(self):
+            return {
+                'shards': [{'connected': True}], 'ready_tokens': 1,
+                'errors': [], 'event_types': {'book': 1},
+                'gaps': 0, 'reconnects': 0, 'parse_errors': 0,
+                'heartbeats_sent': 1, 'pongs_received': 1,
+                'cache_rejections': 0, 'persistence_errors': 0,
+            }
+
+        async def stop(self):
+            return self.health()
+
+    monkeypatch.setattr(l2, 'ClobMarketCacheStream', FakeStream)
+    sink = l2.JsonlEventSink(tmp_path, clock=lambda: 1795112000.0)
+    asyncio.run(l2.run_period(
+        ['token'], sink=sink, status_path=tmp_path / 'status.json',
+        period_seconds=0.01, max_assets_per_shard=10, ready_timeout=1.0,
+        fee_schedules={'token': FEE}))
+    sink.close()
+
+    rows = [json.loads(line) for path in sorted(tmp_path.glob('events_*.jsonl'))
+            for line in path.read_text().splitlines()]
+    assert [row.get('boundary') for row in rows if row.get('boundary')] == [
+        'start', 'stop']
+    first = rows[0]
+    assert first['boundary'] == 'start'
+    book_rows = [row for row in rows if (row.get('event') or {}).get(
+        'event_type') == 'book']
+    assert len(book_rows) == 1
+    assert rows.index(book_rows[0]) > rows.index(first)
+    assert book_rows[0]['session_id'] == first['session_id']
+
+
+def test_run_period_spools_all_startup_market_events_without_silent_drops(
+        tmp_path, monkeypatch):
+    import asyncio
+
+    class ManyStartupStream:
+        def __init__(self, cache, shards, **kwargs):
+            self.cache = cache
+            self.shards = shards
+            self.sink = kwargs['event_sink']
+            self.session_id = kwargs['session_id']
+
+        async def start(self, wait_for_ready=True):
+            token = self.shards[0][0]
+            self.cache.register_tokens([token], shard=0, generation=1)
+            self.cache.apply_book({
+                'asset_id': token,
+                'bids': [{'price': '0.4', 'size': '1'}],
+                'asks': [{'price': '0.5', 'size': '1'}],
+                'timestamp': '1700000000000',
+                'tick_size': '0.01',
+            }, shard=0, generation=1, received_ts=1000.0)
+            for offset in range(1001):
+                self.sink({
+                    'schema': 'poly_weather.clob_market_event_v1',
+                    'received_ts': 1000.0 + offset / 1000.0,
+                    'shard': 0, 'generation': 1,
+                    'session_id': self.session_id,
+                    'event': {
+                        'event_type': 'last_trade_price',
+                        'asset_id': token,
+                        'timestamp': str(1700000000000 + offset),
+                    },
+                })
+            return self.health()
+
+        def health(self):
+            return {
+                'shards': [{'connected': True}], 'ready_tokens': 1,
+                'errors': [], 'event_types': {'last_trade_price': 1001},
+                'gaps': 0, 'reconnects': 0, 'parse_errors': 0,
+                'heartbeats_sent': 1, 'pongs_received': 1,
+                'cache_rejections': 0, 'persistence_errors': 0,
+            }
+
+        async def stop(self):
+            return self.health()
+
+    monkeypatch.setattr(l2, 'ClobMarketCacheStream', ManyStartupStream)
+    sink = l2.JsonlEventSink(tmp_path, clock=lambda: 1795112000.0)
+    asyncio.run(l2.run_period(
+        ['token'], sink=sink, status_path=tmp_path / 'status.json',
+        period_seconds=0.01, max_assets_per_shard=10, ready_timeout=1.0,
+        fee_schedules={'token': FEE}))
+    sink.close()
+
+    rows = [json.loads(line) for path in sorted(tmp_path.glob('events_*.jsonl'))
+            for line in path.read_text().splitlines()]
+    market = [row for row in rows
+              if (row.get('event') or {}).get('event_type') == 'last_trade_price']
+    assert len(market) == 1001
+    status = json.loads((tmp_path / 'status.json').read_text())
+    assert not status.get('startup_events_dropped')
+    assert status['startup_events_spooled'] == 1001
+
+
+def test_run_period_connect_failure_does_not_create_session_boundary(
+        tmp_path, monkeypatch):
+    import asyncio
+
+    class FailedStream:
+        def __init__(self, cache, shards, **kwargs):
+            self.cache = cache
+            self.shards = shards
+            self.session_id = kwargs.get('session_id')
+            self.status_sink = kwargs.get('status_sink')
+
+        async def start(self, wait_for_ready=True):
+            if self.status_sink:
+                self.status_sink({
+                    'event': 'disconnected', 'shard': 0, 'generation': 1,
+                    'received_ts': 1000.0,
+                    'reason': 'connection reset',
+                })
+            return {
+                'shards': [{'connected': False}],
+                'ready_tokens': 0,
+                'errors': [{'kind': 'connection', 'error': 'reset'}],
+            }
+
+        def health(self):
+            return {
+                'shards': [{'connected': False}],
+                'ready_tokens': 0,
+                'errors': [{'kind': 'connection', 'error': 'reset'}],
+                'event_types': {},
+            }
+
+        async def stop(self):
+            return self.health()
+
+    monkeypatch.setattr(l2, 'ClobMarketCacheStream', FailedStream)
+    sink = l2.JsonlEventSink(tmp_path, clock=lambda: 1795112000.0)
+    with pytest.raises(RuntimeError, match='failed to connect'):
+        asyncio.run(l2.run_period(
+            ['token'], sink=sink, status_path=tmp_path / 'status.json',
+            period_seconds=0.01, max_assets_per_shard=10, ready_timeout=1.0,
+            fee_schedules={'token': FEE}))
+    sink.close()
+
+    assert list(tmp_path.glob('events_*.jsonl')) == []
+    assert list((tmp_path / 'session_manifests').glob('*.json')) == []
+    status = json.loads((tmp_path / 'status.json').read_text())
+    assert status['status'] == 'error'
+    assert status['ready_tokens'] == 0
+    assert status['session_confirmed'] is False
+    assert status.get('manifest_path') is None
+    assert status['error'] == 'RuntimeError: L2 stream failed to connect'
+
+
+def test_run_period_bootstraps_missing_live_rest_book(tmp_path, monkeypatch):
+    import asyncio
+
+    class FakeStream:
+        def __init__(self, cache, shards, **kwargs):
+            self.cache = cache
+            self.shards = shards
+            self.sink = kwargs['event_sink']
+            self.session_id = kwargs['session_id']
+
+        async def start(self, wait_for_ready=True):
+            self.cache.register_tokens(self.shards[0], shard=0, generation=1)
+            return self.health()
+
+        def health(self):
+            return {
+                'shards': [{'connected': True}],
+                'ready_tokens': len(self.cache.ready_tokens()),
+                'errors': [],
+                'event_types': {},
+            }
+
+        async def stop(self):
+            return self.health()
+
+    async def old_confirm(*args, **kwargs):
+        return set(), {'token'}
+
+    async def fake_fetch(*args, **kwargs):
+        return {'token': {
+            'asset_id': 'token',
+            'timestamp': '1700000000000',
+            'hash': 'd' * 40,
+            'tick_size': '0.01',
+            'min_order_size': '5',
+            'bids': [{'price': '0.4', 'size': '1'}],
+            'asks': [{'price': '0.5', 'size': '2'}],
+        }}, set(), set()
+
+    monkeypatch.setattr(l2, 'ClobMarketCacheStream', FakeStream)
+    monkeypatch.setattr(l2, 'confirm_empty_books', old_confirm)
+    monkeypatch.setattr(l2, 'fetch_missing_books_bounded', fake_fetch)
+    sink = l2.JsonlEventSink(tmp_path, clock=lambda: 1795112000.0)
+
+    asyncio.run(l2.run_period(
+        ['token'], sink=sink, status_path=tmp_path / 'status.json',
+        period_seconds=0.01, max_assets_per_shard=10, ready_timeout=1.0,
+        fee_schedules={'token': FEE}))
+    sink.close()
+
+    status = json.loads((tmp_path / 'status.json').read_text())
+    assert status['ready_tokens'] == 1
+    assert status['bootstrapped_tokens'] == 1
+    assert status['status'] == 'stopped'
+    rows = [json.loads(line) for line in
+            next(tmp_path.glob('events_20261119_*.jsonl')).read_text().splitlines()]
+    synthetic = [row for row in rows
+                 if (row.get('event') or {}).get('proof') == 'rest_initial_book']
+    assert len(synthetic) == 1
+    assert synthetic[0]['session_id'] == status['session_id']
+
+
+def test_run_period_status_records_fee_schedule_coverage(tmp_path, monkeypatch):
+    import asyncio
+
+    class FakeStream:
+        def __init__(self, cache, shards, **kwargs):
+            self.cache = cache
+            self.shards = shards
+            self.kwargs = kwargs
+
+        async def start(self, wait_for_ready=True):
+            self.cache.register_tokens(
+                self.shards[0], shard=0, generation=1,
+                fee_schedules=self.kwargs.get('fee_schedules'))
+            return self.health()
+
+        def health(self):
+            return {
+                'shards': [{'connected': True}],
+                'ready_tokens': 1,
+                'errors': [],
+                'event_types': {},
+            }
+
+        async def stop(self):
+            return self.health()
+
+    async def fake_fetch(*args, **kwargs):
+        return {'token': {
+            'asset_id': 'token',
+            'timestamp': '1700000000000',
+            'hash': 'd' * 40,
+            'tick_size': '0.01',
+            'min_order_size': '5',
+            'bids': [{'price': '0.4', 'size': '1'}],
+            'asks': [{'price': '0.5', 'size': '2'}],
+        }}, set(), set()
+
+    monkeypatch.setattr(l2, 'ClobMarketCacheStream', FakeStream)
+    monkeypatch.setattr(l2, 'fetch_missing_books_bounded', fake_fetch)
+    sink = l2.JsonlEventSink(tmp_path, clock=lambda: 1795112000.0)
+    asyncio.run(l2.run_period(
+        ['token'], sink=sink, status_path=tmp_path / 'status.json',
+        period_seconds=0.01, max_assets_per_shard=10, ready_timeout=1.0,
+        fee_schedules={'token': {
+            'rate': 0.01, 'exponent': 1,
+            'takerOnly': True, 'rebateRate': 0.25,
+        }}))
+    sink.close()
+    status = json.loads((tmp_path / 'status.json').read_text())
+    assert status['fee_schedule_tokens'] == 1
+    assert status['missing_fee_schedule_tokens'] == 0
+    assert status['fee_schedule_status'] == 'complete'
+
+
+def test_run_period_reconnect_with_recovered_books_is_not_session_complete(
+        tmp_path, monkeypatch):
+    import asyncio
+
+    class RecoveredStream:
+        def __init__(self, cache, shards, **kwargs):
+            self.cache = cache
+            self.shards = shards
+
+        def health(self, *, connected=False):
+            return {
+                'running': False,
+                'shards': [{'connected': connected} for _ in self.shards],
+                'messages': 2,
+                'bytes': 512,
+                'event_types': {'book': 2},
+                'parse_errors': 0,
+                'cache_rejections': 0,
+                'connections': 2,
+                'reconnects': 1,
+                'gaps': 1,
+                'persistence_errors': 0,
+                'last_received_ts': 1795111999.0,
+                'ready_tokens': 1,
+                'registered_tokens': 1,
+                'cache': self.cache.stats(),
+                'errors': [],
+            }
+
+        async def start(self, wait_for_ready=True):
+            self.cache.register_tokens(self.shards[0], shard=0, generation=2)
+            self.cache.apply_book({
+                'asset_id': 'token',
+                'bids': [{'price': '0.4', 'size': '1'}],
+                'asks': [{'price': '0.5', 'size': '1'}],
+                'timestamp': '1700000000000',
+                'tick_size': '0.01',
+            }, shard=0, generation=2, received_ts=1795111999.0)
+            return self.health(connected=True)
+
+        async def stop(self):
+            return self.health()
+
+    monkeypatch.setattr(l2, 'ClobMarketCacheStream', RecoveredStream)
+    universe_raw = json.dumps([
+        {'conditionId': 'a', 'yes': 'token', 'accepting': True},
+    ], sort_keys=True).encode()
+    universe_mtime = time.time() - 1.0
+    sink = l2.JsonlEventSink(tmp_path, clock=lambda: 1795112000.0)
+    asyncio.run(l2.run_period(
+        ['token'], sink=sink, status_path=tmp_path / 'status.json',
+        period_seconds=0.01, max_assets_per_shard=10, ready_timeout=1.0,
+        fee_schedules={'token': FEE},
+        universe_raw=universe_raw,
+        universe_metadata={
+            'exists': True,
+            'mtime_epoch': universe_mtime,
+        }))
+    sink.close()
+
+    rows = [json.loads(line) for path in sorted(tmp_path.glob('events_*.jsonl'))
+            for line in path.read_text().splitlines()]
+    stop = next(row for row in rows if row.get('boundary') == 'stop')
+    assert stop['ready_tokens'] == 1
+    assert stop['universe_fresh'] is True
+    assert stop['session_complete'] is False
+
+
+def test_run_period_stop_boundary_persists_full_stream_health(
+        tmp_path, monkeypatch):
+    import asyncio
+
+    class CleanStream:
+        def __init__(self, cache, shards, **kwargs):
+            self.cache = cache
+            self.shards = shards
+
+        def health(self, *, connected=False):
+            return {
+                'running': False,
+                'shards': [{'connected': connected} for _ in self.shards],
+                'messages': 7,
+                'bytes': 2048,
+                'event_types': {'book': 1, 'price_change': 6},
+                'parse_errors': 0,
+                'cache_rejections': 0,
+                'connections': 1,
+                'reconnects': 0,
+                'gaps': 0,
+                'heartbeats_sent': 1,
+                'pongs_received': 1,
+                'persistence_errors': 0,
+                'last_received_ts': 1795111999.0,
+                'ready_tokens': 1,
+                'registered_tokens': 1,
+                'cache': self.cache.stats(),
+                'errors': [],
+            }
+
+        async def start(self, wait_for_ready=True):
+            self.cache.register_tokens(self.shards[0], shard=0, generation=1)
+            self.cache.apply_book({
+                'asset_id': 'token',
+                'bids': [{'price': '0.4', 'size': '1'}],
+                'asks': [{'price': '0.5', 'size': '1'}],
+                'timestamp': '1700000000000',
+                'tick_size': '0.01',
+            }, shard=0, generation=1, received_ts=1795111999.0)
+            return self.health(connected=True)
+
+        async def stop(self):
+            return self.health()
+
+    monkeypatch.setattr(l2, 'ClobMarketCacheStream', CleanStream)
+    universe_raw = json.dumps([
+        {'conditionId': 'a', 'yes': 'token', 'accepting': True},
+    ], sort_keys=True).encode()
+    sink = l2.JsonlEventSink(tmp_path, clock=lambda: 1795112000.0)
+    asyncio.run(l2.run_period(
+        ['token'], sink=sink, status_path=tmp_path / 'status.json',
+        period_seconds=0.01, max_assets_per_shard=10, ready_timeout=1.0,
+        fee_schedules={'token': {
+            'rate': 0.01, 'exponent': 1,
+            'takerOnly': True, 'rebateRate': 0.25,
+        }},
+        universe_raw=universe_raw,
+        universe_metadata={'exists': True, 'mtime_epoch': time.time() - 1.0}))
+    sink.close()
+
+    rows = [json.loads(line) for path in sorted(tmp_path.glob('events_*.jsonl'))
+            for line in path.read_text().splitlines()]
+    stop = next(row for row in rows if row.get('boundary') == 'stop')
+    status = json.loads((tmp_path / 'status.json').read_text())
+    assert status['registered_tokens'] == 1
+    assert stop['session_complete'] is True
+    assert stop['health']['gaps'] == 0
+    assert stop['health']['reconnects'] == 0
+    assert stop['health']['messages'] == 7
+    assert stop['health']['event_types'] == {'book': 1, 'price_change': 6}
+
+
+def test_run_period_persists_manifest_for_registered_token_universe(
+        tmp_path, monkeypatch):
+    import asyncio
+
+    class FakeStream:
+        def __init__(self, cache, shards, **kwargs):
+            self.cache = cache
+            self.shards = shards
+
+        async def start(self, wait_for_ready=True):
+            for shard, tokens in enumerate(self.shards):
+                self.cache.register_tokens(tokens, shard=shard, generation=1)
+            return {
+                'shards': [{'connected': True} for _ in self.shards],
+                'ready_tokens': 0,
+                'errors': [],
+            }
+
+        def health(self):
+            return {
+                'shards': [{'connected': True} for _ in self.shards],
+                'ready_tokens': len(self.cache.ready_tokens()),
+                'gaps': 0,
+                'heartbeats_sent': 1, 'pongs_received': 1,
+                'reconnects': 0,
+                'parse_errors': 0,
+                'cache_rejections': 0,
+                'persistence_errors': 0,
+                'errors': [],
+                'event_types': {},
+            }
+
+        async def stop(self):
+            return self.health()
+
+    async def fake_fetch(tokens, **kwargs):
+        return {token: None for token in tokens}, set(), set()
+
+    monkeypatch.setattr(l2, 'ClobMarketCacheStream', FakeStream)
+    monkeypatch.setattr(l2, 'fetch_missing_books_bounded', fake_fetch)
+    universe_raw = json.dumps([
+        {'conditionId': 'a', 'yes': 'token-a', 'no': 'token-c',
+         'accepting': False},
+        {'conditionId': 'b', 'yes': 'token-b', 'no': 'token-d',
+         'accepting': False},
+    ], sort_keys=True).encode()
+    universe_meta = {
+        'path': 'data/tape/universe.json',
+        'exists': True,
+        'sha256': hashlib.sha256(universe_raw).hexdigest(),
+        'size': len(universe_raw),
+        'mtime_epoch': time.time(),
+    }
+    sink = l2.JsonlEventSink(tmp_path, clock=lambda: 1795112000.0)
+    asyncio.run(l2.run_period(
+        ['token-b', 'token-a'], sink=sink,
+        status_path=tmp_path / 'status.json',
+        period_seconds=0.01, max_assets_per_shard=1, ready_timeout=1.0,
+        tick_by_token={'token-a': 0.001, 'token-b': 0.002},
+        fee_schedules={token: {
+            'rate': 0.01, 'exponent': 1,
+            'takerOnly': True, 'rebateRate': 0.25,
+        } for token in ('token-a', 'token-b')},
+        universe_raw=universe_raw, universe_metadata=universe_meta))
+    sink.close()
+
+    rows = [json.loads(line) for path in sorted(tmp_path.glob('events_*.jsonl'))
+            for line in path.read_text().splitlines()]
+    start = next(row for row in rows if row.get('boundary') == 'start')
+    stop = next(row for row in rows if row.get('boundary') == 'stop')
+    assert start['registered_tokens'] == 2
+    assert start['shard_count'] == 2
+    manifest_path = tmp_path / start['manifest_path']
+    assert hashlib.sha256(manifest_path.read_bytes()).hexdigest() == start['manifest_sha256']
+    manifest = json.loads(manifest_path.read_text())
+    assert manifest['schema'] == 'poly_weather.clob_l2_session_manifest_v2'
+    assert 'tokens' not in manifest
+    assert 'shards' not in manifest
+    token_set = json.loads((tmp_path / manifest['token_universe']['path']).read_text())
+    assert token_set['tokens'] == ['token-a', 'token-b']
+    assert manifest['token_count'] == 2
+    assert manifest['shard_count'] == 2
+    assert manifest['shard_ranges'] == [[0, 1], [1, 2]]
+    snapshot = manifest['universe_snapshot']
+    snapshot_path = tmp_path / snapshot['path']
+    assert snapshot_path.read_bytes() == universe_raw
+    assert hashlib.sha256(snapshot_path.read_bytes()).hexdigest() == snapshot['sha256']
+    assert stop['registered_tokens'] == 2
+    assert stop['ready_tokens'] == 2
+    assert stop['missing_token_count'] == 0
+    assert stop['missing_tokens_sample'] == []
+    assert stop['session_complete'] is True
+    assert stop['manifest_sha256'] == start['manifest_sha256']
+
+
+def test_run_period_stale_cache_skip_is_audited_not_session_failure(
+        tmp_path, monkeypatch):
+    import asyncio
+
+    class StaleSkipStream:
+        def __init__(self, cache, shards, **kwargs):
+            self.cache = cache
+            self.shards = shards
+
+        def health(self):
+            return {
+                'shards': [{'connected': True}], 'ready_tokens': 1,
+                'gaps': 0, 'reconnects': 0, 'parse_errors': 0,
+                'heartbeats_sent': 1, 'pongs_received': 1,
+                'cache_rejections': 0,
+                'cache_rejection_reasons': {},
+                'stale_cache_skips': 1,
+                'stale_cache_skip_reasons': {'stale_snapshot': 1},
+                'persistence_errors': 0, 'errors': [],
+                'event_types': {'book': 2},
+            }
+
+        async def start(self, wait_for_ready=True):
+            self.cache.register_tokens(self.shards[0], shard=0, generation=1)
+            self.cache.apply_book({
+                'asset_id': 'token', 'timestamp': '1700000002000',
+                'bids': [{'price': '0.4', 'size': '1'}],
+                'asks': [{'price': '0.5', 'size': '1'}],
+                'tick_size': '0.01',
+            }, shard=0, generation=1, received_ts=1000.0)
+            return self.health()
+
+        async def stop(self):
+            return self.health()
+
+    monkeypatch.setattr(l2, 'ClobMarketCacheStream', StaleSkipStream)
+    universe_raw = json.dumps([
+        {'conditionId': 'a', 'yes': 'token', 'accepting': True},
+    ], sort_keys=True).encode()
+    sink = l2.JsonlEventSink(tmp_path, clock=lambda: 1795112000.0)
+    asyncio.run(l2.run_period(
+        ['token'], sink=sink, status_path=tmp_path / 'status.json',
+        period_seconds=0.01, max_assets_per_shard=10, ready_timeout=1.0,
+        fee_schedules={'token': FEE}, universe_raw=universe_raw,
+        universe_metadata={'exists': True,
+                           'mtime_epoch': time.time() - 1.0}))
+    sink.close()
+    rows = [json.loads(line) for path in sorted(tmp_path.glob('events_*.jsonl'))
+            for line in path.read_text().splitlines()]
+    stop = next(row for row in rows if row.get('boundary') == 'stop')
+    assert stop['health']['stale_cache_skips'] == 1
+    assert stop['health']['cache_rejections'] == 0
+    assert stop['session_complete'] is True
+
+
+def test_run_period_cache_rejection_fails_session_and_preserves_reason(
+        tmp_path, monkeypatch):
+    import asyncio
+
+    class RejectedStream:
+        def __init__(self, cache, shards, **kwargs):
+            self.cache = cache
+            self.shards = shards
+
+        def health(self):
+            return {
+                'shards': [{'connected': True}], 'ready_tokens': 1,
+                'gaps': 0, 'reconnects': 0, 'parse_errors': 0,
+                'heartbeats_sent': 1, 'pongs_received': 1,
+                'cache_rejections': 1,
+                'cache_rejection_reasons': {
+                    'unregistered_or_stale_generation': 1},
+                'stale_cache_skips': 0,
+                'stale_cache_skip_reasons': {},
+                'persistence_errors': 0, 'errors': [],
+                'event_types': {'book': 1},
+            }
+
+        async def start(self, wait_for_ready=True):
+            self.cache.register_tokens(self.shards[0], shard=0, generation=1)
+            self.cache.apply_book({
+                'asset_id': 'token', 'timestamp': '1700000002000',
+                'bids': [{'price': '0.4', 'size': '1'}],
+                'asks': [{'price': '0.5', 'size': '1'}],
+                'tick_size': '0.01',
+            }, shard=0, generation=1, received_ts=1000.0)
+            return self.health()
+
+        async def stop(self):
+            return self.health()
+
+    monkeypatch.setattr(l2, 'ClobMarketCacheStream', RejectedStream)
+    universe_raw = json.dumps([
+        {'conditionId': 'a', 'yes': 'token', 'accepting': True},
+    ], sort_keys=True).encode()
+    sink = l2.JsonlEventSink(tmp_path, clock=lambda: 1795112000.0)
+    asyncio.run(l2.run_period(
+        ['token'], sink=sink, status_path=tmp_path / 'status.json',
+        period_seconds=0.01, max_assets_per_shard=10, ready_timeout=1.0,
+        fee_schedules={'token': FEE}, universe_raw=universe_raw,
+        universe_metadata={'exists': True,
+                           'mtime_epoch': time.time() - 1.0}))
+    sink.close()
+    rows = [json.loads(line) for path in sorted(tmp_path.glob('events_*.jsonl'))
+            for line in path.read_text().splitlines()]
+    stop = next(row for row in rows if row.get('boundary') == 'stop')
+    assert stop['session_complete'] is False
+    assert stop['health']['cache_rejection_reasons'] == {
+        'unregistered_or_stale_generation': 1}
+
+
+def test_run_period_parse_error_is_not_a_complete_session(tmp_path, monkeypatch):
+    import asyncio
+
+    class BrokenStream:
+        def __init__(self, cache, shards, **kwargs):
+            self.cache = cache
+            self.shards = shards
+
+        def health(self):
+            return {
+                'shards': [{'connected': True} for _ in self.shards],
+                'ready_tokens': len(self.cache.ready_tokens()),
+                'gaps': 0, 'reconnects': 0,
+                'heartbeats_sent': 1, 'pongs_received': 1,
+                'parse_errors': 1, 'cache_rejections': 0,
+                'persistence_errors': 0, 'errors': [],
+                'event_types': {'book': 2},
+            }
+
+        async def start(self, wait_for_ready=True):
+            for token in self.shards[0]:
+                self.cache.apply_book({
+                    'asset_id': token,
+                    'bids': [{'price': '0.4', 'size': '1'}],
+                    'asks': [{'price': '0.5', 'size': '1'}],
+                    'timestamp': '1700000000000',
+                    'tick_size': '0.01',
+                }, shard=0, generation=1, received_ts=1795111999.0)
+            return self.health()
+
+        async def stop(self):
+            return self.health()
+
+    monkeypatch.setattr(l2, 'ClobMarketCacheStream', BrokenStream)
+
+    async def no_missing_books(tokens, **kwargs):
+        return {}, set(), set()
+
+    monkeypatch.setattr(l2, 'fetch_missing_books_bounded', no_missing_books)
+    universe_raw = json.dumps([
+        {'conditionId': 'a', 'yes': 'token', 'accepting': True},
+    ], sort_keys=True).encode()
+    sink = l2.JsonlEventSink(tmp_path, clock=lambda: 1795112000.0)
+    asyncio.run(l2.run_period(
+        ['token'], sink=sink, status_path=tmp_path / 'status.json',
+        period_seconds=0.01, max_assets_per_shard=10, ready_timeout=1.0,
+        fee_schedules={'token': {
+            'rate': 0.01, 'exponent': 1,
+            'takerOnly': True, 'rebateRate': 0.25,
+        }},
+        universe_raw=universe_raw,
+        universe_metadata={'exists': True, 'mtime_epoch': time.time() - 1.0}))
+    sink.close()
+
+    rows = [json.loads(line) for path in sorted(tmp_path.glob('events_*.jsonl'))
+            for line in path.read_text().splitlines()]
+    stop = next(row for row in rows if row.get('boundary') == 'stop')
+    assert stop['ready_tokens'] == 0
+    assert stop['health']['parse_errors'] == 1
+    assert stop['session_complete'] is False
+
+
+def test_run_period_small_server_time_regression_is_audited_not_session_failure(
+        tmp_path, monkeypatch):
+    import asyncio
+
+    class RegressionStream:
+        def __init__(self, cache, shards, **kwargs):
+            self.cache = cache
+            self.shards = shards
+
+        async def start(self, wait_for_ready=True):
+            self.cache.register_tokens(self.shards[0], shard=0, generation=1)
+            self.cache.apply_book({
+                'asset_id': 'token', 'timestamp': '1700000001000',
+                'bids': [{'price': '0.4', 'size': '1'}],
+                'asks': [{'price': '0.5', 'size': '1'}],
+            }, shard=0, generation=1, received_ts=1795111999.0)
+            self.cache.apply_price_change({
+                'timestamp': '1700000000000',
+                'price_changes': [{
+                    'asset_id': 'token', 'price': '0.5', 'size': '2',
+                    'side': 'SELL',
+                }],
+            }, shard=0, generation=1, received_ts=1795111999.5)
+            return self.health()
+
+        def health(self):
+            return {
+                'shards': [{'connected': True}],
+                'ready_tokens': len(self.cache.ready_tokens()),
+                'gaps': 0, 'reconnects': 0,
+                'heartbeats_sent': 1, 'pongs_received': 1,
+                'parse_errors': 0, 'cache_rejections': 0,
+                'persistence_errors': 0, 'errors': [], 'event_types': {},
+            }
+
+        async def stop(self):
+            return self.health()
+
+    monkeypatch.setattr(l2, 'ClobMarketCacheStream', RegressionStream)
+    sink = l2.JsonlEventSink(tmp_path, clock=lambda: 1795112000.0)
+    asyncio.run(l2.run_period(
+        ['token'], sink=sink, status_path=tmp_path / 'status.json',
+        period_seconds=0.01, max_assets_per_shard=10, ready_timeout=1.0,
+        fee_schedules={'token': FEE},
+        universe_raw=b'[]',
+        universe_metadata={'exists': True, 'mtime_epoch': time.time() - 1.0}))
+    sink.close()
+    rows = [json.loads(line) for path in sorted(tmp_path.glob('events_*.jsonl'))
+            for line in path.read_text().splitlines()]
+    stop = next(row for row in rows if row.get('boundary') == 'stop')
+    # An older delta is stale relative to the snapshot.  It is retained as
+    # audit evidence, skipped without mutating depth, and does not fail the
+    # session or trigger a repair.
+    assert stop['cache_stats']['server_time_regressions'] >= 1
+    assert stop['cache_stats']['large_server_time_regressions'] == 0
+    assert stop['cache_stats']['stale_changes'] == 1
+    assert stop['session_complete'] is True
+
+
+
+
+def test_run_period_stale_delta_does_not_trigger_repair_without_reconnect(
+        tmp_path, monkeypatch):
+    import asyncio
+
+    class RegressionStream:
+        def __init__(self, cache, shards, **kwargs):
+            self.cache = cache
+            self.shards = shards
+
+        async def start(self, wait_for_ready=True):
+            self.cache.register_tokens(self.shards[0], shard=0, generation=1)
+            self.cache.apply_book({
+                'asset_id': 'token', 'timestamp': '1700000100000',
+                'hash': 'a' * 40, 'tick_size': '0.01',
+                'min_order_size': '5',
+                'bids': [{'price': '0.4', 'size': '1'}],
+                'asks': [{'price': '0.5', 'size': '2'}],
+            }, shard=0, generation=1, received_ts=1000.0)
+            self.cache.apply_price_change({
+                'timestamp': '1699999900000',
+                'price_changes': [{
+                    'asset_id': 'token', 'price': '0.5', 'size': '2',
+                    'side': 'SELL',
+                }],
+            }, shard=0, generation=1, received_ts=1000.1)
+            return self.health()
+
+        def health(self):
+            return {
+                'shards': [{'connected': True}],
+                'ready_tokens': len(self.cache.ready_tokens()),
+                'gaps': 0, 'reconnects': 0,
+                'heartbeats_sent': 1, 'pongs_received': 1,
+                'parse_errors': 0, 'cache_rejections': 0,
+                'persistence_errors': 0, 'errors': [],
+                'event_types': {'book': 1},
+            }
+
+        def missing_tokens(self):
+            return []
+
+        async def stop(self):
+            return self.health()
+
+    calls = []
+
+    async def fake_fetch(tokens, **kwargs):
+        calls.append(list(tokens))
+        return {}, set(), set()
+
+    monkeypatch.setattr(l2, 'ClobMarketCacheStream', RegressionStream)
+    monkeypatch.setattr(l2, 'fetch_missing_books_bounded', fake_fetch)
+    universe_raw = json.dumps([
+        {'conditionId': 'a', 'yes': 'token', 'accepting': True},
+    ], sort_keys=True).encode()
+    sink = l2.JsonlEventSink(tmp_path, clock=lambda: 1795112000.0)
+    asyncio.run(l2.run_period(
+        ['token'], sink=sink, status_path=tmp_path / 'status.json',
+        period_seconds=2.2, max_assets_per_shard=10, ready_timeout=1.0,
+        fee_schedules={'token': FEE}, universe_raw=universe_raw,
+        universe_metadata={'exists': True, 'mtime_epoch': time.time() - 1.0}))
+    sink.close()
+    assert calls == []
+    assert json.loads((tmp_path / 'status.json').read_text())['ready_tokens'] == 1
+
+
+def test_run_period_repairs_large_regression_once_per_generation(
+        tmp_path, monkeypatch):
+    import asyncio
+
+    class RegressionStream:
+        def __init__(self, cache, shards, **kwargs):
+            self.cache = cache
+            self.shards = shards
+
+        async def start(self, wait_for_ready=True):
+            self.cache.register_tokens(self.shards[0], shard=0, generation=1)
+            self.cache.apply_book({
+                'asset_id': 'token', 'timestamp': '1700000100000',
+                'hash': 'a' * 40, 'tick_size': '0.01',
+                'min_order_size': '5',
+                'bids': [{'price': '0.4', 'size': '1'}],
+                'asks': [{'price': '0.5', 'size': '2'}],
+            }, shard=0, generation=1, received_ts=1000.0)
+            # A reconnect after the initial bootstrap invalidates the book and
+            # requires one bounded REST repair for the new generation.
+            asyncio.get_running_loop().call_later(
+                0.1, self.cache.invalidate_shard, 0, 'reconnect')
+            return self.health()
+
+        def health(self):
+            return {
+                'shards': [{'connected': True}], 'ready_tokens': 0,
+                'gaps': 1, 'reconnects': 1,
+                'parse_errors': 0, 'cache_rejections': 0,
+                'persistence_errors': 0, 'errors': [],
+                'event_types': {'book': 1},
+            }
+
+        def missing_tokens(self):
+            # Keep reporting the token as missing even after a successful
+            # repair so the test proves the generation cooldown, not the
+            # happy-path stream state, prevents repeated REST calls.
+            return ['token']
+
+        async def stop(self):
+            return self.health()
+
+    calls = []
+
+    async def fake_fetch(tokens, **kwargs):
+        calls.append(list(tokens))
+        return {'token': {
+            'asset_id': 'token', 'timestamp': '1700000100500',
+            'hash': 'b' * 40, 'tick_size': '0.01',
+            'min_order_size': '5',
+            'bids': [{'price': '0.41', 'size': '1'}],
+            'asks': [{'price': '0.44', 'size': '2'}],
+        }}, set(), set()
+
+    monkeypatch.setattr(l2, 'ClobMarketCacheStream', RegressionStream)
+    monkeypatch.setattr(l2, 'fetch_missing_books_bounded', fake_fetch)
+    universe_raw = json.dumps([
+        {'conditionId': 'a', 'yes': 'token', 'accepting': True},
+    ], sort_keys=True).encode()
+    sink = l2.JsonlEventSink(tmp_path, clock=lambda: 1795112000.0)
+    asyncio.run(l2.run_period(
+        ['token'], sink=sink, status_path=tmp_path / 'status.json',
+        period_seconds=2.2, max_assets_per_shard=10, ready_timeout=1.0,
+        fee_schedules={'token': FEE}, universe_raw=universe_raw,
+        universe_metadata={'exists': True, 'mtime_epoch': time.time() - 1.0}))
+    sink.close()
+    assert len(calls) == 1, calls
+
+
+def test_run_period_refetches_tokens_missing_after_shard_reconnect(
+        tmp_path, monkeypatch):
+    import asyncio
+
+    class ReconnectedStream:
+        def __init__(self, cache, shards, **kwargs):
+            self.cache = cache
+            self.shards = shards
+            self.missing = True
+
+        def health(self):
+            return {
+                'shards': [{'connected': True} for _ in self.shards],
+                'ready_tokens': len(self.cache.ready_tokens()),
+                'gaps': 1, 'reconnects': 1,
+                'parse_errors': 0, 'cache_rejections': 0,
+                'persistence_errors': 0, 'errors': [],
+                'event_types': {'book': 1},
+            }
+
+        async def start(self, wait_for_ready=True):
+            self.cache.register_tokens(self.shards[0], shard=0, generation=1)
+            return self.health()
+
+        def missing_tokens(self):
+            return list(self.shards[0]) if self.missing else []
+
+        async def stop(self):
+            return self.health()
+
+    async def fake_fetch(tokens, **kwargs):
+        assert tokens == ['token']
+        return {'token': {
+            'asset_id': 'token', 'timestamp': '1700000000000',
+            'hash': 'd' * 40, 'tick_size': '0.01', 'min_order_size': '5',
+            'bids': [{'price': '0.4', 'size': '1'}],
+            'asks': [{'price': '0.5', 'size': '2'}],
+        }}, set(), set()
+
+    monkeypatch.setattr(l2, 'ClobMarketCacheStream', ReconnectedStream)
+    monkeypatch.setattr(l2, 'fetch_missing_books_bounded', fake_fetch)
+    universe_raw = json.dumps([
+        {'conditionId': 'a', 'yes': 'token', 'accepting': True},
+    ], sort_keys=True).encode()
+    sink = l2.JsonlEventSink(tmp_path, clock=lambda: 1795112000.0)
+    asyncio.run(l2.run_period(
+        ['token'], sink=sink, status_path=tmp_path / 'status.json',
+        period_seconds=0.02, max_assets_per_shard=10, ready_timeout=1.0,
+        fee_schedules={'token': FEE},
+        universe_raw=universe_raw,
+        universe_metadata={'exists': True, 'mtime_epoch': time.time() - 1.0}))
+    sink.close()
+
+    rows = [json.loads(line) for path in sorted(tmp_path.glob('events_*.jsonl'))
+            for line in path.read_text().splitlines()]
+    assert any(row.get('event', {}).get('event_type') == 'book'
+               and row.get('event', {}).get('synthetic') is True
+               for row in rows)
+    stop = next(row for row in rows if row.get('boundary') == 'stop')
+    assert stop['ready_tokens'] == 1
+
+
+def test_run_period_missing_fee_coverage_fails_before_session_start(
+        tmp_path, monkeypatch):
+    import asyncio
+
+    class ShouldNotStart:
+        def __init__(self, *args, **kwargs):
+            raise AssertionError('stream must not start without complete fees')
+
+    monkeypatch.setattr(l2, 'ClobMarketCacheStream', ShouldNotStart)
+    sink = l2.JsonlEventSink(tmp_path, clock=lambda: 1795112000.0)
+    with pytest.raises(ValueError, match='fee schedule missing'):
+        asyncio.run(l2.run_period(
+            ['token'], sink=sink, status_path=tmp_path / 'status.json',
+            period_seconds=0.01, max_assets_per_shard=10, ready_timeout=1.0,
+            universe_raw=b'[]',
+            universe_metadata={'exists': True, 'mtime_epoch': time.time() - 1.0}))
+    sink.close()
+
+    assert list(tmp_path.glob('events_*.jsonl')) == []
+    assert not (tmp_path / 'session_manifests').exists()
+
+
+def test_run_period_partial_shard_connection_creates_incomplete_session(
+        tmp_path, monkeypatch):
+    import asyncio
+
+    class PartialStream:
+        def __init__(self, cache, shards, **kwargs):
+            self.cache = cache
+            self.shards = shards
+            self.session_id = kwargs['session_id']
+
+        async def start(self, wait_for_ready=True):
+            for shard, shard_tokens in enumerate(self.shards):
+                self.cache.register_tokens(
+                    shard_tokens, shard=shard, generation=1)
+            self.cache.apply_book({
+                'asset_id': self.shards[0][0],
+                'timestamp': '1700000000000',
+                'bids': [{'price': '0.4', 'size': '1'}],
+                'asks': [{'price': '0.5', 'size': '1'}],
+                'tick_size': '0.01',
+            }, shard=0, generation=1, received_ts=1000.0)
+            return self.health()
+
+        def health(self):
+            return {
+                'shards': [
+                    {'connected': True}, {'connected': False}],
+                'ready_tokens': len(self.cache.ready_tokens()),
+                'gaps': 0, 'reconnects': 0, 'parse_errors': 0,
+                'heartbeats_sent': 1, 'pongs_received': 1,
+                'cache_rejections': 0, 'persistence_errors': 0, 'errors': [],
+                'event_types': {'book': 1},
+            }
+
+        async def stop(self):
+            return self.health()
+
+    async def fake_fetch(tokens, **kwargs):
+        # The second shard is disconnected; REST still authoritatively confirms
+        # its book so readiness can be distinguished from transport health.
+        assert tokens == ['token-b']
+        return {'token-b': {
+            'asset_id': 'token-b', 'timestamp': '1700000000100',
+            'hash': 'b' * 40, 'tick_size': '0.01', 'min_order_size': '5',
+            'bids': [{'price': '0.4', 'size': '1'}],
+            'asks': [{'price': '0.5', 'size': '2'}],
+        }}, set(), set()
+
+    monkeypatch.setattr(l2, 'ClobMarketCacheStream', PartialStream)
+    monkeypatch.setattr(l2, 'fetch_missing_books_bounded', fake_fetch)
+    sink = l2.JsonlEventSink(tmp_path, clock=lambda: 1795112000.0)
+    tokens = ['token-a', 'token-b']
+    asyncio.run(l2.run_period(
+        tokens, sink=sink, status_path=tmp_path / 'status.json',
+        period_seconds=0.01, max_assets_per_shard=1, ready_timeout=1.0,
+        fee_schedules={token: FEE for token in tokens}))
+    sink.close()
+
+    rows = [json.loads(line) for path in sorted(tmp_path.glob('events_*.jsonl'))
+            for line in path.read_text().splitlines()]
+    assert [row['boundary'] for row in rows if row.get('boundary')] == [
+        'start', 'stop']
+    stop = rows[-1]
+    assert stop['session_complete'] is False
+    assert stop['ready_tokens'] == 2
+    assert stop['missing_token_count'] == 0
+    assert stop['health']['shards'][1]['connected'] is False
+
+
+def test_run_period_bootstrap_failure_closes_started_session(
+        tmp_path, monkeypatch):
+    import asyncio
+
+    class ConnectedStream:
+        def __init__(self, cache, shards, **kwargs):
+            self.cache = cache
+            self.shards = shards
+
+        async def start(self, wait_for_ready=True):
+            for shard, shard_tokens in enumerate(self.shards):
+                self.cache.register_tokens(
+                    shard_tokens, shard=shard, generation=1)
+            return {
+                'shards': [{'connected': True} for _ in self.shards],
+                'ready_tokens': 0, 'gaps': 0, 'reconnects': 0,
+                'heartbeats_sent': 1, 'pongs_received': 1,
+                'parse_errors': 0, 'cache_rejections': 0,
+                'persistence_errors': 0, 'errors': [], 'event_types': {},
+            }
+
+        def health(self):
+            return {
+                'shards': [{'connected': True} for _ in self.shards],
+                'ready_tokens': len(self.cache.ready_tokens()),
+                'gaps': 0, 'reconnects': 0, 'parse_errors': 0,
+                'heartbeats_sent': 1, 'pongs_received': 1,
+                'cache_rejections': 0, 'persistence_errors': 0,
+                'errors': [{'kind': 'rest_bootstrap', 'error': 'HTTP 451'}],
+                'event_types': {},
+            }
+
+        async def stop(self):
+            return self.health()
+
+    async def unavailable_fetch(tokens, **kwargs):
+        return {}, set(tokens), set()
+
+    monkeypatch.setattr(l2, 'ClobMarketCacheStream', ConnectedStream)
+    monkeypatch.setattr(l2, 'fetch_missing_books_bounded', unavailable_fetch)
+    sink = l2.JsonlEventSink(tmp_path, clock=lambda: 1795112000.0)
+    with pytest.raises(RuntimeError, match='books unavailable'):
+        asyncio.run(l2.run_period(
+            ['token'], sink=sink, status_path=tmp_path / 'status.json',
+            period_seconds=0.01, max_assets_per_shard=10, ready_timeout=1.0,
+            fee_schedules={'token': FEE}))
+    sink.close()
+
+    rows = [json.loads(line) for path in sorted(tmp_path.glob('events_*.jsonl'))
+            for line in path.read_text().splitlines()]
+    assert [row['boundary'] for row in rows if row.get('boundary')] == [
+        'start', 'stop']
+    stop = rows[-1]
+    assert stop['session_complete'] is False
+    assert stop['ready_tokens'] == 0
+    assert stop['health']['errors'][0]['error'] == 'HTTP 451'
+    status = json.loads((tmp_path / 'status.json').read_text())
+    assert status['session_confirmed'] is True
+    assert status['session_complete'] is False
+    assert status['error'] == (
+        'RuntimeError: L2 stream books unavailable from WebSocket/REST: token')
+
+
+def test_run_period_connect_failure_bounds_missing_token_evidence(
+        tmp_path, monkeypatch):
+    import asyncio
+
+    class FakeStream:
+        def __init__(self, cache, shards, **kwargs):
+            self.cache = cache
+            self.shards = shards
+
+        async def start(self, wait_for_ready=True):
+            raise RuntimeError('connect failed')
+
+        def health(self):
+            return {
+                'shards': [{'connected': False} for _ in self.shards],
+                'ready_tokens': 0,
+                'errors': [],
+            }
+
+        async def stop(self):
+            return self.health()
+
+    monkeypatch.setattr(l2, 'ClobMarketCacheStream', FakeStream)
+    tokens = [f'token-{index:04d}' for index in range(100)]
+    sink = l2.JsonlEventSink(tmp_path, clock=lambda: 1795112000.0)
+
+    with pytest.raises(RuntimeError, match='connect failed'):
+        asyncio.run(l2.run_period(
+            tokens, sink=sink, status_path=tmp_path / 'status.json',
+            period_seconds=0.01, max_assets_per_shard=40,
+            ready_timeout=1.0,
+            fee_schedules={token: FEE for token in tokens}))
+    sink.close()
+
+    assert list(tmp_path.glob('events_*.jsonl')) == []
+    assert not (tmp_path / 'session_manifests').exists()
+    status = json.loads((tmp_path / 'status.json').read_text())
+    assert status['missing_token_count'] == len(tokens)
+    assert status['missing_tokens_sample'] == tokens[:20]
+    assert 'missing_tokens' not in status
+    assert len(json.dumps(status)) < 10_000
+
+
+def test_run_loop_error_status_preserves_session_manifest_evidence(
+        tmp_path, monkeypatch):
+    import asyncio
+
+    async def fake_run_period(tokens, **kwargs):
+        kwargs['status_path'].write_text(json.dumps({
+            'schema': 'clob_l2_collector_status_v1',
+            'session_id': 'session-preserved',
+            'manifest_path': 'session_manifests/session-preserved.json',
+            'manifest_sha256': 'a' * 64,
+            'universe_fresh': False,
+            'universe_age_seconds': 7200.0,
+            'missing_token_count': 0,
+            'missing_tokens_sample': [],
+            'missing_tokens': tokens,
+        }))
+        raise RuntimeError('connect failed')
+
+    async def stop_after_retry(_seconds):
+        l2.STOP = True
+
+    tokens = [f'token-{index:04d}' for index in range(100)]
+    monkeypatch.setattr(l2, 'load_universe_snapshot', lambda: (
+        [{'yes': token, 'accepting': True} for token in tokens], b'[]', {
+            'exists': True, 'mtime_epoch': 1000.0,
+        }))
+    monkeypatch.setattr(l2, 'run_period', fake_run_period)
+    monkeypatch.setattr(l2.asyncio, 'sleep', stop_after_retry)
+    l2.STOP = False
+    try:
+        asyncio.run(l2.run_loop(
+            output_dir=tmp_path, status_path=tmp_path / 'status.json',
+            period_seconds=1800, max_assets_per_shard=2000,
+            ready_timeout=1, proxy=None))
+    finally:
+        l2.STOP = False
+
+    status = json.loads((tmp_path / 'status.json').read_text())
+    assert status['status'] == 'error'
+    assert status['session_id'] == 'session-preserved'
+    assert status['manifest_path'] == 'session_manifests/session-preserved.json'
+    assert status['manifest_sha256'] == 'a' * 64
+    assert status['universe'] == {'exists': True, 'mtime_epoch': 1000.0}
+    assert status['missing_token_count'] == len(tokens)
+    assert status['missing_tokens_sample'] == tokens[:20]
+    assert 'missing_tokens' not in status
+    assert len(json.dumps(status)) < 10_000
+    assert status['errors'] == ['RuntimeError: connect failed']
+
+
+def test_run_loop_failure_retries_use_exponential_backoff(
+        tmp_path, monkeypatch):
+    """A failed connection attempt must not create a session every five seconds."""
+    import asyncio
+
+    attempts = 0
+    sleeps = []
+
+    async def fake_run_period(tokens, **kwargs):
+        nonlocal attempts
+        attempts += 1
+        raise RuntimeError('connect failed')
+
+    async def record_sleep(seconds):
+        sleeps.append(seconds)
+        if len(sleeps) >= 3:
+            l2.STOP = True
+
+    monkeypatch.setattr(l2, 'load_universe_snapshot', lambda: (
+        [{'yes': 'y1', 'no': 'n1', 'accepting': True}], b'[]', {
+            'exists': True, 'mtime_epoch': 1000.0,
+        }))
+    monkeypatch.setattr(l2, 'run_period', fake_run_period)
+    monkeypatch.setattr(l2.asyncio, 'sleep', record_sleep)
+    l2.STOP = False
+    try:
+        asyncio.run(l2.run_loop(
+            output_dir=tmp_path, status_path=tmp_path / 'status.json',
+            period_seconds=1800, max_assets_per_shard=2000,
+            ready_timeout=1, proxy=None))
+    finally:
+        l2.STOP = False
+
+    assert attempts == 3
+    assert sleeps[:3] == [2, 4, 8]
+
+
+def test_run_loop_error_status_retains_fee_schedule_coverage(
+        tmp_path, monkeypatch):
+    """An outer run-loop exception must not erase fee completeness evidence."""
+    import asyncio
+
+    async def fake_run_period(tokens, **kwargs):
+        kwargs['status_path'].write_text(json.dumps({
+            'schema': 'clob_l2_collector_status_v1',
+            'session_id': 'session-preserved',
+            'missing_token_count': 0,
+            'missing_tokens_sample': [],
+        }))
+        raise RuntimeError('connect failed')
+
+    async def stop_after_retry(_seconds):
+        l2.STOP = True
+
+    monkeypatch.setattr(l2, 'load_universe_snapshot', lambda: (
+        [{
+            'conditionId': 'a', 'yes': 'y1', 'no': 'n1',
+            'accepting': True, 'feeSchedule': {
+                'rate': 0.01, 'exponent': 1,
+                'takerOnly': True, 'rebateRate': 0.25,
+            },
+        }], b'[]', {'exists': True, 'mtime_epoch': 1000.0}))
+    monkeypatch.setattr(l2, 'run_period', fake_run_period)
+    monkeypatch.setattr(l2.asyncio, 'sleep', stop_after_retry)
+    l2.STOP = False
+    try:
+        asyncio.run(l2.run_loop(
+            output_dir=tmp_path, status_path=tmp_path / 'status.json',
+            period_seconds=1800, max_assets_per_shard=2000,
+            ready_timeout=1, proxy=None))
+    finally:
+        l2.STOP = False
+    status = json.loads((tmp_path / 'status.json').read_text())
+    assert status['fee_schedule_tokens'] == 2
+    assert status['missing_fee_schedule_tokens'] == 0
+    assert status['fee_schedule_status'] == 'complete'
+
+
+def test_run_loop_honors_explicit_disabled_fee_schedule(
+        tmp_path, monkeypatch):
+    """feesEnabled=false is an explicit zero fee, not a missing schedule."""
+    import asyncio
+
+    captured = {}
+
+    async def fake_run_period(tokens, **kwargs):
+        captured.update(kwargs)
+        raise RuntimeError('connect failed')
+
+    async def stop_after_retry(_seconds):
+        l2.STOP = True
+
+    monkeypatch.setattr(l2, 'load_universe_snapshot', lambda: ([{
+        'conditionId': 'a', 'yes': 'y1', 'no': 'n1',
+        'accepting': True, 'feesEnabled': False,
+    }], b'[]', {'exists': True, 'mtime_epoch': 1000.0}))
+    monkeypatch.setattr(l2, 'run_period', fake_run_period)
+    monkeypatch.setattr(l2.asyncio, 'sleep', stop_after_retry)
+    l2.STOP = False
+    try:
+        asyncio.run(l2.run_loop(
+            output_dir=tmp_path, status_path=tmp_path / 'status.json',
+            period_seconds=1800, max_assets_per_shard=2000,
+            ready_timeout=1, proxy=None))
+    finally:
+        l2.STOP = False
+
+    schedules = captured['fee_schedules']
+    assert schedules['y1']['rate'] == 0.0
+    assert schedules['n1']['rate'] == 0.0
+    assert schedules['y1']['feesEnabled'] is False
+    status = json.loads((tmp_path / 'status.json').read_text())
+    assert status['fee_schedule_tokens'] == 2
+    assert status['missing_fee_schedule_tokens'] == 0
+    assert status['fee_schedule_status'] == 'complete'
+
+
+
+def test_run_period_does_not_retry_failed_repair_generation_every_tick(
+        tmp_path, monkeypatch):
+    """An unavailable REST repair must cool down for the current generation."""
+    import asyncio
+
+    class ReconnectedStream:
+        def __init__(self, cache, shards, **kwargs):
+            self.cache = cache
+            self.shards = shards
+            self.phase = 0
+            self.missing_calls = 0
+
+        async def start(self, wait_for_ready=True):
+            self.cache.register_tokens(self.shards[0], shard=0, generation=1)
+            self.cache.apply_book({
+                'asset_id': 'token', 'timestamp': '1700000000000',
+                'hash': 'a' * 40, 'tick_size': '0.01',
+                'min_order_size': '5',
+                'bids': [{'price': '0.4', 'size': '1'}],
+                'asks': [{'price': '0.5', 'size': '2'}],
+            }, shard=0, generation=1, received_ts=1000.0)
+            import asyncio
+            asyncio.get_running_loop().call_later(
+                0.1, self.cache.invalidate_shard, 0, 'reconnect')
+            return self.health()
+
+        def health(self):
+            return {
+                'shards': [{'connected': True}], 'ready_tokens': 0,
+                'gaps': 1,
+                'reconnects': 1,
+                'parse_errors': 0, 'cache_rejections': 0,
+                'persistence_errors': 0, 'errors': [],
+                'event_types': {'book': 1},
+            }
+
+        def missing_tokens(self):
+            return ['token']
+
+        async def stop(self):
+            return self.health()
+
+    calls = []
+
+    async def fake_fetch(tokens, **kwargs):
+        calls.append(list(tokens))
+        if len(calls) == 1:
+            return {'token': {
+                'asset_id': 'token', 'timestamp': '1700000000000',
+                'hash': 'b' * 40, 'tick_size': '0.01',
+                'min_order_size': '5',
+                'bids': [{'price': '0.4', 'size': '1'}],
+                'asks': [{'price': '0.5', 'size': '2'}],
+            }}, set(), set()
+        return {}, {'token'}, set()
+
+    monkeypatch.setattr(l2, 'ClobMarketCacheStream', ReconnectedStream)
+    monkeypatch.setattr(l2, 'fetch_missing_books_bounded', fake_fetch)
+    universe_raw = json.dumps([
+        {'conditionId': 'a', 'yes': 'token', 'accepting': True},
+    ], sort_keys=True).encode()
+    sink = l2.JsonlEventSink(tmp_path, clock=lambda: 1795112000.0)
+    asyncio.run(l2.run_period(
+        ['token'], sink=sink, status_path=tmp_path / 'status.json',
+        period_seconds=3.0, max_assets_per_shard=10, ready_timeout=1.0,
+        fee_schedules={'token': FEE}, universe_raw=universe_raw,
+        universe_metadata={'exists': True, 'mtime_epoch': time.time() - 1.0}))
+    sink.close()
+    assert len(calls) == 1, calls
+
+
+
+def test_large_server_regression_makes_session_incomplete(tmp_path, monkeypatch):
+    import asyncio
+
+    class StaleBookStream:
+        def __init__(self, cache, shards, **kwargs):
+            self.cache = cache
+            self.shards = shards
+
+        async def start(self, wait_for_ready=True):
+            self.cache.register_tokens(self.shards[0], shard=0, generation=1)
+            self.cache.apply_book({
+                'asset_id': 'token', 'timestamp': '1700000100000',
+                'bids': [{'price': '0.4', 'size': '1'}],
+                'asks': [{'price': '0.5', 'size': '1'}],
+            }, shard=0, generation=1, received_ts=1795111999.0)
+            self.cache.apply_price_change({
+                'timestamp': '1699999900000',
+                'price_changes': [{
+                    'asset_id': 'token', 'price': '0.5', 'size': '2',
+                    'side': 'SELL',
+                }],
+            }, shard=0, generation=1, received_ts=1795111999.5)
+            return self.health()
+
+        def health(self):
+            return {
+                'shards': [{'connected': True}],
+                'ready_tokens': len(self.cache.ready_tokens()),
+                'gaps': 0, 'reconnects': 0,
+                'heartbeats_sent': 1, 'pongs_received': 1,
+                'parse_errors': 0, 'cache_rejections': 0,
+                'persistence_errors': 0, 'errors': [], 'event_types': {},
+            }
+
+        async def stop(self):
+            return self.health()
+
+    monkeypatch.setattr(l2, 'ClobMarketCacheStream', StaleBookStream)
+    sink = l2.JsonlEventSink(tmp_path, clock=lambda: 1795112000.0)
+    asyncio.run(l2.run_period(
+        ['token'], sink=sink, status_path=tmp_path / 'status.json',
+        period_seconds=0.01, max_assets_per_shard=10, ready_timeout=1.0,
+        fee_schedules={'token': FEE},
+        universe_raw=b'[]',
+        universe_metadata={'exists': True, 'mtime_epoch': time.time() - 1.0}))
+    sink.close()
+    rows = [json.loads(line) for path in sorted(tmp_path.glob('events_*.jsonl'))
+            for line in path.read_text().splitlines()]
+    stop = next(row for row in rows if row.get('boundary') == 'stop')
+    assert stop['cache_stats']['large_server_time_regressions'] == 1
+    assert stop['cache_stats']['repair_required_tokens'] == 0
+    assert stop['session_complete'] is True
+
+
+
+def test_cache_health_status_degrades_only_for_real_repair_required_token():
+    cache = l2.BookCache()
+    cache.register_tokens(['token'], shard=0, generation=1)
+    cache.apply_book({
+        'asset_id': 'token', 'timestamp': '1700000100000',
+        'bids': [{'price': '0.4', 'size': '1'}],
+        'asks': [{'price': '0.5', 'size': '1'}],
+    }, shard=0, generation=1, received_ts=10.0)
+    cache.invalidate_token('token', 'ambiguous gap')
+    assert cache.stats()['repair_required_tokens'] == 1
+    assert l2._cache_health_status(cache, 1) == 'degraded'
+
+
+def test_cache_health_status_treats_stale_snapshot_overlap_as_healthy():
+    cache = l2.BookCache()
+    cache.register_tokens(['token'], shard=0, generation=1)
+    cache.apply_book({
+        'asset_id': 'token', 'timestamp': '1700000100000',
+        'bids': [{'price': '0.4', 'size': '1'}],
+        'asks': [{'price': '0.5', 'size': '1'}],
+    }, shard=0, generation=1, received_ts=10.0)
+    cache.apply_price_change({
+        'timestamp': '1699999900000',
+        'price_changes': [{
+            'asset_id': 'token', 'price': '0.5', 'size': '2', 'side': 'SELL',
+        }],
+    }, shard=0, generation=1, received_ts=11.0)
+    assert cache.stats()['large_server_time_regressions'] == 1
+    assert cache.stats()['repair_required_tokens'] == 0
+    assert l2._cache_health_status(cache, 1) == 'running'
+
+
+
+
+def test_run_period_repair_required_token_does_not_bypass_generation_cooldown(
+        tmp_path, monkeypatch):
+    """A still-missing repair token must not hammer REST every heartbeat."""
+    import asyncio
+
+    class RepairRequiredStream:
+        def __init__(self, cache, shards, **kwargs):
+            self.cache = cache
+            self.shards = shards
+
+        async def start(self, wait_for_ready=True):
+            self.cache.register_tokens(self.shards[0], shard=0, generation=1)
+            self.cache.apply_book({
+                'asset_id': 'token', 'timestamp': '1700000000000',
+                'hash': 'a' * 40, 'tick_size': '0.01',
+                'min_order_size': '5',
+                'bids': [{'price': '0.4', 'size': '1'}],
+                'asks': [{'price': '0.5', 'size': '2'}],
+            }, shard=0, generation=1, received_ts=1000.0)
+            # Make the token unready and repair-required after the initial
+            # bootstrap so the run enters the integrity-repair path.
+            self.cache.invalidate_token('token', 'ambiguous gap')
+            return self.health()
+
+        def health(self):
+            return {
+                'shards': [{'connected': True}],
+                'ready_tokens': len(self.cache.ready_tokens()),
+                'gaps': 0, 'reconnects': 0,
+                'heartbeats_sent': 1, 'pongs_received': 1,
+                'parse_errors': 0, 'cache_rejections': 0,
+                'persistence_errors': 0, 'errors': [], 'event_types': {},
+            }
+
+        def missing_tokens(self):
+            return ['token']
+
+        async def stop(self):
+            return self.health()
+
+    calls = []
+
+    async def fake_fetch(tokens, **kwargs):
+        calls.append(list(tokens))
+        if len(calls) == 1:
+            return {'token': {
+                'asset_id': 'token', 'timestamp': '1700000000500',
+                'hash': 'b' * 40, 'tick_size': '0.01',
+                'min_order_size': '5',
+                'bids': [{'price': '0.41', 'size': '1'}],
+                'asks': [{'price': '0.44', 'size': '2'}],
+            }}, set(), set()
+        return {}, {'token'}, set()
+
+    monkeypatch.setattr(l2, 'ClobMarketCacheStream', RepairRequiredStream)
+    monkeypatch.setattr(l2, 'fetch_missing_books_bounded', fake_fetch)
+    universe_raw = json.dumps([
+        {'conditionId': 'a', 'yes': 'token', 'accepting': True},
+    ], sort_keys=True).encode()
+    sink = l2.JsonlEventSink(tmp_path, clock=lambda: 1795112000.0)
+    asyncio.run(l2.run_period(
+        ['token'], sink=sink, status_path=tmp_path / 'status.json',
+        period_seconds=2.2, max_assets_per_shard=10, ready_timeout=1.0,
+        fee_schedules={'token': FEE}, universe_raw=universe_raw,
+        universe_metadata={'exists': True, 'mtime_epoch': time.time() - 1.0}))
+    sink.close()
+    # One bootstrap repair repairs the token; the stream keeps reporting it as
+    # missing, but the same generation must not trigger another REST call.
+    assert calls == [['token']], calls
+    status = json.loads((tmp_path / 'status.json').read_text())
+    assert status.get('repair_attempts', 0) == 0
+
+
+def test_run_period_repairs_new_token_integrity_invalidation_in_same_generation(
+        tmp_path, monkeypatch):
+    """A new token-level invalidation must get one bounded repair.
+
+    Bootstrap is already recorded for this generation.  A later integrity
+    epoch change is a distinct cause and must not be suppressed forever by the
+    generation cooldown.
+    """
+    import asyncio
+
+    class LateInvalidationStream:
+        def __init__(self, cache, shards, **kwargs):
+            self.cache = cache
+            self.shards = shards
+
+        async def start(self, wait_for_ready=True):
+            self.cache.register_tokens(self.shards[0], shard=0, generation=1)
+            self.cache.apply_book({
+                'asset_id': 'token', 'timestamp': '1700000000000',
+                'hash': 'a' * 40, 'tick_size': '0.01',
+                'min_order_size': '5',
+                'bids': [{'price': '0.4', 'size': '1'}],
+                'asks': [{'price': '0.5', 'size': '2'}],
+            }, shard=0, generation=1, received_ts=1000.0)
+            asyncio.get_running_loop().call_later(
+                0.05, self.cache.invalidate_token, 'token', 'ambiguous gap')
+            return self.health()
+
+        def health(self):
+            return {
+                'shards': [{'connected': True}],
+                'ready_tokens': len(self.cache.ready_tokens()),
+                'gaps': 0, 'reconnects': 0,
+                'heartbeats_sent': 1, 'pongs_received': 1,
+                'parse_errors': 0, 'cache_rejections': 0,
+                'persistence_errors': 0, 'errors': [], 'event_types': {},
+            }
+
+        def missing_tokens(self):
+            return ['token'] if not self.cache.ready_tokens() else []
+
+        async def stop(self):
+            return self.health()
+
+    calls = []
+
+    async def fake_fetch(tokens, **kwargs):
+        calls.append(list(tokens))
+        return {'token': {
+            'asset_id': 'token', 'timestamp': '1700000000500',
+            'hash': 'b' * 40, 'tick_size': '0.01',
+            'min_order_size': '5',
+            'bids': [{'price': '0.41', 'size': '1'}],
+            'asks': [{'price': '0.44', 'size': '2'}],
+        }}, set(), set()
+
+    monkeypatch.setattr(l2, 'ClobMarketCacheStream', LateInvalidationStream)
+    monkeypatch.setattr(l2, 'fetch_missing_books_bounded', fake_fetch)
+    universe_raw = json.dumps([
+        {'conditionId': 'a', 'yes': 'token', 'accepting': True},
+    ], sort_keys=True).encode()
+    sink = l2.JsonlEventSink(tmp_path, clock=lambda: 1795112000.0)
+    asyncio.run(l2.run_period(
+        ['token'], sink=sink, status_path=tmp_path / 'status.json',
+        period_seconds=2.2, max_assets_per_shard=10, ready_timeout=1.0,
+        fee_schedules={'token': FEE}, universe_raw=universe_raw,
+        universe_metadata={'exists': True, 'mtime_epoch': time.time() - 1.0}))
+    sink.close()
+    assert calls == [['token']], calls
+    status = json.loads((tmp_path / 'status.json').read_text())
+    assert status['repair_attempts'] == 1
+    assert status['ready_tokens'] == 1
+
+def test_l2_reader_applies_backtest_family_and_volume_gate(tmp_path):
+    path = tmp_path / 'universe.json'
+    path.write_text(json.dumps([
+        {'conditionId': 'keep', 'slug': 'highest-temperature-in-a-on-november-23-2026-20c',
+         'yes': 'y1', 'no': 'n1', 'accepting': True, 'vol24': 50,
+         'end': '2026-11-21T00:00:00Z',
+         'policy': 'highest-temperature>=500'},
+        {'conditionId': 'lowvol', 'slug': 'highest-temperature-in-b-on-november-23-2026-20c',
+         'yes': 'y2', 'no': 'n2', 'accepting': True, 'vol24': 499.99,
+         'end': '2026-11-21T00:00:00Z'},
+        {'conditionId': 'lowest', 'slug': 'lowest-temperature-in-a-on-november-23-2026-20c',
+         'yes': 'y3', 'no': 'n3', 'accepting': True, 'vol24': 5000,
+         'end': '2026-11-21T00:00:00Z'},
+        {'conditionId': 'precip', 'slug': 'precipitation-in-a-in-november',
+         'yes': 'y4', 'no': 'n4', 'accepting': True, 'vol24': 5000,
+         'end': '2026-11-21T00:00:00Z'},
+    ]))
+    tokens = l2.load_active_tokens(path, now=1795112000)
+    assert tokens == ['n1', 'y1']
+    assert l2.load_universe_snapshot(path, now=1795112000)[0][0]['conditionId'] == 'keep'
+
+
+def test_l2_loader_legacy_row_still_obeys_current_family_policy(tmp_path):
+    path = tmp_path / 'universe.json'
+    path.write_text(json.dumps([
+        {
+            'conditionId': 'qualified', 'yes': 'Y', 'no': 'N',
+            'slug': 'highest-temperature-in-city-on-november-23-2026-20c',
+            'vol24': 5000, 'accepting': True,
+        },
+        {
+            'conditionId': 'other-family', 'yes': 'Y2', 'no': 'N2',
+            'slug': 'lowest-temperature-in-city-on-november-23-2026-20c',
+            'vol24': 5000, 'accepting': True,
+        },
+    ]) + '\n')
+    rows = l2.load_universe_snapshot(path, now=1795112000)[0]
+    assert [row['conditionId'] for row in rows] == ['qualified']
+
+
+def test_l2_loader_retains_admitted_market_after_volume_dip(tmp_path):
+    path = tmp_path / 'universe.json'
+    path.write_text(json.dumps([{
+        'conditionId': 'admitted', 'yes': 'Y', 'no': 'N',
+        'slug': 'highest-temperature-in-city-on-november-23-2026-20c',
+        'vol24': 50, 'accepting': True,
+        'policy': 'highest-temperature>=500',
+    }]) + '\n')
+    rows = l2.load_universe_snapshot(path, now=1795112000)[0]
+    assert [row['conditionId'] for row in rows] == ['admitted']
