@@ -1,11 +1,12 @@
 {
  "active_session": {
+  "conditions": 447,
   "gaps": 0,
-  "note": "successor of verified 03ca session; verify natural stop before use",
-  "ready_tokens": 868,
+  "note": "current 447-condition universe; verify natural stop before use",
+  "ready_tokens": 894,
   "reconnects": 0,
-  "registered_tokens": 868,
-  "session_id": "3ab0ec8c6bfe4aebab45bd22d7b5c732",
+  "registered_tokens": 894,
+  "session_id": "78ea1b8914804dab9dcc2f52f6a9613d",
   "shards": 9,
   "status": "running"
  },
@@ -63,10 +64,14 @@
   "total_bytes_scope": "legacy batch_1 + batch_2 + legacy L2 + current cleanroom latest components"
  },
  "cleanup_latest": {
-  "disk_after": "13 GiB used / 326 GiB free",
+  "current_l2_tapes": 2,
+  "disk_after": "13 GiB used / 325 GiB free",
   "failed_audit": "data/research/cleanroom_20261123T061200Z/FAILED_L2_CLEANUP_AUDIT_20261124.json",
   "failed_bytes_deleted": 5677668625,
   "failed_delete": "data/research/cleanroom_20261123T061200Z/FAILED_L2_DELETE_20261124.json",
+  "failed_fd52_bytes_deleted": 1534774046,
+  "first_verified_tape_bytes_deleted": 1445262362,
+  "second_verified_tape_retained": "data/tape/l2/events_20261123_3ab0ec8c6bfe4aebab45bd22d7b5c732.jsonl",
   "superseded_cleanup": "data/research/cleanroom_20261123T061200Z/SUPERSEDED_VERIFIED_L2_CLEANUP_20261124.json",
   "superseded_verified_bytes_deleted": 8474939691,
   "total_bytes_deleted": 14152608316
@@ -120,7 +125,7 @@
    "session_id": "593987a0974846ebabf4e162fa804fe7"
   }
  ],
- "current_hypothesis": "Pair-preserving shards, 60-second quiet-socket grace, and stop-boundary-first shutdown resolve the local full-universe collector defects. The current 868-token universe completed a natural 30-minute session with session_complete=true and replay coverage_complete=true.",
+ "current_hypothesis": "Two consecutive 868-token sessions completed cleanly under the pair-aware fixes. An 896-token session had one real transport reconnect, so larger universes remain conditionally unstable; the 894-token successor is under observation.",
  "current_session_boundary": {
   "current_successor": "427fdcb064c3466fb9e73d36606d76c8",
   "post_stop_universe": {
@@ -138,7 +143,7 @@
   "session_complete": true,
   "session_id": "8babb8b60b6d4846a538432fe68a80a8"
  },
- "cycle": 22,
+ "cycle": 23,
  "d45_replay": {
   "bad_json": 0,
   "coverage_complete": true,
@@ -173,37 +178,16 @@
  },
  "failed_sessions_recent": [
   {
-   "gaps": 12,
-   "ready_tokens": 976,
-   "reason": "failed clean-session boundary",
-   "session_id": "2d914806d2784fdab800fcaa24ce6d9b",
-   "tokens": 978
-  },
-  {
-   "gaps": 10,
-   "ready_tokens": 952,
-   "reason": "connection storm",
-   "session_id": "0bcf6dc5ce684073b1b7a50da7a34be3",
-   "tokens": 978
-  },
-  {
-   "gaps": 3,
-   "ready_tokens": 980,
-   "reason": "connection storm",
-   "session_id": "6c8dbd3ab5ea4ce68c4a04b0fb4a7fb0",
-   "tokens": 992
-  },
-  {
-   "gaps": 16,
-   "reason": "connection storm",
-   "session_id": "6bc40c5882fd4800ae2b15d989ba91d4",
-   "tokens": 1026
-  },
-  {
-   "gaps": 13,
-   "reason": "connection storm",
-   "session_id": "c37d58058d4c47a794e774713a90435c",
-   "tokens": 1002
+   "conditions": 448,
+   "evidence": "data/research/cleanroom_20261123T061200Z/FAILED_L2_FD52_896_20261123.json",
+   "gaps": 1,
+   "ready_tokens": 896,
+   "reason": "real shard-0 transport disconnect",
+   "reconnects": 1,
+   "registered_tokens": 896,
+   "session_complete": false,
+   "session_id": "fd521767e7914b10927c97081d2b3145",
+   "tape_deleted": true
   }
  ],
  "focused_collector_suite": {
@@ -225,7 +209,7 @@
   "status events always carry session_id so a session cannot split into a legacy daily file"
  ],
  "incumbent": null,
- "last_checkpoint_utc": "2026-11-23T18:54:59Z",
+ "last_checkpoint_utc": "2026-11-23T19:53:34Z",
  "latest_l2_event_selection": {
   "health": "fresh",
   "implementation": "max st_mtime_ns",
@@ -251,7 +235,7 @@
   "gamma_proxy": "HTTP 200 on HEAD probe; subsequent bounded GET failed with empty body/SSL_ERROR_SYSCALL",
   "websocket": "ConnectionResetError on both shards"
  },
- "next_action": "Keep the verified public tape. Resolve the 95% server-book provenance gate and the private own-order lifecycle evidence. The >1000-token universe remains untested after the local fixes; do not claim it clean without a natural-boundary replay.",
+ "next_action": "Verify 78ea1b89 at its natural stop and replay. Do not claim 896/894-token stability until such a session has zero gaps/reconnects and coverage_complete=true. Resolve server-book provenance and authenticated own-order lifecycle evidence; do not lower the 95% gate.",
  "no_progress_cycles": 0,
  "post_test_live_verification": {
   "captured_at_utc": "2026-11-22T18:04:15Z",
@@ -273,6 +257,18 @@
   "manifest_count": 3515,
   "status_bytes": 3371,
   "tape_size": 14855394863
+ },
+ "previous_verified_session": {
+  "conditions": 434,
+  "coverage_complete": true,
+  "evidence": "data/research/cleanroom_20261123T061200Z/VERIFIED_L2_03CA_PAIR_20261123.json",
+  "gaps": 0,
+  "ready_tokens": 868,
+  "reconnects": 0,
+  "registered_tokens": 868,
+  "session_complete": true,
+  "session_id": "03ca0550de71484d9ab5933f5ae6622a",
+  "tape_deleted_after_verification": true
  },
  "production": "NO-GO",
  "progress_signature": "Commit 5328430: pair-preserving v3 shards; exact shard membership replay verification; heartbeat PONG grace 60s with PING cadence; bounded concurrent socket close; stop boundary before cleanup; startup handshake allowance 60s. Full suite 3657 passed, 52 skipped. Verified session 03ca0550de71484d9ab5933f5ae6622a: 868/868 ready, 0 gaps, 0 reconnects, session_complete=true, coverage_complete=true.",
@@ -363,15 +359,16 @@
   "under_500": 0
  },
  "verified_full_universe_session": {
+  "conditions": 434,
   "coverage_complete": true,
-  "evidence": "data/research/cleanroom_20261123T061200Z/VERIFIED_L2_03CA_PAIR_20261123.json",
+  "evidence": "data/research/cleanroom_20261123T061200Z/VERIFIED_L2_3AB0_PAIR_20261123.json",
   "gaps": 0,
-  "manifest_sha256": "044c263d4405d0ac3c0e4004587da0a9729436b819a4dc5986c1acfd627a3a18",
+  "manifest_sha256": "15d5c13e216296df7c358708b8daebbdb5ed97bd92a43da38fe701d14cae0b51",
   "ready_tokens": 868,
   "reconnects": 0,
   "registered_tokens": 868,
   "session_complete": true,
-  "session_id": "03ca0550de71484d9ab5933f5ae6622a",
-  "tape_sha256": "4e37af120f6a39d0e499f39b3f326acfe27450d972563295656685deff9cc49d"
+  "session_id": "3ab0ec8c6bfe4aebab45bd22d7b5c732",
+  "tape_sha256": "17cbb0169595fbd1e4564fdf41aa574dedb7dd561d1fc8899633c5c8e26dd609"
  }
 }

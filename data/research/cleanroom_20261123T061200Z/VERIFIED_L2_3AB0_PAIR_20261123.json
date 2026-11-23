@@ -1,0 +1,21 @@
+{
+  "errors": [],
+  "gaps": 0,
+  "manifest_path": "data/tape/l2/session_manifests/3ab0ec8c6bfe4aebab45bd22d7b5c732.json",
+  "manifest_schema": "poly_weather.clob_l2_session_manifest_v3",
+  "manifest_sha256": "15d5c13e216296df7c358708b8daebbdb5ed97bd92a43da38fe701d14cae0b51",
+  "ready_tokens": 868,
+  "reconnects": 0,
+  "registered_tokens": 868,
+  "replay_coverage_complete": true,
+  "replay_path": "data/research/cleanroom_20261123T061200Z/L2_3AB0_PAIR_REPLAY.json",
+  "schema": "poly_weather_verified_l2_session_v1",
+  "session_complete": true,
+  "session_id": "3ab0ec8c6bfe4aebab45bd22d7b5c732",
+  "start_received_ts": 1795459777.5928068,
+  "stop_received_ts": 1795461557.980272,
+  "tape_bytes": 1489386587,
+  "tape_path": "data/tape/l2/events_20261123_3ab0ec8c6bfe4aebab45bd22d7b5c732.jsonl",
+  "tape_sha256": "17cbb0169595fbd1e4564fdf41aa574dedb7dd561d1fc8899633c5c8e26dd609",
+  "verified_at_utc": "2026-11-23T19:24:43Z"
+}

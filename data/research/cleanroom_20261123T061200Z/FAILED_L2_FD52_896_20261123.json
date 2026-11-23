@@ -1,0 +1,31 @@
+{
+  "captured_at_utc": "2026-11-23T19:46:20Z",
+  "errors": [
+    {
+      "error": "no close frame received or sent (code=None)",
+      "kind": "connection",
+      "shard": 0,
+      "ts": 1795461947.033042
+    }
+  ],
+  "gaps": 1,
+  "manifest_sha256": "5a68371bfc705796ed71f9ac99347806364fa1bdb241c50a7af53ff04cc70375",
+  "ready_tokens": 896,
+  "reason": "one real shard-0 disconnect; not replay-grade",
+  "reconnects": 1,
+  "registered_tokens": 896,
+  "schema": "poly_weather_failed_l2_final_v1",
+  "session_complete": false,
+  "session_id": "fd521767e7914b10927c97081d2b3145",
+  "start_received_ts": 1795461618.664279,
+  "stop_health": {
+    "gaps": 1,
+    "heartbeats_sent": 1598,
+    "pongs_received": 1542,
+    "reconnects": 1
+  },
+  "stop_present": true,
+  "stop_received_ts": 1795463361.110014,
+  "tape_bytes": 1534774046,
+  "tape_sha256": "636e99d375a6d96acb38828e4bd005053a93d5bb362e96a54a57ef4ed0056de2"
+}
