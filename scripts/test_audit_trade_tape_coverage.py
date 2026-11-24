@@ -121,6 +121,44 @@ def test_audit_uses_latest_valid_cycle_and_per_market_fetch_times(tmp_path):
     assert result['status'] == 'FAIL'
 
 
+def test_audit_uses_latest_valid_cycle_that_matches_requested_universe(tmp_path):
+    coverage = tmp_path / 'coverage.jsonl'
+    universe = tmp_path / 'universe.json'
+    gt = tmp_path / 'gt.jsonl'
+    trades = tmp_path / 'trades.jsonl'
+
+    universe.write_text(json.dumps([{'conditionId': A}, {'conditionId': B}]))
+    _write_jsonl(coverage, [
+        _cycle_receipt(run_id='exact', cycle=1, cutoff=100, finished=200,
+                       window_end_epoch=100),
+        _market_receipt(run_id='exact', cycle=1, cond=A, cutoff=100,
+                        fetched=150),
+        _market_receipt(run_id='exact', cycle=1, cond=B, cutoff=100,
+                        fetched=160),
+
+        # A later complete cycle over a narrowed universe must not mask the
+        # earlier exact baseline for the requested frozen universe.
+        _cycle_receipt(run_id='narrow', cycle=2, cutoff=300, finished=400,
+                       planned=1, completed=1),
+        _market_receipt(run_id='narrow', cycle=2, cond=A, cutoff=300,
+                        fetched=350),
+    ])
+    _write_jsonl(gt, [])
+    _write_jsonl(trades, [])
+
+    result = audit.audit_trade_tape_coverage(
+        coverage_path=coverage,
+        gt_path=gt,
+        trades_path=trades,
+        universe_path=universe,
+    )
+
+    assert result['status'] == 'PASS'
+    assert result['selected_cycle']['run_id'] == 'exact'
+    assert result['selected_cycle']['cycle'] == 1
+    assert result['checks']['selected_cycle_matches_current_universe'] is True
+
+
 def test_audit_fails_closed_when_complete_cycle_does_not_cover_universe(tmp_path):
     coverage = tmp_path / 'coverage.jsonl'
     universe = tmp_path / 'universe.json'

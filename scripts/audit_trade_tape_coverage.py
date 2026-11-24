@@ -318,7 +318,18 @@ def audit_trade_tape_coverage(*, coverage_path: str | Path,
             }
         ]
     else:
-        compatible = valid
+        # A complete cycle is only a valid baseline when its receipts cover
+        # the exact requested universe.  Filter before selecting the newest
+        # cycle: a later cycle over a narrowed universe must not mask an
+        # earlier exact cycle for a frozen L2-session universe.
+        compatible = [
+            item for item in valid
+            if universe_set == {
+                _condition(row.get('condition_id'))
+                for row in item['receipts']
+                if _condition(row.get('condition_id'))
+            }
+        ]
     selected = max(
         compatible,
         key=lambda item: (
