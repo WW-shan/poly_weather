@@ -44,6 +44,8 @@ DEFAULT_OUTPUT = TAPE / 'l2'
 DEFAULT_STATUS = ROOT / 'data' / 'lake' / 'l2_status.json'
 STOP = False
 SHUTDOWN_DEADLINE: float | None = None
+TERMINAL_CLEANUP_TIMEOUT_SECONDS = 2.0
+MAX_UNIVERSE_AGE_SECONDS = 3600.0
 
 
 def _utc(ts: float | int | None = None) -> str:
@@ -80,6 +82,31 @@ def _atomic_bytes(path: Path, payload: bytes) -> None:
 
 def _sha256(payload: bytes) -> str:
     return hashlib.sha256(payload).hexdigest()
+
+
+def _status_tape_fields(
+        sink: Any, *, session_id: str,
+        session_start_events: int) -> dict[str, Any]:
+    """Describe one session independently of the process-wide sink history.
+
+    ``JsonlEventSink`` is deliberately reused by ``run_loop`` so a process can
+    rotate through multiple bounded sessions without reopening the writer.
+    Its ``events`` and ``files`` attributes are process-wide, however.  Keeping
+    those values directly in a session status made a stopped or running status
+    claim files from earlier sessions, including files that had already been
+    removed by an evidence-retention cleanup.  Expose both views explicitly.
+    """
+    current_events = int(getattr(sink, 'events', 0))
+    baseline = int(session_start_events)
+    all_files = sorted(str(name) for name in getattr(sink, 'files', set()))
+    session_files = sorted(
+        name for name in all_files if str(session_id) and str(session_id) in name)
+    return {
+        'events_written': max(0, current_events - baseline),
+        'files': session_files,
+        'process_events_written': current_events,
+        'process_files': all_files,
+    }
 
 
 def _write_content_addressed(path: Path, payload: bytes) -> None:
@@ -221,13 +248,21 @@ def write_session_manifest(
     payload = (json.dumps(
         manifest, sort_keys=True, separators=(',', ':'), allow_nan=False
     ) + '\n').encode('utf-8')
+    manifest_sha = _sha256(payload)
+    manifest_store_rel = (
+        Path('session_manifests') / 'manifests' / f'{manifest_sha}.json')
+    # Keep an immutable copy in addition to the session-addressed convenience
+    # path.  A cleanup or an accidental removal of the top-level name must not
+    # destroy the only bytes that a start/stop boundary references.
+    _write_content_addressed(root / manifest_store_rel, payload)
     manifest_rel = Path('session_manifests') / f'{session_id}.json'
     manifest_path = root / manifest_rel
     _atomic_bytes(manifest_path, payload)
     return {
         'path': manifest_rel.as_posix(),
-        'sha256': _sha256(payload),
+        'sha256': manifest_sha,
         'size': len(payload),
+        'content_addressed_path': manifest_store_rel.as_posix(),
         'token_count': len(normalized_tokens),
         'shard_count': len(normalized_shards),
         'universe_age_seconds': universe_age,
@@ -267,11 +302,15 @@ class JsonlEventSink:
         self.files: set[str] = set()
 
     def _path_for(self, now: float, session_id: str | None) -> Path:
+        # A session id is the stable lifecycle coordinate.  Once a session
+        # file is open, keep using it across UTC midnight: splitting one
+        # session across two day-named files makes a single-file replay
+        # silently omit everything after midnight.  A different session still
+        # gets its own file on its own start day.
+        if session_id and self._path is not None and session_id == self._session_id:
+            return self._path
         day = dt.datetime.fromtimestamp(now, dt.timezone.utc).strftime('%Y%m%d')
         if session_id:
-            # A session id is a stable lifecycle coordinate.  Keeping it in
-            # the file name lets operators select one complete session without
-            # replaying a 27 GB day that contains many unrelated periods.
             return self.root / f'events_{day}_{session_id}.jsonl'
         return self.root / f'events_{day}.jsonl'
 
@@ -668,7 +707,7 @@ def apply_rest_books(
     """Apply REST-confirmed full or empty books with replayable provenance."""
     tick_by_token = tick_by_token or {}
     received = float(now)
-    counts = {'full_books': 0, 'empty_books': 0}
+    counts = {'full_books': 0, 'empty_books': 0, 'stale_books': 0}
     for token, row in sorted(confirmed.items()):
         shard = shard_of.get(token)
         if shard is None:
@@ -699,6 +738,29 @@ def apply_rest_books(
             proof = ('rest_empty_book' if empty
                      else 'rest_initial_book')
             event_type = 'book_empty' if empty else 'book'
+            current = cache.snapshot(token)
+            try:
+                # The effective quote watermark includes WS deltas as well as
+                # the last full snapshot.  A REST bootstrap can overlap a live
+                # feed and return a snapshot newer than the last full book but
+                # older than a delta already applied on top of it.  Skip that
+                # snapshot here, before BookCache classifies it as a causal
+                # server-time regression, so a routine startup race cannot
+                # poison the session's integrity counters.
+                current_ts = max(
+                    int(current.get('book_timestamp_ms') or 0),
+                    int(current.get('last_applied_server_ts_ms') or 0))
+            except (AttributeError, TypeError, ValueError):
+                current_ts = 0
+            if (current is not None and current.get('ready') is True
+                    and current_ts and timestamp_ms < current_ts):
+                # This is a harmless startup overlap: the live socket has
+                # already established a strictly newer full/delta state.  Do
+                # not ask BookCache to treat the older REST repair snapshot as
+                # a causal stale update; that would make every otherwise
+                # complete session non-clean after a routine bootstrap.
+                counts['stale_books'] += 1
+                continue
         event = {
             'event_type': event_type,
             'asset_id': token,
@@ -712,12 +774,22 @@ def apply_rest_books(
             'synthetic': True,
             'proof': proof,
         }
-        accepted = cache.apply_book(
+        result = cache.apply_book_with_reason(
             event, shard=shard,
             generation=cache.shard_generation(shard),
             received_ts=received)
-        if not accepted:
-            raise RuntimeError(f'REST book rejected by cache: {token}')
+        if result.skipped_stale:
+            # REST and the live websocket overlap.  A REST snapshot older than
+            # the already-applied WS book must not replace newer state or kill
+            # the collector.  The cache has retained the regression/stale
+            # counters, so a session with this overlap remains non-clean while
+            # the collector can continue repairing other tokens.
+            counts['stale_books'] += 1
+            continue
+        if not result.applied:
+            reason = result.reason or 'unknown'
+            raise RuntimeError(
+                f'REST book rejected by cache: {token} ({reason})')
         sink({
             'schema': 'poly_weather.clob_market_event_v1',
             'received_ts': received,
@@ -901,7 +973,11 @@ async def run_period(
         max_buffered_events_total=100_000,
     )
     session_id = uuid.uuid4().hex
-    max_universe_age = max(3600.0, 2.0 * float(period_seconds))
+    # A long session still needs a recent scope snapshot.  The universe is
+    # refreshed by the recorder independently; allowing a 12h file age would
+    # silently admit markets that were absent from the current strategy lane.
+    max_universe_age = MAX_UNIVERSE_AGE_SECONDS
+    session_start_events = int(getattr(sink, 'events', 0))
     status: dict[str, Any] = {
         'schema': 'clob_l2_collector_status_v1',
         'session_id': session_id,
@@ -922,11 +998,13 @@ async def run_period(
         'universe_max_age_seconds': max_universe_age,
         'universe_fresh': False,
         'event_types': {},
-        'events_written': sink.events,
-        'files': sorted(sink.files),
+        **_status_tape_fields(
+            sink, session_id=session_id,
+            session_start_events=session_start_events),
         'cache_stats': cache.stats(),
         'empty_tokens': 0,
         'bootstrapped_tokens': 0,
+        'rest_stale_books': 0,
         'missing_token_count': len({str(token) for token in tokens if token}),
         'missing_tokens_sample': sorted({
             str(token) for token in tokens if token})[:20],
@@ -950,6 +1028,7 @@ async def run_period(
     startup_status_spool_count = 0
     startup_spool_fh: Any = None
     startup_status_spool_fh: Any = None
+    persist_market_events = True
 
     def _append_spool(fh: Any, row: dict[str, Any]) -> None:
         fh.write(json.dumps(row, sort_keys=True, separators=(',', ':')) + '\n')
@@ -1002,11 +1081,24 @@ async def run_period(
             'connections': stream_health.get('connections'),
             'reconnects': stream_health.get('reconnects'),
             'gaps': stream_health.get('gaps'),
-            'events_written': sink.events,
-            'files': sorted(sink.files),
+            'stale_cache_skips': stream_health.get('stale_cache_skips'),
+            'stale_cache_skip_reasons': dict(
+                stream_health.get('stale_cache_skip_reasons') or {}),
+            'stream_config': {
+                'heartbeat_interval': getattr(stream, 'heartbeat_interval', None),
+                'heartbeat_timeout': getattr(stream, 'heartbeat_timeout', None),
+                'connect_timeout': getattr(stream, 'connect_timeout', None),
+                'max_concurrent_connects': getattr(
+                    stream, 'max_concurrent_connects', None),
+            },
+            'shard_health': [dict(row) for row in stream_health.get('shards', [])],
+            **_status_tape_fields(
+                sink, session_id=session_id,
+                session_start_events=session_start_events),
             'cache_stats': cache.stats(),
             'empty_tokens': status.get('empty_tokens', 0),
             'bootstrapped_tokens': status.get('bootstrapped_tokens', 0),
+            'rest_stale_books': status.get('rest_stale_books', 0),
             'missing_token_count': missing_count,
             'missing_tokens_sample': missing_sample,
             'fee_schedule_tokens': sum(
@@ -1029,6 +1121,8 @@ async def run_period(
         _atomic_json(status_path, status)
 
     def event_sink(row: dict[str, Any]) -> None:
+        if not persist_market_events:
+            return
         # A websocket book can arrive before ``start()`` returns.  Spool it
         # until the manifest/start boundary has been committed so replay never
         # sees a market event outside an explicit session and no startup event
@@ -1043,6 +1137,8 @@ async def run_period(
         startup_spool_count += 1
 
     def status_sink(row: dict[str, Any]) -> None:
+        if not persist_market_events:
+            return
         nonlocal startup_status_spool_fh, startup_status_spool_count
         if status.get('session_confirmed'):
             sink({
@@ -1066,6 +1162,7 @@ async def run_period(
         # cold connections and turns a healthy-but-slow startup into a gap.
         connect_timeout=max(60.0, float(ready_timeout)),
         ready_poll=0.25, start_stagger=0.75,
+        max_concurrent_connects=2,
         reconnect_backoff=1.0, max_reconnect_backoff=30.0,
         event_sink=event_sink, status_sink=status_sink, session_id=session_id,
         fee_schedules=fee_schedules,
@@ -1176,6 +1273,7 @@ async def run_period(
                 tick_by_token=tick_by_token, session_id=session_id)
             status['empty_tokens'] = rest_counts['empty_books']
             status['bootstrapped_tokens'] = rest_counts['full_books']
+            status['rest_stale_books'] = rest_counts['stale_books']
         ready = set(cache.ready_tokens())
         status['ready_tokens'] = len(ready)
         # Bootstrap REST is the authoritative repair attempt for this
@@ -1257,18 +1355,37 @@ async def run_period(
         _atomic_json(status_path, status)
         raise
     finally:
+        # The stop boundary is the final record for this session.  Sockets can
+        # still dispatch buffered frames while ``stop()`` is closing, so seal
+        # the market-event sink before appending the boundary.  Otherwise a
+        # later restart would replay unrelated events after the stop and turn
+        # a complete session into an ambiguous one.
+        persist_market_events = False
         _close_spools()
         heartbeat_done = True
         heartbeat_task.cancel()
         await asyncio.gather(heartbeat_task, return_exceptions=True)
 
-        # Persist the stop boundary before socket/task cleanup.  A launchd
-        # restart can otherwise exhaust the child's four-second grace while
-        # waiting on network close calls, losing the only proof that the
-        # session ended.  Close operations are attempted afterward under the
-        # remaining deadline; a timeout leaves an explicit cleanup error.
-        cleanup_health = stream.health()
+        # Quiesce sockets/tasks before computing the final boundary.  The
+        # boundary is immutable session evidence, so it must describe the same
+        # stream state replay can reconstruct from the records before it.
         cleanup_error: str | None = None
+        remaining = (
+            max(0.05, SHUTDOWN_DEADLINE - time.monotonic())
+            if SHUTDOWN_DEADLINE is not None
+            else TERMINAL_CLEANUP_TIMEOUT_SECONDS)
+        try:
+            stopped_health = await asyncio.wait_for(
+                stream.stop(), timeout=remaining)
+            cleanup_health = (
+                stopped_health if isinstance(stopped_health, dict)
+                else stream.health())
+        except (asyncio.TimeoutError, asyncio.CancelledError) as exc:
+            cleanup_error = f'{type(exc).__name__}: cleanup deadline reached'
+            cleanup_health = stream.health()
+        except Exception as exc:  # keep the durable boundary on cleanup failure
+            cleanup_error = f'{type(exc).__name__}: {exc}'
+            cleanup_health = stream.health()
         if session_started and manifest is not None:
             final_ready = int(cleanup_health.get('ready_tokens', 0))
             final_errors = list(cleanup_health.get('errors', []))
@@ -1307,6 +1424,19 @@ async def run_period(
                 and final_ready == len(tokens)
                 and manifest['universe_fresh']
                 and fee_complete
+                and cleanup_error is None
+            )
+            # ``session_complete`` answers whether every token was covered;
+            # ``session_clean`` is the stricter execution-evidence gate.
+            # Small server-time regressions are safely skipped by the cache,
+            # but an exact strict replay must not silently treat skipped
+            # updates as a perfectly clean session.
+            session_clean = bool(
+                session_complete
+                and int(final_cache_stats.get('server_time_regressions', 0)) == 0
+                and int(final_cache_stats.get('large_server_time_regressions', 0)) == 0
+                and int(final_cache_stats.get('stale_changes', 0)) == 0
+                and cleanup_error is None
             )
             sink({
                 'schema': 'poly_weather.clob_l2_session_boundary_v1',
@@ -1318,10 +1448,14 @@ async def run_period(
                 'missing_token_count': len(final_missing),
                 'missing_tokens_sample': final_missing[:20],
                 'session_complete': session_complete,
+                'session_clean': session_clean,
                 'fee_schedule_status': (
                     'complete' if fee_complete else 'incomplete'),
                 'missing_fee_schedule_tokens': len(final_missing_fee),
                 'missing_fee_schedule_sample': final_missing_fee[:20],
+                'stale_cache_skips': cleanup_health.get('stale_cache_skips'),
+                'stale_cache_skip_reasons': dict(
+                    cleanup_health.get('stale_cache_skip_reasons') or {}),
                 'universe_age_seconds': manifest['universe_age_seconds'],
                 'universe_max_age_seconds': manifest['universe_max_age_seconds'],
                 'universe_fresh': manifest['universe_fresh'],
@@ -1330,17 +1464,6 @@ async def run_period(
                 'cache_stats': final_cache_stats,
                 'health': dict(cleanup_health),
             })
-
-        remaining = (
-            max(0.05, SHUTDOWN_DEADLINE - time.monotonic())
-            if SHUTDOWN_DEADLINE is not None else None)
-        if remaining is not None:
-            try:
-                await asyncio.wait_for(stream.stop(), timeout=remaining)
-            except (asyncio.TimeoutError, asyncio.CancelledError) as exc:
-                cleanup_error = f'{type(exc).__name__}: cleanup deadline reached'
-        else:
-            await stream.stop()
 
         if not session_started:
             status.update({
@@ -1354,10 +1477,14 @@ async def run_period(
             if terminal_error is not None:
                 status['error'] = (
                     f'{type(terminal_error).__name__}: {terminal_error}')
+            if cleanup_error:
+                status['cleanup_error'] = cleanup_error
             _atomic_json(status_path, status)
         elif manifest is not None:
             status.update({
-                'status': 'error' if terminal_error is not None else 'stopped',
+                'status': (
+                    'error' if terminal_error is not None or cleanup_error
+                    else 'stopped'),
                 'current_universe_token_count': len(tokens),
                 'ready_tokens': final_ready,
                 'registered_tokens': len(tokens),
@@ -1367,14 +1494,17 @@ async def run_period(
                 'universe_max_age_seconds': manifest['universe_max_age_seconds'],
                 'universe_fresh': manifest['universe_fresh'],
                 'event_types': dict(sorted(cleanup_health.get('event_types', {}).items())),
-                'events_written': sink.events,
-                'files': sorted(sink.files),
+                **_status_tape_fields(
+                    sink, session_id=session_id,
+                    session_start_events=session_start_events),
                 'cache_stats': final_cache_stats,
                 'empty_tokens': status.get('empty_tokens', 0),
                 'bootstrapped_tokens': status.get('bootstrapped_tokens', 0),
+                'rest_stale_books': status.get('rest_stale_books', 0),
                 'missing_token_count': len(final_missing),
                 'missing_tokens_sample': final_missing[:20],
                 'session_complete': session_complete,
+                'session_clean': session_clean,
                 'fee_schedule_status': (
                     'complete' if fee_complete else 'incomplete'),
                 'missing_fee_schedule_tokens': len(final_missing_fee),
@@ -1440,7 +1570,10 @@ async def run_loop(
                     'current_universe_token_count': 0,
                     'session_registered_token_count': previous_status.get(
                         'registered_tokens'),
-                    'events_written': sink.events, 'files': sorted(sink.files),
+                    'events_written': previous_status.get('events_written', 0),
+                    'files': previous_status.get('files', []),
+                    'process_events_written': sink.events,
+                    'process_files': sorted(sink.files),
                     'errors': ['data/tape/universe.json has no active tokens'],
                 })
                 _atomic_json(status_path, previous_status)
@@ -1491,7 +1624,7 @@ async def run_loop(
                         previous_status['missing_token_count'] = len(normal_tokens)
                         previous_status['missing_tokens_sample'] = normal_tokens[:20]
                 now = time.time()
-                max_universe_age = max(3600.0, 2.0 * float(period_seconds))
+                max_universe_age = MAX_UNIVERSE_AGE_SECONDS
                 try:
                     universe_age = round(
                         now - float(universe_metadata.get('mtime_epoch')), 3)
@@ -1513,8 +1646,11 @@ async def run_loop(
                     'current_universe_token_count': len(tokens),
                     'ready_tokens': 0, 'shards': len(build_shards(
                         tokens, max_assets_per_shard=max_assets_per_shard)),
-                    'event_types': {}, 'events_written': sink.events,
-                    'files': sorted(sink.files),
+                    'event_types': {},
+                    'events_written': previous_status.get('events_written', 0),
+                    'files': previous_status.get('files', []),
+                    'process_events_written': sink.events,
+                    'process_files': sorted(sink.files),
                     'universe': universe_metadata,
                     'universe_age_seconds': universe_age,
                     'universe_max_age_seconds': max_universe_age,

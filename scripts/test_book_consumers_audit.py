@@ -186,3 +186,14 @@ def test_target_depth_last_book_does_not_cross_tombstone(tmp_path):
     assert tde.last_book(series, 'c1', 150, max_age=300)[1] == 0.80
     assert tde.last_book(series, 'c1', 250, max_age=300) is None
     assert tde.last_book(series, 'c1', 350, max_age=300)[1] == 0.84
+
+
+def test_intraday_equity_applies_off_cycle_settlement_to_cash():
+    fill = dict(cond='c1', leg='yes', price=0.40, size=10.0, ts=1)
+    settle = dict(cond='c1', ts=150, winner={'yes': True, 'no': False},
+                  yes=10.0, no=0.0, cost=4.0, payout=10.0, pnl=6.0)
+    rebuilt = ar.rebuild_intraday_equity(
+        0, 300, 100, 10000, 10.0, [fill], [settle], {}, None,
+        settled={'c1': {'yes': True, 'no': False}}, ends={'c1': 100},
+        settle_grace=0)
+    assert abs(rebuilt['cash'] - 16.0) < 1e-9

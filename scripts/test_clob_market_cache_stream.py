@@ -105,12 +105,58 @@ def test_start_sends_level_two_initial_dump_and_marks_cache_ready():
     asyncio.run(scenario())
 
 
-def test_stream_audits_stale_full_book_without_counting_cache_rejection():
+def test_start_limits_concurrent_cold_handshakes():
+    """Ten simultaneous proxy handshakes can starve a slow route.
+
+    The connection semaphore must be released after the handshake completes,
+    not held for the lifetime of the stream, so established shards can keep
+    consuming while the next bounded group connects.
+    """
+    async def scenario():
+        tokens = [f'token-{index}' for index in range(4)]
+        sockets = [
+            FakeWebSocket([_book(token)], stay_open=True)
+            for token in tokens
+        ]
+        active = 0
+        maximum = 0
+
+        @asynccontextmanager
+        async def connect_fn(uri, *, proxy, **kwargs):
+            nonlocal active, maximum
+            active += 1
+            maximum = max(maximum, active)
+            try:
+                await asyncio.sleep(0.02)
+                # Model websockets.connect: __aenter__ returns once the
+                # handshake is complete, before the socket is consumed.
+                active -= 1
+                yield sockets.pop(0)
+            finally:
+                if active:
+                    active -= 1
+
+        cache = cache_mod.BookCache()
+        stream = stream_mod.ClobMarketCacheStream(
+            cache, [[token] for token in tokens], connect_fn=connect_fn,
+            proxy='http://proxy', ready_timeout=0.2, ready_poll=0.01,
+            connect_timeout=1.0, start_stagger=0, reconnect_backoff=0.0,
+            max_concurrent_connects=2)
+        await stream.start(wait_for_ready=False)
+        try:
+            assert maximum == 2
+            assert all(row['ever_connected'] for row in stream.health()['shards'])
+        finally:
+            await stream.stop()
+    asyncio.run(scenario())
+
+
+def test_stream_audits_genuine_stale_full_book_without_cache_rejection():
     async def scenario():
         cache = cache_mod.BookCache()
         ws = FakeWebSocket([
             _book(TOKEN_A, ts=1_700_000_002_000),
-            _book(TOKEN_A, ts=1_699_999_900_000),
+            _book(TOKEN_A, ts=1_699_999_900_000, bid='.30', ask='.35'),
         ], stay_open=True)
         stream = _stream(cache, [[TOKEN_A]], [ws])
         await stream.start(wait_for_ready=False)
@@ -218,6 +264,37 @@ def test_disconnect_invalidates_generation_and_reconnects_with_fresh_dump():
             assert health['reconnects'] == 1
             assert health['gaps'] == 1
             assert second.sent[0]['initial_dump'] is True
+        finally:
+            await stream.stop()
+    asyncio.run(scenario())
+
+
+def test_initial_connect_reset_is_startup_retry_not_session_reconnect():
+    async def scenario():
+        cache = cache_mod.BookCache()
+        ws = FakeWebSocket([_book(TOKEN_A)], stay_open=True)
+        attempts = {'n': 0}
+
+        @asynccontextmanager
+        async def connect_then_succeed(uri, *, proxy, **kwargs):
+            attempts['n'] += 1
+            if attempts['n'] == 1:
+                raise ConnectionResetError('cold route reset')
+            yield ws
+
+        stream = stream_mod.ClobMarketCacheStream(
+            cache, [[TOKEN_A]], connect_fn=connect_then_succeed,
+            proxy='http://proxy', ready_timeout=1.0, ready_poll=0.01,
+            reconnect_backoff=0.0)
+        await stream.start()
+        try:
+            health = stream.health()
+            assert attempts['n'] == 2
+            assert cache.snapshot(TOKEN_A)['ready'] is True
+            assert health['reconnects'] == 0
+            assert health['gaps'] == 0
+            assert any(row.get('kind') == 'connection'
+                       for row in health['errors'])
         finally:
             await stream.stop()
     asyncio.run(scenario())
@@ -694,6 +771,14 @@ def test_quiet_shard_survives_beyond_legacy_twelve_second_deadline():
     asyncio.run(scenario())
 
 
+def test_heartbeat_timeout_defaults_to_180_seconds():
+    cache = cache_mod.BookCache()
+    stream = stream_mod.ClobMarketCacheStream(
+        cache, [[TOKEN_A]], connect_fn=lambda *a, **k: None)
+    assert stream.heartbeat_interval == 10.0
+    assert stream.heartbeat_timeout == 180.0
+
+
 def test_legacy_heartbeat_timeout_still_closes_after_explicit_grace():
     async def scenario():
         cache = cache_mod.BookCache()
@@ -719,6 +804,40 @@ def test_legacy_heartbeat_timeout_still_closes_after_explicit_grace():
                     break
                 await asyncio.sleep(0.01)
             assert stream.health()['gaps'] >= 1
+        finally:
+            await stream.stop()
+    asyncio.run(scenario())
+
+
+def test_heartbeat_timeout_starts_from_last_successful_ping():
+    async def scenario():
+        cache = cache_mod.BookCache()
+
+        class DataSocket(FakeWebSocket):
+            async def send(self, raw):
+                # Simulate a live shard that emits data but withholds PONG.
+                self.sent.append(raw)
+
+            async def __anext__(self):
+                await asyncio.sleep(0.01)
+                return json.dumps(_book(TOKEN_A, ts=1_700_000_000_000))
+
+        ws = DataSocket([_book(TOKEN_A)], stay_open=True)
+        stream = stream_mod.ClobMarketCacheStream(
+            cache, [[TOKEN_A]], connect_fn=_connector([ws]),
+            proxy='http://proxy', ready_timeout=1.0, ready_poll=0.01,
+            reconnect_backoff=0.0, heartbeat_interval=0.05,
+            heartbeat_timeout=0.12)
+        await stream.start()
+        try:
+            await asyncio.sleep(0.35)
+            health = stream.health()
+            assert health['heartbeats_sent'] >= 2
+            assert health['gaps'] == 0
+            assert not any(row.get('kind') == 'heartbeat'
+                           for row in health['errors'])
+            assert health['shards'][0]['last_ping_sent_ts'] is not None
+            assert health['shards'][0]['last_data_ts'] is not None
         finally:
             await stream.stop()
     asyncio.run(scenario())
@@ -805,11 +924,31 @@ def test_startup_readiness_timeout_is_not_retained_after_tokens_become_ready():
             stream._record_error(0, 'startup', 'initial books incomplete')
             await task
             stream._clear_resolved_startup_errors()
+            health = stream.health()
             assert not any(row.get('error') == 'initial books incomplete'
-                           for row in stream.health()['errors'])
+                           for row in health['errors'])
+            assert health['shards'][0]['errors'] == 0
+            assert health['shards'][0]['startup_errors'] == 0
         finally:
             await stream.stop()
     asyncio.run(scenario())
+
+
+def test_resolved_startup_clear_does_not_hide_transport_errors():
+    cache = cache_mod.BookCache()
+    stream = stream_mod.ClobMarketCacheStream(
+        cache, [[TOKEN_A]], connect_fn=lambda *a, **k: None)
+    stream._running = True
+    cache.register_tokens([TOKEN_A], shard=0, generation=1)
+    cache.apply_book(_book(TOKEN_A), shard=0, generation=1,
+                     received_ts=1.0)
+    stream._record_error(0, 'startup', 'initial books incomplete')
+    stream._record_error(0, 'connection', 'transport reset')
+    stream._clear_resolved_startup_errors()
+    health = stream.health()
+    assert health['shards'][0]['startup_errors'] == 0
+    assert health['shards'][0]['errors'] == 1
+    assert any(row.get('kind') == 'connection' for row in health['errors'])
 
 
 def test_empty_connection_error_still_records_exception_type():

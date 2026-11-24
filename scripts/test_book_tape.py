@@ -34,3 +34,22 @@ def test_resolve_empty_path_tracks_custom_books_file():
     assert book_tape.resolve_empty_path(
         '/tmp/custom/books.jsonl', '/tmp/explicit.jsonl') == '/tmp/explicit.jsonl'
     assert book_tape.resolve_empty_path('/tmp/custom/books.jsonl', '') == ''
+
+
+def test_required_main_tape_must_exist(tmp_path):
+    import pytest
+    with pytest.raises(FileNotFoundError, match='book tape'):
+        list(book_tape.iter_rows(
+            str(tmp_path / 'missing.jsonl'), require_exists=True))
+
+
+def test_iter_rows_orders_same_second_rows_by_observed_milliseconds(tmp_path):
+    main = tmp_path / 'books.jsonl'
+    side = tmp_path / 'books_empty.jsonl'
+    main.write_text(json.dumps(dict(
+        cond='c1', ts=100, observed_ts_ms=100900, yes_bid=0.5)) + '\n')
+    side.write_text(json.dumps(dict(
+        cond='c1', ts=100, empty=True)) + '\n')
+    rows = [row for _path, _lineno, row in book_tape.iter_rows(str(main))]
+    assert rows[0].get('empty') is True
+    assert rows[1]['observed_ts_ms'] == 100900

@@ -360,24 +360,26 @@ def test_replay_counts_only_adjacent_timestamp_regressions_not_watermark_distanc
     """A causal stream with one out-of-order batch must not count every later row."""
     r = replay.L2Replay()
     r.process(_book(ts='1700000000000'))
-    r.process(_delta(ts='1699999999000', size='3', received_ts=1001.0))
+    r.process(_delta(ts='1700000001000', size='3', received_ts=1001.0))
+    r.process(_delta(ts='1700000000900', size='4', received_ts=1002.0))
     # A newer row resumes the stream; the prior low server timestamp must not
     # make this new row a regression relative to the historical maximum.
-    r.process(_delta(ts='1700000000500', size='4', received_ts=1002.0))
+    r.process(_delta(ts='1700000001500', size='5', received_ts=1003.0))
     assert r.summary()['server_time_regressions'] == 1
 
 
-def test_replay_stale_delta_is_skipped_even_for_small_server_timestamp_regressions():
-    """A delta older than the snapshot is stale, regardless of regression size."""
+def test_replay_delta_older_than_snapshot_is_superseded():
+    """A delta covered by the full-book timestamp cannot advance that book."""
     r = replay.L2Replay()
     r.process(_book())
     change = _delta(ts='1699999999998', size='9', received_ts=1001.0)
-    assert r.process(change) is False
+    assert r.process(change) is True
     assert r.snapshot('tok')['asks'][0]['size'] == '12'
-    assert r.summary()['server_time_regressions'] == 1
+    assert r.summary()['server_time_regressions'] == 0
+    assert r.summary()['superseded_deltas'] == 1
 
 
-def test_replay_preserves_last_applied_server_time_when_stale_delta_is_skipped():
+def test_replay_superseded_delta_advances_receive_not_server_watermark():
     r = replay.L2Replay()
     r.process(_book(ts='1700000000000'))
     r.process(_delta(ts='1699999999998', size='9', received_ts=1001.0))
@@ -385,8 +387,9 @@ def test_replay_preserves_last_applied_server_time_when_stale_delta_is_skipped()
     snap = r.snapshot('tok')
     assert snap['last_update_ts_ms'] == 1_700_000_000_000
     assert snap['last_applied_server_ts_ms'] == 1_700_000_000_000
-    assert snap['last_received_ts'] == 1000.0
+    assert snap['last_received_ts'] == 1001.0
     assert snap['asks'][0]['size'] == '12'
+    assert r.summary()['superseded_deltas'] == 1
 
 
 def test_replay_verifies_manifest_and_reports_missing_expected_tokens(tmp_path):
@@ -419,6 +422,31 @@ def test_replay_verifies_manifest_and_reports_missing_expected_tokens(tmp_path):
     assert last['ready_tokens'] == 1
     assert last['missing_ready_tokens'] == 1
     assert last['missing_ready_sample'] == ['other']
+
+
+def test_replay_falls_back_to_content_addressed_manifest_copy(tmp_path):
+    manifest_path, digest, manifest = _pair_manifest(tmp_path, session='s1')
+    payload = manifest_path.read_bytes()
+    stored = (tmp_path / 'session_manifests' / 'manifests' /
+              f'{digest}.json')
+    stored.parent.mkdir(parents=True, exist_ok=True)
+    stored.write_bytes(payload)
+    manifest_path.unlink()
+
+    r = replay.L2Replay()
+    r.manifest_root = tmp_path
+    r.process({
+        'schema': 'poly_weather.clob_l2_session_boundary_v1',
+        'boundary': 'start', 'session_id': 's1', 'received_ts': 900.0,
+        'registered_tokens': manifest['token_count'],
+        'shard_count': manifest['shard_count'],
+        'manifest_path': str(manifest_path.relative_to(tmp_path)),
+        'manifest_sha256': digest,
+    })
+
+    block = r.summary()['manifest']
+    assert block['verified_sessions'] == 1
+    assert block['invalid_sessions'] == 0
 
 
 def test_replay_reports_stale_universe_manifest_incomplete(tmp_path):
@@ -565,7 +593,8 @@ def test_replay_keeps_session_complete_after_stale_snapshot_overlap(tmp_path):
         'manifest_sha256': digest,
     })
     r.process(_book('tok', ts='1700000000000'))
-    r.process(_delta('tok', ts='1699999900000', size='9', received_ts=1001.0))
+    r.process(_delta('tok', ts='1700000100000', size='8', received_ts=1001.0))
+    r.process(_delta('tok', ts='1700000000500', size='9', received_ts=1002.0))
     r.process({
         'schema': 'poly_weather.clob_l2_session_boundary_v1',
         'boundary': 'stop', 'session_id': 's1', 'received_ts': 1002.0,
@@ -577,7 +606,7 @@ def test_replay_keeps_session_complete_after_stale_snapshot_overlap(tmp_path):
         'universe_fresh': True,
         'health': {'gaps': 0, 'reconnects': 0, 'errors': [],
                    'parse_errors': 0, 'cache_rejections': 0,
-                   'persistence_errors': 0},
+                   'persistence_errors': 0, 'stale_cache_skips': 0},
         'cache_stats': {'buffer_drops': 0, 'stale_changes': 1,
                         'server_time_regressions': 1},
     })
@@ -606,15 +635,68 @@ def test_regressed_book_is_stale_skip_and_preserves_newer_book():
     assert r.summary()['server_time_regressions'] == 1
 
 
+def test_replay_reconciles_late_book_against_newer_delta_chain():
+    r = replay.L2Replay()
+    assert r.process(_book(ts='1700000000000', ask_size='7')) is True
+    assert r.process(_delta(
+        ts='1700000000010', size='8', received_ts=1001.0)) is True
+
+    late = _book(
+        ts='1700000000005', ask_size='7', hash_value='c' * 40)
+    late['received_ts'] = 1002.0
+
+    assert r.process(late) is True
+    snap = r.snapshot('tok')
+    assert snap['asks'] == [{'price': '0.45', 'size': '8'}]
+    assert r.summary()['server_time_regressions'] == 0
+    assert r.summary()['reconciled_stale_snapshots'] == 1
+
+
+def test_replay_ignores_delta_superseded_by_newer_full_book():
+    r = replay.L2Replay()
+    assert r.process(_book(
+        ts='1700000000010', ask_size='7', hash_value='c' * 40)) is True
+
+    late = _delta(
+        ts='1700000000000', size='999', received_ts=1001.0)
+    assert r.process(late) is True
+
+    snap = r.snapshot('tok')
+    assert snap['asks'] == [{'price': '0.45', 'size': '7'}]
+    assert r.summary()['server_time_regressions'] == 0
+    assert r.summary()['superseded_deltas'] == 1
+
+
+def test_replay_keeps_unproven_late_book_as_server_regression():
+    r = replay.L2Replay()
+    assert r.process(_book(ts='1700000000000', ask_size='7')) is True
+    assert r.process(_delta(
+        ts='1700000000010', size='8', received_ts=1001.0)) is True
+
+    late = _book(
+        ts='1700000000005', bid='0.30', ask_size='7',
+        hash_value='c' * 40)
+    late['received_ts'] = 1002.0
+
+    assert r.process(late) is False
+    snap = r.snapshot('tok')
+    assert snap['bids'] == [{'price': '0.4', 'size': '10'}]
+    assert snap['asks'] == [{'price': '0.45', 'size': '8'}]
+    assert r.summary()['server_time_regressions'] == 1
+    assert r.summary()['reconciled_stale_snapshots'] == 0
+
+
 def test_small_regressed_delta_is_stale_skip():
     """A delta older than the current snapshot cannot rewind depth."""
     r = replay.L2Replay()
-    r.process(_book(ts='1700000001000'))
+    r.process(_book(ts='1700000000000'))
+    r.process(_delta(
+        ts='1700000001000', size='8', received_ts=1000.5))
     assert r.process(_delta(
         ts='1700000000900', size='3', received_ts=1001.0)) is False
 
     snap = r.snapshot('tok')
-    assert snap['asks'] == [{'price': '0.45', 'size': '12'}]
+    assert snap['asks'] == [{'price': '0.45', 'size': '8'}]
     assert snap['last_update_ts_ms'] == 1_700_000_001_000
     assert snap['last_applied_server_ts_ms'] == 1_700_000_001_000
     assert r.summary()['server_time_regressions'] == 1
@@ -647,7 +729,7 @@ def test_replay_session_state_is_not_contaminated_by_prior_snapshot(tmp_path):
         'universe_fresh': True,
         'health': {'gaps': 0, 'reconnects': 0, 'errors': [],
                    'parse_errors': 0, 'cache_rejections': 0,
-                   'persistence_errors': 0},
+                   'persistence_errors': 0, 'stale_cache_skips': 0},
         'cache_stats': {'buffer_drops': 0, 'stale_changes': 0,
                         'server_time_regressions': 0},
     }
@@ -780,18 +862,103 @@ def test_replay_accepts_clean_closed_session(tmp_path):
         'universe_fresh': True,
         'health': {'gaps': 0, 'reconnects': 0, 'errors': [],
                    'parse_errors': 0, 'cache_rejections': 0,
-                   'persistence_errors': 0},
+                   'persistence_errors': 0, 'stale_cache_skips': 0},
         'cache_stats': {'buffer_drops': 0, 'stale_changes': 0,
                         'server_time_regressions': 0},
+        'session_clean': True,
     })
 
     block = r.summary()['manifest']
     last = block['last_session']
     assert last['session_complete'] is True
     assert last['boundary_gap_evidence'] is False
+    assert last['session_clean'] is True
     assert block['complete_sessions'] == 1
+    assert block['clean_sessions'] == 1
     assert block['coverage_complete'] is True
 
+
+def test_replay_rejects_market_event_after_stop_from_clean_gate(tmp_path):
+    manifest_path, digest, manifest = _manifest(tmp_path)
+    r = replay.L2Replay()
+    r.manifest_root = tmp_path
+    r.process({
+        'schema': 'poly_weather.clob_l2_session_boundary_v1',
+        'boundary': 'start', 'session_id': 's1', 'received_ts': 900.0,
+        'registered_tokens': manifest['token_count'],
+        'shard_count': manifest['shard_count'],
+        'universe_fresh': True,
+        'manifest_path': str(manifest_path.relative_to(tmp_path)),
+        'manifest_sha256': digest,
+    })
+    r.process(_book('tok'))
+    r.process(_book('other'))
+    r.process({
+        'schema': 'poly_weather.clob_l2_session_boundary_v1',
+        'boundary': 'stop', 'session_id': 's1', 'received_ts': 1004.0,
+        'session_complete': True,
+        'session_clean': True,
+        'registered_tokens': 2,
+        'ready_tokens': 2,
+        'missing_token_count': 0,
+        'missing_tokens_sample': [],
+        'universe_fresh': True,
+        'health': {'gaps': 0, 'reconnects': 0, 'errors': [],
+                   'parse_errors': 0, 'cache_rejections': 0,
+                   'persistence_errors': 0, 'stale_cache_skips': 0},
+        'cache_stats': {'buffer_drops': 0, 'stale_changes': 0,
+                        'server_time_regressions': 0},
+    })
+    assert r.process(_delta(received_ts=1005.0)) is False
+
+    block = r.summary()['manifest']
+    last = block['last_session']
+    assert last['events_after_session_stop'] == 1
+    assert last['session_complete'] is False
+    assert last['session_clean'] is False
+    assert block['clean_sessions'] == 0
+    assert block['coverage_complete'] is False
+
+
+
+def test_replay_native_nonclean_boundary_is_not_strict_clean(tmp_path):
+    """A complete token-coverage session must not become clean by inference."""
+    manifest_path, digest, manifest = _manifest(tmp_path)
+    r = replay.L2Replay()
+    r.manifest_root = tmp_path
+    r.process({
+        'schema': 'poly_weather.clob_l2_session_boundary_v1',
+        'boundary': 'start', 'session_id': 's1', 'received_ts': 900.0,
+        'registered_tokens': manifest['token_count'],
+        'shard_count': manifest['shard_count'],
+        'universe_fresh': True,
+        'manifest_path': str(manifest_path.relative_to(tmp_path)),
+        'manifest_sha256': digest,
+    })
+    r.process(_book('tok'))
+    r.process(_book('other'))
+    r.process({
+        'schema': 'poly_weather.clob_l2_session_boundary_v1',
+        'boundary': 'stop', 'session_id': 's1', 'received_ts': 1004.0,
+        'session_complete': True,
+        'session_clean': False,
+        'registered_tokens': 2,
+        'ready_tokens': 2,
+        'missing_token_count': 0,
+        'missing_tokens_sample': [],
+        'universe_fresh': True,
+        'health': {'gaps': 0, 'reconnects': 0, 'errors': [],
+                   'parse_errors': 0, 'cache_rejections': 0,
+                   'persistence_errors': 0, 'stale_cache_skips': 0},
+        'cache_stats': {'buffer_drops': 0, 'stale_changes': 1,
+                        'server_time_regressions': 0},
+    })
+
+    block = r.summary()['manifest']
+    assert block['coverage_complete'] is True
+    assert block['complete_sessions'] == 1
+    assert block['clean_sessions'] == 0
+    assert block['last_session']['session_clean'] is False
 
 
 def test_replay_small_regression_is_not_completeness_failure(tmp_path):
@@ -807,7 +974,8 @@ def test_replay_small_regression_is_not_completeness_failure(tmp_path):
         'manifest_path': str(manifest_path.relative_to(tmp_path)),
         'manifest_sha256': digest,
     })
-    r.process(_book('tok', ts='1700000001000'))
+    r.process(_book('tok', ts='1700000000000'))
+    r.process(_delta('tok', ts='1700000001100', size='8', received_ts=1000.5))
     r.process(_delta('tok', ts='1700000000900', size='9', received_ts=1001.0))
     r.process({
         'schema': 'poly_weather.clob_l2_session_boundary_v1',
@@ -820,7 +988,7 @@ def test_replay_small_regression_is_not_completeness_failure(tmp_path):
         'universe_fresh': True,
         'health': {'gaps': 0, 'reconnects': 0, 'errors': [],
                    'parse_errors': 0, 'cache_rejections': 0,
-                   'persistence_errors': 0},
+                   'persistence_errors': 0, 'stale_cache_skips': 0},
         'cache_stats': {'buffer_drops': 0, 'stale_changes': 0,
                         'server_time_regressions': 1},
     })
@@ -857,7 +1025,7 @@ def test_replay_treats_boundary_server_regressions_as_audit_only(tmp_path):
         'universe_fresh': True,
         'health': {'gaps': 0, 'reconnects': 0, 'errors': [],
                    'parse_errors': 0, 'cache_rejections': 0,
-                   'persistence_errors': 0},
+                   'persistence_errors': 0, 'stale_cache_skips': 0},
         'cache_stats': {'buffer_drops': 0, 'stale_changes': 0,
                         'server_time_regressions': 26},
     })
@@ -1114,10 +1282,10 @@ def test_replay_and_live_cache_agree_on_adjacent_regression_count():
 def test_replay_counts_each_token_adjacent_regression_once():
     r = replay.L2Replay()
     r.process(_book('tok', ts='1700000000000'))
-    r.process(_delta('tok', ts='1699999999000', size='3', received_ts=1001.0))
-    r.process(_delta('tok', ts='1699999999999', size='4', received_ts=1002.0))
-    r.process(_delta('tok', ts='1699999999998', size='5', received_ts=1003.0))
-    assert r.summary()['server_time_regressions'] == 3
+    r.process(_delta('tok', ts='1700000000500', size='3', received_ts=1001.0))
+    r.process(_delta('tok', ts='1700000000499', size='4', received_ts=1002.0))
+    r.process(_delta('tok', ts='1700000000498', size='5', received_ts=1003.0))
+    assert r.summary()['server_time_regressions'] == 2
 
 
 def test_token_local_adjacent_regression_count_is_stable_across_interleaving():
@@ -1129,8 +1297,22 @@ def test_token_local_adjacent_regression_count_is_stable_across_interleaving():
     r.process(_delta('tok', ts='1700000000500', received_ts=1001.0))
     r.process(_delta('other', ts='1700000000400', received_ts=1002.0))
     r.process(_delta('tok', ts='1700000000600', received_ts=1003.0))
-    r.process(_delta('other', ts='1700000000300', received_ts=1004.0))
+    # The stale event must propose a different aggregate size; an exact
+    # retransmission is an idempotent no-op and is tested separately.
+    r.process(_delta('other', ts='1700000000300', size='9', received_ts=1004.0))
     assert r.summary()['server_time_regressions'] == 1
+
+
+def test_replay_idempotent_stale_delta_is_not_an_anomaly():
+    r = replay.L2Replay()
+    r.process(_book('tok', ts='1700000000000', ask='0.45', ask_size='12'))
+    r.process(_delta('tok', ts='1700000000200', price='0.45', size='8',
+                     received_ts=1001.0))
+    # The delayed retransmission repeats the already-current aggregate.
+    r.process(_delta('tok', ts='1700000000100', price='0.45', size='8',
+                     received_ts=1002.0))
+    assert r.summary()['server_time_regressions'] == 0
+    assert r.snapshot('tok')['asks'] == [{'price': '0.45', 'size': '8'}]
 
 
 
@@ -1138,16 +1320,18 @@ def test_multi_token_price_change_does_not_multiply_regression_count():
     r = replay.L2Replay()
     r.process(_book('tok', ts='1700000000000'))
     r.process(_book('other', ts='1700000000000'))
+    r.process(_delta('tok', ts='1700000000500', size='8', received_ts=1000.5))
+    r.process(_delta('other', ts='1700000000500', size='8', received_ts=1000.6))
     # Both tokens regress once in one event; the count is per token update,
     # not per price-change row inside the token update.
     event = {
         'event': {
             'event_type': 'price_change',
-            'timestamp': '1699999999000',
+            'timestamp': '1700000000300',
             'price_changes': [
-                {'asset_id': 'tok', 'price': '0.45', 'size': '8', 'side': 'SELL'},
-                {'asset_id': 'tok', 'price': '0.46', 'size': '9', 'side': 'SELL'},
-                {'asset_id': 'other', 'price': '0.45', 'size': '8', 'side': 'SELL'},
+                {'asset_id': 'tok', 'price': '0.45', 'size': '10', 'side': 'SELL'},
+                {'asset_id': 'tok', 'price': '0.46', 'size': '11', 'side': 'SELL'},
+                {'asset_id': 'other', 'price': '0.45', 'size': '12', 'side': 'SELL'},
             ],
         },
         'shard': 0, 'generation': 1, 'received_ts': 1001.0,
@@ -1233,12 +1417,13 @@ def test_replay_rejects_large_regressed_book_without_overwriting_depth():
 
 def test_replay_rejects_large_regressed_delta_without_overwriting_depth():
     r = replay.L2Replay()
-    r.process(_book(ts='1700000100000'))
+    r.process(_book(ts='1700000000000'))
+    r.process(_delta(ts='1700000100000', size='5', received_ts=1000.5))
     assert r.process(_delta(
-        ts='1699999900000', size='999', received_ts=1001.0)) is False
+        ts='1700000000500', size='999', received_ts=1001.0)) is False
     snap = r.snapshot('tok')
     assert snap['ready'] is True
-    assert snap['asks'] == [{'price': '0.45', 'size': '12'}]
+    assert snap['asks'] == [{'price': '0.45', 'size': '5'}]
     summary = r.summary()
     assert summary['server_time_regressions'] == 1
     assert summary['large_server_time_regressions'] == 1
@@ -1273,8 +1458,9 @@ def test_replay_and_live_cache_agree_on_large_regression_rejection():
     cache.register_tokens(['tok'], shard=0, generation=1)
     r = replay.L2Replay()
     rows = [
-        _book(ts='1700000100000'),
-        _delta(ts='1699999900000', size='999', received_ts=1001.0),
+        _book(ts='1700000000000'),
+        _delta(ts='1700000100000', size='5', received_ts=1000.5),
+        _delta(ts='1700000000500', size='999', received_ts=1001.0),
     ]
     for row in rows:
         r.process(row)
@@ -1310,7 +1496,8 @@ def test_replay_keeps_latest_book_after_stale_snapshot_and_applies_fresh_one():
 
 def test_replay_small_regression_does_not_require_repair():
     r = replay.L2Replay()
-    r.process(_book(ts='1700000001000'))
+    r.process(_book(ts='1700000000000'))
+    r.process(_delta(ts='1700000001000', size='8', received_ts=1000.5))
     r.process(_delta(ts='1700000000900', size='3', received_ts=1001.0))
     summary = r.summary()
     assert summary['server_time_regressions'] == 1
@@ -1375,14 +1562,15 @@ def test_replay_stale_delta_after_newer_book_does_not_invalidate():
     r = replay.L2Replay()
     r.process(_book(ts='1700000100000'))
     assert r.process(_delta(
-        ts='1699999900000', size='999', received_ts=1001.0)) is False
+        ts='1699999900000', size='999', received_ts=1001.0)) is True
     snap = r.snapshot('tok')
     assert snap['ready'] is True
     assert snap['asks'][0]['size'] == '12'
     summary = r.summary()
-    assert summary['large_server_time_regressions'] == 1
-    assert summary['rejected_large_server_updates'] == 1
+    assert summary['large_server_time_regressions'] == 0
+    assert summary['rejected_large_server_updates'] == 0
     assert summary['repair_required_tokens'] == 0
+    assert summary['superseded_deltas'] == 1
 
 
 def test_replay_stale_book_after_newer_book_does_not_invalidate():

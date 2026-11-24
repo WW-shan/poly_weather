@@ -117,6 +117,25 @@ def test_session_manifests_content_address_repeated_universe(tmp_path):
         (tmp_path / token_ref['path']).read_bytes()).hexdigest()
 
 
+def test_session_manifest_is_also_stored_by_digest(tmp_path):
+    tokens = ['token-a']
+    shards = [tokens]
+    result = l2.write_session_manifest(
+        tmp_path, session_id='session-a', tokens=tokens, shards=shards,
+        max_assets_per_shard=100, created_at=1000.0)
+
+    top_level = tmp_path / result['path']
+    by_digest = (
+        tmp_path / 'session_manifests' / 'manifests' /
+        f"{result['sha256']}.json")
+
+    assert by_digest.read_bytes() == top_level.read_bytes()
+    top_level.unlink()
+    assert by_digest.read_bytes() == json.dumps(
+        json.loads(by_digest.read_text()), sort_keys=True,
+        separators=(',', ':'), allow_nan=False).encode() + b'\n'
+
+
 def test_session_manifest_v3_persists_exact_pair_shard_membership(tmp_path):
     markets = [
         {'conditionId': 'c-a', 'yes': 'a-yes', 'no': 'a-no'},
@@ -159,7 +178,7 @@ def test_session_manifest_marks_stale_universe(tmp_path):
     assert manifest['universe_fresh'] is False
 
 
-def test_jsonl_event_sink_rotates_at_midnight_within_one_session(tmp_path):
+def test_jsonl_event_sink_keeps_one_session_file_across_midnight(tmp_path):
     clock = {'value': 1795112000.0}
     sink = l2.JsonlEventSink(tmp_path, clock=lambda: clock['value'],
                              fsync_every=10_000)
@@ -170,12 +189,10 @@ def test_jsonl_event_sink_rotates_at_midnight_within_one_session(tmp_path):
     sink.close()
 
     files = sorted(tmp_path.glob('events_*.jsonl'))
-    assert len(files) == 2
-    assert all('session-a' in path.name for path in files)
-    for path in files:
-        rows = [json.loads(line) for line in path.read_text().splitlines()]
-        assert len(rows) == 1
-        assert rows[0]['written_ts'] in (1795112000.0, 1795198400.0)
+    assert len(files) == 1
+    rows = [json.loads(line) for line in files[0].read_text().splitlines()]
+    assert len(rows) == 2
+    assert [row['written_ts'] for row in rows] == [1795112000.0, 1795198400.0]
     assert sink.events == 2
 
 
@@ -199,6 +216,28 @@ def test_jsonl_event_sink_never_mixes_sessions_in_one_file(tmp_path):
         by_session[rows[0]['session_id']] = path.name
     assert set(by_session) == {'session-a', 'session-b'}
     assert by_session['session-a'] != by_session['session-b']
+
+
+def test_status_tape_fields_separate_session_and_process_history():
+    class Sink:
+        events = 17
+        files = {
+            'events_20261124_old-session.jsonl',
+            'events_20261124_current-session.jsonl',
+        }
+
+    fields = l2._status_tape_fields(
+        Sink(), session_id='current-session', session_start_events=10)
+
+    assert fields == {
+        'events_written': 7,
+        'files': ['events_20261124_current-session.jsonl'],
+        'process_events_written': 17,
+        'process_files': [
+            'events_20261124_current-session.jsonl',
+            'events_20261124_old-session.jsonl',
+        ],
+    }
 
 
 def test_confirmed_empty_books_are_separate_from_missing_live_books():
@@ -405,6 +444,92 @@ def test_rest_full_book_bootstraps_cache_and_applies_buffered_delta(tmp_path):
     assert invalidated['proof'] is None
 
 
+def test_rest_stale_snapshot_keeps_newer_ws_book_without_fatal_rejection(tmp_path):
+    cache = l2.BookCache()
+    cache.register_tokens(['a'], shard=0, generation=1)
+    cache.apply_book({
+        'asset_id': 'a',
+        'market': '0x' + 'ab' * 32,
+        'timestamp': '1700000002000',
+        'hash': 'd' * 40,
+        'tick_size': '0.01',
+        'min_order_size': '5',
+        'bids': [{'price': '0.40', 'size': '9'}],
+        'asks': [{'price': '0.51', 'size': '7'}],
+    }, shard=0, generation=1, received_ts=1000.0)
+    sink = l2.JsonlEventSink(tmp_path, clock=lambda: 1795112000.0)
+    stale_rest = {
+        'asset_id': 'a',
+        'market': '0x' + 'ab' * 32,
+        'timestamp': '1700000000000',
+        'hash': 'c' * 40,
+        'tick_size': '0.01',
+        'min_order_size': '5',
+        'bids': [{'price': '0.39', 'size': '1'}],
+        'asks': [{'price': '0.52', 'size': '1'}],
+    }
+
+    counts = l2.apply_rest_books(
+        cache, {'a': 0}, {'a': stale_rest}, sink, now=1001.0,
+        tick_by_token={'a': 0.001}, session_id='session-a')
+
+    snap = cache.snapshot('a')
+    assert counts == {'full_books': 0, 'empty_books': 0, 'stale_books': 1}
+    assert snap['ready'] is True
+    assert snap['book_timestamp_ms'] == 1700000002000
+    assert snap['bids'] == [{'price': '0.4', 'size': '9'}]
+    assert snap['asks'] == [{'price': '0.51', 'size': '7'}]
+    assert cache.stats()['stale_changes'] == 0
+    assert not list(tmp_path.glob('events_*.jsonl'))
+    sink.close()
+
+
+def test_rest_snapshot_older_than_applied_delta_is_skipped_before_cache_anomaly(
+        tmp_path):
+    cache = l2.BookCache()
+    cache.register_tokens(['a'], shard=0, generation=1)
+    cache.apply_book({
+        'asset_id': 'a',
+        'market': '0x' + 'ab' * 32,
+        'timestamp': '1700000001000',
+        'hash': 'd' * 40,
+        'tick_size': '0.01',
+        'min_order_size': '5',
+        'bids': [{'price': '0.40', 'size': '9'}],
+        'asks': [{'price': '0.50', 'size': '7'}],
+    }, shard=0, generation=1, received_ts=10.0)
+    cache.apply_price_change({
+        'timestamp': '1700000002000',
+        'price_changes': [{
+            'asset_id': 'a', 'price': '0.50', 'size': '9', 'side': 'SELL',
+        }],
+    }, shard=0, generation=1, received_ts=11.0)
+    sink = l2.JsonlEventSink(tmp_path, clock=lambda: 1795112000.0)
+    stale_rest = {
+        'asset_id': 'a',
+        'market': '0x' + 'ab' * 32,
+        'timestamp': '1700000001500',
+        'hash': 'c' * 40,
+        'tick_size': '0.01',
+        'min_order_size': '5',
+        'bids': [{'price': '0.39', 'size': '1'}],
+        'asks': [{'price': '0.51', 'size': '1'}],
+    }
+
+    counts = l2.apply_rest_books(
+        cache, {'a': 0}, {'a': stale_rest}, sink, now=12.0,
+        tick_by_token={'a': 0.001}, session_id='session-a')
+
+    snap = cache.snapshot('a')
+    assert counts == {'full_books': 0, 'empty_books': 0, 'stale_books': 1}
+    assert snap['ready'] is True
+    assert snap['asks'] == [{'price': '0.5', 'size': '9'}]
+    assert cache.stats()['stale_changes'] == 0
+    assert cache.stats()['server_time_regressions'] == 0
+    assert not list(tmp_path.glob('events_*.jsonl'))
+    sink.close()
+
+
 def test_cli_uses_pm_proxy_by_default(monkeypatch):
     monkeypatch.setenv('PM_PROXY', 'socks5h://127.0.0.1:10808')
     args = l2.parse_args([])
@@ -520,6 +645,13 @@ def test_run_period_writes_explicit_start_and_stop_boundaries(tmp_path, monkeypa
     assert status.get('error') is None
     assert status['cache_stats']['buffer_pending_total'] == 0
     assert status['cache_stats']['max_buffered_events_total'] == 100_000
+    assert status['stream_config'] == {
+        'heartbeat_interval': None,
+        'heartbeat_timeout': None,
+        'connect_timeout': None,
+        'max_concurrent_connects': None,
+    }
+    assert status['shard_health'] == []
 
 
 def test_run_period_uses_pair_preserving_shards(tmp_path, monkeypatch):
@@ -1400,6 +1532,192 @@ def test_run_period_cache_rejection_fails_session_and_preserves_reason(
         'unregistered_or_stale_generation': 1}
 
 
+def test_run_period_bounds_cleanup_when_terminal_stop_hangs(tmp_path, monkeypatch):
+    import asyncio
+
+    monkeypatch.setattr(
+        l2, 'TERMINAL_CLEANUP_TIMEOUT_SECONDS', 0.05, raising=False)
+
+    class HangingStopStream:
+        def __init__(self, cache, shards, **kwargs):
+            self.cache = cache
+            self.shards = shards
+
+        def health(self):
+            return {
+                'shards': [{'connected': True}], 'ready_tokens': 1,
+                'gaps': 0, 'reconnects': 0, 'parse_errors': 0,
+                'heartbeats_sent': 1, 'pongs_received': 1,
+                'cache_rejections': 0, 'cache_rejection_reasons': {},
+                'stale_cache_skips': 0, 'stale_cache_skip_reasons': {},
+                'persistence_errors': 0, 'errors': [],
+                'event_types': {'book': 1},
+            }
+
+        async def start(self, wait_for_ready=True):
+            self.cache.register_tokens(self.shards[0], shard=0, generation=1)
+            self.cache.apply_book({
+                'asset_id': 'token', 'timestamp': '1700000002000',
+                'bids': [{'price': '0.4', 'size': '1'}],
+                'asks': [{'price': '0.5', 'size': '1'}],
+                'tick_size': '0.01',
+            }, shard=0, generation=1, received_ts=1000.0)
+            raise RuntimeError('terminal after session')
+
+        async def stop(self):
+            await asyncio.Event().wait()
+
+    monkeypatch.setattr(l2, 'ClobMarketCacheStream', HangingStopStream)
+    universe_raw = json.dumps([
+        {'conditionId': 'a', 'yes': 'token', 'accepting': True},
+    ], sort_keys=True).encode()
+    sink = l2.JsonlEventSink(tmp_path, clock=lambda: 1795112000.0)
+    with pytest.raises(RuntimeError, match='terminal after session'):
+        asyncio.run(asyncio.wait_for(l2.run_period(
+            ['token'], sink=sink, status_path=tmp_path / 'status.json',
+            period_seconds=0.01, max_assets_per_shard=10, ready_timeout=1.0,
+            fee_schedules={'token': FEE}, universe_raw=universe_raw,
+            universe_metadata={'exists': True,
+                               'mtime_epoch': time.time() - 1.0}), timeout=0.5))
+    sink.close()
+
+
+def test_run_period_does_not_persist_market_events_after_stop_boundary(
+        tmp_path, monkeypatch):
+    import asyncio
+
+    class LateEventStream:
+        def __init__(self, cache, shards, **kwargs):
+            self.cache = cache
+            self.shards = shards
+            self.event_sink = kwargs['event_sink']
+
+        def health(self):
+            return {
+                'shards': [{'connected': True}], 'ready_tokens': 1,
+                'gaps': 0, 'reconnects': 0, 'parse_errors': 0,
+                'heartbeats_sent': 1, 'pongs_received': 1,
+                'cache_rejections': 0, 'cache_rejection_reasons': {},
+                'stale_cache_skips': 0, 'stale_cache_skip_reasons': {},
+                'persistence_errors': 0, 'errors': [],
+                'event_types': {'book': 1},
+            }
+
+        async def start(self, wait_for_ready=True):
+            self.cache.register_tokens(self.shards[0], shard=0, generation=1)
+            self.cache.apply_book({
+                'asset_id': 'token', 'timestamp': '1700000002000',
+                'bids': [{'price': '0.4', 'size': '1'}],
+                'asks': [{'price': '0.5', 'size': '1'}],
+                'tick_size': '0.01',
+            }, shard=0, generation=1, received_ts=1000.0)
+            return self.health()
+
+        async def stop(self):
+            self.event_sink({
+                'schema': 'poly_weather.clob_market_event_v1',
+                'received_ts': 1001.0,
+                'shard': 0,
+                'generation': 1,
+                'session_id': 'late',
+                'event': {
+                    'event_type': 'price_change',
+                    'timestamp': '1700000003000',
+                    'price_changes': [{
+                        'asset_id': 'token', 'price': '0.5', 'size': '9',
+                        'side': 'SELL',
+                    }],
+                },
+            })
+            return self.health()
+
+    monkeypatch.setattr(l2, 'ClobMarketCacheStream', LateEventStream)
+    universe_raw = json.dumps([
+        {'conditionId': 'a', 'yes': 'token', 'accepting': True},
+    ], sort_keys=True).encode()
+    sink = l2.JsonlEventSink(tmp_path, clock=lambda: 1795112000.0)
+    asyncio.run(l2.run_period(
+        ['token'], sink=sink, status_path=tmp_path / 'status.json',
+        period_seconds=0.01, max_assets_per_shard=10, ready_timeout=1.0,
+        fee_schedules={'token': FEE}, universe_raw=universe_raw,
+        universe_metadata={'exists': True,
+                           'mtime_epoch': time.time() - 1.0}))
+    sink.close()
+    rows = [json.loads(line) for path in sorted(tmp_path.glob('events_*.jsonl'))
+            for line in path.read_text().splitlines()]
+    stop_index = next(
+        i for i, row in enumerate(rows)
+        if row.get('boundary') == 'stop')
+    assert stop_index == len(rows) - 1
+    assert not any(
+        row.get('schema') == 'poly_weather.clob_market_event_v1'
+        for row in rows[stop_index + 1:])
+
+
+def test_run_period_writes_stop_boundary_only_after_stream_stop(
+        tmp_path, monkeypatch):
+    import asyncio
+
+    state = {'stop_called': False, 'boundary_after_stop': None}
+
+    class OrderedStopStream:
+        def __init__(self, cache, shards, **kwargs):
+            self.cache = cache
+            self.shards = shards
+
+        def health(self):
+            return {
+                'shards': [{'connected': True}], 'ready_tokens': 1,
+                'gaps': 0, 'reconnects': 0, 'parse_errors': 0,
+                'heartbeats_sent': 1, 'pongs_received': 1,
+                'cache_rejections': 0, 'cache_rejection_reasons': {},
+                'stale_cache_skips': 0, 'stale_cache_skip_reasons': {},
+                'persistence_errors': 0, 'errors': [],
+                'event_types': {'book': 1},
+            }
+
+        async def start(self, wait_for_ready=True):
+            self.cache.register_tokens(self.shards[0], shard=0, generation=1)
+            self.cache.apply_book({
+                'asset_id': 'token', 'timestamp': '1700000002000',
+                'bids': [{'price': '0.4', 'size': '1'}],
+                'asks': [{'price': '0.5', 'size': '1'}],
+                'tick_size': '0.01',
+            }, shard=0, generation=1, received_ts=1000.0)
+            return self.health()
+
+        async def stop(self):
+            state['stop_called'] = True
+            return self.health()
+
+    class CaptureSink:
+        def __init__(self, root):
+            self.root = root
+            self.events = 0
+            self.files = set()
+            self.rows = []
+
+        def __call__(self, row):
+            self.rows.append(row)
+            self.events += 1
+            if row.get('boundary') == 'stop':
+                state['boundary_after_stop'] = state['stop_called']
+
+    monkeypatch.setattr(l2, 'ClobMarketCacheStream', OrderedStopStream)
+    universe_raw = json.dumps([
+        {'conditionId': 'a', 'yes': 'token', 'accepting': True},
+    ], sort_keys=True).encode()
+    sink = CaptureSink(tmp_path)
+    asyncio.run(l2.run_period(
+        ['token'], sink=sink, status_path=tmp_path / 'status.json',
+        period_seconds=0.01, max_assets_per_shard=10, ready_timeout=1.0,
+        fee_schedules={'token': FEE}, universe_raw=universe_raw,
+        universe_metadata={'exists': True,
+                           'mtime_epoch': time.time() - 1.0}))
+
+    assert state['boundary_after_stop'] is True
+
+
 def test_run_period_parse_error_is_not_a_complete_session(tmp_path, monkeypatch):
     import asyncio
 
@@ -1474,14 +1792,21 @@ def test_run_period_small_server_time_regression_is_audited_not_session_failure(
         async def start(self, wait_for_ready=True):
             self.cache.register_tokens(self.shards[0], shard=0, generation=1)
             self.cache.apply_book({
-                'asset_id': 'token', 'timestamp': '1700000001000',
+                'asset_id': 'token', 'timestamp': '1700000000000',
                 'bids': [{'price': '0.4', 'size': '1'}],
                 'asks': [{'price': '0.5', 'size': '1'}],
             }, shard=0, generation=1, received_ts=1795111999.0)
             self.cache.apply_price_change({
-                'timestamp': '1700000000000',
+                'timestamp': '1700000001000',
                 'price_changes': [{
                     'asset_id': 'token', 'price': '0.5', 'size': '2',
+                    'side': 'SELL',
+                }],
+            }, shard=0, generation=1, received_ts=1795111999.25)
+            self.cache.apply_price_change({
+                'timestamp': '1700000000900',
+                'price_changes': [{
+                    'asset_id': 'token', 'price': '0.5', 'size': '3',
                     'side': 'SELL',
                 }],
             }, shard=0, generation=1, received_ts=1795111999.5)
@@ -1519,6 +1844,12 @@ def test_run_period_small_server_time_regression_is_audited_not_session_failure(
     assert stop['cache_stats']['large_server_time_regressions'] == 0
     assert stop['cache_stats']['stale_changes'] == 1
     assert stop['session_complete'] is True
+    assert stop['session_clean'] is False
+    # The stop boundary must expose the strict evidence layer separately from
+    # mere token coverage.  Callers must not infer one from the other.
+    status = json.loads((tmp_path / 'status.json').read_text())
+    assert status['session_complete'] is True
+    assert status['session_clean'] is False
 
 
 
@@ -2168,14 +2499,21 @@ def test_large_server_regression_makes_session_incomplete(tmp_path, monkeypatch)
         async def start(self, wait_for_ready=True):
             self.cache.register_tokens(self.shards[0], shard=0, generation=1)
             self.cache.apply_book({
-                'asset_id': 'token', 'timestamp': '1700000100000',
+                'asset_id': 'token', 'timestamp': '1700000000000',
                 'bids': [{'price': '0.4', 'size': '1'}],
                 'asks': [{'price': '0.5', 'size': '1'}],
             }, shard=0, generation=1, received_ts=1795111999.0)
             self.cache.apply_price_change({
-                'timestamp': '1699999900000',
+                'timestamp': '1700000100000',
                 'price_changes': [{
                     'asset_id': 'token', 'price': '0.5', 'size': '2',
+                    'side': 'SELL',
+                }],
+            }, shard=0, generation=1, received_ts=1795111999.25)
+            self.cache.apply_price_change({
+                'timestamp': '1700000000500',
+                'price_changes': [{
+                    'asset_id': 'token', 'price': '0.5', 'size': '3',
                     'side': 'SELL',
                 }],
             }, shard=0, generation=1, received_ts=1795111999.5)
@@ -2229,14 +2567,20 @@ def test_cache_health_status_treats_stale_snapshot_overlap_as_healthy():
     cache = l2.BookCache()
     cache.register_tokens(['token'], shard=0, generation=1)
     cache.apply_book({
-        'asset_id': 'token', 'timestamp': '1700000100000',
+        'asset_id': 'token', 'timestamp': '1700000000000',
         'bids': [{'price': '0.4', 'size': '1'}],
         'asks': [{'price': '0.5', 'size': '1'}],
     }, shard=0, generation=1, received_ts=10.0)
     cache.apply_price_change({
-        'timestamp': '1699999900000',
+        'timestamp': '1700000100000',
         'price_changes': [{
             'asset_id': 'token', 'price': '0.5', 'size': '2', 'side': 'SELL',
+        }],
+    }, shard=0, generation=1, received_ts=10.5)
+    cache.apply_price_change({
+        'timestamp': '1700000000500',
+        'price_changes': [{
+            'asset_id': 'token', 'price': '0.5', 'size': '3', 'side': 'SELL',
         }],
     }, shard=0, generation=1, received_ts=11.0)
     assert cache.stats()['large_server_time_regressions'] == 1

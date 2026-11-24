@@ -27,13 +27,16 @@ def _tagged_rows(path, strict):
 def _sort_key(item):
     row = item[2]
     try:
-        ts = float(row.get('ts'))
+        if row.get('observed_ts_ms') is not None:
+            ts = float(row['observed_ts_ms']) / 1000.0
+        else:
+            ts = float(row.get('ts'))
     except (TypeError, ValueError, OverflowError):
         ts = float('-inf')
     return ts, 1 if row.get('empty') is True else 0
 
 
-def iter_rows(path, empty_path=None, strict=True):
+def iter_rows(path, empty_path=None, strict=True, require_exists=False):
     """Yield (source_path, line_number, row) in timestamp order.
 
     ``empty_path`` defaults to the conventional sidecar next to ``path``
@@ -41,6 +44,8 @@ def iter_rows(path, empty_path=None, strict=True):
     than appended because a tombstone must clear an older book and may be
     followed by a newer normal book.
     """
+    if require_exists and (not path or not os.path.exists(path)):
+        raise FileNotFoundError(f'book tape not found: {path}')
     empty_path = empty_path_for(path) if empty_path is None else empty_path
     streams = [_tagged_rows(path, strict)]
     if (empty_path and os.path.abspath(empty_path) != os.path.abspath(path)):

@@ -110,6 +110,22 @@ def _ordered(levels: dict[Decimal, Decimal], *, descending: bool,
             for price, size in rows]
 
 
+def _changes_are_idempotent(
+        state: dict[str, Any], changes: list[dict[str, Any]]) -> bool:
+    if not state.get('ready'):
+        return False
+    for change in changes:
+        levels = (
+            state['asks'] if change['side'] == 'SELL' else state['bids'])
+        current = levels.get(change['price'])
+        if change['size'] == 0:
+            if current is not None:
+                return False
+        elif current != change['size']:
+            return False
+    return bool(changes)
+
+
 def _asset_id(payload: dict[str, Any]) -> str | None:
     value = payload.get('asset_id', payload.get('token_id'))
     if value is None:
@@ -123,18 +139,24 @@ class L2Replay:
 
     def __init__(self, *, max_pending_per_token: int = 256,
                  max_total_pending: int = 100_000,
+                 max_delta_history_per_token: int = 128,
                  manifest_root: str | Path | None = None) -> None:
         if int(max_pending_per_token) <= 0:
             raise ValueError('max_pending_per_token must be positive')
         if int(max_total_pending) <= 0:
             raise ValueError('max_total_pending must be positive')
+        if int(max_delta_history_per_token) <= 0:
+            raise ValueError('max_delta_history_per_token must be positive')
         self.max_pending_per_token = int(max_pending_per_token)
         self.max_total_pending = int(max_total_pending)
+        self.max_delta_history_per_token = int(max_delta_history_per_token)
         self.manifest_root = (
             Path(manifest_root).resolve() if manifest_root is not None else None)
         self._pending_total = 0
         self.states: dict[str, dict[str, Any]] = {}
         self._pending: dict[str, deque[dict[str, Any]]] = defaultdict(deque)
+        self._delta_history: dict[str, deque[dict[str, Any]]] = defaultdict(deque)
+        self._delta_history_truncated: dict[str, bool] = defaultdict(bool)
         self._shard_session: dict[int, str | None] = {}
         self._shard_generation: dict[int, int | None] = {}
         self._sessions: set[str] = set()
@@ -166,6 +188,7 @@ class L2Replay:
         self._session_anomaly_reasons: dict[str, list[str]] = {}
         self._session_server_time_regressions: Counter[str] = Counter()
         self._session_large_server_time_regressions: Counter[str] = Counter()
+        self._session_events_after_stop: Counter[str] = Counter()
 
     def _mark_session_gap(self, reason: str, *, shard: int | None = None,
                           generation: int | None = None) -> None:
@@ -228,6 +251,55 @@ class L2Replay:
             })
             self._pending_total -= len(self._pending[token])
             self._pending[token].clear()
+            self._delta_history[token].clear()
+            self._delta_history_truncated[token] = False
+
+    def _record_delta_history(
+            self, state: dict[str, Any], changes: list[dict[str, Any]], *,
+            timestamp_ms: int, received_ts: Any) -> None:
+        token = str(state['asset_id'])
+        history = self._delta_history[token]
+        if len(history) >= self.max_delta_history_per_token:
+            history.popleft()
+            self._delta_history_truncated[token] = True
+        history.append({
+            'timestamp_ms': int(timestamp_ms),
+            'received_ts': received_ts,
+            'changes': changes,
+        })
+
+    def _reconciles_stale_book(
+            self, state: dict[str, Any], *, bids: dict[Decimal, Decimal],
+            asks: dict[Decimal, Decimal], book_ts: int) -> bool:
+        if not state.get('ready'):
+            return False
+        token = str(state['asset_id'])
+        history = self._delta_history[token]
+        if not history:
+            return False
+        rows = list(history)
+        if (self._delta_history_truncated[token]
+                and book_ts < int(rows[0]['timestamp_ms'])):
+            return False
+        newer = [
+            row for row in rows
+            if int(row['timestamp_ms']) > int(book_ts)
+        ]
+        if not newer:
+            return False
+        candidate_bids = dict(bids)
+        candidate_asks = dict(asks)
+        for row in newer:
+            for change in row['changes']:
+                levels = (
+                    candidate_asks if change['side'] == 'SELL'
+                    else candidate_bids)
+                if change['size'] == 0:
+                    levels.pop(change['price'], None)
+                else:
+                    levels[change['price']] = change['size']
+        return (candidate_bids == state['bids']
+                and candidate_asks == state['asks'])
 
     def _state_for(self, token: str, *, shard: int, generation: int) -> dict[str, Any] | None:
         state = self.states.get(token)
@@ -287,12 +359,18 @@ class L2Replay:
         pending = self._pending.pop(str(token), deque())
         self._pending_total -= len(pending)
 
-    def _note_session(self, session_id: str | None, *, boundary: bool) -> None:
+    def _note_session(self, session_id: str | None, *, boundary: bool) -> bool:
         if session_id is None:
-            return
+            return True
         normalized = str(session_id)
-        if normalized in self._closed_sessions:
+        if normalized in self._closed_sessions and not boundary:
             self._counts['events_after_session_stop'] += 1
+            self._session_events_after_stop[normalized] += 1
+            # A closed session must not be revived by a buffered frame.  Drop
+            # the cached result so summary() re-evaluates it with this explicit
+            # boundary violation.
+            self._manifest_results.pop(normalized, None)
+            return False
         if self._current_session is not None and self._current_session != normalized:
             if not boundary:
                 self._counts['implicit_session_boundaries'] += 1
@@ -308,6 +386,7 @@ class L2Replay:
         # and look already observed in the new session.
         self._relabel_empty_states(normalized)
         self._sessions.add(normalized)
+        return True
 
     def _relabel_empty_states(self, session: str) -> None:
         """Attach non-ready states to the active lifecycle only."""
@@ -393,18 +472,40 @@ class L2Replay:
             manifest_root = self.manifest_root.resolve()
             target = (manifest_root / relative).resolve()
             target.relative_to(manifest_root)
-            payload = target.read_bytes()
         except (OSError, ValueError) as exc:
             self._manifest_invalid.add(session)
             self._manifest_error(session, f'manifest unavailable: {exc}')
             return
-        actual_sha = hashlib.sha256(payload).hexdigest()
         expected_sha = str(manifest_sha).lower()
-        if actual_sha != expected_sha:
+        candidates = [target]
+        content_copy = (
+            manifest_root / 'session_manifests' / 'manifests' /
+            f'{expected_sha}.json')
+        if content_copy not in candidates:
+            candidates.append(content_copy)
+        payload = None
+        read_errors: list[str] = []
+        for candidate in candidates:
+            try:
+                candidate_payload = candidate.read_bytes()
+            except OSError as exc:
+                read_errors.append(f'{candidate}: {exc}')
+                continue
+            actual_sha = hashlib.sha256(candidate_payload).hexdigest()
+            if actual_sha != expected_sha:
+                read_errors.append(
+                    f'{candidate}: sha256 mismatch '
+                    f'(expected {expected_sha}, got {actual_sha})')
+                continue
+            payload = candidate_payload
+            if candidate != target:
+                boundary['manifest_resolved_from'] = str(
+                    candidate.relative_to(manifest_root))
+            break
+        if payload is None:
             self._manifest_invalid.add(session)
             self._manifest_error(
-                session,
-                f'manifest sha256 mismatch: expected {expected_sha}, got {actual_sha}')
+                session, 'manifest unavailable: ' + '; '.join(read_errors))
             return
         try:
             manifest = json.loads(payload.decode('utf-8'))
@@ -755,6 +856,7 @@ class L2Replay:
         missing_ready = sorted(expected_set - ready)
         stop = self._manifest_boundaries.get(session, {}).get('stop', {})
         boundary_claim = stop.get('session_complete')
+        boundary_clean = stop.get('session_clean')
         boundary_missing = stop.get('missing_tokens')
         boundary_missing_count = stop.get('missing_token_count')
         boundary_missing_sample = stop.get('missing_tokens_sample')
@@ -767,6 +869,8 @@ class L2Replay:
             self._session_server_time_regressions.get(session, 0))
         large_server_time_regression_count = int(
             self._session_large_server_time_regressions.get(session, 0))
+        events_after_stop = int(
+            self._session_events_after_stop.get(session, 0))
 
         def _count(container: Any, key: str) -> tuple[int, bool]:
             if not isinstance(container, dict):
@@ -866,7 +970,22 @@ class L2Replay:
             self._manifest_stop_disagreements += 1
             self._manifest_error(session, 'stop boundary disagrees with replay state')
         complete = bool(closed and not missing_seen and not missing_ready
-                        and not boundary_gap_evidence and not disagreement)
+                        and not boundary_gap_evidence and not disagreement
+                        and events_after_stop == 0)
+        # A complete session can still contain safely skipped stale updates.
+        # Strict execution evidence requires an explicit recorder clean flag
+        # and zero replay/status anomalies.
+        strict_clean = bool(
+            complete
+            and boundary_clean is True
+            and boundary_server_regressions == 0
+            and server_time_regression_count == 0
+            and boundary_stale_cache_skips_valid
+            and boundary_stale_cache_skips == 0
+            and boundary_stale_valid
+            and boundary_stale_changes == 0
+            and events_after_stop == 0
+        )
         return {
             'session_id': session,
             'manifest_verified': True,
@@ -879,6 +998,8 @@ class L2Replay:
             'missing_seen_sample': missing_seen[:20],
             'missing_ready_sample': missing_ready[:20],
             'session_complete': complete,
+            'session_clean': strict_clean,
+            'boundary_session_clean': boundary_clean,
             'boundary_disagreement': disagreement,
             'boundary_claim_complete': boundary_claim,
             'snapshot_verified': session in self._manifest_snapshot_verified,
@@ -897,6 +1018,7 @@ class L2Replay:
             'server_time_regression_count': server_time_regression_count,
             'large_server_time_regression_count':
                 large_server_time_regression_count,
+            'events_after_session_stop': events_after_stop,
             'boundary_health_error_count': boundary_health_error_count,
             'boundary_gap_count': boundary_gap_count,
             'boundary_reconnect_count': boundary_reconnect_count,
@@ -982,6 +1104,7 @@ class L2Replay:
                             self._orphan_stops.add(session_key)
                     boundary_state['stop'] = {
                         'session_complete': envelope.get('session_complete'),
+                        'session_clean': envelope.get('session_clean'),
                         'missing_tokens': envelope.get('missing_tokens'),
                         'missing_token_count': envelope.get(
                             'missing_token_count'),
@@ -1004,7 +1127,8 @@ class L2Replay:
                 self._mark_session_anomaly('invalid boundary')
             return True
 
-        self._note_session(envelope.get('session_id'), boundary=False)
+        if not self._note_session(envelope.get('session_id'), boundary=False):
+            return False
 
         status = envelope.get('status_event')
         if isinstance(status, dict):
@@ -1109,6 +1233,13 @@ class L2Replay:
         if not state.get('ready') and int(state.get('shard', -1)) < 0:
             state['shard'] = int(shard)
             state['generation'] = int(generation)
+        if (state.get('ready') and state.get('bids') == bids
+                and state.get('asks') == asks
+                and str(state.get('tick_size')) == str(event.get('tick_size') or state.get('tick_size') or '0.01')
+                and str(state.get('min_order_size')) == str(event.get('min_order_size') or state.get('min_order_size') or '0')):
+            if received is not None:
+                state['last_received_ts'] = float(received)
+            return True
         old_last = state.get('last_adjacent_server_ts_ms')
         last_received = state.get('last_received_ts')
         received_value = float(received) if received is not None else None
@@ -1123,6 +1254,15 @@ class L2Replay:
             self._mark_session_anomaly('out-of-order book')
             return False
         if old_last is not None and ts < int(old_last):
+            if self._reconciles_stale_book(
+                    state, bids=bids, asks=asks, book_ts=ts):
+                self._counts['reconciled_stale_snapshots'] += 1
+                if received_value is not None:
+                    state['last_received_ts'] = max(
+                        float(state.get('last_received_ts') or 0.0),
+                        received_value)
+                    state['received_ts'] = received_value
+                return True
             self._server_time_regressions += 1
             if self._current_session:
                 self._session_server_time_regressions[
@@ -1172,6 +1312,8 @@ class L2Replay:
             'proof': event.get('proof'),
             'session_id': self._current_session,
         })
+        self._delta_history[str(token)].clear()
+        self._delta_history_truncated[str(token)] = False
         # Apply deltas buffered while no full snapshot was available.  The
         # startup race can deliver a newer WS delta before a REST bootstrap
         # snapshot whose exchange timestamp is older.  Exchange time is
@@ -1199,6 +1341,9 @@ class L2Replay:
             state['last_applied_server_ts_ms'] = max(
                 int(state.get('last_applied_server_ts_ms') or 0), row_ts)
             state['last_applied_received_ts'] = row_received
+            self._record_delta_history(
+                state, row['changes'], timestamp_ms=row_ts,
+                received_ts=row_received)
             if row_received is not None:
                 state['last_received_ts'] = max(
                     float(state.get('last_received_ts') or row_received),
@@ -1325,10 +1470,32 @@ class L2Replay:
                 self._pending_total += 1
                 applied_any = True
                 continue
-            last = state.get('last_adjacent_server_ts_ms')
-            last_received = state.get('last_received_ts')
+            if _changes_are_idempotent(state, token_changes):
+                # Mirror the live cache: a duplicate aggregate update is a
+                # no-op, not a causal gap or a server-time regression.
+                if received is not None:
+                    state['last_received_ts'] = max(
+                        float(state.get('last_received_ts') or 0.0),
+                        float(received))
+                applied_any = True
+                continue
             ts = token_changes[0]['timestamp_ms']
             received_value = float(received) if received is not None else None
+            last_received = state.get('last_received_ts')
+            book_ts = state.get('book_timestamp_ms')
+            if (book_ts is not None and ts <= int(book_ts)
+                    and not (received_value is not None
+                             and last_received is not None
+                             and received_value < float(last_received))):
+                self._counts['superseded_deltas'] += 1
+                if received_value is not None:
+                    state['last_received_ts'] = max(
+                        float(state.get('last_received_ts') or 0.0),
+                        received_value)
+                applied_any = True
+                continue
+            last = state.get('last_adjacent_server_ts_ms')
+            last_received = state.get('last_received_ts')
             if (received_value is not None and last_received is not None
                     and received_value < float(last_received)):
                 self._counts['out_of_order_deltas'] += 1
@@ -1364,6 +1531,8 @@ class L2Replay:
                 self._counts['stale_deltas'] += 1
                 continue
             self._apply_delta_to_state(state, token_changes, ts)
+            self._record_delta_history(
+                state, token_changes, timestamp_ms=ts, received_ts=received)
             state['last_received_ts'] = received_value
             if received_value is not None:
                 state['last_applied_received_ts'] = received_value
@@ -1502,6 +1671,8 @@ class L2Replay:
             'verified_sessions': len(verified),
             'invalid_sessions': invalid,
             'complete_sessions': len(complete),
+            'clean_sessions': sum(
+                1 for row in results if row.get('session_clean') is True),
             'incomplete_sessions': len(incomplete),
             'open_sessions': len(open_sessions),
             'stop_boundary_disagreements': self._manifest_stop_disagreements,
@@ -1547,6 +1718,9 @@ class L2Replay:
             'out_of_order_deltas': self._counts.get('out_of_order_deltas', 0),
             'out_of_order_ticks': self._counts.get('out_of_order_ticks', 0),
             'server_time_regressions': self._server_time_regressions,
+            'superseded_deltas': self._counts.get('superseded_deltas', 0),
+            'reconciled_stale_snapshots': self._counts.get(
+                'reconciled_stale_snapshots', 0),
             'large_server_time_regressions': self._large_server_time_regressions,
             'rejected_large_server_updates': self._rejected_large_server_updates,
             'repair_required_tokens': sum(

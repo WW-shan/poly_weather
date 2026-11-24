@@ -91,6 +91,7 @@ class ClobMarketCacheStream:
         sleep_fn: Callable[[float], Awaitable[None]] = asyncio.sleep,
         ready_timeout: float = 90.0,
         connect_timeout: float = 35.0,
+        max_concurrent_connects: int = 2,
         ready_poll: float = 0.25,
         start_stagger: float = 1.0,
         reconnect_backoff: float = 1.0,
@@ -100,7 +101,7 @@ class ClobMarketCacheStream:
         ping_interval: float | None = None,
         ping_timeout: float | None = None,
         heartbeat_interval: float = 10.0,
-        heartbeat_timeout: float = 12.0,
+        heartbeat_timeout: float = 180.0,
         socket_close_timeout: float = 0.75,
         event_sink: Callable[[dict[str, Any]], None] | None = None,
         status_sink: Callable[[dict[str, Any]], None] | None = None,
@@ -149,6 +150,12 @@ class ClobMarketCacheStream:
         self.connect_timeout = float(connect_timeout)
         if not math.isfinite(self.connect_timeout) or self.connect_timeout <= 0:
             raise ValueError('connect_timeout must be finite and positive')
+        if (not isinstance(max_concurrent_connects, int)
+                or isinstance(max_concurrent_connects, bool)
+                or max_concurrent_connects <= 0):
+            raise ValueError('max_concurrent_connects must be a positive integer')
+        self.max_concurrent_connects = int(max_concurrent_connects)
+        self._connect_semaphore: asyncio.Semaphore | None = None
         self.ready_poll = float(ready_poll)
         self.start_stagger = float(start_stagger)
         self.reconnect_backoff = float(reconnect_backoff)
@@ -199,10 +206,15 @@ class ClobMarketCacheStream:
                 'index': index,
                 'assets': len(tokens),
                 'connected': False,
+                'ever_connected': False,
                 'generation': 0,
                 'messages': 0,
                 'last_received_ts': None,
+                'last_data_ts': None,
+                'last_pong_ts': None,
+                'last_ping_sent_ts': None,
                 'gaps': 0,
+                'startup_errors': 0,
                 'heartbeats_sent': 0,
                 'pongs_received': 0,
                 'errors': 0,
@@ -239,6 +251,9 @@ class ClobMarketCacheStream:
             else:
                 message = 'unknown error (empty message)'
         self._shard_health[shard]['errors'] += 1
+        if kind == 'startup' and message == 'initial books incomplete':
+            self._shard_health[shard]['startup_errors'] = int(
+                self._shard_health[shard].get('startup_errors', 0)) + 1
         if len(self._errors) < 100:
             self._errors.append({
                 'ts': self.clock_fn(), 'shard': shard, 'kind': kind,
@@ -260,6 +275,18 @@ class ClobMarketCacheStream:
                 if not (row.get('kind') == 'startup'
                         and row.get('error') == 'initial books incomplete')
             ]
+            # Keep the per-shard projection consistent with the top-level
+            # error list.  Once every registered token has a usable book, a
+            # startup-only readiness timeout is resolved evidence, not a live
+            # shard failure.  Subtract only the startup class; transport,
+            # parse, persistence, and cache errors remain visible.
+            for shard in range(len(self.shards)):
+                row = self._shard_health[shard]
+                startup_errors = int(row.get('startup_errors', 0))
+                if startup_errors:
+                    row['errors'] = max(
+                        0, int(row.get('errors', 0)) - startup_errors)
+                    row['startup_errors'] = 0
 
     def health(self) -> dict[str, Any]:
         self._clear_resolved_startup_errors()
@@ -329,6 +356,7 @@ class ClobMarketCacheStream:
         self._last_received_ts = received
         self._shard_health[shard]['messages'] += 1
         self._shard_health[shard]['last_received_ts'] = received
+        self._shard_health[shard]['last_data_ts'] = received
         if isinstance(raw, bytes):
             self._bytes += len(raw)
             try:
@@ -345,6 +373,7 @@ class ClobMarketCacheStream:
                 self._pongs_received += 1
                 self._shard_health[shard]['pongs_received'] = int(
                     self._shard_health[shard].get('pongs_received', 0)) + 1
+                self._shard_health[shard]['last_pong_ts'] = received
                 return
             if control.upper() == 'PING':
                 # The protocol documents client PING/server PONG, but tolerate
@@ -411,10 +440,11 @@ class ClobMarketCacheStream:
     async def _heartbeat_loop(self, ws: Any, shard: int) -> None:
         """Keep the market channel alive without treating a delayed PONG as a gap.
 
-        PING is sent on a fixed cadence.  The socket is closed only when there
-        has been no PONG and no market data for the configured grace period.
-        A missing PONG alone is not proof of a dead transport, and one missing
-        PONG must not block subsequent PINGs.
+        PING is sent on a fixed cadence.  A socket is closed only after at
+        least one PING has been successfully sent and there has been neither
+        PONG nor market data for the configured grace period.  A missing PONG
+        alone is not proof of a dead transport, and a delayed PONG must not
+        block subsequent PINGs.
         """
         last_activity = float(self.clock_fn())
         last_data = self._shard_health[shard].get('last_received_ts')
@@ -433,7 +463,9 @@ class ClobMarketCacheStream:
                     last_data is None or float(current_data) > float(last_data)):
                 last_data = current_data
                 last_activity = now
-            if now - last_activity >= self.heartbeat_timeout:
+            last_ping = self._shard_health[shard].get('last_ping_sent_ts')
+            if (last_ping is not None
+                    and now - last_activity >= self.heartbeat_timeout):
                 exc = ConnectionError('market stream heartbeat timed out')
                 self._record_error(shard, 'heartbeat', exc)
                 try:
@@ -453,13 +485,20 @@ class ClobMarketCacheStream:
             self._heartbeats_sent += 1
             self._shard_health[shard]['heartbeats_sent'] = int(
                 self._shard_health[shard].get('heartbeats_sent', 0)) + 1
+            self._shard_health[shard]['last_ping_sent_ts'] = now
 
     async def _shard_loop(self, shard: int) -> None:
         backoff = self.reconnect_backoff
         while not self._stop_event.is_set():
             generation = self.cache.shard_generation(shard)
             connected = False
+            acquired = False
             try:
+                semaphore = self._connect_semaphore
+                if semaphore is None:
+                    raise RuntimeError('connection semaphore is not initialized')
+                await semaphore.acquire()
+                acquired = True
                 connect_kwargs: dict[str, Any] = {
                     'open_timeout': 30,
                     'close_timeout': 2,
@@ -473,10 +512,15 @@ class ClobMarketCacheStream:
                 if self.proxy is not None:
                     connect_kwargs['proxy'] = self.proxy
                 async with self.connect_fn(self.ws_url, **connect_kwargs) as ws:
+                    # Limit concurrent TLS/proxy handshakes, but do not hold a
+                    # permit while the established socket is consuming events.
+                    semaphore.release()
+                    acquired = False
                     connected = True
                     self._sockets[shard] = ws
                     self._connections += 1
                     self._shard_health[shard]['connected'] = True
+                    self._shard_health[shard]['ever_connected'] = True
                     self._shard_health[shard]['generation'] = generation
                     self._started[shard].set()
                     self._emit_status({
@@ -502,9 +546,12 @@ class ClobMarketCacheStream:
                 if not self._stop_event.is_set():
                     self._record_error(shard, 'connection', exc)
             finally:
+                if acquired and self._connect_semaphore is not None:
+                    self._connect_semaphore.release()
                 self._sockets.pop(shard, None)
                 self._shard_health[shard]['connected'] = False
-                if connected and not self._stop_event.is_set():
+                if (connected and not self._stop_event.is_set()
+                        and self._shard_health[shard].get('ever_connected')):
                     self.cache.invalidate_shard(shard, reason='market stream disconnected')
                     self._last_generation[shard] = int(generation)
                     self._gaps += 1
@@ -516,7 +563,11 @@ class ClobMarketCacheStream:
                     })
             if self._stop_event.is_set():
                 break
-            self._reconnects += 1
+            # A cold-start connection failure is a bounded retry, not a
+            # mid-session reconnect.  Once this shard has ever connected,
+            # every later loss is causal evidence and is counted.
+            if self._shard_health[shard].get('ever_connected'):
+                self._reconnects += 1
             await self.sleep_fn(backoff)
             backoff = min(self.max_reconnect_backoff, max(0.1, backoff * 2))
 
@@ -543,6 +594,7 @@ class ClobMarketCacheStream:
                     for token in tokens if token in self.fee_schedules
                 })
         self._running = True
+        self._connect_semaphore = asyncio.Semaphore(self.max_concurrent_connects)
         for index, _tokens in enumerate(self.shards):
             task = asyncio.create_task(self._shard_loop(index))
             self._tasks.append(task)
