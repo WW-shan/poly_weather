@@ -123,6 +123,29 @@ def test_favourite_improvement_stays_on_tick_grid():
     print('favourite improvement stays on the tick grid    : OK')
 
 
+def test_nominal_three_cent_edge_is_not_float_rejected():
+    """A tick-aligned nominal 3c edge must not fail from binary representation.
+
+    Stage CG exposed 1-(0.17+0.80) = 0.029999999999999916.  That is the same
+    economic threshold as 0.03, not an edge below the configured minimum.
+    """
+    b = dict(conditionId='edge-precision', yes_bid=0.17, yes_ask=0.19,
+             no_bid=0.80, no_ask=0.82, yes_bid_sz=80, no_bid_sz=80,
+             vol24=1000, yes_token='Y', no_token='N', tick=0.01)
+    c = dict(size=150, min_size=5, min_edge=0.03, tick=0.01, min_mid=0.0,
+             max_mid=0.70, improve=0, min_vol24=0, max_spread=0.15,
+             mid_tol=0.02, min_p_side=0.02, min_yes_mid=0.0,
+             min_leg_price=0.80, max_leg_price=0.85,
+             max_no_spread=0.04, fav_size=150, fav_size_min=0.80)
+    assert 1 - (b['yes_bid'] + b['no_bid']) < c['min_edge']
+    yo, no, edge = quote_bucket(b, c, None, None, p_alt=0.18)
+    assert yo is None, yo
+    assert no is not None, (yo, no, edge)
+    assert no['price'] == 0.80, no
+    assert no['size'] == 150, no
+    assert edge >= c['min_edge'] - 1e-12, edge
+
+
 if __name__ == '__main__':
     test_deep_quote()
     test_quote_never_crosses_ask()
@@ -131,3 +154,4 @@ if __name__ == '__main__':
     test_hedge_never_emits_zero_or_crosses_ask()
     test_pair_completion_edge_uses_held_cost()
     test_favourite_improvement_stays_on_tick_grid()
+    test_nominal_three_cent_edge_is_not_float_rejected()

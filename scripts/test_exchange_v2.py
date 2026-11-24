@@ -128,9 +128,19 @@ def test_api_json():
     check("postOnly omitted when not post-only", "postOnly" in p2, False)
 
 
+def test_sdk_amount_parity_for_fractional_size():
+    # Stage BP regression: Decimal amount rounding must not round a tick-grid
+    # price down through binary-float multiplication.
+    assert e2.get_order_amounts(e2.SIDE_BUY, 10.019, 0.30, 0.10) == (
+        3003000, 10010000)
+    assert e2.get_order_amounts(e2.SIDE_SELL, 10.019, 0.30, 0.10) == (
+        10010000, 3003000)
+
+
 def main():
     for fn in (test_constants, test_taker_order_hash, test_maker_signature,
-               test_poly1271_trailer, test_amounts, test_api_json):
+               test_poly1271_trailer, test_amounts, test_api_json,
+               test_sdk_amount_parity_for_fractional_size):
         print(fn.__name__)
         fn()
     if _FAILS:

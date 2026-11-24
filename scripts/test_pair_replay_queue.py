@@ -150,12 +150,28 @@ def test_mark_uses_cutoff_book_not_window_end(monkeypatch):
     monkeypatch.setattr(pr.shadow, 'make_quotes', fake_make_quotes)
     b1 = dict(ts=1000, cond=cond, slug='x', yes_bid=0.40, yes_ask=0.44,
               no_bid=0.56, no_ask=0.60, yes_bid_sz=100, no_bid_sz=100,
-              yes_ask_sz=100, no_ask_sz=100)
+              yes_ask_sz=100, no_ask_sz=100,
+              yes_book_ts_ms=999000, no_book_ts_ms=999000,
+              yes_book_hash='a' * 40, no_book_hash='b' * 40,
+              depth_available=True, depth_causal_complete=True,
+              yes_depth_synthetic=False, no_depth_synthetic=False,
+              yes_bid_levels=[{'price': '0.40', 'size': '100'}],
+              yes_ask_levels=[{'price': '0.44', 'size': '100'}],
+              no_bid_levels=[{'price': '0.56', 'size': '100'}],
+              no_ask_levels=[{'price': '0.60', 'size': '100'}])
     # This book is after the fill window (end=1060) and before the mark
     # cutoff (1500).  It must move the mark, not the fills.
     b2 = dict(ts=1200, cond=cond, slug='x', yes_bid=0.80, yes_ask=0.82,
               no_bid=0.18, no_ask=0.20, yes_bid_sz=100, no_bid_sz=100,
-              yes_ask_sz=100, no_ask_sz=100)
+              yes_ask_sz=100, no_ask_sz=100,
+              yes_book_ts_ms=1199000, no_book_ts_ms=1199000,
+              yes_book_hash='c' * 40, no_book_hash='d' * 40,
+              depth_available=True, depth_causal_complete=True,
+              yes_depth_synthetic=False, no_depth_synthetic=False,
+              yes_bid_levels=[{'price': '0.80', 'size': '100'}],
+              yes_ask_levels=[{'price': '0.82', 'size': '100'}],
+              no_bid_levels=[{'price': '0.18', 'size': '100'}],
+              no_ask_levels=[{'price': '0.20', 'size': '100'}])
     prints = [dict(ts=1001, cond=cond, asset=yes, side='SELL', price=0.40,
                    size=100)]
     out = pr.simulate(
@@ -167,6 +183,10 @@ def test_mark_uses_cutoff_book_not_window_end(monkeypatch):
     assert out['mark_cutoff'] == 1500, out
     assert abs(out['mark_pnl'] - 41.0) < 1e-9, out
     assert abs(out['total'] - 41.0) < 1e-9, out
+    assert out['fills_missing_quote_age'] == 0, out
+    assert out['fills_stale_quote'] == 0, out
+    assert out['fill_quote_age_max'] == pytest.approx(1.0), out
+    assert out['server_book_coverage'] == pytest.approx(1.0), out
     print('mark cutoff uses post-end book, fills stay in window: OK')
 
 
@@ -231,6 +251,43 @@ def run(queue, monkeypatch, ladder=0, print_price=0.40, queue_mult=1.0):
         queue_mult=queue_mult,
         min_leg=0.80, max_leg=0.95, max_yes_mid=0.97)
     return out
+
+
+def test_sticky_fill_preserves_quote_time_queue_ahead(monkeypatch):
+    """Mutable FIFO state must not rewrite the fill's original evidence."""
+    cond, yes, no = 'c', 'Y', 'N'
+
+    def fake_make_quotes(books, tok, vol, pys, st, tick=None, gate=None):
+        return [(1.0, cond,
+                 dict(side='BUY', token=yes, price=0.40, size=200), None)]
+
+    monkeypatch.setattr(pr.shadow, 'make_quotes', fake_make_quotes)
+    book = dict(
+        ts=1000, cond=cond, slug='x', yes_bid=0.40, yes_ask=0.44,
+        no_bid=0.56, no_ask=0.60, yes_bid_sz=100, no_bid_sz=100,
+        yes_ask_sz=100, no_ask_sz=100,
+        yes_book_ts_ms=1000000, no_book_ts_ms=1000000,
+        yes_book_hash='a' * 40, no_book_hash='b' * 40,
+        depth_available=True, depth_causal_complete=True,
+        yes_depth_synthetic=False, no_depth_synthetic=False,
+        yes_bid_levels=[{'price': '0.40', 'size': '100'}],
+        yes_ask_levels=[{'price': '0.44', 'size': '100'}],
+        no_bid_levels=[{'price': '0.56', 'size': '100'}],
+        no_ask_levels=[{'price': '0.60', 'size': '100'}])
+    prints = [
+        dict(ts=1001, cond=cond, asset=yes, side='SELL',
+             price=0.40, size=100.0),
+        dict(ts=1002, cond=cond, asset=yes, side='SELL',
+             price=0.40, size=50.0),
+    ]
+    out = pr.simulate(
+        {cond: (yes, no)}, {cond: 1000}, {cond: 0.01}, {cond: 2000},
+        prints, [book], {yes: (cond, 'yes'), no: (cond, 'no')},
+        1000, 1060, 0.0, size=200.0, improve=0, queue=True, sticky=True,
+        queue_mult=1.0, min_leg=0.80, max_leg=0.95, max_yes_mid=0.97)
+    assert len(out['fill_log']) == 1, out['fill_log']
+    fill = out['fill_log'][0]
+    assert fill['depth_ahead_shares'] == pytest.approx(100.0), fill
 
 
 def test_queue_consumes_touch_depth(monkeypatch):
@@ -475,7 +532,9 @@ def test_completion_leg_is_not_capped_by_base_size():
         prints, books, {yes: (cond, 'yes'), no: (cond, 'no')},
         1000, 1120, 0.0, size=200.0, improve=0, queue=False,
         min_leg=0.80, max_leg=0.95, max_yes_mid=0.97, complete_naked=True,
-        complete_max_cost=0.99, quote_fn=quote_fn)
+        complete_max_cost=0.99, quote_fn=quote_fn,
+        fee_hist={cond: [(0, {'rate': 0.05, 'exponent': 1,
+                              'takerOnly': True, 'rebateRate': 0.25})]})
     no_fills = [f for f in out['fill_log'] if f['leg'] == 'no']
     assert no_fills and no_fills[0]['size'] == 300.0, out['fill_log']
     assert no_fills[0]['asset'] == no, out['fill_log']
@@ -506,7 +565,9 @@ def test_completion_waits_for_next_cycle_inventory():
         prints, books, {yes: (cond, 'yes'), no: (cond, 'no')},
         1000, 1060, 0.0, size=200.0, improve=0, queue=False,
         min_leg=0.80, max_leg=0.95, max_yes_mid=0.97, complete_naked=True,
-        complete_max_cost=0.99, quote_fn=quote_fn)
+        complete_max_cost=0.99, quote_fn=quote_fn,
+        fee_hist={cond: [(0, {'rate': 0.05, 'exponent': 1,
+                              'takerOnly': True, 'rebateRate': 0.25})]})
     assert [(f['cause'], f['ts']) for f in out['fill_log']] == [
         ('maker', 1001.0), ('completion', 1030.0)], out['fill_log']
 
@@ -534,8 +595,13 @@ def test_completion_updates_event_peak_before_merge():
         prints, books, {yes: (cond, 'yes'), no: (cond, 'no')},
         1000, 1060, 0.0, size=200.0, improve=0, queue=False,
         min_leg=0.80, max_leg=0.95, max_yes_mid=0.97, complete_naked=True,
-        complete_max_cost=0.99, max_event=500.0, quote_fn=quote_fn)
-    assert out['max_event_inv'] == pytest.approx(9.5), out['max_event_inv']
+        complete_max_cost=0.99, max_event=500.0, quote_fn=quote_fn,
+            fee_hist={cond: [(0, {'rate': 0.05, 'exponent': 1,
+                                  'takerOnly': True, 'rebateRate': 0.25})]})
+    # The transient pair inventory is now all-in: 10 * (0.40 + 0.55) plus
+    # the 0.12375 taker fee.  Omitting the fee here would understate the
+    # event-risk peak that the replay cap is meant to enforce.
+    assert out['max_event_inv'] == pytest.approx(9.62375), out['max_event_inv']
 
 
 def test_completion_uses_current_cycle_tick():
@@ -562,7 +628,9 @@ def test_completion_uses_current_cycle_tick():
         1000, 1060, 0.0, size=200.0, improve=0, queue=False,
         min_leg=0.80, max_leg=0.95, max_yes_mid=0.97, complete_naked=True,
         complete_max_cost=0.99, tick_hist={cond: [(1000, 0.01), (1030, 0.001)]},
-        quote_fn=quote_fn)
+        quote_fn=quote_fn,
+            fee_hist={cond: [(0, {'rate': 0.05, 'exponent': 1,
+                                  'takerOnly': True, 'rebateRate': 0.25})]})
     completion = [f for f in out['fill_log'] if f['cause'] == 'completion']
     assert completion and completion[0]['tick'] == 0.001, out['fill_log']
 
@@ -588,7 +656,9 @@ def test_completion_skips_stale_book():
         prints, [book], {yes: (cond, 'yes'), no: (cond, 'no')},
         1000, 2060, 0.0, size=200.0, improve=0, queue=False,
         min_leg=0.80, max_leg=0.95, max_yes_mid=0.97, complete_naked=True,
-        complete_max_cost=0.99, book_age=300, quote_fn=quote_fn)
+        complete_max_cost=0.99, book_age=300, quote_fn=quote_fn,
+            fee_hist={cond: [(0, {'rate': 0.05, 'exponent': 1,
+                                  'takerOnly': True, 'rebateRate': 0.25})]})
     assert [f['cause'] for f in out['fill_log']] == ['maker'], out['fill_log']
 
 
@@ -610,8 +680,94 @@ def test_completion_respects_zero_ask_depth():
         prints, [book], {yes: (cond, 'yes'), no: (cond, 'no')},
         1000, 1060, 0.0, size=200.0, improve=0, queue=False,
         min_leg=0.80, max_leg=0.95, max_yes_mid=0.97, complete_naked=True,
-        complete_max_cost=0.99, book_age=300, quote_fn=quote_fn)
+        complete_max_cost=0.99, book_age=300, quote_fn=quote_fn,
+            fee_hist={cond: [(0, {'rate': 0.05, 'exponent': 1,
+                                  'takerOnly': True, 'rebateRate': 0.25})]})
     assert [f['cause'] for f in out['fill_log']] == ['maker'], out['fill_log']
+
+
+def test_completion_fee_uses_point_in_time_schedule_and_reduces_pnl():
+    cond, yes, no = 'c', 'Y', 'N'
+
+    def quote_fn(books, tok, vol, pys, st, tick, remaining, max_quotes):
+        return [dict(cond=cond, leg='yes', price=0.40, size=5.0,
+                     tick=0.01)]
+
+    book = dict(ts=1000, cond=cond, slug='x', yes_bid=0.40, yes_ask=0.44,
+                no_bid=0.54, no_ask=0.55, yes_bid_sz=100, no_bid_sz=100,
+                yes_ask_sz=100, no_ask_sz=100)
+    prints = [dict(ts=1001, cond=cond, asset=yes, side='SELL',
+                   price=0.40, size=5.0)]
+    base = dict(
+        tok={cond: (yes, no)}, vol={cond: 1000}, tick={cond: 0.01},
+        ends={cond: 2000}, prints=prints, books=[book],
+        amap={yes: (cond, 'yes'), no: (cond, 'no')},
+        start=1000, end=1060, min_yes_mid=0.0, size=5.0, improve=0,
+        queue=False, min_leg=0.80, max_leg=0.95, max_yes_mid=0.97,
+        complete_naked=True, complete_max_cost=0.99, quote_fn=quote_fn)
+    fee_hist = {cond: [(0, {
+        'rate': 0.01, 'exponent': 1,
+        'takerOnly': True, 'rebateRate': 0.25,
+    })]}
+    out = pr.simulate(**base, fee_hist=fee_hist)
+    completion = [f for f in out['fill_log'] if f['cause'] == 'completion'][0]
+    assert completion['fee'] == pytest.approx(0.01238)
+    assert completion['fee_schedule']['rate'] == pytest.approx(0.01)
+    assert out['fee_paid'] == pytest.approx(completion['fee'])
+    assert out['fills_missing_fee_schedule'] == 0
+
+
+def test_completion_requires_min_edge_after_fee():
+    """A completion that only clears the edge before fees must not execute."""
+    cond, yes, no = 'c', 'Y', 'N'
+
+    def quote_fn(books, tok, vol, pys, st, tick, remaining, max_quotes):
+        return [dict(cond=cond, leg='yes', price=0.50, size=10.0,
+                     tick=0.01)]
+
+    book = dict(ts=1000, cond=cond, slug='x', yes_bid=0.50, yes_ask=0.51,
+                no_bid=0.49, no_ask=0.50, yes_bid_sz=100, no_bid_sz=100,
+                yes_ask_sz=100, no_ask_sz=100)
+    prints = [dict(ts=1001, cond=cond, asset=yes, side='SELL',
+                   price=0.50, size=10.0)]
+    schedule = {'rate': 0.05, 'exponent': 1,
+                'takerOnly': True, 'rebateRate': 0.25}
+    out = pr.simulate(
+        {cond: (yes, no)}, {cond: 1000}, {cond: 0.01}, {cond: 2000},
+        prints, [book], {yes: (cond, 'yes'), no: (cond, 'no')},
+        1000, 1061, 0.0, size=10.0, improve=0, queue=False,
+        min_leg=0.0, max_leg=1.0, max_yes_mid=1.0,
+        min_edge=0.02, pair_complete_min_edge=0.02,
+        complete_naked=True, complete_max_cost=1.00,
+        quote_fn=quote_fn, settle_during=False,
+        fee_hist={cond: [(0, schedule)]})
+    assert not [f for f in out['fill_log'] if f['cause'] == 'completion'], out
+
+
+def test_completion_without_causal_fee_schedule_fails_closed():
+    cond, yes, no = 'c', 'Y', 'N'
+
+    def quote_fn(books, tok, vol, pys, st, tick, remaining, max_quotes):
+        return [dict(cond=cond, leg='yes', price=0.40, size=5.0,
+                     tick=0.01)]
+
+    book = dict(ts=1000, cond=cond, slug='x', yes_bid=0.40, yes_ask=0.44,
+                no_bid=0.54, no_ask=0.55, yes_bid_sz=100, no_bid_sz=100,
+                yes_ask_sz=100, no_ask_sz=100)
+    prints = [dict(ts=1001, cond=cond, asset=yes, side='SELL',
+                   price=0.40, size=5.0)]
+    out = pr.simulate(
+        {cond: (yes, no)}, {cond: 1000}, {cond: 0.01}, {cond: 2000},
+        prints, [book], {yes: (cond, 'yes'), no: (cond, 'no')},
+        1000, 1060, 0.0, size=5.0, improve=0, queue=False,
+        min_leg=0.80, max_leg=0.95, max_yes_mid=0.97, complete_naked=True,
+        complete_max_cost=0.99, quote_fn=quote_fn,
+        fee_hist={cond: [(2000, {
+            'rate': 0.01, 'exponent': 1,
+            'takerOnly': True, 'rebateRate': 0.25,
+        })]})
+    assert [f['cause'] for f in out['fill_log']] == [], out['fill_log']
+    assert out['fills_missing_fee_schedule'] == 1
 
 
 def test_allow_file_hash_is_recorded(tmp_path):
@@ -633,6 +789,23 @@ def test_load_pyes_last_write_wins(tmp_path):
     out = pr.load_pyes(0, 200, {'c', 'd'}, path=str(p))
     assert out['c'] == [(100, 0.10), (101, 0.20)], out
     assert out['d'] == [(100, 0.30)], out
+
+
+def test_fee_history_turns_explicit_disabled_schedule_into_zero(tmp_path):
+    """A historical feesEnabled=false row is explicit zero, not missing."""
+    path = tmp_path / 'universe_hist.jsonl'
+    path.write_text(json.dumps({
+        'ts': 100,
+        'rows': [{
+            'conditionId': '0xabc', 'yes': 'Y', 'no': 'N',
+            'tick': 0.01, 'feesEnabled': False,
+        }],
+    }) + '\n')
+    history = pr.load_fee_schedule_history(str(path))
+    schedule = history['0xabc'][0][1]
+    assert schedule['feesEnabled'] is False
+    assert schedule['rate'] == 0.0
+    assert schedule['exponent'] == 0
 
 
 def test_print_sweep_preserves_same_wallet_total(monkeypatch):
@@ -2061,3 +2234,944 @@ def test_quoted_conditions_are_sorted(tmp_path):
 
 if __name__ == '__main__':
     raise SystemExit('run with pytest')
+
+
+def test_load_books_uses_millisecond_observation_and_server_provenance(tmp_path):
+    books = tmp_path / 'books.jsonl'
+    books.write_text(json.dumps({
+        'cond': 'c', 'ts': 100, 'observed_ts_ms': 100500,
+        'request_ts_ms': 100100, 'slug': 's', 'tick': 0.01,
+        'yes_bid': 0.40, 'yes_ask': 0.44,
+        'no_bid': 0.56, 'no_ask': 0.60,
+        'yes_bid_sz': 10, 'yes_ask_sz': 11,
+        'no_bid_sz': 12, 'no_ask_sz': 13,
+        'yes_book_ts_ms': 100250, 'no_book_ts_ms': 100300,
+        'yes_book_hash': 'a' * 40, 'no_book_hash': 'b' * 40,
+    }) + '\n')
+    out = pr.load_books(50, 200, {'c'}, path=str(books),
+                        empty_path=str(tmp_path / 'empty.jsonl'))
+    assert out[0]['ts'] == pytest.approx(100.5)
+    assert out[0]['yes_book_ts_ms'] == 100250
+    assert out[0]['no_book_hash'] == 'b' * 40
+
+
+def test_load_books_rejects_malformed_server_provenance(tmp_path):
+    books = tmp_path / 'books.jsonl'
+    books.write_text(json.dumps({
+        'cond': 'c', 'ts': 100, 'slug': 's', 'tick': 0.01,
+        'yes_bid': 0.40, 'yes_ask': 0.44,
+        'no_bid': 0.56, 'no_ask': 0.60,
+        'yes_book_ts_ms': 0,
+    }) + '\n')
+    with pytest.raises(ValueError, match='server timestamp'):
+        pr.load_books(50, 200, {'c'}, path=str(books),
+                      empty_path=str(tmp_path / 'empty.jsonl'))
+
+
+def test_ask_sweep_uses_multiple_displayed_levels_up_to_limit():
+    book = {
+        'yes_ask': 0.40,
+        'yes_ask_levels': [
+            {'price': '0.40', 'size': '30'},
+            {'price': '0.42', 'size': '100'},
+            {'price': '0.50', 'size': '100'},
+        ],
+    }
+    levels, cost = pr.sweep_ask_levels(book, 'yes', 80.0, max_price=0.45)
+    assert [(row['price'], row['size']) for row in levels] == [
+        (0.40, 30.0), (0.42, 50.0)]
+    assert cost == pytest.approx(33.0)
+
+
+def test_ask_sweep_caps_notional_and_never_takes_levels_above_limit():
+    book = {
+        'yes_ask': 0.40,
+        'yes_ask_levels': [
+            {'price': '0.40', 'size': '30'},
+            {'price': '0.42', 'size': '100'},
+        ],
+    }
+    levels, cost = pr.sweep_ask_levels(
+        book, 'yes', 100.0, max_price=0.42, max_notional=20.0)
+    assert levels[0] == {'price': 0.40, 'size': 30.0}
+    assert levels[1]['price'] == pytest.approx(0.42)
+    assert levels[1]['size'] == pytest.approx(8.0 / 0.42)
+    assert cost == pytest.approx(20.0)
+
+
+def test_completion_sweeps_full_ask_depth_and_records_average_price():
+    cond, yes, no = 'c', 'Y', 'N'
+
+    def quote_fn(books, tok, vol, pys, st, tick, remaining, max_quotes):
+        return [dict(cond=cond, leg='yes', price=0.40, size=300.0,
+                     tick=0.01, sleeve_sizes={'low': 300.0})]
+
+    books = [
+        dict(ts=1000, cond=cond, slug='x', yes_bid=0.40, yes_ask=0.44,
+             no_bid=0.56, no_ask=0.60, yes_bid_sz=100, no_bid_sz=100,
+             yes_ask_sz=100, no_ask_sz=300),
+        dict(ts=1030, cond=cond, slug='x', depth_available=True,
+             yes_bid=0.46, yes_ask=0.50,
+             no_bid=0.50, no_ask=0.54, yes_bid_sz=100, no_bid_sz=100,
+             yes_ask_sz=100, no_ask_sz=300,
+             no_ask_levels=[
+                 {'price': '0.54', 'size': '100'},
+                 {'price': '0.56', 'size': '100'},
+                 {'price': '0.58', 'size': '100'},
+             ]),
+    ]
+    prints = [dict(ts=1001, cond=cond, asset=yes, side='SELL',
+                   price=0.40, size=300.0)]
+    out = pr.simulate(
+        {cond: (yes, no)}, {cond: 1000}, {cond: 0.01}, {cond: 2000},
+        prints, books, {yes: (cond, 'yes'), no: (cond, 'no')},
+        1000, 1120, 0.0, size=200.0, improve=0, queue=False,
+        min_leg=0.80, max_leg=0.95, max_yes_mid=0.97, complete_naked=True,
+        complete_max_cost=0.99, quote_fn=quote_fn,
+        fee_hist={cond: [(0, {'rate': 0.05, 'exponent': 1,
+                              'takerOnly': True, 'rebateRate': 0.25})]})
+    completion = [f for f in out['fill_log'] if f['cause'] == 'completion']
+    assert completion
+    fill = completion[0]
+    assert fill['size'] == pytest.approx(300.0), fill
+    assert fill['price'] == pytest.approx(0.56), fill
+    assert len(fill['levels_used']) == 3, fill
+
+
+def test_completion_rejects_ask_levels_that_disagree_with_reported_touch():
+    cond, yes, no = 'c', 'Y', 'N'
+
+    def quote_fn(books, tok, vol, pys, st, tick, remaining, max_quotes):
+        return [dict(cond=cond, leg='yes', price=0.40, size=300.0,
+                     tick=0.01, sleeve_sizes={'low': 300.0})]
+
+    books = [
+        dict(ts=1000, cond=cond, slug='x', depth_available=True,
+             yes_bid=0.40, yes_ask=0.44, no_bid=0.56, no_ask=0.60,
+             yes_bid_sz=100, no_bid_sz=100, yes_ask_sz=100, no_ask_sz=300),
+        dict(ts=1030, cond=cond, slug='x', depth_available=True,
+             yes_bid=0.46, yes_ask=0.50, no_bid=0.50, no_ask=0.54,
+             yes_bid_sz=100, no_bid_sz=100, yes_ask_sz=100, no_ask_sz=100,
+             no_ask_levels=[{'price': '0.55', 'size': '100'}]),
+    ]
+    prints = [dict(ts=1001, cond=cond, asset=yes, side='SELL',
+                   price=0.40, size=300.0)]
+    out = pr.simulate(
+        {cond: (yes, no)}, {cond: 1000}, {cond: 0.01}, {cond: 2000},
+        prints, books, {yes: (cond, 'yes'), no: (cond, 'no')},
+        1000, 1120, 0.0, size=200.0, improve=0, queue=False,
+        min_leg=0.80, max_leg=0.95, max_yes_mid=0.97, complete_naked=True,
+        complete_max_cost=0.99, quote_fn=quote_fn,
+        fee_hist={cond: [(0, {'rate': 0.05, 'exponent': 1,
+                              'takerOnly': True, 'rebateRate': 0.25})]})
+
+    assert not [f for f in out['fill_log'] if f['cause'] == 'completion']
+
+
+def test_completion_rejects_duplicate_ask_price_levels():
+    cond, yes, no = 'c', 'Y', 'N'
+
+    def quote_fn(books, tok, vol, pys, st, tick, remaining, max_quotes):
+        return [dict(cond=cond, leg='yes', price=0.40, size=300.0,
+                     tick=0.01, sleeve_sizes={'low': 300.0})]
+
+    books = [
+        dict(ts=1000, cond=cond, slug='x', depth_available=True,
+             yes_bid=0.40, yes_ask=0.44, no_bid=0.56, no_ask=0.60,
+             yes_bid_sz=100, no_bid_sz=100, yes_ask_sz=100, no_ask_sz=300),
+        dict(ts=1030, cond=cond, slug='x', depth_available=True,
+             yes_bid=0.46, yes_ask=0.50, no_bid=0.50, no_ask=0.54,
+             yes_bid_sz=100, no_bid_sz=100, yes_ask_sz=100, no_ask_sz=100,
+             no_ask_levels=[{'price': '0.54', 'size': '100'},
+                            {'price': '0.54', 'size': '100'}]),
+    ]
+    prints = [dict(ts=1001, cond=cond, asset=yes, side='SELL',
+                   price=0.40, size=300.0)]
+    out = pr.simulate(
+        {cond: (yes, no)}, {cond: 1000}, {cond: 0.01}, {cond: 2000},
+        prints, books, {yes: (cond, 'yes'), no: (cond, 'no')},
+        1000, 1120, 0.0, size=200.0, improve=0, queue=False,
+        min_leg=0.80, max_leg=0.95, max_yes_mid=0.97, complete_naked=True,
+        complete_max_cost=0.99, quote_fn=quote_fn,
+        fee_hist={cond: [(0, {'rate': 0.05, 'exponent': 1,
+                              'takerOnly': True, 'rebateRate': 0.25})]})
+
+    assert not [f for f in out['fill_log'] if f['cause'] == 'completion']
+
+
+def test_bid_depth_requires_explicit_full_l2_flag_when_strict():
+    book = {
+        'yes_bid': 0.40,
+        'yes_bid_levels': [{'price': '0.40', 'size': '30'}],
+    }
+
+    levels, evidence = pr.bid_depth_ahead_with_evidence(
+        book, 'yes', 0.40, 1.0, 30.0, require_explicit_depth=True)
+
+    assert levels == 0.0
+    assert evidence['depth_available'] is False
+    assert evidence['depth_source'] == 'invalid_l2'
+    assert evidence['depth_fallback_reason'] == 'explicit_depth_flag_missing'
+
+
+def test_bid_depth_rejects_best_bid_disagreement():
+    book = {
+        'yes_bid': 0.40,
+        'yes_bid_levels': [
+            {'price': '0.39', 'size': '30'},
+            {'price': '0.38', 'size': '30'},
+        ],
+    }
+
+    levels, evidence = pr.bid_depth_ahead_with_evidence(
+        book, 'yes', 0.40, 1.0, 30.0, require_explicit_depth=False)
+
+    assert levels == 0.0
+    assert evidence['depth_available'] is False
+    assert evidence['depth_source'] == 'invalid_l2'
+    assert evidence['depth_fallback_reason'] == 'best bid disagrees with levels'
+
+
+def test_completion_missing_ask_size_is_an_explicit_fallback():
+    cond, yes, no = 'c', 'Y', 'N'
+
+    def quote_fn(books, tok, vol, pys, st, tick, remaining, max_quotes):
+        return [dict(cond=cond, leg='yes', price=0.40, size=300.0,
+                     tick=0.01, sleeve_sizes={'low': 300.0})]
+
+    books = [
+        dict(ts=1000, cond=cond, slug='x', depth_available=True,
+             yes_bid=0.40, yes_ask=0.44, no_bid=0.56, no_ask=0.60,
+             yes_bid_sz=100, no_bid_sz=100, yes_ask_sz=100, no_ask_sz=300),
+        dict(ts=1030, cond=cond, slug='x', depth_available=False,
+             yes_bid=0.46, yes_ask=0.50, no_bid=0.50, no_ask=0.54,
+             yes_bid_sz=100, no_bid_sz=100, yes_ask_sz=100),
+    ]
+    prints = [dict(ts=1001, cond=cond, asset=yes, side='SELL',
+                   price=0.40, size=300.0)]
+    out = pr.simulate(
+        {cond: (yes, no)}, {cond: 1000}, {cond: 0.01}, {cond: 2000},
+        prints, books, {yes: (cond, 'yes'), no: (cond, 'no')},
+        1000, 1120, 0.0, size=200.0, improve=0, queue=False,
+        min_leg=0.80, max_leg=0.95, max_yes_mid=0.97, complete_naked=True,
+        complete_max_cost=0.99, quote_fn=quote_fn,
+        fee_hist={cond: [(0, {'rate': 0.05, 'exponent': 1,
+                              'takerOnly': True, 'rebateRate': 0.25})]})
+    fill = [f for f in out['fill_log'] if f['cause'] == 'completion'][0]
+
+    assert fill['depth_available'] is False
+    assert fill['depth_source'] == 'touch_size_fallback'
+    assert fill['depth_fallback_reason'] == 'ask_levels_and_size_missing'
+    assert fill['depth_missing_size_assumed'] is True
+    assert out['completion_fills_without_full_depth'] == 1
+
+
+def test_bid_queue_ahead_uses_level_at_the_quote_price():
+    b = {
+        'yes_bid': 0.40, 'yes_bid_sz': 100,
+        'yes_bid_levels': [
+            {'price': '0.40', 'size': '100'},
+            {'price': '0.39', 'size': '250'},
+            {'price': '0.38', 'size': '300'},
+        ],
+    }
+    assert pr.bid_depth_ahead(b, 'yes', 0.40, 1.0, 100.0) == 100.0
+    assert pr.bid_depth_ahead(b, 'yes', 0.39, 2.0, 100.0) == 500.0
+    assert pr.bid_depth_ahead(b, 'yes', 0.385, 1.0, 100.0) == 0.0
+    assert pr.bid_depth_ahead({}, 'yes', 0.40, 1.0, 75.0) == 75.0
+
+
+def test_maker_fill_uses_quote_time_snapshot_not_newer_cycle(monkeypatch):
+    """Execute against the depth that justified the resting quote."""
+    cond, yes, no = 'c', 'Y', 'N'
+
+    def quote_fn(books, tok, vol, pys, st, tick, remaining, max_quotes):
+        return [dict(cond=cond, leg='yes', price=0.40, size=100.0,
+                     tick=0.01)]
+
+    quote_book = dict(
+        ts=1000, cond=cond, slug='x', depth_available=True,
+        yes_book_ts_ms=99000, no_book_ts_ms=99500,
+        yes_book_hash='a' * 40, no_book_hash='b' * 40,
+        yes_depth_last_received_ts=100.0, no_depth_last_received_ts=100.1,
+        yes_depth_last_applied_server_ts_ms=99000,
+        no_depth_last_applied_server_ts_ms=99500,
+        yes_depth_last_applied_received_ts=100.0,
+        no_depth_last_applied_received_ts=100.1,
+        depth_causal_complete=True,
+        depth_session_ids=['s1', 's1'],
+        yes_bid=0.40, yes_ask=0.44, no_bid=0.56, no_ask=0.60,
+        yes_bid_sz=30, no_bid_sz=100, yes_ask_sz=100, no_ask_sz=100,
+        yes_bid_levels=[{'price': '0.40', 'size': '30'}],
+        yes_ask_levels=[{'price': '0.44', 'size': '100'}],
+        no_bid_levels=[{'price': '0.56', 'size': '100'}],
+        no_ask_levels=[{'price': '0.60', 'size': '100'}])
+    newer_book = dict(quote_book)
+    newer_book.update({
+        'ts': 1060, 'yes_book_ts_ms': 102000, 'no_book_ts_ms': 102500,
+        'yes_book_hash': 'c' * 40, 'no_book_hash': 'd' * 40,
+        'yes_bid_sz': 1000,
+        'yes_bid_levels': [{'price': '0.40', 'size': '1000'}],
+    })
+    prints = [dict(ts=1040, cond=cond, asset=yes, side='SELL',
+                   price=0.40, size=50.0)]
+    out = pr.simulate(
+        {cond: (yes, no)}, {cond: 1000}, {cond: 0.01}, {cond: 2000},
+        prints, [quote_book, newer_book],
+        {yes: (cond, 'yes'), no: (cond, 'no')},
+        1000, 1090, 0.0, size=200.0, improve=0, queue=True,
+        min_leg=0.0, max_leg=1.0, max_yes_mid=1.0,
+        complete_naked=True, complete_max_cost=0.99, quote_fn=quote_fn,
+        fee_hist={cond: [(0, {'rate': 0.01, 'exponent': 1,
+                              'takerOnly': True, 'rebateRate': 0.25})]})
+    fill = out['fill_log'][0]
+
+    assert fill['depth_ahead_shares'] == pytest.approx(30.0), fill
+    assert fill['depth_book_hash'] == 'a' * 40, fill
+    assert fill['depth_yes_book_ts_ms'] == 99000, fill
+    assert fill['yes_bid_levels'] == [{'price': '0.40', 'size': '30'}], fill
+    assert fill['depth_locator']['yes_bid'] == [
+        {'price': '0.40', 'size': '30'}], fill
+
+
+def test_builder_rest_depth_identity_passes_per_fill_gate(tmp_path):
+    """The depth tape's REST session identity must satisfy the actual fill gate."""
+    import build_l2_depth_tape as tape
+    import research_backtest as rb
+
+    universe = tmp_path / 'universe.jsonl'
+    universe.write_text(json.dumps([{
+        'conditionId': 'c', 'yes': 'Y', 'no': 'N',
+    }]) + '\n')
+    books = tmp_path / 'books.jsonl'
+    books.write_text(json.dumps({
+        'cond': 'c', 'ts': 100, 'observed_ts_ms': 100_000,
+        'request_ts_ms': 99_000, 'slug': 's', 'tick': 0.01,
+        'yes_bid': 0.40, 'yes_ask': 0.45,
+        'no_bid': 0.55, 'no_ask': 0.60,
+        'yes_bid_sz': 10, 'yes_ask_sz': 7,
+        'no_bid_sz': 11, 'no_ask_sz': 8,
+        'yes_book_ts_ms': 99_500, 'no_book_ts_ms': 99_600,
+        'yes_book_hash': 'a' * 40, 'no_book_hash': 'b' * 40,
+        'book_depth_source': 'rest_same_response',
+        'yes_bid_levels': [{'price': '0.40', 'size': '10'}],
+        'yes_ask_levels': [{'price': '0.45', 'size': '7'}],
+        'no_bid_levels': [{'price': '0.55', 'size': '11'}],
+        'no_ask_levels': [{'price': '0.60', 'size': '8'}],
+    }) + '\n')
+    # The test helper is shared with the builder suite; keep the manifest
+    # fixture format identical to the real collector.
+    import test_build_l2_depth_tape as builder_tests
+    _, manifest_sha = builder_tests._session_manifest(
+        tmp_path / 'session_manifests', tokens=('Y', 'N'), created=99.0)
+    l2 = tmp_path / 'events.jsonl'
+    l2.write_text(json.dumps({
+        'boundary': 'start', 'session_id': 's1', 'received_ts': 90.0,
+        'manifest_path': 'session_manifests/s1.json',
+        'manifest_sha256': manifest_sha,
+        'registered_tokens': 2, 'shard_count': 1,
+    }) + '\n' + json.dumps({
+        'boundary': 'stop', 'session_id': 's1', 'received_ts': 101.0,
+        'session_complete': True,
+    }) + '\n')
+    depth_path = tmp_path / 'depth.jsonl'
+    tape.build_depth_tape(
+        books=books, empty_books=None, universe=universe,
+        l2_events=[l2], out=depth_path, session='s1')
+    row = json.loads(depth_path.read_text())
+    assert row['depth_session_ids'] == ['s1', 's1'], row
+    fill = {
+        'cond': 'c', 'leg': 'yes', 'cause': 'maker',
+        'price': 0.40, 'size': 10.0, 'depth_ahead_shares': 0.0,
+        'fee': 0.0, 'fee_source': 'maker_zero_by_protocol',
+        'fee_schedule': {'rate': 0.01, 'exponent': 1,
+                         'takerOnly': True, 'rebateRate': 0.25},
+        'ts': 100.0,
+        'depth_available': True, 'depth_source': 'full_l2',
+        'depth_fallback_reason': None,
+        'depth_book_hash': row['yes_book_hash'],
+        'depth_book_ts_ms': row['yes_book_ts_ms'],
+        'depth_yes_book_hash': row['yes_book_hash'],
+        'depth_no_book_hash': row['no_book_hash'],
+        'depth_yes_book_ts_ms': row['yes_book_ts_ms'],
+        'depth_no_book_ts_ms': row['no_book_ts_ms'],
+        'depth_session_ids': row['depth_session_ids'],
+        'depth_last_update_ts_ms': row['depth_last_update_ts_ms'],
+        # _book_depth_identity reads the leg-level fields, so a REST depth
+        # row must expose both legs explicitly rather than only aggregate
+        # maxima.
+        'yes_depth_last_applied_server_ts_ms': row[
+            'yes_depth_last_applied_server_ts_ms'],
+        'no_depth_last_applied_server_ts_ms': row[
+            'no_depth_last_applied_server_ts_ms'],
+        'yes_depth_last_received_ts': row['yes_depth_last_received_ts'],
+        'no_depth_last_received_ts': row['no_depth_last_received_ts'],
+        'yes_depth_last_applied_received_ts': row[
+            'yes_depth_last_applied_received_ts'],
+        'no_depth_last_applied_received_ts': row[
+            'no_depth_last_applied_received_ts'],
+        'depth_last_applied_server_ts_ms': pr._numeric_max([
+            row['yes_depth_last_applied_server_ts_ms'],
+            row['no_depth_last_applied_server_ts_ms']]),
+        'depth_last_received_ts': pr._numeric_max([
+            row['yes_depth_last_received_ts'],
+            row['no_depth_last_received_ts']]),
+        'depth_last_applied_received_ts': pr._numeric_max([
+            row['yes_depth_last_applied_received_ts'],
+            row['no_depth_last_applied_received_ts']]),
+        'depth_causal_complete': True,
+        'depth_synthetic': row['depth_synthetic'],
+        'yes_depth_synthetic': row['yes_depth_synthetic'],
+        'no_depth_synthetic': row['no_depth_synthetic'],
+    }
+    assert fill['depth_synthetic'] is False
+    assert fill['yes_depth_synthetic'] is False
+    assert fill['no_depth_synthetic'] is False
+    assert rb.per_fill_depth_evidence_violation(
+        {'fills': 1}, [fill]) is None
+
+
+def test_maker_fill_records_full_l2_depth_provenance(monkeypatch):
+    cond, yes, no = 'c', 'Y', 'N'
+
+    def quote_fn(books, tok, vol, pys, st, tick, remaining, max_quotes):
+        return [dict(cond=cond, leg='yes', price=0.40, size=100.0,
+                     tick=0.01)]
+
+    book = dict(ts=1000, cond=cond, slug='x', depth_available=True,
+                yes_bid=0.40, yes_ask=0.44, no_bid=0.56, no_ask=0.60,
+                yes_bid_sz=30, no_bid_sz=100, yes_ask_sz=100, no_ask_sz=100,
+                yes_bid_levels=[{'price': '0.40', 'size': '30'}],
+                yes_ask_levels=[{'price': '0.44', 'size': '100'}],
+                no_bid_levels=[{'price': '0.56', 'size': '100'}],
+                no_ask_levels=[{'price': '0.60', 'size': '100'}])
+    prints = [dict(ts=1001, cond=cond, asset=yes, side='SELL',
+                   price=0.40, size=50.0)]
+    out = pr.simulate(
+        {cond: (yes, no)}, {cond: 1000}, {cond: 0.01}, {cond: 2000},
+        prints, [book], {yes: (cond, 'yes'), no: (cond, 'no')},
+        1000, 1060, 0.0, size=200.0, improve=0, queue=True,
+        min_leg=0.80, max_leg=0.95, max_yes_mid=0.97, quote_fn=quote_fn)
+    fill = out['fill_log'][0]
+    assert fill['size'] == pytest.approx(20.0), fill
+    assert fill['depth_available'] is True, fill
+    assert fill['depth_source'] == 'full_l2', fill
+    assert fill['depth_ahead_shares'] == pytest.approx(30.0), fill
+    assert fill['depth_fallback_reason'] is None, fill
+    assert out['fills_without_full_depth'] == 0, out
+    assert out['maker_fills_without_full_depth'] == 0, out
+    assert out['fill_depth_coverage'] == pytest.approx(1.0), out
+
+
+def test_maker_fill_carries_full_l2_snapshot_identity(monkeypatch):
+    cond, yes, no = 'c', 'Y', 'N'
+
+    def quote_fn(books, tok, vol, pys, st, tick, remaining, max_quotes):
+        return [dict(cond=cond, leg='yes', price=0.40, size=100.0,
+                     tick=0.01)]
+
+    book = dict(
+        ts=1000, cond=cond, slug='x', depth_available=True,
+        yes_book_ts_ms=99000, no_book_ts_ms=99500,
+        yes_book_hash='a' * 40, no_book_hash='b' * 40,
+        yes_depth_last_received_ts=100.0, no_depth_last_received_ts=100.1,
+        yes_depth_last_applied_server_ts_ms=99000,
+        no_depth_last_applied_server_ts_ms=99500,
+        yes_depth_last_applied_received_ts=100.0,
+        no_depth_last_applied_received_ts=100.1,
+        depth_causal_complete=True,
+        yes_bid=0.40, yes_ask=0.44, no_bid=0.56, no_ask=0.60,
+        yes_bid_sz=30, no_bid_sz=100, yes_ask_sz=100, no_ask_sz=100,
+        yes_bid_levels=[{'price': '0.40', 'size': '30'}],
+        yes_ask_levels=[{'price': '0.44', 'size': '100'}],
+        no_bid_levels=[{'price': '0.56', 'size': '100'}],
+        no_ask_levels=[{'price': '0.60', 'size': '100'}])
+    prints = [dict(ts=1001, cond=cond, asset=yes, side='SELL',
+                   price=0.40, size=50.0)]
+    out = pr.simulate(
+        {cond: (yes, no)}, {cond: 1000}, {cond: 0.01}, {cond: 2000},
+        prints, [book], {yes: (cond, 'yes'), no: (cond, 'no')},
+        1000, 1060, 0.0, size=200.0, improve=0, queue=True,
+        min_leg=0.80, max_leg=0.95, max_yes_mid=0.97, quote_fn=quote_fn)
+    fill = out['fill_log'][0]
+
+    assert fill['depth_book_hash'] == 'a' * 40
+    assert fill['depth_no_book_hash'] == 'b' * 40
+    assert fill['depth_book_ts_ms'] == 99000
+    assert fill['depth_no_book_ts_ms'] == 99500
+    assert fill['depth_last_applied_server_ts_ms'] == 99500
+    assert fill['depth_last_applied_received_ts'] == pytest.approx(100.1)
+
+
+def test_maker_touch_fallback_is_not_counted_as_full_depth(monkeypatch):
+    out = run(True, monkeypatch)
+    fill = out['fill_log'][0]
+    assert fill['depth_available'] is False, fill
+    assert fill['depth_source'] == 'touch_size_fallback', fill
+    assert fill['depth_fallback_reason'] == 'bid_levels_missing', fill
+    assert out['fills_without_full_depth'] == 1, out
+    assert out['maker_fills_without_full_depth'] == 1, out
+    assert out['completion_fills_without_full_depth'] == 0, out
+    assert out['fill_depth_coverage'] == pytest.approx(0.0), out
+
+
+def test_completion_fill_records_full_l2_depth_provenance():
+    cond, yes, no = 'c', 'Y', 'N'
+
+    def quote_fn(books, tok, vol, pys, st, tick, remaining, max_quotes):
+        return [dict(cond=cond, leg='yes', price=0.40, size=300.0,
+                     tick=0.01, sleeve_sizes={'low': 300.0})]
+
+    books = [
+        dict(ts=1000, cond=cond, slug='x', depth_available=True,
+             yes_bid=0.40, yes_ask=0.44, no_bid=0.56, no_ask=0.60,
+             yes_bid_sz=100, no_bid_sz=100, yes_ask_sz=100, no_ask_sz=300,
+             yes_bid_levels=[{'price': '0.40', 'size': '100'}],
+             yes_ask_levels=[{'price': '0.44', 'size': '100'}],
+             no_bid_levels=[{'price': '0.56', 'size': '100'}],
+             no_ask_levels=[{'price': '0.60', 'size': '100'}]),
+        dict(ts=1030, cond=cond, slug='x', depth_available=True,
+             yes_book_ts_ms=102000, no_book_ts_ms=102500,
+             yes_book_hash='c' * 40, no_book_hash='d' * 40,
+             yes_depth_last_received_ts=103.0,
+             no_depth_last_received_ts=103.1,
+             yes_depth_last_applied_server_ts_ms=102000,
+             no_depth_last_applied_server_ts_ms=102500,
+             yes_depth_last_applied_received_ts=103.0,
+             no_depth_last_applied_received_ts=103.1,
+             depth_causal_complete=True,
+             yes_bid=0.46, yes_ask=0.50, no_bid=0.50, no_ask=0.54,
+             yes_bid_sz=100, no_bid_sz=100, yes_ask_sz=100, no_ask_sz=300,
+             yes_bid_levels=[{'price': '0.46', 'size': '100'}],
+             yes_ask_levels=[{'price': '0.50', 'size': '100'}],
+             no_bid_levels=[{'price': '0.50', 'size': '100'}],
+             no_ask_levels=[
+                 {'price': '0.54', 'size': '100'},
+                 {'price': '0.56', 'size': '100'},
+                 {'price': '0.58', 'size': '100'},
+             ]),
+    ]
+    prints = [dict(ts=1001, cond=cond, asset=yes, side='SELL',
+                   price=0.40, size=300.0)]
+    out = pr.simulate(
+        {cond: (yes, no)}, {cond: 1000}, {cond: 0.01}, {cond: 2000},
+        prints, books, {yes: (cond, 'yes'), no: (cond, 'no')},
+        1000, 1120, 0.0, size=200.0, improve=0, queue=False,
+        min_leg=0.80, max_leg=0.95, max_yes_mid=0.97, complete_naked=True,
+        complete_max_cost=0.99, quote_fn=quote_fn,
+        fee_hist={cond: [(0, {'rate': 0.05, 'exponent': 1,
+                              'takerOnly': True, 'rebateRate': 0.25})]})
+    completion = [f for f in out['fill_log'] if f['cause'] == 'completion']
+    assert completion, out['fill_log']
+    fill = completion[0]
+    assert fill['depth_available'] is True, fill
+    assert fill['depth_source'] == 'full_l2', fill
+    assert fill['depth_fallback_reason'] is None, fill
+    assert fill['depth_no_book_hash'] == 'd' * 40, fill
+    assert fill['depth_yes_book_hash'] == 'c' * 40, fill
+    assert fill['depth_no_book_ts_ms'] == 102500, fill
+    assert fill['depth_last_applied_server_ts_ms'] == 102500, fill
+    assert fill['depth_last_applied_received_ts'] == pytest.approx(103.1), fill
+    assert fill['depth_causal_complete'] is True, fill
+    assert out['completion_fills_without_full_depth'] == 0, out
+    assert out['fills_without_full_depth'] == 0, out
+    assert out['fill_depth_coverage'] == pytest.approx(1.0), out
+
+
+def test_completion_touch_fallback_is_not_counted_as_full_depth():
+    cond, yes, no = 'c', 'Y', 'N'
+
+    def quote_fn(books, tok, vol, pys, st, tick, remaining, max_quotes):
+        return [dict(cond=cond, leg='yes', price=0.40, size=300.0,
+                     tick=0.01, sleeve_sizes={'low': 300.0})]
+
+    books = [
+        dict(ts=1000, cond=cond, slug='x', depth_available=True,
+             yes_bid=0.40, yes_ask=0.44, no_bid=0.56, no_ask=0.60,
+             yes_bid_sz=100, no_bid_sz=100, yes_ask_sz=100, no_ask_sz=300,
+             yes_bid_levels=[{'price': '0.40', 'size': '100'}],
+             yes_ask_levels=[{'price': '0.44', 'size': '100'}],
+             no_bid_levels=[{'price': '0.56', 'size': '100'}],
+             no_ask_levels=[{'price': '0.60', 'size': '100'}]),
+        dict(ts=1030, cond=cond, slug='x', depth_available=False,
+             yes_bid=0.46, yes_ask=0.50, no_bid=0.50, no_ask=0.54,
+             yes_bid_sz=100, no_bid_sz=100, yes_ask_sz=100, no_ask_sz=300),
+    ]
+    prints = [dict(ts=1001, cond=cond, asset=yes, side='SELL',
+                   price=0.40, size=300.0)]
+    out = pr.simulate(
+        {cond: (yes, no)}, {cond: 1000}, {cond: 0.01}, {cond: 2000},
+        prints, books, {yes: (cond, 'yes'), no: (cond, 'no')},
+        1000, 1120, 0.0, size=200.0, improve=0, queue=False,
+        min_leg=0.80, max_leg=0.95, max_yes_mid=0.97, complete_naked=True,
+        complete_max_cost=0.99, quote_fn=quote_fn,
+        fee_hist={cond: [(0, {'rate': 0.05, 'exponent': 1,
+                              'takerOnly': True, 'rebateRate': 0.25})]})
+    fill = [f for f in out['fill_log'] if f['cause'] == 'completion'][0]
+    assert fill['depth_available'] is False, fill
+    assert fill['depth_source'] == 'touch_size_fallback', fill
+    assert fill['depth_fallback_reason'] == 'ask_levels_missing', fill
+    assert fill['depth_touch_size_used'] == pytest.approx(300.0), fill
+    assert out['completion_fills_without_full_depth'] == 1, out
+    assert out['maker_fills_without_full_depth'] == 0, out
+    assert out['fills_without_full_depth'] == 1, out
+    assert out['fill_depth_coverage'] == pytest.approx(0.5), out
+
+
+def test_completion_fee_enters_settlement_cost_basis_and_pnl():
+    """The taker completion fee must reduce realized settlement PnL once.
+
+    Cash already pays the fee.  If the position cost basis excludes it, a
+    winning settlement adds the payout back against a cost that never carried
+    the fee, silently erasing the fee from realized PnL.
+    """
+    cond, yes, no = 'c', 'Y', 'N'
+
+    def quote_fn(books, tok, vol, pys, st, tick, remaining, max_quotes):
+        return [dict(cond=cond, leg='yes', price=0.40, size=5.0,
+                     tick=0.01)]
+
+    book = dict(ts=1000, cond=cond, slug='x', yes_bid=0.40, yes_ask=0.44,
+                no_bid=0.54, no_ask=0.55, yes_bid_sz=100, no_bid_sz=100,
+                yes_ask_sz=100, no_ask_sz=100)
+    prints = [dict(ts=1001, cond=cond, asset=yes, side='SELL',
+                   price=0.40, size=5.0)]
+    schedule = {'rate': 0.01, 'exponent': 1,
+                'takerOnly': True, 'rebateRate': 0.25}
+    out = pr.simulate(
+        {cond: (yes, no)}, {cond: 1000}, {cond: 0.01}, {cond: 2000},
+        prints, [book], {yes: (cond, 'yes'), no: (cond, 'no')},
+        1000, 1060, 0.0, size=5.0, improve=0, queue=False,
+        min_leg=0.80, max_leg=0.95, max_yes_mid=0.97,
+        complete_naked=True, complete_max_cost=0.99, quote_fn=quote_fn,
+        settle_during=False, fee_hist={cond: [(0, schedule)]})
+    completion = [f for f in out['fill_log'] if f['cause'] == 'completion']
+    assert len(completion) == 1, out['fill_log']
+    fee = completion[0]['fee']
+    assert fee == pytest.approx(0.01238)
+    # Maker YES at 0.40, completion NO at 0.55.  The pair merges for $5, so
+    # the fee reduces realized merge PnL exactly once rather than remaining in
+    # cash as an unexplained difference.
+    expected = 5.0 - (5.0 * 0.40 + 5.0 * 0.55 + fee)
+    assert out['merged'] == pytest.approx(5.0), out
+    assert out['merge_pnl'] == pytest.approx(expected), out
+    assert out['realized_total'] == pytest.approx(expected), out
+    assert out['total'] == pytest.approx(expected), out
+    assert out['fee_paid'] == pytest.approx(fee), out
+    # The completion cost basis itself must be all-in, not just notional.
+    assert out['merge_cost'] == pytest.approx(5.0 * 0.40 + 5.0 * 0.55 + fee)
+
+
+def test_unrelated_completion_fee_does_not_reduce_maker_cap():
+    """Only inventory cost occupies room after a taker fee is already paid."""
+    good, good_yes, good_no = 'g', 'GY', 'GN'
+    other, other_yes, other_no = 'o', 'OY', 'ON'
+
+    def quote_fn(books, tok, vol, pys, st, tick, remaining, max_quotes):
+        return [
+            dict(cond=other, leg='yes', price=0.40, size=100.0,
+                 tick=0.01, sleeve_sizes={'other': 100.0}),
+            dict(cond=good, leg='no', price=0.60, size=100.0,
+                 tick=0.01, sleeve_sizes={'good': 100.0}),
+        ]
+
+    books = [
+        dict(ts=1000, cond=good, slug='good-on-november-1-2026',
+             yes_bid=0.10, yes_ask=0.20, no_bid=0.50, no_ask=0.60,
+             yes_bid_sz=100, no_bid_sz=100, yes_ask_sz=100, no_ask_sz=100),
+        dict(ts=1000, cond=other, slug='other-on-november-1-2026',
+             yes_bid=0.30, yes_ask=0.40, no_bid=0.60, no_ask=0.70,
+             yes_bid_sz=100, no_bid_sz=100, yes_ask_sz=100, no_ask_sz=100),
+    ]
+    prints = [
+        dict(ts=1001, cond=other, asset=other_yes, side='SELL',
+             price=0.40, size=10.0),
+        dict(ts=1060, cond=good, asset=good_no, side='SELL',
+             price=0.60, size=10.0),
+    ]
+    schedule = {'rate': 0.98, 'exponent': 0,
+                'takerOnly': True, 'rebateRate': 0.25}
+    out = pr.simulate(
+        {good: (good_yes, good_no), other: (other_yes, other_no)},
+        {good: 1000, other: 1000}, {good: 0.01, other: 0.01},
+        {good: 2000, other: 2000}, prints, books,
+        {good_yes: (good, 'yes'), good_no: (good, 'no'),
+         other_yes: (other, 'yes'), other_no: (other, 'no')},
+        1000, 1120, 0.0, size=10.0, exposure=100.0, improve=0, queue=False,
+        min_leg=0.0, max_leg=1.0, max_yes_mid=1.0,
+        complete_naked=True, complete_max_cost=0.99,
+        quote_fn=quote_fn, settle_during=False,
+        fee_hist={good: [(0, schedule)], other: [(0, schedule)]})
+    good_fills = [f for f in out['fill_log'] if f['cond'] == good]
+    assert out['fee_by_cause'].get('completion', 0.0) > 0, out
+    assert good_fills, out['fill_log']
+    assert good_fills[0]['size'] * good_fills[0]['price'] <= 100.0 + 1e-9
+
+
+def test_completion_multilevel_fee_is_summed_per_level():
+    """Fee rounding is per exchange fill, not applied to an average price."""
+    cond, yes, no = 'c', 'Y', 'N'
+
+    def quote_fn(books, tok, vol, pys, st, tick, remaining, max_quotes):
+        return [dict(cond=cond, leg='yes', price=0.40, size=300.0,
+                     tick=0.01, sleeve_sizes={'low': 300.0})]
+
+    books = [
+        dict(ts=1000, cond=cond, slug='x', yes_bid=0.40, yes_ask=0.44,
+             no_bid=0.56, no_ask=0.60, yes_bid_sz=100, no_bid_sz=100,
+             yes_ask_sz=100, no_ask_sz=300),
+        dict(ts=1030, cond=cond, slug='x', depth_available=True,
+             yes_bid=0.46, yes_ask=0.50, no_bid=0.50, no_ask=0.54,
+             yes_bid_sz=100, no_bid_sz=100, yes_ask_sz=100, no_ask_sz=300,
+             no_ask_levels=[
+                 {'price': '0.54', 'size': '100'},
+                 {'price': '0.56', 'size': '100'},
+                 {'price': '0.58', 'size': '100'},
+             ]),
+    ]
+    prints = [dict(ts=1001, cond=cond, asset=yes, side='SELL',
+                   price=0.40, size=300.0)]
+    schedule = {'rate': 0.05, 'exponent': 1,
+                'takerOnly': True, 'rebateRate': 0.25}
+    out = pr.simulate(
+        {cond: (yes, no)}, {cond: 1000}, {cond: 0.01}, {cond: 2000},
+        prints, books, {yes: (cond, 'yes'), no: (cond, 'no')},
+        1000, 1120, 0.0, size=200.0, improve=0, queue=False,
+        min_leg=0.80, max_leg=0.95, max_yes_mid=0.97,
+        complete_naked=True, complete_max_cost=0.99, quote_fn=quote_fn,
+        settle_during=False,
+        fee_hist={cond: [(0, schedule)]})
+    fill = [f for f in out['fill_log'] if f['cause'] == 'completion'][0]
+    expected_fee = sum(pr.pce.weather_taker_fee(
+        level['price'], level['size'], fee_schedule=schedule)
+        for level in fill['levels_used'])
+    assert fill['fee'] == pytest.approx(expected_fee), fill
+    # Explicit 5%/exp-1 arithmetic at 0.54/0.56/0.58 for 100 shares each.
+    assert fill['fee'] == pytest.approx(3.692), fill
+
+
+def test_completion_fee_is_not_recovered_by_pair_merge():
+    """All-in completion cost must survive the merge cost basis.
+
+    The fill pays a taker fee on the completion leg.  At merge that leg is
+    combined with the maker leg, so the fee must be consumed as part of the
+    merged cost basis.  Otherwise cash pays the fee but merge PnL reports the
+    old fee-free spread, and headline realized PnL is optimistic.
+    """
+    cond, yes, no = 'c', 'Y', 'N'
+
+    def quote_fn(books, tok, vol, pys, st, tick, remaining, max_quotes):
+        return [dict(cond=cond, leg='yes', price=0.40, size=5.0,
+                     tick=0.01)]
+
+    book = dict(ts=1000, cond=cond, slug='x', yes_bid=0.40, yes_ask=0.44,
+                no_bid=0.54, no_ask=0.55, yes_bid_sz=100, no_bid_sz=100,
+                yes_ask_sz=100, no_ask_sz=100)
+    prints = [dict(ts=1001, cond=cond, asset=yes, side='SELL',
+                   price=0.40, size=5.0)]
+    schedule = {'rate': 0.01, 'exponent': 1,
+                'takerOnly': True, 'rebateRate': 0.25}
+    out = pr.simulate(
+        {cond: (yes, no)}, {cond: 1000}, {cond: 0.01}, {cond: 2000},
+        prints, [book], {yes: (cond, 'yes'), no: (cond, 'no')},
+        1000, 1060, 0.0, size=5.0, improve=0, queue=False,
+        min_leg=0.80, max_leg=0.95, max_yes_mid=0.97,
+        complete_naked=True, complete_max_cost=0.99, quote_fn=quote_fn,
+        settle_during=False, fee_hist={cond: [(0, schedule)]})
+    completion = [f for f in out['fill_log'] if f['cause'] == 'completion']
+    assert len(completion) == 1, out['fill_log']
+    fee = completion[0]['fee']
+    notional_profit = 5.0 - (5.0 * 0.40 + 5.0 * 0.55)
+    expected = notional_profit - fee
+    assert out['merged'] == pytest.approx(5.0), out
+    assert out['merge_pnl'] == pytest.approx(expected), out
+    assert out['realized_total'] == pytest.approx(expected), out
+    assert out['total'] == pytest.approx(expected), out
+
+
+def test_completion_notional_respects_event_cap_before_fee():
+    """A taker completion may not spend room reserved for its fee."""
+    cond, yes, no = 'c', 'Y', 'N'
+
+    def quote_fn(books, tok, vol, pys, st, tick, remaining, max_quotes):
+        return [dict(cond=cond, leg='yes', price=0.40, size=5.0,
+                     tick=0.01)]
+
+    book = dict(ts=1000, cond=cond, slug='x',
+                yes_bid=0.40, yes_ask=0.44, no_bid=0.46, no_ask=0.50,
+                yes_bid_sz=100, no_bid_sz=100, yes_ask_sz=100, no_ask_sz=100,
+                depth_available=True,
+                no_ask_levels=[{'price': '0.50', 'size': '100'}],
+                asks_book_hash=None)
+    prints = [dict(ts=1001, cond=cond, asset=yes, side='SELL',
+                   price=0.40, size=5.0)]
+    schedule = {'rate': 0.05, 'exponent': 1,
+                'takerOnly': True, 'rebateRate': 0.25}
+    out = pr.simulate(
+        {cond: (yes, no)}, {cond: 1000}, {cond: 0.01}, {cond: 2000},
+        prints, [book], {yes: (cond, 'yes'), no: (cond, 'no')},
+        1000, 1060, 0.0, size=5.0, improve=0, queue=False,
+        min_leg=0.80, max_leg=0.95, max_yes_mid=0.97,
+        complete_naked=True, complete_max_cost=0.99, quote_fn=quote_fn,
+        settle_during=False, max_event=4.0,
+        fee_hist={cond: [(0, schedule)]})
+    completion = [f for f in out['fill_log'] if f['cause'] == 'completion']
+    assert completion, out['fill_log']
+    fill = completion[0]
+    event_cost = 5.0 * 0.40 + fill['size'] * fill['price'] + fill['fee']
+    # Maker cost is 2.0, leaving 2.0 event room.  The exact fee at .50 is
+    # .0125/share and the all-in .5125/share implies 3.9024 shares, but the
+    # maker fill itself is capped at 5 shares and the completion may not
+    # exceed the remaining one-sided quantity.
+    assert 0 < fill['size'] <= 5.0 + 1e-9, fill
+    assert event_cost <= 4.0 + 1e-9, (event_cost, fill, out)
+
+
+def test_completion_cap_solver_is_bounded_for_tiny_fee_sweep():
+    """The fee-aware resize must not iterate once per tiny share decrement."""
+    cond, yes, no = 'c', 'Y', 'N'
+
+    def quote_fn(books, tok, vol, pys, st, tick, remaining, max_quotes):
+        return [dict(cond=cond, leg='yes', price=0.10, size=5.0,
+                     tick=0.01)]
+
+    book = dict(ts=1000, cond=cond, slug='x', depth_available=True,
+                yes_bid=0.10, yes_ask=0.11, no_bid=0.04, no_ask=0.05,
+                yes_bid_sz=100, no_bid_sz=100, yes_ask_sz=100,
+                no_ask_sz=1000.0,
+                no_ask_levels=[{'price': '0.05', 'size': '1000'}])
+    prints = [dict(ts=1001, cond=cond, asset=yes, side='SELL',
+                   price=0.10, size=5.0)]
+    # Flat $0.10/share fee at a $0.05 ask: the naive half-cap notional sweep
+    # fits 5 shares but the exact fee makes that $0.75 all-in vs $0.50 room.
+    schedule = {'rate': 0.10, 'exponent': 0,
+                'takerOnly': True, 'rebateRate': 0.25}
+    calls = {'n': 0}
+    sweep_fee = pr.pce.sweep_fee
+
+    def counted(levels, *, fee_schedule):
+        calls['n'] += 1
+        if calls['n'] > 128:
+            raise AssertionError('cap solver exceeded its bound')
+        return sweep_fee(levels, fee_schedule=fee_schedule)
+
+    original = pr.pce.sweep_fee
+    pr.pce.sweep_fee = counted
+    try:
+        out = pr.simulate(
+            {cond: (yes, no)}, {cond: 1000}, {cond: 0.01}, {cond: 2000},
+            prints, [book], {yes: (cond, 'yes'), no: (cond, 'no')},
+            1000, 1061, 0.0, size=5.0, improve=0, queue=False,
+            min_leg=0.80, max_leg=0.95, max_yes_mid=0.97,
+            complete_naked=True, complete_max_cost=1.00,
+            quote_fn=quote_fn, settle_during=False, max_event=1.00,
+            fee_hist={cond: [(0, schedule)]})
+    finally:
+        pr.pce.sweep_fee = original
+    completion = [f for f in out['fill_log'] if f['cause'] == 'completion']
+    assert calls['n'] <= 128, calls
+    assert completion, out['fill_log']
+    fill = completion[0]
+    # Maker cost is $0.50, leaving $0.50 of event room.  At $0.05 plus a
+    # $0.10/share fee, 3.3333 shares use the room exactly.
+    assert fill['size'] * fill['price'] + fill['fee'] <= 0.50 + 1e-9
+    assert fill['size'] == pytest.approx(0.50 / 0.15, abs=2e-5)
+
+
+def test_completion_cap_trims_earlier_level_when_fee_exceeds_cap():
+    """A later level must not hide an over-cap fee on an earlier level."""
+    cond, yes, no = 'c', 'Y', 'N'
+
+    def quote_fn(books, tok, vol, pys, st, tick, remaining, max_quotes):
+        return [dict(cond=cond, leg='yes', price=0.10, size=5.0,
+                     tick=0.01)]
+
+    book = dict(ts=1000, cond=cond, slug='x', depth_available=True,
+                yes_bid=0.10, yes_ask=0.11, no_bid=0.03, no_ask=0.04,
+                yes_bid_sz=100, no_bid_sz=100, yes_ask_sz=100,
+                no_ask_sz=1000.0,
+                no_ask_levels=[
+                    {'price': '0.04', 'size': '2'},
+                    {'price': '0.05', 'size': '100'},
+                ])
+    prints = [dict(ts=1001, cond=cond, asset=yes, side='SELL',
+                   price=0.10, size=5.0)]
+    # The first 2-share level alone is $0.08 + $0.80 fee = $0.88, above the
+    # $0.50 room.  A marginal-level-only bisection rejects the completion.
+    schedule = {'rate': 0.40, 'exponent': 0,
+                'takerOnly': True, 'rebateRate': 0.25}
+    out = pr.simulate(
+        {cond: (yes, no)}, {cond: 1000}, {cond: 0.01}, {cond: 2000},
+        prints, [book], {yes: (cond, 'yes'), no: (cond, 'no')},
+        1000, 1061, 0.0, size=5.0, improve=0, queue=False,
+        min_leg=0.80, max_leg=0.95, max_yes_mid=0.97,
+        complete_naked=True, complete_max_cost=1.00,
+        quote_fn=quote_fn, settle_during=False, max_event=0.95,
+        fee_hist={cond: [(0, schedule)]})
+    completion = [f for f in out['fill_log'] if f['cause'] == 'completion']
+    assert completion, out['fill_log']
+    fill = completion[0]
+    # Deeper asks are not accessible while an earlier level is displayed:
+    # $0.40/share fee + $0.04 touch cost = $0.44/share.  With $0.45 of event
+    # room, at most 1.0227 shares can be taken at the touch.
+    assert fill['size'] * fill['price'] + fill['fee'] <= 0.45 + 1e-9
+    assert fill['size'] == pytest.approx(0.45 / 0.44, abs=2e-5)
+
+
+def test_completion_fee_is_included_in_merge_cost_basis():
+    """The merge cost basis must include the completion taker fee."""
+    st = dict(
+        positions={'c': dict(yes=5.0, no=5.0,
+                             yes_cost=2.0, no_cost=2.75 + 0.01238)},
+        cash=8000.0, realized=0.0, _event_of={'c': 'event'})
+    bins = collections.defaultdict(lambda: [0, 0.0, 0.0])
+    pr.merge_pairs(st, 'c', [], [], bins)
+    assert st['cash'] == pytest.approx(8005.0)
+    assert st['realized'] == pytest.approx(5.0 - 2.0 - 2.75 - 0.01238)
+    # The pair bin is computed from the actual average pair cost (0.952476),
+    # which lands in the .95-.98 bucket.  It must still reconcile to realized
+    # PnL, including the completion fee.
+    assert bins['.95-.98'][2] == pytest.approx(st['realized'])
+
+
+def test_maker_cap_does_not_reserve_global_taker_fee():
+    """Weather maker fills are zero-fee; unrelated taker fees are not maker room."""
+    good, good_yes, good_no = 'g', 'GY', 'GN'
+    other, other_yes, other_no = 'o', 'OY', 'ON'
+
+    def quote_fn(books, tok, vol, pys, st, tick, remaining, max_quotes):
+        return [
+            dict(cond=other, leg='yes', price=0.40, size=2.0, tick=0.01),
+            dict(cond=good, leg='no', price=0.80, size=2.0, tick=0.01),
+        ]
+
+    books = [
+        dict(ts=1000, cond=good, slug='good-on-november-1-2026',
+             yes_bid=0.10, yes_ask=0.20, no_bid=0.70, no_ask=0.80,
+             yes_bid_sz=100, no_bid_sz=100, yes_ask_sz=100, no_ask_sz=100),
+        dict(ts=1000, cond=other, slug='other-on-november-1-2026',
+             yes_bid=0.30, yes_ask=0.40, no_bid=0.60, no_ask=0.70,
+             yes_bid_sz=100, no_bid_sz=100, yes_ask_sz=100, no_ask_sz=100),
+    ]
+    prints = [
+        dict(ts=1001, cond=other, asset=other_yes, side='SELL',
+             price=0.40, size=2.0),
+        dict(ts=1060, cond=good, asset=good_no, side='SELL',
+             price=0.80, size=2.0),
+    ]
+    schedule = {'rate': 0.05, 'exponent': 1,
+                'takerOnly': True, 'rebateRate': 0.25}
+    out = pr.simulate(
+        {good: (good_yes, good_no), other: (other_yes, other_no)},
+        {good: 1000, other: 1000}, {good: 0.01, other: 0.01},
+        {good: 2000, other: 2000}, prints, books,
+        {good_yes: (good, 'yes'), good_no: (good, 'no'),
+         other_yes: (other, 'yes'), other_no: (other, 'no')},
+        1000, 1120, 0.0, size=2.0, exposure=2.0, improve=0, queue=False,
+        min_leg=0.0, max_leg=1.0, max_yes_mid=1.0,
+        complete_naked=True, complete_max_cost=0.99,
+        quote_fn=quote_fn, settle_during=False,
+        fee_hist={good: [(0, schedule)], other: [(0, schedule)]})
+    good_fills = [f for f in out['fill_log'] if f['cond'] == good]
+    assert good_fills, out['fill_log']
+    assert sum(f['size'] * f['price'] for f in good_fills) <= 2.0 + 1e-9

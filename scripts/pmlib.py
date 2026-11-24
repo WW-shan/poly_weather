@@ -182,9 +182,14 @@ def load_pyes_ledger(path, conds=None, start=None, end=None, strict=True):
 
 
 def _curl(url, out, post=None, timeout=30):
+    # Let curl stream the response into the private attempt path instead of
+    # holding a second copy in subprocess stdout.  The recorder requests many
+    # book chunks in parallel; capturing every body in the parent process
+    # raised the allocator high-water mark even though the parsed objects were
+    # short-lived.  The file is still validated before fetch() publishes it.
     cmd = ['curl', '-s', '-f', '--compressed', '--max-time', str(timeout),
            '-x', PROXY, '-H', 'Accept: application/json',
-           '-H', 'Accept-Encoding: gzip']
+           '-H', 'Accept-Encoding: gzip', '-o', out]
     if post is not None:
         cmd += ['-X', 'POST', '-H', 'Content-Type: application/json', '--data', post]
     cmd += [url]
@@ -196,25 +201,29 @@ def _curl(url, out, post=None, timeout=30):
         r = subprocess.run(cmd, capture_output=True,
                            timeout=float(timeout) + 5.0)
     except (OSError, subprocess.TimeoutExpired):
+        try: os.remove(out)
+        except OSError: pass
         return False
-    if r.returncode != 0 or not r.stdout:
+    if r.returncode != 0:
+        try: os.remove(out)
+        except OSError: pass
         return False
-    # Publish only a validated JSON body.  A killed/retrying fetch must not
-    # leave an HTTP-200 error object (or a torn body) behind as a cache hit.
+    # Keep compatibility with test doubles and the smart-search-style
+    # fallbacks that expose the body on stdout instead of writing ``-o``.
     try:
-        parsed = _loads(r.stdout.decode('utf-8', 'replace'))
-    except Exception:
-        return False
-    if is_error_payload(parsed):
-        return False
-    tmp = f'{out}.{os.getpid()}.{secrets.token_hex(4)}.tmp'
-    try:
-        with open(tmp, 'wb') as fh:
-            fh.write(r.stdout)
-        os.replace(tmp, out)
+        if not os.path.exists(out) or os.path.getsize(out) <= 0:
+            body = getattr(r, 'stdout', b'') or b''
+            if not body:
+                return False
+            with open(out, 'wb') as fh:
+                fh.write(body)
+        raw = open(out, 'rb').read()
+        parsed = _loads(raw.decode('utf-8', 'replace'))
+        if is_error_payload(parsed):
+            raise ValueError('API error payload')
         return True
-    except OSError:
-        try: os.remove(tmp)
+    except Exception:
+        try: os.remove(out)
         except OSError: pass
         return False
 
@@ -271,11 +280,17 @@ def fetch(url, out=None, post=None, tries=3, pause=1.0, force=False, timeout=30,
     fresh = (ttl is not None and os.path.exists(out)
              and time.time() - os.path.getmtime(out) < ttl)
     cache_valid = False
-    if os.path.exists(out) and os.path.getsize(out) > 2:
+    # A forced, non-TTL refresh is going to replace the cache.  Do not parse
+    # the superseded file first: the recorder forces every book/trade request,
+    # and parsing hundreds of old JSON responses before fetching their
+    # replacements both burns CPU and leaves large temporary object graphs
+    # resident long enough to inflate the long-running process RSS.
+    if (os.path.exists(out) and os.path.getsize(out) > 2
+            and (not force or fresh)):
         try:
             cached = _loads(open(out, encoding='utf-8').read())
             cache_valid = not is_error_payload(cached)
-            if cache_valid and (not force or fresh):
+            if cache_valid:
                 return cached
         except Exception:
             cache_valid = False

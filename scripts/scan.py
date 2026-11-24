@@ -24,10 +24,25 @@ GAMMA = "https://gamma-api.polymarket.com/events"
 CLOB  = "https://clob.polymarket.com"
 BATCH = 100
 
-def get_events(tag='weather', pages=6, force=False, strict=False):
+def get_events(tag='weather', pages=100, force=False, strict=False):
+    """Fetch active Gamma events until the first short/empty page.
+
+    ``pages`` is an explicit safety cap, not a normal operating limit.  A full
+    final page is never accepted as the end of the feed: strict mode probes the
+    next offset, and non-strict mode fails closed instead of silently returning
+    a truncated universe.  The previous default of six pages could truncate a
+    larger weather tag without any error.
+    """
+    try:
+        page_limit = int(pages)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError('pages must be a positive integer') from exc
+    if page_limit <= 0:
+        raise ValueError('pages must be a positive integer')
     out, seen = [], set()
     final_page_full = False
-    for off in range(0, pages*100, 100):
+    for page_index in range(page_limit):
+        off = page_index * 100
         d = fetch(f"{GAMMA}?tag_slug={tag}&closed=false&limit=100&offset={off}"
                   f"&order=volume24hr&ascending=false", force=force)
         if d is None:
@@ -43,25 +58,39 @@ def get_events(tag='weather', pages=6, force=False, strict=False):
             final_page_full = False
             break
         for e in d:
+            if not isinstance(e, dict) or not e.get('slug'):
+                if strict:
+                    raise RuntimeError(f'invalid event at offset {off}')
+                continue
             if e['slug'] not in seen:
-                seen.add(e['slug']); out.append(e)
+                seen.add(e['slug'])
+                out.append(e)
         final_page_full = len(d) == 100
-        if not final_page_full: break
-    if strict and final_page_full:
-        off = pages * 100
-        d = fetch(f"{GAMMA}?tag_slug={tag}&closed=false&limit=100&offset={off}"
-                  f"&order=volume24hr&ascending=false", force=force)
-        if d is None:
-            raise RuntimeError(f'event page fetch failed at offset {off}')
-        if not isinstance(d, list):
-            raise RuntimeError(
-                f'event page returned {type(d).__name__} at offset {off}')
-        if d:
-            raise RuntimeError(f'event pagination truncated at offset {off}')
+        if not final_page_full:
+            break
+
+    if not final_page_full:
+        return out
+
+    # A full final page is ambiguous.  Always probe one more page.  Strict
+    # mode surfaces a non-empty continuation; non-strict callers still fail
+    # closed rather than accepting a capped universe.
+    off = page_limit * 100
+    d = fetch(f"{GAMMA}?tag_slug={tag}&closed=false&limit=100&offset={off}"
+              f"&order=volume24hr&ascending=false", force=force)
+    if d is None:
+        raise RuntimeError(f'event pagination probe failed at offset {off}')
+    if not isinstance(d, list):
+        raise RuntimeError(
+            f'event pagination probe returned {type(d).__name__} at offset {off}')
+    if d:
+        raise RuntimeError(
+            f'event pagination remained non-empty at offset {off}; '
+            f'increase pages beyond {page_limit}')
     return out
 
 def books(token_ids, budget=None, workers=1, stale_first=None, touch_stale=False,
-          strict=False):
+          strict=False, executor=None):
     """Fetch books in chunks.
 
     ``budget`` (seconds) bounds the whole pass: a wedged proxy must not turn a
@@ -86,21 +115,38 @@ def books(token_ids, budget=None, workers=1, stale_first=None, touch_stale=False
     t0 = time.monotonic()
 
     def one(i, chunk):
-        left = (budget - (time.monotonic() - t0)) if budget is not None else 30
-        if budget is not None and left <= 0:
-            if strict:
-                raise RuntimeError('book snapshot incomplete: budget exhausted')
-            return None
-        d = fetch(f"{CLOB}/books", post=json.dumps([{'token_id': t} for t in chunk]),
-                  out=f"/tmp/pm_books_{os.getpid()}_{i}.json", force=True,
-                  timeout=max(1, min(10, left)),
-                  tries=1 if budget is not None else 3)
-        if d is not None and not isinstance(d, list):
-            if strict:
-                raise RuntimeError(f'book chunk returned {type(d).__name__}')
-            d = None
+        # A budgeted snapshot may have dozens of chunks in flight.  A single
+        # transient 429/timeout used to discard the entire snapshot because
+        # budget mode forced tries=1.  Keep the snapshot fail-closed, but give
+        # each chunk one bounded retry inside the same overall budget.
+        attempts = 2 if budget is not None and strict else 1
+        last_error = 'fetch failed'
+        d = None
+        for attempt in range(attempts):
+            left = (budget - (time.monotonic() - t0)) if budget is not None else 30
+            if budget is not None and left <= 0:
+                if strict:
+                    raise RuntimeError('book snapshot incomplete: budget exhausted')
+                return None
+            d = fetch(f"{CLOB}/books", post=json.dumps([{'token_id': t} for t in chunk]),
+                      out=f"/tmp/pm_books_{os.getpid()}_{i}.json", force=True,
+                      timeout=max(1, min(20, left)),
+                      tries=1 if budget is not None else 3,
+                      breaker=False)
+            if d is None:
+                last_error = f'book chunk fetch failed at index {i}'
+            elif not isinstance(d, list):
+                last_error = f'book chunk returned {type(d).__name__}'
+                d = None
+            else:
+                break
+            if attempt + 1 < attempts:
+                remaining = (budget - (time.monotonic() - t0)
+                             if budget is not None else 1.0)
+                if remaining > 0:
+                    time.sleep(min(0.25, remaining))
         if d is None and strict:
-            raise RuntimeError(f'book chunk fetch failed at index {i}')
+            raise RuntimeError(last_error)
         # A failed chunk must not monopolize the stale-first queue forever:
         # record the attempt so the next pass rotates it behind chunks that
         # have not been tried since.  Successful rows are still timestamped
@@ -111,22 +157,65 @@ def books(token_ids, budget=None, workers=1, stale_first=None, touch_stale=False
                 stale_first[t] = now
         return d
 
+    def recover(i, chunk):
+        """Retry a failed chunk by recursively splitting it.
+
+        The CLOB sometimes times out one large multi-token request while the
+        individual books are healthy.  Fail closed at the single-token leaf,
+        but never discard an otherwise complete snapshot because one large
+        request was too heavy.
+        """
+        try:
+            return one(i, chunk)
+        except RuntimeError:
+            if len(chunk) <= 1:
+                raise
+            middle = len(chunk) // 2
+            merged = []
+            for suffix, part in (('a', chunk[:middle]), ('b', chunk[middle:])):
+                value = recover(f'{i}{suffix}', part)
+                if value:
+                    merged.extend(value)
+            return merged
+
     if workers > 1 and budget is not None:
-        ex = ThreadPoolExecutor(max_workers=workers)
-        futs = [ex.submit(one, i, chunk) for i, chunk in enumerate(chunks)]
+        owns_executor = executor is None
+        ex = ThreadPoolExecutor(max_workers=workers) if owns_executor else executor
+        jobs = {ex.submit(one, i, chunk): (i, chunk)
+                for i, chunk in enumerate(chunks)}
         timed_out = False
+        failures = []
         try:
             timeout = max(0.0, budget - (time.monotonic() - t0))
-            for fut in as_completed(futs, timeout=timeout):
-                d = fut.result()
+            for fut in as_completed(jobs, timeout=timeout):
+                i, chunk = jobs[fut]
+                try:
+                    d = fut.result()
+                except RuntimeError as exc:
+                    if strict:
+                        failures.append((i, chunk, exc))
+                    continue
                 if d:
                     res.update({b['asset_id']: b for b in d})
         except FutureTimeout:
             timed_out = True
         finally:
-            ex.shutdown(wait=False, cancel_futures=True)
+            # A caller-owned executor is kept across snapshots.  Recreating a
+            # ThreadPoolExecutor every minute accumulated per-thread malloc
+            # arenas in the long-running recorder; the live process reached
+            # ~553 MB peak RSS while its live Python heap stayed ~6 MB.
+            # Pending work is still cancelled, but the worker threads survive
+            # for the next snapshot.
+            for future in jobs:
+                future.cancel()
+            if owns_executor:
+                ex.shutdown(wait=False, cancel_futures=True)
         if strict and timed_out:
             raise RuntimeError('book snapshot incomplete: budget exhausted')
+        for i, chunk, _exc in sorted(failures, key=lambda item: str(item[0])):
+            d = recover(i, chunk)
+            if d:
+                res.update({b['asset_id']: b for b in d})
         return res
 
     for i, chunk in enumerate(chunks):
@@ -138,7 +227,7 @@ def books(token_ids, budget=None, workers=1, stale_first=None, touch_stale=False
                 break
         else:
             left = 30
-        d = one(i, chunk)
+        d = recover(i, chunk) if strict else one(i, chunk)
         if d: res.update({b['asset_id']: b for b in d})
     return res
 

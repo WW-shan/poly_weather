@@ -42,6 +42,7 @@ official SDK's (verified in scripts/test_exchange_v2.py).  Order SUBMISSION is
 done through the official `polymarket-client` SDK in scripts/live.py.
 """
 import os, json, time, secrets, subprocess
+from decimal import Decimal, ROUND_CEILING, ROUND_FLOOR, ROUND_HALF_EVEN
 
 from eth_hash.auto import keccak
 
@@ -141,25 +142,66 @@ def _round_up(x, d):
     return -((-int(x * f) - (0 if abs(x * f - int(x * f)) < 1e-9 else 1)) // 1) / f
 
 
+_AMOUNT_DECIMALS = {
+    Decimal("0.1"): 3,
+    Decimal("0.01"): 4,
+    Decimal("0.005"): 5,
+    Decimal("0.0025"): 6,
+    Decimal("0.001"): 5,
+    Decimal("0.0001"): 6,
+}
+
+
+def _decimal(value):
+    return value if isinstance(value, Decimal) else Decimal(str(value))
+
+
+def _decimal_places(value):
+    exponent = value.normalize().as_tuple().exponent
+    return max(0, -int(exponent)) if isinstance(exponent, int) else 0
+
+
+def _round_amount(value, decimals):
+    if _decimal_places(value) <= decimals:
+        return value
+    value = value.quantize(Decimal(1).scaleb(-(decimals + 4)),
+                           rounding=ROUND_CEILING)
+    if _decimal_places(value) > decimals:
+        value = value.quantize(Decimal(1).scaleb(-decimals),
+                               rounding=ROUND_FLOOR)
+    return value
+
+
+def _parse_amount(value):
+    return int((value * Decimal(1_000_000)).quantize(
+        Decimal(1), rounding=ROUND_HALF_EVEN))
+
+
 def round_price(price, tick):
-    return round(round(price / tick) * tick, 10)
+    tick_d = _decimal(tick)
+    if tick_d <= 0:
+        raise ValueError("tick must be positive")
+    steps = (_decimal(price) / tick_d).quantize(
+        Decimal(1), rounding=ROUND_HALF_EVEN)
+    return float(steps * tick_d)
 
 
 def get_order_amounts(side, size, price, tick=0.01):
-    """(makerAmount, takerAmount) in 6-decimals, matching py-clob-client rounding.
+    """(makerAmount, takerAmount) in 6-decimals, matching the pinned SDK.
 
     BUY : maker pays collateral  -> makerAmount = size*price, takerAmount = size
     SELL: maker gives shares     -> makerAmount = size,        takerAmount = size*price
     """
-    p = round_price(price, tick)
-    size = _round_down(size, 2)
-    notional = size * p
-    # 4 decimals on the amount, same as the reference client
-    notional = _round_down(notional, 4) if round(notional, 6) == round(notional, 4) \
-        else _round_down(_round_up(notional, 6), 4)
-    if side == SIDE_BUY:
-        return int(round(notional * 1e6)), int(round(size * 1e6))
-    return int(round(size * 1e6)), int(round(notional * 1e6))
+    tick_d = _decimal(tick)
+    if tick_d not in _AMOUNT_DECIMALS:
+        raise ValueError(f"unsupported tick size: {tick}")
+    p = (_decimal(price) / tick_d).quantize(
+        Decimal(1), rounding=ROUND_HALF_EVEN) * tick_d
+    size_d = _decimal(size).quantize(Decimal("0.01"), rounding=ROUND_FLOOR)
+    notional = _round_amount(size_d * p, _AMOUNT_DECIMALS[tick_d])
+    maker, taker = ((notional, size_d) if side == SIDE_BUY
+                    else (size_d, notional))
+    return _parse_amount(maker), _parse_amount(taker)
 
 
 # --------------------------------------------------------------------- builder

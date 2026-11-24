@@ -29,6 +29,7 @@ import book_tape
 import pmlib
 from pmlib import load_pyes_ledger
 import shadow
+import paper_copy_execution as pce
 
 
 EVENT_RE = re.compile(r'^(.*?-on-[a-z]+-\d+-\d{4})')
@@ -44,6 +45,290 @@ def fresh_books(latest, now, max_age):
     """Latest book per condition, excluding quotes older than max_age seconds."""
     return {c: b for c, b in latest.items()
             if not b.get('empty') and now - b.get('ts', 0) <= max_age}
+
+
+DEPTH_FULL_L2 = 'full_l2'
+DEPTH_TOUCH_FALLBACK = 'touch_size_fallback'
+DEPTH_MISSING_SIZE_FALLBACK = 'missing_touch_size_fallback'
+DEPTH_INVALID_L2 = 'invalid_l2'
+
+
+def _depth_evidence(source, *, available, fallback_reason=None,
+                    ahead=0.0):
+    return dict(depth_available=bool(available), depth_source=source,
+                depth_fallback_reason=fallback_reason,
+                depth_ahead_shares=float(ahead))
+
+
+def _numeric_max(values):
+    parsed = []
+    for value in values:
+        try:
+            number = float(value)
+        except (TypeError, ValueError, OverflowError):
+            return None
+        if not math.isfinite(number):
+            return None
+        parsed.append(number)
+    return max(parsed) if parsed else None
+
+
+def _book_depth_identity(book, leg):
+    """Copy the full-L2 snapshot identity into a fill's evidence."""
+    yes_hash = book.get('yes_book_hash')
+    no_hash = book.get('no_book_hash')
+    yes_ts = book.get('yes_book_ts_ms')
+    no_ts = book.get('no_book_ts_ms')
+    # A fill row is a first-class replay artifact.  Preserve the full four-
+    # side snapshot so a later verifier does not need to join it back to a
+    # mutable book stream by timestamp.
+    stored_fill = {f'{side}_levels': book.get(f'{side}_levels')
+                   for side in ('yes_bid', 'yes_ask', 'no_bid', 'no_ask')}
+    return {
+        'depth_book_hash': book.get(f'{leg}_book_hash'),
+        'depth_book_ts_ms': book.get(f'{leg}_book_ts_ms'),
+        'depth_yes_book_hash': yes_hash,
+        'depth_no_book_hash': no_hash,
+        'depth_yes_book_ts_ms': yes_ts,
+        'depth_no_book_ts_ms': no_ts,
+        'depth_session_ids': list(book.get('depth_session_ids') or []),
+        'depth_last_update_ts_ms': book.get('depth_last_update_ts_ms'),
+        'depth_last_applied_server_ts_ms': _numeric_max([
+            book.get('yes_depth_last_applied_server_ts_ms'),
+            book.get('no_depth_last_applied_server_ts_ms'),
+        ]),
+        'depth_last_received_ts': _numeric_max([
+            book.get('yes_depth_last_received_ts'),
+            book.get('no_depth_last_received_ts'),
+        ]),
+        'depth_last_applied_received_ts': _numeric_max([
+            book.get('yes_depth_last_applied_received_ts'),
+            book.get('no_depth_last_applied_received_ts'),
+        ]),
+        'depth_causal_complete': bool(book.get('depth_causal_complete')),
+        # Keep the synthetic provenance in the per-fill evidence.  A REST
+        # reconstruction is real depth evidence, but the gate also needs to
+        # distinguish it from a synthetic bootstrap book.
+        'yes_depth_synthetic': book.get('yes_depth_synthetic'),
+        'no_depth_synthetic': book.get('no_depth_synthetic'),
+        'depth_synthetic': book.get('depth_synthetic'),
+        'depth_locator': {side: list(book.get(f'{side}_levels') or [])
+                          for side in ('yes_bid', 'yes_ask', 'no_bid', 'no_ask')},
+        **stored_fill,
+    }
+
+
+def bid_depth_ahead_with_evidence(book, leg, price, queue_mult,
+                                  fallback_size, *,
+                                  touch_size_available=True,
+                                  require_explicit_depth=False):
+    """Return queue-ahead shares and auditable depth provenance.
+
+    ``bid_depth_ahead`` is kept as a numeric compatibility wrapper.  The
+    replay uses this richer form so a touch-size fallback can never be mistaken
+    for a complete L2 observation.  A malformed or contradictory depth record
+    is marked invalid and yields zero ahead; the data-quality gate subsequently
+    rejects any fill carrying that evidence.
+    """
+    try:
+        px = float(price)
+        mult = float(queue_mult)
+    except (TypeError, ValueError, OverflowError):
+        return 0.0, _depth_evidence(
+            DEPTH_INVALID_L2, available=False,
+            fallback_reason='invalid price or queue multiplier')
+    if not math.isfinite(px) or not 0.0 <= px <= 1.0:
+        return 0.0, _depth_evidence(
+            DEPTH_INVALID_L2, available=False,
+            fallback_reason='invalid quote price')
+    if not math.isfinite(mult) or mult <= 0:
+        return 0.0, _depth_evidence(
+            DEPTH_INVALID_L2, available=False,
+            fallback_reason='invalid queue multiplier')
+    raw = book.get(f'{leg}_bid_levels')
+    if raw is None:
+        try:
+            fallback = float(fallback_size)
+        except (TypeError, ValueError, OverflowError):
+            fallback = 0.0
+            valid_fallback = False
+        else:
+            valid_fallback = math.isfinite(fallback) and fallback >= 0
+        if not valid_fallback:
+            return 0.0, _depth_evidence(
+                DEPTH_INVALID_L2, available=False,
+                fallback_reason='invalid touch size')
+        if not touch_size_available:
+            return 0.0, _depth_evidence(
+                DEPTH_MISSING_SIZE_FALLBACK, available=False,
+                fallback_reason='bid_levels_and_touch_size_missing',
+                ahead=max(0.0, fallback) * mult)
+        return (max(0.0, fallback) * mult,
+                _depth_evidence(
+                    DEPTH_TOUCH_FALLBACK, available=False,
+                    fallback_reason='bid_levels_missing',
+                    ahead=max(0.0, fallback) * mult))
+    if not isinstance(raw, list):
+        return 0.0, _depth_evidence(
+            DEPTH_INVALID_L2, available=False,
+            fallback_reason='bid_levels_not_list')
+    if book.get('depth_available') is False:
+        return 0.0, _depth_evidence(
+            DEPTH_INVALID_L2, available=False,
+            fallback_reason='depth_available_false')
+    if require_explicit_depth and book.get('depth_available') is not True:
+        return 0.0, _depth_evidence(
+            DEPTH_INVALID_L2, available=False,
+            fallback_reason='explicit_depth_flag_missing')
+    try:
+        best = float(book.get(f'{leg}_bid'))
+    except (TypeError, ValueError, OverflowError):
+        best = None
+    levels = []
+    seen_prices = set()
+    for level in raw:
+        try:
+            if not isinstance(level, dict):
+                raise TypeError
+            level_price = float(level['price'])
+            level_size = float(level['size'])
+        except (KeyError, TypeError, ValueError, OverflowError):
+            return 0.0, _depth_evidence(
+                DEPTH_INVALID_L2, available=False,
+                fallback_reason='invalid bid level')
+        if (not math.isfinite(level_price)
+                or not math.isfinite(level_size)
+                or level_price < 0 or level_price > 1 or level_size <= 0):
+            return 0.0, _depth_evidence(
+                DEPTH_INVALID_L2, available=False,
+                fallback_reason='invalid bid level')
+        if level_price in seen_prices:
+            return 0.0, _depth_evidence(
+                DEPTH_INVALID_L2, available=False,
+                fallback_reason='duplicate bid level')
+        seen_prices.add(level_price)
+        levels.append((level_price, level_size))
+    if best is not None and (not math.isfinite(best) or best < 0 or best > 1):
+        return 0.0, _depth_evidence(
+            DEPTH_INVALID_L2, available=False,
+            fallback_reason='invalid best bid')
+    # A full book must agree with the touch.  In particular, a non-empty
+    # levels list without the reported best bid, or a best bid absent from the
+    # levels list, is contradictory evidence and must never be treated as a
+    # complete queue snapshot.
+    if best is None:
+        if levels:
+            return 0.0, _depth_evidence(
+                DEPTH_INVALID_L2, available=False,
+                fallback_reason='best bid missing for nonempty levels')
+    elif not levels or abs(max(price for price, _size in levels) - best) > 1e-12:
+        return 0.0, _depth_evidence(
+            DEPTH_INVALID_L2, available=False,
+            fallback_reason='best bid disagrees with levels')
+    ahead = 0.0
+    if best is None or px <= best + 1e-12:
+        for level_price, level_size in levels:
+            if abs(level_price - px) <= 1e-12:
+                ahead = max(0.0, level_size) * mult
+                break
+    evidence = _depth_evidence(
+        DEPTH_FULL_L2, available=True, ahead=ahead)
+    evidence.update(_book_depth_identity(book, leg))
+    return ahead, evidence
+
+
+def bid_depth_ahead(book, leg, price, queue_mult, fallback_size):
+    """Return displayed shares ahead of a bid at an exact price."""
+    return bid_depth_ahead_with_evidence(
+        book, leg, price, queue_mult, fallback_size)[0]
+
+
+def ask_levels_agree_with_touch(book, leg):
+    """Return whether ask levels contradict the reported best ask.
+
+    Full-L2 completion fills may only consume levels that are internally
+    consistent with the book's reported touch.  A malformed list must never be
+    promoted to ``full_l2`` merely because it yields a plausible average.
+    """
+    raw = book.get(f'{leg}_ask_levels')
+    if not isinstance(raw, list) or not raw:
+        return False
+    try:
+        touch = float(book[f'{leg}_ask'])
+    except (KeyError, TypeError, ValueError, OverflowError):
+        return False
+    if not math.isfinite(touch) or touch < 0 or touch > 1:
+        return False
+    prices = []
+    seen_prices = set()
+    for row in raw:
+        try:
+            price = float(row['price'])
+            size = float(row['size'])
+        except (KeyError, TypeError, ValueError, OverflowError):
+            return False
+        if (not math.isfinite(price) or not math.isfinite(size)
+                or price < 0 or price > 1 or size < 0):
+            return False
+        if price in seen_prices:
+            return False
+        seen_prices.add(price)
+        if size > 0:
+            prices.append(price)
+    return bool(prices) and abs(min(prices) - touch) <= 1e-12
+
+
+def sweep_ask_levels(book, leg, qty, *, max_price=None, max_notional=None):
+    """Walk displayed ask levels for a taker order.
+
+    The returned rows are actual quantities consumed at each level.  Legacy
+    books without full levels return an empty list; callers then use the
+    touch-size fallback.  A level above ``max_price`` is never consumed.
+    """
+    if qty <= 0:
+        return [], 0.0
+    raw = book.get(f'{leg}_ask_levels')
+    if not isinstance(raw, list) or not raw:
+        return [], 0.0
+    levels = []
+    for row in raw:
+        try:
+            price = float(row['price'])
+            size = float(row['size'])
+        except (KeyError, TypeError, ValueError, OverflowError):
+            raise ValueError('invalid ask level')
+        if (not math.isfinite(price) or not math.isfinite(size)
+                or price < 0 or price > 1 or size < 0):
+            raise ValueError('invalid ask level')
+        if size > 0:
+            levels.append((price, size))
+    levels.sort(key=lambda item: item[0])
+    remaining = float(qty)
+    budget = None if max_notional is None else float(max_notional)
+    if budget is not None and (not math.isfinite(budget) or budget < 0):
+        raise ValueError('max_notional must be finite and non-negative')
+    used = []
+    cost = 0.0
+    for price, size in levels:
+        if remaining <= 1e-12:
+            break
+        if max_price is not None and price > float(max_price) + 1e-12:
+            break
+        take = min(remaining, size)
+        if budget is not None:
+            if price > 0:
+                take = min(take, max(0.0, budget) / price)
+            else:
+                take = min(take, max(0.0, budget))
+        if take <= 1e-12:
+            continue
+        used.append({'price': price, 'size': take})
+        notional = take * price
+        cost += notional
+        remaining -= take
+        if budget is not None:
+            budget -= notional
+    return used, cost
 
 
 def expand_ladder_quotes(quotes, tick=None, ladder=0, budget=None, hybrid=False,
@@ -396,6 +681,52 @@ def load_tick_history(path='data/tape/universe_hist.jsonl'):
     return dict(out)
 
 
+def load_fee_schedule_history(path='data/tape/universe_hist.jsonl'):
+    """condition -> sorted [(snapshot_ts, fee_schedule), ...].
+
+    A market's fee rate can differ from the category default and can change
+    during its life.  Keep the observed schedule series so fills use only the
+    last schedule known at their decision timestamp.
+    """
+    out = collections.defaultdict(list)
+    for lineno, d in pmlib.iter_jsonl(path, strict=True, require_object=True):
+        rows = d.get('rows')
+        if not isinstance(rows, list):
+            raise ValueError(f'{path}:{lineno}: universe snapshot rows is not a list')
+        try:
+            ts = int(d.get('ts'))
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise ValueError(f'{path}:{lineno}: bad snapshot ts') from exc
+        if ts <= 0:
+            raise ValueError(f'{path}:{lineno}: non-positive snapshot ts')
+        for r in rows:
+            if not isinstance(r, dict):
+                raise ValueError(f'{path}:{lineno}: universe row is not an object')
+            cond = r.get('conditionId')
+            schedule = r.get('feeSchedule')
+            if not cond or (schedule is None and r.get('feesEnabled') is not False):
+                continue
+            try:
+                schedule = pce._fee_schedule(dict(
+                    schedule or {}, feesEnabled=r.get('feesEnabled')))
+            except (AttributeError, TypeError, ValueError) as exc:
+                raise ValueError(
+                    f'{path}:{lineno}: invalid fee schedule for {cond}') from exc
+            out[cond].append((ts, schedule))
+    for cond in out:
+        out[cond].sort(key=lambda row: row[0])
+    return dict(out)
+
+
+def fee_schedule_at(fee_hist, cond, ts):
+    """Last observed fee schedule at/before ``ts``; missing is not zero."""
+    arr = (fee_hist or {}).get(cond) or []
+    i = bisect.bisect_right(arr, (float(ts), float('inf'))) - 1
+    if i < 0:
+        return None
+    return dict(arr[i][1])
+
+
 def tick_at(tick_hist, cond, ts, default=0.001):
     """Last observed tick at/before ``ts``; unknown history is not future."""
     arr = (tick_hist or {}).get(cond) or []
@@ -431,9 +762,38 @@ def load_books(start, end, keep, mark_cutoff=None, path=None, empty_path=None):
         try:
             cond = str(b.get('cond') or '')
             ts = float(b.get('ts'))
+            # New recorder rows carry millisecond observation and exchange
+            # timestamps.  Use the precise local completion time for decision
+            # availability while preserving the server clocks for audit.
+            if b.get('observed_ts_ms') is not None:
+                observed_ms = int(b['observed_ts_ms'])
+                if not math.isfinite(observed_ms) or observed_ms <= 0:
+                    raise ValueError('invalid observed timestamp')
+                ts = observed_ms / 1000.0
+            if b.get('request_ts_ms') is not None:
+                request_ms = int(b['request_ts_ms'])
+                if request_ms <= 0 or request_ms > ts * 1000.0:
+                    raise ValueError('invalid request timestamp')
+            for key in ('yes_book_ts_ms', 'no_book_ts_ms'):
+                if b.get(key) is None:
+                    continue
+                try:
+                    server_ms = int(b[key])
+                except (TypeError, ValueError, OverflowError) as exc:
+                    raise ValueError(f'invalid server timestamp {key}') from exc
+                if server_ms <= 0:
+                    raise ValueError(f'invalid server timestamp {key}')
+            for key in ('yes_book_hash', 'no_book_hash'):
+                if b.get(key) is not None and not str(b[key]).strip():
+                    raise ValueError(f'invalid server hash {key}')
             prices = tuple(float(b[k]) for k in
                            ('yes_bid', 'yes_ask', 'no_bid', 'no_ask'))
         except (KeyError, TypeError, ValueError, OverflowError) as exc:
+            if isinstance(exc, ValueError) and any(
+                    marker in str(exc) for marker in
+                    ('server timestamp', 'server hash', 'observed timestamp',
+                     'request timestamp')):
+                raise
             raise ValueError(f'{src}:{lineno}: malformed book row') from exc
         if (not cond or not math.isfinite(ts) or ts <= 0
                 or any(not math.isfinite(p) or not 0.0 <= p <= 1.0
@@ -962,6 +1322,7 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
              cycle=30, book_age=900, print_dedup=False,
              settled_path='data/settled_cache.json', vol_hist=None,
              tick_hist=None,
+             fee_hist=None,
              mid_hist_mode='book', settle_during=None, settle_grace=3600):
     cycle = int(cycle)
     if cycle < 1:
@@ -980,6 +1341,7 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
             or end_num <= start_num):
         raise ValueError('replay start/end must be finite and end > start')
     start, end = int(start_num), int(end_num)
+    min_edge_value = float(min_edge)
     if not math.isfinite(exposure) or exposure < 0:
         raise ValueError('exposure must be finite and >= 0')
     if not math.isfinite(size) or size < 0:
@@ -988,6 +1350,9 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
         raise ValueError('pair_cap must be finite and within [0, 1]')
     if not math.isfinite(min_edge) or min_edge < 0:
         raise ValueError('min_edge must be finite and >= 0')
+    if complete_naked and fee_hist is None:
+        raise ValueError(
+            'complete_naked requires point-in-time fee history')
     for name, value in (('max_event', max_event),
                         ('max_condition', max_condition)):
         if value is None:
@@ -1083,6 +1448,11 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
     quoted_conditions = set()
     fill_n = 0
     fill_log = []
+    fee_paid = 0.0
+    fee_by_cause = collections.Counter()
+    fee_by_cond = collections.Counter()
+    fills_missing_fee_schedule = 0
+    fee_schedule_fill_sources = collections.Counter()
     max_inv_cost = 0.0
     max_event_inv = 0.0
     min_cash = initial_cash
@@ -1160,6 +1530,26 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
         """Apply the paper desk's single post-print merge pass."""
         for cond in list(st['positions']):
             merge_pairs(st, cond, merge_pnl, pc_list, pc_bins)
+
+    def taker_fee_quote(cond, price, shares, *, decision_ts):
+        """Return (fee, schedule) from the point-in-time schedule."""
+        schedule = fee_schedule_at(fee_hist, cond, decision_ts)
+        if not isinstance(schedule, dict):
+            return None, None
+        if schedule.get('takerOnly') is True:
+            amount = float(pce.weather_taker_fee(
+                price, shares, fee_schedule=schedule))
+        else:
+            return None, schedule
+        return amount, schedule
+
+    def record_taker_fee(cond, amount, schedule, *, cause):
+        nonlocal fee_paid
+        fee_paid += amount
+        fee_by_cause[str(cause)] += amount
+        fee_by_cond[cond] += amount
+        fee_schedule_fill_sources['point_in_time_universe'] += 1
+        return schedule
 
     def settle_due(now):
         """Book positions that are due and whose winner was knowable by `now`.
@@ -1250,6 +1640,7 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
             ask size caps each take so the replay does not assume infinite depth.
             """
             nonlocal buy_cost, buy_sh, fill_n, max_inv_cost, min_cash
+            nonlocal fills_missing_fee_schedule
             fresh = fresh_books(latest, t, book_age)
             for cond, pos in list(st['positions'].items()):
                 y, n = pos['yes'], pos['no']
@@ -1266,44 +1657,224 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                 opp = 'no' if held == 'yes' else 'yes'
                 qty = abs(y - n)
                 held_avg = pos[held + '_cost'] / pos[held]
+                min_edge = float(pair_complete_min_edge
+                                 if pair_complete_min_edge is not None
+                                 else min_edge_value)
+                # The frozen strategy locks a pair only when the post-fee
+                # edge remains positive.  Apply the threshold to the published
+                # ask first; the actual all-in edge is checked again after the
+                # fee-aware sweep so a fee resize cannot hide a zero-edge fill.
+                opp_ask = b.get(opp + '_ask')
                 try:
-                    ask = float(b[opp + '_ask'])
-                except Exception:
+                    opp_ask = float(opp_ask)
+                except (TypeError, ValueError, OverflowError):
                     continue
-                if ask <= 0 or held_avg + ask > complete_max_cost + 1e-12:
+                if (not math.isfinite(opp_ask)
+                        or held_avg + opp_ask > 1.0 - min_edge + 1e-12):
                     continue
-                ask_sz_raw = b.get(opp + '_ask_sz')
-                if ask_sz_raw is None:
-                    ask_sz = qty
-                else:
-                    try:
-                        ask_sz = float(ask_sz_raw)
-                    except (TypeError, ValueError):
-                        continue
-                    if not (ask_sz > 0):
-                        continue
-                # The completion taker is sized by the naked position and the
-                # displayed ask depth, not by the quote-engine base size.  The
-                # latter capped low-s300 completion legs at 200 shares.
-                qty = min(qty, ask_sz)
-                if qty <= 0:
+                max_price = float(complete_max_cost) - held_avg
+                if max_price <= 0:
                     continue
                 inv_cost = sum(p2['yes_cost'] + p2['no_cost']
                                for p2 in st['positions'].values())
-                if ask > 1e-12:
-                    qty = min(qty, max(0.0, exposure - inv_cost) / ask)
-                    if max_event is not None:
-                        qty = min(qty, max(0.0, float(max_event) -
-                                           event_cost(cond)) / ask)
-                    if max_condition is not None:
-                        qty = min(qty, max(0.0, float(max_condition) -
-                                           condition_cost(cond)) / ask)
-                if qty <= 1e-9:
+                cap_values = [max(0.0, exposure - inv_cost)]
+                if max_event is not None:
+                    cap_values.append(max(0.0, float(max_event) -
+                                         event_cost(cond)))
+                if max_condition is not None:
+                    cap_values.append(max(0.0, float(max_condition) -
+                                         condition_cost(cond)))
+                cap_room = min(cap_values) if cap_values else None
+                # The fee consumes the same all-in cap as notional.  Fetch the
+                # full affordable-by-price and event-room depth first, then
+                # solve for the deepest prefix whose exact notional + fee fits.
+                # A half-cap provisional sweep can erase a valid completion
+                # when the fee is high or the remaining room is tiny.
+                max_notional = cap_room
+                if cap_room is not None and cap_room <= 0:
                     continue
-                st['cash'] -= qty * ask
+                raw_levels = b.get(opp + '_ask_levels')
+                levels_used = []
+                cost = 0.0
+                depth_evidence = None
+                if isinstance(raw_levels, list):
+                    # Levels are execution evidence only when the tape marks
+                    # them complete.  A list attached to depth_available=False
+                    # is contradictory and must not become a full-depth fill.
+                    if b.get('depth_available') is not True:
+                        continue
+                    if not ask_levels_agree_with_touch(b, opp):
+                        continue
+                    try:
+                        # First obtain the full visible fill up to the
+                        # event/exposure room; the all-in solver below shrinks
+                        # the quantity once using exact per-level fees.
+                        levels_used, cost = sweep_ask_levels(
+                            b, opp, qty, max_price=max_price,
+                            max_notional=max_notional)
+                    except ValueError:
+                        levels_used, cost = [], 0.0
+                    if not levels_used:
+                        continue
+                    top_ask = float(levels_used[0]['price'])
+                    qty = sum(float(level['size']) for level in levels_used)
+
+                    def _all_in_cap_ok(candidate_levels):
+                        schedule = fee_schedule_at(fee_hist, cond, t)
+                        if not isinstance(schedule, dict):
+                            return False
+                        try:
+                            candidate_fee = float(pce.sweep_fee(
+                                candidate_levels, fee_schedule=schedule))
+                        except ValueError:
+                            return False
+                        candidate_cost = sum(
+                            float(level['size']) * float(level['price'])
+                            for level in candidate_levels)
+                        return candidate_cost + candidate_fee <= cap_room + 1e-9
+
+                    # Fit the all-in (notional + exact rounded fee) cap.
+                    # Asks are swept in price order: keep whole affordable
+                    # levels, then bisect the first level whose full quantity
+                    # does not fit.  If even the first unit at that level
+                    # cannot fit, stop: deeper asks are never acceptable while
+                    # an earlier ask price is still displayed.
+                    if cap_room is not None and levels_used:
+                        full_levels = [dict(level) for level in levels_used]
+                        fitted = []
+                        for level in full_levels:
+                            candidate = fitted + [dict(level)]
+                            if _all_in_cap_ok(candidate):
+                                fitted = candidate
+                                continue
+                            lo, hi = 0.0, float(level['size'])
+                            for _ in range(48):
+                                mid = (lo + hi) / 2.0
+                                probe = fitted + [dict(level, size=mid)]
+                                if _all_in_cap_ok(probe):
+                                    lo = mid
+                                else:
+                                    hi = mid
+                            if lo > 1e-9:
+                                fitted.append(dict(level, size=lo))
+                            break
+                        levels_used = fitted
+                        if not levels_used:
+                            continue
+                        cost = sum(float(level['size']) * float(level['price'])
+                                   for level in levels_used)
+                        qty = sum(float(level['size']) for level in levels_used)
+                        # Reject any residual exact violation rather than let
+                        # a floating-point boundary emit an over-cap fill.
+                        if not _all_in_cap_ok(levels_used):
+                            continue
+                    ask = cost / qty if qty > 1e-12 else 0.0
+                    schedule_now = fee_schedule_at(fee_hist, cond, t)
+                    if not isinstance(schedule_now, dict):
+                        fills_missing_fee_schedule += 1
+                        continue
+                    if schedule_now.get('takerOnly') is not True:
+                        fills_missing_fee_schedule += 1
+                        continue
+                    try:
+                        fee_now = float(pce.sweep_fee(
+                            levels_used, fee_schedule=schedule_now))
+                    except ValueError:
+                        fills_missing_fee_schedule += 1
+                        continue
+                    if (qty > 1e-12
+                            and held_avg + (cost + fee_now) / qty
+                            > 1.0 - min_edge + 1e-12):
+                        continue
+                    if qty <= 1e-9 or ask <= 0:
+                        continue
+                    depth_evidence = dict(
+                        depth_available=True, depth_source=DEPTH_FULL_L2,
+                        depth_fallback_reason=None,
+                        depth_levels_used=len(levels_used),
+                        depth_available_qty=qty,
+                        depth_touch_size_used=None,
+                        depth_missing_size_assumed=False)
+                    depth_evidence.update(_book_depth_identity(b, opp))
+                    fee_amount = fee_now
+                    fee_schedule = schedule_now
+                    # Consume the visible levels so a later cycle cannot reuse
+                    # the same displayed ask liquidity.
+                    remaining_levels = []
+                    for raw in raw_levels:
+                        try:
+                            price = float(raw['price'])
+                            size = float(raw['size'])
+                        except (KeyError, TypeError, ValueError, OverflowError):
+                            continue
+                        used_size = sum(float(level['size'])
+                                        for level in levels_used
+                                        if abs(float(level['price']) - price) <= 1e-12)
+                        size -= used_size
+                        if size > 1e-12:
+                            remaining_levels.append(dict(raw, size=size))
+                    # Keep the aggregate touch fields intact for marking.
+                    # The depth list is the execution source; once it is empty,
+                    # later takers see no displayed depth rather than reusing
+                    # the original touch.
+                    b[opp + '_ask_levels'] = remaining_levels
+                else:
+                    try:
+                        top_ask = float(b[opp + '_ask'])
+                    except (KeyError, TypeError, ValueError, OverflowError):
+                        continue
+                    if (not math.isfinite(top_ask)
+                            or top_ask <= 0 or top_ask > max_price + 1e-12):
+                        continue
+                    ask_sz_raw = b.get(opp + '_ask_sz')
+                    missing_size_assumed = ask_sz_raw is None
+                    if missing_size_assumed:
+                        ask_sz = qty
+                    else:
+                        try:
+                            ask_sz = float(ask_sz_raw)
+                        except (TypeError, ValueError, OverflowError):
+                            continue
+                        if not math.isfinite(ask_sz) or not (ask_sz > 0):
+                            continue
+                    qty = min(qty, ask_sz)
+                    if qty <= 0:
+                        continue
+                    if top_ask > 1e-12:
+                        qty = min(qty, max(0.0, max_notional or 0.0) / top_ask)
+                    if qty <= 1e-9:
+                        continue
+                    ask = top_ask
+                    cost = qty * ask
+                    fee_amount, fee_schedule = taker_fee_quote(
+                        cond, ask, qty, decision_ts=t)
+                    if fee_amount is None:
+                        fills_missing_fee_schedule += 1
+                        continue
+                    if (cap_room is not None
+                            and cost + fee_amount > cap_room + 1e-9):
+                        # The touch fallback cannot be resized safely without
+                        # an all-in solve; reject rather than exceed the cap.
+                        continue
+                    depth_evidence = dict(
+                        depth_available=False,
+                        depth_source=DEPTH_TOUCH_FALLBACK,
+                        depth_fallback_reason=(
+                            'ask_levels_and_size_missing'
+                            if missing_size_assumed else 'ask_levels_missing'),
+                        depth_levels_used=0,
+                        depth_available_qty=ask_sz,
+                        depth_touch_size_used=(None if missing_size_assumed
+                                               else ask_sz),
+                        depth_missing_size_assumed=missing_size_assumed)
+                record_taker_fee(cond, fee_amount, fee_schedule,
+                                 cause='completion')
+                st['cash'] -= cost + fee_amount
                 min_cash = min(min_cash, st['cash'])
                 pos[opp] += qty
-                pos[opp + '_cost'] += qty * ask
+                # Cost basis is all-in.  The taker fee belongs to the shares
+                # being held and must flow through merge/settlement PnL once.
+                pos[opp + '_cost'] += cost + fee_amount
                 if pos[opp] - qty <= 1e-9:
                     pos[opp + '_ts'] = t
                 yes_token, no_token = tok.get(cond, (None, None))
@@ -1315,11 +1886,16 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                     tick=float(tick_now.get(cond) or 0.001),
                     cycle_ts=int(t),
                     quote_book_ts=b.get('ts'), quote_bid=b.get(opp + '_bid'),
-                    quote_ask=ask,
-                    quote_age=(t - b['ts']) if b.get('ts') is not None else None))
-                buy_cost += qty * ask
+                    quote_ask=top_ask,
+                    quote_age=(t - b['ts']) if b.get('ts') is not None else None,
+                    levels_used=levels_used,
+                    fee=fee_amount,
+                    fee_schedule=fee_schedule,
+                    fee_source='point_in_time_universe',
+                    **depth_evidence))
+                buy_cost += cost + fee_amount
                 buy_sh += qty
-                side_usd[opp] += qty * ask
+                side_usd[opp] += cost
                 side_sh[opp] += qty
                 fill_n += 1
                 inv_cost = sum(p2['yes_cost'] + p2['no_cost']
@@ -1447,24 +2023,33 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                 if key in new_persistent:
                     continue
                 b = recent.get(cond) or {}
+                bid_sz_raw = b.get(leg + '_bid_sz')
                 try:
                     bid = float(b[leg + '_bid'])
-                    bid_sz = float(b.get(leg + '_bid_sz') or 0.0)
                 except Exception:
-                    bid, bid_sz = None, 0.0
+                    bid = None
+                try:
+                    bid_sz = float(bid_sz_raw or 0.0)
+                except (TypeError, ValueError, OverflowError):
+                    bid_sz = 0.0
                 if sticky and key in persistent:
                     order = persistent[key]
                 else:
-                    # The tape only records depth at the touch.  Every ladder
-                    # rung at/below that touch is charged the same FIFO depth;
-                    # rungs above it improve the book and start with an empty
-                    # queue.  queue_mult stresses unobserved deeper depth.
+                    # A queue-aware quote must carry the provenance of the
+                    # depth used to place it.  A touch-size fallback is retained
+                    # for diagnosis but is rejected by the execution gate.
                     queued = queue and bid is not None and px <= bid + 1e-9
-                    ahead = bid_sz * queue_mult if queued else 0.0
+                    ahead, depth_evidence = bid_depth_ahead_with_evidence(
+                        b, leg, px, queue_mult, bid_sz,
+                        touch_size_available=bid_sz_raw is not None,
+                        require_explicit_depth=True)
+                    if not queued:
+                        ahead = 0.0
                     sleeve_sizes = dict(row.get('sleeve_sizes') or {})
                     sleeves = list(row.get('sleeves') or sleeve_sizes)
                     order = [px, sz, ahead, key, sleeve_sizes, sleeves,
-                             float(tk)]
+                             float(tk), depth_evidence, b.get('ts'), ahead,
+                             b.get('ts')]
                 new_persistent[key] = order
                 qmap[(cond, leg)].append(order)
             for key in list(qmap):
@@ -1526,7 +2111,9 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                     # exceed it.  Mirror that here; otherwise a print that is
                     # one share too large disappears entirely and understates
                     # capacity.  Cash is not a separate gate in shadow.py:
-                    # max_exposure already bounds filled inventory cost.
+                    # max_exposure already bounds filled inventory cost.  Fees
+                    # already paid are sunk and must not reduce future maker
+                    # capacity; taker cost basis includes them.
                     if px > 1e-12:
                         qty = min(qty, max(0.0, exposure - inv_cost) / px)
                         if max_event is not None:
@@ -1537,14 +2124,37 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                                                condition_cost(cond)) / px)
                     if qty <= 1e-9:
                         continue
+                    # Weather makers are never charged.  A missing fee
+                    # schedule is still rejected because it proves the token
+                    # metadata was incomplete; zero fee is not inferred from
+                    # absence.
+                    fill_ts = float(p.get('ts') or t)
+                    schedule_now = fee_schedule_at(fee_hist, cond, fill_ts)
+                    if fee_hist and schedule_now is None:
+                        fills_missing_fee_schedule += 1
+                        continue
+                    fee_amount, fee_schedule = 0.0, schedule_now
                     st['cash'] -= qty * px
                     min_cash = min(min_cash, st['cash'])
-                    fill_ts = float(p.get('ts') or t)
                     if pos[qleg] <= 1e-9:
                         pos[qleg + '_ts'] = fill_ts
                     pos[qleg] += qty
                     pos[qleg + '_cost'] += qty * px
                     qb = recent.get(cond) or {}
+                    # Queue-ahead consumption mutates order[2] as earlier
+                    # prints consume the resting queue.  Preserve the original
+                    # quote-time queue count and bind every fill to the
+                    # immutable snapshot that produced it.
+                    stored_depth = (order[7] if len(order) > 7
+                                    and isinstance(order[7], dict) else None)
+                    if stored_depth is not None:
+                        depth_evidence = dict(stored_depth)
+                        depth_evidence['depth_ahead_shares'] = float(
+                            order[9] if len(order) > 9 else ahead)
+                    else:
+                        depth_evidence = _depth_evidence(
+                            DEPTH_INVALID_L2, available=False,
+                            fallback_reason='order_depth_evidence_missing')
                     fill = dict(
                         cond=cond, leg=qleg, price=px, size=qty, ts=fill_ts,
                         cycle_ts=int(t),
@@ -1564,7 +2174,11 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                         quote_bid=qb.get(qleg + '_bid'),
                         quote_ask=qb.get(qleg + '_ask'),
                         quote_age=(fill_ts - qb['ts']
-                                   if qb.get('ts') is not None else None))
+                                   if qb.get('ts') is not None else None),
+                        fee=fee_amount,
+                        fee_schedule=fee_schedule,
+                        fee_source='maker_zero_by_protocol',
+                        **depth_evidence)
                     alloc = sleeve_alloc(order, qty)
                     if len(order) > 5 and order[5]:
                         fill['sleeves'] = list(order[5])
@@ -1693,6 +2307,8 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
     finally:
         shadow.time.time = real_time
         shadow.CFG.clear(); shadow.CFG.update(saved_cfg)
+    # ``settle_pnl`` and the position cost basis are already net of taker fees;
+    # buy_cost is the all-in cash outlay.  Do not subtract fees twice here.
     realized_total = sum(merge_pnl) + settle_pnl
     eq_mkt_end = realized_total + mark_pnl
     total_with_stale_marks = realized_total + mark_pnl + stale_mark_pnl
@@ -1730,6 +2346,65 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
     coverage_end = (residual_fresh_cost / residual_open_cost
                     if residual_open_cost > 1e-12 else 1.0)
     coverage_avg = (coverage_sum / coverage_n if coverage_n else 1.0)
+    nonempty_books = [b for b in books if not b.get('empty')]
+    server_book_ok = sum(
+        1 for b in nonempty_books
+        if b.get('yes_book_ts_ms') is not None
+        and b.get('no_book_ts_ms') is not None
+        and b.get('yes_book_hash') and b.get('no_book_hash')
+        and b.get('depth_available') is True
+        and b.get('yes_depth_synthetic') is False
+        and b.get('no_depth_synthetic') is False
+        and b.get('depth_causal_complete') is True)
+    server_book_coverage = (server_book_ok / len(nonempty_books)
+                            if nonempty_books else 0.0)
+    depth_book_ok = sum(1 for b in nonempty_books
+                        if b.get('depth_available') is True)
+    depth_book_coverage = (depth_book_ok / len(nonempty_books)
+                           if nonempty_books else 0.0)
+    fill_quote_ages = []
+    fills_missing_quote_age = 0
+    fills_stale_quote = 0
+    fill_depth_sources = collections.Counter()
+    fill_depth_fallback_reasons = collections.Counter()
+    fill_depth_ok = 0
+    fills_missing_depth_provenance = 0
+    maker_fills_without_full_depth = 0
+    completion_fills_without_full_depth = 0
+    for fill in fill_log:
+        raw_age = fill.get('quote_age')
+        try:
+            age = float(raw_age)
+        except (TypeError, ValueError, OverflowError):
+            fills_missing_quote_age += 1
+            age = None
+        if age is None:
+            pass
+        elif not math.isfinite(age):
+            fills_missing_quote_age += 1
+        elif age < 0 or age > book_age + 1e-9:
+            fills_stale_quote += 1
+        else:
+            fill_quote_ages.append(age)
+
+        source = fill.get('depth_source')
+        if not isinstance(source, str) or not source:
+            source = 'missing_depth_provenance'
+            fills_missing_depth_provenance += 1
+        fill_depth_sources[source] += 1
+        reason = fill.get('depth_fallback_reason')
+        if reason:
+            fill_depth_fallback_reasons[str(reason)] += 1
+        is_full = (fill.get('depth_available') is True
+                   and source == DEPTH_FULL_L2)
+        if is_full:
+            fill_depth_ok += 1
+        elif fill.get('cause') == 'maker':
+            maker_fills_without_full_depth += 1
+        elif fill.get('cause') == 'completion':
+            completion_fills_without_full_depth += 1
+    fills_without_full_depth = fill_n - fill_depth_ok
+    fill_depth_coverage = (fill_depth_ok / fill_n if fill_n else 1.0)
     merge_cost = st.get('merged_cost', 0.0)
     closed_cost = merge_cost + settled_cost
     event_count = len(refresh_event_peak())
@@ -1762,6 +2437,32 @@ def simulate(tok, vol, tick, ends, prints, books, amap, start, end, min_yes_mid,
                 fresh_book_coverage_end=coverage_end,
                 stale_book_cost_max=stale_cost_max,
                 nobook_book_cost_max=nobook_cost_max,
+                server_book_coverage=server_book_coverage,
+                depth_book_coverage=depth_book_coverage,
+                server_book_count=len(nonempty_books),
+                server_book_ok=server_book_ok,
+                depth_book_ok=depth_book_ok,
+                fills_missing_quote_age=fills_missing_quote_age,
+                fills_stale_quote=fills_stale_quote,
+                fill_quote_age_max=(max(fill_quote_ages)
+                                    if fill_quote_ages else None),
+                fills_without_full_depth=fills_without_full_depth,
+                fills_missing_depth_provenance=fills_missing_depth_provenance,
+                maker_fills_without_full_depth=maker_fills_without_full_depth,
+                completion_fills_without_full_depth=(
+                    completion_fills_without_full_depth),
+                fill_depth_coverage=fill_depth_coverage,
+                fill_depth_sources=dict(sorted(fill_depth_sources.items())),
+                fill_depth_fallback_reasons=dict(
+                    sorted(fill_depth_fallback_reasons.items())),
+                fill_quote_age_median=(statistics.median(fill_quote_ages)
+                                       if fill_quote_ages else None),
+                fee_paid=fee_paid,
+                fee_by_cause=dict(sorted(fee_by_cause.items())),
+                fee_by_cond=dict(sorted(fee_by_cond.items())),
+                fills_missing_fee_schedule=fills_missing_fee_schedule,
+                fee_schedule_fill_sources=dict(
+                    sorted(fee_schedule_fill_sources.items())),
                 settlement_coverage=coverage,
                 mark_cutoff=int(mark_cutoff),
                 mark_max_age=mark_max_age,

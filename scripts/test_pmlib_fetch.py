@@ -345,6 +345,30 @@ def test_force_refresh_failure_preserves_previous_cache(tmp_path, monkeypatch):
     assert json.loads(out.read_text()) == {'v': 1}
 
 
+def test_force_refresh_does_not_parse_an_old_cache(tmp_path, monkeypatch):
+    out = tmp_path / 'cache.json'
+    out.write_text('{"old": true}')
+    seen = []
+    real_loads = pmlib._loads
+
+    def loads(raw):
+        seen.append(raw)
+        if '"old"' in raw:
+            raise AssertionError('force refresh parsed the superseded cache')
+        return real_loads(raw)
+
+    def curl(_url, path, **kwargs):
+        open(path, 'w').write('{"new": true}')
+        return True
+
+    monkeypatch.setattr(pmlib, '_loads', loads)
+    monkeypatch.setattr(pmlib, '_curl', curl)
+    monkeypatch.setattr(pmlib, '_via_smartsearch', lambda *a, **k: False)
+    assert pmlib.fetch('https://x/refresh', out=str(out), force=True,
+                       tries=1, pause=0) == {'new': True}
+    assert seen and all('"old"' not in raw for raw in seen)
+
+
 def test_curl_has_os_level_timeout_and_degrades_to_false(tmp_path, monkeypatch):
     """A hung curl process must not defeat the caller's timeout budget."""
     seen = {}
@@ -398,6 +422,27 @@ def test_fetch_can_bypass_open_breaker_without_incrementing_it(
         assert pmlib._BREAKER['fails'] == 2
     finally:
         pmlib._BREAKER.update(fails=0, until=0.0)
+
+
+def test_curl_uses_a_file_sink_for_large_response_bodies(monkeypatch, tmp_path):
+    seen = []
+
+    class Resp:
+        returncode = 0
+        stdout = b''
+
+    def run(cmd, **kwargs):
+        seen.append((cmd, kwargs))
+        path = cmd[cmd.index('-o') + 1]
+        open(path, 'w').write('{"ok": true}')
+        return Resp()
+
+    monkeypatch.setattr(pmlib.subprocess, 'run', run)
+    out = tmp_path / 'large.json'
+    assert pmlib._curl('https://example.invalid/large', str(out),
+                       timeout=5) is True
+    assert out.read_text() == '{"ok": true}'
+    assert '-o' in seen[0][0] and seen[0][0][-1] == 'https://example.invalid/large'
 
 
 def test_curl_requests_compressed_gamma_pages(monkeypatch, tmp_path):
