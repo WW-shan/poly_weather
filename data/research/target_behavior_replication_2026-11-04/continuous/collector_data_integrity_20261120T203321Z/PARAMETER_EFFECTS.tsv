@@ -16,3 +16,6 @@ connect_timeout=max(60, ready_timeout)	removes 20s handshake cutoff; first full 
 heartbeat_timeout=60s + fixed PING cadence	avoids closing quiet shards on a delayed PONG; no false gaps in verified session	HELPFUL
 shutdown stop-boundary-before-cleanup	verified SIGTERM now emits stop boundary even when socket close is slow	HELPFUL
 v3 exact shard membership manifest	replay verifies digest and exact token coverage for non-contiguous pair shards	HELPFUL
+heartbeat_timeout=180s + at-least-one-successful-PING gate	prevents 60s false positives on quiet shards; 910-token natural session passed replay	HELPFUL	20261124T2103Z	a377e4237aef44e3b345b9e1b9697a99
+trade_coverage_exact_cycle_before_latest	Select valid cycles with receipt set equal to the requested frozen universe before max(finished_at, cycle)	HELPFUL: real ee9d audit changed INCOMPLETE at cycle 33/472 to PASS at exact cycle 22/476	20261125T000000Z	34a148d
+depth_builder_direct_drop_counter	Read replay._counts[pending_deltas_dropped_changes] instead of replay.summary() per event	HELPFUL: summary call count 4 -> 1 on regression fixture; 37 depth tests and 3735 full tests pass	20261125T000358Z	acbb3d4

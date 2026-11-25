@@ -174,3 +174,302 @@ Evidence: `audits/session_storm_fix_20261122T174656Z/`.
 - Remaining blockers are unchanged: server-book provenance 21,380/39,663 with
   1,660 top mismatches, and no authenticated own-order queue/fill/role/fee
   evidence. Production remains NO-GO; overall data remains DATA_INCOMPLETE.
+
+## 910-token verified session and heartbeat correction — 2026-11-24T21:03Z
+
+- Session `a377e4237aef44e3b345b9e1b9697a99` completed at its natural
+  boundary with 455 conditions / 910 tokens, 910/910 seen and ready, zero
+  gaps, zero reconnects, zero errors, and replay
+  `coverage_complete=true` with zero replay gaps and anomalies.
+- The 60-second heartbeat policy was not viable on the Japan route:
+  `78ea` timed out on shard 4, and `05a79` timed out on shards 1 and 8.
+  Those sessions were rejected by replay and their payloads were removed
+  after hashing.
+- The heartbeat policy is now 10-second PING cadence with a 180-second quiet
+  grace, plus per-shard last-data/PONG/PING timestamps in stream health.
+- Scope remains exactly `highest-temperature`, `vol24 >= 500`, both legs.
+  The 910-token universe contains 455 pairs, zero below-500 rows, and zero
+  non-target rows.
+
+## Sixth verified natural-stop session — 2026-11-23T23:46Z
+
+- Session `d283493e5732468bbf81638f368e9d17` naturally stopped with 448
+  conditions / 896 tokens.
+- Replay: 896/896 seen and ready, 0 gaps, 0 reconnects, 0 errors,
+  `session_complete=true`, `coverage_complete=true`, 0 replay gaps, 0 replay
+  anomalies. Tape: 974,017,020 bytes, SHA-256
+  `1d5f17a8e0492402302a357b077446c578c23f60d6657ff54340b3e7ac911679`.
+- Scope audit on the immutable universe snapshot: 0 rows below $500 volume,
+  0 non-target families, and both YES/NO legs present for all 448 conditions.
+- Evidence: `data/research/cleanroom_20261123T061200Z/VERIFIED_L2_D283_PAIR_20261124.json`.
+- Full suite after the final startup-error correction: 3662 passed, 52 skipped,
+  0 failed in 111.24 seconds. Focused collector/replay/cache suite: 188 passed;
+  stream-specific suite: 31 passed.
+- This raises the verified public-L2 natural-stop count to six. It does not
+  clear server-book provenance or authenticated own-order lifecycle evidence.
+
+## Midnight writer-split defect and 3282 verification — 2026-11-24T00:46Z
+
+- Real defect found: `JsonlEventSink` rotated one session into a new
+  UTC-day-named file at midnight. A caller replaying the session's start file
+  would silently omit every event after midnight.
+- Fixed: once a session file is open, that same file remains open until the
+  session closes. Regression test:
+  `test_jsonl_event_sink_keeps_one_session_file_across_midnight`.
+- `cd56` exposed the split and then failed for an independent reason: real
+  shard 2/8 transport disconnects near its natural stop left 804/910 ready.
+  Its payload was removed after compact hash/replay evidence was retained.
+- `3282dbf0553f42438f6e3c1d6089a8e8` is the seventh verified natural-stop
+  session: 430 conditions / 860 tokens, one file, 860/860 seen and ready,
+  0 gaps/reconnects/errors, `session_complete=true`,
+  `coverage_complete=true`, 0 replay gaps/anomalies. Tape: 819,016,436 bytes,
+  SHA-256 `7bbe8b15de879a9304259d12ad77758c967a6e75843dbad513be4be920983239`.
+- Full suite after the fix: 3662 passed, 52 skipped, 0 failed in 115.29s.
+- Evidence: `data/research/cleanroom_20261123T061200Z/VERIFIED_L2_3282_PAIR_20261124.json`.
+- Depth provenance on `d283` remains failed: 4,157 available / 5,563
+  non-empty rows, 1,268 top mismatches. The 95% gate is unchanged.
+
+## Eighth verified public session — 2026-11-24T01:20Z
+
+- Session `10cb62d7e9d34dfb9e15f100d3f75357` naturally stopped with 416
+  conditions / 832 tokens.
+- Independent replay: 832/832 seen and ready, 0 gaps, 0 reconnects, 0 errors,
+  `session_complete=true`, `coverage_complete=true`, 0 replay gaps, 0 replay
+  anomalies.
+- The boundary reported zero server-time regressions as well. Scope audit:
+  0 under-$500 rows, 0 non-target rows, all 416 conditions contain both legs.
+- Tape: 933,354,060 bytes, SHA-256
+  `6b2f98681ebca7271c068e12028e65a71b16afaeedb055a989ff3347987bf946`.
+- Evidence: `data/research/cleanroom_20261123T061200Z/VERIFIED_L2_10CB_PAIR_20261124.json`.
+- This raises the verified natural-stop public-L2 count to eight. Server-book
+  provenance and authenticated own-order lifecycle evidence remain unresolved.
+
+## 2026-11-24 — REST same-response full depth fix and verified session
+
+- The binding defect was not the WS replay clock. `recorder.py` persisted only
+  REST touch price/size plus server timestamp/hash, discarding the complete
+  YES/NO `bids`/`asks` lists returned by the same `/books` response.
+- Fixed by validating and persisting all four level lists on every nonempty
+  condition row (`book_depth_source=rest_same_response`). Any malformed,
+  nonfinite, out-of-range, duplicate-price, or missing side fails the snapshot
+  closed.
+- `build_l2_depth_tape.py` now prefers same-response REST depth over later WS
+  reconstruction; stale/touch-only history still uses the old path.
+- Empty semantics were tightened: a batch omission is not empty-book evidence.
+  The recorder requires an explicit REST object with timestamp/hash and empty
+  `bids`/`asks`, otherwise the pass raises `unconfirmed empty`.
+- Session `487303ab2faf498d9c431ca7745a607d` verified:
+  680/680 seen/ready/registered, one start/stop, session complete, replay
+  coverage complete, 0 gaps/reconnects/anomalies/errors.
+- Scoped depth tape: 9,520 rows; 2,979 explicit empty; 6,541 nonempty;
+  **6,541/6,541 = 100%** full depth; 0 missing; 0 top mismatches. The original
+  tape contained 392 nonempty rows from 14 conditions outside the L2 session
+  universe; those are explicitly excluded and counted, not hidden.
+- Evidence:
+  `data/research/cleanroom_20261124_rest_depth/VERIFIED_L2_4873_DEPTH_20261124.json`.
+- Full suite: **3667 passed, 52 skipped, 0 failed**.
+- The fresh 30-minute strategy window has no matured settlement; its replay
+  produced `0 prints` and no PnL. This is not a strategy success claim.
+- Remaining blocker: authenticated own-order lifecycle evidence. Production
+  remains **NO-GO**; execution/economics remains **DATA_INCOMPLETE**.
+
+## Cycle 31 — final live depth and replay identity (2026-11-24T06:15Z)
+
+- Per-fill references previously received an empty `depth_session_ids` from the
+  same-response REST branch; that is now fail-closed and bound to a verified
+  manifest digest, the start/stop window, and both-leg token membership.
+- The final-code natural session `edaa463299c44feeb1e98084115bc5a2` completed
+  with 870/870 seen/ready/registered, one start and one stop, zero gaps,
+  zero reconnects and zero replay anomalies.
+- Depth tape: 12,180 rows; 5,399 empty; 6,781 nonempty; 6,781 available;
+  0 missing; 0 top mismatches; 100% depth coverage. Every available row carries
+  the same two session IDs, manifest digest, both leg clocks and a snapshot
+  locator.
+- Full suite: **3677 passed, 52 skipped, 0 failed** in 110.33 seconds.
+- PnL remains **PNL_PENDING**: this window has no matured settlement. The
+  newest historical resolution timestamp is `2026-11-19T19:18:47Z`; the
+  2026-11-24 window cannot be substituted for it.
+- Authenticated own-order lifecycle evidence remains unavailable, so production
+  remains **NO-GO**.
+
+
+
+- Cleanup: removed an orphan 18.5 MB startup spool with no manifest, start boundary, or live reference. Audit: `data/research/cleanroom_20261124_final_live/STARTUP_SPOOL_CLEANUP_20261124.json`.
+
+## Network probe — 2026-11-24T07:02Z
+
+Three credential-free CLOB `/books` requests through the configured SOCKS5 route
+returned HTTP 200 in 0.49–1.11 seconds. The route is usable; the earlier shard 7
+heartbeat timeout was a one-off transport interruption, and the collector
+correctly invalidated that shard, counted one gap/reconnect, and marked that
+session `session_complete=false`.
+
+
+## Cycle 32 — strict clean gate and aggressive safe cleanup (2026-11-24T09:58Z)
+
+- Added `session_clean` to the L2 stop boundary and final status. It is stricter
+  than `session_complete`: no small/large server-time regressions, no stale
+  changes and no stale cache skips.
+- Replay now preserves and evaluates `session_clean`. `research_backtest` refuses
+  a depth manifest unless `clean_sessions == verified_sessions`.
+- `677a` (2 regressions/2 stale), `2684` (6/2 skips), `6cf9` (4/4) and older
+  `4873` (15/1) / `edaa` (8/0) are non-clean. They are retained only as audit
+  evidence and excluded from exact execution PnL.
+- `64cde` has 6,300 nonempty scoped rows with 100% full depth, identity,
+  manifest digest, locator, both-leg clocks and non-synthetic provenance; 339
+  out-of-session rows were excluded. Its legacy boundary lacks the new flag, so
+  strict cleanliness is an audit-backed inference from all-zero anomaly counters.
+- Full suite: 3680 passed, 52 skipped, 0 failed in 111.91s.
+- Cleanup reclaimed about 16.4 GB in non-clean L2 tapes, intermediate depth
+  copies and old raw cache. Retained 5 zero-regression historical tapes plus the
+  current live tape. Disk: 13 GiB system used / 320 GiB free.
+- Current `b141` session is 890/890 ready with zero anomalies at last check,
+  but PnL remains PENDING until it stops and matures.
+
+## Cycle 33 — controlled restart, scope audit, and final suite (2026-11-24T10:10Z)
+
+- The old launchd collector family `16945-16948` was stopped by a controlled
+  restart and the new code loaded as one family `79799-79804`.
+- Session `b141e28d73ae4eaeb93fccf091854304` ended with 890/890 coverage but
+  **1 server-time regression and 1 stale change**, so it is non-clean and cannot
+  enter exact execution PnL. Its payload remains only as audit evidence.
+- The new session `9d71ec4ad93c49979d07b3b684dc058d` has 440 conditions /
+  89 weather events / 880 tokens, 880/880 ready, 0 gaps, 0 reconnects, and
+  0 small/large server-time regressions or stale changes at the latest check.
+  It must still reach its natural 30-minute stop and emit `session_clean=true`.
+- Scope audit: minimum vol24 **500.585491**, zero under-$500 rows, zero
+  non-target families, both legs present, and exact token-set equality with the
+  session manifest.
+- Added explicit regressions: a native `session_clean=false` boundary cannot
+  become strict-clean, and a maker fill with full depth but no authenticated
+  own-order lifecycle is `DATA_BLOCKED`.
+- Final full suite: **3683 passed, 52 skipped, 0 failed** in 110.41s.
+- Cleanup reclaimed another ~202 MB of superseded intermediates/indexes;
+  disk is **114 GiB used / 319 GiB free**, system free memory 74%.
+- Launchd: only `com.polyweather.research-collector` is loadable/running. The
+  disabled database still contains enabled markers for dead `target-v4-checkpoint`
+  and six `poly_strategy_*` labels, but there are no plists or jobs; clearing
+  those root-owned records requires sudo and is not done silently.
+
+## Cycle 34 — first native-clean 30-minute session (2026-11-24T10:50Z)
+
+- Session `9d71ec4ad93c49979d07b3b684dc058d` reached a natural stop with
+  **session_complete=true and session_clean=true**. 880/880 tokens were
+  registered, ready and seen; gaps, reconnects, errors, small/large
+  server-time regressions, stale changes and stale skips were all zero.
+- Replay is `coverage_complete=true`, 1 verified / 1 complete / 1 clean,
+  0 invalid, 0 incomplete, 0 gaps and 0 anomalies.
+- Depth tape is bounded to the exact session and contains 12,320 rows:
+  5,433 explicit empty and 6,887 nonempty. All 6,887 nonempty rows have full
+  depth, matching session/manifest identity, both-leg hashes and clocks,
+  non-synthetic provenance, source locator, and touch price/size agreement.
+  Missing and top mismatches are both zero. SHA-256:
+  `6f7906b0ab5e34495b635e8ca831697801dce38b62431b8c29d7bdd9d2489776`.
+- Evidence: `data/research/cleanroom_20261124_native_clean_20261124T103239Z/VERIFIED_L2_9D71_DEPTH_20261124.json`.
+- Found and fixed the depth builder's cross-window defect: `--session` now
+  bounds REST output to the session start/stop instead of sweeping the whole
+  historical tape. The regression suite covers an explicit wider bound,
+  a no-manifest fail-closed case, and a row between start and manifest.
+- Final full suite: **3685 passed, 52 skipped, 0 failed** in 120.02s.
+- This clears the public L2 clean/depth gate. It does **not** clear
+  authenticated own-order lifecycle or matured PnL; production remains
+  **NO-GO / PNL_PENDING**.
+
+## Post-clean transport follow-up — 2026-11-24T11:05Z
+
+- `9c96b38e678b4a3187eae75727185b3c` ended with two shard disconnects
+  (`no close frame`) and was non-clean: 2 gaps, 2 reconnects, 1 server-time
+  regression and 1 stale change. It was not promoted.
+- Current `a0891edbee60441ea4e95ef9ae6af4d1` is 904/904 ready with fresh
+  status updates, but already has 2 server-time regressions and 2 stale
+  changes. It is non-clean regardless of token coverage.
+- This is the expected fail-closed behavior; the verified clean evidence
+  remains `9d71ec4ad93c49979d07b3b684dc058d` only.
+- Disk: 115 GiB used / 318 GiB free; system free memory 73%; one collector
+  family `79799/79802/79803/79804`. Production remains **NO-GO / PNL_PENDING**.
+
+## Cycle 36 — tape-order reconciliation, exact scope, and cleanup (2026-11-24T22:30Z)
+
+- Real-tape diagnosis found two distinct millisecond-order cases in the market
+  channel:
+  1. a full book at `t` arrived after deltas at `t + 9ms`; applying the book
+     blindly would rewind depth, but replaying those retained newer deltas on
+     top of the book reproduced the live aggregate exactly;
+  2. a changed delta at `t - 2ms` arrived after a full book at `t`; the book
+     already superseded it, so applying the delta would create a false transient.
+- The collector now keeps a bounded 128-delta history per token. A late full
+  book is accepted as `reconciled_stale_snapshot` only when the snapshot plus
+  all retained newer deltas exactly equals current full depth. A delta at or
+  before the current full-book timestamp is counted as `superseded_deltas` only
+  after receive-order validity is checked. Genuine regressions between the
+  snapshot and a newer applied delta remain non-clean anomalies.
+- Additional root fix: REST bootstrap now compares against the effective quote
+  watermark (last full book **or** last applied delta), not only the last full
+  book timestamp.
+- Fixed the trade-coverage auditor's `allow_universe_superset` empty-selection
+  crash. If no complete cycle covers the requested universe, it now returns
+  `INCOMPLETE` instead of raising `max() arg is an empty sequence`.
+- Focused regression suites: **208 passed** for L2 cache/replay/recorder/stream
+  and **10 passed** for trade coverage. The interim full suite was **3732
+  passed, 52 skipped, 0 failed**, 283,426,816-byte maximum RSS and zero swaps;
+  it began before the final auditor fix, so a final post-fix suite is still
+  required.
+- New 3-hour candidate `ee9dd64dfeaa4d1ebbfafad8cf64bdf2` started at
+  `2026-11-24T22:16:07Z`. Manifest SHA
+  `d0f62b46c6ddd8301bb268092613207ade99f7aafeeaa09d85b7054c659f030e`;
+  immutable copy matches. Universe snapshot SHA
+  `a20ddc6a52bc3859ae9317aac6ea4bb27ff5550d89371f626b4c3d0bdfcbc929`:
+  476 conditions / 94 weather events / 952 tokens, min vol24 **501.053**,
+  zero under-500 rows, all `highest-temperature`, exact token-set equality.
+  At the latest check: 952/952 ready, zero gaps/reconnects/errors and zero
+  server-time/stale/skip/reconciled/superseded counters.
+- Trade coverage PASS on the exact 476-condition cycle 17: 2,806/2,806 expected
+  realtime rows, 1,508/1,508 canonical taker rows, zero missing, pending,
+  duplicate, invalid or unclassified rows. Audit:
+  `audits/trade_coverage_ee9d_20261124T222323Z/audit.json`.
+- Cleanup deleted five non-salvageable L2 tapes (5,005,062,682 bytes), 85
+  dead-PID `/tmp/pm_*` files (16,686,543 bytes), old regenerable raw cache
+  (39,039,039 bytes), and the invalid `78e` derived 33-MB depth payload
+  (34,132,781 bytes): **5,094,921,045 bytes** total. Only the active `ee9d` L2
+  tape remains. `books.jsonl`, `books_empty.jsonl`, `universe_hist.jsonl`,
+  `gt.jsonl`, `trades.jsonl`, participant/coverage receipts and session
+  manifests were retained as backtest/audit inputs.
+- Disk after cleanup: **108 GiB used / 327 GiB free**. One project launchd
+  plist/job exists and is running. Dead disabled launchd labels have no plist
+  or service; their root-owned database entries cannot be deleted without sudo.
+- Historical clean audit `9d71` is no longer currently reproducible after the
+  manifest/tape deletion incident. It remains a historical summary only until
+  a later exact session closes cleanly.
+- Public L2 mechanics: **PASS for tested frozen scopes**. 3-hour clean
+  collection: **INCOMPLETE / candidate running**. Authenticated own-order
+  lifecycle: **DATA_BLOCKED**. PnL: **PNL_PENDING**. Production: **NO-GO**.
+
+## Cycle 37 — selector and depth-builder defects fixed (2026-11-25T00:25:09Z)
+
+- Trade-coverage preflight first returned INCOMPLETE because the auditor selected
+  the newest internally-valid cycle (cycle 33, 472 conditions) before checking
+  exact universe equality. The frozen L2 universe has 476 conditions, and valid
+  exact cycles 17–22 already existed. Fixed the selector to filter exact
+  requested-universe cycles first, then choose the newest. Real ee9d audit now
+  PASSes on exact cycle 22: 2,851/2,851 realtime rows, 1,467/1,467 canonical
+  taker rows, 0 missing/pending/duplicate/invalid/unclassified. Commit
+  `34a148d`; 11 focused tests pass.
+- The 19 conditions dropped by the next universe refresh all had `endDate`
+  `2026-11-24T12:00:00Z`; they have zero rows after the exact cycle-22 window
+  end. The reduction is not hiding live post-cycle trade coverage.
+- Depth construction called `replay.summary()` for every L2 event. Summary walks
+  all token/session state, creating O(events × tokens) overhead. The builder now
+  reads the maintained drop counter directly and builds summary once at the end.
+  Commit `acbb3d4`; 37 depth tests pass, including a regression that requires
+  exactly one summary build.
+- Final post-fix suite: **3,735 passed, 52 skipped, 0 failed** in 489.44s;
+  299,663,360-byte maximum RSS; 297,517,944-byte peak footprint; zero swaps.
+  Evidence: `audits/full_suite_final_20261125T000358Z/`.
+- `ee9dd64dfeaa4d1ebbfafad8cf64bdf2` remains live at 952/952 ready with zero missing/gaps/reconnects/
+  errors and zero server-time/stale/skip/superseded counters. Three
+  `reconciled_stale_snapshots` are retained as audit-only exact-proof events.
+  Natural stop remains due about `2026-11-25T01:16:07Z`.
+- Two depth preflights were invalidated without a verdict: the unbounded one
+  drained the live tape; the later tail-slice attempt still required a full
+  session-prefix state reconstruction. Final natural-stop reconstruction remains
+  the only admission path.

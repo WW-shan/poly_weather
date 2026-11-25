@@ -1,24 +1,23 @@
 # Next action
 
-1. Two consecutive 868-token / 434-condition sessions are verified:
-   `03ca0550de71484d9ab5933f5ae6622a` and
-   `3ab0ec8c6bfe4aebab45bd22d7b5c732`. Both have natural stop boundaries,
-   zero gaps/reconnects, and replay `coverage_complete=true`. The `3ab0` tape
-   is retained; the older `03ca` payload was removed after verification.
-2. The 896-token / 448-condition session `fd521767e7914b10927c97081d2b3145`
-   failed with one real shard transport disconnect and `session_complete=false`.
-   Its payload was removed after its hash and stop evidence were frozen.
-3. The current 894-token / 447-condition session
-   `78ea1b8914804dab9dcc2f52f6a9613d` is live and currently has 0 gaps and 0
-   reconnects. Do not use it until its natural stop boundary and independent
-   replay both pass.
-4. Server-book provenance remains below the 95% gate: 21,380/39,663 available
-   and 1,660 top mismatches. Do not lower the gate.
-5. Authenticated own-order lifecycle evidence (queue position, partial fills,
-   maker/taker role, cancel/replace, fee receipts) remains required for exact
-   personal execution replay. Public L2 supports public placement/fill
-   simulation, not proof of a private order's queue position.
-6. Keep the market scope exactly `highest-temperature`, `vol24 >= 500`, both
-   YES and NO legs. Do not collect non-highest-temperature or below-$500
-   markets for this lane.
-7. Production remains **NO-GO**. Overall data remains **DATA_INCOMPLETE**.
+1. Keep `ee9dd64dfeaa4d1ebbfafad8cf64bdf2` running to its natural 3-hour stop due about
+   `2026-11-25T01:16:07Z`.
+   - Require 952/952 registered/ready/seen.
+   - Require zero gaps, reconnects, errors, server-time regressions, large
+     regressions, stale changes, stale skips, rejected large updates, repair
+     tokens and buffer drops.
+   - `reconciled_stale_snapshots` and `superseded_deltas` are audit-only; any
+     nonzero value must retain exact snapshot-plus-delta proof.
+2. Verify both manifest copies and the universe snapshot, then run
+   manifest-bound replay for the exact session.
+3. Build the final scoped full-depth tape with both receive and book windows
+   bounded. Check both-leg identity/clocks/hash/locator, no missing depth, no
+   crossed books, no out-of-session rows, and zero per-fill depth omissions.
+4. Rerun `audit_trade_tape_coverage.py` against the exact frozen universe and
+   retain the PASS result.
+5. Run the per-fill depth/fee execution gate over retained fills from the frozen
+   pair strategy. Preserve the fill log, gate result, command, hashes, and
+   resource usage.
+6. Authenticated own-order lifecycle evidence remains **DATA_BLOCKED**.
+   PnL remains **PNL_PENDING** until matured settlement and all-in costs are
+   evaluated. Production remains **NO-GO**.
