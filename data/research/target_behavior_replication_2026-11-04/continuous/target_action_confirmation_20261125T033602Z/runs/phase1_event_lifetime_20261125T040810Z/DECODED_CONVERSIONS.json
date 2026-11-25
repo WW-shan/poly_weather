@@ -1,0 +1,6343 @@
+[
+ {
+  "ts": 1795419628,
+  "event": "highest-temperature-in-seoul-on-november-25-2026",
+  "title": "Highest temperature in Seoul (Incheon) on November 25?",
+  "tx": "0x53e87fe3ca75847c223d0e83575665d90b1031267537f3e85715023bb42b6f98",
+  "marketId": "0x519482963d77e22625c043fe06dbe1de5b790abf481b9dfdbea4ad6e9c9e0e00",
+  "indexSet": 208,
+  "bits": [
+   4,
+   6,
+   7
+  ],
+  "labels": [
+   "9°C",
+   "11°C",
+   "12°C"
+  ],
+  "questionCount": 11,
+  "amount": 1.1349,
+  "popcount": 3,
+  "cash": 2.2698,
+  "api_usdc": 2.2698,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795419704,
+  "event": "highest-temperature-in-seoul-on-november-25-2026",
+  "title": "Highest temperature in Seoul (Incheon) on November 25?",
+  "tx": "0xffd46efe4fa5b76b99e402010da6f6f4f9bc5d7f9ee78e035626b83aa0b01502",
+  "marketId": "0x519482963d77e22625c043fe06dbe1de5b790abf481b9dfdbea4ad6e9c9e0e00",
+  "indexSet": 192,
+  "bits": [
+   6,
+   7
+  ],
+  "labels": [
+   "11°C",
+   "12°C"
+  ],
+  "questionCount": 11,
+  "amount": 11.8651,
+  "popcount": 2,
+  "cash": 11.8651,
+  "api_usdc": 11.8651,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795421963,
+  "event": "highest-temperature-in-seoul-on-november-25-2026",
+  "title": "Highest temperature in Seoul (Incheon) on November 25?",
+  "tx": "0xc2080de316b9b6d70505330e38baf739a202c504a56ae8638dee025ceb63cfb0",
+  "marketId": "0x519482963d77e22625c043fe06dbe1de5b790abf481b9dfdbea4ad6e9c9e0e00",
+  "indexSet": 80,
+  "bits": [
+   4,
+   6
+  ],
+  "labels": [
+   "9°C",
+   "11°C"
+  ],
+  "questionCount": 11,
+  "amount": 1.1349,
+  "popcount": 2,
+  "cash": 1.1349,
+  "api_usdc": 1.1349,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795427911,
+  "event": "highest-temperature-in-shanghai-on-november-25-2026",
+  "title": "Highest temperature in Shanghai on November 25?",
+  "tx": "0xb47fb6f1cf43f656d91aef6a249b5244adf53a3b3ab862d4a1680b21d0c0e04b",
+  "marketId": "0x4540d80de73bde33739bd646d924898e88a78e012a211a4b4604be1aa0a8f400",
+  "indexSet": 144,
+  "bits": [
+   4,
+   7
+  ],
+  "labels": [
+   "11°C",
+   "14°C"
+  ],
+  "questionCount": 11,
+  "amount": 5.0,
+  "popcount": 2,
+  "cash": 5.0,
+  "api_usdc": 5.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795436039,
+  "event": "highest-temperature-in-paris-on-november-25-2026",
+  "title": "Highest temperature in Paris on November 25?",
+  "tx": "0x2d1202bd25837ecdb98fe842a908017d163dfc2127aa1931905b69650faa9f06",
+  "marketId": "0x01527e5dd3133e5e89dc927ddded98c59c081f95ba4bf2f897f4adeb0f96df00",
+  "indexSet": 96,
+  "bits": [
+   5,
+   6
+  ],
+  "labels": [
+   "5°C",
+   "6°C"
+  ],
+  "questionCount": 11,
+  "amount": 12.4025,
+  "popcount": 2,
+  "cash": 12.4025,
+  "api_usdc": 12.4025,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795436210,
+  "event": "highest-temperature-in-busan-on-november-25-2026",
+  "title": "Highest temperature in Busan on November 25?",
+  "tx": "0x534c12d8a0d43823682dd8337023f8737fb21bc464155884c7ad7e8c99b36ef1",
+  "marketId": "0xa58aaf2552bdd1554542f7b30aba734bb1da43340339feb98b3476c8441acb00",
+  "indexSet": 96,
+  "bits": [
+   5,
+   6
+  ],
+  "labels": [
+   "9°C",
+   "10°C"
+  ],
+  "questionCount": 11,
+  "amount": 4.2553,
+  "popcount": 2,
+  "cash": 4.2553,
+  "api_usdc": 4.2553,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795436518,
+  "event": "highest-temperature-in-shanghai-on-november-25-2026",
+  "title": "Highest temperature in Shanghai on November 25?",
+  "tx": "0x1886d73d5dbf3504cea3b5e24739a13aac36b82417700dfe6af2fcbc42d259ef",
+  "marketId": "0x4540d80de73bde33739bd646d924898e88a78e012a211a4b4604be1aa0a8f400",
+  "indexSet": 144,
+  "bits": [
+   4,
+   7
+  ],
+  "labels": [
+   "11°C",
+   "14°C"
+  ],
+  "questionCount": 11,
+  "amount": 5.0,
+  "popcount": 2,
+  "cash": 5.0,
+  "api_usdc": 5.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795436672,
+  "event": "highest-temperature-in-busan-on-november-25-2026",
+  "title": "Highest temperature in Busan on November 25?",
+  "tx": "0x2276702691f2d6983134c0fc1fb6ab917f0ffe76afbd73680e9f3f1e256caf5a",
+  "marketId": "0xa58aaf2552bdd1554542f7b30aba734bb1da43340339feb98b3476c8441acb00",
+  "indexSet": 96,
+  "bits": [
+   5,
+   6
+  ],
+  "labels": [
+   "9°C",
+   "10°C"
+  ],
+  "questionCount": 11,
+  "amount": 1.5868,
+  "popcount": 2,
+  "cash": 1.5868,
+  "api_usdc": 1.5868,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795439899,
+  "event": "highest-temperature-in-paris-on-november-25-2026",
+  "title": "Highest temperature in Paris on November 25?",
+  "tx": "0x15f9243667104eea6e5a773822cf9106928687f00f9385606aa93a9ece5eed36",
+  "marketId": "0x01527e5dd3133e5e89dc927ddded98c59c081f95ba4bf2f897f4adeb0f96df00",
+  "indexSet": 352,
+  "bits": [
+   5,
+   6,
+   8
+  ],
+  "labels": [
+   "5°C",
+   "6°C",
+   "8°C"
+  ],
+  "questionCount": 11,
+  "amount": 2.5975,
+  "popcount": 3,
+  "cash": 5.195,
+  "api_usdc": 5.195,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795441295,
+  "event": "highest-temperature-in-tel-aviv-on-november-25-2026",
+  "title": "Highest temperature in Tel Aviv on November 25?",
+  "tx": "0xc38a7d82143f70cb402ae877e885efae76f14e25026237f314fe83a02c976a6c",
+  "marketId": "0x76d96f82d10d3a564a180b60cb9df66ba54527ad174513c9360995bf059bc100",
+  "indexSet": 48,
+  "bits": [
+   4,
+   5
+  ],
+  "labels": [
+   "23°C",
+   "24°C"
+  ],
+  "questionCount": 11,
+  "amount": 5.0,
+  "popcount": 2,
+  "cash": 5.0,
+  "api_usdc": 5.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795441372,
+  "event": "highest-temperature-in-paris-on-november-25-2026",
+  "title": "Highest temperature in Paris on November 25?",
+  "tx": "0xd84d1dff368f1806183c90218f0580737fbcb94f5bdaa08e2a8678b1f0bb1bd5",
+  "marketId": "0x01527e5dd3133e5e89dc927ddded98c59c081f95ba4bf2f897f4adeb0f96df00",
+  "indexSet": 288,
+  "bits": [
+   5,
+   8
+  ],
+  "labels": [
+   "5°C",
+   "8°C"
+  ],
+  "questionCount": 11,
+  "amount": 4.923,
+  "popcount": 2,
+  "cash": 4.923,
+  "api_usdc": 4.923,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795441547,
+  "event": "highest-temperature-in-paris-on-november-25-2026",
+  "title": "Highest temperature in Paris on November 25?",
+  "tx": "0xb035dd173f2a56e2bdc37dc163474a25bae35876e6afff44d9f8b4acff19c4c7",
+  "marketId": "0x01527e5dd3133e5e89dc927ddded98c59c081f95ba4bf2f897f4adeb0f96df00",
+  "indexSet": 288,
+  "bits": [
+   5,
+   8
+  ],
+  "labels": [
+   "5°C",
+   "8°C"
+  ],
+  "questionCount": 11,
+  "amount": 1.805,
+  "popcount": 2,
+  "cash": 1.805,
+  "api_usdc": 1.805,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795442231,
+  "event": "highest-temperature-in-beijing-on-november-25-2026",
+  "title": "Highest temperature in Beijing on November 25?",
+  "tx": "0x328e21224acf5a3ebe832ff88dceecb5ce9666ce9b56cf4121ab10cc4766bb89",
+  "marketId": "0x9f03b4d46e62d209600038618b89c1d3d0523a7745ad76dc31600bd5d6583100",
+  "indexSet": 160,
+  "bits": [
+   5,
+   7
+  ],
+  "labels": [
+   "8°C",
+   "10°C"
+  ],
+  "questionCount": 11,
+  "amount": 8.0,
+  "popcount": 2,
+  "cash": 8.0,
+  "api_usdc": 8.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795444979,
+  "event": "highest-temperature-in-beijing-on-november-25-2026",
+  "title": "Highest temperature in Beijing on November 25?",
+  "tx": "0x2e841e6fdf7e1971abc549ad1842023f3dbb4e550a3aa86579dfc6166b79e5a7",
+  "marketId": "0x9f03b4d46e62d209600038618b89c1d3d0523a7745ad76dc31600bd5d6583100",
+  "indexSet": 160,
+  "bits": [
+   5,
+   7
+  ],
+  "labels": [
+   "8°C",
+   "10°C"
+  ],
+  "questionCount": 11,
+  "amount": 5.0,
+  "popcount": 2,
+  "cash": 5.0,
+  "api_usdc": 5.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795445062,
+  "event": "highest-temperature-in-paris-on-november-25-2026",
+  "title": "Highest temperature in Paris on November 25?",
+  "tx": "0xebbadea51913beec3eb0a1f2c09260a4dd0adb380556fe9cde85eacb158ca3e5",
+  "marketId": "0x01527e5dd3133e5e89dc927ddded98c59c081f95ba4bf2f897f4adeb0f96df00",
+  "indexSet": 288,
+  "bits": [
+   5,
+   8
+  ],
+  "labels": [
+   "5°C",
+   "8°C"
+  ],
+  "questionCount": 11,
+  "amount": 3.195,
+  "popcount": 2,
+  "cash": 3.195,
+  "api_usdc": 3.195,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795447039,
+  "event": "highest-temperature-in-wuhan-on-november-25-2026",
+  "title": "Highest temperature in Wuhan on November 25?",
+  "tx": "0x4aa356a5a86599af836d215961d373604aad9ae81c8586326c12c5094532ed29",
+  "marketId": "0xde02a4baab38c5755e020725f6c14049bcae00fe9d0c468344e0df765d327000",
+  "indexSet": 384,
+  "bits": [
+   7,
+   8
+  ],
+  "labels": [
+   "16°C",
+   "17°C"
+  ],
+  "questionCount": 11,
+  "amount": 4.9756,
+  "popcount": 2,
+  "cash": 4.9756,
+  "api_usdc": 4.9756,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795449158,
+  "event": "highest-temperature-in-wuhan-on-november-25-2026",
+  "title": "Highest temperature in Wuhan on November 25?",
+  "tx": "0x8c0dfeccb1bf1227088992c597e027b91d882298c97ca2de0e5234d95e02cdee",
+  "marketId": "0xde02a4baab38c5755e020725f6c14049bcae00fe9d0c468344e0df765d327000",
+  "indexSet": 320,
+  "bits": [
+   6,
+   8
+  ],
+  "labels": [
+   "15°C",
+   "17°C"
+  ],
+  "questionCount": 11,
+  "amount": 3.0244,
+  "popcount": 2,
+  "cash": 3.0244,
+  "api_usdc": 3.0244,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795450394,
+  "event": "highest-temperature-in-milan-on-november-25-2026",
+  "title": "Highest temperature in Milan on November 25?",
+  "tx": "0xc0d2aa19250dae8a145ff5a6b8da3d5cfde8f9984a53299b6b78f067d1bc0855",
+  "marketId": "0x59649ea8ba3c8bcda58d4ee345c3b6e0597f283e616f1389d17a5e6d0de47400",
+  "indexSet": 144,
+  "bits": [
+   4,
+   7
+  ],
+  "labels": [
+   "6°C",
+   "9°C"
+  ],
+  "questionCount": 11,
+  "amount": 23.9874,
+  "popcount": 2,
+  "cash": 23.9874,
+  "api_usdc": 23.9874,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795450463,
+  "event": "highest-temperature-in-milan-on-november-25-2026",
+  "title": "Highest temperature in Milan on November 25?",
+  "tx": "0x2b0cf992148d7a8cc844ce69286cc62e3b3ecd909c3849535770fc8f9cafef33",
+  "marketId": "0x59649ea8ba3c8bcda58d4ee345c3b6e0597f283e616f1389d17a5e6d0de47400",
+  "indexSet": 144,
+  "bits": [
+   4,
+   7
+  ],
+  "labels": [
+   "6°C",
+   "9°C"
+  ],
+  "questionCount": 11,
+  "amount": 4.0,
+  "popcount": 2,
+  "cash": 4.0,
+  "api_usdc": 4.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795452907,
+  "event": "highest-temperature-in-tel-aviv-on-november-25-2026",
+  "title": "Highest temperature in Tel Aviv on November 25?",
+  "tx": "0x2993768ea73da78f6e187b1f45aa4cd92071ef71c32b48ac41516e18a0a461c1",
+  "marketId": "0x76d96f82d10d3a564a180b60cb9df66ba54527ad174513c9360995bf059bc100",
+  "indexSet": 48,
+  "bits": [
+   4,
+   5
+  ],
+  "labels": [
+   "23°C",
+   "24°C"
+  ],
+  "questionCount": 11,
+  "amount": 4.0439,
+  "popcount": 2,
+  "cash": 4.0439,
+  "api_usdc": 4.0439,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795453568,
+  "event": "highest-temperature-in-singapore-on-november-25-2026",
+  "title": "Highest temperature in Singapore on November 25?",
+  "tx": "0xa4d9b22a35cb27bc3f0f1147ec6b343ca8a20ae8e98b97d9e308f20d1ac77531",
+  "marketId": "0x993ef80fb02db639a252337e1bcc0e9d43526cfc3394bd13508b5c54b6a74c00",
+  "indexSet": 80,
+  "bits": [
+   4,
+   6
+  ],
+  "labels": [
+   "31°C",
+   "33°C"
+  ],
+  "questionCount": 11,
+  "amount": 8.0,
+  "popcount": 2,
+  "cash": 8.0,
+  "api_usdc": 8.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795456949,
+  "event": "highest-temperature-in-miami-on-november-25-2026",
+  "title": "Highest temperature in Miami on November 25?",
+  "tx": "0x9b2bcd9ec393635a84c94f0e87bb4e415918136ed8bb2d3e1879ee1c67dd07f1",
+  "marketId": "0x6fdb10539f6264b1e87479019c598927d452738e68facb1c0409811b19e62500",
+  "indexSet": 88,
+  "bits": [
+   3,
+   4,
+   6
+  ],
+  "labels": [
+   "72-73°F",
+   "74-75°F",
+   "78-79°F"
+  ],
+  "questionCount": 11,
+  "amount": 0.78,
+  "popcount": 3,
+  "cash": 1.56,
+  "api_usdc": 1.56,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795457030,
+  "event": "highest-temperature-in-miami-on-november-25-2026",
+  "title": "Highest temperature in Miami on November 25?",
+  "tx": "0x2661aa8b9ed7856689d04979e131c05759362ac3b10641db79c8f57a83e5fa05",
+  "marketId": "0x6fdb10539f6264b1e87479019c598927d452738e68facb1c0409811b19e62500",
+  "indexSet": 80,
+  "bits": [
+   4,
+   6
+  ],
+  "labels": [
+   "74-75°F",
+   "78-79°F"
+  ],
+  "questionCount": 11,
+  "amount": 7.22,
+  "popcount": 2,
+  "cash": 7.22,
+  "api_usdc": 7.22,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795457692,
+  "event": "highest-temperature-in-paris-on-november-25-2026",
+  "title": "Highest temperature in Paris on November 25?",
+  "tx": "0xefc2bbb78003196079c263521994aa7e1245dccb6014c837a1b13fa195cc2406",
+  "marketId": "0x01527e5dd3133e5e89dc927ddded98c59c081f95ba4bf2f897f4adeb0f96df00",
+  "indexSet": 288,
+  "bits": [
+   5,
+   8
+  ],
+  "labels": [
+   "5°C",
+   "8°C"
+  ],
+  "questionCount": 11,
+  "amount": 4.805,
+  "popcount": 2,
+  "cash": 4.805,
+  "api_usdc": 4.805,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795460405,
+  "event": "highest-temperature-in-wuhan-on-november-25-2026",
+  "title": "Highest temperature in Wuhan on November 25?",
+  "tx": "0xe5ad16b0e6d9af6029e57a4db3bbbbd5de9f282bd9c40764cdccdbf18a66b371",
+  "marketId": "0xde02a4baab38c5755e020725f6c14049bcae00fe9d0c468344e0df765d327000",
+  "indexSet": 384,
+  "bits": [
+   7,
+   8
+  ],
+  "labels": [
+   "16°C",
+   "17°C"
+  ],
+  "questionCount": 11,
+  "amount": 1.9538,
+  "popcount": 2,
+  "cash": 1.9538,
+  "api_usdc": 1.9538,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795460818,
+  "event": "highest-temperature-in-chengdu-on-november-25-2026",
+  "title": "Highest temperature in Chengdu on November 25?",
+  "tx": "0x5f5870bdf564a8dc0f920ca70bc1e02c3e4823eeef9bb4bae21e2407042619b6",
+  "marketId": "0xf5403593933ab3e0b08cf8862451677fb42694e675973f1a5b3877b99a941900",
+  "indexSet": 48,
+  "bits": [
+   4,
+   5
+  ],
+  "labels": [
+   "15°C",
+   "16°C"
+  ],
+  "questionCount": 11,
+  "amount": 5.0,
+  "popcount": 2,
+  "cash": 5.0,
+  "api_usdc": 5.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795461572,
+  "event": "highest-temperature-in-chengdu-on-november-25-2026",
+  "title": "Highest temperature in Chengdu on November 25?",
+  "tx": "0x82fc0d08ed5ecf2f48f029bd45ab7c05ab35489ca6ba81c82c11ae853edee804",
+  "marketId": "0xf5403593933ab3e0b08cf8862451677fb42694e675973f1a5b3877b99a941900",
+  "indexSet": 144,
+  "bits": [
+   4,
+   7
+  ],
+  "labels": [
+   "15°C",
+   "18°C"
+  ],
+  "questionCount": 11,
+  "amount": 1.25,
+  "popcount": 2,
+  "cash": 1.25,
+  "api_usdc": 1.25,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795462189,
+  "event": "highest-temperature-in-london-on-november-25-2026",
+  "title": "Highest temperature in London on November 25?",
+  "tx": "0xe4d85e1f9736cffedcc8f373cc07c5764cbc6a88b3a1a1f7c0543a77d355e425",
+  "marketId": "0xdbff39f6015cb9e65e8699ee740fe0d1010c1575dff0bd644e2d12fb675bd200",
+  "indexSet": 96,
+  "bits": [
+   5,
+   6
+  ],
+  "labels": [
+   "6°C",
+   "7°C"
+  ],
+  "questionCount": 11,
+  "amount": 5.0,
+  "popcount": 2,
+  "cash": 5.0,
+  "api_usdc": 5.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795462574,
+  "event": "highest-temperature-in-chengdu-on-november-25-2026",
+  "title": "Highest temperature in Chengdu on November 25?",
+  "tx": "0x041ff1ee6cff87ccecd36eadc1148de9db429ffa36436c23f35644f54da4404b",
+  "marketId": "0xf5403593933ab3e0b08cf8862451677fb42694e675973f1a5b3877b99a941900",
+  "indexSet": 144,
+  "bits": [
+   4,
+   7
+  ],
+  "labels": [
+   "15°C",
+   "18°C"
+  ],
+  "questionCount": 11,
+  "amount": 5.0,
+  "popcount": 2,
+  "cash": 5.0,
+  "api_usdc": 5.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795463719,
+  "event": "highest-temperature-in-chengdu-on-november-25-2026",
+  "title": "Highest temperature in Chengdu on November 25?",
+  "tx": "0xd4464e92e92b3cf1043f4dce71f424eb1392716c4d4ab75f7c26f0673b3dbbca",
+  "marketId": "0xf5403593933ab3e0b08cf8862451677fb42694e675973f1a5b3877b99a941900",
+  "indexSet": 144,
+  "bits": [
+   4,
+   7
+  ],
+  "labels": [
+   "15°C",
+   "18°C"
+  ],
+  "questionCount": 11,
+  "amount": 6.25,
+  "popcount": 2,
+  "cash": 6.25,
+  "api_usdc": 6.25,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795464080,
+  "event": "highest-temperature-in-chengdu-on-november-25-2026",
+  "title": "Highest temperature in Chengdu on November 25?",
+  "tx": "0x3b462d7535661671b09ce231a03ff9c0df6a8b08b15c225e7bf8511d9e70c84b",
+  "marketId": "0xf5403593933ab3e0b08cf8862451677fb42694e675973f1a5b3877b99a941900",
+  "indexSet": 144,
+  "bits": [
+   4,
+   7
+  ],
+  "labels": [
+   "15°C",
+   "18°C"
+  ],
+  "questionCount": 11,
+  "amount": 12.5,
+  "popcount": 2,
+  "cash": 12.5,
+  "api_usdc": 12.5,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795464739,
+  "event": "highest-temperature-in-chengdu-on-november-25-2026",
+  "title": "Highest temperature in Chengdu on November 25?",
+  "tx": "0x3f77e517e66deb76233dfde08a1a792fa3fd42e706d741db70a833b1f3a7bd0c",
+  "marketId": "0xf5403593933ab3e0b08cf8862451677fb42694e675973f1a5b3877b99a941900",
+  "indexSet": 144,
+  "bits": [
+   4,
+   7
+  ],
+  "labels": [
+   "15°C",
+   "18°C"
+  ],
+  "questionCount": 11,
+  "amount": 10.0,
+  "popcount": 2,
+  "cash": 10.0,
+  "api_usdc": 10.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795464823,
+  "event": "highest-temperature-in-chongqing-on-november-25-2026",
+  "title": "Highest temperature in Chongqing on November 25?",
+  "tx": "0x179738fbb481c08c36f938cc7ca0f340784d50345e743c4b073b3e12f7496a18",
+  "marketId": "0x4685429a63b819cdfa72f62bc711df23854bf638d44b7bc488fceea15cc19600",
+  "indexSet": 96,
+  "bits": [
+   5,
+   6
+  ],
+  "labels": [
+   "16°C",
+   "17°C"
+  ],
+  "questionCount": 11,
+  "amount": 5.0,
+  "popcount": 2,
+  "cash": 5.0,
+  "api_usdc": 5.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795466437,
+  "event": "highest-temperature-in-miami-on-november-25-2026",
+  "title": "Highest temperature in Miami on November 25?",
+  "tx": "0x2d57553b70716968ef6ba76923ec48b6bb4106b712ce1e963610301363a252b2",
+  "marketId": "0x6fdb10539f6264b1e87479019c598927d452738e68facb1c0409811b19e62500",
+  "indexSet": 72,
+  "bits": [
+   3,
+   6
+  ],
+  "labels": [
+   "72-73°F",
+   "78-79°F"
+  ],
+  "questionCount": 11,
+  "amount": 2.78,
+  "popcount": 2,
+  "cash": 2.78,
+  "api_usdc": 2.78,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795466651,
+  "event": "highest-temperature-in-miami-on-november-25-2026",
+  "title": "Highest temperature in Miami on November 25?",
+  "tx": "0xeda2452381f6cc1ed87eb3024852b5e537d24a2d625afe6c6cc52c0ee432f086",
+  "marketId": "0x6fdb10539f6264b1e87479019c598927d452738e68facb1c0409811b19e62500",
+  "indexSet": 80,
+  "bits": [
+   4,
+   6
+  ],
+  "labels": [
+   "74-75°F",
+   "78-79°F"
+  ],
+  "questionCount": 11,
+  "amount": 2.22,
+  "popcount": 2,
+  "cash": 2.22,
+  "api_usdc": 2.22,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795468180,
+  "event": "highest-temperature-in-hong-kong-on-november-25-2026",
+  "title": "Highest temperature in Hong Kong on November 25?",
+  "tx": "0xb74c822123d40a4ee5e25c2062356b77cfd66da7b50ea9663ee294872d5ca686",
+  "marketId": "0x18ef9a45a6821f1977fa062484f3ac97dc60b9ab7b4f43bb86d3d3380f4ef800",
+  "indexSet": 160,
+  "bits": [
+   5,
+   7
+  ],
+  "labels": [
+   "19°C",
+   "21°C"
+  ],
+  "questionCount": 11,
+  "amount": 5.0,
+  "popcount": 2,
+  "cash": 5.0,
+  "api_usdc": 5.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795468256,
+  "event": "highest-temperature-in-taipei-on-november-25-2026",
+  "title": "Highest temperature in Taipei on November 25?",
+  "tx": "0xb6159baf000896a7d9cf133d7695d43d05cbc1dfd7725a74dc86634392eebe83",
+  "marketId": "0xdb0b64a7799affec14205e4b15550fec6a858d6f252f6968bbb937e2801a2200",
+  "indexSet": 160,
+  "bits": [
+   5,
+   7
+  ],
+  "labels": [
+   "19°C",
+   "21°C"
+  ],
+  "questionCount": 11,
+  "amount": 9.9923,
+  "popcount": 2,
+  "cash": 9.9923,
+  "api_usdc": 9.9923,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795469581,
+  "event": "highest-temperature-in-miami-on-november-25-2026",
+  "title": "Highest temperature in Miami on November 25?",
+  "tx": "0x1597b5cd872efc694cf33230c38b367118e82bf67bfd1e19365861cad508412d",
+  "marketId": "0x6fdb10539f6264b1e87479019c598927d452738e68facb1c0409811b19e62500",
+  "indexSet": 80,
+  "bits": [
+   4,
+   6
+  ],
+  "labels": [
+   "74-75°F",
+   "78-79°F"
+  ],
+  "questionCount": 11,
+  "amount": 8.0,
+  "popcount": 2,
+  "cash": 8.0,
+  "api_usdc": 8.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795471609,
+  "event": "highest-temperature-in-dallas-on-november-25-2026",
+  "title": "Highest temperature in Dallas on November 25?",
+  "tx": "0xe8efddef579c4c90b2166545874121d355dd2054eca381b027f22839ca14bc6d",
+  "marketId": "0x506ebcf2f1e357cebc2ba8dee1450e0d85e04ab02dfafee1318070d831002000",
+  "indexSet": 72,
+  "bits": [
+   3,
+   6
+  ],
+  "labels": [
+   "50-51°F",
+   "56-57°F"
+  ],
+  "questionCount": 11,
+  "amount": 4.3478,
+  "popcount": 2,
+  "cash": 4.3478,
+  "api_usdc": 4.3478,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795471676,
+  "event": "highest-temperature-in-wuhan-on-november-25-2026",
+  "title": "Highest temperature in Wuhan on November 25?",
+  "tx": "0x6e405c4fa6636a42198ff77cfb680dc7976f296cefdedfcc2528810e9798c9e4",
+  "marketId": "0xde02a4baab38c5755e020725f6c14049bcae00fe9d0c468344e0df765d327000",
+  "indexSet": 320,
+  "bits": [
+   6,
+   8
+  ],
+  "labels": [
+   "15°C",
+   "17°C"
+  ],
+  "questionCount": 11,
+  "amount": 1.8117,
+  "popcount": 2,
+  "cash": 1.8117,
+  "api_usdc": 1.8117,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795471873,
+  "event": "highest-temperature-in-ankara-on-november-25-2026",
+  "title": "Highest temperature in Ankara on November 25?",
+  "tx": "0x25ef23e175399e9dbd7b8ca543d4383e474bd7bf6c4582d45e15e54987df0516",
+  "marketId": "0xe5f1c9eb5856676a2e31a8a0a2a7621f361c1bcb068ea292325dda607bf13100",
+  "indexSet": 96,
+  "bits": [
+   5,
+   6
+  ],
+  "labels": [
+   "5°C",
+   "6°C"
+  ],
+  "questionCount": 11,
+  "amount": 5.0,
+  "popcount": 2,
+  "cash": 5.0,
+  "api_usdc": 5.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795472473,
+  "event": "highest-temperature-in-miami-on-november-25-2026",
+  "title": "Highest temperature in Miami on November 25?",
+  "tx": "0xe8febe636a0e02f6027efd65f0677662d7e5d272f7c6b88ea2a549661abd1d09",
+  "marketId": "0x6fdb10539f6264b1e87479019c598927d452738e68facb1c0409811b19e62500",
+  "indexSet": 96,
+  "bits": [
+   5,
+   6
+  ],
+  "labels": [
+   "76-77°F",
+   "78-79°F"
+  ],
+  "questionCount": 11,
+  "amount": 3.8077,
+  "popcount": 2,
+  "cash": 3.8077,
+  "api_usdc": 3.8077,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795474627,
+  "event": "highest-temperature-in-milan-on-november-25-2026",
+  "title": "Highest temperature in Milan on November 25?",
+  "tx": "0x7e638041214244c52965897babc6e7b05e4b96c7d961c63edf2f759beda75408",
+  "marketId": "0x59649ea8ba3c8bcda58d4ee345c3b6e0597f283e616f1389d17a5e6d0de47400",
+  "indexSet": 48,
+  "bits": [
+   4,
+   5
+  ],
+  "labels": [
+   "6°C",
+   "7°C"
+  ],
+  "questionCount": 11,
+  "amount": 8.0126,
+  "popcount": 2,
+  "cash": 8.0126,
+  "api_usdc": 8.0126,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795474988,
+  "event": "highest-temperature-in-ankara-on-november-25-2026",
+  "title": "Highest temperature in Ankara on November 25?",
+  "tx": "0x091a1a2097d9b5af1a1237697d05948f617f9d1a332547d1ce66e5105e8cccaa",
+  "marketId": "0xe5f1c9eb5856676a2e31a8a0a2a7621f361c1bcb068ea292325dda607bf13100",
+  "indexSet": 96,
+  "bits": [
+   5,
+   6
+  ],
+  "labels": [
+   "5°C",
+   "6°C"
+  ],
+  "questionCount": 11,
+  "amount": 4.2223,
+  "popcount": 2,
+  "cash": 4.2223,
+  "api_usdc": 4.2223,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795476389,
+  "event": "highest-temperature-in-dallas-on-november-25-2026",
+  "title": "Highest temperature in Dallas on November 25?",
+  "tx": "0xd8dc268fdc773931933decb09592ee8a64e85bc84aa0b41f0df957df0abd34a5",
+  "marketId": "0x506ebcf2f1e357cebc2ba8dee1450e0d85e04ab02dfafee1318070d831002000",
+  "indexSet": 72,
+  "bits": [
+   3,
+   6
+  ],
+  "labels": [
+   "50-51°F",
+   "56-57°F"
+  ],
+  "questionCount": 11,
+  "amount": 6.7305,
+  "popcount": 2,
+  "cash": 6.7305,
+  "api_usdc": 6.7305,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795476458,
+  "event": "highest-temperature-in-beijing-on-november-25-2026",
+  "title": "Highest temperature in Beijing on November 25?",
+  "tx": "0x556041392f4206c35d0901df0ac32c34027dc15219d2dde53ad7cf9d282fa31c",
+  "marketId": "0x9f03b4d46e62d209600038618b89c1d3d0523a7745ad76dc31600bd5d6583100",
+  "indexSet": 384,
+  "bits": [
+   7,
+   8
+  ],
+  "labels": [
+   "10°C",
+   "11°C"
+  ],
+  "questionCount": 11,
+  "amount": 14.3066,
+  "popcount": 2,
+  "cash": 14.3066,
+  "api_usdc": 14.3066,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795476955,
+  "event": "highest-temperature-in-hong-kong-on-november-25-2026",
+  "title": "Highest temperature in Hong Kong on November 25?",
+  "tx": "0xbd3f914d00a410b6cd7bfe976dbb16e735b8199953f7bed4f3b13fbfd5831a35",
+  "marketId": "0x18ef9a45a6821f1977fa062484f3ac97dc60b9ab7b4f43bb86d3d3380f4ef800",
+  "indexSet": 160,
+  "bits": [
+   5,
+   7
+  ],
+  "labels": [
+   "19°C",
+   "21°C"
+  ],
+  "questionCount": 11,
+  "amount": 5.0,
+  "popcount": 2,
+  "cash": 5.0,
+  "api_usdc": 5.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795477705,
+  "event": "highest-temperature-in-dallas-on-november-25-2026",
+  "title": "Highest temperature in Dallas on November 25?",
+  "tx": "0xa97d7503f5dcf89a28a2986fc80239a4a2aa1e80cc7a3e29ae0de4ef1fa03cb1",
+  "marketId": "0x506ebcf2f1e357cebc2ba8dee1450e0d85e04ab02dfafee1318070d831002000",
+  "indexSet": 72,
+  "bits": [
+   3,
+   6
+  ],
+  "labels": [
+   "50-51°F",
+   "56-57°F"
+  ],
+  "questionCount": 11,
+  "amount": 4.9175,
+  "popcount": 2,
+  "cash": 4.9175,
+  "api_usdc": 4.9175,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795477772,
+  "event": "highest-temperature-in-miami-on-november-25-2026",
+  "title": "Highest temperature in Miami on November 25?",
+  "tx": "0x879c5094fd2e027962741856c937cb6df8083e782706f99422c8b286d97dddbe",
+  "marketId": "0x6fdb10539f6264b1e87479019c598927d452738e68facb1c0409811b19e62500",
+  "indexSet": 72,
+  "bits": [
+   3,
+   6
+  ],
+  "labels": [
+   "72-73°F",
+   "78-79°F"
+  ],
+  "questionCount": 11,
+  "amount": 3.9723,
+  "popcount": 2,
+  "cash": 3.9723,
+  "api_usdc": 3.9723,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795478600,
+  "event": "highest-temperature-in-shanghai-on-november-25-2026",
+  "title": "Highest temperature in Shanghai on November 25?",
+  "tx": "0x305e1985fc701d9bcc7c8c112cedf707b84c7d4d09aa864a8c82efbb39dbb2c0",
+  "marketId": "0x4540d80de73bde33739bd646d924898e88a78e012a211a4b4604be1aa0a8f400",
+  "indexSet": 48,
+  "bits": [
+   4,
+   5
+  ],
+  "labels": [
+   "11°C",
+   "12°C"
+  ],
+  "questionCount": 11,
+  "amount": 5.26,
+  "popcount": 2,
+  "cash": 5.26,
+  "api_usdc": 5.26,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795479160,
+  "event": "highest-temperature-in-miami-on-november-25-2026",
+  "title": "Highest temperature in Miami on November 25?",
+  "tx": "0x82b310b67296b6be54e3b9a4155f07cab92a30f0bf1097b0c3f271e45f6d952c",
+  "marketId": "0x6fdb10539f6264b1e87479019c598927d452738e68facb1c0409811b19e62500",
+  "indexSet": 80,
+  "bits": [
+   4,
+   6
+  ],
+  "labels": [
+   "74-75°F",
+   "78-79°F"
+  ],
+  "questionCount": 11,
+  "amount": 3.4398,
+  "popcount": 2,
+  "cash": 3.4398,
+  "api_usdc": 3.4398,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795480103,
+  "event": "highest-temperature-in-miami-on-november-25-2026",
+  "title": "Highest temperature in Miami on November 25?",
+  "tx": "0xdeb9d550a3d6e7e10fc2dba493992e31c4acb25601a243399187e2f1785d789e",
+  "marketId": "0x6fdb10539f6264b1e87479019c598927d452738e68facb1c0409811b19e62500",
+  "indexSet": 80,
+  "bits": [
+   4,
+   6
+  ],
+  "labels": [
+   "74-75°F",
+   "78-79°F"
+  ],
+  "questionCount": 11,
+  "amount": 8.0,
+  "popcount": 2,
+  "cash": 8.0,
+  "api_usdc": 8.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795482901,
+  "event": "highest-temperature-in-hong-kong-on-november-25-2026",
+  "title": "Highest temperature in Hong Kong on November 25?",
+  "tx": "0x1567b91112b19fb410b8c49d7c8bcef2e43d75313b6d8ee0703c5ca57f8808f2",
+  "marketId": "0x18ef9a45a6821f1977fa062484f3ac97dc60b9ab7b4f43bb86d3d3380f4ef800",
+  "indexSet": 288,
+  "bits": [
+   5,
+   8
+  ],
+  "labels": [
+   "19°C",
+   "22°C"
+  ],
+  "questionCount": 11,
+  "amount": 12.63,
+  "popcount": 2,
+  "cash": 12.63,
+  "api_usdc": 12.63,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795483061,
+  "event": "highest-temperature-in-hong-kong-on-november-25-2026",
+  "title": "Highest temperature in Hong Kong on November 25?",
+  "tx": "0x726edef0edbe6d18c884e4e71138bf87914148f793b3e3d34bbcfaa5d7595aa7",
+  "marketId": "0x18ef9a45a6821f1977fa062484f3ac97dc60b9ab7b4f43bb86d3d3380f4ef800",
+  "indexSet": 288,
+  "bits": [
+   5,
+   8
+  ],
+  "labels": [
+   "19°C",
+   "22°C"
+  ],
+  "questionCount": 11,
+  "amount": 5.0,
+  "popcount": 2,
+  "cash": 5.0,
+  "api_usdc": 5.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795484704,
+  "event": "highest-temperature-in-miami-on-november-25-2026",
+  "title": "Highest temperature in Miami on November 25?",
+  "tx": "0xb45e600555ec25d3e64fee5c8381edd27983505d196a9c12b9ac226dbbc92b88",
+  "marketId": "0x6fdb10539f6264b1e87479019c598927d452738e68facb1c0409811b19e62500",
+  "indexSet": 72,
+  "bits": [
+   3,
+   6
+  ],
+  "labels": [
+   "72-73°F",
+   "78-79°F"
+  ],
+  "questionCount": 11,
+  "amount": 1.5602,
+  "popcount": 2,
+  "cash": 1.5602,
+  "api_usdc": 1.5602,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795485209,
+  "event": "highest-temperature-in-guangzhou-on-november-25-2026",
+  "title": "Highest temperature in Guangzhou on November 25?",
+  "tx": "0xb5055eadd9d64e284db6d9e46b1cc370aa0ae4dd6a2760f3035b24dddf7c796d",
+  "marketId": "0x0ad1daea283a08f207ffd1663889c61944f35b138bb6e3db50018b91af5fa100",
+  "indexSet": 272,
+  "bits": [
+   4,
+   8
+  ],
+  "labels": [
+   "17°C",
+   "21°C"
+  ],
+  "questionCount": 11,
+  "amount": 5.0,
+  "popcount": 2,
+  "cash": 5.0,
+  "api_usdc": 5.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795485445,
+  "event": "highest-temperature-in-miami-on-november-25-2026",
+  "title": "Highest temperature in Miami on November 25?",
+  "tx": "0xc4f640a9a15d3295da37bab706db94f58975e7e9afc417876145fd63e7741227",
+  "marketId": "0x6fdb10539f6264b1e87479019c598927d452738e68facb1c0409811b19e62500",
+  "indexSet": 72,
+  "bits": [
+   3,
+   6
+  ],
+  "labels": [
+   "72-73°F",
+   "78-79°F"
+  ],
+  "questionCount": 11,
+  "amount": 4.99,
+  "popcount": 2,
+  "cash": 4.99,
+  "api_usdc": 4.99,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795486249,
+  "event": "highest-temperature-in-hong-kong-on-november-25-2026",
+  "title": "Highest temperature in Hong Kong on November 25?",
+  "tx": "0x9a09ffdda5cf0f5e64a864c50643898e9bccd538c931d7efdb3cebb5fece199a",
+  "marketId": "0x18ef9a45a6821f1977fa062484f3ac97dc60b9ab7b4f43bb86d3d3380f4ef800",
+  "indexSet": 288,
+  "bits": [
+   5,
+   8
+  ],
+  "labels": [
+   "19°C",
+   "22°C"
+  ],
+  "questionCount": 11,
+  "amount": 15.905,
+  "popcount": 2,
+  "cash": 15.905,
+  "api_usdc": 15.905,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795487734,
+  "event": "highest-temperature-in-madrid-on-november-25-2026",
+  "title": "Highest temperature in Madrid on November 25?",
+  "tx": "0xce3157a4b3232e2488e0056875942b05ecb8ab69f692e2c6711133745597895d",
+  "marketId": "0x550833a1e7e5f7c6ac388cd07bf8d12b5730221f64df587d19dfb396a29f7a00",
+  "indexSet": 144,
+  "bits": [
+   4,
+   7
+  ],
+  "labels": [
+   "10°C",
+   "13°C"
+  ],
+  "questionCount": 11,
+  "amount": 3.0,
+  "popcount": 2,
+  "cash": 3.0,
+  "api_usdc": 3.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795488037,
+  "event": "highest-temperature-in-chongqing-on-november-25-2026",
+  "title": "Highest temperature in Chongqing on November 25?",
+  "tx": "0x4a9a7348de337e6dc6f72b7680b2d2ead6eeee4bffd352356f55d34814934879",
+  "marketId": "0x4685429a63b819cdfa72f62bc711df23854bf638d44b7bc488fceea15cc19600",
+  "indexSet": 96,
+  "bits": [
+   5,
+   6
+  ],
+  "labels": [
+   "16°C",
+   "17°C"
+  ],
+  "questionCount": 11,
+  "amount": 5.0,
+  "popcount": 2,
+  "cash": 5.0,
+  "api_usdc": 5.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795488973,
+  "event": "highest-temperature-in-dallas-on-november-25-2026",
+  "title": "Highest temperature in Dallas on November 25?",
+  "tx": "0xcde3b27870b6b9d3503989ac09108939914d0ede56951c3819f69c617288c4d1",
+  "marketId": "0x506ebcf2f1e357cebc2ba8dee1450e0d85e04ab02dfafee1318070d831002000",
+  "indexSet": 80,
+  "bits": [
+   4,
+   6
+  ],
+  "labels": [
+   "52-53°F",
+   "56-57°F"
+  ],
+  "questionCount": 11,
+  "amount": 6.4642,
+  "popcount": 2,
+  "cash": 6.4642,
+  "api_usdc": 6.4642,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795491328,
+  "event": "highest-temperature-in-hong-kong-on-november-25-2026",
+  "title": "Highest temperature in Hong Kong on November 25?",
+  "tx": "0x3a95face957b364dbb01065325c9ec7f8c2856d92d33ffeebb2f044073cb1000",
+  "marketId": "0x18ef9a45a6821f1977fa062484f3ac97dc60b9ab7b4f43bb86d3d3380f4ef800",
+  "indexSet": 288,
+  "bits": [
+   5,
+   8
+  ],
+  "labels": [
+   "19°C",
+   "22°C"
+  ],
+  "questionCount": 11,
+  "amount": 5.095,
+  "popcount": 2,
+  "cash": 5.095,
+  "api_usdc": 5.095,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795491662,
+  "event": "highest-temperature-in-dallas-on-november-25-2026",
+  "title": "Highest temperature in Dallas on November 25?",
+  "tx": "0x69d025651307321d85cc4d38efa8b53df488d8f15226c78680bd387828949357",
+  "marketId": "0x506ebcf2f1e357cebc2ba8dee1450e0d85e04ab02dfafee1318070d831002000",
+  "indexSet": 80,
+  "bits": [
+   4,
+   6
+  ],
+  "labels": [
+   "52-53°F",
+   "56-57°F"
+  ],
+  "questionCount": 11,
+  "amount": 6.4754,
+  "popcount": 2,
+  "cash": 6.4754,
+  "api_usdc": 6.4754,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795491670,
+  "event": "highest-temperature-in-singapore-on-november-25-2026",
+  "title": "Highest temperature in Singapore on November 25?",
+  "tx": "0xd7f12830d769301c5cef5821e3ba0a43b5f7d9958f2c4fd0c2db250bb199adb2",
+  "marketId": "0x993ef80fb02db639a252337e1bcc0e9d43526cfc3394bd13508b5c54b6a74c00",
+  "indexSet": 80,
+  "bits": [
+   4,
+   6
+  ],
+  "labels": [
+   "31°C",
+   "33°C"
+  ],
+  "questionCount": 11,
+  "amount": 3.0303,
+  "popcount": 2,
+  "cash": 3.0303,
+  "api_usdc": 3.0303,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795491934,
+  "event": "highest-temperature-in-guangzhou-on-november-25-2026",
+  "title": "Highest temperature in Guangzhou on November 25?",
+  "tx": "0xb734e8dfea88336e774a502bdc7ba3c78eb0e01530c4e331640e769947ad3d2d",
+  "marketId": "0x0ad1daea283a08f207ffd1663889c61944f35b138bb6e3db50018b91af5fa100",
+  "indexSet": 272,
+  "bits": [
+   4,
+   8
+  ],
+  "labels": [
+   "17°C",
+   "21°C"
+  ],
+  "questionCount": 11,
+  "amount": 10.0,
+  "popcount": 2,
+  "cash": 10.0,
+  "api_usdc": 10.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795496642,
+  "event": "highest-temperature-in-qingdao-on-november-25-2026",
+  "title": "Highest temperature in Qingdao on November 25?",
+  "tx": "0xf4dcf18a452c3bb1796fa236323bb130f03435b8516ad5562a9a80ff083533ab",
+  "marketId": "0xead3771dda90d8ef4849ae384d614281676c0c89ea590b4f1319ea2a305b4e00",
+  "indexSet": 96,
+  "bits": [
+   5,
+   6
+  ],
+  "labels": [
+   "13°C",
+   "14°C"
+  ],
+  "questionCount": 11,
+  "amount": 3.1925,
+  "popcount": 2,
+  "cash": 3.1925,
+  "api_usdc": 3.1925,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795497064,
+  "event": "highest-temperature-in-los-angeles-on-november-25-2026",
+  "title": "Highest temperature in Los Angeles on November 25?",
+  "tx": "0x2cb059621c33cac41087c4c4f9cb204395fdb142515f4a625a7d4aa7536d0918",
+  "marketId": "0xfb7682c83fa876f252d8bec0ad466f3429a72c625266af1204d2752779433e00",
+  "indexSet": 192,
+  "bits": [
+   6,
+   7
+  ],
+  "labels": [
+   "74-75°F",
+   "76-77°F"
+  ],
+  "questionCount": 11,
+  "amount": 5.83,
+  "popcount": 2,
+  "cash": 5.83,
+  "api_usdc": 5.83,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795498061,
+  "event": "highest-temperature-in-wuhan-on-november-25-2026",
+  "title": "Highest temperature in Wuhan on November 25?",
+  "tx": "0x50231b1c80c89af38118c788e4cdc0e3f5408008075243d77b0c930b21e6fe1d",
+  "marketId": "0xde02a4baab38c5755e020725f6c14049bcae00fe9d0c468344e0df765d327000",
+  "indexSet": 320,
+  "bits": [
+   6,
+   8
+  ],
+  "labels": [
+   "15°C",
+   "17°C"
+  ],
+  "questionCount": 11,
+  "amount": 5.0,
+  "popcount": 2,
+  "cash": 5.0,
+  "api_usdc": 5.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795498292,
+  "event": "highest-temperature-in-chongqing-on-november-25-2026",
+  "title": "Highest temperature in Chongqing on November 25?",
+  "tx": "0xd8190d125f1dc644ba5cb77879750c89dc7dc24a895c3ef6102844f407f62234",
+  "marketId": "0x4685429a63b819cdfa72f62bc711df23854bf638d44b7bc488fceea15cc19600",
+  "indexSet": 160,
+  "bits": [
+   5,
+   7
+  ],
+  "labels": [
+   "16°C",
+   "18°C"
+  ],
+  "questionCount": 11,
+  "amount": 7.7037,
+  "popcount": 2,
+  "cash": 7.7037,
+  "api_usdc": 7.7037,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795498703,
+  "event": "highest-temperature-in-los-angeles-on-november-25-2026",
+  "title": "Highest temperature in Los Angeles on November 25?",
+  "tx": "0x8c7e78b5675a62f703bd20b1814ccda8dd6e949481635499c0278fc66e11001b",
+  "marketId": "0xfb7682c83fa876f252d8bec0ad466f3429a72c625266af1204d2752779433e00",
+  "indexSet": 192,
+  "bits": [
+   6,
+   7
+  ],
+  "labels": [
+   "74-75°F",
+   "76-77°F"
+  ],
+  "questionCount": 11,
+  "amount": 5.0,
+  "popcount": 2,
+  "cash": 5.0,
+  "api_usdc": 5.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795499590,
+  "event": "highest-temperature-in-qingdao-on-november-25-2026",
+  "title": "Highest temperature in Qingdao on November 25?",
+  "tx": "0x864adfeb1c4598c6352927487d6a9d6abf1a3c6f354e824b09c5cc8361fb2b14",
+  "marketId": "0xead3771dda90d8ef4849ae384d614281676c0c89ea590b4f1319ea2a305b4e00",
+  "indexSet": 96,
+  "bits": [
+   5,
+   6
+  ],
+  "labels": [
+   "13°C",
+   "14°C"
+  ],
+  "questionCount": 11,
+  "amount": 5.0,
+  "popcount": 2,
+  "cash": 5.0,
+  "api_usdc": 5.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795501205,
+  "event": "highest-temperature-in-houston-on-november-25-2026",
+  "title": "Highest temperature in Houston on November 25?",
+  "tx": "0x71d4e67dc0abb42ee9a3337d112d160aa171794f07d666a6c775c66644ab3510",
+  "marketId": "0x6c03dad16c2684e43f8c25f55c12c509a10db0d266b3006ffb7e564480d3dc00",
+  "indexSet": 48,
+  "bits": [
+   4,
+   5
+  ],
+  "labels": [
+   "56-57°F",
+   "58-59°F"
+  ],
+  "questionCount": 11,
+  "amount": 2.5,
+  "popcount": 2,
+  "cash": 2.5,
+  "api_usdc": 2.5,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795501358,
+  "event": "highest-temperature-in-houston-on-november-25-2026",
+  "title": "Highest temperature in Houston on November 25?",
+  "tx": "0x8c0a91039774132f1348a90468d844c0cd616fd3e36f954de093e32c5eef52f1",
+  "marketId": "0x6c03dad16c2684e43f8c25f55c12c509a10db0d266b3006ffb7e564480d3dc00",
+  "indexSet": 160,
+  "bits": [
+   5,
+   7
+  ],
+  "labels": [
+   "58-59°F",
+   "62-63°F"
+  ],
+  "questionCount": 11,
+  "amount": 2.5,
+  "popcount": 2,
+  "cash": 2.5,
+  "api_usdc": 2.5,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795502638,
+  "event": "highest-temperature-in-houston-on-november-25-2026",
+  "title": "Highest temperature in Houston on November 25?",
+  "tx": "0xfdfab5b1fccba0d3673b559f47565a14c253b0607b7de34ad42433cab890ba88",
+  "marketId": "0x6c03dad16c2684e43f8c25f55c12c509a10db0d266b3006ffb7e564480d3dc00",
+  "indexSet": 160,
+  "bits": [
+   5,
+   7
+  ],
+  "labels": [
+   "58-59°F",
+   "62-63°F"
+  ],
+  "questionCount": 11,
+  "amount": 3.0,
+  "popcount": 2,
+  "cash": 3.0,
+  "api_usdc": 3.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795503827,
+  "event": "highest-temperature-in-shenzhen-on-november-25-2026",
+  "title": "Highest temperature in Shenzhen on November 25?",
+  "tx": "0xc51c24e2f2375035cc74e95eeab463df0be7e8b084ff147391e58fe30af15dda",
+  "marketId": "0x7e0d4e4c69e0a222c9cf52c60b12b2f8f164449a3de0e8a768bd3a86ab45c000",
+  "indexSet": 320,
+  "bits": [
+   6,
+   8
+  ],
+  "labels": [
+   "20°C",
+   "22°C"
+  ],
+  "questionCount": 11,
+  "amount": 5.0,
+  "popcount": 2,
+  "cash": 5.0,
+  "api_usdc": 5.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795504082,
+  "event": "highest-temperature-in-chongqing-on-november-25-2026",
+  "title": "Highest temperature in Chongqing on November 25?",
+  "tx": "0xca81a767b3c5542b6e9d28b27072e75d9fd58b0b9c59dc50b264de8fc5104deb",
+  "marketId": "0x4685429a63b819cdfa72f62bc711df23854bf638d44b7bc488fceea15cc19600",
+  "indexSet": 160,
+  "bits": [
+   5,
+   7
+  ],
+  "labels": [
+   "16°C",
+   "18°C"
+  ],
+  "questionCount": 11,
+  "amount": 2.3263,
+  "popcount": 2,
+  "cash": 2.3263,
+  "api_usdc": 2.3263,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795505204,
+  "event": "highest-temperature-in-madrid-on-november-25-2026",
+  "title": "Highest temperature in Madrid on November 25?",
+  "tx": "0xe7d9ebc0fdc8d2827748cabe161d7d6d876f8151776f480f1a59877acba8e4d3",
+  "marketId": "0x550833a1e7e5f7c6ac388cd07bf8d12b5730221f64df587d19dfb396a29f7a00",
+  "indexSet": 176,
+  "bits": [
+   4,
+   5,
+   7
+  ],
+  "labels": [
+   "10°C",
+   "11°C",
+   "13°C"
+  ],
+  "questionCount": 11,
+  "amount": 7.0,
+  "popcount": 3,
+  "cash": 14.0,
+  "api_usdc": 14.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795505285,
+  "event": "highest-temperature-in-madrid-on-november-25-2026",
+  "title": "Highest temperature in Madrid on November 25?",
+  "tx": "0x109a26a5bcd28d207110ae00c7729b8887b52a506cf1e9b39ac0dabdbe6329c1",
+  "marketId": "0x550833a1e7e5f7c6ac388cd07bf8d12b5730221f64df587d19dfb396a29f7a00",
+  "indexSet": 144,
+  "bits": [
+   4,
+   7
+  ],
+  "labels": [
+   "10°C",
+   "13°C"
+  ],
+  "questionCount": 11,
+  "amount": 1.0,
+  "popcount": 2,
+  "cash": 1.0,
+  "api_usdc": 1.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795505776,
+  "event": "highest-temperature-in-wuhan-on-november-25-2026",
+  "title": "Highest temperature in Wuhan on November 25?",
+  "tx": "0x91ea4682d0a1339efd9c05fd8920179735e5504d1f828b09de8f0dedaee68d47",
+  "marketId": "0xde02a4baab38c5755e020725f6c14049bcae00fe9d0c468344e0df765d327000",
+  "indexSet": 320,
+  "bits": [
+   6,
+   8
+  ],
+  "labels": [
+   "15°C",
+   "17°C"
+  ],
+  "questionCount": 11,
+  "amount": 5.0,
+  "popcount": 2,
+  "cash": 5.0,
+  "api_usdc": 5.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795506196,
+  "event": "highest-temperature-in-jeddah-on-november-25-2026",
+  "title": "Highest temperature in Jeddah on November 25?",
+  "tx": "0x2abd72fc8bbadc27583d45a757fb8a901db813031809c6cf3211d78c3cfb749d",
+  "marketId": "0xe94b2f93e8654be0bb2f5a9318a8c9cd35208ea2b3df27df6f38d8e720554b00",
+  "indexSet": 160,
+  "bits": [
+   5,
+   7
+  ],
+  "labels": [
+   "33°C",
+   "35°C"
+  ],
+  "questionCount": 11,
+  "amount": 10.0,
+  "popcount": 2,
+  "cash": 10.0,
+  "api_usdc": 10.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795506286,
+  "event": "highest-temperature-in-houston-on-november-25-2026",
+  "title": "Highest temperature in Houston on November 25?",
+  "tx": "0xe796f388ea309ecf4ec8123afb0efaaa54392987d43506da2952bc1dab2ba80f",
+  "marketId": "0x6c03dad16c2684e43f8c25f55c12c509a10db0d266b3006ffb7e564480d3dc00",
+  "indexSet": 192,
+  "bits": [
+   6,
+   7
+  ],
+  "labels": [
+   "60-61°F",
+   "62-63°F"
+  ],
+  "questionCount": 11,
+  "amount": 3.14,
+  "popcount": 2,
+  "cash": 3.14,
+  "api_usdc": 3.14,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795506514,
+  "event": "highest-temperature-in-beijing-on-november-25-2026",
+  "title": "Highest temperature in Beijing on November 25?",
+  "tx": "0xb72b49d9bf1ff8f4b4fbc602f28454f3496ff5e39ae2efb02e14b50f3df73885",
+  "marketId": "0x9f03b4d46e62d209600038618b89c1d3d0523a7745ad76dc31600bd5d6583100",
+  "indexSet": 384,
+  "bits": [
+   7,
+   8
+  ],
+  "labels": [
+   "10°C",
+   "11°C"
+  ],
+  "questionCount": 11,
+  "amount": 15.0,
+  "popcount": 2,
+  "cash": 15.0,
+  "api_usdc": 15.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795506521,
+  "event": "highest-temperature-in-wuhan-on-november-25-2026",
+  "title": "Highest temperature in Wuhan on November 25?",
+  "tx": "0x06cf981a8a551f3e406f4031ded52bd348c5a37e5b566cb0f421338ece2787a8",
+  "marketId": "0xde02a4baab38c5755e020725f6c14049bcae00fe9d0c468344e0df765d327000",
+  "indexSet": 320,
+  "bits": [
+   6,
+   8
+  ],
+  "labels": [
+   "15°C",
+   "17°C"
+  ],
+  "questionCount": 11,
+  "amount": 1.25,
+  "popcount": 2,
+  "cash": 1.25,
+  "api_usdc": 1.25,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795506589,
+  "event": "highest-temperature-in-shenzhen-on-november-25-2026",
+  "title": "Highest temperature in Shenzhen on November 25?",
+  "tx": "0x33bcb5dedfa5e0ae11a741ef80cf42f9147f83ce7b259a04446669748da25a10",
+  "marketId": "0x7e0d4e4c69e0a222c9cf52c60b12b2f8f164449a3de0e8a768bd3a86ab45c000",
+  "indexSet": 320,
+  "bits": [
+   6,
+   8
+  ],
+  "labels": [
+   "20°C",
+   "22°C"
+  ],
+  "questionCount": 11,
+  "amount": 20.0,
+  "popcount": 2,
+  "cash": 20.0,
+  "api_usdc": 20.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795507049,
+  "event": "highest-temperature-in-kuala-lumpur-on-november-25-2026",
+  "title": "Highest temperature in Kuala Lumpur on November 25?",
+  "tx": "0x8019874720557748a7c63911ad16d3cfc105018a95d788345f06d194b5581263",
+  "marketId": "0x1cff1a3a69e6abd01bb80ab8ebbc285cd9f7cba4cdcd44e2c5dd4e29218e3700",
+  "indexSet": 96,
+  "bits": [
+   5,
+   6
+  ],
+  "labels": [
+   "32°C",
+   "33°C"
+  ],
+  "questionCount": 11,
+  "amount": 5.0,
+  "popcount": 2,
+  "cash": 5.0,
+  "api_usdc": 5.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795509217,
+  "event": "highest-temperature-in-lucknow-on-november-25-2026",
+  "title": "Highest temperature in Lucknow on November 25?",
+  "tx": "0x60654406fb8ede3281fadc2094a375f5b4a9f04fb2c9db426e5a5eea2a7f390d",
+  "marketId": "0x95a9524a7bc2e8e3c6bd30174882d6b16a0343d9007e89acb237f477a8c82600",
+  "indexSet": 96,
+  "bits": [
+   5,
+   6
+  ],
+  "labels": [
+   "25°C",
+   "26°C"
+  ],
+  "questionCount": 11,
+  "amount": 3.7013,
+  "popcount": 2,
+  "cash": 3.7013,
+  "api_usdc": 3.7013,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795510115,
+  "event": "highest-temperature-in-chicago-on-november-25-2026",
+  "title": "Highest temperature in Chicago on November 25?",
+  "tx": "0x9e51f9c78c9443d16beca231d3de81ae55c5e7ccf9e9a4294082b5df2ab3fab6",
+  "marketId": "0x85bdf3312bdd3c25af2a09fd0f217b9bebff22c806ac887458be1db8a27fc600",
+  "indexSet": 96,
+  "bits": [
+   5,
+   6
+  ],
+  "labels": [
+   "42-43°F",
+   "44-45°F"
+  ],
+  "questionCount": 11,
+  "amount": 5.0,
+  "popcount": 2,
+  "cash": 5.0,
+  "api_usdc": 5.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795510867,
+  "event": "highest-temperature-in-munich-on-november-25-2026",
+  "title": "Highest temperature in Munich on November 25?",
+  "tx": "0x6a66ed17f18b8a3bbaacb4a77d6d6a56be1b144ad0c0ade06a274ea8286de2f0",
+  "marketId": "0xabfcd16c97444cdbb5355a21d725f598db6954be88e6647d49b314b1195ee600",
+  "indexSet": 144,
+  "bits": [
+   4,
+   7
+  ],
+  "labels": [
+   "1°C",
+   "4°C"
+  ],
+  "questionCount": 11,
+  "amount": 3.5508,
+  "popcount": 2,
+  "cash": 3.5508,
+  "api_usdc": 3.5508,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795510873,
+  "event": "highest-temperature-in-lucknow-on-november-25-2026",
+  "title": "Highest temperature in Lucknow on November 25?",
+  "tx": "0xe47d420eb4e18f7060243d9a74f5c0605777ce7bb529101d2f3495dfbbfd77f9",
+  "marketId": "0x95a9524a7bc2e8e3c6bd30174882d6b16a0343d9007e89acb237f477a8c82600",
+  "indexSet": 96,
+  "bits": [
+   5,
+   6
+  ],
+  "labels": [
+   "25°C",
+   "26°C"
+  ],
+  "questionCount": 11,
+  "amount": 1.2987,
+  "popcount": 2,
+  "cash": 1.2987,
+  "api_usdc": 1.2987,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795511423,
+  "event": "highest-temperature-in-madrid-on-november-25-2026",
+  "title": "Highest temperature in Madrid on November 25?",
+  "tx": "0x1fa2cdd845e158bd8bc5cc6e0bcdcb072ed485c3e8d95514089aa6cb5ad87efa",
+  "marketId": "0x550833a1e7e5f7c6ac388cd07bf8d12b5730221f64df587d19dfb396a29f7a00",
+  "indexSet": 144,
+  "bits": [
+   4,
+   7
+  ],
+  "labels": [
+   "10°C",
+   "13°C"
+  ],
+  "questionCount": 11,
+  "amount": 4.0,
+  "popcount": 2,
+  "cash": 4.0,
+  "api_usdc": 4.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795511506,
+  "event": "highest-temperature-in-istanbul-on-november-25-2026",
+  "title": "Highest temperature in Istanbul on November 25?",
+  "tx": "0x43bd0726b91f1bab1a5c5dc7af55d351bb18e17b9c4adfb14145eb7534899bb0",
+  "marketId": "0xc8fac965f4cadcfa7c61c36c93e84dfff68518a8f50c32bc941a8b09d00abb00",
+  "indexSet": 320,
+  "bits": [
+   6,
+   8
+  ],
+  "labels": [
+   "9°C",
+   "11°C"
+  ],
+  "questionCount": 11,
+  "amount": 10.0,
+  "popcount": 2,
+  "cash": 10.0,
+  "api_usdc": 10.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795511521,
+  "event": "highest-temperature-in-wuhan-on-november-25-2026",
+  "title": "Highest temperature in Wuhan on November 25?",
+  "tx": "0xff8be3968afa9cad65220652ee4196752fd1330929961e6f21504275813cfbb3",
+  "marketId": "0xde02a4baab38c5755e020725f6c14049bcae00fe9d0c468344e0df765d327000",
+  "indexSet": 320,
+  "bits": [
+   6,
+   8
+  ],
+  "labels": [
+   "15°C",
+   "17°C"
+  ],
+  "questionCount": 11,
+  "amount": 1.9845,
+  "popcount": 2,
+  "cash": 1.9845,
+  "api_usdc": 1.9845,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795511588,
+  "event": "highest-temperature-in-munich-on-november-25-2026",
+  "title": "Highest temperature in Munich on November 25?",
+  "tx": "0x40523a79a7175f0c29fa19ee70b59dff51faa89eeafae30e2d0123cb3e82697e",
+  "marketId": "0xabfcd16c97444cdbb5355a21d725f598db6954be88e6647d49b314b1195ee600",
+  "indexSet": 192,
+  "bits": [
+   6,
+   7
+  ],
+  "labels": [
+   "3°C",
+   "4°C"
+  ],
+  "questionCount": 11,
+  "amount": 1.4492,
+  "popcount": 2,
+  "cash": 1.4492,
+  "api_usdc": 1.4492,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795511665,
+  "event": "highest-temperature-in-chengdu-on-november-25-2026",
+  "title": "Highest temperature in Chengdu on November 25?",
+  "tx": "0x6dff23134da31eacd87c75607df463e98721879f02a5a8f1be80119f6cd6059f",
+  "marketId": "0xf5403593933ab3e0b08cf8862451677fb42694e675973f1a5b3877b99a941900",
+  "indexSet": 144,
+  "bits": [
+   4,
+   7
+  ],
+  "labels": [
+   "15°C",
+   "18°C"
+  ],
+  "questionCount": 11,
+  "amount": 8.75,
+  "popcount": 2,
+  "cash": 8.75,
+  "api_usdc": 8.75,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795511755,
+  "event": "highest-temperature-in-guangzhou-on-november-25-2026",
+  "title": "Highest temperature in Guangzhou on November 25?",
+  "tx": "0x72c9390b7584decf3881bb73b465fa4db18cf750a826205c8794e75592318753",
+  "marketId": "0x0ad1daea283a08f207ffd1663889c61944f35b138bb6e3db50018b91af5fa100",
+  "indexSet": 288,
+  "bits": [
+   5,
+   8
+  ],
+  "labels": [
+   "18°C",
+   "21°C"
+  ],
+  "questionCount": 11,
+  "amount": 2.9978,
+  "popcount": 2,
+  "cash": 2.9978,
+  "api_usdc": 2.9978,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795512046,
+  "event": "highest-temperature-in-lucknow-on-november-25-2026",
+  "title": "Highest temperature in Lucknow on November 25?",
+  "tx": "0x20353898abf0ed0ec9cda019c9734357445107a716688d370a23d9835fefc8a3",
+  "marketId": "0x95a9524a7bc2e8e3c6bd30174882d6b16a0343d9007e89acb237f477a8c82600",
+  "indexSet": 160,
+  "bits": [
+   5,
+   7
+  ],
+  "labels": [
+   "25°C",
+   "27°C"
+  ],
+  "questionCount": 11,
+  "amount": 3.7013,
+  "popcount": 2,
+  "cash": 3.7013,
+  "api_usdc": 3.7013,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795513375,
+  "event": "highest-temperature-in-ankara-on-november-25-2026",
+  "title": "Highest temperature in Ankara on November 25?",
+  "tx": "0xa58a4dcf339e20246a166eb1a9e3d815971788ab912a701232ba1819c8f87067",
+  "marketId": "0xe5f1c9eb5856676a2e31a8a0a2a7621f361c1bcb068ea292325dda607bf13100",
+  "indexSet": 56,
+  "bits": [
+   3,
+   4,
+   5
+  ],
+  "labels": [
+   "3°C",
+   "4°C",
+   "5°C"
+  ],
+  "questionCount": 11,
+  "amount": 0.7777,
+  "popcount": 3,
+  "cash": 1.5554,
+  "api_usdc": 1.5554,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795513541,
+  "event": "highest-temperature-in-ankara-on-november-25-2026",
+  "title": "Highest temperature in Ankara on November 25?",
+  "tx": "0x5421dce24e76110983e8f73f3dde28acd53369ccbb3da70d11426cb70f6cceb8",
+  "marketId": "0xe5f1c9eb5856676a2e31a8a0a2a7621f361c1bcb068ea292325dda607bf13100",
+  "indexSet": 48,
+  "bits": [
+   4,
+   5
+  ],
+  "labels": [
+   "4°C",
+   "5°C"
+  ],
+  "questionCount": 11,
+  "amount": 1.08,
+  "popcount": 2,
+  "cash": 1.08,
+  "api_usdc": 1.08,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795513879,
+  "event": "highest-temperature-in-atlanta-on-november-25-2026",
+  "title": "Highest temperature in Atlanta on November 25?",
+  "tx": "0x5d24dad5d0dc3a0b9771fa3f8acb1ee4ada354b0b88877f3a4c08de094546e15",
+  "marketId": "0xcf4ad174a128b3f608377c15115cb19d3ec6f0487aa955e68fdbde42084d6200",
+  "indexSet": 80,
+  "bits": [
+   4,
+   6
+  ],
+  "labels": [
+   "50-51°F",
+   "54-55°F"
+  ],
+  "questionCount": 11,
+  "amount": 5.0,
+  "popcount": 2,
+  "cash": 5.0,
+  "api_usdc": 5.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795514503,
+  "event": "highest-temperature-in-shenzhen-on-november-25-2026",
+  "title": "Highest temperature in Shenzhen on November 25?",
+  "tx": "0x6cb2ccddbc4e9d507e69fe36aea3886758c9c1874adaec0945675313003c22d8",
+  "marketId": "0x7e0d4e4c69e0a222c9cf52c60b12b2f8f164449a3de0e8a768bd3a86ab45c000",
+  "indexSet": 320,
+  "bits": [
+   6,
+   8
+  ],
+  "labels": [
+   "20°C",
+   "22°C"
+  ],
+  "questionCount": 11,
+  "amount": 5.0,
+  "popcount": 2,
+  "cash": 5.0,
+  "api_usdc": 5.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795514570,
+  "event": "highest-temperature-in-atlanta-on-november-25-2026",
+  "title": "Highest temperature in Atlanta on November 25?",
+  "tx": "0xbab891d2ebc0840ffe5dca63e551044c690f185f55e9891e41255b5148e6db5b",
+  "marketId": "0xcf4ad174a128b3f608377c15115cb19d3ec6f0487aa955e68fdbde42084d6200",
+  "indexSet": 96,
+  "bits": [
+   5,
+   6
+  ],
+  "labels": [
+   "52-53°F",
+   "54-55°F"
+  ],
+  "questionCount": 11,
+  "amount": 5.0,
+  "popcount": 2,
+  "cash": 5.0,
+  "api_usdc": 5.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795514719,
+  "event": "highest-temperature-in-seoul-on-november-26-2026",
+  "title": "Highest temperature in Seoul (Incheon) on November 26?",
+  "tx": "0xd127a64f099222d4472b12969d48d3d7137ab1ba7be8a23a938b8dba257b4d0d",
+  "marketId": "0x41ff88ef4a9064300463358d7afaabe3479956100fe4f83f6867c68127cbea00",
+  "indexSet": 320,
+  "bits": [
+   6,
+   8
+  ],
+  "labels": [
+   "15°C",
+   "17°C"
+  ],
+  "questionCount": 11,
+  "amount": 5.0,
+  "popcount": 2,
+  "cash": 5.0,
+  "api_usdc": 5.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795514801,
+  "event": "highest-temperature-in-guangzhou-on-november-25-2026",
+  "title": "Highest temperature in Guangzhou on November 25?",
+  "tx": "0x3cbf3a4479ca41d5340feccd0678864088140479910aedab12190fda8bb3f59f",
+  "marketId": "0x0ad1daea283a08f207ffd1663889c61944f35b138bb6e3db50018b91af5fa100",
+  "indexSet": 288,
+  "bits": [
+   5,
+   8
+  ],
+  "labels": [
+   "18°C",
+   "21°C"
+  ],
+  "questionCount": 11,
+  "amount": 5.0,
+  "popcount": 2,
+  "cash": 5.0,
+  "api_usdc": 5.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795515044,
+  "event": "highest-temperature-in-shenzhen-on-november-25-2026",
+  "title": "Highest temperature in Shenzhen on November 25?",
+  "tx": "0x1f15bd3f4936a6a7c3444c4919df23d4a3c7cfb9e5b09ae98ab6afd0b3bdbce2",
+  "marketId": "0x7e0d4e4c69e0a222c9cf52c60b12b2f8f164449a3de0e8a768bd3a86ab45c000",
+  "indexSet": 320,
+  "bits": [
+   6,
+   8
+  ],
+  "labels": [
+   "20°C",
+   "22°C"
+  ],
+  "questionCount": 11,
+  "amount": 9.4587,
+  "popcount": 2,
+  "cash": 9.4587,
+  "api_usdc": 9.4587,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795515133,
+  "event": "highest-temperature-in-chicago-on-november-25-2026",
+  "title": "Highest temperature in Chicago on November 25?",
+  "tx": "0x5c635f4dcaf7a88ff655f0c4bf43a4e380f71221b077a24b0391bbb9697bd698",
+  "marketId": "0x85bdf3312bdd3c25af2a09fd0f217b9bebff22c806ac887458be1db8a27fc600",
+  "indexSet": 96,
+  "bits": [
+   5,
+   6
+  ],
+  "labels": [
+   "42-43°F",
+   "44-45°F"
+  ],
+  "questionCount": 11,
+  "amount": 5.0,
+  "popcount": 2,
+  "cash": 5.0,
+  "api_usdc": 5.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795515299,
+  "event": "highest-temperature-in-chicago-on-november-25-2026",
+  "title": "Highest temperature in Chicago on November 25?",
+  "tx": "0xa3e83ed2f10a4dc134b965d7f338a81ff3dca4f9e8750714c66033946030bd13",
+  "marketId": "0x85bdf3312bdd3c25af2a09fd0f217b9bebff22c806ac887458be1db8a27fc600",
+  "indexSet": 96,
+  "bits": [
+   5,
+   6
+  ],
+  "labels": [
+   "42-43°F",
+   "44-45°F"
+  ],
+  "questionCount": 11,
+  "amount": 3.5714,
+  "popcount": 2,
+  "cash": 3.5714,
+  "api_usdc": 3.5714,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795515623,
+  "event": "highest-temperature-in-atlanta-on-november-25-2026",
+  "title": "Highest temperature in Atlanta on November 25?",
+  "tx": "0x369c462371824b47c12a6e3e7f7a6f781bd952311a51c6022539695b9d42828a",
+  "marketId": "0xcf4ad174a128b3f608377c15115cb19d3ec6f0487aa955e68fdbde42084d6200",
+  "indexSet": 96,
+  "bits": [
+   5,
+   6
+  ],
+  "labels": [
+   "52-53°F",
+   "54-55°F"
+  ],
+  "questionCount": 11,
+  "amount": 5.0,
+  "popcount": 2,
+  "cash": 5.0,
+  "api_usdc": 5.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795515704,
+  "event": "highest-temperature-in-istanbul-on-november-25-2026",
+  "title": "Highest temperature in Istanbul on November 25?",
+  "tx": "0x8a023632d871fb5b34faa0f37d965b6c4ce0d68e8662b45e09cc7d3aff82f5e2",
+  "marketId": "0xc8fac965f4cadcfa7c61c36c93e84dfff68518a8f50c32bc941a8b09d00abb00",
+  "indexSet": 320,
+  "bits": [
+   6,
+   8
+  ],
+  "labels": [
+   "9°C",
+   "11°C"
+  ],
+  "questionCount": 11,
+  "amount": 5.0,
+  "popcount": 2,
+  "cash": 5.0,
+  "api_usdc": 5.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795515781,
+  "event": "highest-temperature-in-seoul-on-november-25-2026",
+  "title": "Highest temperature in Seoul (Incheon) on November 25?",
+  "tx": "0xf7dae20e61f43c192390079d0ef020d0ac8763f209501c96178e92641c091909",
+  "marketId": "0x519482963d77e22625c043fe06dbe1de5b790abf481b9dfdbea4ad6e9c9e0e00",
+  "indexSet": 80,
+  "bits": [
+   4,
+   6
+  ],
+  "labels": [
+   "9°C",
+   "11°C"
+  ],
+  "questionCount": 11,
+  "amount": 3.68,
+  "popcount": 2,
+  "cash": 3.68,
+  "api_usdc": 3.68,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795516676,
+  "event": "highest-temperature-in-ankara-on-november-25-2026",
+  "title": "Highest temperature in Ankara on November 25?",
+  "tx": "0x2081d17c5d166c89ebe916faa5cff8fa549e862916f5719fb1e4152c39789f00",
+  "marketId": "0xe5f1c9eb5856676a2e31a8a0a2a7621f361c1bcb068ea292325dda607bf13100",
+  "indexSet": 24,
+  "bits": [
+   3,
+   4
+  ],
+  "labels": [
+   "3°C",
+   "4°C"
+  ],
+  "questionCount": 11,
+  "amount": 3.92,
+  "popcount": 2,
+  "cash": 3.92,
+  "api_usdc": 3.92,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795518059,
+  "event": "highest-temperature-in-hong-kong-on-november-26-2026",
+  "title": "Highest temperature in Hong Kong on November 26?",
+  "tx": "0x3ef67593012d66362c78849f28b97999cb910b5ff479952cb8a154c37933c402",
+  "marketId": "0xcc8788491d70e164497714bd898bf4a3440edd3e62a913c05e568f10d6979300",
+  "indexSet": 544,
+  "bits": [
+   5,
+   9
+  ],
+  "labels": [
+   "20°C",
+   "24°C"
+  ],
+  "questionCount": 11,
+  "amount": 5.0,
+  "popcount": 2,
+  "cash": 5.0,
+  "api_usdc": 5.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795518304,
+  "event": "highest-temperature-in-paris-on-november-26-2026",
+  "title": "Highest temperature in Paris on November 26?",
+  "tx": "0xabad6b744cada9518173fe5bfb3dcf4dabe76a8af2e3090af18e47d02b9d2ac3",
+  "marketId": "0x1bc987a8ff875a2ba5147c2224eeb48a4ef1626e766fb047e46f42212fdb6d00",
+  "indexSet": 272,
+  "bits": [
+   4,
+   8
+  ],
+  "labels": [
+   "3°C",
+   "7°C"
+  ],
+  "questionCount": 11,
+  "amount": 8.0,
+  "popcount": 2,
+  "cash": 8.0,
+  "api_usdc": 8.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795518463,
+  "event": "highest-temperature-in-houston-on-november-25-2026",
+  "title": "Highest temperature in Houston on November 25?",
+  "tx": "0xac69c4322a065eee27a0e809c367781ae4569c9cc1ef97aa2579e5f98eda60b7",
+  "marketId": "0x6c03dad16c2684e43f8c25f55c12c509a10db0d266b3006ffb7e564480d3dc00",
+  "indexSet": 96,
+  "bits": [
+   5,
+   6
+  ],
+  "labels": [
+   "58-59°F",
+   "60-61°F"
+  ],
+  "questionCount": 11,
+  "amount": 3.86,
+  "popcount": 2,
+  "cash": 3.86,
+  "api_usdc": 3.86,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795518470,
+  "event": "highest-temperature-in-atlanta-on-november-25-2026",
+  "title": "Highest temperature in Atlanta on November 25?",
+  "tx": "0xff3f08b2384178303053a6370be6887185940c0e2cbcaba6a5bb8488751b53e9",
+  "marketId": "0xcf4ad174a128b3f608377c15115cb19d3ec6f0487aa955e68fdbde42084d6200",
+  "indexSet": 80,
+  "bits": [
+   4,
+   6
+  ],
+  "labels": [
+   "50-51°F",
+   "54-55°F"
+  ],
+  "questionCount": 11,
+  "amount": 1.2083,
+  "popcount": 2,
+  "cash": 1.2083,
+  "api_usdc": 1.2083,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795519483,
+  "event": "highest-temperature-in-hong-kong-on-november-26-2026",
+  "title": "Highest temperature in Hong Kong on November 26?",
+  "tx": "0x0486135fa9a42e7d270bb678e5f42851a8f1ef1a46ab7634ef334d7de3f04ca8",
+  "marketId": "0xcc8788491d70e164497714bd898bf4a3440edd3e62a913c05e568f10d6979300",
+  "indexSet": 576,
+  "bits": [
+   6,
+   9
+  ],
+  "labels": [
+   "21°C",
+   "24°C"
+  ],
+  "questionCount": 11,
+  "amount": 3.0,
+  "popcount": 2,
+  "cash": 3.0,
+  "api_usdc": 3.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795519937,
+  "event": "highest-temperature-in-beijing-on-november-25-2026",
+  "title": "Highest temperature in Beijing on November 25?",
+  "tx": "0x0baa9ab56adc99ebb8986d4001f5f2b99211e19cc57d4181cc6e2db96251e404",
+  "marketId": "0x9f03b4d46e62d209600038618b89c1d3d0523a7745ad76dc31600bd5d6583100",
+  "indexSet": 384,
+  "bits": [
+   7,
+   8
+  ],
+  "labels": [
+   "10°C",
+   "11°C"
+  ],
+  "questionCount": 11,
+  "amount": 7.5889,
+  "popcount": 2,
+  "cash": 7.5889,
+  "api_usdc": 7.5889,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795520074,
+  "event": "highest-temperature-in-houston-on-november-25-2026",
+  "title": "Highest temperature in Houston on November 25?",
+  "tx": "0x4dbc476a357460a1796e921fcf7a49a18f3f3fd1fe6d8d0d809f49dbec05cb5d",
+  "marketId": "0x6c03dad16c2684e43f8c25f55c12c509a10db0d266b3006ffb7e564480d3dc00",
+  "indexSet": 96,
+  "bits": [
+   5,
+   6
+  ],
+  "labels": [
+   "58-59°F",
+   "60-61°F"
+  ],
+  "questionCount": 11,
+  "amount": 2.38,
+  "popcount": 2,
+  "cash": 2.38,
+  "api_usdc": 2.38,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795520270,
+  "event": "highest-temperature-in-paris-on-november-26-2026",
+  "title": "Highest temperature in Paris on November 26?",
+  "tx": "0x1465874466b3fecf46e7ef722b2a73f5b7f2f18744c45346d9fc80645cc26a8a",
+  "marketId": "0x1bc987a8ff875a2ba5147c2224eeb48a4ef1626e766fb047e46f42212fdb6d00",
+  "indexSet": 320,
+  "bits": [
+   6,
+   8
+  ],
+  "labels": [
+   "5°C",
+   "7°C"
+  ],
+  "questionCount": 11,
+  "amount": 2.0,
+  "popcount": 2,
+  "cash": 2.0,
+  "api_usdc": 2.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795520660,
+  "event": "highest-temperature-in-istanbul-on-november-25-2026",
+  "title": "Highest temperature in Istanbul on November 25?",
+  "tx": "0xce918ad63741027658a6f478100bd1fd22124a3230010ccdb0969afa734224e5",
+  "marketId": "0xc8fac965f4cadcfa7c61c36c93e84dfff68518a8f50c32bc941a8b09d00abb00",
+  "indexSet": 320,
+  "bits": [
+   6,
+   8
+  ],
+  "labels": [
+   "9°C",
+   "11°C"
+  ],
+  "questionCount": 11,
+  "amount": 5.0,
+  "popcount": 2,
+  "cash": 5.0,
+  "api_usdc": 5.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795521595,
+  "event": "highest-temperature-in-chengdu-on-november-25-2026",
+  "title": "Highest temperature in Chengdu on November 25?",
+  "tx": "0x5a65bfd987bbb89726b1c029c9139159a8b97398f4e23d1bb10de917898ae153",
+  "marketId": "0xf5403593933ab3e0b08cf8862451677fb42694e675973f1a5b3877b99a941900",
+  "indexSet": 144,
+  "bits": [
+   4,
+   7
+  ],
+  "labels": [
+   "15°C",
+   "18°C"
+  ],
+  "questionCount": 11,
+  "amount": 5.0,
+  "popcount": 2,
+  "cash": 5.0,
+  "api_usdc": 5.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795522046,
+  "event": "highest-temperature-in-wuhan-on-november-25-2026",
+  "title": "Highest temperature in Wuhan on November 25?",
+  "tx": "0xbc59993c673e24d0950d425ffb900fdbb0459b8070006d64e9249fe0ebbb7e4e",
+  "marketId": "0xde02a4baab38c5755e020725f6c14049bcae00fe9d0c468344e0df765d327000",
+  "indexSet": 320,
+  "bits": [
+   6,
+   8
+  ],
+  "labels": [
+   "15°C",
+   "17°C"
+  ],
+  "questionCount": 11,
+  "amount": 8.0155,
+  "popcount": 2,
+  "cash": 8.0155,
+  "api_usdc": 8.0155,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795522351,
+  "event": "highest-temperature-in-wuhan-on-november-25-2026",
+  "title": "Highest temperature in Wuhan on November 25?",
+  "tx": "0x675a646e859a823c49513c7af75923b3d4eaa4d1382e439498ef6ad61caea370",
+  "marketId": "0xde02a4baab38c5755e020725f6c14049bcae00fe9d0c468344e0df765d327000",
+  "indexSet": 320,
+  "bits": [
+   6,
+   8
+  ],
+  "labels": [
+   "15°C",
+   "17°C"
+  ],
+  "questionCount": 11,
+  "amount": 1.9845,
+  "popcount": 2,
+  "cash": 1.9845,
+  "api_usdc": 1.9845,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795523819,
+  "event": "highest-temperature-in-munich-on-november-25-2026",
+  "title": "Highest temperature in Munich on November 25?",
+  "tx": "0x67293f6e0e28fd2f9539dfc4a7ff26d6dacfd34270c9f5bb78f9ace57345f43a",
+  "marketId": "0xabfcd16c97444cdbb5355a21d725f598db6954be88e6647d49b314b1195ee600",
+  "indexSet": 24,
+  "bits": [
+   3,
+   4
+  ],
+  "labels": [
+   "0°C",
+   "1°C"
+  ],
+  "questionCount": 11,
+  "amount": 3.5508,
+  "popcount": 2,
+  "cash": 3.5508,
+  "api_usdc": 3.5508,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795525639,
+  "event": "highest-temperature-in-miami-on-november-25-2026",
+  "title": "Highest temperature in Miami on November 25?",
+  "tx": "0xeca4117256a26d007043064e135bc4281182b070344e65c307bdd42ef7938f1b",
+  "marketId": "0x6fdb10539f6264b1e87479019c598927d452738e68facb1c0409811b19e62500",
+  "indexSet": 40,
+  "bits": [
+   3,
+   5
+  ],
+  "labels": [
+   "72-73°F",
+   "76-77°F"
+  ],
+  "questionCount": 11,
+  "amount": 13.0249,
+  "popcount": 2,
+  "cash": 13.0249,
+  "api_usdc": 13.0249,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795526237,
+  "event": "highest-temperature-in-paris-on-november-25-2026",
+  "title": "Highest temperature in Paris on November 25?",
+  "tx": "0x86718dd42a40fa83503d32b1a876ccd8bc0dc101985fc2bce1b96535f3168d21",
+  "marketId": "0x01527e5dd3133e5e89dc927ddded98c59c081f95ba4bf2f897f4adeb0f96df00",
+  "indexSet": 288,
+  "bits": [
+   5,
+   8
+  ],
+  "labels": [
+   "5°C",
+   "8°C"
+  ],
+  "questionCount": 11,
+  "amount": 3.805,
+  "popcount": 2,
+  "cash": 3.805,
+  "api_usdc": 3.805,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795527343,
+  "event": "highest-temperature-in-atlanta-on-november-25-2026",
+  "title": "Highest temperature in Atlanta on November 25?",
+  "tx": "0xb7cb6542bccf4ef535e1886a1038784ef1e373d0895c66537607f8f502c9242a",
+  "marketId": "0xcf4ad174a128b3f608377c15115cb19d3ec6f0487aa955e68fdbde42084d6200",
+  "indexSet": 96,
+  "bits": [
+   5,
+   6
+  ],
+  "labels": [
+   "52-53°F",
+   "54-55°F"
+  ],
+  "questionCount": 11,
+  "amount": 5.4368,
+  "popcount": 2,
+  "cash": 5.4368,
+  "api_usdc": 5.4368,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795527433,
+  "event": "highest-temperature-in-jeddah-on-november-25-2026",
+  "title": "Highest temperature in Jeddah on November 25?",
+  "tx": "0x2303b468fb128c6d2399cc682b79378372de7cfcc0d51890b03d2a5b424483e6",
+  "marketId": "0xe94b2f93e8654be0bb2f5a9318a8c9cd35208ea2b3df27df6f38d8e720554b00",
+  "indexSet": 160,
+  "bits": [
+   5,
+   7
+  ],
+  "labels": [
+   "33°C",
+   "35°C"
+  ],
+  "questionCount": 11,
+  "amount": 4.55,
+  "popcount": 2,
+  "cash": 4.55,
+  "api_usdc": 4.55,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795527514,
+  "event": "highest-temperature-in-los-angeles-on-november-25-2026",
+  "title": "Highest temperature in Los Angeles on November 25?",
+  "tx": "0x7551238662225b31c5c5f155ca7ca83f3dad7dfdbeb0b452c8ec01e4692531d1",
+  "marketId": "0xfb7682c83fa876f252d8bec0ad466f3429a72c625266af1204d2752779433e00",
+  "indexSet": 160,
+  "bits": [
+   5,
+   7
+  ],
+  "labels": [
+   "72-73°F",
+   "76-77°F"
+  ],
+  "questionCount": 11,
+  "amount": 2.4956,
+  "popcount": 2,
+  "cash": 2.4956,
+  "api_usdc": 2.4956,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795527671,
+  "event": "highest-temperature-in-miami-on-november-25-2026",
+  "title": "Highest temperature in Miami on November 25?",
+  "tx": "0xdb8f990c99e7f00fb684ca37589bb9214c855fe952f6b56a776471f25183ce19",
+  "marketId": "0x6fdb10539f6264b1e87479019c598927d452738e68facb1c0409811b19e62500",
+  "indexSet": 40,
+  "bits": [
+   3,
+   5
+  ],
+  "labels": [
+   "72-73°F",
+   "76-77°F"
+  ],
+  "questionCount": 11,
+  "amount": 8.9751,
+  "popcount": 2,
+  "cash": 8.9751,
+  "api_usdc": 8.9751,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795528148,
+  "event": "highest-temperature-in-taipei-on-november-25-2026",
+  "title": "Highest temperature in Taipei on November 25?",
+  "tx": "0x06f4898e0be166e5e18c7750485f35e2fbe152f348cd3b5f2de2b381c4e79980",
+  "marketId": "0xdb0b64a7799affec14205e4b15550fec6a858d6f252f6968bbb937e2801a2200",
+  "indexSet": 160,
+  "bits": [
+   5,
+   7
+  ],
+  "labels": [
+   "19°C",
+   "21°C"
+  ],
+  "questionCount": 11,
+  "amount": 6.0231,
+  "popcount": 2,
+  "cash": 6.0231,
+  "api_usdc": 6.0231,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795528363,
+  "event": "highest-temperature-in-guangzhou-on-november-25-2026",
+  "title": "Highest temperature in Guangzhou on November 25?",
+  "tx": "0x987adb73f70221edd749496bed9e61bb8735fa14f802adc627bdb28db8e54e37",
+  "marketId": "0x0ad1daea283a08f207ffd1663889c61944f35b138bb6e3db50018b91af5fa100",
+  "indexSet": 320,
+  "bits": [
+   6,
+   8
+  ],
+  "labels": [
+   "19°C",
+   "21°C"
+  ],
+  "questionCount": 11,
+  "amount": 2.0022,
+  "popcount": 2,
+  "cash": 2.0022,
+  "api_usdc": 2.0022,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795528498,
+  "event": "highest-temperature-in-wellington-on-november-26-2026",
+  "title": "Highest temperature in Wellington on November 26?",
+  "tx": "0x1e4157cd403eefe84591e0617fa2e42d808e3d921964dc1beb1c7c58cba11a21",
+  "marketId": "0xa6116b1b7237e363d5cd2425e20d2ae9f6bdd7e22da644fa64a34ff31faa4400",
+  "indexSet": 160,
+  "bits": [
+   5,
+   7
+  ],
+  "labels": [
+   "19°C",
+   "21°C"
+  ],
+  "questionCount": 11,
+  "amount": 8.0,
+  "popcount": 2,
+  "cash": 8.0,
+  "api_usdc": 8.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795528505,
+  "event": "highest-temperature-in-london-on-november-26-2026",
+  "title": "Highest temperature in London on November 26?",
+  "tx": "0x0e0e9087cfd93c2edb104163d3fa585a484298dcdcfc7548cdc451d9953c0058",
+  "marketId": "0x3e46f74817968333a2ba3462b1f807823fae11bfbe8ff35aa9d50fafa7abc700",
+  "indexSet": 80,
+  "bits": [
+   4,
+   6
+  ],
+  "labels": [
+   "5°C",
+   "7°C"
+  ],
+  "questionCount": 11,
+  "amount": 8.0,
+  "popcount": 2,
+  "cash": 8.0,
+  "api_usdc": 8.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795530004,
+  "event": "highest-temperature-in-london-on-november-26-2026",
+  "title": "Highest temperature in London on November 26?",
+  "tx": "0xca8cb491bfd06398293d0e2c93ff4b5a53542f97e841149551ce008ed2cb4fcf",
+  "marketId": "0x3e46f74817968333a2ba3462b1f807823fae11bfbe8ff35aa9d50fafa7abc700",
+  "indexSet": 80,
+  "bits": [
+   4,
+   6
+  ],
+  "labels": [
+   "5°C",
+   "7°C"
+  ],
+  "questionCount": 11,
+  "amount": 3.44,
+  "popcount": 2,
+  "cash": 3.44,
+  "api_usdc": 3.44,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795530142,
+  "event": "highest-temperature-in-munich-on-november-26-2026",
+  "title": "Highest temperature in Munich on November 26?",
+  "tx": "0x4a3e7f5bcaddcd982823d5464672003b9001baa1c4b49891e0afea6909410d7c",
+  "marketId": "0x30ae5cc5b1a90d69c26f9b259c4b44910c9d9f9fa1b9f942ba8c49d9a7d10300",
+  "indexSet": 112,
+  "bits": [
+   4,
+   5,
+   6
+  ],
+  "labels": [
+   "-1°C",
+   "0°C",
+   "1°C"
+  ],
+  "questionCount": 11,
+  "amount": 3.3333,
+  "popcount": 3,
+  "cash": 6.6666,
+  "api_usdc": 6.6666,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795530226,
+  "event": "highest-temperature-in-munich-on-november-26-2026",
+  "title": "Highest temperature in Munich on November 26?",
+  "tx": "0x1fa39a90ff4c40453d446d7342d468704347e254d1e256b75674d822d00fb331",
+  "marketId": "0x30ae5cc5b1a90d69c26f9b259c4b44910c9d9f9fa1b9f942ba8c49d9a7d10300",
+  "indexSet": 96,
+  "bits": [
+   5,
+   6
+  ],
+  "labels": [
+   "0°C",
+   "1°C"
+  ],
+  "questionCount": 11,
+  "amount": 8.8772,
+  "popcount": 2,
+  "cash": 8.8772,
+  "api_usdc": 8.8772,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795530395,
+  "event": "highest-temperature-in-shanghai-on-november-26-2026",
+  "title": "Highest temperature in Shanghai on November 26?",
+  "tx": "0xa031c6f75c6f14ca7851f61eddfa2d126180af3fe7a47abfacf6192d3316cd06",
+  "marketId": "0x3cd676f5fe91b464adb37eca1685056e7c7a072389a6125b8be85db451504400",
+  "indexSet": 160,
+  "bits": [
+   5,
+   7
+  ],
+  "labels": [
+   "18°C",
+   "20°C"
+  ],
+  "questionCount": 11,
+  "amount": 10.0,
+  "popcount": 2,
+  "cash": 10.0,
+  "api_usdc": 10.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795530569,
+  "event": "highest-temperature-in-paris-on-november-25-2026",
+  "title": "Highest temperature in Paris on November 25?",
+  "tx": "0x51f00977a92dfa2f12d5fca8687bf240c6ce0a67bcfc1ecac58cc25648f03cf2",
+  "marketId": "0x01527e5dd3133e5e89dc927ddded98c59c081f95ba4bf2f897f4adeb0f96df00",
+  "indexSet": 288,
+  "bits": [
+   5,
+   8
+  ],
+  "labels": [
+   "5°C",
+   "8°C"
+  ],
+  "questionCount": 11,
+  "amount": 2.71,
+  "popcount": 2,
+  "cash": 2.71,
+  "api_usdc": 2.71,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795531000,
+  "event": "highest-temperature-in-london-on-november-26-2026",
+  "title": "Highest temperature in London on November 26?",
+  "tx": "0xc56b0a8bc42d311518df737bdae3bd3132af1b60dd0591028fcd2086bb71e8ef",
+  "marketId": "0x3e46f74817968333a2ba3462b1f807823fae11bfbe8ff35aa9d50fafa7abc700",
+  "indexSet": 80,
+  "bits": [
+   4,
+   6
+  ],
+  "labels": [
+   "5°C",
+   "7°C"
+  ],
+  "questionCount": 11,
+  "amount": 8.0,
+  "popcount": 2,
+  "cash": 8.0,
+  "api_usdc": 8.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795532006,
+  "event": "highest-temperature-in-beijing-on-november-25-2026",
+  "title": "Highest temperature in Beijing on November 25?",
+  "tx": "0xc2c2cdd70f286582b4f99c0be54d9385364bee62d3044c2065c166f93091854a",
+  "marketId": "0x9f03b4d46e62d209600038618b89c1d3d0523a7745ad76dc31600bd5d6583100",
+  "indexSet": 160,
+  "bits": [
+   5,
+   7
+  ],
+  "labels": [
+   "8°C",
+   "10°C"
+  ],
+  "questionCount": 11,
+  "amount": 4.5135,
+  "popcount": 2,
+  "cash": 4.5135,
+  "api_usdc": 4.5135,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795532012,
+  "event": "highest-temperature-in-los-angeles-on-november-25-2026",
+  "title": "Highest temperature in Los Angeles on November 25?",
+  "tx": "0x6daef97ab186dda9d706da101a5aae404d0115b4e21cf306c26867c957c2fcbf",
+  "marketId": "0xfb7682c83fa876f252d8bec0ad466f3429a72c625266af1204d2752779433e00",
+  "indexSet": 192,
+  "bits": [
+   6,
+   7
+  ],
+  "labels": [
+   "74-75°F",
+   "76-77°F"
+  ],
+  "questionCount": 11,
+  "amount": 1.6285,
+  "popcount": 2,
+  "cash": 1.6285,
+  "api_usdc": 1.6285,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795532087,
+  "event": "highest-temperature-in-kuala-lumpur-on-november-25-2026",
+  "title": "Highest temperature in Kuala Lumpur on November 25?",
+  "tx": "0x25a870e6f6a188c1a8829003e3b9769ea893e9bc7c317d0fef03cf7f195cbed2",
+  "marketId": "0x1cff1a3a69e6abd01bb80ab8ebbc285cd9f7cba4cdcd44e2c5dd4e29218e3700",
+  "indexSet": 40,
+  "bits": [
+   3,
+   5
+  ],
+  "labels": [
+   "30°C",
+   "32°C"
+  ],
+  "questionCount": 11,
+  "amount": 1.0,
+  "popcount": 2,
+  "cash": 1.0,
+  "api_usdc": 1.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795532533,
+  "event": "highest-temperature-in-chengdu-on-november-25-2026",
+  "title": "Highest temperature in Chengdu on November 25?",
+  "tx": "0x8528bfa097a7ce849e949039878258eb2b60a8968283ea713af74a61a7b3b544",
+  "marketId": "0xf5403593933ab3e0b08cf8862451677fb42694e675973f1a5b3877b99a941900",
+  "indexSet": 144,
+  "bits": [
+   4,
+   7
+  ],
+  "labels": [
+   "15°C",
+   "18°C"
+  ],
+  "questionCount": 11,
+  "amount": 10.0,
+  "popcount": 2,
+  "cash": 10.0,
+  "api_usdc": 10.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795532714,
+  "event": "highest-temperature-in-chicago-on-november-25-2026",
+  "title": "Highest temperature in Chicago on November 25?",
+  "tx": "0x67ed6b789a26280b5a7c4720480a2ed14e0b64c059e6a5a6fd1447ca6141c874",
+  "marketId": "0x85bdf3312bdd3c25af2a09fd0f217b9bebff22c806ac887458be1db8a27fc600",
+  "indexSet": 96,
+  "bits": [
+   5,
+   6
+  ],
+  "labels": [
+   "42-43°F",
+   "44-45°F"
+  ],
+  "questionCount": 11,
+  "amount": 5.0,
+  "popcount": 2,
+  "cash": 5.0,
+  "api_usdc": 5.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795532950,
+  "event": "highest-temperature-in-paris-on-november-25-2026",
+  "title": "Highest temperature in Paris on November 25?",
+  "tx": "0xb8e0f3252192e0a0d9d6dfa406872fa59b7921de82160d97cb64a03838d21f74",
+  "marketId": "0x01527e5dd3133e5e89dc927ddded98c59c081f95ba4bf2f897f4adeb0f96df00",
+  "indexSet": 288,
+  "bits": [
+   5,
+   8
+  ],
+  "labels": [
+   "5°C",
+   "8°C"
+  ],
+  "questionCount": 11,
+  "amount": 5.0,
+  "popcount": 2,
+  "cash": 5.0,
+  "api_usdc": 5.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795533101,
+  "event": "highest-temperature-in-seoul-on-november-25-2026",
+  "title": "Highest temperature in Seoul (Incheon) on November 25?",
+  "tx": "0x183aad4d2b9eac040e7a479606a7bb72fcc4653be188a3f3f7c23b1e93e773cd",
+  "marketId": "0x519482963d77e22625c043fe06dbe1de5b790abf481b9dfdbea4ad6e9c9e0e00",
+  "indexSet": 24,
+  "bits": [
+   3,
+   4
+  ],
+  "labels": [
+   "8°C",
+   "9°C"
+  ],
+  "questionCount": 11,
+  "amount": 11.1323,
+  "popcount": 2,
+  "cash": 11.1323,
+  "api_usdc": 11.1323,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795533190,
+  "event": "highest-temperature-in-seoul-on-november-25-2026",
+  "title": "Highest temperature in Seoul (Incheon) on November 25?",
+  "tx": "0x3f944447ef77c481f730efb2fd52927ed04ab3d25eb0ca94624152d69a890820",
+  "marketId": "0x519482963d77e22625c043fe06dbe1de5b790abf481b9dfdbea4ad6e9c9e0e00",
+  "indexSet": 24,
+  "bits": [
+   3,
+   4
+  ],
+  "labels": [
+   "8°C",
+   "9°C"
+  ],
+  "questionCount": 11,
+  "amount": 7.9918,
+  "popcount": 2,
+  "cash": 7.9918,
+  "api_usdc": 7.9918,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795533700,
+  "event": "highest-temperature-in-london-on-november-26-2026",
+  "title": "Highest temperature in London on November 26?",
+  "tx": "0xd8a429c1611076961daf5693ccb120feae740e62743e59f2d79eabab7b535b59",
+  "marketId": "0x3e46f74817968333a2ba3462b1f807823fae11bfbe8ff35aa9d50fafa7abc700",
+  "indexSet": 80,
+  "bits": [
+   4,
+   6
+  ],
+  "labels": [
+   "5°C",
+   "7°C"
+  ],
+  "questionCount": 11,
+  "amount": 17.8607,
+  "popcount": 2,
+  "cash": 17.8607,
+  "api_usdc": 17.8607,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795533871,
+  "event": "highest-temperature-in-paris-on-november-25-2026",
+  "title": "Highest temperature in Paris on November 25?",
+  "tx": "0xe6ecdc827e322e9d3fe9d465dee23db5a69e55f55b9a0d091db31f70ba874b8b",
+  "marketId": "0x01527e5dd3133e5e89dc927ddded98c59c081f95ba4bf2f897f4adeb0f96df00",
+  "indexSet": 96,
+  "bits": [
+   5,
+   6
+  ],
+  "labels": [
+   "5°C",
+   "6°C"
+  ],
+  "questionCount": 11,
+  "amount": 1.2052,
+  "popcount": 2,
+  "cash": 1.2052,
+  "api_usdc": 1.2052,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795534312,
+  "event": "highest-temperature-in-paris-on-november-25-2026",
+  "title": "Highest temperature in Paris on November 25?",
+  "tx": "0x5c3911acae1c50cea33e311c12f1d633144229a075430e5e53590f31f208c937",
+  "marketId": "0x01527e5dd3133e5e89dc927ddded98c59c081f95ba4bf2f897f4adeb0f96df00",
+  "indexSet": 288,
+  "bits": [
+   5,
+   8
+  ],
+  "labels": [
+   "5°C",
+   "8°C"
+  ],
+  "questionCount": 11,
+  "amount": 3.7948,
+  "popcount": 2,
+  "cash": 3.7948,
+  "api_usdc": 3.7948,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795534765,
+  "event": "highest-temperature-in-seoul-on-november-25-2026",
+  "title": "Highest temperature in Seoul (Incheon) on November 25?",
+  "tx": "0x22e5c9cedf4cdb27f0122d6fa1a4bfceb67e75d9d35f6726349b961886522db2",
+  "marketId": "0x519482963d77e22625c043fe06dbe1de5b790abf481b9dfdbea4ad6e9c9e0e00",
+  "indexSet": 24,
+  "bits": [
+   3,
+   4
+  ],
+  "labels": [
+   "8°C",
+   "9°C"
+  ],
+  "questionCount": 11,
+  "amount": 5.0,
+  "popcount": 2,
+  "cash": 5.0,
+  "api_usdc": 5.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795535369,
+  "event": "highest-temperature-in-wellington-on-november-26-2026",
+  "title": "Highest temperature in Wellington on November 26?",
+  "tx": "0x7c97b859c00f6776ddedad6b2659644c15e2c86d4645c7192760ebccbe2cd903",
+  "marketId": "0xa6116b1b7237e363d5cd2425e20d2ae9f6bdd7e22da644fa64a34ff31faa4400",
+  "indexSet": 160,
+  "bits": [
+   5,
+   7
+  ],
+  "labels": [
+   "19°C",
+   "21°C"
+  ],
+  "questionCount": 11,
+  "amount": 5.0,
+  "popcount": 2,
+  "cash": 5.0,
+  "api_usdc": 5.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795535963,
+  "event": "highest-temperature-in-jeddah-on-november-25-2026",
+  "title": "Highest temperature in Jeddah on November 25?",
+  "tx": "0x04f7370c212764c113e13f40cd8c482a179527a35c6c3367305e902df27e6554",
+  "marketId": "0xe94b2f93e8654be0bb2f5a9318a8c9cd35208ea2b3df27df6f38d8e720554b00",
+  "indexSet": 160,
+  "bits": [
+   5,
+   7
+  ],
+  "labels": [
+   "33°C",
+   "35°C"
+  ],
+  "questionCount": 11,
+  "amount": 3.8461,
+  "popcount": 2,
+  "cash": 3.8461,
+  "api_usdc": 3.8461,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795536034,
+  "event": "highest-temperature-in-seoul-on-november-26-2026",
+  "title": "Highest temperature in Seoul (Incheon) on November 26?",
+  "tx": "0xf5cfcbfbf2da3ffdc5fe9b70d3b02848e861a6cae21fd934324365821194d54d",
+  "marketId": "0x41ff88ef4a9064300463358d7afaabe3479956100fe4f83f6867c68127cbea00",
+  "indexSet": 320,
+  "bits": [
+   6,
+   8
+  ],
+  "labels": [
+   "15°C",
+   "17°C"
+  ],
+  "questionCount": 11,
+  "amount": 5.0,
+  "popcount": 2,
+  "cash": 5.0,
+  "api_usdc": 5.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795536266,
+  "event": "highest-temperature-in-jeddah-on-november-25-2026",
+  "title": "Highest temperature in Jeddah on November 25?",
+  "tx": "0xac354714e5e260f210415b0796ef7768a9c9ea94809227403a860cd1560ca447",
+  "marketId": "0xe94b2f93e8654be0bb2f5a9318a8c9cd35208ea2b3df27df6f38d8e720554b00",
+  "indexSet": 160,
+  "bits": [
+   5,
+   7
+  ],
+  "labels": [
+   "33°C",
+   "35°C"
+  ],
+  "questionCount": 11,
+  "amount": 11.1464,
+  "popcount": 2,
+  "cash": 11.1464,
+  "api_usdc": 11.1464,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795536656,
+  "event": "highest-temperature-in-kuala-lumpur-on-november-25-2026",
+  "title": "Highest temperature in Kuala Lumpur on November 25?",
+  "tx": "0xcbc285b34e927d764f83af109cd5217da31cbb0d4893abeaeb5360a63b46bdf3",
+  "marketId": "0x1cff1a3a69e6abd01bb80ab8ebbc285cd9f7cba4cdcd44e2c5dd4e29218e3700",
+  "indexSet": 40,
+  "bits": [
+   3,
+   5
+  ],
+  "labels": [
+   "30°C",
+   "32°C"
+  ],
+  "questionCount": 11,
+  "amount": 5.0,
+  "popcount": 2,
+  "cash": 5.0,
+  "api_usdc": 5.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795537144,
+  "event": "highest-temperature-in-los-angeles-on-november-25-2026",
+  "title": "Highest temperature in Los Angeles on November 25?",
+  "tx": "0x6f985f6c8fe27fa9589838d111865bcd3b1e86626869deccdc54449e40108857",
+  "marketId": "0xfb7682c83fa876f252d8bec0ad466f3429a72c625266af1204d2752779433e00",
+  "indexSet": 160,
+  "bits": [
+   5,
+   7
+  ],
+  "labels": [
+   "72-73°F",
+   "76-77°F"
+  ],
+  "questionCount": 11,
+  "amount": 22.369,
+  "popcount": 2,
+  "cash": 22.369,
+  "api_usdc": 22.369,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795537358,
+  "event": "highest-temperature-in-shenzhen-on-november-25-2026",
+  "title": "Highest temperature in Shenzhen on November 25?",
+  "tx": "0x89b0ab2683ca9828dcd48ba65f465b804372e12cb5d5c32536223795a4078a78",
+  "marketId": "0x7e0d4e4c69e0a222c9cf52c60b12b2f8f164449a3de0e8a768bd3a86ab45c000",
+  "indexSet": 320,
+  "bits": [
+   6,
+   8
+  ],
+  "labels": [
+   "20°C",
+   "22°C"
+  ],
+  "questionCount": 11,
+  "amount": 8.0,
+  "popcount": 2,
+  "cash": 8.0,
+  "api_usdc": 8.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795537364,
+  "event": "highest-temperature-in-munich-on-november-25-2026",
+  "title": "Highest temperature in Munich on November 25?",
+  "tx": "0xef7577fca8368eb7a6e8fc53cd790c3d110116243c523adb006aade6efd93fb0",
+  "marketId": "0xabfcd16c97444cdbb5355a21d725f598db6954be88e6647d49b314b1195ee600",
+  "indexSet": 72,
+  "bits": [
+   3,
+   6
+  ],
+  "labels": [
+   "0°C",
+   "3°C"
+  ],
+  "questionCount": 11,
+  "amount": 6.4492,
+  "popcount": 2,
+  "cash": 6.4492,
+  "api_usdc": 6.4492,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795541242,
+  "event": "highest-temperature-in-hong-kong-on-november-25-2026",
+  "title": "Highest temperature in Hong Kong on November 25?",
+  "tx": "0x470bdffa8659e6887eea4242c3994dec634081a707914963349342277a53fc5c",
+  "marketId": "0x18ef9a45a6821f1977fa062484f3ac97dc60b9ab7b4f43bb86d3d3380f4ef800",
+  "indexSet": 832,
+  "bits": [
+   6,
+   8,
+   9
+  ],
+  "labels": [
+   "20°C",
+   "22°C",
+   "23°C"
+  ],
+  "questionCount": 11,
+  "amount": 4.0512,
+  "popcount": 3,
+  "cash": 8.1024,
+  "api_usdc": 8.1024,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795541324,
+  "event": "highest-temperature-in-hong-kong-on-november-25-2026",
+  "title": "Highest temperature in Hong Kong on November 25?",
+  "tx": "0x0e5afd268a0bf17e39f7f6286f91c7ffcb1b93d5b903510809e39e9837ed3a9e",
+  "marketId": "0x18ef9a45a6821f1977fa062484f3ac97dc60b9ab7b4f43bb86d3d3380f4ef800",
+  "indexSet": 768,
+  "bits": [
+   8,
+   9
+  ],
+  "labels": [
+   "22°C",
+   "23°C"
+  ],
+  "questionCount": 11,
+  "amount": 37.1189,
+  "popcount": 2,
+  "cash": 37.1189,
+  "api_usdc": 37.1189,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795541339,
+  "event": "highest-temperature-in-seoul-on-november-25-2026",
+  "title": "Highest temperature in Seoul (Incheon) on November 25?",
+  "tx": "0xf4c2eebe9fa8481d1169ecf909fffddf7f16db6b9cf73c55502abd98d0b12571",
+  "marketId": "0x519482963d77e22625c043fe06dbe1de5b790abf481b9dfdbea4ad6e9c9e0e00",
+  "indexSet": 24,
+  "bits": [
+   3,
+   4
+  ],
+  "labels": [
+   "8°C",
+   "9°C"
+  ],
+  "questionCount": 11,
+  "amount": 16.0,
+  "popcount": 2,
+  "cash": 16.0,
+  "api_usdc": 16.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795541414,
+  "event": "highest-temperature-in-taipei-on-november-25-2026",
+  "title": "Highest temperature in Taipei on November 25?",
+  "tx": "0xea236f1edb5048d78a4bad307f8f6ca4d92bd897305b1ca4c713dda1780cd9c0",
+  "marketId": "0xdb0b64a7799affec14205e4b15550fec6a858d6f252f6968bbb937e2801a2200",
+  "indexSet": 160,
+  "bits": [
+   5,
+   7
+  ],
+  "labels": [
+   "19°C",
+   "21°C"
+  ],
+  "questionCount": 11,
+  "amount": 16.0,
+  "popcount": 2,
+  "cash": 16.0,
+  "api_usdc": 16.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795541423,
+  "event": "highest-temperature-in-chicago-on-november-25-2026",
+  "title": "Highest temperature in Chicago on November 25?",
+  "tx": "0x1950960d0cf93cb22846e4162ff87c3cb38c147b2335733bf065824d76b6673e",
+  "marketId": "0x85bdf3312bdd3c25af2a09fd0f217b9bebff22c806ac887458be1db8a27fc600",
+  "indexSet": 48,
+  "bits": [
+   4,
+   5
+  ],
+  "labels": [
+   "40-41°F",
+   "42-43°F"
+  ],
+  "questionCount": 11,
+  "amount": 13.2467,
+  "popcount": 2,
+  "cash": 13.2467,
+  "api_usdc": 13.2467,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795542005,
+  "event": "highest-temperature-in-munich-on-november-25-2026",
+  "title": "Highest temperature in Munich on November 25?",
+  "tx": "0xe7f92ea53ff45c967b8256eb48df50988ff4c1ef86ba65fadce91128103ae097",
+  "marketId": "0xabfcd16c97444cdbb5355a21d725f598db6954be88e6647d49b314b1195ee600",
+  "indexSet": 72,
+  "bits": [
+   3,
+   6
+  ],
+  "labels": [
+   "0°C",
+   "3°C"
+  ],
+  "questionCount": 11,
+  "amount": 8.0,
+  "popcount": 2,
+  "cash": 8.0,
+  "api_usdc": 8.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795542511,
+  "event": "highest-temperature-in-hong-kong-on-november-25-2026",
+  "title": "Highest temperature in Hong Kong on November 25?",
+  "tx": "0xe6fe0fadf1004caf326e8643b1de34a2047ad8abf25c0bbaaa3bf15f7b5dce30",
+  "marketId": "0x18ef9a45a6821f1977fa062484f3ac97dc60b9ab7b4f43bb86d3d3380f4ef800",
+  "indexSet": 768,
+  "bits": [
+   8,
+   9
+  ],
+  "labels": [
+   "22°C",
+   "23°C"
+  ],
+  "questionCount": 11,
+  "amount": 6.3771,
+  "popcount": 2,
+  "cash": 6.3771,
+  "api_usdc": 6.3771,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795542590,
+  "event": "highest-temperature-in-beijing-on-november-25-2026",
+  "title": "Highest temperature in Beijing on November 25?",
+  "tx": "0x3c08b8a4f12c95743dbfabdf8b746afefd455c1535bc0bb2ec4650ae4371c572",
+  "marketId": "0x9f03b4d46e62d209600038618b89c1d3d0523a7745ad76dc31600bd5d6583100",
+  "indexSet": 288,
+  "bits": [
+   5,
+   8
+  ],
+  "labels": [
+   "8°C",
+   "11°C"
+  ],
+  "questionCount": 11,
+  "amount": 22.9282,
+  "popcount": 2,
+  "cash": 22.9282,
+  "api_usdc": 22.9282,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795542851,
+  "event": "highest-temperature-in-kuala-lumpur-on-november-25-2026",
+  "title": "Highest temperature in Kuala Lumpur on November 25?",
+  "tx": "0x0be380b1b6af73ec22e4a51cc32fc4388ccaf7f012cca6f1f99a800bf26a7323",
+  "marketId": "0x1cff1a3a69e6abd01bb80ab8ebbc285cd9f7cba4cdcd44e2c5dd4e29218e3700",
+  "indexSet": 40,
+  "bits": [
+   3,
+   5
+  ],
+  "labels": [
+   "30°C",
+   "32°C"
+  ],
+  "questionCount": 11,
+  "amount": 5.0,
+  "popcount": 2,
+  "cash": 5.0,
+  "api_usdc": 5.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795542920,
+  "event": "highest-temperature-in-guangzhou-on-november-25-2026",
+  "title": "Highest temperature in Guangzhou on November 25?",
+  "tx": "0x9ce974804ad04ab213e3494e5eda583c6153e91244bf2c863cefe8d21a828e93",
+  "marketId": "0x0ad1daea283a08f207ffd1663889c61944f35b138bb6e3db50018b91af5fa100",
+  "indexSet": 288,
+  "bits": [
+   5,
+   8
+  ],
+  "labels": [
+   "18°C",
+   "21°C"
+  ],
+  "questionCount": 11,
+  "amount": 14.63,
+  "popcount": 2,
+  "cash": 14.63,
+  "api_usdc": 14.63,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795543007,
+  "event": "highest-temperature-in-qingdao-on-november-25-2026",
+  "title": "Highest temperature in Qingdao on November 25?",
+  "tx": "0x2032e20ccce9272966a7b5e786086d83b507023fbb602dfcd359d31ab29492c5",
+  "marketId": "0xead3771dda90d8ef4849ae384d614281676c0c89ea590b4f1319ea2a305b4e00",
+  "indexSet": 96,
+  "bits": [
+   5,
+   6
+  ],
+  "labels": [
+   "13°C",
+   "14°C"
+  ],
+  "questionCount": 11,
+  "amount": 5.0,
+  "popcount": 2,
+  "cash": 5.0,
+  "api_usdc": 5.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795543013,
+  "event": "highest-temperature-in-toronto-on-november-25-2026",
+  "title": "Highest temperature in Toronto on November 25?",
+  "tx": "0xd64acaa931bdba6d0105ae5ad45502ab702162afe47a0aeb5139f7f934e89795",
+  "marketId": "0xc1927774e21e6116676288a54905cec3a307b057a610e5620bc9cfe1b8bdf700",
+  "indexSet": 24,
+  "bits": [
+   3,
+   4
+  ],
+  "labels": [
+   "3°C",
+   "4°C"
+  ],
+  "questionCount": 11,
+  "amount": 5.0,
+  "popcount": 2,
+  "cash": 5.0,
+  "api_usdc": 5.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795543346,
+  "event": "highest-temperature-in-atlanta-on-november-25-2026",
+  "title": "Highest temperature in Atlanta on November 25?",
+  "tx": "0x0116103cf955118d06723cc45a5b4ad7d27a0d6276389c973b2d355febf484f2",
+  "marketId": "0xcf4ad174a128b3f608377c15115cb19d3ec6f0487aa955e68fdbde42084d6200",
+  "indexSet": 80,
+  "bits": [
+   4,
+   6
+  ],
+  "labels": [
+   "50-51°F",
+   "54-55°F"
+  ],
+  "questionCount": 11,
+  "amount": 8.3549,
+  "popcount": 2,
+  "cash": 8.3549,
+  "api_usdc": 8.3549,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795543735,
+  "event": "highest-temperature-in-wellington-on-november-26-2026",
+  "title": "Highest temperature in Wellington on November 26?",
+  "tx": "0xcdc2b973d37914ebd4228d4426498d0c0c54bc8b20674504ee73d9c93943838c",
+  "marketId": "0xa6116b1b7237e363d5cd2425e20d2ae9f6bdd7e22da644fa64a34ff31faa4400",
+  "indexSet": 160,
+  "bits": [
+   5,
+   7
+  ],
+  "labels": [
+   "19°C",
+   "21°C"
+  ],
+  "questionCount": 11,
+  "amount": 8.5207,
+  "popcount": 2,
+  "cash": 8.5207,
+  "api_usdc": 8.5207,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795543741,
+  "event": "highest-temperature-in-atlanta-on-november-25-2026",
+  "title": "Highest temperature in Atlanta on November 25?",
+  "tx": "0xb00f21bb5c5e0125a656b647bb0144a5eb730d9c53e8bc0ad6a1b56c05b70a77",
+  "marketId": "0xcf4ad174a128b3f608377c15115cb19d3ec6f0487aa955e68fdbde42084d6200",
+  "indexSet": 80,
+  "bits": [
+   4,
+   6
+  ],
+  "labels": [
+   "50-51°F",
+   "54-55°F"
+  ],
+  "questionCount": 11,
+  "amount": 5.0,
+  "popcount": 2,
+  "cash": 5.0,
+  "api_usdc": 5.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795543916,
+  "event": "highest-temperature-in-istanbul-on-november-25-2026",
+  "title": "Highest temperature in Istanbul on November 25?",
+  "tx": "0x2e019daf8f1d1e0e807287e6fc2fb553f1e499d430331789415fab662def0778",
+  "marketId": "0xc8fac965f4cadcfa7c61c36c93e84dfff68518a8f50c32bc941a8b09d00abb00",
+  "indexSet": 320,
+  "bits": [
+   6,
+   8
+  ],
+  "labels": [
+   "9°C",
+   "11°C"
+  ],
+  "questionCount": 11,
+  "amount": 7.959,
+  "popcount": 2,
+  "cash": 7.959,
+  "api_usdc": 7.959,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795544327,
+  "event": "highest-temperature-in-amsterdam-on-november-25-2026",
+  "title": "Highest temperature in Amsterdam on November 25?",
+  "tx": "0xd5d1799b70181185ca5804e8a67db4e9d0c3a5b209c4a6c79cc6bd23fff99600",
+  "marketId": "0xcb51032526046c38a6acb935ca0ce03bc9b4a29408986f9ac6936d4d4099c900",
+  "indexSet": 96,
+  "bits": [
+   5,
+   6
+  ],
+  "labels": [
+   "2°C",
+   "3°C"
+  ],
+  "questionCount": 11,
+  "amount": 4.6753,
+  "popcount": 2,
+  "cash": 4.6753,
+  "api_usdc": 4.6753,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795544411,
+  "event": "highest-temperature-in-shenzhen-on-november-25-2026",
+  "title": "Highest temperature in Shenzhen on November 25?",
+  "tx": "0x87d5a1840ebe90f960232b7e338acc49b83469804250f8290ce43eb8a982ab1d",
+  "marketId": "0x7e0d4e4c69e0a222c9cf52c60b12b2f8f164449a3de0e8a768bd3a86ab45c000",
+  "indexSet": 768,
+  "bits": [
+   8,
+   9
+  ],
+  "labels": [
+   "22°C",
+   "23°C"
+  ],
+  "questionCount": 11,
+  "amount": 4.0266,
+  "popcount": 2,
+  "cash": 4.0266,
+  "api_usdc": 4.0266,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795544659,
+  "event": "highest-temperature-in-chicago-on-november-25-2026",
+  "title": "Highest temperature in Chicago on November 25?",
+  "tx": "0x6e91161ccafdd90bbf111400e9b70de76025323960a3433fe49a7670ea7c50ce",
+  "marketId": "0x85bdf3312bdd3c25af2a09fd0f217b9bebff22c806ac887458be1db8a27fc600",
+  "indexSet": 80,
+  "bits": [
+   4,
+   6
+  ],
+  "labels": [
+   "40-41°F",
+   "44-45°F"
+  ],
+  "questionCount": 11,
+  "amount": 1.7533,
+  "popcount": 2,
+  "cash": 1.7533,
+  "api_usdc": 1.7533,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795544824,
+  "event": "highest-temperature-in-guangzhou-on-november-25-2026",
+  "title": "Highest temperature in Guangzhou on November 25?",
+  "tx": "0x2e301d64849a962a07a4a78c459dead9bfe75d0ecc0ff5114ad5ad75352e940a",
+  "marketId": "0x0ad1daea283a08f207ffd1663889c61944f35b138bb6e3db50018b91af5fa100",
+  "indexSet": 288,
+  "bits": [
+   5,
+   8
+  ],
+  "labels": [
+   "18°C",
+   "21°C"
+  ],
+  "questionCount": 11,
+  "amount": 5.0,
+  "popcount": 2,
+  "cash": 5.0,
+  "api_usdc": 5.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795544902,
+  "event": "highest-temperature-in-guangzhou-on-november-25-2026",
+  "title": "Highest temperature in Guangzhou on November 25?",
+  "tx": "0x44e2497fb18bfbadd27b306f2fdd19e965f0773e2fd1cf05598f8d1ad65fc69c",
+  "marketId": "0x0ad1daea283a08f207ffd1663889c61944f35b138bb6e3db50018b91af5fa100",
+  "indexSet": 288,
+  "bits": [
+   5,
+   8
+  ],
+  "labels": [
+   "18°C",
+   "21°C"
+  ],
+  "questionCount": 11,
+  "amount": 10.01,
+  "popcount": 2,
+  "cash": 10.01,
+  "api_usdc": 10.01,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795545046,
+  "event": "highest-temperature-in-paris-on-november-26-2026",
+  "title": "Highest temperature in Paris on November 26?",
+  "tx": "0x12879de5d8020d15595e8f4548b51cd33c43a558c3b54eecb0b9f45d73ac142a",
+  "marketId": "0x1bc987a8ff875a2ba5147c2224eeb48a4ef1626e766fb047e46f42212fdb6d00",
+  "indexSet": 160,
+  "bits": [
+   5,
+   7
+  ],
+  "labels": [
+   "4°C",
+   "6°C"
+  ],
+  "questionCount": 11,
+  "amount": 6.0,
+  "popcount": 2,
+  "cash": 6.0,
+  "api_usdc": 6.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795545200,
+  "event": "highest-temperature-in-paris-on-november-26-2026",
+  "title": "Highest temperature in Paris on November 26?",
+  "tx": "0xfc715275d712584a01fc2707e1db42e18e4511192e164e4a9fb92218a9119434",
+  "marketId": "0x1bc987a8ff875a2ba5147c2224eeb48a4ef1626e766fb047e46f42212fdb6d00",
+  "indexSet": 160,
+  "bits": [
+   5,
+   7
+  ],
+  "labels": [
+   "4°C",
+   "6°C"
+  ],
+  "questionCount": 11,
+  "amount": 15.0,
+  "popcount": 2,
+  "cash": 15.0,
+  "api_usdc": 15.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795545367,
+  "event": "highest-temperature-in-lucknow-on-november-25-2026",
+  "title": "Highest temperature in Lucknow on November 25?",
+  "tx": "0x2d6bc504bc56b7c790fde541e94a7741df50a9b0ae6ac3e88477023dac554634",
+  "marketId": "0x95a9524a7bc2e8e3c6bd30174882d6b16a0343d9007e89acb237f477a8c82600",
+  "indexSet": 192,
+  "bits": [
+   6,
+   7
+  ],
+  "labels": [
+   "26°C",
+   "27°C"
+  ],
+  "questionCount": 11,
+  "amount": 6.2987,
+  "popcount": 2,
+  "cash": 6.2987,
+  "api_usdc": 6.2987,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795545380,
+  "event": "highest-temperature-in-paris-on-november-26-2026",
+  "title": "Highest temperature in Paris on November 26?",
+  "tx": "0x59780be346f07f4fe6a346d787f0b3fc410aa9a062da66a5dd483c272526c045",
+  "marketId": "0x1bc987a8ff875a2ba5147c2224eeb48a4ef1626e766fb047e46f42212fdb6d00",
+  "indexSet": 160,
+  "bits": [
+   5,
+   7
+  ],
+  "labels": [
+   "4°C",
+   "6°C"
+  ],
+  "questionCount": 11,
+  "amount": 5.0,
+  "popcount": 2,
+  "cash": 5.0,
+  "api_usdc": 5.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795545806,
+  "event": "highest-temperature-in-hong-kong-on-november-25-2026",
+  "title": "Highest temperature in Hong Kong on November 25?",
+  "tx": "0xf67390dedc63b914604b0012dfe73309b748406cc3c910437a55f7c54bbb83ee",
+  "marketId": "0x18ef9a45a6821f1977fa062484f3ac97dc60b9ab7b4f43bb86d3d3380f4ef800",
+  "indexSet": 768,
+  "bits": [
+   8,
+   9
+  ],
+  "labels": [
+   "22°C",
+   "23°C"
+  ],
+  "questionCount": 11,
+  "amount": 10.3108,
+  "popcount": 2,
+  "cash": 10.3108,
+  "api_usdc": 10.3108,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795545938,
+  "event": "highest-temperature-in-miami-on-november-25-2026",
+  "title": "Highest temperature in Miami on November 25?",
+  "tx": "0x92bdb5cbc5427effc85a6151e54875f1ac0e4c668bc57759554113c3d56d181d",
+  "marketId": "0x6fdb10539f6264b1e87479019c598927d452738e68facb1c0409811b19e62500",
+  "indexSet": 40,
+  "bits": [
+   3,
+   5
+  ],
+  "labels": [
+   "72-73°F",
+   "76-77°F"
+  ],
+  "questionCount": 11,
+  "amount": 5.0,
+  "popcount": 2,
+  "cash": 5.0,
+  "api_usdc": 5.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795546643,
+  "event": "highest-temperature-in-qingdao-on-november-25-2026",
+  "title": "Highest temperature in Qingdao on November 25?",
+  "tx": "0xe52670f52381219e15d29774b34be294def379162812e1b9b9bcee6d3478cbea",
+  "marketId": "0xead3771dda90d8ef4849ae384d614281676c0c89ea590b4f1319ea2a305b4e00",
+  "indexSet": 96,
+  "bits": [
+   5,
+   6
+  ],
+  "labels": [
+   "13°C",
+   "14°C"
+  ],
+  "questionCount": 11,
+  "amount": 4.5762,
+  "popcount": 2,
+  "cash": 4.5762,
+  "api_usdc": 4.5762,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795546711,
+  "event": "highest-temperature-in-amsterdam-on-november-25-2026",
+  "title": "Highest temperature in Amsterdam on November 25?",
+  "tx": "0x5901675769c1170401bd938e217a3fa5529c06a4d4daf64f1ec9d4b312ff98fa",
+  "marketId": "0xcb51032526046c38a6acb935ca0ce03bc9b4a29408986f9ac6936d4d4099c900",
+  "indexSet": 96,
+  "bits": [
+   5,
+   6
+  ],
+  "labels": [
+   "2°C",
+   "3°C"
+  ],
+  "questionCount": 11,
+  "amount": 2.0,
+  "popcount": 2,
+  "cash": 2.0,
+  "api_usdc": 2.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795547483,
+  "event": "highest-temperature-in-hong-kong-on-november-25-2026",
+  "title": "Highest temperature in Hong Kong on November 25?",
+  "tx": "0x4cbf1aea1d874b043bfa970d1f2198377ad46db0a7b22349d6774660925ebbf1",
+  "marketId": "0x18ef9a45a6821f1977fa062484f3ac97dc60b9ab7b4f43bb86d3d3380f4ef800",
+  "indexSet": 768,
+  "bits": [
+   8,
+   9
+  ],
+  "labels": [
+   "22°C",
+   "23°C"
+  ],
+  "questionCount": 11,
+  "amount": 5.0,
+  "popcount": 2,
+  "cash": 5.0,
+  "api_usdc": 5.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795547785,
+  "event": "highest-temperature-in-tokyo-on-november-25-2026",
+  "title": "Highest temperature in Tokyo on November 25?",
+  "tx": "0xc8f024e42ebd8cd2dbf6a637c861b6c4c407a217288f1156772a560989657346",
+  "marketId": "0xbad497ae5b882c1d6e1af1d12bb40709db4f1a1ed1821e2bb29db459ce6e5b00",
+  "indexSet": 48,
+  "bits": [
+   4,
+   5
+  ],
+  "labels": [
+   "12°C",
+   "13°C"
+  ],
+  "questionCount": 11,
+  "amount": 10.0,
+  "popcount": 2,
+  "cash": 10.0,
+  "api_usdc": 10.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795547953,
+  "event": "highest-temperature-in-wuhan-on-november-26-2026",
+  "title": "Highest temperature in Wuhan on November 26?",
+  "tx": "0xba172247609edbd12028b86ecc94b8951b160f2a9487223039f12780655fd7bd",
+  "marketId": "0xaa9e0934b3a3cf975bd17ece3596ae41372678254fe79be4dd886e4eddecc900",
+  "indexSet": 96,
+  "bits": [
+   5,
+   6
+  ],
+  "labels": [
+   "19°C",
+   "20°C"
+  ],
+  "questionCount": 11,
+  "amount": 5.0,
+  "popcount": 2,
+  "cash": 5.0,
+  "api_usdc": 5.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795548022,
+  "event": "highest-temperature-in-wellington-on-november-26-2026",
+  "title": "Highest temperature in Wellington on November 26?",
+  "tx": "0xb866f969c8ad431d130a75d647b02e8a3d5d7daf65e5fc343c981a25056a5aed",
+  "marketId": "0xa6116b1b7237e363d5cd2425e20d2ae9f6bdd7e22da644fa64a34ff31faa4400",
+  "indexSet": 160,
+  "bits": [
+   5,
+   7
+  ],
+  "labels": [
+   "19°C",
+   "21°C"
+  ],
+  "questionCount": 11,
+  "amount": 14.6793,
+  "popcount": 2,
+  "cash": 14.6793,
+  "api_usdc": 14.6793,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795548097,
+  "event": "highest-temperature-in-hong-kong-on-november-26-2026",
+  "title": "Highest temperature in Hong Kong on November 26?",
+  "tx": "0xb7e2647863da6716ab56dfc9edac83e8a3771d74af88abfc8fc1e2b08cf82c86",
+  "marketId": "0xcc8788491d70e164497714bd898bf4a3440edd3e62a913c05e568f10d6979300",
+  "indexSet": 192,
+  "bits": [
+   6,
+   7
+  ],
+  "labels": [
+   "21°C",
+   "22°C"
+  ],
+  "questionCount": 11,
+  "amount": 2.0,
+  "popcount": 2,
+  "cash": 2.0,
+  "api_usdc": 2.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795548517,
+  "event": "highest-temperature-in-hong-kong-on-november-25-2026",
+  "title": "Highest temperature in Hong Kong on November 25?",
+  "tx": "0x856871a3db8644d312b57fd00d0e82a9feee1eb5dc27bc6610b220d3077e64d4",
+  "marketId": "0x18ef9a45a6821f1977fa062484f3ac97dc60b9ab7b4f43bb86d3d3380f4ef800",
+  "indexSet": 768,
+  "bits": [
+   8,
+   9
+  ],
+  "labels": [
+   "22°C",
+   "23°C"
+  ],
+  "questionCount": 11,
+  "amount": 5.0,
+  "popcount": 2,
+  "cash": 5.0,
+  "api_usdc": 5.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795548524,
+  "event": "highest-temperature-in-hong-kong-on-november-26-2026",
+  "title": "Highest temperature in Hong Kong on November 26?",
+  "tx": "0x2ee1cab303b3b069760381c3df773f398e09842ae21633ed717aea9aa7353621",
+  "marketId": "0xcc8788491d70e164497714bd898bf4a3440edd3e62a913c05e568f10d6979300",
+  "indexSet": 192,
+  "bits": [
+   6,
+   7
+  ],
+  "labels": [
+   "21°C",
+   "22°C"
+  ],
+  "questionCount": 11,
+  "amount": 5.0,
+  "popcount": 2,
+  "cash": 5.0,
+  "api_usdc": 5.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795548695,
+  "event": "highest-temperature-in-hong-kong-on-november-26-2026",
+  "title": "Highest temperature in Hong Kong on November 26?",
+  "tx": "0x8f346e8e75d1066c692a19afa34312c4d85776d47edc48dcf5e8ee6b322a0b2f",
+  "marketId": "0xcc8788491d70e164497714bd898bf4a3440edd3e62a913c05e568f10d6979300",
+  "indexSet": 192,
+  "bits": [
+   6,
+   7
+  ],
+  "labels": [
+   "21°C",
+   "22°C"
+  ],
+  "questionCount": 11,
+  "amount": 5.0,
+  "popcount": 2,
+  "cash": 5.0,
+  "api_usdc": 5.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795549079,
+  "event": "highest-temperature-in-wellington-on-november-26-2026",
+  "title": "Highest temperature in Wellington on November 26?",
+  "tx": "0x4ae315489f34aa7d70121f770c9934e90b82395aee6480889108058b30eb3d3c",
+  "marketId": "0xa6116b1b7237e363d5cd2425e20d2ae9f6bdd7e22da644fa64a34ff31faa4400",
+  "indexSet": 160,
+  "bits": [
+   5,
+   7
+  ],
+  "labels": [
+   "19°C",
+   "21°C"
+  ],
+  "questionCount": 11,
+  "amount": 25.0,
+  "popcount": 2,
+  "cash": 25.0,
+  "api_usdc": 25.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795549328,
+  "event": "highest-temperature-in-lucknow-on-november-25-2026",
+  "title": "Highest temperature in Lucknow on November 25?",
+  "tx": "0x8ccea304837b6b00b853d6eac49ef53c4e67efdb1417762b1497422a898711c9",
+  "marketId": "0x95a9524a7bc2e8e3c6bd30174882d6b16a0343d9007e89acb237f477a8c82600",
+  "indexSet": 160,
+  "bits": [
+   5,
+   7
+  ],
+  "labels": [
+   "25°C",
+   "27°C"
+  ],
+  "questionCount": 11,
+  "amount": 13.7413,
+  "popcount": 2,
+  "cash": 13.7413,
+  "api_usdc": 13.7413,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795550132,
+  "event": "highest-temperature-in-chicago-on-november-25-2026",
+  "title": "Highest temperature in Chicago on November 25?",
+  "tx": "0xddad0cf76dcf3843a54f6aaba9a471d5a19e62c5aac864ae6eab80b5266bdd9a",
+  "marketId": "0x85bdf3312bdd3c25af2a09fd0f217b9bebff22c806ac887458be1db8a27fc600",
+  "indexSet": 48,
+  "bits": [
+   4,
+   5
+  ],
+  "labels": [
+   "40-41°F",
+   "42-43°F"
+  ],
+  "questionCount": 11,
+  "amount": 3.2467,
+  "popcount": 2,
+  "cash": 3.2467,
+  "api_usdc": 3.2467,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795551142,
+  "event": "highest-temperature-in-chongqing-on-november-25-2026",
+  "title": "Highest temperature in Chongqing on November 25?",
+  "tx": "0x8a785b971a9683257d2cea0a6192337498abb52e53ee0cb1bbca47e10665612e",
+  "marketId": "0x4685429a63b819cdfa72f62bc711df23854bf638d44b7bc488fceea15cc19600",
+  "indexSet": 160,
+  "bits": [
+   5,
+   7
+  ],
+  "labels": [
+   "16°C",
+   "18°C"
+  ],
+  "questionCount": 11,
+  "amount": 5.0,
+  "popcount": 2,
+  "cash": 5.0,
+  "api_usdc": 5.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795551290,
+  "event": "highest-temperature-in-toronto-on-november-25-2026",
+  "title": "Highest temperature in Toronto on November 25?",
+  "tx": "0x71fcb3ca0de3430ec9a7350e6a924f9536967d0f49f8eb76624d7bd64dd0a3a2",
+  "marketId": "0xc1927774e21e6116676288a54905cec3a307b057a610e5620bc9cfe1b8bdf700",
+  "indexSet": 40,
+  "bits": [
+   3,
+   5
+  ],
+  "labels": [
+   "3°C",
+   "5°C"
+  ],
+  "questionCount": 11,
+  "amount": 5.0,
+  "popcount": 2,
+  "cash": 5.0,
+  "api_usdc": 5.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795551968,
+  "event": "highest-temperature-in-hong-kong-on-november-26-2026",
+  "title": "Highest temperature in Hong Kong on November 26?",
+  "tx": "0x4ab8b89c8414655532545bc94b6cb8f0124abf92f1807ce784e3fe1d1797238a",
+  "marketId": "0xcc8788491d70e164497714bd898bf4a3440edd3e62a913c05e568f10d6979300",
+  "indexSet": 320,
+  "bits": [
+   6,
+   8
+  ],
+  "labels": [
+   "21°C",
+   "23°C"
+  ],
+  "questionCount": 11,
+  "amount": 20.37,
+  "popcount": 2,
+  "cash": 20.37,
+  "api_usdc": 20.37,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795552463,
+  "event": "highest-temperature-in-hong-kong-on-november-25-2026",
+  "title": "Highest temperature in Hong Kong on November 25?",
+  "tx": "0x5b9f9873077ef54c8721546cf1c872981fd3cf652e495cf1dab947d4e72a095d",
+  "marketId": "0x18ef9a45a6821f1977fa062484f3ac97dc60b9ab7b4f43bb86d3d3380f4ef800",
+  "indexSet": 768,
+  "bits": [
+   8,
+   9
+  ],
+  "labels": [
+   "22°C",
+   "23°C"
+  ],
+  "questionCount": 11,
+  "amount": 14.4059,
+  "popcount": 2,
+  "cash": 14.4059,
+  "api_usdc": 14.4059,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795552900,
+  "event": "highest-temperature-in-hong-kong-on-november-26-2026",
+  "title": "Highest temperature in Hong Kong on November 26?",
+  "tx": "0xbe08e58bc9719b2371ee8692ca9b2eb8c2fa672fa1a3546dd08850bb24698f72",
+  "marketId": "0xcc8788491d70e164497714bd898bf4a3440edd3e62a913c05e568f10d6979300",
+  "indexSet": 320,
+  "bits": [
+   6,
+   8
+  ],
+  "labels": [
+   "21°C",
+   "23°C"
+  ],
+  "questionCount": 11,
+  "amount": 5.0,
+  "popcount": 2,
+  "cash": 5.0,
+  "api_usdc": 5.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795553171,
+  "event": "highest-temperature-in-hong-kong-on-november-26-2026",
+  "title": "Highest temperature in Hong Kong on November 26?",
+  "tx": "0x1bd0ab4b125beac685cfeee8bf8dad1e022072f8f915894a37578ad633020f59",
+  "marketId": "0xcc8788491d70e164497714bd898bf4a3440edd3e62a913c05e568f10d6979300",
+  "indexSet": 320,
+  "bits": [
+   6,
+   8
+  ],
+  "labels": [
+   "21°C",
+   "23°C"
+  ],
+  "questionCount": 11,
+  "amount": 1.493,
+  "popcount": 2,
+  "cash": 1.493,
+  "api_usdc": 1.493,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795554079,
+  "event": "highest-temperature-in-toronto-on-november-25-2026",
+  "title": "Highest temperature in Toronto on November 25?",
+  "tx": "0x73a855a00a7fe73aaff6aabe374a5b6994d2e59297184c58d4c8d7a28b93d4b4",
+  "marketId": "0xc1927774e21e6116676288a54905cec3a307b057a610e5620bc9cfe1b8bdf700",
+  "indexSet": 40,
+  "bits": [
+   3,
+   5
+  ],
+  "labels": [
+   "3°C",
+   "5°C"
+  ],
+  "questionCount": 11,
+  "amount": 10.0,
+  "popcount": 2,
+  "cash": 10.0,
+  "api_usdc": 10.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795554175,
+  "event": "highest-temperature-in-seattle-on-november-25-2026",
+  "title": "Highest temperature in Seattle on November 25?",
+  "tx": "0xd1fe98650d434d5a270903fb36fe6790ac8d0d541beaad4d5ceb3f4cd9e6faf8",
+  "marketId": "0xf5f4c6bef2818298526e0cf736be6bdcaaa7d35bac4b035c8ae7fb9a78202800",
+  "indexSet": 160,
+  "bits": [
+   5,
+   7
+  ],
+  "labels": [
+   "56-57°F",
+   "60-61°F"
+  ],
+  "questionCount": 11,
+  "amount": 4.8718,
+  "popcount": 2,
+  "cash": 4.8718,
+  "api_usdc": 4.8718,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795554251,
+  "event": "highest-temperature-in-helsinki-on-november-26-2026",
+  "title": "Highest temperature in Helsinki on November 26?",
+  "tx": "0x04825b2a2cff43367d0f3fae0cd41e36144873ca2d9c5b54b393997f398a630f",
+  "marketId": "0x1ac87f409b26eed82d77d706979857ace3de5fae1bc6a04612b0e002bede2e00",
+  "indexSet": 160,
+  "bits": [
+   5,
+   7
+  ],
+  "labels": [
+   "-2°C",
+   "0°C"
+  ],
+  "questionCount": 11,
+  "amount": 5.0,
+  "popcount": 2,
+  "cash": 5.0,
+  "api_usdc": 5.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795554562,
+  "event": "highest-temperature-in-helsinki-on-november-26-2026",
+  "title": "Highest temperature in Helsinki on November 26?",
+  "tx": "0xa7cd1201feec141e35e2d855b42de7c5d2aa6dc355cf15324e4c0ae04b232864",
+  "marketId": "0x1ac87f409b26eed82d77d706979857ace3de5fae1bc6a04612b0e002bede2e00",
+  "indexSet": 160,
+  "bits": [
+   5,
+   7
+  ],
+  "labels": [
+   "-2°C",
+   "0°C"
+  ],
+  "questionCount": 11,
+  "amount": 1.43,
+  "popcount": 2,
+  "cash": 1.43,
+  "api_usdc": 1.43,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795556192,
+  "event": "highest-temperature-in-denver-on-november-25-2026",
+  "title": "Highest temperature in Denver on November 25?",
+  "tx": "0x8eed0879c0d0e684232d967965fad9d92ed13edc4f27dad8f7c7ebbb624357cc",
+  "marketId": "0x409af8271711686b71da73b5b89eddfffa103d3babd049e8269016d03c3dc400",
+  "indexSet": 56,
+  "bits": [
+   3,
+   4,
+   5
+  ],
+  "labels": [
+   "48-49°F",
+   "50-51°F",
+   "52-53°F"
+  ],
+  "questionCount": 11,
+  "amount": 6.4481,
+  "popcount": 3,
+  "cash": 12.8962,
+  "api_usdc": 12.8962,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795556201,
+  "event": "highest-temperature-in-chengdu-on-november-25-2026",
+  "title": "Highest temperature in Chengdu on November 25?",
+  "tx": "0x4bca80bfff7645c840ffd9b4f9584631d2340823d12ca75efb3fb283d3146e64",
+  "marketId": "0xf5403593933ab3e0b08cf8862451677fb42694e675973f1a5b3877b99a941900",
+  "indexSet": 144,
+  "bits": [
+   4,
+   7
+  ],
+  "labels": [
+   "15°C",
+   "18°C"
+  ],
+  "questionCount": 11,
+  "amount": 7.0,
+  "popcount": 2,
+  "cash": 7.0,
+  "api_usdc": 7.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795556278,
+  "event": "highest-temperature-in-denver-on-november-25-2026",
+  "title": "Highest temperature in Denver on November 25?",
+  "tx": "0xffad79c07b6945d4fd0df3dac2f98ef87c8857ed19827f99907f8365ed1fb3cf",
+  "marketId": "0x409af8271711686b71da73b5b89eddfffa103d3babd049e8269016d03c3dc400",
+  "indexSet": 40,
+  "bits": [
+   3,
+   5
+  ],
+  "labels": [
+   "48-49°F",
+   "52-53°F"
+  ],
+  "questionCount": 11,
+  "amount": 3.388,
+  "popcount": 2,
+  "cash": 3.388,
+  "api_usdc": 3.388,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795557643,
+  "event": "highest-temperature-in-shenzhen-on-november-26-2026",
+  "title": "Highest temperature in Shenzhen on November 26?",
+  "tx": "0xfbbf35c5723c1be6daaa0ff9e50b4edcbf859189398139e75f38136f0831f03a",
+  "marketId": "0x224ed9dad587c2a18e04823388ab1a2aef20ecb42ce1ccc472500a72368fc900",
+  "indexSet": 12,
+  "bits": [
+   2,
+   3
+  ],
+  "labels": [
+   "19°C",
+   "20°C"
+  ],
+  "questionCount": 11,
+  "amount": 5.0,
+  "popcount": 2,
+  "cash": 5.0,
+  "api_usdc": 5.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795558165,
+  "event": "highest-temperature-in-seattle-on-november-25-2026",
+  "title": "Highest temperature in Seattle on November 25?",
+  "tx": "0xbab0c386fb50f4616437493cee6c4f9ee832dc487c26f0e2dcf9625b88e04008",
+  "marketId": "0xf5f4c6bef2818298526e0cf736be6bdcaaa7d35bac4b035c8ae7fb9a78202800",
+  "indexSet": 160,
+  "bits": [
+   5,
+   7
+  ],
+  "labels": [
+   "56-57°F",
+   "60-61°F"
+  ],
+  "questionCount": 11,
+  "amount": 4.0162,
+  "popcount": 2,
+  "cash": 4.0162,
+  "api_usdc": 4.0162,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795559176,
+  "event": "highest-temperature-in-seattle-on-november-25-2026",
+  "title": "Highest temperature in Seattle on November 25?",
+  "tx": "0xb2b51ac1076d4d7a6d890e6e8f4f0f13bac84056176c8989ac9f20b2fcfcbbdf",
+  "marketId": "0xf5f4c6bef2818298526e0cf736be6bdcaaa7d35bac4b035c8ae7fb9a78202800",
+  "indexSet": 160,
+  "bits": [
+   5,
+   7
+  ],
+  "labels": [
+   "56-57°F",
+   "60-61°F"
+  ],
+  "questionCount": 11,
+  "amount": 5.0,
+  "popcount": 2,
+  "cash": 5.0,
+  "api_usdc": 5.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795559246,
+  "event": "highest-temperature-in-seattle-on-november-25-2026",
+  "title": "Highest temperature in Seattle on November 25?",
+  "tx": "0xd2b89a787b674e7617214f6d21c330d0a57c1b15fa504d71b46f2758093cfb5e",
+  "marketId": "0xf5f4c6bef2818298526e0cf736be6bdcaaa7d35bac4b035c8ae7fb9a78202800",
+  "indexSet": 160,
+  "bits": [
+   5,
+   7
+  ],
+  "labels": [
+   "56-57°F",
+   "60-61°F"
+  ],
+  "questionCount": 11,
+  "amount": 10.0,
+  "popcount": 2,
+  "cash": 10.0,
+  "api_usdc": 10.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795559323,
+  "event": "highest-temperature-in-seattle-on-november-25-2026",
+  "title": "Highest temperature in Seattle on November 25?",
+  "tx": "0x424020b919e4893341d63434c1ae59277e1b3327cc4a565c7d0550710a811a0c",
+  "marketId": "0xf5f4c6bef2818298526e0cf736be6bdcaaa7d35bac4b035c8ae7fb9a78202800",
+  "indexSet": 160,
+  "bits": [
+   5,
+   7
+  ],
+  "labels": [
+   "56-57°F",
+   "60-61°F"
+  ],
+  "questionCount": 11,
+  "amount": 5.06,
+  "popcount": 2,
+  "cash": 5.06,
+  "api_usdc": 5.06,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795559393,
+  "event": "highest-temperature-in-seattle-on-november-25-2026",
+  "title": "Highest temperature in Seattle on November 25?",
+  "tx": "0x8a46813f257131709c89543e41363b6b360171842307199677d46b525f0b7657",
+  "marketId": "0xf5f4c6bef2818298526e0cf736be6bdcaaa7d35bac4b035c8ae7fb9a78202800",
+  "indexSet": 160,
+  "bits": [
+   5,
+   7
+  ],
+  "labels": [
+   "56-57°F",
+   "60-61°F"
+  ],
+  "questionCount": 11,
+  "amount": 9.2084,
+  "popcount": 2,
+  "cash": 9.2084,
+  "api_usdc": 9.2084,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795559461,
+  "event": "highest-temperature-in-los-angeles-on-november-25-2026",
+  "title": "Highest temperature in Los Angeles on November 25?",
+  "tx": "0xaa4330980fd74b00b7ada6b3214ec3913135b12f1add71765b86986f1cd9b2ae",
+  "marketId": "0xfb7682c83fa876f252d8bec0ad466f3429a72c625266af1204d2752779433e00",
+  "indexSet": 160,
+  "bits": [
+   5,
+   7
+  ],
+  "labels": [
+   "72-73°F",
+   "76-77°F"
+  ],
+  "questionCount": 11,
+  "amount": 5.0,
+  "popcount": 2,
+  "cash": 5.0,
+  "api_usdc": 5.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795559467,
+  "event": "highest-temperature-in-seattle-on-november-25-2026",
+  "title": "Highest temperature in Seattle on November 25?",
+  "tx": "0xe0dbf1dde0a9801e889804e3e4bfabc2898ff715a9e1a8e10fadd2659ee27d09",
+  "marketId": "0xf5f4c6bef2818298526e0cf736be6bdcaaa7d35bac4b035c8ae7fb9a78202800",
+  "indexSet": 160,
+  "bits": [
+   5,
+   7
+  ],
+  "labels": [
+   "56-57°F",
+   "60-61°F"
+  ],
+  "questionCount": 11,
+  "amount": 4.7619,
+  "popcount": 2,
+  "cash": 4.7619,
+  "api_usdc": 4.7619,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795559927,
+  "event": "highest-temperature-in-dallas-on-november-26-2026",
+  "title": "Highest temperature in Dallas on November 26?",
+  "tx": "0x19daae3ba8a7e11c2dede2c18068631ade493d9697e3e0507595b7559d631cb9",
+  "marketId": "0x82af85acd08d4e4adf1e75f16ec03990f336eac900d6b12eef9b6a46e1bbf800",
+  "indexSet": 12,
+  "bits": [
+   2,
+   3
+  ],
+  "labels": [
+   "50-51°F",
+   "52-53°F"
+  ],
+  "questionCount": 11,
+  "amount": 15.0,
+  "popcount": 2,
+  "cash": 15.0,
+  "api_usdc": 15.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795560019,
+  "event": "highest-temperature-in-guangzhou-on-november-25-2026",
+  "title": "Highest temperature in Guangzhou on November 25?",
+  "tx": "0xbfa1f7e7fcfcaa404cb8ef56f69607c68c5e460b1dc6a829c9826db8ba821aed",
+  "marketId": "0x0ad1daea283a08f207ffd1663889c61944f35b138bb6e3db50018b91af5fa100",
+  "indexSet": 288,
+  "bits": [
+   5,
+   8
+  ],
+  "labels": [
+   "18°C",
+   "21°C"
+  ],
+  "questionCount": 11,
+  "amount": 2.0353,
+  "popcount": 2,
+  "cash": 2.0353,
+  "api_usdc": 2.0353,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795560236,
+  "event": "highest-temperature-in-wuhan-on-november-26-2026",
+  "title": "Highest temperature in Wuhan on November 26?",
+  "tx": "0xdcb2ac2807aefc53814b07269912675a2635f4666a9ec0396f3c6145503cae49",
+  "marketId": "0xaa9e0934b3a3cf975bd17ece3596ae41372678254fe79be4dd886e4eddecc900",
+  "indexSet": 96,
+  "bits": [
+   5,
+   6
+  ],
+  "labels": [
+   "19°C",
+   "20°C"
+  ],
+  "questionCount": 11,
+  "amount": 4.9787,
+  "popcount": 2,
+  "cash": 4.9787,
+  "api_usdc": 4.9787,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795560535,
+  "event": "highest-temperature-in-dallas-on-november-26-2026",
+  "title": "Highest temperature in Dallas on November 26?",
+  "tx": "0xddb0db2b3e0b5661e615c11ba8d33873ed9079545428ce11c4d098a921c78312",
+  "marketId": "0x82af85acd08d4e4adf1e75f16ec03990f336eac900d6b12eef9b6a46e1bbf800",
+  "indexSet": 12,
+  "bits": [
+   2,
+   3
+  ],
+  "labels": [
+   "50-51°F",
+   "52-53°F"
+  ],
+  "questionCount": 11,
+  "amount": 10.0,
+  "popcount": 2,
+  "cash": 10.0,
+  "api_usdc": 10.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795561207,
+  "event": "highest-temperature-in-dallas-on-november-26-2026",
+  "title": "Highest temperature in Dallas on November 26?",
+  "tx": "0xc4cf25741fcecc11b7744e6b8fbef2d66a471e182dffcdfc11be117474b34cd8",
+  "marketId": "0x82af85acd08d4e4adf1e75f16ec03990f336eac900d6b12eef9b6a46e1bbf800",
+  "indexSet": 12,
+  "bits": [
+   2,
+   3
+  ],
+  "labels": [
+   "50-51°F",
+   "52-53°F"
+  ],
+  "questionCount": 11,
+  "amount": 10.0,
+  "popcount": 2,
+  "cash": 10.0,
+  "api_usdc": 10.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795561289,
+  "event": "highest-temperature-in-amsterdam-on-november-25-2026",
+  "title": "Highest temperature in Amsterdam on November 25?",
+  "tx": "0xa7bcc7a5a4523216eddde8f1420ebcfc1d0379bcc056799d825267dfbedfafc9",
+  "marketId": "0xcb51032526046c38a6acb935ca0ce03bc9b4a29408986f9ac6936d4d4099c900",
+  "indexSet": 96,
+  "bits": [
+   5,
+   6
+  ],
+  "labels": [
+   "2°C",
+   "3°C"
+  ],
+  "questionCount": 11,
+  "amount": 10.0,
+  "popcount": 2,
+  "cash": 10.0,
+  "api_usdc": 10.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795561379,
+  "event": "highest-temperature-in-los-angeles-on-november-25-2026",
+  "title": "Highest temperature in Los Angeles on November 25?",
+  "tx": "0xbf6c057a5dd06f19d70adb40750fff6fee2f1c1bfad6cc20f306498d751db48f",
+  "marketId": "0xfb7682c83fa876f252d8bec0ad466f3429a72c625266af1204d2752779433e00",
+  "indexSet": 160,
+  "bits": [
+   5,
+   7
+  ],
+  "labels": [
+   "72-73°F",
+   "76-77°F"
+  ],
+  "questionCount": 11,
+  "amount": 5.0,
+  "popcount": 2,
+  "cash": 5.0,
+  "api_usdc": 5.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795561579,
+  "event": "highest-temperature-in-paris-on-november-25-2026",
+  "title": "Highest temperature in Paris on November 25?",
+  "tx": "0xf7805c622c0e45cbd82f89abfdf1d1fb98b28ac062ac62063f17c4082f51bcee",
+  "marketId": "0x01527e5dd3133e5e89dc927ddded98c59c081f95ba4bf2f897f4adeb0f96df00",
+  "indexSet": 320,
+  "bits": [
+   6,
+   8
+  ],
+  "labels": [
+   "6°C",
+   "8°C"
+  ],
+  "questionCount": 11,
+  "amount": 6.2052,
+  "popcount": 2,
+  "cash": 6.2052,
+  "api_usdc": 6.2052,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795562077,
+  "event": "highest-temperature-in-kuala-lumpur-on-november-25-2026",
+  "title": "Highest temperature in Kuala Lumpur on November 25?",
+  "tx": "0xf2b6b38d538c7736b25e6cf1cd18979b34241973ff8b6a2d8f53d9086e2d58c1",
+  "marketId": "0x1cff1a3a69e6abd01bb80ab8ebbc285cd9f7cba4cdcd44e2c5dd4e29218e3700",
+  "indexSet": 136,
+  "bits": [
+   3,
+   7
+  ],
+  "labels": [
+   "30°C",
+   "34°C"
+  ],
+  "questionCount": 11,
+  "amount": 6.6309,
+  "popcount": 2,
+  "cash": 6.6309,
+  "api_usdc": 6.6309,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795562153,
+  "event": "highest-temperature-in-wellington-on-november-26-2026",
+  "title": "Highest temperature in Wellington on November 26?",
+  "tx": "0x44617399f9115d87ec206ccdb615c7d1f33e2c82105fc4fc1b7142eb66a59e6d",
+  "marketId": "0xa6116b1b7237e363d5cd2425e20d2ae9f6bdd7e22da644fa64a34ff31faa4400",
+  "indexSet": 160,
+  "bits": [
+   5,
+   7
+  ],
+  "labels": [
+   "19°C",
+   "21°C"
+  ],
+  "questionCount": 11,
+  "amount": 3.75,
+  "popcount": 2,
+  "cash": 3.75,
+  "api_usdc": 3.75,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795562159,
+  "event": "highest-temperature-in-kuala-lumpur-on-november-25-2026",
+  "title": "Highest temperature in Kuala Lumpur on November 25?",
+  "tx": "0xe4a0e630c0629a25a560b15d6026349d574b35c59da6ae4f2a7d231186e05fba",
+  "marketId": "0x1cff1a3a69e6abd01bb80ab8ebbc285cd9f7cba4cdcd44e2c5dd4e29218e3700",
+  "indexSet": 136,
+  "bits": [
+   3,
+   7
+  ],
+  "labels": [
+   "30°C",
+   "34°C"
+  ],
+  "questionCount": 11,
+  "amount": 2.3691,
+  "popcount": 2,
+  "cash": 2.3691,
+  "api_usdc": 2.3691,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795562227,
+  "event": "highest-temperature-in-amsterdam-on-november-25-2026",
+  "title": "Highest temperature in Amsterdam on November 25?",
+  "tx": "0x02286569de608749cfb70fe7ca1e59448a2e6002a6c50f1d9afda88f60d2b646",
+  "marketId": "0xcb51032526046c38a6acb935ca0ce03bc9b4a29408986f9ac6936d4d4099c900",
+  "indexSet": 160,
+  "bits": [
+   5,
+   7
+  ],
+  "labels": [
+   "2°C",
+   "4°C"
+  ],
+  "questionCount": 11,
+  "amount": 17.4502,
+  "popcount": 2,
+  "cash": 17.4502,
+  "api_usdc": 17.4502,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795564207,
+  "event": "highest-temperature-in-qingdao-on-november-25-2026",
+  "title": "Highest temperature in Qingdao on November 25?",
+  "tx": "0xfab59a6e9a739532a7ea53aa6a07f7796863ef8ad7a6701121ed70581fea2f35",
+  "marketId": "0xead3771dda90d8ef4849ae384d614281676c0c89ea590b4f1319ea2a305b4e00",
+  "indexSet": 160,
+  "bits": [
+   5,
+   7
+  ],
+  "labels": [
+   "13°C",
+   "15°C"
+  ],
+  "questionCount": 11,
+  "amount": 6.1658,
+  "popcount": 2,
+  "cash": 6.1658,
+  "api_usdc": 6.1658,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795565161,
+  "event": "highest-temperature-in-taipei-on-november-25-2026",
+  "title": "Highest temperature in Taipei on November 25?",
+  "tx": "0x9434cf2f051b66d67f1d336575035630f0074269bd312d1e0c249548b2ac5db6",
+  "marketId": "0xdb0b64a7799affec14205e4b15550fec6a858d6f252f6968bbb937e2801a2200",
+  "indexSet": 160,
+  "bits": [
+   5,
+   7
+  ],
+  "labels": [
+   "19°C",
+   "21°C"
+  ],
+  "questionCount": 11,
+  "amount": 4.9933,
+  "popcount": 2,
+  "cash": 4.9933,
+  "api_usdc": 4.9933,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795565329,
+  "event": "highest-temperature-in-london-on-november-25-2026",
+  "title": "Highest temperature in London on November 25?",
+  "tx": "0x52e8892912d2ef3b36251cb1a3df50277f1980e91765843285168253dd0f206b",
+  "marketId": "0xdbff39f6015cb9e65e8699ee740fe0d1010c1575dff0bd644e2d12fb675bd200",
+  "indexSet": 96,
+  "bits": [
+   5,
+   6
+  ],
+  "labels": [
+   "6°C",
+   "7°C"
+  ],
+  "questionCount": 11,
+  "amount": 5.0,
+  "popcount": 2,
+  "cash": 5.0,
+  "api_usdc": 5.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795565396,
+  "event": "highest-temperature-in-madrid-on-november-25-2026",
+  "title": "Highest temperature in Madrid on November 25?",
+  "tx": "0xdd43ebb5f6b30d0e5f551f07a1f0e4755b7b02633ef8128f8714c2d0da48049b",
+  "marketId": "0x550833a1e7e5f7c6ac388cd07bf8d12b5730221f64df587d19dfb396a29f7a00",
+  "indexSet": 192,
+  "bits": [
+   6,
+   7
+  ],
+  "labels": [
+   "12°C",
+   "13°C"
+  ],
+  "questionCount": 11,
+  "amount": 5.0,
+  "popcount": 2,
+  "cash": 5.0,
+  "api_usdc": 5.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795565485,
+  "event": "highest-temperature-in-milan-on-november-25-2026",
+  "title": "Highest temperature in Milan on November 25?",
+  "tx": "0xbb41a9df825dba1c66a4311489c19b5f2886c1dc019c514f3d560b239c4cca6e",
+  "marketId": "0x59649ea8ba3c8bcda58d4ee345c3b6e0597f283e616f1389d17a5e6d0de47400",
+  "indexSet": 144,
+  "bits": [
+   4,
+   7
+  ],
+  "labels": [
+   "6°C",
+   "9°C"
+  ],
+  "questionCount": 11,
+  "amount": 5.0,
+  "popcount": 2,
+  "cash": 5.0,
+  "api_usdc": 5.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795565492,
+  "event": "highest-temperature-in-chengdu-on-november-25-2026",
+  "title": "Highest temperature in Chengdu on November 25?",
+  "tx": "0xf8e4f4ad44d3007ff772e50e16d5aa249b5a0d7b4c2bd6d73de0ef33e7131324",
+  "marketId": "0xf5403593933ab3e0b08cf8862451677fb42694e675973f1a5b3877b99a941900",
+  "indexSet": 144,
+  "bits": [
+   4,
+   7
+  ],
+  "labels": [
+   "15°C",
+   "18°C"
+  ],
+  "questionCount": 11,
+  "amount": 5.0,
+  "popcount": 2,
+  "cash": 5.0,
+  "api_usdc": 5.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795565821,
+  "event": "highest-temperature-in-singapore-on-november-25-2026",
+  "title": "Highest temperature in Singapore on November 25?",
+  "tx": "0xba5469582ec626a0c1f18e23c91a167715316a51d0f25444584049aafff38c7f",
+  "marketId": "0x993ef80fb02db639a252337e1bcc0e9d43526cfc3394bd13508b5c54b6a74c00",
+  "indexSet": 80,
+  "bits": [
+   4,
+   6
+  ],
+  "labels": [
+   "31°C",
+   "33°C"
+  ],
+  "questionCount": 11,
+  "amount": 5.0,
+  "popcount": 2,
+  "cash": 5.0,
+  "api_usdc": 5.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795566224,
+  "event": "highest-temperature-in-kuala-lumpur-on-november-25-2026",
+  "title": "Highest temperature in Kuala Lumpur on November 25?",
+  "tx": "0xe77620f75a8e6db36416994e9eca7e7bf81ac220d3f80c889884f0d2001e19cf",
+  "marketId": "0x1cff1a3a69e6abd01bb80ab8ebbc285cd9f7cba4cdcd44e2c5dd4e29218e3700",
+  "indexSet": 192,
+  "bits": [
+   6,
+   7
+  ],
+  "labels": [
+   "33°C",
+   "34°C"
+  ],
+  "questionCount": 11,
+  "amount": 7.8571,
+  "popcount": 2,
+  "cash": 7.8571,
+  "api_usdc": 7.8571,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795566230,
+  "event": "highest-temperature-in-taipei-on-november-25-2026",
+  "title": "Highest temperature in Taipei on November 25?",
+  "tx": "0xab387ee8cfc2f8c7958f1c87477e9cdc52b7c345dda4050f83aa71aff42ad88c",
+  "marketId": "0xdb0b64a7799affec14205e4b15550fec6a858d6f252f6968bbb937e2801a2200",
+  "indexSet": 160,
+  "bits": [
+   5,
+   7
+  ],
+  "labels": [
+   "19°C",
+   "21°C"
+  ],
+  "questionCount": 11,
+  "amount": 3.6302,
+  "popcount": 2,
+  "cash": 3.6302,
+  "api_usdc": 3.6302,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795566311,
+  "event": "highest-temperature-in-chicago-on-november-25-2026",
+  "title": "Highest temperature in Chicago on November 25?",
+  "tx": "0xcd3755c4e9806f5578c2705f5e14f7bf676ea3ed4daa6bcf10efedd8efd54af9",
+  "marketId": "0x85bdf3312bdd3c25af2a09fd0f217b9bebff22c806ac887458be1db8a27fc600",
+  "indexSet": 48,
+  "bits": [
+   4,
+   5
+  ],
+  "labels": [
+   "40-41°F",
+   "42-43°F"
+  ],
+  "questionCount": 11,
+  "amount": 3.303,
+  "popcount": 2,
+  "cash": 3.303,
+  "api_usdc": 3.303,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795566392,
+  "event": "highest-temperature-in-munich-on-november-26-2026",
+  "title": "Highest temperature in Munich on November 26?",
+  "tx": "0xdd81c30799d3ab639883b0f6a7e2dabaa65c2c3c48e78c15187c3bedb9ab65ed",
+  "marketId": "0x30ae5cc5b1a90d69c26f9b259c4b44910c9d9f9fa1b9f942ba8c49d9a7d10300",
+  "indexSet": 80,
+  "bits": [
+   4,
+   6
+  ],
+  "labels": [
+   "-1°C",
+   "1°C"
+  ],
+  "questionCount": 11,
+  "amount": 2.9438,
+  "popcount": 2,
+  "cash": 2.9438,
+  "api_usdc": 2.9438,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795566632,
+  "event": "highest-temperature-in-guangzhou-on-november-25-2026",
+  "title": "Highest temperature in Guangzhou on November 25?",
+  "tx": "0x154186316924cdc11216b18bd779e1adce024a6f0bf1a0d30fea0e9986a796b8",
+  "marketId": "0x0ad1daea283a08f207ffd1663889c61944f35b138bb6e3db50018b91af5fa100",
+  "indexSet": 288,
+  "bits": [
+   5,
+   8
+  ],
+  "labels": [
+   "18°C",
+   "21°C"
+  ],
+  "questionCount": 11,
+  "amount": 5.0,
+  "popcount": 2,
+  "cash": 5.0,
+  "api_usdc": 5.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795566640,
+  "event": "highest-temperature-in-london-on-november-26-2026",
+  "title": "Highest temperature in London on November 26?",
+  "tx": "0x40e7b6c38e2d96f59e5c18068faba6ebc6e6fa249dccf1b59a640b636975fbe4",
+  "marketId": "0x3e46f74817968333a2ba3462b1f807823fae11bfbe8ff35aa9d50fafa7abc700",
+  "indexSet": 80,
+  "bits": [
+   4,
+   6
+  ],
+  "labels": [
+   "5°C",
+   "7°C"
+  ],
+  "questionCount": 11,
+  "amount": 5.0,
+  "popcount": 2,
+  "cash": 5.0,
+  "api_usdc": 5.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795566800,
+  "event": "highest-temperature-in-munich-on-november-25-2026",
+  "title": "Highest temperature in Munich on November 25?",
+  "tx": "0x957ca6544e4e2230516e32979caea9d5406cf01798ddc90476dfc629eb3979a3",
+  "marketId": "0xabfcd16c97444cdbb5355a21d725f598db6954be88e6647d49b314b1195ee600",
+  "indexSet": 80,
+  "bits": [
+   4,
+   6
+  ],
+  "labels": [
+   "1°C",
+   "3°C"
+  ],
+  "questionCount": 11,
+  "amount": 2.5379,
+  "popcount": 2,
+  "cash": 2.5379,
+  "api_usdc": 2.5379,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795567100,
+  "event": "highest-temperature-in-chengdu-on-november-25-2026",
+  "title": "Highest temperature in Chengdu on November 25?",
+  "tx": "0x76255a6dba526f19e59ffbbc8a3bd133794b554b6043c1ee1fd5322bc40976a0",
+  "marketId": "0xf5403593933ab3e0b08cf8862451677fb42694e675973f1a5b3877b99a941900",
+  "indexSet": 144,
+  "bits": [
+   4,
+   7
+  ],
+  "labels": [
+   "15°C",
+   "18°C"
+  ],
+  "questionCount": 11,
+  "amount": 18.4947,
+  "popcount": 2,
+  "cash": 18.4947,
+  "api_usdc": 18.4947,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795567445,
+  "event": "highest-temperature-in-munich-on-november-26-2026",
+  "title": "Highest temperature in Munich on November 26?",
+  "tx": "0xf671ef9d006c475d5a85ad7873b7e7ab8d80a8e17b3c15c4f311ea93aafb4575",
+  "marketId": "0x30ae5cc5b1a90d69c26f9b259c4b44910c9d9f9fa1b9f942ba8c49d9a7d10300",
+  "indexSet": 80,
+  "bits": [
+   4,
+   6
+  ],
+  "labels": [
+   "-1°C",
+   "1°C"
+  ],
+  "questionCount": 11,
+  "amount": 11.6473,
+  "popcount": 2,
+  "cash": 11.6473,
+  "api_usdc": 11.6473,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795567651,
+  "event": "highest-temperature-in-london-on-november-26-2026",
+  "title": "Highest temperature in London on November 26?",
+  "tx": "0xd8bd67ab8b5365fc924ca7cdcc915c3ee50039728f2a827e78077fbf88b1ce7e",
+  "marketId": "0x3e46f74817968333a2ba3462b1f807823fae11bfbe8ff35aa9d50fafa7abc700",
+  "indexSet": 80,
+  "bits": [
+   4,
+   6
+  ],
+  "labels": [
+   "5°C",
+   "7°C"
+  ],
+  "questionCount": 11,
+  "amount": 5.0,
+  "popcount": 2,
+  "cash": 5.0,
+  "api_usdc": 5.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795567928,
+  "event": "highest-temperature-in-munich-on-november-26-2026",
+  "title": "Highest temperature in Munich on November 26?",
+  "tx": "0xe93346281f79c3184acbeb69bb089758afeaadf7351d89b2eceb10e05279981b",
+  "marketId": "0x30ae5cc5b1a90d69c26f9b259c4b44910c9d9f9fa1b9f942ba8c49d9a7d10300",
+  "indexSet": 80,
+  "bits": [
+   4,
+   6
+  ],
+  "labels": [
+   "-1°C",
+   "1°C"
+  ],
+  "questionCount": 11,
+  "amount": 2.5194,
+  "popcount": 2,
+  "cash": 2.5194,
+  "api_usdc": 2.5194,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795568215,
+  "event": "highest-temperature-in-london-on-november-26-2026",
+  "title": "Highest temperature in London on November 26?",
+  "tx": "0x2f9d61555ec51622a0f2c6396db9ef9e5ef99b78485633a78b3cc669146e5084",
+  "marketId": "0x3e46f74817968333a2ba3462b1f807823fae11bfbe8ff35aa9d50fafa7abc700",
+  "indexSet": 80,
+  "bits": [
+   4,
+   6
+  ],
+  "labels": [
+   "5°C",
+   "7°C"
+  ],
+  "questionCount": 11,
+  "amount": 5.0,
+  "popcount": 2,
+  "cash": 5.0,
+  "api_usdc": 5.0,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795568386,
+  "event": "highest-temperature-in-kuala-lumpur-on-november-25-2026",
+  "title": "Highest temperature in Kuala Lumpur on November 25?",
+  "tx": "0x7920cebe2b1a474c4a642f4ec8fc18f9ae0f9d73a27999806109332419d6aa9b",
+  "marketId": "0x1cff1a3a69e6abd01bb80ab8ebbc285cd9f7cba4cdcd44e2c5dd4e29218e3700",
+  "indexSet": 136,
+  "bits": [
+   3,
+   7
+  ],
+  "labels": [
+   "30°C",
+   "34°C"
+  ],
+  "questionCount": 11,
+  "amount": 8.1606,
+  "popcount": 2,
+  "cash": 8.1606,
+  "api_usdc": 8.1606,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ },
+ {
+  "ts": 1795568791,
+  "event": "highest-temperature-in-singapore-on-november-25-2026",
+  "title": "Highest temperature in Singapore on November 25?",
+  "tx": "0xd59f90911fe9a13e572aa62e191bf64cac0b20f671c9bf6fd4e6bf9bf00153fc",
+  "marketId": "0x993ef80fb02db639a252337e1bcc0e9d43526cfc3394bd13508b5c54b6a74c00",
+  "indexSet": 80,
+  "bits": [
+   4,
+   6
+  ],
+  "labels": [
+   "31°C",
+   "33°C"
+  ],
+  "questionCount": 11,
+  "amount": 11.5006,
+  "popcount": 2,
+  "cash": 11.5006,
+  "api_usdc": 11.5006,
+  "conversionTarget": "0xada2005600dec949baf300f4c6120000bdb6eaab",
+  "selector": "0xc64748c4",
+  "metadataComplete": true,
+  "labelsComplete": true
+ }
+]

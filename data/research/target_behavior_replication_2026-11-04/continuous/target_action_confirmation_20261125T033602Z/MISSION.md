@@ -103,3 +103,22 @@ keys reconcile and all in-scope fills have block timestamps within the session.
 The frozen Phase 1 population is 47 trade-reconciled events. Inventory
 completeness is deliberately not claimed until full event-lifetime activity
 and operation decoding are complete.
+
+## Authorized continuation — Phases 1–4
+
+On 2026-11-25 the user explicitly authorized executing Phases 1–4 in order:
+build the event-lifetime ledger for the 47 ee9d-eligible events, reconstruct
+stop inventory, test the frozen Stage C rules, run the selected behavior and
+taker-execution gates, and produce event-level economic/holdout verdicts where
+data permits. The invariants remain: exact own-order lifecycle, cancel/replace,
+queue and private fees are **DATA_BLOCKED**; production is **NO-GO**; no order
+may be signed or submitted.
+
+### Phase 1 checkpoint — behavior gate passed
+
+- 47/47 events inventory-complete from a pre-creation collection boundary.
+- 4,587 scoped activity rows; 253/253 conversions decoded; zero ledger errors and zero negative balances.
+- Stage C: MERGE exact 92.51%, conversion bits 92.49%, amount 89.72%, action type 99.92%, post-conversion merge 100%, inventory cosine 99.795%.
+- Independent audit: PASS, zero failed checks.
+- Production remains NO-GO; own order lifecycle and queue remain DATA_BLOCKED, and no live order was signed or submitted.
+

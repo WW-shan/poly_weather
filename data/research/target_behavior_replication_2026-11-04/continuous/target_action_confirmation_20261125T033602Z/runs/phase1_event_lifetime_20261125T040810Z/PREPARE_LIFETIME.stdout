@@ -1,0 +1,15 @@
+{
+  "conditions": 269,
+  "events": 47,
+  "failed_checks": [],
+  "rows": 4587,
+  "same_tx_ambiguous": 0,
+  "tx_available": 4125,
+  "tx_positions": 4125,
+  "tx_requested": 4125,
+  "types": {
+    "CONVERSION": 253,
+    "MERGE": 935,
+    "TRADE": 3399
+  }
+}

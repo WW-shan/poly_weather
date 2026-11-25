@@ -1,0 +1,179 @@
+{
+  "activity": {
+    "active_conditions": 269,
+    "all_rows_fetched": 13369,
+    "chain_order_complete": true,
+    "cursor_complete": true,
+    "events_with_activity": 47,
+    "phase0_trade_keys_found": 620,
+    "phase0_trade_keys_required": 620,
+    "scoped_rows": 4587,
+    "types": {
+      "CONVERSION": 253,
+      "MERGE": 935,
+      "TRADE": 3399
+    },
+    "zero_opening_proved": true
+  },
+  "behavior_gate": {
+    "gates": [
+      {
+        "direction": "min",
+        "name": "minimum_evaluable_inventory_complete_events",
+        "observed": 47,
+        "passed": true,
+        "threshold": 30
+      },
+      {
+        "direction": "min",
+        "name": "merge_exact_accuracy",
+        "observed": 0.9251336898395722,
+        "passed": true,
+        "threshold": 0.9
+      },
+      {
+        "direction": "min",
+        "name": "conversion_bits_accuracy",
+        "observed": 0.924901185770751,
+        "passed": true,
+        "threshold": 0.8
+      },
+      {
+        "direction": "min",
+        "name": "conversion_amount_accuracy",
+        "observed": 0.8972332015810277,
+        "passed": true,
+        "threshold": 0.8
+      },
+      {
+        "direction": "min",
+        "name": "conversion_exact_accuracy",
+        "observed": 0.8972332015810277,
+        "passed": true,
+        "threshold": 0.5
+      },
+      {
+        "direction": "min",
+        "name": "endogenous_action_accuracy",
+        "observed": 0.9991582491582491,
+        "passed": true,
+        "threshold": 0.99
+      },
+      {
+        "direction": "min",
+        "name": "post_conversion_selected_merge_share",
+        "observed": 1.0,
+        "passed": true,
+        "threshold": 0.95
+      },
+      {
+        "direction": "min",
+        "name": "inventory_path_cosine",
+        "observed": 0.997948873172847,
+        "passed": true,
+        "threshold": 0.99
+      }
+    ],
+    "metrics": {
+      "both_sides_conditions": 170,
+      "buy_shares": 18875.97424799999,
+      "conversion_actions": 253,
+      "conversion_amount_accuracy": 0.8972332015810277,
+      "conversion_bits_accuracy": 0.924901185770751,
+      "conversion_exact_accuracy": 0.8972332015810277,
+      "conversion_k_accuracy": 0.924901185770751,
+      "conversion_k_counts": {
+        "2": 245,
+        "3": 8
+      },
+      "endogenous_action_accuracy": 0.9991582491582491,
+      "endogenous_actions": 1188,
+      "events": 47,
+      "final_inventory_cosine": 0.9987594679367635,
+      "final_inventory_l1": 0.0037105900596860284,
+      "inventory_path_cosine": 0.997948873172847,
+      "inventory_path_l1": 0.007435432974073078,
+      "median_opposite_delay_hours": 4.65,
+      "merge_actions": 935,
+      "merge_buy_ratio": 0.3296051381644162,
+      "merge_condition_accuracy": 0.9390374331550803,
+      "merge_exact_accuracy": 0.9251336898395722,
+      "merge_shares": 6221.6181,
+      "merge_size_accuracy": 0.9347593582887701,
+      "pair_completion": 0.7623318385650224,
+      "post_conversion_selected_merge_share": 1.0,
+      "predicted_conversion_k_counts": {
+        "2": 242,
+        "3": 9,
+        "4": 1
+      },
+      "selected_conditions": 223
+    },
+    "status": "BEHAVIOR_GATE_PASSED"
+  },
+  "boundaries": {
+    "cancel_replace": "DATA_BLOCKED",
+    "exact_own_order_lifecycle": "DATA_BLOCKED",
+    "exact_own_queue_position": "DATA_BLOCKED",
+    "partial_maker_priority": "DATA_BLOCKED",
+    "pnl": "NOT_EVALUATED_PHASE1",
+    "private_fee_receipts": "DATA_BLOCKED",
+    "production": "NO-GO"
+  },
+  "completed_utc": "2026-11-25T04:25:55Z",
+  "conversions": {
+    "complete": true,
+    "decoded": 253,
+    "invalid_tx": [],
+    "missing_tx": [],
+    "rows": 253
+  },
+  "credentials_read": false,
+  "events": 47,
+  "evidence": {
+    "behavior_gate": "data/research/target_behavior_replication_2026-11-04/continuous/target_action_confirmation_20261125T033602Z/runs/phase1_event_lifetime_20261125T040810Z/BEHAVIOR_GATE.json",
+    "conversions": "data/research/target_behavior_replication_2026-11-04/continuous/target_action_confirmation_20261125T033602Z/runs/phase1_event_lifetime_20261125T040810Z/DECODED_CONVERSIONS.json",
+    "independent_audit": "data/research/target_behavior_replication_2026-11-04/continuous/target_action_confirmation_20261125T033602Z/runs/phase1_event_lifetime_20261125T040810Z/PHASE1_INDEPENDENT_AUDIT.json",
+    "ledger": "data/research/target_behavior_replication_2026-11-04/continuous/target_action_confirmation_20261125T033602Z/runs/phase1_event_lifetime_20261125T040810Z/LEDGER_EVENTS.jsonl",
+    "scope": "data/research/target_behavior_replication_2026-11-04/continuous/target_action_confirmation_20261125T033602Z/runs/phase1_event_lifetime_20261125T040810Z/SCOPE_AUDIT.json",
+    "stage_c": "data/research/target_behavior_replication_2026-11-04/continuous/target_action_confirmation_20261125T033602Z/runs/phase1_event_lifetime_20261125T040810Z/stage_c_conditional_replay/result.json",
+    "stop_inventory": "data/research/target_behavior_replication_2026-11-04/continuous/target_action_confirmation_20261125T033602Z/runs/phase1_event_lifetime_20261125T040810Z/STOP_INVENTORY.jsonl"
+  },
+  "independent_audit": {
+    "failed_checks": [],
+    "status": "PASS"
+  },
+  "ledger": {
+    "allInventoryComplete": true,
+    "cash": -1957.467226,
+    "completeConversionEvents": 47,
+    "completeInventoryEvents": 47,
+    "conversionCash": 1638.4779,
+    "conversionRows": 253,
+    "decodedConversions": 253,
+    "errors": 0,
+    "events": 47,
+    "mergeCash": 6221.6181,
+    "redeemCash": 0.0
+  },
+  "live_account_orders_signed": 0,
+  "metadata": {
+    "earliest_created_utc": "2026-11-23T05:10:50Z",
+    "events": 47,
+    "latest_created_utc": "2026-11-24T06:56:00Z"
+  },
+  "orders_submitted": 0,
+  "production": "NO-GO",
+  "schema": "target_action_phase1_result_v1",
+  "status": "PHASE1_COMPLETE_BEHAVIOR_GATE_PASSED",
+  "stop_inventory": {
+    "events_with_both_sides": 45,
+    "events_with_residual_yes_or_no": 47,
+    "negative_balances": 0,
+    "net_yes_events": 47,
+    "positive_no_conditions": 128,
+    "positive_yes_conditions": 473,
+    "total_no_shares": 1145.928204,
+    "total_yes_shares": 16521.050844
+  }
+}

@@ -1,0 +1,93 @@
+{
+  "status": "EXPLORATORY_NOT_PREREGISTERED",
+  "verdict": "EXPLORATORY_RULES_SUPPORTED_NOT_PROMOTABLE",
+  "events": {
+    "selected": 47,
+    "with_actions": 47,
+    "inventory_reconciled": 47,
+    "evaluable": 47,
+    "excluded_not_reconciled": 0,
+    "excluded_replay_error": 0,
+    "minimum_required": 30,
+    "sample_gate_passed": true
+  },
+  "all": {
+    "events": 47,
+    "selected_conditions": 223,
+    "both_sides_conditions": 170,
+    "pair_completion": 0.7623318385650224,
+    "buy_shares": 18875.97424799999,
+    "merge_shares": 6221.6181,
+    "merge_buy_ratio": 0.3296051381644162,
+    "median_opposite_delay_hours": 4.65,
+    "merge_actions": 935,
+    "merge_condition_accuracy": 0.9390374331550803,
+    "merge_size_accuracy": 0.9347593582887701,
+    "merge_exact_accuracy": 0.9251336898395722,
+    "conversion_actions": 253,
+    "conversion_bits_accuracy": 0.924901185770751,
+    "conversion_amount_accuracy": 0.8972332015810277,
+    "conversion_exact_accuracy": 0.8972332015810277,
+    "conversion_k_accuracy": 0.924901185770751,
+    "conversion_k_counts": {
+      "2": 245,
+      "3": 8
+    },
+    "predicted_conversion_k_counts": {
+      "2": 242,
+      "3": 9,
+      "4": 1
+    },
+    "endogenous_actions": 1188,
+    "endogenous_action_accuracy": 0.9991582491582491,
+    "post_conversion_selected_merge_share": 1.0,
+    "inventory_path_cosine": 0.997948873172847,
+    "inventory_path_l1": 0.007435432974073078,
+    "final_inventory_cosine": 0.9987594679367635,
+    "final_inventory_l1": 0.0037105900596860284
+  },
+  "gates": [
+    {
+      "name": "clean evaluable events",
+      "key": "evaluable_events",
+      "threshold": 30,
+      "observed": 47,
+      "passed": true
+    },
+    {
+      "name": "pair completion",
+      "key": "pair_completion",
+      "threshold": 0.6,
+      "observed": 0.7623318385650224,
+      "passed": true
+    },
+    {
+      "name": "merge / buy shares",
+      "key": "merge_buy_ratio",
+      "threshold": 0.15,
+      "observed": 0.3296051381644162,
+      "passed": true
+    },
+    {
+      "name": "conversion bit exact",
+      "key": "conversion_bits_accuracy",
+      "threshold": 0.5,
+      "observed": 0.924901185770751,
+      "passed": true
+    },
+    {
+      "name": "post-conversion selected merge",
+      "key": "post_conversion_selected_merge_share",
+      "threshold": 0.95,
+      "observed": 1.0,
+      "passed": true
+    },
+    {
+      "name": "inventory path cosine",
+      "key": "inventory_path_cosine",
+      "threshold": 0.75,
+      "observed": 0.997948873172847,
+      "passed": true
+    }
+  ]
+}

@@ -1,25 +1,29 @@
-# Handoff — Phase 0 overlap complete
+# Handoff — Phase 1 behavior gate passed
 
 - Mission: `target_action_confirmation_20261125T033602Z`
-- Status: **PHASE0_COMPLETE_PASS_OVERLAP**
-- Target: `0x496f76bd5cf4c2819c710ae90ed1c84b2dc6fa5d`
-- Exchange: `0xe2222d279d744050d28e00520010520000310f59`
-- L2 session: `ee9dd64dfeaa4d1ebbfafad8cf64bdf2`
-- Production: **NO-GO**; orders submitted: **0**
+- Status: **PHASE1_COMPLETE_BEHAVIOR_GATE_PASSED**
+- Behavior run: `runs/phase1_event_lifetime_20261125T040810Z`
+- Independent audit: **PASS**, 0 failed checks
+- Production: **NO-GO**; orders submitted/signed: **0 / 0**
 
-## Result
+## Established
 
-- 1,062 target activity rows; 741 trades; cursor complete.
-- 528 in-scope fills; 498 target-owned order fills; 488 target orders; 30 counterparty-taker fills.
-- 116 conditions, 150 tokens, all mapped to the 952-token L2 universe.
-- 54 in-scope events; 47 trade-reconciled events eligible for Phase 1.
-- All 528 in-scope fills have Polygon block timestamps inside the exact session window.
-- Independent audit: **PASS**, 0 failed checks.
+- 47/47 events have complete event-lifetime inventory ledgers.
+- 4,587 scoped activity rows; 253/253 conversions decoded; zero ledger errors and zero negative balances.
+- Stage C behavior gate passed with MERGE exact 92.51%, conversion bits 92.49%, amount 89.72%, action type 99.92%, post-conversion merge 100%, inventory cosine 99.795%.
 
-## Boundary
+## Still blocked
 
-Inventory completeness is **not** claimed yet. Phase 1 must fetch the full lifetime of the 47 events, decode MERGE/CONVERSION/REDEEM, and reconstruct inventory at the ee9d stop without using future outcomes. Public order placement, cancel/replace and queue remain **DATA_BLOCKED**.
+Exact own-order placement, cancel/replace, partial maker priority, queue position
+and private fee receipts are **DATA_BLOCKED**. No PnL has been used.
+
+## Exact next experiment
+
+Run the selected target-owned taker execution gate on ee9d with decision-time
+public L2 availability, explicit latency, tick, slippage, shared-depth and fee
+rules. Keep maker results descriptive only.
 
 ## Evidence
 
-`data/research/target_behavior_replication_2026-11-04/continuous/target_action_confirmation_20261125T033602Z/runs/phase0_overlap_20261125T033602Z/PHASE0_RESULT.json` and `data/research/target_behavior_replication_2026-11-04/continuous/target_action_confirmation_20261125T033602Z/runs/phase0_overlap_20261125T033602Z/PHASE0_INDEPENDENT_AUDIT.json`.
+`runs/phase1_event_lifetime_20261125T040810Z/PHASE1_RESULT.json` and
+`runs/phase1_event_lifetime_20261125T040810Z/PHASE1_INDEPENDENT_AUDIT.json`.

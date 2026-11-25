@@ -68,3 +68,15 @@ negative and unresolved economics keep PnL **PNL_PENDING** and production
 - Production: **NO-GO**; no order was signed or submitted.
 
 Evidence: `data/research/target_behavior_replication_2026-11-04/continuous/target_action_confirmation_20261125T033602Z/runs/phase0_overlap_20261125T033602Z/PHASE0_RESULT.json` and `data/research/target_behavior_replication_2026-11-04/continuous/target_action_confirmation_20261125T033602Z/runs/phase0_overlap_20261125T033602Z/PHASE0_INDEPENDENT_AUDIT.json`.
+
+## Target action confirmation — Phase 1 behavior gate PASSED
+
+- Population: **47/47** ee9d-eligible events are inventory-complete from before Gamma event creation through the ee9d stop.
+- Activity: **4,587** scoped rows; **3,399** TRADEs, **935** MERGEs, **253** CONVERSIONs; **253/253** conversions decoded.
+- Ordering: **4,125/4,125** activity transactions have public-chain positions; zero ambiguous same-transaction inventory groups.
+- Ledger: zero errors, zero negative balances. Stop inventory is **16,521.050844 YES** and **1,145.928204 NO** shares; all 47 events are net YES.
+- Frozen Stage C: MERGE exact **92.51%**, conversion bits **92.49%**, amount **89.72%**, endogenous type **99.92%**, post-conversion selected merge **100%**, inventory-path cosine **99.795%**.
+- Independent audit: **PASS**, zero failed checks.
+- Boundary: conditional inventory behavior only. Exact own-order placement, cancel/replace, queue priority and private fees remain **DATA_BLOCKED**; production remains **NO-GO**.
+- Evidence: `continuous/target_action_confirmation_20261125T033602Z/runs/phase1_event_lifetime_20261125T040810Z/PHASE1_RESULT.json` and `PHASE1_INDEPENDENT_AUDIT.json`.
+

@@ -1,0 +1,15 @@
+{
+  "completeConversionEvents": 47,
+  "completeInventoryEvents": 47,
+  "conversion_audit": {
+    "complete": true,
+    "decoded": 253,
+    "invalid_tx": [],
+    "missing_tx": [],
+    "rows": 253
+  },
+  "errors": 0,
+  "events": 47,
+  "scope_failed": [],
+  "status": "PASS"
+}

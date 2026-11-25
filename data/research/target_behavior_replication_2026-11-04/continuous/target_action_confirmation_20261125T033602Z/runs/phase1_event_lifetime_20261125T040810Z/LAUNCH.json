@@ -1,0 +1,11 @@
+{
+  "command": "python3 FETCH_METADATA.py",
+  "git_commit": "4554c5161bd2ea3829802cd2156822a0b13e97a2",
+  "live_account_orders_signed": 0,
+  "orders_submitted": 0,
+  "prereg_sha256": "406cd824d48bd6446bd732b5268076ebe4580d64f1a99126c6de2f18e8b47903",
+  "production": "NO-GO",
+  "run_id": "phase1_event_lifetime_20261125T040810Z",
+  "schema": "target_research_launch_v1",
+  "started_utc": "2026-11-25T04:17:57Z"
+}

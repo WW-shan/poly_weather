@@ -1,0 +1,7 @@
+{
+  "attempt": 1,
+  "classification": "INFRASTRUCTURE_STARTUP_FAILURE",
+  "behavior_result_produced": false,
+  "cause": "The launcher used run-relative argument paths after changing into the run directory, so the ledger path did not resolve.",
+  "retry": "rerun the same frozen protocol from the repository root with absolute paths"
+}

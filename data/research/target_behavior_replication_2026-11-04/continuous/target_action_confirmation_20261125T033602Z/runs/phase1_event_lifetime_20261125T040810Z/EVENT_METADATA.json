@@ -1,0 +1,4185 @@
+{
+  "highest-temperature-in-amsterdam-on-november-25-2026": {
+    "createdAt": "2026-11-23T05:13:14.593377Z",
+    "created_ts": 1795410794,
+    "creationDate": "2026-11-23T05:15:24.28445Z",
+    "endDate": "2026-11-25T12:00:00Z",
+    "markets": [
+      {
+        "conditionId": "0x80874179323f5f135c4ae90db609e18781e1e0744059a0a155623f1cb9b64496",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 0,
+        "startDate": "2026-11-23T05:13:38Z",
+        "title": "-3\u00b0C or below"
+      },
+      {
+        "conditionId": "0xc2573447259f37154b2bc62b6f0013b4eb6791237c4ed382a44bac35c1d5ca78",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 1,
+        "startDate": "2026-11-23T05:13:38Z",
+        "title": "-2\u00b0C"
+      },
+      {
+        "conditionId": "0xa17655cad172a0388b55c4b7a31af0b014268ca14ff3168765265ca44a0d143c",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 2,
+        "startDate": "2026-11-23T05:13:38Z",
+        "title": "-1\u00b0C"
+      },
+      {
+        "conditionId": "0x4a9a017c1223fedf7cd237297bd08ada55801879eeaa13a6877f90968063922b",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 3,
+        "startDate": "2026-11-23T05:13:38Z",
+        "title": "0\u00b0C"
+      },
+      {
+        "conditionId": "0xba969ef739b0f992ccd21e138b52f7612eb32a44e5dc68cf8047521c8acb1c86",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 4,
+        "startDate": "2026-11-23T05:13:38Z",
+        "title": "1\u00b0C"
+      },
+      {
+        "conditionId": "0x5de9bec27946730ffb277b76a47b416fb6b3312de3e18938604a5e03d569db93",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 5,
+        "startDate": "2026-11-23T05:13:38Z",
+        "title": "2\u00b0C"
+      },
+      {
+        "conditionId": "0x0d9db1c4d373dbe82753cebabbf7d80745b4117e3595e57b5c416d9196cc2a14",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 6,
+        "startDate": "2026-11-23T05:13:38Z",
+        "title": "3\u00b0C"
+      },
+      {
+        "conditionId": "0xc79ba89391d09c6e8dd07f55e73d63b2b881adfb2618f74ac52a87bad75f3506",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 7,
+        "startDate": "2026-11-23T05:13:38Z",
+        "title": "4\u00b0C"
+      },
+      {
+        "conditionId": "0x14aec0d388841c8de97239d03ac5dcfc7d02379f57da03fd4a30d580fa0bb350",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 8,
+        "startDate": "2026-11-23T05:13:38Z",
+        "title": "5\u00b0C"
+      },
+      {
+        "conditionId": "0x13997b3e4f35ba5e1b3b4dabd7e76c6b74d35f1f297064a3bc718a824fee4aa7",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 9,
+        "startDate": "2026-11-23T05:13:38Z",
+        "title": "6\u00b0C"
+      },
+      {
+        "conditionId": "0xdbae54813ea903b5253ec0763307ee0164028ac658c028dd454a667dffa155e7",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 10,
+        "startDate": "2026-11-23T05:13:38Z",
+        "title": "7\u00b0C or higher"
+      }
+    ],
+    "negRiskMarketID": "0xcb51032526046c38a6acb935ca0ce03bc9b4a29408986f9ac6936d4d4099c900",
+    "slug": "highest-temperature-in-amsterdam-on-november-25-2026",
+    "startDate": "2026-11-23T05:13:38Z",
+    "title": "Highest temperature in Amsterdam on November 25?"
+  },
+  "highest-temperature-in-ankara-on-november-25-2026": {
+    "createdAt": "2026-11-23T05:11:16.500225Z",
+    "created_ts": 1795410676,
+    "creationDate": "2026-11-23T05:13:23.540863Z",
+    "endDate": "2026-11-25T12:00:00Z",
+    "markets": [
+      {
+        "conditionId": "0xde923436a4627680c2efa8ceeca7cd1d01ab89c569bde7b28e49344685697795",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 0,
+        "startDate": "2026-11-23T05:11:38Z",
+        "title": "0\u00b0C or below"
+      },
+      {
+        "conditionId": "0xd2948470955eea805a8d3bb0fba14df40e14b1b3dff9e2baf962721bbf43d36c",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 1,
+        "startDate": "2026-11-23T05:11:38Z",
+        "title": "1\u00b0C"
+      },
+      {
+        "conditionId": "0x8c7a6cebd37a66249befbf3a1d8f1edda0cc0089e8c5b97112faa14eb9143dd2",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 2,
+        "startDate": "2026-11-23T05:11:38Z",
+        "title": "2\u00b0C"
+      },
+      {
+        "conditionId": "0x08e77784a7c2a7c826f7b1edd41cc0ef9fd0ed995ccb3ff600296eec65fbaefe",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 3,
+        "startDate": "2026-11-23T05:11:38Z",
+        "title": "3\u00b0C"
+      },
+      {
+        "conditionId": "0x2752a4756f157d8fbcf6753668f09f4a1929a7e9c4422fca9d42293a29006bb9",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 4,
+        "startDate": "2026-11-23T05:11:38Z",
+        "title": "4\u00b0C"
+      },
+      {
+        "conditionId": "0x15e9cb075a7707141eef0fbd2b8fe41e80ddb0db5640395b0005418a81b3dad5",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 5,
+        "startDate": "2026-11-23T05:11:38Z",
+        "title": "5\u00b0C"
+      },
+      {
+        "conditionId": "0xf4a67d603f41bf41ac986cd75510c25636c1c85435d983feaf0106e0aaab8ec3",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 6,
+        "startDate": "2026-11-23T05:11:38Z",
+        "title": "6\u00b0C"
+      },
+      {
+        "conditionId": "0x2b654b1c85618767e8f1a04ff98459129c101f7d7b67ff6ad77f69bf750a8d05",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 7,
+        "startDate": "2026-11-23T05:11:38Z",
+        "title": "7\u00b0C"
+      },
+      {
+        "conditionId": "0x605882989f843fef28106ef6e1d6c55ed0d57269c5d76110ab02a925f8a19a31",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 8,
+        "startDate": "2026-11-23T05:11:38Z",
+        "title": "8\u00b0C"
+      },
+      {
+        "conditionId": "0xc049c9b4ddfa2f53ea0d13899a408b69ff22a4361718b6cdc7cb6e499c196f9e",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 9,
+        "startDate": "2026-11-23T05:11:38Z",
+        "title": "9\u00b0C"
+      },
+      {
+        "conditionId": "0xe8e567da1b27cc82dbe58fa9b7374441d64e95af129ded5b5d6b64de04b884fa",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 10,
+        "startDate": "2026-11-23T05:11:38Z",
+        "title": "10\u00b0C or higher"
+      }
+    ],
+    "negRiskMarketID": "0xe5f1c9eb5856676a2e31a8a0a2a7621f361c1bcb068ea292325dda607bf13100",
+    "slug": "highest-temperature-in-ankara-on-november-25-2026",
+    "startDate": "2026-11-23T05:11:38Z",
+    "title": "Highest temperature in Ankara on November 25?"
+  },
+  "highest-temperature-in-atlanta-on-november-25-2026": {
+    "createdAt": "2026-11-23T07:11:05.137655Z",
+    "created_ts": 1795417865,
+    "creationDate": "2026-11-23T07:13:24.724766Z",
+    "endDate": "2026-11-25T12:00:00Z",
+    "markets": [
+      {
+        "conditionId": "0x234dae4b99af42f603c5c4a2480ea6ca1613237ef23c29c6dcff4116748de1bc",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 0,
+        "startDate": "2026-11-23T07:11:25Z",
+        "title": "43\u00b0F or below"
+      },
+      {
+        "conditionId": "0x634a33ca6a1af0499696e33e66ee227fcadfbf4930d3ca241c257a6ab75df631",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 1,
+        "startDate": "2026-11-23T07:11:25Z",
+        "title": "44-45\u00b0F"
+      },
+      {
+        "conditionId": "0x300e36cfc47f8f8d5d52dfe58bd042a8ad3c60edd1fba8aabd08b976213b8aab",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 2,
+        "startDate": "2026-11-23T07:11:25Z",
+        "title": "46-47\u00b0F"
+      },
+      {
+        "conditionId": "0xdd17b66ad66b134b40181fb41ae059a9b1b497104aecf5d26c15cc92e4f75ce6",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 3,
+        "startDate": "2026-11-23T07:11:25Z",
+        "title": "48-49\u00b0F"
+      },
+      {
+        "conditionId": "0x213d9ff6e7e3cd964dc63c5d03482893c46855ca6a307d117eb90aa83a78460c",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 4,
+        "startDate": "2026-11-23T07:11:25Z",
+        "title": "50-51\u00b0F"
+      },
+      {
+        "conditionId": "0x77bf748ce87bdb0a567d9666a8848dcc3116bbd91fef3e666e054439edc449f2",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 5,
+        "startDate": "2026-11-23T07:11:25Z",
+        "title": "52-53\u00b0F"
+      },
+      {
+        "conditionId": "0x03e08bfd301abd769bf96eb51e44d63b270eeb242a85c0563fdecfc9e26ca835",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 6,
+        "startDate": "2026-11-23T07:11:25Z",
+        "title": "54-55\u00b0F"
+      },
+      {
+        "conditionId": "0x244062a72027ec040a86ba23958f0c0c115b1d9a9e296aeaa31d07fccacf2429",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 7,
+        "startDate": "2026-11-23T07:11:25Z",
+        "title": "56-57\u00b0F"
+      },
+      {
+        "conditionId": "0x4f64327f5f07e6b48559b5c6a89752f9a27b570870bd8d47e3bd6584a58780b4",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 8,
+        "startDate": "2026-11-23T07:11:25Z",
+        "title": "58-59\u00b0F"
+      },
+      {
+        "conditionId": "0x4689b51520c9d5e8f5c204cec77b3e159e8fbdbabf6a5358ad3095544ec18d9a",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 9,
+        "startDate": "2026-11-23T07:11:25Z",
+        "title": "60-61\u00b0F"
+      },
+      {
+        "conditionId": "0x3e3c65b1cbc3518d9dc53953f84a3e3935a5c00b836cef20c26088c5263b79f7",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 10,
+        "startDate": "2026-11-23T07:11:25Z",
+        "title": "62\u00b0F or higher"
+      }
+    ],
+    "negRiskMarketID": "0xcf4ad174a128b3f608377c15115cb19d3ec6f0487aa955e68fdbde42084d6200",
+    "slug": "highest-temperature-in-atlanta-on-november-25-2026",
+    "startDate": "2026-11-23T07:11:25Z",
+    "title": "Highest temperature in Atlanta on November 25?"
+  },
+  "highest-temperature-in-beijing-on-november-25-2026": {
+    "createdAt": "2026-11-23T05:12:30.776451Z",
+    "created_ts": 1795410750,
+    "creationDate": "2026-11-23T05:13:23.540949Z",
+    "endDate": "2026-11-25T12:00:00Z",
+    "markets": [
+      {
+        "conditionId": "0x9aa0f8fd80075c797fff5467110b5c2e52761d3abafcb28040f6bce2193092fe",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 0,
+        "startDate": "2026-11-23T05:12:51Z",
+        "title": "3\u00b0C or below"
+      },
+      {
+        "conditionId": "0x9dc80f8f3846a653fc936f75af22dbc3c1ed5cd7b909eaa0ca95c5f3d732524c",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 1,
+        "startDate": "2026-11-23T05:12:51Z",
+        "title": "4\u00b0C"
+      },
+      {
+        "conditionId": "0x7682d73bbd9e393d5a4ea4fc7b061a19305f09e45555c1c289af2047256e8fa7",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 2,
+        "startDate": "2026-11-23T05:12:51Z",
+        "title": "5\u00b0C"
+      },
+      {
+        "conditionId": "0x8a584b7e02a8452062d9cfe71d3cddb245bc87f63f29ebfea36877f01ebf6c7a",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 3,
+        "startDate": "2026-11-23T05:12:51Z",
+        "title": "6\u00b0C"
+      },
+      {
+        "conditionId": "0xb94e65329f14924573d3ada6be2ed75c75d4d2901908e270435b7b75bea57406",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 4,
+        "startDate": "2026-11-23T05:12:51Z",
+        "title": "7\u00b0C"
+      },
+      {
+        "conditionId": "0xea6fa97365bb514a36e16ff181c11d99d6c21d7b796b8f7aa7df9bca915c9833",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 5,
+        "startDate": "2026-11-23T05:12:51Z",
+        "title": "8\u00b0C"
+      },
+      {
+        "conditionId": "0xeeff41decec3fa8906f7763d6231aaa322f069164ea460a3d128b9179d58d1fa",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 6,
+        "startDate": "2026-11-23T05:12:51Z",
+        "title": "9\u00b0C"
+      },
+      {
+        "conditionId": "0xebb9d109112caafdf5a9c36f025b116ead1898d244c77e8c1290fe75c2ce28d8",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 7,
+        "startDate": "2026-11-23T05:12:51Z",
+        "title": "10\u00b0C"
+      },
+      {
+        "conditionId": "0x47763f46e22ff4580a5522442c7459eae56319724f71057705361088f79346f6",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 8,
+        "startDate": "2026-11-23T05:12:51Z",
+        "title": "11\u00b0C"
+      },
+      {
+        "conditionId": "0x9f4978af0146edb220f645e57efebd61ebfa98da38058d077d299af73fb852cb",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 9,
+        "startDate": "2026-11-23T05:12:51Z",
+        "title": "12\u00b0C"
+      },
+      {
+        "conditionId": "0x030968aeab2ea6093a4caada736a39656dd781fac54a6d3888857e942fcd714a",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 10,
+        "startDate": "2026-11-23T05:12:51Z",
+        "title": "13\u00b0C or higher"
+      }
+    ],
+    "negRiskMarketID": "0x9f03b4d46e62d209600038618b89c1d3d0523a7745ad76dc31600bd5d6583100",
+    "slug": "highest-temperature-in-beijing-on-november-25-2026",
+    "startDate": "2026-11-23T05:12:51Z",
+    "title": "Highest temperature in Beijing on November 25?"
+  },
+  "highest-temperature-in-busan-on-november-25-2026": {
+    "createdAt": "2026-11-23T05:13:09.094963Z",
+    "created_ts": 1795410789,
+    "creationDate": "2026-11-23T05:15:24.324433Z",
+    "endDate": "2026-11-25T12:00:00Z",
+    "markets": [
+      {
+        "conditionId": "0x6f994a44acd9dbba6013f46a93ee3db86eb4a60569ac9dce6918868200f64961",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 0,
+        "startDate": "2026-11-23T05:13:34Z",
+        "title": "4\u00b0C or below"
+      },
+      {
+        "conditionId": "0x449703ff5470dc9dffa6f81600732a68b94cf7754accda561ac01b6114d7b2c7",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 1,
+        "startDate": "2026-11-23T05:13:34Z",
+        "title": "5\u00b0C"
+      },
+      {
+        "conditionId": "0xa7e66d9bca25c487bcafdfe75e24664572f7c879c677ce9004cb4a9e27e497eb",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 2,
+        "startDate": "2026-11-23T05:13:34Z",
+        "title": "6\u00b0C"
+      },
+      {
+        "conditionId": "0x08e6372592daf767558587f4c3772784faa4882e4ccc45f5bc7b0c9ad1b1ef28",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 3,
+        "startDate": "2026-11-23T05:13:34Z",
+        "title": "7\u00b0C"
+      },
+      {
+        "conditionId": "0x6a666e747568b44f5c8cabbf684db6ddb6b257a7d8e8de5f8b4acb283445070d",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 4,
+        "startDate": "2026-11-23T05:13:34Z",
+        "title": "8\u00b0C"
+      },
+      {
+        "conditionId": "0x861403b7ef34770c5414db2e82ba30f82f600acca683cc346955e04593a400d4",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 5,
+        "startDate": "2026-11-23T05:13:34Z",
+        "title": "9\u00b0C"
+      },
+      {
+        "conditionId": "0x3b9da988e4a8b689f7d8ca1e499dd958a80e26f71666694cd16c677a5b4d15d4",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 6,
+        "startDate": "2026-11-23T05:13:34Z",
+        "title": "10\u00b0C"
+      },
+      {
+        "conditionId": "0xfa436f4db9897e7e44997ac18c44cd2d5a4fe77259f3c592bd515b69ef40799d",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 7,
+        "startDate": "2026-11-23T05:13:34Z",
+        "title": "11\u00b0C"
+      },
+      {
+        "conditionId": "0x521478fd16a90dd771dab3a8381c6039da338831691b33bc4f1a08b3ec1d4f54",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 8,
+        "startDate": "2026-11-23T05:13:34Z",
+        "title": "12\u00b0C"
+      },
+      {
+        "conditionId": "0x1a19e376ce42d164205ea01c7f47956c043ae3e60ec5bc5545969f250332f391",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 9,
+        "startDate": "2026-11-23T05:13:34Z",
+        "title": "13\u00b0C"
+      },
+      {
+        "conditionId": "0xa7b3464de56dba570714b34f8ff2c823141d4829345cf938efeb9568920746c5",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 10,
+        "startDate": "2026-11-23T05:13:34Z",
+        "title": "14\u00b0C or higher"
+      }
+    ],
+    "negRiskMarketID": "0xa58aaf2552bdd1554542f7b30aba734bb1da43340339feb98b3476c8441acb00",
+    "slug": "highest-temperature-in-busan-on-november-25-2026",
+    "startDate": "2026-11-23T05:13:34Z",
+    "title": "Highest temperature in Busan on November 25?"
+  },
+  "highest-temperature-in-chengdu-on-november-25-2026": {
+    "createdAt": "2026-11-23T05:12:40.693568Z",
+    "created_ts": 1795410760,
+    "creationDate": "2026-11-23T05:15:24.324032Z",
+    "endDate": "2026-11-25T12:00:00Z",
+    "markets": [
+      {
+        "conditionId": "0x0a9344d12f2a52ef116ac249c9718dd761ca60feec742442ee956184489bb31e",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 0,
+        "startDate": "2026-11-23T05:13:02Z",
+        "title": "11\u00b0C or below"
+      },
+      {
+        "conditionId": "0x29f0c01fb53465b8ec6eeee31ec4c5de0632b30ba0b04d5bd79ead5c24992a04",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 1,
+        "startDate": "2026-11-23T05:13:02Z",
+        "title": "12\u00b0C"
+      },
+      {
+        "conditionId": "0xc3e8f8164f3424308dd1121a14100be39b03ded6d477e6444ab680471eb68dd8",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 2,
+        "startDate": "2026-11-23T05:13:02Z",
+        "title": "13\u00b0C"
+      },
+      {
+        "conditionId": "0xa77dffa1c641f57bcdfb2b79124ab223b0204e6d0cdc2607f8c2694039f00308",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 3,
+        "startDate": "2026-11-23T05:13:02Z",
+        "title": "14\u00b0C"
+      },
+      {
+        "conditionId": "0x49de3995cffc64e42418078d0994a5f8bbd20f2e4ae4eefabd3a34e55373132a",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 4,
+        "startDate": "2026-11-23T05:13:02Z",
+        "title": "15\u00b0C"
+      },
+      {
+        "conditionId": "0x96a161d81c46a96e34244c2ac6c9f722697f3dc8433dad47b2527468c4d1baec",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 5,
+        "startDate": "2026-11-23T05:13:02Z",
+        "title": "16\u00b0C"
+      },
+      {
+        "conditionId": "0x93c14ceda76bc2060df6edd8027a453d53c179733f897d201b628e7b42d70c7d",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 6,
+        "startDate": "2026-11-23T05:13:02Z",
+        "title": "17\u00b0C"
+      },
+      {
+        "conditionId": "0x9c0fd67bdfef88fdf5c513026f98ec27fe92949cd792075e9e536edd00b4e921",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 7,
+        "startDate": "2026-11-23T05:13:02Z",
+        "title": "18\u00b0C"
+      },
+      {
+        "conditionId": "0x77ebc01886d7540b059fea10aaf4e6e1fea4b32477590ac1e1e311232e825ed6",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 8,
+        "startDate": "2026-11-23T05:13:02Z",
+        "title": "19\u00b0C"
+      },
+      {
+        "conditionId": "0xb0571d9aca5ef942e600ba72f0cbfefb82159cb4c207dc5658d6c303dd400763",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 9,
+        "startDate": "2026-11-23T05:13:02Z",
+        "title": "20\u00b0C"
+      },
+      {
+        "conditionId": "0x0f336383ce10f46d5ea5ef57962bf250dca92ee4fe338986af577124d83daff2",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 10,
+        "startDate": "2026-11-23T05:13:02Z",
+        "title": "21\u00b0C or higher"
+      }
+    ],
+    "negRiskMarketID": "0xf5403593933ab3e0b08cf8862451677fb42694e675973f1a5b3877b99a941900",
+    "slug": "highest-temperature-in-chengdu-on-november-25-2026",
+    "startDate": "2026-11-23T05:13:02Z",
+    "title": "Highest temperature in Chengdu on November 25?"
+  },
+  "highest-temperature-in-chicago-on-november-25-2026": {
+    "createdAt": "2026-11-23T07:11:15.035108Z",
+    "created_ts": 1795417875,
+    "creationDate": "2026-11-23T07:13:24.724776Z",
+    "endDate": "2026-11-25T12:00:00Z",
+    "markets": [
+      {
+        "conditionId": "0xd7ab5991dd51db1b52acb9ac404b9061bb5f06aad3cc83d0082f5a196865c306",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 0,
+        "startDate": "2026-11-23T07:11:37Z",
+        "title": "33\u00b0F or below"
+      },
+      {
+        "conditionId": "0x79f8df9e425a821d0d36aa53621d6e00042a7160686e913b04757874fb6a9c66",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 1,
+        "startDate": "2026-11-23T07:11:37Z",
+        "title": "34-35\u00b0F"
+      },
+      {
+        "conditionId": "0x8afe514348519aee0c350ecb385d87f0ac8274c9fc1b8e10bfd546f61edbfaa3",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 2,
+        "startDate": "2026-11-23T07:11:37Z",
+        "title": "36-37\u00b0F"
+      },
+      {
+        "conditionId": "0x9b095fc0a9bedfb8897359915da5398a12bde4ca73e9857651f87b25279015e4",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 3,
+        "startDate": "2026-11-23T07:11:37Z",
+        "title": "38-39\u00b0F"
+      },
+      {
+        "conditionId": "0x8827faa38603a71f49f53bd55e63235a7d4792d29ef22628a3868fec15b05f23",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 4,
+        "startDate": "2026-11-23T07:11:37Z",
+        "title": "40-41\u00b0F"
+      },
+      {
+        "conditionId": "0x98cbbc0dbf7009a60d66ec847fed1b0b8e858ca8b42697b045a2a65aa9a4a9b0",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 5,
+        "startDate": "2026-11-23T07:11:37Z",
+        "title": "42-43\u00b0F"
+      },
+      {
+        "conditionId": "0x83465b548cc06a58adb76e368246ed17fd10b0799b7318d6eeda89cf84b8ed40",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 6,
+        "startDate": "2026-11-23T07:11:37Z",
+        "title": "44-45\u00b0F"
+      },
+      {
+        "conditionId": "0xf309ef3fe0f8585defcbc6ff9d19ba9db265a2968e6bb5b31650a08a56a19f23",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 7,
+        "startDate": "2026-11-23T07:11:37Z",
+        "title": "46-47\u00b0F"
+      },
+      {
+        "conditionId": "0x129047904b2eda443a6ed47c4a16b5dfd4c222b7d11aff4c95ef70e1c229ca5b",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 8,
+        "startDate": "2026-11-23T07:11:37Z",
+        "title": "48-49\u00b0F"
+      },
+      {
+        "conditionId": "0x85a641db262bcae73d6bffb25914274e452a303ce61039540473c6844ff2ff44",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 9,
+        "startDate": "2026-11-23T07:11:37Z",
+        "title": "50-51\u00b0F"
+      },
+      {
+        "conditionId": "0x7274c4b0362976ec74f62cf0c33c997b759816ab7b5face4cc72cd4ffbd98135",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 10,
+        "startDate": "2026-11-23T07:11:37Z",
+        "title": "52\u00b0F or higher"
+      }
+    ],
+    "negRiskMarketID": "0x85bdf3312bdd3c25af2a09fd0f217b9bebff22c806ac887458be1db8a27fc600",
+    "slug": "highest-temperature-in-chicago-on-november-25-2026",
+    "startDate": "2026-11-23T07:11:37Z",
+    "title": "Highest temperature in Chicago on November 25?"
+  },
+  "highest-temperature-in-chongqing-on-november-25-2026": {
+    "createdAt": "2026-11-23T05:12:25.733914Z",
+    "created_ts": 1795410745,
+    "creationDate": "2026-11-23T05:13:23.540978Z",
+    "endDate": "2026-11-25T12:00:00Z",
+    "markets": [
+      {
+        "conditionId": "0xb1649fe00d28c66f6e621d95c8ed6a08ae2590a2985d85b6d12e8aede0d7bca3",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 0,
+        "startDate": "2026-11-23T05:12:46Z",
+        "title": "11\u00b0C or below"
+      },
+      {
+        "conditionId": "0x125273a38f7b0cb14b33ffd3bcc85a90019a77aa26fb2eabd5e5f2565f0ec040",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 1,
+        "startDate": "2026-11-23T05:12:46Z",
+        "title": "12\u00b0C"
+      },
+      {
+        "conditionId": "0xc374576bfe0126533a457d935a7f9479d2dc5b0b222952956bdb392f29e3c563",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 2,
+        "startDate": "2026-11-23T05:12:46Z",
+        "title": "13\u00b0C"
+      },
+      {
+        "conditionId": "0xca56932bfbf319c14fae1096615f6f686be50c96a1bc77e01d512e1996e93d60",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 3,
+        "startDate": "2026-11-23T05:12:46Z",
+        "title": "14\u00b0C"
+      },
+      {
+        "conditionId": "0x74a16cc593084c61f4f1f910157f309d2a545d0c5e9ef27c3ff70b0d24f5aba3",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 4,
+        "startDate": "2026-11-23T05:12:46Z",
+        "title": "15\u00b0C"
+      },
+      {
+        "conditionId": "0x33cfef88b07d033cc792c488affc18cc1a1eb329fb683e48303e1f43cb1b1af7",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 5,
+        "startDate": "2026-11-23T05:12:46Z",
+        "title": "16\u00b0C"
+      },
+      {
+        "conditionId": "0xace3ba54bf04f69b91e8d1dc3b7407ececceae56917d1e5213043ea11a41d7cd",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 6,
+        "startDate": "2026-11-23T05:12:46Z",
+        "title": "17\u00b0C"
+      },
+      {
+        "conditionId": "0xacdd88a20bc14808d0cec52229a7c2ea744cfa479b90cf3ca0f2ac6095270539",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 7,
+        "startDate": "2026-11-23T05:12:46Z",
+        "title": "18\u00b0C"
+      },
+      {
+        "conditionId": "0xc07b97fe9ed50ebc224a1aa50f645a4a3bf9e9121eb70a230aeaf6c38f43bf0f",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 8,
+        "startDate": "2026-11-23T05:12:46Z",
+        "title": "19\u00b0C"
+      },
+      {
+        "conditionId": "0x9653989bebdf2ad2cc2497dcca036f0967d65747f95ea4649d0fed6214ead878",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 9,
+        "startDate": "2026-11-23T05:12:46Z",
+        "title": "20\u00b0C"
+      },
+      {
+        "conditionId": "0xb6ddd83b3c707572640b451e3ade36d858038ea5f89da82c5b0c9c26135b9797",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 10,
+        "startDate": "2026-11-23T05:12:46Z",
+        "title": "21\u00b0C or higher"
+      }
+    ],
+    "negRiskMarketID": "0x4685429a63b819cdfa72f62bc711df23854bf638d44b7bc488fceea15cc19600",
+    "slug": "highest-temperature-in-chongqing-on-november-25-2026",
+    "startDate": "2026-11-23T05:12:46Z",
+    "title": "Highest temperature in Chongqing on November 25?"
+  },
+  "highest-temperature-in-dallas-on-november-25-2026": {
+    "createdAt": "2026-11-23T07:11:00.151096Z",
+    "created_ts": 1795417860,
+    "creationDate": "2026-11-23T07:13:24.724743Z",
+    "endDate": "2026-11-25T12:00:00Z",
+    "markets": [
+      {
+        "conditionId": "0x5b14b5d2353522051892e9307f8dafb2ade1f4bf8179b9ecec332850a55b35e7",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 0,
+        "startDate": "2026-11-23T07:11:20Z",
+        "title": "45\u00b0F or below"
+      },
+      {
+        "conditionId": "0xb62154b61c4886f3459eec1637587048bda15678b973ebef3a4649df25822f1c",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 1,
+        "startDate": "2026-11-23T07:11:20Z",
+        "title": "46-47\u00b0F"
+      },
+      {
+        "conditionId": "0x042aa0cee15983b84b91cd05dc82d4b7a0dc09eb181204141252cb47309d87d0",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 2,
+        "startDate": "2026-11-23T07:11:20Z",
+        "title": "48-49\u00b0F"
+      },
+      {
+        "conditionId": "0x67146eb20ccac9f3d7c8092d012488e9684e27b1a485b2cd420cbdcb7ff75f38",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 3,
+        "startDate": "2026-11-23T07:11:20Z",
+        "title": "50-51\u00b0F"
+      },
+      {
+        "conditionId": "0xaa817279352b34e4eac84db654d0177eb9168ea0f8da8921a83c159944d70a5b",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 4,
+        "startDate": "2026-11-23T07:11:20Z",
+        "title": "52-53\u00b0F"
+      },
+      {
+        "conditionId": "0x1273a6b08af831eab180b234906187b79a215e63afdf2c88d72a208b8cded9ca",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 5,
+        "startDate": "2026-11-23T07:11:20Z",
+        "title": "54-55\u00b0F"
+      },
+      {
+        "conditionId": "0x5a1daf366ef9ca87672f1a441b2fc34da56cea36ed1abc686f8d58897313c355",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 6,
+        "startDate": "2026-11-23T07:11:20Z",
+        "title": "56-57\u00b0F"
+      },
+      {
+        "conditionId": "0x77480ba53ab25cd35db37600396b25e05e21d2d49d5d8e36a046fffe25e8de53",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 7,
+        "startDate": "2026-11-23T07:11:20Z",
+        "title": "58-59\u00b0F"
+      },
+      {
+        "conditionId": "0x730e12af299eff3ecf70fc0e79be4db5ba591b4141dd7b1a72ddefc4e4498815",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 8,
+        "startDate": "2026-11-23T07:11:20Z",
+        "title": "60-61\u00b0F"
+      },
+      {
+        "conditionId": "0x8f5ac6baca9aa0a0ad0b4511d6e4a22586e910ee335bd0545781bb6394784a57",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 9,
+        "startDate": "2026-11-23T07:11:20Z",
+        "title": "62-63\u00b0F"
+      },
+      {
+        "conditionId": "0xe737be6a9a3793d137da9a11c236a06bb00f051dee6d53bdd699c3772478c4ff",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 10,
+        "startDate": "2026-11-23T07:11:20Z",
+        "title": "64\u00b0F or higher"
+      }
+    ],
+    "negRiskMarketID": "0x506ebcf2f1e357cebc2ba8dee1450e0d85e04ab02dfafee1318070d831002000",
+    "slug": "highest-temperature-in-dallas-on-november-25-2026",
+    "startDate": "2026-11-23T07:11:20Z",
+    "title": "Highest temperature in Dallas on November 25?"
+  },
+  "highest-temperature-in-dallas-on-november-26-2026": {
+    "createdAt": "2026-11-24T06:56:00.063578Z",
+    "created_ts": 1795503360,
+    "creationDate": "2026-11-24T06:57:23.65242Z",
+    "endDate": "2026-11-26T12:00:00Z",
+    "markets": [
+      {
+        "conditionId": "0x5b354e4074a8a1b57e01be0c4a351fc8adc4489fa6b72ef132fe7a09451d958e",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 0,
+        "startDate": "2026-11-24T06:56:17Z",
+        "title": "47\u00b0F or below"
+      },
+      {
+        "conditionId": "0x0a9c5c8405d281926470b278e479bd2e132cf2ad23359a89a628c612fc07c1d2",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 1,
+        "startDate": "2026-11-24T06:56:17Z",
+        "title": "48-49\u00b0F"
+      },
+      {
+        "conditionId": "0xb8dff6bfdd705a47b264abf6cb6710a7fcfa2366c433a4b0c92e57af93d66ef1",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 2,
+        "startDate": "2026-11-24T06:56:17Z",
+        "title": "50-51\u00b0F"
+      },
+      {
+        "conditionId": "0x829b9a54f62d049ebba4b579e51e3acf15bf715b9c2e2bf2ab7ea7fb5dc1c28b",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 3,
+        "startDate": "2026-11-24T06:56:17Z",
+        "title": "52-53\u00b0F"
+      },
+      {
+        "conditionId": "0x06a2c2053ab67e5638ba71ce87d148df59831d5baeb7d5e5294f503835d1324b",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 4,
+        "startDate": "2026-11-24T06:56:17Z",
+        "title": "54-55\u00b0F"
+      },
+      {
+        "conditionId": "0x8d5bb266f072248beeac7443f0b074fc05ab1f2d2c01e1a1247b4c42b22c2b5b",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 5,
+        "startDate": "2026-11-24T06:56:17Z",
+        "title": "56-57\u00b0F"
+      },
+      {
+        "conditionId": "0xd39860caea469b3f82a865f5dbe4ffda6af20993621a647747a4d672114e23d3",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 6,
+        "startDate": "2026-11-24T06:56:17Z",
+        "title": "58-59\u00b0F"
+      },
+      {
+        "conditionId": "0x63248d35f404121d938f4fd608e17da56c97ac7001cbd63bd3ee9c9176f3f69a",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 7,
+        "startDate": "2026-11-24T06:56:17Z",
+        "title": "60-61\u00b0F"
+      },
+      {
+        "conditionId": "0xe42347f92caeae015ff136d222c099ee3af90b3cd661237caffe7e412d103b27",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 8,
+        "startDate": "2026-11-24T06:56:17Z",
+        "title": "62-63\u00b0F"
+      },
+      {
+        "conditionId": "0x9cdbae880ea3c0eb602e1f955725987d823a28ee20e513110e5ff37bcd929c12",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 9,
+        "startDate": "2026-11-24T06:56:17Z",
+        "title": "64-65\u00b0F"
+      },
+      {
+        "conditionId": "0x516fd1ce0d7b8533994c247e26fa0b4338fcaa91db1e54d3923476b7b6fb0d5d",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 10,
+        "startDate": "2026-11-24T06:56:17Z",
+        "title": "66\u00b0F or higher"
+      }
+    ],
+    "negRiskMarketID": "0x82af85acd08d4e4adf1e75f16ec03990f336eac900d6b12eef9b6a46e1bbf800",
+    "slug": "highest-temperature-in-dallas-on-november-26-2026",
+    "startDate": "2026-11-24T06:56:17Z",
+    "title": "Highest temperature in Dallas on November 26?"
+  },
+  "highest-temperature-in-denver-on-november-25-2026": {
+    "createdAt": "2026-11-23T09:56:42.199736Z",
+    "created_ts": 1795427802,
+    "creationDate": "2026-11-23T09:59:23.523103Z",
+    "endDate": "2026-11-25T12:00:00Z",
+    "markets": [
+      {
+        "conditionId": "0x4b87e92be405d45bf6396ae1f20a1b827a7e756edcea890ba63809bb359ffb19",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 0,
+        "startDate": "2026-11-23T09:57:02Z",
+        "title": "43\u00b0F or below"
+      },
+      {
+        "conditionId": "0x1b07181a46ec0c4fe4c908021677e8fbde5c407f60ff0e476f692286b4cd07e9",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 1,
+        "startDate": "2026-11-23T09:57:02Z",
+        "title": "44-45\u00b0F"
+      },
+      {
+        "conditionId": "0x4b6a38b645fdae0a70cb53712f2634832fc82c8dd205f8e07e70d4eaef8218de",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 2,
+        "startDate": "2026-11-23T09:57:02Z",
+        "title": "46-47\u00b0F"
+      },
+      {
+        "conditionId": "0x421906db3e8ad6517c7a80ce37737d1d57e4fa0b74abfddbf127dcc292cd3ed0",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 3,
+        "startDate": "2026-11-23T09:57:02Z",
+        "title": "48-49\u00b0F"
+      },
+      {
+        "conditionId": "0xe712eaa6cdd6552a36346e7f7331eccd017d09b3dd029e83aea2df5fb83b113b",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 4,
+        "startDate": "2026-11-23T09:57:02Z",
+        "title": "50-51\u00b0F"
+      },
+      {
+        "conditionId": "0x3ada14cc5f9ed901c7bea13b8c847e43f94616587bb95a9823aa93719430b0e9",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 5,
+        "startDate": "2026-11-23T09:57:02Z",
+        "title": "52-53\u00b0F"
+      },
+      {
+        "conditionId": "0x18324a4386c61e3081a061f71d416bb7446131a74c9daf067178c6e06e4af084",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 6,
+        "startDate": "2026-11-23T09:57:02Z",
+        "title": "54-55\u00b0F"
+      },
+      {
+        "conditionId": "0xda737b549c8dce85da0c3abb44985c0b67d380ca0fcf0731b806cae395187a79",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 7,
+        "startDate": "2026-11-23T09:57:02Z",
+        "title": "56-57\u00b0F"
+      },
+      {
+        "conditionId": "0x31dd2608534ec02d0bcf7f5999eafce268d7705fc8945e1d7438c45225eaac7a",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 8,
+        "startDate": "2026-11-23T09:57:02Z",
+        "title": "58-59\u00b0F"
+      },
+      {
+        "conditionId": "0xfc18f279ad7b661178db015f981ddfa6741384087b4e5eb7e0ac91a5151c17bf",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 9,
+        "startDate": "2026-11-23T09:57:02Z",
+        "title": "60-61\u00b0F"
+      },
+      {
+        "conditionId": "0xe0b74570b062c7e315ee8dfb82956c5469252873d1662ddef84c8a7c6d1a2c29",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 10,
+        "startDate": "2026-11-23T09:57:02Z",
+        "title": "62\u00b0F or higher"
+      }
+    ],
+    "negRiskMarketID": "0x409af8271711686b71da73b5b89eddfffa103d3babd049e8269016d03c3dc400",
+    "slug": "highest-temperature-in-denver-on-november-25-2026",
+    "startDate": "2026-11-23T09:57:02Z",
+    "title": "Highest temperature in Denver on November 25?"
+  },
+  "highest-temperature-in-guangzhou-on-november-25-2026": {
+    "createdAt": "2026-11-23T05:13:45.019036Z",
+    "created_ts": 1795410825,
+    "creationDate": "2026-11-23T05:15:24.324298Z",
+    "endDate": "2026-11-25T12:00:00Z",
+    "markets": [
+      {
+        "conditionId": "0xd42acf53ffb3ab7b5d6d830e0ab81d466609a0f4c119aee0cbab8befd5dd76c6",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 0,
+        "startDate": "2026-11-23T05:14:04Z",
+        "title": "13\u00b0C or below"
+      },
+      {
+        "conditionId": "0xb4ccc4d507bc374e8d6644bea593b7cd0e157add422cffe42935c2fd353d5378",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 1,
+        "startDate": "2026-11-23T05:14:04Z",
+        "title": "14\u00b0C"
+      },
+      {
+        "conditionId": "0xb07c7ef9828d0321a5042df7e151691c125f888b9892ae2545f04c26e11e67de",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 2,
+        "startDate": "2026-11-23T05:14:04Z",
+        "title": "15\u00b0C"
+      },
+      {
+        "conditionId": "0x18f7aa3fb10c8da00f09ae5eae9ff78831b59e6dd9bd77cef5eab113e7f06154",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 3,
+        "startDate": "2026-11-23T05:14:04Z",
+        "title": "16\u00b0C"
+      },
+      {
+        "conditionId": "0xc3a6f5075c35a53984bdd4f03cc28fea51bc7004b5ef90b7b0982461fb9a6414",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 4,
+        "startDate": "2026-11-23T05:14:04Z",
+        "title": "17\u00b0C"
+      },
+      {
+        "conditionId": "0x65ed31e2a7b6cbb668cec7a12aa407cb84e222f785de3c4f0b89bdb2dba7ec03",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 5,
+        "startDate": "2026-11-23T05:14:04Z",
+        "title": "18\u00b0C"
+      },
+      {
+        "conditionId": "0x2bd0025cea28231e306eb29a60ffce0a4bf37508443aad986565e48da4258638",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 6,
+        "startDate": "2026-11-23T05:14:04Z",
+        "title": "19\u00b0C"
+      },
+      {
+        "conditionId": "0xd51853bd5ffd67adfb2980b3218b5c2f22e11377ce921d7ddb8e48bcef3ce740",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 7,
+        "startDate": "2026-11-23T05:14:04Z",
+        "title": "20\u00b0C"
+      },
+      {
+        "conditionId": "0xf009f8c102c049762d02faa6127ab4b337d6390c8a68a0146dd833ba8ce3431f",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 8,
+        "startDate": "2026-11-23T05:14:04Z",
+        "title": "21\u00b0C"
+      },
+      {
+        "conditionId": "0x95da18374ea0d0e8f9242d1fb6353e6c687b1037a0c39840eee8fa550ebca1bb",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 9,
+        "startDate": "2026-11-23T05:14:04Z",
+        "title": "22\u00b0C"
+      },
+      {
+        "conditionId": "0xc5807e2b93ee8e5cf7f0f2c668ffae78da4d9aa168983671afaf46747ee66646",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 10,
+        "startDate": "2026-11-23T05:14:04Z",
+        "title": "23\u00b0C or higher"
+      }
+    ],
+    "negRiskMarketID": "0x0ad1daea283a08f207ffd1663889c61944f35b138bb6e3db50018b91af5fa100",
+    "slug": "highest-temperature-in-guangzhou-on-november-25-2026",
+    "startDate": "2026-11-23T05:14:04Z",
+    "title": "Highest temperature in Guangzhou on November 25?"
+  },
+  "highest-temperature-in-helsinki-on-november-26-2026": {
+    "createdAt": "2026-11-24T05:13:04.836637Z",
+    "created_ts": 1795497184,
+    "creationDate": "2026-11-24T05:15:24.942661Z",
+    "endDate": "2026-11-26T12:00:00Z",
+    "markets": [
+      {
+        "conditionId": "0x04288a11f90d43cf3f7031c38e6c4e718981d204aa61df813b735ec0f3120fac",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 0,
+        "startDate": "2026-11-24T05:13:23Z",
+        "title": "-7\u00b0C or below"
+      },
+      {
+        "conditionId": "0xe4d8cfa807f2da05370d80b3daf9a7a6a6b71423951edc401eb8929ebc9378d0",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 1,
+        "startDate": "2026-11-24T05:13:23Z",
+        "title": "-6\u00b0C"
+      },
+      {
+        "conditionId": "0x994754ff26c1bec8b003e2e010052a72e313fdaeaa7639992080405424d8e9c0",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 2,
+        "startDate": "2026-11-24T05:13:23Z",
+        "title": "-5\u00b0C"
+      },
+      {
+        "conditionId": "0x634fc342eba9f3918a4eae2f71aaedcfb199d8f21425e2459ea3d63477948215",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 3,
+        "startDate": "2026-11-24T05:13:23Z",
+        "title": "-4\u00b0C"
+      },
+      {
+        "conditionId": "0xb3eba180c8cf9799a82f240847cce4d8eb4cd978a29dbe00a9d77c4cb074debe",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 4,
+        "startDate": "2026-11-24T05:13:23Z",
+        "title": "-3\u00b0C"
+      },
+      {
+        "conditionId": "0xdb1443ee6039f4ca4c44cff5f49e0082650f9b05697ffa3bfe9b810678c1fee9",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 5,
+        "startDate": "2026-11-24T05:13:23Z",
+        "title": "-2\u00b0C"
+      },
+      {
+        "conditionId": "0xeec39f49893680486953696554f80bc63bfe7fbe2d4c19d4da8c79828d0b1043",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 6,
+        "startDate": "2026-11-24T05:13:23Z",
+        "title": "-1\u00b0C"
+      },
+      {
+        "conditionId": "0x0ea27df9e27c01313890b3a0ec86e51c02baad04a3e6ac043849b152b86e35ca",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 7,
+        "startDate": "2026-11-24T05:13:23Z",
+        "title": "0\u00b0C"
+      },
+      {
+        "conditionId": "0x2b9f4a01d9bf8696abe518c3597941bcc0deb47b9d6617a543ad558268a11961",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 8,
+        "startDate": "2026-11-24T05:13:23Z",
+        "title": "1\u00b0C"
+      },
+      {
+        "conditionId": "0x3e15f184a1f5a9bf3b86bfa7814a7f22f5ce9c0ff89a9a0026c7bb12c9bb1b9c",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 9,
+        "startDate": "2026-11-24T05:13:23Z",
+        "title": "2\u00b0C"
+      },
+      {
+        "conditionId": "0xed4efc6c6cc641747212c7226558402ed3666e1f6a8948a0fab63d7cdd5d2281",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 10,
+        "startDate": "2026-11-24T05:13:23Z",
+        "title": "3\u00b0C or higher"
+      }
+    ],
+    "negRiskMarketID": "0x1ac87f409b26eed82d77d706979857ace3de5fae1bc6a04612b0e002bede2e00",
+    "slug": "highest-temperature-in-helsinki-on-november-26-2026",
+    "startDate": "2026-11-24T05:13:23Z",
+    "title": "Highest temperature in Helsinki on November 26?"
+  },
+  "highest-temperature-in-hong-kong-on-november-25-2026": {
+    "createdAt": "2026-11-23T05:11:51.304205Z",
+    "created_ts": 1795410711,
+    "creationDate": "2026-11-23T05:13:23.539971Z",
+    "endDate": "2026-11-25T12:00:00Z",
+    "markets": [
+      {
+        "conditionId": "0xc66a5937eb2d76c8126f26645a110b2e3e0b362165eef2fe36758935033a1633",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 0,
+        "startDate": "2026-11-23T05:12:10Z",
+        "title": "14\u00b0C or below"
+      },
+      {
+        "conditionId": "0x5dad43f2b809b6630ab6c0913a9cdcd61c489a969103180c1eb57cf5fd7fc77f",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 1,
+        "startDate": "2026-11-23T05:12:10Z",
+        "title": "15\u00b0C"
+      },
+      {
+        "conditionId": "0xbedd2cc98222fb03756c0d07d6bbdf9630c49cb62fbbf213266a99074f384dc7",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 2,
+        "startDate": "2026-11-23T05:12:10Z",
+        "title": "16\u00b0C"
+      },
+      {
+        "conditionId": "0x13a10a0c43d836f653a53727eb6c121c92ae59da40f1c41378eed0cba95cf7e4",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 3,
+        "startDate": "2026-11-23T05:12:10Z",
+        "title": "17\u00b0C"
+      },
+      {
+        "conditionId": "0x3f752ff48023ff768c8796ddeeb7d31572243f2ab98940fe9df2650008c71a70",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 4,
+        "startDate": "2026-11-23T05:12:10Z",
+        "title": "18\u00b0C"
+      },
+      {
+        "conditionId": "0x0dc2633516d055a959b7ccf9bd142e1909234e84187a52662f029005aa52cd9c",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 5,
+        "startDate": "2026-11-23T05:12:10Z",
+        "title": "19\u00b0C"
+      },
+      {
+        "conditionId": "0x7141d60b71b13151ebc39c797e18359faac0998dfb469b6c66a49d2693c58fca",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 6,
+        "startDate": "2026-11-23T05:12:10Z",
+        "title": "20\u00b0C"
+      },
+      {
+        "conditionId": "0x483f24b134cbfc2fcc54bd046f845d8f1f280196d422cf66dcd8cecbde415a07",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 7,
+        "startDate": "2026-11-23T05:12:10Z",
+        "title": "21\u00b0C"
+      },
+      {
+        "conditionId": "0x375b328461962b76238d95c22aefad506935ad5542f7aa3210ebefd9418e2b73",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 8,
+        "startDate": "2026-11-23T05:12:10Z",
+        "title": "22\u00b0C"
+      },
+      {
+        "conditionId": "0xa26f67ef190b8bb27578fc49e8d33e360c70137795c01b3e6e84bef6b07ad783",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 9,
+        "startDate": "2026-11-23T05:12:10Z",
+        "title": "23\u00b0C"
+      },
+      {
+        "conditionId": "0x1e54d761e1e524e5cf9f49ebcff42ba311556d390c7aa640cba3c00c4bbc1001",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 10,
+        "startDate": "2026-11-23T05:12:10Z",
+        "title": "24\u00b0C or higher"
+      }
+    ],
+    "negRiskMarketID": "0x18ef9a45a6821f1977fa062484f3ac97dc60b9ab7b4f43bb86d3d3380f4ef800",
+    "slug": "highest-temperature-in-hong-kong-on-november-25-2026",
+    "startDate": "2026-11-23T05:12:10Z",
+    "title": "Highest temperature in Hong Kong on November 25?"
+  },
+  "highest-temperature-in-hong-kong-on-november-26-2026": {
+    "createdAt": "2026-11-24T05:11:49.069424Z",
+    "created_ts": 1795497109,
+    "creationDate": "2026-11-24T05:13:25.004833Z",
+    "endDate": "2026-11-26T12:00:00Z",
+    "markets": [
+      {
+        "conditionId": "0x90787908f590d7936bed741b43a267ae0ebcd3034448e877f67531e93652ab45",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 0,
+        "startDate": "2026-11-24T05:12:06Z",
+        "title": "15\u00b0C or below"
+      },
+      {
+        "conditionId": "0x0da009a8e84af4f610054ee6fbd3ccfcb0aaefd8269f979c7227b763e78c9337",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 1,
+        "startDate": "2026-11-24T05:12:06Z",
+        "title": "16\u00b0C"
+      },
+      {
+        "conditionId": "0x97fefc16773393c430474d48e2f15abb5a36075d579158324239bf8e1327c6d1",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 2,
+        "startDate": "2026-11-24T05:12:06Z",
+        "title": "17\u00b0C"
+      },
+      {
+        "conditionId": "0xbf5940461a0be0207005c1260c015deef95ebc2c47b1e28838b03e1ba5617daa",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 3,
+        "startDate": "2026-11-24T05:12:06Z",
+        "title": "18\u00b0C"
+      },
+      {
+        "conditionId": "0xf5dcd945a51737b3c517a5fb3b459ad056613fccc5114f611185b4764d23a892",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 4,
+        "startDate": "2026-11-24T05:12:06Z",
+        "title": "19\u00b0C"
+      },
+      {
+        "conditionId": "0x9630795a3681d34771cadf66a005e6843db9e017d08f994f28371626ca081b70",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 5,
+        "startDate": "2026-11-24T05:12:06Z",
+        "title": "20\u00b0C"
+      },
+      {
+        "conditionId": "0x8627bffac74140699b385c685efcb58d712dd789b51c999461487193c3520bd2",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 6,
+        "startDate": "2026-11-24T05:12:06Z",
+        "title": "21\u00b0C"
+      },
+      {
+        "conditionId": "0xcddcb15ddbe7a37ea85c023582c93218cfd6bec440e8142f52298199afb576b1",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 7,
+        "startDate": "2026-11-24T05:12:06Z",
+        "title": "22\u00b0C"
+      },
+      {
+        "conditionId": "0x5bfb4809d53f9a71c76b0839d41af5794fdb211d6dc42307a187810cf6150192",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 8,
+        "startDate": "2026-11-24T05:12:06Z",
+        "title": "23\u00b0C"
+      },
+      {
+        "conditionId": "0x15f586ee938cb8f457bf14012291f03ef938cf331dff1962bdc3249c39bc04e7",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 9,
+        "startDate": "2026-11-24T05:12:06Z",
+        "title": "24\u00b0C"
+      },
+      {
+        "conditionId": "0xd0fa93c912a8b4c3c2f0b00a0ed68b4d351faf582f4b6c750bf0f25e276d1460",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 10,
+        "startDate": "2026-11-24T05:12:06Z",
+        "title": "25\u00b0C or higher"
+      }
+    ],
+    "negRiskMarketID": "0xcc8788491d70e164497714bd898bf4a3440edd3e62a913c05e568f10d6979300",
+    "slug": "highest-temperature-in-hong-kong-on-november-26-2026",
+    "startDate": "2026-11-24T05:12:06Z",
+    "title": "Highest temperature in Hong Kong on November 26?"
+  },
+  "highest-temperature-in-houston-on-november-25-2026": {
+    "createdAt": "2026-11-23T07:11:48.020569Z",
+    "created_ts": 1795417908,
+    "creationDate": "2026-11-23T07:13:24.65866Z",
+    "endDate": "2026-11-25T12:00:00Z",
+    "markets": [
+      {
+        "conditionId": "0x89fcd191a303658604f165f17a2b65a357c05967375942be340068873ecd3510",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 0,
+        "startDate": "2026-11-23T07:12:07Z",
+        "title": "49\u00b0F or below"
+      },
+      {
+        "conditionId": "0xebc0b29e92f252676d1c2fee62aa513902cd821a2b1a35adf9a38591b65d8f4d",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 1,
+        "startDate": "2026-11-23T07:12:07Z",
+        "title": "50-51\u00b0F"
+      },
+      {
+        "conditionId": "0x929f6ce5f1916c2e96ec4a7f7790593fdf4fe9da111a71cf16f85d89c9d83fca",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 2,
+        "startDate": "2026-11-23T07:12:07Z",
+        "title": "52-53\u00b0F"
+      },
+      {
+        "conditionId": "0x95a53fc78c2f4fd5623d4622df3882d7d72536bc3ab3cdebf09f742f24f9832b",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 3,
+        "startDate": "2026-11-23T07:12:07Z",
+        "title": "54-55\u00b0F"
+      },
+      {
+        "conditionId": "0x2c335f498d163edd9d22136b537c6c73844c8885388246e521305fbfcb37ff1f",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 4,
+        "startDate": "2026-11-23T07:12:07Z",
+        "title": "56-57\u00b0F"
+      },
+      {
+        "conditionId": "0x0bcc75f206dc6c6ffed620cd6edaac61e13ebf6a773b8a1963307d833b42698d",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 5,
+        "startDate": "2026-11-23T07:12:07Z",
+        "title": "58-59\u00b0F"
+      },
+      {
+        "conditionId": "0x1515b6894670cfe661eef178c9440cfdcc6fedff47297a9b9d154d7031d2718f",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 6,
+        "startDate": "2026-11-23T07:12:07Z",
+        "title": "60-61\u00b0F"
+      },
+      {
+        "conditionId": "0xc4e0b5f0cb1e70f582d9389dc732f6fa332db4bdfd21bdea7275b12c7f4486bc",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 7,
+        "startDate": "2026-11-23T07:12:07Z",
+        "title": "62-63\u00b0F"
+      },
+      {
+        "conditionId": "0xf18c72bf25bf1dbb8ee92dfc07a90dd413add9233ed2f4e382adaa11e1296441",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 8,
+        "startDate": "2026-11-23T07:12:07Z",
+        "title": "64-65\u00b0F"
+      },
+      {
+        "conditionId": "0xb969660e08b12a7a37ae9db51451150d87227a2aec07f4b344bd5a986ab98050",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 9,
+        "startDate": "2026-11-23T07:12:07Z",
+        "title": "66-67\u00b0F"
+      },
+      {
+        "conditionId": "0xe545205922cd62053d6d1c98c51756d821f9e019dbb2e7fa8f8904415f738cfd",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 10,
+        "startDate": "2026-11-23T07:12:07Z",
+        "title": "68\u00b0F or higher"
+      }
+    ],
+    "negRiskMarketID": "0x6c03dad16c2684e43f8c25f55c12c509a10db0d266b3006ffb7e564480d3dc00",
+    "slug": "highest-temperature-in-houston-on-november-25-2026",
+    "startDate": "2026-11-23T07:12:07Z",
+    "title": "Highest temperature in Houston on November 25?"
+  },
+  "highest-temperature-in-istanbul-on-november-25-2026": {
+    "createdAt": "2026-11-23T05:13:02.681956Z",
+    "created_ts": 1795410782,
+    "creationDate": "2026-11-23T05:15:24.324409Z",
+    "endDate": "2026-11-25T12:00:00Z",
+    "markets": [
+      {
+        "conditionId": "0xc94e4b01e26e35587ddc3c6b0c29dc7f440483d2ce8a729baf400c342c34827c",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 0,
+        "startDate": "2026-11-23T05:13:23Z",
+        "title": "3\u00b0C or below"
+      },
+      {
+        "conditionId": "0xd119eb2dc9b05460e68c7088ab7a60b12aedc760ba230cc562945706de324c61",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 1,
+        "startDate": "2026-11-23T05:13:23Z",
+        "title": "4\u00b0C"
+      },
+      {
+        "conditionId": "0x8dbbd1c945ec244f07e72f2217dc94c5ea15f9f14cea0b93b0e0b79b1a0988e4",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 2,
+        "startDate": "2026-11-23T05:13:23Z",
+        "title": "5\u00b0C"
+      },
+      {
+        "conditionId": "0x36528f808ac79619abf195684a81e642e49f198b128f09a7a1efb6d3122c9443",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 3,
+        "startDate": "2026-11-23T05:13:23Z",
+        "title": "6\u00b0C"
+      },
+      {
+        "conditionId": "0xe51ee207b65fb6a10a3e8ca5e31fb380bcce0f9a15408d8178965071a4f66e99",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 4,
+        "startDate": "2026-11-23T05:13:23Z",
+        "title": "7\u00b0C"
+      },
+      {
+        "conditionId": "0xecbc8118111767d488434c56fc3d6d29b1cef6ce5334c03530f00b01a41e9408",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 5,
+        "startDate": "2026-11-23T05:13:23Z",
+        "title": "8\u00b0C"
+      },
+      {
+        "conditionId": "0x4b798f86afcfaa457cceaa681bae13a10d8612f73d046cf6360b5f8f8ab10ae1",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 6,
+        "startDate": "2026-11-23T05:13:23Z",
+        "title": "9\u00b0C"
+      },
+      {
+        "conditionId": "0xcdb9a0fc4983b92d36eb5dab61e8cfa300c877d5cb6cb36cfd887fa456577a10",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 7,
+        "startDate": "2026-11-23T05:13:23Z",
+        "title": "10\u00b0C"
+      },
+      {
+        "conditionId": "0xe847959e25646cc7429b3bc6bfc3c9b1460749b34ca50cd7afa824b627658751",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 8,
+        "startDate": "2026-11-23T05:13:23Z",
+        "title": "11\u00b0C"
+      },
+      {
+        "conditionId": "0x8308aa50531c889dea2a8018cdc8755d047b5b76ff2025fb63e056c88c39fe34",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 9,
+        "startDate": "2026-11-23T05:13:23Z",
+        "title": "12\u00b0C"
+      },
+      {
+        "conditionId": "0xb9dabf95e69a19c0074a2b54ca5f3dd246e53831883c2bb89acc66836dcaba5d",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 10,
+        "startDate": "2026-11-23T05:13:23Z",
+        "title": "13\u00b0C or higher"
+      }
+    ],
+    "negRiskMarketID": "0xc8fac965f4cadcfa7c61c36c93e84dfff68518a8f50c32bc941a8b09d00abb00",
+    "slug": "highest-temperature-in-istanbul-on-november-25-2026",
+    "startDate": "2026-11-23T05:13:23Z",
+    "title": "Highest temperature in Istanbul on November 25?"
+  },
+  "highest-temperature-in-jeddah-on-november-25-2026": {
+    "createdAt": "2026-11-23T05:13:34.849328Z",
+    "created_ts": 1795410814,
+    "creationDate": "2026-11-23T05:15:24.284362Z",
+    "endDate": "2026-11-25T12:00:00Z",
+    "markets": [
+      {
+        "conditionId": "0xe0ed751d75a49a953dcdc4af36505ac1069852b7c2770fdde08123829c277cc5",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 0,
+        "startDate": "2026-11-23T05:13:57Z",
+        "title": "28\u00b0C or below"
+      },
+      {
+        "conditionId": "0x0daf51baba66162505adfbb2b13d7d54ec993353f7690e6d4345822e352d0f07",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 1,
+        "startDate": "2026-11-23T05:13:57Z",
+        "title": "29\u00b0C"
+      },
+      {
+        "conditionId": "0xa935f2fc958e14c84a1963473523bc6cb8fe66a3bf4fd43bb2d6324f931b9eaf",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 2,
+        "startDate": "2026-11-23T05:13:57Z",
+        "title": "30\u00b0C"
+      },
+      {
+        "conditionId": "0xc73d1931ddfd800e400b13d9bd0b59ac5b8416ba8fe8f6e8c66d7075470bea92",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 3,
+        "startDate": "2026-11-23T05:13:57Z",
+        "title": "31\u00b0C"
+      },
+      {
+        "conditionId": "0xea4ceedb23669f112586e6641e93c50fa0e90a587e03c7bab09401d425d93913",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 4,
+        "startDate": "2026-11-23T05:13:57Z",
+        "title": "32\u00b0C"
+      },
+      {
+        "conditionId": "0x498e9962ef45c636afb413038ae712b4f327d63a4a0f42bf7b659f5ec22b7aa1",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 5,
+        "startDate": "2026-11-23T05:13:57Z",
+        "title": "33\u00b0C"
+      },
+      {
+        "conditionId": "0x01db1499dce589d9079c91dd091a9b509c35c65cd5a867ec024a92ef55defa15",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 6,
+        "startDate": "2026-11-23T05:13:57Z",
+        "title": "34\u00b0C"
+      },
+      {
+        "conditionId": "0x5e0e8ad99f0857f1ef99bbe1783abf410ef78410fbc0bb701de863f0b0373180",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 7,
+        "startDate": "2026-11-23T05:13:57Z",
+        "title": "35\u00b0C"
+      },
+      {
+        "conditionId": "0x103f90ede57109cbed5a23ff83738d1f5236e9a630ae883e459e981153a99716",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 8,
+        "startDate": "2026-11-23T05:13:57Z",
+        "title": "36\u00b0C"
+      },
+      {
+        "conditionId": "0xeb9c3fb95a9feb05a8e4ce8397be20108bf6745cff55d6791b2fe4f5a1fa9839",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 9,
+        "startDate": "2026-11-23T05:13:57Z",
+        "title": "37\u00b0C"
+      },
+      {
+        "conditionId": "0x76433c7f62de55d99efd94bab6e0d5edd42c69010bcce4180bc52757a91defe8",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 10,
+        "startDate": "2026-11-23T05:13:57Z",
+        "title": "38\u00b0C or higher"
+      }
+    ],
+    "negRiskMarketID": "0xe94b2f93e8654be0bb2f5a9318a8c9cd35208ea2b3df27df6f38d8e720554b00",
+    "slug": "highest-temperature-in-jeddah-on-november-25-2026",
+    "startDate": "2026-11-23T05:13:57Z",
+    "title": "Highest temperature in Jeddah on November 25?"
+  },
+  "highest-temperature-in-kuala-lumpur-on-november-25-2026": {
+    "createdAt": "2026-11-23T05:13:29.730865Z",
+    "created_ts": 1795410809,
+    "creationDate": "2026-11-23T05:15:24.324378Z",
+    "endDate": "2026-11-25T12:00:00Z",
+    "markets": [
+      {
+        "conditionId": "0x4b784719250fe5a5beff24da8da54b507b615416ff2a7ebbf99d0e3daf933c01",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 0,
+        "startDate": "2026-11-23T05:13:49Z",
+        "title": "27\u00b0C or below"
+      },
+      {
+        "conditionId": "0xc3927b64fdfdac96ee9b69903ab9095433ea49c6649da65392d4679ddedfdf83",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 1,
+        "startDate": "2026-11-23T05:13:49Z",
+        "title": "28\u00b0C"
+      },
+      {
+        "conditionId": "0xf713cb2193be05e35cea00478591b78cb2d6fa0fd65f3d6515344f6a5e8560de",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 2,
+        "startDate": "2026-11-23T05:13:49Z",
+        "title": "29\u00b0C"
+      },
+      {
+        "conditionId": "0xf01b39ec3f6fe4f0696b7c54b827cf53f66ccb4be5cbae485081604bc093d6c9",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 3,
+        "startDate": "2026-11-23T05:13:49Z",
+        "title": "30\u00b0C"
+      },
+      {
+        "conditionId": "0x6d5dce923b13862ac3dc90962882e2f73fcc7658bc9a88f013e70942501f847c",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 4,
+        "startDate": "2026-11-23T05:13:49Z",
+        "title": "31\u00b0C"
+      },
+      {
+        "conditionId": "0xd7f4e30ec2e2e73734e616f534cca85c8278500ec2cdcbd079318be2cfb97f22",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 5,
+        "startDate": "2026-11-23T05:13:49Z",
+        "title": "32\u00b0C"
+      },
+      {
+        "conditionId": "0x9ba8d26a15155d56ece2c0c98d098769b128426f8874b6621a9bd246f2ac3738",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 6,
+        "startDate": "2026-11-23T05:13:49Z",
+        "title": "33\u00b0C"
+      },
+      {
+        "conditionId": "0xdabb07df6a27a00a0eaaa829ea1d82185b96da0e2e1b60d771a51ca342736c5c",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 7,
+        "startDate": "2026-11-23T05:13:49Z",
+        "title": "34\u00b0C"
+      },
+      {
+        "conditionId": "0xbf9bdeb161c3946152d211089be4fc224434e559ec80bb6522a3b2c22b976dca",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 8,
+        "startDate": "2026-11-23T05:13:49Z",
+        "title": "35\u00b0C"
+      },
+      {
+        "conditionId": "0x0b958dc8ec0513647d443d61701d35fbc1c35cfdab531ae2f65dbe1b5ac5ec66",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 9,
+        "startDate": "2026-11-23T05:13:49Z",
+        "title": "36\u00b0C"
+      },
+      {
+        "conditionId": "0x094a65d82e0996964f7e779fa4e6d4f036ed8dd1173204d65e0d74bbec65bea1",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 10,
+        "startDate": "2026-11-23T05:13:49Z",
+        "title": "37\u00b0C or higher"
+      }
+    ],
+    "negRiskMarketID": "0x1cff1a3a69e6abd01bb80ab8ebbc285cd9f7cba4cdcd44e2c5dd4e29218e3700",
+    "slug": "highest-temperature-in-kuala-lumpur-on-november-25-2026",
+    "startDate": "2026-11-23T05:13:49Z",
+    "title": "Highest temperature in Kuala Lumpur on November 25?"
+  },
+  "highest-temperature-in-london-on-november-25-2026": {
+    "createdAt": "2026-11-23T05:10:50.737468Z",
+    "created_ts": 1795410650,
+    "creationDate": "2026-11-23T05:13:23.540838Z",
+    "endDate": "2026-11-25T12:00:00Z",
+    "markets": [
+      {
+        "conditionId": "0x29eba1f1c686ca5ba8e22c37f7be9481a66a288364ecad1b1d67e40cabfc216a",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 0,
+        "startDate": "2026-11-23T05:11:10Z",
+        "title": "1\u00b0C or below"
+      },
+      {
+        "conditionId": "0x281fd749ff61f3099922fbaef5ae06f9ad72b3c542e67feda75653d201b26af1",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 1,
+        "startDate": "2026-11-23T05:11:10Z",
+        "title": "2\u00b0C"
+      },
+      {
+        "conditionId": "0x7eb9b9131b3871415359fdaa629520623352d5f5219dcf6f148ad1a03cea65f0",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 2,
+        "startDate": "2026-11-23T05:11:10Z",
+        "title": "3\u00b0C"
+      },
+      {
+        "conditionId": "0xbeb92cbd5ce53cb235e58b48b5cc6c32ce72b9b3b87d6e266473b7c838449d23",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 3,
+        "startDate": "2026-11-23T05:11:10Z",
+        "title": "4\u00b0C"
+      },
+      {
+        "conditionId": "0x644385164e998bf0161b48f4ee81075c7af63fb1e4d4b96ec1448210f8226db6",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 4,
+        "startDate": "2026-11-23T05:11:10Z",
+        "title": "5\u00b0C"
+      },
+      {
+        "conditionId": "0x544c215d355456d6b0cb795d91d4f0df4a05f959f9890337cc24cccc5133d355",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 5,
+        "startDate": "2026-11-23T05:11:10Z",
+        "title": "6\u00b0C"
+      },
+      {
+        "conditionId": "0x03fc9338900d518eb0b20fd098b70df7355406eeb4a75594759f641e221ffb7a",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 6,
+        "startDate": "2026-11-23T05:11:10Z",
+        "title": "7\u00b0C"
+      },
+      {
+        "conditionId": "0xb882280abb12bfa579e0d74e5a10dcd8de97a8bbf3db12300ac71bb0773ed5fd",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 7,
+        "startDate": "2026-11-23T05:11:10Z",
+        "title": "8\u00b0C"
+      },
+      {
+        "conditionId": "0x28f630187d020fdad259615414629e63470df0bf222b1538644d3fd5ddcaf4c5",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 8,
+        "startDate": "2026-11-23T05:11:10Z",
+        "title": "9\u00b0C"
+      },
+      {
+        "conditionId": "0x125f523bd8a8f9e9bf539911d7aeb875c48a37fbc2c575b42fb160c65f9aa96a",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 9,
+        "startDate": "2026-11-23T05:11:10Z",
+        "title": "10\u00b0C"
+      },
+      {
+        "conditionId": "0xae7bdd8ffe85aeba9fc14c09a8b48d46155c27fc8ebc1f8049b1efaef21ffede",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 10,
+        "startDate": "2026-11-23T05:11:10Z",
+        "title": "11\u00b0C or higher"
+      }
+    ],
+    "negRiskMarketID": "0xdbff39f6015cb9e65e8699ee740fe0d1010c1575dff0bd644e2d12fb675bd200",
+    "slug": "highest-temperature-in-london-on-november-25-2026",
+    "startDate": "2026-11-23T05:11:10Z",
+    "title": "Highest temperature in London on November 25?"
+  },
+  "highest-temperature-in-london-on-november-26-2026": {
+    "createdAt": "2026-11-24T05:10:52.653093Z",
+    "created_ts": 1795497052,
+    "creationDate": "2026-11-24T05:13:24.997427Z",
+    "endDate": "2026-11-26T12:00:00Z",
+    "markets": [
+      {
+        "conditionId": "0xf40ab4c1bbf2cf3534bd39fb94121dc0e9b2d15f8dfe2a65a12f6fe59980f8f7",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 0,
+        "startDate": "2026-11-24T05:11:13Z",
+        "title": "1\u00b0C or below"
+      },
+      {
+        "conditionId": "0xada96224aa637696bbf831ffd15a0669429957d6472e9b359a18c58fd2757bfc",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 1,
+        "startDate": "2026-11-24T05:11:13Z",
+        "title": "2\u00b0C"
+      },
+      {
+        "conditionId": "0x64e9e774bcb6695b0bcd0277b86905e2cf80617df283d7b8e0916ac8901c639a",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 2,
+        "startDate": "2026-11-24T05:11:13Z",
+        "title": "3\u00b0C"
+      },
+      {
+        "conditionId": "0xc683594b9a81b8b8162d1452830dce56cc236e5c049369ed9ac0843e30cdefb2",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 3,
+        "startDate": "2026-11-24T05:11:13Z",
+        "title": "4\u00b0C"
+      },
+      {
+        "conditionId": "0x0ea94c4f421bd1cc9d9b5194e2bb97b0a051ce93a7865f5b357adae27d9aab3d",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 4,
+        "startDate": "2026-11-24T05:11:13Z",
+        "title": "5\u00b0C"
+      },
+      {
+        "conditionId": "0x407f77b931cf20146527b731e23d1a49800e271d14cc83b2d3e46ffda088adba",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 5,
+        "startDate": "2026-11-24T05:11:13Z",
+        "title": "6\u00b0C"
+      },
+      {
+        "conditionId": "0x97076a0a565dbdd2a124b3f69a25b2a118c4d2426b43aee2ed0add3d3241af53",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 6,
+        "startDate": "2026-11-24T05:11:13Z",
+        "title": "7\u00b0C"
+      },
+      {
+        "conditionId": "0xd57798af2c05b1284f90168d2e81ac6b0c86a0d075e11b54dc192c248fb4ef05",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 7,
+        "startDate": "2026-11-24T05:11:13Z",
+        "title": "8\u00b0C"
+      },
+      {
+        "conditionId": "0x2e8c6efbbb723d8c197fd3821e6af2a490f99cfcb7a96d1593f668aec40e767e",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 8,
+        "startDate": "2026-11-24T05:11:13Z",
+        "title": "9\u00b0C"
+      },
+      {
+        "conditionId": "0xeff94ea880e9d5ef0c23dedde573ef855a335f8518912264183e0f4c4884ca57",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 9,
+        "startDate": "2026-11-24T05:11:13Z",
+        "title": "10\u00b0C"
+      },
+      {
+        "conditionId": "0x9065a845bca25ea0f8435ea1bae01c02bf190849dac085dd4452e263f83d0a49",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 10,
+        "startDate": "2026-11-24T05:11:13Z",
+        "title": "11\u00b0C or higher"
+      }
+    ],
+    "negRiskMarketID": "0x3e46f74817968333a2ba3462b1f807823fae11bfbe8ff35aa9d50fafa7abc700",
+    "slug": "highest-temperature-in-london-on-november-26-2026",
+    "startDate": "2026-11-24T05:11:13Z",
+    "title": "Highest temperature in London on November 26?"
+  },
+  "highest-temperature-in-los-angeles-on-november-25-2026": {
+    "createdAt": "2026-11-23T09:56:48.428426Z",
+    "created_ts": 1795427808,
+    "creationDate": "2026-11-23T09:59:23.523195Z",
+    "endDate": "2026-11-25T12:00:00Z",
+    "markets": [
+      {
+        "conditionId": "0x5fd6eee79195ced7e505d816d38df87dfa6af9ffe17c1e3c5bdbf124c33274d3",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 0,
+        "startDate": "2026-11-23T09:57:08Z",
+        "title": "63\u00b0F or below"
+      },
+      {
+        "conditionId": "0x2938783635542061aeb4311b407c071d5abcf5de17d00d95554312afafd7b056",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 1,
+        "startDate": "2026-11-23T09:57:08Z",
+        "title": "64-65\u00b0F"
+      },
+      {
+        "conditionId": "0x120a741c8d64966a1bf364376d14989e2ee2b6c6c1269fc5f8f63802bcb421aa",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 2,
+        "startDate": "2026-11-23T09:57:08Z",
+        "title": "66-67\u00b0F"
+      },
+      {
+        "conditionId": "0xa9ba4d41253554ac96d52d1b9166eb1d19617d3236febb41806190b673c836bb",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 3,
+        "startDate": "2026-11-23T09:57:08Z",
+        "title": "68-69\u00b0F"
+      },
+      {
+        "conditionId": "0xd0c3ba155f6c4056c63d7ea7147e5dba8f43cf08e852c0afa9a3494426bb0a75",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 4,
+        "startDate": "2026-11-23T09:57:08Z",
+        "title": "70-71\u00b0F"
+      },
+      {
+        "conditionId": "0xe4d020d070695c9607dd8224fd47ee0ededfc6ad676d3e03cc8b7eaff6354b3f",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 5,
+        "startDate": "2026-11-23T09:57:08Z",
+        "title": "72-73\u00b0F"
+      },
+      {
+        "conditionId": "0x37788906d6062ae2342c45e4c0064f2694eddfa50e62cc33002579406b9f4344",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 6,
+        "startDate": "2026-11-23T09:57:08Z",
+        "title": "74-75\u00b0F"
+      },
+      {
+        "conditionId": "0x858e654c2b91dcbe913d7ad67e60c14db33c4a42ad2c148b3a9e4e1060ea2070",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 7,
+        "startDate": "2026-11-23T09:57:08Z",
+        "title": "76-77\u00b0F"
+      },
+      {
+        "conditionId": "0x6bc3490e1c29fadf5ae988b9d458249bab7743bdebb2888c52895ed5f47d04d1",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 8,
+        "startDate": "2026-11-23T09:57:08Z",
+        "title": "78-79\u00b0F"
+      },
+      {
+        "conditionId": "0xf2785791f3d91d37e6a5624c2441ba39fff896334fccc220b6c09d28f56cc9aa",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 9,
+        "startDate": "2026-11-23T09:57:08Z",
+        "title": "80-81\u00b0F"
+      },
+      {
+        "conditionId": "0x28ae4fa368ceb78f08283f8b418c065db826f0fbc99494da1482600277b4891d",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 10,
+        "startDate": "2026-11-23T09:57:08Z",
+        "title": "82\u00b0F or higher"
+      }
+    ],
+    "negRiskMarketID": "0xfb7682c83fa876f252d8bec0ad466f3429a72c625266af1204d2752779433e00",
+    "slug": "highest-temperature-in-los-angeles-on-november-25-2026",
+    "startDate": "2026-11-23T09:57:08Z",
+    "title": "Highest temperature in Los Angeles on November 25?"
+  },
+  "highest-temperature-in-lucknow-on-november-25-2026": {
+    "createdAt": "2026-11-23T05:11:29.901742Z",
+    "created_ts": 1795410689,
+    "creationDate": "2026-11-23T05:13:23.54087Z",
+    "endDate": "2026-11-25T12:00:00Z",
+    "markets": [
+      {
+        "conditionId": "0x942c8e35477397945e853700e2fa68727b07cfce2e5c654c785ce35433eddf7f",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 0,
+        "startDate": "2026-11-23T05:11:49Z",
+        "title": "20\u00b0C or below"
+      },
+      {
+        "conditionId": "0x325ca83c3d0967ee47bfd08c7601d5b7e32e44879cbf211e1a8bcc9146e81a8b",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 1,
+        "startDate": "2026-11-23T05:11:49Z",
+        "title": "21\u00b0C"
+      },
+      {
+        "conditionId": "0xed07a9644013b4a9d532c804f87cf05764e031ee7fb175043dbfd2cc0fe82b2b",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 2,
+        "startDate": "2026-11-23T05:11:49Z",
+        "title": "22\u00b0C"
+      },
+      {
+        "conditionId": "0x3837d0ff9cb39b646e1c35382c672fb22f5e56333e292d75aae6f143453b105f",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 3,
+        "startDate": "2026-11-23T05:11:49Z",
+        "title": "23\u00b0C"
+      },
+      {
+        "conditionId": "0x0f204c622a3349831b6bb2928d865e446ad48bfbd024da80fc7c13b07d056028",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 4,
+        "startDate": "2026-11-23T05:11:49Z",
+        "title": "24\u00b0C"
+      },
+      {
+        "conditionId": "0xe99a9011877627452b3bae205e17d46be861bfae46a5d4ef217c10801d0959c0",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 5,
+        "startDate": "2026-11-23T05:11:49Z",
+        "title": "25\u00b0C"
+      },
+      {
+        "conditionId": "0x014762abcf78692a19c81dba6662b142f9391d97d407a45941ee64c0cdadc062",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 6,
+        "startDate": "2026-11-23T05:11:49Z",
+        "title": "26\u00b0C"
+      },
+      {
+        "conditionId": "0x040b1ec07fbd79ea5058d315bbffaa56ab15169fb23684ac8732041aa1e41628",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 7,
+        "startDate": "2026-11-23T05:11:49Z",
+        "title": "27\u00b0C"
+      },
+      {
+        "conditionId": "0xc3963a02da748b72c9a38ea9859f71bd431496210c86e0c49c211dea55057116",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 8,
+        "startDate": "2026-11-23T05:11:49Z",
+        "title": "28\u00b0C"
+      },
+      {
+        "conditionId": "0x3d8dd82bffa1a623f646ad1d06e32ed37f8ecd99ab0909f4b98313543dd24b7a",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 9,
+        "startDate": "2026-11-23T05:11:49Z",
+        "title": "29\u00b0C"
+      },
+      {
+        "conditionId": "0xd6c8c18d07ecd5736a6b6e688193e149b0488c85cdcb86ccfc0e49baf6572aaf",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 10,
+        "startDate": "2026-11-23T05:11:49Z",
+        "title": "30\u00b0C or higher"
+      }
+    ],
+    "negRiskMarketID": "0x95a9524a7bc2e8e3c6bd30174882d6b16a0343d9007e89acb237f477a8c82600",
+    "slug": "highest-temperature-in-lucknow-on-november-25-2026",
+    "startDate": "2026-11-23T05:11:49Z",
+    "title": "Highest temperature in Lucknow on November 25?"
+  },
+  "highest-temperature-in-lucknow-on-november-26-2026": {
+    "createdAt": "2026-11-24T05:11:29.884081Z",
+    "created_ts": 1795497089,
+    "creationDate": "2026-11-24T05:13:25.003681Z",
+    "endDate": "2026-11-26T12:00:00Z",
+    "markets": [
+      {
+        "conditionId": "0xbfdf626322c531ef4b3edff1dc6f8a4a7ffd77e459d9880620c317aeaa447a28",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 0,
+        "startDate": "2026-11-24T05:11:50Z",
+        "title": "20\u00b0C or below"
+      },
+      {
+        "conditionId": "0x269d1fddaba5d4e641af62ce95af82b98bcca95ab481e12197618ba7cd51bfe3",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 1,
+        "startDate": "2026-11-24T05:11:50Z",
+        "title": "21\u00b0C"
+      },
+      {
+        "conditionId": "0x183b1451b4467a18c45a359c8fbf00a0851bde53248d5db6e9c125ba9e4af689",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 2,
+        "startDate": "2026-11-24T05:11:50Z",
+        "title": "22\u00b0C"
+      },
+      {
+        "conditionId": "0x590678d38cac5756545038f35e0374945159277390388eb4d3a49fef8c081fab",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 3,
+        "startDate": "2026-11-24T05:11:50Z",
+        "title": "23\u00b0C"
+      },
+      {
+        "conditionId": "0xd5c9330f439848abc6e07038efe49fae4b1519172a7f4605e259b592fb2b6ec9",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 4,
+        "startDate": "2026-11-24T05:11:50Z",
+        "title": "24\u00b0C"
+      },
+      {
+        "conditionId": "0xc547b308f1080ad5d4b8d7090ebbe7dbebfa09519192b0c319b47ea9a3fa1e16",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 5,
+        "startDate": "2026-11-24T05:11:50Z",
+        "title": "25\u00b0C"
+      },
+      {
+        "conditionId": "0x0cff7fb0b28fd3495af925bd9906e00fd516d9b7e8d634a839b9d72f86294c77",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 6,
+        "startDate": "2026-11-24T05:11:50Z",
+        "title": "26\u00b0C"
+      },
+      {
+        "conditionId": "0xc9f2633fc8241c85f6952c53500f6aee6b273ed487d81ea4d63b6fad760aefb2",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 7,
+        "startDate": "2026-11-24T05:11:50Z",
+        "title": "27\u00b0C"
+      },
+      {
+        "conditionId": "0xe5741dbe14c1ebf908eb97250f8a16eef610ff61f31a096801bef1d389905140",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 8,
+        "startDate": "2026-11-24T05:11:50Z",
+        "title": "28\u00b0C"
+      },
+      {
+        "conditionId": "0x19105d9e5e44f3bc2d9ae5b5dadcd1b7b947ab60916f6183804db8774c6ad382",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 9,
+        "startDate": "2026-11-24T05:11:50Z",
+        "title": "29\u00b0C"
+      },
+      {
+        "conditionId": "0x57e2da2f5e83aaf8280c2aca0955f4a9bc332fd6cfe74ecc69583b11882feffd",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 10,
+        "startDate": "2026-11-24T05:11:50Z",
+        "title": "30\u00b0C or higher"
+      }
+    ],
+    "negRiskMarketID": "0x742b08d2587c076f0e2dfe0de72eeaa681ff1750bd5a8c4b9fb2c77bbde08e00",
+    "slug": "highest-temperature-in-lucknow-on-november-26-2026",
+    "startDate": "2026-11-24T05:11:50Z",
+    "title": "Highest temperature in Lucknow on November 26?"
+  },
+  "highest-temperature-in-madrid-on-november-25-2026": {
+    "createdAt": "2026-11-23T05:12:14.326346Z",
+    "created_ts": 1795410734,
+    "creationDate": "2026-11-23T05:13:23.540662Z",
+    "endDate": "2026-11-25T12:00:00Z",
+    "markets": [
+      {
+        "conditionId": "0x73a113e31c3f51a95575c60c034fb560f7284b6ef0c377b7af333972a8b52762",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 0,
+        "startDate": "2026-11-23T05:12:36Z",
+        "title": "6\u00b0C or below"
+      },
+      {
+        "conditionId": "0x29d39d4799da389774e7ba615d27e853095d190f02a67441d34afda02a8f8937",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 1,
+        "startDate": "2026-11-23T05:12:36Z",
+        "title": "7\u00b0C"
+      },
+      {
+        "conditionId": "0xfb6d7e51e14cb1084ccccece7700edd5bcd9c93626a6ddd79f6c8bffc04998ab",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 2,
+        "startDate": "2026-11-23T05:12:36Z",
+        "title": "8\u00b0C"
+      },
+      {
+        "conditionId": "0x2ace967bdc826fe32a8336fcf2e55681acaf895b13db1fd4123fbe16e88145c0",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 3,
+        "startDate": "2026-11-23T05:12:36Z",
+        "title": "9\u00b0C"
+      },
+      {
+        "conditionId": "0xc394a5b0afd51888e7f4f6c2ec082c5a71bed83fa1819117e0b5e64a5ac462c1",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 4,
+        "startDate": "2026-11-23T05:12:36Z",
+        "title": "10\u00b0C"
+      },
+      {
+        "conditionId": "0xa855bcf98228f5c6068416388b274b7038cb3232287e1ea67cd2bc38262409d5",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 5,
+        "startDate": "2026-11-23T05:12:36Z",
+        "title": "11\u00b0C"
+      },
+      {
+        "conditionId": "0x3f91d98e9dc87aa058df279ea4cd9a779d023aae195750dcad802b73411a2cfb",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 6,
+        "startDate": "2026-11-23T05:12:36Z",
+        "title": "12\u00b0C"
+      },
+      {
+        "conditionId": "0x17746159945354ea12bee83afe2dad24d54dee1dd4608dbca1e1d092310d6266",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 7,
+        "startDate": "2026-11-23T05:12:36Z",
+        "title": "13\u00b0C"
+      },
+      {
+        "conditionId": "0x0224c690e3393c1a33f2212bb6e1f33868d9e7f7025bebf93cc66136223629e9",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 8,
+        "startDate": "2026-11-23T05:12:36Z",
+        "title": "14\u00b0C"
+      },
+      {
+        "conditionId": "0x8a590a7557567e8611ebded5b1ff54ab7b150da2d544b3bc53c5e608c7242544",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 9,
+        "startDate": "2026-11-23T05:12:36Z",
+        "title": "15\u00b0C"
+      },
+      {
+        "conditionId": "0xc698770b4dd1cbbcb0f0f41f9247347f23be7b08d1b0d764d1c84ecbf857a2a0",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 10,
+        "startDate": "2026-11-23T05:12:36Z",
+        "title": "16\u00b0C or higher"
+      }
+    ],
+    "negRiskMarketID": "0x550833a1e7e5f7c6ac388cd07bf8d12b5730221f64df587d19dfb396a29f7a00",
+    "slug": "highest-temperature-in-madrid-on-november-25-2026",
+    "startDate": "2026-11-23T05:12:36Z",
+    "title": "Highest temperature in Madrid on November 25?"
+  },
+  "highest-temperature-in-miami-on-november-25-2026": {
+    "createdAt": "2026-11-23T07:11:09.911957Z",
+    "created_ts": 1795417869,
+    "creationDate": "2026-11-23T07:13:24.725011Z",
+    "endDate": "2026-11-25T12:00:00Z",
+    "markets": [
+      {
+        "conditionId": "0x445f6b7ccbdfdcda7dc47778763719412dbf2f3d09c7076223aabc40dd80dc8b",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 0,
+        "startDate": "2026-11-23T07:11:27Z",
+        "title": "67\u00b0F or below"
+      },
+      {
+        "conditionId": "0x66e87ca152222f7031e647d8f5523693a559ef6e42ddbb367408b954a8e18ffb",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 1,
+        "startDate": "2026-11-23T07:11:27Z",
+        "title": "68-69\u00b0F"
+      },
+      {
+        "conditionId": "0x4be3dc9c495432d99a721d064a8d3c31a5de81dea521205255cde09ec185d8a3",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 2,
+        "startDate": "2026-11-23T07:11:27Z",
+        "title": "70-71\u00b0F"
+      },
+      {
+        "conditionId": "0xd96126e21fa582c70f5e80830a5a934b2ea04c9e301ed2c6e450842e2c675f50",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 3,
+        "startDate": "2026-11-23T07:11:27Z",
+        "title": "72-73\u00b0F"
+      },
+      {
+        "conditionId": "0x41ba94f09db89de236185f513f11503ccae952feb5852be0d4d319c669b86809",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 4,
+        "startDate": "2026-11-23T07:11:27Z",
+        "title": "74-75\u00b0F"
+      },
+      {
+        "conditionId": "0x30f2f39c29feb729a04b1ee99c435a5aedaed22b4a17155a16524f3d75a65bc8",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 5,
+        "startDate": "2026-11-23T07:11:27Z",
+        "title": "76-77\u00b0F"
+      },
+      {
+        "conditionId": "0xf2feca18f1484c62266a294eb7d56ef938f94899fb0a3fc90d9fbb8d1f6e1aa1",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 6,
+        "startDate": "2026-11-23T07:11:27Z",
+        "title": "78-79\u00b0F"
+      },
+      {
+        "conditionId": "0xbda92ec19f772b2ec150f58134c6c2a02d1b169c2cd06b27228440098f676381",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 7,
+        "startDate": "2026-11-23T07:11:27Z",
+        "title": "80-81\u00b0F"
+      },
+      {
+        "conditionId": "0x33a27758ec2b67a25c4e1a037fb82f61f152181be33984cae4fd8c3d664eae98",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 8,
+        "startDate": "2026-11-23T07:11:27Z",
+        "title": "82-83\u00b0F"
+      },
+      {
+        "conditionId": "0xb5b85df6fea2621b8fcc3c4f95564948b355861783e3d8759bbca7a95e4992e4",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 9,
+        "startDate": "2026-11-23T07:11:27Z",
+        "title": "84-85\u00b0F"
+      },
+      {
+        "conditionId": "0x6eea75ec18b6566f0178a405394fc1781b8f1cbe24ac6558b8262e98f14fc835",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 10,
+        "startDate": "2026-11-23T07:11:27Z",
+        "title": "86\u00b0F or higher"
+      }
+    ],
+    "negRiskMarketID": "0x6fdb10539f6264b1e87479019c598927d452738e68facb1c0409811b19e62500",
+    "slug": "highest-temperature-in-miami-on-november-25-2026",
+    "startDate": "2026-11-23T07:11:27Z",
+    "title": "Highest temperature in Miami on November 25?"
+  },
+  "highest-temperature-in-milan-on-november-25-2026": {
+    "createdAt": "2026-11-23T05:12:09.208209Z",
+    "created_ts": 1795410729,
+    "creationDate": "2026-11-23T05:13:23.540055Z",
+    "endDate": "2026-11-25T12:00:00Z",
+    "markets": [
+      {
+        "conditionId": "0x1d73bf7575b362ae0e8d0f12265ff04f1a623bbd542ec4172c5d99f4ad0843dc",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 0,
+        "startDate": "2026-11-23T05:12:26Z",
+        "title": "2\u00b0C or below"
+      },
+      {
+        "conditionId": "0x25beeb359d18e232d4e8003c921b6eae3f0a1ace32f169c5b6603944baf01a48",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 1,
+        "startDate": "2026-11-23T05:12:26Z",
+        "title": "3\u00b0C"
+      },
+      {
+        "conditionId": "0xe2593d02d17ee6244b0f207a5c5ec5f06b63c079c0178c6fc21b8ef026bcd806",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 2,
+        "startDate": "2026-11-23T05:12:26Z",
+        "title": "4\u00b0C"
+      },
+      {
+        "conditionId": "0x933d9221ca170ce80e7ed628a6a82cbfcdb2ad06973b956f3d09570b16859bae",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 3,
+        "startDate": "2026-11-23T05:12:26Z",
+        "title": "5\u00b0C"
+      },
+      {
+        "conditionId": "0x1fbfc9d17310c905d4ed1b7ad2805e38de13bfe357440b75c2bc0c584ef7f2d3",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 4,
+        "startDate": "2026-11-23T05:12:26Z",
+        "title": "6\u00b0C"
+      },
+      {
+        "conditionId": "0xdfb96508af23f0c0e2ff7ae3e32358633f9c055c7ec0609576f8e9dfcf0d6f38",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 5,
+        "startDate": "2026-11-23T05:12:26Z",
+        "title": "7\u00b0C"
+      },
+      {
+        "conditionId": "0x789bce944c7dd1b9efbd549486ebe8c36f45fb7dee2743cfca39006629ac9dfa",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 6,
+        "startDate": "2026-11-23T05:12:26Z",
+        "title": "8\u00b0C"
+      },
+      {
+        "conditionId": "0xda52f38a02669eadcf5f09418be230e140c9d5fe34a2cded6a077aa0b1860468",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 7,
+        "startDate": "2026-11-23T05:12:26Z",
+        "title": "9\u00b0C"
+      },
+      {
+        "conditionId": "0x3781cc0a34e964e3bc877b9822d963e0d4afd268389d3d4ef945ef9ec470f417",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 8,
+        "startDate": "2026-11-23T05:12:26Z",
+        "title": "10\u00b0C"
+      },
+      {
+        "conditionId": "0x5308d857593d3154ba9038bf1ebc467b2aa515bd3b92c4c3747f9c3905fce6b8",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 9,
+        "startDate": "2026-11-23T05:12:26Z",
+        "title": "11\u00b0C"
+      },
+      {
+        "conditionId": "0x3a669d32e45b6802652be0fb48611b9cfa878f1ea433cd5a3218930282dd4f0a",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 10,
+        "startDate": "2026-11-23T05:12:26Z",
+        "title": "12\u00b0C or higher"
+      }
+    ],
+    "negRiskMarketID": "0x59649ea8ba3c8bcda58d4ee345c3b6e0597f283e616f1389d17a5e6d0de47400",
+    "slug": "highest-temperature-in-milan-on-november-25-2026",
+    "startDate": "2026-11-23T05:12:26Z",
+    "title": "Highest temperature in Milan on November 25?"
+  },
+  "highest-temperature-in-munich-on-november-25-2026": {
+    "createdAt": "2026-11-23T05:11:35.840253Z",
+    "created_ts": 1795410695,
+    "creationDate": "2026-11-23T05:13:23.50305Z",
+    "endDate": "2026-11-25T12:00:00Z",
+    "markets": [
+      {
+        "conditionId": "0x01d038d1000771ea0d0d63b86f9b2b83bdf5a130222e5c73a625178efca311b5",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 0,
+        "startDate": "2026-11-23T05:11:56Z",
+        "title": "-3\u00b0C or below"
+      },
+      {
+        "conditionId": "0x50baca1542bac75d2b933059c0e2b3e534c43a9634e2b3956826bcb05ea488da",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 1,
+        "startDate": "2026-11-23T05:11:56Z",
+        "title": "-2\u00b0C"
+      },
+      {
+        "conditionId": "0xee274b1c74eb96c877063f8c5868ff6e0681521166a566bba9f9755bc3c79f3b",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 2,
+        "startDate": "2026-11-23T05:11:56Z",
+        "title": "-1\u00b0C"
+      },
+      {
+        "conditionId": "0x0910d4406482e33ff9e608607efd3c26f6dbc9ac683882522ae3842062620fa0",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 3,
+        "startDate": "2026-11-23T05:11:56Z",
+        "title": "0\u00b0C"
+      },
+      {
+        "conditionId": "0x5424a0d925086bf02371e81624c4d4481769f33ef1b0b396802cc33ac583aa23",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 4,
+        "startDate": "2026-11-23T05:11:56Z",
+        "title": "1\u00b0C"
+      },
+      {
+        "conditionId": "0xf3044af08263ea5bd3411b166a62a0f3db9f317b683e4a23c47535bdd2e6bf18",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 5,
+        "startDate": "2026-11-23T05:11:56Z",
+        "title": "2\u00b0C"
+      },
+      {
+        "conditionId": "0xddb3cfcf2639c0e029bfa0b31ac10e2fa8cf82182321bde7ff7ef018391891f0",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 6,
+        "startDate": "2026-11-23T05:11:56Z",
+        "title": "3\u00b0C"
+      },
+      {
+        "conditionId": "0xfc835c44538302376f723c6cfdc9da6644475bd768f7495983520d9dd32e7597",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 7,
+        "startDate": "2026-11-23T05:11:56Z",
+        "title": "4\u00b0C"
+      },
+      {
+        "conditionId": "0x8f6115859a15201814e8a806dd718c56d715199b1b2c727c6f40aea1b05300fd",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 8,
+        "startDate": "2026-11-23T05:11:56Z",
+        "title": "5\u00b0C"
+      },
+      {
+        "conditionId": "0x68cd38103a4588c054d9883028c13681301f86730cbb3dc9407e247159217fa5",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 9,
+        "startDate": "2026-11-23T05:11:56Z",
+        "title": "6\u00b0C"
+      },
+      {
+        "conditionId": "0xa6fa23f2678ddc8d6decb4469e80a8ee0757b1b3f8c5bd0b486eb3545d2937ff",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 10,
+        "startDate": "2026-11-23T05:11:56Z",
+        "title": "7\u00b0C or higher"
+      }
+    ],
+    "negRiskMarketID": "0xabfcd16c97444cdbb5355a21d725f598db6954be88e6647d49b314b1195ee600",
+    "slug": "highest-temperature-in-munich-on-november-25-2026",
+    "startDate": "2026-11-23T05:11:56Z",
+    "title": "Highest temperature in Munich on November 25?"
+  },
+  "highest-temperature-in-munich-on-november-26-2026": {
+    "createdAt": "2026-11-24T05:11:34.915839Z",
+    "created_ts": 1795497094,
+    "creationDate": "2026-11-24T05:13:24.975158Z",
+    "endDate": "2026-11-26T12:00:00Z",
+    "markets": [
+      {
+        "conditionId": "0xc76bc332257bd33c75e679df23bd199e0e9daadf26dd8bbf7eb072231a96c7be",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 0,
+        "startDate": "2026-11-24T05:11:56Z",
+        "title": "-5\u00b0C or below"
+      },
+      {
+        "conditionId": "0x984c23608736360c540f44cbd872007057bd736feab010a7aa4d24c858811a9b",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 1,
+        "startDate": "2026-11-24T05:11:56Z",
+        "title": "-4\u00b0C"
+      },
+      {
+        "conditionId": "0xe6626e8e2d6815d7bf09dd1d253c11c8da9073e73a1eb0f76d5246ffa54afbb9",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 2,
+        "startDate": "2026-11-24T05:11:56Z",
+        "title": "-3\u00b0C"
+      },
+      {
+        "conditionId": "0x194eb10ebddca8894afae652271f8817e38c12968df1eaabd1d2afa29caf5b37",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 3,
+        "startDate": "2026-11-24T05:11:56Z",
+        "title": "-2\u00b0C"
+      },
+      {
+        "conditionId": "0x6b7ca3f4439dd33ea645a4cc891d912766fd6f4e18f5fb0ad76867c0f4afef9e",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 4,
+        "startDate": "2026-11-24T05:11:56Z",
+        "title": "-1\u00b0C"
+      },
+      {
+        "conditionId": "0x94fb5b473f45ae0e2332d7cf87479f8166f075e346fafd1be4c57956fb034cba",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 5,
+        "startDate": "2026-11-24T05:11:56Z",
+        "title": "0\u00b0C"
+      },
+      {
+        "conditionId": "0x75302e6d238b75cd88d56a27698876a61617d06565d5e5f23d53cc6c4b1e60f2",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 6,
+        "startDate": "2026-11-24T05:11:56Z",
+        "title": "1\u00b0C"
+      },
+      {
+        "conditionId": "0x0f115dd111097d93b895969a8326d798676b748d89e75ce1c8905c48ba834241",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 7,
+        "startDate": "2026-11-24T05:11:56Z",
+        "title": "2\u00b0C"
+      },
+      {
+        "conditionId": "0x074d94a250ac1207356bb18427d39b352427aec3b1400d2e5bab5c6583ecee46",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 8,
+        "startDate": "2026-11-24T05:11:56Z",
+        "title": "3\u00b0C"
+      },
+      {
+        "conditionId": "0xc0573fee08e89d6259cdfb4c31bc96aacc8c08ff43563209a9d5bc52155d2ed7",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 9,
+        "startDate": "2026-11-24T05:11:56Z",
+        "title": "4\u00b0C"
+      },
+      {
+        "conditionId": "0x8f4762dffeecf07bd9ba4c9fc15cd2a11e7b3ec432baa7a9ea5d61b9410b0e07",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 10,
+        "startDate": "2026-11-24T05:11:56Z",
+        "title": "5\u00b0C or higher"
+      }
+    ],
+    "negRiskMarketID": "0x30ae5cc5b1a90d69c26f9b259c4b44910c9d9f9fa1b9f942ba8c49d9a7d10300",
+    "slug": "highest-temperature-in-munich-on-november-26-2026",
+    "startDate": "2026-11-24T05:11:56Z",
+    "title": "Highest temperature in Munich on November 26?"
+  },
+  "highest-temperature-in-paris-on-november-25-2026": {
+    "createdAt": "2026-11-23T05:10:56.263693Z",
+    "created_ts": 1795410656,
+    "creationDate": "2026-11-23T05:13:23.540714Z",
+    "endDate": "2026-11-25T12:00:00Z",
+    "markets": [
+      {
+        "conditionId": "0xad302ca0d6261202d5165837f008327bd32e15d553b6358aeb5ac7d8fbf8c14f",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 0,
+        "startDate": "2026-11-23T05:11:14Z",
+        "title": "0\u00b0C or below"
+      },
+      {
+        "conditionId": "0x6cb92709a7f932a9be374a435d8fbc6ec279d94c03e325c34deafdf5c0b47a77",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 1,
+        "startDate": "2026-11-23T05:11:14Z",
+        "title": "1\u00b0C"
+      },
+      {
+        "conditionId": "0xacf5e187b4197375e9ffb5767c63546a79bae26302383e0fd3cfa0ee7a9f84e8",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 2,
+        "startDate": "2026-11-23T05:11:14Z",
+        "title": "2\u00b0C"
+      },
+      {
+        "conditionId": "0xce25ddf201ce41941fad90011c33f96f6484652977a3d410de9e5514b3dd3283",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 3,
+        "startDate": "2026-11-23T05:11:14Z",
+        "title": "3\u00b0C"
+      },
+      {
+        "conditionId": "0x46a7aa42d81d4de3af9daeb99ac77b6df77865a9e8486c138483cea56b96399d",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 4,
+        "startDate": "2026-11-23T05:11:14Z",
+        "title": "4\u00b0C"
+      },
+      {
+        "conditionId": "0xa4c074aa55df982f3592ee115301b2c0f29ab17a25eab69423db29aa368871c7",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 5,
+        "startDate": "2026-11-23T05:11:14Z",
+        "title": "5\u00b0C"
+      },
+      {
+        "conditionId": "0xa3c509354d78871e8d087135b2b21ade857053f1b840a7b66e908eb357fcd337",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 6,
+        "startDate": "2026-11-23T05:11:14Z",
+        "title": "6\u00b0C"
+      },
+      {
+        "conditionId": "0x6bc7c221ef7c93e91fd8a3aeb77e2da1f511880b23d3dc537517d86d8ced3b5f",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 7,
+        "startDate": "2026-11-23T05:11:14Z",
+        "title": "7\u00b0C"
+      },
+      {
+        "conditionId": "0x48a308ff6a8dec130aa5d7f3b985d12d6c7f4284dc118ba1fcd0b7d725de5629",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 8,
+        "startDate": "2026-11-23T05:11:14Z",
+        "title": "8\u00b0C"
+      },
+      {
+        "conditionId": "0xf677b471124c73e5f6535aa28a5f6ce784e30da8c04da4ed85c42c18c212eba0",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 9,
+        "startDate": "2026-11-23T05:11:14Z",
+        "title": "9\u00b0C"
+      },
+      {
+        "conditionId": "0x643c8da01e2ac5dd93ac27eb51857356fcd74993a7390ef20d33ddb9c1b6319c",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 10,
+        "startDate": "2026-11-23T05:11:14Z",
+        "title": "10\u00b0C or higher"
+      }
+    ],
+    "negRiskMarketID": "0x01527e5dd3133e5e89dc927ddded98c59c081f95ba4bf2f897f4adeb0f96df00",
+    "slug": "highest-temperature-in-paris-on-november-25-2026",
+    "startDate": "2026-11-23T05:11:14Z",
+    "title": "Highest temperature in Paris on November 25?"
+  },
+  "highest-temperature-in-paris-on-november-26-2026": {
+    "createdAt": "2026-11-24T05:10:57.378637Z",
+    "created_ts": 1795497057,
+    "creationDate": "2026-11-24T05:13:24.998148Z",
+    "endDate": "2026-11-26T12:00:00Z",
+    "markets": [
+      {
+        "conditionId": "0xd590f44eec467ee69fce7dbd7b37df03c853470e040d208c63165d8c33b4ddae",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 0,
+        "startDate": "2026-11-24T05:11:19Z",
+        "title": "-1\u00b0C or below"
+      },
+      {
+        "conditionId": "0x322f299c75a57a9724989357576a1a56e2f55b8b3e5c9a849b4e5426525f9bc4",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 1,
+        "startDate": "2026-11-24T05:11:19Z",
+        "title": "0\u00b0C"
+      },
+      {
+        "conditionId": "0x2dea9c3d99f33cae85bbb2f439e6f1c2d82473ddae21a5934ead6ed34a412896",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 2,
+        "startDate": "2026-11-24T05:11:19Z",
+        "title": "1\u00b0C"
+      },
+      {
+        "conditionId": "0x1bf032cc3333ce665b0fff9a5bdeaf6fd4fdcc0f5fcd6d9aeea95785bad1e3d1",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 3,
+        "startDate": "2026-11-24T05:11:19Z",
+        "title": "2\u00b0C"
+      },
+      {
+        "conditionId": "0x886e8ffcf2058ff2a0a4d97c52e28b4cc8890f114527c7cf258596b25abc5dfa",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 4,
+        "startDate": "2026-11-24T05:11:19Z",
+        "title": "3\u00b0C"
+      },
+      {
+        "conditionId": "0x6a4038d1587d4e15f7386c5fc2d8975d216ed13a1226e3dc628e3b15fafce0e4",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 5,
+        "startDate": "2026-11-24T05:11:19Z",
+        "title": "4\u00b0C"
+      },
+      {
+        "conditionId": "0xae7334f5b51911573dea7d506dfe52a7a7356af9dc251f9cac9f0036200d79dc",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 6,
+        "startDate": "2026-11-24T05:11:19Z",
+        "title": "5\u00b0C"
+      },
+      {
+        "conditionId": "0x0ec6eaf375c764c5827409a6a779d7460af2b6c1da721af63ef8aab57e11fc9c",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 7,
+        "startDate": "2026-11-24T05:11:19Z",
+        "title": "6\u00b0C"
+      },
+      {
+        "conditionId": "0xe0fe03c0c720031c19dc1d1d27b10a58ebe6cda9f7dde2e0863a4657dc8ae65c",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 8,
+        "startDate": "2026-11-24T05:11:19Z",
+        "title": "7\u00b0C"
+      },
+      {
+        "conditionId": "0x46888994ec51a926937505d4dbb395c0e8cd904e54970490e6b2f6c56e38da4f",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 9,
+        "startDate": "2026-11-24T05:11:19Z",
+        "title": "8\u00b0C"
+      },
+      {
+        "conditionId": "0x90616e775992a25d7b0d9822e749615235b389ffb0987c577daeeb16b91b8ae6",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 10,
+        "startDate": "2026-11-24T05:11:19Z",
+        "title": "9\u00b0C or higher"
+      }
+    ],
+    "negRiskMarketID": "0x1bc987a8ff875a2ba5147c2224eeb48a4ef1626e766fb047e46f42212fdb6d00",
+    "slug": "highest-temperature-in-paris-on-november-26-2026",
+    "startDate": "2026-11-24T05:11:19Z",
+    "title": "Highest temperature in Paris on November 26?"
+  },
+  "highest-temperature-in-qingdao-on-november-25-2026": {
+    "createdAt": "2026-11-23T05:13:50.467777Z",
+    "created_ts": 1795410830,
+    "creationDate": "2026-11-23T05:15:24.32438Z",
+    "endDate": "2026-11-25T12:00:00Z",
+    "markets": [
+      {
+        "conditionId": "0x57330c292c109d37c934e2b769deb7b064368ffefec16fa6a01a393cc0073516",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 0,
+        "startDate": "2026-11-23T05:14:10Z",
+        "title": "8\u00b0C or below"
+      },
+      {
+        "conditionId": "0x6a769bfc3a34087092ddce2defd43bd0f07ef73a03358e33a54d4317db24e8aa",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 1,
+        "startDate": "2026-11-23T05:14:10Z",
+        "title": "9\u00b0C"
+      },
+      {
+        "conditionId": "0x488bebbd64ca56c3829617cf53b5b6a8845108b5d6f398d93ef450f04f2520c7",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 2,
+        "startDate": "2026-11-23T05:14:10Z",
+        "title": "10\u00b0C"
+      },
+      {
+        "conditionId": "0xd365fa15eac777e1ea6da86c2a79082e0a84f40fcd813f0baeff700ae354d5ca",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 3,
+        "startDate": "2026-11-23T05:14:10Z",
+        "title": "11\u00b0C"
+      },
+      {
+        "conditionId": "0x66f7fff96185c3a71823f727dd3ab5cc393f301dd4ac5f7aeceec12bfffe0ceb",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 4,
+        "startDate": "2026-11-23T05:14:10Z",
+        "title": "12\u00b0C"
+      },
+      {
+        "conditionId": "0x0cff2c262d2485c170abf4f1687eb6eaf5542d79a9465601c55a55b4a5ca34c9",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 5,
+        "startDate": "2026-11-23T05:14:10Z",
+        "title": "13\u00b0C"
+      },
+      {
+        "conditionId": "0x75844a15e6b695d9034effc4edb019772d1463654d719f97c80605e1600356e0",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 6,
+        "startDate": "2026-11-23T05:14:10Z",
+        "title": "14\u00b0C"
+      },
+      {
+        "conditionId": "0xdec951608049c6e42145c3d92facc28b3cc83aafe66d7f4612be165238e3471f",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 7,
+        "startDate": "2026-11-23T05:14:10Z",
+        "title": "15\u00b0C"
+      },
+      {
+        "conditionId": "0xec8d85abc54697d4b81d30e7efa746551c1e213fa1e1469ebdce72e88869256a",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 8,
+        "startDate": "2026-11-23T05:14:10Z",
+        "title": "16\u00b0C"
+      },
+      {
+        "conditionId": "0xa9bda0999e43b0f345d716b356bef4a8f68e03909654906474b50035ca3c844b",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 9,
+        "startDate": "2026-11-23T05:14:10Z",
+        "title": "17\u00b0C"
+      },
+      {
+        "conditionId": "0x58509ee45d188e66c9b51f576f3c316284ad6ed8751a65ad7262d7ef14233b79",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 10,
+        "startDate": "2026-11-23T05:14:10Z",
+        "title": "18\u00b0C or higher"
+      }
+    ],
+    "negRiskMarketID": "0xead3771dda90d8ef4849ae384d614281676c0c89ea590b4f1319ea2a305b4e00",
+    "slug": "highest-temperature-in-qingdao-on-november-25-2026",
+    "startDate": "2026-11-23T05:14:10Z",
+    "title": "Highest temperature in Qingdao on November 25?"
+  },
+  "highest-temperature-in-seattle-on-november-25-2026": {
+    "createdAt": "2026-11-23T09:56:11.335722Z",
+    "created_ts": 1795427771,
+    "creationDate": "2026-11-23T09:57:25.172542Z",
+    "endDate": "2026-11-25T12:00:00Z",
+    "markets": [
+      {
+        "conditionId": "0xf09468915acf8bcdcc8c251fc522163bd8dc4969d1c2d406fb8ee610ae3d69a5",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 0,
+        "startDate": "2026-11-23T09:56:31Z",
+        "title": "47\u00b0F or below"
+      },
+      {
+        "conditionId": "0xa598e3a0526fcc4df09d0932d69319b53359b379c30dd67a7606eb5f331925e6",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 1,
+        "startDate": "2026-11-23T09:56:31Z",
+        "title": "48-49\u00b0F"
+      },
+      {
+        "conditionId": "0xdda3a3af4018e856b961782d7724994e7ef25076546fb8bb63aaf47e6b204200",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 2,
+        "startDate": "2026-11-23T09:56:31Z",
+        "title": "50-51\u00b0F"
+      },
+      {
+        "conditionId": "0x36b806069267f5b3f977cea5fea99c3c7210eaf2c99fb2ac85924eadd8546f60",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 3,
+        "startDate": "2026-11-23T09:56:31Z",
+        "title": "52-53\u00b0F"
+      },
+      {
+        "conditionId": "0x4aaa921e1b20ed79d8d76e870bd5ea0888b667b50b778bc81a6ec700c63a9b11",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 4,
+        "startDate": "2026-11-23T09:56:31Z",
+        "title": "54-55\u00b0F"
+      },
+      {
+        "conditionId": "0xd3ad78a15db18c5c44154ad714bd68eb207047d1ab03be4a7b86c6f602948346",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 5,
+        "startDate": "2026-11-23T09:56:31Z",
+        "title": "56-57\u00b0F"
+      },
+      {
+        "conditionId": "0x554dff84b9f5d0f06d5350975ae1f58bc0923b8edb4652b80a8f584ed8e4c88e",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 6,
+        "startDate": "2026-11-23T09:56:31Z",
+        "title": "58-59\u00b0F"
+      },
+      {
+        "conditionId": "0xfa229e651d127c609f8b02fe5872448e9cfcf109370b0b74d6b383456b72c508",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 7,
+        "startDate": "2026-11-23T09:56:31Z",
+        "title": "60-61\u00b0F"
+      },
+      {
+        "conditionId": "0x60fd4fc91afcbfac35c9bef87bbdb35b901ab12ffde764f8a9da4df33ffbff02",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 8,
+        "startDate": "2026-11-23T09:56:31Z",
+        "title": "62-63\u00b0F"
+      },
+      {
+        "conditionId": "0xd90c45077581316fa4790e51b000e88f563ae41e1a32cb0a977efcfb2824d324",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 9,
+        "startDate": "2026-11-23T09:56:31Z",
+        "title": "64-65\u00b0F"
+      },
+      {
+        "conditionId": "0xa8d205d3a2060599a673c6417533b0bcb0d756d33ad65f61f3d9b707b27b8e19",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 10,
+        "startDate": "2026-11-23T09:56:31Z",
+        "title": "66\u00b0F or higher"
+      }
+    ],
+    "negRiskMarketID": "0xf5f4c6bef2818298526e0cf736be6bdcaaa7d35bac4b035c8ae7fb9a78202800",
+    "slug": "highest-temperature-in-seattle-on-november-25-2026",
+    "startDate": "2026-11-23T09:56:31Z",
+    "title": "Highest temperature in Seattle on November 25?"
+  },
+  "highest-temperature-in-seoul-on-november-25-2026": {
+    "createdAt": "2026-11-23T05:11:04.130689Z",
+    "created_ts": 1795410664,
+    "creationDate": "2026-11-23T05:13:23.540749Z",
+    "endDate": "2026-11-25T12:00:00Z",
+    "markets": [
+      {
+        "conditionId": "0x8e81c8763c78b6d83be7ea633f60d5d7252567a236c78c8c7dcd6b6476397fbb",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 0,
+        "startDate": "2026-11-23T05:11:21Z",
+        "title": "5\u00b0C or below"
+      },
+      {
+        "conditionId": "0x0531c37fb8eec0b4f7d2accf9cd8a13ab52be11ff94396844c7fb3c4fa642d48",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 1,
+        "startDate": "2026-11-23T05:11:21Z",
+        "title": "6\u00b0C"
+      },
+      {
+        "conditionId": "0x34051e09c9d9ab872ad21cd5221bacaa6f3f95aa1b1dbd50e1daa9100640ec45",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 2,
+        "startDate": "2026-11-23T05:11:21Z",
+        "title": "7\u00b0C"
+      },
+      {
+        "conditionId": "0xa9ff9e7b2782fd9a9f8f76bfe7903316ce78a5203b983575bbb70ea0bc3c44f2",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 3,
+        "startDate": "2026-11-23T05:11:21Z",
+        "title": "8\u00b0C"
+      },
+      {
+        "conditionId": "0xdc22f3edd724e03faae7674df32a6e56e717de54797fc03e5888f3a0193aec2e",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 4,
+        "startDate": "2026-11-23T05:11:21Z",
+        "title": "9\u00b0C"
+      },
+      {
+        "conditionId": "0xa5a6732f6e20071b61d50bdef2eb04787bed08441419a3005da81bf771f062c3",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 5,
+        "startDate": "2026-11-23T05:11:21Z",
+        "title": "10\u00b0C"
+      },
+      {
+        "conditionId": "0xbb3edd08a6482bf76948df2bf7a52af11e6eb92ea421c52d842762448e27304b",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 6,
+        "startDate": "2026-11-23T05:11:21Z",
+        "title": "11\u00b0C"
+      },
+      {
+        "conditionId": "0xbcf82df9faeb4694a4719ac76979a7406f86166545aa49e4e4b0d9e3f40a110b",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 7,
+        "startDate": "2026-11-23T05:11:21Z",
+        "title": "12\u00b0C"
+      },
+      {
+        "conditionId": "0xd68ef8e634d8f9eaade25f9cd78a3ae396c536491b42bcad2459f2075ad7d91a",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 8,
+        "startDate": "2026-11-23T05:11:21Z",
+        "title": "13\u00b0C"
+      },
+      {
+        "conditionId": "0xf7a21398ec921748ee80b9dcbea313c50426a3974c763fc7abe34e397f875cb0",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 9,
+        "startDate": "2026-11-23T05:11:21Z",
+        "title": "14\u00b0C"
+      },
+      {
+        "conditionId": "0x987f9c2b00868e6d985ad8e26ab7c1cad4a7fd08f32dc538a2c1793617edc9a2",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 10,
+        "startDate": "2026-11-23T05:11:21Z",
+        "title": "15\u00b0C or higher"
+      }
+    ],
+    "negRiskMarketID": "0x519482963d77e22625c043fe06dbe1de5b790abf481b9dfdbea4ad6e9c9e0e00",
+    "slug": "highest-temperature-in-seoul-on-november-25-2026",
+    "startDate": "2026-11-23T05:11:21Z",
+    "title": "Highest temperature in Seoul (Incheon) on November 25?"
+  },
+  "highest-temperature-in-seoul-on-november-26-2026": {
+    "createdAt": "2026-11-24T05:11:04.748103Z",
+    "created_ts": 1795497064,
+    "creationDate": "2026-11-24T05:13:25.001768Z",
+    "endDate": "2026-11-26T12:00:00Z",
+    "markets": [
+      {
+        "conditionId": "0x9d9796ce1176f651050fa08e50446ff60d576e06b26b35546a56d012445461df",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 0,
+        "startDate": "2026-11-24T05:11:26Z",
+        "title": "9\u00b0C or below"
+      },
+      {
+        "conditionId": "0x8009b675059d1f7b0ac706a3ac03d52ef9ca5dda5d0903b235cc15dfdccc6180",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 1,
+        "startDate": "2026-11-24T05:11:26Z",
+        "title": "10\u00b0C"
+      },
+      {
+        "conditionId": "0xd3aace9929e4eaa87b2f7cf0aa2e3ee14e23583ccee4b1609ffc81a40664271b",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 2,
+        "startDate": "2026-11-24T05:11:26Z",
+        "title": "11\u00b0C"
+      },
+      {
+        "conditionId": "0xdebe16f361e1b6f288b79a9c3d559ed2f41954765e7a935514528c9749b29044",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 3,
+        "startDate": "2026-11-24T05:11:26Z",
+        "title": "12\u00b0C"
+      },
+      {
+        "conditionId": "0x14ad5fcd354e550b121ad4f3b9e1cedc8957a4dc38ca22a8fa8118eb7ffca307",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 4,
+        "startDate": "2026-11-24T05:11:26Z",
+        "title": "13\u00b0C"
+      },
+      {
+        "conditionId": "0xa8bb23f9da62e6a9448eff26f201984db705c29a5b1b69250720da349b2b8481",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 5,
+        "startDate": "2026-11-24T05:11:26Z",
+        "title": "14\u00b0C"
+      },
+      {
+        "conditionId": "0xe2b73c017f7982e5d0b29e1ef2bb8149a1e746fb760d93adb8fb40f8ea654ad7",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 6,
+        "startDate": "2026-11-24T05:11:26Z",
+        "title": "15\u00b0C"
+      },
+      {
+        "conditionId": "0xf720ab147d90e3b530ae6961d420d6b65033313d51f93986d37e1f0112ee23e2",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 7,
+        "startDate": "2026-11-24T05:11:26Z",
+        "title": "16\u00b0C"
+      },
+      {
+        "conditionId": "0x07768a8ac4471e107fad8350e1802ab1b999d4bc2d81682b06ab01c630703b99",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 8,
+        "startDate": "2026-11-24T05:11:26Z",
+        "title": "17\u00b0C"
+      },
+      {
+        "conditionId": "0x8f6e05684b538400df30cfcc3cd8b47478eac6275555eb7a8d582359628e9d40",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 9,
+        "startDate": "2026-11-24T05:11:26Z",
+        "title": "18\u00b0C"
+      },
+      {
+        "conditionId": "0x25f93d5f3c6a872891ee64a0ba41df2dd8e529ec46f1e2fdd3a9843d6818e974",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 10,
+        "startDate": "2026-11-24T05:11:26Z",
+        "title": "19\u00b0C or higher"
+      }
+    ],
+    "negRiskMarketID": "0x41ff88ef4a9064300463358d7afaabe3479956100fe4f83f6867c68127cbea00",
+    "slug": "highest-temperature-in-seoul-on-november-26-2026",
+    "startDate": "2026-11-24T05:11:26Z",
+    "title": "Highest temperature in Seoul (Incheon) on November 26?"
+  },
+  "highest-temperature-in-shanghai-on-november-25-2026": {
+    "createdAt": "2026-11-23T05:11:57.515712Z",
+    "created_ts": 1795410717,
+    "creationDate": "2026-11-23T05:13:23.540016Z",
+    "endDate": "2026-11-25T12:00:00Z",
+    "markets": [
+      {
+        "conditionId": "0x678078520412d7904b8ba440fd7443128270f84f7006d7103c1d6396af7294ad",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 0,
+        "startDate": "2026-11-23T05:12:17Z",
+        "title": "7\u00b0C or below"
+      },
+      {
+        "conditionId": "0x1c32ec9c85f299ecda94f88721aac6d356592233222d5e74bd8c62b4a569f979",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 1,
+        "startDate": "2026-11-23T05:12:17Z",
+        "title": "8\u00b0C"
+      },
+      {
+        "conditionId": "0x3b48157b4bd4ab4204d02c14a21ee589d621bf9ab9842ea43afaf9c65090abef",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 2,
+        "startDate": "2026-11-23T05:12:17Z",
+        "title": "9\u00b0C"
+      },
+      {
+        "conditionId": "0x1794439c7a3639b6ddd2f05c85d5645ff8376a545f6dfc9973ad0578f352a31a",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 3,
+        "startDate": "2026-11-23T05:12:17Z",
+        "title": "10\u00b0C"
+      },
+      {
+        "conditionId": "0x5a81c62793ebc01dbf087f2131b7ebbc6ee49f72d94760e4b602f5e275151bf1",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 4,
+        "startDate": "2026-11-23T05:12:17Z",
+        "title": "11\u00b0C"
+      },
+      {
+        "conditionId": "0x66fdbd8e23c936827e29e935c69b0396e3120261a966c3be384a5cb091589fcd",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 5,
+        "startDate": "2026-11-23T05:12:17Z",
+        "title": "12\u00b0C"
+      },
+      {
+        "conditionId": "0x2cbd994f3676c19b49994495583cb627402e342b70a2cf037ed2b12fd9b22344",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 6,
+        "startDate": "2026-11-23T05:12:17Z",
+        "title": "13\u00b0C"
+      },
+      {
+        "conditionId": "0x1ddd388157bd32eae9c4f4c10bae5b6ae14b0b0c2aeeec004367f7db1f66ae24",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 7,
+        "startDate": "2026-11-23T05:12:17Z",
+        "title": "14\u00b0C"
+      },
+      {
+        "conditionId": "0x984b176057aa5ba2cdd0bf98408c0e20726014e67653a335e6c81065814f09a5",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 8,
+        "startDate": "2026-11-23T05:12:17Z",
+        "title": "15\u00b0C"
+      },
+      {
+        "conditionId": "0xf8572bac24a7714e1e3c5c80f7eb43b972b1c8bfa4626d1afc42536e7af56245",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 9,
+        "startDate": "2026-11-23T05:12:17Z",
+        "title": "16\u00b0C"
+      },
+      {
+        "conditionId": "0x1aabd88aa70f4efce90fe6bd5406fa6b2e5e8a8ec40b391882e10deda13e241f",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 10,
+        "startDate": "2026-11-23T05:12:17Z",
+        "title": "17\u00b0C or higher"
+      }
+    ],
+    "negRiskMarketID": "0x4540d80de73bde33739bd646d924898e88a78e012a211a4b4604be1aa0a8f400",
+    "slug": "highest-temperature-in-shanghai-on-november-25-2026",
+    "startDate": "2026-11-23T05:12:17Z",
+    "title": "Highest temperature in Shanghai on November 25?"
+  },
+  "highest-temperature-in-shanghai-on-november-26-2026": {
+    "createdAt": "2026-11-24T05:11:53.475786Z",
+    "created_ts": 1795497113,
+    "creationDate": "2026-11-24T05:13:25.004791Z",
+    "endDate": "2026-11-26T12:00:00Z",
+    "markets": [
+      {
+        "conditionId": "0xffbfa403db21692eda025be86e336f6d6e8d4837b8f0044ca58cbc3710836609",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 0,
+        "startDate": "2026-11-24T05:12:11Z",
+        "title": "13\u00b0C or below"
+      },
+      {
+        "conditionId": "0x72306cc010e5315ac25019a5dac48d50847b3c2764f19bb7bc340db8cd8613b5",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 1,
+        "startDate": "2026-11-24T05:12:11Z",
+        "title": "14\u00b0C"
+      },
+      {
+        "conditionId": "0x5ed0bf381d1fe6bc0f848fdda3d5de77c9e35ecbe3379741bd75c6ae83dda498",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 2,
+        "startDate": "2026-11-24T05:12:11Z",
+        "title": "15\u00b0C"
+      },
+      {
+        "conditionId": "0x0eebf79680bd2ab3d8f1a3d057fe6afc654dc3aa2ce6b24dfd5d121e149b58d9",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 3,
+        "startDate": "2026-11-24T05:12:11Z",
+        "title": "16\u00b0C"
+      },
+      {
+        "conditionId": "0xd07f56ac90e0c3db97927cca9597ddb0443d4827ed10300e42a28c0e4772f79f",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 4,
+        "startDate": "2026-11-24T05:12:11Z",
+        "title": "17\u00b0C"
+      },
+      {
+        "conditionId": "0x11f59ddc5dcb358f7d12400fdbfa8b7589b4fde570346b0953b9ee15dd08da24",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 5,
+        "startDate": "2026-11-24T05:12:11Z",
+        "title": "18\u00b0C"
+      },
+      {
+        "conditionId": "0x9ea57e92c1daa20e28ed483c3657ff9a4e5d13b46bbe62b885d7a8b214974c16",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 6,
+        "startDate": "2026-11-24T05:12:11Z",
+        "title": "19\u00b0C"
+      },
+      {
+        "conditionId": "0xec46b53175ab378abac94ef4fcd198eb0bc3f0e6ac0eb623852dc658880ecea1",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 7,
+        "startDate": "2026-11-24T05:12:11Z",
+        "title": "20\u00b0C"
+      },
+      {
+        "conditionId": "0x296e9c71e4f1c58d76db3891f96488743d3253f3d98f615362d295406aced3f6",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 8,
+        "startDate": "2026-11-24T05:12:11Z",
+        "title": "21\u00b0C"
+      },
+      {
+        "conditionId": "0xad7bacd92b826b394d57cc4fd1f953c3a9daec7f618b85ce3f88c941700d1edc",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 9,
+        "startDate": "2026-11-24T05:12:11Z",
+        "title": "22\u00b0C"
+      },
+      {
+        "conditionId": "0x0079fd226cdaaef762263799f6843cf4a3895dfedf490f02535a4cae8de512b4",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 10,
+        "startDate": "2026-11-24T05:12:11Z",
+        "title": "23\u00b0C or higher"
+      }
+    ],
+    "negRiskMarketID": "0x3cd676f5fe91b464adb37eca1685056e7c7a072389a6125b8be85db451504400",
+    "slug": "highest-temperature-in-shanghai-on-november-26-2026",
+    "startDate": "2026-11-24T05:12:11Z",
+    "title": "Highest temperature in Shanghai on November 26?"
+  },
+  "highest-temperature-in-shenzhen-on-november-25-2026": {
+    "createdAt": "2026-11-23T05:12:45.505607Z",
+    "created_ts": 1795410765,
+    "creationDate": "2026-11-23T05:15:24.324138Z",
+    "endDate": "2026-11-25T12:00:00Z",
+    "markets": [
+      {
+        "conditionId": "0x4459c2c6b95c30a34d6f0fcd31178d163572d267a35b534cb05ba747767f1869",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 0,
+        "startDate": "2026-11-23T05:13:05Z",
+        "title": "14\u00b0C or below"
+      },
+      {
+        "conditionId": "0x0b2a92482d7ad2d6b8748652ca9e25af12c23633e91940917d4a590665173239",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 1,
+        "startDate": "2026-11-23T05:13:05Z",
+        "title": "15\u00b0C"
+      },
+      {
+        "conditionId": "0x96b9a1524c4b931ccc563fd10189cf433cd72bd3604fe184723b90794585f4e5",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 2,
+        "startDate": "2026-11-23T05:13:05Z",
+        "title": "16\u00b0C"
+      },
+      {
+        "conditionId": "0x14eee1d321f3d9bd39c45a2d0e63fac195e3c6b9d2d0e53011835a00e01dc355",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 3,
+        "startDate": "2026-11-23T05:13:05Z",
+        "title": "17\u00b0C"
+      },
+      {
+        "conditionId": "0x1515b46266bf7105da43a29dbb479d85cd1e1adce03d768594f32514f72858bf",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 4,
+        "startDate": "2026-11-23T05:13:05Z",
+        "title": "18\u00b0C"
+      },
+      {
+        "conditionId": "0x95f2b0584e559a1c924748fc5d04eccb97f7685cada5f49ca05f9e9084df40e4",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 5,
+        "startDate": "2026-11-23T05:13:05Z",
+        "title": "19\u00b0C"
+      },
+      {
+        "conditionId": "0xff28540a549269d765b091eb8f4fb351e23dfd0a5e7cb579bbf6055c7c40e4b0",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 6,
+        "startDate": "2026-11-23T05:13:05Z",
+        "title": "20\u00b0C"
+      },
+      {
+        "conditionId": "0x872c14742ef4059856b9e0b1d5ab7568ce06e8b6beada2ad6f508868094980f9",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 7,
+        "startDate": "2026-11-23T05:13:05Z",
+        "title": "21\u00b0C"
+      },
+      {
+        "conditionId": "0x0a0a36c0259fb022f21ee23b0523096f86c44b610b25ef3ce2927f3a3ed84ff1",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 8,
+        "startDate": "2026-11-23T05:13:05Z",
+        "title": "22\u00b0C"
+      },
+      {
+        "conditionId": "0x31ab5e28b0513f9194497d2594db54e5b19590e09e5e73c16fc82b9ef0d08c58",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 9,
+        "startDate": "2026-11-23T05:13:05Z",
+        "title": "23\u00b0C"
+      },
+      {
+        "conditionId": "0xcec9c3777ced3f79e81ce92ce7c8bb33db5d770499cd257edfb4d05322884497",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 10,
+        "startDate": "2026-11-23T05:13:05Z",
+        "title": "24\u00b0C or higher"
+      }
+    ],
+    "negRiskMarketID": "0x7e0d4e4c69e0a222c9cf52c60b12b2f8f164449a3de0e8a768bd3a86ab45c000",
+    "slug": "highest-temperature-in-shenzhen-on-november-25-2026",
+    "startDate": "2026-11-23T05:13:05Z",
+    "title": "Highest temperature in Shenzhen on November 25?"
+  },
+  "highest-temperature-in-shenzhen-on-november-26-2026": {
+    "createdAt": "2026-11-24T05:12:33.809703Z",
+    "created_ts": 1795497153,
+    "creationDate": "2026-11-24T05:13:25.00582Z",
+    "endDate": "2026-11-26T12:00:00Z",
+    "markets": [
+      {
+        "conditionId": "0x4d491c75efc237bc106a3a9f6ee325abf16ced85c7a0faef88610de37a1e93e3",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 0,
+        "startDate": "2026-11-24T05:12:54Z",
+        "title": "17\u00b0C or below"
+      },
+      {
+        "conditionId": "0xd734e4527a238cdeae8f3dd73f86cf12cef7122124c55080a20c5e03ed0eb2b8",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 1,
+        "startDate": "2026-11-24T05:12:54Z",
+        "title": "18\u00b0C"
+      },
+      {
+        "conditionId": "0x1689c85bd3254169e164c8cfba6b61ae135249344abbdb65106700931578da7e",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 2,
+        "startDate": "2026-11-24T05:12:54Z",
+        "title": "19\u00b0C"
+      },
+      {
+        "conditionId": "0x9be0442266020e4049f5c5b6015b5ca7f48dfb141e86b794180b2a694c6b6764",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 3,
+        "startDate": "2026-11-24T05:12:54Z",
+        "title": "20\u00b0C"
+      },
+      {
+        "conditionId": "0x180d258d11e1833ba7c0ab8fc5ab66243a5cb450d9e83003bd7dfdc4e55991c8",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 4,
+        "startDate": "2026-11-24T05:12:54Z",
+        "title": "21\u00b0C"
+      },
+      {
+        "conditionId": "0xa5349a26fe104f3e4745d4ee98e0b8da7302282d11365d513d1d8a5e53573ca8",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 5,
+        "startDate": "2026-11-24T05:12:54Z",
+        "title": "22\u00b0C"
+      },
+      {
+        "conditionId": "0x156fac8ff2a6153df6f615699e2b06cb71ae206e133830dc9eb9403e5399f362",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 6,
+        "startDate": "2026-11-24T05:12:54Z",
+        "title": "23\u00b0C"
+      },
+      {
+        "conditionId": "0xad6ae9501f1a695d03cda41339a919462a55a88d84e3082326e892b46ea60f1e",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 7,
+        "startDate": "2026-11-24T05:12:54Z",
+        "title": "24\u00b0C"
+      },
+      {
+        "conditionId": "0x3ac98f05677437f16f3f2d885e9201831a6400f19a1693229a157f1aded967b7",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 8,
+        "startDate": "2026-11-24T05:12:54Z",
+        "title": "25\u00b0C"
+      },
+      {
+        "conditionId": "0xdcc41d3c0eed2fa1d55261c1bb5bba9433f313eb6fd7f4c241e785099b593f99",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 9,
+        "startDate": "2026-11-24T05:12:54Z",
+        "title": "26\u00b0C"
+      },
+      {
+        "conditionId": "0xb6378e240a91afae495c8ad03cd3c44dd362ffcc2ef6ddf053d5c3ae71b283cf",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 10,
+        "startDate": "2026-11-24T05:12:54Z",
+        "title": "27\u00b0C or higher"
+      }
+    ],
+    "negRiskMarketID": "0x224ed9dad587c2a18e04823388ab1a2aef20ecb42ce1ccc472500a72368fc900",
+    "slug": "highest-temperature-in-shenzhen-on-november-26-2026",
+    "startDate": "2026-11-24T05:12:54Z",
+    "title": "Highest temperature in Shenzhen on November 26?"
+  },
+  "highest-temperature-in-singapore-on-november-25-2026": {
+    "createdAt": "2026-11-23T05:12:03.52812Z",
+    "created_ts": 1795410723,
+    "creationDate": "2026-11-23T05:13:23.54002Z",
+    "endDate": "2026-11-25T12:00:00Z",
+    "markets": [
+      {
+        "conditionId": "0x3e018ead1fb52c1e91e1bbf0068a6d25f5d6ba50226e3bb181f09e53887a3866",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 0,
+        "startDate": "2026-11-23T05:12:22Z",
+        "title": "27\u00b0C or below"
+      },
+      {
+        "conditionId": "0xd94baa56b1f26ee2ce3ae53b57a5130ee083688c5522a5547c8775349bb40316",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 1,
+        "startDate": "2026-11-23T05:12:22Z",
+        "title": "28\u00b0C"
+      },
+      {
+        "conditionId": "0x33c74158e54325e3d95ffddb8ef13ac245e6353eaf5a36e6eea1f64127294f2a",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 2,
+        "startDate": "2026-11-23T05:12:22Z",
+        "title": "29\u00b0C"
+      },
+      {
+        "conditionId": "0xcb7b26051e52d9896ae4fe2f7c1991229e8887e6b9d47eb42f2f579c331d53f7",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 3,
+        "startDate": "2026-11-23T05:12:22Z",
+        "title": "30\u00b0C"
+      },
+      {
+        "conditionId": "0x893e0400ab0b4a2cf7622c96220d2973282d06a0f3f1829ddd124394d1274f33",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 4,
+        "startDate": "2026-11-23T05:12:22Z",
+        "title": "31\u00b0C"
+      },
+      {
+        "conditionId": "0x63c4a73b60dbaafff8721a2c6279d14f90eccb6b9fff097eb18d1f2cc7d341f3",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 5,
+        "startDate": "2026-11-23T05:12:22Z",
+        "title": "32\u00b0C"
+      },
+      {
+        "conditionId": "0xf81d1dc2becc872fe6b60dbe4de4931618028c9a64622e5adf0c727b81d10597",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 6,
+        "startDate": "2026-11-23T05:12:22Z",
+        "title": "33\u00b0C"
+      },
+      {
+        "conditionId": "0x13368ea6456b1e61f170cc299f041862ef4066b0fadab08aa2a32a3efa2ca302",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 7,
+        "startDate": "2026-11-23T05:12:22Z",
+        "title": "34\u00b0C"
+      },
+      {
+        "conditionId": "0x52d8dad45c98d069c686886f77c27862c68bcd061607021395b8bac6cc482546",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 8,
+        "startDate": "2026-11-23T05:12:22Z",
+        "title": "35\u00b0C"
+      },
+      {
+        "conditionId": "0x9ddf91ad2e72807d5f06cc4ca5d7f3d9b0376d0163f7d006a1d9e97b4ac19fbc",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 9,
+        "startDate": "2026-11-23T05:12:22Z",
+        "title": "36\u00b0C"
+      },
+      {
+        "conditionId": "0x45a314bcdd06d4c45d5bef808be9fb74ec5fde5a93ccc48bac2c1ca9f6dadd4c",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 10,
+        "startDate": "2026-11-23T05:12:22Z",
+        "title": "37\u00b0C or higher"
+      }
+    ],
+    "negRiskMarketID": "0x993ef80fb02db639a252337e1bcc0e9d43526cfc3394bd13508b5c54b6a74c00",
+    "slug": "highest-temperature-in-singapore-on-november-25-2026",
+    "startDate": "2026-11-23T05:12:22Z",
+    "title": "Highest temperature in Singapore on November 25?"
+  },
+  "highest-temperature-in-taipei-on-november-25-2026": {
+    "createdAt": "2026-11-23T05:12:20.553543Z",
+    "created_ts": 1795410740,
+    "creationDate": "2026-11-23T05:13:23.540775Z",
+    "endDate": "2026-11-25T12:00:00Z",
+    "markets": [
+      {
+        "conditionId": "0xbc6c5cf961635330929252fc24bce14d165a25141c8911d2fea2941e2ccb964e",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 0,
+        "startDate": "2026-11-23T05:12:41Z",
+        "title": "14\u00b0C or below"
+      },
+      {
+        "conditionId": "0xc8e93c0d594d39e0e527c0dc4c4b005855db4731dd7b8b72ec81d45f1106a4cb",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 1,
+        "startDate": "2026-11-23T05:12:41Z",
+        "title": "15\u00b0C"
+      },
+      {
+        "conditionId": "0x8a78748e6a90d9ce527b0e2fc7fa34e33851f3f7a4d347e4a3e738a0a34c3f48",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 2,
+        "startDate": "2026-11-23T05:12:41Z",
+        "title": "16\u00b0C"
+      },
+      {
+        "conditionId": "0x9374594a20acd8c0670cc322d1984bbca30d5d80de7174bd98837c0ef1e2c40d",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 3,
+        "startDate": "2026-11-23T05:12:41Z",
+        "title": "17\u00b0C"
+      },
+      {
+        "conditionId": "0xf872f0147769607cd2b43aa4f78b978644a0977b6b3ad8ff349a832e17d57c64",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 4,
+        "startDate": "2026-11-23T05:12:41Z",
+        "title": "18\u00b0C"
+      },
+      {
+        "conditionId": "0x4bcba34d842b76b8baa30a935a835138f4af62e21b3aea9163de5b4717b611d3",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 5,
+        "startDate": "2026-11-23T05:12:41Z",
+        "title": "19\u00b0C"
+      },
+      {
+        "conditionId": "0xa08e58cfa21864f5cb9b1010acf6af471509e3db5279c80b3167bcc768919185",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 6,
+        "startDate": "2026-11-23T05:12:41Z",
+        "title": "20\u00b0C"
+      },
+      {
+        "conditionId": "0x2552af30ef3f4a540003025faf2c323be0b6c30b91ca47b30deb94a2afb91a30",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 7,
+        "startDate": "2026-11-23T05:12:41Z",
+        "title": "21\u00b0C"
+      },
+      {
+        "conditionId": "0xcb96addbfa576f9f65208c214d7adc667206bb366ed6858bd2626951ab837d50",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 8,
+        "startDate": "2026-11-23T05:12:41Z",
+        "title": "22\u00b0C"
+      },
+      {
+        "conditionId": "0x4aa5145084d1a809b8830dbb4d3015c75f240705577efdf5c52c56a819de9e56",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 9,
+        "startDate": "2026-11-23T05:12:41Z",
+        "title": "23\u00b0C"
+      },
+      {
+        "conditionId": "0x6de643bd84c51e3f7d7abb7ba49bb87f73061200a6c8eb512159bafdb894bbb1",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 10,
+        "startDate": "2026-11-23T05:12:41Z",
+        "title": "24\u00b0C or higher"
+      }
+    ],
+    "negRiskMarketID": "0xdb0b64a7799affec14205e4b15550fec6a858d6f252f6968bbb937e2801a2200",
+    "slug": "highest-temperature-in-taipei-on-november-25-2026",
+    "startDate": "2026-11-23T05:12:41Z",
+    "title": "Highest temperature in Taipei on November 25?"
+  },
+  "highest-temperature-in-tel-aviv-on-november-25-2026": {
+    "createdAt": "2026-11-23T05:11:40.631767Z",
+    "created_ts": 1795410700,
+    "creationDate": "2026-11-23T05:13:23.503031Z",
+    "endDate": "2026-11-25T12:00:00Z",
+    "markets": [
+      {
+        "conditionId": "0x925910918f273c1319a123a38d07b03de9bb325b6e59136a19943d479a78798a",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 0,
+        "startDate": "2026-11-23T05:11:58Z",
+        "title": "19\u00b0C or below"
+      },
+      {
+        "conditionId": "0x9f763d16f554df21356998586d5910cc81e324af0e8d9f5a827e9b89e31a89bf",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 1,
+        "startDate": "2026-11-23T05:11:58Z",
+        "title": "20\u00b0C"
+      },
+      {
+        "conditionId": "0x23a678dbd86781d0b6d8e6296cd1b8ae7ccd5f3069087e407ed4dd0c7fd49213",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 2,
+        "startDate": "2026-11-23T05:11:58Z",
+        "title": "21\u00b0C"
+      },
+      {
+        "conditionId": "0xbc304778181f1f3098e47dea7b015f5115ef9f460f265d6408aa6f8db40c997d",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 3,
+        "startDate": "2026-11-23T05:11:58Z",
+        "title": "22\u00b0C"
+      },
+      {
+        "conditionId": "0x010c228801981e7de23f989e9f347bf2e96027e6842c72104e52e88dfb88504f",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 4,
+        "startDate": "2026-11-23T05:11:58Z",
+        "title": "23\u00b0C"
+      },
+      {
+        "conditionId": "0xd51b0869841984db505856b9ef364ef1458688881552e22e2fc92e659c090486",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 5,
+        "startDate": "2026-11-23T05:11:58Z",
+        "title": "24\u00b0C"
+      },
+      {
+        "conditionId": "0xc3b8b31982f36f7a8255b0447a6e7dea4c33fb81bd1995386bfca3e776b98d3a",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 6,
+        "startDate": "2026-11-23T05:11:58Z",
+        "title": "25\u00b0C"
+      },
+      {
+        "conditionId": "0x9684a331a1fa6955bdeed20ee3980cb9b695e6ceba8c3365ed85bed24ef311c9",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 7,
+        "startDate": "2026-11-23T05:11:58Z",
+        "title": "26\u00b0C"
+      },
+      {
+        "conditionId": "0x7f1c2f2ceb707476d6237dd5c3c91d075dbd7bc36c69854b777b49ed6acc10b2",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 8,
+        "startDate": "2026-11-23T05:11:58Z",
+        "title": "27\u00b0C"
+      },
+      {
+        "conditionId": "0x7f99ca0512c2577598fd3159c1afa8c018aa48d76ca504b5578dc7a56ce56e55",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 9,
+        "startDate": "2026-11-23T05:11:58Z",
+        "title": "28\u00b0C"
+      },
+      {
+        "conditionId": "0x891f8e7863c23834f7bfa774ea55b642b48120307f6829b7676234c28f79949d",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 10,
+        "startDate": "2026-11-23T05:11:58Z",
+        "title": "29\u00b0C or higher"
+      }
+    ],
+    "negRiskMarketID": "0x76d96f82d10d3a564a180b60cb9df66ba54527ad174513c9360995bf059bc100",
+    "slug": "highest-temperature-in-tel-aviv-on-november-25-2026",
+    "startDate": "2026-11-23T05:11:58Z",
+    "title": "Highest temperature in Tel Aviv on November 25?"
+  },
+  "highest-temperature-in-tokyo-on-november-25-2026": {
+    "createdAt": "2026-11-23T05:11:45.447855Z",
+    "created_ts": 1795410705,
+    "creationDate": "2026-11-23T05:13:23.503031Z",
+    "endDate": "2026-11-25T12:00:00Z",
+    "markets": [
+      {
+        "conditionId": "0xd8df03d96986d25167fb2b8b53cbf3e486d0f08dca9a9cef651d1cb607461a84",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 0,
+        "startDate": "2026-11-23T05:12:08Z",
+        "title": "8\u00b0C or below"
+      },
+      {
+        "conditionId": "0x3a6272c2965b1729868ed1babd19821e948ce8d06c19df6d1ab1a15a6c2ad775",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 1,
+        "startDate": "2026-11-23T05:12:08Z",
+        "title": "9\u00b0C"
+      },
+      {
+        "conditionId": "0x7176deee2bf5c39d6546893a5f8d4b2c677e9a2ad976ecbd90993979e61198c3",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 2,
+        "startDate": "2026-11-23T05:12:08Z",
+        "title": "10\u00b0C"
+      },
+      {
+        "conditionId": "0xcb2d3f781f5af9d113722382b12bf4796026ed0984817bd1923995200841c105",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 3,
+        "startDate": "2026-11-23T05:12:08Z",
+        "title": "11\u00b0C"
+      },
+      {
+        "conditionId": "0x029b7570c15bdf72db372ef9f0cdcd6ac854ebe164a32cb584ae294b6eff5588",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 4,
+        "startDate": "2026-11-23T05:12:08Z",
+        "title": "12\u00b0C"
+      },
+      {
+        "conditionId": "0x2c25ab138bf6b486e56c06fa9fd17f8e701a7ba5d9c802fa7555a19424309986",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 5,
+        "startDate": "2026-11-23T05:12:08Z",
+        "title": "13\u00b0C"
+      },
+      {
+        "conditionId": "0x37d42c41ac5af70eaab2084379d96b51e383500953fee92002bde11608787c39",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 6,
+        "startDate": "2026-11-23T05:12:08Z",
+        "title": "14\u00b0C"
+      },
+      {
+        "conditionId": "0x7d04f689f9b735bae52ea723a1e24679f3f3916f523406ccdfa4353463da1101",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 7,
+        "startDate": "2026-11-23T05:12:08Z",
+        "title": "15\u00b0C"
+      },
+      {
+        "conditionId": "0x92c41494ac165185b6b1d17a6e3460863bd6c79c23182689e72ce5e675a14aef",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 8,
+        "startDate": "2026-11-23T05:12:08Z",
+        "title": "16\u00b0C"
+      },
+      {
+        "conditionId": "0x0c8f74e62307b72002e8ecb249e63dfcc1f55f4c3f29498ee3d0ab3335bade0c",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 9,
+        "startDate": "2026-11-23T05:12:08Z",
+        "title": "17\u00b0C"
+      },
+      {
+        "conditionId": "0x3709a4a02cc40e934e58861ba2d78551e0d09f960304e2029ff00353a5fd0f07",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 10,
+        "startDate": "2026-11-23T05:12:08Z",
+        "title": "18\u00b0C or higher"
+      }
+    ],
+    "negRiskMarketID": "0xbad497ae5b882c1d6e1af1d12bb40709db4f1a1ed1821e2bb29db459ce6e5b00",
+    "slug": "highest-temperature-in-tokyo-on-november-25-2026",
+    "startDate": "2026-11-23T05:12:08Z",
+    "title": "Highest temperature in Tokyo on November 25?"
+  },
+  "highest-temperature-in-toronto-on-november-25-2026": {
+    "createdAt": "2026-11-23T09:56:06.497392Z",
+    "created_ts": 1795427766,
+    "creationDate": "2026-11-23T09:57:25.17266Z",
+    "endDate": "2026-11-25T12:00:00Z",
+    "markets": [
+      {
+        "conditionId": "0x95e17825ec1c5d59ac3dc2889891c942d4f8d244e696b1effb8347607b54feac",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 0,
+        "startDate": "2026-11-23T09:56:27Z",
+        "title": "0\u00b0C or below"
+      },
+      {
+        "conditionId": "0x4308b1a4e8d6036027b7bb2da508131e67d3aa746238bda663371e05f69161f6",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 1,
+        "startDate": "2026-11-23T09:56:27Z",
+        "title": "1\u00b0C"
+      },
+      {
+        "conditionId": "0x4aef05f8cea5e34e7adc9adf5dadba9661090b0f40f62dbdce4a003785e58fe2",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 2,
+        "startDate": "2026-11-23T09:56:27Z",
+        "title": "2\u00b0C"
+      },
+      {
+        "conditionId": "0x7661a1c21da8536f8a6c181f1adb6e368b803953c97c8d021b154c6151036ebc",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 3,
+        "startDate": "2026-11-23T09:56:27Z",
+        "title": "3\u00b0C"
+      },
+      {
+        "conditionId": "0x79200a1ddbd6f9fe25b152fe7d0c576ea9262124c8070751831e671bbd060ad8",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 4,
+        "startDate": "2026-11-23T09:56:27Z",
+        "title": "4\u00b0C"
+      },
+      {
+        "conditionId": "0x4d051dd1b965f4b83b3cd76ffb8e3553850ca2b726c9938beabec980fe189f46",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 5,
+        "startDate": "2026-11-23T09:56:27Z",
+        "title": "5\u00b0C"
+      },
+      {
+        "conditionId": "0x6fb38e90a0180945f318d00ec74bffeb3d792a98b3004e2282d1235fef7ae8e1",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 6,
+        "startDate": "2026-11-23T09:56:27Z",
+        "title": "6\u00b0C"
+      },
+      {
+        "conditionId": "0xafa6c56020c19088024251c3f1001887365971516f970f83fc39479245b7243c",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 7,
+        "startDate": "2026-11-23T09:56:27Z",
+        "title": "7\u00b0C"
+      },
+      {
+        "conditionId": "0xcb3380808eb240a0b996ebddb0a54ee14577acb5d7758bf56ded058e65fa1f93",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 8,
+        "startDate": "2026-11-23T09:56:27Z",
+        "title": "8\u00b0C"
+      },
+      {
+        "conditionId": "0x066e4ded0459efd71fb312f738a32c25526d2f5793795a89ed37873c6165edb5",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 9,
+        "startDate": "2026-11-23T09:56:27Z",
+        "title": "9\u00b0C"
+      },
+      {
+        "conditionId": "0x0330066f4b091f1784f5a09137fcd8a433f7d16bc2a2a3ecef070a24c2f91ec9",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 10,
+        "startDate": "2026-11-23T09:56:27Z",
+        "title": "10\u00b0C or higher"
+      }
+    ],
+    "negRiskMarketID": "0xc1927774e21e6116676288a54905cec3a307b057a610e5620bc9cfe1b8bdf700",
+    "slug": "highest-temperature-in-toronto-on-november-25-2026",
+    "startDate": "2026-11-23T09:56:27Z",
+    "title": "Highest temperature in Toronto on November 25?"
+  },
+  "highest-temperature-in-wellington-on-november-26-2026": {
+    "createdAt": "2026-11-24T05:11:23.813031Z",
+    "created_ts": 1795497083,
+    "creationDate": "2026-11-24T05:13:24.975186Z",
+    "endDate": "2026-11-26T12:00:00Z",
+    "markets": [
+      {
+        "conditionId": "0x5a488f831bd5af9663c945c7bf78f6048860f5a008471b1abb99a58fa6ea1788",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 0,
+        "startDate": "2026-11-24T05:11:45Z",
+        "title": "14\u00b0C or below"
+      },
+      {
+        "conditionId": "0x9a2cebab8b11374d64a479c14479cb405986de5b872ac5b32d3ccdd7178a9e0c",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 1,
+        "startDate": "2026-11-24T05:11:45Z",
+        "title": "15\u00b0C"
+      },
+      {
+        "conditionId": "0x48061581f9a145ee5999097fbf0348f015f35e9c80fff5976474295f7781d093",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 2,
+        "startDate": "2026-11-24T05:11:45Z",
+        "title": "16\u00b0C"
+      },
+      {
+        "conditionId": "0x45d7f79822b9f1d6ef46b540635d290844e9bb5945ee22f642c8dc17051342f5",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 3,
+        "startDate": "2026-11-24T05:11:45Z",
+        "title": "17\u00b0C"
+      },
+      {
+        "conditionId": "0x644021f46708e320ae7e418c68226e0e9e53c6e9b269d48b4c0b5be4d7dd3a32",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 4,
+        "startDate": "2026-11-24T05:11:45Z",
+        "title": "18\u00b0C"
+      },
+      {
+        "conditionId": "0x3f0f4b24f51a7de5ee88fde0d492b5ecbf2900932139c34944a76affad7f9499",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 5,
+        "startDate": "2026-11-24T05:11:45Z",
+        "title": "19\u00b0C"
+      },
+      {
+        "conditionId": "0xbdd8210067c8b4914941c409edcca42fb8364121dc5970c113d9ff2782f5eaa2",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 6,
+        "startDate": "2026-11-24T05:11:45Z",
+        "title": "20\u00b0C"
+      },
+      {
+        "conditionId": "0x791336842ad7caed9a225ea53e65b17449e9bf18aa3513a66565eb06a6bcbade",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 7,
+        "startDate": "2026-11-24T05:11:45Z",
+        "title": "21\u00b0C"
+      },
+      {
+        "conditionId": "0x888743ad590212b31cb38fff824ef1edf15cc2ebcaa67e6f6ed75ab4c88c1b9f",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 8,
+        "startDate": "2026-11-24T05:11:45Z",
+        "title": "22\u00b0C"
+      },
+      {
+        "conditionId": "0x65b1fdd90a72e86fa182ce47e14ca6bbec076d02b33e8319c8af8c5cbb477d7c",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 9,
+        "startDate": "2026-11-24T05:11:45Z",
+        "title": "23\u00b0C"
+      },
+      {
+        "conditionId": "0x4a70e2b32146d5ad37fd66fb0921db2dbb1aa539e760bc1f70b0802e79d9489b",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 10,
+        "startDate": "2026-11-24T05:11:45Z",
+        "title": "24\u00b0C or higher"
+      }
+    ],
+    "negRiskMarketID": "0xa6116b1b7237e363d5cd2425e20d2ae9f6bdd7e22da644fa64a34ff31faa4400",
+    "slug": "highest-temperature-in-wellington-on-november-26-2026",
+    "startDate": "2026-11-24T05:11:45Z",
+    "title": "Highest temperature in Wellington on November 26?"
+  },
+  "highest-temperature-in-wuhan-on-november-25-2026": {
+    "createdAt": "2026-11-23T05:12:35.693355Z",
+    "created_ts": 1795410755,
+    "creationDate": "2026-11-23T05:13:23.540982Z",
+    "endDate": "2026-11-25T12:00:00Z",
+    "markets": [
+      {
+        "conditionId": "0xeca0685511cd2daed2385cc708047c2d48401e6bb741c294ebe9c4403751eb5a",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 0,
+        "startDate": "2026-11-23T05:12:53Z",
+        "title": "9\u00b0C or below"
+      },
+      {
+        "conditionId": "0xad3b5148031b286c786e718d7ffc828dfda9bdbf57edae6c94480d808fdc2e02",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 1,
+        "startDate": "2026-11-23T05:12:53Z",
+        "title": "10\u00b0C"
+      },
+      {
+        "conditionId": "0x266e7a62fc05d05ea420c107ef48b3b4503e01d6958a61067c02f9d6577a0846",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 2,
+        "startDate": "2026-11-23T05:12:53Z",
+        "title": "11\u00b0C"
+      },
+      {
+        "conditionId": "0xdac62f24722fbeb86f8e19af29ad836f2ca07f00fbef281d8fd4d1e9e6e8aa8b",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 3,
+        "startDate": "2026-11-23T05:12:53Z",
+        "title": "12\u00b0C"
+      },
+      {
+        "conditionId": "0x4bcc86e03c371a1fff292e5c7f4755deba27fd898fc8668b4d0fdba69e045311",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 4,
+        "startDate": "2026-11-23T05:12:53Z",
+        "title": "13\u00b0C"
+      },
+      {
+        "conditionId": "0xe0087fd635fee0ac8fa9bdd5d13c1cc9708b9090d3d84f402fbd4db7b9ad81d7",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 5,
+        "startDate": "2026-11-23T05:12:53Z",
+        "title": "14\u00b0C"
+      },
+      {
+        "conditionId": "0x2a954d8d5fed73de649662810791197a87c084192b195f0fe89f32b3d8bd5a79",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 6,
+        "startDate": "2026-11-23T05:12:53Z",
+        "title": "15\u00b0C"
+      },
+      {
+        "conditionId": "0x250e686fa588dbdb860489df91e5d6e365c7727f8541509f89097300e91e7e6f",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 7,
+        "startDate": "2026-11-23T05:12:53Z",
+        "title": "16\u00b0C"
+      },
+      {
+        "conditionId": "0xc4d3828d310d86bee9f363f703b5a05c6af29b492137d842dee77a33f26e2859",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 8,
+        "startDate": "2026-11-23T05:12:53Z",
+        "title": "17\u00b0C"
+      },
+      {
+        "conditionId": "0x6c4f586c781bdb628f4e68de9f5f500cdf6414e08b8b64856612156cbd4821f7",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 9,
+        "startDate": "2026-11-23T05:12:53Z",
+        "title": "18\u00b0C"
+      },
+      {
+        "conditionId": "0x0fc6b693d4a4f50af4f6ab578bd891a1e3caa0607da5de1e997983f119e9944b",
+        "endDate": "2026-11-25T12:00:00Z",
+        "idx": 10,
+        "startDate": "2026-11-23T05:12:53Z",
+        "title": "19\u00b0C or higher"
+      }
+    ],
+    "negRiskMarketID": "0xde02a4baab38c5755e020725f6c14049bcae00fe9d0c468344e0df765d327000",
+    "slug": "highest-temperature-in-wuhan-on-november-25-2026",
+    "startDate": "2026-11-23T05:12:53Z",
+    "title": "Highest temperature in Wuhan on November 25?"
+  },
+  "highest-temperature-in-wuhan-on-november-26-2026": {
+    "createdAt": "2026-11-24T05:12:25.306962Z",
+    "created_ts": 1795497145,
+    "creationDate": "2026-11-24T05:13:25.005335Z",
+    "endDate": "2026-11-26T12:00:00Z",
+    "markets": [
+      {
+        "conditionId": "0x4f009746658bbdcb9dcbf089c3b631efc8a0a23ac64d8717ae3f4ce1b4bffd28",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 0,
+        "startDate": "2026-11-24T05:12:41Z",
+        "title": "14\u00b0C or below"
+      },
+      {
+        "conditionId": "0x54da85a84466324b8bcdf735d5291699452be3cacbdcf50fbfb030af15dd5acd",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 1,
+        "startDate": "2026-11-24T05:12:41Z",
+        "title": "15\u00b0C"
+      },
+      {
+        "conditionId": "0xd92155c59e548e59ffaac66665119c8bcdb0a72394e4c9a42324a5f80ba5f053",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 2,
+        "startDate": "2026-11-24T05:12:41Z",
+        "title": "16\u00b0C"
+      },
+      {
+        "conditionId": "0x3928417606519f1246dd10c970e51e663a45fd0a04ac1fcfa42115ac795f8562",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 3,
+        "startDate": "2026-11-24T05:12:41Z",
+        "title": "17\u00b0C"
+      },
+      {
+        "conditionId": "0x7ffa7ebde1e12adbe3ac8cf6d47e1a984eee7931b31aafaa43372b81141d2d41",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 4,
+        "startDate": "2026-11-24T05:12:41Z",
+        "title": "18\u00b0C"
+      },
+      {
+        "conditionId": "0x670849ecc554a3a39243a406b367c478041bb208b57447436358531e159da4fd",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 5,
+        "startDate": "2026-11-24T05:12:41Z",
+        "title": "19\u00b0C"
+      },
+      {
+        "conditionId": "0x95e3862674ddf5044e1578cb0d54217224557f040823eab5e41b4a080bd6628a",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 6,
+        "startDate": "2026-11-24T05:12:41Z",
+        "title": "20\u00b0C"
+      },
+      {
+        "conditionId": "0x24a3232b5198c446cab58c040a08ade1ee44d95c3e2e4472bf3226731fc23485",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 7,
+        "startDate": "2026-11-24T05:12:41Z",
+        "title": "21\u00b0C"
+      },
+      {
+        "conditionId": "0x10e78977cc18bf62c4f8c39b7b3a90fd7a3e1c2ff55d8d7613ff2175acc7129e",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 8,
+        "startDate": "2026-11-24T05:12:41Z",
+        "title": "22\u00b0C"
+      },
+      {
+        "conditionId": "0x4c4153b1851bd1874f0a28a7a55fb7436b597c11457290c099d6ef53046a4f4b",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 9,
+        "startDate": "2026-11-24T05:12:41Z",
+        "title": "23\u00b0C"
+      },
+      {
+        "conditionId": "0x91a25e602817af2a08e1fb1c78d4b58e369d90699bc073425eea0f18ffcc0293",
+        "endDate": "2026-11-26T12:00:00Z",
+        "idx": 10,
+        "startDate": "2026-11-24T05:12:41Z",
+        "title": "24\u00b0C or higher"
+      }
+    ],
+    "negRiskMarketID": "0xaa9e0934b3a3cf975bd17ece3596ae41372678254fe79be4dd886e4eddecc900",
+    "slug": "highest-temperature-in-wuhan-on-november-26-2026",
+    "startDate": "2026-11-24T05:12:41Z",
+    "title": "Highest temperature in Wuhan on November 26?"
+  }
+}

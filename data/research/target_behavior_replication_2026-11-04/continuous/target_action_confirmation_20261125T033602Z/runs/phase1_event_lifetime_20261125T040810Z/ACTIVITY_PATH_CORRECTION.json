@@ -1,0 +1,7 @@
+{
+  "cause": "relative output paths were evaluated after cd into the run directory",
+  "corrected": true,
+  "data_sha256_unchanged": "0195ca272c5f0570d29a67ab4ad9172818a40026c6991530b0e99a06508cfe25",
+  "data_moved_to": "TARGET_ACTIVITY_LIFETIME_ALL.jsonl",
+  "receipt_moved_to": "TARGET_ACTIVITY_LIFETIME_RECEIPT.json"
+}

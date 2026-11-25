@@ -1,0 +1,42 @@
+{
+  "checks": {
+    "activity_receipt_complete": true,
+    "activity_rows_consistent": true,
+    "behavior_gate_passed": true,
+    "code_hashes_match_prereg": true,
+    "conversion_amount_recomputed": true,
+    "conversion_bits_recomputed": true,
+    "conversion_exact_recomputed": true,
+    "conversions_253_complete": true,
+    "endogenous_type_recomputed": true,
+    "inventory_cosine_recomputed": true,
+    "ledger_47_complete": true,
+    "ledger_no_errors": true,
+    "merge_exact_recomputed": true,
+    "post_conversion_merge_recomputed": true,
+    "prereg_hash_matches": true,
+    "production_no_go": true,
+    "scope_all_checks_pass": true,
+    "stage_c_47_evaluable": true,
+    "stage_c_47_inventory_reconciled": true
+  },
+  "failed_checks": [],
+  "recomputed_metrics": {
+    "conversion_amount_accuracy": 0.8972332015810277,
+    "conversion_bits_accuracy": 0.924901185770751,
+    "conversion_exact_accuracy": 0.8972332015810277,
+    "endogenous_action_accuracy": 0.9991582491582491,
+    "inventory_path_cosine": 0.997948873172847,
+    "merge_exact_accuracy": 0.9251336898395722,
+    "post_conversion_selected_merge_share": 1.0
+  },
+  "schema": "target_action_phase1_independent_audit_v1",
+  "source_hashes": {
+    "behavior_gate": "412745036281f83480102df339a17d32d243cb8d136920f2295e266b94230495",
+    "decoded_conversions": "6febd9f960c8f077abdf48ca2cf01a805fde89468328f738353b2377cc9cb842",
+    "ledger_events": "44c444cb71c63be3260430fb2067af500d6b41d67e78d107be829dfc45bb7de4",
+    "prereg": "7c06b19bec244ab7dc075b6c4673f7882fd93f154855671cd79090fb20ac9883",
+    "stage_c_result": "702fb16232090fcbff3375ce1dab53d4e6589449fcc19c0147ac5734b5082e03"
+  },
+  "status": "PASS"
+}

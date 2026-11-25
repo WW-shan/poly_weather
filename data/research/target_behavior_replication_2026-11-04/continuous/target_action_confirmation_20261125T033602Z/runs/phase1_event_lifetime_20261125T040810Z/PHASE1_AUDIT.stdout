@@ -1,0 +1,13 @@
+{
+  "failed_checks": [],
+  "recomputed_metrics": {
+    "conversion_amount_accuracy": 0.8972332015810277,
+    "conversion_bits_accuracy": 0.924901185770751,
+    "conversion_exact_accuracy": 0.8972332015810277,
+    "endogenous_action_accuracy": 0.9991582491582491,
+    "inventory_path_cosine": 0.997948873172847,
+    "merge_exact_accuracy": 0.9251336898395722,
+    "post_conversion_selected_merge_share": 1.0
+  },
+  "status": "PASS"
+}

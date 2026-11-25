@@ -1,0 +1,92 @@
+CONVERSION rows 253  events 46  span 2026-11-23 07:40:28 -> 2026-11-25 01:06:31 UTC
+event metadata local/fetched: 47/46; missing=0
+tx inputs available: 253/253; missing=0
+decoded 253/253
+
+== popcount / true cash ==
+  popcount 2: n= 245  amount=  1586.23  true cash=  1586.23  api usdc=  1586.23
+  popcount 3: n=   8  amount=    26.12  true cash=    52.25  api usdc=    52.25
+  TOTAL true cash $1,638.48  api usdc $1,638.48  understated $0.00
+
+== converted bucket positions (how often each question index is in indexSet) ==
+  index  5:  125 conversions   e.g. ('19°C',)
+  index  6:  114 conversions   e.g. ('78-79°F',)
+  index  7:   88 conversions   e.g. ('18°C',)
+  index  4:   76 conversions   e.g. ('15°C',)
+  index  8:   62 conversions   e.g. ('22°C',)
+  index  3:   35 conversions   e.g. ('72-73°F',)
+  index  9:   10 conversions   e.g. ('23°C',)
+  index  2:    4 conversions   e.g. ('50-51°F',)
+
+== indexSet shapes ==
+  (5, 7): 46
+  (5, 6): 33
+  (4, 6): 29
+  (6, 8): 25
+  (4, 7): 20
+  (5, 8): 20
+  (6, 7): 12
+  (4, 5): 11
+  (3, 6): 9
+  (3, 5): 9
+  (3, 4): 7
+  (8, 9): 7
+  (7, 8): 5
+  (2, 3): 4
+  (4, 8): 3
+  (3, 7): 3
+  (3, 4, 5): 2
+  (4, 6, 7): 1
+  (5, 6, 8): 1
+  (3, 4, 6): 1
+
+== top events by true conversion cash ==
+    134.95  n=13 amt= 130.89  highest-temperature-in-hong-kong-on-november-25-2026  idx={5: 6, 7: 2, 8: 11, 6: 1, 9: 7}
+     94.24  n=12 amt=  94.24  highest-temperature-in-chengdu-on-november-25-2026  idx={4: 12, 5: 1, 7: 11}
+     77.34  n= 7 amt=  77.34  highest-temperature-in-beijing-on-november-25-2026  idx={5: 4, 7: 6, 8: 4}
+     74.55  n=14 amt=  73.77  highest-temperature-in-miami-on-november-25-2026  idx={3: 8, 4: 6, 6: 11, 5: 4}
+     64.95  n= 6 amt=  64.95  highest-temperature-in-wellington-on-november-26-2026  idx={5: 6, 7: 6}
+     61.68  n=10 amt=  61.68  highest-temperature-in-guangzhou-on-november-25-2026  idx={4: 2, 8: 10, 5: 7, 6: 1}
+     59.07  n= 8 amt=  57.94  highest-temperature-in-seoul-on-november-25-2026  idx={4: 7, 6: 4, 7: 2, 3: 4}
+     55.05  n=12 amt=  52.45  highest-temperature-in-paris-on-november-25-2026  idx={5: 11, 6: 4, 8: 10}
+     52.30  n= 7 amt=  52.30  highest-temperature-in-london-on-november-26-2026  idx={4: 7, 6: 7}
+     51.49  n= 6 amt=  51.49  highest-temperature-in-shenzhen-on-november-25-2026  idx={6: 5, 8: 6, 9: 1}
+     47.32  n= 7 amt=  47.32  highest-temperature-in-los-angeles-on-november-25-2026  idx={6: 3, 7: 7, 5: 4}
+     46.86  n= 8 amt=  46.86  highest-temperature-in-hong-kong-on-november-26-2026  idx={5: 1, 9: 2, 6: 7, 7: 3, 8: 3}
+     42.92  n= 7 amt=  42.92  highest-temperature-in-seattle-on-november-25-2026  idx={5: 7, 7: 7}
+     41.02  n= 8 amt=  41.02  highest-temperature-in-kuala-lumpur-on-november-25-2026  idx={5: 4, 6: 2, 3: 6, 7: 4}
+     41.00  n= 4 amt=  41.00  highest-temperature-in-milan-on-november-25-2026  idx={4: 4, 7: 3, 5: 1}
+     40.64  n= 5 amt=  40.64  highest-temperature-in-taipei-on-november-25-2026  idx={5: 5, 7: 5}
+     40.12  n= 8 amt=  40.12  highest-temperature-in-chicago-on-november-25-2026  idx={5: 7, 6: 5, 4: 4}
+     36.00  n= 5 amt=  36.00  highest-temperature-in-paris-on-november-26-2026  idx={4: 1, 8: 2, 6: 1, 5: 3, 7: 3}
+     35.00  n=10 amt=  35.00  highest-temperature-in-wuhan-on-november-25-2026  idx={7: 2, 8: 10, 6: 8}
+     35.00  n= 7 amt=  35.00  highest-temperature-in-atlanta-on-november-25-2026  idx={4: 4, 6: 7, 5: 3}
+
+== per-conversion detail (first 25) ==
+  11-23 07:40  $  2.27 amt=  1.13 k=3 bits=[4, 6, 7] labels=['9°C', '11°C', '12°C']  highest-temperature-in-seoul-on-november-25-2026
+  11-23 07:41  $ 11.87 amt= 11.87 k=2 bits=[6, 7] labels=['11°C', '12°C']  highest-temperature-in-seoul-on-november-25-2026
+  11-23 08:19  $  1.13 amt=  1.13 k=2 bits=[4, 6] labels=['9°C', '11°C']  highest-temperature-in-seoul-on-november-25-2026
+  11-23 09:58  $  5.00 amt=  5.00 k=2 bits=[4, 7] labels=['11°C', '14°C']  highest-temperature-in-shanghai-on-november-25-2026
+  11-23 12:13  $ 12.40 amt= 12.40 k=2 bits=[5, 6] labels=['5°C', '6°C']  highest-temperature-in-paris-on-november-25-2026
+  11-23 12:16  $  4.26 amt=  4.26 k=2 bits=[5, 6] labels=['9°C', '10°C']  highest-temperature-in-busan-on-november-25-2026
+  11-23 12:21  $  5.00 amt=  5.00 k=2 bits=[4, 7] labels=['11°C', '14°C']  highest-temperature-in-shanghai-on-november-25-2026
+  11-23 12:24  $  1.59 amt=  1.59 k=2 bits=[5, 6] labels=['9°C', '10°C']  highest-temperature-in-busan-on-november-25-2026
+  11-23 13:18  $  5.20 amt=  2.60 k=3 bits=[5, 6, 8] labels=['5°C', '6°C', '8°C']  highest-temperature-in-paris-on-november-25-2026
+  11-23 13:41  $  5.00 amt=  5.00 k=2 bits=[4, 5] labels=['23°C', '24°C']  highest-temperature-in-tel-aviv-on-november-25-2026
+  11-23 13:42  $  4.92 amt=  4.92 k=2 bits=[5, 8] labels=['5°C', '8°C']  highest-temperature-in-paris-on-november-25-2026
+  11-23 13:45  $  1.80 amt=  1.80 k=2 bits=[5, 8] labels=['5°C', '8°C']  highest-temperature-in-paris-on-november-25-2026
+  11-23 13:57  $  8.00 amt=  8.00 k=2 bits=[5, 7] labels=['8°C', '10°C']  highest-temperature-in-beijing-on-november-25-2026
+  11-23 14:42  $  5.00 amt=  5.00 k=2 bits=[5, 7] labels=['8°C', '10°C']  highest-temperature-in-beijing-on-november-25-2026
+  11-23 14:44  $  3.19 amt=  3.19 k=2 bits=[5, 8] labels=['5°C', '8°C']  highest-temperature-in-paris-on-november-25-2026
+  11-23 15:17  $  4.98 amt=  4.98 k=2 bits=[7, 8] labels=['16°C', '17°C']  highest-temperature-in-wuhan-on-november-25-2026
+  11-23 15:52  $  3.02 amt=  3.02 k=2 bits=[6, 8] labels=['15°C', '17°C']  highest-temperature-in-wuhan-on-november-25-2026
+  11-23 16:13  $ 23.99 amt= 23.99 k=2 bits=[4, 7] labels=['6°C', '9°C']  highest-temperature-in-milan-on-november-25-2026
+  11-23 16:14  $  4.00 amt=  4.00 k=2 bits=[4, 7] labels=['6°C', '9°C']  highest-temperature-in-milan-on-november-25-2026
+  11-23 16:55  $  4.04 amt=  4.04 k=2 bits=[4, 5] labels=['23°C', '24°C']  highest-temperature-in-tel-aviv-on-november-25-2026
+  11-23 17:06  $  8.00 amt=  8.00 k=2 bits=[4, 6] labels=['31°C', '33°C']  highest-temperature-in-singapore-on-november-25-2026
+  11-23 18:02  $  1.56 amt=  0.78 k=3 bits=[3, 4, 6] labels=['72-73°F', '74-75°F', '78-79°F']  highest-temperature-in-miami-on-november-25-2026
+  11-23 18:03  $  7.22 amt=  7.22 k=2 bits=[4, 6] labels=['74-75°F', '78-79°F']  highest-temperature-in-miami-on-november-25-2026
+  11-23 18:14  $  4.80 amt=  4.80 k=2 bits=[5, 8] labels=['5°C', '8°C']  highest-temperature-in-paris-on-november-25-2026
+  11-23 19:00  $  1.95 amt=  1.95 k=2 bits=[7, 8] labels=['16°C', '17°C']  highest-temperature-in-wuhan-on-november-25-2026
+
+wrote data/research/target_behavior_replication_2026-11-04/continuous/target_action_confirmation_20261125T033602Z/runs/phase1_event_lifetime_20261125T040810Z/DECODED_CONVERSIONS.json

@@ -28,3 +28,14 @@ activity snapshot.
 - Independent audit: **PASS**, 0 failed checks.
 
 This is a feasibility result. It establishes that the target and the admitted public L2 data overlap materially. It does **not** establish inventory completeness, order placement, cancellation, queue priority, execution economics, or PnL. The 47 eligible events are the frozen Phase 1 candidate population; inventory completeness must be evaluated on the full event lifetime.
+
+## Phase 1 result — BEHAVIOR GATE PASSED — 2026-11-25T04:26:00Z
+
+- All **47/47** events are inventory-complete from a pre-creation collection boundary through the ee9d stop.
+- Activity: **4,587** scoped rows; **3,399** trades, **935** MERGEs, **253** CONVERSIONs.
+- All **253/253** conversions decoded; **4,125/4,125** activity transactions have public-chain positions; no ambiguous same-transaction inventory group.
+- All **498** Phase 0 in-scope trade fingerprints remain present in the event-lifetime scan.
+- Ledger: zero errors, zero negative balances. Stop inventory is **16,521.050844 YES** and **1,145.928204 NO** shares; all 47 events are net YES.
+- Frozen Stage C: MERGE exact **92.51%**, CONVERSION bits **92.49%**, amount **89.72%**, endogenous type **99.92%**, post-conversion selected merge **100%**, inventory-path cosine **99.795%**.
+- The preregistered behavior gate passed on its single evaluation. Independent audit passed with zero failed checks.
+- This is conditional inventory behavior only. Exact own-order placement, cancel/replace, queue priority and private fees remain **DATA_BLOCKED**. Production remains **NO-GO**.
