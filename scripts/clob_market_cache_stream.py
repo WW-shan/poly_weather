@@ -539,7 +539,18 @@ class ClobMarketCacheStream:
                         await asyncio.gather(
                             heartbeat_task, return_exceptions=True)
                     if not self._stop_event.is_set():
-                        raise ConnectionError('market stream closed')
+                        # websockets' async iterator ends normally after a
+                        # close handshake.  Preserve the negotiated close
+                        # metadata so a transport outage can be distinguished
+                        # from a server policy stop or an idle timeout.
+                        close_code = getattr(ws, 'close_code', None)
+                        close_reason = getattr(ws, 'close_reason', None)
+                        message = 'market stream closed'
+                        if close_code is not None:
+                            message += f' code={close_code}'
+                        if close_reason:
+                            message += f' reason={close_reason}'
+                        raise ConnectionError(message)
             except asyncio.CancelledError:
                 raise
             except Exception as exc:

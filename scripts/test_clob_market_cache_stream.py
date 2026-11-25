@@ -960,3 +960,29 @@ def test_empty_connection_error_still_records_exception_type():
     row = stream.health()['errors'][-1]
     assert row['error']
     assert 'ConnectionResetError' in row['error']
+
+
+def test_disconnect_preserves_websocket_close_code_and_reason():
+    async def scenario():
+        cache = cache_mod.BookCache()
+        first = FakeWebSocket([_book(TOKEN_A)], stay_open=False)
+        first.close_code = 1012
+        first.close_reason = 'service restart'
+        second = FakeWebSocket([_book(TOKEN_A)], stay_open=True)
+        stream = _stream(cache, [[TOKEN_A]], [first, second])
+        await stream.start(wait_for_ready=False)
+        try:
+            for _ in range(200):
+                errors = stream.health()['errors']
+                if errors:
+                    break
+                await asyncio.sleep(0.01)
+            errors = stream.health()['errors']
+            assert errors
+            message = errors[0]['error']
+            assert 'market stream closed' in message
+            assert 'code=1012' in message
+            assert 'reason=service restart' in message
+        finally:
+            await stream.stop()
+    asyncio.run(scenario())
