@@ -1,0 +1,124 @@
+{
+  "admission": "PUBLIC_DATA_ADMITTED",
+  "admission_scope": "public L2/execution-data sufficiency for the frozen bounded pair replay",
+  "boundaries": {
+    "authenticated_own_order_lifecycle": "DATA_BLOCKED",
+    "cancel_replace": "DATA_BLOCKED",
+    "exact_own_queue_position": "DATA_BLOCKED",
+    "partial_maker_fills": "DATA_BLOCKED",
+    "pnl": "PNL_PENDING",
+    "private_fee_receipts": "DATA_BLOCKED",
+    "production": "NO-GO"
+  },
+  "economic_result": {
+    "buy_cost": 405.7302339120001,
+    "buy_shares": 523.947846,
+    "event_pnl": {
+      "highest-temperature-in-guangzhou-on-november-25-2026": 0.09999999999999964,
+      "highest-temperature-in-hong-kong-on-november-25-2026": 0.8000000000000007,
+      "highest-temperature-in-london-on-november-25-2026": 0.24405385999999973,
+      "highest-temperature-in-milan-on-november-25-2026": 0.1999999999999993,
+      "highest-temperature-in-seoul-on-november-25-2026": 0.3999999999999986
+    },
+    "events": 14,
+    "fee_paid": 0.0,
+    "fill_quote_age_max_seconds": 790.3570001125336,
+    "fill_quote_age_median_seconds": 53.793999910354614,
+    "fills": 32,
+    "fresh_book_coverage_avg": 0.8432835820895522,
+    "fresh_book_coverage_end": 1.0,
+    "fresh_book_coverage_min": 0.0,
+    "mark_pnl": -10.466973353000004,
+    "nobook_book_cost_max": 0.0,
+    "pnl_status": "PNL_PENDING",
+    "positions": 17,
+    "realized_total": 1.744053859999998,
+    "settlement_coverage": 1.0,
+    "stale_book_cost_max": 333.503194772,
+    "status": "NEGATIVE_AND_UNRESOLVED",
+    "total": -8.722919493000006,
+    "unresolved_cost": 340.27159477199996,
+    "warning": "No profitability claim. Mark-to-market was negative and unresolved inventory remains."
+  },
+  "evidence_files": {
+    "depth_build_output": "data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/final_admission_ee9d_20261125T011701Z/DEPTH.jsonl",
+    "depth_build_output_committed": false,
+    "depth_gate_program": "data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/final_admission_ee9d_20261125T011701Z/VERIFY_DEPTH.sh",
+    "pair_fill_final_command": "data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/final_admission_ee9d_20261125T011701Z/PAIR_FILL_FINAL_COMMAND.txt",
+    "pair_fill_gate_program": "data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/final_admission_ee9d_20261125T011701Z/VERIFY_PAIR_FILL_FINAL.sh",
+    "protocol": "data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/FINAL_ADMISSION_PROTOCOL.md"
+  },
+  "frozen_identity": {
+    "conditions": 476,
+    "min_vol24": 501.053,
+    "session_manifest_sha256": "d0f62b46c6ddd8301bb268092613207ade99f7aafeeaa09d85b7054c659f030e",
+    "start_received_ts": 1795558567.799967,
+    "start_utc": "2026-11-24T22:16:07Z",
+    "stop_received_ts": 1795569360.3717859,
+    "stop_utc": "2026-11-25T01:16:00Z",
+    "tape_bytes": 6426531227,
+    "tape_sha256": "6a9531f3e332251e4b5a973bd12f031286f3df2e6365311a4c170c82d3662ab0",
+    "tokens": 952,
+    "universe_snapshot_sha256": "a20ddc6a52bc3859ae9317aac6ea4bb27ff5550d89371f626b4c3d0bdfcbc929"
+  },
+  "gates": {
+    "full_depth": {
+      "available_rows": 17603,
+      "depth_jsonl": "data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/final_admission_ee9d_20261125T011701Z/DEPTH.jsonl",
+      "depth_jsonl_bytes": 112187131,
+      "depth_jsonl_sha256": "65b188ba81cf70633cc9b10bbb0e83d188b2cd15c09631e9aec3506c91787b7f",
+      "evidence": "data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/final_admission_ee9d_20261125T011701Z/DEPTH_GATE.json",
+      "in_scope_nonempty_rows": 17603,
+      "missing_rows": 0,
+      "out_of_scope_disallowed": 0,
+      "rows": 30899,
+      "sha256": "227b92080d0c90e6f3553adf9426af1c73f060a4b2ce74375ca378b510e1434b",
+      "status": "PASS",
+      "top_mismatches": 0
+    },
+    "full_test_suite": {
+      "evidence": "data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/full_suite_post_fee_fix_20261125T022014Z",
+      "exit_code": 0,
+      "failed": 0,
+      "maximum_rss_bytes": 281985024,
+      "passed": 3736,
+      "skipped": 52,
+      "status": "PASS",
+      "stdout_sha256": "161131e72e1c437aba4cc772d3680e28051f85e770589919005e1c2441c5cd7f",
+      "swaps": 0,
+      "time_sha256": "bc625eb5fc732027cae2c8a22f5cad7e33f87632f80250aa4768d1d20078d38a"
+    },
+    "manifest_bound_replay": {
+      "clean_sessions": 1,
+      "complete_sessions": 1,
+      "evidence": "data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/final_admission_ee9d_20261125T011701Z/REPLAY.json",
+      "reconciled_stale_snapshots": 5,
+      "sha256": "da7e5d152b4e868abd01ad54796795957406b32cdcd6ba4726a4b8fde18e4934",
+      "status": "PASS",
+      "tokens_seen": 952,
+      "verified_sessions": 1
+    },
+    "per_fill_depth_fee": {
+      "evidence": "data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/final_admission_ee9d_20261125T011701Z/PAIR_FILL_FINAL_GATE.json",
+      "fill_log": "data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/final_admission_ee9d_20261125T011701Z/PAIR_FILL_FINAL.json",
+      "fill_log_sha256": "67c0e47107c9e3a5a99190eb62acab0eb37b04ecb82e7c29d36c1fa33280eb5d",
+      "fills": 32,
+      "per_fill_depth_violation": null,
+      "per_fill_fee_violation": null,
+      "sha256": "8b1d6787883abceca1e1c8ee69c12226a590fad371866f2b932e017f18e41c84",
+      "status": "PASS"
+    },
+    "trade_coverage": {
+      "conditions": 476,
+      "evidence": "data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/final_admission_ee9d_20261125T011701Z/TRADE_COVERAGE.json",
+      "realtime_rows": 2851,
+      "selected_cycle": 22,
+      "sha256": "62e6da067168f5af635afa46bfb1adb21932778771896089f4fabcbb88929740",
+      "status": "PASS",
+      "taker_rows": 1467
+    }
+  },
+  "schema": "poly_weather_public_l2_final_admission_v1",
+  "session_id": "ee9dd64dfeaa4d1ebbfafad8cf64bdf2",
+  "status": "PASS"
+}

@@ -1,0 +1,56 @@
+{
+  "checks": {
+    "completion_fills_without_full_depth_zero": true,
+    "fill_count_matches_summary": true,
+    "fill_depth_coverage_one": true,
+    "fill_depth_fallback_reasons_empty": true,
+    "fill_depth_sources_full_l2": true,
+    "fills_missing_depth_provenance_zero": true,
+    "fills_missing_fee_schedule_zero": true,
+    "fills_missing_quote_age_zero": true,
+    "fills_stale_quote_zero": true,
+    "fills_without_full_depth_zero": true,
+    "maker_fills_without_full_depth_zero": true,
+    "per_fill_depth_violation_null": true,
+    "per_fill_fee_violation_null": false
+  },
+  "failed_checks": [
+    "per_fill_fee_violation_null"
+  ],
+  "fills": 32,
+  "metrics": {
+    "buy_cost": 405.7302339120001,
+    "buy_sh": 523.947846,
+    "event_pnl": {
+      "highest-temperature-in-guangzhou-on-november-25-2026": 0.09999999999999964,
+      "highest-temperature-in-hong-kong-on-november-25-2026": 0.8000000000000007,
+      "highest-temperature-in-london-on-november-25-2026": 0.24405385999999973,
+      "highest-temperature-in-milan-on-november-25-2026": 0.1999999999999993,
+      "highest-temperature-in-seoul-on-november-25-2026": 0.3999999999999986
+    },
+    "events": 14,
+    "fee_paid": 0.0,
+    "fill_quote_age_max": 790.3570001125336,
+    "fill_quote_age_median": 53.793999910354614,
+    "fresh_book_coverage_avg": 0.8432835820895522,
+    "fresh_book_coverage_end": 1.0,
+    "fresh_book_coverage_min": 0.0,
+    "mark_pnl": -10.466973353000004,
+    "max_inv": 370.5352077,
+    "nobook_book_cost_max": 0.0,
+    "positions": 17,
+    "realized_total": 1.744053859999998,
+    "settlement_coverage": 1.0,
+    "stale_book_cost_max": 333.503194772,
+    "total": -8.722919493000006,
+    "unresolved_cost": 340.27159477199996
+  },
+  "per_fill_depth_violation": null,
+  "per_fill_fee_violation": "fill 0 fee_schedule is missing",
+  "schema": "poly_weather_pair_fill_evidence_gate_v1",
+  "source": "/Users/ww/Project/poly_weather/data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/final_admission_ee9d_20261125T011701Z/PAIR_FILL_PREFLIGHT.json",
+  "source_bytes": 5653773,
+  "source_sha256": "0781577c4601f932f84bf48809ad70e69dd359f243422667019176c8e8af8ab7",
+  "status": "FAIL",
+  "summary_fills": 32
+}

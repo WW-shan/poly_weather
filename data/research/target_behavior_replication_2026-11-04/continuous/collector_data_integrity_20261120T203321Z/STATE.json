@@ -38,7 +38,7 @@
     "test": "scripts/test_audit_trade_tape_coverage.py",
     "tests_passed": 11
   },
-  "blocker": "Production remains NO-GO: authenticated own-order lifecycle evidence is unavailable and current 2026-11-24 settlements are not matured. Public native-clean session 9d71 is verified for L2 depth/replay; 9c96 is still open.",
+  "blocker": "Public-data execution admission is complete for ee9d. Authenticated own-order lifecycle, exact own queue, partial maker fills, cancel/replace and private fee receipts remain DATA_BLOCKED. The strategy result is negative and unresolved, so PnL remains PNL_PENDING and production remains NO-GO.",
   "book_snapshot_semantics_audit": {
     "note": "raw replay state best fields are not computed; snapshot() computes best_bid/ask from full depth",
     "result": "PASS",
@@ -53,6 +53,9 @@
     "corrected_depth_max_rss_bytes": 175341568,
     "corrected_depth_seconds": 1924.51,
     "d45_replay_max_rss_bytes": 75661312,
+    "final_pair_replay_max_rss_bytes": 4021010432,
+    "final_pair_replay_peak_footprint_bytes": 5117710392,
+    "final_pair_replay_seconds": 337.48,
     "full_suite_max_rss_bytes": 705036288,
     "latest_full_suite_max_rss_bytes": 299663360,
     "latest_full_suite_peak_footprint_bytes": 297517944,
@@ -204,7 +207,7 @@
       "session_id": "593987a0974846ebabf4e162fa804fe7"
     }
   ],
-  "current_hypothesis": "H-C11R/H-C7/H-C15 final real-data admission",
+  "current_hypothesis": "H-C16: corrected depth plus per-fill gates make the frozen public-L2 replay decision-complete",
   "current_session": {
     "note": "next collector session; not part of ee9d admission evidence",
     "ready_tokens": 852,
@@ -229,7 +232,7 @@
     "session_complete": true,
     "session_id": "8babb8b60b6d4846a538432fe68a80a8"
   },
-  "cycle": 42,
+  "cycle": 43,
   "d45_replay": {
     "bad_json": 0,
     "coverage_complete": true,
@@ -339,43 +342,39 @@
     }
   ],
   "final_admission": {
-    "admission": "PENDING",
+    "admission": "PUBLIC_DATA_ADMITTED",
     "corrected_depth": "PASS",
-    "depth_bytes": 112187131,
-    "depth_gate": "data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/final_admission_ee9d_20261125T011701Z/DEPTH_GATE.json",
-    "depth_sha256": "65b188ba81cf70633cc9b10bbb0e83d188b2cd15c09631e9aec3506c91787b7f",
-    "full_suite": "3736 passed, 52 skipped, 0 failed",
-    "full_suite_evidence": "data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/full_suite_post_fee_fix_20261125T022014Z",
-    "per_fill_gate": "PENDING_FINAL_CORRECTED_DEPTH",
+    "economic_result": "NEGATIVE_AND_UNRESOLVED",
+    "evidence": "data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/final_admission_ee9d_20261125T011701Z/FINAL_ADMISSION.json",
+    "own_order_lifecycle": "DATA_BLOCKED",
+    "per_fill_gate": "PASS",
+    "pnl": "PNL_PENDING",
     "post_fee_full_suite": "PASS",
+    "production": "NO-GO",
     "protocol": "data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/FINAL_ADMISSION_PROTOCOL.md",
-    "protocol_clarification": "Out-of-universe source rows must be explicit non-usable exclusions; all completeness counters remain scoped to the frozen 476-condition universe.",
     "replay": "PASS",
     "session_id": "ee9dd64dfeaa4d1ebbfafad8cf64bdf2",
+    "status": "PASS",
     "trade_coverage": "PASS"
   },
   "final_admission_run": {
-    "admission": "PENDING",
+    "admission": "PUBLIC_DATA_ADMITTED",
     "depth": "PASS",
-    "depth_available": 17603,
     "depth_bytes": 112187131,
-    "depth_evidence": "data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/final_admission_ee9d_20261125T011701Z/DEPTH.summary.json",
-    "depth_gate": "data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/final_admission_ee9d_20261125T011701Z/DEPTH_GATE.json",
-    "depth_invalid_reason": "min_received_ts dropped startup-spooled book events",
-    "depth_missing": 0,
-    "depth_rerun_command": "data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/final_admission_ee9d_20261125T011701Z/DEPTH_RERUN_COMMAND.txt",
-    "depth_rows": 30899,
     "depth_sha256": "65b188ba81cf70633cc9b10bbb0e83d188b2cd15c09631e9aec3506c91787b7f",
-    "depth_top_mismatches": 0,
+    "economic_status": "NEGATIVE_AND_UNRESOLVED",
+    "fill_log_sha256": "67c0e47107c9e3a5a99190eb62acab0eb37b04ecb82e7c29d36c1fa33280eb5d",
+    "fills": 32,
+    "final_admission_evidence": "data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/final_admission_ee9d_20261125T011701Z/FINAL_ADMISSION.json",
     "full_suite": "PASS",
-    "full_suite_evidence": "data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/full_suite_post_fee_fix_20261125T022014Z",
-    "in_scope_depth_coverage": 1.0,
+    "mark_pnl": -10.466973353000004,
     "path": "data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/final_admission_ee9d_20261125T011701Z",
-    "per_fill": "FINAL_CORRECTED_DEPTH_RERUN_PENDING",
+    "per_fill": "PASS",
+    "realized_total": 1.744053859999998,
     "replay": "PASS",
-    "replay_evidence": "data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/final_admission_ee9d_20261125T011701Z/REPLAY.json",
-    "replay_sha256": "da7e5d152b4e868abd01ad54796795957406b32cdcd6ba4726a4b8fde18e4934",
-    "trade_coverage": "PASS"
+    "total": -8.722919493000006,
+    "trade_coverage": "PASS",
+    "unresolved_cost": 340.27159477199996
   },
   "final_candidate_session": {
     "errors": 0,
@@ -514,9 +513,9 @@
     "timeout_seconds": 180
   },
   "historical_manifest_restriction": "9d71 and other pre-recovery sessions cannot be treated as currently reproducible clean evidence because their manifests/tapes were deleted. Preserve their audit summaries, but require ee9d or a later session for the exact clean gate.",
-  "incumbent": "ee9dd64dfeaa4d1ebbfafad8cf64bdf2 (natural stop; session_complete=true; session_clean=true; 952/952; 0 gaps/reconnects/errors/server-time/stale)",
+  "incumbent": "ee9dd64dfeaa4d1ebbfafad8cf64bdf2 (PUBLIC_DATA_ADMITTED; production NO-GO)",
   "known_external_limitation": "Mid-session CLOB transport disconnects occur; a segment with any gap/reconnect is rejected. Local collector does not fabricate continuity across the gap.",
-  "last_checkpoint_utc": "2026-11-25T02:32:49Z",
+  "last_checkpoint_utc": "2026-11-25T02:41:14Z",
   "latest_l2_event_selection": {
     "health": "fresh",
     "implementation": "max st_mtime_ns",
@@ -584,7 +583,7 @@
     "gamma_proxy": "HTTP 200 on HEAD probe; subsequent bounded GET failed with empty body/SSL_ERROR_SYSCALL",
     "websocket": "ConnectionResetError on both shards"
   },
-  "next_action": "Verify corrected no-min-received DEPTH.jsonl against the frozen row/replay gate; then rerun the frozen pair strategy on it and apply both per-fill evidence checks; retain the post-fee full suite. Do not admit on a partial or aggregate-only result.",
+  "next_action": "No further public-data collection experiment is required for the frozen scope. The next valid research step requires authenticated read-only own-order lifecycle evidence (orders, partial fills, cancel/replace, private fee receipts); keep it DATA_BLOCKED and never submit live orders until production gates are separately satisfied.",
   "no_progress_cycles": 0,
   "pair_fee_history_fix": {
     "bug": "pair_shadow_replay.main did not load/pass point-in-time fee schedules, so maker fill fee_schedule was null",
@@ -667,7 +666,7 @@
     "tape_deleted_after_verification": true
   },
   "production": "NO-GO",
-  "progress_signature": "ee9d replay+trade+depth PASS; post-fee suite PASS; final corrected-depth per-fill replay PENDING",
+  "progress_signature": "ee9d replay+trade+depth+per-fill+full-suite PASS; PUBLIC_DATA_ADMITTED; economics negative/unresolved; own-order DATA_BLOCKED; production NO-GO",
   "rejected_recent_sessions": [
     {
       "evidence": "data/research/cleanroom_20261124_final_live_da43/REJECTED_L2_677A_TIME_REGRESSION_20261124.json",
@@ -792,7 +791,7 @@
     ],
     "tape_size_before_after": 14855394863
   },
-  "status": "RUNNING",
+  "status": "PUBLIC_DATA_ADMITTED",
   "stream_integrity": {
     "bounded_delta_history_per_token": 128,
     "delta_superseded_by_newer_full_book": true,

@@ -1,0 +1,14 @@
+{
+  "admission": "PUBLIC_DATA_ADMITTED",
+  "fills": 32,
+  "gates": {
+    "full_depth": "PASS",
+    "full_test_suite": "PASS",
+    "manifest_bound_replay": "PASS",
+    "per_fill_depth_fee": "PASS",
+    "trade_coverage": "PASS"
+  },
+  "status": "PASS",
+  "total": -8.722919493000006,
+  "unresolved_cost": 340.27159477199996
+}

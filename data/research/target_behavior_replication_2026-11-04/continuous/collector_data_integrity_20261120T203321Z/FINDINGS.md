@@ -540,3 +540,57 @@ session `session_complete=false`.
   both null. Evidence: `PAIR_FILL_PREFLIGHT_FEEFIX_GATE.json`.
 - This is still a preflight over same-response depth rows. The final fill log
   will be regenerated from the corrected full-session depth artifact.
+
+## Final public-data admission — 2026-11-25T02:41:14Z
+
+### Verdict
+
+- Public L2/execution data: **PUBLIC_DATA_ADMITTED** for the frozen bounded pair replay.
+- Strategy economics: **NEGATIVE_AND_UNRESOLVED**, not a profitability pass.
+- Authenticated own-order lifecycle, exact own queue, partial maker fills,
+  cancel/replace and private fee receipts: **DATA_BLOCKED**.
+- PnL: **PNL_PENDING**. Production: **NO-GO**.
+
+### Real-data gates
+
+1. Manifest-bound replay: **PASS**. One verified/complete/clean session,
+   952/952 seen and ready, zero gaps/reconnects/errors, zero bad JSON,
+   crossed books, pending/dropped deltas, cap hits, server-time regressions,
+   superseded deltas or events after stop; exactly five reconciled snapshots.
+2. Trade coverage: **PASS**. Exact cycle 22, 476/476 conditions,
+   2,851/2,851 realtime rows, 1,467/1,467 canonical taker rows, zero
+   missing/pending/duplicate/invalid/unclassified.
+3. Corrected full depth: **PASS**. 30,899 rows; 17,603/17,603 in-scope
+   nonempty rows have complete causal full-L2 depth; 0 missing, 0 top
+   mismatches, 0 row-field errors. The 1,342 out-of-universe nonempty source
+   rows are explicit non-usable exclusions. `DEPTH.jsonl` is
+   112,187,131 bytes with SHA-256
+   `65b188ba81cf70633cc9b10bbb0e83d188b2cd15c09631e9aec3506c91787b7f`.
+4. Per-fill execution evidence: **PASS**. The frozen pair strategy produced
+   32 fills; all 32 have explicit full-L2 depth, causal/non-synthetic
+   provenance and a valid point-in-time taker-only fee schedule. Zero depth
+   or fee violations, missing provenance, fallback reasons, stale fills or
+   missing quote ages. Final fill-log SHA-256:
+   `67c0e47107c9e3a5a99190eb62acab0eb37b04ecb82e7c29d36c1fa33280eb5d`.
+5. Post-fee full suite: **PASS**. 3,736 passed, 52 skipped, 0 failed;
+   474.82 seconds; 281,985,024-byte maximum RSS; zero swaps.
+
+### Economics
+
+- 32 fills, buy cost **$405.73**, 523.95 shares, fee paid **$0**.
+- Realized merge PnL **+$1.74**; mark PnL **-$10.47**; total **-$8.72**.
+- Unresolved inventory cost **$340.27** across 17 positions / 14 events.
+- Fresh-book coverage: minimum 0.0, average 0.8433, end 1.0; maximum stale
+  book cost **$333.50**. Settlement coverage is complete for the available
+  evidence, but unresolved mark inventory means PnL cannot be called final.
+
+### Requirement conclusion
+
+For the frozen strategy, every decision-time in-scope nonempty quote row has
+full depth, every actual replay fill has per-fill depth and fee provenance, and
+the exact trade denominator is complete. This is evidence that the public
+collector data is sufficient for a bounded, fully auditable execution replay.
+It is not evidence of private order placement, own queue position, or
+profitability. No live orders were submitted.
+
+Full machine-readable result: `data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/final_admission_ee9d_20261125T011701Z/FINAL_ADMISSION.json`.

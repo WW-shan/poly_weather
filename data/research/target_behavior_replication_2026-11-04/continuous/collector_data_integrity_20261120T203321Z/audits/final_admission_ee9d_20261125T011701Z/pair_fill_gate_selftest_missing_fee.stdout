@@ -1,0 +1,9 @@
+{
+  "failed_checks": [
+    "per_fill_fee_violation_null"
+  ],
+  "fills": 32,
+  "per_fill_depth_violation": null,
+  "per_fill_fee_violation": "fill 0 fee_schedule is missing",
+  "status": "FAIL"
+}
