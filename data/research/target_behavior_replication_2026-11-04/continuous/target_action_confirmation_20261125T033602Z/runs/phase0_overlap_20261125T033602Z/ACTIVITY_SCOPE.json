@@ -1,0 +1,28 @@
+{
+  "activity_path": "data/research/target_behavior_replication_2026-11-04/continuous/target_action_confirmation_20261125T033602Z/runs/phase0_overlap_20261125T033602Z/TARGET_ACTIVITY.jsonl",
+  "activity_sha256": "03eea5dade00de5981f79a9411edabde2f3e91cf957ca52d3dc1a5aa3d06100f",
+  "in_scope_activity_rows": 684,
+  "in_scope_assets_by_asset_field": 515,
+  "in_scope_conditions": 127,
+  "in_scope_trade_rows": 498,
+  "in_scope_transactions": 608,
+  "row_types": {
+    "CONVERSION": 57,
+    "MERGE": 244,
+    "REDEEM": 20,
+    "TRADE": 741
+  },
+  "rows": 1062,
+  "schema": "target_activity_scope_summary_v1",
+  "status": "READY_FOR_CHAIN",
+  "time_authority_note": "activity timestamps are reconciliation only; on-chain block time is the fill-time authority",
+  "timestamp_max": 1795569350,
+  "timestamp_min": 1795558571,
+  "trade_side_counts": {
+    "BUY": 741
+  },
+  "unique_conditions": 225,
+  "unique_transactions": 949,
+  "universe_asset_tokens": 952,
+  "universe_conditions": 476
+}

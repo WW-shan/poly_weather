@@ -1,1 +1,4 @@
 parameter/decision	tested range	measured effect	applicable slice	interaction/limit	confidence	evidence
+phase0_window=ee9d exact stop	3h target activity + CTFExchange logs	1062 activity rows, 741 trades, 528 in-scope fills, 488 target-owned orders, 47 eligible events	20261125T033602Z	HELPFUL: enough public overlap for Phase 1; not a behavior or PnL result
+block time fetch=batch 100 blocks	378 unique in-scope blocks	5.9s and 378/378 timestamps; unbatched attempt aborted after 5m42s	20261125T033602Z	HELPFUL for point-in-time joins
+requests proxy=socks5h://127.0.0.1:10808	batched RPC	FAILED: missing PySocks; proxy must be mapped to http://127.0.0.1:10808 for requests	20261125T033602Z	HARMFUL tooling choice; corrected to HTTP proxy

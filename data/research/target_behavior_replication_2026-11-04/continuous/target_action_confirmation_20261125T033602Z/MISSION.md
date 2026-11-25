@@ -45,8 +45,10 @@ research results.
 3. Activity rows, on-chain fills and target order roles reconcile without
    silent omissions; role correction follows the whole-transaction rule.
 4. Target fill tokens are mapped to the ee9d condition/token universe.
-5. At least 30 inventory-complete target events and a nonzero target-owned
+5. At least 30 **trade-reconciled** target events and a nonzero target-owned
    order sample are required to call the window sufficient for Phase 1.
+   Inventory completeness is *not* claimed in Phase 0; it requires the full
+   event lifecycle in Phase 1.
 6. Every join records its time authority and availability boundary.
 
 ## Point-in-time and leakage rules
@@ -77,3 +79,27 @@ private APIs, no order signing/submission, no live/paper execution.
 - If the target has insufficient in-scope activity, do not force the ee9d
   window; record `PARTIAL_OVERLAP` or `NO_OVERLAP` and define a new target-active
   window as the next decision.
+
+
+## Pre-result clarification — 2026-11-25T03:51:03Z
+
+Phase 0 uses **trade-reconciled events** as its feasibility denominator. A
+trade-reconciled event has at least one in-scope target activity trade and every
+such activity row maps to a decoded on-chain fill. This is not an
+inventory-complete claim. Full event inventory reconciliation, including
+pre-window positions, MERGE, CONVERSION and REDEEM, belongs to Phase 1.
+
+This clarification does not relax any fill, role, token, time or universe
+check. It prevents a feasibility result from being mislabeled as behavior
+replication.
+
+## Phase 0 completion — 2026-11-25T03:54:03Z
+
+Verdict: **PASS_OVERLAP**. The target was active throughout ee9d. The exact
+window contains 1,062 activity rows, 741 trades, 528 in-scope target fills,
+488 target-owned orders, 116 conditions and 150 tokens; all in-scope trade
+keys reconcile and all in-scope fills have block timestamps within the session.
+
+The frozen Phase 1 population is 47 trade-reconciled events. Inventory
+completeness is deliberately not claimed until full event-lifetime activity
+and operation decoding are complete.

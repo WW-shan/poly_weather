@@ -1,0 +1,67 @@
+import json, time
+from pathlib import Path
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from urllib.parse import urlparse
+import requests
+from requests.exceptions import RequestException
+
+R = Path('data/research/target_behavior_replication_2026-11-04/continuous/target_action_confirmation_20261125T033602Z/runs/phase0_overlap_20261125T033602Z')
+A = Path('data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/final_admission_ee9d_20261125T011701Z')
+RPC = 'https://polygon-bor-rpc.publicnode.com'
+PROXY = 'socks5h://127.0.0.1:10808'
+PROXIES = {'http': PROXY, 'https': PROXY}
+
+u = json.load(open(A/'UNIVERSE_SNAPSHOT.json'))
+conds = {str(x['conditionId']).lower() for x in u}
+fills = [json.loads(x) for x in (R/'chain_lifecycle/fills.jsonl').read_text().splitlines() if x.strip()]
+in_scope = [r for r in fills if str(r.get('condition') or '').lower() in conds]
+blocks = sorted({int(r['block_number']) for r in in_scope})
+
+def fetch_block(number):
+    params = {'jsonrpc':'2.0','id':number,'method':'eth_getBlockByNumber','params':[hex(number),False]}
+    last = None
+    for attempt in range(5):
+        try:
+            p = requests.post(RPC, json=params, proxies=PROXIES, timeout=30)
+            p.raise_for_status()
+            payload = p.json()
+            if payload.get('error'):
+                raise RuntimeError(str(payload['error']))
+            result = payload.get('result')
+            if not isinstance(result, dict):
+                raise RuntimeError('block result missing')
+            ts = int(result['timestamp'], 16)
+            return number, {'timestamp':ts,'timestamp_utc':time.strftime('%Y-%m-%dT%H:%M:%SZ',time.gmtime(ts)),'hash':result.get('hash')}
+        except Exception as exc:
+            last = exc
+            time.sleep(min(4.0,0.4*(2**attempt)))
+    raise RuntimeError(f'{number}: {last}')
+
+block_times = {}
+with ThreadPoolExecutor(max_workers=8) as ex:
+    futs = {ex.submit(fetch_block,b):b for b in blocks}
+    for fut in as_completed(futs):
+        n,row = fut.result()
+        block_times[n] = row
+
+out = []
+for row in fills:
+    copy = dict(row)
+    bt = block_times.get(int(row['block_number']))
+    copy['block_time'] = bt['timestamp'] if bt else None
+    copy['block_time_utc'] = bt['timestamp_utc'] if bt else None
+    out.append(copy)
+with (R/'FILLS_PIT.jsonl').open('w') as fh:
+    for row in out:
+        fh.write(json.dumps(row,sort_keys=True,separators=(',',':'))+'\n')
+block_doc = {
+    'schema':'polygon_block_time_cache_v1','rpc':RPC,'block_count':len(block_times),
+    'blocks':{str(k):v for k,v in sorted(block_times.items())},
+    'in_scope_fill_count':len(in_scope),
+    'block_min':min(blocks),'block_max':max(blocks),
+}
+(R/'BLOCK_TIMES.json').write_text(json.dumps(block_doc,indent=2,sort_keys=True)+'\n')
+print(json.dumps({'blocks':len(block_times),'fills':len(out),'in_scope_fills':len(in_scope),
+                  'block_min':min(blocks),'block_max':max(blocks),
+                  'time_min':min(x['timestamp'] for x in block_times.values()),
+                  'time_max':max(x['timestamp'] for x in block_times.values())},indent=2))

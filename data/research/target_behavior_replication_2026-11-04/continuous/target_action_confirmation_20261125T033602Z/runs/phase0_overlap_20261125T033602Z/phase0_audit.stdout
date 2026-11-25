@@ -1,0 +1,16 @@
+{
+  "activity_trades": 498,
+  "conditions": 116,
+  "counterparty_taker_fills": 30,
+  "events": 54,
+  "failed_checks": [],
+  "fee_usdc_6dp": 0.77718,
+  "fills_in_scope": 528,
+  "phase1_eligible_events": 47,
+  "shares": 3132.077969,
+  "status": "PASS_OVERLAP",
+  "target_order_fills": 498,
+  "target_orders": 488,
+  "tokens": 150,
+  "trade_reconciled_events": 47
+}

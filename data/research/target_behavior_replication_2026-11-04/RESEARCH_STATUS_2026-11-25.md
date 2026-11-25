@@ -54,3 +54,17 @@ negative and unresolved economics keep PnL **PNL_PENDING** and production
 - `data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/final_admission_ee9d_20261125T011701Z/DEPTH_GATE.json`
 - `data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/final_admission_ee9d_20261125T011701Z/PAIR_FILL_FINAL_GATE.json`
 - `data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/full_suite_post_fee_fix_20261125T022014Z/pytest.stdout`
+
+## Target overlap Phase 0 — PASS_OVERLAP
+
+- Target `0x496f...` was active throughout the admitted ee9d window.
+- Activity: **1,062 rows**, **741 trades**, cursor complete.
+- In-scope chain evidence: **528 fills**, **498 target-owned order fills**, **488 target orders**, **30 counterparty-taker fills**.
+- Coverage: **116 conditions / 150 tokens**, all mapped to the 952-token L2 universe.
+- Events: **54** in scope; **47 trade-reconciled** events eligible for Phase 1.
+- Point-in-time: every in-scope fill has a Polygon block timestamp inside the session; activity timestamps are reconciliation-only.
+- Independent audit: **PASS**, 0 failed checks.
+- Inventory completeness: **NOT_EVALUATED — Phase 1 required**.
+- Production: **NO-GO**; no order was signed or submitted.
+
+Evidence: `data/research/target_behavior_replication_2026-11-04/continuous/target_action_confirmation_20261125T033602Z/runs/phase0_overlap_20261125T033602Z/PHASE0_RESULT.json` and `data/research/target_behavior_replication_2026-11-04/continuous/target_action_confirmation_20261125T033602Z/runs/phase0_overlap_20261125T033602Z/PHASE0_INDEPENDENT_AUDIT.json`.

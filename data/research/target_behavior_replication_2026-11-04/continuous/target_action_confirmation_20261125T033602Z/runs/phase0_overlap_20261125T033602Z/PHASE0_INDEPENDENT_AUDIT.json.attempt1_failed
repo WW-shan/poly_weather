@@ -1,0 +1,57 @@
+{
+  "checks": {
+    "activity_complete": true,
+    "activity_rows_1062": true,
+    "activity_trade_rows_741": true,
+    "all_fill_tx_in_activity_tx": true,
+    "all_in_scope_activity_trades_match_fills": true,
+    "all_in_scope_fill_block_times_present": true,
+    "all_in_scope_fill_times_in_window": true,
+    "all_in_scope_fills_have_activity_key": true,
+    "claimed_hash_matches": true,
+    "claimed_status_pass_overlap": true,
+    "conditions_116": true,
+    "counterparty_taker_fills_30": true,
+    "event_count_54": false,
+    "in_scope_activity_684": true,
+    "in_scope_fills_528": true,
+    "in_scope_trades_498": true,
+    "inventory_not_claimed": true,
+    "inventory_status_explicit": true,
+    "no_sells": true,
+    "phase1_eligible_events_47": true,
+    "target_order_fills_498": true,
+    "target_orders_488": true,
+    "tokens_150": true
+  },
+  "failed_checks": [
+    "event_count_54"
+  ],
+  "limitations": [
+    "Inventory completeness is not claimed in Phase 0.",
+    "Independent audit checks overlap and reconciliation only.",
+    "No PnL or execution is evaluated."
+  ],
+  "recomputed": {
+    "activity_rows": 1062,
+    "activity_trade_rows": 741,
+    "block_time_max": 1795569350,
+    "block_time_min": 1795558580,
+    "conditions": 116,
+    "counterparty_taker_fills": 30,
+    "events": 47,
+    "fee_raw_units": 777180,
+    "fill_shares": 3132.077969,
+    "fills_in_scope": 528,
+    "in_scope_activity_rows": 684,
+    "in_scope_trade_rows": 498,
+    "phase1_eligible_events": 47,
+    "target_order_fills": 498,
+    "target_orders": 488,
+    "tokens": 150
+  },
+  "schema": "target_ee9d_phase0_independent_audit_v1",
+  "source": "data/research/target_behavior_replication_2026-11-04/continuous/target_action_confirmation_20261125T033602Z/runs/phase0_overlap_20261125T033602Z/PHASE0_RESULT.json",
+  "source_sha256": "d0e8ac5f0a6a6112db4bfdd0b1ae7e728bff81c39dcec4557b21478735718e84",
+  "status": "FAIL"
+}

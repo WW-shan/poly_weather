@@ -1,0 +1,7 @@
+{
+  "status": "ABORTED",
+  "reason": "538 unique blocks required; unbatched one-request-per-block execution made no durable output after 5m42s",
+  "dense_batch_probe": "2-block JSON-RPC batch returned successfully in 0.31s",
+  "data_produced": false,
+  "retry": "batched eth_getBlockByNumber requests"
+}

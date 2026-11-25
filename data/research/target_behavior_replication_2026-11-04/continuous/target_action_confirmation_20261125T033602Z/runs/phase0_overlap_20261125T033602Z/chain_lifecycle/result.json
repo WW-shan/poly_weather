@@ -1,0 +1,130 @@
+{
+  "block_range": {
+    "from": 97901968,
+    "to": 97909354
+  },
+  "contract": "0xe2222d279d744050d28e00520010520000310f59",
+  "kind": "target_order_lifecycle_audit_v1",
+  "limitations": [
+    "Order submission, cancellation, and queue priority are not public.",
+    "Target-taker order hashes belong to counterparties and are excluded from target order aggregation.",
+    "The block range is anchored to the first and last target BUY transactions with a 100-block margin.",
+    "This audit does not estimate PnL and keeps production at NO-GO."
+  ],
+  "orderfilled_topic": "0xd543adfd945773f1a62f74f0ee55a5e3b9b1a28262980ba90b1a89f2ea84d8ee",
+  "production": "NO-GO",
+  "rpc_url": "https://polygon-bor-rpc.publicnode.com",
+  "sample": {
+    "activity_paths": [
+      {
+        "path": "data/research/target_behavior_replication_2026-11-04/continuous/target_action_confirmation_20261125T033602Z/runs/phase0_overlap_20261125T033602Z/TARGET_ACTIVITY.jsonl",
+        "sha256": "03eea5dade00de5981f79a9411edabde2f3e91cf957ca52d3dc1a5aa3d06100f"
+      }
+    ],
+    "activity_rows": 741,
+    "end_date": "2026-11-25",
+    "first_tx": "0x1aeda7cbc0cd20a51c09e37002f0057e38c7078560d4bfa293e7fac4d30c9c23",
+    "last_tx": "0xe20176fc2133ece1325b7297801cc35209bf392fc1ba15f4b2c69da53b31b3f5",
+    "start_date": "2026-11-24"
+  },
+  "status": "PUBLIC_ONCHAIN_LIFECYCLE_AUDIT",
+  "summary": {
+    "activity_rows": 741,
+    "by_order_role": {
+      "maker": {
+        "fills": 539,
+        "multi_fill_orders": 16,
+        "multi_tx_orders": 16,
+        "orders": 523,
+        "total_shares": 2430.6073829999996
+      },
+      "taker": {
+        "fills": 200,
+        "multi_fill_orders": 0,
+        "multi_tx_orders": 0,
+        "orders": 200,
+        "total_shares": 1722.441619
+      }
+    },
+    "by_side": {
+      "buy": {
+        "fills": 739,
+        "multi_fill_orders": 16,
+        "multi_tx_orders": 16,
+        "orders": 723,
+        "price_change": {
+          "count": 723,
+          "max": 4.716026105189286e-07,
+          "p50": 0.0,
+          "p90": 0.0,
+          "p95": 0.0
+        },
+        "total_shares": 4153.049002
+      }
+    },
+    "counterparty_taker_fills": 47,
+    "event_role_counts": {
+      "maker": 739,
+      "taker": 47
+    },
+    "fill_count_distribution": {
+      "1": 707,
+      "2": 16
+    },
+    "fills": 786,
+    "maker_fills": 539,
+    "multi_fill_duration_seconds": {
+      "count": 16,
+      "max": 31.0,
+      "p50": 0.0,
+      "p90": 24.0,
+      "p95": 31.0
+    },
+    "multi_fill_orders": 16,
+    "multi_fill_price_change": {
+      "count": 16,
+      "max": 4.716026105189286e-07,
+      "p50": 0.0,
+      "p90": 1.4796047237419785e-07,
+      "p95": 2.3310061578185604e-07
+    },
+    "multi_tx_orders": 16,
+    "order_role_counts": {
+      "maker": 523,
+      "taker": 200
+    },
+    "orders": 723,
+    "price_integrity": {
+      "fills": 786,
+      "group_vwap_matched": 637,
+      "group_vwap_mismatched": 2,
+      "groups": 639,
+      "max_abs_delta": 4.993516711238044e-11,
+      "p50_abs_delta": {
+        "count": 786,
+        "max": 4.993516711238044e-11,
+        "p50": 0.0,
+        "p90": 3.941291737419306e-15,
+        "p95": 2.2895602080907906e-11
+      },
+      "per_fill_matched": 786,
+      "per_fill_mismatched": 0,
+      "resolved_by_vwap": 0,
+      "unmapped": 0,
+      "unresolved": 0
+    },
+    "raw_unmapped_fills": 191,
+    "role_counts": {
+      "maker": 523,
+      "taker": 200
+    },
+    "same_price_multi_fill_orders": 9,
+    "side_counts": {
+      "buy": 786
+    },
+    "taker_fills": 200,
+    "target_order_fills": 739,
+    "unmapped_fills": 0
+  },
+  "target": "0x496f76bd5cf4c2819c710ae90ed1c84b2dc6fa5d"
+}

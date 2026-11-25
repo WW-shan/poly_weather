@@ -1,0 +1,13 @@
+{"completed": 100, "total": 378, "last": 97904976}
+{"completed": 200, "total": 378, "last": 97906635}
+{"completed": 300, "total": 378, "last": 97908129}
+{"completed": 378, "total": 378, "last": 97909254}
+{
+  "blocks": 378,
+  "fills": 786,
+  "in_scope_fills": 528,
+  "block_min": 97902074,
+  "block_max": 97909254,
+  "time_min": 1795558580,
+  "time_max": 1795569350
+}

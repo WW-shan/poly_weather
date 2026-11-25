@@ -1,0 +1,34 @@
+{
+  "counterparty_taker_fills": 47,
+  "fills": 786,
+  "maker_fills": 539,
+  "multi_fill_orders": 16,
+  "multi_tx_orders": 16,
+  "order_role_counts": {
+    "maker": 523,
+    "taker": 200
+  },
+  "orders": 723,
+  "price_integrity": {
+    "fills": 786,
+    "group_vwap_matched": 637,
+    "group_vwap_mismatched": 2,
+    "groups": 639,
+    "max_abs_delta": 4.993516711238044e-11,
+    "p50_abs_delta": {
+      "count": 786,
+      "max": 4.993516711238044e-11,
+      "p50": 0.0,
+      "p90": 3.941291737419306e-15,
+      "p95": 2.2895602080907906e-11
+    },
+    "per_fill_matched": 786,
+    "per_fill_mismatched": 0,
+    "resolved_by_vwap": 0,
+    "unmapped": 0,
+    "unresolved": 0
+  },
+  "taker_fills": 200,
+  "target_order_fills": 739,
+  "unmapped_fills": 0
+}

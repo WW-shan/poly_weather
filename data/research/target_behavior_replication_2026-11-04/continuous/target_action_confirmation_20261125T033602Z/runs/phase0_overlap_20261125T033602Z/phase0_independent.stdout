@@ -1,0 +1,22 @@
+{
+  "failed_checks": [],
+  "recomputed": {
+    "activity_rows": 1062,
+    "activity_trade_rows": 741,
+    "block_time_max": 1795569350,
+    "block_time_min": 1795558580,
+    "conditions": 116,
+    "counterparty_taker_fills": 30,
+    "events": 54,
+    "fee_raw_units": 777180,
+    "fill_shares": 3132.077969,
+    "fills_in_scope": 528,
+    "in_scope_activity_rows": 684,
+    "in_scope_trade_rows": 498,
+    "phase1_eligible_events": 47,
+    "target_order_fills": 498,
+    "target_orders": 488,
+    "tokens": 150
+  },
+  "status": "PASS"
+}

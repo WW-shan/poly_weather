@@ -1,0 +1,56 @@
+{
+  "all_fills": 786,
+  "all_orders": 723,
+  "block_max": 97909254,
+  "block_min": 97902074,
+  "condition_count": 116,
+  "fill_leg_counts": {
+    "no": 358,
+    "yes": 170
+  },
+  "fill_role_counts": {
+    "": 30,
+    "maker": 360,
+    "taker": 138
+  },
+  "fill_side_counts": {
+    "buy": 528
+  },
+  "in_scope_conditions": 116,
+  "in_scope_counterparty_taker_fills": 30,
+  "in_scope_fees": 777180.0,
+  "in_scope_fills": 528,
+  "in_scope_orders": 488,
+  "in_scope_shares": 3132.077969,
+  "in_scope_target_order_fills": 498,
+  "in_scope_target_order_shares": 2861.4244750000007,
+  "in_scope_tokens": 150,
+  "inputs": {
+    "activity_sha256": "03eea5dade00de5981f79a9411edabde2f3e91cf957ca52d3dc1a5aa3d06100f",
+    "fills_sha256": "d31be5abfed39daf211cd035890512c7f58f4e76a111b42d58e8b657af1241b9",
+    "orders_sha256": "06c6b8d37bac0868aec78932d61c1ecf595e576557ec9aae5b67be4e9b1cd635",
+    "universe_sha256": "a20ddc6a52bc3859ae9317aac6ea4bb27ff5550d89371f626b4c3d0bdfcbc929"
+  },
+  "notes": [
+    "Same-response activity price reconciliation is complete for every mapped fill.",
+    "Counterparty-taker fills are not target-owned orders and remain separate.",
+    "Block timestamps still need to be attached before any causal L2 join."
+  ],
+  "order_role_counts": {
+    "maker": 350,
+    "taker": 138
+  },
+  "order_side_counts": {
+    "buy": 488
+  },
+  "schema": "target_ee9d_overlap_v1",
+  "status": "CANDIDATE_PASS",
+  "target_order_fill_role_counts": {
+    "maker": 360,
+    "taker": 138
+  },
+  "universe": {
+    "conditions": 476,
+    "tokens": 952
+  }
+}
