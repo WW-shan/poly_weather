@@ -1,0 +1,17 @@
+{
+  "schema": "target_research_state_v1",
+  "mission_id": "target_action_confirmation_20261125T033602Z",
+  "goal_id": null,
+  "status": "RUNNING",
+  "cycle": 0,
+  "incumbent": null,
+  "current_hypothesis": "H-T0: ee9d contains enough target-owned activity and L2 overlap for a later conditional behavior replay",
+  "next_action": "Run bounded target activity collection, CTFExchange fill reconciliation, and ee9d token mapping; stop at the Phase 0 verdict.",
+  "progress_signature": "mission initialized; no data fetched",
+  "no_progress_cycles": 0,
+  "same_blocker_cycles": 0,
+  "budget_used": {"orders_submitted": 0, "live_orders_signed": 0},
+  "last_checkpoint_utc": "2026-11-25T03:36:02Z",
+  "production": "NO-GO",
+  "scope_path": "data/research/target_behavior_replication_2026-11-04/continuous/target_action_confirmation_20261125T033602Z"
+}

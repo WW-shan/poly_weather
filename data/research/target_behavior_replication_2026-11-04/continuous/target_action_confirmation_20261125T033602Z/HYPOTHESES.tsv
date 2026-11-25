@@ -1,0 +1,2 @@
+id	hypothesis	prediction	falsifier	status
+H-T0	The admitted ee9d window contains enough target-owned activity and full-depth L2 overlap for an independent conditional behavior replay	At least 30 inventory-complete target events and a nonzero target-owned order sample map into the 476-condition universe	Fewer than 30 inventory-complete events, zero target-owned orders, or insufficient L2 token/time coverage	PLANNED

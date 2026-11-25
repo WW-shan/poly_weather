@@ -1,0 +1,2 @@
+id	parent	hypothesis	data slice	command/config	metric	guard	result	verdict	evidence
+T-T0	baseline	H-T0	bounded target activity + CTFExchange fills + ee9d L2 overlap	phase0_overlap_20261125T033602Z	inventory-complete in-scope events	no live orders; no PnL; point-in-time joins	RUNNING	PENDING	runs/phase0_overlap_20261125T033602Z
