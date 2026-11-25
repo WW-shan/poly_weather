@@ -1,0 +1,14 @@
+{
+  "amendment": 2,
+  "attempt_1": "attempt1_scoped_replay/",
+  "attempt_1_classification": "NON_AUTHORITATIVE_SCOPED_REPLAY",
+  "created_utc": "2026-11-25T04:38:32Z",
+  "gate_changed": false,
+  "reason": "Attempt 1 filtered non-target L2 market events and therefore could not produce an authoritative session-completeness claim. Preserve it as non-authoritative and rerun the unchanged gate with all events and all 952 tokens.",
+  "run_program": {
+    "REPLAY_L2_FULL.py": "cda1a576957976a816c749fb7ca15522ee5bd0044dbc0a7e1bd2764ff93d580a"
+  },
+  "schema": "poly_weather.target_action_phase2_prereg_amendment.v1",
+  "threshold_changed": false,
+  "trial_count_changed": false
+}

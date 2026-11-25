@@ -1,0 +1,9 @@
+{
+  "attempt": 1,
+  "classification": "NON_AUTHORITATIVE_SCOPED_REPLAY",
+  "execution_observed": true,
+  "reason": "The optimization passed only target-token market events to L2Replay. Unrelated-token deltas embedded in partial events created false session-level gaps, making the global replay completeness claim invalid.",
+  "preserved_attempt": "attempt1_scoped_replay/",
+  "correction": "Rerun the unchanged frozen gate while replaying every event and all 952 tokens.",
+  "gate_or_threshold_changed": false
+}

@@ -4,6 +4,11 @@
       "amendment": 1,
       "path": "PREREG_AMENDMENT_1.json",
       "sha256": "f7886b59770eb11285d58fce26f333a4f88c07ff8cecbfe612850ed16ac9ca5f"
+    },
+    {
+      "amendment": 2,
+      "path": "PREREG_AMENDMENT_2.json",
+      "sha256": "4d9d94b2a44f6f30f65907768c094461c4c3c34a6ce1d6f70d54c29372b9aee4"
     }
   ],
   "behavior_gate_precondition": "runs/phase1_event_lifetime_20261125T040810Z/BEHAVIOR_GATE.json",
@@ -71,6 +76,7 @@
   ],
   "run_programs": {
     "REPLAY_L2.py": "c82000e5e60443bfdf2b3d62dd6452c3f7f51e00b6fc83a059e251ce4da304bb",
+    "REPLAY_L2_FULL.py": "cda1a576957976a816c749fb7ca15522ee5bd0044dbc0a7e1bd2764ff93d580a",
     "SELECT_SIGNALS.py": "fd0c234373452fd0a11ddc69a79cc9eb5ac6768de24101070641b354c2aebe79"
   },
   "schema": "poly_weather.target_action_phase2_taker_prereg.v1",
@@ -114,5 +120,5 @@
     "scripts/target_taker_execution_gate.py": "7ddfc8b3274e1a21c727e72efa1391bab50d969d5caf81cd15f26b259685aa62",
     "scripts/test_target_taker_execution_gate.py": "7e75cc88a11ac334367e6033df05c28318e21acc9027a12ee30f42c2d5ed2d00"
   },
-  "status": "FROZEN_BEFORE_TAKER_L2_EXECUTION_AMENDMENT_1"
+  "status": "FROZEN_BEFORE_FULL_L2_TAKER_EXECUTION_AMENDMENT_2"
 }
