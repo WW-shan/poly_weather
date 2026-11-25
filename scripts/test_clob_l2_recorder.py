@@ -2758,6 +2758,24 @@ def test_l2_reader_applies_backtest_family_and_volume_gate(tmp_path):
     assert l2.load_universe_snapshot(path, now=1795112000)[0][0]['conditionId'] == 'keep'
 
 
+def test_l2_live_only_loader_excludes_markets_ended_before_now(tmp_path):
+    path = tmp_path / 'universe.json'
+    now = 1795112000
+    ended = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(now - 60))
+    future = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(now + 3600))
+    path.write_text(json.dumps([
+        {'conditionId': 'ended', 'slug': 'highest-temperature-in-a-on-november-23-2026-20c',
+         'vol24': 500, 'yes': 'y1', 'no': 'n1', 'accepting': True,
+         'end': ended, 'policy': 'highest-temperature>=500'},
+        {'conditionId': 'future', 'slug': 'highest-temperature-in-b-on-november-24-2026-20c',
+         'vol24': 500, 'yes': 'y2', 'no': 'n2', 'accepting': True,
+         'end': future, 'policy': 'highest-temperature>=500'},
+    ]))
+    rows, _raw, _meta = l2.load_universe_snapshot(
+        path, now=now, end_grace_seconds=0.0)
+    assert [row['conditionId'] for row in rows] == ['future']
+
+
 def test_l2_loader_legacy_row_still_obeys_current_family_policy(tmp_path):
     path = tmp_path / 'universe.json'
     path.write_text(json.dumps([

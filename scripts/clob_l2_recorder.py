@@ -354,7 +354,8 @@ class JsonlEventSink:
 
 
 def _active_markets_from_rows(
-        rows: Any, *, now: float) -> list[dict[str, Any]]:
+        rows: Any, *, now: float,
+        end_grace_seconds: float = 48 * 3600) -> list[dict[str, Any]]:
     if not isinstance(rows, list):
         return []
     out: list[dict[str, Any]] = []
@@ -382,7 +383,31 @@ def _active_markets_from_rows(
                     str(end).replace('Z', '+00:00')).timestamp())
             except (TypeError, ValueError, OverflowError):
                 end_ts = 0.0
-            if end_ts and end_ts < now - 48 * 3600:
+            if end_ts and end_ts < now - float(end_grace_seconds):
+                continue
+        out.append(row)
+    return out
+
+
+def _live_markets_from_active(
+        markets: list[dict[str, Any]], *, now: float) -> list[dict[str, Any]]:
+    """Drop markets whose endDate has already passed for a live L2 session.
+
+    The recorder keeps ended markets for settlement retention; the live L2
+    subscriber must not open sockets for them.  This helper intentionally
+    performs only the endDate check because the source list has already passed
+    the admission-policy filter in ``_active_markets_from_rows``.
+    """
+    out: list[dict[str, Any]] = []
+    for row in markets:
+        end = row.get('end')
+        if end:
+            try:
+                end_ts = float(dt.datetime.fromisoformat(
+                    str(end).replace('Z', '+00:00')).timestamp())
+            except (TypeError, ValueError, OverflowError):
+                end_ts = 0.0
+            if end_ts and end_ts < float(now):
                 continue
         out.append(row)
     return out
@@ -391,6 +416,7 @@ def _active_markets_from_rows(
 def load_universe_snapshot(
         path: str | Path = TAPE / 'universe.json',
         *, now: float | None = None,
+        end_grace_seconds: float = 48 * 3600,
 ) -> tuple[list[dict[str, Any]], bytes, dict[str, Any]]:
     """Read one exact universe file generation and its active market subset."""
     now = time.time() if now is None else float(now)
@@ -411,7 +437,8 @@ def load_universe_snapshot(
     except (FileNotFoundError, json.JSONDecodeError, UnicodeDecodeError, OSError) as exc:
         metadata['error'] = f'{type(exc).__name__}: {exc}'
         return [], raw if 'raw' in locals() else b'', metadata
-    active = _active_markets_from_rows(rows, now=now)
+    active = _active_markets_from_rows(
+        rows, now=now, end_grace_seconds=end_grace_seconds)
     return active, raw, metadata
 
 
@@ -1543,8 +1570,14 @@ async def run_loop(
     retry_backoff_max = 300.0
     try:
         while not STOP:
+            # An L2 session is live market data, not the 48-hour settlement
+            # retention view.  Subscribing to already-ended markets adds empty
+            # shards and makes a transient server close look like a data gap
+            # in the subsequent trade-coverage audit.
             active_markets, universe_raw, universe_metadata = (
                 load_universe_snapshot())
+            active_markets = _live_markets_from_active(
+                active_markets, now=time.time())
             tokens = sorted({
                 str(row.get(leg) or '')
                 for row in active_markets
