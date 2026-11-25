@@ -1,0 +1,87 @@
+{
+  "behavior_gate_precondition": "runs/phase1_event_lifetime_20261125T040810Z/BEHAVIOR_GATE.json",
+  "behavior_gate_status": "BEHAVIOR_GATE_PASSED",
+  "created_utc": "2026-11-25T04:29:46Z",
+  "credentials_read": false,
+  "execution": {
+    "book": "latest public L2 state with last_applied_received_ts <= decision_ts and last_applied_server_ts <= decision_ts; state must be ready, full-depth and from ee9d",
+    "delay_sensitivity_seconds": [
+      5,
+      15,
+      30,
+      60
+    ],
+    "depth": "sweep eligible visible asks; displayed size shared per condition, side and exact L2 book snapshot",
+    "fees": "point-in-time public Weather fee schedule from the frozen universe snapshot; stress 0 and 0.01 per share",
+    "fill_semantics": "FOK within the fixed limit and visible causal depth",
+    "inventory": "select-only; MERGE and CONVERSION disabled",
+    "price": "visible ask plus one tick, capped by 0.01 adverse slippage versus target order VWAP",
+    "primary_delay_seconds": 30,
+    "private_fee_receipts": "DATA_BLOCKED"
+  },
+  "gate": {
+    "book_reconciliation_coverage": 1.0,
+    "fee_schedule_coverage": 1.0,
+    "limit_and_shared_depth_audit": 1.0,
+    "minimum_fills": 100,
+    "minimum_request_coverage": 0.5,
+    "parameter_sweeps": 0,
+    "settlement_and_economic_gate_deferred_to_phase4": true,
+    "trial_count": 1
+  },
+  "live_account_orders_signed": 0,
+  "maker_boundary": {
+    "allowed": "descriptive fill counts, price distribution, duration and public-depth bounds only",
+    "prohibited": [
+      "claim exact maker placement",
+      "claim cancels or replaces",
+      "claim exact queue priority",
+      "claim partial maker priority"
+    ],
+    "status": "DATA_BLOCKED"
+  },
+  "mission": "target_action_confirmation_20261125T033602Z",
+  "orders_submitted": 0,
+  "phase": 2,
+  "population": {
+    "activity": "data/research/target_behavior_replication_2026-11-04/continuous/target_action_confirmation_20261125T033602Z/runs/phase1_event_lifetime_20261125T040810Z/TARGET_ACTIVITY_47_ENRICHED.jsonl",
+    "events": 47,
+    "l2_session": "ee9dd64dfeaa4d1ebbfafad8cf64bdf2"
+  },
+  "preregistered_inputs": {
+    "behavior_gate_sha256": "412745036281f83480102df339a17d32d243cb8d136920f2295e266b94230495",
+    "stop_inventory_sha256": "4ea8530350b6fce82777b40a1e889cf68a38ccc0d8e7f28bc85a116f8dd5fc6c",
+    "universe_sha256": "a20ddc6a52bc3859ae9317aac6ea4bb27ff5550d89371f626b4c3d0bdfcbc929"
+  },
+  "production": "NO-GO",
+  "prohibitions": [
+    "no live order signing or submission",
+    "no credential access",
+    "no post-result threshold tuning",
+    "no settlement-based signal selection",
+    "no maker queue claim",
+    "no synthetic depth"
+  ],
+  "schema": "poly_weather.target_action_phase2_taker_prereg.v1",
+  "selected_branch": {
+    "freshness": "no prior target maker order in the same condition within 3600 seconds before the signal first fill",
+    "leg": "YES",
+    "name": "fresh_cheap_yes_target_taker",
+    "order_side": "BUY",
+    "role": "taker",
+    "signal_scope": "first fill inside the ee9d session window only",
+    "signal_time_authority": "Polygon block timestamp of the first target fill",
+    "target_size": "target order total filled shares",
+    "target_vwap_max_exclusive": 0.3
+  },
+  "source_code": {
+    "scripts/clob_l2_replay.py": "ed386bce7927f4561b1aec4e4cb4c51f81f70cdb33a7a4d01a46877f72757b0c",
+    "scripts/paper_copy_execution.py": "89cde4f0dcf57483116b76b77f63c0b0e47dadba35129406e020c84651808193",
+    "scripts/target_behavior_sample.py": "17fd599bb6bd2d079365a80c5ca3163b6b8117f8319a0d5c6964ec3e8db1d81f",
+    "scripts/target_fill_copy_backtest.py": "2132c08da3ca774c06e5ef02804162be0de0a467cc9b5c7d8824bd6825f073cc",
+    "scripts/target_first_buy_copy_oos.py": "b8091f1e9630a3c181873f7b8f4e413a1dd10ab73ec1d8eaa968e1acac86f3d5",
+    "scripts/target_order_lifecycle_audit.py": "25c91db4baf477bbe2f82118dd3f066e4f2cb052ad90372fe701afbdc4bc157a",
+    "scripts/target_order_role_audit.py": "ad48e54eacf557b79fbe31fc57201fd9ff7805a5f91e952430aaa5dd106b5ec4"
+  },
+  "status": "FROZEN_BEFORE_TAKER_EXECUTION_OUTCOME_INSPECTION"
+}

@@ -1,0 +1,12 @@
+{
+  "credentials_read": false,
+  "finished_utc": null,
+  "live_account_orders_signed": 0,
+  "orders_submitted": 0,
+  "phase": 2,
+  "production": "NO-GO",
+  "run_id": "phase2_taker_execution_20261125T042841Z",
+  "schema": "target_research_run_status_v1",
+  "started_utc": null,
+  "status": "PLANNED"
+}
