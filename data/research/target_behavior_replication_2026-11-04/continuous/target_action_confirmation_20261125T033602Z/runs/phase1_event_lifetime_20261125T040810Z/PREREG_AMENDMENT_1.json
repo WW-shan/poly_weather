@@ -1,0 +1,21 @@
+{
+  "amendment": 1,
+  "behavior_gate_changed": false,
+  "behavior_outcome_observed_before_amendment": false,
+  "created_utc": "2026-11-25T04:24:24Z",
+  "data_observed_before_amendment": [
+    "Gamma metadata",
+    "event-lifetime public activity",
+    "decoded CONVERSION calldata",
+    "inventory balances"
+  ],
+  "new_source_code": {
+    "scripts/target_event_lifetime.py": "02a74cd1c9c8b8d3d9131ecd48e61105f18c778d29cedaf73e9fcd15825c374e"
+  },
+  "previous_source_code": {
+    "scripts/target_event_lifetime.py": "a211513c82838245ac25b3dc4ae91d9a730a8955754f53bd83edbe752367ec44"
+  },
+  "reason": "Add fail-closed event-market-id handling for CONVERSION rows and an explicit same-transaction ambiguity audit after observing a metadata-join false positive. No behavior result or threshold was inspected or changed.",
+  "schema": "poly_weather.target_action_phase1_prereg_amendment.v1",
+  "trial_count_changed": false
+}

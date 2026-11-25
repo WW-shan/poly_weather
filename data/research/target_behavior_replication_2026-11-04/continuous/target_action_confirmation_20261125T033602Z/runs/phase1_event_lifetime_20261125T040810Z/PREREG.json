@@ -1,4 +1,11 @@
 {
+  "amendments": [
+    {
+      "amendment": 1,
+      "path": "PREREG_AMENDMENT_1.json",
+      "sha256": "852661e09b8c8ff8cfa1ddeee3e5ff830485feb89f3ef2d7289ca1d828f8f8d3"
+    }
+  ],
   "behavior_gate": {
     "conversion_amount": "minimum NO balance among all selected threshold bits",
     "conversion_amount_accuracy_min": 0.8,
@@ -109,9 +116,9 @@
     "scripts/conversion_inventory_ledger.py": "e6560b531b0d728cff1cec7a44d68cf198cade714bb69b9e1aab6e5e65a92d2c",
     "scripts/target_action_sequence.py": "2cd983c70e8f61976faa02ff452c5cc22d7d60006a3213685d33c70378e83d04",
     "scripts/target_conversions.py": "e776b49278840873bbb6365127bb7af0f12995164237954f743d33fcfb7ce67b",
-    "scripts/target_event_lifetime.py": "a211513c82838245ac25b3dc4ae91d9a730a8955754f53bd83edbe752367ec44"
+    "scripts/target_event_lifetime.py": "02a74cd1c9c8b8d3d9131ecd48e61105f18c778d29cedaf73e9fcd15825c374e"
   },
-  "status": "FROZEN_BEFORE_EVENT_LIFETIME_OUTCOME_INSPECTION",
+  "status": "FROZEN_BEFORE_EVENT_LIFETIME_BEHAVIOR_EVALUATION_AMENDMENT_1",
   "target": "0x496f76bd5cf4c2819c710ae90ed1c84b2dc6fa5d",
   "window": {
     "activity_start_rule": "min(event creation timestamps from Gamma createdAt, creationDate, startDate, and market startDate) minus 3600 seconds",

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import collections
 import json
 import os
 import sys
@@ -111,7 +112,11 @@ def audit_lifetime_scope(activity_rows: Iterable[dict[str, Any]],
         meta = metadata.get(event) or {}
         conditions = {_lower(m.get('conditionId')) for m in meta.get('markets', [])}
         condition = _lower(row.get('conditionId'))
-        if not condition or condition not in conditions:
+        conversion_market_id = (
+            str(row.get('type') or '').upper() == 'CONVERSION' and
+            condition == _lower(meta.get('negRiskMarketID'))
+        )
+        if not condition or (condition not in conditions and not conversion_market_id):
             unknown_conditions.add((event, condition))
 
     for event, event_meta in metadata.items():
@@ -248,6 +253,43 @@ def audit_conversions(activity_rows: Iterable[dict[str, Any]],
         'missing_tx': sorted(set(missing_tx)),
         'invalid_tx': sorted(set(invalid)),
         'complete': bool(not missing_tx and not invalid),
+    }
+
+
+def _pure_additive_group(rows: list[dict[str, Any]]) -> bool:
+    types = [str(row.get('type') or '').upper() for row in rows]
+    sides = [str(row.get('side') or '').upper() for row in rows]
+    if all(typ == 'TRADE' and side == 'BUY' for typ, side in zip(types, sides)):
+        return True
+    return all(typ in {'MERGE', 'REDEEM'} for typ in types)
+
+
+def audit_same_tx_order(activity_rows: Iterable[dict[str, Any]]) -> dict[str, Any]:
+    groups = collections.defaultdict(list)
+    for row in activity_rows:
+        tx = _lower(row.get('transactionHash'))
+        if not tx:
+            continue
+        groups[(_lower(row.get('eventSlug') or row.get('event')),
+                row.get('timestamp'), tx)].append(row)
+    ambiguous = []
+    multi_row_groups = 0
+    for (event, timestamp, tx), rows in sorted(
+            groups.items(), key=lambda item: (item[0][0], float(item[0][1]), item[0][2])):
+        if len(rows) <= 1:
+            continue
+        multi_row_groups += 1
+        if not _pure_additive_group(rows):
+            ambiguous.append({
+                'event': event,
+                'timestamp': timestamp,
+                'tx': tx,
+                'types': [row.get('type') for row in rows],
+            })
+    return {
+        'complete': not ambiguous,
+        'multi_row_groups': multi_row_groups,
+        'ambiguous': ambiguous,
     }
 
 

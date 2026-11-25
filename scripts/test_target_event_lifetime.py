@@ -125,3 +125,45 @@ def test_build_lifetime_ledger_returns_complete_stop_snapshot():
     assert result['summary']['completeInventoryEvents'] == 1
     assert result['events'][0]['inventoryComplete'] is True
     assert result['stop_inventory'][0]['balances'] == {'yes': {}, 'no': {}}
+
+
+def test_same_transaction_mixed_inventory_actions_are_ambiguous():
+    common = {
+        'eventSlug': 'event-a', 'timestamp': 100,
+        'transactionHash': '0x' + 'aa' * 32,
+        'conditionId': '0x' + '11' * 32,
+    }
+    rows = [
+        {**common, 'type': 'TRADE', 'side': 'BUY', 'outcome': 'Yes',
+         'size': 5, 'usdcSize': 2},
+        {**common, 'type': 'MERGE', 'size': 5, 'usdcSize': 5},
+    ]
+
+    report = tel.audit_same_tx_order(rows)
+
+    assert report['complete'] is False
+    assert len(report['ambiguous']) == 1
+
+
+def test_lifetime_condition_audit_accepts_event_market_id_on_conversion_row():
+    event = 'event-a'
+    market_id = '0x' + '22' * 32
+    metadata = {event: {
+        'slug': event,
+        'created_ts': 100,
+        'negRiskMarketID': market_id,
+        'markets': [{'idx': 0, 'conditionId': '0x' + '11' * 32}],
+    }}
+    rows = [{
+        'timestamp': 110, 'type': 'CONVERSION', 'conditionId': market_id,
+        'eventSlug': event, 'transactionHash': '0x' + 'aa' * 32,
+    }]
+    positions = {'0x' + 'aa' * 32: {'block': 1, 'index': 0}}
+
+    report = tel.audit_lifetime_scope(
+        rows, metadata, [event], fetch_start_ts=50, stop_ts=200,
+        tx_positions=positions,
+    )
+
+    assert report['conditions_in_metadata'] is True
+    assert report['failed_checks'] == []
