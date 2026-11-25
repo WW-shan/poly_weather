@@ -2,6 +2,7 @@
   "active_session": {
     "errors": [],
     "events_written_at_checkpoint": 6295314,
+    "events_written_final": 8149502,
     "gaps": 0,
     "large_server_time_regressions": 0,
     "manifest_sha256": "d0f62b46c6ddd8301bb268092613207ade99f7aafeeaa09d85b7054c659f030e",
@@ -9,7 +10,7 @@
     "natural_stop_due_utc": "2026-11-25T01:16:07Z",
     "pid": 84633,
     "ready_tokens": 952,
-    "reconciled_stale_snapshots": 3,
+    "reconciled_stale_snapshots": 5,
     "reconnects": 0,
     "registered_tokens": 952,
     "server_time_regressions": 0,
@@ -17,14 +18,18 @@
     "stale_cache_skips": 0,
     "stale_changes": 0,
     "started_at_utc": "2026-11-24T22:16:07Z",
-    "status": "running",
+    "status": "stopped_clean_candidate",
+    "stop_received_ts": 1795569360.3717859,
+    "stopped_at_utc": "2026-11-25T01:16:00Z",
     "superseded_deltas": 0,
     "tape_bytes_at_checkpoint": 4971154953,
+    "tape_bytes_final": 6426531227,
+    "tape_sha256": "6a9531f3e332251e4b5a973bd12f031286f3df2e6365311a4c170c82d3662ab0",
     "target_family": "highest-temperature",
     "tokens": 952,
     "under_500_rows": 0,
     "universe_conditions": 476,
-    "updated_at_utc": "2026-11-25T00:24:32Z"
+    "updated_at_utc": "2026-11-25T02:26:47Z"
   },
   "audit_selection_fix": {
     "bug": "newest compatible cycle was selected before universe equality was checked",
@@ -194,7 +199,7 @@
       "session_id": "593987a0974846ebabf4e162fa804fe7"
     }
   ],
-  "current_hypothesis": "The exact frozen-universe cycle must be selected before the newest trade-coverage baseline, and depth construction must not rebuild replay summaries per event. Both defects are fixed; ee9d remains the live 3-hour admission candidate.",
+  "current_hypothesis": "H-C11R/H-C7/H-C15 final real-data admission",
   "current_session": {
     "note": "next collector session; not part of ee9d admission evidence",
     "ready_tokens": 852,
@@ -219,7 +224,7 @@
     "session_complete": true,
     "session_id": "8babb8b60b6d4846a538432fe68a80a8"
   },
-  "cycle": 41,
+  "cycle": 42,
   "d45_replay": {
     "bad_json": 0,
     "coverage_complete": true,
@@ -328,6 +333,16 @@
       "tape_deleted": true
     }
   ],
+  "final_admission": {
+    "admission": "PENDING",
+    "corrected_depth": "RUNNING",
+    "per_fill_gate": "PENDING",
+    "post_fee_full_suite": "RUNNING",
+    "protocol": "data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/FINAL_ADMISSION_PROTOCOL.md",
+    "replay": "PASS",
+    "session_id": "ee9dd64dfeaa4d1ebbfafad8cf64bdf2",
+    "trade_coverage": "PASS"
+  },
   "final_admission_run": {
     "admission": "PENDING",
     "depth": "RERUNNING_AFTER_INVALID_BOUND",
@@ -479,7 +494,7 @@
   "historical_manifest_restriction": "9d71 and other pre-recovery sessions cannot be treated as currently reproducible clean evidence because their manifests/tapes were deleted. Preserve their audit summaries, but require ee9d or a later session for the exact clean gate.",
   "incumbent": "ee9dd64dfeaa4d1ebbfafad8cf64bdf2 (natural stop; session_complete=true; session_clean=true; 952/952; 0 gaps/reconnects/errors/server-time/stale)",
   "known_external_limitation": "Mid-session CLOB transport disconnects occur; a segment with any gap/reconnect is rejected. Local collector does not fabricate continuity across the gap.",
-  "last_checkpoint_utc": "2026-11-25T02:18:58Z",
+  "last_checkpoint_utc": "2026-11-25T02:26:47Z",
   "latest_l2_event_selection": {
     "health": "fresh",
     "implementation": "max st_mtime_ns",
@@ -547,7 +562,7 @@
     "gamma_proxy": "HTTP 200 on HEAD probe; subsequent bounded GET failed with empty body/SSL_ERROR_SYSCALL",
     "websocket": "ConnectionResetError on both shards"
   },
-  "next_action": "Await and audit the running manifest-bound replay and full-depth build; then run per-fill depth/fee gate and admit or reject the exact session.",
+  "next_action": "Verify corrected no-min-received DEPTH.jsonl against the frozen row/replay gate; then rerun the frozen pair strategy on it and apply both per-fill evidence checks; retain the post-fee full suite. Do not admit on a partial or aggregate-only result.",
   "no_progress_cycles": 0,
   "pair_fee_history_fix": {
     "bug": "pair_shadow_replay.main did not load/pass point-in-time fee schedules, so maker fill fee_schedule was null",
@@ -630,7 +645,7 @@
     "tape_deleted_after_verification": true
   },
   "production": "NO-GO",
-  "progress_signature": "ee9d-replay-pass+per-fill-preflight-pass+depth-rerun-running",
+  "progress_signature": "ee9d replay+trade coverage PASS; corrected depth RUNNING; post-fee suite RUNNING; final per-fill PENDING",
   "rejected_recent_sessions": [
     {
       "evidence": "data/research/cleanroom_20261124_final_live_da43/REJECTED_L2_677A_TIME_REGRESSION_20261124.json",
