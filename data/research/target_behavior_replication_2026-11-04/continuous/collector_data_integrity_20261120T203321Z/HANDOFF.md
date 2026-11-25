@@ -27,10 +27,10 @@
 
 - Evidence root:
   `data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/final_admission_ee9d_20261125T011701Z/`
-- Manifest-bound full-session replay: **RUNNING**
+- Manifest-bound full-session replay: **PASS** (`REPLAY.json`)
 - Full scoped-depth build: **RUNNING**
 - Per-fill depth/fee gate: **PENDING**
-- Admission verdict: **PENDING**
+- Admission verdict: **PENDING — depth and per-fill gates**
 
 ## Boundary
 

@@ -496,3 +496,14 @@ session `session_complete=false`.
 - A manifest-bound full-session replay and full scoped-depth build are running.
   No admission claim is made until both complete and the per-fill depth/fee
   gate passes.
+
+## Full-session replay PASS — 2026-11-25T01:43:32Z
+
+- `REPLAY.json` independently reconstructs the exact `ee9d` session from the
+  6.43 GB tape: 952/952 seen and ready, `coverage_complete=true`, 1 verified /
+  1 complete / 1 clean session, zero bad JSON, invalid events, crossed books,
+  pending/dropped deltas, server-time regressions, superseded deltas and
+  events after stop. The 5 reconciled snapshots reproduce exactly.
+- Runtime 1,406.34s; maximum RSS 177,733,632 bytes; zero swaps.
+- Evidence: `data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/final_admission_ee9d_20261125T011701Z/REPLAY.json` with command, stdout, timing and SHA-256 files.
+- The depth build is still running; no final admission claim yet.
