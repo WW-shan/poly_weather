@@ -255,6 +255,54 @@ def test_source_health_is_fail_closed_per_source(tmp_path):
     assert failed['error'] == 'network down'
 
 
+def test_trade_feed_health_accepts_recent_successful_empty_poll(tmp_path):
+    tape = tmp_path / 'trades.jsonl'
+    liveness = tmp_path / 'trade_feed_status.json'
+    tape.write_text(json.dumps({'ts': 100}) + '\n')
+    os.utime(tape, (100, 100))
+    rc.write_json_atomic(liveness, {
+        'schema': 'poly_weather.trade_feed_status_v1',
+        'status': 'fresh',
+        'last_attempt_epoch': 995,
+        'last_success_epoch': 995,
+        'consecutive_failures': 0,
+        'last_error': None,
+    })
+    os.utime(liveness, (995, 995))
+
+    result = rc.trade_feed_health(
+        tape, liveness, now=1000, max_age_seconds=300, timestamp_key='ts')
+
+    assert result['status'] == 'fresh'
+    assert result['tape_status'] == 'stale'
+    assert result['freshness_basis'] == 'successful_empty_poll'
+    assert result['feed_last_success_epoch'] == 995
+
+
+def test_trade_feed_health_fails_closed_on_recent_poll_error(tmp_path):
+    tape = tmp_path / 'trades.jsonl'
+    liveness = tmp_path / 'trade_feed_status.json'
+    tape.write_text(json.dumps({'ts': 995}) + '\n')
+    os.utime(tape, (995, 995))
+    rc.write_json_atomic(liveness, {
+        'schema': 'poly_weather.trade_feed_status_v1',
+        'status': 'failed',
+        'last_attempt_epoch': 999,
+        'last_success_epoch': 980,
+        'consecutive_failures': 2,
+        'last_error': 'trade feed returned NoneType, not an object',
+    })
+    os.utime(liveness, (999, 999))
+
+    result = rc.trade_feed_health(
+        tape, liveness, now=1000, max_age_seconds=300, timestamp_key='ts')
+
+    assert result['status'] == 'incomplete'
+    assert result['feed_status'] == 'failed'
+    assert result['feed_consecutive_failures'] == 2
+    assert 'NoneType' in result['error']
+
+
 def test_resolution_times_health_marks_missing_settled_incomplete(tmp_path):
     path = tmp_path / 'resolution_times.json'
     rc.write_json_atomic(path, {
@@ -635,6 +683,31 @@ def test_source_snapshot_exposes_l2_status_and_latest_events(tmp_path, monkeypat
     assert sources['print_history_coverage']['last_ts'] == 995
     assert sources['participant_history']['status'] == 'fresh'
     assert sources['participant_history']['last_ts'] == 994
+
+
+def test_source_snapshot_uses_trade_liveness_when_tape_is_quiet(tmp_path, monkeypatch):
+    tape = tmp_path / 'tape'
+    lake = tmp_path / 'lake'
+    (tape / 'l2').mkdir(parents=True)
+    lake.mkdir()
+    (tape / 'trades.jsonl').write_text(json.dumps({'ts': 100}) + '\n')
+    os.utime(tape / 'trades.jsonl', (100, 100))
+    rc.write_json_atomic(lake / 'trade_feed_status.json', {
+        'schema': 'poly_weather.trade_feed_status_v1',
+        'status': 'fresh',
+        'last_attempt_epoch': 995,
+        'last_success_epoch': 995,
+        'consecutive_failures': 0,
+        'last_error': None,
+    })
+    os.utime(lake / 'trade_feed_status.json', (995, 995))
+    monkeypatch.setattr(rc, 'TAPE', tape)
+    monkeypatch.setattr(rc, 'LAKE', lake)
+
+    sources = rc.build_source_snapshot(now=1000, wallets=[])
+
+    assert sources['realtime_trades']['status'] == 'fresh'
+    assert sources['realtime_trades']['freshness_basis'] == 'successful_empty_poll'
 
 
 def test_l2_events_health_marks_boundary_only_stream_incomplete(tmp_path):

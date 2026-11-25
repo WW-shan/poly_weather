@@ -129,6 +129,45 @@ def test_poll_trades_does_not_raise_after_persistent_transient_null(monkeypatch)
     assert fh.getvalue() == ''
 
 
+def test_poll_trades_records_successful_empty_page_liveness(monkeypatch):
+    """A valid empty envelope proves the feed is alive without a fake trade."""
+    monkeypatch.setattr(recorder, 'fetch', lambda *a, **k: _v2_page([]))
+    fh = io.StringIO()
+    state = {}
+    uni = [dict(conditionId='C1', bucket='b', yes='A1', no='A2')]
+
+    assert recorder.poll_trades(uni, fh, state, max_pages=1) == 0
+    assert state['trade_poll_result']['ok'] is True
+    assert state['trade_poll_result']['pages_fetched'] == 1
+    assert state['trade_poll_result']['error'] is None
+    assert fh.getvalue() == ''
+
+
+def test_publish_trade_feed_status_preserves_last_success_on_failure(tmp_path):
+    path = tmp_path / 'trade_feed_status.json'
+    state = {}
+
+    recorder.publish_trade_feed_status(path, {
+        'ok': True,
+        'pages_fetched': 1,
+        'rows_added': 0,
+        'error': None,
+    }, state, now=1000)
+    recorder.publish_trade_feed_status(path, {
+        'ok': False,
+        'pages_fetched': 0,
+        'rows_added': 0,
+        'error': 'temporary network failure',
+    }, state, now=1005)
+
+    receipt = json.loads(path.read_text())
+    assert receipt['status'] == 'failed'
+    assert receipt['consecutive_failures'] == 1
+    assert receipt['last_success_epoch'] == 1000
+    assert receipt['last_attempt_epoch'] == 1005
+    assert receipt['last_error'] == 'temporary network failure'
+
+
 def test_poll_extra_trades_uses_v2_condition_envelope(monkeypatch):
     now = int(time.time())
     urls = []

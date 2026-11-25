@@ -36,6 +36,7 @@ MAIN_EMPTY_BOOKS = 'data/tape/books_empty.jsonl'
 EXTRA_EMPTY_BOOKS = 'data/tape/nonweather_books_empty.jsonl'
 MAIN_BOOK_COMMIT = 'data/tape/books_commit.json'
 EXTRA_BOOK_COMMIT = 'data/tape/nonweather_books_commit.json'
+TRADE_FEED_STATUS = 'data/lake/trade_feed_status.json'
 STOP = False
 
 
@@ -1211,11 +1212,20 @@ def poll_trades(uni, fh, state, max_pages=2, window=1800, extra=None,
     if len(seen) > 200000:
         state['seen'] = seen = {k for k in seen if now - k[0] < 7200}
     added = 0
+    poll_result = {
+        'ok': False,
+        'pages_fetched': 0,
+        'rows_added': 0,
+        'error': None,
+    }
+    state['trade_poll_result'] = poll_result
     t0 = time.monotonic()
     cursor = None
     for page in range(max_pages):
         left = (budget - (time.monotonic() - t0)) if budget is not None else 30
         if budget is not None and left <= 0:
+            if not poll_result['pages_fetched']:
+                poll_result['error'] = 'trade poll budget exhausted before a page completed'
             break
         # Preserve both visible counterparties of every transaction.  The
         # endpoint defaults to takerOnly=true, which omits maker-side rows.
@@ -1231,7 +1241,9 @@ def poll_trades(uni, fh, state, max_pages=2, window=1800, extra=None,
                 raise
             # A null supplemental page is retried on the next poll.  Do not
             # advance the cursor or emit a synthetic trade row.
+            poll_result['error'] = str(exc)
             break
+        poll_result['pages_fetched'] += 1
         if not page_rows:
             break
         ingest_ts = int(time.time())
@@ -1261,10 +1273,56 @@ def poll_trades(uni, fh, state, max_pages=2, window=1800, extra=None,
             added += 1
         if not has_more:
             break
+    poll_result['rows_added'] = added
+    poll_result['ok'] = (
+        poll_result['pages_fetched'] > 0 and poll_result['error'] is None)
+    poll_result['completed_at_epoch'] = time.time()
     fh.flush()
     if extra_fh is not None:
         extra_fh.flush()
     return added
+
+
+def publish_trade_feed_status(path, poll_result, state, *, now=None):
+    """Persist proof that a trade poll completed, including empty pages.
+
+    The trade tape only changes when a matching trade occurs.  Without this
+    sidecar a quiet but healthy feed becomes indistinguishable from a dead
+    writer after the source-age threshold.  Failures retain the last success
+    so consumers can distinguish stale data from an actively failing feed.
+    """
+    current = time.time() if now is None else float(now)
+    previous = state.get('trade_feed_status')
+    if not isinstance(previous, dict):
+        try:
+            with open(path, encoding='utf-8') as fh:
+                previous = json.load(fh)
+        except (OSError, ValueError, TypeError):
+            previous = {}
+    ok = bool(poll_result.get('ok'))
+    last_success = current if ok else previous.get('last_success_epoch')
+    prior_failures = previous.get('consecutive_failures', 0)
+    if not isinstance(prior_failures, int) or isinstance(prior_failures, bool):
+        prior_failures = 0
+    failures = 0 if ok else prior_failures + 1
+    payload = {
+        'schema': 'poly_weather.trade_feed_status_v1',
+        'status': 'fresh' if ok else 'failed',
+        'updated_at_epoch': current,
+        'updated_at_utc': datetime.datetime.fromtimestamp(
+            current, datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
+        'last_attempt_epoch': current,
+        'last_success_epoch': last_success,
+        'consecutive_failures': failures,
+        'last_pages_fetched': int(poll_result.get('pages_fetched') or 0),
+        'last_rows_added': int(poll_result.get('rows_added') or 0),
+        'last_error': None if ok else str(
+            poll_result.get('error') or 'trade poll failed'),
+        'successful_empty_poll': bool(ok and not poll_result.get('rows_added')),
+    }
+    atomic_write_json(path, payload)
+    state['trade_feed_status'] = payload
+    return payload
 
 def parse_args(argv=None):
     ap = argparse.ArgumentParser()
@@ -1420,7 +1478,23 @@ def _main_locked():
                 try:
                     n = poll_trades(uni, tf, state, budget=10)
                     print(f"[{time.strftime('%H:%M:%S')}] trades +{n}", flush=True)
-                except Exception as e: print("trade err", e, flush=True)
+                except Exception as e:
+                    state['trade_poll_result'] = {
+                        'ok': False,
+                        'pages_fetched': 0,
+                        'rows_added': 0,
+                        'error': f'{type(e).__name__}: {e}',
+                    }
+                    print("trade err", e, flush=True)
+                finally:
+                    try:
+                        publish_trade_feed_status(
+                            TRADE_FEED_STATUS,
+                            state.get('trade_poll_result', {}),
+                            state,
+                        )
+                    except Exception as status_exc:
+                        print('trade liveness err', status_exc, flush=True)
                 last_trade = now
             if extra and et is not None and now - last_xtrade >= a.extra_trade_every:
                 try:

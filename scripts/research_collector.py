@@ -443,6 +443,84 @@ def source_health(name: str, path: str | Path, *, now: float,
     return result
 
 
+def trade_feed_health(tape_path: str | Path, liveness_path: str | Path, *,
+                      now: float, max_age_seconds: float,
+                      timestamp_key: str = 'ts') -> dict[str, Any]:
+    """Distinguish a quiet trade feed from stale or actively failing data.
+
+    A recent trade remains the primary freshness proof.  If the tape is quiet,
+    a recent successful poll of a valid (possibly empty) API envelope proves
+    liveness without inventing a row.  A recent failed poll always fails closed.
+    """
+    current = float(now)
+    threshold = max(1.0, float(max_age_seconds))
+    result = source_health(
+        'realtime_trades', tape_path, now=current,
+        max_age_seconds=threshold, timestamp_key=timestamp_key)
+    result['tape_status'] = result.get('status')
+    result['tape_age_seconds'] = result.get('age_seconds')
+    result['freshness_basis'] = (
+        'recent_trade' if result.get('status') == 'fresh' else None)
+
+    liveness_file = Path(liveness_path)
+    result['feed_status_path'] = str(liveness_file)
+    payload = read_json(liveness_file, None)
+    if not isinstance(payload, dict):
+        if result.get('status') == 'stale':
+            result['error'] = (
+                'trade tape is stale and no valid feed liveness receipt exists')
+        return result
+
+    attempt = payload.get('last_attempt_epoch')
+    success = payload.get('last_success_epoch')
+    failures = payload.get('consecutive_failures', 0)
+    if not isinstance(failures, int) or isinstance(failures, bool):
+        failures = None
+    feed_status = payload.get('status')
+    feed_error = payload.get('last_error')
+    result.update({
+        'feed_status': feed_status,
+        'feed_last_attempt_epoch': attempt,
+        'feed_last_success_epoch': success,
+        'feed_consecutive_failures': failures,
+        'feed_last_error': feed_error,
+        'feed_successful_empty_poll': bool(
+            payload.get('successful_empty_poll')),
+    })
+    if isinstance(attempt, (int, float)) and not isinstance(attempt, bool):
+        result['feed_attempt_age_seconds'] = round(
+            max(0.0, current - float(attempt)), 3)
+        recent_attempt = current - float(attempt) <= threshold
+    else:
+        recent_attempt = False
+    if isinstance(success, (int, float)) and not isinstance(success, bool):
+        result['feed_success_age_seconds'] = round(
+            max(0.0, current - float(success)), 3)
+        recent_success = current - float(success) <= threshold
+    else:
+        recent_success = False
+
+    if recent_attempt and (
+            feed_status not in {None, 'fresh'}
+            or (failures is not None and failures > 0)):
+        result['status'] = 'incomplete'
+        result['freshness_basis'] = 'failed_poll'
+        result['error'] = (
+            f'trade feed poll failed: {feed_error or "no error detail"}')
+        return result
+
+    if result.get('status') == 'stale':
+        if (recent_attempt and recent_success and feed_status == 'fresh'
+                and failures == 0):
+            result['status'] = 'fresh'
+            result['freshness_basis'] = 'successful_empty_poll'
+            result['error'] = None
+        else:
+            result['error'] = (
+                'trade tape is stale and the feed has no recent successful poll')
+    return result
+
+
 @contextlib.contextmanager
 def exclusive_lock(path: str | Path, pid: int | None = None):
     """Acquire the single collector lock or fail without taking ownership."""
@@ -972,9 +1050,9 @@ def build_source_snapshot(*, now: float, wallets: list[dict[str, Any]],
         'books': source_health(
             'books', TAPE / 'books.jsonl', now=now, max_age_seconds=300,
             timestamp_key='ts'),
-        'realtime_trades': source_health(
-            'realtime_trades', TAPE / 'trades.jsonl', now=now,
-            max_age_seconds=300, timestamp_key='ts'),
+        'realtime_trades': trade_feed_health(
+            TAPE / 'trades.jsonl', LAKE / 'trade_feed_status.json',
+            now=now, max_age_seconds=300, timestamp_key='ts'),
         'print_history': source_health(
             'print_history', TAPE / 'gt.jsonl', now=now,
             max_age_seconds=1800, timestamp_key='ts'),
