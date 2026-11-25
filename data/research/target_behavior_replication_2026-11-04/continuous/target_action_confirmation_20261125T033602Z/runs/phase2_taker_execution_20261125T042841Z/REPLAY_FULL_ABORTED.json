@@ -1,0 +1,8 @@
+{
+  "attempt": 2,
+  "classification": "ABORTED_INFRASTRUCTURE_OPTIMIZATION",
+  "result_produced": false,
+  "cause": "A full 952-token replay was estimated to exceed 20 minutes at 500k lines per ~95 seconds.",
+  "action": "Preserve the partial log and use a target-token-scoped replay that filters each price_change payload before replay, avoiding the unrelated-token pending deltas that invalidated attempt 1.",
+  "gate_or_threshold_changed": false
+}

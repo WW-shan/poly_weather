@@ -1,0 +1,10 @@
+object address  : 0x10f85d480
+object refcount : 2
+object type     : 0x105846220
+object type name: KeyboardInterrupt
+object repr     : KeyboardInterrupt()
+lost sys.stderr
+time: command terminated abnormally
+real 122.85
+user 119.61
+sys 2.02

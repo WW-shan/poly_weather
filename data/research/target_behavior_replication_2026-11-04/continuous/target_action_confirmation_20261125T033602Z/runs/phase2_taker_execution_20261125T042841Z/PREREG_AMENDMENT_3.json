@@ -1,0 +1,15 @@
+{
+  "amendment": 3,
+  "attempt_2": "REPLAY_FULL_ABORTED.json",
+  "attempt_2_classification": "ABORTED_INFRASTRUCTURE_OPTIMIZATION",
+  "created_utc": "2026-11-25T04:41:35Z",
+  "gate_changed": false,
+  "global_session_completeness_authority": "data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/final_admission_ee9d_20261125T011701Z/FINAL_ADMISSION.json",
+  "reason": "Attempt 2 full-universe replay was aborted for runtime. Attempt 3 preserves all target-token book and delta events, filters each price_change payload to target tokens before replay, buffers up to 10,000 pre-book deltas per target token, and relies on the already-passed final admission for global 952-token session integrity.",
+  "run_program": {
+    "REPLAY_L2_SCOPED_FIXED.py": "2035112aa9bcddea62735848605ba0bae67cc846ecb853fb589a3cd248f76b8b"
+  },
+  "schema": "poly_weather.target_action_phase2_prereg_amendment.v1",
+  "threshold_changed": false,
+  "trial_count_changed": false
+}
