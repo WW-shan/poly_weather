@@ -89,3 +89,15 @@ Evidence: `data/research/target_behavior_replication_2026-11-04/continuous/targe
 - Independent audit: **PASS**, zero failed checks. No settlement/PnL used. Exact maker/queue/private-fee evidence remains **DATA_BLOCKED**; production remains **NO-GO**.
 - Evidence: `continuous/target_action_confirmation_20261125T033602Z/runs/phase2_taker_execution_20261125T042841Z/PHASE2_RESULT.json`.
 
+## Target action confirmation — Phase 4 economics/holdout
+
+- Population: **11 authoritative 30-second fills**, 127.369153 shares, **4 conditions / 3 events**.
+- Official settlement: **0/4 conditions** at the 04:53:37Z audit; all four end at `2026-11-25T12:00:00Z`. Resolved-only PnL is unavailable.
+- Public cash at risk: **$6.14328918**. Unresolved zero/full-payout bounds: **-$6.14328918 / $121.22586382**.
+- Fee stress: zero fee **-$6.08553918 / $121.28361382**; 1c/share fee **-$7.35923071 / $120.00992229**; 1c/share adverse slippage **-$7.41698071 / $119.95217229**.
+- Copied fills cost **$0.45513918** (0.357339c/share) more than the target reference VWAP; all 11 remained within the frozen 1c/share limit.
+- Top condition and top event each account for **48.82%** of cash cost; leave-top-1 bounds are **-$3.14421918 / $62.16493382**.
+- Verdicts: **EXECUTION_DATA_INCOMPLETE_SAMPLE**, **ECONOMICS_DATA_INCOMPLETE**, **PNL_PENDING**, **BEHAVIOR_HOLDOUT_PASSED_ONCE**. No untouched economic confirmation remains.
+- Independent audit: **PASS**, zero failed checks. Exact own-order lifecycle, queue and private fees remain **DATA_BLOCKED**. Production remains **NO-GO**; zero orders signed or submitted.
+- Evidence: `continuous/target_action_confirmation_20261125T033602Z/runs/phase4_economics_holdout_20261125T045337Z/PHASE4_RESULT.json`, `SUMMARY.json`, and `PHASE4_INDEPENDENT_AUDIT.json`.
+- Verification: focused **11/11** tests and full suite **3,756 passed / 52 skipped / 0 failed**.

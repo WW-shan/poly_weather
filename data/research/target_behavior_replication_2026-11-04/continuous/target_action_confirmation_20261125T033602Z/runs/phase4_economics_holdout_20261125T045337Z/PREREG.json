@@ -1,0 +1,40 @@
+{
+  "decision_rules": {
+    "cost_stress_per_share": {
+      "one_cent_adverse_slippage": 0.01,
+      "one_cent_fee": 0.01
+    },
+    "economic_promotion_requires_all_conditions_settled": true,
+    "minimum_fills": 100,
+    "minimum_reporting_settlement_coverage": 0.95,
+    "no_network_outcome_substitution": true,
+    "no_threshold_tuning": true,
+    "settlement_authority": "strict_verified_union_exact_yes_no_booleans",
+    "unresolved_bounds": [
+      "zero_payout",
+      "full_payout"
+    ]
+  },
+  "frozen_utc": "2026-11-25T04:53:37Z",
+  "holdout": {
+    "behavior": "already_evaluated_once_in_phase1",
+    "new_untouched_confirmation_available": false
+  },
+  "phase": 4,
+  "population": "authoritative_phase2_30_second_selected_taker_fills",
+  "prohibitions": {
+    "credentials_read": true,
+    "live_orders_signed": true,
+    "live_orders_submitted": true
+  },
+  "schema": "target_action_phase4_economics_v1",
+  "source_hashes": {
+    "executable": "d6cfaae0d66e43d35ebaa4890c23d55fa1e35bb4bb1bfafa5cde8504218e3f42",
+    "phase1_result": "7239b7c55655cbe69b055d03525bc01632cd9d7a148eb2979f781ef2c310ca19",
+    "phase2_execution_30s": "1daf60489ef6f24f6c48ebc663099a0825cc9d3c8580f2b23cc9e063d9fcd2ba",
+    "phase2_result": "a5d92956dad277afa6ea94ed05c64550cf501b1f080a26eacc87f93cc5eca9fd",
+    "settled_map": "67c0e47107c9e3a5a99190eb62acab0eb37b04ecb82e7c29d36c1fa33280eb5d",
+    "universe_snapshot": "a20ddc6a52bc3859ae9317aac6ea4bb27ff5550d89371f626b4c3d0bdfcbc929"
+  },
+  "status": "FROZEN_BY_COMMITTED_IMPLEMENTATION"
+}

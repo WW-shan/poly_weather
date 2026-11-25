@@ -1,0 +1,47 @@
+{
+  "completed_utc": "2026-11-25T04:53:37Z",
+  "credentials_read": false,
+  "evidence": {
+    "condition_economics": "CONDITION_ECONOMICS.json",
+    "cost_separation": "COST_SEPARATION.json",
+    "event_economics": "EVENT_ECONOMICS.json",
+    "fill_economics": "FILL_ECONOMICS.jsonl",
+    "result": "PHASE4_RESULT.json",
+    "settlement": "SETTLEMENT_AUDIT.json",
+    "summary": "SUMMARY.json"
+  },
+  "independent_audit": {
+    "failed_checks": [],
+    "path": "PHASE4_INDEPENDENT_AUDIT.json",
+    "status": "PASS"
+  },
+  "live_account_orders_signed": 0,
+  "orders_submitted": 0,
+  "phase_status": "PHASE4_COMPLETE_ECONOMICS_PNL_PENDING",
+  "production": "NO-GO",
+  "safety": {
+    "credentials_read": false,
+    "live_account_orders_signed": 0,
+    "orders_submitted": 0
+  },
+  "schema": "target_action_phase4_economics_v1",
+  "started_utc": "2026-11-25T04:53:37Z",
+  "status": "PNL_PENDING",
+  "terminal": true,
+  "verification": {
+    "focused_tests": {
+      "failed": 0,
+      "passed": 11,
+      "status": "PASS"
+    },
+    "full_suite": {
+      "duration_seconds": 471.34,
+      "exit_code": 0,
+      "failed": 0,
+      "passed": 3756,
+      "skipped": 52,
+      "status": "PASS",
+      "stdout": "TEST_FULL.stdout"
+    }
+  }
+}

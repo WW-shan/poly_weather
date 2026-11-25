@@ -48,3 +48,19 @@ This is a feasibility result. It establishes that the target and the admitted pu
 - Inherited fill gate is 100; the branch returns **DATA_INCOMPLETE_SAMPLE**, not a pass.
 - Corrected target-token replay has zero target gaps, zero deltas without a book, zero invalid events, zero crossed books and zero server-time regressions. Global session completeness remains the final-admission authority.
 - Independent audit: **PASS**, zero failed checks. No settlement or PnL was read. Production remains **NO-GO**.
+
+## Phase 4 — event economics and holdout — PNL_PENDING
+
+- Population: **11 fills / 4 conditions / 3 events** from the frozen 30-second target-taker branch.
+- Official outcomes: **0/4 conditions** were resolved in the strict verified source. All four end at `2026-11-25T12:00:00Z`, after the Phase 4 audit.
+- Resolved-only PnL is **unavailable**. No price, accepting status or future-book value was converted into an outcome.
+- Public cash at risk is **$6.14328918** (`$6.08553918` buy notional + `$0.05775` public fee).
+- Unresolved bounds: zero payout **-$6.14328918**; full payout **$121.22586382**.
+- Cost stress: zero fee **-$6.08553918 / $121.28361382**; 1c/share fee **-$7.35923071 / $120.00992229**; 1c/share adverse slippage **-$7.41698071 / $119.95217229**.
+- Target-reference versus copied-fill cost separation is **$0.45513918**, or **0.357339c/share**; the maximum recorded fill slippage is 1c/share.
+- Concentration is material even before outcomes: the top condition and top event each represent **48.82%** of cash cost. Leave-top-1 bounds are **-$3.14421918 / $62.16493382**.
+- The frozen execution sample remains incomplete at **11/100 fills**. Settlement coverage is **0%** versus the 95% reporting gate; economic promotion is blocked.
+- Holdout verdict: **BEHAVIOR_HOLDOUT_PASSED_ONCE**; **ECONOMIC_HOLDOUT_NOT_EVALUABLE_PNL_PENDING**; no untouched confirmation remains.
+- Independent audit passed with zero failed checks. Production remains **NO-GO**.
+
+- Full regression verification: **3,756 passed, 52 skipped, 0 failed** in 471.34s; no live action or credential read occurred.

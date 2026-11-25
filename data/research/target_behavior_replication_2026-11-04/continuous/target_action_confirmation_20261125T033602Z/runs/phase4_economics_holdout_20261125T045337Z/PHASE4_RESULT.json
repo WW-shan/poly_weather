@@ -1,0 +1,97 @@
+{
+  "boundaries": {
+    "cancel_replace": "DATA_BLOCKED",
+    "exact_own_order_lifecycle": "DATA_BLOCKED",
+    "exact_own_queue_position": "DATA_BLOCKED",
+    "partial_maker_priority": "DATA_BLOCKED",
+    "private_fee_receipts": "DATA_BLOCKED"
+  },
+  "completed_utc": "2026-11-25T04:53:37Z",
+  "economics": {
+    "buy_notional": 6.0855391800000005,
+    "conditions": 4,
+    "events": 3,
+    "filled_shares": 127.36915300000001,
+    "fills": 11,
+    "flat_resolved_fills": 0,
+    "losing_resolved_fills": 0,
+    "net_best": 121.22586382000001,
+    "net_worst": -6.14328918,
+    "one_cent_fee_cost": 1.27369153,
+    "one_cent_fee_net_best": 120.00992229,
+    "one_cent_fee_net_worst": -7.359230709999999,
+    "one_cent_slippage_cost": 1.27369153,
+    "one_cent_slippage_net_best": 119.95217229,
+    "one_cent_slippage_net_worst": -7.41698071,
+    "public_fee": 0.057749999999999996,
+    "resolved_fills": 0,
+    "resolved_net": null,
+    "resolved_payout": 0,
+    "total_cash_cost": 6.143289180000001,
+    "unresolved_cash_cost": 6.14328918,
+    "unresolved_fills": 11,
+    "unresolved_share_tail": 127.36915300000001,
+    "winning_resolved_fills": 0,
+    "zero_fee_net_best": 121.28361381999999,
+    "zero_fee_net_worst": -6.0855391800000005
+  },
+  "evidence": {
+    "condition_economics": "CONDITION_ECONOMICS.json",
+    "cost_separation": "COST_SEPARATION.json",
+    "event_economics": "EVENT_ECONOMICS.json",
+    "fill_economics": "FILL_ECONOMICS.jsonl",
+    "result": "PHASE4_RESULT.json",
+    "settlement": "SETTLEMENT_AUDIT.json",
+    "summary": "SUMMARY.json"
+  },
+  "gate": {
+    "all_conditions_officially_settled": false,
+    "economics_promoted": false,
+    "minimum_fills": 100,
+    "minimum_fills_passed": false,
+    "minimum_reporting_settlement_coverage": 0.95,
+    "observed_fills": 11,
+    "observed_settlement_coverage": 0.0,
+    "promotion_blockers": [
+      "minimum_fills_not_met",
+      "settlement_coverage_below_reporting_gate",
+      "not_all_conditions_officially_settled"
+    ],
+    "settlement_reporting_gate_passed": false
+  },
+  "independent_audit": {
+    "failed_checks": [],
+    "status": "PASS"
+  },
+  "safety": {
+    "credentials_read": false,
+    "live_account_orders_signed": 0,
+    "orders_submitted": 0
+  },
+  "schema": "target_action_phase4_economics_v1",
+  "settlement_coverage": 0.0,
+  "status": "PHASE4_COMPLETE_ECONOMICS_PNL_PENDING",
+  "verdicts": {
+    "behavior_holdout": "BEHAVIOR_HOLDOUT_PASSED_ONCE",
+    "economics": "ECONOMICS_DATA_INCOMPLETE",
+    "execution": "EXECUTION_DATA_INCOMPLETE_SAMPLE",
+    "pnl": "PNL_PENDING",
+    "production": "NO-GO"
+  },
+  "verification": {
+    "focused_tests": {
+      "failed": 0,
+      "passed": 11,
+      "status": "PASS"
+    },
+    "full_suite": {
+      "duration_seconds": 471.34,
+      "exit_code": 0,
+      "failed": 0,
+      "passed": 3756,
+      "skipped": 52,
+      "status": "PASS",
+      "stdout": "TEST_FULL.stdout"
+    }
+  }
+}

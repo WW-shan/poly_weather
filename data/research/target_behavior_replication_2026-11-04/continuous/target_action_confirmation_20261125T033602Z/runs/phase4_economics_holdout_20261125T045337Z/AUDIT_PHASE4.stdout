@@ -1,0 +1,269 @@
+{
+  "checked_utc": "2026-11-25T04:55:12Z",
+  "checks": [
+    {
+      "expected": 11,
+      "name": "raw_fill_count_matches_phase2",
+      "observed": 11,
+      "passed": true
+    },
+    {
+      "expected": 127.36915300000001,
+      "name": "raw_share_sum_matches_phase2",
+      "observed": 127.369153,
+      "passed": true
+    },
+    {
+      "expected": 6.0855391800000005,
+      "name": "raw_notional_sum_matches_phase2",
+      "observed": 6.08553918,
+      "passed": true
+    },
+    {
+      "expected": 0.057749999999999996,
+      "name": "raw_public_fee_sum_matches_phase2",
+      "observed": 0.05775,
+      "passed": true
+    },
+    {
+      "expected": 4,
+      "name": "settlement_row_count_matches_filled_conditions",
+      "observed": 4,
+      "passed": true
+    },
+    {
+      "expected": 0,
+      "name": "settled_condition_count_matches_raw",
+      "observed": 0,
+      "passed": true
+    },
+    {
+      "expected": 0.0,
+      "name": "settlement_coverage_matches_raw",
+      "observed": 0.0,
+      "passed": true
+    },
+    {
+      "expected": -6.14328918,
+      "name": "summary_zero_payout_bound_matches_raw",
+      "observed": -6.14328918,
+      "passed": true
+    },
+    {
+      "expected": 121.22586382,
+      "name": "summary_full_payout_bound_matches_raw",
+      "observed": 121.22586382000001,
+      "passed": true
+    },
+    {
+      "expected": 0.05775,
+      "name": "summary_public_fee_matches_raw",
+      "observed": 0.057749999999999996,
+      "passed": true
+    },
+    {
+      "expected": 1.27369153,
+      "name": "summary_one_cent_fee_cost_matches_raw",
+      "observed": 1.27369153,
+      "passed": true
+    },
+    {
+      "expected": 1.27369153,
+      "name": "summary_one_cent_slippage_cost_matches_raw",
+      "observed": 1.27369153,
+      "passed": true
+    },
+    {
+      "expected": {
+        "groups": 4,
+        "leave_top1_best": 62.16493382,
+        "leave_top1_worst": -3.14421918,
+        "ordered_groups": [
+          "0xa9ff9e7b2782fd9a9f8f76bfe7903316ce78a5203b983575bbb70ea0bc3c44f2",
+          "0xb94e65329f14924573d3ada6be2ed75c75d4d2901908e270435b7b75bea57406",
+          "0x47763f46e22ff4580a5522442c7459eae56319724f71057705361088f79346f6",
+          "0x0a0a36c0259fb022f21ee23b0523096f86c44b610b25ef3ce2927f3a3ed84ff1"
+        ],
+        "top1_cost_share": 0.48818636273280563,
+        "top1_group": "0xa9ff9e7b2782fd9a9f8f76bfe7903316ce78a5203b983575bbb70ea0bc3c44f2",
+        "top5_cost_share": 1.0
+      },
+      "name": "condition_concentration_matches_raw",
+      "observed": {
+        "groups": 4,
+        "key": "condition",
+        "leave_top1_best": 62.164933820000016,
+        "leave_top1_worst": -3.1442191800000003,
+        "leave_top5": null,
+        "ordered_groups": [
+          "0xa9ff9e7b2782fd9a9f8f76bfe7903316ce78a5203b983575bbb70ea0bc3c44f2",
+          "0xb94e65329f14924573d3ada6be2ed75c75d4d2901908e270435b7b75bea57406",
+          "0x47763f46e22ff4580a5522442c7459eae56319724f71057705361088f79346f6",
+          "0x0a0a36c0259fb022f21ee23b0523096f86c44b610b25ef3ce2927f3a3ed84ff1"
+        ],
+        "top1_cost_share": 0.4881863627328055,
+        "top1_group": "0xa9ff9e7b2782fd9a9f8f76bfe7903316ce78a5203b983575bbb70ea0bc3c44f2",
+        "top5_cost_share": 0.9999999999999997,
+        "total_cost": 6.143289180000001
+      },
+      "passed": true
+    },
+    {
+      "expected": {
+        "groups": 3,
+        "leave_top1_best": 62.16493382,
+        "leave_top1_worst": -3.14421918,
+        "ordered_groups": [
+          "highest-temperature-in-seoul-on-november-25-2026",
+          "highest-temperature-in-beijing-on-november-25-2026",
+          "highest-temperature-in-shenzhen-on-november-25-2026"
+        ],
+        "top1_cost_share": 0.48818636273280563,
+        "top1_group": "highest-temperature-in-seoul-on-november-25-2026",
+        "top5_cost_share": 1.0
+      },
+      "name": "event_concentration_matches_raw",
+      "observed": {
+        "groups": 3,
+        "key": "event",
+        "leave_top1_best": 62.164933820000016,
+        "leave_top1_worst": -3.1442191800000003,
+        "leave_top5": null,
+        "ordered_groups": [
+          "highest-temperature-in-seoul-on-november-25-2026",
+          "highest-temperature-in-beijing-on-november-25-2026",
+          "highest-temperature-in-shenzhen-on-november-25-2026"
+        ],
+        "top1_cost_share": 0.4881863627328055,
+        "top1_group": "highest-temperature-in-seoul-on-november-25-2026",
+        "top5_cost_share": 0.9999999999999997,
+        "total_cost": 6.143289180000001
+      },
+      "passed": true
+    },
+    {
+      "expected": "underpowered samples never promote",
+      "name": "minimum_fill_gate_is_fail_closed",
+      "observed": {
+        "all_conditions_officially_settled": false,
+        "economics_promoted": false,
+        "minimum_fills": 100,
+        "minimum_fills_passed": false,
+        "minimum_reporting_settlement_coverage": 0.95,
+        "observed_fills": 11,
+        "observed_settlement_coverage": 0.0,
+        "promotion_blockers": [
+          "minimum_fills_not_met",
+          "settlement_coverage_below_reporting_gate",
+          "not_all_conditions_officially_settled"
+        ],
+        "settlement_reporting_gate_passed": false
+      },
+      "passed": true
+    },
+    {
+      "expected": 0.95,
+      "name": "settlement_gate_is_fail_closed",
+      "observed": 0.0,
+      "passed": true
+    },
+    {
+      "expected": [
+        "minimum_fills_not_met",
+        "settlement_coverage_below_reporting_gate",
+        "not_all_conditions_officially_settled"
+      ],
+      "name": "promotion_blockers_match_frozen_rules",
+      "observed": [
+        "minimum_fills_not_met",
+        "settlement_coverage_below_reporting_gate",
+        "not_all_conditions_officially_settled"
+      ],
+      "passed": true
+    },
+    {
+      "expected": "economic promotion blocked",
+      "name": "result_verdicts_fail_closed",
+      "observed": {
+        "behavior_holdout": "BEHAVIOR_HOLDOUT_PASSED_ONCE",
+        "economics": "ECONOMICS_DATA_INCOMPLETE",
+        "execution": "EXECUTION_DATA_INCOMPLETE_SAMPLE",
+        "pnl": "PNL_PENDING",
+        "production": "NO-GO"
+      },
+      "passed": true
+    },
+    {
+      "expected": "PHASE1_COMPLETE_BEHAVIOR_GATE_PASSED",
+      "name": "behavior_holdout_source_is_passed_once",
+      "observed": "PHASE1_COMPLETE_BEHAVIOR_GATE_PASSED",
+      "passed": true
+    },
+    {
+      "expected": "all DATA_BLOCKED",
+      "name": "blocked_boundaries_preserved",
+      "observed": {
+        "cancel_replace": "DATA_BLOCKED",
+        "exact_own_order_lifecycle": "DATA_BLOCKED",
+        "exact_own_queue_position": "DATA_BLOCKED",
+        "partial_maker_priority": "DATA_BLOCKED",
+        "private_fee_receipts": "DATA_BLOCKED"
+      },
+      "passed": true
+    },
+    {
+      "expected": "0 submissions, 0 signatures, no credentials",
+      "name": "no_live_order_or_credential_action",
+      "observed": {
+        "credentials_read": false,
+        "live_account_orders_signed": 0,
+        "orders_submitted": 0
+      },
+      "passed": true
+    },
+    {
+      "expected": "explicit unresolved reasons",
+      "name": "unresolved_outcomes_are_not_inferred",
+      "observed": [
+        "condition_end_after_audit_time",
+        "condition_end_after_audit_time",
+        "condition_end_after_audit_time",
+        "condition_end_after_audit_time"
+      ],
+      "passed": true
+    },
+    {
+      "expected": "all digests match",
+      "name": "primary_artifact_manifest_matches",
+      "observed": {
+        "files_checked": 12
+      },
+      "passed": true
+    }
+  ],
+  "failed_checks": [],
+  "metrics": {
+    "buy_notional": 6.08553918,
+    "condition_top1_cost_share": 0.48818636273280563,
+    "condition_top1_group": "0xa9ff9e7b2782fd9a9f8f76bfe7903316ce78a5203b983575bbb70ea0bc3c44f2",
+    "conditions": 4,
+    "event_top1_cost_share": 0.48818636273280563,
+    "event_top1_group": "highest-temperature-in-seoul-on-november-25-2026",
+    "events": 3,
+    "filled_shares": 127.369153,
+    "fills": 11,
+    "manifest_files_checked": 12,
+    "net_best": 121.22586382,
+    "net_worst": -6.14328918,
+    "public_fee": 0.05775,
+    "settled_conditions": 0,
+    "settlement_coverage": 0.0
+  },
+  "safety": {
+    "credentials_read": false,
+    "live_account_orders_signed": 0,
+    "orders_submitted": 0
+  },
+  "schema": "target_action_phase4_independent_audit_v1",
+  "status": "PASS"
+}

@@ -1,0 +1,178 @@
+{
+  "boundaries": {
+    "cancel_replace": "DATA_BLOCKED",
+    "exact_own_order_lifecycle": "DATA_BLOCKED",
+    "exact_own_queue_position": "DATA_BLOCKED",
+    "partial_maker_priority": "DATA_BLOCKED",
+    "private_fee_receipts": "DATA_BLOCKED"
+  },
+  "concentration": {
+    "condition": {
+      "groups": 4,
+      "key": "condition",
+      "leave_top1_best": 62.164933820000016,
+      "leave_top1_worst": -3.1442191800000003,
+      "leave_top5": null,
+      "ordered_groups": [
+        "0xa9ff9e7b2782fd9a9f8f76bfe7903316ce78a5203b983575bbb70ea0bc3c44f2",
+        "0xb94e65329f14924573d3ada6be2ed75c75d4d2901908e270435b7b75bea57406",
+        "0x47763f46e22ff4580a5522442c7459eae56319724f71057705361088f79346f6",
+        "0x0a0a36c0259fb022f21ee23b0523096f86c44b610b25ef3ce2927f3a3ed84ff1"
+      ],
+      "top1_cost_share": 0.4881863627328055,
+      "top1_group": "0xa9ff9e7b2782fd9a9f8f76bfe7903316ce78a5203b983575bbb70ea0bc3c44f2",
+      "top5_cost_share": 0.9999999999999997,
+      "total_cost": 6.143289180000001
+    },
+    "event": {
+      "groups": 3,
+      "key": "event",
+      "leave_top1_best": 62.164933820000016,
+      "leave_top1_worst": -3.1442191800000003,
+      "leave_top5": null,
+      "ordered_groups": [
+        "highest-temperature-in-seoul-on-november-25-2026",
+        "highest-temperature-in-beijing-on-november-25-2026",
+        "highest-temperature-in-shenzhen-on-november-25-2026"
+      ],
+      "top1_cost_share": 0.4881863627328055,
+      "top1_group": "highest-temperature-in-seoul-on-november-25-2026",
+      "top5_cost_share": 0.9999999999999997,
+      "total_cost": 6.143289180000001
+    }
+  },
+  "cost_stress": {
+    "one_cent_adverse_slippage_per_share": {
+      "cost": 1.27369153,
+      "net_best": 119.95217229,
+      "net_worst": -7.41698071
+    },
+    "one_cent_fee_per_share": {
+      "fee_cost": 1.27369153,
+      "net_best": 120.00992229,
+      "net_worst": -7.359230709999999
+    },
+    "public_fee": 0.057749999999999996,
+    "zero_fee": {
+      "net_best": 121.28361381999999,
+      "net_worst": -6.0855391800000005
+    }
+  },
+  "event_cluster_interval": {
+    "available": false,
+    "reason": "no_settled_event_outcomes"
+  },
+  "gate": {
+    "all_conditions_officially_settled": false,
+    "economics_promoted": false,
+    "minimum_fills": 100,
+    "minimum_fills_passed": false,
+    "minimum_reporting_settlement_coverage": 0.95,
+    "observed_fills": 11,
+    "observed_settlement_coverage": 0.0,
+    "promotion_blockers": [
+      "minimum_fills_not_met",
+      "settlement_coverage_below_reporting_gate",
+      "not_all_conditions_officially_settled"
+    ],
+    "settlement_reporting_gate_passed": false
+  },
+  "holdout": {
+    "behavior_audit": {
+      "failed_checks": [],
+      "status": "PASS"
+    },
+    "behavior_source": "data/research/target_behavior_replication_2026-11-04/continuous/target_action_confirmation_20261125T033602Z/runs/phase1_event_lifetime_20261125T040810Z/PHASE1_RESULT.json",
+    "behavior_status": "BEHAVIOR_HOLDOUT_PASSED_ONCE",
+    "economic_status": "ECONOMIC_HOLDOUT_NOT_EVALUABLE_PNL_PENDING",
+    "new_untouched_confirmation_available": false,
+    "reason": "the frozen behavior confirmation was evaluated once; pending official outcomes leave no economic holdout verdict"
+  },
+  "population": {
+    "buy_notional": 6.0855391800000005,
+    "conditions": 4,
+    "events": 3,
+    "filled_shares": 127.36915300000001,
+    "fills": 11,
+    "public_fee": 0.057749999999999996,
+    "total_cash_cost": 6.143289180000001
+  },
+  "production": "NO-GO",
+  "resolved_only_pnl": {
+    "available": false,
+    "reason": "no_filled_condition_has_an_exact_official_outcome",
+    "resolved_fills": 0,
+    "resolved_net": null
+  },
+  "safety": {
+    "credentials_read": false,
+    "live_account_orders_signed": 0,
+    "orders_submitted": 0
+  },
+  "schema": "target_action_phase4_economics_v1_summary",
+  "settlement": {
+    "checked_utc": "2026-11-25T04:53:37Z",
+    "conditions": [
+      {
+        "bucket": "22\u00b0C",
+        "condition": "0x0a0a36c0259fb022f21ee23b0523096f86c44b610b25ef3ce2927f3a3ed84ff1",
+        "end_utc": "2026-11-25T12:00:00Z",
+        "event": "highest-temperature-in-shenzhen-on-november-25-2026",
+        "outcome_yes": null,
+        "reason": "condition_end_after_audit_time",
+        "resolved": false,
+        "source_present": false
+      },
+      {
+        "bucket": "11\u00b0C",
+        "condition": "0x47763f46e22ff4580a5522442c7459eae56319724f71057705361088f79346f6",
+        "end_utc": "2026-11-25T12:00:00Z",
+        "event": "highest-temperature-in-beijing-on-november-25-2026",
+        "outcome_yes": null,
+        "reason": "condition_end_after_audit_time",
+        "resolved": false,
+        "source_present": false
+      },
+      {
+        "bucket": "8\u00b0C",
+        "condition": "0xa9ff9e7b2782fd9a9f8f76bfe7903316ce78a5203b983575bbb70ea0bc3c44f2",
+        "end_utc": "2026-11-25T12:00:00Z",
+        "event": "highest-temperature-in-seoul-on-november-25-2026",
+        "outcome_yes": null,
+        "reason": "condition_end_after_audit_time",
+        "resolved": false,
+        "source_present": false
+      },
+      {
+        "bucket": "7\u00b0C",
+        "condition": "0xb94e65329f14924573d3ada6be2ed75c75d4d2901908e270435b7b75bea57406",
+        "end_utc": "2026-11-25T12:00:00Z",
+        "event": "highest-temperature-in-beijing-on-november-25-2026",
+        "outcome_yes": null,
+        "reason": "condition_end_after_audit_time",
+        "resolved": false,
+        "source_present": false
+      }
+    ],
+    "resolved_fill_coverage": 0.0,
+    "schema": "target_action_phase4_economics_v1",
+    "settled_conditions": 0,
+    "settlement_coverage": 0.0,
+    "source": "data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/final_admission_ee9d_20261125T011701Z/PAIR_FILL_FINAL.json",
+    "source_sha256": "67c0e47107c9e3a5a99190eb62acab0eb37b04ecb82e7c29d36c1fa33280eb5d",
+    "total_conditions": 4,
+    "unresolved_conditions": [
+      "0x0a0a36c0259fb022f21ee23b0523096f86c44b610b25ef3ce2927f3a3ed84ff1",
+      "0x47763f46e22ff4580a5522442c7459eae56319724f71057705361088f79346f6",
+      "0xa9ff9e7b2782fd9a9f8f76bfe7903316ce78a5203b983575bbb70ea0bc3c44f2",
+      "0xb94e65329f14924573d3ada6be2ed75c75d4d2901908e270435b7b75bea57406"
+    ]
+  },
+  "status": "PHASE4_COMPLETE_ECONOMICS_PNL_PENDING",
+  "unresolved_bounds": {
+    "full_payout_net": 121.22586382000001,
+    "unresolved_cash_cost": 6.14328918,
+    "unresolved_share_tail": 127.36915300000001,
+    "zero_payout_net": -6.14328918
+  }
+}

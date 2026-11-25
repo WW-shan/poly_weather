@@ -1,0 +1,60 @@
+{
+  "all_fills_within_frozen_one_cent_slippage": true,
+  "conditions": [
+    {
+      "bucket": "8\u00b0C",
+      "condition": "0xa9ff9e7b2782fd9a9f8f76bfe7903316ce78a5203b983575bbb70ea0bc3c44f2",
+      "copy_minus_target_notional": 0.30748,
+      "copy_minus_target_per_share": 0.004954560103126007,
+      "copy_notional": 2.9708,
+      "event": "highest-temperature-in-seoul-on-november-25-2026",
+      "filled_shares": 62.06,
+      "fills": 5,
+      "target_notional": 2.66332
+    },
+    {
+      "bucket": "7\u00b0C",
+      "condition": "0xb94e65329f14924573d3ada6be2ed75c75d4d2901908e270435b7b75bea57406",
+      "copy_minus_target_notional": 0.06499917999999985,
+      "copy_minus_target_per_share": 0.0018571643719492257,
+      "copy_notional": 2.09494918,
+      "event": "highest-temperature-in-beijing-on-november-25-2026",
+      "filled_shares": 34.999153,
+      "fills": 3,
+      "target_notional": 2.0299500000000004
+    },
+    {
+      "bucket": "11\u00b0C",
+      "condition": "0x47763f46e22ff4580a5522442c7459eae56319724f71057705361088f79346f6",
+      "copy_minus_target_notional": 0.07766,
+      "copy_minus_target_per_share": 0.003068352429869617,
+      "copy_notional": 0.66979,
+      "event": "highest-temperature-in-beijing-on-november-25-2026",
+      "filled_shares": 25.31,
+      "fills": 2,
+      "target_notional": 0.59213
+    },
+    {
+      "bucket": "22\u00b0C",
+      "condition": "0x0a0a36c0259fb022f21ee23b0523096f86c44b610b25ef3ce2927f3a3ed84ff1",
+      "copy_minus_target_notional": 0.00500000000000005,
+      "copy_minus_target_per_share": 0.00100000000000001,
+      "copy_notional": 0.35,
+      "event": "highest-temperature-in-shenzhen-on-november-25-2026",
+      "filled_shares": 5.0,
+      "fills": 1,
+      "target_notional": 0.345
+    }
+  ],
+  "copy_minus_target_notional": 0.4551391799999999,
+  "copy_minus_target_per_share": 0.003573386249965876,
+  "copy_notional": 6.08553918,
+  "filled_shares": 127.369153,
+  "fills": 11,
+  "interpretation": "The copied fills cost more than the target reference VWAP; this is a descriptive execution cost, not an economic outcome claim.",
+  "max_recorded_fill_slippage_vs_target": 0.01,
+  "schema": "target_action_phase4_cost_separation_v1",
+  "source": "FILL_ECONOMICS.jsonl",
+  "source_sha256": "afcd342b132bc81efb828eb9fce6082992e6298c62f34bdeab54dacebfc1b6f5",
+  "target_notional": 5.6304
+}

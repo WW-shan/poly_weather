@@ -1,5 +1,5 @@
 {
-  "blocker": "Selected taker branch has only 11 fills versus the frozen 100-fill gate; no official settlement is available for the filled Nov 25/26 conditions. Exact own-order lifecycle, queue and private fees remain DATA_BLOCKED.",
+  "blocker": "No exact official settlement is available before the 2026-11-25T12:00:00Z condition end; execution sample is 11/100 fills and no untouched economic confirmation remains. Exact own-order lifecycle, queue and private fees remain DATA_BLOCKED.",
   "budget_used": {
     "activity_pages": 3,
     "activity_rows": 1062,
@@ -26,10 +26,15 @@
     "phase2_primary_signals": 47,
     "phase2_scoped_invalid_attempt": 1,
     "phase2_taker_orders": 731,
+    "phase4_conditions": 4,
+    "phase4_events": 3,
+    "phase4_fills": 11,
+    "phase4_scripts": 2,
+    "phase4_settled_conditions": 0,
     "swaps": 0
   },
-  "current_hypothesis": "H-T3: event-level economics and untouched holdout verdict for the selected branch, using only settled outcomes where available and explicit unresolved bounds otherwise",
-  "cycle": 4,
+  "current_hypothesis": "H-T3: event-level economics and one-use holdout verdict under exact official settlement only",
+  "cycle": 5,
   "final_admission": {
     "activity_rows": 1062,
     "activity_trade_rows": 741,
@@ -54,10 +59,10 @@
     "tokens": 150
   },
   "goal_id": "01a20fea-5699-7750-8069-c684d7f2b367",
-  "incumbent": "data/research/target_behavior_replication_2026-11-04/continuous/target_action_confirmation_20261125T033602Z/runs/phase2_taker_execution_20261125T042841Z/PHASE2_RESULT.json",
-  "last_checkpoint_utc": "2026-11-25T04:47:24Z",
+  "incumbent": "data/research/target_behavior_replication_2026-11-04/continuous/target_action_confirmation_20261125T033602Z/runs/phase4_economics_holdout_20261125T045337Z/PHASE4_RESULT.json",
+  "last_checkpoint_utc": "2026-11-25T05:04:20Z",
   "mission_id": "target_action_confirmation_20261125T033602Z",
-  "next_action": "Run the Phase 4 event-level economics/holdout audit on the 11 selected-branch fills; mark settlement and PnL PENDING where no official outcome exists; keep production NO-GO.",
+  "next_action": "After all four frozen conditions end, refresh the strict verified outcome source and rerun the unchanged Phase 4 audit; keep PNL_PENDING if outcomes remain unavailable. No tuning or live order.",
   "no_progress_cycles": 0,
   "phase1": {
     "activity": {
@@ -497,10 +502,86 @@
     },
     "status": "PHASE2_COMPLETE_EXECUTION_GATE_DATA_INCOMPLETE_SAMPLE"
   },
+  "phase4": {
+    "blocked_boundaries": {
+      "cancel_replace": "DATA_BLOCKED",
+      "exact_own_order_lifecycle": "DATA_BLOCKED",
+      "exact_own_queue_position": "DATA_BLOCKED",
+      "partial_maker_priority": "DATA_BLOCKED",
+      "private_fee_receipts": "DATA_BLOCKED"
+    },
+    "buy_notional": 6.08553918,
+    "conditions": 4,
+    "copy_minus_target_cost": 0.45513918,
+    "copy_minus_target_per_share": 0.003573386249965876,
+    "economics_promoted": false,
+    "events": 3,
+    "filled_shares": 127.369153,
+    "fills": 11,
+    "independent_audit": "runs/phase4_economics_holdout_20261125T045337Z/PHASE4_INDEPENDENT_AUDIT.json",
+    "independent_audit_status": "PASS",
+    "leave_top1_bounds": [
+      -3.14421918,
+      62.16493382
+    ],
+    "live_account_orders_signed": 0,
+    "minimum_fills": 100,
+    "minimum_fills_passed": false,
+    "net_best": 121.22586382,
+    "net_worst": -6.14328918,
+    "official_settled_conditions": 0,
+    "one_cent_fee_bounds": [
+      -7.35923071,
+      120.00992229
+    ],
+    "one_cent_slippage_bounds": [
+      -7.41698071,
+      119.95217229
+    ],
+    "orders_submitted": 0,
+    "public_fee": 0.05775,
+    "resolved_fills": 0,
+    "resolved_net": null,
+    "result": "runs/phase4_economics_holdout_20261125T045337Z/PHASE4_RESULT.json",
+    "run": "runs/phase4_economics_holdout_20261125T045337Z",
+    "settlement_coverage": 0.0,
+    "settlement_reporting_gate_passed": false,
+    "status": "PHASE4_COMPLETE_ECONOMICS_PNL_PENDING",
+    "summary": "runs/phase4_economics_holdout_20261125T045337Z/SUMMARY.json",
+    "top1_condition_cost_share": 0.4881863627328055,
+    "top1_event_cost_share": 0.4881863627328055,
+    "total_cash_cost": 6.14328918,
+    "verdicts": {
+      "behavior_holdout": "BEHAVIOR_HOLDOUT_PASSED_ONCE",
+      "economics": "ECONOMICS_DATA_INCOMPLETE",
+      "execution": "EXECUTION_DATA_INCOMPLETE_SAMPLE",
+      "pnl": "PNL_PENDING",
+      "production": "NO-GO"
+    },
+    "zero_fee_bounds": [
+      -6.08553918,
+      121.28361382
+    ]
+  },
   "production": "NO-GO",
-  "progress_signature": "Phase 2 DATA_INCOMPLETE_SAMPLE: 47 signals; 34/47 causal books; 11 fills; public fee coverage 1.0; independent audit PASS",
+  "progress_signature": "Phase 4 PNL_PENDING: 11 fills / 4 conditions / 3 events; 0/4 settled; bounds -$6.14328918 / $121.22586382; independent audit PASS; production NO-GO",
   "same_blocker_cycles": 0,
   "schema": "target_research_state_v1",
   "scope_path": "data/research/target_behavior_replication_2026-11-04/continuous/target_action_confirmation_20261125T033602Z",
-  "status": "PHASE2_COMPLETE_EXECUTION_GATE_DATA_INCOMPLETE_SAMPLE"
+  "status": "PHASE4_COMPLETE_ECONOMICS_PNL_PENDING",
+  "verification": {
+    "full_suite": {
+      "duration_seconds": 471.34,
+      "exit_code": 0,
+      "failed": 0,
+      "passed": 3756,
+      "skipped": 52,
+      "status": "PASS"
+    },
+    "phase4_focused_tests": {
+      "failed": 0,
+      "passed": 11,
+      "status": "PASS"
+    }
+  }
 }

@@ -1,9 +1,17 @@
 # Next action
 
-Phase 2 is `DATA_INCOMPLETE_SAMPLE`. Proceed to Phase 4 only as an outcome-bound audit of the 11 selected-branch fills; do not tune the branch or manufacture settlement.
+The authorized Phases 1–4 are complete. Phase 4 ends `PNL_PENDING`, not because
+of a profitable result, but because none of the four filled conditions had
+ended or entered the strict verified settlement source.
 
-1. Read only officially verified condition outcomes where available.
-2. If none are settled, report `PNL_PENDING` and explicit zero/full-payout unresolved bounds.
-3. Report event/condition clustering, top-1/top-5 concentration and target/copy cost separation.
-4. Keep the one-use holdout verdict green only for behavior; no economics promotion is possible from an underpowered execution branch.
-5. Never submit or sign an order. Production remains **NO-GO**.
+1. Do not tune the selected branch or rerun delay alternatives as a search.
+2. After `2026-11-25T12:00:00Z`, refresh only the strict verified official
+   outcome source for the four frozen conditions and rerun the same audit.
+3. If any exact outcome remains unavailable, keep `PNL_PENDING`; never infer it
+   from price, Gamma accepting status, or a future order book.
+4. Even after settlement, 11 fills remain below the 100-fill reporting gate and
+   no untouched economic holdout remains. A promotion decision would require a
+   new preregistered, sufficiently powered confirmation sample.
+5. Exact own-order lifecycle, cancel/replace, queue priority, partial maker
+   priority and private fee receipts remain `DATA_BLOCKED`.
+6. Production remains `NO-GO`; never sign or submit an order.

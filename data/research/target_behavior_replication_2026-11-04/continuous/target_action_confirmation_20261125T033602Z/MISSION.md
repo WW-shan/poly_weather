@@ -1,8 +1,8 @@
-# Target Action Confirmation — Phase 0
+# Target Action Confirmation — Phases 0–4
 
 - **Mission ID:** `target_action_confirmation_20261125T033602Z`
 - **Mode:** `target-behavior-research` / recover → audit
-- **Status:** RUNNING
+- **Status:** PHASE4_COMPLETE_ECONOMICS_PNL_PENDING
 - **Production:** NO-GO
 - **Orders submitted:** 0
 - **Live-account orders signed:** 0
@@ -129,3 +129,26 @@ At 30 seconds it produced 47 signals, 34 causal full-depth books, 11 fills,
 $6.085539 buy notional and $0.057750 public Weather fee. The frozen 100-fill
 gate was not met; this is `DATA_INCOMPLETE_SAMPLE`, not a pass or a rejection.
 
+
+### Phase 4 completion — PNL_PENDING — 2026-11-25T04:53:37Z
+
+The frozen outcome audit used only the 11 authoritative 30-second selected
+branch fills, covering four conditions across three events. None of the four
+conditions had ended by the 04:53:37Z audit time (all end at 12:00:00Z), and none
+was present in the strict verified settlement map.
+
+- Official settlement coverage: 0/4 conditions and 0/11 fills.
+- Resolved-only PnL: unavailable; no outcome was inferred from market prices.
+- Unresolved zero/full-payout bounds: -$6.14328918 / $121.22586382.
+- Zero-fee bounds: -$6.08553918 / $121.28361382.
+- 1c/share fee stress: -$7.35923071 / $120.00992229.
+- Target-reference versus copied-fill cost separation: $0.45513918 total, or
+  0.357339c/share; every fill was within the frozen 1c/share limit.
+- Cost concentration: top condition and top event are both 48.82% of cash cost.
+- The execution branch remains `DATA_INCOMPLETE_SAMPLE` at 11/100 fills.
+- Behavior is `BEHAVIOR_HOLDOUT_PASSED_ONCE`; the one-use confirmation has been
+  consumed and no untouched economic confirmation remains.
+- Independent audit: PASS, zero failed checks.
+- Production is NO-GO. Orders submitted/signed: 0/0. Exact own-order
+  lifecycle, cancel/replace, queue priority, partial maker priority and private
+  fees remain DATA_BLOCKED.
