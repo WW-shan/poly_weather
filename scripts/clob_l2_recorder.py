@@ -44,7 +44,13 @@ DEFAULT_OUTPUT = TAPE / 'l2'
 DEFAULT_STATUS = ROOT / 'data' / 'lake' / 'l2_status.json'
 STOP = False
 SHUTDOWN_DEADLINE: float | None = None
-TERMINAL_CLEANUP_TIMEOUT_SECONDS = 2.0
+# Natural period ends can coincide with a burst of websocket close frames.
+# The stream closes ten sockets concurrently, and a 2s deadline occasionally
+# canceled that graceful stop after the boundary's health snapshot was taken.
+# Keep explicit SIGTERM bounded by SHUTDOWN_DEADLINE (2.5s), while allowing a
+# natural period stop enough time to quiesce before writing its immutable
+# session boundary.
+TERMINAL_CLEANUP_TIMEOUT_SECONDS = 15.0
 MAX_UNIVERSE_AGE_SECONDS = 3600.0
 
 
