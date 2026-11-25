@@ -196,13 +196,10 @@
   ],
   "current_hypothesis": "The exact frozen-universe cycle must be selected before the newest trade-coverage baseline, and depth construction must not rebuild replay summaries per event. Both defects are fixed; ee9d remains the live 3-hour admission candidate.",
   "current_session": {
-    "gaps": 0,
-    "note": "transport/time/stale counters are zero; reconciled snapshots require exact replay proof",
-    "ready_tokens": 952,
-    "reconciled_stale_snapshots": 3,
-    "reconnects": 0,
-    "registered_tokens": 952,
-    "session_id": "ee9dd64dfeaa4d1ebbfafad8cf64bdf2",
+    "note": "next collector session; not part of ee9d admission evidence",
+    "ready_tokens": 852,
+    "registered_tokens": 852,
+    "session_id": "506963e75ee449689eae5140673a7feb",
     "status": "running"
   },
   "current_session_boundary": {
@@ -222,7 +219,7 @@
     "session_complete": true,
     "session_id": "8babb8b60b6d4846a538432fe68a80a8"
   },
-  "cycle": 37,
+  "cycle": 38,
   "d45_replay": {
     "bad_json": 0,
     "coverage_complete": true,
@@ -331,6 +328,47 @@
       "tape_deleted": true
     }
   ],
+  "final_admission_run": {
+    "admission": "PENDING",
+    "depth": "RUNNING",
+    "path": "data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/final_admission_ee9d_20261125T011701Z",
+    "per_fill": "PENDING",
+    "replay": "RUNNING",
+    "trade_coverage": "PASS"
+  },
+  "final_candidate_session": {
+    "errors": 0,
+    "event_types": {
+      "book": 8546,
+      "last_trade_price": 3794,
+      "price_change": 8127290,
+      "tick_size_change": 32
+    },
+    "evidence_root": "data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/final_admission_ee9d_20261125T011701Z",
+    "fee_schedule_status": "complete",
+    "gaps": 0,
+    "large_server_time_regressions": 0,
+    "messages": 8149502,
+    "ready_tokens": 952,
+    "reconciled_stale_snapshots": 5,
+    "reconnects": 0,
+    "registered_tokens": 952,
+    "server_time_regressions": 0,
+    "session_clean": true,
+    "session_complete": true,
+    "session_id": "ee9dd64dfeaa4d1ebbfafad8cf64bdf2",
+    "stale_cache_skips": 0,
+    "stale_changes": 0,
+    "start_received_ts": 1795558567.799967,
+    "status": "stopped_clean",
+    "stop_boundary": "data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/final_admission_ee9d_20261125T011701Z/STOP_BOUNDARY.jsonl",
+    "stop_received_ts": 1795569360.3717859,
+    "superseded_deltas": 0,
+    "tape_bytes": 6426531227,
+    "tape_path": "data/tape/l2/events_20261124_ee9dd64dfeaa4d1ebbfafad8cf64bdf2.jsonl",
+    "tape_sha256": "6a9531f3e332251e4b5a973bd12f031286f3df2e6365311a4c170c82d3662ab0",
+    "universe_fresh": true
+  },
   "final_restart": {
     "new_pids": [
       79799,
@@ -412,9 +450,9 @@
     "timeout_seconds": 180
   },
   "historical_manifest_restriction": "9d71 and other pre-recovery sessions cannot be treated as currently reproducible clean evidence because their manifests/tapes were deleted. Preserve their audit summaries, but require ee9d or a later session for the exact clean gate.",
-  "incumbent": "ee9dd64dfeaa4d1ebbfafad8cf64bdf2 (running; 952/952 ready; zero gaps/reconnects/errors/server-time/stale counters)",
+  "incumbent": "ee9dd64dfeaa4d1ebbfafad8cf64bdf2 (natural stop; session_complete=true; session_clean=true; 952/952; 0 gaps/reconnects/errors/server-time/stale)",
   "known_external_limitation": "Mid-session CLOB transport disconnects occur; a segment with any gap/reconnect is rejected. Local collector does not fabricate continuity across the gap.",
-  "last_checkpoint_utc": "2026-11-25T00:25:09Z",
+  "last_checkpoint_utc": "2026-11-25T01:27:00Z",
   "latest_l2_event_selection": {
     "health": "fresh",
     "implementation": "max st_mtime_ns",
@@ -482,7 +520,7 @@
     "gamma_proxy": "HTTP 200 on HEAD probe; subsequent bounded GET failed with empty body/SSL_ERROR_SYSCALL",
     "websocket": "ConnectionResetError on both shards"
   },
-  "next_action": "Keep ee9d running to its natural 3-hour stop at ~2026-11-25T01:16:07Z, then verify manifest copies/universe snapshot, run manifest-bound replay, build the exact scoped full-depth tape, rerun trade coverage, and validate per-fill depth/fee evidence before admission.",
+  "next_action": "Await and audit the running manifest-bound replay and full-depth build; then run per-fill depth/fee gate and admit or reject the exact session.",
   "no_progress_cycles": 0,
   "post_clean_followup": {
     "session_9c96": {
@@ -543,7 +581,7 @@
     "tape_deleted_after_verification": true
   },
   "production": "NO-GO",
-  "progress_signature": "exact-trade-cycle-selection+single-replay-summary+ee9d-live-clean-candidate",
+  "progress_signature": "ee9d-natural-stop-clean+trade-coverage-pass+replay-depth-running",
   "rejected_recent_sessions": [
     {
       "evidence": "data/research/cleanroom_20261124_final_live_da43/REJECTED_L2_677A_TIME_REGRESSION_20261124.json",
@@ -740,21 +778,23 @@
     "seconds": 2.14
   },
   "trade_coverage": {
-    "audit": "data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/trade_coverage_preflight_fixed_ee9d_20261124T235438Z/audit.json",
+    "audit": "data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/final_admission_ee9d_20261125T011701Z/TRADE_COVERAGE.json",
     "conditions": 476,
+    "dropped_conditions": 19,
     "duplicates": 0,
     "expected_realtime_rows": 2851,
     "gt_taker_expected": 1467,
     "gt_taker_missing": 0,
     "invalid_rows": 0,
+    "late_rows_for_dropped_conditions": 0,
     "matched_realtime_rows": 2851,
     "missing_now": 0,
-    "note": "Exact L2 universe cycle selected before newer narrowed cycles; dropped expired conditions have no rows after the exact cycle window end.",
     "pending_after_fetch": 0,
     "selected_cycle": 22,
     "selected_cycle_exactly_matches_current_universe": true,
     "status": "PASS",
-    "unclassified_rows": 0
+    "unclassified_rows": 0,
+    "universe_transition_audit": "data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/final_admission_ee9d_20261125T011701Z/UNIVERSE_TRANSITION_AUDIT.json"
   },
   "universe": {
     "all_highest_temperature": true,

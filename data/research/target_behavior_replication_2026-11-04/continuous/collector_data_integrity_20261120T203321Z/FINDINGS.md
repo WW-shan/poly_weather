@@ -473,3 +473,26 @@ session `session_complete=false`.
   drained the live tape; the later tail-slice attempt still required a full
   session-prefix state reconstruction. Final natural-stop reconstruction remains
   the only admission path.
+
+## Final candidate natural stop — 2026-11-25T01:27:00Z
+
+- `ee9dd64dfeaa4d1ebbfafad8cf64bdf2` stopped naturally at `received_ts=1795569360.3717859`
+  (`2026-11-25T01:16:00Z`). The stop boundary reports
+  `session_complete=true`, `session_clean=true`, 952/952 ready, zero
+  missing/gaps/reconnects/errors, zero server-time/large-regression/stale/
+  stale-skip/rejected-large/repair/buffer-drop counters, and 5 exact
+  reconciled snapshots. Fee schedules are complete.
+- Tape: **6,426,531,227 bytes**, SHA-256
+  `6a9531f3e332251e4b5a973bd12f031286f3df2e6365311a4c170c82d3662ab0`.
+  Stop health reports 8,149,502 messages and event totals of 8,127,290
+  price changes, 8,546 full books, 3,794 last-trade rows and 32 tick changes.
+- Final trade coverage on the frozen L2 universe is **PASS** on exact cycle
+  22: 2,851/2,851 realtime rows and 1,467/1,467 canonical taker rows, with no
+  missing, pending, duplicate, invalid or unclassified rows.
+- The exact cycle-22 condition set equals the 476-condition L2 snapshot. The
+  later cycle narrowed to 472 conditions; all 19 dropped conditions had
+  `endDate=2026-11-24T12:00:00Z` and zero rows after the cycle-22 window end
+  across trades, canonical trades and participant rows.
+- A manifest-bound full-session replay and full scoped-depth build are running.
+  No admission claim is made until both complete and the per-fill depth/fee
+  gate passes.
