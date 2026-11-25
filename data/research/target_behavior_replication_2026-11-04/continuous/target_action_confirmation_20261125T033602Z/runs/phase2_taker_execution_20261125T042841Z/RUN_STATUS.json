@@ -7,6 +7,6 @@
   "production": "NO-GO",
   "run_id": "phase2_taker_execution_20261125T042841Z",
   "schema": "target_research_run_status_v1",
-  "started_utc": null,
-  "status": "PLANNED"
+  "started_utc": "2026-11-25T04:30:10Z",
+  "status": "RUNNING"
 }

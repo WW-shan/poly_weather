@@ -1,0 +1,24 @@
+{
+  "amendment": 1,
+  "created_utc": "2026-11-25T04:33:34Z",
+  "execution_results_observed_before_amendment": false,
+  "gate_changed": false,
+  "new_run_programs": {
+    "REPLAY_L2.py": "c82000e5e60443bfdf2b3d62dd6452c3f7f51e00b6fc83a059e251ce4da304bb",
+    "SELECT_SIGNALS.py": "fd0c234373452fd0a11ddc69a79cc9eb5ac6768de24101070641b354c2aebe79"
+  },
+  "new_source_code": {
+    "scripts/clob_l2_replay.py": "ed386bce7927f4561b1aec4e4cb4c51f81f70cdb33a7a4d01a46877f72757b0c",
+    "scripts/paper_copy_execution.py": "89cde4f0dcf57483116b76b77f63c0b0e47dadba35129406e020c84651808193",
+    "scripts/target_behavior_sample.py": "17fd599bb6bd2d079365a80c5ca3163b6b8117f8319a0d5c6964ec3e8db1d81f",
+    "scripts/target_fill_copy_backtest.py": "2132c08da3ca774c06e5ef02804162be0de0a467cc9b5c7d8824bd6825f073cc",
+    "scripts/target_first_buy_copy_oos.py": "b8091f1e9630a3c181873f7b8f4e413a1dd10ab73ec1d8eaa968e1acac86f3d5",
+    "scripts/target_order_lifecycle_audit.py": "25c91db4baf477bbe2f82118dd3f066e4f2cb052ad90372fe701afbdc4bc157a",
+    "scripts/target_order_role_audit.py": "ad48e54eacf557b79fbe31fc57201fd9ff7805a5f91e952430aaa5dd106b5ec4",
+    "scripts/target_taker_execution_gate.py": "7ddfc8b3274e1a21c727e72efa1391bab50d969d5caf81cd15f26b259685aa62",
+    "scripts/test_target_taker_execution_gate.py": "7e75cc88a11ac334367e6033df05c28318e21acc9027a12ee30f42c2d5ed2d00"
+  },
+  "reason": "Add the tested causal shared-depth simulator and hash the run-specific signal selector and L2 replay program before inspecting execution results.",
+  "schema": "poly_weather.target_action_phase2_prereg_amendment.v1",
+  "trial_count_changed": false
+}

@@ -1,4 +1,11 @@
 {
+  "amendments": [
+    {
+      "amendment": 1,
+      "path": "PREREG_AMENDMENT_1.json",
+      "sha256": "f7886b59770eb11285d58fce26f333a4f88c07ff8cecbfe612850ed16ac9ca5f"
+    }
+  ],
   "behavior_gate_precondition": "runs/phase1_event_lifetime_20261125T040810Z/BEHAVIOR_GATE.json",
   "behavior_gate_status": "BEHAVIOR_GATE_PASSED",
   "created_utc": "2026-11-25T04:29:46Z",
@@ -62,6 +69,10 @@
     "no maker queue claim",
     "no synthetic depth"
   ],
+  "run_programs": {
+    "REPLAY_L2.py": "c82000e5e60443bfdf2b3d62dd6452c3f7f51e00b6fc83a059e251ce4da304bb",
+    "SELECT_SIGNALS.py": "fd0c234373452fd0a11ddc69a79cc9eb5ac6768de24101070641b354c2aebe79"
+  },
   "schema": "poly_weather.target_action_phase2_taker_prereg.v1",
   "selected_branch": {
     "freshness": "no prior target maker order in the same condition within 3600 seconds before the signal first fill",
@@ -74,6 +85,24 @@
     "target_size": "target order total filled shares",
     "target_vwap_max_exclusive": 0.3
   },
+  "signal_preflight": {
+    "fresh_cheap_yes_primary": 47,
+    "input_hashes": {
+      "activity": "c63f75fac2cbee74d1dc640c90e8a2f5bff64292a65beab6cedd8a54658898aa",
+      "orders": "f87386eb98d429e9c558f36a61091d31ddade9e8b67e27bc7048aa3e0a36d02e"
+    },
+    "missing_leg_orders": 0,
+    "orders": 3300,
+    "primary_conditions": 16,
+    "primary_events": 16,
+    "primary_price_max": 0.25,
+    "primary_price_min": 0.022,
+    "primary_shares": 529.065981,
+    "taker_orders_in_window": 168,
+    "taker_orders_total": 731,
+    "token_leg_conflicts": 0,
+    "unfiltered_cheap_yes": 67
+  },
   "source_code": {
     "scripts/clob_l2_replay.py": "ed386bce7927f4561b1aec4e4cb4c51f81f70cdb33a7a4d01a46877f72757b0c",
     "scripts/paper_copy_execution.py": "89cde4f0dcf57483116b76b77f63c0b0e47dadba35129406e020c84651808193",
@@ -81,7 +110,9 @@
     "scripts/target_fill_copy_backtest.py": "2132c08da3ca774c06e5ef02804162be0de0a467cc9b5c7d8824bd6825f073cc",
     "scripts/target_first_buy_copy_oos.py": "b8091f1e9630a3c181873f7b8f4e413a1dd10ab73ec1d8eaa968e1acac86f3d5",
     "scripts/target_order_lifecycle_audit.py": "25c91db4baf477bbe2f82118dd3f066e4f2cb052ad90372fe701afbdc4bc157a",
-    "scripts/target_order_role_audit.py": "ad48e54eacf557b79fbe31fc57201fd9ff7805a5f91e952430aaa5dd106b5ec4"
+    "scripts/target_order_role_audit.py": "ad48e54eacf557b79fbe31fc57201fd9ff7805a5f91e952430aaa5dd106b5ec4",
+    "scripts/target_taker_execution_gate.py": "7ddfc8b3274e1a21c727e72efa1391bab50d969d5caf81cd15f26b259685aa62",
+    "scripts/test_target_taker_execution_gate.py": "7e75cc88a11ac334367e6033df05c28318e21acc9027a12ee30f42c2d5ed2d00"
   },
-  "status": "FROZEN_BEFORE_TAKER_EXECUTION_OUTCOME_INSPECTION"
+  "status": "FROZEN_BEFORE_TAKER_L2_EXECUTION_AMENDMENT_1"
 }

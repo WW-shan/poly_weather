@@ -1,0 +1,10 @@
+{
+  "git_commit": "cfcdb74aca62e91b37425f15074c525963d35029",
+  "live_account_orders_signed": 0,
+  "orders_submitted": 0,
+  "prereg_sha256": "6ca18e44130125c222b98ff05615745f683bf600066c746a0f09f796b5b61729",
+  "production": "NO-GO",
+  "run_id": "phase2_taker_execution_20261125T042841Z",
+  "schema": "target_research_launch_v1",
+  "started_utc": "2026-11-25T04:30:10Z"
+}

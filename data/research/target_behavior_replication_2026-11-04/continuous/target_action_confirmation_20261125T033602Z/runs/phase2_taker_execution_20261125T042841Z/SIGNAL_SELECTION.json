@@ -1,0 +1,18 @@
+{
+  "fresh_cheap_yes_primary": 47,
+  "input_hashes": {
+    "activity": "c63f75fac2cbee74d1dc640c90e8a2f5bff64292a65beab6cedd8a54658898aa",
+    "orders": "f87386eb98d429e9c558f36a61091d31ddade9e8b67e27bc7048aa3e0a36d02e"
+  },
+  "missing_leg_orders": 0,
+  "orders": 3300,
+  "primary_conditions": 16,
+  "primary_events": 16,
+  "primary_price_max": 0.25,
+  "primary_price_min": 0.022,
+  "primary_shares": 529.065981,
+  "taker_orders_in_window": 168,
+  "taker_orders_total": 731,
+  "token_leg_conflicts": 0,
+  "unfiltered_cheap_yes": 67
+}
