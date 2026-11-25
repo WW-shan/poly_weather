@@ -1,0 +1,14 @@
+#!/bin/zsh
+set -euo pipefail
+cd /Users/ww/Project/poly_weather
+AUDIT=data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/collector_repair_20261125T061207Z
+
+python3 scripts/audit_trade_tape_coverage.py \
+  --coverage data/tape/gt_coverage.jsonl \
+  --gt data/tape/gt.jsonl \
+  --trades data/tape/trades.jsonl \
+  --participants data/tape/gt_participants.jsonl \
+  --universe "$AUDIT/ACTIVE_TRADE_UNIVERSE_1D8A.json" \
+  --allow-universe-superset \
+  --json "$AUDIT/TRADE_COVERAGE_1D8A_REPRO.json" \
+  > "$AUDIT/TRADE_COVERAGE_1D8A_REPRO.stdout"

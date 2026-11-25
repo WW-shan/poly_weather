@@ -1,0 +1,552 @@
+{
+  "bad_samples": [],
+  "checks": {
+    "at_least_two_qualifying_samples": false,
+    "collector_fresh_during_quiet_window": true,
+    "live_liveness_basis_switched_to_successful_empty_poll": false,
+    "quiet_window_exceeds_source_threshold": false
+  },
+  "disposition": "No 300-second quiet interval formed because real trades arrived; all observed samples remained fresh with zero feed failures. Deterministic empty-poll liveness is covered by focused tests and build_source_snapshot integration test.",
+  "finished_at_epoch": 1795628423.255501,
+  "finished_at_utc": "2026-11-25T17:40:23Z",
+  "max_tape_age_seconds": 256.433,
+  "original_status": "FAIL",
+  "qualifying_samples": [],
+  "samples": [
+    {
+      "collector_status": "fresh",
+      "feed_attempt_age_seconds": 3.044,
+      "feed_consecutive_failures": 0,
+      "feed_status": "fresh",
+      "freshness_basis": "recent_trade",
+      "tape_age_seconds": 17.125,
+      "ts_utc": "2026-11-25T17:30:19Z"
+    },
+    {
+      "collector_status": "fresh",
+      "feed_attempt_age_seconds": 0.828,
+      "feed_consecutive_failures": 0,
+      "feed_status": "fresh",
+      "freshness_basis": "recent_trade",
+      "tape_age_seconds": 27.456,
+      "ts_utc": "2026-11-25T17:30:29Z"
+    },
+    {
+      "collector_status": "fresh",
+      "feed_attempt_age_seconds": 2.186,
+      "feed_consecutive_failures": 0,
+      "feed_status": "fresh",
+      "freshness_basis": "recent_trade",
+      "tape_age_seconds": 37.762,
+      "ts_utc": "2026-11-25T17:30:40Z"
+    },
+    {
+      "collector_status": "fresh",
+      "feed_attempt_age_seconds": 3.284,
+      "feed_consecutive_failures": 0,
+      "feed_status": "fresh",
+      "freshness_basis": "recent_trade",
+      "tape_age_seconds": 3.284,
+      "ts_utc": "2026-11-25T17:30:50Z"
+    },
+    {
+      "collector_status": "fresh",
+      "feed_attempt_age_seconds": 0.468,
+      "feed_consecutive_failures": 0,
+      "feed_status": "fresh",
+      "freshness_basis": "recent_trade",
+      "tape_age_seconds": 13.644,
+      "ts_utc": "2026-11-25T17:31:00Z"
+    },
+    {
+      "collector_status": "fresh",
+      "feed_attempt_age_seconds": 1.644,
+      "feed_consecutive_failures": 0,
+      "feed_status": "fresh",
+      "freshness_basis": "recent_trade",
+      "tape_age_seconds": 23.944,
+      "ts_utc": "2026-11-25T17:31:10Z"
+    },
+    {
+      "collector_status": "fresh",
+      "feed_attempt_age_seconds": 2.765,
+      "feed_consecutive_failures": 0,
+      "feed_status": "fresh",
+      "freshness_basis": "recent_trade",
+      "tape_age_seconds": 34.34,
+      "ts_utc": "2026-11-25T17:31:20Z"
+    },
+    {
+      "collector_status": "fresh",
+      "feed_attempt_age_seconds": 0.282,
+      "feed_consecutive_failures": 0,
+      "feed_status": "fresh",
+      "freshness_basis": "recent_trade",
+      "tape_age_seconds": 44.571,
+      "ts_utc": "2026-11-25T17:31:31Z"
+    },
+    {
+      "collector_status": "fresh",
+      "feed_attempt_age_seconds": 1.456,
+      "feed_consecutive_failures": 0,
+      "feed_status": "fresh",
+      "freshness_basis": "recent_trade",
+      "tape_age_seconds": 54.852,
+      "ts_utc": "2026-11-25T17:31:41Z"
+    },
+    {
+      "collector_status": "fresh",
+      "feed_attempt_age_seconds": 2.709,
+      "feed_consecutive_failures": 0,
+      "feed_status": "fresh",
+      "freshness_basis": "recent_trade",
+      "tape_age_seconds": 65.163,
+      "ts_utc": "2026-11-25T17:31:51Z"
+    },
+    {
+      "collector_status": "fresh",
+      "feed_attempt_age_seconds": 0.132,
+      "feed_consecutive_failures": 0,
+      "feed_status": "fresh",
+      "freshness_basis": "recent_trade",
+      "tape_age_seconds": 75.457,
+      "ts_utc": "2026-11-25T17:32:01Z"
+    },
+    {
+      "collector_status": "fresh",
+      "feed_attempt_age_seconds": 1.584,
+      "feed_consecutive_failures": 0,
+      "feed_status": "fresh",
+      "freshness_basis": "recent_trade",
+      "tape_age_seconds": 85.622,
+      "ts_utc": "2026-11-25T17:32:12Z"
+    },
+    {
+      "collector_status": "fresh",
+      "feed_attempt_age_seconds": 2.773,
+      "feed_consecutive_failures": 0,
+      "feed_status": "fresh",
+      "freshness_basis": "recent_trade",
+      "tape_age_seconds": 95.967,
+      "ts_utc": "2026-11-25T17:32:22Z"
+    },
+    {
+      "collector_status": "fresh",
+      "feed_attempt_age_seconds": 0.071,
+      "feed_consecutive_failures": 0,
+      "feed_status": "fresh",
+      "freshness_basis": "recent_trade",
+      "tape_age_seconds": 106.385,
+      "ts_utc": "2026-11-25T17:32:32Z"
+    },
+    {
+      "collector_status": "fresh",
+      "feed_attempt_age_seconds": 1.706,
+      "feed_consecutive_failures": 0,
+      "feed_status": "fresh",
+      "freshness_basis": "recent_trade",
+      "tape_age_seconds": 116.644,
+      "ts_utc": "2026-11-25T17:32:42Z"
+    },
+    {
+      "collector_status": "fresh",
+      "feed_attempt_age_seconds": 2.934,
+      "feed_consecutive_failures": 0,
+      "feed_status": "fresh",
+      "freshness_basis": "recent_trade",
+      "tape_age_seconds": 126.886,
+      "ts_utc": "2026-11-25T17:32:53Z"
+    },
+    {
+      "collector_status": "fresh",
+      "feed_attempt_age_seconds": 0.551,
+      "feed_consecutive_failures": 0,
+      "feed_status": "fresh",
+      "freshness_basis": "recent_trade",
+      "tape_age_seconds": 137.063,
+      "ts_utc": "2026-11-25T17:33:03Z"
+    },
+    {
+      "collector_status": "fresh",
+      "feed_attempt_age_seconds": 2.089,
+      "feed_consecutive_failures": 0,
+      "feed_status": "fresh",
+      "freshness_basis": "recent_trade",
+      "tape_age_seconds": 147.398,
+      "ts_utc": "2026-11-25T17:33:13Z"
+    },
+    {
+      "collector_status": "fresh",
+      "feed_attempt_age_seconds": 2.251,
+      "feed_consecutive_failures": 0,
+      "feed_status": "fresh",
+      "freshness_basis": "recent_trade",
+      "tape_age_seconds": 157.669,
+      "ts_utc": "2026-11-25T17:33:23Z"
+    },
+    {
+      "collector_status": "fresh",
+      "feed_attempt_age_seconds": 3.82,
+      "feed_consecutive_failures": 0,
+      "feed_status": "fresh",
+      "freshness_basis": "recent_trade",
+      "tape_age_seconds": 167.885,
+      "ts_utc": "2026-11-25T17:33:34Z"
+    },
+    {
+      "collector_status": "fresh",
+      "feed_attempt_age_seconds": 1.131,
+      "feed_consecutive_failures": 0,
+      "feed_status": "fresh",
+      "freshness_basis": "recent_trade",
+      "tape_age_seconds": 178.068,
+      "ts_utc": "2026-11-25T17:33:44Z"
+    },
+    {
+      "collector_status": "fresh",
+      "feed_attempt_age_seconds": 2.383,
+      "feed_consecutive_failures": 0,
+      "feed_status": "fresh",
+      "freshness_basis": "recent_trade",
+      "tape_age_seconds": 188.387,
+      "ts_utc": "2026-11-25T17:33:54Z"
+    },
+    {
+      "collector_status": "fresh",
+      "feed_attempt_age_seconds": 0.331,
+      "feed_consecutive_failures": 0,
+      "feed_status": "fresh",
+      "freshness_basis": "recent_trade",
+      "tape_age_seconds": 198.777,
+      "ts_utc": "2026-11-25T17:34:04Z"
+    },
+    {
+      "collector_status": "fresh",
+      "feed_attempt_age_seconds": 2.415,
+      "feed_consecutive_failures": 0,
+      "feed_status": "fresh",
+      "freshness_basis": "recent_trade",
+      "tape_age_seconds": 209.118,
+      "ts_utc": "2026-11-25T17:34:15Z"
+    },
+    {
+      "collector_status": "fresh",
+      "feed_attempt_age_seconds": 3.438,
+      "feed_consecutive_failures": 0,
+      "feed_status": "fresh",
+      "freshness_basis": "recent_trade",
+      "tape_age_seconds": 219.316,
+      "ts_utc": "2026-11-25T17:34:25Z"
+    },
+    {
+      "collector_status": "fresh",
+      "feed_attempt_age_seconds": 1.109,
+      "feed_consecutive_failures": 0,
+      "feed_status": "fresh",
+      "freshness_basis": "recent_trade",
+      "tape_age_seconds": 229.649,
+      "ts_utc": "2026-11-25T17:34:35Z"
+    },
+    {
+      "collector_status": "fresh",
+      "feed_attempt_age_seconds": 2.526,
+      "feed_consecutive_failures": 0,
+      "feed_status": "fresh",
+      "freshness_basis": "recent_trade",
+      "tape_age_seconds": 239.962,
+      "ts_utc": "2026-11-25T17:34:45Z"
+    },
+    {
+      "collector_status": "fresh",
+      "feed_attempt_age_seconds": 4.027,
+      "feed_consecutive_failures": 0,
+      "feed_status": "fresh",
+      "freshness_basis": "recent_trade",
+      "tape_age_seconds": 250.432,
+      "ts_utc": "2026-11-25T17:34:55Z"
+    },
+    {
+      "collector_status": "fresh",
+      "feed_attempt_age_seconds": 0.954,
+      "feed_consecutive_failures": 0,
+      "feed_status": "fresh",
+      "freshness_basis": "recent_trade",
+      "tape_age_seconds": 5.448,
+      "ts_utc": "2026-11-25T17:35:06Z"
+    },
+    {
+      "collector_status": "fresh",
+      "feed_attempt_age_seconds": 2.924,
+      "feed_consecutive_failures": 0,
+      "feed_status": "fresh",
+      "freshness_basis": "recent_trade",
+      "tape_age_seconds": 15.605,
+      "ts_utc": "2026-11-25T17:35:16Z"
+    },
+    {
+      "collector_status": "fresh",
+      "feed_attempt_age_seconds": 4.089,
+      "feed_consecutive_failures": 0,
+      "feed_status": "fresh",
+      "freshness_basis": "recent_trade",
+      "tape_age_seconds": 25.843,
+      "ts_utc": "2026-11-25T17:35:26Z"
+    },
+    {
+      "collector_status": "fresh",
+      "feed_attempt_age_seconds": 1.269,
+      "feed_consecutive_failures": 0,
+      "feed_status": "fresh",
+      "freshness_basis": "recent_trade",
+      "tape_age_seconds": 36.162,
+      "ts_utc": "2026-11-25T17:35:36Z"
+    },
+    {
+      "collector_status": "fresh",
+      "feed_attempt_age_seconds": 2.507,
+      "feed_consecutive_failures": 0,
+      "feed_status": "fresh",
+      "freshness_basis": "recent_trade",
+      "tape_age_seconds": 46.398,
+      "ts_utc": "2026-11-25T17:35:47Z"
+    },
+    {
+      "collector_status": "fresh",
+      "feed_attempt_age_seconds": 4.117,
+      "feed_consecutive_failures": 0,
+      "feed_status": "fresh",
+      "freshness_basis": "recent_trade",
+      "tape_age_seconds": 56.612,
+      "ts_utc": "2026-11-25T17:35:57Z"
+    },
+    {
+      "collector_status": "fresh",
+      "feed_attempt_age_seconds": 0.693,
+      "feed_consecutive_failures": 0,
+      "feed_status": "fresh",
+      "freshness_basis": "recent_trade",
+      "tape_age_seconds": 9.709,
+      "ts_utc": "2026-11-25T17:36:07Z"
+    },
+    {
+      "collector_status": "fresh",
+      "feed_attempt_age_seconds": 1.925,
+      "feed_consecutive_failures": 0,
+      "feed_status": "fresh",
+      "freshness_basis": "recent_trade",
+      "tape_age_seconds": 19.926,
+      "ts_utc": "2026-11-25T17:36:17Z"
+    },
+    {
+      "collector_status": "fresh",
+      "feed_attempt_age_seconds": 3.135,
+      "feed_consecutive_failures": 0,
+      "feed_status": "fresh",
+      "freshness_basis": "recent_trade",
+      "tape_age_seconds": 30.278,
+      "ts_utc": "2026-11-25T17:36:28Z"
+    },
+    {
+      "collector_status": "fresh",
+      "feed_attempt_age_seconds": 0.006,
+      "feed_consecutive_failures": 0,
+      "feed_status": "fresh",
+      "freshness_basis": "recent_trade",
+      "tape_age_seconds": 40.603,
+      "ts_utc": "2026-11-25T17:36:38Z"
+    },
+    {
+      "collector_status": "fresh",
+      "feed_attempt_age_seconds": 1.625,
+      "feed_consecutive_failures": 0,
+      "feed_status": "fresh",
+      "freshness_basis": "recent_trade",
+      "tape_age_seconds": 50.884,
+      "ts_utc": "2026-11-25T17:36:48Z"
+    },
+    {
+      "collector_status": "fresh",
+      "feed_attempt_age_seconds": 3.241,
+      "feed_consecutive_failures": 0,
+      "feed_status": "fresh",
+      "freshness_basis": "recent_trade",
+      "tape_age_seconds": 61.241,
+      "ts_utc": "2026-11-25T17:36:58Z"
+    },
+    {
+      "collector_status": "fresh",
+      "feed_attempt_age_seconds": 0.377,
+      "feed_consecutive_failures": 0,
+      "feed_status": "fresh",
+      "freshness_basis": "recent_trade",
+      "tape_age_seconds": 71.525,
+      "ts_utc": "2026-11-25T17:37:09Z"
+    },
+    {
+      "collector_status": "fresh",
+      "feed_attempt_age_seconds": 2.222,
+      "feed_consecutive_failures": 0,
+      "feed_status": "fresh",
+      "freshness_basis": "recent_trade",
+      "tape_age_seconds": 81.845,
+      "ts_utc": "2026-11-25T17:37:19Z"
+    },
+    {
+      "collector_status": "fresh",
+      "feed_attempt_age_seconds": 2.612,
+      "feed_consecutive_failures": 0,
+      "feed_status": "fresh",
+      "freshness_basis": "recent_trade",
+      "tape_age_seconds": 92.107,
+      "ts_utc": "2026-11-25T17:37:29Z"
+    },
+    {
+      "collector_status": "fresh",
+      "feed_attempt_age_seconds": 0.328,
+      "feed_consecutive_failures": 0,
+      "feed_status": "fresh",
+      "freshness_basis": "recent_trade",
+      "tape_age_seconds": 102.476,
+      "ts_utc": "2026-11-25T17:37:39Z"
+    },
+    {
+      "collector_status": "fresh",
+      "feed_attempt_age_seconds": 1.855,
+      "feed_consecutive_failures": 0,
+      "feed_status": "fresh",
+      "freshness_basis": "recent_trade",
+      "tape_age_seconds": 112.902,
+      "ts_utc": "2026-11-25T17:37:49Z"
+    },
+    {
+      "collector_status": "fresh",
+      "feed_attempt_age_seconds": 3.699,
+      "feed_consecutive_failures": 0,
+      "feed_status": "fresh",
+      "freshness_basis": "recent_trade",
+      "tape_age_seconds": 123.142,
+      "ts_utc": "2026-11-25T17:38:00Z"
+    },
+    {
+      "collector_status": "fresh",
+      "feed_attempt_age_seconds": 0.654,
+      "feed_consecutive_failures": 0,
+      "feed_status": "fresh",
+      "freshness_basis": "recent_trade",
+      "tape_age_seconds": 133.342,
+      "ts_utc": "2026-11-25T17:38:10Z"
+    },
+    {
+      "collector_status": "fresh",
+      "feed_attempt_age_seconds": 2.623,
+      "feed_consecutive_failures": 0,
+      "feed_status": "fresh",
+      "freshness_basis": "recent_trade",
+      "tape_age_seconds": 143.741,
+      "ts_utc": "2026-11-25T17:38:20Z"
+    },
+    {
+      "collector_status": "fresh",
+      "feed_attempt_age_seconds": 2.459,
+      "feed_consecutive_failures": 0,
+      "feed_status": "fresh",
+      "freshness_basis": "recent_trade",
+      "tape_age_seconds": 153.919,
+      "ts_utc": "2026-11-25T17:38:30Z"
+    },
+    {
+      "collector_status": "fresh",
+      "feed_attempt_age_seconds": 4.153,
+      "feed_consecutive_failures": 0,
+      "feed_status": "fresh",
+      "freshness_basis": "recent_trade",
+      "tape_age_seconds": 164.257,
+      "ts_utc": "2026-11-25T17:38:41Z"
+    },
+    {
+      "collector_status": "fresh",
+      "feed_attempt_age_seconds": 1.519,
+      "feed_consecutive_failures": 0,
+      "feed_status": "fresh",
+      "freshness_basis": "recent_trade",
+      "tape_age_seconds": 174.408,
+      "ts_utc": "2026-11-25T17:38:51Z"
+    },
+    {
+      "collector_status": "fresh",
+      "feed_attempt_age_seconds": 3.182,
+      "feed_consecutive_failures": 0,
+      "feed_status": "fresh",
+      "freshness_basis": "recent_trade",
+      "tape_age_seconds": 184.715,
+      "ts_utc": "2026-11-25T17:39:01Z"
+    },
+    {
+      "collector_status": "fresh",
+      "feed_attempt_age_seconds": 0.355,
+      "feed_consecutive_failures": 0,
+      "feed_status": "fresh",
+      "freshness_basis": "recent_trade",
+      "tape_age_seconds": 194.863,
+      "ts_utc": "2026-11-25T17:39:11Z"
+    },
+    {
+      "collector_status": "fresh",
+      "feed_attempt_age_seconds": 1.889,
+      "feed_consecutive_failures": 0,
+      "feed_status": "fresh",
+      "freshness_basis": "recent_trade",
+      "tape_age_seconds": 204.994,
+      "ts_utc": "2026-11-25T17:39:22Z"
+    },
+    {
+      "collector_status": "fresh",
+      "feed_attempt_age_seconds": 2.11,
+      "feed_consecutive_failures": 0,
+      "feed_status": "fresh",
+      "freshness_basis": "recent_trade",
+      "tape_age_seconds": 215.307,
+      "ts_utc": "2026-11-25T17:39:32Z"
+    },
+    {
+      "collector_status": "fresh",
+      "feed_attempt_age_seconds": 3.908,
+      "feed_consecutive_failures": 0,
+      "feed_status": "fresh",
+      "freshness_basis": "recent_trade",
+      "tape_age_seconds": 225.632,
+      "ts_utc": "2026-11-25T17:39:42Z"
+    },
+    {
+      "collector_status": "fresh",
+      "feed_attempt_age_seconds": 0.837,
+      "feed_consecutive_failures": 0,
+      "feed_status": "fresh",
+      "freshness_basis": "recent_trade",
+      "tape_age_seconds": 235.789,
+      "ts_utc": "2026-11-25T17:39:52Z"
+    },
+    {
+      "collector_status": "fresh",
+      "feed_attempt_age_seconds": 2.705,
+      "feed_consecutive_failures": 0,
+      "feed_status": "fresh",
+      "freshness_basis": "recent_trade",
+      "tape_age_seconds": 246.147,
+      "ts_utc": "2026-11-25T17:40:03Z"
+    },
+    {
+      "collector_status": "fresh",
+      "feed_attempt_age_seconds": 3.839,
+      "feed_consecutive_failures": 0,
+      "feed_status": "fresh",
+      "freshness_basis": "recent_trade",
+      "tape_age_seconds": 256.433,
+      "ts_utc": "2026-11-25T17:40:13Z"
+    }
+  ],
+  "schema": "poly_weather.trade_feed_quiet_window_v1",
+  "source_path": "data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/collector_repair_20261125T061207Z/TRADE_FEED_QUIET_WINDOW_20261125T173019Z.json",
+  "started_at_epoch": 1795627819.326103,
+  "status": "INCONCLUSIVE_NO_QUIET_WINDOW"
+}

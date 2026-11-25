@@ -1,0 +1,133 @@
+{
+  "artifacts": {
+    "collector_status": "data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/collector_repair_20261125T061207Z/FINAL_COLLECTOR_STATUS_20261125T174046Z.json",
+    "l2_status": "data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/collector_repair_20261125T061207Z/FINAL_L2_STATUS_20261125T174046Z.json",
+    "trade_feed_status": "data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/collector_repair_20261125T061207Z/FINAL_TRADE_FEED_STATUS_20261125T174046Z.json"
+  },
+  "checks": {
+    "all_sources_fresh": true,
+    "collector_alive": true,
+    "collector_status_fresh": true,
+    "heartbeat_age_at_most_20s": true,
+    "l2_all_registered_tokens_ready": true,
+    "l2_fee_schedules_complete": true,
+    "l2_running": true,
+    "l2_zero_gaps_reconnects_errors": true,
+    "l2_zero_missing_tokens": true,
+    "no_recorder_failure_delta_since_deploy": true,
+    "three_workers_present": true,
+    "trade_feed_receipt_fresh": true,
+    "trade_feed_zero_consecutive_failures": true
+  },
+  "collector": {
+    "heartbeat": "2026-11-25T17:40:42Z pid=8078 status=fresh",
+    "heartbeat_age_seconds": 4.75,
+    "pid": 8078,
+    "status": "fresh",
+    "workers": {
+      "l2": 8081,
+      "recorder": 8079,
+      "sweeper": 8080
+    }
+  },
+  "l2": {
+    "errors": [],
+    "fee_schedule_status": "complete",
+    "gaps": 0,
+    "missing_fee_schedule_tokens": 0,
+    "missing_token_count": 0,
+    "pid": 8081,
+    "ready_tokens": 426,
+    "reconnects": 0,
+    "registered_tokens": 426,
+    "session_id": "44808d34d6604de89e6ce7ee50efbe55"
+  },
+  "recorder_log_baseline": {
+    "none_trade_errors": 18633,
+    "trade_err_rows": 18920,
+    "unconfirmed_empty_errors": 378
+  },
+  "recorder_log_counts": {
+    "none_trade_errors": 18633,
+    "trade_err_rows": 18920,
+    "unconfirmed_empty_errors": 378
+  },
+  "recorder_log_deltas": {
+    "none_trade_errors": 0,
+    "trade_err_rows": 0,
+    "unconfirmed_empty_errors": 0
+  },
+  "schema": "poly_weather.final_collector_health_check_v1",
+  "sources": {
+    "books": {
+      "age_seconds": 14.141,
+      "error": null,
+      "freshness_basis": null,
+      "status": "fresh"
+    },
+    "l2_events": {
+      "age_seconds": 0.038,
+      "error": null,
+      "freshness_basis": null,
+      "status": "fresh"
+    },
+    "l2_status": {
+      "age_seconds": 1.162,
+      "error": null,
+      "freshness_basis": null,
+      "status": "fresh"
+    },
+    "participant_history": {
+      "age_seconds": 0.926,
+      "error": null,
+      "freshness_basis": null,
+      "status": "fresh"
+    },
+    "print_history": {
+      "age_seconds": 4.69,
+      "error": null,
+      "freshness_basis": null,
+      "status": "fresh"
+    },
+    "print_history_coverage": {
+      "age_seconds": 2.663,
+      "error": null,
+      "freshness_basis": null,
+      "status": "fresh"
+    },
+    "realtime_trades": {
+      "age_seconds": 25.607,
+      "error": null,
+      "freshness_basis": "recent_trade",
+      "status": "fresh"
+    },
+    "resolution_times": {
+      "age_seconds": 2533.103,
+      "error": null,
+      "freshness_basis": null,
+      "status": "fresh"
+    },
+    "universe": {
+      "age_seconds": 784.069,
+      "error": null,
+      "freshness_basis": null,
+      "status": "fresh"
+    }
+  },
+  "status": "PASS",
+  "timestamp_tag": "20261125T174046Z",
+  "timestamp_utc": "2026-11-25T17:40:46Z",
+  "trade_feed": {
+    "consecutive_failures": 0,
+    "last_attempt_epoch": 1795628443.1441338,
+    "last_error": null,
+    "last_pages_fetched": 2,
+    "last_rows_added": 0,
+    "last_success_epoch": 1795628443.1441338,
+    "schema": "poly_weather.trade_feed_status_v1",
+    "status": "fresh",
+    "successful_empty_poll": true,
+    "updated_at_epoch": 1795628443.1441338,
+    "updated_at_utc": "2026-11-25T17:40:43Z"
+  }
+}

@@ -1,0 +1,105 @@
+#!/bin/zsh
+set -euo pipefail
+cd /Users/ww/Project/poly_weather
+
+SESSION=1d8a54943d494af5b109c95860aa3a9c
+EVENTS=data/tape/l2/events_20261125_${SESSION}.jsonl
+OUT=data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/collector_repair_20261125T061207Z/REPLAY_1D8A_REPRO.json
+GATE=data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/collector_repair_20261125T061207Z/REPLAY_GATE_1D8A_REPRO.json
+
+python3 scripts/clob_l2_replay.py --events "$EVENTS" --session "$SESSION" --out "$OUT" > "${OUT%.json}.stdout"
+
+python3 - "$OUT" "$GATE" "$SESSION" <<'PY'
+import datetime
+import json
+import sys
+
+replay_path, gate_path, expected_session = sys.argv[1:]
+replay = json.load(open(replay_path, encoding='utf-8'))
+summary = replay.get('summary') or {}
+manifest = summary.get('manifest') or {}
+last = manifest.get('last_session') or {}
+counts = summary.get('event_counts') or {}
+checks = {
+    'schema_is_clob_l2_replay_v1': replay.get('schema') == 'clob_l2_replay_v1',
+    'session_matches': replay.get('session') == expected_session,
+    'coverage_complete': manifest.get('coverage_complete') is True,
+    'one_verified_complete_clean_session': (
+        manifest.get('verified_sessions') == 1
+        and manifest.get('complete_sessions') == 1
+        and manifest.get('clean_sessions') == 1),
+    'no_incomplete_or_invalid_sessions': (
+        manifest.get('incomplete_sessions') == 0
+        and manifest.get('invalid_sessions') == 0),
+    'last_session_closed': last.get('closed') is True,
+    'last_session_complete': last.get('session_complete') is True,
+    'last_session_clean': last.get('session_clean') is True,
+    'last_session_manifest_verified': last.get('manifest_verified') is True,
+    'last_session_snapshot_verified': last.get('snapshot_verified') is True,
+    'last_session_universe_fresh': last.get('universe_fresh') is True,
+    'all_registered_tokens_seen_and_ready': (
+        last.get('registered_tokens') == last.get('ready_tokens')
+        == last.get('seen_tokens')
+        and last.get('missing_ready_tokens') == 0
+        and last.get('missing_seen_tokens') == 0),
+    'zero_stop_boundary_disagreements': manifest.get('stop_boundary_disagreements') == 0,
+    'zero_gaps_reconnects_errors': (
+        last.get('replay_gap_count') == 0
+        and last.get('replay_anomaly_count') == 0
+        and last.get('boundary_gap_count') == 0
+        and last.get('boundary_reconnect_count') == 0
+        and last.get('boundary_health_error_count') == 0
+        and last.get('boundary_parse_errors') == 0
+        and last.get('boundary_persistence_errors') == 0),
+    'zero_bad_json_invalid_br_crossed': (
+        summary.get('bad_json') == 0
+        and summary.get('invalid_events') == 0
+        and summary.get('crossed_books') == 0),
+    'zero_order_events': not any('order' in str(key).lower() for key in counts),
+    'zero_pending_drops_caps': (
+        summary.get('pending_deltas') == 0
+        and summary.get('pending_deltas_dropped') == 0
+        and summary.get('pending_total_cap_hits') == 0),
+    'zero_server_time_regressions': (
+        summary.get('server_time_regressions') == 0
+        and summary.get('large_server_time_regressions') == 0
+        and last.get('server_time_regression_count') == 0
+        and last.get('large_server_time_regression_count') == 0),
+    'zero_cache_rejections': (
+        summary.get('cache_rejections', 0) == 0
+        and last.get('boundary_cache_rejections') == 0
+        and last.get('boundary_cache_buffer_drops') == 0),
+    'zero_stale_or_superseded': (
+        summary.get('stale_generation_events') == 0
+        and summary.get('superseded_deltas') == 0
+        and last.get('boundary_stale_changes') == 0
+        and last.get('boundary_stale_cache_skips') == 0),
+    'zero_events_after_stop': (
+        summary.get('events_after_session_stop') == 0
+        and last.get('events_after_session_stop') == 0),
+}
+status = 'PASS' if all(checks.values()) else 'FAIL'
+gate = {
+    'schema': 'poly_weather.replay_admission_gate_v1',
+    'generated_at_utc': datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
+    'session_id': expected_session,
+    'status': status,
+    'checks': checks,
+    'summary': {
+        'coverage_complete': manifest.get('coverage_complete'),
+        'verified_sessions': manifest.get('verified_sessions'),
+        'complete_sessions': manifest.get('complete_sessions'),
+        'clean_sessions': manifest.get('clean_sessions'),
+        'incomplete_sessions': manifest.get('incomplete_sessions'),
+        'invalid_sessions': manifest.get('invalid_sessions'),
+        'stop_boundary_disagreements': manifest.get('stop_boundary_disagreements'),
+        'last_session': last,
+        'replay': summary,
+    },
+}
+with open(gate_path, 'w', encoding='utf-8') as fh:
+    json.dump(gate, fh, indent=2, sort_keys=True)
+    fh.write('\n')
+print(json.dumps({'status': status, 'checks': checks}, indent=2, sort_keys=True))
+raise SystemExit(0 if status == 'PASS' else 1)
+PY

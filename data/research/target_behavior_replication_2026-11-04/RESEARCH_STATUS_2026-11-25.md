@@ -101,3 +101,25 @@ Evidence: `data/research/target_behavior_replication_2026-11-04/continuous/targe
 - Independent audit: **PASS**, zero failed checks. Exact own-order lifecycle, queue and private fees remain **DATA_BLOCKED**. Production remains **NO-GO**; zero orders signed or submitted.
 - Evidence: `continuous/target_action_confirmation_20261125T033602Z/runs/phase4_economics_holdout_20261125T045337Z/PHASE4_RESULT.json`, `SUMMARY.json`, and `PHASE4_INDEPENDENT_AUDIT.json`.
 - Verification: focused **11/11** tests and full suite **3,756 passed / 52 skipped / 0 failed**.
+
+## Collector repair closure — 2026-11-25T17:41Z
+
+- Natural session `1d8a54943d494af5b109c95860aa3a9c` is **session_complete=true**
+  and **session_clean=true**: 372/372 ready, complete fees, zero
+  gaps/reconnects/errors/server-time/stale/superseded counters.
+- Replay is **PASS** on all 21 admission checks. Frozen trade coverage is
+  **PASS** on 506/506 markets, 1,636/1,636 realtime and 626/626 taker rows.
+- Final full suite is **PASS**: 3,766 passed, 52 skipped, 0 failed.
+- Final live collector is **fresh** on parent `8078` and workers `8079`/`8080`/
+  `8081`; current session `44808d34d6604de89e6ce7ee50efbe55` is 426/426 ready,
+  fee-complete and has zero gaps/reconnects/errors. A 900-second, 91-sample
+  health soak passed with zero degradation and zero trade-failure deltas.
+- Commit `32e0eb6` distinguishes quiet trade data from feed failure using a
+  successful-empty-poll liveness receipt. Commit `5a96434` retires permanently
+  polluted L2 sessions automatically so the collector can recover into a new
+  session instead of remaining degraded.
+- Verdict: **PASS_READ_ONLY_BACKTEST_ADMITTED** for bounded public L2/trade
+  replay. Own-order lifecycle, exact queue, partial maker fills and private fees
+  remain **DATA_BLOCKED**; PnL is **PNL_PENDING**; production remains **NO-GO**.
+- Evidence:
+  `continuous/collector_data_integrity_20261120T203321Z/audits/collector_repair_20261125T061207Z/FINAL_REPAIR_RESULT.json`.

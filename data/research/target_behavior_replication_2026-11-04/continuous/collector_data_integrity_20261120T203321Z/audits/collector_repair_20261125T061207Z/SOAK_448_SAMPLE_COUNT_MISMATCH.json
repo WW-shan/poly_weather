@@ -1,0 +1,12 @@
+{
+  "disposition": "RERUN_WITH_ABSOLUTE_SCHEDULE",
+  "failed_checks": [
+    "sample_count_at_least_90"
+  ],
+  "health_result": "All measured health checks passed; only sample_count_at_least_90 failed because subprocess latency caused interval drift.",
+  "observed_at_utc": "2026-11-25T17:13:48Z",
+  "samples": 89,
+  "schema": "poly_weather.soak_harness_mismatch_v1",
+  "source_status": "FAIL",
+  "source_summary": "data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/collector_repair_20261125T061207Z/LIVE_HEALTH_SOAK_20261125T165831Z.json"
+}

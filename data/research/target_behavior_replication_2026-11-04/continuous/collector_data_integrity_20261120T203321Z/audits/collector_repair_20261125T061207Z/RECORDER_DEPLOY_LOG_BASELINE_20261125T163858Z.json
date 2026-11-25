@@ -1,0 +1,11 @@
+{
+  "path": "data/lake/logs/recorder.log",
+  "patterns": {
+    "none_trade_errors": 18633,
+    "trade_err_rows": 18920,
+    "unconfirmed_empty_errors": 378
+  },
+  "schema": "poly_weather.recorder_log_count_baseline_v1",
+  "size": 3908638,
+  "timestamp_utc": "2026-11-25T16:38:58Z"
+}

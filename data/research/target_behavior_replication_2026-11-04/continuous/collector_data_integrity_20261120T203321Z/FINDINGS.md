@@ -594,3 +594,56 @@ It is not evidence of private order placement, own queue position, or
 profitability. No live orders were submitted.
 
 Full machine-readable result: `data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/final_admission_ee9d_20261125T011701Z/FINAL_ADMISSION.json`.
+
+## Final collector repair and clean public-data admission — 2026-11-25T17:41Z
+
+- Natural session `1d8a54943d494af5b109c95860aa3a9c` completed cleanly after
+  `2026-11-25T13:06:53Z`: 372/372 registered/ready/seen, complete fee schedules,
+  zero gaps/reconnects/errors/server-time regressions/stale changes/superseded
+  deltas, and `session_complete=true`, `session_clean=true`. The 1,873,324,659-byte
+  tape has SHA-256
+  `58ecfa3322508702ba9c7db88ed8389ddcd88d6dd4d6688b13014ab4c2c8f97a`.
+- Replay admission is **PASS** on all 21 checks: one verified/complete/clean
+  session, manifest and universe snapshots verified, 372/372 ready, and zero
+  bad JSON, invalid events, crossed books, pending/dropped deltas, cap hits,
+  reconnects, gaps, time regressions, stale/superseded events or post-stop rows.
+  The reproducible command and a fresh reproduction are retained under the
+  repair audit directory.
+- Frozen trade coverage is **PASS**: 506/506 markets complete in selected cycle
+  185, 1,636/1,636 realtime rows and 626/626 canonical taker rows, with zero
+  missing, pending, duplicate, invalid or unclassified rows. A post-deploy
+  append-only-tape reproduction also passed on cycle 1 (514/514 markets,
+  1,515/1,515 realtime and 586/586 taker rows).
+- Full suite on the final session-rotation commit is **PASS**: 3,766 passed,
+  52 skipped, 0 failed, exit code 0. The preceding liveness commit passed 3,765
+  with 52 skipped.
+- Liveness defect fixed in commit `32e0eb6`: a valid empty trades page now
+  writes `data/lake/trade_feed_status.json`; a quiet tape can remain fresh only
+  from a recent successful poll, while a recent failed poll fails closed.
+- A real external transport reset at `2026-11-25T16:44:14Z` disconnected all
+  five L2 shards without close frames and permanently polluted session
+  `dfcc23757b704bff850eda17d44a51b4`. The failed session was retained and
+  rejected, not admitted.
+- Session-lifetime defect fixed in commit `5a96434`: the collector watchdog now
+  retires an L2 process immediately when the current session reports any
+  permanent integrity violation (errors, gaps, reconnects, server-time/stale/
+  superseded counters, parse/cache/persistence failures), then starts a new
+  session instead of remaining degraded for the full three-hour period.
+- Final live health is **PASS** on parent PID `8078`, workers recorder `8079`,
+  sweeper `8080`, L2 `8081`, and current session
+  `44808d34d6604de89e6ce7ee50efbe55`: 426/426 ready, complete fee schedules,
+  zero missing tokens, gaps, reconnects or errors, fresh heartbeat/sources, and
+  zero new recorder trade-failure rows since the deployment baseline.
+- A 900-second, 91-sample soak is **PASS** with zero degraded/stale heartbeat,
+  L2, trade-feed or PID-change samples and zero recorder failure-count deltas.
+  A targeted 300-second-no-trade window was inconclusive because real trades
+  arrived; every sample remained healthy and deterministic empty-poll liveness
+  is covered by focused and source-snapshot integration tests.
+- Final machine-readable verdict:
+  `PASS_READ_ONLY_BACKTEST_ADMITTED` for bounded public L2/trade replay.
+  Own-order lifecycle, exact own queue, partial maker-fill lifecycle and private
+  order fees remain **DATA_BLOCKED**. PnL remains **PNL_PENDING** and production
+  remains **NO-GO**. No credential was read and no order was signed or submitted.
+
+Evidence root: `audits/collector_repair_20261125T061207Z/`; aggregate result:
+`audits/collector_repair_20261125T061207Z/FINAL_REPAIR_RESULT.json`.

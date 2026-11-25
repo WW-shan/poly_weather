@@ -1,0 +1,243 @@
+{
+  "admitted_clean_session": {
+    "artifacts": {
+      "clean_artifact": "data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/collector_repair_20261125T061207Z/CLEAN_SESSION_ARTIFACT.json",
+      "manifest": "data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/collector_repair_20261125T061207Z/NEW_SESSION_1D8A_MANIFEST.json",
+      "stop_boundary": "data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/collector_repair_20261125T061207Z/NEW_SESSION_1D8A_STOP_BOUNDARY.json"
+    },
+    "errors": [],
+    "fee_schedule_status": "complete",
+    "gaps": 0,
+    "manifest_sha256": "fda89ed6dab66fba0638a0dc28a6a6346304b2a4e27c6d9f1c27f3b4ade74386",
+    "missing_fee_schedule_tokens": 0,
+    "ready_tokens": 372,
+    "reconnects": 0,
+    "registered_tokens": 372,
+    "session_clean": true,
+    "session_complete": true,
+    "session_id": "1d8a54943d494af5b109c95860aa3a9c",
+    "started_at_utc": "2026-11-25T13:06:53Z",
+    "stopped_at_epoch": 1795622803.9387321,
+    "tape_bytes": 1873324659,
+    "tape_path": "data/tape/l2/events_20261125_1d8a54943d494af5b109c95860aa3a9c.jsonl",
+    "tape_sha256": "58ecfa3322508702ba9c7db88ed8389ddcd88d6dd4d6688b13014ab4c2c8f97a"
+  },
+  "checks": {
+    "clean_natural_l2_session_admitted": true,
+    "clean_session_all_tokens_ready": true,
+    "collector_health_pass": true,
+    "fee_schedules_complete": true,
+    "full_suite_pass": true,
+    "live_soak_pass": true,
+    "own_order_lifecycle_data_blocked": true,
+    "production_no_go": true,
+    "replay_admission_pass": true,
+    "replay_original_gate_pass": true,
+    "trade_coverage_pass": true,
+    "trade_coverage_reproduction_pass": true,
+    "trade_feed_no_new_failure": true,
+    "zero_gaps_reconnects_errors": true
+  },
+  "collector": {
+    "current_l2_session": "44808d34d6604de89e6ce7ee50efbe55",
+    "errors": [],
+    "fee_schedule_status": "complete",
+    "gaps": 0,
+    "health_artifact": "data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/collector_repair_20261125T061207Z/FINAL_HEALTH_CHECK.json",
+    "heartbeat": "2026-11-25T17:40:42Z pid=8078 status=fresh",
+    "heartbeat_age_seconds": 4.75,
+    "pid": 8078,
+    "ready_tokens": 426,
+    "reconnects": 0,
+    "recorder_log_deltas": {
+      "none_trade_errors": 0,
+      "trade_err_rows": 0,
+      "unconfirmed_empty_errors": 0
+    },
+    "registered_tokens": 426,
+    "status": "PASS",
+    "trade_feed_consecutive_failures": 0,
+    "trade_feed_status": "fresh",
+    "workers": {
+      "l2": 8081,
+      "recorder": 8079,
+      "sweeper": 8080
+    }
+  },
+  "commits": [
+    {
+      "change": "successful empty trade poll liveness sidecar",
+      "sha": "32e0eb6"
+    },
+    {
+      "change": "retire L2 session after permanent integrity violation",
+      "sha": "5a96434"
+    }
+  ],
+  "evidence_root": "data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/collector_repair_20261125T061207Z",
+  "full_suite": {
+    "exit_code": 0,
+    "log": "data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/collector_repair_20261125T061207Z/FULL_SUITE_SESSION_ROTATION_20261125T164904Z.stdout",
+    "real_time": "real 465.90",
+    "status": "PASS",
+    "summary": "3766 passed, 52 skipped in 463.45s (0:07:43)"
+  },
+  "generated_at_utc": "2026-11-25T17:41:07Z",
+  "live_soak": {
+    "artifact": "data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/collector_repair_20261125T061207Z/LIVE_HEALTH_SOAK_20261125T171406Z.json",
+    "degraded_samples": 0,
+    "heartbeat_stale_samples": 0,
+    "l2_bad_samples": 0,
+    "pid_change_samples": 0,
+    "recorder_log_count_deltas": {
+      "none_trade_errors": 0,
+      "trade_err_rows": 0,
+      "unconfirmed_empty_errors": 0
+    },
+    "samples": 91,
+    "status": "PASS",
+    "trade_feed_bad_samples": 0
+  },
+  "replay": {
+    "all_checks_true": true,
+    "checks": {
+      "all_registered_tokens_seen_and_ready": true,
+      "coverage_complete": true,
+      "last_session_clean": true,
+      "last_session_closed": true,
+      "last_session_complete": true,
+      "last_session_manifest_verified": true,
+      "last_session_snapshot_verified": true,
+      "last_session_universe_fresh": true,
+      "no_incomplete_or_invalid_sessions": true,
+      "one_verified_complete_clean_session": true,
+      "schema_is_clob_l2_replay_v1": true,
+      "session_matches": true,
+      "zero_bad_json_invalid_br_crossed": true,
+      "zero_cache_rejections": true,
+      "zero_events_after_stop": true,
+      "zero_gaps_reconnects_errors": true,
+      "zero_order_events": true,
+      "zero_pending_drops_caps": true,
+      "zero_server_time_regressions": true,
+      "zero_stale_or_superseded": true,
+      "zero_stop_boundary_disagreements": true
+    },
+    "command": "data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/collector_repair_20261125T061207Z/REPLAY_COMMAND_1D8A.txt",
+    "original_gate": "PASS",
+    "replay_output": "data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/collector_repair_20261125T061207Z/REPLAY_1D8A_REPRO.json",
+    "reproduction_gate": "data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/collector_repair_20261125T061207Z/REPLAY_GATE_1D8A_REPRO.json",
+    "status": "PASS"
+  },
+  "research_boundary": {
+    "backtest_use": "PUBLIC_L2_AND_TRADE_DATA_READY_FOR_BOUNDED_REPLAY",
+    "credentials_read": false,
+    "orders_signed_or_submitted": false,
+    "own_order_lifecycle": "DATA_BLOCKED",
+    "own_queue_position": "DATA_BLOCKED",
+    "partial_maker_fill_lifecycle": "DATA_BLOCKED",
+    "pnl": "PNL_PENDING",
+    "private_order_fees": "DATA_BLOCKED",
+    "production": "NO-GO"
+  },
+  "schema": "poly_weather.collector_repair_final_result_v1",
+  "session_rotation_guard": {
+    "evidence": "data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/collector_repair_20261125T061207Z/WATCHDOG_DEPLOY_RESULT_20261125T165725Z.json",
+    "failed_session": "dfcc23757b704bff850eda17d44a51b4",
+    "failed_session_pollution": {
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "delta_history_total": 51656,
+        "integrity_epoch": 5,
+        "invalidations": 5,
+        "large_server_time_regressions": 2,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "max_delta_history_per_token": 128,
+        "ready_tokens": 426,
+        "reconciled_stale_snapshots": 0,
+        "registered_tokens": 426,
+        "rejected_large_server_updates": 2,
+        "repair_required_tokens": 0,
+        "server_time_regressions": 5,
+        "shard_generations": {
+          "0": 2,
+          "1": 2,
+          "2": 2,
+          "3": 2,
+          "4": 2
+        },
+        "shards": 5,
+        "stale_changes": 5,
+        "superseded_deltas": 1
+      },
+      "errors": [
+        {
+          "error": "no close frame received or sent (code=None)",
+          "kind": "connection",
+          "shard": 1,
+          "ts": 1795625054.9298549
+        },
+        {
+          "error": "no close frame received or sent (code=None)",
+          "kind": "connection",
+          "shard": 4,
+          "ts": 1795625054.971416
+        },
+        {
+          "error": "no close frame received or sent (code=None)",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795625054.985409
+        },
+        {
+          "error": "no close frame received or sent (code=None)",
+          "kind": "connection",
+          "shard": 2,
+          "ts": 1795625055.021617
+        },
+        {
+          "error": "no close frame received or sent (code=None)",
+          "kind": "connection",
+          "shard": 3,
+          "ts": 1795625055.076048
+        }
+      ],
+      "gaps": 5,
+      "reconnects": 5
+    },
+    "fix_commit": "5a96434",
+    "replacement_gaps": 0,
+    "replacement_reconnects": 0,
+    "replacement_session": "44808d34d6604de89e6ce7ee50efbe55",
+    "status": "DEPLOYED_AND_UNIT_VERIFIED"
+  },
+  "status": "PASS_READ_ONLY_BACKTEST_ADMITTED",
+  "trade_coverage": {
+    "artifacts": {
+      "command": "data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/collector_repair_20261125T061207Z/TRADE_COVERAGE_1D8A_COMMAND.txt",
+      "frozen_audit": "data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/collector_repair_20261125T061207Z/TRADE_COVERAGE_1D8A.json",
+      "reproduction": "data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/collector_repair_20261125T061207Z/TRADE_COVERAGE_1D8A_REPRO.json"
+    },
+    "gt_taker_rows_expected": 626,
+    "gt_taker_rows_missing": 0,
+    "markets_complete": 506,
+    "markets_planned": 506,
+    "matched_realtime_rows": 1636,
+    "missing_now": 0,
+    "pending_after_fetch": 0,
+    "realtime_expected_rows": 1636,
+    "reproduction_gt_taker_rows_expected": 586,
+    "reproduction_gt_taker_rows_missing": 0,
+    "reproduction_markets_complete": 514,
+    "reproduction_matched_realtime_rows": 1515,
+    "reproduction_selected_cycle": 1,
+    "reproduction_status": "PASS",
+    "selected_cycle": 185,
+    "status": "PASS"
+  }
+}

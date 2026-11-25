@@ -1,0 +1,156 @@
+{
+  "cause": "all five L2 shards disconnected without close frames; session counters are permanently non-clean",
+  "collector_status": "degraded",
+  "disposition": "REJECTED_FOR_CLEAN_SESSION; new session required",
+  "failure": {
+    "errors": [
+      {
+        "error": "no close frame received or sent (code=None)",
+        "kind": "connection",
+        "shard": 1,
+        "ts": 1795625054.9298549
+      },
+      {
+        "error": "no close frame received or sent (code=None)",
+        "kind": "connection",
+        "shard": 4,
+        "ts": 1795625054.971416
+      },
+      {
+        "error": "no close frame received or sent (code=None)",
+        "kind": "connection",
+        "shard": 0,
+        "ts": 1795625054.985409
+      },
+      {
+        "error": "no close frame received or sent (code=None)",
+        "kind": "connection",
+        "shard": 2,
+        "ts": 1795625055.021617
+      },
+      {
+        "error": "no close frame received or sent (code=None)",
+        "kind": "connection",
+        "shard": 3,
+        "ts": 1795625055.076048
+      }
+    ],
+    "gaps": 5,
+    "large_server_time_regressions": 2,
+    "reconnects": 5,
+    "server_time_regressions": 5,
+    "shard_generations": {
+      "0": 2,
+      "1": 2,
+      "2": 2,
+      "3": 2,
+      "4": 2
+    },
+    "stale_changes": 5,
+    "superseded_deltas": 1
+  },
+  "first_bad_sample": {
+    "all_sources_fresh": false,
+    "collector_alive": true,
+    "collector_pid": 2484,
+    "collector_status": "degraded",
+    "heartbeat_age_seconds": 2.421,
+    "l2": {
+      "errors": [
+        {
+          "error": "no close frame received or sent (code=None)",
+          "kind": "connection",
+          "shard": 1,
+          "ts": 1795625054.9298549
+        },
+        {
+          "error": "no close frame received or sent (code=None)",
+          "kind": "connection",
+          "shard": 4,
+          "ts": 1795625054.971416
+        },
+        {
+          "error": "no close frame received or sent (code=None)",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795625054.985409
+        },
+        {
+          "error": "no close frame received or sent (code=None)",
+          "kind": "connection",
+          "shard": 2,
+          "ts": 1795625055.021617
+        },
+        {
+          "error": "no close frame received or sent (code=None)",
+          "kind": "connection",
+          "shard": 3,
+          "ts": 1795625055.076048
+        }
+      ],
+      "fee_schedule_status": "complete",
+      "gaps": 5,
+      "missing_fee_schedule_tokens": 0,
+      "missing_token_count": 0,
+      "ok": false,
+      "ready_tokens": 426,
+      "reconnects": 5,
+      "registered_tokens": 426,
+      "session_id": "dfcc23757b704bff850eda17d44a51b4"
+    },
+    "realtime_trades": {
+      "basis": "recent_trade",
+      "feed_attempt_age_seconds": 2.533,
+      "feed_consecutive_failures": 0,
+      "feed_status": "fresh",
+      "status": "fresh",
+      "tape_age_seconds": 60.469
+    },
+    "sample": 3,
+    "source_statuses": {
+      "books": "fresh",
+      "l2_events": "fresh",
+      "l2_status": "incomplete",
+      "participant_history": "fresh",
+      "print_history": "fresh",
+      "print_history_coverage": "fresh",
+      "realtime_trades": "fresh",
+      "resolution_times": "fresh",
+      "universe": "fresh"
+    },
+    "trade_feed_receipt": {
+      "consecutive_failures": 0,
+      "last_attempt_epoch": 1795625060.526848,
+      "last_error": null,
+      "last_pages_fetched": 2,
+      "last_rows_added": 0,
+      "last_success_epoch": 1795625060.526848,
+      "schema": "poly_weather.trade_feed_status_v1",
+      "status": "fresh",
+      "successful_empty_poll": true,
+      "updated_at_epoch": 1795625060.526848,
+      "updated_at_utc": "2026-11-25T16:44:20Z"
+    },
+    "ts_epoch": 1795625061.928396,
+    "ts_utc": "2026-11-25T16:44:21Z",
+    "worker_pids": {
+      "l2": 2487,
+      "recorder": 2485,
+      "sweeper": 2486
+    }
+  },
+  "observed_at_utc": "2026-11-25T16:44:21Z",
+  "schema": "poly_weather.soak_failure_evidence_v1",
+  "session_id": "dfcc23757b704bff850eda17d44a51b4",
+  "sources": {
+    "books": "fresh",
+    "l2_events": "fresh",
+    "l2_status": "incomplete",
+    "participant_history": "fresh",
+    "print_history": "fresh",
+    "print_history_coverage": "fresh",
+    "realtime_trades": "fresh",
+    "resolution_times": "fresh",
+    "universe": "fresh"
+  }
+}

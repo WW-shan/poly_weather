@@ -1,12 +1,14 @@
 # Next action
 
-1. Treat the ee9d public L2/execution-data admission as complete within its
-   frozen scope. Do not rerun it as a search for a better economics result.
-2. Preserve `FINAL_ADMISSION.json` and its five PASS gates as the public-data
-   evidence boundary.
-3. The next valid experiment requires authenticated read-only own-order
-   lifecycle evidence: placements, partial fills, queue position, cancel/replace
-   and private fee receipts. Without it, this layer remains **DATA_BLOCKED**.
-4. Do not submit live orders. PnL remains **PNL_PENDING** because inventory is
-   unresolved and economics are negative, not a profitability pass.
-5. Production remains **NO-GO**.
+1. Preserve `1d8a54943d494af5b109c95860aa3a9c` and its replay/trade-coverage
+   gates as the frozen public-data admission boundary. Do not rerun the same
+   admission looking for a better economics result.
+2. Keep the repaired collector running. If another upstream transport reset
+   pollutes a live session, allow the watchdog to retire that failed session
+   and start a successor; audit the successor rather than reusing polluted
+   counters.
+3. The next valid research experiment requires authenticated read-only
+   own-order lifecycle evidence: placements, partial fills, queue position,
+   cancel/replace and private fee receipts. This remains **DATA_BLOCKED**.
+4. Do not submit live orders. PnL remains **PNL_PENDING**; production remains
+   **NO-GO**.

@@ -1,0 +1,54 @@
+{
+  "cache_stats": {
+    "buffer_drops": 0,
+    "buffer_order_entries": 0,
+    "buffer_pending_total": 0,
+    "buffer_token_cap_drops": 0,
+    "buffer_total_cap_drops": 0,
+    "delta_history_total": 97654,
+    "integrity_epoch": 1,
+    "invalidations": 1,
+    "large_server_time_regressions": 0,
+    "max_buffered_events_per_token": 5000,
+    "max_buffered_events_total": 100000,
+    "max_delta_history_per_token": 128,
+    "ready_tokens": 1000,
+    "reconciled_stale_snapshots": 1,
+    "registered_tokens": 1000,
+    "rejected_large_server_updates": 0,
+    "repair_required_tokens": 0,
+    "server_time_regressions": 0,
+    "shard_generations": {
+      "0": 1,
+      "1": 1,
+      "2": 1,
+      "3": 1,
+      "4": 1,
+      "5": 1,
+      "6": 2,
+      "7": 1,
+      "8": 1,
+      "9": 1
+    },
+    "shards": 10,
+    "stale_changes": 0,
+    "superseded_deltas": 0
+  },
+  "errors": [
+    {
+      "error": "no close frame received or sent (code=None)",
+      "kind": "connection",
+      "shard": 6,
+      "ts": 1795611245.74663
+    }
+  ],
+  "gaps": 1,
+  "missing_token_count": 0,
+  "pid": 65041,
+  "ready_tokens": 1000,
+  "reconnects": 1,
+  "registered_tokens": 1000,
+  "session_id": "43154f857eba4ac7bd5355af13439786",
+  "status": "running",
+  "timestamp_utc": "2026-11-25T13:06:05Z"
+}

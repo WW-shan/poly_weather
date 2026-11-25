@@ -1,0 +1,20 @@
+{
+  "collector_parent_pid": 62272,
+  "collector_status_at_restart": "fresh",
+  "new_fee_schedule_status": "complete",
+  "new_gaps": 0,
+  "new_l2_pid": 88729,
+  "new_missing_tokens": 0,
+  "new_ready_tokens": 962,
+  "new_reconnects": 0,
+  "new_registered_tokens": 962,
+  "new_session_id": "150f936c939c44139c3d2d9d35f0e409",
+  "new_session_started_utc": "2026-11-25T06:13:47Z",
+  "next_gate": "observe to natural stop, require session_complete=true and session_clean=true plus replay/trade coverage",
+  "old_l2_pid": 84633,
+  "old_session_id": "ca1a5fb142b441b88b1d72ff288f31de",
+  "old_session_stop_clean": false,
+  "old_session_stop_complete": false,
+  "schema": "poly_weather.collector_repair_restart_v1",
+  "sigterm_sent_utc": "2026-11-25T06:12:15Z"
+}

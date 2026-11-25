@@ -128,3 +128,16 @@ strategy produced 32 full-depth maker fills with complete fee schedules but
 realized +$1.74, mark -$10.47, total -$8.72 and unresolved cost $340.27.
 Authenticated own-order lifecycle remains DATA_BLOCKED, PnL remains
 PNL_PENDING, and production remains NO-GO.
+
+## Final repair checkpoint — 2026-11-25T17:41Z
+
+The collector repair objective is complete for bounded public-data replay.
+Natural session `1d8a54943d494af5b109c95860aa3a9c` passed clean-session
+admission, replay and trade coverage. The live collector is non-degraded after
+fixing quiet-trade liveness and automatic retirement of permanently polluted L2
+sessions. Aggregate evidence:
+`audits/collector_repair_20261125T061207Z/FINAL_REPAIR_RESULT.json`.
+
+The public scope is **PASS_READ_ONLY_BACKTEST_ADMITTED**. Exact own-order
+lifecycle, own queue, partial maker fills, cancel/replace and private fees remain
+**DATA_BLOCKED**; PnL remains **PNL_PENDING**; production remains **NO-GO**.

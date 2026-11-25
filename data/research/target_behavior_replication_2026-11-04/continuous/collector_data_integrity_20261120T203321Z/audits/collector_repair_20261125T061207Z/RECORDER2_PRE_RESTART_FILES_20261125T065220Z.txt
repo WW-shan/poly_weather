@@ -1,0 +1,5 @@
+timestamp_utc=2026-11-25T06:52:20Z
+data/lake/logs/recorder.log 3741160 2026-11-25T14:52:18Z
+data/tape/books.jsonl 5759503823 2026-11-25T14:51:31Z
+data/tape/books_empty.jsonl 1441643084 2026-11-25T14:51:31Z
+data/tape/trades.jsonl 117947721 2026-11-25T14:50:02Z

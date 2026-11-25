@@ -1,0 +1,17 @@
+{
+  "collector_status": "fresh",
+  "empty_tokens": 34,
+  "errors": [],
+  "fee_schedule_status": "complete",
+  "gaps": 0,
+  "heartbeats_sent": 3995,
+  "l2_status": "running",
+  "missing_fee_schedule_tokens": 0,
+  "missing_token_count": 0,
+  "pongs_received": 3995,
+  "ready_tokens": 962,
+  "reconnects": 0,
+  "registered_tokens": 962,
+  "session_id": "150f936c939c44139c3d2d9d35f0e409",
+  "timestamp_utc": "2026-11-25T07:19:45Z"
+}

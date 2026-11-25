@@ -1,0 +1,71 @@
+{
+  "checks": {
+    "degraded_window_at_most_one_sample": true,
+    "final_collector_fully_fresh": true,
+    "final_l2_ready_fee_complete_zero_gap_reconnect_errors": true,
+    "fresh_heartbeat_all_samples": true,
+    "no_new_recorder_trade_failure_rows": true,
+    "polluted_sessions_were_retired": true,
+    "sample_count_at_least_90": false,
+    "three_workers_stable": true,
+    "trade_feed_receipt_fresh_zero_failures_all_samples": true,
+    "zero_pid_changes": true
+  },
+  "collector_pid": 8078,
+  "degraded_samples": 0,
+  "duration_requested_seconds": 900,
+  "finished_at_epoch": 1795626812.846772,
+  "finished_at_utc": "2026-11-25T17:13:32Z",
+  "heartbeat_stale_samples": 0,
+  "interval_seconds": 10,
+  "l2_bad_samples": 0,
+  "l2_polluted_sessions": [],
+  "l2_watchdog_restarts_seen": {
+    "44808d34d6604de89e6ce7ee50efbe55": 0
+  },
+  "max_consecutive_degraded_samples": 0,
+  "max_l2_ready_tokens": 426,
+  "max_realtime_tape_age_seconds": 213.356,
+  "max_trade_feed_attempt_age_seconds": 4.822,
+  "min_l2_ready_tokens": 426,
+  "pid_change_samples": 0,
+  "realtime_freshness_basis_counts": {
+    "recent_trade": 89
+  },
+  "recorder_log_count_deltas": {
+    "none_trade_errors": 0,
+    "trade_err_rows": 0,
+    "unconfirmed_empty_errors": 0
+  },
+  "recorder_log_counts_baseline": {
+    "none_trade_errors": 18633,
+    "trade_err_rows": 18920,
+    "unconfirmed_empty_errors": 378
+  },
+  "recorder_log_counts_final": {
+    "none_trade_errors": 18633,
+    "trade_err_rows": 18920,
+    "unconfirmed_empty_errors": 378
+  },
+  "retired_polluted_sessions": [],
+  "samples": 89,
+  "schema": "poly_weather.live_collector_health_soak_v1",
+  "session_order": [
+    {
+      "first_seen_epoch": 1795625911.88229,
+      "first_seen_utc": "2026-11-25T16:58:31Z",
+      "session_id": "44808d34d6604de89e6ce7ee50efbe55"
+    }
+  ],
+  "sessions_seen": [
+    "44808d34d6604de89e6ce7ee50efbe55"
+  ],
+  "started_at_epoch": 1795625911.822978,
+  "status": "FAIL",
+  "trade_feed_bad_samples": 0,
+  "worker_pids": {
+    "l2": 8081,
+    "recorder": 8079,
+    "sweeper": 8080
+  }
+}

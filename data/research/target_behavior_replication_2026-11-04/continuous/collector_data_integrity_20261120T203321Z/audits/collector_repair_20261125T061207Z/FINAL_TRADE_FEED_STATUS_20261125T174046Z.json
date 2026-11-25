@@ -1,0 +1,1 @@
+{"schema": "poly_weather.trade_feed_status_v1", "status": "fresh", "updated_at_epoch": 1795628443.1441338, "updated_at_utc": "2026-11-25T17:40:43Z", "last_attempt_epoch": 1795628443.1441338, "last_success_epoch": 1795628443.1441338, "consecutive_failures": 0, "last_pages_fetched": 2, "last_rows_added": 0, "last_error": null, "successful_empty_poll": true}
