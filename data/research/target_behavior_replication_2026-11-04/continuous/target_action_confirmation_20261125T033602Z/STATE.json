@@ -1,5 +1,5 @@
 {
-  "blocker": "Exact own-order placement, cancel/replace, partial maker priority, queue position and private fee receipts remain DATA_BLOCKED. Phase 2 taker execution may use public L2 only.",
+  "blocker": "Selected taker branch has only 11 fills versus the frozen 100-fill gate; no official settlement is available for the filled Nov 25/26 conditions. Exact own-order lifecycle, queue and private fees remain DATA_BLOCKED.",
   "budget_used": {
     "activity_pages": 3,
     "activity_rows": 1062,
@@ -19,10 +19,17 @@
     "phase1_conversions": 253,
     "phase1_infrastructure_failures": 2,
     "phase1_tx_inputs": 4125,
+    "phase2_chain_fills": 3569,
+    "phase2_fills": 11,
+    "phase2_full_replay_aborted": 1,
+    "phase2_l2_lines": 8139374,
+    "phase2_primary_signals": 47,
+    "phase2_scoped_invalid_attempt": 1,
+    "phase2_taker_orders": 731,
     "swaps": 0
   },
-  "current_hypothesis": "H-T2: the selected target-owned taker branch remains publicly executable on ee9d full-depth L2 under causal latency, depth and fee rules",
-  "cycle": 3,
+  "current_hypothesis": "H-T3: event-level economics and untouched holdout verdict for the selected branch, using only settled outcomes where available and explicit unresolved bounds otherwise",
+  "cycle": 4,
   "final_admission": {
     "activity_rows": 1062,
     "activity_trade_rows": 741,
@@ -47,10 +54,10 @@
     "tokens": 150
   },
   "goal_id": "01a20fea-5699-7750-8069-c684d7f2b367",
-  "incumbent": "data/research/target_behavior_replication_2026-11-04/continuous/target_action_confirmation_20261125T033602Z/runs/phase1_event_lifetime_20261125T040810Z/PHASE1_RESULT.json",
-  "last_checkpoint_utc": "2026-11-25T04:25:55Z",
+  "incumbent": "data/research/target_behavior_replication_2026-11-04/continuous/target_action_confirmation_20261125T033602Z/runs/phase2_taker_execution_20261125T042841Z/PHASE2_RESULT.json",
+  "last_checkpoint_utc": "2026-11-25T04:47:24Z",
   "mission_id": "target_action_confirmation_20261125T033602Z",
-  "next_action": "Freeze and run the selected target-owned taker execution gate on ee9d full-depth L2; keep maker queue and private fees DATA_BLOCKED.",
+  "next_action": "Run the Phase 4 event-level economics/holdout audit on the 11 selected-branch fills; mark settlement and PnL PENDING where no official outcome exists; keep production NO-GO.",
   "no_progress_cycles": 0,
   "phase1": {
     "activity": {
@@ -231,10 +238,269 @@
       "total_yes_shares": 16521.050844
     }
   },
+  "phase2": {
+    "boundaries": {
+      "cancel_replace": "DATA_BLOCKED",
+      "exact_own_order_lifecycle": "DATA_BLOCKED",
+      "exact_own_queue_position": "DATA_BLOCKED",
+      "partial_maker_priority": "DATA_BLOCKED",
+      "pnl": "PNL_PENDING",
+      "private_fee_receipts": "DATA_BLOCKED",
+      "production": "NO-GO",
+      "settlement": "NOT_READ"
+    },
+    "completed_utc": "2026-11-25T04:46:54Z",
+    "credentials_read": false,
+    "delay_sensitivity": {
+      "15s": {
+        "buy_notional": 9.27962918,
+        "causal_book_requests": 34,
+        "delay_seconds": 15.0,
+        "fee_schedule_coverage": 1.0,
+        "fill_rate_vs_causal_books": 0.4117647058823529,
+        "filled_shares": 152.309153,
+        "fills": 14,
+        "full_depth_books": 34,
+        "max_slippage": 0.01,
+        "public_fee": 0.08392999999999999,
+        "rejections": {
+          "book_not_found": 5,
+          "insufficient_visible_depth": 6,
+          "slippage_exceeds_limit": 14,
+          "tick_mismatch": 6,
+          "token_not_in_admitted_universe": 2
+        },
+        "request_coverage": 0.723404255319149,
+        "requests": 47
+      },
+      "30s": {
+        "buy_notional": 6.0855391800000005,
+        "causal_book_requests": 34,
+        "delay_seconds": 30.0,
+        "fee_schedule_coverage": 1.0,
+        "fill_rate_vs_causal_books": 0.3235294117647059,
+        "filled_shares": 127.36915300000001,
+        "fills": 11,
+        "full_depth_books": 34,
+        "max_slippage": 0.01,
+        "public_fee": 0.057749999999999996,
+        "rejections": {
+          "book_not_found": 5,
+          "insufficient_visible_depth": 5,
+          "slippage_exceeds_limit": 18,
+          "tick_mismatch": 6,
+          "token_not_in_admitted_universe": 2
+        },
+        "request_coverage": 0.723404255319149,
+        "requests": 47
+      },
+      "5s": {
+        "buy_notional": 9.27962918,
+        "causal_book_requests": 34,
+        "delay_seconds": 5.0,
+        "fee_schedule_coverage": 1.0,
+        "fill_rate_vs_causal_books": 0.4117647058823529,
+        "filled_shares": 152.309153,
+        "fills": 14,
+        "full_depth_books": 34,
+        "max_slippage": 0.01,
+        "public_fee": 0.08392999999999999,
+        "rejections": {
+          "book_not_found": 5,
+          "insufficient_visible_depth": 6,
+          "slippage_exceeds_limit": 14,
+          "tick_mismatch": 6,
+          "token_not_in_admitted_universe": 2
+        },
+        "request_coverage": 0.723404255319149,
+        "requests": 47
+      },
+      "60s": {
+        "buy_notional": 2.92939,
+        "causal_book_requests": 34,
+        "delay_seconds": 60.0,
+        "fee_schedule_coverage": 1.0,
+        "fill_rate_vs_causal_books": 0.17647058823529413,
+        "filled_shares": 79.16,
+        "fills": 6,
+        "full_depth_books": 34,
+        "max_slippage": 0.007999999999999995,
+        "public_fee": 0.02801,
+        "rejections": {
+          "book_not_found": 5,
+          "insufficient_visible_depth": 4,
+          "slippage_exceeds_limit": 24,
+          "tick_mismatch": 6,
+          "token_not_in_admitted_universe": 2
+        },
+        "request_coverage": 0.723404255319149,
+        "requests": 47
+      }
+    },
+    "evidence": {
+      "execution_gate": "/Users/ww/Project/poly_weather/data/research/target_behavior_replication_2026-11-04/continuous/target_action_confirmation_20261125T033602Z/runs/phase2_taker_execution_20261125T042841Z/EXECUTION_GATE.json",
+      "execution_summary": "/Users/ww/Project/poly_weather/data/research/target_behavior_replication_2026-11-04/continuous/target_action_confirmation_20261125T033602Z/runs/phase2_taker_execution_20261125T042841Z/EXECUTION_SUMMARY.json",
+      "independent_audit": "/Users/ww/Project/poly_weather/data/research/target_behavior_replication_2026-11-04/continuous/target_action_confirmation_20261125T033602Z/runs/phase2_taker_execution_20261125T042841Z/PHASE2_INDEPENDENT_AUDIT.json",
+      "signal_selection": "/Users/ww/Project/poly_weather/data/research/target_behavior_replication_2026-11-04/continuous/target_action_confirmation_20261125T033602Z/runs/phase2_taker_execution_20261125T042841Z/SIGNAL_SELECTION.json"
+    },
+    "execution_summary": {
+      "15": {
+        "buy_notional": 9.27962918,
+        "causal_book_requests": 34,
+        "delay_seconds": 15.0,
+        "fee_schedule_coverage": 1.0,
+        "fill_rate_vs_causal_books": 0.4117647058823529,
+        "filled_shares": 152.309153,
+        "fills": 14,
+        "full_depth_books": 34,
+        "max_slippage": 0.01,
+        "public_fee": 0.08392999999999999,
+        "rejections": {
+          "book_not_found": 5,
+          "insufficient_visible_depth": 6,
+          "slippage_exceeds_limit": 14,
+          "tick_mismatch": 6,
+          "token_not_in_admitted_universe": 2
+        },
+        "request_coverage": 0.723404255319149,
+        "requests": 47
+      },
+      "30": {
+        "buy_notional": 6.0855391800000005,
+        "causal_book_requests": 34,
+        "delay_seconds": 30.0,
+        "fee_schedule_coverage": 1.0,
+        "fill_rate_vs_causal_books": 0.3235294117647059,
+        "filled_shares": 127.36915300000001,
+        "fills": 11,
+        "full_depth_books": 34,
+        "max_slippage": 0.01,
+        "public_fee": 0.057749999999999996,
+        "rejections": {
+          "book_not_found": 5,
+          "insufficient_visible_depth": 5,
+          "slippage_exceeds_limit": 18,
+          "tick_mismatch": 6,
+          "token_not_in_admitted_universe": 2
+        },
+        "request_coverage": 0.723404255319149,
+        "requests": 47
+      },
+      "5": {
+        "buy_notional": 9.27962918,
+        "causal_book_requests": 34,
+        "delay_seconds": 5.0,
+        "fee_schedule_coverage": 1.0,
+        "fill_rate_vs_causal_books": 0.4117647058823529,
+        "filled_shares": 152.309153,
+        "fills": 14,
+        "full_depth_books": 34,
+        "max_slippage": 0.01,
+        "public_fee": 0.08392999999999999,
+        "rejections": {
+          "book_not_found": 5,
+          "insufficient_visible_depth": 6,
+          "slippage_exceeds_limit": 14,
+          "tick_mismatch": 6,
+          "token_not_in_admitted_universe": 2
+        },
+        "request_coverage": 0.723404255319149,
+        "requests": 47
+      },
+      "60": {
+        "buy_notional": 2.92939,
+        "causal_book_requests": 34,
+        "delay_seconds": 60.0,
+        "fee_schedule_coverage": 1.0,
+        "fill_rate_vs_causal_books": 0.17647058823529413,
+        "filled_shares": 79.16,
+        "fills": 6,
+        "full_depth_books": 34,
+        "max_slippage": 0.007999999999999995,
+        "public_fee": 0.02801,
+        "rejections": {
+          "book_not_found": 5,
+          "insufficient_visible_depth": 4,
+          "slippage_exceeds_limit": 24,
+          "tick_mismatch": 6,
+          "token_not_in_admitted_universe": 2
+        },
+        "request_coverage": 0.723404255319149,
+        "requests": 47
+      }
+    },
+    "gate": {
+      "book_reconciliation_coverage": 1.0,
+      "fee_schedule_coverage": 1.0,
+      "fills": 11,
+      "limit_and_shared_depth_audit": 1.0,
+      "live_account_orders_signed": 0,
+      "minimum_fills": 100,
+      "minimum_request_coverage": 0.5,
+      "orders_submitted": 0,
+      "primary_delay_seconds": 30.0,
+      "production": "NO-GO",
+      "request_coverage": 0.723404255319149,
+      "schema": "target_taker_execution_gate_v1",
+      "settlement_used": false,
+      "status": "DATA_INCOMPLETE_SAMPLE"
+    },
+    "independent_audit": {
+      "failed_checks": [],
+      "status": "PASS"
+    },
+    "live_account_orders_signed": 0,
+    "orders_submitted": 0,
+    "primary_delay_seconds": 30,
+    "production": "NO-GO",
+    "schema": "target_taker_execution_result_v1",
+    "scope_audit": {
+      "attempt1": "attempt1_scoped_replay/ (non-authoritative; unrelated-token pending gaps)",
+      "attempt2": "REPLAY_L2_FULL.py (aborted runtime optimization; no result)",
+      "authoritative_replay": "REPLAY_L2_SCOPED_FIXED.py",
+      "causal_book_coverage": 0.723404255319149,
+      "causal_books": 34,
+      "crossed_books": 0,
+      "deltas_without_book": 0,
+      "events_after_session_stop": 0,
+      "global_admission_path": "data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/final_admission_ee9d_20261125T011701Z/FINAL_ADMISSION.json",
+      "global_completeness_authority": "final admission replay",
+      "global_completeness_not_claimed_from_filtered_replay": true,
+      "global_session_admission": "PUBLIC_DATA_ADMITTED",
+      "invalid_events": 0,
+      "schema": "target_taker_execution_scope_audit_v1",
+      "scope": "14 target tokens in the admitted 952-token universe; 2 selected signals outside that universe",
+      "server_time_regressions": 0,
+      "signals": 47,
+      "target_replay_gaps": 0,
+      "target_token_ready_at_stop": 11,
+      "target_tokens_in_universe": 14
+    },
+    "selected_branch": "fresh_cheap_yes_target_taker",
+    "signal_selection": {
+      "fresh_cheap_yes_primary": 47,
+      "input_hashes": {
+        "activity": "c63f75fac2cbee74d1dc640c90e8a2f5bff64292a65beab6cedd8a54658898aa",
+        "orders": "f87386eb98d429e9c558f36a61091d31ddade9e8b67e27bc7048aa3e0a36d02e"
+      },
+      "missing_leg_orders": 0,
+      "orders": 3300,
+      "primary_conditions": 16,
+      "primary_events": 16,
+      "primary_price_max": 0.25,
+      "primary_price_min": 0.022,
+      "primary_shares": 529.065981,
+      "taker_orders_in_window": 168,
+      "taker_orders_total": 731,
+      "token_leg_conflicts": 0,
+      "unfiltered_cheap_yes": 67
+    },
+    "status": "PHASE2_COMPLETE_EXECUTION_GATE_DATA_INCOMPLETE_SAMPLE"
+  },
   "production": "NO-GO",
-  "progress_signature": "Phase 1 PASS: 47/47 inventory complete; 253/253 conversions; Stage C gate passed; independent audit PASS",
+  "progress_signature": "Phase 2 DATA_INCOMPLETE_SAMPLE: 47 signals; 34/47 causal books; 11 fills; public fee coverage 1.0; independent audit PASS",
   "same_blocker_cycles": 0,
   "schema": "target_research_state_v1",
   "scope_path": "data/research/target_behavior_replication_2026-11-04/continuous/target_action_confirmation_20261125T033602Z",
-  "status": "PHASE1_COMPLETE_BEHAVIOR_GATE_PASSED"
+  "status": "PHASE2_COMPLETE_EXECUTION_GATE_DATA_INCOMPLETE_SAMPLE"
 }

@@ -1,0 +1,22 @@
+{
+  "attempt1": "attempt1_scoped_replay/ (non-authoritative; unrelated-token pending gaps)",
+  "attempt2": "REPLAY_L2_FULL.py (aborted runtime optimization; no result)",
+  "authoritative_replay": "REPLAY_L2_SCOPED_FIXED.py",
+  "causal_book_coverage": 0.723404255319149,
+  "causal_books": 34,
+  "crossed_books": 0,
+  "deltas_without_book": 0,
+  "events_after_session_stop": 0,
+  "global_admission_path": "data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/final_admission_ee9d_20261125T011701Z/FINAL_ADMISSION.json",
+  "global_completeness_authority": "final admission replay",
+  "global_completeness_not_claimed_from_filtered_replay": true,
+  "global_session_admission": "PUBLIC_DATA_ADMITTED",
+  "invalid_events": 0,
+  "schema": "target_taker_execution_scope_audit_v1",
+  "scope": "14 target tokens in the admitted 952-token universe; 2 selected signals outside that universe",
+  "server_time_regressions": 0,
+  "signals": 47,
+  "target_replay_gaps": 0,
+  "target_token_ready_at_stop": 11,
+  "target_tokens_in_universe": 14
+}

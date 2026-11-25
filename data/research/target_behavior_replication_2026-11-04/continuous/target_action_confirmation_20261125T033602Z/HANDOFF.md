@@ -1,29 +1,26 @@
-# Handoff — Phase 1 behavior gate passed
+# Handoff — Phase 2 execution gate incomplete
 
 - Mission: `target_action_confirmation_20261125T033602Z`
-- Status: **PHASE1_COMPLETE_BEHAVIOR_GATE_PASSED**
-- Behavior run: `runs/phase1_event_lifetime_20261125T040810Z`
-- Independent audit: **PASS**, 0 failed checks
+- Status: **PHASE2_COMPLETE_EXECUTION_GATE_DATA_INCOMPLETE_SAMPLE**
+- Run: `runs/phase2_taker_execution_20261125T042841Z`
+- Independent audit: **PASS**, zero failed checks
 - Production: **NO-GO**; orders submitted/signed: **0 / 0**
 
-## Established
+## Result
 
-- 47/47 events have complete event-lifetime inventory ledgers.
-- 4,587 scoped activity rows; 253/253 conversions decoded; zero ledger errors and zero negative balances.
-- Stage C behavior gate passed with MERGE exact 92.51%, conversion bits 92.49%, amount 89.72%, action type 99.92%, post-conversion merge 100%, inventory cosine 99.795%.
+47 selected signals, 34 causal books, 11 fills at 30 seconds. Public fee
+coverage is complete, but the frozen 100-fill gate is unmet. The branch is
+underpowered, not rejected.
 
-## Still blocked
+## Boundary
 
-Exact own-order placement, cancel/replace, partial maker priority, queue position
-and private fee receipts are **DATA_BLOCKED**. No PnL has been used.
+Exact maker placement, cancel/replace, partial maker priority, queue position
+and private fee receipts remain **DATA_BLOCKED**. No settlement or PnL was
+read. The corrected target-token replay has zero target gaps; the final
+admission remains the global session-completeness authority.
 
-## Exact next experiment
+## Next experiment
 
-Run the selected target-owned taker execution gate on ee9d with decision-time
-public L2 availability, explicit latency, tick, slippage, shared-depth and fee
-rules. Keep maker results descriptive only.
-
-## Evidence
-
-`runs/phase1_event_lifetime_20261125T040810Z/PHASE1_RESULT.json` and
-`runs/phase1_event_lifetime_20261125T040810Z/PHASE1_INDEPENDENT_AUDIT.json`.
+Phase 4 economic/holdout audit on the 11 fills using official outcomes only if
+available; otherwise report `PNL_PENDING` with unresolved zero/full-payout
+bounds and no promotion.

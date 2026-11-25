@@ -1,0 +1,14 @@
+{
+  "failed_checks": [],
+  "recomputed_primary": {
+    "buy_notional": 6.0855391800000005,
+    "causal_books": 34,
+    "fee_schedule_coverage": 1.0,
+    "filled_shares": 127.36915300000001,
+    "fills": 11,
+    "public_fee": 0.057749999999999996,
+    "request_coverage": 0.723404255319149,
+    "requests": 47
+  },
+  "status": "PASS"
+}

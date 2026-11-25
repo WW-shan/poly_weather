@@ -39,3 +39,12 @@ This is a feasibility result. It establishes that the target and the admitted pu
 - Frozen Stage C: MERGE exact **92.51%**, CONVERSION bits **92.49%**, amount **89.72%**, endogenous type **99.92%**, post-conversion selected merge **100%**, inventory-path cosine **99.795%**.
 - The preregistered behavior gate passed on its single evaluation. Independent audit passed with zero failed checks.
 - This is conditional inventory behavior only. Exact own-order placement, cancel/replace, queue priority and private fees remain **DATA_BLOCKED**. Production remains **NO-GO**.
+
+## Phase 2 — selected taker execution — DATA_INCOMPLETE_SAMPLE
+
+- Fresh cheap-YES target-taker branch: **47 signals / 16 conditions**.
+- At 30 seconds: **34/47 causal full-depth books (72.34%)**, **11 fills**, 127.369153 shares, $6.085539 buy notional and $0.057750 public Weather fee.
+- Public fee schedule coverage is **100%**; 5s and 15s produce 14 fills, 60s produces 6; these delay sensitivities are descriptive only.
+- Inherited fill gate is 100; the branch returns **DATA_INCOMPLETE_SAMPLE**, not a pass.
+- Corrected target-token replay has zero target gaps, zero deltas without a book, zero invalid events, zero crossed books and zero server-time regressions. Global session completeness remains the final-admission authority.
+- Independent audit: **PASS**, zero failed checks. No settlement or PnL was read. Production remains **NO-GO**.

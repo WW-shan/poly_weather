@@ -1,12 +1,17 @@
 {
+  "aborted_attempts": 1,
   "credentials_read": false,
-  "finished_utc": null,
+  "execution_runs_with_result": 1,
+  "finished_utc": "2026-11-25T04:47:04Z",
+  "independent_audit": "PASS",
   "live_account_orders_signed": 0,
+  "non_authoritative_attempts": 1,
   "orders_submitted": 0,
   "phase": 2,
   "production": "NO-GO",
   "run_id": "phase2_taker_execution_20261125T042841Z",
   "schema": "target_research_run_status_v1",
   "started_utc": "2026-11-25T04:30:10Z",
-  "status": "RUNNING"
+  "status": "COMPLETE",
+  "verdict": "EXECUTION_GATE_DATA_INCOMPLETE_SAMPLE"
 }

@@ -80,3 +80,12 @@ Evidence: `data/research/target_behavior_replication_2026-11-04/continuous/targe
 - Boundary: conditional inventory behavior only. Exact own-order placement, cancel/replace, queue priority and private fees remain **DATA_BLOCKED**; production remains **NO-GO**.
 - Evidence: `continuous/target_action_confirmation_20261125T033602Z/runs/phase1_event_lifetime_20261125T040810Z/PHASE1_RESULT.json` and `PHASE1_INDEPENDENT_AUDIT.json`.
 
+## Target action confirmation — Phase 2 selected taker gate
+
+- Selected branch: **fresh cheap-YES target-owned taker**, 30-second primary delay.
+- **47 signals / 16 conditions**; **34/47 causal full-depth books (72.34%)**; **11 fills**; **127.369153 shares**; **$6.085539** buy notional; **$0.057750** public Weather fee.
+- Public fee-schedule coverage: **100%**. Corrected target-token replay: zero target gaps, zero deltas without a book, zero invalid events, zero crossed books, zero server-time regressions.
+- Verdict: **DATA_INCOMPLETE_SAMPLE** because the inherited minimum is 100 fills; not a pass and not a rejection.
+- Independent audit: **PASS**, zero failed checks. No settlement/PnL used. Exact maker/queue/private-fee evidence remains **DATA_BLOCKED**; production remains **NO-GO**.
+- Evidence: `continuous/target_action_confirmation_20261125T033602Z/runs/phase2_taker_execution_20261125T042841Z/PHASE2_RESULT.json`.
+

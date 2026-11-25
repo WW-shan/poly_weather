@@ -122,3 +122,10 @@ may be signed or submitted.
 - Independent audit: PASS, zero failed checks.
 - Production remains NO-GO; own order lifecycle and queue remain DATA_BLOCKED, and no live order was signed or submitted.
 
+### Phase 2 checkpoint — DATA_INCOMPLETE_SAMPLE
+
+The selected fresh-cheap YES target-taker branch was frozen before execution.
+At 30 seconds it produced 47 signals, 34 causal full-depth books, 11 fills,
+$6.085539 buy notional and $0.057750 public Weather fee. The frozen 100-fill
+gate was not met; this is `DATA_INCOMPLETE_SAMPLE`, not a pass or a rejection.
+

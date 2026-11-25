@@ -1,0 +1,65 @@
+{"lines": 500000, "finalized": 0, "pending": 188, "elapsed_seconds": 11.730674875005207}
+{"lines": 1000000, "finalized": 0, "pending": 188, "elapsed_seconds": 23.762775958006387}
+{"lines": 1500000, "finalized": 0, "pending": 188, "elapsed_seconds": 36.31848591600283}
+{"lines": 2000000, "finalized": 5, "pending": 183, "elapsed_seconds": 48.59314958300092}
+{"lines": 2500000, "finalized": 8, "pending": 180, "elapsed_seconds": 60.6616387910035}
+{"lines": 3000000, "finalized": 12, "pending": 176, "elapsed_seconds": 73.10123845800263}
+{"lines": 3500000, "finalized": 32, "pending": 156, "elapsed_seconds": 85.56137158300407}
+{"lines": 4000000, "finalized": 40, "pending": 148, "elapsed_seconds": 98.00351308300014}
+{"lines": 4500000, "finalized": 52, "pending": 136, "elapsed_seconds": 110.42483800000628}
+{"lines": 5000000, "finalized": 66, "pending": 122, "elapsed_seconds": 122.84477204100403}
+{"lines": 5500000, "finalized": 84, "pending": 104, "elapsed_seconds": 135.97094800000195}
+{"lines": 6000000, "finalized": 151, "pending": 37, "elapsed_seconds": 149.3484882910052}
+{"lines": 6500000, "finalized": 164, "pending": 24, "elapsed_seconds": 162.78368137500365}
+{"lines": 7000000, "finalized": 164, "pending": 24, "elapsed_seconds": 176.38394995800627}
+{"lines": 7500000, "finalized": 164, "pending": 24, "elapsed_seconds": 189.40980616600427}
+{"lines": 8000000, "finalized": 184, "pending": 4, "elapsed_seconds": 202.3719876660034}
+{
+  "gate": {
+    "book_reconciliation_coverage": 1.0,
+    "fee_schedule_coverage": 1.0,
+    "fills": 11,
+    "limit_and_shared_depth_audit": 1.0,
+    "live_account_orders_signed": 0,
+    "minimum_fills": 100,
+    "minimum_request_coverage": 0.5,
+    "orders_submitted": 0,
+    "primary_delay_seconds": 30.0,
+    "production": "NO-GO",
+    "request_coverage": 0.723404255319149,
+    "schema": "target_taker_execution_gate_v1",
+    "settlement_used": false,
+    "status": "DATA_INCOMPLETE_SAMPLE"
+  },
+  "primary": {
+    "buy_notional": 6.0855391800000005,
+    "causal_book_requests": 34,
+    "delay_seconds": 30.0,
+    "fee_schedule_coverage": 1.0,
+    "fill_rate_vs_causal_books": 0.3235294117647059,
+    "filled_shares": 127.36915300000001,
+    "fills": 11,
+    "full_depth_books": 34,
+    "max_slippage": 0.01,
+    "public_fee": 0.057749999999999996,
+    "rejections": {
+      "book_not_found": 5,
+      "insufficient_visible_depth": 5,
+      "slippage_exceeds_limit": 18,
+      "tick_mismatch": 6,
+      "token_not_in_admitted_universe": 2
+    },
+    "request_coverage": 0.723404255319149,
+    "requests": 47
+  },
+  "signal_events": 16,
+  "signals": 47,
+  "stream": {
+    "bad_json": 0,
+    "elapsed_seconds": 206.0685092910062,
+    "lines": 8139374,
+    "market_events": 8139362,
+    "parsed": 8139374,
+    "relevant_market_events": 516837
+  }
+}

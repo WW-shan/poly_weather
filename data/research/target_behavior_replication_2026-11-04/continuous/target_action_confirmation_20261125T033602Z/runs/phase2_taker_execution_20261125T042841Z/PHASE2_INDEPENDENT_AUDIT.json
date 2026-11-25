@@ -1,0 +1,48 @@
+{
+  "checks": {
+    "all_30_results_serialized": true,
+    "all_fill_arithmetic": true,
+    "all_snapshots_causal": true,
+    "fee_coverage_complete": true,
+    "global_admission_pass": true,
+    "no_settlement_used": true,
+    "prereg_hash_matches": true,
+    "production_no_go": true,
+    "request_coverage_gate": true,
+    "run_program_hashes_match_prereg": true,
+    "sample_gate_failed_as_expected": true,
+    "signal_set_rebuilt": true,
+    "source_hashes_match_prereg": true,
+    "summary_counts_match": true
+  },
+  "failed_checks": [],
+  "filled_arithmetic_rows": 11,
+  "recomputed_primary": {
+    "buy_notional": 6.0855391800000005,
+    "causal_books": 34,
+    "fee_schedule_coverage": 1.0,
+    "filled_shares": 127.36915300000001,
+    "fills": 11,
+    "public_fee": 0.057749999999999996,
+    "request_coverage": 0.723404255319149,
+    "requests": 47
+  },
+  "schema": "target_taker_execution_independent_audit_v1",
+  "signal_check": {
+    "all_fresh": true,
+    "all_target_taker_buy_yes_under_30": true,
+    "exact_order_set": true,
+    "rebuilt": 47,
+    "selected": 47,
+    "unique": true
+  },
+  "snapshot_rows": 188,
+  "source_hashes": {
+    "gate": "9c9b5bee8dfedd01c276c22b8f6715cfe4ffce5c88faff166f16f9a0499d23d5",
+    "results_30": "1daf60489ef6f24f6c48ebc663099a0825cc9d3c8580f2b23cc9e063d9fcd2ba",
+    "signals": "eb10bca5f7ca243fdd034753784313991fd569f193d21e917f23e94aad04028a",
+    "snapshots": "4901299c3211ace3ceee936f8cb51b0618c92d2cff3af99d2f5b372833f2b7a8",
+    "summary": "4f07a1be88616f4ef723b39291acb5e4b366fab759e12b668dc404aca315d585"
+  },
+  "status": "PASS"
+}

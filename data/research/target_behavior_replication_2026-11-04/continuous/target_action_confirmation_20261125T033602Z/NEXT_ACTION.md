@@ -1,14 +1,9 @@
 # Next action
 
-Phase 1 passed. Proceed to Phase 2: freeze and run the selected target-owned
-taker execution gate on the ee9d full-depth L2 session.
+Phase 2 is `DATA_INCOMPLETE_SAMPLE`. Proceed to Phase 4 only as an outcome-bound audit of the 11 selected-branch fills; do not tune the branch or manufacture settlement.
 
-Required boundary:
-
-1. Use only target-owned taker orders from the new ee9d evidence.
-2. Use Polygon block/receipt availability as the signal-time authority.
-3. Replay only public L2 states whose local receive and server timestamps were already available at decision time.
-4. Apply explicit detection delay, tick rounding, visible-depth sharing, adverse-slippage cap and point-in-time public fee schedule.
-5. Report maker separately as descriptive bounds only; exact own placement, cancel/replace, partial maker priority and queue remain **DATA_BLOCKED**.
-6. Do not use settlement outcomes or PnL to select a branch.
-7. Do not submit or sign an order. Production remains **NO-GO**.
+1. Read only officially verified condition outcomes where available.
+2. If none are settled, report `PNL_PENDING` and explicit zero/full-payout unresolved bounds.
+3. Report event/condition clustering, top-1/top-5 concentration and target/copy cost separation.
+4. Keep the one-use holdout verdict green only for behavior; no economics promotion is possible from an underpowered execution branch.
+5. Never submit or sign an order. Production remains **NO-GO**.
