@@ -176,6 +176,12 @@ def decode_conversion_rows(rows, txs, metas):
         if not parsed:
             continue
         meta = metas.get(row.get('eventSlug')) or {}
+        meta_market_id = str(meta.get('negRiskMarketID') or '').lower()
+        if meta_market_id and parsed['marketId'].lower() != meta_market_id:
+            # Bits are indices into one neg-risk market.  Mapping them onto a
+            # different event's ladder would silently invent inventory and
+            # labels, so leave the row undecoded and let callers fail closed.
+            continue
         labels = {int(m['idx']): m['title'] for m in meta.get('markets', [])}
         decoded.append({
             'ts': row.get('timestamp'),
@@ -273,16 +279,9 @@ def event_meta(slug):
     if not isinstance(d, list) or not d:
         return None
     e = d[0]
-    out = {
-        'slug': slug,
-        'title': e.get('title'),
-        'negRiskMarketID': (e.get('negRiskMarketID') or '').lower(),
-        'endDate': e.get('endDate'),
-        'markets': [{'idx': i, 'title': m.get('groupItemTitle'),
-                     'conditionId': (m.get('conditionId') or '').lower()}
-                    for i, m in enumerate(e.get('markets') or [])],
-    }
-    json.dump(out, open(p, 'w'), ensure_ascii=False)
+    out = _normalise_event_metadata(slug, e)
+    with open(p, 'w', encoding='utf-8') as handle:
+        json.dump(out, handle, ensure_ascii=False)
     return out
 
 
@@ -374,6 +373,32 @@ def popcount(x):
     return bin(x).count('1')
 
 
+def load_selected_conversion_rows(activity_paths=None, from_ts=None, to_ts=None,
+                                  limit=None):
+    """Load and filter CONVERSION rows from explicit activity paths or defaults."""
+    if activity_paths is None:
+        paths = sorted(set(
+            glob.glob('data/activity_*.json')
+            + glob.glob('data/win_*.json')
+            + glob.glob('data/tr_*.json')
+            + glob.glob('data/trades_probe.json')
+            + glob.glob('data/activity_windows/*.jsonl')
+        ))
+    else:
+        paths = []
+        for raw in activity_paths:
+            matches = sorted(glob.glob(str(raw)))
+            if not matches and os.path.isfile(str(raw)):
+                matches = [str(raw)]
+            paths.extend(matches)
+        paths = sorted(set(paths))
+    rows = load_conversion_rows(paths)
+    rows = filter_rows_by_ts(rows, from_ts, to_ts)
+    if limit is not None:
+        rows = rows[:int(limit)]
+    return rows
+
+
 def filter_rows_by_ts(rows, from_ts=None, to_ts=None):
     out = []
     for row in rows:
@@ -396,6 +421,8 @@ def main():
                     help='decode only the first N conversion rows (smoke tests)')
     ap.add_argument('--from-ts', type=float, default=None)
     ap.add_argument('--to-ts', type=float, default=None)
+    ap.add_argument('--activity', action='append', default=None,
+                    help='activity JSON/JSONL path or glob; repeatable')
     ap.add_argument('--rpc', default=None)
     ap.add_argument('--no-proxy', action='store_true')
     ap.add_argument('--raw-output', default=None,
@@ -407,17 +434,12 @@ def main():
     ap.add_argument('--retries', type=int, default=3)
     a = ap.parse_args()
 
-    paths = sorted(set(
-        glob.glob('data/activity_*.json')
-        + glob.glob('data/win_*.json')
-        + glob.glob('data/tr_*.json')
-        + glob.glob('data/trades_probe.json')
-        + glob.glob('data/activity_windows/*.jsonl')
-    ))
-    rows = load_conversion_rows(paths)
-    rows = filter_rows_by_ts(rows, a.from_ts, a.to_ts)
-    if a.limit is not None:
-        rows = rows[:a.limit]
+    rows = load_selected_conversion_rows(
+        activity_paths=a.activity,
+        from_ts=a.from_ts,
+        to_ts=a.to_ts,
+        limit=a.limit,
+    )
     if not rows:
         raise SystemExit('no CONVERSION rows selected')
     slugs = sorted({r['eventSlug'] for r in rows if r.get('eventSlug')})

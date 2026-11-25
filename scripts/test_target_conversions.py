@@ -56,6 +56,29 @@ def test_parse_conversion_input_rejects_missing_selector():
     assert tc.parse_conversion_input(tx) is None
 
 
+def test_decode_conversion_rows_rejects_event_market_id_mismatch():
+    market_id = bytes.fromhex('11' * 32)
+    payload = abi_encode(
+        ['bytes32', 'uint256', 'uint256'],
+        [market_id, 0b101, 5_000_000],
+    )
+    tx_hash = '0x' + 'ab' * 32
+    tx = {
+        'hash': tx_hash,
+        'to': '0xadA2005600dec949baf300f4c6120000bdb6eaaB',
+        'input': '0xc64748c4' + payload.hex(),
+    }
+    rows = [{'transactionHash': tx_hash, 'eventSlug': 'event-a',
+             'timestamp': 1, 'usdcSize': 5.0}]
+    metas = {'event-a': {
+        'negRiskMarketID': '0x' + '99' * 32,
+        'markets': [{'idx': 0, 'title': 'low', 'conditionId': '0xa'},
+                    {'idx': 1, 'title': 'mid', 'conditionId': '0xb'},
+                    {'idx': 2, 'title': 'high', 'conditionId': '0xc'}],
+    }}
+    assert tc.decode_conversion_rows(rows, {tx_hash: tx}, metas) == []
+
+
 def test_load_event_metadata_accepts_members_and_event_list(tmp_path):
     members = tmp_path / 'members.json'
     members.write_text(json.dumps({
@@ -124,3 +147,37 @@ def test_filter_rows_by_ts_is_exclusive_at_end():
     rows = [{'timestamp': 1}, {'timestamp': 2}, {'timestamp': 3}]
     out = tc.filter_rows_by_ts(rows, from_ts=1, to_ts=3)
     assert [row['timestamp'] for row in out] == [1, 2]
+
+
+def test_event_meta_uses_explicit_group_item_threshold(tmp_path, monkeypatch):
+    monkeypatch.setattr(tc, 'CACHE', str(tmp_path))
+    event = {
+        'slug': 'event-threshold',
+        'title': 'Threshold event',
+        'negRiskMarketID': '0x' + '77' * 32,
+        'endDate': '2026-10-27T12:00:00Z',
+        'markets': [
+            {'groupItemThreshold': '2', 'groupItemTitle': 'high',
+             'conditionId': '0x' + '22' * 32},
+            {'groupItemThreshold': '0', 'groupItemTitle': 'low',
+             'conditionId': '0x' + '11' * 32},
+        ],
+    }
+    monkeypatch.setattr(tc, 'curl_json', lambda url: [event])
+    out = tc.event_meta('event-threshold')
+    assert [m['idx'] for m in out['markets']] == [0, 2]
+    assert [m['title'] for m in out['markets']] == ['low', 'high']
+    cached = json.loads((tmp_path / 'event-threshold.json').read_text())
+    assert cached == out
+
+
+def test_load_selected_conversion_rows_uses_explicit_activity_paths_and_bounds(tmp_path):
+    activity = tmp_path / 'window.jsonl'
+    activity.write_text('\n'.join(json.dumps(row) for row in [
+        {'timestamp': 1, 'type': 'CONVERSION', 'transactionHash': '0xa', 'eventSlug': 'e1'},
+        {'timestamp': 2, 'type': 'CONVERSION', 'transactionHash': '0xb', 'eventSlug': 'e1'},
+        {'timestamp': 3, 'type': 'CONVERSION', 'transactionHash': '0xc', 'eventSlug': 'e2'},
+    ]) + '\n')
+    out = tc.load_selected_conversion_rows(
+        activity_paths=[activity], from_ts=1, to_ts=3)
+    assert [row['transactionHash'] for row in out] == ['0xa', '0xb']

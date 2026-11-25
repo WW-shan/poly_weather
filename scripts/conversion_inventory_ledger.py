@@ -40,6 +40,27 @@ def _lower(value: Any) -> str:
     return str(value or '').lower()
 
 
+def _chain_int(value: Any) -> int:
+    try:
+        return int(value)
+    except (TypeError, ValueError, OverflowError):
+        return 10**18
+
+
+def _row_order_key(row: dict[str, Any]) -> tuple:
+    """Order API rows by timestamp, then public-chain position when supplied."""
+    return (
+        _f(row.get('timestamp')),
+        _chain_int(row.get('_chainBlockNumber')),
+        _chain_int(row.get('_chainTransactionIndex')),
+        _lower(row.get('transactionHash')),
+        str(row.get('type') or '').upper(),
+        _lower(row.get('conditionId')),
+        str(row.get('asset') or ''),
+        str(row.get('side') or ''),
+    )
+
+
 def _row_key(row: dict[str, Any]) -> tuple:
     return (
         row.get('timestamp'), row.get('type'), _lower(row.get('transactionHash')),
@@ -74,11 +95,7 @@ def load_activity(paths: Iterable[str | Path]) -> list[dict[str, Any]]:
             rows.setdefault(_row_key(row), row)
         if path.endswith('.jsonl'):
             handle.close()
-    return sorted(rows.values(), key=lambda row: (
-        _f(row.get('timestamp')), _lower(row.get('transactionHash')),
-        str(row.get('type') or ''), _lower(row.get('conditionId')),
-        str(row.get('asset') or ''), str(row.get('side') or ''),
-    ))
+    return sorted(rows.values(), key=_row_order_key)
 
 
 def load_decoded_conversions(path: str | Path) -> dict[str, dict[str, Any]]:
@@ -190,12 +207,20 @@ def apply_conversion(state: InventoryState, row: dict[str, Any], *,
         bits = sorted({int(bit) for bit in bits})
     except (TypeError, ValueError):
         raise InventoryError('conversion bits are not integers')
-    if bits[0] < 0 or bits[-1] >= len(markets):
-        raise InventoryError(f'conversion bit outside event ladder: {bits} / {len(markets)}')
+    try:
+        conditions = {int(m['idx']): _lower(m.get('conditionId')) for m in markets}
+    except (KeyError, TypeError, ValueError):
+        raise InventoryError('conversion market metadata lacks integer idx')
+    if len(conditions) != len(markets):
+        raise InventoryError('conversion market metadata has duplicate idx values')
+    missing_bits = [bit for bit in bits if bit not in conditions]
+    if missing_bits:
+        raise InventoryError(
+            f'conversion bit outside event ladder: {missing_bits} / '
+            f'{sorted(conditions)}')
     amount = _f(row.get('amount'))
     if amount <= 0:
         raise InventoryError('conversion amount must be positive')
-    conditions = {int(m['idx']): _lower(m.get('conditionId')) for m in markets}
     if any(not conditions.get(bit) for bit in bits):
         raise InventoryError('conversion bit lacks a conditionId mapping')
     for bit in bits:
@@ -289,9 +314,7 @@ def build_event_ledger(activity_rows: list[dict[str, Any]],
         market_id = _lower(meta.get('negRiskMarketID'))
         state = InventoryState(markets=markets, market_id=market_id)
         event_errors: list[dict[str, Any]] = []
-        for row in sorted(rows, key=lambda r: (
-                _f(r.get('timestamp')), _lower(r.get('transactionHash')),
-                str(r.get('type') or ''))):
+        for row in sorted(rows, key=_row_order_key):
             conversion = None
             if str(row.get('type') or '').upper() == 'CONVERSION':
                 conversion = conversions.get(_lower(row.get('transactionHash')))

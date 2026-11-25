@@ -123,3 +123,59 @@ def test_deduplicate_activity_rows_keeps_one_identical_row(tmp_path):
     out = cl.load_activity([p])
     assert len(out) == 2
     assert [r['transactionHash'] for r in out] == ['0xa', '0xb']
+
+
+def test_conversion_accepts_non_contiguous_explicit_market_indices():
+    markets = [
+        {'idx': 2, 'conditionId': '0x' + '22' * 32, 'title': 'high'},
+        {'idx': 0, 'conditionId': '0x' + '00' * 32, 'title': 'low'},
+    ]
+    state = cl.InventoryState(markets=markets)
+    state.no[markets[0]['conditionId']] = 5
+    state.no[markets[1]['conditionId']] = 5
+    cl.apply_conversion(state, {
+        'timestamp': 10,
+        'event': 'event-a',
+        'tx': '0x' + 'aa' * 32,
+        'marketId': '0x' + 'ff' * 32,
+        'bits': [0, 2],
+        'amount': 5,
+    }, event='event-a', market_id='0x' + 'ff' * 32)
+    assert state.no[markets[0]['conditionId']] == 0
+    assert state.no[markets[1]['conditionId']] == 0
+
+
+def test_event_ledger_orders_same_second_actions_by_chain_position():
+    condition = '0x' + '11' * 32
+    markets = [{'idx': 0, 'conditionId': condition, 'title': 'only'}]
+    metadata = {
+        'event-a': {
+            'slug': 'event-a',
+            'negRiskMarketID': '0x' + '22' * 32,
+            'markets': markets,
+        },
+    }
+    common = {
+        'proxyWallet': '0x' + 'aa' * 20,
+        'timestamp': 100,
+        'conditionId': condition,
+        'eventSlug': 'event-a',
+    }
+    rows = [
+        {**common, 'type': 'MERGE', 'size': 5, 'usdcSize': 5,
+         'transactionHash': '0x' + '00' * 32,
+         '_chainBlockNumber': 30, '_chainTransactionIndex': 2},
+        {**common, 'type': 'TRADE', 'side': 'BUY', 'outcome': 'Yes',
+         'size': 5, 'usdcSize': 2, 'transactionHash': '0x' + 'ff' * 32,
+         '_chainBlockNumber': 10, '_chainTransactionIndex': 0},
+        {**common, 'type': 'TRADE', 'side': 'BUY', 'outcome': 'No',
+         'size': 5, 'usdcSize': 3, 'transactionHash': '0x' + 'ee' * 32,
+         '_chainBlockNumber': 20, '_chainTransactionIndex': 0},
+    ]
+
+    result = cl.build_event_ledger(rows, {}, metadata)
+
+    assert result['errors'] == []
+    assert result['events'][0]['inventoryComplete'] is True
+    assert result['events'][0]['mergeCash'] == 5
+    assert result['events'][0]['balances'] == {'yes': {}, 'no': {}}
