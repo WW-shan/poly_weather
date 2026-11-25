@@ -113,6 +113,22 @@ def test_poll_trades_retries_transient_null_page(monkeypatch):
     assert len(fh.getvalue().splitlines()) == 1
 
 
+def test_poll_trades_does_not_raise_after_persistent_transient_null(monkeypatch):
+    """A failed supplemental poll is retried and skipped; the next poll resumes."""
+    calls = []
+
+    def fake_fetch(url, *args, **kwargs):
+        calls.append(url)
+        return None
+
+    monkeypatch.setattr(recorder, 'fetch', fake_fetch)
+    fh = io.StringIO()
+    uni = [dict(conditionId='C1', bucket='b', yes='A1', no='A2')]
+    assert recorder.poll_trades(uni, fh, {}, max_pages=1) == 0
+    assert len(calls) >= 2
+    assert fh.getvalue() == ''
+
+
 def test_poll_extra_trades_uses_v2_condition_envelope(monkeypatch):
     now = int(time.time())
     urls = []

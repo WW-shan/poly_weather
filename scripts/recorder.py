@@ -1149,9 +1149,18 @@ def poll_extra_trades(extra, fh, state, limit=500, window=86400, budget=None,
             if cursor is not None:
                 params['cursor'] = cursor
             query = urllib.parse.urlencode(params)
-            page_rows, next_cursor, has_more = _fetch_v2_trade_page(
-                f"{DATA}/v2/trades?{query}",
-                timeout=max(1, min(30, left)))
+            try:
+                page_rows, next_cursor, has_more = _fetch_v2_trade_page(
+                    f"{DATA}/v2/trades?{query}",
+                    timeout=max(1, min(30, left)))
+            except ValueError as exc:
+                if 'returned NoneType, not an object' not in str(exc):
+                    raise
+                # The global per-market feed is supplemental; a null response
+                # after the bounded retry is an availability event, not a
+                # reason to abort the main recorder loop.  The next visit
+                # retries the same condition from its beginning.
+                break
             page_count += 1
             ingest_ts = int(time.time())
             for raw in page_rows:
@@ -1213,9 +1222,16 @@ def poll_trades(uni, fh, state, max_pages=2, window=1800, extra=None,
         params = {'limit': 500, 'takerOnly': 'false'}
         if cursor is not None:
             params['cursor'] = cursor
-        page_rows, cursor, has_more = _fetch_v2_trade_page(
-            f"{DATA}/v2/trades?{urllib.parse.urlencode(params)}",
-            timeout=max(1, min(30, left)))
+        try:
+            page_rows, cursor, has_more = _fetch_v2_trade_page(
+                f"{DATA}/v2/trades?{urllib.parse.urlencode(params)}",
+                timeout=max(1, min(30, left)))
+        except ValueError as exc:
+            if 'returned NoneType, not an object' not in str(exc):
+                raise
+            # A null supplemental page is retried on the next poll.  Do not
+            # advance the cursor or emit a synthetic trade row.
+            break
         if not page_rows:
             break
         ingest_ts = int(time.time())
