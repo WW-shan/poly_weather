@@ -219,7 +219,7 @@
     "session_complete": true,
     "session_id": "8babb8b60b6d4846a538432fe68a80a8"
   },
-  "cycle": 39,
+  "cycle": 40,
   "d45_replay": {
     "bad_json": 0,
     "coverage_complete": true,
@@ -330,7 +330,9 @@
   ],
   "final_admission_run": {
     "admission": "PENDING",
-    "depth": "RUNNING",
+    "depth": "RERUNNING_AFTER_INVALID_BOUND",
+    "depth_invalid_reason": "min_received_ts dropped startup-spooled book events",
+    "depth_rerun_command": "data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/final_admission_ee9d_20261125T011701Z/DEPTH_RERUN_COMMAND.txt",
     "path": "data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/final_admission_ee9d_20261125T011701Z",
     "per_fill": "PENDING",
     "replay": "PASS",
@@ -477,7 +479,7 @@
   "historical_manifest_restriction": "9d71 and other pre-recovery sessions cannot be treated as currently reproducible clean evidence because their manifests/tapes were deleted. Preserve their audit summaries, but require ee9d or a later session for the exact clean gate.",
   "incumbent": "ee9dd64dfeaa4d1ebbfafad8cf64bdf2 (natural stop; session_complete=true; session_clean=true; 952/952; 0 gaps/reconnects/errors/server-time/stale)",
   "known_external_limitation": "Mid-session CLOB transport disconnects occur; a segment with any gap/reconnect is rejected. Local collector does not fabricate continuity across the gap.",
-  "last_checkpoint_utc": "2026-11-25T01:43:32Z",
+  "last_checkpoint_utc": "2026-11-25T01:59:09Z",
   "latest_l2_event_selection": {
     "health": "fresh",
     "implementation": "max st_mtime_ns",
@@ -606,7 +608,7 @@
     "tape_deleted_after_verification": true
   },
   "production": "NO-GO",
-  "progress_signature": "ee9d-clean-stop+full-replay-pass+depth-running",
+  "progress_signature": "ee9d-replay-pass+depth-invalid-bound+corrected-depth-running",
   "rejected_recent_sessions": [
     {
       "evidence": "data/research/cleanroom_20261124_final_live_da43/REJECTED_L2_677A_TIME_REGRESSION_20261124.json",

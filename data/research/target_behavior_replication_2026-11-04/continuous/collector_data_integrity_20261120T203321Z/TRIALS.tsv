@@ -28,3 +28,5 @@ T-C16	H-C13	final trade coverage on exact 476-condition L2 snapshot	COMPLETE	PAS
 T-C17	H-C11R	manifest-bound full-session replay of ee9d	RUNNING	STARTED: command and hashes retained in final_admission_ee9d_20261125T011701Z
 T-C18	H-C7	full-session scoped depth build for ee9d	RUNNING	STARTED: bounds equal verified start/stop; command and hashes retained in final_admission_ee9d_20261125T011701Z
 T-C17	H-C11R	manifest-bound full-session replay of ee9d	COMPLETE	PASS: 952/952 seen/ready; coverage_complete=true; 1 verified/complete/clean session; 0 bad JSON/invalid/crossed/pending/drop/server-time/stale/superseded/events-after-stop; reconciled 5; 8,149,502 messages; 1406.34s; max RSS 177,733,632 bytes
+T-C19	H-C7	full-session depth build with min_received_ts bound	INVALIDATED	NO VERDICT: 2,741,416 pre-book deltas dropped, 2,295,292 pending cap hits, 348 ready tokens missing; same-response rows were present but replay provenance invalid
+T-C20	H-C7	full-session depth rerun retaining startup spool	RUNNING	STARTED: no min_received_ts; books and max-received bounds only

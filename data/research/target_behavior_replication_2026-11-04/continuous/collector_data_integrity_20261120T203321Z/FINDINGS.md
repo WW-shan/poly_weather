@@ -507,3 +507,21 @@ session `session_complete=false`.
 - Runtime 1,406.34s; maximum RSS 177,733,632 bytes; zero swaps.
 - Evidence: `data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/final_admission_ee9d_20261125T011701Z/REPLAY.json` with command, stdout, timing and SHA-256 files.
 - The depth build is still running; no final admission claim yet.
+
+## Depth bound failure and correction — 2026-11-25T01:59:09Z
+
+- The first full-depth build exited 0 and produced 17,603/17,603 available
+  in-scope same-response depth rows, but its replay block was **INVALID**:
+  2,741,416 pre-book deltas were dropped, 2,295,292 pending-cap hits occurred,
+  348 ready tokens were missing, the stop boundary disagreed, and the session
+  was neither complete nor clean.
+- Root cause: the builder was passed `--min-received-ts` equal to the start
+  boundary. The recorder spools startup book events whose `received_ts`
+  precedes the boundary; excluding them removed initial books and forced later
+  deltas into a bounded pre-book queue.
+- The failed output is preserved as `INVALID_MIN_RECEIVED_DEPTH.*` with a
+  compact `DEPTH_INVALID.json`. It is not admitted and has not been edited into
+  a pass.
+- Corrected rerun retains the startup spool and uses only book-window and
+  `max_received_ts` bounds. The independent full-session replay without the bad
+  bound remains clean.
