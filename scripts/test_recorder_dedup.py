@@ -95,6 +95,24 @@ def test_poll_trades_uses_v2_cursor_envelope(monkeypatch):
     assert 'cursor=cursor-2' in urls[1], urls[1]
 
 
+def test_poll_trades_retries_transient_null_page(monkeypatch):
+    """A transient null fetch must be retried, not surfaced as a trade error."""
+    now = int(time.time())
+    pages = [None, _v2_page([_v2_row(now, '0xW1')])]
+    calls = []
+
+    def fake_fetch(url, *args, **kwargs):
+        calls.append(url)
+        return pages.pop(0)
+
+    monkeypatch.setattr(recorder, 'fetch', fake_fetch)
+    fh = io.StringIO()
+    uni = [dict(conditionId='C1', bucket='b', yes='A1', no='A2')]
+    assert recorder.poll_trades(uni, fh, {}, max_pages=1) == 1
+    assert len(calls) == 2
+    assert len(fh.getvalue().splitlines()) == 1
+
+
 def test_poll_extra_trades_uses_v2_condition_envelope(monkeypatch):
     now = int(time.time())
     urls = []

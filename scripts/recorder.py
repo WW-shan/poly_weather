@@ -1065,6 +1065,27 @@ def _v2_trade_page(payload):
     return rows, (next_cursor if has_more else None), has_more
 
 
+def _fetch_v2_trade_page(url, *, timeout):
+    """Fetch one v2 page, retrying one transient malformed/empty response.
+
+    ``pmlib.fetch`` deliberately returns ``None`` after exhausting its own
+    transport attempts.  The recorder calls it with a short budget, so a
+    single transient null response previously escaped as ``trade err`` and
+    made an otherwise healthy tape look degraded.  Keep the envelope strict,
+    but give a page one bounded second attempt before surfacing failure.
+    """
+    last_error = None
+    for attempt in range(2):
+        payload = fetch(url, force=True, timeout=timeout, tries=1)
+        try:
+            return _v2_trade_page(payload)
+        except ValueError as exc:
+            last_error = exc
+            if attempt == 0:
+                time.sleep(0.2)
+    raise last_error
+
+
 def seed_seen(path, window, now=None, include_cond=True):
     """Rebuild the in-memory dedup set after a recorder restart.
 
@@ -1128,10 +1149,9 @@ def poll_extra_trades(extra, fh, state, limit=500, window=86400, budget=None,
             if cursor is not None:
                 params['cursor'] = cursor
             query = urllib.parse.urlencode(params)
-            d = fetch(f"{DATA}/v2/trades?{query}",
-                      force=True, timeout=max(1, min(30, left)),
-                      tries=1 if budget is not None else 3)
-            page_rows, next_cursor, has_more = _v2_trade_page(d)
+            page_rows, next_cursor, has_more = _fetch_v2_trade_page(
+                f"{DATA}/v2/trades?{query}",
+                timeout=max(1, min(30, left)))
             page_count += 1
             ingest_ts = int(time.time())
             for raw in page_rows:
@@ -1193,11 +1213,9 @@ def poll_trades(uni, fh, state, max_pages=2, window=1800, extra=None,
         params = {'limit': 500, 'takerOnly': 'false'}
         if cursor is not None:
             params['cursor'] = cursor
-        d = fetch(f"{DATA}/v2/trades?{urllib.parse.urlencode(params)}",
-                  force=True,
-                  timeout=max(1, min(30, left)),
-                  tries=1 if budget is not None else 3)
-        page_rows, cursor, has_more = _v2_trade_page(d)
+        page_rows, cursor, has_more = _fetch_v2_trade_page(
+            f"{DATA}/v2/trades?{urllib.parse.urlencode(params)}",
+            timeout=max(1, min(30, left)))
         if not page_rows:
             break
         ingest_ts = int(time.time())
