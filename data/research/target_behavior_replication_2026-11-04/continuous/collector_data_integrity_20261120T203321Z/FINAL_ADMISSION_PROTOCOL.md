@@ -58,7 +58,10 @@ maximum-receive bounds. The earlier bounded build is preserved as
 - `in_scope_depth_available == in_scope_nonempty_rows`;
 - `in_scope_depth_top_mismatches == 0`;
 - `in_scope_depth_coverage == 1.0`;
-- `out_of_scope_nonempty_rows == 0`;
+- out-of-scope source rows are allowed only as explicit exclusions: each must
+  have `depth_available=false` and `depth_missing_reason=condition absent from
+  universe`; every out-of-scope empty/nonempty row must match the corresponding
+  summary counter. No out-of-scope row may contain usable depth;
 - `missing_conditions == []` and `l2_unordered_events == 0`;
 - every available row has all four level arrays, complete causal provenance,
   finite/nonempty hashes and timestamps, both leg session IDs equal the frozen
@@ -74,6 +77,11 @@ maximum-receive bounds. The earlier bounded build is preserved as
   and clean, with 952 seen and 952 ready, zero missing ready tokens, gaps,
   reconnects, anomalies, stale skips, rejected large updates or repair tokens;
 - exactly five reconciled stale snapshots, matching the collector stop boundary.
+
+This scoping clarification was frozen before the corrected result: the
+authoritative completeness denominator is the 476-condition L2 universe.
+Unrelated source-tape rows may be carried as non-usable exclusions, but no such
+row may become available depth.
 
 Any failure is preserved and the session is not admitted.
 

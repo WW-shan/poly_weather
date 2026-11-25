@@ -1,0 +1,38 @@
+{
+  "depth_bytes": 112187131,
+  "depth_sha256": "65b188ba81cf70633cc9b10bbb0e83d188b2cd15c09631e9aec3506c91787b7f",
+  "failed_checks": [
+    "clean_complete_verified_one",
+    "coverage_complete",
+    "deltas_without_book_zero",
+    "incomplete_invalid_zero",
+    "last_boundary_no_disagreement",
+    "last_counts_952",
+    "last_missing_ready_zero",
+    "last_replay_gap_zero",
+    "last_session_clean",
+    "last_session_complete",
+    "manifest_errors_empty",
+    "min_received_ts_absent",
+    "pending_cap_hits_zero",
+    "pending_dropped_changes_zero",
+    "pending_dropped_zero",
+    "ready_tokens_952",
+    "stop_boundary_disagreements_zero"
+  ],
+  "row_counts": {
+    "available_rows": 17603,
+    "empty_rows": 11954,
+    "in_scope_empty_rows": 11639,
+    "in_scope_nonempty_rows": 17603,
+    "in_scope_rows": 29242,
+    "missing_rows": 0,
+    "out_of_scope_disallowed": 0,
+    "out_of_scope_empty_rows": 315,
+    "out_of_scope_nonempty_rows": 1342,
+    "parse_errors": 0,
+    "rows": 30899,
+    "top_mismatches": 0
+  },
+  "status": "FAIL"
+}
