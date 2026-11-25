@@ -57,6 +57,36 @@ def test_depth_tape_attaches_full_levels_to_matching_rest_row(tmp_path):
     assert summary['depth_available'] == 1
 
 
+def test_depth_tape_rebuilds_replay_summary_only_once(tmp_path, monkeypatch):
+    universe = tmp_path / 'universe.jsonl'
+    _universe(universe)
+    books = tmp_path / 'books.jsonl'
+    books.write_text(json.dumps({
+        'cond': 'c', 'ts': 100, 'slug': 's', 'tick': 0.01,
+        'yes_bid': 0.40, 'yes_ask': 0.45,
+        'no_bid': 0.55, 'no_ask': 0.60,
+    }) + '\n')
+    l2 = tmp_path / 'events_20260101.jsonl'
+    l2.write_text(json.dumps({
+        'boundary': 'start', 'session_id': 's1', 'received_ts': 90.0,
+    }) + '\n' + json.dumps(_book('Y')) + '\n' + json.dumps(_book(
+        'N', bid='0.55', ask='0.60', bid2='0.50', ask2='0.65')) + '\n')
+    calls = 0
+    original = tape.L2Replay.summary
+
+    def counted_summary(self):
+        nonlocal calls
+        calls += 1
+        return original(self)
+
+    monkeypatch.setattr(tape.L2Replay, 'summary', counted_summary)
+    tape.build_depth_tape(
+        books=books, empty_books=None, universe=universe,
+        l2_events=[l2], out=tmp_path / 'books_depth.jsonl')
+
+    assert calls == 1
+
+
 def test_depth_tape_rejects_full_l2_without_server_book_hash(tmp_path):
     universe = tmp_path / 'universe.jsonl'
     _universe(universe)

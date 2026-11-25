@@ -725,8 +725,12 @@ def build_depth_tape(*, books: str | Path, empty_books: str | Path | None,
             if applied and event_type in {'book', 'book_empty'}:
                 for token in _event_tokens(envelope):
                     source_errors.pop(token, None)
+            # summary() walks every token/session to build the public report.
+            # Calling it per event turns depth construction into
+            # O(events * tokens); the counter itself is already maintained by
+            # the replay engine.
             dropped_now = int(
-                replay.summary().get('pending_deltas_dropped_changes', 0))
+                replay._counts.get('pending_deltas_dropped_changes', 0))
             if dropped_now > pending_drop_seen:
                 # A compact token-level feed can drop pre-book deltas before a
                 # snapshot arrives.  Those dropped rows are not recoverable
