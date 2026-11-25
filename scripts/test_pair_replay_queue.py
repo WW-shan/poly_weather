@@ -808,6 +808,62 @@ def test_fee_history_turns_explicit_disabled_schedule_into_zero(tmp_path):
     assert schedule['exponent'] == 0
 
 
+def test_main_passes_fee_schedule_history_to_simulate(tmp_path, monkeypatch):
+    hist = tmp_path / 'universe_hist.jsonl'
+    hist.write_text(json.dumps({
+        'ts': 100,
+        'rows': [{
+            'conditionId': '0xabc', 'yes': 'Y', 'no': 'N',
+            'tick': 0.01, 'feesEnabled': True,
+            'feeSchedule': {'rate': 0.01, 'exponent': 1,
+                            'takerOnly': True, 'rebateRate': 0.25},
+        }],
+    }) + '\n')
+    seen = {}
+    summary = {
+        'fills': 0, 'buy_cost': 0.0, 'buy_sh': 0.0, 'no_usd': 0.0,
+        'merged': 0.0, 'merge_pnl': 0.0, 'settle_pnl': 0.0,
+        'realized_total': 0.0, 'realized_roi': 0.0, 'closed_cost': 0.0,
+        'unresolved_cost': 0.0, 'mark_pnl': 0.0, 'total': 0.0,
+        'residual_sh': 0.0, 'residual_cost': 0.0, 'max_inv': 0.0,
+        'max_event_inv': 0.0, 'event_count': 0, 'cash': 0.0,
+        'min_cash': 0.0, 'positions': 0, 'event_pnl': {},
+        'resid_yes_sh': 0.0, 'resid_yes_cost': 0.0,
+        'resid_no_sh': 0.0, 'resid_no_cost': 0.0,
+        'settlement_coverage': 1.0, 'mark_yes_pnl': 0.0,
+        'mark_no_pnl': 0.0, 'settle_yes_pnl': 0.0,
+        'settle_no_pnl': 0.0, 'pc_med': 0.0, 'pc_bins': {},
+        'fill_log': [], 'settled': [],
+    }
+
+    def fake_simulate(*args, **kwargs):
+        seen.update(kwargs)
+        return dict(summary)
+
+    monkeypatch.setattr(pr, 'load_meta', lambda *a, **k: (
+        {'0xabc': ('Y', 'N')}, {}, {}, {'0xabc': 2000}, {'0xabc'}))
+    monkeypatch.setattr(pr, 'load_vol_history', lambda *a, **k: {})
+    monkeypatch.setattr(pr, 'load_tick_history', lambda *a, **k: {})
+    monkeypatch.setattr(pr, 'load_books', lambda *a, **k: [
+        {'ts': 1001, 'cond': '0xabc'}])
+    monkeypatch.setattr(pr, 'load_prints', lambda *a, **k: [
+        {'ts': 1001, 'cond': '0xabc'}])
+    monkeypatch.setattr(pr.fm, 'asset_map', lambda *a, **k: {})
+    monkeypatch.setattr(pr, 'simulate', fake_simulate)
+    monkeypatch.setattr(sys, 'argv', [
+        'pair_shadow_replay.py',
+        '--start', '1970-01-01T00:16:40Z',
+        '--end', '1970-01-01T00:33:20Z',
+        '--universe-hist-file', str(hist),
+        '--books-file', str(tmp_path / 'books.jsonl'),
+        '--gt-file', str(tmp_path / 'gt.jsonl'),
+    ])
+
+    pr.main()
+
+    assert seen['fee_hist']['0xabc'][0][1]['rate'] == 0.01
+
+
 def test_print_sweep_preserves_same_wallet_total(monkeypatch):
     cond, yes, no = 'c', 'Y', 'N'
 

@@ -1,0 +1,10 @@
+allow-file: 476 conditions, matched universe 476
+window 2026-11-24T22:16:00Z .. 2026-11-25T01:16:00Z: 29,557 books, 4,691 prints, 476 highest conds
+
+h8s5_ym1_i1: fills=32 buy=$406 sh=524 NO$=98.2% merged=67 merge/buy=12.8% pc=0.9800
+  REALIZED merge=$2 settle=$0 total=$2 roi=+2.66% closed=$65 closed_cov=16.1% unresolved=$340
+  mark=$-10 mark_total=$-9 mark_per_buy=-2.58% resid=390sh/$340 maxinv=$371 maxevent=$73 events=14 cash=$7,161 mincash=$7,130 pos=17
+  event_net=$2 top1%=1 max=$1 min=$0 neg=0/5
+  residual YES=0sh/$0 NO=390sh/$340; coverage=100.0% mark YES=$0 NO=$-10; settle YES=$0 NO=$0
+  wrote data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/final_admission_ee9d_20261125T011701Z/PAIR_FILL_PREFLIGHT.json
+  pc bins: .95-.98:n=1,sh=20,lock=$1 .98-1:n=6,sh=47,lock=$1

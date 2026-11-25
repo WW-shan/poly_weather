@@ -525,3 +525,18 @@ session `session_complete=false`.
 - Corrected rerun retains the startup spool and uses only book-window and
   `max_received_ts` bounds. The independent full-session replay without the bad
   bound remains clean.
+
+## Per-fill fee provenance fix — 2026-11-25T02:18:58Z
+
+- The first per-fill preflight retained 32 maker fills with 32/32 full-L2 depth
+  provenance, but the fee gate rejected fill 0 because `fee_schedule` was null.
+- Root cause: `pair_shadow_replay.main` never loaded the point-in-time fee
+  history from `universe_hist.jsonl` and never passed `fee_hist` to `simulate`,
+  even though the simulator and combined replay already supported it.
+- TDD regression test requires main to pass the causal schedule map. The fix
+  loads and forwards `fee_hist`. Pair/backtest suites: **181 passed, 1 skipped**.
+- Re-run preflight: 32/32 fills have full L2 depth and non-null fee schedules;
+  `per_fill_depth_evidence_violation` and `per_fill_fee_evidence_violation` are
+  both null. Evidence: `PAIR_FILL_PREFLIGHT_FEEFIX_GATE.json`.
+- This is still a preflight over same-response depth rows. The final fill log
+  will be regenerated from the corrected full-session depth artifact.

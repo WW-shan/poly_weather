@@ -1,0 +1,14 @@
+{
+  "completion_fills_without_full_depth": 0,
+  "fill_depth_coverage": 1.0,
+  "fills": 32,
+  "fills_missing_depth_provenance": 0,
+  "fills_without_full_depth": 0,
+  "maker_fills_without_full_depth": 0,
+  "per_fill_depth_violation": null,
+  "per_fill_fee_violation": "fill 0 fee_schedule is missing",
+  "schema": "poly_weather_pair_fill_evidence_gate_v1",
+  "source": "data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/final_admission_ee9d_20261125T011701Z/PAIR_FILL_PREFLIGHT.json",
+  "status": "FAIL",
+  "summary_fills": 32
+}

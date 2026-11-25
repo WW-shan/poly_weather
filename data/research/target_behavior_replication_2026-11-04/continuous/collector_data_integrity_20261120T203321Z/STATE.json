@@ -219,7 +219,7 @@
     "session_complete": true,
     "session_id": "8babb8b60b6d4846a538432fe68a80a8"
   },
-  "cycle": 40,
+  "cycle": 41,
   "d45_replay": {
     "bad_json": 0,
     "coverage_complete": true,
@@ -334,7 +334,7 @@
     "depth_invalid_reason": "min_received_ts dropped startup-spooled book events",
     "depth_rerun_command": "data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/final_admission_ee9d_20261125T011701Z/DEPTH_RERUN_COMMAND.txt",
     "path": "data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/final_admission_ee9d_20261125T011701Z",
-    "per_fill": "PENDING",
+    "per_fill": "PASS_ON_PREFLIGHT; FINAL_RERUN_PENDING",
     "replay": "PASS",
     "replay_evidence": "data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/final_admission_ee9d_20261125T011701Z/REPLAY.json",
     "replay_sha256": "da7e5d152b4e868abd01ad54796795957406b32cdcd6ba4726a4b8fde18e4934",
@@ -479,7 +479,7 @@
   "historical_manifest_restriction": "9d71 and other pre-recovery sessions cannot be treated as currently reproducible clean evidence because their manifests/tapes were deleted. Preserve their audit summaries, but require ee9d or a later session for the exact clean gate.",
   "incumbent": "ee9dd64dfeaa4d1ebbfafad8cf64bdf2 (natural stop; session_complete=true; session_clean=true; 952/952; 0 gaps/reconnects/errors/server-time/stale)",
   "known_external_limitation": "Mid-session CLOB transport disconnects occur; a segment with any gap/reconnect is rejected. Local collector does not fabricate continuity across the gap.",
-  "last_checkpoint_utc": "2026-11-25T01:59:09Z",
+  "last_checkpoint_utc": "2026-11-25T02:18:58Z",
   "latest_l2_event_selection": {
     "health": "fresh",
     "implementation": "max st_mtime_ns",
@@ -549,6 +549,28 @@
   },
   "next_action": "Await and audit the running manifest-bound replay and full-depth build; then run per-fill depth/fee gate and admit or reject the exact session.",
   "no_progress_cycles": 0,
+  "pair_fee_history_fix": {
+    "bug": "pair_shadow_replay.main did not load/pass point-in-time fee schedules, so maker fill fee_schedule was null",
+    "commit_pending": true,
+    "focused_tests": "181 passed, 1 skipped",
+    "status": "FIXED",
+    "test": "scripts/test_pair_replay_queue.py::test_main_passes_fee_schedule_history_to_simulate"
+  },
+  "pair_fill_preflight": {
+    "completion_fills_without_full_depth": 0,
+    "fee_schedules_present": true,
+    "fill_depth_coverage": 1.0,
+    "fills": 32,
+    "fills_missing_depth_provenance": 0,
+    "fills_without_full_depth": 0,
+    "gate": "data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/final_admission_ee9d_20261125T011701Z/PAIR_FILL_PREFLIGHT_FEEFIX_GATE.json",
+    "maker_fills_without_full_depth": 0,
+    "note": "preflight uses same-response depth rows from the invalid-bounded artifact; final rerun on corrected depth remains required",
+    "per_fill_depth_violation": null,
+    "per_fill_fee_violation": null,
+    "source": "data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/final_admission_ee9d_20261125T011701Z/PAIR_FILL_PREFLIGHT_FEEFIX.json",
+    "status": "PASS"
+  },
   "post_clean_followup": {
     "session_9c96": {
       "gaps": 2,
@@ -608,7 +630,7 @@
     "tape_deleted_after_verification": true
   },
   "production": "NO-GO",
-  "progress_signature": "ee9d-replay-pass+depth-invalid-bound+corrected-depth-running",
+  "progress_signature": "ee9d-replay-pass+per-fill-preflight-pass+depth-rerun-running",
   "rejected_recent_sessions": [
     {
       "evidence": "data/research/cleanroom_20261124_final_live_da43/REJECTED_L2_677A_TIME_REGRESSION_20261124.json",

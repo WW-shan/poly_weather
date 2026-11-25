@@ -2692,6 +2692,7 @@ def main():
     tok, vol, tick, ends, keep = load_meta(a.family, a.universe_hist_file)
     vol_hist = load_vol_history(a.universe_hist_file)
     tick_hist = load_tick_history(a.universe_hist_file)
+    fee_hist = load_fee_schedule_history(a.universe_hist_file)
     if a.allow_file:
         allow = load_allow_conditions(a.allow_file)
         keep &= allow
@@ -2768,7 +2769,7 @@ def main():
                      mark_max_age=a.mark_max_age,
                      print_dedup=a.print_dedup_ts_cond,
                      settled_path=a.settled_file, vol_hist=vol_hist,
-                     tick_hist=tick_hist)
+                     tick_hist=tick_hist, fee_hist=fee_hist)
         buy = s['buy_cost']
         print(f'\n{name}: fills={s["fills"]:,} buy=${buy:,.0f} sh={s["buy_sh"]:,.0f} '
               f'NO$={s["no_usd"]/buy if buy else 0:.1%} merged={s["merged"]:,.0f} '
