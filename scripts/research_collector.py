@@ -993,6 +993,32 @@ def l2_status_health(path: str | Path, *, now: float,
     return result
 
 
+def l2_session_integrity_violations(value: dict[str, Any]) -> dict[str, int]:
+    """Return counters that permanently disqualify the current L2 session."""
+    violations: dict[str, int] = {}
+    errors = value.get('errors')
+    if isinstance(errors, list) and errors:
+        violations['errors'] = len(errors)
+    for key in (
+            'gaps', 'reconnects', 'parse_errors', 'cache_rejections',
+            'persistence_errors', 'startup_events_dropped'):
+        count = value.get(key)
+        if (isinstance(count, int) and not isinstance(count, bool)
+                and count > 0):
+            violations[key] = count
+    cache_stats = value.get('cache_stats')
+    if isinstance(cache_stats, dict):
+        for key in (
+                'server_time_regressions', 'large_server_time_regressions',
+                'stale_changes', 'superseded_deltas', 'buffer_drops',
+                'repair_required_tokens'):
+            count = cache_stats.get(key)
+            if (isinstance(count, int) and not isinstance(count, bool)
+                    and count > 0):
+                violations[key] = count
+    return violations
+
+
 def l2_worker_watchdog(path: str | Path, *, pid: int,
                        started_at_epoch: float, now: float,
                        max_age_seconds: float = 180.0) -> dict[str, Any]:
@@ -1027,6 +1053,15 @@ def l2_worker_watchdog(path: str | Path, *, pid: int,
             'stale': True,
             'reason': 'pid_replaced',
             'age_seconds': round(current - stat.st_mtime, 3),
+        })
+        return result
+    violations = l2_session_integrity_violations(payload)
+    if violations:
+        result.update({
+            'stale': True,
+            'reason': 'session_integrity_failed',
+            'age_seconds': round(current - stat.st_mtime, 3),
+            'session_integrity_violations': violations,
         })
         return result
     mtime = float(stat.st_mtime)
@@ -1721,11 +1756,14 @@ def run_collector(*, minutes: float | None, wallets: list[dict[str, Any]],
                                 meta.get('watchdog_restarts', 0)) + 1
                             meta['watchdog_reason'] = watchdog['reason']
                             meta['watchdog_age_seconds'] = watchdog['age_seconds']
+                            meta['watchdog_integrity_violations'] = watchdog.get(
+                                'session_integrity_violations')
                             meta['watchdog_detected_at_utc'] = _utc(now)
                             print(
                                 f'watchdog: restarting l2 pid={proc.pid} '
                                 f'reason={watchdog["reason"]} '
-                                f'age={watchdog["age_seconds"]}s',
+                                f'age={watchdog["age_seconds"]}s '
+                                f'violations={watchdog.get("session_integrity_violations")}',
                                 flush=True)
                             _terminate_process(proc, timeout=4.0)
                     code = proc.poll()

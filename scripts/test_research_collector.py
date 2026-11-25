@@ -638,6 +638,43 @@ def test_l2_worker_watchdog_detects_stale_status_and_pid_replacement(tmp_path):
     assert missing['reason'] == 'status_missing'
 
 
+def test_l2_worker_watchdog_retires_session_after_stream_integrity_failure(tmp_path):
+    path = tmp_path / 'l2_status.json'
+    rc.write_json_atomic(path, {
+        'pid': 111,
+        'status': 'running',
+        'updated_at_epoch': 995,
+        'gaps': 5,
+        'reconnects': 5,
+        'errors': [{
+            'kind': 'connection',
+            'error': 'no close frame received or sent (code=None)',
+        }],
+        'cache_stats': {
+            'server_time_regressions': 5,
+            'large_server_time_regressions': 2,
+            'stale_changes': 5,
+            'superseded_deltas': 1,
+        },
+    })
+
+    result = rc.l2_worker_watchdog(
+        path, pid=111, started_at_epoch=900, now=1000,
+        max_age_seconds=180)
+
+    assert result['stale'] is True
+    assert result['reason'] == 'session_integrity_failed'
+    assert result['session_integrity_violations'] == {
+        'errors': 1,
+        'gaps': 5,
+        'reconnects': 5,
+        'server_time_regressions': 5,
+        'large_server_time_regressions': 2,
+        'stale_changes': 5,
+        'superseded_deltas': 1,
+    }
+
+
 def test_source_snapshot_exposes_l2_status_and_latest_events(tmp_path, monkeypatch):
     tape = tmp_path / 'tape'
     lake = tmp_path / 'lake'
