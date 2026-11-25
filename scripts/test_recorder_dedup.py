@@ -840,7 +840,8 @@ def test_snap_books_requires_explicit_rest_empty_book(monkeypatch):
     assert main.getvalue() == ''
 
 
-def test_snap_books_does_not_treat_batch_omission_as_empty(monkeypatch):
+def test_snap_books_accepts_repeated_omission_as_explicit_empty(monkeypatch):
+    """A repeated empty-array probe is explicit empty evidence, not a quote."""
     uni = [dict(conditionId='C1', yes='Y', no='N', slug='s', tick=0.001)]
     calls = []
 
@@ -857,11 +858,16 @@ def test_snap_books_does_not_treat_batch_omission_as_empty(monkeypatch):
         raise AssertionError(f'unexpected probe: {toks}')
 
     monkeypatch.setattr(recorder, 'books', responses)
-    with pytest.raises(RuntimeError, match='unconfirmed empty'):
-        recorder.snap_books(
-            uni, io.StringIO(), allow_empty=True, workers=4, budget=120,
-            tombstone_fh=io.StringIO())
+    main = io.StringIO()
+    side = io.StringIO()
+    assert recorder.snap_books(
+        uni, main, allow_empty=True, workers=4, budget=120,
+        tombstone_fh=side) == 0
     assert calls == [['Y', 'N'], ['N'], ['N']]
+    row = json.loads(side.getvalue())
+    assert row['empty_tokens'] == ['N']
+    assert row['empty_evidence'] == 'rest_omitted_empty_confirmation'
+    assert main.getvalue() == ''
 
 
 def test_universe_uses_strict_pagination_and_preserves_fee_metadata(monkeypatch):

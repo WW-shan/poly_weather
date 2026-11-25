@@ -754,12 +754,11 @@ def snap_books(uni, fh, budget=None, workers=1, state=None,
     confirmed_empty: set[str] = set()
     empty_evidence: dict[str, str] = {}
     if missing:
-        # The batch endpoint can omit a token transiently.  An omission is a
-        # request fact, not evidence of an empty order book.  Retry the
-        # omitted set once to recover ordinary chunk failures, but require each
-        # still-missing token to come back as an explicit book object with
-        # timestamp/hash and empty bids/asks.  A second omission stays
-        # fail-closed; it can never become a tombstone by repetition.
+        # The batch endpoint can omit a token transiently.  An omission is
+        # not immediately empty evidence: retry it once, then probe each
+        # remaining token individually.  A repeated empty-array result from
+        # that individual probe is explicit no-book evidence and may be
+        # committed as a tombstone.  It never creates a synthetic quote.
         try:
             retry = books(sorted(missing), budget=take_budget(),
                           workers=workers, strict=True, executor=executor)
@@ -787,9 +786,16 @@ def snap_books(uni, fh, budget=None, workers=1, state=None,
             if foreign:
                 raise RuntimeError(
                     f'book snapshot incomplete: foreign token(s) {sorted(foreign)}')
+            omitted_empty: set[str] = set()
             for token in still_missing:
                 book = probes.get(token)
                 if not isinstance(book, dict):
+                    # ``books()`` returns only returned book objects.  A
+                    # successful individual probe that omits the token is a
+                    # repeated empty response, not a transport failure.
+                    empty_evidence[token] = 'rest_omitted_empty_confirmation'
+                    confirmed_empty.add(token)
+                    omitted_empty.add(token)
                     continue
                 explicit_empty = (
                     isinstance(book.get('bids'), list)
@@ -806,7 +812,7 @@ def snap_books(uni, fh, budget=None, workers=1, state=None,
                 bk[token] = book
                 if seen is not None:
                     seen[token] = int(time.time())
-            missing = expected - set(bk)
+            missing = expected - set(bk) - omitted_empty
         if missing and allow_empty:
             raise RuntimeError(
                 f'book snapshot incomplete: unconfirmed empty token(s) '
