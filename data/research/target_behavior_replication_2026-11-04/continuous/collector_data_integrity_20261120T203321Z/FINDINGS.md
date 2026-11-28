@@ -701,3 +701,24 @@ Evidence root: `audits/collector_repair_20261125T061207Z/`; aggregate result:
 - Public data from `06cf…` remains admitted for bounded backtest use. Private
   own-order lifecycle/queue/fees remain `DATA_BLOCKED`; PnL remains
   `PNL_PENDING`; production remains `NO-GO`.
+
+## New natural 9-shard admission — 2026-11-28T12:55Z
+
+- Session `d40f8e08439548d68320276488001c27` completed naturally after
+  10,792.9 seconds: `session_complete=true`, `session_clean=true`, 882/882
+  registered/ready/seen, 441 conditions / 9 shards, all fee schedules complete,
+  all 9 shard generations 1, zero gaps/reconnects/errors/invalid events/
+  pending drops/cap hits/server-time regressions/stale/superseded deltas,
+  9,711 PING and 9,703 PONG.
+- Replay: **PASS** on all 21 strict checks. Trade coverage: **PASS** on all 27
+  checks, with 2,332/2,332 realtime expected rows and 893/893 canonical taker
+  expected rows. Session boundary/fee gate: **PASS** on 11/11 checks.
+- The post-admission live session `a1ee723a2a9f433da6a44ce2b68e828d` remained
+  clean past 15 minutes: 380/380 ready, zero gaps/reconnects/errors, all sources
+  fresh and trade feed fresh with zero failures.
+- The prior H-C19 “7 shards itself causes the storm” hypothesis is rejected by
+  the clean 9-shard natural session. The remaining boundary is the external
+  proxy/upstream transport path, not a fixed shard count.
+- `06cf…` and `d40…` are both independently admitted for bounded public replay.
+  Private own-order lifecycle/queue/fees remain **DATA_BLOCKED**; PnL remains
+  **PNL_PENDING**; production remains **NO-GO**.

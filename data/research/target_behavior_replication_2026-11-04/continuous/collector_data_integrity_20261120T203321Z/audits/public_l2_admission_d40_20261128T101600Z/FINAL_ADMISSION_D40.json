@@ -1,0 +1,107 @@
+{
+  "admission": "PUBLIC_L2_BACKTEST_DATA_ADMITTED",
+  "boundaries": {
+    "authenticated_own_order_lifecycle": "DATA_BLOCKED",
+    "cancel_replace": "DATA_BLOCKED",
+    "exact_own_queue_position": "DATA_BLOCKED",
+    "partial_maker_fills": "DATA_BLOCKED",
+    "pnl": "PNL_PENDING",
+    "private_fee_receipts": "DATA_BLOCKED",
+    "production": "NO-GO"
+  },
+  "checks": {
+    "all_882_tokens_ready_and_seen": true,
+    "fee_schedules_complete": true,
+    "frozen_universe_fully_covered": true,
+    "live_collector_non_degraded": true,
+    "no_recorder_or_trade_feed_failure": true,
+    "replay_gate_21_of_21": true,
+    "session_complete_and_clean": true,
+    "trade_coverage_expected_rows_all_present": true,
+    "trade_coverage_gate_27_of_27": true,
+    "trade_coverage_zero_missing_pending_duplicate_invalid_unclassified": true
+  },
+  "evidence": {
+    "fee_gate": "data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/public_l2_admission_d40_20261128T101600Z/SESSION_BOUNDARY_FEE_GATE_D40.json",
+    "fee_gate_sha256": "c90a424d0a2a3be88fda00605aa01b4aa01cfd0f280c4f0ca2f5b330691cf1dc",
+    "live_health": "data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/public_l2_admission_d40_20261128T101600Z/LIVE_COLLECTOR_CHECKPOINT_D40.json",
+    "live_health_sha256": "3c991744afb64c316778e3af8d3ecf636835e67c98a1ee8bf108186189d11bb3",
+    "manifest": {
+      "bytes": 1390,
+      "path": "data/tape/l2/session_manifests/d40f8e08439548d68320276488001c27.json",
+      "sha256": "1751c433276a42f155d2fe6481bec3bca27fa39707706f163e1f179adea0f9e8"
+    },
+    "replay": "data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/public_l2_admission_d40_20261128T101600Z/REPLAY_D40.json",
+    "replay_gate": "data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/public_l2_admission_d40_20261128T101600Z/REPLAY_GATE_D40.json",
+    "replay_gate_sha256": "31b93e2261ee44301d8bfe5947141ccf0a4814673920ed038eec17a2280dc912",
+    "replay_sha256": "b6ecc7b347d90c645816d9bd5bb8270aa2a345b352737f02e7911d91dcc59d30",
+    "tape": {
+      "bytes": 4124171611,
+      "path": "data/tape/l2/events_20261128_d40f8e08439548d68320276488001c27.jsonl",
+      "rows": 5225144,
+      "sha256": "66c78f7fb1b59bd6b165f5b27ac5d0140a2b7a4dc5c68cdb9a44da4584ca7bea"
+    },
+    "trade_coverage": "data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/public_l2_admission_d40_20261128T101600Z/TRADE_COVERAGE_D40.json",
+    "trade_coverage_sha256": "e7747949b6fe8927253a10d24a0cc6e490023a527990850b2073677619dbb0fd"
+  },
+  "generated_at_utc": "2026-11-28T12:55:00Z",
+  "natural_session": {
+    "duration_seconds": 10792.889,
+    "fee_schedule_status": "complete",
+    "heartbeats_sent": 9711,
+    "missing_fee_schedule_tokens": 0,
+    "missing_ready_tokens": 0,
+    "missing_seen_tokens": 0,
+    "pongs_received": 9703,
+    "ready_tokens": 882,
+    "registered_tokens": 882,
+    "seen_tokens": 882,
+    "session_clean": true,
+    "session_complete": true,
+    "shards": 9,
+    "start_utc": "2026-11-28T09:45:17Z",
+    "stop_utc": "2026-11-28T12:45:10Z"
+  },
+  "prohibitions_confirmed": {
+    "credentials_read": false,
+    "orders_signed": false,
+    "orders_submitted": false,
+    "tape_rewritten": false,
+    "thresholds_relaxed": false
+  },
+  "replay": {
+    "bad_json": 0,
+    "clean_sessions": 1,
+    "complete_sessions": 1,
+    "crossed_books": 0,
+    "events_after_session_stop": 0,
+    "invalid_events": 0,
+    "pending_deltas": 0,
+    "pending_deltas_dropped": 0,
+    "pending_total_cap_hits": 0,
+    "reconciled_stale_snapshots": 16,
+    "server_time_regressions": 0,
+    "status": "PASS",
+    "superseded_deltas": 0,
+    "verified_sessions": 1
+  },
+  "schema": "poly_weather_public_l2_session_admission_v1",
+  "scope": "bounded public L2/execution-data replay and trade-tape coverage for the frozen 441-condition / 882-token natural session universe",
+  "session_id": "d40f8e08439548d68320276488001c27",
+  "status": "PASS",
+  "trade_coverage": {
+    "canonical_taker_expected": 893,
+    "canonical_taker_rows": 8239,
+    "duplicate_expected_keys": 0,
+    "frozen_conditions": 441,
+    "invalid_rows": 0,
+    "missing": 0,
+    "pending": 0,
+    "realtime_expected": 2332,
+    "realtime_matched": 2332,
+    "selected_cycle": 394,
+    "selected_cycle_conditions": 473,
+    "status": "PASS",
+    "unclassified_role_rows": 0
+  }
+}

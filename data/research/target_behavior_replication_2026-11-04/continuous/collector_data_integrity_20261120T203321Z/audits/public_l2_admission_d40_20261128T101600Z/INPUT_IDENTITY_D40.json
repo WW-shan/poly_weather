@@ -1,0 +1,25 @@
+{
+  "manifest": {
+    "bytes": 1390,
+    "path": "data/tape/l2/session_manifests/d40f8e08439548d68320276488001c27.json",
+    "sha256": "1751c433276a42f155d2fe6481bec3bca27fa39707706f163e1f179adea0f9e8"
+  },
+  "schema": "poly_weather.public_l2_admission_input_identity_v1",
+  "session_id": "d40f8e08439548d68320276488001c27",
+  "start": {
+    "boundary": "start",
+    "received_ts": 1795859117.309643
+  },
+  "stop": {
+    "boundary": "stop",
+    "received_ts": 1795869910.198703,
+    "session_clean": true,
+    "session_complete": true
+  },
+  "tape": {
+    "bytes": 4124171611,
+    "path": "data/tape/l2/events_20261128_d40f8e08439548d68320276488001c27.jsonl",
+    "rows": 5225144,
+    "sha256": "66c78f7fb1b59bd6b165f5b27ac5d0140a2b7a4dc5c68cdb9a44da4584ca7bea"
+  }
+}

@@ -3,7 +3,7 @@
 - **Mission ID:** `collector_data_integrity_20261120T203321Z`
 - **Goal thread:** `01a1fa80-b1f3-71b0-b963-bf14b29b7cd7`
 - **Mode:** `target-behavior-research` / execution-data audit
-- **Status:** RUNNING / DATA_BLOCKED
+- **Status:** PUBLIC_L2_BACKTEST_DATA_ADMITTED / PRIVATE_DATA_BLOCKED
 - **Production:** NO-GO
 
 ## Requirement (verbatim)
