@@ -1,46 +1,41 @@
-# Handoff — collector repaired; public replay admitted
+# Handoff — new public L2 session admitted; current 7-shard session still running
 
 - Mission: `collector_data_integrity_20261120T203321Z`
 - Goal: `01a20fea-5699-7750-8069-c684d7f2b367`
-- Aggregate verdict: **PASS_READ_ONLY_BACKTEST_ADMITTED**
-- Production: **NO-GO**
-- Final code: `5a96434` on `origin/main`
+- Latest admission: **PUBLIC_L2_BACKTEST_DATA_ADMITTED** for session
+  `06cf6618a481476185feba87add2d1e2`.
+- Production: **NO-GO**. Private own-order lifecycle/queue/fees: **DATA_BLOCKED**.
+  PnL: **PNL_PENDING**.
 
-## Admitted public-data session
+## Admitted session
 
-- Session `1d8a54943d494af5b109c95860aa3a9c`; natural three-hour stop.
-- 372/372 registered, ready and seen; complete fee schedules.
-- `session_complete=true`; `session_clean=true`; zero gaps, reconnects, errors,
-  server-time regressions, stale changes or superseded deltas.
-- Replay gate: **PASS**, all 21 checks true.
-- Frozen trade coverage: **PASS**, 1,636/1,636 realtime and 626/626 taker rows.
-- Full final suite: **PASS**, 3,766 passed, 52 skipped, 0 failed.
+- Natural stop: `2026-11-26T22:44:34Z`; `session_complete=true`, `session_clean=true`.
+- 596/596 registered, ready and seen; complete fee schedules; 6 shards.
+- Replay: 21/21 strict checks PASS; zero gaps/reconnects/errors/bad JSON/invalid
+  events/crossed books/pending drops/cap hits/server-time regressions/stale or
+  superseded deltas/post-stop events.
+- Trade coverage: PASS, 298 frozen conditions, valid 490-condition superset
+  cycle, 1,949/1,949 realtime expected and 748/748 canonical taker expected
+  rows, zero missing/pending/duplicate expected/invalid/unclassified.
+- Evidence: `audits/public_l2_admission_06cf_20261128T005500Z/FINAL_ADMISSION_06CF.json`.
 
-Aggregate result and all referenced artifacts:
-`data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/collector_repair_20261125T061207Z/FINAL_REPAIR_RESULT.json`.
+## Reset-storm diagnosis
 
-## Live state at handoff
+61/68 completed sessions after the prior clean boundary contained external
+WebSocket `no close frame received or sent` transport errors across 5–11 shard
+layouts. The median burst was 7 errors across 6 shards within 0.122 seconds.
+The watchdog correctly retires permanently polluted sessions, but cannot repair
+the external transport. The current 7-shard/666-token baseline passed a
+15-minute, 91-sample window with zero bad samples and no session change.
+Evidence: `audits/l2_shard_scale_repair_20261128T002100Z/RESET_STORM_DIAGNOSIS.json`.
 
-- Parent PID `8078`; recorder `8079`; sweeper `8080`; L2 `8081`.
-- Current session `44808d34d6604de89e6ce7ee50efbe55`: 426/426 ready, complete
-  fee schedules, zero missing tokens/gaps/reconnects/errors.
-- Collector status/heartbeat/sources all fresh; a 91-sample, 900-second live soak with zero degraded samples.
-- Trade liveness sidecar is fresh with zero consecutive failures. Recorder
-  `trade feed returned NoneType`, `trade err` and unconfirmed-empty log counts
-  have zero delta since the deployment baseline.
+## Current runtime
 
-## Important negative evidence
+- Parent `8078`, recorder `8079`, sweeper `8080`, L2 worker `25505`.
+- Session `fe9eee954d5348ccbc82575d478ae53f`: 666/666 ready, complete fees,
+  zero gaps/reconnects/errors; all sources fresh; trade feed fresh with zero
+  failures; live checkpoint PASS. It is still running and not yet admitted.
+- Natural stop due approximately `2026-11-28T03:17:57Z`. Next step is the same
+  strict replay + trade coverage chain after that stop.
 
-- Session `dfcc23757b704bff850eda17d44a51b4` was permanently polluted when all
-  five shards disconnected without close frames at `2026-11-25T16:44:14Z`.
-- Commit `32e0eb6` fixes quiet-feed liveness without fabricating trades.
-- Commit `5a96434` makes permanently polluted L2 sessions retire automatically.
-- Both failed-soak and sample-harness mismatch evidence are retained; they are
-  not presented as passes.
-
-## Boundary and next valid step
-
-Own-order lifecycle, exact own queue, partial maker fills, cancel/replace and
-private fee receipts remain **DATA_BLOCKED**. PnL is **PNL_PENDING**. No
-credentials were read and no order was signed or submitted. The next valid
-research step requires authenticated read-only own-order evidence.
+No credentials were read; no order was signed or submitted.

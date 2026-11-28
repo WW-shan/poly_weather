@@ -647,3 +647,37 @@ Full machine-readable result: `data/research/target_behavior_replication_2026-11
 
 Evidence root: `audits/collector_repair_20261125T061207Z/`; aggregate result:
 `audits/collector_repair_20261125T061207Z/FINAL_REPAIR_RESULT.json`.
+
+## Newest natural-session admission and reset-storm diagnosis — 2026-11-28
+
+- The reset/restart storm is diagnosed as external/upstream WebSocket transport
+  termination reported as `no close frame received or sent`. Of 68 completed
+  sessions after the prior clean boundary, 61 contained this error across 5–11
+  shard topologies, with a median of 7 errors and 6 affected shards in a burst
+  whose median span was 0.122 seconds. Shard count alone is not supported as the
+  sole cause.
+- The watchdog behavior is working as an integrity guard: a session with
+  permanent gaps/reconnects/errors is retired rather than admitted as a
+  continuous generation. This isolates polluted data but does not repair the
+  external transport.
+- The fixed 15-minute observation of the current 7-shard/666-token session had
+  91/91 good samples, no session change, no gaps/reconnects/errors, stable PIDs
+  and fresh heartbeat/sources/trade-feed. This is a window pass, not a natural
+  three-hour completion.
+- Session `06cf6618a481476185feba87add2d1e2` is now independently admitted for
+  bounded public backtest use: natural `session_complete=true` and
+  `session_clean=true`; 596/596 registered, ready and seen; complete fees; zero
+  gaps/reconnects/errors/server-time regressions/stale/superseded events.
+- Replay gate **PASS** (21/21). Trade coverage **PASS**: frozen 298-condition
+  universe, valid 490-condition superset cycle, 1,949/1,949 realtime expected
+  rows and 748/748 canonical taker expected rows, zero missing/pending/duplicate
+  expected/invalid/unclassified rows. Fee-boundary gate **PASS**.
+- Current collector checkpoint is **PASS**: 666/666 ready, complete fees, all
+  sources fresh, trade feed fresh with zero consecutive failures, and zero
+  matching recorder trade-failure log rows. The current `fe9…` session remains
+  running clean so far and still requires its natural stop plus replay/coverage
+  audit before it can be called admitted.
+- Boundaries unchanged: authenticated own-order lifecycle, exact own queue,
+  partial maker fills, cancel/replace and private fee receipts remain
+  **DATA_BLOCKED**; PnL remains **PNL_PENDING**; production remains **NO-GO**.
+  No credential was read and no order was signed or submitted.

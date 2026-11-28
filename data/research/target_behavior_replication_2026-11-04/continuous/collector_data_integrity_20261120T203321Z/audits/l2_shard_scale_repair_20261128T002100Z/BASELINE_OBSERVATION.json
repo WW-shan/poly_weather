@@ -1,0 +1,12 @@
+{
+  "bad_samples": 0,
+  "baseline_session": "fe9eee954d5348ccbc82575d478ae53f",
+  "finished_at_epoch": 1795826765.460316,
+  "finished_at_utc": "2026-11-28T00:46:05Z",
+  "first_session_change": null,
+  "samples": 91,
+  "schema": "poly_weather.l2_shard_scale_baseline_observation_v1",
+  "started_at_epoch": 1795825865.3868868,
+  "status": "PASS_WINDOW_ONLY",
+  "stopped_early_on_change": false
+}

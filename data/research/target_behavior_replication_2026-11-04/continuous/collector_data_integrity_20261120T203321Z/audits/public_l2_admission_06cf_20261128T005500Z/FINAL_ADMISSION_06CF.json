@@ -1,0 +1,93 @@
+{
+  "admission": "PUBLIC_L2_BACKTEST_DATA_ADMITTED",
+  "boundaries": {
+    "authenticated_own_order_lifecycle": "DATA_BLOCKED",
+    "cancel_replace": "DATA_BLOCKED",
+    "exact_own_queue_position": "DATA_BLOCKED",
+    "partial_maker_fills": "DATA_BLOCKED",
+    "pnl": "PNL_PENDING",
+    "private_fee_receipts": "DATA_BLOCKED",
+    "production": "NO-GO"
+  },
+  "checks": {
+    "fee_gate_pass": true,
+    "frozen_universe_fully_covered_by_superset_cycle": true,
+    "replay_exact_token_coverage": true,
+    "replay_status_pass": true,
+    "replay_zero_event_integrity_failures": true,
+    "replay_zero_time_or_generation_integrity_failures": true,
+    "replay_zero_transport_integrity_failures": true,
+    "trade_coverage_expected_rows_all_present": true,
+    "trade_coverage_status_pass": true,
+    "trade_coverage_zero_missing_pending_duplicate_invalid_unclassified": true
+  },
+  "evidence": {
+    "active_trade_universe": "data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/public_l2_admission_06cf_20261128T005500Z/ACTIVE_TRADE_UNIVERSE_06CF.json",
+    "active_trade_universe_sha256": "b9e16cf308b577a196cc3c2c51eebcf39572480c44a6da78732bf7e2a07d5eee",
+    "fee_gate": "data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/public_l2_admission_06cf_20261128T005500Z/SESSION_BOUNDARY_FEE_GATE_06CF.json",
+    "fee_gate_sha256": "d16a69e5ce25b8891ee3ff30c8709ab99aef2caa6bcfcf38405395bbf3609810",
+    "replay": "data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/public_l2_admission_06cf_20261128T005500Z/REPLAY_06CF.json",
+    "replay_gate": "data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/public_l2_admission_06cf_20261128T005500Z/REPLAY_GATE_06CF.json",
+    "replay_gate_sha256": "c6416c706c8cd74f2a0b687f78cefe85fe70c0c8cfc8495a201222a850702deb",
+    "replay_sha256": "0a5ff344e1098bcc344842d3b3a1d7b990a1d2a8be43f01b72b0f84e5f2c4688",
+    "trade_coverage": "data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/public_l2_admission_06cf_20261128T005500Z/TRADE_COVERAGE_06CF.json",
+    "trade_coverage_sha256": "e6ef683498c4b62281635032fa8c9e333934741097b19508717b8467d54ecc03"
+  },
+  "generated_at_utc": "2026-11-28T00:55:00Z",
+  "natural_session": {
+    "duration_seconds": 10795.16,
+    "fee_schedule_status": "complete",
+    "missing_fee_schedule_tokens": 0,
+    "missing_ready_tokens": 0,
+    "missing_seen_tokens": 0,
+    "ready_tokens": 596,
+    "registered_tokens": 596,
+    "seen_tokens": 596,
+    "session_clean": true,
+    "session_complete": true,
+    "shards": 6,
+    "start_utc": "2026-11-26T19:44:38Z",
+    "stop_utc": "2026-11-26T22:44:34Z"
+  },
+  "prohibitions_confirmed": {
+    "credentials_read": false,
+    "orders_signed": false,
+    "orders_submitted": false,
+    "tape_rewritten": false,
+    "thresholds_relaxed": false
+  },
+  "replay": {
+    "bad_json": 0,
+    "clean_sessions": 1,
+    "complete_sessions": 1,
+    "crossed_books": 0,
+    "events_after_session_stop": 0,
+    "invalid_events": 0,
+    "pending_deltas": 0,
+    "pending_deltas_dropped": 0,
+    "pending_total_cap_hits": 0,
+    "server_time_regressions": 0,
+    "status": "PASS",
+    "superseded_deltas": 0,
+    "verified_sessions": 1
+  },
+  "schema": "poly_weather_public_l2_session_admission_v1",
+  "scope": "bounded public L2/execution-data replay and trade-tape coverage for the frozen 298-condition / 596-token session universe",
+  "session_id": "06cf6618a481476185feba87add2d1e2",
+  "status": "PASS",
+  "trade_coverage": {
+    "canonical_taker_expected": 748,
+    "canonical_taker_rows": 7184,
+    "duplicate_expected_keys": 0,
+    "frozen_conditions": 298,
+    "invalid_rows": 0,
+    "missing": 0,
+    "pending": 0,
+    "realtime_expected": 1949,
+    "realtime_matched": 1949,
+    "selected_cycle": 345,
+    "selected_cycle_conditions": 490,
+    "status": "PASS",
+    "unclassified_role_rows": 0
+  }
+}

@@ -207,7 +207,15 @@
       "session_id": "593987a0974846ebabf4e162fa804fe7"
     }
   ],
-  "current_hypothesis": "H-C18: permanently polluted L2 sessions must be retired before they can contaminate the live collector state",
+  "current_hypothesis": "H-C20: 06cf is independently sufficient for bounded public L2 replay; H-C19 shard-count-only reset cause remains unconfirmed",
+  "current_live_session": {
+    "evidence": "data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/public_l2_admission_06cf_20261128T005500Z/LIVE_COLLECTOR_CHECKPOINT_06CF.json",
+    "ready_tokens": 666,
+    "registered_tokens": 666,
+    "session_id": "fe9eee954d5348ccbc82575d478ae53f",
+    "shards": 7,
+    "status": "running_clean_so_far"
+  },
   "current_session": {
     "errors": [],
     "fee_schedule_status": "complete",
@@ -236,7 +244,7 @@
     "session_complete": true,
     "session_id": "8babb8b60b6d4846a538432fe68a80a8"
   },
-  "cycle": 44,
+  "cycle": 46,
   "d45_replay": {
     "bad_json": 0,
     "coverage_complete": true,
@@ -682,7 +690,7 @@
     "status": "PASS"
   },
   "goal_id": "01a20fea-5699-7750-8069-c684d7f2b367",
-  "goal_status": "complete",
+  "goal_status": "active",
   "health_gate_fixes": [
     "latest_l2_event_file selects by mtime_ns, not random session-id filename ordering",
     "l2_status_health exposes and fails closed on explicit missing_token_count > 0",
@@ -698,9 +706,19 @@
     "timeout_seconds": 180
   },
   "historical_manifest_restriction": "9d71 and other pre-recovery sessions cannot be treated as currently reproducible clean evidence because their manifests/tapes were deleted. Preserve their audit summaries, but require ee9d or a later session for the exact clean gate.",
-  "incumbent": "ee9dd64dfeaa4d1ebbfafad8cf64bdf2 (PUBLIC_DATA_ADMITTED; production NO-GO)",
+  "incumbent": "06cf6618a481476185feba87add2d1e2 (PUBLIC_L2_BACKTEST_DATA_ADMITTED; private lifecycle DATA_BLOCKED; production NO-GO)",
   "known_external_limitation": "Mid-session CLOB transport disconnects occur; a segment with any gap/reconnect is rejected. Local collector does not fabricate continuity across the gap.",
-  "last_checkpoint_utc": "2026-11-25T17:41:07Z",
+  "last_checkpoint_utc": "2026-11-28T00:56:00Z",
+  "latest_admission": {
+    "admission": "PUBLIC_L2_BACKTEST_DATA_ADMITTED",
+    "evidence": "data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/public_l2_admission_06cf_20261128T005500Z/FINAL_ADMISSION_06CF.json",
+    "fee_schedule": "PASS",
+    "ready_tokens": 596,
+    "registered_tokens": 596,
+    "replay": "PASS",
+    "session_id": "06cf6618a481476185feba87add2d1e2",
+    "trade_coverage": "PASS"
+  },
   "latest_l2_event_selection": {
     "health": "fresh",
     "implementation": "max st_mtime_ns",
@@ -768,7 +786,7 @@
     "gamma_proxy": "HTTP 200 on HEAD probe; subsequent bounded GET failed with empty body/SSL_ERROR_SYSCALL",
     "websocket": "ConnectionResetError on both shards"
   },
-  "next_action": "Preserve the 1d8a admission boundary and keep the repaired collector running. The next valid research step requires authenticated read-only own-order lifecycle evidence; do not submit live orders.",
+  "next_action": "Keep fe9eee954d5348ccbc82575d478ae53f under observation to its natural 3-hour stop; if complete+clean, run the same replay/trade-coverage gates. If it fails, retain the failed session and diagnose the transport trace without relaxing gates or restarting clean-session work.",
   "no_progress_cycles": 0,
   "pair_fee_history_fix": {
     "bug": "pair_shadow_replay.main did not load/pass point-in-time fee schedules, so maker fill fee_schedule was null",
@@ -851,7 +869,7 @@
     "tape_deleted_after_verification": true
   },
   "production": "NO-GO",
-  "progress_signature": "e3f23fc2a767397103d9d409dd2b402a61a3a68a9846d7fe26832b009f7349b1",
+  "progress_signature": "e81ac424583c2ac79e6551b5d24f8d79704541e5079f31ddca3a8186636af0e3",
   "rejected_recent_sessions": [
     {
       "evidence": "data/research/cleanroom_20261124_final_live_da43/REJECTED_L2_677A_TIME_REGRESSION_20261124.json",
@@ -894,6 +912,7 @@
     "run": "strategy_lab_20261122T012746Z",
     "status": "partial"
   },
+  "reset_storm_diagnosis": "audits/l2_shard_scale_repair_20261128T002100Z/RESET_STORM_DIAGNOSIS.json",
   "resource": {
     "disk_after_cleanup": "13 GiB system used / 320 GiB free",
     "disk_avail_gib": 325,
@@ -984,7 +1003,7 @@
     ],
     "tape_size_before_after": 14855394863
   },
-  "status": "PUBLIC_DATA_ADMITTED",
+  "status": "RUNNING",
   "stream_integrity": {
     "bounded_delta_history_per_token": 128,
     "delta_superseded_by_newer_full_book": true,

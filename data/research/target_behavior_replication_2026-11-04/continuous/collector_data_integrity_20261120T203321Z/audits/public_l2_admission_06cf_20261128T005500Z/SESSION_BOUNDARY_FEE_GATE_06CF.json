@@ -1,0 +1,32 @@
+{
+  "checks": {
+    "all_tokens_ready": true,
+    "fee_schedule_complete": true,
+    "session_clean": true,
+    "session_complete": true,
+    "single_generation_all_shards": true,
+    "start_boundary_present": true,
+    "stop_boundary_present": true,
+    "zero_gaps_reconnects_errors": true,
+    "zero_parse_persistence_errors": true,
+    "zero_permanent_cache_violations": true
+  },
+  "fee_schedule_status": "complete",
+  "missing_fee_schedule_tokens": 0,
+  "ready_tokens": 596,
+  "registered_tokens": 596,
+  "schema": "poly_weather.session_boundary_fee_gate_v1",
+  "session_id": "06cf6618a481476185feba87add2d1e2",
+  "shard_generations": {
+    "0": 1,
+    "1": 1,
+    "2": 1,
+    "3": 1,
+    "4": 1,
+    "5": 1
+  },
+  "shards": 6,
+  "start_received_ts": 1795722278.925846,
+  "status": "PASS",
+  "stop_received_ts": 1795733074.089665
+}

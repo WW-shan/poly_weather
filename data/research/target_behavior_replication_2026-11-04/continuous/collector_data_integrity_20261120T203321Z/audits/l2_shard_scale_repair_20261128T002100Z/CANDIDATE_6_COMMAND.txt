@@ -1,0 +1,14 @@
+#!/bin/zsh
+set -euo pipefail
+cd /Users/ww/Project/poly_weather
+AUDIT=data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/l2_shard_scale_repair_20261128T002100Z
+RUN="$AUDIT/CANDIDATE_6_RUN"
+rm -rf "$RUN"
+mkdir -p "$RUN"
+python3 "$AUDIT/CANDIDATE_6_RUNNER.py" \
+  --output-dir "$RUN/l2" \
+  --status-path "$RUN/l2_status.json" \
+  --duration 900 \
+  --max-assets-per-shard 111 \
+  --ready-timeout 45 \
+  > "$RUN/candidate.stdout" 2>&1

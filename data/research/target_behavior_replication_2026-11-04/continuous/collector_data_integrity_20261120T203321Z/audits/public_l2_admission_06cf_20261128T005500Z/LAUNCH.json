@@ -1,0 +1,8 @@
+{
+  "collector_pid_at_launch": 25505,
+  "collector_session_at_launch": "fe9eee954d5348ccbc82575d478ae53f",
+  "launched_at_utc": "2026-11-28T00:55:00Z",
+  "schema": "poly_weather.public_l2_admission_launch_v1",
+  "session_id": "06cf6618a481476185feba87add2d1e2",
+  "source_status": "live collector left untouched; replay is read-only"
+}
