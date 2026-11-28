@@ -681,3 +681,23 @@ Evidence root: `audits/collector_repair_20261125T061207Z/`; aggregate result:
   partial maker fills, cancel/replace and private fee receipts remain
   **DATA_BLOCKED**; PnL remains **PNL_PENDING**; production remains **NO-GO**.
   No credential was read and no order was signed or submitted.
+
+## L2 transport repair checkpoint — 2026-11-28T10:45Z
+
+- The attempted direct-path experiment is **INVALIDATED**, not a performance
+  result: removing `PM_PROXY` did not disable the macOS system proxy, and an
+  explicit `proxy=None` handshake timed out after 15 seconds. True direct
+  access is unavailable from this host.
+- Failed ~300-second sessions show only 0–3 application heartbeats per shard
+  before multiple shards close almost simultaneously, while healthy sessions
+  maintain an approximately 10-second PING cadence. This narrows the failure to
+  loss of heartbeat/transport progress, but does not yet distinguish event-loop
+  blocking from a blocked proxy tunnel.
+- Current natural session `d40f8e08439548d68320276488001c27` reached one hour
+  clean: 882/882 ready, 9 shard generations still 1, zero errors/gaps/
+  reconnects/superseded/regressions, 3,245 PING and 3,244 PONG, and a maximum
+  status-file age of 2.003 seconds. The session and its admission protocol remain
+  pending its natural 10,800-second stop.
+- Public data from `06cf…` remains admitted for bounded backtest use. Private
+  own-order lifecycle/queue/fees remain `DATA_BLOCKED`; PnL remains
+  `PNL_PENDING`; production remains `NO-GO`.

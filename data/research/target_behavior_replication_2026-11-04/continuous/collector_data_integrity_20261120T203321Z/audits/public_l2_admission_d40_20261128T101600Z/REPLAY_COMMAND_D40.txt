@@ -1,0 +1,9 @@
+#!/bin/zsh
+set -euo pipefail
+cd /Users/ww/Project/poly_weather
+SESSION=d40f8e08439548d68320276488001c27
+AUDIT=data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/public_l2_admission_d40_20261128T101600Z
+python3 scripts/clob_l2_replay.py \
+  --events data/tape/l2/events_20261128_${SESSION}.jsonl \
+  --session "$SESSION" \
+  --out "$AUDIT/REPLAY_D40.json"

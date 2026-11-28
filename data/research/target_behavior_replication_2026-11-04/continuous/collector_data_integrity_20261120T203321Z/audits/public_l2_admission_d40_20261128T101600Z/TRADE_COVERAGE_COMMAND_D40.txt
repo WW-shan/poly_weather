@@ -1,0 +1,13 @@
+#!/bin/zsh
+set -euo pipefail
+cd /Users/ww/Project/poly_weather
+AUDIT=data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/public_l2_admission_d40_20261128T101600Z
+python3 scripts/audit_trade_tape_coverage.py \
+  --coverage data/tape/gt_coverage.jsonl \
+  --gt data/tape/gt.jsonl \
+  --trades data/tape/trades.jsonl \
+  --participants data/tape/gt_participants.jsonl \
+  --universe "$AUDIT/ACTIVE_TRADE_UNIVERSE_D40.json" \
+  --allow-universe-superset \
+  --json "$AUDIT/TRADE_COVERAGE_D40.json" \
+  > "$AUDIT/TRADE_COVERAGE_D40.stdout"

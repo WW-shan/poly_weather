@@ -1,0 +1,8 @@
+{
+  "completed_at_utc": null,
+  "schema": "poly_weather.public_l2_admission_run_status_v1",
+  "session_id": "d40f8e08439548d68320276488001c27",
+  "started_at_utc": "2026-11-28T10:16:00Z",
+  "status": "RUNNING",
+  "verdict": null
+}

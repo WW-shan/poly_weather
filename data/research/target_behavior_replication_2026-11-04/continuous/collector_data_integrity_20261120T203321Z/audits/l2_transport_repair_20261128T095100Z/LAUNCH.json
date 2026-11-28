@@ -1,0 +1,6 @@
+{
+  "command": "env -u PM_PROXY python3 CANDIDATE_6_RUNNER.py --output-dir CANDIDATE_DIRECT_15M/l2 --status-path CANDIDATE_DIRECT_15M/l2_status.json --duration 900 --max-assets-per-shard 100 --ready-timeout 45",
+  "live_session_at_launch": "d40f8e08439548d68320276488001c27",
+  "schema": "poly_weather.l2_transport_repair_launch_v1",
+  "started_at_utc": "2026-11-28T09:49:05Z"
+}

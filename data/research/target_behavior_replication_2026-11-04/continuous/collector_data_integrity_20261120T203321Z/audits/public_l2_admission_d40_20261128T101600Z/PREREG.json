@@ -1,0 +1,63 @@
+{
+  "active_trade_universe": {
+    "conditions": 441,
+    "path": "data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/public_l2_admission_d40_20261128T101600Z/ACTIVE_TRADE_UNIVERSE_D40.json",
+    "sha256": "16033427c3cc70b0fe56b9540c2a338fecb986ebe96fe110da5b9accea94b12b",
+    "tokens": 882
+  },
+  "checks": [
+    "session_complete=true and session_clean=true",
+    "registered=ready=seen=882 and missing=0",
+    "fee schedule complete",
+    "zero gaps, reconnects, errors, anomalies, regressions, stale/superseded, pending drops, cap hits and post-stop events",
+    "manifest and universe snapshot hashes verify",
+    "all scoped realtime and canonical taker trade rows covered with zero missing/pending/duplicate/invalid/unclassified rows"
+  ],
+  "created_at_utc": "2026-11-28T10:16:00Z",
+  "decision": "admit only if natural 10800-second stop is complete+clean, fee/token gates pass, replay passes all strict checks, and exact-scope trade coverage passes without threshold changes",
+  "inputs": {
+    "manifest": {
+      "bytes": 1390,
+      "path": "data/tape/l2/session_manifests/d40f8e08439548d68320276488001c27.json",
+      "sha256": "1751c433276a42f155d2fe6481bec3bca27fa39707706f163e1f179adea0f9e8"
+    },
+    "replay_script": {
+      "path": "scripts/clob_l2_replay.py",
+      "sha256": "ed386bce7927f4561b1aec4e4cb4c51f81f70cdb33a7a4d01a46877f72757b0c"
+    },
+    "token_universe": {
+      "bytes": 70656,
+      "path": "data/tape/l2/session_manifests/token_sets/b0f9af93e955e89d376a987e1ebbbc77857687dbea7064dc01d75e1692571329.json",
+      "sha256": "b0f9af93e955e89d376a987e1ebbbc77857687dbea7064dc01d75e1692571329"
+    },
+    "trade_coverage_script": {
+      "path": "scripts/audit_trade_tape_coverage.py",
+      "sha256": "dee408a7feb7487e7763514bcaefd5d27d5cc8496e119481fcb4aa3bcb5ff5bf"
+    },
+    "universe_snapshot": {
+      "bytes": 343843,
+      "path": "data/tape/l2/session_manifests/universe_snapshots/a30f968c8f89b0b1d0e336ea6b137f4e81238e62cf5e89b73ea2577b65f8511f.json",
+      "sha256": "a30f968c8f89b0b1d0e336ea6b137f4e81238e62cf5e89b73ea2577b65f8511f"
+    }
+  },
+  "primary_metric": "both independent audit gates PASS",
+  "prohibitions": [
+    "no credentials",
+    "no order signing",
+    "no order submission",
+    "no live trading",
+    "no tape rewrite",
+    "no threshold relaxation"
+  ],
+  "schema": "poly_weather.public_l2_session_admission_prereg_v1",
+  "session_id": "d40f8e08439548d68320276488001c27",
+  "session_status_at_prereg": "running clean so far; outcome not observed",
+  "stop_rules": {
+    "fail": "either gate fails; retain evidence and do not admit",
+    "pass": "both gates PASS"
+  },
+  "trial_budget": {
+    "replay_runs": 1,
+    "trade_coverage_runs": 1
+  }
+}

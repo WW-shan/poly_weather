@@ -1,17 +1,16 @@
 # Next action
 
-1. Keep `fe9eee954d5348ccbc82575d478ae53f` running to its natural three-hour
-   stop at approximately `2026-11-28T03:17:57Z`. Do not restart it merely to
-   obtain a nicer result.
-2. At natural stop, require the same immutable evidence chain used for `06cf`:
-   `session_complete=true`, `session_clean=true`, 666/666 registered/ready/seen,
-   complete fee schedules, zero gaps/reconnects/errors/anomalies/regressions/
-   stale/superseded/pending/cap/post-stop events, then strict replay and frozen
-   trade coverage.
-3. If `fe9` is unclean, retain the failed session and investigate its transport
-   trace. Do not relax admission gates or overwrite the failed tape. The current
-   `06cf` admission remains valid for bounded public replay regardless.
-4. Continue requiring `DATA_BLOCKED` for private own-order lifecycle, exact own
-   queue, partial maker fills, cancel/replace and private fee receipts.
-5. PnL remains `PNL_PENDING`; production remains `NO-GO`. No credentials, order
-   signing, or order submission.
+1. Keep `d40f8e08439548d68320276488001c27` running to its natural 10,800-second
+   stop. Do not restart it while all 9 shards remain generation 1 with zero
+   gaps/reconnects/errors.
+2. Continue the 1-second status-mtime monitor and 10-second proxy-WS monitor.
+   A failure must distinguish event-loop blocking (status file stops advancing)
+   from blocked heartbeat/proxy transport (status advances while PING/PONG and
+   download stop).
+3. At natural stop, run the pre-registered replay and trade-coverage commands in
+   `audits/public_l2_admission_d40_20261128T101600Z/`. Admit only on both PASS.
+4. If `d40` fails, retain the tape and telemetry; do not relax gates or rewrite
+   the session. Use the failure evidence to implement the smallest tested
+   transport/heartbeat repair.
+5. Private own-order lifecycle/queue/fees remain `DATA_BLOCKED`; PnL remains
+   `PNL_PENDING`; production remains `NO-GO`. No credentials or orders.

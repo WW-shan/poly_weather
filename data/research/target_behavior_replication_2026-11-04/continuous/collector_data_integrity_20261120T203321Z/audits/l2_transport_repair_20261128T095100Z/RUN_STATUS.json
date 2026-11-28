@@ -1,0 +1,22 @@
+{
+  "candidate_session_id": "3d62d7a7eaed4b018d42ff2da5240dae",
+  "candidate_status_path": "data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/l2_transport_repair_20261128T095100Z/CANDIDATE_DIRECT_15M/l2_status.json",
+  "candidate_tape": "data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/l2_transport_repair_20261128T095100Z/CANDIDATE_DIRECT_15M/l2/events_20261128_3d62d7a7eaed4b018d42ff2da5240dae.jsonl",
+  "completed_at_utc": "2026-11-28T09:56:00Z",
+  "observed_before_stop": {
+    "errors": 0,
+    "gaps": 0,
+    "reconnects": 0,
+    "superseded_deltas": 2
+  },
+  "prohibitions": [
+    "no credentials",
+    "no orders",
+    "no tape rewrite",
+    "no threshold change"
+  ],
+  "reason": "Treatment was not actually direct: websockets used the macOS system proxy because proxy=None was not used; explicit proxy=None handshake timed out, proving direct route unavailable. Candidate session 3d62d7a7eaed4b018d42ff2da5240dae was terminated without a stop boundary.",
+  "schema": "poly_weather.l2_transport_repair_run_status_v1",
+  "started_at_utc": "2026-11-28T09:49:05Z",
+  "status": "INVALIDATED"
+}

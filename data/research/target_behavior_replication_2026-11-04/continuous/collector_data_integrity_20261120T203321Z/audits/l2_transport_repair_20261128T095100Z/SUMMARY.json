@@ -1,0 +1,9 @@
+{
+  "candidate_session_id": "3d62d7a7eaed4b018d42ff2da5240dae",
+  "direct_connect_probe": "explicit websockets proxy=None timed out after 15 seconds; system-proxy auto mode connected in 1.045 seconds",
+  "hypothesis": "H-C21",
+  "next_action": "Do not infer direct-vs-proxy performance from this run. Continue the natural live session and use its mtime/heartbeat/proxy telemetry if it fails.",
+  "reason": "Treatment was not actually direct: websockets used the macOS system proxy because proxy=None was not used; explicit proxy=None handshake timed out, proving direct route unavailable. Candidate session 3d62d7a7eaed4b018d42ff2da5240dae was terminated without a stop boundary.",
+  "schema": "poly_weather.l2_transport_repair_summary_v1",
+  "verdict": "INVALIDATED"
+}

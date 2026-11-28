@@ -1,0 +1,40 @@
+{
+  "control": "concurrent live collector through PM_PROXY on the same universe class",
+  "created_at_utc": "2026-11-28T09:49:05Z",
+  "falsifier": "direct-path run records any no-close-frame, gap, reconnect, parse/persistence failure, or fails to reach a clean 900-second stop",
+  "hypothesis": "H-C21: the simultaneous multi-shard no-close-frame resets are caused by the local SOCKS proxy transport rather than Polymarket market-stream behavior or shard count",
+  "prediction": "an isolated direct-path 882-token/9-shard run remains complete/clean for 900 seconds with zero transport errors while the concurrent live proxy path continues to show or has recently shown simultaneous no-close-frame failures",
+  "primary_metric": "clean transport session for 900 seconds",
+  "prohibitions": [
+    "no credentials",
+    "no order signing",
+    "no order submission",
+    "no live tape rewrite",
+    "no threshold relaxation"
+  ],
+  "schema": "poly_weather.l2_transport_repair_prereg_v1",
+  "secondary_metrics": [
+    "no_close_frame_errors",
+    "gaps",
+    "reconnects",
+    "heartbeats_sent",
+    "pongs_received",
+    "messages"
+  ],
+  "source_hashes": {
+    "clob_l2_recorder": "b245cd86a2747cd76e19aa12260776dac003fc2cbbf36497a2882db7a59bdede",
+    "clob_market_cache_stream": "468a82eb32a82195450ff251c6c62c4b5916c5fb9340a11be082af4f3dee726d",
+    "runner": "e3a61b30d714c2b1265b563a939bad7afbe091a65697f96aa99030f75ddd6a6a"
+  },
+  "stop_rules": {
+    "fail": "any permanent violation or early stop",
+    "pass": "session_complete=true and session_clean=true after 900 seconds with zero permanent violations"
+  },
+  "treatment": {
+    "duration_seconds": 900,
+    "expected_shards": 9,
+    "max_assets_per_shard": 100,
+    "proxy": null,
+    "transport": "direct"
+  }
+}

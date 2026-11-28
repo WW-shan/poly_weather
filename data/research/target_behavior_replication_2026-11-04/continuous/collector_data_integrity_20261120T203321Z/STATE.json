@@ -207,14 +207,17 @@
       "session_id": "593987a0974846ebabf4e162fa804fe7"
     }
   ],
-  "current_hypothesis": "H-C20: 06cf is independently sufficient for bounded public L2 replay; H-C19 shard-count-only reset cause remains unconfirmed",
+  "current_hypothesis": "H-C22: failed sessions show heartbeat cadence loss before simultaneous transport closure; the current 9-shard session currently maintains healthy cadence",
   "current_live_session": {
-    "evidence": "data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/public_l2_admission_06cf_20261128T005500Z/LIVE_COLLECTOR_CHECKPOINT_06CF.json",
-    "ready_tokens": 666,
-    "registered_tokens": 666,
-    "session_id": "fe9eee954d5348ccbc82575d478ae53f",
-    "shards": 7,
-    "status": "running_clean_so_far"
+    "clean_so_far": true,
+    "elapsed_seconds": 3607,
+    "evidence": "audits/public_l2_admission_d40_20261128T101600Z/PREREG.json",
+    "heartbeats_sent": 3245,
+    "pongs_received": 3244,
+    "ready_tokens": 882,
+    "registered_tokens": 882,
+    "session_id": "d40f8e08439548d68320276488001c27",
+    "shards": 9
   },
   "current_session": {
     "errors": [],
@@ -244,7 +247,7 @@
     "session_complete": true,
     "session_id": "8babb8b60b6d4846a538432fe68a80a8"
   },
-  "cycle": 46,
+  "cycle": 47,
   "d45_replay": {
     "bad_json": 0,
     "coverage_complete": true,
@@ -706,9 +709,9 @@
     "timeout_seconds": 180
   },
   "historical_manifest_restriction": "9d71 and other pre-recovery sessions cannot be treated as currently reproducible clean evidence because their manifests/tapes were deleted. Preserve their audit summaries, but require ee9d or a later session for the exact clean gate.",
-  "incumbent": "06cf6618a481476185feba87add2d1e2 (PUBLIC_L2_BACKTEST_DATA_ADMITTED; private lifecycle DATA_BLOCKED; production NO-GO)",
+  "incumbent": "06cf6618a481476185feba87add2d1e2 (PUBLIC_L2_BACKTEST_DATA_ADMITTED); current d40 session pending",
   "known_external_limitation": "Mid-session CLOB transport disconnects occur; a segment with any gap/reconnect is rejected. Local collector does not fabricate continuity across the gap.",
-  "last_checkpoint_utc": "2026-11-28T00:56:00Z",
+  "last_checkpoint_utc": "2026-11-28T10:45:24Z",
   "latest_admission": {
     "admission": "PUBLIC_L2_BACKTEST_DATA_ADMITTED",
     "evidence": "data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/public_l2_admission_06cf_20261128T005500Z/FINAL_ADMISSION_06CF.json",
@@ -786,7 +789,7 @@
     "gamma_proxy": "HTTP 200 on HEAD probe; subsequent bounded GET failed with empty body/SSL_ERROR_SYSCALL",
     "websocket": "ConnectionResetError on both shards"
   },
-  "next_action": "Keep fe9eee954d5348ccbc82575d478ae53f under observation to its natural 3-hour stop; if complete+clean, run the same replay/trade-coverage gates. If it fails, retain the failed session and diagnose the transport trace without relaxing gates or restarting clean-session work.",
+  "next_action": "Continue d40f8e08439548d68320276488001c27 without restart to its natural 3-hour stop. If complete+clean, run pre-registered replay and trade coverage. If it fails, use the 1-second status-mtime and proxy-WS telemetry to distinguish event-loop blocking from blocked PING/upstream tunnel loss.",
   "no_progress_cycles": 0,
   "pair_fee_history_fix": {
     "bug": "pair_shadow_replay.main did not load/pass point-in-time fee schedules, so maker fill fee_schedule was null",
@@ -869,7 +872,7 @@
     "tape_deleted_after_verification": true
   },
   "production": "NO-GO",
-  "progress_signature": "e81ac424583c2ac79e6551b5d24f8d79704541e5079f31ddca3a8186636af0e3",
+  "progress_signature": "3987ccddb363a176781768b20090fca76b53b631aa38cb18122468aa1715fa1c",
   "rejected_recent_sessions": [
     {
       "evidence": "data/research/cleanroom_20261124_final_live_da43/REJECTED_L2_677A_TIME_REGRESSION_20261124.json",
@@ -1101,6 +1104,7 @@
     "selected_cycle": 185,
     "status": "PASS"
   },
+  "transport_repair": "audits/l2_transport_repair_20261128T095100Z/SUMMARY.json",
   "universe": {
     "all_highest_temperature": true,
     "conditions": 476,
