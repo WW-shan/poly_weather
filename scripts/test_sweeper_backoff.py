@@ -683,3 +683,23 @@ def test_sweep_market_applies_one_frozen_window_to_both_role_views(monkeypatch):
     _row, trades = sweeper.sweep_market(row, 0, 100, window_end=200)
     assert [t['transactionHash'] for t in trades] == ['0xOLD'], trades
     assert all(t['marketRole'] == 'taker' for t in trades)
+
+
+def test_reused_universe_reload_merges_target_active_supplement(monkeypatch):
+    now = sweeper.time.time()
+    disk = [{'conditionId': '0xbase', 'yes': 'by', 'no': 'bn',
+             'slug': 'highest-temperature-in-x', 'accepting': True,
+             'seen': int(now), 'end': '2026-12-01T00:00:00Z',
+             'policy': 'highest-temperature>=500'}]
+    supplement = [{'conditionId': '0xlow', 'yes': 'ly', 'no': 'ln',
+                   'slug': 'lowest-temperature-in-y', 'accepting': True,
+                   'seen': int(now), 'end': '2026-12-01T00:00:00Z',
+                   'vol24': 0, 'policy': 'target-active-temperature-v1'}]
+    monkeypatch.setattr(sweeper, 'load_disk_universe', lambda *a, **k: disk)
+    monkeypatch.setattr(
+        sweeper, 'load_target_active_supplement', lambda *a, **k: supplement)
+
+    rows, changed = sweeper.reload_reused_universe([], now=now)
+
+    assert changed is True
+    assert [row['conditionId'] for row in rows] == ['0xbase', '0xlow']

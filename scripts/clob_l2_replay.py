@@ -176,7 +176,16 @@ class L2Replay:
         self._manifest_without: set[str] = set()
         self._manifest_invalid: set[str] = set()
         self._manifest_expected: dict[str, list[str]] = {}
+        self._manifest_startup_shards: dict[str, list[list[str]]] = {}
         self._manifest_boundaries: dict[str, dict[str, Any]] = {}
+        self._membership_tokens: dict[str, set[str]] = {}
+        self._membership_shards: dict[str, list[list[str]]] = {}
+        self._membership_token_shards: dict[str, dict[str, int]] = {}
+        self._membership_events: dict[str, list[dict[str, Any]]] = {}
+        self._membership_last_observed: dict[str, float] = {}
+        self._membership_seen_event_shards: dict[str, set[int]] = {}
+        self._final_manifest_verified: set[str] = set()
+        self._membership_journal_verified: set[str] = set()
         self._started_sessions: set[str] = set()
         self._orphan_stops: set[str] = set()
         self._manifest_results: dict[str, dict[str, Any]] = {}
@@ -814,14 +823,406 @@ class L2Replay:
         self._manifest_verified.add(session)
         self._manifest_snapshot_verified.add(session)
         self._manifest_expected[session] = sorted(tokens)
+        self._manifest_startup_shards[session] = [
+            list(shard) for shard in shards]
+        self._membership_tokens[session] = set(tokens)
+        self._membership_shards[session] = [list(shard) for shard in shards]
+        token_shards: dict[str, int] = {}
+        for index, shard in enumerate(shards):
+            for token in shard:
+                token_shards[token] = index
+        self._membership_token_shards[session] = token_shards
+        self._membership_events.setdefault(session, [])
+        self._membership_seen_event_shards.setdefault(session, set())
         boundary.update({
             'manifest_sha256': actual_sha,
             'verified': True,
         })
 
+    def _validate_membership_epoch(
+            self, session: str, raw: Any, *, append: bool,
+    ) -> tuple[dict[str, Any], list[str], list[list[str]], list[str]] | None:
+        """Validate one membership epoch against the active session union."""
+        if not isinstance(raw, dict):
+            self._manifest_invalid.add(session)
+            self._manifest_error(session, 'membership epoch is not an object')
+            return None
+        if raw.get('schema') != 'poly_weather.clob_l2_membership_epoch_v1':
+            self._manifest_invalid.add(session)
+            self._manifest_error(session, 'membership epoch schema mismatch')
+            return None
+        if str(raw.get('session_id')) != session:
+            self._manifest_invalid.add(session)
+            self._manifest_error(session, 'membership epoch session_id mismatch')
+            return None
+        prior_events = self._membership_events.get(session, [])
+        expected_epoch = len(prior_events) + 1
+        epoch = raw.get('epoch')
+        if (not isinstance(epoch, int) or isinstance(epoch, bool)
+                or epoch != expected_epoch):
+            self._manifest_invalid.add(session)
+            self._manifest_error(
+                session, f'membership epoch ordering mismatch: expected {expected_epoch}')
+            return None
+        try:
+            observed = float(raw.get('observed_ts'))
+            if not math.isfinite(observed):
+                raise ValueError('non-finite observed_ts')
+            source_ts = raw.get('source_ts')
+            if source_ts is not None:
+                source_ts = float(source_ts)
+                if not math.isfinite(source_ts) or source_ts > observed:
+                    raise ValueError('source_ts exceeds observed_ts')
+        except (TypeError, ValueError, OverflowError):
+            self._manifest_invalid.add(session)
+            self._manifest_error(session, 'membership epoch observation time is invalid')
+            return None
+        previous_observed = self._membership_last_observed.get(session)
+        if previous_observed is not None and observed < previous_observed:
+            self._manifest_invalid.add(session)
+            self._manifest_error(session, 'membership observed_ts is not monotonic')
+            return None
+        source_sha = raw.get('source_sha256')
+        if source_sha is not None:
+            source_sha = str(source_sha).lower()
+            if len(source_sha) != 64 or any(
+                    char not in '0123456789abcdef' for char in source_sha):
+                self._manifest_invalid.add(session)
+                self._manifest_error(session, 'membership source_sha256 is invalid')
+                return None
+        markets = raw.get('markets')
+        if not isinstance(markets, list) or not markets:
+            self._manifest_invalid.add(session)
+            self._manifest_error(session, 'membership epoch lacks markets')
+            return None
+        known_conditions = {
+            str(row.get('conditionId') or '').lower()
+            for previous in prior_events for row in previous.get('markets', [])
+            if isinstance(row, dict)
+        }
+        # The startup epoch is represented by the start manifest, not by an
+        # event.  Seed duplicate checks from its registered token union.
+        known_tokens = set(self._membership_tokens.get(session, set()))
+        conditions: list[str] = []
+        tokens: list[str] = []
+        for market in markets:
+            if not isinstance(market, dict):
+                self._manifest_invalid.add(session)
+                self._manifest_error(session, 'membership market is not an object')
+                return None
+            condition = str(market.get('conditionId') or '').strip().lower()
+            yes = str(market.get('yes') or '')
+            no = str(market.get('no') or '')
+            if not condition or not yes or not no or yes == no:
+                self._manifest_invalid.add(session)
+                self._manifest_error(session, 'membership market lacks condition/tokens')
+                return None
+            if condition in known_conditions or condition in conditions:
+                self._manifest_invalid.add(session)
+                self._manifest_error(session, f'duplicate membership condition: {condition}')
+                return None
+            for token in (yes, no):
+                if token in known_tokens or token in tokens:
+                    self._manifest_invalid.add(session)
+                    self._manifest_error(session, f'duplicate membership token: {token}')
+                    return None
+                tokens.append(token)
+            conditions.append(condition)
+        raw_shards = raw.get('shards')
+        if not isinstance(raw_shards, list) or not raw_shards:
+            self._manifest_invalid.add(session)
+            self._manifest_error(session, 'membership epoch lacks shards')
+            return None
+        shards: list[list[str]] = []
+        for raw_shard in raw_shards:
+            if not isinstance(raw_shard, list) or not raw_shard:
+                self._manifest_invalid.add(session)
+                self._manifest_error(session, 'membership shard is invalid')
+                return None
+            shard = [str(token) for token in raw_shard if token]
+            if len(shard) != len(raw_shard) or shard != sorted(shard):
+                self._manifest_invalid.add(session)
+                self._manifest_error(session, 'membership shard tokens are invalid')
+                return None
+            shards.append(shard)
+        sorted_tokens = sorted(tokens)
+        shard_tokens = [token for shard in shards for token in shard]
+        if (shard_tokens != sorted_tokens
+                or raw.get('tokens') != sorted_tokens):
+            self._manifest_invalid.add(session)
+            self._manifest_error(session, 'membership shards do not exactly cover tokens')
+            return None
+        if (raw.get('condition_count') != len(markets)
+                or raw.get('token_count') != len(sorted_tokens)):
+            self._manifest_invalid.add(session)
+            self._manifest_error(session, 'membership epoch counts mismatch')
+            return None
+        base_shard = len(self._membership_shards.get(session, []))
+        seen_shards = self._membership_seen_event_shards.get(session, set())
+        if any(base_shard + offset in seen_shards
+               for offset in range(len(shards))):
+            self._manifest_invalid.add(session)
+            self._manifest_error(
+                session, 'membership epoch was recorded after a late shard event')
+            return None
+        if append:
+            self._membership_events.setdefault(session, []).append(
+                json.loads(json.dumps(raw)))
+            self._membership_last_observed[session] = observed
+            existing_tokens = self._membership_tokens.setdefault(session, set())
+            existing_tokens.update(sorted_tokens)
+            existing_shards = self._membership_shards.setdefault(session, [])
+            token_shards = self._membership_token_shards.setdefault(session, {})
+            for offset, shard in enumerate(shards):
+                target_shard = base_shard + offset
+                existing_shards.append(list(shard))
+                for token in shard:
+                    token_shards[token] = target_shard
+        return raw, conditions, shards, sorted_tokens
+
+    def _process_membership_event(
+            self, envelope: dict[str, Any], session: str,
+    ) -> bool:
+        if session not in self._manifest_expected:
+            self._manifest_invalid.add(session)
+            self._manifest_error(session, 'membership event without verified start manifest')
+            self._invalid_events += 1
+            return False
+        validation = self._validate_membership_epoch(
+            session, envelope.get('membership'), append=True)
+        if validation is None:
+            self._invalid_events += 1
+            self._mark_session_anomaly('invalid membership epoch')
+            return False
+        epoch, _conditions, _shards, _tokens = validation
+        received = envelope.get('received_ts')
+        try:
+            if received is not None and float(epoch['observed_ts']) > float(received):
+                raise ValueError('membership observed after receipt')
+        except (TypeError, ValueError, OverflowError):
+            self._manifest_invalid.add(session)
+            self._manifest_error(session, 'membership epoch receipt precedes observation')
+            self._invalid_events += 1
+            return False
+        self._counts['event:membership'] += 1
+        return True
+
+    def _event_membership_tokens(
+            self, event_type: str, event: dict[str, Any]) -> list[str]:
+        if event_type in {'book', 'book_empty', 'tick_size_change',
+                          'last_trade_price'}:
+            token = _asset_id(event)
+            return [token] if token else []
+        if event_type == 'price_change':
+            raw = event.get('price_changes')
+            if not isinstance(raw, list):
+                return []
+            return [token for item in raw if isinstance(item, dict)
+                    for token in [_asset_id(item)] if token]
+        return []
+
+    def _validate_live_event_membership(
+            self, session: str, event_type: str, event: dict[str, Any],
+            shard: int,
+    ) -> bool:
+        expected_tokens = self._membership_tokens.get(session)
+        if expected_tokens is None:
+            return True
+        self._membership_seen_event_shards.setdefault(session, set()).add(int(shard))
+        shards = self._membership_shards.get(session, [])
+        if shard < 0 or shard >= len(shards):
+            self._manifest_invalid.add(session)
+            self._manifest_error(
+                session, f'late shard {shard} event observed before membership epoch')
+            self._invalid_events += 1
+            self._mark_session_anomaly('event on unadmitted shard')
+            return False
+        token_shards = self._membership_token_shards.get(session, {})
+        for token in self._event_membership_tokens(event_type, event):
+            if token not in expected_tokens:
+                self._manifest_invalid.add(session)
+                self._manifest_error(
+                    session, f'event token outside admitted membership: {token[:24]}')
+                self._invalid_events += 1
+                self._mark_session_anomaly('event token outside membership')
+                return False
+            if token_shards.get(token) != shard:
+                self._manifest_invalid.add(session)
+                self._manifest_error(
+                    session, f'event token attributed to wrong shard: {token[:24]}')
+                self._invalid_events += 1
+                self._mark_session_anomaly('event token shard mismatch')
+                return False
+        return True
+
+    def _verify_final_membership_evidence(
+            self, session: str, stop: dict[str, Any],
+    ) -> bool:
+        events = self._membership_events.get(session, [])
+        final_path = stop.get('final_manifest_path')
+        final_sha = stop.get('final_manifest_sha256')
+        journal_ref = stop.get('membership_journal')
+        if not events and not any((final_path, final_sha, journal_ref)):
+            return True
+        if (not isinstance(final_path, str) or not final_path
+                or not isinstance(final_sha, str) or not final_sha
+                or not isinstance(journal_ref, dict)):
+            self._manifest_invalid.add(session)
+            self._manifest_error(
+                session, 'dynamic membership stop evidence is incomplete')
+            return False
+        journal_payload = self._verified_reference_payload(
+            session, journal_ref, label='membership journal')
+        if journal_payload is None:
+            return False
+        try:
+            journal = json.loads(journal_payload.decode('utf-8'))
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            self._manifest_invalid.add(session)
+            self._manifest_error(session, f'invalid membership journal JSON: {exc}')
+            return False
+        if (not isinstance(journal, dict)
+                or journal.get('schema') != 'poly_weather.clob_l2_membership_journal_v1'
+                or str(journal.get('session_id')) != session):
+            self._manifest_invalid.add(session)
+            self._manifest_error(session, 'membership journal schema/session mismatch')
+            return False
+        epochs = journal.get('epochs')
+        if (not isinstance(epochs, list) or not epochs
+                or journal.get('epoch_count') != len(epochs)):
+            self._manifest_invalid.add(session)
+            self._manifest_error(session, 'membership journal epoch count mismatch')
+            return False
+        startup = epochs[0]
+        startup_tokens = sorted(
+            token for shard in startup.get('shards', []) for token in shard)
+        startup_shards = self._manifest_startup_shards.get(session, [])
+        if (startup.get('epoch') != 0
+                or startup.get('reason') != 'startup'
+                or str(startup.get('session_id')) != session
+                or startup_tokens != sorted(self._manifest_expected.get(session, []))
+                or startup.get('tokens') != startup_tokens
+                or startup.get('shards') != startup_shards):
+            self._manifest_invalid.add(session)
+            self._manifest_error(session, 'membership startup epoch disagrees with manifest')
+            return False
+        if epochs[1:] != events:
+            self._manifest_invalid.add(session)
+            self._manifest_error(
+                session, 'membership events disagree with final journal')
+            return False
+        final_tokens = sorted(self._membership_tokens.get(session, set()))
+        final_shards = self._membership_shards.get(session, [])
+        if (journal_ref.get('token_count') != len(final_tokens)
+                or journal_ref.get('epoch_count') != len(epochs)):
+            self._manifest_invalid.add(session)
+            self._manifest_error(session, 'membership journal reference counts mismatch')
+            return False
+        self._membership_journal_verified.add(session)
+
+        final_count = stop.get('final_token_count')
+        final_shard_count = stop.get('final_shard_count')
+        if (final_count != len(final_tokens)
+                or final_shard_count != len(final_shards)
+                or stop.get('registered_tokens') != len(final_tokens)
+                or stop.get('membership_epochs') != len(epochs)):
+            self._manifest_invalid.add(session)
+            self._manifest_error(session, 'final membership boundary counts mismatch')
+            return False
+        # The exact final manifest size is not repeated at the stop boundary;
+        # verify its digest and parse it directly.  The synthetic replay below
+        # performs the complete reference/schema validation.
+        try:
+            final_relative = Path(final_path)
+            if final_relative.is_absolute():
+                raise ValueError('path must be relative')
+            root = self.manifest_root.resolve()
+            final_target = (root / final_relative).resolve()
+            final_target.relative_to(root)
+            final_payload = final_target.read_bytes()
+        except (OSError, ValueError) as exc:
+            self._manifest_invalid.add(session)
+            self._manifest_error(session, f'final manifest unavailable: {exc}')
+            return False
+        if hashlib.sha256(final_payload).hexdigest() != final_sha.lower():
+            self._manifest_invalid.add(session)
+            self._manifest_error(session, 'final manifest sha256 mismatch')
+            return False
+        try:
+            final_manifest = json.loads(final_payload.decode('utf-8'))
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            self._manifest_invalid.add(session)
+            self._manifest_error(session, f'invalid final manifest JSON: {exc}')
+            return False
+        if not isinstance(final_manifest, dict):
+            self._manifest_invalid.add(session)
+            self._manifest_error(session, 'final manifest is not an object')
+            return False
+        if final_manifest.get('membership_journal') != journal_ref:
+            self._manifest_invalid.add(session)
+            self._manifest_error(session, 'final manifest journal reference mismatch')
+            return False
+        token_ref = final_manifest.get('token_universe')
+        token_payload = self._verified_reference_payload(
+            session, token_ref, label='final token universe')
+        if token_payload is None:
+            return False
+        try:
+            token_doc = json.loads(token_payload.decode('utf-8'))
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            self._manifest_invalid.add(session)
+            self._manifest_error(session, f'invalid final token universe JSON: {exc}')
+            return False
+        if (not isinstance(token_doc, dict)
+                or token_doc.get('tokens') != final_tokens):
+            self._manifest_invalid.add(session)
+            self._manifest_error(session, 'final token universe disagrees with journal')
+            return False
+        if final_manifest.get('shard_membership') is not None:
+            shard_payload = self._verified_reference_payload(
+                session, final_manifest.get('shard_membership'),
+                label='final shard membership')
+            if shard_payload is None:
+                return False
+            try:
+                shard_doc = json.loads(shard_payload.decode('utf-8'))
+            except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+                self._manifest_invalid.add(session)
+                self._manifest_error(
+                    session, f'invalid final shard membership JSON: {exc}')
+                return False
+            if (not isinstance(shard_doc, dict)
+                    or shard_doc.get('shards') != final_shards):
+                self._manifest_invalid.add(session)
+                self._manifest_error(session, 'final shards disagree with journal')
+                return False
+
+        validator = L2Replay(manifest_root=self.manifest_root)
+        validator.process({
+            'schema': 'poly_weather.clob_l2_session_boundary_v1',
+            'boundary': 'start', 'session_id': session, 'received_ts': 0.0,
+            'registered_tokens': final_count,
+            'shard_count': final_shard_count,
+            'manifest_path': final_path,
+            'manifest_sha256': final_sha,
+        })
+        validator_summary = validator.summary()['manifest']
+        validator_result = validator_summary.get('last_session') or {}
+        if validator_result.get('manifest_verified') is not True:
+            self._manifest_invalid.add(session)
+            self._manifest_error(session, 'final manifest full verification failed')
+            for error in validator_summary.get('errors', [])[:10]:
+                self._manifest_error(session, f'final manifest: {error}')
+            return False
+        self._final_manifest_verified.add(session)
+        return True
+
     def _manifest_result(
             self, session: str, *, closed: bool) -> dict[str, Any]:
-        expected = self._manifest_expected.get(session)
+        startup_expected = self._manifest_expected.get(session)
+        expected = (
+            sorted(self._membership_tokens.get(session, set()))
+            if startup_expected is not None else None)
         boundary = self._manifest_boundaries.get(session, {})
         if expected is None:
             return {
@@ -861,6 +1262,10 @@ class L2Replay:
         boundary_missing_count = stop.get('missing_token_count')
         boundary_missing_sample = stop.get('missing_tokens_sample')
         boundary_universe_fresh = stop.get('universe_fresh')
+        boundary_registered = stop.get('registered_tokens')
+        boundary_final_count = stop.get('final_token_count')
+        boundary_final_shards = stop.get('final_shard_count')
+        boundary_membership_epochs = stop.get('membership_epochs')
         health = stop.get('health')
         cache_stats = stop.get('cache_stats')
         replay_gap_count = int(self._session_gaps.get(session, 0))
@@ -957,6 +1362,23 @@ class L2Replay:
             if (not isinstance(boundary_universe_fresh, bool)
                     or boundary_universe_fresh != manifest_fresh):
                 disagreement = True
+        if (boundary_registered is not None
+                and boundary_registered != len(expected)):
+            disagreement = True
+        if (boundary_final_count is not None
+                and boundary_final_count != len(expected)):
+            disagreement = True
+        membership_events = len(self._membership_events.get(session, []))
+        membership_expected = 1 + membership_events
+        membership_required = bool(
+            membership_events or boundary_final_count is not None
+            or stop.get('final_manifest_path') is not None
+            or stop.get('membership_journal') is not None)
+        final_manifest_verified = session in self._final_manifest_verified
+        membership_journal_verified = session in self._membership_journal_verified
+        if (boundary_membership_epochs is not None
+                and boundary_membership_epochs != membership_expected):
+            disagreement = True
         if isinstance(boundary_missing, list):
             reported = sorted({str(token) for token in boundary_missing if token})
             if reported != missing_ready:
@@ -969,9 +1391,12 @@ class L2Replay:
         if disagreement:
             self._manifest_stop_disagreements += 1
             self._manifest_error(session, 'stop boundary disagrees with replay state')
+        membership_complete = bool(
+            not membership_required
+            or (final_manifest_verified and membership_journal_verified))
         complete = bool(closed and not missing_seen and not missing_ready
                         and not boundary_gap_evidence and not disagreement
-                        and events_after_stop == 0)
+                        and events_after_stop == 0 and membership_complete)
         # A complete session can still contain safely skipped stale updates.
         # Strict execution evidence requires an explicit recorder clean flag
         # and zero replay/status anomalies.
@@ -991,6 +1416,14 @@ class L2Replay:
             'manifest_verified': True,
             'closed': bool(closed),
             'registered_tokens': len(expected),
+            'startup_registered_tokens': len(startup_expected),
+            'membership_added_tokens': max(0, len(expected) - len(startup_expected)),
+            'membership_epochs': (
+                membership_expected if membership_required else 0),
+            'final_manifest_verified': final_manifest_verified,
+            'membership_journal_verified': membership_journal_verified,
+            'final_token_count': len(expected),
+            'final_shard_count': len(self._membership_shards.get(session, [])),
             'seen_tokens': len(seen),
             'ready_tokens': len(ready),
             'missing_seen_tokens': len(missing_seen),
@@ -1115,7 +1548,15 @@ class L2Replay:
                         'registered_tokens': envelope.get('registered_tokens'),
                         'health': envelope.get('health'),
                         'cache_stats': envelope.get('cache_stats'),
+                        'final_manifest_path': envelope.get('final_manifest_path'),
+                        'final_manifest_sha256': envelope.get('final_manifest_sha256'),
+                        'membership_journal': envelope.get('membership_journal'),
+                        'membership_epochs': envelope.get('membership_epochs'),
+                        'final_token_count': envelope.get('final_token_count'),
+                        'final_shard_count': envelope.get('final_shard_count'),
                     }
+                    self._verify_final_membership_evidence(
+                        session_key, boundary_state['stop'])
                     self._finalize_manifest(session_key, closed=True)
                 if session is not None:
                     self._closed_sessions.add(str(session))
@@ -1129,6 +1570,13 @@ class L2Replay:
 
         if not self._note_session(envelope.get('session_id'), boundary=False):
             return False
+
+        if envelope.get('schema') == 'poly_weather.clob_l2_membership_event_v1':
+            session = self._current_session
+            if not session:
+                self._invalid_events += 1
+                return False
+            return self._process_membership_event(envelope, session)
 
         status = envelope.get('status_event')
         if isinstance(status, dict):
@@ -1161,6 +1609,9 @@ class L2Replay:
             self._counts['stale_generation_events'] += 1
             return False
         event_type = str(event.get('event_type') or event.get('type') or 'unknown')
+        if not self._validate_live_event_membership(
+                expected_session or '', event_type, event, shard):
+            return False
         self._counts[f'event:{event_type}'] += 1
         try:
             if event_type == 'book':
@@ -1661,6 +2112,11 @@ class L2Replay:
             and len(snapshot_verified) == len(verified)
             and len(universe_fresh) == len(verified)
             and len(complete) == len(verified)
+            and all(
+                (not row.get('membership_epochs'))
+                or (row.get('final_manifest_verified') is True
+                    and row.get('membership_journal_verified') is True)
+                for row in results)
         )
         manifest = {
             'sessions_with_manifest': len(verified),

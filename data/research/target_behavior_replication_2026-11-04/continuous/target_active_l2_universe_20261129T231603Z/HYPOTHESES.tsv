@@ -1,0 +1,2 @@
+ID	Mechanism	Prediction if true	Falsifier	Cheapest test	Status
+H-001	A complete T0 highest+lowest active catalog for 24h target-active events, plus append-only catalog/activity discovery, removes the legacy collection-scope misses without lookahead	A future admitted session covers >=50% of frozen target-taker signals while preserving exact causal depth, fees and boundaries	Request coverage <50%, any non-causal membership, admission failure, or fewer than 100 fills	snapshot checks, 24h public L2 session, unchanged target-taker protocol	running

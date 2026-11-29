@@ -1,0 +1,27 @@
+{
+  "compileall": {
+    "command": "python3 -m compileall -q <modified python files>",
+    "status": "PASS"
+  },
+  "diff_check": {
+    "command": "git diff --check <explicit files>",
+    "status": "PASS"
+  },
+  "focused": {
+    "command": "pytest <target-active and L2 focused suites> -q",
+    "duration_seconds": 24.8,
+    "failed": 0,
+    "passed": 343,
+    "status": "PASS"
+  },
+  "full_suite": {
+    "command": "pytest -q",
+    "duration_seconds": 117.24,
+    "failed": 0,
+    "passed": 3797,
+    "skipped": 52,
+    "status": "PASS"
+  },
+  "schema": "poly_weather.target_active_l2_verification_v1",
+  "verified_utc": "2026-11-29T23:54:01Z"
+}

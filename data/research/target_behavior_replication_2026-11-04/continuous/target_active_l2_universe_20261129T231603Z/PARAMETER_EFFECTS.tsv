@@ -1,0 +1,6 @@
+Parameter/decision	Tested range	Measured effect	Applicable slice	Interaction/limit	Confidence	Evidence
+Legacy startup volume floor	>=500 vs no floor	Legacy misses include 5 lowest-family and 14 highest-family conditions outside the static selected universe	PIT diagnosis	Volume is not a target-taker eligibility rule	observed	PIT_AVAILABILITY_ANALYSIS.json
+Startup family scope	highest only vs highest+lowest	Lowest target events cannot appear under a highest-only predicate	all target events	must cover both families	observed	PIT_AVAILABILITY_ANALYSIS.json
+Catalog discovery interval	10s	Bounds new-listing observation latency without reconnecting startup shards	mid-session	must journal before late shard event	inferred	scripts/target_active_discovery.py
+Activity discovery interval	2s	Detects newly target-traded conditions and low-volume additions	mid-session	post-signal observation cannot causally satisfy that signal	inferred	scripts/target_active_discovery.py
+Shard cap	320	2,464 tokens fit eight pair-preserving shards inside the proven ten-shard envelope	snapshot	late additions create new append-only shards	observed	artifacts/snapshot_*/TARGET_ACTIVE_SNAPSHOT.json

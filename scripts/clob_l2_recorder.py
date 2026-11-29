@@ -37,6 +37,7 @@ from clob_book_cache import BookCache
 from clob_market_cache_stream import BOOKS_URL, ClobMarketCacheStream
 from worker_lock import WorkerLocked, exclusive_worker_lock
 from weather_token_universe import _fee_schedule
+import target_active_discovery as tad
 
 ROOT = Path(__file__).resolve().parent.parent
 TAPE = ROOT / 'data' / 'tape'
@@ -90,6 +91,180 @@ def _sha256(payload: bytes) -> str:
     return hashlib.sha256(payload).hexdigest()
 
 
+class MembershipJournal:
+    """Append-only session membership epochs with PIT source evidence."""
+
+    SCHEMA = 'poly_weather.clob_l2_membership_journal_v1'
+
+    def __init__(
+            self,
+            *,
+            session_id: str,
+            started_ts: float,
+            initial_markets: list[dict[str, Any]],
+            initial_shards: list[list[str]],
+    ) -> None:
+        self.session_id = str(session_id)
+        self.started_ts = float(started_ts)
+        self._epochs: list[dict[str, Any]] = []
+        self._conditions: set[str] = set()
+        self._tokens: set[str] = set()
+        self._shards: list[list[str]] = []
+        self._append(
+            reason='startup',
+            observed_ts=self.started_ts,
+            source_ts=self.started_ts,
+            source_sha256=None,
+            markets=initial_markets,
+            shards=initial_shards,
+        )
+
+    @property
+    def epochs(self) -> int:
+        return len(self._epochs)
+
+    def _validate_markets(
+            self, markets: list[dict[str, Any]],
+    ) -> tuple[list[dict[str, Any]], list[str]]:
+        normalized: list[dict[str, Any]] = []
+        tokens: list[str] = []
+        local_conditions: set[str] = set()
+        local_tokens: set[str] = set()
+        for raw in markets or []:
+            if not isinstance(raw, dict):
+                raise ValueError('membership market must be an object')
+            condition = str(raw.get('conditionId') or '').strip().lower()
+            yes = str(raw.get('yes') or '')
+            no = str(raw.get('no') or '')
+            if not condition or not yes or not no or yes == no:
+                raise ValueError('membership market lacks condition/tokens')
+            if condition in self._conditions or condition in local_conditions:
+                raise ValueError(f'duplicate condition: {condition}')
+            for token in (yes, no):
+                if token in self._tokens or token in local_tokens:
+                    raise ValueError(f'duplicate token: {token}')
+                local_tokens.add(token)
+                tokens.append(token)
+            local_conditions.add(condition)
+            normalized.append(dict(raw))
+        return normalized, sorted(tokens)
+
+    def _validate_shards(self, shards: list[list[str]]) -> list[list[str]]:
+        out: list[list[str]] = []
+        for raw in shards or []:
+            if not isinstance(raw, list) or not raw:
+                raise ValueError('membership shard must be a non-empty list')
+            shard = [str(token) for token in raw]
+            if len(set(shard)) != len(shard) or shard != sorted(shard):
+                raise ValueError('membership shard tokens must be unique and sorted')
+            out.append(shard)
+        flat = [token for shard in out for token in shard]
+        if len(flat) != len(set(flat)):
+            raise ValueError('membership shards contain duplicate tokens')
+        return out
+
+    def _append(
+            self,
+            *,
+            reason: str,
+            observed_ts: float,
+            source_ts: float | None,
+            source_sha256: str | None,
+            markets: list[dict[str, Any]],
+            shards: list[list[str]],
+    ) -> None:
+        observed = float(observed_ts)
+        if not math.isfinite(observed) or observed < self.started_ts:
+            raise ValueError('observed_ts precedes session start')
+        if self._epochs and observed < float(self._epochs[-1]['observed_ts']):
+            raise ValueError('observed_ts is not monotonic')
+        normalized_markets, expected_tokens = self._validate_markets(markets)
+        normalized_shards = self._validate_shards(shards)
+        shard_tokens = sorted(
+            token for shard in normalized_shards for token in shard)
+        if shard_tokens != expected_tokens:
+            raise ValueError('membership shards do not exactly cover markets')
+        epoch = len(self._epochs)
+        row = {
+            'schema': 'poly_weather.clob_l2_membership_epoch_v1',
+            'session_id': self.session_id,
+            'epoch': epoch,
+            'reason': str(reason),
+            'observed_ts': observed,
+            'source_ts': None if source_ts is None else float(source_ts),
+            'source_sha256': source_sha256,
+            'markets': normalized_markets,
+            'shards': normalized_shards,
+            'tokens': expected_tokens,
+            'condition_count': len(normalized_markets),
+            'token_count': len(expected_tokens),
+        }
+        self._epochs.append(row)
+        self._conditions.update(
+            str(market['conditionId']).lower() for market in normalized_markets)
+        self._tokens.update(expected_tokens)
+        self._shards.extend(normalized_shards)
+
+    def add(
+            self,
+            *,
+            reason: str,
+            observed_ts: float,
+            source_ts: float | None,
+            source_sha256: str | None,
+            markets: list[dict[str, Any]],
+            shards: list[list[str]],
+    ) -> dict[str, Any]:
+        self._append(
+            reason=reason, observed_ts=observed_ts, source_ts=source_ts,
+            source_sha256=source_sha256, markets=markets, shards=shards)
+        return dict(self._epochs[-1])
+
+    def tokens(self) -> list[str]:
+        return sorted(self._tokens)
+
+    def shards(self) -> list[list[str]]:
+        return [list(shard) for shard in self._shards]
+
+    def markets(self) -> list[dict[str, Any]]:
+        out: list[dict[str, Any]] = []
+        for epoch in self._epochs:
+            out.extend(dict(row) for row in epoch['markets'])
+        return out
+
+    def serialize(self) -> bytes:
+        payload = {
+            'schema': self.SCHEMA,
+            'session_id': self.session_id,
+            'started_ts': self.started_ts,
+            'epoch_count': len(self._epochs),
+            'epochs': self._epochs,
+        }
+        return (json.dumps(
+            payload, sort_keys=True, separators=(',', ':'),
+            allow_nan=False) + '\n').encode('utf-8')
+
+
+def write_membership_journal(
+        root: str | Path, journal: MembershipJournal,
+) -> dict[str, Any]:
+    """Persist one immutable journal payload and return its reference."""
+    payload = journal.serialize()
+    digest = _sha256(payload)
+    relative = (
+        Path('session_manifests') / 'membership_journals' /
+        f'{digest}.json')
+    _write_content_addressed(Path(root) / relative, payload)
+    return {
+        'path': relative.as_posix(),
+        'sha256': digest,
+        'size': len(payload),
+        'epoch_count': journal.epochs,
+        'token_count': len(journal.tokens()),
+        'condition_count': len(journal.markets()),
+    }
+
+
 def _status_tape_fields(
         sink: Any, *, session_id: str,
         session_start_events: int) -> dict[str, Any]:
@@ -135,6 +310,7 @@ def write_session_manifest(
         universe_metadata: dict[str, Any] | None = None,
         max_universe_age_seconds: float = 3600.0,
         created_at: float | None = None,
+        membership_journal: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Persist the exact expected-token universe for one L2 session.
 
@@ -206,9 +382,14 @@ def write_session_manifest(
         next_offset = offset + len(shard)
         shard_ranges.append([offset, next_offset])
         offset = next_offset
+    canonical_ranges = [
+        [offset, min(offset + int(max_assets_per_shard), len(normalized_tokens))]
+        for offset in range(0, len(normalized_tokens), int(max_assets_per_shard))
+    ]
     contiguous = (
         [token for shard in normalized_shards for token in shard]
-        == normalized_tokens)
+        == normalized_tokens
+        and shard_ranges == canonical_ranges)
     shard_membership_ref = None
     manifest_schema = 'poly_weather.clob_l2_session_manifest_v2'
     if not contiguous:
@@ -250,6 +431,8 @@ def write_session_manifest(
         'universe_max_age_seconds': max_universe_age,
         'universe_fresh': universe_fresh,
         'universe_snapshot': snapshot_ref,
+        **({'membership_journal': dict(membership_journal)}
+           if membership_journal is not None else {}),
     }
     payload = (json.dumps(
         manifest, sort_keys=True, separators=(',', ':'), allow_nan=False
@@ -281,6 +464,8 @@ def write_session_manifest(
             'token_count': len(normalized_tokens),
         },
         'snapshot': snapshot_ref,
+        **({'membership_journal': dict(membership_journal)}
+           if membership_journal is not None else {}),
     }
 
 
@@ -368,7 +553,9 @@ def _active_markets_from_rows(
         # market can remain subscribed after its current 24h volume dips below
         # $500.  Legacy/manual rows are still accepted only when they satisfy
         # the full current admission policy themselves.
-        if str(row.get('policy') or '') != 'highest-temperature>=500':
+        if str(row.get('policy') or '') not in {
+                'highest-temperature>=500',
+                'target-active-temperature-v1'}:
             try:
                 volume = float(row.get('vol24') or 0)
             except (TypeError, ValueError, OverflowError):
@@ -957,6 +1144,90 @@ def _missing_token_evidence(
     return len(missing), missing[:max(0, int(sample_limit))]
 
 
+def write_membership_supplement(
+        path: str | Path, journal: MembershipJournal,
+) -> dict[str, Any]:
+    """Publish the current union for trade-tape/sweeper readers."""
+    rows = []
+    for market in journal.markets():
+        row = dict(market)
+        row['policy'] = 'target-active-temperature-v1'
+        rows.append(row)
+    rows.sort(key=lambda row: str(row.get('conditionId') or ''))
+    target = Path(path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    tmp = target.with_name(target.name + f'.{os.getpid()}.tmp')
+    payload = (json.dumps(rows, sort_keys=True, separators=(',', ':'),
+                          allow_nan=False) + '\n').encode('utf-8')
+    with tmp.open('wb') as handle:
+        handle.write(payload)
+        handle.flush()
+        os.fsync(handle.fileno())
+    os.replace(tmp, target)
+    return {
+        'path': str(target),
+        'sha256': _sha256(payload),
+        'size': len(payload),
+        'condition_count': len(rows),
+        'token_count': len(journal.tokens()),
+        'epoch_count': journal.epochs,
+    }
+
+
+async def apply_membership_candidate(
+        stream: Any,
+        journal: MembershipJournal,
+        candidate: dict[str, Any],
+        *,
+        sink: Callable[[dict[str, Any]], None],
+        session_id: str,
+        max_assets_per_shard: int,
+) -> dict[str, Any] | None:
+    """Journal one candidate epoch, then open its late-joining shard(s)."""
+    if not isinstance(candidate, dict):
+        raise ValueError('membership candidate must be an object')
+    markets = candidate.get('markets')
+    if not isinstance(markets, list) or not markets:
+        raise ValueError('membership candidate lacks markets')
+    known = {
+        str(market.get('conditionId') or '').lower()
+        for market in journal.markets()
+    }
+    new_markets = [
+        dict(market) for market in markets
+        if str(market.get('conditionId') or '').lower() not in known
+    ]
+    if not new_markets:
+        return None
+    shards = build_pair_shards(
+        new_markets, max_assets_per_shard=max_assets_per_shard)
+    epoch = journal.add(
+        reason=str(candidate.get('reason') or 'catalog_new'),
+        observed_ts=float(candidate['observed_ts']),
+        source_ts=(float(candidate['source_ts'])
+                   if candidate.get('source_ts') is not None else None),
+        source_sha256=(str(candidate['source_sha256'])
+                       if candidate.get('source_sha256') else None),
+        markets=new_markets,
+        shards=shards,
+    )
+    sink({
+        'schema': 'poly_weather.clob_l2_membership_event_v1',
+        'session_id': session_id,
+        'received_ts': time.time(),
+        'membership': epoch,
+    })
+    fee_schedules = {
+        str(token): _fee_schedule(market)
+        for market in new_markets
+        for token in (market.get('yes'), market.get('no'))
+        if token
+    }
+    for shard in shards:
+        await stream.add_shard(shard, fee_schedules=fee_schedules)
+    return epoch
+
+
 async def run_period(
     tokens: list[str],
     *,
@@ -971,6 +1242,10 @@ async def run_period(
     universe_raw: bytes | None = None,
     universe_metadata: dict[str, Any] | None = None,
     markets: list[dict[str, Any]] | None = None,
+    candidate_provider: Callable[[], Any] | None = None,
+    candidate_ack: Callable[[Any], None] | None = None,
+    discovery_interval: float = 30.0,
+    membership_supplement_path: str | Path | None = None,
 ) -> dict[str, Any]:
     """Run one bounded connection generation over ``tokens``.
 
@@ -1006,6 +1281,19 @@ async def run_period(
         max_buffered_events_total=100_000,
     )
     session_id = uuid.uuid4().hex
+    journal: MembershipJournal | None = None
+    if markets is not None:
+        journal = MembershipJournal(
+            session_id=session_id,
+            started_ts=time.time(),
+            initial_markets=list(markets),
+            initial_shards=shards,
+        )
+    if candidate_provider is not None:
+        if journal is None:
+            raise ValueError('dynamic discovery requires explicit market rows')
+        if not math.isfinite(float(discovery_interval)) or float(discovery_interval) <= 0:
+            raise ValueError('discovery_interval must be positive')
     # A long session still needs a recent scope snapshot.  The universe is
     # refreshed by the recorder independently; allowing a 12h file age would
     # silently admit markets that were absent from the current strategy lane.
@@ -1269,6 +1557,10 @@ async def run_period(
                 path.unlink()
             except FileNotFoundError:
                 pass
+        if journal is not None and membership_supplement_path is not None:
+            supplement = write_membership_supplement(
+                membership_supplement_path, journal)
+            status['membership_supplement'] = supplement
         status['event_types'] = dict(sorted(
             started_health.get('event_types', {}).items()))
         return manifest
@@ -1328,11 +1620,55 @@ async def run_period(
         startup_complete = True
         publish('running' if len(ready) == len(tokens) else 'degraded')
         deadline = started + max(0.0, float(period_seconds))
+        next_discovery = time.monotonic() + float(discovery_interval)
+        next_shard_index = len(shards)
         while not STOP and time.monotonic() < deadline:
-            await asyncio.sleep(min(2.0, max(0.1, deadline - time.monotonic())))
+            now = time.monotonic()
+            sleep_for = min(2.0, max(0.1, deadline - now))
+            if journal is not None and candidate_provider is not None:
+                sleep_for = min(
+                    sleep_for, max(0.01, next_discovery - now))
+            await asyncio.sleep(sleep_for)
+            if (journal is not None and candidate_provider is not None
+                    and time.monotonic() >= next_discovery):
+                candidates = await candidate_provider()
+                for candidate in candidates or []:
+                    epoch = await apply_membership_candidate(
+                        stream, journal, candidate, sink=sink,
+                        session_id=session_id,
+                        max_assets_per_shard=max_assets_per_shard)
+                    if epoch is None:
+                        if candidate_ack is not None:
+                            candidate_ack([candidate])
+                        continue
+                    added_tokens = list(epoch['tokens'])
+                    tokens = sorted(set(tokens).union(added_tokens))
+                    for offset, shard in enumerate(epoch['shards']):
+                        index = next_shard_index + offset
+                        for token in shard:
+                            shard_of[token] = index
+                    next_shard_index += len(epoch['shards'])
+                    for market in epoch['markets']:
+                        schedule = _fee_schedule(market)
+                        for token in (market.get('yes'), market.get('no')):
+                            if token:
+                                fee_schedules[str(token)] = dict(schedule)
+                    if membership_supplement_path is not None:
+                        status['membership_supplement'] = (
+                            write_membership_supplement(
+                                membership_supplement_path, journal))
+                    status['membership_epochs'] = journal.epochs
+                    if candidate_ack is not None:
+                        candidate_ack([candidate])
+                    publish('running' if set(journal.tokens()).issubset(
+                        set(cache.ready_tokens())) else 'degraded')
+                next_discovery = time.monotonic() + float(discovery_interval)
+            live_shard_count = max(
+                len(shards), len(getattr(stream, 'shards', [])),
+                max(shard_of.values(), default=-1) + 1)
             current_generations = {
                 int(shard): cache.shard_generation(int(shard))
-                for shard in range(len(shards))
+                for shard in range(live_shard_count)
             }
             repair_generations = status.setdefault('repair_generations', {})
             if not isinstance(repair_generations, dict):
@@ -1419,10 +1755,37 @@ async def run_period(
         except Exception as exc:  # keep the durable boundary on cleanup failure
             cleanup_error = f'{type(exc).__name__}: {exc}'
             cleanup_health = stream.health()
+        final_manifest: dict[str, Any] | None = None
+        final_journal_ref: dict[str, Any] | None = None
+        if session_started and manifest is not None and journal is not None:
+            finalized_at = time.time()
+            final_journal_ref = write_membership_journal(sink.root, journal)
+            final_markets = journal.markets()
+            final_universe_raw = (json.dumps(
+                final_markets, sort_keys=True, separators=(',', ':'),
+                allow_nan=False) + '\n').encode('utf-8')
+            final_manifest = write_session_manifest(
+                sink.root,
+                session_id=session_id,
+                tokens=journal.tokens(),
+                shards=journal.shards(),
+                max_assets_per_shard=max_assets_per_shard,
+                universe_raw=final_universe_raw,
+                universe_metadata={
+                    'exists': True,
+                    'mtime_epoch': finalized_at,
+                    'mtime_utc': _utc(finalized_at),
+                    'membership_epochs': journal.epochs,
+                },
+                max_universe_age_seconds=max_universe_age,
+                created_at=finalized_at,
+                membership_journal=final_journal_ref,
+            )
         if session_started and manifest is not None:
             final_ready = int(cleanup_health.get('ready_tokens', 0))
             final_errors = list(cleanup_health.get('errors', []))
             final_missing = sorted(set(tokens) - set(cache.ready_tokens()))
+            stop_manifest = final_manifest or manifest
             final_cache_stats = cache.stats()
             final_gaps = cleanup_health.get('gaps')
             final_reconnects = cleanup_health.get('reconnects')
@@ -1455,7 +1818,7 @@ async def run_period(
                 and int(final_cache_stats.get('buffer_drops', 0)) == 0
                 and int(final_cache_stats.get('repair_required_tokens', 0)) == 0
                 and final_ready == len(tokens)
-                and manifest['universe_fresh']
+                and stop_manifest['universe_fresh']
                 and fee_complete
                 and cleanup_error is None
             )
@@ -1489,11 +1852,23 @@ async def run_period(
                 'stale_cache_skips': cleanup_health.get('stale_cache_skips'),
                 'stale_cache_skip_reasons': dict(
                     cleanup_health.get('stale_cache_skip_reasons') or {}),
-                'universe_age_seconds': manifest['universe_age_seconds'],
-                'universe_max_age_seconds': manifest['universe_max_age_seconds'],
-                'universe_fresh': manifest['universe_fresh'],
+                'universe_age_seconds': stop_manifest['universe_age_seconds'],
+                'universe_max_age_seconds': stop_manifest['universe_max_age_seconds'],
+                'universe_fresh': stop_manifest['universe_fresh'],
                 'manifest_path': manifest['path'],
                 'manifest_sha256': manifest['sha256'],
+                'final_manifest_path': (
+                    final_manifest['path'] if final_manifest else None),
+                'final_manifest_sha256': (
+                    final_manifest['sha256'] if final_manifest else None),
+                'membership_journal': final_journal_ref,
+                'membership_epochs': journal.epochs if journal else 0,
+                'final_token_count': (
+                    final_manifest['token_count'] if final_manifest
+                    else len(tokens)),
+                'final_shard_count': (
+                    final_manifest['shard_count'] if final_manifest
+                    else len(shards)),
                 'cache_stats': final_cache_stats,
                 'health': dict(cleanup_health),
             })
@@ -1523,9 +1898,15 @@ async def run_period(
                 'registered_tokens': len(tokens),
                 'manifest_path': manifest['path'],
                 'manifest_sha256': manifest['sha256'],
-                'universe_age_seconds': manifest['universe_age_seconds'],
-                'universe_max_age_seconds': manifest['universe_max_age_seconds'],
-                'universe_fresh': manifest['universe_fresh'],
+                'final_manifest_path': (
+                    final_manifest['path'] if final_manifest else None),
+                'final_manifest_sha256': (
+                    final_manifest['sha256'] if final_manifest else None),
+                'membership_journal': final_journal_ref,
+                'membership_epochs': journal.epochs if journal else 0,
+                'universe_age_seconds': stop_manifest['universe_age_seconds'],
+                'universe_max_age_seconds': stop_manifest['universe_max_age_seconds'],
+                'universe_fresh': stop_manifest['universe_fresh'],
                 'event_types': dict(sorted(cleanup_health.get('event_types', {}).items())),
                 **_status_tape_fields(
                     sink, session_id=session_id,
@@ -1563,6 +1944,11 @@ async def run_loop(
     max_assets_per_shard: int,
     ready_timeout: float,
     proxy: str | None,
+    universe_path: Path = TAPE / 'universe.json',
+    catalog_baseline_path: Path | None = None,
+    membership_supplement_path: Path | None = None,
+    catalog_interval: float = 10.0,
+    activity_interval: float = 2.0,
 ) -> int:
     sink = JsonlEventSink(output_dir)
     started = _utc()
@@ -1575,7 +1961,7 @@ async def run_loop(
             # shards and makes a transient server close look like a data gap
             # in the subsequent trade-coverage audit.
             active_markets, universe_raw, universe_metadata = (
-                load_universe_snapshot())
+                load_universe_snapshot(universe_path))
             active_markets = _live_markets_from_active(
                 active_markets, now=time.time())
             tokens = sorted({
@@ -1613,13 +1999,34 @@ async def run_loop(
                     'files': previous_status.get('files', []),
                     'process_events_written': sink.events,
                     'process_files': sorted(sink.files),
-                    'errors': ['data/tape/universe.json has no active tokens'],
+                    'errors': [f'{universe_path} has no active tokens'],
                 })
                 _atomic_json(status_path, previous_status)
                 await asyncio.sleep(30)
                 continue
+            candidate_provider = None
+            discovery_service = None
+            if catalog_baseline_path is not None:
+                baseline = tad.load_catalog_baseline(catalog_baseline_path)
+                discovery = tad.TargetActiveDiscovery(
+                    started_ts=time.time(),
+                    catalog_baseline=baseline,
+                    membership_markets={
+                        str(row.get('conditionId') or '').lower(): dict(row)
+                        for row in active_markets
+                        if row.get('conditionId')
+                    },
+                )
+                discovery_service = tad.TargetActiveDiscoveryService(
+                    discovery,
+                    catalog_fetcher=tad.fetch_active_temperature_catalog,
+                    activity_fetcher=tad.fetch_target_activity,
+                    catalog_interval=catalog_interval,
+                    activity_interval=activity_interval,
+                )
+                candidate_provider = discovery_service.poll
             try:
-                await run_period(
+                result = await run_period(
                     tokens, sink=sink, status_path=status_path,
                     period_seconds=period_seconds,
                     max_assets_per_shard=max_assets_per_shard,
@@ -1629,7 +2036,15 @@ async def run_loop(
                     universe_raw=universe_raw,
                     universe_metadata=universe_metadata,
                     markets=active_markets,
+                    candidate_provider=candidate_provider,
+                    candidate_ack=(
+                        discovery_service.acknowledge
+                        if discovery_service is not None else None),
+                    discovery_interval=1.0,
+                    membership_supplement_path=membership_supplement_path,
                 )
+                if discovery_service is not None and discovery_service.errors:
+                    result['discovery_errors'] = list(discovery_service.errors)
             except Exception as exc:  # retain status and continue bounded retries
                 retry_delay = retry_backoff
                 retry_backoff = min(
@@ -1719,6 +2134,11 @@ def parse_args(argv=None):
                     help='refresh universe and reconnect interval')
     ap.add_argument('--max-assets-per-shard', type=int, default=100)
     ap.add_argument('--ready-timeout', type=float, default=90.0)
+    ap.add_argument('--universe-path', default=str(TAPE / 'universe.json'))
+    ap.add_argument('--catalog-baseline-path')
+    ap.add_argument('--membership-supplement-path')
+    ap.add_argument('--catalog-interval', type=float, default=10.0)
+    ap.add_argument('--activity-interval', type=float, default=2.0)
     ap.add_argument('--proxy', default=os.environ.get('PM_PROXY'),
                     help='optional websockets proxy; PM_PROXY is used when set')
     ap.add_argument('--minutes', type=float, default=0,
@@ -1730,6 +2150,8 @@ def main(argv=None) -> int:
     args = parse_args(argv)
     if args.period_seconds <= 0 or args.ready_timeout <= 0:
         raise SystemExit('period-seconds and ready-timeout must be positive')
+    if args.catalog_interval < 0 or args.activity_interval < 0:
+        raise SystemExit('discovery intervals must be non-negative')
     if args.minutes and args.minutes > 0:
         deadline = time.monotonic() + args.minutes * 60
     else:
@@ -1746,6 +2168,15 @@ def main(argv=None) -> int:
                     max_assets_per_shard=args.max_assets_per_shard,
                     ready_timeout=args.ready_timeout,
                     proxy=args.proxy,
+                    universe_path=Path(args.universe_path),
+                    catalog_baseline_path=(
+                        Path(args.catalog_baseline_path)
+                        if args.catalog_baseline_path else None),
+                    membership_supplement_path=(
+                        Path(args.membership_supplement_path)
+                        if args.membership_supplement_path else None),
+                    catalog_interval=args.catalog_interval,
+                    activity_interval=args.activity_interval,
                 ))
             async def bounded():
                 task = asyncio.create_task(run_loop(
@@ -1755,6 +2186,15 @@ def main(argv=None) -> int:
                     max_assets_per_shard=args.max_assets_per_shard,
                     ready_timeout=args.ready_timeout,
                     proxy=args.proxy,
+                    universe_path=Path(args.universe_path),
+                    catalog_baseline_path=(
+                        Path(args.catalog_baseline_path)
+                        if args.catalog_baseline_path else None),
+                    membership_supplement_path=(
+                        Path(args.membership_supplement_path)
+                        if args.membership_supplement_path else None),
+                    catalog_interval=args.catalog_interval,
+                    activity_interval=args.activity_interval,
                 ))
                 timeout = max(0.1, deadline - time.monotonic())
                 try:

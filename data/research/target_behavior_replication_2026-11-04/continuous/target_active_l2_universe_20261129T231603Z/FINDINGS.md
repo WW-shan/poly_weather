@@ -1,0 +1,28 @@
+# Findings
+
+## Effect status
+
+**Still running.** The implementation and frozen snapshot are complete. A new
+24-hour session has not yet been deployed and no target-taker result exists.
+
+## Evidence
+
+- d40: 21/39 request coverage (46.15%), 6 fills.
+- b272: 3/16 request coverage (18.75%), 2 fills.
+- The 19 missing d40/b272 pairs comprise 14 highest- and 5
+  lowest-temperature conditions. Five were outside the highest-only policy.
+  The rest were not present in the legacy high-volume scope at the signal, or
+  entered it only after session start/signal. No missing pair can be repaired
+  from future data without cheating.
+- Frozen startup universe: 1,232 conditions, 2,464 tokens, 8 pair-preserving
+  shards at 320 assets, complete fees.
+- Full active catalog baseline: 2,101 conditions / 4,202 tokens.
+- Membership events are append-only; a candidate is acknowledged only after
+  durable journal/shard application.
+- Replay fails closed on missing/mismatched journals, final union mismatch or a
+  membership event after its first shard event.
+
+## Boundary
+
+Private lifecycle/queue/fee receipts remain `DATA_BLOCKED`; PnL remains
+`PNL_PENDING`; production remains `NO-GO`. No credentials or orders are used.

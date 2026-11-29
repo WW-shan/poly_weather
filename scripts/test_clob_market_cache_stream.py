@@ -986,3 +986,44 @@ def test_disconnect_preserves_websocket_close_code_and_reason():
         finally:
             await stream.stop()
     asyncio.run(scenario())
+
+
+def test_add_shard_appends_late_join_without_touching_existing_shard():
+    async def scenario():
+        cache = cache_mod.BookCache()
+        first = FakeWebSocket([_book(TOKEN_A)], stay_open=True)
+        late = FakeWebSocket([_book(TOKEN_B)], stay_open=True)
+        stream = _stream(cache, [[TOKEN_A]], [first, late])
+        await stream.start()
+        try:
+            before = stream.health()
+            assert before['shards'][0]['generation'] == 1
+
+            health = await stream.add_shard(
+                [TOKEN_B], fee_schedules={TOKEN_B: FEE_SCHEDULE})
+
+            assert len(health['shards']) == 2
+            assert health['shards'][0]['generation'] == 1
+            assert health['shards'][1]['generation'] == 1
+            assert cache.ready_tokens() == [TOKEN_A, TOKEN_B]
+            assert first.sent == [{
+                'type': 'market',
+                'assets_ids': [TOKEN_A],
+                'initial_dump': True,
+                'level': 2,
+                'custom_feature_enabled': False,
+            }]
+            assert late.sent == [{
+                'type': 'market',
+                'assets_ids': [TOKEN_B],
+                'initial_dump': True,
+                'level': 2,
+                'custom_feature_enabled': False,
+            }]
+            assert health['reconnects'] == 0
+            assert health['gaps'] == 0
+            with pytest.raises(ValueError, match='already registered'):
+                await stream.add_shard([TOKEN_A])
+        finally:
+            await stream.stop()
+    asyncio.run(scenario())

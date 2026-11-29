@@ -1,0 +1,95 @@
+{
+  "files": {
+    "data/tape/target_active_catalog_baseline.json": {
+      "sha256": "4a264ff9ae855ba81bc16ac91ebc34abfc7d4a0a009c702c4b8f0ca70d714482",
+      "size": 1580314
+    },
+    "data/tape/target_active_l2_snapshot.json": {
+      "sha256": "2821f5df92f64d2c4077d9ca70c3dbc11914632327f74f6069fcd89fb165c83e",
+      "size": 7596
+    },
+    "data/tape/target_active_l2_universe.json": {
+      "sha256": "ece511439adcb2cd53c0dbd7e3d5beda977bcbf2dfb4a8bdfe77a0fd85bfefdc",
+      "size": 929205
+    },
+    "docs/superpowers/plans/2026-11-29-target-active-weather-l2-universe.md": {
+      "sha256": "8f94aa53556a5e9b97a48c27999e552932e0cf34bfa30fcdcd2e060b85c2eda7",
+      "size": 7570
+    },
+    "docs/superpowers/specs/2026-11-29-target-active-weather-l2-universe-design.md": {
+      "sha256": "03187eabd7c5f6b581162d0514ff09eb5885ab0885da5961ddf98c4922902ec7",
+      "size": 6174
+    },
+    "scripts/build_target_active_l2_universe.py": {
+      "sha256": "320a46e1f20a5e7558ad17957ec344ebc04e3788434f6e97b61da6572553defd",
+      "size": 2027
+    },
+    "scripts/clob_l2_recorder.py": {
+      "sha256": "3bbf3cb5eaae8e69e82e534d0e926dc3fc4b7ee976abe35e782aaf3420651a6c",
+      "size": 97386
+    },
+    "scripts/clob_l2_replay.py": {
+      "sha256": "bab012b29f45b51ff55491a8d633d95a8bb61a933ae71e5d44b1a4eefcd56774",
+      "size": 112321
+    },
+    "scripts/clob_market_cache_stream.py": {
+      "sha256": "a1935f6366e4e281d8f16f27f29dc56a10ba1b4f346fa52432a49dc7c796e70e",
+      "size": 37436
+    },
+    "scripts/recorder.py": {
+      "sha256": "c3f7e7e7c67e2f374293c973d5a0406eb247f179a8da03da8598b9dd35cda668",
+      "size": 75268
+    },
+    "scripts/research_collector.py": {
+      "sha256": "72b6d064e100ac2d29688fa0d1492e859b5aeb85ea70507dbf0605812173c27e",
+      "size": 79955
+    },
+    "scripts/sweeper.py": {
+      "sha256": "2062ad6c0577ba908eba62e5bbbc59a5f248e520733fab22906382ef7db32456",
+      "size": 28587
+    },
+    "scripts/target_active_discovery.py": {
+      "sha256": "a5eed438ba993f8518f25b779618e27ec4f2b647d4e717aa09f68513905eac92",
+      "size": 10651
+    },
+    "scripts/target_active_universe.py": {
+      "sha256": "24096550766150e355069e58446f3b4e2ee2e97a34704807da17aa9c1bda4d57",
+      "size": 9613
+    },
+    "scripts/test_clob_l2_recorder.py": {
+      "sha256": "f0d7de3eba40de0d4ed842dc6d49805194444a7102a5949860c284a02897aa34",
+      "size": 122395
+    },
+    "scripts/test_clob_l2_replay.py": {
+      "sha256": "cb3effccc5efc97b78deda9aacdcbe3720bac75c554f2687419d943d7b625a21",
+      "size": 77562
+    },
+    "scripts/test_clob_market_cache_stream.py": {
+      "sha256": "c572ddb9c58e7d0a8c72891ddcffda80fe07d82cf01a01b60ae1ec87afef95aa",
+      "size": 38548
+    },
+    "scripts/test_recorder_dedup.py": {
+      "sha256": "67fc07defa83e4685626b78615f31a9815334b4607821682b32f8a1cafd7e576",
+      "size": 49610
+    },
+    "scripts/test_research_collector.py": {
+      "sha256": "2d614e11e16f8aabf622c5813a121389be9cc0f1057ca0a8a1ad66cdd87a5ba1",
+      "size": 41504
+    },
+    "scripts/test_sweeper_backoff.py": {
+      "sha256": "eb67484e7b15a3cdefc207ab7f9db9a5cefd4fdffaa75163052438f79b63b5fb",
+      "size": 28096
+    },
+    "scripts/test_target_active_discovery.py": {
+      "sha256": "4ba8a19c6d727944b94def1b1840302b6d8c5c6f3976ccdc7611505b208f6580",
+      "size": 7226
+    },
+    "scripts/test_target_active_universe.py": {
+      "sha256": "82d01ab8ac42c0c47ff8964974660430ecfc86feab62d8a384db58aa065ebbf3",
+      "size": 8639
+    }
+  },
+  "generated_utc": "2026-11-29T23:51:22Z",
+  "git_base_commit": "3e70180",
+  "schema": "poly_weather.target_active_l2_source_hashes_v1"
+}

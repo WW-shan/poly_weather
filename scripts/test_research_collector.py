@@ -420,8 +420,18 @@ def test_worker_commands_are_one_supervised_collection_stack():
         '/usr/bin/python3', '/repo/scripts/clob_l2_recorder.py', '--output-dir']
     assert '--period-seconds' in commands['l2']
     period = float(commands['l2'][commands['l2'].index('--period-seconds') + 1])
-    assert period >= 3 * 3600
-    assert period <= 12 * 3600
+    assert period == 24 * 3600
+    assert commands['l2'][commands['l2'].index('--universe-path') + 1] == (
+        '/repo/data/tape/target_active_l2_universe.json')
+    assert commands['l2'][
+        commands['l2'].index('--catalog-baseline-path') + 1] == (
+            '/repo/data/tape/target_active_catalog_baseline.json')
+    assert commands['l2'][
+        commands['l2'].index('--membership-supplement-path') + 1] == (
+            '/repo/data/tape/target_active_l2_membership.json')
+    assert commands['l2'][commands['l2'].index('--max-assets-per-shard') + 1] == '320'
+    assert commands['l2'][commands['l2'].index('--catalog-interval') + 1] == '10'
+    assert commands['l2'][commands['l2'].index('--activity-interval') + 1] == '2'
 
 
 def test_tail_jsonl_record_reads_last_valid_line(tmp_path):

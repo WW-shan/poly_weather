@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 import time
@@ -2270,7 +2271,7 @@ def test_run_loop_error_status_preserves_session_manifest_evidence(
         l2.STOP = True
 
     tokens = [f'token-{index:04d}' for index in range(100)]
-    monkeypatch.setattr(l2, 'load_universe_snapshot', lambda: (
+    monkeypatch.setattr(l2, 'load_universe_snapshot', lambda *args, **kwargs: (
         [{'yes': token, 'accepting': True} for token in tokens], b'[]', {
             'exists': True, 'mtime_epoch': 1000.0,
         }))
@@ -2316,7 +2317,7 @@ def test_run_loop_failure_retries_use_exponential_backoff(
         if len(sleeps) >= 3:
             l2.STOP = True
 
-    monkeypatch.setattr(l2, 'load_universe_snapshot', lambda: (
+    monkeypatch.setattr(l2, 'load_universe_snapshot', lambda *args, **kwargs: (
         [{'yes': 'y1', 'no': 'n1', 'accepting': True}], b'[]', {
             'exists': True, 'mtime_epoch': 1000.0,
         }))
@@ -2352,7 +2353,7 @@ def test_run_loop_error_status_retains_fee_schedule_coverage(
     async def stop_after_retry(_seconds):
         l2.STOP = True
 
-    monkeypatch.setattr(l2, 'load_universe_snapshot', lambda: (
+    monkeypatch.setattr(l2, 'load_universe_snapshot', lambda *args, **kwargs: (
         [{
             'conditionId': 'a', 'yes': 'y1', 'no': 'n1',
             'accepting': True, 'feeSchedule': {
@@ -2390,7 +2391,7 @@ def test_run_loop_honors_explicit_disabled_fee_schedule(
     async def stop_after_retry(_seconds):
         l2.STOP = True
 
-    monkeypatch.setattr(l2, 'load_universe_snapshot', lambda: ([{
+    monkeypatch.setattr(l2, 'load_universe_snapshot', lambda *args, **kwargs: ([{
         'conditionId': 'a', 'yes': 'y1', 'no': 'n1',
         'accepting': True, 'feesEnabled': False,
     }], b'[]', {'exists': True, 'mtime_epoch': 1000.0}))
@@ -2736,6 +2737,119 @@ def test_run_period_repairs_new_token_integrity_invalidation_in_same_generation(
     assert status['repair_attempts'] == 1
     assert status['ready_tokens'] == 1
 
+
+def test_run_period_opens_late_shard_and_acknowledges_only_after_apply(
+        tmp_path, monkeypatch):
+    import asyncio
+
+    missing_calls = []
+
+    class DynamicStream:
+        def __init__(self, cache, shards, **kwargs):
+            self.cache = cache
+            self.shards = [list(shard) for shard in shards]
+            self.tokens = {token for shard in self.shards for token in shard}
+            self.added = []
+
+        def health(self):
+            return {
+                'shards': [{'connected': True} for _ in self.shards],
+                'ready_tokens': len(self.cache.ready_tokens()),
+                'gaps': 0, 'reconnects': 0, 'parse_errors': 0,
+                'cache_rejections': 0, 'persistence_errors': 0,
+                'errors': [], 'event_types': {'book': len(self.tokens)},
+            }
+
+        async def start(self, wait_for_ready=True):
+            for index, shard in enumerate(self.shards):
+                self.cache.register_tokens(shard, shard=index, generation=1)
+            for token in ('n1', 'y1'):
+                self.cache.apply_book({
+                    'event_type': 'book', 'asset_id': token,
+                    'market': 'c1', 'timestamp': '1700000000000',
+                    'hash': token[0] * 40, 'tick_size': '0.01',
+                    'bids': [{'price': '0.4', 'size': '1'}],
+                    'asks': [{'price': '0.5', 'size': '1'}],
+                }, shard=0, generation=1, received_ts=1795112000.0)
+            return self.health()
+
+        async def add_shard(self, tokens, *, fee_schedules):
+            index = len(self.shards)
+            self.shards.append(list(tokens))
+            self.tokens.update(tokens)
+            self.added.append((index, list(tokens), dict(fee_schedules)))
+            self.cache.register_tokens(
+                tokens, shard=index, generation=1,
+                fee_schedules=fee_schedules)
+            return self.health()
+
+        def missing_tokens(self):
+            ready = set(self.cache.ready_tokens())
+            missing = sorted(self.tokens - ready)
+            missing_calls.append((len(self.shards), missing,
+                                  self.cache.stats()['shard_generations']))
+            return missing
+
+        async def stop(self):
+            return self.health()
+
+    async def fake_fetch(tokens, **kwargs):
+        return {
+            token: {
+                'asset_id': token, 'timestamp': '1700000001000',
+                'hash': token[0] * 40, 'tick_size': '0.01',
+                'min_order_size': '5',
+                'bids': [{'price': '0.4', 'size': '1'}],
+                'asks': [{'price': '0.5', 'size': '2'}],
+            }
+            for token in tokens
+        }, set(), set()
+
+    candidate = {
+        'reason': 'catalog_new', 'observed_ts': time.time() + 10,
+        'source_ts': time.time(), 'source_sha256': 'a' * 64,
+        'markets': [_membership_market('c2', 'y2', 'n2')],
+    }
+    acknowledged = []
+    calls = 0
+
+    async def candidate_provider():
+        nonlocal calls
+        calls += 1
+        return [candidate] if calls == 1 else []
+
+    monkeypatch.setattr(l2, 'ClobMarketCacheStream', DynamicStream)
+    monkeypatch.setattr(l2, 'fetch_missing_books_bounded', fake_fetch)
+    markets = [_membership_market('c1', 'y1', 'n1')]
+    tokens = ['n1', 'y1']
+    sink = l2.JsonlEventSink(tmp_path, clock=lambda: 1795112000.0)
+    result = asyncio.run(l2.run_period(
+        tokens, sink=sink, status_path=tmp_path / 'status.json',
+        period_seconds=2.0, max_assets_per_shard=10, ready_timeout=1.0,
+        fee_schedules={'n1': FEE, 'y1': FEE},
+        universe_raw=json.dumps(markets, sort_keys=True).encode(),
+        universe_metadata={'exists': True, 'mtime_epoch': time.time() - 1.0},
+        markets=markets, candidate_provider=candidate_provider,
+        candidate_ack=acknowledged.extend, discovery_interval=0.01))
+    sink.close()
+
+    assert result['membership_epochs'] == 2
+    assert len(acknowledged) == 1
+    assert acknowledged[0]['markets'][0]['conditionId'] == 'c2'
+    assert result['registered_tokens'] == 4
+    final_manifest = json.loads(
+        (tmp_path / result['final_manifest_path']).read_text())
+    assert final_manifest['token_count'] == 4
+    assert final_manifest['shard_count'] == 2
+    assert missing_calls, 'missing_tokens was never polled'
+    assert len(missing_calls) > 1, missing_calls
+    assert missing_calls[0][0] == 2, missing_calls
+    assert missing_calls[0][1] == ['n2', 'y2'], missing_calls
+    assert missing_calls[0][2].get('1') == 1, missing_calls
+    assert result.get('repair_attempts') == 1, result.get('repair_attempts')
+    assert result['ready_tokens'] == 4, result['ready_tokens']
+
+
 def test_l2_reader_applies_backtest_family_and_volume_gate(tmp_path):
     path = tmp_path / 'universe.json'
     path.write_text(json.dumps([
@@ -2804,3 +2918,166 @@ def test_l2_loader_retains_admitted_market_after_volume_dip(tmp_path):
     }]) + '\n')
     rows = l2.load_universe_snapshot(path, now=1795112000)[0]
     assert [row['conditionId'] for row in rows] == ['admitted']
+
+
+def _membership_market(condition, yes, no, *, event='highest-temperature-in-x'):
+    return {
+        'conditionId': condition,
+        'yes': yes,
+        'no': no,
+        'event': event,
+        'slug': event + '-' + condition[-2:] + 'c',
+        'accepting': True,
+        'feeSchedule': dict(FEE),
+        'feesEnabled': True,
+    }
+
+
+def test_membership_journal_is_append_only_and_digest_stable():
+    initial = [_membership_market('c1', 'y1', 'n1')]
+    journal = l2.MembershipJournal(
+        session_id='session-1', started_ts=100.0,
+        initial_markets=initial, initial_shards=[['n1', 'y1']])
+    added = [_membership_market('c2', 'y2', 'n2')]
+    journal.add(
+        reason='target_activity', observed_ts=110.0, source_ts=109.0,
+        source_sha256='a' * 64, markets=added, shards=[['n2', 'y2']])
+
+    first = journal.serialize()
+    second = journal.serialize()
+    assert first == second
+    assert journal.epochs == 2
+    assert journal.tokens() == ['n1', 'n2', 'y1', 'y2']
+    assert journal.shards() == [['n1', 'y1'], ['n2', 'y2']]
+    assert l2._sha256(first) == l2._sha256(second)
+    with pytest.raises(ValueError, match='duplicate condition'):
+        journal.add(
+            reason='target_activity', observed_ts=111.0, source_ts=110.0,
+            source_sha256='b' * 64, markets=initial,
+            shards=[['n1', 'y1']])
+    with pytest.raises(ValueError, match='observed_ts'):
+        journal.add(
+            reason='target_activity', observed_ts=105.0, source_ts=104.0,
+            source_sha256='c' * 64,
+            markets=[_membership_market('c3', 'y3', 'n3')],
+            shards=[['n3', 'y3']])
+
+
+def test_membership_journal_is_content_addressed(tmp_path):
+    journal = l2.MembershipJournal(
+        session_id='session-1', started_ts=100.0,
+        initial_markets=[_membership_market('c1', 'y1', 'n1')],
+        initial_shards=[['n1', 'y1']])
+    payload = journal.serialize()
+
+    ref = l2.write_membership_journal(tmp_path, journal)
+
+    path = tmp_path / ref['path']
+    assert path.read_bytes() == payload
+    assert ref['sha256'] == l2._sha256(payload)
+    assert ref['size'] == len(payload)
+    assert ref['epoch_count'] == 1
+    assert ref['token_count'] == 2
+
+
+def test_membership_candidate_is_journaled_before_late_shard_opens(tmp_path):
+    calls = []
+    journal = l2.MembershipJournal(
+        session_id='session-1', started_ts=100.0,
+        initial_markets=[_membership_market('c1', 'y1', 'n1')],
+        initial_shards=[['n1', 'y1']])
+
+    class FakeStream:
+        async def add_shard(self, tokens, *, fee_schedules):
+            calls.append(('add_shard', list(tokens), dict(fee_schedules)))
+            return {'shards': [{}, {}]}
+
+    def sink(row):
+        calls.append(('sink', row))
+
+    candidate = {
+        'reason': 'target_activity',
+        'observed_ts': 110.0,
+        'source_ts': 109.0,
+        'source_sha256': 'a' * 64,
+        'markets': [_membership_market('c2', 'y2', 'n2')],
+    }
+
+    event = asyncio.run(l2.apply_membership_candidate(
+        FakeStream(), journal, candidate, sink=sink,
+        session_id='session-1', max_assets_per_shard=10))
+
+    assert [call[0] for call in calls] == ['sink', 'add_shard']
+    assert calls[0][1]['membership']['epoch'] == 1
+    assert calls[0][1]['membership']['reason'] == 'target_activity'
+    assert calls[1][1] == ['n2', 'y2']
+    assert event['tokens'] == ['n2', 'y2']
+    assert journal.tokens() == ['n1', 'n2', 'y1', 'y2']
+
+
+def test_membership_supplement_writes_full_union_atomically(tmp_path):
+    journal = l2.MembershipJournal(
+        session_id='session-1', started_ts=100.0,
+        initial_markets=[_membership_market('c1', 'y1', 'n1')],
+        initial_shards=[['n1', 'y1']])
+    journal.add(
+        reason='target_activity', observed_ts=110.0, source_ts=109.0,
+        source_sha256='a' * 64,
+        markets=[_membership_market('c2', 'y2', 'n2')],
+        shards=[['n2', 'y2']])
+    path = tmp_path / 'target_active.json'
+
+    ref = l2.write_membership_supplement(path, journal)
+
+    rows = json.loads(path.read_text())
+    assert [row['conditionId'] for row in rows] == ['c1', 'c2']
+    assert all(row['policy'] == 'target-active-temperature-v1' for row in rows)
+    assert ref['condition_count'] == 2
+    assert ref['token_count'] == 4
+    assert ref['sha256'] == l2._sha256(path.read_bytes())
+
+
+def test_final_manifest_embeds_membership_journal_reference(tmp_path):
+    journal = l2.MembershipJournal(
+        session_id='session-1', started_ts=100.0,
+        initial_markets=[_membership_market('c1', 'y1', 'n1')],
+        initial_shards=[['n1', 'y1']])
+    journal_ref = l2.write_membership_journal(tmp_path, journal)
+    tokens = journal.tokens()
+    shards = journal.shards()
+    universe_raw = json.dumps(journal.markets(), sort_keys=True).encode()
+
+    result = l2.write_session_manifest(
+        tmp_path, session_id='session-1', tokens=tokens, shards=shards,
+        max_assets_per_shard=10, universe_raw=universe_raw,
+        universe_metadata={'exists': True, 'mtime_epoch': 100.0},
+        created_at=100.0, membership_journal=journal_ref)
+
+    manifest = json.loads((tmp_path / result['path']).read_text())
+    assert manifest['membership_journal'] == journal_ref
+
+
+def test_manifest_uses_v3_for_contiguous_but_nonuniform_shard_boundaries(tmp_path):
+    shards = [['a-no', 'a-yes'], ['b-no', 'b-yes']]
+    tokens = sorted(token for shard in shards for token in shard)
+
+    result = l2.write_session_manifest(
+        tmp_path, session_id='session-1', tokens=tokens, shards=shards,
+        max_assets_per_shard=10)
+
+    manifest = json.loads((tmp_path / result['path']).read_text())
+    assert manifest['schema'] == 'poly_weather.clob_l2_session_manifest_v3'
+    assert manifest['shard_ranges'] == [[0, 2], [2, 4]]
+    assert manifest['shard_membership']['sha256']
+
+
+def test_l2_loader_accepts_target_active_temperature_policy(tmp_path):
+    path = tmp_path / 'universe.json'
+    path.write_text(json.dumps([
+        {'conditionId': 'low', 'yes': 'Y', 'no': 'N', 'accepting': True,
+         'slug': 'lowest-temperature-in-city-on-november-30-2026-5c',
+         'vol24': 0, 'policy': 'target-active-temperature-v1',
+         'end': '2026-12-01T12:00:00Z'},
+    ]))
+    rows = l2.load_universe_snapshot(path, now=1795990000)[0]
+    assert [row['conditionId'] for row in rows] == ['low']

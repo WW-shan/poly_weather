@@ -1,0 +1,6 @@
+{"event":"mission_start","goal_id":"01a22988-e4b3-7502-8fde-a5c96fb68299","status":"RUNNING","ts":"2026-11-29T23:49:05Z"}
+{"b272_fills":2,"b272_request_coverage":0.1875,"d40_fills":6,"d40_request_coverage":0.5384615384615384,"event":"baseline_loaded","ts":"2026-11-29T23:49:05Z"}
+{"artifact":"artifacts/PIT_AVAILABILITY_ANALYSIS.json","event":"pit_analysis","highest":14,"lowest":5,"missing_pairs":19,"ts":"2026-11-29T23:49:05Z"}
+{"event":"implementation_verified","focused_tests_passed":159,"full_suite_pending":true,"ts":"2026-11-29T23:49:05Z"}
+{"event":"snapshot_frozen","shard_count":8,"ts":"2026-11-29T23:49:05Z","universe_conditions":1232,"universe_sha256":"f6f1d819ee1a032176fe212c35fea033ec261e886731aee992b950b279b2c25e","universe_tokens":2464}
+{"event":"verification_complete","failed":0,"focused_tests_passed":343,"full_suite_passed":3797,"full_suite_skipped":52,"ts":"2026-11-29T23:54:01Z"}

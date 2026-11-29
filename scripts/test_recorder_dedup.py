@@ -1249,3 +1249,43 @@ def test_closure_audit_prunes_rows_after_accepting_end_grace():
     rows = recorder.apply_closure_audit(
         [stale, recent], closed=set(), now=now)
     assert [row['conditionId'] for row in rows] == ['RECENT']
+
+
+def test_target_active_supplement_keeps_low_volume_temperature_rows(tmp_path):
+    path = tmp_path / 'target_active.json'
+    now = int(time.time())
+    path.write_text(json.dumps([
+        {'conditionId': 'keep-high', 'slug': 'highest-temperature-in-x-20c',
+         'yes': 'y1', 'no': 'n1', 'accepting': True, 'vol24': 0,
+         'seen': now, 'end': '2999-01-01T00:00:00Z',
+         'policy': 'target-active-temperature-v1'},
+        {'conditionId': 'keep-low', 'slug': 'lowest-temperature-in-x-5c',
+         'yes': 'y2', 'no': 'n2', 'accepting': True, 'vol24': 0,
+         'seen': now, 'end': '2999-01-01T00:00:00Z',
+         'policy': 'target-active-temperature-v1'},
+        {'conditionId': 'drop', 'slug': 'highest-temperature-in-x-21c',
+         'yes': 'y3', 'no': 'n3', 'accepting': True, 'vol24': 0,
+         'seen': now, 'end': '2999-01-01T00:00:00Z'},
+        {'conditionId': 'closed', 'slug': 'lowest-temperature-in-x-6c',
+         'yes': 'y4', 'no': 'n4', 'accepting': False, 'vol24': 0,
+         'seen': now, 'end': '2999-01-01T00:00:00Z',
+         'policy': 'target-active-temperature-v1'},
+    ]))
+    rows = recorder.load_target_active_supplement(str(path), now=now)
+    assert [row['conditionId'] for row in rows] == ['keep-high', 'keep-low']
+
+
+def test_effective_trade_universe_unions_supplement_without_mutating_base():
+    now = int(time.time())
+    base = [{'conditionId': 'base', 'slug': 'highest-temperature-in-base',
+             'yes': 'by', 'no': 'bn', 'accepting': True,
+             'policy': 'highest-temperature>=500', 'seen': now,
+             'end': '2999-01-01T00:00:00Z'}]
+    supplement = [{'conditionId': 'low', 'slug': 'lowest-temperature-in-x',
+                   'yes': 'ly', 'no': 'ln', 'accepting': True,
+                   'policy': 'target-active-temperature-v1', 'seen': now,
+                   'vol24': 0, 'end': '2999-01-01T00:00:00Z'}]
+    merged = recorder.effective_trade_universe(
+        base, supplement, now=now)
+    assert [row['conditionId'] for row in merged] == ['base', 'low']
+    assert [row['conditionId'] for row in base] == ['base']

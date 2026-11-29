@@ -1,0 +1,969 @@
+{
+  "cause_counts": {
+    "first_observed_by_legacy_universe_after_session_start": 2,
+    "lowest_family_absent_from_highest_only_policy": 5,
+    "not_observed_by_legacy_universe_until_after_signal": 9,
+    "not_observed_in_legacy_highest_volume_history": 3
+  },
+  "conclusion": "The 19 legacy missing pairs comprised 14 highest- and 5 lowest-temperature conditions. Five were structurally outside the highest-only policy. The remaining highest-temperature misses were absent from the legacy high-volume history at the signal, or entered it only after session start/signal; the legacy static $500-volume universe cannot establish their pre-signal availability. The replacement reads the complete active highest+lowest catalog and a 24h target-activity window at T0, then journals only later public observations before their shard events. A condition first observed after a target signal remains non-causal for that signal and is not backfilled.",
+  "family_counts": {
+    "highest": 14,
+    "lowest": 5
+  },
+  "generated_utc": "2026-11-29T23:45:00Z",
+  "inputs": {
+    "b272_activity_sha256": "1cf37a55dd0659731a23b04ae276f3a1eb2557c0a775b533d4ff878642e997cd",
+    "b272_results_sha256": "431c44922407538b86742e285981fbb778ea66e99214474e18400fd19f54865a",
+    "d40_activity_sha256": "dceac10393f811e00e94cc6f20a81446c6f890e82416a9bde7fce7c0c539efe3",
+    "d40_results_sha256": "e17faed2518fe3a3935e9d9974c5f8acf75f425fd990b01a4ef1ac2a809c12c9"
+  },
+  "missing_condition_count": 19,
+  "missing_pair_count": 19,
+  "pairs": [
+    {
+      "cause": "not_observed_by_legacy_universe_until_after_signal",
+      "condition": "0x032762bca747a792009ef11e8d823253ae342d5968459c59dfb3727906dc105a",
+      "event_slug": "highest-temperature-in-kuala-lumpur-on-november-29-2026",
+      "family": "highest",
+      "first_history_row": {
+        "accepting": true,
+        "bucket": "34\u00b0C",
+        "conditionId": "0x032762bca747a792009ef11e8d823253ae342d5968459c59dfb3727906dc105a",
+        "end": "2026-11-29T12:00:00Z",
+        "event": "highest-temperature-in-kuala-lumpur-on-november-29-2026",
+        "feeSchedule": {
+          "exponent": 1,
+          "rate": 0.01,
+          "rebateRate": 0.25,
+          "takerOnly": true
+        },
+        "feesEnabled": true,
+        "makerBaseFee": 1000,
+        "no": "106438396956944353230719197771770184656448803941175422722296568741486264316279",
+        "orderMinSize": 5,
+        "policy": "highest-temperature>=500",
+        "rewardsMaxSpread": 4.5,
+        "rewardsMinSize": 20,
+        "seen": 1795918814,
+        "slug": "highest-temperature-in-kuala-lumpur-on-november-29-2026-34c",
+        "takerBaseFee": 1000,
+        "tick": 0.001,
+        "vol24": 634.248728,
+        "yes": "52065776250607273774676551586365783606182509615001807225090614322100330472014"
+      },
+      "first_legacy_history_ts": 1795918816.0,
+      "first_target_activity_ts": 1795865102.0,
+      "history_sample_ts": [
+        1795918816.0,
+        1795920625.0,
+        1795922434.0,
+        1795924246.0,
+        1795926056.0
+      ],
+      "last_legacy_history_ts": 1795968068.0,
+      "legacy_history_snapshot_count": 30,
+      "signals": [
+        {
+          "available_in_legacy_history_before_signal": false,
+          "decision_ts": 1795865132.0,
+          "last_history_ts_before_signal": null,
+          "run": "d40",
+          "session_start": 1795859117.309643,
+          "signal_ts": 1795865102.0,
+          "target_shares": 19.81,
+          "target_vwap": 0.028999999999999998
+        }
+      ],
+      "token": "52065776250607273774676551586365783606182509615001807225090614322100330472014"
+    },
+    {
+      "cause": "not_observed_by_legacy_universe_until_after_signal",
+      "condition": "0x11a373998e076a6767961a162ffed1b2a4cab03d1f32668b5f73ee7234b5b90f",
+      "event_slug": "highest-temperature-in-tel-aviv-on-november-30-2026",
+      "family": "highest",
+      "first_history_row": {
+        "accepting": true,
+        "bucket": "24\u00b0C",
+        "conditionId": "0x11a373998e076a6767961a162ffed1b2a4cab03d1f32668b5f73ee7234b5b90f",
+        "end": "2026-11-30T12:00:00Z",
+        "event": "highest-temperature-in-tel-aviv-on-november-30-2026",
+        "feeSchedule": {
+          "exponent": 1,
+          "rate": 0.01,
+          "rebateRate": 0.25,
+          "takerOnly": true
+        },
+        "feesEnabled": true,
+        "makerBaseFee": 1000,
+        "no": "66090955288809490746070381821977938082572614079676585595253912609309790424041",
+        "orderMinSize": 5,
+        "policy": "highest-temperature>=500",
+        "rewardsMaxSpread": 4.5,
+        "rewardsMinSize": 20,
+        "seen": 1795942443,
+        "slug": "highest-temperature-in-tel-aviv-on-november-30-2026-24c",
+        "takerBaseFee": 1000,
+        "tick": 0.001,
+        "vol24": 601.641541,
+        "yes": "29988927825540243660013857865318785941437039706674300104761629198503611021537"
+      },
+      "first_legacy_history_ts": 1795942444.0,
+      "first_target_activity_ts": 1795860419.0,
+      "history_sample_ts": [
+        1795942444.0,
+        1795944256.0,
+        1795946070.0,
+        1795947881.0,
+        1795949698.0
+      ],
+      "last_legacy_history_ts": 1795995229.0,
+      "legacy_history_snapshot_count": 31,
+      "signals": [
+        {
+          "available_in_legacy_history_before_signal": false,
+          "decision_ts": 1795860449.0,
+          "last_history_ts_before_signal": null,
+          "run": "d40",
+          "session_start": 1795859117.309643,
+          "signal_ts": 1795860419.0,
+          "target_shares": 5.0,
+          "target_vwap": 0.13
+        }
+      ],
+      "token": "29988927825540243660013857865318785941437039706674300104761629198503611021537"
+    },
+    {
+      "cause": "not_observed_by_legacy_universe_until_after_signal",
+      "condition": "0x1dcb06f379c2b30b6d65d2ddea2210355b7845f91eb7eebf53ddb968925b9269",
+      "event_slug": "highest-temperature-in-tokyo-on-december-1-2026",
+      "family": "highest",
+      "first_history_row": {
+        "accepting": true,
+        "bucket": "18\u00b0C",
+        "conditionId": "0x1dcb06f379c2b30b6d65d2ddea2210355b7845f91eb7eebf53ddb968925b9269",
+        "end": "2026-12-01T12:00:00Z",
+        "event": "highest-temperature-in-tokyo-on-december-1-2026",
+        "feeSchedule": {
+          "exponent": 1,
+          "rate": 0.01,
+          "rebateRate": 0.25,
+          "takerOnly": true
+        },
+        "feesEnabled": true,
+        "makerBaseFee": 1000,
+        "no": "26961274494066588330599156814279708509372300145061807914815479875846780631588",
+        "orderMinSize": 5,
+        "policy": "highest-temperature>=500",
+        "rewardsMaxSpread": 4.5,
+        "rewardsMinSize": 20,
+        "seen": 1795960699,
+        "slug": "highest-temperature-in-tokyo-on-december-1-2026-18c",
+        "takerBaseFee": 1000,
+        "tick": 0.01,
+        "vol24": 504.150091,
+        "yes": "30829905455568687337393223065318430236077310828754788193408298011179419957183"
+      },
+      "first_legacy_history_ts": 1795960706.0,
+      "first_target_activity_ts": 1795958930.0,
+      "history_sample_ts": [
+        1795960706.0,
+        1795962550.0,
+        1795964395.0,
+        1795966235.0,
+        1795968068.0
+      ],
+      "last_legacy_history_ts": 1795995229.0,
+      "legacy_history_snapshot_count": 20,
+      "signals": [
+        {
+          "available_in_legacy_history_before_signal": false,
+          "decision_ts": 1795958960.0,
+          "last_history_ts_before_signal": null,
+          "run": "b272",
+          "session_start": 1795950066.895935,
+          "signal_ts": 1795958930.0,
+          "target_shares": 10.0,
+          "target_vwap": 0.1
+        }
+      ],
+      "token": "30829905455568687337393223065318430236077310828754788193408298011179419957183"
+    },
+    {
+      "cause": "not_observed_in_legacy_highest_volume_history",
+      "condition": "0x476817476220dccfdadc3e10c67e6f130af4a55c6194226d52e0b0d7e4ea7a06",
+      "event_slug": "highest-temperature-in-chongqing-on-november-30-2026",
+      "family": "highest",
+      "first_history_row": null,
+      "first_legacy_history_ts": null,
+      "first_target_activity_ts": 1795952612.0,
+      "history_sample_ts": [],
+      "last_legacy_history_ts": null,
+      "legacy_history_snapshot_count": 0,
+      "signals": [
+        {
+          "available_in_legacy_history_before_signal": false,
+          "decision_ts": 1795957498.0,
+          "last_history_ts_before_signal": null,
+          "run": "b272",
+          "session_start": 1795950066.895935,
+          "signal_ts": 1795957468.0,
+          "target_shares": 5.0,
+          "target_vwap": 0.048
+        }
+      ],
+      "token": "52090245834742049881490761175008971986199681136809206868873464543210134840812"
+    },
+    {
+      "cause": "not_observed_by_legacy_universe_until_after_signal",
+      "condition": "0x49c5ecc222b4dfbc8dc5bb07e8149a3ef085f2cf15aab3c14daa47eec25c4aee",
+      "event_slug": "highest-temperature-in-mexico-city-on-november-28-2026",
+      "family": "highest",
+      "first_history_row": {
+        "accepting": true,
+        "bucket": "8\u00b0C",
+        "conditionId": "0x49c5ecc222b4dfbc8dc5bb07e8149a3ef085f2cf15aab3c14daa47eec25c4aee",
+        "end": "2026-11-28T12:00:00Z",
+        "event": "highest-temperature-in-mexico-city-on-november-28-2026",
+        "feeSchedule": {
+          "exponent": 1,
+          "rate": 0.01,
+          "rebateRate": 0.25,
+          "takerOnly": true
+        },
+        "feesEnabled": true,
+        "makerBaseFee": 1000,
+        "no": "8948436630140699957613778980073421844628093983360514930629719765611532790259",
+        "orderMinSize": 5,
+        "policy": "highest-temperature>=500",
+        "rewardsMaxSpread": 4.5,
+        "rewardsMinSize": 20,
+        "seen": 1795878933,
+        "slug": "highest-temperature-in-mexico-city-on-november-28-2026-8c",
+        "takerBaseFee": 1000,
+        "tick": 0.001,
+        "vol24": 1042.8479,
+        "yes": "58171126772983419650476231829893457575813287411157772099645530676933324535859"
+      },
+      "first_legacy_history_ts": 1795878942.0,
+      "first_target_activity_ts": 1795866080.0,
+      "history_sample_ts": [
+        1795878942.0,
+        1795880782.0,
+        1795882620.0,
+        1795884449.0,
+        1795886267.0
+      ],
+      "last_legacy_history_ts": 1795935161.0,
+      "legacy_history_snapshot_count": 32,
+      "signals": [
+        {
+          "available_in_legacy_history_before_signal": false,
+          "decision_ts": 1795866110.0,
+          "last_history_ts_before_signal": null,
+          "run": "d40",
+          "session_start": 1795859117.309643,
+          "signal_ts": 1795866080.0,
+          "target_shares": 50.0,
+          "target_vwap": 0.02
+        },
+        {
+          "available_in_legacy_history_before_signal": false,
+          "decision_ts": 1795866350.0,
+          "last_history_ts_before_signal": null,
+          "run": "d40",
+          "session_start": 1795859117.309643,
+          "signal_ts": 1795866320.0,
+          "target_shares": 50.0,
+          "target_vwap": 0.02
+        }
+      ],
+      "token": "58171126772983419650476231829893457575813287411157772099645530676933324535859"
+    },
+    {
+      "cause": "lowest_family_absent_from_highest_only_policy",
+      "condition": "0x504833a5efa259b19d6cd7e96923bf851b79b858ac20b4474add9c90dfd01fa1",
+      "event_slug": "lowest-temperature-in-hong-kong-on-december-1-2026",
+      "family": "lowest",
+      "first_history_row": null,
+      "first_legacy_history_ts": null,
+      "first_target_activity_ts": 1795958129.0,
+      "history_sample_ts": [],
+      "last_legacy_history_ts": null,
+      "legacy_history_snapshot_count": 0,
+      "signals": [
+        {
+          "available_in_legacy_history_before_signal": false,
+          "decision_ts": 1795958159.0,
+          "last_history_ts_before_signal": null,
+          "run": "b272",
+          "session_start": 1795950066.895935,
+          "signal_ts": 1795958129.0,
+          "target_shares": 20.0,
+          "target_vwap": 0.023
+        }
+      ],
+      "token": "113580536795031587605521790711301590983454636664992328273086709566320589452663"
+    },
+    {
+      "cause": "not_observed_by_legacy_universe_until_after_signal",
+      "condition": "0x5571b9375ea4bcec4f312abee84e672b74b5130081d73062a887df6c795b3a82",
+      "event_slug": "highest-temperature-in-guangzhou-on-november-30-2026",
+      "family": "highest",
+      "first_history_row": {
+        "accepting": true,
+        "bucket": "25\u00b0C",
+        "conditionId": "0x5571b9375ea4bcec4f312abee84e672b74b5130081d73062a887df6c795b3a82",
+        "end": "2026-11-30T12:00:00Z",
+        "event": "highest-temperature-in-guangzhou-on-november-30-2026",
+        "feeSchedule": {
+          "exponent": 1,
+          "rate": 0.01,
+          "rebateRate": 0.25,
+          "takerOnly": true
+        },
+        "feesEnabled": true,
+        "makerBaseFee": 1000,
+        "no": "13038377304610181052126198175100688248018969226725778345994785078086858666508",
+        "orderMinSize": 5,
+        "policy": "highest-temperature>=500",
+        "rewardsMaxSpread": 4.5,
+        "rewardsMinSize": 20,
+        "seen": 1795927864,
+        "slug": "highest-temperature-in-guangzhou-on-november-30-2026-25c",
+        "takerBaseFee": 1000,
+        "tick": 0.001,
+        "vol24": 633.173988,
+        "yes": "114884126672542323411931217475432415076505405242626059686479537636400909967485"
+      },
+      "first_legacy_history_ts": 1795927866.0,
+      "first_target_activity_ts": 1795862680.0,
+      "history_sample_ts": [
+        1795927866.0,
+        1795929669.0,
+        1795929686.0,
+        1795931513.0,
+        1795933334.0
+      ],
+      "last_legacy_history_ts": 1795995229.0,
+      "legacy_history_snapshot_count": 40,
+      "signals": [
+        {
+          "available_in_legacy_history_before_signal": false,
+          "decision_ts": 1795862710.0,
+          "last_history_ts_before_signal": null,
+          "run": "d40",
+          "session_start": 1795859117.309643,
+          "signal_ts": 1795862680.0,
+          "target_shares": 1.79,
+          "target_vwap": 0.06
+        },
+        {
+          "available_in_legacy_history_before_signal": false,
+          "decision_ts": 1795862731.0,
+          "last_history_ts_before_signal": null,
+          "run": "d40",
+          "session_start": 1795859117.309643,
+          "signal_ts": 1795862701.0,
+          "target_shares": 12.0,
+          "target_vwap": 0.08
+        },
+        {
+          "available_in_legacy_history_before_signal": false,
+          "decision_ts": 1795862791.0,
+          "last_history_ts_before_signal": null,
+          "run": "d40",
+          "session_start": 1795859117.309643,
+          "signal_ts": 1795862761.0,
+          "target_shares": 5.0,
+          "target_vwap": 0.09
+        }
+      ],
+      "token": "114884126672542323411931217475432415076505405242626059686479537636400909967485"
+    },
+    {
+      "cause": "lowest_family_absent_from_highest_only_policy",
+      "condition": "0x5eba4d2aa9f5a2beb2da78e6b2c6933d012deb77de5e6209f4deb314a25eaa3b",
+      "event_slug": "lowest-temperature-in-hong-kong-on-november-29-2026",
+      "family": "lowest",
+      "first_history_row": null,
+      "first_legacy_history_ts": null,
+      "first_target_activity_ts": 1795862470.0,
+      "history_sample_ts": [],
+      "last_legacy_history_ts": null,
+      "legacy_history_snapshot_count": 0,
+      "signals": [
+        {
+          "available_in_legacy_history_before_signal": false,
+          "decision_ts": 1795869076.0,
+          "last_history_ts_before_signal": null,
+          "run": "d40",
+          "session_start": 1795859117.309643,
+          "signal_ts": 1795869046.0,
+          "target_shares": 16.393443,
+          "target_vwap": 0.060999998597000026
+        }
+      ],
+      "token": "1262743208925412033293045929476018545324393330096475085909568659476549110915"
+    },
+    {
+      "cause": "not_observed_by_legacy_universe_until_after_signal",
+      "condition": "0x5f1e672203b63ed236525e1d545fe4cc0e811000480fbbdd857d16267e447591",
+      "event_slug": "highest-temperature-in-madrid-on-november-29-2026",
+      "family": "highest",
+      "first_history_row": {
+        "accepting": true,
+        "bucket": "12\u00b0C",
+        "conditionId": "0x5f1e672203b63ed236525e1d545fe4cc0e811000480fbbdd857d16267e447591",
+        "end": "2026-11-29T12:00:00Z",
+        "event": "highest-temperature-in-madrid-on-november-29-2026",
+        "feeSchedule": {
+          "exponent": 1,
+          "rate": 0.01,
+          "rebateRate": 0.25,
+          "takerOnly": true
+        },
+        "feesEnabled": true,
+        "makerBaseFee": 1000,
+        "no": "61529660684692523091650872985138585255114782724541816357871968323747635528912",
+        "orderMinSize": 5,
+        "policy": "highest-temperature>=500",
+        "rewardsMaxSpread": 4.5,
+        "rewardsMinSize": 20,
+        "seen": 1795886262,
+        "slug": "highest-temperature-in-madrid-on-november-29-2026-12c",
+        "takerBaseFee": 1000,
+        "tick": 0.001,
+        "vol24": 760.9263990000001,
+        "yes": "53809311377625371741487288499642843303493868618576358672437507063893472029434"
+      },
+      "first_legacy_history_ts": 1795886267.0,
+      "first_target_activity_ts": 1795861738.0,
+      "history_sample_ts": [
+        1795886267.0,
+        1795888078.0,
+        1795889886.0,
+        1795891694.0,
+        1795893506.0
+      ],
+      "last_legacy_history_ts": 1795993421.0,
+      "legacy_history_snapshot_count": 62,
+      "signals": [
+        {
+          "available_in_legacy_history_before_signal": false,
+          "decision_ts": 1795861768.0,
+          "last_history_ts_before_signal": null,
+          "run": "d40",
+          "session_start": 1795859117.309643,
+          "signal_ts": 1795861738.0,
+          "target_shares": 8.0,
+          "target_vwap": 0.15
+        },
+        {
+          "available_in_legacy_history_before_signal": false,
+          "decision_ts": 1795861790.0,
+          "last_history_ts_before_signal": null,
+          "run": "d40",
+          "session_start": 1795859117.309643,
+          "signal_ts": 1795861760.0,
+          "target_shares": 1.99,
+          "target_vwap": 0.15
+        },
+        {
+          "available_in_legacy_history_before_signal": false,
+          "decision_ts": 1795861808.0,
+          "last_history_ts_before_signal": null,
+          "run": "d40",
+          "session_start": 1795859117.309643,
+          "signal_ts": 1795861778.0,
+          "target_shares": 7.974684,
+          "target_vwap": 0.15799999097142908
+        }
+      ],
+      "token": "53809311377625371741487288499642843303493868618576358672437507063893472029434"
+    },
+    {
+      "cause": "not_observed_by_legacy_universe_until_after_signal",
+      "condition": "0x6391d9d8207f0f9c5fb413c0ce8d9ac23a7923dca9c075c5c071a435cee0bc65",
+      "event_slug": "highest-temperature-in-houston-on-november-28-2026",
+      "family": "highest",
+      "first_history_row": {
+        "accepting": true,
+        "bucket": "78-79\u00b0F",
+        "conditionId": "0x6391d9d8207f0f9c5fb413c0ce8d9ac23a7923dca9c075c5c071a435cee0bc65",
+        "end": "2026-11-28T12:00:00Z",
+        "event": "highest-temperature-in-houston-on-november-28-2026",
+        "feeSchedule": {
+          "exponent": 1,
+          "rate": 0.01,
+          "rebateRate": 0.25,
+          "takerOnly": true
+        },
+        "feesEnabled": true,
+        "makerBaseFee": 1000,
+        "no": "36699995916379086858162547828314901824174682193654280452839245628539469712044",
+        "orderMinSize": 5,
+        "policy": "highest-temperature>=500",
+        "rewardsMaxSpread": 4.5,
+        "rewardsMinSize": 20,
+        "seen": 1795878933,
+        "slug": "highest-temperature-in-houston-on-november-28-2026-78-79f",
+        "takerBaseFee": 1000,
+        "tick": 0.001,
+        "vol24": 550.099753,
+        "yes": "92668211498489642309242608369381757301121929047073669166610447945324478633079"
+      },
+      "first_legacy_history_ts": 1795878942.0,
+      "first_target_activity_ts": 1795869803.0,
+      "history_sample_ts": [
+        1795878942.0,
+        1795880782.0,
+        1795882620.0,
+        1795884449.0,
+        1795886267.0
+      ],
+      "last_legacy_history_ts": 1795935161.0,
+      "legacy_history_snapshot_count": 32,
+      "signals": [
+        {
+          "available_in_legacy_history_before_signal": false,
+          "decision_ts": 1795869833.0,
+          "last_history_ts_before_signal": null,
+          "run": "d40",
+          "session_start": 1795859117.309643,
+          "signal_ts": 1795869803.0,
+          "target_shares": 15.0,
+          "target_vwap": 0.03866666666666666
+        },
+        {
+          "available_in_legacy_history_before_signal": false,
+          "decision_ts": 1795869854.0,
+          "last_history_ts_before_signal": null,
+          "run": "d40",
+          "session_start": 1795859117.309643,
+          "signal_ts": 1795869824.0,
+          "target_shares": 11.0,
+          "target_vwap": 0.04
+        }
+      ],
+      "token": "92668211498489642309242608369381757301121929047073669166610447945324478633079"
+    },
+    {
+      "cause": "lowest_family_absent_from_highest_only_policy",
+      "condition": "0xb1ebce9385611d42c28406669ab8e8cbef80d9174cb11c7b5844bf5e93245dc5",
+      "event_slug": "lowest-temperature-in-tokyo-on-november-30-2026",
+      "family": "lowest",
+      "first_history_row": null,
+      "first_legacy_history_ts": null,
+      "first_target_activity_ts": 1795954508.0,
+      "history_sample_ts": [],
+      "last_legacy_history_ts": null,
+      "legacy_history_snapshot_count": 0,
+      "signals": [
+        {
+          "available_in_legacy_history_before_signal": false,
+          "decision_ts": 1795954538.0,
+          "last_history_ts_before_signal": null,
+          "run": "b272",
+          "session_start": 1795950066.895935,
+          "signal_ts": 1795954508.0,
+          "target_shares": 8.0,
+          "target_vwap": 0.29
+        }
+      ],
+      "token": "48523726242254129056451505267054421358421484788755554338030025042652632646247"
+    },
+    {
+      "cause": "lowest_family_absent_from_highest_only_policy",
+      "condition": "0xb818f4d46c3919c623c777fc6654b537a67f606b70f4d32d2724930eac320e71",
+      "event_slug": "lowest-temperature-in-seoul-on-november-30-2026",
+      "family": "lowest",
+      "first_history_row": null,
+      "first_legacy_history_ts": null,
+      "first_target_activity_ts": 1795952085.0,
+      "history_sample_ts": [],
+      "last_legacy_history_ts": null,
+      "legacy_history_snapshot_count": 0,
+      "signals": [
+        {
+          "available_in_legacy_history_before_signal": false,
+          "decision_ts": 1795952115.0,
+          "last_history_ts_before_signal": null,
+          "run": "b272",
+          "session_start": 1795950066.895935,
+          "signal_ts": 1795952085.0,
+          "target_shares": 8.0,
+          "target_vwap": 0.2
+        }
+      ],
+      "token": "54477009047804468549118800055136995596129637908867074905555229670337249699711"
+    },
+    {
+      "cause": "not_observed_by_legacy_universe_until_after_signal",
+      "condition": "0xc1fefdb3d92648c6fb57a5ccc56e73a9b39908637da39a42927881f3f3935820",
+      "event_slug": "highest-temperature-in-munich-on-december-1-2026",
+      "family": "highest",
+      "first_history_row": {
+        "accepting": true,
+        "bucket": "-1\u00b0C",
+        "conditionId": "0xc1fefdb3d92648c6fb57a5ccc56e73a9b39908637da39a42927881f3f3935820",
+        "end": "2026-12-01T12:00:00Z",
+        "event": "highest-temperature-in-munich-on-december-1-2026",
+        "feeSchedule": {
+          "exponent": 1,
+          "rate": 0.01,
+          "rebateRate": 0.25,
+          "takerOnly": true
+        },
+        "feesEnabled": true,
+        "makerBaseFee": 1000,
+        "no": "11767382316592749867433523045181083059096994819284383263459459149000849139295",
+        "orderMinSize": 5,
+        "policy": "highest-temperature>=500",
+        "rewardsMaxSpread": 4.5,
+        "rewardsMinSize": 20,
+        "seen": 1795957015,
+        "slug": "highest-temperature-in-munich-on-december-1-2026-neg-1c",
+        "takerBaseFee": 1000,
+        "tick": 0.01,
+        "vol24": 529.075758,
+        "yes": "93952883129106296344358723998874418271919428830354878610333339983272202789759"
+      },
+      "first_legacy_history_ts": 1795957024.0,
+      "first_target_activity_ts": 1795950798.0,
+      "history_sample_ts": [
+        1795957024.0,
+        1795958866.0,
+        1795960706.0,
+        1795962550.0,
+        1795964395.0
+      ],
+      "last_legacy_history_ts": 1795995229.0,
+      "legacy_history_snapshot_count": 22,
+      "signals": [
+        {
+          "available_in_legacy_history_before_signal": false,
+          "decision_ts": 1795955217.0,
+          "last_history_ts_before_signal": null,
+          "run": "b272",
+          "session_start": 1795950066.895935,
+          "signal_ts": 1795955187.0,
+          "target_shares": 10.0,
+          "target_vwap": 0.1
+        },
+        {
+          "available_in_legacy_history_before_signal": false,
+          "decision_ts": 1795955236.0,
+          "last_history_ts_before_signal": null,
+          "run": "b272",
+          "session_start": 1795950066.895935,
+          "signal_ts": 1795955206.0,
+          "target_shares": 10.0,
+          "target_vwap": 0.1
+        }
+      ],
+      "token": "93952883129106296344358723998874418271919428830354878610333339983272202789759"
+    },
+    {
+      "cause": "not_observed_in_legacy_highest_volume_history",
+      "condition": "0xc3ae4a88137942b1deef3d0a45b0feef065e7cda697e9e110799c6aeec4aae1d",
+      "event_slug": "highest-temperature-in-shanghai-on-december-1-2026",
+      "family": "highest",
+      "first_history_row": null,
+      "first_legacy_history_ts": null,
+      "first_target_activity_ts": 1795958950.0,
+      "history_sample_ts": [],
+      "last_legacy_history_ts": null,
+      "legacy_history_snapshot_count": 0,
+      "signals": [
+        {
+          "available_in_legacy_history_before_signal": false,
+          "decision_ts": 1795958980.0,
+          "last_history_ts_before_signal": null,
+          "run": "b272",
+          "session_start": 1795950066.895935,
+          "signal_ts": 1795958950.0,
+          "target_shares": 16.11,
+          "target_vwap": 0.027000000000000003
+        },
+        {
+          "available_in_legacy_history_before_signal": false,
+          "decision_ts": 1795959001.0,
+          "last_history_ts_before_signal": null,
+          "run": "b272",
+          "session_start": 1795950066.895935,
+          "signal_ts": 1795958971.0,
+          "target_shares": 5.0,
+          "target_vwap": 0.027000000000000003
+        },
+        {
+          "available_in_legacy_history_before_signal": false,
+          "decision_ts": 1795959221.0,
+          "last_history_ts_before_signal": null,
+          "run": "b272",
+          "session_start": 1795950066.895935,
+          "signal_ts": 1795959191.0,
+          "target_shares": 5.28,
+          "target_vwap": 0.030000000000000002
+        }
+      ],
+      "token": "14881074533188866559869986631399747999628991186154337042175412364669079035277"
+    },
+    {
+      "cause": "not_observed_in_legacy_highest_volume_history",
+      "condition": "0xccf1d430745a7889a8a98ce715a7183e47dee7062c4543a3e7dd7148de457074",
+      "event_slug": "highest-temperature-in-sao-paulo-on-november-30-2026",
+      "family": "highest",
+      "first_history_row": null,
+      "first_legacy_history_ts": null,
+      "first_target_activity_ts": 1795951544.0,
+      "history_sample_ts": [],
+      "last_legacy_history_ts": null,
+      "legacy_history_snapshot_count": 0,
+      "signals": [
+        {
+          "available_in_legacy_history_before_signal": false,
+          "decision_ts": 1795951574.0,
+          "last_history_ts_before_signal": null,
+          "run": "b272",
+          "session_start": 1795950066.895935,
+          "signal_ts": 1795951544.0,
+          "target_shares": 5.0,
+          "target_vwap": 0.049
+        }
+      ],
+      "token": "69076696108293946319145974431063708096193217296530093518446953811336741519778"
+    },
+    {
+      "cause": "lowest_family_absent_from_highest_only_policy",
+      "condition": "0xd95d03a36a4c661e474d6ced81eaf6a3b778ac016ec080e676bd14375f14df19",
+      "event_slug": "lowest-temperature-in-shanghai-on-november-30-2026",
+      "family": "lowest",
+      "first_history_row": null,
+      "first_legacy_history_ts": null,
+      "first_target_activity_ts": 1795954547.0,
+      "history_sample_ts": [],
+      "last_legacy_history_ts": null,
+      "legacy_history_snapshot_count": 0,
+      "signals": [
+        {
+          "available_in_legacy_history_before_signal": false,
+          "decision_ts": 1795954577.0,
+          "last_history_ts_before_signal": null,
+          "run": "b272",
+          "session_start": 1795950066.895935,
+          "signal_ts": 1795954547.0,
+          "target_shares": 8.0,
+          "target_vwap": 0.16
+        },
+        {
+          "available_in_legacy_history_before_signal": false,
+          "decision_ts": 1795954836.0,
+          "last_history_ts_before_signal": null,
+          "run": "b272",
+          "session_start": 1795950066.895935,
+          "signal_ts": 1795954806.0,
+          "target_shares": 2.43,
+          "target_vwap": 0.15999999999999998
+        }
+      ],
+      "token": "7696445335899816195313439212320595190442483057497445006345865080027052373007"
+    },
+    {
+      "cause": "first_observed_by_legacy_universe_after_session_start",
+      "condition": "0xdab51d6c60c9ab39ac818db6f2b7ee4bcbb51a0a3aba2fd9bc25119bf5aff501",
+      "event_slug": "highest-temperature-in-munich-on-november-30-2026",
+      "family": "highest",
+      "first_history_row": {
+        "accepting": true,
+        "bucket": "4\u00b0C",
+        "conditionId": "0xdab51d6c60c9ab39ac818db6f2b7ee4bcbb51a0a3aba2fd9bc25119bf5aff501",
+        "end": "2026-11-30T12:00:00Z",
+        "event": "highest-temperature-in-munich-on-november-30-2026",
+        "feeSchedule": {
+          "exponent": 1,
+          "rate": 0.01,
+          "rebateRate": 0.25,
+          "takerOnly": true
+        },
+        "feesEnabled": true,
+        "makerBaseFee": 1000,
+        "no": "44060717325629799480990882828988206414587213990992257116454194526292603389520",
+        "orderMinSize": 5,
+        "policy": "highest-temperature>=500",
+        "rewardsMaxSpread": 4.5,
+        "rewardsMinSize": 20,
+        "seen": 1795860597,
+        "slug": "highest-temperature-in-munich-on-november-30-2026-4c",
+        "takerBaseFee": 1000,
+        "tick": 0.01,
+        "vol24": 586.778285,
+        "yes": "43172348864068579958298542093218864836631273031628899540864819662455862292634"
+      },
+      "first_legacy_history_ts": 1795860597.0,
+      "first_target_activity_ts": 1795863682.0,
+      "history_sample_ts": [
+        1795860597.0,
+        1795862422.0,
+        1795864245.0,
+        1795866064.0,
+        1795867902.0
+      ],
+      "last_legacy_history_ts": 1795995229.0,
+      "legacy_history_snapshot_count": 77,
+      "signals": [
+        {
+          "available_in_legacy_history_before_signal": true,
+          "decision_ts": 1795863712.0,
+          "last_history_ts_before_signal": 1795860597.0,
+          "run": "d40",
+          "session_start": 1795859117.309643,
+          "signal_ts": 1795863682.0,
+          "target_shares": 20.0,
+          "target_vwap": 0.05
+        },
+        {
+          "available_in_legacy_history_before_signal": true,
+          "decision_ts": 1795863737.0,
+          "last_history_ts_before_signal": 1795860597.0,
+          "run": "d40",
+          "session_start": 1795859117.309643,
+          "signal_ts": 1795863707.0,
+          "target_shares": 20.0,
+          "target_vwap": 0.05
+        }
+      ],
+      "token": "43172348864068579958298542093218864836631273031628899540864819662455862292634"
+    },
+    {
+      "cause": "first_observed_by_legacy_universe_after_session_start",
+      "condition": "0xedb368540fd720564bc88c12566c739f5eeb3bad73f32fd78f3f2c17f661e0d3",
+      "event_slug": "highest-temperature-in-buenos-aires-on-november-29-2026",
+      "family": "highest",
+      "first_history_row": {
+        "accepting": true,
+        "bucket": "33\u00b0C",
+        "conditionId": "0xedb368540fd720564bc88c12566c739f5eeb3bad73f32fd78f3f2c17f661e0d3",
+        "end": "2026-11-29T12:00:00Z",
+        "event": "highest-temperature-in-buenos-aires-on-november-29-2026",
+        "feeSchedule": {
+          "exponent": 1,
+          "rate": 0.01,
+          "rebateRate": 0.25,
+          "takerOnly": true
+        },
+        "feesEnabled": true,
+        "makerBaseFee": 1000,
+        "no": "72518269934885065102661566336534111046300807849196969646170957743488592968100",
+        "orderMinSize": 5,
+        "policy": "highest-temperature>=500",
+        "rewardsMaxSpread": 4.5,
+        "rewardsMinSize": 20,
+        "seen": 1795860597,
+        "slug": "highest-temperature-in-buenos-aires-on-november-29-2026-33c",
+        "takerBaseFee": 1000,
+        "tick": 0.001,
+        "vol24": 501.939613,
+        "yes": "2969097978625459774677561244120643857744169103434950659598770423347043982221"
+      },
+      "first_legacy_history_ts": 1795860597.0,
+      "first_target_activity_ts": 1795866983.0,
+      "history_sample_ts": [
+        1795860597.0,
+        1795862422.0,
+        1795864245.0,
+        1795866064.0,
+        1795867902.0
+      ],
+      "last_legacy_history_ts": 1795995229.0,
+      "legacy_history_snapshot_count": 77,
+      "signals": [
+        {
+          "available_in_legacy_history_before_signal": true,
+          "decision_ts": 1795867013.0,
+          "last_history_ts_before_signal": 1795860597.0,
+          "run": "d40",
+          "session_start": 1795859117.309643,
+          "signal_ts": 1795866983.0,
+          "target_shares": 10.0,
+          "target_vwap": 0.098
+        }
+      ],
+      "token": "2969097978625459774677561244120643857744169103434950659598770423347043982221"
+    },
+    {
+      "cause": "not_observed_by_legacy_universe_until_after_signal",
+      "condition": "0xee348bab9c183625cda26ecbd6631e1a5a26bd649b6b29555c1d1046f13a00bd",
+      "event_slug": "highest-temperature-in-guangzhou-on-november-30-2026",
+      "family": "highest",
+      "first_history_row": {
+        "accepting": true,
+        "bucket": "28\u00b0C",
+        "conditionId": "0xee348bab9c183625cda26ecbd6631e1a5a26bd649b6b29555c1d1046f13a00bd",
+        "end": "2026-11-30T12:00:00Z",
+        "event": "highest-temperature-in-guangzhou-on-november-30-2026",
+        "feeSchedule": {
+          "exponent": 1,
+          "rate": 0.01,
+          "rebateRate": 0.25,
+          "takerOnly": true
+        },
+        "feesEnabled": true,
+        "makerBaseFee": 1000,
+        "no": "49125909950722582445057018333257045987295794465566750075675452182017231646191",
+        "orderMinSize": 5,
+        "policy": "highest-temperature>=500",
+        "rewardsMaxSpread": 4.5,
+        "rewardsMinSize": 20,
+        "seen": 1795873405,
+        "slug": "highest-temperature-in-guangzhou-on-november-30-2026-28c",
+        "takerBaseFee": 1000,
+        "tick": 0.01,
+        "vol24": 545.153523,
+        "yes": "55890768729042474351368956297678302811334959216156218126900572980099563967232"
+      },
+      "first_legacy_history_ts": 1795873414.0,
+      "first_target_activity_ts": 1795862701.0,
+      "history_sample_ts": [
+        1795873414.0,
+        1795875249.0,
+        1795877092.0,
+        1795878942.0,
+        1795880782.0
+      ],
+      "last_legacy_history_ts": 1795995229.0,
+      "legacy_history_snapshot_count": 70,
+      "signals": [
+        {
+          "available_in_legacy_history_before_signal": false,
+          "decision_ts": 1795863871.0,
+          "last_history_ts_before_signal": null,
+          "run": "d40",
+          "session_start": 1795859117.309643,
+          "signal_ts": 1795863841.0,
+          "target_shares": 3.77,
+          "target_vwap": 0.1
+        },
+        {
+          "available_in_legacy_history_before_signal": false,
+          "decision_ts": 1795864034.0,
+          "last_history_ts_before_signal": null,
+          "run": "d40",
+          "session_start": 1795859117.309643,
+          "signal_ts": 1795864004.0,
+          "target_shares": 10.0,
+          "target_vwap": 0.1
+        }
+      ],
+      "token": "55890768729042474351368956297678302811334959216156218126900572980099563967232"
+    }
+  ],
+  "schema": "poly_weather.target_active_pit_availability_analysis_v1",
+  "source": {
+    "bytes_hashed": 1720793057,
+    "line_cutoff_ts": 1796045591.0,
+    "path": "data/tape/universe_hist.jsonl",
+    "physical_lines_scanned": 2374,
+    "sha256_hashed_prefix": "bed9c101be894c7925cde565d3b27130e279768274d2af0b8b71c8425e4dda99",
+    "snapshots_hashed": 2374
+  }
+}

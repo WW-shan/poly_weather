@@ -26,7 +26,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from pmlib import (fetch, atomic_write_json, breaker_cooldown,
                    canonical_json_sha256)
 from recorder import (universe, merge_universe, load_disk_universe, normalize_trade,
-                      _trade_provenance)
+                      _trade_provenance, load_target_active_supplement,
+                      effective_trade_universe)
 from worker_lock import WorkerLocked, exclusive_worker_lock
 
 DATA = 'https://data-api.polymarket.com'
@@ -496,14 +497,18 @@ def startup_universe(*, reuse=False):
     recorder's committed universe and never scan or rewrite it.
     """
     closed = set()
+    now = time.time()
+    supplement = load_target_active_supplement(now=now)
     if reuse:
         uni = _authoritative_reused_universe(load_disk_universe())
+        uni = effective_trade_universe(uni, supplement, now=now)
         if not uni:
             raise RuntimeError(
                 '--reuse-universe needs a non-empty data/tape/universe.json')
         return uni, [], closed, True
     fresh = universe(force=True, closed_cids=closed)
     uni = merge_universe(load_disk_universe(), fresh, closed=closed)
+    uni = effective_trade_universe(uni, supplement, now=now)
     return uni, fresh, closed, False
 
 
@@ -521,6 +526,8 @@ def reload_reused_universe(current, *, path='data/tape/universe.json', now=None)
     if not disk:
         return list(current or []), False
     rows = _authoritative_reused_universe(disk)
+    rows = effective_trade_universe(
+        rows, load_target_active_supplement(now=now), now=now)
     return rows, rows != list(current or [])
 
 

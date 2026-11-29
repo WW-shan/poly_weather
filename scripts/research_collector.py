@@ -62,7 +62,7 @@ DEFAULT_WALLETS = [
 # The strategy's execution window is measured in hours, not minutes.  A
 # session must outlive the 3h lower bound so its L2 replay is not composed of
 # tiny period rollovers with readiness gaps between generations.
-L2_PERIOD_SECONDS = 10_800.0
+L2_PERIOD_SECONDS = 86_400.0
 
 
 def _utc(ts: float | int | None = None) -> str:
@@ -575,9 +575,19 @@ def worker_commands(*, python: str = sys.executable,
             python, str(root / 'scripts' / 'clob_l2_recorder.py'),
             '--output-dir', str(root / 'data' / 'tape' / 'l2'),
             '--status-path', str(root / 'data' / 'lake' / 'l2_status.json'),
+            '--universe-path', str(
+                root / 'data' / 'tape' / 'target_active_l2_universe.json'),
+            '--catalog-baseline-path', str(
+                root / 'data' / 'tape' /
+                'target_active_catalog_baseline.json'),
+            '--membership-supplement-path', str(
+                root / 'data' / 'tape' /
+                'target_active_l2_membership.json'),
             '--period-seconds', str(int(L2_PERIOD_SECONDS)),
-            '--ready-timeout', '45',
-            '--max-assets-per-shard', '100',
+            '--ready-timeout', '90',
+            '--max-assets-per-shard', '320',
+            '--catalog-interval', '10',
+            '--activity-interval', '2',
         ],
     }
 

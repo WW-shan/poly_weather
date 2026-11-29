@@ -30,6 +30,7 @@ DATA = "https://data-api.polymarket.com"
 # C1 step 2: non-weather tracked markets live in their own files so nothing in
 # the weather pipeline (cohort discovery, shadow desks, verdicts) can see them.
 EXTRA_UNI = 'data/tape/nonweather_universe.json'
+TARGET_ACTIVE_SUPPLEMENT = 'data/tape/target_active_l2_membership.json'
 EXTRA_BOOKS = 'data/tape/nonweather_books.jsonl'
 EXTRA_TRADES = 'data/tape/nonweather_trades.jsonl'
 MAIN_EMPTY_BOOKS = 'data/tape/books_empty.jsonl'
@@ -587,6 +588,67 @@ def apply_closure_audit(rows, *, closed, now=None):
     """
     return merge_universe(
         rows, [], closed=closed, now=time.time() if now is None else now)
+
+
+def load_target_active_supplement(path=TARGET_ACTIVE_SUPPLEMENT, *, now=None):
+    """Load active low-volume/high+low temperature L2 membership rows.
+
+    These rows come from the separately validated L2 membership journal.  They
+    bypass the V4 $500 volume admission gate but not accepting/expiry checks.
+    """
+    now = time.time() if now is None else float(now)
+    try:
+        rows = json.load(open(path))
+    except Exception:
+        return []
+    if not isinstance(rows, list):
+        return []
+    out = []
+    seen = set()
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        condition = str(row.get('conditionId') or '')
+        if (not condition or condition in seen
+                or row.get('policy') != 'target-active-temperature-v1'
+                or row.get('accepting') is not True
+                or not row.get('yes') or not row.get('no')
+                or _expired(row, now, fresh=False)):
+            continue
+        seen.add(condition)
+        out.append(dict(row))
+    return out
+
+
+def effective_trade_universe(base_rows, supplement_rows, *, now=None):
+    """Union authoritative base rows with validated target-active membership.
+
+    The recorder-owned base list must not be re-expired here: a fresh Gamma row
+    can remain accepting after endDate while resolution is pending.  The
+    supplement loader already applied its own accepting/expiry checks.
+    """
+    now = time.time() if now is None else float(now)
+    out = []
+    seen = set()
+    for row in base_rows or []:
+        if not isinstance(row, dict):
+            continue
+        condition = str(row.get('conditionId') or '')
+        if not condition or condition in seen:
+            continue
+        seen.add(condition)
+        out.append(dict(row))
+    for row in supplement_rows or []:
+        if not isinstance(row, dict):
+            continue
+        condition = str(row.get('conditionId') or '')
+        if not condition or condition in seen:
+            continue
+        if _expired(row, now, fresh=False):
+            continue
+        seen.add(condition)
+        out.append(dict(row))
+    return out
 
 
 def load_extra(path=EXTRA_UNI):
@@ -1393,8 +1455,13 @@ def _main_locked():
             fh.write(json.dumps(dict(ts=int(time.time()), rows=_policy_rows(uni),
                                      fresh=len(fresh),
                                      policy='highest-temperature>=500')) + chr(10))
+    target_supplement = load_target_active_supplement()
+    trade_uni = effective_trade_universe(uni, target_supplement)
+    last_target_supplement_reload = time.time()
     uni_ts = time.time()
-    print(f"universe: {len(uni)} buckets ({len(fresh)} fresh)", flush=True)
+    print(f"universe: {len(uni)} buckets ({len(fresh)} fresh); "
+          f"target-active supplement: {len(target_supplement)} buckets",
+          flush=True)
     bf = open('data/tape/books.jsonl', 'a')
     ebf = open(MAIN_EMPTY_BOOKS, 'a')
     tf = open('data/tape/trades.jsonl', 'a')
@@ -1448,6 +1515,9 @@ def _main_locked():
                               f"unknown={len(audit['unknown_conditions'])} "
                               f"errors={len(audit['errors'])}", flush=True)
                     uni = nu
+                    target_supplement = load_target_active_supplement()
+                    trade_uni = effective_trade_universe(uni, target_supplement)
+                    last_target_supplement_reload = time.time()
                     atomic_write_json('data/tape/universe.json', uni)
                     with open('data/tape/universe_hist.jsonl', 'a') as fh:
                         fh.write(json.dumps(dict(ts=int(time.time()), rows=_policy_rows(uni), fresh=len(fresh),
@@ -1474,9 +1544,14 @@ def _main_locked():
                 elif not extra and ef is not None:
                     ef.close(); et.close(); eef.close(); ef = et = eef = None
                     print(f"[{time.strftime('%H:%M:%S')}] non-weather tracking OFF", flush=True)
+            if now - last_target_supplement_reload >= 30:
+                target_supplement = load_target_active_supplement()
+                trade_uni = effective_trade_universe(
+                    uni, target_supplement, now=now)
+                last_target_supplement_reload = now
             if now - last_trade >= a.trade_every:
                 try:
-                    n = poll_trades(uni, tf, state, budget=10)
+                    n = poll_trades(trade_uni, tf, state, budget=10)
                     print(f"[{time.strftime('%H:%M:%S')}] trades +{n}", flush=True)
                 except Exception as e:
                     state['trade_poll_result'] = {

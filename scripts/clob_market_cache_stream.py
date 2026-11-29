@@ -141,6 +141,7 @@ class ClobMarketCacheStream:
             raise ValueError('heartbeat interval and timeout must be positive')
         self.cache = cache
         self.shards = normalized
+        self.max_assets_per_shard = int(max_assets_per_shard)
         self.ws_url = ws_url
         self.proxy = proxy
         self.connect_fn = connect_fn or websockets.connect
@@ -592,6 +593,79 @@ class ClobMarketCacheStream:
                 return False
             await self.sleep_fn(self.ready_poll)
         return False
+
+    async def add_shard(
+            self,
+            tokens: Iterable[str],
+            *,
+            fee_schedules: dict[str, dict[str, Any]] | None = None,
+    ) -> dict[str, Any]:
+        """Append a late-joining shard without touching existing shards."""
+        if not self._running:
+            raise RuntimeError('stream is not running')
+        shard = [str(token) for token in tokens]
+        if not shard:
+            raise ValueError('shard must not be empty')
+        if len(shard) > self.max_assets_per_shard:
+            raise ValueError(
+                f'shard exceeds {self.max_assets_per_shard} assets')
+        if len(set(shard)) != len(shard):
+            raise ValueError('duplicate token inside a shard')
+        registered = {
+            token for existing in self.shards for token in existing}
+        duplicates = registered.intersection(shard)
+        if duplicates:
+            raise ValueError(
+                f'token already registered: {sorted(duplicates)[0]}')
+        validated_schedules = {
+            str(token): dict(schedule)
+            for token, schedule in (fee_schedules or {}).items()
+        }
+        missing = sorted(token for token in shard
+                         if token not in validated_schedules
+                         and token not in self.fee_schedules)
+        if missing:
+            raise ValueError(f'fee schedule missing for {len(missing)} tokens')
+        index = len(self.shards)
+        self.shards.append(shard)
+        self._started.append(asyncio.Event())
+        self._shard_health.append({
+            'index': index,
+            'assets': len(shard),
+            'connected': False,
+            'ever_connected': False,
+            'generation': 0,
+            'messages': 0,
+            'last_received_ts': None,
+            'last_data_ts': None,
+            'last_pong_ts': None,
+            'last_ping_sent_ts': None,
+            'gaps': 0,
+            'startup_errors': 0,
+            'heartbeats_sent': 0,
+            'pongs_received': 0,
+            'errors': 0,
+        })
+        self.fee_schedules.update(validated_schedules)
+        self.cache.register_tokens(
+            shard, shard=index, generation=1,
+            fee_schedules={
+                token: self.fee_schedules[token]
+                for token in shard if token in self.fee_schedules
+            })
+        task = asyncio.create_task(self._shard_loop(index))
+        self._tasks.append(task)
+        try:
+            await asyncio.wait_for(
+                self._started[index].wait(), timeout=self.connect_timeout)
+        except asyncio.TimeoutError as exc:
+            self._record_error(index, 'startup', 'late shard did not start')
+            raise RuntimeError('late shard did not start') from exc
+        ready = await self._wait_ready(index)
+        if not ready:
+            self._record_error(index, 'startup', 'initial books incomplete')
+            raise RuntimeError('late shard initial books incomplete')
+        return self.health()
 
     async def start(self, *, wait_for_ready: bool = True) -> dict[str, Any]:
         if self._running:

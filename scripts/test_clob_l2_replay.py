@@ -1669,3 +1669,257 @@ def test_replay_rejects_v3_shard_membership_digest_mismatch(tmp_path):
     block = r.summary()['manifest']
     assert block['coverage_complete'] is False
     assert any('shard membership' in error for error in block['errors'])
+
+
+def test_replay_verifies_dynamic_membership_and_final_manifest(tmp_path):
+    import clob_l2_recorder as l2
+
+    def market(condition, yes, no):
+        return {
+            'conditionId': condition, 'yes': yes, 'no': no,
+            'event': 'highest-temperature-in-x',
+            'slug': 'highest-temperature-in-x-' + condition + 'c',
+            'accepting': True,
+            'feeSchedule': {'rate': 0.01, 'exponent': 1,
+                            'takerOnly': True, 'rebateRate': 0.25},
+        }
+
+    initial_shards = [['a-no', 'a-yes']]
+    start_path, start_digest, start_manifest = _pair_manifest(
+        tmp_path, session='s1', shards=initial_shards)
+    start_payload = start_path.read_bytes()
+    stored = (tmp_path / 'session_manifests' / 'manifests' /
+              f'{start_digest}.json')
+    stored.parent.mkdir(parents=True, exist_ok=True)
+    stored.write_bytes(start_payload)
+
+    journal = l2.MembershipJournal(
+        session_id='s1', started_ts=900.0,
+        initial_markets=[market('ca', 'a-yes', 'a-no')],
+        initial_shards=initial_shards)
+    journal.add(
+        reason='catalog_new', observed_ts=1100.0, source_ts=1099.0,
+        source_sha256='a' * 64,
+        markets=[market('cb', 'b-yes', 'b-no')],
+        shards=[['b-no', 'b-yes']])
+    journal_ref = l2.write_membership_journal(tmp_path, journal)
+    final_manifest = l2.write_session_manifest(
+        tmp_path, session_id='s1', tokens=journal.tokens(),
+        shards=journal.shards(), max_assets_per_shard=10,
+        universe_raw=json.dumps(journal.markets(), sort_keys=True).encode(),
+        universe_metadata={'exists': True, 'mtime_epoch': 1200.0},
+        created_at=1200.0, membership_journal=journal_ref)
+
+    r = replay.L2Replay(manifest_root=tmp_path)
+    r.process({
+        'schema': 'poly_weather.clob_l2_session_boundary_v1',
+        'boundary': 'start', 'session_id': 's1', 'received_ts': 1000.0,
+        'registered_tokens': start_manifest['token_count'],
+        'shard_count': start_manifest['shard_count'],
+        'universe_age_seconds': 0.0, 'universe_fresh': True,
+        'manifest_path': str(start_path.relative_to(tmp_path)),
+        'manifest_sha256': start_digest,
+    })
+    for token in ('a-no', 'a-yes'):
+        row = _book(token=token, hash_value=token[0] * 40)
+        row['session_id'] = 's1'
+        assert r.process(row) is True
+    epoch = journal.serialize()
+    epoch_row = json.loads(epoch)['epochs'][1]
+    assert r.process({
+        'schema': 'poly_weather.clob_l2_membership_event_v1',
+        'session_id': 's1', 'received_ts': 1101.0,
+        'membership': epoch_row,
+    }) is True
+    for token in ('b-no', 'b-yes'):
+        row = _book(token=token, hash_value=token[0] * 40)
+        row.update({'session_id': 's1', 'shard': 1, 'generation': 1})
+        assert r.process(row) is True
+    r.process({
+        'schema': 'poly_weather.clob_l2_session_boundary_v1',
+        'boundary': 'stop', 'session_id': 's1', 'received_ts': 1201.0,
+        'registered_tokens': final_manifest['token_count'],
+        'ready_tokens': final_manifest['token_count'],
+        'shard_count': final_manifest['shard_count'],
+        'missing_token_count': 0, 'missing_tokens_sample': [],
+        'session_complete': True, 'session_clean': True,
+        'fee_schedule_status': 'complete', 'missing_fee_schedule_tokens': 0,
+        'universe_age_seconds': 0.0, 'universe_fresh': True,
+        'manifest_path': str(start_path.relative_to(tmp_path)),
+        'manifest_sha256': start_digest,
+        'final_manifest_path': final_manifest['path'],
+        'final_manifest_sha256': final_manifest['sha256'],
+        'membership_journal': journal_ref,
+        'membership_epochs': 2,
+        'final_token_count': final_manifest['token_count'],
+        'final_shard_count': final_manifest['shard_count'],
+        'health': {
+            'errors': [], 'gaps': 0, 'reconnects': 0,
+            'parse_errors': 0, 'cache_rejections': 0,
+            'persistence_errors': 0, 'stale_cache_skips': 0,
+        },
+        'cache_stats': {
+            'buffer_drops': 0, 'server_time_regressions': 0,
+            'large_server_time_regressions': 0, 'stale_changes': 0,
+        },
+    })
+
+    result = r.summary()['manifest']['last_session']
+    assert result['manifest_verified'] is True
+    assert result['final_manifest_verified'] is True
+    assert result['membership_journal_verified'] is True
+    assert result['membership_epochs'] == 2
+    assert result['registered_tokens'] == 4
+    assert result['seen_tokens'] == 4
+    assert result['ready_tokens'] == 4
+    assert result['session_complete'] is True
+    assert result['session_clean'] is True
+
+
+def _dynamic_membership_case(tmp_path, *, final_tokens=None):
+    import clob_l2_recorder as l2
+
+    def market(condition, yes, no):
+        return {
+            'conditionId': condition, 'yes': yes, 'no': no,
+            'event': 'highest-temperature-in-x',
+            'slug': 'highest-temperature-in-x-' + condition + 'c',
+            'accepting': True,
+            'feeSchedule': {'rate': 0.01, 'exponent': 1,
+                            'takerOnly': True, 'rebateRate': 0.25},
+        }
+
+    initial_shards = [['a-no', 'a-yes']]
+    start_path, start_digest, start_manifest = _pair_manifest(
+        tmp_path, session='s1', shards=initial_shards)
+    stored = (tmp_path / 'session_manifests' / 'manifests' /
+              f'{start_digest}.json')
+    stored.parent.mkdir(parents=True, exist_ok=True)
+    stored.write_bytes(start_path.read_bytes())
+    journal = l2.MembershipJournal(
+        session_id='s1', started_ts=900.0,
+        initial_markets=[market('ca', 'a-yes', 'a-no')],
+        initial_shards=initial_shards)
+    journal.add(
+        reason='catalog_new', observed_ts=1100.0, source_ts=1099.0,
+        source_sha256='a' * 64,
+        markets=[market('cb', 'b-yes', 'b-no')],
+        shards=[['b-no', 'b-yes']])
+    journal_ref = l2.write_membership_journal(tmp_path, journal)
+    final_tokens = final_tokens or journal.tokens()
+    final_shards = [
+        [token for token in shard if token in set(final_tokens)]
+        for shard in journal.shards()]
+    final_shards = [shard for shard in final_shards if shard]
+    final_manifest = l2.write_session_manifest(
+        tmp_path, session_id='s1', tokens=final_tokens,
+        shards=final_shards, max_assets_per_shard=10,
+        universe_raw=json.dumps(journal.markets(), sort_keys=True).encode(),
+        universe_metadata={'exists': True, 'mtime_epoch': 1200.0},
+        created_at=1200.0, membership_journal=journal_ref)
+    start_row = {
+        'schema': 'poly_weather.clob_l2_session_boundary_v1',
+        'boundary': 'start', 'session_id': 's1', 'received_ts': 1000.0,
+        'registered_tokens': start_manifest['token_count'],
+        'shard_count': start_manifest['shard_count'],
+        'universe_age_seconds': 0.0, 'universe_fresh': True,
+        'manifest_path': str(start_path.relative_to(tmp_path)),
+        'manifest_sha256': start_digest,
+    }
+    epoch_row = json.loads(journal.serialize())['epochs'][1]
+    stop_row = {
+        'schema': 'poly_weather.clob_l2_session_boundary_v1',
+        'boundary': 'stop', 'session_id': 's1', 'received_ts': 1201.0,
+        'registered_tokens': final_manifest['token_count'],
+        'ready_tokens': final_manifest['token_count'],
+        'shard_count': final_manifest['shard_count'],
+        'missing_token_count': 0, 'missing_tokens_sample': [],
+        'session_complete': True, 'session_clean': True,
+        'fee_schedule_status': 'complete', 'missing_fee_schedule_tokens': 0,
+        'universe_age_seconds': 0.0, 'universe_fresh': True,
+        'manifest_path': str(start_path.relative_to(tmp_path)),
+        'manifest_sha256': start_digest,
+        'final_manifest_path': final_manifest['path'],
+        'final_manifest_sha256': final_manifest['sha256'],
+        'membership_journal': journal_ref,
+        'membership_epochs': 2,
+        'final_token_count': final_manifest['token_count'],
+        'final_shard_count': final_manifest['shard_count'],
+        'health': {
+            'errors': [], 'gaps': 0, 'reconnects': 0,
+            'parse_errors': 0, 'cache_rejections': 0,
+            'persistence_errors': 0, 'stale_cache_skips': 0,
+        },
+        'cache_stats': {
+            'buffer_drops': 0, 'server_time_regressions': 0,
+            'large_server_time_regressions': 0, 'stale_changes': 0,
+        },
+    }
+    return journal, epoch_row, start_row, stop_row
+
+
+def _prime_dynamic_books(r):
+    for token in ('a-no', 'a-yes'):
+        row = _book(token=token, hash_value=token[0] * 40)
+        row['session_id'] = 's1'
+        assert r.process(row) is True
+
+
+def test_replay_fails_closed_when_dynamic_membership_journal_is_missing(tmp_path):
+    _journal, epoch_row, start_row, stop_row = _dynamic_membership_case(tmp_path)
+    r = replay.L2Replay(manifest_root=tmp_path)
+    r.process(start_row)
+    _prime_dynamic_books(r)
+    assert r.process({
+        'schema': 'poly_weather.clob_l2_membership_event_v1',
+        'session_id': 's1', 'received_ts': 1101.0,
+        'membership': epoch_row,
+    }) is True
+    for token in ('b-no', 'b-yes'):
+        row = _book(token=token, hash_value=token[0] * 40)
+        row.update({'session_id': 's1', 'shard': 1, 'generation': 1})
+        assert r.process(row) is True
+    stop_row['membership_journal'] = None
+    r.process(stop_row)
+
+    result = r.summary()['manifest']['last_session']
+    assert result['membership_journal_verified'] is False
+    assert result['session_complete'] is False
+
+
+def test_replay_fails_closed_when_final_token_union_disagrees_with_journal(tmp_path):
+    _journal, epoch_row, start_row, stop_row = _dynamic_membership_case(
+        tmp_path, final_tokens=['a-no', 'a-yes', 'b-no'])
+    r = replay.L2Replay(manifest_root=tmp_path)
+    r.process(start_row)
+    _prime_dynamic_books(r)
+    assert r.process({
+        'schema': 'poly_weather.clob_l2_membership_event_v1',
+        'session_id': 's1', 'received_ts': 1101.0,
+        'membership': epoch_row,
+    }) is True
+    for token in ('b-no', 'b-yes'):
+        row = _book(token=token, hash_value=token[0] * 40)
+        row.update({'session_id': 's1', 'shard': 1, 'generation': 1})
+        assert r.process(row) is True
+    r.process(stop_row)
+
+    result = r.summary()['manifest']['last_session']
+    assert result['final_manifest_verified'] is False
+    assert result['session_complete'] is False
+
+
+def test_replay_rejects_membership_epoch_after_late_shard_event(tmp_path):
+    _journal, epoch_row, start_row, _stop_row = _dynamic_membership_case(tmp_path)
+    r = replay.L2Replay(manifest_root=tmp_path)
+    r.process(start_row)
+    _prime_dynamic_books(r)
+    early = _book(token='b-no', hash_value='b' * 40)
+    early.update({'session_id': 's1', 'shard': 1, 'generation': 1})
+    assert r.process(early) is False
+    assert r.process({
+        'schema': 'poly_weather.clob_l2_membership_event_v1',
+        'session_id': 's1', 'received_ts': 1101.0,
+        'membership': epoch_row,
+    }) is False
+    assert r.summary()['manifest']['coverage_complete'] is False

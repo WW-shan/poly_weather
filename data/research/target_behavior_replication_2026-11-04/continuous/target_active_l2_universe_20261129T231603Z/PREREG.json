@@ -1,0 +1,81 @@
+{
+  "base_commit": "3e70180",
+  "boundaries": {
+    "pnl": "PNL_PENDING",
+    "private_lifecycle_queue_fees": "DATA_BLOCKED",
+    "production": "NO-GO"
+  },
+  "decision_rules": {
+    "admission_failure": "DATA_INCOMPLETE_ADMISSION",
+    "below_fill_minimum": "DATA_INCOMPLETE_SAMPLE",
+    "below_request_coverage": "DATA_INCOMPLETE_REQUEST_COVERAGE",
+    "no_tuning_or_rerun": true,
+    "settlement_used": false
+  },
+  "frozen_utc": "2026-11-29T23:51:22Z",
+  "gates": {
+    "causal_depth_reconciliation": 1.0,
+    "fee_schedule_coverage": 1.0,
+    "fills_min": 100,
+    "limit_and_shared_depth_audit": 1.0,
+    "request_coverage_min": 0.5
+  },
+  "goal_id": "01a22988-e4b3-7502-8fde-a5c96fb68299",
+  "mission_id": "target_active_l2_universe_20261129T231603Z",
+  "prohibitions": [
+    "credentials",
+    "private APIs",
+    "order signing",
+    "order submission",
+    "maker queue claim",
+    "post-hoc filters",
+    "threshold relaxation"
+  ],
+  "schema": "poly_weather.target_active_l2_prereg_v1",
+  "session": {
+    "activity_interval_seconds": 2,
+    "admission_selection": "first session whose start boundary is at or after deployment and whose snapshot is the frozen snapshot",
+    "catalog_interval_seconds": 10,
+    "natural_stop_required": true,
+    "period_seconds": 86400,
+    "ready_timeout_seconds": 90,
+    "supervisor_command": [
+      "python3",
+      "scripts/research_collector.py",
+      "run"
+    ]
+  },
+  "snapshot": {
+    "activity_lookback_seconds": 86400,
+    "baseline_conditions": 2101,
+    "baseline_path": "data/tape/target_active_catalog_baseline.json",
+    "baseline_sha256": "088af994de36fb8782dee429102ad870622ddbe49a5d4f9a52c7f0b65df23143",
+    "baseline_tokens": 4202,
+    "conditions": 1232,
+    "max_assets_per_shard": 320,
+    "seen_ts": 1795996087.1788428,
+    "shard_count": 8,
+    "tokens": 2464,
+    "universe_file_sha256": "ece511439adcb2cd53c0dbd7e3d5beda977bcbf2dfb4a8bdfe77a0fd85bfefdc",
+    "universe_path": "data/tape/target_active_l2_universe.json",
+    "universe_sha256": "f6f1d819ee1a032176fe212c35fea033ec261e886731aee992b950b279b2c25e"
+  },
+  "source_hashes_path": "SOURCE_HASHES.json",
+  "source_hashes_sha256": "8e96432ec22aecd2f4711dbd4d41a3c05b6aab063f7f45f2f56df3e4f13bfeb0",
+  "unchanged_protocol": {
+    "book": "latest ready non-synthetic full-depth L2 with applied server and receive timestamps <= decision",
+    "diagnostic_delays_seconds": [
+      5,
+      15,
+      60
+    ],
+    "fill": "FOK within limit and causal visible depth",
+    "limit": "visible ask plus one tick, capped at 1 cent adverse versus target VWAP",
+    "primary_delay_seconds": 30,
+    "protocol_sha256": "ea7d3e596575acb14cce55251dbdf89ed042f9b75df6670d5b6f4a82801b3c0a",
+    "replay_sha256": "60a568020c8254ce893c39bee5d565de8eddd63bea2457765471d248b0f45340",
+    "selector_sha256": "4cc9c450e0d927a9f1ec40c1c4208cc6beb89b93e3421bd9f8342412470d7f5c",
+    "signal_rule": "target-owned BUY YES taker fill, target VWAP < 0.30, no prior target maker in condition within 1h",
+    "size": "target observed shares capped by shared visible depth"
+  }
+}
