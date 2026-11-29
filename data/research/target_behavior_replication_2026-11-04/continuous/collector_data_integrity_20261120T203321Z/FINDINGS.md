@@ -722,3 +722,22 @@ Evidence root: `audits/collector_repair_20261125T061207Z/`; aggregate result:
 - `06cf…` and `d40…` are both independently admitted for bounded public replay.
   Private own-order lifecycle/queue/fees remain **DATA_BLOCKED**; PnL remains
   **PNL_PENDING**; production remains **NO-GO**.
+
+## Backtest readiness revalidation — 2026-11-29T12:58Z
+
+- `d40f8e08439548d68320276488001c27` remains
+  `PUBLIC_L2_BACKTEST_DATA_ADMITTED` for bounded public data replay.
+- The 4,124,171,611-byte tape SHA-256 was independently rechecked and matches
+  `66c78f7fb1b59bd6b165f5b27ac5d0140a2b7a4dc5c68cdb9a44da4584ca7bea`; all
+  admission evidence checksums also verify.
+- Replay remains 21/21 PASS, trade coverage 27/27 PASS, and the session
+  boundary/fee gate 11/11 PASS.
+- Live session `b2723bf0687547efbc31243b1a042751` was clean so far at
+  `2026-11-29T12:54Z` (928/928 ready, zero gaps/reconnects/errors, complete
+  fees) but remains outside the backtest input until its natural stop and
+  admission.
+- Boundary unchanged: settlement PnL is `PNL_PENDING`; private lifecycle,
+  exact queue, partial maker priority, cancel/replace and private fees are
+  `DATA_BLOCKED`; production is `NO-GO`.
+- Evidence:
+  `audits/backtest_readiness_d40_20261129T1256Z/READINESS.json`.

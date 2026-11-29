@@ -1,0 +1,6 @@
+#!/bin/zsh
+set -euo pipefail
+cd /Users/ww/Project/poly_weather
+shasum -a 256 data/tape/l2/events_20261128_d40f8e08439548d68320276488001c27.jsonl
+(cd data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/public_l2_admission_d40_20261128T101600Z && shasum -a 256 -c SHA256SUMS)
+date -u '+%Y-%m-%dT%H:%M:%SZ'

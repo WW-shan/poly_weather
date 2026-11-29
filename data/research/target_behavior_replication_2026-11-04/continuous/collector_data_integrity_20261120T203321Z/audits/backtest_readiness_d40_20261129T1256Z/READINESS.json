@@ -1,0 +1,65 @@
+{
+  "schema": "poly_weather.public_l2_backtest_readiness_v1",
+  "generated_at_utc": "2026-11-29T12:56:00Z",
+  "verdict": "PUBLIC_L2_BACKTEST_READY",
+  "scope": "bounded read-only public L2/trade/execution replay for the frozen d40 session",
+  "session_id": "d40f8e08439548d68320276488001c27",
+  "admitted_input": {
+    "tape_path": "data/tape/l2/events_20261128_d40f8e08439548d68320276488001c27.jsonl",
+    "tape_bytes": 4124171611,
+    "tape_rows": 5225144,
+    "tape_sha256": "66c78f7fb1b59bd6b165f5b27ac5d0140a2b7a4dc5c68cdb9a44da4584ca7bea",
+    "manifest_sha256": "1751c433276a42f155d2fe6481bec3bca27fa39707706f163e1f179adea0f9e8",
+    "natural_session": {
+      "start_utc": "2026-11-28T09:45:17Z",
+      "stop_utc": "2026-11-28T12:45:10Z",
+      "duration_seconds": 10792.889,
+      "session_complete": true,
+      "session_clean": true,
+      "tokens_ready": 882,
+      "tokens_seen": 882,
+      "conditions": 441,
+      "shards": 9
+    }
+  },
+  "verified_gates": {
+    "session_complete_and_clean": true,
+    "all_882_tokens_ready_and_seen": true,
+    "fee_schedules_complete": true,
+    "frozen_universe_fully_covered": true,
+    "replay_gate_21_of_21": true,
+    "trade_coverage_gate_27_of_27": true,
+    "trade_coverage_zero_missing_pending_duplicate_invalid_unclassified": true,
+    "session_boundary_fee_gate_11_of_11": true,
+    "admission_evidence_sha256sums_verify": true,
+    "tape_sha256_reverified": true
+  },
+  "current_live_collector_at_check": {
+    "checked_at_utc": "2026-11-29T12:54:12Z",
+    "session_id": "b2723bf0687547efbc31243b1a042751",
+    "status": "running",
+    "ready_tokens": 928,
+    "registered_tokens": 928,
+    "shards": 10,
+    "generation_one_all_shards": true,
+    "fee_schedule_status": "complete",
+    "missing_fee_schedule_tokens": 0,
+    "gaps": 0,
+    "reconnects": 0,
+    "errors": [],
+    "expected_natural_stop_utc": "2026-11-29T14:01:06Z",
+    "backtest_input": false,
+    "reason_not_backtest_input": "session had not reached its natural stop and had not passed admission"
+  },
+  "boundaries": {
+    "public_l2_execution_replay": "READY",
+    "settlement_based_pnl": "PNL_PENDING",
+    "authenticated_own_order_lifecycle": "DATA_BLOCKED",
+    "exact_own_queue_position": "DATA_BLOCKED",
+    "partial_maker_fills": "DATA_BLOCKED",
+    "cancel_replace": "DATA_BLOCKED",
+    "private_fee_receipts": "DATA_BLOCKED",
+    "production": "NO-GO"
+  },
+  "next_action": "Use d40 only under a frozen, pre-registered public-data protocol. Do not mix b272 into the input until it stops naturally and passes the same admission gates. Do not promote PnL or production from this checkpoint."
+}
