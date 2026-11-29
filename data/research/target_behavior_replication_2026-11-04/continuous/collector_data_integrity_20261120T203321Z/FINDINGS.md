@@ -741,3 +741,24 @@ Evidence root: `audits/collector_repair_20261125T061207Z/`; aggregate result:
   `DATA_BLOCKED`; production is `NO-GO`.
 - Evidence:
   `audits/backtest_readiness_d40_20261129T1256Z/READINESS.json`.
+
+## D40 target-taker execution — 2026-11-29T13:30Z
+
+- New bounded public-data experiment: `d40_taker_execution_20261129T131700Z`.
+- Exact-window target activity: 734 rows, cursor exhausted, zero errors; public
+  lifecycle: 530 target orders, 575 mapped fills, zero unmapped.
+- Frozen branch population: 39 target-owned taker BUY YES signals below 0.30
+  with no prior maker in the same condition within 1h.
+- The d40 admitted universe covers 21/39 signals. The other 18 signals (10
+  conditions) are outside the collected universe and are rejected as
+  `token_not_in_admitted_universe`; no token or depth was synthesized.
+- Primary 30s replay: 18 causal full-depth books, 46.15% request coverage, 6
+  fills, 41.788519 shares, $2.290800026 buy notional, $0.021480 public fee,
+  1c maximum slippage. Gate: **DATA_INCOMPLETE_REQUEST_COVERAGE**; independent
+  audit PASS 17/17.
+- This is a data-coverage blocker, not a strategy PnL verdict. The next valid
+  test is a new preregistered run with an expanded target-active weather
+  universe, after a future natural session is admitted. Do not relax the
+  existing 50% request-coverage or 100-fill gates.
+- Evidence:
+  `continuous/target_action_confirmation_20261125T033602Z/runs/d40_taker_execution_20261129T131700Z/`.

@@ -1,0 +1,16 @@
+{
+  "book_reconciliation_coverage": 1.0,
+  "fee_schedule_coverage": 1.0,
+  "fills": 6,
+  "limit_and_shared_depth_audit": 1.0,
+  "live_account_orders_signed": 0,
+  "minimum_fills": 100,
+  "minimum_request_coverage": 0.5,
+  "orders_submitted": 0,
+  "primary_delay_seconds": 30.0,
+  "production": "NO-GO",
+  "request_coverage": 0.46153846153846156,
+  "schema": "target_taker_execution_gate_v1",
+  "settlement_used": false,
+  "status": "DATA_INCOMPLETE_REQUEST_COVERAGE"
+}

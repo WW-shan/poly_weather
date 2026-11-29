@@ -1,0 +1,53 @@
+{
+  "artifacts": {
+    "activity": {
+      "bytes": 644189,
+      "path": "data/research/target_behavior_replication_2026-11-04/continuous/target_action_confirmation_20261125T033602Z/runs/d40_taker_execution_20261129T131700Z/TARGET_ACTIVITY_D40.jsonl",
+      "sha256": "dceac10393f811e00e94cc6f20a81446c6f890e82416a9bde7fce7c0c539efe3"
+    },
+    "orders": {
+      "bytes": 344615,
+      "path": "data/research/target_behavior_replication_2026-11-04/continuous/target_action_confirmation_20261125T033602Z/runs/d40_taker_execution_20261129T131700Z/chain_lifecycle/orders.jsonl",
+      "sha256": "2bf8475b03466d41be8c18ecfab9fc41331f185cd4e154a92ea6174d8980886d"
+    },
+    "prereg": {
+      "bytes": 4987,
+      "path": "data/research/target_behavior_replication_2026-11-04/continuous/target_action_confirmation_20261125T033602Z/runs/d40_taker_execution_20261129T131700Z/PREREG.json",
+      "sha256": "d3bf7f2c5422761d18872323b90105232e735826e8d13826088679bd1d13c903"
+    },
+    "protocol": {
+      "bytes": 2451,
+      "path": "data/research/target_behavior_replication_2026-11-04/continuous/target_action_confirmation_20261125T033602Z/runs/d40_taker_execution_20261129T131700Z/PROTOCOL.md",
+      "sha256": "5087f163ef1f311a067d2a2a263d9f33a450254ccd9eed2b53af92341a3b5242"
+    },
+    "replay_implementation": {
+      "bytes": 13370,
+      "path": "data/research/target_behavior_replication_2026-11-04/continuous/target_action_confirmation_20261125T033602Z/runs/d40_taker_execution_20261129T131700Z/REPLAY_L2.py",
+      "sha256": "08cec05f562046452b239eb13b19034f56437002706f55b6e3302e5661d43755"
+    },
+    "selector_implementation": {
+      "bytes": 9994,
+      "path": "scripts/d40_select_signals.py",
+      "sha256": "4cc9c450e0d927a9f1ec40c1c4208cc6beb89b93e3421bd9f8342412470d7f5c"
+    },
+    "selector_run_copy": {
+      "bytes": 9994,
+      "path": "data/research/target_behavior_replication_2026-11-04/continuous/target_action_confirmation_20261125T033602Z/runs/d40_taker_execution_20261129T131700Z/SELECT_SIGNALS.py",
+      "sha256": "4cc9c450e0d927a9f1ec40c1c4208cc6beb89b93e3421bd9f8342412470d7f5c"
+    },
+    "selector_test": {
+      "bytes": 2102,
+      "path": "scripts/test_d40_select_signals.py",
+      "sha256": "c5314ec786ac5a35ebe65cd7e670e6379bfa3d60f3f6e14ce873674f8767d5e8"
+    },
+    "signals": {
+      "bytes": 18542,
+      "path": "data/research/target_behavior_replication_2026-11-04/continuous/target_action_confirmation_20261125T033602Z/runs/d40_taker_execution_20261129T131700Z/SIGNALS.jsonl",
+      "sha256": "0578119055179913ef461e3fd562f42b0ea54ce4ac5c87dc4f9985cdd9f40550"
+    }
+  },
+  "created_utc": "2026-11-29T13:28:00Z",
+  "implementation_is_rule_following_not_rule_selection": true,
+  "rule_freeze": "PREREG.json",
+  "schema": "poly_weather.d40_taker_execution_implementation_v1"
+}

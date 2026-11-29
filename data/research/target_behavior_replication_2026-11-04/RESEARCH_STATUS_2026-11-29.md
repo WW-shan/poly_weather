@@ -41,3 +41,21 @@ lifecycle, exact own queue position, partial maker fills, cancel/replace and
 private fee receipts remain **DATA_BLOCKED**; production remains **NO-GO**.
 
 No credential was read and no order was signed or submitted.
+
+## D40 target-taker execution result
+
+A new frozen public-data execution run,
+`target_action_confirmation_20261125T033602Z/runs/d40_taker_execution_20261129T131700Z`,
+produced `39` target-owned fresh cheap-YES signals across `22` conditions.
+Only `21/39` tokens were present in the admitted d40 universe; `18` signals in
+`10` conditions were rejected as outside the collected universe.
+
+The primary 30-second replay found `18` causal full-depth books, giving
+`46.15%` request coverage and `6` fills (41.788519 shares; $2.290800026 buy
+notional; $0.021480 public fee; 1c maximum slippage). The frozen coverage gate
+is 50%, so the verdict is **DATA_INCOMPLETE_REQUEST_COVERAGE**, not a PnL or
+strategy result. Independent audit: **PASS 17/17**.
+
+The blocker is collection-universe scope, not transport or replay. A future
+run needs a preregistered expanded target-active weather universe. Do not
+repair the missing d40 tokens or relax the 50%/100-fill gates.

@@ -1,0 +1,41 @@
+{
+  "checks": {
+    "activity_receipt_complete": true,
+    "all_30_results_serialized": true,
+    "all_fill_arithmetic": true,
+    "all_snapshots_causal": true,
+    "fee_coverage_complete": true,
+    "global_d40_admission_pass": true,
+    "implementation_hashes_match": true,
+    "no_settlement_used": true,
+    "prereg_hash_matches": true,
+    "prereg_input_hashes_match": true,
+    "production_no_go": true,
+    "request_coverage_below_gate_as_expected": true,
+    "scope_is_exact": true,
+    "signal_set_rebuilt": true,
+    "summary_counts_match": true,
+    "tape_hash_matches": true,
+    "target_scoped_replay_has_no_invalid_events": true
+  },
+  "failed_checks": [],
+  "recomputed_primary": {
+    "buy_notional": 2.2908000260000003,
+    "causal_books": 18,
+    "fee_schedule_coverage": 1.0,
+    "filled_shares": 41.78851900000001,
+    "fills": 6,
+    "public_fee": 0.02148,
+    "request_coverage": 0.46153846153846156,
+    "requests": 39
+  },
+  "scope_check": {
+    "admitted_conditions": 441,
+    "admitted_tokens": 882,
+    "inside": 21,
+    "outside": 18,
+    "outside_reason": "token_not_in_admitted_universe",
+    "signals": 39
+  },
+  "status": "PASS"
+}

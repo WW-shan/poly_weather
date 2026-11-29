@@ -1,0 +1,122 @@
+{
+  "created_utc": "2026-11-29T13:17:00Z",
+  "execution": {
+    "book": "latest full-depth causal d40 state",
+    "diagnostic_delays_seconds": [
+      5,
+      15,
+      30,
+      60
+    ],
+    "fee_stress_per_share": [
+      0.0,
+      0.01
+    ],
+    "fees": "public point-in-time Weather schedule",
+    "fill_semantics": "FOK",
+    "inventory": "select-only",
+    "max_adverse_slippage": 0.01,
+    "price": "visible ask plus one tick",
+    "primary_delay_seconds": 30,
+    "size": "target shares capped by shared visible depth"
+  },
+  "experiment_id": "d40_taker_execution_20261129T131700Z",
+  "gates": {
+    "causal_book_depth_reconciliation": 1.0,
+    "fee_schedule_coverage": 1.0,
+    "limit_and_shared_depth_audit": 1.0,
+    "minimum_fills": 100,
+    "minimum_request_coverage": 0.5
+  },
+  "inputs": {
+    "d40_final_admission": {
+      "bytes": 4597,
+      "path": "data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/public_l2_admission_d40_20261128T101600Z/FINAL_ADMISSION_D40.json",
+      "sha256": "05041c5e37e8abab63550419d1ff038e54493c29144c35b6910e3d3b97e38257"
+    },
+    "d40_manifest": {
+      "bytes": 1390,
+      "path": "data/tape/l2/session_manifests/d40f8e08439548d68320276488001c27.json",
+      "sha256": "1751c433276a42f155d2fe6481bec3bca27fa39707706f163e1f179adea0f9e8"
+    },
+    "d40_replay_gate": {
+      "bytes": 8146,
+      "path": "data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/public_l2_admission_d40_20261128T101600Z/REPLAY_GATE_D40.json",
+      "sha256": "31b93e2261ee44301d8bfe5947141ccf0a4814673920ed038eec17a2280dc912"
+    },
+    "d40_tape": {
+      "bytes": 4124171611,
+      "path": "data/tape/l2/events_20261128_d40f8e08439548d68320276488001c27.jsonl",
+      "sha256": "66c78f7fb1b59bd6b165f5b27ac5d0140a2b7a4dc5c68cdb9a44da4584ca7bea"
+    },
+    "d40_trade_coverage": {
+      "bytes": 6878,
+      "path": "data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/public_l2_admission_d40_20261128T101600Z/TRADE_COVERAGE_D40.json",
+      "sha256": "e7747949b6fe8927253a10d24a0cc6e490023a527990850b2073677619dbb0fd"
+    },
+    "d40_universe": {
+      "bytes": 343843,
+      "path": "data/tape/l2/session_manifests/universe_snapshots/a30f968c8f89b0b1d0e336ea6b137f4e81238e62cf5e89b73ea2577b65f8511f.json",
+      "sha256": "a30f968c8f89b0b1d0e336ea6b137f4e81238e62cf5e89b73ea2577b65f8511f"
+    },
+    "lifecycle_script": {
+      "bytes": 35959,
+      "path": "scripts/target_order_lifecycle_audit.py",
+      "sha256": "25c91db4baf477bbe2f82118dd3f066e4f2cb052ad90372fe701afbdc4bc157a"
+    },
+    "parent_protocol": {
+      "bytes": 1750,
+      "path": "data/research/target_behavior_replication_2026-11-04/continuous/target_action_confirmation_20261125T033602Z/runs/phase2_taker_execution_20261125T042841Z/PROTOCOL.md",
+      "sha256": "5368a394ed0caf838754bd7c1dc97586676a32d149218be681f251d2f6e35929"
+    },
+    "replay_parent": {
+      "bytes": 13209,
+      "path": "data/research/target_behavior_replication_2026-11-04/continuous/target_action_confirmation_20261125T033602Z/runs/phase2_taker_execution_20261125T042841Z/REPLAY_L2_SCOPED_FIXED.py",
+      "sha256": "2035112aa9bcddea62735848605ba0bae67cc846ecb853fb589a3cd248f76b8b"
+    },
+    "selector_parent": {
+      "bytes": 4930,
+      "path": "data/research/target_behavior_replication_2026-11-04/continuous/target_action_confirmation_20261125T033602Z/runs/phase2_taker_execution_20261125T042841Z/SELECT_SIGNALS.py",
+      "sha256": "fd0c234373452fd0a11ddc69a79cc9eb5ac6768de24101070641b354c2aebe79"
+    }
+  },
+  "parent_protocol": "target_action_confirmation_20261125T033602Z/phase2_taker_execution_20261125T042841Z",
+  "prohibitions": [
+    "no credentials",
+    "no private APIs",
+    "no order signing or submission",
+    "no settlement or PnL inference",
+    "no maker queue claim",
+    "no threshold relaxation",
+    "no parameter search"
+  ],
+  "schema": "poly_weather.d40_taker_execution_prereg_v1",
+  "session_id": "d40f8e08439548d68320276488001c27",
+  "signal_rule": {
+    "outcome": "YES",
+    "prior_maker_within_seconds": 3600,
+    "role": "target-owned taker order",
+    "scope": "same condition",
+    "side": "BUY",
+    "target_vwap_max_exclusive": 0.3
+  },
+  "status": "PREREGISTERED_NOT_RUN",
+  "stop_rules": {
+    "below_100_fills": "DATA_INCOMPLETE_SAMPLE",
+    "invalid_or_noncausal_fill": "DATA_BLOCKED",
+    "missing_causal_book": "DATA_INCOMPLETE_SAMPLE",
+    "pass_only_if_all_gates": "EXECUTION_GATE_PASS",
+    "zero_signals": "DATA_INCOMPLETE_SAMPLE"
+  },
+  "target_wallet": "0x496f76bd5cf4c2819c710ae90ed1c84b2dc6fa5d",
+  "trial_budget": {
+    "diagnostic_delay_runs": 3,
+    "primary_replay_runs": 1
+  },
+  "window": {
+    "start_epoch": 1795859117.309643,
+    "start_utc": "2026-11-28T09:45:17Z",
+    "stop_epoch": 1795869910.198703,
+    "stop_utc": "2026-11-28T12:45:10Z"
+  }
+}

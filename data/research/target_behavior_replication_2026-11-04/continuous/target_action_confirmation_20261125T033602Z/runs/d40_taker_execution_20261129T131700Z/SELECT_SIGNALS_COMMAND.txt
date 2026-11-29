@@ -1,0 +1,6 @@
+python3 SELECT_SIGNALS.py \
+  --orders chain_lifecycle/orders.jsonl \
+  --activity TARGET_ACTIVITY_D40.jsonl \
+  --start-epoch 1795859117.309643 \
+  --stop-epoch 1795869910.198703 \
+  --output-dir .
