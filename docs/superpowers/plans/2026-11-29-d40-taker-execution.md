@@ -1,6 +1,6 @@
 # D40 Target-Taker Execution Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Run one fail-closed, read-only public-data execution experiment on the admitted `d40` L2 session using the already frozen target-taker branch.
 
@@ -40,9 +40,9 @@
 - Consumes: `d40` admission evidence and the prior Phase 2 protocol.
 - Produces: immutable preregistration with input paths and hashes before target activity is fetched.
 
-- [ ] Write the prereg with the exact d40 window, signal rule, execution semantics, gates, and prohibitions.
-- [ ] Hash the prereg and protocol.
-- [ ] Record `RUN_STATUS.json` as `PREREGISTERED`.
+- [x] Write the prereg with the exact d40 window, signal rule, execution semantics, gates, and prohibitions.
+- [x] Hash the prereg and protocol.
+- [x] Record `RUN_STATUS.json` as `PREREGISTERED`.
 
 ### Task 2: Acquire exact-window public target activity
 
@@ -55,9 +55,9 @@
 - Consumes: target wallet `0x496f76bd5cf4c2819c710ae90ed1c84b2dc6fa5d` and the d40 start/stop timestamps.
 - Produces: cursor-complete public activity rows and receipt.
 
-- [ ] Fetch the exact window with the opaque-cursor collector.
-- [ ] Verify the receipt is complete and every row belongs to the requested wallet and window.
-- [ ] Record the activity SHA-256 and row count.
+- [x] Fetch the exact window with the opaque-cursor collector.
+- [x] Verify the receipt is complete and every row belongs to the requested wallet and window.
+- [x] Record the activity SHA-256 and row count.
 
 ### Task 3: Decode public target-owned order lifecycle
 
@@ -71,9 +71,9 @@
 - Consumes: exact-window activity, public Polygon RPC, CTFExchange OrderFilled logs.
 - Produces: target-owned order rows with role, side, token, timestamps, total shares, VWAP, and fill counts.
 
-- [ ] Run the existing lifecycle audit with the exact activity input and date window.
-- [ ] Verify zero unmapped fills and no token/condition conflicts.
-- [ ] Record whether target-owned taker orders are present; a zero count stops the run as `DATA_BLOCKED`.
+- [x] Run the existing lifecycle audit with the exact activity input and date window.
+- [x] Verify zero unmapped fills and no token/condition conflicts.
+- [x] Record whether target-owned taker orders are present; a zero count stops the run as `DATA_BLOCKED`.
 
 ### Task 4: Freeze signal selection and audit the branch population
 
@@ -86,10 +86,10 @@
 - Consumes: `chain_lifecycle/orders.jsonl` and activity token-to-leg mapping.
 - Produces: deterministic primary signal rows and an explicit rejection count.
 
-- [ ] Implement the unchanged Phase-2 selector against the d40 inputs.
-- [ ] Add a focused test for the exact filter and prior-maker suppression.
-- [ ] Run the selector and verify no parameter was changed.
-- [ ] If signal count is zero, stop as `DATA_INCOMPLETE_SAMPLE`.
+- [x] Implement the unchanged Phase-2 selector against the d40 inputs.
+- [x] Add a focused test for the exact filter and prior-maker suppression.
+- [x] Run the selector and verify no parameter was changed.
+- [x] If signal count is zero, stop as `DATA_INCOMPLETE_SAMPLE`.
 
 ### Task 5: Replay causal d40 depth and evaluate the execution gate
 
@@ -104,11 +104,11 @@
 - Consumes: signal rows, d40 L2 tape, d40 manifest/universe, public fee schedules.
 - Produces: decision-time book coverage, fills, caps, fees, and a gate verdict.
 
-- [ ] Add a focused test for causal book selection and shared-depth cap.
-- [ ] Replay the primary 30-second decision and diagnostic delays on d40.
-- [ ] Verify every fill is causal, within limit, and depth-capped.
-- [ ] Run an independent audit of counts, timestamps, arithmetic, and boundaries.
-- [ ] Emit `DATA_INCOMPLETE_SAMPLE` if fills < 100; otherwise emit the frozen execution gate result.
+- [x] Add a focused test for causal book selection and shared-depth cap.
+- [x] Replay the primary 30-second decision and diagnostic delays on d40.
+- [x] Verify every fill is causal, within limit, and depth-capped.
+- [x] Run an independent audit of counts, timestamps, arithmetic, and boundaries.
+- [x] Emit `DATA_INCOMPLETE_SAMPLE` if fills < 100; otherwise emit the frozen execution gate result.
 
 ### Task 6: Preserve evidence and version-control the run
 
@@ -118,6 +118,6 @@
 - Modify: `.../FINDINGS.md`
 - Modify: `.../LEDGER.jsonl`
 
-- [ ] Write the result summary and exact next action.
-- [ ] Hash all result artifacts.
-- [ ] Commit only these explicit paths and push `main`.
+- [x] Write the result summary and exact next action.
+- [x] Hash all result artifacts.
+- [x] Commit only these explicit paths and push `main`.
