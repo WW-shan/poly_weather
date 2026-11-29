@@ -762,3 +762,19 @@ Evidence root: `audits/collector_repair_20261125T061207Z/`; aggregate result:
   existing 50% request-coverage or 100-fill gates.
 - Evidence:
   `continuous/target_action_confirmation_20261125T033602Z/runs/d40_taker_execution_20261129T131700Z/`.
+
+## b272 public L2 admission — 2026-11-29T14:18Z
+
+- Session `b2723bf0687547efbc31243b1a042751` passed
+  `PUBLIC_L2_BACKTEST_DATA_ADMITTED` after 10,792.938805 seconds.
+- `928/928` registered/ready/seen; 464 conditions; 10 shards; complete fees;
+  zero gaps/reconnects/errors/invalid/crossed/pending-drop/cap-hit/server-time
+  regressions/stale/superseded.
+- Replay 21/21 PASS; trade coverage 27/27 PASS (realtime 3920/3920; canonical
+  taker 1468/1468); fee boundary 11/11 PASS.
+- Tape `4,062,846,426` bytes / `5,146,467` rows; SHA-256
+  `f188f10e360b3482c4600c747efcd271a60a36c63785e639ed4d94f59a77803f`.
+- Evidence:
+  `audits/public_l2_admission_b272_20261129T134500Z/FINAL_ADMISSION_B272.json`.
+- Current successor `9f94a106940343909ae27f9ff5a2a45c` is clean so far but not
+  admitted.

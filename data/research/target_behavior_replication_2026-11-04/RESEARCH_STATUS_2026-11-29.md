@@ -59,3 +59,22 @@ strategy result. Independent audit: **PASS 17/17**.
 The blocker is collection-universe scope, not transport or replay. A future
 run needs a preregistered expanded target-active weather universe. Do not
 repair the missing d40 tokens or relax the 50%/100-fill gates.
+
+## b272 public L2 admission
+
+Session `b2723bf0687547efbc31243b1a042751` passed final admission after
+10,792.938805 seconds: `928/928` registered/ready/seen, 464 conditions, 10
+shards, complete fees, zero gaps/reconnects/errors/invalid/crossed/server-time
+regressions/stale/superseded. Replay is **21/21 PASS**, trade coverage is
+**27/27 PASS** (realtime 3920/3920; canonical taker 1468/1468), and the fee
+boundary gate is **11/11 PASS**.
+
+Tape: 4,062,846,426 bytes / 5,146,467 rows; SHA-256
+`f188f10e360b3482c4600c747efcd271a60a36c63785e639ed4d94f59a77803f`.
+
+Evidence:
+`.../audits/public_l2_admission_b272_20261129T134500Z/FINAL_ADMISSION_B272.json`.
+
+The current successor session `9f94a106940343909ae27f9ff5a2a45c` is running
+clean so far at 474/474 tokens, 5 shards, complete fees, zero
+gaps/reconnects/errors; it is not admitted until its natural stop and gates.
