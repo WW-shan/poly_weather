@@ -1,0 +1,7 @@
+{
+  "created_utc": "2026-11-29T14:25:00Z",
+  "experiment_id": "b272_taker_execution_20261129T142500Z",
+  "production": "NO-GO",
+  "schema": "poly_weather.run_status_v1",
+  "status": "PREREGISTERED_NOT_RUN"
+}
