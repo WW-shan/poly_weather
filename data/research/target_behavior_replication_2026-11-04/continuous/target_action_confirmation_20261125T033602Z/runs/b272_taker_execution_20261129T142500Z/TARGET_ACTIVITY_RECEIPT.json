@@ -1,0 +1,23 @@
+{
+ "complete": true,
+ "data_path": "TARGET_ACTIVITY_B272.jsonl",
+ "data_sha256": "1cf37a55dd0659731a23b04ae276f3a1eb2557c0a775b533d4ff878642e997cd",
+ "end": 1795960859,
+ "errors": [],
+ "exact_duplicate_count": 0,
+ "kind": "wallet_activity_cursor",
+ "newest_ts": 1795960850,
+ "next_cursor": "eyJkYXRhIjp7InR5cGUiOiJhY3Rpdml0eSIsInBhcmFtcyI6eyJsIjo1MDAsInRzIjoxNzk1OTUzNzAyLCJzcSI6Ijk4MTY1NDgyMDAwNzIwNzYxMCIsImQiOjUwMCwidSI6IjB4NDk2Zjc2YmQ1Y2Y0YzI4MTljNzEwYWU5MGVkMWM4NGIyZGM2ZmE1ZCJ9fSwic2lnIjoiYzQ2YjdhYzY3MDFlOTkwZDdlODA1OWI4MTJiYWJmMDkifQ",
+ "next_offset_proof": "cursor_exhausted",
+ "oldest_ts": 1795950069,
+ "page_limit": 500,
+ "pages_fetched": 2,
+ "published": true,
+ "row_count": 710,
+ "rows_fetched": 710,
+ "rows_outside_start": 0,
+ "schema_version": 1,
+ "start": 1795950066,
+ "unique_row_count": 710,
+ "user": "0x496f76bd5cf4c2819c710ae90ed1c84b2dc6fa5d"
+}

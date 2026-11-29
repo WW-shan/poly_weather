@@ -1,7 +1,24 @@
 {
+  "blocker": "13 target signals in 9 conditions are outside the admitted b272 universe; no causal depth exists for those tokens.",
+  "completed_utc": "2026-11-29T14:35:00Z",
   "created_utc": "2026-11-29T14:25:00Z",
   "experiment_id": "b272_taker_execution_20261129T142500Z",
+  "independent_audit": "PASS",
+  "next_action": "Pre-register an expanded target-active weather universe; do not repair or relax b272.",
+  "primary": {
+    "buy_notional": 3.000000036,
+    "causal_books": 3,
+    "conditions": 12,
+    "filled_shares": 28.408164,
+    "fills": 2,
+    "gate_status": "DATA_INCOMPLETE_REQUEST_COVERAGE",
+    "max_slippage": 0.01,
+    "public_fee": 0.02451,
+    "request_coverage": 0.1875,
+    "requests": 16,
+    "signals": 16
+  },
   "production": "NO-GO",
   "schema": "poly_weather.run_status_v1",
-  "status": "PREREGISTERED_NOT_RUN"
+  "status": "DATA_INCOMPLETE_REQUEST_COVERAGE"
 }

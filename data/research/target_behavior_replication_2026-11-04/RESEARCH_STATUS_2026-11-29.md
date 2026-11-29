@@ -78,3 +78,15 @@ Evidence:
 The current successor session `9f94a106940343909ae27f9ff5a2a45c` is running
 clean so far at 474/474 tokens, 5 shards, complete fees, zero
 gaps/reconnects/errors; it is not admitted until its natural stop and gates.
+
+## B272 target-taker execution
+
+`b272_taker_execution_20261129T142500Z` produced 16 frozen target-taker signals
+across 12 conditions. Only 3/16 tokens were in the admitted b272 universe; 13
+signals in 9 target-active conditions were outside it. The primary 30s run had
+3 causal books, 18.75% request coverage, and 2 fills. Independent audit: PASS
+17/17. Verdict: **DATA_INCOMPLETE_REQUEST_COVERAGE**; this is a collection-scope
+blocker, not a PnL result.
+
+The next valid action is a preregistered expanded target-active universe. Do
+not relax the 50%/100-fill gates or repair d40/b272.

@@ -778,3 +778,22 @@ Evidence root: `audits/collector_repair_20261125T061207Z/`; aggregate result:
   `audits/public_l2_admission_b272_20261129T134500Z/FINAL_ADMISSION_B272.json`.
 - Current successor `9f94a106940343909ae27f9ff5a2a45c` is clean so far but not
   admitted.
+
+## B272 target-taker execution — 2026-11-29T14:35Z
+
+- New frozen public-data run: `b272_taker_execution_20261129T142500Z`.
+- Exact-window target activity: 710 rows, cursor exhausted, zero errors; public
+  lifecycle: 491 target orders / 525 mapped fills, zero unmapped.
+- Frozen branch: 16 target-owned taker BUY YES signals below 0.30 with no prior
+  maker in the same condition within 1h.
+- Only 3/16 signals are inside the admitted b272 universe; 13 signals in 9
+  target-active conditions are outside it. No depth was synthesized.
+- Primary 30s replay: 3 causal books, 18.75% request coverage, 2 fills,
+  28.408164 shares, $3.000000036 notional, $0.024510 public fee, 1c max
+  slippage. Gate: **DATA_INCOMPLETE_REQUEST_COVERAGE**; independent audit PASS
+  17/17.
+- This confirms the blocker is collection-universe scope, not L2 integrity.
+  The next valid test requires a preregistered expanded target-active universe.
+  Do not relax the 50%/100-fill gates or repair d40/b272.
+- Evidence:
+  `target_action_confirmation_20261125T033602Z/runs/b272_taker_execution_20261129T142500Z/`.

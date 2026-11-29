@@ -1,0 +1,20 @@
+{
+  "activity_rows": 710,
+  "fresh_cheap_yes_primary": 16,
+  "input_hashes": {
+    "activity": "1cf37a55dd0659731a23b04ae276f3a1eb2557c0a775b533d4ff878642e997cd",
+    "orders": "a82ff0b16728c65bbd73e92f934f61ea7f55dc996bdc7e2b9d659204b932e86f"
+  },
+  "orders": 491,
+  "primary_conditions": 12,
+  "primary_price_max": 0.29,
+  "primary_price_min": 0.023,
+  "primary_shares": 146.228164,
+  "primary_tokens": 12,
+  "prior_maker_seconds": 3600.0,
+  "schema": "poly_weather.d40_signal_selection_v1",
+  "taker_orders_in_window": 122,
+  "token_legs": 185,
+  "unfiltered_cheap_yes": 41,
+  "vwap_max_exclusive": 0.3
+}

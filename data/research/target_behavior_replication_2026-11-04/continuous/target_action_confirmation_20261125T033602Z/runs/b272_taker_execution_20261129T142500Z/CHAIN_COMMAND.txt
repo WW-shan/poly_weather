@@ -1,0 +1,8 @@
+python3 scripts/target_order_lifecycle_audit.py \
+  --activity data/research/target_behavior_replication_2026-11-04/continuous/target_action_confirmation_20261125T033602Z/runs/b272_taker_execution_20261129T142500Z/TARGET_ACTIVITY_B272.jsonl \
+  --start-date 2026-11-29 \
+  --end-date 2026-11-29 \
+  --rpc-url https://polygon-bor-rpc.publicnode.com \
+  --proxy http://127.0.0.1:10808 \
+  --chunk-size 5000 \
+  --output-dir data/research/target_behavior_replication_2026-11-04/continuous/target_action_confirmation_20261125T033602Z/runs/b272_taker_execution_20261129T142500Z/chain_lifecycle
