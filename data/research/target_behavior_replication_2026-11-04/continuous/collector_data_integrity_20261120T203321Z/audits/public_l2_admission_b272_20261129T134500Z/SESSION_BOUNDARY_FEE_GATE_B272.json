@@ -1,0 +1,39 @@
+{
+  "checks": {
+    "all_tokens_ready": true,
+    "fee_schedule_complete": true,
+    "heartbeat_evidence_present": true,
+    "session_clean": true,
+    "session_complete": true,
+    "single_generation_all_shards": true,
+    "start_boundary_present": true,
+    "stop_boundary_present": true,
+    "zero_gaps_reconnects_errors": true,
+    "zero_parse_persistence_errors": true,
+    "zero_permanent_cache_violations": true
+  },
+  "fee_schedule_status": "complete",
+  "heartbeats_sent": 10790,
+  "missing_fee_schedule_tokens": 0,
+  "pongs_received": 10767,
+  "ready_tokens": 928,
+  "registered_tokens": 928,
+  "schema": "poly_weather.session_boundary_fee_gate_v1",
+  "session_id": "b2723bf0687547efbc31243b1a042751",
+  "shard_generations": {
+    "0": 1,
+    "1": 1,
+    "2": 1,
+    "3": 1,
+    "4": 1,
+    "5": 1,
+    "6": 1,
+    "7": 1,
+    "8": 1,
+    "9": 1
+  },
+  "shards": 10,
+  "start_received_ts": 1795950066.895935,
+  "status": "PASS",
+  "stop_received_ts": 1795960859.83474
+}

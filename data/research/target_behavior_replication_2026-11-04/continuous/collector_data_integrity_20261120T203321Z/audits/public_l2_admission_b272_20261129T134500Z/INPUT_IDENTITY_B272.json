@@ -1,0 +1,40 @@
+{
+  "active_trade_universe": {
+    "bytes": 413030,
+    "path": "data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/public_l2_admission_b272_20261129T134500Z/ACTIVE_TRADE_UNIVERSE_B272.json",
+    "sha256": "4c6524801da072b5b84ea487140b59946443d351838609d1e92e09254cf5d5b4"
+  },
+  "manifest": {
+    "bytes": 1402,
+    "path": "data/tape/l2/session_manifests/b2723bf0687547efbc31243b1a042751.json",
+    "sha256": "cf58f05fc02ecce917eefe8b215cfad2f02f4691ac1341aa7746e8c24d2e759f"
+  },
+  "schema": "poly_weather.public_l2_admission_input_identity_v1",
+  "session_id": "b2723bf0687547efbc31243b1a042751",
+  "start": {
+    "boundary": "start",
+    "received_ts": 1795950066.895935
+  },
+  "stop": {
+    "boundary": "stop",
+    "received_ts": 1795960859.83474,
+    "session_clean": true,
+    "session_complete": true
+  },
+  "tape": {
+    "bytes": 4062846426,
+    "path": "data/tape/l2/events_20261129_b2723bf0687547efbc31243b1a042751.jsonl",
+    "rows": 5146467,
+    "sha256": "f188f10e360b3482c4600c747efcd271a60a36c63785e639ed4d94f59a77803f"
+  },
+  "token_universe": {
+    "bytes": 74329,
+    "path": "data/tape/l2/session_manifests/token_sets/c5eacec9594c6c8fb41431e75b993f106064c183d89410e9ba5a762262bc549f.json",
+    "sha256": "c5eacec9594c6c8fb41431e75b993f106064c183d89410e9ba5a762262bc549f"
+  },
+  "universe_snapshot": {
+    "bytes": 361845,
+    "path": "data/tape/l2/session_manifests/universe_snapshots/0745b14ad146b05214841f71cf65a027946bac212a9ae96c8327f53aec0c11cf.json",
+    "sha256": "0745b14ad146b05214841f71cf65a027946bac212a9ae96c8327f53aec0c11cf"
+  }
+}

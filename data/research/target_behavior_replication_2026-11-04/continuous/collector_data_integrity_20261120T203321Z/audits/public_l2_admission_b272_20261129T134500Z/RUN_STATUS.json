@@ -1,9 +1,13 @@
 {
+  "completed_at_utc": "2026-11-29T14:18:00Z",
   "expected_natural_stop_utc": "2026-11-29T14:01:06Z",
-  "outcome_observed": false,
+  "outcome_observed": true,
   "production": "NO-GO",
+  "replay": "PASS 21/21",
   "schema": "poly_weather.public_l2_admission_run_status_v1",
   "session_id": "b2723bf0687547efbc31243b1a042751",
   "started_at_utc": "2026-11-29T13:45:00Z",
-  "status": "PREREGISTERED_RUNNING"
+  "status": "COMPLETE",
+  "trade_coverage": "PASS 27/27",
+  "verdict": "PUBLIC_L2_BACKTEST_DATA_ADMITTED"
 }

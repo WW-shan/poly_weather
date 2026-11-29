@@ -1,0 +1,51 @@
+{
+  "admission": "PUBLIC_L2_BACKTEST_DATA_ADMITTED",
+  "boundaries": {
+    "authenticated_own_order_lifecycle": "DATA_BLOCKED",
+    "cancel_replace": "DATA_BLOCKED",
+    "exact_own_queue_position": "DATA_BLOCKED",
+    "partial_maker_fills": "DATA_BLOCKED",
+    "pnl": "PNL_PENDING",
+    "private_fee_receipts": "DATA_BLOCKED",
+    "production": "NO-GO"
+  },
+  "checks": {
+    "all_928_tokens_ready_and_seen": true,
+    "fee_schedules_complete": true,
+    "frozen_universe_fully_covered": true,
+    "replay_gate_21_of_21": true,
+    "replay_has_no_invalid_or_transport_errors": true,
+    "session_complete_and_clean": true,
+    "trade_coverage_expected_rows_all_present": true,
+    "trade_coverage_gate_27_of_27": true,
+    "trade_coverage_zero_missing_pending_duplicate_invalid_unclassified": true
+  },
+  "generated_at_utc": "2026-11-29T14:18:00Z",
+  "natural_session": {
+    "conditions": 464,
+    "duration_seconds": 10792.938805,
+    "fee_schedule_status": "complete",
+    "heartbeats_sent": 10790,
+    "missing_fee_schedule_tokens": 0,
+    "pongs_received": 10767,
+    "ready_tokens": 928,
+    "registered_tokens": 928,
+    "seen_tokens": 928,
+    "session_clean": true,
+    "session_complete": true,
+    "shards": 10,
+    "start_utc": "2026-11-29T11:01:06.895935Z",
+    "stop_utc": "2026-11-29T14:00:59.834740Z"
+  },
+  "prohibitions_confirmed": {
+    "credentials_read": false,
+    "orders_signed": false,
+    "orders_submitted": false,
+    "tape_rewritten": false,
+    "thresholds_relaxed": false
+  },
+  "schema": "poly_weather_public_l2_session_admission_v1",
+  "scope": "bounded public L2/trade/execution replay for the frozen 464-condition / 928-token natural session universe",
+  "session_id": "b2723bf0687547efbc31243b1a042751",
+  "status": "PASS"
+}

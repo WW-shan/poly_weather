@@ -1,0 +1,14 @@
+{
+  "boundary": "start",
+  "manifest_path": "session_manifests/b2723bf0687547efbc31243b1a042751.json",
+  "manifest_sha256": "cf58f05fc02ecce917eefe8b215cfad2f02f4691ac1341aa7746e8c24d2e759f",
+  "received_ts": 1795950066.895935,
+  "registered_tokens": 928,
+  "schema": "poly_weather.clob_l2_session_boundary_v1",
+  "session_id": "b2723bf0687547efbc31243b1a042751",
+  "shard_count": 10,
+  "universe_age_seconds": 368.694,
+  "universe_fresh": true,
+  "universe_max_age_seconds": 3600.0,
+  "written_ts": 1795950066.895943
+}
