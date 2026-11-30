@@ -1027,3 +1027,243 @@ def test_add_shard_appends_late_join_without_touching_existing_shard():
         finally:
             await stream.stop()
     asyncio.run(scenario())
+
+
+def test_redundant_lane_server_close_keeps_logical_shard_continuous():
+    async def scenario():
+        cache = cache_mod.BookCache()
+        initial = _book(TOKEN_A)
+        primary = FakeWebSocket([initial], stay_open=True)
+        standby = FakeWebSocket([initial], stay_open=True)
+        replacement = FakeWebSocket([initial], stay_open=True)
+        stream = _stream(
+            cache, [[TOKEN_A]], [primary, standby, replacement],
+            replicas_per_shard=2, replica_reorder_ms=0,
+            heartbeat_interval=60.0)
+        await stream.start()
+        try:
+            before = stream.health()
+            assert before['redundancy_ready'] is True
+            assert before['shards'][0]['ready_lanes'] == 2
+            assert before['shards'][0]['generation'] == 1
+
+            primary.close_code = 1001
+            primary.close_reason = 'server shutting down'
+            await primary.close()
+            for _ in range(200):
+                health = stream.health()
+                if health['recovered_transport_losses'] >= 1:
+                    break
+                await asyncio.sleep(0.01)
+            health = stream.health()
+
+            assert health['gaps'] == 0
+            assert health['reconnects'] == 0
+            assert health['errors'] == []
+            assert health['recovered_transport_losses'] == 1
+            assert health['physical_disconnects'] == 1
+            assert health['shards'][0]['generation'] == 1
+            assert health['continuity_events'][0]['covered'] is True
+            assert health['continuity_events'][0]['close_code'] == 1001
+            assert cache.snapshot(TOKEN_A)['ready'] is True
+        finally:
+            await stream.stop()
+    asyncio.run(scenario())
+
+
+def test_loss_of_final_ready_lane_still_fails_closed():
+    async def scenario():
+        cache = cache_mod.BookCache()
+        initial = _book(TOKEN_A)
+        first = FakeWebSocket([initial], stay_open=True)
+        second = FakeWebSocket([initial], stay_open=True)
+        reconnect = FakeWebSocket([], stay_open=True)
+        stream = _stream(
+            cache, [[TOKEN_A]], [first, second, reconnect],
+            replicas_per_shard=2, replica_reorder_ms=0,
+            heartbeat_interval=60.0)
+        await stream.start()
+        try:
+            first.close_code = 1001
+            first.close_reason = 'server shutting down'
+            await first.close()
+            for _ in range(200):
+                if stream.health()['recovered_transport_losses']:
+                    break
+                await asyncio.sleep(0.01)
+
+            second.close_code = 1001
+            second.close_reason = 'server shutting down'
+            await second.close()
+            for _ in range(200):
+                health = stream.health()
+                if health['gaps']:
+                    break
+                await asyncio.sleep(0.01)
+            health = stream.health()
+
+            assert health['gaps'] == 1
+            assert health['reconnects'] >= 1
+            assert health['shards'][0]['generation'] == 2
+            assert any('code=1001' in row.get('error', '')
+                       for row in health['errors'])
+            assert any(row.get('covered') is False
+                       for row in health['continuity_events'])
+        finally:
+            await stream.stop()
+    asyncio.run(scenario())
+
+
+def test_redundancy_ready_requires_complete_books_on_both_lanes():
+    async def scenario():
+        cache = cache_mod.BookCache()
+        ready = FakeWebSocket([_book(TOKEN_A)], stay_open=True)
+        incomplete = FakeWebSocket([], stay_open=True)
+        stream = _stream(
+            cache, [[TOKEN_A]], [ready, incomplete],
+            replicas_per_shard=2, replica_reorder_ms=0,
+            heartbeat_interval=60.0)
+        await stream.start(wait_for_ready=False)
+        try:
+            for _ in range(100):
+                if cache.ready_tokens():
+                    break
+                await asyncio.sleep(0.01)
+            health = stream.health()
+            assert health['redundancy_ready'] is False
+            assert health['shards'][0]['ready_lanes'] == 1
+            assert health['shards'][0]['replicas'] == 2
+            assert health['physical_connections'] == 2
+        finally:
+            await stream.stop()
+    asyncio.run(scenario())
+
+
+def test_duplicate_frames_from_two_lanes_are_persisted_once():
+    async def scenario():
+        cache = cache_mod.BookCache()
+        received = []
+        book = _book(TOKEN_A)
+        change = {
+            'event_type': 'price_change', 'market': COND,
+            'timestamp': '1700000001000',
+            'price_changes': [{
+                'asset_id': TOKEN_A, 'price': '.45', 'size': '8',
+                'side': 'SELL', 'hash': 'change-a',
+            }],
+        }
+        first = FakeWebSocket([book, change], stay_open=True)
+        second = FakeWebSocket([book, change], stay_open=True)
+        stream = _stream(
+            cache, [[TOKEN_A]], [first, second],
+            replicas_per_shard=2, replica_reorder_ms=0,
+            heartbeat_interval=60.0, event_sink=received.append)
+        await stream.start()
+        try:
+            for _ in range(200):
+                if len(received) >= 2:
+                    break
+                await asyncio.sleep(0.01)
+            assert [row['event']['event_type'] for row in received] == [
+                'book', 'price_change']
+            assert stream.health()['replica_duplicates'] >= 2
+        finally:
+            await stream.stop()
+    asyncio.run(scenario())
+
+
+def test_late_shard_opens_two_redundant_lanes():
+    async def scenario():
+        cache = cache_mod.BookCache()
+        first = FakeWebSocket([_book(TOKEN_A)], stay_open=True)
+        first_standby = FakeWebSocket([_book(TOKEN_A)], stay_open=True)
+        late = FakeWebSocket([_book(TOKEN_B)], stay_open=True)
+        late_standby = FakeWebSocket([_book(TOKEN_B)], stay_open=True)
+        stream = _stream(
+            cache, [[TOKEN_A]],
+            [first, first_standby, late, late_standby],
+            replicas_per_shard=2, replica_reorder_ms=0,
+            heartbeat_interval=60.0)
+        await stream.start()
+        try:
+            health = await stream.add_shard(
+                [TOKEN_B], fee_schedules={TOKEN_B: FEE_SCHEDULE})
+            assert len(health['shards']) == 2
+            assert all(row['replicas'] == 2 for row in health['shards'])
+            assert all(row['ready_lanes'] == 2 for row in health['shards'])
+            assert health['redundancy_ready'] is True
+            assert health['physical_connections'] == 4
+            assert cache.ready_tokens() == [TOKEN_A, TOKEN_B]
+        finally:
+            await stream.stop()
+    asyncio.run(scenario())
+
+
+def test_reordered_startup_waits_for_both_lane_bootstrap_books():
+    async def scenario():
+        cache = cache_mod.BookCache()
+
+        class DelayedBookWebSocket(FakeWebSocket):
+            async def __anext__(self):
+                if self.messages:
+                    await asyncio.sleep(0.06)
+                return await super().__anext__()
+
+        first = FakeWebSocket([
+            _book(TOKEN_A, ts=1_700_000_002_000)],
+            stay_open=True)
+        second = DelayedBookWebSocket([
+            _book(TOKEN_A, ts=1_700_000_001_000)],
+            stay_open=True)
+        stream = _stream(
+            cache, [[TOKEN_A]], [first, second],
+            replicas_per_shard=2, replica_reorder_ms=20,
+            heartbeat_interval=60.0)
+        await stream.start()
+        try:
+            await asyncio.sleep(0.1)
+            health = stream.health()
+            assert health['redundancy_ready'] is True
+            assert health['errors'] == []
+            assert health['shards'][0]['ready_lanes'] == 2
+            assert cache.snapshot(TOKEN_A)['book_timestamp_ms'] == (
+                1_700_000_002_000)
+        finally:
+            await stream.stop()
+    asyncio.run(scenario())
+
+
+def test_covered_lane_replacement_ignores_older_bootstrap_book():
+    async def scenario():
+        cache = cache_mod.BookCache()
+        current = _book(TOKEN_A, ts=1_700_000_002_000)
+        older = _book(
+            TOKEN_A, ts=1_700_000_001_000, bid='.35', ask='.45')
+        first = FakeWebSocket([current], stay_open=True)
+        survivor = FakeWebSocket([current], stay_open=True)
+        replacement = FakeWebSocket([older], stay_open=True)
+        stream = _stream(
+            cache, [[TOKEN_A]], [first, survivor, replacement],
+            replicas_per_shard=2, replica_reorder_ms=0,
+            heartbeat_interval=60.0)
+        await stream.start()
+        try:
+            first.close_code = 1001
+            first.close_reason = 'server shutting down'
+            await first.close()
+            for _ in range(200):
+                health = stream.health()
+                if (health['recovered_transport_losses'] >= 1
+                        and health['lane_reconnects'] >= 1):
+                    break
+                await asyncio.sleep(0.01)
+            health = stream.health()
+            assert health['gaps'] == 0
+            assert health['reconnects'] == 0
+            assert not any(row.get('kind') == 'merge'
+                           for row in health['errors'])
+            assert cache.snapshot(TOKEN_A)['book_timestamp_ms'] == (
+                1_700_000_002_000)
+        finally:
+            await stream.stop()
+    asyncio.run(scenario())

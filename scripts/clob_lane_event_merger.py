@@ -169,6 +169,7 @@ class LaneEventMerger:
             seen_ttl_seconds: float = 300.0,
             max_pending: int = 100_000,
             max_seen: int = 1_000_000,
+            enforce_server_order: bool = True,
     ) -> None:
         if not callable(clock):
             raise TypeError('clock must be callable')
@@ -183,6 +184,7 @@ class LaneEventMerger:
         self.seen_ttl_seconds = float(seen_ttl_seconds)
         self.max_pending = int(max_pending)
         self.max_seen = int(max_seen)
+        self.enforce_server_order = bool(enforce_server_order)
         self._pending: dict[int, list[dict[str, Any]]] = defaultdict(list)
         self._pending_keys: dict[int, set[str]] = defaultdict(set)
         self._pending_total = 0
@@ -249,7 +251,7 @@ class LaneEventMerger:
         if not eligible:
             return []
         watermark = self._watermarks.get(shard)
-        if watermark is not None:
+        if watermark is not None and self.enforce_server_order:
             late = [
                 row for row in eligible
                 if int(row['timestamp_ms']) < int(watermark)
@@ -282,6 +284,15 @@ class LaneEventMerger:
             }
             for row in eligible
         ]
+
+    def discard(self, shard: int) -> int:
+        """Drop queued frames when their logical generation is invalidated."""
+        shard = int(shard)
+        bucket = self._pending.pop(shard, [])
+        self._pending_keys.pop(shard, None)
+        count = len(bucket)
+        self._pending_total -= count
+        return count
 
     def pending(self, shard: int) -> int:
         return len(self._pending.get(int(shard), []))

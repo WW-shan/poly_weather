@@ -153,3 +153,15 @@ def test_unique_frame_older_than_emitted_watermark_fails_closed():
     clock['now'] = 102.0
     with pytest.raises(LateLaneEventError, match='older'):
         merger.drain(0)
+
+
+def test_discard_drops_pending_frames_without_marking_them_seen():
+    from clob_lane_event_merger import LaneEventMerger
+
+    clock = {'now': 100.0}
+    merger = LaneEventMerger(clock=lambda: clock['now'], reorder_seconds=5)
+    item = _book(1_700_000_000_000)
+    merger.submit(0, item, lane_id=0, received_ts=100.0)
+    assert merger.discard(0) == 1
+    assert merger.pending(0) == 0
+    assert merger.submit(0, item, lane_id=1, received_ts=100.1) is True

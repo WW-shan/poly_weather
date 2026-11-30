@@ -13,6 +13,9 @@ from typing import Any, Awaitable, Callable, Iterable
 import websockets
 
 from clob_book_cache import BookCache
+from clob_lane_event_merger import (
+    LaneEventMerger, LaneMergeError, LateLaneEventError,
+)
 
 DEFAULT_WS_URL = 'wss://ws-subscriptions-clob.polymarket.com/ws/market'
 BOOKS_URL = 'https://clob.polymarket.com/books'
@@ -107,6 +110,10 @@ class ClobMarketCacheStream:
         status_sink: Callable[[dict[str, Any]], None] | None = None,
         session_id: str | None = None,
         fee_schedules: dict[str, dict[str, Any]] | None = None,
+        replicas_per_shard: int = 1,
+        replica_reorder_ms: float = 5000.0,
+        replica_seen_ttl_ms: float = 300_000.0,
+        replica_max_pending_per_shard: int = 100_000,
     ) -> None:
         if not isinstance(cache, BookCache):
             raise TypeError('cache must be BookCache')
@@ -139,6 +146,16 @@ class ClobMarketCacheStream:
             raise ValueError('ping_timeout must be positive or None')
         if heartbeat_interval <= 0 or heartbeat_timeout <= 0:
             raise ValueError('heartbeat interval and timeout must be positive')
+        if (not isinstance(replicas_per_shard, int)
+                or isinstance(replicas_per_shard, bool)
+                or replicas_per_shard <= 0):
+            raise ValueError('replicas_per_shard must be a positive integer')
+        if not math.isfinite(float(replica_reorder_ms)) or replica_reorder_ms < 0:
+            raise ValueError('replica_reorder_ms must be finite and non-negative')
+        if not math.isfinite(float(replica_seen_ttl_ms)) or replica_seen_ttl_ms < 0:
+            raise ValueError('replica_seen_ttl_ms must be finite and non-negative')
+        if int(replica_max_pending_per_shard) <= 0:
+            raise ValueError('replica_max_pending_per_shard must be positive')
         self.cache = cache
         self.shards = normalized
         self.max_assets_per_shard = int(max_assets_per_shard)
@@ -179,12 +196,60 @@ class ClobMarketCacheStream:
             str(token): dict(schedule)
             for token, schedule in (fee_schedules or {}).items()
         }
+        self.replicas_per_shard = int(replicas_per_shard)
+        self.replica_reorder_ms = float(replica_reorder_ms)
+        # Preserve the historical immediate path for one-lane callers.  The
+        # reorder window exists only to merge independently timed replicas.
+        self.replica_reorder_seconds = (
+            self.replica_reorder_ms / 1000.0
+            if self.replicas_per_shard > 1 else 0.0)
+        self.replica_seen_ttl_seconds = float(replica_seen_ttl_ms) / 1000.0
+        self.replica_max_pending_per_shard = int(
+            replica_max_pending_per_shard)
 
         self._stop_event = asyncio.Event()
         self._tasks: list[asyncio.Task[Any]] = []
-        self._sockets: dict[int, Any] = {}
-        self._started = [asyncio.Event() for _ in normalized]
+        self._flush_task: asyncio.Task[Any] | None = None
+        self._sockets: dict[tuple[int, int], Any] = {}
+        self._lane_started: dict[tuple[int, int], asyncio.Event] = {}
+        self._lane_health: dict[tuple[int, int], dict[str, Any]] = {}
+        self._lane_seen_books: dict[tuple[int, int], set[str]] = {}
+        self._last_emit_received: dict[int, float] = {}
+        for shard in range(len(normalized)):
+            for lane in range(self.replicas_per_shard):
+                self._lane_started[(shard, lane)] = asyncio.Event()
+                self._lane_seen_books[(shard, lane)] = set()
+                self._lane_health[(shard, lane)] = {
+                    'index': lane,
+                    'shard': shard,
+                    'lane': lane,
+                    'assets': len(normalized[shard]),
+                    'connected': False,
+                    'ever_connected': False,
+                    'ready': False,
+                    'ready_generation': None,
+                    'generation': 0,
+                    'connections': 0,
+                    'messages': 0,
+                    'last_received_ts': None,
+                    'last_data_ts': None,
+                    'last_pong_ts': None,
+                    'last_ping_sent_ts': None,
+                    'heartbeats_sent': 0,
+                    'pongs_received': 0,
+                    'errors': 0,
+                    'startup_errors': 0,
+                    'reconnect_attempts': 0,
+                }
+        self._merger = LaneEventMerger(
+            clock=self.clock_fn,
+            reorder_seconds=self.replica_reorder_seconds,
+            seen_ttl_seconds=self.replica_seen_ttl_seconds,
+            max_pending=self.replica_max_pending_per_shard,
+            enforce_server_order=self.replicas_per_shard > 1,
+        )
         self._running = False
+        self._terminal_redundancy_ready: bool | None = None
         self._messages = 0
         self._bytes = 0
         self._event_types: Counter[str] = Counter()
@@ -194,8 +259,17 @@ class ClobMarketCacheStream:
         self._stale_cache_skips = 0
         self._stale_cache_skip_reasons: Counter[str] = Counter()
         self._connections = 0
+        self._physical_disconnects = 0
+        self._recovered_transport_losses = 0
+        self._redundancy_degraded_events = 0
+        self._lane_reconnects = 0
         self._reconnects = 0
         self._gaps = 0
+        self._logical_gap_generations: set[tuple[int, int]] = set()
+        self._continuity_events: list[dict[str, Any]] = []
+        self._initialized_shards: set[int] = set()
+        self._initialized_at: dict[int, float] = {}
+        self._replica_bootstrap_superseded = 0
         self._heartbeats_sent = 0
         self._pongs_received = 0
         self._persistence_errors = 0
@@ -206,29 +280,18 @@ class ClobMarketCacheStream:
             {
                 'index': index,
                 'assets': len(tokens),
-                'connected': False,
-                'ever_connected': False,
+                'replicas': self.replicas_per_shard,
                 'generation': 0,
-                'messages': 0,
-                'last_received_ts': None,
-                'last_data_ts': None,
-                'last_pong_ts': None,
-                'last_ping_sent_ts': None,
                 'gaps': 0,
                 'startup_errors': 0,
-                'heartbeats_sent': 0,
-                'pongs_received': 0,
                 'errors': 0,
             }
             for index, tokens in enumerate(normalized)
         ]
 
-    def _record_error(self, shard: int, kind: str, error: BaseException | str) -> None:
+    @staticmethod
+    def _error_message(error: BaseException | str) -> str:
         message = str(error).strip()
-        # Preserve websocket close metadata.  The most important transport
-        # failures (notably 1006) otherwise collapse to the unhelpful string
-        # "no close frame received or sent", hiding whether the server rejected
-        # a slow consumer, policy violation, or the network dropped us.
         if isinstance(error, websockets.ConnectionClosed):
             rcvd = getattr(error, 'rcvd', None)
             sent = getattr(error, 'sent', None)
@@ -242,59 +305,144 @@ class ClobMarketCacheStream:
             if reason:
                 metadata += f' reason={reason}'
             message = f'{message} ({metadata})' if message else metadata
-        # Never emit an unexplained error row.  Some connection-closing
-        # exceptions stringify to ''; retain the exception type instead so an
-        # operator/audit can distinguish a real transport failure and the
-        # replay remains fail-closed.
         if not message:
             if isinstance(error, BaseException):
                 message = f'{type(error).__name__} (no message)'
             else:
                 message = 'unknown error (empty message)'
+        return message
+
+    def _record_error(
+            self,
+            shard: int,
+            kind: str,
+            error: BaseException | str,
+            *,
+            lane_id: int | None = None,
+    ) -> None:
+        shard = int(shard)
+        message = self._error_message(error)
         self._shard_health[shard]['errors'] += 1
-        if kind == 'startup' and message == 'initial books incomplete':
+        startup_error = kind == 'startup' and message == 'initial books incomplete'
+        if startup_error:
             self._shard_health[shard]['startup_errors'] = int(
                 self._shard_health[shard].get('startup_errors', 0)) + 1
+        if lane_id is not None:
+            lane = self._lane_health.get((shard, int(lane_id)))
+            if lane is not None:
+                lane['errors'] = int(lane.get('errors', 0)) + 1
+                if startup_error:
+                    lane['startup_errors'] = int(
+                        lane.get('startup_errors', 0)) + 1
         if len(self._errors) < 100:
-            self._errors.append({
+            row = {
                 'ts': self.clock_fn(), 'shard': shard, 'kind': kind,
                 'error': message[:500],
-            })
+            }
+            if lane_id is not None:
+                row['lane'] = int(lane_id)
+            self._errors.append(row)
+
+    def _record_continuity_event(self, row: dict[str, Any]) -> None:
+        event = dict(row)
+        event.setdefault('ts', self.clock_fn())
+        self._continuity_events.append(event)
+        if len(self._continuity_events) > 2_000:
+            del self._continuity_events[:-2_000]
+
+    def _ready_lane_ids(
+            self, shard: int, *, exclude: int | None = None) -> list[int]:
+        return sorted(
+            lane for lane in range(self.replicas_per_shard)
+            if lane != exclude
+            and self._lane_health[(int(shard), lane)].get('connected') is True
+            and self._lane_health[(int(shard), lane)].get('ready') is True)
+
+    def _ready_lane_count(self, shard: int) -> int:
+        return len(self._ready_lane_ids(int(shard)))
+
+    def _redundancy_ready(self) -> bool:
+        return all(
+            self._ready_lane_count(shard) >= self.replicas_per_shard
+            for shard in range(len(self.shards)))
 
     def _clear_resolved_startup_errors(self) -> None:
-        """Drop startup-readiness errors once every registered token is ready.
-
-        A startup readiness deadline is a snapshot-time condition, not a
-        permanent data defect.  If the stream subsequently receives all
-        initial books, retaining the old timeout makes a clean session fail
-        forever.  Keep all transport/parse/persistence errors untouched.
-        """
+        """Drop startup readiness errors after full lane redundancy recovers."""
         expected = {token for shard in self.shards for token in shard}
-        if expected and expected.issubset(set(self.cache.ready_tokens())):
-            self._errors[:] = [
-                row for row in self._errors
-                if not (row.get('kind') == 'startup'
-                        and row.get('error') == 'initial books incomplete')
-            ]
-            # Keep the per-shard projection consistent with the top-level
-            # error list.  Once every registered token has a usable book, a
-            # startup-only readiness timeout is resolved evidence, not a live
-            # shard failure.  Subtract only the startup class; transport,
-            # parse, persistence, and cache errors remain visible.
-            for shard in range(len(self.shards)):
-                row = self._shard_health[shard]
-                startup_errors = int(row.get('startup_errors', 0))
+        historical_ready = (
+            self.replicas_per_shard == 1
+            and bool(expected)
+            and expected.issubset(set(self.cache.ready_tokens())))
+        if not historical_ready and not self._redundancy_ready():
+            return
+        self._errors[:] = [
+            row for row in self._errors
+            if not (row.get('kind') == 'startup'
+                    and row.get('error') == 'initial books incomplete')
+        ]
+        for shard in range(len(self.shards)):
+            row = self._shard_health[shard]
+            startup_errors = int(row.get('startup_errors', 0))
+            if startup_errors:
+                row['errors'] = max(0, int(row.get('errors', 0)) - startup_errors)
+                row['startup_errors'] = 0
+            for lane in range(self.replicas_per_shard):
+                lane_row = self._lane_health[(shard, lane)]
+                startup_errors = int(lane_row.get('startup_errors', 0))
                 if startup_errors:
-                    row['errors'] = max(
-                        0, int(row.get('errors', 0)) - startup_errors)
-                    row['startup_errors'] = 0
+                    lane_row['errors'] = max(
+                        0, int(lane_row.get('errors', 0)) - startup_errors)
+                    lane_row['startup_errors'] = 0
+
+    def _shard_projection(self, shard: int) -> dict[str, Any]:
+        lanes = [
+            dict(self._lane_health[(int(shard), lane)])
+            for lane in range(self.replicas_per_shard)
+        ]
+
+        def maximum(key: str) -> float | None:
+            values = [
+                float(row[key]) for row in lanes
+                if row.get(key) is not None]
+            return max(values) if values else None
+
+        ready_lanes = sum(
+            1 for row in lanes
+            if row.get('connected') is True and row.get('ready') is True)
+        base = self._shard_health[int(shard)]
+        return {
+            'index': int(shard),
+            'assets': int(base['assets']),
+            'replicas': self.replicas_per_shard,
+            'connected': any(row.get('connected') is True for row in lanes),
+            'ever_connected': any(
+                row.get('ever_connected') is True for row in lanes),
+            'ready': ready_lanes > 0,
+            'ready_lanes': ready_lanes,
+            'generation': int(self.cache.shard_generation(int(shard))),
+            'messages': sum(int(row.get('messages', 0)) for row in lanes),
+            'last_received_ts': maximum('last_received_ts'),
+            'last_data_ts': maximum('last_data_ts'),
+            'last_pong_ts': maximum('last_pong_ts'),
+            'last_ping_sent_ts': maximum('last_ping_sent_ts'),
+            'gaps': int(base.get('gaps', 0)),
+            'startup_errors': int(base.get('startup_errors', 0)),
+            'heartbeats_sent': sum(
+                int(row.get('heartbeats_sent', 0)) for row in lanes),
+            'pongs_received': sum(
+                int(row.get('pongs_received', 0)) for row in lanes),
+            'errors': int(base.get('errors', 0)),
+            'lanes': lanes,
+        }
 
     def health(self) -> dict[str, Any]:
         self._clear_resolved_startup_errors()
         ready = len(self.cache.ready_tokens())
         return {
             'running': self._running,
-            'shards': [dict(row) for row in self._shard_health],
+            'shards': [
+                self._shard_projection(shard)
+                for shard in range(len(self.shards))],
             'messages': self._messages,
             'bytes': self._bytes,
             'event_types': dict(sorted(self._event_types.items())),
@@ -306,6 +454,21 @@ class ClobMarketCacheStream:
             'stale_cache_skip_reasons': dict(sorted(
                 self._stale_cache_skip_reasons.items())),
             'connections': self._connections,
+            'physical_connections': self._connections,
+            'physical_disconnects': self._physical_disconnects,
+            'recovered_transport_losses': self._recovered_transport_losses,
+            'redundancy_degraded_events': self._redundancy_degraded_events,
+            'replicas_per_shard': self.replicas_per_shard,
+            'redundancy_ready': (
+                self._redundancy_ready()
+                if self._running or self._terminal_redundancy_ready is None
+                else self._terminal_redundancy_ready),
+            'lane_reconnects': self._lane_reconnects,
+            'replica_duplicates': self._merger.duplicates,
+            'replica_bootstrap_superseded': (
+                self._replica_bootstrap_superseded),
+            'replica_reorder_pending': self._merger.pending_total(),
+            'continuity_events': [dict(row) for row in self._continuity_events],
             'reconnects': self._reconnects,
             'gaps': self._gaps,
             'heartbeats_sent': self._heartbeats_sent,
@@ -319,7 +482,7 @@ class ClobMarketCacheStream:
         }
 
     def missing_tokens(self) -> list[str]:
-        """Return tokens whose current shard generation lacks a ready book."""
+        """Return tokens whose current logical shard lacks a ready book."""
         ready = set(self.cache.ready_tokens())
         return sorted({
             token for shard in self.shards for token in shard
@@ -339,7 +502,9 @@ class ClobMarketCacheStream:
             self.status_sink(payload)
         except Exception as exc:  # persistence is part of the stream contract
             self._persistence_errors += 1
-            self._record_error(int(row.get('shard', 0)), 'status_sink', exc)
+            self._record_error(
+                int(row.get('shard', 0)), 'status_sink', exc,
+                lane_id=row.get('lane'))
             self._stop_event.set()
 
     def _initial_frame(self, shard: int) -> dict[str, Any]:
@@ -351,112 +516,227 @@ class ClobMarketCacheStream:
             'custom_feature_enabled': False,
         }
 
-    async def _process_raw(self, raw: Any, shard: int, generation: int) -> None:
+    def _record_lane_message(
+            self, shard: int, lane_id: int, raw: Any) -> None:
         received = float(self.clock_fn())
         self._messages += 1
         self._last_received_ts = received
-        self._shard_health[shard]['messages'] += 1
-        self._shard_health[shard]['last_received_ts'] = received
-        self._shard_health[shard]['last_data_ts'] = received
+        lane = self._lane_health[(int(shard), int(lane_id))]
+        lane['messages'] = int(lane.get('messages', 0)) + 1
+        lane['last_received_ts'] = received
+        lane['last_data_ts'] = received
         if isinstance(raw, bytes):
             self._bytes += len(raw)
+        elif isinstance(raw, str):
+            self._bytes += len(raw)
+
+    def _mark_lane_book(
+            self, shard: int, lane_id: int, item: dict[str, Any]) -> None:
+        token = str(item.get('asset_id') or '')
+        if token not in self.shards[int(shard)]:
+            return
+        key = (int(shard), int(lane_id))
+        self._lane_seen_books[key].add(token)
+        lane = self._lane_health[key]
+        if set(self.shards[int(shard)]).issubset(self._lane_seen_books[key]):
+            lane['ready'] = True
+            lane['ready_generation'] = int(lane.get('generation') or 0)
+            if self._ready_lane_count(int(shard)) >= self.replicas_per_shard:
+                self._initialized_shards.add(int(shard))
+                self._initialized_at.setdefault(
+                    int(shard), float(self.clock_fn()))
+
+    def _apply_item(
+            self,
+            item: dict[str, Any],
+            *,
+            shard: int,
+            lane_id: int,
+            generation: int,
+            received_ts: float,
+            source_received_ts: float,
+    ) -> None:
+        event_type = str(item.get('event_type') or '').strip()
+        self._event_types[event_type] += 1
+        if self.event_sink is not None:
+            try:
+                self.event_sink({
+                    'schema': 'poly_weather.clob_market_event_v1',
+                    'received_ts': received_ts,
+                    'source_received_ts': source_received_ts,
+                    'shard': int(shard),
+                    'lane': int(lane_id),
+                    'generation': int(generation),
+                    'session_id': self.session_id,
+                    'event': item,
+                })
+            except Exception as exc:
+                self._persistence_errors += 1
+                self._record_error(
+                    shard, 'event_sink', exc, lane_id=lane_id)
+                self._stop_event.set()
+                raise RuntimeError('market event persistence failed') from exc
+        try:
+            if event_type == 'book':
+                result = self.cache.apply_book_with_reason(
+                    item, shard=shard, generation=generation,
+                    received_ts=received_ts)
+                if result.skipped_stale:
+                    self._stale_cache_skips += 1
+                    self._stale_cache_skip_reasons[
+                        str(result.reason or 'stale')] += 1
+                elif not result.applied:
+                    self._cache_rejections += 1
+                    self._cache_rejection_reasons[
+                        str(result.reason or 'unknown')] += 1
+            elif event_type == 'price_change':
+                self.cache.apply_price_change(
+                    item, shard=shard, generation=generation,
+                    received_ts=received_ts)
+            elif event_type == 'tick_size_change':
+                self.cache.apply_tick_size_change(
+                    item, shard=shard, generation=generation,
+                    received_ts=received_ts)
+            elif event_type in {'error', 'ERROR'}:
+                self._record_error(
+                    shard, 'server', item, lane_id=lane_id)
+        except (KeyError, TypeError, ValueError) as exc:
+            self._cache_rejections += 1
+            self._cache_rejection_reasons[
+                f'{event_type}:{type(exc).__name__}'] += 1
+            self._record_error(shard, 'cache', exc, lane_id=lane_id)
+
+    def _flush_shard(self, shard: int, *, force: bool = False) -> int:
+        # Do not emit the first lane's bootstrap before the second lane has
+        # completed its initial dump.  Otherwise an independently timed older
+        # standby dump is mistaken for a late causal event.
+        if (not force and self.replicas_per_shard > 1
+                and int(shard) not in self._initialized_shards):
+            return 0
+        if (not force and self.replica_reorder_seconds > 0
+                and float(self.clock_fn()) < (
+                    float(self._initialized_at.get(int(shard), 0.0))
+                    + self.replica_reorder_seconds)):
+            return 0
+        rows = self._merger.drain(int(shard), force=force)
+        emitted = 0
+        for row in rows:
+            now = float(self.clock_fn())
+            prior = self._last_emit_received.get(int(shard))
+            received = now if prior is None else max(now, float(prior) + 1e-6)
+            self._last_emit_received[int(shard)] = received
+            lanes = list(row.get('lanes') or [])
+            lane_id = int(lanes[0]) if lanes else 0
+            self._apply_item(
+                row['item'], shard=int(shard), lane_id=lane_id,
+                generation=self.cache.shard_generation(int(shard)),
+                received_ts=received,
+                source_received_ts=float(row['first_received_ts']))
+            emitted += 1
+        return emitted
+
+    def _flush_all(self, *, force: bool = False) -> None:
+        for shard in range(len(self.shards)):
+            self._flush_shard(shard, force=force)
+
+    async def _flush_loop(self) -> None:
+        interval = min(0.25, max(0.01, self.replica_reorder_seconds / 10.0))
+        while not self._stop_event.is_set():
+            await self.sleep_fn(interval)
+            if self._stop_event.is_set():
+                return
+            try:
+                self._flush_all()
+            except Exception as exc:
+                if not self._stop_event.is_set():
+                    self._record_error(0, 'merge', exc)
+                    self._stop_event.set()
+                return
+
+    async def _process_raw(
+            self, raw: Any, shard: int, lane_id: int, generation: int) -> None:
+        received = float(self.clock_fn())
+        self._record_lane_message(shard, lane_id, raw)
+        if isinstance(raw, bytes):
             try:
                 raw = raw.decode('utf-8')
             except UnicodeDecodeError as exc:
                 self._parse_errors += 1
-                self._record_error(shard, 'decode', exc)
+                self._record_error(
+                    shard, 'decode', exc, lane_id=lane_id)
                 return
-        else:
-            self._bytes += len(raw) if isinstance(raw, str) else 0
         if isinstance(raw, str):
             control = raw.strip()
             if control.upper() == 'PONG':
                 self._pongs_received += 1
-                self._shard_health[shard]['pongs_received'] = int(
-                    self._shard_health[shard].get('pongs_received', 0)) + 1
-                self._shard_health[shard]['last_pong_ts'] = received
+                lane = self._lane_health[(int(shard), int(lane_id))]
+                lane['pongs_received'] = int(
+                    lane.get('pongs_received', 0)) + 1
+                lane['last_pong_ts'] = received
                 return
             if control.upper() == 'PING':
-                # The protocol documents client PING/server PONG, but tolerate
-                # a server-initiated PING without treating it as JSON noise.
                 return
         try:
             parsed = json.loads(raw)
         except (TypeError, json.JSONDecodeError) as exc:
             self._parse_errors += 1
-            self._record_error(shard, 'json', exc)
+            self._record_error(shard, 'json', exc, lane_id=lane_id)
             return
         items = parsed if isinstance(parsed, list) else [parsed]
         for item in items:
             if not isinstance(item, dict):
                 self._parse_errors += 1
-                self._record_error(shard, 'shape', 'event is not an object')
+                self._record_error(
+                    shard, 'shape', 'event is not an object',
+                    lane_id=lane_id)
                 continue
-            event_type = str(item.get('event_type') or item.get('type') or 'unknown')
-            self._event_types[event_type] += 1
-            if self.event_sink is not None:
-                try:
-                    self.event_sink({
-                        'schema': 'poly_weather.clob_market_event_v1',
-                        'received_ts': received,
-                        'shard': int(shard),
-                        'generation': int(generation),
-                        'session_id': self.session_id,
-                        'event': item,
-                    })
-                except Exception as exc:
-                    self._persistence_errors += 1
-                    self._record_error(shard, 'event_sink', exc)
-                    self._stop_event.set()
-                    raise RuntimeError('market event persistence failed') from exc
+            if str(item.get('event_type') or '').lower() == 'book':
+                self._mark_lane_book(shard, lane_id, item)
+                # A replacement lane starts with a fresh full dump.  When the
+                # surviving lane has already advanced the canonical book, this
+                # older redundant dump is not a new causal event.  Keep the
+                # lane's readiness evidence but do not rewind the merge/tape.
+                if int(self._lane_health[
+                        (int(shard), int(lane_id))].get('connections', 0)) > 1:
+                    token = str(item.get('asset_id') or '')
+                    current = self.cache.snapshot(token)
+                    try:
+                        incoming_ts = int(float(item.get('timestamp')))
+                    except (TypeError, ValueError, OverflowError):
+                        incoming_ts = None
+                    current_ts = (
+                        int(current.get('last_applied_server_ts_ms') or 0)
+                        if isinstance(current, dict) and current.get('ready')
+                        else None)
+                    if (incoming_ts is not None and current_ts is not None
+                            and incoming_ts < current_ts):
+                        self._replica_bootstrap_superseded += 1
+                        continue
             try:
-                if event_type == 'book':
-                    result = self.cache.apply_book_with_reason(
-                        item, shard=shard, generation=generation,
-                        received_ts=received)
-                    if result.skipped_stale:
-                        self._stale_cache_skips += 1
-                        self._stale_cache_skip_reasons[
-                            str(result.reason or 'stale')] += 1
-                    elif not result.applied:
-                        self._cache_rejections += 1
-                        self._cache_rejection_reasons[
-                            str(result.reason or 'unknown')] += 1
-                elif event_type == 'price_change':
-                    self.cache.apply_price_change(
-                        item, shard=shard, generation=generation,
-                        received_ts=received)
-                elif event_type == 'tick_size_change':
-                    self.cache.apply_tick_size_change(
-                        item, shard=shard, generation=generation,
-                        received_ts=received)
-                elif event_type in {'error', 'ERROR'}:
-                    self._record_error(shard, 'server', item)
-            except (KeyError, TypeError, ValueError) as exc:
-                self._cache_rejections += 1
-                self._cache_rejection_reasons[
-                    f'{event_type}:{type(exc).__name__}'] += 1
-                self._record_error(shard, 'cache', exc)
+                accepted = self._merger.submit(
+                    int(shard), item, lane_id=int(lane_id),
+                    received_ts=received)
+                if accepted and self.replica_reorder_seconds == 0:
+                    self._flush_shard(int(shard))
+            except (LaneMergeError, OverflowError) as exc:
+                self._record_error(
+                    shard, 'merge', exc, lane_id=lane_id)
+                self._stop_event.set()
+                raise
 
-    async def _heartbeat_loop(self, ws: Any, shard: int) -> None:
-        """Keep the market channel alive without treating a delayed PONG as a gap.
-
-        PING is sent on a fixed cadence.  A socket is closed only after at
-        least one PING has been successfully sent and there has been neither
-        PONG nor market data for the configured grace period.  A missing PONG
-        alone is not proof of a dead transport, and a delayed PONG must not
-        block subsequent PINGs.
-        """
+    async def _heartbeat_loop(self, ws: Any, shard: int, lane_id: int) -> None:
+        """Keep one physical lane alive without poisoning a covered close."""
+        lane = self._lane_health[(int(shard), int(lane_id))]
         last_activity = float(self.clock_fn())
-        last_data = self._shard_health[shard].get('last_received_ts')
-        last_pong = int(self._shard_health[shard].get('pongs_received', 0))
+        last_data = lane.get('last_received_ts')
+        last_pong = int(lane.get('pongs_received', 0))
         while not self._stop_event.is_set():
             await self.sleep_fn(self.heartbeat_interval)
             if self._stop_event.is_set():
                 return
             now = float(self.clock_fn())
-            current_data = self._shard_health[shard].get('last_received_ts')
-            current_pong = int(self._shard_health[shard].get('pongs_received', 0))
+            current_data = lane.get('last_received_ts')
+            current_pong = int(lane.get('pongs_received', 0))
             if current_pong > last_pong:
                 last_pong = current_pong
                 last_activity = now
@@ -464,11 +744,13 @@ class ClobMarketCacheStream:
                     last_data is None or float(current_data) > float(last_data)):
                 last_data = current_data
                 last_activity = now
-            last_ping = self._shard_health[shard].get('last_ping_sent_ts')
+            last_ping = lane.get('last_ping_sent_ts')
             if (last_ping is not None
                     and now - last_activity >= self.heartbeat_timeout):
-                exc = ConnectionError('market stream heartbeat timed out')
-                self._record_error(shard, 'heartbeat', exc)
+                lane['pending_failure'] = {
+                    'kind': 'heartbeat',
+                    'error': 'market stream heartbeat timed out',
+                }
                 try:
                     await ws.close()
                 except Exception:
@@ -477,23 +759,37 @@ class ClobMarketCacheStream:
             try:
                 await ws.send('PING')
             except Exception as exc:
-                self._record_error(shard, 'heartbeat', exc)
+                lane['pending_failure'] = {
+                    'kind': 'heartbeat',
+                    'error': self._error_message(exc),
+                }
                 try:
                     await ws.close()
                 except Exception:
                     pass
                 return
             self._heartbeats_sent += 1
-            self._shard_health[shard]['heartbeats_sent'] = int(
-                self._shard_health[shard].get('heartbeats_sent', 0)) + 1
-            self._shard_health[shard]['last_ping_sent_ts'] = now
+            lane['heartbeats_sent'] = int(
+                lane.get('heartbeats_sent', 0)) + 1
+            lane['last_ping_sent_ts'] = now
 
-    async def _shard_loop(self, shard: int) -> None:
+    async def _lane_loop(self, shard: int, lane_id: int) -> None:
         backoff = self.reconnect_backoff
+        key = (int(shard), int(lane_id))
+        lane = self._lane_health[key]
         while not self._stop_event.is_set():
-            generation = self.cache.shard_generation(shard)
+            generation = self.cache.shard_generation(int(shard))
+            lane['generation'] = generation
+            lane['connected'] = False
+            lane['ready'] = False
+            lane['ready_generation'] = None
+            self._lane_seen_books[key].clear()
             connected = False
             acquired = False
+            failure: BaseException | str = ConnectionError('unknown transport error')
+            failure_kind = 'connection'
+            close_code = None
+            close_reason = None
             try:
                 semaphore = self._connect_semaphore
                 if semaphore is None:
@@ -505,45 +801,40 @@ class ClobMarketCacheStream:
                     'close_timeout': 2,
                     'ping_interval': self.ping_interval,
                     'ping_timeout': self.ping_timeout,
-                    'max_size': None,
                 }
-                # websockets 15 treats an explicit proxy=None as a proxy
-                # request in the current environment and hangs the handshake.
-                # Omit the keyword entirely for direct connections.
                 if self.proxy is not None:
                     connect_kwargs['proxy'] = self.proxy
                 async with self.connect_fn(self.ws_url, **connect_kwargs) as ws:
-                    # Limit concurrent TLS/proxy handshakes, but do not hold a
-                    # permit while the established socket is consuming events.
                     semaphore.release()
                     acquired = False
                     connected = True
-                    self._sockets[shard] = ws
+                    self._sockets[key] = ws
                     self._connections += 1
-                    self._shard_health[shard]['connected'] = True
-                    self._shard_health[shard]['ever_connected'] = True
-                    self._shard_health[shard]['generation'] = generation
-                    self._started[shard].set()
+                    lane['connected'] = True
+                    lane['ever_connected'] = True
+                    lane['connections'] = int(lane.get('connections', 0)) + 1
+                    if int(lane['connections']) > 1:
+                        self._lane_reconnects += 1
+                    lane['generation'] = generation
+                    self._lane_started[key].set()
                     self._emit_status({
-                        'event': 'connected', 'shard': shard,
-                        'generation': generation, 'received_ts': self.clock_fn(),
+                        'event': 'connected', 'shard': int(shard),
+                        'lane': int(lane_id), 'generation': generation,
+                        'received_ts': self.clock_fn(),
                     })
-                    await ws.send(json.dumps(self._initial_frame(shard),
+                    await ws.send(json.dumps(self._initial_frame(int(shard)),
                                              separators=(',', ':')))
                     heartbeat_task = asyncio.create_task(
-                        self._heartbeat_loop(ws, shard))
+                        self._heartbeat_loop(ws, int(shard), int(lane_id)))
                     try:
                         async for raw in ws:
-                            await self._process_raw(raw, shard, generation)
+                            await self._process_raw(
+                                raw, int(shard), int(lane_id), generation)
                     finally:
                         heartbeat_task.cancel()
                         await asyncio.gather(
                             heartbeat_task, return_exceptions=True)
                     if not self._stop_event.is_set():
-                        # websockets' async iterator ends normally after a
-                        # close handshake.  Preserve the negotiated close
-                        # metadata so a transport outage can be distinguished
-                        # from a server policy stop or an idle timeout.
                         close_code = getattr(ws, 'close_code', None)
                         close_reason = getattr(ws, 'close_reason', None)
                         message = 'market stream closed'
@@ -555,44 +846,154 @@ class ClobMarketCacheStream:
             except asyncio.CancelledError:
                 raise
             except Exception as exc:
-                if not self._stop_event.is_set():
-                    self._record_error(shard, 'connection', exc)
+                failure = exc
+                pending = lane.pop('pending_failure', None)
+                if isinstance(pending, dict):
+                    failure_kind = str(pending.get('kind') or failure_kind)
+                    failure = str(pending.get('error') or exc)
             finally:
                 if acquired and self._connect_semaphore is not None:
                     self._connect_semaphore.release()
-                self._sockets.pop(shard, None)
-                self._shard_health[shard]['connected'] = False
-                if (connected and not self._stop_event.is_set()
-                        and self._shard_health[shard].get('ever_connected')):
-                    self.cache.invalidate_shard(shard, reason='market stream disconnected')
-                    self._last_generation[shard] = int(generation)
-                    self._gaps += 1
-                    self._shard_health[shard]['gaps'] += 1
+                self._sockets.pop(key, None)
+                lane['connected'] = False
+                lane['ready'] = False
+                covered = False
+                survivors: list[int] = []
+                if connected and not self._stop_event.is_set():
+                    self._physical_disconnects += 1
+                    survivors = self._ready_lane_ids(
+                        int(shard), exclude=int(lane_id))
+                    covered = bool(survivors)
+                    ready_lanes_before = 1 + len(survivors)
+                    ready_lanes_after = len(survivors)
+                    event = {
+                        'event': 'physical_lane_lost',
+                        'shard': int(shard),
+                        'lane': int(lane_id),
+                        'generation': int(generation),
+                        'kind': failure_kind,
+                        'error': self._error_message(failure),
+                        'close_code': close_code,
+                        'close_reason': close_reason,
+                        'covered': covered,
+                        'ready_lanes_before': ready_lanes_before,
+                        'ready_lanes_after': ready_lanes_after,
+                        'survivors': survivors,
+                    }
+                    if covered:
+                        self._recovered_transport_losses += 1
+                        if ready_lanes_after < self.replicas_per_shard:
+                            self._redundancy_degraded_events += 1
+                    else:
+                        self._record_error(
+                            int(shard), failure_kind, failure,
+                            lane_id=int(lane_id))
+                    self._record_continuity_event(event)
+                    if not covered and ready_lanes_before == 1:
+                        generation_key = (int(shard), int(generation))
+                        self._merger.discard(int(shard))
+                        self.cache.invalidate_shard(
+                            int(shard), reason='market stream disconnected')
+                        self._last_generation[int(shard)] = int(generation)
+                        self._gaps += 1
+                        self._shard_health[int(shard)]['gaps'] += 1
+                        if generation_key not in self._logical_gap_generations:
+                            self._reconnects += 1
+                            self._logical_gap_generations.add(generation_key)
                     self._emit_status({
-                        'event': 'disconnected', 'shard': shard,
-                        'generation': generation, 'received_ts': self.clock_fn(),
-                        'reason': 'market stream disconnected',
+                        'event': 'disconnected', 'shard': int(shard),
+                        'lane': int(lane_id), 'generation': int(generation),
+                        'received_ts': self.clock_fn(),
+                        'covered': covered,
+                        'ready_lanes_after': ready_lanes_after,
                     })
+                elif connected and self._stop_event.is_set():
+                    self._emit_status({
+                        'event': 'disconnected', 'shard': int(shard),
+                        'lane': int(lane_id), 'generation': int(generation),
+                        'received_ts': self.clock_fn(), 'covered': True,
+                        'ready_lanes_after': self._ready_lane_count(int(shard)),
+                    })
+                elif not connected and not self._stop_event.is_set():
+                    survivors = self._ready_lane_ids(
+                        int(shard), exclude=int(lane_id))
+                    if survivors:
+                        self._redundancy_degraded_events += 1
+                        self._record_continuity_event({
+                            'event': 'lane_unavailable',
+                            'shard': int(shard),
+                            'lane': int(lane_id),
+                            'generation': int(generation),
+                            'kind': failure_kind,
+                            'error': self._error_message(failure),
+                            'covered': True,
+                            'ready_lanes_before': len(survivors),
+                            'ready_lanes_after': len(survivors),
+                            'survivors': survivors,
+                        })
+                    else:
+                        self._record_error(
+                            int(shard), failure_kind, failure,
+                            lane_id=int(lane_id))
             if self._stop_event.is_set():
                 break
-            # A cold-start connection failure is a bounded retry, not a
-            # mid-session reconnect.  Once this shard has ever connected,
-            # every later loss is causal evidence and is counted.
-            if self._shard_health[shard].get('ever_connected'):
-                self._reconnects += 1
+            lane['reconnect_attempts'] = int(
+                lane.get('reconnect_attempts', 0)) + 1
             await self.sleep_fn(backoff)
             backoff = min(self.max_reconnect_backoff, max(0.1, backoff * 2))
 
     async def _wait_ready(self, shard: int) -> bool:
         deadline = float(self.clock_fn()) + self.ready_timeout
-        expected = set(self.shards[shard])
+        expected = set(self.shards[int(shard)])
         while not self._stop_event.is_set():
-            if expected.issubset(set(self.cache.ready_tokens(shard=shard))):
+            if expected.issubset(set(self.cache.ready_tokens(shard=int(shard)))):
                 return True
             if float(self.clock_fn()) >= deadline:
                 return False
             await self.sleep_fn(self.ready_poll)
         return False
+
+    async def _wait_lane_ready(self, shard: int, lane_id: int) -> bool:
+        deadline = float(self.clock_fn()) + self.ready_timeout
+        expected = set(self.shards[int(shard)])
+        lane = self._lane_health[(int(shard), int(lane_id))]
+        while not self._stop_event.is_set():
+            if (lane.get('ready') is True
+                    and expected.issubset(
+                        set(self.cache.ready_tokens(shard=int(shard))))):
+                return True
+            if float(self.clock_fn()) >= deadline:
+                return False
+            await self.sleep_fn(self.ready_poll)
+        return False
+
+    def _append_lane_state(self, shard: int) -> None:
+        for lane in range(self.replicas_per_shard):
+            key = (int(shard), int(lane))
+            self._lane_started[key] = asyncio.Event()
+            self._lane_seen_books[key] = set()
+            self._lane_health[key] = {
+                'index': lane,
+                'shard': int(shard),
+                'lane': lane,
+                'assets': len(self.shards[int(shard)]),
+                'connected': False,
+                'ever_connected': False,
+                'ready': False,
+                'ready_generation': None,
+                'generation': 0,
+                'connections': 0,
+                'messages': 0,
+                'last_received_ts': None,
+                'last_data_ts': None,
+                'last_pong_ts': None,
+                'last_ping_sent_ts': None,
+                'heartbeats_sent': 0,
+                'pongs_received': 0,
+                'errors': 0,
+                'startup_errors': 0,
+                'reconnect_attempts': 0,
+            }
 
     async def add_shard(
             self,
@@ -600,7 +1001,7 @@ class ClobMarketCacheStream:
             *,
             fee_schedules: dict[str, dict[str, Any]] | None = None,
     ) -> dict[str, Any]:
-        """Append a late-joining shard without touching existing shards."""
+        """Append a redundantly connected late-joining logical shard."""
         if not self._running:
             raise RuntimeError('stream is not running')
         shard = [str(token) for token in tokens]
@@ -628,24 +1029,16 @@ class ClobMarketCacheStream:
             raise ValueError(f'fee schedule missing for {len(missing)} tokens')
         index = len(self.shards)
         self.shards.append(shard)
-        self._started.append(asyncio.Event())
         self._shard_health.append({
             'index': index,
             'assets': len(shard),
-            'connected': False,
-            'ever_connected': False,
+            'replicas': self.replicas_per_shard,
             'generation': 0,
-            'messages': 0,
-            'last_received_ts': None,
-            'last_data_ts': None,
-            'last_pong_ts': None,
-            'last_ping_sent_ts': None,
             'gaps': 0,
             'startup_errors': 0,
-            'heartbeats_sent': 0,
-            'pongs_received': 0,
             'errors': 0,
         })
+        self._append_lane_state(index)
         self.fee_schedules.update(validated_schedules)
         self.cache.register_tokens(
             shard, shard=index, generation=1,
@@ -653,17 +1046,34 @@ class ClobMarketCacheStream:
                 token: self.fee_schedules[token]
                 for token in shard if token in self.fee_schedules
             })
-        task = asyncio.create_task(self._shard_loop(index))
-        self._tasks.append(task)
-        try:
-            await asyncio.wait_for(
-                self._started[index].wait(), timeout=self.connect_timeout)
-        except asyncio.TimeoutError as exc:
-            self._record_error(index, 'startup', 'late shard did not start')
-            raise RuntimeError('late shard did not start') from exc
-        ready = await self._wait_ready(index)
-        if not ready:
-            self._record_error(index, 'startup', 'initial books incomplete')
+        keys = [(index, lane) for lane in range(self.replicas_per_shard)]
+        for shard_index, lane in keys:
+            self._tasks.append(asyncio.create_task(
+                self._lane_loop(shard_index, lane)))
+        started_results = await asyncio.gather(*[
+            asyncio.wait_for(
+                self._lane_started[key].wait(), timeout=self.connect_timeout)
+            for key in keys
+        ], return_exceptions=True)
+        started_ok: dict[tuple[int, int], bool] = {}
+        for key, result in zip(keys, started_results):
+            ok = not isinstance(result, BaseException)
+            started_ok[key] = ok
+            if not ok:
+                self._record_error(
+                    index, 'startup', 'late shard did not start',
+                    lane_id=key[1])
+        if not all(started_ok.values()):
+            raise RuntimeError('late shard did not start')
+        ready_results = await asyncio.gather(*[
+            self._wait_lane_ready(*key) for key in keys
+        ])
+        if not all(ready_results):
+            for key, ready in zip(keys, ready_results):
+                if not ready:
+                    self._record_error(
+                        index, 'startup', 'initial books incomplete',
+                        lane_id=key[1])
             raise RuntimeError('late shard initial books incomplete')
         return self.health()
 
@@ -671,6 +1081,7 @@ class ClobMarketCacheStream:
         if self._running:
             return self.health()
         self._stop_event.clear()
+        self._terminal_redundancy_ready = None
         for index, tokens in enumerate(self.shards):
             self.cache.register_tokens(
                 tokens, shard=index, generation=1,
@@ -680,40 +1091,46 @@ class ClobMarketCacheStream:
                 })
         self._running = True
         self._connect_semaphore = asyncio.Semaphore(self.max_concurrent_connects)
+        self._flush_task = asyncio.create_task(self._flush_loop())
+        keys: list[tuple[int, int]] = []
         for index, _tokens in enumerate(self.shards):
-            task = asyncio.create_task(self._shard_loop(index))
-            self._tasks.append(task)
+            for lane in range(self.replicas_per_shard):
+                key = (index, lane)
+                keys.append(key)
+                self._tasks.append(asyncio.create_task(
+                    self._lane_loop(index, lane)))
             if index + 1 < len(self.shards) and self.start_stagger:
                 await self.sleep_fn(self.start_stagger)
 
-        # Wait for all shard connections concurrently.  A sequential
-        # connect/readiness wait made two healthy shards look like a 3-4 minute
-        # outage when one socket was slow.
         started_results = await asyncio.gather(*[
             asyncio.wait_for(
-                self._started[index].wait(), timeout=self.connect_timeout)
-            for index in range(len(self.shards))
+                self._lane_started[key].wait(), timeout=self.connect_timeout)
+            for key in keys
         ], return_exceptions=True)
-        started_ok: list[bool] = []
-        for index, result in enumerate(started_results):
+        started_ok: dict[tuple[int, int], bool] = {}
+        for key, result in zip(keys, started_results):
             ok = not isinstance(result, BaseException)
-            started_ok.append(ok)
+            started_ok[key] = ok
             if not ok:
-                self._record_error(index, 'startup', 'shard did not start')
+                self._record_error(
+                    key[0], 'startup', 'shard did not start',
+                    lane_id=key[1])
 
         if wait_for_ready:
             ready_results = await asyncio.gather(*[
-                self._wait_ready(index) if started_ok[index]
+                self._wait_lane_ready(*key) if started_ok[key]
                 else asyncio.sleep(0, result=False)
-                for index in range(len(self.shards))
+                for key in keys
             ])
-            for index, ready in enumerate(ready_results):
-                if started_ok[index] and not ready:
+            for key, ready in zip(keys, ready_results):
+                if started_ok[key] and not ready:
                     self._record_error(
-                        index, 'startup', 'initial books incomplete')
+                        key[0], 'startup', 'initial books incomplete',
+                        lane_id=key[1])
         return self.health()
 
     async def stop(self) -> dict[str, Any]:
+        self._terminal_redundancy_ready = self._redundancy_ready()
         self._stop_event.set()
 
         async def close_one(ws: Any) -> None:
@@ -727,15 +1144,25 @@ class ClobMarketCacheStream:
         if sockets:
             await asyncio.gather(
                 *(close_one(ws) for ws in sockets), return_exceptions=True)
+        if self._flush_task is not None:
+            self._flush_task.cancel()
         for task in self._tasks:
             task.cancel()
         if self._tasks:
             await asyncio.gather(*self._tasks, return_exceptions=True)
+        if self._flush_task is not None:
+            await asyncio.gather(self._flush_task, return_exceptions=True)
         self._tasks.clear()
+        self._flush_task = None
         self._sockets.clear()
         self._running = False
-        for row in self._shard_health:
-            row['connected'] = False
+        for lane in self._lane_health.values():
+            lane['connected'] = False
+            lane['ready'] = False
+        try:
+            self._flush_all(force=True)
+        except Exception as exc:
+            self._record_error(0, 'merge', exc)
         return self.health()
 
     async def validate_tokens(
