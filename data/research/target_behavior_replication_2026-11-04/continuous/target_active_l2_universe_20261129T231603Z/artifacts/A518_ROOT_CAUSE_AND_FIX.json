@@ -1,0 +1,60 @@
+{
+  "conclusion": "The a518 stale_snapshot was a live-cache metadata-default bug, not an exchange stale mutation; the fixed live cache and replay agree with zero stale/server-time counters.",
+  "fix": "Preserve current tick_size/min_order_size when a book payload omits them.",
+  "fix_commit": "d52987c",
+  "fixed_cache_replay_of_full_session": {
+    "ready_tokens": 2068,
+    "reconciled_stale_snapshots": 2,
+    "registered_tokens": 2068,
+    "server_time_regressions": 0,
+    "shard_generations": {
+      "0": 1,
+      "1": 1,
+      "2": 1,
+      "3": 1,
+      "4": 1,
+      "5": 1,
+      "6": 1
+    },
+    "stale_changes": 0,
+    "stale_events": 0
+  },
+  "observed_event": {
+    "asset_id": "89338794369777496946825428916682661356754239967097299945228740797406031437992",
+    "book_timestamp": 1795998557774,
+    "current_tick_size": "0.001",
+    "delta_after_book_ts_ms": 8,
+    "delta_effect": "removes bid 0.024 x 10.72; replaying it on the refresh reproduces the current aggregate exactly",
+    "event_type": "book",
+    "line": 388994,
+    "previous_adjacent_server_ts_ms": 1795998557782,
+    "previous_book_timestamp_ms": 1795997965491,
+    "received_ts": 1795998557.949567,
+    "refresh_fields_absent": [
+      "tick_size",
+      "min_order_size"
+    ],
+    "refresh_fields_present": [
+      "asks",
+      "asset_id",
+      "bids",
+      "event_type",
+      "hash",
+      "market",
+      "timestamp"
+    ],
+    "refresh_payload_levels": {
+      "asks": 69,
+      "bids": 12
+    }
+  },
+  "root_cause": "BookCache.apply_book_with_reason defaulted omitted tick_size/min_order_size on routine full-book refresh events to 0.01/0 instead of inheriting the token current grid; the live-cache-only decimal mismatch prevented a valid stale-book reconciliation.",
+  "schema": "poly_weather.target_active_l2_a518_root_cause_v1",
+  "session_id": "a5183d274c024d07b3711f8ec9de6816",
+  "tests": {
+    "failed": 0,
+    "focused_passed": 390,
+    "full_suite_passed": 3802,
+    "full_suite_skipped": 52
+  }
+}

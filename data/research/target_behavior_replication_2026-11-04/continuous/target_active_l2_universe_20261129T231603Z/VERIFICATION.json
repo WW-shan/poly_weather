@@ -1,4 +1,21 @@
 {
+  "a518_fixed_cache_replay": {
+    "ready_tokens": 2068,
+    "reconciled_stale_snapshots": 2,
+    "server_time_regressions": 0,
+    "stale_changes": 0,
+    "status": "PASS"
+  },
+  "book_refresh_metadata_fix": {
+    "commit": "d52987c",
+    "status": "PASS",
+    "tests": [
+      "test_book_refresh_without_tick_metadata_preserves_current_grid_and_min_size",
+      "test_out_of_order_refresh_without_tick_metadata_reconciles_against_delta",
+      "test_replay_and_live_cache_agree_on_refresh_book_without_tick_metadata"
+    ]
+  },
+  "commit": "d52987c",
   "compileall": {
     "command": "python3 -m compileall -q <modified python files>",
     "status": "PASS"
@@ -9,16 +26,16 @@
   },
   "focused": {
     "command": "pytest <target-active and L2 focused suites> -q",
-    "duration_seconds": 24.62,
+    "duration_seconds": 24.89,
     "failed": 0,
-    "passed": 345,
+    "passed": 390,
     "status": "PASS"
   },
   "full_suite": {
     "command": "pytest -q",
-    "duration_seconds": 116.7,
+    "duration_seconds": 117.72,
     "failed": 0,
-    "passed": 3799,
+    "passed": 3802,
     "skipped": 52,
     "status": "PASS"
   },
@@ -36,5 +53,5 @@
     "status": "PASS",
     "test": "test_l2_worker_watchdog_allows_superseded_updates_without_repair"
   },
-  "verified_utc": "2026-11-30T00:17:57Z"
+  "verified_utc": "2026-11-30T00:46:53Z"
 }
