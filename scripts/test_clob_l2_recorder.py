@@ -658,6 +658,60 @@ def test_run_period_writes_explicit_start_and_stop_boundaries(tmp_path, monkeypa
     assert status['shard_health'] == []
 
 
+
+
+def test_period_deadline_starts_at_confirmed_session_boundary(
+        tmp_path, monkeypatch):
+    import asyncio
+
+    class DelayedStartStream:
+        def __init__(self, cache, shards, **kwargs):
+            self.cache = cache
+            self.shards = shards
+            self.sink = kwargs['event_sink']
+            self.session_id = kwargs['session_id']
+
+        async def start(self, wait_for_ready=True):
+            await asyncio.sleep(0.12)
+            token = self.shards[0][0]
+            self.cache.register_tokens([token], shard=0, generation=1)
+            self.cache.apply_book({
+                'asset_id': token,
+                'bids': [{'price': '0.4', 'size': '1'}],
+                'asks': [{'price': '0.5', 'size': '1'}],
+                'timestamp': '1700000000000',
+                'tick_size': '0.01',
+            }, shard=0, generation=1, received_ts=time.time())
+            return self.health()
+
+        def health(self):
+            return {
+                'shards': [], 'ready_tokens': 1, 'errors': [],
+                'event_types': {'book': 1},
+            }
+
+        async def stop(self):
+            return self.health()
+
+    monkeypatch.setattr(l2, 'ClobMarketCacheStream', DelayedStartStream)
+    sink = l2.JsonlEventSink(tmp_path, clock=lambda: time.time())
+    asyncio.run(l2.run_period(
+        ['token'], sink=sink, status_path=tmp_path / 'status.json',
+        period_seconds=0.2, max_assets_per_shard=10, ready_timeout=1.0,
+        fee_schedules={'token': FEE}))
+    sink.close()
+    boundaries = []
+    for path in sorted(tmp_path.glob('events_*.jsonl')):
+        for line in path.read_text().splitlines():
+            row = json.loads(line)
+            if row.get('boundary') in {'start', 'stop'}:
+                boundaries.append(row)
+    assert [row['boundary'] for row in boundaries] == ['start', 'stop']
+    duration = float(boundaries[1]['received_ts']) - float(
+        boundaries[0]['received_ts'])
+    assert duration >= 0.18
+    assert duration < 0.35
+
 def test_run_period_aborts_when_stream_reports_a_fatal_merge_failure(
         tmp_path, monkeypatch):
     import asyncio

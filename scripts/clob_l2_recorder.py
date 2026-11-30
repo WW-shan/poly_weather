@@ -1520,7 +1520,6 @@ async def run_period(
         replicas_per_shard=int(replicas_per_shard),
         replica_reorder_ms=float(replica_reorder_ms),
     )
-    started = time.monotonic()
     publish('starting')
     heartbeat_done = False
     session_started = False
@@ -1620,6 +1619,7 @@ async def run_period(
             raise RuntimeError('L2 stream failed to connect')
         # Persist the session before any REST bootstrap event is emitted.
         manifest = confirm_session(health)
+        session_period_started = time.monotonic()
         session_started = True
         ready = set(cache.ready_tokens())
         missing = set(tokens) - ready
@@ -1658,7 +1658,7 @@ async def run_period(
             repair_epochs[str(shard)] = str(bootstrap_epoch)
         startup_complete = True
         publish('running' if len(ready) == len(tokens) else 'degraded')
-        deadline = started + max(0.0, float(period_seconds))
+        deadline = session_period_started + max(0.0, float(period_seconds))
         next_discovery = time.monotonic() + float(discovery_interval)
         next_shard_index = len(shards)
         while not STOP and time.monotonic() < deadline:
