@@ -2419,6 +2419,37 @@ def test_run_loop_error_status_preserves_session_manifest_evidence(
     assert status['errors'] == ['RuntimeError: connect failed']
 
 
+def test_run_loop_stops_after_one_successful_natural_period(
+        tmp_path, monkeypatch):
+    import asyncio
+
+    calls = 0
+
+    async def fake_run_period(tokens, **kwargs):
+        nonlocal calls
+        calls += 1
+
+    async def unexpected_sleep(_seconds):
+        raise AssertionError('completed one-period loop must not retry')
+
+    monkeypatch.setattr(l2, 'load_universe_snapshot', lambda *args, **kwargs: (
+        [{'yes': 'y1', 'no': 'n1', 'accepting': True}], b'[]', {
+            'exists': True, 'mtime_epoch': 1000.0,
+        }))
+    monkeypatch.setattr(l2, 'run_period', fake_run_period)
+    monkeypatch.setattr(l2.asyncio, 'sleep', unexpected_sleep)
+    l2.STOP = False
+    try:
+        asyncio.run(l2.run_loop(
+            output_dir=tmp_path, status_path=tmp_path / 'status.json',
+            period_seconds=86400, max_assets_per_shard=320,
+            ready_timeout=1, proxy=None, max_periods=1))
+    finally:
+        l2.STOP = False
+
+    assert calls == 1
+
+
 def test_run_loop_failure_retries_use_exponential_backoff(
         tmp_path, monkeypatch):
     """A failed connection attempt must not create a session every five seconds."""

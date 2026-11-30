@@ -41,8 +41,8 @@
       "size": 45761
     },
     "scripts/clob_l2_recorder.py": {
-      "sha256": "79bf76f71e84cfe0e091182621f0599bbf8ec4145df6f1237935d33815ed1b43",
-      "size": 101700
+      "sha256": "a62561fc7b52e512a0e6efc085deef0f15c181ac676db33f85df20b0aa77a4bb",
+      "size": 102231
     },
     "scripts/clob_l2_replay.py": {
       "sha256": "f5d9a748c6f393e846491b84b74718158e65a952ec977401807dc013404e4f73",
@@ -73,8 +73,8 @@
       "size": 36899
     },
     "scripts/test_clob_l2_recorder.py": {
-      "sha256": "ed71085c176959835b49b35e3cfde703f96d0a9a3feb6544326026487304edd6",
-      "size": 132569
+      "sha256": "d4c5b1813b754276968a84be916e15b218119a5bc3610f7edae4ebdf38c8c4ad",
+      "size": 133547
     },
     "scripts/test_clob_l2_replay.py": {
       "sha256": "afccf2e447d6b6830f8660fc214463ac9365005cf1cf62a64a6991ecd471f5e9",
@@ -105,8 +105,8 @@
       "size": 10014
     }
   },
-  "generated_utc": "2026-11-30T08:50:00Z",
-  "git_base_commit": "7ac1301fe0664b66a0e56b2de85ca39523d2eb74",
+  "generated_utc": "2026-11-30T08:55:00Z",
+  "git_base_commit": "3d6d0913b6cc7b63ca831c30cf6ca245618e4bdf",
   "schema": "poly_weather.target_active_l2_source_hashes_v1",
-  "worktree_correction": "period deadline anchors at confirmed session start; per-token depth watermarks exclude last_trade_price observations"
+  "worktree_correction": "natural period anchored at confirmed start and bounded to one successful recorder period; per-token depth watermarks exclude last_trade_price observations"
 }

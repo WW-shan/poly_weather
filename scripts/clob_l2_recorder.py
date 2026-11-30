@@ -2007,11 +2007,13 @@ async def run_loop(
     activity_interval: float = 2.0,
     replicas_per_shard: int = 1,
     replica_reorder_ms: float = 5000.0,
+    max_periods: int = 0,
 ) -> int:
     sink = JsonlEventSink(output_dir)
     started = _utc()
     retry_backoff = 2.0
     retry_backoff_max = 300.0
+    completed_periods = 0
     try:
         while not STOP:
             # An L2 session is live market data, not the 48-hour settlement
@@ -2105,6 +2107,9 @@ async def run_loop(
                 )
                 if discovery_service is not None and discovery_service.errors:
                     result['discovery_errors'] = list(discovery_service.errors)
+                completed_periods += 1
+                if int(max_periods) > 0 and completed_periods >= int(max_periods):
+                    break
             except Exception as exc:  # retain status and continue bounded retries
                 retry_delay = retry_backoff
                 retry_backoff = min(
@@ -2205,6 +2210,8 @@ def parse_args(argv=None):
                     help='optional websockets proxy; PM_PROXY is used when set')
     ap.add_argument('--minutes', type=float, default=0,
                     help='optional debug lifetime; 0 means until stopped')
+    ap.add_argument('--max-periods', type=int, default=0,
+                    help='stop after this many completed periods; 0 is unlimited')
     return ap.parse_args(argv)
 
 
@@ -2218,6 +2225,8 @@ def main(argv=None) -> int:
         raise SystemExit('replica-reorder-ms must be non-negative')
     if args.catalog_interval < 0 or args.activity_interval < 0:
         raise SystemExit('discovery intervals must be non-negative')
+    if args.max_periods < 0:
+        raise SystemExit('max-periods must be non-negative')
     if args.minutes and args.minutes > 0:
         deadline = time.monotonic() + args.minutes * 60
     else:
@@ -2245,6 +2254,7 @@ def main(argv=None) -> int:
                     activity_interval=args.activity_interval,
                     replicas_per_shard=args.replicas_per_shard,
                     replica_reorder_ms=args.replica_reorder_ms,
+                    max_periods=args.max_periods,
                 ))
             async def bounded():
                 task = asyncio.create_task(run_loop(
@@ -2265,6 +2275,7 @@ def main(argv=None) -> int:
                     activity_interval=args.activity_interval,
                     replicas_per_shard=args.replicas_per_shard,
                     replica_reorder_ms=args.replica_reorder_ms,
+                    max_periods=args.max_periods,
                 ))
                 timeout = max(0.1, deadline - time.monotonic())
                 try:
