@@ -6,3 +6,4 @@
 {"event":"verification_complete","failed":0,"focused_tests_passed":343,"full_suite_passed":3797,"full_suite_skipped":52,"ts":"2026-11-29T23:54:01Z"}
 {"event":"snapshot_superseded","reason":"ended markets were still present","replacement":"artifacts/snapshot_20261129T235659Z","ts":"2026-11-29T23:59:05Z","universe_tokens":2068}
 {"event":"final_verification","failed":0,"focused_tests_passed":344,"full_suite_passed":3798,"full_suite_skipped":52,"snapshot_tokens":2068,"ts":"2026-11-30T00:02:30Z"}
+{"event":"session_deployed","expected_stop_epoch":1796083444.534774,"manifest_sha256":"1398e35247a8ee41c8c27db5e13fe2c213a6ee0b5bf7105d2d5fb03eea0a3e43","registered_tokens":2068,"session_id":"35a0aa8bc1484256a3a234f8043c7c06","shards":7,"start_epoch":1795997044.534774,"ts":"2026-11-30T00:05:28Z"}
