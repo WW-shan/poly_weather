@@ -220,6 +220,10 @@ def main() -> int:
     ap.add_argument('--session', required=True)
     ap.add_argument('--events', required=True)
     ap.add_argument('--out-dir', required=True)
+    ap.add_argument('--coverage', default=str(ROOT / 'data/tape/gt_coverage.jsonl'))
+    ap.add_argument('--gt', default=str(ROOT / 'data/tape/gt.jsonl'))
+    ap.add_argument('--trades', default=str(ROOT / 'data/tape/trades.jsonl'))
+    ap.add_argument('--participants', default=str(ROOT / 'data/tape/gt_participants.jsonl'))
     args = ap.parse_args()
     session = str(args.session)
     events = Path(args.events).resolve()
@@ -249,10 +253,10 @@ def main() -> int:
     universe_info = build_universe(journal_path, out / 'FINAL_UNIVERSE.json')
 
     trade = audit_trade_tape_coverage(
-        coverage_path=ROOT / 'data/tape/gt_coverage.jsonl',
-        gt_path=ROOT / 'data/tape/gt.jsonl',
-        trades_path=ROOT / 'data/tape/trades.jsonl',
-        participants_path=ROOT / 'data/tape/gt_participants.jsonl',
+        coverage_path=Path(args.coverage),
+        gt_path=Path(args.gt),
+        trades_path=Path(args.trades),
+        participants_path=Path(args.participants),
         universe_path=out / 'FINAL_UNIVERSE.json',
         allow_universe_superset=True,
     )

@@ -18,6 +18,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import signal
 import subprocess
 import sys
@@ -198,11 +199,39 @@ def stop_collector() -> dict:
         stdout=subprocess.PIPE).stdout.strip()}
 
 
+def copy_trim_jsonl(src: Path, dst: Path) -> None:
+    """Copy a static JSONL file and trim only a trailing partial line."""
+    shutil.copyfile(src, dst)
+    with dst.open('r+b') as fh:
+        fh.seek(0, os.SEEK_END)
+        size = fh.tell()
+        if size == 0:
+            return
+        fh.seek(-1, os.SEEK_END)
+        if fh.read(1) == b'\n':
+            return
+        probe = min(size, 1024 * 1024)
+        fh.seek(size - probe)
+        data = fh.read()
+        index = data.rfind(b'\n')
+        if index < 0:
+            return
+        fh.truncate(size - probe + index + 1)
+
+
 def run_finalizer(stop: dict) -> dict:
     stop_epoch = float(stop['received_ts'])
     out_dir = MISSION / 'artifacts' / ('admission_' + utc(stop_epoch).replace(':', '').replace('-', ''))
+    inputs_dir = out_dir / 'inputs'
+    inputs_dir.mkdir(parents=True, exist_ok=True)
+    for name in ('gt_coverage.jsonl', 'gt.jsonl', 'trades.jsonl', 'gt_participants.jsonl'):
+        copy_trim_jsonl(ROOT / 'data/tape' / name, inputs_dir / name)
     command = [PYTHON, str(FINALIZER), '--session', SESSION,
-               '--events', str(EVENTS), '--out-dir', str(out_dir)]
+               '--events', str(EVENTS), '--out-dir', str(out_dir),
+               '--coverage', str(inputs_dir / 'gt_coverage.jsonl'),
+               '--gt', str(inputs_dir / 'gt.jsonl'),
+               '--trades', str(inputs_dir / 'trades.jsonl'),
+               '--participants', str(inputs_dir / 'gt_participants.jsonl')]
     proc = subprocess.run(command, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     (out_dir / 'FINALIZE.stdout').write_text(proc.stdout)
     admission_path = out_dir / 'FINAL_ADMISSION.json'
@@ -243,6 +272,25 @@ def append_ledger(entry: dict) -> None:
         fh.write(json.dumps(entry, sort_keys=True) + '\n')
 
 
+def update_state(result: dict) -> None:
+    path = MISSION / 'STATE.json'
+    try:
+        state = json.loads(path.read_text())
+    except (OSError, json.JSONDecodeError):
+        return
+    state['status'] = result.get('status', 'DATA_INCOMPLETE')
+    state['last_checkpoint_utc'] = utc()
+    state['progress_signature'] = (
+        f"Autofinish {result.get('status')} for session {SESSION}; "
+        f"admission={result.get('admission_status')}; "
+        f"taker={((result.get('taker') or {}).get('gate') or {}).get('status')}; "
+        f"audit={((result.get('taker') or {}).get('audit_status'))}")
+    state['next_action'] = (
+        'Review AUTOFINISH_RESULT.json and final evidence; do not rerun the frozen '
+        'target-taker protocol. PnL remains PNL_PENDING and production NO-GO.')
+    path.write_text(json.dumps(state, indent=2, sort_keys=True) + '\n')
+
+
 def main() -> int:
     stage('waiting_for_stop')
     try:
@@ -256,13 +304,18 @@ def main() -> int:
                       'status': 'DATA_INCOMPLETE_ADMISSION', 'reason': 'natural stop gates failed',
                       'stop_boundary': stop, 'duration_seconds': duration}
             write_json(RESULT, result)
+            update_state(result)
             stage('failed', reason=result['reason'])
             return 2
         conditions = final_universe_conditions(stop)
         stage('waiting_for_covering_cycle', final_conditions=len(conditions))
-        cycle = wait_for_covering_cycle(conditions)
-        stage('covering_cycle_found', cycle=cycle.get('cycle'), run_id=cycle.get('run_id'),
-              finished_at_epoch=cycle.get('finished_at_epoch'))
+        try:
+            cycle = wait_for_covering_cycle(conditions, timeout_seconds=2700.0)
+            stage('covering_cycle_found', cycle=cycle.get('cycle'), run_id=cycle.get('run_id'),
+                  finished_at_epoch=cycle.get('finished_at_epoch'))
+        except Exception as exc:
+            cycle = None
+            stage('covering_cycle_unavailable', error=f'{type(exc).__name__}: {exc}')
         stage('stopping_collector')
         collector = stop_collector()
         stage('collector_stopped', remaining=collector.get('remaining'))
@@ -280,6 +333,7 @@ def main() -> int:
                       'admission': admission,
                       'duration_seconds': duration}
             write_json(RESULT, result)
+            update_state(result)
             append_ledger({'event': 'autofinish_admission_failed', 'ts': utc(),
                            'session_id': SESSION, 'admission_dir': admission_result['out_dir'],
                            'status': admission.get('status')})
@@ -288,7 +342,17 @@ def main() -> int:
         taker = prepare_and_run(admission_result, stop)
         gate = taker.get('gate') or {}
         audit_status = taker.get('audit_status')
-        status = 'COMPLETED' if (gate.get('status') == 'EXECUTION_GATE_PASSED' and audit_status == 'PASS') else 'DATA_INCOMPLETE_EXECUTION'
+        gate_status = gate.get('status')
+        if gate_status == 'EXECUTION_GATE_PASSED' and audit_status == 'PASS':
+            status = 'COMPLETED'
+        elif gate_status in {
+                'DATA_INCOMPLETE_REQUEST_COVERAGE', 'DATA_INCOMPLETE_SAMPLE',
+                'DATA_INCOMPLETE_FEE_COVERAGE'}:
+            status = gate_status
+        elif audit_status not in (None, 'PASS'):
+            status = 'DATA_INCOMPLETE_AUDIT'
+        else:
+            status = 'DATA_INCOMPLETE_EXECUTION'
         result = {'schema': 'poly_weather.target_active_l2_autofinish_result_v1',
                   'status': status,
                   'session_id': SESSION,
@@ -300,6 +364,7 @@ def main() -> int:
                                  'pnl': 'PNL_PENDING', 'production': 'NO-GO'},
                   'finished_utc': utc()}
         write_json(RESULT, result)
+        update_state(result)
         append_ledger({'event': 'autofinish_completed', 'ts': utc(), 'session_id': SESSION,
                        'status': status, 'gate_status': gate.get('status'),
                        'audit_status': audit_status,
@@ -312,6 +377,7 @@ def main() -> int:
                   'status': 'DATA_INCOMPLETE', 'error': f'{type(exc).__name__}: {exc}',
                   'finished_utc': utc()}
         write_json(RESULT, result)
+        update_state(result)
         stage('error', error=result['error'])
         return 5
 

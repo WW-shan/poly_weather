@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import difflib
 import hashlib
 import json
-import shutil
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[6]
@@ -115,9 +115,11 @@ def main() -> int:
     universe = admission / 'FINAL_UNIVERSE.json'
     final_manifest_path = Path(final_admission['natural_session'].get('final_manifest_path', '')) if False else None
 
+    source_text = {}
     for source_name, copy_name in SOURCE_FILES.items():
         src = SOURCE_RUN / source_name
         dst = run / copy_name
+        source_text[source_name] = src.read_text()
         dst.write_bytes(src.read_bytes())
     replay_text = patch_replay(
         (run / 'REPLAY_L2.py').read_text(), run=run, events=events,
@@ -128,6 +130,15 @@ def main() -> int:
         (run / 'AUDIT_PHASE5.py').read_text(), run=run, admission=admission,
         session=session, start=args.start, stop=args.stop)
     (run / 'AUDIT_PHASE5.py').write_text(audit_text)
+    # Preserve a precise diff showing only the session constants and the
+    # predeclared branch-agnostic audit assertion changed.
+    for source_name, copy_name in (('REPLAY_L2.py', 'REPLAY_L2.py'),
+                                   ('AUDIT_PHASE5.py', 'AUDIT_PHASE5.py')):
+        diff = difflib.unified_diff(
+            source_text[source_name].splitlines(keepends=True),
+            (run / copy_name).read_text().splitlines(keepends=True),
+            fromfile=f'b272/{source_name}', tofile=f'{run.name}/{copy_name}')
+        (run / f'{copy_name}.diff').write_text(''.join(diff))
     # The copied selector is byte-identical to the frozen implementation.
     protocol_wrapper = f'''# Target-Active Target-Taker Execution — Confirmation
 
