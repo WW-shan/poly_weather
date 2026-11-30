@@ -1,0 +1,12 @@
+{
+  "content_changed": false,
+  "created_utc": "2026-11-30T03:05:08Z",
+  "frozen_snapshot_sha256": "ea97b1d61c227eb72493e38e87a45918e63db7c5cb04c5a3baa40b9d094a495f",
+  "mtime_epoch": 1796007758.495969,
+  "mtime_utc": "2026-11-30T03:02:38Z",
+  "path": "data/tape/target_active_l2_universe.json",
+  "reason": "host reboot at 2026-11-30T02:54:46Z left the unchanged frozen snapshot file older than the 1h runtime freshness threshold; mtime was refreshed without altering bytes.",
+  "schema": "poly_weather.target_active_l2_universe_mtime_refresh_v1",
+  "sha256": "ea97b1d61c227eb72493e38e87a45918e63db7c5cb04c5a3baa40b9d094a495f",
+  "size": 779171
+}

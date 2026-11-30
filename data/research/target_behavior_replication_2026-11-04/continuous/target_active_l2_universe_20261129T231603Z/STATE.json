@@ -1,12 +1,12 @@
 {
   "autofinish": {
-    "caffeinate_pid": 44418,
-    "monitor_pid": 41624,
-    "pid": 47475,
+    "caffeinate_pid": 3977,
+    "monitor_pid": 3975,
+    "pid": 3976,
     "policy": "wait for natural stop and a covering trade-coverage cycle, stop the collector, run admission; only on PASS run the frozen target-taker protocol exactly once",
-    "script": "/Users/ww/Project/poly_weather/data/research/target_behavior_replication_2026-11-04/continuous/target_active_l2_universe_20261129T231603Z/artifacts/complete_after_stop.py",
+    "script": "data/research/target_behavior_replication_2026-11-04/continuous/target_active_l2_universe_20261129T231603Z/artifacts/complete_after_stop.py",
     "stage": "waiting_for_stop",
-    "state_path": "/Users/ww/Project/poly_weather/data/research/target_behavior_replication_2026-11-04/continuous/target_active_l2_universe_20261129T231603Z/artifacts/deploy_20261130T004409Z/AUTOFINISH_STATE.json"
+    "state_path": "data/research/target_behavior_replication_2026-11-04/continuous/target_active_l2_universe_20261129T231603Z/artifacts/deploy_20261130T030256Z/AUTOFINISH_STATE.json"
   },
   "boundaries": {
     "pnl": "PNL_PENDING",
@@ -17,7 +17,7 @@
     "confirmation_sessions_completed": 0,
     "live_orders_signed": 0,
     "orders_submitted": 0,
-    "sessions_deployed": 4,
+    "sessions_deployed": 6,
     "target_taker_runs": 0
   },
   "current_hypothesis": "H-001",
@@ -29,37 +29,47 @@
       "status": "invalidated"
     },
     {
-      "reason": "live BookCache defaulted omitted refresh tick/min metadata; stale_snapshot watchdog stop at 00:29:26Z; fixed in d52987c",
+      "reason": "live BookCache defaulted omitted refresh tick/min metadata; stale_snapshot watchdog stop; fixed in d52987c",
       "session_id": "a5183d274c024d07b3711f8ec9de6816",
       "status": "invalidated"
     },
     {
-      "reason": "deployed before d52987c; forced stop after 863.67s; not a natural 24h session",
+      "reason": "deployed before d52987c; forced stop after 863.67s",
       "session_id": "5e5fbac37fd847b0971f0e54c1181a02",
       "status": "superseded"
     },
     {
-      "expected_stop_utc": "2026-12-01T00:44:09Z",
+      "reason": "host reboot at 2026-11-30T02:54:46Z forced stop after 7821.75s; was clean at 2h with 2104 tokens and 18 reconciled snapshots",
       "session_id": "a413acdcf39b487e8cb1199417e872dd",
-      "start_utc": "2026-11-30T00:44:09Z",
+      "status": "invalidated"
+    },
+    {
+      "reason": "launchd restarted after host reboot with universe_fresh=false (age 10790.8s); forced stop",
+      "session_id": "c5bee139950544569dca80191d08c854",
+      "status": "invalidated"
+    },
+    {
+      "expected_stop_utc": "2026-12-01T03:02:56Z",
+      "session_id": "e54e703a1f194b1d964af69d37a2da64",
+      "start_utc": "2026-11-30T03:02:56Z",
       "status": "running"
     }
   ],
   "goal_id": "01a22988-e4b3-7502-8fde-a5c96fb68299",
   "incumbent": {
-    "expected_natural_stop_epoch": 1796085849.8516061,
-    "manifest_sha256": "36d6ae88952035781c3fdbce977400f7e622ea44c687d5f63f970c7ddbcf40c9",
+    "expected_natural_stop_epoch": 1796094176.553528,
+    "manifest_sha256": "487ca9ed82df5c8357e33aaf5cfdc4cb61bb8189beb7b048a2260eb707def78d",
     "registered_tokens": 2068,
-    "session_id": "a413acdcf39b487e8cb1199417e872dd",
+    "session_id": "e54e703a1f194b1d964af69d37a2da64",
     "shards": 7,
-    "start_epoch": 1795999449.8516061,
+    "start_epoch": 1796007776.553528,
     "type": "l2_session"
   },
-  "last_checkpoint_utc": "2026-11-30T02:48:38Z",
+  "last_checkpoint_utc": "2026-11-30T03:06:08Z",
   "mission_id": "target_active_l2_universe_20261129T231603Z",
-  "next_action": "Monitor session a413acdcf39b487e8cb1199417e872dd to its natural 24h stop; do not restart or kill it; preserve final journal and run admission plus the unchanged target-taker protocol.",
+  "next_action": "Keep this turn alive and monitor session e54e703a1f194b1d964af69d37a2da64 to its natural 24h stop at 2026-12-01T03:02:56Z; never end the turn before stop because host shutdown kills the session. Autofinish is armed for admission and protocol execution.",
   "no_progress_cycles": 0,
-  "progress_signature": "Session a413acdcf39b487e8cb1199417e872dd clean at 2h: 2104/2104 tokens, 25 connections, complete fees, zero gaps/reconnects/errors/stale/server-time counters, 18 reconciled stale snapshots.",
+  "progress_signature": "Replacement session e54e703a1f194b1d964af69d37a2da64 started 2026-11-30T03:02:56Z after refreshing only the frozen universe mtime (SHA unchanged); startup 2068/2068 ready, 7/7 connections, complete fees, zero gaps/reconnects/errors, startup replay clean.",
   "same_blocker_cycles": 0,
   "schema": "target_research_state_v1",
   "snapshot": {

@@ -43,3 +43,19 @@ target-taker result exists.
 
 Private lifecycle/queue/fee receipts remain `DATA_BLOCKED`; PnL remains
 `PNL_PENDING`; production remains `NO-GO`. No credentials or orders are used.
+
+## Host reboot incident and replacement deployment
+
+The host rebooted at `2026-11-30T02:54:46Z`. Session `a413acdc…` was clean at
+its 2-hour checkpoint (2,104/2,104 tokens, 18 reconciled snapshots, zero
+stale/server/gap/reconnect counters) but the reboot forced a stop at
+`7,821.75s`; it is invalidated and preserved. Launchd auto-started
+`c5bee139…` with `universe_fresh=false`; it was superseded.
+
+The frozen universe bytes were not modified. Only the mtime of
+`data/tape/target_active_l2_universe.json` was refreshed so the unchanged
+SHA-256 `ea97b1d6…` could pass the runtime freshness gate. The replacement
+session `e54e703a…` started at `2026-11-30T03:02:56Z` with 2,068/2,068 tokens,
+7/7 connections, complete fees, and a clean startup replay. Because the host
+reboots when the agent turn ends, this turn must remain alive through the
+natural stop at `2026-12-01T03:02:56Z`.

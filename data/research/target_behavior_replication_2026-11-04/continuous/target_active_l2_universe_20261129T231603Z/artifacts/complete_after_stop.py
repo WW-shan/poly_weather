@@ -13,6 +13,7 @@ Any failure is recorded as DATA_INCOMPLETE, never retried or relaxed.
 """
 from __future__ import annotations
 
+import argparse
 import datetime as dt
 import hashlib
 import json
@@ -292,6 +293,19 @@ def update_state(result: dict) -> None:
 
 
 def main() -> int:
+    global SESSION, START_EPOCH, EVENTS, OUT, STATE, RESULT
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--session', required=True)
+    parser.add_argument('--start-epoch', required=True, type=float)
+    parser.add_argument('--events', required=True)
+    parser.add_argument('--out-dir', required=True)
+    args = parser.parse_args()
+    SESSION = str(args.session)
+    START_EPOCH = float(args.start_epoch)
+    EVENTS = Path(args.events).resolve()
+    OUT = Path(args.out_dir).resolve()
+    STATE = OUT / 'AUTOFINISH_STATE.json'
+    RESULT = OUT / 'AUTOFINISH_RESULT.json'
     stage('waiting_for_stop')
     try:
         stop = wait_for_stop()
