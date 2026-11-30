@@ -1,5 +1,13 @@
 {
   "files": {
+    "data/research/target_behavior_replication_2026-11-04/continuous/target_active_l2_universe_20261129T231603Z/DEPLOY_CONFIRMATION_SESSION.sh": {
+      "sha256": "b98dd4045417983ad04647ea62f82dd07a38a28385b95db9f0bc9186713089a4",
+      "size": 3743
+    },
+    "data/research/target_behavior_replication_2026-11-04/continuous/target_active_l2_universe_20261129T231603Z/POST_SESSION_RUNBOOK.md": {
+      "sha256": "0e9480bfc633fbcec2abdf49c0d877bdf3f6f1c790f49e1e52d4f0bb9779a2e2",
+      "size": 3267
+    },
     "data/research/target_behavior_replication_2026-11-04/continuous/target_active_l2_universe_20261129T231603Z/artifacts/finalize_target_active_session.py": {
       "sha256": "dd61e3607f90cc90cc72cd1054ff256790928b0d7aa38808d241df8714c1c90c",
       "size": 20236
@@ -105,8 +113,8 @@
       "size": 10014
     }
   },
-  "generated_utc": "2026-11-30T08:55:00Z",
-  "git_base_commit": "3d6d0913b6cc7b63ca831c30cf6ca245618e4bdf",
+  "generated_utc": "2026-11-30T09:02:00Z",
+  "git_base_commit": "254d2b3fa9d50f64f3e9e02cdaa3fd30eb8f1ff2",
   "schema": "poly_weather.target_active_l2_source_hashes_v1",
   "worktree_correction": "natural period anchored at confirmed start and bounded to one successful recorder period; per-token depth watermarks exclude last_trade_price observations"
 }

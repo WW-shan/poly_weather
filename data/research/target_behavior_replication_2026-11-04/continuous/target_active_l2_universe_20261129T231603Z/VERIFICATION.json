@@ -1,57 +1,70 @@
 {
-  "a518_fixed_cache_replay": {
-    "ready_tokens": 2068,
-    "reconciled_stale_snapshots": 2,
+  "boundaries": {
+    "pnl": "PNL_PENDING",
+    "private_lifecycle_queue_fees": "DATA_BLOCKED",
+    "production": "NO-GO"
+  },
+  "clean_preflight": {
+    "admission": "NOT_ELIGIBLE_SHORT_PREFLIGHT",
+    "errors": 0,
+    "gaps": 0,
+    "lane_reconnects": 0,
+    "large_server_time_regressions": 0,
+    "physical_connections": 32,
+    "ready_tokens": 4906,
+    "reconnects": 0,
+    "registered_tokens": 4906,
+    "replay_clean_sessions": 1,
+    "replay_complete_sessions": 1,
+    "replicas_per_shard": 2,
+    "seen_tokens": 4906,
     "server_time_regressions": 0,
+    "session_id": "5d95e71e554144fab54185b172b39382",
     "stale_changes": 0,
-    "status": "PASS"
+    "status": "PASS_SUPPORTING_ONLY"
   },
-  "book_refresh_metadata_fix": {
-    "commit": "d52987c",
-    "status": "PASS",
-    "tests": [
-      "test_book_refresh_without_tick_metadata_preserves_current_grid_and_min_size",
-      "test_out_of_order_refresh_without_tick_metadata_reconciles_against_delta",
-      "test_replay_and_live_cache_agree_on_refresh_book_without_tick_metadata"
-    ]
-  },
-  "commit": "d52987c",
+  "commit": "254d2b3fa9d50f64f3e9e02cdaa3fd30eb8f1ff2",
   "compileall": {
-    "command": "python3 -m compileall -q <modified python files>",
     "status": "PASS"
   },
   "diff_check": {
-    "command": "git diff --check <explicit files>",
     "status": "PASS"
   },
   "focused": {
-    "command": "pytest <target-active and L2 focused suites> -q",
-    "duration_seconds": 24.89,
+    "command": "pytest scripts/test_clob_l2_recorder.py scripts/test_clob_lane_event_merger.py scripts/test_clob_market_cache_stream.py scripts/test_clob_l2_replay.py scripts/test_clob_book_cache.py -q",
     "failed": 0,
-    "passed": 390,
+    "passed": 254,
     "status": "PASS"
   },
   "full_suite": {
     "command": "pytest -q",
-    "duration_seconds": 117.72,
     "failed": 0,
-    "passed": 3802,
+    "passed": 3832,
     "skipped": 52,
     "status": "PASS"
   },
+  "merge_causality": {
+    "admission_thresholds_changed": false,
+    "observation_only_events_excluded": [
+      "last_trade_price",
+      "error"
+    ],
+    "same_token_regression": "fail closed",
+    "scope": "per-token depth watermarks for book, price_change, tick_size_change"
+  },
+  "natural_period": {
+    "deadline_anchor": "confirmed start boundary",
+    "max_periods": 1,
+    "single_period_test": "test_run_loop_stops_after_one_successful_natural_period",
+    "test": "test_period_deadline_starts_at_confirmed_session_boundary"
+  },
   "schema": "poly_weather.target_active_l2_verification_v1",
   "snapshot": {
-    "baseline_conditions": 1738,
-    "baseline_tokens": 3476,
-    "ended_markets_excluded": true,
-    "shards": 7,
-    "universe_conditions": 1034,
-    "universe_tokens": 2068
+    "catalog_reserve_conditions": 1254,
+    "conditions": 2453,
+    "shards": 16,
+    "target_active_conditions": 1199,
+    "tokens": 4906
   },
-  "superseded_delta_guard": {
-    "policy": "counted but non-mutating superseded update does not retire the worker",
-    "status": "PASS",
-    "test": "test_l2_worker_watchdog_allows_superseded_updates_without_repair"
-  },
-  "verified_utc": "2026-11-30T00:46:53Z"
+  "verified_utc": "2026-11-30T09:02:00Z"
 }
