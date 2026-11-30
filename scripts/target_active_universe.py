@@ -142,10 +142,15 @@ def write_snapshot_files(
         'universe_conditions': len(universe),
         'universe_tokens': sum(
             bool(row.get('yes')) + bool(row.get('no')) for row in universe),
+        'target_active_conditions': int(
+            snapshot.get('target_active_conditions') or 0),
+        'catalog_reserve_conditions': int(
+            snapshot.get('catalog_reserve_conditions') or 0),
         'baseline_conditions': len(baseline),
         'baseline_tokens': sum(
             bool(row.get('yes')) + bool(row.get('no')) for row in baseline),
         'universe_sha256': snapshot.get('universe_sha256'),
+        'target_active_sha256': snapshot.get('target_active_sha256'),
         'baseline_sha256': snapshot.get('baseline_sha256'),
     }
     _write_json_atomic(out / 'target_active_l2_snapshot.json', result)
@@ -167,11 +172,22 @@ def build_snapshot(
         raise ValueError('snapshot timestamps must be finite')
     if observed < activity_cutoff:
         raise ValueError('catalog observation precedes activity cutoff')
-    universe = build_target_active_markets(
+    target_active = build_target_active_markets(
         events, activity_rows, start_ts=activity_cutoff,
         lookback_seconds=lookback_seconds, seen_ts=observed)
     baseline_map = build_catalog_baseline(events, seen_ts=observed)
     baseline = [baseline_map[key] for key in sorted(baseline_map)]
+    # A listed target-family condition can receive the target's first trade
+    # after T0 before any prior target-history row exists.  Starting from the
+    # complete point-in-time active catalog removes that avoidable scope miss;
+    # the narrower target-active subset remains explicit evidence.
+    universe = [dict(row) for row in baseline]
+    active_conditions = {
+        str(row.get('conditionId') or '').lower() for row in target_active}
+    catalog_reserve = [
+        dict(row) for row in baseline
+        if str(row.get('conditionId') or '').lower() not in active_conditions
+    ]
     selected = sorted({
         str(row.get('eventSlug') or '')
         for row in activity_rows or []
@@ -190,8 +206,14 @@ def build_snapshot(
         'lookback_seconds': float(lookback_seconds),
         'selected_events': selected,
         'universe': universe,
+        'target_active': target_active,
+        'catalog_reserve': catalog_reserve,
         'baseline': baseline,
+        'target_active_conditions': len(target_active),
+        'catalog_reserve_conditions': len(catalog_reserve),
+        'universe_conditions': len(universe),
         'universe_sha256': canonical_sha(universe),
+        'target_active_sha256': canonical_sha(target_active),
         'baseline_sha256': canonical_sha(baseline),
     }
 

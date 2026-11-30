@@ -181,7 +181,7 @@ def test_builder_fails_closed_on_invalid_selected_fee_schedule():
             start_ts=now)
 
 
-def test_snapshot_builder_returns_universe_and_full_catalog_baseline():
+def test_snapshot_builder_covers_full_pit_catalog_and_retains_target_subset():
     import target_active_universe as tau
 
     now = 1_800_000_000
@@ -202,11 +202,18 @@ def test_snapshot_builder_returns_universe_and_full_catalog_baseline():
         now=now, lookback_seconds=86_400)
 
     assert [row['conditionId'] for row in snapshot['universe']] == [
-        '0x' + '11' * 32, '0x' + '22' * 32]
-    assert [row['conditionId'] for row in snapshot['baseline']] == [
         '0x' + '11' * 32, '0x' + '22' * 32, '0x' + '33' * 32]
+    assert [row['conditionId'] for row in snapshot['target_active']] == [
+        '0x' + '11' * 32, '0x' + '22' * 32]
+    assert [row['conditionId'] for row in snapshot['catalog_reserve']] == [
+        '0x' + '33' * 32]
+    assert snapshot['target_active_conditions'] == 2
+    assert snapshot['catalog_reserve_conditions'] == 1
+    assert snapshot['universe_conditions'] == 3
     assert snapshot['selected_events'] == [event]
     assert snapshot['universe_sha256'] == tau.canonical_sha(snapshot['universe'])
+    assert snapshot['target_active_sha256'] == tau.canonical_sha(
+        snapshot['target_active'])
     assert snapshot['baseline_sha256'] == tau.canonical_sha(snapshot['baseline'])
 
 

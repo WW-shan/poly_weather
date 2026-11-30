@@ -1,13 +1,4 @@
 {
-  "autofinish": {
-    "caffeinate_pid": 3977,
-    "monitor_pid": 3975,
-    "pid": 3976,
-    "policy": "wait for natural stop and a covering trade-coverage cycle, stop the collector, run admission; only on PASS run the frozen target-taker protocol exactly once",
-    "script": "data/research/target_behavior_replication_2026-11-04/continuous/target_active_l2_universe_20261129T231603Z/artifacts/complete_after_stop.py",
-    "stage": "waiting_for_stop",
-    "state_path": "data/research/target_behavior_replication_2026-11-04/continuous/target_active_l2_universe_20261129T231603Z/artifacts/deploy_20261130T030256Z/AUTOFINISH_STATE.json"
-  },
   "boundaries": {
     "pnl": "PNL_PENDING",
     "private_lifecycle_queue_fees": "DATA_BLOCKED",
@@ -17,10 +8,10 @@
     "confirmation_sessions_completed": 0,
     "live_orders_signed": 0,
     "orders_submitted": 0,
-    "sessions_deployed": 6,
+    "sessions_deployed": 7,
     "target_taker_runs": 0
   },
-  "current_hypothesis": "H-001",
+  "current_hypothesis": "H-002",
   "cycle": 0,
   "deployment_history": [
     {
@@ -50,11 +41,26 @@
     },
     {
       "expected_stop_utc": "2026-12-01T03:02:56Z",
+      "final_manifest_sha256": "cebb78eed6dc6fe7213b9db02a73db2edd07e626132210390fc53949835ddbf0",
+      "membership_journal_sha256": "0e9583dccc4ef98ded2a05d1d7c514ab8aa337c39557e1d32c65fc7925100ecc",
+      "reason": "upstream market stream closed code=1001 reason=server shutting down at 11958.694s; one gap/reconnect; final ready tokens remained 3306",
       "session_id": "e54e703a1f194b1d964af69d37a2da64",
       "start_utc": "2026-11-30T03:02:56Z",
-      "status": "running"
+      "status": "invalidated"
+    },
+    {
+      "reason": "autostart start boundary had universe_fresh=false; no natural stop",
+      "session_id": "500f540ae13a40aa813ce643952f5f95",
+      "status": "invalidated"
     }
   ],
+  "design": {
+    "logical_gap_rule": "invalidate only when no ready connected lane remains for the logical shard",
+    "plan": "docs/superpowers/plans/2026-11-30-target-active-l2-continuity.md",
+    "spec": "docs/superpowers/specs/2026-11-30-target-active-l2-continuity-design.md",
+    "startup_scope": "full point-in-time active highest/lowest-temperature catalog",
+    "transport": "two independent websocket lanes per logical shard with deterministic deduplicated server-time merge"
+  },
   "goal_id": "01a22988-e4b3-7502-8fde-a5c96fb68299",
   "incumbent": {
     "expected_natural_stop_epoch": 1796094176.553528,
@@ -65,11 +71,11 @@
     "start_epoch": 1796007776.553528,
     "type": "l2_session"
   },
-  "last_checkpoint_utc": "2026-11-30T03:06:08Z",
+  "last_checkpoint_utc": "2026-11-30T06:39:39Z",
   "mission_id": "target_active_l2_universe_20261129T231603Z",
-  "next_action": "Keep this turn alive and monitor session e54e703a1f194b1d964af69d37a2da64 to its natural 24h stop at 2026-12-01T03:02:56Z; never end the turn before stop because host shutdown kills the session. Autofinish is armed for admission and protocol execution.",
+  "next_action": "Implement, verify, commit and deploy PIT full-active-catalog startup plus two independently connected hot-standby lanes per logical shard; then run one natural 24h admission session.",
   "no_progress_cycles": 0,
-  "progress_signature": "Replacement session e54e703a1f194b1d964af69d37a2da64 started 2026-11-30T03:02:56Z after refreshing only the frozen universe mtime (SHA unchanged); startup 2068/2068 ready, 7/7 connections, complete fees, zero gaps/reconnects/errors, startup replay clean.",
+  "progress_signature": "H-002 frozen after independent 1001 evidence and PIT full-catalog design",
   "same_blocker_cycles": 0,
   "schema": "target_research_state_v1",
   "snapshot": {
@@ -81,7 +87,7 @@
     "universe_sha256": "44a55b4fa42a48c8de9fd3c50748f22effae02f7c09f2552b42c0af4549836b1",
     "universe_tokens": 2068
   },
-  "status": "RUNNING_SESSION",
+  "status": "RUNNING_REDUNDANCY_IMPLEMENTATION",
   "verification": {
     "a518_fixed_cache_replay": {
       "reconciled_stale_snapshots": 2,
