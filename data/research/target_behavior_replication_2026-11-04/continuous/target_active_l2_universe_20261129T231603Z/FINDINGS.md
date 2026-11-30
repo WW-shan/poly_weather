@@ -2,9 +2,10 @@
 
 ## Effect status
 
-**Ready to deploy a fresh confirmation session; effect not yet achieved.** The
-point-in-time full active temperature catalog, late-book reconciliation, stale
-startup guard and one-attempt period bound are implemented and verified. The
+**Confirmation session running; effect not yet achieved.** The point-in-time
+full active temperature catalog, late-book reconciliation, stale startup guard
+and one-attempt period bound are implemented and verified. The selected fresh
+session is `848e85cc477c41b6864eb7e493b7e90a` (5,214 tokens, 34 lanes). The
 previous 24-hour attempt `f41743491abd4409bdc8776310764aa0` was invalidated by a
 late full-book merge regression after `2,111.556937` seconds; its automatic
 successor `4b939c1e131b4b06b8dd8fd8514d6eb8` was inadmissible because its
