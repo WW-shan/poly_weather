@@ -12,7 +12,7 @@
     "no_tuning_or_rerun": true,
     "settlement_used": false
   },
-  "frozen_utc": "2026-11-29T23:59:05Z",
+  "frozen_utc": "2026-11-30T00:17:57Z",
   "gates": {
     "causal_depth_reconciliation": 1.0,
     "fee_schedule_coverage": 1.0,
@@ -61,7 +61,8 @@
     "universe_sha256": "44a55b4fa42a48c8de9fd3c50748f22effae02f7c09f2552b42c0af4549836b1"
   },
   "source_hashes_path": "SOURCE_HASHES.json",
-  "source_hashes_sha256": "82c126d406837b9ad1a4fbfa4a9c6edb08ea81f28f7ad954d7f574856bea3ac2",
+  "source_hashes_sha256": "971415674fc3c787599e5e2b59190f040793d5c6f05143c75ebe9f5df2e8f44d",
+  "superseded_delta_policy": "Counted and disclosed; allowed only when a later full book at server timestamp >= the delta proves it already covers the update. Stale mutations and receive-order regressions remain disqualifying.",
   "unchanged_protocol": {
     "book": "latest ready non-synthetic full-depth L2 with applied server and receive timestamps <= decision",
     "diagnostic_delays_seconds": [

@@ -1018,9 +1018,12 @@ def l2_session_integrity_violations(value: dict[str, Any]) -> dict[str, int]:
             violations[key] = count
     cache_stats = value.get('cache_stats')
     if isinstance(cache_stats, dict):
+        # ``superseded_deltas`` are older updates already covered by a later
+        # full book.  They neither mutate state nor leave a causal gap, so they
+        # stay visible in status/replay evidence without retiring the worker.
         for key in (
                 'server_time_regressions', 'large_server_time_regressions',
-                'stale_changes', 'superseded_deltas', 'buffer_drops',
+                'stale_changes', 'buffer_drops',
                 'repair_required_tokens'):
             count = cache_stats.get(key)
             if (isinstance(count, int) and not isinstance(count, bool)

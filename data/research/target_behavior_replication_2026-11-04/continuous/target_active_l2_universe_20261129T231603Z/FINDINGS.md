@@ -27,3 +27,10 @@
 
 Private lifecycle/queue/fee receipts remain `DATA_BLOCKED`; PnL remains
 `PNL_PENDING`; production remains `NO-GO`. No credentials or orders are used.
+
+## Deployment correction
+
+The first deployed session was invalidated because the supervisor misclassified
+non-mutating, later-book-covered `superseded_deltas` as fatal. The fix keeps
+these updates fully counted and visible but no longer restarts the worker; stale
+mutations and receive-order regressions remain disqualifying.

@@ -664,7 +664,6 @@ def test_l2_worker_watchdog_retires_session_after_stream_integrity_failure(tmp_p
             'server_time_regressions': 5,
             'large_server_time_regressions': 2,
             'stale_changes': 5,
-            'superseded_deltas': 1,
         },
     })
 
@@ -681,8 +680,34 @@ def test_l2_worker_watchdog_retires_session_after_stream_integrity_failure(tmp_p
         'server_time_regressions': 5,
         'large_server_time_regressions': 2,
         'stale_changes': 5,
-        'superseded_deltas': 1,
     }
+
+
+def test_l2_worker_watchdog_allows_superseded_updates_without_repair(tmp_path):
+    path = tmp_path / 'l2_status.json'
+    rc.write_json_atomic(path, {
+        'pid': 111,
+        'status': 'running',
+        'updated_at_epoch': 995,
+        'errors': [],
+        'gaps': 0,
+        'reconnects': 0,
+        'cache_stats': {
+            'server_time_regressions': 0,
+            'large_server_time_regressions': 0,
+            'stale_changes': 0,
+            'superseded_deltas': 4,
+            'buffer_drops': 0,
+            'repair_required_tokens': 0,
+        },
+    })
+
+    result = rc.l2_worker_watchdog(
+        path, pid=111, started_at_epoch=900, now=1000,
+        max_age_seconds=180)
+
+    assert result['stale'] is False
+    assert result.get('session_integrity_violations') is None
 
 
 def test_source_snapshot_exposes_l2_status_and_latest_events(tmp_path, monkeypatch):

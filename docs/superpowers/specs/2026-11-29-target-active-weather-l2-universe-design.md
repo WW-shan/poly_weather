@@ -106,6 +106,11 @@ The session is admissible only if:
 - there are zero gaps, reconnects, parse/cache/persistence errors, pending
   drops, invalid transitions, crossed books, server-time regressions and
   post-stop events;
+- `superseded_deltas` remain fully counted and disclosed. A superseded update
+  is admissible only because the cache has proven a later full book at a server
+  timestamp at or after the update already covers it; it is not a mutation,
+  gap, or repair request. Stale changes and receive-order regressions are not
+  admitted;
 - every membership event precedes the first event of its added shard;
 - replay verifies startup and final manifests plus the membership journal;
 - trade coverage covers the exact final membership scope without changing the
