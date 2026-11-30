@@ -1,7 +1,7 @@
 # Post-Session Runbook — unchanged target-taker protocol
 
 **Do not run any step below until the natural L2 stop boundary exists.** The
-frozen rule set is `PREREG_20261130T085600Z.json` with its adjacent `.sha256`.
+frozen rule set is `PREREG_20261130T104500Z.json` with its adjacent `.sha256`.
 The deployment wrapper is `DEPLOY_CONFIRMATION_SESSION.sh`, run under
 `caffeinate -dimsu`. It starts one L2 period (`--max-periods 1`) and public
 support workers for trades and settlement coverage. No authenticated worker is

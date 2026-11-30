@@ -253,6 +253,55 @@ complete, clean session. This bounded preflight is supporting evidence only;
 the admission decision still requires the frozen 86,400-second confirmation
 session.
 
+## Design Amendment 3 — Reconcile Late Full Books Before Failing
+
+Session `f41743491abd4409bdc8776310764aa0` reached
+`4,906/4,906` ready tokens and `32/32` physical lanes, then failed after
+`2,111.556937` seconds when a unique full `book` snapshot arrived after a newer
+delta for the same token. The lane merger rejected the snapshot at its emitted
+depth watermark before `BookCache` could apply the existing stale-snapshot
+reconciliation rule. A full snapshot is not itself a depth mutation until the
+cache decides whether it advances or is stale; routing it through the emitted
+watermark check therefore loses valid evidence and creates a false fatal.
+
+The corrected invariant is:
+
+1. `price_change` and `tick_size_change` remain subject to the emitted
+   per-token depth watermark.
+2. A full `book` snapshot is always passed to `BookCache`; the cache accepts it
+   when it is newer, reconciles it within the existing bounded tolerance, or
+   records it as stale without mutating the book.
+3. No synthetic level is created, no replay threshold is relaxed, and a real
+   same-token delta regression still fails closed.
+
+## Design Amendment 4 — Session Startup and One-Period Bounds
+
+The superseded successor `4b939c1e131b4b06b8dd8fd8514d6eb8` started at
+`2026-11-30T09:48:50Z` with `universe_fresh=false` and
+`universe_age_seconds=4,342.909`. It was auto-created by the old implementation
+because `--max-periods 1` counted only successful periods. Its stop manifest
+was rebuilt later with a fresh mtime and incorrectly appeared fresh; the
+immutable start boundary remains the authority and the session is inadmissible.
+
+The corrected rules are:
+
+1. Before the start boundary is published, a declared universe must be fresh;
+   a stale startup snapshot fails without a session boundary.
+2. `--max-periods N` bounds period attempts, including failed attempts; a
+   one-period deployment never starts an in-process successor.
+3. Session completeness and stop-boundary freshness use the startup manifest,
+   never a reconstructed final manifest, so a later file mtime cannot launder a
+   stale start.
+
+The bounded preflight `b1cb2a02753149abb2b703d086ccd083` on the new
+`2,607`-condition / `5,214`-token snapshot stopped naturally after
+`302.447879` seconds with `5,214/5,214` ready and seen tokens, `34/34`
+physical lanes, complete fees, zero gaps/reconnects/errors/stale/server-time
+regressions, and a replay result of one complete and one clean session. This is
+supporting evidence only; admission still requires the frozen 86,400-second
+confirmation session.
+
+
 ## Deployment Boundary
 
 No session is admitted merely because it starts with two lanes. It must still

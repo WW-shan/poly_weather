@@ -309,3 +309,67 @@ failures and zero emitted server-order regressions.
 
 Commit code, tests, design amendment and measured regression evidence before a
 new bounded preflight or deployment.
+
+### Task 9: Reconcile late full books and harden one-period startup
+
+**Files:**
+- Modify: `scripts/clob_lane_event_merger.py`
+- Modify: `scripts/clob_l2_recorder.py`
+- Modify: `scripts/test_clob_lane_event_merger.py`
+- Modify: `scripts/test_clob_l2_recorder.py`
+- Create: `artifacts/INVALID_SESSIONS_20261130T103900Z.json`
+
+**Evidence:** `f41743491abd4409bdc8776310764aa0` failed after 2,111.56s on a
+late full book rejected before cache reconciliation; `4b939c1e131b4b06b8dd8fd8514d6eb8`
+was an inadmissible auto-successor with `universe_fresh=false` at its immutable
+start boundary.
+
+- [ ] **Step 1: Write failing tests**
+
+Require a late full book to reach `BookCache`; require a stale declared universe
+to fail before any start/stop boundary; require `--max-periods 1` to make exactly
+one attempt even when it fails.
+
+- [ ] **Step 2: Run red**
+
+Observe the three tests fail against the prior implementation.
+
+- [ ] **Step 3: Implement the narrow fix**
+
+Exclude full books from the merger watermark check, reject stale declared starts
+before publishing, count attempts not successes, and use the startup manifest for
+stop freshness/completeness.
+
+- [ ] **Step 4: Run green and full verification**
+
+Run focused L2 suites and then `pytest -q`; require zero failures.
+
+- [ ] **Step 5: Commit and push explicit paths**
+
+Stage only the four code/test files and mission evidence explicitly.
+
+### Task 10: Re-freeze snapshot and preregistration
+
+**Files:**
+- Create: fresh snapshot evidence under `artifacts/snapshot_*_latestpit/`
+- Create: `SOURCE_HASHES_<UTC>.json`, `PREREG_<UTC>.json`, `PREREG_<UTC>.sha256`
+- Modify: mission runbook and state documents
+
+- [ ] **Step 1: Build the PIT snapshot**
+
+Use the complete active catalog and 24h target activity at a new UTC timestamp;
+record counts, hashes, command and build logs.
+
+- [ ] **Step 2: Run a bounded preflight**
+
+Require 100% ready/seen, two physical lanes per shard, complete fees, zero
+gaps/reconnects/errors/stale/server-time regressions, and a zero-anomaly replay.
+
+- [ ] **Step 3: Freeze source hashes and preregistration**
+
+Bind the new snapshot, fixed code commit, preflight evidence, unchanged protocol
+hashes and all existing gates.
+
+- [ ] **Step 4: Commit and push explicitly**
+
+Commit only the named snapshot, evidence, prereg and mission documents.

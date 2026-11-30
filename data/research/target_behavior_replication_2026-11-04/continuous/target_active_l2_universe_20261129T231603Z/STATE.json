@@ -14,8 +14,8 @@
     "sessions_deployed": 8,
     "target_taker_runs": 0
   },
-  "current_hypothesis": "H-002",
-  "cycle": 1,
+  "current_hypothesis": "H-001",
+  "cycle": 2,
   "deployment_history": [
     {
       "reason": "watchdog treated benign superseded_deltas as fatal; no natural stop",
@@ -57,51 +57,59 @@
       "status": "invalidated"
     },
     {
+      "duration_seconds": 2111.556937,
       "expected_stop_utc": "2026-12-01T09:13:12Z",
       "prereg_sha256": "0db35f0c311ffa2eb62b864ed36d0e22bf438c11f0c090437bf942befeeb905a",
-      "reason": "frozen full-catalog PIT confirmation deployment",
+      "reason": "late full book rejected by merger before BookCache reconciliation; no natural stop",
       "session_id": "f41743491abd4409bdc8776310764aa0",
       "start_utc": "2026-11-30T09:13:12Z",
-      "status": "running"
+      "status": "invalidated",
+      "stop_utc": "2026-11-30T09:48:24.456162Z",
+      "tape_sha256": "86d177e5920271f1e3daa564a2a74fa76c8826dc05e360e43cb063df185e78f1"
+    },
+    {
+      "duration_seconds": 1751.079873,
+      "reason": "old max-periods implementation auto-created a successor; immutable start boundary universe_fresh=false age=4342.909s",
+      "session_id": "4b939c1e131b4b06b8dd8fd8514d6eb8",
+      "start_utc": "2026-11-30T09:48:50.609636Z",
+      "status": "invalidated",
+      "stop_utc": "2026-11-30T10:18:01.689509Z",
+      "tape_sha256": "f86598f8cd82d34f55847c44858a195d83746c6849e74510d8d90252c1e2031b"
     }
   ],
   "design": {
     "deployment_wrapper": "DEPLOY_CONFIRMATION_SESSION.sh",
     "logical_gap_rule": "invalidate only when no ready connected lane remains for the logical shard",
-    "merge_causality_scope": "per-token only; last_trade_price and server errors are observation-only",
-    "natural_period": "86400 seconds measured from confirmed start boundary; recorder exits after one completed period",
+    "merge_causality_scope": "per-token depth watermarks for price_change/tick_size_change; full books defer to BookCache stale-snapshot reconciliation",
+    "natural_period": "86400 seconds anchored at confirmed start; --max-periods 1 bounds attempts including failures and starts no successor",
     "plan": "docs/superpowers/plans/2026-11-30-target-active-l2-continuity.md",
     "spec": "docs/superpowers/specs/2026-11-30-target-active-l2-continuity-design.md",
     "startup_scope": "full point-in-time active highest/lowest-temperature catalog",
     "transport": "two independent WebSocket lanes per logical shard with duplicate suppression, bounded reorder, cross-lane server barrier and per-token depth watermarks"
   },
   "frozen_prereg": {
-    "path": "data/research/target_behavior_replication_2026-11-04/continuous/target_active_l2_universe_20261129T231603Z/PREREG_20261130T085600Z.json",
-    "sha256": "0db35f0c311ffa2eb62b864ed36d0e22bf438c11f0c090437bf942befeeb905a",
-    "source_hashes": "data/research/target_behavior_replication_2026-11-04/continuous/target_active_l2_universe_20261129T231603Z/SOURCE_HASHES.json",
-    "source_hashes_sha256": "81b9a322505b7c22fe6652b2aa8087586ae33dafb31b4a753f720600342868bf"
+    "path": "data/research/target_behavior_replication_2026-11-04/continuous/target_active_l2_universe_20261129T231603Z/PREREG_20261130T104500Z.json",
+    "sha256": "99be9433608eb9994e3134644d2fafab0e3dcd780924374a22bdf61aae322e01",
+    "source_hashes": "data/research/target_behavior_replication_2026-11-04/continuous/target_active_l2_universe_20261129T231603Z/SOURCE_HASHES_20261130T104500Z.json",
+    "source_hashes_sha256": "796bd207537193396bbc981e88257237c8b9133f623a4ec229725513eb88288d"
   },
   "goal_id": "01a22988-e4b3-7502-8fde-a5c96fb68299",
-  "incumbent": {
-    "deploy_dir": "data/research/target_behavior_replication_2026-11-04/continuous/target_active_l2_universe_20261129T231603Z/artifacts/deploy_20261130T091300Z",
-    "events_path": "data/tape/l2/events_20261130_f41743491abd4409bdc8776310764aa0.jsonl",
-    "expected_natural_stop_epoch": 1796116392.899225,
-    "expected_natural_stop_utc": "2026-12-01T09:13:12Z",
-    "manifest_sha256": "a3b73732a7eff03650af50bc6a5b54c486d101782eb21996ff7541ed73755712",
-    "physical_connections": 32,
-    "ready_tokens": 4906,
-    "registered_tokens": 4906,
-    "replicas_per_shard": 2,
-    "session_id": "f41743491abd4409bdc8776310764aa0",
-    "shards": 16,
-    "start_epoch": 1796029992.899225,
-    "status": "RUNNING",
-    "type": "l2_session"
-  },
-  "last_checkpoint_utc": "2026-11-30T09:14:00Z",
+  "incumbent": null,
+  "last_checkpoint_utc": "2026-11-30T10:46:00Z",
   "mission_id": "target_active_l2_universe_20261129T231603Z",
-  "next_action": "Keep the deployment process and this turn alive through the natural stop at 2026-12-01T09:13:12Z; then run admission once and the unchanged target-taker protocol exactly once only if admission passes.",
+  "next_action": "Commit and push the frozen snapshot/prereg, deploy one fresh 86,400-second L2 session under caffeinate, then keep this turn alive through its natural stop and run the post-session runbook exactly once.",
   "no_progress_cycles": 0,
+  "pending_deployment": {
+    "preflight_session_id": "b1cb2a02753149abb2b703d086ccd083",
+    "prereg": "PREREG_20261130T104500Z.json",
+    "prereg_sha256": "99be9433608eb9994e3134644d2fafab0e3dcd780924374a22bdf61aae322e01",
+    "shard_count": 17,
+    "snapshot": "snapshot_20261130T103413Z_latestpit",
+    "source_hashes": "SOURCE_HASHES_20261130T104500Z.json",
+    "source_hashes_sha256": "796bd207537193396bbc981e88257237c8b9133f623a4ec229725513eb88288d",
+    "universe_conditions": 2607,
+    "universe_tokens": 5214
+  },
   "preflight_history": [
     {
       "failure_ms": 10,
@@ -142,41 +150,53 @@
       "result": "CLEAN_PREFLIGHT",
       "session_id": "5d95e71e554144fab54185b172b39382",
       "status": "PASS"
+    },
+    {
+      "duration_seconds": 302.447879,
+      "physical_connections": 34,
+      "ready_tokens": 5214,
+      "result": "CLEAN_PREFLIGHT_LATEST_PIT",
+      "session_id": "b1cb2a02753149abb2b703d086ccd083",
+      "status": "PASS"
     }
   ],
-  "progress_signature": "H-002 implementation verified; PIT 4906-token full active catalog; per-token depth watermarks; bounded one-period 24h deployment ready",
+  "progress_signature": "PIT 2607 conditions / 5214 tokens / 17 shards frozen; late-book and stale-start defenses committed at 47d4374; 302.447s clean preflight b1cb2a02; ready to deploy fresh 24h confirmation",
   "same_blocker_cycles": 0,
   "schema": "target_research_state_v1",
   "snapshot": {
-    "baseline_conditions": 2453,
-    "baseline_tokens": 4906,
-    "catalog_reserve_conditions": 1254,
-    "seen_ts": 1796027787.62256,
-    "shard_count_at_320": 16,
-    "snapshot_file_sha256": "11b33b53de8788882e605d7ba346f9f006596566e8c834bca674066dab090ba0",
-    "target_active_conditions": 1199,
-    "universe_conditions": 2453,
-    "universe_file_sha256": "d7cf683fbd1dfb336215435914dd18061874eefdfe14eef40399c257a40aa11c",
-    "universe_sha256": "f9245db85398db23ba82e5c3bd2b98173e650698356286eb4492c8635c6a585a",
-    "universe_tokens": 4906
+    "baseline_conditions": 2607,
+    "baseline_tokens": 5214,
+    "catalog_reserve_conditions": 1375,
+    "seen_ts": 1796034875.6060338,
+    "shard_count_at_320": 17,
+    "snapshot_file_sha256": "e40de02c071793687fa6c8f31302f9ff53365adde92bed2723fcbd9de17def63",
+    "target_active_conditions": 1232,
+    "universe_conditions": 2607,
+    "universe_file_sha256": "cdc6f27ea12e92f67458b3a3a9e73a84163cb396a2e821d4fab895a0bf683ae0",
+    "universe_sha256": "84057bd75b8f0bf0870811968edbb4b8060cce103a080dc3cca85a8723eca18e",
+    "universe_tokens": 5214
   },
-  "status": "RUNNING_CONFIRMATION_SESSION",
+  "status": "READY_TO_DEPLOY",
   "verification": {
     "clean_preflight": {
-      "evidence_sha256": "0b4457ac4545cdc22179b1e09465d6f317a74e14965eb12f304552f8d79aa9ef",
+      "duration_seconds": 302.447879,
+      "errors": 0,
+      "evidence_sha256": "b0c68645efe5092477c610383861972d398140d7d8dbd47dc27bae87850e04ec",
       "gaps": 0,
-      "physical_connections": 32,
-      "ready_tokens": 4906,
+      "physical_connections": 34,
+      "ready_tokens": 5214,
       "reconnects": 0,
-      "registered_tokens": 4906,
+      "registered_tokens": 5214,
       "replay_clean_sessions": 1,
       "replay_complete_sessions": 1,
+      "replicas_per_shard": 2,
+      "seen_tokens": 5214,
       "server_time_regressions": 0,
-      "session_id": "5d95e71e554144fab54185b172b39382",
+      "session_id": "b1cb2a02753149abb2b703d086ccd083",
       "stale_changes": 0,
-      "status": "PASS"
+      "status": "PASS_SUPPORTING_ONLY"
     },
-    "commit": "254d2b3fa9d50f64f3e9e02cdaa3fd30eb8f1ff2",
+    "commit": "47d4374b99b83e6cdd8233606ab47debc9d72c46",
     "compileall": {
       "status": "PASS"
     },
@@ -184,25 +204,32 @@
       "status": "PASS"
     },
     "focused": {
-      "command": "pytest L2 merger/stream/recorder/replay/book-cache suites -q",
+      "command": "pytest L2 merger/stream/recorder/replay/book-cache/research-collector/target-active/finalize suites -q",
       "failed": 0,
-      "passed": 254,
+      "passed": 367,
       "status": "PASS"
     },
     "full_suite": {
       "command": "pytest -q",
       "failed": 0,
-      "passed": 3832,
+      "passed": 3835,
       "skipped": 52,
+      "status": "PASS"
+    },
+    "recorder_merger_after_final_cleanup": {
+      "failed": 0,
+      "passed": 91,
       "status": "PASS"
     },
     "root_cause_fixes": [
       "global shard watermark rejected unrelated token frames",
       "last_trade_price incorrectly advanced depth watermarks",
-      "period deadline started before session confirmation",
-      "recorder restarted a second period after natural completion"
+      "late full book was rejected before BookCache reconciliation",
+      "stale startup universe could publish a start boundary",
+      "max-periods counted successes and could auto-create an inadmissible successor",
+      "period deadline started before session confirmation"
     ],
     "schema": "poly_weather.target_active_l2_verification_v1",
-    "verified_utc": "2026-11-30T09:02:00Z"
+    "verified_utc": "2026-11-30T10:46:00Z"
   }
 }

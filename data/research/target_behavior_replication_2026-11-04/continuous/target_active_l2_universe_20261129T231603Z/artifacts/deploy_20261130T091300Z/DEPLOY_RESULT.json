@@ -1,0 +1,17 @@
+{
+  "boundaries": {
+    "pnl": "PNL_PENDING",
+    "private_lifecycle_queue_fees": "DATA_BLOCKED",
+    "production": "NO-GO"
+  },
+  "credentials_read": false,
+  "deploy_finished_epoch": 1796033905,
+  "deploy_finished_utc": "2026-11-30T10:18:25Z",
+  "deploy_started_epoch": 1796029963,
+  "deploy_started_utc": "2026-11-30T09:12:43Z",
+  "git_head": "21c3a4d9dd399d3459e01234a8b7a8cdad7cac0e",
+  "l2_exit_code": 0,
+  "orders_signed": false,
+  "orders_submitted": false,
+  "schema": "poly_weather.target_active_l2_deployment_result_v1"
+}

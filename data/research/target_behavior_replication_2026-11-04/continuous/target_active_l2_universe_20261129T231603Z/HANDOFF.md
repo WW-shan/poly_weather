@@ -1,26 +1,25 @@
-# Handoff — confirmation session running
+# Handoff — ready to deploy fresh confirmation session
 
 - Mission: `target_active_l2_universe_20261129T231603Z`
 - Goal: `01a22988-e4b3-7502-8fde-a5c96fb68299`
-- Status: `RUNNING_CONFIRMATION_SESSION`
-- Session: `f41743491abd4409bdc8776310764aa0`
-- Start: `2026-11-30T09:13:12Z`
-- Expected natural stop: `2026-12-01T09:13:12Z`
-- Prereg: `PREREG_20261130T085600Z.json`
+- Status: `READY_TO_DEPLOY`
+- Code commit: `47d4374b99b83e6cdd8233606ab47debc9d72c46`
+- Prereg: `PREREG_20261130T104500Z.json`
 - Prereg SHA-256:
-  `0db35f0c311ffa2eb62b864ed36d0e22bf438c11f0c090437bf942befeeb905a`
-- Manifest: `a3b73732a7eff03650af50bc6a5b54c486d101782eb21996ff7541ed73755712`
-- Start evidence: `artifacts/deploy_20261130T091300Z/STARTUP_CHECKPOINT.json`
-- Events: `data/tape/l2/events_20261130_f41743491abd4409bdc8776310764aa0.jsonl`
+  `99be9433608eb9994e3134644d2fafab0e3dcd780924374a22bdf61aae322e01`
+- Source hashes: `SOURCE_HASHES_20261130T104500Z.json`
+- Snapshot: `snapshot_20261130T103413Z_latestpit`
+  - 2,607 conditions / 5,214 tokens / 17 shards
+  - universe file SHA-256
+    `cdc6f27ea12e92f67458b3a3a9e73a84163cb396a2e821d4fab895a0bf683ae0`
+  - snapshot file SHA-256
+    `e40de02c071793687fa6c8f31302f9ff53365adde92bed2723fcbd9de17def63`
+- Clean preflight: `b1cb2a02753149abb2b703d086ccd083`
+  - 302.447879s; 5,214/5,214 ready and seen; 34/34 lanes; zero gaps/errors
+- Invalid attempts preserved: `f41743491abd4409bdc8776310764aa0`,
+  `4b939c1e131b4b06b8dd8fd8514d6eb8` — zero admission credit.
 
-Startup gates: 4,906/4,906 tokens ready and seen; 32/32 physical
-connections; two replicas per logical shard; fresh snapshot; complete fees;
-zero gaps, reconnects, lane reconnects or errors.
-
-The deployment supervisor holds public `recorder.py` and `sweeper.py` support
-workers and one L2 recorder under `caffeinate`. The L2 recorder is launched with
-`--period-seconds 86400` and `--max-periods 1`, so it cannot start a successor.
-
-**Do not end this turn before the natural stop.** At stop, run
-`POST_SESSION_RUNBOOK.md` exactly once. Keep PnL `PNL_PENDING`, private
-lifecycle/queue/fees `DATA_BLOCKED`, and production `NO-GO`.
+No recorder or support worker is active. The next action is one fresh
+deployment under `caffeinate`; keep the turn alive through at least 86,400
+seconds. At stop, run `POST_SESSION_RUNBOOK.md` exactly once. Keep PnL
+`PNL_PENDING`, private lifecycle/queue/fees `DATA_BLOCKED`, production `NO-GO`.

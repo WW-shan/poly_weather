@@ -1,0 +1,130 @@
+{
+  "admission_credit": 0,
+  "boundaries": {
+    "pnl": "PNL_PENDING",
+    "private_lifecycle_queue_fees": "DATA_BLOCKED",
+    "production": "NO-GO"
+  },
+  "generated_utc": "2026-11-30T10:39:00Z",
+  "notes": [
+    "Neither session is counted as confirmation evidence.",
+    "The 4b939 final manifest was rebuilt at stop with a fresh mtime; only its immutable start boundary establishes the stale start.",
+    "The 4b939 clean/complete flags are retained as observed but do not cure the point-in-time startup failure."
+  ],
+  "schema": "poly_weather.target_active_l2_invalid_sessions_v1",
+  "sessions": [
+    {
+      "disposition": "INVALIDATED_NOT_NATURAL_STOP",
+      "duration_seconds": 2111.556937,
+      "final_manifest_current": {
+        "created_at_utc": "2026-11-30T09:48:23Z",
+        "shard_count": 16,
+        "token_count": 4906,
+        "universe_age_seconds": 0.0,
+        "universe_fresh": true
+      },
+      "final_manifest_current_sha256": "2e5dd129590f2a6e5062bd5ed2301f2d4deecc550653add8246a336a2e5c96d1",
+      "reason": "unique late full book rejected by the lane merger before BookCache reconciliation",
+      "session_id": "f41743491abd4409bdc8776310764aa0",
+      "start_boundary": {
+        "boundary": "start",
+        "manifest_sha256": "a3b73732a7eff03650af50bc6a5b54c486d101782eb21996ff7541ed73755712",
+        "received_ts": 1796029992.899225,
+        "registered_tokens": 4906,
+        "shard_count": 16,
+        "universe_age_seconds": 2205.197,
+        "universe_fresh": true,
+        "written_ts": 1796029992.899227
+      },
+      "start_utc": "2026-11-30T09:13:12.899225Z",
+      "stop_boundary": {
+        "boundary": "stop",
+        "fee_schedule_status": "complete",
+        "final_manifest_path": "session_manifests/f41743491abd4409bdc8776310764aa0.json",
+        "final_manifest_sha256": "2e5dd129590f2a6e5062bd5ed2301f2d4deecc550653add8246a336a2e5c96d1",
+        "manifest_path": "session_manifests/f41743491abd4409bdc8776310764aa0.json",
+        "manifest_sha256": "a3b73732a7eff03650af50bc6a5b54c486d101782eb21996ff7541ed73755712",
+        "missing_fee_schedule_tokens": 0,
+        "ready_tokens": 4906,
+        "received_ts": 1796032104.456162,
+        "registered_tokens": 4906,
+        "session_clean": false,
+        "session_complete": false,
+        "shard_count": null,
+        "universe_age_seconds": 0.0,
+        "universe_fresh": true,
+        "written_ts": 1796032104.456167
+      },
+      "stop_utc": "2026-11-30T09:48:24.456162Z",
+      "tape": {
+        "bytes": 2251934794,
+        "path": "data/tape/l2/events_20261130_f41743491abd4409bdc8776310764aa0.jsonl",
+        "sha256": "86d177e5920271f1e3daa564a2a74fa76c8826dc05e360e43cb063df185e78f1"
+      },
+      "terminal_errors": [
+        {
+          "error": "unique lane event is older than the emitted token watermark: server_ts=1796032089451 watermark=1796032094901 token=32763023304243683022252861401113813849700255314847354974707847069564233080895 event_type=book lanes=[0]",
+          "kind": "merge",
+          "shard": 0,
+          "ts": 1796032100.7161431
+        },
+        {
+          "error": "unique lane event is older than the emitted token watermark: server_ts=1796032089451 watermark=1796032094901 token=32763023304243683022252861401113813849700255314847354974707847069564233080895 event_type=book lanes=[0]",
+          "kind": "merge",
+          "shard": 0,
+          "ts": 1796032103.972252
+        }
+      ]
+    },
+    {
+      "disposition": "SUPERSEDED_INADMISSIBLE_START",
+      "duration_seconds": 1751.079873,
+      "final_manifest_current": {
+        "created_at_utc": "2026-11-30T10:18:01Z",
+        "shard_count": 19,
+        "token_count": 5170,
+        "universe_age_seconds": 0.0,
+        "universe_fresh": true
+      },
+      "final_manifest_current_sha256": "c6f20468278050f20bbed8a31402e776256a93aa5fe4fd8832dd6bc3e6300770",
+      "reason": "automatically created by the old max-periods implementation; startup universe_fresh=false (age 4342.909s)",
+      "session_id": "4b939c1e131b4b06b8dd8fd8514d6eb8",
+      "start_boundary": {
+        "boundary": "start",
+        "manifest_sha256": "ada25aa029fe41856f19f128c90af1e5926a55d2876e7332cef87dba5e4619dd",
+        "received_ts": 1796032130.609636,
+        "registered_tokens": 4906,
+        "shard_count": 16,
+        "universe_age_seconds": 4342.909,
+        "universe_fresh": false,
+        "written_ts": 1796032130.609637
+      },
+      "start_utc": "2026-11-30T09:48:50.609636Z",
+      "stop_boundary": {
+        "boundary": "stop",
+        "fee_schedule_status": "complete",
+        "final_manifest_path": "session_manifests/4b939c1e131b4b06b8dd8fd8514d6eb8.json",
+        "final_manifest_sha256": "c6f20468278050f20bbed8a31402e776256a93aa5fe4fd8832dd6bc3e6300770",
+        "manifest_path": "session_manifests/4b939c1e131b4b06b8dd8fd8514d6eb8.json",
+        "manifest_sha256": "ada25aa029fe41856f19f128c90af1e5926a55d2876e7332cef87dba5e4619dd",
+        "missing_fee_schedule_tokens": 0,
+        "ready_tokens": 5170,
+        "received_ts": 1796033881.6895092,
+        "registered_tokens": 5170,
+        "session_clean": true,
+        "session_complete": true,
+        "shard_count": null,
+        "universe_age_seconds": 0.0,
+        "universe_fresh": true,
+        "written_ts": 1796033881.689514
+      },
+      "stop_utc": "2026-11-30T10:18:01.689509Z",
+      "tape": {
+        "bytes": 2118211198,
+        "path": "data/tape/l2/events_20261130_4b939c1e131b4b06b8dd8fd8514d6eb8.jsonl",
+        "sha256": "f86598f8cd82d34f55847c44858a195d83746c6849e74510d8d90252c1e2031b"
+      },
+      "terminal_errors": []
+    }
+  ]
+}

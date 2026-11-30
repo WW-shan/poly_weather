@@ -6,24 +6,26 @@
   },
   "clean_preflight": {
     "admission": "NOT_ELIGIBLE_SHORT_PREFLIGHT",
+    "duration_seconds": 302.447879,
     "errors": 0,
+    "evidence_sha256": "b0c68645efe5092477c610383861972d398140d7d8dbd47dc27bae87850e04ec",
     "gaps": 0,
     "lane_reconnects": 0,
     "large_server_time_regressions": 0,
-    "physical_connections": 32,
-    "ready_tokens": 4906,
+    "physical_connections": 34,
+    "ready_tokens": 5214,
     "reconnects": 0,
-    "registered_tokens": 4906,
+    "registered_tokens": 5214,
     "replay_clean_sessions": 1,
     "replay_complete_sessions": 1,
     "replicas_per_shard": 2,
-    "seen_tokens": 4906,
+    "seen_tokens": 5214,
     "server_time_regressions": 0,
-    "session_id": "5d95e71e554144fab54185b172b39382",
+    "session_id": "b1cb2a02753149abb2b703d086ccd083",
     "stale_changes": 0,
     "status": "PASS_SUPPORTING_ONLY"
   },
-  "commit": "254d2b3fa9d50f64f3e9e02cdaa3fd30eb8f1ff2",
+  "commit": "47d4374b99b83e6cdd8233606ab47debc9d72c46",
   "compileall": {
     "status": "PASS"
   },
@@ -31,40 +33,56 @@
     "status": "PASS"
   },
   "focused": {
-    "command": "pytest scripts/test_clob_l2_recorder.py scripts/test_clob_lane_event_merger.py scripts/test_clob_market_cache_stream.py scripts/test_clob_l2_replay.py scripts/test_clob_book_cache.py -q",
+    "command": "pytest scripts/test_clob_book_cache.py scripts/test_clob_l2_recorder.py scripts/test_clob_l2_replay.py scripts/test_clob_lane_event_merger.py scripts/test_clob_market_cache_stream.py scripts/test_research_collector.py scripts/test_target_active_discovery.py scripts/test_target_active_universe.py scripts/test_finalize_target_active_session.py scripts/test_build_l2_depth_tape.py -q",
     "failed": 0,
-    "passed": 254,
+    "passed": 367,
     "status": "PASS"
   },
   "full_suite": {
     "command": "pytest -q",
     "failed": 0,
-    "passed": 3832,
+    "passed": 3835,
     "skipped": 52,
     "status": "PASS"
   },
+  "invalid_sessions": {
+    "4b939c1e131b4b06b8dd8fd8514d6eb8": "INVALIDATED_STALE_START",
+    "admission_credit": 0,
+    "f41743491abd4409bdc8776310764aa0": "INVALIDATED_LATE_BOOK"
+  },
+  "lifecycle_bounds": {
+    "max_periods_counts": "attempts including failures",
+    "stale_start_publishes_boundary": false,
+    "stop_freshness_source": "startup manifest"
+  },
   "merge_causality": {
     "admission_thresholds_changed": false,
-    "observation_only_events_excluded": [
+    "depth_watermark_events": [
+      "price_change",
+      "tick_size_change"
+    ],
+    "full_books": "passed to BookCache stale-snapshot reconciliation",
+    "observation_only_events": [
       "last_trade_price",
       "error"
     ],
-    "same_token_regression": "fail closed",
-    "scope": "per-token depth watermarks for book, price_change, tick_size_change"
+    "same_token_regression": "fail closed"
   },
-  "natural_period": {
-    "deadline_anchor": "confirmed start boundary",
-    "max_periods": 1,
-    "single_period_test": "test_run_loop_stops_after_one_successful_natural_period",
-    "test": "test_period_deadline_starts_at_confirmed_session_boundary"
+  "recorder_merger_after_final_cleanup": {
+    "failed": 0,
+    "passed": 91,
+    "status": "PASS"
   },
   "schema": "poly_weather.target_active_l2_verification_v1",
   "snapshot": {
-    "catalog_reserve_conditions": 1254,
-    "conditions": 2453,
-    "shards": 16,
-    "target_active_conditions": 1199,
-    "tokens": 4906
+    "catalog_reserve_conditions": 1375,
+    "conditions": 2607,
+    "seen_ts": 1796034875.6060338,
+    "shards": 17,
+    "snapshot_file_sha256": "e40de02c071793687fa6c8f31302f9ff53365adde92bed2723fcbd9de17def63",
+    "target_active_conditions": 1232,
+    "tokens": 5214,
+    "universe_file_sha256": "cdc6f27ea12e92f67458b3a3a9e73a84163cb396a2e821d4fab895a0bf683ae0"
   },
-  "verified_utc": "2026-11-30T09:02:00Z"
+  "verified_utc": "2026-11-30T10:46:00Z"
 }
