@@ -34,6 +34,17 @@ def _book(ts, asset='a', *, bid='.4', ask='.5'):
     }
 
 
+def _last_trade(ts, asset='a', price='.4'):
+    return {
+        'event_type': 'last_trade_price',
+        'market': '0x' + 'ab' * 32,
+        'asset_id': asset,
+        'timestamp': str(ts),
+        'price': price,
+        'size': '5',
+    }
+
+
 def test_duplicate_server_frame_from_second_lane_is_persisted_once():
     from clob_lane_event_merger import LaneEventMerger
 
@@ -114,86 +125,6 @@ def test_active_lane_server_barrier_holds_a_faster_lane_until_the_peer_catches_u
     rows = merger.drain(0)
     assert [int(row['item']['timestamp']) for row in rows] == [
         1_700_000_002_172]
-
-
-def test_server_regression_frontier_holds_later_timestamp_until_peer_arrives():
-    from clob_lane_event_merger import LaneEventMerger
-
-    clock = {'now': 100.0}
-    merger = LaneEventMerger(
-        clock=lambda: clock['now'], reorder_seconds=1,
-        enforce_server_order=True, max_server_regression_ms=1_000)
-    merger.set_active_lanes(0, {0, 1})
-    base = 1_700_000_010_000
-
-    merger.submit(
-        0, _price_change(base + 2_000, size='8'), lane_id=0,
-        received_ts=100.0)
-    merger.submit(
-        0, _price_change(base + 2_000, size='9'), lane_id=1,
-        received_ts=100.1)
-    clock['now'] = 101.1
-
-    # A 1,000 ms publication lag keeps the newer timestamp provisional.  The
-    # public feed may still deliver a same-lane frame with a slightly older
-    # server timestamp in causal receive order.
-    assert merger.drain(0) == []
-
-    merger.submit(
-        0, _price_change(base + 1_990, size='7'), lane_id=0,
-        received_ts=101.2)
-    merger.submit(
-        0, _price_change(base + 3_010, size='10'), lane_id=0,
-        received_ts=101.3)
-    merger.submit(
-        0, _price_change(base + 3_005, size='11'), lane_id=1,
-        received_ts=101.4)
-    clock['now'] = 102.5
-
-    rows = merger.drain(0)
-    assert [int(row['item']['timestamp']) for row in rows] == [
-        base + 1_990, base + 2_000, base + 2_000]
-
-
-def test_server_regression_beyond_bound_still_fails_closed():
-    from clob_lane_event_merger import LaneEventMerger, LateLaneEventError
-
-    clock = {'now': 100.0}
-    merger = LaneEventMerger(
-        clock=lambda: clock['now'], reorder_seconds=1,
-        enforce_server_order=True, max_server_regression_ms=1_000)
-    merger.set_active_lanes(0, {0, 1})
-    base = 1_700_000_020_000
-
-    for lane in (0, 1):
-        merger.submit(
-            0, _price_change(base + 1_000, size=f'1{lane}'), lane_id=lane,
-            received_ts=100.0)
-    clock['now'] = 101.1
-    assert merger.drain(0) == []
-
-    for lane in (0, 1):
-        merger.submit(
-            0, _price_change(base + 2_000, size=f'2{lane}'), lane_id=lane,
-            received_ts=100.1)
-    clock['now'] = 102.2
-    assert [int(row['item']['timestamp']) for row in merger.drain(0)] == [
-        base + 1_000, base + 1_000]
-
-    for lane in (0, 1):
-        merger.submit(
-            0, _price_change(base + 3_000, size=f'3{lane}'), lane_id=lane,
-            received_ts=100.2)
-    clock['now'] = 103.3
-    assert [int(row['item']['timestamp']) for row in merger.drain(0)] == [
-        base + 2_000, base + 2_000]
-
-    merger.submit(
-        0, _price_change(base + 499, size='12'), lane_id=0,
-        received_ts=100.3)
-    clock['now'] = 104.4
-    with pytest.raises(LateLaneEventError, match='watermark'):
-        merger.drain(0)
 
 
 def test_book_precedes_delta_at_equal_server_timestamp():
@@ -283,6 +214,52 @@ def test_unique_frame_older_than_emitted_watermark_fails_closed():
     assert 'watermark=1700000002000' in message
     assert 'event_type=price_change' in message
     assert 'lanes=[1]' in message
+
+
+def test_older_unique_frame_for_unrelated_token_is_not_a_global_watermark_violation():
+    from clob_lane_event_merger import LaneEventMerger
+
+    clock = {'now': 100.0}
+    merger = LaneEventMerger(clock=lambda: clock['now'], reorder_seconds=1)
+    merger.submit(0, _price_change(1_700_000_002_000, asset='a'),
+                  lane_id=0, received_ts=100.0)
+    clock['now'] = 101.0
+    assert [row['item']['price_changes'][0]['asset_id']
+            for row in merger.drain(0)] == ['a']
+
+    # Server timestamps are not a total order across unrelated token books.
+    # Only a regression for the same token can threaten that token's causal
+    # L2 state.
+    merger.submit(0, _price_change(1_700_000_001_500, asset='b'),
+                  lane_id=1, received_ts=101.0)
+    clock['now'] = 102.0
+    rows = merger.drain(0)
+    assert [row['item']['price_changes'][0]['asset_id'] for row in rows] == [
+        'b']
+
+
+def test_last_trade_price_does_not_advance_book_token_watermark():
+    from clob_lane_event_merger import LaneEventMerger
+
+    clock = {'now': 100.0}
+    merger = LaneEventMerger(clock=lambda: clock['now'], reorder_seconds=1)
+    merger.submit(0, _book(1_700_000_001_000), lane_id=0, received_ts=100.0)
+    clock['now'] = 101.0
+    assert len(merger.drain(0)) == 1
+
+    merger.submit(0, _last_trade(1_700_000_002_000), lane_id=0,
+                  received_ts=101.0)
+    clock['now'] = 102.0
+    assert [row['item']['event_type'] for row in merger.drain(0)] == [
+        'last_trade_price']
+
+    # Trade prints are execution observations, not depth mutations.  A later
+    # trade timestamp must not make a still-causal book delta look late.
+    merger.submit(0, _price_change(1_700_000_001_500), lane_id=0,
+                  received_ts=102.0)
+    clock['now'] = 103.0
+    assert [row['item']['event_type'] for row in merger.drain(0)] == [
+        'price_change']
 
 
 def test_discard_drops_pending_frames_without_marking_them_seen():

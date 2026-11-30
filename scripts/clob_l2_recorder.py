@@ -1417,8 +1417,7 @@ async def run_period(
                     stream, 'replicas_per_shard', int(replicas_per_shard)),
                 'replica_reorder_ms': getattr(
                     stream, 'replica_reorder_ms', float(replica_reorder_ms)),
-                'merge_server_regression_ms': stream_health.get(
-                    'merge_server_regression_ms'),
+                'merge_order_scope': stream_health.get('merge_order_scope'),
             },
             'physical_connections': stream_health.get(
                 'physical_connections', stream_health.get('connections')),

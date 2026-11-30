@@ -1,0 +1,32 @@
+{
+  "clean_sessions": 1,
+  "complete_sessions": 1,
+  "environment_boundaries": {
+    "pnl": "PNL_PENDING",
+    "private_lifecycle_queue_fees": "DATA_BLOCKED",
+    "production": "NO-GO"
+  },
+  "errors": 0,
+  "final_manifest_verified": true,
+  "final_shard_count": 16,
+  "gaps": 0,
+  "large_server_time_regression_count": 0,
+  "manifest_verified": true,
+  "membership_journal_verified": true,
+  "physical_connections": 32,
+  "purpose": "bounded regression-correctness preflight only; not admission evidence",
+  "ready_tokens": 4906,
+  "reconnects": 0,
+  "registered_tokens": 4906,
+  "replay_anomaly_count": 0,
+  "replay_gap_count": 0,
+  "replicas_per_shard": 2,
+  "schema": "poly_weather.target_active_l2_clean_preflight_v1",
+  "seen_tokens": 4906,
+  "server_time_regression_count": 0,
+  "session_clean": true,
+  "session_complete": true,
+  "session_id": "5d95e71e554144fab54185b172b39382",
+  "stale_changes": 0,
+  "universe_fresh": true
+}

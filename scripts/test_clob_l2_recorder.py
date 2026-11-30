@@ -653,7 +653,7 @@ def test_run_period_writes_explicit_start_and_stop_boundaries(tmp_path, monkeypa
         'max_concurrent_connects': None,
         'replicas_per_shard': 1,
         'replica_reorder_ms': 5000.0,
-        'merge_server_regression_ms': None,
+        'merge_order_scope': None,
     }
     assert status['shard_health'] == []
 
@@ -3239,7 +3239,7 @@ def test_run_period_publishes_recovered_transport_evidence(
                 'replica_duplicates': 4,
                 'replica_bootstrap_superseded': 1,
                 'replica_reorder_pending': 0,
-                'merge_server_regression_ms': 1000,
+                'merge_order_scope': 'per_token_server_time',
                 'continuity_events': [{
                     'event': 'physical_lane_lost', 'shard': 0, 'lane': 0,
                     'generation': 1, 'covered': True,
@@ -3274,7 +3274,8 @@ def test_run_period_publishes_recovered_transport_evidence(
     status = json.loads((tmp_path / 'status.json').read_text())
     assert status['replicas_per_shard'] == 2
     assert status['physical_disconnects'] == 1
-    assert status['stream_config']['merge_server_regression_ms'] == 1000
+    assert status['stream_config']['merge_order_scope'] == (
+        'per_token_server_time')
     assert status['recovered_transport_losses'] == 1
     assert status['uncovered_transport_losses'] == 0
     assert status['redundancy_ready'] is True

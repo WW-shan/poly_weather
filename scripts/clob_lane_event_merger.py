@@ -170,7 +170,6 @@ class LaneEventMerger:
             max_pending: int = 100_000,
             max_seen: int = 1_000_000,
             enforce_server_order: bool = True,
-            max_server_regression_ms: int = 0,
     ) -> None:
         if not callable(clock):
             raise TypeError('clock must be callable')
@@ -180,20 +179,17 @@ class LaneEventMerger:
             raise ValueError('seen_ttl_seconds must be finite and non-negative')
         if int(max_pending) <= 0 or int(max_seen) <= 0:
             raise ValueError('max_pending and max_seen must be positive')
-        if int(max_server_regression_ms) < 0:
-            raise ValueError('max_server_regression_ms must be non-negative')
         self.clock = clock
         self.reorder_seconds = float(reorder_seconds)
         self.seen_ttl_seconds = float(seen_ttl_seconds)
         self.max_pending = int(max_pending)
         self.max_seen = int(max_seen)
         self.enforce_server_order = bool(enforce_server_order)
-        self.max_server_regression_ms = int(max_server_regression_ms)
         self._pending: dict[int, list[dict[str, Any]]] = defaultdict(list)
         self._pending_keys: dict[int, set[str]] = defaultdict(set)
         self._pending_total = 0
         self._seen: OrderedDict[str, float] = OrderedDict()
-        self._watermarks: dict[int, int] = {}
+        self._token_watermarks: dict[int, dict[str, int]] = defaultdict(dict)
         self._active_lanes: dict[int, set[int]] = {}
         self._lane_latest_ts: dict[int, dict[int, int]] = {}
         self.duplicates = 0
@@ -213,6 +209,26 @@ class LaneEventMerger:
             if now - seen_at <= self.seen_ttl_seconds:
                 break
             self._seen.popitem(last=False)
+
+    @staticmethod
+    def _event_tokens(item: dict[str, Any]) -> tuple[str, ...]:
+        """Return the token books whose causal state this frame can mutate."""
+        event_type = str(item.get('event_type') or '').strip().lower()
+        if event_type not in {'book', 'price_change', 'tick_size_change'}:
+            # Trade prints and server errors are observations, not depth
+            # mutations.  Their timestamps must never block a book update.
+            return ()
+        if event_type == 'price_change':
+            rows = item.get('price_changes')
+            if isinstance(rows, list):
+                return tuple(sorted({
+                    str(row.get('asset_id'))
+                    for row in rows
+                    if isinstance(row, dict) and row.get('asset_id')
+                }))
+            return ()
+        token = item.get('asset_id', item.get('token_id'))
+        return (str(token),) if token else ()
 
     def submit(
             self,
@@ -249,6 +265,7 @@ class LaneEventMerger:
             'first_received_ts': received,
             'lane_id': lane_id,
             'lanes': [lane_id],
+            'tokens': self._event_tokens(item),
         })
         self._pending_keys[shard].add(fingerprint)
         self._pending_total += 1
@@ -273,26 +290,30 @@ class LaneEventMerger:
                     return []
                 server_barrier = min(
                     int(lane_latest[lane]) for lane in active_lanes)
-                server_frontier = (
-                    server_barrier - self.max_server_regression_ms)
                 eligible = [
                     row for row in eligible
-                    if int(row['timestamp_ms']) <= server_frontier]
+                    if int(row['timestamp_ms']) <= server_barrier]
         if not eligible:
             return []
-        watermark = self._watermarks.get(shard)
-        if watermark is not None and self.enforce_server_order:
-            late = [
-                row for row in eligible
-                if int(row['timestamp_ms']) < int(watermark)
-            ]
+        token_watermarks = self._token_watermarks[shard]
+        if self.enforce_server_order:
+            late = []
+            for row in eligible:
+                for token in row['tokens']:
+                    watermark = token_watermarks.get(token)
+                    if (watermark is not None
+                            and int(row['timestamp_ms']) < int(watermark)):
+                        late.append((row, token, int(watermark)))
+                        break
             if late:
-                earliest = min(
-                    late, key=lambda row: int(row['timestamp_ms']))
+                earliest, token, watermark = min(
+                    late,
+                    key=lambda value: (
+                        int(value[0]['timestamp_ms']), value[1]))
                 raise LateLaneEventError(
-                    'unique lane event is older than the emitted shard '
+                    'unique lane event is older than the emitted token '
                     f"watermark: server_ts={earliest['timestamp_ms']} "
-                    f"watermark={watermark} "
+                    f"watermark={watermark} token={token} "
                     'event_type='
                     f"{str(earliest['item'].get('event_type') or '')} "
                     f"lanes={list(earliest.get('lanes') or [])}")
@@ -308,11 +329,13 @@ class LaneEventMerger:
             self._seen.move_to_end(row['fingerprint'])
             while len(self._seen) > self.max_seen:
                 self._seen.popitem(last=False)
+            if self.enforce_server_order:
+                for token in row['tokens']:
+                    token_watermarks[token] = max(
+                        int(token_watermarks.get(token, 0)),
+                        int(row['timestamp_ms']))
         self._pending_total -= len(eligible)
         self.emitted += len(eligible)
-        maximum = max(int(row['timestamp_ms']) for row in eligible)
-        self._watermarks[shard] = max(
-            maximum, int(watermark) if watermark is not None else maximum)
         return [
             {
                 'item': row['item'],

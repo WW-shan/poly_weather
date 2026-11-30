@@ -168,7 +168,17 @@ TDD must prove:
 - existing single-replica callers retain legacy behavior;
 - admission surfaces physical recovery evidence without relaxing clean gates.
 
-## Design Amendment 1 — Bounded Same-Lane Server Regression
+## Design Amendment 1 — Bounded Same-Lane Server Regression (Superseded)
+
+**Status:** rejected by preflight `preflight_regressionfix_20261130T082400Z`.
+The hypothesis treated the shard watermark as causally meaningful across all
+tokens. A second bounded preflight still failed in three consecutive sessions
+at `4,906/4,906` ready tokens and `32/32` physical connections, with zero gaps
+or reconnects, when a `price_change` was only 1-3 ms behind a shard watermark
+despite a 1,000 ms publication lag. The global watermark cannot distinguish an
+unrelated-token frame from a genuine same-token regression and is therefore not
+a valid merge invariant. The original analysis remains preserved as negative
+evidence.
 
 **Evidence:** `SERVER_TIME_REGRESSION_ANALYSIS_20261130T081100Z.json`
 
@@ -203,10 +213,45 @@ silently accepting or discarding regressions:
 4. The emitted tape remains server-time monotonic; the cache/replay
    `server_time_regressions` gates remain zero and are not relaxed.
 
-This adds bounded publication latency, not a new admission tolerance. The
-1,000 ms value is inherited from the pre-existing causal replay contract and
-is more than 15x the largest observed emitted-stream regression and more than
-17x the largest observed arrival lag in this preflight evidence.
+## Design Amendment 2 — Per-Token Causal Server Watermarks
+
+The canonical L2 state is per token. A server timestamp does not impose a
+total causal order over different token books, even when those tokens share a
+logical shard. The redundant-lane merger therefore keeps duplicate suppression
+and the bounded receive/reorder window, but changes its late-event invariant:
+
+1. Every frame records the token books it can mutate. A `book` or
+   `tick_size_change` names one asset; a `price_change` names every asset in its
+   batch.
+2. The merger maintains an emitted server timestamp watermark per shard and
+   token, not one shard-wide watermark.
+3. A unique eligible frame fails closed only if its timestamp is older than the
+   emitted watermark for one of the token books it can mutate.
+4. A frame whose timestamp is older than a different token's watermark is not a
+   causal regression and must not be rejected.
+5. Within a drain, eligible frames still sort by server timestamp with full-book
+   priority and deterministic identity tie-breaking. The cross-lane server
+   barrier still prevents a faster lane from running an unbounded distance
+   ahead of its peer.
+
+No cache, replay, admission or target-taker threshold is changed. The emitted
+tape must still produce zero cache/replay server-time regressions; if the feed
+contains a real same-token regression that cannot be emitted monotonically, the
+session fails closed rather than dropping or relabelling the update.
+
+The first per-token implementation still incorrectly let a
+`last_trade_price` observation advance the token's depth watermark and failed
+after 113 seconds on a 42 ms gap behind that trade print. Trade prints and
+server errors are observations, not depth mutations, and therefore do not
+participate in book watermarks. Only `book`, `price_change` and
+`tick_size_change` mutate depth order.
+
+After that correction, preflight `5d95e71e...` stopped naturally with
+`4,906/4,906` ready tokens, `32/32` physical connections, complete fees, zero
+gaps/reconnects, zero server-time regressions and a replay result of one
+complete, clean session. This bounded preflight is supporting evidence only;
+the admission decision still requires the frozen 86,400-second confirmation
+session.
 
 ## Deployment Boundary
 

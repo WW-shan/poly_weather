@@ -1348,12 +1348,11 @@ def test_merge_failure_is_visible_as_a_fatal_nonrunning_stream():
     asyncio.run(scenario())
 
 
-def test_redundant_stream_uses_existing_causal_regression_bound():
+def test_redundant_stream_declares_per_token_merge_order_scope():
     cache = cache_mod.BookCache()
     stream = _stream(
         cache, [[TOKEN_A]], [FakeWebSocket(stay_open=True) for _ in range(2)],
         replicas_per_shard=2, replica_reorder_ms=5_000)
 
     health = stream.health()
-    assert health['merge_server_regression_ms'] == (
-        cache_mod.MAX_CAUSAL_SERVER_REGRESSION_MS)
+    assert health['merge_order_scope'] == 'per_token_server_time'

@@ -1,0 +1,62 @@
+{
+  "clean_preflight": {
+    "duration_seconds": 278.271,
+    "fee_schedule_status": "complete",
+    "gaps": 0,
+    "lane_reconnects": 0,
+    "physical_connections": 32,
+    "ready_tokens": 4906,
+    "reconnects": 0,
+    "registered_tokens": 4906,
+    "replay": {
+      "clean_sessions": 1,
+      "complete_sessions": 1,
+      "final_manifest_verified": true,
+      "manifest_verified": true,
+      "membership_journal_verified": true,
+      "ready_tokens": 4906,
+      "replay_anomaly_count": 0,
+      "replay_gap_count": 0,
+      "seen_tokens": 4906,
+      "server_time_regression_count": 0,
+      "stale_changes": 0
+    },
+    "session_clean": true,
+    "session_complete": true,
+    "session_id": "5d95e71e554144fab54185b172b39382",
+    "tape_path": "data/research/target_behavior_replication_2026-11-04/continuous/target_active_l2_universe_20261129T231603Z/artifacts/preflight_pertoken2_20261130T083800Z/l2/events_20261130_5d95e71e554144fab54185b172b39382.jsonl",
+    "tape_sha256": "a1bcc664be955f8ac9724f6e2b123a7a8d91d59af65d9a62e5f7237182886d59"
+  },
+  "correction": {
+    "gate_change": "none",
+    "rule": "Only book, price_change and tick_size_change frames participate in per-token depth watermarks. Trades and server errors remain immutable observation evidence and are never depth-order barriers."
+  },
+  "failed_preflight": {
+    "fatal_error": {
+      "error": "unique lane event is older than the emitted token watermark: server_ts=1796027638052 watermark=1796027638094 token=60681118262582518380968684472604181190061912112014488134138533312173804562733 event_type=price_change lanes=[1]",
+      "kind": "merge"
+    },
+    "finding": "A last_trade_price observation advanced the per-token watermarks used to protect depth sequencing. The subsequent unique price_change was only 42 ms behind the trade print but was not older than the last emitted depth event.",
+    "gaps": 0,
+    "lane_reconnects": 0,
+    "physical_connections": 32,
+    "ready_tokens": 4906,
+    "reconnects": 0,
+    "registered_tokens": 4906,
+    "root_cause_evidence": {
+      "late_frame_event_type": "price_change",
+      "late_frame_regression_vs_trade_print_ms": 42,
+      "late_frame_timestamp_ms": 1796027638052,
+      "token": "60681118262582518380968684472604181190061912112014488134138533312173804562733",
+      "watermark_event_source_received_ts": 1796027638.2269068,
+      "watermark_event_type": "last_trade_price",
+      "watermark_timestamp_ms": 1796027638094
+    },
+    "session_id": "aaae4490dfc04d948e92ed7930b145f4",
+    "tape_path": "data/research/target_behavior_replication_2026-11-04/continuous/target_active_l2_universe_20261129T231603Z/artifacts/preflight_pertoken_20261130T083200Z/l2/events_20261130_aaae4490dfc04d948e92ed7930b145f4.jsonl",
+    "tape_sha256": "0ba8e8488cb4126b8f337e14fb419cdf4901d5f847d6f05d52c88726523e8f9a"
+  },
+  "generated_utc": "2026-11-30T08:42:00Z",
+  "schema": "poly_weather.target_active_l2_watermark_event_scope_v1",
+  "scope_boundary": "These are bounded preflights, not admission sessions. A new natural 86,400-second confirmation session remains required."
+}

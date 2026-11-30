@@ -258,7 +258,7 @@ Update mission ledger and state. Keep private lifecycle/queue/fees `DATA_BLOCKED
 
 - [ ] **Step 5: Commit and push evidence with explicit paths**
 
-### Task 8: Bound same-lane server regression before live emission
+### Task 8: Scope server-order causality to each token
 
 **Files:**
 - Modify: `scripts/clob_lane_event_merger.py`
@@ -267,31 +267,38 @@ Update mission ledger and state. Keep private lifecycle/queue/fees `DATA_BLOCKED
 - Modify: `scripts/test_clob_market_cache_stream.py`
 - Create: mission `artifacts/SERVER_TIME_REGRESSION_ANALYSIS_20261130T081100Z.json`
 
-**Evidence:** Three independent preflights failed after complete startup because
-a same-lane `price_change` arrived 7-10 ms behind an already-emitted watermark.
-The retained tapes show 2,336 ordinary same-lane regressions of at most 65 ms.
+**Evidence:** Six independent preflights failed after complete startup while
+both global and 1,000 ms-lagged shard watermarks rejected `price_change` frames
+only 1-10 ms behind the watermark. The server timestamp is not a total causal
+order across unrelated token books in a shard.
 
-- [ ] **Step 1: Write the failing bounded-frontier test**
+- [ ] **Step 1: Write the failing cross-token ordering test**
 
-Require a newer timestamp frame to remain buffered until every active lane has
-advanced the existing 1000 ms causal regression bound. Then submit the older
-cross-lane frame and prove the final emission is monotonic and lossless.
+Emit a newer frame for token A, then a unique older frame for unrelated token B.
+Require token B to emit because no token-B state has advanced.
 
-- [ ] **Step 2: Write the fail-closed bound test**
+- [ ] **Step 2: Keep the same-token fail-closed test**
 
-Prove that a regression beyond the 1000 ms bound still raises
+An older unique frame for the same token must still raise
 `LateLaneEventError`; it must never be dropped, relabelled or accepted.
 
 - [ ] **Step 3: Run red**
 
-Run the two merger tests and observe the bounded-frontier case fail because the
-newer frame is emitted too early.
+Run both merger tests and observe the unrelated-token case fail because the
+current code applies a shard-wide watermark.
 
 - [ ] **Step 4: Implement the frontier**
 
-Parameterize `LaneEventMerger` with the shared
-`MAX_CAUSAL_SERVER_REGRESSION_MS` value. Apply it only while server ordering is
-enforced and retain the existing force-drain and late-event checks.
+Record affected token identifiers for every frame. Replace the shard watermark
+check with per-token emitted watermarks while retaining deterministic sorting,
+the cross-lane barrier, force-drain and same-token late-event checks.
+
+- [ ] **Step 4a: Exclude observation-only events from depth watermarks**
+
+Add a failing test proving that a newer `last_trade_price` cannot block a later
+causal `price_change`. Only `book`, `price_change` and `tick_size_change` may
+advance per-token depth watermarks; trade prints remain immutable observation
+evidence.
 
 - [ ] **Step 5: Run green and focused suites**
 

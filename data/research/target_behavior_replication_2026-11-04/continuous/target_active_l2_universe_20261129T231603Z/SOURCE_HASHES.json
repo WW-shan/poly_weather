@@ -1,95 +1,100 @@
 {
   "files": {
     "data/tape/target_active_catalog_baseline.json": {
-      "sha256": "1ac29ee0f3c5c919d775aff0f51e0f9135a11d847318c58b2adf5532ccfc9d88",
-      "size": 1306134
+      "sha256": "8a760478997b139b8e229988ac80542ca97e521a1c6d34167b7a8ed88319a783",
+      "size": 1840514
     },
     "data/tape/target_active_l2_snapshot.json": {
-      "sha256": "ca7a4ff429ebbc65ab71e61481b435d6694fd4584cb9285fd5d44295545ed9df",
-      "size": 7595
+      "sha256": "11b33b53de8788882e605d7ba346f9f006596566e8c834bca674066dab090ba0",
+      "size": 7263
     },
     "data/tape/target_active_l2_universe.json": {
-      "sha256": "ea97b1d61c227eb72493e38e87a45918e63db7c5cb04c5a3baa40b9d094a495f",
-      "size": 779171
+      "sha256": "d7cf683fbd1dfb336215435914dd18061874eefdfe14eef40399c257a40aa11c",
+      "size": 1840420
     },
-    "docs/superpowers/plans/2026-11-29-target-active-weather-l2-universe.md": {
-      "sha256": "8f94aa53556a5e9b97a48c27999e552932e0cf34bfa30fcdcd2e060b85c2eda7",
-      "size": 7570
+    "docs/superpowers/plans/2026-11-30-target-active-l2-continuity.md": {
+      "sha256": "3f1b0a7611b95f746eb2565db02f53f5e0313527f4b6b4d85813db8bb8d342de",
+      "size": 14064
     },
-    "docs/superpowers/specs/2026-11-29-target-active-weather-l2-universe-design.md": {
-      "sha256": "fa9fc66caac94b428755defb163e8f01d8c340679d9265579344958d7e04fa12",
-      "size": 6498
+    "docs/superpowers/specs/2026-11-30-target-active-l2-continuity-design.md": {
+      "sha256": "8bfdd7f479748f69ba28389856899754f5475e6bc7587ccb8eb6218b6632d99a",
+      "size": 12708
     },
     "scripts/build_target_active_l2_universe.py": {
       "sha256": "320a46e1f20a5e7558ad17957ec344ebc04e3788434f6e97b61da6572553defd",
       "size": 2027
     },
+    "scripts/clob_book_cache.py": {
+      "sha256": "c8ec81509279792d060304a7f81a1b4ca78d952af74d5fb7b0f72fb6bd11ca3a",
+      "size": 45761
+    },
     "scripts/clob_l2_recorder.py": {
-      "sha256": "3bbf3cb5eaae8e69e82e534d0e926dc3fc4b7ee976abe35e782aaf3420651a6c",
-      "size": 97386
+      "sha256": "7d4e6dd1ad6f91c9663c3bb77e9729ab72f104f0a3334e6a4fa54a6dfa43e8e5",
+      "size": 101666
     },
     "scripts/clob_l2_replay.py": {
-      "sha256": "bab012b29f45b51ff55491a8d633d95a8bb61a933ae71e5d44b1a4eefcd56774",
-      "size": 112321
+      "sha256": "f5d9a748c6f393e846491b84b74718158e65a952ec977401807dc013404e4f73",
+      "size": 116132
+    },
+    "scripts/clob_lane_event_merger.py": {
+      "sha256": "ca5283a1e85a36881cd4396369aa1120c78c5db3214f90b2d0bb6f162a05493f",
+      "size": 14804
     },
     "scripts/clob_market_cache_stream.py": {
-      "sha256": "a1935f6366e4e281d8f16f27f29dc56a10ba1b4f346fa52432a49dc7c796e70e",
-      "size": 37436
-    },
-    "scripts/recorder.py": {
-      "sha256": "c3f7e7e7c67e2f374293c973d5a0406eb247f179a8da03da8598b9dd35cda668",
-      "size": 75268
+      "sha256": "baec8023d2358537b02846a32552c936f82669ba23f080e7d22af922befb44c9",
+      "size": 58321
     },
     "scripts/research_collector.py": {
-      "sha256": "1f3270da3f3d2585e2ddfa3a00b2df08892ad2e2a4bff5bb433a154bbe20baac",
-      "size": 80169
-    },
-    "scripts/sweeper.py": {
-      "sha256": "2062ad6c0577ba908eba62e5bbbc59a5f248e520733fab22906382ef7db32456",
-      "size": 28587
+      "sha256": "6a71793be4040aa20fd5a4168bba7a7f92d9ddea1fe8a0ce0065f17f5b48000c",
+      "size": 80254
     },
     "scripts/target_active_discovery.py": {
       "sha256": "a5eed438ba993f8518f25b779618e27ec4f2b647d4e717aa09f68513905eac92",
       "size": 10651
     },
     "scripts/target_active_universe.py": {
-      "sha256": "0a0e0c87ff7b6fe1cb42fc123e390db2e1458bf8baad570f0c43fbc35bc224fd",
-      "size": 10132
+      "sha256": "d7c1bd4167041b8f1660311901742af6368cc5af2ccb591e41684ec4bf699f7c",
+      "size": 11316
+    },
+    "scripts/test_clob_book_cache.py": {
+      "sha256": "2e382d28ec3bec4319aacf18862c0fbfe1908795d6562e4c31fde975bcc5b720",
+      "size": 36899
     },
     "scripts/test_clob_l2_recorder.py": {
-      "sha256": "f0d7de3eba40de0d4ed842dc6d49805194444a7102a5949860c284a02897aa34",
-      "size": 122395
+      "sha256": "8a27660250e06cbaa1ea1501022fd2e8429fe2d1f72d91388cf0e69f83bfe067",
+      "size": 130560
     },
     "scripts/test_clob_l2_replay.py": {
-      "sha256": "cb3effccc5efc97b78deda9aacdcbe3720bac75c554f2687419d943d7b625a21",
-      "size": 77562
+      "sha256": "afccf2e447d6b6830f8660fc214463ac9365005cf1cf62a64a6991ecd471f5e9",
+      "size": 81041
+    },
+    "scripts/test_clob_lane_event_merger.py": {
+      "sha256": "09910f94be55b68f51debb1d4979c4d6efe7e688c74b8601c2a8d34c21a7606e",
+      "size": 9535
     },
     "scripts/test_clob_market_cache_stream.py": {
-      "sha256": "c572ddb9c58e7d0a8c72891ddcffda80fe07d82cf01a01b60ae1ec87afef95aa",
-      "size": 38548
+      "sha256": "79d69e7e07511efca7ca45ee3bb8d55afce7e9fdc662963fdf2409a37ca6517e",
+      "size": 51281
     },
-    "scripts/test_recorder_dedup.py": {
-      "sha256": "67fc07defa83e4685626b78615f31a9815334b4607821682b32f8a1cafd7e576",
-      "size": 49610
+    "scripts/test_finalize_target_active_session.py": {
+      "sha256": "d9d9257c39f117c04d2bb7a487e3826d0cc89f41260111c2ced5127541acb3fe",
+      "size": 2461
     },
     "scripts/test_research_collector.py": {
-      "sha256": "02b539802a874107a3dd1fcaac63c899f5a4242530ae5b65988b226b28ff0bc1",
-      "size": 42231
-    },
-    "scripts/test_sweeper_backoff.py": {
-      "sha256": "b5c0addd61fdd7bb3116e5d2175fb11f808628a23e2ca59bb88760cccf00d97d",
-      "size": 28318
+      "sha256": "b4350169ffef993cbda2501b0446a20ca587277ae3317274579ce3adac6550ff",
+      "size": 42314
     },
     "scripts/test_target_active_discovery.py": {
       "sha256": "4ba8a19c6d727944b94def1b1840302b6d8c5c6f3976ccdc7611505b208f6580",
       "size": 7226
     },
     "scripts/test_target_active_universe.py": {
-      "sha256": "b01c2013b053ece7a5324ca6db1e78af193312ebee149b8ae52af733a83ae738",
-      "size": 9643
+      "sha256": "8677d79eefea9f61078336ff9cdaf07263522d2bc54cb66a5abb64806830628c",
+      "size": 10014
     }
   },
-  "generated_utc": "2026-11-30T00:17:57Z",
-  "git_base_commit": "3e70180",
-  "schema": "poly_weather.target_active_l2_source_hashes_v1"
+  "generated_utc": "2026-11-30T08:44:00Z",
+  "git_base_commit": "74b2f3fdf4452aa4193795df44ebf0c3e7d1ee7e",
+  "schema": "poly_weather.target_active_l2_source_hashes_v1",
+  "worktree_correction": "per-token depth watermarks exclude last_trade_price observations"
 }

@@ -12,7 +12,7 @@ from typing import Any, Awaitable, Callable, Iterable
 
 import websockets
 
-from clob_book_cache import BookCache, MAX_CAUSAL_SERVER_REGRESSION_MS
+from clob_book_cache import BookCache
 from clob_lane_event_merger import (
     LaneEventMerger, LaneMergeError, LateLaneEventError,
 )
@@ -247,13 +247,6 @@ class ClobMarketCacheStream:
             seen_ttl_seconds=self.replica_seen_ttl_seconds,
             max_pending=self.replica_max_pending_per_shard,
             enforce_server_order=self.replicas_per_shard > 1,
-            # A zero reorder window intentionally disables deferred
-            # publication for deterministic unit callers.  The deployed
-            # redundant collector uses a positive reorder window and inherits
-            # the same causal regression bound as replay/live BookCache.
-            max_server_regression_ms=(
-                MAX_CAUSAL_SERVER_REGRESSION_MS
-                if self.replica_reorder_seconds > 0 else 0),
         )
         self._running = False
         self._terminal_redundancy_ready: bool | None = None
@@ -489,9 +482,7 @@ class ClobMarketCacheStream:
             'replica_bootstrap_superseded': (
                 self._replica_bootstrap_superseded),
             'replica_reorder_pending': self._merger.pending_total(),
-            'merge_server_regression_ms': int(getattr(
-                self._merger, 'max_server_regression_ms',
-                MAX_CAUSAL_SERVER_REGRESSION_MS)),
+            'merge_order_scope': 'per_token_server_time',
             'continuity_events': [dict(row) for row in self._continuity_events],
             'reconnects': self._reconnects,
             'gaps': self._gaps,
