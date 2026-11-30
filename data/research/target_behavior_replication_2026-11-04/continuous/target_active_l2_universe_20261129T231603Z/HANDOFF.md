@@ -8,10 +8,10 @@
 - Manifest: `36d6ae88952035781c3fdbce977400f7e622ea44c687d5f63f970c7ddbcf40c9`
 - Startup: 2,068/2,068 tokens, 7/7 shards, complete fees, zero
   gaps/reconnects/errors/stale/server-time counters.
-- Live at 01:08:43Z: 2,070/2,070 tokens, 8/8 connections after a late
-  condition was discovered and a shard was added; 3 reconciled stale
-  snapshots, zero stale/server-time counters. The `d52987c` tick-metadata
-  fix is demonstrably preventing the a518 failure class.
+- Live at 1h (01:44:10Z): 2,084/2,084 tokens, 15 connections, complete fees,
+  zero gaps/reconnects/errors, zero stale/server-time counters, and 4
+  reconciled stale snapshots. The `d52987c` tick-metadata fix is
+  demonstrably preventing the a518 failure class.
 - Fix in force: `d52987c` preserves the current `tick_size` and
   `min_order_size` when routine full-book refresh payloads omit them.
 - Superseded/invalid: `35a0aa8b…` (superseded watchdog policy), `a5183d27…`
