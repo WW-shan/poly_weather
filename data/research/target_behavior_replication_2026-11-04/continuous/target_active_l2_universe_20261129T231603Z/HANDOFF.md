@@ -20,7 +20,7 @@
 - Durable automation:
   - monitor: `artifacts/monitor_session_a413.py` (PID 41624), checkpoints in
     `artifacts/deploy_20261130T004409Z/SESSION_CHECKPOINTS.jsonl`.
-  - autofinish: `artifacts/complete_after_stop.py` (PID 44281), state in
+  - autofinish: `artifacts/complete_after_stop.py` (PID 47475), state in
     `artifacts/deploy_20261130T004409Z/AUTOFINISH_STATE.json`, log in
     `AUTOFINISH.log`. It waits for the natural stop and a covering trade-cycle,
     stops the collector, runs admission, and only on PASS executes the frozen
