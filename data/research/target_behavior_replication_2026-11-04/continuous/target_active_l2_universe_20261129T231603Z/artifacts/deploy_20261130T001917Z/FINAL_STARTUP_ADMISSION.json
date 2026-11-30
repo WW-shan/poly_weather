@@ -1,0 +1,74 @@
+{
+  "checked_utc": "2026-11-30T00:20:02Z",
+  "expected_natural_stop_epoch": 1796084370.089008,
+  "expected_natural_stop_utc": "2026-12-01T00:19:30Z",
+  "manifest": {
+    "max_assets_per_shard": 320,
+    "shard_count": 7,
+    "token_count": 2068,
+    "universe_age_seconds": 1331.064,
+    "universe_fresh": true,
+    "universe_snapshot": {
+      "path": "session_manifests/universe_snapshots/ea97b1d61c227eb72493e38e87a45918e63db7c5cb04c5a3baa40b9d094a495f.json",
+      "sha256": "ea97b1d61c227eb72493e38e87a45918e63db7c5cb04c5a3baa40b9d094a495f",
+      "size": 779171
+    }
+  },
+  "manifest_file_sha256": "1bb81f7695dcffb62b1dc94983aa6cbaaf72679d4744eafe65ee25c0e1d0c7f1",
+  "membership_supplement": {
+    "conditions": 1034,
+    "sha256": "ea97b1d61c227eb72493e38e87a45918e63db7c5cb04c5a3baa40b9d094a495f",
+    "tokens": 2068
+  },
+  "processes": [
+    "31549     1       00:42 /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/research_collector.py run",
+    "31552 31549       00:42 /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/clob_l2_recorder.py --output-dir /Users/ww/Project/poly_weather/data/tape/l2 --status-path /Users/ww/Project/poly_weather/data/lake/l2_status.json --universe-path /Users/ww/Project/poly_weather/data/tape/target_active_l2_universe.json --catalog-baseline-path /Users/ww/Project/poly_weather/data/tape/target_active_catalog_baseline.json --membership-supplement-path /Users/ww/Project/poly_weather/data/tape/target_active_l2_membership.json --period-seconds 86400 --ready-timeout 90 --max-assets-per-shard 320 --catalog-interval 10 --activity-interval 2"
+  ],
+  "schema": "poly_weather.target_active_l2_startup_admission_v1",
+  "session_id": "a5183d274c024d07b3711f8ec9de6816",
+  "start_boundary": {
+    "boundary": "start",
+    "manifest_path": "session_manifests/a5183d274c024d07b3711f8ec9de6816.json",
+    "manifest_sha256": "1bb81f7695dcffb62b1dc94983aa6cbaaf72679d4744eafe65ee25c0e1d0c7f1",
+    "received_ts": 1795997970.0960672,
+    "registered_tokens": 2068,
+    "schema": "poly_weather.clob_l2_session_boundary_v1",
+    "session_id": "a5183d274c024d07b3711f8ec9de6816",
+    "shard_count": 7,
+    "universe_age_seconds": 1331.064,
+    "universe_fresh": true,
+    "universe_max_age_seconds": 3600.0,
+    "written_ts": 1795997970.096073
+  },
+  "startup_replay": {
+    "errors": [],
+    "manifest_verified": true,
+    "ready_tokens": 2068,
+    "registered_tokens": 2068,
+    "seen_tokens": 2068,
+    "snapshot_verified": true,
+    "summary": {
+      "bad_json": 0,
+      "crossed_books": 0,
+      "deltas_without_book": 0,
+      "invalid_events": 0,
+      "repair_required_tokens": 0,
+      "stale_generation_events": 0
+    },
+    "universe_fresh": true
+  },
+  "status": {
+    "connections": 7,
+    "errors": [],
+    "fee_schedule_status": "complete",
+    "fee_schedule_tokens": 2068,
+    "gaps": 0,
+    "ready_tokens": 2068,
+    "reconnects": 0,
+    "registered_tokens": 2068,
+    "session_confirmed": true,
+    "shards": 7,
+    "status": "running",
+    "updated_at_utc": "2026-11-30T00:20:01Z"
+  }
+}

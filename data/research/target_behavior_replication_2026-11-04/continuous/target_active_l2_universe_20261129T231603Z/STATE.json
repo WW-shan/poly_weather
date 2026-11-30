@@ -7,18 +7,26 @@
   "budget_used": {
     "live_orders_signed": 0,
     "orders_submitted": 0,
-    "sessions_deployed": 0,
+    "sessions_deployed": 1,
     "target_taker_runs": 0
   },
   "current_hypothesis": "H-001",
   "cycle": 0,
   "goal_id": "01a22988-e4b3-7502-8fde-a5c96fb68299",
-  "incumbent": null,
-  "last_checkpoint_utc": "2026-11-30T00:18:35Z",
+  "incumbent": {
+    "expected_natural_stop_epoch": 1796084370.089008,
+    "manifest_sha256": "1bb81f7695dcffb62b1dc94983aa6cbaaf72679d4744eafe65ee25c0e1d0c7f1",
+    "registered_tokens": 2068,
+    "session_id": "a5183d274c024d07b3711f8ec9de6816",
+    "shards": 7,
+    "start_epoch": 1795997970.0960672,
+    "type": "l2_session"
+  },
+  "last_checkpoint_utc": "2026-11-30T00:25:53Z",
   "mission_id": "target_active_l2_universe_20261129T231603Z",
-  "next_action": "Commit the superseded-delta watchdog fix, restart the supervisor, and deploy a new final 24h session.",
+  "next_action": "Monitor session a5183d274c024d07b3711f8ec9de6816 to its natural 24h stop; do not restart or kill it; preserve final journal and run admission plus unchanged target-taker protocol.",
   "no_progress_cycles": 0,
-  "progress_signature": "First deployment invalidated: watchdog killed session on benign superseded deltas. Fix and final verification complete; redeployment pending.",
+  "progress_signature": "Final session a5183d274c024d07b3711f8ec9de6816 running 6 minutes clean: 2068/2068 tokens, 7/7 shards, complete fees, zero gaps/reconnects/errors, zero stale changes/server regressions.",
   "same_blocker_cycles": 0,
   "schema": "target_research_state_v1",
   "snapshot": {
@@ -30,7 +38,7 @@
     "universe_sha256": "44a55b4fa42a48c8de9fd3c50748f22effae02f7c09f2552b42c0af4549836b1",
     "universe_tokens": 2068
   },
-  "status": "RUNNING_PRE_DEPLOYMENT",
+  "status": "RUNNING_SESSION",
   "verification": {
     "compileall": {
       "command": "python3 -m compileall -q <modified python files>",

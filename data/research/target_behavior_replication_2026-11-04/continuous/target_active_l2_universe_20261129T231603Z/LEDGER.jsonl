@@ -9,3 +9,4 @@
 {"event":"session_deployed","expected_stop_epoch":1796083444.534774,"manifest_sha256":"1398e35247a8ee41c8c27db5e13fe2c213a6ee0b5bf7105d2d5fb03eea0a3e43","registered_tokens":2068,"session_id":"35a0aa8bc1484256a3a234f8043c7c06","shards":7,"start_epoch":1795997044.534774,"ts":"2026-11-30T00:05:28Z"}
 {"event":"watchdog_superseded_policy_fix_verified","failed":0,"focused_tests_passed":345,"full_suite_passed":3799,"policy":"superseded_deltas counted but non-mutating","ts":"2026-11-30T00:17:57Z"}
 {"event":"session_invalidated","reason":"watchdog treated benign superseded_deltas as fatal; no stop boundary","session_id":"35a0aa8bc1484256a3a234f8043c7c06","ts":"2026-11-30T00:18:35Z"}
+{"event":"final_session_running","expected_stop_epoch":1796084370.089008,"ready_tokens":2068,"registered_tokens":2068,"session_id":"a5183d274c024d07b3711f8ec9de6816","shards":7,"start_epoch":1795997970.0960672,"superseded_deltas":0,"ts":"2026-11-30T00:25:53Z"}

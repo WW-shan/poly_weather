@@ -1,13 +1,13 @@
 # Post-Session Runbook — unchanged target-taker protocol
 
 **Do not execute any step below before the session stop boundary exists.**
-Current session: `35a0aa8bc1484256a3a234f8043c7c06`.
-Expected natural stop: `2026-12-01T00:04:04Z`.
+Current session: `a5183d274c024d07b3711f8ec9de6816`.
+Expected natural stop: `2026-12-01T00:19:30Z`.
 
 ## 1. Freeze the completed session
 
 1. Locate the single start and stop boundaries in
-   `data/tape/l2/events_20261130_35a0aa8bc1484256a3a234f8043c7c06.jsonl`.
+   `data/tape/l2/events_20261130_a5183d274c024d07b3711f8ec9de6816.jsonl`.
 2. Require one start, one stop, `session_complete=true`,
    `session_clean=true`, `registered_tokens=ready_tokens`, complete fees,
    zero errors/gaps/reconnects, and duration at least 86,400 seconds.
@@ -21,7 +21,7 @@ Expected natural stop: `2026-12-01T00:04:04Z`.
 ## 2. Admission gates
 
 ```zsh
-SESSION=35a0aa8bc1484256a3a234f8043c7c06
+SESSION=a5183d274c024d07b3711f8ec9de6816
 python3 scripts/clob_l2_replay.py \
   --events data/tape/l2/events_20261130_${SESSION}.jsonl \
   --session "$SESSION" \
