@@ -653,8 +653,72 @@ def test_run_period_writes_explicit_start_and_stop_boundaries(tmp_path, monkeypa
         'max_concurrent_connects': None,
         'replicas_per_shard': 1,
         'replica_reorder_ms': 5000.0,
+        'merge_server_regression_ms': None,
     }
     assert status['shard_health'] == []
+
+
+def test_run_period_aborts_when_stream_reports_a_fatal_merge_failure(
+        tmp_path, monkeypatch):
+    import asyncio
+
+    class FatalMergeStream:
+        def __init__(self, cache, shards, **kwargs):
+            self.cache = cache
+            self.shards = shards
+            self.fatal_error = None
+
+        async def start(self, wait_for_ready=True):
+            token = self.shards[0][0]
+            self.cache.register_tokens([token], shard=0, generation=1)
+            self.cache.apply_book({
+                'asset_id': token,
+                'bids': [{'price': '0.4', 'size': '1'}],
+                'asks': [{'price': '0.5', 'size': '1'}],
+                'timestamp': '1700000000000',
+                'hash': 'a' * 40,
+                'tick_size': '0.01',
+                'min_order_size': '5',
+            }, shard=0, generation=1, received_ts=1000.0)
+            asyncio.get_running_loop().call_later(0.02, self._fail)
+            return self.health()
+
+        def _fail(self):
+            self.fatal_error = {
+                'kind': 'merge',
+                'error': 'unique lane event is older than watermark',
+            }
+
+        def health(self):
+            return {
+                'shards': [{'connected': True}],
+                'ready_tokens': 1,
+                'errors': [],
+                'event_types': {'book': 1},
+                'gaps': 0,
+                'reconnects': 0,
+                'parse_errors': 0,
+                'cache_rejections': 0,
+                'persistence_errors': 0,
+                'fatal_error': self.fatal_error,
+                'status': 'failed' if self.fatal_error else 'running',
+            }
+
+        async def stop(self):
+            return self.health()
+
+    monkeypatch.setattr(l2, 'ClobMarketCacheStream', FatalMergeStream)
+    sink = l2.JsonlEventSink(tmp_path, clock=lambda: 1795112000.0)
+    with pytest.raises(RuntimeError, match='L2 stream merge failed'):
+        asyncio.run(l2.run_period(
+            ['token'], sink=sink, status_path=tmp_path / 'status.json',
+            period_seconds=2.0, max_assets_per_shard=10,
+            ready_timeout=1.0, fee_schedules={'token': FEE}))
+    sink.close()
+    status = json.loads((tmp_path / 'status.json').read_text())
+    assert status['status'] == 'error'
+    assert status['session_complete'] is False
+    assert 'L2 stream merge failed' in status['error']
 
 
 def test_run_period_uses_pair_preserving_shards(tmp_path, monkeypatch):
@@ -3175,6 +3239,7 @@ def test_run_period_publishes_recovered_transport_evidence(
                 'replica_duplicates': 4,
                 'replica_bootstrap_superseded': 1,
                 'replica_reorder_pending': 0,
+                'merge_server_regression_ms': 1000,
                 'continuity_events': [{
                     'event': 'physical_lane_lost', 'shard': 0, 'lane': 0,
                     'generation': 1, 'covered': True,
@@ -3209,6 +3274,7 @@ def test_run_period_publishes_recovered_transport_evidence(
     status = json.loads((tmp_path / 'status.json').read_text())
     assert status['replicas_per_shard'] == 2
     assert status['physical_disconnects'] == 1
+    assert status['stream_config']['merge_server_regression_ms'] == 1000
     assert status['recovered_transport_losses'] == 1
     assert status['uncovered_transport_losses'] == 0
     assert status['redundancy_ready'] is True

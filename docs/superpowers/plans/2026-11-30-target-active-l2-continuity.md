@@ -257,3 +257,48 @@ Require request coverage >=50%, fills >=100, fee coverage 100%, causal depth rec
 Update mission ledger and state. Keep private lifecycle/queue/fees `DATA_BLOCKED`, PnL `PNL_PENDING`, production `NO-GO`.
 
 - [ ] **Step 5: Commit and push evidence with explicit paths**
+
+### Task 8: Bound same-lane server regression before live emission
+
+**Files:**
+- Modify: `scripts/clob_lane_event_merger.py`
+- Modify: `scripts/clob_market_cache_stream.py`
+- Modify: `scripts/test_clob_lane_event_merger.py`
+- Modify: `scripts/test_clob_market_cache_stream.py`
+- Create: mission `artifacts/SERVER_TIME_REGRESSION_ANALYSIS_20261130T081100Z.json`
+
+**Evidence:** Three independent preflights failed after complete startup because
+a same-lane `price_change` arrived 7-10 ms behind an already-emitted watermark.
+The retained tapes show 2,336 ordinary same-lane regressions of at most 65 ms.
+
+- [ ] **Step 1: Write the failing bounded-frontier test**
+
+Require a newer timestamp frame to remain buffered until every active lane has
+advanced the existing 1000 ms causal regression bound. Then submit the older
+cross-lane frame and prove the final emission is monotonic and lossless.
+
+- [ ] **Step 2: Write the fail-closed bound test**
+
+Prove that a regression beyond the 1000 ms bound still raises
+`LateLaneEventError`; it must never be dropped, relabelled or accepted.
+
+- [ ] **Step 3: Run red**
+
+Run the two merger tests and observe the bounded-frontier case fail because the
+newer frame is emitted too early.
+
+- [ ] **Step 4: Implement the frontier**
+
+Parameterize `LaneEventMerger` with the shared
+`MAX_CAUSAL_SERVER_REGRESSION_MS` value. Apply it only while server ordering is
+enforced and retain the existing force-drain and late-event checks.
+
+- [ ] **Step 5: Run green and focused suites**
+
+Run the merger, stream, recorder, replay and target-active tests. Require zero
+failures and zero emitted server-order regressions.
+
+- [ ] **Step 6: Commit and push explicit paths**
+
+Commit code, tests, design amendment and measured regression evidence before a
+new bounded preflight or deployment.

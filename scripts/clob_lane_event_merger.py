@@ -170,6 +170,7 @@ class LaneEventMerger:
             max_pending: int = 100_000,
             max_seen: int = 1_000_000,
             enforce_server_order: bool = True,
+            max_server_regression_ms: int = 0,
     ) -> None:
         if not callable(clock):
             raise TypeError('clock must be callable')
@@ -179,19 +180,32 @@ class LaneEventMerger:
             raise ValueError('seen_ttl_seconds must be finite and non-negative')
         if int(max_pending) <= 0 or int(max_seen) <= 0:
             raise ValueError('max_pending and max_seen must be positive')
+        if int(max_server_regression_ms) < 0:
+            raise ValueError('max_server_regression_ms must be non-negative')
         self.clock = clock
         self.reorder_seconds = float(reorder_seconds)
         self.seen_ttl_seconds = float(seen_ttl_seconds)
         self.max_pending = int(max_pending)
         self.max_seen = int(max_seen)
         self.enforce_server_order = bool(enforce_server_order)
+        self.max_server_regression_ms = int(max_server_regression_ms)
         self._pending: dict[int, list[dict[str, Any]]] = defaultdict(list)
         self._pending_keys: dict[int, set[str]] = defaultdict(set)
         self._pending_total = 0
         self._seen: OrderedDict[str, float] = OrderedDict()
         self._watermarks: dict[int, int] = {}
+        self._active_lanes: dict[int, set[int]] = {}
+        self._lane_latest_ts: dict[int, dict[int, int]] = {}
         self.duplicates = 0
         self.emitted = 0
+
+    def set_active_lanes(self, shard: int, lane_ids: set[int] | list[int]) -> None:
+        """Set the lanes whose server timeline bounds safe emission."""
+        shard = int(shard)
+        lanes = {int(lane) for lane in lane_ids}
+        if any(lane < 0 for lane in lanes):
+            raise LaneMergeError('lane ids must be non-negative')
+        self._active_lanes[shard] = lanes
 
     def _expire_seen(self, now: float) -> None:
         while self._seen:
@@ -215,6 +229,9 @@ class LaneEventMerger:
             raise LaneMergeError('received_ts must be finite')
         fingerprint, timestamp_ms, priority = normalize_event_identity(
             item, received_ts=received)
+        lane_latest = self._lane_latest_ts.setdefault(shard, {})
+        lane_latest[lane_id] = max(
+            int(timestamp_ms), int(lane_latest.get(lane_id, timestamp_ms)))
         now = float(self.clock())
         self._expire_seen(now)
         if (fingerprint in self._pending_keys[shard]
@@ -248,6 +265,19 @@ class LaneEventMerger:
             row for row in bucket
             if force or now >= row['first_received_ts'] + self.reorder_seconds
         ]
+        if eligible and self.enforce_server_order and not force:
+            active_lanes = self._active_lanes.get(shard)
+            if active_lanes:
+                lane_latest = self._lane_latest_ts.get(shard, {})
+                if any(lane not in lane_latest for lane in active_lanes):
+                    return []
+                server_barrier = min(
+                    int(lane_latest[lane]) for lane in active_lanes)
+                server_frontier = (
+                    server_barrier - self.max_server_regression_ms)
+                eligible = [
+                    row for row in eligible
+                    if int(row['timestamp_ms']) <= server_frontier]
         if not eligible:
             return []
         watermark = self._watermarks.get(shard)
@@ -257,8 +287,15 @@ class LaneEventMerger:
                 if int(row['timestamp_ms']) < int(watermark)
             ]
             if late:
+                earliest = min(
+                    late, key=lambda row: int(row['timestamp_ms']))
                 raise LateLaneEventError(
-                    'unique lane event is older than the emitted shard watermark')
+                    'unique lane event is older than the emitted shard '
+                    f"watermark: server_ts={earliest['timestamp_ms']} "
+                    f"watermark={watermark} "
+                    'event_type='
+                    f"{str(earliest['item'].get('event_type') or '')} "
+                    f"lanes={list(earliest.get('lanes') or [])}")
         eligible.sort(key=lambda row: (
             int(row['timestamp_ms']), int(row['priority']),
             str(row['fingerprint'])))
@@ -290,6 +327,8 @@ class LaneEventMerger:
         shard = int(shard)
         bucket = self._pending.pop(shard, [])
         self._pending_keys.pop(shard, None)
+        self._active_lanes.pop(shard, None)
+        self._lane_latest_ts.pop(shard, None)
         count = len(bucket)
         self._pending_total -= count
         return count

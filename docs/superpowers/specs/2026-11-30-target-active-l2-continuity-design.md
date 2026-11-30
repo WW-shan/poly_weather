@@ -168,6 +168,46 @@ TDD must prove:
 - existing single-replica callers retain legacy behavior;
 - admission surfaces physical recovery evidence without relaxing clean gates.
 
+## Design Amendment 1 — Bounded Same-Lane Server Regression
+
+**Evidence:** `SERVER_TIME_REGRESSION_ANALYSIS_20261130T081100Z.json`
+
+Three independent bounded preflights reached `4,906/4,906` ready tokens and
+`32/32` physical connections with zero gaps, reconnects or lane reconnects,
+then failed closed in shard 0. Each failure was a unique `price_change` frame
+whose server timestamp was only 7-10 ms older than the emitted shard
+watermark. In each case the older frame had first arrived after a newer-server-
+timestamp frame on the same physical lane.
+
+Across the 72,021 retained unique events from those preflights, adjacent
+same-lane receive-order server regressions were common: 2,336 events, all
+`price_change`, with regression range `1..65 ms` (p50 `4 ms`, p99 `29 ms`) and
+receive lag versus the immediately newer server timestamp of at most `56.296
+ms`. The recorder emitted zero out-of-order server timestamps in the retained
+tapes. The failure is therefore caused by per-row reorder ageing admitting a
+newer timestamp before a still-pending older timestamp, not by transport loss,
+token readiness, fees or receive-order reversal.
+
+The public replay and live cache already define the existing causal
+server-regression bound as `MAX_CAUSAL_SERVER_REGRESSION_MS = 1000`. The lane
+merger will use that unchanged bound as a publication-lag floor rather than
+silently accepting or discarding regressions:
+
+1. For a redundant shard, compute the redacted server frontier as each active
+   lane's maximum observed server timestamp, minus 1000 ms.
+2. Emit only unique frames whose server timestamp is at or below that frontier
+   once the configured reorder window has also elapsed.
+3. Keep the existing sort, duplicate suppression and fail-closed late-event
+   check. If a frame arrives after its lane has already advanced more than
+   1000 ms beyond it, the merge still fails closed.
+4. The emitted tape remains server-time monotonic; the cache/replay
+   `server_time_regressions` gates remain zero and are not relaxed.
+
+This adds bounded publication latency, not a new admission tolerance. The
+1,000 ms value is inherited from the pre-existing causal replay contract and
+is more than 15x the largest observed emitted-stream regression and more than
+17x the largest observed arrival lag in this preflight evidence.
+
 ## Deployment Boundary
 
 No session is admitted merely because it starts with two lanes. It must still

@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import json
 from contextlib import asynccontextmanager
+from types import SimpleNamespace
 
 import pytest
 
@@ -1218,7 +1219,7 @@ def test_reordered_startup_waits_for_both_lane_bootstrap_books():
             stay_open=True)
         stream = _stream(
             cache, [[TOKEN_A]], [first, second],
-            replicas_per_shard=2, replica_reorder_ms=20,
+            replicas_per_shard=2, replica_reorder_ms=0,
             heartbeat_interval=60.0)
         await stream.start()
         try:
@@ -1227,8 +1228,11 @@ def test_reordered_startup_waits_for_both_lane_bootstrap_books():
             assert health['redundancy_ready'] is True
             assert health['errors'] == []
             assert health['shards'][0]['ready_lanes'] == 2
+            # Cross-lane emission is in server time: the delayed lane's older
+            # bootstrap is the causally first event.  The stream must not
+            # discard it merely because lane 0's newer dump arrived first.
             assert cache.snapshot(TOKEN_A)['book_timestamp_ms'] == (
-                1_700_000_002_000)
+                1_700_000_001_000)
         finally:
             await stream.stop()
     asyncio.run(scenario())
@@ -1268,3 +1272,88 @@ def test_covered_lane_replacement_ignores_older_bootstrap_book():
         finally:
             await stream.stop()
     asyncio.run(scenario())
+
+
+def test_redundant_start_flushes_only_after_all_shards_have_ready_lanes():
+    cache = cache_mod.BookCache()
+    cache.register_tokens([TOKEN_A], shard=0, generation=1)
+    cache.register_tokens([TOKEN_B], shard=1, generation=1)
+    clock = {'now': 10.0}
+    stream = _stream(
+        cache, [[TOKEN_A], [TOKEN_B]],
+        [FakeWebSocket(stay_open=True) for _ in range(4)],
+        replicas_per_shard=2, replica_reorder_ms=2_000,
+        start_stagger=0, clock_fn=lambda: clock['now'])
+
+    for lane in (0, 1):
+        lane_health = stream._lane_health[(0, lane)]
+        lane_health['generation'] = 1
+        lane_health['connected'] = True
+        lane_health['ready'] = True
+        for shard in (0, 1):
+            stream._lane_health[(shard, lane)]['generation'] = 1
+            stream._lane_health[(shard, lane)]['connected'] = True
+    stream._initialized_shards.add(0)
+    stream._initialized_at[0] = 0.0
+    stream._merger.submit(
+        0, _book(TOKEN_A), lane_id=0, received_ts=0.0)
+
+    # Shard 0 is ready, but starting its live watermark before every startup
+    # lane has completed its bootstrap dump lets another lane's older backlog
+    # arrive after the watermark and fail the merge.
+    assert stream._flush_shard(0) == 0
+
+    for lane in (0, 1):
+        stream._mark_lane_book(1, lane, _book(TOKEN_B))
+    assert stream._startup_barrier_at == 10.0
+    assert stream._flush_shard(0) == 0
+
+    clock['now'] = 12.0
+    assert stream._flush_shard(0) == 1
+
+
+def test_merge_failure_is_visible_as_a_fatal_nonrunning_stream():
+    async def scenario():
+        cache = cache_mod.BookCache()
+        cache.register_tokens([TOKEN_A], shard=0, generation=1)
+        stream = _stream(
+            cache, [[TOKEN_A]], [FakeWebSocket(stay_open=True)],
+            start_stagger=0, replica_reorder_ms=0)
+
+        class FailingMerger:
+            duplicates = 0
+
+            def drain(self, shard, *, force=False):
+                raise stream_mod.LateLaneEventError(
+                    'unique lane event is older than watermark')
+
+            def pending_total(self):
+                return 0
+
+        stream._merger = FailingMerger()
+        task = asyncio.create_task(stream._flush_loop())
+        for _ in range(100):
+            if task.done():
+                break
+            await asyncio.sleep(0.01)
+        assert task.done()
+        health = stream.health()
+        assert health['fatal_error'] == {
+            'kind': 'merge',
+            'error': 'unique lane event is older than watermark',
+        }
+        assert health['status'] == 'failed'
+        await stream.stop()
+
+    asyncio.run(scenario())
+
+
+def test_redundant_stream_uses_existing_causal_regression_bound():
+    cache = cache_mod.BookCache()
+    stream = _stream(
+        cache, [[TOKEN_A]], [FakeWebSocket(stay_open=True) for _ in range(2)],
+        replicas_per_shard=2, replica_reorder_ms=5_000)
+
+    health = stream.health()
+    assert health['merge_server_regression_ms'] == (
+        cache_mod.MAX_CAUSAL_SERVER_REGRESSION_MS)

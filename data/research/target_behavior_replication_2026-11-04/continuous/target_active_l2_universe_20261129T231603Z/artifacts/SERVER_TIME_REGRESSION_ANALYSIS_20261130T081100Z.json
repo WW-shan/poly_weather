@@ -1,0 +1,486 @@
+{
+  "aggregate": {
+    "adjacent_same_lane_server_regressions": 2336,
+    "all_failures_same_phase": "startup_after_4906_of_4906_tokens_ready",
+    "all_failures_zero_transport_gap": true,
+    "market_events": 72021,
+    "output_order_regressions": 0,
+    "receive_lag_vs_prior_ms": {
+      "max": 56.296,
+      "min": 0.011,
+      "p50": 1.575,
+      "p95": 14.088,
+      "p99": 25.341
+    },
+    "regression_ms": {
+      "max": 65,
+      "min": 1,
+      "p50": 4.0,
+      "p95": 17,
+      "p99": 29
+    },
+    "sessions": 3
+  },
+  "finding": {
+    "bounded_contract_evidence": "Observed emitted-stream same-lane regressions were at most 44 ms with at most 55.587 ms receive lag, below the existing replay/live causal regression bound of 1000 ms.",
+    "decision": "Use the existing 1000 ms causal server-regression bound as a publication-lag floor: a later server timestamp cannot reach the emitted watermark until every lane has advanced at least 1000 ms beyond it. Preserve fail-closed behavior for regressions beyond the bound.",
+    "not_root_cause": [
+      "transport loss",
+      "token startup incompleteness",
+      "fee schedule incompleteness",
+      "cross-shard startup readiness",
+      "lane disconnects",
+      "receive-order reversal"
+    ],
+    "root_cause": "The public CLOB feed can deliver price_change frames whose millisecond server timestamps regress within one physical lane while receive order remains causal. Per-row reorder ageing admits a later-timestamp frame before a still-buffered older frame, advances the emitted server watermark, and then rejects the older unique frame."
+  },
+  "generated_utc": "2026-11-30T08:11:00Z",
+  "method": {
+    "limitation": "The three unique frame fingerprints that triggered LateLaneEventError remained pending and therefore are absent from the event tapes; their timestamp regression and lane are taken from the explicit fatal diagnostics in the stop boundaries.",
+    "output_order_test": "Within each shard, sort retained events by canonical emitted receive time and compare adjacent server timestamps.",
+    "regression_test": "Within each (shard, lane), sort retained unique market events by source receive time and compare adjacent server timestamps."
+  },
+  "preflight_dir": "data/research/target_behavior_replication_2026-11-04/continuous/target_active_l2_universe_20261129T231603Z/artifacts/preflight_redundant_20261130T080900Z_lanebarrier",
+  "schema": "poly_weather.target_active_l2_server_regression_analysis_v1",
+  "sessions": [
+    {
+      "adjacent_same_lane_server_regressions": 706,
+      "duration_seconds": 9.283,
+      "emitted_output_order_regressions": 0,
+      "event_type_counts_for_regressions": {
+        "price_change": 706
+      },
+      "fatal_error": {
+        "error": "unique lane event is older than the emitted shard watermark: server_ts=1796026197737 watermark=1796026197744 event_type=price_change lanes=[0]",
+        "kind": "merge"
+      },
+      "fatal_errors": [
+        {
+          "error": "unique lane event is older than the emitted shard watermark: server_ts=1796026197737 watermark=1796026197744 event_type=price_change lanes=[0]",
+          "kind": "merge",
+          "shard": 0,
+          "ts": 1796026203.1742778
+        },
+        {
+          "error": "unique lane event is older than the emitted shard watermark: server_ts=1796026197737 watermark=1796026197744 event_type=price_change lanes=[0]",
+          "kind": "merge",
+          "shard": 0,
+          "ts": 1796026210.059854
+        }
+      ],
+      "gaps": 0,
+      "lane_count_with_events": 32,
+      "lane_reconnects": 0,
+      "largest_regressions": [
+        {
+          "event_type": "price_change",
+          "lane": 0,
+          "prior_server_ts_ms": 1796026190054,
+          "receive_lag_vs_prior_ms": 0.033,
+          "regression_ms": 52,
+          "server_ts_ms": 1796026190002,
+          "shard": 2
+        },
+        {
+          "event_type": "price_change",
+          "lane": 1,
+          "prior_server_ts_ms": 1796026190062,
+          "receive_lag_vs_prior_ms": 0.016,
+          "regression_ms": 44,
+          "server_ts_ms": 1796026190018,
+          "shard": 11
+        },
+        {
+          "event_type": "price_change",
+          "lane": 1,
+          "prior_server_ts_ms": 1796026197589,
+          "receive_lag_vs_prior_ms": 2.335,
+          "regression_ms": 38,
+          "server_ts_ms": 1796026197551,
+          "shard": 3
+        },
+        {
+          "event_type": "price_change",
+          "lane": 1,
+          "prior_server_ts_ms": 1796026190039,
+          "receive_lag_vs_prior_ms": 29.891,
+          "regression_ms": 37,
+          "server_ts_ms": 1796026190002,
+          "shard": 1
+        },
+        {
+          "event_type": "price_change",
+          "lane": 0,
+          "prior_server_ts_ms": 1796026190054,
+          "receive_lag_vs_prior_ms": 0.033,
+          "regression_ms": 37,
+          "server_ts_ms": 1796026190017,
+          "shard": 10
+        },
+        {
+          "event_type": "price_change",
+          "lane": 0,
+          "prior_server_ts_ms": 1796026193578,
+          "receive_lag_vs_prior_ms": 3.122,
+          "regression_ms": 37,
+          "server_ts_ms": 1796026193541,
+          "shard": 3
+        },
+        {
+          "event_type": "price_change",
+          "lane": 1,
+          "prior_server_ts_ms": 1796026193624,
+          "receive_lag_vs_prior_ms": 0.015,
+          "regression_ms": 35,
+          "server_ts_ms": 1796026193589,
+          "shard": 14
+        },
+        {
+          "event_type": "price_change",
+          "lane": 1,
+          "prior_server_ts_ms": 1796026193578,
+          "receive_lag_vs_prior_ms": 7.445,
+          "regression_ms": 31,
+          "server_ts_ms": 1796026193547,
+          "shard": 9
+        },
+        {
+          "event_type": "price_change",
+          "lane": 1,
+          "prior_server_ts_ms": 1796026190074,
+          "receive_lag_vs_prior_ms": 8.392,
+          "regression_ms": 30,
+          "server_ts_ms": 1796026190044,
+          "shard": 1
+        },
+        {
+          "event_type": "price_change",
+          "lane": 1,
+          "prior_server_ts_ms": 1796026192763,
+          "receive_lag_vs_prior_ms": 5.33,
+          "regression_ms": 29,
+          "server_ts_ms": 1796026192734,
+          "shard": 8
+        }
+      ],
+      "market_events": 20386,
+      "physical_connections": 32,
+      "ready_tokens": 4906,
+      "receive_lag_vs_prior_ms": {
+        "max": 49.673,
+        "min": 0.011,
+        "p50": 1.182,
+        "p95": 13.151,
+        "p99": 23.875
+      },
+      "reconnects": 0,
+      "redundancy_ready": true,
+      "registered_tokens": 4906,
+      "regression_ms": {
+        "max": 52,
+        "min": 1,
+        "p50": 4.0,
+        "p95": 16,
+        "p99": 30
+      },
+      "session_id": "0ac6c356d427455e8124e8000873ac58",
+      "start_received_ts": 1796026200.805023,
+      "stop_received_ts": 1796026210.0877922,
+      "tape_path": "data/research/target_behavior_replication_2026-11-04/continuous/target_active_l2_universe_20261129T231603Z/artifacts/preflight_redundant_20261130T080900Z_lanebarrier/l2/events_20261130_0ac6c356d427455e8124e8000873ac58.jsonl",
+      "tape_sha256": "f65d91a2c6030b3eee3446cc5515c0764b27323e67167e707e3fc61d4a1648b9"
+    },
+    {
+      "adjacent_same_lane_server_regressions": 578,
+      "duration_seconds": 3.397,
+      "emitted_output_order_regressions": 0,
+      "event_type_counts_for_regressions": {
+        "price_change": 578
+      },
+      "fatal_error": {
+        "error": "unique lane event is older than the emitted shard watermark: server_ts=1796026233697 watermark=1796026233704 event_type=price_change lanes=[0]",
+        "kind": "merge"
+      },
+      "fatal_errors": [
+        {
+          "error": "unique lane event is older than the emitted shard watermark: server_ts=1796026233697 watermark=1796026233704 event_type=price_change lanes=[0]",
+          "kind": "merge",
+          "shard": 0,
+          "ts": 1796026239.137214
+        },
+        {
+          "error": "unique lane event is older than the emitted shard watermark: server_ts=1796026233697 watermark=1796026233704 event_type=price_change lanes=[0]",
+          "kind": "merge",
+          "shard": 0,
+          "ts": 1796026241.3557498
+        }
+      ],
+      "gaps": 0,
+      "lane_count_with_events": 32,
+      "lane_reconnects": 0,
+      "largest_regressions": [
+        {
+          "event_type": "price_change",
+          "lane": 1,
+          "prior_server_ts_ms": 1796026218932,
+          "receive_lag_vs_prior_ms": 0.035,
+          "regression_ms": 65,
+          "server_ts_ms": 1796026218867,
+          "shard": 2
+        },
+        {
+          "event_type": "price_change",
+          "lane": 1,
+          "prior_server_ts_ms": 1796026218896,
+          "receive_lag_vs_prior_ms": 22.022,
+          "regression_ms": 39,
+          "server_ts_ms": 1796026218857,
+          "shard": 2
+        },
+        {
+          "event_type": "price_change",
+          "lane": 1,
+          "prior_server_ts_ms": 1796026222663,
+          "receive_lag_vs_prior_ms": 0.039,
+          "regression_ms": 36,
+          "server_ts_ms": 1796026222627,
+          "shard": 1
+        },
+        {
+          "event_type": "price_change",
+          "lane": 1,
+          "prior_server_ts_ms": 1796026231701,
+          "receive_lag_vs_prior_ms": 2.499,
+          "regression_ms": 34,
+          "server_ts_ms": 1796026231667,
+          "shard": 5
+        },
+        {
+          "event_type": "price_change",
+          "lane": 0,
+          "prior_server_ts_ms": 1796026228031,
+          "receive_lag_vs_prior_ms": 4.772,
+          "regression_ms": 31,
+          "server_ts_ms": 1796026228000,
+          "shard": 9
+        },
+        {
+          "event_type": "price_change",
+          "lane": 0,
+          "prior_server_ts_ms": 1796026232884,
+          "receive_lag_vs_prior_ms": 6.826,
+          "regression_ms": 31,
+          "server_ts_ms": 1796026232853,
+          "shard": 6
+        },
+        {
+          "event_type": "price_change",
+          "lane": 1,
+          "prior_server_ts_ms": 1796026218854,
+          "receive_lag_vs_prior_ms": 17.466,
+          "regression_ms": 29,
+          "server_ts_ms": 1796026218825,
+          "shard": 2
+        },
+        {
+          "event_type": "price_change",
+          "lane": 0,
+          "prior_server_ts_ms": 1796026218893,
+          "receive_lag_vs_prior_ms": 33.617,
+          "regression_ms": 29,
+          "server_ts_ms": 1796026218864,
+          "shard": 1
+        },
+        {
+          "event_type": "price_change",
+          "lane": 1,
+          "prior_server_ts_ms": 1796026218940,
+          "receive_lag_vs_prior_ms": 1.162,
+          "regression_ms": 29,
+          "server_ts_ms": 1796026218911,
+          "shard": 2
+        },
+        {
+          "event_type": "price_change",
+          "lane": 0,
+          "prior_server_ts_ms": 1796026228034,
+          "receive_lag_vs_prior_ms": 12.808,
+          "regression_ms": 28,
+          "server_ts_ms": 1796026228006,
+          "shard": 6
+        }
+      ],
+      "market_events": 16633,
+      "physical_connections": 32,
+      "ready_tokens": 4906,
+      "receive_lag_vs_prior_ms": {
+        "max": 56.296,
+        "min": 0.013,
+        "p50": 2.168,
+        "p95": 15.013,
+        "p99": 30.329
+      },
+      "reconnects": 0,
+      "redundancy_ready": true,
+      "registered_tokens": 4906,
+      "regression_ms": {
+        "max": 65,
+        "min": 1,
+        "p50": 5.0,
+        "p95": 19,
+        "p99": 29
+      },
+      "session_id": "9809344835b24cebbc04f816e8e0c39b",
+      "start_received_ts": 1796026237.9906209,
+      "stop_received_ts": 1796026241.3873,
+      "tape_path": "data/research/target_behavior_replication_2026-11-04/continuous/target_active_l2_universe_20261129T231603Z/artifacts/preflight_redundant_20261130T080900Z_lanebarrier/l2/events_20261130_9809344835b24cebbc04f816e8e0c39b.jsonl",
+      "tape_sha256": "51617a5fe797cc5c81341ff73c2c5b1b94d199db1ccbb4ff28cc371daeffd64d"
+    },
+    {
+      "adjacent_same_lane_server_regressions": 1052,
+      "duration_seconds": 14.403,
+      "emitted_output_order_regressions": 0,
+      "event_type_counts_for_regressions": {
+        "price_change": 1052
+      },
+      "fatal_error": {
+        "error": "unique lane event is older than the emitted shard watermark: server_ts=1796026166640 watermark=1796026166650 event_type=price_change lanes=[1]",
+        "kind": "merge"
+      },
+      "fatal_errors": [
+        {
+          "error": "unique lane event is older than the emitted shard watermark: server_ts=1796026166640 watermark=1796026166650 event_type=price_change lanes=[1]",
+          "kind": "merge",
+          "shard": 0,
+          "ts": 1796026172.0694258
+        },
+        {
+          "error": "unique lane event is older than the emitted shard watermark: server_ts=1796026166640 watermark=1796026166650 event_type=price_change lanes=[1]",
+          "kind": "merge",
+          "shard": 0,
+          "ts": 1796026174.291581
+        }
+      ],
+      "gaps": 0,
+      "lane_count_with_events": 32,
+      "lane_reconnects": 0,
+      "largest_regressions": [
+        {
+          "event_type": "price_change",
+          "lane": 0,
+          "prior_server_ts_ms": 1796026148319,
+          "receive_lag_vs_prior_ms": 0.028,
+          "regression_ms": 44,
+          "server_ts_ms": 1796026148275,
+          "shard": 8
+        },
+        {
+          "event_type": "price_change",
+          "lane": 1,
+          "prior_server_ts_ms": 1796026149944,
+          "receive_lag_vs_prior_ms": 1.965,
+          "regression_ms": 41,
+          "server_ts_ms": 1796026149903,
+          "shard": 6
+        },
+        {
+          "event_type": "price_change",
+          "lane": 1,
+          "prior_server_ts_ms": 1796026165965,
+          "receive_lag_vs_prior_ms": 7.57,
+          "regression_ms": 37,
+          "server_ts_ms": 1796026165928,
+          "shard": 1
+        },
+        {
+          "event_type": "price_change",
+          "lane": 0,
+          "prior_server_ts_ms": 1796026165973,
+          "receive_lag_vs_prior_ms": 14.712,
+          "regression_ms": 37,
+          "server_ts_ms": 1796026165936,
+          "shard": 14
+        },
+        {
+          "event_type": "price_change",
+          "lane": 0,
+          "prior_server_ts_ms": 1796026160009,
+          "receive_lag_vs_prior_ms": 0.012,
+          "regression_ms": 30,
+          "server_ts_ms": 1796026159979,
+          "shard": 5
+        },
+        {
+          "event_type": "price_change",
+          "lane": 1,
+          "prior_server_ts_ms": 1796026149716,
+          "receive_lag_vs_prior_ms": 0.019,
+          "regression_ms": 29,
+          "server_ts_ms": 1796026149687,
+          "shard": 0
+        },
+        {
+          "event_type": "price_change",
+          "lane": 0,
+          "prior_server_ts_ms": 1796026149923,
+          "receive_lag_vs_prior_ms": 12.472,
+          "regression_ms": 28,
+          "server_ts_ms": 1796026149895,
+          "shard": 3
+        },
+        {
+          "event_type": "price_change",
+          "lane": 1,
+          "prior_server_ts_ms": 1796026165959,
+          "receive_lag_vs_prior_ms": 1.172,
+          "regression_ms": 26,
+          "server_ts_ms": 1796026165933,
+          "shard": 14
+        },
+        {
+          "event_type": "price_change",
+          "lane": 0,
+          "prior_server_ts_ms": 1796026148022,
+          "receive_lag_vs_prior_ms": 0.105,
+          "regression_ms": 25,
+          "server_ts_ms": 1796026147997,
+          "shard": 9
+        },
+        {
+          "event_type": "price_change",
+          "lane": 0,
+          "prior_server_ts_ms": 1796026165976,
+          "receive_lag_vs_prior_ms": 4.34,
+          "regression_ms": 25,
+          "server_ts_ms": 1796026165951,
+          "shard": 3
+        }
+      ],
+      "market_events": 35002,
+      "physical_connections": 32,
+      "ready_tokens": 4906,
+      "receive_lag_vs_prior_ms": {
+        "max": 55.586,
+        "min": 0.011,
+        "p50": 0.871,
+        "p95": 12.566,
+        "p99": 25.005
+      },
+      "reconnects": 0,
+      "redundancy_ready": true,
+      "registered_tokens": 4906,
+      "regression_ms": {
+        "max": 44,
+        "min": 1,
+        "p50": 3.0,
+        "p95": 16,
+        "p99": 23
+      },
+      "session_id": "f2f28e7051f64e1db1fe9914ac137372",
+      "start_received_ts": 1796026159.9492202,
+      "stop_received_ts": 1796026174.3521888,
+      "tape_path": "data/research/target_behavior_replication_2026-11-04/continuous/target_active_l2_universe_20261129T231603Z/artifacts/preflight_redundant_20261130T080900Z_lanebarrier/l2/events_20261130_f2f28e7051f64e1db1fe9914ac137372.jsonl",
+      "tape_sha256": "529bb6d91b27f3df79a03b6caacbac976edb952b8c4e1ecfb60f18e0fd6d5ad6"
+    }
+  ],
+  "source_kind": "recorded public L2 market-event tapes from three bounded redundant-lane preflights"
+}

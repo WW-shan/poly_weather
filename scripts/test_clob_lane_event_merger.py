@@ -71,6 +71,131 @@ def test_cross_lane_frames_emit_in_server_time_order():
     assert [row['lanes'] for row in rows] == [[1], [0]]
 
 
+def test_active_lane_server_barrier_holds_a_faster_lane_until_the_peer_catches_up():
+    from clob_lane_event_merger import LaneEventMerger
+
+    clock = {'now': 100.0}
+    merger = LaneEventMerger(
+        clock=lambda: clock['now'], reorder_seconds=5,
+        enforce_server_order=True)
+    merger.set_active_lanes(0, {0, 1})
+    newer_on_lane_0 = _price_change(1_700_000_002_167, size='7')
+    older_on_lane_1 = _price_change(1_700_000_002_161, size='6')
+
+    merger.submit(0, newer_on_lane_0, lane_id=0, received_ts=100.0)
+    merger.submit(0, older_on_lane_1, lane_id=1, received_ts=100.1)
+    clock['now'] = 106.0
+
+    # The independent lane is still at server time 2161.  Only that safe
+    # prefix may be emitted; lane 0's 2167 frame must remain buffered until the
+    # peer reaches it.  Otherwise the peer's slightly older frame arrives after
+    # the watermark and must fail closed.
+    rows = merger.drain(0)
+    assert [int(row['item']['timestamp']) for row in rows] == [
+        1_700_000_002_161]
+
+    merger.submit(
+        0, _price_change(1_700_000_002_170, size='9'), lane_id=1,
+        received_ts=100.1)
+    rows = merger.drain(0)
+    assert [int(row['item']['timestamp']) for row in rows] == [
+        1_700_000_002_167]
+
+    merger.submit(
+        0, _price_change(1_700_000_002_172, size='10'), lane_id=0,
+        received_ts=100.2)
+    rows = merger.drain(0)
+    assert [int(row['item']['timestamp']) for row in rows] == [
+        1_700_000_002_170]
+
+    merger.submit(
+        0, _price_change(1_700_000_002_175, size='11'), lane_id=1,
+        received_ts=100.3)
+    rows = merger.drain(0)
+    assert [int(row['item']['timestamp']) for row in rows] == [
+        1_700_000_002_172]
+
+
+def test_server_regression_frontier_holds_later_timestamp_until_peer_arrives():
+    from clob_lane_event_merger import LaneEventMerger
+
+    clock = {'now': 100.0}
+    merger = LaneEventMerger(
+        clock=lambda: clock['now'], reorder_seconds=1,
+        enforce_server_order=True, max_server_regression_ms=1_000)
+    merger.set_active_lanes(0, {0, 1})
+    base = 1_700_000_010_000
+
+    merger.submit(
+        0, _price_change(base + 2_000, size='8'), lane_id=0,
+        received_ts=100.0)
+    merger.submit(
+        0, _price_change(base + 2_000, size='9'), lane_id=1,
+        received_ts=100.1)
+    clock['now'] = 101.1
+
+    # A 1,000 ms publication lag keeps the newer timestamp provisional.  The
+    # public feed may still deliver a same-lane frame with a slightly older
+    # server timestamp in causal receive order.
+    assert merger.drain(0) == []
+
+    merger.submit(
+        0, _price_change(base + 1_990, size='7'), lane_id=0,
+        received_ts=101.2)
+    merger.submit(
+        0, _price_change(base + 3_010, size='10'), lane_id=0,
+        received_ts=101.3)
+    merger.submit(
+        0, _price_change(base + 3_005, size='11'), lane_id=1,
+        received_ts=101.4)
+    clock['now'] = 102.5
+
+    rows = merger.drain(0)
+    assert [int(row['item']['timestamp']) for row in rows] == [
+        base + 1_990, base + 2_000, base + 2_000]
+
+
+def test_server_regression_beyond_bound_still_fails_closed():
+    from clob_lane_event_merger import LaneEventMerger, LateLaneEventError
+
+    clock = {'now': 100.0}
+    merger = LaneEventMerger(
+        clock=lambda: clock['now'], reorder_seconds=1,
+        enforce_server_order=True, max_server_regression_ms=1_000)
+    merger.set_active_lanes(0, {0, 1})
+    base = 1_700_000_020_000
+
+    for lane in (0, 1):
+        merger.submit(
+            0, _price_change(base + 1_000, size=f'1{lane}'), lane_id=lane,
+            received_ts=100.0)
+    clock['now'] = 101.1
+    assert merger.drain(0) == []
+
+    for lane in (0, 1):
+        merger.submit(
+            0, _price_change(base + 2_000, size=f'2{lane}'), lane_id=lane,
+            received_ts=100.1)
+    clock['now'] = 102.2
+    assert [int(row['item']['timestamp']) for row in merger.drain(0)] == [
+        base + 1_000, base + 1_000]
+
+    for lane in (0, 1):
+        merger.submit(
+            0, _price_change(base + 3_000, size=f'3{lane}'), lane_id=lane,
+            received_ts=100.2)
+    clock['now'] = 103.3
+    assert [int(row['item']['timestamp']) for row in merger.drain(0)] == [
+        base + 2_000, base + 2_000]
+
+    merger.submit(
+        0, _price_change(base + 499, size='12'), lane_id=0,
+        received_ts=100.3)
+    clock['now'] = 104.4
+    with pytest.raises(LateLaneEventError, match='watermark'):
+        merger.drain(0)
+
+
 def test_book_precedes_delta_at_equal_server_timestamp():
     from clob_lane_event_merger import LaneEventMerger
 
@@ -151,8 +276,13 @@ def test_unique_frame_older_than_emitted_watermark_fails_closed():
     merger.submit(0, _price_change(1_700_000_001_500, price='.41'),
                   lane_id=1, received_ts=101.0)
     clock['now'] = 102.0
-    with pytest.raises(LateLaneEventError, match='older'):
+    with pytest.raises(LateLaneEventError, match='older') as captured:
         merger.drain(0)
+    message = str(captured.value)
+    assert 'server_ts=1700000001500' in message
+    assert 'watermark=1700000002000' in message
+    assert 'event_type=price_change' in message
+    assert 'lanes=[1]' in message
 
 
 def test_discard_drops_pending_frames_without_marking_them_seen():

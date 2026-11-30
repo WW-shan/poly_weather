@@ -12,7 +12,7 @@ from typing import Any, Awaitable, Callable, Iterable
 
 import websockets
 
-from clob_book_cache import BookCache
+from clob_book_cache import BookCache, MAX_CAUSAL_SERVER_REGRESSION_MS
 from clob_lane_event_merger import (
     LaneEventMerger, LaneMergeError, LateLaneEventError,
 )
@@ -247,6 +247,13 @@ class ClobMarketCacheStream:
             seen_ttl_seconds=self.replica_seen_ttl_seconds,
             max_pending=self.replica_max_pending_per_shard,
             enforce_server_order=self.replicas_per_shard > 1,
+            # A zero reorder window intentionally disables deferred
+            # publication for deterministic unit callers.  The deployed
+            # redundant collector uses a positive reorder window and inherits
+            # the same causal regression bound as replay/live BookCache.
+            max_server_regression_ms=(
+                MAX_CAUSAL_SERVER_REGRESSION_MS
+                if self.replica_reorder_seconds > 0 else 0),
         )
         self._running = False
         self._terminal_redundancy_ready: bool | None = None
@@ -270,6 +277,12 @@ class ClobMarketCacheStream:
         self._continuity_events: list[dict[str, Any]] = []
         self._initialized_shards: set[int] = set()
         self._initialized_at: dict[int, float] = {}
+        # A shard becomes locally ready when both lanes have sent one book for
+        # every token.  Live server-time emission must still wait until every
+        # startup shard reaches that state; otherwise an early shard watermark
+        # can advance while another lane is still draining its bootstrap burst.
+        self._startup_barrier_at: float | None = None
+        self._fatal_error: dict[str, str] | None = None
         self._replica_bootstrap_superseded = 0
         self._heartbeats_sent = 0
         self._pongs_received = 0
@@ -440,6 +453,12 @@ class ClobMarketCacheStream:
         self._clear_resolved_startup_errors()
         ready = len(self.cache.ready_tokens())
         return {
+            'status': (
+                'failed' if self._fatal_error is not None
+                else 'running' if self._running else 'stopped'),
+            'fatal_error': (
+                dict(self._fatal_error)
+                if self._fatal_error is not None else None),
             'running': self._running,
             'shards': [
                 self._shard_projection(shard)
@@ -470,6 +489,9 @@ class ClobMarketCacheStream:
             'replica_bootstrap_superseded': (
                 self._replica_bootstrap_superseded),
             'replica_reorder_pending': self._merger.pending_total(),
+            'merge_server_regression_ms': int(getattr(
+                self._merger, 'max_server_regression_ms',
+                MAX_CAUSAL_SERVER_REGRESSION_MS)),
             'continuity_events': [dict(row) for row in self._continuity_events],
             'reconnects': self._reconnects,
             'gaps': self._gaps,
@@ -543,10 +565,32 @@ class ClobMarketCacheStream:
         if set(self.shards[int(shard)]).issubset(self._lane_seen_books[key]):
             lane['ready'] = True
             lane['ready_generation'] = int(lane.get('generation') or 0)
+            self._merger.set_active_lanes(
+                int(shard), self._ready_lane_ids(int(shard)))
             if self._ready_lane_count(int(shard)) >= self.replicas_per_shard:
                 self._initialized_shards.add(int(shard))
                 self._initialized_at.setdefault(
                     int(shard), float(self.clock_fn()))
+                self._maybe_set_startup_barrier()
+
+    def _maybe_set_startup_barrier(self) -> None:
+        """Freeze one common live-watermark epoch for redundant startup."""
+        if self.replicas_per_shard <= 1:
+            if self._startup_barrier_at is None:
+                self._startup_barrier_at = 0.0
+            return
+        if self._startup_barrier_at is not None:
+            return
+        if len(self._initialized_shards) != len(self.shards):
+            return
+        if any(
+                self._ready_lane_count(shard) < self.replicas_per_shard
+                for shard in range(len(self.shards))):
+            return
+        self._startup_barrier_at = max(
+            float(self.clock_fn()),
+            max(self._initialized_at.values(), default=0.0),
+        )
 
     def _apply_item(
             self,
@@ -615,11 +659,17 @@ class ClobMarketCacheStream:
         if (not force and self.replicas_per_shard > 1
                 and int(shard) not in self._initialized_shards):
             return 0
-        if (not force and self.replica_reorder_seconds > 0
-                and float(self.clock_fn()) < (
-                    float(self._initialized_at.get(int(shard), 0.0))
-                    + self.replica_reorder_seconds)):
-            return 0
+        if not force and self.replicas_per_shard > 1:
+            if self._startup_barrier_at is None:
+                return 0
+            ready_at = max(
+                self._startup_barrier_at,
+                float(self._initialized_at.get(int(shard), 0.0)),
+            )
+            if (self.replica_reorder_seconds > 0
+                    and float(self.clock_fn()) < (
+                        ready_at + self.replica_reorder_seconds)):
+                return 0
         rows = self._merger.drain(int(shard), force=force)
         emitted = 0
         for row in rows:
@@ -651,6 +701,10 @@ class ClobMarketCacheStream:
                 self._flush_all()
             except Exception as exc:
                 if not self._stop_event.is_set():
+                    self._fatal_error = {
+                        'kind': 'merge',
+                        'error': self._error_message(exc),
+                    }
                     self._record_error(0, 'merge', exc)
                     self._stop_event.set()
                 return
@@ -859,6 +913,8 @@ class ClobMarketCacheStream:
                 self._sockets.pop(key, None)
                 lane['connected'] = False
                 lane['ready'] = False
+                self._merger.set_active_lanes(
+                    int(shard), self._ready_lane_ids(int(shard)))
                 covered = False
                 survivors: list[int] = []
                 if connected and not self._stop_event.is_set():
@@ -971,6 +1027,7 @@ class ClobMarketCacheStream:
         return False
 
     def _append_lane_state(self, shard: int) -> None:
+        self._merger.set_active_lanes(int(shard), set())
         for lane in range(self.replicas_per_shard):
             key = (int(shard), int(lane))
             self._lane_started[key] = asyncio.Event()

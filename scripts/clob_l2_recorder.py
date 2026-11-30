@@ -1417,6 +1417,8 @@ async def run_period(
                     stream, 'replicas_per_shard', int(replicas_per_shard)),
                 'replica_reorder_ms': getattr(
                     stream, 'replica_reorder_ms', float(replica_reorder_ms)),
+                'merge_server_regression_ms': stream_health.get(
+                    'merge_server_regression_ms'),
             },
             'physical_connections': stream_health.get(
                 'physical_connections', stream_health.get('connections')),
@@ -1438,6 +1440,7 @@ async def run_period(
                 'replica_reorder_pending'),
             'continuity_events': list(
                 stream_health.get('continuity_events') or []),
+            'fatal_error': stream_health.get('fatal_error'),
             'shard_health': [dict(row) for row in stream_health.get('shards', [])],
             **_status_tape_fields(
                 sink, session_id=session_id,
@@ -1457,6 +1460,8 @@ async def run_period(
                 else 'incomplete'),
             'errors': list(stream_health.get('errors', [])),
         })
+        if stream_health.get('fatal_error'):
+            status['status'] = 'failed'
         if status['missing_fee_schedule_tokens']:
             if cache_status == 'running':
                 status['status'] = 'degraded'
@@ -1595,6 +1600,10 @@ async def run_period(
 
     try:
         health = await stream.start(wait_for_ready=True)
+        if health.get('fatal_error'):
+            raise RuntimeError(
+                'L2 stream merge failed: '
+                + str(health['fatal_error'].get('error') or 'unknown'))
         if heartbeat_task.done():
             await asyncio.gather(heartbeat_task, return_exceptions=True)
         if (int(replicas_per_shard) > 1
@@ -1660,6 +1669,11 @@ async def run_period(
                 sleep_for = min(
                     sleep_for, max(0.01, next_discovery - now))
             await asyncio.sleep(sleep_for)
+            stream_health = stream.health()
+            if stream_health.get('fatal_error'):
+                raise RuntimeError(
+                    'L2 stream merge failed: '
+                    + str(stream_health['fatal_error'].get('error') or 'unknown'))
             if (journal is not None and candidate_provider is not None
                     and time.monotonic() >= next_discovery):
                 candidates = await candidate_provider()
