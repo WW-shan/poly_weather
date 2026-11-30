@@ -1,4 +1,13 @@
 {
+  "autofinish": {
+    "caffeinate_pid": 44418,
+    "monitor_pid": 41624,
+    "pid": 44281,
+    "policy": "wait for natural stop and a covering trade-coverage cycle, stop the collector, run admission; only on PASS run the frozen target-taker protocol exactly once",
+    "script": "/Users/ww/Project/poly_weather/data/research/target_behavior_replication_2026-11-04/continuous/target_active_l2_universe_20261129T231603Z/artifacts/complete_after_stop.py",
+    "stage": "waiting_for_stop",
+    "state_path": "/Users/ww/Project/poly_weather/data/research/target_behavior_replication_2026-11-04/continuous/target_active_l2_universe_20261129T231603Z/artifacts/deploy_20261130T004409Z/AUTOFINISH_STATE.json"
+  },
   "boundaries": {
     "pnl": "PNL_PENDING",
     "private_lifecycle_queue_fees": "DATA_BLOCKED",
@@ -46,11 +55,11 @@
     "start_epoch": 1795999449.8516061,
     "type": "l2_session"
   },
-  "last_checkpoint_utc": "2026-11-30T00:46:34Z",
+  "last_checkpoint_utc": "2026-11-30T01:10:42Z",
   "mission_id": "target_active_l2_universe_20261129T231603Z",
   "next_action": "Monitor session a413acdcf39b487e8cb1199417e872dd to its natural 24h stop; do not restart or kill it; preserve final journal and run admission plus the unchanged target-taker protocol.",
   "no_progress_cycles": 0,
-  "progress_signature": "Final session a413acdcf39b487e8cb1199417e872dd started 2026-11-30T00:44:09Z with 2068/2068 tokens, 7/7 shards, complete fees, zero gaps/reconnects/errors and zero stale/server-time counters.",
+  "progress_signature": "Session a413acdcf39b487e8cb1199417e872dd running clean at 01:08:43Z: 2070/2070 tokens (late condition discovered and shard added), 8/8 connections, complete fees, zero gaps/reconnects/errors, zero stale/server-time counters, 3 reconciled stale snapshots.",
   "same_blocker_cycles": 0,
   "schema": "target_research_state_v1",
   "snapshot": {
