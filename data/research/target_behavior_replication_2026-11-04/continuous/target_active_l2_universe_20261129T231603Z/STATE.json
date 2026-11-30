@@ -11,7 +11,7 @@
     "confirmation_sessions_completed": 0,
     "live_orders_signed": 0,
     "orders_submitted": 0,
-    "sessions_deployed": 7,
+    "sessions_deployed": 8,
     "target_taker_runs": 0
   },
   "current_hypothesis": "H-002",
@@ -55,6 +55,14 @@
       "reason": "autostart start boundary had universe_fresh=false; no natural stop",
       "session_id": "500f540ae13a40aa813ce643952f5f95",
       "status": "invalidated"
+    },
+    {
+      "expected_stop_utc": "2026-12-01T09:13:12Z",
+      "prereg_sha256": "0db35f0c311ffa2eb62b864ed36d0e22bf438c11f0c090437bf942befeeb905a",
+      "reason": "frozen full-catalog PIT confirmation deployment",
+      "session_id": "f41743491abd4409bdc8776310764aa0",
+      "start_utc": "2026-11-30T09:13:12Z",
+      "status": "running"
     }
   ],
   "design": {
@@ -75,20 +83,24 @@
   },
   "goal_id": "01a22988-e4b3-7502-8fde-a5c96fb68299",
   "incumbent": {
-    "admission": "NOT_ELIGIBLE_DURATION_278.271",
+    "deploy_dir": "data/research/target_behavior_replication_2026-11-04/continuous/target_active_l2_universe_20261129T231603Z/artifacts/deploy_20261130T091300Z",
+    "events_path": "data/tape/l2/events_20261130_f41743491abd4409bdc8776310764aa0.jsonl",
+    "expected_natural_stop_epoch": 1796116392.899225,
+    "expected_natural_stop_utc": "2026-12-01T09:13:12Z",
+    "manifest_sha256": "a3b73732a7eff03650af50bc6a5b54c486d101782eb21996ff7541ed73755712",
     "physical_connections": 32,
     "ready_tokens": 4906,
     "registered_tokens": 4906,
-    "replay_clean_sessions": 1,
-    "replay_complete_sessions": 1,
-    "session_id": "5d95e71e554144fab54185b172b39382",
+    "replicas_per_shard": 2,
+    "session_id": "f41743491abd4409bdc8776310764aa0",
     "shards": 16,
-    "status": "CLEAN_PREFLIGHT_ONLY",
-    "type": "l2_preflight"
+    "start_epoch": 1796029992.899225,
+    "status": "RUNNING",
+    "type": "l2_session"
   },
-  "last_checkpoint_utc": "2026-11-30T09:02:00Z",
+  "last_checkpoint_utc": "2026-11-30T09:14:00Z",
   "mission_id": "target_active_l2_universe_20261129T231603Z",
-  "next_action": "Commit and push the frozen prereg/state, launch DEPLOY_CONFIRMATION_SESSION.sh under caffeinate, keep the turn alive through the single natural stop, then run admission and the unchanged target-taker protocol exactly once.",
+  "next_action": "Keep the deployment process and this turn alive through the natural stop at 2026-12-01T09:13:12Z; then run admission once and the unchanged target-taker protocol exactly once only if admission passes.",
   "no_progress_cycles": 0,
   "preflight_history": [
     {
@@ -148,7 +160,7 @@
     "universe_sha256": "f9245db85398db23ba82e5c3bd2b98173e650698356286eb4492c8635c6a585a",
     "universe_tokens": 4906
   },
-  "status": "READY_TO_DEPLOY_CONFIRMATION",
+  "status": "RUNNING_CONFIRMATION_SESSION",
   "verification": {
     "clean_preflight": {
       "evidence_sha256": "0b4457ac4545cdc22179b1e09465d6f317a74e14965eb12f304552f8d79aa9ef",

@@ -1,19 +1,18 @@
 # Next Action
 
-1. Commit and push `PREREG_20261130T085600Z.json`, its hash, source hash
-   manifest, deployment wrapper and updated mission records using explicit
-   paths only.
-2. Launch exactly one confirmation session through
-   `caffeinate -dimsu zsh DEPLOY_CONFIRMATION_SESSION.sh <deploy-dir>`.
-3. Keep this turn alive until the single natural L2 stop boundary exists.
-   Confirm 4,906/4,906 tokens, 32/32 physical lanes, complete fees, two
-   replicas per shard, zero gaps/reconnects/errors/stale/server-time
-   regressions, and session duration in `[86,400, 86,700]` seconds.
-4. Run `finalize_target_active_session.py` once. Require admission PASS,
-   replay 21/21, continuity PASS, boundary/fee 11/11 and trade coverage 27/27.
-5. Only if admission passes, prepare and run the unchanged frozen target-taker
+1. Keep this turn and deployment session
+   `f41743491abd4409bdc8776310764aa0` alive through
+   `2026-12-01T09:13:12Z`.
+2. Poll `data/lake/l2_status.json` for cleanliness and the event tape for the
+   single natural stop boundary. Do not terminate, restart or select another
+   session.
+3. At stop, verify `4,906/4,906` ready tokens, `32/32` physical lanes, complete
+   fees, zero gaps/reconnects/errors/stale/server-time regressions, and actual
+   duration in `[86,400, 86,700]` seconds.
+4. Run `finalize_target_active_session.py` once. Require admission PASS, replay
+   21/21, continuity PASS, boundary/fee 11/11 and trade coverage 27/27.
+5. Only on admission PASS, prepare and run the unchanged frozen target-taker
    protocol exactly once with primary delay 30 seconds.
-6. Record request coverage, fills, fee coverage, causal depth reconciliation
-   and shared-depth audit without relaxing any gate.
-7. Keep PnL `PNL_PENDING`, private lifecycle/queue/fees `DATA_BLOCKED` and
-   production `NO-GO`; commit and push explicit evidence paths.
+6. Record all gates and commit/push explicit evidence paths. PnL remains
+   `PNL_PENDING`, private lifecycle/queue/fees `DATA_BLOCKED`, production
+   `NO-GO`.
