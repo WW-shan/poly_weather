@@ -18,7 +18,7 @@ def _market(*, condition='0x' + 'ab' * 32, slug, active=True, closed=False,
         'clobTokenIds': json.dumps(list(tokens)),
         'orderPriceMinTickSize': tick,
         'orderMinSize': 5,
-        'endDate': '2026-11-30T12:00:00Z',
+        'endDate': '2027-12-31T12:00:00Z',
         'feesEnabled': True,
         'makerBaseFee': 1000,
         'takerBaseFee': 1000,
@@ -107,6 +107,32 @@ def test_builder_selects_whole_event_and_enforces_half_open_lookback():
     too_old = [dict(activity[1])]
     assert tau.build_target_active_markets(
         events, too_old, start_ts=now, lookback_seconds=86_400) == []
+
+
+def test_builder_excludes_markets_ended_at_observation_time():
+    import target_active_universe as tau
+
+    observed = 1_800_000_000
+    event_slug = 'highest-temperature-in-x-on-november-29-2026'
+    ended = _market(
+        condition='0x' + '11' * 32, slug=event_slug + '-20c',
+        tokens=('OLD-Y', 'OLD-N'))
+    ended['endDate'] = '2026-11-29T12:00:00Z'
+    live = _market(
+        condition='0x' + '22' * 32, slug=event_slug + '-21c',
+        tokens=('LIVE-Y', 'LIVE-N'))
+    live['endDate'] = '2027-12-31T12:00:00Z'
+    activity = [{'type': 'TRADE', 'timestamp': observed - 1,
+                 'eventSlug': event_slug}]
+
+    rows = tau.build_target_active_markets(
+        [_event(event_slug, [ended, live])], activity,
+        start_ts=observed, seen_ts=observed)
+    baseline = tau.build_catalog_baseline(
+        [_event(event_slug, [ended, live])], seen_ts=observed)
+
+    assert [row['conditionId'] for row in rows] == ['0x' + '22' * 32]
+    assert sorted(baseline) == ['0x' + '22' * 32]
 
 
 def test_catalog_baseline_captures_every_active_temperature_condition():

@@ -9,19 +9,27 @@
   },
   "focused": {
     "command": "pytest <target-active and L2 focused suites> -q",
-    "duration_seconds": 24.8,
+    "duration_seconds": 24.89,
     "failed": 0,
-    "passed": 343,
+    "passed": 344,
     "status": "PASS"
   },
   "full_suite": {
     "command": "pytest -q",
-    "duration_seconds": 117.24,
+    "duration_seconds": 116.08,
     "failed": 0,
-    "passed": 3797,
+    "passed": 3798,
     "skipped": 52,
     "status": "PASS"
   },
   "schema": "poly_weather.target_active_l2_verification_v1",
-  "verified_utc": "2026-11-29T23:54:01Z"
+  "snapshot": {
+    "baseline_conditions": 1738,
+    "baseline_tokens": 3476,
+    "ended_markets_excluded": true,
+    "shards": 7,
+    "universe_conditions": 1034,
+    "universe_tokens": 2068
+  },
+  "verified_utc": "2026-11-30T00:02:30Z"
 }

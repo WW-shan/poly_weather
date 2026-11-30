@@ -1,16 +1,16 @@
 {
   "files": {
     "data/tape/target_active_catalog_baseline.json": {
-      "sha256": "4a264ff9ae855ba81bc16ac91ebc34abfc7d4a0a009c702c4b8f0ca70d714482",
-      "size": 1580314
+      "sha256": "1ac29ee0f3c5c919d775aff0f51e0f9135a11d847318c58b2adf5532ccfc9d88",
+      "size": 1306134
     },
     "data/tape/target_active_l2_snapshot.json": {
-      "sha256": "2821f5df92f64d2c4077d9ca70c3dbc11914632327f74f6069fcd89fb165c83e",
-      "size": 7596
+      "sha256": "ca7a4ff429ebbc65ab71e61481b435d6694fd4584cb9285fd5d44295545ed9df",
+      "size": 7595
     },
     "data/tape/target_active_l2_universe.json": {
-      "sha256": "ece511439adcb2cd53c0dbd7e3d5beda977bcbf2dfb4a8bdfe77a0fd85bfefdc",
-      "size": 929205
+      "sha256": "ea97b1d61c227eb72493e38e87a45918e63db7c5cb04c5a3baa40b9d094a495f",
+      "size": 779171
     },
     "docs/superpowers/plans/2026-11-29-target-active-weather-l2-universe.md": {
       "sha256": "8f94aa53556a5e9b97a48c27999e552932e0cf34bfa30fcdcd2e060b85c2eda7",
@@ -53,8 +53,8 @@
       "size": 10651
     },
     "scripts/target_active_universe.py": {
-      "sha256": "24096550766150e355069e58446f3b4e2ee2e97a34704807da17aa9c1bda4d57",
-      "size": 9613
+      "sha256": "0a0e0c87ff7b6fe1cb42fc123e390db2e1458bf8baad570f0c43fbc35bc224fd",
+      "size": 10132
     },
     "scripts/test_clob_l2_recorder.py": {
       "sha256": "f0d7de3eba40de0d4ed842dc6d49805194444a7102a5949860c284a02897aa34",
@@ -77,19 +77,19 @@
       "size": 41504
     },
     "scripts/test_sweeper_backoff.py": {
-      "sha256": "eb67484e7b15a3cdefc207ab7f9db9a5cefd4fdffaa75163052438f79b63b5fb",
-      "size": 28096
+      "sha256": "b5c0addd61fdd7bb3116e5d2175fb11f808628a23e2ca59bb88760cccf00d97d",
+      "size": 28318
     },
     "scripts/test_target_active_discovery.py": {
       "sha256": "4ba8a19c6d727944b94def1b1840302b6d8c5c6f3976ccdc7611505b208f6580",
       "size": 7226
     },
     "scripts/test_target_active_universe.py": {
-      "sha256": "82d01ab8ac42c0c47ff8964974660430ecfc86feab62d8a384db58aa065ebbf3",
-      "size": 8639
+      "sha256": "b01c2013b053ece7a5324ca6db1e78af193312ebee149b8ae52af733a83ae738",
+      "size": 9643
     }
   },
-  "generated_utc": "2026-11-29T23:51:22Z",
+  "generated_utc": "2026-11-29T23:59:05Z",
   "git_base_commit": "3e70180",
   "schema": "poly_weather.target_active_l2_source_hashes_v1"
 }

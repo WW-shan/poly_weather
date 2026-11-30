@@ -14,9 +14,10 @@
   The rest were not present in the legacy high-volume scope at the signal, or
   entered it only after session start/signal. No missing pair can be repaired
   from future data without cheating.
-- Frozen startup universe: 1,232 conditions, 2,464 tokens, 8 pair-preserving
+- Frozen startup universe: 1,034 conditions, 2,068 tokens, 7 pair-preserving
   shards at 320 assets, complete fees.
-- Full active catalog baseline: 2,101 conditions / 4,202 tokens.
+- Full active catalog baseline: 1,738 conditions / 3,476 tokens.
+- The replacement snapshot presently contains 13/19 of the d40/b272 missing conditions (9 highest, 4 lowest); the other six have ended. This is scope evidence, not a causal fill claim.
 - Membership events are append-only; a candidate is acknowledged only after
   durable journal/shard application.
 - Replay fails closed on missing/mismatched journals, final union mismatch or a

@@ -2,6 +2,7 @@
 """Point-in-time target-active highest/lowest temperature L2 universe."""
 from __future__ import annotations
 
+import datetime as dt
 import hashlib
 import json
 import math
@@ -32,6 +33,18 @@ def _finite_timestamp(value: Any) -> float | None:
     return number if math.isfinite(number) else None
 
 
+def _end_epoch(value: Any) -> float | None:
+    if value in (None, ''):
+        return None
+    try:
+        parsed = dt.datetime.fromisoformat(str(value).replace('Z', '+00:00'))
+    except (TypeError, ValueError, OverflowError):
+        return None
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=dt.timezone.utc)
+    return parsed.timestamp()
+
+
 def _normalize_market(event_slug: str, market: dict[str, Any], *,
                       seen: int) -> dict[str, Any] | None:
     if market.get('active') is not True or market.get('closed') is True:
@@ -55,6 +68,9 @@ def _normalize_market(event_slug: str, market: dict[str, Any], *,
     if not math.isfinite(tick) or tick <= 0 or tick > 1:
         return None
     if not math.isfinite(volume) or volume < 0:
+        return None
+    end_epoch = _end_epoch(market.get('endDate'))
+    if end_epoch is not None and end_epoch <= float(seen):
         return None
     schedule = _fee_schedule(market)
     row = {

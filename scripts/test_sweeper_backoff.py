@@ -537,6 +537,8 @@ if __name__ == '__main__':
 
 def test_reused_universe_reload_is_authoritative_without_rescan(monkeypatch):
     now = sweeper.time.time()
+    monkeypatch.setattr(sweeper, 'load_target_active_supplement',
+                        lambda **kwargs: [])
     current = [
         {'conditionId': '0xremoved', 'end': '2026-12-01T00:00:00Z',
          'accepting': True, 'seen': int(now)},
@@ -566,6 +568,8 @@ def test_reused_universe_reload_is_authoritative_without_rescan(monkeypatch):
 
 def test_startup_universe_reuse_does_not_scan_or_shrink(monkeypatch):
     now = sweeper.time.time()
+    monkeypatch.setattr(sweeper, 'load_target_active_supplement',
+                        lambda **kwargs: [])
     rows = [
         {'conditionId': '0xkeep', 'event': 'highest-temperature-in-x-on-2026-12-01',
          'bucket': '10°C', 'yes': 'y', 'no': 'n', 'tick': 0.01,
