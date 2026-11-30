@@ -472,10 +472,25 @@ class BookCache:
 
         bids = _levels(payload.get('bids'), side='bids')
         asks = _levels(payload.get('asks'), side='asks')
-        tick = _decimal(payload.get('tick_size', DEFAULT_TICK), field='tick_size')
+        # Initial market-channel books carry ``tick_size``; routine full-book
+        # refreshes omit both tick and minimum-order-size metadata.  Absence
+        # means "unchanged", not "reset to the global defaults": a token on a
+        # 0.001 grid must stay on that grid across every refresh, and a
+        # late refresh must remain comparable with its newer deltas.
+        raw_tick = payload.get('tick_size')
+        if raw_tick in (None, ''):
+            tick = _decimal(
+                state.get('tick_size', DEFAULT_TICK), field='tick_size')
+        else:
+            tick = _decimal(raw_tick, field='tick_size')
         if tick <= 0 or tick > 1:
             raise ValueError('tick_size must be within (0, 1]')
-        min_size = _decimal(payload.get('min_order_size', 0), field='min_order_size')
+        raw_min_size = payload.get('min_order_size')
+        if raw_min_size in (None, ''):
+            min_size = _decimal(
+                state.get('min_order_size', 0), field='min_order_size')
+        else:
+            min_size = _decimal(raw_min_size, field='min_order_size')
         if min_size < 0:
             raise ValueError('min_order_size must be non-negative')
         book_ts = _timestamp_ms(payload.get('timestamp'))

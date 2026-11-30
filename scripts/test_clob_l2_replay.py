@@ -1923,3 +1923,54 @@ def test_replay_rejects_membership_epoch_after_late_shard_event(tmp_path):
         'membership': epoch_row,
     }) is False
     assert r.summary()['manifest']['coverage_complete'] is False
+
+
+def test_replay_and_live_cache_agree_on_refresh_book_without_tick_metadata():
+    """Both engines must treat a metadata-free refresh as tick-stable.
+
+    The observed failure was a live-cache-only divergence: replay inherited
+    the current tick grid while the live cache reset it to 0.01, so an 8 ms
+    refresh/delta race failed reconciliation only in the recorder.
+    """
+    import clob_book_cache as cache_mod
+
+    cache = cache_mod.BookCache()
+    cache.register_tokens(['tok'], shard=0, generation=1)
+    r = replay.L2Replay()
+
+    initial = _book(ts='1700000100000')
+    initial['event']['tick_size'] = '0.001'
+    initial['event']['bids'] = [
+        {'price': '0.024', 'size': '10.72'},
+        {'price': '0.40', 'size': '10'},
+    ]
+    stale_refresh = _book(
+        ts='1700000100002', bid='0.024', bid_size='10.72', hash_value='c' * 40)
+    stale_refresh['event'].pop('tick_size')
+    stale_refresh['event']['bids'] = [
+        {'price': '0.024', 'size': '10.72'},
+        {'price': '0.40', 'size': '10'},
+    ]
+    stale_refresh['received_ts'] = 1002.0
+    delta = _delta(ts='1700000100008', price='0.024', size='0',
+                   side='BUY', received_ts=1001.0)
+
+    for row in (initial, delta, stale_refresh):
+        r.process(row)
+        event = row['event']
+        if event['event_type'] == 'book':
+            cache.apply_book_with_reason(
+                event, shard=row['shard'], generation=row['generation'],
+                received_ts=row['received_ts'])
+        else:
+            cache.apply_price_change(
+                event, shard=row['shard'], generation=row['generation'],
+                received_ts=row['received_ts'])
+
+    rs = r.summary()
+    cs = cache.stats()
+    assert rs['server_time_regressions'] == cs['server_time_regressions'] == 0
+    assert rs['reconciled_stale_snapshots'] == cs['reconciled_stale_snapshots'] == 1
+    assert rs['out_of_order_books'] == cs['stale_changes'] == 0
+    assert r.snapshot('tok')['tick_size'] == cache.snapshot('tok')['tick_size'] == '0.001'
+    assert r.snapshot('tok')['bids'] == cache.snapshot('tok')['bids']

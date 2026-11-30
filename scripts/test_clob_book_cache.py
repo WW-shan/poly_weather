@@ -810,3 +810,86 @@ def test_stale_tick_after_newer_book_is_skipped_without_invalidation():
     assert snap['tick_size'] == '0.01'
     assert cache.stats()['large_server_time_regressions'] == 1
     assert cache.stats()['repair_required_tokens'] == 0
+
+
+def _book_refresh_without_metadata(asset=TOKEN, *, ts, bids, asks):
+    """Market-channel snapshots after the initial book omit tick/min metadata."""
+    return {
+        'event_type': 'book',
+        'asset_id': asset,
+        'market': '0x' + 'ab' * 32,
+        'timestamp': str(ts),
+        'hash': 'c' * 40,
+        'bids': list(bids),
+        'asks': list(asks),
+    }
+
+
+def test_book_refresh_without_tick_metadata_preserves_current_grid_and_min_size():
+    """A later full snapshot must not reset the token's authoritative tick grid.
+
+    Initial market-channel books carry ``tick_size``; routine full-book
+    refreshes omit it.  The cache must inherit the registered/current grid
+    rather than falling back to the global 0.01 default.
+    """
+    cache = _cache()
+    assert cache.apply_book(_book(
+        ts=1_700_000_100_000, tick='0.001', min_size='5',
+    ), shard=0, generation=1, received_ts=10.0)
+    refresh = _book_refresh_without_metadata(
+        ts=1_700_000_100_500,
+        bids=[{'price': '.024', 'size': '10.72'}],
+        asks=[{'price': '.045', 'size': '12'}],
+    )
+    assert cache.apply_book(refresh, shard=0, generation=1,
+                            received_ts=10.5) is True
+    snap = cache.snapshot(TOKEN)
+    assert snap['tick_size'] == '0.001'
+    assert snap['min_order_size'] == '5'
+    assert snap['book_timestamp_ms'] == 1_700_000_100_500
+    assert cache.stats()['stale_changes'] == 0
+    assert cache.stats()['server_time_regressions'] == 0
+
+
+def test_out_of_order_refresh_without_tick_metadata_reconciles_against_delta():
+    """The observed 8 ms refresh/delta race must be an auditable no-op.
+
+    A refresh snapshot at ``t`` can arrive after a delta for ``t + 8 ms``.
+    Replaying that delta on the snapshot reproduces the current aggregate
+    exactly, so the snapshot is a no-op.  Missing refresh metadata must not
+    turn the comparison into a tick-grid mismatch or poison the session.
+    """
+    cache = _cache()
+    assert cache.apply_book(_book(
+        ts=1_700_000_100_000, tick='0.001', min_size='5',
+        bids=[
+            {'price': '.024', 'size': '10.72'},
+            {'price': '.04', 'size': '5'},
+        ],
+        asks=[{'price': '.045', 'size': '12'}],
+    ), shard=0, generation=1, received_ts=10.0)
+    assert cache.apply_price_change(_change(
+        ts=1_700_000_100_008,
+        changes=[{
+            'asset_id': TOKEN, 'price': '.024', 'size': '0', 'side': 'BUY',
+        }],
+    ), shard=0, generation=1, received_ts=10.1) == 1
+    refresh = _book_refresh_without_metadata(
+        ts=1_700_000_100_002,
+        bids=[
+            {'price': '.024', 'size': '10.72'},
+            {'price': '.04', 'size': '5'},
+        ],
+        asks=[{'price': '.045', 'size': '12'}],
+    )
+    result = cache.apply_book_with_reason(
+        refresh, shard=0, generation=1, received_ts=10.2)
+    snap = cache.snapshot(TOKEN)
+    assert result == cache_mod.BookApplyResult(
+        applied=True, reason='reconciled_stale_snapshot')
+    assert snap['tick_size'] == '0.001'
+    assert snap['min_order_size'] == '5'
+    assert snap['bids'] == [{'price': '0.04', 'size': '5'}]
+    assert cache.stats()['reconciled_stale_snapshots'] == 1
+    assert cache.stats()['stale_changes'] == 0
+    assert cache.stats()['server_time_regressions'] == 0
