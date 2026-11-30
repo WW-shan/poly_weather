@@ -2450,6 +2450,84 @@ def test_run_loop_stops_after_one_successful_natural_period(
     assert calls == 1
 
 
+def test_run_loop_does_not_retry_after_single_period_failure(
+        tmp_path, monkeypatch):
+    import asyncio
+
+    calls = 0
+
+    async def failed_run_period(tokens, **kwargs):
+        nonlocal calls
+        calls += 1
+        raise RuntimeError('session start rejected')
+
+    async def unexpected_retry(_seconds):
+        raise AssertionError('bounded one-period deployment must not retry')
+
+    monkeypatch.setattr(l2, 'load_universe_snapshot', lambda *args, **kwargs: (
+        [{'yes': 'y1', 'no': 'n1', 'accepting': True}], b'[]', {
+            'exists': True, 'mtime_epoch': 1000.0,
+        }))
+    monkeypatch.setattr(l2, 'run_period', failed_run_period)
+    monkeypatch.setattr(l2.asyncio, 'sleep', unexpected_retry)
+    l2.STOP = False
+    try:
+        asyncio.run(l2.run_loop(
+            output_dir=tmp_path, status_path=tmp_path / 'status.json',
+            period_seconds=86400, max_assets_per_shard=320,
+            ready_timeout=1, proxy=None, max_periods=1))
+    finally:
+        l2.STOP = False
+
+    assert calls == 1
+
+
+def test_stale_universe_is_rejected_before_session_start(
+        tmp_path, monkeypatch):
+    import asyncio
+
+    class FreshnessStream:
+        def __init__(self, cache, shards, **kwargs):
+            self.cache = cache
+            self.shards = shards
+
+        async def start(self, wait_for_ready=True):
+            token = self.shards[0][0]
+            self.cache.register_tokens([token], shard=0, generation=1)
+            self.cache.apply_book({
+                'asset_id': token,
+                'bids': [{'price': '0.4', 'size': '1'}],
+                'asks': [{'price': '0.5', 'size': '1'}],
+                'timestamp': '1700000000000',
+                'tick_size': '0.01',
+            }, shard=0, generation=1, received_ts=time.time())
+            return self.health()
+
+        def health(self):
+            return {
+                'shards': [], 'ready_tokens': 1, 'errors': [],
+                'event_types': {'book': 1},
+            }
+
+        async def stop(self):
+            return self.health()
+
+    monkeypatch.setattr(l2, 'ClobMarketCacheStream', FreshnessStream)
+    sink = l2.JsonlEventSink(tmp_path, clock=lambda: time.time())
+    with pytest.raises(RuntimeError, match='stale'):
+        asyncio.run(l2.run_period(
+            ['token'], sink=sink, status_path=tmp_path / 'status.json',
+            period_seconds=0.01, max_assets_per_shard=10,
+            ready_timeout=1.0, fee_schedules={'token': FEE},
+            universe_metadata={
+                'exists': True, 'mtime_epoch': time.time() - 3700.0,
+            }))
+    sink.close()
+    rows = [json.loads(line) for path in sorted(tmp_path.glob('events_*.jsonl'))
+            for line in path.read_text().splitlines()]
+    assert not any(row.get('boundary') in {'start', 'stop'} for row in rows)
+
+
 def test_run_loop_failure_retries_use_exponential_backoff(
         tmp_path, monkeypatch):
     """A failed connection attempt must not create a session every five seconds."""

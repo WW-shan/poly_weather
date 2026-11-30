@@ -214,9 +214,10 @@ class LaneEventMerger:
     def _event_tokens(item: dict[str, Any]) -> tuple[str, ...]:
         """Return the token books whose causal state this frame can mutate."""
         event_type = str(item.get('event_type') or '').strip().lower()
-        if event_type not in {'book', 'price_change', 'tick_size_change'}:
+        if event_type not in {'price_change', 'tick_size_change'}:
             # Trade prints and server errors are observations, not depth
-            # mutations.  Their timestamps must never block a book update.
+            # mutations.  Full books may legitimately arrive after a newer
+            # delta and are handed to BookCache's stale-snapshot reconciler.
             return ()
         if event_type == 'price_change':
             rows = item.get('price_changes')

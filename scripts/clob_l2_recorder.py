@@ -1548,6 +1548,11 @@ async def run_period(
             universe_metadata=universe_metadata,
             max_universe_age_seconds=max_universe_age,
         )
+        if ((universe_metadata or {}).get('exists') is True
+                and manifest.get('universe_fresh') is not True):
+            raise RuntimeError(
+                'L2 universe snapshot is stale at session start: '
+                f"age={manifest.get('universe_age_seconds')}s")
         status.update({
             'session_confirmed': True,
             'manifest_path': manifest['path'],
@@ -1829,7 +1834,6 @@ async def run_period(
             final_ready = int(cleanup_health.get('ready_tokens', 0))
             final_errors = list(cleanup_health.get('errors', []))
             final_missing = sorted(set(tokens) - set(cache.ready_tokens()))
-            stop_manifest = final_manifest or manifest
             final_cache_stats = cache.stats()
             final_gaps = cleanup_health.get('gaps')
             final_reconnects = cleanup_health.get('reconnects')
@@ -1862,7 +1866,7 @@ async def run_period(
                 and int(final_cache_stats.get('buffer_drops', 0)) == 0
                 and int(final_cache_stats.get('repair_required_tokens', 0)) == 0
                 and final_ready == len(tokens)
-                and stop_manifest['universe_fresh']
+                and manifest.get('universe_fresh') is True
                 and fee_complete
                 and cleanup_error is None
             )
@@ -1896,9 +1900,9 @@ async def run_period(
                 'stale_cache_skips': cleanup_health.get('stale_cache_skips'),
                 'stale_cache_skip_reasons': dict(
                     cleanup_health.get('stale_cache_skip_reasons') or {}),
-                'universe_age_seconds': stop_manifest['universe_age_seconds'],
-                'universe_max_age_seconds': stop_manifest['universe_max_age_seconds'],
-                'universe_fresh': stop_manifest['universe_fresh'],
+                'universe_age_seconds': manifest['universe_age_seconds'],
+                'universe_max_age_seconds': manifest['universe_max_age_seconds'],
+                'universe_fresh': manifest['universe_fresh'],
                 'manifest_path': manifest['path'],
                 'manifest_sha256': manifest['sha256'],
                 'final_manifest_path': (
@@ -1948,9 +1952,9 @@ async def run_period(
                     final_manifest['sha256'] if final_manifest else None),
                 'membership_journal': final_journal_ref,
                 'membership_epochs': journal.epochs if journal else 0,
-                'universe_age_seconds': stop_manifest['universe_age_seconds'],
-                'universe_max_age_seconds': stop_manifest['universe_max_age_seconds'],
-                'universe_fresh': stop_manifest['universe_fresh'],
+                'universe_age_seconds': manifest['universe_age_seconds'],
+                'universe_max_age_seconds': manifest['universe_max_age_seconds'],
+                'universe_fresh': manifest['universe_fresh'],
                 'event_types': dict(sorted(cleanup_health.get('event_types', {}).items())),
                 'physical_connections': cleanup_health.get('physical_connections'),
                 'physical_disconnects': cleanup_health.get('physical_disconnects'),
@@ -2013,9 +2017,12 @@ async def run_loop(
     started = _utc()
     retry_backoff = 2.0
     retry_backoff_max = 300.0
-    completed_periods = 0
+    attempted_periods = 0
     try:
         while not STOP:
+            if int(max_periods) > 0 and attempted_periods >= int(max_periods):
+                break
+            attempted_periods += 1
             # An L2 session is live market data, not the 48-hour settlement
             # retention view.  Subscribing to already-ended markets adds empty
             # shards and makes a transient server close look like a data gap
@@ -2107,8 +2114,7 @@ async def run_loop(
                 )
                 if discovery_service is not None and discovery_service.errors:
                     result['discovery_errors'] = list(discovery_service.errors)
-                completed_periods += 1
-                if int(max_periods) > 0 and completed_periods >= int(max_periods):
+                if int(max_periods) > 0 and attempted_periods >= int(max_periods):
                     break
             except Exception as exc:  # retain status and continue bounded retries
                 retry_delay = retry_backoff
@@ -2182,6 +2188,8 @@ async def run_loop(
                     'errors': [f'{type(exc).__name__}: {exc}'],
                 })
                 _atomic_json(status_path, previous_status)
+                if int(max_periods) > 0:
+                    break
                 await asyncio.sleep(retry_delay)
             else:
                 retry_backoff = 2.0
@@ -2211,7 +2219,7 @@ def parse_args(argv=None):
     ap.add_argument('--minutes', type=float, default=0,
                     help='optional debug lifetime; 0 means until stopped')
     ap.add_argument('--max-periods', type=int, default=0,
-                    help='stop after this many completed periods; 0 is unlimited')
+                    help='stop after this many period attempts; 0 is unlimited')
     return ap.parse_args(argv)
 
 

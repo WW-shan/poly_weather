@@ -262,6 +262,26 @@ def test_last_trade_price_does_not_advance_book_token_watermark():
         'price_change']
 
 
+def test_stale_book_snapshot_is_passed_to_cache_for_reconciliation():
+    from clob_lane_event_merger import LaneEventMerger
+
+    clock = {'now': 100.0}
+    merger = LaneEventMerger(clock=lambda: clock['now'], reorder_seconds=1)
+    merger.submit(0, _price_change(1_700_000_002_000), lane_id=0,
+                  received_ts=100.0)
+    clock['now'] = 101.0
+    assert [row['item']['event_type'] for row in merger.drain(0)] == [
+        'price_change']
+
+    # A full snapshot may be delivered after a newer delta.  BookCache owns the
+    # non-mutating reconciliation check; the merger must not discard or reject
+    # an otherwise valid snapshot before that check can run.
+    merger.submit(0, _book(1_700_000_001_500), lane_id=0,
+                  received_ts=101.0)
+    clock['now'] = 102.0
+    assert [row['item']['event_type'] for row in merger.drain(0)] == ['book']
+
+
 def test_discard_drops_pending_frames_without_marking_them_seen():
     from clob_lane_event_merger import LaneEventMerger
 
