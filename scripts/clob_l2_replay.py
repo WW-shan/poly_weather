@@ -1688,6 +1688,21 @@ class L2Replay:
                 and state.get('asks') == asks
                 and str(state.get('tick_size')) == str(event.get('tick_size') or state.get('tick_size') or '0.01')
                 and str(state.get('min_order_size')) == str(event.get('min_order_size') or state.get('min_order_size') or '0')):
+            # Identical levels are an idempotent refresh, but a newer server
+            # timestamp must still advance the causal watermark used to
+            # supersede older deltas.  Version remains unchanged because no
+            # visible level changed.
+            previous_book_ts = state.get('book_timestamp_ms')
+            if previous_book_ts is None or ts >= int(previous_book_ts):
+                state['book_timestamp_ms'] = ts
+                state['last_update_ts_ms'] = max(
+                    int(state.get('last_update_ts_ms') or 0), ts)
+                state['last_adjacent_server_ts_ms'] = ts
+                state['last_applied_server_ts_ms'] = ts
+                if event.get('hash'):
+                    state['book_hash'] = str(event.get('hash')).strip()
+                state['synthetic'] = bool(synthetic or event.get('synthetic'))
+                state['proof'] = event.get('proof')
             if received is not None:
                 state['last_received_ts'] = float(received)
             return True

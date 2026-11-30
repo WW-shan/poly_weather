@@ -1974,3 +1974,17 @@ def test_replay_and_live_cache_agree_on_refresh_book_without_tick_metadata():
     assert rs['out_of_order_books'] == cs['stale_changes'] == 0
     assert r.snapshot('tok')['tick_size'] == cache.snapshot('tok')['tick_size'] == '0.001'
     assert r.snapshot('tok')['bids'] == cache.snapshot('tok')['bids']
+
+
+def test_replay_newer_identical_book_advances_timestamp_only():
+    r = replay.L2Replay()
+    first = _book(ts='1700000100000')
+    second = _book(ts='1700000200000', hash_value='b' * 40)
+    r.process(first)
+    before = r.snapshot('tok')
+    r.process(second)
+    after = r.snapshot('tok')
+    assert after['book_timestamp_ms'] == 1_700_000_200_000
+    assert after['last_applied_server_ts_ms'] == 1_700_000_200_000
+    assert after['bids'] == before['bids']
+    assert after['asks'] == before['asks']

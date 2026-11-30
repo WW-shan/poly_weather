@@ -893,3 +893,18 @@ def test_out_of_order_refresh_without_tick_metadata_reconciles_against_delta():
     assert cache.stats()['reconciled_stale_snapshots'] == 1
     assert cache.stats()['stale_changes'] == 0
     assert cache.stats()['server_time_regressions'] == 0
+
+
+def test_newer_identical_book_advances_timestamp_without_state_version():
+    cache = _cache()
+    assert cache.apply_book(_book(ts=1_700_000_100_000), shard=0,
+                            generation=1, received_ts=10.0) is True
+    before = cache.snapshot(TOKEN)
+    assert cache.apply_book(_book(ts=1_700_000_200_000), shard=0,
+                            generation=1, received_ts=10.1) is True
+    after = cache.snapshot(TOKEN)
+    assert after['book_timestamp_ms'] == 1_700_000_200_000
+    assert after['last_applied_server_ts_ms'] == 1_700_000_200_000
+    assert after['version'] == before['version']
+    assert after['bids'] == before['bids']
+    assert after['asks'] == before['asks']

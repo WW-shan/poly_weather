@@ -504,10 +504,24 @@ class BookCache:
                 and previous_bids == bids and previous_asks == asks
                 and state.get('tick_size') == tick
                 and state.get('min_order_size') == min_size):
-            # A delayed full-book snapshot carrying exactly the current
-            # aggregate is an idempotent retransmission.  It cannot rewind or
-            # otherwise mutate the visible book, so it must not poison the
-            # server-time/stale counters.  Keep the greatest receive watermark.
+            # A full-book snapshot carrying exactly the current aggregate is an
+            # idempotent retransmission.  It cannot rewind or otherwise mutate
+            # the visible levels, so it must not poison integrity counters.
+            # A *newer* identical snapshot still advances the causal server
+            # watermark; otherwise an older delta would look current relative
+            # to a stale snapshot timestamp.
+            previous_book_ts = state.get('book_timestamp_ms')
+            if (previous_book_ts is None
+                    or book_ts >= int(previous_book_ts)):
+                state['book_timestamp_ms'] = book_ts
+                state['last_update_ts_ms'] = max(
+                    int(state.get('last_update_ts_ms') or 0), book_ts)
+                state['last_adjacent_server_ts_ms'] = book_ts
+                state['last_applied_server_ts_ms'] = book_ts
+                if payload.get('hash'):
+                    state['book_hash'] = str(payload.get('hash')).strip()
+                state['synthetic'] = bool(payload.get('synthetic'))
+                state['proof'] = payload.get('proof')
             if received_value is not None:
                 state['last_received_ts'] = max(
                     float(state.get('last_received_ts') or 0.0),
