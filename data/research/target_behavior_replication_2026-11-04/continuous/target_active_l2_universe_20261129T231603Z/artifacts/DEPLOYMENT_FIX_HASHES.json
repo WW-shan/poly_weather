@@ -1,0 +1,21 @@
+{
+  "created_utc": "2026-11-30T01:24:40Z",
+  "files": {
+    "scripts/clob_book_cache.py": {
+      "sha256": "c13908939cc907c42ff8f753f4b6477a86b376c20c4979e71d20d4c6c51e0686",
+      "size": 44938
+    },
+    "scripts/test_clob_book_cache.py": {
+      "sha256": "235dbb7495130b81fdbaeae9f22f1f0f65b3ae250013887993be84e0b45c6a0a",
+      "size": 36204
+    },
+    "scripts/test_clob_l2_replay.py": {
+      "sha256": "0c37658f6b9a9e7ea43db12e809bc075a655d3cb03dcd626034ea63eff392048",
+      "size": 79662
+    }
+  },
+  "fix_commit": "d52987c",
+  "frozen_source_hashes_sha256": "971415674fc3c787599e5e2b59190f040793d5c6f05143c75ebe9f5df2e8f44d",
+  "reason": "Supplemental source identity for the live BookCache refresh-metadata fix; the frozen SOURCE_HASHES.json predates the bug discovery and does not list clob_book_cache.py.",
+  "schema": "poly_weather.target_active_l2_deployment_fix_hashes_v1"
+}

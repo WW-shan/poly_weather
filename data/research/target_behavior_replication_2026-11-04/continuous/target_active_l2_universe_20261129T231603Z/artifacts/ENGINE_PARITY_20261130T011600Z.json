@@ -1,0 +1,24 @@
+{
+  "checked_utc": "2026-11-30T01:24:40Z",
+  "conclusion": "Live BookCache and deterministic replay agree on the a413 prefix: zero stale mutations, zero receive/server regressions, identical reconciled-snapshot count.",
+  "events_prefix_lines": 961261,
+  "l2_replay": {
+    "out_of_order_books": 0,
+    "out_of_order_deltas": 0,
+    "ready_tokens": 2070,
+    "reconciled_stale_snapshots": 3,
+    "server_time_regressions": 0,
+    "superseded_deltas": 0,
+    "tokens_seen": 2070
+  },
+  "live_cache_replay": {
+    "ready_tokens": 2068,
+    "reconciled_stale_snapshots": 3,
+    "registered_tokens": 2068,
+    "server_time_regressions": 0,
+    "stale_changes": 0,
+    "superseded_deltas": 0
+  },
+  "schema": "poly_weather.target_active_l2_engine_parity_v1",
+  "session_id": "a413acdcf39b487e8cb1199417e872dd"
+}
