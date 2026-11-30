@@ -1321,6 +1321,19 @@ class L2Replay:
             cache_stats, 'stale_changes')
         boundary_server_regressions, boundary_server_regressions_valid = _count(
             cache_stats, 'server_time_regressions')
+        continuity_events_value = (
+            health.get('continuity_events') if isinstance(health, dict) else None)
+        continuity_events_valid = isinstance(continuity_events_value, list)
+        continuity_event_count = (
+            len(continuity_events_value) if continuity_events_valid else 0)
+        covered_continuity_event_count = (
+            sum(1 for row in continuity_events_value
+                if isinstance(row, dict) and row.get('covered') is True)
+            if continuity_events_valid else 0)
+        uncovered_continuity_event_count = (
+            sum(1 for row in continuity_events_value
+                if isinstance(row, dict) and row.get('covered') is not True)
+            if continuity_events_valid else 0)
         boundary_gap_evidence = bool(
             replay_gap_count
             or not health_errors_valid
@@ -1470,6 +1483,47 @@ class L2Replay:
             'boundary_stale_changes': boundary_stale_changes,
             'boundary_server_time_regressions': boundary_server_regressions,
             'boundary_gap_evidence': boundary_gap_evidence,
+            'boundary_continuity': {
+                'physical_connections': (
+                    health.get('physical_connections')
+                    if isinstance(health, dict) else None),
+                'physical_disconnects': (
+                    health.get('physical_disconnects')
+                    if isinstance(health, dict) else None),
+                'recovered_transport_losses': (
+                    health.get('recovered_transport_losses')
+                    if isinstance(health, dict) else None),
+                'uncovered_transport_losses': (
+                    health.get('uncovered_transport_losses')
+                    if isinstance(health, dict) else None),
+                'redundancy_degraded_events': (
+                    health.get('redundancy_degraded_events')
+                    if isinstance(health, dict) else None),
+                'replicas_per_shard': (
+                    health.get('replicas_per_shard')
+                    if isinstance(health, dict) else None),
+                'redundancy_ready': (
+                    health.get('redundancy_ready')
+                    if isinstance(health, dict) else None),
+                'lane_reconnects': (
+                    health.get('lane_reconnects')
+                    if isinstance(health, dict) else None),
+                'replica_duplicates': (
+                    health.get('replica_duplicates')
+                    if isinstance(health, dict) else None),
+                'replica_bootstrap_superseded': (
+                    health.get('replica_bootstrap_superseded')
+                    if isinstance(health, dict) else None),
+                'replica_reorder_pending': (
+                    health.get('replica_reorder_pending')
+                    if isinstance(health, dict) else None),
+                'continuity_events_valid': continuity_events_valid,
+                'continuity_event_count': continuity_event_count,
+                'covered_continuity_event_count':
+                    covered_continuity_event_count,
+                'uncovered_continuity_event_count':
+                    uncovered_continuity_event_count,
+            },
         }
 
     def _finalize_manifest(self, session: str, *, closed: bool) -> None:

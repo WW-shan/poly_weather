@@ -261,6 +261,7 @@ class ClobMarketCacheStream:
         self._connections = 0
         self._physical_disconnects = 0
         self._recovered_transport_losses = 0
+        self._uncovered_transport_losses = 0
         self._redundancy_degraded_events = 0
         self._lane_reconnects = 0
         self._reconnects = 0
@@ -457,6 +458,7 @@ class ClobMarketCacheStream:
             'physical_connections': self._connections,
             'physical_disconnects': self._physical_disconnects,
             'recovered_transport_losses': self._recovered_transport_losses,
+            'uncovered_transport_losses': self._uncovered_transport_losses,
             'redundancy_degraded_events': self._redundancy_degraded_events,
             'replicas_per_shard': self.replicas_per_shard,
             'redundancy_ready': (
@@ -885,6 +887,7 @@ class ClobMarketCacheStream:
                         if ready_lanes_after < self.replicas_per_shard:
                             self._redundancy_degraded_events += 1
                     else:
+                        self._uncovered_transport_losses += 1
                         self._record_error(
                             int(shard), failure_kind, failure,
                             lane_id=int(lane_id))

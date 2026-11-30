@@ -430,6 +430,7 @@ def test_worker_commands_are_one_supervised_collection_stack():
         commands['l2'].index('--membership-supplement-path') + 1] == (
             '/repo/data/tape/target_active_l2_membership.json')
     assert commands['l2'][commands['l2'].index('--max-assets-per-shard') + 1] == '320'
+    assert commands['l2'][commands['l2'].index('--replicas-per-shard') + 1] == '2'
     assert commands['l2'][commands['l2'].index('--catalog-interval') + 1] == '10'
     assert commands['l2'][commands['l2'].index('--activity-interval') + 1] == '2'
 

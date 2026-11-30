@@ -71,6 +71,90 @@ def replay_session(events_path: Path, session: str):
     }
 
 
+def continuity_gate(last_session: dict) -> dict:
+    """Audit physical lane recovery without relaxing any replay gate."""
+    continuity = last_session.get('boundary_continuity')
+    if not isinstance(continuity, dict):
+        continuity = {}
+    integer_fields = (
+        'physical_connections',
+        'physical_disconnects',
+        'recovered_transport_losses',
+        'uncovered_transport_losses',
+        'redundancy_degraded_events',
+        'replicas_per_shard',
+        'lane_reconnects',
+        'replica_duplicates',
+        'replica_bootstrap_superseded',
+        'replica_reorder_pending',
+        'continuity_event_count',
+        'covered_continuity_event_count',
+        'uncovered_continuity_event_count',
+    )
+    fields_complete = bool(
+        all(
+            isinstance(continuity.get(key), int)
+            and not isinstance(continuity.get(key), bool)
+            and continuity.get(key) >= 0
+            for key in integer_fields)
+        and isinstance(continuity.get('redundancy_ready'), bool)
+        and isinstance(continuity.get('continuity_events_valid'), bool))
+    recovered = int(continuity.get('recovered_transport_losses') or 0)
+    uncovered = int(continuity.get('uncovered_transport_losses') or 0)
+    physical_disconnects = int(continuity.get('physical_disconnects') or 0)
+    physical_connections = int(continuity.get('physical_connections') or 0)
+    event_count = int(continuity.get('continuity_event_count') or 0)
+    covered_events = int(
+        continuity.get('covered_continuity_event_count') or 0)
+    uncovered_events = int(
+        continuity.get('uncovered_continuity_event_count') or 0)
+    checks = {
+        'continuity_fields_complete': fields_complete,
+        'replicas_per_shard_2': continuity.get('replicas_per_shard') == 2,
+        'redundancy_ready_at_stop': continuity.get('redundancy_ready') is True,
+        'physical_connections_valid': (
+            physical_connections >= physical_disconnects),
+        'physical_disconnect_accounting_complete': (
+            recovered + uncovered == physical_disconnects),
+        'zero_uncovered_transport_losses': uncovered == 0,
+        'continuity_events_valid': (
+            continuity.get('continuity_events_valid') is True),
+        'continuity_event_accounting_complete': (
+            covered_events + uncovered_events == event_count),
+        'zero_uncovered_continuity_events': uncovered_events == 0,
+        'zero_reorder_pending_at_stop': (
+            continuity.get('replica_reorder_pending') == 0),
+        'zero_boundary_logical_gap': (
+            last_session.get('boundary_gap_count') == 0),
+        'zero_boundary_logical_reconnect': (
+            last_session.get('boundary_reconnect_count') == 0),
+        'zero_boundary_health_errors': (
+            last_session.get('boundary_health_error_count') == 0),
+    }
+    return {
+        'schema': 'poly_weather.target_active_l2_continuity_gate_v1',
+        'status': 'PASS' if all(checks.values()) else 'FAIL',
+        'checks': checks,
+        'evidence': {
+            'physical_connections': physical_connections,
+            'physical_disconnects': physical_disconnects,
+            'recovered_transport_losses': recovered,
+            'uncovered_transport_losses': uncovered,
+            'redundancy_degraded_events': continuity.get(
+                'redundancy_degraded_events'),
+            'replicas_per_shard': continuity.get('replicas_per_shard'),
+            'redundancy_ready': continuity.get('redundancy_ready'),
+            'lane_reconnects': continuity.get('lane_reconnects'),
+            'replica_duplicates': continuity.get('replica_duplicates'),
+            'replica_bootstrap_superseded': continuity.get(
+                'replica_bootstrap_superseded'),
+            'continuity_event_count': event_count,
+            'covered_continuity_event_count': covered_events,
+            'uncovered_continuity_event_count': uncovered_events,
+        },
+    }
+
+
 def replay_gate(replay: dict, session: str) -> dict:
     summary = replay.get('summary') or {}
     manifest = summary.get('manifest') or {}
@@ -263,6 +347,8 @@ def main() -> int:
     write_json(out / 'TRADE_COVERAGE.json', trade)
 
     replay_last = (replay['summary'].get('manifest') or {}).get('last_session') or {}
+    continuity = continuity_gate(replay_last)
+    write_json(out / 'CONTINUITY_GATE.json', continuity)
     checks = {
         'double_start_boundary': len(starts) == 1,
         'single_stop_boundary': len(stops) == 1,
@@ -271,6 +357,7 @@ def main() -> int:
         'session_complete': stop.get('session_complete') is True,
         'session_clean': stop.get('session_clean') is True,
         'replay_gate_21_of_21': rgate['status'] == 'PASS' and len(rgate['checks']) == 21,
+        'continuity_gate_passed': continuity['status'] == 'PASS',
         'fee_boundary_gate_11_of_11': fgate['status'] == 'PASS' and len(fgate['checks']) == 11,
         'trade_coverage_gate_27_of_27': (
             trade.get('status') == 'PASS'
@@ -314,6 +401,7 @@ def main() -> int:
             'session_complete': stop.get('session_complete'),
             'session_clean': stop.get('session_clean'),
         },
+        'continuity': continuity,
         'replay': {
             'status': rgate['status'],
             'checks': rgate['checks'],

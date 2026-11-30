@@ -1104,6 +1104,7 @@ def test_loss_of_final_ready_lane_still_fails_closed():
 
             assert health['gaps'] == 1
             assert health['reconnects'] >= 1
+            assert health['uncovered_transport_losses'] == 1
             assert health['shards'][0]['generation'] == 2
             assert any('code=1001' in row.get('error', '')
                        for row in health['errors'])

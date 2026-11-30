@@ -860,9 +860,23 @@ def test_replay_accepts_clean_closed_session(tmp_path):
         'missing_token_count': 0,
         'missing_tokens_sample': [],
         'universe_fresh': True,
-        'health': {'gaps': 0, 'reconnects': 0, 'errors': [],
-                   'parse_errors': 0, 'cache_rejections': 0,
-                   'persistence_errors': 0, 'stale_cache_skips': 0},
+        'health': {
+            'gaps': 0, 'reconnects': 0, 'errors': [],
+            'parse_errors': 0, 'cache_rejections': 0,
+            'persistence_errors': 0, 'stale_cache_skips': 0,
+            'physical_connections': 5,
+            'physical_disconnects': 1,
+            'recovered_transport_losses': 1,
+            'uncovered_transport_losses': 0,
+            'redundancy_degraded_events': 1,
+            'replicas_per_shard': 2,
+            'redundancy_ready': True,
+            'lane_reconnects': 1,
+            'replica_duplicates': 9,
+            'replica_bootstrap_superseded': 2,
+            'replica_reorder_pending': 0,
+            'continuity_events': [{'covered': True, 'lane': 0}],
+        },
         'cache_stats': {'buffer_drops': 0, 'stale_changes': 0,
                         'server_time_regressions': 0},
         'session_clean': True,
@@ -873,6 +887,11 @@ def test_replay_accepts_clean_closed_session(tmp_path):
     assert last['session_complete'] is True
     assert last['boundary_gap_evidence'] is False
     assert last['session_clean'] is True
+    assert last['boundary_continuity']['replicas_per_shard'] == 2
+    assert last['boundary_continuity']['recovered_transport_losses'] == 1
+    assert last['boundary_continuity']['uncovered_transport_losses'] == 0
+    assert last['boundary_continuity']['redundancy_ready'] is True
+    assert last['boundary_continuity']['continuity_event_count'] == 1
     assert block['complete_sessions'] == 1
     assert block['clean_sessions'] == 1
     assert block['coverage_complete'] is True

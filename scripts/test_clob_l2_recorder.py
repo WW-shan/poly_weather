@@ -651,6 +651,8 @@ def test_run_period_writes_explicit_start_and_stop_boundaries(tmp_path, monkeypa
         'heartbeat_timeout': None,
         'connect_timeout': None,
         'max_concurrent_connects': None,
+        'replicas_per_shard': 1,
+        'replica_reorder_ms': 5000.0,
     }
     assert status['shard_health'] == []
 
@@ -3081,3 +3083,137 @@ def test_l2_loader_accepts_target_active_temperature_policy(tmp_path):
     ]))
     rows = l2.load_universe_snapshot(path, now=1795990000)[0]
     assert [row['conditionId'] for row in rows] == ['low']
+
+
+def test_run_period_requires_initial_redundancy_when_configured(
+        tmp_path, monkeypatch):
+    import asyncio
+
+    class NonRedundantStream:
+        def __init__(self, cache, shards, **kwargs):
+            self.cache = cache
+            self.shards = shards
+            self.sink = kwargs['event_sink']
+
+        async def start(self, wait_for_ready=True):
+            token = self.shards[0][0]
+            self.cache.register_tokens([token], shard=0, generation=1)
+            self.cache.apply_book({
+                'asset_id': token,
+                'bids': [{'price': '0.4', 'size': '1'}],
+                'asks': [{'price': '0.5', 'size': '1'}],
+                'timestamp': '1700000000000',
+                'tick_size': '0.01',
+            }, shard=0, generation=1, received_ts=1000.0)
+            return {
+                'shards': [{'connected': True, 'ready_lanes': 1}],
+                'ready_tokens': 1,
+                'errors': [],
+                'gaps': 0,
+                'reconnects': 0,
+                'replicas_per_shard': 2,
+                'redundancy_ready': False,
+            }
+
+        def health(self):
+            return {
+                'shards': [{'connected': True, 'ready_lanes': 1}],
+                'ready_tokens': 1,
+                'errors': [],
+                'gaps': 0,
+                'reconnects': 0,
+                'replicas_per_shard': 2,
+                'redundancy_ready': False,
+            }
+
+        async def stop(self):
+            return self.health()
+
+    monkeypatch.setattr(l2, 'ClobMarketCacheStream', NonRedundantStream)
+    sink = l2.JsonlEventSink(tmp_path, clock=lambda: 1795112000.0)
+    with pytest.raises(RuntimeError, match='redundancy'):
+        asyncio.run(l2.run_period(
+            ['token'], sink=sink, status_path=tmp_path / 'status.json',
+            period_seconds=0.01, max_assets_per_shard=10,
+            ready_timeout=1.0, fee_schedules={'token': FEE},
+            replicas_per_shard=2))
+    sink.close()
+    rows = [json.loads(line) for path in sorted(tmp_path.glob('events_*.jsonl'))
+            for line in path.read_text().splitlines()]
+    assert not any(row.get('boundary') == 'start' for row in rows)
+
+
+def test_run_period_publishes_recovered_transport_evidence(
+        tmp_path, monkeypatch):
+    import asyncio
+
+    class RecoveredLaneStream:
+        def __init__(self, cache, shards, **kwargs):
+            self.cache = cache
+            self.shards = shards
+            self.sink = kwargs['event_sink']
+            self.kwargs = kwargs
+
+        def health(self):
+            return {
+                'shards': [{
+                    'connected': True, 'generation': 1, 'ready_lanes': 2,
+                    'replicas': 2, 'lanes': [],
+                }],
+                'ready_tokens': 1, 'errors': [], 'event_types': {'book': 1},
+                'gaps': 0, 'reconnects': 0, 'parse_errors': 0,
+                'cache_rejections': 0, 'persistence_errors': 0,
+                'heartbeats_sent': 2, 'pongs_received': 2,
+                'stale_cache_skips': 0, 'stale_cache_skip_reasons': {},
+                'physical_connections': 3, 'physical_disconnects': 1,
+                'recovered_transport_losses': 1,
+                'uncovered_transport_losses': 0,
+                'redundancy_degraded_events': 1,
+                'replicas_per_shard': 2,
+                'redundancy_ready': True,
+                'lane_reconnects': 1,
+                'replica_duplicates': 4,
+                'replica_bootstrap_superseded': 1,
+                'replica_reorder_pending': 0,
+                'continuity_events': [{
+                    'event': 'physical_lane_lost', 'shard': 0, 'lane': 0,
+                    'generation': 1, 'covered': True,
+                    'ready_lanes_after': 1,
+                }],
+            }
+
+        async def start(self, wait_for_ready=True):
+            token = self.shards[0][0]
+            self.cache.register_tokens([token], shard=0, generation=1)
+            self.cache.apply_book({
+                'asset_id': token,
+                'bids': [{'price': '0.4', 'size': '1'}],
+                'asks': [{'price': '0.5', 'size': '1'}],
+                'timestamp': '1700000000000',
+                'tick_size': '0.01',
+            }, shard=0, generation=1, received_ts=1000.0)
+            return self.health()
+
+        async def stop(self):
+            return self.health()
+
+    monkeypatch.setattr(l2, 'ClobMarketCacheStream', RecoveredLaneStream)
+    sink = l2.JsonlEventSink(tmp_path, clock=lambda: 1795112000.0)
+    asyncio.run(l2.run_period(
+        ['token'], sink=sink, status_path=tmp_path / 'status.json',
+        period_seconds=0.01, max_assets_per_shard=10, ready_timeout=1.0,
+        fee_schedules={'token': FEE}, universe_metadata={
+            'exists': True, 'mtime_epoch': l2.time.time() - 1.0},
+        replicas_per_shard=2, replica_reorder_ms=5000))
+    sink.close()
+    status = json.loads((tmp_path / 'status.json').read_text())
+    assert status['replicas_per_shard'] == 2
+    assert status['physical_disconnects'] == 1
+    assert status['recovered_transport_losses'] == 1
+    assert status['uncovered_transport_losses'] == 0
+    assert status['redundancy_ready'] is True
+    assert status['continuity_events'][0]['covered'] is True
+    stop = [json.loads(line) for path in tmp_path.glob('events_*.jsonl')
+            for line in path.read_text().splitlines()
+            if json.loads(line).get('boundary') == 'stop'][-1]
+    assert stop['health']['recovered_transport_losses'] == 1

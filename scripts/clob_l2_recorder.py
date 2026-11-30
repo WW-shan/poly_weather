@@ -1246,6 +1246,8 @@ async def run_period(
     candidate_ack: Callable[[Any], None] | None = None,
     discovery_interval: float = 30.0,
     membership_supplement_path: str | Path | None = None,
+    replicas_per_shard: int = 1,
+    replica_reorder_ms: float = 5000.0,
 ) -> dict[str, Any]:
     """Run one bounded connection generation over ``tokens``.
 
@@ -1411,7 +1413,31 @@ async def run_period(
                 'connect_timeout': getattr(stream, 'connect_timeout', None),
                 'max_concurrent_connects': getattr(
                     stream, 'max_concurrent_connects', None),
+                'replicas_per_shard': getattr(
+                    stream, 'replicas_per_shard', int(replicas_per_shard)),
+                'replica_reorder_ms': getattr(
+                    stream, 'replica_reorder_ms', float(replica_reorder_ms)),
             },
+            'physical_connections': stream_health.get(
+                'physical_connections', stream_health.get('connections')),
+            'physical_disconnects': stream_health.get('physical_disconnects'),
+            'recovered_transport_losses': stream_health.get(
+                'recovered_transport_losses'),
+            'uncovered_transport_losses': stream_health.get(
+                'uncovered_transport_losses'),
+            'redundancy_degraded_events': stream_health.get(
+                'redundancy_degraded_events'),
+            'replicas_per_shard': stream_health.get(
+                'replicas_per_shard', int(replicas_per_shard)),
+            'redundancy_ready': stream_health.get('redundancy_ready'),
+            'lane_reconnects': stream_health.get('lane_reconnects'),
+            'replica_duplicates': stream_health.get('replica_duplicates'),
+            'replica_bootstrap_superseded': stream_health.get(
+                'replica_bootstrap_superseded'),
+            'replica_reorder_pending': stream_health.get(
+                'replica_reorder_pending'),
+            'continuity_events': list(
+                stream_health.get('continuity_events') or []),
             'shard_health': [dict(row) for row in stream_health.get('shards', [])],
             **_status_tape_fields(
                 sink, session_id=session_id,
@@ -1487,6 +1513,8 @@ async def run_period(
         reconnect_backoff=1.0, max_reconnect_backoff=30.0,
         event_sink=event_sink, status_sink=status_sink, session_id=session_id,
         fee_schedules=fee_schedules,
+        replicas_per_shard=int(replicas_per_shard),
+        replica_reorder_ms=float(replica_reorder_ms),
     )
     started = time.monotonic()
     publish('starting')
@@ -1569,6 +1597,9 @@ async def run_period(
         health = await stream.start(wait_for_ready=True)
         if heartbeat_task.done():
             await asyncio.gather(heartbeat_task, return_exceptions=True)
+        if (int(replicas_per_shard) > 1
+                and health.get('redundancy_ready') is not True):
+            raise RuntimeError('L2 stream redundancy not ready')
         shard_rows = list(health.get('shards', []))
         shard_failures = [
             row for row in shard_rows if not row.get('connected')]
@@ -1908,6 +1939,18 @@ async def run_period(
                 'universe_max_age_seconds': stop_manifest['universe_max_age_seconds'],
                 'universe_fresh': stop_manifest['universe_fresh'],
                 'event_types': dict(sorted(cleanup_health.get('event_types', {}).items())),
+                'physical_connections': cleanup_health.get('physical_connections'),
+                'physical_disconnects': cleanup_health.get('physical_disconnects'),
+                'recovered_transport_losses': cleanup_health.get('recovered_transport_losses'),
+                'uncovered_transport_losses': cleanup_health.get('uncovered_transport_losses'),
+                'redundancy_degraded_events': cleanup_health.get('redundancy_degraded_events'),
+                'replicas_per_shard': cleanup_health.get('replicas_per_shard'),
+                'redundancy_ready': cleanup_health.get('redundancy_ready'),
+                'lane_reconnects': cleanup_health.get('lane_reconnects'),
+                'replica_duplicates': cleanup_health.get('replica_duplicates'),
+                'replica_bootstrap_superseded': cleanup_health.get('replica_bootstrap_superseded'),
+                'replica_reorder_pending': cleanup_health.get('replica_reorder_pending'),
+                'continuity_events': list(cleanup_health.get('continuity_events') or []),
                 **_status_tape_fields(
                     sink, session_id=session_id,
                     session_start_events=session_start_events),
@@ -1949,6 +1992,8 @@ async def run_loop(
     membership_supplement_path: Path | None = None,
     catalog_interval: float = 10.0,
     activity_interval: float = 2.0,
+    replicas_per_shard: int = 1,
+    replica_reorder_ms: float = 5000.0,
 ) -> int:
     sink = JsonlEventSink(output_dir)
     started = _utc()
@@ -2042,6 +2087,8 @@ async def run_loop(
                         if discovery_service is not None else None),
                     discovery_interval=1.0,
                     membership_supplement_path=membership_supplement_path,
+                    replicas_per_shard=replicas_per_shard,
+                    replica_reorder_ms=replica_reorder_ms,
                 )
                 if discovery_service is not None and discovery_service.errors:
                     result['discovery_errors'] = list(discovery_service.errors)
@@ -2133,6 +2180,8 @@ def parse_args(argv=None):
     ap.add_argument('--period-seconds', type=float, default=1800.0,
                     help='refresh universe and reconnect interval')
     ap.add_argument('--max-assets-per-shard', type=int, default=100)
+    ap.add_argument('--replicas-per-shard', type=int, default=1)
+    ap.add_argument('--replica-reorder-ms', type=float, default=5000.0)
     ap.add_argument('--ready-timeout', type=float, default=90.0)
     ap.add_argument('--universe-path', default=str(TAPE / 'universe.json'))
     ap.add_argument('--catalog-baseline-path')
@@ -2150,6 +2199,10 @@ def main(argv=None) -> int:
     args = parse_args(argv)
     if args.period_seconds <= 0 or args.ready_timeout <= 0:
         raise SystemExit('period-seconds and ready-timeout must be positive')
+    if args.replicas_per_shard <= 0:
+        raise SystemExit('replicas-per-shard must be positive')
+    if args.replica_reorder_ms < 0:
+        raise SystemExit('replica-reorder-ms must be non-negative')
     if args.catalog_interval < 0 or args.activity_interval < 0:
         raise SystemExit('discovery intervals must be non-negative')
     if args.minutes and args.minutes > 0:
@@ -2177,6 +2230,8 @@ def main(argv=None) -> int:
                         if args.membership_supplement_path else None),
                     catalog_interval=args.catalog_interval,
                     activity_interval=args.activity_interval,
+                    replicas_per_shard=args.replicas_per_shard,
+                    replica_reorder_ms=args.replica_reorder_ms,
                 ))
             async def bounded():
                 task = asyncio.create_task(run_loop(
@@ -2195,6 +2250,8 @@ def main(argv=None) -> int:
                         if args.membership_supplement_path else None),
                     catalog_interval=args.catalog_interval,
                     activity_interval=args.activity_interval,
+                    replicas_per_shard=args.replicas_per_shard,
+                    replica_reorder_ms=args.replica_reorder_ms,
                 ))
                 timeout = max(0.1, deadline - time.monotonic())
                 try:
