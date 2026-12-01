@@ -257,6 +257,7 @@ class ClobMarketCacheStream:
         self._cache_rejections = 0
         self._cache_rejection_reasons: Counter[str] = Counter()
         self._stale_cache_skips = 0
+        self._stale_lane_recoveries = 0
         self._stale_cache_skip_reasons: Counter[str] = Counter()
         self._connections = 0
         self._physical_disconnects = 0
@@ -466,6 +467,7 @@ class ClobMarketCacheStream:
             'stale_cache_skips': self._stale_cache_skips,
             'stale_cache_skip_reasons': dict(sorted(
                 self._stale_cache_skip_reasons.items())),
+            'stale_lane_recoveries': self._stale_lane_recoveries,
             'connections': self._connections,
             'physical_connections': self._connections,
             'physical_disconnects': self._physical_disconnects,
@@ -682,6 +684,88 @@ class ClobMarketCacheStream:
         for shard in range(len(self.shards)):
             self._flush_shard(shard, force=force)
 
+    def _fatal_merge_failure(self, exc: BaseException) -> None:
+        if self._stop_event.is_set():
+            return
+        self._fatal_error = {
+            'kind': 'merge',
+            'error': self._error_message(exc),
+        }
+        self._record_error(0, 'merge', exc)
+        self._stop_event.set()
+
+    async def _recover_stale_lane(self, exc: LateLaneEventError) -> bool:
+        """Recycle one lagging lane and repair only the affected token books.
+
+        A unique frame older than a token's emitted watermark cannot be applied
+        without rewinding authoritative state.  The surviving redundant lane
+        remains the live source; the affected tokens are invalidated and the
+        existing public REST repair loop is required to install fresh full
+        books.  The lagging socket is closed so its stale backlog cannot keep
+        re-poisoning the merge.
+        """
+        if (exc.shard is None or exc.lane_id is None
+                or not exc.tokens):
+            self._fatal_merge_failure(exc)
+            return False
+        shard = int(exc.shard)
+        lane_id = int(exc.lane_id)
+        survivors = self._ready_lane_ids(shard, exclude=lane_id)
+        if not survivors:
+            self._fatal_merge_failure(exc)
+            return False
+
+        discarded = self._merger.discard_lane(shard, lane_id)
+        invalidated = []
+        for token in exc.tokens:
+            if self.cache.invalidate_token(
+                    token, reason='stale_lane_backlog'):
+                invalidated.append(token)
+
+        lane = self._lane_health[(shard, lane_id)]
+        lane['pending_failure'] = {
+            'kind': 'stale_lane_backlog',
+            'error': self._error_message(exc),
+        }
+        ws = self._sockets.get((shard, lane_id))
+        if ws is not None:
+            try:
+                await asyncio.wait_for(
+                    ws.close(), timeout=self.socket_close_timeout)
+            except (Exception, asyncio.TimeoutError):
+                pass
+
+        self._stale_lane_recoveries += 1
+        self._record_continuity_event({
+            'event': 'stale_lane_backlog_recovered',
+            'shard': shard,
+            'lane': lane_id,
+            'generation': int(lane.get('generation') or 0),
+            'kind': 'stale_backlog',
+            'error': self._error_message(exc),
+            'covered': True,
+            'ready_lanes_before': 1 + len(survivors),
+            'ready_lanes_after': len(survivors),
+            'survivors': survivors,
+            'discarded_pending_frames': discarded,
+            'invalidated_tokens': invalidated,
+            'server_ts': exc.server_ts,
+            'watermark': exc.watermark,
+            'event_type': exc.event_type,
+        })
+        self._emit_status({
+            'event': 'stale_lane_backlog_recovered',
+            'shard': shard,
+            'lane': lane_id,
+            'generation': int(lane.get('generation') or 0),
+            'received_ts': self.clock_fn(),
+            'covered': True,
+            'ready_lanes_after': len(survivors),
+            'discarded_pending_frames': discarded,
+            'invalidated_token_count': len(invalidated),
+        })
+        return True
+
     async def _flush_loop(self) -> None:
         interval = min(0.25, max(0.01, self.replica_reorder_seconds / 10.0))
         while not self._stop_event.is_set():
@@ -690,14 +774,11 @@ class ClobMarketCacheStream:
                 return
             try:
                 self._flush_all()
+            except LateLaneEventError as exc:
+                if not await self._recover_stale_lane(exc):
+                    return
             except Exception as exc:
-                if not self._stop_event.is_set():
-                    self._fatal_error = {
-                        'kind': 'merge',
-                        'error': self._error_message(exc),
-                    }
-                    self._record_error(0, 'merge', exc)
-                    self._stop_event.set()
+                self._fatal_merge_failure(exc)
                 return
 
     async def _process_raw(

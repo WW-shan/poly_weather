@@ -25,6 +25,25 @@ class LaneMergeError(ValueError):
 class LateLaneEventError(LaneMergeError):
     """A unique lane frame arrived older than the emitted server watermark."""
 
+    def __init__(
+            self,
+            message: str,
+            *,
+            shard: int | None = None,
+            lane_id: int | None = None,
+            tokens: tuple[str, ...] = (),
+            server_ts: int | None = None,
+            watermark: int | None = None,
+            event_type: str | None = None,
+    ) -> None:
+        super().__init__(message)
+        self.shard = int(shard) if shard is not None else None
+        self.lane_id = int(lane_id) if lane_id is not None else None
+        self.tokens = tuple(str(token) for token in tokens if token)
+        self.server_ts = int(server_ts) if server_ts is not None else None
+        self.watermark = int(watermark) if watermark is not None else None
+        self.event_type = event_type
+
 
 def _canonical(value: Any) -> str:
     return json.dumps(
@@ -311,13 +330,22 @@ class LaneEventMerger:
                     late,
                     key=lambda value: (
                         int(value[0]['timestamp_ms']), value[1]))
+                lanes = list(earliest.get('lanes') or [])
                 raise LateLaneEventError(
                     'unique lane event is older than the emitted token '
                     f"watermark: server_ts={earliest['timestamp_ms']} "
                     f"watermark={watermark} token={token} "
                     'event_type='
                     f"{str(earliest['item'].get('event_type') or '')} "
-                    f"lanes={list(earliest.get('lanes') or [])}")
+                    f"lanes={lanes}",
+                    shard=shard,
+                    lane_id=(int(lanes[0]) if lanes else None),
+                    tokens=tuple(earliest.get('tokens') or ()),
+                    server_ts=int(earliest['timestamp_ms']),
+                    watermark=int(watermark),
+                    event_type=str(
+                        earliest['item'].get('event_type') or ''),
+                )
         eligible.sort(key=lambda row: (
             int(row['timestamp_ms']), int(row['priority']),
             str(row['fingerprint'])))
@@ -356,6 +384,36 @@ class LaneEventMerger:
         count = len(bucket)
         self._pending_total -= count
         return count
+
+    def discard_lane(self, shard: int, lane_id: int) -> int:
+        """Drop pending evidence from one lagging lane before recycling it.
+
+        The caller must invalidate every affected token and restore it from an
+        authoritative full book.  The other lane and all emitted watermarks
+        remain intact, so no causal state is rewound or relabelled.
+        """
+        shard = int(shard)
+        lane_id = int(lane_id)
+        bucket = self._pending.get(shard, [])
+        if not bucket:
+            return 0
+        keep = [
+            row for row in bucket
+            if int(row.get('lane_id', -1)) != lane_id]
+        removed = len(bucket) - len(keep)
+        if not removed:
+            return 0
+        removed_keys = {
+            row['fingerprint'] for row in bucket
+            if int(row.get('lane_id', -1)) == lane_id}
+        self._pending_keys[shard].difference_update(removed_keys)
+        self._pending_total -= removed
+        if keep:
+            self._pending[shard] = keep
+        else:
+            self._pending.pop(shard, None)
+            self._pending_keys.pop(shard, None)
+        return removed
 
     def pending(self, shard: int) -> int:
         return len(self._pending.get(int(shard), []))

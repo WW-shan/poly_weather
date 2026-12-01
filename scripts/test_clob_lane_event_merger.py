@@ -292,3 +292,47 @@ def test_discard_drops_pending_frames_without_marking_them_seen():
     assert merger.discard(0) == 1
     assert merger.pending(0) == 0
     assert merger.submit(0, item, lane_id=1, received_ts=100.1) is True
+
+
+def test_late_lane_event_exposes_shard_lane_and_tokens_for_repair():
+    from clob_lane_event_merger import LaneEventMerger, LateLaneEventError
+
+    clock = {'now': 100.0}
+    merger = LaneEventMerger(clock=lambda: clock['now'], reorder_seconds=1)
+    merger.submit(0, _price_change(1_700_000_002_000, asset='a'),
+                  lane_id=0, received_ts=100.0)
+    clock['now'] = 101.0
+    merger.drain(0)
+
+    merger.submit(0, _price_change(1_700_000_001_500, asset='a'),
+                  lane_id=1, received_ts=101.0)
+    clock['now'] = 102.0
+    with pytest.raises(LateLaneEventError) as captured:
+        merger.drain(0)
+
+    exc = captured.value
+    assert exc.shard == 0
+    assert exc.lane_id == 1
+    assert exc.tokens == ('a',)
+    assert exc.server_ts == 1_700_000_001_500
+    assert exc.watermark == 1_700_000_002_000
+
+
+def test_discard_lane_removes_only_the_lagging_lane_backlog():
+    from clob_lane_event_merger import LaneEventMerger
+
+    clock = {'now': 100.0}
+    merger = LaneEventMerger(clock=lambda: clock['now'], reorder_seconds=10)
+    merger.submit(0, _price_change(1_700_000_002_000, asset='a'),
+                  lane_id=0, received_ts=100.0)
+    merger.submit(0, _price_change(1_700_000_001_900, asset='b'),
+                  lane_id=1, received_ts=100.1)
+
+    discarded = merger.discard_lane(0, 1)
+    assert discarded == 1
+    assert merger.pending(0) == 1
+
+    clock['now'] = 111.0
+    rows = merger.drain(0)
+    assert [row['item']['price_changes'][0]['asset_id'] for row in rows] == [
+        'a']

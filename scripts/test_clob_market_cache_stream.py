@@ -1356,3 +1356,112 @@ def test_redundant_stream_declares_per_token_merge_order_scope():
 
     health = stream.health()
     assert health['merge_order_scope'] == 'per_token_server_time'
+
+
+def test_stale_lane_recovery_invalidates_only_affected_tokens_and_closes_lane():
+    async def scenario():
+        cache = cache_mod.BookCache()
+        cache.register_tokens([TOKEN_A, TOKEN_B], shard=0, generation=1)
+        for token in (TOKEN_A, TOKEN_B):
+            cache.apply_book(_book(token), shard=0, generation=1,
+                             received_ts=100.0)
+        stream = _stream(
+            cache, [[TOKEN_A, TOKEN_B]],
+            [FakeWebSocket(stay_open=True), FakeWebSocket(stay_open=True)],
+            replicas_per_shard=2, replica_reorder_ms=100,
+            heartbeat_interval=60.0)
+        for lane_id in (0, 1):
+            lane = stream._lane_health[(0, lane_id)]
+            lane['connected'] = True
+            lane['ready'] = True
+            lane['generation'] = 1
+        lagging = FakeWebSocket(stay_open=True)
+        stream._sockets[(0, 1)] = lagging
+
+        error = stream_mod.LateLaneEventError(
+            'unique lane event is older than the emitted token watermark: '
+            'server_ts=1700000001500 watermark=1700000002000 '
+            'token=111 event_type=price_change lanes=[1]',
+            shard=0, lane_id=1, tokens=(TOKEN_A,),
+            server_ts=1_700_000_001_500,
+            watermark=1_700_000_002_000,
+            event_type='price_change')
+        await stream._recover_stale_lane(error)
+
+        assert lagging.closed.is_set()
+        assert stream._lane_health[(0, 1)]['pending_failure']['kind'] == (
+            'stale_lane_backlog')
+        assert cache.snapshot(TOKEN_A)['ready'] is False
+        assert cache.snapshot(TOKEN_A)['error_reason'] == 'stale_lane_backlog'
+        assert cache.repair_required_tokens() == [TOKEN_A]
+        assert cache.snapshot(TOKEN_B)['ready'] is True
+        health = stream.health()
+        assert health['stale_lane_recoveries'] == 1
+        assert health['errors'] == []
+        assert health['fatal_error'] is None
+        assert health['continuity_events'][-1]['covered'] is True
+        assert health['continuity_events'][-1]['event'] == (
+            'stale_lane_backlog_recovered')
+
+    asyncio.run(scenario())
+
+
+def test_recoverable_late_lane_error_does_not_poison_stream_fatal_state():
+    async def scenario():
+        cache = cache_mod.BookCache()
+        cache.register_tokens([TOKEN_A], shard=0, generation=1)
+        cache.apply_book(_book(TOKEN_A), shard=0, generation=1,
+                         received_ts=100.0)
+        stream = _stream(
+            cache, [[TOKEN_A]],
+            [FakeWebSocket(stay_open=True), FakeWebSocket(stay_open=True)],
+            replicas_per_shard=2, replica_reorder_ms=100)
+        for lane_id in (0, 1):
+            lane = stream._lane_health[(0, lane_id)]
+            lane['connected'] = True
+            lane['ready'] = True
+            lane['generation'] = 1
+        stream._sockets[(0, 1)] = FakeWebSocket(stay_open=True)
+        stream._initialized_shards.add(0)
+        stream._initialized_at[0] = 0.0
+        stream._startup_barrier_at = 0.0
+
+        class OneLateMerger:
+            duplicates = 0
+
+            def __init__(self):
+                self.raised = False
+
+            def drain(self, shard, *, force=False):
+                if not self.raised:
+                    self.raised = True
+                    raise stream_mod.LateLaneEventError(
+                        'unique lane event is older than watermark: '
+                        'server_ts=1700000001500 watermark=1700000002000',
+                        shard=0, lane_id=1, tokens=(TOKEN_A,),
+                        server_ts=1_700_000_001_500,
+                        watermark=1_700_000_002_000,
+                        event_type='price_change')
+                return []
+
+            def discard_lane(self, shard, lane_id):
+                return 0
+
+            def pending_total(self):
+                return 0
+
+        stream._merger = OneLateMerger()
+        task = asyncio.create_task(stream._flush_loop())
+        for _ in range(100):
+            if stream.health()['stale_lane_recoveries'] == 1:
+                break
+            await asyncio.sleep(0.01)
+        assert not task.done()
+        health = stream.health()
+        assert health['fatal_error'] is None
+        assert health['errors'] == []
+        assert health['stale_lane_recoveries'] == 1
+        stream._stop_event.set()
+        await task
+
+    asyncio.run(scenario())
