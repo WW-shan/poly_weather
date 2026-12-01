@@ -3782,3 +3782,29 @@ raw replay/log/diagnostic、4.2MB 已由 plus8 取代的 gamma 中间文件，�
 证据：`data/research/target_truth_2026-10-30/SYNTHESIS.md`、A/B/C/D 四份
 并行审计报告、`scripts/target_fair_edge.py`、`FINDINGS.md` §587、
 `data/research/target_replication_2026-10-30/`、`FINDINGS.md` §589。
+
+---
+
+## 14. 2026-12-01 下一轮目标复制回测计划（等待采集器数据）
+
+当前状态：`WAITING_FOR_COLLECTOR_DATA`。完整预注册草案见
+`docs/NEXT_RESEARCH_PLAN_2026-12-01.md`。
+
+本轮修正：
+
+- maker 手续费为 **0**；只有 taker 使用真实 fee schedule
+- 0.5c/1c fee stress、3x queue、50% fill 等不再叠加为主 gate
+- 主回测改为目标式 **5 股、小单、多桶、24–48h、宽覆盖、pair completion**
+- target-replication 使用独立研究门，不套用 3.83c 生产门
+- 主结果使用一个现实执行基准，其他压力测试只做单变量附录
+
+新数据必须满足：
+
+- 2026-12-01 之后采集
+- session complete、clean、fee complete
+- replay 21/21、trade coverage 27/27、boundary/fee 11/11
+- target activity cursor complete
+- 至少 20 个 active days、500 fills、100 city-date events、95% settlement coverage
+
+数据到位后先冻结 PREREG、manifest 和代码哈希，再按计划只运行一次主基准；
+样本不足时只能给出 `DATA_INCOMPLETE`，不得调参、扩窗或补旧数据。
