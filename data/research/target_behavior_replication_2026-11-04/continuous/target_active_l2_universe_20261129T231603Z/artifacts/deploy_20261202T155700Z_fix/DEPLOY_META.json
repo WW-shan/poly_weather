@@ -1,0 +1,12 @@
+{
+  "schema": "poly_weather.target_active_l2_deployment_runtime_v1",
+  "git_head": "3a01a5006855a3c556c464f2fc596e86b0ddb81c",
+  "deploy_started_utc": "2026-12-02T15:57:26Z",
+  "deploy_started_epoch": 1796227046,
+  "max_periods": 1,
+  "period_seconds": 86400,
+  "replicas_per_shard": 2,
+  "credentials_read": false,
+  "orders_signed": false,
+  "orders_submitted": false
+}

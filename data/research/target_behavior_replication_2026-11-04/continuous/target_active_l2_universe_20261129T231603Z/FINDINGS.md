@@ -2,17 +2,13 @@
 
 ## Effect status
 
-**No live confirmation session; effect not yet achieved.** Session
-`71649284e9f64b5d91f7c4802e3055ae` was invalidated after `1,779.226330s`
-because 22 replacement-lane bootstrap books permanently poisoned the strict
-stale counters. The race was reproduced on the captured prefix (`22` stale
-under the old path, `0` with the fix) and repaired at commit
-`cf197258a7092af27688fe96a5c22508e0f43dac` using a failing-then-passing test.
-The repaired collector then passed a fresh `305.153863s` preflight with
-`3,476/3,476` ready tokens, complete fees, zero gaps/reconnects/errors, zero
-stale changes and replay 1 complete / 1 clean. A revised 38-file source
-manifest and `PREREG_20261202T155246Z_FINAL.json` freeze the new T0 snapshot;
-the next action is the single new 24-hour deployment.
+**Confirmation session running; effect not yet achieved.** The repaired
+collector is deployed as session `1770b2dfcafa412388ae7381f89a6425`. It started
+at `2026-12-02T15:57:58.651204Z` with `3,476/3,476` ready tokens across 11
+shards and 22 physical lanes, complete fees, zero gaps/reconnects/errors, zero
+stale changes and a fresh universe (`455.147s` age). Expected natural stop is
+`2026-12-03T15:57:58.651204Z`. Admission and the unchanged target-taker
+protocol remain pending.
 
 ## Baseline and PIT scope
 
@@ -73,19 +69,21 @@ replacement reads the complete active highest+lowest catalog plus the public
 24-hour target-activity window at T0, journals later observations append-only,
 and never backfills a signal that preceded first observation.
 
-## Invalid replacement-bootstrap session
+## Superseded replacement-bootstrap session
 
-The original startup manifest for
-`71649284e9f64b5d91f7c4802e3055ae` was valid and fresh, and the session had
-complete fee schedules and full token readiness. The failure was not missing
-data scope or transport loss. It was a merge-time race: a replacement lane's
-bootstrap book was screened when raw data arrived, but replica reorder let the
-book reach persistence only after newer surviving-lane deltas had advanced the
-cache watermark. `BookCache` correctly refused the stale mutation, but that
-refusal still increments the strict stale counters. The invalid evidence is
+Session `71649284e9f64b5d91f7c4802e3055ae` was invalid after `1,779.226330s`.
+The original startup manifest was valid and fresh, and the session had complete
+fees and full token readiness. The failure was a merge-time race: a replacement
+lane's bootstrap book was screened when raw data arrived, but replica reorder
+let the book reach persistence only after newer surviving-lane deltas advanced
+the cache watermark. `BookCache` correctly refused the stale mutation, but the
+refusal still incremented the strict stale counters. The invalid evidence is
 `artifacts/INVALID_SESSION_716_20261202T153105Z.json`; root-cause reproduction
 is `artifacts/ROOT_CAUSE_REPLACEMENT_BOOTSTRAP_RACE_20261202T153105Z.json`.
 No threshold was relaxed and this session does not count.
+
+The repaired collector passed a `305.153863s` preflight and the current session
+`1770b2dfcafa412388ae7381f89a6425` is the one new confirmation attempt.
 
 ## Accepted causal and lifecycle rules
 
