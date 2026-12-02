@@ -105,27 +105,27 @@
     "transport": "two independent WebSocket lanes per logical shard with duplicate suppression, bounded reorder, cross-lane server barrier and per-token depth watermarks"
   },
   "frozen_prereg": {
-    "path": "data/research/target_behavior_replication_2026-11-04/continuous/target_active_l2_universe_20261129T231603Z/PREREG_20261202T042919Z_DEPLOY.json",
-    "sha256": "33813c93659b5538e38241721ee6bcb45ba55f24b61f9ef1317fda0d9420ed88",
-    "source_hashes": "data/research/target_behavior_replication_2026-11-04/continuous/target_active_l2_universe_20261129T231603Z/SOURCE_HASHES_20261202T042919Z.json",
-    "source_hashes_sha256": "bf2785e873cca89d303c885044c5c703b56c1f788b9967d79abce7527810f0c9"
+    "path": "data/research/target_behavior_replication_2026-11-04/continuous/target_active_l2_universe_20261129T231603Z/PREREG_20261202T082022Z_FINAL.json",
+    "sha256": "2b25165f174f1aa126787b355c9d85f781aa587f667a1da2d1d1bc0c85a6a7a9",
+    "source_hashes": "data/research/target_behavior_replication_2026-11-04/continuous/target_active_l2_universe_20261129T231603Z/SOURCE_HASHES_20261202T082022Z_FINAL.json",
+    "source_hashes_sha256": "4c0a2aa63148814d859ec5d08407d2cdedf674c625992a0d5091bade3cf7fa22"
   },
   "goal_id": "01a22988-e4b3-7502-8fde-a5c96fb68299",
   "incumbent": null,
-  "last_checkpoint_utc": "2026-12-02T04:55:53Z",
+  "last_checkpoint_utc": "2026-12-02T08:21:01Z",
   "mission_id": "target_active_l2_universe_20261129T231603Z",
-  "next_action": "Deploy one fresh 86,400-second L2 session under caffeinate, keep this turn alive through natural stop, then run the post-session runbook exactly once.",
+  "next_action": "Deploy one fresh 86,400-second L2 session under caffeinate and keep this turn alive through the natural stop.",
   "no_progress_cycles": 0,
   "pending_deployment": {
     "preflight_session_id": "12b9e0a60be0443f9c130d36e2a9f0bf",
-    "prereg": "PREREG_20261202T042919Z_DEPLOY.json",
-    "prereg_sha256": "33813c93659b5538e38241721ee6bcb45ba55f24b61f9ef1317fda0d9420ed88",
-    "shard_count": 11,
-    "snapshot": "snapshot_20261202T042919Z_deploy_try1",
-    "source_hashes": "SOURCE_HASHES_20261202T042919Z.json",
-    "source_hashes_sha256": "bf2785e873cca89d303c885044c5c703b56c1f788b9967d79abce7527810f0c9",
-    "universe_conditions": 1738,
-    "universe_tokens": 3476
+    "prereg": "PREREG_20261202T082022Z_FINAL.json",
+    "prereg_sha256": "2b25165f174f1aa126787b355c9d85f781aa587f667a1da2d1d1bc0c85a6a7a9",
+    "shard_count": 16,
+    "snapshot": "snapshot_20261202T082022Z_final_try1",
+    "source_hashes": "SOURCE_HASHES_20261202T082022Z_FINAL.json",
+    "source_hashes_sha256": "4c0a2aa63148814d859ec5d08407d2cdedf674c625992a0d5091bade3cf7fa22",
+    "universe_conditions": 2453,
+    "universe_tokens": 4906
   },
   "preflight_history": [
     {
@@ -181,17 +181,17 @@
   "same_blocker_cycles": 0,
   "schema": "target_research_state_v1",
   "snapshot": {
-    "baseline_conditions": 1738,
-    "baseline_tokens": 3476,
-    "catalog_reserve_conditions": 649,
-    "seen_ts": 1796185793.636131,
-    "shard_count_at_320": 11,
-    "snapshot_file_sha256": "1f0faf873f4093315e4c2283f8c153a6ed6817acae14c538b43d8fdb0981c9d3",
-    "target_active_conditions": 1089,
-    "universe_conditions": 1738,
-    "universe_file_sha256": "beeee1571f7dc876f078ea34c05c32c51d3fa2e361174c6a2cfdd30b62ed6bae",
-    "universe_sha256": "7b2b01966867c5fde87ce9dc1aebf160acf638c00b6364a5af5c31e609ed1a18",
-    "universe_tokens": 3476
+    "baseline_conditions": 2453,
+    "baseline_tokens": 4906,
+    "catalog_reserve_conditions": 1320,
+    "seen_ts": 1796199661.115136,
+    "shard_count_at_320": 16,
+    "snapshot_file_sha256": "7cb2b7ddd42cc61914fdf43f76ecf76b6ddd4918b30fb31b0a80e58c5c070348",
+    "target_active_conditions": 1133,
+    "universe_conditions": 2453,
+    "universe_file_sha256": "debedba931f0a76102b7909ed0d2c27e13058f1271500c5f5362461593babe27",
+    "universe_sha256": "ae7bb28889cab7ce04b510a138298223d1aee6870286cfba48a44cc45e62453e",
+    "universe_tokens": 4906
   },
   "status": "READY_TO_DEPLOY",
   "verification": {
