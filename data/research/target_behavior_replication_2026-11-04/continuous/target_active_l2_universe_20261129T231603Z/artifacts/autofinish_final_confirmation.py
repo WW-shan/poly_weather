@@ -225,11 +225,18 @@ def gate_result(gate: dict | None, audit: dict | None) -> tuple[str, dict]:
     checks = {
         'gate_status': gate.get('status') == 'EXECUTION_GATE_PASSED',
         'audit_status': audit.get('status') == 'PASS',
+        'primary_delay_30': float(gate.get('primary_delay_seconds') or 0.0) == 30.0,
+        'frozen_minimum_request_coverage': float(gate.get('minimum_request_coverage') or 0.0) == 0.50,
+        'frozen_minimum_fills': int(gate.get('minimum_fills') or 0) == 100,
         'request_coverage': float(gate.get('request_coverage') or 0.0) >= 0.50,
         'fills': int(gate.get('fills') or 0) >= 100,
         'fee_schedule_coverage': float(gate.get('fee_schedule_coverage') or 0.0) == 1.0,
         'causal_depth_reconciliation': float(gate.get('book_reconciliation_coverage') or 0.0) == 1.0,
         'limit_shared_depth_audit': float(gate.get('limit_and_shared_depth_audit') or 0.0) == 1.0,
+        'zero_live_orders_signed': int(gate.get('live_account_orders_signed') or 0) == 0,
+        'zero_orders_submitted': int(gate.get('orders_submitted') or 0) == 0,
+        'no_settlement_used': gate.get('settlement_used') is False,
+        'production_no_go': gate.get('production') == 'NO-GO',
     }
     if all(checks.values()):
         status = 'COMPLETED'

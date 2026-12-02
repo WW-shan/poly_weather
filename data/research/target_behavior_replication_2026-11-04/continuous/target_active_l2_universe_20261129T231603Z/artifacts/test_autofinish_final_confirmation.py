@@ -49,11 +49,18 @@ def test_stop_gate_requires_natural_clean_full_session():
 def test_target_taker_gate_requires_every_frozen_threshold():
     gate = {
         'status': 'EXECUTION_GATE_PASSED',
+        'primary_delay_seconds': 30.0,
+        'minimum_request_coverage': 0.5,
+        'minimum_fills': 100,
         'request_coverage': 0.50,
         'fills': 100,
         'fee_schedule_coverage': 1.0,
         'book_reconciliation_coverage': 1.0,
         'limit_and_shared_depth_audit': 1.0,
+        'live_account_orders_signed': 0,
+        'orders_submitted': 0,
+        'settlement_used': False,
+        'production': 'NO-GO',
     }
     status, checks = MODULE.gate_result(gate, {'status': 'PASS'})
     assert status == 'COMPLETED'
@@ -61,3 +68,9 @@ def test_target_taker_gate_requires_every_frozen_threshold():
     status, checks = MODULE.gate_result({**gate, 'fills': 99}, {'status': 'PASS'})
     assert status == 'DATA_INCOMPLETE_EXECUTION'
     assert checks['fills'] is False
+    status, checks = MODULE.gate_result({**gate, 'orders_submitted': 1}, {'status': 'PASS'})
+    assert status == 'DATA_INCOMPLETE_EXECUTION'
+    assert checks['zero_orders_submitted'] is False
+    status, checks = MODULE.gate_result({**gate, 'minimum_fills': 1}, {'status': 'PASS'})
+    assert status == 'DATA_INCOMPLETE_EXECUTION'
+    assert checks['frozen_minimum_fills'] is False
