@@ -1,0 +1,37 @@
+{
+  "affected_shards_observed": {
+    "10": 22
+  },
+  "boundaries": {
+    "pnl": "PNL_PENDING",
+    "private_lifecycle_queue_fees": "DATA_BLOCKED",
+    "production": "NO-GO"
+  },
+  "conclusion": "The strict admission gate could never pass for this session. Re-check the replacement bootstrap immediately before persistence/apply. On the same observed tape prefix the fix suppresses stale replacement books and leaves both strict counters at zero.",
+  "events_bytes": 1147519911,
+  "events_path": "data/tape/l2/events_20261202_71649284e9f64b5d91f7c4802e3055ae.jsonl",
+  "events_sha256": "8e66f661fe2ee7b37c4f7e8242d82f5bae5ea25821f2ee9b88693bcd502afb4a",
+  "fixed_behavior": {
+    "large_server_time_regressions": 0,
+    "ready_tokens": 3476,
+    "reconciled_stale_snapshots": 0,
+    "rows_scanned": 74561,
+    "server_time_regressions": 0,
+    "stale_changes": 0,
+    "suppressed_replacement_bootstrap_books": 86
+  },
+  "generated_utc": "2026-12-02T15:31:53.057240Z",
+  "old_behavior": {
+    "large_server_time_regressions": 22,
+    "ready_tokens": 3476,
+    "reconciled_stale_snapshots": 54,
+    "rows_scanned": 74561,
+    "server_time_regressions": 22,
+    "stale_changes": 22,
+    "suppressed_replacement_bootstrap_books": 0
+  },
+  "root_cause": "A replacement-lane bootstrap full book was screened only on raw arrival. Replica reorder delayed it past newer surviving-lane deltas, so the book was applied from the merge queue after the cache watermark had advanced. BookCache correctly refused to mutate but counted stale_snapshot, permanently setting server_time_regressions and stale_changes to 22.",
+  "scan_cutoff_received_ts": 1796223700.000973,
+  "schema": "poly_weather.replacement_bootstrap_stale_race_analysis_v1",
+  "session_id": "71649284e9f64b5d91f7c4802e3055ae"
+}

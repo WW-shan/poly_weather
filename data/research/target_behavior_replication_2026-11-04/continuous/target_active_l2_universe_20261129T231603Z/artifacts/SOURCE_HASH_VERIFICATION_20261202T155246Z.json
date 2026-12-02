@@ -1,0 +1,9 @@
+{
+  "files_checked": 38,
+  "generated_utc": "2026-12-02T15:55:28.112915Z",
+  "mismatches": [],
+  "schema": "poly_weather.source_hash_verification_v1",
+  "source_hashes_path": "data/research/target_behavior_replication_2026-11-04/continuous/target_active_l2_universe_20261129T231603Z/SOURCE_HASHES_20261202T155246Z_FINAL.json",
+  "source_hashes_sha256": "03a328db1e406507593d1549a275d99386d0ea907c277f4487826995552a76e5",
+  "status": "PASS"
+}

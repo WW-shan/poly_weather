@@ -1,4 +1,5 @@
 {
+  "active_session": null,
   "boundaries": {
     "credentials_read": false,
     "orders_signed": false,
@@ -11,11 +12,11 @@
     "confirmation_sessions_completed": 0,
     "live_orders_signed": 0,
     "orders_submitted": 0,
-    "sessions_deployed": 10,
+    "sessions_deployed": 11,
     "target_taker_runs": 0
   },
   "current_hypothesis": "H-001",
-  "cycle": 3,
+  "cycle": 4,
   "deployment_history": [
     {
       "reason": "watchdog treated benign superseded_deltas as fatal; no natural stop",
@@ -101,6 +102,23 @@
       "status": "invalidated",
       "stop_utc": "2026-12-02T09:07:09.132638Z",
       "tape_sha256": "d049d552799c6a567795e1fe36fa1ea7512797fae908674f7aa0549ed66ae88c"
+    },
+    {
+      "duration_seconds": 1779.2263300418854,
+      "expected_stop_utc": "2026-12-03T15:00:14.260973Z",
+      "invalid_evidence": "artifacts/INVALID_SESSION_716_20261202T153105Z.json",
+      "manifest_sha256": "2169833af8643d73aea5f7b82ed7d2014bca90c8f8bed01368bfde614e6d3a3f",
+      "physical_connections": 24,
+      "prereg_sha256": "c26e1a287e1ec1173640b4cda3c5e536e4b2b444333d1eb19bc122f212d0f38e",
+      "ready_tokens": 3476,
+      "reason": "22 permanent stale_snapshot/server_time_regressions from replacement-lane bootstrap race; strict clean admission impossible",
+      "registered_tokens": 3476,
+      "session_id": "71649284e9f64b5d91f7c4802e3055ae",
+      "shards": 11,
+      "start_utc": "2026-12-02T15:00:14.260973Z",
+      "status": "invalidated",
+      "stop_utc": "2026-12-02T15:29:53.487303Z",
+      "tape_sha256": "8e66f661fe2ee7b37c4f7e8242d82f5bae5ea25821f2ee9b88693bcd502afb4a"
     }
   ],
   "design": {
@@ -114,27 +132,42 @@
     "transport": "two independent WebSocket lanes per logical shard with duplicate suppression, bounded reorder, cross-lane server barrier and per-token depth watermarks"
   },
   "frozen_prereg": {
-    "path": "data/research/target_behavior_replication_2026-11-04/continuous/target_active_l2_universe_20261129T231603Z/PREREG_20261202T145713Z_FINAL.json",
-    "sha256": "c26e1a287e1ec1173640b4cda3c5e536e4b2b444333d1eb19bc122f212d0f38e",
-    "source_hashes": "data/research/target_behavior_replication_2026-11-04/continuous/target_active_l2_universe_20261129T231603Z/SOURCE_HASHES_20261202T145713Z_FINAL.json",
-    "source_hashes_sha256": "79723e031c60c820e77fd84a4c48a32407599a70762a7d2cbdbf233fc400858b"
+    "path": "data/research/target_behavior_replication_2026-11-04/continuous/target_active_l2_universe_20261129T231603Z/PREREG_20261202T155246Z_FINAL.json",
+    "sha256": "ef23c0d67cab6053b9f085ccaaa0c4aadd7b5c6d27e44c7735b5f4c27ad9a8db",
+    "source_hashes": "data/research/target_behavior_replication_2026-11-04/continuous/target_active_l2_universe_20261129T231603Z/SOURCE_HASHES_20261202T155246Z_FINAL.json",
+    "source_hashes_sha256": "03a328db1e406507593d1549a275d99386d0ea907c277f4487826995552a76e5"
   },
   "goal_id": "01a22988-e4b3-7502-8fde-a5c96fb68299",
   "incumbent": null,
-  "last_checkpoint_utc": "2026-12-02T14:59:34Z",
+  "last_checkpoint_utc": "2026-12-02T15:54:20Z",
   "mission_id": "target_active_l2_universe_20261129T231603Z",
-  "next_action": "Deploy one fresh 86,400-second L2 session under caffeinate and keep this turn alive through the natural stop.",
+  "next_action": "Deploy one fresh 86,400-second session using PREREG_20261202T155246Z_FINAL.json under caffeinate; keep it alive through the natural stop and require clean complete admission before target-taker.",
   "no_progress_cycles": 0,
   "pending_deployment": {
-    "preflight_session_id": "12b9e0a60be0443f9c130d36e2a9f0bf",
-    "prereg": "PREREG_20261202T145713Z_FINAL.json",
-    "prereg_sha256": "c26e1a287e1ec1173640b4cda3c5e536e4b2b444333d1eb19bc122f212d0f38e",
-    "shard_count": 11,
-    "snapshot": "snapshot_20261202T145713Z_final_try1",
-    "source_hashes": "SOURCE_HASHES_20261202T145713Z_FINAL.json",
-    "source_hashes_sha256": "79723e031c60c820e77fd84a4c48a32407599a70762a7d2cbdbf233fc400858b",
-    "universe_conditions": 1738,
-    "universe_tokens": 3476
+    "git_head": "be65f7401f693e6f73441585a8891e54726d741b",
+    "preflight_session_id": "e86d9dd2ed9648e39e30d6da7939b16f",
+    "preflight_summary_sha256": "4857dc83590cafeb5b6ffc162069dffbba4dfe15a48760abf65197f54d68aa87",
+    "prereg": "data/research/target_behavior_replication_2026-11-04/continuous/target_active_l2_universe_20261129T231603Z/PREREG_20261202T155246Z_FINAL.json",
+    "prereg_sha256": "ef23c0d67cab6053b9f085ccaaa0c4aadd7b5c6d27e44c7735b5f4c27ad9a8db",
+    "snapshot": {
+      "baseline_conditions": 1738,
+      "baseline_file_sha256": "e4f83dffd3f92e8ba0fbb81d15ddceec49f8965ea457c68989ffaf995f2b851d",
+      "baseline_path": "data/tape/target_active_catalog_baseline.json",
+      "baseline_sha256": "ccd9994529970c30b438c27408f4bbec531423977441c72f57def15c4e451cc0",
+      "baseline_tokens": 3476,
+      "catalog_reserve_conditions": 1001,
+      "max_assets_per_shard": 320,
+      "path": "data/tape/target_active_l2_universe.json",
+      "seen_ts": 1796226623.437079,
+      "shard_count": 11,
+      "snapshot_file": "data/tape/target_active_l2_snapshot.json",
+      "snapshot_file_sha256": "45f057f15c7a59cd2456d2bfedf3db216be74885d51ed204b8df6218f589fea2",
+      "target_active_conditions": 737,
+      "universe_file_sha256": "cf0ab172684bcf09990088115d5914b7d3ea1a5ec325a9daf95bce41a0bb3e21",
+      "universe_sha256": "ccd9994529970c30b438c27408f4bbec531423977441c72f57def15c4e451cc0"
+    },
+    "source_hashes": "data/research/target_behavior_replication_2026-11-04/continuous/target_active_l2_universe_20261129T231603Z/SOURCE_HASHES_20261202T155246Z_FINAL.json",
+    "source_hashes_sha256": "03a328db1e406507593d1549a275d99386d0ea907c277f4487826995552a76e5"
   },
   "preflight_history": [
     {
@@ -184,26 +217,58 @@
       "result": "CLEAN_PREFLIGHT_LATEST_PIT",
       "session_id": "b1cb2a02753149abb2b703d086ccd083",
       "status": "PASS"
+    },
+    {
+      "duration_seconds": 305.15386295318604,
+      "physical_connections": 22,
+      "ready_tokens": 3476,
+      "result": "CLEAN_PREFLIGHT_BOOTSTRAP_FIX",
+      "server_time_regressions": 0,
+      "session_id": "e86d9dd2ed9648e39e30d6da7939b16f",
+      "stale_changes": 0,
+      "status": "PASS"
     }
   ],
-  "progress_signature": "PIT 2607 conditions / 5214 tokens / 17 shards frozen; late-book and stale-start defenses committed at 47d4374; 302.447s clean preflight b1cb2a02; ready to deploy fresh 24h confirmation",
+  "progress_signature": "replacement-bootstrap race fixed and tested; fresh T0 snapshot 1738 conditions / 3476 tokens / 11 shards at seen_ts=1796226623.437079; post-fix 305.154s clean preflight e86d9dd2; revised 38-file source manifest and prereg frozen; ready to deploy final 24h session",
   "same_blocker_cycles": 0,
   "schema": "target_research_state_v1",
   "snapshot": {
-    "baseline_conditions": 1738,
-    "baseline_tokens": 3476,
-    "catalog_reserve_conditions": 1045,
-    "seen_ts": 1796223574.5087261,
+    "baseline_file_sha256": "e4f83dffd3f92e8ba0fbb81d15ddceec49f8965ea457c68989ffaf995f2b851d",
+    "baseline_sha256": "ccd9994529970c30b438c27408f4bbec531423977441c72f57def15c4e451cc0",
+    "catalog_reserve_conditions": 1001,
+    "path": "data/tape/target_active_l2_universe.json",
+    "seen_ts": 1796226623.437079,
     "shard_count_at_320": 11,
-    "snapshot_file_sha256": "4122d346246ebb4e8a0bf87ed291ae456937ac3d57596b868d9fba75669e2e91",
-    "target_active_conditions": 693,
+    "snapshot_file": "data/tape/target_active_l2_snapshot.json",
+    "snapshot_file_sha256": "45f057f15c7a59cd2456d2bfedf3db216be74885d51ed204b8df6218f589fea2",
+    "target_active_conditions": 737,
     "universe_conditions": 1738,
-    "universe_file_sha256": "4f045dcabf99fbb2e46ab9f6644e197395c778e7300344bd00f68dca0e0dc0e2",
-    "universe_sha256": "bdc185485dfaed287a1db378c46f6585ad20a805ed1acff81d01db9c42688a36",
+    "universe_file_sha256": "cf0ab172684bcf09990088115d5914b7d3ea1a5ec325a9daf95bce41a0bb3e21",
+    "universe_sha256": "ccd9994529970c30b438c27408f4bbec531423977441c72f57def15c4e451cc0",
     "universe_tokens": 3476
   },
   "status": "READY_TO_DEPLOY",
+  "updated_at_utc": "2026-12-02T15:54:20Z",
+  "updated_utc": "2026-12-02T15:54:20Z",
   "verification": {
+    "active_session_start": {
+      "checked_utc": "2026-12-02T15:11:10Z",
+      "errors": 0,
+      "fee_schedule_status": "complete",
+      "gaps": 0,
+      "physical_connections": 24,
+      "ready_tokens": 3476,
+      "reconnects": 0,
+      "recovered_transport_losses": 2,
+      "redundancy_ready": true,
+      "registered_tokens": 3476,
+      "session_id": "71649284e9f64b5d91f7c4802e3055ae",
+      "shards": 11,
+      "startup_checkpoint_sha256": "2b180047d600700ed3541bf2c118313ee9573503b59b6b380bdc47c5ef43db2f",
+      "status": "RUNNING",
+      "uncovered_transport_losses": 0,
+      "universe_fresh": true
+    },
     "boundaries": {
       "pnl": "PNL_PENDING",
       "private_lifecycle_queue_fees": "DATA_BLOCKED",
@@ -224,6 +289,25 @@
       "stale_changes": 0,
       "status": "PASS_SUPPORTING_ONLY"
     },
+    "clean_preflight_bootstrap_fix": {
+      "duration_seconds": 305.15386295318604,
+      "errors": 0,
+      "gaps": 0,
+      "physical_connections": 22,
+      "ready_tokens": 3476,
+      "reconnects": 0,
+      "registered_tokens": 3476,
+      "replay_anomaly_count": 0,
+      "replay_clean_sessions": 1,
+      "replay_complete_sessions": 1,
+      "replay_gap_count": 0,
+      "server_time_regressions": 0,
+      "session_id": "e86d9dd2ed9648e39e30d6da7939b16f",
+      "stale_changes": 0,
+      "status": "PASS_SUPPORTING_ONLY",
+      "summary_path": "data/research/target_behavior_replication_2026-11-04/continuous/target_active_l2_universe_20261129T231603Z/artifacts/preflight_20261202T153700Z_bootstrapfix/CLEAN_PREFLIGHT_SUMMARY.json",
+      "summary_sha256": "4857dc83590cafeb5b6ffc162069dffbba4dfe15a48760abf65197f54d68aa87"
+    },
     "commit": "d7710f6fa211e44e545523f5b17b0bcb303a00d5",
     "compileall": {
       "status": "PASS"
@@ -242,6 +326,28 @@
       "skipped": 52,
       "status": "PASS"
     },
+    "invalid_session_716": {
+      "duration_seconds": 1779.2263300418854,
+      "path": "artifacts/INVALID_SESSION_716_20261202T153105Z.json",
+      "reason": "permanent stale counters; session_clean false",
+      "root_cause_path": "artifacts/ROOT_CAUSE_REPLACEMENT_BOOTSTRAP_RACE_20261202T153105Z.json",
+      "server_time_regressions": 22,
+      "stale_changes": 22
+    },
+    "prereg": {
+      "path": "data/research/target_behavior_replication_2026-11-04/continuous/target_active_l2_universe_20261129T231603Z/PREREG_20261202T155246Z_FINAL.json",
+      "sha256": "ef23c0d67cab6053b9f085ccaaa0c4aadd7b5c6d27e44c7735b5f4c27ad9a8db",
+      "status": "FROZEN"
+    },
+    "replacement_bootstrap_fix": {
+      "failing_test": "scripts/test_clob_market_cache_stream.py::test_flush_rechecks_replacement_bootstrap_after_deltas_advance",
+      "focused_tests_passed": 219,
+      "full_suite_passed": 3840,
+      "full_suite_skipped": 52,
+      "production_commit": "cf197258a7092af27688fe96a5c22508e0f43dac",
+      "status": "PASS",
+      "test_commit": "be65f7401f693e6f73441585a8891e54726d741b"
+    },
     "root_cause_fixes": [
       "late full book to BookCache reconciliation",
       "stale declared start rejected before boundary",
@@ -249,6 +355,13 @@
       "stale redundant-lane backlog recovered via lane recycle and REST repair"
     ],
     "schema": "poly_weather.target_active_l2_verification_v1",
+    "source_hashes": {
+      "files_checked": 38,
+      "mismatches": 0,
+      "path": "data/research/target_behavior_replication_2026-11-04/continuous/target_active_l2_universe_20261129T231603Z/SOURCE_HASHES_20261202T155246Z_FINAL.json",
+      "sha256": "03a328db1e406507593d1549a275d99386d0ea907c277f4487826995552a76e5",
+      "status": "PASS"
+    },
     "verified_utc": "2026-12-02T04:55:53Z"
   }
 }
