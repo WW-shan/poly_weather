@@ -84,6 +84,10 @@ No threshold was relaxed and this session does not count.
 
 The repaired collector passed a `305.153863s` preflight and the current session
 `1770b2dfcafa412388ae7381f89a6425` is the one new confirmation attempt.
+The detached autofinisher PID `61515` is armed in
+`artifacts/deploy_20261202T155700Z_fix/AUTOFINISH_STATE.json`; it is stop-only,
+runs the admission finalizer once, and runs the unchanged target-taker protocol
+once only after admission PASS.
 
 ## Accepted causal and lifecycle rules
 
