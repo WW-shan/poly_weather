@@ -1238,6 +1238,32 @@ def test_reordered_startup_waits_for_both_lane_bootstrap_books():
     asyncio.run(scenario())
 
 
+def test_flush_rechecks_replacement_bootstrap_after_deltas_advance():
+    cache = cache_mod.BookCache()
+    cache.register_tokens([TOKEN_A], shard=0, generation=1)
+    cache.apply_book(
+        _book(TOKEN_A, ts=1_700_000_002_000),
+        shard=0, generation=1, received_ts=100.0)
+    events = []
+    stream = _stream(
+        cache, [[TOKEN_A]], [],
+        replicas_per_shard=2, replica_reorder_ms=5_000,
+        event_sink=events.append)
+    stream._lane_health[(0, 1)]['connections'] = 2
+
+    stale_bootstrap = _book(
+        TOKEN_A, ts=1_700_000_001_500, bid='.35', ask='.45')
+    stream._apply_item(
+        stale_bootstrap, shard=0, lane_id=1, generation=1,
+        received_ts=110.0, source_received_ts=109.9)
+
+    assert events == []
+    assert cache.stats()['stale_changes'] == 0
+    assert cache.snapshot(TOKEN_A)['book_timestamp_ms'] == (
+        1_700_000_002_000)
+    assert stream.health()['replica_bootstrap_superseded'] == 1
+
+
 def test_covered_lane_replacement_ignores_older_bootstrap_book():
     async def scenario():
         cache = cache_mod.BookCache()

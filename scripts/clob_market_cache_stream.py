@@ -566,6 +566,33 @@ class ClobMarketCacheStream:
                     int(shard), float(self.clock_fn()))
                 self._maybe_set_startup_barrier()
 
+    def _replacement_bootstrap_is_superseded(
+            self, shard: int, lane_id: int, item: dict[str, Any]) -> bool:
+        """Return whether a replacement lane's bootstrap book is already old.
+
+        The arrival-time check cannot be the only guard: with replica reorder,
+        a bootstrap book can sit in the merge queue while the surviving lane's
+        newer deltas advance the cache. Re-check immediately before the item is
+        persisted and applied so safe duplicate bootstrap evidence is skipped
+        instead of poisoning the strict stale-mutation counters.
+        """
+        key = (int(shard), int(lane_id))
+        lane = self._lane_health.get(key) or {}
+        if int(lane.get('connections') or 0) <= 1:
+            return False
+        token = str(item.get('asset_id') or '')
+        if not token:
+            return False
+        current = self.cache.snapshot(token)
+        if not isinstance(current, dict) or current.get('ready') is not True:
+            return False
+        try:
+            incoming_ts = int(float(item.get('timestamp')))
+        except (TypeError, ValueError, OverflowError):
+            return False
+        current_ts = int(current.get('last_applied_server_ts_ms') or 0)
+        return current_ts > 0 and incoming_ts < current_ts
+
     def _maybe_set_startup_barrier(self) -> None:
         """Freeze one common live-watermark epoch for redundant startup."""
         if self.replicas_per_shard <= 1:
@@ -596,6 +623,11 @@ class ClobMarketCacheStream:
             source_received_ts: float,
     ) -> None:
         event_type = str(item.get('event_type') or '').strip()
+        if (event_type == 'book'
+                and self._replacement_bootstrap_is_superseded(
+                    shard, lane_id, item)):
+            self._replica_bootstrap_superseded += 1
+            return
         self._event_types[event_type] += 1
         if self.event_sink is not None:
             try:
@@ -824,22 +856,10 @@ class ClobMarketCacheStream:
                 # surviving lane has already advanced the canonical book, this
                 # older redundant dump is not a new causal event.  Keep the
                 # lane's readiness evidence but do not rewind the merge/tape.
-                if int(self._lane_health[
-                        (int(shard), int(lane_id))].get('connections', 0)) > 1:
-                    token = str(item.get('asset_id') or '')
-                    current = self.cache.snapshot(token)
-                    try:
-                        incoming_ts = int(float(item.get('timestamp')))
-                    except (TypeError, ValueError, OverflowError):
-                        incoming_ts = None
-                    current_ts = (
-                        int(current.get('last_applied_server_ts_ms') or 0)
-                        if isinstance(current, dict) and current.get('ready')
-                        else None)
-                    if (incoming_ts is not None and current_ts is not None
-                            and incoming_ts < current_ts):
-                        self._replica_bootstrap_superseded += 1
-                        continue
+                if self._replacement_bootstrap_is_superseded(
+                        shard, lane_id, item):
+                    self._replica_bootstrap_superseded += 1
+                    continue
             try:
                 accepted = self._merger.submit(
                     int(shard), item, lane_id=int(lane_id),
