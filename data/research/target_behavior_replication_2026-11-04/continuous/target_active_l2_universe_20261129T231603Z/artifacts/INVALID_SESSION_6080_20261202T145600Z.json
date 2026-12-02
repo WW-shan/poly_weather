@@ -1,0 +1,35 @@
+{
+  "admission_credit": 0,
+  "boundaries": {
+    "pnl": "PNL_PENDING",
+    "private_lifecycle_queue_fees": "DATA_BLOCKED",
+    "production": "NO-GO"
+  },
+  "disposition": "INVALIDATED_SUPERVISOR_SESSION_ABORTED",
+  "duration_seconds": 2727.771144,
+  "generated_utc": "2026-12-02T14:56:45Z",
+  "reason": "outer tool execution session was aborted; recorder received external supervisor termination after 2727.774s, no market-data error; not admission evidence",
+  "schema": "poly_weather.target_active_l2_invalid_session_v1",
+  "session_id": "6080dcfa256046e8b9566e1ff3618fd4",
+  "start_boundary": {
+    "manifest_sha256": "1563d2d1602c7f5edc75e2cff73372756967e86759e305da900d3a5b36773a94",
+    "registered_tokens": 4906,
+    "shard_count": 16,
+    "universe_age_seconds": 40.17,
+    "universe_fresh": true
+  },
+  "start_utc": "2026-12-02T08:21:41.361494Z",
+  "stop_boundary": {
+    "fee_schedule_status": "complete",
+    "ready_tokens": 4906,
+    "registered_tokens": 4906,
+    "session_clean": false,
+    "session_complete": false
+  },
+  "stop_utc": "2026-12-02T09:07:09.132638Z",
+  "tape": {
+    "bytes": 3228487511,
+    "path": "data/tape/l2/events_20261202_6080dcfa256046e8b9566e1ff3618fd4.jsonl",
+    "sha256": "d049d552799c6a567795e1fe36fa1ea7512797fae908674f7aa0549ed66ae88c"
+  }
+}

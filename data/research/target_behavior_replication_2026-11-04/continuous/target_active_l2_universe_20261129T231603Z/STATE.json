@@ -92,6 +92,15 @@
       "status": "invalidated",
       "stop_utc": "2026-11-30T13:20:34.280347Z",
       "tape_sha256": "a4130ec51148e99002d7b3205b1a281bc1b19d5dfd4de5acf92fe37d2cea7cb1"
+    },
+    {
+      "duration_seconds": 2727.771144,
+      "reason": "outer supervisor session aborted; no market-data failure",
+      "session_id": "6080dcfa256046e8b9566e1ff3618fd4",
+      "start_utc": "2026-12-02T08:21:41.361494Z",
+      "status": "invalidated",
+      "stop_utc": "2026-12-02T09:07:09.132638Z",
+      "tape_sha256": "d049d552799c6a567795e1fe36fa1ea7512797fae908674f7aa0549ed66ae88c"
     }
   ],
   "design": {
@@ -105,43 +114,27 @@
     "transport": "two independent WebSocket lanes per logical shard with duplicate suppression, bounded reorder, cross-lane server barrier and per-token depth watermarks"
   },
   "frozen_prereg": {
-    "path": "data/research/target_behavior_replication_2026-11-04/continuous/target_active_l2_universe_20261129T231603Z/PREREG_20261202T082022Z_FINAL.json",
-    "sha256": "2b25165f174f1aa126787b355c9d85f781aa587f667a1da2d1d1bc0c85a6a7a9",
-    "source_hashes": "data/research/target_behavior_replication_2026-11-04/continuous/target_active_l2_universe_20261129T231603Z/SOURCE_HASHES_20261202T082022Z_FINAL.json",
-    "source_hashes_sha256": "4c0a2aa63148814d859ec5d08407d2cdedf674c625992a0d5091bade3cf7fa22"
+    "path": "data/research/target_behavior_replication_2026-11-04/continuous/target_active_l2_universe_20261129T231603Z/PREREG_20261202T145713Z_FINAL.json",
+    "sha256": "c26e1a287e1ec1173640b4cda3c5e536e4b2b444333d1eb19bc122f212d0f38e",
+    "source_hashes": "data/research/target_behavior_replication_2026-11-04/continuous/target_active_l2_universe_20261129T231603Z/SOURCE_HASHES_20261202T145713Z_FINAL.json",
+    "source_hashes_sha256": "79723e031c60c820e77fd84a4c48a32407599a70762a7d2cbdbf233fc400858b"
   },
   "goal_id": "01a22988-e4b3-7502-8fde-a5c96fb68299",
-  "incumbent": {
-    "deploy_dir": "data/research/target_behavior_replication_2026-11-04/continuous/target_active_l2_universe_20261129T231603Z/artifacts/deploy_20261202T082106Z",
-    "events_path": "data/tape/l2/events_20261202_6080dcfa256046e8b9566e1ff3618fd4.jsonl",
-    "expected_natural_stop_epoch": 1796286101.361494,
-    "expected_natural_stop_utc": "2026-12-03T08:21:41.361494Z",
-    "manifest_sha256": "1563d2d1602c7f5edc75e2cff73372756967e86759e305da900d3a5b36773a94",
-    "physical_connections": 32,
-    "ready_tokens": 4906,
-    "registered_tokens": 4906,
-    "replicas_per_shard": 2,
-    "session_id": "6080dcfa256046e8b9566e1ff3618fd4",
-    "shards": 16,
-    "start_epoch": 1796199701.361494,
-    "start_utc": "2026-12-02T08:21:41.361494Z",
-    "status": "RUNNING",
-    "type": "l2_session"
-  },
-  "last_checkpoint_utc": "2026-12-02T08:22:35Z",
+  "incumbent": null,
+  "last_checkpoint_utc": "2026-12-02T14:59:34Z",
   "mission_id": "target_active_l2_universe_20261129T231603Z",
-  "next_action": "Keep this turn and session alive through the natural stop, then run the post-session runbook exactly once.",
+  "next_action": "Deploy one fresh 86,400-second L2 session under caffeinate and keep this turn alive through the natural stop.",
   "no_progress_cycles": 0,
   "pending_deployment": {
     "preflight_session_id": "12b9e0a60be0443f9c130d36e2a9f0bf",
-    "prereg": "PREREG_20261202T082022Z_FINAL.json",
-    "prereg_sha256": "2b25165f174f1aa126787b355c9d85f781aa587f667a1da2d1d1bc0c85a6a7a9",
-    "shard_count": 16,
-    "snapshot": "snapshot_20261202T082022Z_final_try1",
-    "source_hashes": "SOURCE_HASHES_20261202T082022Z_FINAL.json",
-    "source_hashes_sha256": "4c0a2aa63148814d859ec5d08407d2cdedf674c625992a0d5091bade3cf7fa22",
-    "universe_conditions": 2453,
-    "universe_tokens": 4906
+    "prereg": "PREREG_20261202T145713Z_FINAL.json",
+    "prereg_sha256": "c26e1a287e1ec1173640b4cda3c5e536e4b2b444333d1eb19bc122f212d0f38e",
+    "shard_count": 11,
+    "snapshot": "snapshot_20261202T145713Z_final_try1",
+    "source_hashes": "SOURCE_HASHES_20261202T145713Z_FINAL.json",
+    "source_hashes_sha256": "79723e031c60c820e77fd84a4c48a32407599a70762a7d2cbdbf233fc400858b",
+    "universe_conditions": 1738,
+    "universe_tokens": 3476
   },
   "preflight_history": [
     {
@@ -197,19 +190,19 @@
   "same_blocker_cycles": 0,
   "schema": "target_research_state_v1",
   "snapshot": {
-    "baseline_conditions": 2453,
-    "baseline_tokens": 4906,
-    "catalog_reserve_conditions": 1320,
-    "seen_ts": 1796199661.115136,
-    "shard_count_at_320": 16,
-    "snapshot_file_sha256": "7cb2b7ddd42cc61914fdf43f76ecf76b6ddd4918b30fb31b0a80e58c5c070348",
-    "target_active_conditions": 1133,
-    "universe_conditions": 2453,
-    "universe_file_sha256": "debedba931f0a76102b7909ed0d2c27e13058f1271500c5f5362461593babe27",
-    "universe_sha256": "ae7bb28889cab7ce04b510a138298223d1aee6870286cfba48a44cc45e62453e",
-    "universe_tokens": 4906
+    "baseline_conditions": 1738,
+    "baseline_tokens": 3476,
+    "catalog_reserve_conditions": 1045,
+    "seen_ts": 1796223574.5087261,
+    "shard_count_at_320": 11,
+    "snapshot_file_sha256": "4122d346246ebb4e8a0bf87ed291ae456937ac3d57596b868d9fba75669e2e91",
+    "target_active_conditions": 693,
+    "universe_conditions": 1738,
+    "universe_file_sha256": "4f045dcabf99fbb2e46ab9f6644e197395c778e7300344bd00f68dca0e0dc0e2",
+    "universe_sha256": "bdc185485dfaed287a1db378c46f6585ad20a805ed1acff81d01db9c42688a36",
+    "universe_tokens": 3476
   },
-  "status": "RUNNING_CONFIRMATION_SESSION",
+  "status": "READY_TO_DEPLOY",
   "verification": {
     "boundaries": {
       "pnl": "PNL_PENDING",
