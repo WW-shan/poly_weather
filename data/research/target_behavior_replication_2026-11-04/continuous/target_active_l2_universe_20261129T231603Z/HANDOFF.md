@@ -13,7 +13,7 @@
 - Startup checkpoint: `artifacts/deploy_20261202T155700Z_fix/STARTUP_CHECKPOINT.json`
 - Startup checkpoint SHA-256: `cefafeb95398c33a9e672db92a1af0f607bcd3546c2dd7738742250d5a7b2162`
 - Detached monitor PID: `59372`; five-minute checkpoints in the deploy directory
-- Detached stop-only autofinish PID: `61515`; state/result files in the deploy directory; script SHA-256 `7ba1c6358b73e285d107818fcf355886a8bb26940486c5ea6edd764a57b72c18`
+- Detached stop-only autofinish PID: `62966`; state/result files in the deploy directory; script SHA-256 `6529ffd5bbe0d7a16b305bc804dd4d21a7b72d26be9fbfde5ba3e3278c578da3`
 - Deploy directory: `artifacts/deploy_20261202T155700Z_fix`
 
 Next: keep the supervisor/recorder/monitor alive through the natural stop. Do
