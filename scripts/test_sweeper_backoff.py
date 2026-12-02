@@ -693,11 +693,11 @@ def test_reused_universe_reload_merges_target_active_supplement(monkeypatch):
     now = sweeper.time.time()
     disk = [{'conditionId': '0xbase', 'yes': 'by', 'no': 'bn',
              'slug': 'highest-temperature-in-x', 'accepting': True,
-             'seen': int(now), 'end': '2026-12-01T00:00:00Z',
+             'seen': int(now), 'end': '2099-01-01T00:00:00Z',
              'policy': 'highest-temperature>=500'}]
     supplement = [{'conditionId': '0xlow', 'yes': 'ly', 'no': 'ln',
                    'slug': 'lowest-temperature-in-y', 'accepting': True,
-                   'seen': int(now), 'end': '2026-12-01T00:00:00Z',
+                   'seen': int(now), 'end': '2099-01-01T00:00:00Z',
                    'vol24': 0, 'policy': 'target-active-temperature-v1'}]
     monkeypatch.setattr(sweeper, 'load_disk_universe', lambda *a, **k: disk)
     monkeypatch.setattr(
