@@ -31,6 +31,18 @@
     "universe_file_sha256": "cf0ab172684bcf09990088115d5914b7d3ea1a5ec325a9daf95bce41a0bb3e21",
     "universe_fresh": true
   },
+  "autofinish": {
+    "armed_utc": "2026-12-02T16:10:21Z",
+    "behavior": "wait only for natural stop; run finalizer once; run unchanged target-taker once only after admission PASS; no restart, no threshold relaxation",
+    "log_path": "data/research/target_behavior_replication_2026-11-04/continuous/target_active_l2_universe_20261129T231603Z/artifacts/deploy_20261202T155700Z_fix/AUTOFINISH.log",
+    "pid": 61515,
+    "pid_file": "data/research/target_behavior_replication_2026-11-04/continuous/target_active_l2_universe_20261129T231603Z/artifacts/deploy_20261202T155700Z_fix/AUTOFINISH.pid",
+    "result_path": "data/research/target_behavior_replication_2026-11-04/continuous/target_active_l2_universe_20261129T231603Z/artifacts/deploy_20261202T155700Z_fix/AUTOFINISH_RESULT.json",
+    "script": "data/research/target_behavior_replication_2026-11-04/continuous/target_active_l2_universe_20261129T231603Z/artifacts/autofinish_final_confirmation.py",
+    "script_sha256": "7ba1c6358b73e285d107818fcf355886a8bb26940486c5ea6edd764a57b72c18",
+    "stage": "waiting_for_stop",
+    "state_path": "data/research/target_behavior_replication_2026-11-04/continuous/target_active_l2_universe_20261129T231603Z/artifacts/deploy_20261202T155700Z_fix/AUTOFINISH_STATE.json"
+  },
   "boundaries": {
     "credentials_read": false,
     "orders_signed": false,
@@ -184,7 +196,7 @@
   },
   "goal_id": "01a22988-e4b3-7502-8fde-a5c96fb68299",
   "incumbent": null,
-  "last_checkpoint_utc": "2026-12-02T15:59:31Z",
+  "last_checkpoint_utc": "2026-12-02T16:10:21Z",
   "mission_id": "target_active_l2_universe_20261129T231603Z",
   "next_action": "Monitor session 1770b2dfcafa412388ae7381f89a6425 through its natural 24-hour stop; then run finalize_target_active_session.py exactly once and require admission PASS before the single unchanged target-taker protocol run.",
   "no_progress_cycles": 0,
@@ -268,8 +280,8 @@
     "universe_tokens": 3476
   },
   "status": "RUNNING",
-  "updated_at_utc": "2026-12-02T15:59:31Z",
-  "updated_utc": "2026-12-02T15:59:31Z",
+  "updated_at_utc": "2026-12-02T16:10:21Z",
+  "updated_utc": "2026-12-02T16:10:21Z",
   "verification": {
     "active_session_start": {
       "checked_utc": "2026-12-02T15:59:31Z",
