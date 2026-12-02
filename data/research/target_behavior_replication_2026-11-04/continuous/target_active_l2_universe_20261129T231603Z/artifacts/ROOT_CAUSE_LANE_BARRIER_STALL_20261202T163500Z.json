@@ -1,0 +1,43 @@
+{
+  "boundaries": {
+    "pnl": "PNL_PENDING",
+    "private_lifecycle_queue_fees": "DATA_BLOCKED",
+    "production": "NO-GO"
+  },
+  "credentials_read": false,
+  "failing_tests": [
+    "scripts/test_clob_lane_event_merger.py::test_stalled_active_lane_barrier_raises_recoverable_error_before_overflow",
+    "scripts/test_clob_market_cache_stream.py::test_barrier_stall_recovery_recycles_lagging_lane_without_invalidating_books",
+    "scripts/test_clob_market_cache_stream.py::test_recoverable_barrier_stall_does_not_poison_stream_fatal_state"
+  ],
+  "failure_time_utc": "2026-12-02T16:27:16Z and 2026-12-02T16:30:01Z",
+  "fix": [
+    "track the last time each active lane advanced its observed server watermark",
+    "after 30s of barrier stall or 30s of server-watermark lag, raise BarrierStalledError with shard/lane coordinates",
+    "flush loop recycles only the stalled lane, discards only its pending backlog, removes it from the active set, preserves survivor pending frames, and requires reconnection before redundancy is restored",
+    "record a covered barrier_stalled_lane_recovered continuity event; no threshold or admission gate changed"
+  ],
+  "generated_utc": "2026-12-02T16:45:00Z",
+  "invalid_session_evidence": "data/research/target_behavior_replication_2026-11-04/continuous/target_active_l2_universe_20261129T231603Z/artifacts/INVALID_SESSION_1770_20261202T163500Z.json",
+  "mechanism": [
+    "drain computed a shard-wide server_barrier as min(latest server timestamp across all active replica lanes)",
+    "a peer lane stopped advancing its latest server timestamp while the fast lane continued receiving events",
+    "fast-lane rows above the barrier could not become eligible even after the reorder window",
+    "pending grew to replica_max_pending_per_shard and submit raised OverflowError, which recorded a permanent merge error and set the stream stop event"
+  ],
+  "observed_symptom": "two lane merge pending queue overflows (shard 2 lane 1; shard 6 lane 0) poisoned session_clean before the 24h boundary",
+  "orders_signed": false,
+  "orders_submitted": false,
+  "schema": "poly_weather.target_active_l2_root_cause_lane_barrier_stall_v1",
+  "session_id": "1770b2dfcafa412388ae7381f89a6425",
+  "status_snapshot": "data/research/target_behavior_replication_2026-11-04/continuous/target_active_l2_universe_20261129T231603Z/artifacts/INVALID_SESSION_1770_STATUS_20261202T163500Z.json",
+  "status_snapshot_sha256": "cbe8ab2e6dd8ffe150ce874eb96c04790726b0f10f43e913403516e315de4f25",
+  "verification": {
+    "compileall": "PASS",
+    "diff_check": "PASS",
+    "focused_l2_tests_passed": 269,
+    "full_suite_passed": 3843,
+    "full_suite_skipped": 52
+  },
+  "why_existing_recovery_missed": "stale_lane_backlog_recovery required a late frame to reach drain; a barrier that never advanced meant no blocked fast-lane frame could be surfaced for recovery"
+}

@@ -336,3 +336,44 @@ def test_discard_lane_removes_only_the_lagging_lane_backlog():
     rows = merger.drain(0)
     assert [row['item']['price_changes'][0]['asset_id'] for row in rows] == [
         'a']
+
+
+def test_stalled_active_lane_barrier_raises_recoverable_error_before_overflow():
+    from clob_lane_event_merger import BarrierStalledError, LaneEventMerger
+
+    clock = {'now': 100.0}
+    merger = LaneEventMerger(
+        clock=lambda: clock['now'], reorder_seconds=1,
+        enforce_server_order=True, max_pending=3,
+        barrier_stall_seconds=10.0)
+    merger.set_active_lanes(0, {0, 1})
+    merger.submit(0, _price_change(1_700_000_002_000, asset='a'),
+                  lane_id=0, received_ts=100.0)
+    merger.submit(0, _price_change(1_700_000_001_500, asset='b'),
+                  lane_id=1, received_ts=100.1)
+
+    clock['now'] = 101.2
+    rows = merger.drain(0)
+    assert [int(row['item']['timestamp']) for row in rows] == [
+        1_700_000_001_500]
+
+    # Lane 1 has stopped advancing while lane 0 still has a newer eligible
+    # frame behind the cross-lane barrier.  The barrier must fail into the
+    # bounded lane-recovery path rather than wait for max_pending overflow.
+    clock['now'] = 110.2
+    with pytest.raises(BarrierStalledError) as captured:
+        merger.drain(0)
+    exc = captured.value
+    assert exc.shard == 0
+    assert exc.lane_id == 1
+    assert exc.server_ts == 1_700_000_001_500
+    assert exc.blocked_server_ts == 1_700_000_002_000
+
+    # Recovery discards only the stalled lane and preserves the fast lane's
+    # blocked pending evidence.
+    assert merger.discard_lane(0, 1) == 0
+    merger.set_active_lanes(0, {0})
+    clock['now'] = 111.0
+    rows = merger.drain(0)
+    assert [int(row['item']['timestamp']) for row in rows] == [
+        1_700_000_002_000]

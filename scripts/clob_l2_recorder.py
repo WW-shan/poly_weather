@@ -1417,6 +1417,10 @@ async def run_period(
                     stream, 'replicas_per_shard', int(replicas_per_shard)),
                 'replica_reorder_ms': getattr(
                     stream, 'replica_reorder_ms', float(replica_reorder_ms)),
+                'replica_barrier_stall_ms': getattr(
+                    stream, 'replica_barrier_stall_seconds', None) * 1000.0
+                    if getattr(stream, 'replica_barrier_stall_seconds', None)
+                    is not None else None,
                 'merge_order_scope': stream_health.get('merge_order_scope'),
             },
             'physical_connections': stream_health.get(
@@ -1437,6 +1441,10 @@ async def run_period(
                 'replica_bootstrap_superseded'),
             'replica_reorder_pending': stream_health.get(
                 'replica_reorder_pending'),
+            'stale_lane_recoveries': stream_health.get(
+                'stale_lane_recoveries'),
+            'barrier_stall_recoveries': stream_health.get(
+                'barrier_stall_recoveries'),
             'continuity_events': list(
                 stream_health.get('continuity_events') or []),
             'fatal_error': stream_health.get('fatal_error'),
@@ -1967,6 +1975,8 @@ async def run_period(
                 'replica_duplicates': cleanup_health.get('replica_duplicates'),
                 'replica_bootstrap_superseded': cleanup_health.get('replica_bootstrap_superseded'),
                 'replica_reorder_pending': cleanup_health.get('replica_reorder_pending'),
+                'stale_lane_recoveries': cleanup_health.get('stale_lane_recoveries'),
+                'barrier_stall_recoveries': cleanup_health.get('barrier_stall_recoveries'),
                 'continuity_events': list(cleanup_health.get('continuity_events') or []),
                 **_status_tape_fields(
                     sink, session_id=session_id,

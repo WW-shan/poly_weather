@@ -1491,3 +1491,110 @@ def test_recoverable_late_lane_error_does_not_poison_stream_fatal_state():
         await task
 
     asyncio.run(scenario())
+
+
+def test_barrier_stall_recovery_recycles_lagging_lane_without_invalidating_books():
+    async def scenario():
+        cache = cache_mod.BookCache()
+        cache.register_tokens([TOKEN_A, TOKEN_B], shard=0, generation=1)
+        for token in (TOKEN_A, TOKEN_B):
+            cache.apply_book(_book(token), shard=0, generation=1,
+                             received_ts=100.0)
+        stream = _stream(
+            cache, [[TOKEN_A, TOKEN_B]],
+            [FakeWebSocket(stay_open=True), FakeWebSocket(stay_open=True)],
+            replicas_per_shard=2, replica_reorder_ms=100,
+            heartbeat_interval=60.0)
+        for lane_id in (0, 1):
+            lane = stream._lane_health[(0, lane_id)]
+            lane['connected'] = True
+            lane['ready'] = True
+            lane['generation'] = 1
+        lagging = FakeWebSocket(stay_open=True)
+        stream._sockets[(0, 1)] = lagging
+        stream._merger.set_active_lanes(0, {0, 1})
+
+        error = stream_mod.BarrierStalledError(
+            'active-lane barrier stalled', shard=0, lane_id=1,
+            server_ts=1_700_000_001_500,
+            blocked_server_ts=1_700_000_002_000)
+        recovered = await stream._recover_barrier_stalled_lane(error)
+
+        assert recovered is True
+        assert lagging.closed.is_set()
+        assert stream._merger._active_lanes[0] == {0}
+        assert stream._lane_health[(0, 1)]['pending_failure']['kind'] == (
+            'barrier_stall')
+        assert cache.snapshot(TOKEN_A)['ready'] is True
+        assert cache.snapshot(TOKEN_B)['ready'] is True
+        assert cache.repair_required_tokens() == []
+        health = stream.health()
+        assert health['barrier_stall_recoveries'] == 1
+        assert health['errors'] == []
+        assert health['fatal_error'] is None
+        assert health['continuity_events'][-1]['covered'] is True
+        assert health['continuity_events'][-1]['event'] == (
+            'barrier_stalled_lane_recovered')
+
+    asyncio.run(scenario())
+
+
+def test_recoverable_barrier_stall_does_not_poison_stream_fatal_state():
+    async def scenario():
+        cache = cache_mod.BookCache()
+        cache.register_tokens([TOKEN_A], shard=0, generation=1)
+        cache.apply_book(_book(TOKEN_A), shard=0, generation=1,
+                         received_ts=100.0)
+        stream = _stream(
+            cache, [[TOKEN_A]],
+            [FakeWebSocket(stay_open=True), FakeWebSocket(stay_open=True)],
+            replicas_per_shard=2, replica_reorder_ms=100)
+        for lane_id in (0, 1):
+            lane = stream._lane_health[(0, lane_id)]
+            lane['connected'] = True
+            lane['ready'] = True
+            lane['generation'] = 1
+        stream._sockets[(0, 1)] = FakeWebSocket(stay_open=True)
+        stream._initialized_shards.add(0)
+        stream._initialized_at[0] = 0.0
+        stream._startup_barrier_at = 0.0
+
+        class OneStalledMerger:
+            duplicates = 0
+
+            def __init__(self):
+                self.raised = False
+
+            def drain(self, shard, *, force=False):
+                if not self.raised:
+                    self.raised = True
+                    raise stream_mod.BarrierStalledError(
+                        'active-lane barrier stalled', shard=0, lane_id=1,
+                        server_ts=1_700_000_001_500,
+                        blocked_server_ts=1_700_000_002_000)
+                return []
+
+            def discard_lane(self, shard, lane_id):
+                return 0
+
+            def set_active_lanes(self, shard, lane_ids):
+                self.active_lanes = {int(shard): set(lane_ids)}
+
+            def pending_total(self):
+                return 0
+
+        stream._merger = OneStalledMerger()
+        task = asyncio.create_task(stream._flush_loop())
+        for _ in range(100):
+            if stream.health()['barrier_stall_recoveries'] == 1:
+                break
+            await asyncio.sleep(0.01)
+        assert not task.done()
+        health = stream.health()
+        assert health['fatal_error'] is None
+        assert health['errors'] == []
+        assert health['barrier_stall_recoveries'] == 1
+        stream._stop_event.set()
+        await task
+
+    asyncio.run(scenario())

@@ -82,12 +82,10 @@ refusal still incremented the strict stale counters. The invalid evidence is
 is `artifacts/ROOT_CAUSE_REPLACEMENT_BOOTSTRAP_RACE_20261202T153105Z.json`.
 No threshold was relaxed and this session does not count.
 
-The repaired collector passed a `305.153863s` preflight and the current session
-`1770b2dfcafa412388ae7381f89a6425` is the one new confirmation attempt.
-The detached autofinisher PID `61515` is armed in
-`artifacts/deploy_20261202T155700Z_fix/AUTOFINISH_STATE.json`; it is stop-only,
-runs the admission finalizer once, and runs the unchanged target-taker protocol
-once only after admission PASS.
+The repaired collector passed a `305.153863s` preflight and session
+`1770b2dfcafa412388ae7381f89a6425` was deployed as the next confirmation
+attempt. It was later invalidated by the independent barrier-stall defect
+recorded below; no target-taker protocol ran.
 
 ## Accepted causal and lifecycle rules
 
@@ -135,3 +133,30 @@ re-hashed with zero mismatches.
 Private lifecycle/queue/fee receipts remain `DATA_BLOCKED`; PnL remains
 `PNL_PENDING`; production remains `NO-GO`. No credential has been read and no
 order has been signed or submitted.
+
+## Invalidated stalled-barrier session
+
+Session `1770b2dfcafa412388ae7381f89a6425` was invalidated after
+`2,196.553996` seconds, before the 24-hour boundary. At
+`2026-12-02T16:27:16Z` and `2026-12-02T16:30:01Z`, shards 2 and 6 recorded
+`lane merge pending queue overflow` errors. The shard-wide active-lane barrier
+used the minimum latest server timestamp across both replicas. When one peer
+stopped advancing, the fast lane's newer rows could not pass the barrier;
+pending reached `100,000`, `submit` raised `OverflowError`, and a permanent
+merge error remained in stream health. A survivor stayed connected, but
+`session_complete=false` and `session_clean=false` were already determined.
+
+Evidence:
+`artifacts/INVALID_SESSION_1770_20261202T163500Z.json`,
+`artifacts/INVALID_SESSION_1770_STATUS_20261202T163500Z.json`, and
+`artifacts/ROOT_CAUSE_LANE_BARRIER_STALL_20261202T163500Z.json`.
+Tape SHA-256:
+`b11fb3e769e3d26bdcd66c003d0c8fc13f213d139263124c5e5a139ef421ad80`.
+
+The fix adds a typed `BarrierStalledError` after 30 seconds without peer
+watermark advance (or a 30-second server-watermark lag), recycles only the
+stalled lane, preserves the survivor's pending frames, and records a covered
+`barrier_stalled_lane_recovered` continuity event. The first failing tests were
+watched RED, then GREEN. Focused L2 tests: `269 passed`; full suite:
+`3,843 passed, 52 skipped`. No admission or target-taker threshold changed.
+

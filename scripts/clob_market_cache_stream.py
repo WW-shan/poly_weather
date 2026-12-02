@@ -14,7 +14,8 @@ import websockets
 
 from clob_book_cache import BookCache
 from clob_lane_event_merger import (
-    LaneEventMerger, LaneMergeError, LateLaneEventError,
+    BarrierStalledError, LaneEventMerger, LaneMergeError,
+    LateLaneEventError,
 )
 
 DEFAULT_WS_URL = 'wss://ws-subscriptions-clob.polymarket.com/ws/market'
@@ -114,6 +115,7 @@ class ClobMarketCacheStream:
         replica_reorder_ms: float = 5000.0,
         replica_seen_ttl_ms: float = 300_000.0,
         replica_max_pending_per_shard: int = 100_000,
+        replica_barrier_stall_ms: float = 30_000.0,
     ) -> None:
         if not isinstance(cache, BookCache):
             raise TypeError('cache must be BookCache')
@@ -152,6 +154,10 @@ class ClobMarketCacheStream:
             raise ValueError('replicas_per_shard must be a positive integer')
         if not math.isfinite(float(replica_reorder_ms)) or replica_reorder_ms < 0:
             raise ValueError('replica_reorder_ms must be finite and non-negative')
+        if (not math.isfinite(float(replica_barrier_stall_ms))
+                or replica_barrier_stall_ms < 0):
+            raise ValueError(
+                'replica_barrier_stall_ms must be finite and non-negative')
         if not math.isfinite(float(replica_seen_ttl_ms)) or replica_seen_ttl_ms < 0:
             raise ValueError('replica_seen_ttl_ms must be finite and non-negative')
         if int(replica_max_pending_per_shard) <= 0:
@@ -206,6 +212,8 @@ class ClobMarketCacheStream:
         self.replica_seen_ttl_seconds = float(replica_seen_ttl_ms) / 1000.0
         self.replica_max_pending_per_shard = int(
             replica_max_pending_per_shard)
+        self.replica_barrier_stall_seconds = (
+            float(replica_barrier_stall_ms) / 1000.0)
 
         self._stop_event = asyncio.Event()
         self._tasks: list[asyncio.Task[Any]] = []
@@ -247,6 +255,7 @@ class ClobMarketCacheStream:
             seen_ttl_seconds=self.replica_seen_ttl_seconds,
             max_pending=self.replica_max_pending_per_shard,
             enforce_server_order=self.replicas_per_shard > 1,
+            barrier_stall_seconds=self.replica_barrier_stall_seconds,
         )
         self._running = False
         self._terminal_redundancy_ready: bool | None = None
@@ -258,6 +267,7 @@ class ClobMarketCacheStream:
         self._cache_rejection_reasons: Counter[str] = Counter()
         self._stale_cache_skips = 0
         self._stale_lane_recoveries = 0
+        self._barrier_stall_recoveries = 0
         self._stale_cache_skip_reasons: Counter[str] = Counter()
         self._connections = 0
         self._physical_disconnects = 0
@@ -468,6 +478,7 @@ class ClobMarketCacheStream:
             'stale_cache_skip_reasons': dict(sorted(
                 self._stale_cache_skip_reasons.items())),
             'stale_lane_recoveries': self._stale_lane_recoveries,
+            'barrier_stall_recoveries': self._barrier_stall_recoveries,
             'connections': self._connections,
             'physical_connections': self._connections,
             'physical_disconnects': self._physical_disconnects,
@@ -798,6 +809,64 @@ class ClobMarketCacheStream:
         })
         return True
 
+    async def _recover_barrier_stalled_lane(
+            self, exc: BarrierStalledError) -> bool:
+        """Recycle an active lane whose server watermark stopped advancing.
+
+        The survivor's pending fast-lane frames remain queued.  Removing the
+        stalled peer from the active set releases the bounded barrier without
+        rewinding any applied book or synthesizing depth.
+        """
+        shard = int(exc.shard)
+        lane_id = int(exc.lane_id)
+        survivors = self._ready_lane_ids(shard, exclude=lane_id)
+        if not survivors:
+            self._fatal_merge_failure(exc)
+            return False
+
+        discarded = self._merger.discard_lane(shard, lane_id)
+        self._merger.set_active_lanes(shard, survivors)
+        lane = self._lane_health[(shard, lane_id)]
+        lane['pending_failure'] = {
+            'kind': 'barrier_stall',
+            'error': self._error_message(exc),
+        }
+        ws = self._sockets.get((shard, lane_id))
+        if ws is not None:
+            try:
+                await asyncio.wait_for(
+                    ws.close(), timeout=self.socket_close_timeout)
+            except (Exception, asyncio.TimeoutError):
+                pass
+
+        self._barrier_stall_recoveries += 1
+        self._record_continuity_event({
+            'event': 'barrier_stalled_lane_recovered',
+            'shard': shard,
+            'lane': lane_id,
+            'generation': int(lane.get('generation') or 0),
+            'kind': 'barrier_stall',
+            'error': self._error_message(exc),
+            'covered': True,
+            'ready_lanes_before': 1 + len(survivors),
+            'ready_lanes_after': len(survivors),
+            'survivors': survivors,
+            'discarded_pending_frames': discarded,
+            'server_ts': exc.server_ts,
+            'blocked_server_ts': exc.blocked_server_ts,
+        })
+        self._emit_status({
+            'event': 'barrier_stalled_lane_recovered',
+            'shard': shard,
+            'lane': lane_id,
+            'generation': int(lane.get('generation') or 0),
+            'received_ts': self.clock_fn(),
+            'covered': True,
+            'ready_lanes_after': len(survivors),
+            'discarded_pending_frames': discarded,
+        })
+        return True
+
     async def _flush_loop(self) -> None:
         interval = min(0.25, max(0.01, self.replica_reorder_seconds / 10.0))
         while not self._stop_event.is_set():
@@ -808,6 +877,9 @@ class ClobMarketCacheStream:
                 self._flush_all()
             except LateLaneEventError as exc:
                 if not await self._recover_stale_lane(exc):
+                    return
+            except BarrierStalledError as exc:
+                if not await self._recover_barrier_stalled_lane(exc):
                     return
             except Exception as exc:
                 self._fatal_merge_failure(exc)

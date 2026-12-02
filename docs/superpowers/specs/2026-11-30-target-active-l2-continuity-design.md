@@ -334,3 +334,35 @@ run to its natural 24-hour stop, have fresh frozen-universe evidence, and pass
 the existing replay 21/21, trade coverage 27/27, fee/boundary 11/11 and
 unchanged target-taker gates. PnL remains `PNL_PENDING`; private lifecycle,
 queue and fee receipts remain `DATA_BLOCKED`; production remains `NO-GO`.
+
+## Design Amendment 6 — Bound a Stalled Active-Lane Barrier
+
+Session `1770b2dfcafa412388ae7381f89a6425` was invalidated after
+`2,196.553996` seconds. Two shards recorded permanent
+`lane merge pending queue overflow` errors even though a ready survivor lane
+remained connected. The shard-wide server barrier was computed from the minimum
+latest timestamp across active replica lanes. One peer stopped advancing while
+the fast lane kept receiving; the fast lane's rows above the barrier never
+became eligible, pending reached its hard cap, and `submit` raised
+`OverflowError`. The existing stale-backlog recovery did not run because it
+requires a late frame to reach `drain`.
+
+The accepted invariant is:
+
+1. The cross-lane server barrier remains bounded, but an active lane whose
+   observed server watermark does not advance for 30 seconds, or whose
+   watermark lags the fastest active lane by 30 seconds, is treated as a
+   stalled peer rather than blocking the survivor indefinitely.
+2. `drain` raises a typed `BarrierStalledError` with exact shard and lane
+   coordinates before `max_pending` can overflow.
+3. The flush loop discards only the stalled lane's pending backlog, removes it
+   from the active set, preserves the survivor's pending fast-lane frames, and
+   closes only the stalled socket. The normal lane loop reconnects it; until it
+   is ready again `redundancy_ready` is false.
+4. The recovery is recorded as a covered
+   `barrier_stalled_lane_recovered` continuity event. No book is rewound, no
+   synthetic depth is created, and no replay, fee, coverage, fill or admission
+   threshold changes.
+5. Exact regression evidence is retained in
+   `artifacts/ROOT_CAUSE_LANE_BARRIER_STALL_20261202T163500Z.json` and the
+   invalidated session's immutable stop boundary.

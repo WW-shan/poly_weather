@@ -1,0 +1,94 @@
+{
+  "affected_lanes": [
+    {
+      "error_ts": 1796228836.721817,
+      "lane": 1,
+      "last_received_ts": 1796228836.721784,
+      "messages": 180887,
+      "shard": 2
+    },
+    {
+      "error_ts": 1796229001.517139,
+      "lane": 0,
+      "last_received_ts": 1796229001.517042,
+      "messages": 184884,
+      "shard": 6
+    }
+  ],
+  "boundaries": {
+    "pnl": "PNL_PENDING",
+    "private_lifecycle_queue_fees": "DATA_BLOCKED",
+    "production": "NO-GO"
+  },
+  "credentials_read": false,
+  "deploy_result": {
+    "boundaries": {
+      "pnl": "PNL_PENDING",
+      "private_lifecycle_queue_fees": "DATA_BLOCKED",
+      "production": "NO-GO"
+    },
+    "credentials_read": false,
+    "deploy_finished_epoch": 1796229286,
+    "deploy_finished_utc": "2026-12-02T16:34:46Z",
+    "deploy_started_epoch": 1796227046,
+    "deploy_started_utc": "2026-12-02T15:57:26Z",
+    "git_head": "3a01a5006855a3c556c464f2fc596e86b0ddb81c",
+    "l2_exit_code": 137,
+    "orders_signed": false,
+    "orders_submitted": false,
+    "schema": "poly_weather.target_active_l2_deployment_result_v1"
+  },
+  "duration_seconds": 2196.553995847702,
+  "errors": [
+    {
+      "error": "lane merge pending queue overflow for shard 2",
+      "kind": "merge",
+      "lane": 1,
+      "shard": 2,
+      "ts": 1796228836.721817
+    },
+    {
+      "error": "lane merge pending queue overflow for shard 6",
+      "kind": "merge",
+      "lane": 0,
+      "shard": 6,
+      "ts": 1796229001.517139
+    }
+  ],
+  "event_file": "data/tape/l2/events_20261202_1770b2dfcafa412388ae7381f89a6425.jsonl",
+  "event_file_bytes": 1196523030,
+  "event_file_sha256": "b11fb3e769e3d26bdcd66c003d0c8fc13f213d139263124c5e5a139ef421ad80",
+  "fee_schedule_status": "complete",
+  "final_manifest_path": "session_manifests/1770b2dfcafa412388ae7381f89a6425.json",
+  "final_manifest_sha256": "6c0680f9a574fbbefdaf92a85cbf31e3b6440b392bfee1a784b95028872cd5d2",
+  "gaps": 0,
+  "missing_fee_schedule_tokens": 0,
+  "natural_stop": false,
+  "orders_signed": false,
+  "orders_submitted": false,
+  "physical_disconnects": 6,
+  "ready_tokens": 3476,
+  "reason": "two nonfatal lane merge pending queue overflows poisoned session cleanliness before natural stop",
+  "reconnects": 0,
+  "recovered_transport_losses": 6,
+  "redundancy_ready": false,
+  "registered_tokens": 3476,
+  "repair_required_tokens": 0,
+  "root_cause": "Shard-wide active-lane server barrier used min(peer latest server timestamp) without a stall timeout. When one lane stopped advancing, the fast lane remained held until max_pending and raised OverflowError; the stream recorded a permanent error but did not recover the stalled peer.",
+  "schema": "poly_weather.target_active_l2_invalid_session_v1",
+  "server_time_regressions": 0,
+  "session_clean": false,
+  "session_complete": false,
+  "session_id": "1770b2dfcafa412388ae7381f89a6425",
+  "source_commit_at_deploy": "3a01a5006855a3c556c464f2fc596e86b0ddb81c",
+  "stale_changes": 0,
+  "stale_lane_recoveries": 5,
+  "start_epoch": 1796227078.651204,
+  "start_utc": "2026-12-02T15:57:58.651204Z",
+  "status": "INVALIDATED",
+  "status_file": "data/lake/l2_status.json",
+  "status_file_sha256": "cbe8ab2e6dd8ffe150ce874eb96c04790726b0f10f43e913403516e315de4f25",
+  "stop_epoch": 1796229275.2052,
+  "stop_utc": "2026-12-02T16:34:35Z",
+  "uncovered_transport_losses": 0
+}

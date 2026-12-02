@@ -45,6 +45,25 @@ class LateLaneEventError(LaneMergeError):
         self.event_type = event_type
 
 
+class BarrierStalledError(LaneMergeError):
+    """An active peer lane stopped advancing while it still blocks emission."""
+
+    def __init__(
+            self,
+            message: str,
+            *,
+            shard: int,
+            lane_id: int,
+            server_ts: int,
+            blocked_server_ts: int,
+    ) -> None:
+        super().__init__(message)
+        self.shard = int(shard)
+        self.lane_id = int(lane_id)
+        self.server_ts = int(server_ts)
+        self.blocked_server_ts = int(blocked_server_ts)
+
+
 def _canonical(value: Any) -> str:
     return json.dumps(
         value, sort_keys=True, separators=(',', ':'), allow_nan=False)
@@ -189,6 +208,7 @@ class LaneEventMerger:
             max_pending: int = 100_000,
             max_seen: int = 1_000_000,
             enforce_server_order: bool = True,
+            barrier_stall_seconds: float = 30.0,
     ) -> None:
         if not callable(clock):
             raise TypeError('clock must be callable')
@@ -198,12 +218,16 @@ class LaneEventMerger:
             raise ValueError('seen_ttl_seconds must be finite and non-negative')
         if int(max_pending) <= 0 or int(max_seen) <= 0:
             raise ValueError('max_pending and max_seen must be positive')
+        if (not math.isfinite(float(barrier_stall_seconds))
+                or float(barrier_stall_seconds) < 0):
+            raise ValueError('barrier_stall_seconds must be finite and non-negative')
         self.clock = clock
         self.reorder_seconds = float(reorder_seconds)
         self.seen_ttl_seconds = float(seen_ttl_seconds)
         self.max_pending = int(max_pending)
         self.max_seen = int(max_seen)
         self.enforce_server_order = bool(enforce_server_order)
+        self.barrier_stall_seconds = float(barrier_stall_seconds)
         self._pending: dict[int, list[dict[str, Any]]] = defaultdict(list)
         self._pending_keys: dict[int, set[str]] = defaultdict(set)
         self._pending_total = 0
@@ -211,6 +235,7 @@ class LaneEventMerger:
         self._token_watermarks: dict[int, dict[str, int]] = defaultdict(dict)
         self._active_lanes: dict[int, set[int]] = {}
         self._lane_latest_ts: dict[int, dict[int, int]] = {}
+        self._lane_last_advanced_at: dict[int, dict[int, float]] = defaultdict(dict)
         self.duplicates = 0
         self.emitted = 0
 
@@ -265,10 +290,13 @@ class LaneEventMerger:
             raise LaneMergeError('received_ts must be finite')
         fingerprint, timestamp_ms, priority = normalize_event_identity(
             item, received_ts=received)
-        lane_latest = self._lane_latest_ts.setdefault(shard, {})
-        lane_latest[lane_id] = max(
-            int(timestamp_ms), int(lane_latest.get(lane_id, timestamp_ms)))
         now = float(self.clock())
+        timestamp_ms = int(timestamp_ms)
+        lane_latest = self._lane_latest_ts.setdefault(shard, {})
+        prior_latest = lane_latest.get(lane_id)
+        if prior_latest is None or timestamp_ms > int(prior_latest):
+            lane_latest[lane_id] = timestamp_ms
+            self._lane_last_advanced_at[shard][lane_id] = now
         self._expire_seen(now)
         if (fingerprint in self._pending_keys[shard]
                 or fingerprint in self._seen):
@@ -310,6 +338,38 @@ class LaneEventMerger:
                     return []
                 server_barrier = min(
                     int(lane_latest[lane]) for lane in active_lanes)
+                blocked = [
+                    row for row in eligible
+                    if int(row['timestamp_ms']) > server_barrier]
+                if len(active_lanes) > 1 and blocked:
+                    advanced = self._lane_last_advanced_at.get(shard, {})
+                    max_latest = max(
+                        int(lane_latest[lane]) for lane in active_lanes)
+                    stall_ms = int(self.barrier_stall_seconds * 1000.0)
+                    stalled = [
+                        lane for lane in active_lanes
+                        if int(lane_latest[lane]) < max_latest
+                        and (
+                            max_latest - int(lane_latest[lane]) >= stall_ms
+                            or now - float(advanced.get(lane, now))
+                            >= self.barrier_stall_seconds)]
+                    if stalled:
+                        lagging_lane = min(
+                            stalled,
+                            key=lambda lane: (
+                                float(advanced.get(lane, now)), int(lane)))
+                        blocked_server_ts = max(
+                            int(row['timestamp_ms']) for row in blocked)
+                        raise BarrierStalledError(
+                            'active-lane barrier stalled: '
+                            f'shard={shard} lane={lagging_lane} '
+                            f'server_ts={server_barrier} '
+                            f'blocked_server_ts={blocked_server_ts}',
+                            shard=shard,
+                            lane_id=lagging_lane,
+                            server_ts=server_barrier,
+                            blocked_server_ts=blocked_server_ts,
+                        )
                 eligible = [
                     row for row in eligible
                     if int(row['timestamp_ms']) <= server_barrier]
@@ -427,6 +487,6 @@ class LaneEventMerger:
 
 
 __all__ = [
-    'LaneEventMerger', 'LaneMergeError', 'LateLaneEventError',
-    'normalize_event_identity',
+    'BarrierStalledError', 'LaneEventMerger', 'LaneMergeError',
+    'LateLaneEventError', 'normalize_event_identity',
 ]

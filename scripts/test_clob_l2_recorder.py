@@ -653,6 +653,7 @@ def test_run_period_writes_explicit_start_and_stop_boundaries(tmp_path, monkeypa
         'max_concurrent_connects': None,
         'replicas_per_shard': 1,
         'replica_reorder_ms': 5000.0,
+        'replica_barrier_stall_ms': None,
         'merge_order_scope': None,
     }
     assert status['shard_health'] == []
