@@ -1,0 +1,140 @@
+{
+  "files": {
+    "data/research/target_behavior_replication_2026-11-04/continuous/target_active_l2_universe_20261129T231603Z/DEPLOY_CONFIRMATION_SESSION.sh": {
+      "sha256": "b98dd4045417983ad04647ea62f82dd07a38a28385b95db9f0bc9186713089a4",
+      "size": 3743
+    },
+    "data/research/target_behavior_replication_2026-11-04/continuous/target_active_l2_universe_20261129T231603Z/POST_SESSION_RUNBOOK.md": {
+      "sha256": "ed47897cf5dcf65d82f9226adc51035183ec25bc6676e1326d1316cec28be346",
+      "size": 3274
+    },
+    "data/research/target_behavior_replication_2026-11-04/continuous/target_active_l2_universe_20261129T231603Z/artifacts/INVALID_SESSIONS_20261130T103900Z.json": {
+      "sha256": "1e726165ad4c90dd61b38ad656dfd506eddf2eff1c5510032e636a5199cfa67b",
+      "size": 5621
+    },
+    "data/research/target_behavior_replication_2026-11-04/continuous/target_active_l2_universe_20261129T231603Z/artifacts/INVALID_SESSION_848E_20261201T000000Z.json": {
+      "sha256": "6af9dcb52bf233bd1f30ee804a31069b1b1dacd388270e9bf77b66b8d7161903",
+      "size": 2808
+    },
+    "data/research/target_behavior_replication_2026-11-04/continuous/target_active_l2_universe_20261129T231603Z/artifacts/finalize_target_active_session.py": {
+      "sha256": "dd61e3607f90cc90cc72cd1054ff256790928b0d7aa38808d241df8714c1c90c",
+      "size": 20236
+    },
+    "data/research/target_behavior_replication_2026-11-04/continuous/target_active_l2_universe_20261129T231603Z/artifacts/preflight_20261202T042919Z_deploy/CLEAN_PREFLIGHT_SUMMARY.json": {
+      "sha256": "5e88f1c4c75ddbdabc26ae2d0de9e71209b7acd7d2f17165d3dc389cebccb1a0",
+      "size": 1365
+    },
+    "data/research/target_behavior_replication_2026-11-04/continuous/target_active_l2_universe_20261129T231603Z/artifacts/preflight_latestpit_20261130T103540Z/CLEAN_PREFLIGHT_SUMMARY.json": {
+      "sha256": "b0c68645efe5092477c610383861972d398140d7d8dbd47dc27bae87850e04ec",
+      "size": 1411
+    },
+    "data/research/target_behavior_replication_2026-11-04/continuous/target_active_l2_universe_20261129T231603Z/artifacts/prepare_target_taker_run.py": {
+      "sha256": "83389dacf49f47fdfef2e5ebb4ba64dfe606ef65b76770790a16562d532a410f",
+      "size": 14727
+    },
+    "data/research/target_behavior_replication_2026-11-04/continuous/target_active_l2_universe_20261129T231603Z/artifacts/run_target_taker.py": {
+      "sha256": "c25fc4d899b1683f444a29ff2c64f59fca726017ec1baa52488c5008fd8c7148",
+      "size": 7087
+    },
+    "data/research/target_behavior_replication_2026-11-04/continuous/target_active_l2_universe_20261129T231603Z/artifacts/snapshot_20261202T042919Z_deploy_try1/TARGET_ACTIVE_SNAPSHOT.json": {
+      "sha256": "38da7fba1c8bce7090a623b810789c093479fa500c8dbedbd8881ba3a9b517ce",
+      "size": 8076
+    },
+    "data/tape/target_active_catalog_baseline.json": {
+      "sha256": "6a773eebc3d2a1fae814f44dbf1557cd7a46ae04e0ad5dc94c6a200dd4a45a9d",
+      "size": 1303378
+    },
+    "data/tape/target_active_l2_snapshot.json": {
+      "sha256": "1f0faf873f4093315e4c2283f8c153a6ed6817acae14c538b43d8fdb0981c9d3",
+      "size": 7369
+    },
+    "data/tape/target_active_l2_universe.json": {
+      "sha256": "beeee1571f7dc876f078ea34c05c32c51d3fa2e361174c6a2cfdd30b62ed6bae",
+      "size": 1303283
+    },
+    "docs/superpowers/plans/2026-11-30-target-active-l2-continuity.md": {
+      "sha256": "7cb3655c5ddd75dff950576835629eedb17a41ac13f5109da44fade2556867f9",
+      "size": 17610
+    },
+    "docs/superpowers/specs/2026-11-30-target-active-l2-continuity-design.md": {
+      "sha256": "a5014424d840ebbba284f372c73f1f3b2d1d8cd76b1fda3750c37db8836f2ab8",
+      "size": 16613
+    },
+    "scripts/build_target_active_l2_universe.py": {
+      "sha256": "320a46e1f20a5e7558ad17957ec344ebc04e3788434f6e97b61da6572553defd",
+      "size": 2027
+    },
+    "scripts/clob_book_cache.py": {
+      "sha256": "c8ec81509279792d060304a7f81a1b4ca78d952af74d5fb7b0f72fb6bd11ca3a",
+      "size": 45761
+    },
+    "scripts/clob_l2_recorder.py": {
+      "sha256": "b7ae3f92d7006976e5d6512dd0775cedbad4a36b3cb406ba2a622e5ff7d399d0",
+      "size": 102603
+    },
+    "scripts/clob_l2_replay.py": {
+      "sha256": "f5d9a748c6f393e846491b84b74718158e65a952ec977401807dc013404e4f73",
+      "size": 116132
+    },
+    "scripts/clob_lane_event_merger.py": {
+      "sha256": "092cc8355fd25b8dc36b2a4104a20d3df30e275fae85e52fe97906a4f42c642f",
+      "size": 17188
+    },
+    "scripts/clob_market_cache_stream.py": {
+      "sha256": "dfecb36b4bee31526d72ee2e04d21404f0c0f99f102dee871e809b41051ad8db",
+      "size": 61494
+    },
+    "scripts/research_collector.py": {
+      "sha256": "6a71793be4040aa20fd5a4168bba7a7f92d9ddea1fe8a0ce0065f17f5b48000c",
+      "size": 80254
+    },
+    "scripts/target_active_discovery.py": {
+      "sha256": "a5eed438ba993f8518f25b779618e27ec4f2b647d4e717aa09f68513905eac92",
+      "size": 10651
+    },
+    "scripts/target_active_universe.py": {
+      "sha256": "d7c1bd4167041b8f1660311901742af6368cc5af2ccb591e41684ec4bf699f7c",
+      "size": 11316
+    },
+    "scripts/test_clob_book_cache.py": {
+      "sha256": "2e382d28ec3bec4319aacf18862c0fbfe1908795d6562e4c31fde975bcc5b720",
+      "size": 36899
+    },
+    "scripts/test_clob_l2_recorder.py": {
+      "sha256": "26e565636e8418c382cb0ea6a9e447e682bfcf98eb945ad0c053ab5505e7a64b",
+      "size": 136365
+    },
+    "scripts/test_clob_l2_replay.py": {
+      "sha256": "afccf2e447d6b6830f8660fc214463ac9365005cf1cf62a64a6991ecd471f5e9",
+      "size": 81041
+    },
+    "scripts/test_clob_lane_event_merger.py": {
+      "sha256": "0971c629babe7051389a4dd69e7ae04fc168d7be6d148d69b9f1241ff6abe0b0",
+      "size": 11941
+    },
+    "scripts/test_clob_market_cache_stream.py": {
+      "sha256": "b1208a393e4d29496be88291a2e6137e002c3a6d1f49fdc5601c0cd6e49af9cf",
+      "size": 55661
+    },
+    "scripts/test_finalize_target_active_session.py": {
+      "sha256": "d9d9257c39f117c04d2bb7a487e3826d0cc89f41260111c2ced5127541acb3fe",
+      "size": 2461
+    },
+    "scripts/test_research_collector.py": {
+      "sha256": "b4350169ffef993cbda2501b0446a20ca587277ae3317274579ce3adac6550ff",
+      "size": 42314
+    },
+    "scripts/test_target_active_discovery.py": {
+      "sha256": "4ba8a19c6d727944b94def1b1840302b6d8c5c6f3976ccdc7611505b208f6580",
+      "size": 7226
+    },
+    "scripts/test_target_active_universe.py": {
+      "sha256": "8677d79eefea9f61078336ff9cdaf07263522d2bc54cb66a5abb64806830628c",
+      "size": 10014
+    }
+  },
+  "generated_utc": "2026-12-02T04:55:53Z",
+  "git_base_commit": "d7710f6fa211e44e545523f5b17b0bcb303a00d5",
+  "schema": "poly_weather.target_active_l2_source_hashes_v1",
+  "worktree_correction": "stale redundant-lane backlog is recycled with affected-token invalidation and authoritative REST repair; fresh PIT snapshot"
+}

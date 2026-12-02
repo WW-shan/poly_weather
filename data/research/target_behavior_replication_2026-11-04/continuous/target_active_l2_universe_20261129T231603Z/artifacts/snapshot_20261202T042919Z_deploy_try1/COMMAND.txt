@@ -1,0 +1,3 @@
+git_head=d7710f6fa211e44e545523f5b17b0bcb303a00d5
+now=1796185759
+python3 scripts/build_target_active_l2_universe.py --now 1796185759 --lookback-hours 24 --output-dir data/tape --evidence-dir data/research/target_behavior_replication_2026-11-04/continuous/target_active_l2_universe_20261129T231603Z/artifacts/snapshot_20261202T042919Z_deploy_try1

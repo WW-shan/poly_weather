@@ -373,3 +373,37 @@ hashes and all existing gates.
 - [ ] **Step 4: Commit and push explicitly**
 
 Commit only the named snapshot, evidence, prereg and mission documents.
+
+### Task 11: Recover stale redundant-lane backlog without weakening causality
+
+**Files:**
+- Modify: `scripts/clob_lane_event_merger.py`
+- Modify: `scripts/clob_market_cache_stream.py`
+- Modify: `scripts/test_clob_lane_event_merger.py`
+- Modify: `scripts/test_clob_market_cache_stream.py`
+- Create: `artifacts/INVALID_SESSION_848E_20261201T000000Z.json`
+
+**Evidence:** Session `848e85cc477c41b6864eb7e493b7e90a` failed after
+`9,176.374606s` when a unique `price_change` arrived `5,811 ms` behind the
+per-token watermark; the source lane had about five minutes of receive lag.
+
+- [ ] **Step 1: Write failing tests**
+
+Require the late-lane exception to expose shard/lane/token coordinates; require
+per-lane backlog discard; require affected-token invalidation and covered lane
+recycle without poisoning fatal state.
+
+- [ ] **Step 2: Run red**
+
+Observe missing coordinates, discard and recovery behavior fail.
+
+- [ ] **Step 3: Implement minimal recovery**
+
+Recycle only the lagging lane, invalidate only the affected tokens for
+authoritative REST repair, and keep the survivor live.
+
+- [ ] **Step 4: Run full verification**
+
+Run the L2 suites and `pytest -q`; require zero failures.
+
+- [ ] **Step 5: Commit and push explicit paths**

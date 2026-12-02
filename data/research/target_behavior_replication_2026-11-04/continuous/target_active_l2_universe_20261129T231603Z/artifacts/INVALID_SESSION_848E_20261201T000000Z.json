@@ -1,0 +1,73 @@
+{
+  "admission_credit": 0,
+  "boundaries": {
+    "pnl": "PNL_PENDING",
+    "private_lifecycle_queue_fees": "DATA_BLOCKED",
+    "production": "NO-GO"
+  },
+  "credentials_read": false,
+  "disposition": "INVALIDATED_STALE_LANE_BACKLOG",
+  "duration_seconds": 9176.374606,
+  "generated_utc": "2026-12-01T11:17:56Z",
+  "orders_signed": false,
+  "orders_submitted": false,
+  "reason": "unique price_change from a lagging redundant lane arrived 5811ms behind the emitted per-token watermark; old behavior failed the session; new recovery fix is d7710f6",
+  "schema": "poly_weather.target_active_l2_invalid_session_v1",
+  "session_id": "848e85cc477c41b6864eb7e493b7e90a",
+  "start_boundary": {
+    "manifest_sha256": "2e3ffbc19ed1e0c34c6cff2b821cac0bba0e6badcb099703db47ed55528f1586",
+    "registered_tokens": 5214,
+    "shard_count": 17,
+    "universe_age_seconds": 782.223,
+    "universe_fresh": true
+  },
+  "start_utc": "2026-11-30T10:47:37.905742Z",
+  "stop_boundary": {
+    "fee_schedule_status": "complete",
+    "ready_tokens": 5214,
+    "registered_tokens": 5214,
+    "session_clean": false,
+    "session_complete": false
+  },
+  "stop_utc": "2026-11-30T13:20:34.280348Z",
+  "tape": {
+    "bytes": 10639651898,
+    "path": "data/tape/l2/events_20261130_848e85cc477c41b6864eb7e493b7e90a.jsonl",
+    "sha256": "a4130ec51148e99002d7b3205b1a281bc1b19d5dfd4de5acf92fe37d2cea7cb1"
+  },
+  "terminal_health": {
+    "errors": [
+      {
+        "error": "unique lane event is older than the emitted token watermark: server_ts=1796044541296 watermark=1796044547107 token=92291066123782012268120036471227732623258165891750419891041737075027463264033 event_type=price_change lanes=[1]",
+        "kind": "merge",
+        "shard": 0,
+        "ts": 1796044831.59973
+      },
+      {
+        "error": "unique lane event is older than the emitted token watermark: server_ts=1796044541296 watermark=1796044547107 token=92291066123782012268120036471227732623258165891750419891041737075027463264033 event_type=price_change lanes=[1]",
+        "kind": "merge",
+        "shard": 0,
+        "ts": 1796044834.2460349
+      }
+    ],
+    "fatal_error": {
+      "error": "unique lane event is older than the emitted token watermark: server_ts=1796044541296 watermark=1796044547107 token=92291066123782012268120036471227732623258165891750419891041737075027463264033 event_type=price_change lanes=[1]",
+      "kind": "merge"
+    },
+    "gaps": 0,
+    "lane_reconnects": 1,
+    "physical_connections": 35,
+    "physical_disconnects": 1,
+    "reconnects": 0,
+    "recovered_transport_losses": 1,
+    "redundancy_ready": true,
+    "status": "failed",
+    "uncovered_transport_losses": 0
+  },
+  "trigger": {
+    "event_type": "price_change",
+    "regression_ms": 5811,
+    "server_ts_ms": 1796044541296,
+    "watermark_ms": 1796044547107
+  }
+}

@@ -302,6 +302,31 @@ supporting evidence only; admission still requires the frozen 86,400-second
 confirmation session.
 
 
+## Design Amendment 5 — Recover a Stale Redundant-Lane Backlog
+
+Session `848e85cc477c41b6864eb7e493b7e90a` stopped cleanly at the transport
+level after `9,176.374606` seconds with `5,214/5,214` tokens still ready, zero
+logical gaps and zero reconnects, but failed because a unique `price_change`
+from one redundant lane arrived `5,811 ms` behind the emitted per-token
+watermark. Adjacent buffered frames from that lane showed roughly five minutes
+of receive lag. Applying the frame would rewind causal state; simply dropping
+it could lose a real level mutation.
+
+The accepted recovery is:
+
+1. Treat a unique same-token depth frame older than the emitted watermark as a
+   lagging-lane condition, not a whole-session failure.
+2. Discard only that lane's pending frames, close and reconnect that physical
+   lane, and keep the surviving ready lane as the live source.
+3. Invalidate every token named by the rejected frame and require the existing
+   bounded public `/books` repair loop to install an authoritative full book
+   before the token becomes ready again.
+4. Record a covered `stale_lane_backlog_recovered` continuity event. No
+   synthetic level is created, no stale delta is applied, and no admission,
+   replay, fee, coverage or target-taker threshold changes.
+5. If no ready survivor exists, the session still fails closed.
+
+
 ## Deployment Boundary
 
 No session is admitted merely because it starts with two lanes. It must still

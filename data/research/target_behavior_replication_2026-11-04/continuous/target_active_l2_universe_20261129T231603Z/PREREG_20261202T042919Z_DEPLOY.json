@@ -1,0 +1,161 @@
+{
+  "base_commit": "d7710f6fa211e44e545523f5b17b0bcb303a00d5",
+  "boundaries": {
+    "pnl": "PNL_PENDING",
+    "private_lifecycle_queue_fees": "DATA_BLOCKED",
+    "production": "NO-GO"
+  },
+  "decision_rules": {
+    "admission_failure": "DATA_INCOMPLETE_ADMISSION",
+    "below_fill_minimum": "DATA_INCOMPLETE_SAMPLE",
+    "below_request_coverage": "DATA_INCOMPLETE_REQUEST_COVERAGE",
+    "diagnostic_delays_cannot_select_branch": true,
+    "no_tuning_or_rerun": true,
+    "settlement_used": false
+  },
+  "frozen_utc": "2026-12-02T04:55:53Z",
+  "gates": {
+    "causal_depth_reconciliation": 1.0,
+    "fee_schedule_coverage": 1.0,
+    "fills_min": 100,
+    "limit_and_shared_depth_audit": 1.0,
+    "request_coverage_min": 0.5
+  },
+  "goal_id": "01a22988-e4b3-7502-8fde-a5c96fb68299",
+  "mission_id": "target_active_l2_universe_20261129T231603Z",
+  "pit_policy": {
+    "activity_poll_seconds": 2,
+    "catalog_poll_seconds": 10,
+    "late_membership": "append-only journal before any late-shard event; a condition first observed after a target signal is non-causal for that signal",
+    "no_post_signal_backfill": true,
+    "startup_scope": "all active highest/lowest-temperature conditions observed at or before snapshot seen_ts",
+    "target_activity_lookback_seconds": 86400
+  },
+  "preflight_evidence": {
+    "clean_preflight_summary": "data/research/target_behavior_replication_2026-11-04/continuous/target_active_l2_universe_20261129T231603Z/artifacts/preflight_20261202T042919Z_deploy/CLEAN_PREFLIGHT_SUMMARY.json",
+    "clean_preflight_summary_sha256": "5e88f1c4c75ddbdabc26ae2d0de9e71209b7acd7d2f17165d3dc389cebccb1a0",
+    "clean_session_id": "12b9e0a60be0443f9c130d36e2a9f0bf",
+    "invalid_sessions_evidence": "data/research/target_behavior_replication_2026-11-04/continuous/target_active_l2_universe_20261129T231603Z/artifacts/INVALID_SESSION_848E_20261201T000000Z.json",
+    "invalid_sessions_evidence_sha256": "6af9dcb52bf233bd1f30ee804a31069b1b1dacd388270e9bf77b66b8d7161903",
+    "status": "supporting_only_not_admission"
+  },
+  "prohibitions": [
+    "credentials",
+    "private APIs",
+    "order signing",
+    "order submission",
+    "maker queue claim",
+    "post-hoc filters",
+    "threshold relaxation",
+    "git add -A"
+  ],
+  "schema": "poly_weather.target_active_l2_prereg_v2",
+  "session": {
+    "command": [
+      "python3",
+      "scripts/clob_l2_recorder.py",
+      "--output-dir",
+      "data/tape/l2",
+      "--status-path",
+      "data/lake/l2_status.json",
+      "--universe-path",
+      "data/tape/target_active_l2_universe.json",
+      "--catalog-baseline-path",
+      "data/tape/target_active_catalog_baseline.json",
+      "--membership-supplement-path",
+      "data/tape/target_active_l2_membership.json",
+      "--period-seconds",
+      "86400",
+      "--ready-timeout",
+      "180",
+      "--max-assets-per-shard",
+      "320",
+      "--replicas-per-shard",
+      "2",
+      "--replica-reorder-ms",
+      "5000",
+      "--catalog-interval",
+      "10",
+      "--activity-interval",
+      "2",
+      "--max-periods",
+      "1"
+    ],
+    "deployment_selection": "first session whose start boundary is at or after deployment and whose manifest binds the frozen snapshot",
+    "deployment_wrapper": "data/research/target_behavior_replication_2026-11-04/continuous/target_active_l2_universe_20261129T231603Z/DEPLOY_CONFIRMATION_SESSION.sh",
+    "deployment_wrapper_invocation": "caffeinate -dimsu zsh DEPLOY_CONFIRMATION_SESSION.sh <deploy-dir>",
+    "deployment_wrapper_sha256": "b98dd4045417983ad04647ea62f82dd07a38a28385b95db9f0bc9186713089a4",
+    "max_periods": 1,
+    "natural_stop_required": true,
+    "period_seconds": 86400,
+    "private_or_authenticated_workers": false,
+    "ready_timeout_seconds": 180,
+    "replica_reorder_ms": 5000,
+    "replicas_per_shard": 2,
+    "startup_universe_max_age_seconds": 3600,
+    "support_workers": {
+      "recorder": [
+        "python3",
+        "scripts/recorder.py",
+        "--minutes",
+        "10000000",
+        "--book-every",
+        "60",
+        "--trade-every",
+        "4",
+        "--refresh-every",
+        "1800",
+        "--no-extra"
+      ],
+      "supervisor_restarts_support_workers": true,
+      "sweeper": [
+        "python3",
+        "scripts/sweeper.py",
+        "--minutes",
+        "10000000",
+        "--workers",
+        "2",
+        "--hours",
+        "6",
+        "--refresh-every",
+        "1800",
+        "--reuse-universe"
+      ]
+    }
+  },
+  "snapshot": {
+    "baseline_conditions": 1738,
+    "baseline_file_sha256": "6a773eebc3d2a1fae814f44dbf1557cd7a46ae04e0ad5dc94c6a200dd4a45a9d",
+    "baseline_path": "data/tape/target_active_catalog_baseline.json",
+    "baseline_sha256": "7b2b01966867c5fde87ce9dc1aebf160acf638c00b6364a5af5c31e609ed1a18",
+    "baseline_tokens": 3476,
+    "catalog_reserve_conditions": 649,
+    "max_assets_per_shard": 320,
+    "path": "data/tape/target_active_l2_universe.json",
+    "seen_ts": 1796185793.636131,
+    "shard_count": 11,
+    "snapshot_file": "data/tape/target_active_l2_snapshot.json",
+    "snapshot_file_sha256": "1f0faf873f4093315e4c2283f8c153a6ed6817acae14c538b43d8fdb0981c9d3",
+    "target_active_conditions": 1089,
+    "universe_file_sha256": "beeee1571f7dc876f078ea34c05c32c51d3fa2e361174c6a2cfdd30b62ed6bae",
+    "universe_sha256": "7b2b01966867c5fde87ce9dc1aebf160acf638c00b6364a5af5c31e609ed1a18"
+  },
+  "source_hashes_path": "data/research/target_behavior_replication_2026-11-04/continuous/target_active_l2_universe_20261129T231603Z/SOURCE_HASHES_20261202T042919Z.json",
+  "source_hashes_sha256": "bf2785e873cca89d303c885044c5c703b56c1f788b9967d79abce7527810f0c9",
+  "unchanged_protocol": {
+    "audit_sha256": "d0cf86e147d8a4631226467112d956d4b15e622ce40e2466ea5020afb15df35b",
+    "diagnostic_delays_seconds": [
+      5,
+      15,
+      60
+    ],
+    "fill": "FOK within limit and causal visible depth",
+    "limit": "visible ask plus one tick, capped at 1 cent adverse versus target VWAP",
+    "primary_delay_seconds": 30,
+    "protocol_sha256": "ea7d3e596575acb14cce55251dbdf89ed042f9b75df6670d5b6f4a82801b3c0a",
+    "replay_sha256": "60a568020c8254ce893c39bee5d565de8eddd63bea2457765471d248b0f45340",
+    "selector_sha256": "4cc9c450e0d927a9f1ec40c1c4208cc6beb89b93e3421bd9f8342412470d7f5c",
+    "signal_rule": "target-owned BUY YES taker fill, target VWAP < 0.30, no prior target maker in condition within 1h",
+    "size": "target observed shares capped by shared visible depth"
+  }
+}
