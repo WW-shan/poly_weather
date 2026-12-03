@@ -95,9 +95,19 @@ python3 rust/oracle/book_cache_oracle.py
 cargo test --manifest-path rust/collector/Cargo.toml --test differential
 ```
 
+## Active pilot
+
+A real 24-hour full-universe pilot is running under `data/rust/pilot` (ignored
+runtime data), started `2026-12-03T13:50:11+08:00`, expected end
+`2026-12-04T13:50:11+08:00`, session
+`b0c5af35d49b4be7a6511594058611a9`. The initial catalog admitted 5,662 legs
+across the then-active weather set, and all 5,662 registered tokens were ready
+at the first healthy status sample. This is an in-progress run, not evidence
+of a completed pilot.
+
 ## Deliberately still open
 
-- A real 24-hour full-universe pilot has not been run. It must collect all
+- The 24-hour pilot is running and has not completed. It must collect all
   active legs continuously, complete repeated trade sweeps, observe real
   lifecycle closes, and produce measured storage growth.
 - A 14-day full-MM window has not been run. Current projection is about
