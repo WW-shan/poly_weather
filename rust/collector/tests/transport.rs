@@ -44,7 +44,7 @@ fn parses_price_changes_into_one_delta_per_token() {
         "market": "condition-1",
         "timestamp": "1700000001123",
         "price_changes": [
-            {"asset_id": "token-1", "price": ".45", "size": "3", "side": "SELL"},
+            {"asset_id": "token-1", "price": ".45", "size": "3", "side": "SELL", "hash": "state-1", "best_bid": "0.40", "best_ask": "0.45"},
             {"asset_id": "token-2", "price": ".55", "size": "4", "side": "BUY"}
         ]
     })
@@ -57,6 +57,11 @@ fn parses_price_changes_into_one_delta_per_token() {
             panic!("expected delta");
         };
         assert_eq!(delta.changes.len(), 1);
+        if delta.token_id == "token-1" {
+            assert_eq!(delta.hash.as_deref(), Some("state-1"));
+            assert_eq!(delta.best_bid, Some(d("0.40")));
+            assert_eq!(delta.best_ask, Some(d("0.45")));
+        }
         tokens.push(delta.token_id);
     }
     tokens.sort();

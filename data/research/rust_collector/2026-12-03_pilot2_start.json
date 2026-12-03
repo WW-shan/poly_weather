@@ -1,0 +1,14 @@
+{
+  "expected_end_local": "2026-12-04T15:47:17+08:00",
+  "initial_ready_tokens": 5618,
+  "initial_registered_tokens": 5618,
+  "launcher": "tmux session polyweather-pilot-24h; caffeinate -i; proxy=socks5://127.0.0.1:10808",
+  "output": "data/rust/pilot",
+  "pnl_status": "PNL_PENDING",
+  "production": "NO-GO",
+  "profile": "weather",
+  "schema": "polyweather.rust_collector_pilot_start.v1",
+  "session_id": "df16ff5b45364a08b6af073ca71beab4",
+  "started_at_local": "2026-12-03T15:47:17+08:00",
+  "status": "RUNNING_NOT_COMPLETE"
+}

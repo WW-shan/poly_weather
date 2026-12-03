@@ -166,6 +166,11 @@ impl ExecutionSimulator {
         if !view.ready {
             return Err(ExecutionError::Message("book is not ready".to_string()));
         }
+        if view.repair_required {
+            return Err(ExecutionError::Message(
+                "book requires a full-depth repair snapshot".to_string(),
+            ));
+        }
         let tick_size = view.tick_size.ok_or_else(|| {
             ExecutionError::Message(
                 "missing point-in-time tick size; alignment is not inferred".to_string(),
@@ -268,6 +273,13 @@ impl ExecutionSimulator {
                     continue;
                 };
                 if order.intent.token_id != trade.token_id {
+                    continue;
+                }
+                if self
+                    .book
+                    .snapshot(&order.intent.token_id)
+                    .is_some_and(|view| !view.ready || view.repair_required)
+                {
                     continue;
                 }
                 let arrival = order.intent.created_at_ms + order.intent.latency_ms as TimestampMs;

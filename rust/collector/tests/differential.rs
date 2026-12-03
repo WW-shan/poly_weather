@@ -68,6 +68,9 @@ fn rust_book_cache_matches_python_oracle_normalization() {
             .parse()
             .expect("timestamp number"),
         sequence: None,
+        hash: None,
+        best_bid: None,
+        best_ask: None,
         changes,
     };
     let mut cache = BookCache::new(8);

@@ -1,0 +1,82 @@
+{
+  "coverage": {
+    "admitted_legs": 5772,
+    "book_delta_events": 1069090,
+    "gaps": 29301,
+    "leg_active_ms": 1926872532,
+    "leg_ready_ms": 1733261078,
+    "metadata_complete_legs": 5772,
+    "public_trades": 361,
+    "ready_tokens_at_end": 5751,
+    "storage": {
+      "bytes_per_event": "687.36691551256523885323823205",
+      "compressed_bytes": 115744651,
+      "events": 1081794,
+      "growth_bytes_per_day": 29956288800,
+      "logical_bytes": 743589405,
+      "projected_14d_bytes": 419388043200
+    },
+    "touch_mismatch_events": 1422,
+    "touch_mismatch_fraction": "0.00133",
+    "trade_sweeps_complete": 0,
+    "trade_sweeps_total": 1,
+    "unresolved_gap_seconds": 238
+  },
+  "duration_seconds": 333.831,
+  "ended_at_ms": 1796281646040,
+  "event_types": {
+    "book_delta": 1069090,
+    "book_snapshot": 12018,
+    "heartbeat": 12,
+    "membership": 1,
+    "public_trade": 598,
+    "rest_repair": 58,
+    "tick_size_change": 16,
+    "trade_sweep": 1
+  },
+  "generated_at_local": "2026-12-03T15:10:00+08:00",
+  "journal_path": "data/rust/canary_fix2/weather/6ccdd11928b441cba344a30dbb89653c/events.jsonl.gz",
+  "journal_sha256": "5d071279937b2f4d033de5ee150af4b9d2c90a7f3bbe4c95a38c1e679bfe6f62",
+  "lifecycle_events": {},
+  "membership_epochs": 1,
+  "pnl_status": "PNL_PENDING",
+  "private_lifecycle": "DATA_BLOCKED",
+  "production": "NO-GO",
+  "purpose": "Post-fix full-universe transport and replay canary; not a completed 24h pilot and not MM-ready.",
+  "readiness": {
+    "mm_pass": false,
+    "pilot_pass": false,
+    "reasons": [
+      "pilot duration 0h is below 24h",
+      "ready leg fraction 0.8995203622530024212312555816 is below 0.995",
+      "no fully successful condition-scoped public trade sweep",
+      "public trade coverage denominator is missing",
+      "lifecycle close denominator is missing",
+      "full duration 0d is below 14d",
+      "public trades 361 are below 500",
+      "settled legs 0 are below 100"
+    ],
+    "status": "DATA_INCOMPLETE"
+  },
+  "ready_tokens_at_end": 5772,
+  "records": 1081794,
+  "registered_tokens": 5772,
+  "replay_sample": {
+    "ask_levels": 71,
+    "bid_levels": 0,
+    "gaps": 0,
+    "input_records": 1081794,
+    "peak_rss_bytes": 135905280,
+    "ready_tokens": 1,
+    "relevant_records": 85,
+    "token_id": "12984334406499734015485374140442048131708182384412379909955452299484574778851",
+    "touch_mismatches": 0,
+    "wall_seconds": 4.38
+  },
+  "rest_repair_triggers": {
+    "periodic_resync:True": 58
+  },
+  "schema": "polyweather.rust_collector_canary.v1",
+  "session_id": "6ccdd11928b441cba344a30dbb89653c",
+  "started_at_ms": 1796281312209
+}

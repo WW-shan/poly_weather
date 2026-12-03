@@ -326,3 +326,81 @@ fn storage_measurement_calculates_ratio_for_compressed_journal() {
     assert!(storage.compressed_bytes > 0);
     assert!(storage.growth_bytes_per_day > 0);
 }
+
+#[test]
+fn readiness_uses_the_longest_gap_segment_not_the_sum_of_short_gaps() {
+    let dir = tempdir().expect("tempdir");
+    let path = dir.path().join("gap-segments.jsonl");
+    let mut writer = JournalWriter::create(&path, "gap-segments-session").expect("writer");
+    let epoch = MembershipJournal::new("gap-segments-session", 100_000)
+        .append(
+            100_000,
+            None,
+            None,
+            MembershipReason::Startup,
+            vec![market()],
+        )
+        .expect("membership")
+        .expect("new");
+    writer
+        .append(EventPayload::Membership(epoch), 100_000, 100_000, None, 1)
+        .expect("membership record");
+    for token in ["token-1", "token-2"] {
+        writer
+            .append(
+                EventPayload::BookSnapshot(book(token, 100_000)),
+                100_000,
+                100_000,
+                Some(0),
+                1,
+            )
+            .expect("initial snapshot");
+    }
+    for (gap_at, repaired_at) in [(102_000, 104_000), (106_000, 110_000)] {
+        writer
+            .append(
+                EventPayload::Gap(Gap {
+                    token_id: "token-1".to_string(),
+                    shard: 0,
+                    generation: 1,
+                    reason: "test".to_string(),
+                    exchange_ts_ms: gap_at,
+                }),
+                gap_at,
+                gap_at,
+                Some(0),
+                1,
+            )
+            .expect("gap");
+        writer
+            .append(
+                EventPayload::BookSnapshot(book("token-1", repaired_at)),
+                repaired_at,
+                repaired_at,
+                Some(0),
+                1,
+            )
+            .expect("repair");
+    }
+    writer
+        .append(
+            EventPayload::Heartbeat(polyweather_collector::model::Heartbeat {
+                received_at_ms: 120_000,
+                registered_tokens: 2,
+                ready_tokens: 2,
+            }),
+            120_000,
+            120_000,
+            None,
+            0,
+        )
+        .expect("heartbeat");
+    writer.sync().expect("sync");
+    let records = polyweather_collector::journal::read_journal(&path).expect("read");
+    let scan = scan_journal(&records, 0, 0, None).expect("scan");
+    // token-1 had two repaired outages: 2s and 4s. The readiness metric is the
+    // longest single outage, not the 6s sum; overall unavailability is already
+    // represented by the ready fraction.
+    assert_eq!(scan.facts.unresolved_gap_seconds, 4);
+    assert_eq!(scan.facts.leg_ready_ms, 34_000);
+}

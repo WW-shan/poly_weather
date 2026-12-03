@@ -24,6 +24,11 @@ shard_size = 100
 connect_concurrency = 4
 connect_stagger_ms = 100
 resolution_poll_seconds = 30
+# Full-depth REST reconciliation bounds silent deep-book drift. The public
+# market channel has no per-delta exchange sequence; BBO reconciliation catches
+# touch errors on every delta, while this periodic full snapshot repairs any
+# remaining deep-level divergence. Set 0 only for a reduced-volume smoke test.
+book_resync_seconds = 240
 ready_timeout_seconds = 90
 pilot_min_hours = 24
 full_min_days = 14
@@ -33,4 +38,8 @@ full_min_settled_legs = 100
 min_leg_ready_fraction = "0.995"
 max_unresolved_gap_seconds = 300
 min_trade_coverage = "0.95"
+# Public BBO checks are diagnostic evidence: the initial dump and a live
+# price_change can race, producing a transient touch mismatch. Require the
+# long-run mismatch ratio to stay below 0.5% and report it on every scan.
+max_touch_mismatch_fraction = "0.005"
 queue_model = "public_l2_touch_conservative_v1"

@@ -40,6 +40,7 @@ pub struct BookStats {
     pub registered_tokens: usize,
     pub ready_tokens: usize,
     pub gaps: u64,
+    pub touch_mismatches: u64,
     pub reconnects: u64,
     pub pending_deltas: usize,
     pub stale_updates: u64,
@@ -339,7 +340,28 @@ impl BookCache {
             }
         }
 
-        apply_changes(state, &delta.changes)?;
+        let (bids, asks) = (&mut state.bids, &mut state.asks);
+        apply_changes_to_maps(bids, asks, &delta.changes)?;
+        if let Some(expected) = normalize_best_bid(delta.best_bid) {
+            let actual = state.bids.keys().next_back().copied();
+            if actual != Some(expected) {
+                state.repair_required = true;
+                self.stats.touch_mismatches += 1;
+            }
+        } else if delta.best_bid == Some(Decimal::ZERO) && !state.bids.is_empty() {
+            state.repair_required = true;
+            self.stats.touch_mismatches += 1;
+        }
+        if let Some(expected) = normalize_best_ask(delta.best_ask) {
+            let actual = state.asks.keys().next().copied();
+            if actual != Some(expected) {
+                state.repair_required = true;
+                self.stats.touch_mismatches += 1;
+            }
+        } else if delta.best_ask == Some(Decimal::ONE) && !state.asks.is_empty() {
+            state.repair_required = true;
+            self.stats.touch_mismatches += 1;
+        }
         state.exchange_sequence = delta.sequence.or(state.exchange_sequence);
         state.exchange_ts_ms = Some(delta.exchange_ts_ms);
         state.received_ts_ms = Some(received_ts_ms);
@@ -347,7 +369,7 @@ impl BookCache {
         Ok(ApplyResult {
             applied: true,
             gap: None,
-            reason: None,
+            reason: state.repair_required.then(|| "touch_mismatch".to_string()),
         })
     }
 
@@ -449,6 +471,10 @@ impl BookCache {
         })
     }
 
+    pub fn is_registered(&self, token_id: &str) -> bool {
+        self.states.contains_key(token_id)
+    }
+
     pub fn stats(&self) -> BookStats {
         BookStats {
             registered_tokens: self.states.len(),
@@ -504,7 +530,11 @@ fn side_name(side: Side) -> &'static str {
     }
 }
 
-fn apply_changes(state: &mut BookState, changes: &[LevelChange]) -> Result<(), BookError> {
+fn apply_changes_to_maps(
+    bids: &mut BTreeMap<Decimal, Decimal>,
+    asks: &mut BTreeMap<Decimal, Decimal>,
+    changes: &[LevelChange],
+) -> Result<(), BookError> {
     for change in changes {
         if change.price < Decimal::ZERO || change.price > Decimal::ONE {
             return Err(BookError::Invalid(
@@ -517,8 +547,8 @@ fn apply_changes(state: &mut BookState, changes: &[LevelChange]) -> Result<(), B
             ));
         }
         let side = match change.side {
-            Side::Buy => &mut state.bids,
-            Side::Sell => &mut state.asks,
+            Side::Buy => &mut *bids,
+            Side::Sell => &mut *asks,
         };
         if change.size.is_zero() {
             side.remove(&change.price);
@@ -527,6 +557,14 @@ fn apply_changes(state: &mut BookState, changes: &[LevelChange]) -> Result<(), B
         }
     }
     Ok(())
+}
+
+fn normalize_best_bid(value: Option<Decimal>) -> Option<Decimal> {
+    value.filter(|price| *price > Decimal::ZERO)
+}
+
+fn normalize_best_ask(value: Option<Decimal>) -> Option<Decimal> {
+    value.filter(|price| *price < Decimal::ONE)
 }
 
 fn changes_are_idempotent(state: &BookState, changes: &[LevelChange]) -> bool {

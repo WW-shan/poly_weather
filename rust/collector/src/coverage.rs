@@ -39,6 +39,7 @@ struct TokenCoverage {
     ready_ms: u64,
     gap_start_ms: Option<TimestampMs>,
     gap_ms: u64,
+    max_gap_ms: u64,
     metadata_complete: bool,
 }
 
@@ -52,6 +53,7 @@ impl TokenCoverage {
             ready_ms: 0,
             gap_start_ms: None,
             gap_ms: 0,
+            max_gap_ms: 0,
             metadata_complete,
         }
     }
@@ -67,7 +69,9 @@ impl TokenCoverage {
         self.settle_ready(now_ms);
         if let Some(gap_start) = self.gap_start_ms.take() {
             if now_ms > gap_start {
-                self.gap_ms += (now_ms - gap_start) as u64;
+                let gap = (now_ms - gap_start) as u64;
+                self.gap_ms += gap;
+                self.max_gap_ms = self.max_gap_ms.max(gap);
             }
         }
         self.ready = true;
@@ -97,7 +101,9 @@ impl TokenCoverage {
         if let Some(gap_start) = self.gap_start_ms {
             let gap_end = self.active_end_ms.unwrap_or(end_ms);
             if gap_end > gap_start {
-                self.gap_ms += (gap_end - gap_start) as u64;
+                let gap = (gap_end - gap_start) as u64;
+                self.gap_ms += gap;
+                self.max_gap_ms = self.max_gap_ms.max(gap);
             }
         }
     }
@@ -177,6 +183,7 @@ where
     let mut trade_sweeps_complete = 0u64;
     let mut sweep_trades_written = 0u64;
     let mut gaps = 0u64;
+    let mut book_delta_events = 0u64;
     let mut reconnects = 0u64;
     let mut out_of_scope = 0u64;
     let mut settled_tokens = BTreeSet::new();
@@ -266,6 +273,7 @@ where
                 }
             }
             EventPayload::BookDelta(delta) => {
+                book_delta_events += 1;
                 let Some(coverage) = token_coverage.get_mut(&delta.token_id) else {
                     out_of_scope += 1;
                     continue;
@@ -278,8 +286,10 @@ where
                 ) {
                     Ok(result) if result.applied && result.gap.is_none() => {
                         if let Some(view) = books.snapshot(&delta.token_id) {
-                            if view.ready {
+                            if view.ready && !view.repair_required {
                                 coverage.mark_ready(record.received_at_ms);
+                            } else {
+                                coverage.mark_gap(record.received_at_ms);
                             }
                         }
                     }
@@ -404,7 +414,7 @@ where
     // sum of many short startup gaps across thousands of legs.
     let unresolved_gap_seconds = token_coverage
         .values()
-        .map(|coverage| coverage.gap_ms / 1_000)
+        .map(|coverage| coverage.max_gap_ms / 1_000)
         .max()
         .unwrap_or(0);
     let active_event_clusters = markets_by_token
@@ -427,6 +437,7 @@ where
         records: record_count,
         out_of_scope_events: out_of_scope,
         gaps,
+        touch_mismatches: books.stats().touch_mismatches,
         reconnects,
         ready_tokens: books.stats().ready_tokens,
         last_received_at_ms: Some(ended_at_ms),
@@ -444,6 +455,8 @@ where
             leg_active_ms,
             leg_ready_ms,
             unresolved_gap_seconds,
+            book_delta_events,
+            touch_mismatch_events: books.stats().touch_mismatches,
             public_trades: trade_count,
             expected_public_trades,
             trade_sweeps_total,
@@ -476,6 +489,8 @@ fn empty_coverage(
             leg_active_ms: 0,
             leg_ready_ms: 0,
             unresolved_gap_seconds: 0,
+            book_delta_events: 0,
+            touch_mismatch_events: 0,
             public_trades: 0,
             expected_public_trades,
             trade_sweeps_total: 0,

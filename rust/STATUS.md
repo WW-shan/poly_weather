@@ -15,6 +15,11 @@ Status date: 2026-12-03.
   appended and subscribed without rewriting old membership.
 - Public CLOB market-channel WebSocket with full aggregated depth, snapshot,
   delta, trade, tick-size, heartbeat, reconnect, and REST `/books` repair.
+  The public feed has no per-delta exchange sequence; the collector persists
+  the optional exchange hash and BBO, checks reconstructed touch against BBO,
+  and performs a full-depth REST reconciliation on the profile interval
+  (default 240 seconds). The sequence field remains optional and is enforced
+  whenever a source supplies it.
 - Bounded connection ramp (`connect_concurrency` + `connect_stagger_ms`).
 - Public Data API condition-scoped `takerOnly=true` trade sweeps with opaque
   cursor pagination, a per-condition checkpoint/overlap window, request-rate
@@ -29,6 +34,10 @@ Status date: 2026-12-03.
 - PIT replay by receive time (default) or exchange time (diagnostic), with
   future membership excluded.
 - Full-depth book cache with snapshot/delta/gap/generation/REST-repair logic.
+  A touch mismatch is retained as `repair_required` evidence rather than a
+  fabricated hard gap; execution refuses that token until a fresh full-depth
+  snapshot clears it. Readiness reports the longest single gap segment and a
+  touch-mismatch ratio (default max 0.5%).
 - Explicit public-L2 queue proxy, multi-leg inventory, latency,
   cancel/replace, partial fills, public fee curve, minimum-size/tick
   enforcement, and exact settlement hooks. Every simulated fill is
@@ -37,9 +46,34 @@ Status date: 2026-12-03.
   maximum unresolved gap per leg, complete trade-sweep evidence, and exact
   lifecycle/settlement denominators rather than a summed startup gap.
 - Python `BookCache` differential oracle fixture.
-- 33 Rust tests across core, transport, public API, coverage, and oracle (plus the Python oracle).
+- 38 Rust tests across core, transport, public API, coverage, and oracle (plus
+  the Python `BookCache` oracle).
 
-## Live canary evidence
+## Five-minute post-fix canary
+
+Run `2026-12-03T15:01:52+08:00` to `2026-12-03T15:07:26+08:00` (about 5
+minutes), session `6ccdd11928b441cba344a30dbb89653c`, release binary with the
+soft touch-mismatch repair gate and 240-second full-depth REST resync.
+
+- 5,772 registered legs / 5,772 metadata-complete legs; 5,751 were ready at
+  the final replay scan, with the remaining 21 awaiting the next full-depth
+  snapshot after a transient touch mismatch.
+- 1,081,794 records: 1,069,090 `book_delta`, 12,018 `book_snapshot`, 598
+  public trades, 58 successful periodic `rest_repair`, 16 tick changes.
+- 0 lifecycle events; no catalog-absence `Inactive`/`Active` pairs.
+- 1,422 touch-mismatch events out of 1,069,090 deltas (0.133%, below the 0.5%
+  policy); those are repair signals, not fabricated gaps.
+- Replay processed the whole journal in 4.38 seconds with 136 MB peak RSS and
+  reached a ready full-depth snapshot for the sampled arbitrary leg.
+- Measured storage: 743,589,405 logical bytes / 115,744,651 gzip bytes over
+  303.8 seconds; projected 29.96 GB/day and 419 GB for 14 days. The host has
+  about 320 GB free, so the 14-day window needs a retention/external-volume
+  decision before it can be claimed MM-ready.
+- Readiness: `DATA_INCOMPLETE`; duration, complete trade-sweep, lifecycle,
+  settlement, and 14-day gates remain open. PnL remains `PNL_PENDING` and
+  production remains `NO-GO`.
+
+## Historical canary evidence
 
 Primary compact evidence:
 `data/research/rust_collector/2026-12-03_full_universe_canary.json`.
@@ -97,22 +131,23 @@ cargo test --manifest-path rust/collector/Cargo.toml --test differential
 
 ## Active pilot
 
-A real 24-hour full-universe pilot is running under `data/rust/pilot` (ignored
-runtime data), started `2026-12-03T13:50:11+08:00`, expected end
-`2026-12-04T13:50:11+08:00`, session
-`b0c5af35d49b4be7a6511594058611a9`. The initial catalog admitted 5,662 legs
-across the then-active weather set, and all 5,662 registered tokens were ready
-at the first healthy status sample. This is an in-progress run, not evidence
-of a completed pilot.
+The first 24-hour attempt (session `b0c5af35d49b4be7a6511594058611a9`) was
+terminated by its launching shell after about 16 minutes and is retained only
+as historical operational evidence. It is not a completed pilot. A fresh
+24-hour pilot is running under tmux session `polyweather-pilot-24h`, session
+`df16ff5b45364a08b6af073ca71beab4`, started `2026-12-03T15:47:17+08:00`,
+expected end `2026-12-04T15:47:17+08:00`. Initial catalog registered 5,618
+legs; all 5,618 were ready at the first healthy sample. This is in progress,
+not completed pilot evidence.
 
 ## Deliberately still open
 
 - The 24-hour pilot is running and has not completed. It must collect all
   active legs continuously, complete repeated trade sweeps, observe real
   lifecycle closes, and produce measured storage growth.
-- A 14-day full-MM window has not been run. Current projection is about
-  277 GB at final gzip level 9; the host has about 321 GB free, so the pilot
-  must verify the projection and retention/pruning policy before the window.
+- A 14-day full-MM window has not been run. The post-fix 5-minute canary
+  projects about 419 GB at final gzip level 9; the host has about 320 GB free,
+  so retention/pruning or an external volume is required before the window.
 - No settled legs exist in the canary. The 100-settled-leg gate is unmet.
 - Private order lifecycle, exact own queue, cancel/replace confirmations,
   private fee receipts, and PnL remain `DATA_BLOCKED`, `PNL_PENDING`, and

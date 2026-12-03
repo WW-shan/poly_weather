@@ -13,6 +13,7 @@ pub struct ReadinessPolicy {
     pub min_leg_ready_fraction: Decimal,
     pub max_unresolved_gap_seconds: u64,
     pub min_trade_coverage: Decimal,
+    pub max_touch_mismatch_fraction: Decimal,
 }
 
 impl ReadinessPolicy {
@@ -26,6 +27,7 @@ impl ReadinessPolicy {
             min_leg_ready_fraction: profile.min_leg_ready_fraction,
             max_unresolved_gap_seconds: profile.max_unresolved_gap_seconds,
             min_trade_coverage: profile.min_trade_coverage,
+            max_touch_mismatch_fraction: profile.max_touch_mismatch_fraction,
         }
     }
 }
@@ -49,6 +51,8 @@ pub struct CoverageFacts {
     pub leg_active_ms: u64,
     pub leg_ready_ms: u64,
     pub unresolved_gap_seconds: u64,
+    pub book_delta_events: u64,
+    pub touch_mismatch_events: u64,
     pub public_trades: u64,
     pub expected_public_trades: u64,
     pub trade_sweeps_total: u64,
@@ -118,6 +122,11 @@ pub fn evaluate_readiness(policy: &ReadinessPolicy, facts: &CoverageFacts) -> Re
         Decimal::from(facts.lifecycle_closes_observed)
             / Decimal::from(facts.lifecycle_closes_expected)
     };
+    let touch_mismatch_fraction = if facts.book_delta_events == 0 {
+        Decimal::ZERO
+    } else {
+        Decimal::from(facts.touch_mismatch_events) / Decimal::from(facts.book_delta_events)
+    };
 
     if facts.admitted_legs == 0 {
         reasons.push("no admitted outcome legs".to_string());
@@ -151,6 +160,12 @@ pub fn evaluate_readiness(policy: &ReadinessPolicy, facts: &CoverageFacts) -> Re
             facts.unresolved_gap_seconds, policy.max_unresolved_gap_seconds
         ));
     }
+    if touch_mismatch_fraction > policy.max_touch_mismatch_fraction {
+        reasons.push(format!(
+            "touch mismatch fraction {touch_mismatch_fraction} exceeds {}",
+            policy.max_touch_mismatch_fraction
+        ));
+    }
     if facts.trade_sweeps_total == 0 {
         reasons.push("no completed condition-scoped public trade sweep".to_string());
     } else if facts.trade_sweeps_complete == 0 {
@@ -181,6 +196,7 @@ pub fn evaluate_readiness(policy: &ReadinessPolicy, facts: &CoverageFacts) -> Re
         && facts.replay_pass
         && ready_fraction >= policy.min_leg_ready_fraction
         && facts.unresolved_gap_seconds <= policy.max_unresolved_gap_seconds
+        && touch_mismatch_fraction <= policy.max_touch_mismatch_fraction
         && facts.trade_sweeps_complete > 0
         && facts.expected_public_trades > 0
         && trade_coverage >= policy.min_trade_coverage

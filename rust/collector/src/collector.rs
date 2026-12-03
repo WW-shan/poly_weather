@@ -90,6 +90,7 @@ struct ShardRuntime {
     ws_url: String,
     proxy: Option<String>,
     ready_timeout: Duration,
+    book_resync: Option<Duration>,
     connect_gate: Arc<ConnectGate>,
     client: PublicClient,
     writer: Arc<Mutex<JournalWriter>>,
@@ -157,7 +158,13 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
         ));
     }
 
-    let client = PublicClient::new(options.proxy.as_deref())?;
+    let proxy = options
+        .proxy
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(ToString::to_string);
+    let client = PublicClient::new(proxy.as_deref())?;
     let started_at_ms = now_ms();
     let session_id = Uuid::new_v4().simple().to_string();
     let session_dir = options.output_root.join(&profile.name).join(&session_id);
@@ -188,7 +195,6 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
             .collect::<BTreeMap<String, MarketMetadata>>(),
     ));
     let pending_resolutions = Arc::new(Mutex::new(BTreeMap::<String, MarketMetadata>::new()));
-    let mut inactive_conditions: BTreeSet<String> = BTreeSet::new();
     let initial_epoch = membership
         .append(
             started_at_ms,
@@ -229,8 +235,10 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
     ));
     let shard_runtime = ShardRuntime {
         ws_url: options.ws_url.clone(),
-        proxy: options.proxy.clone(),
+        proxy,
         ready_timeout: Duration::from_secs(profile.ready_timeout_seconds.max(1)),
+        book_resync: (profile.book_resync_seconds > 0)
+            .then(|| Duration::from_secs(profile.book_resync_seconds)),
         connect_gate,
         client: client.clone(),
         writer: Arc::clone(&writer),
@@ -370,95 +378,26 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
                                 }
                             }
                         }
-                        // A complete catalog page that no longer contains a
-                        // previously active condition is lifecycle evidence,
-                        // not permission to delete the append-only membership.
-                        // Resolution polling then replaces the coarse absence
-                        // signal with Gamma's exact closedTime + settlement when
-                        // that public evidence becomes available.
-                        let mut absent_markets = Vec::new();
-                        let mut reopened_markets = Vec::new();
-                        let mut metadata_changes = Vec::new();
-                        {
+                        // Catalog absence is a soft local observation, not a
+                        // public lifecycle fact. The Gamma resolution poller
+                        // emits Closed/Settlement only from exact closedTime /
+                        // UMA evidence; a transient page omission must never
+                        // create an Inactive/Active lifecycle pair or close a
+                        // token's coverage window.
+                        let reconciliation = {
                             let mut latest = latest_markets.write().await;
-                            let current_conditions: BTreeSet<String> = page
-                                .markets
-                                .iter()
-                                .map(|market| market.condition_id.clone())
-                                .collect();
-                            let absent = latest
-                                .keys()
-                                .filter(|condition| !current_conditions.contains(*condition))
-                                .cloned()
-                                .collect::<Vec<_>>();
-                            for condition in absent {
-                                if let Some(market) = latest.get_mut(&condition) {
-                                    market.active = false;
-                                    absent_markets.push((condition, market.clone()));
-                                }
-                            }
-                            for market in &page.markets {
-                                if inactive_conditions.remove(&market.condition_id) {
-                                    reopened_markets.push(market.clone());
-                                }
-                                let changed = latest
-                                    .get(&market.condition_id)
-                                    .is_some_and(|previous| {
-                                        previous.tick_size != market.tick_size
-                                            || previous.min_order_size != market.min_order_size
-                                            || previous.fee_schedule != market.fee_schedule
-                                            || previous.active != market.active
-                                            || previous.closed != market.closed
-                                            || previous.accepting_orders != market.accepting_orders
-                                    });
-                                if changed {
-                                    metadata_changes.push(market.clone());
-                                }
-                                latest.insert(market.condition_id.clone(), market.clone());
-                            }
-                        }
+                            reconcile_catalog(&mut latest, &page.markets)
+                        };
                         {
                             let mut pending = pending_resolutions.lock().await;
-                            for (condition, market) in &absent_markets {
+                            for (condition, market) in &reconciliation.absent_markets {
                                 pending.insert(condition.clone(), market.clone());
                             }
-                            for market in &reopened_markets {
+                            for market in &page.markets {
                                 pending.remove(&market.condition_id);
                             }
                         }
-                        for (condition, _) in &absent_markets {
-                            if inactive_conditions.insert(condition.clone()) {
-                                let mut writer = writer.lock().await;
-                                let _ = writer.append(
-                                    EventPayload::Lifecycle(LifecycleEvent {
-                                        condition_id: condition.clone(),
-                                        state: LifecycleState::Inactive,
-                                        exchange_ts_ms: observed,
-                                        source: "gamma_catalog_absence".to_string(),
-                                    }),
-                                    observed,
-                                    observed,
-                                    None,
-                                    1,
-                                );
-                            }
-                        }
-                        for market in &reopened_markets {
-                            let mut writer = writer.lock().await;
-                            let _ = writer.append(
-                                EventPayload::Lifecycle(LifecycleEvent {
-                                    condition_id: market.condition_id.clone(),
-                                    state: LifecycleState::Active,
-                                    exchange_ts_ms: observed,
-                                    source: "gamma_catalog_reappeared".to_string(),
-                                }),
-                                observed,
-                                observed,
-                                None,
-                                1,
-                            );
-                        }
-                        for market in &metadata_changes {
+                        for market in &reconciliation.metadata_changes {
                             let mut writer = writer.lock().await;
                             let _ = writer.append(
                                 EventPayload::MarketMetadata(market.clone()),
@@ -654,6 +593,7 @@ async fn shard_loop(shard_id: u32, tokens: Vec<String>, runtime: ShardRuntime) {
         ws_url,
         proxy,
         ready_timeout,
+        book_resync,
         connect_gate,
         client,
         writer,
@@ -721,6 +661,10 @@ async fn shard_loop(shard_id: u32, tokens: Vec<String>, runtime: ShardRuntime) {
             continue;
         }
         let mut heartbeat = tokio::time::interval(Duration::from_secs(10));
+        let mut resync = book_resync.map(tokio::time::interval);
+        if let Some(timer) = resync.as_mut() {
+            timer.tick().await;
+        }
         loop {
             if stop.load(Ordering::SeqCst) {
                 break;
@@ -731,6 +675,26 @@ async fn shard_loop(shard_id: u32, tokens: Vec<String>, runtime: ShardRuntime) {
                         *last_error.lock().await = Some(format!("shard {shard_id} ping: {error}"));
                         break;
                     }
+                }
+                _ = async {
+                    if let Some(timer) = resync.as_mut() {
+                        timer.tick().await;
+                    } else {
+                        std::future::pending::<()>().await;
+                    }
+                } => {
+                    repair_tokens(
+                        &client,
+                        &writer,
+                        &event_count,
+                        &ready_tokens,
+                        &last_error,
+                        shard_id,
+                        generation,
+                        &tokens,
+                        "periodic_resync",
+                    )
+                    .await;
                 }
                 message = socket.next() => {
                     let Some(message) = message else { break; };
@@ -804,21 +768,15 @@ async fn shard_loop(shard_id: u32, tokens: Vec<String>, runtime: ShardRuntime) {
         )
         .await;
         repair_tokens(
-            &ShardRuntime {
-                ws_url: ws_url.clone(),
-                proxy: proxy.clone(),
-                ready_timeout,
-                connect_gate: Arc::clone(&connect_gate),
-                client: client.clone(),
-                writer: Arc::clone(&writer),
-                stop: Arc::clone(&stop),
-                event_count: Arc::clone(&event_count),
-                ready_tokens: Arc::clone(&ready_tokens),
-                last_error: Arc::clone(&last_error),
-            },
+            &client,
+            &writer,
+            &event_count,
+            &ready_tokens,
+            &last_error,
             shard_id,
             generation,
             &tokens,
+            "reconnect_repair",
         )
         .await;
         tokio::time::sleep(Duration::from_secs(2)).await;
@@ -959,15 +917,18 @@ async fn append_gaps(
     event_count.fetch_add(tokens.len() as u64, Ordering::SeqCst);
 }
 
-async fn repair_tokens(runtime: &ShardRuntime, shard_id: u32, generation: u64, tokens: &[String]) {
-    let ShardRuntime {
-        client,
-        writer,
-        event_count,
-        ready_tokens,
-        last_error,
-        ..
-    } = runtime;
+#[allow(clippy::too_many_arguments)]
+async fn repair_tokens(
+    client: &PublicClient,
+    writer: &Arc<Mutex<JournalWriter>>,
+    event_count: &Arc<AtomicU64>,
+    ready_tokens: &Arc<RwLock<BTreeSet<String>>>,
+    last_error: &Arc<Mutex<Option<String>>>,
+    shard_id: u32,
+    generation: u64,
+    tokens: &[String],
+    trigger: &str,
+) {
     let now = now_ms();
     match client.fetch_books(tokens).await {
         Ok(books) => {
@@ -977,6 +938,7 @@ async fn repair_tokens(runtime: &ShardRuntime, shard_id: u32, generation: u64, t
                     shard: shard_id,
                     token_ids: tokens.to_vec(),
                     received_at_ms: now,
+                    trigger: Some(trigger.to_string()),
                     ok: true,
                     error: None,
                 }),
@@ -1005,6 +967,7 @@ async fn repair_tokens(runtime: &ShardRuntime, shard_id: u32, generation: u64, t
                     shard: shard_id,
                     token_ids: tokens.to_vec(),
                     received_at_ms: now,
+                    trigger: Some(trigger.to_string()),
                     ok: false,
                     error: Some(error.to_string()),
                 }),
@@ -1478,6 +1441,50 @@ async fn enrich_missing_catalog_metadata(client: &PublicClient, markets: &mut [M
     }
 }
 
+#[derive(Debug, Clone, Default)]
+struct CatalogReconciliation {
+    absent_markets: Vec<(String, MarketMetadata)>,
+    metadata_changes: Vec<MarketMetadata>,
+}
+
+fn reconcile_catalog(
+    latest: &mut BTreeMap<String, MarketMetadata>,
+    page: &[MarketMetadata],
+) -> CatalogReconciliation {
+    let mut reconciliation = CatalogReconciliation::default();
+    let current_conditions: BTreeSet<String> = page
+        .iter()
+        .map(|market| market.condition_id.clone())
+        .collect();
+    let absent = latest
+        .keys()
+        .filter(|condition| !current_conditions.contains(*condition))
+        .cloned()
+        .collect::<Vec<_>>();
+    for condition in absent {
+        if let Some(market) = latest.get(&condition) {
+            reconciliation
+                .absent_markets
+                .push((condition, market.clone()));
+        }
+    }
+    for market in page {
+        let changed = latest.get(&market.condition_id).is_some_and(|previous| {
+            previous.tick_size != market.tick_size
+                || previous.min_order_size != market.min_order_size
+                || previous.fee_schedule != market.fee_schedule
+                || previous.active != market.active
+                || previous.closed != market.closed
+                || previous.accepting_orders != market.accepting_orders
+        });
+        if changed {
+            reconciliation.metadata_changes.push(market.clone());
+        }
+        latest.insert(market.condition_id.clone(), market.clone());
+    }
+    reconciliation
+}
+
 fn all_tokens(markets: &[crate::model::MarketMetadata]) -> Vec<String> {
     let mut tokens = BTreeSet::new();
     for market in markets {
@@ -1533,13 +1540,37 @@ fn write_json_atomic(path: &Path, value: &serde_json::Value) -> Result<(), Colle
 
 #[cfg(test)]
 mod tests {
-    use super::{resolution_matches_market, ConnectGate};
+    use super::{reconcile_catalog, resolution_matches_market, ConnectGate};
     use crate::model::{MarketMetadata, OutcomeLeg};
     use crate::public_api::{GammaMarketResolution, GammaResolutionOutcome};
     use rust_decimal::Decimal;
+    use std::collections::BTreeMap;
     use std::sync::atomic::{AtomicUsize, Ordering as AtomicOrdering};
     use std::sync::Arc;
     use std::time::Duration;
+
+    fn test_market(condition_id: &str) -> MarketMetadata {
+        MarketMetadata {
+            condition_id: condition_id.to_string(),
+            event_slug: "event".to_string(),
+            slug: "slug".to_string(),
+            question: "question".to_string(),
+            active: true,
+            closed: false,
+            accepting_orders: true,
+            end_time_ms: None,
+            tick_size: Some(Decimal::new(1, 2)),
+            min_order_size: Some(Decimal::new(5, 0)),
+            fee_schedule: None,
+            outcomes: vec![OutcomeLeg {
+                token_id: "token".to_string(),
+                outcome_index: 0,
+                label: "Yes".to_string(),
+            }],
+            observed_at_ms: 1,
+            source: "test".to_string(),
+        }
+    }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
     async fn connection_gate_bounds_concurrent_connect_starts() {
@@ -1563,6 +1594,23 @@ mod tests {
             task.await.expect("task");
         }
         assert!(observed_max.load(AtomicOrdering::SeqCst) <= 2);
+    }
+
+    #[test]
+    fn catalog_absence_is_not_a_lifecycle_observation() {
+        let market = test_market("0xcondition");
+        let mut latest = BTreeMap::from([(market.condition_id.clone(), market.clone())]);
+
+        let reconciliation = reconcile_catalog(&mut latest, &[]);
+
+        assert_eq!(reconciliation.absent_markets.len(), 1);
+        assert_eq!(reconciliation.absent_markets[0].0, market.condition_id);
+        assert!(reconciliation.metadata_changes.is_empty());
+        // A missing row in one catalog poll is a resolution candidate only.
+        // It must not rewrite the append-only membership state or stop the
+        // live trade sweep for that condition.
+        assert!(latest[&market.condition_id].active);
+        assert!(!latest[&market.condition_id].closed);
     }
 
     #[test]

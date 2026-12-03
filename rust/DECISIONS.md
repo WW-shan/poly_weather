@@ -173,3 +173,53 @@ unless Gamma supplies a schedule or explicitly says `feesEnabled=false`.
 Consequences: the latest full-universe canary had 4,518/4,518 metadata-complete
 legs, including the one Gamma row with omitted minimum size, while fee
 uncertainty still fails closed.
+
+## ADR-011: BBO reconciliation plus periodic full-depth REST resync bounds public-feed drift
+
+Status: accepted (2026-12-03)
+
+Context: the public market-channel `price_change` frame carries a per-token
+`hash` and `best_bid`/`best_ask`, but no exchange sequence number. The journal
+sequence proves local write order, not exchange continuity. Treating a missing
+exchange sequence as healthy would silently allow missed deltas and make
+full-depth replay unreliable.
+
+Decision: persist the exchange-provided per-token hash and BBO with every
+delta. During deterministic replay, after applying each token's grouped
+changes, require the reconstructed touch to equal the exchange BBO (with the
+documented empty-side sentinels bid=0 and ask=1 normalized to no level).
+A mismatch is retained as a `touch_mismatch` repair signal: it sets
+`repair_required` and blocks simulated execution, but does not fabricate a
+hard `Gap`, because the initial dump and a live delta can race and the next
+delta often restores the touch. Every connected shard also performs a
+full-depth REST `/books` reconciliation on a configurable interval (default
+240 seconds, below the 300-second pilot gap threshold), recording the trigger
+on `RestRepair` and appending fresh snapshots that clear `repair_required`.
+Exchange sequence remains optional and is enforced when present; its absence
+is explicit rather than invented.
+
+Consequences: silent touch drift is surfaced on the next delta, while
+deeper-level drift is bounded by the REST resync interval. This is not proof of
+exact exchange state; an unobserved deep-level change can remain until the next
+full-depth snapshot. The readiness report gates on the longest single gap
+segment and on a profile-configured touch-mismatch ratio (default 0.5%), and
+operators must not describe public-feed replay as sequence-proven.
+
+## ADR-012: Catalog absence is a resolution candidate, not a lifecycle event
+
+Status: accepted (2026-12-03)
+
+Context: a Gamma catalog poll can transiently omit conditions while pagination
+or upstream state changes. The first pilot journal showed 33 false
+`Inactive`/`Active` pairs caused solely by such omissions, which closed coverage
+windows and confused lifecycle counts.
+
+Decision: a condition absent from one active-catalog page is only a candidate
+for the exact Gamma resolution poller. It never mutates the live market cache,
+never emits `Inactive`, and never closes token coverage. `Closed` requires a
+valid `closedTime`; `Settlement` requires the exact UMA 0/1 evidence in ADR-008.
+
+Consequences: the append-only membership and trade-sweep set remain stable
+across transient catalog omissions. A genuinely closed market is removed from
+future sweep work only through exact public closure/settlement evidence, not
+through absence inference.

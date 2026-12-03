@@ -97,6 +97,9 @@ fn delta(token: &str, ts: i64, seq: Option<u64>) -> BookDelta {
         token_id: token.to_string(),
         exchange_ts_ms: ts,
         sequence: seq,
+        hash: None,
+        best_bid: None,
+        best_ask: None,
         changes: vec![polyweather_collector::model::LevelChange {
             price: d("0.45"),
             size: d("3"),
@@ -110,6 +113,7 @@ fn profile_parses_generic_outcome_legs_and_never_infers_missing_fees() {
     let profile = ProfileSpec::from_toml_str(include_str!("../../profiles/weather.toml"))
         .expect("profile parses");
     assert_eq!(profile.name, "weather");
+    assert_eq!(profile.book_resync_seconds, 240);
 
     let page = json!([{
         "slug": "weather-event",
@@ -265,6 +269,72 @@ fn book_requires_a_snapshot_and_full_depth_is_retained() {
     assert!(gap.gap.is_some());
     assert!(!cache.snapshot("yes-token").expect("snapshot").ready);
     assert_eq!(cache.stats().gaps, 2);
+}
+
+#[test]
+fn delta_bbo_must_match_the_reconstructed_touch() {
+    let mut cache = BookCache::new(8);
+    cache.register("bbo-token", 0, 1, Some(d("0.01")), Some(d("5")), None);
+    cache
+        .apply_snapshot(&snapshot("bbo-token", 1_000, Some(1)), 1_000, 0, 1)
+        .expect("snapshot");
+
+    let mut matching = delta("bbo-token", 1_010, None);
+    matching.changes[0].price = d("0.45");
+    matching.changes[0].size = d("10");
+    matching.best_bid = Some(d("0.40"));
+    matching.best_ask = Some(d("0.45"));
+    let result = cache
+        .apply_delta(&matching, 1_010, 0, 1)
+        .expect("matching touch applies");
+    assert!(result.applied);
+    assert!(result.gap.is_none());
+
+    let mut mismatched = delta("bbo-token", 1_020, None);
+    mismatched.changes[0].price = d("0.45");
+    mismatched.changes[0].size = d("11");
+    mismatched.best_bid = Some(d("0.40"));
+    mismatched.best_ask = Some(d("0.44"));
+    let result = cache
+        .apply_delta(&mismatched, 1_020, 0, 1)
+        .expect("mismatched touch is retained as repair evidence");
+    assert!(result.applied);
+    assert!(result.gap.is_none());
+    assert_eq!(result.reason.as_deref(), Some("touch_mismatch"));
+    let view = cache.snapshot("bbo-token").expect("view");
+    assert!(view.ready);
+    assert!(view.repair_required);
+    assert_eq!(cache.stats().touch_mismatches, 1);
+}
+
+#[test]
+fn empty_side_bbo_sentinels_do_not_create_false_gaps() {
+    let mut cache = BookCache::new(8);
+    cache.register("sentinel-token", 0, 1, Some(d("0.01")), Some(d("5")), None);
+    let mut initial = snapshot("sentinel-token", 1_000, Some(1));
+    initial.bids = vec![Level {
+        price: d("0.40"),
+        size: d("5"),
+    }];
+    initial.asks = vec![Level {
+        price: d("0.45"),
+        size: d("5"),
+    }];
+    cache
+        .apply_snapshot(&initial, 1_000, 0, 1)
+        .expect("snapshot");
+
+    let mut clear_bid = delta("sentinel-token", 1_010, None);
+    clear_bid.changes[0].side = Side::Buy;
+    clear_bid.changes[0].price = d("0.40");
+    clear_bid.changes[0].size = Decimal::ZERO;
+    clear_bid.best_bid = Some(Decimal::ZERO);
+    clear_bid.best_ask = Some(d("0.45"));
+    let result = cache
+        .apply_delta(&clear_bid, 1_010, 0, 1)
+        .expect("empty bid sentinel");
+    assert!(result.applied);
+    assert!(result.gap.is_none());
 }
 
 #[test]
@@ -527,6 +597,7 @@ fn readiness_distinguishes_pilot_from_full_mm_readiness() {
         min_leg_ready_fraction: d("0.995"),
         max_unresolved_gap_seconds: 300,
         min_trade_coverage: d("0.95"),
+        max_touch_mismatch_fraction: d("0.005"),
     };
     let storage = StorageMetrics {
         logical_bytes: 1_000_000,
@@ -544,6 +615,8 @@ fn readiness_distinguishes_pilot_from_full_mm_readiness() {
         leg_active_ms: 10 * 24 * 60 * 60 * 1_000,
         leg_ready_ms: 10 * 24 * 60 * 60 * 1_000,
         unresolved_gap_seconds: 0,
+        book_delta_events: 10_000,
+        touch_mismatch_events: 0,
         public_trades: 100,
         expected_public_trades: 100,
         trade_sweeps_total: 2,
@@ -591,6 +664,17 @@ fn readiness_distinguishes_pilot_from_full_mm_readiness() {
         evaluate_readiness(&policy, &missing_denominators).status,
         ReadinessStatus::DataIncomplete
     );
+
+    let noisy_touch = CoverageFacts {
+        touch_mismatch_events: 100,
+        ..pilot
+    };
+    let report = evaluate_readiness(&policy, &noisy_touch);
+    assert_eq!(report.status, ReadinessStatus::DataIncomplete);
+    assert!(report
+        .reasons
+        .iter()
+        .any(|reason| reason.contains("touch mismatch fraction")));
 }
 
 #[test]
@@ -816,6 +900,63 @@ fn settlement_only_clears_inventory_with_an_exact_public_event() {
     assert_eq!(sim.inventory("settle-token"), Decimal::ZERO);
     assert_eq!(sim.report().unresolved_positions, 0);
     assert_eq!(sim.report().pnl_status, "PNL_PENDING");
+}
+
+#[test]
+fn multi_leg_inventory_is_carried_then_cleared_by_exact_settlement() {
+    let mut sim = ExecutionSimulator::new(QueueModel::public_l2_touch_conservative(d("1")));
+    sim.register_market(&market("c-multi", "yes-token"));
+    for token in ["yes-token", "yes-token-no"] {
+        sim.apply_snapshot(&snapshot(token, 1_000, Some(1)), 1_000, 0, 1)
+            .expect("book");
+        sim.submit_order(OrderIntent {
+            order_id: format!("order-{token}"),
+            condition_id: "c-multi".to_string(),
+            token_id: token.to_string(),
+            side: Side::Buy,
+            price: d("0.40"),
+            size: d("5"),
+            created_at_ms: 1_010,
+            latency_ms: 0,
+            cancel_at_ms: None,
+        })
+        .expect("order");
+    }
+    for token in ["yes-token", "yes-token-no"] {
+        let fills = sim
+            .on_public_trade(
+                &PublicTrade {
+                    token_id: token.to_string(),
+                    exchange_ts_ms: 1_020,
+                    price: d("0.40"),
+                    size: d("10"),
+                    side: Side::Sell,
+                    trade_id: Some(format!("trade-{token}")),
+                    source: polyweather_collector::model::PublicTradeSource::DataApi,
+                },
+                1_020,
+            )
+            .expect("fill");
+        assert_eq!(fills.len(), 1);
+    }
+    let report = sim.report();
+    assert_eq!(report.inventory.get("yes-token"), Some(&d("5")));
+    assert_eq!(report.inventory.get("yes-token-no"), Some(&d("5")));
+    assert_eq!(report.unresolved_positions, 2);
+
+    sim.settle(&SettlementEvent {
+        condition_id: "c-multi".to_string(),
+        winning_token_id: "yes-token".to_string(),
+        resolved_at_ms: 2_000,
+        source: "gamma".to_string(),
+    })
+    .expect("settlement");
+    let report = sim.report();
+    assert_eq!(report.inventory.get("yes-token"), Some(&Decimal::ZERO));
+    assert_eq!(report.inventory.get("yes-token-no"), Some(&Decimal::ZERO));
+    assert_eq!(report.unresolved_positions, 0);
+    assert_eq!(report.cash, d("1"));
+    assert_eq!(report.pnl_status, "PNL_PENDING");
 }
 
 #[test]

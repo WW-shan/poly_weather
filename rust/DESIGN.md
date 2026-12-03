@@ -72,6 +72,11 @@ the same result from the same journal regardless of wall-clock timing.
 - A delta before a snapshot, a sequence gap, a generation change, or an
   invalidation leaves the token not ready. REST repair must produce a fresh
   snapshot before the token becomes executable again.
+- The public market channel currently supplies no exchange sequence number.
+  The collector persists its optional per-token hash and BBO, checks every
+  reconstructed touch against the exchange BBO, and performs a full-depth REST
+  reconciliation on a bounded interval. These are continuity bounds, not a
+  claim that every exchange update was observed.
 - Full aggregated depth is retained in memory and in the journal. No display
   truncation is used by execution simulation.
 
@@ -110,6 +115,9 @@ the same result from the same journal regardless of wall-clock timing.
 7. Partial fills update multi-leg inventory by token. Settlement is booked only
    when an exact public resolution timestamp is known. Otherwise inventory is
    unresolved and the result is `PNL_PENDING`.
+8. A reconstructed touch that disagrees with the exchange BBO sets
+   `repair_required`; the simulator refuses to submit or fill that token until
+   the next full-depth REST snapshot clears the flag.
 
 The simulator is a counterfactual research tool. It must not claim an exact own
 fill, exact queue position, or realized PnL.
@@ -125,7 +133,8 @@ Pilot (`pilot`):
 - every admitted leg has a fresh full-depth snapshot at least 99.5% of its
   active leg-time;
 - all membership changes are append-only and time-ordered;
-- zero unresolved gaps longer than 5 minutes;
+- zero unresolved gap segments longer than 5 minutes;
+  the longest segment, not the sum of many short outages, is the gate;
 - public trade coverage >= 95% against an auditable condition-scoped public
   trade denominator, with at least one fully successful all-condition sweep;
   an operator-supplied independent count takes precedence when provided;
@@ -143,6 +152,7 @@ Full MM backtest data (`mm_ready`):
 - exact settlement timestamps for the settlement coverage being claimed;
 - no unresolved gap in any leg used by the simulation;
 - explicit public fee/tick/min-size history at every simulated quote time.
+- touch-mismatch ratio at or below the profile threshold (default 0.5%).
 
 These thresholds are profile-overridable and are recorded in the report. A
 session below them is `DATA_INCOMPLETE`; missing required source evidence is

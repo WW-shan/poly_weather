@@ -75,6 +75,12 @@ pub struct BookDelta {
     pub token_id: String,
     pub exchange_ts_ms: TimestampMs,
     pub sequence: Option<u64>,
+    #[serde(default)]
+    pub hash: Option<String>,
+    #[serde(default)]
+    pub best_bid: Option<Decimal>,
+    #[serde(default)]
+    pub best_ask: Option<Decimal>,
     pub changes: Vec<LevelChange>,
 }
 
@@ -141,6 +147,8 @@ pub struct RestRepair {
     pub shard: u32,
     pub token_ids: Vec<String>,
     pub received_at_ms: TimestampMs,
+    #[serde(default)]
+    pub trigger: Option<String>,
     pub ok: bool,
     pub error: Option<String>,
 }

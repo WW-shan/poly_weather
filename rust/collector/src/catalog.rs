@@ -34,6 +34,8 @@ pub struct ProfileSpec {
     pub connect_stagger_ms: u64,
     #[serde(default = "default_resolution_poll_seconds")]
     pub resolution_poll_seconds: u64,
+    #[serde(default = "default_book_resync_seconds")]
+    pub book_resync_seconds: u64,
     pub ready_timeout_seconds: u64,
     pub pilot_min_hours: u64,
     pub full_min_days: u64,
@@ -43,6 +45,8 @@ pub struct ProfileSpec {
     pub min_leg_ready_fraction: rust_decimal::Decimal,
     pub max_unresolved_gap_seconds: u64,
     pub min_trade_coverage: rust_decimal::Decimal,
+    #[serde(default = "default_max_touch_mismatch_fraction")]
+    pub max_touch_mismatch_fraction: rust_decimal::Decimal,
     pub queue_model: String,
 }
 
@@ -76,6 +80,14 @@ fn default_connect_stagger_ms() -> u64 {
 
 fn default_resolution_poll_seconds() -> u64 {
     30
+}
+
+fn default_book_resync_seconds() -> u64 {
+    240
+}
+
+fn default_max_touch_mismatch_fraction() -> rust_decimal::Decimal {
+    rust_decimal::Decimal::new(5, 3)
 }
 
 impl ProfileSpec {

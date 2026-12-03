@@ -18,6 +18,7 @@ pub struct ReplaySummary {
     pub records: u64,
     pub out_of_scope_events: u64,
     pub gaps: u64,
+    pub touch_mismatches: u64,
     pub reconnects: u64,
     pub ready_tokens: usize,
     pub last_received_at_ms: Option<TimestampMs>,
@@ -32,6 +33,8 @@ pub struct ReplayEngine {
     lifecycle: BTreeMap<String, LifecycleEvent>,
     settlements: Vec<SettlementEvent>,
     markets_by_token: BTreeMap<String, MarketMetadata>,
+    active_tokens: std::collections::BTreeSet<String>,
+    scope_cache: Option<(TimestampMs, std::collections::BTreeSet<String>)>,
     summary: ReplaySummary,
 }
 
@@ -51,6 +54,8 @@ impl ReplayEngine {
             lifecycle: BTreeMap::new(),
             settlements: Vec::new(),
             markets_by_token: BTreeMap::new(),
+            active_tokens: std::collections::BTreeSet::new(),
+            scope_cache: None,
             summary: ReplaySummary::default(),
         }
     }
@@ -87,6 +92,9 @@ impl ReplayEngine {
                     .map_err(|error| ReplayError::Message(error.to_string()))?;
                 for market in &epoch.markets {
                     self.register_market(market, record.shard.unwrap_or(0), record.generation);
+                    for leg in &market.outcomes {
+                        self.active_tokens.insert(leg.token_id.clone());
+                    }
                 }
             }
             EventPayload::MarketMetadata(market) => {
@@ -196,6 +204,7 @@ impl ReplayEngine {
     pub fn summary(&self) -> ReplaySummary {
         let mut summary = self.summary.clone();
         summary.ready_tokens = self.books.stats().ready_tokens;
+        summary.touch_mismatches = self.books.stats().touch_mismatches;
         summary
     }
 
@@ -231,7 +240,7 @@ impl ReplayEngine {
     }
 
     fn ensure_registered(&mut self, token_id: &str, record: &JournalRecord) {
-        if self.books.snapshot(token_id).is_some() {
+        if self.books.is_registered(token_id) {
             return;
         }
         if let Some(market) = self.markets_by_token.get(token_id).cloned() {
@@ -239,11 +248,28 @@ impl ReplayEngine {
         }
     }
 
-    fn in_scope(&self, token_id: &str, at_ms: TimestampMs) -> bool {
-        self.membership
-            .tokens_at(at_ms)
-            .iter()
-            .any(|token| token == token_id)
+    fn in_scope(&mut self, token_id: &str, at_ms: TimestampMs) -> bool {
+        match self.clock {
+            ReplayClock::Receive => self.active_tokens.contains(token_id),
+            ReplayClock::Exchange => {
+                if self
+                    .scope_cache
+                    .as_ref()
+                    .is_none_or(|(cached_at, _)| *cached_at != at_ms)
+                {
+                    self.scope_cache = Some((
+                        at_ms,
+                        self.membership
+                            .tokens_at(at_ms)
+                            .into_iter()
+                            .collect::<std::collections::BTreeSet<_>>(),
+                    ));
+                }
+                self.scope_cache
+                    .as_ref()
+                    .is_some_and(|(_, tokens)| tokens.contains(token_id))
+            }
+        }
     }
 }
 

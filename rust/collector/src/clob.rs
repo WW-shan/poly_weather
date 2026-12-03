@@ -114,7 +114,15 @@ fn parse_price_change(
         .get("price_changes")
         .and_then(Value::as_array)
         .ok_or_else(|| ClobParseError::Protocol("price_change lacks price_changes".to_string()))?;
-    let mut by_token: BTreeMap<String, Vec<LevelChange>> = BTreeMap::new();
+    #[derive(Default)]
+    struct DeltaBuilder {
+        changes: Vec<LevelChange>,
+        hash: Option<String>,
+        best_bid: Option<Decimal>,
+        best_ask: Option<Decimal>,
+    }
+
+    let mut by_token: BTreeMap<String, DeltaBuilder> = BTreeMap::new();
     for change in changes {
         let change = change.as_object().ok_or_else(|| {
             ClobParseError::Protocol("price change must be an object".to_string())
@@ -133,20 +141,30 @@ fn parse_price_change(
                 .and_then(Value::as_str)
                 .ok_or_else(|| ClobParseError::Protocol("price change lacks side".to_string()))?,
         )?;
-        by_token
-            .entry(token_id)
-            .or_default()
-            .push(LevelChange { price, size, side });
+        let builder = by_token.entry(token_id).or_default();
+        if let Some(hash) = optional_string(change.get("hash")) {
+            builder.hash = Some(hash);
+        }
+        if let Some(best_bid) = optional_decimal(change.get("best_bid"), "best_bid")? {
+            builder.best_bid = Some(best_bid);
+        }
+        if let Some(best_ask) = optional_decimal(change.get("best_ask"), "best_ask")? {
+            builder.best_ask = Some(best_ask);
+        }
+        builder.changes.push(LevelChange { price, size, side });
     }
     Ok(by_token
         .into_iter()
-        .map(|(token_id, changes)| ParsedMarketEvent {
+        .map(|(token_id, builder)| ParsedMarketEvent {
             exchange_ts_ms,
             payload: EventPayload::BookDelta(BookDelta {
                 token_id,
                 exchange_ts_ms,
                 sequence: optional_u64(object.get("sequence")),
-                changes,
+                hash: builder.hash,
+                best_bid: builder.best_bid,
+                best_ask: builder.best_ask,
+                changes: builder.changes,
             }),
         })
         .collect())

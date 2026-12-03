@@ -25,6 +25,24 @@ cargo build --release --manifest-path rust/collector/Cargo.toml
 If the host has direct public connectivity, omit `--proxy`. The proxy is used
 for both public HTTP and the public WSS path; it must not contain a credential
 unless the operator deliberately supplies one through their own environment.
+On this workstation the local mixed proxy is reachable as
+`socks5://127.0.0.1:10808`; do not pass an empty `--proxy ""` value, because
+the WebSocket path expects either a valid URL or no flag.
+
+For a detached local run that survives the launching shell:
+
+```bash
+mkdir -p data/rust/pilot
+tmux new-session -d -s polyweather-pilot-24h \
+  "caffeinate -i ./rust/collector/target/release/polyweather-collector collect \
+   --profile rust/profiles/weather.toml --out data/rust/pilot --duration 24h \
+   --proxy socks5://127.0.0.1:10808 > data/rust/pilot/collector.log 2>&1"
+tmux ls
+find data/rust/pilot -name status.json -exec cat {} \;
+```
+
+The collector writes one session directory under `data/rust/pilot/weather/`;
+the latest `status.json` is the live heartbeat, not a completed pilot report.
 
 ## systemd example
 
