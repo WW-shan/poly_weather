@@ -168,6 +168,15 @@ session below them is `DATA_INCOMPLETE`; missing required source evidence is
 `DATA_BLOCKED`. `DATA_COMPLETE`/`MM_BACKTEST_READY` is a data statement, not a
 PnL or production statement.
 
+Report provenance must be explicit about denominators. The trade-coverage
+figure is derived from complete condition-scoped public trade sweeps and the
+deduplicated Data API writes they produced; an operator-supplied independent
+count can be passed with `--expected-trades`, and the report must say which
+denominator was used. The lifecycle denominator is the set of observed public
+closure/settlement evidence, not a claim that every vanished catalog row was
+resolved. These are data-audit facts, not private lifecycle or exact exchange
+trade-count claims.
+
 ## Storage
 
 - Session journals are append-only record streams with a SHA-256 hash chain.
