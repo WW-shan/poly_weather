@@ -1,0 +1,89 @@
+# Seven-day full-MM data window (pre-registered)
+
+Status: draft contract, to be activated only after the 24-hour pilot is scanned
+with the latest release binary. This is a data-readiness contract, not a PnL or
+production claim.
+
+## Window
+
+- Profile: `rust/profiles/weather.toml` (weather is a profile; the core remains
+  generic).
+- Universe: every active condition admitted by the profile, every outcome leg,
+  plus every append-only catalog-new membership epoch observed during the
+  window.
+- Duration: at least `7 * 24 * 60 * 60` seconds of journal span, measured from
+  the first membership observation to the final synced heartbeat.
+- Launch command shape:
+
+  ```bash
+  ./rust/collector/target/release/polyweather-collector collect \
+    --profile rust/profiles/weather.toml \
+    --out data/rust/full --duration 7d --min-free-gib 40 \
+    --proxy socks5://127.0.0.1:10808
+  ```
+
+- The launch binary must be rebuilt from the current source after the 24-hour
+  pilot scan. The old 24-hour pilot binary must not be reused.
+
+## Data gates
+
+All of the following must hold on the completed journal:
+
+- 100% of admitted legs have tick size, minimum size, and an explicit public
+  fee schedule (or explicit `feesEnabled=false`).
+- Membership epochs are monotonic and append-only; new listings are admitted
+  only after catalog fetch/enrichment observation.
+- Every admitted leg reaches a full-depth snapshot for at least 99.5% of its
+  active leg-time.
+- No unresolved gap segment exceeds 300 seconds.
+- Public touch mismatch ratio is at most 0.5% of book-delta events.
+- At least one fully successful condition-scoped public trade sweep exists;
+  truncated sweeps never count as complete.
+- Public trade coverage meets the profile threshold against the reported
+  denominator; if an independent count is supplied, it takes precedence and
+  the report says so.
+- Lifecycle closes observed by the public Gamma exact-resolution path have
+  coverage 1.0 against the observed-close denominator; no title/price/end-date
+  inference.
+- At least 20 distinct event clusters, 500 public Data API trades, and 100
+  settled outcome legs.
+- Replay pass is true for the whole journal.
+- Storage is measured from the actual compressed journal, with 7-day
+  projection and free-space headroom recorded.
+
+The evaluator may emit `DATA_COMPLETE` only when the pilot gates pass. It may
+emit `MM_BACKTEST_READY` only when every full-window gate above passes. Any
+missing denominator, truncated sweep, hash-chain failure, metadata gap, or
+unresolved required source remains `DATA_INCOMPLETE` or `DATA_BLOCKED` as
+appropriate.
+
+## Required evidence
+
+Store compact reviewed evidence under `data/research/rust_collector/`:
+
+1. final coverage JSON with journal size and SHA-256;
+2. arbitrary-leg receive-time replay result (token, records, readiness, peak
+   RSS);
+3. at least one multi-leg portfolio replay with partial fills, inventory,
+   public fees, and `own_fill_exact=false`;
+4. retention decision and measured daily/7-day storage growth;
+5. explicit statement of any denominator or evidence limitation.
+
+Raw journals remain under ignored `data/rust/` and are never committed.
+
+## Retention
+
+The projected 7-day compressed size is about 210-224 GB on the current
+full-weather universe. Keep the raw 24-hour pilot and 7-day journal only if
+they fit with the configured 40 GiB reserve. Otherwise preserve the compact
+coverage/replay evidence and a hash-bound sample, document the deletion, and
+never prune silently.
+
+## Blocked and pending facts
+
+- Authenticated order lifecycle, exact private queue position, private fills,
+  cancel/replace confirmations, private fee receipts, and private resolution
+  timestamps remain `DATA_BLOCKED`.
+- PnL remains `PNL_PENDING`.
+- Production remains `NO-GO`.
+- No strategy-profitability claim is permitted from this data alone.
