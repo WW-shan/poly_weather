@@ -1,0 +1,1629 @@
+use crate::client::PublicClient;
+use crate::clob::parse_market_frame;
+use crate::journal::{EventPayload, JournalError, JournalWriter};
+use crate::membership::{MembershipJournal, MembershipReason};
+use crate::model::{
+    Gap, Heartbeat, LifecycleEvent, LifecycleState, MarketMetadata, PublicTrade, Reconnect,
+    RestRepair, SettlementEvent, TimestampMs, TradeSweepEvent,
+};
+use crate::public_api::{GammaMarketResolution, PublicApiError};
+use futures_util::{SinkExt, StreamExt};
+use serde::Serialize;
+use std::collections::{BTreeMap, BTreeSet, HashSet, VecDeque};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::Arc;
+use std::time::Duration;
+use thiserror::Error;
+use tokio::net::TcpStream;
+use tokio::sync::{Mutex, RwLock, Semaphore};
+use tokio::task::JoinHandle;
+use tokio_rustls::rustls::pki_types::ServerName;
+use tokio_rustls::rustls::{ClientConfig, RootCertStore};
+use tokio_rustls::TlsConnector;
+use tokio_socks::tcp::Socks5Stream;
+use tokio_tungstenite::tungstenite::Message;
+use tokio_tungstenite::{MaybeTlsStream, WebSocketStream};
+use url::Url;
+use uuid::Uuid;
+
+const DEFAULT_WS_URL: &str = "wss://ws-subscriptions-clob.polymarket.com/ws/market";
+
+#[derive(Debug, Clone)]
+pub struct CollectorOptions {
+    pub profile_path: PathBuf,
+    pub output_root: PathBuf,
+    pub proxy: Option<String>,
+    pub ws_url: String,
+    pub duration: Option<Duration>,
+    pub max_events: Option<u64>,
+    pub max_markets: Option<usize>,
+}
+
+impl CollectorOptions {
+    pub fn new(profile_path: impl Into<PathBuf>, output_root: impl Into<PathBuf>) -> Self {
+        Self {
+            profile_path: profile_path.into(),
+            output_root: output_root.into(),
+            proxy: None,
+            ws_url: DEFAULT_WS_URL.to_string(),
+            duration: None,
+            max_events: None,
+            max_markets: None,
+        }
+    }
+}
+
+struct ConnectGate {
+    slots: Semaphore,
+    next_start: Mutex<tokio::time::Instant>,
+    stagger: Duration,
+}
+
+impl ConnectGate {
+    fn new(concurrency: usize, stagger: Duration) -> Self {
+        Self {
+            slots: Semaphore::new(concurrency.max(1)),
+            next_start: Mutex::new(tokio::time::Instant::now()),
+            stagger,
+        }
+    }
+
+    async fn acquire(&self) -> tokio::sync::SemaphorePermit<'_> {
+        let permit = self
+            .slots
+            .acquire()
+            .await
+            .expect("connection gate remains open");
+        let mut next_start = self.next_start.lock().await;
+        let now = tokio::time::Instant::now();
+        let start_at = (*next_start).max(now);
+        *next_start = start_at + self.stagger;
+        drop(next_start);
+        tokio::time::sleep_until(start_at).await;
+        permit
+    }
+}
+
+#[derive(Clone)]
+struct ShardRuntime {
+    ws_url: String,
+    proxy: Option<String>,
+    ready_timeout: Duration,
+    connect_gate: Arc<ConnectGate>,
+    client: PublicClient,
+    writer: Arc<Mutex<JournalWriter>>,
+    stop: Arc<AtomicBool>,
+    event_count: Arc<AtomicU64>,
+    ready_tokens: Arc<RwLock<BTreeSet<String>>>,
+    last_error: Arc<Mutex<Option<String>>>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct CollectorReport {
+    pub schema: String,
+    pub session_id: String,
+    pub profile: String,
+    pub journal_path: String,
+    pub manifest_path: String,
+    pub started_at_ms: TimestampMs,
+    pub ended_at_ms: TimestampMs,
+    pub records: u64,
+    pub membership_epochs: usize,
+    pub registered_tokens: usize,
+    pub ready_tokens: usize,
+    pub status: String,
+    pub stop_reason: String,
+    pub last_error: Option<String>,
+    pub pnl_status: String,
+    pub production: String,
+}
+
+#[derive(Debug, Error)]
+pub enum CollectorError {
+    #[error("profile error: {0}")]
+    Profile(String),
+    #[error("collector io error: {0}")]
+    Io(String),
+    #[error("collector api error: {0}")]
+    Api(String),
+    #[error("collector journal error: {0}")]
+    Journal(String),
+    #[error("collector error: {0}")]
+    Message(String),
+}
+
+impl From<PublicApiError> for CollectorError {
+    fn from(value: PublicApiError) -> Self {
+        Self::Api(value.to_string())
+    }
+}
+
+impl From<JournalError> for CollectorError {
+    fn from(value: JournalError) -> Self {
+        Self::Journal(value.to_string())
+    }
+}
+
+pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport, CollectorError> {
+    let _ = tokio_rustls::rustls::crypto::ring::default_provider().install_default();
+    let profile_text = std::fs::read_to_string(&options.profile_path)
+        .map_err(|error| CollectorError::Io(error.to_string()))?;
+    let profile = crate::catalog::ProfileSpec::from_toml_str(&profile_text)
+        .map_err(|error| CollectorError::Profile(error.to_string()))?;
+    if profile.shard_size == 0 {
+        return Err(CollectorError::Profile(
+            "shard_size must be positive".to_string(),
+        ));
+    }
+
+    let client = PublicClient::new(options.proxy.as_deref())?;
+    let started_at_ms = now_ms();
+    let session_id = Uuid::new_v4().simple().to_string();
+    let session_dir = options.output_root.join(&profile.name).join(&session_id);
+    std::fs::create_dir_all(&session_dir).map_err(|error| CollectorError::Io(error.to_string()))?;
+    let journal_path = session_dir.join("events.jsonl.gz");
+    let status_path = session_dir.join("status.json");
+    let manifest_path = session_dir.join("manifest.json");
+
+    let market_limit = options.max_markets;
+    let mut initial_catalog = client.fetch_catalog(&profile, started_at_ms).await?;
+    if let Some(limit) = market_limit {
+        initial_catalog.markets.truncate(limit);
+    }
+    enrich_missing_catalog_metadata(&client, &mut initial_catalog.markets).await;
+    if initial_catalog.markets.is_empty() {
+        return Err(CollectorError::Message(
+            "profile admitted no active markets".to_string(),
+        ));
+    }
+
+    let mut membership = MembershipJournal::new(session_id.clone(), started_at_ms);
+    let latest_markets = Arc::new(RwLock::new(
+        initial_catalog
+            .markets
+            .iter()
+            .cloned()
+            .map(|market| (market.condition_id.clone(), market))
+            .collect::<BTreeMap<String, MarketMetadata>>(),
+    ));
+    let pending_resolutions = Arc::new(Mutex::new(BTreeMap::<String, MarketMetadata>::new()));
+    let mut inactive_conditions: BTreeSet<String> = BTreeSet::new();
+    let initial_epoch = membership
+        .append(
+            started_at_ms,
+            initial_catalog
+                .source_sha256
+                .as_deref()
+                .map(|_| started_at_ms),
+            initial_catalog.source_sha256.clone(),
+            MembershipReason::Startup,
+            initial_catalog.markets.clone(),
+        )
+        .map_err(|error| CollectorError::Message(error.to_string()))?
+        .ok_or_else(|| CollectorError::Message("initial membership was empty".to_string()))?;
+
+    let mut writer = JournalWriter::create_compressed(&journal_path, &session_id)?;
+    writer.append(
+        EventPayload::Membership(initial_epoch),
+        started_at_ms,
+        started_at_ms,
+        None,
+        1,
+    )?;
+    let writer = Arc::new(Mutex::new(writer));
+    let stop = Arc::new(AtomicBool::new(false));
+    let event_count = Arc::new(AtomicU64::new(1));
+    let ready_tokens = Arc::new(RwLock::new(BTreeSet::<String>::new()));
+    let active_tokens = Arc::new(RwLock::new(BTreeSet::<String>::new()));
+    let last_error = Arc::new(Mutex::new(None::<String>));
+
+    let initial_tokens = all_tokens(&initial_catalog.markets);
+    active_tokens.write().await.extend(initial_tokens.clone());
+
+    let mut tasks: Vec<JoinHandle<()>> = Vec::new();
+    let mut next_shard_id = 0u32;
+    let connect_gate = Arc::new(ConnectGate::new(
+        profile.connect_concurrency.max(1),
+        Duration::from_millis(profile.connect_stagger_ms),
+    ));
+    let shard_runtime = ShardRuntime {
+        ws_url: options.ws_url.clone(),
+        proxy: options.proxy.clone(),
+        ready_timeout: Duration::from_secs(profile.ready_timeout_seconds.max(1)),
+        connect_gate,
+        client: client.clone(),
+        writer: Arc::clone(&writer),
+        stop: Arc::clone(&stop),
+        event_count: Arc::clone(&event_count),
+        ready_tokens: Arc::clone(&ready_tokens),
+        last_error: Arc::clone(&last_error),
+    };
+    spawn_shard_tasks(
+        &profile,
+        &shard_runtime,
+        &initial_tokens,
+        &mut next_shard_id,
+        &mut tasks,
+    )
+    .await;
+
+    let mut trade_task = {
+        let client = client.clone();
+        let writer = Arc::clone(&writer);
+        let latest_markets = Arc::clone(&latest_markets);
+        let stop = Arc::clone(&stop);
+        let event_count = Arc::clone(&event_count);
+        let last_error = Arc::clone(&last_error);
+        let options = TradeSweepOptions {
+            pause: Duration::from_secs(profile.trade_poll_seconds.max(1)),
+            workers: profile.trade_sweep_workers.max(1),
+            page_limit: profile.trade_page_limit.max(1),
+            max_pages: profile.trade_max_pages_per_condition.max(1),
+            overlap: Duration::from_secs(profile.trade_overlap_seconds),
+            requests_per_second: profile.trade_requests_per_second.max(1),
+        };
+        tokio::spawn(async move {
+            trade_loop(
+                client,
+                writer,
+                latest_markets,
+                stop,
+                event_count,
+                last_error,
+                options,
+            )
+            .await;
+        })
+    };
+
+    let mut resolution_task = {
+        let client = client.clone();
+        let writer = Arc::clone(&writer);
+        let pending_resolutions = Arc::clone(&pending_resolutions);
+        let stop = Arc::clone(&stop);
+        let event_count = Arc::clone(&event_count);
+        let last_error = Arc::clone(&last_error);
+        let interval = Duration::from_secs(profile.resolution_poll_seconds.max(1));
+        tokio::spawn(async move {
+            resolution_loop(
+                client,
+                writer,
+                pending_resolutions,
+                stop,
+                event_count,
+                last_error,
+                interval,
+            )
+            .await;
+        })
+    };
+
+    let mut catalog_interval =
+        tokio::time::interval(Duration::from_secs(profile.catalog_poll_seconds.max(1)));
+    let _ = catalog_interval.tick().await;
+    let mut status_interval = tokio::time::interval(Duration::from_secs(2));
+    let deadline = options
+        .duration
+        .map(|duration| tokio::time::Instant::now() + duration);
+    let mut final_reason = "stopped".to_string();
+    loop {
+        tokio::select! {
+            _ = tokio::signal::ctrl_c() => {
+                final_reason = "interrupted".to_string();
+                stop.store(true, Ordering::SeqCst);
+                break;
+            }
+            _ = async {
+                if let Some(deadline) = deadline {
+                    tokio::time::sleep_until(deadline).await;
+                } else {
+                    std::future::pending::<()>().await;
+                }
+            } => {
+                final_reason = "duration_complete".to_string();
+                stop.store(true, Ordering::SeqCst);
+                break;
+            }
+            _ = catalog_interval.tick() => {
+                let observed = now_ms();
+                match client.fetch_catalog(&profile, observed).await {
+                    Ok(mut page) => {
+                        if let Some(limit) = market_limit {
+                            page.markets.truncate(limit);
+                        }
+                        enrich_missing_catalog_metadata(&client, &mut page.markets).await;
+                        let mut new_tokens = Vec::new();
+                        let mut new_epoch = None;
+                        match membership.append(
+                            observed,
+                            page.source_sha256.as_deref().map(|_| observed),
+                            page.source_sha256.clone(),
+                            MembershipReason::CatalogNew,
+                            page.markets.clone(),
+                        ) {
+                            Ok(epoch) => new_epoch = epoch,
+                            Err(error) => {
+                                *last_error.lock().await = Some(error.to_string());
+                            }
+                        }
+                        if let Some(epoch) = new_epoch {
+                            {
+                                let mut writer = writer.lock().await;
+                                match writer.append(
+                                    EventPayload::Membership(epoch.clone()),
+                                    observed,
+                                    observed,
+                                    None,
+                                    1,
+                                ) {
+                                    Ok(_) => event_count.fetch_add(1, Ordering::SeqCst),
+                                    Err(error) => {
+                                        *last_error.lock().await = Some(error.to_string());
+                                        0
+                                    }
+                                };
+                            }
+                            for market in &epoch.markets {
+                                for leg in &market.outcomes {
+                                    new_tokens.push(leg.token_id.clone());
+                                }
+                            }
+                        }
+                        // A complete catalog page that no longer contains a
+                        // previously active condition is lifecycle evidence,
+                        // not permission to delete the append-only membership.
+                        // Resolution polling then replaces the coarse absence
+                        // signal with Gamma's exact closedTime + settlement when
+                        // that public evidence becomes available.
+                        let mut absent_markets = Vec::new();
+                        let mut reopened_markets = Vec::new();
+                        let mut metadata_changes = Vec::new();
+                        {
+                            let mut latest = latest_markets.write().await;
+                            let current_conditions: BTreeSet<String> = page
+                                .markets
+                                .iter()
+                                .map(|market| market.condition_id.clone())
+                                .collect();
+                            let absent = latest
+                                .keys()
+                                .filter(|condition| !current_conditions.contains(*condition))
+                                .cloned()
+                                .collect::<Vec<_>>();
+                            for condition in absent {
+                                if let Some(market) = latest.get_mut(&condition) {
+                                    market.active = false;
+                                    absent_markets.push((condition, market.clone()));
+                                }
+                            }
+                            for market in &page.markets {
+                                if inactive_conditions.remove(&market.condition_id) {
+                                    reopened_markets.push(market.clone());
+                                }
+                                let changed = latest
+                                    .get(&market.condition_id)
+                                    .is_some_and(|previous| {
+                                        previous.tick_size != market.tick_size
+                                            || previous.min_order_size != market.min_order_size
+                                            || previous.fee_schedule != market.fee_schedule
+                                            || previous.active != market.active
+                                            || previous.closed != market.closed
+                                            || previous.accepting_orders != market.accepting_orders
+                                    });
+                                if changed {
+                                    metadata_changes.push(market.clone());
+                                }
+                                latest.insert(market.condition_id.clone(), market.clone());
+                            }
+                        }
+                        {
+                            let mut pending = pending_resolutions.lock().await;
+                            for (condition, market) in &absent_markets {
+                                pending.insert(condition.clone(), market.clone());
+                            }
+                            for market in &reopened_markets {
+                                pending.remove(&market.condition_id);
+                            }
+                        }
+                        for (condition, _) in &absent_markets {
+                            if inactive_conditions.insert(condition.clone()) {
+                                let mut writer = writer.lock().await;
+                                let _ = writer.append(
+                                    EventPayload::Lifecycle(LifecycleEvent {
+                                        condition_id: condition.clone(),
+                                        state: LifecycleState::Inactive,
+                                        exchange_ts_ms: observed,
+                                        source: "gamma_catalog_absence".to_string(),
+                                    }),
+                                    observed,
+                                    observed,
+                                    None,
+                                    1,
+                                );
+                            }
+                        }
+                        for market in &reopened_markets {
+                            let mut writer = writer.lock().await;
+                            let _ = writer.append(
+                                EventPayload::Lifecycle(LifecycleEvent {
+                                    condition_id: market.condition_id.clone(),
+                                    state: LifecycleState::Active,
+                                    exchange_ts_ms: observed,
+                                    source: "gamma_catalog_reappeared".to_string(),
+                                }),
+                                observed,
+                                observed,
+                                None,
+                                1,
+                            );
+                        }
+                        for market in &metadata_changes {
+                            let mut writer = writer.lock().await;
+                            let _ = writer.append(
+                                EventPayload::MarketMetadata(market.clone()),
+                                observed,
+                                observed,
+                                None,
+                                1,
+                            );
+                        }
+                        if !new_tokens.is_empty() {
+                            active_tokens.write().await.extend(new_tokens.clone());
+                            spawn_shard_tasks(
+                                &profile,
+                                &shard_runtime,
+                                &new_tokens,
+                                &mut next_shard_id,
+                                &mut tasks,
+                            )
+                            .await;
+                        }
+                    }
+                    Err(error) => {
+                        *last_error.lock().await = Some(error.to_string());
+                    }
+                }
+            }
+            _ = status_interval.tick() => {
+                let now = now_ms();
+                let registered = active_tokens.read().await.len();
+                let ready = ready_tokens.read().await.len();
+                {
+                    let mut writer = writer.lock().await;
+                    let _ = writer.append(
+                        EventPayload::Heartbeat(Heartbeat {
+                            received_at_ms: now,
+                            registered_tokens: registered,
+                            ready_tokens: ready,
+                        }),
+                        now,
+                        now,
+                        None,
+                        0,
+                    );
+                }
+                event_count.fetch_add(1, Ordering::SeqCst);
+                write_status(
+                    &status_path,
+                    &session_id,
+                    event_count.load(Ordering::SeqCst),
+                    registered,
+                    ready,
+                    "running",
+                    last_error.lock().await.clone(),
+                )?;
+            }
+        }
+        if options
+            .max_events
+            .is_some_and(|max| event_count.load(Ordering::SeqCst) >= max)
+        {
+            final_reason = "max_events".to_string();
+            stop.store(true, Ordering::SeqCst);
+        }
+        if stop.load(Ordering::SeqCst) {
+            break;
+        }
+    }
+
+    stop.store(true, Ordering::SeqCst);
+    for task in tasks {
+        task.abort();
+        let _ = task.await;
+    }
+    let drain_grace = Duration::from_secs(35);
+    if tokio::time::timeout(drain_grace, &mut trade_task)
+        .await
+        .is_err()
+    {
+        trade_task.abort();
+        let _ = trade_task.await;
+    }
+    if tokio::time::timeout(drain_grace, &mut resolution_task)
+        .await
+        .is_err()
+    {
+        resolution_task.abort();
+        let _ = resolution_task.await;
+    }
+    let ended_at_ms = now_ms();
+    let registered_count = active_tokens.read().await.len();
+    let ready_count_at_end = ready_tokens.read().await.len();
+    {
+        let mut writer = writer.lock().await;
+        let _ = writer.append(
+            EventPayload::Heartbeat(Heartbeat {
+                received_at_ms: ended_at_ms,
+                registered_tokens: registered_count,
+                ready_tokens: ready_count_at_end,
+            }),
+            ended_at_ms,
+            ended_at_ms,
+            None,
+            0,
+        );
+        writer.sync()?;
+    }
+    let records = crate::journal::read_journal(&journal_path)?;
+    let ready_count = ready_tokens.read().await.len();
+    let storage = crate::coverage::measure_storage(
+        std::slice::from_ref(&journal_path),
+        records.len() as u64,
+        (ended_at_ms - started_at_ms).max(0) as u64,
+    )
+    .ok();
+    let status = if ready_count == 0 {
+        "degraded"
+    } else {
+        "stopped"
+    };
+    let report = CollectorReport {
+        schema: "polyweather.collector_report.v1".to_string(),
+        session_id: session_id.clone(),
+        profile: profile.name.clone(),
+        journal_path: journal_path.to_string_lossy().to_string(),
+        manifest_path: manifest_path.to_string_lossy().to_string(),
+        started_at_ms,
+        ended_at_ms,
+        records: records.len() as u64,
+        membership_epochs: membership.epochs().len(),
+        registered_tokens: active_tokens.read().await.len(),
+        ready_tokens: ready_count,
+        status: status.to_string(),
+        stop_reason: final_reason.clone(),
+        last_error: last_error.lock().await.clone(),
+        pnl_status: crate::PNL_STATUS.to_string(),
+        production: crate::PRODUCTION_STATUS.to_string(),
+    };
+    let manifest = serde_json::json!({
+        "schema": "polyweather.collector_manifest.v1",
+        "session_id": session_id,
+        "profile": profile.name,
+        "started_at_ms": started_at_ms,
+        "ended_at_ms": ended_at_ms,
+        "journal_path": journal_path,
+        "records": records.len(),
+        "membership_epochs": membership.epochs().len(),
+        "registered_tokens": report.registered_tokens,
+        "ready_tokens": ready_count,
+        "status": report.status,
+        "stop_reason": report.stop_reason,
+        "last_error": report.last_error,
+        "storage": storage,
+        "readiness_boundary": {
+            "public_l2_only": true,
+            "private_lifecycle": crate::PRIVATE_LIFECYCLE_STATUS,
+            "pnl": crate::PNL_STATUS,
+            "production": crate::PRODUCTION_STATUS
+        }
+    });
+    write_json_atomic(&manifest_path, &manifest)?;
+    write_status(
+        &status_path,
+        &session_id,
+        report.records,
+        report.registered_tokens,
+        report.ready_tokens,
+        report.status.as_str(),
+        report.last_error.clone(),
+    )?;
+    Ok(report)
+}
+
+async fn spawn_shard_tasks(
+    profile: &crate::catalog::ProfileSpec,
+    runtime: &ShardRuntime,
+    tokens: &[String],
+    next_shard_id: &mut u32,
+    tasks: &mut Vec<JoinHandle<()>>,
+) {
+    for chunk in tokens.chunks(profile.shard_size.max(1)) {
+        let shard_id = *next_shard_id;
+        *next_shard_id = next_shard_id.saturating_add(1);
+        let shard_tokens = chunk.to_vec();
+        let runtime = runtime.clone();
+        tasks.push(tokio::spawn(async move {
+            shard_loop(shard_id, shard_tokens, runtime).await;
+        }));
+    }
+}
+
+async fn shard_loop(shard_id: u32, tokens: Vec<String>, runtime: ShardRuntime) {
+    let ShardRuntime {
+        ws_url,
+        proxy,
+        ready_timeout,
+        connect_gate,
+        client,
+        writer,
+        stop,
+        event_count,
+        ready_tokens,
+        last_error,
+    } = runtime;
+    let mut generation = 0u64;
+    let mut backoff = Duration::from_secs(1);
+    let mut had_connection = false;
+    while !stop.load(Ordering::SeqCst) {
+        generation += 1;
+        tracing::info!(
+            shard = shard_id,
+            generation,
+            assets = tokens.len(),
+            "connecting public market websocket"
+        );
+        let connection = {
+            let _permit = connect_gate.acquire().await;
+            tokio::time::timeout(
+                ready_timeout,
+                connect_market_socket(&ws_url, proxy.as_deref()),
+            )
+            .await
+            .map_err(|_| format!("websocket connect timed out after {ready_timeout:?}"))
+            .and_then(|result| result)
+        };
+        let mut socket = match connection {
+            Ok(value) => value,
+            Err(error) => {
+                *last_error.lock().await = Some(format!("shard {shard_id} connect: {error}"));
+                append_reconnect(
+                    &writer,
+                    shard_id,
+                    generation,
+                    "connect_failed",
+                    &event_count,
+                )
+                .await;
+                tokio::time::sleep(backoff).await;
+                backoff = (backoff * 2).min(Duration::from_secs(30));
+                continue;
+            }
+        };
+        backoff = Duration::from_secs(1);
+        if had_connection {
+            append_reconnect(&writer, shard_id, generation, "reconnect", &event_count).await;
+        }
+        had_connection = true;
+        let subscription = serde_json::json!({
+            "type": "market",
+            "assets_ids": tokens,
+            "initial_dump": true,
+            "level": 2,
+            "custom_feature_enabled": false
+        });
+        tracing::info!(shard = shard_id, generation, "sending market subscription");
+        if let Err(error) = socket
+            .send(Message::Text(subscription.to_string().into()))
+            .await
+        {
+            *last_error.lock().await = Some(format!("shard {shard_id} subscribe: {error}"));
+            continue;
+        }
+        let mut heartbeat = tokio::time::interval(Duration::from_secs(10));
+        loop {
+            if stop.load(Ordering::SeqCst) {
+                break;
+            }
+            tokio::select! {
+                _ = heartbeat.tick() => {
+                    if let Err(error) = socket.send(Message::Text("PING".into())).await {
+                        *last_error.lock().await = Some(format!("shard {shard_id} ping: {error}"));
+                        break;
+                    }
+                }
+                message = socket.next() => {
+                    let Some(message) = message else { break; };
+                    match message {
+                        Ok(Message::Text(text)) => {
+                            let received = now_ms();
+                            match parse_market_frame(text.as_str(), received) {
+                                Ok(events) => {
+                                    for event in events {
+                                        let exchange = event.exchange_ts_ms;
+                                        if let EventPayload::BookSnapshot(snapshot) = &event.payload {
+                                            ready_tokens.write().await.insert(snapshot.token_id.clone());
+                                        }
+                                        let mut writer = writer.lock().await;
+                                        match writer.append(event.payload, received, exchange, Some(shard_id), generation) {
+                                            Ok(_) => { event_count.fetch_add(1, Ordering::SeqCst); }
+                                            Err(error) => {
+                                                *last_error.lock().await = Some(format!("shard {shard_id} append: {error}"));
+                                                stop.store(true, Ordering::SeqCst);
+                                                break;
+                                            }
+                                        }
+                                    }
+                                }
+                                Err(error) => {
+                                    *last_error.lock().await = Some(format!("shard {shard_id} parse: {error}"));
+                                }
+                            }
+                        }
+                        Ok(Message::Binary(bytes)) => {
+                            let received = now_ms();
+                            let text = String::from_utf8_lossy(&bytes);
+                            match parse_market_frame(&text, received) {
+                                Ok(events) => {
+                                    for event in events {
+                                        let exchange = event.exchange_ts_ms;
+                                        if let EventPayload::BookSnapshot(snapshot) = &event.payload {
+                                            ready_tokens.write().await.insert(snapshot.token_id.clone());
+                                        }
+                                        let mut writer = writer.lock().await;
+                                        let _ = writer.append(event.payload, received, exchange, Some(shard_id), generation);
+                                    }
+                                }
+                                Err(error) => {
+                                    *last_error.lock().await = Some(format!("shard {shard_id} parse: {error}"));
+                                }
+                            }
+                        }
+                        Ok(Message::Ping(payload)) => { let _ = socket.send(Message::Pong(payload)).await; }
+                        Ok(Message::Pong(_)) | Ok(Message::Frame(_)) => {}
+                        Ok(Message::Close(_)) => break,
+                        Err(error) => {
+                            *last_error.lock().await = Some(format!("shard {shard_id} socket: {error}"));
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+        if stop.load(Ordering::SeqCst) {
+            break;
+        }
+        append_gaps(
+            &writer,
+            shard_id,
+            generation,
+            &tokens,
+            "disconnected",
+            &event_count,
+            &ready_tokens,
+        )
+        .await;
+        repair_tokens(
+            &ShardRuntime {
+                ws_url: ws_url.clone(),
+                proxy: proxy.clone(),
+                ready_timeout,
+                connect_gate: Arc::clone(&connect_gate),
+                client: client.clone(),
+                writer: Arc::clone(&writer),
+                stop: Arc::clone(&stop),
+                event_count: Arc::clone(&event_count),
+                ready_tokens: Arc::clone(&ready_tokens),
+                last_error: Arc::clone(&last_error),
+            },
+            shard_id,
+            generation,
+            &tokens,
+        )
+        .await;
+        tokio::time::sleep(Duration::from_secs(2)).await;
+    }
+}
+
+enum MarketSocket {
+    Direct(WebSocketStream<MaybeTlsStream<TcpStream>>),
+    Proxy(WebSocketStream<tokio_rustls::client::TlsStream<Socks5Stream<TcpStream>>>),
+}
+
+impl MarketSocket {
+    async fn send(&mut self, message: Message) -> Result<(), String> {
+        match self {
+            Self::Direct(socket) => socket
+                .send(message)
+                .await
+                .map_err(|error| error.to_string()),
+            Self::Proxy(socket) => socket
+                .send(message)
+                .await
+                .map_err(|error| error.to_string()),
+        }
+    }
+
+    async fn next(&mut self) -> Option<Result<Message, String>> {
+        match self {
+            Self::Direct(socket) => socket
+                .next()
+                .await
+                .map(|item| item.map_err(|error| error.to_string())),
+            Self::Proxy(socket) => socket
+                .next()
+                .await
+                .map(|item| item.map_err(|error| error.to_string())),
+        }
+    }
+}
+
+async fn connect_market_socket(url: &str, proxy: Option<&str>) -> Result<MarketSocket, String> {
+    if let Some(proxy) = proxy {
+        let proxy_url = Url::parse(proxy).map_err(|error| error.to_string())?;
+        let proxy_host = proxy_url
+            .host_str()
+            .ok_or_else(|| "proxy URL lacks host".to_string())?
+            .to_string();
+        let proxy_port = proxy_url.port().unwrap_or(1080);
+        let target = Url::parse(url).map_err(|error| error.to_string())?;
+        let target_host = target
+            .host_str()
+            .ok_or_else(|| "websocket URL lacks host".to_string())?
+            .to_string();
+        let target_port = target.port_or_known_default().unwrap_or(443);
+        let socks = Socks5Stream::connect(
+            (proxy_host.as_str(), proxy_port),
+            (target_host.as_str(), target_port),
+        )
+        .await
+        .map_err(|error| format!("SOCKS5 connect: {error}"))?;
+        let mut roots = RootCertStore::empty();
+        roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
+        let config = ClientConfig::builder()
+            .with_root_certificates(roots)
+            .with_no_client_auth();
+        let connector = TlsConnector::from(Arc::new(config));
+        let server_name = ServerName::try_from(target_host)
+            .map_err(|error| format!("invalid TLS server name: {error}"))?;
+        let tls = connector
+            .connect(server_name, socks)
+            .await
+            .map_err(|error| format!("TLS connect: {error}"))?;
+        let (socket, _) = tokio_tungstenite::client_async(url, tls)
+            .await
+            .map_err(|error| format!("websocket handshake: {error}"))?;
+        return Ok(MarketSocket::Proxy(socket));
+    }
+    let (socket, _) = tokio_tungstenite::connect_async(url)
+        .await
+        .map_err(|error| error.to_string())?;
+    Ok(MarketSocket::Direct(socket))
+}
+
+async fn append_reconnect(
+    writer: &Arc<Mutex<JournalWriter>>,
+    shard_id: u32,
+    generation: u64,
+    reason: &str,
+    event_count: &Arc<AtomicU64>,
+) {
+    let now = now_ms();
+    let mut writer = writer.lock().await;
+    let _ = writer.append(
+        EventPayload::Reconnect(Reconnect {
+            shard: shard_id,
+            generation,
+            reason: reason.to_string(),
+            received_at_ms: now,
+        }),
+        now,
+        now,
+        Some(shard_id),
+        generation,
+    );
+    event_count.fetch_add(1, Ordering::SeqCst);
+}
+
+async fn append_gaps(
+    writer: &Arc<Mutex<JournalWriter>>,
+    shard_id: u32,
+    generation: u64,
+    tokens: &[String],
+    reason: &str,
+    event_count: &Arc<AtomicU64>,
+    ready_tokens: &Arc<RwLock<BTreeSet<String>>>,
+) {
+    let now = now_ms();
+    let mut writer = writer.lock().await;
+    for token in tokens {
+        let _ = writer.append(
+            EventPayload::Gap(Gap {
+                token_id: token.clone(),
+                shard: shard_id,
+                generation,
+                reason: reason.to_string(),
+                exchange_ts_ms: now,
+            }),
+            now,
+            now,
+            Some(shard_id),
+            generation,
+        );
+    }
+    drop(writer);
+    ready_tokens
+        .write()
+        .await
+        .retain(|token| !tokens.contains(token));
+    event_count.fetch_add(tokens.len() as u64, Ordering::SeqCst);
+}
+
+async fn repair_tokens(runtime: &ShardRuntime, shard_id: u32, generation: u64, tokens: &[String]) {
+    let ShardRuntime {
+        client,
+        writer,
+        event_count,
+        ready_tokens,
+        last_error,
+        ..
+    } = runtime;
+    let now = now_ms();
+    match client.fetch_books(tokens).await {
+        Ok(books) => {
+            let mut writer = writer.lock().await;
+            let _ = writer.append(
+                EventPayload::RestRepair(RestRepair {
+                    shard: shard_id,
+                    token_ids: tokens.to_vec(),
+                    received_at_ms: now,
+                    ok: true,
+                    error: None,
+                }),
+                now,
+                now,
+                Some(shard_id),
+                generation,
+            );
+            for book in books {
+                let _ = writer.append(
+                    EventPayload::BookSnapshot(book.clone()),
+                    now,
+                    book.exchange_ts_ms,
+                    Some(shard_id),
+                    generation,
+                );
+                ready_tokens.write().await.insert(book.token_id);
+            }
+            event_count.fetch_add(1, Ordering::SeqCst);
+        }
+        Err(error) => {
+            *last_error.lock().await = Some(format!("shard {shard_id} REST repair: {error}"));
+            let mut writer = writer.lock().await;
+            let _ = writer.append(
+                EventPayload::RestRepair(RestRepair {
+                    shard: shard_id,
+                    token_ids: tokens.to_vec(),
+                    received_at_ms: now,
+                    ok: false,
+                    error: Some(error.to_string()),
+                }),
+                now,
+                now,
+                Some(shard_id),
+                generation,
+            );
+        }
+    }
+}
+
+async fn resolution_loop(
+    client: PublicClient,
+    writer: Arc<Mutex<JournalWriter>>,
+    pending_resolutions: Arc<Mutex<BTreeMap<String, MarketMetadata>>>,
+    stop: Arc<AtomicBool>,
+    event_count: Arc<AtomicU64>,
+    last_error: Arc<Mutex<Option<String>>>,
+    interval: Duration,
+) {
+    let mut lifecycle_emitted = BTreeSet::new();
+    while !stop.load(Ordering::SeqCst) {
+        let batch = {
+            let pending = pending_resolutions.lock().await;
+            pending
+                .iter()
+                .take(20)
+                .map(|(condition_id, market)| (condition_id.clone(), market.clone()))
+                .collect::<Vec<_>>()
+        };
+        if batch.is_empty() {
+            tokio::time::sleep(interval.min(Duration::from_secs(5))).await;
+            continue;
+        }
+        let condition_ids = batch
+            .iter()
+            .map(|(condition_id, _)| condition_id.clone())
+            .collect::<Vec<_>>();
+        match client.fetch_gamma_resolutions(&condition_ids).await {
+            Ok(page) => {
+                if page.invalid_rows > 0 {
+                    *last_error.lock().await = Some(format!(
+                        "resolution poll: {} malformed Gamma rows",
+                        page.invalid_rows
+                    ));
+                }
+                let by_condition = page
+                    .rows
+                    .iter()
+                    .map(|row| (row.condition_id.as_str(), row))
+                    .collect::<BTreeMap<&str, &GammaMarketResolution>>();
+                for (condition_id, market) in &batch {
+                    let Some(resolution) = by_condition.get(condition_id.as_str()).copied() else {
+                        continue;
+                    };
+                    if !resolution_matches_market(resolution, market) {
+                        *last_error.lock().await = Some(format!(
+                            "resolution poll: outcome tokens changed for {condition_id}"
+                        ));
+                        continue;
+                    }
+                    let observed = now_ms();
+                    if resolution.closed && resolution.closed_time_ms.is_some() {
+                        if lifecycle_emitted.insert(condition_id.clone()) {
+                            let exchange_ts_ms = resolution.closed_time_ms.unwrap_or(observed);
+                            let result = writer.lock().await.append(
+                                EventPayload::Lifecycle(LifecycleEvent {
+                                    condition_id: condition_id.clone(),
+                                    state: LifecycleState::Closed,
+                                    exchange_ts_ms,
+                                    source: "gamma_closedTime".to_string(),
+                                }),
+                                observed,
+                                exchange_ts_ms,
+                                None,
+                                1,
+                            );
+                            match result {
+                                Ok(_) => {
+                                    event_count.fetch_add(1, Ordering::SeqCst);
+                                }
+                                Err(error) => {
+                                    *last_error.lock().await =
+                                        Some(format!("resolution lifecycle append: {error}"));
+                                    continue;
+                                }
+                            }
+                        }
+                        if resolution.exact_settlement {
+                            let Some(winning_token_id) = resolution.winning_token_id.clone() else {
+                                continue;
+                            };
+                            let exchange_ts_ms = resolution.closed_time_ms.unwrap_or(observed);
+                            let result = writer.lock().await.append(
+                                EventPayload::Settlement(SettlementEvent {
+                                    condition_id: condition_id.clone(),
+                                    winning_token_id,
+                                    resolved_at_ms: exchange_ts_ms,
+                                    source: "gamma_closedTime_uma_resolved".to_string(),
+                                }),
+                                observed,
+                                exchange_ts_ms,
+                                None,
+                                1,
+                            );
+                            match result {
+                                Ok(_) => {
+                                    event_count.fetch_add(1, Ordering::SeqCst);
+                                    pending_resolutions.lock().await.remove(condition_id);
+                                }
+                                Err(error) => {
+                                    *last_error.lock().await =
+                                        Some(format!("settlement append: {error}"));
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            Err(error) => {
+                *last_error.lock().await = Some(format!("resolution poll: {error}"));
+            }
+        }
+        tokio::time::sleep(interval).await;
+    }
+}
+
+fn resolution_matches_market(resolution: &GammaMarketResolution, market: &MarketMetadata) -> bool {
+    let expected = market
+        .outcomes
+        .iter()
+        .map(|leg| leg.token_id.as_str())
+        .collect::<BTreeSet<_>>();
+    let observed = resolution
+        .outcomes
+        .iter()
+        .map(|outcome| outcome.token_id.as_str())
+        .collect::<BTreeSet<_>>();
+    if expected != observed || expected.len() != resolution.outcomes.len() {
+        return false;
+    }
+    resolution
+        .winning_token_id
+        .as_deref()
+        .is_none_or(|token_id| expected.contains(token_id))
+}
+
+struct RequestPacer {
+    next: Mutex<tokio::time::Instant>,
+    interval: Duration,
+}
+
+impl RequestPacer {
+    fn new(interval: Duration) -> Self {
+        Self {
+            next: Mutex::new(tokio::time::Instant::now()),
+            interval,
+        }
+    }
+
+    async fn wait(&self) {
+        let mut next = self.next.lock().await;
+        let now = tokio::time::Instant::now();
+        let slot = (*next).max(now);
+        *next = slot + self.interval;
+        drop(next);
+        tokio::time::sleep_until(slot).await;
+    }
+}
+
+#[derive(Clone, Copy)]
+struct TradeSweepOptions {
+    pause: Duration,
+    workers: usize,
+    page_limit: u32,
+    max_pages: usize,
+    overlap: Duration,
+    requests_per_second: u64,
+}
+
+struct TradeSweepResult {
+    condition_id: String,
+    trades: Vec<PublicTrade>,
+    invalid_rows: usize,
+    pages: usize,
+    max_exchange_ts_ms: Option<TimestampMs>,
+}
+
+async fn trade_loop(
+    client: PublicClient,
+    writer: Arc<Mutex<JournalWriter>>,
+    latest_markets: Arc<RwLock<BTreeMap<String, MarketMetadata>>>,
+    stop: Arc<AtomicBool>,
+    event_count: Arc<AtomicU64>,
+    last_error: Arc<Mutex<Option<String>>>,
+    options: TradeSweepOptions,
+) {
+    let session_start_ms = now_ms();
+    let overlap_ms = options.overlap.as_millis().min(i64::MAX as u128) as i64;
+    let interval_ms = (1_000u64 / options.requests_per_second.max(1)).max(1);
+    let pacer = Arc::new(RequestPacer::new(Duration::from_millis(interval_ms)));
+    let workers = options.workers.max(1);
+    let max_pages = options.max_pages.max(1);
+    let mut seen: HashSet<String> = HashSet::new();
+    let mut seen_order: VecDeque<(TimestampMs, String)> = VecDeque::new();
+    let mut last_seen: BTreeMap<String, TimestampMs> = BTreeMap::new();
+
+    while !stop.load(Ordering::SeqCst) {
+        let markets = {
+            let latest = latest_markets.read().await;
+            latest
+                .values()
+                .filter(|market| market.active && !market.closed)
+                .map(|market| {
+                    (
+                        market.condition_id.clone(),
+                        market
+                            .outcomes
+                            .iter()
+                            .map(|leg| leg.token_id.clone())
+                            .collect::<BTreeSet<_>>(),
+                    )
+                })
+                .collect::<Vec<_>>()
+        };
+        if markets.is_empty() {
+            tokio::time::sleep(options.pause).await;
+            continue;
+        }
+
+        let jobs = markets
+            .into_iter()
+            .map(|(condition_id, tokens)| {
+                let since_ms = last_seen
+                    .get(&condition_id)
+                    .copied()
+                    .unwrap_or(session_start_ms)
+                    .saturating_sub(overlap_ms);
+                (condition_id, tokens, since_ms)
+            })
+            .collect::<Vec<_>>();
+        let pass_started_at_ms = now_ms();
+        let mut pass_succeeded = 0usize;
+        let mut pass_failed = 0usize;
+        let mut pass_pages = 0u64;
+        let mut pass_trades_written = 0u64;
+        let mut pass_invalid_rows = 0u64;
+        let chunk_size = (workers * 4).max(1);
+        for chunk in jobs.chunks(chunk_size) {
+            if stop.load(Ordering::SeqCst) {
+                break;
+            }
+            let tile = chunk.to_vec();
+            let futures = tile.into_iter().map(|(condition_id, tokens, since_ms)| {
+                let client = client.clone();
+                let pacer = Arc::clone(&pacer);
+                let stop = Arc::clone(&stop);
+                async move {
+                    sweep_condition_trades(
+                        client,
+                        pacer,
+                        stop,
+                        condition_id,
+                        tokens,
+                        since_ms,
+                        options.page_limit,
+                        max_pages,
+                    )
+                    .await
+                }
+            });
+            let results = futures_util::stream::iter(futures)
+                .buffer_unordered(workers)
+                .collect::<Vec<_>>()
+                .await;
+            for result in results {
+                let result = match result {
+                    Ok(result) => result,
+                    Err(error) => {
+                        pass_failed += 1;
+                        *last_error.lock().await = Some(format!("trade sweep: {error}"));
+                        continue;
+                    }
+                };
+                pass_succeeded += 1;
+                pass_pages += result.pages as u64;
+                pass_invalid_rows += result.invalid_rows as u64;
+                if result.invalid_rows > 0 {
+                    *last_error.lock().await = Some(format!(
+                        "trade sweep {}: {} malformed rows",
+                        result.condition_id, result.invalid_rows
+                    ));
+                }
+                for trade in result.trades {
+                    let key = trade_identity_key(&trade);
+                    if !seen.insert(key.clone()) {
+                        continue;
+                    }
+                    seen_order.push_back((trade.exchange_ts_ms, key));
+                    let exchange_ts_ms = trade.exchange_ts_ms;
+                    let result = writer.lock().await.append(
+                        EventPayload::PublicTrade(trade),
+                        now_ms(),
+                        exchange_ts_ms,
+                        None,
+                        0,
+                    );
+                    if let Err(error) = result {
+                        *last_error.lock().await = Some(format!("trade journal append: {error}"));
+                        stop.store(true, Ordering::SeqCst);
+                        break;
+                    }
+                    event_count.fetch_add(1, Ordering::SeqCst);
+                    pass_trades_written += 1;
+                }
+                if let Some(max_exchange_ts_ms) = result.max_exchange_ts_ms {
+                    last_seen
+                        .entry(result.condition_id)
+                        .and_modify(|current| *current = (*current).max(max_exchange_ts_ms))
+                        .or_insert(max_exchange_ts_ms);
+                }
+            }
+        }
+
+        let pass_ended_at_ms = now_ms();
+        let sweep_event = TradeSweepEvent {
+            started_at_ms: pass_started_at_ms,
+            ended_at_ms: pass_ended_at_ms,
+            conditions: jobs.len(),
+            succeeded: pass_succeeded,
+            failed: pass_failed,
+            pages: pass_pages,
+            trades_written: pass_trades_written,
+            invalid_rows: pass_invalid_rows,
+            complete: !stop.load(Ordering::SeqCst) && pass_failed == 0 && pass_invalid_rows == 0,
+        };
+        let append_result = writer.lock().await.append(
+            EventPayload::TradeSweep(sweep_event),
+            pass_ended_at_ms,
+            pass_ended_at_ms,
+            None,
+            0,
+        );
+        if let Err(error) = append_result {
+            *last_error.lock().await = Some(format!("trade sweep journal append: {error}"));
+            stop.store(true, Ordering::SeqCst);
+        } else {
+            event_count.fetch_add(1, Ordering::SeqCst);
+        }
+        let cutoff = now_ms() - 24 * 60 * 60 * 1_000;
+        while seen_order
+            .front()
+            .is_some_and(|(timestamp, _)| *timestamp < cutoff)
+        {
+            if let Some((_, old_key)) = seen_order.pop_front() {
+                seen.remove(&old_key);
+            }
+        }
+        while seen_order.len() > 1_000_000 {
+            if let Some((_, old_key)) = seen_order.pop_front() {
+                seen.remove(&old_key);
+            }
+        }
+        if !stop.load(Ordering::SeqCst) {
+            tokio::time::sleep(options.pause).await;
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn sweep_condition_trades(
+    client: PublicClient,
+    pacer: Arc<RequestPacer>,
+    stop: Arc<AtomicBool>,
+    condition_id: String,
+    tokens: BTreeSet<String>,
+    since_ms: TimestampMs,
+    page_limit: u32,
+    max_pages: usize,
+) -> Result<TradeSweepResult, String> {
+    let mut cursor: Option<String> = None;
+    let mut trades = Vec::new();
+    let mut invalid_rows = 0usize;
+    let mut pages = 0usize;
+    let mut max_exchange_ts_ms = None;
+    for _page in 0..max_pages.max(1) {
+        if stop.load(Ordering::SeqCst) {
+            break;
+        }
+        pacer.wait().await;
+        let page = client
+            .fetch_trade_page(&condition_id, cursor.as_deref(), page_limit)
+            .await
+            .map_err(|error| format!("{condition_id}: {error}"))?;
+        pages += 1;
+        invalid_rows += page.invalid_rows;
+        let mut oldest_ts = None;
+        for trade in page.rows {
+            if !tokens.contains(&trade.token_id) {
+                continue;
+            }
+            oldest_ts = Some(
+                oldest_ts.map_or(trade.exchange_ts_ms, |current: TimestampMs| {
+                    current.min(trade.exchange_ts_ms)
+                }),
+            );
+            max_exchange_ts_ms = Some(
+                max_exchange_ts_ms.map_or(trade.exchange_ts_ms, |current: TimestampMs| {
+                    current.max(trade.exchange_ts_ms)
+                }),
+            );
+            if trade.exchange_ts_ms >= since_ms {
+                trades.push(trade);
+            }
+        }
+        if !page.has_more || oldest_ts.is_some_and(|oldest| oldest < since_ms) {
+            break;
+        }
+        cursor = page.next_cursor;
+        if cursor.is_none() {
+            break;
+        }
+    }
+    Ok(TradeSweepResult {
+        condition_id,
+        trades,
+        invalid_rows,
+        pages,
+        max_exchange_ts_ms,
+    })
+}
+
+fn trade_identity_key(trade: &PublicTrade) -> String {
+    format!(
+        "{}|{}|{}|{}|{:?}|{}",
+        trade.token_id,
+        trade.exchange_ts_ms,
+        trade.price.normalize(),
+        trade.size.normalize(),
+        trade.side,
+        trade.trade_id.as_deref().unwrap_or("")
+    )
+}
+
+async fn enrich_missing_catalog_metadata(client: &PublicClient, markets: &mut [MarketMetadata]) {
+    for market in markets {
+        if market.tick_size.is_some() && market.min_order_size.is_some() {
+            continue;
+        }
+        match client
+            .fetch_clob_market_metadata(&market.condition_id)
+            .await
+        {
+            Ok(metadata) => {
+                if market.tick_size.is_none() {
+                    market.tick_size = metadata.minimum_tick_size;
+                }
+                if market.min_order_size.is_none() {
+                    market.min_order_size = metadata.minimum_order_size;
+                }
+            }
+            Err(error) => {
+                tracing::warn!(
+                    condition = %market.condition_id,
+                    error = %error,
+                    "could not enrich missing tick/min-size metadata"
+                );
+            }
+        }
+    }
+}
+
+fn all_tokens(markets: &[crate::model::MarketMetadata]) -> Vec<String> {
+    let mut tokens = BTreeSet::new();
+    for market in markets {
+        for leg in &market.outcomes {
+            tokens.insert(leg.token_id.clone());
+        }
+    }
+    tokens.into_iter().collect()
+}
+
+fn now_ms() -> TimestampMs {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|duration| duration.as_millis() as TimestampMs)
+        .unwrap_or(0)
+}
+
+fn write_status(
+    path: &Path,
+    session_id: &str,
+    events: u64,
+    registered_tokens: usize,
+    ready_tokens: usize,
+    status: &str,
+    last_error: Option<String>,
+) -> Result<(), CollectorError> {
+    let value = serde_json::json!({
+        "schema": "polyweather.collector_status.v1",
+        "session_id": session_id,
+        "updated_at_ms": now_ms(),
+        "events": events,
+        "registered_tokens": registered_tokens,
+        "ready_tokens": ready_tokens,
+        "status": status,
+        "last_error": last_error,
+        "pnl_status": crate::PNL_STATUS,
+        "production": crate::PRODUCTION_STATUS
+    });
+    write_json_atomic(path, &value)
+}
+
+fn write_json_atomic(path: &Path, value: &serde_json::Value) -> Result<(), CollectorError> {
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent).map_err(|error| CollectorError::Io(error.to_string()))?;
+    }
+    let tmp = path.with_extension(format!("tmp-{}", std::process::id()));
+    let bytes =
+        serde_json::to_vec_pretty(value).map_err(|error| CollectorError::Io(error.to_string()))?;
+    std::fs::write(&tmp, bytes).map_err(|error| CollectorError::Io(error.to_string()))?;
+    std::fs::rename(&tmp, path).map_err(|error| CollectorError::Io(error.to_string()))?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{resolution_matches_market, ConnectGate};
+    use crate::model::{MarketMetadata, OutcomeLeg};
+    use crate::public_api::{GammaMarketResolution, GammaResolutionOutcome};
+    use rust_decimal::Decimal;
+    use std::sync::atomic::{AtomicUsize, Ordering as AtomicOrdering};
+    use std::sync::Arc;
+    use std::time::Duration;
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn connection_gate_bounds_concurrent_connect_starts() {
+        let gate = Arc::new(ConnectGate::new(2, Duration::from_millis(5)));
+        let active = Arc::new(AtomicUsize::new(0));
+        let observed_max = Arc::new(AtomicUsize::new(0));
+        let mut tasks = Vec::new();
+        for _ in 0..8 {
+            let gate = Arc::clone(&gate);
+            let active = Arc::clone(&active);
+            let observed_max = Arc::clone(&observed_max);
+            tasks.push(tokio::spawn(async move {
+                let _permit = gate.acquire().await;
+                let current = active.fetch_add(1, AtomicOrdering::SeqCst) + 1;
+                observed_max.fetch_max(current, AtomicOrdering::SeqCst);
+                tokio::time::sleep(Duration::from_millis(20)).await;
+                active.fetch_sub(1, AtomicOrdering::SeqCst);
+            }));
+        }
+        for task in tasks {
+            task.await.expect("task");
+        }
+        assert!(observed_max.load(AtomicOrdering::SeqCst) <= 2);
+    }
+
+    #[test]
+    fn resolution_must_match_the_admitted_token_set() {
+        let market = MarketMetadata {
+            condition_id: "0xcondition".to_string(),
+            event_slug: "event".to_string(),
+            slug: "slug".to_string(),
+            question: "question".to_string(),
+            active: true,
+            closed: false,
+            accepting_orders: true,
+            end_time_ms: None,
+            tick_size: Some(Decimal::new(1, 2)),
+            min_order_size: Some(Decimal::new(5, 0)),
+            fee_schedule: None,
+            outcomes: vec![
+                OutcomeLeg {
+                    token_id: "yes".to_string(),
+                    outcome_index: 0,
+                    label: "Yes".to_string(),
+                },
+                OutcomeLeg {
+                    token_id: "no".to_string(),
+                    outcome_index: 1,
+                    label: "No".to_string(),
+                },
+            ],
+            observed_at_ms: 1,
+            source: "test".to_string(),
+        };
+        let matching = GammaMarketResolution {
+            condition_id: "0xcondition".to_string(),
+            closed: true,
+            closed_time_ms: Some(2),
+            uma_resolution_status: Some("resolved".to_string()),
+            outcomes: vec![
+                GammaResolutionOutcome {
+                    token_id: "yes".to_string(),
+                    label: "Yes".to_string(),
+                    price: Some(Decimal::ZERO),
+                },
+                GammaResolutionOutcome {
+                    token_id: "no".to_string(),
+                    label: "No".to_string(),
+                    price: Some(Decimal::ONE),
+                },
+            ],
+            winning_token_id: Some("no".to_string()),
+            exact_settlement: true,
+        };
+        assert!(resolution_matches_market(&matching, &market));
+        let mismatched = GammaMarketResolution {
+            outcomes: vec![GammaResolutionOutcome {
+                token_id: "other".to_string(),
+                label: "Other".to_string(),
+                price: Some(Decimal::ONE),
+            }],
+            winning_token_id: Some("other".to_string()),
+            ..matching
+        };
+        assert!(!resolution_matches_market(&mismatched, &market));
+    }
+}

@@ -1,0 +1,419 @@
+{
+  "schema": "rust-anything/analyze@1",
+  "language": "python",
+  "summary": {
+    "packages": 1,
+    "source_files": 16,
+    "test_files": 7,
+    "ui_files": 0,
+    "loc": 12425,
+    "units": 1,
+    "ready": 0,
+    "caution": 0,
+    "blocked": 1,
+    "keep": 0,
+    "parse_errors": 0
+  },
+  "packages": [
+    {
+      "name": ".reference",
+      "dir": "",
+      "order": 1,
+      "runtime": "portable",
+      "workspace_deps": [],
+      "test_files": 7,
+      "units": [
+        "scripts/"
+      ]
+    }
+  ],
+  "units": [
+    {
+      "id": "scripts/",
+      "package": ".reference",
+      "files": [
+        "scripts/build_target_active_l2_universe.py",
+        "scripts/clob_book_cache.py",
+        "scripts/clob_l2_recorder.py",
+        "scripts/clob_l2_replay.py",
+        "scripts/clob_lane_event_merger.py",
+        "scripts/clob_market_cache_stream.py",
+        "scripts/collect_clob_markets.py",
+        "scripts/fetch_gamma_markets.py",
+        "scripts/pmlib.py",
+        "scripts/recorder.py",
+        "scripts/research_collector.py",
+        "scripts/sweeper.py",
+        "scripts/target_active_discovery.py",
+        "scripts/target_active_universe.py",
+        "scripts/weather_token_universe.py",
+        "scripts/worker_lock.py"
+      ],
+      "loc": 12425,
+      "wave": 0,
+      "readiness": 0,
+      "status": "blocked",
+      "bridge": "pyo3",
+      "platforms": [],
+      "risks": [
+        {
+          "risk": "unordered-iteration",
+          "severity": "high",
+          "count": 191,
+          "samples": [
+            "scripts/clob_book_cache.py:675",
+            "scripts/clob_l2_recorder.py:110",
+            "scripts/clob_l2_recorder.py:111"
+          ]
+        },
+        {
+          "risk": "string-offsets",
+          "severity": "high",
+          "count": 41,
+          "samples": [
+            "scripts/clob_book_cache.py:126",
+            "scripts/clob_l2_recorder.py:751",
+            "scripts/clob_l2_recorder.py:856"
+          ]
+        },
+        {
+          "risk": "regex-syntax",
+          "severity": "high",
+          "count": 1,
+          "samples": [
+            "scripts/pmlib.py:15"
+          ]
+        },
+        {
+          "risk": "dynamic-code",
+          "severity": "high",
+          "count": 1,
+          "samples": [
+            "scripts/research_collector.py:717"
+          ]
+        },
+        {
+          "risk": "dynamic-typing",
+          "severity": "medium",
+          "count": 468,
+          "samples": [
+            "scripts/clob_book_cache.py:78",
+            "scripts/clob_book_cache.py:88",
+            "scripts/clob_book_cache.py:107"
+          ]
+        },
+        {
+          "risk": "async",
+          "severity": "medium",
+          "count": 144,
+          "samples": [
+            "scripts/clob_l2_recorder.py:681",
+            "scripts/clob_l2_recorder.py:708",
+            "scripts/clob_l2_recorder.py:709"
+          ]
+        },
+        {
+          "risk": "concurrency",
+          "severity": "medium",
+          "count": 13,
+          "samples": [
+            "scripts/clob_l2_recorder.py:768",
+            "scripts/clob_l2_recorder.py:880",
+            "scripts/clob_l2_recorder.py:1619"
+          ]
+        },
+        {
+          "risk": "generators",
+          "severity": "medium",
+          "count": 12,
+          "samples": [
+            "scripts/clob_l2_recorder.py:1378",
+            "scripts/pmlib.py:106",
+            "scripts/research_collector.py:183"
+          ]
+        },
+        {
+          "risk": "shared-state",
+          "severity": "medium",
+          "count": 12,
+          "samples": [
+            "scripts/clob_l2_recorder.py:1121",
+            "scripts/clob_l2_recorder.py:2227",
+            "scripts/clob_l2_recorder.py:2302"
+          ]
+        },
+        {
+          "risk": "class-inheritance",
+          "severity": "medium",
+          "count": 6,
+          "samples": [
+            "scripts/clob_lane_event_merger.py:21",
+            "scripts/clob_lane_event_merger.py:25",
+            "scripts/clob_lane_event_merger.py:48"
+          ]
+        },
+        {
+          "risk": "division-semantics",
+          "severity": "medium",
+          "count": 4,
+          "samples": [
+            "scripts/clob_l2_recorder.py:530",
+            "scripts/fetch_gamma_markets.py:132",
+            "scripts/sweeper.py:307"
+          ]
+        },
+        {
+          "risk": "integer-semantics",
+          "severity": "medium",
+          "count": 2,
+          "samples": [
+            "scripts/collect_clob_markets.py:55",
+            "scripts/research_collector.py:1789"
+          ]
+        },
+        {
+          "risk": "reflection",
+          "severity": "medium",
+          "count": 1,
+          "samples": [
+            "scripts/clob_l2_recorder.py:626"
+          ]
+        },
+        {
+          "risk": "exceptions",
+          "severity": "low",
+          "count": 524,
+          "samples": [
+            "scripts/build_target_active_l2_universe.py:25",
+            "scripts/build_target_active_l2_universe.py:52",
+            "scripts/clob_book_cache.py:28"
+          ]
+        },
+        {
+          "risk": "number-semantics",
+          "severity": "low",
+          "count": 188,
+          "samples": [
+            "scripts/clob_book_cache.py:19",
+            "scripts/clob_book_cache.py:54",
+            "scripts/clob_book_cache.py:123"
+          ]
+        },
+        {
+          "risk": "clock-and-random",
+          "severity": "low",
+          "count": 113,
+          "samples": [
+            "scripts/build_target_active_l2_universe.py:26",
+            "scripts/build_target_active_l2_universe.py:30",
+            "scripts/clob_l2_recorder.py:59"
+          ]
+        }
+      ],
+      "internal_deps": [],
+      "workspace_deps": [],
+      "external_deps": [
+        "collect-wallet-activity",
+        "fetch-resolution-times",
+        "httpx",
+        "scan",
+        "websockets"
+      ],
+      "direct_tests": 7,
+      "fan_in": 0,
+      "density": 3.9,
+      "priority": 27,
+      "exports": 142,
+      "bridgeable": 96,
+      "parse_errors": 0,
+      "notes": [
+        "Uses dynamic code (eval, code built at runtime or computed imports).",
+        "3 PyPI dependencies not in the crate table: check them by hand.",
+        "Leaf: imports no other unit.",
+        "7 test files import it directly."
+      ]
+    }
+  ],
+  "start_here": [],
+  "dependencies": [
+    {
+      "name": "collect-wallet-activity",
+      "used_by": 1,
+      "crates": null,
+      "fit": "unknown",
+      "note": ""
+    },
+    {
+      "name": "fetch-resolution-times",
+      "used_by": 1,
+      "crates": null,
+      "fit": "unknown",
+      "note": ""
+    },
+    {
+      "name": "scan",
+      "used_by": 1,
+      "crates": null,
+      "fit": "unknown",
+      "note": ""
+    },
+    {
+      "name": "httpx",
+      "used_by": 1,
+      "crates": "reqwest",
+      "fit": "good",
+      "note": ""
+    },
+    {
+      "name": "websockets",
+      "used_by": 1,
+      "crates": "tokio-tungstenite",
+      "fit": "good",
+      "note": ""
+    }
+  ],
+  "whole_app": {
+    "shape": "cli",
+    "entry_points": [
+      {
+        "kind": "cli",
+        "path": "scripts/build_target_active_l2_universe.py",
+        "evidence": "`if __name__ == '__main__'` at scripts/build_target_active_l2_universe.py:51"
+      },
+      {
+        "kind": "cli",
+        "path": "scripts/clob_l2_recorder.py",
+        "evidence": "`if __name__ == '__main__'` at scripts/clob_l2_recorder.py:2313"
+      },
+      {
+        "kind": "cli",
+        "path": "scripts/clob_l2_replay.py",
+        "evidence": "`if __name__ == '__main__'` at scripts/clob_l2_replay.py:2353"
+      },
+      {
+        "kind": "cli",
+        "path": "scripts/collect_clob_markets.py",
+        "evidence": "`if __name__ == '__main__'` at scripts/collect_clob_markets.py:171"
+      },
+      {
+        "kind": "cli",
+        "path": "scripts/fetch_gamma_markets.py",
+        "evidence": "`if __name__ == '__main__'` at scripts/fetch_gamma_markets.py:154"
+      },
+      {
+        "kind": "cli",
+        "path": "scripts/recorder.py",
+        "evidence": "`if __name__ == '__main__'` at scripts/recorder.py:1663"
+      },
+      {
+        "kind": "cli",
+        "path": "scripts/research_collector.py",
+        "evidence": "`if __name__ == '__main__'` at scripts/research_collector.py:1977"
+      },
+      {
+        "kind": "cli",
+        "path": "scripts/sweeper.py",
+        "evidence": "`if __name__ == '__main__'` at scripts/sweeper.py:650"
+      }
+    ],
+    "dependencies": [
+      {
+        "name": "collect-wallet-activity",
+        "names": [
+          "collect-wallet-activity"
+        ],
+        "declared": false,
+        "used_by": 1,
+        "crates": null,
+        "fit": "unknown",
+        "note": ""
+      },
+      {
+        "name": "fetch-resolution-times",
+        "names": [
+          "fetch-resolution-times"
+        ],
+        "declared": false,
+        "used_by": 1,
+        "crates": null,
+        "fit": "unknown",
+        "note": ""
+      },
+      {
+        "name": "scan",
+        "names": [
+          "scan"
+        ],
+        "declared": false,
+        "used_by": 1,
+        "crates": null,
+        "fit": "unknown",
+        "note": ""
+      },
+      {
+        "name": "httpx",
+        "names": [
+          "httpx"
+        ],
+        "declared": false,
+        "used_by": 1,
+        "crates": "reqwest",
+        "fit": "good",
+        "note": ""
+      },
+      {
+        "name": "websockets",
+        "names": [
+          "websockets"
+        ],
+        "declared": false,
+        "used_by": 1,
+        "crates": "tokio-tungstenite",
+        "fit": "good",
+        "note": ""
+      }
+    ],
+    "pieces": [
+      {
+        "wave": 0,
+        "units": [
+          "scripts/"
+        ],
+        "loc": 12425,
+        "tangled": false
+      }
+    ],
+    "decisions": [
+      {
+        "id": "D1",
+        "topic": "shape",
+        "question": "The app is a cli, entered through scripts/build_target_active_l2_universe.py, scripts/clob_l2_recorder.py, scripts/clob_l2_replay.py, scripts/collect_clob_markets.py, scripts/fetch_gamma_markets.py, scripts/recorder.py, scripts/research_collector.py, scripts/sweeper.py. Port every entry point, in that shape?",
+        "recommendation": "Yes: a clap front door (`app front-door`) takes every command over first"
+      },
+      {
+        "id": "D2",
+        "topic": "blocked scripts/",
+        "question": "scripts/ is blocked: Uses dynamic code (eval, code built at runtime or computed imports). Rework that part in Rust, or keep the unit outside?",
+        "recommendation": "Research the blocker first; then port it with the piece that uses it"
+      },
+      {
+        "id": "D3",
+        "topic": "dependency collect-wallet-activity",
+        "question": "Which crate replaces collect-wallet-activity (used by 1 unit)?",
+        "recommendation": "Research it against primary sources into rust/research/collect-wallet-activity.md before porting what uses it"
+      },
+      {
+        "id": "D4",
+        "topic": "dependency fetch-resolution-times",
+        "question": "Which crate replaces fetch-resolution-times (used by 1 unit)?",
+        "recommendation": "Research it against primary sources into rust/research/fetch-resolution-times.md before porting what uses it"
+      },
+      {
+        "id": "D5",
+        "topic": "dependency scan",
+        "question": "Which crate replaces scan (used by 1 unit)?",
+        "recommendation": "Research it against primary sources into rust/research/scan.md before porting what uses it"
+      }
+    ]
+  }
+}

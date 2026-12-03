@@ -1,0 +1,175 @@
+# ADR index and decisions
+
+## ADR-001: New generic Rust app, not a whole-app Python port
+
+Status: accepted (2026-12-03)
+
+Context: `rust-anything analyze --whole-app` reports one 12,425-LOC blocked
+Python unit with dynamic code, shared state, async/concurrency, weather policy,
+and unknown research dependencies. The requested end state is a generic
+public-market collector with a deterministic replay/execution core.
+
+Decision: create `rust/collector` as a new library + CLI. Keep the Python
+collector untouched as a differential oracle and historical reference. Do not
+mechanically translate the old supervision/research code.
+
+Consequences: the new app can define a clean journal and event model; old
+research reports remain valid only as historical evidence. Some transport
+details must be reimplemented and differentially checked against small Python
+fixtures.
+
+## ADR-002: PIT replay uses local receive time by default
+
+Status: accepted (2026-12-03)
+
+Context: exchange timestamps can arrive out of order; using a future exchange
+timestamp to admit a catalog epoch would leak information. The collector must
+support event-time analysis and latency without confusing the two clocks.
+
+Decision: default replay order is `(received_at_ms, sequence)`, with membership
+selected at the same receive time. Exchange-time replay is an explicit
+diagnostic mode. Both timestamps are persisted for every event.
+
+Consequences: replay is conservative and causally defensible. Exchange-time
+diagnostics can reveal out-of-order transport but are not labelled PIT-safe.
+
+## ADR-003: Public L2 execution uses a bounded queue proxy
+
+Status: accepted (2026-12-03)
+
+Context: public L2 provides aggregated depth and public prints but no private
+order id or own queue position.
+
+Decision: implement `public_l2_touch_conservative_v1`, consume visible queue
+ahead with opposing public prints, apply arrival latency and participation, and
+mark every simulated fill `own_fill_exact = false`. Keep private queue/fill
+facts `DATA_BLOCKED`.
+
+Consequences: the simulator can compare queue-model sensitivity and inventory
+paths, but cannot claim realized own fills or production-ready execution.
+
+## ADR-004: Missing fee metadata is unknown, never zero
+
+Status: accepted (2026-12-03)
+
+Context: historical research code repeatedly had to reject missing fee
+schedules. A missing schedule can hide nonzero fees.
+
+Decision: store fee schedules as optional point-in-time facts. Synthesize zero
+only when the public market explicitly says `feesEnabled=false`. Readiness
+requires an explicit schedule or that explicit disabled fact at every quote
+time.
+
+Consequences: some markets remain `DATA_INCOMPLETE` rather than silently
+overstating edge.
+
+## ADR-005: Readiness is measured, configurable, and separate from PnL
+
+Status: accepted (2026-12-03)
+
+Context: a positive historical result is not evidence that a data set can
+support an MM backtest.
+
+Decision: implement a coverage/readiness evaluator with pilot and full-MM
+thresholds in the profile. Emit `DATA_BLOCKED`, `DATA_INCOMPLETE`,
+`DATA_COMPLETE`, and `MM_BACKTEST_READY` as data states. Never emit a profit
+claim. Keep `PNL_PENDING` and `NO-GO` in every report until their separate
+gates are satisfied.
+
+Consequences: a collector can be operationally healthy while its data is still
+not sufficient for MM backtesting.
+
+
+## ADR-006: Canonical public trades are Data API taker-only prints
+
+Status: accepted (2026-12-03)
+
+Context: the Data API exposes both a taker-only view and a participant view.
+The participant view returns maker and taker rows for one economic print.
+Using it directly would double-count queue consumption and inflate trade
+coverage. The public WebSocket `last_trade_price` stream is useful as a live
+signal but does not carry the same participant identity.
+
+Decision: persist both sources explicitly. The canonical execution tape is the
+condition-scoped `/v2/trades?condition=...&takerOnly=true` view, swept with
+opaque cursors and a checkpoint/overlap window. Execution ignores `clob_ws`
+prints. Each sweep appends a `TradeSweep` record so a complete pass is
+auditable rather than inferred from a log line.
+
+Consequences: missing or failed sweeps produce `DATA_INCOMPLETE`; the operator
+can still supply an independent `--expected-trades` denominator for a stricter
+coverage audit.
+
+## ADR-007: Compress the live journal in bounded gzip members
+
+Status: accepted (2026-12-03)
+
+Context: a full-universe canary produced roughly 1.5 MB/s of JSON records and
+would exceed 100 GB/day uncompressed. Compression must not break append-only
+hash-chain replay.
+
+Decision: journal records stay logically JSONL and retain their sequence/hash
+chain. The live writer accumulates at most 256 KiB of uncompressed records,
+then appends one independent gzip member. The reader uses a multi-member gzip
+stream. Runtime reports measure uncompressed and on-disk compressed bytes.
+
+Consequences: expected full-universe on-disk growth is roughly 0.2 MB/s from
+the first canaries (about 16 GB/day compressed), to be replaced by the measured
+24-hour pilot figure. A crash loses at most the current unflushed member.
+
+## ADR-008: Settlement requires exact Gamma closedTime plus UMA 0/1 resolution
+
+Status: accepted (2026-12-03)
+
+Context: Polymarket `endDate`, titles, last trade prices, and partially populated
+outcome price vectors do not prove when or how a market resolved. Historical
+research repeatedly treated ambiguous 0.5/0.5 outcomes as settled by mistake.
+
+Decision: poll `/markets?condition_ids=...&closed=true` for conditions absent
+from the active catalog. Emit `Lifecycle(Closed)` only when Gamma supplies a
+valid `closedTime`. Emit `Settlement` only when `umaResolutionStatus=resolved`
+and the outcome vector contains exactly one `1` with every other outcome `0`.
+The winning token must match the admitted condition's token set.
+
+Consequences: a closed market with missing/ambiguous resolution remains
+unsettled and keeps the run `DATA_INCOMPLETE`; no title, price, or end-date
+inference is allowed.
+
+## ADR-009: Stream journals and filter replay by target leg
+
+Status: accepted (2026-12-03)
+
+Context: a 2.5-minute full-universe canary produced 450k records; a 24-hour
+pilot would produce hundreds of millions. Loading and sorting the entire
+journal is not viable, and replaying every unrelated leg's deltas is
+unnecessarily expensive.
+
+Decision: `JournalReader` streams plain or multi-member gzip journals with
+sequence/hash validation. `OrderedJournalReader` sorts a bounded receive-time
+window (100k records in operator commands) so append-order and receive-time
+reordering remain controlled without an unbounded global sort. Single-leg
+replay filters book/trade/tick/gap events to the requested legs while still
+processing membership and relevant lifecycle/settlement records.
+
+Consequences: coverage and replay memory stay bounded by the book cache and
+reorder window rather than total journal size. A record delayed beyond the
+reorder window could be observed late; the journal/sequence evidence remains
+intact and the bounded window is reported in the operator path.
+
+## ADR-010: Fill missing public tick/min-size metadata from CLOB before admission
+
+Status: accepted (2026-12-03)
+
+Context: Gamma occasionally omits `orderMinSize` even for an active market;
+retaining that as unknown blocks execution for otherwise usable legs. The
+public CLOB market endpoint is a separate authoritative public source for
+`minimum_order_size` and `minimum_tick_size`.
+
+Decision: enrich only missing tick/min-size fields from
+`https://clob.polymarket.com/markets/{condition_id}` before constructing the
+membership epoch. Do not infer a missing fee schedule; fees remain unknown
+unless Gamma supplies a schedule or explicitly says `feesEnabled=false`.
+
+Consequences: the latest full-universe canary had 4,518/4,518 metadata-complete
+legs, including the one Gamma row with omitted minimum size, while fee
+uncertainty still fails closed.

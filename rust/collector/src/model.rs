@@ -1,0 +1,179 @@
+use rust_decimal::Decimal;
+use serde::{Deserialize, Serialize};
+
+pub type TimestampMs = i64;
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OutcomeLeg {
+    pub token_id: String,
+    pub outcome_index: u32,
+    pub label: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FeeSchedule {
+    pub rate: Decimal,
+    pub exponent: u32,
+    pub taker_only: bool,
+    pub rebate_rate: Option<Decimal>,
+    pub fees_enabled: bool,
+    pub source: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MarketMetadata {
+    pub condition_id: String,
+    pub event_slug: String,
+    pub slug: String,
+    pub question: String,
+    pub active: bool,
+    pub closed: bool,
+    pub accepting_orders: bool,
+    pub end_time_ms: Option<TimestampMs>,
+    pub tick_size: Option<Decimal>,
+    pub min_order_size: Option<Decimal>,
+    pub fee_schedule: Option<FeeSchedule>,
+    pub outcomes: Vec<OutcomeLeg>,
+    pub observed_at_ms: TimestampMs,
+    pub source: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "UPPERCASE")]
+pub enum Side {
+    Buy,
+    Sell,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Level {
+    pub price: Decimal,
+    pub size: Decimal,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LevelChange {
+    pub price: Decimal,
+    pub size: Decimal,
+    pub side: Side,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BookSnapshot {
+    pub token_id: String,
+    pub exchange_ts_ms: TimestampMs,
+    pub sequence: Option<u64>,
+    pub hash: Option<String>,
+    pub bids: Vec<Level>,
+    pub asks: Vec<Level>,
+    pub tick_size: Option<Decimal>,
+    pub min_order_size: Option<Decimal>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BookDelta {
+    pub token_id: String,
+    pub exchange_ts_ms: TimestampMs,
+    pub sequence: Option<u64>,
+    pub changes: Vec<LevelChange>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TickSizeChange {
+    pub token_id: String,
+    pub exchange_ts_ms: TimestampMs,
+    pub old_tick_size: Option<Decimal>,
+    pub new_tick_size: Decimal,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum PublicTradeSource {
+    #[default]
+    Unknown,
+    ClobWs,
+    DataApi,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PublicTrade {
+    pub token_id: String,
+    pub exchange_ts_ms: TimestampMs,
+    pub price: Decimal,
+    pub size: Decimal,
+    pub side: Side,
+    pub trade_id: Option<String>,
+    #[serde(default)]
+    pub source: PublicTradeSource,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Gap {
+    pub token_id: String,
+    pub shard: u32,
+    pub generation: u64,
+    pub reason: String,
+    pub exchange_ts_ms: TimestampMs,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TradeSweepEvent {
+    pub started_at_ms: TimestampMs,
+    pub ended_at_ms: TimestampMs,
+    pub conditions: usize,
+    pub succeeded: usize,
+    pub failed: usize,
+    pub pages: u64,
+    pub trades_written: u64,
+    pub invalid_rows: u64,
+    pub complete: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Heartbeat {
+    pub received_at_ms: TimestampMs,
+    pub registered_tokens: usize,
+    pub ready_tokens: usize,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RestRepair {
+    pub shard: u32,
+    pub token_ids: Vec<String>,
+    pub received_at_ms: TimestampMs,
+    pub ok: bool,
+    pub error: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Reconnect {
+    pub shard: u32,
+    pub generation: u64,
+    pub reason: String,
+    pub received_at_ms: TimestampMs,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LifecycleState {
+    Active,
+    Closed,
+    Inactive,
+    Resolved,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LifecycleEvent {
+    pub condition_id: String,
+    pub state: LifecycleState,
+    pub exchange_ts_ms: TimestampMs,
+    pub source: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SettlementEvent {
+    pub condition_id: String,
+    pub winning_token_id: String,
+    pub resolved_at_ms: TimestampMs,
+    pub source: String,
+}

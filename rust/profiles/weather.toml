@@ -1,0 +1,36 @@
+# Generic profile definition; the core collector does not hardcode weather.
+name = "weather"
+category = "weather"
+tag_slug = "weather"
+slug_contains = []
+question_contains = []
+include_active = true
+include_closed = false
+# The first profile intentionally admits every active weather condition,
+# including both/all outcome legs. Volume is recorded but is not an admission
+# gate; it is a later profile/research decision.
+min_volume_24h = "0"
+catalog_poll_seconds = 10
+# Pause after a complete condition-scoped Data API trade sweep.
+trade_poll_seconds = 30
+trade_sweep_workers = 4
+trade_page_limit = 1000
+trade_max_pages_per_condition = 2
+trade_overlap_seconds = 120
+trade_requests_per_second = 8
+shard_size = 100
+# Bound the connection ramp; healthy shards remain connected after the permit
+# is released. Reconnects pass through the same gate.
+connect_concurrency = 4
+connect_stagger_ms = 100
+resolution_poll_seconds = 30
+ready_timeout_seconds = 90
+pilot_min_hours = 24
+full_min_days = 14
+full_min_active_events = 20
+full_min_public_trades = 500
+full_min_settled_legs = 100
+min_leg_ready_fraction = "0.995"
+max_unresolved_gap_seconds = 300
+min_trade_coverage = "0.95"
+queue_model = "public_l2_touch_conservative_v1"

@@ -1,0 +1,618 @@
+use crate::book::BookCache;
+use crate::journal::{
+    EventPayload, JournalError, JournalOrder, JournalRecord, OrderedJournalReader,
+};
+use crate::membership::MembershipJournal;
+use crate::model::{LifecycleState, MarketMetadata, TimestampMs};
+use crate::readiness::{CoverageFacts, StorageMetrics};
+use crate::replay::ReplaySummary;
+use flate2::write::GzEncoder;
+use flate2::Compression;
+use rust_decimal::Decimal;
+use std::collections::{BTreeMap, BTreeSet};
+use std::io::{self, Read, Seek, SeekFrom, Write};
+use std::path::PathBuf;
+use thiserror::Error;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CoverageScan {
+    pub facts: CoverageFacts,
+    pub replay: ReplaySummary,
+    pub membership_epochs: usize,
+    pub event_types: BTreeMap<String, u64>,
+}
+
+#[derive(Debug, Error)]
+pub enum CoverageError {
+    #[error("coverage error: {0}")]
+    Message(String),
+    #[error("coverage io error: {0}")]
+    Io(String),
+}
+
+#[derive(Debug, Clone)]
+struct TokenCoverage {
+    active_start_ms: TimestampMs,
+    active_end_ms: Option<TimestampMs>,
+    last_accounted_ms: TimestampMs,
+    ready: bool,
+    ready_ms: u64,
+    gap_start_ms: Option<TimestampMs>,
+    gap_ms: u64,
+    metadata_complete: bool,
+}
+
+impl TokenCoverage {
+    fn new(active_start_ms: TimestampMs, metadata_complete: bool) -> Self {
+        Self {
+            active_start_ms,
+            active_end_ms: None,
+            last_accounted_ms: active_start_ms,
+            ready: false,
+            ready_ms: 0,
+            gap_start_ms: None,
+            gap_ms: 0,
+            metadata_complete,
+        }
+    }
+
+    fn settle_ready(&mut self, now_ms: TimestampMs) {
+        if self.ready && now_ms > self.last_accounted_ms {
+            self.ready_ms += (now_ms - self.last_accounted_ms) as u64;
+        }
+        self.last_accounted_ms = self.last_accounted_ms.max(now_ms);
+    }
+
+    fn mark_ready(&mut self, now_ms: TimestampMs) {
+        self.settle_ready(now_ms);
+        if let Some(gap_start) = self.gap_start_ms.take() {
+            if now_ms > gap_start {
+                self.gap_ms += (now_ms - gap_start) as u64;
+            }
+        }
+        self.ready = true;
+        self.last_accounted_ms = now_ms;
+    }
+
+    fn mark_gap(&mut self, now_ms: TimestampMs) {
+        self.settle_ready(now_ms);
+        self.ready = false;
+        if self.gap_start_ms.is_none() {
+            self.gap_start_ms = Some(now_ms);
+        }
+        self.last_accounted_ms = now_ms;
+    }
+
+    fn close(&mut self, now_ms: TimestampMs) {
+        self.settle_ready(now_ms);
+        self.ready = false;
+        self.active_end_ms = Some(now_ms);
+    }
+
+    fn finish(&mut self, end_ms: TimestampMs) {
+        let stop = self.active_end_ms.unwrap_or(end_ms);
+        if stop > self.last_accounted_ms {
+            self.settle_ready(stop);
+        }
+        if let Some(gap_start) = self.gap_start_ms {
+            let gap_end = self.active_end_ms.unwrap_or(end_ms);
+            if gap_end > gap_start {
+                self.gap_ms += (gap_end - gap_start) as u64;
+            }
+        }
+    }
+
+    fn active_ms(&self, end_ms: TimestampMs) -> u64 {
+        let stop = self.active_end_ms.unwrap_or(end_ms);
+        stop.saturating_sub(self.active_start_ms).max(0) as u64
+    }
+}
+
+pub fn scan_journal(
+    records: &[JournalRecord],
+    expected_public_trades: u64,
+    lifecycle_closes_expected: u64,
+    storage: Option<StorageMetrics>,
+) -> Result<CoverageScan, CoverageError> {
+    let mut ordered = records.to_vec();
+    ordered.sort_by_key(|record| (record.received_at_ms, record.sequence));
+    scan_journal_iter(
+        ordered.into_iter().map(Ok::<_, JournalError>),
+        expected_public_trades,
+        lifecycle_closes_expected,
+        storage,
+    )
+}
+
+pub fn scan_journal_path(
+    path: &std::path::Path,
+    expected_public_trades: u64,
+    lifecycle_closes_expected: u64,
+    storage: Option<StorageMetrics>,
+    max_buffer: usize,
+) -> Result<CoverageScan, CoverageError> {
+    let reader = OrderedJournalReader::open(path, JournalOrder::Receive, max_buffer)
+        .map_err(|error| CoverageError::Message(error.to_string()))?;
+    scan_journal_iter(
+        reader,
+        expected_public_trades,
+        lifecycle_closes_expected,
+        storage,
+    )
+}
+
+pub fn scan_journal_iter<I>(
+    records: I,
+    expected_public_trades: u64,
+    lifecycle_closes_expected: u64,
+    storage: Option<StorageMetrics>,
+) -> Result<CoverageScan, CoverageError>
+where
+    I: IntoIterator<Item = Result<JournalRecord, JournalError>>,
+{
+    let mut records = records.into_iter().peekable();
+    let Some(first) = records.peek() else {
+        return Ok(empty_coverage(
+            expected_public_trades,
+            lifecycle_closes_expected,
+            storage,
+        ));
+    };
+    let first = first
+        .as_ref()
+        .map_err(|error| CoverageError::Message(error.to_string()))?;
+    let started_at_ms = first.received_at_ms;
+    let session_id = first.session_id.clone();
+    let mut ended_at_ms = started_at_ms;
+    let mut record_count = 0u64;
+
+    let mut membership = MembershipJournal::new(session_id, started_at_ms);
+    let mut markets_by_token: BTreeMap<String, MarketMetadata> = BTreeMap::new();
+    let mut token_coverage: BTreeMap<String, TokenCoverage> = BTreeMap::new();
+    let mut books = BookCache::new(10_000);
+    let mut membership_monotonic = true;
+    let mut replay_ok = true;
+    let mut trade_count = 0u64;
+    let mut trade_sweeps_total = 0u64;
+    let mut trade_sweeps_complete = 0u64;
+    let mut sweep_trades_written = 0u64;
+    let mut gaps = 0u64;
+    let mut reconnects = 0u64;
+    let mut out_of_scope = 0u64;
+    let mut settled_tokens = BTreeSet::new();
+    let mut closed_conditions = BTreeSet::new();
+    let mut inactive_conditions = BTreeSet::new();
+    let mut event_types: BTreeMap<String, u64> = BTreeMap::new();
+    let mut membership_epochs = 0usize;
+
+    for item in records {
+        let record = item.map_err(|error| CoverageError::Message(error.to_string()))?;
+        record_count += 1;
+        ended_at_ms = ended_at_ms.max(record.received_at_ms);
+        let kind = payload_kind(&record.payload).to_string();
+        *event_types.entry(kind).or_insert(0) += 1;
+
+        match &record.payload {
+            EventPayload::Membership(epoch) => {
+                let before = membership.epochs().len();
+                if let Err(error) = membership.append(
+                    epoch.observed_at_ms,
+                    epoch.source_ts_ms,
+                    epoch.source_sha256.clone(),
+                    epoch.reason,
+                    epoch.markets.clone(),
+                ) {
+                    let _ = error;
+                    membership_monotonic = false;
+                }
+                if membership.epochs().len() > before {
+                    membership_epochs = membership.epochs().len();
+                }
+                for market in &epoch.markets {
+                    for leg in &market.outcomes {
+                        let complete = market.tick_size.is_some()
+                            && market.min_order_size.is_some()
+                            && market.fee_schedule.is_some();
+                        markets_by_token.insert(leg.token_id.clone(), market.clone());
+                        token_coverage
+                            .entry(leg.token_id.clone())
+                            .or_insert_with(|| TokenCoverage::new(epoch.observed_at_ms, complete));
+                        books.register(
+                            &leg.token_id,
+                            record.shard.unwrap_or(0),
+                            record.generation,
+                            market.tick_size,
+                            market.min_order_size,
+                            market.fee_schedule.clone(),
+                        );
+                    }
+                }
+            }
+            EventPayload::MarketMetadata(market) => {
+                for leg in &market.outcomes {
+                    markets_by_token.insert(leg.token_id.clone(), market.clone());
+                    if let Some(coverage) = token_coverage.get_mut(&leg.token_id) {
+                        coverage.metadata_complete = market.tick_size.is_some()
+                            && market.min_order_size.is_some()
+                            && market.fee_schedule.is_some();
+                    }
+                }
+            }
+            EventPayload::BookSnapshot(snapshot) => {
+                let Some(coverage) = token_coverage.get_mut(&snapshot.token_id) else {
+                    out_of_scope += 1;
+                    continue;
+                };
+                coverage.settle_ready(record.received_at_ms);
+                match books.apply_snapshot(
+                    snapshot,
+                    record.received_at_ms,
+                    record.shard.unwrap_or(0),
+                    record.generation,
+                ) {
+                    Ok(result) if result.applied && result.gap.is_none() => {
+                        coverage.mark_ready(record.received_at_ms);
+                    }
+                    Ok(result) => {
+                        if result.gap.is_some() {
+                            gaps += 1;
+                        }
+                        coverage.mark_gap(record.received_at_ms);
+                    }
+                    Err(_) => {
+                        replay_ok = false;
+                        coverage.mark_gap(record.received_at_ms);
+                    }
+                }
+            }
+            EventPayload::BookDelta(delta) => {
+                let Some(coverage) = token_coverage.get_mut(&delta.token_id) else {
+                    out_of_scope += 1;
+                    continue;
+                };
+                match books.apply_delta(
+                    delta,
+                    record.received_at_ms,
+                    record.shard.unwrap_or(0),
+                    record.generation,
+                ) {
+                    Ok(result) if result.applied && result.gap.is_none() => {
+                        if let Some(view) = books.snapshot(&delta.token_id) {
+                            if view.ready {
+                                coverage.mark_ready(record.received_at_ms);
+                            }
+                        }
+                    }
+                    Ok(result) => {
+                        if result.gap.is_some() {
+                            gaps += 1;
+                        }
+                        coverage.mark_gap(record.received_at_ms);
+                    }
+                    Err(_) => {
+                        replay_ok = false;
+                        coverage.mark_gap(record.received_at_ms);
+                    }
+                }
+            }
+            EventPayload::PublicTrade(trade) => {
+                if trade.source == crate::model::PublicTradeSource::DataApi {
+                    trade_count += 1;
+                }
+            }
+            EventPayload::TradeSweep(sweep) => {
+                trade_sweeps_total += 1;
+                sweep_trades_written = sweep_trades_written.saturating_add(sweep.trades_written);
+                if sweep.complete {
+                    trade_sweeps_complete += 1;
+                }
+            }
+            EventPayload::Lifecycle(event) => match event.state {
+                LifecycleState::Active => {
+                    inactive_conditions.remove(&event.condition_id);
+                    closed_conditions.remove(&event.condition_id);
+                    for market in markets_by_token.values_mut() {
+                        if market.condition_id == event.condition_id {
+                            market.active = true;
+                            market.closed = false;
+                        }
+                    }
+                }
+                LifecycleState::Inactive => {
+                    inactive_conditions.insert(event.condition_id.clone());
+                    for market in markets_by_token.values_mut() {
+                        if market.condition_id == event.condition_id {
+                            market.active = false;
+                        }
+                    }
+                    close_condition_coverage(
+                        &markets_by_token,
+                        &mut token_coverage,
+                        &event.condition_id,
+                        record.received_at_ms,
+                    );
+                }
+                LifecycleState::Closed | LifecycleState::Resolved => {
+                    inactive_conditions.remove(&event.condition_id);
+                    closed_conditions.insert(event.condition_id.clone());
+                    for market in markets_by_token.values_mut() {
+                        if market.condition_id == event.condition_id {
+                            market.active = false;
+                            market.closed = true;
+                        }
+                    }
+                    close_condition_coverage(
+                        &markets_by_token,
+                        &mut token_coverage,
+                        &event.condition_id,
+                        record.received_at_ms,
+                    );
+                }
+            },
+            EventPayload::Settlement(event) => {
+                inactive_conditions.remove(&event.condition_id);
+                closed_conditions.insert(event.condition_id.clone());
+                for (token_id, market) in &mut markets_by_token {
+                    if market.condition_id == event.condition_id {
+                        market.active = false;
+                        market.closed = true;
+                        settled_tokens.insert(token_id.clone());
+                    }
+                }
+            }
+            EventPayload::Gap(gap) => {
+                gaps += 1;
+                if let Some(coverage) = token_coverage.get_mut(&gap.token_id) {
+                    coverage.mark_gap(record.received_at_ms);
+                }
+            }
+            EventPayload::Reconnect(_) => {
+                reconnects += 1;
+            }
+            EventPayload::RestRepair(_) => {}
+            EventPayload::Heartbeat(_) => {}
+            EventPayload::TickSizeChange(change) => {
+                if token_coverage.contains_key(&change.token_id) {
+                    let _ = books.apply_tick_size_change(
+                        change,
+                        record.received_at_ms,
+                        record.shard.unwrap_or(0),
+                        record.generation,
+                    );
+                }
+            }
+        }
+    }
+
+    for coverage in token_coverage.values_mut() {
+        coverage.finish(ended_at_ms);
+    }
+    let admitted_legs = token_coverage.len() as u64;
+    let metadata_complete_legs = token_coverage
+        .values()
+        .filter(|coverage| coverage.metadata_complete)
+        .count() as u64;
+    let leg_active_ms = token_coverage
+        .values()
+        .map(|coverage| coverage.active_ms(ended_at_ms))
+        .sum();
+    let leg_ready_ms = token_coverage
+        .values()
+        .map(|coverage| coverage.ready_ms)
+        .sum();
+    // Readiness is about the longest unresolved hole in any one leg, not the
+    // sum of many short startup gaps across thousands of legs.
+    let unresolved_gap_seconds = token_coverage
+        .values()
+        .map(|coverage| coverage.gap_ms / 1_000)
+        .max()
+        .unwrap_or(0);
+    let active_event_clusters = markets_by_token
+        .values()
+        .map(|market| market.event_slug.clone())
+        .collect::<BTreeSet<_>>()
+        .len() as u64;
+    let measured_lifecycle_expected = closed_conditions.union(&inactive_conditions).count() as u64;
+    let lifecycle_closes_expected = if lifecycle_closes_expected == 0 {
+        measured_lifecycle_expected
+    } else {
+        lifecycle_closes_expected
+    };
+    let expected_public_trades = if expected_public_trades == 0 && trade_sweeps_complete > 0 {
+        sweep_trades_written.max(trade_count)
+    } else {
+        expected_public_trades
+    };
+    let replay = ReplaySummary {
+        records: record_count,
+        out_of_scope_events: out_of_scope,
+        gaps,
+        reconnects,
+        ready_tokens: books.stats().ready_tokens,
+        last_received_at_ms: Some(ended_at_ms),
+    };
+    let replay_pass = replay_ok && record_count > 0;
+    let membership_monotonic =
+        membership_monotonic && membership.epochs().len() == membership_epochs;
+
+    Ok(CoverageScan {
+        facts: CoverageFacts {
+            session_started_at_ms: started_at_ms,
+            session_ended_at_ms: ended_at_ms,
+            admitted_legs,
+            metadata_complete_legs,
+            leg_active_ms,
+            leg_ready_ms,
+            unresolved_gap_seconds,
+            public_trades: trade_count,
+            expected_public_trades,
+            trade_sweeps_total,
+            trade_sweeps_complete,
+            settled_legs: settled_tokens.len() as u64,
+            active_event_clusters,
+            lifecycle_closes_expected,
+            lifecycle_closes_observed: closed_conditions.len() as u64,
+            replay_pass,
+            membership_monotonic,
+            storage,
+        },
+        replay,
+        membership_epochs,
+        event_types,
+    })
+}
+
+fn empty_coverage(
+    expected_public_trades: u64,
+    lifecycle_closes_expected: u64,
+    storage: Option<StorageMetrics>,
+) -> CoverageScan {
+    CoverageScan {
+        facts: CoverageFacts {
+            session_started_at_ms: 0,
+            session_ended_at_ms: 0,
+            admitted_legs: 0,
+            metadata_complete_legs: 0,
+            leg_active_ms: 0,
+            leg_ready_ms: 0,
+            unresolved_gap_seconds: 0,
+            public_trades: 0,
+            expected_public_trades,
+            trade_sweeps_total: 0,
+            trade_sweeps_complete: 0,
+            settled_legs: 0,
+            active_event_clusters: 0,
+            lifecycle_closes_expected,
+            lifecycle_closes_observed: 0,
+            replay_pass: false,
+            membership_monotonic: false,
+            storage,
+        },
+        replay: ReplaySummary::default(),
+        membership_epochs: 0,
+        event_types: BTreeMap::new(),
+    }
+}
+
+fn close_condition_coverage(
+    markets_by_token: &BTreeMap<String, MarketMetadata>,
+    token_coverage: &mut BTreeMap<String, TokenCoverage>,
+    condition_id: &str,
+    received_at_ms: TimestampMs,
+) {
+    for (token, market) in markets_by_token {
+        if market.condition_id == condition_id {
+            if let Some(coverage) = token_coverage.get_mut(token) {
+                coverage.close(received_at_ms);
+            }
+        }
+    }
+}
+
+fn payload_kind(payload: &EventPayload) -> &'static str {
+    match payload {
+        EventPayload::Membership(_) => "membership",
+        EventPayload::MarketMetadata(_) => "market_metadata",
+        EventPayload::BookSnapshot(_) => "book_snapshot",
+        EventPayload::BookDelta(_) => "book_delta",
+        EventPayload::TickSizeChange(_) => "tick_size_change",
+        EventPayload::PublicTrade(_) => "public_trade",
+        EventPayload::Lifecycle(_) => "lifecycle",
+        EventPayload::Settlement(_) => "settlement",
+        EventPayload::TradeSweep(_) => "trade_sweep",
+        EventPayload::Gap(_) => "gap",
+        EventPayload::Reconnect(_) => "reconnect",
+        EventPayload::RestRepair(_) => "rest_repair",
+        EventPayload::Heartbeat(_) => "heartbeat",
+    }
+}
+
+pub fn measure_storage(
+    paths: &[PathBuf],
+    events: u64,
+    duration_ms: u64,
+) -> Result<StorageMetrics, CoverageError> {
+    let mut logical_bytes = 0u64;
+    let mut compressed_bytes = 0u64;
+    for path in paths {
+        let mut file =
+            std::fs::File::open(path).map_err(|error| CoverageError::Io(error.to_string()))?;
+        let on_disk_bytes = file
+            .metadata()
+            .map_err(|error| CoverageError::Io(error.to_string()))?
+            .len();
+        let mut magic = [0u8; 2];
+        let is_gzip = file.read_exact(&mut magic).is_ok() && magic == [0x1f, 0x8b];
+        file.seek(SeekFrom::Start(0))
+            .map_err(|error| CoverageError::Io(error.to_string()))?;
+        if is_gzip {
+            let mut decoder = flate2::read::MultiGzDecoder::new(file);
+            let mut buffer = [0u8; 64 * 1024];
+            loop {
+                let read = decoder
+                    .read(&mut buffer)
+                    .map_err(|error| CoverageError::Io(error.to_string()))?;
+                if read == 0 {
+                    break;
+                }
+                logical_bytes += read as u64;
+            }
+            compressed_bytes += on_disk_bytes;
+        } else {
+            logical_bytes += on_disk_bytes;
+            let mut buffer = [0u8; 64 * 1024];
+            let counter = CountingWriter::default();
+            let mut encoder = GzEncoder::new(counter, Compression::default());
+            loop {
+                let read = file
+                    .read(&mut buffer)
+                    .map_err(|error| CoverageError::Io(error.to_string()))?;
+                if read == 0 {
+                    break;
+                }
+                encoder
+                    .write_all(&buffer[..read])
+                    .map_err(|error| CoverageError::Io(error.to_string()))?;
+            }
+            let counter = encoder
+                .finish()
+                .map_err(|error| CoverageError::Io(error.to_string()))?;
+            compressed_bytes += counter.count;
+        }
+    }
+    let bytes_per_event = if events == 0 {
+        Decimal::ZERO
+    } else {
+        Decimal::from(logical_bytes) / Decimal::from(events)
+    };
+    let growth_bytes_per_day = if duration_ms == 0 {
+        0
+    } else {
+        ((compressed_bytes as u128) * 86_400_000u128 / duration_ms as u128).min(u64::MAX as u128)
+            as u64
+    };
+    Ok(StorageMetrics {
+        logical_bytes,
+        compressed_bytes,
+        events,
+        bytes_per_event,
+        growth_bytes_per_day,
+        projected_14d_bytes: growth_bytes_per_day.saturating_mul(14),
+    })
+}
+
+#[derive(Default)]
+struct CountingWriter {
+    count: u64,
+}
+
+impl Write for CountingWriter {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        self.count += buf.len() as u64;
+        Ok(buf.len())
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}

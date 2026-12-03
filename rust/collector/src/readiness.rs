@@ -1,0 +1,243 @@
+use crate::catalog::ProfileSpec;
+use crate::model::TimestampMs;
+use rust_decimal::Decimal;
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ReadinessPolicy {
+    pub pilot_min_hours: u64,
+    pub full_min_days: u64,
+    pub full_min_active_events: u64,
+    pub full_min_public_trades: u64,
+    pub full_min_settled_legs: u64,
+    pub min_leg_ready_fraction: Decimal,
+    pub max_unresolved_gap_seconds: u64,
+    pub min_trade_coverage: Decimal,
+}
+
+impl ReadinessPolicy {
+    pub fn from_profile(profile: &ProfileSpec) -> Self {
+        Self {
+            pilot_min_hours: profile.pilot_min_hours,
+            full_min_days: profile.full_min_days,
+            full_min_active_events: profile.full_min_active_events,
+            full_min_public_trades: profile.full_min_public_trades,
+            full_min_settled_legs: profile.full_min_settled_legs,
+            min_leg_ready_fraction: profile.min_leg_ready_fraction,
+            max_unresolved_gap_seconds: profile.max_unresolved_gap_seconds,
+            min_trade_coverage: profile.min_trade_coverage,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StorageMetrics {
+    pub logical_bytes: u64,
+    pub compressed_bytes: u64,
+    pub events: u64,
+    pub bytes_per_event: Decimal,
+    pub growth_bytes_per_day: u64,
+    pub projected_14d_bytes: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CoverageFacts {
+    pub session_started_at_ms: TimestampMs,
+    pub session_ended_at_ms: TimestampMs,
+    pub admitted_legs: u64,
+    pub metadata_complete_legs: u64,
+    pub leg_active_ms: u64,
+    pub leg_ready_ms: u64,
+    pub unresolved_gap_seconds: u64,
+    pub public_trades: u64,
+    pub expected_public_trades: u64,
+    pub trade_sweeps_total: u64,
+    pub trade_sweeps_complete: u64,
+    pub settled_legs: u64,
+    pub active_event_clusters: u64,
+    pub lifecycle_closes_expected: u64,
+    pub lifecycle_closes_observed: u64,
+    pub replay_pass: bool,
+    pub membership_monotonic: bool,
+    pub storage: Option<StorageMetrics>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ReadinessStatus {
+    DataBlocked,
+    DataIncomplete,
+    DataComplete,
+    MmBacktestReady,
+}
+
+impl ReadinessStatus {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::DataBlocked => "DATA_BLOCKED",
+            Self::DataIncomplete => "DATA_INCOMPLETE",
+            Self::DataComplete => "DATA_COMPLETE",
+            Self::MmBacktestReady => "MM_BACKTEST_READY",
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ReadinessReport {
+    pub status: ReadinessStatus,
+    pub pilot_pass: bool,
+    pub mm_pass: bool,
+    pub reasons: Vec<String>,
+    pub pnl_status: String,
+    pub production: String,
+}
+
+pub fn evaluate_readiness(policy: &ReadinessPolicy, facts: &CoverageFacts) -> ReadinessReport {
+    let mut reasons = Vec::new();
+    let duration_ms = (facts.session_ended_at_ms - facts.session_started_at_ms).max(0) as u64;
+    let duration_hours = duration_ms / (60 * 60 * 1_000);
+    let duration_days = duration_ms / (24 * 60 * 60 * 1_000);
+
+    let metadata_coverage = if facts.admitted_legs == 0 {
+        Decimal::ZERO
+    } else {
+        Decimal::from(facts.metadata_complete_legs) / Decimal::from(facts.admitted_legs)
+    };
+    let ready_fraction = if facts.leg_active_ms == 0 {
+        Decimal::ZERO
+    } else {
+        Decimal::from(facts.leg_ready_ms) / Decimal::from(facts.leg_active_ms)
+    };
+    let trade_coverage = if facts.expected_public_trades == 0 {
+        Decimal::ZERO
+    } else {
+        Decimal::from(facts.public_trades) / Decimal::from(facts.expected_public_trades)
+    };
+    let lifecycle_coverage = if facts.lifecycle_closes_expected == 0 {
+        Decimal::ONE
+    } else {
+        Decimal::from(facts.lifecycle_closes_observed)
+            / Decimal::from(facts.lifecycle_closes_expected)
+    };
+
+    if facts.admitted_legs == 0 {
+        reasons.push("no admitted outcome legs".to_string());
+    }
+    if metadata_coverage < Decimal::ONE {
+        reasons.push(format!(
+            "metadata coverage {metadata_coverage} is incomplete"
+        ));
+    }
+    if !facts.membership_monotonic {
+        reasons.push("membership journal is not monotonic".to_string());
+    }
+    if !facts.replay_pass {
+        reasons.push("replay gate failed".to_string());
+    }
+    if duration_hours < policy.pilot_min_hours {
+        reasons.push(format!(
+            "pilot duration {duration_hours}h is below {}h",
+            policy.pilot_min_hours
+        ));
+    }
+    if ready_fraction < policy.min_leg_ready_fraction {
+        reasons.push(format!(
+            "ready leg fraction {ready_fraction} is below {}",
+            policy.min_leg_ready_fraction
+        ));
+    }
+    if facts.unresolved_gap_seconds > policy.max_unresolved_gap_seconds {
+        reasons.push(format!(
+            "unresolved gap {}s exceeds {}s",
+            facts.unresolved_gap_seconds, policy.max_unresolved_gap_seconds
+        ));
+    }
+    if facts.trade_sweeps_total == 0 {
+        reasons.push("no completed condition-scoped public trade sweep".to_string());
+    } else if facts.trade_sweeps_complete == 0 {
+        reasons.push("no fully successful condition-scoped public trade sweep".to_string());
+    }
+    if facts.expected_public_trades == 0 {
+        reasons.push("public trade coverage denominator is missing".to_string());
+    } else if trade_coverage < policy.min_trade_coverage {
+        reasons.push(format!(
+            "public trade coverage {trade_coverage} is below {}",
+            policy.min_trade_coverage
+        ));
+    }
+    if facts.lifecycle_closes_expected == 0 {
+        reasons.push("lifecycle close denominator is missing".to_string());
+    } else if lifecycle_coverage < Decimal::ONE {
+        reasons.push(format!(
+            "lifecycle coverage {lifecycle_coverage} is incomplete"
+        ));
+    }
+    if facts.storage.is_none() {
+        reasons.push("pilot storage metrics are missing".to_string());
+    }
+
+    let pilot_pass = duration_hours >= policy.pilot_min_hours
+        && metadata_coverage >= Decimal::ONE
+        && facts.membership_monotonic
+        && facts.replay_pass
+        && ready_fraction >= policy.min_leg_ready_fraction
+        && facts.unresolved_gap_seconds <= policy.max_unresolved_gap_seconds
+        && facts.trade_sweeps_complete > 0
+        && facts.expected_public_trades > 0
+        && trade_coverage >= policy.min_trade_coverage
+        && facts.lifecycle_closes_expected > 0
+        && lifecycle_coverage >= Decimal::ONE
+        && facts.storage.is_some();
+
+    if duration_days < policy.full_min_days {
+        reasons.push(format!(
+            "full duration {duration_days}d is below {}d",
+            policy.full_min_days
+        ));
+    }
+    if facts.active_event_clusters < policy.full_min_active_events {
+        reasons.push(format!(
+            "active event clusters {} are below {}",
+            facts.active_event_clusters, policy.full_min_active_events
+        ));
+    }
+    if facts.public_trades < policy.full_min_public_trades {
+        reasons.push(format!(
+            "public trades {} are below {}",
+            facts.public_trades, policy.full_min_public_trades
+        ));
+    }
+    if facts.settled_legs < policy.full_min_settled_legs {
+        reasons.push(format!(
+            "settled legs {} are below {}",
+            facts.settled_legs, policy.full_min_settled_legs
+        ));
+    }
+    let mm_pass = pilot_pass
+        && duration_days >= policy.full_min_days
+        && facts.active_event_clusters >= policy.full_min_active_events
+        && facts.public_trades >= policy.full_min_public_trades
+        && facts.settled_legs >= policy.full_min_settled_legs;
+
+    let blocked = facts.admitted_legs == 0
+        || metadata_coverage < Decimal::ONE
+        || !facts.membership_monotonic
+        || !facts.replay_pass;
+    let status = if blocked {
+        ReadinessStatus::DataBlocked
+    } else if !pilot_pass {
+        ReadinessStatus::DataIncomplete
+    } else if !mm_pass {
+        ReadinessStatus::DataComplete
+    } else {
+        ReadinessStatus::MmBacktestReady
+    };
+
+    ReadinessReport {
+        status,
+        pilot_pass,
+        mm_pass,
+        reasons,
+        pnl_status: crate::PNL_STATUS.to_string(),
+        production: crate::PRODUCTION_STATUS.to_string(),
+    }
+}

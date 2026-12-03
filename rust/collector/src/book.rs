@@ -1,0 +1,570 @@
+use crate::model::{
+    BookDelta, BookSnapshot, FeeSchedule, Gap, Level, LevelChange, Side, TickSizeChange,
+    TimestampMs,
+};
+use rust_decimal::Decimal;
+use std::collections::{BTreeMap, VecDeque};
+use thiserror::Error;
+
+const MAX_CAUSAL_SERVER_REGRESSION_MS: i64 = 1_000;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BookView {
+    pub token_id: String,
+    pub shard: u32,
+    pub generation: u64,
+    pub ready: bool,
+    pub repair_required: bool,
+    pub version: u64,
+    pub bids: Vec<Level>,
+    pub asks: Vec<Level>,
+    pub best_bid: Option<Decimal>,
+    pub best_ask: Option<Decimal>,
+    pub exchange_sequence: Option<u64>,
+    pub exchange_ts_ms: Option<TimestampMs>,
+    pub received_ts_ms: Option<TimestampMs>,
+    pub tick_size: Option<Decimal>,
+    pub min_order_size: Option<Decimal>,
+    pub fee_schedule: Option<FeeSchedule>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ApplyResult {
+    pub applied: bool,
+    pub gap: Option<Gap>,
+    pub reason: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct BookStats {
+    pub registered_tokens: usize,
+    pub ready_tokens: usize,
+    pub gaps: u64,
+    pub reconnects: u64,
+    pub pending_deltas: usize,
+    pub stale_updates: u64,
+    pub invalid_updates: u64,
+}
+
+#[derive(Debug, Error)]
+pub enum BookError {
+    #[error("token is not registered: {0}")]
+    Unregistered(String),
+    #[error("invalid book: {0}")]
+    Invalid(String),
+    #[error("book has no ready snapshot: {0}")]
+    NotReady(String),
+}
+
+#[derive(Debug, Clone)]
+struct BookState {
+    token_id: String,
+    shard: u32,
+    generation: u64,
+    ready: bool,
+    repair_required: bool,
+    version: u64,
+    bids: BTreeMap<Decimal, Decimal>,
+    asks: BTreeMap<Decimal, Decimal>,
+    exchange_sequence: Option<u64>,
+    exchange_ts_ms: Option<TimestampMs>,
+    received_ts_ms: Option<TimestampMs>,
+    tick_size: Option<Decimal>,
+    min_order_size: Option<Decimal>,
+    fee_schedule: Option<FeeSchedule>,
+}
+
+impl BookState {
+    fn new(
+        token_id: String,
+        shard: u32,
+        generation: u64,
+        tick_size: Option<Decimal>,
+        min_order_size: Option<Decimal>,
+        fee_schedule: Option<FeeSchedule>,
+    ) -> Self {
+        Self {
+            token_id,
+            shard,
+            generation,
+            ready: false,
+            repair_required: false,
+            version: 0,
+            bids: BTreeMap::new(),
+            asks: BTreeMap::new(),
+            exchange_sequence: None,
+            exchange_ts_ms: None,
+            received_ts_ms: None,
+            tick_size,
+            min_order_size,
+            fee_schedule,
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct BookCache {
+    pending_limit: usize,
+    states: BTreeMap<String, BookState>,
+    pending: BTreeMap<String, VecDeque<BookDelta>>,
+    stats: BookStats,
+}
+
+impl BookCache {
+    pub fn new(pending_limit: usize) -> Self {
+        Self {
+            pending_limit: pending_limit.max(1),
+            states: BTreeMap::new(),
+            pending: BTreeMap::new(),
+            stats: BookStats::default(),
+        }
+    }
+
+    pub fn register(
+        &mut self,
+        token_id: &str,
+        shard: u32,
+        generation: u64,
+        tick_size: Option<Decimal>,
+        min_order_size: Option<Decimal>,
+        fee_schedule: Option<FeeSchedule>,
+    ) {
+        let state = self.states.entry(token_id.to_string()).or_insert_with(|| {
+            BookState::new(
+                token_id.to_string(),
+                shard,
+                generation,
+                tick_size,
+                min_order_size,
+                fee_schedule.clone(),
+            )
+        });
+        state.shard = shard;
+        state.generation = state.generation.max(generation);
+        if tick_size.is_some() {
+            state.tick_size = tick_size;
+        }
+        if min_order_size.is_some() {
+            state.min_order_size = min_order_size;
+        }
+        if fee_schedule.is_some() {
+            state.fee_schedule = fee_schedule;
+        }
+    }
+
+    pub fn apply_snapshot(
+        &mut self,
+        snapshot: &BookSnapshot,
+        received_ts_ms: TimestampMs,
+        shard: u32,
+        generation: u64,
+    ) -> Result<ApplyResult, BookError> {
+        validate_levels(&snapshot.bids, Side::Buy)?;
+        validate_levels(&snapshot.asks, Side::Sell)?;
+        let state = self
+            .states
+            .get_mut(&snapshot.token_id)
+            .ok_or_else(|| BookError::Unregistered(snapshot.token_id.clone()))?;
+
+        if generation < state.generation {
+            self.stats.stale_updates += 1;
+            return Ok(ApplyResult {
+                applied: false,
+                gap: None,
+                reason: Some("stale_generation_snapshot".to_string()),
+            });
+        }
+        if generation == state.generation
+            && state
+                .exchange_ts_ms
+                .is_some_and(|last| snapshot.exchange_ts_ms < last)
+        {
+            self.stats.stale_updates += 1;
+            return Ok(ApplyResult {
+                applied: false,
+                gap: None,
+                reason: Some("stale_snapshot".to_string()),
+            });
+        }
+
+        state.shard = shard;
+        state.generation = generation;
+        state.bids = levels_to_map(&snapshot.bids, Side::Buy)?;
+        state.asks = levels_to_map(&snapshot.asks, Side::Sell)?;
+        state.exchange_sequence = snapshot.sequence;
+        state.exchange_ts_ms = Some(snapshot.exchange_ts_ms);
+        state.received_ts_ms = Some(received_ts_ms);
+        state.tick_size = snapshot.tick_size.or(state.tick_size);
+        state.min_order_size = snapshot.min_order_size.or(state.min_order_size);
+        state.ready = true;
+        state.repair_required = false;
+        state.version += 1;
+
+        let pending = self.pending.remove(&snapshot.token_id).unwrap_or_default();
+        for delta in pending {
+            let newer_ts = delta.exchange_ts_ms > snapshot.exchange_ts_ms;
+            let newer_seq = match (delta.sequence, snapshot.sequence) {
+                (Some(delta_seq), Some(snapshot_seq)) => delta_seq > snapshot_seq,
+                _ => false,
+            };
+            if !newer_ts && !newer_seq {
+                continue;
+            }
+            let result = self.apply_delta(&delta, received_ts_ms, shard, generation)?;
+            if result.gap.is_some() {
+                return Ok(result);
+            }
+        }
+
+        Ok(ApplyResult {
+            applied: true,
+            gap: None,
+            reason: None,
+        })
+    }
+
+    pub fn apply_delta(
+        &mut self,
+        delta: &BookDelta,
+        received_ts_ms: TimestampMs,
+        shard: u32,
+        generation: u64,
+    ) -> Result<ApplyResult, BookError> {
+        let state = self
+            .states
+            .get_mut(&delta.token_id)
+            .ok_or_else(|| BookError::Unregistered(delta.token_id.clone()))?;
+
+        if generation != state.generation {
+            let gap = invalidate_state(
+                &mut self.stats,
+                state,
+                shard,
+                generation,
+                delta.exchange_ts_ms,
+                "generation_change",
+            );
+            return Ok(ApplyResult {
+                applied: false,
+                gap: Some(gap),
+                reason: Some("generation_change".to_string()),
+            });
+        }
+
+        if !state.ready {
+            let queue = self.pending.entry(delta.token_id.clone()).or_default();
+            if queue.len() >= self.pending_limit {
+                queue.pop_front();
+                self.stats.invalid_updates += 1;
+            }
+            queue.push_back(delta.clone());
+            let gap = Gap {
+                token_id: delta.token_id.clone(),
+                shard,
+                generation,
+                reason: "delta_before_snapshot".to_string(),
+                exchange_ts_ms: delta.exchange_ts_ms,
+            };
+            self.stats.gaps += 1;
+            return Ok(ApplyResult {
+                applied: false,
+                gap: Some(gap),
+                reason: Some("delta_before_snapshot".to_string()),
+            });
+        }
+
+        if let (Some(seq), Some(last_seq)) = (delta.sequence, state.exchange_sequence) {
+            if seq <= last_seq {
+                if changes_are_idempotent(state, &delta.changes) {
+                    return Ok(ApplyResult {
+                        applied: true,
+                        gap: None,
+                        reason: Some("idempotent_delta".to_string()),
+                    });
+                }
+                self.stats.stale_updates += 1;
+                return Ok(ApplyResult {
+                    applied: false,
+                    gap: None,
+                    reason: Some("stale_delta".to_string()),
+                });
+            }
+            if seq > last_seq + 1 {
+                let gap = invalidate_state(
+                    &mut self.stats,
+                    state,
+                    shard,
+                    generation,
+                    delta.exchange_ts_ms,
+                    "sequence_gap",
+                );
+                return Ok(ApplyResult {
+                    applied: false,
+                    gap: Some(gap),
+                    reason: Some("sequence_gap".to_string()),
+                });
+            }
+        }
+
+        if let Some(last_ts) = state.exchange_ts_ms {
+            if delta.exchange_ts_ms < last_ts {
+                if changes_are_idempotent(state, &delta.changes) {
+                    return Ok(ApplyResult {
+                        applied: true,
+                        gap: None,
+                        reason: Some("idempotent_delta".to_string()),
+                    });
+                }
+                self.stats.stale_updates += 1;
+                if last_ts - delta.exchange_ts_ms > MAX_CAUSAL_SERVER_REGRESSION_MS {
+                    let gap = invalidate_state(
+                        &mut self.stats,
+                        state,
+                        shard,
+                        generation,
+                        delta.exchange_ts_ms,
+                        "server_time_regression",
+                    );
+                    return Ok(ApplyResult {
+                        applied: false,
+                        gap: Some(gap),
+                        reason: Some("server_time_regression".to_string()),
+                    });
+                }
+                return Ok(ApplyResult {
+                    applied: false,
+                    gap: None,
+                    reason: Some("stale_delta".to_string()),
+                });
+            }
+        }
+
+        apply_changes(state, &delta.changes)?;
+        state.exchange_sequence = delta.sequence.or(state.exchange_sequence);
+        state.exchange_ts_ms = Some(delta.exchange_ts_ms);
+        state.received_ts_ms = Some(received_ts_ms);
+        state.version += delta.changes.len() as u64;
+        Ok(ApplyResult {
+            applied: true,
+            gap: None,
+            reason: None,
+        })
+    }
+
+    pub fn apply_tick_size_change(
+        &mut self,
+        change: &TickSizeChange,
+        received_ts_ms: TimestampMs,
+        _shard: u32,
+        generation: u64,
+    ) -> Result<ApplyResult, BookError> {
+        if change.new_tick_size <= Decimal::ZERO || change.new_tick_size > Decimal::ONE {
+            return Err(BookError::Invalid(
+                "new tick size must be within (0, 1]".to_string(),
+            ));
+        }
+        let state = self
+            .states
+            .get_mut(&change.token_id)
+            .ok_or_else(|| BookError::Unregistered(change.token_id.clone()))?;
+        if generation < state.generation
+            || state
+                .exchange_ts_ms
+                .is_some_and(|last| change.exchange_ts_ms < last)
+        {
+            self.stats.stale_updates += 1;
+            return Ok(ApplyResult {
+                applied: false,
+                gap: None,
+                reason: Some("stale_tick_change".to_string()),
+            });
+        }
+        state.tick_size = Some(change.new_tick_size);
+        state.exchange_ts_ms = Some(change.exchange_ts_ms);
+        state.received_ts_ms = Some(received_ts_ms);
+        state.version += 1;
+        Ok(ApplyResult {
+            applied: true,
+            gap: None,
+            reason: None,
+        })
+    }
+
+    pub fn invalidate(&mut self, token_id: &str, reason: &str) -> Result<(), BookError> {
+        let state = self
+            .states
+            .get_mut(token_id)
+            .ok_or_else(|| BookError::Unregistered(token_id.to_string()))?;
+        let ts = state.exchange_ts_ms.unwrap_or(0);
+        let shard = state.shard;
+        let generation = state.generation;
+        invalidate_state(&mut self.stats, state, shard, generation, ts, reason);
+        Ok(())
+    }
+
+    pub fn snapshot(&self, token_id: &str) -> Option<BookView> {
+        let state = self.states.get(token_id)?;
+        let bids = if state.ready {
+            state
+                .bids
+                .iter()
+                .rev()
+                .map(|(price, size)| Level {
+                    price: *price,
+                    size: *size,
+                })
+                .collect()
+        } else {
+            Vec::new()
+        };
+        let asks = if state.ready {
+            state
+                .asks
+                .iter()
+                .map(|(price, size)| Level {
+                    price: *price,
+                    size: *size,
+                })
+                .collect()
+        } else {
+            Vec::new()
+        };
+        Some(BookView {
+            token_id: state.token_id.clone(),
+            shard: state.shard,
+            generation: state.generation,
+            ready: state.ready,
+            repair_required: state.repair_required,
+            version: state.version,
+            best_bid: bids.first().map(|level| level.price),
+            best_ask: asks.first().map(|level| level.price),
+            bids,
+            asks,
+            exchange_sequence: state.exchange_sequence,
+            exchange_ts_ms: state.exchange_ts_ms,
+            received_ts_ms: state.received_ts_ms,
+            tick_size: state.tick_size,
+            min_order_size: state.min_order_size,
+            fee_schedule: state.fee_schedule.clone(),
+        })
+    }
+
+    pub fn stats(&self) -> BookStats {
+        BookStats {
+            registered_tokens: self.states.len(),
+            ready_tokens: self.states.values().filter(|state| state.ready).count(),
+            pending_deltas: self.pending.values().map(VecDeque::len).sum(),
+            ..self.stats
+        }
+    }
+}
+
+fn invalidate_state(
+    stats: &mut BookStats,
+    state: &mut BookState,
+    shard: u32,
+    generation: u64,
+    exchange_ts_ms: TimestampMs,
+    reason: &str,
+) -> Gap {
+    state.ready = false;
+    state.repair_required = true;
+    state.version += 1;
+    stats.gaps += 1;
+    Gap {
+        token_id: state.token_id.clone(),
+        shard,
+        generation,
+        reason: reason.to_string(),
+        exchange_ts_ms,
+    }
+}
+
+fn levels_to_map(levels: &[Level], side: Side) -> Result<BTreeMap<Decimal, Decimal>, BookError> {
+    let mut out = BTreeMap::new();
+    for level in levels {
+        if level.size.is_zero() {
+            continue;
+        }
+        if out.insert(level.price, level.size).is_some() {
+            return Err(BookError::Invalid(format!(
+                "duplicate {} price {}",
+                side_name(side),
+                level.price
+            )));
+        }
+    }
+    Ok(out)
+}
+
+fn side_name(side: Side) -> &'static str {
+    match side {
+        Side::Buy => "bid",
+        Side::Sell => "ask",
+    }
+}
+
+fn apply_changes(state: &mut BookState, changes: &[LevelChange]) -> Result<(), BookError> {
+    for change in changes {
+        if change.price < Decimal::ZERO || change.price > Decimal::ONE {
+            return Err(BookError::Invalid(
+                "level price must be within [0, 1]".to_string(),
+            ));
+        }
+        if change.size < Decimal::ZERO {
+            return Err(BookError::Invalid(
+                "level size must be non-negative".to_string(),
+            ));
+        }
+        let side = match change.side {
+            Side::Buy => &mut state.bids,
+            Side::Sell => &mut state.asks,
+        };
+        if change.size.is_zero() {
+            side.remove(&change.price);
+        } else {
+            side.insert(change.price, change.size);
+        }
+    }
+    Ok(())
+}
+
+fn changes_are_idempotent(state: &BookState, changes: &[LevelChange]) -> bool {
+    if changes.is_empty() {
+        return false;
+    }
+    changes.iter().all(|change| {
+        let side = match change.side {
+            Side::Buy => &state.bids,
+            Side::Sell => &state.asks,
+        };
+        match side.get(&change.price).copied() {
+            Some(current) => current == change.size,
+            None => change.size.is_zero(),
+        }
+    })
+}
+
+pub(crate) fn validate_levels(levels: &[Level], side: Side) -> Result<(), BookError> {
+    let mut seen = std::collections::BTreeSet::new();
+    for level in levels {
+        if level.price < Decimal::ZERO || level.price > Decimal::ONE {
+            return Err(BookError::Invalid(
+                "level price must be within [0, 1]".to_string(),
+            ));
+        }
+        if level.size < Decimal::ZERO {
+            return Err(BookError::Invalid(
+                "level size must be non-negative".to_string(),
+            ));
+        }
+        if !seen.insert(level.price) {
+            return Err(BookError::Invalid(format!(
+                "duplicate {} price {}",
+                side_name(side),
+                level.price
+            )));
+        }
+    }
+    Ok(())
+}

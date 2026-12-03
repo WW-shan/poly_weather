@@ -1,0 +1,42 @@
+[package]
+name = "polyweather-collector"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.100"
+description = "Generic, read-only Polymarket public market data collector and MM replay core"
+license = "MIT"
+
+[lib]
+name = "polyweather_collector"
+path = "src/lib.rs"
+
+[[bin]]
+name = "polyweather-collector"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "1"
+chrono = { version = "0.4", features = ["serde"] }
+clap = { version = "4", features = ["derive", "env"] }
+flate2 = "1"
+futures-util = "0.3"
+hex = "0.4"
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls", "socks", "gzip", "brotli", "deflate"] }
+rust_decimal = { version = "1", features = ["serde"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+thiserror = "2"
+tokio-rustls = "0.26"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "signal", "sync", "time"] }
+tokio-socks = "0.5"
+tokio-tungstenite = { version = "0.28", features = ["rustls-tls-webpki-roots"] }
+webpki-roots = "1"
+toml = "0.8"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+url = "2"
+uuid = { version = "1", features = ["v4"] }
+
+[dev-dependencies]
+tempfile = "3"

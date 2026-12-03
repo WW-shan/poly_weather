@@ -1,0 +1,105 @@
+{
+  "schema": "polyweather.rust_collector_canary.v1",
+  "recorded_at_utc": "2026-12-03T05:18:48Z",
+  "catalog": {
+    "profile": "weather",
+    "query": "tag_slug=weather&closed=false",
+    "market_count": 2259,
+    "leg_count": 4518,
+    "outcome_arity": {
+      "2": 2259
+    },
+    "missing_fee_schedule": 0,
+    "missing_tick_size": 0,
+    "missing_min_order_size": 0,
+    "source_sha256": "f574f56a4f2010c531b239492e6fbc2510933d48f819d44bcc3f36d1fc092933"
+  },
+  "transport_canary": {
+    "session_id": "66aa8f15af1d4b23a8797b28a09b785b",
+    "duration_seconds": 427.3,
+    "records": 1326891,
+    "registered_tokens": 4518,
+    "ready_tokens": 4518,
+    "event_types": {
+      "book_delta": 1320322,
+      "book_snapshot": 5242,
+      "heartbeat": 211,
+      "market_metadata": 4,
+      "membership": 1,
+      "public_trade": 1098,
+      "tick_size_change": 12,
+      "trade_sweep": 1
+    },
+    "public_trades": 737,
+    "trade_sweeps_total": 1,
+    "trade_sweeps_complete": 1,
+    "complete_sweep": {
+      "conditions": 2259,
+      "succeeded": 2259,
+      "failed": 0,
+      "pages": 2259,
+      "trades_written": 289
+    },
+    "journal_sha256": "48e3d04f2bd3fbf812776845f0ebd230025aa362b2eab36717c30fddaf865201",
+    "journal_bytes": 126758752,
+    "uncompressed_bytes": 790384322,
+    "gzip_ratio": 0.1604,
+    "projected_14d_bytes": 358862019418,
+    "readiness_status": "DATA_BLOCKED",
+    "note": "pre-final fast-gzip canary; one complete all-condition trade sweep; 4516/4518 metadata legs because enrichment landed after this run"
+  },
+  "compression_canary": {
+    "session_id": "7f5339c227b34def94e3bd14e024b323",
+    "duration_seconds": 148.3,
+    "records": 450826,
+    "registered_tokens": 4518,
+    "ready_tokens": 4518,
+    "event_types": {
+      "book_delta": 445964,
+      "book_snapshot": 4694,
+      "heartbeat": 36,
+      "membership": 1,
+      "public_trade": 130,
+      "trade_sweep": 1
+    },
+    "metadata_complete_legs": 4518,
+    "public_trades": 42,
+    "trade_sweeps_total": 1,
+    "trade_sweeps_complete": 0,
+    "journal_sha256": "6d4dabfd454a6ab0833dcf12dacac36a42c776a7d59ffe8808a44178e210b720",
+    "journal_bytes": 33972941,
+    "uncompressed_bytes": 272591130,
+    "gzip_ratio": 0.1246,
+    "growth_bytes_per_day": 19796202317,
+    "projected_14d_bytes": 277146832438,
+    "max_unresolved_gap_seconds": 109,
+    "readiness_status": "DATA_INCOMPLETE"
+  },
+  "replay_probe": {
+    "events": "data/rust/full-canary-2/weather/1eb15e0e8c0b47a99fdf8a26f422f162/events.jsonl.gz",
+    "input_records": 352786,
+    "processed_records": 6,
+    "ready_tokens": 1,
+    "full_depth_snapshot": true,
+    "canonical_public_trades": 0,
+    "elapsed_seconds_approx": 1.7,
+    "peak_rss_bytes_approx": 126418944
+  },
+  "resolution_probe": {
+    "condition_id": "0x7e2b222d0aa22c5086058c2a3fa69217a3f6b1073e2287ed11f3ab26753a35d6",
+    "closed": true,
+    "closed_time_ms": 1796253705774,
+    "uma_resolution_status": "resolved",
+    "exact_settlement": true,
+    "winning_token_id": "10484174517303084729004113747397789918501038264822503976658159644227366382948"
+  },
+  "boundaries": {
+    "public_l2_only": true,
+    "private_lifecycle": "DATA_BLOCKED",
+    "exact_own_queue": "DATA_BLOCKED",
+    "private_fee_receipts": "DATA_BLOCKED",
+    "pnl": "PNL_PENDING",
+    "production": "NO-GO"
+  },
+  "conclusion": "Full-universe public transport, compressed streaming WAL, exact trade sweeps, settlement parser, and arbitrary-leg replay are canary-verified. This is not a 24h pilot, not a 14-day full-MM window, has zero settled legs in the canary, and is DATA_INCOMPLETE for MM backtesting."
+}

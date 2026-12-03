@@ -1,0 +1,555 @@
+use crate::book::BookCache;
+use crate::journal::{EventPayload, JournalRecord};
+use crate::model::{
+    BookSnapshot, FeeSchedule, MarketMetadata, PublicTrade, SettlementEvent, Side, TickSizeChange,
+    TimestampMs,
+};
+use rust_decimal::{Decimal, RoundingStrategy};
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+use thiserror::Error;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum QueueModel {
+    PublicL2TouchConservative { participation: Decimal },
+}
+
+impl QueueModel {
+    pub fn public_l2_touch_conservative(participation: Decimal) -> Self {
+        Self::PublicL2TouchConservative { participation }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OrderIntent {
+    pub order_id: String,
+    pub condition_id: String,
+    pub token_id: String,
+    pub side: Side,
+    pub price: Decimal,
+    pub size: Decimal,
+    pub created_at_ms: TimestampMs,
+    pub latency_ms: u64,
+    pub cancel_at_ms: Option<TimestampMs>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Fill {
+    pub order_id: String,
+    pub token_id: String,
+    pub side: Side,
+    pub price: Decimal,
+    pub size: Decimal,
+    pub exchange_ts_ms: TimestampMs,
+    pub received_ts_ms: TimestampMs,
+    pub queue_ahead_consumed: Decimal,
+    pub fee: Decimal,
+    pub own_fill_exact: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ExecutionReport {
+    pub fills: Vec<Fill>,
+    pub inventory: BTreeMap<String, Decimal>,
+    pub cash: Decimal,
+    pub fees: Decimal,
+    pub unresolved_positions: usize,
+    pub pnl_status: String,
+    pub production: String,
+    pub private_lifecycle: String,
+    pub queue_model: String,
+}
+
+#[derive(Debug, Clone)]
+struct SimulatedOrder {
+    intent: OrderIntent,
+    remaining: Decimal,
+    queue_ahead: Decimal,
+    fee_schedule: Option<FeeSchedule>,
+}
+
+#[derive(Debug, Clone)]
+pub struct ExecutionSimulator {
+    book: BookCache,
+    queue_model: QueueModel,
+    markets: BTreeMap<String, MarketMetadata>,
+    orders: BTreeMap<String, SimulatedOrder>,
+    inventory: BTreeMap<String, Decimal>,
+    fills: Vec<Fill>,
+    cash: Decimal,
+    fees: Decimal,
+    settled_markets: std::collections::BTreeSet<String>,
+}
+
+#[derive(Debug, Error)]
+pub enum ExecutionError {
+    #[error("execution error: {0}")]
+    Message(String),
+}
+
+impl ExecutionSimulator {
+    pub fn new(queue_model: QueueModel) -> Self {
+        Self {
+            book: BookCache::new(10_000),
+            queue_model,
+            markets: BTreeMap::new(),
+            orders: BTreeMap::new(),
+            inventory: BTreeMap::new(),
+            fills: Vec::new(),
+            cash: Decimal::ZERO,
+            fees: Decimal::ZERO,
+            settled_markets: std::collections::BTreeSet::new(),
+        }
+    }
+
+    pub fn register_market(&mut self, market: &MarketMetadata) {
+        for leg in &market.outcomes {
+            self.book.register(
+                &leg.token_id,
+                0,
+                1,
+                market.tick_size,
+                market.min_order_size,
+                market.fee_schedule.clone(),
+            );
+        }
+        self.markets
+            .insert(market.condition_id.clone(), market.clone());
+    }
+
+    pub fn apply_snapshot(
+        &mut self,
+        snapshot: &BookSnapshot,
+        received_ts_ms: TimestampMs,
+        shard: u32,
+        generation: u64,
+    ) -> Result<(), ExecutionError> {
+        self.book
+            .apply_snapshot(snapshot, received_ts_ms, shard, generation)
+            .map_err(|error| ExecutionError::Message(error.to_string()))?;
+        Ok(())
+    }
+
+    pub fn submit_order(&mut self, order: OrderIntent) -> Result<(), ExecutionError> {
+        if order.size <= Decimal::ZERO {
+            return Err(ExecutionError::Message(
+                "order size must be positive".to_string(),
+            ));
+        }
+        if order.price < Decimal::ZERO || order.price > Decimal::ONE {
+            return Err(ExecutionError::Message(
+                "order price must be within [0, 1]".to_string(),
+            ));
+        }
+        let market = self
+            .markets
+            .get(&order.condition_id)
+            .ok_or_else(|| ExecutionError::Message("unknown condition".to_string()))?;
+        if !market
+            .outcomes
+            .iter()
+            .any(|leg| leg.token_id == order.token_id)
+        {
+            return Err(ExecutionError::Message(
+                "token does not belong to condition".to_string(),
+            ));
+        }
+        if market.fee_schedule.is_none() {
+            return Err(ExecutionError::Message(
+                "missing point-in-time fee schedule; zero is not inferred".to_string(),
+            ));
+        }
+        let view = self
+            .book
+            .snapshot(&order.token_id)
+            .ok_or_else(|| ExecutionError::Message("token is not registered".to_string()))?;
+        if !view.ready {
+            return Err(ExecutionError::Message("book is not ready".to_string()));
+        }
+        let tick_size = view.tick_size.ok_or_else(|| {
+            ExecutionError::Message(
+                "missing point-in-time tick size; alignment is not inferred".to_string(),
+            )
+        })?;
+        if tick_size <= Decimal::ZERO {
+            return Err(ExecutionError::Message(
+                "point-in-time tick size is invalid".to_string(),
+            ));
+        }
+        if order.price % tick_size != Decimal::ZERO {
+            return Err(ExecutionError::Message(
+                "order price is not aligned to the public tick size".to_string(),
+            ));
+        }
+        let min_order_size = view.min_order_size.ok_or_else(|| {
+            ExecutionError::Message(
+                "missing point-in-time minimum order size; zero is not inferred".to_string(),
+            )
+        })?;
+        if min_order_size > Decimal::ZERO && order.size < min_order_size {
+            return Err(ExecutionError::Message(format!(
+                "order size {} is below public minimum {}",
+                order.size, min_order_size
+            )));
+        }
+        let queue_ahead = match order.side {
+            Side::Buy => view
+                .bids
+                .iter()
+                .filter(|level| level.price >= order.price)
+                .map(|level| level.size)
+                .sum(),
+            Side::Sell => view
+                .asks
+                .iter()
+                .filter(|level| level.price <= order.price)
+                .map(|level| level.size)
+                .sum(),
+        };
+        let fee_schedule = market.fee_schedule.clone();
+        self.orders.insert(
+            order.order_id.clone(),
+            SimulatedOrder {
+                remaining: order.size,
+                queue_ahead,
+                intent: order,
+                fee_schedule,
+            },
+        );
+        Ok(())
+    }
+
+    pub fn cancel_order(&mut self, order_id: &str, at_ms: TimestampMs) -> bool {
+        let Some(order) = self.orders.get(order_id) else {
+            return false;
+        };
+        if order
+            .intent
+            .cancel_at_ms
+            .is_some_and(|cancel| at_ms >= cancel)
+        {
+            self.orders.remove(order_id);
+            return true;
+        }
+        false
+    }
+
+    pub fn on_public_trade(
+        &mut self,
+        trade: &PublicTrade,
+        received_ts_ms: TimestampMs,
+    ) -> Result<Vec<Fill>, ExecutionError> {
+        if trade.source != crate::model::PublicTradeSource::DataApi {
+            return Ok(Vec::new());
+        }
+        let cancel_ids = self
+            .orders
+            .iter()
+            .filter(|(_, order)| {
+                order
+                    .intent
+                    .cancel_at_ms
+                    .is_some_and(|cancel| trade.exchange_ts_ms >= cancel)
+            })
+            .map(|(id, _)| id.clone())
+            .collect::<Vec<_>>();
+        for id in cancel_ids {
+            self.orders.remove(&id);
+        }
+
+        let participation = match self.queue_model {
+            QueueModel::PublicL2TouchConservative { participation } => participation,
+        };
+        let mut new_fills = Vec::new();
+        let order_ids = self.orders.keys().cloned().collect::<Vec<_>>();
+        for order_id in order_ids {
+            let fill_to_apply = {
+                let Some(order) = self.orders.get_mut(&order_id) else {
+                    continue;
+                };
+                if order.intent.token_id != trade.token_id {
+                    continue;
+                }
+                let arrival = order.intent.created_at_ms + order.intent.latency_ms as TimestampMs;
+                if trade.exchange_ts_ms < arrival {
+                    continue;
+                }
+                let opposing = matches!(
+                    (order.intent.side, trade.side),
+                    (Side::Buy, Side::Sell) | (Side::Sell, Side::Buy)
+                );
+                let crosses = match order.intent.side {
+                    Side::Buy => trade.price <= order.intent.price,
+                    Side::Sell => trade.price >= order.intent.price,
+                };
+                if !opposing || !crosses {
+                    continue;
+                }
+
+                let queue_consumed = order.queue_ahead.min(trade.size).max(Decimal::ZERO);
+                order.queue_ahead -= queue_consumed;
+                let available = trade.size - queue_consumed;
+                if available <= Decimal::ZERO || order.remaining <= Decimal::ZERO {
+                    continue;
+                }
+                let fill_size = order.remaining.min(available * participation);
+                if fill_size <= Decimal::ZERO {
+                    continue;
+                }
+                let maker = true;
+                let fee = order
+                    .fee_schedule
+                    .as_ref()
+                    .map(|schedule| fee_for_fill(schedule, order.intent.price, fill_size, maker))
+                    .unwrap_or(Decimal::ZERO);
+                order.remaining -= fill_size;
+                Some(Fill {
+                    order_id: order_id.clone(),
+                    token_id: order.intent.token_id.clone(),
+                    side: order.intent.side,
+                    price: order.intent.price,
+                    size: fill_size,
+                    exchange_ts_ms: trade.exchange_ts_ms,
+                    received_ts_ms,
+                    queue_ahead_consumed: queue_consumed,
+                    fee,
+                    own_fill_exact: false,
+                })
+            };
+            if let Some(fill) = fill_to_apply {
+                self.apply_fill(&fill);
+                self.fills.push(fill.clone());
+                new_fills.push(fill);
+                if self
+                    .orders
+                    .get(&order_id)
+                    .is_some_and(|order| order.remaining <= Decimal::ZERO)
+                {
+                    self.orders.remove(&order_id);
+                }
+            }
+        }
+        Ok(new_fills)
+    }
+
+    pub fn settle(&mut self, settlement: &SettlementEvent) -> Result<(), ExecutionError> {
+        let market = self
+            .markets
+            .get(&settlement.condition_id)
+            .cloned()
+            .ok_or_else(|| ExecutionError::Message("unknown settlement condition".to_string()))?;
+        if !market
+            .outcomes
+            .iter()
+            .any(|leg| leg.token_id == settlement.winning_token_id)
+        {
+            return Err(ExecutionError::Message(
+                "settlement winner is not an outcome of the condition".to_string(),
+            ));
+        }
+        for leg in &market.outcomes {
+            let position = self
+                .inventory
+                .get(&leg.token_id)
+                .copied()
+                .unwrap_or(Decimal::ZERO);
+            if leg.token_id == settlement.winning_token_id {
+                self.cash += position;
+            }
+            self.inventory.insert(leg.token_id.clone(), Decimal::ZERO);
+        }
+        self.settled_markets.insert(settlement.condition_id.clone());
+        Ok(())
+    }
+
+    pub fn apply_tick_size_change(
+        &mut self,
+        change: &TickSizeChange,
+        received_ts_ms: TimestampMs,
+        shard: u32,
+        generation: u64,
+    ) -> Result<(), ExecutionError> {
+        self.book
+            .apply_tick_size_change(change, received_ts_ms, shard, generation)
+            .map_err(|error| ExecutionError::Message(error.to_string()))?;
+        Ok(())
+    }
+
+    pub fn invalidate_token(&mut self, token_id: &str, reason: &str) {
+        let _ = self.book.invalidate(token_id, reason);
+        self.orders
+            .retain(|_, order| order.intent.token_id != token_id);
+    }
+
+    pub fn inventory(&self, token_id: &str) -> Decimal {
+        self.inventory
+            .get(token_id)
+            .copied()
+            .unwrap_or(Decimal::ZERO)
+    }
+
+    pub fn report(&self) -> ExecutionReport {
+        let queue_model = match self.queue_model {
+            QueueModel::PublicL2TouchConservative { .. } => {
+                "public_l2_touch_conservative_v1".to_string()
+            }
+        };
+        ExecutionReport {
+            fills: self.fills.clone(),
+            inventory: self.inventory.clone(),
+            cash: self.cash,
+            fees: self.fees,
+            unresolved_positions: self
+                .inventory
+                .values()
+                .filter(|position| !position.is_zero())
+                .count(),
+            pnl_status: crate::PNL_STATUS.to_string(),
+            production: crate::PRODUCTION_STATUS.to_string(),
+            private_lifecycle: crate::PRIVATE_LIFECYCLE_STATUS.to_string(),
+            queue_model,
+        }
+    }
+
+    fn apply_fill(&mut self, fill: &Fill) {
+        let signed = match fill.side {
+            Side::Buy => fill.size,
+            Side::Sell => -fill.size,
+        };
+        *self
+            .inventory
+            .entry(fill.token_id.clone())
+            .or_insert(Decimal::ZERO) += signed;
+        match fill.side {
+            Side::Buy => {
+                self.cash -= fill.price * fill.size + fill.fee;
+            }
+            Side::Sell => {
+                self.cash += fill.price * fill.size - fill.fee;
+            }
+        }
+        self.fees += fill.fee;
+    }
+}
+
+pub fn fee_for_fill(schedule: &FeeSchedule, price: Decimal, size: Decimal, maker: bool) -> Decimal {
+    if !schedule.fees_enabled || (maker && schedule.taker_only) || size <= Decimal::ZERO {
+        return Decimal::ZERO;
+    }
+    if price < Decimal::ZERO || price > Decimal::ONE {
+        return Decimal::ZERO;
+    }
+    let curve = price * (Decimal::ONE - price);
+    let mut fee = size * schedule.rate;
+    for _ in 0..schedule.exponent {
+        fee *= curve;
+    }
+    fee.round_dp_with_strategy(5, RoundingStrategy::MidpointAwayFromZero)
+}
+
+pub struct SimulationSpec<'a> {
+    pub records: &'a [JournalRecord],
+    pub token_id: &'a str,
+    pub side: Side,
+    pub price: Decimal,
+    pub size: Decimal,
+    pub participation: Decimal,
+    pub latency_ms: u64,
+    pub entry_at_ms: Option<TimestampMs>,
+}
+
+pub fn simulate_records(spec: SimulationSpec<'_>) -> Result<ExecutionReport, ExecutionError> {
+    let SimulationSpec {
+        records,
+        token_id,
+        side,
+        price,
+        size,
+        participation,
+        latency_ms,
+        entry_at_ms,
+    } = spec;
+    let mut ordered = records.to_vec();
+    ordered.sort_by_key(|record| (record.received_at_ms, record.sequence));
+    let mut simulator =
+        ExecutionSimulator::new(QueueModel::public_l2_touch_conservative(participation));
+    let mut token_markets: BTreeMap<String, MarketMetadata> = BTreeMap::new();
+    let mut submitted = false;
+
+    for record in &ordered {
+        match &record.payload {
+            EventPayload::Membership(epoch) => {
+                for market in &epoch.markets {
+                    simulator.register_market(market);
+                    for leg in &market.outcomes {
+                        token_markets.insert(leg.token_id.clone(), market.clone());
+                    }
+                }
+            }
+            EventPayload::MarketMetadata(market) => {
+                simulator.register_market(market);
+                for leg in &market.outcomes {
+                    token_markets.insert(leg.token_id.clone(), market.clone());
+                }
+            }
+            EventPayload::BookSnapshot(snapshot) => {
+                let _ = simulator.apply_snapshot(
+                    snapshot,
+                    record.received_at_ms,
+                    record.shard.unwrap_or(0),
+                    record.generation,
+                );
+                if !submitted
+                    && snapshot.token_id == token_id
+                    && entry_at_ms.is_none_or(|entry| record.received_at_ms >= entry)
+                {
+                    let market = token_markets.get(token_id).ok_or_else(|| {
+                        ExecutionError::Message(
+                            "target token is not in journal membership".to_string(),
+                        )
+                    })?;
+                    simulator.submit_order(OrderIntent {
+                        order_id: "simulated-order".to_string(),
+                        condition_id: market.condition_id.clone(),
+                        token_id: token_id.to_string(),
+                        side,
+                        price,
+                        size,
+                        created_at_ms: record.received_at_ms,
+                        latency_ms,
+                        cancel_at_ms: None,
+                    })?;
+                    submitted = true;
+                }
+            }
+            EventPayload::PublicTrade(trade) => {
+                let _ = simulator.on_public_trade(trade, record.received_at_ms)?;
+            }
+            EventPayload::Gap(gap) if gap.token_id == token_id => {
+                simulator.invalidate_token(&gap.token_id, &gap.reason);
+            }
+            EventPayload::TickSizeChange(change) => {
+                let _ = simulator.apply_tick_size_change(
+                    change,
+                    record.received_at_ms,
+                    record.shard.unwrap_or(0),
+                    record.generation,
+                );
+            }
+            EventPayload::Settlement(settlement) => {
+                if let Some(market) = token_markets.get(token_id) {
+                    if market.condition_id == settlement.condition_id {
+                        let _ = simulator.settle(settlement);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    if !submitted {
+        return Err(ExecutionError::Message(
+            "no eligible book snapshot for simulated order".to_string(),
+        ));
+    }
+    Ok(simulator.report())
+}

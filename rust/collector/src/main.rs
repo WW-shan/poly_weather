@@ -1,0 +1,496 @@
+use anyhow::{bail, Context, Result};
+use clap::{Parser, Subcommand, ValueEnum};
+use polyweather_collector::catalog::ProfileSpec;
+use polyweather_collector::client::PublicClient;
+use polyweather_collector::collector::{run_collector, CollectorOptions};
+use polyweather_collector::coverage::{measure_storage, scan_journal, scan_journal_path};
+use polyweather_collector::journal::{read_journal, JournalRecord};
+use polyweather_collector::readiness::{evaluate_readiness, ReadinessPolicy};
+use polyweather_collector::replay::{
+    replay_journal_path, replay_journal_path_for_tokens, replay_records, ReplayClock,
+};
+use serde_json::json;
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+#[derive(Debug, Parser)]
+#[command(
+    name = "polyweather-collector",
+    version,
+    about = "Read-only Polymarket public market data collector"
+)]
+struct Cli {
+    #[command(subcommand)]
+    command: Command,
+}
+
+#[derive(Debug, Subcommand)]
+enum Command {
+    /// Fetch one public Gamma catalog snapshot.
+    Catalog {
+        #[arg(long, default_value = "rust/profiles/weather.toml")]
+        profile: PathBuf,
+        #[arg(long)]
+        out: Option<PathBuf>,
+        #[arg(long)]
+        proxy: Option<String>,
+    },
+    /// Run a public-market collection session.
+    Collect {
+        #[arg(long, default_value = "rust/profiles/weather.toml")]
+        profile: PathBuf,
+        #[arg(long, default_value = "data/rust")]
+        out: PathBuf,
+        #[arg(long, value_parser = parse_duration_arg)]
+        duration: Option<Duration>,
+        #[arg(long)]
+        max_events: Option<u64>,
+        #[arg(long)]
+        max_markets: Option<usize>,
+        #[arg(long)]
+        proxy: Option<String>,
+        #[arg(long)]
+        ws_url: Option<String>,
+    },
+    /// Fetch public Gamma resolution evidence for 1..=20 conditions.
+    Resolution {
+        #[arg(long, required = true)]
+        condition: Vec<String>,
+        #[arg(long)]
+        proxy: Option<String>,
+    },
+    /// Replay one or more journal files by receive or exchange time.
+    Replay {
+        #[arg(long, required = true)]
+        events: Vec<PathBuf>,
+        #[arg(long)]
+        token: Vec<String>,
+        #[arg(long, default_value = "receive")]
+        clock: ClockArg,
+        #[arg(long)]
+        at_ms: Option<i64>,
+    },
+    /// Evaluate data coverage and MM readiness without making a PnL claim.
+    Coverage {
+        #[arg(long, required = true)]
+        events: Vec<PathBuf>,
+        #[arg(long, default_value = "rust/profiles/weather.toml")]
+        profile: PathBuf,
+        #[arg(long, default_value_t = 0)]
+        expected_trades: u64,
+        #[arg(long, default_value_t = 0)]
+        lifecycle_expected: u64,
+    },
+    /// Emit the pilot storage and coverage report.
+    PilotReport {
+        #[arg(long, required = true)]
+        events: Vec<PathBuf>,
+        #[arg(long, default_value = "rust/profiles/weather.toml")]
+        profile: PathBuf,
+        #[arg(long, default_value_t = 0)]
+        expected_trades: u64,
+        #[arg(long, default_value_t = 0)]
+        lifecycle_expected: u64,
+    },
+    /// Replay public events through the bounded queue/fill simulator.
+    Simulate {
+        #[arg(long, required = true)]
+        events: Vec<PathBuf>,
+        #[arg(long)]
+        token: String,
+        #[arg(long, value_enum)]
+        side: SideArg,
+        #[arg(long, value_parser = parse_decimal_arg)]
+        price: rust_decimal::Decimal,
+        #[arg(long, value_parser = parse_decimal_arg)]
+        size: rust_decimal::Decimal,
+        #[arg(long, value_parser = parse_decimal_arg, default_value = "1")]
+        participation: rust_decimal::Decimal,
+        #[arg(long, default_value_t = 0)]
+        latency_ms: u64,
+        #[arg(long)]
+        entry_at_ms: Option<i64>,
+    },
+}
+
+#[derive(Debug, Clone, Copy, ValueEnum)]
+enum SideArg {
+    Buy,
+    Sell,
+}
+
+#[derive(Debug, Clone, Copy, ValueEnum)]
+enum ClockArg {
+    Receive,
+    Exchange,
+}
+
+#[tokio::main]
+async fn main() -> Result<()> {
+    tracing_subscriber::fmt()
+        .with_env_filter(
+            tracing_subscriber::EnvFilter::try_from_default_env()
+                .unwrap_or_else(|_| "polyweather_collector=info".into()),
+        )
+        .try_init()
+        .ok();
+    let cli = Cli::parse();
+    match cli.command {
+        Command::Catalog {
+            profile,
+            out,
+            proxy,
+        } => {
+            let profile = load_profile(&profile)?;
+            let client = PublicClient::new(proxy.as_deref())?;
+            let page = client
+                .fetch_catalog(&profile, now_ms())
+                .await
+                .context("fetch catalog")?;
+            let value = json!({
+                "schema": "polyweather.catalog_page.v1",
+                "observed_at_ms": page.observed_at_ms,
+                "source_sha256": page.source_sha256,
+                "market_count": page.markets.len(),
+                "leg_count": page.markets.iter().map(|m| m.outcomes.len()).sum::<usize>(),
+                "markets": page.markets,
+            });
+            write_or_print(out.as_deref(), &value)?;
+        }
+        Command::Collect {
+            profile,
+            out,
+            duration,
+            max_events,
+            max_markets,
+            proxy,
+            ws_url,
+        } => {
+            let mut options = CollectorOptions::new(profile, out);
+            options.duration = duration;
+            options.max_events = max_events;
+            options.max_markets = max_markets;
+            options.proxy = proxy;
+            if let Some(ws_url) = ws_url {
+                options.ws_url = ws_url;
+            }
+            let report = run_collector(options).await?;
+            println!("{}", serde_json::to_string_pretty(&report)?);
+            if report.status != "stopped" {
+                bail!("collector ended with status {}", report.status);
+            }
+        }
+        Command::Resolution { condition, proxy } => {
+            let client = PublicClient::new(proxy.as_deref())?;
+            let page = client
+                .fetch_gamma_resolutions(&condition)
+                .await
+                .context("fetch Gamma resolutions")?;
+            let rows = page
+                .rows
+                .iter()
+                .map(|row| {
+                    json!({
+                        "condition_id": row.condition_id,
+                        "closed": row.closed,
+                        "closed_time_ms": row.closed_time_ms,
+                        "uma_resolution_status": row.uma_resolution_status,
+                        "exact_settlement": row.exact_settlement,
+                        "winning_token_id": row.winning_token_id,
+                        "outcomes": row.outcomes.iter().map(|outcome| json!({
+                            "token_id": outcome.token_id,
+                            "label": outcome.label,
+                            "price": outcome.price.map(|value| value.to_string()),
+                        })).collect::<Vec<_>>(),
+                    })
+                })
+                .collect::<Vec<_>>();
+            let value = json!({
+                "schema": "polyweather.gamma_resolution_page.v1",
+                "requested_conditions": condition,
+                "rows": rows,
+                "invalid_rows": page.invalid_rows,
+                "pnl_status": polyweather_collector::PNL_STATUS,
+                "production": polyweather_collector::PRODUCTION_STATUS,
+            });
+            println!("{}", serde_json::to_string_pretty(&value)?);
+        }
+        Command::Replay {
+            events,
+            token,
+            clock,
+            at_ms,
+        } => {
+            let replay_clock = match clock {
+                ClockArg::Receive => ReplayClock::Receive,
+                ClockArg::Exchange => ReplayClock::Exchange,
+            };
+            let (engine, input_records) =
+                if events.len() == 1 && events[0].is_file() && at_ms.is_none() {
+                    if token.is_empty() {
+                        let engine = replay_journal_path(replay_clock, &events[0], 100_000)?;
+                        let records = engine.summary().records;
+                        (engine, records)
+                    } else {
+                        replay_journal_path_for_tokens(replay_clock, &events[0], &token, 100_000)?
+                    }
+                } else {
+                    let records = load_records(&events)?;
+                    let filtered = filter_records(&records, clock, at_ms);
+                    let count = filtered.len() as u64;
+                    (replay_records(replay_clock, &filtered)?, count)
+                };
+            let snapshots = token
+                .iter()
+                .map(|token| {
+                    let view = engine.snapshot(token);
+                    let view = view
+                        .map(|view| {
+                            json!({
+                                "token_id": view.token_id,
+                                "shard": view.shard,
+                                "generation": view.generation,
+                                "ready": view.ready,
+                                "repair_required": view.repair_required,
+                                "version": view.version,
+                                "best_bid": view.best_bid.map(|v| v.to_string()),
+                                "best_ask": view.best_ask.map(|v| v.to_string()),
+                                "bids": view.bids.iter().map(|l| json!({"price": l.price.to_string(), "size": l.size.to_string()})).collect::<Vec<_>>(),
+                                "asks": view.asks.iter().map(|l| json!({"price": l.price.to_string(), "size": l.size.to_string()})).collect::<Vec<_>>(),
+                                "exchange_sequence": view.exchange_sequence,
+                                "exchange_ts_ms": view.exchange_ts_ms,
+                                "received_ts_ms": view.received_ts_ms,
+                                "tick_size": view.tick_size.map(|v| v.to_string()),
+                                "min_order_size": view.min_order_size.map(|v| v.to_string()),
+                            })
+                        })
+                        .unwrap_or(serde_json::Value::Null);
+                    (token.clone(), view)
+                })
+                .collect::<serde_json::Map<_, _>>();
+            let value = json!({
+                "schema": "polyweather.replay_report.v1",
+                "records": input_records,
+                "summary": {
+                    "records": engine.summary().records,
+                    "out_of_scope_events": engine.summary().out_of_scope_events,
+                    "gaps": engine.summary().gaps,
+                    "reconnects": engine.summary().reconnects,
+                    "ready_tokens": engine.summary().ready_tokens,
+                    "canonical_public_trades": engine.trades().len(),
+                    "settlements": engine.settlements().len(),
+                    "lifecycle_conditions": engine.lifecycle().len(),
+                    "last_received_at_ms": engine.summary().last_received_at_ms,
+                },
+                "snapshots": snapshots,
+                "pnl_status": polyweather_collector::PNL_STATUS,
+                "production": polyweather_collector::PRODUCTION_STATUS,
+            });
+            println!("{}", serde_json::to_string_pretty(&value)?);
+        }
+        Command::Coverage {
+            events,
+            profile,
+            expected_trades,
+            lifecycle_expected,
+        }
+        | Command::PilotReport {
+            events,
+            profile,
+            expected_trades,
+            lifecycle_expected,
+        } => {
+            let profile = load_profile(&profile)?;
+            let mut scan = if events.len() == 1 && events[0].is_file() {
+                scan_journal_path(
+                    &events[0],
+                    expected_trades,
+                    lifecycle_expected,
+                    None,
+                    100_000,
+                )?
+            } else {
+                let records = load_records(&events)?;
+                let duration_ms = records
+                    .iter()
+                    .map(|record| record.received_at_ms)
+                    .max()
+                    .unwrap_or(0)
+                    .saturating_sub(
+                        records
+                            .iter()
+                            .map(|record| record.received_at_ms)
+                            .min()
+                            .unwrap_or(0),
+                    )
+                    .max(0) as u64;
+                let storage = measure_storage(&events, records.len() as u64, duration_ms).ok();
+                scan_journal(&records, expected_trades, lifecycle_expected, storage)?
+            };
+            if scan.facts.storage.is_none() {
+                let duration_ms = scan
+                    .facts
+                    .session_ended_at_ms
+                    .saturating_sub(scan.facts.session_started_at_ms)
+                    .max(0) as u64;
+                scan.facts.storage =
+                    measure_storage(&events, scan.replay.records, duration_ms).ok();
+            }
+            let policy = ReadinessPolicy::from_profile(&profile);
+            let readiness = evaluate_readiness(&policy, &scan.facts);
+            let value = json!({
+                "schema": "polyweather.coverage_report.v1",
+                "membership_epochs": scan.membership_epochs,
+                "event_types": scan.event_types,
+                "replay": {
+                    "records": scan.replay.records,
+                    "out_of_scope_events": scan.replay.out_of_scope_events,
+                    "gaps": scan.replay.gaps,
+                    "reconnects": scan.replay.reconnects,
+                    "ready_tokens": scan.replay.ready_tokens,
+                },
+                "facts": {
+                    "session_started_at_ms": scan.facts.session_started_at_ms,
+                    "session_ended_at_ms": scan.facts.session_ended_at_ms,
+                    "admitted_legs": scan.facts.admitted_legs,
+                    "metadata_complete_legs": scan.facts.metadata_complete_legs,
+                    "leg_active_ms": scan.facts.leg_active_ms,
+                    "leg_ready_ms": scan.facts.leg_ready_ms,
+                    "unresolved_gap_seconds": scan.facts.unresolved_gap_seconds,
+                    "public_trades": scan.facts.public_trades,
+                    "expected_public_trades": scan.facts.expected_public_trades,
+                    "trade_sweeps_total": scan.facts.trade_sweeps_total,
+                    "trade_sweeps_complete": scan.facts.trade_sweeps_complete,
+                    "settled_legs": scan.facts.settled_legs,
+                    "active_event_clusters": scan.facts.active_event_clusters,
+                    "lifecycle_closes_expected": scan.facts.lifecycle_closes_expected,
+                    "lifecycle_closes_observed": scan.facts.lifecycle_closes_observed,
+                    "replay_pass": scan.facts.replay_pass,
+                    "membership_monotonic": scan.facts.membership_monotonic,
+                    "storage": scan.facts.storage.map(|s| json!({
+                        "logical_bytes": s.logical_bytes,
+                        "compressed_bytes": s.compressed_bytes,
+                        "events": s.events,
+                        "bytes_per_event": s.bytes_per_event.to_string(),
+                        "growth_bytes_per_day": s.growth_bytes_per_day,
+                        "projected_14d_bytes": s.projected_14d_bytes,
+                    })),
+                },
+                "readiness": {
+                    "status": readiness.status.as_str(),
+                    "pilot_pass": readiness.pilot_pass,
+                    "mm_pass": readiness.mm_pass,
+                    "reasons": readiness.reasons,
+                },
+                "pnl_status": readiness.pnl_status,
+                "production": readiness.production,
+                "private_lifecycle": polyweather_collector::PRIVATE_LIFECYCLE_STATUS,
+            });
+            println!("{}", serde_json::to_string_pretty(&value)?);
+        }
+        Command::Simulate {
+            events,
+            token,
+            side,
+            price,
+            size,
+            participation,
+            latency_ms,
+            entry_at_ms,
+        } => {
+            let records = load_records(&events)?;
+            let report = polyweather_collector::execution::simulate_records(
+                polyweather_collector::execution::SimulationSpec {
+                    records: &records,
+                    token_id: &token,
+                    side: match side {
+                        SideArg::Buy => polyweather_collector::model::Side::Buy,
+                        SideArg::Sell => polyweather_collector::model::Side::Sell,
+                    },
+                    price,
+                    size,
+                    participation,
+                    latency_ms,
+                    entry_at_ms,
+                },
+            )?;
+            println!("{}", serde_json::to_string_pretty(&report)?);
+        }
+    }
+    Ok(())
+}
+
+fn load_profile(path: &Path) -> Result<ProfileSpec> {
+    let raw = std::fs::read_to_string(path)
+        .with_context(|| format!("read profile {}", path.display()))?;
+    ProfileSpec::from_toml_str(&raw).map_err(|error| anyhow::anyhow!(error.to_string()))
+}
+
+fn load_records(paths: &[PathBuf]) -> Result<Vec<JournalRecord>> {
+    let mut records = Vec::new();
+    for path in paths {
+        records.extend(read_journal(path).with_context(|| format!("read {}", path.display()))?);
+    }
+    Ok(records)
+}
+
+fn filter_records(
+    records: &[JournalRecord],
+    clock: ClockArg,
+    at_ms: Option<i64>,
+) -> Vec<JournalRecord> {
+    let Some(at_ms) = at_ms else {
+        return records.to_vec();
+    };
+    records
+        .iter()
+        .filter(|record| match clock {
+            ClockArg::Receive => record.received_at_ms <= at_ms,
+            ClockArg::Exchange => record.exchange_ts_ms <= at_ms,
+        })
+        .cloned()
+        .collect()
+}
+
+fn write_or_print(path: Option<&Path>, value: &serde_json::Value) -> Result<()> {
+    let text = serde_json::to_string_pretty(value)?;
+    if let Some(path) = path {
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        let tmp = path.with_extension(format!("tmp-{}", std::process::id()));
+        std::fs::write(&tmp, format!("{text}\n"))?;
+        std::fs::rename(tmp, path)?;
+    } else {
+        println!("{text}");
+    }
+    Ok(())
+}
+
+fn now_ms() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|duration| duration.as_millis() as i64)
+        .unwrap_or(0)
+}
+
+fn parse_decimal_arg(raw: &str) -> Result<rust_decimal::Decimal, String> {
+    raw.parse::<rust_decimal::Decimal>()
+        .map_err(|_| format!("invalid decimal {raw:?}"))
+}
+
+fn parse_duration_arg(raw: &str) -> Result<Duration, String> {
+    let raw = raw.trim();
+    let (number, unit) = raw.split_at(raw.len().saturating_sub(1));
+    let value = number
+        .parse::<u64>()
+        .map_err(|_| format!("invalid duration {raw:?}"))?;
+    let seconds = match unit {
+        "s" => value,
+        "m" => value * 60,
+        "h" => value * 3_600,
+        "d" => value * 86_400,
+        _ => return Err("duration must end with s, m, h, or d".to_string()),
+    };
+    Ok(Duration::from_secs(seconds))
+}

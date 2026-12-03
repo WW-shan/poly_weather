@@ -1,0 +1,29 @@
+{
+  "token_id": "oracle-token",
+  "book": {
+    "event_type": "book",
+    "asset_id": "oracle-token",
+    "market": "oracle-condition",
+    "timestamp": "1700000000000",
+    "hash": "oracle-hash",
+    "tick_size": "0.01",
+    "min_order_size": "5",
+    "bids": [
+      {"price": "0.40", "size": "5"},
+      {"price": "0.39", "size": "8"}
+    ],
+    "asks": [
+      {"price": "0.45", "size": "7"},
+      {"price": "0.46", "size": "9"}
+    ]
+  },
+  "delta": {
+    "event_type": "price_change",
+    "market": "oracle-condition",
+    "timestamp": "1700000001000",
+    "price_changes": [
+      {"asset_id": "oracle-token", "price": "0.45", "size": "3", "side": "SELL"},
+      {"asset_id": "oracle-token", "price": "0.40", "size": "4", "side": "BUY"}
+    ]
+  }
+}

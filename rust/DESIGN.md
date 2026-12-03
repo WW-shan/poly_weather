@@ -1,0 +1,170 @@
+# Frozen design — generic public-market collector
+
+Status: accepted for implementation, 2026-12-03.
+
+## Why a new app, not a whole-app port
+
+`rust-anything analyze --whole-app` on an isolated reference tree found one
+12,425-LOC Python unit. The unit mixes public transport, weather selection,
+research supervision, wallet-adjacent code, and execution-adjacent research.
+Its analyzer readiness is `blocked` (dynamic code, async/concurrency, shared
+state, and unknown internal dependencies). Porting that unit would make the
+new collector inherit the old product boundary and make a deterministic core
+harder to test.
+
+The Python collector is therefore a differential oracle and historical
+evidence source, not the source of truth for the new architecture.
+
+## Shape
+
+One Rust crate under `rust/collector`, with a library and a CLI:
+
+```text
+profile/catalog -> append-only membership + metadata journal
+                -> public REST repair / public WebSocket L2
+                -> append-only session WAL (exchange + receive timestamps)
+                -> deterministic book/replay core
+                -> coverage evaluator
+                -> multi-leg execution simulator with queue proxy
+```
+
+The network layer may fail or reconnect. The deterministic layers must produce
+the same result from the same journal regardless of wall-clock timing.
+
+## Generic domain model
+
+- `ProfileSpec`: category/tag selectors, optional slug/question filters, polling
+  intervals, shard size, and readiness thresholds. It contains no core
+  weather logic.
+- `MarketMetadata`: condition, event, question, active/closed/accepting state,
+  end time, tick size, minimum order size, point-in-time public fee schedule,
+  and every outcome leg (token id, outcome index, label). Binary markets are
+  not assumed by the core.
+- `MembershipEpoch`: append-only observation of newly admitted conditions with
+  `observed_at_ms`, source timestamp/hash, and source reason. A later catalog
+  cannot rewrite an earlier membership.
+- `JournalRecord`: sequence, session, shard/generation, exchange timestamp,
+  local receive timestamp, payload, and a deterministic record hash.
+- `BookSnapshot` / `BookDelta`: complete aggregated L2 depth, not only touch.
+- `PublicTrade`: public print with token, price, size, aggressor side, exchange
+  timestamp, receive timestamp, source identity, and optional public trade
+  identity. The canonical backtest tape is the condition-scoped public Data API
+  `takerOnly=true` view; the public WebSocket `last_trade_price` stream is kept
+  as a separate real-time signal and is never double-counted in execution.
+- `LifecycleEvent` / `SettlementEvent`: public market state transition and exact
+  UMA-resolved settlement. Gamma `closedTime` must be present and the resolved
+  outcome vector must contain exactly one `1` and only `0` for the other legs.
+  `endDate`, titles, last price, and partial price vectors are never used to
+  infer a winner.
+- `Gap` / `Reconnect` / `RestRepair`: explicit continuity evidence. A replay
+  never carries a stale book across a gap.
+
+## Replay semantics
+
+- Default replay clock is local receive time, because that is the information
+  available to a causal strategy at that instant.
+- Exchange time is retained and used for latency, out-of-order diagnostics,
+  and event-time views. A separate `--clock exchange` mode is diagnostic and
+  must not be called PIT-safe when receive order disagrees.
+- Records are ordered by `(received_at_ms, sequence)`.
+- Membership is evaluated at the record's receive time. Future catalog epochs
+  are never used to admit an earlier event.
+- A delta before a snapshot, a sequence gap, a generation change, or an
+  invalidation leaves the token not ready. REST repair must produce a fresh
+  snapshot before the token becomes executable again.
+- Full aggregated depth is retained in memory and in the journal. No display
+  truncation is used by execution simulation.
+
+## Public trade acquisition
+
+- Data API `/v2/trades?condition=<condition>&takerOnly=true` is swept per
+  condition with opaque cursor pagination. The collector keeps a per-condition
+  exchange-time checkpoint plus an overlap window, so a new sweep resumes
+  without dropping same-millisecond boundary trades.
+- A rolling sweep visits every currently admitted condition at a configurable
+  request rate and concurrency. Each pass appends a `TradeSweep` record with
+  condition/success/failure/page/invalid-row counts and `complete` only when
+  every condition succeeded with no malformed row.
+- `takerOnly=false` is deliberately not used as the canonical tape: it returns
+  both participant sides of the same economic print and would double-consume
+  visible queue in the simulator.
+- The real-time WebSocket trade is persisted with `source=clob_ws` for
+  observability. Execution consumes only `source=data_api` prints.
+
+## Execution model
+
+`queue_model = public_l2_touch_conservative_v1`:
+
+1. At quote arrival, queue ahead is the visible aggregated size at the quote
+   price.
+2. A hypothetical resting order is eligible only after an opposing public
+   trade at or through the quote price consumes that visible queue.
+3. The fill fraction is explicit (`participation`), and every fill is marked
+   `own_fill_exact = false` because public L2 has no private order id.
+4. Arrival latency is applied before the order can be filled.
+5. Cancel/replace removes only the simulated order; it never mutates exchange
+   state.
+6. Fees use the point-in-time public schedule:
+   `size * rate * (price * (1 - price)) ^ exponent`, rounded to 1e-5 for the
+   documented fee quantum. A missing schedule is unknown, never zero.
+7. Partial fills update multi-leg inventory by token. Settlement is booked only
+   when an exact public resolution timestamp is known. Otherwise inventory is
+   unresolved and the result is `PNL_PENDING`.
+
+The simulator is a counterfactual research tool. It must not claim an exact own
+fill, exact queue position, or realized PnL.
+
+## Data readiness policy
+
+The policy is configurable and emitted with every report. Defaults are chosen
+to cover multiple weekly market cycles, not as a claim that a fixed number of
+days creates profitability.
+
+Pilot (`pilot`):
+- at least 24 hours of continuous session time;
+- every admitted leg has a fresh full-depth snapshot at least 99.5% of its
+  active leg-time;
+- all membership changes are append-only and time-ordered;
+- zero unresolved gaps longer than 5 minutes;
+- public trade coverage >= 95% against an auditable condition-scoped public
+  trade denominator, with at least one fully successful all-condition sweep;
+  an operator-supplied independent count takes precedence when provided;
+- 100% of admitted markets have tick size, minimum size, and an explicit fee
+  schedule (or explicit `feesEnabled=false`);
+- lifecycle observations are present for all observed closes;
+- replay gate passes;
+- storage metrics include bytes, events, compression ratio, and daily growth.
+
+Full MM backtest data (`mm_ready`):
+- pilot requirements;
+- at least 14 calendar days spanning at least 20 active event clusters;
+- at least 500 public trades and 100 settled legs/conditions in the profile;
+- all replay and trade-coverage gates pass;
+- exact settlement timestamps for the settlement coverage being claimed;
+- no unresolved gap in any leg used by the simulation;
+- explicit public fee/tick/min-size history at every simulated quote time.
+
+These thresholds are profile-overridable and are recorded in the report. A
+session below them is `DATA_INCOMPLETE`; missing required source evidence is
+`DATA_BLOCKED`. `DATA_COMPLETE`/`MM_BACKTEST_READY` is a data statement, not a
+PnL or production statement.
+
+## Storage
+
+- Session journals are append-only record streams with a SHA-256 hash chain.
+  The live writer emits gzip level-9 members over bounded uncompressed buffers
+  (256 KiB); readers concatenate members, so replay is identical to plain JSONL.
+- A crash loses at most the current unflushed member buffer. Hash-chain and
+  sequence validation still fail closed on any damaged member.
+- Runtime output is separate from research reports and is never committed.
+- The pilot report measures uncompressed bytes, on-disk compressed bytes,
+  events, bytes/event, daily on-disk growth, and projected 14-day storage.
+- Retention is decided from measured compressed pilot growth; no raw tape is
+  committed.
+
+## Explicit blocked facts
+
+Authenticated order lifecycle, exact own queue, exact private partial fills,
+cancel/replace confirmations, private fee receipts, and private resolution
+timestamps remain `DATA_BLOCKED` for this public-only collector. PnL remains
+`PNL_PENDING`; production remains `NO-GO`.

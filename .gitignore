@@ -171,3 +171,8 @@ data/research/**/ACTIVE_TEMPERATURE_CATALOG.json
 data/research/**/TARGET_ACTIVITY_24H.jsonl
 data/research/**/LIVE_MTIME_MONITOR_*.jsonl
 data/research/**/LIVE_MONITOR_*.jsonl
+
+# Rust collector runtime data and Cargo build output
+data/rust/
+rust/collector/target/
+rust/.reference/

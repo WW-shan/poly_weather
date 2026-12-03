@@ -1,0 +1,919 @@
+use polyweather_collector::book::BookCache;
+use polyweather_collector::catalog::{parse_catalog_page, ProfileSpec};
+use polyweather_collector::execution::{
+    fee_for_fill, simulate_records, ExecutionSimulator, OrderIntent, QueueModel, SimulationSpec,
+};
+use polyweather_collector::journal::{
+    read_journal, EventPayload, JournalOrder, JournalWriter, OrderedJournalReader,
+};
+use polyweather_collector::membership::{MembershipJournal, MembershipReason};
+use polyweather_collector::model::{
+    BookDelta, BookSnapshot, FeeSchedule, Level, LifecycleEvent, LifecycleState, MarketMetadata,
+    OutcomeLeg, PublicTrade, SettlementEvent, Side, TickSizeChange,
+};
+use polyweather_collector::readiness::{
+    evaluate_readiness, CoverageFacts, ReadinessPolicy, ReadinessStatus, StorageMetrics,
+};
+use polyweather_collector::replay::{ReplayClock, ReplayEngine};
+use rust_decimal::Decimal;
+use serde_json::json;
+use std::str::FromStr;
+use tempfile::tempdir;
+
+fn d(value: &str) -> Decimal {
+    Decimal::from_str(value).expect("valid decimal")
+}
+
+fn market(condition: &str, token: &str) -> MarketMetadata {
+    MarketMetadata {
+        condition_id: condition.to_string(),
+        event_slug: "weather-event".to_string(),
+        slug: "highest-temperature-test".to_string(),
+        question: "Will the test pass?".to_string(),
+        active: true,
+        closed: false,
+        accepting_orders: true,
+        end_time_ms: Some(2_000_000),
+        tick_size: Some(d("0.01")),
+        min_order_size: Some(d("5")),
+        fee_schedule: Some(FeeSchedule {
+            rate: d("0.05"),
+            exponent: 1,
+            taker_only: true,
+            rebate_rate: Some(d("0.25")),
+            fees_enabled: true,
+            source: "gamma".to_string(),
+        }),
+        outcomes: vec![
+            OutcomeLeg {
+                token_id: token.to_string(),
+                outcome_index: 0,
+                label: "YES".to_string(),
+            },
+            OutcomeLeg {
+                token_id: format!("{token}-no"),
+                outcome_index: 1,
+                label: "NO".to_string(),
+            },
+        ],
+        observed_at_ms: 100,
+        source: "test".to_string(),
+    }
+}
+
+fn snapshot(token: &str, ts: i64, seq: Option<u64>) -> BookSnapshot {
+    BookSnapshot {
+        token_id: token.to_string(),
+        exchange_ts_ms: ts,
+        sequence: seq,
+        hash: Some(format!("hash-{ts}")),
+        bids: vec![
+            Level {
+                price: d("0.40"),
+                size: d("5"),
+            },
+            Level {
+                price: d("0.39"),
+                size: d("7"),
+            },
+        ],
+        asks: vec![
+            Level {
+                price: d("0.45"),
+                size: d("8"),
+            },
+            Level {
+                price: d("0.46"),
+                size: d("9"),
+            },
+        ],
+        tick_size: Some(d("0.01")),
+        min_order_size: Some(d("5")),
+    }
+}
+
+fn delta(token: &str, ts: i64, seq: Option<u64>) -> BookDelta {
+    BookDelta {
+        token_id: token.to_string(),
+        exchange_ts_ms: ts,
+        sequence: seq,
+        changes: vec![polyweather_collector::model::LevelChange {
+            price: d("0.45"),
+            size: d("3"),
+            side: Side::Sell,
+        }],
+    }
+}
+
+#[test]
+fn profile_parses_generic_outcome_legs_and_never_infers_missing_fees() {
+    let profile = ProfileSpec::from_toml_str(include_str!("../../profiles/weather.toml"))
+        .expect("profile parses");
+    assert_eq!(profile.name, "weather");
+
+    let page = json!([{
+        "slug": "weather-event",
+        "markets": [{
+            "conditionId": "0xcondition",
+            "slug": "highest-temperature-test",
+            "question": "Will the test pass?",
+            "active": true,
+            "closed": false,
+            "acceptingOrders": true,
+            "endDate": "2026-12-04T00:00:00Z",
+            "orderPriceMinTickSize": "0.01",
+            "orderMinSize": "5",
+            "feesEnabled": true,
+            "feeSchedule": {"rate": "0.05", "exponent": 1, "takerOnly": true, "rebateRate": "0.25"},
+            "outcomes": "[\"YES\", \"NO\"]",
+            "clobTokenIds": "[\"yes-token\", \"no-token\"]"
+        }]
+    }]);
+    let parsed = parse_catalog_page(&profile, &page, 1_000, "source-hash").expect("catalog parses");
+    assert_eq!(parsed.markets.len(), 1);
+    assert_eq!(parsed.markets[0].outcomes.len(), 2);
+    assert_eq!(parsed.markets[0].outcomes[0].token_id, "yes-token");
+    assert_eq!(parsed.markets[0].outcomes[1].label, "NO");
+    assert_eq!(
+        parsed.markets[0].fee_schedule.as_ref().unwrap().rate,
+        d("0.05")
+    );
+
+    let missing_fee = json!([{
+        "slug": "weather-event",
+        "markets": [{
+            "conditionId": "0xmissing",
+            "slug": "highest-temperature-test",
+            "active": true,
+            "closed": false,
+            "acceptingOrders": true,
+            "orderPriceMinTickSize": "0.01",
+            "orderMinSize": "5",
+            "outcomes": ["YES", "NO"],
+            "clobTokenIds": ["a", "b"]
+        }]
+    }]);
+    let parsed = parse_catalog_page(&profile, &missing_fee, 1_001, "source-hash")
+        .expect("missing fee is retained as unknown");
+    assert!(parsed.markets[0].fee_schedule.is_none());
+
+    let disabled_fee = json!([{
+        "slug": "weather-event",
+        "markets": [{
+            "conditionId": "0xdisabled",
+            "slug": "highest-temperature-test",
+            "active": true,
+            "closed": false,
+            "acceptingOrders": true,
+            "feesEnabled": false,
+            "outcomes": ["YES", "NO"],
+            "clobTokenIds": ["c", "d"]
+        }]
+    }]);
+    let parsed = parse_catalog_page(&profile, &disabled_fee, 1_002, "source-hash")
+        .expect("explicit disabled fees are a zero schedule");
+    let schedule = parsed.markets[0]
+        .fee_schedule
+        .as_ref()
+        .expect("explicit zero");
+    assert!(!schedule.fees_enabled);
+    assert_eq!(schedule.rate, Decimal::ZERO);
+}
+
+#[test]
+fn membership_is_append_only_and_point_in_time() {
+    let mut journal = MembershipJournal::new("session-1", 100);
+    let first = market("c1", "t1");
+    let epoch = journal
+        .append(
+            110,
+            Some(105),
+            Some("hash-1".to_string()),
+            MembershipReason::Startup,
+            vec![first],
+        )
+        .expect("first epoch")
+        .expect("new condition");
+    assert_eq!(epoch.sequence, 1);
+    assert_eq!(journal.conditions_at(109), Vec::<String>::new());
+    assert_eq!(journal.conditions_at(110), vec!["c1".to_string()]);
+
+    let second = market("c2", "t2");
+    journal
+        .append(
+            120,
+            Some(118),
+            None,
+            MembershipReason::CatalogNew,
+            vec![second],
+        )
+        .expect("second epoch")
+        .expect("new condition");
+    assert_eq!(journal.conditions_at(119), vec!["c1".to_string()]);
+    assert_eq!(
+        journal.conditions_at(120),
+        vec!["c1".to_string(), "c2".to_string()]
+    );
+
+    assert!(journal
+        .append(
+            119,
+            None,
+            None,
+            MembershipReason::CatalogNew,
+            vec![market("c3", "t3")]
+        )
+        .is_err());
+    assert!(journal
+        .append(
+            130,
+            None,
+            None,
+            MembershipReason::CatalogNew,
+            vec![market("c1", "t1")]
+        )
+        .expect("duplicate is idempotent")
+        .is_none());
+}
+
+#[test]
+fn book_requires_a_snapshot_and_full_depth_is_retained() {
+    let mut cache = BookCache::new(8);
+    cache.register("yes-token", 0, 1, Some(d("0.01")), Some(d("5")), None);
+
+    let gap = cache
+        .apply_delta(&delta("yes-token", 1_000, Some(1)), 1_000, 0, 1)
+        .expect("delta before snapshot is represented as a gap");
+    assert!(gap.gap.is_some());
+    assert!(!cache.snapshot("yes-token").expect("registered").ready);
+
+    let applied = cache
+        .apply_snapshot(&snapshot("yes-token", 1_010, Some(10)), 1_010, 0, 1)
+        .expect("snapshot repairs the token");
+    assert!(applied.applied);
+    let view = cache.snapshot("yes-token").expect("snapshot");
+    assert!(view.ready);
+    assert_eq!(view.bids.len(), 2);
+    assert_eq!(view.asks.len(), 2);
+    assert_eq!(view.best_bid, Some(d("0.40")));
+    assert_eq!(view.best_ask, Some(d("0.45")));
+    assert_eq!(view.exchange_sequence, Some(10));
+
+    let gap = cache
+        .apply_delta(&delta("yes-token", 1_020, Some(12)), 1_020, 0, 1)
+        .expect("sequence discontinuity is a gap");
+    assert!(gap.gap.is_some());
+    assert!(!cache.snapshot("yes-token").expect("snapshot").ready);
+    assert_eq!(cache.stats().gaps, 2);
+}
+
+#[test]
+fn tick_size_changes_update_tick_metadata_and_are_replayable() {
+    let mut cache = BookCache::new(8);
+    cache.register("tick-token", 0, 1, Some(d("0.01")), Some(d("5")), None);
+    cache
+        .apply_snapshot(&snapshot("tick-token", 1_000, Some(1)), 1_000, 0, 1)
+        .expect("snapshot");
+    let result = cache
+        .apply_tick_size_change(
+            &TickSizeChange {
+                token_id: "tick-token".to_string(),
+                exchange_ts_ms: 1_010,
+                old_tick_size: Some(d("0.01")),
+                new_tick_size: d("0.001"),
+            },
+            1_011,
+            0,
+            1,
+        )
+        .expect("tick change");
+    assert!(result.applied);
+    let view = cache.snapshot("tick-token").expect("view");
+    assert_eq!(view.tick_size, Some(d("0.001")));
+    assert_eq!(view.exchange_ts_ms, Some(1_010));
+    assert_eq!(view.received_ts_ms, Some(1_011));
+
+    let dir = tempdir().expect("temp dir");
+    let path = dir.path().join("tick-replay.jsonl");
+    let mut writer = JournalWriter::create(&path, "tick-replay-session").expect("writer");
+    let epoch = MembershipJournal::new("tick-replay-session", 100)
+        .append(
+            100,
+            None,
+            None,
+            MembershipReason::Startup,
+            vec![market("c-tick", "tick-token")],
+        )
+        .expect("epoch")
+        .expect("new");
+    writer
+        .append(EventPayload::Membership(epoch), 100, 100, None, 1)
+        .expect("membership");
+    writer
+        .append(
+            EventPayload::BookSnapshot(snapshot("tick-token", 1_000, Some(1))),
+            1_000,
+            1_000,
+            Some(0),
+            1,
+        )
+        .expect("snapshot");
+    writer
+        .append(
+            EventPayload::TickSizeChange(TickSizeChange {
+                token_id: "tick-token".to_string(),
+                exchange_ts_ms: 1_010,
+                old_tick_size: Some(d("0.01")),
+                new_tick_size: d("0.001"),
+            }),
+            1_011,
+            1_010,
+            Some(0),
+            1,
+        )
+        .expect("tick change");
+    writer.sync().expect("sync");
+    let records = read_journal(&path).expect("read");
+    let mut replay = ReplayEngine::new(ReplayClock::Receive);
+    for record in &records {
+        replay.process(record).expect("replay");
+    }
+    let view = replay.snapshot("tick-token").expect("replayed view");
+    assert_eq!(view.tick_size, Some(d("0.001")));
+}
+
+#[test]
+fn wal_is_sequence_checked_and_tamper_evident() {
+    let dir = tempdir().expect("temp dir");
+    let path = dir.path().join("events.jsonl");
+    let mut writer = JournalWriter::create(&path, "session-wal").expect("create wal");
+    writer
+        .append(
+            EventPayload::Lifecycle(LifecycleEvent {
+                condition_id: "c1".to_string(),
+                state: LifecycleState::Active,
+                exchange_ts_ms: 100,
+                source: "test".to_string(),
+            }),
+            101,
+            100,
+            Some(0),
+            1,
+        )
+        .expect("append lifecycle");
+    writer
+        .append(
+            EventPayload::Gap(polyweather_collector::model::Gap {
+                token_id: "t1".to_string(),
+                shard: 0,
+                generation: 1,
+                reason: "test gap".to_string(),
+                exchange_ts_ms: 110,
+            }),
+            111,
+            110,
+            Some(0),
+            1,
+        )
+        .expect("append gap");
+    writer.sync().expect("sync");
+
+    let records = read_journal(&path).expect("read valid wal");
+    assert_eq!(records.len(), 2);
+    assert_eq!(records[0].sequence, 1);
+    assert_eq!(records[1].sequence, 2);
+    assert!(records[1].prev_hash.is_some());
+
+    let original = std::fs::read_to_string(&path).expect("read text");
+    let tampered = original.replacen("\"reason\":\"test gap\"", "\"reason\":\"tampered\"", 1);
+    assert_ne!(original, tampered);
+    std::fs::write(&path, tampered).expect("tamper file");
+    assert!(read_journal(&path).is_err());
+}
+
+#[test]
+fn compressed_journal_round_trips_hash_chain() {
+    let dir = tempdir().expect("temp dir");
+    let path = dir.path().join("events.jsonl.gz");
+    let mut writer = JournalWriter::create_compressed(&path, "session-gzip").expect("writer");
+    for ts in [100, 101] {
+        writer
+            .append(
+                EventPayload::Lifecycle(LifecycleEvent {
+                    condition_id: format!("c{ts}"),
+                    state: LifecycleState::Active,
+                    exchange_ts_ms: ts,
+                    source: "test".to_string(),
+                }),
+                ts + 1,
+                ts,
+                Some(0),
+                1,
+            )
+            .expect("append");
+    }
+    writer.sync().expect("sync");
+    let bytes = std::fs::read(&path).expect("read bytes");
+    assert_eq!(&bytes[..2], &[0x1f, 0x8b]);
+    let records = read_journal(&path).expect("read gzip journal");
+    assert_eq!(records.len(), 2);
+    assert_eq!(records[1].prev_hash, Some(records[0].record_hash.clone()));
+}
+
+#[test]
+fn ordered_reader_sorts_a_bounded_receive_time_window() {
+    let dir = tempdir().expect("temp dir");
+    let path = dir.path().join("ordered.jsonl");
+    let mut writer = JournalWriter::create(&path, "ordered-session").expect("writer");
+    for received in [200, 100, 150] {
+        writer
+            .append(
+                EventPayload::Lifecycle(LifecycleEvent {
+                    condition_id: format!("c{received}"),
+                    state: LifecycleState::Active,
+                    exchange_ts_ms: received,
+                    source: "test".to_string(),
+                }),
+                received,
+                received,
+                None,
+                1,
+            )
+            .expect("append");
+    }
+    writer.sync().expect("sync");
+    let ordered = OrderedJournalReader::open(&path, JournalOrder::Receive, 10)
+        .expect("reader")
+        .collect::<Result<Vec<_>, _>>()
+        .expect("ordered records");
+    let times = ordered
+        .iter()
+        .map(|record| record.received_at_ms)
+        .collect::<Vec<_>>();
+    assert_eq!(times, vec![100, 150, 200]);
+}
+
+#[test]
+fn replay_never_uses_future_membership() {
+    let dir = tempdir().expect("temp dir");
+    let path = dir.path().join("replay.jsonl");
+    let mut writer = JournalWriter::create(&path, "session-replay").expect("create wal");
+    let first = market("c1", "t1");
+    let epoch = MembershipJournal::new("session-replay", 100)
+        .append(110, None, None, MembershipReason::Startup, vec![first])
+        .expect("epoch")
+        .expect("new");
+    writer
+        .append(EventPayload::Membership(epoch), 110, 110, None, 1)
+        .expect("membership");
+    writer
+        .append(
+            EventPayload::BookSnapshot(snapshot("t1", 1_000, Some(1))),
+            1_000,
+            1_000,
+            Some(0),
+            1,
+        )
+        .expect("book before future membership");
+    let future = market("c2", "t2");
+    let future_epoch = MembershipJournal::new("session-replay", 100)
+        .append(
+            2_000,
+            None,
+            None,
+            MembershipReason::CatalogNew,
+            vec![future],
+        )
+        .expect("future epoch")
+        .expect("new");
+    writer
+        .append(
+            EventPayload::BookSnapshot(snapshot("t2", 1_500, Some(1))),
+            1_500,
+            1_500,
+            Some(0),
+            1,
+        )
+        .expect("book for future membership");
+    writer
+        .append(
+            EventPayload::Membership(future_epoch),
+            2_000,
+            2_000,
+            None,
+            1,
+        )
+        .expect("future membership");
+    writer.sync().expect("sync");
+
+    let records = read_journal(&path).expect("records");
+    let mut replay = ReplayEngine::new(ReplayClock::Receive);
+    for record in &records {
+        replay.process(record).expect("replay record");
+    }
+    assert!(replay.snapshot("t1").is_some());
+    assert!(replay.snapshot("t2").is_none());
+    assert_eq!(replay.summary().out_of_scope_events, 1);
+}
+
+#[test]
+fn readiness_distinguishes_pilot_from_full_mm_readiness() {
+    let policy = ReadinessPolicy {
+        pilot_min_hours: 24,
+        full_min_days: 14,
+        full_min_active_events: 20,
+        full_min_public_trades: 500,
+        full_min_settled_legs: 100,
+        min_leg_ready_fraction: d("0.995"),
+        max_unresolved_gap_seconds: 300,
+        min_trade_coverage: d("0.95"),
+    };
+    let storage = StorageMetrics {
+        logical_bytes: 1_000_000,
+        compressed_bytes: 250_000,
+        events: 10_000,
+        bytes_per_event: d("100"),
+        growth_bytes_per_day: 1_000_000,
+        projected_14d_bytes: 14_000_000,
+    };
+    let pilot = CoverageFacts {
+        session_started_at_ms: 0,
+        session_ended_at_ms: 24 * 60 * 60 * 1_000,
+        admitted_legs: 10,
+        metadata_complete_legs: 10,
+        leg_active_ms: 10 * 24 * 60 * 60 * 1_000,
+        leg_ready_ms: 10 * 24 * 60 * 60 * 1_000,
+        unresolved_gap_seconds: 0,
+        public_trades: 100,
+        expected_public_trades: 100,
+        trade_sweeps_total: 2,
+        trade_sweeps_complete: 2,
+        settled_legs: 10,
+        active_event_clusters: 5,
+        lifecycle_closes_expected: 5,
+        lifecycle_closes_observed: 5,
+        replay_pass: true,
+        membership_monotonic: true,
+        storage: Some(storage),
+    };
+    let report = evaluate_readiness(&policy, &pilot);
+    assert_eq!(report.status, ReadinessStatus::DataComplete);
+    assert_eq!(report.pnl_status, "PNL_PENDING");
+    assert_eq!(report.production, "NO-GO");
+
+    let full = CoverageFacts {
+        session_ended_at_ms: 14 * 24 * 60 * 60 * 1_000,
+        active_event_clusters: 20,
+        public_trades: 500,
+        settled_legs: 100,
+        ..pilot
+    };
+    assert_eq!(
+        evaluate_readiness(&policy, &full).status,
+        ReadinessStatus::MmBacktestReady
+    );
+
+    let blocked = CoverageFacts {
+        metadata_complete_legs: 9,
+        ..full
+    };
+    assert_eq!(
+        evaluate_readiness(&policy, &blocked).status,
+        ReadinessStatus::DataBlocked
+    );
+
+    let missing_denominators = CoverageFacts {
+        expected_public_trades: 0,
+        lifecycle_closes_expected: 0,
+        ..pilot
+    };
+    assert_eq!(
+        evaluate_readiness(&policy, &missing_denominators).status,
+        ReadinessStatus::DataIncomplete
+    );
+}
+
+#[test]
+fn execution_queue_model_consumes_visible_ahead_before_filling() {
+    let mut sim = ExecutionSimulator::new(QueueModel::public_l2_touch_conservative(d("1")));
+    sim.register_market(&market("c1", "yes-token"));
+    sim.apply_snapshot(&snapshot("yes-token", 1_000, Some(1)), 0, 1, 1_000)
+        .expect("book");
+    let order = OrderIntent {
+        order_id: "o1".to_string(),
+        condition_id: "c1".to_string(),
+        token_id: "yes-token".to_string(),
+        side: Side::Buy,
+        price: d("0.40"),
+        size: d("10"),
+        created_at_ms: 1_010,
+        latency_ms: 0,
+        cancel_at_ms: None,
+    };
+    sim.submit_order(order).expect("order accepted");
+
+    let first = PublicTrade {
+        token_id: "yes-token".to_string(),
+        exchange_ts_ms: 1_020,
+        price: d("0.40"),
+        size: d("5"),
+        side: Side::Sell,
+        trade_id: Some("trade-1".to_string()),
+        source: polyweather_collector::model::PublicTradeSource::DataApi,
+    };
+    assert!(sim
+        .on_public_trade(&first, 1_020)
+        .expect("first trade")
+        .is_empty());
+
+    let second = PublicTrade {
+        exchange_ts_ms: 1_021,
+        size: d("4"),
+        trade_id: Some("trade-2".to_string()),
+        source: polyweather_collector::model::PublicTradeSource::DataApi,
+        ..first
+    };
+    let fills = sim.on_public_trade(&second, 1_021).expect("second trade");
+    assert_eq!(fills.len(), 1);
+    assert_eq!(fills[0].size, d("4"));
+    assert!(!fills[0].own_fill_exact);
+    assert_eq!(sim.inventory("yes-token"), d("4"));
+    assert_eq!(fills[0].fee, Decimal::ZERO);
+
+    let report = sim.report();
+    assert_eq!(report.pnl_status, "PNL_PENDING");
+    assert_eq!(report.production, "NO-GO");
+}
+
+#[test]
+fn execution_enforces_public_min_size_and_tick_alignment() {
+    let mut sim = ExecutionSimulator::new(QueueModel::public_l2_touch_conservative(d("1")));
+    sim.register_market(&market("c-rules", "rules-token"));
+    sim.apply_snapshot(&snapshot("rules-token", 1_000, Some(1)), 1_000, 0, 1)
+        .expect("book");
+    let base = OrderIntent {
+        order_id: "rules-order".to_string(),
+        condition_id: "c-rules".to_string(),
+        token_id: "rules-token".to_string(),
+        side: Side::Buy,
+        price: d("0.40"),
+        size: d("4"),
+        created_at_ms: 1_010,
+        latency_ms: 0,
+        cancel_at_ms: None,
+    };
+    assert!(sim.submit_order(base.clone()).is_err());
+    let mut off_tick = base;
+    off_tick.size = d("5");
+    off_tick.price = d("0.405");
+    assert!(sim.submit_order(off_tick).is_err());
+}
+
+#[test]
+fn missing_fee_schedule_blocks_execution_and_taker_fee_uses_public_curve() {
+    let schedule = FeeSchedule {
+        rate: d("0.05"),
+        exponent: 1,
+        taker_only: false,
+        rebate_rate: Some(d("0.25")),
+        fees_enabled: true,
+        source: "test".to_string(),
+    };
+    assert_eq!(
+        fee_for_fill(&schedule, d("0.40"), d("10"), false),
+        d("0.12000")
+    );
+    assert_eq!(
+        fee_for_fill(&schedule, d("0.40"), d("10"), true),
+        d("0.12000")
+    );
+
+    let maker_only = FeeSchedule {
+        taker_only: true,
+        ..schedule.clone()
+    };
+    assert_eq!(
+        fee_for_fill(&maker_only, d("0.40"), d("10"), true),
+        Decimal::ZERO
+    );
+    assert_eq!(
+        fee_for_fill(&maker_only, d("0.40"), d("10"), false),
+        d("0.12000")
+    );
+
+    let mut missing = market("c-missing", "missing-token");
+    missing.fee_schedule = None;
+    let mut sim = ExecutionSimulator::new(QueueModel::public_l2_touch_conservative(d("1")));
+    sim.register_market(&missing);
+    sim.apply_snapshot(&snapshot("missing-token", 1_000, Some(1)), 1_000, 0, 1)
+        .expect("book");
+    let result = sim.submit_order(OrderIntent {
+        order_id: "missing-fee".to_string(),
+        condition_id: "c-missing".to_string(),
+        token_id: "missing-token".to_string(),
+        side: Side::Buy,
+        price: d("0.40"),
+        size: d("5"),
+        created_at_ms: 1_010,
+        latency_ms: 0,
+        cancel_at_ms: None,
+    });
+    assert!(result.is_err());
+}
+
+#[test]
+fn execution_uses_only_authoritative_data_api_prints() {
+    let mut sim = ExecutionSimulator::new(QueueModel::public_l2_touch_conservative(d("1")));
+    sim.register_market(&market("c-source", "source-token"));
+    sim.apply_snapshot(&snapshot("source-token", 1_000, Some(1)), 1_000, 0, 1)
+        .expect("book");
+    sim.submit_order(OrderIntent {
+        order_id: "source-order".to_string(),
+        condition_id: "c-source".to_string(),
+        token_id: "source-token".to_string(),
+        side: Side::Buy,
+        price: d("0.40"),
+        size: d("5"),
+        created_at_ms: 1_010,
+        latency_ms: 0,
+        cancel_at_ms: None,
+    })
+    .expect("order");
+    let ws_fills = sim
+        .on_public_trade(
+            &PublicTrade {
+                token_id: "source-token".to_string(),
+                exchange_ts_ms: 1_020,
+                price: d("0.40"),
+                size: d("10"),
+                side: Side::Sell,
+                trade_id: None,
+                source: polyweather_collector::model::PublicTradeSource::ClobWs,
+            },
+            1_020,
+        )
+        .expect("ws trade");
+    assert!(ws_fills.is_empty());
+    let api_fills = sim
+        .on_public_trade(
+            &PublicTrade {
+                token_id: "source-token".to_string(),
+                exchange_ts_ms: 1_021,
+                price: d("0.40"),
+                size: d("10"),
+                side: Side::Sell,
+                trade_id: Some("api-trade".to_string()),
+                source: polyweather_collector::model::PublicTradeSource::DataApi,
+            },
+            1_021,
+        )
+        .expect("api trade");
+    assert_eq!(api_fills.len(), 1);
+}
+
+#[test]
+fn settlement_only_clears_inventory_with_an_exact_public_event() {
+    let mut sim = ExecutionSimulator::new(QueueModel::public_l2_touch_conservative(d("1")));
+    sim.register_market(&market("c-settle", "settle-token"));
+    sim.apply_snapshot(&snapshot("settle-token", 1_000, Some(1)), 1_000, 0, 1)
+        .expect("book");
+    sim.submit_order(OrderIntent {
+        order_id: "settle-order".to_string(),
+        condition_id: "c-settle".to_string(),
+        token_id: "settle-token".to_string(),
+        side: Side::Buy,
+        price: d("0.40"),
+        size: d("5"),
+        created_at_ms: 1_010,
+        latency_ms: 0,
+        cancel_at_ms: None,
+    })
+    .expect("order");
+    let fills = sim
+        .on_public_trade(
+            &PublicTrade {
+                token_id: "settle-token".to_string(),
+                exchange_ts_ms: 1_020,
+                price: d("0.40"),
+                size: d("10"),
+                side: Side::Sell,
+                trade_id: Some("settle-trade".to_string()),
+                source: polyweather_collector::model::PublicTradeSource::DataApi,
+            },
+            1_020,
+        )
+        .expect("fill");
+    assert_eq!(fills.len(), 1);
+    assert_eq!(sim.report().unresolved_positions, 1);
+
+    sim.settle(&SettlementEvent {
+        condition_id: "c-settle".to_string(),
+        winning_token_id: "settle-token".to_string(),
+        resolved_at_ms: 2_000,
+        source: "gamma".to_string(),
+    })
+    .expect("settlement");
+    assert_eq!(sim.inventory("settle-token"), Decimal::ZERO);
+    assert_eq!(sim.report().unresolved_positions, 0);
+    assert_eq!(sim.report().pnl_status, "PNL_PENDING");
+}
+
+#[test]
+fn execution_stops_filling_after_a_gap_invalidates_the_book() {
+    let mut sim = ExecutionSimulator::new(QueueModel::public_l2_touch_conservative(d("1")));
+    sim.register_market(&market("c-gap", "gap-token"));
+    sim.apply_snapshot(&snapshot("gap-token", 1_000, Some(1)), 1_000, 0, 1)
+        .expect("book");
+    sim.submit_order(OrderIntent {
+        order_id: "gap-order".to_string(),
+        condition_id: "c-gap".to_string(),
+        token_id: "gap-token".to_string(),
+        side: Side::Buy,
+        price: d("0.40"),
+        size: d("5"),
+        created_at_ms: 1_010,
+        latency_ms: 0,
+        cancel_at_ms: None,
+    })
+    .expect("order");
+    sim.invalidate_token("gap-token", "test gap");
+    let fills = sim
+        .on_public_trade(
+            &PublicTrade {
+                token_id: "gap-token".to_string(),
+                exchange_ts_ms: 1_020,
+                price: d("0.40"),
+                size: d("10"),
+                side: Side::Sell,
+                trade_id: None,
+                source: polyweather_collector::model::PublicTradeSource::DataApi,
+            },
+            1_020,
+        )
+        .expect("trade");
+    assert!(fills.is_empty());
+}
+
+#[test]
+fn replay_execution_submits_after_snapshot_and_consumes_visible_queue() {
+    let dir = tempdir().expect("tempdir");
+    let path = dir.path().join("execution.jsonl");
+    let mut writer = JournalWriter::create(&path, "execution-session").expect("writer");
+    let mut membership = MembershipJournal::new("execution-session", 100_000);
+    let epoch = membership
+        .append(
+            100_000,
+            None,
+            None,
+            MembershipReason::Startup,
+            vec![market("c-exec", "yes-token")],
+        )
+        .expect("membership")
+        .expect("new");
+    writer
+        .append(EventPayload::Membership(epoch), 100_000, 100_000, None, 1)
+        .expect("membership");
+    writer
+        .append(
+            EventPayload::BookSnapshot(snapshot("yes-token", 110_000, Some(1))),
+            110_000,
+            110_000,
+            Some(0),
+            1,
+        )
+        .expect("snapshot");
+    writer
+        .append(
+            EventPayload::PublicTrade(PublicTrade {
+                token_id: "yes-token".to_string(),
+                exchange_ts_ms: 120_000,
+                price: d("0.40"),
+                size: d("10"),
+                side: Side::Sell,
+                trade_id: Some("exec-trade".to_string()),
+                source: polyweather_collector::model::PublicTradeSource::DataApi,
+            }),
+            120_000,
+            120_000,
+            Some(0),
+            1,
+        )
+        .expect("trade");
+    writer.sync().expect("sync");
+    let records = read_journal(&path).expect("read");
+    let report = simulate_records(SimulationSpec {
+        records: &records,
+        token_id: "yes-token",
+        side: Side::Buy,
+        price: d("0.40"),
+        size: d("5"),
+        participation: d("1"),
+        latency_ms: 0,
+        entry_at_ms: None,
+    })
+    .expect("simulate");
+    assert_eq!(report.fills.len(), 1);
+    assert_eq!(report.fills[0].size, d("5"));
+    assert_eq!(report.inventory.get("yes-token").copied(), Some(d("5")));
+    assert_eq!(report.pnl_status, "PNL_PENDING");
+}

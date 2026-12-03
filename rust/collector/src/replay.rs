@@ -1,0 +1,355 @@
+use crate::book::{BookCache, BookView};
+use crate::journal::{EventPayload, JournalOrder, JournalRecord, OrderedJournalReader};
+use crate::membership::{MembershipJournal, MembershipReason};
+use crate::model::{
+    LifecycleEvent, LifecycleState, MarketMetadata, PublicTrade, SettlementEvent, TimestampMs,
+};
+use std::collections::BTreeMap;
+use thiserror::Error;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ReplayClock {
+    Receive,
+    Exchange,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ReplaySummary {
+    pub records: u64,
+    pub out_of_scope_events: u64,
+    pub gaps: u64,
+    pub reconnects: u64,
+    pub ready_tokens: usize,
+    pub last_received_at_ms: Option<TimestampMs>,
+}
+
+#[derive(Debug, Clone)]
+pub struct ReplayEngine {
+    clock: ReplayClock,
+    membership: MembershipJournal,
+    books: BookCache,
+    trades: Vec<PublicTrade>,
+    lifecycle: BTreeMap<String, LifecycleEvent>,
+    settlements: Vec<SettlementEvent>,
+    markets_by_token: BTreeMap<String, MarketMetadata>,
+    summary: ReplaySummary,
+}
+
+#[derive(Debug, Error)]
+pub enum ReplayError {
+    #[error("replay error: {0}")]
+    Message(String),
+}
+
+impl ReplayEngine {
+    pub fn new(clock: ReplayClock) -> Self {
+        Self {
+            clock,
+            membership: MembershipJournal::new(String::new(), 0),
+            books: BookCache::new(10_000),
+            trades: Vec::new(),
+            lifecycle: BTreeMap::new(),
+            settlements: Vec::new(),
+            markets_by_token: BTreeMap::new(),
+            summary: ReplaySummary::default(),
+        }
+    }
+
+    pub fn process(&mut self, record: &JournalRecord) -> Result<(), ReplayError> {
+        self.summary.records += 1;
+        self.summary.last_received_at_ms = Some(
+            self.summary
+                .last_received_at_ms
+                .map_or(record.received_at_ms, |last| {
+                    last.max(record.received_at_ms)
+                }),
+        );
+        let decision_time = match self.clock {
+            ReplayClock::Receive => record.received_at_ms,
+            ReplayClock::Exchange => record.exchange_ts_ms,
+        };
+
+        match &record.payload {
+            EventPayload::Membership(epoch) => {
+                if self.membership.session_id.is_empty() {
+                    self.membership =
+                        MembershipJournal::new(record.session_id.clone(), epoch.observed_at_ms);
+                }
+                let _ = self
+                    .membership
+                    .append(
+                        epoch.observed_at_ms,
+                        epoch.source_ts_ms,
+                        epoch.source_sha256.clone(),
+                        epoch.reason,
+                        epoch.markets.clone(),
+                    )
+                    .map_err(|error| ReplayError::Message(error.to_string()))?;
+                for market in &epoch.markets {
+                    self.register_market(market, record.shard.unwrap_or(0), record.generation);
+                }
+            }
+            EventPayload::MarketMetadata(market) => {
+                self.register_market(market, record.shard.unwrap_or(0), record.generation);
+            }
+            EventPayload::BookSnapshot(snapshot) => {
+                if !self.in_scope(&snapshot.token_id, decision_time) {
+                    self.summary.out_of_scope_events += 1;
+                    return Ok(());
+                }
+                self.ensure_registered(&snapshot.token_id, record);
+                let result = self
+                    .books
+                    .apply_snapshot(
+                        snapshot,
+                        record.received_at_ms,
+                        record.shard.unwrap_or(0),
+                        record.generation,
+                    )
+                    .map_err(|error| ReplayError::Message(error.to_string()))?;
+                if result.gap.is_some() {
+                    self.summary.gaps += 1;
+                }
+            }
+            EventPayload::BookDelta(delta) => {
+                if !self.in_scope(&delta.token_id, decision_time) {
+                    self.summary.out_of_scope_events += 1;
+                    return Ok(());
+                }
+                self.ensure_registered(&delta.token_id, record);
+                let result = self
+                    .books
+                    .apply_delta(
+                        delta,
+                        record.received_at_ms,
+                        record.shard.unwrap_or(0),
+                        record.generation,
+                    )
+                    .map_err(|error| ReplayError::Message(error.to_string()))?;
+                if result.gap.is_some() {
+                    self.summary.gaps += 1;
+                }
+            }
+            EventPayload::TickSizeChange(change) => {
+                if self.in_scope(&change.token_id, decision_time) {
+                    let _ = self.books.apply_tick_size_change(
+                        change,
+                        record.received_at_ms,
+                        record.shard.unwrap_or(0),
+                        record.generation,
+                    );
+                } else {
+                    self.summary.out_of_scope_events += 1;
+                }
+            }
+            EventPayload::PublicTrade(trade) => {
+                if trade.source != crate::model::PublicTradeSource::DataApi {
+                    return Ok(());
+                }
+                if !self.in_scope(&trade.token_id, decision_time) {
+                    self.summary.out_of_scope_events += 1;
+                    return Ok(());
+                }
+                self.trades.push(trade.clone());
+            }
+            EventPayload::Lifecycle(event) => {
+                self.lifecycle
+                    .insert(event.condition_id.clone(), event.clone());
+                if matches!(
+                    event.state,
+                    LifecycleState::Closed | LifecycleState::Inactive | LifecycleState::Resolved
+                ) {
+                    let tokens = self
+                        .markets_by_token
+                        .iter()
+                        .filter(|(_, market)| market.condition_id == event.condition_id)
+                        .map(|(token, _)| token.clone())
+                        .collect::<Vec<_>>();
+                    for token in tokens {
+                        let _ = self.books.invalidate(&token, "lifecycle_closed");
+                    }
+                }
+            }
+            EventPayload::Settlement(settlement) => {
+                self.settlements.push(settlement.clone());
+            }
+            EventPayload::Gap(gap) => {
+                if self.in_scope(&gap.token_id, decision_time) {
+                    let _ = self.books.invalidate(&gap.token_id, &gap.reason);
+                }
+                self.summary.gaps += 1;
+            }
+            EventPayload::Reconnect(_) => {
+                self.summary.reconnects += 1;
+            }
+            EventPayload::RestRepair(_) => {}
+            EventPayload::TradeSweep(_) => {}
+            EventPayload::Heartbeat(_) => {}
+        }
+        Ok(())
+    }
+
+    pub fn snapshot(&self, token_id: &str) -> Option<BookView> {
+        self.books.snapshot(token_id).filter(|view| view.ready)
+    }
+
+    pub fn summary(&self) -> ReplaySummary {
+        let mut summary = self.summary.clone();
+        summary.ready_tokens = self.books.stats().ready_tokens;
+        summary
+    }
+
+    pub fn trades(&self) -> &[PublicTrade] {
+        &self.trades
+    }
+
+    pub fn settlements(&self) -> &[SettlementEvent] {
+        &self.settlements
+    }
+
+    pub fn lifecycle(&self) -> &BTreeMap<String, LifecycleEvent> {
+        &self.lifecycle
+    }
+
+    pub fn membership(&self) -> &MembershipJournal {
+        &self.membership
+    }
+
+    fn register_market(&mut self, market: &MarketMetadata, shard: u32, generation: u64) {
+        for leg in &market.outcomes {
+            self.markets_by_token
+                .insert(leg.token_id.clone(), market.clone());
+            self.books.register(
+                &leg.token_id,
+                shard,
+                generation,
+                market.tick_size,
+                market.min_order_size,
+                market.fee_schedule.clone(),
+            );
+        }
+    }
+
+    fn ensure_registered(&mut self, token_id: &str, record: &JournalRecord) {
+        if self.books.snapshot(token_id).is_some() {
+            return;
+        }
+        if let Some(market) = self.markets_by_token.get(token_id).cloned() {
+            self.register_market(&market, record.shard.unwrap_or(0), record.generation);
+        }
+    }
+
+    fn in_scope(&self, token_id: &str, at_ms: TimestampMs) -> bool {
+        self.membership
+            .tokens_at(at_ms)
+            .iter()
+            .any(|token| token == token_id)
+    }
+}
+
+pub fn replay_journal_path_for_tokens(
+    clock: ReplayClock,
+    path: &std::path::Path,
+    tokens: &[String],
+    max_buffer: usize,
+) -> Result<(ReplayEngine, u64), ReplayError> {
+    let order = match clock {
+        ReplayClock::Receive => JournalOrder::Receive,
+        ReplayClock::Exchange => JournalOrder::Exchange,
+    };
+    let target_tokens = tokens
+        .iter()
+        .cloned()
+        .collect::<std::collections::BTreeSet<_>>();
+    let mut target_conditions = std::collections::BTreeSet::new();
+    let reader = OrderedJournalReader::open(path, order, max_buffer)
+        .map_err(|error| ReplayError::Message(error.to_string()))?;
+    let mut engine = ReplayEngine::new(clock);
+    let mut total_records = 0u64;
+    for item in reader {
+        let record = item.map_err(|error| ReplayError::Message(error.to_string()))?;
+        total_records += 1;
+        let keep = match &record.payload {
+            EventPayload::Membership(epoch) => {
+                for market in &epoch.markets {
+                    if market
+                        .outcomes
+                        .iter()
+                        .any(|leg| target_tokens.contains(&leg.token_id))
+                    {
+                        target_conditions.insert(market.condition_id.clone());
+                    }
+                }
+                true
+            }
+            EventPayload::MarketMetadata(market) => {
+                if market
+                    .outcomes
+                    .iter()
+                    .any(|leg| target_tokens.contains(&leg.token_id))
+                {
+                    target_conditions.insert(market.condition_id.clone());
+                    true
+                } else {
+                    false
+                }
+            }
+            EventPayload::BookSnapshot(snapshot) => target_tokens.contains(&snapshot.token_id),
+            EventPayload::BookDelta(delta) => target_tokens.contains(&delta.token_id),
+            EventPayload::TickSizeChange(change) => target_tokens.contains(&change.token_id),
+            EventPayload::PublicTrade(trade) => target_tokens.contains(&trade.token_id),
+            EventPayload::Lifecycle(event) => target_conditions.contains(&event.condition_id),
+            EventPayload::Settlement(event) => target_conditions.contains(&event.condition_id),
+            EventPayload::Gap(gap) => target_tokens.contains(&gap.token_id),
+            EventPayload::Reconnect(_) | EventPayload::RestRepair(_) => true,
+            EventPayload::Heartbeat(_) | EventPayload::TradeSweep(_) => false,
+        };
+        if keep {
+            engine.process(&record)?;
+        }
+    }
+    Ok((engine, total_records))
+}
+
+pub fn replay_journal_path(
+    clock: ReplayClock,
+    path: &std::path::Path,
+    max_buffer: usize,
+) -> Result<ReplayEngine, ReplayError> {
+    let order = match clock {
+        ReplayClock::Receive => JournalOrder::Receive,
+        ReplayClock::Exchange => JournalOrder::Exchange,
+    };
+    let reader = OrderedJournalReader::open(path, order, max_buffer)
+        .map_err(|error| ReplayError::Message(error.to_string()))?;
+    let mut engine = ReplayEngine::new(clock);
+    for item in reader {
+        let record = item.map_err(|error| ReplayError::Message(error.to_string()))?;
+        engine.process(&record)?;
+    }
+    Ok(engine)
+}
+
+pub fn replay_records(
+    clock: ReplayClock,
+    records: &[JournalRecord],
+) -> Result<ReplayEngine, ReplayError> {
+    let mut engine = ReplayEngine::new(clock);
+    let mut ordered = records.to_vec();
+    ordered.sort_by_key(|record| {
+        (
+            match clock {
+                ReplayClock::Receive => record.received_at_ms,
+                ReplayClock::Exchange => record.exchange_ts_ms,
+            },
+            record.sequence,
+        )
+    });
+    for record in &ordered {
+        engine.process(record)?;
+    }
+    Ok(engine)
+}
+
+#[allow(dead_code)]
+fn _membership_reason_marker(_reason: MembershipReason) {}

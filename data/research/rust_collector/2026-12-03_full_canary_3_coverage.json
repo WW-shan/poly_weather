@@ -1,0 +1,64 @@
+{
+  "event_types": {
+    "book_delta": 445964,
+    "book_snapshot": 4694,
+    "heartbeat": 36,
+    "membership": 1,
+    "public_trade": 130,
+    "trade_sweep": 1
+  },
+  "facts": {
+    "active_event_clusters": 251,
+    "admitted_legs": 4518,
+    "expected_public_trades": 0,
+    "leg_active_ms": 669901932,
+    "leg_ready_ms": 614086654,
+    "lifecycle_closes_expected": 0,
+    "lifecycle_closes_observed": 0,
+    "membership_monotonic": true,
+    "metadata_complete_legs": 4518,
+    "public_trades": 42,
+    "replay_pass": true,
+    "session_ended_at_ms": 1796272716309,
+    "session_started_at_ms": 1796272568035,
+    "settled_legs": 0,
+    "storage": {
+      "bytes_per_event": "604.6482013016108210262939582",
+      "compressed_bytes": 33972941,
+      "events": 450826,
+      "growth_bytes_per_day": 19796202317,
+      "logical_bytes": 272591130,
+      "projected_14d_bytes": 277146832438
+    },
+    "trade_sweeps_complete": 0,
+    "trade_sweeps_total": 1,
+    "unresolved_gap_seconds": 109
+  },
+  "membership_epochs": 1,
+  "pnl_status": "PNL_PENDING",
+  "private_lifecycle": "DATA_BLOCKED",
+  "production": "NO-GO",
+  "readiness": {
+    "mm_pass": false,
+    "pilot_pass": false,
+    "reasons": [
+      "pilot duration 0h is below 24h",
+      "ready leg fraction 0.9166814195723203258353940678 is below 0.995",
+      "no fully successful condition-scoped public trade sweep",
+      "public trade coverage denominator is missing",
+      "lifecycle close denominator is missing",
+      "full duration 0d is below 14d",
+      "public trades 42 are below 500",
+      "settled legs 0 are below 100"
+    ],
+    "status": "DATA_INCOMPLETE"
+  },
+  "replay": {
+    "gaps": 15194,
+    "out_of_scope_events": 0,
+    "ready_tokens": 4498,
+    "reconnects": 0,
+    "records": 450826
+  },
+  "schema": "polyweather.coverage_report.v1"
+}

@@ -1,0 +1,28 @@
+{
+  "asks": [
+    {
+      "price": "0.45",
+      "size": "3"
+    },
+    {
+      "price": "0.46",
+      "size": "9"
+    }
+  ],
+  "best_ask": "0.45",
+  "best_bid": "0.4",
+  "bids": [
+    {
+      "price": "0.4",
+      "size": "4"
+    },
+    {
+      "price": "0.39",
+      "size": "8"
+    }
+  ],
+  "exchange_sequence": null,
+  "min_order_size": "5",
+  "ready": true,
+  "tick_size": "0.01"
+}

@@ -1,0 +1,56 @@
+{
+  "schema": "polyweather.rust_collector_smoke_evidence.v1",
+  "recorded_at_utc": "2026-12-03T02:36:00Z",
+  "catalog": {
+    "profile": "weather",
+    "query": "tag_slug=weather&closed=false",
+    "market_count": 2314,
+    "leg_count": 4628,
+    "outcome_arity": {"2": 2314},
+    "missing_fee_schedule": 0,
+    "missing_tick_size": 0,
+    "missing_min_order_size": 1,
+    "source_sha256": "32cdb58a5202939f7b79a500b52798d657d67260f6f20a4b17510d38248c12e4"
+  },
+  "smoke_session": {
+    "session_id": "f44f8f94bc34492c9be123f62439e494",
+    "profile": "weather",
+    "duration_seconds": 34.2,
+    "max_markets": 20,
+    "registered_tokens": 40,
+    "ready_tokens": 40,
+    "records": 176,
+    "event_types": {
+      "membership": 1,
+      "book_snapshot": 40,
+      "book_delta": 118,
+      "heartbeat": 17
+    },
+    "journal_bytes": 144748,
+    "journal_sha256": "9621f6192eab9c0955ce110fc1269a16b76e80a41c5138ef8c9667f820f641d9",
+    "gzip_bytes": 20224,
+    "gzip_ratio": 0.1397,
+    "unresolved_gap_seconds": 0,
+    "reconnects": 0,
+    "membership_epochs": 1,
+    "coverage": {
+      "leg_active_ms": 1367880,
+      "leg_ready_ms": 1126520,
+      "ready_fraction": 0.8235517735,
+      "public_trades": 0,
+      "expected_public_trades": 0,
+      "settled_legs": 0,
+      "lifecycle_closes_observed": 0
+    },
+    "readiness_status": "DATA_INCOMPLETE"
+  },
+  "boundaries": {
+    "public_l2_only": true,
+    "private_lifecycle": "DATA_BLOCKED",
+    "exact_own_queue": "DATA_BLOCKED",
+    "private_fee_receipts": "DATA_BLOCKED",
+    "pnl": "PNL_PENDING",
+    "production": "NO-GO"
+  },
+  "conclusion": "The Rust public transport and PIT journal are live-smoke verified. The sample is far below the 24h pilot and full-MM policy; it is not sufficient for an MM backtest."
+}
