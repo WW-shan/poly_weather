@@ -1,13 +1,16 @@
 {
+  "expected_end_local": "2026-12-04T13:50:11+08:00",
+  "final_observed_events": 3041401,
+  "final_observed_gzip_bytes": 236669641,
+  "initial_ready_tokens": 5662,
+  "initial_registered_tokens": 5662,
+  "output": "data/rust/pilot (ignored runtime data)",
+  "pnl_status": "PNL_PENDING",
+  "production": "NO-GO",
+  "profile": "weather",
   "schema": "polyweather.rust_collector_pilot_start.v1",
   "session_id": "b0c5af35d49b4be7a6511594058611a9",
   "started_at_local": "2026-12-03T13:50:11+08:00",
-  "expected_end_local": "2026-12-04T13:50:11+08:00",
-  "profile": "weather",
-  "output": "data/rust/pilot (ignored runtime data)",
-  "initial_registered_tokens": 5662,
-  "initial_ready_tokens": 5662,
-  "status": "RUNNING_NOT_COMPLETE",
-  "pnl_status": "PNL_PENDING",
-  "production": "NO-GO"
+  "status": "TERMINATED_INCOMPLETE",
+  "termination": "launching shell terminated the collector after about 16 minutes; not a completed pilot"
 }
