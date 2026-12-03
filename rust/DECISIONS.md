@@ -311,3 +311,25 @@ Consequences: each settled condition gets exactly one Settlement record after
 the fix. The already-running 24-hour pilot (old binary) retains historical
 duplicate records; coverage deduplicates by condition/token, and the 7-day run
 will use the fixed binary. No private lifecycle claim is made.
+
+## ADR-016: Membership admission uses post-fetch observation timestamps
+
+Status: accepted (2026-12-03)
+
+Context: catalog polling and required tick/min-size enrichment are network
+operations. The earlier code captured `observed_at_ms` before the request and
+then used it for the membership epoch, which backdated the moment a market
+became known to the collector by the whole fetch/enrichment duration. That is
+a point-in-time violation for replay.
+
+Decision: the initial membership epoch and every catalog-new epoch use a
+timestamp captured only after the catalog page and required public metadata
+enrichment are available. The page's request-start timestamp remains source
+provenance, not the membership admission time. Trade sweeps start from the
+session start timestamp rather than from the trade task's later launch time.
+
+Consequences: replay cannot admit a market before its catalog row and required
+metadata were actually observed. Initial readiness warm-up is measured from
+actual availability, and a new listing's coverage window starts when it is
+subscribable. The session deadline is computed after setup, so an exactly
+7-day run still exceeds the 7-day gate.

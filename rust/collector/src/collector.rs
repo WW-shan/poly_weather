@@ -225,8 +225,11 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
             "profile admitted no active markets".to_string(),
         ));
     }
-
-    let mut membership = MembershipJournal::new(session_id.clone(), started_at_ms);
+    // PIT admission starts only after the catalog and its required enrichment
+    // are actually available to this process. The request-start timestamp
+    // would otherwise backdate membership by the whole fetch duration.
+    let initial_observed_at_ms = now_ms();
+    let mut membership = MembershipJournal::new(session_id.clone(), initial_observed_at_ms);
     let latest_markets = Arc::new(RwLock::new(
         initial_catalog
             .markets
@@ -239,11 +242,11 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
     let settled_conditions = Arc::new(Mutex::new(BTreeSet::<String>::new()));
     let initial_epoch = membership
         .append(
-            started_at_ms,
+            initial_observed_at_ms,
             initial_catalog
                 .source_sha256
                 .as_deref()
-                .map(|_| started_at_ms),
+                .map(|_| initial_observed_at_ms),
             initial_catalog.source_sha256.clone(),
             MembershipReason::Startup,
             initial_catalog.markets.clone(),
@@ -254,8 +257,8 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
     let mut writer = JournalWriter::create_compressed(&journal_path, &session_id)?;
     writer.append(
         EventPayload::Membership(initial_epoch),
-        started_at_ms,
-        started_at_ms,
+        initial_observed_at_ms,
+        initial_observed_at_ms,
         None,
         1,
     )?;
@@ -322,6 +325,7 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
                 event_count,
                 last_error,
                 options,
+                started_at_ms,
             )
             .await;
         })
@@ -393,13 +397,14 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
                 }
             }
             _ = catalog_interval.tick() => {
-                let observed = now_ms();
-                match client.fetch_catalog(&profile, observed).await {
+                let requested_at = now_ms();
+                match client.fetch_catalog(&profile, requested_at).await {
                     Ok(mut page) => {
                         if let Some(limit) = market_limit {
                             page.markets.truncate(limit);
                         }
                         enrich_missing_catalog_metadata(&client, &mut page.markets).await;
+                        let observed = now_ms();
                         let mut new_tokens = Vec::new();
                         let mut new_epoch = None;
                         match membership.append(
@@ -1253,6 +1258,7 @@ struct TradeSweepResult {
     truncated: bool,
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn trade_loop(
     client: PublicClient,
     writer: Arc<Mutex<JournalWriter>>,
@@ -1261,8 +1267,9 @@ async fn trade_loop(
     event_count: Arc<AtomicU64>,
     last_error: Arc<Mutex<Option<String>>>,
     options: TradeSweepOptions,
+    session_started_at_ms: TimestampMs,
 ) {
-    let session_start_ms = now_ms();
+    let session_start_ms = session_started_at_ms;
     let overlap_ms = options.overlap.as_millis().min(i64::MAX as u128) as i64;
     let interval_ms = (1_000u64 / options.requests_per_second.max(1)).max(1);
     let pacer = Arc::new(RequestPacer::new(Duration::from_millis(interval_ms)));

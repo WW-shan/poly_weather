@@ -68,7 +68,10 @@ the same result from the same journal regardless of wall-clock timing.
   must not be called PIT-safe when receive order disagrees.
 - Records are ordered by `(received_at_ms, sequence)`.
 - Membership is evaluated at the record's receive time. Future catalog epochs
-  are never used to admit an earlier event.
+  are never used to admit an earlier event. The membership epoch's
+  `observed_at_ms` is captured after the catalog fetch and required public
+  metadata enrichment complete, not at request start, so replay cannot backdate
+  admission by the network duration.
 - A delta before a snapshot, a sequence gap, a generation change, or an
   invalidation leaves the token not ready. REST repair must produce a fresh
   snapshot before the token becomes executable again.

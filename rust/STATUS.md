@@ -12,7 +12,9 @@ Status date: 2026-12-03.
   schedules remain unknown unless Gamma explicitly disables fees.
 - Append-only membership epochs with observed/source timestamps and a separate
   metadata/lifecycle journal. New conditions discovered by catalog polling are
-  appended and subscribed without rewriting old membership.
+  appended and subscribed without rewriting old membership. Admission
+  timestamps are captured after catalog fetch/enrichment, so membership is not
+  backdated by network work.
 - Public CLOB market-channel WebSocket with full aggregated depth, snapshot,
   delta, trade, tick-size, heartbeat, reconnect, and REST `/books` repair.
   The public feed has no per-delta exchange sequence; the collector persists
